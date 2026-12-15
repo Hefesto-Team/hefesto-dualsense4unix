@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import ast
+import csv
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+MAPA = "docs/data/mapa-da-suite.csv"
+MORDIDAS = "tests/mordidas"
+TETO_DE_LETRAS = 60_000
+RODADOR = "bash scripts/rodar-a-suite.sh"
+VERMELHO = re.compile(r"^(?:FAILED|ERROR) (tests/[^\s:]+)", re.M)
+
+
+def arquivo_da_area(area: str) -> str:
+    return f"tests/unit/test_{area.replace('-', '_')}.py"
+
+
+def antigos_da_area(raiz: Path, area: str) -> list[str]:
+    with (raiz / MAPA).open(encoding="utf-8", newline="") as aberto:
+        return sorted(
+            linha["arquivo"] for linha in csv.DictReader(aberto)
+            if linha["area"] == area and linha["arquivo"] != arquivo_da_area(area)
+            and (raiz / linha["arquivo"]).is_file()
+        )
+
+
+def sobras(raiz: Path) -> list[str]:
+    pasta = raiz / "tests" / "unit"
+    citados: set[str] = set()
+    for arquivo in [*pasta.glob("*.py"), raiz / "tests" / "conftest.py"]:
+        try:
+            arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.ImportFrom) and no.module:
+                citados.add(no.module.rsplit(".", 1)[-1])
+                citados.update(a.name for a in no.names)
+            elif isinstance(no, ast.Import):
+                citados.update(a.name.rsplit(".", 1)[-1] for a in no.names)
+            elif isinstance(no, ast.Constant) and isinstance(no.value, str):
+                citados.update(re.findall(r"[a-z0-9_]+", no.value) if len(no.value) < 200 else ())
+    return sorted(
+        a.relative_to(raiz).as_posix() for a in pasta.glob("*.py")
+        if not a.name.startswith("test_") and a.name != "__init__.py" and a.stem not in citados
+    )
+
+
+def repetidos(texto: str) -> list[str]:
+    achados: list[str] = []
+    modulo = ast.parse(texto)
+    corpos: list[ast.Module | ast.ClassDef] = [modulo]
+    corpos += [n for n in ast.walk(modulo) if isinstance(n, ast.ClassDef)]
+    for corpo in corpos:
+        vistos: set[str] = set()
+        for no in corpo.body:
+            if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                if no.name in vistos:
+                    achados.append(f"{getattr(corpo, 'name', 'módulo')}.{no.name}")
+                vistos.add(no.name)
+    return sorted(achados)
+
+
+def copiar(raiz: Path, destino: Path) -> None:
+    listar = ["git", "-C", str(raiz), "ls-files", "-z", "--others", "--exclude-standard"]
+    nomes = subprocess.run([*listar, "--cached"], check=True, capture_output=True).stdout.split(b"\0")
+    nomes += subprocess.run([*listar, "--ignored", "--", "scripts"], check=True, capture_output=True).stdout.split(b"\0")
+    for nome in nomes:
+        origem = raiz / os.fsdecode(nome)
+        if not nome or b"__pycache__" in nome or not origem.is_file() or origem.is_symlink():
+            continue
+        alvo = destino / os.fsdecode(nome)
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(origem, alvo)
+    if (raiz / ".venv").is_dir():
+        (destino / ".venv").symlink_to(raiz / ".venv")
+
+
+def rodar(copia: Path, arquivos: list[str], rodador: str, python: str) -> tuple[int, set[str]]:
+    feito = subprocess.run(
+        [*shlex.split(rodador), *arquivos], cwd=copia, capture_output=True, text=True, check=False,
+        env={**os.environ, "HEFESTO_PY": python, "PYTHONPATH": str(copia / "src"),
+             "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+    return feito.returncode, set(VERMELHO.findall(feito.stdout + feito.stderr))
+
+
+def md5(raiz: Path, arquivos: list[str]) -> str:
+    soma = hashlib.md5()
+    for nome in sorted(set(arquivos)):
+        soma.update(nome.encode() + (raiz / nome).read_bytes())
+    return soma.hexdigest()
+
+
+def provar(raiz: Path, area: str, rodador: str, python: str, so: int | None) -> int:
+    novo = arquivo_da_area(area)
+    ficha_do_disco = raiz / MORDIDAS / f"{area}.json"
+    if not (raiz / novo).is_file() or not ficha_do_disco.is_file():
+        print(f"troca: falta {novo} ou {ficha_do_disco.relative_to(raiz)}")
+        return 2
+    ficha = json.loads(ficha_do_disco.read_text(encoding="utf-8"))
+    mordidas = ficha.get("mordidas", [])
+    antigos = antigos_da_area(raiz, area)
+    alvos = [m["arquivo"] for m in mordidas]
+    antes = md5(raiz, alvos)
+    ruins = 0
+    cobertos: set[str] = set()
+    base = os.path.realpath(tempfile.gettempdir())
+    copia = Path(tempfile.mkdtemp(prefix="troca-", dir=base if base.startswith("/tmp") else "/tmp"))
+    try:
+        copiar(raiz, copia)
+        codigo, vermelhos = rodar(copia, [novo, *antigos], rodador, python)
+        if codigo != 0:
+            print(f"troca: sem arrancar nada já reprova: {', '.join(sorted(vermelhos)) or codigo}")
+            return 1
+        for numero, mordida in enumerate(mordidas):
+            if so is not None and numero != so:
+                continue
+            alvo = copia / mordida["arquivo"]
+            inteiro = alvo.read_text(encoding="utf-8")
+            if mordida["de"] not in inteiro:
+                print(f"FALHOU #{numero} {mordida['o_que']}: o trecho não existe mais")
+                ruins += 1
+                continue
+            alvo.write_text(inteiro.replace(mordida["de"], mordida["para"], 1), encoding="utf-8")
+            pedidos = [a for a in mordida.get("antigos", []) if (copia / a).is_file()]
+            pegaram = rodar(copia, pedidos, rodador, python)[1] if pedidos else set()
+            codigo_do_novo = rodar(copia, [novo], rodador, python)[0]
+            alvo.write_text(inteiro, encoding="utf-8")
+            calados = sorted(set(pedidos) - pegaram)
+            if codigo_do_novo == 0 or calados:
+                quem = "o arquivo novo passou" if codigo_do_novo == 0 else "antigo que não reprova"
+                print(f"FALHOU #{numero} {mordida['o_que']}: {quem} {' '.join(calados)}".rstrip())
+                ruins += 1
+                continue
+            cobertos |= pegaram & set(pedidos)
+            print(f"ok     #{numero} {mordida['o_que']}: o novo reprova, {len(pedidos)} antigos reprovam")
+    finally:
+        shutil.rmtree(copia, ignore_errors=True)
+    dispensados = {d["arquivo"] for d in ficha.get("nao_mordem", []) if d.get("porque")}
+    descobertos = sorted(set(antigos) - cobertos - dispensados) if so is None else []
+    for nome in descobertos:
+        print(f"SEM MORDIDA {nome}")
+    for nome in sorted(dispensados & set(antigos)):
+        print(f"NÃO MORDE (a conferir por quem coordena) {nome}")
+    texto_do_novo = (raiz / novo).read_text(encoding="utf-8")
+    letras = len(texto_do_novo)
+    dobrados = repetidos(texto_do_novo)
+    for nome in dobrados:
+        print(f"NOME REPETIDO {nome}: o segundo esconde o primeiro e o teste some calado")
+    teto = int(ficha.get("teto_de_letras", {}).get("valor", TETO_DE_LETRAS))
+    if letras > teto:
+        print(f"ACIMA DO TETO {novo}: {letras} letras, teto {teto}")
+    igual = md5(raiz, alvos) == antes
+    print(f"---- {area}: {len(mordidas)} mordidas, {ruins} ruins, {len(descobertos)} antigos sem "
+          f"mordida, {letras} letras; o md5 da árvore {'é o mesmo' if igual else 'MUDOU'}")
+    return 0 if not (ruins or descobertos or dobrados) and letras <= teto and igual else 1
+
+
+def main() -> int:
+    analise = argparse.ArgumentParser()
+    analise.add_argument("gesto", choices=("listar", "provar", "sobras"))
+    analise.add_argument("area", nargs="?", default="")
+    analise.add_argument("--raiz", type=Path, default=Path(__file__).resolve().parents[1])
+    analise.add_argument("--rodador", default=RODADOR)
+    analise.add_argument("--python", default="")
+    analise.add_argument("--so", type=int)
+    opcoes = analise.parse_args()
+    raiz = opcoes.raiz.resolve()
+    if opcoes.gesto == "sobras":
+        print("\n".join(sobras(raiz)))
+        return 0
+    if not opcoes.area:
+        analise.error("falta a área")
+    if opcoes.gesto == "listar":
+        print("\n".join(antigos_da_area(raiz, opcoes.area)))
+        return 0
+    da_arvore = raiz / ".venv" / "bin" / "python"
+    do_ambiente = os.environ.get("HEFESTO_PY", "")
+    python = opcoes.python or do_ambiente or (str(da_arvore) if da_arvore.exists() else sys.executable)
+    return provar(raiz, opcoes.area, opcoes.rodador, python, opcoes.so)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

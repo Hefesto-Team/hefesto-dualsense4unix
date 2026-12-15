@@ -1,5 +1,8 @@
 import csv
 import importlib.util
+import json
+import subprocess
+import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -83,3 +86,97 @@ def test_o_classificador_decide_pelo_nome_pelos_imports_e_pela_mao(tmp_path):
     assert linhas["test_sem_pista.py"]["area"] == MAPA.A_DECIDIR
     assert (linhas["test_resolvido.py"]["area"], linhas["test_resolvido.py"]["origem"]) == ("perfis", "mao")
     assert linhas["test_quem_importa_decide.py"]["testes"] == "1"
+
+TROCA = RAIZ / "scripts" / "troca_de_area.py"
+RODADOR_DE_MENTIRA = """import sys
+from pathlib import Path
+alvo = Path("src/alvo.py").read_text(encoding="utf-8")
+ruins = [a for a in sys.argv[1:]
+         if any(linha not in alvo for linha in Path(a).read_text(encoding="utf-8").split())]
+for a in ruins:
+    print(f"FAILED {a}::test_um - assert")
+sys.exit(1 if ruins else 0)
+"""
+
+
+def _arvore_de_mentira(tmp_path, novo="cura_a", mordidas=None, nao_mordem=()):
+    raiz = tmp_path / "arvore"
+    for pasta in ("src", "tests/unit", "tests/mordidas", "docs/data", "ferramenta"):
+        (raiz / pasta).mkdir(parents=True)
+    (raiz / "src/alvo.py").write_text("cura_a\ncura_b\n", encoding="utf-8")
+    (raiz / "tests/unit/test_velho_a.py").write_text("cura_a\n", encoding="utf-8")
+    (raiz / "tests/unit/test_velho_b.py").write_text("cura_b\n", encoding="utf-8")
+    (raiz / "tests/unit/test_radio.py").write_text(novo + "\n", encoding="utf-8")
+    (raiz / "ferramenta/rodar.py").write_text(RODADOR_DE_MENTIRA, encoding="utf-8")
+    (raiz / "docs/data/mapa-da-suite.csv").write_text(
+        "arquivo,area\ntests/unit/test_velho_a.py,radio\ntests/unit/test_velho_b.py,radio\n"
+        "tests/unit/test_radio.py,radio\n", encoding="utf-8")
+    if mordidas is None:
+        mordidas = [{"o_que": "a cura a", "arquivo": "src/alvo.py", "de": "cura_a", "para": "nada",
+                     "antigos": ["tests/unit/test_velho_a.py"]}]
+    (raiz / "tests/mordidas/radio.json").write_text(json.dumps(
+        {"mordidas": mordidas, "nao_mordem": list(nao_mordem)}), encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(raiz)], check=True)
+    return raiz
+
+
+def _provar(raiz):
+    return subprocess.run(
+        [sys.executable, str(TROCA), "provar", "radio", "--raiz", str(raiz),
+         "--rodador", f"{sys.executable} ferramenta/rodar.py"],
+        capture_output=True, text=True, check=False)
+
+
+def test_a_troca_recusa_o_antigo_que_ficou_sem_mordida(tmp_path):
+    feito = _provar(_arvore_de_mentira(tmp_path))
+    assert feito.returncode == 1, feito.stdout
+    assert "SEM MORDIDA tests/unit/test_velho_b.py" in feito.stdout
+    assert "ok     #0" in feito.stdout
+
+
+def test_a_troca_aprova_quando_o_novo_reprova_onde_cada_antigo_reprovava(tmp_path):
+    mordidas = [
+        {"o_que": "a cura a", "arquivo": "src/alvo.py", "de": "cura_a", "para": "nada",
+         "antigos": ["tests/unit/test_velho_a.py"]},
+        {"o_que": "a cura b", "arquivo": "src/alvo.py", "de": "cura_b", "para": "nada",
+         "antigos": ["tests/unit/test_velho_b.py"]},
+    ]
+    raiz = _arvore_de_mentira(tmp_path, novo="cura_a\ncura_b", mordidas=mordidas)
+    antes = (raiz / "src/alvo.py").read_bytes()
+    feito = _provar(raiz)
+    assert feito.returncode == 0, feito.stdout
+    assert (raiz / "src/alvo.py").read_bytes() == antes
+
+
+def test_a_troca_recusa_o_arquivo_novo_que_passa_com_a_cura_arrancada(tmp_path):
+    mordidas = [{"o_que": "a cura b", "arquivo": "src/alvo.py", "de": "cura_b", "para": "nada",
+                 "antigos": ["tests/unit/test_velho_b.py"]}]
+    feito = _provar(_arvore_de_mentira(tmp_path, novo="cura_a", mordidas=mordidas))
+    assert feito.returncode == 1
+    assert "o arquivo novo passou" in feito.stdout
+
+
+def test_a_troca_recusa_a_mordida_que_o_antigo_nao_sentia(tmp_path):
+    mordidas = [{"o_que": "a cura a", "arquivo": "src/alvo.py", "de": "cura_a", "para": "nada",
+                 "antigos": ["tests/unit/test_velho_a.py", "tests/unit/test_velho_b.py"]}]
+    feito = _provar(_arvore_de_mentira(tmp_path, mordidas=mordidas))
+    assert feito.returncode == 1
+    assert "antigo que não reprova tests/unit/test_velho_b.py" in feito.stdout
+
+
+def test_o_antigo_dispensado_aparece_para_quem_coordena(tmp_path):
+    raiz = _arvore_de_mentira(
+        tmp_path, nao_mordem=[{"arquivo": "tests/unit/test_velho_b.py", "porque": "mede só texto"}])
+    feito = _provar(raiz)
+    assert feito.returncode == 0, feito.stdout
+    assert "NÃO MORDE (a conferir por quem coordena) tests/unit/test_velho_b.py" in feito.stdout
+
+
+def test_o_nome_repetido_no_arquivo_novo_e_acusado():
+    import importlib.util
+
+    molde = importlib.util.spec_from_file_location("troca_de_area", TROCA)
+    troca = importlib.util.module_from_spec(molde)
+    molde.loader.exec_module(troca)
+    texto = "def test_a():\n    pass\n\n\ndef test_a():\n    pass\n\n\nclass TestB:\n    def test_c(self):\n        pass\n\n    def test_c(self):\n        pass\n"
+    assert troca.repetidos(texto) == ["TestB.test_c", "módulo.test_a"]
