@@ -5,12 +5,14 @@ from pathlib import Path
 import pytest
 
 from hefesto_dualsense4unix.app import audio_saida
+from hefesto_dualsense4unix.daemon.subsystems import bt_mic, hotkey
 from hefesto_dualsense4unix.integrations import (
     alto_falante_bt,
     dualsense_bt_audio,
     eleicao_de_microfone,
     porta_do_som,
     retrato_do_som,
+    teste_do_microfone,
 )
 
 RAIZ = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
@@ -35,7 +37,7 @@ def test_o_teto_acompanha_a_queda():
     assert len(achados) == TETO, f"baixe o TETO para o número medido: {len(achados)}"
 
 
-TETO_DOS_QUE_ABREM_O_PROCESSO = 10
+TETO_DOS_QUE_ABREM_O_PROCESSO = 7
 _ABRE_PROCESSO = re.compile(r"\b(?:subprocess|_sp)\.(?:run|Popen|check_output)\(")
 
 
@@ -178,3 +180,52 @@ def test_o_rodador_cala_no_erro_e_marca_o_recuo_no_estouro(modulo, som_de_mentir
     monkeypatch.setattr(dualsense_bt_audio, "PACTL", dualsense_bt_audio.RecuoDoPactl())
     assert modulo._rodar(pergunta) is None
     assert dualsense_bt_audio.pactl_mudo() is False
+
+
+def test_a_fonte_padrao_do_servico_roda_pela_porta(som_de_mentira, monkeypatch):
+    pedidos, _escritas = som_de_mentira
+    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+    assert bt_mic.fonte_padrao_crua() == "fonte_a"
+    argv, opcoes = pedidos[0]
+    assert argv == ["pactl", "get-default-source"]
+    assert opcoes["timeout"] == bt_mic._TIMEOUT_DO_PACTL_S
+
+
+def test_a_fonte_padrao_sem_resposta_e_none(som_de_mentira, monkeypatch):
+    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+
+    def recusa(argv, **_opcoes):
+        return subprocess.CompletedProcess(argv, 1, stdout="", stderr="")
+
+    monkeypatch.setattr(porta_do_som.subprocess, "run", recusa)
+    assert bt_mic.fonte_padrao_crua() is None
+
+
+def test_o_mudo_do_canal_roda_pela_porta_com_dois_segundos(som_de_mentira, monkeypatch):
+    pedidos, _escritas = som_de_mentira
+    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+
+    def mudo(argv, **opcoes):
+        pedidos.append((list(argv), opcoes))
+        return subprocess.CompletedProcess(argv, 0, stdout="Mute: yes\n", stderr="")
+
+    monkeypatch.setattr(porta_do_som.subprocess, "run", mudo)
+    assert hotkey._fonte_esta_muda("fonte_a") is True
+    argv, opcoes = pedidos[0]
+    assert argv == ["pactl", "get-source-mute", "fonte_a"]
+    assert opcoes["timeout"] == 2.0
+
+
+def test_o_mudo_sem_o_programa_e_none(som_de_mentira, monkeypatch):
+    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+    monkeypatch.setattr(porta_do_som.shutil, "which", lambda _nome: None)
+    assert hotkey._fonte_esta_muda("fonte_a") is None
+
+
+def test_o_teste_do_microfone_le_as_fontes_pela_porta(som_de_mentira, monkeypatch):
+    pedidos, _escritas = som_de_mentira
+    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+    teste_do_microfone.fonte_do_controle("aabbcc000001")
+    argv, opcoes = pedidos[0]
+    assert argv == ["pactl", "list", "short", "sources"]
+    assert opcoes["timeout"] == 5
