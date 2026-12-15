@@ -739,7 +739,7 @@ def test_a_mudanca_no_meio_da_pergunta_nao_se_perde(quieta: _Bandeja) -> None:
 
 def test_o_menu_de_verdade_pergunta_quando_o_hospedeiro_o_abre(monkeypatch: pytest.MonkeyPatch) -> None:
     mod = _gi().tray
-    from tests.unit import test_tray_a_listinha as base
+    from tests.unit import apoio_a_bandeja_de_mentira as base
 
     class _Indicador:
         _hefesto_ns = SimpleNamespace(IndicatorStatus=SimpleNamespace(ACTIVE=1, PASSIVE=0))

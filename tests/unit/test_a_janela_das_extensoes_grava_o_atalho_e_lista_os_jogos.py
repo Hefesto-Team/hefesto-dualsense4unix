@@ -21,7 +21,7 @@ from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # no
     _Ponte,
     janela,
 )
-from tests.unit.test_a_janela_da_extensao_tem_o_controle_vivo import (  # noqa: F401
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
     P1,
     P2,
     _porta,
