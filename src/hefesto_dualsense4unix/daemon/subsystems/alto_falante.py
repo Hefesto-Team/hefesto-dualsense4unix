@@ -1767,7 +1767,8 @@ class AltoFalanteSubsystem:
             SEM_PORTA,
             EndpointDeHaptica,
             ancora_da_interface,
-            ancora_do_gadget,
+            ancora_do_cabo,
+            ancora_propria,
             e_sem_porta,
             endpoints_de_pe_ou_nada,
             varrer_endpoints_orfaos,
@@ -1811,7 +1812,7 @@ class AltoFalanteSubsystem:
                 self._endpoints.pop(marca, None)
             com_porta = [
                 m for m, u in de_pe_agora.items()
-                if m in self._endpoints or ancora_do_gadget(u) is not None
+                if m in self._endpoints or ancora_propria(u) is not None
             ]
             sem_porta = [
                 m for m in de_pe_agora
@@ -1833,7 +1834,7 @@ class AltoFalanteSubsystem:
             uniq = de_pe_agora[marca]
             atual = self._endpoints.get(marca)
             if atual is not None:
-                propria = ancora_do_gadget(uniq)
+                propria = ancora_propria(uniq)
                 sem_porta_atual = e_sem_porta(atual.ancora)
                 mesma = (
                     propria is None and not self._o_jogo_manda_nos_motores()
@@ -1862,10 +1863,13 @@ class AltoFalanteSubsystem:
                     )
             if not uniq:
                 continue
-            interface, espera = a_ancora_ou_a_espera(
-                uniq, agora=self._relogio(), partida=self._partida
-            )
-            propria = ancora_da_interface(interface)
+            propria = ancora_do_cabo(uniq)
+            espera = False
+            if propria is None:
+                interface, espera = a_ancora_ou_a_espera(
+                    uniq, agora=self._relogio(), partida=self._partida
+                )
+                propria = ancora_da_interface(interface)
             if propria is None:
                 if espera:
                     logger.debug("haptica_endpoint_espera_o_gadget", controle=marca)

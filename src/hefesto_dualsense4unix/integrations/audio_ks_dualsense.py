@@ -169,11 +169,7 @@ def _pactl(argv: list[str]) -> str | None:
 class _Item:
     indice: int
     nome: str
-    alvo: str
     propriedades: dict[str, str]
-
-    def carrega(self, marca: str) -> bool:
-        return bool(marca) and any(marca in v for v in self.propriedades.values())
 
 
 def _lista_do_pactl(
@@ -193,11 +189,9 @@ def _lista_do_pactl(
         if not isinstance(o, dict) or not isinstance(o.get("index"), int):
             continue
         props = o.get("properties")
-        alvo = o.get("sink") if "sink" in o else None
         itens.append(_Item(
             indice=o["index"],
             nome=_sem_nulo(o.get("name")),
-            alvo="" if alvo is None else str(alvo),
             propriedades={str(k): _sem_nulo(v) for k, v in (
                 props.items() if isinstance(props, dict) else ())},
         ))
@@ -284,82 +278,12 @@ def controles_no_radio(
 FAMILIA_DO_LACO_DO_CABO = "haptica-do-cabo"
 MARCA_DO_LACO_DO_CABO = f"hefesto-{FAMILIA_DO_LACO_DO_CABO}-"
 
-def _lembrando(
-    runner: Callable[[list[str]], str | None],
-) -> Callable[[list[str]], str | None]:
-    respostas: dict[tuple[str, ...], str | None] = {}
-    mudo = False
-
-    def perguntar(argv: list[str]) -> str | None:
-        nonlocal mudo
-        chave = tuple(argv)
-        if chave in respostas:
-            return respostas[chave]
-        if mudo:
-            return None
-        resposta = runner(argv)
-        respostas[chave] = resposta
-        if resposta is None:
-            mudo = True
-        return resposta
-
-    return perguntar
-
-
-def e_o_endpoint_que_o_jogo_acha(nome: str, marca: str) -> bool:
-    return bool(marca) and nome.startswith("alsa_output.") and f"_HEFESTO{marca}-" in nome
-
-
-def _a_marca_do_laco(fluxo: _Item) -> str:
-    for valor in fluxo.propriedades.values():
-        if MARCA_DO_LACO_DO_CABO in valor:
-            achada = re.match(r"[a-z]+", valor.split(MARCA_DO_LACO_DO_CABO, 1)[1])
-            if achada:
-                return achada.group(0).upper()
-    return ""
-
-
-def placas_servidas(
-    sysfs: Path = Path("/sys"),
-    runner: Callable[[list[str]], str | None] = _pactl,
-) -> list[tuple[int, int]]:
-    entradas = _lista_do_pactl("sink-inputs", runner) or ()
-    lacos = [f for f in entradas if f.alvo and f.carrega(MARCA_DO_LACO_DO_CABO)]
-    if not lacos:
-        return []
-    nos = _lista_do_pactl("sinks", runner) or ()
-    nomes = {no.nome for no in nos}
-    alvos = {
-        f.alvo for f in lacos
-        if any(e_o_endpoint_que_o_jogo_acha(n, _a_marca_do_laco(f)) for n in nomes)
-    }
-    achadas: list[tuple[int, int]] = []
-    for no in nos:
-        if str(no.indice) not in alvos:
-            continue
-        aparelho = pai_usb_device(no.propriedades.get(_PROP_SYSFS, ""), sysfs)
-        if aparelho is None:
-            continue
-        bus, num = _ler(aparelho / "busnum"), _ler(aparelho / "devnum")
-        if bus and num and bus.isdigit() and num.isdigit():
-            par = (int(bus), int(num))
-            if par not in achadas:
-                achadas.append(par)
-    return achadas
-
-
 def controles_do_registro(
     sysfs: Path = Path("/sys"),
     usec_do: LeitorDoUsec | None = None,
     runner: Callable[[list[str]], str | None] = _pactl,
 ) -> list[Controle]:
-    perguntar = _lembrando(runner)
-    endpoints = controles_no_radio(sysfs, usec_do, perguntar)
-    cabo = controles_no_cabo(sysfs, usec_do)
-    if cabo:
-        servidas = set(placas_servidas(sysfs, perguntar))
-        cabo = [c for c in cabo if (c.bus, c.dev) not in servidas]
-    return cabo + endpoints
+    return controles_no_cabo(sysfs, usec_do) + controles_no_radio(sysfs, usec_do, runner)
 
 
 def _blocos(texto: str) -> list[str]:

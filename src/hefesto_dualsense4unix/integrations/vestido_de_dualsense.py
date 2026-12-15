@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from hefesto_dualsense4unix.core.numeros_da_sony import PID_DUALSENSE_TEXTO, VID_SONY_TEXTO
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PID_DUALSENSE_TEXTO,
+    PIDS_DUALSENSE_TEXTO,
+    VID_SONY_TEXTO,
+)
 
 VID_SONY = VID_SONY_TEXTO
 PID_DUALSENSE = PID_DUALSENSE_TEXTO
@@ -36,14 +40,15 @@ def campos_do_nome() -> tuple[str, ...]:
     )
 
 
-def campos_da_identidade(sysfs_declarado: str) -> tuple[str, ...]:
+def campos_da_identidade(sysfs_declarado: str, produto: str = "") -> tuple[str, ...]:
     caminho = str(sysfs_declarado or "").strip()
     if not caminho:
         return ()
+    modelo = str(produto or "").strip().lower()
     return (
         "device.bus=usb",
         f"device.vendor.id={VID_SONY}",
-        f"device.product.id={PID_DUALSENSE}",
+        f"device.product.id={modelo if modelo in PIDS_DUALSENSE_TEXTO else PID_DUALSENSE}",
         f"sysfs.path={caminho}",
     )
 

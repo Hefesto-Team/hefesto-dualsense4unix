@@ -12,6 +12,7 @@ from hefesto_dualsense4unix.daemon.subsystems import alto_falante as mod
 from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 from hefesto_dualsense4unix.integrations import audio_ks_dualsense as ks
 from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
+from hefesto_dualsense4unix.integrations import usb_pai
 from hefesto_dualsense4unix.integrations.haptica_do_cabo import (
     HapticaDoCabo,
     chave_do_aparelho,
@@ -297,6 +298,8 @@ def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _Mesa:
     sub._cabo = HapticaDoCabo(lacos=lacos, conferir=lambda _no: None)
     m = _Mesa(sub=sub, servidor=servidor, lacos=lacos, sysfs=sysfs)
     monkeypatch.setattr(af, "_rodar", servidor)
+    (sysfs / "class" / "hidraw").mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(usb_pai, "RAIZ_HIDRAW", str(sysfs / "class" / "hidraw"))
     porta.todo_pad_tem_porta(monkeypatch)
     monkeypatch.setattr(af, "PonteDeSomPorRadio", _PonteDeMentira)
     monkeypatch.setattr(af, "garantir_a_placa_cheia", lambda *_a, **_k: False)
@@ -329,9 +332,28 @@ def _instancias(controles: list[ks.Controle]) -> set[str]:
     return set(re.findall(r"HEFESTOKS&\d{3}&\d{3}&\d", texto))
 
 
+def _hidraw_do_cabo(sysfs: Path, uniq: str, aparelho: str, pid: str = "0ce6") -> None:
+    real = sysfs / "devices" / "pci0000:00" / "usb3" / aparelho
+    hid = real / f"{aparelho}:1.3" / f"0003:054C:{pid.upper()}.{len(uniq):04X}"
+    hid.mkdir(parents=True, exist_ok=True)
+    (hid / "uevent").write_text(
+        f"HID_ID=0003:0000054C:0000{pid.upper()}\nHID_UNIQ={uniq}\n"
+        f"HID_PHYS=usb-0000:00:14.0-{aparelho}/input3\n",
+        encoding="utf-8",
+    )
+    classe = sysfs / "class" / "hidraw"
+    classe.mkdir(parents=True, exist_ok=True)
+    if any((no / "device").resolve() == hid.resolve() for no in classe.iterdir()):
+        return
+    no = classe / f"hidraw{len(list(classe.iterdir())) + 20}"
+    no.mkdir()
+    (no / "device").symlink_to(hid)
+
+
 def _no_cabo(mesa: _Mesa, uniq: str, lugar: int, aparelho: str, devnum: int) -> _Controle:
     if not (mesa.sysfs / "bus" / "usb" / "devices" / aparelho).exists():
         _aparelho(mesa.sysfs, aparelho, vid="054c", pid="0ce6", devnum=devnum, placa=True)
+    _hidraw_do_cabo(mesa.sysfs, uniq, aparelho)
     placa = _PLACA.format(n="" if lugar == 1 else f".{lugar}")
     mesa.servidor.placa(placa, _caminho_da_placa(aparelho))
     mesa.placas[uniq] = placa
