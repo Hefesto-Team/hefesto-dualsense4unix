@@ -771,3 +771,24 @@ def test_o_numero_da_aba_iluminacao_vale_tambem_no_modo_automatico(
     if modo_da_luz == "automatico":
         with pytest.raises(RuntimeError, match="modo automático"):
             a04_iluminacao._nao_no_automatico(ctx)
+
+
+def test_o_modo_automatico_da_luz_apaga_a_coluna_menos_o_numero_do_jogador() -> None:
+    import html
+    import re
+
+    import hefesto_dualsense4unix.interface as interface
+
+    raiz = Path(interface.__file__).parent
+    pagina = raiz / "paginas" / "04-iluminacao.html"
+    if not pagina.exists():
+        pytest.skip("a página 04 não foi gerada nesta árvore")
+    texto = pagina.read_text(encoding="utf-8")
+    governos = {html.unescape(g) for g in re.findall(r'data-governa="([^"]*)"', texto)}
+    governos |= set(re.findall(r'\[data-campo="modo-da-luz-ext"\][^{]*:is\(([^{]*)\)\{', texto))
+    assert governos == {".luz-grade .ctrl > :not(.players)"}, governos
+    coluna = texto.split('<div class="ctrl" data-controle="p1"', 1)[1].split(
+        '<div class="ctrl" data-controle="p2"', 1)[0]
+    filhos = re.findall(r'\n {0,12}<div class="([^"]+)"', coluna)
+    assert "players" in filhos and len(filhos) > 1, filhos
+    assert 'data-gesto="player"' in coluna.split('<div class="players"', 1)[1].split("</div>", 1)[0]
