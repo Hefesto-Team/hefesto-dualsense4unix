@@ -463,7 +463,6 @@ def test_o_controle_da_extensao_sai_da_faixa_e_vira_o_selo_da_haptica_no_cartao(
     assert re.search(r'data-dica="Pelo [^"]+"', selos[1]), "o transporte segue na fila de ícones"
 
 
-
 A_BATERIA_NO_CARTAO = r"""(function(selos){
   var itens = Array.prototype.slice.call(document.querySelectorAll('.gc-item:not(.off)'));
   return JSON.stringify(itens.map(function(it){
@@ -474,9 +473,12 @@ A_BATERIA_NO_CARTAO = r"""(function(selos){
     var pct = it.querySelector('.gc-pct'), dono = pct && pct.parentElement;
     var r = pct && pct.getBoundingClientRect(), rd = dono && dono.getBoundingClientRect();
     var ultimo = todos[todos.length - 1].getBoundingClientRect();
-    return {selos: todos.length, linhas: new Set(todos.map(function(x){
+    var meio = function(x){ var q = x.getBoundingClientRect(); return (q.top + q.bottom) / 2; };
+    return {selos: todos.length, ao_lado_do_numero: Math.abs(meio(it.querySelector('.gc-num'))
+              - meio(it.querySelector('.gc-nome'))) < 4, linhas: new Set(todos.map(function(x){
               return Math.round(x.getBoundingClientRect().top); })).size,
-            cabe: ultimo.right <= caixa.right - borda + 0.5,
+            cabe: ultimo.right <= caixa.right - borda + 0.5
+              && ultimo.right <= it.querySelector('.gc-nome').getBoundingClientRect().right + 0.5,
             texto: pct ? pct.textContent : '', visivel: !!r && r.width > 0 && r.height > 0,
             inteiro: !!r && r.left >= rd.left - 0.5 && r.right <= rd.right + 0.5,
             cor: pct ? getComputedStyle(pct).color : '',
@@ -514,7 +516,7 @@ def test_o_numero_da_bateria_cabe_no_cartao_numa_linha_so_com_a_cor_do_icone(vis
     cartoes = json.loads(lido) if isinstance(lido, str) else lido
     assert cartoes, "a cena tem cartão conectado"
     for c in cartoes:
-        assert c["selos"] == 6 and c["linhas"] == 1 and c["cabe"], c
+        assert c["selos"] == 6 and c["linhas"] == 1 and c["cabe"] and c["ao_lado_do_numero"], c
         assert c["texto"] == "100%" and c["visivel"] and c["inteiro"], c
         assert c["cor"] == c["cor_do_icone"], c
         assert abs(c["altura"][0] - c["altura"][1]) < 0.5, "o cartão não muda de altura"
