@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydualsense import pydualsense
 from pydualsense.enums import ConnectionType
-from pydualsense.pydualsense import DSAudio, DSBattery, DSLight, DSState, DSTrigger
+from pydualsense.pydualsense import DSAudio, DSBattery, DSLight, DSTrigger
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.core.buraco_da_entrada import (
@@ -75,6 +75,7 @@ from hefesto_dualsense4unix.core.trigger_effects import (
     TAMANHO_DO_BLOCO_DO_GATILHO,
     bloco_do_gatilho,
 )
+from hefesto_dualsense4unix.core.volta_do_leitor import EstadoDoControle, chave_da_saida
 from hefesto_dualsense4unix.integrations import usb_pai
 
 if TYPE_CHECKING:
@@ -987,7 +988,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         self.audio = DSAudio()
         self.triggerL = DSTrigger()
         self.triggerR = DSTrigger()
-        self.state = DSState()
+        self.state = EstadoDoControle()
         if self.is_edge:
             self.state.L4, self.state.L5, self.state.R4, self.state.R5 = (
                 False,
@@ -1588,13 +1589,13 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             from hefesto_dualsense4unix.core import ds_output_report as rep
 
             stop_pending = self._rumble_stop_pending
-            common = self._build_common(
-                rumble_asserted=self._rumble_active or stop_pending
-            )
-            if self.conType == ConnectionType.BT:
-                report = list(rep.build_bt_report(common, seq=0))
-            else:
-                report = list(rep.build_usb_report(common))
+            chave = chave_da_saida(self)
+            if chave != getattr(self, "_chave_do_quadro", None):
+                common = self._build_common(rumble_asserted=self._rumble_active or stop_pending)
+                bt = self.conType == ConnectionType.BT
+                quadro = rep.build_bt_report(common) if bt else rep.build_usb_report(common)
+                self._chave_do_quadro, self._quadro_montado = chave, list(quadro)
+            report: list[int] = self._quadro_montado
             if stop_pending:
                 self._rumble_stop_pending = False
         except Exception as exc:
