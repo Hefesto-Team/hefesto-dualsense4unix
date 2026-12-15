@@ -291,6 +291,14 @@ def test_o_cabecalho_do_adaptador_nao_diz_quantos_leva():
     lugar = a08.html_do_lugar(cena["lugares"][0], cena)
     assert not LEVA_N.search(lugar), "o cabeçalho do adaptador não diz quantos leva"
     assert 'class="leva' not in lugar, "sem quem pese no adaptador, o cabeçalho não guarda vão"
+    from hefesto_dualsense4unix.interface import aba08
+
+    desenho = aba08.CENA_DO_RADIO
+    topos = [a08.html_do_lugar(lug, desenho) for lug in desenho["lugares"]]
+    assert any('class="leva pesa"' in t for t in topos), "o desenho tem um adaptador com quem pese"
+    for lug, topo in zip(desenho["lugares"], topos, strict=True):
+        assert not LEVA_N.search(topo), f"o cabeçalho de {lug['id']} diz quantos leva"
+        assert "jogo" not in a08.fala_da_lotacao(lug, desenho), f"a dica de {lug['id']} fala de jogo"
     if not PAGINA.exists():
         pytest.skip("a página 08 não foi gerada")
     pagina = PAGINA.read_text(encoding="utf-8")
