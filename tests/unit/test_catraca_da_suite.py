@@ -194,8 +194,8 @@ def test_todo_apoio_dos_testes_tem_chamador():
     assert _roteiro("troca_de_area").sobras(RAIZ) == []
 
 
-LINHAS_DO_MAPA = 609
-APOIOS_NO_MAXIMO = 128
+LINHAS_DO_MAPA = 565
+APOIOS_NO_MAXIMO = 125
 
 
 def _apoios():
