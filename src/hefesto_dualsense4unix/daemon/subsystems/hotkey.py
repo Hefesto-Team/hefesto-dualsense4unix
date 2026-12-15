@@ -703,17 +703,23 @@ def _os_combos_da_maquina(daemon: Any) -> dict[str, tuple[str, ...]]:
     from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import da_navegacao
 
     maquina = getattr(daemon, "_maquina", None)
+    nav = da_navegacao(daemon)
+    foco = nav is not None and bool(nav.foco_vivo())
+    feitos = getattr(daemon, "_combos_da_maquina_feitos", None)
+    if feitos is not None and feitos[0] is maquina and feitos[1] == foco:
+        return dict(feitos[2])
     onde = ag.onde_nasce_a_trava(maquina)
     if onde != getattr(daemon, "_onde_nasce_a_trava", "ps_triangle"):
         daemon._onde_nasce_a_trava = onde
         logger.info("trava_da_navegacao_noutro_gesto", gesto=onde or "nenhum",
                     motivo="o PS + Triângulo já tem um ato gravado")
     combos = ag.combos_ativos(maquina)
-    nav = da_navegacao(daemon)
-    if nav is not None and nav.foco_vivo():
-        return combos
-    escolhas = ag.tabela(maquina)
-    return {c: b for c, b in combos.items() if escolhas[c].faz != ag.TRAVAR_A_NAVEGACAO}
+    if not foco:
+        escolhas = ag.tabela(maquina)
+        combos = {c: b for c, b in combos.items() if escolhas[c].faz != ag.TRAVAR_A_NAVEGACAO}
+    with contextlib.suppress(AttributeError):
+        daemon._combos_da_maquina_feitos = (maquina, foco, combos)
+    return dict(combos)
 
 
 def stop_hotkey_manager(daemon: DaemonProtocol) -> None:

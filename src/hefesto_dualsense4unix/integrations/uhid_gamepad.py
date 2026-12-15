@@ -498,6 +498,7 @@ class UhidDualSense:
     _mic_button_count: int = 0
     _motion_invalid_logged: bool = False
     _last_body: bytes | None = None
+    _entrada_do_corpo: tuple[Any, ...] | None = None
     _seq: int = 0
     _fio_do_uhid: threading.Thread | None = None
     _pare_o_fio: threading.Event | None = None
@@ -1070,8 +1071,16 @@ class UhidDualSense:
         with self._lock:
             if self._motion_streaming and not from_reader:
                 return False
+            entrada = (
+                self._axes, self._buttons, self._pendentes, self._touchpad_click,
+                self._mic_button, self._motion_window, self._status_byte, self._status1_byte,
+                self.product,
+            )
+            if self._last_body is not None and entrada == self._entrada_do_corpo:
+                return False
             body = self._encode_body()
             chave = bytes(body)
+            self._entrada_do_corpo = entrada
             if chave == self._last_body:
                 return False
             self._last_body = chave
