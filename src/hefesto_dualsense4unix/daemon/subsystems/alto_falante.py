@@ -1971,7 +1971,7 @@ class AltoFalanteSubsystem:
                        if lendo else {}),
                 }
                 escutar.update(abertos)
-                if not frente_toca and not self._o_nosso_toca(uniq, lendo, som_toca) and not any(
+                if not frente_toca and not any(
                     self._o_no_tem_sinal(no) is True for no in abertos
                 ):
                     self._dizer_por_que_sem_ponte(uniq, (
@@ -2241,16 +2241,6 @@ class AltoFalanteSubsystem:
         )
         if motivo is not None:
             logger.info("som_radio_sem_ponte", uniq=uniq, motivo=motivo)
-
-    def _o_nosso_toca(self, uniq: str, lendo: str, som_toca: bool) -> bool:
-        from hefesto_dualsense4unix.integrations.alto_falante_bt import nome_do_sink
-
-        marca = self._aparelho_de.get(uniq)
-        rumble = self._tocadores.get(marca) if marca is not None else None
-        if lendo and getattr(rumble, "vivo", False) is True:
-            return True
-        estalo = self._estalos.get(nome_do_sink(uniq))
-        return som_toca and getattr(estalo, "vivo", False) is True
 
     def _descer_ponte_ociosa(self, uniq: str) -> None:
         ponte = self._pontes.pop(uniq, None)
