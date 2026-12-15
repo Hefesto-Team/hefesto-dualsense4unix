@@ -675,8 +675,8 @@ desinstalada, a linha some.
 O jogo que abre pelo `lancador.abrir` recebe o ambiente que o jogo da Steam recebe:
 a roupa do pad e as variáveis do modo. O serviço o abre com a identidade `jogo:<id da extensão>:<chave>` na
 variável `HEFESTO_JOGO`, e o `hefesto-launch` a aceita no lugar do `SteamAppId`: pede ao serviço o ambiente daquela
-chave (`daemon.status {jogo}`) e, sem resposta própria, lê o arquivo da chave
-(`jogo:<id>:<chave>.env`, ao lado do `steam_app_<appid>.env`) ou o `default.env`, o do modo do computador. A forma
+chave (`daemon.status {jogo}`) e, sem resposta própria, lê o `default.env`, o do modo do computador: o serviço não
+grava arquivo por chave de jogo de fora, como grava o `steam_app_<appid>.env`. A forma
 é uma só, conferida dos dois lados: o id da extensão (minúsculas, dígitos, `-` e `_`, até 32) e a chave (letras,
 dígitos, `.`, `-` e `_`, até 120, começando por letra ou dígito). A chave fora dessa forma abre o jogo sem a
 identidade, como o jogo sem appid, e o diário do serviço diz `launch_jogo_de_fora_sem_identidade`. Quando a Steam
@@ -811,7 +811,11 @@ Com `lancador.atalhos_dos_jogos: true`, o Hefesto mantém um `.desktop` por jogo
 `abrir`, em `$XDG_DATA_HOME/applications`, de nome `hefesto-<id da extensão>-<chave>.desktop`: `Name` é o `nome` (numa
 linha só, sem caractere de controle), `Exec` é o `abrir` com o primeiro termo no caminho absoluto, pela mesma regra do
 `lancador.abrir` (o primeiro termo é um dos `comandos`, os outros são o id do jogo, e o comando é de um lançador
-conhecido), `Categories=Game;`, `StartupWMClass` é a `janela` quando há e `Icon` é o do `.desktop` do próprio lançador
+conhecido); com o `hefesto-launch` instalado e executável, o `Exec` abre por ele com a identidade do jogo, a mesma
+linha que o `lancador.abrir` monta: `env HEFESTO_JOGO=jogo:<id>:<chave> <hefesto-launch> <abrir>` (a chave fora da
+forma abre pelo `hefesto-launch` sem a identidade). O atalho roda com o ambiente da sessão, que já é o de fora do
+serviço, e o `Exec` muda sozinho no atalho que ainda é do Hefesto quando o `hefesto-launch` entra ou sai. Os outros
+campos: `Categories=Game;`, `StartupWMClass` é a `janela` quando há, `Icon` é o do `.desktop` do próprio lançador
 (`lancador.atalhos`) ou `applications-games`, e `X-Hefesto-Extensao` traz o id da extensão: esse atalho não entra como
 jogo «Instalado aqui» (o jogo já vem do leitor) nem atesta que o comando é de um lançador. É a mesma leitura que o
 Hefesto já faz quando a impressão das `fontes` muda, e também sai no «ligar»; o «desligar» e o «remover» levam os
