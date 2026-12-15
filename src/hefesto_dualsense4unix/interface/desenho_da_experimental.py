@@ -1581,6 +1581,9 @@ SENTE = "sente"
 ESCUTA = "escuta"
 FIGURAS_DO_QUE_SENTE = ("haptica", "vibracao", "gatilho", "luz", "leds", "som")
 CANAIS_DA_LUZ = ("luz", "leds")
+LADOS_DO_CANAL = {"vibracao": ("esquerdo", "direito"), "gatilho": ("l2", "r2"), "som": ("volume",)}
+NUMEROS_DA_ESCRITA = ("esquerdo", "direito", "l2", "r2", "brilho", "volume")
+COR_DA_ESCRITA = re.compile(r"#[0-9A-Fa-f]{6}")
 FIGURAS_DO_QUE_ESCUTA = ("som", "vibracao", "microfone", "mira", "gatilho")
 GESTO_DO_VIBRA_COM = "vibra-com-da-modificacao"
 ID_DO_VIBRA_COM = "mod-vibra-com"
@@ -1606,6 +1609,37 @@ class Painel(NamedTuple):
 
 def forca_da_escrita(ha_ms: int, janela_ms: float = JANELA_DA_ESCRITA_MS) -> float:
     return 1.0 - 0.6 * ha_ms / janela_ms if 0 <= ha_ms < janela_ms else 0.0
+
+
+def valor_da_escrita(e: Mapping[str, Any]) -> dict[str, Any] | None:
+    bruto = e.get("valor")
+    if not isinstance(bruto, Mapping):
+        return None
+    saida: dict[str, Any] = {}
+    for chave in NUMEROS_DA_ESCRITA:
+        n = bruto.get(chave)
+        if isinstance(n, (int, float)) and not isinstance(n, bool) and 0 <= n <= 1:
+            saida[chave] = float(n)
+    cor, mascara = bruto.get("cor"), bruto.get("mascara")
+    if isinstance(cor, str) and COR_DA_ESCRITA.fullmatch(cor):
+        saida["cor"] = cor.upper()
+    if isinstance(mascara, int) and not isinstance(mascara, bool) and 0 <= mascara <= 0b11111:
+        saida["mascara"] = mascara
+    return saida or None
+
+
+def lados_do_estado(estado: Mapping[str, Any] | None) -> dict[str, dict[str, float]]:
+    lados: dict[str, dict[str, float]] = {}
+    if (estado or {}).get("ligado") is not True:
+        return lados
+    for u in ultimas_do_estado(estado):
+        chaves = LADOS_DO_CANAL.get(u.canal, ())
+        if not u.valor or not any(k in u.valor for k in chaves):
+            continue
+        forca, dele = forca_da_escrita(u.ha_ms), lados.setdefault(u.canal, dict.fromkeys(chaves, 0.0))
+        for k in chaves:
+            dele[k] = max(dele[k], float(u.valor.get(k, 0.0)) * forca)
+    return lados
 
 
 def forcas_do_estado(estado: Mapping[str, Any] | None) -> dict[str, float]:
@@ -1638,19 +1672,19 @@ def _onda(v: float) -> str:
                 'stroke-width="3.5" stroke-linejoin="round"/>')
 
 
-def _circulos(v: float) -> str:
-    raio = round(44 * v)
-
-    def um(cx: int) -> str:
+def _circulos(v: float, direito: float | None = None) -> str:
+    def um(cx: int, f: float) -> str:
+        raio = round(44 * f)
         cheio = (f'<circle cx="{cx}" cy="56" r="{raio}" fill="{ROSA}" opacity=".85"/>'
                  if raio else "")
         return f'{cheio}<circle cx="{cx}" cy="56" r="50" fill="none" stroke="{APAGADO}" stroke-width="2.5"/>'
-    return _svg("0 0 248 140", um(62) + um(186) + _texto_svg(62, 134, "Esquerdo", SUAVE, 19)
+    return _svg("0 0 248 140", um(62, v) + um(186, v if direito is None else direito)
+                + _texto_svg(62, 134, "Esquerdo", SUAVE, 19)
                 + _texto_svg(186, 134, "Direito", SUAVE, 19))
 
 
-def _arcos(v: float, faisca: bool = False) -> str:
-    def arco(cx: int, nome: str) -> str:
+def _arcos(v: float, faisca: bool = False, r2: float | None = None) -> str:
+    def arco(cx: int, nome: str, v: float) -> str:
         def ponto(f: float) -> tuple[float, float]:
             a = math.radians(170 + (80 - 170) * f)
             return cx + 60 * math.cos(a), 140 - 60 * math.sin(a)
@@ -1666,7 +1700,7 @@ def _arcos(v: float, faisca: bool = False) -> str:
                 + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="9" fill="{CLARO if v > 0 else APAGADO}" '
                 f'stroke="#21222c" stroke-width="3"/>' + estrela
                 + _texto_svg(cx - 12, 176, nome, SUAVE, 22, 600))
-    return _svg("36 52 256 132", arco(110, "L2") + arco(250, "R2"))
+    return _svg("36 52 256 132", arco(110, "L2", v) + arco(250, "R2", v if r2 is None else r2))
 
 
 def _volume(v: float) -> str:
@@ -1710,8 +1744,16 @@ def _sismo(nivel: int) -> str:
                 f'stroke="{VERDE}" stroke-width="3" stroke-linejoin="round"/>')
 
 
-def figura_do_que_sente(canal: str, forca: float) -> str:
+def figura_do_que_sente(canal: str, forca: float,
+                        lados: Mapping[str, float] | None = None) -> str:
     v = max(0.0, min(1.0, float(forca)))
+    if lados:
+        if canal == "vibracao":
+            return _circulos(lados.get("esquerdo", 0.0), lados.get("direito", 0.0))
+        if canal == "gatilho":
+            return _arcos(lados.get("l2", 0.0), r2=lados.get("r2", 0.0))
+        if canal == "som":
+            return _volume(lados.get("volume", 0.0))
     desenho = {"haptica": _onda, "vibracao": _circulos, "gatilho": _arcos, "som": _volume}.get(canal)
     return desenho(v) if desenho else ""
 
@@ -1722,12 +1764,19 @@ def _jogador_do_vivo(c: Any) -> int:
 
 
 def forcas_da_luz(estado: Mapping[str, Any] | None) -> tuple[list[int], dict[tuple[str, int], float]]:
+    jogadores, forcas, _valores = luz_do_estado(estado)
+    return jogadores, forcas
+
+
+def luz_do_estado(estado: Mapping[str, Any] | None) -> tuple[
+        list[int], dict[tuple[str, int], float], dict[tuple[str, int], dict[str, Any]]]:
     ao = (estado or {}).get("ao_vivo")
     ao = ao if isinstance(ao, Mapping) else {}
     jogadores = [_jogador_do_vivo(c) for c in ao.get("controles") or ()]
     forcas: dict[tuple[str, int], float] = {}
+    valores: dict[tuple[str, int], tuple[int, dict[str, Any]]] = {}
     if (estado or {}).get("ligado") is not True:
-        return jogadores, forcas
+        return jogadores, forcas, {}
     for e in ao.get("escritas") or ():
         if not isinstance(e, Mapping) or e.get("canal") not in CANAIS_DA_LUZ:
             continue
@@ -1740,10 +1789,13 @@ def forcas_da_luz(estado: Mapping[str, Any] | None) -> tuple[list[int], dict[tup
             quem = range(posicao, posicao + 1)
         else:
             continue
+        valor = valor_da_escrita(e)
         for n in quem:
             chave = (str(e["canal"]), n)
             forcas[chave] = max(forcas.get(chave, 0.0), forca_da_escrita(ha))
-    return jogadores, forcas
+            if valor and forca_da_escrita(ha) > 0 and (chave not in valores or ha < valores[chave][0]):
+                valores[chave] = (ha, valor)
+    return jogadores, forcas, {k: v for k, (_ha, v) in valores.items()}
 
 
 def figura_da_luz(estado: Mapping[str, Any] | None, tintas: Mapping[int, str],
@@ -1755,14 +1807,22 @@ def figura_da_luz(estado: Mapping[str, Any] | None, tintas: Mapping[int, str],
         desenho_da_luz,
     )
 
-    jogadores, forcas = forcas_da_luz(estado)
+    jogadores, forcas, valores = luz_do_estado(estado)
     linhas = []
     for n, j in enumerate(jogadores or [0]):
         da_barra = forcas.get(("luz", n), 0.0) if barra else 0.0
         das_luzes = forcas.get(("leds", n), 0.0) if luzes else 0.0
+        escrita = valores.get(("luz", n), {})
         tinta = (tintas.get(j) or "#%02X%02X%02X" % player_slot_color(j)) if j and da_barra else ""
-        linhas.append(f'<div class="aceso{" acesa" if tinta or das_luzes else ""}">'
-                      f'{desenho_da_luz(tinta, da_barra or 1.0, j if das_luzes else 0, estado=ACESA if tinta else APAGADA)}'
+        brilho = da_barra or 1.0
+        if da_barra and "cor" in escrita:
+            brilho = da_barra * escrita.get("brilho", 1.0)
+            tinta = escrita["cor"] if brilho > 0 and escrita["cor"] != "#000000" else ""
+        mascara = valores.get(("leds", n), {}).get("mascara")
+        acesas = (None if mascara is None or not das_luzes
+                  else "".join(str(b + 1) for b in range(5) if mascara >> b & 1))
+        linhas.append(f'<div class="aceso{" acesa" if tinta or (das_luzes and acesas != "") else ""}">'
+                      f'{desenho_da_luz(tinta, brilho, j if das_luzes else 0, estado=ACESA if tinta else APAGADA, acesas=acesas)}'
                       "</div>")
     return f'<div class="mk-luzes">{"".join(linhas)}</div>'
 
@@ -1862,9 +1922,11 @@ def _quadros_que_sentem(sente: Sequence[OpcaoDaJanela], painel: Painel) -> str:
 
 
 def _quadro_que_sente(o: OpcaoDaJanela, painel: Painel, classe: str = "") -> str:
+    forca, lados = ((painel.forcas.get(o.canal, 0.0), lados_do_estado(painel.estado).get(o.canal))
+                    if o.valor else (0.0, None))
     return (f'<div class="mk-q mk-q-sente{classe}{"" if o.valor else " apagada"}">'
             f'{_chave_da_fileira(o, trilha=False)}<div class="mk-fig" id="{PEDACO}figura-{_a(o.id)}">'
-            f'{figura_do_que_sente(o.canal, painel.forcas.get(o.canal, 0.0) if o.valor else 0.0)}'
+            f'{figura_do_que_sente(o.canal, forca, lados)}'
             "</div></div>")
 
 
@@ -2307,6 +2369,7 @@ class Ultima(NamedTuple):
     controle: str
     ha_ms: int
     efeito: str = ""
+    valor: Mapping[str, Any] | None = None
 
 
 def em_faixa(pedacos: Sequence[str], agora_em: str | None = None) -> bool:
@@ -2336,7 +2399,8 @@ def ultimas_do_estado(estado: Mapping[str, Any] | None) -> list[Ultima]:
             continue
         efeito = e.get("efeito")
         nome = efeito.strip() if isinstance(efeito, str) and efeito.isprintable() else ""
-        saida.append(Ultima(str(e["canal"]), quem, ha, nome[:TETO_DO_EFEITO_NA_FAIXA]))
+        saida.append(Ultima(str(e["canal"]), quem, ha, nome[:TETO_DO_EFEITO_NA_FAIXA],
+                            valor_da_escrita(e)))
     return sorted(saida, key=lambda u: u.ha_ms)
 
 

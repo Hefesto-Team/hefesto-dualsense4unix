@@ -554,6 +554,44 @@ def test_a_barra_e_as_luzes_de_jogador_acendem_so_com_a_escrita_delas_e_no_contr
     assert _luz_de({**so_a_barra, "ligado": False}) == [(apagada, 0), (apagada, 0)]
 
 
+def test_cada_peca_mostra_o_lado_e_a_forca_que_a_escrita_levou() -> None:
+    def estado(*escritas: dict[str, Any]) -> dict[str, Any]:
+        return {"ligado": True, "ao_vivo": {"controles": [{"jogador": 1}, {"jogador": 2}],
+                                           "escritas": list(escritas)}}
+
+    def raios(html: str) -> list[int]:
+        return [int(r) for r in re.findall(r'r="(\d+)" fill="#ff79c6"', html)]
+
+    def figura(e: dict[str, Any], canal: str) -> str:
+        return exp.figura_do_que_sente(canal, exp.forcas_do_estado(e).get(canal, 0.0),
+                                       exp.lados_do_estado(e).get(canal))
+
+    motores = estado({"canal": "vibracao", "controle": 1, "ha_ms": 0,
+                      "valor": {"esquerdo": 1.0, "direito": 0.2}})
+    assert raios(figura(motores, "vibracao")) == [44, 9]
+    gatilhos = estado({"canal": "gatilho", "controle": 0, "ha_ms": 0,
+                       "valor": {"l2": 0.8, "r2": 0.0}})
+    arcos = figura(gatilhos, "gatilho")
+    assert arcos.count('stroke="#ff79c6"') == 1 and arcos.count('fill="#f8f8f2" stroke') == 1
+    luz = estado({"canal": "luz", "controle": 1, "ha_ms": 0,
+                  "valor": {"cor": "#ff8c00", "brilho": 0.6}},
+                 {"canal": "leds", "controle": 0, "ha_ms": 0, "valor": {"mascara": 0b00011}})
+    assert _luz_de(luz, tintas={2: "#123456"}) == [("var(--panel)", 2), ("#FF8C00", 0)]
+    html = exp.figura_da_luz(luz, {}, True, True)
+    assert "background:#FF8C00;color:#FF8C00;opacity:0.6" in html
+    assert re.findall(r"<i(?: class=\"on\")?></i>", html.split('<div class="aceso')[1])[:2] == [
+        '<i class="on"></i>', '<i class="on"></i>'], "a máscara acende os dois pontos da esquerda"
+    apagada = estado({"canal": "luz", "controle": 0, "ha_ms": 0, "valor": {"cor": "#FF8C00",
+                                                                         "brilho": 0}})
+    assert _luz_de(apagada)[0][0] == "var(--panel)", "brilho zero escrito é barra apagada"
+    sem = estado(*[{"canal": c, "controle": 0, "ha_ms": 0} for c in ("vibracao", "gatilho", "som")])
+    for canal in ("vibracao", "gatilho", "som"):
+        assert figura(sem, canal) == exp.figura_do_que_sente(canal, 1.0), canal
+    torto = estado({"canal": "vibracao", "controle": 0, "ha_ms": 0,
+                    "valor": {"esquerdo": 7, "direito": "x", "cor": "azul", "mascara": True}})
+    assert figura(torto, "vibracao") == exp.figura_do_que_sente("vibracao", 1.0)
+
+
 def test_a_cor_da_barra_vem_do_controle_e_a_luz_apagada_nao_vale() -> None:
     from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 

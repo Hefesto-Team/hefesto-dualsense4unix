@@ -482,8 +482,9 @@ CSS_DAS_TIRAS_DE_LUZ = """  .aceso{border-radius:8px;background:var(--app-bg);
 """
 
 
-def luzinhas(jogador: int, extra: str = "") -> str:
-    acesas = "" if jogador == 0 else PADRAO_JOGADOR[jogador]
+def luzinhas(jogador: int, extra: str = "", acesas: str | None = None) -> str:
+    if acesas is None:
+        acesas = "" if jogador == 0 else PADRAO_JOGADOR[jogador]
     saida = []
     for n in "12345":
         if n in "25":

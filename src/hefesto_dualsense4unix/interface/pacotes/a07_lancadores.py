@@ -1028,7 +1028,7 @@ def _blocos_dos_sentidos(manifesto: Any, estado: dict[str, Any] | None) -> dict[
     figuras = exp.figuras_do_painel(manifesto.opcoes,
                                     [a.cartao for a in getattr(manifesto, "acoes", ()) if a.cartao])
     if figuras:
-        forcas = exp.forcas_do_estado(estado)
+        forcas, lados = exp.forcas_do_estado(estado), exp.lados_do_estado(estado)
         leituras = exp.leituras_do_estado(estado)
         da_luz = [o for o in manifesto.opcoes if figuras.get(o.id) == exp.SENTE
                   and o.canal in exp.CANAIS_DA_LUZ]
@@ -1042,7 +1042,8 @@ def _blocos_dos_sentidos(manifesto: Any, estado: dict[str, Any] | None) -> dict[
                 continue
             ligada = ident not in _MEXIDA.apagadas
             blocos[f"#mod-figura-{ident}"] = (
-                exp.figura_do_que_sente(canal, forcas.get(canal, 0.0) if ligada else 0.0)
+                exp.figura_do_que_sente(canal, forcas.get(canal, 0.0) if ligada else 0.0,
+                                        lados.get(canal) if ligada else None)
                 if lado == exp.SENTE
                 else exp.figura_do_que_escuta(canal, leituras.get(ident) if ligada else None))
         blocos["#mod-vibra-com"] = exp.vibra_com_html(_MEXIDA.mod, _MEXIDA.vibra_com)

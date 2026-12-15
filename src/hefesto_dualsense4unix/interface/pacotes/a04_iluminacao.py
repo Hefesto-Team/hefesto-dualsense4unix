@@ -554,7 +554,7 @@ def brilho_das_luzes_acesas(c: dict[str, Any] | None, p: dict[str, Any] | None,
 
 
 def desenho_da_luz(tinta: str, brilho: float, jogador: int, dica: str = "",
-                   recuo: str = "", estado: str = "") -> str:
+                   recuo: str = "", estado: str = "", acesas: str | None = None) -> str:
     import monta
 
     incerta = estado == INCERTA
@@ -567,7 +567,7 @@ def desenho_da_luz(tinta: str, brilho: float, jogador: int, dica: str = "",
     diz = f' title="{dica}"' if dica else ""
     tira = f'<span class="tira-luz %s{aviso}"{veste}{marca}{diz}></span>'
     try:
-        lampadas = monta.luzinhas(jogador)
+        lampadas = monta.luzinhas(jogador, acesas=acesas)
     except KeyError:
         lampadas = ""
     return "\n".join(recuo + linha for linha in (
