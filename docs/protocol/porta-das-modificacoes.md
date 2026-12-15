@@ -695,7 +695,8 @@ frase, o manifesto em que falta um deles ou cujo bloco não serve. O bloco aceit
   perfil de cada jogo (abaixo, «O perfil do jogo»);
 - `titulo_do_jogo`: a expressão (`re.search`) que o `titulo_do_jogo` de cada jogo tem de casar;
 - `janelas_do_programa` (desde 08/12/2026): os app-ids da janela do próprio lançador, que nunca ativa perfil (com
-  o lançador na frente, o perfil fica no último jogo);
+  o lançador na frente, o perfil fica no último jogo), e o programa dele, quando lê o controle, não conta como jogo
+  aberto;
 - `processos` (desde 08/12/2026): os nomes do executável do emulador; o `jogo.identidade` diz o id da extensão em
   `emulador` quando o jogo roda num deles;
 - `assinatura` (desde 08/12/2026): o nome de uma variável de ambiente que marca o processo do jogo aberto pelo

@@ -127,3 +127,34 @@ def test_a_lista_fixa_nao_repete_a_janela_que_o_de_fabrica_declara() -> None:
     declarado = censo._o_que_o_pacote_declara().janelas_do_programa
     assert {"steam", "heroic"} <= declarado
     assert not declarado & steam_app.JANELAS_DAS_EXTENSOES_SEM_O_CAMPO
+
+
+def test_o_programa_do_lancador_da_extensao_ligada_nao_conta_como_jogo(ligada: Lugares) -> None:
+    assert quem_o_jogo_le._funcao(
+        "org.mentira.Lancador", "/usr/bin/org.mentira.Lancador") == "lançador"
+    assert quem_o_jogo_le._funcao("python3", "python3 /opt/ORG.MENTIRA.LANCADOR") == "lançador"
+    assert quem_o_jogo_le._funcao("jogo-de-mentira", "/opt/jogo-de-mentira") is None
+
+
+def test_o_programa_da_extensao_desligada_segue_sem_funcao(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lg = _plantar(tmp_path, BLOCO, ligada=False)
+    monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lg))
+    assert quem_o_jogo_le._funcao(
+        "org.mentira.Lancador", "/usr/bin/org.mentira.Lancador") is None
+
+
+def test_o_modulo_solto_segue_decidindo_sem_o_pacote(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+
+    arquivo = RAIZ / "src" / "hefesto_dualsense4unix" / "integrations" / "quem_o_jogo_le.py"
+    roteiro = (
+        "import importlib.util, sys; "
+        "e = importlib.util.spec_from_file_location('q', sys.argv[1]); "
+        "m = importlib.util.module_from_spec(e); sys.modules['q'] = m; "
+        "e.loader.exec_module(m); "
+        "print(m._funcao('heroic', '/usr/bin/heroic'), m._funcao('x', '/opt/x'))")
+    feito = subprocess.run([sys.executable, "-I", "-c", roteiro, str(arquivo)],
+                           capture_output=True, text=True, timeout=60, check=False, cwd=tmp_path)
+    assert (feito.returncode, feito.stdout.strip()) == (0, "lançador None"), feito.stderr[-2000:]
