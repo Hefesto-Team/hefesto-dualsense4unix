@@ -188,3 +188,7 @@ A_DECIDIR_NO_MAXIMO = 0
 def test_nenhum_arquivo_fica_a_decidir():
     sem_area = [linha["arquivo"] for linha in _linhas() if linha["area"] == MAPA.A_DECIDIR]
     assert len(sem_area) <= A_DECIDIR_NO_MAXIMO, f"sem área: {sem_area}"
+
+
+def test_todo_apoio_dos_testes_tem_chamador():
+    assert _roteiro("troca_de_area").sobras(RAIZ) == []
