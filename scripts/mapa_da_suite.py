@@ -6,6 +6,7 @@ import ast
 import csv
 import io
 import re
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -270,12 +271,26 @@ def classificar(arquivo: Path, raiz: Path, a_mao: dict[str, str]) -> dict[str, o
     }
 
 
+def arquivos_dos_testes(raiz: Path) -> list[Path]:
+    feito = subprocess.run(
+        ["git", "-C", str(raiz), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "tests"],
+        capture_output=True, text=True, check=False)
+    if feito.returncode != 0:
+        return sorted((raiz / "tests").rglob("*.py"))
+    nomes = {nome for nome in feito.stdout.split("\0") if nome.endswith(".py")}
+    return sorted(caminho for caminho in (raiz / nome for nome in nomes) if caminho.is_file())
+
+
+def arquivos_de_teste(raiz: Path) -> list[Path]:
+    return [a for a in arquivos_dos_testes(raiz) if a.name.startswith("test_")]
+
+
 def gerar(raiz: Path) -> str:
     a_mao = _a_mao(raiz)
     estranhas = sorted(set(a_mao.values()) - set(NOMES_DAS_AREAS))
     if estranhas:
         raise SystemExit(f"mapa_da_suite: área que não existe em {A_MAO}: {', '.join(estranhas)}")
-    linhas = [classificar(a, raiz, a_mao) for a in sorted((raiz / "tests").rglob("test_*.py"))]
+    linhas = [classificar(a, raiz, a_mao) for a in arquivos_de_teste(raiz)]
     saida = io.StringIO()
     escritor = csv.DictWriter(saida, fieldnames=CABECALHO, lineterminator="\n", quoting=csv.QUOTE_NONNUMERIC)
     escritor.writeheader()
