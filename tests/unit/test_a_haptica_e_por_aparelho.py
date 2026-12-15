@@ -697,3 +697,83 @@ def test_a_ancora_do_cabo_e_o_hid_usb_do_proprio_aparelho_e_nunca_o_do_radio(
     assert ancora is not None, "o cabo ligado depois não foi visto"
     assert ancora.declarado == "/devices/pci0000:00/usb3/3-8/3-8:1.3"
     assert ancora.produto == "0ce6"
+
+
+@pytest.mark.parametrize("ordem", list(itertools.permutations(range(4)))[::5])
+def test_dois_cabos_e_dois_radios_cada_cabo_no_seu_no_e_o_p1_e_o_primeiro(
+    mesa: _Mesa, ordem: tuple[int, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import dualsense_bt_audio as dba
+
+    monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", mesa.assentos.get)
+    _so_o_radio_tem_porta(monkeypatch, _P3, _P4)
+    controles = {
+        _P1: _no_cabo(mesa, _P1, 1, "3-8", 28),
+        _P2: _no_cabo(mesa, _P2, 2, "3-7", 27),
+        _P3: _Controle(_P3, "bt", "/dev/hidraw3"),
+        _P4: _Controle(_P4, "bt", "/dev/hidraw4"),
+    }
+    mesa.assentos.update({_P3: 3, _P4: 4})
+    uniqs = [list(controles)[i] for i in ordem]
+    for n in range(1, 5):
+        _o_que_caiu_e_nasceu(mesa, controles, uniqs[:n])
+    _a_placa_real_nasce(mesa, _P1, "3")
+    _a_placa_real_nasce(mesa, _P2, "1")
+    vistos = _o_que_o_ge_ve(mesa)
+    assert _o_primeiro_dualsense_do_ge(mesa) == [eh.nome_do_endpoint(_P1)], vistos
+    assert mesa.placas[_P1] not in vistos and mesa.placas[_P2] not in vistos, vistos
+    assert _o_no(mesa, _P1)["props"]["sysfs.path"] == "/devices/pci0000:00/usb3/3-8/3-8:1.3"
+    assert _o_no(mesa, _P2)["props"]["sysfs.path"] == "/devices/pci0000:00/usb3/3-7/3-7:1.3"
+    destinos = {u: mesa.lacos.vivos[_chave(u)]["destino"] for u in (_P1, _P2)}
+    assert destinos[_P1] and destinos[_P2] and destinos[_P1] != destinos[_P2], destinos
+
+
+def test_o_cabo_que_sai_e_volta_nao_derruba_quem_ficou_e_volta_a_ser_o_primeiro(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import dualsense_bt_audio as dba
+
+    monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", mesa.assentos.get)
+    _so_o_radio_tem_porta(monkeypatch, _P2, _P3)
+    controles = {
+        _P1: _no_cabo(mesa, _P1, 1, "3-8", 28),
+        _P2: _Controle(_P2, "bt", "/dev/hidraw2"),
+        _P3: _Controle(_P3, "bt", "/dev/hidraw3"),
+    }
+    mesa.assentos.update({_P2: 2, _P3: 3})
+    _o_que_caiu_e_nasceu(mesa, controles, [_P1, _P2, _P3])
+    caidos, nascidos = _o_que_caiu_e_nasceu(mesa, controles, [_P2, _P3])
+    assert caidos <= {eh.marca_do_aparelho(_P1)} and not nascidos, (caidos, nascidos)
+    caidos, nascidos = _o_que_caiu_e_nasceu(mesa, controles, [_P1, _P2, _P3])
+    assert not caidos and nascidos <= {eh.marca_do_aparelho(_P1)}, (caidos, nascidos)
+    _a_placa_real_nasce(mesa, _P1, "0")
+    assert _o_primeiro_dualsense_do_ge(mesa) == [eh.nome_do_endpoint(_P1)], _o_que_o_ge_ve(mesa)
+
+
+def test_o_cabo_que_troca_de_porta_com_o_mesmo_hidraw_ancora_na_porta_nova(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil
+
+    from tests.unit.apoio_a_haptica_chega_a_quem_entra_depois import _aparelho
+
+    _so_o_radio_tem_porta(monkeypatch)
+    p1 = _no_cabo(mesa, _P1, 1, "3-8", 28)
+    mesa.volta(p1)
+    assert _o_no(mesa, _P1)["props"]["sysfs.path"] == "/devices/pci0000:00/usb3/3-8/3-8:1.3"
+    (no,) = list((mesa.sysfs / "class" / "hidraw").iterdir())
+    (no / "device").unlink()
+    shutil.rmtree(mesa.sysfs / "devices" / "pci0000:00" / "usb3" / "3-8")
+    (mesa.sysfs / "bus" / "usb" / "devices" / "3-8").unlink()
+    hid = _aparelho(mesa.sysfs, "3-5", vid="054c", pid="0ce6", devnum=31, placa=True)
+    hid = hid / "3-5:1.3" / "0003:054C:0CE6.0099"
+    hid.mkdir(parents=True)
+    (hid / "uevent").write_text(
+        f"HID_ID=0003:0000054C:00000CE6\nHID_UNIQ={_P1}\nHID_PHYS=usb-0000:00:14.0-3-5/input3\n",
+        encoding="utf-8",
+    )
+    (no / "device").symlink_to(hid)
+    ancora = eh.ancora_do_cabo(_P1)
+    assert ancora is not None and ancora.declarado == "/devices/pci0000:00/usb3/3-5/3-5:1.3", (
+        "o cabo religado noutra porta com o mesmo hidraw segue ancorado na porta que já não existe"
+    )
