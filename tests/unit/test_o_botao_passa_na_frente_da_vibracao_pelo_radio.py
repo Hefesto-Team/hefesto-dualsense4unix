@@ -280,7 +280,7 @@ case "$1" in
   status) exit 0 ;;
   tree) printf '/org/bluez/%s\\n' $(ls '{tmp}/sys') ;;
   get-property)
-    [[ "$5" == Class ]] || exit 0
+    [[ "$5" == Class && "$3" =~ ^/org/bluez/hci[0-9]+/dev_ ]] || exit 0
     m="${{3##*/dev_}}"; f='{tmp}/classe/'"${{m//_/:}}"
     [[ -f "$f" ]] && echo "u $(cat "$f")" ;;
 esac""",
@@ -726,6 +726,71 @@ def test_a_regra_do_udev_olha_o_sintoma_quando_o_adaptador_nasce(tmp_path: Path)
     assert _aprendidos(tmp_path) == ["0bda:8771 aprendido"]
     assert _a_regra_roda({**nasceu, "ENV{DEVTYPE}": "link", "KERNEL": "hci0:256"}) is None
     assert _a_regra_roda({**nasceu, "ACTION": "remove"}) is None
+
+
+def _bond(tmp: Path, adaptador: str, mac: str, linha: str) -> None:
+    pasta = tmp / "bt" / adaptador / mac.upper()
+    pasta.mkdir(parents=True)
+    (pasta / "info").write_text(f"[General]\nName=Wireless Controller\n{linha}\n", encoding="utf-8")
+
+
+UHID = "/devices/virtual/misc/uhid/0005:054C:0CE6.00D7"
+DIARIO_DAS_1442 = ((0.0, "Bluetooth: hci0: command 0x2041 tx timeout"),
+                   (1.0, "usb 1-4: USB disconnect, device number 27"),
+                   (1.4, "usb 1-4: new full-speed USB device number 28 using xhci_hcd"))
+
+
+@pytest.mark.parametrize(
+    ("fisico", "pelo_ambiente", "bonds", "aprende"),
+    [
+        (_endereco(0).lower(), False, {CONTROLE_1: "Class=0x002508"}, True),
+        ("", True, {CONTROLE_1: "Class=0x002508"}, True),
+        ("", False, {CONTROLE_1: "Class=0x002508"}, True),
+        ("", False, {}, False),
+        (_endereco(1).lower(), False, {CONTROLE_1: "Class=0x002508"}, False),
+        (_endereco(0).lower(), False, {CONTROLE_1: "Appearance=0x03c4"}, False),
+        (_endereco(0).lower(), False, {CONTROLE_1: "Class=0x002540"}, False),
+    ],
+    ids=["dualsense-pelo-uhid", "endereco-so-no-ambiente", "sem-endereco-pelo-bond", "sem-endereco-nem-bond",
+         "saiu-de-outro-adaptador", "controle-le-pelo-uhid", "teclado-pelo-uhid"],
+)
+def test_a_saida_do_controle_pelo_uhid_se_anota_pelo_endereco_do_adaptador(
+    tmp_path: Path, fisico: str, pelo_ambiente: bool, bonds: dict[str, str], aprende: bool
+) -> None:
+    ambiente = _radio_le(tmp_path, usb=BARROT, con=[], outros=((REALTEK, []),), classes={})
+    (tmp_path / "aprendidos.tsv").write_text("33fa:0010\tdesaprendido em 2026-12-15\n", encoding="utf-8")
+    for adaptador in ([_endereco(0), _endereco(1)] if fisico else [_endereco(0)]):
+        for mac, linha in bonds.items():
+            _bond(tmp_path, adaptador, mac, linha)
+    saiu = {"ACTION": "remove", "SUBSYSTEM": "hid", "ENV{ACTION}": "remove",
+            "ENV{HID_ID}": "0005:0000054C:00000CE6", "ENV{HID_UNIQ}": CONTROLE_1.lower(),
+            "ENV{HID_PHYS}": "" if pelo_ambiente else fisico}
+    comando = _a_regra_roda(saiu)
+    assert comando is not None
+    na_borda = {**ambiente, "DEVPATH": UHID}
+    if pelo_ambiente:
+        na_borda["HID_PHYS"] = _endereco(0).lower()
+    subprocess.run(comando, env=na_borda, check=True, timeout=30)
+    _no_kernel(tmp_path, DIARIO_DAS_1442)
+    _borda(tmp_path, ambiente, "--so-le", "nasceu", "hci0")
+    assert _aprendidos(tmp_path) == (["33fa:0010 aprendido"] if aprende else ["33fa:0010 desaprendido"])
+    diario = (tmp_path / "diario").read_text(encoding="utf-8")
+    if aprende:
+        assert SOZINHO.format("0.4", "depois do timeout da busca LE") in diario
+    else:
+        assert "se reiniciou sozinha em 0.4 s sem controle clássico no adaptador" in diario
+
+
+def test_a_saida_do_controle_nao_cresce_sem_teto(tmp_path: Path) -> None:
+    ambiente = _radio_le(tmp_path, con=[CONTROLE_NO_RADIO], classes={})
+    _bond(tmp_path, _endereco(0), CONTROLE_1, "Class=0x002508")
+    agora = time.time()
+    (tmp_path / "saidas.tsv").write_text(
+        "".join(f"{agora - 1:.6f}\t-\t{_endereco(1)}\n" for _ in range(200)), encoding="utf-8")
+    _borda(tmp_path, ambiente, "--so-le", "remove", CONTROLE_1, _endereco(0).lower())
+    linhas = (tmp_path / "saidas.tsv").read_text(encoding="utf-8").splitlines()
+    assert len(linhas) == 64
+    assert linhas[-1].split("\t")[1:] == ["-", _endereco(0)]
 
 
 INICIO_DA_REMOCAO = "        cmd+=\"if [ -f '${LIB_DEST}/bt_active_mode.sh' ]; then \"\n"

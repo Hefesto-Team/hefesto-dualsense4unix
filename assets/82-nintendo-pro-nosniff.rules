@@ -1,4 +1,4 @@
-SUBSYSTEM=="hid", ACTION=="add|remove", ENV{HID_ID}=="0005:*", ENV{HID_UNIQ}=="??:??:??:??:??:??", TEST=="/usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh", RUN+="/usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh --so-le $env{ACTION} $env{HID_UNIQ}"
+SUBSYSTEM=="hid", ACTION=="add|remove", ENV{HID_ID}=="0005:*", ENV{HID_UNIQ}=="??:??:??:??:??:??", TEST=="/usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh", RUN+="/usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh --so-le $env{ACTION} $env{HID_UNIQ} $env{HID_PHYS}"
 SUBSYSTEM=="bluetooth", ACTION=="add", ENV{DEVTYPE}=="host", KERNEL=="hci[0-9]*", TEST=="/usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh", RUN+="/usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh --so-le nasceu $kernel"
 
 ACTION!="add", GOTO="hefesto_nosniff_fim"

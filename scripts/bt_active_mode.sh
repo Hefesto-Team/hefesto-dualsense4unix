@@ -40,6 +40,7 @@ MODO=tudo
 SAIU=""
 PORTA_DO_HID=""
 HCI_DO_HID=""
+ADAPTADOR_DO_HID=""
 NASCEU=""
 ALVO=""
 case "${1:-}" in
@@ -54,6 +55,13 @@ case "${1:-}" in
                 PORTA_DO_HID="${BASH_REMATCH[1]}"
                 HCI_DO_HID="${BASH_REMATCH[2]}"
             fi
+            for _fisico in "${@:4}" "${HID_PHYS:-}"; do
+                if [[ "${_fisico}" =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ && "${_fisico}" != 00:00:00:00:00:00 ]]; then
+                    ADAPTADOR_DO_HID="${_fisico^^}"
+                    break
+                fi
+            done
+            unset _fisico
         elif [[ "${2:-}" == "nasceu" && "${3:-}" =~ ^hci[0-9]+$ ]]; then
             NASCEU="$3"
         fi
@@ -81,7 +89,7 @@ if [[ "${MODO}" == "le" && -n "${DEVPATH:-}" && -z "${HEFESTO_FORA_DO_UDEV:-}" ]
     if systemd-run --quiet --collect --no-block --setenv=HEFESTO_FORA_DO_UDEV=1 \
         ${HEFESTO_PATH_DO_PACOTE:+"--setenv=HEFESTO_PATH_DO_PACOTE=${HEFESTO_PATH_DO_PACOTE}"} \
         "${BASH:-/bin/bash}" "$(readlink -f -- "${BASH_SOURCE[0]}")" --so-le "${2:-}" "${3:-}" \
-        ${PORTA_DO_HID:+"${PORTA_DO_HID}/${HCI_DO_HID}"} >/dev/null 2>&1; then
+        ${PORTA_DO_HID:+"${PORTA_DO_HID}/${HCI_DO_HID}"} ${ADAPTADOR_DO_HID:+"${ADAPTADOR_DO_HID}"} >/dev/null 2>&1; then
         exit 0
     fi
 fi
@@ -337,27 +345,41 @@ _diario_do_kernel() {
 
 _saidas_de_controle() {
     [[ -n "${SAIDAS}" && -f "${SAIDAS}" && ! -L "${SAIDAS}" ]] || return 0
-    awk -F'\t' -v porta="$1" '$2 == porta { printf "%s ", $1 }' "${SAIDAS}" 2>/dev/null || true
+    awk -F'\t' -v porta="$1" -v end="${2:-}" '$2 == porta || (end != "" && toupper($3) == end) { printf "%s ", $1 }' \
+        "${SAIDAS}" 2>/dev/null || true
+}
+
+_endereco_do_adaptador() {
+    local end=""
+    command -v btmgmt >/dev/null 2>&1 && end="$(_btmgmt --index "${1#hci}" info \
+        | sed -nE 's/^[[:space:]]*addr (([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}).*/\1/p' | head -1)"
+    if [[ -z "${end}" || "${end}" == 00:00:00:00:00:00 ]] && _bluez_de_pe; then
+        end="$(_prop_adaptador "$1" Address)"
+    fi
+    [[ "${end}" =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ && "${end}" != 00:00:00:00:00:00 ]] && printf '%s\n' "${end^^}"
+    return 0
 }
 
 _anotar_a_saida_do_controle() {
-    local info adaptador="" agora novo
-    [[ -n "${SAIDAS}" && -n "${PORTA_DO_HID}" && -n "${SAIU}" ]] || return 0
+    local info adaptador="${ADAPTADOR_DO_HID}" do_bond="" bonds=0 agora novo
+    [[ -n "${SAIDAS}" && -n "${SAIU}" ]] || return 0
     for info in "${LIB}"/*/"${SAIU}"/info; do
         [[ -f "${info}" ]] || continue
-        adaptador="${info%/*/info}"
-        adaptador="${adaptador##*/}"
-        break
+        info="${info%/*/info}"
+        [[ -n "${do_bond}" ]] || do_bond="${info##*/}"
+        bonds=$((bonds + 1))
     done
-    _e_controle_classico "${HCI_DO_HID}" "${SAIU}" "${adaptador}" || return 0
+    [[ -n "${adaptador}" || "${bonds}" -ne 1 ]] || adaptador="${do_bond^^}"
+    [[ -n "${PORTA_DO_HID}" || -n "${adaptador}" ]] || return 0
+    _e_controle_classico "${HCI_DO_HID}" "${SAIU}" "${adaptador:-${do_bond}}" || return 0
     [[ ! -L "${SAIDAS}" ]] || return 0
     [[ -d "${SAIDAS%/*}" ]] || install -d -m 0755 "${SAIDAS%/*}" 2>/dev/null || return 0
     novo="${SAIDAS}.novo"
     [[ ! -L "${novo}" ]] || return 0
     agora="$(_agora)"
     { awk -F'\t' -v agora="${agora}" -v prazo="${JANELA_DO_SINTOMA_S}" \
-        '$1 + 0 >= agora - 2 * prazo && $1 + 0 <= agora' "${SAIDAS}" 2>/dev/null
-      printf '%s\t%s\n' "${agora}" "${PORTA_DO_HID}"; } > "${novo}" 2>/dev/null || return 0
+        '$1 + 0 >= agora - 2 * prazo && $1 + 0 <= agora' "${SAIDAS}" 2>/dev/null | tail -n 63
+      printf '%s\t%s\t%s\n' "${agora}" "${PORTA_DO_HID:--}" "${adaptador:--}"; } > "${novo}" 2>/dev/null || return 0
     chmod 644 "${novo}" 2>/dev/null || true
     mv -f -- "${novo}" "${SAIDAS}" 2>/dev/null || true
     return 0
@@ -400,7 +422,7 @@ _o_que_o_kernel_diz() {
 }
 
 _aprender_pelo_sintoma() {
-    local hci="$1" usb porta veredito tentativa
+    local hci="$1" usb porta veredito tentativa endereco=""
     if ! usb="$(_usb_do_adaptador "${hci}")"; then
         log "nasceu ${hci}: não aprendi, não é adaptador USB"
         return 0
@@ -417,7 +439,9 @@ _aprender_pelo_sintoma() {
         return 0
     fi
     for tentativa in 1 2 3; do
-        veredito="$(_o_que_o_kernel_diz "${hci}" "${porta}" "$(_saidas_de_controle "${porta}")")" || veredito=""
+        [[ -n "${endereco}" ]] || endereco="$(_endereco_do_adaptador "${hci}")"
+        veredito="$(_o_que_o_kernel_diz "${hci}" "${porta}" "$(_saidas_de_controle "${porta}" "${endereco}")")" \
+            || veredito=""
         [[ "${veredito}" == *"sem controle clássico"* && "${tentativa}" -lt 3 ]] || break
         sleep 1
     done
