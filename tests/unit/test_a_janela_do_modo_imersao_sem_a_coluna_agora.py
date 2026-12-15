@@ -386,7 +386,7 @@ SENTIR_MEDIDA = r"""(function(){
       return r.width && (r.right > cx.right + 1 || r.bottom > cx.bottom + 1 || r.left < cx.left - 1); })
     .map(e => { const r = e.getBoundingClientRect();
       return e.className + ' ' + e.textContent.trim().slice(0, 20) + ' ' + [r.left, r.right, r.bottom, cx.left, cx.right, cx.bottom].map(Math.round); });
-  const vermelho = todos.filter(e => ['color', 'backgroundColor', 'borderTopColor'].some(p => {
+  const vermelho = todos.filter(e => !e.matches('.tira-luz') && ['color', 'backgroundColor', 'borderTopColor'].some(p => {
       const m = getComputedStyle(e)[p].match(/\d+/g) || [];
       return m.length >= 3 && +m[0] > 200 && +m[1] < 90 && +m[2] < 90; })).map(e => e.className);
   const acesa = f => DESENHADAS.some(c => f.innerHTML.includes(c)) || !!f.querySelector('.acesa');
@@ -396,8 +396,18 @@ SENTIR_MEDIDA = r"""(function(){
     painel: true, blocos: blocos.map(r => [r.top, r.width]), estoura: estoura, sai: sai, vermelho: vermelho,
     rola: tela.scrollHeight > tela.clientHeight + 1, janela_cabe: jr.bottom <= innerHeight && jr.right <= innerWidth,
     pilulas: Array.from(mk.querySelectorAll('.mk-q-sente > .mj-fc')).map(e => e.textContent),
+    quadros: Array.from(mk.querySelectorAll('.mk-grade-sente > .mk-q')).map(q => {
+      const r = q.getBoundingClientRect();
+      return {pilulas: Array.from(q.querySelectorAll(':scope > .mj-fc')).map(e => e.textContent),
+              caixa: [r.left, r.top, r.right, r.bottom]}; }),
+    luzes: Array.from(mk.querySelectorAll('.mk-q-luz .mk-luzes > .aceso')).map(a => ({
+      tiras: a.querySelectorAll(':scope > .tira-luz').length,
+      lampadas: a.querySelectorAll('.luzinhas > i').length,
+      acesas: a.querySelectorAll('.luzinhas > i.on').length,
+      tinta: Array.from(a.querySelectorAll(':scope > .tira-luz')).map(t => t.style.background)})),
     chaves: Array.from(mk.querySelectorAll('.mk-q-escuta .mk-cab > .nj-tog')).length,
     acesas: Array.from(mk.querySelectorAll('.mk-fig')).map(acesa),
+    tem_rolagem: Array.from(mk.querySelectorAll('.mk-fig, .mk-luzes')).filter(e => e.scrollHeight > e.clientHeight + 1).length,
     faixa: Array.from(mk.querySelectorAll('.mk-jogo > .mk-par > span:first-child')).map(e => e.textContent),
     acoes: Array.from(mk.querySelectorAll('.mk-jogo .mk-acoes button')).map(e => e.textContent.trim()),
     vibra: vibra && {dono: vibra.closest('.mk-q').querySelector('.mk-nome').textContent,
@@ -455,6 +465,17 @@ def test_a_sentir_segue_o_desenho_escolhido_e_cabe_sem_rolar(sentir_no_webkit: d
     assert not lido["rola"] and lido["janela_cabe"]
     assert not lido["vermelho"] and lido["infinitas"] == 0
     assert lido["pilulas"] == [r for _i, r, _c in SENTE_DO_MOLDE] and lido["chaves"] == 5
+    quadros = lido["quadros"]
+    assert [q["pilulas"] for q in quadros] == [["Vibração fina"], ["Motores"], ["Gatilhos"],
+                                               ["Barra de luz", "Luzes de jogador"],
+                                               ["Alto-falante"]], quadros
+    cima, baixo = quadros[:3], quadros[3:]
+    assert len({round(q["caixa"][1]) for q in cima}) == 1 and len({round(q["caixa"][1]) for q in baixo}) == 1
+    assert abs(cima[0]["caixa"][0] - baixo[0]["caixa"][0]) < 1 and abs(cima[-1]["caixa"][2] - baixo[-1]["caixa"][2]) < 1
+    luz, falante = baixo
+    assert luz["caixa"][2] - luz["caixa"][0] > 1.5 * (falante["caixa"][2] - falante["caixa"][0]), baixo
+    assert len(lido["luzes"]) == 4 and all(a["tiras"] == 2 and a["lampadas"] == 5 for a in lido["luzes"])
+    assert lido["tem_rolagem"] == 0
     (alto, largo), (alto2, largo2) = lido["blocos"]
     assert alto == alto2 and abs(largo - largo2) < 1, lido["blocos"]
     assert lido["faixa"][:3] == ["Ajuste", "Estilo", "Intensidade"]
@@ -467,8 +488,11 @@ def test_a_sentir_segue_o_desenho_escolhido_e_cabe_sem_rolar(sentir_no_webkit: d
     if cena[0] == "parado":
         assert not any(lido["acesas"]), "peça acesa sem jogo"
     else:
-        assert lido["acesas"][0] and lido["acesas"][3] and lido["acesas"][6], lido["acesas"]
-        assert not lido["acesas"][2], "o gatilho de 600 ms atrás segue aceso"
+        assert lido["acesas"][0] and lido["acesas"][3] and lido["acesas"][5], lido["acesas"]
+        assert not lido["acesas"][1] and not lido["acesas"][2], "peça acesa sem escrita do canal dela"
+        assert [bool(a["tinta"][0]) and "panel" not in a["tinta"][0] for a in lido["luzes"]] == [
+            False, True, False, False], lido["luzes"]
+        assert not any(a["acesas"] for a in lido["luzes"]), "luz de jogador acesa sem escrita nas luzes"
 
 
 def test_a_chave_desligada_apaga_a_peca_mesmo_com_a_escrita_chegando() -> None:
@@ -491,11 +515,53 @@ def test_a_chave_desligada_apaga_a_peca_mesmo_com_a_escrita_chegando() -> None:
                                           estado=estado, abas=("Sentir",), acoes=(exp.AcaoDaJanela(
                                               "ver_a_tela", "Ver a tela", "Sentir", "ligar",
                                               "O que ele escuta"),))
-        figuras = re.findall(r'id="mod-figura-[^"]+">(.*?)</div></div>', html, re.S)
-        assert len(figuras) == 11
+        figuras = _figuras(html)
+        assert len(figuras) == 10
         acesas = [any(c in f for c in DESENHADAS) or "acesa" in f for f in figuras]
-        assert acesas == [valor] * 11, (valor, acesas)
-        assert html.count(" apagada") == (0 if valor else 11)
+        assert acesas == [valor] * 10, (valor, acesas)
+        assert html.count(" apagada") == (0 if valor else 10)
+
+
+def _figuras(html: str) -> list[str]:
+    return [p.split('class="mk-q', 1)[0] for p in html.split('id="mod-figura-')[1:]]
+
+
+def _luz_de(estado: dict[str, Any], barra: bool = True, luzes: bool = True,
+            tintas: dict[int, str] | None = None) -> list[tuple[str, int]]:
+    html = exp.figura_da_luz(estado, tintas or {}, barra, luzes)
+    linhas = html.split('<div class="aceso')[1:]
+    return [(re.findall(r'class="tira-luz esq"[^>]*style="background:([^;]+);', a)[0],
+             a.count('<i class="on">')) for a in linhas]
+
+
+def test_a_barra_e_as_luzes_de_jogador_acendem_so_com_a_escrita_delas_e_no_controle_dela() -> None:
+    def estado(*escritas: dict[str, Any]) -> dict[str, Any]:
+        return {"ligado": True, "ao_vivo": {"controles": [{"jogador": 1}, {"jogador": 2}],
+                                           "escritas": list(escritas)}}
+
+    apagada = "var(--panel)"
+    assert _luz_de(estado()) == [(apagada, 0), (apagada, 0)]
+    so_a_barra = estado({"canal": "luz", "controle": 1, "ha_ms": 40})
+    assert _luz_de(so_a_barra, tintas={2: "#123456"}) == [(apagada, 0), ("#123456", 0)]
+    assert _luz_de(so_a_barra, barra=False) == [(apagada, 0), (apagada, 0)]
+    so_as_luzes = estado({"canal": "leds", "controle": 0, "ha_ms": 40})
+    assert _luz_de(so_as_luzes) == [(apagada, 1), (apagada, 0)]
+    assert _luz_de(so_as_luzes, luzes=False) == [(apagada, 0), (apagada, 0)]
+    todos = estado({"canal": "luz", "todos": True, "ha_ms": 40}, {"canal": "leds", "todos": True, "ha_ms": 40})
+    assert [t != apagada and n > 0 for t, n in _luz_de(todos)] == [True, True]
+    velha = estado({"canal": "luz", "controle": 0, "ha_ms": exp.JANELA_DA_ESCRITA_MS})
+    assert _luz_de(velha) == [(apagada, 0), (apagada, 0)]
+    assert _luz_de({**so_a_barra, "ligado": False}) == [(apagada, 0), (apagada, 0)]
+
+
+def test_a_cor_da_barra_vem_do_controle_e_a_luz_apagada_nao_vale() -> None:
+    from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
+
+    state = {"controllers": [
+        {"uniq": "aa:bb:cc:00:00:01", "player_slot": 1, "lightbar_rgb": [0, 128, 255], "lightbar_on": True},
+        {"uniq": "aa:bb:cc:00:00:02", "player_slot": 2, "lightbar_rgb": [10, 20, 30], "lightbar_on": False},
+        {"uniq": "aa:bb:cc:00:00:03", "player_slot": 3, "lightbar_rgb": None}]}
+    assert a07._tintas_da_mesa(state) == {1: "#0080FF"}
 
 
 def test_o_vibra_com_grava_pelo_gesto_dos_motores_e_mostra_o_que_o_servico_guardou(

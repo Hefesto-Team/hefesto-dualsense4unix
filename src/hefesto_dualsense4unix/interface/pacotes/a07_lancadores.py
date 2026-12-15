@@ -498,6 +498,7 @@ def _resposta(lida: desenho.Leitura | None,
         _MEXIDA.modo = _o_modo_do_servico(state)
         if exp.ID_DO_VIBRA_COM in _MEXIDA.html_mod:
             _MEXIDA.vibra_com = _vibra_com_da_mesa(state)
+        _MEXIDA.tintas = _tintas_da_mesa(state)
     return _com_as_extensoes({"mesa": {}, "blocos": {}}, cartoes,
                              lida.viraram_extensao if lida is not None else (),
                              desenho.os_outros(lida, cartoes))
@@ -911,6 +912,7 @@ class _Mexida:
     botao: tuple[str, ...] = ()
     vibra_com: tuple[str, ...] = ()
     apagadas: frozenset[str] = frozenset()
+    tintas: dict[int, str] = dataclasses.field(default_factory=dict)
 
     def limpar(self) -> None:
         self.menu = self.permissoes = self.remover = self.conf = self.imp = self.mod = ""
@@ -947,6 +949,7 @@ class _Mexida:
         self.botao = ()
         self.vibra_com = ()
         self.apagadas = frozenset()
+        self.tintas = {}
 
 
 _MEXIDA = _Mexida()
@@ -1027,8 +1030,16 @@ def _blocos_dos_sentidos(manifesto: Any, estado: dict[str, Any] | None) -> dict[
     if figuras:
         forcas = exp.forcas_do_estado(estado)
         leituras = exp.leituras_do_estado(estado)
+        da_luz = [o for o in manifesto.opcoes if figuras.get(o.id) == exp.SENTE
+                  and o.canal in exp.CANAIS_DA_LUZ]
+        if da_luz:
+            ligadas = {o.canal for o in da_luz if o.id not in _MEXIDA.apagadas}
+            blocos[f"#mod-figura-{da_luz[0].id}"] = exp.figura_da_luz(
+                estado, _MEXIDA.tintas, "luz" in ligadas, "leds" in ligadas)
         for ident, lado in figuras.items():
             canal = next(o.canal for o in manifesto.opcoes if o.id == ident)
+            if lado == exp.SENTE and canal in exp.CANAIS_DA_LUZ:
+                continue
             ligada = ident not in _MEXIDA.apagadas
             blocos[f"#mod-figura-{ident}"] = (
                 exp.figura_do_que_sente(canal, forcas.get(canal, 0.0) if ligada else 0.0)
@@ -1042,6 +1053,18 @@ def _uniqs_da_mesa(state: dict[str, Any] | None) -> list[str]:
     return list(dict.fromkeys(
         str(c.get("uniq") or "").strip() for c in (state or {}).get("controllers") or ()
         if isinstance(c, dict) and str(c.get("uniq") or "").strip()))
+
+
+def _tintas_da_mesa(state: dict[str, Any] | None) -> dict[int, str]:
+    from hefesto_dualsense4unix.app.actions.base import numero_do_controle
+    from hefesto_dualsense4unix.interface.cartao_do_controle import cor_do_swatch
+
+    tintas: dict[int, str] = {}
+    for c in (state or {}).get("controllers") or ():
+        rgb = cor_do_swatch(c) if isinstance(c, dict) and c.get("lightbar_on") is not False else None
+        if rgb is not None and any(rgb):
+            tintas.setdefault(numero_do_controle(c), "#%02X%02X%02X" % tuple(rgb))
+    return tintas
 
 
 def _vibra_com_da_mesa(state: dict[str, Any] | None) -> tuple[str, ...]:
@@ -1580,7 +1603,7 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         vivo=_vivo_da_janela(manifesto, estado), abas=tuple(manifesto.abas),
         vereditos=_MEXIDA.vereditos, ultimas=_ultimas_da_janela(estado),
         espera_o_sim=_o_que_a_atualizacao_espera(item), para=para,
-        vibra_com=_MEXIDA.vibra_com, **_pecas_da_janela(manifesto, mod_id))
+        vibra_com=_MEXIDA.vibra_com, tintas=_MEXIDA.tintas, **_pecas_da_janela(manifesto, mod_id))
 
 
 def _donos_do_conjunto(manifesto: Any, escolha_id: str) -> list[Any]:
