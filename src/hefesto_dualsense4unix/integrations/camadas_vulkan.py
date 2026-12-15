@@ -15,6 +15,7 @@ try:
     from ..utils.arquivo_de_terceiro import escrever as escrever_de_terceiro
     from ..utils.arquivo_de_terceiro import ler as ler_de_terceiro
 except ImportError:  # pragma: no cover
+    sys.path.append(str(Path(__file__).resolve().parents[1] / "utils"))
     from arquivo_de_terceiro import (  # type: ignore[no-redef]
         escrever as escrever_de_terceiro,
     )

@@ -73,9 +73,9 @@ except ImportError:  # pragma: no cover
     from hefesto_dualsense4unix.utils.saida_do_diario import escreve_no_diario
 
 try:
-    from ..utils.logging_config import get_logger
+    from .logger_do_avulso import get_logger
 except ImportError:  # pragma: no cover
-    from hefesto_dualsense4unix.utils.logging_config import get_logger
+    from logger_do_avulso import get_logger  # type: ignore[no-redef]
 
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
