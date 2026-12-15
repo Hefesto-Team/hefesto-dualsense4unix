@@ -258,6 +258,11 @@ def test_o_mapa_conta_so_o_que_o_git_tem(tmp_path, monkeypatch):
     linhas = list(csv.DictReader(MAPA.io.StringIO(MAPA.gerar(tmp_path))))
     assert [linha["arquivo"] for linha in linhas] == vistos
     assert _roteiro("troca_de_area").sobras(tmp_path) == []
+    apoio = tmp_path / "tests/unit/apoio_do_conftest.py"
+    apoio.write_text("", encoding="utf-8")
+    (tmp_path / "tests/conftest.py").write_text("import apoio_do_conftest\n", encoding="utf-8")
+    assert _roteiro("troca_de_area").sobras(tmp_path) == ["tests/unit/apoio_do_conftest.py"]
+    apoio.unlink()
     monkeypatch.setitem(globals(), "RAIZ", tmp_path)
     assert _arquivos_de_teste() == vistos and _apoios() == []
     (tmp_path / "sem-git").mkdir()
