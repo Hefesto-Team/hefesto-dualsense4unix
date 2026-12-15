@@ -63,7 +63,11 @@ from hefesto_dualsense4unix.core.physical_report_reader import (
 )
 from hefesto_dualsense4unix.core.pulso_do_radio import SEM_PULSO, Pulso, pulso_do_radio
 from hefesto_dualsense4unix.core.relogio_da_conexao import ABERTO, RELOGIO, TENTATIVA_FALHOU
-from hefesto_dualsense4unix.core.ritmo_do_fio import PISO_DA_VOLTA_S
+from hefesto_dualsense4unix.core.ritmo_do_fio import (
+    PISO_DA_VOLTA_S,
+    TETO_DA_VOLTA_DO_LEITOR_S,
+    VOLTA_DO_LEITOR_S,
+)
 from hefesto_dualsense4unix.core.speaker_scale import volume_do_percentual
 from hefesto_dualsense4unix.core.trigger_effects import (
     TAMANHO_DO_BLOCO_DO_GATILHO,
@@ -593,9 +597,9 @@ def _porta_usb_do_no(path: bytes | str) -> str | None:
 
 
 REPORT_THREAD_THROTTLE_SEC: float = numero_do_ambiente(
-    "HEFESTO_DUALSENSE4UNIX_REPORT_THROTTLE_SEC", 0.008, piso=0.0)
+    "HEFESTO_DUALSENSE4UNIX_REPORT_THROTTLE_SEC", VOLTA_DO_LEITOR_S, piso=0.0)
 
-REPORT_THREAD_THROTTLE_MAX_SEC: float = 0.032
+REPORT_THREAD_THROTTLE_MAX_SEC: float = TETO_DA_VOLTA_DO_LEITOR_S
 
 PISO_DE_ESCRITA_DO_CABO_SEC: float = PISO_DA_VOLTA_S
 
@@ -1091,9 +1095,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                 if not self.ds_thread:
                     self._descartados_depois_do_sinal += len(lidos)
                     break
-                fonte = self._fonte_do_lote
-                if fonte is not None:
-                    fonte.entregar(lidos, comecou_em)
                 if _o_buraco_da_volta(self, lidos):
                     self._consumir_lote(lidos)
                 else:
@@ -1130,6 +1131,9 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                             escrito = self.writeReport(out, geracao=geracao)
                             self._last_out_report, self._last_write_at = out, now
                             _o_quadro_saiu(self, out, escrito)
+                fonte = self._fonte_do_lote
+                if fonte is not None:
+                    fonte.entregar(lidos, comecou_em)
                 self._dormir_a_volta(acordar, lidos=bool(lidos))
             except (OSError, AttributeError) as exc:
                 self.connected = False
