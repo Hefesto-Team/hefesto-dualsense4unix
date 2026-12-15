@@ -10,6 +10,7 @@ import pytest
 
 from hefesto_dualsense4unix.core import atraso_da_entrada as ae
 from hefesto_dualsense4unix.core import backend_pydualsense as bp
+from hefesto_dualsense4unix.core import buraco_da_entrada as be
 from hefesto_dualsense4unix.daemon.subsystems import governador_do_radio as gov
 from tests.unit.test_o_governador_do_radio import (
     ADAPTADOR_A,
@@ -32,13 +33,13 @@ class _Leitor:
 def _calar(monkeypatch: pytest.MonkeyPatch, transporte: Any, segundos: float) -> float | None:
     atrasos = ae.AtrasosDaEntrada()
     agora = [100.0]
-    monkeypatch.setattr(bp, "ATRASOS", atrasos)
-    monkeypatch.setattr(bp, "uniq_do_hidraw", lambda _caminho: CONTROLE_1)
+    monkeypatch.setattr(be, "ATRASOS", atrasos)
+    monkeypatch.setattr(be, "uniq_do_hidraw", lambda _caminho: CONTROLE_1)
     monkeypatch.setattr(bp.time, "monotonic", lambda: agora[0])
     leitor = _Leitor(transporte)
-    bp._o_buraco_da_volta(leitor, [])
+    be._o_buraco_da_volta(leitor, [])
     agora[0] += segundos
-    bp._o_buraco_da_volta(leitor, [])
+    be._o_buraco_da_volta(leitor, [])
     return atrasos.ultimo(CONTROLE_1)
 
 
