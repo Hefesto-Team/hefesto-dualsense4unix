@@ -133,6 +133,112 @@ def test_fora_do_nativo_a_ponte_segue_subindo_pelo_fluxo(sala: Mesa) -> None:
     assert dict(sala.sub._ouvidos_do_radio) == {}
 
 
+ORDENS = ((0,), (2, 0), (3, 1, 0), (1, 3, 0, 2))
+
+
+def _ate_subir(sala: Mesa, uniq: str) -> None:
+    for _ in range(40):
+        sala.volta()
+        if uniq in sala.sub._pontes:
+            return
+        time.sleep(0.05)
+    raise AssertionError(f"a ponte de {uniq} não subiu com o sinal")
+
+
+@pytest.mark.parametrize("ordem", ORDENS, ids=["P1", "P3-P1", "P4-P2-P1", "P2-P4-P1-P3"])
+def test_fora_do_nativo_o_fluxo_que_abre_e_fecha_mudo_nao_faz_a_ponte_subir_e_cair_em_laco(
+    sala: Mesa, ordem: tuple[int, ...]
+) -> None:
+    sala.sub._daemon = _daemon_real(nativo=False)
+    quem = [MESA[i] for i in ordem]
+    for _ in range(5):
+        sala.abrir_a_sala(*quem)
+        _voltas(sala, 1)
+        sala.servidor.calar(FORJA)
+        _voltas(sala, 1)
+    assert len(sala.canos) == len(quem), (
+        f"o fluxo mudo que abre e fecha subiu a ponte {len(sala.canos)} vezes "
+        f"para {len(quem)} controles: o laço de sobe e cai"
+    )
+    sala.abrir_a_sala(*quem)
+    _voltas(sala, 1)
+    assert sala.sub._pontes == {}, "a ponte que caiu vazia subiu de novo sem sinal"
+    alvo = quem[-1]
+    sala.fonte(af.nome_do_sink(alvo)).quadro = VOZ
+    sala.esperar(af.nome_do_sink(alvo), True)
+    _ate_subir(sala, alvo)
+    sala.esperar_o_fio(alvo, som=True, haptica=False)
+    assert sorted(sala.sub._pontes) == [alvo], "subiu ponte de quem não tem sinal"
+    sala.fonte(af.nome_do_sink(alvo)).quadro = None
+    sala.servidor.calar(FORJA)
+    _voltas(sala, 1)
+    sala.abrir_a_sala(*quem)
+    _voltas(sala, 1)
+    assert sorted(sala.sub._pontes) == [alvo], (
+        "a ponte que levou som voltou a esperar sinal: o fluxo do jogo deixou de subi-la"
+    )
+
+
+@pytest.mark.parametrize("ordem", ORDENS[1:], ids=["P3-P1", "P4-P2-P1", "P2-P4-P1-P3"])
+def test_depois_da_queda_vazia_o_rumble_do_proprio_hefesto_sobe_a_ponte_na_hora(
+    sala: Mesa, ordem: tuple[int, ...]
+) -> None:
+    from types import MappingProxyType, SimpleNamespace
+
+    sala.sub._daemon = _daemon_real(nativo=False)
+    quem = [MESA[i] for i in ordem]
+    sala.abrir_a_sala(*quem)
+    _voltas(sala, 1)
+    sala.servidor.calar(FORJA)
+    _voltas(sala, 1)
+    assert sala.sub._pontes == {}
+    alvo = quem[0]
+    marca = sala.sub._aparelho_de[alvo]
+    sala.sub._tocadores = MappingProxyType({marca: SimpleNamespace(
+        vivo=True, dono=alvo, nivel=(0, 0), parar=lambda: None)})
+    sala.abrir_a_sala(*quem)
+    sala.volta()
+    assert sorted(sala.sub._pontes) == [alvo], (
+        "o rumble do próprio Hefesto esperou o ouvido para subir a ponte"
+    )
+
+
+def test_a_ponte_derrubada_no_meio_da_leitura_diz_que_desceu_e_a_fonte_seca_diz_que_secou(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import os
+
+    monkeypatch.setattr(af, "a_ponte_do_radio_pode_subir", lambda: (True, ""))
+
+    def _saida(derrubar: bool) -> str:
+        leituras = [0]
+        ponte: Any = None
+
+        def _fonte(quantos: int) -> bytes:
+            leituras[0] += 1
+            if leituras[0] < 3:
+                return bytes(quantos)
+            if derrubar:
+                ponte._parar.set()
+            return b""
+
+        leitura, escrita = os.pipe()
+        ponte = af.PonteDeSomPorRadio(
+            uniq=MESA[0], abrir_hidraw=lambda: escrita, fonte_de_pcm=_fonte,
+        )
+        with structlog.testing.capture_logs() as registros:
+            assert ponte.subir()
+            ponte._thread.join(timeout=5.0)
+        os.close(leitura)
+        saidas = [r for r in registros if r.get("event") == "som_radio_ponte_saiu"]
+        assert len(saidas) == 1, registros
+        assert ponte.levou_algo() is False
+        return str(saidas[0]["por_que"])
+
+    assert _saida(derrubar=True) == "a ponte desceu"
+    assert _saida(derrubar=False) == "a fonte do som secou"
+
+
 def _vigiar(daemon: Any, *agoras: float) -> list[dict[str, Any]]:
     async def _roteiro() -> list[dict[str, Any]]:
         with structlog.testing.capture_logs() as registros:

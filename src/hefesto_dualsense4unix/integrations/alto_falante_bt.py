@@ -2520,6 +2520,8 @@ class PonteDeSomPorRadio:
             while not parar.is_set():
                 report = bomba.um_report()
                 if report is None:
+                    if parar.is_set():
+                        break
                     logger.info("som_radio_fonte_secou", uniq=self.uniq)
                     por_que = "a fonte do som secou"
                     break
@@ -2576,6 +2578,13 @@ class PonteDeSomPorRadio:
             vaga.soltar(por_que)
         except Exception:
             logger.debug("som_radio_vaga_nao_saiu", uniq=self.uniq, exc_info=True)
+
+    def levou_algo(self) -> bool:
+        bomba = self._bomba
+        if bomba is None:
+            return False
+        contagem = bomba.contagem
+        return contagem.quadros_opus > 0 or contagem.hapticos_no_fio > 0
 
     def terminou_sozinha(self) -> bool:
         thread = self._thread
