@@ -289,11 +289,14 @@ class PhysicalReportReader:
         path_provider: Callable[[], str | None],
         vpad: Any,
         *,
+        jogo_aberto: Callable[[], bool],
         time_fn: Callable[[], float] = time.monotonic,
         opener: Callable[[str], int] | None = None,
     ) -> None:
         self._path_provider = path_provider
         self._vpad = vpad
+        self._jogo_aberto = jogo_aberto
+        self._repassando: bool | None = None
         self._time_fn = time_fn
         self._opener: Callable[[str], int] = (
             opener if opener is not None else _open_por_caminho
@@ -462,8 +465,7 @@ class PhysicalReportReader:
         self._reset_gatilho()
         self._voltar_do_mudo(self._time_fn(), motivo="leitor_parou")
         self._fechar_a_sessao_de_jogo(motivo="leitor_parou")
-        with contextlib.suppress(Exception):
-            self._vpad.set_motion_streaming(False)
+        self._largar_o_repasse()
 
     def request_reopen(self, reason: str = "retarget") -> None:
         logger.info("motion_reader_reopen_requested", reason=reason)
@@ -541,8 +543,7 @@ class PhysicalReportReader:
             self._uniq_aberto = uniq_do_hidraw(path)
             logger.info("motion_reader_started", path=path)
             RELOGIO.marcar(self._uniq_aberto, MOVIMENTO)
-            with contextlib.suppress(Exception):
-                self._vpad.set_motion_streaming(True)
+            self._seguir_o_jogo()
             try:
                 self._read_until_lost(fd, silence_budget_for(path))
             finally:
@@ -552,8 +553,7 @@ class PhysicalReportReader:
                 self._reset_jack()
                 self._reset_battery()
                 self._reset_gatilho()
-                with contextlib.suppress(Exception):
-                    self._vpad.set_motion_streaming(False)
+                self._largar_o_repasse()
             if not self._stop_flag.is_set():
                 time.sleep(0.1)
 
@@ -623,13 +623,14 @@ class PhysicalReportReader:
             return
         self._voltar_do_mudo(agora)
         self._valido_em = agora
+        repassa = self._seguir_o_jogo()
         self._observe_contador(data, base)
         self._observe_touchpad_click(data, base)
         self._observe_mic_button(data, base)
         self._observe_jack(data, base)
         self._observe_battery(data, base)
         self._observe_gatilho(data, base)
-        if not callable(getattr(self._vpad, "forward_motion", None)):
+        if not repassa or not callable(getattr(self._vpad, "forward_motion", None)):
             return
         window = _janela_com_base(data, base)
         if window is None:
@@ -637,6 +638,37 @@ class PhysicalReportReader:
         self._acompanhar_a_sessao_de_jogo()
         self._lidos += 1
         self._maybe_emit(window)
+
+    def _seguir_o_jogo(self) -> bool:
+        try:
+            jogo = bool(self._jogo_aberto())
+        except Exception as exc:
+            logger.debug("motion_reader_jogo_nao_respondeu", err=str(exc))
+            jogo = True
+        if jogo == self._repassando:
+            return jogo
+        self._repassando = jogo
+        self._last_window = None
+        self._last_carimbo = None
+        self._reset_touchpad_click()
+        self._reset_mic_button()
+        self._reset_jack()
+        self._reset_battery()
+        if not jogo:
+            self._fechar_a_sessao_de_jogo(motivo="jogo_fechou")
+        with contextlib.suppress(Exception):
+            self._vpad.set_motion_streaming(jogo)
+        logger.info(
+            "motion_reader_repasse",
+            player=getattr(self._vpad, "player", "?"),
+            jogo_aberto=jogo,
+        )
+        return jogo
+
+    def _largar_o_repasse(self) -> None:
+        self._repassando = None
+        with contextlib.suppress(Exception):
+            self._vpad.set_motion_streaming(False)
 
     def _espera_ate_o_mudo(self) -> float:
         if self._mudo or self._valido_em is None:

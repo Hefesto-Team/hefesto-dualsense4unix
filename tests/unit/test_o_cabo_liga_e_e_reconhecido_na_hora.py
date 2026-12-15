@@ -269,7 +269,9 @@ class TestOLeitorNaoDormeORecuo:
             aberto.set()
             return os.dup(leitor_r)
 
-        leitor = prr.PhysicalReportReader(lambda: estado["no"], Vpad(), opener=abrir)
+        leitor = prr.PhysicalReportReader(
+            lambda: estado["no"], Vpad(), opener=abrir, jogo_aberto=lambda: True
+        )
         return leitor, estado, aberto
 
     def _no_recuo_longo(self, leitor: prr.PhysicalReportReader) -> None:
@@ -1332,7 +1334,9 @@ class TestCadaPecaCarimbaORelogio:
             aberto.set()
             return os.dup(leitor_r)
 
-        leitor = prr.PhysicalReportReader(lambda: "/dev/hidraw9", Vpad(), opener=abrir)
+        leitor = prr.PhysicalReportReader(
+            lambda: "/dev/hidraw9", Vpad(), opener=abrir, jogo_aberto=lambda: True
+        )
         try:
             leitor.start()
             assert aberto.wait(1.0)

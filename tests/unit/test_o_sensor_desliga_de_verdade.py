@@ -111,7 +111,9 @@ class _VpadDeMentira:
 
 
 def _reader_com_peca(vpad: Any, uniq: str | None) -> Any:
-    leitor = prr.PhysicalReportReader(path_provider=lambda: None, vpad=vpad)
+    leitor = prr.PhysicalReportReader(
+        path_provider=lambda: None, vpad=vpad, jogo_aberto=lambda: True
+    )
     leitor._uniq_aberto = uniq
     return leitor
 

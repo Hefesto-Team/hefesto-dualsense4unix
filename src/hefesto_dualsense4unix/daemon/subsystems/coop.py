@@ -1439,14 +1439,17 @@ class CoopManager:
                 return None
             return path if isinstance(path, str) else None
 
+        from hefesto_dualsense4unix.daemon.subsystems.gamepad import _autoridade_do_jogo
         from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
             make_broker_opener,
         )
 
+        daemon = self._daemon
         reader = PhysicalReportReader(
             path_provider=_player_hidraw,
             vpad=vpad,
-            opener=make_broker_opener(self._daemon),
+            opener=make_broker_opener(daemon),
+            jogo_aberto=lambda: _autoridade_do_jogo(daemon),
         )
         reader.start()
         player.motion_reader = reader
