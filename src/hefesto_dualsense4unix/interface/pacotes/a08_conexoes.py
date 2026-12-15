@@ -2959,9 +2959,6 @@ def _a_espera_da_ponte(cena: dict[str, Any], lid: str) -> list[dict[str, Any]]:
 def fala_da_lotacao(lug: dict[str, Any], cena: dict[str, Any]) -> str:
     lid = str(lug["id"])
     partes = [f"{len(_pontes(cena, lid))} de {n_max_do_lugar(cena, lid)} com som e vibração"]
-    esperam = len(_a_espera_da_ponte(cena, lid))
-    if esperam:
-        partes.append(f"{esperam} à espera do jogo")
     canais = _canais_de(cena, lid)
     if canais is not None:
         partes.append(f"{canais} de {CANAIS_DO_BT} canais")
@@ -2996,10 +2993,6 @@ NADA_NO_ADAPTADOR = "Nenhum aparelho neste adaptador"
 QUEM_PESA_AQUI = "Quem pesa aqui"
 MENOS = "\u2212"
 """O sinal de menos tipográfico, à frente dos canais que uma fonte tira."""
-
-
-def leva_com_som_e_vibracao(n: int) -> str:
-    return f"Leva {n} com som e vibração"
 
 
 def _a_regua_da_cena(cena: dict[str, Any]) -> Any:
@@ -3047,12 +3040,11 @@ def html_do_peso_no_lugar(lug: dict[str, Any], cena: dict[str, Any]) -> str:
         + f'</span><span class="v">{MENOS}{_plural_de(n, "canal", "canais")}</span></li>'
         for nome, banda, n in _quem_pesa(cena, lid, regua))
     quedas = _fala_das_quedas(_quedas_do_adaptador(cena, lid))
-    texto = leva_com_som_e_vibracao(n_max_do_lugar(cena, lid))
     if not itens and not quedas:
-        return f'<span class="leva">{texto}</span>'
+        return ""
     corpo = (f"<ul>{itens}</ul>" if itens else "") + (
         f'<p class="od-quedas">{_x(quedas)}</p>' if quedas else "")
-    return (f'<span class="leva pesa" tabindex="0" data-alvo="{_x(lid)}">{texto}'
+    return (f'<span class="leva pesa" tabindex="0" data-alvo="{_x(lid)}">{QUEM_PESA_AQUI}'
             f'{_o_detalhe(QUEM_PESA_AQUI, "", corpo)}</span>')
 
 
