@@ -217,7 +217,20 @@ class TestALinha17:
         assert mesa.aparelho() == {P1: lampada(1), P3: lampada(2), P4: lampada(3)}
 
         mesa.volta(1)
-        assert mesa.tela() == {P1: 1, P2: 2, P3: 3, P4: 4}
+        assert mesa.tela() == {P1: 1, P3: 2, P4: 3, P2: 4}, "quem voltou empurrou quem ficou"
+        mesa.reg.liberar_as_lampadas()
+        assert mesa.aparelho() == {
+            P1: lampada(1), P3: lampada(2), P4: lampada(3), P2: lampada(4)
+        }
+        assert [mesa.reg.numero_de_jogador(u) for u in (P1, P2, P3, P4)] == [1, 4, 2, 3]
+
+        mesa.sai(2)
+        mesa.relogio.avancar(VINTE_SEGUNDOS)
+        mesa.tique()
+        assert mesa.tela() == {P1: 1, P4: 3, P2: 4}, "dentro do prazo alguém andou"
+        mesa.relogio.passar_o_prazo()
+        mesa.tique()
+        assert mesa.tela() == {P1: 1, P4: 2, P2: 3}, "o prazo passou e a fila não fechou"
 
     def test_o_prazo_e_o_do_posto_de_primario(self) -> None:
         assert prazo_do_lugar_guardado() == PRIMARIO_RESERVA_SEC
@@ -670,7 +683,9 @@ def test_a_troca_na_tela_vale_na_hora_e_so_para_os_trocados(alvo: int, numero: i
     mesa.sai(0)
     mesa.relogio.passar_o_prazo()
     mesa.tique()
+    mesa.reg.liberar_as_lampadas()
     mesa.volta(0)
+    mesa.reg.liberar_as_lampadas()
     antes = _o_que_cada_um_diz(mesa)
     som = _SomQueOuve()
     from hefesto_dualsense4unix.daemon.subsystems.base import a_troca_da_tela_vale_na_hora
