@@ -2548,12 +2548,9 @@ def jogo_do_ouvido(daemon: Any) -> str:
     if steam_appid_from_wm_class(classe) is not None:
         return f"janela:{classe}"
     try:
-        from hefesto_dualsense4unix.integrations.jogos_locais import (
-            jogo_da_janela,
-            jogos_de_janela_prontos,
-        )
+        from hefesto_dualsense4unix.daemon.subsystems.identidade_do_jogo import e_janela_de_jogo
 
-        if jogo_da_janela(classe, jogos_de_janela_prontos()) is not None:
+        if e_janela_de_jogo(daemon, classe):
             return f"janela:{classe}"
     except Exception:
         logger.debug("tato_catalogo_de_janelas_indisponivel", exc_info=True)

@@ -301,3 +301,25 @@ def test_o_perfil_trocou_e_o_jogo_identidade_dizem_o_mesmo_jogo_da_janela(
     _janela_em_foco(d, "outro-programa")
     assert _dito_com(d, "Meu Zelda renomeado")["jogo"] is None
     assert _identidade_de(d, monkeypatch)["chave"] is None
+
+
+@pytest.mark.parametrize("mesa", sorted(MESAS))
+def test_a_janela_do_jogo_que_so_a_extensao_declara_entra_em_cena(
+        monkeypatch: pytest.MonkeyPatch, mesa: str) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import tato_vivo
+
+    monkeypatch.setattr(jogos_locais, "jogos_de_janela_prontos", lambda: [])
+    jogos = {"qualquer-lancador": [{"chave": "um-jogo", "nome": "Um jogo",
+                                    "janela": "Janela-Do-Jogo"}]}
+    d = _servico(MESAS[mesa], "daemon", None)
+    _janela_em_foco(d, "janela-do-jogo")
+    d._mods_supervisor = SimpleNamespace(porta=_porta_com(jogos, ("qualquer-lancador",)))
+    assert d._janela_de_jogo_em_foco() is True
+    assert tato_vivo.ha_jogo(d) is True
+    assert tato_vivo.jogo_do_ouvido(d) == "janela:janela-do-jogo"
+
+    d._mods_supervisor = SimpleNamespace(porta=_porta_com(jogos, ()))
+    assert d._janela_de_jogo_em_foco() is False
+    assert tato_vivo.ha_jogo(d) is False and tato_vivo.jogo_do_ouvido(d) == ""
+    d._mods_supervisor = None
+    assert d._janela_de_jogo_em_foco() is False
