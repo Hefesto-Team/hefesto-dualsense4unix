@@ -389,6 +389,36 @@ def _a_linha_do_wifi(vizinhas: list[dict]) -> str:
     return pedacos[0]
 
 
+O_TITULO_DA_LISTA_ROLADA = r"""(function(){
+  document.getElementById('rd-b-conectar').click();
+  var lista = document.querySelector('#rd-painel .achados');
+  var rot = lista.querySelector('.grupo-rot'), achados = lista.querySelectorAll('.achado');
+  var topo = function(e){ return e.getBoundingClientRect().top; };
+  lista.scrollTop = 10000;
+  return JSON.stringify({rolou: lista.scrollTop > 0, titulo: rot.textContent,
+    titulo_no_topo: Math.abs(topo(rot) - topo(lista)) < 2,
+    titulo_cobre: getComputedStyle(rot).backgroundColor,
+    primeiro_por_baixo: achados[0].getBoundingClientRect().bottom < rot.getBoundingClientRect().bottom,
+    barra: lista.offsetWidth - lista.clientWidth});
+})()"""
+
+
+@pytest.mark.parametrize("vista", [VISTA, (950, 809)], ids=["1212", "950"])
+def test_rolada_a_lista_o_titulo_fica_e_a_barra_fina_aparece(vista):
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    campos = {k: v for k, v in a08.campos_da_secao(cena_procurando_com_seis(2)).items()
+              if isinstance(v, (str, list))}
+    passo = f"(function(){{ ({APLICAR})({json.dumps(campos)}); return {O_TITULO_DA_LISTA_ROLADA}; }})()"
+    lido = _no_webkit(PAGINA, vista, [passo])[0]
+    lido = json.loads(lido) if isinstance(lido, str) else lido
+    assert lido["rolou"] and lido["titulo"].startswith("Outros aparelhos"), lido
+    assert lido["titulo_no_topo"] and lido["primeiro_por_baixo"], \
+        "o título fica no topo da lista e os cartões passam por baixo dele"
+    assert lido["titulo_cobre"] not in ("rgba(0, 0, 0, 0)", "transparent"), lido
+    assert 0 < lido["barra"] <= 8, "a barra de rolagem aparece e é fina"
+
+
 def test_na_rede_de_5_ghz_a_linha_do_wifi_mostra_as_vizinhas_de_2_4_e_diz_a_banda():
     linha = _a_linha_do_wifi([{"mhz": 2412, "largura": 20}, {"mhz": 2462, "largura": 20}])
     pintadas = re.findall(r'<i class="v"', linha)

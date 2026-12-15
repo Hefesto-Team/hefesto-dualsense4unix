@@ -1102,6 +1102,12 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .painel[data-tipo="conectar"] .conectar{flex:1 1 auto;min-height:0}
   .radio .painel[data-tipo="conectar"] .achados{flex:1 1 auto;min-height:0;overflow-y:auto;
     padding-right:4px}
+  .radio .painel[data-tipo="conectar"] .grupo-rot{position:sticky;top:0;z-index:1;margin-top:0;
+    padding:2px 0 4px;background:var(--panel)}
+  .radio .painel[data-tipo="conectar"] .achados::-webkit-scrollbar{width:6px}
+  .radio .painel[data-tipo="conectar"] .achados::-webkit-scrollbar-track{background:transparent}
+  .radio .painel[data-tipo="conectar"] .achados::-webkit-scrollbar-thumb{
+    background:var(--border-forte);border-radius:3px}
   .radio .grupo{display:flex;flex-direction:column;gap:6px}
   .radio .grupo-rot{font-size:11px;font-weight:600;display:flex;align-items:center;gap:6px;
     margin-top:2px;color:var(--cor-do-grupo)}
