@@ -154,8 +154,8 @@ python3Packages.buildPythonApplication rec {
         $out/lib/udev/rules.d/81-hefesto-usb-power.rules
     install -Dm644 assets/81-hefesto-usb-host-power.rules \
         $out/lib/udev/rules.d/81-hefesto-usb-host-power.rules
-    install -Dm644 assets/82-nintendo-pro-nosniff.rules \
-        $out/lib/udev/rules.d/82-nintendo-pro-nosniff.rules
+    bash scripts/regra_do_pacote.sh assets/82-nintendo-pro-nosniff.rules \
+        $out/lib/udev/rules.d $out/libexec/hefesto-dualsense4unix
     install -Dm644 assets/83-hefesto-bond-snapshot.rules \
         $out/lib/udev/rules.d/83-hefesto-bond-snapshot.rules
     install -Dm644 assets/84-nintendo-pro-variant.rules \
@@ -167,15 +167,14 @@ python3Packages.buildPythonApplication rec {
 
     install -Dm755 scripts/bt_nosniff_now.sh \
         $out/libexec/hefesto-dualsense4unix/bt_nosniff_now.sh
+    install -Dm755 scripts/bt_active_mode.sh \
+        $out/libexec/hefesto-dualsense4unix/bt_active_mode.sh
     install -Dm755 scripts/bt_bonds_snapshot.sh \
         $out/libexec/hefesto-dualsense4unix/bt_bonds_snapshot.sh
     install -Dm644 assets/systemd/hefesto-bt-bonds-snapshot.service \
         $out/lib/systemd/system/hefesto-bt-bonds-snapshot.service
     install -Dm644 assets/systemd/hefesto-bt-bonds-snapshot.timer \
         $out/lib/systemd/system/hefesto-bt-bonds-snapshot.timer
-    substituteInPlace $out/lib/udev/rules.d/82-nintendo-pro-nosniff.rules \
-        --replace-fail /usr/local/lib/hefesto-dualsense4unix \
-                       $out/libexec/hefesto-dualsense4unix
     substituteInPlace $out/lib/udev/rules.d/83-hefesto-bond-snapshot.rules \
         --replace-fail /usr/local/lib/hefesto-dualsense4unix \
                        $out/libexec/hefesto-dualsense4unix \
@@ -194,6 +193,8 @@ python3Packages.buildPythonApplication rec {
     grep -q "^Environment=HEFESTO_BROKER_LOGINCTL=" $out/lib/systemd/system/hefesto-hidraw-broker.service
     wrapProgram $out/libexec/hefesto-dualsense4unix/bt_nosniff_now.sh \
         --prefix PATH : ${lib.makeBinPath ([ coreutils util-linux ] ++ lib.optional (bluez != null) bluez)}
+    wrapProgram $out/libexec/hefesto-dualsense4unix/bt_active_mode.sh \
+        --prefix PATH : ${lib.makeBinPath ([ coreutils findutils gawk util-linux systemd ] ++ lib.optional (bluez != null) bluez)}
     wrapProgram $out/libexec/hefesto-dualsense4unix/bt_bonds_snapshot.sh \
         --prefix PATH : ${lib.makeBinPath [ coreutils findutils gawk util-linux ]}
 

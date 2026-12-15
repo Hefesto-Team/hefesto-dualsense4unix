@@ -131,6 +131,8 @@ install -Dm644 -t %{buildroot}%{_udevrulesdir} \
     assets/83-hefesto-bond-snapshot.rules \
     assets/84-nintendo-pro-variant.rules \
     assets/85-hefesto-o-cabo-assume.rules
+bash scripts/regra_do_pacote.sh assets/82-nintendo-pro-nosniff.rules \
+    %{buildroot}%{_udevrulesdir} %{_datadir}/%{app_id}/scripts
 install -Dm644 assets/modprobe/hefesto-dualsense-storm.conf \
     %{buildroot}/usr/lib/modprobe.d/hefesto-dualsense-storm.conf
 install -Dm644 assets/modprobe.d/hefesto-btusb-no-autosuspend.conf \
@@ -280,6 +282,11 @@ if [ $1 -eq 0 ]; then
     %{_datadir}/%{app_id}/scripts/disparo_do_udev.sh --preparar-a-remocao || :
 fi
 if [ $1 -eq 0 ]; then
+    if [ -f %{_datadir}/%{app_id}/scripts/bt_active_mode.sh ]; then
+        bash %{_datadir}/%{app_id}/scripts/bt_active_mode.sh --devolver-le >/dev/null 2>&1 || :
+    fi
+    rm -rf /var/lib/hefesto-dualsense4unix/le-desligado /var/lib/hefesto-dualsense4unix/trava-na-busca-le.tsv \
+        /var/lib/hefesto-dualsense4unix/trava-na-busca-le.tsv.novo
     rm -f /usr/local/lib/hefesto-dualsense4unix/bt_nosniff_now.sh \
           /usr/local/lib/hefesto-dualsense4unix/bt_bonds_snapshot.sh \
           /etc/systemd/system/hefesto-bt-bonds-snapshot.service
