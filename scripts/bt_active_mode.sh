@@ -7,7 +7,7 @@ set -euo pipefail
 
 if [[ -n "${SUDO_UID:-}" || -n "${SUDO_USER:-}" ]]; then
     unset HEFESTO_SYS_BLUETOOTH HEFESTO_BT_LIB HEFESTO_MAQUINA_JSON HEFESTO_RADIO_TRAVA HEFESTO_RADIO_TRAVA_PRAZO_S \
-        HEFESTO_BT_APELIDOS
+        HEFESTO_BT_APELIDOS HEFESTO_LE_MARCAS
 fi
 SYS_BLUETOOTH="${HEFESTO_SYS_BLUETOOTH:-/sys/class/bluetooth}"
 SYS_BLUETOOTH="${SYS_BLUETOOTH%/}"
@@ -30,13 +30,34 @@ _registrar() {
 }
 log() { _registrar "$*"; [[ "${QUIET:-0}" -eq 1 ]] || printf '%s\n' "$*"; }
 
-if [[ "$(id -u)" -ne 0 ]]; then
+QUIET=0
+MODO=tudo
+SAIU=""
+case "${1:-}" in
+    --quiet) QUIET=1 ;;
+    --so-le)
+        MODO=le
+        QUIET=1
+        if [[ "${2:-}" == "remove" && "${3:-}" =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]]; then
+            SAIU="${3^^}"
+        fi
+        ;;
+    --devolver-le) MODO=devolver ;;
+    --estado-le) MODO=estado ;;
+esac
+
+if [[ "${MODO}" != "estado" && "$(id -u)" -ne 0 ]]; then
     printf 'bt_active_mode.sh: requer root\n' >&2
     exit 1
 fi
 
-QUIET=0
-[[ "${1:-}" == "--quiet" ]] && QUIET=1
+if [[ "${MODO}" == "le" && -n "${DEVPATH:-}" && -z "${HEFESTO_FORA_DO_UDEV:-}" ]] \
+    && command -v systemd-run >/dev/null 2>&1; then
+    if systemd-run --quiet --collect --no-block --setenv=HEFESTO_FORA_DO_UDEV=1 \
+        /bin/bash "$(readlink -f -- "${BASH_SOURCE[0]}")" --so-le "${2:-}" "${3:-}" >/dev/null 2>&1; then
+        exit 0
+    fi
+fi
 
 _bluez_de_pe() {
     command -v busctl >/dev/null 2>&1 || return 1
@@ -192,8 +213,165 @@ _hci_com_nintendo() {
     done <<<"$(find "${LIB}" -mindepth 3 -maxdepth 3 -type f -name info 2>/dev/null || true)"
 }
 
+FIRMWARE_QUE_TRAVA_NA_BUSCA_LE=("33fa:0010")
+
+MARCAS_LE="${HEFESTO_LE_MARCAS:-}"
+if [[ -z "${MARCAS_LE}" && "${LIB}" == "/var/lib/bluetooth" ]]; then
+    MARCAS_LE="/var/lib/hefesto-dualsense4unix/le-desligado"
+fi
+MARCAS_LE="${MARCAS_LE%/}"
+
+_btmgmt() {
+    timeout 5 btmgmt "$@" </dev/null 2>/dev/null || true
+}
+
+_firmware_que_trava() {
+    local modalias usb id
+    modalias="$(cat "${SYS_BLUETOOTH}/$1/device/modalias" 2>/dev/null || true)"
+    [[ "${modalias,,}" =~ ^usb:v([0-9a-f]{4})p([0-9a-f]{4}) ]] || return 1
+    usb="${BASH_REMATCH[1]}:${BASH_REMATCH[2]}"
+    for id in "${FIRMWARE_QUE_TRAVA_NA_BUSCA_LE[@]}"; do
+        [[ "${usb}" == "${id,,}" ]] && return 0
+    done
+    return 1
+}
+
+_classe_do_aparelho() {
+    local hci="$1" mac="$2" adaptador="$3" classe=""
+    if _bluez_de_pe; then
+        classe="$(busctl get-property org.bluez "/org/bluez/${hci}/dev_${mac//:/_}" org.bluez.Device1 Class \
+            2>/dev/null | awk '{print $NF}' || true)"
+    fi
+    if [[ ! "${classe}" =~ ^[0-9]+$ ]]; then
+        classe="$(sed -n 's/^Class=//p' "${LIB}/${adaptador}/${mac}/info" 2>/dev/null | head -1 || true)"
+    fi
+    [[ "${classe}" =~ ^(0x[0-9A-Fa-f]+|[0-9]+)$ ]] && printf '%d\n' "${classe}"
+    return 0
+}
+
+_e_controle_classico() {
+    local classe
+    classe="$(_classe_do_aparelho "$@")"
+    [[ -n "${classe}" ]] || return 1
+    (( ((classe >> 8) & 0x1f) == 5 )) || return 1
+    (( ((classe >> 2) & 0xf) == 1 || ((classe >> 2) & 0xf) == 2 ))
+}
+
+_le_do_adaptador() {
+    local info
+    info="$(_btmgmt --index "${1#hci}" info)"
+    LE_END="$(sed -nE 's/^[[:space:]]*addr (([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}).*/\1/p' <<<"${info}" | head -1)"
+    LE_END="${LE_END^^}"
+    LE_AJUSTES="$(sed -nE 's/^[[:space:]]*current settings:[[:space:]]*//p' <<<"${info}" | head -1)"
+    LE_LIGADO=0
+    [[ " ${LE_AJUSTES} " == *" le "* ]] && LE_LIGADO=1
+    [[ -n "${LE_END}" && -n "${LE_AJUSTES}" ]]
+}
+
+_le_conciliar() {
+    local hci n marca mac tipo controles le_alheio trava fragil=0
+    command -v btmgmt >/dev/null 2>&1 || return 0
+    for hci in "${ADAPTADORES[@]}"; do
+        _firmware_que_trava "${hci}" && fragil=1
+    done
+    [[ "${fragil}" -eq 1 ]] || return 0
+    if [[ -n "${MARCAS_LE}" && ! -L "${MARCAS_LE}" ]] && command -v flock >/dev/null 2>&1 \
+        && install -d -m 700 "${MARCAS_LE}" 2>/dev/null; then
+        if exec {trava}>>"${MARCAS_LE}/.trava"; then
+            flock -w 10 "${trava}" || true
+        fi
+    fi
+    for hci in "${ADAPTADORES[@]}"; do
+        _firmware_que_trava "${hci}" || continue
+        n="${hci#hci}"
+        if ! _le_do_adaptador "${hci}"; then
+            log "NÃO li o estado do LE de ${hci} (firmware que trava na busca LE) — a vigia tenta de novo"
+            continue
+        fi
+        marca=""
+        [[ -n "${MARCAS_LE}" ]] && marca="${MARCAS_LE}/${LE_END//:/}"
+        controles=0
+        le_alheio=0
+        while read -r mac _ tipo; do
+            [[ "${mac}" =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || continue
+            mac="${mac^^}"
+            if [[ "${tipo}" == LE* ]]; then
+                le_alheio=1
+            elif [[ "${tipo}" == BR/EDR* && "${mac}" != "${SAIU}" ]] \
+                && _e_controle_classico "${hci}" "${mac}" "${LE_END}"; then
+                controles=$((controles + 1))
+            fi
+        done <<<"$(_btmgmt --index "${n}" con)"
+        if [[ "${controles}" -gt 0 ]]; then
+            [[ "${LE_LIGADO}" -eq 1 ]] || continue
+            if [[ "${le_alheio}" -eq 1 ]]; then
+                log "NÃO desliguei o LE de ${hci} com controle ligado nele: há um aparelho LE ligado no mesmo adaptador e desligar o LE o derrubaria; a busca de outro programa ainda pode derrubar o controle"
+                continue
+            fi
+            if [[ -z "${marca}" || -L "${MARCAS_LE}" || -L "${marca}" ]] \
+                || ! install -d -m 700 "${MARCAS_LE}" 2>/dev/null; then
+                log "NÃO desliguei o LE de ${hci}: sem onde guardar a marca para devolvê-lo depois"
+                continue
+            fi
+            _btmgmt --index "${n}" le off >/dev/null
+            if _le_do_adaptador "${hci}" && [[ "${LE_LIGADO}" -eq 0 ]]; then
+                : > "${marca}"
+                log "LE de ${hci} desligado enquanto um controle estiver nele: o firmware dele trava na busca LE de qualquer programa e derruba o adaptador"
+            else
+                log "falha ao desligar o LE de ${hci} — a vigia tenta de novo"
+            fi
+        elif [[ -n "${marca}" && -e "${marca}" && ! -L "${marca}" ]]; then
+            if [[ "${LE_LIGADO}" -eq 0 ]]; then
+                _btmgmt --index "${n}" le on >/dev/null
+                if ! _le_do_adaptador "${hci}" || [[ "${LE_LIGADO}" -eq 0 ]]; then
+                    log "falha ao religar o LE de ${hci} — a vigia tenta de novo"
+                    continue
+                fi
+                log "LE de ${hci} religado: nenhum controle ligado nele"
+            fi
+            rm -f -- "${marca}"
+        fi
+    done
+}
+
+_le_devolver() {
+    local hci marca
+    [[ -n "${MARCAS_LE}" && -d "${MARCAS_LE}" && ! -L "${MARCAS_LE}" ]] || return 0
+    if command -v btmgmt >/dev/null 2>&1; then
+        for hci in "${ADAPTADORES[@]}"; do
+            _le_do_adaptador "${hci}" || continue
+            marca="${MARCAS_LE}/${LE_END//:/}"
+            [[ -e "${marca}" && ! -L "${marca}" ]] || continue
+            [[ "${LE_LIGADO}" -eq 1 ]] || _btmgmt --index "${hci#hci}" le on >/dev/null
+            log "LE de ${hci} devolvido"
+        done
+    fi
+    rm -f -- "${MARCAS_LE}"/* "${MARCAS_LE}/.trava" 2>/dev/null || true
+    rmdir -- "${MARCAS_LE}" 2>/dev/null || true
+}
+
+_le_estado() {
+    local hci
+    for hci in "${ADAPTADORES[@]}"; do
+        _firmware_que_trava "${hci}" || continue
+        if ! command -v btmgmt >/dev/null 2>&1 || ! _le_do_adaptador "${hci}"; then
+            printf '%s tem o firmware que trava na busca LE; o estado do LE não se leu\n' "${hci}"
+        elif [[ "${LE_LIGADO}" -eq 1 ]]; then
+            printf '%s tem o firmware que trava na busca LE: LE ligado, sem controle nele\n' "${hci}"
+        else
+            printf '%s tem o firmware que trava na busca LE: LE desligado enquanto houver controle nele\n' "${hci}"
+        fi
+    done
+}
+
 mapfile -t ADAPTADORES < <(_adaptadores)
 [[ "${#ADAPTADORES[@]}" -eq 0 ]] && { log "nenhum adaptador HCI — nada a fazer"; exit 0; }
+
+case "${MODO}" in
+    estado) _le_estado; exit 0 ;;
+    devolver) _le_devolver; exit 0 ;;
+    le) _le_conciliar; exit 0 ;;
+esac
 
 if _bluez_de_pe; then
     for HCI in "${ADAPTADORES[@]}"; do
@@ -460,5 +638,7 @@ while read -r MAC; do
     hcitool lp "${MAC}" RSWITCH >/dev/null 2>&1 \
         && log "link policy de ${MAC} -> RSWITCH (sem SNIFF; ${QUAL})" || true
 done <<<"$(_macs_conectados)"
+
+_le_conciliar
 
 exit 0

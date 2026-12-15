@@ -3688,6 +3688,17 @@ check_bt_resilience() {
     if [[ ! -f /etc/systemd/system/bluetooth.service.d/10-hefesto-resilience.conf ]]; then
         warn "drop-in 10-hefesto-resilience.conf ausente — sem o desarme do watchdog do systemd (que matava o bluetoothd) e sem snapshot na parada do serviço"
     fi
+    local _linha_le _ativo=""
+    if [[ -f /usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh ]]; then
+        _ativo=/usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh
+    elif [[ -f "${ROOT_DIR}/scripts/bt_active_mode.sh" ]]; then
+        _ativo="${ROOT_DIR}/scripts/bt_active_mode.sh"
+    fi
+    if [[ -n "${_ativo}" ]]; then
+        while IFS= read -r _linha_le; do
+            [[ -n "${_linha_le}" ]] && info "${_linha_le}"
+        done < <(bash "${_ativo}" --estado-le 2>/dev/null || true)
+    fi
     local _hci _lp _alias _mac _pro_mac _pro_lp _hcis=()
     mapfile -t _hcis < <(_bt_adaptadores)
     for _hci in "${_hcis[@]}"; do

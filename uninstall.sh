@@ -809,6 +809,10 @@ if sudo -n true 2>/dev/null; then
             log "  não consegui devolver o core_pattern de antes — confira: cat /proc/sys/kernel/core_pattern"
         fi
     fi
+    if [[ -f /usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh ]]; then
+        sudo bash /usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh --devolver-le >/dev/null 2>&1 || true
+    fi
+    sudo rm -rf /var/lib/hefesto-dualsense4unix/le-desligado 2>/dev/null || true
     sudo rm -f /usr/local/lib/hefesto-dualsense4unix/bt_bonds_restore.sh \
         /usr/local/lib/hefesto-dualsense4unix/bt_bonds_autorestore.sh \
         /usr/local/lib/hefesto-dualsense4unix/bt_health_watchdog.sh \
