@@ -303,6 +303,8 @@ def test_a_vaga_parada_diz_zero_e_nada_tocando_e_a_de_pe_mostra_os_quadros_por_s
 
     motivo = AltoFalanteSubsystem._motivo_da_ponte_ociosa("aa:bb:cc:00:00:c1", object(), False)
     assert motivo == SEM_PONTE and "jogo" not in motivo
+    assert a08.por_que_sem_ponte({}) == "Nada tocando neste controle agora", \
+        "sem o motivo do serviço, a reserva da tela diz o mesmo"
     parada = _a_cena_da_tarde(None, motivo)
     campos = a08.campos_da_secao(parada)
     assert (campos["hz-som"], campos["hz-vibra"]) == (["0 Hz"], ["0 Hz"]), \
