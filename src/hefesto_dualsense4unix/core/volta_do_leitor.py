@@ -83,7 +83,7 @@ def _contar_os_apertos(estado: Any, antes: frozenset[str]) -> None:
 
 
 def apertados_desde_a_leitura(handle: Any, nomes: dict[str, str]) -> frozenset[str]:
-    estado = getattr(handle, "state", None)
+    estado: Any = getattr(handle, "state", None)
     contados = getattr(estado, "_apertos_contados", None) or {}
     colhidos = getattr(estado, "_apertos_colhidos", None) or {}
     vistos = {c for c in nomes if contados.get(c, 0) != colhidos.get(c, 0)}
