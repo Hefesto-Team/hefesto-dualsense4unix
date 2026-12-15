@@ -38,7 +38,7 @@ guardar_o_core_pattern() {
     atual="$(cat "${CORE_PATTERN_FILE}" 2>/dev/null || true)"
     [[ -n "${atual}" ]] || return 0
     [[ "${atual}" == "|${COREDUMP_CAMINHO}"* ]] && return 0
-    install -d -m 700 "${GUARDADO%/*}"
+    [[ -d "${GUARDADO%/*}" ]] || install -d -m 0755 "${GUARDADO%/*}"
     (umask 077; printf '%s\n' "${atual}" > "${GUARDADO}")
 }
 

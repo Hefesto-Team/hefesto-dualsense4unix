@@ -22,6 +22,7 @@ from tests.unit.test_o_governador_do_radio import (
     _Diario,
     _Relogio,
 )
+from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import ADAPTADORES, Ensaio
 
 RAIZ = Path(__file__).resolve().parents[2]
 CLONE = "E4:17:D8:00:00:01"
@@ -653,3 +654,90 @@ def test_a_remocao_das_regras_devolve_o_le_e_apaga_o_que_se_aprendeu(tmp_path: P
     assert not (varlib / "le-desligado").exists()
     assert not (varlib / "trava-na-busca-le.tsv").exists()
     assert not (lib / "bt_active_mode.sh").exists()
+
+
+def _apelido_pelo_script(tmp: Path, estado: Path) -> Path:
+    banca = Ensaio(tmp / "banca", alias={"hci0": "Sala", "hci1": "Quarto"}, adaptadores={"hci1": "Quarto"})
+    bond = banca.lib / ADAPTADORES["hci1"] / "AA:BB:CC:00:00:53"
+    bond.mkdir(parents=True)
+    (bond / "info").write_text("[General]\nName=Pro Controller\n", encoding="utf-8")
+    assert banca.rodar(HEFESTO_BT_APELIDOS=str(estado / "apelidos.tsv")).returncode == 0
+    return estado / "apelidos.tsv"
+
+
+def _core_pattern_pela_captura(tmp: Path, estado: Path) -> Path:
+    raiz = estado.parents[2]
+    coredump = raiz / "usr" / "lib" / "systemd" / "systemd-coredump"
+    coredump.parent.mkdir(parents=True, exist_ok=True)
+    coredump.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+    coredump.chmod(0o755)
+    (raiz / "proc" / "sys" / "kernel").mkdir(parents=True, exist_ok=True)
+    (raiz / "proc" / "sys" / "kernel" / "core_pattern").write_text("core\n", encoding="utf-8")
+    fakes = tmp / "fakes-da-captura"
+    fakes.mkdir(parents=True)
+    for nome in ("sysctl", "systemctl", "systemd-run"):
+        (fakes / nome).write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+        (fakes / nome).chmod(0o755)
+    ambiente = {k: v for k, v in os.environ.items() if not k.startswith("SUDO_")}
+    subprocess.run(
+        ["bash", str(RAIZ / "scripts" / "bt_crash_capture.sh"), "--on"],
+        env={**ambiente, "PATH": f"{fakes}:{os.environ['PATH']}", "HEFESTO_CAPTURA_RAIZ": str(raiz)},
+        check=True, timeout=30, capture_output=True,
+    )
+    return estado / "core-pattern.anterior"
+
+
+@pytest.mark.parametrize("escrever", [_apelido_pelo_script, _core_pattern_pela_captura],
+                         ids=["apelidos", "core-pattern"])
+def test_a_pasta_de_estado_do_root_nao_perde_o_modo(tmp_path: Path, escrever: Any) -> None:
+    estado = tmp_path / "raiz" / "var" / "lib" / "hefesto-dualsense4unix"
+    estado.mkdir(parents=True)
+    estado.chmod(0o755)
+    arquivo = escrever(tmp_path, estado)
+    assert stat.S_IMODE(estado.stat().st_mode) == 0o755
+    assert stat.S_IMODE(arquivo.stat().st_mode) == 0o600
+    shutil.rmtree(estado)
+    escrever(tmp_path / "de-novo", estado)
+    assert stat.S_IMODE(estado.stat().st_mode) == 0o755
+
+
+PASTA_DO_ESTADO = "/var/lib/hefesto-dualsense4unix"
+_MODO_NO_ALVO = re.compile(
+    r"(?:install\s[^|;&]*?-m\s*|mkdir\s[^|;&]*?-m\s*|chmod\s+)0?([0-7]{3})\s+([^|;&]+)")
+
+
+def _roteiros_versionados() -> list[Path]:
+    return [RAIZ / "install.sh", RAIZ / "uninstall.sh", *sorted((RAIZ / "scripts").rglob("*.sh"))]
+
+
+def _mexe_no_modo_da_pasta_do_estado(linha: str, nomes_da_pasta: set[str]) -> bool:
+    for modo, alvo in _MODO_NO_ALVO.findall(linha):
+        if modo == "755":
+            continue
+        primeiro = alvo.split()[0].strip("\"'")
+        variavel = re.fullmatch(r"\$\{?(\w+)\}?", primeiro)
+        if primeiro.rstrip("/") == PASTA_DO_ESTADO or (variavel and variavel.group(1) in nomes_da_pasta):
+            return True
+        if ("%/*}" in primeiro or "$(dirname" in alvo) and "[[ -d" not in linha:
+            return True
+    return False
+
+
+def test_nenhum_roteiro_fecha_o_modo_da_pasta_de_estado_do_root() -> None:
+    textos = {caminho: caminho.read_text(encoding="utf-8") for caminho in _roteiros_versionados()}
+    nomes_da_pasta = {
+        nome for texto in textos.values()
+        for nome in re.findall(rf"(\w+)=[\"']?(?:\$\{{\w+:-)?{re.escape(PASTA_DO_ESTADO)}\}}?[\"']?\s*$",
+                               texto, re.MULTILINE)
+    }
+    assert {"LEGIVEL", "BONDS_DEST"} <= nomes_da_pasta
+    achados = [
+        f"{caminho.relative_to(RAIZ)}:{numero}: {linha.strip()}"
+        for caminho, texto in textos.items()
+        for numero, linha in enumerate(texto.splitlines(), 1)
+        if _mexe_no_modo_da_pasta_do_estado(linha, nomes_da_pasta)
+    ]
+    assert achados == []
+    for linha in ('install -d -m 700 "${APELIDOS%/*}" 2>/dev/null || true',
+                  f"install -d -m 0700 {PASTA_DO_ESTADO}", 'chmod 700 "${LEGIVEL}"'):
+        assert _mexe_no_modo_da_pasta_do_estado(linha, nomes_da_pasta), linha
