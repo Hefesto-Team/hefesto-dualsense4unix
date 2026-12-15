@@ -428,3 +428,35 @@ def test_o_p1_que_volta_por_ultimo_vence_a_placa_do_cabo(
     _o_que_caiu_e_nasceu(mesa, controles, [_P2, _P3, _P4])
     _o_que_caiu_e_nasceu(mesa, controles, [_P2, _P3, _P4, _P1])
     _o_primeiro_e_o_menor_assento(mesa, [_P1, _P2, _P3, _P4])
+
+
+def test_o_assento_que_muda_espera_o_alto_falante_do_mesmo_aparelho_calar(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    presentes = [_P1, _P2, _P3, _P4]
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    mesa.servidor.placa(af.nome_do_sink(_P1), "")
+    mesa.servidor.jogo_em.add(af.nome_do_sink(_P1))
+    mesa.assentos.update({_P1: 2, _P2: 1})
+    caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    assert not caidos, caidos
+    assert nasceram == {eh.marca_do_aparelho(_P2)}, (
+        f"o alto-falante do {_P1} tocava e o nó de vibração dele renasceu: {nasceram}"
+    )
+    mesa.servidor.jogo_em.discard(af.nome_do_sink(_P1))
+    _caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    assert nasceram == {eh.marca_do_aparelho(_P1)}, nasceram
+
+
+def test_o_alto_falante_pergunta_a_vibracao_do_mesmo_aparelho(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    mesa.volta(controles[_P1], controles[_P2])
+    em_uso = mesa.sub._gerenciador_de_nos()._em_uso_por_controle
+    assert em_uso is not None
+    assert not em_uso(_P1)
+    mesa.servidor.jogo_em.add(eh.nome_do_endpoint(_P1))
+    assert em_uso(_P1), "a vibração do aparelho toca e o alto-falante dele renasceria"
+    assert not em_uso(_P2)
