@@ -1589,13 +1589,13 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             from hefesto_dualsense4unix.core import ds_output_report as rep
 
             stop_pending = self._rumble_stop_pending
-            chave = chave_da_saida(self)
-            if chave != getattr(self, "_chave_do_quadro", None):
+            chave, guardado = chave_da_saida(self), getattr(self, "_quadro_guardado", None)
+            if guardado is None or chave != guardado[0]:
                 common = self._build_common(rumble_asserted=self._rumble_active or stop_pending)
                 bt = self.conType == ConnectionType.BT
                 quadro = rep.build_bt_report(common) if bt else rep.build_usb_report(common)
-                self._chave_do_quadro, self._quadro_montado = chave, list(quadro)
-            report: list[int] = self._quadro_montado
+                guardado = self._quadro_guardado = (chave, list(quadro))
+            report: list[int] = guardado[1]
             if stop_pending:
                 self._rumble_stop_pending = False
         except Exception as exc:
