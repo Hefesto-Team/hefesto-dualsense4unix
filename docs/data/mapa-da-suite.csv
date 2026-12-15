@@ -182,7 +182,7 @@
 "tests/unit/test_barra_muda_01_o_sinal_que_nao_le_a_lampada.py","radio",371,29,"",0,"",0,"mao"
 "tests/unit/test_bateria_no_journal.py","entrada-do-controle",563,36,"entrada-do-controle",5,"laco-do-servico",3,"imports"
 "tests/unit/test_cada_botao_da_aba_sistema_faz_o_que_diz.py","aba09-sistema",759,17,"janela-e-bandeja",5,"proton-e-video",3,"nome"
-"tests/unit/test_catraca_da_suite.py","catraca-da-suite",265,18,"catraca-da-suite",16,"aba06-navegacao",1,"area"
+"tests/unit/test_catraca_da_suite.py","catraca-da-suite",270,18,"catraca-da-suite",17,"aba06-navegacao",1,"area"
 "tests/unit/test_censo_do_gabinete.py","cabo-e-portas",477,32,"cabo-e-portas",2,"memoria-e-utilitarios",1,"imports"
 "tests/unit/test_cli_controller.py","ipc-e-linha-de-comando",158,10,"ipc-e-linha-de-comando",4,"",0,"imports"
 "tests/unit/test_cli_mouse.py","ipc-e-linha-de-comando",124,11,"ipc-e-linha-de-comando",5,"mouse-e-teclado",2,"imports"
