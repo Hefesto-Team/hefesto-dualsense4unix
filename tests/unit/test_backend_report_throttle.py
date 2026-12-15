@@ -196,3 +196,29 @@ def test_sendreport_encerra_em_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert inst.connected is False
     assert inst.device._device.bloqueante is False, "saiu antes de chegar ao `read`"
+
+
+def test_o_ritmo_da_leitura_conta_so_quem_divide_o_adaptador(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.integrations import radio_da_mesa
+
+    chaves = [f"02fe0000000{n}" for n in range(1, 5)]
+    transportes = dict(zip(chaves, ("usb", "bt", "bt", "bt"), strict=True))
+    adaptadores = dict(zip(chaves, ("", "hci0", "hci1", "hci1"), strict=True))
+    fios = {
+        chave: types.SimpleNamespace(
+            transporte=transportes[chave], _throttle_sec=0.0, _piso_de_escrita_sec=0.0)
+        for chave in chaves
+    }
+    controlador = bp.PyDualSenseController
+    monkeypatch.setattr(controlador, "_detect_transport", staticmethod(lambda fio: fio.transporte))
+    monkeypatch.setattr(controlador, "_key_to_uniq", staticmethod(lambda chave: chave))
+    monkeypatch.setattr(
+        radio_da_mesa, "adaptador_por_uniq", lambda uniqs: {u: adaptadores[u] for u in uniqs}
+    )
+    backend = controlador.__new__(controlador)
+    backend._handles = fios
+    backend._aplicar_os_pisos_de_escrita_locked()
+    um = bp.REPORT_THREAD_THROTTLE_SEC
+    assert [fios[chave]._throttle_sec for chave in chaves] == [um, um, um * 2, um * 2]

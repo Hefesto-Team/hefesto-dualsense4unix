@@ -2716,13 +2716,8 @@ class PyDualSenseController(IController):
                 self._religar_o_primario_trocado_locked()
             self._anotar_os_transportes_locked(new_handles, trocados)
             self._offline = not self._handles
-            n = max(1, len(self._handles))
-            throttle = min(
-                REPORT_THREAD_THROTTLE_SEC * n, REPORT_THREAD_THROTTLE_MAX_SEC
-            )
             for handle in self._handles.values():
                 with contextlib.suppress(Exception):
-                    handle._throttle_sec = throttle
                     handle._output_muted = self._output_mute
             self._aplicar_os_pisos_de_escrita_locked()
         self._dizer_quem_chegou(new_handles)
@@ -2827,6 +2822,7 @@ class PyDualSenseController(IController):
             else:
                 piso = PISO_DE_ESCRITA_DO_CABO_SEC
             handle._piso_de_escrita_sec = piso
+            handle._throttle_sec = piso if key in radio else REPORT_THREAD_THROTTLE_SEC
 
     def _close_handles(self, keep: set[str]) -> None:
         saindo: list[tuple[str, Any]] = []
