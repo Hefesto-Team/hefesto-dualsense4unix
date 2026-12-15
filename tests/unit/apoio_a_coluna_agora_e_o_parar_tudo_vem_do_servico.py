@@ -15,6 +15,7 @@ import pytest
 
 from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.mods.porta import Porta
 from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F401
     _a07,
@@ -26,6 +27,7 @@ from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F4
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P1 = "aa:bb:cc:00:00:01"
+P2 = "aa:bb:cc:00:00:02"
 GESTO = "ler:acessorios.gesto"
 VIVO = {"ligado": True, "nivel": 4, "perfil": "Ondas", "aparelhos": ["Motor <b>", "Outro"]}
 
@@ -156,3 +158,28 @@ def janela(lar, ctx, tmp_path, monkeypatch):
     return a07, abrir
 
 
+class _Relogio:
+    def __init__(self) -> None:
+        self.t = 1000.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+async def _porta(pasta: pathlib.Path, relogio: _Relogio, jogo_escreve: set[str],
+                 mais: tuple[str, ...] = ()) -> Porta:
+    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+        return {"status": "ok"}
+
+    fonte = tv.FonteDeFora(
+        tv.Teto(), do_jogo=lambda _uniq, canal, _vaga: 1.0 if canal in jogo_escreve else 0.0)
+    porta = Porta(pasta / "mods.sock", EventBus(), escritor=escritor,
+                  o_jogo_escreve=lambda uniq, canal: canal in jogo_escreve,
+                  uniq_do_posto=lambda: P1, relogio=relogio,
+                  controles=lambda: [{"uniq": P1, "jogador": 1, "cor": "Cosmic Red"},
+                                     {"uniq": P2, "jogador": 2, "cor": ""}],
+                  arbitro=lambda: fonte, apelidos=ApelidosQueLembram())
+    await porta.iniciar()
+    porta.registrar("ficha", "exemplo", os.getpid(),
+                    ["escrever:luz", "escrever:gatilho", "publicar:acessorios.estado", *mais])
+    return porta
