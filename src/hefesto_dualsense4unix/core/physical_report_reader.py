@@ -10,6 +10,7 @@ from typing import Any
 
 from hefesto_dualsense4unix.core.ds_output_report import BT_INPUT_CRC_SEED, bt_crc32
 from hefesto_dualsense4unix.core.relogio_da_conexao import MOVIMENTO, RELOGIO
+from hefesto_dualsense4unix.core.ritmo_do_fio import TETO_DA_VOLTA_DO_LEITOR_S
 from hefesto_dualsense4unix.core.roteador_de_movimento import janela_que_sai
 from hefesto_dualsense4unix.core.virtual_motion import DESTINO_JOGO, REGISTRO
 from hefesto_dualsense4unix.integrations import usb_pai
@@ -85,8 +86,8 @@ _LEITORES_TRAVA = threading.Lock()
 _ACORDAR: list[int] = [0]
 
 
-LIMITE_DO_LOTE_S = 0.5
-PRAZO_DA_VIRADA_S = 0.1
+LIMITE_DO_LOTE_S = 16 * TETO_DA_VOLTA_DO_LEITOR_S
+PRAZO_DA_VIRADA_S = 3 * TETO_DA_VOLTA_DO_LEITOR_S
 _DO_FD = "fd"
 _DO_LOTE = "lote"
 
@@ -271,6 +272,13 @@ def _struct_base(report: bytes) -> int | None:
     return None
 
 
+def _contador_com_base(report: bytes, base: int) -> int | None:
+    inicio = base + CONTADOR_DE_REPORT_OFFSET
+    if len(report) < inicio + 4:
+        return None
+    return int.from_bytes(report[inicio : inicio + 4], "little")
+
+
 def _janela_com_base(report: bytes, base: int) -> bytes | None:
     start = base + MOTION_WINDOW_OFFSET
     end = start + MOTION_WINDOW_LEN
@@ -441,6 +449,7 @@ class PhysicalReportReader:
         self._pedir_o_fd = False
         self._origem: str | None = None
         self._ultimo_contador: int | None = None
+        self._movido_ate: int | None = None
         self._repetidos_na_virada = 0
         self._lotes = 0
         self._quedas_do_lote = 0
@@ -663,14 +672,27 @@ class PhysicalReportReader:
             fonte = self._fonte_que_serve(path)
             if fonte is not None:
                 backoff = _BACKOFF_START_S
+                if self._fonte is not fonte:
+                    self._esquecer_o_contador()
                 self._seguir_pelo_lote(path, fonte)
                 continue
+            virando = self._fonte is not None and self._fonte.caminho == path
+            if not virando:
+                self._largar_a_fonte()
+                self._esquecer_o_contador()
+            else:
+                with self._entrada:
+                    self._movido_ate = None
+                    self._seguir_o_jogo()
             aberto_em = time.monotonic()
             try:
                 fd = self._opener(path)
             except OSError as exc:
                 logger.warning("motion_reader_open_failed", path=path, err=str(exc))
                 self._largar_a_fonte()
+                if virando:
+                    with self._entrada:
+                        self._largar_o_repasse()
                 backoff = self._esperar_o_recuo(backoff, marca)
                 continue
             with self._fd_lock:
@@ -698,6 +720,12 @@ class PhysicalReportReader:
                         self._largar_o_repasse()
             if fim != _DO_LOTE and not self._stop_flag.is_set():
                 time.sleep(0.1)
+
+    def _esquecer_o_contador(self) -> None:
+        with self._entrada:
+            self._ultimo_contador = None
+            self._origem = None
+            self._movido_ate = None
 
     def _jogo_agora(self) -> bool:
         try:
@@ -749,6 +777,8 @@ class PhysicalReportReader:
                     self._processar(data, agora, movimento=False, origem=_DO_LOTE)
             if not relatos:
                 self._conferir_o_mudo(agora)
+            elif self._repassando:
+                self._mover_o_mais_novo(relatos, agora)
             self._lote_alcancou = comecou_em
         if not self._no_lote:
             self._wake()
@@ -916,10 +946,7 @@ class PhysicalReportReader:
         return self._fonte_que_serve(path)
 
     def _novo(self, data: bytes, base: int, origem: str) -> bool:
-        inicio = base + CONTADOR_DE_REPORT_OFFSET
-        if len(data) < inicio + 4:
-            return True
-        contador = int.from_bytes(data[inicio : inicio + 4], "little")
+        contador = _contador_com_base(data, base)
         if not contador:
             return True
         ultimo = self._ultimo_contador
@@ -930,12 +957,27 @@ class PhysicalReportReader:
         self._ultimo_contador, self._origem = contador, origem
         return True
 
+    def _mover_o_mais_novo(self, relatos: list[bytes], agora: float) -> None:
+        for data in reversed(relatos):
+            base = _struct_base(data) if data else None
+            if base is None:
+                continue
+            if _contador_com_base(data, base):
+                self._so_o_movimento(data, agora)
+            return
+
     def _so_o_movimento(self, data: bytes, agora: float) -> None:
         base = _struct_base(data)
         if base is None or not self._repassando:
             return
         if not callable(getattr(self._vpad, "forward_motion", None)):
             return
+        contador = _contador_com_base(data, base)
+        if contador:
+            ultimo = self._movido_ate
+            if ultimo is not None and not 0 < (contador - ultimo) & 0xFFFFFFFF < 0x80000000:
+                return
+            self._movido_ate = contador
         window = _janela_com_base(data, base)
         if window is None:
             return
@@ -962,7 +1004,8 @@ class PhysicalReportReader:
         self._voltar_do_mudo(agora)
         self._valido_em = agora
         repassa = self._seguir_o_jogo() if movimento else False
-        if self._novo(data, base, origem):
+        novo = self._novo(data, base, origem)
+        if novo:
             self._observe_contador(data, base)
             self._observe_touchpad_click(data, base)
             self._observe_mic_button(data, base)
@@ -971,7 +1014,7 @@ class PhysicalReportReader:
             self._observe_gatilho(data, base)
         else:
             self._repetidos_na_virada += 1
-        if not repassa or not callable(getattr(self._vpad, "forward_motion", None)):
+        if not novo or not repassa or not callable(getattr(self._vpad, "forward_motion", None)):
             return
         window = _janela_com_base(data, base)
         if window is None:

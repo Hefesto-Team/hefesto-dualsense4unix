@@ -628,7 +628,8 @@ class _FonteNaMao:
 
         from hefesto_dualsense4unix.core.physical_report_reader import FonteDoLote
 
-        self.fonte = FonteDoLote(caminho).publicar()
+        self._acordou = threading.Event()
+        self.fonte = FonteDoLote(caminho, self._acordou.set).publicar()
         self.fila: list[bytes] = []
         self.andando = threading.Event()
         self.andando.set()
@@ -644,7 +645,14 @@ class _FonteNaMao:
                 comecou = time.monotonic()
                 lote, self.fila = self.fila, []
                 self.fonte.entregar(lote, comecou)
-            time.sleep(0.008)
+            self._acordou.wait(0.008)
+            self._acordou.clear()
+
+    def entregue(self) -> bool:
+        if self.fila:
+            return False
+        volta = self.fonte.voltas
+        return _ate(lambda: self.fonte.voltas >= volta + 2, prazo=0.5)
 
     def parar(self) -> None:
         self._parar.set()
@@ -742,7 +750,8 @@ def test_p1_a_p4_no_cabo_e_no_radio_fecham_o_descritor_sem_jogo_reabrem_com_jogo
         assert _ate(lambda: leitores[volta].no_lote)
         assert abridores[volta].aberturas == 1
         maos[volta].fila.append(_relato("radio" if transporte[volta] == "cabo" else "cabo", 4))
-        assert _ate(lambda: pads[volta].toques[-1:] == [False])
+        assert _ate(maos[volta].entregue)
+        assert pads[volta].toques[-1:] == [False]
         jogo[0] = True
         avisar_que_o_jogo_mudou()
         assert _ate(lambda: len(abridores[volta].vivos) == 1)
@@ -777,3 +786,199 @@ def test_a_borda_do_sinal_de_jogo_acorda_o_leitor_do_lote_na_hora() -> None:
         leitor.stop()
         abridor.fechar()
         mao.parar()
+
+
+def _carimbo(janela: bytes) -> int:
+    return int.from_bytes(janela[12:16], "little")
+
+
+@pytest.mark.parametrize("abertura", ["rapida", "com_uma_volta_no_meio"])
+def test_o_relato_que_chega_enquanto_o_descritor_reabre_e_o_primeiro_movimento_pelo_lote(
+    abertura: str,
+) -> None:
+    from hefesto_dualsense4unix.core.physical_report_reader import avisar_que_o_jogo_mudou
+
+    caminho = f"/dev/mentira-reabre-{abertura}"
+    mao = _FonteNaMao(caminho)
+    abridor = _Abridor()
+    pad = _PadDoLote()
+    jogo = [False]
+
+    def abrir(c: str) -> int:
+        mao.fila.append(_relato("radio", 5))
+        if abertura == "com_uma_volta_no_meio":
+            assert _ate(mao.entregue, prazo=1.0)
+        return abridor(c)
+
+    leitor = PhysicalReportReader(lambda: caminho, pad, opener=abrir, jogo_aberto=lambda: jogo[0])
+    try:
+        leitor.start()
+        assert _ate(lambda: leitor.no_lote)
+        mao.fila.append(_relato("radio", 4, toque=True))
+        assert _ate(lambda: pad.toques == [True])
+        jogo[0] = True
+        avisar_que_o_jogo_mudou()
+        assert _ate(lambda: len(pad.janelas) == 1)
+        assert _carimbo(pad.janelas[0]) == _carimbo(_relato("radio", 5)[2 + 15:])
+        assert _ate(lambda: mao.fonte.assinantes == 0 and abridor.vivos != [])
+        for n in (3, 5, 6):
+            abridor.escrever(_relato("radio", n))
+        assert _ate(lambda: len(pad.janelas) == 2)
+        assert [_carimbo(j) for j in pad.janelas] == [
+            _carimbo(_relato("radio", n)[2 + 15:]) for n in (5, 6)
+        ]
+        assert pad.toques == [True, False]
+    finally:
+        leitor.stop()
+        abridor.fechar()
+        mao.parar()
+
+
+def test_o_controle_que_volta_com_o_contador_do_comeco_nao_fica_mudo() -> None:
+    caminho = "/dev/mentira-contador-do-comeco"
+    mao = _FonteNaMao(caminho)
+    abridor = _Abridor()
+    pad = _PadDoLote()
+    leitor = PhysicalReportReader(lambda: caminho, pad, opener=abridor, jogo_aberto=lambda: False)
+    nova: _FonteNaMao | None = None
+    try:
+        leitor.start()
+        assert _ate(lambda: leitor.no_lote)
+        mao.fila.append(_relato("radio", 1_000_000, toque=True))
+        assert _ate(lambda: pad.toques == [True])
+        mao.parar()
+        assert _ate(lambda: abridor.vivos != [])
+        abridor.escrever(_relato("cabo", 1, mic=True))
+        assert _ate(lambda: pad.toques == [True, False] and pad.mics[-1:] == [True])
+        nova = _FonteNaMao(caminho)
+        assert _ate(lambda: leitor.no_lote and nova is not None and nova.fonte.assinantes == 1)
+        nova.fila.append(_relato("cabo", 2, toque=True))
+        assert _ate(lambda: pad.toques == [True, False, True] and pad.mics[-1:] == [False])
+    finally:
+        leitor.stop()
+        abridor.fechar()
+        mao.parar()
+        if nova is not None:
+            nova.parar()
+
+
+_NOMES_DO_RITMO = {
+    "REPORT_THREAD_THROTTLE_SEC",
+    "REPORT_THREAD_THROTTLE_MAX_SEC",
+    "LIMITE_DO_LOTE_S",
+    "PRAZO_DA_VIRADA_S",
+}
+_FUNCOES_DO_RITMO = {
+    "FonteDoLote",
+    "_girar_a_volta",
+    "_dormir_a_volta",
+    "_esvaziar_a_fila",
+    "_fonte_que_serve",
+    "_seguir_pelo_lote",
+    "_receber_o_lote",
+    "_alcancar_o_lote",
+    "_mudar_para_o_lote",
+}
+
+
+def _ritmos_medidos(volta: str | None) -> list[float]:
+    import subprocess
+    import sys
+    import textwrap
+
+    import hefesto_dualsense4unix
+
+    roteiro = textwrap.dedent(f"""
+        import importlib.util, re, sys
+        from pathlib import Path
+        import hefesto_dualsense4unix.core as core
+        arquivo = Path(core.__file__).parent / "ritmo_do_fio.py"
+        texto = arquivo.read_text(encoding="utf-8")
+        if {volta is not None!r}:
+            texto, trocas = re.subn(
+                r"(?m)^(VOLTA_DO_LEITOR_S: Final\\[float\\] = )[0-9.]+", r"\\g<1>{volta}", texto)
+            assert trocas == 1
+        nome = "hefesto_dualsense4unix.core.ritmo_do_fio"
+        modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(nome, None))
+        exec(compile(texto, str(arquivo), "exec"), modulo.__dict__)
+        sys.modules[nome] = modulo
+        from hefesto_dualsense4unix.core import backend_pydualsense as bk
+        from hefesto_dualsense4unix.core import physical_report_reader as prr
+        print(modulo.VOLTA_DO_LEITOR_S, bk.REPORT_THREAD_THROTTLE_SEC,
+              bk.REPORT_THREAD_THROTTLE_MAX_SEC, prr.LIMITE_DO_LOTE_S, prr.PRAZO_DA_VIRADA_S)
+    """)
+    ambiente = {
+        k: v for k, v in os.environ.items() if k != "HEFESTO_DUALSENSE4UNIX_REPORT_THROTTLE_SEC"
+    }
+    ambiente["PYTHONPATH"] = str(Path(hefesto_dualsense4unix.__file__).resolve().parents[1])
+    saida = subprocess.run(
+        [sys.executable, "-c", roteiro], env=ambiente, capture_output=True, text=True,
+        timeout=60, check=False,
+    )
+    assert saida.returncode == 0, saida.stderr[-2000:]
+    return [float(x) for x in saida.stdout.split()[-5:]]
+
+
+def test_o_ritmo_do_fio_da_saida_e_do_lote_do_movimento_sai_de_uma_constante_so() -> None:
+    import hefesto_dualsense4unix.core.backend_pydualsense as bk
+    import hefesto_dualsense4unix.core.physical_report_reader as prr
+
+    hoje = _ritmos_medidos(None)
+    trocado = _ritmos_medidos("0.011")
+    escala = trocado[0] / hoje[0]
+    assert escala != 1.0
+    for antes, depois in zip(hoje[1:], trocado[1:], strict=True):
+        assert depois == pytest.approx(antes * escala)
+    for modulo in (bk, prr):
+        arvore = ast.parse(Path(str(modulo.__file__)).read_text(encoding="utf-8"))
+        for no in ast.walk(arvore):
+            alvo = None
+            if isinstance(no, ast.Assign | ast.AnnAssign):
+                alvos = no.targets if isinstance(no, ast.Assign) else [no.target]
+                nomes = {a.id for a in alvos if isinstance(a, ast.Name)}
+                alvo = nomes & _NOMES_DO_RITMO
+            elif isinstance(no, ast.FunctionDef | ast.ClassDef) and no.name in _FUNCOES_DO_RITMO:
+                alvo = {no.name}
+            if not alvo:
+                continue
+            soltos = [
+                c.value for c in ast.walk(no)
+                if isinstance(c, ast.Constant) and isinstance(c.value, float) and c.value
+            ]
+            assert soltos == [], (modulo.__name__, alvo, soltos)
+
+
+def test_o_lote_sai_depois_da_escrita_da_volta_e_nao_atrasa_luz_vibracao_nem_gatilho(
+    controles: list[_Controle],
+) -> None:
+    from hefesto_dualsense4unix.core.physical_report_reader import fonte_do_lote
+
+    controle = _Controle("/dev/mentira-ordem-da-volta", "cabo")
+    controles.append(controle)
+    handle = controle.handle
+    eventos: list[tuple[int, str]] = []
+    volta = [0]
+    esvaziar = handle._esvaziar_a_fila
+
+    def contar_a_volta() -> list[Any]:
+        volta[0] += 1
+        return esvaziar()
+
+    def preparar() -> list[int]:
+        return [0x02, volta[0] & 0xFF] + [0] * 46
+
+    def escrever(_quadro: list[int], geracao: int | None = None) -> int:
+        eventos.append((volta[0], "escrita"))
+        return 48
+
+    handle._esvaziar_a_fila = contar_a_volta
+    handle.prepareReport = preparar
+    handle.writeReport = escrever
+    fonte = fonte_do_lote(controle.caminho)
+    assert fonte is not None
+    fonte.assinar(lambda _relatos, _comecou: eventos.append((volta[0], "lote")))
+    assert _ate(lambda: sum(1 for _v, e in eventos if e == "lote") >= 6)
+    voltas = sorted({v for v, _e in eventos})[1:-1]
+    assert voltas
+    for v in voltas:
+        assert [e for w, e in eventos if w == v] == ["escrita", "lote"], (v, eventos)
