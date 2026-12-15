@@ -2226,7 +2226,7 @@ class AltoFalanteSubsystem:
         if endpoint is None:
             return "o controle ainda não tem endpoint de vibração"
         if not endpoint_aberto:
-            return "o jogo não abriu o som nem a vibração deste controle"
+            return "nada tocando neste controle agora"
         if GANHO.pct(uniq) <= 0:
             return "a vibração deste controle está em 0"
         return "o som e a vibração deste controle estão sem sinal"
