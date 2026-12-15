@@ -1,0 +1,1085 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import pathlib
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+RAIZ = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "src"))
+sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
+
+from hefesto_dualsense4unix.core import modos
+from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
+from hefesto_dualsense4unix.profiles import loader
+from hefesto_dualsense4unix.profiles.schema import MatchAny, MatchManual, Profile
+
+TRANSPORTES = ("usb", "bt")
+JOGADORES = (1, 2, 3, 4)
+MODOS = (modos.NO_SERVICO_DUALSENSE, modos.NO_SERVICO_XBOX, modos.NO_SERVICO_NAVEGACAO)
+
+
+def _uniq(jogador: int) -> str:
+    return f"aa:bb:cc:00:00:0{jogador}"
+
+
+def _mesa(n: int = 4) -> list[dict[str, Any]]:
+    return [{"pref": f"p{j}", "uniq": _uniq(j), "jogador": j, "cor": "white", "nome": "White",
+             "via": "USB" if j % 2 else "BT", "transporte": TRANSPORTES[(j + 1) % 2],
+             "alvo": j == 1} for j in range(1, n + 1)]
+
+
+class _Ponte:
+    def __init__(self, corpo: dict | None = None, aceita: bool = True) -> None:
+        self.corpo = corpo if corpo is not None else {"status": "ok"}
+        self.aceita = aceita
+        self.chamadas: list[tuple[str, Any]] = []
+
+    def resultado(self, metodo: str, **params: Any) -> dict:
+        self.chamadas.append((metodo, dict(params)))
+        return dict(self.corpo)
+
+    def chamar(self, metodo: str, *a: Any, **kw: Any) -> Any:
+        self.chamadas.append((metodo, kw))
+        return True
+
+    def machine_declare(self, dados: dict[str, Any]) -> Any:
+        self.chamadas.append(("machine_declare", dados))
+        return (True, None) if self.aceita else (False, "o daemon não respondeu")
+
+    def profile_reaplicar(self, nome: str, *, prender: bool = False) -> bool:
+        self.chamadas.append(("profile_reaplicar", nome))
+        return True
+
+    def profile_switch(self, nome: str) -> bool:
+        self.chamadas.append(("profile_switch", nome))
+        return True
+
+    def metodos(self) -> list[str]:
+        return [m for m, _ in self.chamadas]
+
+
+@pytest.fixture
+def ponte() -> _Ponte:
+    return _Ponte()
+
+
+@pytest.fixture
+def pasta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    alvo = tmp_path / "profiles"
+    alvo.mkdir()
+    monkeypatch.setattr(loader, "profiles_dir", lambda ensure=False: alvo)
+    return alvo
+
+
+@pytest.fixture
+def registro() -> Any:
+    REGISTRO.limpar()
+    yield REGISTRO
+    REGISTRO.limpar()
+
+
+def _ctx(ativo: str | None = "", n: int = 4, **state: Any) -> Any:
+    import pacotes
+
+    mesa = _mesa(n)
+    return pacotes.Contexto(state={"active_profile": ativo, **state}, mesa=mesa,
+                            conectados=list(mesa), estados={})
+
+
+@pytest.mark.parametrize("politica", ["economia", "max"])
+def test_a_forca_da_vibracao_por_controle_nao_apaga_o_efeito_escolhido(politica: str) -> None:
+    from hefesto_dualsense4unix.app.draft_config import DraftConfig, RumbleDraft
+
+    escolhas = {"motor_forte_pct": 50, "haptica": 80, "efeito_haptico": "guarda"}
+    for jogador in JOGADORES:
+        chave = _uniq(jogador).replace(":", "")
+        prof = Profile.model_validate({"name": "E", "match": {"type": "criteria"},
+                                       "rumble": {"policy": "balanceado"},
+                                       "controllers": {chave: {"rumble": escolhas}}})
+        draft = DraftConfig.from_profile(prof)
+        pedido = RumbleDraft.model_validate({**draft.rumble.model_dump(), "policy": politica})
+        secao = draft.with_controller_rumble(chave, pedido).source_controllers[chave].rumble
+        assert secao.model_dump(exclude_unset=True) == {**escolhas, "policy": politica}
+        volta = RumbleDraft.model_validate({**draft.rumble.model_dump(), "policy": "balanceado"})
+        limpo = draft.with_controller_rumble(chave, volta).source_controllers[chave].rumble
+        assert limpo.model_dump(exclude_unset=True) == escolhas
+
+
+def test_o_coop_local_de_fabrica_ganha_o_match_novo_uma_vez_e_o_editado_fica(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    velho = {"name": "coop_local", "match": {"type": "criteria", "window_class": []},
+             "leds": {"lightbar": [0, 200, 120]},
+             "mode": {"kind": "gamepad", "gamepad_flavor": "xbox", "coop": True}}
+    novo = {**velho, "match": {"type": "criteria", "window_title_regex": ".*Cuphead.*"},
+            "priority": 45}
+    origem = tmp_path / "assets"
+    origem.mkdir()
+    (origem / "coop_local.json").write_text(json.dumps(novo), encoding="utf-8")
+    monkeypatch.setattr(loader, "_DEFAULT_SEED_SOURCE_DIRS", (origem,))
+    for nome, match, migra in (("fabrica", velho["match"], True),
+                               ("editado", {"type": "criteria", "window_class": ["x"]}, False),
+                               ("any", {"type": "any"}, False)):
+        destino = tmp_path / nome
+        destino.mkdir()
+        (destino / "coop_local.json").write_text(json.dumps({**velho, "match": match}))
+        assert loader.migrate_coop_local_match(dest_dir=destino) == (
+            ["coop_local.json"] if migra else [])
+        dado = json.loads((destino / "coop_local.json").read_text(encoding="utf-8"))
+        assert dado["match"] == (novo["match"] if migra else match)
+        assert loader.migrate_coop_local_match(dest_dir=destino) == []
+
+
+@pytest.mark.parametrize("nome", [None, ""])
+def test_sem_perfil_ativo_a_luz_le_o_efeito_do_computador_em_cada_controle(nome: Any) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import luz_animada as luz
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
+
+    assert opc.gravar("luz", {"leds": {"efeito": "respirar;ff0000;4"}}) == opc.COMPUTADOR
+    opc.gravar("luz", {"leds": {"efeito": "chama;00ff00;6"}}, uniq=_uniq(2))
+    perfil = luz.perfil_ativo(SimpleNamespace(store=SimpleNamespace(active_profile=nome)))
+    assert perfil is not None
+    plano = luz.plano_do_perfil(perfil, [_uniq(j) for j in JOGADORES])
+    assert {u: p.efeito.base for u, p in plano.items()} == {
+        _uniq(1): "respirar", _uniq(2): "chama", _uniq(3): "respirar", _uniq(4): "respirar"}
+
+
+def test_o_padrao_da_aba_volta_os_atalhos_do_computador_e_os_gestos() -> None:
+    import pacotes
+
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import o_computador
+    from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
+
+    gesto = pacotes.gesto_da_pagina("06-navegacao.html", "padrao-da-aba")
+    assert gravar_o_computador({"global": {"key_bindings": {"r1": ["KEY_F11"]},
+                                           "teclado_emulado": True}})
+    ponte = _Ponte()
+    gesto(_ctx(""), {}, ponte)
+    assert o_computador().global_.key_bindings is None
+    assert o_computador().global_.teclado_emulado is None
+    assert {"machine_declare", "mouse.emulation.set"} <= set(ponte.metodos())
+    with pytest.raises(RuntimeError, match="os gestos não"):
+        gesto(_ctx(""), {}, _Ponte(aceita=False))
+
+
+def test_o_perfil_solto_leva_os_sensores_de_cada_controle_ao_padrao(
+    pasta: Path, registro: Any,
+) -> None:
+    from hefesto_dualsense4unix.profiles.manager import ProfileManager
+
+    for jogador in JOGADORES:
+        registro.definir(_uniq(jogador), giroscopio=False, acelerometro=jogador % 2 == 0)
+        registro.definir_touchpad(_uniq(jogador), ligado=False)
+    gerente = ProfileManager(controller=object(),
+                             store=SimpleNamespace(set_active_profile=lambda nome: None))
+    gerente.soltar_o_perfil()
+    assert registro.desligados() == {}
+    assert registro.touchpad_desligados() == frozenset()
+
+
+@pytest.fixture
+def disco_do_estilo(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    from hefesto_dualsense4unix.interface.pacotes import a10_perfis
+
+    guardado: dict[str, Any] = {"perfil": Profile(name="Ficticio03", match=MatchAny())}
+    monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: [guardado["perfil"]])
+    monkeypatch.setattr(loader, "load_profile", lambda nome, *a, **k: guardado["perfil"])
+    monkeypatch.setattr(loader, "save_profile",
+                        lambda prof, *a, **k: guardado.__setitem__("perfil", prof))
+    monkeypatch.setattr(a10_perfis, "_ESCOLHIDO", "Ficticio03", raising=False)
+    monkeypatch.setattr(a10_perfis, "_ARMADO", None, raising=False)
+    return guardado
+
+
+def _estilo(rotulo: str) -> None:
+    from hefesto_dualsense4unix.interface.pacotes import Contexto, a10_perfis
+
+    mesa = _mesa(2)
+    a10_perfis.editor_estilo(Contexto(state={"active_profile": None}, mesa=mesa,
+                                      conectados=mesa, estados={}), {"valor": rotulo}, _Ponte())
+
+
+def test_o_estilo_nativo_deixa_o_jogo_decidir_e_sair_dele_devolve_o_personalizado(
+    disco_do_estilo: dict[str, Any],
+) -> None:
+    from hefesto_dualsense4unix.profiles.schema import (
+        MODO_AUTOMATICO,
+        MODO_PERSONALIZADO,
+        perfil_no_modo,
+    )
+
+    _estilo("Ação")
+    _estilo("Nativo")
+    perfil = disco_do_estilo["perfil"]
+    assert perfil.triggers.modo == perfil.leds.modo == perfil.rumble.modo == MODO_AUTOMATICO
+    assert perfil.controles_modo == MODO_AUTOMATICO and perfil.receita_do_tato is None
+    vista = perfil_no_modo(perfil)
+    assert vista.triggers.left.mode == "Off" and tuple(vista.leds.lightbar) == (0, 0, 0)
+    _estilo("Terror")
+    perfil = disco_do_estilo["perfil"]
+    assert perfil.triggers.modo == perfil.leds.modo == MODO_PERSONALIZADO
+    assert perfil_no_modo(perfil).triggers.left.mode != "Off"
+
+
+def test_o_volume_do_mic_do_perfil_vai_num_fio_proprio_e_a_ultima_ativacao_vence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import threading
+
+    from hefesto_dualsense4unix.daemon.lifecycle import Daemon
+    from hefesto_dualsense4unix.integrations import audio_control
+    from hefesto_dualsense4unix.profiles.manager import PEDIDOS_DO_VOLUME_DO_MIC
+    from hefesto_dualsense4unix.testing import FakeController
+
+    chamadas: list[tuple[str, str, int]] = []
+    solta = threading.Event()
+    monkeypatch.setattr(audio_control, "fonte_de_captura_do_uniq", lambda uniq, **_k: uniq)
+    monkeypatch.setattr(audio_control, "definir_volume_da_captura", lambda v, *, fonte: (
+        chamadas.append((threading.current_thread().name, str(fonte), v)), solta.wait(5))[1])
+    daemon = Daemon(controller=FakeController(transport="bt"))  # type: ignore[arg-type]
+    for volume in (10, 20, 30):
+        for jogador in JOGADORES:
+            daemon.apply_profile_mic(volume + jogador, None, uniq=_uniq(jogador))
+    assert not chamadas or len(chamadas) <= len(JOGADORES)
+    solta.set()
+    assert PEDIDOS_DO_VOLUME_DO_MIC.esperar(5.0)
+    assert {fio for fio, _f, _v in chamadas} == {"hefesto-volume-do-mic"}
+    for jogador in JOGADORES:
+        assert [v for _fio, f, v in chamadas if f == _uniq(jogador)][-1] == 30 + jogador
+
+
+def test_o_historico_do_perfil_lista_e_devolve_a_versao_pela_linha_de_comando(
+    pasta: Path,
+) -> None:
+    from typer.testing import CliRunner
+
+    from hefesto_dualsense4unix.cli.app import app
+    from hefesto_dualsense4unix.profiles.schema import MatchCriteria
+
+    def salvar(prioridade: int) -> None:
+        loader.save_profile(Profile(name="ficticio03", priority=prioridade,
+                                    match=MatchCriteria(window_class=["ficticio03"])))
+
+    salvar(10)
+    assert "sem histórico" in CliRunner().invoke(app, ["profile", "historico", "ficticio03"]).output
+    falhou = CliRunner().invoke(app, ["profile", "restore", "ficticio03"])
+    assert falhou.exit_code == 1 and "profile historico ficticio03" in falhou.output
+    salvar(191)
+    salvar(20)
+    assert "191" in CliRunner().invoke(app, ["profile", "historico", "ficticio03"]).output
+    primeira = loader.listar_historico("ficticio03")[0].name
+    feito = CliRunner().invoke(app, ["profile", "restore", "ficticio03", "--em", primeira])
+    assert feito.exit_code == 0 and "restaurado" in feito.output
+    assert json.loads((pasta / "ficticio03.json").read_text(encoding="utf-8"))["priority"] == 10
+
+
+@pytest.fixture
+def a10(monkeypatch: pytest.MonkeyPatch) -> Any:
+    from hefesto_dualsense4unix.interface.pacotes import a10_perfis
+
+    for atributo, valor in (("_ESCOLHIDO", ""), ("_ARMADO", None), ("_PROCURA", ""),
+                            ("_PINTADO_PARA", ""), ("_ULTIMO_TIQUE", 0.0)):
+        monkeypatch.setattr(a10_perfis, atributo, valor, raising=False)
+    return a10_perfis
+
+
+def _no_disco(nome: str) -> Profile:
+    return next(x for x in loader.load_all_profiles() if x.name == nome)
+
+
+@pytest.mark.parametrize("mascara", ["xbox", "nintendo", None])
+def test_o_perfil_criado_para_o_jogo_diz_o_nome_e_herda_so_a_mascara_confirmada(
+    a10: Any, mascara: str | None,
+) -> None:
+    from hefesto_dualsense4unix.profiles.schema import MatchCriteria, PonteConfirmada
+
+    loader.save_profile(Profile(name="Antes", priority=50,
+                                match=MatchCriteria(window_class=["steam_app_9924912"]),
+                                ponte=PonteConfirmada(kind="gamepad", gamepad_flavor=mascara)))
+    emulador = ("pcsx2", "PCSX2-qt")
+    assert a10.criar_para_o_jogo(_ctx(None, 0), _Ponte(), classes=emulador,
+                                 nome_do_jogo="Metal Slug") == "Perfil criado: Metal Slug"
+    assert _no_disco("Metal Slug").nome_do_jogo == "Metal Slug"
+    assert _no_disco("Metal Slug").mode is None
+    assert a10.pacote(_ctx(None, 0))["editor.jogo"] == "Metal Slug"
+    a10.criar_para_o_jogo(_ctx(None, 0), _Ponte(), classes=("steam_app_9924912",),
+                          nome_do_jogo="Elden Ring")
+    perfil = _no_disco("Elden Ring")
+    assert perfil.ponte is None
+    assert (perfil.mode.gamepad_flavor if perfil.mode else None) == mascara
+
+
+def test_o_perfil_para_compartilhar_sai_sem_endereco_nem_ponte_e_segue_o_jogador(
+    tmp_path: Path,
+) -> None:
+    import re
+
+    from hefesto_dualsense4unix.interface.pacotes import Contexto, rodape
+    from hefesto_dualsense4unix.profiles import schema
+    from hefesto_dualsense4unix.utils import session as sessao
+
+    enderecos = [_uniq(j).replace(":", "") for j in JOGADORES]
+    loader.save_profile(Profile.model_validate({
+        "name": "ensaio", "match": {"type": "manual"}, "criado_em": "2026-11-01T10:00:00+00:00",
+        "ponte": {"kind": "gamepad", "confirmada_em": "2026-11-03T10:00:00+00:00"},
+        "controllers": {m: {"leds": {"lightbar": [n, 2, 3]}} for n, m in enumerate(enderecos, 1)}}))
+    sessao.save_last_profile("ensaio")
+    sessao.save_active_marker("ensaio")
+    destino = tmp_path / "fora.json"
+    ligados = [{"uniq": _uniq(3), "player_slot": 1}, {"uniq": _uniq(1), "player_slot": 3}]
+    rodape.exportar(Contexto(state={"connected": True}, mesa=[], conectados=ligados, estados={}),
+                    {"v": "compartilhar"}, SimpleNamespace(salvar_arquivo=lambda *a, **k: str(destino)))
+    texto = destino.read_text(encoding="utf-8")
+    assert not set(re.findall(r'"([0-9a-f]{12})"', texto)) & set(enderecos)
+    assert '"ponte"' not in texto and "criado_em" not in texto
+    luz = {schema.jogador_da_chave(k): v["leds"]["lightbar"][0]
+           for k, v in json.loads(texto)["controllers"].items()}
+    assert luz == {1: 3, 2: 2, 3: 1, 4: 4}
+
+
+def test_o_perfil_ilegivel_aparece_com_o_motivo_na_lista_e_no_doctor(pasta: Path) -> None:
+    from typer.testing import CliRunner
+
+    from hefesto_dualsense4unix.cli.app import app
+
+    (pasta / "quebrado.json").write_text('{"name": "Q', encoding="utf-8")
+    (pasta / "vazio.json").write_text("", encoding="utf-8")
+    (pasta / "binario.json").write_bytes(b"\xff\xfe\x00\x01")
+    (pasta / "bom.json").write_text(json.dumps({"name": "Bom", "match": {"type": "any"}}))
+    assert dict(loader.perfis_ilegiveis()) == {
+        "binario.json": "o arquivo não é texto UTF-8", "vazio.json": "o arquivo está vazio",
+        "quebrado.json": "o JSON está cortado ou inválido (linha 1, coluna 10)"}
+    saida = " ".join(CliRunner().invoke(app, ["profile", "list"]).output.split())
+    assert "vazio.json: ilegível: o arquivo está vazio" in saida
+    doctor = CliRunner().invoke(app, ["doctor", "--perfis"])
+    assert doctor.exit_code == 1 and doctor.output.count("ilegível:") == 3
+    assert CliRunner().invoke(app, ["profile", "delete", "vazio", "--yes"]).exit_code == 0
+    assert list((pasta / ".historico" / "vazio").glob("*.json"))
+
+
+@pytest.mark.parametrize("como", ["tela", "religar", "navegacao", "config"])
+def test_o_teclado_ligado_por_qualquer_caminho_recebe_a_tabela_do_perfil(
+    monkeypatch: pytest.MonkeyPatch, como: str,
+) -> None:
+    from dataclasses import replace
+
+    from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
+    from hefesto_dualsense4unix.integrations.uinput_keyboard import (
+        SUPPORTED_KEYS,
+        UinputKeyboardDevice,
+    )
+    from hefesto_dualsense4unix.testing import FakeController
+    from hefesto_dualsense4unix.utils.session import ARRANJO_NAVEGACAO
+
+    codigos = tuple(SUPPORTED_KEYS)
+    eventos: list[str] = []
+    no = SimpleNamespace(emit=lambda ev, v, syn=True: v and eventos.append(codigos[ev[1]]),
+                         syn=lambda: None, destroy=lambda: None)
+    modulo = SimpleNamespace(Device=lambda *a, **k: no,
+                             **{nome: (1, i) for i, nome in enumerate(codigos)})
+    monkeypatch.setitem(sys.modules, "uinput", modulo)
+
+    class _Daemon(Daemon):
+        def _start_keyboard_emulation(self) -> bool:
+            if self._keyboard_device is None and self.config.keyboard_emulation_enabled:
+                self._keyboard_device = UinputKeyboardDevice()
+                self._keyboard_device.start()
+            return self._keyboard_device is not None
+
+        def _stop_keyboard_emulation(self) -> None:
+            self._keyboard_device = None
+
+        def set_mouse_emulation(self, *a: Any, **k: Any) -> bool:
+            return True
+
+        set_emulation_suppressed = set_mouse_emulation
+
+    loader.save_profile(Profile.model_validate({"name": "F11", "match": {"type": "any"},
+                                                "button_actions": {"dpad_up": "KEY_F11"}}))
+    d = _Daemon(controller=FakeController(transport="usb"),
+                config=DaemonConfig(keyboard_emulation_enabled=False))
+    d._mouse_device = SimpleNamespace(set_button_actions=lambda *a: None)
+    d._arranjo_do_desktop = ARRANJO_NAVEGACAO
+    d.store.set_active_profile("F11")
+    if como == "navegacao":
+        assert d.definir_o_status_da_navegacao(True, origin="manual")["teclado"] is True
+    elif como == "config":
+        d.reload_config(replace(d.config, keyboard_emulation_enabled=True))
+    else:
+        for ligado in ((True, False, True) if como == "religar" else (True,)):
+            d.set_keyboard_emulation(ligado)
+    d._keyboard_device.dispatch(frozenset({"dpad_up"}))
+    assert eventos == ["KEY_F11"]
+
+
+def test_o_perfil_de_outra_versao_continua_na_lista_sem_mudar_o_arquivo(
+    monkeypatch: pytest.MonkeyPatch, pasta: Path,
+) -> None:
+    from unittest.mock import MagicMock
+
+    espiao = MagicMock()
+    monkeypatch.setattr(loader, "logger", espiao)
+    monkeypatch.setattr(loader, "_CAMPOS_JA_AVISADOS", set())
+    monkeypatch.setattr(loader, "_PRIORIDADES_JA_AVISADAS", set())
+    base = {"version": 1, "match": {"type": "criteria", "window_class": ["jogo"]}}
+    for nome, extra in (("bom", {}), ("futuro", {"version": 2}), ("alto", {"priority": 999}),
+                        ("novo", {"campo_novo": 1, "leds": {"efeito_novo": "x"}})):
+        (pasta / f"{nome}.json").write_text(json.dumps({**base, "name": nome, **extra}))
+    antes = {a.name: a.read_bytes() for a in pasta.glob("*.json")}
+    assert {p.name: p.priority for p in loader.load_all_profiles()} == {
+        "bom": 0, "alto": 200, "novo": 0}
+    assert loader.perfis_de_versao_mais_nova() == [
+        loader.PerfilDeVersaoMaisNova("futuro", "futuro.json", 2)]
+    with pytest.raises(loader.PerfilDeVersaoMaisNovaError):
+        loader.load_profile("futuro")
+    avisos = {c.args[0]: c.kwargs for c in espiao.warning.call_args_list}
+    assert avisos["profile_campo_desconhecido"]["campos"] == ["campo_novo", "leds.efeito_novo"]
+    assert "profile_prioridade_grampeada" in avisos
+    assert {a.name: a.read_bytes() for a in pasta.glob("*.json")} == antes
+
+
+def test_o_manifesto_regravado_nao_muda_a_assinatura_e_o_jogo_novo_muda(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import os
+
+    from hefesto_dualsense4unix.integrations import jogos_locais
+
+    steamapps = tmp_path / "steamapps"
+    steamapps.mkdir()
+    monkeypatch.setattr(jogos_locais, "pastas_steamapps", lambda home=None: [steamapps])
+    monkeypatch.setattr(jogos_locais, "atalhos_das_contas", lambda home=None: [])
+    (steamapps / "appmanifest_9900010.acf").write_text('"AppState"\n{\n}\n')
+    antes = jogos_locais.assinatura_da_biblioteca()
+    for vez in range(3):
+        (steamapps / "t.tmp").write_text(f'"AppState"\n{{\n"x" "{vez}"\n}}\n')
+        os.replace(steamapps / "t.tmp", steamapps / "appmanifest_9900010.acf")
+        assert jogos_locais.assinatura_da_biblioteca() == antes
+    (steamapps / "appmanifest_9900020.acf").write_text('"AppState"\n{\n}\n')
+    assert jogos_locais.assinatura_da_biblioteca() != antes
+
+
+@pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
+@pytest.mark.parametrize(("estilo", "esperado"), [
+    ("point_and_click", ("desktop", "point_and_click", None)),
+    ("visual_novel", ("desktop", "navegacao", None)),
+    ("fps", ("gamepad", None, "mascara")), (None, ("gamepad", None, "mascara"))])
+def test_o_jogo_sem_mode_segue_o_estilo_e_a_mascara_do_computador(
+    mascara: str, estilo: str | None, esperado: tuple,
+) -> None:
+    from hefesto_dualsense4unix.daemon import lifecycle
+    from hefesto_dualsense4unix.profiles.manager import o_modo_do_jogo_sem_mode
+    from hefesto_dualsense4unix.profiles.schema import ProfileModeConfig
+
+    perfil = Profile.model_validate({"name": "J", "estilo": estilo, "match": {
+        "type": "criteria", "window_class": ["steam_app_9942229"]}})
+    modo = o_modo_do_jogo_sem_mode(perfil, None, lambda: mascara)
+    assert (modo.kind, modo.arranjo, modo.gamepad_flavor) == tuple(
+        mascara if x == "mascara" else x for x in esperado)
+    escrito = ProfileModeConfig(kind="gamepad")
+    assert o_modo_do_jogo_sem_mode(perfil, escrito) is escrito
+    if esperado[0] == "desktop":
+        assert lifecycle._o_modo_do_jogo_sem_arme(perfil, None) == o_modo_do_jogo_sem_mode(
+            perfil, None)
+
+
+def test_o_leitor_do_jogo_em_cena_le_a_trava_do_lancamento_antes_do_sinal() -> None:
+    import time
+
+    from hefesto_dualsense4unix.daemon.subsystems import autoswitch as sub
+
+    agora = int(time.time())
+    servico = SimpleNamespace(appid_em_cena=9951101, _pad_travado_pelo_lancamento=(9951202, agora))
+    leitor = sub._o_jogo_em_cena_do_servico(servico)
+    assert leitor() == 9951202
+    for trava in (None, (True, agora), (9951202, "x"), (9951202, agora - 3600)):
+        servico._pad_travado_pelo_lancamento = trava
+        assert leitor() == 9951101
+
+
+def test_com_jogo_ativo_o_point_and_click_grava_no_jogo_sem_perfil_novo() -> None:
+    from unittest.mock import MagicMock
+
+    from tests.conftest import exigir_gi_real
+
+    exigir_gi_real("o pacote do mapa do controle carrega o GTK")
+    from hefesto_dualsense4unix.interface.pacotes import Contexto
+    from hefesto_dualsense4unix.interface.pacotes import a13_mapa_do_controle as a13
+    from hefesto_dualsense4unix.utils import maquina
+
+    loader.save_profile(Profile.model_validate({
+        "name": "Jogo", "match": {"type": "manual"}, "priority": 80, "estilo": "point_and_click",
+        "mode": {"kind": "desktop", "arranjo": "point_and_click"}}))
+    loader.save_profile(Profile.model_validate({
+        "name": "Solto", "match": {"type": "manual"}, "button_actions": {"r2": "KEY_J"}}))
+    assert maquina.gravar_o_computador({"global": {"mouse": {"point_and_click": "perfil:Solto"}}})
+    mesa = _mesa(2)
+    ctx = Contexto(state={"active_profile": "Jogo", "mouse_emulation": {"enabled": True}},
+                   mesa=mesa, conectados=[{"uniq": m["uniq"]} for m in mesa])
+    ponte = MagicMock()
+    ponte.resultado.return_value = {"status": "ok"}
+    a13._largar()
+    try:
+        assert a13._chave_do_point_and_click(ctx) == a13.NAV
+        assert a13.pacote(ctx)["mesa"]["guarda-em"] == "Jogo"
+        a13.mapa_botao(ctx, {"b": "l2"}, ponte)
+        a13.mapa_escolher(ctx, {"v": f"{a13.ACAO}:KEY_SPACE"}, ponte)
+        a13.mapa_guardar(ctx, {}, ponte)
+    finally:
+        a13._largar()
+    jogo = loader.load_profile("Jogo")
+    assert jogo.button_actions == {"r2": "KEY_J", "l2": "KEY_SPACE"}
+    assert jogo.mouse.point_and_click == "perfil:Jogo"
+    assert sorted(p.name for p in loader.load_all_profiles()) == ["Jogo", "Solto"]
+    ponte.profile_reaplicar.assert_called_once_with("Jogo")
+
+
+@pytest.mark.parametrize("valendo", ["Ficticio07", "Ficticio03"])
+def test_remover_o_perfil_que_vale_pergunta_e_passa_ao_do_computador_antes_de_apagar(
+    a10: Any, valendo: str,
+) -> None:
+    for i, nome in enumerate(("Ficticio03", "Ficticio07", loader.NOME_DO_PADRAO)):
+        loader.save_profile(Profile(name=nome, match=MatchAny(), priority=100 - i))
+    a10._ESCOLHIDO = "Ficticio07"
+    no_disco: list[bool] = []
+    ponte = _Ponte({"active_profile": loader.NOME_DO_PADRAO})
+    ponte.resultado = lambda m, **k: (  # type: ignore[method-assign]
+        ponte.chamadas.append((m, k.get("name"))),
+        no_disco.append(loader.perfil_em_disco("Ficticio07") is not None), {"status": "ok"})[2]
+    with pytest.raises(RuntimeError, match="Apagar “Ficticio07”"):
+        a10.remover(_ctx(valendo, 0), {}, ponte)
+    assert loader.perfil_em_disco("Ficticio07") is not None and ponte.chamadas == []
+    a10.remover(_ctx(valendo, 0), {}, ponte)
+    troca = [("profile.switch", loader.NOME_DO_PADRAO)] if valendo == "Ficticio07" else []
+    assert ponte.chamadas == [*troca, ("launch_env.refresh", {})]
+    assert no_disco == [True] * len(troca)
+    assert loader.perfil_em_disco("Ficticio07") is None
+    assert loader.perfil_em_disco("Ficticio03") is not None
+
+
+def test_o_padrao_antigo_do_usuario_muda_de_nome_sem_perder_linha_e_uma_vez_so(
+    tmp_path: Path,
+) -> None:
+    from hefesto_dualsense4unix.utils import session
+
+    disco = tmp_path / "p"
+    disco.mkdir()
+    dele = {"name": loader.NOME_ANTIGO_DO_PADRAO, "match": {"type": "any"}, "priority": 1,
+            "leds": {"lightbar": [40, 80, 180]},
+            "controllers": {"aabbcc000001": {"rumble": {"policy": "max"}}}}
+    antigo = disco / loader.ARQUIVO_ANTIGO_DO_PADRAO
+    antigo.write_text(json.dumps(dele), encoding="utf-8")
+    session.save_last_profile(loader.NOME_ANTIGO_DO_PADRAO)
+    assert loader.migrate_default_profile_name(disco) == loader.NOME_DO_PADRAO
+    novo = json.loads((disco / loader.ARQUIVO_DO_PADRAO).read_text(encoding="utf-8"))
+    assert novo == {**dele, "name": loader.NOME_DO_PADRAO}
+    assert json.loads((disco / loader.BACKUP_DO_PADRAO).read_text(encoding="utf-8")) == dele
+    assert sorted(p.name for p in disco.glob("*.json")) == [loader.ARQUIVO_DO_PADRAO]
+    assert session.load_last_profile() == loader.NOME_DO_PADRAO
+    antigo.write_text(json.dumps(dele), encoding="utf-8")
+    assert loader.migrate_default_profile_name(disco) is None
+
+
+@pytest.mark.parametrize("mascara", ["xbox", "dualsense"])
+def test_o_modo_escolhido_no_computador_vence_o_do_jogo_e_o_freestyle_vence_os_dois(
+    mascara: str,
+) -> None:
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
+    from hefesto_dualsense4unix.utils import maquina
+
+    outra = "dualsense" if mascara == "xbox" else "xbox"
+    jogo = Profile.model_validate({"name": "J", "mode": {"kind": "gamepad", "gamepad_flavor": outra},
+                                   "match": {"type": "criteria", "window_class": ["steam_app_1"]}})
+    livre = Profile.model_validate({"name": "Freestyle", "match": {"type": "any"},
+                                    "mode": {"kind": "gamepad", "gamepad_flavor": outra}})
+    assert opc.perfil_que_vale(jogo, maquina.ComputadorDeclarado()).mode.gamepad_flavor == outra
+    assert maquina.gravar_o_computador({"global": {"mode": {
+        "kind": "gamepad", "gamepad_flavor": mascara, "caminho": mascara}}})
+    assert opc.perfil_que_vale(jogo, opc.o_computador()).mode.gamepad_flavor == mascara
+    assert opc.perfil_que_vale(livre, opc.o_computador()).mode.gamepad_flavor == outra
+
+
+def test_o_perfil_corrompido_avisa_uma_vez_e_a_maquina_ilegivel_vai_para_o_lado(
+    pasta: Path,
+) -> None:
+    import structlog
+
+    from hefesto_dualsense4unix.utils import maquina
+
+    (pasta / "ruim.json").write_text("[1,", encoding="utf-8")
+    arquivo = maquina.caminho_da_maquina()
+    arquivo.write_text('{"version": 1, "computador": {"glob', encoding="utf-8")
+    with structlog.testing.capture_logs() as diario:
+        for _ in range(3):
+            loader.load_all_profiles()
+            loader.perfil_em_disco("ruim")
+        assert maquina.gravar_o_computador({}) and maquina.gravar_o_computador({})
+    assert [r["event"] for r in diario].count("profile_invalid") == 1
+    assert [p.read_text() for p in arquivo.parent.glob(f"{arquivo.name}.ilegivel-*")] == [
+        '{"version": 1, "computador": {"glob']
+    assert maquina.carregar_maquina().version == 1
+
+
+def test_o_perfil_do_jogo_que_nao_entrou_diz_o_campo_exigido_e_o_observado() -> None:
+    from hefesto_dualsense4unix.profiles.porque_nao_entrou import (
+        frase_do_perfil_que_nao_entrou,
+        perfis_que_nao_entraram,
+    )
+    from hefesto_dualsense4unix.profiles.schema import MatchCriteria
+
+    janela = {"wm_class": "steam_app_9967153", "wm_name": "F", "exe_basename": "wine64-preloader"}
+    deste = Profile(name="F3", match=MatchCriteria(window_class=["steam_app_9967153"],
+                                                   process_name=["F3.exe", "G.exe"]))
+    (achado,) = perfis_que_nao_entraram(janela, [deste, Profile(name="T", match=MatchAny())])
+    assert achado.e_regra_deste_jogo and [r.campo for r in achado.reprovados] == ["process_name"]
+    frase = frase_do_perfil_que_nao_entrou(achado)
+    assert 'O seu perfil "F3" é deste jogo' in frase and "nome do processo" in frase
+    assert '"F3.exe" ou "G.exe"' in frase and '"wine64-preloader"' in frase
+
+
+def test_cada_jogo_do_emulador_ganha_a_regra_da_janela_com_o_titulo() -> None:
+    from hefesto_dualsense4unix.integrations.jogos_locais import JogoLocal
+
+    def janela(titulo: str, classe: str = "pcsx2-qt") -> dict:
+        return {"wm_class": classe, "wm_name": f"{titulo} | PCSX2", "exe_basename": classe}
+
+    for titulo in ("Okami", "Gran Turismo 4"):
+        regra = loader.regra_do_jogo(JogoLocal(appid="", nome=titulo, fonte="emu",
+                                               titulo=titulo, janelas=("pcsx2-qt",)))
+        assert regra.window_title_regex == loader.titulo_que_casa(titulo)
+        assert regra.matches(janela(titulo)) and not regra.matches(janela("Demo"))
+        assert not regra.matches(janela(titulo, "firefox"))
+
+
+def test_a_ponte_da_comunidade_cria_o_perfil_e_poe_o_jogo_na_lista_do_steam_input(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import hashlib
+
+    from hefesto_dualsense4unix.profiles import perfis_da_comunidade as pc
+    from tests.unit.test_a_vitrine_das_extensoes import SEMENTE, assinar, chave_publica
+
+    monkeypatch.setattr(pc, "CHAVE_PUBLICA", chave_publica(SEMENTE))
+    arquivo = "perfis/steam_app_42/j.json"
+    bruto = json.dumps({"name": "J", "version": 1,
+                        "match": {"type": "criteria", "window_class": ["steam_app_42"]},
+                        "ponte": {"kind": "gamepad", "gamepad_flavor": "xbox",
+                                  "steam_input": True}}).encode()
+    indice = json.dumps({"formato": 1, "receitas": [], "perfis": [{
+        "chave": "steam_app_42", "arquivo": arquivo, "tamanho": len(bruto),
+        "sha256": hashlib.sha256(bruto).hexdigest()}]}).encode()
+    servidor = {pc.ARQUIVO_DO_INDICE: indice, arquivo: bruto,
+                pc.ARQUIVO_DA_ASSINATURA: assinar(SEMENTE, indice, "indice 2026-12-05T12:00:00Z")}
+    lista = tmp_path / "lista.txt"
+    lista.write_text("# minha\n7\n", encoding="utf-8")
+    busca = pc.buscar_o_perfil_da_comunidade(
+        "42", baixar=lambda e, teto: servidor[e[len(pc.ENDERECO):]][:teto],
+        dest_dir=tmp_path, home=tmp_path / "lar", lista_do_steam_input=lista)
+    assert busca.desfecho == "criada" and busca.lista_do_steam_input == "adicionado"
+    gravado = json.loads((tmp_path / busca.arquivo).read_text())
+    assert gravado["mode"] == {"kind": "gamepad", "gamepad_flavor": "xbox"}
+    assert lista.read_text().startswith("# minha\n7\n") and lista.read_text().split()[-1] == "42"
+
+
+def test_a_escolha_do_modo_no_jogo_carimba_a_ponte_uma_vez(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.daemon import launch_env
+    from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
+    from hefesto_dualsense4unix.profiles.schema import (
+        MatchCriteria,
+        PonteConfirmada,
+        ProfileModeConfig,
+    )
+    from hefesto_dualsense4unix.testing import FakeController
+
+    monkeypatch.setattr(launch_env, "launch_session_appid", lambda **_k: 9924691)
+    monkeypatch.setattr(launch_env, "_jogo_na_autoridade", lambda _d: True)
+    monkeypatch.setattr(launch_env, "steam_input_appids", lambda *_a, **_k: set())
+    loader.save_profile(Profile(
+        name="Jogo C", match=MatchCriteria(window_class=["steam_app_9924691"]),
+        mode=ProfileModeConfig(kind="gamepad", caminho="dualsense"),
+        ponte=PonteConfirmada(kind="gamepad", gamepad_flavor="dualsense",
+                              confirmada_por="silencio", confirmada_em="2026-10-01T19:00:00-03:00")),
+        origem="régua")
+    d = Daemon(controller=FakeController(transport="bt"), config=DaemonConfig())
+    d.store.set_active_profile("Jogo C")
+    versoes = len(loader.listar_historico("Jogo C"))
+    for _ in range(2):
+        assert d.gravar_o_modo_escolhido("gamepad", caminho="xbox", porta="ipc") == "Jogo C"
+    ponte = loader.load_profile("Jogo C").ponte
+    assert (ponte.gamepad_flavor, ponte.confirmada_por) == ("xbox", "escolha_do_usuario")
+    assert len(loader.listar_historico("Jogo C")) == versoes + 1
+
+
+def test_a_politica_de_vibracao_do_perfil_volta_a_de_antes_em_cadeia() -> None:
+    from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
+    from hefesto_dualsense4unix.testing import FakeController
+
+    d = Daemon(controller=FakeController(), config=DaemonConfig())
+    d.config.rumble_policy = "economia"
+    d.apply_profile_rumble_policy("max", None)
+    d.apply_profile_rumble_policy("custom", 0.5)
+    assert (d.config.rumble_policy, d.config.rumble_policy_custom_mult) == ("custom", 0.5)
+    d.apply_profile_rumble_policy(None, None)
+    assert d.config.rumble_policy == "economia" and not d._rumble_policy_from_profile
+
+
+def test_o_sensor_desligado_zera_so_a_sua_faixa_na_janela_que_vai_ao_vpad(registro: Any) -> None:
+    from hefesto_dualsense4unix.core import physical_report_reader as prr
+    from hefesto_dualsense4unix.core.virtual_motion import (
+        FAIXA_ACELEROMETRO,
+        FAIXA_GIROSCOPIO,
+        TAMANHO_DA_JANELA,
+    )
+
+    viva = bytes(range(1, TAMANHO_DA_JANELA + 1))
+    saidas: list[bytes] = []
+    leitor = prr.PhysicalReportReader(path_provider=lambda: None, jogo_aberto=lambda: True,
+                                      vpad=SimpleNamespace(forward_motion=saidas.append))
+    leitor._uniq_aberto = _uniq(1)
+    REGISTRO.definir(_uniq(1), giroscopio=False)
+    leitor._emit(viva, 1.0)
+    assert saidas[-1][FAIXA_GIROSCOPIO] == bytes(6)
+    assert saidas[-1][FAIXA_ACELEROMETRO] == viva[FAIXA_ACELEROMETRO]
+    assert saidas[-1][12:] == viva[12:] and leitor._last_window == viva
+
+
+def test_a_sanidade_acusa_o_coringa_por_cima_e_o_empate_so_de_quem_disputa_janela() -> None:
+    from hefesto_dualsense4unix.profiles.sanidade import verificar_perfis
+    from hefesto_dualsense4unix.profiles.schema import MatchCriteria
+
+    def p(nome: str, prio: int, **m: Any) -> Profile:
+        return Profile(name=nome, priority=prio,
+                       match=MatchCriteria(**m) if m else MatchAny())
+
+    def regras(*perfis: Profile) -> dict[str, tuple[str, ...]]:
+        return {a.regra: a.perfis for a in verificar_perfis(list(perfis))}
+
+    achados = regras(p("desktop_do_usuario", 80), p("f3", 80, window_class=["x"]))
+    assert "catch_all_vence_especifico" in achados
+    assert "catch_all_vence_especifico" not in regras(p("desktop_do_usuario", 10),
+                                                      p("f3", 80, window_class=["x"]))
+    assert regras(p("a", 50, window_class=["steam_app_1"]),
+                  p("b", 50, window_class=["STEAM_APP_1"]))["prioridades_empatadas"] == ("a", "b")
+    assert "prioridades_empatadas" not in regras(p("a", 50, window_class=["steam_app_1"]),
+                                                 p("b", 50, window_class=["steam_app_2"]))
+
+
+def test_o_modo_do_perfil_espera_a_trava_do_gesto_manual_e_entra_uma_vez(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.daemon import lifecycle
+    from hefesto_dualsense4unix.daemon.state_store import MANUAL_PROFILE_LOCK_SEC
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import EMU_APLICADO
+    from hefesto_dualsense4unix.testing import FakeController
+
+    agora = [10_000.0]
+    monkeypatch.setattr(lifecycle.time, "monotonic", lambda: agora[0])
+    d = lifecycle.Daemon(controller=FakeController(), config=lifecycle.DaemonConfig())
+    feitos: list[Any] = []
+    monkeypatch.setattr(d, "set_gamepad_emulation_desfecho",
+                        lambda on, flavor=None, *, origin="": feitos.append((flavor, origin))
+                        or EMU_APLICADO)
+    d._emu_manual_ts = agora[0]
+    d.config.gamepad_emulation_enabled = True
+    d._gamepad_device = SimpleNamespace(flavor="xbox")
+    perfil = Profile.model_validate({"name": "J", "match": {"type": "criteria",
+                                     "window_class": ["steam_app_9931993"]}, "priority": 80,
+                                     "mode": {"kind": "gamepad", "gamepad_flavor": "dualsense"}})
+    d.store.set_active_profile("J")
+    assert d.apply_profile_mode(perfil.mode, profile=perfil, origin="autoswitch") == \
+        "adiado_lock_manual"
+    agora[0] += MANUAL_PROFILE_LOCK_SEC - 1
+    d._drenar_modo_pendente()
+    assert feitos == [] and d._mode_pendente is not None
+    agora[0] += 2
+    for _ in range(3):
+        d._drenar_modo_pendente()
+    assert feitos == [("dualsense", "profile")] and d._mode_pendente is None
+
+
+def test_o_freestyle_desligado_nao_entra_pelo_lancamento_nem_pelo_reaplicar() -> None:
+    from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
+    from hefesto_dualsense4unix.daemon.state_store import StateStore
+    from hefesto_dualsense4unix.profiles.manager import OFreestyleDesligadoError, ProfileManager
+    from hefesto_dualsense4unix.profiles.schema import MatchCriteria
+    from hefesto_dualsense4unix.testing import FakeController
+    from hefesto_dualsense4unix.utils import session
+
+    loader.save_profile(Profile(name=loader.NOME_DO_PADRAO, match=MatchAny()), origem="régua")
+    loader.save_profile(Profile(name="Avatar", priority=80,
+                                match=MatchCriteria(window_class=["steam_app_9948488"])))
+    session.save_freestyle_ligado(False)
+    controle = FakeController()
+    controle.connect()
+    store = StateStore()
+    gerente = ProfileManager(controller=controle, store=store)
+    server = IpcServer(controller=controle, store=store, profile_manager=gerente, daemon=None)
+    gerente.activate("Avatar", origin="manual")
+    with pytest.raises(OFreestyleDesligadoError):
+        gerente.activate(loader.NOME_DO_PADRAO, origin="launch")
+    with pytest.raises(OFreestyleDesligadoError):
+        asyncio.run(server._handle_profile_reaplicar({"name": loader.NOME_DO_PADRAO}))
+    assert store.active_profile == "Avatar"
+
+
+@pytest.mark.parametrize("segura", ["nada", "trava", "nativo", "jogo"])
+def test_o_controle_conectado_ativa_o_perfil_de_evento_so_sem_quem_segure(segura: str) -> None:
+    from unittest.mock import MagicMock
+
+    from hefesto_dualsense4unix.core.events import EventBus
+    from hefesto_dualsense4unix.daemon.subsystems.eventos_do_perfil import EventosDoPerfil
+
+    store = MagicMock(active_profile="Navegação", native_mode_active=segura == "nativo")
+    store.manual_profile_lock_active.return_value = segura == "trava"
+    daemon = SimpleNamespace(bus=EventBus(), store=store,
+                             appid_em_cena=9924912 if segura == "jogo" else None)
+    ativados: list[str] = []
+
+    async def ativar(nome: str) -> None:
+        ativados.append(nome)
+
+    perfis = [Profile(name=n, match=MatchManual(), alvo="eventos", evento=e, priority=p)
+              for n, e, p in (("A", "controle_conectado", 0), ("B", "controle_conectado", 5),
+                              ("C", "cena", 9))]
+    motor = EventosDoPerfil(daemon, ativar, lambda: perfis)
+    assert asyncio.run(motor.ao_conectar()) is (segura == "nada")
+    assert ativados == (["B"] if segura == "nada" else [])
+
+
+def test_o_que_vale_junta_campo_a_campo_o_jogo_por_cima_do_computador() -> None:
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
+    from hefesto_dualsense4unix.utils import maquina
+
+    with pytest.raises(ValueError, match="do jogo"):
+        maquina.gravar_o_computador(
+            {"controles": {"aabbcc000002": {"remapeamento": {"cross": "circle"}}}})
+    assert maquina.gravar_o_computador({
+        "global": {"leds": {"lightbar": [10, 20, 200], "lightbar_brightness": 0.5},
+                   "rumble": {"policy": "max"}, "button_actions": {"cross": "KEY_ENTER"}}})
+    jogo = Profile.model_validate({"name": "X", "match": {"type": "criteria",
+                                   "window_class": ["x"]}, "leds": {"lightbar": [255, 0, 0]},
+                                   "button_actions": {"circle": "KEY_ESC"}})
+    vista = opc.perfil_que_vale(jogo, opc.o_computador())
+    assert (vista.leds.lightbar, vista.leds.lightbar_brightness) == ((255, 0, 0), 0.5)
+    assert vista.rumble.policy == "max"
+    assert vista.button_actions == {"cross": "KEY_ENTER", "circle": "KEY_ESC"}
+
+
+def test_com_o_freestyle_ligado_a_janela_do_jogo_nao_troca_e_apagado_troca() -> None:
+    from hefesto_dualsense4unix.daemon.state_store import StateStore
+    from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher
+    from hefesto_dualsense4unix.profiles.manager import ProfileManager
+    from hefesto_dualsense4unix.profiles.schema import MatchCriteria
+    from hefesto_dualsense4unix.testing import FakeController
+
+    loader.save_profile(Profile(name=loader.NOME_DO_PADRAO, match=MatchAny()))
+    loader.save_profile(Profile(name="F7", priority=80,
+                                match=MatchCriteria(window_class=["steam_app_9931993"])))
+    controle = FakeController()
+    controle.connect()
+    store = StateStore()
+    gerente = ProfileManager(controller=controle, store=store)
+    gerente.activate(loader.NOME_DO_PADRAO, origin="manual")
+    vigia = AutoSwitcher(manager=gerente, window_reader=lambda: {}, store=store)
+    jogo = {"wm_class": "steam_app_9931993", "wm_name": "F7"}
+    for t in (31.0, 31.6, 60.0):
+        vigia._tick(jogo, t)
+    assert (store.active_profile, store.freestyle_ligado) == (loader.NOME_DO_PADRAO, True)
+    gerente.apagar_o_freestyle(None)
+    for t in (61.0, 61.6):
+        vigia._tick(jogo, t)
+    assert store.active_profile == "F7"
+
+
+def test_o_degrau_caro_alinha_o_modo_sem_carimbar_a_ponte() -> None:
+    from hefesto_dualsense4unix.integrations import ponte_escada as pe
+    from hefesto_dualsense4unix.integrations import ponte_tentativa as pt
+
+    d = SimpleNamespace()
+    setattr(d, pt.ATRIBUTO_DA_TENTATIVA, pt.Tentativa(
+        appid=9900099, epoch=1000, degrau=pe.ESCADA[1], ultimo_gesto=0.0, viu_o_jogo=True,
+        gestos=2))
+    passo = pt.avancar_por_gesto(d, jogo_vivo=True, agora=1.0)
+    assert passo.motivo == pt.PASSO_ESCADA_ACABOU and passo.pulados and pt.em_curso(d) is None
+    tique = pt.tique(d, jogo_vivo=True, agora=1.0)
+    assert (tique.alinhar, tique.carimbar) == (pe.ESCADA[1].ponte, None)
+
+
+@pytest.mark.parametrize("vivo", [9949958, None])
+def test_a_janela_de_fora_so_tira_o_perfil_do_jogo_quando_ele_fecha(vivo: int | None) -> None:
+    from hefesto_dualsense4unix.daemon.state_store import StateStore
+    from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher
+    from hefesto_dualsense4unix.profiles.manager import ProfileManager
+    from hefesto_dualsense4unix.profiles.schema import MatchCriteria
+    from hefesto_dualsense4unix.testing import FakeController
+
+    for nome, classe, prio in (("f4", "steam_app_9949958", 97), ("kodi", "kodi", 50)):
+        loader.save_profile(Profile(name=nome, priority=prio,
+                                    match=MatchCriteria(window_class=[classe])))
+    controle = FakeController()
+    controle.connect()
+    store = StateStore()
+    sw = AutoSwitcher(manager=ProfileManager(controller=controle, store=store),
+                      window_reader=lambda: {}, store=store, jogo_vivo_reader=lambda: vivo)
+    for t in (0.0, 1.0):
+        sw._tick({"wm_class": "steam_app_9949958", "wm_name": "F4"}, t)
+    for i in range(20):
+        sw._tick({"wm_class": "kodi", "wm_name": "Kodi"}, 1.5 + i / 2)
+    assert store.active_profile == ("f4" if vivo else "kodi")
+
+
+def test_a_ponte_confirmada_compara_modo_mascara_e_steam_input_e_recusa_mascara_solta() -> None:
+    from pydantic import ValidationError
+
+    from hefesto_dualsense4unix.profiles.schema import PonteConfirmada, ProfileModeConfig
+
+    ponte = PonteConfirmada(kind="gamepad", gamepad_flavor="dualsense", steam_input=True)
+    modo = ProfileModeConfig(kind="gamepad", gamepad_flavor="dualsense")
+    assert ponte.mesma_ponte(modo, na_allowlist=True)
+    assert not ponte.mesma_ponte(modo, na_allowlist=False)
+    assert not ponte.mesma_ponte(ProfileModeConfig(kind="gamepad", gamepad_flavor="xbox"),
+                                 na_allowlist=True)
+    with pytest.raises(ValidationError, match="só vale com kind='gamepad'"):
+        PonteConfirmada(kind="native", gamepad_flavor="xbox")
+
+
+def test_o_terror_duplica_o_som_e_abre_o_microfone_menos_onde_ha_fone() -> None:
+    from hefesto_dualsense4unix.daemon.state_store import StateStore
+    from hefesto_dualsense4unix.profiles.manager import PontesDoSom, ProfileManager
+    from hefesto_dualsense4unix.profiles.schema import MODO_AUTOMATICO
+    from hefesto_dualsense4unix.testing import FakeController
+
+    mesa = [_uniq(j) for j in JOGADORES]
+    fontes: list[Any] = []
+    abertos: list[str] = []
+    som: list[Any] = []
+    pontes = PontesDoSom(conectados=lambda: list(mesa), fone=lambda u: u == mesa[1],
+                         jogo_no_alto_falante=lambda u: False,
+                         escolher_a_fonte=lambda u, f: fontes.append((u, f)) or True,
+                         abrir_o_microfone=lambda u: abertos.append(u) or True, do_estilo={})
+    gerente = ProfileManager(controller=FakeController(), store=StateStore(),
+                             speaker_applier=lambda v, m, *, uniq=None, **_k: som.append(uniq)
+                             or True, mic_applier=lambda *a, **k: True, som_do_estilo=pontes)
+    relato = gerente.apply_som_do_estilo(Profile(name="t", match=MatchAny(), estilo="terror",
+                                                 controles_modo=MODO_AUTOMATICO))
+    assert abertos == mesa and som == [u for u in mesa if u != mesa[1]]
+    assert (mesa[1], "mix") not in fontes and relato[f"som_estilo:{mesa[1]}"] == "ignorado_com_fone"
+
+
+def test_o_layout_do_ds4windows_vira_botoes_luz_e_zona_morta_no_perfil() -> None:
+    from hefesto_dualsense4unix.integrations import layout_de_outro_programa as lop
+
+    def xml(corpo: str) -> str:
+        return f'<?xml version="1.0"?>\n<DS4Windows>{corpo}</DS4Windows>'
+
+    base = {"name": "J", "version": 1, "match": {"type": "any"}}
+    layout = lop.layout_do_ds4windows(xml(
+        "<Color>10,200,30</Color><LSDeadZone>13</LSDeadZone><Control><Button>"
+        "<Cross>B Button</Cross><Circle>A Button</Circle></Button></Control>"))
+    perfil = Profile.model_validate(layout.aplicar(base))
+    assert perfil.remapeamento == {"cross": "circle", "circle": "cross"}
+    assert (perfil.leds.lightbar, perfil.analogicos.zona_morta) == ((10, 200, 30), 10)
+    gatilho = '<Control><Button><Cross Trigger="5">B Button</Cross></Button></Control>'
+    assert lop.layout_do_ds4windows(xml(gatilho)).vazio
+
+
+def test_o_jogo_passa_ao_modo_da_extensao_uma_vez_com_a_copia_de_antes() -> None:
+    from hefesto_dualsense4unix.profiles import o_jogo_que_passa_ao_modo_da_extensao as passo
+    from hefesto_dualsense4unix.utils.xdg_paths import mods_codigo_dir
+
+    receita = mods_codigo_dir().joinpath(passo.EXTENSAO, *passo.RECEITA_DO_JOGO)
+    receita.parent.mkdir(parents=True, exist_ok=True)
+    receita.write_text(json.dumps({"formato": 1, "jogo": {"chave": "steam_app_9912410"}}))
+    caminho = loader.save_profile(Profile.model_validate({
+        "name": "Dungeons", "match": {"type": "criteria", "window_class": ["steam_app_9912410"]},
+        "triggers": {"left": {"mode": "Rigid", "params": [5, 200]}, "modo": "personalizado"},
+        "leds": {"lightbar": [1, 2, 3], "modo": "automatico"}}))
+    antes = caminho.read_bytes()
+    assert passo.passar_uma_vez() == {caminho.stem: ["triggers"]}
+    cru = json.loads(caminho.read_text())
+    assert (cru["triggers"]["modo"], cru["leds"]["modo"]) == (passo.MODO_DA_EXTENSAO, "automatico")
+    assert caminho.with_name(caminho.name + passo.SUFIXO_DA_COPIA).read_bytes() == antes
+    assert passo.passar_uma_vez() is None
+
+
+def test_o_rodape_e_o_boot_dao_o_mesmo_perfil_e_o_ultimo_jogo_vence_a_escolha() -> None:
+    from hefesto_dualsense4unix.daemon.connection import _o_nome_que_o_boot_restaura
+    from hefesto_dualsense4unix.interface.pacotes import rodape
+    from hefesto_dualsense4unix.profiles.schema import MatchCriteria
+    from hefesto_dualsense4unix.utils import session
+
+    for nome, classe in (("Azahar", "zathura"), ("Avatar", "steam_app_2")):
+        loader.save_profile(Profile(name=nome, match=MatchCriteria(window_class=[classe])))
+    session.save_last_profile("Azahar")
+    session.save_freestyle_ligado(False)
+    for esperado in ("Azahar", "Avatar"):
+        if esperado == "Avatar":
+            session.lembrar_o_ultimo_jogo("Avatar")
+        assert rodape.perfil_do_rodape(None) == esperado
+        assert _o_nome_que_o_boot_restaura(None, appid_em_cena=None) == esperado
+    assert rodape.perfil_do_rodape({"active_profile": "Azahar"}) == "Azahar"
+
+
+def test_o_jogo_sem_perfil_proprio_liga_o_modo_jogo_e_a_janela_de_fora_o_solta() -> None:
+    from hefesto_dualsense4unix.daemon.state_store import StateStore
+    from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher
+    from hefesto_dualsense4unix.profiles.manager import ProfileManager
+    from hefesto_dualsense4unix.testing import FakeController
+
+    loader.save_profile(Profile(name="viajante", match=MatchAny(), priority=5))
+    controle = FakeController()
+    controle.connect()
+    store = StateStore()
+    pedidos: list[tuple[str, str]] = []
+    sw = AutoSwitcher(
+        manager=ProfileManager(controller=controle, store=store), window_reader=lambda: {},
+        store=store, modo_jogo_padrao_applier=lambda *, wm_class="": pedidos.append(
+            ("liga", wm_class)) or "aplicado",
+        modo_jogo_padrao_reverter=lambda *, wm_class="": pedidos.append(
+            ("solta", wm_class)) or "aplicado")
+    for t in (0.0, 0.6):
+        sw._tick({"wm_class": "steam_app_9942223", "wm_name": "J"}, t)
+    assert pedidos == [("liga", "steam_app_9942223")] * 2 and store.active_profile is None
+    sw._tick({"wm_class": "firefox", "wm_name": "F"}, 1.2)
+    assert pedidos[-1] == ("solta", "firefox")
+
+
+def test_a_intensidade_do_gatilho_de_cada_controle_chega_ao_controlador() -> None:
+    from hefesto_dualsense4unix.profiles.manager import ProfileManager
+    from hefesto_dualsense4unix.testing import FakeController
+
+    publicadas: list[Any] = []
+    controle = FakeController(transport="usb")
+    controle.set_trigger_scales = lambda scales=None: publicadas.append(scales and dict(scales))
+    controle.connect()
+    perfil = Profile.model_validate({"name": "J", "match": {"type": "any"}, "controllers": {
+        _uniq(j): {"triggers": {"intensidade": f}} for j, f in ((1, 0.5), (2, 1.0), (4, 2.0))}})
+    ProfileManager(controller=controle).apply(perfil)
+    assert publicadas == [{_uniq(1).replace(":", ""): 0.5, _uniq(4).replace(":", ""): 2.0}]
+
+
+def test_a_acessibilidade_da_navegacao_so_grava_no_guardar(ponte: _Ponte) -> None:
+    import pacotes
+    import pacotes.a06_navegacao as a06
+
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import o_computador
+
+    a06._AC_RASCUNHO.clear()
+    a06._AC_ESCOPO.clear()
+    a06._AC_QUEM["uniq"] = ""
+    loader.save_profile(Profile(name="Ensaio", match=MatchAny()))
+    ctx = _ctx("Ensaio")
+
+    def clica(gesto: str, **o: Any) -> Any:
+        return pacotes.gesto_da_pagina("06-navegacao.html", gesto)(ctx, o, ponte)
+
+    clica("ac-liga", ac="ativacao.alternar", v="l1")
+    for _ in range(12):
+        clica("ac-passo", ac="ativacao.repique_ms", v="+")
+    assert ponte.chamadas == [] and loader.load_profile("Ensaio").ativacao is None
+    clica("ac-guarda")
+    assert o_computador().global_.ativacao.repique_ms == 120 and a06._AC_RASCUNHO == {}
