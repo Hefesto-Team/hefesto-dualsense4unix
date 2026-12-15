@@ -392,6 +392,7 @@
 "tests/unit/test_o_led_de_quem_espera_nao_enche_o_diario.py","gatilho-e-luz",304,6,"gatilho-e-luz",4,"pads-virtuais",2,"imports"
 "tests/unit/test_o_leitor_da_tela_fecha_a_tag_no_sinal_certo.py","janela-e-bandeja",22,3,"janela-e-bandeja",3,"",0,"imports"
 "tests/unit/test_o_leitor_do_controle_ressincroniza_no_syn_dropped.py","entrada-do-controle",477,27,"entrada-do-controle",3,"",0,"imports"
+"tests/unit/test_o_leitor_parado_nao_refaz_a_volta.py","a-decidir",233,7,"entrada-do-controle",1,"gatilho-e-luz",1,"empate"
 "tests/unit/test_o_mapa_das_portas_diz_qual_controle_esta_na_entrada.py","cabo-e-portas",344,24,"cabo-e-portas",4,"aba08-conexoes",3,"imports"
 "tests/unit/test_o_mapa_de_outra_placa_nao_vale_aqui.py","a-decidir",326,12,"cabo-e-portas",1,"install-e-sistema",1,"empate"
 "tests/unit/test_o_mapa_mostra_a_cadeia_usb_e_o_registro.py","cabo-e-portas",316,16,"cabo-e-portas",5,"janela-e-bandeja",2,"imports"
