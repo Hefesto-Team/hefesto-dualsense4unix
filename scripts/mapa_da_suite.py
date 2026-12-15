@@ -318,6 +318,15 @@ def main() -> int:
             print(f"mapa_da_suite: {destino} está defasado; rode scripts/mapa_da_suite.py", file=sys.stderr)
             return 1
         return 0
+    if destino.is_file():
+        with destino.open(encoding="utf-8", newline="") as aberto:
+            velhos = {linha["arquivo"] for linha in csv.DictReader(aberto)}
+        nascidos = [linha["arquivo"] for linha in csv.DictReader(io.StringIO(novo))
+                    if linha["arquivo"] not in velhos and linha["origem"] != "area"]
+        if nascidos:
+            print(f"mapa_da_suite: arquivo de teste novo não nasce; o teste entra no arquivo da área: "
+                  f"{' '.join(nascidos)}", file=sys.stderr)
+            return 1
     destino.write_text(novo, encoding="utf-8")
     return 0
 

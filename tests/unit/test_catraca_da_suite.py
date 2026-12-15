@@ -192,3 +192,51 @@ def test_nenhum_arquivo_fica_a_decidir():
 
 def test_todo_apoio_dos_testes_tem_chamador():
     assert _roteiro("troca_de_area").sobras(RAIZ) == []
+
+
+LINHAS_DO_MAPA = 609
+APOIOS_NO_MAXIMO = 128
+
+
+def _apoios():
+    return sorted(
+        a.relative_to(RAIZ).as_posix() for a in (RAIZ / "tests").rglob("*.py")
+        if not a.name.startswith("test_") and a.name not in ("__init__.py", "conftest.py")
+    )
+
+
+def test_o_mapa_nao_ganha_linha():
+    assert len(_linhas()) <= LINHAS_DO_MAPA, "arquivo de teste novo não nasce: o teste entra no arquivo da área"
+
+
+def test_os_arquivos_de_teste_so_descem_ate_o_teto():
+    vivos = set(_arquivos_de_teste())
+    antigos = {linha["arquivo"] for linha in _linhas()} & vivos - set(_das_areas())
+    assert len(vivos) <= len(antigos) + TETO_DE_ARQUIVOS
+    if not antigos:
+        assert len(vivos) <= TETO_DE_ARQUIVOS
+
+
+def test_os_apoios_dos_testes_so_descem():
+    assert len(_apoios()) <= APOIOS_NO_MAXIMO, "apoio novo entra no arquivo da área ou num apoio que já existe"
+
+
+def test_o_roteiro_do_mapa_recusa_arquivo_de_teste_novo(tmp_path):
+    (tmp_path / "tests/unit").mkdir(parents=True)
+    (tmp_path / "docs/data").mkdir(parents=True)
+    (tmp_path / "tests/unit/test_velho.py").write_text("def test_um():\n    pass\n", encoding="utf-8")
+
+    def rodar():
+        return subprocess.run([sys.executable, str(RAIZ / "scripts/mapa_da_suite.py"), "--raiz", str(tmp_path)],
+                              capture_output=True, text=True, check=False)
+
+    assert rodar().returncode == 0
+    mapa = tmp_path / "docs/data/mapa-da-suite.csv"
+    antes = mapa.read_text(encoding="utf-8")
+    (tmp_path / "tests/unit/test_novo.py").write_text("def test_um():\n    pass\n", encoding="utf-8")
+    feito = rodar()
+    assert feito.returncode == 1 and "tests/unit/test_novo.py" in feito.stderr
+    assert mapa.read_text(encoding="utf-8") == antes
+    (tmp_path / "tests/unit/test_novo.py").unlink()
+    (tmp_path / "tests/unit/test_aba06_navegacao.py").write_text("def test_um():\n    pass\n", encoding="utf-8")
+    assert rodar().returncode == 0
