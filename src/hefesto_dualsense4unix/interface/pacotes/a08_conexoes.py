@@ -2914,11 +2914,6 @@ def _linha_sem_tipo(ap: dict[str, Any], abre: str, le: str, nome: str, rotulo: s
 
 def _marcas_de_onde(lug: dict[str, Any], cena: dict[str, Any]) -> str:
     partes = []
-    entrada = str(lug.get("entrada") or "")
-    if lug.get("face") or (lug.get("sabido", True) and not lug.get("lugar")):
-        dica = f' title="{_x(lug["face"])}"' if lug.get("face") else ""
-        partes.append(f'<span class="porta-do-lugar"{dica}>'
-                      f'{_x(entrada or DENTRO_DA_MAQUINA)}</span>')
     aceso = " aceso" if lug.get("varrendo") else ""
     partes.append(f'<span class="marca varrendo{aceso}" role="img" title="{MARCA_VARRENDO}" '
                   f'aria-label="{MARCA_VARRENDO}" data-campo="radio-varrendo" '
@@ -2990,62 +2985,8 @@ def _lotacao_do_lugar(lug: dict[str, Any], cena: dict[str, Any]) -> str:
 
 
 NADA_NO_ADAPTADOR = "Nenhum aparelho neste adaptador"
-QUEM_PESA_AQUI = "Quem pesa aqui"
 MENOS = "\u2212"
 """O sinal de menos tipográfico, à frente dos canais que uma fonte tira."""
-
-
-def _a_regua_da_cena(cena: dict[str, Any]) -> Any:
-    return faixas_do_ar.montar(_a_regua_dos_adaptadores(cena),
-                               [o for o, _r in _os_outros_radios(cena)])
-
-
-def _quem_pesa(cena: dict[str, Any], lid: str, regua: Any) -> list[tuple[str, str, int]]:
-    nomes = {o.id: (o.nome, o.sub if o.tipo == "wifi" else "") for o in regua.outros}
-    for _ad, linhas in regua.grupos:
-        for linha in linhas:
-            nomes.setdefault(linha.id, (linha.nome, ""))
-    peso: dict[str, int] = {}
-    for ad, linhas in regua.grupos:
-        if str(ad.id) != lid:
-            continue
-        for linha in linhas:
-            if linha.tipo not in TIPOS_QUE_DIVIDEM_O_AR:
-                continue
-            por_dono: dict[str, int] = {}
-            for c in linha.celulas:
-                if c.estado == faixas_do_ar.PERDIDO:
-                    por_dono[c.dono] = por_dono.get(c.dono, 0) + 1
-            for dono, n in por_dono.items():
-                peso[dono] = max(peso.get(dono, 0), n)
-    saida = []
-    for dono, n in sorted(peso.items(), key=lambda x: -x[1]):
-        nome, banda = nomes.get(dono) or (_maiuscula(faixas_do_ar.nome_do_ruido(dono)), "")
-        saida.append((nome, banda, n))
-    return saida
-
-
-def _quedas_do_adaptador(cena: dict[str, Any], lid: str) -> censo_das_ondas.QuedasDaPorta | None:
-    onda = next((o for o in ondas_da_cena(cena)
-                 if o.tipo == "adaptador" and o.chave == lid), None)
-    return None if onda is None else onda.quedas
-
-
-def html_do_peso_no_lugar(lug: dict[str, Any], cena: dict[str, Any]) -> str:
-    lid = str(lug["id"])
-    regua = cena.get("regua") or _a_regua_da_cena(cena)
-    itens = "".join(
-        f'<li><span class="nm">{_x(nome)}'
-        + (f' <i class="est">{_x(banda)}</i>' if banda else "")
-        + f'</span><span class="v">{MENOS}{_plural_de(n, "canal", "canais")}</span></li>'
-        for nome, banda, n in _quem_pesa(cena, lid, regua))
-    quedas = _fala_das_quedas(_quedas_do_adaptador(cena, lid))
-    if not itens and not quedas:
-        return ""
-    corpo = (f"<ul>{itens}</ul>" if itens else "") + (
-        f'<p class="od-quedas">{_x(quedas)}</p>' if quedas else "")
-    return (f'<span class="leva pesa" tabindex="0" data-alvo="{_x(lid)}">{QUEM_PESA_AQUI}'
-            f'{_o_detalhe(QUEM_PESA_AQUI, "", corpo)}</span>')
 
 
 def _quem_mora_a_vista(cena: dict[str, Any], lid: str) -> list[dict[str, Any]]:
@@ -3128,7 +3069,7 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
         f'value="{_x(nome)}" placeholder="{NOMEAR}" '
         f'aria-label="Nome deste adaptador" style="width:{largura}ch" '
         f'data-gesto="adaptador-renomear" data-alvo="{lid}">'
-        + _marcas_de_onde(lug, cena) + html_do_peso_no_lugar(lug, cena)
+        + _marcas_de_onde(lug, cena)
         + _lotacao_do_lugar(lug, cena) + "</div>")
     linhas = "".join(html_da_linha(ap, cena, com_hz) for ap in moradores)
     fila = f'<div class="soltar-fila">{lampada}</div>' if lampada else ""
@@ -3404,7 +3345,6 @@ def html_da_sala(cena: dict[str, Any], com_hz: bool = False) -> str:
         if not cena.get("lido", True):
             return str(_monta().NADA_A_DIZER)
         return f'<div class="sala-vazia">{NENHUM_ADAPTADOR}</div>'
-    cena = {**cena, "regua": _a_regua_da_cena(cena)}
     return "".join(html_do_lugar(lug, cena, com_hz) for lug in cena["lugares"])
 
 
@@ -4660,8 +4600,6 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
         documento = maquina if maquina is not None else MaquinaConfig()
         entrada = entrada_a_entrada.rotulo_da_entrada(
             lugar, maquina=documento, controladores=controladores) if lugar else None
-        face = entrada_a_entrada.face_do_lugar(
-            lugar, maquina=documento, controladores=controladores) if lugar else None
         publicado = ar.get(end) or next(
             (v for k, v in ar.items() if nome_do_jogador.mac(k) == end), None) or {}
         lista = publicado.get("canais_evitados") if isinstance(publicado, dict) else None
@@ -4680,7 +4618,6 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
             "entrada": entrada or (DENTRO_DA_MAQUINA if bz is not None else ""),
             "sabido": bz is not None and maquina is not None,
             "no_bluez": bz is not None,
-            "face": face or "",
             "hub": bool(getattr(mz, "atras_de_hub", False)),
             "varrendo": bool(getattr(bz, "varrendo", False)) and end != busca_em,
             "junto": junto, "usb3": False,
