@@ -568,15 +568,15 @@ _linhas_do_kernel() {
 _timeouts_por_hci() {
     local desde="${1:-0}"
     _linhas_do_kernel \
-        | grep -iE '^[0-9]+(\.[0-9]+)? .*hci[0-9]+: command 0x[0-9a-f]{4} tx timeout' \
+        | grep -iE '^[0-9]+(\.[0-9]+)? .*hci[0-9]+: command( 0x[0-9a-f]+)? tx timeout' \
         | awk -v desde="${desde}" '
             {
                 quando = int($1)
                 if (quando <= desde) next
                 texto = tolower($0)
-                if (!match(texto, /hci[0-9]+: command 0x/)) next
+                if (!match(texto, /hci[0-9]+: command/)) next
                 hci = substr(texto, RSTART, RLENGTH)
-                sub(/: command 0x$/, "", hci)
+                sub(/: command$/, "", hci)
                 n[hci]++
                 if (!(hci in mais_novo) || quando > mais_novo[hci]) mais_novo[hci] = quando
             }
