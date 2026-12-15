@@ -107,6 +107,7 @@
 "tests/unit/test_os_botoes_tem_dono.py","portao-fronteiras","o dono de cada gesto"
 "tests/unit/test_os_efeitos_novos_do_gatilho_da_haptica_e_da_luz_nascem.py","haptica-e-vibracao","os efeitos do estilo"
 "tests/unit/test_os_hz_de_cada_controle.py","radio","a taxa por controle"
+"tests/unit/test_os_lancadores_iguais_e_a_lista_de_exclusao.py","lancamento-do-jogo","os lançadores iguais e a lista de exclusão do lançamento"
 "tests/unit/test_p4_alvo_ausente_nao_vira_broadcast.py","entrada-do-controle","o alvo ausente no backend"
 "tests/unit/test_r12_migra_coop_local_match.py","perfis","a migração do perfil"
 "tests/unit/test_schema_multi_position.py","gatilho-e-luz","o efeito do gatilho"
