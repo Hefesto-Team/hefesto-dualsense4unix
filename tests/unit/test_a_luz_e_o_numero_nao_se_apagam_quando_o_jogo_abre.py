@@ -29,6 +29,11 @@ from hefesto_dualsense4unix.integrations.uhid_gamepad import (
 )
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.profiles.schema import Profile
+from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import P1 as M1
+from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import P2 as M2
+from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import P3 as M3
+from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import P4 as M4
+from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import nascimentos  # noqa: F401
 
 JOGADORES = (1, 2, 3, 4)
 MACS = {n: f"AA:BB:CC:00:00:0{n}" for n in JOGADORES}
@@ -337,24 +342,22 @@ def test_o_controle_sai_e_volta_com_o_jogo_aberto_e_o_jogo_reabre(registro: Any)
     assert NENHUMA not in mesa.nos[2].numeros[marcas[2]:]
 
 
-def test_o_controle_de_fora_nao_apaga_com_o_zero_do_jogo(
+def test_o_controle_de_fora_nao_recebe_o_numero_do_jogo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    acesos: list[int] = []
-    monkeypatch.setattr(external_leds, "hidraw_do_uniq", lambda uniq: "/dev/hidraw99")
-    monkeypatch.setattr(external_leds, "luzes_do_externo", lambda hidraw, *a: ["luz"])
-    monkeypatch.setattr(external_leds, "retrato_das_luzes", lambda caminhos: {})
-    def acender(hidraw: str | None, numero: int, *_resto: Any) -> bool:
-        acesos.append(numero)
-        return True
-
-    monkeypatch.setattr(external_leds, "acender_o_numero_do_jogo", acender)
+    escritos: list[Any] = []
+    monkeypatch.setattr(external_leds, "hidraw_do_uniq", lambda _u: "/dev/hidraw99", raising=False)
+    monkeypatch.setattr(external_leds, "luzes_do_externo", lambda *_a: ["luz"], raising=False)
+    monkeypatch.setattr(external_leds, "retrato_das_luzes", lambda _c: {}, raising=False)
+    monkeypatch.setattr(external_leds, "resolve_external_leds", lambda *_a: ("nintendo", "x"))
+    monkeypatch.setattr(external_leds, "apply_player_number", lambda *a, **_k: escritos.append(a))
+    monkeypatch.setattr(external_leds, "_set_brightness", lambda *a, **_k: escritos.append(a))
     daemon = SimpleNamespace(controller=SimpleNamespace(), display_authority="game")
 
     gamepad.apply_game_player_leds(daemon, player_led_pattern(2), target_uniq=MACS[2])
     gamepad.apply_game_player_leds(daemon, NENHUMA, target_uniq=MACS[2])
 
-    assert acesos == [2]
+    assert escritos == [], "o número do jogo acendeu o controle de fora"
 
 
 def _a_autoridade_cruza_a_borda(mesa: _Mesa, para: str) -> None:
@@ -586,3 +589,60 @@ def test_com_a_autoridade_desconhecida_nada_de_fora_pinta_e_o_jogo_que_abre_reap
     _a_autoridade_cruza_a_borda(mesa, "game")
     for n in JOGADORES:
         assert mesa.resolvido(n).led == cor_de_fora, n
+
+
+@pytest.mark.parametrize("autoridade", ["game", "automatico", "daemon"])
+@pytest.mark.parametrize("escrito", [{M2: 1}, {M2: 3}, {M1: 2, M2: 1}, {M3: 4, M4: 3}])
+def test_o_numero_que_o_jogo_escreve_so_vai_ao_diario(
+    nascimentos: list[str], monkeypatch: pytest.MonkeyPatch,
+    autoridade: str, escrito: dict[str, int],
+) -> None:
+    import structlog
+
+    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+    from tests.unit.apoio_o_numero_do_jogo_vira_o_do_hefesto import (
+        _daemon as _daemon_do_coop,
+    )
+    from tests.unit.apoio_o_numero_do_jogo_vira_o_do_hefesto import (
+        _Registro as _RegistroDoCoop,
+    )
+
+    trocas: list[tuple[Any, ...]] = []
+
+    def _anotar(*args: Any, **_kw: Any) -> dict[str, int]:
+        trocas.append(args)
+        return {}
+
+    monkeypatch.setattr(IpcHandlersMixin, "_set_number_locked", staticmethod(_anotar))
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.daemon.connection.armar_gatilho_da_cor_por_evento",
+        lambda _d, _e: None,
+    )
+    reg = _RegistroDoCoop()
+    daemon = _daemon_do_coop(reg)
+    gerente = CoopManager(daemon)
+    daemon._coop_manager = gerente
+    gerente.sync()
+    daemon.display_authority = autoridade
+    antes = dict(reg.numeros)
+
+    with structlog.testing.capture_logs() as registros:
+        for _ in range(3):
+            for mac, numero in escrito.items():
+                gamepad.apply_game_player_leds(daemon, player_led_pattern(numero), target_uniq=mac)
+            gerente.sync(force=True)
+
+    assert trocas == [], f"o número do jogo trocou o da tela: {trocas}"
+    assert reg.numeros == antes
+    eventos = [r["event"] for r in registros]
+    assert "o_numero_que_o_jogo_escreveu" in eventos
+    assert "o_numero_do_jogo_adotado" not in eventos
+
+
+def test_so_o_pedido_da_tela_troca_o_numero_no_servico() -> None:
+    servico = pathlib.Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix" / "daemon"
+    quem_troca = sorted(
+        str(f.relative_to(servico)) for f in servico.rglob("*.py")
+        if "_set_number_locked" in f.read_text(encoding="utf-8")
+    )
+    assert quem_troca == ["ipc_handlers.py"], quem_troca

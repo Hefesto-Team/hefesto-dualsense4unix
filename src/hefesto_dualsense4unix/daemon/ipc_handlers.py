@@ -1337,12 +1337,6 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             else None
         )
         coop = self._o_co_op_do_pedido_da_tela()
-        marca = coop.o_numero_pedido_pela_tela((alvo,)) if coop is not None else None
-
-        def _desfazer_a_marca() -> None:
-            if coop is not None and marca is not None:
-                coop.esquecer_o_pedido_da_tela(marca)
-
         try:
             changed = await asyncio.wait_for(
                 asyncio.to_thread(
@@ -1355,18 +1349,15 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                 timeout=_IDENTITY_RENUMBER_LOCK_TIMEOUT_SEC,
             )
         except asyncio.TimeoutError:
-            _desfazer_a_marca()
             logger.warning(
                 "identity_number_set_lock_timeout",
                 timeout_sec=_IDENTITY_RENUMBER_LOCK_TIMEOUT_SEC,
             )
             return {"ok": False, "reason": "lock_timeout"}
         except _NumeroAlvoAusenteError:
-            _desfazer_a_marca()
             logger.info("identity_number_set_alvo_ausente", uniq=alvo)
             return {"ok": False, "reason": "controle_ausente"}
         except _NumeroForaDaMesaError as exc:
-            _desfazer_a_marca()
             logger.info(
                 "identity_number_set_numero_fora_da_mesa",
                 uniq=alvo,
@@ -1378,16 +1369,11 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                 "reason": "numero_fora_da_mesa",
                 "max": exc.maximo,
             }
-        except BaseException:
-            _desfazer_a_marca()
-            raise
 
         if changed:
             if coop is not None:
                 coop.o_numero_pedido_pela_tela(tuple(changed))
             a_troca_da_tela_vale_na_hora(self.daemon, identity_registry, changed)
-        else:
-            _desfazer_a_marca()
         self._despachar_repintura("identity.number.set")
 
         return {"ok": True, "number": numero, "changed": changed}
