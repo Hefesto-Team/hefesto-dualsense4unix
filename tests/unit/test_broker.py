@@ -33,6 +33,7 @@ class _Mundo:
                       self.drivers / DRIVER):
             pasta.mkdir(parents=True)
         self.aparelhos: dict[int, str] = {}
+        self.renascidos: dict[str, str] = {}
 
     def fisico(self, n: int, bus: str, produto: str) -> str:
         id_hid = f"{bus}:054C:{produto}.000{n}"
@@ -58,6 +59,15 @@ class _Mundo:
         self.aparelhos[n] = id_hid
         return str(self.dev / f"hidraw{n}")
 
+    def renascer(self, n: int, numero: int) -> str:
+        classe = self.sys_hidraw / f"hidraw{numero}"
+        classe.mkdir()
+        (classe / "device").symlink_to(self.raiz / "devices" / f"usb{n}" / self.aparelhos[n])
+        (classe / "dev").write_text("0:0\n", encoding="ascii")
+        (self.dev / f"hidraw{numero}").write_bytes(b"")
+        self.renascidos[f"hidraw{numero}"] = self.aparelhos[n]
+        return str(self.dev / f"hidraw{numero}")
+
     def abrir_a_sessao(self) -> None:
         for no in (*self.dev.iterdir(), *self.dev_input.iterdir()):
             no.chmod(0o660)
@@ -79,6 +89,8 @@ class _Mundo:
 
     def aparelho_do_no(self, no: str) -> str | None:
         nome = os.path.basename(no)
+        if nome in self.renascidos:
+            return self.renascidos[nome]
         for n, aparelho in self.aparelhos.items():
             if nome in (f"hidraw{n}", f"event{n}", f"js{n}"):
                 return aparelho
@@ -314,6 +326,60 @@ def test_na_mesa_de_quatro_so_o_aparelho_de_quem_abriu_antes_se_religa(
     assert sorted(cena.ops.hidraw_revogados) == [(JOGO, 62), (JOGO, 64)]
     assert {pid for pid, _fd in cena.ops.tomados} == {JOGO}
     assert sorted(cena.ops.soltos) == sorted(m.aparelhos[n] for n in (2, 4))
+
+
+def test_o_no_que_renasce_com_outro_numero_nao_religa_de_novo_na_janela(
+    tmp_path: Path,
+) -> None:
+    cena = _Cena(tmp_path, (RADIO,))
+    m = cena.mundo
+    m.segura(DAEMON, 10, cena.nos[0])
+    cena.o_jogo_abre(1)
+    cena.esconder(1)
+    assert cena.ops.soltos == [m.aparelhos[1]]
+    renascido = m.renascer(1, 9)
+    cena.nos.append(renascido)
+    m.segura(DAEMON, 12, renascido)
+    m.processo(STEAM + 1, "steam")
+    m.segura(STEAM + 1, 29, renascido)
+    for _volta in range(3):
+        cena.esconder(2)
+    assert (STEAM + 1, 29) in cena.ops.hidraw_revogados
+    assert all(pid != DAEMON for pid, _fd in cena.ops.tomados)
+    assert cena.ops.soltos == [m.aparelhos[1]]
+    assert cena.linhas("religar_adiado") == [{"node": renascido, "motivo": "janela"}]
+    assert cena.linhas("driver_hid_religado_apos_revogar") == [{"nodes": cena.nos[0]}]
+
+
+@pytest.mark.parametrize("erro", [errno.EPERM, errno.EBADF, errno.EACCES],
+                         ids=["eperm", "ebadf", "eacces"])
+def test_o_hidraw_que_o_kernel_recusa_por_outro_motivo_nao_conta_como_revogado(
+    tmp_path: Path, erro: int
+) -> None:
+    cena = _Cena(tmp_path, (CABO,))
+    cena.ops.sem_hidiocrevoke = erro
+    cena.o_servico_parado()
+    cena.o_jogo_abre(1)
+    cena.esconder(1)
+    motivo = f"falhou_{errno.errorcode[erro]}"
+    assert {c["motivo"] for c in cena.linhas("no_do_fisico_segurado")} == {motivo}
+    assert cena.linhas("no_do_fisico_revogado") == []
+    assert cena.ops.soltos == []
+
+
+def test_o_broker_e_o_root_no_hidraw_nunca_se_tomam_nem_religam(tmp_path: Path) -> None:
+    cena = _Cena(tmp_path, (RADIO,))
+    m = cena.mundo
+    cena.o_servico_parado()
+    m.processo(os.getpid(), "hefesto-hidraw-")
+    m.processo(LOGIND, "systemd-logind", uid=0)
+    m.segura(os.getpid(), 9, cena.nos[0])
+    m.segura(LOGIND, 41, cena.nos[0])
+    m.segura(DAEMON, 10, cena.nos[0])
+    cena.esconder(1)
+    assert cena.ops.tomados == []
+    assert cena.ops.soltos == []
+    assert cena.linhas("no_do_fisico_segurado") == []
 
 
 def test_o_hidiocrevoke_e_o_ioctl_do_kernel() -> None:
