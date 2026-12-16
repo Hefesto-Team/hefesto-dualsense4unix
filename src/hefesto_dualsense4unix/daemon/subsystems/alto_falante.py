@@ -1826,16 +1826,17 @@ class AltoFalanteSubsystem:
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import (
             SEM_PORTA,
             EndpointDeHaptica,
-            ancora_da_interface,
-            ancora_do_cabo,
             ancora_propria,
             e_sem_porta,
             endpoints_de_pe_ou_nada,
+            escolher_a_ancora,
+            o_jogo_le_o_aparelho,
             varrer_endpoints_orfaos,
         )
         from hefesto_dualsense4unix.integrations.envelope_da_haptica import espiar_a_haptica
         from hefesto_dualsense4unix.integrations.pad_usb import a_ancora_ou_a_espera
 
+        o_jogo_le_o_aparelho(self._o_jogo_manda_nos_motores())
         vivos: dict[str, str] = {}
         for c in controles:
             uniq = str(getattr(c, "uniq", "") or "")
@@ -1923,13 +1924,10 @@ class AltoFalanteSubsystem:
                     )
             if not uniq:
                 continue
-            propria = ancora_do_cabo(uniq)
-            espera = False
-            if propria is None:
-                interface, espera = a_ancora_ou_a_espera(
-                    uniq, agora=self._relogio(), partida=self._partida
-                )
-                propria = ancora_da_interface(interface)
+            interface, espera = a_ancora_ou_a_espera(
+                uniq, agora=self._relogio(), partida=self._partida
+            )
+            propria, espera = escolher_a_ancora(uniq, interface, espera)
             if propria is None:
                 if espera:
                     logger.debug("haptica_endpoint_espera_o_gadget", controle=marca)

@@ -640,12 +640,20 @@ def test_o_edge_no_cabo_e_o_edge_que_o_jogo_ve_e_o_dualsense_segue_o_assento(
     assert _o_primeiro_dualsense_do_ge(mesa) == [eh.nome_do_endpoint(_P2)]
 
 
-def test_o_registro_do_wine_guarda_o_cabo_com_o_no_que_o_serve(mesa: _Mesa) -> None:
-    porta.dar_porta(_P3, 3)
+@pytest.mark.parametrize("cabo_com_pad", [True, False])
+def test_o_registro_do_wine_guarda_o_cabo_com_o_no_que_o_serve(
+    mesa: _Mesa, cabo_com_pad: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if not cabo_com_pad:
+        _so_o_radio_tem_porta(monkeypatch, _P3)
     mesa.volta(_no_cabo(mesa, _P1, 1, "3-8", 28), _Controle(_P3, "bt", "/dev/hidraw3"))
     assert _chave(_P1) in mesa.lacos.vivos
     instancias = _instancias(mesa.registro())
-    assert "HEFESTOKS&003&028&0" in instancias, instancias
+    caixa = _o_no(mesa, _P1)["props"]["sysfs.path"].split("/")[-2]
+    devnum = int((mesa.sysfs / "bus" / "usb" / "devices" / caixa / "devnum").read_text())
+    assert f"HEFESTOKS&003&{devnum:03d}&0" in instancias, instancias
+    assert ("HEFESTOKS&003&028&0" in instancias) is not cabo_com_pad, instancias
+    assert len(instancias) == 2, instancias
 
 
 def test_a_placa_do_controle_no_cabo_nunca_e_o_no_de_vibracao(
@@ -879,3 +887,85 @@ def test_a_troca_na_tela_nao_leva_junto_quem_mudou_de_numero_sem_o_gesto(
     assert nasceram == {eh.marca_do_aparelho(_P1), eh.marca_do_aparelho(_P2)}, (
         f"o gesto da tela renasceu quem o jogo segura sem ter sido trocado: {nasceram}")
 
+
+
+def _a_mesa_que_o_jogo_le(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, nativo: list[bool]
+) -> dict[str, _Controle]:
+    from hefesto_dualsense4unix.daemon.subsystems import alto_falante as mod
+    from hefesto_dualsense4unix.integrations import dualsense_bt_audio as dba
+    from hefesto_dualsense4unix.integrations import pad_usb
+
+    monkeypatch.setattr(eh, "_O_JOGO_LE_O_APARELHO", [False])
+    monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", mesa.assentos.get)
+    monkeypatch.setattr(mod.AltoFalanteSubsystem, "_o_jogo_manda_nos_motores", lambda _s: nativo[0])
+    monkeypatch.setattr(pad_usb, "_INTERFACE_DO_APARELHO", {})
+    controles = {
+        _P1: _no_cabo(mesa, _P1, 1, "3-8", 28),
+        _P2: _Controle(_P2, "bt", "/dev/hidraw2"),
+        _P3: _no_cabo(mesa, _P3, 3, "3-7", 29),
+        _P4: _Controle(_P4, "bt", "/dev/hidraw4"),
+    }
+    mesa.assentos.update({_P2: 2, _P4: 4})
+    return controles
+
+
+_O_CABO_DE = {_P1: "/devices/pci0000:00/usb3/3-8/3-8:1.3", _P3: "/devices/pci0000:00/usb3/3-7/3-7:1.3"}
+
+
+@pytest.mark.parametrize("ordem", list(itertools.permutations((_P1, _P2, _P3, _P4)))[::3])
+def test_o_no_de_vibracao_declara_o_usb_do_pad_que_o_jogo_le_no_cabo_e_no_radio(
+    mesa: _Mesa, ordem: tuple[str, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    nativo = [False]
+    controles = _a_mesa_que_o_jogo_le(mesa, monkeypatch, nativo)
+    portas: dict[str, str] = {}
+    for n, uniq in enumerate(ordem, start=1):
+        portas[uniq] = porta.dar_porta(uniq, n)
+        _o_que_caiu_e_nasceu(mesa, controles, list(ordem[:n]))
+    for uniq in ordem:
+        assert _o_no(mesa, uniq)["props"]["sysfs.path"] == portas[uniq], (
+            f"com a emulação ligada, o nó de {uniq} não declara o USB do pad que o jogo lê"
+        )
+    caidos, nascidos = _o_que_caiu_e_nasceu(mesa, controles, list(ordem))
+    assert not caidos and not nascidos, (caidos, nascidos)
+
+    nativo[0] = True
+    _o_que_caiu_e_nasceu(mesa, controles, list(ordem))
+    for uniq in ordem:
+        esperado = _O_CABO_DE.get(uniq, portas[uniq])
+        assert _o_no(mesa, uniq)["props"]["sysfs.path"] == esperado, (
+            f"no modo nativo o nó de {uniq} não segue o aparelho que o jogo lê"
+        )
+    nativo[0] = False
+    caidos, nascidos = _o_que_caiu_e_nasceu(mesa, controles, list(ordem))
+    assert nascidos == {eh.marca_do_aparelho(u) for u in _O_CABO_DE}, nascidos
+    assert all(_o_no(mesa, u)["props"]["sysfs.path"] == portas[u] for u in ordem)
+
+
+def test_o_no_do_cabo_acompanha_o_pad_que_cai_volta_e_troca_de_porta(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import pad_usb
+
+    controles = _a_mesa_que_o_jogo_le(mesa, monkeypatch, [False])
+    porta.dar_porta(_P2, 2)
+    primeira = porta.dar_porta(_P1, 1)
+    presentes = [_P1, _P2]
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    assert _o_no(mesa, _P1)["props"]["sysfs.path"] == primeira
+
+    pad_usb.esquecer_gadget(_P1, primeira)
+    caidos, _ = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    assert _o_no(mesa, _P1)["props"]["sysfs.path"] == _O_CABO_DE[_P1], (
+        "o pad sem porta não ficou como antes, declarado no cabo"
+    )
+    assert eh.marca_do_aparelho(_P2) not in caidos
+
+    nova = porta.dar_porta(_P1, 4)
+    caidos, nascidos = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    assert _o_no(mesa, _P1)["props"]["sysfs.path"] == nova, (
+        "o pad que voltou noutra porta não levou o nó junto"
+    )
+    assert caidos <= {eh.marca_do_aparelho(_P1)} and nascidos == {eh.marca_do_aparelho(_P1)}
+    assert _o_no(mesa, _P2)["props"]["sysfs.path"] == porta.interface_da_porta(2)
