@@ -379,7 +379,7 @@
 "tests/unit/test_o_ouvido_do_usb_reabre_o_netlink_que_caiu.py","cabo-e-portas",188,3,"cabo-e-portas",5,"laco-do-servico",1,"imports"
 "tests/unit/test_o_p1_e_o_gadget_tardio_descem_pela_fila_da_descida.py","pads-virtuais",252,4,"pads-virtuais",4,"cabo-e-portas",3,"imports"
 "tests/unit/test_o_pactl_tem_teto_de_arquivos.py","som-saida",231,17,"som-saida",7,"som-microfone",3,"imports"
-"tests/unit/test_o_pad_nasce_no_mesmo_usb_do_som.py","pads-virtuais",1529,65,"pads-virtuais",5,"cabo-e-portas",4,"imports"
+"tests/unit/test_o_pad_nasce_no_mesmo_usb_do_som.py","pads-virtuais",1578,66,"pads-virtuais",5,"cabo-e-portas",4,"imports"
 "tests/unit/test_o_pad_veste_a_identidade_que_o_jogo_obedece.py","pads-virtuais",404,14,"lancamento-do-jogo",3,"pads-virtuais",3,"mao"
 "tests/unit/test_o_pad_virtual_atende_a_vibracao_desde_que_nasce.py","pads-virtuais",161,4,"pads-virtuais",5,"haptica-e-vibracao",2,"imports"
 "tests/unit/test_o_pad_virtual_so_nasce_com_o_endereco_que_o_kernel_soltou.py","pads-virtuais",306,8,"pads-virtuais",6,"cabo-e-portas",2,"imports"

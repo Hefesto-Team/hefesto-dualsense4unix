@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import itertools
 import os
 import time
 from collections.abc import Callable
@@ -1524,6 +1525,54 @@ def test_o_pad_herdado_sem_o_contrato_do_nucleo_pergunta_uma_vez_e_fica_no_uhid(
         assert len(perguntas) == 1, f"sem o contrato do núcleo, o herdado perguntou {len(perguntas)} vezes"
         assert pad._fd == herdado and pad._gadget is None and ensaio.pedidos == []
         assert pad._gadget_outra_vez is False
+    finally:
+        pad.stop()
+        kernel.close()
+
+
+@pytest.mark.parametrize(
+    ("recusa", "passa"),
+    [("pad_usb_sem_udc_livre", True), ("pad_usb_falhou", True),
+     ("reject_serial_repetido", True), ("reject_alem_das_portas", True),
+     ("pad_usb_sem_contrato", False), ("reject_bad_product", False)],
+)
+def test_o_pad_recusado_de_passagem_pelo_broker_volta_ao_usb_e_o_recusado_de_vez_para(
+    ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch, recusa: str, passa: bool
+) -> None:
+    relogio = [100.0]
+    tentativas: list[float] = []
+    do_ensaio = ensaio.ug.PEDIR_O_PAD_USB
+
+    def pedir(serial: str, descritor: bytes, identidade: str, par: tuple[int, int]) -> Any:
+        tentativas.append(relogio[0])
+        if len(tentativas) <= 3:
+            ensaio.ug._RECUSAS_DO_BROKER[serial] = recusa
+            return None
+        ensaio.ug._RECUSAS_DO_BROKER.pop(serial, None)
+        return do_ensaio(serial, descritor, identidade, par)
+
+    monkeypatch.setattr(ensaio.ug, "_RECUSAS_DO_BROKER", {})
+    monkeypatch.setattr(ensaio.ug, "_CLIENTES_RECUSADOS", {})
+    monkeypatch.setattr(ensaio.ug, "PEDIR_O_PAD_USB", pedir)
+    pad, herdado, kernel = _o_pad_herdado(ensaio, monkeypatch, 3, relogio)
+    try:
+        assert pad.start()
+        for _ in range(40):
+            relogio[0] += 1.0
+            pad.pump_ff()
+            assert ensaio.esperar(
+                lambda: pad._pedido_ao_broker is None or pad._pedido_ao_broker.pronto
+            )
+            pad.pump_ff()
+        if not passa:
+            assert len(tentativas) == 1 and pad._gadget_outra_vez is False
+            assert pad._fd == herdado and pad._gadget is None
+            return
+        assert len(tentativas) == 4, f"depois de «{recusa}» o pad ficou no uhid: {tentativas}"
+        intervalos = [b - a for a, b in itertools.pairwise(tentativas)]
+        assert intervalos[0] < intervalos[1] < intervalos[2], intervalos
+        assert pad._gadget is not None and ensaio.esperar(lambda: pad.is_bound)
+        assert pad._recusas_passageiras == 0
     finally:
         pad.stop()
         kernel.close()

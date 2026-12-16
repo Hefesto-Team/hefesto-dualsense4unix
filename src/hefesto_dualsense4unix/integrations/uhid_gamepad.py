@@ -1629,6 +1629,7 @@ class UhidDualSense:
     _gadget_na_mao: _GadgetDoPad | None = None
     _pedido_ao_broker: _PedidoAoBroker | None = None
     _serial_da_recusa: str | None = None
+    _recusas_passageiras: int = 0
 
     @property
     def porta_propria(self) -> bool:
@@ -2161,6 +2162,11 @@ def _sair_da_fila(serial: str) -> None:
 
 _RECUSA_DA_SESSAO = frozenset({"broker_fora_do_ar", "sem_sessao_ativa",
                                "nao_e_quem_esta_na_frente"})
+_RECUSA_QUE_NAO_PASSA = frozenset({"reject_bad_serial", "reject_bad_descriptor",
+                                   "reject_bad_product", "reject_unknown_cmd",
+                                   "reject_malformed", "reject_oversize",
+                                   "pad_usb_sem_contrato"})
+_RECUSA_PASSAGEIRA_TETO_S = 60.0
 _RECUSAS_DO_BROKER: dict[str, str] = {}
 _CLIENTES_RECUSADOS: dict[str, Any] = {}
 _TRAVA_DAS_RECUSAS = threading.Lock()
@@ -2706,6 +2712,7 @@ def _a_resposta_do_broker(
 ) -> _GadgetDoPad | None:
     if gadget is not None:
         pad._serial_da_recusa = None
+        pad._recusas_passageiras = 0
         return gadget
     pad._serial_da_recusa = serial
     with _TRAVA_DAS_RECUSAS:
@@ -2713,6 +2720,11 @@ def _a_resposta_do_broker(
     if recusa in _RECUSA_DA_SESSAO:
         pad._gadget_outra_vez = True
         pad._gadget_outra_vez_em = pad.time_fn() + _GADGET_VARRE_S
+    elif recusa is not None and recusa not in _RECUSA_QUE_NAO_PASSA:
+        pad._recusas_passageiras += 1
+        espera = _GADGET_VARRE_S * 2 ** min(pad._recusas_passageiras - 1, 8)
+        pad._gadget_outra_vez = True
+        pad._gadget_outra_vez_em = pad.time_fn() + min(espera, _RECUSA_PASSAGEIRA_TETO_S)
     return None
 
 
