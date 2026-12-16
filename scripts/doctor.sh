@@ -5398,7 +5398,8 @@ check_perms_soft() {
             _rules_nossas="/etc/udev/rules.d/${REGRA_DO_NO_VELHA}"
         fi
         _nossa_trava=0
-        if [[ -n "${_rules_nossas}" ]] && grep -q 'MODE:="0600"' "${_rules_nossas}" 2>/dev/null; then
+        if [[ -n "${_rules_nossas}" ]] && grep -v '/renasce-fechado/' "${_rules_nossas}" 2>/dev/null \
+                | grep -q 'MODE:="0600"'; then
             _nossa_trava=1
         fi
         _culpado_tardio=0

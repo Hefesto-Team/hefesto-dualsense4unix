@@ -784,6 +784,7 @@ def decode_acl_user_uids(blob: bytes) -> set[int]:
 SYS_BUS_HID_DRIVERS = "/sys/bus/hid/drivers"
 JANELA_DO_RELIGAR_REVOGADO_S = 60.0
 """Um aparelho religado depois da revogação só se religa de novo passado este prazo."""
+GRACA_DA_MARCA_SOLTA_S = 5.0
 
 _ID_DO_APARELHO_HID_RE = re.compile(
     r"^[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}$"
@@ -1728,6 +1729,25 @@ def ler_os_externos(path: str | None) -> dict[str, _ExternoEscondido]:
     return lidos
 
 
+def esvaziar_as_marcas_do_renasce(
+    pasta: str | None, log: Callable[..., None] = _log
+) -> None:
+    if pasta is None:
+        return
+    try:
+        nomes = os.listdir(pasta)
+    except FileNotFoundError:
+        return
+    except OSError as erro:
+        log("marcas_do_renasce_ilegiveis", erro=str(erro))
+        return
+    for nome in nomes:
+        try:
+            os.unlink(os.path.join(pasta, nome))
+        except OSError as erro:
+            log("marca_do_renasce_ficou", aparelho=nome, erro=str(erro))
+
+
 def gravar_os_externos(path: str | None, externos: dict[str, _ExternoEscondido]) -> None:
     if path is None:
         return
@@ -1968,6 +1988,7 @@ class BrokerState:
         self.externos_by_conn: dict[int, set[str]] = {}
         self._pasta_das_marcas = pasta_do_renasce_fechado
         self._marcas: set[str] = set()
+        self._marcas_soltas: dict[str, float] = {}
         self._esvaziar_as_marcas()
 
 
@@ -2282,20 +2303,10 @@ class BrokerState:
         return [canon]
 
     def _esvaziar_as_marcas(self) -> None:
-        pasta = self._pasta_das_marcas
-        if pasta is None:
-            return
-        try:
-            os.makedirs(pasta, mode=0o700, exist_ok=True)
-            nomes = os.listdir(pasta)
-        except OSError as erro:
-            self._log("marcas_do_renasce_ilegiveis", erro=str(erro))
-            return
-        for nome in nomes:
-            try:
-                os.unlink(os.path.join(pasta, nome))
-            except OSError as erro:
-                self._log("marca_do_renasce_ficou", aparelho=nome, erro=str(erro))
+        if self._pasta_das_marcas is not None:
+            with contextlib.suppress(OSError):
+                os.makedirs(self._pasta_das_marcas, mode=0o700, exist_ok=True)
+        esvaziar_as_marcas_do_renasce(self._pasta_das_marcas, self._log)
 
     def _aparelhos_escondidos(self) -> set[str]:
         return {
@@ -2313,6 +2324,8 @@ class BrokerState:
             for aparelho in self._aparelhos_escondidos() | mais
             if _ID_DO_APARELHO_HID_RE.match(aparelho)
         }
+        for aparelho in queridas:
+            self._marcas_soltas.pop(aparelho, None)
         novas = sorted(queridas - self._marcas)
         if novas:
             with contextlib.suppress(OSError):
@@ -2329,6 +2342,7 @@ class BrokerState:
                 continue
             os.close(fd)
             self._marcas.add(aparelho)
+        agora = self._relogio_da_sessao()
         for aparelho in sorted(self._marcas - queridas):
             try:
                 os.unlink(os.path.join(pasta, aparelho))
@@ -2338,6 +2352,40 @@ class BrokerState:
                 self._log("marca_do_renasce_ficou", aparelho=aparelho, erro=str(erro))
                 continue
             self._marcas.discard(aparelho)
+            if not self.no_nasce_fechado:
+                self._marcas_soltas[aparelho] = agora
+
+    def abrir_o_que_a_marca_fechou(self, *, todos: bool = False) -> None:
+        agora = self._relogio_da_sessao()
+        aparelhos = {
+            aparelho for aparelho, desde in self._marcas_soltas.items()
+            if todos or agora - desde >= GRACA_DA_MARCA_SOLTA_S
+        }
+        if not aparelhos:
+            return
+        uid = self.uid_para_agir()
+        if uid is None:
+            return
+        for aparelho in aparelhos:
+            del self._marcas_soltas[aparelho]
+        try:
+            nomes = sorted(os.listdir(self._sys_class_hidraw))
+        except OSError:
+            return
+        abrir = getattr(self._ops, "abrir_entradas", None)
+        for base in nomes:
+            canon = f"{self._dev_root}/{base}"
+            if canon in self.hidden or self._validate(canon) is None:
+                continue
+            pai = self._pai_hid(base)
+            if not pai or os.path.basename(pai) not in aparelhos:
+                continue
+            with contextlib.suppress(OSError):
+                if not self._ops.is_exposed_to(canon, uid):
+                    self._fs_restore(canon, base, uid)
+            if callable(abrir):
+                with contextlib.suppress(OSError):
+                    abrir(base, uid)
 
     def _soltar_e_prender(
         self,
@@ -3333,6 +3381,7 @@ class BrokerState:
         with contextlib.suppress(OSError):
             self._pad_ops.desmontar_todos()
         self._acertar_as_marcas()
+        self.abrir_o_que_a_marca_fechou(todos=True)
         return restored
 
 
@@ -3597,6 +3646,7 @@ class Broker:
             else:
                 self._service(sock, conn_id)
         self._state.vencer_a_graca_dos_pads()
+        self._state.abrir_o_que_a_marca_fechou()
 
     def _registrar_os_retransmissores(self) -> None:
         novos = getattr(self._state, "retransmissores_novos", None)
@@ -3995,6 +4045,7 @@ def main(argv: list[str] | None = None) -> int:
             _log("reinicio_sem_abrir", belt="restore-all-and-exit")
             return 0
         if args.restore_all_and_exit:
+            esvaziar_as_marcas_do_renasce(PASTA_DO_RENASCE_FECHADO)
             externos = ler_os_externos(EXTERNOS_PATH)
             devolver_os_externos(externos, ops=FsAclOps())
             with contextlib.suppress(OSError):
