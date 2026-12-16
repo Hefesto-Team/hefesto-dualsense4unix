@@ -1338,7 +1338,7 @@ class FsAclOps:
         nome = os.path.basename(node)
         e_hidraw = _HIDRAW_BASE_RE.match(nome) is not None
         if not e_hidraw and _EVENT_BASE_RE.match(nome) is None:
-            return "sem_revoke"
+            return "pede_religar" if _ENTRADA_BASE_RE.match(nome) else "sem_revoke"
         try:
             tomado = self._tomar_o_fd(pid, fd)
         except OSError as exc:

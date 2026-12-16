@@ -179,7 +179,7 @@ def test_quem_abriu_o_evento_na_janela_perde_o_no_e_o_diario_diz_quem_era(
     assert cena.linhas("no_do_fisico_revogado") == [
         {"node": ev, "pid": TECLADO, "comm": "cosmic-osk"}] * 2
     assert cena.linhas("no_do_fisico_segurado") == [
-        {"node": cena.mundo.js(1), "pid": TECLADO, "comm": "cosmic-osk", "motivo": "sem_revoke"}]
+        {"node": cena.mundo.js(1), "pid": TECLADO, "comm": "cosmic-osk", "motivo": "pede_religar"}]
 
 
 def test_os_quatro_controles_nos_dois_transportes_ficam_so_com_o_hefesto(
