@@ -144,10 +144,28 @@ def ancora_do_cabo(uniq: str) -> Ancora | None:
     return Ancora(syspath=os.path.dirname(interface), declarado=interface, produto=produto)
 
 
+_O_JOGO_LE_O_APARELHO: list[bool] = [False]
+
+
+def o_jogo_le_o_aparelho(valor: bool | None = None) -> bool:
+    if valor is not None:
+        _O_JOGO_LE_O_APARELHO[0] = bool(valor)
+    return _O_JOGO_LE_O_APARELHO[0]
+
+
+def escolher_a_ancora(
+    uniq: str, interface: str | None, espera: bool = False
+) -> tuple[Ancora | None, bool]:
+    if o_jogo_le_o_aparelho() and (cabo := ancora_do_cabo(uniq)) is not None:
+        return cabo, False
+    do_pad = ancora_da_interface(interface)
+    if do_pad is not None or espera:
+        return do_pad, espera
+    return ancora_do_cabo(uniq), False
+
+
 def ancora_propria(uniq: str) -> Ancora | None:
-    return ancora_do_cabo(uniq) or ancora_da_interface(
-        pad_usb.interface_do_aparelho(str(uniq or ""))
-    )
+    return escolher_a_ancora(uniq, pad_usb.interface_do_aparelho(str(uniq or "")))[0]
 
 
 def ancora_da_interface(interface: str | None) -> Ancora | None:
@@ -1630,6 +1648,7 @@ __all__ = [
     "descricao_da_haptica",
     "e_sem_porta",
     "endpoints_de_pe",
+    "escolher_a_ancora",
     "escrever_o_bloco",
     "fluxos_nos_endpoints",
     "forma_do_toque",
@@ -1644,6 +1663,7 @@ __all__ = [
     "nome_da_marca",
     "nome_do_endpoint",
     "nome_sem_porta",
+    "o_jogo_le_o_aparelho",
     "propriedades_do_endpoint",
     "rotulo_da_haptica",
     "rotulo_do_tocador",
