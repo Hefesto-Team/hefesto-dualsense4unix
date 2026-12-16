@@ -71,3 +71,39 @@ def test_o_lote_em_pasta_comprida_liga_o_socket_e_apaga_o_tmp(tmp_path):
     assert len(visto) <= 20, visto
     assert not Path(visto).exists()
     assert not (funda / "4294967295-documentos-t3.txt").exists()
+
+
+def _com_jogo_de_mentira(
+    tmp_path: Path, args: list[str], listar: bool, script: Path = SCRIPT
+) -> subprocess.CompletedProcess:
+    marca = f"jogo-de-mentira-{os.getpid()}-{tmp_path.name}"
+    jogo = subprocess.Popen(["bash", "-c", f"exec -a {marca} sleep 60"])
+    try:
+        time.sleep(0.3)
+        ambiente = {**os.environ, "RAIZ_DO_TMP": str(tmp_path), "JOGO_ABERTO": marca}
+        ambiente.pop("LISTAR_O_WEBKIT", None)
+        if listar:
+            ambiente["LISTAR_O_WEBKIT"] = "1"
+        return subprocess.run(
+            ["bash", str(script), *args], cwd=RAIZ, env=ambiente, capture_output=True, text=True, timeout=60,
+        )
+    finally:
+        jogo.kill()
+        jogo.wait()
+
+
+def test_a_suite_inteira_espera_o_jogo_fechar(tmp_path):
+    arvore = tmp_path / "arvore"
+    (arvore / "scripts").mkdir(parents=True)
+    (arvore / "tests").mkdir()
+    copia = arvore / "scripts" / SCRIPT.name
+    copia.write_text(SCRIPT.read_text())
+    feito = _com_jogo_de_mentira(tmp_path, [], listar=False, script=copia)
+    assert feito.returncode == 3, feito.stderr
+    assert "jogo aberto" in feito.stderr
+    assert list(tmp_path.glob("suite-*")) == []
+
+
+def test_com_jogo_aberto_o_arquivo_pedido_e_a_lista_da_janela_seguem(tmp_path):
+    assert _com_jogo_de_mentira(tmp_path, ["tests/conftest.py"], listar=True).returncode == 0
+    assert _com_jogo_de_mentira(tmp_path, [], listar=True).returncode == 0
