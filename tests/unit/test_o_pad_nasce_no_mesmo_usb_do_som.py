@@ -1437,3 +1437,57 @@ def test_a_pergunta_do_jogo_aberto_fica_fora_do_fio_do_aperto(
     assert ensaio.ug._tentar_o_gadget_outra_vez(pad) is False
     assert pad._gadget_outra_vez is True and pad._pedido_ao_broker is None
     assert threading.get_ident() not in fios
+
+
+@pytest.mark.parametrize("jogador", [1, 2, 3, 4])
+def test_o_pad_herdado_no_uhid_volta_ao_usb_so_quando_o_jogo_fecha(
+    ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch, jogador: int
+) -> None:
+    import socket
+
+    from hefesto_dualsense4unix.utils import sd_notify
+
+    monkeypatch.setattr(sd_notify, "_guardadas", {})
+    monkeypatch.setattr(sd_notify, "_herdados", {})
+    monkeypatch.setattr(sd_notify, "_no_deposito", set())
+    monkeypatch.delenv("NOTIFY_SOCKET", raising=False)
+    relogio = [100.0]
+    identidade = _aparelho(jogador)
+    ensaio.enumerado = (f"hidraw{jogador}", _interface(jogador))
+    ensaio.jogo_aberto = True
+    pad = ensaio.pad(player=jogador, identity=identidade, time_fn=lambda: relogio[0])
+    kernel, servico = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    herdado = servico.detach()
+    nome = ensaio.ug._nome_do_uhid_no_deposito(pad)
+    sd_notify._herdados[nome] = herdado
+    sd_notify._no_deposito.add(nome)
+
+    def bombear() -> None:
+        relogio[0] += ensaio.ug._GADGET_VARRE_S + 0.1
+        pad.pump_ff()
+        assert ensaio.esperar(
+            lambda: pad._pedido_ao_broker is None or pad._pedido_ao_broker.pronto
+        )
+        pad.pump_ff()
+
+    try:
+        assert pad.start()
+        assert pad._fd == herdado and pad._gadget is None and ensaio.pedidos == []
+        for _ in range(3):
+            bombear()
+            assert pad._fd == herdado and pad._gadget is None, (
+                f"o P{jogador} trocou de pad com o jogo aberto"
+            )
+        assert ensaio.pedidos == []
+
+        ensaio.jogo_aberto = False
+        bombear()
+        assert pad._gadget is not None, (
+            f"o P{jogador} herdado no uhid não voltou ao USB virtual com o jogo fechado"
+        )
+        assert [p[2] for p in ensaio.pedidos] == [identidade]
+        assert ensaio.esperar(lambda: pad.is_bound)
+        assert pad_usb.interface_do_aparelho(identidade) == _interface(jogador)
+    finally:
+        pad.stop()
+        kernel.close()

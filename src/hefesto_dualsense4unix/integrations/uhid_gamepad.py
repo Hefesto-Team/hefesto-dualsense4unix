@@ -773,8 +773,11 @@ class UhidDualSense:
         self._started = True
         self._bound_at = self.time_fn()
         self._game_open = True
+        self._gadget_outra_vez = not self._sem_gadget
+        self._gadget_outra_vez_em = self.time_fn()
         self._iniciar_o_fio_do_uhid(fd)
-        logger.info("uhid_device_herdado", name=self.name, mac=self.mac, player=self.player)
+        logger.info("uhid_device_herdado", name=self.name, mac=self.mac, player=self.player,
+                    volta_ao_usb=self._gadget_outra_vez)
         return True
 
     def _features_com_mac_proprio(self) -> dict[int, bytes]:
