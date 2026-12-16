@@ -226,6 +226,7 @@ class VigiaDoLaco:
         self._parado_desde: float | None = None
         self._parar = threading.Event()
         self._fio: threading.Thread | None = None
+        self._fio_do_watchdog: threading.Thread | None = None
         self._tarefa: asyncio.Task[None] | None = None
         self._laco: asyncio.AbstractEventLoop | None = None
         self._fio_do_laco: int | None = None
@@ -389,9 +390,13 @@ class VigiaDoLaco:
                 self._dizer_o_pool()
                 agora = self._relogio()
                 self._escrever_os_numeros(agora)
-                self.alimentar_o_watchdog(agora)
             except Exception:
                 logger.warning("vigia_do_laco_levantou", exc_info=True)
+
+
+    def _bater_o_watchdog(self) -> None:
+        while not self._parar.wait(self.passo_s / 2):
+            self.alimentar_o_watchdog(self._relogio())
 
 
     def ligar(self) -> None:
@@ -407,6 +412,9 @@ class VigiaDoLaco:
         self._fio = threading.Thread(target=self._olhar_sempre, name="hefesto-vigia-do-laco",
                                      daemon=True)
         self._fio.start()
+        self._fio_do_watchdog = threading.Thread(target=self._bater_o_watchdog,
+                                                 name="hefesto-watchdog", daemon=True)
+        self._fio_do_watchdog.start()
         _ativo = self
 
     def desligar(self) -> None:
@@ -416,8 +424,9 @@ class VigiaDoLaco:
         self._parar.set()
         if self._tarefa is not None:
             self._tarefa.cancel()
-        if self._fio is not None and self._fio is not threading.current_thread():
-            self._fio.join(timeout=self.passo_s * 2)
+        for fio in (self._fio, self._fio_do_watchdog):
+            if fio is not None and fio is not threading.current_thread():
+                fio.join(timeout=self.passo_s * 2)
         if self._pilhas is not None:
             with contextlib.suppress(OSError):
                 self._pilhas.close()
