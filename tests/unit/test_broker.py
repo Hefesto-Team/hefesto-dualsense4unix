@@ -561,3 +561,86 @@ def test_o_no_exposto_nao_tem_marca_ate_a_exposicao_acabar(tmp_path: Path) -> No
     assert cena.estado.hidden and cena.marcadas() == []
     assert cena.pedir("unexpose", 1, conn=2)["ok"] is True
     assert cena.marcadas() == [aparelho]
+
+
+@pytest.mark.parametrize("fechado", [True, False], ids=["no-fechado", "no-aberto"])
+@pytest.mark.parametrize("modelo", MODELOS, ids=IDS_DOS_MODELOS)
+def test_o_no_que_renasceu_com_outro_numero_volta_ao_modo_depois_da_graca(
+    tmp_path: Path, modelo: tuple[str, str], fechado: bool
+) -> None:
+    cena = _Cena(tmp_path, (modelo, CABO_EDGE), fechado=fechado)
+    m = cena.mundo
+    cena.esconder(1)
+    cena.esconder(2)
+    for nome in ("device", "dev"):
+        (m.sys_hidraw / "hidraw1" / nome).unlink()
+    (m.sys_hidraw / "hidraw1").rmdir()
+    (m.dev / "hidraw1").unlink()
+    novo = Path(m.renascer(1, 9))
+    novo.chmod(0o600)
+    for nome in ("event1", "js1"):
+        (m.dev_input / nome).chmod(0o600)
+    assert cena.pedir("restore", 1)["ok"] is True
+    assert cena.marcadas() == [m.aparelhos[2]]
+    cena.estado.abrir_o_que_a_marca_fechou()
+    assert stat.S_IMODE(novo.stat().st_mode) == 0o600
+    cena.agora += hb.GRACA_DA_MARCA_SOLTA_S
+    cena.estado.abrir_o_que_a_marca_fechou()
+    esperado = 0o600 if fechado else 0o660
+    for no in (novo, m.dev_input / "event1"):
+        assert stat.S_IMODE(no.stat().st_mode) == esperado, no
+    assert stat.S_IMODE((m.dev / "hidraw2").stat().st_mode) != 0o660
+
+
+def test_o_esconder_de_novo_na_graca_nao_reabre_o_no_renascido(tmp_path: Path) -> None:
+    cena = _Cena(tmp_path, (RADIO,), fechado=False)
+    m = cena.mundo
+    cena.esconder(1)
+    assert cena.pedir("restore", 1)["ok"] is True
+    novo = Path(m.renascer(1, 9))
+    novo.chmod(0o600)
+    cena.nos.append(str(novo))
+    cena.esconder(2)
+    assert cena.marcadas() == [m.aparelhos[1]]
+    cena.agora += hb.GRACA_DA_MARCA_SOLTA_S
+    cena.estado.abrir_o_que_a_marca_fechou()
+    assert stat.S_IMODE(novo.stat().st_mode) == 0o600
+    cena.estado.restore_everything()
+    assert cena.marcadas() == []
+    assert stat.S_IMODE(novo.stat().st_mode) == 0o660
+
+
+@pytest.mark.parametrize("modelo", MODELOS, ids=IDS_DOS_MODELOS)
+def test_sem_disco_para_a_marca_o_esconder_e_o_religar_seguem(
+    tmp_path: Path, modelo: tuple[str, str]
+) -> None:
+    (tmp_path / "broker").mkdir()
+    (tmp_path / "broker" / "renasce-fechado").write_bytes(b"")
+    cena = _Cena(tmp_path, (modelo,), fechado=False)
+    cena.ops.pasta_das_marcas = None
+    cena.ops.sem_hidiocrevoke = errno.ENOTTY
+    cena.o_servico_parado()
+    cena.o_jogo_abre(1)
+    cena.esconder(1)
+    aparelho = cena.mundo.aparelhos[1]
+    assert cena.ops.soltos == [aparelho]
+    assert cena.linhas("marca_do_renasce_falhou")[0]["aparelho"] == aparelho
+    assert cena.linhas("marcas_do_renasce_ilegiveis")
+    assert cena.pedir("restore", 1)["ok"] is True
+    cena.estado.restore_everything()
+
+
+@pytest.mark.parametrize("pedido", [False, True], ids=["parada", "reinicio-pedido"])
+def test_o_execstoppost_tira_as_marcas_que_a_queda_deixou(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pedido: bool
+) -> None:
+    pasta = tmp_path / "renasce-fechado"
+    pasta.mkdir()
+    (pasta / "0005:054C:0CE6.0007").write_bytes(b"")
+    monkeypatch.setattr(hb, "PASTA_DO_RENASCE_FECHADO", str(pasta))
+    monkeypatch.setattr(hb, "EXTERNOS_PATH", str(tmp_path / "externos"))
+    monkeypatch.setattr(hb, "restore_all_physical", lambda **_kw: [])
+    monkeypatch.setattr(hb, "reinicio_sem_abrir_pedido", lambda *a, **k: pedido)
+    monkeypatch.setenv(hb.ALLOWED_UID_ENV, str(UID))
+    assert hb.main(["--restore-all-and-exit"]) == 0
+    assert sorted(os.listdir(pasta)) == (["0005:054C:0CE6.0007"] if pedido else [])

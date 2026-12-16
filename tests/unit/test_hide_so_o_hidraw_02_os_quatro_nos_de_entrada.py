@@ -63,17 +63,75 @@ class TestARegraFechaOsNosDeEntrada:
     ) -> None:
         linhas = _linhas_de_codigo(regra)
         da_marca = [i for i, ln in enumerate(linhas) if TESTE_DA_MARCA in ln]
-        assert len(da_marca) == 1
-        marca = linhas[da_marca[0]]
-        kernels = marca.split('KERNELS=="', 1)[1].split('"', 1)[0].split("|")
+        kernels: list[str] = []
+        for i in da_marca:
+            marca = linhas[i]
+            dela = marca.split('KERNELS=="', 1)[1].split('"', 1)[0].split("|")
+            kernels += dela
+            assert 'MODE:="0600", OWNER:="root", GROUP:="root", TAG-="uaccess"' in marca
+            do_cabo = all(k.startswith("0003:") for k in dela)
+            assert do_cabo or all(k.startswith("0005:") for k in dela), marca
+            for termo in ('DEVPATH!="/devices/virtual/*"', 'ENV{HEFESTO_PAD_USB}!="1"'):
+                assert (termo in marca) == do_cabo, marca
         assert sorted(kernels) == sorted(
             f"{bus}:054C:{produto}.*" for bus in ("0003", "0005") for produto in ("0CE6", "0DF2")
         )
-        for termo in ('DEVPATH!="/devices/virtual/*"', 'ENV{HEFESTO_PAD_USB}!="1"',
-                      'MODE:="0600", OWNER:="root", GROUP:="root", TAG-="uaccess"'):
-            assert termo in marca
         que_mudam_o_modo = [i for i, ln in enumerate(linhas) if "MODE" in ln and "hidg" not in ln]
-        assert max(que_mudam_o_modo) == da_marca[0]
+        assert min(da_marca) > max(set(que_mudam_o_modo) - set(da_marca))
+
+    @pytest.mark.parametrize("aberta", [False, True], ids=["fechada", "aberta"])
+    def test_o_hidraw_marcado_nasce_fechado_e_o_pad_virtual_nao(
+        self, tmp_path: Path, aberta: bool
+    ) -> None:
+        from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
+
+        texto = REGRA_73.read_text(encoding="utf-8")
+        if aberta:
+            assert self._abrir(REGRA_73, tmp_path / "73.rules").returncode == 0
+            texto = (tmp_path / "73.rules").read_text(encoding="utf-8")
+        raiz = udev.montar(tmp_path / "raiz", conteudo_da_regra=texto)
+        marca = TESTE_DA_MARCA.split('"')[1]
+
+        def no(devpath: str, hid: str, *pais: udev.Elo) -> udev.Aparelho:
+            return udev.Aparelho(f"{devpath}/{hid}/hidraw/hidraw7",
+                                 [udev.Elo(hid, "hid", "playstation"), *pais])
+
+        def reais() -> dict[str, udev.Aparelho]:
+            return {
+                "cabo": udev.pelo_cabo("0ce6"),
+                "cabo-edge": udev.pelo_cabo("0df2"),
+                "radio": no("/devices/pci0000:00/0000:00:14.0/usb1/1-7/1-7:1.0/bluetooth/"
+                            "hci0/hci0:256", "0005:054C:0CE6.0007"),
+                "radio-uhid": no("/devices/virtual/misc/uhid", "0005:054C:0CE6.0008"),
+                "radio-uhid-edge": no("/devices/virtual/misc/uhid", "0005:054C:0DF2.0009"),
+            }
+        for nome, ap in reais().items():
+            fechado, motivo = udev._fechado(udev.rodar(ap, raiz, existentes={marca}))
+            assert fechado, f"{nome}: {motivo}"
+        virtuais = {
+            "uhid": no("/devices/virtual/misc/uhid", "0003:054C:0CE6.000A"),
+            "vhci": udev.Aparelho(
+                "/devices/platform/vhci_hcd.0/usb9/9-1/9-1:1.3/0003:054C:0CE6.000B/hidraw/hidraw8",
+                [udev.Elo("0003:054C:0CE6.000B", "hid", "playstation"),
+                 udev.Elo("9-1:1.3", "usb", "usbhid"),
+                 udev.Elo("9-1", "usb", "usb", {"idVendor": "054c", "idProduct": "0ce6",
+                                                "serial": "hefesto-pad-1"})]),
+        }
+        for nome, ap in virtuais.items():
+            assert not udev._fechado(udev.rodar(ap, raiz, existentes={marca}))[0], nome
+        if aberta:
+            for nome, ap in reais().items():
+                assert not udev._fechado(udev.rodar(ap, raiz))[0], nome
+
+    def test_quem_le_a_regra_fechada_nao_conta_a_linha_da_marca(self) -> None:
+        for leitor in (DOCTOR, RAIZ / "uninstall.sh", TRANSFORMA):
+            linhas = leitor.read_text(encoding="utf-8").splitlines()
+            for i, ln in enumerate(linhas):
+                if ln.lstrip().startswith("#") or "/renasce-fechado/" in ln:
+                    continue
+                if """'TAG-="uaccess"'""" in ln or """'MODE:="0600"'""" in ln:
+                    janela = "\n".join(linhas[max(0, i - 2):i + 1])
+                    assert "/renasce-fechado/" in janela, f"{leitor.name}:{i + 1}: {ln}"
 
     @pytest.mark.parametrize("regra", [REGRA_72, REGRA_73], ids=["72", "73"])
     def test_a_variante_aberta_sai_do_mesmo_script_e_guarda_a_linha_da_marca(
