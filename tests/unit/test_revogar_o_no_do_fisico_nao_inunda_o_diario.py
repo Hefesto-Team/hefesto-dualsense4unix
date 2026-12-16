@@ -220,7 +220,7 @@ def test_sem_revogar_nada_nenhum_driver_se_religa(tmp_path: Path) -> None:
     assert cena.ops.soltos == []
 
 
-def test_cliente_do_hefesto_no_aparelho_adia_o_religar(tmp_path: Path) -> None:
+def test_o_cliente_do_hefesto_no_aparelho_nao_segura_o_religar(tmp_path: Path) -> None:
     cena = _Cena(tmp_path, (CABO,))
     cena.a_janela(osk_nos=(1,))
     cena.mundo.processo(DAEMON, "hefesto-dualsen")
@@ -228,8 +228,8 @@ def test_cliente_do_hefesto_no_aparelho_adia_o_religar(tmp_path: Path) -> None:
     cena.estado.lembrar_o_cliente(1, DAEMON)
     cena.o_hefesto_volta()
     assert cena.ops.revogados == [(TECLADO, 31), (TECLADO, 41)]
-    assert cena.ops.soltos == []
-    assert cena.linhas("religar_adiado") == [{"node": cena.nos[0], "motivo": "cliente"}]
+    assert cena.ops.soltos == [_aparelho(cena, 1)]
+    assert cena.linhas("religar_adiado") == []
 
 
 def test_o_jogo_no_jsn_que_o_revoke_nao_alcanca_adia_o_religar(tmp_path: Path) -> None:
@@ -242,13 +242,13 @@ def test_o_jogo_no_jsn_que_o_revoke_nao_alcanca_adia_o_religar(tmp_path: Path) -
     assert cena.linhas("driver_hid_religado_apos_revogar") == []
 
 
-def test_lease_no_aparelho_adia_o_religar(tmp_path: Path) -> None:
+def test_a_lease_no_aparelho_nao_segura_o_religar(tmp_path: Path) -> None:
     cena = _Cena(tmp_path, (CABO, RADIO))
     cena.a_janela(osk_nos=(1, 2))
     cena.estado.by_conn[9] = {cena.nos[1]}
     cena.estado.retomar_o_esconderijo()
-    assert cena.ops.soltos == [_aparelho(cena, 1)]
-    assert cena.linhas("religar_adiado") == [{"node": cena.nos[1], "motivo": "lease"}]
+    assert cena.ops.soltos == [_aparelho(cena, 1), _aparelho(cena, 2)]
+    assert cena.linhas("religar_adiado") == []
 
 
 def test_o_mesmo_aparelho_nao_se_religa_duas_vezes_na_janela(tmp_path: Path) -> None:
@@ -290,7 +290,7 @@ def test_o_bind_que_falha_uma_vez_tenta_de_novo(tmp_path: Path) -> None:
     assert cena.linhas("religar_falhou") == []
 
 
-def test_so_o_retomar_religa_o_revogado_no_meio_de_uma_lease(tmp_path: Path) -> None:
+def test_o_esconder_comum_tambem_religa_o_revogado(tmp_path: Path) -> None:
     cena = _Cena(tmp_path, (CABO,))
     cena.mundo.abrir_a_sessao()
     cena.mundo.processo(TECLADO, "cosmic-osk")
@@ -299,4 +299,4 @@ def test_so_o_retomar_religa_o_revogado_no_meio_de_uma_lease(tmp_path: Path) -> 
         no.chmod(0o600)
     cena.estado._aplicar_entradas(cena.nos[0])
     assert cena.ops.revogados == [(TECLADO, 31)]
-    assert cena.ops.soltos == []
+    assert cena.ops.soltos == [_aparelho(cena, 1)]

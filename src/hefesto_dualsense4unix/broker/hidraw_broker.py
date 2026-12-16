@@ -65,6 +65,7 @@ _INPUT_ID_FMT = "=HHHH"
 SYS_CLASS_INPUT = "/sys/class/input"
 PROC_ROOT = "/proc"
 EVIOCREVOKE = 0x40044591
+HIDIOCREVOKE = 0x4004480D
 _MAQUINA = os.uname().machine
 _SYS_PIDFD_GETFD = None if _MAQUINA.startswith("mips") else (548 if _MAQUINA == "alpha" else 438)
 _SYS_KCMP = {
@@ -1316,6 +1317,10 @@ class FsAclOps:
         fcntl.ioctl(fd, EVIOCREVOKE, 0)
 
     @staticmethod
+    def _revogar_o_hidraw(fd: int) -> None:
+        fcntl.ioctl(fd, HIDIOCREVOKE, 0)
+
+    @staticmethod
     def _mesma_descricao(pid_a: int, fd_a: int, pid_b: int, fd_b: int) -> bool:
         return _syscall(_SYS_KCMP, pid_a, pid_b, _KCMP_FILE, fd_a, fd_b) == 0
 
@@ -1330,7 +1335,9 @@ class FsAclOps:
         return None if sem_resposta else False
 
     def _revogar_um(self, pid: int, fd: int, node: str, alvo: os.stat_result) -> str | None:
-        if _EVENT_BASE_RE.match(os.path.basename(node)) is None:
+        nome = os.path.basename(node)
+        e_hidraw = _HIDRAW_BASE_RE.match(nome) is not None
+        if not e_hidraw and _EVENT_BASE_RE.match(nome) is None:
             return "sem_revoke"
         try:
             tomado = self._tomar_o_fd(pid, fd)
@@ -1339,10 +1346,12 @@ class FsAclOps:
         try:
             if not _mesmo_no(os.fstat(tomado), alvo):
                 return None
-            self._revogar_o_fd(tomado)
+            (self._revogar_o_hidraw if e_hidraw else self._revogar_o_fd)(tomado)
         except OSError as exc:
             if exc.errno == errno.ENODEV:
                 return None
+            if e_hidraw and exc.errno in (errno.EINVAL, errno.ENOTTY):
+                return "pede_religar"
             return f"falhou_{errno.errorcode.get(exc.errno or 0, exc.errno)}"
         finally:
             os.close(tomado)
@@ -1386,22 +1395,6 @@ class FsAclOps:
         self, canon: str, base: str, poupado: Callable[[int, int], bool]
     ) -> list[tuple[str, int, str, str]]:
         return self._revogar_nos([(canon, f"{self._sys_class_input}/{base}")], poupado)
-
-    def ha_dono_de_direito(
-        self, canon: str, base: str, poupado: Callable[[int, int], bool]
-    ) -> bool:
-        nos = [(canon, f"{self._sys_class_hidraw}/{base}"), *self.entradas_do_no(base)]
-        alvos = self._fechados(nos)
-        if not alvos:
-            return False
-        eu = os.getpid()
-        for pid, _fd, _node, _st in self._seguradores(alvos):
-            proc = self.processo(pid)
-            if proc is None:
-                continue
-            if pid == eu or (proc.uid != 0 and poupado(pid, proc.inicio)):
-                return True
-        return False
 
 
 def reinicio_sem_abrir_pedido(
@@ -1966,6 +1959,7 @@ class BrokerState:
         self._retransmissores_novos: list[int] = []
         self._proximo_retransmissor = 1
         self._religados_em: dict[str, float] = {}
+        self._adiados_na_janela: set[str] = set()
         self._validator_externo = validator_externo
         self._externos_path = externos_path
         self.externos: dict[str, _ExternoEscondido] = ler_os_externos(externos_path)
@@ -2214,9 +2208,7 @@ class BrokerState:
         except OSError as erro:
             self._log("servidos_nao_gravados", erro=str(erro))
 
-    def _revogar_o_que_escapou(
-        self, canon: str, *, entrada: str | None = None, religar: bool = False
-    ) -> None:
+    def _revogar_o_que_escapou(self, canon: str, *, entrada: str | None = None) -> None:
         if entrada is not None:
             base = canonical_input_base(entrada, dev_input_root=self._dev_input_root)
             op = getattr(self._ops, "revogar_quem_escapou_da_entrada", None)
@@ -2246,35 +2238,19 @@ class BrokerState:
             self._segurados[chave] = vistos
         else:
             self._segurados.pop(chave, None)
-        if religar and entrada is None and self._so_revogou(achados):
+        if entrada is None and self._so_revogou(achados):
             self._religar_o_revogado(chave, base)
 
     @staticmethod
     def _so_revogou(achados: list[tuple[str, int, str, str]]) -> bool:
         desfechos = {desfecho for _node, _pid, _comm, desfecho in achados}
-        return "revogado" in desfechos and desfechos == {"revogado"}
-
-    def _lease_no_aparelho(self, canon: str) -> bool:
-        if canon in self.hidden or canon in self.expostos:
-            return True
-        return any(
-            canon in held
-            for mapa in (self.by_conn, self.expostos_by_conn, self.entradas_by_conn)
-            for held in mapa.values()
-        )
+        return bool(desfechos) and desfechos <= {"revogado", "pede_religar"}
 
     def _religar_o_revogado(self, canon: str, base: str) -> list[str]:
         soltar = getattr(self._ops, "soltar_driver_hid", None)
         prender = getattr(self._ops, "prender_driver_hid", None)
         achar = getattr(self._ops, "aparelho_e_driver_hid", None)
-        de_direito = getattr(self._ops, "ha_dono_de_direito", None)
         if not (callable(soltar) and callable(prender) and callable(achar)):
-            return []
-        if self._lease_no_aparelho(canon):
-            self._log("religar_adiado", node=canon, motivo="lease")
-            return []
-        if callable(de_direito) and de_direito(canon, base, self._poupado):
-            self._log("religar_adiado", node=canon, motivo="cliente")
             return []
         try:
             achado = achar(base)
@@ -2287,11 +2263,14 @@ class BrokerState:
         agora = self._relogio_da_sessao()
         ultimo = self._religados_em.get(aparelho)
         if ultimo is not None and agora - ultimo < JANELA_DO_RELIGAR_REVOGADO_S:
-            self._log("religar_adiado", node=canon, motivo="janela")
+            if aparelho not in self._adiados_na_janela:
+                self._adiados_na_janela.add(aparelho)
+                self._log("religar_adiado", node=canon, motivo="janela")
             return []
+        self._adiados_na_janela.discard(aparelho)
+        self._religados_em[aparelho] = agora
         if not self._soltar_e_prender(canon, aparelho, driver, soltar, prender):
             return []
-        self._religados_em[aparelho] = agora
         self._segurados.pop(canon, None)
         self._log("driver_hid_religado_apos_revogar", nodes=canon)
         return [canon]
@@ -3238,7 +3217,7 @@ class BrokerState:
                 os.unlink(self._marca_da_entrega)
         self._log("entrega_desfeita", nodes=",".join(fechados) or "-")
         for canon in fechados:
-            self._revogar_o_que_escapou(canon, religar=True)
+            self._revogar_o_que_escapou(canon)
         return fechados
 
     def restore_everything(self) -> list[str]:
