@@ -232,14 +232,14 @@ def test_o_cliente_do_hefesto_no_aparelho_nao_segura_o_religar(tmp_path: Path) -
     assert cena.linhas("religar_adiado") == []
 
 
-def test_o_jogo_no_jsn_que_o_revoke_nao_alcanca_adia_o_religar(tmp_path: Path) -> None:
+def test_o_jogo_no_jsn_que_o_revoke_nao_alcanca_pede_o_religar(tmp_path: Path) -> None:
     cena = _Cena(tmp_path, (CABO,))
     cena.a_janela(osk_nos=(1,))
     cena.mundo.processo(JOGO, "game.exe")
     cena.mundo.segura(JOGO, 7, cena.mundo.js(1))
     cena.o_hefesto_volta()
-    assert cena.ops.soltos == []
-    assert cena.linhas("driver_hid_religado_apos_revogar") == []
+    assert cena.ops.soltos == [_aparelho(cena, 1)]
+    assert cena.linhas("driver_hid_religado_apos_revogar") == [{"nodes": cena.nos[0]}]
 
 
 def test_a_lease_no_aparelho_nao_segura_o_religar(tmp_path: Path) -> None:

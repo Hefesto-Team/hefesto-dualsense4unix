@@ -118,6 +118,7 @@ class _Ops(hb.FsAclOps):
         self.soltos: list[str] = []
         self.presos: list[str] = []
         self.falha_do_unbind = False
+        self.mesmo_numero = False
 
     def _tomar_o_fd(self, pid: int, fd: int) -> int:  # type: ignore[override]
         self.tomados.append((pid, fd))
@@ -159,8 +160,12 @@ class _Ops(hb.FsAclOps):
             for link in list(pasta.iterdir()):
                 alvo = os.readlink(link)
                 if self.mundo.aparelho_do_no(alvo) == aparelho:
-                    velho = morto / os.path.basename(alvo)
-                    velho.write_bytes(b"")
+                    if self.mesmo_numero:
+                        velho = morto / f"{os.path.basename(alvo)} (deleted)"
+                        os.link(alvo, velho)
+                    else:
+                        velho = morto / os.path.basename(alvo)
+                        velho.write_bytes(b"")
                     link.unlink()
                     link.symlink_to(velho)
 
@@ -399,6 +404,41 @@ def test_o_broker_e_o_root_no_hidraw_nunca_se_tomam_nem_religam(tmp_path: Path) 
     assert cena.ops.tomados == []
     assert cena.ops.soltos == []
     assert cena.linhas("no_do_fisico_segurado") == []
+
+
+def test_o_no_que_renasce_com_o_mesmo_numero_nao_religa_nem_depois_da_janela(
+    tmp_path: Path,
+) -> None:
+    cena = _Cena(tmp_path, (CABO,))
+    m = cena.mundo
+    cena.ops.sem_hidiocrevoke = errno.ENOTTY
+    cena.ops.mesmo_numero = True
+    m.segura(DAEMON, 10, cena.nos[0])
+    cena.o_jogo_abre(1)
+    cena.esconder(1)
+    assert cena.ops.soltos == [m.aparelhos[1]]
+    assert m.vivos_de(JOGO) == []
+    cena.agora += hb.JANELA_DO_RELIGAR_REVOGADO_S + 1
+    m.segura(DAEMON, 12, cena.nos[0])
+    for _volta in range(3):
+        cena.esconder(1)
+    assert cena.ops.soltos == [m.aparelhos[1]]
+    assert cena.linhas("religar_adiado") == []
+
+
+@pytest.mark.parametrize("modelo", MODELOS, ids=IDS_DOS_MODELOS)
+def test_o_jogo_que_le_o_controle_real_pelo_js_perde_o_no_pelo_religar(
+    tmp_path: Path, modelo: tuple[str, str]
+) -> None:
+    cena = _Cena(tmp_path, (modelo,))
+    m = cena.mundo
+    cena.o_servico_parado()
+    m.processo(JOGO, "game.exe")
+    m.segura(JOGO, 7, str(m.dev_input / "js1"))
+    cena.esconder(1)
+    assert {c["motivo"] for c in cena.linhas("no_do_fisico_segurado")} == {"pede_religar"}
+    assert cena.ops.soltos == cena.ops.presos == [m.aparelhos[1]]
+    assert m.vivos_de(JOGO) == []
 
 
 def test_o_hidiocrevoke_e_o_ioctl_do_kernel() -> None:
