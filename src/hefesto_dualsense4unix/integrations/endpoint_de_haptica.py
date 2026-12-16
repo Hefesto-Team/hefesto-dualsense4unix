@@ -144,19 +144,10 @@ def ancora_do_cabo(uniq: str) -> Ancora | None:
     return Ancora(syspath=os.path.dirname(interface), declarado=interface, produto=produto)
 
 
-_O_JOGO_LE_O_APARELHO: list[bool] = [False]
-
-
-def o_jogo_le_o_aparelho(valor: bool | None = None) -> bool:
-    if valor is not None:
-        _O_JOGO_LE_O_APARELHO[0] = bool(valor)
-    return _O_JOGO_LE_O_APARELHO[0]
-
-
 def escolher_a_ancora(
-    uniq: str, interface: str | None, espera: bool = False
+    uniq: str, interface: str | None, espera: bool = False, *, nativo: bool = False
 ) -> tuple[Ancora | None, bool]:
-    if o_jogo_le_o_aparelho() and (cabo := ancora_do_cabo(uniq)) is not None:
+    if nativo and (cabo := ancora_do_cabo(uniq)) is not None:
         return cabo, False
     do_pad = ancora_da_interface(interface)
     if do_pad is not None or espera:
@@ -164,8 +155,9 @@ def escolher_a_ancora(
     return ancora_do_cabo(uniq), False
 
 
-def ancora_propria(uniq: str) -> Ancora | None:
-    return escolher_a_ancora(uniq, pad_usb.interface_do_aparelho(str(uniq or "")))[0]
+def ancora_propria(uniq: str, *, nativo: bool = False) -> Ancora | None:
+    interface = pad_usb.interface_do_aparelho(str(uniq or ""))
+    return escolher_a_ancora(uniq, interface, nativo=nativo)[0]
 
 
 def ancora_da_interface(interface: str | None) -> Ancora | None:
@@ -178,13 +170,15 @@ def e_sem_porta(ancora: object) -> bool:
     return isinstance(ancora, Ancora) and not ancora.declarado
 
 
-def interface_propria(uniq: str) -> str | None:
-    propria = ancora_propria(uniq)
-    return propria.declarado if propria is not None else None
+def interfaces_dele(uniq: str) -> set[str]:
+    cabo = ancora_do_cabo(uniq)
+    return {
+        i for i in (pad_usb.interface_do_aparelho(str(uniq or "")), cabo and cabo.declarado) if i
+    }
 
 
 def a_porta_e_dele(uniq: str, ancora: Ancora) -> bool:
-    return bool(ancora.declarado) and interface_propria(uniq) == ancora.declarado
+    return bool(ancora.declarado) and ancora.declarado in interfaces_dele(uniq)
 
 
 def na_ordem_dos_assentos(
@@ -327,11 +321,11 @@ def nasceu_com_o_relogio(
 
 
 def a_ancora_pode_ser_dele(uniq: str, caminho: str, outros: Iterable[str] = ()) -> bool:
-    propria = interface_propria(uniq)
-    if propria is not None:
-        return propria == caminho
+    proprias = interfaces_dele(uniq)
+    if proprias:
+        return caminho in proprias
     return pad_usb.sob_o_vhci(caminho) and all(
-        interface_propria(outro) != caminho for outro in outros
+        caminho not in interfaces_dele(outro) for outro in outros
     )
 
 
@@ -1654,7 +1648,7 @@ __all__ = [
     "forma_do_toque",
     "ganho_do_perfil",
     "hid_do_cabo",
-    "interface_propria",
+    "interfaces_dele",
     "marca_do_aparelho",
     "misturar_o_toque",
     "motivo_da_saida",
@@ -1663,7 +1657,6 @@ __all__ = [
     "nome_da_marca",
     "nome_do_endpoint",
     "nome_sem_porta",
-    "o_jogo_le_o_aparelho",
     "propriedades_do_endpoint",
     "rotulo_da_haptica",
     "rotulo_do_tocador",

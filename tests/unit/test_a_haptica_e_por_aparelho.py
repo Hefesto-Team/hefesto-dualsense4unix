@@ -896,7 +896,6 @@ def _a_mesa_que_o_jogo_le(
     from hefesto_dualsense4unix.integrations import dualsense_bt_audio as dba
     from hefesto_dualsense4unix.integrations import pad_usb
 
-    monkeypatch.setattr(eh, "_O_JOGO_LE_O_APARELHO", [False])
     monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", mesa.assentos.get)
     monkeypatch.setattr(mod.AltoFalanteSubsystem, "_o_jogo_manda_nos_motores", lambda _s: nativo[0])
     monkeypatch.setattr(pad_usb, "_INTERFACE_DO_APARELHO", {})
@@ -969,3 +968,20 @@ def test_o_no_do_cabo_acompanha_o_pad_que_cai_volta_e_troca_de_porta(
     )
     assert caidos <= {eh.marca_do_aparelho(_P1)} and nascidos == {eh.marca_do_aparelho(_P1)}
     assert _o_no(mesa, _P2)["props"]["sysfs.path"] == porta.interface_da_porta(2)
+
+
+def test_o_modo_nativo_de_uma_volta_nao_fica_preso_na_ancora_de_quem_pergunta_depois(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controles = _a_mesa_que_o_jogo_le(mesa, monkeypatch, [True])
+    do_pad = porta.dar_porta(_P1, 1)
+    _o_que_caiu_e_nasceu(mesa, controles, [_P1])
+    assert _o_no(mesa, _P1)["props"]["sysfs.path"] == _O_CABO_DE[_P1]
+    propria = eh.ancora_propria(_P1)
+    assert propria is not None and propria.declarado == do_pad, (
+        "o modo nativo de uma volta vazou para quem pergunta a âncora depois dela"
+    )
+    no_cabo = eh.ancora_propria(_P1, nativo=True)
+    assert no_cabo is not None and no_cabo.declarado == _O_CABO_DE[_P1]
+    assert eh.a_porta_e_dele(_P1, propria) and eh.a_porta_e_dele(_P1, no_cabo)
+    assert not eh.a_porta_e_dele(_P3, no_cabo)

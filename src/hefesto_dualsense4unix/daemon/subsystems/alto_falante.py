@@ -1830,13 +1830,12 @@ class AltoFalanteSubsystem:
             e_sem_porta,
             endpoints_de_pe_ou_nada,
             escolher_a_ancora,
-            o_jogo_le_o_aparelho,
             varrer_endpoints_orfaos,
         )
         from hefesto_dualsense4unix.integrations.envelope_da_haptica import espiar_a_haptica
         from hefesto_dualsense4unix.integrations.pad_usb import a_ancora_ou_a_espera
 
-        o_jogo_le_o_aparelho(self._o_jogo_manda_nos_motores())
+        nativo = self._o_jogo_manda_nos_motores()
         vivos: dict[str, str] = {}
         for c in controles:
             uniq = str(getattr(c, "uniq", "") or "")
@@ -1873,7 +1872,7 @@ class AltoFalanteSubsystem:
                 self._endpoints.pop(marca, None)
             com_porta = [
                 m for m, u in de_pe_agora.items()
-                if m in self._endpoints or ancora_propria(u) is not None
+                if m in self._endpoints or ancora_propria(u, nativo=nativo) is not None
             ]
             sem_porta = [
                 m for m in de_pe_agora
@@ -1895,10 +1894,10 @@ class AltoFalanteSubsystem:
             uniq = de_pe_agora[marca]
             atual = self._endpoints.get(marca)
             if atual is not None:
-                propria = ancora_propria(uniq)
+                propria = ancora_propria(uniq, nativo=nativo)
                 sem_porta_atual = e_sem_porta(atual.ancora)
                 mesma = (
-                    propria is None and not self._o_jogo_manda_nos_motores()
+                    propria is None and not nativo
                     if sem_porta_atual
                     else propria is not None and propria.syspath == atual.ancora.syspath
                 )
@@ -1927,13 +1926,13 @@ class AltoFalanteSubsystem:
             interface, espera = a_ancora_ou_a_espera(
                 uniq, agora=self._relogio(), partida=self._partida
             )
-            propria, espera = escolher_a_ancora(uniq, interface, espera)
+            propria, espera = escolher_a_ancora(uniq, interface, espera, nativo=nativo)
             if propria is None:
                 if espera:
                     logger.debug("haptica_endpoint_espera_o_gadget", controle=marca)
                     continue
                 self._dizer_sem_porta_propria(marca, uniq)
-                if self._o_jogo_manda_nos_motores():
+                if nativo:
                     continue
                 propria = SEM_PORTA
             else:
