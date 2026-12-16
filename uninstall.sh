@@ -642,7 +642,7 @@ _abrir_a_regra_do_no_que_fica() {
     for regra in /etc/udev/rules.d/73-hefesto-ps5-controller.rules \
                  /etc/udev/rules.d/70-ps5-controller.rules; do
         [[ -f "${regra}" ]] || continue
-        efetivas="$(grep -v '^[[:space:]]*#' "${regra}" 2>/dev/null || true)"
+        efetivas="$(grep -v -e '^[[:space:]]*#' -e '/renasce-fechado/' "${regra}" 2>/dev/null || true)"
         [[ "${efetivas}" == *'TAG-="uaccess"'* ]] || continue
         if [[ "${DRY_RUN}" -eq 1 ]]; then
             _faria "(root) trocar ${regra} pela variante aberta (scripts/regra_do_no_aberta.sh): o broker sai"

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
 import subprocess
 import time
@@ -26,7 +27,10 @@ from hefesto_dualsense4unix.broker.hidraw_broker import (
 
 RAIZ = Path(__file__).resolve().parents[2]
 REGRA_72 = RAIZ / "assets" / "72-hefesto-touchpad-motion-uaccess.rules"
+REGRA_73 = RAIZ / "assets" / "73-hefesto-ps5-controller.rules"
 TRANSFORMA = RAIZ / "scripts" / "regra_do_no_aberta.sh"
+DOCTOR = RAIZ / "scripts" / "doctor.sh"
+TESTE_DA_MARCA = 'TEST=="/run/hefesto-hidraw-broker/renasce-fechado/$id"'
 
 UID = os.getuid()
 MAC_DO_CONTROLE = "e8:47:3a:00:00:07"
@@ -44,21 +48,79 @@ def _linhas_de_codigo(caminho: Path) -> list[str]:
 class TestARegraFechaOsNosDeEntrada:
 
 
-    def test_a_variante_aberta_sai_do_mesmo_script_da_70(self, tmp_path: Path) -> None:
-        destino = tmp_path / "72-aberta.rules"
-        r = subprocess.run(
-            ["bash", str(TRANSFORMA), str(REGRA_72), str(destino)],
+    @staticmethod
+    def _abrir(origem: Path, destino: Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", str(TRANSFORMA), str(origem), str(destino)],
             capture_output=True,
             text=True,
             check=False,
         )
+
+    @pytest.mark.parametrize("regra", [REGRA_72, REGRA_73], ids=["72", "73"])
+    def test_a_regra_fecha_o_no_do_aparelho_marcado_depois_das_que_abrem(
+        self, regra: Path
+    ) -> None:
+        linhas = _linhas_de_codigo(regra)
+        da_marca = [i for i, ln in enumerate(linhas) if TESTE_DA_MARCA in ln]
+        assert len(da_marca) == 1
+        marca = linhas[da_marca[0]]
+        kernels = marca.split('KERNELS=="', 1)[1].split('"', 1)[0].split("|")
+        assert sorted(kernels) == sorted(
+            f"{bus}:054C:{produto}.*" for bus in ("0003", "0005") for produto in ("0CE6", "0DF2")
+        )
+        for termo in ('DEVPATH!="/devices/virtual/*"', 'ENV{HEFESTO_PAD_USB}!="1"',
+                      'MODE:="0600", OWNER:="root", GROUP:="root", TAG-="uaccess"'):
+            assert termo in marca
+        que_mudam_o_modo = [i for i, ln in enumerate(linhas) if "MODE" in ln and "hidg" not in ln]
+        assert max(que_mudam_o_modo) == da_marca[0]
+
+    @pytest.mark.parametrize("regra", [REGRA_72, REGRA_73], ids=["72", "73"])
+    def test_a_variante_aberta_sai_do_mesmo_script_e_guarda_a_linha_da_marca(
+        self, tmp_path: Path, regra: Path
+    ) -> None:
+        destino = tmp_path / "aberta.rules"
+        r = self._abrir(regra, destino)
         assert r.returncode == 0, r.stderr
         aberta = _linhas_de_codigo(destino)
-        assert not any('TAG-="uaccess"' in ln for ln in aberta)
-        do_fisico = [ln for ln in aberta if "054C:0CE6" in ln]
+        fechadas = [ln for ln in aberta if 'TAG-="uaccess"' in ln]
+        assert fechadas == [ln for ln in _linhas_de_codigo(regra) if TESTE_DA_MARCA in ln]
+        do_fisico = [ln for ln in aberta if "054C:0CE6" in ln and "DEVPATH==" not in ln
+                     and TESTE_DA_MARCA not in ln]
+        do_fisico += [ln for ln in aberta if 'idProduct}=="0ce6"' in ln]
         assert len(do_fisico) == 2
         for ln in do_fisico:
             assert 'MODE="0660"' in ln and 'TAG+="uaccess"' in ln, ln
+        doctor = subprocess.run(
+            ["bash", "-c", f'source <(sed -n "/^_regra_do_no_e_a_aberta()/,/^}}/p" "{DOCTOR}")'
+             ' && _regra_do_no_e_a_aberta "$1" && ! _regra_do_no_e_a_aberta "$2"',
+             "-", str(destino), str(regra)],
+            capture_output=True, text=True, check=False,
+        )
+        assert doctor.returncode == 0, doctor.stderr
+
+    def test_o_roteiro_recusa_a_linha_fechada_sem_a_marca(self, tmp_path: Path) -> None:
+        origem = tmp_path / "73.rules"
+        texto = REGRA_73.read_text(encoding="utf-8")
+        origem.write_text(texto + 'KERNEL=="hidraw*", TAG-="uaccess", MODE:="0600"\n',
+                          encoding="utf-8")
+        destino = tmp_path / "aberta.rules"
+        r = self._abrir(origem, destino)
+        assert r.returncode == 1
+        assert not destino.exists()
+
+    @pytest.mark.skipif(shutil.which("udevadm") is None, reason="sem udevadm")
+    def test_o_udev_aceita_as_regras_e_as_variantes_abertas(self, tmp_path: Path) -> None:
+        arquivos = [REGRA_72, REGRA_73]
+        for regra in (REGRA_72, REGRA_73):
+            destino = tmp_path / f"aberta-{regra.name}"
+            assert self._abrir(regra, destino).returncode == 0
+            arquivos.append(destino)
+        r = subprocess.run(["udevadm", "verify", *map(str, arquivos)],
+                           capture_output=True, text=True, check=False)
+        if "Unknown command verb" in r.stderr or "unrecognized" in r.stderr:
+            pytest.skip("udevadm sem o verify")
+        assert r.returncode == 0, r.stdout + r.stderr
 
 
 @dataclass

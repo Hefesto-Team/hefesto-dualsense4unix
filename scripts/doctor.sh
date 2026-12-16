@@ -358,7 +358,7 @@ _regra_do_no_instalada() {
 _regra_do_no_e_a_aberta() {
     local caminho="$1" efetivas
     [[ -r "${caminho}" ]] || return 1
-    efetivas="$(grep -v '^[[:space:]]*#' "${caminho}" 2>/dev/null || true)"
+    efetivas="$(grep -v -e '^[[:space:]]*#' -e '/renasce-fechado/' "${caminho}" 2>/dev/null || true)"
     [[ "${efetivas}" != *'TAG-="uaccess"'* ]]
 }
 

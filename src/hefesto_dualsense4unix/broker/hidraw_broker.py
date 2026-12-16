@@ -76,6 +76,7 @@ _SYS_KCMP = {
 _KCMP_FILE = 0
 SERVIDOS_PATH = "/run/hefesto-hidraw-broker/servidos"
 EXTERNOS_PATH = "/run/hefesto-hidraw-broker/externos"
+PASTA_DO_RENASCE_FECHADO = "/run/hefesto-hidraw-broker/renasce-fechado"
 ACIONADORES_PATH = "/var/lib/hefesto-dualsense4unix/acionadores/autorizados"
 REINICIO_SEM_ABRIR_PATH = "/run/hefesto-hidraw-broker/reinicio-sem-abrir"
 REINICIO_SEM_ABRIR_VALIDADE_S = 120.0
@@ -1892,6 +1893,7 @@ class BrokerState:
         validator_externo: Callable[[str], str | None] | None = None,
         externos_path: str | None = None,
         acionadores_path: str | None = None,
+        pasta_do_renasce_fechado: str | None = None,
     ) -> None:
         dev_root = _raiz(dev_root, "DEV_ROOT")
         sys_class_hidraw = _raiz(sys_class_hidraw, "SYS_CLASS_HIDRAW")
@@ -1964,6 +1966,9 @@ class BrokerState:
         self._externos_path = externos_path
         self.externos: dict[str, _ExternoEscondido] = ler_os_externos(externos_path)
         self.externos_by_conn: dict[int, set[str]] = {}
+        self._pasta_das_marcas = pasta_do_renasce_fechado
+        self._marcas: set[str] = set()
+        self._esvaziar_as_marcas()
 
 
     def uid_autorizado(self, validade: float = VALIDADE_DA_SESSAO_S) -> int | None:
@@ -2269,11 +2274,70 @@ class BrokerState:
             return []
         self._adiados_na_janela.discard(aparelho)
         self._religados_em[aparelho] = agora
+        self._acertar_as_marcas(mais=frozenset({aparelho}))
         if not self._soltar_e_prender(canon, aparelho, driver, soltar, prender):
             return []
         self._segurados.pop(canon, None)
         self._log("driver_hid_religado_apos_revogar", nodes=canon)
         return [canon]
+
+    def _esvaziar_as_marcas(self) -> None:
+        pasta = self._pasta_das_marcas
+        if pasta is None:
+            return
+        try:
+            os.makedirs(pasta, mode=0o700, exist_ok=True)
+            nomes = os.listdir(pasta)
+        except OSError as erro:
+            self._log("marcas_do_renasce_ilegiveis", erro=str(erro))
+            return
+        for nome in nomes:
+            try:
+                os.unlink(os.path.join(pasta, nome))
+            except OSError as erro:
+                self._log("marca_do_renasce_ficou", aparelho=nome, erro=str(erro))
+
+    def _aparelhos_escondidos(self) -> set[str]:
+        return {
+            os.path.basename(entry.pai)
+            for canon, entry in self.hidden.items()
+            if entry.pai and self._exposicao_holders(canon) == 0
+        }
+
+    def _acertar_as_marcas(self, *, mais: frozenset[str] = frozenset()) -> None:
+        pasta = self._pasta_das_marcas
+        if pasta is None:
+            return
+        queridas = {
+            aparelho
+            for aparelho in self._aparelhos_escondidos() | mais
+            if _ID_DO_APARELHO_HID_RE.match(aparelho)
+        }
+        novas = sorted(queridas - self._marcas)
+        if novas:
+            with contextlib.suppress(OSError):
+                os.makedirs(pasta, mode=0o700, exist_ok=True)
+        for aparelho in novas:
+            try:
+                fd = os.open(
+                    os.path.join(pasta, aparelho),
+                    os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC,
+                    0o600,
+                )
+            except OSError as erro:
+                self._log("marca_do_renasce_falhou", aparelho=aparelho, erro=str(erro))
+                continue
+            os.close(fd)
+            self._marcas.add(aparelho)
+        for aparelho in sorted(self._marcas - queridas):
+            try:
+                os.unlink(os.path.join(pasta, aparelho))
+            except FileNotFoundError:
+                pass
+            except OSError as erro:
+                self._log("marca_do_renasce_ficou", aparelho=aparelho, erro=str(erro))
+                continue
+            self._marcas.discard(aparelho)
 
     def _soltar_e_prender(
         self,
@@ -2380,6 +2444,14 @@ class BrokerState:
 
 
     def handle_line(
+        self, conn_id: int, peer_uid: int, line: bytes
+    ) -> tuple[dict[str, object], int | None]:
+        try:
+            return self._atender_a_linha(conn_id, peer_uid, line)
+        finally:
+            self._acertar_as_marcas()
+
+    def _atender_a_linha(
         self, conn_id: int, peer_uid: int, line: bytes
     ) -> tuple[dict[str, object], int | None]:
         self._pediram.add(conn_id)
@@ -3089,6 +3161,7 @@ class BrokerState:
         if failed:
             self._log("lease_restore_parcial", conn=conn_id, failed=",".join(failed))
         self._pid_da_conn.pop(conn_id, None)
+        self._acertar_as_marcas()
         return restored
 
     def _alguem_segura_um_no(self) -> bool:
@@ -3259,6 +3332,7 @@ class BrokerState:
         self.vencer_a_graca_dos_pads(todos=True)
         with contextlib.suppress(OSError):
             self._pad_ops.desmontar_todos()
+        self._acertar_as_marcas()
         return restored
 
 
@@ -3952,6 +4026,7 @@ def main(argv: list[str] | None = None) -> int:
         servidos_path=SERVIDOS_PATH,
         binario=os.path.abspath(__file__),
         externos_path=EXTERNOS_PATH,
+        pasta_do_renasce_fechado=PASTA_DO_RENASCE_FECHADO,
     )
     state.entregue = herdada
     broker = Broker(state, listen, graca_da_entrega_s=_graca_da_entrega_do_ambiente())

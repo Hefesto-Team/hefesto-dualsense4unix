@@ -119,6 +119,8 @@ class _Ops(hb.FsAclOps):
         self.presos: list[str] = []
         self.falha_do_unbind = False
         self.mesmo_numero = False
+        self.pasta_das_marcas: Path | None = None
+        self.marcas_no_unbind: list[list[str]] = []
 
     def _tomar_o_fd(self, pid: int, fd: int) -> int:  # type: ignore[override]
         self.tomados.append((pid, fd))
@@ -150,6 +152,8 @@ class _Ops(hb.FsAclOps):
         if self.falha_do_unbind:
             raise OSError(errno.EBUSY, os.strerror(errno.EBUSY))
         assert driver == DRIVER
+        if self.pasta_das_marcas is not None:
+            self.marcas_no_unbind.append(sorted(os.listdir(self.pasta_das_marcas)))
         self.soltos.append(aparelho)
 
     def prender_driver_hid(self, aparelho: str, driver: str) -> None:
@@ -171,11 +175,15 @@ class _Ops(hb.FsAclOps):
 
 
 class _Cena:
-    def __init__(self, tmp_path: Path, fisicos: tuple[tuple[str, str], ...]) -> None:
+    def __init__(
+        self, tmp_path: Path, fisicos: tuple[tuple[str, str], ...], *, fechado: bool = True
+    ) -> None:
         self.mundo = _Mundo(tmp_path / "mundo")
         self.nos = [self.mundo.fisico(n, bus, produto)
                     for n, (bus, produto) in enumerate(fisicos, start=1)]
         self.ops = _Ops(self.mundo)
+        self.marcas = tmp_path / "broker" / "renasce-fechado"
+        self.ops.pasta_das_marcas = self.marcas
         self.diario: list[tuple[str, dict[str, object]]] = []
         self.agora = 1000.0
         m = self.mundo
@@ -183,11 +191,12 @@ class _Cena:
             allowed_uid=UID, ops=self.ops, dev_root=str(m.dev),
             dev_input_root=str(m.dev_input), sys_class_hidraw=str(m.sys_hidraw),
             sys_class_input=str(m.sys_input), sys_class_bluetooth=str(m.raiz / "bt"),
-            no_nasce_fechado=True, log=lambda e, **c: self.diario.append((e, c)),
+            no_nasce_fechado=fechado, log=lambda e, **c: self.diario.append((e, c)),
             sleep_fn=lambda _s: None, relogio=lambda: self.agora,
             validator=lambda no: os.path.basename(no) if os.path.dirname(no) == str(m.dev)
             else None,
             validator_entrada=lambda no: os.path.basename(no),
+            pasta_do_renasce_fechado=str(self.marcas),
         )
         m.processo(DAEMON, "hefesto-dualsen")
         self.estado.lembrar_o_cliente(1, DAEMON)
@@ -207,12 +216,20 @@ class _Cena:
         self.mundo.processo(TECLADO, "cosmic-osk")
         self.mundo.segura(TECLADO, 30 + n, self.mundo.ev(n))
 
-    def esconder(self, n: int) -> None:
-        resposta, fd = self.estado.handle_line(
-            1, UID, json.dumps({"cmd": "hide", "node": self.nos[n - 1]}).encode())
+    def pedir(self, cmd: str, n: int | None = None, *, conn: int = 1) -> dict[str, object]:
+        pedido: dict[str, object] = {"cmd": cmd}
+        if n is not None:
+            pedido["node"] = self.nos[n - 1]
+        resposta, fd = self.estado.handle_line(conn, UID, json.dumps(pedido).encode())
         if fd is not None:
             os.close(fd)
-        assert resposta["ok"] is True
+        return resposta
+
+    def esconder(self, n: int, *, conn: int = 1) -> None:
+        assert self.pedir("hide", n, conn=conn)["ok"] is True
+
+    def marcadas(self) -> list[str]:
+        return sorted(os.listdir(self.marcas))
 
     def linhas(self, evento: str) -> list[dict[str, object]]:
         return [c for e, c in self.diario if e == evento]
@@ -444,3 +461,103 @@ def test_o_jogo_que_le_o_controle_real_pelo_js_perde_o_no_pelo_religar(
 def test_o_hidiocrevoke_e_o_ioctl_do_kernel() -> None:
     ioc_iow_h_0x0d_int = (1 << 30) | (4 << 16) | (ord("H") << 8) | 0x0D
     assert ioc_iow_h_0x0d_int == hb.HIDIOCREVOKE
+
+
+@pytest.mark.parametrize("fechado", [True, False], ids=["no-fechado", "no-aberto"])
+@pytest.mark.parametrize("modelo", MODELOS, ids=IDS_DOS_MODELOS)
+def test_o_aparelho_escondido_tem_a_marca_do_renasce_fechado_ate_o_ultimo_soltar(
+    tmp_path: Path, modelo: tuple[str, str], fechado: bool
+) -> None:
+    cena = _Cena(tmp_path, (modelo,), fechado=fechado)
+    aparelho = cena.mundo.aparelhos[1]
+    assert cena.marcadas() == []
+    cena.esconder(1)
+    assert cena.marcadas() == [aparelho]
+    assert stat.S_IMODE((cena.marcas / aparelho).stat().st_mode) == 0o600
+    cena.esconder(1, conn=2)
+    assert cena.pedir("restore", 1)["ok"] is True
+    assert cena.marcadas() == [aparelho]
+    cena.esconder(1)
+    cena.estado.on_conn_closed(2)
+    assert cena.marcadas() == [aparelho]
+    cena.estado.on_conn_closed(1)
+    assert cena.marcadas() == []
+    assert cena.nos[0] not in cena.estado.hidden
+
+
+@pytest.mark.parametrize("modelo", MODELOS, ids=IDS_DOS_MODELOS)
+def test_o_religar_solta_o_driver_com_a_marca_ja_posta(
+    tmp_path: Path, modelo: tuple[str, str]
+) -> None:
+    cena = _Cena(tmp_path, (modelo,), fechado=False)
+    cena.ops.sem_hidiocrevoke = errno.ENOTTY
+    cena.o_servico_parado()
+    cena.o_jogo_abre(1)
+    cena.esconder(1)
+    aparelho = cena.mundo.aparelhos[1]
+    assert cena.ops.soltos == [aparelho]
+    assert cena.ops.marcas_no_unbind == [[aparelho]]
+    assert cena.marcadas() == [aparelho]
+
+
+def test_dois_aparelhos_cada_um_com_a_sua_marca(tmp_path: Path) -> None:
+    cena = _Cena(tmp_path, (CABO, RADIO_EDGE, RADIO, CABO_EDGE))
+    m = cena.mundo
+    cena.esconder(1)
+    cena.esconder(2)
+    assert cena.marcadas() == sorted([m.aparelhos[1], m.aparelhos[2]])
+    assert cena.pedir("restore", 1)["ok"] is True
+    assert cena.marcadas() == [m.aparelhos[2]]
+    cena.esconder(3)
+    cena.esconder(4)
+    assert cena.pedir("restore_all")["ok"] is True
+    assert cena.marcadas() == []
+
+
+def test_o_aparelho_que_saiu_leva_a_marca_e_o_fim_do_broker_tira_todas(tmp_path: Path) -> None:
+    cena = _Cena(tmp_path, (RADIO, CABO_EDGE))
+    m = cena.mundo
+    cena.esconder(1)
+    cena.esconder(2)
+    (m.sys_hidraw / "hidraw1" / "device").unlink()
+    (m.sys_hidraw / "hidraw1" / "dev").unlink()
+    (m.sys_hidraw / "hidraw1").rmdir()
+    assert cena.pedir("ping")["ok"] is True
+    assert cena.marcadas() == [m.aparelhos[2]]
+    assert cena.linhas("lease_do_aparelho_que_saiu")[0]["node"] == cena.nos[0]
+    cena.estado.restore_everything()
+    assert cena.marcadas() == []
+
+
+def test_o_inicio_do_broker_esvazia_as_marcas_de_uma_queda(tmp_path: Path) -> None:
+    pasta = tmp_path / "broker" / "renasce-fechado"
+    pasta.mkdir(parents=True)
+    (pasta / "0005:054C:0CE6.0007").write_bytes(b"")
+    cena = _Cena(tmp_path, (RADIO,))
+    assert cena.marcadas() == []
+    cena.esconder(1)
+    assert cena.marcadas() == [cena.mundo.aparelhos[1]]
+
+
+def test_o_aparelho_fora_do_formato_nao_vira_arquivo(tmp_path: Path) -> None:
+    cena = _Cena(tmp_path, (RADIO,))
+    m = cena.mundo
+    estranho = m.raiz / "devices" / "usb1" / "nao-e-um-aparelho"
+    estranho.mkdir()
+    classe = m.sys_hidraw / "hidraw1" / "device"
+    classe.unlink()
+    classe.symlink_to(estranho)
+    cena.esconder(1)
+    cena.estado._acertar_as_marcas(mais=frozenset({"..", "0005:054C:0CE6.0001/x"}))
+    assert cena.marcadas() == []
+    assert list(m.raiz.parent.glob("broker/*")) == [cena.marcas]
+
+
+def test_o_no_exposto_nao_tem_marca_ate_a_exposicao_acabar(tmp_path: Path) -> None:
+    cena = _Cena(tmp_path, (CABO_EDGE,), fechado=False)
+    aparelho = cena.mundo.aparelhos[1]
+    assert cena.pedir("expose", 1, conn=2)["ok"] is True
+    cena.esconder(1)
+    assert cena.estado.hidden and cena.marcadas() == []
+    assert cena.pedir("unexpose", 1, conn=2)["ok"] is True
+    assert cena.marcadas() == [aparelho]
