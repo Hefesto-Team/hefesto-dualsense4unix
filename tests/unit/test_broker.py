@@ -563,51 +563,61 @@ def test_o_no_exposto_nao_tem_marca_ate_a_exposicao_acabar(tmp_path: Path) -> No
     assert cena.marcadas() == [aparelho]
 
 
+def _renascer_com_outro_numero(cena: _Cena, n: int, numero: int) -> Path:
+    m = cena.mundo
+    for nome in ("device", "dev"):
+        (m.sys_hidraw / f"hidraw{n}" / nome).unlink()
+    (m.sys_hidraw / f"hidraw{n}").rmdir()
+    (m.dev / f"hidraw{n}").unlink()
+    novo = Path(m.renascer(n, numero))
+    novo.chmod(0o600)
+    for nome in (f"event{n}", f"js{n}"):
+        (m.dev_input / nome).chmod(0o600)
+    return novo
+
+
+@pytest.mark.parametrize("solta", ["conexao-cai", "restore-do-velho"])
 @pytest.mark.parametrize("fechado", [True, False], ids=["no-fechado", "no-aberto"])
 @pytest.mark.parametrize("modelo", MODELOS, ids=IDS_DOS_MODELOS)
-def test_o_no_que_renasceu_com_outro_numero_volta_ao_modo_depois_da_graca(
-    tmp_path: Path, modelo: tuple[str, str], fechado: bool
+def test_o_no_que_renasceu_com_outro_numero_segue_fechado_ate_o_servico_soltar(
+    tmp_path: Path, modelo: tuple[str, str], fechado: bool, solta: str
 ) -> None:
     cena = _Cena(tmp_path, (modelo, CABO_EDGE), fechado=fechado)
     m = cena.mundo
     cena.esconder(1)
     cena.esconder(2)
-    for nome in ("device", "dev"):
-        (m.sys_hidraw / "hidraw1" / nome).unlink()
-    (m.sys_hidraw / "hidraw1").rmdir()
-    (m.dev / "hidraw1").unlink()
-    novo = Path(m.renascer(1, 9))
-    novo.chmod(0o600)
-    for nome in ("event1", "js1"):
-        (m.dev_input / nome).chmod(0o600)
-    assert cena.pedir("restore", 1)["ok"] is True
-    assert cena.marcadas() == [m.aparelhos[2]]
-    cena.estado.abrir_o_que_a_marca_fechou()
+    novo = _renascer_com_outro_numero(cena, 1, 9)
+    for _ in range(3):
+        cena.agora += 3600.0
+        assert cena.pedir("ping")["ok"] is True
+        cena.estado.on_conn_closed(7)
+    assert cena.nos[0] in cena.estado.podados_by_conn[1]
+    assert cena.marcadas() == sorted([m.aparelhos[1], m.aparelhos[2]])
     assert stat.S_IMODE(novo.stat().st_mode) == 0o600
-    cena.agora += hb.GRACA_DA_MARCA_SOLTA_S
-    cena.estado.abrir_o_que_a_marca_fechou()
+    if solta == "conexao-cai":
+        cena.estado.on_conn_closed(1)
+        assert cena.marcadas() == []
+    else:
+        assert cena.pedir("restore", 1)["ok"] is True
+        assert cena.marcadas() == [m.aparelhos[2]]
     esperado = 0o600 if fechado else 0o660
     for no in (novo, m.dev_input / "event1"):
         assert stat.S_IMODE(no.stat().st_mode) == esperado, no
-    assert stat.S_IMODE((m.dev / "hidraw2").stat().st_mode) != 0o660
 
 
-def test_o_esconder_de_novo_na_graca_nao_reabre_o_no_renascido(tmp_path: Path) -> None:
+def test_o_aparelho_podado_que_saiu_de_vez_leva_a_marca(tmp_path: Path) -> None:
     cena = _Cena(tmp_path, (RADIO,), fechado=False)
-    m = cena.mundo
     cena.esconder(1)
-    assert cena.pedir("restore", 1)["ok"] is True
-    novo = Path(m.renascer(1, 9))
-    novo.chmod(0o600)
+    novo = _renascer_com_outro_numero(cena, 1, 9)
+    assert cena.pedir("ping")["ok"] is True
+    assert cena.marcadas() == [cena.mundo.aparelhos[1]]
     cena.nos.append(str(novo))
     cena.esconder(2)
-    assert cena.marcadas() == [m.aparelhos[1]]
-    cena.agora += hb.GRACA_DA_MARCA_SOLTA_S
-    cena.estado.abrir_o_que_a_marca_fechou()
-    assert stat.S_IMODE(novo.stat().st_mode) == 0o600
-    cena.estado.restore_everything()
+    for nome in ("device", "dev"):
+        (cena.mundo.sys_hidraw / "hidraw9" / nome).unlink()
+    (cena.mundo.sys_hidraw / "hidraw9").rmdir()
+    assert cena.pedir("ping")["ok"] is True
     assert cena.marcadas() == []
-    assert stat.S_IMODE(novo.stat().st_mode) == 0o660
 
 
 @pytest.mark.parametrize("modelo", MODELOS, ids=IDS_DOS_MODELOS)

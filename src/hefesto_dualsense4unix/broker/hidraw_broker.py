@@ -784,7 +784,6 @@ def decode_acl_user_uids(blob: bytes) -> set[int]:
 SYS_BUS_HID_DRIVERS = "/sys/bus/hid/drivers"
 JANELA_DO_RELIGAR_REVOGADO_S = 60.0
 """Um aparelho religado depois da revogação só se religa de novo passado este prazo."""
-GRACA_DA_MARCA_SOLTA_S = 5.0
 
 _ID_DO_APARELHO_HID_RE = re.compile(
     r"^[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}$"
@@ -1988,7 +1987,7 @@ class BrokerState:
         self.externos_by_conn: dict[int, set[str]] = {}
         self._pasta_das_marcas = pasta_do_renasce_fechado
         self._marcas: set[str] = set()
-        self._marcas_soltas: dict[str, float] = {}
+        self._pai_do_podado: dict[str, str] = {}
         self._esvaziar_as_marcas()
 
 
@@ -2309,11 +2308,25 @@ class BrokerState:
         esvaziar_as_marcas_do_renasce(self._pasta_das_marcas, self._log)
 
     def _aparelhos_escondidos(self) -> set[str]:
-        return {
+        escondidos = {
             os.path.basename(entry.pai)
             for canon, entry in self.hidden.items()
             if entry.pai and self._exposicao_holders(canon) == 0
         }
+        podados = set().union(*self.podados_by_conn.values())
+        for canon in set(self._pai_do_podado) - podados:
+            del self._pai_do_podado[canon]
+        dos_podados = {os.path.basename(self._pai_do_podado[c]) for c in self._pai_do_podado}
+        if dos_podados - escondidos:
+            escondidos |= dos_podados & self._aparelhos_presentes()
+        return escondidos
+
+    def _aparelhos_presentes(self) -> set[str]:
+        try:
+            nomes = os.listdir(self._sys_class_hidraw)
+        except OSError:
+            return set()
+        return {os.path.basename(pai) for base in nomes if (pai := self._pai_hid(base))}
 
     def _acertar_as_marcas(self, *, mais: frozenset[str] = frozenset()) -> None:
         pasta = self._pasta_das_marcas
@@ -2324,8 +2337,6 @@ class BrokerState:
             for aparelho in self._aparelhos_escondidos() | mais
             if _ID_DO_APARELHO_HID_RE.match(aparelho)
         }
-        for aparelho in queridas:
-            self._marcas_soltas.pop(aparelho, None)
         novas = sorted(queridas - self._marcas)
         if novas:
             with contextlib.suppress(OSError):
@@ -2342,7 +2353,7 @@ class BrokerState:
                 continue
             os.close(fd)
             self._marcas.add(aparelho)
-        agora = self._relogio_da_sessao()
+        soltos: set[str] = set()
         for aparelho in sorted(self._marcas - queridas):
             try:
                 os.unlink(os.path.join(pasta, aparelho))
@@ -2352,22 +2363,14 @@ class BrokerState:
                 self._log("marca_do_renasce_ficou", aparelho=aparelho, erro=str(erro))
                 continue
             self._marcas.discard(aparelho)
-            if not self.no_nasce_fechado:
-                self._marcas_soltas[aparelho] = agora
+            soltos.add(aparelho)
+        if soltos and not self.no_nasce_fechado:
+            self._abrir_o_que_a_marca_fechou(soltos)
 
-    def abrir_o_que_a_marca_fechou(self, *, todos: bool = False) -> None:
-        agora = self._relogio_da_sessao()
-        aparelhos = {
-            aparelho for aparelho, desde in self._marcas_soltas.items()
-            if todos or agora - desde >= GRACA_DA_MARCA_SOLTA_S
-        }
-        if not aparelhos:
-            return
+    def _abrir_o_que_a_marca_fechou(self, aparelhos: set[str]) -> None:
         uid = self.uid_para_agir()
         if uid is None:
             return
-        for aparelho in aparelhos:
-            del self._marcas_soltas[aparelho]
         try:
             nomes = sorted(os.listdir(self._sys_class_hidraw))
         except OSError:
@@ -2475,6 +2478,7 @@ class BrokerState:
                     if canon in held:
                         held.discard(canon)
                         self.podados_by_conn.setdefault(conn, set()).add(canon)
+                        self._pai_do_podado[canon] = de
             if exposto is not None and exposto.pai and exposto.pai != agora:
                 de = de or exposto.pai
                 del self.expostos[canon]
@@ -3381,7 +3385,6 @@ class BrokerState:
         with contextlib.suppress(OSError):
             self._pad_ops.desmontar_todos()
         self._acertar_as_marcas()
-        self.abrir_o_que_a_marca_fechou(todos=True)
         return restored
 
 
@@ -3646,7 +3649,6 @@ class Broker:
             else:
                 self._service(sock, conn_id)
         self._state.vencer_a_graca_dos_pads()
-        self._state.abrir_o_que_a_marca_fechou()
 
     def _registrar_os_retransmissores(self) -> None:
         novos = getattr(self._state, "retransmissores_novos", None)
