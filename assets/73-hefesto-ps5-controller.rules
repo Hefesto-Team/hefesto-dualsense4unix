@@ -6,4 +6,5 @@ KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="0005:054C:0DF2.*", MODE:="0600
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", DEVPATH=="/devices/virtual/misc/uhid/*", KERNELS=="0003:054C:0DF2.*", MODE="0660", TAG+="uaccess"
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", DEVPATH=="/devices/virtual/misc/uhid/*", KERNELS=="0003:054C:0CE6.*", MODE="0660", TAG+="uaccess"
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", DEVPATH=="/devices/platform/vhci_hcd.*", ENV{HEFESTO_PAD_USB}=="1", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="0003:054C:0CE6.*|0005:054C:0CE6.*|0003:054C:0DF2.*|0005:054C:0DF2.*", DEVPATH!="/devices/virtual/*", ENV{HEFESTO_PAD_USB}!="1", TEST=="/run/hefesto-hidraw-broker/renasce-fechado/$id", MODE:="0600", OWNER:="root", GROUP:="root", TAG-="uaccess"
 KERNEL=="hidg*", SUBSYSTEM=="hidg", MODE="0660"
