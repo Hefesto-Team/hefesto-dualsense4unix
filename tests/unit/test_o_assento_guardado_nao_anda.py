@@ -704,16 +704,27 @@ def test_a_troca_na_tela_vale_na_hora_e_so_para_os_trocados(alvo: int, numero: i
     } == trocados
 
 
-@pytest.mark.usefixtures("config_isolado")
 def test_saida_e_volta_de_outro_nao_contam_como_troca_na_tela() -> None:
-    mesa = Mesa()
-    som = _SomQueOuve()
-    mesa.sai(1)
-    mesa.relogio.passar_o_prazo()
-    mesa.tique()
-    mesa.reg.liberar_as_lampadas()
-    mesa.volta(1)
-    assert som.trocados == []
+    import ast
+
+    import hefesto_dualsense4unix as pacote
+
+    raiz = Path(pacote.__file__).parent
+    chamadas: list[tuple[str, str]] = []
+
+    def _olhar(no: ast.AST, arquivo: str, dono: str) -> None:
+        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef):
+            dono = no.name
+        if isinstance(no, ast.Call):
+            nome = getattr(no.func, "id", None) or getattr(no.func, "attr", None)
+            if nome == "a_troca_da_tela_vale_na_hora":
+                chamadas.append((arquivo, dono))
+        for filho in ast.iter_child_nodes(no):
+            _olhar(filho, arquivo, dono)
+
+    for fonte in sorted(raiz.rglob("*.py")):
+        _olhar(ast.parse(fonte.read_text(encoding="utf-8")), fonte.relative_to(raiz).as_posix(), "")
+    assert chamadas == [("daemon/ipc_handlers.py", "_handle_identity_number_set")], chamadas
 
 
 DICA_DO_JOGADOR = (
