@@ -87,6 +87,11 @@ class _Mundo:
     def ev(self, n: int) -> str:
         return str(self.dev_input / f"event{n}")
 
+    def vivos_de(self, pid: int) -> list[str]:
+        vivos = {str(p) for p in (*self.dev.iterdir(), *self.dev_input.iterdir())}
+        return [os.readlink(link) for link in (self.proc / str(pid) / "fd").iterdir()
+                if os.readlink(link) in vivos]
+
     def aparelho_do_no(self, no: str) -> str | None:
         nome = os.path.basename(no)
         if nome in self.renascidos:
@@ -148,10 +153,16 @@ class _Ops(hb.FsAclOps):
 
     def prender_driver_hid(self, aparelho: str, driver: str) -> None:
         self.presos.append(aparelho)
+        morto = self.mundo.raiz / "morto" / str(len(self.presos))
+        morto.mkdir(parents=True)
         for pasta in self.mundo.proc.glob("*/fd"):
             for link in list(pasta.iterdir()):
-                if self.mundo.aparelho_do_no(os.readlink(link)) == aparelho:
+                alvo = os.readlink(link)
+                if self.mundo.aparelho_do_no(alvo) == aparelho:
+                    velho = morto / os.path.basename(alvo)
+                    velho.write_bytes(b"")
                     link.unlink()
+                    link.symlink_to(velho)
 
 
 class _Cena:
@@ -231,7 +242,7 @@ def test_sem_o_ioctl_do_hidraw_o_aparelho_se_religa_e_o_descritor_velho_morre(
     cena.esconder(1)
     assert {c["motivo"] for c in cena.linhas("no_do_fisico_segurado")} == {"pede_religar"}
     assert cena.ops.soltos == cena.ops.presos == [cena.mundo.aparelhos[1]]
-    assert list((cena.mundo.proc / str(JOGO) / "fd").iterdir()) == []
+    assert cena.mundo.vivos_de(JOGO) == []
     assert cena.linhas("driver_hid_religado_apos_revogar") == [{"nodes": cena.nos[0]}]
 
 
@@ -248,12 +259,20 @@ def test_no_esconder_comum_o_religar_roda_com_o_servico_no_no_e_ele_reabre(
     assert all(pid != DAEMON for pid, _fd in cena.ops.tomados)
     assert cena.ops.soltos == [m.aparelhos[1]]
     assert cena.linhas("religar_adiado") == []
-    assert list((m.proc / str(DAEMON) / "fd").iterdir()) == []
+    assert m.vivos_de(DAEMON) == []
+    assert m.vivos_de(JOGO) == []
+    tomados = list(cena.ops.tomados)
     m.segura(DAEMON, 12, cena.nos[0])
+    m.segura(DAEMON, 13, m.ev(1))
     cena.esconder(1)
+    cena.agora += hb.JANELA_DO_RELIGAR_REVOGADO_S + 1
     for _volta in range(3):
         cena.estado._aplicar_entradas(cena.nos[0])
+        cena.esconder(1)
+    assert cena.ops.tomados == tomados
     assert cena.ops.soltos == [m.aparelhos[1]]
+    assert cena.linhas("religar_adiado") == []
+    assert cena.linhas("driver_hid_religado_apos_revogar") == [{"nodes": cena.nos[0]}]
     assert cena.nos[0] in cena.estado.hidden
 
 
