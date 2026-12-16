@@ -710,20 +710,28 @@ def test_saida_e_volta_de_outro_nao_contam_como_troca_na_tela() -> None:
     import hefesto_dualsense4unix as pacote
 
     raiz = Path(pacote.__file__).parent
+    alvo = "a_troca_da_tela_vale_na_hora"
     chamadas: list[tuple[str, str]] = []
 
-    def _olhar(no: ast.AST, arquivo: str, dono: str) -> None:
+    def _olhar(no: ast.AST, arquivo: str, dono: str, nomes: set[str]) -> None:
         if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef):
             dono = no.name
-        if isinstance(no, ast.Call):
-            nome = getattr(no.func, "id", None) or getattr(no.func, "attr", None)
-            if nome == "a_troca_da_tela_vale_na_hora":
-                chamadas.append((arquivo, dono))
+        if (
+            (isinstance(no, ast.Name) and no.id in nomes)
+            or (isinstance(no, ast.Attribute) and no.attr == alvo)
+            or (isinstance(no, ast.Constant) and no.value == alvo)
+        ):
+            chamadas.append((arquivo, dono))
         for filho in ast.iter_child_nodes(no):
-            _olhar(filho, arquivo, dono)
+            _olhar(filho, arquivo, dono, nomes)
 
     for fonte in sorted(raiz.rglob("*.py")):
-        _olhar(ast.parse(fonte.read_text(encoding="utf-8")), fonte.relative_to(raiz).as_posix(), "")
+        arvore = ast.parse(fonte.read_text(encoding="utf-8"))
+        nomes = {alvo} | {
+            apelido.asname for no in ast.walk(arvore) if isinstance(no, ast.ImportFrom)
+            for apelido in no.names if apelido.name == alvo and apelido.asname
+        }
+        _olhar(arvore, fonte.relative_to(raiz).as_posix(), "", nomes)
     assert chamadas == [("daemon/ipc_handlers.py", "_handle_identity_number_set")], chamadas
 
 
