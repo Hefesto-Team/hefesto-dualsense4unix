@@ -165,7 +165,9 @@ class _Ops(hb.FsAclOps):
                 alvo = os.readlink(link)
                 if self.mundo.aparelho_do_no(alvo) == aparelho:
                     if self.mesmo_numero:
-                        velho = morto / f"{os.path.basename(alvo)} (deleted)"
+                        de_quem = morto / f"{pasta.parent.name}-{link.name}"
+                        de_quem.mkdir()
+                        velho = de_quem / f"{os.path.basename(alvo)} (deleted)"
                         os.link(alvo, velho)
                     else:
                         velho = morto / os.path.basename(alvo)
@@ -434,13 +436,13 @@ def test_o_no_que_renasce_com_o_mesmo_numero_nao_religa_nem_depois_da_janela(
     cena.o_jogo_abre(1)
     cena.esconder(1)
     assert cena.ops.soltos == [m.aparelhos[1]]
-    assert m.vivos_de(JOGO) == []
+    assert m.vivos_de(JOGO) == m.vivos_de(STEAM) == []
     cena.agora += hb.JANELA_DO_RELIGAR_REVOGADO_S + 1
     m.segura(DAEMON, 12, cena.nos[0])
     for _volta in range(3):
         cena.esconder(1)
-    assert cena.ops.soltos == [m.aparelhos[1]]
-    assert cena.linhas("religar_adiado") == []
+    assert cena.ops.soltos == cena.ops.presos == [m.aparelhos[1]]
+    assert cena.linhas("religar_adiado") == cena.linhas("religar_falhou") == []
 
 
 @pytest.mark.parametrize("modelo", MODELOS, ids=IDS_DOS_MODELOS)
