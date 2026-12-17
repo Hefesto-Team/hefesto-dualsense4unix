@@ -451,6 +451,12 @@ class _Controle:
         self._escrita.send(relato)
         self.abridor.escrever(relato)
 
+    def ligar(self) -> None:
+        from hefesto_dualsense4unix.core.physical_report_reader import fonte_do_lote
+
+        assert _ate(lambda: getattr(fonte_do_lote(self.caminho), "voltas", 0) > 0)
+        self.leitor.start()
+
     def fechar(self) -> None:
         self.leitor.stop()
         self.handle.close()
@@ -505,7 +511,7 @@ def test_sem_jogo_o_lote_entrega_todo_relato_e_o_clique_curto_nao_se_perde(
     controle = _Controle(f"/dev/mentira-lote-{transporte}-{com_hidapi}", transporte,
                          com_hidapi=com_hidapi)
     controles.append(controle)
-    controle.leitor.start()
+    controle.ligar()
     assert _ate(lambda: controle.leitor.no_lote)
     for n in range(1, 65):
         controle.chega(_relato(transporte, n, toque=n == 10, mic=n == 20,
@@ -536,7 +542,7 @@ def test_a_virada_do_jogo_nao_perde_nem_repete_relato_e_o_movimento_chega_no_pri
 
     controle = _Controle(f"/dev/mentira-virada-{transporte}", transporte)
     controles.append(controle)
-    controle.leitor.start()
+    controle.ligar()
     assert _ate(lambda: controle.leitor.no_lote)
     parar = threading.Event()
     escritos: list[float] = []
@@ -605,7 +611,7 @@ def test_no_modo_xbox_o_lote_segue_o_mudo_e_sem_pad_virtual_ninguem_assina(
     assert fonte.assinantes == 0
     xbox = _Controle("/dev/mentira-xbox", "cabo", pad=_PadXbox())
     controles.append(xbox)
-    xbox.leitor.start()
+    xbox.ligar()
     assert _ate(lambda: xbox.leitor.no_lote)
     for n in range(1, 11):
         xbox.chega(_relato("cabo", n, toque=n == 5, mic=n == 6))
