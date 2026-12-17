@@ -514,7 +514,7 @@ def test_o_controle_da_extensao_sai_da_faixa_e_vira_o_selo_da_haptica_no_cartao(
     selos = {n: a08.selos_do_cartao(c, eu, {}, None, haptica=hapticas.get(n)) for n in (1, 2, 3)}
     assert re.search(r'<span class="gc-selo on"[^>]*data-dica="Háptica: ligada"><svg[^>]*>'
                      r'<use href="#rd-vibra"/>', selos[1]), selos[1]
-    assert 'class="gc-selo" role="img" aria-label="Háptica: desligada"' in selos[2], selos[2]
+    assert "Háptica" not in selos[2], "com a háptica desligada, o cartão não ganha o selo"
     assert "Háptica" not in selos[3], "sem extensão que diga, o cartão não ganha o selo"
     assert re.search(r'data-dica="Pelo [^"]+"', selos[1]), "o transporte segue na fila de ícones"
 
@@ -560,6 +560,26 @@ def test_o_selo_da_bateria_mostra_o_numero_da_mesma_fonte_e_sem_leitura_so_o_ico
             bat = aba08.DA_CONTROLES[c["pref"]]["bat"]
             assert f'<span class="gc-pct">{bat}%</span>' in aba08._selos_da_cena(c), \
                 "a cena sai da mesma fonte que o pacote ao vivo"
+
+
+def test_o_desenho_da_bateria_enche_na_proporcao_do_valor_e_avisa_quando_esta_baixa():
+    eu = {"jogador": 1}
+    larguras = {}
+    for carga in (15, 19, 20, 65, 100):
+        lido = a08.selos_do_cartao({"transport": "bt", "battery_pct": carga}, eu, {}, None)
+        selo = re.search(r'<span class="(gc-selo[^"]*)"[^>]*data-dica="Bateria: [^"]*">(.*?)</svg>', lido)
+        assert selo, lido
+        miolo = re.search(r'<rect class="gc-carga"[^>]* width="([\d.]+)"', selo.group(2))
+        assert miolo, ("a bateria lida tem miolo", lido)
+        larguras[carga] = float(miolo.group(1))
+        assert (" baixa" in selo.group(1)) == (carga < a08.BATERIA_BAIXA), (carga, selo.group(1))
+    for carga, largura in larguras.items():
+        assert abs(largura - a08.MIOLO_DA_BATERIA * carga / 100) < 0.06, (carga, largura)
+    assert larguras[15] < larguras[65] < larguras[100], larguras
+    sem = a08.selos_do_cartao({"transport": "bt", "battery_pct": None}, eu, {}, None)
+    assert "gc-carga" not in sem and " baixa" not in sem, "sem leitura, a bateria fica vazia e sem aviso"
+    visto = re.search(r'data-dica="Visto como: [^"]*">(.*?)</svg>', sem).group(1)
+    assert '<rect x="3" y="4.5" width="18" height="12"' in visto, "o «Visto como» é um monitor, não um controle"
 
 
 @pytest.mark.parametrize("vista", [VISTA, (950, 809)], ids=["1212", "950"])
@@ -670,6 +690,7 @@ def test_com_o_letreiro_e_o_adaptador_cheio_so_a_lista_dele_rola_e_o_miolo_cabe(
 
 
 FOLGA_DA_FILA_PX = 2
+TAMANHO_DO_SELO_PX = 20
 
 A_FILA_NA_LARGURA = r"""(function(selos){
   var itens = Array.prototype.slice.call(document.querySelectorAll('.gc-item'));
@@ -711,7 +732,9 @@ def test_os_icones_do_cartao_ocupam_a_largura_da_linha_sem_mudar_a_altura(vista,
             assert c["selos"] == (6 if haptica else 5) and c["linhas"] == 1, c
             assert 0 <= c["primeiro"] - c["num"] <= 6 + FOLGA_DA_FILA_PX, ("a fila nasce ao lado do número", c)
             assert abs(c["borda"] - c["ultimo"]) <= FOLGA_DA_FILA_PX, ("a fila vai até a borda do cartão", c)
-            assert 15 < c["icone"] <= c["teto"], ("o ícone cresce até a altura do desenho", c)
+            assert 15 <= c["icone"] <= TAMANHO_DO_SELO_PX + 0.5, ("o selo não passa do tamanho escolhido", c)
+            if not haptica and not bateria:
+                assert abs(c["icone"] - TAMANHO_DO_SELO_PX) < 0.5, ("com folga na linha, o tamanho é o escolhido", c)
             assert abs(c["altura"][0] - c["altura"][1]) < 0.5, ("o cartão não muda de altura", c)
             if bateria:
                 assert c["pct_ao_lado"] and abs(c["pct"] / c["icone"] - 2 / 3) < 0.05, \
