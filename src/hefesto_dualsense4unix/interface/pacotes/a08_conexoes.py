@@ -5851,9 +5851,7 @@ _TRACOS_DO_SELO = {
         '<path d="M16.6 9.4a3.6 3.6 0 0 1 0 5.2M19.4 6.8a7.4 7.4 0 0 1 0 10.4"/>'
     ),
     'Visto como': (
-        '<path d="M7 7.5h10a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.6 2.1'
-        'L16 16H8l-1.7 1.8a2.6 2.6 0 0 1-4.6-2.1l.9-4.6A4.5 4.5 0 0 1 7 7.5z"/>'
-        '<path d="M7.5 10.5v3M6 12h3"/><path d="M15.5 11.5h.01M17.5 13.5h.01"/>'
+        '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>'
     ),
     'USB': (
         '<path d="M9 3v5M15 3v5"/><path d="M6.5 8h11v3a5.5 5.5 0 0 1-11 0z"/>'
@@ -5863,10 +5861,7 @@ _TRACOS_DO_SELO = {
         '<path d="M12 21v-8"/><circle cx="12" cy="10.5" r="2"/>'
         '<path d="M7.4 5.6a8 8 0 0 0 0 9.8M16.6 5.6a8 8 0 0 1 0 9.8"/>'
     ),
-    'bateria': (
-        '<rect x="2.5" y="7" width="17" height="10" rx="2"/>'
-        '<path d="M22 10.5v3"/><path d="M5.5 10v4M8.5 10v4M11.5 10v4"/>'
-    ),
+    'bateria': '<rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/>',
     'Diagnóstico': (
         '<path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/>'
         '<path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/>'
@@ -5934,11 +5929,29 @@ def itens_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
 def html_dos_selos(selos: list[tuple[str, bool, str] | tuple[str, bool, str, str]]) -> str:
     vagas = f"--n:{len(selos)};--p:{int(any(any(numero) for _i, _a, _d, *numero in selos))}"
     return f'<span class="gc-selos" style="{vagas}">' + "".join(
-        f'<span class="gc-selo{" on" if aceso else ""}{" com-numero" if any(numero) else ""}" '
+        f'<span class="gc-selo{" on" if aceso else ""}{" com-numero" if any(numero) else ""}'
+        f'{" baixa" if icone == "bateria" and _carga(numero) < BATERIA_BAIXA else ""}" '
         f'role="img" aria-label="{html.escape(dica, quote=True)}" '
-        f'data-dica="{html.escape(dica, quote=True)}">{ICONES_DO_SELO[icone]}'
+        f'data-dica="{html.escape(dica, quote=True)}">{_desenho_do_selo(icone, numero)}'
         f'{_numero_do_selo(numero)}</span>'
         for icone, aceso, dica, *numero in selos) + "</span>"
+
+
+BATERIA_BAIXA = 20
+MIOLO_DA_BATERIA = 12.8
+
+
+def _carga(numero: list[str]) -> int:
+    lido = re.fullmatch(r"(\d+)%", numero[0] if numero else "")
+    return min(100, int(lido.group(1))) if lido else 100
+
+
+def _desenho_do_selo(icone: str, numero: list[str]) -> str:
+    if icone != "bateria" or not any(numero):
+        return ICONES_DO_SELO[icone]
+    miolo = (f'<rect class="gc-carga" x="4.6" y="9.1" width="{MIOLO_DA_BATERIA * _carga(numero) / 100:.1f}" '
+             'height="5.8" rx=".8" fill="currentColor" stroke="none"/>')
+    return _SVG_DO_SELO.format(_TRACOS_DO_SELO["bateria"] + miolo)
 
 
 def _numero_do_selo(numero: list[str]) -> str:
@@ -5977,8 +5990,7 @@ def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
         selo_da_bateria(c.get("battery_pct")),
         ("Mic", mic.texto == MIC_CHEGA, f"{mic.titulo}: {mic.texto[:1].lower()}{mic.texto[1:]}"),
         ("Som", som == SOM_LIGADO, f"{TITULO_DO_SOM}: {som[:1].lower()}{som[1:]}"),
-        *([(TITULO_DA_HAPTICA, haptica, f"{TITULO_DA_HAPTICA}: {'ligada' if haptica else 'desligada'}")]
-          if haptica is not None else []),
+        *([(TITULO_DA_HAPTICA, True, f"{TITULO_DA_HAPTICA}: ligada")] if haptica else []),
         (TITULO_DO_VISTO, visto.estado == CERTO_NO_DIAGNOSTICO, f"{visto.titulo}: {visto.texto}"),
     ]
     return html_dos_selos(selos)
