@@ -3,8 +3,10 @@ from __future__ import annotations
 import concurrent.futures
 import contextlib
 import ctypes
+import errno
 import os
 import queue
+import shutil
 import signal
 import subprocess
 import threading
@@ -43,6 +45,22 @@ def _morrer_com_o_pai(pai: int) -> Any:
     return antes_de_executar
 
 
+_CONFERE_O_PAI = 'test "$PPID" = "$0" || exit 1; exec "$@"'
+
+
+def _o_involucro() -> tuple[str, str] | None:
+    setpriv, sh = shutil.which("setpriv"), shutil.which("sh")
+    return (setpriv, sh) if setpriv and sh else None
+
+
+def _o_programa(argv: list[str], kw: dict[str, Any]) -> str:
+    ambiente = kw.get("env")
+    programa = shutil.which(argv[0], path=None if ambiente is None else ambiente.get("PATH"))
+    if programa is None:
+        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), argv[0])
+    return programa
+
+
 _Pedido = tuple[list[str], dict[str, Any], "concurrent.futures.Future[subprocess.Popen[bytes]]"]
 
 
@@ -69,7 +87,14 @@ class _Lancador:
 
     @staticmethod
     def _abrir(argv: list[str], kw: dict[str, Any]) -> subprocess.Popen[bytes]:
-        return subprocess.Popen(argv, preexec_fn=_morrer_com_o_pai(os.getpid()), **kw)
+        involucro = _o_involucro()
+        if involucro is None:
+            return subprocess.Popen(argv, preexec_fn=_morrer_com_o_pai(os.getpid()), **kw)
+        setpriv, sh = involucro
+        return subprocess.Popen(
+            [setpriv, "--pdeathsig", "KILL", sh, "-c", _CONFERE_O_PAI, str(os.getpid()),
+             _o_programa(argv, kw), *argv[1:]],
+            **kw)
 
     def _servir(self) -> None:
         while True:
