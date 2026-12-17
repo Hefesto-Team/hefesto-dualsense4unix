@@ -265,7 +265,7 @@
 "tests/unit/test_o_comecar_guarda_o_zero_de_cada_controle.py","movimento-e-dsu",295,16,"ipc-e-linha-de-comando",2,"movimento-e-dsu",2,"mao"
 "tests/unit/test_o_conectar_segue_a_caixa_aberta.py","radio",988,34,"radio",5,"aba08-conexoes",2,"imports"
 "tests/unit/test_o_contrato_do_ficticio07.py","pads-virtuais",193,6,"pads-virtuais",3,"lancamento-do-jogo",2,"imports"
-"tests/unit/test_o_controle_cuja_leitura_morreu_se_reabre.py","entrada-do-controle",344,8,"entrada-do-controle",4,"cabo-e-portas",1,"imports"
+"tests/unit/test_o_controle_cuja_leitura_morreu_se_reabre.py","entrada-do-controle",426,10,"entrada-do-controle",4,"cabo-e-portas",1,"imports"
 "tests/unit/test_o_controle_de_fora_guarda_o_lugar.py","pads-virtuais",467,14,"pads-virtuais",8,"entrada-do-controle",3,"imports"
 "tests/unit/test_o_controle_mudo_pelo_radio_e_solto.py","radio",107,3,"radio",3,"som-microfone",2,"imports"
 "tests/unit/test_o_controle_que_conecta_e_nao_vira_controle.py","radio",424,26,"radio",5,"janela-e-bandeja",2,"imports"
