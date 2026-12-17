@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import contextvars
 import functools
+import gc
 import importlib
 import inspect
 import math
@@ -4640,9 +4641,22 @@ def _o_pad_do_jogo_volta_no_boot(daemon: Any, perfil_do_boot: str | None) -> boo
     return True
 
 
+def _assentar_depois_da_coleta_cheia(fase: str, dados: dict[str, Any]) -> None:
+    if fase == "stop" and dados.get("generation") == 2:
+        gc.freeze()
+
+
+def _assentar_a_memoria() -> None:
+    gc.collect()
+    gc.freeze()
+    if _assentar_depois_da_coleta_cheia not in gc.callbacks:
+        gc.callbacks.append(_assentar_depois_da_coleta_cheia)
+
+
 def _dizer_pronto() -> None:
     from hefesto_dualsense4unix.utils import sd_notify
 
+    _assentar_a_memoria()
     if sd_notify.pronto():
         logger.info("servico_pronto_avisado")
 

@@ -390,3 +390,30 @@ def test_o_doctor_nao_diz_ok_com_o_tique_velho() -> None:
     parado = cmd_doctor._linha_do_tique({**contadores, "poll.tique.ultimo_ms": agora_ms - 60_000})
     assert vivo is not None and vivo[0] == "[ OK ]", vivo
     assert parado is not None and parado[0] != "[ OK ]" and "60" in parado[1], parado
+
+
+def test_o_servico_pronto_assenta_a_memoria_e_a_coleta_cheia_nao_a_revisita(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import gc
+
+    from hefesto_dualsense4unix.utils import sd_notify
+
+    monkeypatch.setattr(sd_notify, "pronto", lambda: False)
+    gc.unfreeze()
+    try:
+        lc._dizer_pronto()
+        assert gc.get_freeze_count() > 0
+        lc._dizer_pronto()
+        assert gc.callbacks.count(lc._assentar_depois_da_coleta_cheia) == 1
+        assentados = gc.get_freeze_count()
+
+        nascidos_depois = [[indice] for indice in range(5000)]
+        gc.collect(1)
+        assert gc.get_freeze_count() == assentados
+        gc.collect(2)
+        assert gc.get_freeze_count() >= assentados + len(nascidos_depois)
+    finally:
+        while lc._assentar_depois_da_coleta_cheia in gc.callbacks:
+            gc.callbacks.remove(lc._assentar_depois_da_coleta_cheia)
+        gc.unfreeze()
