@@ -5977,6 +5977,11 @@ def fala_da_via(via: str) -> str:
     return f"Pelo {palavra_do_transporte(via)}"
 
 
+def haptica_do_produto(c: dict[str, Any]) -> bool:
+    pct = c.get("haptica_pct")
+    return c.get("haptica_alcanca") is True and isinstance(pct, int) and not isinstance(pct, bool) and pct > 0
+
+
 def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
                     declaracao: Any, modo: str | None = None, haptica: bool | None = None) -> str:
     via = str(c.get("transport") or eu.get("via") or "").upper()
@@ -5990,7 +5995,7 @@ def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
         selo_da_bateria(c.get("battery_pct")),
         ("Mic", mic.texto == MIC_CHEGA, f"{mic.titulo}: {mic.texto[:1].lower()}{mic.texto[1:]}"),
         ("Som", som == SOM_LIGADO, f"{TITULO_DO_SOM}: {som[:1].lower()}{som[1:]}"),
-        *([(TITULO_DA_HAPTICA, True, f"{TITULO_DA_HAPTICA}: ligada")] if haptica else []),
+        *([(TITULO_DA_HAPTICA, True, f"{TITULO_DA_HAPTICA}: ligada")] if haptica or haptica_do_produto(c) else []),
         (TITULO_DO_VISTO, visto.estado == CERTO_NO_DIAGNOSTICO, f"{visto.titulo}: {visto.texto}"),
     ]
     return html_dos_selos(selos)

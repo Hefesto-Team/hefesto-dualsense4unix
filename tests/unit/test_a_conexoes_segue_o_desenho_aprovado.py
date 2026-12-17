@@ -519,6 +519,41 @@ def test_o_controle_da_extensao_sai_da_faixa_e_vira_o_selo_da_haptica_no_cartao(
     assert re.search(r'data-dica="Pelo [^"]+"', selos[1]), "o transporte segue na fila de ícones"
 
 
+def test_a_haptica_ligada_no_produto_acende_o_selo_de_cada_controle_em_todo_transporte():
+    eu = {"jogador": 3}
+    for via in ("usb", "bt"):
+        ligada = {"transport": via, "battery_pct": 80, "haptica_pct": 100, "haptica_alcanca": True}
+        assert re.search(r'<span class="gc-selo on"[^>]*data-dica="Háptica: ligada"><svg[^>]*>'
+                         r'<use href="#rd-vibra"/>', a08.selos_do_cartao(ligada, eu, {}, None)), via
+        for apagada in ({**ligada, "haptica_pct": 0}, {**ligada, "haptica_alcanca": False},
+                        {"transport": via, "battery_pct": 80}):
+            assert "Háptica" not in a08.selos_do_cartao(apagada, eu, {}, None), (via, apagada)
+
+
+ALTURA_MINIMA_DO_CONECTAR_PX = 300
+
+O_CONECTAR_ABERTO = r"""(function(){
+  var corpo = document.querySelector('#rd-secao > .quadro-corpo'), painel = document.getElementById('rd-painel');
+  Array.prototype.forEach.call(corpo.children, function(f){
+    if (!f.contains(painel)) { f.style.display = 'none'; }
+  });
+  var antes = corpo.getBoundingClientRect().height;
+  painel.setAttribute('data-tipo', 'conectar'); painel.classList.add('aberto');
+  return JSON.stringify({antes: antes, depois: corpo.getBoundingClientRect().height,
+    rola: document.documentElement.scrollHeight > window.innerHeight + 1});
+})()"""
+
+
+def test_o_painel_conectar_tem_altura_minima_mesmo_com_a_sala_vazia():
+    if not PAGINA.exists():
+        pytest.skip("a 08 não foi gerada")
+    lido = _no_webkit(PAGINA, VISTA, [O_CONECTAR_ABERTO])[0]
+    medida = json.loads(lido) if isinstance(lido, str) else lido
+    assert medida["antes"] < ALTURA_MINIMA_DO_CONECTAR_PX, ("a cena de prova é a sala baixa", medida)
+    assert medida["depois"] >= ALTURA_MINIMA_DO_CONECTAR_PX - 0.5, medida
+    assert not medida["rola"], ("a janela não ganha rolagem vertical", medida)
+
+
 A_BATERIA_NO_CARTAO = r"""(function(selos){
   var itens = Array.prototype.slice.call(document.querySelectorAll('.gc-item:not(.off)'));
   return JSON.stringify(itens.map(function(it){
