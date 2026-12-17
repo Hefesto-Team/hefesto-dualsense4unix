@@ -70,7 +70,7 @@
 "tests/unit/test_a_jogar_espera_os_primeiros_passos.py","aba01-jogar",156,8,"janela-e-bandeja",7,"aba01-jogar",1,"nome"
 "tests/unit/test_a_linha_de_comando_da_nome_proprio_ao_perfil_repetido.py","ipc-e-linha-de-comando",151,6,"ipc-e-linha-de-comando",4,"perfis",3,"imports"
 "tests/unit/test_a_linha_de_comando_das_extensoes_responde_com_frase.py","extensoes",189,10,"extensoes",5,"ipc-e-linha-de-comando",2,"imports"
-"tests/unit/test_a_linha_de_comando_so_fala_direto_com_o_servico_parado.py","ipc-e-linha-de-comando",218,5,"ipc-e-linha-de-comando",5,"perfis",3,"imports"
+"tests/unit/test_a_linha_de_comando_so_fala_direto_com_o_servico_parado.py","ipc-e-linha-de-comando",241,6,"ipc-e-linha-de-comando",6,"perfis",3,"imports"
 "tests/unit/test_a_lista_do_que_o_produto_usa.py","portao-empacotamento",226,8,"install-e-sistema",11,"",0,"mao"
 "tests/unit/test_a_luz_animada_ganha_a_lista_boa.py","gatilho-e-luz",339,22,"gatilho-e-luz",4,"perfis",2,"imports"
 "tests/unit/test_a_luz_danca_com_o_som.py","gatilho-e-luz",457,28,"gatilho-e-luz",5,"perfis",2,"imports"
