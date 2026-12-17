@@ -74,9 +74,15 @@ MAX_NOME = 127
 
 PRIORIDADE_DA_SESSAO = 0
 
+CHAVE_DA_VEZ = "api.alsa.card"
+
 PRIORIDADE_DO_RELOGIO = 3000
 
 VOLUME_DOS_MOTORES = "100%"
+
+DEGRAUS_DO_SILENCIO = ("66%", "33%", "0%")
+
+PASSO_DO_SILENCIO_S = 0.02
 
 NOME_DA_HAPTICA_DO_CONTROLE = "Háptica do Controle"
 
@@ -90,13 +96,68 @@ class Ancora:
     syspath: str
     declarado: str
     nome: str = ""
+    produto: str = ""
 
 
 SEM_PORTA = Ancora(syspath="", declarado="")
 
+_TRAVA_DO_CABO = threading.Lock()
+_HID_DO_CABO: dict[str, tuple[str, str]] = {}
+_HIDRAWS_VISTOS: list[tuple[object, ...] | None] = [None]
 
-def ancora_do_gadget(uniq: str) -> Ancora | None:
-    return ancora_da_interface(pad_usb.interface_do_aparelho(str(uniq or "")))
+
+def hid_do_cabo(uniq: str) -> tuple[str, str]:
+    from hefesto_dualsense4unix.integrations import usb_pai
+
+    chave = "".join(ch for ch in str(uniq or "").lower() if ch in "0123456789abcdef")
+    raiz = usb_pai.RAIZ_HIDRAW
+    if not chave:
+        return "", ""
+    try:
+        hidraws = (raiz, *sorted((no, _quem_e_o_hidraw(raiz, no)) for no in os.listdir(raiz)))
+    except OSError:
+        return "", ""
+    with _TRAVA_DO_CABO:
+        if _HIDRAWS_VISTOS[0] != hidraws:
+            _HIDRAWS_VISTOS[0] = hidraws
+            _HID_DO_CABO.clear()
+        achado = _HID_DO_CABO.get(chave)
+    if achado is None:
+        achado = usb_pai.hid_usb_do_cabo(chave, raiz=raiz)
+        with _TRAVA_DO_CABO:
+            if _HIDRAWS_VISTOS[0] == hidraws:
+                _HID_DO_CABO[chave] = achado
+    return achado
+
+
+def _quem_e_o_hidraw(raiz: str, no: str) -> str:
+    try:
+        return os.readlink(os.path.join(raiz, no, "device"))
+    except OSError:
+        return ""
+
+
+def ancora_do_cabo(uniq: str) -> Ancora | None:
+    interface, produto = hid_do_cabo(uniq)
+    if not interface:
+        return None
+    return Ancora(syspath=os.path.dirname(interface), declarado=interface, produto=produto)
+
+
+def escolher_a_ancora(
+    uniq: str, interface: str | None, espera: bool = False, *, nativo: bool = False
+) -> tuple[Ancora | None, bool]:
+    if nativo and (cabo := ancora_do_cabo(uniq)) is not None:
+        return cabo, False
+    do_pad = ancora_da_interface(interface)
+    if do_pad is not None or espera:
+        return do_pad, espera
+    return ancora_do_cabo(uniq), False
+
+
+def ancora_propria(uniq: str, *, nativo: bool = False) -> Ancora | None:
+    interface = pad_usb.interface_do_aparelho(str(uniq or ""))
+    return escolher_a_ancora(uniq, interface, nativo=nativo)[0]
 
 
 def ancora_da_interface(interface: str | None) -> Ancora | None:
@@ -109,31 +170,35 @@ def e_sem_porta(ancora: object) -> bool:
     return isinstance(ancora, Ancora) and not ancora.declarado
 
 
+def interfaces_dele(uniq: str) -> set[str]:
+    cabo = ancora_do_cabo(uniq)
+    return {
+        i for i in (pad_usb.interface_do_aparelho(str(uniq or "")), cabo and cabo.declarado) if i
+    }
+
+
 def a_porta_e_dele(uniq: str, ancora: Ancora) -> bool:
-    return bool(ancora.declarado) and pad_usb.interface_do_aparelho(uniq) == ancora.declarado
+    return bool(ancora.declarado) and ancora.declarado in interfaces_dele(uniq)
 
 
-def plano_da_ordem(
-    marcas: Iterable[str],
-    assento: Callable[[str], int | None],
-    no_servidor: Mapping[str, int] | None = None,
-) -> tuple[list[str], list[str]]:
+def na_ordem_dos_assentos(
+    marcas: Iterable[str], assento: Callable[[str], int | None]
+) -> list[str]:
 
     def chave(marca: str) -> tuple[int, int, str]:
-        numero = assento(marca)
-        if isinstance(numero, bool) or not isinstance(numero, int) or numero <= 0:
+        valor = assento(marca)
+        if isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0:
             return (1, 0, marca)
-        return (0, numero, marca)
+        return (0, valor, marca)
 
-    na_ordem = sorted({str(m) for m in marcas}, key=chave)
-    existentes = {m: i for m, i in (no_servidor or {}).items() if m in na_ordem}
-    de_pe = sorted(existentes, key=lambda m: (existentes[m], m))
-    fica = 0
-    for marca, devida in zip(de_pe, na_ordem, strict=False):
-        if marca != devida:
-            break
-        fica += 1
-    return na_ordem, de_pe[fica:]
+    return sorted({str(m) for m in marcas}, key=chave)
+
+
+def campo_da_vez(rotulo: str) -> tuple[str, ...]:
+    from hefesto_dualsense4unix.integrations.dualsense_bt_audio import numero_do_rotulo
+
+    numero = numero_do_rotulo(rotulo)
+    return () if numero is None else (f"{CHAVE_DA_VEZ}={numero - 1}",)
 
 
 def nome_da_marca(marca: str) -> str:
@@ -176,8 +241,8 @@ def descricao_da_haptica(uniq: str) -> str:
 def propriedades_do_endpoint(uniq: str, ancora: Ancora, rotulo: str | None = None) -> str:
     rotulo = descricao_da_haptica(uniq) if rotulo is None else rotulo
     campos = (
-        *campos_da_identidade(ancora.declarado),
-        *(() if e_sem_porta(ancora) else campos_do_nome()),
+        *campos_da_identidade(ancora.declarado, ancora.produto),
+        *(() if e_sem_porta(ancora) else (*campos_do_nome(), *campo_da_vez(rotulo))),
         f"device.description='{rotulo}'",
         f"priority.session={PRIORIDADE_DA_SESSAO}",
         f"priority.driver={PRIORIDADE_DO_RELOGIO}",
@@ -256,11 +321,11 @@ def nasceu_com_o_relogio(
 
 
 def a_ancora_pode_ser_dele(uniq: str, caminho: str, outros: Iterable[str] = ()) -> bool:
-    propria = pad_usb.interface_do_aparelho(uniq)
-    if propria is not None:
-        return propria == caminho
+    proprias = interfaces_dele(uniq)
+    if proprias:
+        return caminho in proprias
     return pad_usb.sob_o_vhci(caminho) and all(
-        pad_usb.interface_do_aparelho(outro) != caminho for outro in outros
+        caminho not in interfaces_dele(outro) for outro in outros
     )
 
 
@@ -319,6 +384,7 @@ class EndpointDeHaptica:
         self.runner = runner or rodar_pactl
         self._module_id: str | None = None
         self.rotulo = ""
+        self.fluxos_calados: dict[int, bool] = {}
 
     @property
     def module_id(self) -> str | None:
@@ -438,26 +504,73 @@ class EndpointDeHaptica:
             logger.debug("haptica_rotulo_de_agora_ilegivel", controle=self.marca, exc_info=True)
             return ""
 
-    def renovar_o_rotulo(self) -> bool:
+    def renovar_o_rotulo(self, *, devolver: bool = True) -> bool:
+        self.fluxos_calados = {}
         module_id = self._module_id
         de_agora = self._rotulo_novo()
         if module_id is None or not de_agora:
             return False
         velho = self.rotulo
+        calados = self._calar()
         self.runner(["pactl", "unload-module", module_id])
         self._module_id = None
         if self._carregar(de_agora):
             logger.info(
                 "haptica_rotulo_renovado", controle=self.marca, no_ar=velho, de_agora=de_agora
             )
+            self._entregar(calados, devolver)
             return True
         logger.warning("haptica_rotulo_novo_nao_subiu", controle=self.marca, de_agora=de_agora)
         if self._carregar(velho):
             logger.info("haptica_endpoint_voltou_com_o_rotulo_velho", controle=self.marca)
+            self._entregar(calados, devolver)
         else:
             self.rotulo = ""
             logger.warning("haptica_endpoint_sumiu_ao_renovar", controle=self.marca)
         return False
+
+    def _fluxos_do_no(self) -> dict[int, bool]:
+        sinks = self.runner(["pactl", "list", "short", "sinks"]) or ""
+        indice = next(
+            (c[0].strip() for c in (ln.split("\t") for ln in sinks.splitlines())
+             if len(c) > 1 and c[1] == self.nome),
+            None,
+        )
+        if indice is None:
+            return {}
+        fluxos = porta_do_som.ler_fluxos("sink-inputs", self.runner) or ()
+        return {f.indice: bool(f.mudo) for f in fluxos if f.alvo == indice}
+
+    def _calar(self) -> dict[int, bool]:
+        for degrau in DEGRAUS_DO_SILENCIO:
+            self.runner(["pactl", "set-sink-volume", self.nome, degrau])
+            time.sleep(PASSO_DO_SILENCIO_S)
+        fluxos = self._fluxos_do_no()
+        calados: dict[int, bool] = {i: mudo for i, mudo in fluxos.items() if not mudo}
+        for indice in calados:
+            self.runner(["pactl", "set-sink-input-mute", str(indice), "1"])
+        logger.info("haptica_calou_antes_de_renascer", controle=self.marca, fluxos=len(calados))
+        return calados
+
+    def _entregar(self, calados: Mapping[int, bool], devolver: bool) -> None:
+        if devolver:
+            self.receber_os_fluxos(calados)
+        else:
+            self.fluxos_calados = dict(calados)
+
+    def receber_os_fluxos(self, calados: Mapping[int, bool]) -> None:
+        perdidos = []
+        for indice in sorted(calados):
+            movido = self.runner(["pactl", "move-sink-input", str(indice), self.nome])
+            if movido is None:
+                perdidos.append(indice)
+                continue
+            self.runner(["pactl", "set-sink-input-mute", str(indice), "0"])
+        if calados:
+            logger.info(
+                "haptica_fluxos_voltaram", controle=self.marca, fluxos=len(calados) - len(perdidos))
+        if perdidos:
+            logger.warning("haptica_fluxo_sumiu_ao_renascer", controle=self.marca, fluxos=perdidos)
 
     def _ligar_os_motores(self) -> None:
         try:
@@ -808,13 +921,23 @@ def conferir_o_destino_do_tocador(
     return None
 
 
+_CANAIS_DO_FORMATO = re.compile(r"\b(\d+)ch\b")
+
+
+def canais_do_fluxo(fluxo: Any) -> int | None:
+    achado = _CANAIS_DO_FORMATO.search(str(getattr(fluxo, "formato", "") or ""))
+    propriedades = getattr(fluxo, "propriedades", {}) or {}
+    bruto = achado.group(1) if achado else str(propriedades.get("audio.channels", "")).strip()
+    return int(bruto) if bruto.isdigit() else None
+
+
 def fluxos_nos_endpoints(
     nomes: Iterable[str],
     runner: Callable[[list[str]], str | None] | None = None,
-) -> tuple[frozenset[str], frozenset[str]] | None:
+) -> tuple[frozenset[str], frozenset[str], frozenset[str]] | None:
     alvos = {n for n in nomes if n}
     if not alvos:
-        return frozenset(), frozenset()
+        return frozenset(), frozenset(), frozenset()
     chamar = runner or rodar_pactl
     sinks = chamar(["pactl", "list", "short", "sinks"])
     if sinks is None:
@@ -825,12 +948,13 @@ def fluxos_nos_endpoints(
         if len(campos) > 1 and campos[1] in alvos:
             por_indice[campos[0].strip()] = campos[1]
     if not por_indice:
-        return frozenset(), frozenset()
+        return frozenset(), frozenset(), frozenset()
     fluxos = porta_do_som.ler_fluxos("sink-inputs", chamar)
     if fluxos is None:
         return None
     nossos: set[str] = set()
     com_outro: set[str] = set()
+    com_haptica: set[str] = set()
     for fluxo in fluxos:
         cliente = fluxo.cliente
         nosso = any(
@@ -846,7 +970,9 @@ def fluxos_nos_endpoints(
                 nossos.add(cliente)
         elif not sem_cliente:
             com_outro.add(alvo)
-    return frozenset(nossos), frozenset(com_outro)
+            if (canais_do_fluxo(fluxo) or 0) >= CANAIS_DA_HAPTICA:
+                com_haptica.add(alvo)
+    return frozenset(nossos), frozenset(com_outro), frozenset(com_haptica)
 
 
 def escrever_o_bloco(
@@ -1482,6 +1608,7 @@ class TocadorDoRumble:
 __all__ = [
     "AGULHAS",
     "CANAIS_DO_LADO",
+    "CHAVE_DA_VEZ",
     "FOLGA_DO_TOCADOR_S",
     "FREQUENCIA_DO_FORTE_HZ",
     "FREQUENCIA_DO_FRACO_HZ",
@@ -1504,26 +1631,32 @@ __all__ = [
     "TocadorDoRumble",
     "a_porta_e_dele",
     "ancora_da_interface",
-    "ancora_do_gadget",
+    "ancora_do_cabo",
+    "ancora_propria",
     "argv_do_tocador",
     "bloco_com_timbre",
     "bloco_da_haptica",
+    "campo_da_vez",
+    "canais_do_fluxo",
     "conferir_o_destino_do_tocador",
     "descricao_da_haptica",
     "e_sem_porta",
     "endpoints_de_pe",
+    "escolher_a_ancora",
     "escrever_o_bloco",
     "fluxos_nos_endpoints",
     "forma_do_toque",
     "ganho_do_perfil",
+    "hid_do_cabo",
+    "interfaces_dele",
     "marca_do_aparelho",
     "misturar_o_toque",
     "motivo_da_saida",
+    "na_ordem_dos_assentos",
     "nasceu_com_o_relogio",
     "nome_da_marca",
     "nome_do_endpoint",
     "nome_sem_porta",
-    "plano_da_ordem",
     "propriedades_do_endpoint",
     "rotulo_da_haptica",
     "rotulo_do_tocador",

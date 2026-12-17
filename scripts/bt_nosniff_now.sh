@@ -1,7 +1,12 @@
 #!/bin/bash
 if [[ "${EUID}" -eq 0 ]]; then
-    PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    _do_pacote=""
+    while IFS= read -r -d : _pasta; do
+        [[ "${_pasta}" == /* && -d "${_pasta}" && -O "${_pasta}" && ! -k "${_pasta}" ]] && _do_pacote+="${_pasta}:"
+    done <<<"${HEFESTO_PATH_DO_PACOTE:-}:"
+    PATH="${_do_pacote}/usr/sbin:/usr/bin:/sbin:/bin"
     export PATH
+    unset _do_pacote _pasta
 fi
 set -euo pipefail
 
@@ -65,6 +70,14 @@ fi
 if ! command -v hcitool >/dev/null 2>&1; then
     _registrar "no-sniff na borda de ${MAC} NÃO aplicado: o 'hcitool' foi depreciado pelo BlueZ e não está nesta máquina (pacote bluez-deprecated / bluez-deprecated-tools), e nenhuma ferramenta viva escreve link policy — o controle pode atrasar ou cair sob carga até isso ser resolvido"
     exit 0
+fi
+
+if [[ -n "${DEVPATH:-}" && -z "${HEFESTO_FORA_DO_UDEV:-}" ]] && command -v systemd-run >/dev/null 2>&1; then
+    if systemd-run --quiet --collect --no-block --setenv=HEFESTO_FORA_DO_UDEV=1 \
+        ${HEFESTO_PATH_DO_PACOTE:+"--setenv=HEFESTO_PATH_DO_PACOTE=${HEFESTO_PATH_DO_PACOTE}"} \
+        "${BASH:-/bin/bash}" "$(readlink -f -- "${BASH_SOURCE[0]}")" "${MAC}" "${NOMES_PRO[0]}" >/dev/null 2>&1; then
+        exit 0
+    fi
 fi
 
 for _ in 1 2 3; do

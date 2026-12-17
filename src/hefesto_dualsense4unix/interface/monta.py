@@ -441,9 +441,9 @@ def _glifo_vazio(titulo: str, tam: int) -> str:
             f'aria-hidden="true"><title>{html.escape(titulo)}</title></svg>')
 
 
-def glifo(nome: str, ativo: bool = False, tam: int = 24) -> str:
+def glifo(nome: str, tam: int = 24) -> str:
     titulo = nome_do_glifo(nome)
-    arquivo = f"{nome}{'_active' if ativo else ''}.svg"
+    arquivo = f"{nome}.svg"
     arq = encontrar_glifo(arquivo)
     if arq is None:
         if arquivo not in GLIFOS_QUE_FALTARAM:
@@ -455,8 +455,6 @@ def glifo(nome: str, ativo: bool = False, tam: int = 24) -> str:
     x = re.sub(r'<!--.*?-->', '', x, flags=re.S)
     x = x.replace('stroke="#f8f8f2"', 'stroke="currentColor"')
     x = x.replace('fill="#f8f8f2"', 'fill="currentColor"')
-    x = x.replace('stroke="#bd93f9"', 'stroke="currentColor"')
-    x = x.replace('fill="#bd93f9"', 'fill="currentColor"')
     x = x.replace('<svg ', f'<svg class="gl" width="{tam}" height="{tam}" ', 1)
     x = re.sub(r'\s+width="32"\s+height="32"', '', x).strip()
     i = x.index(">", x.index("<svg "))
@@ -474,9 +472,19 @@ CSS_LUZINHAS = """  .luzinhas{--led-apagado:#4a4f5c; --led-aceso:#e8ecf5;
   .luzinhas .vao{width:4px;background:none;box-shadow:none}
 """
 
+CSS_DAS_TIRAS_DE_LUZ = """  .aceso{border-radius:8px;background:var(--app-bg);
+         display:flex;align-items:center;justify-content:center;gap:16px;
+         flex:0 0 34px}
+  .tira-luz{flex:0 0 6px;width:6px;height:20px;border-radius:3px}
+  .tira-luz.esq{box-shadow:-3px 0 12px 1px currentColor}
+  .tira-luz.dir{box-shadow:3px 0 12px 1px currentColor}
+  .tira-luz.incerta{border:1px dashed var(--comment)}
+"""
 
-def luzinhas(jogador: int, extra: str = "") -> str:
-    acesas = "" if jogador == 0 else PADRAO_JOGADOR[jogador]
+
+def luzinhas(jogador: int, extra: str = "", acesas: str | None = None) -> str:
+    if acesas is None:
+        acesas = "" if jogador == 0 else PADRAO_JOGADOR[jogador]
     saida = []
     for n in "12345":
         if n in "25":
@@ -808,10 +816,8 @@ def monta(arq: str, titulo_aba: str, miolo: str, css_extra: str = "",
     t = t[:i] + t[j + 1:]
     tira = ['  <div class="tira">']
     for nome, a in ABAS:
-        existe = onde.pagina(f"{a}.html").exists() or a == arq
         atv = ' ativa' if a == arq else ''
-        tira.append(f'    <a class="aba{atv}" href="{a}.html">{nome}</a>' if existe
-                    else f'    <span class="aba falta" title="ainda não desenhada">{nome}</span>')
+        tira.append(f'    <a class="aba{atv}" href="{a}.html">{nome}</a>')
     tira.append('  </div>')
     i = t.index('  <div class="tira">'); j = t.index('\n', t.index('</div>', t.index('class="aba', i)))
     j = t.index('  </div>\n', i) + len('  </div>\n')

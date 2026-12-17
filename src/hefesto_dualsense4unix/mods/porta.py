@@ -154,13 +154,14 @@ AbrirOJogo = Callable[[str, Sequence[str], str], str]
 def abrir_pelo_lancador(mod_id: str, argv: Sequence[str], chave: str = "") -> str:
     from hefesto_dualsense4unix.daemon.launch_env import ambiente_do_jogo_de_fora
     from hefesto_dualsense4unix.integrations import fora_do_servico
-    from hefesto_dualsense4unix.integrations.steam_launch_options import WRAPPER_HOME_RELPATH
+    from hefesto_dualsense4unix.integrations.atalhos_dos_lancadores import (
+        linha_pelo_hefesto_launch,
+    )
     from hefesto_dualsense4unix.utils import xdg_paths
 
     if fora_do_servico._a_suite_esta_rodando():
         raise OSError("a suíte está no ar e este é o computador de verdade")
-    hefesto_launch = Path.home() / WRAPPER_HOME_RELPATH
-    linha = [str(hefesto_launch), *argv] if os.access(hefesto_launch, os.X_OK) else list(argv)
+    linha = linha_pelo_hefesto_launch(argv)
     pasta = xdg_paths.runtime_dir() / "abrir-do-lancador"
     pasta.mkdir(mode=0o700, parents=True, exist_ok=True)
     abertura = fora_do_servico.abrir(linha, env=ambiente_do_jogo_de_fora(mod_id, chave),
@@ -458,6 +459,26 @@ def _efeito_do_pedido(params: dict[str, Any]) -> str | None:
     return nome if nome and len(nome) <= TETO_DO_EFEITO and nome.isprintable() else None
 
 
+_TECLA_DO_GATILHO = {"esquerdo": "l2", "direito": "r2"}
+
+
+def _valor_da_escrita(canal: str, params: dict[str, Any],
+                      fortes: Mapping[str, float]) -> dict[str, Any] | None:
+    if canal == "vibracao":
+        return {lado: round(float(fortes.get(lado, 0.0)), 3) for lado in _LADOS}
+    if canal == "gatilho":
+        lado = str(params.get("lado"))
+        return {_TECLA_DO_GATILHO[lado]: round(float(fortes.get(lado, 0.0)), 3)}
+    if canal == "luz":
+        return {"cor": "#" + "".join(f"{round(c):02X}" for c in params["rgb"]),
+                "brilho": round(float(params.get("brilho", 1.0)), 3)}
+    if canal == "leds":
+        return {"mascara": int(params["mascara"])}
+    if canal == "som" and _numero(params.get("volume", 1.0)):
+        return {"volume": round(float(params.get("volume", 1.0)), 3)}
+    return None
+
+
 def _pedido_da_luz(params: dict[str, Any], uniq: str) -> dict[str, Any]:
     rgb = params.get("rgb")
     if not isinstance(rgb, list) or len(rgb) != 3:
@@ -584,10 +605,35 @@ _ESCRITAS: dict[str, tuple[str, str, Callable[[dict[str, Any], str], dict[str, A
 
 _NOME_DO_CANAL = {
     "luz": "a luz", "vibracao": "a vibração", "gatilho": "o gatilho", "haptica": "a háptica",
-    "som": "o som", "leds": "as luzes de jogador",
+    "som": "o som", "leds": "as luzes de jogador", "luz_do_mic": "a luz do microfone",
 }
 
 _LADOS = ("esquerdo", "direito")
+
+_NOME_DA_SECAO = {
+    "controles": "Controles", "gatilhos": "Gatilhos", "luz": "Iluminação", "vibracao": "Vibração",
+}
+
+
+def _recusa_da_secao(canal: str, uniq: str) -> RecusaError:
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
+        SECAO_DO_CANAL,
+        modos_da_aba_ditos,
+    )
+
+    secao = SECAO_DO_CANAL[canal]
+    chave = chave_de_sensor(uniq)
+    modo = next((c["secoes"].get(secao) for c in modos_da_aba_ditos()
+                 if isinstance(c.get("uniq"), str) and isinstance(c.get("secoes"), dict)
+                 and chave_de_sensor(c["uniq"]) == chave), None)
+    return RecusaError(
+        CODE_NAO_ESCREVEU,
+        f"a seção {_NOME_DA_SECAO[secao]} deste controle não está no modo da extensão",
+        {"canal": canal, "secao": secao, "modo": modo})
+
+
+def _a_secao_cala(fonte: Any, origem: str, canal: str, uniq: str) -> bool:
+    return fonte is None or bool(fonte.secao_cala(origem, canal, uniq))
 
 ACESO_DO_AO_VIVO_S = 2.0
 CONTROLES_DO_AO_VIVO = 4
@@ -642,6 +688,7 @@ _DE_FORA = {
     "haptica.registrar": "haptica", "haptica.tocar": "haptica",
     "som.registrar": "som", "som.tocar": "som",
     "leds.set": "leds",
+    "luz_do_mic.set": "luz_do_mic",
 }
 
 
@@ -703,18 +750,23 @@ _FRASE_DO_MODO_QUE_CALA = {
 }
 
 
-def _recusa_do_veredito(veredito: Any, canal: str) -> RecusaError:
+def _recusa_do_veredito(veredito: Any, canal: str, uniq: str) -> RecusaError:
     if veredito.motivo == "teto":
         return RecusaError(CODE_TETO_CHEIO, "o teto de efeitos deste controle está cheio",
                            {"canal": canal})
     if veredito.motivo == "sem_ponte":
         return RecusaError(CODE_SEM_PONTE, "o rádio deste controle está sem vaga para o som",
                            {"canal": canal})
+    if veredito.motivo == "secao":
+        return _recusa_da_secao(canal, uniq)
     if veredito.motivo == "sem_no":
         return RecusaError(CODE_NAO_ESCREVEU, "o controle está sem o alto-falante agora")
     if veredito.motivo == "modo":
         return RecusaError(CODE_O_JOGO_ESCREVE, "no Modo Nativo o jogo fala direto com o controle",
                            {"vence": veredito.vence, "canal": canal, "modo": "nativo"})
+    if veredito.motivo == "haptica_do_jogo":
+        return RecusaError(CODE_O_JOGO_ESCREVE, "o jogo toca a háptica própria neste controle",
+                           {"vence": veredito.vence, "canal": canal, "motivo": veredito.motivo})
     return RecusaError(
         CODE_O_JOGO_ESCREVE,
         f"{_NOME_DO_CANAL[canal]} deste controle tem um pedido mais forte vivo",
@@ -1358,6 +1410,7 @@ class Porta:
         self._estados_dos_acessorios: dict[str, dict[str, Any]] = {}
         self._escritas: dict[str, dict[str, dict[str, float]]] = {}
         self._efeitos: dict[str, dict[str, dict[str, str]]] = {}
+        self._valores: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
         self._jogos_dos_lancadores: dict[str, list[dict[str, Any]]] = {}
         self._botoes_antes: dict[str | None, frozenset[str]] | None = None
         self._entradas_enviadas: dict[str | None, tuple[_Valores | None, float, Any, Any]] = {}
@@ -1925,12 +1978,15 @@ class Porta:
 
     @staticmethod
     def _no_modo_da_extensao(sessao: _Credencial) -> frozenset[str]:
-        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import modos_da_aba_ditos
+        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
+            SECAO_DO_CANAL,
+            modos_da_aba_ditos,
+        )
 
         return frozenset(
             chave_de_sensor(c["uniq"]) for c in modos_da_aba_ditos()
             if isinstance(c.get("uniq"), str) and isinstance(c.get("secoes"), dict)
-            and c["secoes"].get("controles") == _origem(sessao))
+            and c["secoes"].get(SECAO_DO_CANAL["mira"]) == _origem(sessao))
 
     def _anticheat_do_jogo(self, jogo: str) -> str:
         from hefesto_dualsense4unix.integrations.prontuario_dos_jogos import jogos_instalados
@@ -2037,6 +2093,9 @@ class Porta:
         for dono in PESO_DA_MIRA.donos_do_giro():
             if modo != f"extensao:{dono}":
                 PESO_DA_MIRA.ligar(dono, uniq)
+        fonte = self._fonte()
+        if fonte is not None:
+            fonte.soltar_fora_da_secao(uniq)
         chave = chave_de_sensor(uniq)
         for dono, escalado in sorted(self._escalas):
             if chave_de_sensor(escalado) == chave and modo != f"extensao:{dono}":
@@ -2318,6 +2377,9 @@ class Porta:
             float(corpo),
             None if gatilhos is None else str(gatilhos["tipo"]),
             0.0 if gatilhos is None else float(gatilhos["forca"]))
+        if (pedido.som_no_corpo > 0 or pedido.tipo is not None) and _a_secao_cala(
+                fonte, _origem(sessao), "corpo", uniq):
+            raise _recusa_da_secao("corpo", uniq)
         try:
             fonte.corpo.pedir(_origem(sessao), uniq, pedido, ate_ms)
         except ValueError as exc:
@@ -2396,6 +2458,9 @@ class Porta:
             raise RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
                 str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "som", "modo": modo})
         pedido = PedidoDoAltoFalante(pedida, None if volume is None else float(volume))
+        if (pedida is not None or volume is not None) and _a_secao_cala(
+                fonte, _origem(sessao), "alto_falante", uniq):
+            raise _recusa_da_secao("alto_falante", uniq)
         try:
             fonte.alto_falante.pedir(_origem(sessao), uniq, pedido, ate_ms)
         except ValueError as exc:
@@ -2439,6 +2504,19 @@ class Porta:
         )
         return [dict(j) for j in self._jogos_dos_lancadores.get(mod_id, [])] if viva else []
 
+    def jogo_da_janela(self, classe: str | None) -> str | None:
+        from hefesto_dualsense4unix.mods.manifesto import chave_do_jogo
+
+        alvo = (classe or "").strip().casefold()
+        if not alvo:
+            return None
+        vivas = {s.mod_id for con in list(self._conexoes) if (s := con.sessao) is not None}
+        for mod_id, jogos in list(self._jogos_dos_lancadores.items()):
+            for jogo in jogos if mod_id in vivas else ():
+                if str(jogo.get("janela", "")).strip().casefold() == alvo:
+                    return chave_do_jogo(mod_id, str(jogo.get("chave", ""))) or None
+        return None
+
     def agora_de(self, mod_id: str) -> dict[str, Any]:
         estado = self.ultimo_estado_de(mod_id)
         saida = estado_vazio_dos_acessorios(mod_id) if estado is None else dict(estado)
@@ -2448,7 +2526,8 @@ class Porta:
         return {**saida, "jogo": jogo} if jogo else saida
 
     def _anotar_a_escrita(self, mod_id: str, canal: str, uniq: str,
-                          efeito: str | None = None) -> None:
+                          efeito: str | None = None,
+                          valor: Mapping[str, Any] | None = None) -> None:
         porcontrole = self._escritas.setdefault(mod_id, {})
         if uniq not in porcontrole and uniq and sum(
                 1 for u in porcontrole if u) >= CONTROLES_DO_AO_VIVO:
@@ -2456,16 +2535,25 @@ class Porta:
                         key=lambda u: max(porcontrole[u].values(), default=0.0))
             del porcontrole[velho]
             self._efeitos.get(mod_id, {}).pop(velho, None)
-        porcontrole.setdefault(uniq, {})[canal] = self._relogio()
+            self._valores.get(mod_id, {}).pop(velho, None)
+        agora, antes = self._relogio(), porcontrole.get(uniq, {}).get(canal)
+        porcontrole.setdefault(uniq, {})[canal] = agora
         nomes = self._efeitos.setdefault(mod_id, {}).setdefault(uniq, {})
         if efeito is None:
             nomes.pop(canal, None)
         else:
             nomes[canal] = efeito
+        valores = self._valores.setdefault(mod_id, {}).setdefault(uniq, {})
+        if valor is None:
+            valores.pop(canal, None)
+        else:
+            recente = antes is not None and agora - antes <= ACESO_DO_AO_VIVO_S
+            valores[canal] = {**(valores.get(canal, {}) if recente else {}), **valor}
 
     def _esquecer_as_escritas(self, mod_id: str) -> None:
         self._escritas.pop(mod_id, None)
         self._efeitos.pop(mod_id, None)
+        self._valores.pop(mod_id, None)
 
     def _controles_do_ao_vivo(self) -> list[dict[str, Any]]:
         if self._controles is None:
@@ -2488,10 +2576,12 @@ class Porta:
                 if agora - t > ACESO_DO_AO_VIVO_S:
                     continue
                 efeito = self._efeitos.get(mod_id, {}).get(uniq, {}).get(canal)
+                valor = self._valores.get(mod_id, {}).get(uniq, {}).get(canal)
                 escritas.append({"canal": canal, "controle": posicao_de.get(uniq),
                                  "ha_ms": max(0, round((agora - t) * 1000)),
                                  **({"todos": True} if not uniq else {}),
-                                 **({"efeito": efeito} if efeito else {})})
+                                 **({"efeito": efeito} if efeito else {}),
+                                 **({"valor": dict(valor)} if valor else {})})
         escritas.sort(key=lambda e: (e["ha_ms"], e["canal"]))
         return {"controles": [{"jogador": _jogador_do_ao_vivo(c.get("jogador")),
                                "cor": str(c.get("cor") or ""), **self._os_apertados_de(c)}
@@ -2843,6 +2933,11 @@ class Porta:
             uniq = carga.get("uniq") if isinstance(carga, dict) else None
             self._repouso_do_movimento(uniq if isinstance(uniq, str) and uniq else None)
 
+    def _pulsar_de_fato(self, uniq: str, pedido: dict[str, Any]) -> dict[str, Any]:
+        if self._pulsador is None:
+            raise RuntimeError("o motor da luz não subiu")
+        return self._pulsador(uniq, pedido)
+
     def _pulsar(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
         if "pedir:luz.pulso" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão pedir:luz.pulso")
@@ -2852,10 +2947,20 @@ class Porta:
             raise RecusaError(
                 CODE_O_JOGO_ESCREVE, "o jogo está escrevendo a luz deste controle"
             )
+        if not pedido.get("parar") and _a_secao_cala(
+                self._fonte(), _origem(sessao), "luz.pulso", uniq):
+            raise _recusa_da_secao("luz.pulso", uniq)
         if self._pulsador is None:
             raise RecusaError(CODE_NAO_ESCREVEU, "não escreveu: o motor da luz não subiu")
         try:
-            return self._pulsador(uniq, pedido)
+            resposta = self._pulsador(uniq, pedido)
+            fonte = self._fonte()
+            if fonte is not None:
+                fonte.pulsos.pop(uniq, None)
+                if not pedido.get("parar") and resposta.get("aplicado"):
+                    fonte.pulsos[uniq] = (
+                        _origem(sessao), lambda: self._pulsar_de_fato(uniq, {"parar": True}))
+            return resposta
         except Exception as exc:
             logger.warning("mods_porta_pulso_falhou", err=str(exc))
             raise RecusaError(CODE_NAO_ESCREVEU, f"não escreveu: {type(exc).__name__}") from exc
@@ -2977,15 +3082,7 @@ class Porta:
         pedido = traduzir(params, uniq)
         fonte = self._fonte()
         if fonte is None:
-            if self._o_jogo_escreve(uniq, canal):
-                raise RecusaError(
-                    CODE_O_JOGO_ESCREVE,
-                    f"o jogo está escrevendo {_NOME_DO_CANAL[canal]} deste controle",
-                    {"vence": "jogo", "canal": canal},
-                )
-            resposta = await self._levar(metodo, metodo_do_servico, pedido)
-            self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
-            return resposta
+            raise _recusa_da_secao(canal, uniq)
         vagas = _vagas_do_pedido(canal, params)
         soltar_a_camada = self._soltar_a_camada_da_extensao(canal, uniq, params)
         if soltar_a_camada is not None:
@@ -3000,7 +3097,7 @@ class Porta:
                 lambda: self._reescrever(metodo, metodo_do_servico, soltar_a_camada)),
         )
         if not veredito.vale:
-            raise _recusa_do_veredito(veredito, canal)
+            raise _recusa_do_veredito(veredito, canal, uniq)
         if veredito.coberto:
             return {"status": "coberto", "vence": veredito.vence}
         if veredito.motivo == "solto" and any(f > 0 for f in veredito.fortes.values()):
@@ -3011,7 +3108,9 @@ class Porta:
             pedido = {**pedido, "weak": round(veredito.fortes["direito"] * 255),
                       "strong": round(veredito.fortes["esquerdo"] * 255)}
         resposta = await self._levar(metodo, metodo_do_servico, pedido)
-        self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
+        self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params),
+                               _valor_da_escrita(canal, params, {
+                                   **vagas, **veredito.fortes} if canal == "vibracao" else vagas))
         if soltar_a_camada is not None and isinstance(resposta, dict):
             return {**resposta, "devolve": True}
         return resposta
@@ -3071,16 +3170,20 @@ class Porta:
             elif metodo == "som.tocar":
                 veredito = self._tocar_o_som(fonte, origem, uniq, params, agora)
             else:
-                resposta_dos_leds = await self._acender_os_leds(fonte, origem, uniq, params, agora)
-                if resposta_dos_leds.get("status") == "ok":
-                    self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
-                return resposta_dos_leds
+                acender = (self._acender_a_luz_do_mic if metodo == "luz_do_mic.set"
+                           else self._acender_os_leds)
+                resposta_das_luzes = await acender(fonte, origem, uniq, params, agora)
+                if resposta_das_luzes.get("status") == "ok":
+                    self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params),
+                                           _valor_da_escrita(canal, params, {}))
+                return resposta_das_luzes
         except ValueError as exc:
             raise RecusaError(CODE_INVALID_PARAMS, f"{metodo}: {exc}") from exc
         if not veredito.vale:
-            raise _recusa_do_veredito(veredito, canal)
+            raise _recusa_do_veredito(veredito, canal, uniq)
         if not veredito.coberto:
-            self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
+            self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params),
+                                   _valor_da_escrita(canal, params, {}))
         resposta: dict[str, Any] = {"status": "coberto" if veredito.coberto else "ok"}
         if metodo == "haptica.tocar":
             toque = fonte.toques.get((uniq, params.get("lado")))
@@ -3134,10 +3237,36 @@ class Porta:
                 "leds.set", "led.player_set", {"uniq": uniq, "bits": anteriores}),
         )
         if not veredito.vale:
-            raise _recusa_do_veredito(veredito, "leds")
+            raise _recusa_do_veredito(veredito, "leds", uniq)
         if veredito.coberto:
             return {"status": "coberto", "vence": veredito.vence}
         await self._levar("leds.set", "led.player_set", {"uniq": uniq, "bits": bits})
+        return {"status": "ok"}
+
+    async def _acender_a_luz_do_mic(
+        self, fonte: Any, origem: str, uniq: str, params: dict[str, Any], agora: float,
+    ) -> Any:
+        aceso = params.get("aceso")
+        if aceso is not None and not isinstance(aceso, bool):
+            raise RecusaError(CODE_INVALID_PARAMS,
+                              "luz_do_mic.set pede aceso true, false ou null.")
+        devolver = {"uniq": uniq, "aceso": None, "de_fora": True}
+        veredito = fonte.pedir(
+            origem, "luz_do_mic", uniq, {"centro": 0.0 if aceso is None else 1.0}, agora,
+            ate_s=_prazo_do_pedido(params, "luz_do_mic.set"),
+            ao_vencer=lambda: self._reescrever("luz_do_mic.set", "mic.led.set", devolver),
+        )
+        if not veredito.vale:
+            raise _recusa_do_veredito(veredito, "luz_do_mic", uniq)
+        if veredito.coberto:
+            return {"status": "coberto", "vence": veredito.vence}
+        resposta = await self._levar("luz_do_mic.set", "mic.led.set",
+                                     {**devolver, "aceso": aceso})
+        if isinstance(resposta, dict) and resposta.get("status") == "microfone_aberto":
+            raise RecusaError(
+                CODE_O_JOGO_ESCREVE,
+                "o microfone deste controle está aberto: a luz dele não se apaga",
+                {"vence": "microfone", "canal": "luz_do_mic"})
         return {"status": "ok"}
 
     def _luzes_do_numero(self, uniq: str) -> list[bool]:

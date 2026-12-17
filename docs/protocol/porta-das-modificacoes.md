@@ -12,6 +12,8 @@ Hefesto que não a conhece recusa o manifesto com a frase.
 | o `corpo.ligar`, o `responde` das ações e o campo `em_cena` do `perfil.trocou` (um campo a mais: quem não o lê segue igual) | 16/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `alto_falante.ligar` | 29/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `acessivel.ligar` | 03/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| o `luz_do_mic.set` e o campo `perfil_de_antes` do `perfil.trocou` (um campo a mais: quem não o lê segue igual) | 14/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| o `jogo` do `perfil.trocou` e a `chave` do `jogo.identidade` nomeiam o jogo sem appid pela `janela` que a extensão declarou, numa fonte só, e essa janela põe o jogo em cena com a extensão viva (o mesmo campo, com valor onde antes vinha `null`) | 15/12/2026 |
 
 ## Os campos do manifesto
 
@@ -111,6 +113,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `som.registrar` | `{id, golpes: [...]}` (como o da háptica) | `escrever:som` | `{status}` |
 | `som.tocar` | `{uniq, som: <id>\|recorte, volume (0 a 1), t?, dura_s? (0,05 a 5), efeito?}` | `escrever:som` | `{status}` |
 | `leds.set` | `{uniq, mascara (0 a 31), ate_ms, efeito?}` | `escrever:leds` | `{status}` |
+| `luz_do_mic.set` | `{uniq, aceso: true\|false\|null, ate_ms?, efeito?}` (`null` devolve a luz ao Hefesto, que volta a mostrar o mudo; o fim do prazo também; com o microfone aberto, `false` recusa com `-32011` e `data: {vence: "microfone", canal: "luz_do_mic"}`, e o `false` que já valia cai quando o microfone abre) | `escrever:luz_do_mic` | `{status}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `mira.peso` | `{uniq\|"todos", ganho (0,3 a 1), ate_ms (até 10000)}` | `escrever:mira` | `{status}` |
 | `mira.ligada` | `{uniq\|"todos", ligada: true\|false}` | `escrever:mira` | `{status, ligada}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `vibracao.escala` | `{uniq, escala (0 a 1)}` | `escrever:vibracao` | `{status, escala}` |
@@ -148,7 +151,7 @@ controle que voltar é o mesmo, e o de um adaptador não volta a nada. Quem aind
 no lugar de todo trecho com forma de endereço, a marca fixa `ctl-sem-extensao`. Vale também para o `id` do pedido,
 que a resposta repete: o `id` com forma de endereço volta trocado. A porta montada sem os apelidos falha
 fechada: toda conexão recebe a marca, nunca a linha como veio; o serviço monta a porta sempre com eles
-(o teste `test_todo_lugar_do_servico_que_monta_a_porta_da_apelidos`).
+(o teste `test_todo_lugar_do_servico_que_monta_a_porta_da_apelidos`, em [`test_a_extensao_recebe_um_apelido_do_controle.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_a_extensao_recebe_um_apelido_do_controle.py)).
 
 O `mira.peso` (ensaio) multiplica o giro de um controle, ou de todos, pelo ganho, até o prazo: na máscara Xbox, a
 deflexão do analógico e o cursor que o giro move; na máscara DualSense, os três eixos do giro que o pad virtual
@@ -184,7 +187,10 @@ Vale por controle, de um a quatro, no cabo e no rádio. Com `som_no_corpo` pedid
 em `corpo`: `tocando`, ou `cedeu` com o `motivo` (`sem_aparelho`, `forca_zero`, `sem_endpoint`, `jogo_no_endpoint`,
 `radio_cede`; o Pro e o 8BitDo respondem `sem_endpoint`). O toque de padrão registrado (`haptica.tocar`) honra a <!-- ref-externa: método da porta das extensões, não do daemon -->
 mesma recusa: o rádio sem fatia livre cai no motor, o jogo no endpoint cai no nível de cada motor do tocador do
-aparelho, que soma ao rumble do jogo e nunca o apaga, e a Força em 0 não cai em caminho nenhum.
+aparelho, que soma ao rumble do jogo e nunca o apaga, e a Força em 0 não cai em caminho nenhum. O jogo que manda a
+háptica própria a um controle (um fluxo de quatro canais ou mais no nó de som dele) fica com ela (14/12/2026): ali o
+`haptica.tocar` e o `vibracao.set` recusam (`-32011`, com `{vence: "jogo", canal, motivo: "haptica_do_jogo"}`), o que <!-- ref-externa: método da porta das extensões, não do daemon -->
+já tocava ou vibrava cala, e o controle volta a aceitar quando o fluxo some; os outros controles seguem.
 
 O `alto_falante.ligar` (desde 29/11/2026) pede, por controle e com prazo, a `fonte` do alto-falante dele (`jogo` é só o <!-- ref-externa: método da porta das extensões, não do daemon -->
 som que o jogo manda àquele controle; `tudo` é o som inteiro do computador) e o `volume` (de 0 a 1). Vale até `ate_ms` e
@@ -308,10 +314,13 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
   `nome: "jogo.fechou"` (`{appid, t}`) diz que o jogo em cena saiu; quem vibrava recebe antes o zero que
   faltava. A batida roda no tique do gamepad virtual do P1, e `jogo.fechou` sai do tique do autoswitch (só com
   ele ligado): no Modo Nativo o Hefesto não vê a vibração;
-- `perfil.jogo` (`ler:perfil.jogo`) entrega `nome: "perfil.trocou"`: `{perfil, jogo, em_cena, estilo, controles: [...],
-  memoria, t}`, em que `jogo` é a chave do jogo em cena (`steam_app_<N>`; sem appid, `jogo:<id da extensão>:<chave>`,
-  a do jogo cujo perfil próprio venceu na janela em foco, desde 08/12/2026; `null` fora de jogo e no jogo sem appid
-  que nenhum perfil de jogo nomeia),
+- `perfil.jogo` (`ler:perfil.jogo`) entrega `nome: "perfil.trocou"`: `{perfil, perfil_de_antes, jogo, em_cena, estilo,
+  controles: [...], memoria, t}`, em que `perfil_de_antes` é o nome do perfil que saiu na última troca de perfil (`null`
+  até a primeira troca, desde 14/12/2026), em que `jogo` é a chave do jogo em cena (`steam_app_<N>`; sem appid, `jogo:<id da extensão>:<chave>`,
+  a do jogo cujo perfil próprio venceu na janela em foco, desde 08/12/2026, ou, com o jogo em cena e desde 15/12/2026,
+  a do jogo cuja `janela` casa a janela em foco, declarada pelo leitor ou pelo `lancador.jogos` de uma extensão
+  ligada, qualquer que seja o nome do perfil; `null` fora de jogo e no jogo sem appid que nem perfil nem janela
+  nomeiam),
   `em_cena` diz se há jogo aberto, com appid ou sem (o jogo nativo do Linux, fora da Steam, também: é a mesma
   pergunta que decide o modo do controle), `perfil` o nome do perfil efetivo e `estilo` a chave do estilo dele (ou
   `null`). `controles` tem um item por controle, `{jogador, perfil, jogo, em_cena, estilo}`, com o número que o
@@ -589,7 +598,7 @@ não muda nada. O servidor de aparelhos do próprio DualSense mora na extensão 
 
 ## O teto e o mais forte
 
-Toda escrita de extensão (`luz.set`, `vibracao.set`, `gatilho.set`, `haptica.tocar`, `som.tocar` e `leds.set`) vai <!-- ref-externa: método da porta das extensões, não do daemon -->
+Toda escrita de extensão (`luz.set`, `vibracao.set`, `gatilho.set`, `haptica.tocar`, `som.tocar`, `leds.set` e `luz_do_mic.set`) vai <!-- ref-externa: método da porta das extensões, não do daemon -->
 à fonte de fora do tato vivo (`FonteDeFora` em `src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py`), que
 divide o mesmo teto dos efeitos do Hefesto: 12 escritas por segundo por controle e 40 no total. A escrita que não
 cabe recebe `-32014`, nunca o silêncio. A ordem é sempre a mesma: o modo, o mais forte, o teto.
@@ -669,8 +678,8 @@ desinstalada, a linha some.
 O jogo que abre pelo `lancador.abrir` recebe o ambiente que o jogo da Steam recebe:
 a roupa do pad e as variáveis do modo. O serviço o abre com a identidade `jogo:<id da extensão>:<chave>` na
 variável `HEFESTO_JOGO`, e o `hefesto-launch` a aceita no lugar do `SteamAppId`: pede ao serviço o ambiente daquela
-chave (`daemon.status {jogo}`) e, sem resposta própria, lê o arquivo da chave
-(`jogo:<id>:<chave>.env`, ao lado do `steam_app_<appid>.env`) ou o `default.env`, o do modo do computador. A forma
+chave (`daemon.status {jogo}`) e, sem resposta própria, lê o `default.env`, o do modo do computador: o serviço não
+grava arquivo por chave de jogo de fora, como grava o `steam_app_<appid>.env`. A forma
 é uma só, conferida dos dois lados: o id da extensão (minúsculas, dígitos, `-` e `_`, até 32) e a chave (letras,
 dígitos, `.`, `-` e `_`, até 120, começando por letra ou dígito). A chave fora dessa forma abre o jogo sem a
 identidade, como o jogo sem appid, e o diário do serviço diz `launch_jogo_de_fora_sem_identidade`. Quando a Steam
@@ -689,7 +698,8 @@ frase, o manifesto em que falta um deles ou cujo bloco não serve. O bloco aceit
   perfil de cada jogo (abaixo, «O perfil do jogo»);
 - `titulo_do_jogo`: a expressão (`re.search`) que o `titulo_do_jogo` de cada jogo tem de casar;
 - `janelas_do_programa` (desde 08/12/2026): os app-ids da janela do próprio lançador, que nunca ativa perfil (com
-  o lançador na frente, o perfil fica no último jogo);
+  o lançador na frente, o perfil fica no último jogo), e o programa dele, quando lê o controle, não conta como jogo
+  aberto;
 - `processos` (desde 08/12/2026): os nomes do executável do emulador; o `jogo.identidade` diz o id da extensão em
   `emulador` quando o jogo roda num deles;
 - `assinatura` (desde 08/12/2026): o nome de uma variável de ambiente que marca o processo do jogo aberto pelo
@@ -717,7 +727,7 @@ saem com a sprint de cada uma.
 
 Desde 08/12/2026 (D-3011-UM-PERFIL-POR-JOGO-TAMBEM-NO-EMULADOR), todo jogo que o leitor ou o `lancador.jogos`
 entrega ganha o seu perfil, e a identidade dele é `jogo:<id da extensão>:<chave>`, nunca a classe da janela. A
-regra do perfil é uma só, na semeadura e no «Criar» da aba Lançadores (`profiles/loader.regra_do_jogo`):
+regra do perfil é uma só, na semeadura e no «Criar» da aba Experimental (`profiles/loader.regra_do_jogo`):
 
 - a janela que é só do jogo (`janela`, ou o `steam_app_<N>` do jogo pelo Proton) é a regra inteira;
 - no emulador, a regra é a janela do emulador E o título do jogo entre limites de palavra. A janela do
@@ -804,7 +814,11 @@ Com `lancador.atalhos_dos_jogos: true`, o Hefesto mantém um `.desktop` por jogo
 `abrir`, em `$XDG_DATA_HOME/applications`, de nome `hefesto-<id da extensão>-<chave>.desktop`: `Name` é o `nome` (numa
 linha só, sem caractere de controle), `Exec` é o `abrir` com o primeiro termo no caminho absoluto, pela mesma regra do
 `lancador.abrir` (o primeiro termo é um dos `comandos`, os outros são o id do jogo, e o comando é de um lançador
-conhecido), `Categories=Game;`, `StartupWMClass` é a `janela` quando há e `Icon` é o do `.desktop` do próprio lançador
+conhecido); com o `hefesto-launch` instalado e executável, o `Exec` abre por ele com a identidade do jogo, a mesma
+linha que o `lancador.abrir` monta: `env HEFESTO_JOGO=jogo:<id>:<chave> <hefesto-launch> <abrir>` (a chave fora da
+forma abre pelo `hefesto-launch` sem a identidade). O atalho roda com o ambiente da sessão, que já é o de fora do
+serviço; quando o `hefesto-launch` entra ou sai, o atalho que ainda é do Hefesto ganha o `Exec` novo na leitura
+seguinte. Os outros campos: `Categories=Game;`, `StartupWMClass` é a `janela` quando há, `Icon` é o do `.desktop` do próprio lançador
 (`lancador.atalhos`) ou `applications-games`, e `X-Hefesto-Extensao` traz o id da extensão: esse atalho não entra como
 jogo «Instalado aqui» (o jogo já vem do leitor) nem atesta que o comando é de um lançador. É a mesma leitura que o
 Hefesto já faz quando a impressão das `fontes` muda, e também sai no «ligar»; o «desligar» e o «remover» levam os
@@ -853,7 +867,7 @@ do fixador:
 O ambiente traz `HEFESTO_PROTON_NOME` (o nome da versão, `GE-Proton11-7-x86_64`), `HEFESTO_PROTON_PINO` (a pasta
 dele, quando está instalado na Steam) e `HEFESTO_PROTON_TARBALL` (o tarball conferido, no cache). O fixador
 imprime `{"fixados": N, "fora": [{"nome": …, "porque": …}]}`: `fixados` conta as escolhas reescritas, e cada
-item de `fora` é um jogo que ele não fixou, que a aba Lançadores mostra no cartão do lançador com o porquê.
+item de `fora` é um jogo que ele não fixou, que a aba Experimental mostra no cartão do lançador com o porquê.
 O `porque` é um texto curto ou uma das razões que o Hefesto já sabe dizer: `pelo_wine`, `ainda_nao`, `ilegivel`,
 `sem_o_pino` e `aberto`. Com uma delas, o item sem `nome` vale para o lançador inteiro.
 Sem fixador, os jogos que o leitor diz noutro Proton aparecem ali como fora do Proton fixado.
@@ -863,7 +877,7 @@ Sem fixador, os jogos que o leitor diz noutro Proton aparecem ali como fora do P
 O lançador de fábrica (`mods/de_fabrica/<id>`) pode trazer o `fixador.py` ao lado do manifesto. Ele vem no pacote, e o
 Hefesto o roda sem a caixa e sem o «sim». Dois campos do bloco `lancador` só valem ali:
 
-- `cartao`: `false` deixa o lançador sem cartão na aba Lançadores; o que ele não fixou sai na linha «Outros», com o
+- `cartao`: `false` deixa o lançador sem cartão na aba Experimental; o que ele não fixou sai na linha «Outros», com o
   `rotulo`;
 - `proton_em` (exigido com o `fixador`): quais das `fontes` são pastas em que o lançador procura o Proton. As outras
   `fontes` dizem se ele tem jogo aqui, e sem nenhuma delas no disco o fixador não roda.
@@ -1222,7 +1236,7 @@ ele mostra; sem nenhuma das duas o manifesto é recusado. O `parar_tudo` não pe
   escrita de cada canal, de no máximo 4 controles (o quinto tira o que escreveu há mais tempo) e mais a de todos,
   e esquece tudo quando a extensão publica `ligado: false` ou fecha a última conexão. O `efeito` (desde 29/11/2026) é o
   nome que a extensão deu à escrita no próprio pedido (`efeito`, um texto de até 30 letras, numa linha), na `luz.set`,
-  `vibracao.set`, `gatilho.set`, `haptica.tocar`, `som.tocar` e `leds.set` <!-- ref-externa: método da porta das extensões, não do daemon -->: a porta o guarda com a escrita que passou
+  `vibracao.set`, `gatilho.set`, `haptica.tocar`, `som.tocar`, `leds.set` e `luz_do_mic.set` <!-- ref-externa: método da porta das extensões, não do daemon -->: a porta o guarda com a escrita que passou
   e o entrega no `ao_vivo`; o que não serve se ignora, e a escrita vale do mesmo jeito. A escrita sem o `efeito` apaga o
   da anterior no mesmo canal e controle. Sem conexão viva da extensão, ou quando a conexão cai, volta o estado vazio (`ligado: false`), e a <!-- noqa-acento: chave do estado -->
   coluna mostra cada pedaço vazio, sem número. Com o `ligado: false` da própria extensão (o «Parar tudo»), o nível
@@ -1682,7 +1696,8 @@ Cada uma abre só o que a frase de produto diz:
   `ler:microfone.nivel`, `ler:jogo.identidade`, `ler:jogo.memoria`, `ler:jogo.tela`, `ler:jogo.estilo`,
   `ler:jogo.acessorio`, `ler:perfil.jogo`, `ler:modo.aba`, `ler:acessorios.gesto` e `ler:sistema.som`;
 - **Escrever**, uma por canal: `escrever:luz`, `escrever:vibracao`, `escrever:gatilho`, `escrever:haptica`,
-  `escrever:som`, `escrever:leds`, `escrever:corpo`, `escrever:alto_falante` e `escrever:mira`;
+  `escrever:som`, `escrever:leds`, `escrever:luz_do_mic`, `escrever:corpo`, `escrever:alto_falante` e
+  `escrever:mira`;
 - **Rede**, uma só por extensão: `rede:nenhuma`, `rede:maquina`, `rede:local` ou `rede:internet`;
 - **Publicar e pedir:** `publicar:jogo.acessorio`, `publicar:acessorios.estado`, `pedir:luz.pulso`,
   `pedir:lancador.abrir` e `pedir:acessivel`;
@@ -1720,7 +1735,7 @@ Além dos códigos do IPC principal (`-32700`, `-32600`, `-32601`, e `-32003` pa
 | código | quando |
 | --- | --- |
 | `-32010` | falta a permissão (a mensagem nomeia: «falta a permissão ler:botoes») |
-| `-32011` | o pedido é mais fraco que o pedido vivo no canal, do jogo ou de outra extensão (`data.vence`), ou o controle está no Modo Nativo; no `acessivel.ligar`, o Modo Nativo ou o Steam Input (`data: {canal: "acessivel", modo}`) e a outra extensão com o modo valendo (`data: {canal: "acessivel", vence: "extensao:<id>"}`) | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| `-32011` | o pedido é mais fraco que o pedido vivo no canal, do jogo ou de outra extensão (`data.vence`), ou o controle está no Modo Nativo, ou o jogo manda a háptica própria àquele controle (`haptica.tocar` e `vibracao.set`, `data.motivo: "haptica_do_jogo"`); no `luz_do_mic.set`, apagar a luz com o microfone aberto (`data: {vence: "microfone", canal: "luz_do_mic"}`); no `acessivel.ligar`, o Modo Nativo ou o Steam Input (`data: {canal: "acessivel", modo}`) e a outra extensão com o modo valendo (`data: {canal: "acessivel", vence: "extensao:<id>"}`) | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `-32012` | quem é você: ficha desconhecida, processo estranho ou primeira palavra errada |
 | `-32013` | o serviço não conseguiu aplicar a escrita; no `acessivel.ligar`, o mouse e o teclado virtuais não abriram | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `-32014` | o teto de efeitos daquele controle está cheio, a conexão passou de 200 pedidos por segundo («pedidos demais»), a extensão já tem 4 conexões abertas ou o `aparelho.abrir` passou de 4 por segundo |

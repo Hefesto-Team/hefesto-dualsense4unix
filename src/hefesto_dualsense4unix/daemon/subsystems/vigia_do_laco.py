@@ -46,6 +46,7 @@ _TAREFA_SEM_NOME = re.compile(r"Task-\d+")
 
 _ativo: VigiaDoLaco | None = None
 _linhas_do_pool: deque[dict[str, Any]] = deque(maxlen=64)
+_linhas_do_trabalho: deque[dict[str, Any]] = deque(maxlen=64)
 
 
 def _no_diario(evento: str, **campos: Any) -> None:
@@ -161,6 +162,12 @@ class PoolQueDizQuem(ThreadPoolExecutor):
         _linhas_do_pool.append({"ms": round(espera * 1000), "esperou": nome,
                                 "ocupado_por": sorted(set(ocupantes)), "pool": self.rotulo})
 
+    def _medir_a_demora(self, nome: str, demora: float) -> None:
+        if demora <= ESPERA_LENTA_S:
+            return
+        _linhas_do_trabalho.append(
+            {"ms": round(demora * 1000), "trabalho": nome, "pool": self.rotulo})
+
     def _rodar(
         self, nome: str, chegou: float, ocupantes: list[str], fn: Callable[..., T], /,
         *args: Any, **kwargs: Any,
@@ -168,10 +175,12 @@ class PoolQueDizQuem(ThreadPoolExecutor):
         self._medir_a_fila(nome, time.monotonic() - chegou, ocupantes)
         fio = threading.get_ident()
         self._ocupantes[fio] = nome
+        comecou = time.monotonic()
         try:
             return fn(*args, **kwargs)
         finally:
             self._ocupantes.pop(fio, None)
+            self._medir_a_demora(nome, time.monotonic() - comecou)
 
     def colher_a_janela(self) -> dict[str, int]:
         espera, prefixo = (
@@ -217,6 +226,7 @@ class VigiaDoLaco:
         self._parado_desde: float | None = None
         self._parar = threading.Event()
         self._fio: threading.Thread | None = None
+        self._fio_do_watchdog: threading.Thread | None = None
         self._tarefa: asyncio.Task[None] | None = None
         self._laco: asyncio.AbstractEventLoop | None = None
         self._fio_do_laco: int | None = None
@@ -320,6 +330,8 @@ class VigiaDoLaco:
     def _dizer_o_pool(self) -> None:
         while _linhas_do_pool:
             self._avisar("pool_lento", **_linhas_do_pool.popleft())
+        while _linhas_do_trabalho:
+            self._avisar("trabalho_lento", **_linhas_do_trabalho.popleft())
 
 
     def medidas(self) -> dict[str, int]:
@@ -378,9 +390,13 @@ class VigiaDoLaco:
                 self._dizer_o_pool()
                 agora = self._relogio()
                 self._escrever_os_numeros(agora)
-                self.alimentar_o_watchdog(agora)
             except Exception:
                 logger.warning("vigia_do_laco_levantou", exc_info=True)
+
+
+    def _bater_o_watchdog(self) -> None:
+        while not self._parar.wait(self.passo_s / 2):
+            self.alimentar_o_watchdog(self._relogio())
 
 
     def ligar(self) -> None:
@@ -396,6 +412,9 @@ class VigiaDoLaco:
         self._fio = threading.Thread(target=self._olhar_sempre, name="hefesto-vigia-do-laco",
                                      daemon=True)
         self._fio.start()
+        self._fio_do_watchdog = threading.Thread(target=self._bater_o_watchdog,
+                                                 name="hefesto-watchdog", daemon=True)
+        self._fio_do_watchdog.start()
         _ativo = self
 
     def desligar(self) -> None:
@@ -405,8 +424,9 @@ class VigiaDoLaco:
         self._parar.set()
         if self._tarefa is not None:
             self._tarefa.cancel()
-        if self._fio is not None and self._fio is not threading.current_thread():
-            self._fio.join(timeout=self.passo_s * 2)
+        for fio in (self._fio, self._fio_do_watchdog):
+            if fio is not None and fio is not threading.current_thread():
+                fio.join(timeout=self.passo_s * 2)
         if self._pilhas is not None:
             with contextlib.suppress(OSError):
                 self._pilhas.close()

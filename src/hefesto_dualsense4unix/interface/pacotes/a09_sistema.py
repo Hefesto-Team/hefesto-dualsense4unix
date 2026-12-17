@@ -45,10 +45,7 @@ from . import (
 )
 from . import confirmacao as _confirmacao
 
-SEM_DONO: dict[str, str] = {
-    "plugins": "o IPC `plugin.list` existe e só a CLI o chama — não há botão no "
-               "produto de hoje (medido em `interface/sistema.py:68`)",
-}
+SEM_DONO: dict[str, str] = {}
 
 
 SEM_ALVO_NA_PAGINA: dict[str, str] = {}
@@ -986,9 +983,6 @@ def cabeca_da_frase(frase: str) -> str:
 
 
 FRASES_CURTAS_DO_EXAME: tuple[tuple[str, str], ...] = (
-    ("quirk anti-storm ativo", "Proteção do áudio USB ligada"),
-    ("o cinto extra do áudio usb não está posto",
-     "Proteção extra do áudio desligada"),
     ("steam input: não encontrei a steam", "Steam não encontrada"),
     ("steam input ligado para", "Steam Input ligado em jogos"),
     ("steam input ligado no ajuste global", "Steam Input ligado na Steam toda"),

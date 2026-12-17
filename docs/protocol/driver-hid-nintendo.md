@@ -820,7 +820,7 @@ taxa de 8 ms por Bluetooth) **está refutada neste projeto**.
 - `docs/protocol/externos-referencia-canonica.md` — o comportamento observável
   dos dois externos, o inventário, a bateria, o rumble, o rádio e a fila de
   perguntas abertas;
-- `docs/protocol/paridade-bluetooth-versus-cabo.md` — o critério do requisito de
+- [`paridade-bluetooth-versus-cabo.md`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/docs/protocol/paridade-bluetooth-versus-cabo.md) — o critério do requisito de
   paridade;
 - `assets/dkms/hid-nintendo/README.md` — a história dos quatro patches, o
   procedimento de A/B sem reboot e a escada de diagnóstico do clone;

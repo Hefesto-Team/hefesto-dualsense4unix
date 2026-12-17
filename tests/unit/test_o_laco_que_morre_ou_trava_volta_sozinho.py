@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import configparser
+import io
 import os
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -257,6 +259,92 @@ def test_o_watchdog_so_bate_com_o_laco_e_o_tique_andando(
     vigia._ultimo_tique = relogio.agora - tique_ha_s
     vigia.alimentar_o_watchdog(relogio.agora)
     assert (enviados == ["WATCHDOG=1"]) is bate, enviados
+
+
+class _SaidaPresa:
+    def __init__(self, vazio: int) -> None:
+        self.presa = threading.Event()
+        self.solta = threading.Event()
+        self._vazio = vazio
+
+    def write(self, texto: str) -> int:
+        self.presa.set()
+        self.solta.wait(5.0)
+        return len(texto)
+
+    def flush(self) -> None:
+        return None
+
+    def fileno(self) -> int:
+        return self._vazio
+
+
+def test_o_watchdog_bate_com_a_escrita_das_pilhas_presa_no_disco(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    enviados: list[float] = []
+    monkeypatch.setattr(sd_notify, "notificar",
+                        lambda msg: enviados.append(time.monotonic()) or True)
+    monkeypatch.setattr(sd_notify, "prazo_do_watchdog", lambda: 0.4)
+    vazio = os.open(os.devnull, os.O_WRONLY)
+    saida = _SaidaPresa(vazio)
+    vigia = vl.VigiaDoLaco(limite_s=0.05, passo_s=0.01, saida=saida,  # type: ignore[arg-type]
+                           avisar=lambda *_a, **_k: None)
+
+    async def _ensaio() -> int:
+        vigia.ligar()
+        try:
+            await asyncio.sleep(0.05)
+            vigia.tique()
+            time.sleep(0.1)
+            assert await asyncio.to_thread(saida.presa.wait, 2.0), "a parada não foi escrita"
+            presa_em = time.monotonic()
+            fim = presa_em + 2.0
+            while time.monotonic() < fim:
+                vigia.tique()
+                if sum(1 for hora in enviados if hora > presa_em) >= 2:
+                    break
+                await asyncio.sleep(0.01)
+            return sum(1 for hora in enviados if hora > presa_em)
+        finally:
+            saida.solta.set()
+            vigia.desligar()
+
+    try:
+        batidas = asyncio.run(_ensaio())
+    finally:
+        os.close(vazio)
+    assert batidas >= 2, f"com a escrita das pilhas presa o watchdog calou: {batidas}"
+
+
+def test_o_fio_do_watchdog_cala_com_o_laco_preso_de_verdade(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    enviados: list[float] = []
+    monkeypatch.setattr(sd_notify, "notificar",
+                        lambda msg: enviados.append(time.monotonic()) or True)
+    monkeypatch.setattr(sd_notify, "prazo_do_watchdog", lambda: 0.4)
+    vigia = vl.VigiaDoLaco(limite_s=5.0, passo_s=0.01, saida=io.StringIO(),
+                           avisar=lambda *_a, **_k: None)
+
+    async def _ensaio() -> tuple[int, int]:
+        vigia.ligar()
+        try:
+            fim = time.monotonic() + 0.5
+            while time.monotonic() < fim:
+                vigia.tique()
+                await asyncio.sleep(0.01)
+            antes = len(enviados)
+            preso_em = time.monotonic()
+            time.sleep(1.0)
+            calado = sum(1 for hora in enviados if hora > preso_em + 0.25)
+            return antes, calado
+        finally:
+            vigia.desligar()
+
+    antes, calado = asyncio.run(_ensaio())
+    assert antes >= 1, "com o laço andando o watchdog não bateu"
+    assert calado == 0, f"com o laço preso o fio do watchdog seguiu batendo: {calado}"
 
 
 @pytest.mark.usefixtures("laco_sem_a_maquina")

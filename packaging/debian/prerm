@@ -30,6 +30,11 @@ esac
 
 case "$1" in
     remove)
+        if [ -f /usr/share/hefesto-dualsense4unix/scripts/bt_active_mode.sh ]; then
+            bash /usr/share/hefesto-dualsense4unix/scripts/bt_active_mode.sh --devolver-le >/dev/null 2>&1 || true
+        fi
+        rm -rf /var/lib/hefesto-dualsense4unix/le-desligado /var/lib/hefesto-dualsense4unix/trava-na-busca-le.tsv \
+            /var/lib/hefesto-dualsense4unix/trava-na-busca-le.tsv.novo
         rm -f /usr/local/lib/hefesto-dualsense4unix/bt_nosniff_now.sh \
               /usr/local/lib/hefesto-dualsense4unix/bt_bonds_snapshot.sh \
               /etc/systemd/system/hefesto-bt-bonds-snapshot.service

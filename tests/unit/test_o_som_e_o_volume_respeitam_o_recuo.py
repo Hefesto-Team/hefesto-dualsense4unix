@@ -190,7 +190,7 @@ def test_prazo_estourado_no_som_cala_o_microfone_no_ciclo_seguinte(
 def test_prazo_estourado_no_microfone_cala_o_som_no_ciclo_seguinte(
     recuo: _Relogio,
 ) -> None:
-    mic = _Pactl(trava=_so_o("load-module"))
+    mic = _Pactl(trava=_so_o("modules"))
     source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=mic)
     assert source.iniciar() is False
     som = _Pactl()
@@ -312,7 +312,6 @@ def test_a_source_sem_runner_nao_carrega_modulo_no_servidor_de_verdade(
 
     source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste")
     source.iniciar()
-    source._module_id = "536870999"
     source.parar()
     descarregou = bt.descarregar_modulo("536870999")
 

@@ -68,6 +68,8 @@ ASSINATURAS_DE_JOGO: tuple[str, ...] = (
     "LUTRIS_GAME_UUID",
 )
 
+APARELHOS_DE_VIDEO: tuple[str, ...] = ("/dev/dri/", "/dev/nvidia", "/dev/kfd")
+
 SERVIDORES_DE_TELA: frozenset[str] = frozenset({"Xwayland", "Xorg"})
 
 FUNCAO_DO_LEITOR: dict[str, str] = {
@@ -136,25 +138,40 @@ def _inode(caminho: str) -> int:
 
 
 _MARCA_DO_JOGO = f"{ENV_DO_JOGO}=".encode()
-_LIDOS_POR_PROGRAMA: dict[str, dict[int, tuple[str, bool]]] = {}
+_LIDOS_POR_PROGRAMA: dict[str, dict[int, tuple[str, tuple[str, ...], frozenset[str]]]] = {}
 
 
-def pids_de_jogo(raiz_proc: pathlib.Path | str | None = None) -> set[int]:
-    raiz = raiz_dos_processos() if raiz_proc is None else os.fspath(raiz_proc)
+def _chaves_de_jogo() -> tuple[str, ...]:
+    return tuple(dict.fromkeys((*ASSINATURAS_DE_JOGO, *_declaradas())))
+
+
+def _chaves_no_bruto(bruto: bytes, chaves: Iterable[str]) -> frozenset[str]:
+    cercado = b"\0" + bruto
+    return frozenset(c for c in chaves if b"\0" + c.encode() + b"=" in cercado)
+
+
+def _assinados(raiz: str, nomes: Iterable[str]) -> dict[int, frozenset[str]]:
+    chaves = _chaves_de_jogo()
     antes = _LIDOS_POR_PROGRAMA.get(raiz, {})
-    agora: dict[int, tuple[str, bool]] = {}
-    for nome in _entradas(raiz):
+    agora: dict[int, tuple[str, tuple[str, ...], frozenset[str]]] = {}
+    for nome in nomes:
         if not nome.isdigit():
             continue
         pid = int(nome)
         programa = _alvo_do_link(f"{raiz}/{nome}/exe")
         lido = antes.get(pid)
-        if lido is None or lido[0] != programa:
-            lido = (programa, _MARCA_DO_JOGO in _bruto(f"{raiz}/{nome}/environ"))
+        if lido is None or lido[0] != programa or lido[1] != chaves:
+            lido = (programa, chaves, _chaves_no_bruto(_bruto(f"{raiz}/{nome}/environ"), chaves))
         agora[pid] = lido
     _LIDOS_POR_PROGRAMA.clear()
     _LIDOS_POR_PROGRAMA[raiz] = agora
-    return {pid for pid, (_, jogo) in agora.items() if jogo}
+    return {pid: achadas for pid, (_, _, achadas) in agora.items() if achadas}
+
+
+def pids_de_jogo(raiz_proc: pathlib.Path | str | None = None) -> set[int]:
+    raiz = raiz_dos_processos() if raiz_proc is None else os.fspath(raiz_proc)
+    return {pid for pid, achadas in _assinados(raiz, _entradas(raiz)).items()
+            if ENV_DO_JOGO in achadas}
 
 
 def e_avaliador_do_install_script(cmd: str) -> bool:
@@ -169,10 +186,63 @@ def _o_reaper_do_jogo(cmdline: str) -> bool:
     return bool(_STEAM_LAUNCH_RE.search(cmdline)) and not e_avaliador_do_install_script(cmdline)
 
 
+def _ambiente(raiz_proc: str, pid: int) -> dict[str, bytes]:
+    itens = _bruto(os.path.join(raiz_proc, str(pid), "environ")).split(b"\0")
+    pares = (item.partition(b"=") for item in itens)
+    return {chave.decode("utf-8", "replace"): valor for chave, _, valor in pares}
+
+
+def _assinaturas_em(ambiente: dict[str, bytes]) -> list[str]:
+    return [c for c in (*ASSINATURAS_DE_JOGO, *_declaradas()) if c in ambiente]
+
+
 def _assinatura_de_jogo(raiz_proc: str, pid: int) -> str | None:
-    ambiente = _bruto(os.path.join(raiz_proc, str(pid), "environ")).split(b"\0")
-    chaves = {item.partition(b"=")[0].decode("utf-8", "replace") for item in ambiente}
-    return next((c for c in (*ASSINATURAS_DE_JOGO, *_declaradas()) if c in chaves), None)
+    chaves = _chaves_de_jogo()
+    achadas = _chaves_no_bruto(_bruto(os.path.join(raiz_proc, str(pid), "environ")), chaves)
+    return next((c for c in chaves if c in achadas), None)
+
+
+def _usa_o_video(raiz_proc: str, pid: int) -> bool:
+    pasta = os.path.join(raiz_proc, str(pid), "fd")
+    try:
+        descritores = os.listdir(pasta)
+    except OSError:
+        return os.path.isdir(os.path.dirname(pasta))
+    return any(
+        _alvo_do_link(os.path.join(pasta, d)).startswith(APARELHOS_DE_VIDEO) for d in descritores
+    )
+
+
+VALIDADE_DO_PREFIXO_S: float = 1.0
+_PREFIXOS_DE_FERRAMENTA: dict[tuple[str, bytes], tuple[float, bool]] = {}
+
+
+def _ferramenta_no_proton(raiz_proc: str, pid: int) -> bool:
+    ambiente = _ambiente(raiz_proc, pid)
+    if _assinaturas_em(ambiente) != [ENV_DO_JOGO]:
+        return False
+    chave = (raiz_proc, _MARCA_DO_JOGO + ambiente[ENV_DO_JOGO])
+    agora = time.monotonic()
+    guardado = _PREFIXOS_DE_FERRAMENTA.get(chave)
+    if guardado is None or agora - guardado[0] > VALIDADE_DO_PREFIXO_S:
+        _PREFIXOS_DE_FERRAMENTA.clear()
+        guardado = (agora, _prefixo_so_de_ferramenta(*chave))
+        _PREFIXOS_DE_FERRAMENTA[chave] = guardado
+    return guardado[1]
+
+
+def _prefixo_so_de_ferramenta(raiz_proc: str, marca: bytes) -> bool:
+    for vizinho in _pids_da_raiz(raiz_proc):
+        bruto = _bruto(os.path.join(raiz_proc, str(vizinho), "environ"))
+        if marca not in bruto.split(b"\0"):
+            continue
+        if (
+            _assinaturas_em(_ambiente(raiz_proc, vizinho)) != [ENV_DO_JOGO]
+            or _usa_o_video(raiz_proc, vizinho)
+            or _descende_do_reaper_do_jogo(raiz_proc, vizinho)
+        ):
+            return False
+    return True
 
 
 def _pai(raiz_proc: str, pid: int) -> int:
@@ -257,7 +327,9 @@ def _funcao(nome: str, cmdline: str) -> str | None:
     for chave, funcao in FUNCAO_DO_LEITOR.items():
         if any(c == chave or c.startswith(chave + "-") for c in candidatos):
             return funcao
-    return "lançador" if candidatos & _janelas_de_fabrica() else None
+    if candidatos & _janelas_de_fabrica():
+        return "lançador"
+    return "lançador" if {c.casefold() for c in candidatos} & _programas_declarados() else None
 
 
 @functools.lru_cache(maxsize=1)
@@ -300,6 +372,8 @@ def por_que_conta(
         return False, "o avaliador do script de instalação da Steam"
     assinatura = _assinatura_de_jogo(raiz, pid)
     if assinatura is not None:
+        if _ferramenta_no_proton(raiz, pid):
+            return False, "ferramenta no Proton, sem vídeo"
         return True, f"{assinatura} no ambiente"
     if _descende_do_reaper_do_jogo(raiz, pid):
         return True, "descende do reaper do jogo"
@@ -325,18 +399,25 @@ def conta_como_jogo(
 
 
 def _varrer(
-    alvos: dict[int, str], raiz_proc: str, todos_os_nos: bool
+    alvos: dict[int, str],
+    raiz_proc: str,
+    todos_os_nos: bool,
+    a_partir_de: int = 0,
+    parou: list[int] | None = None,
 ) -> tuple[list[Segurador], bool]:
     nomes_dos_nos = {os.path.basename(caminho) for caminho in alvos.values()}
     achados: list[Segurador] = []
     prazo = time.monotonic() + ORCAMENTO_DA_VARREDURA_S
-    for entrada in _entradas(raiz_proc):
-        if not entrada.isdigit():
+    for pid in sorted(int(e) for e in _entradas(raiz_proc) if e.isdigit()):
+        if pid < a_partir_de:
             continue
+        entrada = str(pid)
         pasta = os.path.join(raiz_proc, entrada, "fd")
         vistos: set[str] = set()
         for descritor in _entradas(pasta):
             if time.monotonic() > prazo:
+                if parou is not None:
+                    parou.append(pid)
                 return achados, False
             link = os.path.join(pasta, descritor)
             if os.path.basename(_alvo_do_link(link)) not in nomes_dos_nos:
@@ -417,6 +498,8 @@ class _MemoriaDosPads:
         self._vigia: object = None
         self._chave: tuple[str, frozenset[tuple[int, str]]] | None = None
         self._achados: list[Segurador] = []
+        self._a_partir_de = 0
+        self._inteira = False
 
     def _mexeram(self, alvos: dict[int, str]) -> bool:
         if self._vigia is None:
@@ -436,12 +519,23 @@ class _MemoriaDosPads:
             saiu = any(
                 not os.path.isdir(os.path.join(raiz_proc, str(s.pid))) for s in self._achados
             )
-            if chave == self._chave and not mexeram and not saiu:
+            if chave != self._chave or mexeram or saiu:
+                self._chave = chave
+                self._achados = []
+                self._a_partir_de = 0
+                self._inteira = False
+            if self._inteira:
                 return list(self._achados), True
-            achados, inteira = _varrer(alvos, raiz_proc, False)
-            self._achados = achados
-            self._chave = chave if inteira else None
-            return list(achados), inteira
+            parou: list[int] = []
+            pedaco, inteira = _varrer(alvos, raiz_proc, False, self._a_partir_de, parou)
+            if not inteira and parou[0] <= self._a_partir_de:
+                self._achados = []
+                self._a_partir_de = 0
+                return list(pedaco), False
+            self._achados += [s for s in pedaco if s not in self._achados]
+            self._a_partir_de = 0 if inteira else parou[0]
+            self._inteira = inteira
+            return list(self._achados), inteira
 
 
 _MEMORIA = _MemoriaDosPads()
@@ -464,22 +558,28 @@ def ha_jogo_aberto(
         if levanta_na_duvida:
             raise
         return True
-    candidatos = {pid for pid in pids if _assinatura_de_jogo(raiz, pid)}
+    assinados = set(_assinados(raiz, map(str, pids)))
+    if _algum_conta(assinados, raiz, eu):
+        return True
     alvos = nos_dos_pads_virtuais(raiz_sys, raiz_dev)
-    if alvos:
-        achados, inteira = _MEMORIA.varrer(alvos, raiz) if memoria else _varrer(alvos, raiz, False)
-        if not inteira:
-            if levanta_na_duvida:
-                raise NaoSeiError("a varredura dos pads virtuais estourou o orçamento")
-            return True
-        candidatos.update(s.pid for s in achados)
+    if not alvos:
+        return False
+    achados, inteira = _MEMORIA.varrer(alvos, raiz) if memoria else _varrer(alvos, raiz, False)
+    if not inteira:
+        if levanta_na_duvida:
+            raise NaoSeiError("a varredura dos pads virtuais estourou o orçamento")
+        return True
+    return _algum_conta({s.pid for s in achados} - assinados, raiz, eu)
+
+
+def _algum_conta(pids: Iterable[int], raiz: str, eu: int) -> bool:
     return any(
         conta_como_jogo(
             _texto(os.path.join(raiz, str(pid), "comm")),
             _texto(os.path.join(raiz, str(pid), "cmdline")),
             pid=pid, meu_pid=eu, raiz_proc=raiz,
         )
-        for pid in candidatos
+        for pid in pids
     )
 
 
@@ -531,6 +631,17 @@ def _declaradas() -> tuple[str, ...]:
         return o_que_se_declarou().assinaturas
     except Exception:
         return ()
+
+
+def _programas_declarados() -> frozenset[str]:
+    if not __package__:
+        return frozenset()
+    try:
+        from hefesto_dualsense4unix.integrations.censo_dos_lancadores import o_que_se_declarou
+
+        return o_que_se_declarou().janelas_do_programa
+    except Exception:
+        return frozenset()
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -32,6 +32,7 @@ except ImportError:  # pragma: no cover
         raizes_de_jogos,
     )
 
+from hefesto_dualsense4unix.integrations.camadas_vulkan import tirar_as_linhas_velhas_da_escolha
 from hefesto_dualsense4unix.utils.arquivo_de_terceiro import escrever as escrever_de_terceiro
 from hefesto_dualsense4unix.utils.arquivo_de_terceiro import ler as ler_de_terceiro
 
@@ -167,10 +168,18 @@ def devolver(home: Path | None = None) -> str:
         return NADA
     if antes and (recusa := _steam_gate()):
         return recusa
+    presos: dict[str, str | None] = {}
+    motivos = []
     for nome, valor in antes.items():
-        texto = ler_de_terceiro(nome).texto
-        if texto is not None and _valor(texto) == "1":
-            escrever_de_terceiro(nome, _com_o_valor(texto, valor), familia=FAMILIA)
+        lido = ler_de_terceiro(nome)
+        if lido.ilegivel:
+            presos[nome] = valor
+            motivos.append(lido.motivo)
+        elif lido.texto is not None and _valor(lido.texto) == "1":
+            escrever_de_terceiro(nome, _com_o_valor(lido.texto, valor), familia=FAMILIA)
+    if presos:
+        estado_path(home).write_text(json.dumps(presos), encoding="utf-8")
+        raise OSError("; ".join(motivos))
     estado_path(home).unlink(missing_ok=True)
     return DEVOLVIDO
 
@@ -182,6 +191,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     gesto.add_argument("--devolver", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.devolver and tirar_as_linhas_velhas_da_escolha():
+            print("[shaders-da-steam] o gravador de shaders volta a chegar ao jogo")
         desfecho = aplicar() if args.aplicar else devolver()
     except OSError as exc:
         print(f"[shaders-da-steam] não consegui escrever: {exc}", file=sys.stderr)

@@ -13,7 +13,7 @@
 -- O 0.4 casa por glob (`*` e `?`), não por regex: o `[Dd]ual[Ss]ense` da regra
 -- SPA-JSON vira as quatro grafias abaixo.
 --
--- Portão: tests/unit/test_as_regras_do_som_valem_no_wireplumber_da_distro.py
+-- O portão que conferia esta regra no WirePlumber da distro saiu do repositório em 12/12/2026.
 
 local grafias = { "DualSense", "Dualsense", "dualSense", "dualsense" }
 
@@ -35,3 +35,13 @@ for _, g in ipairs(casar("node.name", "alsa_output.*", "*")) do
   table.insert(saida.matches, g)
 end
 table.insert(alsa_monitor.rules, saida)
+
+table.insert(alsa_monitor.rules, {
+  matches = {
+    { { "node.name", "matches", "alsa_output.usb-Sony_Interactive_Entertainment_DualSense*" } },
+  },
+  apply_properties = {
+    ["alsa.card"] = 1000,
+    ["device.vendor.id"] = "0x0000",
+  },
+})

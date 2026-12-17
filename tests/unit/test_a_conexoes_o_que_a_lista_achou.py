@@ -384,7 +384,8 @@ def test_a_lotacao_conta_as_pontes_e_nao_os_controles(
     cartao = a08.html_do_lugar(direita, cena)
     teto = a08.n_max_do_lugar(cena, direita["id"])
     assert cartao.count('<i class="cheia') == 0
-    assert cartao.count('<i class="livre"></i>') == teto
+    assert cartao.count('<i class="aguarda"') == quantos, "quem espera o jogo ocupa a vaga tracejada"
+    assert cartao.count('<i class="livre"></i>') == teto - quantos
     assert f'data-dica="0 de {teto} com som e vibração' in cartao
 
     com_som = _cena(a08, _estado(onde, pontes={c: "som" for c in onde}))
@@ -609,14 +610,37 @@ def test_com_um_adaptador_so_a_caixa_nasce_e_fica_aberta(
     _montar(a08, monkeypatch, adaptadores=2)
     cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
     assert not cena["fechados"]
-    assert abertas(cena) == [True, False], "no desenho A de 08/12/2026 só uma aba nasce aberta"
-    primeiro, segundo = (lug["id"] for lug in cena["lugares"])
-    a08.abrir_adaptador(None, {"alvo": primeiro}, None)
-    cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
-    assert abertas(cena) == [True, False], "a aba aberta fechou no próprio clique"
-    a08.abrir_adaptador(None, {"alvo": segundo}, None)
-    cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
-    assert abertas(cena) == [False, True], "abrir uma aba não fechou a outra"
+    assert sorted(abertas(cena)) == [False, True], "a sanfona nasce com um adaptador aberto"
+    ids = [lug["id"] for lug in cena["lugares"]]
+    fechado = ids[abertas(cena).index(False)]
+    outro = next(i for i in ids if i != fechado)
+    so = {i: [x == i for x in ids] for i in ids}
+    for clicado, esperado in ((fechado, so[fechado]), (outro, so[outro]),
+                              (outro, [False, False]), (fechado, so[fechado])):
+        a08.abrir_adaptador(None, {"alvo": clicado}, None)
+        cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
+        assert abertas(cena) == esperado, (clicado, "só o clicado fica aberto")
+        aberto = a08.o_lugar_aberto(cena)
+        assert cena["destino_do_conectar"] == (aberto or cena["destino_da_central"]), \
+            "o Conectar segue o adaptador aberto"
+
+
+@pytest.mark.parametrize("onde", [{}, {VERMELHO: 0}, {VERMELHO: 1}, {VERMELHO: 2},
+                                  {VERMELHO: 2, AZUL: 1}, {VERMELHO: 1, AZUL: 0, VERDE: 2}])
+@pytest.mark.parametrize("adaptadores", [2, 3])
+def test_a_sanfona_nasce_no_adaptador_que_tem_controle_ligado(
+    a08: Any, monkeypatch: pytest.MonkeyPatch, onde: dict[str, int], adaptadores: int
+) -> None:
+    onde = {c: i for c, i in onde.items() if i < adaptadores}
+    _montar(a08, monkeypatch, adaptadores=adaptadores)
+    cena = _cena(a08, _estado(onde))
+    com_controle = {_id(ADAPTADORES_DA_TELA[i]) for i in onde.values()}
+    ids = [str(lug["id"]) for lug in cena["lugares"]]
+    esperado = next((i for i in ids if i in com_controle), cena["destino_da_central"])
+    assert a08.o_lugar_aberto(cena) == esperado, (onde, ids)
+    assert a08.lugares_fechados(cena) == frozenset(ids) - {esperado}
+    assert cena["destino_do_conectar"] == cena["destino_da_central"], \
+        "o Conectar nasce no destino da central, não no adaptador que abriu"
 
 
 def test_a_ordem_que_o_usuario_arrasta_fica_gravada(
@@ -844,9 +868,13 @@ def test_a_lampada_aparece_sem_o_usuario_abrir_caixa_nenhuma(
 
     outro = _id(ADAPTADORES_DA_TELA[1])
     assert outro != destino
-    a08.abrir_adaptador(None, {"alvo": outro}, None)
+    if a08.o_lugar_aberto(cena) == outro:
+        a08.abrir_adaptador(None, {"alvo": outro}, None)
+    else:
+        a08.abrir_adaptador(None, {"alvo": outro}, None)
+        a08.abrir_adaptador(None, {"alvo": outro}, None)
     cena = _cena(a08, estado)
-    assert a08.o_lugar_aberto(cena) == outro and destino in cena["fechados"]
-    a08.abrir_adaptador(None, {"alvo": destino}, None)
-    cena = _cena(a08, estado)
-    assert a08.o_lugar_aberto(cena) == destino and outro in cena["fechados"]
+    assert a08.o_lugar_aberto(cena) == "" and outro in a08.lugares_fechados(cena)
+    cartao = a08.html_do_lugar(next(lug for lug in cena["lugares"] if lug["id"] == destino),
+                               cena)
+    assert 'class="lampada"' in cartao, "fechar outra caixa apagou a lâmpada"

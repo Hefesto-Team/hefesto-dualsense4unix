@@ -174,8 +174,12 @@ def emulacao_sem_modulo() -> str | None:
     return None if presente else LINHA_EMULACAO_SEM_MODULO
 
 
-LINHA_LE_A_ENTRADA = "o Hefesto lê o teclado e o pedal declarados em «Usar como botões de»"
-LINHA_SEM_ACIONADOR_DECLARADO = "nenhum teclado ou pedal declarado em «Usar como botões de»"
+LINHA_LE_A_ENTRADA = (
+    "o Hefesto lê o teclado e o pedal declarados em «Pedal e botões USB», na aba Conexões"
+)
+LINHA_SEM_ACIONADOR_DECLARADO = (
+    "nenhum teclado ou pedal declarado em «Pedal e botões USB», na aba Conexões"
+)
 LINHA_ACIONADOR_FORA = "o teclado ou o pedal declarado não está ligado nesta máquina"
 LINHA_ACIONADOR_RECUSADO = (
     "o sistema não deixa ler este aparelho, nem pelo serviço do Hefesto: confira as linhas do "

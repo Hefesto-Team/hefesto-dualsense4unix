@@ -1,0 +1,81 @@
+{
+  "mordidas": [
+    {
+      "o_que": "a recusa do serviço chega à tela com o motivo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "        raise RuntimeError(recusa)",
+      "para": "        pass",
+      "antigos": [
+        "tests/unit/test_a_06_a_recusa_diz_o_motivo_e_o_clique_anda.py"
+      ]
+    },
+    {
+      "o_que": "sem resposta do serviço a tela diz que ele não respondeu",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "\"o Hefesto não respondeu — a velocidade não mudou\") from erro",
+      "para": "\"a velocidade não mudou\") from erro",
+      "antigos": [
+        "tests/unit/test_a_06_a_recusa_diz_o_motivo_e_o_clique_anda.py"
+      ]
+    },
+    {
+      "o_que": "o pedido vai como gesto manual",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "    _mandar(p, origin=MANUAL, **{campo: alvo})",
+      "para": "    _mandar(p, **{campo: alvo})",
+      "antigos": [
+        "tests/unit/test_a_06_a_recusa_diz_o_motivo_e_o_clique_anda.py"
+      ]
+    },
+    {
+      "o_que": "o teclado recusado diz o motivo que o serviço devolveu",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "        if frase:",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_a_06_a_recusa_diz_o_motivo_e_o_clique_anda.py"
+      ]
+    },
+    {
+      "o_que": "o teclado recusado sem motivo não diz que o Hefesto está desligado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "    return \"o Hefesto recusou e não disse por quê\"",
+      "para": "    return \"o Hefesto pode estar desligado\"",
+      "antigos": [
+        "tests/unit/test_a_06_a_recusa_diz_o_motivo_e_o_clique_anda.py"
+      ]
+    },
+    {
+      "o_que": "a barra sem número pede o arraste e não manda nada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "    if not bruto:",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_a_06_a_recusa_diz_o_motivo_e_o_clique_anda.py"
+      ]
+    },
+    {
+      "o_que": "a barra manda o número dela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "        return round(float(bruto))",
+      "para": "        return round(float(bruto)) // 4 * 4",
+      "antigos": [
+        "tests/unit/test_a_06_a_recusa_diz_o_motivo_e_o_clique_anda.py"
+      ]
+    },
+    {
+      "o_que": "a velocidade se apara na faixa do produto",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "    alvo = max(minimo, min(maximo, _numero_da_barra(o, oque)))",
+      "para": "    alvo = _numero_da_barra(o, oque)",
+      "antigos": [
+        "tests/unit/test_a_06_a_recusa_diz_o_motivo_e_o_clique_anda.py"
+      ]
+    }
+  ],
+  "nao_mordem": [],
+  "teto_de_letras": {
+    "valor": 60000,
+    "porque": ""
+  }
+}

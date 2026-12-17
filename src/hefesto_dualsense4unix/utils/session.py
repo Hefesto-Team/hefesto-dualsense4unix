@@ -775,11 +775,12 @@ def load_na_steam() -> str:
 _PLUGINS_FLAG_FILE = "plugins.flag"
 
 
-def save_plugins_enabled(enabled: bool) -> bool:
-    with _gravando("plugins_flag_save_failed", enabled=enabled) as gravacao:
-        flag = config_dir(ensure=True) / _PLUGINS_FLAG_FILE
-        escrever_inteiro(flag, json.dumps({"enabled": bool(enabled)}) + "\n")
-    return gravacao.gravou
+def plugins_de_antes() -> int:
+    pasta = config_dir() / "plugins"
+    try:
+        return sum(1 for _arquivo in pasta.glob("*.py"))
+    except OSError:
+        return 0
 
 
 def load_plugins_enabled() -> bool:
@@ -1036,6 +1037,7 @@ __all__ = [
     "o_jogo_em_cena_no_disco",
     "o_nome_que_o_boot_restaura",
     "o_nome_que_vale_sem_o_servico",
+    "plugins_de_antes",
     "read_active_marker",
     "reinicio_em_curso",
     "reinicio_subiu",
@@ -1051,5 +1053,4 @@ __all__ = [
     "save_metrics_enabled",
     "save_mouse_emulation",
     "save_paused_state",
-    "save_plugins_enabled",
 ]

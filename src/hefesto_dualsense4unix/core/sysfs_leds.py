@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import glob
 import os
 
@@ -12,6 +13,7 @@ LEDS_ROOT: str = os.environ.get("HEFESTO_DUALSENSE4UNIX_LEDS_ROOT", "/sys/class/
 _INDICATOR_SUFFIX = ":rgb:indicator"
 
 
+@functools.lru_cache(maxsize=512)
 def norm_mac(value: str | None) -> str | None:
     if not value:
         return None

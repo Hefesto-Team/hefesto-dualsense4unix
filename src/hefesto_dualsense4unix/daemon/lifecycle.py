@@ -417,7 +417,6 @@ class DaemonConfig:
     bt_mic_recusados: Callable[[], frozenset[str]] | None = None
     metrics_enabled: bool = False
     metrics_port: int = 9090
-    plugins_enabled: bool = False
 
 
 APLICADO = "aplicado"
@@ -658,7 +657,6 @@ class Daemon:
     _rumble_policy_before_profile: tuple[RumblePolicy, float] | None = None
     _emu_lock: Any = field(default_factory=threading.RLock)
     _p1_que_nasceu: list[Any] = field(default_factory=list)
-    _plugins_subsystem: Any = None
     _metrics_subsystem: Any = None
     _mods_supervisor: Any = None
     _bt_mic_subsystem: Any = None
@@ -2018,12 +2016,11 @@ class Daemon:
         if e_janela_do_cliente_steam(wm_class):
             return True
         try:
-            from hefesto_dualsense4unix.integrations.jogos_locais import (
-                jogo_da_janela,
-                jogos_de_janela_prontos,
+            from hefesto_dualsense4unix.daemon.subsystems.identidade_do_jogo import (
+                e_janela_de_jogo,
             )
 
-            return jogo_da_janela(wm_class, jogos_de_janela_prontos()) is not None
+            return e_janela_de_jogo(self, wm_class)
         except Exception as exc:  # pragma: no cover
             logger.debug("catalogo_de_janelas_indisponivel", err=str(exc))
             return False
@@ -2783,25 +2780,6 @@ class Daemon:
         from hefesto_dualsense4unix.daemon.subsystems.autoswitch import start_autoswitch
 
         await start_autoswitch(self)
-
-
-    async def _start_plugins(self) -> None:
-        from hefesto_dualsense4unix.daemon.context import DaemonContext
-        from hefesto_dualsense4unix.daemon.subsystems.plugins import PluginsSubsystem
-
-        ps = PluginsSubsystem()
-        if not ps.is_enabled(self.config):
-            return
-
-        ctx = DaemonContext(
-            controller=self.controller,
-            bus=self.bus,
-            store=self.store,
-            config=self.config,
-            executor=self._executor,
-        )
-        await ps.start(ctx)
-        self._plugins_subsystem = ps
 
 
     async def _start_mods(self) -> None:
@@ -3728,6 +3706,7 @@ class Daemon:
                 if self._mouse_device is not None and emu_active:
                     with passos.isolado("mouse"):
                         self._dispatch_mouse_emulation(state, emu_buttons)
+                        _dizer_as_demoras(_o_primario_da_demora(self).__eq__)
                 else:
                     from hefesto_dualsense4unix.daemon.subsystems.mouse import (
                         discard_touchpad_motion,
@@ -3773,18 +3752,11 @@ class Daemon:
                     gatilhos_do_posto=(state.l2_raw, state.r2_raw),
                 )
 
-            if self._plugins_subsystem is not None:
-                with passos.isolado("plugins"):
-                    active_profile = self.store.active_profile
-                    self._plugins_subsystem.tick(state, active_profile)
-
             pressed_now = current_buttons - previous_buttons
             released_now = previous_buttons - current_buttons
             for name in sorted(pressed_now):
                 self.bus.publish(EventTopic.BUTTON_DOWN, {"button": name, "pressed": True})
                 self.store.bump("button.down.emitted")
-                if self._plugins_subsystem is not None:
-                    self._plugins_subsystem.dispatch_button_down(name)
             for name in sorted(released_now):
                 self.bus.publish(EventTopic.BUTTON_UP, {"button": name, "pressed": False})
                 self.store.bump("button.up.emitted")
@@ -4271,8 +4243,13 @@ def _gravar_o_modo_sob_a_trava(ativo: str | None, *, kind: str, **modo: Any) -> 
     return getattr(salvo, "name", None)
 
 
+VAGAS_DO_FUNDO = 6
+
+
 def _pool_de_fundo() -> PoolQueDizQuem:
-    return PoolQueDizQuem(max_workers=1, thread_name_prefix="hefesto-fundo", rotulo=POOL_DE_FUNDO)
+    return PoolQueDizQuem(
+        max_workers=VAGAS_DO_FUNDO, thread_name_prefix="hefesto-fundo", rotulo=POOL_DE_FUNDO
+    )
 
 
 class CuraDoEvdev:
@@ -4422,7 +4399,7 @@ class _MedidorDoTique:
 
 _PACOTES_DO_SERVICO: tuple[str, ...] = tuple(
     f"hefesto_dualsense4unix.{nome}"
-    for nome in ("core", "daemon", "integrations", "mods", "plugin_api", "profiles", "utils")
+    for nome in ("core", "daemon", "integrations", "mods", "profiles", "utils")
 )
 _MODULOS_AVULSOS_DO_SERVICO: tuple[str, ...] = (
     "hefesto_dualsense4unix.app.actions.atos_da_bandeja",
@@ -4607,8 +4584,26 @@ def _o_primario_agora(daemon: Any, estado: Any) -> tuple[Any, frozenset[str]]:
     return fresco, frozenset(snap.buttons_pressed)
 
 
+def _dizer_as_demoras(so: Callable[[str], bool] | None = None) -> None:
+    from hefesto_dualsense4unix.core.demora_do_aperto import DEMORAS
+    from hefesto_dualsense4unix.core.formas_do_endereco import mascarar_endereco
+
+    for linha in DEMORAS.entregue(so):
+        linha["controle"] = mascarar_endereco(linha["controle"]) or linha["controle"]
+        logger.info("aperto_ate_o_jogo_minuto", **linha)
+
+
+def _o_primario_da_demora(daemon: Any) -> str:
+    from hefesto_dualsense4unix.core.demora_do_aperto import chave_do_leitor
+
+    return chave_do_leitor(getattr(getattr(daemon, "controller", None), "_evdev", None))
+
+
 def _volta_do_aperto(daemon: Any) -> None:
     if time.monotonic() < getattr(daemon, "_input_ready_at", 0.0):
+        from hefesto_dualsense4unix.core.demora_do_aperto import DEMORAS
+
+        DEMORAS.descartar()
         return
     from hefesto_dualsense4unix.daemon.subsystems.coop import get_coop_manager
     from hefesto_dualsense4unix.daemon.subsystems.gamepad import dispatch_gamepad
@@ -4624,6 +4619,10 @@ def _volta_do_aperto(daemon: Any) -> None:
         ):
             estado, botoes = _o_primario_agora(daemon, estado)
             dispatch_gamepad(daemon, estado, botoes, manter=False)
+            _dizer_as_demoras()
+        else:
+            primario = _o_primario_da_demora(daemon)
+            _dizer_as_demoras(lambda c: c != primario)
 
 
 def _o_pad_do_jogo_volta_no_boot(daemon: Any, perfil_do_boot: str | None) -> bool:

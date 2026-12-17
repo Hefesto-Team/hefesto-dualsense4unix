@@ -65,6 +65,7 @@ _INPUT_ID_FMT = "=HHHH"
 SYS_CLASS_INPUT = "/sys/class/input"
 PROC_ROOT = "/proc"
 EVIOCREVOKE = 0x40044591
+HIDIOCREVOKE = 0x4004480D
 _MAQUINA = os.uname().machine
 _SYS_PIDFD_GETFD = None if _MAQUINA.startswith("mips") else (548 if _MAQUINA == "alpha" else 438)
 _SYS_KCMP = {
@@ -75,6 +76,7 @@ _SYS_KCMP = {
 _KCMP_FILE = 0
 SERVIDOS_PATH = "/run/hefesto-hidraw-broker/servidos"
 EXTERNOS_PATH = "/run/hefesto-hidraw-broker/externos"
+PASTA_DO_RENASCE_FECHADO = "/run/hefesto-hidraw-broker/renasce-fechado"
 ACIONADORES_PATH = "/var/lib/hefesto-dualsense4unix/acionadores/autorizados"
 REINICIO_SEM_ABRIR_PATH = "/run/hefesto-hidraw-broker/reinicio-sem-abrir"
 REINICIO_SEM_ABRIR_VALIDADE_S = 120.0
@@ -1316,6 +1318,10 @@ class FsAclOps:
         fcntl.ioctl(fd, EVIOCREVOKE, 0)
 
     @staticmethod
+    def _revogar_o_hidraw(fd: int) -> None:
+        fcntl.ioctl(fd, HIDIOCREVOKE, 0)
+
+    @staticmethod
     def _mesma_descricao(pid_a: int, fd_a: int, pid_b: int, fd_b: int) -> bool:
         return _syscall(_SYS_KCMP, pid_a, pid_b, _KCMP_FILE, fd_a, fd_b) == 0
 
@@ -1330,8 +1336,10 @@ class FsAclOps:
         return None if sem_resposta else False
 
     def _revogar_um(self, pid: int, fd: int, node: str, alvo: os.stat_result) -> str | None:
-        if _EVENT_BASE_RE.match(os.path.basename(node)) is None:
-            return "sem_revoke"
+        nome = os.path.basename(node)
+        e_hidraw = _HIDRAW_BASE_RE.match(nome) is not None
+        if not e_hidraw and _EVENT_BASE_RE.match(nome) is None:
+            return "pede_religar" if _ENTRADA_BASE_RE.match(nome) else "sem_revoke"
         try:
             tomado = self._tomar_o_fd(pid, fd)
         except OSError as exc:
@@ -1339,10 +1347,12 @@ class FsAclOps:
         try:
             if not _mesmo_no(os.fstat(tomado), alvo):
                 return None
-            self._revogar_o_fd(tomado)
+            (self._revogar_o_hidraw if e_hidraw else self._revogar_o_fd)(tomado)
         except OSError as exc:
             if exc.errno == errno.ENODEV:
                 return None
+            if e_hidraw and exc.errno in (errno.EINVAL, errno.ENOTTY):
+                return "pede_religar"
             return f"falhou_{errno.errorcode.get(exc.errno or 0, exc.errno)}"
         finally:
             os.close(tomado)
@@ -1386,22 +1396,6 @@ class FsAclOps:
         self, canon: str, base: str, poupado: Callable[[int, int], bool]
     ) -> list[tuple[str, int, str, str]]:
         return self._revogar_nos([(canon, f"{self._sys_class_input}/{base}")], poupado)
-
-    def ha_dono_de_direito(
-        self, canon: str, base: str, poupado: Callable[[int, int], bool]
-    ) -> bool:
-        nos = [(canon, f"{self._sys_class_hidraw}/{base}"), *self.entradas_do_no(base)]
-        alvos = self._fechados(nos)
-        if not alvos:
-            return False
-        eu = os.getpid()
-        for pid, _fd, _node, _st in self._seguradores(alvos):
-            proc = self.processo(pid)
-            if proc is None:
-                continue
-            if pid == eu or (proc.uid != 0 and poupado(pid, proc.inicio)):
-                return True
-        return False
 
 
 def reinicio_sem_abrir_pedido(
@@ -1734,6 +1728,25 @@ def ler_os_externos(path: str | None) -> dict[str, _ExternoEscondido]:
     return lidos
 
 
+def esvaziar_as_marcas_do_renasce(
+    pasta: str | None, log: Callable[..., None] = _log
+) -> None:
+    if pasta is None:
+        return
+    try:
+        nomes = os.listdir(pasta)
+    except FileNotFoundError:
+        return
+    except OSError as erro:
+        log("marcas_do_renasce_ilegiveis", erro=str(erro))
+        return
+    for nome in nomes:
+        try:
+            os.unlink(os.path.join(pasta, nome))
+        except OSError as erro:
+            log("marca_do_renasce_ficou", aparelho=nome, erro=str(erro))
+
+
 def gravar_os_externos(path: str | None, externos: dict[str, _ExternoEscondido]) -> None:
     if path is None:
         return
@@ -1899,6 +1912,7 @@ class BrokerState:
         validator_externo: Callable[[str], str | None] | None = None,
         externos_path: str | None = None,
         acionadores_path: str | None = None,
+        pasta_do_renasce_fechado: str | None = None,
     ) -> None:
         dev_root = _raiz(dev_root, "DEV_ROOT")
         sys_class_hidraw = _raiz(sys_class_hidraw, "SYS_CLASS_HIDRAW")
@@ -1966,10 +1980,15 @@ class BrokerState:
         self._retransmissores_novos: list[int] = []
         self._proximo_retransmissor = 1
         self._religados_em: dict[str, float] = {}
+        self._adiados_na_janela: set[str] = set()
         self._validator_externo = validator_externo
         self._externos_path = externos_path
         self.externos: dict[str, _ExternoEscondido] = ler_os_externos(externos_path)
         self.externos_by_conn: dict[int, set[str]] = {}
+        self._pasta_das_marcas = pasta_do_renasce_fechado
+        self._marcas: set[str] = set()
+        self._pai_do_podado: dict[str, str] = {}
+        self._esvaziar_as_marcas()
 
 
     def uid_autorizado(self, validade: float = VALIDADE_DA_SESSAO_S) -> int | None:
@@ -2214,9 +2233,7 @@ class BrokerState:
         except OSError as erro:
             self._log("servidos_nao_gravados", erro=str(erro))
 
-    def _revogar_o_que_escapou(
-        self, canon: str, *, entrada: str | None = None, religar: bool = False
-    ) -> None:
+    def _revogar_o_que_escapou(self, canon: str, *, entrada: str | None = None) -> None:
         if entrada is not None:
             base = canonical_input_base(entrada, dev_input_root=self._dev_input_root)
             op = getattr(self._ops, "revogar_quem_escapou_da_entrada", None)
@@ -2246,35 +2263,19 @@ class BrokerState:
             self._segurados[chave] = vistos
         else:
             self._segurados.pop(chave, None)
-        if religar and entrada is None and self._so_revogou(achados):
+        if entrada is None and self._so_revogou(achados):
             self._religar_o_revogado(chave, base)
 
     @staticmethod
     def _so_revogou(achados: list[tuple[str, int, str, str]]) -> bool:
         desfechos = {desfecho for _node, _pid, _comm, desfecho in achados}
-        return "revogado" in desfechos and desfechos == {"revogado"}
-
-    def _lease_no_aparelho(self, canon: str) -> bool:
-        if canon in self.hidden or canon in self.expostos:
-            return True
-        return any(
-            canon in held
-            for mapa in (self.by_conn, self.expostos_by_conn, self.entradas_by_conn)
-            for held in mapa.values()
-        )
+        return bool(desfechos) and desfechos <= {"revogado", "pede_religar"}
 
     def _religar_o_revogado(self, canon: str, base: str) -> list[str]:
         soltar = getattr(self._ops, "soltar_driver_hid", None)
         prender = getattr(self._ops, "prender_driver_hid", None)
         achar = getattr(self._ops, "aparelho_e_driver_hid", None)
-        de_direito = getattr(self._ops, "ha_dono_de_direito", None)
         if not (callable(soltar) and callable(prender) and callable(achar)):
-            return []
-        if self._lease_no_aparelho(canon):
-            self._log("religar_adiado", node=canon, motivo="lease")
-            return []
-        if callable(de_direito) and de_direito(canon, base, self._poupado):
-            self._log("religar_adiado", node=canon, motivo="cliente")
             return []
         try:
             achado = achar(base)
@@ -2287,14 +2288,107 @@ class BrokerState:
         agora = self._relogio_da_sessao()
         ultimo = self._religados_em.get(aparelho)
         if ultimo is not None and agora - ultimo < JANELA_DO_RELIGAR_REVOGADO_S:
-            self._log("religar_adiado", node=canon, motivo="janela")
+            if aparelho not in self._adiados_na_janela:
+                self._adiados_na_janela.add(aparelho)
+                self._log("religar_adiado", node=canon, motivo="janela")
             return []
+        self._adiados_na_janela.discard(aparelho)
+        self._religados_em[aparelho] = agora
+        self._acertar_as_marcas(mais=frozenset({aparelho}))
         if not self._soltar_e_prender(canon, aparelho, driver, soltar, prender):
             return []
-        self._religados_em[aparelho] = agora
         self._segurados.pop(canon, None)
         self._log("driver_hid_religado_apos_revogar", nodes=canon)
         return [canon]
+
+    def _esvaziar_as_marcas(self) -> None:
+        if self._pasta_das_marcas is not None:
+            with contextlib.suppress(OSError):
+                os.makedirs(self._pasta_das_marcas, mode=0o700, exist_ok=True)
+        esvaziar_as_marcas_do_renasce(self._pasta_das_marcas, self._log)
+
+    def _aparelhos_escondidos(self) -> set[str]:
+        escondidos = {
+            os.path.basename(entry.pai)
+            for canon, entry in self.hidden.items()
+            if entry.pai and self._exposicao_holders(canon) == 0
+        }
+        podados = set().union(*self.podados_by_conn.values())
+        for canon in set(self._pai_do_podado) - podados:
+            del self._pai_do_podado[canon]
+        dos_podados = {os.path.basename(self._pai_do_podado[c]) for c in self._pai_do_podado}
+        if dos_podados - escondidos:
+            escondidos |= dos_podados & self._aparelhos_presentes()
+        return escondidos
+
+    def _aparelhos_presentes(self) -> set[str]:
+        try:
+            nomes = os.listdir(self._sys_class_hidraw)
+        except OSError:
+            return set()
+        return {os.path.basename(pai) for base in nomes if (pai := self._pai_hid(base))}
+
+    def _acertar_as_marcas(self, *, mais: frozenset[str] = frozenset()) -> None:
+        pasta = self._pasta_das_marcas
+        if pasta is None:
+            return
+        queridas = {
+            aparelho
+            for aparelho in self._aparelhos_escondidos() | mais
+            if _ID_DO_APARELHO_HID_RE.match(aparelho)
+        }
+        novas = sorted(queridas - self._marcas)
+        if novas:
+            with contextlib.suppress(OSError):
+                os.makedirs(pasta, mode=0o700, exist_ok=True)
+        for aparelho in novas:
+            try:
+                fd = os.open(
+                    os.path.join(pasta, aparelho),
+                    os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC,
+                    0o600,
+                )
+            except OSError as erro:
+                self._log("marca_do_renasce_falhou", aparelho=aparelho, erro=str(erro))
+                continue
+            os.close(fd)
+            self._marcas.add(aparelho)
+        soltos: set[str] = set()
+        for aparelho in sorted(self._marcas - queridas):
+            try:
+                os.unlink(os.path.join(pasta, aparelho))
+            except FileNotFoundError:
+                pass
+            except OSError as erro:
+                self._log("marca_do_renasce_ficou", aparelho=aparelho, erro=str(erro))
+                continue
+            self._marcas.discard(aparelho)
+            soltos.add(aparelho)
+        if soltos and not self.no_nasce_fechado:
+            self._abrir_o_que_a_marca_fechou(soltos)
+
+    def _abrir_o_que_a_marca_fechou(self, aparelhos: set[str]) -> None:
+        uid = self.uid_para_agir()
+        if uid is None:
+            return
+        try:
+            nomes = sorted(os.listdir(self._sys_class_hidraw))
+        except OSError:
+            return
+        abrir = getattr(self._ops, "abrir_entradas", None)
+        for base in nomes:
+            canon = f"{self._dev_root}/{base}"
+            if canon in self.hidden or self._validate(canon) is None:
+                continue
+            pai = self._pai_hid(base)
+            if not pai or os.path.basename(pai) not in aparelhos:
+                continue
+            with contextlib.suppress(OSError):
+                if not self._ops.is_exposed_to(canon, uid):
+                    self._fs_restore(canon, base, uid)
+            if callable(abrir):
+                with contextlib.suppress(OSError):
+                    abrir(base, uid)
 
     def _soltar_e_prender(
         self,
@@ -2384,6 +2478,7 @@ class BrokerState:
                     if canon in held:
                         held.discard(canon)
                         self.podados_by_conn.setdefault(conn, set()).add(canon)
+                        self._pai_do_podado[canon] = de
             if exposto is not None and exposto.pai and exposto.pai != agora:
                 de = de or exposto.pai
                 del self.expostos[canon]
@@ -2401,6 +2496,14 @@ class BrokerState:
 
 
     def handle_line(
+        self, conn_id: int, peer_uid: int, line: bytes
+    ) -> tuple[dict[str, object], int | None]:
+        try:
+            return self._atender_a_linha(conn_id, peer_uid, line)
+        finally:
+            self._acertar_as_marcas()
+
+    def _atender_a_linha(
         self, conn_id: int, peer_uid: int, line: bytes
     ) -> tuple[dict[str, object], int | None]:
         self._pediram.add(conn_id)
@@ -3110,6 +3213,7 @@ class BrokerState:
         if failed:
             self._log("lease_restore_parcial", conn=conn_id, failed=",".join(failed))
         self._pid_da_conn.pop(conn_id, None)
+        self._acertar_as_marcas()
         return restored
 
     def _alguem_segura_um_no(self) -> bool:
@@ -3238,7 +3342,7 @@ class BrokerState:
                 os.unlink(self._marca_da_entrega)
         self._log("entrega_desfeita", nodes=",".join(fechados) or "-")
         for canon in fechados:
-            self._revogar_o_que_escapou(canon, religar=True)
+            self._revogar_o_que_escapou(canon)
         return fechados
 
     def restore_everything(self) -> list[str]:
@@ -3280,6 +3384,7 @@ class BrokerState:
         self.vencer_a_graca_dos_pads(todos=True)
         with contextlib.suppress(OSError):
             self._pad_ops.desmontar_todos()
+        self._acertar_as_marcas()
         return restored
 
 
@@ -3942,6 +4047,7 @@ def main(argv: list[str] | None = None) -> int:
             _log("reinicio_sem_abrir", belt="restore-all-and-exit")
             return 0
         if args.restore_all_and_exit:
+            esvaziar_as_marcas_do_renasce(PASTA_DO_RENASCE_FECHADO)
             externos = ler_os_externos(EXTERNOS_PATH)
             devolver_os_externos(externos, ops=FsAclOps())
             with contextlib.suppress(OSError):
@@ -3973,6 +4079,7 @@ def main(argv: list[str] | None = None) -> int:
         servidos_path=SERVIDOS_PATH,
         binario=os.path.abspath(__file__),
         externos_path=EXTERNOS_PATH,
+        pasta_do_renasce_fechado=PASTA_DO_RENASCE_FECHADO,
     )
     state.entregue = herdada
     broker = Broker(state, listen, graca_da_entrega_s=_graca_da_entrega_do_ambiente())

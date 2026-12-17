@@ -545,3 +545,59 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
         resultado = _rodar("validar", str(pasta))
         assert "não se lê" not in resultado.output
 
+
+
+def test_o_perfil_trocou_diz_o_perfil_que_saiu(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from hefesto_dualsense4unix.core.events import EventBus, EventTopic
+    from hefesto_dualsense4unix.daemon.subsystems import autoswitch as sub
+
+    for nome in ("_carimbo_do_perfil", "_estilo_do_perfil"):
+        monkeypatch.setattr(sub, nome, lambda _n: None)
+    monkeypatch.setattr(sub, "_jogo_da_regra", lambda: lambda _n: None)
+    bus = EventBus()
+    fila = bus.subscribe(EventTopic.PERFIL_TROCOU)
+    loja = SimpleNamespace(active_profile="Navegação")
+    anunciador = sub.AnunciadorDoJogo(bus, loja, SimpleNamespace(appid_em_cena=None))
+    monkeypatch.setattr(anunciador, "_ha_jogo", lambda: False)
+    monkeypatch.setattr(anunciador, "_controles", lambda *_a: ())
+    ditos = []
+    for nome in ("Navegação", "Corrida", "Corrida", "Terror"):
+        loja.active_profile = nome
+        anunciador.ver()
+        while not fila.empty():
+            ditos.append(fila.get_nowait())
+    assert [(d["perfil"], d["perfil_de_antes"]) for d in ditos] == [
+        ("Navegação", None), ("Corrida", "Navegação"), ("Terror", "Corrida")]
+
+
+def test_o_plugin_de_antes_saiu_do_servico_e_o_arquivo_de_quem_usa_fica(lar: Lugares) -> None:
+    from hefesto_dualsense4unix.cli.app import app as raiz
+    from hefesto_dualsense4unix.utils import session
+
+    pacote = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
+    assert not (pacote / "plugin_api").exists()
+    assert not (pacote / "daemon" / "subsystems" / "plugins.py").exists()
+    grupos = {grupo.name for grupo in raiz.registered_groups}
+    assert "plugin" not in grupos and "mod" in grupos
+    assert '"plugin.' not in (pacote / "daemon" / "ipc_server.py").read_text(encoding="utf-8")
+    pasta = session.config_dir(ensure=True) / "plugins"
+    pasta.mkdir()
+    (pasta / "meu.py").write_text("x = 1\n", encoding="utf-8")
+    assert session.plugins_de_antes() == 1
+    import structlog
+
+    from hefesto_dualsense4unix.daemon.main import montar_a_configuracao
+
+    def avisos() -> list[dict[str, Any]]:
+        with structlog.testing.capture_logs() as diario:
+            config = montar_a_configuracao()
+        assert not hasattr(config, "plugins_enabled")
+        return [linha for linha in diario if linha["event"] == "plugins_de_antes_nao_carregam"]
+
+    assert avisos() == []
+    (pasta.parent / "plugins.flag").write_text('{"enabled": true}\n', encoding="utf-8")
+    (aviso,) = avisos()
+    assert aviso["arquivos"] == 1 and aviso["log_level"] == "warning"
+    assert [arquivo.name for arquivo in pasta.iterdir()] == ["meu.py"]

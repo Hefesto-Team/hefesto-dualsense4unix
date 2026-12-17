@@ -58,6 +58,7 @@ from hefesto_dualsense4unix.profiles.schema import (
     leds_do_perfil_na_economia,
     leds_na_economia,
     normalizar_gamepad_flavor,
+    o_jogo_manda_na_luz,
     perfil_e_de_jogo,
     perfil_no_modo,
     vibracao_na_economia,
@@ -461,6 +462,9 @@ class ProfileManager:
             if callable(soltar):
                 soltar()
 
+        quem_manda_na_luz = getattr(self.controller, "set_quem_manda_na_luz", None)
+        if callable(quem_manda_na_luz):
+            quem_manda_na_luz(*o_jogo_manda_na_luz(profile))
         from hefesto_dualsense4unix.mods.porta import extensoes_vivas
         profile = _perfil_na_economia(perfil_no_modo(profile, extensoes_vivas()),
                                       economia_da_mesa(), controles_em_economia())
@@ -1616,6 +1620,7 @@ class _PedidosDoVolumeDoMic(PedidosEmFioProprio):
             definir_volume_da_captura,
             fonte_de_captura_do_controle,
             fonte_de_captura_do_uniq,
+            no_de_captura_listado,
             registrar_o_desfecho_do_volume,
         )
 
@@ -1627,6 +1632,11 @@ class _PedidosDoVolumeDoMic(PedidosEmFioProprio):
                 )
                 return
             if not definir_volume_da_captura(volume, fonte=fonte):
+                if not no_de_captura_listado(fonte):
+                    registrar_o_desfecho_do_volume(
+                        uniq, "sem_fonte", volume=volume, origem=origin, fonte=fonte
+                    )
+                    return
                 logger.warning("profile_mic_volume_nao_aplicado", volume=volume, origin=origin)
                 registrar_o_desfecho_do_volume(
                     uniq, "recusado", volume=volume, origem=origin, fonte=fonte

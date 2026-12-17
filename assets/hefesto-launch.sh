@@ -510,16 +510,13 @@ camadas_da_steam_fora() {
     cs_arquivo="$cs_base/hefesto-dualsense4unix/camadas_da_steam_fora.env"
     [ -f "$cs_arquivo" ] || return 0
     cs_sobreposicao=""
-    cs_gravador=""
     while IFS= read -r cs_linha || [ -n "$cs_linha" ]; do
         case "$cs_linha" in
             DISABLE_VK_LAYER_VALVE_steam_overlay_1=1) cs_sobreposicao="$cs_linha" ;;
-            DISABLE_VK_LAYER_VALVE_steam_fossilize_1=1) cs_gravador="$cs_linha" ;;
         esac
     done < "$cs_arquivo"
-    [ -n "$cs_sobreposicao" ] && [ -n "$cs_gravador" ] || return 0
-    cs_envs="$cs_sobreposicao
-$cs_gravador"
+    [ -n "$cs_sobreposicao" ] || return 0
+    cs_envs="$cs_sobreposicao"
     return 0
 }
 

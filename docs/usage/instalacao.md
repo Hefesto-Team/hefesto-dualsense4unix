@@ -127,7 +127,7 @@ instalação mostra o caminho completo do comando e diz isso.
 | `/usr/share/alsa/ucm2/USB-Audio/Hefesto/` e `/usr/share/alsa/ucm2/conf.d/USB-Audio/` | o verbo HiFi do DualSense, sem tocar o pacote `alsa-ucm-conf` (`--no-ucm` pula) |
 | `/etc/apt/preferences.d/`, `/etc/apt/keyrings/` e `/var/lib/hefesto-pipewire/` | só no Pop!_OS 24.04, e só com `dpkg`: o PipeWire e o WirePlumber corrigidos. O instalador constrói os pacotes em `~/.cache/hefesto-dualsense4unix/`, publica-os como uma fonte do apt própria (`/var/lib/hefesto-pipewire/`, assinada por `/etc/apt/keyrings/hefesto-pipewire.gpg`), fixa a prioridade em `/etc/apt/preferences.d/hefesto-pipewire`, troca os pacotes que a máquina já tem e **reinicia o som da sessão**: os controles perdem o som e o microfone por alguns segundos. Com a Steam aberta o passo recusa. `--no-udev` pula, e o `--dry-run` mostra cada passo. O BlueZ corrigido, quando você o instala, fica fixado do mesmo jeito em `/etc/apt/preferences.d/hefesto-bluez`, e o portal de captura do COSMIC (só com `--com-tela`) em `/etc/apt/preferences.d/hefesto-portal-cosmic` |
 | `/var/lib/hefesto-dualsense4unix/bt-bonds/` | cópias de segurança dos pareamentos Bluetooth. `--no-udev` pula |
-| cmdline do kernel | `usbcore.autosuspend=-1` (só em computador sem bateria) e `usbcore.quirks=054c:0ce6:gn`, pelo kernelstub ou pelo grub. Um valor que já existia é preservado (só o `054c:0df2:gn` que o Hefesto punha até 14/10/2026 sai), e o desinstalador tira só o que o Hefesto pôs |
+| cmdline do kernel | `usbcore.autosuspend=-1` (só em computador sem bateria), pelo kernelstub, pelo grub ou pelo `/etc/kernel/cmdline`. O `usbcore.quirks` que o Hefesto punha até 14/12/2026 sai da linha de partida e do sysfs (atrasava o cabo uns 10 s; o `-71` tem a cura do `snd_usb_audio`); um valor de outro dono é preservado, e o desinstalador tira só o que o Hefesto pôs |
 | módulos de kernel (DKMS) | `hefesto-hid-playstation`, `hefesto-hid-nintendo`, `hefesto-rtw88-usb` e `hefesto-usb-f-hid`. Eles não apagam os módulos de fábrica e valem a partir do próximo boot. O `hefesto-usb-f-hid` (a resposta dos controles virtuais ao jogo no Proton) troca na hora quando nenhum outro aparelho o usa. `--no-dkms` pula |
 | teclado na tela | `wvkbd` ou `onboard`, pelo gerenciador de pacotes. `--no-osk` pula |
 | a Steam | desliga o Steam Input, põe o Hefesto nas Opções de Inicialização dos jogos e fixa o Proton, sempre com cópia de segurança dos arquivos da Steam; as versões do Proton que o Hefesto extraiu e nenhum jogo usa saem de vez, sem cópia e só com a Steam e os jogos fechados (`--no-proton-pin` evita, e `--dry-run` lista as pastas que sairiam) |
@@ -275,9 +275,8 @@ as Opções de Inicialização da Steam. O Steam Input volta a como estava antes
 Hefesto, pela cópia que o primeiro instalador guardou ao lado de cada
 `localconfig.vdf` (sem cópia, fica como está; `--keep-steam-input` não o toca).
 
-Ficam, por padrão: a sua configuração, as cópias de pareamento do Bluetooth, o
-quirk de boot do USB (`--remove-usb-quirk` o tira) e o BlueZ corrigido
-(`--restore-bluez` devolve o da distribuição).
+Ficam, por padrão: a sua configuração, as cópias de pareamento do Bluetooth e o
+BlueZ corrigido (`--restore-bluez` devolve o da distribuição).
 
 Cada desinstalação guarda as cópias de pareamento numa pasta com a data,
 `/var/lib/hefesto-dualsense4unix/bt-bonds.pre-uninstall-<data>`, e diz como

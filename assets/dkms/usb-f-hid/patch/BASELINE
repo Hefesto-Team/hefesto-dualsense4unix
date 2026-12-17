@@ -51,8 +51,8 @@
 #      com a linha POR_KERNEL do kernel aqui;
 #   2. o patchado compila contra os headers dele, com o `parm: get_report_sized` no `.ko`;
 #   3. o build entra em KERNELS_VALIDADOS, e a pasta guarda o fonte patchado (o
-#      cache). A lista, o `raiz.txt` e as pastas dizem o mesmo, e uma régua cobra
-#      (tests/unit/test_o_usb_f_hid_fecha_a_resposta.py).
+#      cache). A lista, o `raiz.txt` e as pastas dizem o mesmo; a régua que
+#      cobrava isso saiu do repositório em 12/12/2026.
 KERNEL_BASE=v7.1.5
 KERNEL_TESTED=7.1.5-76070105-generic
 KERNEL_TESTED_2=7.2.6-76070206-generic

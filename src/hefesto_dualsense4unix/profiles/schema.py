@@ -26,6 +26,7 @@ from hefesto_dualsense4unix.core.jogadores_na_mesa import NUMEROS_DOS_JOGADORES,
 from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
 from hefesto_dualsense4unix.integrations import uinput_mouse as _mouse
 from hefesto_dualsense4unix.profiles.formas_de_haptica import ESCOLHAS as FORMAS_DE_HAPTICA
+from hefesto_dualsense4unix.profiles.formas_de_haptica import vibra_com_valido
 from hefesto_dualsense4unix.profiles.padroes_dos_motores import ESCOLHAS as PADROES_DOS_MOTORES
 from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -793,6 +794,13 @@ class ControllerRumbleOverride(BaseModel):
     def _efeito_imersao_legivel(cls, value: str | None) -> str | None:
         return value if isinstance(value, str) and value in ESCOLHAS_DE_IMERSAO else None
 
+    vibra_com: str | None = None
+
+    @field_validator("vibra_com")
+    @classmethod
+    def _vibra_com_legivel(cls, value: str | None) -> str | None:
+        return vibra_com_valido(value)
+
     @model_validator(mode="before")
     @classmethod
     def _a_secao_dos_meus_toques_saiu_e_se_ignora(cls, data: Any) -> Any:
@@ -808,7 +816,7 @@ class ControllerRumbleOverride(BaseModel):
         if isinstance(dados, dict):
             if "haptica" not in self.model_fields_set:
                 dados.pop("haptica", None)
-            for campo in ("efeito_haptico", "efeito_imersao"):
+            for campo in ("efeito_haptico", "efeito_imersao", "vibra_com"):
                 if getattr(self, campo) is None:
                     dados.pop(campo, None)
         return dados
@@ -1831,6 +1839,23 @@ def decidir_o_modo_da_luz(
     return MODO_AUTOMATICO if cores_automaticas and not tem_cor_propria else MODO_PERSONALIZADO
 
 
+def o_jogo_manda_na_luz(profile: Profile) -> tuple[bool, dict[str, bool]]:
+    leds = profile.leds
+    tem_cor_propria = any(
+        tuple(dono.lightbar) != (0, 0, 0)
+        for dono in (leds, *(d.leds for d in (profile.controllers or {}).values()))
+        if dono is not None
+    )
+    geral = decidir_o_modo_da_luz(
+        leds.modo, leds.auto_player_colors is not False, tem_cor_propria) == MODO_AUTOMATICO
+    por_controle = {
+        str(chave): dele.leds.modo == MODO_AUTOMATICO
+        for chave, dele in (profile.controllers or {}).items()
+        if dele.leds is not None and isinstance(dele.leds.modo, str)
+    }
+    return geral, por_controle
+
+
 def _leds_sem_a_cor(leds: LedsConfig | None) -> LedsConfig | None:
     if leds is None:
         return None
@@ -2031,7 +2056,7 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
     ),
     "Profile.controles_modo": Nascimento(
         E_CONTRATO,
-        "É a escolha do modo da aba Controles, não uma feature que nasce ligada. "
+        "É a escolha do modo da aba Jogar, não uma feature que nasce ligada. "
         "`None` = ninguém escolheu, e a aba segue o que o perfil já diz. "
         "Semear um modo de fábrica reescreveria o perfil de quem já escolheu.",
     ),
@@ -2208,6 +2233,12 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
         "`None` vale «Do estilo» num perfil com estilo e «—» num perfil sem "
         "(`formas_de_haptica.escolha_que_vale`). «—» e «Do estilo» guardados valem como escolhas.",
         dono="hefesto_dualsense4unix.daemon.subsystems.padroes_de_vibracao:padrao_que_vale",
+    ),
+    "ControllerRumbleOverride.vibra_com": Nascimento(
+        NASCE_NO_LEITOR,
+        "`None` vale «efeitos_e_musica», o som inteiro do jogo no corpo; «so_efeitos» passa o "
+        "som pelo separador antes do corpo, só naquele controle.",
+        dono="hefesto_dualsense4unix.daemon.subsystems.tato_vivo:vibra_com_do_perfil",
     ),
     "ControllerMicOverride.muted": Nascimento(
         E_CONTRATO,
@@ -2552,8 +2583,8 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
     "Profile.nome_do_jogo": Nascimento(
         E_CONTRATO,
         "`None` = o campo «Nome do jogo» mostra o que a regra de janela já diz. É o nome que a "
-        "aba Lançadores passou na criação; semear um nome no perfil antigo inventaria um jogo "
-        "que o usuário não escolheu.",
+        "aba Experimental ou a aba Perfis passou na criação; semear um nome no perfil antigo "
+        "inventaria um jogo que o usuário não escolheu.",
     ),
     "Profile.escolhas_de_fabrica": Nascimento(
         E_CONTRATO,
@@ -2717,6 +2748,7 @@ __all__ = [
     "leds_na_economia",
     "mesa_em_economia",
     "normalizar_gamepad_flavor",
+    "o_jogo_manda_na_luz",
     "perfil_declara_modo_de_jogo",
     "perfil_e_de_jogo",
     "perfil_e_regra_de_jogo",

@@ -20,6 +20,11 @@ BuildRequires:  python3-hatchling
 BuildRequires:  python3-pip
 BuildRequires:  python3-setuptools
 BuildRequires:  python3-poetry-core
+BuildRequires:  python3-pydantic >= 2.0
+BuildRequires:  python3-rich
+BuildRequires:  python3-platformdirs
+BuildRequires:  python3-filelock
+BuildRequires:  python3-numpy
 BuildRequires:  gcc
 BuildRequires:  systemd-devel
 BuildRequires:  gettext
@@ -79,7 +84,8 @@ Recommended optional packages:
 %build
 bash scripts/i18n_compile.sh
 
-%{__python3} -m build --wheel --no-isolation
+%{__python3} -m pip install --target=so-para-construir "structlog>=23.0"
+PYTHONPATH="$PWD/so-para-construir" %{__python3} -m build --wheel --no-isolation
 
 %install
 %{__python3} -m installer --destdir=%{buildroot} \
@@ -125,6 +131,14 @@ install -Dm644 -t %{buildroot}%{_udevrulesdir} \
     assets/83-hefesto-bond-snapshot.rules \
     assets/84-nintendo-pro-variant.rules \
     assets/85-hefesto-o-cabo-assume.rules
+install -Dm644 -t %{buildroot}%{_datadir}/%{app_id}/udev-rules/ \
+    %{buildroot}%{_udevrulesdir}/*.rules
+bash scripts/regra_do_pacote.sh assets/82-nintendo-pro-nosniff.rules \
+    %{buildroot}%{_udevrulesdir} %{_datadir}/%{app_id}/scripts
+bash scripts/regra_do_pacote.sh assets/83-hefesto-bond-snapshot.rules \
+    %{buildroot}%{_udevrulesdir} %{_datadir}/%{app_id}/scripts
+bash scripts/regra_do_pacote.sh assets/systemd/hefesto-bt-bonds-snapshot.service \
+    %{buildroot}%{_unitdir} %{_datadir}/%{app_id}/scripts
 install -Dm644 assets/modprobe/hefesto-dualsense-storm.conf \
     %{buildroot}/usr/lib/modprobe.d/hefesto-dualsense-storm.conf
 install -Dm644 assets/modprobe.d/hefesto-btusb-no-autosuspend.conf \
@@ -274,6 +288,11 @@ if [ $1 -eq 0 ]; then
     %{_datadir}/%{app_id}/scripts/disparo_do_udev.sh --preparar-a-remocao || :
 fi
 if [ $1 -eq 0 ]; then
+    if [ -f %{_datadir}/%{app_id}/scripts/bt_active_mode.sh ]; then
+        bash %{_datadir}/%{app_id}/scripts/bt_active_mode.sh --devolver-le >/dev/null 2>&1 || :
+    fi
+    rm -rf /var/lib/hefesto-dualsense4unix/le-desligado /var/lib/hefesto-dualsense4unix/trava-na-busca-le.tsv \
+        /var/lib/hefesto-dualsense4unix/trava-na-busca-le.tsv.novo
     rm -f /usr/local/lib/hefesto-dualsense4unix/bt_nosniff_now.sh \
           /usr/local/lib/hefesto-dualsense4unix/bt_bonds_snapshot.sh \
           /etc/systemd/system/hefesto-bt-bonds-snapshot.service
@@ -409,6 +428,7 @@ fi
 %{_udevrulesdir}/83-hefesto-bond-snapshot.rules
 %{_udevrulesdir}/84-nintendo-pro-variant.rules
 %{_udevrulesdir}/85-hefesto-o-cabo-assume.rules
+%{_datadir}/%{app_id}/udev-rules/
 /usr/lib/modprobe.d/hefesto-dualsense-storm.conf
 /usr/lib/modprobe.d/hefesto-btusb-no-autosuspend.conf
 /usr/lib/modprobe.d/hefesto-hid-nintendo.conf
@@ -428,6 +448,7 @@ fi
 %{_datadir}/polkit-1/actions/org.hefesto.dualsense4unix.acionador.policy
 %{_unitdir}/hefesto-hidraw-broker.service
 %{_unitdir}/hefesto-hidraw-broker.socket
+%{_unitdir}/hefesto-bt-bonds-snapshot.service
 %{_datadir}/%{app_id}/systemd/hefesto-hidraw-broker.service
 %{_datadir}/%{app_id}/systemd/hefesto-hidraw-broker.socket
 %{_datadir}/%{app_id}/scripts/bt_nosniff_now.sh

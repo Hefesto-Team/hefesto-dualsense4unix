@@ -89,8 +89,8 @@ def test_dois_jogos_cada_um_pinta_o_proprio_controle(
     _abre_o_portao(ctl, daemon)
 
     for n in pads:
-        assert _o_que_vale(ctl, n) == (player_led_pattern(_numero(n)), _cor_de(n)), (
-            f"o P{n} não recebeu o número e a cor do jogo que segura o pad dele"
+        assert _o_que_vale(ctl, n) == (player_led_pattern(n), _cor_de(n)), (
+            f"o P{n} não recebeu a cor do jogo que segura o pad dele com o número da tela"
         )
         assert _cor_de(n) in nos[n].rgb_calls
 
@@ -118,8 +118,8 @@ def test_a_rajada_nos_dois_pads_varre_uma_vez_e_no_fio_de_fundo(
     assert len(contador.fios) == 1, "a rajada de dez cores custou mais de uma varredura"
     assert contador.fios[0] is not threading.current_thread()
     _abre_o_portao(ctl, daemon)
-    assert _o_que_vale(ctl, 1) == (player_led_pattern(_numero(1)), (0, 200, 8))
-    assert _o_que_vale(ctl, 2) == (player_led_pattern(_numero(2)), (9, 20, 230))
+    assert _o_que_vale(ctl, 1) == (player_led_pattern(1), (0, 200, 8))
+    assert _o_que_vale(ctl, 2) == (player_led_pattern(2), (9, 20, 230))
 
 
 @pytest.mark.parametrize(("player", "via", "caminho"), UM_A_QUATRO)
@@ -146,12 +146,12 @@ def test_a_abertura_com_a_escrita_sem_autor_usa_a_resposta_do_tique(
         assert all(fio is not threading.current_thread() for fio in contador.fios), (
             "a abertura varreu o /proc em vez de usar a resposta do tique"
         )
-        assert _o_que_vale(ctl, player) == (player_led_pattern(_numero(player)), COR_DO_JOGO)
+        assert _o_que_vale(ctl, player) == (player_led_pattern(player), COR_DO_JOGO)
         assert COR_DO_JOGO in nos[player].rgb_calls
     finally:
         trava.set()
     _espera_os_autores(ctl)
-    assert _o_que_vale(ctl, player) == (player_led_pattern(_numero(player)), COR_DO_JOGO)
+    assert _o_que_vale(ctl, player) == (player_led_pattern(player), COR_DO_JOGO)
 
 
 def test_um_jogo_com_dois_pads_e_o_autor_dos_dois(tmp_path: Path) -> None:

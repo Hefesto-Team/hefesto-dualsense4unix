@@ -3,7 +3,8 @@
 Cópias byte a byte de arquivos que vêm de pacotes do sistema, tiradas da
 máquina de teste em 25/09/2026 (Pop!_OS 24.04, systemd/udev 255.4). Servem ao
 udev de bolso de
-`tests/unit/test_o_fisico_nasce_escondido_em_qualquer_maquina.py`, que ordena a
+`tests/unit/apoio_o_fisico_nasce_escondido_em_qualquer_maquina.py` (usado por
+`tests/unit/test_o_pad_nasce_no_mesmo_usb_do_som.py`), que ordena a
 cadeia pelo nome do arquivo, como o udev ordena, e roda o evento de um hidraw
 de DualSense pela cadeia.
 

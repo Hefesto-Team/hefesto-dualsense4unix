@@ -16,11 +16,16 @@ from hefesto_dualsense4unix.core import escritor_cru as _escritor_cru
 from hefesto_dualsense4unix.core.numeros_da_sony import VID_SONY_TEXTO
 from hefesto_dualsense4unix.core.trigger_effects import build_from_name
 from hefesto_dualsense4unix.core.trigger_effects import off as trigger_off
+from hefesto_dualsense4unix.daemon.ipc_da_calibragem import IpcDaCalibragemMixin
 from hefesto_dualsense4unix.daemon.ipc_rumble_policy import (
     apply_rumble_policy,
     uniq_do_alvo_de_output,
 )
 from hefesto_dualsense4unix.daemon.subsystems import navegacao_interna, recado_do_microfone
+from hefesto_dualsense4unix.daemon.subsystems.base import (
+    a_troca_da_tela_vale_na_hora,
+    slot_de_sessao,
+)
 from hefesto_dualsense4unix.integrations import sinal_da_barra as _sinal_da_barra
 from hefesto_dualsense4unix.integrations.no_do_vpad import (
     NO_DESCONHECIDO,
@@ -513,7 +518,7 @@ def _alcance_do_toque(daemon: Any) -> str:
     return "hidraw" if nativo or steam_input else "vpad"
 
 
-class IpcHandlersMixin:
+class IpcHandlersMixin(IpcDaCalibragemMixin):
     controller: IController
     store: StateStore
     profile_manager: Any
@@ -1332,12 +1337,6 @@ class IpcHandlersMixin:
             else None
         )
         coop = self._o_co_op_do_pedido_da_tela()
-        marca = coop.o_numero_pedido_pela_tela((alvo,)) if coop is not None else None
-
-        def _desfazer_a_marca() -> None:
-            if coop is not None and marca is not None:
-                coop.esquecer_o_pedido_da_tela(marca)
-
         try:
             changed = await asyncio.wait_for(
                 asyncio.to_thread(
@@ -1350,18 +1349,15 @@ class IpcHandlersMixin:
                 timeout=_IDENTITY_RENUMBER_LOCK_TIMEOUT_SEC,
             )
         except asyncio.TimeoutError:
-            _desfazer_a_marca()
             logger.warning(
                 "identity_number_set_lock_timeout",
                 timeout_sec=_IDENTITY_RENUMBER_LOCK_TIMEOUT_SEC,
             )
             return {"ok": False, "reason": "lock_timeout"}
         except _NumeroAlvoAusenteError:
-            _desfazer_a_marca()
             logger.info("identity_number_set_alvo_ausente", uniq=alvo)
             return {"ok": False, "reason": "controle_ausente"}
         except _NumeroForaDaMesaError as exc:
-            _desfazer_a_marca()
             logger.info(
                 "identity_number_set_numero_fora_da_mesa",
                 uniq=alvo,
@@ -1373,15 +1369,11 @@ class IpcHandlersMixin:
                 "reason": "numero_fora_da_mesa",
                 "max": exc.maximo,
             }
-        except BaseException:
-            _desfazer_a_marca()
-            raise
 
         if changed:
             if coop is not None:
                 coop.o_numero_pedido_pela_tela(tuple(changed))
-        else:
-            _desfazer_a_marca()
+            a_troca_da_tela_vale_na_hora(self.daemon, identity_registry, changed)
         self._despachar_repintura("identity.number.set")
 
         return {"ok": True, "number": numero, "changed": changed}
@@ -2249,11 +2241,14 @@ class IpcHandlersMixin:
             else None
         )
 
+        cartas = self._numeros_das_cartas(entries)
         for entry in entries:
             uniq = entry.get("uniq")
             uniq = uniq if isinstance(uniq, str) and uniq else None
 
-            entry["player_slot"] = self._player_slot_for(uniq)
+            entry["player_slot"] = (
+                cartas[uniq] if uniq in cartas else self._player_slot_for(uniq)
+            )
 
             entry.update(self._identidade_publicada(entry, uniq))
 
@@ -2700,16 +2695,30 @@ class IpcHandlersMixin:
         cache[cache_key] = (time.monotonic(), rgb, on)
         return rgb, on
 
+    def _numeros_das_cartas(self, entries: list[Any]) -> dict[str | None, int]:
+        uniqs = [
+            e["uniq"]
+            for e in entries
+            if isinstance(e, dict) and e.get("connected") and isinstance(e.get("uniq"), str)
+        ]
+        registry = getattr(self.daemon, "identity_registry", None) if self.daemon else None
+        prever = getattr(registry, "numeros_de_jogador", None)
+        if not uniqs or not callable(prever):
+            return {}
+        bruto: Any = None
+        with contextlib.suppress(Exception):
+            bruto = prever(uniqs)
+        if not isinstance(bruto, dict):
+            return {}
+        return {
+            u: n for u, n in bruto.items()
+            if isinstance(n, int) and not isinstance(n, bool) and n >= 1
+        }
+
     def _player_slot_for(self, uniq: str | None) -> int | None:
         if uniq is None or self.daemon is None:
             return None
-        registry = getattr(self.daemon, "identity_registry", None)
-        slot_for = getattr(registry, "slot_for", None) if registry is not None else None
-        if not callable(slot_for):
-            return None
-        raw: Any = None
-        with contextlib.suppress(Exception):
-            raw = slot_for(uniq, assign=False)
+        raw = slot_de_sessao(self.daemon, uniq)
         if isinstance(raw, int) and not isinstance(raw, bool):
             return raw
         return None
@@ -3089,6 +3098,7 @@ class IpcHandlersMixin:
     def _carimbar_o_numero(self, entries: Any) -> None:
         if not isinstance(entries, list):
             return
+        cartas = self._numeros_das_cartas(entries)
         for entrada in entries:
             if not isinstance(entrada, dict):
                 continue
@@ -3096,8 +3106,9 @@ class IpcHandlersMixin:
                 if not isinstance(entrada.get("player_slot"), int) or isinstance(
                     entrada.get("player_slot"), bool
                 ):
-                    entrada["player_slot"] = self._player_slot_for(
-                        entrada.get("uniq")
+                    uniq = entrada.get("uniq")
+                    entrada["player_slot"] = (
+                        cartas[uniq] if uniq in cartas else self._player_slot_for(uniq)
                     )
                 entrada["numero"] = _numero_de_exibicao(entrada)
 
@@ -3378,7 +3389,11 @@ class IpcHandlersMixin:
         from hefesto_dualsense4unix.profiles.formas_de_haptica import (
             ESCOLHAS as FORMAS_DE_HAPTICA,
         )
-        from hefesto_dualsense4unix.profiles.formas_de_haptica import escolha_que_vale
+        from hefesto_dualsense4unix.profiles.formas_de_haptica import (
+            VIBRA_COM,
+            VIBRA_COM_TUDO,
+            escolha_que_vale,
+        )
         from hefesto_dualsense4unix.profiles.manager import sob_a_trava_do_perfil
         from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
             chave_no_perfil,
@@ -3412,6 +3427,7 @@ class IpcHandlersMixin:
         for campo, vocabulario in (
             ("efeito_haptico", FORMAS_DE_HAPTICA),
             ("efeito_imersao", ESCOLHAS_DE_IMERSAO),
+            ("vibra_com", VIBRA_COM),
         ):
             if campo not in params:
                 continue
@@ -3424,8 +3440,8 @@ class IpcHandlersMixin:
         if not pedidos and not escolhas:
             raise ValueError(
                 "rumble.motores.set exige ao menos um de 'forte_pct', 'fraco_pct', "
-                "'haptica_pct', 'efeito_haptico' ou 'efeito_imersao' — campo omitido NÃO mexe "
-                "naquela barra"
+                "'haptica_pct', 'efeito_haptico', 'efeito_imersao' ou 'vibra_com' — campo omitido "
+                "NÃO mexe naquela barra"
             )
         uniq = params.get("uniq")
         if uniq is not None and not isinstance(uniq, str):
@@ -3477,7 +3493,10 @@ class IpcHandlersMixin:
                 else:
                     campos[campo] = valor
             for campo, escolha in escolhas.items():
-                campos[campo] = escolha
+                if campo == "vibra_com" and escolha == VIBRA_COM_TUDO:
+                    campos.pop(campo, None)
+                else:
+                    campos[campo] = escolha
             novo = ControllerRumbleOverride.model_validate(campos) if campos else None
             visto["novo"] = novo
             antes_campos = (
@@ -3504,6 +3523,7 @@ class IpcHandlersMixin:
                 ("efeito_imersao", ESCOLHAS_DE_IMERSAO),
             )
         }
+        efeitos["vibra_com"] = getattr(visto.get("novo"), "vibra_com", None) or VIBRA_COM_TUDO
         if not visto.get("gravado"):
             logger.info("rumble_motores_sem_mudanca", uniq=chave, perfil=nome, onde=onde)
             return {
@@ -3976,6 +3996,12 @@ class IpcHandlersMixin:
             raise ValueError("mic.led.set: 'aceso' como nível vai de 0 a 255")
         if uniq is not None and not isinstance(uniq, str):
             raise ValueError("mic.led.set: 'uniq' precisa ser string ou omitido")
+        if params.get("de_fora") is True:
+            from hefesto_dualsense4unix.daemon.subsystems.luz_do_mic import de_fora_pede_a_luz
+
+            if aceso is not None and not isinstance(aceso, bool):
+                raise ValueError("mic.led.set: de fora, 'aceso' é true, false ou null")
+            return {"status": de_fora_pede_a_luz(self.daemon, uniq, aceso), "aceso": aceso}
         setter = getattr(self.controller, "set_microphone_led", None)
         if not callable(setter):
             raise ValueError("backend sem suporte a LED de microfone")
@@ -4496,30 +4522,6 @@ class IpcHandlersMixin:
             return {"ok": True, "descartados": list(resultado.descartados)}
         return {"ok": True}
 
-    async def _handle_plugin_list(self, params: dict[str, Any]) -> list[dict[str, Any]]:
-        ps = getattr(self.daemon, "_plugins_subsystem", None) if self.daemon else None
-        if ps is None:
-            return []
-        result: list[dict[str, Any]] = ps.list_plugins()
-        return result
-
-    async def _handle_plugin_reload(self, params: dict[str, Any]) -> dict[str, Any]:
-        from hefesto_dualsense4unix.daemon.context import DaemonContext
-
-        ps = getattr(self.daemon, "_plugins_subsystem", None) if self.daemon else None
-        if ps is None:
-            raise ValueError("plugins não habilitados neste daemon")
-
-        ctx = DaemonContext(
-            controller=self.controller,
-            bus=getattr(self.daemon, "bus", None),  # type: ignore[arg-type]
-            store=self.store,
-            config=getattr(self.daemon, "config", None),
-            executor=getattr(self.daemon, "_executor", None),
-        )
-        total = await ps.reload(ctx)
-        return {"status": "ok", "total": total}
-
     async def _handle_mods_agora(self, params: dict[str, Any]) -> dict[str, Any]:
         from hefesto_dualsense4unix.mods.porta import estado_vazio_dos_acessorios
 
@@ -4594,6 +4596,15 @@ class IpcHandlersMixin:
     def _enriquecer_e_medir_o_ar(
         self, result: dict[str, Any], entries: list[dict[str, Any]], state: Any, *,
         entradas: bool = True, saude: bool = True,
+    ) -> None:
+        uma_mesa = getattr(type(self.controller), "uma_mesa_de_cores", None)
+        with uma_mesa(self.controller) if callable(uma_mesa) else contextlib.nullcontext():
+            self._enriquecer_e_medir_o_ar_com_uma_mesa(
+                result, entries, state, entradas=entradas, saude=saude)
+
+    def _enriquecer_e_medir_o_ar_com_uma_mesa(
+        self, result: dict[str, Any], entries: list[dict[str, Any]], state: Any, *,
+        entradas: bool, saude: bool,
     ) -> None:
         with contextlib.suppress(Exception):
             self._enrich_controllers_per_controller(entries, state, entradas=entradas)
@@ -4724,6 +4735,9 @@ class IpcHandlersMixin:
         no_ar_fn = getattr(
             getattr(self.daemon, "_alto_falante_subsystem", None), "haptica_no_ar", None
         ) if saude else None
+        porque_fn = getattr(
+            getattr(self.daemon, "_alto_falante_subsystem", None), "por_que_sem_ponte", None
+        )
         queda = getattr(getattr(getattr(self.daemon, "_tato_vivo", None), "queda", None),
                         "estados", None)
         pelo_motor = {chave(u): e for u, e in queda.items()} if queda else {}
@@ -4744,6 +4758,11 @@ class IpcHandlersMixin:
             entry["hz_voz"] = self._hz_ou_none(hz_voz)
             modo = pontes.get(chave(uniq)) if radio and uniq else None
             entry["ponte_do_radio"] = modo if modo in ("som", "haptica") else None
+            porque: Any = None
+            if radio and uniq and entry["ponte_do_radio"] is None and callable(porque_fn):
+                with contextlib.suppress(Exception):
+                    porque = porque_fn(uniq)
+            entry["ponte_porque"] = porque if isinstance(porque, str) and porque else None
             entry["sinal_dbm"] = (
                 (self._sinal_dos_enlaces or {}).get(chave(uniq)) if radio and uniq else None
             )
@@ -5328,216 +5347,6 @@ class IpcHandlersMixin:
             return None
         return dict(zip(("lx", "ly", "rx", "ry"), eixos, strict=True))
 
-    _ZERO_PARADO = "parado"
-    _ZERO_MEDINDO = "medindo"
-    _ZERO_PRONTO = "pronto"
-    _ZERO_MEXEU = "mexeu"
-    _INTERVALO_DO_ZERO_S = 0.02
-
-    def _estados_do_zero(self) -> dict[str, str]:
-        estados = getattr(self, "_estados_do_zero_por_chave", None)
-        if not isinstance(estados, dict):
-            estados = {}
-            self._estados_do_zero_por_chave = estados
-        return estados
-
-    async def _handle_motion_calibrate(self, params: dict[str, Any]) -> dict[str, Any]:
-        from hefesto_dualsense4unix.core import roteador_de_movimento as rot
-        from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
-
-        uniq = params.get("uniq")
-        if not isinstance(uniq, str) or not chave_de_sensor(uniq):
-            raise ValueError("motion.calibrate exige 'uniq': o zero é de um controle")
-        uniq = uniq.strip()
-        chave = chave_de_sensor(uniq)
-        estados = self._estados_do_zero()
-        resposta = {
-            "status": self._ZERO_MEDINDO, "uniq": uniq, "segundos": float(rot.SEGUNDOS_DO_ZERO),
-        }
-        if estados.get(chave) == self._ZERO_MEDINDO:
-            return resposta
-        estados[chave] = self._ZERO_MEDINDO
-        tarefa = asyncio.get_running_loop().create_task(self._medir_o_zero(uniq, chave))
-        em_voo = getattr(self, "_medidas_do_zero_em_voo", None)
-        if not isinstance(em_voo, set):
-            em_voo = set()
-            self._medidas_do_zero_em_voo = em_voo
-        em_voo.add(tarefa)
-        tarefa.add_done_callback(em_voo.discard)
-        return resposta
-
-    async def _medir_o_zero(self, uniq: str, chave: str) -> None:
-        from hefesto_dualsense4unix.core import roteador_de_movimento as rot
-        from hefesto_dualsense4unix.utils.session import gravar_os_zeros
-
-        estados = self._estados_do_zero()
-        try:
-            hub = self._garantir_sensor_hub()
-            laco = asyncio.get_running_loop()
-            fim = laco.time() + float(rot.SEGUNDOS_DO_ZERO)
-            amostras: list[tuple[Any, Any]] = []
-            while laco.time() < fim:
-                giro = hub.velocidade_do_movimento(uniq)
-                acel = hub.aceleracao_do_movimento(uniq)
-                if giro is not None and acel is not None:
-                    amostras.append((giro, acel))
-                await asyncio.sleep(self._INTERVALO_DO_ZERO_S)
-            zero = rot.medir_o_zero(amostras)
-            if zero is None:
-                lidas = len(amostras) >= rot.MINIMO_DE_AMOSTRAS_DO_ZERO
-                estados[chave] = self._ZERO_MEXEU if lidas else self._ZERO_PARADO
-                logger.info("zero_nao_guardado", uniq=uniq, amostras=len(amostras),
-                            quieto=round(rot.fracao_quieta(amostras), 2))
-                return
-            anterior = rot.zero_de(self.store, uniq)
-            rot.definir_o_zero(self.store, uniq, zero)
-            gravou = await asyncio.to_thread(gravar_os_zeros, rot.zeros_para_gravar(self.store))
-            if not gravou:
-                rot.definir_o_zero(self.store, uniq, anterior)
-                estados[chave] = self._ZERO_PARADO
-                logger.warning("zero_nao_gravado", uniq=uniq)
-                return
-            estados[chave] = self._ZERO_PRONTO
-            logger.info("zero_guardado", uniq=uniq, vies=[round(v, 3) for v in zero.giro])
-        except asyncio.CancelledError:
-            estados[chave] = self._ZERO_PARADO
-            raise
-        except Exception as exc:
-            estados[chave] = self._ZERO_PARADO
-            logger.warning("zero_falhou", uniq=uniq, err=str(exc))
-
-    def _merge_zero(self, entries: list[dict[str, Any]]) -> None:
-        from hefesto_dualsense4unix.core import roteador_de_movimento as rot
-        from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
-
-        estados = self._estados_do_zero()
-        for entry in entries:
-            uniq = entry.get("uniq")
-            if not isinstance(uniq, str) or not chave_de_sensor(uniq):
-                entry["zero"] = None
-                continue
-            guardado = rot.zero_de(self.store, uniq) is not None
-            estado = estados.get(chave_de_sensor(uniq))
-            if estado is None:
-                estado = self._ZERO_PRONTO if guardado else self._ZERO_PARADO
-            entry["zero"] = {"estado": estado, "guardado": guardado}
-
-    _SINAL_MEDINDO = "medindo"
-    _SINAL_NAO_MEDIDO = "nao_medido"
-
-    def _estados_do_sinal(self) -> dict[str, dict[str, str]]:
-        estados = getattr(self, "_estados_do_sinal_por_chave", None)
-        if not isinstance(estados, dict):
-            estados = {}
-            self._estados_do_sinal_por_chave = estados
-        return estados
-
-    def _esquecer_o_sinal(self, uniq: str) -> None:
-        from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
-
-        estados = self._estados_do_sinal()
-        chave = chave_de_sensor(uniq)
-        if estados.get(chave, {}).get("estado") != self._SINAL_MEDINDO:
-            estados.pop(chave, None)
-
-    async def _handle_motion_sinal(self, params: dict[str, Any]) -> dict[str, Any]:
-        from hefesto_dualsense4unix.core import roteador_de_movimento as rot
-        from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
-
-        uniq = params.get("uniq")
-        if not isinstance(uniq, str) or not chave_de_sensor(uniq):
-            raise ValueError("motion.sinal exige 'uniq': o sinal é de um controle")
-        uniq = uniq.strip()
-        chave = chave_de_sensor(uniq)
-        estados = self._estados_do_sinal()
-        resposta = {
-            "status": self._SINAL_MEDINDO, "uniq": uniq, "segundos": float(rot.SEGUNDOS_DO_SINAL),
-        }
-        if estados.get(chave, {}).get("estado") == self._SINAL_MEDINDO:
-            return resposta
-        estados[chave] = {"estado": self._SINAL_MEDINDO}
-        tarefa = asyncio.get_running_loop().create_task(self._medir_o_sinal(uniq, chave))
-        em_voo = getattr(self, "_medidas_do_sinal_em_voo", None)
-        if not isinstance(em_voo, set):
-            em_voo = set()
-            self._medidas_do_sinal_em_voo = em_voo
-        em_voo.add(tarefa)
-        tarefa.add_done_callback(em_voo.discard)
-        return resposta
-
-    async def _medir_o_sinal(self, uniq: str, chave: str) -> None:
-        from hefesto_dualsense4unix.core import roteador_de_movimento as rot
-
-        estados = self._estados_do_sinal()
-        try:
-            hub = self._garantir_sensor_hub()
-            laco = asyncio.get_running_loop()
-            fim = laco.time() + float(rot.SEGUNDOS_DO_SINAL)
-            amostras: list[tuple[Any, Any]] = []
-            while laco.time() < fim:
-                giro = rot.descontar_o_vies(self.store, uniq, hub.velocidade_do_movimento(uniq))
-                if giro is not None:
-                    amostras.append((giro, hub.aceleracao_do_movimento(uniq)))
-                await asyncio.sleep(self._INTERVALO_DO_ZERO_S)
-            arranjo = rot.parametros_da_peca(self.store, uniq)
-            estados[chave] = rot.conferir_o_sinal(amostras, arranjo, self._INTERVALO_DO_ZERO_S)
-            logger.info("sinal_conferido", uniq=uniq, **estados[chave])
-        except asyncio.CancelledError:
-            estados[chave] = {"estado": rot.SINAL_PARADO}
-            raise
-        except Exception as exc:
-            estados[chave] = {"estado": rot.SINAL_PARADO}
-            logger.warning("sinal_falhou", uniq=uniq, err=str(exc))
-
-    async def _handle_motion_rampa(self, params: dict[str, Any]) -> dict[str, Any]:
-        from hefesto_dualsense4unix.core import roteador_de_movimento as rot
-        from hefesto_dualsense4unix.core.virtual_motion import REGISTRO, chave_de_sensor
-
-        uniq = params.get("uniq")
-        pedido = params.get("pedido")
-        if not isinstance(uniq, str) or not chave_de_sensor(uniq):
-            raise ValueError("motion.rampa exige 'uniq': a rampa é de um controle")
-        if pedido not in ("comecar", "andou", "parar"):
-            raise ValueError("motion.rampa: 'pedido' é uma de comecar, andou, parar")
-        uniq = uniq.strip()
-        agora = time.monotonic()
-        if pedido == "parar":
-            rot.parar_a_rampa(self.store, uniq, agora)
-            return {"status": "parada", "uniq": uniq}
-        if pedido == "andou":
-            valor = rot.parar_a_rampa(self.store, uniq, agora)
-            if valor is None:
-                return {"status": "parada", "uniq": uniq}
-            piso = round(valor, 2)
-            corpo = await self._handle_mira_set({"uniq": uniq, "piso": piso})
-            return {"status": corpo.get("status"), "uniq": uniq, "piso": piso}
-        if self.daemon is not None and getattr(self.daemon, "is_native_mode", bool)():
-            return {"status": "nativo", "uniq": uniq}
-        if not REGISTRO.jogo_aberto():
-            return {"status": "sem_jogo", "uniq": uniq}
-        vale = rot.da_peca(self.store, uniq, rot.ativo(self.store))
-        if (vale is None or not rot.virtual_aceso(vale)
-                or self._o_que_falta_ao_movimento(uniq) is not None):
-            return {"status": "sem_mira", "uniq": uniq}
-        rot.comecar_a_rampa(self.store, uniq, agora)
-        return {"status": "subindo", "uniq": uniq, "segundos": float(rot.TEMPO_DA_RAMPA_S)}
-
-    def _merge_passos_da_calibrar(self, entries: list[dict[str, Any]]) -> None:
-        from hefesto_dualsense4unix.core import roteador_de_movimento as rot
-        from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
-
-        estados = self._estados_do_sinal()
-        agora = time.monotonic()
-        for entry in entries:
-            uniq = entry.get("uniq")
-            if not isinstance(uniq, str) or not chave_de_sensor(uniq):
-                entry["sinal"] = entry["rampa"] = None
-                continue
-            entry["sinal"] = estados.get(
-                chave_de_sensor(uniq), {"estado": self._SINAL_NAO_MEDIDO})
-            valor = rot.rampa_agora(self.store, uniq, agora)
-            entry["rampa"] = {"subindo": valor is not None, "valor": valor}
-
     async def _grava_a_acessibilidade(
         self, metodo: str, secao: str, params: dict[str, Any], *, por_peca: bool
     ) -> dict[str, Any]:
@@ -6045,13 +5854,12 @@ def _sem_os_campos_aposentados(overrides: Any) -> Any:
     return {k: v for k, v in overrides.items() if k not in CAMPOS_APOSENTADOS}
 
 
-CAMPOS_APOSENTADOS = frozenset({"auto_reconnect", "reconnect_backoff_sec"})
+CAMPOS_APOSENTADOS = frozenset({"auto_reconnect", "reconnect_backoff_sec", "plugins_enabled"})
 _APOSENTADOS_AVISADOS: set[str] = set()
 
 CAMPOS_DE_SUBIDA = frozenset({
     "poll_hz", "ipc_enabled", "udp_enabled", "udp_host", "udp_port", "dsu_enabled", "dsu_port",
-    "autoswitch_enabled", "metrics_enabled", "metrics_port", "plugins_enabled",
-    "mic_button_toggles_system",
+    "autoswitch_enabled", "metrics_enabled", "metrics_port", "mic_button_toggles_system",
 })
 
 

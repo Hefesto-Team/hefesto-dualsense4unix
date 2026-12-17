@@ -13,7 +13,6 @@ from hefesto_dualsense4unix.daemon.subsystems.base import Subsystem
 from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
 from hefesto_dualsense4unix.daemon.subsystems.conexoes import ConexoesSubsystem
 from hefesto_dualsense4unix.daemon.subsystems.metrics import MetricsSubsystem
-from hefesto_dualsense4unix.daemon.subsystems.plugins import PluginsSubsystem
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -149,15 +148,6 @@ async def _parar_central_do_radio(daemon: Any) -> None:
 async def _parar_conexoes(daemon: Any) -> None:
     if getattr(daemon, "_conexoes_subsystem", None) is not None:
         await _chamar_se_existe(daemon, "_stop_conexoes")
-
-
-async def _parar_plugins(daemon: Any) -> None:
-    plugins = getattr(daemon, "_plugins_subsystem", None)
-    if plugins is not None:
-        try:
-            await plugins.stop()
-        finally:
-            daemon._plugins_subsystem = None
 
 
 async def _parar_metrics(daemon: Any) -> None:
@@ -372,12 +362,6 @@ SUBSYSTEM_REGISTRY: tuple[Passo, ...] = (
     ),
     Passo("ouvido_do_usb", partida=lambda d: d._start_ouvido_do_usb()),
     Passo(
-        "plugins",
-        partida=lambda d: d._start_plugins(),
-        parada=_parar_plugins,
-        parar_em=60,
-    ),
-    Passo(
         "metrics",
         partida=lambda d: d._start_metrics(),
         parada=_parar_metrics,
@@ -442,7 +426,6 @@ __all__ = [
     "ConexoesSubsystem",
     "MetricsSubsystem",
     "Passo",
-    "PluginsSubsystem",
     "Subsystem",
     "a_ordem_de_parada",
     "parar",

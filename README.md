@@ -25,7 +25,7 @@ Um serviço para Linux que faz o DualSense, do PS5, funcionar por inteiro no PC.
 - O jogo pode enxergar um DualSense, um Xbox 360 ou um Nintendo Pro, ou falar direto com o controle físico.
 - Botão trocado por outro, inclusive em jogos que não deixam remapear; mira pelo giroscópio no analógico escolhido (a Mira virtual); o controle como mouse e teclado, com teclado na tela.
 - Perfis por jogo para Steam, Heroic (Epic · GOG) e Flatpak, que entram sozinhos quando o jogo abre; os outros lançadores chegam por [extensão](#extensões).
-- Compatibilidade parcial com mods do DualSenseX (os modos de gatilho prontos viram o efeito mais próximo, não o byte do original; [udp-schema.md](docs/protocol/udp-schema.md)), socket JSON-RPC local ([ipc-unix-socket.md](docs/protocol/ipc-unix-socket.md)) e plugins em Python ([exemplos](examples/)): o plugin roda dentro do serviço, enxerga só o primeiro controle e é desligado se atrasa; o que se instala de fora é extensão.
+- Compatibilidade parcial com mods do DualSenseX (os modos de gatilho prontos viram o efeito mais próximo, não o byte do original; [udp-schema.md](docs/protocol/udp-schema.md), com um [exemplo](examples/) de integração por UDP) e socket JSON-RPC local ([ipc-unix-socket.md](docs/protocol/ipc-unix-socket.md)); o que se instala de fora é [extensão](#extensões).
 
 Controles Nintendo Pro e 8BitDo também são reconhecidos, mas chegam ao jogo como o controle que já são.
 
@@ -100,6 +100,21 @@ Nenhuma é afiliada às donas das marcas. Emulador é para o jogo que você comp
 - Pelo Bluetooth, enquanto um programa escuta o microfone, ele divide o rádio com os comandos do controle, e os pareamentos podem sumir por um defeito do BlueZ ([bluetooth.md](docs/usage/bluetooth.md)). O 8BitDo funciona no modo DirectInput/PS4, não no Switch ([troubleshooting-8bitdo.md](docs/usage/troubleshooting-8bitdo.md)).
 
 Quando algo não funcionar, comece por `hefesto-dualsense4unix doctor` e por [troubleshooting.md](docs/usage/troubleshooting.md).
+
+## As dez regras
+
+O que vale para toda mudança, na ordem de importância; o que é cada uma, o porquê e como se confere estão em [REGRAS.md](docs/REGRAS.md).
+
+1. Cure na origem
+2. Decida para todo controle, toda conexão e todo modo
+3. Faça o aparelho obedecer à tela
+4. Ponha e tire do sistema só pelo instalador
+5. Ensine o sistema em vez de brigar com ele
+6. Sirva a qualquer pessoa em qualquer PC
+7. Mantenha uma fonte só
+8. Faça o teste morder
+9. Não pese o PC de quem usa
+10. Encolha sem perder função
 
 ## Contribuir
 

@@ -1,7 +1,12 @@
 #!/bin/bash
 if [[ "${EUID}" -eq 0 ]]; then
-    PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    _do_pacote=""
+    while IFS= read -r -d : _pasta; do
+        [[ "${_pasta}" == /* && -d "${_pasta}" && -O "${_pasta}" && ! -k "${_pasta}" ]] && _do_pacote+="${_pasta}:"
+    done <<<"${HEFESTO_PATH_DO_PACOTE:-}:"
+    PATH="${_do_pacote}/usr/sbin:/usr/bin:/sbin:/bin"
     export PATH
+    unset _do_pacote _pasta
 fi
 set -euo pipefail
 
@@ -348,7 +353,7 @@ _enterrar() {
         _erro "recusando a lápide: ${alvo} é link simbólico"
         return 0
     fi
-    install -d -m 700 "${alvo%/*}" 2>/dev/null || true
+    [[ -d "${alvo%/*}" ]] || install -d -m 700 "${alvo%/*}" 2>/dev/null || true
     printf '%s %s %s\n' "$(date +%s)" "${adaptador}" "${controle}" >>"${alvo}"
     chmod 600 "${alvo}" 2>/dev/null || true
 }
@@ -563,15 +568,15 @@ _linhas_do_kernel() {
 _timeouts_por_hci() {
     local desde="${1:-0}"
     _linhas_do_kernel \
-        | grep -iE '^[0-9]+(\.[0-9]+)? .*hci[0-9]+: command 0x[0-9a-f]{4} tx timeout' \
+        | grep -iE '^[0-9]+(\.[0-9]+)? .*hci[0-9]+: command( 0x[0-9a-f]+)? tx timeout' \
         | awk -v desde="${desde}" '
             {
                 quando = int($1)
                 if (quando <= desde) next
                 texto = tolower($0)
-                if (!match(texto, /hci[0-9]+: command 0x/)) next
+                if (!match(texto, /hci[0-9]+: command/)) next
                 hci = substr(texto, RSTART, RLENGTH)
-                sub(/: command 0x$/, "", hci)
+                sub(/: command$/, "", hci)
                 n[hci]++
                 if (!(hci in mais_novo) || quando > mais_novo[hci]) mais_novo[hci] = quando
             }

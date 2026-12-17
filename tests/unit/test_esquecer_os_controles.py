@@ -4,6 +4,7 @@ import dataclasses
 import fnmatch
 import json
 import os
+import re
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -187,6 +188,19 @@ def test_o_inventario_aponta_para_onde_os_donos_gravam(raizes: m.Raizes) -> None
     diario = next(lg for lg in m.INVENTARIO if lg.chave == "diario-do-radio")
     assert fnmatch.fnmatch(diario_do_radio.NOME_DO_DIARIO, Path(diario.caminho).name)
     assert fnmatch.fnmatch(diario_do_radio.NOME_DO_DIARIO + ".1", Path(diario.caminho).name)
+
+
+def test_o_que_os_roteiros_root_gravam_no_var_lib_tem_lugar_no_inventario() -> None:
+    do_varlib = [lg.caminho for lg in m.INVENTARIO if lg.raiz == "varlib"]
+    roteiros = [*sorted((RAIZ / "scripts").glob("*.sh")), RAIZ / "install.sh", RAIZ / "uninstall.sh"]
+    vistos = set()
+    for roteiro in roteiros:
+        texto = roteiro.read_text(encoding="utf-8")
+        vistos |= set(re.findall(r"/var/lib/hefesto-dualsense4unix/([A-Za-z0-9._-]+)", texto))
+    assert {"le-desligado", "trava-na-busca-le.tsv"} <= vistos
+    for nome in sorted(vistos):
+        assert any(fnmatch.fnmatch(nome, caminho) for caminho in do_varlib), (
+            f"/var/lib/hefesto-dualsense4unix/{nome} não está no inventário da memória dos controles")
 
 
 def test_as_raizes_seguem_a_regra_do_platformdirs(raizes: m.Raizes) -> None:
@@ -716,6 +730,8 @@ def desinstalar_de_mentira(r: m.Raizes, monkeypatch: pytest.MonkeyPatch) -> None
                 "etc/systemd/system/hefesto-hidraw-broker.service"):
         (r.sistema / rel).unlink()
     shutil.rmtree(r.sistema / "usr/local/lib/hefesto-dualsense4unix")
+    (r.sistema / "etc/kernelstub/configuration").write_text(
+        '{"user": {"kernel_options": []}}', encoding="utf-8")
     if r.varlib.is_dir():
         shutil.rmtree(r.varlib)
 
@@ -752,7 +768,6 @@ def test_a_casa_inteira_da_a_volta_completa(
     assert defeitos == [], defeitos
     de_proposito = {x.o_que for x in rastros if x.de_proposito}
     assert "o backup que o uninstall faz" in de_proposito
-    assert any("quirk usbcore" in o for o in de_proposito)
 
     instalar_de_mentira(r)
     (r.config / m.SLUG / "controllers.json").write_text('{"order": []}', encoding="utf-8")

@@ -328,17 +328,22 @@ def placas_servidas(
     if not lacos:
         return []
     nos = _lista_do_pactl("sinks", runner) or ()
-    nomes = {no.nome for no in nos}
-    alvos = {
-        f.alvo for f in lacos
-        if any(e_o_endpoint_que_o_jogo_acha(n, _a_marca_do_laco(f)) for n in nomes)
-    }
+
+    def casa(no: _Item) -> Path | None:
+        return pai_usb_device(no.propriedades.get(_PROP_SYSFS, ""), sysfs)
+
+    alvos: dict[str, set[Path | None]] = {}
+    for f in lacos:
+        marca = _a_marca_do_laco(f)
+        casas = {casa(no) for no in nos if e_o_endpoint_que_o_jogo_acha(no.nome, marca)}
+        if casas:
+            alvos.setdefault(f.alvo, set()).update(casas)
     achadas: list[tuple[int, int]] = []
     for no in nos:
         if str(no.indice) not in alvos:
             continue
-        aparelho = pai_usb_device(no.propriedades.get(_PROP_SYSFS, ""), sysfs)
-        if aparelho is None:
+        aparelho = casa(no)
+        if aparelho is None or aparelho in alvos[str(no.indice)]:
             continue
         bus, num = _ler(aparelho / "busnum"), _ler(aparelho / "devnum")
         if bus and num and bus.isdigit() and num.isdigit():

@@ -316,10 +316,7 @@ class TestFiacaoP1:
         sinks["session_end_sink"]()
 
         assert backend.triggers == [(MAC_1, "right", _BLOCO)]
-        assert backend.outputs == [
-            (MAC_1, (1, 2, 3), None),
-            (MAC_1, None, (True, False, False, False, False)),
-        ]
+        assert backend.outputs == [(MAC_1, (1, 2, 3), None)], "o número que o jogo escreve venceu o da tela"
         assert backend.ends == [MAC_1]
 
     def test_hotplug_muda_o_alvo_do_p1(self) -> None:
@@ -389,10 +386,7 @@ class TestFiacaoCoop:
         sinks["session_end_sink"]()
 
         assert backend.triggers == [(MAC_2, "left", _BLOCO_L)]
-        assert backend.outputs == [
-            (MAC_2, (4, 5, 6), None),
-            (MAC_2, None, (False, True, False, False, False)),
-        ]
+        assert backend.outputs == [(MAC_2, (4, 5, 6), None)], "o número que o jogo escreve venceu o da tela"
         assert backend.ends == [MAC_2]
 
     def test_identidade_sem_mac_descarta_sem_broadcast(self) -> None:

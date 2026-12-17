@@ -137,8 +137,6 @@ class IpcServer(IpcHandlersMixin):
             "identity.renumber": self._handle_identity_renumber,
             "identity.number.set": self._handle_identity_number_set,
             "machine.declare": self._handle_machine_declare,
-            "plugin.list": self._handle_plugin_list,
-            "plugin.reload": self._handle_plugin_reload,
             "mods.agora": self._handle_mods_agora,
             "mods.parar_tudo": self._handle_mods_parar_tudo,
             "mods.jogos": self._handle_mods_jogos,

@@ -29,6 +29,11 @@ from hefesto_dualsense4unix.integrations.uhid_gamepad import (
 )
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.profiles.schema import Profile
+from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import P1 as M1
+from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import P2 as M2
+from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import P3 as M3
+from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import P4 as M4
+from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import nascimentos  # noqa: F401
 
 JOGADORES = (1, 2, 3, 4)
 MACS = {n: f"AA:BB:CC:00:00:0{n}" for n in JOGADORES}
@@ -92,7 +97,7 @@ def registro(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     return id_mod.ControllerIdentityRegistry()
 
 
-def _perfil_do_diario(jogadores: tuple[int, ...] = (1,), *, modo_da_luz: str = "personalizado"
+def _perfil_do_diario(jogadores: tuple[int, ...] = (1,), *, modo_da_luz: str | None = "personalizado"
                       ) -> Profile:
     return Profile.model_validate({
         "name": "Jogo do diário",
@@ -192,19 +197,21 @@ def test_o_zero_com_o_hefesto_na_autoridade_nao_fica_retido(registro: Any) -> No
     assert _o_que_o_controle_mostra(mesa) == (CORES[1], player_led_pattern(1))
 
 
-def test_o_numero_que_o_jogo_escreve_vale_e_o_zero_depois_nao_o_apaga(registro: Any) -> None:
+def test_o_numero_que_o_jogo_escreve_nao_vence_o_da_tela_e_o_zero_depois_nao_o_apaga(
+    registro: Any,
+) -> None:
     mesa = _Mesa(registro)
     mesa.lancar(_perfil_do_diario())
     mesa.autoridade("game")
     marca = len(mesa.nos[1].numeros)
 
     mesa.o_jogo_acende(player_led_pattern(2))
-    assert mesa.resolvido().player_leds == player_led_pattern(2)
+    assert mesa.resolvido().player_leds == player_led_pattern(1), "o jogo venceu o número da tela"
     mesa.o_jogo_acende(NENHUMA)
     mesa.ctl.reassert_resolved_outputs()
 
-    assert mesa.resolvido().player_leds == player_led_pattern(2)
-    assert mesa.nos[1].numeros[-1] == player_led_pattern(2)
+    assert mesa.resolvido().player_leds == player_led_pattern(1)
+    assert mesa.nos[1].numeros[-1] == player_led_pattern(1)
     assert NENHUMA not in mesa.nos[1].numeros[marca:]
 
 
@@ -335,24 +342,22 @@ def test_o_controle_sai_e_volta_com_o_jogo_aberto_e_o_jogo_reabre(registro: Any)
     assert NENHUMA not in mesa.nos[2].numeros[marcas[2]:]
 
 
-def test_o_controle_de_fora_nao_apaga_com_o_zero_do_jogo(
+def test_o_controle_de_fora_nao_recebe_o_numero_do_jogo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    acesos: list[int] = []
-    monkeypatch.setattr(external_leds, "hidraw_do_uniq", lambda uniq: "/dev/hidraw99")
-    monkeypatch.setattr(external_leds, "luzes_do_externo", lambda hidraw, *a: ["luz"])
-    monkeypatch.setattr(external_leds, "retrato_das_luzes", lambda caminhos: {})
-    def acender(hidraw: str | None, numero: int, *_resto: Any) -> bool:
-        acesos.append(numero)
-        return True
-
-    monkeypatch.setattr(external_leds, "acender_o_numero_do_jogo", acender)
+    escritos: list[Any] = []
+    monkeypatch.setattr(external_leds, "hidraw_do_uniq", lambda _u: "/dev/hidraw99", raising=False)
+    monkeypatch.setattr(external_leds, "luzes_do_externo", lambda *_a: ["luz"], raising=False)
+    monkeypatch.setattr(external_leds, "retrato_das_luzes", lambda _c: {}, raising=False)
+    monkeypatch.setattr(external_leds, "resolve_external_leds", lambda *_a: ("nintendo", "x"))
+    monkeypatch.setattr(external_leds, "apply_player_number", lambda *a, **_k: escritos.append(a))
+    monkeypatch.setattr(external_leds, "_set_brightness", lambda *a, **_k: escritos.append(a))
     daemon = SimpleNamespace(controller=SimpleNamespace(), display_authority="game")
 
     gamepad.apply_game_player_leds(daemon, player_led_pattern(2), target_uniq=MACS[2])
     gamepad.apply_game_player_leds(daemon, NENHUMA, target_uniq=MACS[2])
 
-    assert acesos == [2]
+    assert escritos == [], "o número do jogo acendeu o controle de fora"
 
 
 def _a_autoridade_cruza_a_borda(mesa: _Mesa, para: str) -> None:
@@ -363,38 +368,281 @@ def _a_autoridade_cruza_a_borda(mesa: _Mesa, para: str) -> None:
     GameSignal().na_borda(mesa.daemon, anterior, para)
 
 
+AUTOMATICO = "automatico"
+COR_DO_JOGO = (0, 200, 0)
+
+
 @pytest.mark.parametrize("vias", [(("cabo", "radio")), (("radio", "cabo"))])
 def test_a_barra_preta_do_jogo_que_saiu_nao_vence_no_jogo_seguinte(
     registro: Any, vias: tuple[str, str]
 ) -> None:
     mesa = _Mesa(registro, (1, 2), {1: vias[0], 2: vias[1]})
-    mesa.lancar(_perfil_do_diario((1, 2)))
+    mesa.lancar(_perfil_do_diario((1, 2), modo_da_luz=AUTOMATICO))
     _a_autoridade_cruza_a_borda(mesa, "game")
+    da_tela = {n: mesa.resolvido(n).led for n in (1, 2)}
     for n in (1, 2):
-        mesa.ctl.set_game_output_for(MACS[n], led=(0, 64, 0))
+        mesa.ctl.set_game_output_for(MACS[n], led=COR_DO_JOGO)
         mesa.ctl.set_game_output_for(MACS[n], led=(0, 0, 0))
         mesa.o_jogo_acende(NENHUMA, n)
         assert mesa.resolvido(n).led == (0, 0, 0), n
 
     _a_autoridade_cruza_a_borda(mesa, "daemon")
     _a_autoridade_cruza_a_borda(mesa, "game")
-    mesa.lancar(_perfil_do_diario((1, 2)))
+    mesa.lancar(_perfil_do_diario((1, 2), modo_da_luz=AUTOMATICO))
 
     for n in (1, 2):
-        assert _o_que_o_controle_mostra(mesa, n) == (CORES[n], mesa.numero(n)), n
-        assert mesa.nos[n].cores[-1] == CORES[n], n
+        assert _o_que_o_controle_mostra(mesa, n) == (da_tela[n], mesa.numero(n)), n
+        assert mesa.nos[n].cores[-1] == da_tela[n], n
         assert UNIQS[n] not in mesa.ctl._game_output_by_uniq, n
         assert UNIQS[n] not in mesa.ctl._jogo_provou_a_luz, n
     mesa.ctl.set_game_output_for(MACS[1], led=(0, 0, 0))
-    assert mesa.resolvido(1).led == CORES[1]
+    assert mesa.resolvido(1).led == da_tela[1]
 
 
 def test_o_jogo_aberto_segue_mandando_na_barra_que_pintou(registro: Any) -> None:
     mesa = _Mesa(registro)
-    mesa.lancar(_perfil_do_diario())
+    mesa.lancar(_perfil_do_diario(modo_da_luz=AUTOMATICO))
     _a_autoridade_cruza_a_borda(mesa, "game")
-    mesa.ctl.set_game_output_for(MACS[1], led=(0, 0, 64))
-    mesa.lancar(_perfil_do_diario())
+    mesa.ctl.set_game_output_for(MACS[1], led=COR_DO_JOGO)
+    mesa.lancar(_perfil_do_diario(modo_da_luz=AUTOMATICO))
 
-    assert mesa.resolvido().led == (0, 0, 64)
+    assert mesa.resolvido().led == COR_DO_JOGO
     assert UNIQS[1] in mesa.ctl._jogo_provou_a_luz
+
+
+PALETA_DO_SDL = ((0, 0, 64), (64, 0, 0), (0, 64, 0), (32, 0, 32))
+
+
+def _o_jogo_pinta(pad: UhidDualSense, caminho: str, cor: tuple[int, int, int]) -> None:
+    pad.time_fn.t += 1.0  # type: ignore[attr-defined]
+    _o_jogo_escreve(pad, caminho, _report_do_jogo(NENHUMA, cor))
+    pad._flush_replicas()
+
+
+@pytest.mark.parametrize("modo_da_luz", [AUTOMATICO, "personalizado"])
+@pytest.mark.parametrize("caminho", ["uhid", "gadget"])
+def test_a_cor_automatica_do_sdl_e_o_preto_depois_nao_apagam_a_barra(
+    registro: Any, caminho: str, modo_da_luz: str
+) -> None:
+    mesa = _Mesa(registro, JOGADORES, VIA_DA_MESA_MISTURADA)
+    mesa.lancar(_perfil_do_diario(JOGADORES, modo_da_luz=modo_da_luz))
+    mesa.autoridade("game")
+    da_tela = {n: mesa.resolvido(n).led for n in JOGADORES}
+    pads = {n: _pad_em_sessao(mesa, n, "dualsense", caminho) for n in JOGADORES}
+
+    import structlog
+
+    with structlog.testing.capture_logs() as linhas:
+        for n, pad in pads.items():
+            _o_jogo_pinta(pad, caminho, PALETA_DO_SDL[n - 1])
+            _o_jogo_pinta(pad, caminho, (0, 0, 0))
+    mesa.ctl.reassert_resolved_outputs()
+
+    esperado = "cor_automatica_do_sdl" if modo_da_luz == AUTOMATICO else "a_tela_manda_na_luz"
+    chegou = {(x["uniq"], x["cor"]): x["veredito"] for x in linhas if x["event"] == "luz_de_fora"}
+    for n in JOGADORES:
+        assert chegou[(UNIQS[n], PALETA_DO_SDL[n - 1])] == esperado, n
+        assert (UNIQS[n], (0, 0, 0)) in chegou, n
+    for n in JOGADORES:
+        assert da_tela[n] not in (None, (0, 0, 0)), n
+        assert mesa.resolvido(n).led == da_tela[n], n
+        assert mesa.nos[n].cores[-1] == da_tela[n], n
+        assert UNIQS[n] not in mesa.ctl._jogo_provou_a_luz, n
+
+
+@pytest.mark.parametrize("vias", [(("cabo", "radio")), (("radio", "cabo"))])
+def test_so_o_modo_automatico_deixa_o_jogo_mudar_a_barra(
+    registro: Any, vias: tuple[str, str]
+) -> None:
+    mesa = _Mesa(registro, (1, 2), {1: vias[0], 2: vias[1]})
+    mesa.lancar(_perfil_do_diario((1, 2)))
+    mesa.autoridade("game")
+    pad = _pad_em_sessao(mesa, 2, "dualsense", "uhid")
+
+    mesa.ctl.set_game_output_for(MACS[1], led=COR_DO_JOGO)
+    _o_jogo_pinta(pad, "uhid", COR_DO_JOGO)
+    for n in (1, 2):
+        assert mesa.resolvido(n).led == CORES[n], n
+        assert mesa.nos[n].cores[-1] == CORES[n], n
+
+    mesa.lancar(_perfil_do_diario((1, 2), modo_da_luz=AUTOMATICO))
+    outra = (0, 0, 200)
+    mesa.ctl.set_game_output_for(MACS[1], led=outra)
+    _o_jogo_pinta(pad, "uhid", outra)
+    for n in (1, 2):
+        assert mesa.resolvido(n).led == outra, n
+    _o_jogo_pinta(pad, "uhid", (0, 0, 0))
+    assert mesa.resolvido(2).led == (0, 0, 0)
+
+    mesa.lancar(_perfil_do_diario((1, 2)))
+    for n in (1, 2):
+        assert mesa.resolvido(n).led == CORES[n], n
+        assert mesa.nos[n].cores[-1] == CORES[n], n
+
+
+def test_a_extensao_ligada_na_tela_pinta_e_o_jogo_nao_cobre(
+    registro: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.mods import porta
+
+    monkeypatch.setattr(porta, "extensoes_vivas", lambda: frozenset({"imersao"}))
+    mesa = _Mesa(registro)
+    mesa.autoridade("game")
+    mesa.lancar(_perfil_do_diario(modo_da_luz=EXTENSAO))
+
+    for cor in (PALETA_DO_SDL[0], COR_DO_JOGO, (0, 0, 0)):
+        mesa.ctl.set_game_output_for(MACS[1], led=cor)
+    assert getattr(mesa.ctl._game_output_by_uniq.get(UNIQS[1]), "led", None) is None
+    mesa.ctl.apply_extension_output_for(MACS[1], OutputSpec(led=(10, 20, 30)))
+    mesa.ctl.set_game_output_for(MACS[1], led=COR_DO_JOGO)
+    assert _o_que_o_controle_mostra(mesa) == ((10, 20, 30), player_led_pattern(1))
+
+
+def test_a_luz_do_proprio_hefesto_pinta_em_todo_modo_e_nao_prova_o_jogo(
+    registro: Any,
+) -> None:
+    mesa = _Mesa(registro)
+    mesa.lancar(_perfil_do_diario())
+    mesa.autoridade("game")
+
+    mesa.ctl.set_game_output_for(MACS[1], led=(250, 250, 250), de_fora=False)
+
+    assert mesa.resolvido().led == (250, 250, 250)
+    assert UNIQS[1] not in mesa.ctl._jogo_provou_a_luz
+
+
+def test_toda_luz_de_fora_vai_ao_diario_com_teto(registro: Any) -> None:
+    import structlog
+
+    mesa = _Mesa(registro, (1, 2))
+    mesa.lancar(_perfil_do_diario((1, 2), modo_da_luz=AUTOMATICO))
+    mesa.autoridade("game")
+    with structlog.testing.capture_logs() as linhas:
+        mesa.ctl.set_game_output_for(MACS[1], led=PALETA_DO_SDL[0])
+        mesa.ctl.set_game_output_for(MACS[1], led=PALETA_DO_SDL[0])
+        mesa.ctl.set_game_output_for(MACS[2], led=COR_DO_JOGO)
+        mesa.ctl.set_game_output_for(MACS[2], led=(0, 0, 0))
+        for vez in range(20):
+            mesa.ctl.set_game_output_for(MACS[2], led=(vez, 100, 100))
+    luz = [(x["uniq"], x["cor"], x["veredito"]) for x in linhas if x["event"] == "luz_de_fora"]
+
+    assert luz[:2] == [(UNIQS[1], PALETA_DO_SDL[0], "cor_automatica_do_sdl"),
+                       (UNIQS[2], COR_DO_JOGO, "aceita")]
+    assert len([u for u, _c, _v in luz if u == UNIQS[2]]) == bp.TETO_DO_DIARIO_DA_LUZ
+
+
+def test_o_rgb_do_dsx_so_vale_no_modo_automatico(registro: Any) -> None:
+    mesa = _Mesa(registro, (1, 2))
+    mesa.lancar(_perfil_do_diario((1, 2)))
+    assert mesa.ctl.a_luz_de_fora_vale(MACS[1], COR_DO_JOGO) is False
+    assert mesa.ctl.a_luz_de_fora_vale(None, COR_DO_JOGO) is False
+    mesa.lancar(_perfil_do_diario((1, 2), modo_da_luz=AUTOMATICO))
+    assert mesa.ctl.a_luz_de_fora_vale(MACS[2], COR_DO_JOGO) is True
+
+
+def test_sem_modo_escrito_a_cor_de_um_controle_e_o_personalizado_que_a_tela_mostra(
+    registro: Any,
+) -> None:
+    from hefesto_dualsense4unix.interface.pacotes.a04_iluminacao import modo_da_luz_do_perfil
+
+    com_cor = _perfil_do_diario((1, 2), modo_da_luz=None)
+    sem_cor = _perfil_do_diario((), modo_da_luz=None)
+    assert modo_da_luz_do_perfil(com_cor.model_dump(mode="json")) == "personalizado"
+    assert modo_da_luz_do_perfil(sem_cor.model_dump(mode="json")) == AUTOMATICO
+
+    mesa = _Mesa(registro, (1, 2))
+    mesa.lancar(com_cor)
+    mesa.autoridade("game")
+    for n in (1, 2):
+        mesa.ctl.set_game_output_for(MACS[n], led=COR_DO_JOGO)
+        assert mesa.resolvido(n).led == CORES[n], n
+
+    mesa.lancar(sem_cor)
+    for n in (1, 2):
+        mesa.ctl.set_game_output_for(MACS[n], led=COR_DO_JOGO)
+        assert mesa.resolvido(n).led == COR_DO_JOGO, n
+
+
+def test_com_a_autoridade_desconhecida_nada_de_fora_pinta_e_o_jogo_que_abre_reaplica(
+    registro: Any,
+) -> None:
+    import threading
+
+    cor_de_fora = (0, 120, 200)
+    for reinicio in range(3):
+        mesa = _Mesa(registro, JOGADORES, VIA_DA_MESA_MISTURADA)
+        mesa.lancar(_perfil_do_diario(JOGADORES, modo_da_luz=AUTOMATICO))
+        mesa.autoridade("unknown")
+        da_tela = {n: mesa.resolvido(n).led for n in JOGADORES}
+        mesa.ctl._quem_segura_o_pad = lambda: {}
+        mesa.ctl._fio_dos_autores = threading.Thread()
+        for n in JOGADORES:
+            mesa.ctl.set_game_output_for(MACS[n], led=cor_de_fora)
+        mesa.ctl.reassert_resolved_outputs()
+        for n in JOGADORES:
+            assert da_tela[n] not in (None, cor_de_fora), (reinicio, n)
+            assert mesa.resolvido(n).led == da_tela[n], (reinicio, n)
+            assert mesa.nos[n].cores[-1] == da_tela[n], (reinicio, n)
+            assert UNIQS[n] not in mesa.ctl._jogo_provou_a_luz, (reinicio, n)
+
+    mesa.ctl._jogo_por_alvo = {UNIQS[n]: (500, "Jogo.exe") for n in JOGADORES}
+    _a_autoridade_cruza_a_borda(mesa, "game")
+    for n in JOGADORES:
+        assert mesa.resolvido(n).led == cor_de_fora, n
+
+
+@pytest.mark.parametrize("autoridade", ["game", "automatico", "daemon"])
+@pytest.mark.parametrize("escrito", [{M2: 1}, {M2: 3}, {M1: 2, M2: 1}, {M3: 4, M4: 3}])
+def test_o_numero_que_o_jogo_escreve_so_vai_ao_diario(
+    nascimentos: list[str], monkeypatch: pytest.MonkeyPatch,
+    autoridade: str, escrito: dict[str, int],
+) -> None:
+    import structlog
+
+    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+    from tests.unit.apoio_o_numero_do_jogo_vira_o_do_hefesto import (
+        _daemon as _daemon_do_coop,
+    )
+    from tests.unit.apoio_o_numero_do_jogo_vira_o_do_hefesto import (
+        _Registro as _RegistroDoCoop,
+    )
+
+    trocas: list[tuple[Any, ...]] = []
+
+    def _anotar(*args: Any, **_kw: Any) -> dict[str, int]:
+        trocas.append(args)
+        return {}
+
+    monkeypatch.setattr(IpcHandlersMixin, "_set_number_locked", staticmethod(_anotar))
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.daemon.connection.armar_gatilho_da_cor_por_evento",
+        lambda _d, _e: None,
+    )
+    reg = _RegistroDoCoop()
+    daemon = _daemon_do_coop(reg)
+    gerente = CoopManager(daemon)
+    daemon._coop_manager = gerente
+    gerente.sync()
+    daemon.display_authority = autoridade
+    antes = dict(reg.numeros)
+
+    with structlog.testing.capture_logs() as registros:
+        for _ in range(3):
+            for mac, numero in escrito.items():
+                gamepad.apply_game_player_leds(daemon, player_led_pattern(numero), target_uniq=mac)
+            gerente.sync(force=True)
+
+    assert trocas == [], f"o número do jogo trocou o da tela: {trocas}"
+    assert reg.numeros == antes
+    eventos = [r["event"] for r in registros]
+    assert "o_numero_que_o_jogo_escreveu" in eventos
+    assert "o_numero_do_jogo_adotado" not in eventos
+
+
+def test_so_o_pedido_da_tela_troca_o_numero_no_servico() -> None:
+    servico = pathlib.Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix" / "daemon"
+    quem_troca = sorted(
+        str(f.relative_to(servico)) for f in servico.rglob("*.py")
+        if "_set_number_locked" in f.read_text(encoding="utf-8")
+    )
+    assert quem_troca == ["ipc_handlers.py"], quem_troca

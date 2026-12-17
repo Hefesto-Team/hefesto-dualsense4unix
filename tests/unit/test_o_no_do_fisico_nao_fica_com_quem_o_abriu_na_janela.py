@@ -179,7 +179,7 @@ def test_quem_abriu_o_evento_na_janela_perde_o_no_e_o_diario_diz_quem_era(
     assert cena.linhas("no_do_fisico_revogado") == [
         {"node": ev, "pid": TECLADO, "comm": "cosmic-osk"}] * 2
     assert cena.linhas("no_do_fisico_segurado") == [
-        {"node": cena.mundo.js(1), "pid": TECLADO, "comm": "cosmic-osk", "motivo": "sem_revoke"}]
+        {"node": cena.mundo.js(1), "pid": TECLADO, "comm": "cosmic-osk", "motivo": "pede_religar"}]
 
 
 def test_os_quatro_controles_nos_dois_transportes_ficam_so_com_o_hefesto(
@@ -256,16 +256,16 @@ def test_a_volta_do_hefesto_tira_o_no_antes_do_pedido_que_a_anunciou(tmp_path: P
     assert cena.ops.revogados == [(TECLADO, 35)]
 
 
-def test_o_hidraw_que_alguem_segura_so_vai_ao_diario(tmp_path: Path) -> None:
+def test_o_hidraw_sem_o_ioctl_do_kernel_pede_religar(tmp_path: Path) -> None:
     cena = _Cena(tmp_path)
     m = cena.mundo
     m.fechar()
     m.processo(TECLADO, "steam")
     m.segura(TECLADO, 70, cena.nos[0])
     cena.estado._aplicar_entradas(cena.nos[0])
-    assert cena.ops.tomados == []
+    assert cena.ops.tomados == [(TECLADO, 70)]
     assert cena.linhas("no_do_fisico_segurado") == [
-        {"node": cena.nos[0], "pid": TECLADO, "comm": "steam", "motivo": "sem_revoke"}]
+        {"node": cena.nos[0], "pid": TECLADO, "comm": "steam", "motivo": "pede_religar"}]
 
 
 def test_o_proc_que_nao_se_le_vai_ao_diario(tmp_path: Path) -> None:

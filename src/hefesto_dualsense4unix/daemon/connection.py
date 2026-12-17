@@ -69,7 +69,7 @@ ACOMODAR_O_EVENTO_SEC: float = 0.05
 VOLTA_DEMORADA_SEC: float = 1.0
 
 
-_QUEM_PEDE_A_VOLTA = frozenset({"abertura", "troca"})
+_QUEM_PEDE_A_VOLTA = frozenset({"abertura", "troca", "queda"})
 
 
 class SinoDaVolta:
@@ -122,6 +122,10 @@ def _armar_o_sino(daemon: DaemonProtocol) -> Callable[[], None]:
     if callable(ouvir):
         ouvir(lambda: sino.tocar("abertura"))
         desfazer.append(lambda: ouvir(None))
+    ouvir_as_quedas = getattr(getattr(daemon, "controller", None), "ouvir_as_quedas", None)
+    if callable(ouvir_as_quedas):
+        ouvir_as_quedas(lambda: sino.tocar("queda"))
+        desfazer.append(lambda: ouvir_as_quedas(None))
 
     def _desfazer() -> None:
         for passo in reversed(desfazer):

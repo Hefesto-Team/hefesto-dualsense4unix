@@ -556,14 +556,20 @@ def versoes_do_proton(rede: bool) -> Versoes:
     if not rede:
         return Versoes(_curto_do_ge(vale), None)
     release = json.loads(pp._ler_da_rede(pp.GE_ULTIMA_API).decode("utf-8"))
+    marcadas: list[str] = []
+    if isinstance(release, dict) and pp.marcada_pelo_autor(release):
+        marcadas.extend(a[0] for a in [pp.a_ultima_do_ge(release)] if a)
+        release = pp._a_mais_nova_sem_marca(pp._ler_da_rede, marcadas)
     achada = pp.a_ultima_do_ge(release) if isinstance(release, dict) else None
-    if achada is None:
+    if achada is None or not isinstance(release, dict):
         return Versoes(_curto_do_ge(vale), None)
     nome = achada[0]
     registro = pp._ler_registro(pp.default_cache_dir())
     revisar = pp.reprovada_no_registro(registro) if registro.get("name") == nome else ""
+    marcada = vale in marcadas or vale in pp.marcadas_no_registro(registro)
     return Versoes(_curto_do_ge(vale), _curto_do_ge(nome),
-                   nova=qp.ordem_da_versao(nome) > qp.ordem_da_versao(vale), revisar=revisar,
+                   nova=qp.ordem_da_versao(nome) > qp.ordem_da_versao(vale)
+                   or (marcada and nome != vale), revisar=revisar,
                    publicada_em=publicada_em(release),
                    url=pagina_da_release(release, REPO_DO_GE))
 
@@ -582,8 +588,18 @@ def _baixar_o_proton(passo: Passo, dados: dict[str, Any]) -> None:
 
 def _instalar_o_proton(passo: Passo, _dados_: dict[str, Any]) -> None:
     pp = _proton()
-    feito = pp.instalar_a_ultima_do_cache(pp._load_conf(None), compat_dir=pp.default_compat_dir(),
-                                          cache_dir=pp.default_cache_dir())
+    conf, compat, cache = pp._load_conf(None), pp.default_compat_dir(), pp.default_cache_dir()
+    feito = pp.instalar_a_ultima_do_cache(conf, compat_dir=compat, cache_dir=cache)
+    if feito.estado != "instalada":
+        saida = pp.sair_da_marcada(conf, compat_dir=compat, cache_dir=cache)
+        barra = pp._steam_gate() if saida.estado == "marcada" else None
+        if barra:
+            raise _esperar_a_steam(barra)
+        if saida.estado != "em_dia":
+            detalhe = (pp.MARCADA_PELO_AUTOR if saida.detalhe.endswith(pp.NAO_VOLTOU_DO_CACHE)
+                       else saida.detalhe)
+            feito = pp.Atualizacao("instalada" if saida.estado == "voltou" else saida.estado,
+                                   saida.versao, detalhe)
     if feito.estado == "espera_a_steam":
         raise EsperaError(feito.detalhe or feito.estado, _steam_livre)
     if feito.estado not in ("instalada", "em_dia"):
@@ -671,7 +687,8 @@ def _anterior_do_proton() -> dict[str, Any] | None:
     velha = str(registro.get("anterior", ""))
     if not velha or not (pp.pinned_proton_installed(velha, compat)
                          or (registro.get("anterior_sha256")
-                             and (cache / f"{velha}.tar.gz").is_file())):
+                             and ((cache / f"{velha}.tar.gz").is_file()
+                                  or registro.get("anterior_url")))):
         return None
     vale = pp.pino_que_vale(pp._load_conf(None), compat)
     if vale == velha:
@@ -682,36 +699,9 @@ def _anterior_do_proton() -> dict[str, Any] | None:
 
 def _voltar_o_proton(_anterior: dict[str, Any]) -> None:
     pp = _proton()
-    compat, cache = pp.default_compat_dir(), pp.default_cache_dir()
-    registro = pp._ler_registro(cache)
-    velha, sha = str(registro.get("anterior", "")), str(registro.get("anterior_sha256", ""))
-    if not velha:
-        raise EtapaFalhouError("sem versão anterior")
-    barra = pp._steam_gate()
-    if barra:
-        raise EtapaFalhouError(pp._PORQUE_A_STEAM_BARRA.get(barra, barra))
-    with pp.trava_do_compat(compat):
-        conf = pp._load_conf(None)
-        nova = pp.pino_que_vale(conf, compat)
-        if nova == velha:
-            raise EtapaFalhouError("a anterior já é a de agora")
-        if pp._em_uso(compat / nova):
-            raise EtapaFalhouError(f"{nova} está em uso agora")
-        if not pp.pinned_proton_installed(velha, compat):
-            if not sha:
-                raise EtapaFalhouError(f"{velha} não está no cache")
-            pp.ensure_pinned_proton({"name": velha, "url": "", "sha256": sha}, compat_dir=compat,
-                                    cache_dir=cache, downloader=None)
-            if not pp.pinned_proton_installed(velha, compat):
-                raise EtapaFalhouError(f"{velha} não voltou do cache")
-        travado = pp.lock_proton_for_all_games(conf=conf, todos=True, pino=velha)
-        if travado.get("status") in ("erro", "recusado"):
-            motivo = str(travado.get("reason") or travado.get("status"))
-            raise EtapaFalhouError(pp._PORQUE_A_STEAM_BARRA.get(motivo, motivo))
-        pp.segurar(cache, nova)
-        pp._gravar_registro(cache, {**pp._ler_registro(cache), "anterior": ""})
-        shutil.rmtree(compat / nova, ignore_errors=True)
-        pp.apontar_os_lancadores_para_o_pino(conf=conf)
+    motivo = pp.voltar_a_anterior(pp.default_compat_dir(), pp.default_cache_dir())
+    if motivo:
+        raise EtapaFalhouError(motivo)
 
 
 def versoes_do_mangohud(rede: bool) -> Versoes:

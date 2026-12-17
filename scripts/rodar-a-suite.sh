@@ -7,7 +7,10 @@ FAIXAS="${FAIXAS:-4}"
 
 rodar_um() {
   local lote="$1" rc tmp="${1/lote-/t}"
-  mkdir -p "$tmp"
+  if [ "${#tmp}" -le 20 ]; then mkdir -p "$tmp"; else tmp=$(mktemp -d /tmp/l.XXXXXX) || return 2; fi
+  TMP_DO_LOTE=$tmp
+  trap 'rm -rf --one-file-system "$TMP_DO_LOTE"' EXIT
+  trap 'exit 143' TERM INT
   # shellcheck disable=SC2046
   TMPDIR="$tmp" timeout 600 "$PY" -m pytest -q -p no:cacheprovider $(cat "$lote") > "$lote.log" 2>&1
   rc=$?
@@ -22,7 +25,13 @@ rodar_um() {
 }
 if [ "${1:-}" = --lote ]; then rodar_um "$2"; exit; fi
 case "${1:-}" in -*) echo "uso: scripts/rodar-a-suite.sh [arquivo de teste...]" >&2; exit 2 ;; esac
-PASTA="$(mktemp -d /tmp/suite-XXXXXX)" || exit 2
+JOGO_ABERTO="${JOGO_ABERTO:-SteamLaunch AppId=|reaper SteamLaunch|/proton waitforexitandrun|wineserver}"
+if [ "$#" -eq 0 ] && [ -z "${LISTAR_O_WEBKIT:-}" ] && pgrep -f "$JOGO_ABERTO" > /dev/null 2>&1; then
+  echo "rodar-a-suite: há jogo aberto; a suíte inteira espera o jogo fechar (com arquivos de teste, roda)" >&2; exit 3
+fi
+RAIZ_DO_TMP="${RAIZ_DO_TMP:-/tmp}"
+find "$RAIZ_DO_TMP" -maxdepth 1 -name 'suite-*' -user "${USER:-$(id -un)}" -mmin +1440 -exec rm -rf --one-file-system {} + 2> /dev/null
+PASTA="$(mktemp -d "$RAIZ_DO_TMP/suite-XXXXXX")" || exit 2
 
 calar_os_portais() {
   local servicos="$PASTA/dados/dbus-1/services" nome
@@ -35,6 +44,7 @@ calar_os_portais() {
 
 if [ "$#" -gt 0 ]; then printf '%s\n' "$@"; else find tests -name 'test_*.py'; fi | sort > "$PASTA/todos"
 xargs -d '\n' grep -lE 'WebKit|hefesto_vivo|webview' < "$PASTA/todos" > "$PASTA/janela"
+[ -z "${LISTAR_O_WEBKIT:-}" ] || { cat "$PASTA/janela"; rm -rf --one-file-system "$PASTA"; exit 0; }
 grep -vxFf "$PASTA/janela" "$PASTA/todos" | split -l 25 -d -a 3 - "$PASTA/lote-"
 split -l 1 -d -a 3 "$PASTA/janela" "$PASTA/lote-j"
 calar_os_portais

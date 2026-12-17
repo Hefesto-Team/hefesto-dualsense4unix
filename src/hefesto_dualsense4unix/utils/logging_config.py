@@ -168,8 +168,9 @@ EVENTOS_AGREGADOS: dict[str, tuple[str, ...]] = {
     "udp_trigger_threshold": ("side",),
     "udp_reset_to_user_settings_parcial": (),
     "player_leds_suprimidos_noop": ("op",),
+    "trabalho_lento": ("trabalho", "pool"),
 }
-EVENTOS_COM_MEDIDA: frozenset[str] = frozenset({"ipc_lento", "laco_lento"})
+EVENTOS_COM_MEDIDA: frozenset[str] = frozenset({"ipc_lento", "laco_lento", "trabalho_lento"})
 TETO_DAS_MEDIDAS = 4096
 JANELA_DO_AGREGADO_S = 60.0
 JANELA_MAXIMA_DO_AGREGADO_S = 900.0

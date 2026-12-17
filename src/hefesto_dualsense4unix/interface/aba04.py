@@ -1,8 +1,9 @@
 import sys, pathlib, re; sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import html
 import onde
 import monta as monta_
 from itertools import cycle
-from monta import (monta, svg, CSS_GLIFO, CSS_LUZINHAS, MESA,
+from monta import (monta, svg, CSS_GLIFO, CSS_LUZINHAS, CSS_DAS_TIRAS_DE_LUZ, MESA,
                    cor_da_zona, player_slot_color, tom_da_casa)
 from pacotes import a04_iluminacao as _pacote04
 from hefesto_dualsense4unix.interface import a_chegada as _a_chegada
@@ -211,14 +212,7 @@ CSS = """  .luz-grade{
   .brilhos button{height:24px;font-size:12px}
   .luz-grade .ctrl[data-conectado="nao"] .brilhos button{display:none}
   .luz-grade .ctrl[data-conectado="nao"] .cel-leds{align-items:stretch}
-  .aceso{border-radius:8px;background:var(--app-bg);
-         display:flex;align-items:center;justify-content:center;gap:16px;
-         flex:0 0 34px}
-  .tira-luz{flex:0 0 6px;width:6px;height:20px;border-radius:3px}
-  .tira-luz.esq{box-shadow:-3px 0 12px 1px currentColor}
-  .tira-luz.dir{box-shadow:3px 0 12px 1px currentColor}
-  .tira-luz.incerta{border:1px dashed var(--comment)}
-
+""" + CSS_DAS_TIRAS_DE_LUZ + """
 """ + CSS_LUZINHAS.lstrip("\n") + """  .cel-acoes{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:2px;justify-content:center;
              margin-top:0;min-width:0}
   .g4-efeito{flex:0 0 32px;width:100%;min-width:0;height:32px;padding:0 9px;border-radius:7px;
@@ -340,6 +334,7 @@ def coluna(c):
         </div>'''
 
 GESTO_DO_MODO = "modo-da-luz"
+GOVERNADO_NO_AUTOMATICO = ".luz-grade .ctrl > :not(.players)"
 
 MIOLO = f'''
 {CORES_DO_MAPA}
@@ -347,7 +342,7 @@ MIOLO = f'''
          data-hef-alvo="atributo" data-hef-atributo="data-modo-da-aba">
       <div class="quadro-topo">
         <span class="quadro-titulo" data-dica="A luz diz de quem é cada controle">Iluminação</span>
-        {monta_.modo_auto(GESTO_DO_MODO, governa=".luz-grade .ctrl", dica="O jogo pinta a barra; o estilo do perfil ajusta")}{monta_.vaga_da_extensao(GESTO_DO_MODO, ".luz-grade .ctrl")}
+        {monta_.modo_auto(GESTO_DO_MODO, governa=GOVERNADO_NO_AUTOMATICO, dica="O jogo pinta a barra; o estilo do perfil ajusta")}{monta_.vaga_da_extensao(GESTO_DO_MODO, GOVERNADO_NO_AUTOMATICO)}
       </div>
       <div class="quadro-corpo">
 
@@ -363,7 +358,7 @@ MIOLO = f'''
             </div>
             <div><div class="sec-rot">Brilho</div></div>
             <div>
-              <div class="sec-rot" data-dica="Dá o número do jogador a este controle, o das cinco luzinhas. Dar um número que já é de outro faz os dois trocarem. Com um jogo aberto, vale o número que o jogo acender">Jogador</div>
+              <div class="sec-rot" data-dica="Dá o número do jogador a este controle, o das cinco luzinhas. Dar um número que já é de outro faz os dois trocarem">Jogador</div>
             </div>
             <div><div class="sec-rot">LEDs</div></div>
             <div><div class="sec-rot">Efeito</div></div>
@@ -532,7 +527,7 @@ def _conferir(doc):
 
     topo = corpo.split('<div class="quadro-topo">', 1)[-1].split('<div class="quadro-corpo">', 1)[0]
     exigir(topo.count(f'data-gesto="{GESTO_DO_MODO}"') == 1 and 'class="modo-auto"' in topo
-           and 'data-governa=".luz-grade .ctrl"' in topo,
+           and f'data-governa="{html.escape(GOVERNADO_NO_AUTOMATICO, quote=True)}"' in topo,
            "o modo automático saiu da faixa do título, ou voltou o par de botões — ele é UM botão "
            "com `data-governa` na grade (base comum das abas, 13/10/2026)")
     exigir('class="luz-do-jogo"' not in corpo,

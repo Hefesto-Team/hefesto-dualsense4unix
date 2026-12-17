@@ -71,6 +71,7 @@ MOTIVO_PRAZO = "prazo"
 MOTIVO_FALHOU = "falhou"
 MOTIVO_PELO_PAREAMENTO_ANTIGO = "pelo_pareamento_antigo"
 MOTIVO_DESLIGADA = "desligada"
+MOTIVO_LARGADA = "largada"
 
 
 MOVEU_O_APARELHO = "moveu um aparelho"
@@ -99,6 +100,8 @@ PASSO_S = 0.5
 PRAZO_DO_PENDENTE_S = 60.0
 
 REPROVOCAR_S = 5.0
+
+ESPERA_DO_CONNECT_DO_GESTO_S = 4.0
 
 ESPERA_DO_SUMICO_S = 2.0
 
@@ -251,6 +254,17 @@ class Janela(Protocol):
 
 
 AbrirJanela = Callable[[str, int, bluez_dbus.LeitorDoBluez], Janela]
+
+
+@dataclass(frozen=True)
+class _BuscaAberta:
+    janela: Janela
+    motivo: str
+    restaurar: Callable[[], None]
+
+    def largar(self) -> None:
+        self.janela.fechar()
+        self.restaurar()
 
 
 def _hex12(endereco: str) -> str:
@@ -501,6 +515,7 @@ class CentralDoRadio:
         self._tranca = threading.Lock()
         self._movimentos: dict[str, Movimento] = {}
         self._destino_pedido: str | None = None
+        self._largar: str | None = None
         self._escolha: str | None = None
         self._vistos_na_janela: frozenset[str] = frozenset()
         self._busca: dict[str, Any] | None = None
@@ -791,6 +806,7 @@ class CentralDoRadio:
         with self._tranca:
             antes = self._aberturas
         self._vencer_os_prazos()
+        self._largar_a_tentativa(CONECTANDO, destino)
         with self._tranca:
             mover = any(m.em_curso and m.aparelho != CONECTANDO
                         for m in self._movimentos.values())
@@ -956,6 +972,7 @@ class CentralDoRadio:
             return Movimento(str(aparelho), destino or "", NAO_CHEGOU, PASSO_FIM,
                              MOTIVO_FORA_DO_RADIO)
         self._vencer_os_prazos()
+        self._largar_a_tentativa(alvo, destino)
         mudou = self._mudar_o_destino(alvo, destino)
         if mudou is not None:
             return mudou
@@ -973,6 +990,7 @@ class CentralDoRadio:
 
     def comecar_a_conectar(self, destino: str | None = None) -> Movimento:
         self._vencer_os_prazos()
+        self._largar_a_tentativa(CONECTANDO, destino)
         mudou = self._mudar_o_destino(CONECTANDO, destino)
         if mudou is not None:
             return mudou
@@ -998,6 +1016,39 @@ class CentralDoRadio:
                 except Exception:
                     logger.warning("central_prazo_levantou",
                                    aparelho=mascarar(movimento.aparelho), exc_info=True)
+
+    def _largar_a_tentativa(self, chave: str, destino: str | None) -> None:
+        novo = endereco_de(destino) if destino else None
+        with self._tranca:
+            atual = next((m for m in self._movimentos.values() if m.em_curso), None)
+            if atual is None or atual.passo not in (PASSO_PAREANDO, PASSO_CONFERINDO):
+                return
+            if novo in (None, atual.destino) and (
+                    chave == atual.aparelho or atual.motivo != MOTIVO_SEM_CONFIRMACAO):
+                return
+            self._largar = atual.aparelho
+        logger.info("central_larga_a_tentativa", aparelho=mascarar(atual.aparelho),
+                    de=mascarar(atual.destino), para=mascarar(novo or atual.destino))
+        fim = time.monotonic() + self._prazo_da_trava_s + 1.0
+        espera = threading.Event()
+        try:
+            while not self._parar.is_set() and time.monotonic() < fim:
+                agora = self._pela_chave(atual.aparelho)
+                if agora is None or not agora.em_curso:
+                    break
+                if agora.passo == PASSO_CONFERINDO and agora.motivo == MOTIVO_SEM_CONFIRMACAO:
+                    dono = self._dono()
+                    if self._chegou(agora, dono):
+                        self._vigiar_um(agora)
+                    else:
+                        self._fechar_sem_chegar(agora, MOTIVO_LARGADA, dono)
+                espera.wait(0.01)
+        finally:
+            with self._tranca:
+                self._largar = None
+                agora = self._movimentos.get(atual.aparelho)
+                if agora is not None and agora.motivo == MOTIVO_LARGADA:
+                    del self._movimentos[atual.aparelho]
 
     def _mudar_o_destino(self, chave: str, destino: str | None) -> Movimento | None:
         novo = endereco_de(destino) if destino else None
@@ -1136,6 +1187,7 @@ class CentralDoRadio:
             return Movimento(str(aparelho), destino or "", NAO_CHEGOU, PASSO_FIM,
                              MOTIVO_FORA_DO_RADIO)
         self._vencer_os_prazos()
+        self._largar_a_tentativa(alvo, destino)
         mudou = self._mudar_o_destino(alvo, destino)
         if mudou is not None:
             return mudou
@@ -1176,6 +1228,7 @@ class CentralDoRadio:
         from hefesto_dualsense4unix.integrations.diario_do_radio import TravaOcupadaError
 
         self._vencer_os_prazos()
+        self._largar_a_tentativa(CONECTANDO, destino)
         mudou = self._mudar_o_destino(CONECTANDO, destino)
         if mudou is not None:
             return mudou
@@ -1264,8 +1317,57 @@ class CentralDoRadio:
 
         movimento = self._guardar(movimento)
         self._tirar_o_velho_do_destino(dono, alvo, pedido, foto.do_aparelho.get(pedido))
+        adaptador = foto.adaptadores[pedido]
+        trocado = self._tomar_o_destino_pedido(movimento)
+        if trocado is not None:
+            ida = self._ir_para(trocado, dono, conectar=False)
+            if isinstance(ida, Movimento):
+                return ida
+            movimento, adaptador = ida
+        aberta = self._abrir_a_busca(movimento, dono, adaptador, self._segundos, conectar=False)
+        if aberta.motivo:
+            aberta.largar()
+            logger.warning("central_janela_nao_abriu", motivo=aberta.motivo[:200],
+                           origens_intactas=True)
+            return self._acabou(movimento, NAO_CHEGOU, MOTIVO_SEM_JANELA)
         movimento = self._desligar_e_esquecer_a_origem(movimento, dono, foto)
-        return self._parear_e_conferir(movimento, dono, foto.adaptadores[pedido])
+        return self._parear_e_conferir(movimento, dono, adaptador, aberta=aberta)
+
+    def _abrir_a_busca(
+        self,
+        movimento: Movimento,
+        dono: bluez_dbus.LeitorDoBluez,
+        adaptador: bluez_dbus.AdaptadorDoBluez,
+        segundos: int,
+        *,
+        conectar: bool,
+    ) -> _BuscaAberta:
+        restaurar = self._preparar_o_adaptador(dono, adaptador)
+        transporte = self._transporte_da_busca(movimento, dono, adaptador, conectar=conectar)
+        filtro = dono.filtrar_a_busca(adaptador.caminho, transporte, quem=QUEM)
+        if not filtro.feita:
+            logger.info("central_busca_sem_filtro", transporte=transporte,
+                        erro=(filtro.erro or "")[:120])
+        janela = self._abrir_janela(adaptador.endereco, segundos, dono)
+        return _BuscaAberta(janela, janela.abrir_a_janela(), restaurar)
+
+    @staticmethod
+    def _transporte_da_busca(
+        movimento: Movimento,
+        dono: bluez_dbus.LeitorDoBluez,
+        adaptador: bluez_dbus.AdaptadorDoBluez,
+        *,
+        conectar: bool,
+    ) -> str:
+        if not conectar and movimento.classe is not None:
+            return bluez_dbus.TRANSPORTE_CLASSICO
+        prefixo = adaptador.caminho + "/"
+        carrega = any(
+            o.caminho.startswith(prefixo) and o.conectado is True
+            and o.endereco != movimento.aparelho
+            for o in dono.aparelhos() or ()
+        )
+        return bluez_dbus.TRANSPORTE_CLASSICO if carrega else bluez_dbus.TRANSPORTE_QUALQUER
 
     def _tirar_o_velho_do_destino(
         self,
@@ -1358,17 +1460,22 @@ class CentralDoRadio:
         *,
         conectar: bool = False,
         ligados_antes: frozenset[str] = frozenset(),
+        aberta: _BuscaAberta | None = None,
     ) -> Movimento:
         fechou = False
         while True:
             pedido = self._tomar_o_destino_pedido(movimento, recomecar=fechou)
             if pedido is not None:
+                if aberta is not None:
+                    aberta.largar()
+                    aberta = None
                 ida = self._ir_para(pedido, dono, conectar=conectar)
                 if isinstance(ida, Movimento):
                     return ida
                 movimento, adaptador = ida
             desfecho = self._uma_janela(movimento, dono, adaptador, conectar=conectar,
-                                        ligados_antes=ligados_antes)
+                                        ligados_antes=ligados_antes, aberta=aberta)
+            aberta = None
             fechou = desfecho is None
             if desfecho is None:
                 continue
@@ -1394,15 +1501,16 @@ class CentralDoRadio:
         *,
         conectar: bool,
         ligados_antes: frozenset[str],
+        aberta: _BuscaAberta | None = None,
     ) -> Movimento | None:
-        restaurar = self._preparar_o_adaptador(dono, adaptador)
         with self._tranca:
             self._escolha, self._vistos_na_janela = None, frozenset()
         segundos = self._segundos_da_busca if conectar else self._segundos
-        janela = self._abrir_janela(adaptador.endereco, segundos, dono)
+        if aberta is None:
+            aberta = self._abrir_a_busca(movimento, dono, adaptador, segundos, conectar=conectar)
+        janela, motivo, restaurar = aberta.janela, aberta.motivo, aberta.restaurar
         segue = False
         try:
-            motivo = janela.abrir_a_janela()
             if motivo:
                 logger.warning("central_janela_nao_abriu", motivo=motivo[:200])
                 return self._sem_chegar_do_gesto(movimento, MOTIVO_SEM_JANELA)
@@ -1641,7 +1749,7 @@ class CentralDoRadio:
             return
         conectado = bluez_dbus.como_booleano(dono.propriedade(no, bluez_dbus.APARELHO, "Connected"))
         if conectado is not True:
-            dono.conectar(no, quem=QUEM)
+            dono.conectar(no, espera=ESPERA_DO_CONNECT_DO_GESTO_S, quem=QUEM)
 
     def _provocar_a_chave_nova(
         self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez
@@ -1675,7 +1783,7 @@ class CentralDoRadio:
                 return
             logger.info("central_chama_a_chave_nova", aparelho=mascarar(movimento.aparelho),
                         adaptador=mascarar(movimento.destino))
-            dono.conectar(no, espera=min(bluez_dbus.ESPERA_DO_CONNECT_S, resta), quem=QUEM)
+            dono.conectar(no, espera=min(ESPERA_DO_CONNECT_DO_GESTO_S, resta), quem=QUEM)
 
     def _chegou(self, movimento: Movimento, dono: bluez_dbus.LeitorDoBluez) -> bool:
         if movimento.e_controle:
@@ -1701,7 +1809,8 @@ class CentralDoRadio:
         while True:
             if self._chegou(movimento, dono):
                 return True
-            if self._parar.is_set() or self._relogio() >= fim:
+            if (self._parar.is_set() or self._relogio() >= fim
+                    or self._largar == movimento.aparelho):
                 return False
             self._dormir(PASSO_S)
 

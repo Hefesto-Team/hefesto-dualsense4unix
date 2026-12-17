@@ -1,0 +1,7 @@
+WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7f3a2b1d5e10>: Failed to establish a new connection: [Errno 101] Network is unreachable')': /simple/evdev/
+Collecting evdev>=1.6
+  Downloading evdev-1.9.2.tar.gz (33 kB)
+Building wheels for collected packages: evdev
+      src/evdev/input.c:10:10: fatal error: Python.h: No such file or directory
+  ERROR: Failed building wheel for evdev
+ERROR: Failed to build installable wheels for some pyproject.toml based projects (evdev)

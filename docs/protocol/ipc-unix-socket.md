@@ -82,8 +82,6 @@ Cada um é uma função de `daemon/ipc_handlers.py`. `scripts/check_contrato_ipc
 | `identity.renumber` | `_handle_identity_renumber` | Reordena a FILA de preferência (DualSense + externos). |
 | `identity.number.set` | `_handle_identity_number_set` | Atribui o NÚMERO EXIBIDO de UM controle: o alvo troca de lugar com quem tem o número. |
 | `machine.declare` | `_handle_machine_declare` | Grava no `maquina.json` o que o usuário declarou sobre a máquina. |
-| `plugin.list` | `_handle_plugin_list` | Lista plugins carregados no daemon. |
-| `plugin.reload` | `_handle_plugin_reload` | Recarrega plugins do disco. |
 | `mods.agora` | `_handle_mods_agora` | A coluna «Agora» da janela de uma extensão: o último ``acessorios.estado`` publicado. |
 | `mods.parar_tudo` | `_handle_mods_parar_tudo` | O «Parar tudo» da janela: o gesto ``para`` vai só à extensão ``{mod}``. |
 | `mods.jogos` | `_handle_mods_jogos` | Os jogos da extensão de lançador ``{mod}``: o último ``lancador.jogos`` publicado. |
@@ -257,7 +255,7 @@ antiga) publica `null`.
 
 | Método               | Parâmetros                                         | Retorno                                                        |
 |----------------------|----------------------------------------------------|----------------------------------------------------------------|
-| `rumble.motores.set` | `{uniq?: str, forte_pct?: 0-100, fraco_pct?: 0-100, haptica_pct?: 0-100, efeito_haptico?: str, efeito_imersao?: str}` | `{status, uniq, perfil, gravado, forte_pct, fraco_pct, haptica_pct, efeito_haptico, efeito_imersao}` |
+| `rumble.motores.set` | `{uniq?: str, forte_pct?: 0-100, fraco_pct?: 0-100, haptica_pct?: 0-100, efeito_haptico?: str, efeito_imersao?: str, vibra_com?: str}` | `{status, uniq, perfil, gravado, forte_pct, fraco_pct, haptica_pct, efeito_haptico, efeito_imersao, vibra_com}` |
 
 Decisão, 04/09/2026. **A barra não é um comando: é POLÍTICA**, e a barra
 MULTIPLICA o degrau da coluna — `efetivo(motor) = degrau x barra(motor)`. Com o
@@ -297,6 +295,13 @@ motores: tranco, batida, onda, coice, pancada_do_lado, ressoar, ricochete), e as
 que não existe é recusada com a lista das que existem. A leitura volta na resposta; a tela as lê do
 perfil.
 
+**O que o som do jogo leva ao corpo vai no mesmo pedido** (14/12/2026): `vibra_com`, por controle, é
+`efeitos_e_musica` (o padrão: o som inteiro do jogo, como sempre foi; apaga a chave) ou `so_efeitos` (o som
+passa pelo separador da caixa, com o grave do golpe guardado, antes do filtro do corpo, e a música sai da
+vibração só naquele controle). Vale para todo caminho do Som no corpo (a escolha da aba, o corpo discreto do
+estilo e o `corpo.ligar` das extensões), em todo modo e transporte. Sem a chave, o corpo recebe byte a byte o
+mesmo de antes. A resposta traz o valor que vale. <!-- ref-externa: método da porta das extensões, não do daemon -->
+
 **O ganho da háptica por áudio vai no mesmo pedido** (29/09/2026): `haptica_pct`, de 0 a 100, com o mesmo contrato (omitido não mexe; o
 padrão, 75, apaga a chave). Desde 27/10/2026 a faixa é a dos motores e o 100 é o fator 2,0, o que o
 200 de antes dava (o 75 é o fator 1,5 e o 50, o jogo como mandou); no perfil, o campo é `haptica`, e a
@@ -314,7 +319,7 @@ dele; no rádio, a ponte em háptica com sinal), e `haptica_pct_padrao` traz o p
 | Método        | Parâmetros                                                       | Retorno                                        |
 |---------------|------------------------------------------------------------------|------------------------------------------------|
 | `mic.set`     | `{muted: bool\|null, uniq?: str}`                                | `{status, audio, mic_mudo_desejado}`           |
-| `mic.led.set` | `{aceso: bool\|null, uniq?: str}`                                | `{status, aceso}`                              |
+| `mic.led.set` | `{aceso: bool\|null, uniq?: str, de_fora?: true}`                | `{status, aceso}`                              |
 | `speaker.set` | `{volume?: 0-255, muted?: bool, rota?: 0-3, fonte?: "mix"\|"sfx", release?: bool, uniq?: str}` | `{status, speaker, fonte?}` |
 
 Os dois escrevem no MESMO bloco do report de saída (`common[4..9]`) e seguem a mesma disciplina: o hefesto só toca o campo depois de
@@ -365,6 +370,10 @@ por isso que a inversão pedida — um aviso visual de que o microfone está
 funcionando — cabe sem escrever uma linha no byte do mudo.
 **Neste projeto, ACESO = este microfone está VIVO**, ao contrário da convenção da
 Sony; o contrato do byte não inverteu, quem decide o argumento é o chamador.
+Com `de_fora: true` (o `luz_do_mic.set` da porta das extensões, 14/12/2026) o pedido não escreve direto: vira posse no
+laço da luz do microfone, que segura o `aceso` naquele controle acima do jogo e do mudo, e com `null` volta a pintar o
+que o serviço mostra. Com o microfone aberto, `aceso: false` de fora não entra (`status: "microfone_aberto"`), e o
+`false` que já valia cai quando o microfone abre: a luz acesa é o aviso de que o microfone capta.
 
 Os três estados são os mesmos, com o mesmo cuidado:
 

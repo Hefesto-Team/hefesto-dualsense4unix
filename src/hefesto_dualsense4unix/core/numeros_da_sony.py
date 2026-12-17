@@ -75,8 +75,18 @@ def roupa_normalizada(roupa: object) -> int:
     return ROUPA_PADRAO
 
 
+ESTADO_DE_CARGA: dict[int, str] = {
+    0x0: "descarregando",
+    0x1: "carregando",
+    0x2: "cheio",
+    0xA: "fora_de_faixa",
+    0xB: "fora_de_faixa",
+    0xF: "erro",
+}
+
 __all__ = [
     "BOTOES2_DA_ROUPA",
+    "ESTADO_DE_CARGA",
     "HID_PHYS_DO_PAD",
     "PAR_DUALSENSE_EDGE_TEXTO",
     "PAR_DUALSENSE_FISICO",

@@ -97,6 +97,7 @@ class SensorHub:
             self._demanda[uniq] = agora
             motion = self._motion.get(uniq)
         self._garantir_manutencao()
+        self._ao_vivo(uniq)
         if motion is None:
             return None
         try:
@@ -114,6 +115,7 @@ class SensorHub:
             self._demanda[uniq] = agora
             motion = self._motion.get(uniq)
         self._garantir_manutencao()
+        self._ao_vivo(uniq)
         if motion is None:
             return None
         try:
@@ -130,6 +132,7 @@ class SensorHub:
             motion = self._motion.get(uniq)
             touch = self._touch.get(uniq)
         self._garantir_manutencao()
+        self._ao_vivo(uniq)
 
         out: dict[str, Any] = {}
         if motion is not None:
@@ -237,6 +240,7 @@ class SensorHub:
             self._demanda[uniq] = agora
             motion = self._motion.get(uniq)
         self._garantir_manutencao()
+        self._ao_vivo(uniq)
         perguntar = getattr(motion, "hz_do_movimento", None)
         if not callable(perguntar):
             return None
@@ -371,6 +375,31 @@ class SensorHub:
             self._abrir_readers(novos)
         self._reconciliar_grabs(desligados)
         self._reconciliar_grabs_do_toque(agora)
+        self._reconciliar_o_tique(vivos_do_movimento - vivos_sensores - desligados)
+
+    def _reconciliar_o_tique(self, so_do_tique: set[str]) -> None:
+        with self._lock:
+            ao_vivo = self._podar(self._demanda, self._relogio())
+            no_tique = so_do_tique - ao_vivo
+            for uniq, reader in self._motion.items():
+                trocar = getattr(reader, "ler_no_tique", None)
+                if callable(trocar) and uniq in no_tique:
+                    with contextlib.suppress(Exception):
+                        trocar(True)
+            readers = {u: r for u, r in self._motion.items() if u not in no_tique}
+        for reader in readers.values():
+            trocar = getattr(reader, "ler_no_tique", None)
+            if callable(trocar):
+                with contextlib.suppress(Exception):
+                    trocar(False)
+
+    def _ao_vivo(self, uniq: str) -> None:
+        with self._lock:
+            reader = self._motion.get(uniq)
+        trocar = getattr(reader, "ler_no_tique", None)
+        if callable(trocar):
+            with contextlib.suppress(Exception):
+                trocar(False)
 
 
     def _sensores_desligados(self, mudou: bool = False) -> set[str]:
@@ -599,6 +628,7 @@ class SensorHub:
             self._demanda[uniq] = agora
             motion = self._motion.get(uniq)
         self._garantir_manutencao()
+        self._ao_vivo(uniq)
         if motion is None:
             return None
         try:
@@ -615,6 +645,7 @@ class SensorHub:
             motion = self._motion.get(uniq)
             touch = self._touch.get(uniq)
         self._garantir_manutencao()
+        self._ao_vivo(uniq)
         if motion is None and touch is None:
             return None
         giro: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -664,6 +695,7 @@ class SensorHub:
             self._demanda_do_toque[uniq] = agora
             touch = self._touch.get(uniq)
         self._garantir_manutencao()
+        self._ao_vivo(uniq)
         if touch is None:
             return None
         try:
@@ -759,6 +791,9 @@ class SensorHub:
         if motion is None:
             return None
         try:
+            foto = getattr(motion, "foto_do_kernel", None)
+            if callable(foto):
+                foto()
             g = motion.snapshot()
             a = motion.accel_snapshot()
             return (float(g.x), float(g.y), float(g.z)), (float(a.x), float(a.y), float(a.z))

@@ -353,6 +353,22 @@ INVENTARIO: tuple[Lugar, ...] = (
         devolve=False,
     ),
     Lugar(
+        "le-desligado", "varlib", "le-desligado",
+        "scripts/bt_active_mode.sh:MARCAS_LE",
+        ROOT, CASA, COPIAR,
+        "a marca de cada adaptador cujo LE o Hefesto desligou enquanto um controle estava "
+        "nele, que volta quando o último sai; não identifica controle",
+        devolve=False,
+    ),
+    Lugar(
+        "adaptadores-que-travam-na-busca", "varlib", "trava-na-busca-le.tsv*",
+        "scripts/bt_active_mode.sh:APRENDIDOS",
+        ROOT, CASA, COPIAR,
+        "o id USB de cada adaptador que travou na busca LE e saiu do USB, aprendido pelo "
+        "sintoma no diário do kernel; não identifica controle",
+        devolve=False,
+    ),
+    Lugar(
         "padrao-do-carregador-trocado", "varlib", "kernel-padrao-trocado",
         "integrations/diario_do_radio.py:MARCA_DO_PADRAO_TROCADO e "
         "scripts/hefesto_atualizador_raiz.sh:_marca_do_padrao",
@@ -506,7 +522,7 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
     "navegacao_interna.flag": (CASA, "a Navegação Interna e o tipo de navegação"),
     "arranjo_do_desktop.json": (CASA, "o arranjo do modo desktop: Navegação ou Point and click"),
     "big_picture.flag": (CASA, "o Modo Big Picture ligado (escolha da máquina, não do controle)"),
-    "plugins.flag": (CASA, "os plugins ligados pela mão (`hefesto plugin ligar`)"),
+    "plugins.flag": (CASA, "os plugins em Python de antes, que o serviço só avisa no diário"),
     "metrics.flag": (CASA, "as métricas ligadas pela mão (`hefesto metrics ligar`)"),
     "gamepad_emulation.flag": (CASA, "a emulação de gamepad"),
     "gamepad_disabled.flag": (CASA, "a emulação de gamepad desligada"),
@@ -519,7 +535,8 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
     "hefesto-dualsense4unix/jogos_fora_do_pino.txt": (CASA, "os jogos fora do Proton pinado"),
     "hefesto-dualsense4unix/jogos_sem_wrapper.txt": (CASA, "os jogos sem o atalho"),
     "hefesto-dualsense4unix/lista_de_exclusao.json": (CASA, "a lista de exclusão"),
-    "hefesto-dualsense4unix/camadas_da_steam_fora.env": (CASA, "a escolha do «Corrigir Vulkan»"),
+    "hefesto-dualsense4unix/camadas_da_steam_fora.env": (
+        CASA, "a escolha das correções automáticas para o Vulkan"),
     "hefesto-dualsense4unix/opcoes_por_jogo.txt": (CASA, "as opções por jogo do usuário"),
     _ALLOWLIST_DA_STEAM: (CASA, "os jogos com o Steam Input"),
     "freestyle.json": (CASA, "um perfil semeado"),
@@ -981,7 +998,7 @@ def _quirks_do_usbcore() -> tuple[str, ...]:
     modulo = _modulo_de_integracao("kernel_cmdline")
     if modulo is None:
         return ()
-    return tuple(modulo.HEFESTO_QUIRK_IDS) + tuple(modulo.HEFESTO_QUIRK_IDS_VELHOS)
+    return tuple(modulo.HEFESTO_QUIRK_IDS_VELHOS)
 
 
 def _raiz_de(raizes: Raizes, nome: str) -> Path:
@@ -1376,7 +1393,9 @@ def _dizer_as_escolhas_de_camada(pasta: Path, manifesto: Manifesto, relato: Rela
                 for camada, registro in camadas.items():
                     if isinstance(registro, dict) and registro.get("escolha") == "manter":
                         relato.diz(f"você tinha mandado manter a camada {camada} em "
-                                   f"{prefixo}: devolva-a de novo pela aba Lançadores")
+                                   f"{prefixo}: devolva-a com `python3 -m "
+                                   "hefesto_dualsense4unix.integrations.camadas_vulkan "
+                                   "--devolver`")
 
 
 def raizes_do_root(env: dict[str, str] | None = None) -> Raizes:
@@ -1726,8 +1745,8 @@ def _rastros_do_sistema(raizes: Raizes, sistema: Sistema | None = None) -> list[
             texto = cmdline.read_text(encoding="utf-8", errors="replace").lower()
             if any(quirk in texto for quirk in _quirks_do_usbcore()):
                 rastros.append(Rastro(
-                    str(cmdline), "o quirk usbcore do DualSense na linha do kernel "
-                    "(o uninstall o preserva sem --remove-usb-quirk)", de_proposito=True))
+                    str(cmdline), "o quirk usbcore que o Hefesto punha na linha do kernel "
+                    "(o install e o uninstall o tiram)"))
     return rastros
 
 

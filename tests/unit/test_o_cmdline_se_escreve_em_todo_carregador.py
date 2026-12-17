@@ -13,7 +13,7 @@ from hefesto_dualsense4unix.integrations import kernel_cmdline as kc
 
 RAIZ = Path(__file__).resolve().parents[2]
 INSTALL = RAIZ / "install.sh"
-QUIRK = "usbcore.quirks=054c:0ce6:gn"
+QUIRK = "usbcore.quirks=0bda:8153:k"
 GRUB_UBUNTU = (
     "GRUB_DEFAULT=0\n"
     "GRUB_TIMEOUT=5\n"
@@ -131,11 +131,11 @@ def test_o_plano_escrito_e_revertido_deixa_o_arquivo_como_estava(
     assert carregador.backend == backend, carregador
 
     tira, poe = _plano(carregador.tokens)
-    assert QUIRK in poe and kc.AUTOSUSPEND_TOKEN in poe, poe
+    assert poe == [kc.AUTOSUSPEND_TOKEN], poe
     escrita = maquina.escrever(tira, poe)
     assert escrita.falhas == () and escrita.avisos == (), escrita
     depois = maquina.ler()
-    assert QUIRK in depois.tokens and kc.AUTOSUSPEND_TOKEN in depois.tokens, depois
+    assert kc.AUTOSUSPEND_TOKEN in depois.tokens, depois
     assert _plano(depois.tokens) == ([], []), "a segunda volta do plano tem de ser no-op"
 
     maquina.escrever(poe, tira)
@@ -259,7 +259,7 @@ def test_o_passo_3e_le_cada_carregador_pelo_dono(
                        env={"PATH": str(bin_dir)})
     assert f"backend={backend}" in r.stdout.splitlines(), r.stdout
     planos = [ln.split("\t") for ln in r.stdout.splitlines() if ln.startswith("plan\t")]
-    assert {p[1]: p[3] for p in planos}["usbcore.quirks"] == QUIRK, planos
+    assert {p[1]: p[3] for p in planos} == {kc.AUTOSUSPEND_PARAM: kc.AUTOSUSPEND_TOKEN}, planos
 
 
 def test_o_kernelstub_quebrado_nao_cai_no_grub(tmp_path: Path) -> None:
@@ -297,16 +297,17 @@ def test_o_systemd_boot_sem_etc_kernel_cmdline_diz_a_entrada_exata(
     dito = subprocess.run(
         [shutil.which("bash") or "/bin/bash", "-c", 'warn() { printf "%s\\n" "$*"; }\n' + aviso],
         capture_output=True, text=True, timeout=60, check=True,
-        env={"PATH": "/usr/bin:/bin", "_cmdline_plan": plano, "_param": kc.QUIRKS_PARAM,
-             "_token": QUIRK},
+        env={"PATH": "/usr/bin:/bin", "_cmdline_plan": plano,
+             "_param": kc.AUTOSUSPEND_PARAM, "_token": kc.AUTOSUSPEND_TOKEN},
     ).stdout
-    assert f"ponha à mão {onde}: {QUIRK}" in dito, dito + plano
+    assert f"ponha à mão {onde}: {kc.AUTOSUSPEND_TOKEN}" in dito, dito + plano
+    _escrito(tmp_path / "proc/cmdline", "root=UUID=0000-forjado usbcore.quirks=054c:0ce6:gn\n")
     argumentos = ["--raiz", str(tmp_path), "--grub-conf", nada, "--kernelstub-conf", nada,
-                  "--kernel-cmdline", nada]
-    assert kc.main(["quirk-aplicar", *argumentos]) == 0
+                  "--kernel-cmdline", nada, "--sysfs", nada]
+    assert kc.main(["quirk-remover", *argumentos]) == 0
     assert kc.main(["ler", *argumentos]) == 0
     saida = capsys.readouterr().out
-    assert f"ponha à mão {onde}: {QUIRK}" in saida and f"manual={onde}" in saida, saida
+    assert f"tire à mão {onde}: " in saida and f"manual={onde}" in saida, saida
     vazia = kc.Lugares.da_raiz(tmp_path / "vazia")
     assert "na linha options de <ESP>/loader/entries/<entrada>.conf" in kc.onde_por_a_mao(vazia)
     trancada = tmp_path / "trancada/boot/efi/loader/entries"

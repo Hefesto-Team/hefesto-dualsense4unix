@@ -15,6 +15,7 @@ from hefesto_dualsense4unix.utils.repo_files import (
 )
 from hefesto_dualsense4unix.utils.sd_notify import PRAZO_DA_PARTIDA_S
 from hefesto_dualsense4unix.utils.single_instance import PRAZO_DO_DESLIGAMENTO_S
+from hefesto_dualsense4unix.utils.systemctl_do_usuario import systemctl_do_usuario
 
 logger = get_logger(__name__)
 
@@ -308,18 +309,13 @@ def interpretar_guarda_do_steam_input(saida: object) -> tuple[str, str] | None:
 
 def medir_guarda_do_steam_input() -> tuple[str, str] | None:
     try:
-        result = subprocess.run(
+        result = systemctl_do_usuario(
             [
-                "systemctl",
-                "--user",
                 "show",
                 GUARDA_STEAM_INPUT_TIMER,
                 *[f"--property={nome}" for nome in _GUARDA_PROPRIEDADES],
             ],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=5,
+            prazo=5,
         )
     except (FileNotFoundError, subprocess.SubprocessError) as exc:
         logger.debug("guarda_steam_input_indisponivel", erro=str(exc))
@@ -512,12 +508,8 @@ def invoke_systemctl(
     check: bool = False,
 ) -> subprocess.CompletedProcess[str] | None:
     try:
-        return subprocess.run(
-            ["systemctl", "--user", *args],
-            capture_output=capture,
-            text=True,
-            check=check,
-            timeout=prazo_do_systemctl(args),
+        return systemctl_do_usuario(
+            args, prazo=prazo_do_systemctl(args), captura=capture, check=check
         )
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(args, PRAZO_ESTOURADO_RC, "", "")

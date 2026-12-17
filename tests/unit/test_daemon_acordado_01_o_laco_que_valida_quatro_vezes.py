@@ -102,7 +102,8 @@ def _rodar_o_laco(reports: list[bytes], vpad: Any) -> PhysicalReportReader:
         return passo["t"]
 
     reader = PhysicalReportReader(
-        path_provider=lambda: "/dev/hidraw-dublê", vpad=vpad, time_fn=relogio
+        path_provider=lambda: "/dev/hidraw-dublê", vpad=vpad, time_fn=relogio,
+        jogo_aberto=lambda: True,
     )
     try:
         for r in reports:

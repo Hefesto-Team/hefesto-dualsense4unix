@@ -252,8 +252,8 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .lado-d{padding-left:16px;border-left:1px solid var(--border-sutil)}
   .pilha{display:flex;flex-direction:column;gap:8px}
 
-  .dicas{margin-bottom:12px}
-  .letreiro{position:relative;display:flex;align-items:center;min-height:46px;box-sizing:border-box;
+  .dicas{margin-bottom:8px}
+  .letreiro{position:relative;display:flex;align-items:center;min-height:30px;box-sizing:border-box;
         overflow:hidden;border:1px solid var(--orange);border-radius:9px;
         background:rgba(255,184,108,.08);color:var(--fg);font-size:13px}
   .lt-trilho{display:flex;align-items:center;flex:none;padding-left:100%;will-change:transform;
@@ -379,20 +379,25 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc .gi{flex:none;width:15px;height:15px;color:var(--texto-suave)}
   .gc .gi.emo{width:auto;height:auto;font-size:14px;line-height:1;
     font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
-  .gc-selos{display:inline-flex;align-items:center;gap:0;min-height:24px;max-width:100%;
-            margin-left:-4px}
-  .gc-selo{display:inline-flex;align-items:center;justify-content:center;
-           min-width:24px;min-height:24px;opacity:.3}
-  .gc-selo .gi{width:15px;height:15px;color:var(--fg)}
+  .gc-selos{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:24px;
+            --i:clamp(15px,calc(100cqw / (var(--n) * 1.3 - .3 + var(--p) * 1.9)),52px)}
+  .gc-selo{display:inline-flex;align-items:center;justify-content:center;flex:none;
+           min-height:24px;opacity:.3}
+  .gc-selo .gi{width:var(--i);height:var(--i);color:var(--fg)}
   .gc-selo.on{opacity:1}
   .gc-selo.on .gi{color:var(--cyan)}
+  .gc-selo .gc-pct{margin-left:calc(var(--i) * 2 / 15);font-size:calc(var(--i) * 2 / 3);line-height:1;
+                   font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--fg)}
+  .gc-selo.on .gc-pct{color:var(--cyan)}
+  .gc-nome:has(> .gc-selos){flex:1 1 0;container-type:inline-size}
   .gc-nome .pt{display:none}
   .gc-pe{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;
          padding-top:6px}
   .gc-pe > .btn{box-sizing:border-box;width:100%;min-width:0;height:28px;margin:0;font-size:12px}
   .gc-pe > .gc-diag{padding:0 10px}
   .gc-item{container-type:inline-size}
-  @container (max-width:300px){.gc-diag > span{display:none} .gc-pe > .gc-diag{padding:0 8px}}
+  @container (max-width:300px){.gc-pe > .gc-diag{padding:0 4px;gap:5px}}
+  @container (max-width:245px){.gc-diag > span{display:none}}
   .gc-diag{gap:7px;justify-content:center;text-decoration:none}
   .gc-diag .gi{color:currentColor}
   .gc-item.off .gc-pe{visibility:hidden}
@@ -428,7 +433,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .mp-diz{margin:0;display:flex;align-items:center;gap:9px;color:var(--fg);
           font-size:13px;font-weight:600}
   .mp-luz{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--comment)}
-  .mp-luz[data-estado="esperando"]{background:var(--cyan);animation:mp-pulso 1.4s ease-in-out infinite}
+  .mp-luz[data-estado="esperando"]{background:var(--cyan);animation:mp-pulso 1.4s steps(8) infinite}
   .mp-luz[data-estado="porta"]{background:var(--green);box-shadow:0 0 6px var(--green)}
   @keyframes mp-pulso{0%,100%{opacity:1}50%{opacity:.25}}
   @media (prefers-reduced-motion:reduce){.mp-luz[data-estado="esperando"]{animation:none}}
@@ -578,12 +583,15 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
 """
 
 
+FOLGA_DO_LETREIRO_PX = 16
+
+
 CSS += f"""
   @keyframes lt-vez-2{{0%{{visibility:visible}}50%,100%{{visibility:hidden}}}}
   @keyframes lt-vez-3{{0%{{visibility:visible}}33.334%,100%{{visibility:hidden}}}}
   @keyframes lt-vez-4{{0%{{visibility:visible}}25%,100%{{visibility:hidden}}}}
   @media (prefers-reduced-motion:reduce){{
-    .lt-trilho{{display:grid;flex:1;min-width:0;padding:0 10px 0 16px;animation:none;will-change:auto}}
+    .lt-trilho{{display:grid;flex:1;min-width:0;padding:0 10px 0 {FOLGA_DO_LETREIRO_PX}px;animation:none;will-change:auto}}
     .lt-trilho > .cartao-dica{{grid-area:1/1;min-width:0}}
     .cartao-dica + .cartao-dica::before{{display:none}}
     .letreiro:not(.lt-n1) .lt-trilho > .cartao-dica{{visibility:hidden;
@@ -689,7 +697,7 @@ DICAS_DA_CENA = _dicas_da_cena()
 def _selos_da_cena(c):
     return _pacote08.html_dos_selos([
         (c["via"], True, _pacote08.fala_da_via(c["via"])),
-        ("bateria", True, f'Bateria: {DA_CONTROLES[c["pref"]]["bat"]}'),
+        _pacote08.selo_da_bateria(DA_CONTROLES[c["pref"]]["bat"]),
         ("Mic", c["pref"] == "p1", "Microfone: " + ("chega ao computador" if c["pref"] == "p1"
                                                     else "desligado por escolha")),
         ("Som", True, f"{_pacote08.TITULO_DO_SOM}: ligado"),
@@ -1012,7 +1020,7 @@ def _letra_sem_cinza(declaracoes: str) -> str:
 
 def _css_do_radio() -> str:
     corpo = re.search(r"<style>(.*?)</style>", _DESENHO_DO_RADIO_TXT, re.S).group(1)
-    corpo = re.sub(r"/\*.*?\*/", "", corpo, flags=re.S)
+    corpo = re.sub(r"/\*.*?\*/", "", corpo, flags=re.S).replace("var(--red)", "var(--orange)")
     for velho, novo in _CLASSES_RENOMEADAS.items():
         corpo = re.sub(rf"\.{velho}\b", f".{novo}", corpo)
     nomes = re.findall(r"@keyframes\s+([\w-]+)", corpo)
@@ -1081,11 +1089,35 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .painel[data-tipo="conectar"]{padding-top:0}
   .radio .painel[data-tipo="conectar"] .painel-cab{position:sticky;top:0;z-index:1;
     padding-top:15px;background:var(--panel)}
-  .radio #rd-veu-painel.aberto{pointer-events:none}
+  #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) > .quadro-corpo{padding-right:435px}
+  #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) .lugar-topo > .lotacao{display:none}
+  #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) .lugar-topo .espera{display:none}
+  .radio #rd-painel .espera{align-self:flex-start;width:max-content}
+  .radio #rd-painel:not(.aberto) .pulso{animation:none}
   .radio .painel-trilho{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;
     border-radius:9px}
   .radio .painel-trilho > .painel{pointer-events:auto}
-  .radio .achados{gap:8px;overflow-y:visible}
+  .radio .achados{gap:8px}
+  .radio .procura{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .radio .procura .cadeado{margin-left:0}
+  .radio #rd-painel .procura .espera{align-self:center}
+  .radio .painel[data-tipo="conectar"] #rd-painel-corpo{flex:1 1 auto;min-height:0;display:flex;
+    flex-direction:column}
+  .radio .painel[data-tipo="conectar"] .conectar{flex:1 1 auto;min-height:0}
+  .radio .conectar > .botoes-da-procura{flex:0 0 auto;display:flex;align-items:center;align-content:flex-start;flex-wrap:wrap;gap:8px 5px}
+  .radio .conectar > .botoes-da-procura > .escolha-lugar{flex-wrap:nowrap;gap:4px}
+  .radio .conectar > .botoes-da-procura > .procura{flex-wrap:nowrap;gap:5px}
+  .radio .conectar > .botoes-da-procura .op{padding-left:7px;padding-right:7px}
+  .radio .conectar > .botoes-da-procura .cadeado{padding:0 8px;gap:6px}
+  .radio .conectar > .botoes-da-procura .espera{padding-left:7px;padding-right:7px;gap:4px}
+  .radio .painel[data-tipo="conectar"] .achados{flex:1 1 auto;min-height:0;overflow-y:auto;
+    padding-right:4px}
+  .radio .painel[data-tipo="conectar"] .grupo-rot{position:sticky;top:0;z-index:1;margin-top:0;
+    padding:2px 0 4px;background:var(--panel)}
+  .radio .painel[data-tipo="conectar"] .achados::-webkit-scrollbar{width:6px}
+  .radio .painel[data-tipo="conectar"] .achados::-webkit-scrollbar-track{background:transparent}
+  .radio .painel[data-tipo="conectar"] .achados::-webkit-scrollbar-thumb{
+    background:var(--border-forte);border-radius:3px}
   .radio .grupo{display:flex;flex-direction:column;gap:6px}
   .radio .grupo-rot{font-size:11px;font-weight:600;display:flex;align-items:center;gap:6px;
     margin-top:2px;color:var(--cor-do-grupo)}
@@ -1151,7 +1183,6 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   #rd-secao > .quadro-topo{padding-top:6px;padding-bottom:6px}
   #rd-secao .quadro-corpo{padding-top:0;padding-bottom:8px}
   #rd-secao .espectro{margin-bottom:6px}
-  #rd-secao .espectro-cab{margin-bottom:0;padding-bottom:2px}
   .miolo{padding-bottom:8px;row-gap:8px}
   .radio .linha .quem{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}
   .radio .linha .quem .nome{flex:0 1 auto;min-width:4ch}
@@ -1239,7 +1270,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
     .radio .ar-balao{animation:ar-surge .18s ease-out .08s backwards}
     .radio .painel[data-tipo="menu"].aberto{animation:ar-balao-abre .18s cubic-bezier(.22,.61,.36,1)}
     @keyframes ar-balao-abre{from{opacity:0;transform:translateY(-4px) scale(.98)}}
-    .radio .ar-linha[data-respira] .ar-faixa{animation:ar-respira 1.8s ease-in-out infinite alternate}
+    .radio .ar-linha[data-respira] .ar-faixa{animation:ar-respira 1.8s steps(8) infinite alternate}
     @keyframes ar-desce{from{transform:scaleY(0);opacity:0}}
     @keyframes ar-surge{from{opacity:0}}
     @keyframes ar-respira{to{opacity:calc(1 - var(--respira,0))}}
@@ -1257,7 +1288,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
              background:var(--green);opacity:0;pointer-events:none}
   .radio .ar-pulso{margin-left:7px;vertical-align:middle}
   @media (prefers-reduced-motion:no-preference){
-    .cd-pulso::after,.radio .ar-pulso::after{animation:pulso-pede 1.4s ease-out infinite}
+    .cd-pulso::after,.radio .ar-pulso::after{animation:pulso-pede 1.4s steps(16) infinite}
     @keyframes pulso-pede{0%{transform:scale(1);opacity:.55}
                           70%,100%{transform:scale(2.6);opacity:0}}
   }
@@ -1330,10 +1361,10 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
     @keyframes df-gira{to{transform:rotate(360deg)}}
     @keyframes df-chega{from{opacity:0;transform:translateY(6px)}}
   }
-  .radio .ar-legenda{margin-right:auto;display:flex;gap:6px;align-items:center;min-height:26px}
-  .radio .ar-legenda button{display:none;align-items:center;gap:5px;font-size:12px;font-family:inherit;
-                    background:var(--panel);border:1px solid var(--border-forte);
-                    color:var(--texto-suave);border-radius:7px;padding:3px 7px;cursor:pointer}
+  .radio .ar-legenda{display:flex;gap:6px;align-items:center}
+  .radio .ar-legenda button{display:none;align-items:center;justify-content:center;gap:5px;
+                    color:var(--texto-suave);cursor:pointer}
+  #rd-secao > .quadro-topo .direita :is(.btn, .ar-legenda button){width:106px;justify-content:center}
   .radio .ar-legenda button.a-vista{display:flex}
   .radio .ar-legenda button i{width:10px;height:10px;border-radius:3px;display:inline-block}
   .radio .ar-legenda button[aria-pressed="true"]{border-color:var(--fg);color:var(--fg)}
@@ -1394,8 +1425,6 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .lugar-nome{height:26px}
   .radio .lugar-nome[class*="cor-"]:not(:focus){
                      border-color:color-mix(in srgb,var(--ad) 30%,var(--linha))}
-  .radio .porta-do-lugar{font-family:var(--font-dado);font-size:11.5px;color:var(--texto-suave);
-                         white-space:nowrap}
   .radio .lotacao{margin-left:auto;margin-right:36px;display:flex;align-items:center;gap:8px;
                   height:22px;color:var(--texto-suave)}
   .radio .lotacao .i{font-size:14px}
@@ -1403,11 +1432,18 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .lotacao .vagas > i{flex:1;height:10px;border-radius:3px}
   .radio .lotacao .vagas > i.livre{border:1px dashed var(--texto-suave);opacity:.6}
   .radio .lotacao .vagas > i.cheia{background:var(--p)}
+  .radio .lotacao .vagas > i.aguarda{border:1.5px dashed var(--p);opacity:.8}
   .radio .lotacao .vagas > i.alem{box-shadow:0 0 0 1.5px var(--orange)}
   .radio .lotacao .vagas > .teto{width:2px;height:18px;border-radius:1px;margin:0 2px;
                                  background:var(--orange)}
   .radio .lotacao:focus-visible{outline:2px solid var(--purple);outline-offset:4px;border-radius:4px}
   .radio .aparelhos{gap:2px;padding:6px 10px 8px}
+  .radio .lugar.aberto > .aparelhos.aperta{overflow-y:auto;box-sizing:border-box}
+  .radio .lugar.aberto > .aparelhos.aperta > *{flex-shrink:0}
+  .radio .lugar.aberto > .aparelhos.aperta::-webkit-scrollbar{width:6px}
+  .radio .lugar.aberto > .aparelhos.aperta::-webkit-scrollbar-track{background:transparent}
+  .radio .lugar.aberto > .aparelhos.aperta::-webkit-scrollbar-thumb{
+    background:var(--border-forte);border-radius:3px}
   .radio .aparelhos .linha{display:grid;column-gap:10px;align-items:center;height:34px;padding:0;
     grid-template-columns:22px 46px minmax(96px,210px) repeat(5,minmax(70px,1fr)) 0px 26px}
   .radio .aparelhos .linha > :first-child{grid-column:2;justify-self:center}
@@ -1431,9 +1467,10 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
                      color:var(--texto-suave);opacity:.42}
   .radio .coluna.off .hz{color:var(--texto-suave)}
   .radio .coluna.alem{border-color:var(--orange)}
+  .radio .coluna.off.aguarda{opacity:.7;border-color:color-mix(in srgb,var(--k) 55%,transparent);color:var(--k)}
   .radio .coluna.entrada[data-nivel="liso"] .hz{color:var(--green)}
-  .radio .coluna.entrada[data-nivel="engasga"]{border-color:var(--red)}
-  .radio .coluna.entrada[data-nivel="engasga"] .hz{color:var(--red);font-weight:600}
+  .radio .coluna.entrada[data-nivel="engasga"]{border-color:var(--orange)}
+  .radio .coluna.entrada[data-nivel="engasga"] .hz{color:var(--orange);font-weight:600}
   .radio button.coluna{cursor:pointer}
   .radio button.coluna:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
   .radio .features .falta{grid-column:6;font-size:12.5px;color:var(--texto-suave);cursor:help;
@@ -1499,26 +1536,18 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
 
 
 CSS_DAS_ONDAS_DE_FORA = """
-  .radio .ar-do.de-fora-linha{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px}
-  .radio .de-fora{position:relative;display:inline-flex;align-items:center;gap:6px;height:22px;
-                  padding:0 9px;border:1px solid var(--linha);border-radius:11px;font-size:12px;
-                  color:var(--fg);cursor:pointer;white-space:nowrap}
-  .radio .de-fora > .i{font-size:14px;width:14px;height:14px;color:var(--cor,var(--texto-suave))}
-  .radio .de-fora.perto > .i{color:var(--texto-suave)}
-  .radio .de-fora .est,.radio .leva .est{font-style:normal;color:var(--texto-suave);
-                                          font-size:11.5px}
-  .radio .de-fora > .ar-selo{width:8px;height:8px;box-shadow:none}
-  .radio .de-fora:hover,.radio .de-fora:focus-visible,.radio .de-fora.mostra{
-                  border-color:var(--cor,var(--border-forte));outline:none}
+  .radio .ar-rot.onda{position:relative;cursor:pointer}
+  .radio .onda.perto{position:relative;display:flex;align-items:center;gap:6px;height:20px;
+                     padding-left:5px;cursor:pointer;color:var(--texto-suave)}
+  .radio .onda.perto > .i{font-size:14px;width:14px;height:14px}
   .radio .onda-detalhe{display:none;position:absolute;z-index:30;left:0;top:calc(100% + 4px);
       width:max-content;min-width:300px;max-width:620px;padding:10px 12px;border-radius:8px;
       background:var(--panel);border:1px solid var(--border-forte);
       box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:12.5px;color:var(--fg);white-space:normal;
       text-align:left;cursor:default}
-  .radio .de-fora > .onda-detalhe{width:560px}
-  .radio .de-fora:hover > .onda-detalhe,.radio .de-fora:focus-within > .onda-detalhe,
-  .radio .de-fora.mostra > .onda-detalhe,.radio .leva.pesa:hover > .onda-detalhe,
-  .radio .leva.pesa:focus-within > .onda-detalhe,.radio .leva.pesa.mostra > .onda-detalhe{
+  .radio .onda > .onda-detalhe{width:560px}
+  .radio .onda:hover > .onda-detalhe,.radio .onda:focus-within > .onda-detalhe,
+  .radio .onda.mostra > .onda-detalhe{
       display:flex;flex-direction:column;gap:8px}
   .radio .od-tit{display:flex;align-items:center;gap:8px;margin:0}
   .radio .od-tit .i{color:var(--cor,var(--fg));font-size:16px}
@@ -1527,16 +1556,12 @@ CSS_DAS_ONDAS_DE_FORA = """
                           gap:5px}
   .radio .onda-detalhe li{display:grid;grid-template-columns:28px 1fr auto;column-gap:12px;
                           align-items:center}
-  .radio .leva .onda-detalhe li{grid-template-columns:1fr auto}
   .radio .onda-detalhe li svg.ds{width:24px;height:16px}
   .radio .onda-detalhe .v{font-family:var(--font-dado);font-size:11.5px;text-align:right}
   .radio .od-quedas{margin:0;font-size:12px;color:var(--orange)}
+  .radio .od-banda{margin:0;font-size:12px;color:var(--fg)}
   .radio .od-medir{align-self:flex-start;height:26px;font-size:12px;display:inline-flex;gap:6px;
                    align-items:center}
-  .radio .leva{position:relative;font-size:12px;color:var(--fg);white-space:nowrap}
-  .radio .leva.pesa{cursor:help;border-bottom:1px dashed var(--border-forte);line-height:1.4}
-  .radio .leva > .onda-detalhe{top:auto;bottom:calc(100% + 8px)}
-  .radio .lugar-topo:has(.leva.pesa){overflow:visible}
   .df-cx:has(> .df-de[data-de="wifi"]) .receptor,
   .df-cx:not(:has(> .df-de[data-de="wifi"])) .wifi{display:none !important}
   .df-gesto .df-chave{stroke:var(--cyan);transition:transform .25s cubic-bezier(.22,.61,.36,1)}
@@ -1544,36 +1569,6 @@ CSS_DAS_ONDAS_DE_FORA = """
     transform:translateX(30px)}
 """
 CSS_DA_SECAO_DO_RADIO += CSS_DAS_ONDAS_DE_FORA
-CSS_DA_SALA_EM_ABAS = """
-  #rd-secao{position:relative}
-  #rd-secao .espectro-cab{position:absolute;left:230px;right:270px;top:10px;margin:0;padding:0;
-                          height:26px}
-  .radio .ar-grupo.fora-da-aba,.radio .ar-do.fora-da-aba{display:none}
-  .radio .sala:has(> .lugar + .lugar){flex-direction:row;flex-wrap:wrap;gap:0 6px}
-  .radio .sala > .lugar + .lugar,.radio .sala > .lugar:has(+ .lugar){flex:1 1 0;min-width:0}
-  .radio .sala > .lugar:not(.aberto):has(+ .lugar),
-  .radio .sala > .lugar + .lugar:not(.aberto){margin-bottom:-1px}
-  .radio .sala > .lugar:not(.aberto) > .lugar-topo{cursor:pointer;opacity:.78;overflow:hidden}
-  .radio .sala > .lugar:not(.aberto) > .lugar-topo:hover{opacity:1}
-  .radio .sala:has(> .lugar + .lugar) > .lugar:not(.aberto) :is(.leva,.lotacao){display:none}
-  .radio .sala:has(> .lugar + .lugar) > .lugar.aberto{display:contents}
-  .radio .sala:has(> .lugar + .lugar) > .lugar.aberto > .lugar-topo{flex:2 1 0;min-width:max-content;
-      border:1px solid color-mix(in srgb,var(--ad) 55%,var(--linha));border-bottom:0}
-  .radio .sala > .lugar > .lugar-topo > *{flex-shrink:0}
-  .radio .sala:has(> .lugar + .lugar) .lugar-topo{gap:8px}
-  .radio .sala:has(> .lugar + .lugar) .lugar-ico{width:28px;flex-basis:28px}
-  .radio .leva > .onda-detalhe{left:auto;right:0}
-  .radio .sala:has(> .lugar + .lugar) > .lugar.aberto > .aparelhos{flex:0 0 100%;order:9;
-      border:1px solid color-mix(in srgb,var(--ad) 55%,var(--linha));border-radius:0 0 8px 8px}
-  .radio .sala:has(> .lugar + .lugar) > .lugar.nao-conectou.aberto > .lugar-topo,
-  .radio .sala:has(> .lugar + .lugar) > .lugar.nao-conectou.aberto > .aparelhos{border-color:var(--orange)}
-  .radio .sala > .lugar > .lugar-topo{min-height:36px}
-  .radio .sala .lotacao .vagas{width:64px}
-  .radio .sala .lotacao{margin-right:6px}
-  .radio .aparelhos{gap:0;padding:4px 10px 4px}
-  .radio .aparelhos .linha{height:31px}
-"""
-CSS_DA_SECAO_DO_RADIO += CSS_DA_SALA_EM_ABAS
 
 
 _GLIFO_DO_X = R / "assets/glyphs/cross.svg"
@@ -1642,9 +1637,6 @@ def _csv_do_desenho(ident: str) -> list[dict[str, str]]:
             for linha in cru[1:] if linha.strip()]
 
 
-_FACES_DO_DESENHO = ("Frente do gabinete", "Traseira", "Num hub ou extensão", "Na escrivaninha")
-
-
 QUEDAS_DO_DESENHO_5 = {"n": 12, "min": 24}
 PERTO_NO_DESENHO = (
     ("D1", "DualSense", "controle", "controle", -52, True),
@@ -1675,12 +1667,12 @@ def _plastico_da_mesa(jogador: int) -> dict:
 
 
 def _desenho_do_acionador() -> str:
-    cru = (R / "assets" / "control-svg" / "dualsense.svg").read_text(encoding="utf-8")
+    cru = (pathlib.Path(__file__).resolve().parent / "ds_limpo.svg").read_text(encoding="utf-8")
     cru = vestido(cru[cru.index("<svg"):])
     cru, tabelas = _CORES_NO_DESENHO.subn("", cru)
     if tabelas != 1 or "cores-do-dualsense" in cru:
         raise SystemExit(
-            f"ERRO em 08-conexoes: o `dualsense.svg` trouxe {tabelas} tabela(s) de cor (com a "
+            f"ERRO em 08-conexoes: o `ds_limpo.svg` trouxe {tabelas} tabela(s) de cor (com a "
             "folha dentro) onde a janela do acionador espera uma — a segunda ficaria na página "
             "vencendo a da janela.")
     cor = _pacote08.campos_do_acionador(CENA_DO_RADIO)["acionador-desenho"]
@@ -1753,13 +1745,12 @@ def _desenhos_do_acionador() -> str:
 
 def _cena_do_desenho() -> dict:
     linhas = _csv_do_desenho("dados")
-    faces = dict(zip(_FACES_DO_DESENHO, CALIB["FACES"], strict=True))
     lugares, aparelhos = [], []
     for linha in (x for x in linhas if x["tabela"] == "lugar"):
         lugares.append({
             "id": linha["id"], "lugar": linha["id"], "nome": linha["nome"],
             "entrada": _entrada_a_entrada.rotulo_do_numero(linha["c"]),
-            "face": faces.get(linha["d"], ""), "hub": linha["a"] == "hub",
+            "hub": linha["a"] == "hub",
             "varrendo": "varrendo" in linha.get("h", ""), "junto": "", "usb3": False,
             "conectando": False, "chegou": [], "quedas": [], "teto": float(linha["e"]),
         })
@@ -1911,10 +1902,6 @@ def _quedas_do_desenho(lid: str, portas: list) -> tuple:
 
 
 CENA_CRUA_DO_RADIO = _cena_do_desenho()
-_A_ABA_DO_DESENHO = max(CENA_CRUA_DO_RADIO["lugares"], key=lambda lg: sum(
-    1 for a in CENA_CRUA_DO_RADIO["aparelhos"] if a["lugar"] == lg["id"]))["id"]
-CENA_CRUA_DO_RADIO["fechados"] = frozenset(
-    lg["id"] for lg in CENA_CRUA_DO_RADIO["lugares"] if lg["id"] != _A_ABA_DO_DESENHO)
 CENA_DO_RADIO = _pacote08.com_a_falta(CENA_CRUA_DO_RADIO, _pacote08.OPCAO_DA_FALTA or "a")
 CAMPOS_DO_RADIO = _pacote08.campos_da_secao(CENA_DO_RADIO)
 SALA_DO_DESENHO = _pacote08.html_da_sala(CENA_DO_RADIO, com_hz=True)
@@ -1942,13 +1929,6 @@ def _opcoes_da_falta() -> str:
 
 
 OPCOES_DA_FALTA = _opcoes_da_falta()
-INTERRUPTOR_PROCURAR = (
-    '<button class="cadeado'
-    + (" ligada" if CAMPOS_DO_RADIO["radio-procurando"] == _pacote08.PROCURAR_LIGADO else "")
-    + '" data-gesto="radio-procurar" data-campo="radio-procurando" data-hef-alvo="classe" '
-    f'data-hef-classe="ligada" data-hef-quando="{_pacote08.PROCURAR_LIGADO}" '
-    'title="Procura aparelhos no adaptador aberto. Desligue para parar.">'
-    '<span class="p"></span>Procurar</button>')
 SPRITE_DO_RADIO = _sprite_do_radio()
 
 
@@ -1983,10 +1963,58 @@ ENCAIXE_CURTO = "Encaixe o DualSense numa entrada vazia."
 LEGENDA_DAS_FAIXAS = (
     '<div class="ar-legenda" role="group" aria-label="Acender por tipo">'
     + "".join(
-        f'<button type="button" aria-pressed="false" data-tipo-da-legenda="{tipo}">'
+        f'<button type="button" class="btn" aria-pressed="false" data-tipo-da-legenda="{tipo}">'
         f'<i style="background:var(--c-{tipo})"></i>{rotulo}</button>'
         for tipo, rotulo in _pacote08.LEGENDA_DAS_FAIXAS)
     + "</div>")
+
+SCRIPT_DO_LETREIRO = r"""
+  <script>
+  (function(){
+    'use strict';
+    if(window.__hefLetreiro) return;
+    window.__hefLetreiro = true;
+    var vistas = new WeakSet();
+    function volta(t){
+      return (t.getAnimations ? t.getAnimations() : []).filter(function(x){
+        return x.animationName === 'lt-corre'; })[0];
+    }
+    function acertar(t){
+      var l = t.closest('.letreiro'), c = t.querySelector('.cartao-dica'), a = volta(t);
+      if(!l || !c || !a || vistas.has(a) || a.currentTime === null || !t.offsetWidth) return;
+      vistas.add(a);
+      var caixa = l.getBoundingClientRect(), cartao = c.getBoundingClientRect();
+      if(cartao.right <= caixa.right) return;
+      var anda = cartao.left - caixa.left - FOLGA;
+      a.currentTime += anda * a.effect.getComputedTiming().duration / t.offsetWidth;
+    }
+    function todos(){
+      Array.prototype.forEach.call(document.querySelectorAll('.letreiro .lt-trilho'), acertar);
+    }
+    function tinha_letreiro(r){
+      return Array.prototype.some.call(r.removedNodes, function(n){
+        return n.nodeType === 1 && (n.matches('.letreiro') || !!n.querySelector('.letreiro')); });
+    }
+    var repintura = new MutationObserver(function(rs){
+      rs.forEach(function(r){
+        if(!tinha_letreiro(r)) return;
+        Array.prototype.forEach.call(r.target.querySelectorAll('.letreiro .lt-trilho'), function(t){
+          var a = volta(t);
+          if(a) vistas.add(a);
+        });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-campo="dicas"]'), function(c){
+      repintura.observe(c, {childList: true});
+    });
+    document.addEventListener('animationstart', function(ev){
+      if(ev.animationName === 'lt-corre') acertar(ev.target);
+    }, true);
+    requestAnimationFrame(todos);
+    window.addEventListener('load', todos);
+  })();
+  </script>
+""".replace("FOLGA", str(FOLGA_DO_LETREIRO_PX))
 
 SCRIPT_DAS_FAIXAS = r"""
   <script>
@@ -2017,11 +2045,12 @@ SCRIPT_DAS_FAIXAS = r"""
         return l.getAttribute('data-id') === linhaAcesa; })[0] : null, linhas);
     }
     var culpadosDe = null;
+    function aVista(el){ var b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; }
     function osCulpados(p, la, linhas){
       var tira = null;
       try { tira = la && JSON.parse(la.getAttribute('data-tira') || 'null'); } catch(e){ tira = null; }
       var chave = tira ? la.getAttribute('data-id') + '|' + la.getAttribute('data-tira') : null;
-      if(chave === culpadosDe) return;
+      if(chave === culpadosDe && (!chave || p.querySelector('svg.ar-liga'))) return;
       culpadosDe = chave;
       Array.prototype.forEach.call(p.querySelectorAll('svg.ar-liga,.ar-balao'), function(x){
         x.remove(); });
@@ -2043,16 +2072,24 @@ SCRIPT_DAS_FAIXAS = r"""
           }
         });
         if(!quais.length) return;
-        var de = linhas.filter(function(l){ return l.getAttribute('data-id') === dono; })[0];
+        var dele = linhas.filter(function(l){ return l.getAttribute('data-id') === dono; });
+        var de = dele.filter(aVista)[0] || dele[0];
         var cor = de ? getComputedStyle(de).getPropertyValue('--cor') : 'var(--c-ruido)';
         var a = celulas[quais[0]].getBoundingClientRect();
         var z = celulas[quais[quais.length - 1]].getBoundingClientRect();
-        var la_de = de ? Array.prototype.slice.call(de.querySelectorAll('.ar-faixa i')) : [];
+        var la_de = de && aVista(de) ? Array.prototype.slice.call(de.querySelectorAll('.ar-faixa i')) : [];
         var desce = true;
         if(de) de.classList.add('acesa');
+        var b0 = null, b1 = null;
         if(la_de.length === celulas.length){
-          var b0 = la_de[quais[0]].getBoundingClientRect();
-          var b1 = la_de[quais[quais.length - 1]].getBoundingClientRect();
+          b0 = la_de[quais[0]].getBoundingClientRect();
+          b1 = la_de[quais[quais.length - 1]].getBoundingClientRect();
+        } else if(!la_de.length){
+          var selo = Array.prototype.filter.call(p.querySelectorAll('.onda[data-fonte]'), function(s){
+            return s.getAttribute('data-fonte') === dono && aVista(s); })[0];
+          if(selo) b0 = b1 = selo.getBoundingClientRect();
+        }
+        if(b0){
           desce = b0.top < a.top;
           var yDe = (desce ? b0.bottom : b0.top) - base.top;
           var yAte = (desce ? a.top : a.bottom) - base.top;
@@ -2088,8 +2125,12 @@ SCRIPT_DAS_FAIXAS = r"""
     function daLinha(ev){
       return ev.target && ev.target.closest ? ev.target.closest('.radio .ar-linha') : null;
     }
+    function noVao(el){
+      return !!(el && el.matches && el.matches('.radio .pistas, .radio .pistas .ar-do, .radio .pistas .ar-duas'));
+    }
     function apontar(ev){
       var l = daLinha(ev);
+      if(!l && ev.type === 'mouseover' && noVao(ev.target)) return;
       linhaAcesa = l ? l.getAttribute('data-id') : null;
       var tipoDaLinha = l ? l.getAttribute('data-legenda') : null;
       Array.prototype.forEach.call(document.querySelectorAll('.radio .ar-legenda button'), function(x){
@@ -2100,8 +2141,10 @@ SCRIPT_DAS_FAIXAS = r"""
     document.addEventListener('mouseover', apontar);
     document.addEventListener('focusin', apontar);
     document.addEventListener('mouseout', function(ev){
-      if(daLinha(ev) && !(ev.relatedTarget && ev.relatedTarget.closest &&
-                           ev.relatedTarget.closest('.radio .ar-linha'))){ apontar({target: null}); }
+      var para = ev.relatedTarget;
+      if(daLinha(ev) && !(para && para.closest && (para.closest('.radio .ar-linha') || noVao(para)))){
+        apontar({target: null});
+      }
     });
     document.addEventListener('focusout', function(ev){
       if(daLinha(ev)) apontar({target: null});
@@ -2138,32 +2181,24 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       setTimeout(function(){ b.classList.remove('recusa'); }, 500); }
 
     document.addEventListener('click', function(ev){
-      var dono = perto(ev, '.radio .de-fora, .radio .leva.pesa');
+      var dono = perto(ev, '.radio .onda');
       var dentro = perto(ev, '.radio .onda-detalhe');
       todos('.radio .mostra').forEach(function(m){ if(m !== dono) m.classList.remove('mostra'); });
       if(dono && !dentro) dono.classList.toggle('mostra');
     });
     document.addEventListener('click', function(ev){
-      var aba = perto(ev, '.radio .sala > .lugar:not(.aberto) > .lugar-topo');
-      if(aba && !perto(ev, '.radio .lugar-nome, .radio .abre-lugar')){
-        var s = um('.abre-lugar', aba); if(s && !s.disabled) s.click(); return;
-      }
       var b = perto(ev, '.radio .abre-lugar');
       if(!b || b.disabled) return;
-      var card = b.closest('.lugar');
-      if(todos('.radio .sala > .lugar').length > 1){
-        if(card.classList.contains('aberto')) return;
-        todos('.radio .sala > .lugar.aberto').forEach(function(l){
-          l.classList.remove('aberto');
-          var s = um('.abre-lugar', l); if(s) s.setAttribute('aria-expanded', 'false');
-        });
-        todos('.radio .ar-grupo, .radio .ar-do[data-do]').forEach(function(g){
-          g.classList.toggle('fora-da-aba', (g.dataset.grupo || g.dataset.do) !== card.dataset.id);
-        });
-      }
-      var abrindo = !card.classList.contains('aberto');
-      card.classList.toggle('aberto', abrindo);
-      b.setAttribute('aria-expanded', abrindo ? 'true' : 'false');
+      var card = b.closest('.lugar'), abrindo = !card.classList.contains('aberto');
+      todos('.radio .sala > .lugar').forEach(function(l){
+        var aqui = l === card && abrindo, seta = um('.abre-lugar', l);
+        l.classList.toggle('aberto', aqui);
+        if(seta) seta.setAttribute('aria-expanded', aqui ? 'true' : 'false');
+      });
+      var m = abrindo && moldeDoPainel('conectar', '');
+      if(m && um('.op[data-alvo="' + aspas(card.dataset.id) + '"]', m.content))
+        todos('.op[data-alvo]', m.content).forEach(function(o){
+          o.setAttribute('aria-pressed', o.dataset.alvo === card.dataset.id ? 'true' : 'false'); });
     });
     document.addEventListener('input', function(ev){
       var n = perto(ev, '.radio .lugar-nome');
@@ -2236,7 +2271,6 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       p.setAttribute('data-tipo', tipo);
       void p.offsetWidth;
       p.classList.add('aberto'); p.removeAttribute('inert'); p.setAttribute('aria-hidden', 'false');
-      document.getElementById('rd-veu-painel').classList.toggle('aberto', tipo === 'conectar');
       aGavetaNaLinha(p);
       oPainelDeixaOsMenus(p);
       aSecaoCabeOPainel();
@@ -2296,7 +2330,6 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(!p.classList.contains('aberto')) return;
       if(p.contains(document.activeElement)) document.activeElement.blur();
       p.classList.remove('aberto'); p.setAttribute('inert', ''); p.setAttribute('aria-hidden', 'true');
-      document.getElementById('rd-veu-painel').classList.remove('aberto');
       aSecaoCabeOPainel();
       if(quemAbriu && document.contains(quemAbriu)) window.__hefFocarSemDica(quemAbriu);
       quemAbriu = null;
@@ -2357,7 +2390,8 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       var cs = getComputedStyle(p), vao = parseFloat(cs.rowGap) || 0, precisa = 0, n = 0;
       Array.prototype.forEach.call(p.children, function(c){
         if(c.offsetParent === null && getComputedStyle(c).position !== 'fixed') return;
-        precisa += c.scrollHeight; n += 1;
+        var lista = um('.achados', c);
+        precisa += c.scrollHeight + (lista ? lista.scrollHeight - lista.clientHeight : 0); n += 1;
       });
       precisa += vao * Math.max(0, n - 1) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)
                  + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) + 2;
@@ -2367,6 +2401,24 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       var alvo = Math.floor(Math.min(precisa, teto));
       if(alvo > s.offsetHeight) s.style.minHeight = alvo + 'px';
     }
+    function aListaAbertaCabe(){
+      var lista = um('.radio .sala .lugar.aberto > .aparelhos'), miolo = lista && lista.closest('.miolo');
+      todos('.radio .sala .aparelhos.aperta').forEach(function(l){
+        if(l !== lista){ l.classList.remove('aperta'); l.style.maxHeight = ''; }
+      });
+      if(!lista || !miolo) return;
+      var linha = um('.linha', lista), sobra = miolo.scrollHeight - miolo.clientHeight;
+      var inteira = lista.scrollHeight, agora = lista.offsetHeight;
+      var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : 0;
+      var alvo = Math.max(piso, Math.min(inteira, agora - sobra));
+      if(alvo >= inteira){
+        if(lista.classList.contains('aperta')){ lista.classList.remove('aperta'); lista.style.maxHeight = ''; }
+        return;
+      }
+      if(lista.style.maxHeight === alvo + 'px') return;
+      lista.classList.add('aperta'); lista.style.maxHeight = alvo + 'px';
+    }
+    window.addEventListener('resize', aListaAbertaCabe);
     window.addEventListener('resize', aSecaoCabeOPainel);
     window.addEventListener('resize', function(){
       oPainelDeixaOsMenus(document.getElementById('rd-painel'));
@@ -2380,6 +2432,8 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(corpoDoPainel) olhoDoPainel.observe(corpoDoPainel);
       var corpoDaSecao = document.querySelector('#rd-secao > .quadro-corpo');
       if(corpoDaSecao) olhoDoPainel.observe(corpoDaSecao);
+      var olhoDaLista = new ResizeObserver(aListaAbertaCabe);
+      todos('.miolo > *, .radio .sala').forEach(function(e){ olhoDaLista.observe(e); });
     }
     document.addEventListener('keydown', function(ev){
       if(ev.key === 'Escape'){ fecharAPergunta(); fecharPeloUsuario(); }
@@ -2391,7 +2445,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(!aberto && !um('.radio .sala .lugar.buscando')) return false;
       var lid = caixa.dataset.id, m = moldeDoPainel('conectar', '');
       var op = m && um('.op[data-alvo="' + aspas(lid) + '"]', m.content);
-      if(!op || op.getAttribute('aria-disabled') === 'true'){ balancar(caixa); return true; }
+      if(!op){ balancar(caixa); return true; }
       var chip = aberto && um('#rd-painel .op[data-alvo="' + aspas(lid) + '"]');
       if(chip){ chip.click(); return true; }
       var b = document.getElementById('rd-escolher');
@@ -2409,7 +2463,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(ir){ fecharPainel(); perguntar(moldeDe(ir.dataset.aparelho, ir.dataset.destino)); return; }
       var chip = perto(ev, '#rd-painel .op');
       if(chip){
-        if(chip.getAttribute('aria-disabled') === 'true' || comPiloto()) return;
+        if(comPiloto()) return;
         todos('.op', chip.parentNode).forEach(function(o){ o.setAttribute('aria-pressed', 'false'); });
         chip.setAttribute('aria-pressed', 'true'); return;
       }
@@ -2764,7 +2818,7 @@ CSS += CSS_DA_SECAO_DO_RADIO
 MIOLO = f'''{TABELA_DAS_CORES}
 
     <div class="quadro">
-      <input class="abre" type="radio" name="cx8-secao" id="cx8-2" checked>
+      <input class="abre" type="checkbox" id="cx8-2" checked>
       <div class="quadro-topo">
         <label class="quadro-titulo" for="cx8-2" data-dica="Dicas em cima, um cartão por controle embaixo">Gestão de controles</label>
       </div>
@@ -2797,10 +2851,11 @@ MIOLO = f'''{TABELA_DAS_CORES}
     </div>
 
     <div class="quadro radio" id="rd-secao">
-      <input class="abre" type="radio" name="cx8-secao" id="cx8-3">
+      <input class="abre" type="checkbox" id="cx8-3" checked>
       <div class="quadro-topo cab">
         <label class="quadro-titulo" for="cx8-3">Rádio e adaptadores</label>
         <div class="direita">
+          {LEGENDA_DAS_FAIXAS}
           <span class="so-com-dois{" some" if CAMPOS_DO_RADIO["radio-um-so"] else ""}" data-campo="radio-um-so" data-hef-alvo="classe" data-hef-classe="some" data-hef-quando="sim">
             <button class="btn" id="rd-b-equilibrar" data-gesto="equilibrar-radio" data-campo="radio-ocupado" data-hef-alvo="classe" data-hef-classe="apagado" title="Move um controle por vez">
               <svg class="i" aria-hidden="true"><use href="#rd-equilibrar"/></svg> Equilibrar</button>
@@ -2811,9 +2866,6 @@ MIOLO = f'''{TABELA_DAS_CORES}
       </div>
       <div class="quadro-corpo">
         <div class="espectro">
-          <div class="espectro-cab">
-            {LEGENDA_DAS_FAIXAS}
-          </div>
           <div class="pistas" data-campo="espectro-canais" data-hef-alvo="html">{CAMPOS_DO_RADIO["espectro-canais"]}</div>
         </div>
 
@@ -2837,13 +2889,11 @@ MIOLO = f'''{TABELA_DAS_CORES}
             <button class="btn confirma" id="rd-pergunta-sim" data-gesto="confirmar-mudanca"></button>
           </div>
         </div>
-        <div class="veu" id="rd-veu-painel"></div>
         <div class="painel-trilho">
         <aside class="painel" id="rd-painel" aria-hidden="true" inert role="dialog" aria-labelledby="rd-painel-titulo">
           <div class="painel-cab">
             <span class="pulso" id="rd-pulso"></span>
             <h2 id="rd-painel-titulo"></h2>
-            {INTERRUPTOR_PROCURAR}
             <button class="btn so-icone fechar" id="rd-fechar" aria-label="Fechar" title="Fechar">
               <svg class="i" aria-hidden="true"><use href="#rd-sair"/></svg></button>
           </div>
@@ -2856,6 +2906,7 @@ MIOLO = f'''{TABELA_DAS_CORES}
 {SPRITE_DOS_EXTERNOS}
 {SCRIPT_DA_SECAO_DO_RADIO}
 {SCRIPT_DAS_FAIXAS}
+{SCRIPT_DO_LETREIRO}
 '''
 
 
@@ -2924,12 +2975,11 @@ if __name__ == "__main__":
 
     _ABRE = re.findall(r'<input class="abre" type="(\w+)"(?: name="([^"]*)")?', _HTML)
     _exigir(len(_ABRE) == 2, f"não são 2 seções que expandem, e sim {len(_ABRE)}")
-    _exigir(all(t == "radio" for t, _ in _ABRE),
-            "uma seção voltou a ser `checkbox` — duas abertas ao mesmo tempo é o que "
-            "a ordem mandou desfazer: abrir uma expansão minimiza a outra")
-    _exigir(len({n for _, n in _ABRE}) == 1 and _ABRE[0][1],
-            "os rádios das seções não dividem o mesmo `name` — sem isso o navegador "
-            "não tem como fechar a outra")
+    _exigir(all(t == "checkbox" and not n for t, n in _ABRE),
+            "as seções voltaram a se excluir: desde a escolha de 14/12/2026 a Gestão de "
+            "controles e o Rádio e adaptadores abrem e fecham cada uma pela própria seta")
+    _exigir(len(re.findall(r'<input class="abre" type="checkbox" id="cx8-[23]" checked>', _HTML)) == 2,
+            "uma das duas seções não nasce aberta (escolha de 14/12/2026)")
 
     _DICAS = _HTML.count('data-campo="dicas" data-hef-alvo="html"')
     _exigir(_DICAS == 1,
@@ -3075,7 +3125,7 @@ if __name__ == "__main__":
                          + "\n  ".join(f"- {f}" for f in _falhas))
 
     print(f"08-conexoes: OK, {n} divs · 5 telas novas "
-          f"(1 do desenho + {3} da cerimônia + o Mapear) · 2 seções exclusivas · "
+          f"(1 do desenho + {3} da cerimônia + o Mapear) · 2 seções abertas · "
           f"{len(CONECTADOS)} na mesa + {len(_FORA)} desconectado(s)")
     shutil.copyfile(_prova / "08-conexoes.html", _real / "08-conexoes.html")
     shutil.rmtree(_prova)

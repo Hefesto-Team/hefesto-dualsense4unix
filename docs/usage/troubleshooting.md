@@ -29,8 +29,9 @@ ls -l /dev/hidraw*
  .
 - **O controle conecta e desconecta em laço** (`dmesg` mostra `error -71` ou
   `device descriptor read/64`): é o áudio USB do controle se enumerando sob
-  carga. O instalador já põe no boot o `usbcore.quirks` que resolve isso sem
-  perder o microfone e o fone, e ele vale depois de reiniciar. A alternativa é
+  carga. O instalador já põe a cura do `snd_usb_audio`
+  (`/etc/modprobe.d/hefesto-dualsense-storm.conf`), que resolve isso sem perder
+  o microfone e o fone, e ela vale no próximo plugue. A alternativa é
   desligar o áudio USB do controle:
   `sudo bash scripts/install_udev.sh --disable-usb-audio` (sem microfone e fone
   pelo cabo). Use uma das duas, nunca as duas.

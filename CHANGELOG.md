@@ -15,8 +15,18 @@ Pelo Bluetooth, o botão passa na frente da vibração. O Hefesto manda metade d
 
 ### Corrigido
 
+- Na aba Conexões, a faixa dos avisos já abre com o aviso dentro, ao entrar na aba e ao reabrir a Gestão de controles. Antes, ela abria vazia, só com a ponta de um ícone na borda direita, e o texto entrava aos poucos.
+- O pré-cache de shaders da Steam que a versão 0.9.5.7 desligou volta a ligar na instalação, com a Steam fechada. Com a Steam aberta, volta quando ela fechar. O que você desligou na Steam fica como está.
 - O som do computador ou da TV não sai mais pelo controle quando a fonte do som do jogo é recriada.
 - O serviço não cai mais ao registrar uma parada longa.
+- O microfone do controle só viaja pelo Bluetooth quando algum programa ouve. Antes, bastava um jogo tirar o mudo.
+- O controle sai do modo de economia de energia assim que conecta pelo Bluetooth. Antes, isso levava até 2 minutos.
+- O controle que fica 1 minuto calado pelo Bluetooth, com a ligação de pé, é solto pelo Hefesto, e o botão PS conecta de novo. Antes, ele podia ficar mudo por meia hora.
+- O giro do carregamento aparece direto sobre a tela, sem um quadrado cinza atrás.
+- Na aba Conexões, um clique escolhe qualquer adaptador, mesmo vazio ou com outra tentativa em curso. Antes, um pedido preso deixava só um adaptador disponível.
+- A gaveta Conectar não cobre mais os adaptadores e mostra o que segurar no controle.
+- A aba Conexões para de redesenhar a janela sem pausa e pesa menos no processador.
+- Cada aba aparece assim que os dados dela ficam prontos. Antes, a primeira visita e alguns cliques esperavam até 1 segundo a mais.
 
 ## [0.9.5.7] — 2026-12-13
 

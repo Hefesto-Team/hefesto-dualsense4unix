@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Any, Protocol
 
 from hefesto_dualsense4unix.integrations.filho_de_som import (
-    morrer_com_o_pai as _morrer_com_o_pai,
+    lancar_filho,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -101,13 +101,12 @@ def abrir_fluxo(fonte: str = FONTE_DO_MONITOR) -> Fluxo | None:
         logger.debug("energia_do_som_sem_parec")
         return None
     try:
-        proc = subprocess.Popen(
+        proc = lancar_filho(
             argv_da_energia(fonte),
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             env={**os.environ, "LC_ALL": "C", "LANG": "C"},
             bufsize=0,
-            preexec_fn=_morrer_com_o_pai,
         )
     except (OSError, ValueError) as exc:
         logger.warning("energia_do_som_nao_abriu", err=str(exc))

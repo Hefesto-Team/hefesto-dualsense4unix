@@ -201,3 +201,125 @@ def test_a_janela_da_extensao_fria_lista_o_jogo_do_emulador_com_perfil(
     nome = _o_perfil_de("Okami")
     monkeypatch.setattr(jogos_locais, "_NOMES_DAS_JANELAS", None)
     assert (OKAMI, nome) in a07._jogos_com_perfil()
+
+
+HOOKSHOT = "jogo:hookshot:hookshot-ocarina-of-time"
+
+
+def _janela_em_foco(d: Any, classe: str) -> None:
+    d.store.record_window_detect_read("x11", classe)
+    assert d.store.window_detect_current_class == classe
+
+
+def _dito_com(d: Any, perfil: str, jogo_de: Any = None) -> dict[str, Any]:
+    bus = EventBus()
+    fila = bus.subscribe(EventTopic.PERFIL_TROCOU)
+    AnunciadorDoJogo(bus, SimpleNamespace(active_profile=perfil), d, jogo_de).ver()
+    return _ultimo(fila)
+
+
+@pytest.mark.parametrize("mesa", sorted(MESAS))
+def test_o_jogo_sem_appid_se_nomeia_pela_janela_que_a_extensao_declarou(
+        casa: Path, monkeypatch: pytest.MonkeyPatch, mesa: str) -> None:
+    caderno = [*jogos_locais.jogos_de_janela_prontos(), jogos_locais.JogoLocal(
+        appid="", nome="Zelda", fonte="hookshot", lancador="Hookshot", chave="hookshot",
+        jogo=HOOKSHOT)]
+    monkeypatch.setattr(jogos_locais, "jogos_de_janela_prontos", lambda: caderno)
+    d = _servico(MESAS[mesa], "game", None)
+    _janela_em_foco(d, "Hookshot")
+    dito = _dito_com(d, "Meu Zelda renomeado")
+    assert dito["jogo"] == HOOKSHOT and dito["em_cena"] is True
+    assert [c["jogo"] for c in dito["controles"]] == [HOOKSHOT] * 4
+    sem_jogo: dict[str, int] = {}
+    assert [c["jogo"] for c in _dito_com(d, "Meu Zelda renomeado", sem_jogo.get)[
+        "controles"]] == [HOOKSHOT] * 4
+
+    _janela_em_foco(d, "outro-programa")
+    assert _dito_com(d, "Meu Zelda renomeado")["jogo"] is None
+    _janela_em_foco(d, "hookshot")
+    d._game_signal = SimpleNamespace(authority="daemon")
+    fora = _dito_com(d, "Meu Zelda renomeado")
+    assert fora["jogo"] is None and fora["em_cena"] is False
+
+
+def _porta_com(jogos: dict[str, list[dict[str, Any]]], vivas: tuple[str, ...]) -> Any:
+    from hefesto_dualsense4unix.mods.porta import Porta
+
+    porta = object.__new__(Porta)
+    porta._jogos_dos_lancadores = jogos
+    porta._conexoes = [SimpleNamespace(sessao=SimpleNamespace(mod_id=m)) for m in vivas]
+    return porta
+
+
+def test_o_jogo_que_a_extensao_entregou_pelo_lancador_jogos_se_nomeia_pela_janela(
+        casa: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    jogos = {"hookshot": [{"chave": "hookshot-ocarina-of-time", "nome": "Zelda",
+                           "abrir": ["hefesto-hookshot"], "janela": "hookshot"}]}
+    assert _porta_com(jogos, ("hookshot",)).jogo_da_janela("HookShot") == HOOKSHOT
+    assert _porta_com(jogos, ()).jogo_da_janela("hookshot") is None
+    assert _porta_com(jogos, ("hookshot",)).jogo_da_janela("") is None
+    torto = {"hookshot": [{**jogos["hookshot"][0], "chave": "a b"}]}
+    assert _porta_com(torto, ("hookshot",)).jogo_da_janela("hookshot") is None
+
+    monkeypatch.setattr(jogos_locais, "jogos_de_janela_prontos", lambda: [])
+    for mesa in sorted(MESAS):
+        d = _servico(MESAS[mesa], "game", None)
+        d._mods_supervisor = SimpleNamespace(porta=_porta_com(jogos, ("hookshot",)))
+        _janela_em_foco(d, "hookshot")
+        dito = _dito_com(d, "Qualquer")
+        assert dito["jogo"] == HOOKSHOT
+        assert [c["jogo"] for c in dito["controles"]] == [HOOKSHOT] * 4
+
+
+def _identidade_de(d: Any, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    voltas = iter([False, True])
+    d._is_stopping = lambda: next(voltas)
+    d.bus = EventBus()
+    fila = d.bus.subscribe(EventTopic.JOGO_IDENTIDADE)
+    monkeypatch.setattr(ij, "INTERVALO_S", 0.0)
+    asyncio.run(ij.identidade_do_jogo_loop(d))
+    return _ultimo(fila)
+
+
+@pytest.mark.parametrize("fonte", ["caderno", "porta"])
+def test_o_perfil_trocou_e_o_jogo_identidade_dizem_o_mesmo_jogo_da_janela(
+        casa: Path, monkeypatch: pytest.MonkeyPatch, fonte: str) -> None:
+    caderno = [jogos_locais.JogoLocal(appid="", nome="Zelda", fonte="hookshot",
+                                      lancador="Hookshot", chave="hookshot", jogo=HOOKSHOT)]
+    jogos = {"hookshot": [{"chave": "hookshot-ocarina-of-time", "nome": "Zelda",
+                           "janela": "hookshot"}]}
+    monkeypatch.setattr(jogos_locais, "jogos_de_janela_prontos",
+                        lambda: caderno if fonte == "caderno" else [])
+    d = _servico(MESAS["2 e 2"], "game", None)
+    d._mods_supervisor = SimpleNamespace(porta=_porta_com(jogos, ("hookshot",)))
+    d.store.set_active_profile("Meu Zelda renomeado")
+    _janela_em_foco(d, "Hookshot")
+    assert _dito_com(d, "Meu Zelda renomeado")["jogo"] == HOOKSHOT
+    carga = _identidade_de(d, monkeypatch)
+    assert (carga["chave"], carga["loja"]) == (HOOKSHOT, "hookshot")
+
+    _janela_em_foco(d, "outro-programa")
+    assert _dito_com(d, "Meu Zelda renomeado")["jogo"] is None
+    assert _identidade_de(d, monkeypatch)["chave"] is None
+
+
+@pytest.mark.parametrize("mesa", sorted(MESAS))
+def test_a_janela_do_jogo_que_so_a_extensao_declara_entra_em_cena(
+        monkeypatch: pytest.MonkeyPatch, mesa: str) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import tato_vivo
+
+    monkeypatch.setattr(jogos_locais, "jogos_de_janela_prontos", lambda: [])
+    jogos = {"qualquer-lancador": [{"chave": "um-jogo", "nome": "Um jogo",
+                                    "janela": "Janela-Do-Jogo"}]}
+    d = _servico(MESAS[mesa], "daemon", None)
+    _janela_em_foco(d, "janela-do-jogo")
+    d._mods_supervisor = SimpleNamespace(porta=_porta_com(jogos, ("qualquer-lancador",)))
+    assert d._janela_de_jogo_em_foco() is True
+    assert tato_vivo.ha_jogo(d) is True
+    assert tato_vivo.jogo_do_ouvido(d) == "janela:janela-do-jogo"
+
+    d._mods_supervisor = SimpleNamespace(porta=_porta_com(jogos, ()))
+    assert d._janela_de_jogo_em_foco() is False
+    assert tato_vivo.ha_jogo(d) is False and tato_vivo.jogo_do_ouvido(d) == ""
+    d._mods_supervisor = None
+    assert d._janela_de_jogo_em_foco() is False

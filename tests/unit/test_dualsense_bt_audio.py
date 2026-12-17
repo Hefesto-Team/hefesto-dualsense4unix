@@ -4,6 +4,7 @@ import os
 import socket
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -13,6 +14,8 @@ from hefesto_dualsense4unix.core.ds_output_report import (
     bt_crc32,
 )
 from hefesto_dualsense4unix.integrations import dualsense_bt_audio as bt
+from hefesto_dualsense4unix.integrations import microfone_filtrado
+from tests.unit import pactl_json_de_mentira as pj
 
 
 def _report_de_audio(quadro: bytes, *, seq: int = 0, crc_ok: bool = True) -> bytes:
@@ -407,43 +410,337 @@ def test_descartes_vem_da_source_e_nao_sao_somados(par) -> None:  # type: ignore
         ponte.parar()
 
 
-class _RunnerFalso:
-       # (noqa-acento)
+class _SourceComOuvinte(_SourceFalsa):
 
-    def __init__(self, saida: str | None = "42\n", modulos: str = "") -> None:
+    def __init__(self, estado: str) -> None:
+        super().__init__()
+        self.estado_agora = estado
+
+    def estado(self) -> str:
+        return self.estado_agora
+
+
+@pytest.fixture()
+def retrato(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
+    vez = [0]
+    novo = retrato_do_som.RetratoDoSom(
+        ler=lambda argv: f"vez {vez[0]}" if "short" in argv else None
+    )
+    novo.reler(["sources"])
+    novo.assumir(None)
+    monkeypatch.setattr(retrato_do_som, "RETRATO", novo)
+
+    def mudar() -> None:
+        vez[0] += 1
+        novo.reler(["sources"])
+
+    novo.mudar = mudar  # type: ignore[attr-defined]
+    return novo
+
+
+@pytest.fixture()
+def retrato_morto(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
+    novo = retrato_do_som.RetratoDoSom(ler=lambda argv: None)
+    monkeypatch.setattr(retrato_do_som, "RETRATO", novo)
+    return novo
+
+
+def _ponte_com(par: _ParDeSockets, src: _SourceFalsa, final: str) -> bt.PonteMicBluetooth:
+    no = bt.NoDualSenseBT(
+        caminho=f"/dev/hidraw{final}", uniq=f"aa:bb:cc:00:00:{final}", produto=0x0CE6
+    )
+    return bt.PonteMicBluetooth(
+        no, opener=par.opener, decodificador=_DecodadorFalso(), source=src
+    )
+
+
+def _pedidos_de_ligar(par: _ParDeSockets) -> int:
+    return sum(1 for p in par.escritos if p[4] == bt.AUDIO_CONTROL_MIC_ON)
+
+
+def test_sem_ouvinte_a_ponte_do_radio_nao_le_relato_e_a_com_ouvinte_le(retrato, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "GUARDA_SEM_OUVINTE_S", 30.0)
+    quieto, ouvido = _ParDeSockets(), _ParDeSockets()
+    p1 = _ponte_com(quieto, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "01")
+    p2 = _ponte_com(ouvido, _SourceComOuvinte(bt.ESTADO_COM_OUVINTE), "02")
+    assert p1.iniciar() and p2.iniciar()
+    try:
+        for _ in range(40):
+            quieto.emitir(_report_de_input(bt.STATUS_MIC_MUDO))
+            ouvido.emitir(_report_de_input(0))
+        assert _esperar(lambda: p2.estatistica().quadros_input == 40)
+        time.sleep(0.2)
+        assert p1.estatistica().quadros_input == 0
+        assert _pedidos_de_ligar(quieto) == 0
+        retrato.mudar()
+        assert _esperar(lambda: p1.estatistica().mudo is True)
+        assert p1.estatistica().quadros_input == 40
+        assert _pedidos_de_ligar(quieto) == 0
+    finally:
+        p1.parar()
+        p2.parar()
+        quieto.fechar()
+        ouvido.fechar()
+
+
+def test_o_ouvinte_que_chega_acorda_a_ponte_pelo_evento_e_a_fala_entra(par, retrato) -> None:  # type: ignore[no-untyped-def]
+    src = _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE)
+    ponte = _ponte_com(par, src, "03")
+    assert ponte.iniciar()
+    try:
+        time.sleep(0.05)
+        src.estado_agora = bt.ESTADO_COM_OUVINTE
+        retrato.mudar()
+        assert _esperar(lambda: _pedidos_de_ligar(par) == 1, prazo=0.4)
+        par.emitir(_report_de_audio(bytes(bt.MIC_OPUS_LEN)))
+        assert _esperar(lambda: len(src.pcm) == 1, prazo=0.4)
+        assert ponte.mic_no_ar
+    finally:
+        ponte.parar()
+
+
+def test_a_palavra_do_usuario_acorda_a_ponte_que_dorme(par, retrato) -> None:  # type: ignore[no-untyped-def]
+    ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "04")
+    assert ponte.iniciar()
+    try:
+        time.sleep(0.05)
+        ponte.dizer_o_pedido_do_usuario(True)
+        assert _esperar(lambda: _pedidos_de_ligar(par) == 1, prazo=0.5)
+    finally:
+        ponte.parar()
+
+
+def test_a_ponte_que_dorme_para_sem_esperar_a_guarda(par, retrato) -> None:  # type: ignore[no-untyped-def]
+    ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "05")
+    assert ponte.iniciar()
+    time.sleep(0.05)
+    comeco = time.monotonic()
+    ponte.parar()
+    assert time.monotonic() - comeco < 0.5
+
+
+def test_o_controle_que_sai_enquanto_a_ponte_dorme_derruba_a_ponte(par, retrato_morto) -> None:  # type: ignore[no-untyped-def]
+    ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "06")
+    assert ponte.iniciar()
+    try:
+        par.controle.close()
+        assert _esperar(ponte.terminou_sozinha, prazo=3.0)
+    finally:
+        ponte.parar()
+
+
+class _SourceQueDemoraAResponder(_SourceComOuvinte):
+
+    def __init__(self) -> None:
+        super().__init__(bt.ESTADO_SEM_OUVINTE)
+        self.vezes = 0
+        self.segurando = threading.Event()
+        self.solta = threading.Event()
+
+    def estado(self) -> str:
+        self.vezes += 1
+        if self.vezes == 2:
+            self.segurando.set()
+            self.solta.wait(5.0)
+        return self.estado_agora
+
+
+def test_o_parar_que_chega_enquanto_a_ponte_olha_a_fonte_nao_perde_o_acordar(par, retrato, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "GUARDA_SEM_OUVINTE_S", 30.0)
+    src = _SourceQueDemoraAResponder()
+    ponte = _ponte_com(par, src, "07")
+    assert ponte.iniciar()
+    assert src.segurando.wait(2.0)
+    duracao: list[float] = []
+
+    def parar() -> None:
+        comeco = time.monotonic()
+        ponte.parar()
+        duracao.append(time.monotonic() - comeco)
+
+    fio = threading.Thread(target=parar, daemon=True)
+    fio.start()
+    assert _esperar(ponte._parar_evt.is_set)
+    time.sleep(0.1)
+    src.solta.set()
+    fio.join(5.0)
+    assert duracao and duracao[0] < 1.0
+
+
+def test_o_parar_entre_o_ultimo_olhar_e_o_sono_nao_perde_o_acordar(par, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
+    segurando, solta = threading.Event(), threading.Event()
+
+    class _RetratoQueDemora(retrato_do_som.RetratoDoSom):
+        @property
+        def vivo(self) -> bool:
+            if threading.current_thread().name.startswith("hefesto-btmic-"):
+                segurando.set()
+                solta.wait(5.0)
+            return True
+
+    monkeypatch.setattr(retrato_do_som, "RETRATO", _RetratoQueDemora(ler=lambda argv: None))
+    monkeypatch.setattr(bt, "GUARDA_SEM_OUVINTE_S", 30.0)
+    ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "0a")
+    assert ponte.iniciar()
+    assert segurando.wait(2.0)
+    duracao: list[float] = []
+
+    def parar() -> None:
+        comeco = time.monotonic()
+        ponte.parar()
+        duracao.append(time.monotonic() - comeco)
+
+    fio = threading.Thread(target=parar, daemon=True)
+    fio.start()
+    assert _esperar(ponte._parar_evt.is_set)
+    time.sleep(0.1)
+    solta.set()
+    fio.join(5.0)
+    assert duracao and duracao[0] < 1.0
+
+
+def test_o_audio_velho_do_descritor_nao_chega_ao_proximo_ouvinte(par, retrato, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "GUARDA_SEM_OUVINTE_S", 30.0)
+    src = _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE)
+    ponte = _ponte_com(par, src, "08")
+    assert ponte.iniciar()
+    try:
+        time.sleep(0.05)
+        par.emitir(_report_de_audio(bytes(bt.MIC_OPUS_LEN)))
+        par.emitir(_report_de_input(0))
+        retrato.mudar()
+        assert _esperar(lambda: ponte.estatistica().quadros_input == 1)
+        assert src.pcm == []
+        src.estado_agora = bt.ESTADO_COM_OUVINTE
+        retrato.mudar()
+        assert _esperar(lambda: _pedidos_de_ligar(par) == 1)
+        par.emitir(_report_de_audio(bytes(bt.MIC_OPUS_LEN)))
+        assert _esperar(lambda: len(src.pcm) == 1)
+    finally:
+        ponte.parar()
+
+
+def test_o_aviso_que_nao_muda_o_ouvinte_nao_faz_a_ponte_ler(par, retrato, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "GUARDA_SEM_OUVINTE_S", 30.0)
+    ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "09")
+    assert ponte.iniciar()
+    try:
+        time.sleep(0.05)
+        par.emitir(_report_de_input(0))
+        retrato.acordar()
+        time.sleep(0.3)
+        assert ponte.estatistica().quadros_input == 0
+        retrato.mudar()
+        assert _esperar(lambda: ponte.estatistica().quadros_input == 1)
+    finally:
+        ponte.parar()
+
+
+class _RunnerFalso:
+    def __init__(self, modulos: str = "") -> None:
         self.chamadas: list[list[str]] = []
-        self.saida = saida
         self.modulos = modulos
 
     def __call__(self, argv: list[str]) -> str | None:
         self.chamadas.append(argv)
-        if argv[:2] == ["pactl", "load-module"]:
-            return self.saida
         if argv == ["pactl", "list", "modules", "short"]:
             return self.modulos
         return ""
 
 
-def _primeiro(runner: _RunnerFalso, verbo: str) -> list[str]:
-    for argv in runner.chamadas:
-        if len(argv) > 1 and argv[1] == verbo:
-            return argv
-    raise AssertionError(f"nenhum `pactl {verbo}` em {runner.chamadas}")
+class _Filho:
+    pid = 4242
+
+    def __init__(self) -> None:
+        self.terminado = False
+
+    def poll(self) -> int | None:
+        return 0 if self.terminado else None
+
+    def terminate(self) -> None:
+        self.terminado = True
+
+    def kill(self) -> None:
+        self.terminado = True
+
+    def wait(self, timeout: float | None = None) -> int:
+        return 0
 
 
-def test_source_carrega_module_pipe_source_com_o_formato_do_mic(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+class _Lancador:
+    def __init__(self, *, cria_a_fifo: bool = True) -> None:
+        self.lancados: list[list[str]] = []
+        self.filhos: list[_Filho] = []
+        self.cria_a_fifo = cria_a_fifo
+
+    def __call__(self, argv: list[str]) -> _Filho:
+        self.lancados.append(list(argv))
+        if self.cria_a_fifo:
+            os.mkfifo(argv[2][: -len(".conf")] + ".fifo")
+        self.filhos.append(_Filho())
+        return self.filhos[-1]
+
+
+def _fonte(monkeypatch, tmp_path, nome: str = "hef_teste", modulos: str = ""):  # type: ignore[no-untyped-def]
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    monkeypatch.setattr(bt.shutil, "which", lambda _n: "/usr/bin/pactl")
-    runner = _RunnerFalso()
-    src = bt.SourceVirtualPipeWire(nome="hef_teste", descricao="Teste", runner=runner)
-    assert src.iniciar() is False
-    argv = _primeiro(runner, "load-module")
-    assert argv[:3] == ["pactl", "load-module", "module-pipe-source"]
-    assert "source_name=hef_teste" in argv
-    assert "format=s16le" in argv
-    assert f"rate={bt.MIC_TAXA_HZ}" in argv
-    assert f"channels={bt.MIC_CANAIS}" in argv
-    assert ["pactl", "unload-module", "42"] in runner.chamadas
+    monkeypatch.setattr(bt.shutil, "which", lambda n: f"/usr/bin/{n}")
+    monkeypatch.setattr(bt.SourceVirtualPipeWire, "_abrir_fifo", lambda self: True)
+    runner, lancar = _RunnerFalso(modulos=modulos), _Lancador()
+    src = bt.SourceVirtualPipeWire(nome=nome, descricao="Teste", runner=runner, lancar=lancar)
+    return src, runner, lancar
+
+
+def test_a_fonte_virtual_nao_carrega_modulo_no_servidor(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    pedidos: list[list[str]] = []
+    lancados: list[list[str]] = []
+
+    def runner(argv: list[str]) -> str:
+        pedidos.append(list(argv))
+        return ""
+
+    def lancar(argv: list[str]) -> _Filho:
+        lancados.append(list(argv))
+        return _Filho()
+
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setattr(bt.shutil, "which", lambda nome: f"/usr/bin/{nome}")
+    monkeypatch.setattr(bt, "_orfaos_se_o_pactl_responde", lambda fonte: [])
+    monkeypatch.setattr(bt, "_ESPERA_PELA_FIFO_S", 0.0)
+    monkeypatch.setattr(bt.SourceVirtualPipeWire, "_abrir_fifo", lambda self: True)
+    fonte = bt.SourceVirtualPipeWire(nome="hefesto_mic_teste", descricao="Teste", runner=runner, lancar=lancar)
+    assert fonte.iniciar()
+    assert not any("load-module" in a for a in pedidos), pedidos
+    assert lancados and lancados[0][:2] == ["pipewire", "-c"]
+    with open(lancados[0][2], encoding="utf-8") as arquivo:
+        conf = arquivo.read()
+    assert "libpipewire-module-pipe-tunnel" in conf and "hefesto_mic_teste" in conf
+    fonte.parar()
+
+
+def test_o_conf_do_filho_leva_o_formato_e_o_nome_do_mic(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    assert src.iniciar() is True
+    [[programa, opcao, caminho]] = lancar.lancados
+    assert (programa, opcao) == ("pipewire", "-c")
+    with open(caminho, encoding="utf-8") as arquivo:
+        conf = arquivo.read()
+    fifo = caminho[: -len(".conf")] + ".fifo"
+    assert caminho.endswith("/hefesto-hef_teste.conf")
+    assert "tunnel.mode = source" in conf
+    assert f'pipe.filename = "{fifo}"' in conf
+    assert f"audio.rate = {bt.MIC_TAXA_HZ} audio.channels = {bt.MIC_CANAIS}" in conf
+    assert 'node.name = "hef_teste"' in conf and 'node.description = "Teste"' in conf
+    assert f'priority.session = "{bt.PRIORIDADE_SESSAO_DA_PONTE}"' in conf
+    assert src.module_id == "4242"
+    src.parar()
+    assert lancar.filhos[0].terminado
+    assert not os.path.exists(caminho) and not os.path.exists(fifo)
 
 
 _MODULOS_COM_ORFAO = (
@@ -457,52 +754,235 @@ _MODULOS_COM_ORFAO = (
 )
 
 
-def test_o_modulo_orfao_com_o_mesmo_nome_e_derrubado_antes_do_load(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    monkeypatch.setattr(bt.shutil, "which", lambda _n: "/usr/bin/pactl")
-    runner = _RunnerFalso(modulos=_MODULOS_COM_ORFAO)
-    src = bt.SourceVirtualPipeWire(
-        nome="hefesto_mic_0000f0", descricao="Teste", runner=runner
-    )
-    src.iniciar()
-
-    verbos = [c[1] for c in runner.chamadas if len(c) > 1]
-    assert "unload-module" in verbos, "o órfão ficou de pé"
-    assert verbos.index("unload-module") < verbos.index("load-module")
-    assert ["pactl", "unload-module", "536870919"] in runner.chamadas
+def test_o_modulo_antigo_com_o_mesmo_nome_e_derrubado_antes_do_filho(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    src, runner, lancar = _fonte(monkeypatch, tmp_path, "hefesto_mic_0000f0", _MODULOS_COM_ORFAO)
+    assert src.iniciar() is True
+    assert ["pactl", "unload-module", "536870919"] in runner.chamadas, "o órfão ficou de pé"
     assert ["pactl", "unload-module", "536870920"] not in runner.chamadas
     assert ["pactl", "unload-module", "536870912"] not in runner.chamadas
+    assert len(lancar.lancados) == 1
+    src.parar()
 
 
-def test_sem_orfao_no_servidor_nada_e_derrubado(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    monkeypatch.setattr(bt.shutil, "which", lambda _n: "/usr/bin/pactl")
-    runner = _RunnerFalso(modulos=_MODULOS_COM_ORFAO)
-    src = bt.SourceVirtualPipeWire(
-        nome="hefesto_mic_0000d8", descricao="Teste", runner=runner
-    )
-    src.iniciar()
-    antes_do_load = [
-        c for c in runner.chamadas[: [x[1] for x in runner.chamadas].index("load-module")]
-    ]
-    assert all(c[1] != "unload-module" for c in antes_do_load)
+def test_o_filho_orfao_so_morre_sem_pai_do_hefesto(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    conf = "/run/user/1000/hefesto-hefesto_mic_0000f0.conf"
+
+    def processo(pid: int, pai: int, argv: list[str]) -> None:
+        pasta = tmp_path / str(pid)
+        pasta.mkdir()
+        (pasta / "cmdline").write_bytes(b"\0".join(a.encode() for a in argv) + b"\0")
+        (pasta / "stat").write_text(f"{pid} (x y) S {pai} 1 1\n", encoding="utf-8")
+
+    processo(10, 1, ["/usr/lib/systemd/systemd", "--user"])
+    processo(20, 1, ["python3", "-m", "hefesto_dualsense4unix", "daemon"])
+    processo(30, 10, ["/usr/bin/pipewire", "-c", conf])
+    processo(31, 20, ["pipewire", "-c", conf])
+    processo(32, 10, ["pipewire", "-c", conf + ".outro"])
+    processo(33, os.getpid(), ["pipewire", "-c", conf])
+    assert bt.filhos_orfaos(conf, raiz=tmp_path) == [30]
 
 
-def test_source_nao_publica_quando_o_load_module_falha(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    monkeypatch.setattr(bt.shutil, "which", lambda _n: "/usr/bin/pactl")
-    runner = _RunnerFalso(saida=None)
-    src = bt.SourceVirtualPipeWire(nome="hef_teste", descricao="Teste", runner=runner)
+def test_o_filho_que_morre_renasce_com_espera_que_dobra(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    relogio = [1000.0]
+    monkeypatch.setattr(bt.time, "monotonic", lambda: relogio[0])
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    runner_fontes = "1\thef_teste\tPipeWire\ts16le 1ch 48000Hz\tIDLE"
+    monkeypatch.setattr(src, "runner", lambda argv: runner_fontes)
+    assert src.iniciar() is True
+    assert src.no_ar() is True
+    lancar.filhos[-1].terminado = True
+    assert src.no_ar() is False
+    esperas = []
+    for _ in range(6):
+        assert src.renascer() is True
+        lancar.filhos[-1].terminado = True
+        assert src.renascer() is False, "renasceu sem esperar"
+        esperas.append(src._proxima - relogio[0])
+        relogio[0] = src._proxima
+    assert esperas == [5.0, 10.0, 20.0, 40.0, 60.0, 60.0]
+    relogio[0] += 2 * bt.RECUO_TETO_S + 1
+    assert src.renascer() is True
+    assert src._proxima - relogio[0] == 5.0
+    src.parar()
+
+
+def test_o_filho_que_morre_sozinho_fica_no_diario_uma_vez_com_o_codigo(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from structlog.testing import capture_logs
+
+    relogio = [1000.0]
+    monkeypatch.setattr(bt.time, "monotonic", lambda: relogio[0])
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    monkeypatch.setattr(src, "runner", lambda argv: "1\thef_teste\tPipeWire\ts16le 1ch 48000Hz\tIDLE")
+    assert src.iniciar() is True
+    relogio[0] += 2.5
+    lancar.filhos[-1].terminado = True
+    with capture_logs() as linhas:
+        assert src.no_ar() is False
+        assert src.no_ar() is False
+    mortes = [linha for linha in linhas if linha["event"] == "bt_mic_filho_morreu"]
+    assert [(m["rc"], m["viveu_s"], m["log_level"]) for m in mortes] == [(0, 2.5, "warning")], (
+        "o filho que morre sozinho sumia calado do diário")
+    src.parar()
+
+
+def test_o_filho_de_verdade_que_cai_antes_do_piso_e_colhido_e_renasce(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import subprocess
+    import sys
+
+    from structlog.testing import capture_logs
+
+    src, _runner, _lancar = _fonte(monkeypatch, tmp_path)
+    monkeypatch.setattr(src, "runner", lambda argv: "1\thef_teste\tPipeWire\ts16le 1ch 48000Hz\tIDLE")
+    filhos: list[subprocess.Popen[bytes]] = []
+
+    def lancar(argv: list[str]) -> subprocess.Popen[bytes]:
+        os.mkfifo(argv[2][: -len(".conf")] + ".fifo")
+        filhos.append(subprocess.Popen([sys.executable, "-c", "import sys; sys.exit(7)"]))
+        return filhos[-1]
+
+    src._lancar = lancar
+    assert src.iniciar() is True
+    pid = filhos[0].pid
+    estado = Path(f"/proc/{pid}/stat")
+    prazo = time.monotonic() + 5
+    while estado.exists() and estado.read_text().rsplit(")", 1)[1].split()[0] != "Z":
+        assert time.monotonic() < prazo, "o filho não saiu"
+        time.sleep(0.01)
+    with capture_logs() as linhas:
+        assert src.no_ar() is False, "o filho morto antes do piso de 5 s ficava como nó que ainda vai chegar"
+    assert not estado.exists(), "o filho morto ficou zumbi"
+    assert [(m["rc"], m["log_level"]) for m in linhas if m["event"] == "bt_mic_filho_morreu"] == [(7, "warning")]
+    assert src.renascer() is True
+    assert len(filhos) == 2 and src._processo is filhos[1]
+    src.parar()
+    assert filhos[1].poll() is not None
+
+
+def test_o_no_que_ainda_nao_apareceu_e_a_espera_nao_contam_como_sumico(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    relogio = [1000.0]
+    monkeypatch.setattr(bt.time, "monotonic", lambda: relogio[0])
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    monkeypatch.setattr(src, "runner", lambda argv: "")
+    assert src.iniciar() is True
+    assert src.no_ar() is None, "o filho acabou de nascer e o nó ainda não chegou à lista: não é sumiço"
+    relogio[0] += bt.RECUO_PISO_S
+    assert src.no_ar() is False, "o filho vivo sem nó depois da carência é sumiço"
+    assert src.renascer() is True
+    lancar.filhos[-1].terminado = True
+    assert src.no_ar() is None, "dentro da espera o canal não é desmontado de novo"
+    assert len(lancar.lancados) == 2
+    relogio[0] = src._proxima
+    assert src.no_ar() is False
+    assert src.renascer() is True
+    src.parar()
+
+
+def test_o_filho_orfao_morre_pelo_pid_antes_de_o_novo_nascer(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    src, _runner, _lancar = _fonte(monkeypatch, tmp_path)
+    passos: list[object] = []
+    vivos = {777}
+    monkeypatch.setattr(bt, "filhos_orfaos", lambda conf: sorted(vivos) if conf.endswith("/hefesto-hef_teste.conf") else [])
+    monkeypatch.setattr(bt.os, "kill", lambda pid, sinal: (passos.append((pid, sinal)), vivos.discard(pid)))
+    lancar_de_antes = src._lancar
+    src._lancar = lambda argv: (passos.append("filho"), lancar_de_antes(argv))[1]
+    assert src.iniciar() is True
+    assert passos == [(777, bt.signal.SIGTERM), "filho"]
+    src.parar()
+
+
+def _orfao_que_sai_devagar(monkeypatch, src, lancar, *, ouve_o_term: bool = True):  # type: ignore[no-untyped-def]
+    fifo = Path(src._caminho_do_fifo())
+    os.mkfifo(fifo)
+    vivos, sinais, passos = {777}, [], []
+    monkeypatch.setattr(bt, "filhos_orfaos", lambda conf: sorted(vivos))
+    monkeypatch.setattr(bt.os, "kill", lambda pid, sinal: sinais.append((pid, sinal)))
+
+    def o_tempo_passa(_segundos: float = 0.0) -> None:
+        if not vivos or not sinais or (not ouve_o_term and sinais[-1][1] != bt.signal.SIGKILL):
+            return
+        vivos.clear()
+        passos.append("órfão saiu")
+        if sinais[-1][1] == bt.signal.SIGTERM:
+            fifo.unlink(missing_ok=True)
+
+    def o_filho_novo_nasce(argv: list[str]) -> _Filho:
+        passos.append("filho")
+        filho = lancar(argv)
+        o_tempo_passa()
+        return filho
+
+    monkeypatch.setattr(bt.time, "sleep", o_tempo_passa)
+    src._lancar = o_filho_novo_nasce
+    return fifo, sinais, passos
+
+
+def test_o_orfao_que_sai_devagar_nao_apaga_a_fifo_do_filho_novo(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    fifo, sinais, passos = _orfao_que_sai_devagar(monkeypatch, src, lancar)
+    assert src.iniciar() is True
+    assert passos == ["órfão saiu", "filho"], "o filho novo nasceu antes de o órfão sair"
+    assert fifo.exists(), "o órfão, ao sair, apagou a FIFO que o filho novo já usa"
+    assert sinais == [(777, bt.signal.SIGTERM)]
+    src.parar()
+
+
+def test_o_orfao_que_nao_ouve_o_term_leva_o_kill_antes_do_filho_novo(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "_ESPERA_PELO_ORFAO_S", 0.1)
+    src, _runner, lancar = _fonte(monkeypatch, tmp_path)
+    fifo, sinais, passos = _orfao_que_sai_devagar(monkeypatch, src, lancar, ouve_o_term=False)
+    assert src.iniciar() is True
+    assert sinais == [(777, bt.signal.SIGTERM), (777, bt.signal.SIGKILL)]
+    assert passos == ["órfão saiu", "filho"]
+    assert fifo.exists(), "a FIFO velha que o KILL deixa não impede a nova"
+    src.parar()
+
+
+def test_o_filho_que_nao_sobe_nao_deixa_resto(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    src, _runner, _lancar = _fonte(monkeypatch, tmp_path)
+
+    def nao_sobe(argv: list[str]) -> _Filho:
+        raise FileNotFoundError(argv[0])
+
+    src._lancar = nao_sobe
     assert src.iniciar() is False
-    assert not any(c[1] == "unload-module" for c in runner.chamadas)
+    assert src.module_id is None
+    assert list(tmp_path.rglob("hefesto-hef_teste.*")) == []
+
+
+def test_a_fifo_que_ainda_nao_tem_leitor_espera_o_filho_abrir(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setattr(bt.shutil, "which", lambda n: f"/usr/bin/{n}")
+    lancar, leitores = _Lancador(), []
+    src = bt.SourceVirtualPipeWire(nome="hef_teste", descricao="Teste", runner=_RunnerFalso(), lancar=lancar)
+
+    def o_filho_abre_a_leitura(_segundos: float) -> None:
+        if not leitores:
+            fifo = lancar.lancados[0][2][: -len(".conf")] + ".fifo"
+            leitores.append(os.open(fifo, os.O_RDONLY | os.O_NONBLOCK))
+
+    monkeypatch.setattr(bt.time, "sleep", o_filho_abre_a_leitura)
+    try:
+        assert src.iniciar() is True, "a FIFO criada e ainda sem leitor derrubou o filho que estava subindo"
+        assert src.escrever(b"\0\0") is True
+    finally:
+        src.parar()
+        for fd in leitores:
+            os.close(fd)
+
+
+def test_o_conf_guarda_o_acento_do_nome_sem_escape() -> None:
+    conf = bt.conf_da_fonte("hef_teste", "/run/é.fifo", 48000, 1, bt.propriedades_da_source("Microfone do João"))
+    assert 'node.description = "Microfone do João"' in conf
+    assert 'pipe.filename = "/run/é.fifo"' in conf
 
 
 def test_source_sem_pactl_nao_tenta_nada(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(bt.shutil, "which", lambda _n: None)
-    runner = _RunnerFalso()
-    src = bt.SourceVirtualPipeWire(nome="hef_teste", descricao="Teste", runner=runner)
+    runner, lancar = _RunnerFalso(), _Lancador()
+    src = bt.SourceVirtualPipeWire(nome="hef_teste", descricao="Teste", runner=runner, lancar=lancar)
     assert src.iniciar() is False
     assert runner.chamadas == []
+    assert lancar.lancados == []
 
 
 def test_escrita_no_fifo_nunca_bloqueia(tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -519,6 +999,46 @@ def test_escrita_no_fifo_nunca_bloqueia(tmp_path) -> None:  # type: ignore[no-un
         src.parar()
     finally:
         os.close(leitor)
+
+
+CANAL_CRU = "hefesto_mic_aabbcc000001"
+O_FILTRO = microfone_filtrado.entrada_do_filtro(CANAL_CRU)
+
+
+def _servidor(*, voz: str | None, ouvem: tuple[tuple[str, bool], ...]):  # type: ignore[no-untyped-def]
+    def pactl(argv: list[str]) -> str:
+        if pj.e_lista_json(argv, "source-outputs"):
+            return pj.texto(*(
+                pj.fluxo(90 + i, 7, tipo="source", corked=pausado, props={"node.name": nome})
+                for i, (nome, pausado) in enumerate(ouvem)
+            ), pj.fluxo(99, 8, tipo="source", props={"node.name": "outra-fonte"}))
+        linhas = [f"7\t{CANAL_CRU}\tPipeWire\ts16le 1ch 48000Hz\tRUNNING"]
+        if voz is not None:
+            nome = microfone_filtrado.nome_da_voz(CANAL_CRU)
+            linhas.append(f"9\t{nome}\tPipeWire\tfloat32le 1ch 48000Hz\t{voz}")
+        return "\n".join(linhas)
+
+    return pactl
+
+
+@pytest.mark.parametrize(("voz", "ouvem", "liga"), [
+    ("IDLE", ((O_FILTRO, False),), False),
+    ("SUSPENDED", ((O_FILTRO, False), ("jogo", True)), False),
+    ("RUNNING", ((O_FILTRO, False),), True),
+    ("IDLE", ((O_FILTRO, False), ("jogo", False)), True),
+    (None, (("jogo", False),), True),
+    ("IDLE", (), True),
+])
+def test_o_filtro_da_casa_sozinho_nao_liga_o_microfone_pelo_radio(
+    voz: str | None, ouvem: tuple[tuple[str, bool], ...], liga: bool
+) -> None:
+    source = bt.SourceVirtualPipeWire(
+        nome=CANAL_CRU, descricao="Teste", runner=_servidor(voz=voz, ouvem=ouvem))
+    source._processo = _Filho()
+    ponte = bt.PonteMicBluetooth(
+        bt.NoDualSenseBT(caminho="/dev/null", uniq="aa:bb:cc:00:00:01", produto=0x0CE6),
+        source=source)
+    assert ponte._talvez_seguir_a_source(agora=10.0) is liga
 
 
 class _PonteFalsa:

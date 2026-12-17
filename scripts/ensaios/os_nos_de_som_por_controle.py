@@ -164,7 +164,7 @@ def censo(aparelhos: list) -> list[NoDoControle]:
         placa = placas.get(a.hidraw)
         for s in sinks:
             nome = s.get("Name", "")
-            if placa is not None and s.get("alsa.card") == placa.numero and nome.startswith("alsa_output"):
+            if placa is not None and s.get("api.alsa.card") == placa.numero and nome.startswith("alsa_output"):
                 no.sink_fisico = nome
             if _casa(nome, sink_de_dentro):
                 no.alto_falante_virtual = nome
@@ -198,7 +198,7 @@ def tabela(nos: list[NoDoControle]) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[1])
+    ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--observar", type=float, default=0.0, help="segundos relendo a lista a cada 2 s")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()

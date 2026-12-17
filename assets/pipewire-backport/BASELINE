@@ -1,6 +1,6 @@
 # O PipeWire e o WirePlumber da casa, fixados por hash.
 # Quem lê: scripts/construir_pipewire_backport.sh e
-# tests/unit/test_o_pipewire_da_casa_leva_a_cura_do_metadata.py. Nada aqui é
+# o install.sh. Nada aqui é
 # usado sem a conferência do SHA-256 da linha ao lado.
 #
 # A receita (O-PIPEWIRE-DA-CASA-LEVA-A-CURA-DO-METADATA-01, 15/10/2026): a

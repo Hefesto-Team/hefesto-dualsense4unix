@@ -39,7 +39,7 @@ DA_CASA = (
 )
 NADA_MUDA = re.compile(r"(?:^|[.;!?]\s+)nada\s+(?:muda|mudou|mudar[áa])\b", re.IGNORECASE)
 ABA_CITADA = re.compile(r"\b[Aa]bas?\s+((?:[A-ZÀ-Ý][\wÀ-ÿ]*)(?:(?:,\s*|\s+e\s+)[A-ZÀ-Ý][\wÀ-ÿ]*)*)")
-ABA_DA_TIRA = re.compile(r'<a class="aba[^"]*" href="[^"]+">([^<]+)</a>')
+ABA_DA_TIRA = re.compile(r'\("([^"]+)",\s*"\d\d-[a-z-]+"\)')
 
 
 def vazamentos(texto: str) -> list[str]:
@@ -51,11 +51,8 @@ def vazamentos(texto: str) -> list[str]:
 
 
 def abas_das_paginas(raiz: Path) -> set[str]:
-    pasta = raiz / "src" / "hefesto_dualsense4unix" / "interface" / "paginas"
-    nomes: set[str] = set()
-    for pagina in sorted(pasta.glob("*.html")) if pasta.is_dir() else []:
-        nomes.update(ABA_DA_TIRA.findall(pagina.read_text(encoding="utf-8")))
-    return nomes
+    monta = raiz / "src" / "hefesto_dualsense4unix" / "interface" / "monta.py"
+    return set(ABA_DA_TIRA.findall(monta.read_text(encoding="utf-8"))) if monta.is_file() else set()
 
 
 def abas_que_nao_existem(texto: str, raiz: Path) -> list[str]:

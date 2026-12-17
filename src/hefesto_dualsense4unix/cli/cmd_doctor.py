@@ -29,6 +29,7 @@ from hefesto_dualsense4unix.utils.repo_files import (
     bases_de_instalacao,
     encontrar_arquivo_do_repo,
 )
+from hefesto_dualsense4unix.utils.systemctl_do_usuario import systemctl_do_usuario
 
 console = Console()
 
@@ -286,10 +287,9 @@ def _linha_do_atraso(counters: Any, vida_s: float | None = None) -> tuple[str, s
 def _vida_do_servico_s() -> float | None:
     from hefesto_dualsense4unix.utils.identidade import HEFESTO
 
-    feito = subprocess.run(
-        ["systemctl", "--user", "show", HEFESTO.unit_daemon,
-         "--property=ActiveEnterTimestampMonotonic", "--value"],
-        capture_output=True, text=True, check=False, timeout=_PRAZO_DO_SYSTEMCTL_S,
+    feito = systemctl_do_usuario(
+        ["show", HEFESTO.unit_daemon, "--property=ActiveEnterTimestampMonotonic", "--value"],
+        prazo=_PRAZO_DO_SYSTEMCTL_S,
     )
     valor = feito.stdout.strip()
     if not valor.isdigit() or int(valor) <= 0:
@@ -599,10 +599,9 @@ def _linha_das_voltas_sozinho() -> tuple[str, str] | None:
     from hefesto_dualsense4unix.utils.identidade import HEFESTO
 
     try:
-        feito = subprocess.run(
-            ["systemctl", "--user", "show", HEFESTO.unit_daemon, "--property=NRestarts",
-             "--value"],
-            capture_output=True, text=True, check=False, timeout=_PRAZO_DO_SYSTEMCTL_S,
+        feito = systemctl_do_usuario(
+            ["show", HEFESTO.unit_daemon, "--property=NRestarts", "--value"],
+            prazo=_PRAZO_DO_SYSTEMCTL_S,
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return ("[INFO]", f"as voltas sozinho do serviço não se leem ({type(exc).__name__})")

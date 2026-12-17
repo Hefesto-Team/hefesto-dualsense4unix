@@ -7,11 +7,13 @@ import shutil
 import signal
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from hefesto_dualsense4unix.integrations import quem_o_jogo_le as qjl
+from hefesto_dualsense4unix.integrations import quem_segura_o_pad as qsp
 from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
 PID_STEAM = "4100"
@@ -147,3 +149,153 @@ def test_a_raiz_dada_a_mao_vale_mais_que_a_do_ambiente(raiz: Path, tmp_path: Pat
     assert slo.processos_da_steam(outra) == []
     assert qjl.pids_de_jogo(outra) == set()
     assert slo.steam_de_pe() is True
+
+
+def test_a_pergunta_do_jogo_aberto_nao_le_de_novo_o_ambiente_de_quem_ja_leu(
+    raiz: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(qjl, "_LIDOS_POR_PROGRAMA", {})
+    for n in range(40):
+        _processo(raiz, str(5000 + n), comm="bash", environ=" ".join(f"V{i}=x" for i in range(30)))
+        (raiz / str(5000 + n) / "exe").symlink_to("/usr/bin/bash")
+    _com_o_jogo(raiz)
+    lidos: list[str] = []
+    bruto = qjl._bruto
+
+    def contar(caminho: str) -> bytes:
+        if caminho.endswith("environ"):
+            lidos.append(caminho)
+        return bruto(caminho)
+
+    monkeypatch.setattr(qjl, "_bruto", contar)
+    assert qjl.ha_jogo_aberto(raiz_sys=str(raiz), raiz_dev=str(raiz)) is True
+    assert len(lidos) >= 41
+    lidos.clear()
+    assert qjl.ha_jogo_aberto(raiz_sys=str(raiz), raiz_dev=str(raiz)) is True
+    assert qjl.pids_de_jogo() == {int(PID_JOGO)}
+    assert all(f"/{PID_JOGO}/" in c for c in lidos), sorted(set(lidos))
+    shutil.rmtree(raiz / PID_JOGO)
+    (raiz / "5001" / "exe").unlink()
+    (raiz / "5001" / "exe").symlink_to("/x/game")
+    (raiz / "5001" / "environ").write_bytes(b"SteamGameId=4242\0")
+    lidos.clear()
+    assert qjl.pids_de_jogo() == set()
+    assert qjl.ha_jogo_aberto(raiz_sys=str(raiz), raiz_dev=str(raiz)) is True
+    assert [c for c in lidos if "/5001/" not in c] == []
+
+
+def test_com_o_jogo_assinado_a_pergunta_nao_varre_os_descritores_de_todos(
+    raiz: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(qjl, "_LIDOS_POR_PROGRAMA", {})
+    hid = tmp_path / "sys/class/hidraw/hidraw7/device"
+    hid.mkdir(parents=True)
+    (hid / "uevent").write_text("HID_PHYS=hefesto-vpad-1\nHID_UNIQ=02:fe:00:00:00:01\n")
+    (tmp_path / "dev").mkdir()
+    (tmp_path / "dev/hidraw7").write_bytes(b"")
+    _processo(raiz, "5000", comm="retroarch", cmdline="/usr/bin/retroarch -L snes9x")
+    (raiz / "5000/cgroup").write_text("0::/user.slice/app.slice/app-r-1.scope\n")
+    (raiz / "5000/fd").mkdir()
+    (raiz / "5000/fd/3").symlink_to(tmp_path / "dev/hidraw7")
+    varridas: list[str] = []
+    varrer = qjl._varrer
+
+    def contar(alvos: dict[int, str], raiz_proc: str, todos: bool) -> Any:
+        varridas.append(raiz_proc)
+        return varrer(alvos, raiz_proc, todos)
+
+    monkeypatch.setattr(qjl, "_varrer", contar)
+    raizes = {"raiz_proc": str(raiz), "raiz_sys": str(tmp_path / "sys"),
+              "raiz_dev": str(tmp_path / "dev")}
+    assert qjl.ha_jogo_aberto(**raizes) is True
+    assert varridas == [str(raiz)]
+    _com_o_jogo(raiz)
+    varridas.clear()
+    assert qjl.ha_jogo_aberto(**raizes) is True
+    assert varridas == []
+
+
+def _com_descritor(raiz: Path, pid: str, alvo: Path, *, comm: str = "bash") -> None:
+    _processo(raiz, pid, comm=comm)
+    (raiz / pid / "fd").mkdir()
+    (raiz / pid / "fd" / "3").symlink_to(alvo)
+
+
+def _relogio_de_um_segundo_por_leitura(monkeypatch: pytest.MonkeyPatch) -> None:
+    agora = [0.0]
+
+    def relogio() -> float:
+        agora[0] += 1.0
+        return agora[0]
+
+    monkeypatch.setattr(qjl, "time", SimpleNamespace(monotonic=relogio))
+    monkeypatch.setattr(qjl, "ORCAMENTO_DA_VARREDURA_S", 2.5)
+
+
+def test_a_varredura_que_estoura_o_prazo_diz_onde_parou_e_retoma_dali(
+    raiz: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    no = tmp_path / "hidraw9"
+    no.write_text("", encoding="utf-8")
+    for pid in ("10", "20", "30", "40"):
+        _com_descritor(raiz, pid, no)
+    alvos = {no.stat().st_ino: str(no)}
+    _relogio_de_um_segundo_por_leitura(monkeypatch)
+    parou: list[int] = []
+    primeira, inteira = qjl._varrer(alvos, str(raiz), True, 0, parou)
+    assert ([s.pid for s in primeira], inteira, parou) == ([10, 20], False, [30])
+    segunda, inteira = qjl._varrer(alvos, str(raiz), True, parou[0], [])
+    assert ([s.pid for s in segunda], inteira) == ([30, 40], True)
+
+
+class _VigiaQuieto:
+    def mexeram(self, alvos: dict[int, str]) -> bool:
+        return False
+
+
+def test_quem_segura_os_pads_completa_a_resposta_na_pergunta_seguinte(
+    raiz: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    no = tmp_path / "hidraw9"
+    no.write_text("", encoding="utf-8")
+    outro = tmp_path / "arquivo"
+    outro.write_text("", encoding="utf-8")
+    for pid in ("10", "20", "30"):
+        _com_descritor(raiz, pid, outro)
+    _com_descritor(raiz, "40", no, comm="jogo.exe")
+    pads = {"p1": SimpleNamespace(mac="02:fe:00:00:00:01", name="pad")}
+    opcoes = {
+        "raiz_proc": str(raiz),
+        "resolver": lambda uniq, **_k: {"hidraw": str(no), "hidraw_ino": no.stat().st_ino},
+        "raiz_dev": str(tmp_path),
+        "meu_pid": 1,
+    }
+    _relogio_de_um_segundo_por_leitura(monkeypatch)
+    ditos: list[dict[str, int]] = []
+    monkeypatch.setattr(qsp, "_diz_quem_aprovou",
+                        lambda achados, *_a: ditos.append({d: s.pid for d, s in achados.items()}))
+    quem = qsp.QuemSeguraOsPads(vigia=_VigiaQuieto())
+    assert quem(pads, **opcoes) == {}
+    assert ditos == []
+    resposta = quem(pads, **opcoes)
+    assert {dono: s.pid for dono, s in resposta.items()} == {"p1": 40}
+    assert quem(pads, **opcoes) == resposta
+    assert ditos == [{"p1": 40}]
+
+
+def test_a_memoria_dos_pads_soma_os_pedacos_e_so_fecha_no_ultimo(
+    raiz: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    no = tmp_path / "hidraw9"
+    no.write_text("", encoding="utf-8")
+    for pid in ("10", "20", "30", "40"):
+        _com_descritor(raiz, pid, no)
+    alvos = {no.stat().st_ino: str(no)}
+    _relogio_de_um_segundo_por_leitura(monkeypatch)
+    memoria = qjl._MemoriaDosPads()
+    monkeypatch.setattr(memoria, "_mexeram", lambda _alvos: False)
+    achados, inteira = memoria.varrer(alvos, str(raiz))
+    assert ([s.pid for s in achados], inteira) == ([10, 20], False)
+    achados, inteira = memoria.varrer(alvos, str(raiz))
+    assert ([s.pid for s in achados], inteira) == ([10, 20, 30, 40], True)
+    assert memoria.varrer(alvos, str(raiz)) == (achados, True)

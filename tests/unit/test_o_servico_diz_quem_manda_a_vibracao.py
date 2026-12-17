@@ -16,6 +16,7 @@ from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.daemon import ipc_handlers, ipc_server
 from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
 from hefesto_dualsense4unix.daemon.state_store import StateStore
+from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.mods.porta import Porta
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.testing import FakeController
@@ -173,7 +174,8 @@ async def test_a_extensao_pela_porta_sai_com_o_pid_do_par(
 
     porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: CABO,
-                  apelidos=ApelidosQueLembram())
+                  arbitro=lambda: fonte, apelidos=ApelidosQueLembram())
+    fonte = tv.FonteDeFora(tv.Teto())
     await porta.iniciar()
     porta.registrar("ficha", "lanc", os.getpid(), ["escrever:vibracao"])
     cliente = _base._Cliente(curto / "mods.sock")

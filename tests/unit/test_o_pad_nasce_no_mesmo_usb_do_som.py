@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import itertools
 import os
 import time
 from collections.abc import Callable
@@ -592,6 +593,19 @@ IDENTIDADE = "aa:bb:cc:00:00:11"
 INTERFACE_DO_GADGET = "/devices/platform/vhci_hcd.0/usb3/3-1/3-1:1.0"
 
 
+def _aparelho(numero: int) -> str:
+    return f"aa:bb:cc:00:00:1{numero}"
+
+
+def _interface(porta: int) -> str:
+    return f"/devices/platform/vhci_hcd.0/usb3/3-{porta}/3-{porta}:1.0"
+
+
+def _o_no_do_serial(serial: str) -> tuple[str, str]:
+    porta = int(serial.removeprefix(pad_usb.SERIAL_PREFIXO).split("-")[0])
+    return f"hidraw{porta}", _interface(porta)
+
+
 class ClienteDeMentira:
     def __init__(self, atraso_s: float = 0.0) -> None:
         self.desmontados: list[str] = []
@@ -962,6 +976,76 @@ class TestOPadEmUsbNaoQuebraOResto:
         assert ensaio.clientes[0].desmontados == ["hefesto-pad-0"]
         assert pad_usb.interface_do_aparelho(IDENTIDADE) is None
 
+    def _os_pads_do_jogo(
+        self, ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch, lugares: tuple[int, ...]
+    ) -> dict[int, Any]:
+        monkeypatch.setattr(ensaio.ug, "_GADGET_VARRE_S", 3600.0)
+        monkeypatch.setattr(ensaio.ug, "HIDRAW_DO_GADGET", _o_no_do_serial)
+        monkeypatch.setattr(ensaio.ug, "_enderecos_no_kernel", lambda: frozenset())
+        ensaio.jogo_aberto = True
+        ensaio.aparelho_presente = True
+        pads = {n: ensaio.pad(player=n, identity=_aparelho(n)) for n in lugares}
+        for pad in pads.values():
+            assert pad.start()
+            assert ensaio.esperar(lambda pad=pad: pad.is_bound)
+        return pads
+
+    def test_quem_assume_o_lugar_com_o_jogo_aberto_fica_com_o_gadget_do_lugar(
+        self, ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        pads = self._os_pads_do_jogo(ensaio, monkeypatch, (1, 2, 3, 4))
+        mac_do_4 = pads[4].mac
+        serial_do_4 = ensaio.pedidos[3][0]
+        pads[4].stop()
+        pads[1].ancorar_no_aparelho(_aparelho(4))
+        novo = ensaio.pad(player=4, identity=_aparelho(1))
+        try:
+            assert novo.start()
+            assert len(ensaio.pedidos) == 4, "a troca de número pediu um quinto gadget"
+            assert novo._gadget is not None and novo._gadget.serial == serial_do_4
+            assert novo.is_bound
+            assert novo.mac == mac_do_4
+            assert ensaio.guardadas[0x09][1:7] == ensaio.ug._mac_to_report_bytes(mac_do_4)
+            assert ensaio.ug.o_pad_do_aparelho_nasceu(_aparelho(1), 4) is False
+            assert [c.desmontados for c in ensaio.clientes] == [[], [], [], []]
+            assert pad_usb.interface_do_aparelho(_aparelho(1)) == _interface(4)
+            assert pad_usb.interface_do_aparelho(_aparelho(4)) == _interface(1)
+        finally:
+            novo.stop()
+            for n in (1, 2, 3):
+                pads[n].stop()
+
+    def test_dois_que_trocam_de_lugar_trocam_de_gadget_sem_derrubar_nenhum(
+        self, ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        pads = self._os_pads_do_jogo(ensaio, monkeypatch, (2, 3))
+        macs = {n: pad.mac for n, pad in pads.items()}
+        for pad in pads.values():
+            pad.stop()
+        novos = {}
+        try:
+            for lugar, dono in ((2, 3), (3, 2)):
+                novos[lugar] = ensaio.pad(player=lugar, identity=_aparelho(dono))
+                assert novos[lugar].start()
+                ensaio.ug.o_pad_do_aparelho_nasceu(_aparelho(dono), lugar)
+            assert len(ensaio.pedidos) == 2, "a troca pediu gadget novo com o jogo aberto"
+            assert {n: pad.mac for n, pad in novos.items()} == macs
+            assert [c.desmontados for c in ensaio.clientes] == [[], []]
+            assert ensaio.ug._GADGETS_ESTACIONADOS.quantos() == 0
+        finally:
+            for pad in novos.values():
+                pad.stop()
+
+    def test_o_pad_que_nasce_fora_do_gadget_derruba_o_do_lugar_dele(
+        self, ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        pads = self._os_pads_do_jogo(ensaio, monkeypatch, (2, 3))
+        for pad in pads.values():
+            pad.stop()
+        assert ensaio.ug.o_pad_do_aparelho_nasceu(_aparelho(2), 3) is True
+        assert [c.desmontados for c in ensaio.clientes] == [[], ["hefesto-pad-1"]]
+        assert ensaio.ug._GADGETS_ESTACIONADOS.quantos() == 1
+
     def test_o_gadget_que_cai_com_o_jogo_aberto_volta_ao_uhid(
         self, ensaio: EnsaioDoGadget
     ) -> None:
@@ -1139,9 +1223,9 @@ class TestOSomSeAncoraNoGadget:
         com, sem = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
         interface = "/devices/platform/vhci_hcd.0/usb3/3-1/3-1:1.0"
         pad_usb.registrar_gadget(com, interface)
-        propria = eh.ancora_do_gadget(com)
+        propria = eh.ancora_propria(com)
         assert propria is not None and propria.declarado == interface
-        assert eh.ancora_do_gadget(sem) is None
+        assert eh.ancora_propria(sem) is None
         assert eh.a_porta_e_dele(com, propria)
         assert not eh.a_porta_e_dele(sem, propria)
 
@@ -1155,7 +1239,7 @@ class TestOSomSeAncoraNoGadget:
 
         uniq = "aa:bb:cc:00:00:01"
         pad_usb.registrar_gadget(uniq, "/devices/platform/vhci_hcd.0/usb3/3-1/3-1:1.0")
-        ancora = eh.ancora_do_gadget(uniq)
+        ancora = eh.ancora_propria(uniq)
         assert ancora is not None
         props = eh.propriedades_do_endpoint(uniq, ancora, rotulo="Háptica")
         caminho = re.search(r"sysfs\.path=(\S+)", props)
@@ -1327,3 +1411,168 @@ class TestSemOKernelODoctorDizOContrato:
                 pad.stop()
         sem = [a for a in avisos if a["evento"] == "pad_usb_sem_contrato_fica_o_uhid"]
         assert sem == [{"evento": "pad_usb_sem_contrato_fica_o_uhid", "contratos": ["vhci_hcd"]}]
+
+
+def test_a_pergunta_do_jogo_aberto_fica_fora_do_fio_do_aperto(
+    ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+    from types import SimpleNamespace
+
+    fios: list[int] = []
+
+    def jogo_aberto() -> bool:
+        fios.append(threading.get_ident())
+        return True
+
+    monkeypatch.setattr(ensaio.ug, "JOGO_ABERTO", jogo_aberto)
+    pad = SimpleNamespace(
+        _pedido_ao_broker=None, time_fn=lambda: 100.0, _gadget_outra_vez_em=0.0,
+        blueprint=object(), player=1, _gadget_outra_vez=True,
+    )
+    assert ensaio.ug._tentar_o_gadget_outra_vez(pad) is False
+    assert threading.get_ident() not in fios
+    pedido = pad._pedido_ao_broker
+    assert pedido is not None and pedido.esperar(2.0)
+    assert fios and ensaio.pedidos == []
+    assert ensaio.ug._tentar_o_gadget_outra_vez(pad) is False
+    assert pad._gadget_outra_vez is True and pad._pedido_ao_broker is None
+    assert threading.get_ident() not in fios
+
+
+def _o_pad_herdado(
+    ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch, jogador: int, relogio: list[float]
+) -> tuple[Any, int, Any]:
+    import socket
+
+    from hefesto_dualsense4unix.utils import sd_notify
+
+    monkeypatch.setattr(sd_notify, "_guardadas", {})
+    monkeypatch.setattr(sd_notify, "_herdados", {})
+    monkeypatch.setattr(sd_notify, "_no_deposito", set())
+    monkeypatch.delenv("NOTIFY_SOCKET", raising=False)
+    ensaio.enumerado = (f"hidraw{jogador}", _interface(jogador))
+    pad = ensaio.pad(player=jogador, identity=_aparelho(jogador), time_fn=lambda: relogio[0])
+    kernel, servico = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    herdado = servico.detach()
+    nome = ensaio.ug._nome_do_uhid_no_deposito(pad)
+    sd_notify._herdados[nome] = herdado
+    sd_notify._no_deposito.add(nome)
+    return pad, herdado, kernel
+
+
+@pytest.mark.parametrize("jogador", [1, 2, 3, 4])
+def test_o_pad_herdado_no_uhid_volta_ao_usb_so_quando_o_jogo_fecha(
+    ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch, jogador: int
+) -> None:
+    relogio = [100.0]
+    identidade = _aparelho(jogador)
+    ensaio.jogo_aberto = True
+    pad, herdado, kernel = _o_pad_herdado(ensaio, monkeypatch, jogador, relogio)
+
+    def bombear() -> None:
+        relogio[0] += ensaio.ug._GADGET_VARRE_S + 0.1
+        pad.pump_ff()
+        assert ensaio.esperar(
+            lambda: pad._pedido_ao_broker is None or pad._pedido_ao_broker.pronto
+        )
+        pad.pump_ff()
+
+    try:
+        assert pad.start()
+        assert pad._fd == herdado and pad._gadget is None and ensaio.pedidos == []
+        for _ in range(3):
+            bombear()
+            assert pad._fd == herdado and pad._gadget is None, (
+                f"o P{jogador} trocou de pad com o jogo aberto"
+            )
+        assert ensaio.pedidos == []
+
+        ensaio.jogo_aberto = False
+        bombear()
+        assert pad._gadget is not None, (
+            f"o P{jogador} herdado no uhid não voltou ao USB virtual com o jogo fechado"
+        )
+        assert [p[2] for p in ensaio.pedidos] == [identidade]
+        assert ensaio.esperar(lambda: pad.is_bound)
+        assert pad_usb.interface_do_aparelho(identidade) == _interface(jogador)
+    finally:
+        pad.stop()
+        kernel.close()
+
+
+def test_o_pad_herdado_sem_o_contrato_do_nucleo_pergunta_uma_vez_e_fica_no_uhid(
+    ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    relogio = [100.0]
+    perguntas: list[int] = []
+
+    def contrato() -> list[str]:
+        perguntas.append(1)
+        return ["dummy_hcd"]
+
+    monkeypatch.setattr(ensaio.ug, "CONTRATO_QUE_FALTA", contrato)
+    pad, herdado, kernel = _o_pad_herdado(ensaio, monkeypatch, 2, relogio)
+    try:
+        assert pad.start()
+        for _ in range(4):
+            relogio[0] += ensaio.ug._GADGET_VARRE_S + 0.1
+            pad.pump_ff()
+            assert ensaio.esperar(
+                lambda: pad._pedido_ao_broker is None or pad._pedido_ao_broker.pronto
+            )
+            pad.pump_ff()
+        assert len(perguntas) == 1, f"sem o contrato do núcleo, o herdado perguntou {len(perguntas)} vezes"
+        assert pad._fd == herdado and pad._gadget is None and ensaio.pedidos == []
+        assert pad._gadget_outra_vez is False
+    finally:
+        pad.stop()
+        kernel.close()
+
+
+@pytest.mark.parametrize(
+    ("recusa", "passa"),
+    [("pad_usb_sem_udc_livre", True), ("pad_usb_falhou", True),
+     ("reject_serial_repetido", True), ("reject_alem_das_portas", True),
+     ("pad_usb_sem_contrato", False), ("reject_bad_product", False)],
+)
+def test_o_pad_recusado_de_passagem_pelo_broker_volta_ao_usb_e_o_recusado_de_vez_para(
+    ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch, recusa: str, passa: bool
+) -> None:
+    relogio = [100.0]
+    tentativas: list[float] = []
+    do_ensaio = ensaio.ug.PEDIR_O_PAD_USB
+
+    def pedir(serial: str, descritor: bytes, identidade: str, par: tuple[int, int]) -> Any:
+        tentativas.append(relogio[0])
+        if len(tentativas) <= 3:
+            ensaio.ug._RECUSAS_DO_BROKER[serial] = recusa
+            return None
+        ensaio.ug._RECUSAS_DO_BROKER.pop(serial, None)
+        return do_ensaio(serial, descritor, identidade, par)
+
+    monkeypatch.setattr(ensaio.ug, "_RECUSAS_DO_BROKER", {})
+    monkeypatch.setattr(ensaio.ug, "_CLIENTES_RECUSADOS", {})
+    monkeypatch.setattr(ensaio.ug, "PEDIR_O_PAD_USB", pedir)
+    pad, herdado, kernel = _o_pad_herdado(ensaio, monkeypatch, 3, relogio)
+    try:
+        assert pad.start()
+        for _ in range(40):
+            relogio[0] += 1.0
+            pad.pump_ff()
+            assert ensaio.esperar(
+                lambda: pad._pedido_ao_broker is None or pad._pedido_ao_broker.pronto
+            )
+            pad.pump_ff()
+        if not passa:
+            assert len(tentativas) == 1 and pad._gadget_outra_vez is False
+            assert pad._fd == herdado and pad._gadget is None
+            return
+        assert len(tentativas) == 4, f"depois de «{recusa}» o pad ficou no uhid: {tentativas}"
+        intervalos = [b - a for a, b in itertools.pairwise(tentativas)]
+        assert intervalos[0] < intervalos[1] < intervalos[2], intervalos
+        assert pad._gadget is not None and ensaio.esperar(lambda: pad.is_bound)
+        assert pad._recusas_passageiras == 0
+    finally:
+        pad.stop()
+        kernel.close()

@@ -102,6 +102,9 @@ def fonte_de_captura_do_uniq(
     return escolher_fonte(fontes, uniq, candidatos, usb)
 
 
+_NO_QUE_NAO_EXISTE = "No such entity"
+
+
 def definir_volume_da_captura(volume_pct: int, *, fonte: str | None) -> bool:
     alvo = fonte
     if not alvo:
@@ -120,14 +123,17 @@ def definir_volume_da_captura(volume_pct: int, *, fonte: str | None) -> bool:
         _avisar("audio_volume_captura_falhou", exc, fonte=alvo)
         return False
     if r.returncode != 0:
-        logger.warning(
-            "audio_volume_captura_recusado",
-            fonte=alvo,
-            rc=r.returncode,
-            err=(r.stderr or "").strip()[:120],
-        )
+        err = (r.stderr or "").strip()[:120]
+        if _NO_QUE_NAO_EXISTE in err:
+            logger.info("audio_volume_captura_sem_o_no", fonte=alvo)
+            return False
+        logger.warning("audio_volume_captura_recusado", fonte=alvo, rc=r.returncode, err=err)
         return False
     return True
+
+
+def no_de_captura_listado(no: str) -> bool:
+    return _no_listado(no)
 
 
 def _chave_do_controle(uniq: str | None) -> str:
@@ -335,6 +341,7 @@ __all__ = [
     "fonte_de_captura_do_controle",
     "fonte_de_captura_do_uniq",
     "guardar_o_volume_do_controle",
+    "no_de_captura_listado",
     "registrar_o_desfecho_do_volume",
     "volume_da_captura",
     "volume_guardado_do_controle",

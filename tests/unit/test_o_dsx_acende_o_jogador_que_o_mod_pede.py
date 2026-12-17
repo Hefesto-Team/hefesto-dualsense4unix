@@ -91,6 +91,24 @@ def test_o_rgb_update_acende_so_a_barra_do_jogador_pedido(indice: int) -> None:
     assert store.counter("udp.applied.RGBUpdate") == 1
 
 
+def test_o_rgb_update_nao_troca_a_luz_que_a_tela_manda() -> None:
+    handler, fc, store = _mesa()
+    perguntas: list[tuple[Any, Any]] = []
+
+    def a_luz_de_fora_vale(uniq: Any, cor: Any) -> bool:
+        perguntas.append((uniq, cor))
+        return uniq == UNIQS[1]
+
+    fc.a_luz_de_fora_vale = a_luz_de_fora_vale  # type: ignore[attr-defined]
+
+    _mandar(handler, _cor(0), _cor(1))
+
+    assert perguntas == [(UNIQS[0], (10, 20, 30)), (UNIQS[1], (10, 20, 30))]
+    assert fc.por_mac == [(UNIQS[1], "saida", OutputSpec(led=(10, 20, 30)))]
+    assert store.counter("udp.recusado.RGBUpdate") == 1
+    assert store.counter("udp.applied.RGBUpdate") == 1
+
+
 def test_o_indice_sem_jogador_nao_muda_ninguem_e_conta() -> None:
     handler, fc, store = _mesa()
 

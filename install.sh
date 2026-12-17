@@ -33,16 +33,10 @@ Flags:
                         POR DEFAULT, as regras canônicas + modules-load (uinput, uhid)
                         são aplicadas automaticamente (re-cópia é idempotente).
                         Se Flatpak Hefesto está instalado, também propaga.
-  --with-usb-quirk      OPT-IN (default OFF): aplica o quirk de boot
-                        usbcore.quirks=054c:0ce6:gn — a alavanca do
-                        storm -71 que PRESERVA o áudio do DualSense (ALTERNATIVA
-                        à regra 75 de áudio-off; use uma OU outra). É cmdline do
-                        kernel (NÃO é regra udev); ciente do bootloader
-                        (kernelstub/grub), idempotente e reversível. O install
-                        DEFAULT NÃO aplica (mudança de cmdline é sensível).
-                        ATENÇÃO: o passo 3e (cmdline gerenciado, DEFAULT) já
-                        grava esses MESMOS tokens de quirk — esta flag só
-                        adianta o passo 3b e é redundante com o default.
+  --with-usb-quirk      saiu em 14/12/2026: o usbcore.quirks que o Hefesto
+                        punha atrasava o cabo uns 10 s, e o -71 tem a cura do
+                        snd_usb_audio (passo 3c). Aceita e só avisa; o passo
+                        3e-quirk tira a entrada velha da linha de partida e do sysfs.
   --no-snd-quirk        OPT-OUT do quirk do snd_usb_audio (DEFAULT ON, passo
                         3c): grava /etc/modprobe.d/hefesto-dualsense-storm.conf
                         com quirk_flags do DualSense (ignore_ctl_error e
@@ -94,8 +88,8 @@ Flags:
                         sem economia de energia), modprobe.d do btusb
                         (enable_autosuspend=0), FastConnectable do BlueZ
                         (SEM restart do bluetoothd) e cmdline gerenciado
-                        (usbcore.autosuspend/usbcore.quirks com MERGE e
-                        registro de dono). --no-udev pula os que tocam /etc.
+                        (usbcore.autosuspend com MERGE e registro de dono; o
+                        usbcore.quirks velho do Hefesto sai). --no-udev pula os que tocam /etc.
   (DEFAULT) broker root hide-hidraw (fd-injection): passo
                         3h — esconde o hidraw FÍSICO do DualSense do JOGO
                         (cura de raiz do controle duplicado) via broker de
@@ -301,7 +295,6 @@ NO_FONTS=0
 NO_OSK=0
 WITH_WIREPLUMBER_FIX=1
 WITH_WIREPLUMBER_DISABLE_MIC=0
-WITH_USB_QUIRK=0
 NO_DKMS=0
 COM_UHID_CONTRAPRESSAO=0
 COM_TELA=0
@@ -338,7 +331,7 @@ for arg in "$@"; do
         --keep-dualsense-mic) WITH_WIREPLUMBER_FIX=0 ;;
         --no-doctor) RUN_DOCTOR=0 ;;
         --with-wireplumber-disable-mic) WITH_WIREPLUMBER_DISABLE_MIC=1 ;;
-        --with-usb-quirk)     WITH_USB_QUIRK=1 ;;
+        --with-usb-quirk)     printf '      aviso: --with-usb-quirk saiu (atrasava o cabo); o -71 tem a cura do snd_usb_audio\n' ;;
         --no-dkms)            NO_DKMS=1 ;;
         --uhid-contrapressao) COM_UHID_CONTRAPRESSAO=1 ;;
         --com-tela)           COM_TELA=1 ;;
@@ -394,7 +387,6 @@ case "${XDG_CURRENT_DESKTOP:-}:${XDG_SESSION_DESKTOP:-}" in
         DESKTOP_IS_WLROOTS=1 ;;
 esac
 
-step()  { printf '\n[%s] %s\n' "$1" "$2"; }
 ok()    { printf '      ok\n'; }
 _PULOS_DE_ROOT=""
 _PULOS_COMECARAM=0
@@ -403,13 +395,33 @@ _anotar_o_pulo_de_root() {
     case "$1" in
         *"sudo recusado"*|*"sudo ausente"*|*"sudo indisponível"*|*"sem o comando sudo"*|*"sem root agora"*)
             if [[ "${_PULOS_COMECARAM}" -eq 0 ]]; then
-                mkdir -p "${_PULOS_DE_ROOT%/*}" 2>/dev/null && : > "${_PULOS_DE_ROOT}" 2>/dev/null \
+                { mkdir -p "${_PULOS_DE_ROOT%/*}" && : > "${_PULOS_DE_ROOT}"; } 2>/dev/null \
                     && _PULOS_COMECARAM=1 || { _PULOS_DE_ROOT=""; return 0; }
             fi
-            printf '%s\n' "$1" >> "${_PULOS_DE_ROOT}" 2>/dev/null || true ;;
+            { printf '%s\n' "$1" >> "${_PULOS_DE_ROOT}"; } 2>/dev/null || true ;;
     esac
     return 0
 }
+_TEMPO_DOS_PASSOS=""
+_PASSO_ABERTO=""
+_PASSO_COMECOU=0
+_anotar_o_tempo_do_passo() {
+    [[ -n "${_TEMPO_DOS_PASSOS}" ]] || return 0
+    if [[ -n "${_PASSO_ABERTO}" ]]; then
+        { printf '%s\t%s\n' "$((SECONDS - _PASSO_COMECOU))" "${_PASSO_ABERTO}" >> "${_TEMPO_DOS_PASSOS}"; } 2>/dev/null || true
+    elif ! { mkdir -p "${_TEMPO_DOS_PASSOS%/*}" && : > "${_TEMPO_DOS_PASSOS}"; } 2>/dev/null; then
+        _TEMPO_DOS_PASSOS=""
+        return 0
+    fi
+    _PASSO_ABERTO="$1"
+    _PASSO_COMECOU=${SECONDS}
+}
+_fechar_o_tempo_dos_passos() {
+    [[ -z "${_PASSO_ABERTO}" ]] || _anotar_o_tempo_do_passo ""
+    _TEMPO_DOS_PASSOS=""
+    return 0
+}
+step()  { printf '\n[%s] %s\n' "$1" "$2"; _anotar_o_tempo_do_passo "[$1] $2"; }
 warn()  { printf '      aviso: %s\n' "$*"; _anotar_o_pulo_de_root "$*"; }
 die()   { printf '\nERRO: %s\n' "$*" >&2; exit 1; }
 
@@ -419,6 +431,7 @@ fi
 
 if [[ "${DRY_RUN:-0}" -eq 0 ]]; then
     _PULOS_DE_ROOT="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/install-pulou-root"
+    _TEMPO_DOS_PASSOS="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/install-tempo-por-passo.tsv"
 fi
 
 _sem_systemd_logind() {
@@ -1256,7 +1269,7 @@ _ensaio_camada() {
                 return 0
             fi
             _faria_root "instalar oito roteiros de Bluetooth em /usr/local/lib/hefesto-dualsense4unix/ (snapshot e restauro de bonds, watchdog, modo ativo)"
-            _faria_root "rodar bt_active_mode.sh AGORA (tira o Pro Controller do modo sniff — não reinicia o bluetoothd)"
+            _faria_root "rodar bt_active_mode.sh AGORA (tira o Pro Controller do modo sniff e desliga o LE do adaptador cujo firmware trava na busca LE enquanto houver controle nele — não reinicia o bluetoothd)"
             _faria_root "instalar /etc/systemd/system/bluetooth.service.d/10-hefesto-resilience.conf (Restart + WatchdogSec=0 + snapshot na parada)"
             _faria_root "instalar os timers hefesto-bt-bonds-snapshot e hefesto-bt-health-watchdog em /etc/systemd/system/ e habilitá-los"
             _faria_root "tirar /etc/systemd/system/hefesto-bt-health-watchdog.service.d/10-hefesto-maquina.conf, se uma instalação anterior o deixou (o nome do lugar vem do maquina.json da conta que está na sessão, e não da casa de quem instalou)"
@@ -1657,6 +1670,7 @@ if [[ "${FORMAT}" != "native" ]]; then
         _ensaio_resumo
         exit 0
     fi
+    _fechar_o_tempo_dos_passos
     printf '\n─────────────────────────────────────────\n'
     printf ' Hefesto - DualSense4Unix instalado (%s)\n' "${FORMAT}"
     printf ' Obs.: desligar do Steam Input, preparo dos jogos da Steam e os\n'
@@ -1705,10 +1719,12 @@ step "2/11" "preparando ambiente Python"
 
 _VENV_PYTHON="$(python_do_sistema)"
 
+_VENV_NASCEU=0
 if _motivo_da_venv="$(venv_doente "${VENV_DIR}" "${_VENV_PYTHON}" || venv_fora_do_sistema "${VENV_DIR}" "${_VENV_PYTHON}")"; then
     printf '      %s — recriando...\n' "${_motivo_da_venv}"
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _faria "APAGAR e recriar ${VENV_DIR} (${_motivo_da_venv})"
+        _VENV_NASCEU=1
     else
         rm -rf "${VENV_DIR}"
     fi
@@ -1717,8 +1733,10 @@ fi
 if [[ "${DRY_RUN:-0}" -eq 1 ]] && [[ ! -d "${VENV_DIR}" ]]; then
     "${_VENV_PYTHON}" -c 'import ensurepip' >/dev/null 2>&1 || run_pkg python-venv || true
     _faria "criar o venv em ${VENV_DIR} com ${_VENV_PYTHON} (--system-site-packages, para enxergar o PyGObject do sistema)"
+    _VENV_NASCEU=1
 elif [[ ! -d "${VENV_DIR}" ]]; then
     printf '      criando venv...\n'
+    _VENV_NASCEU=1
     if ! "${_VENV_PYTHON}" -m venv --system-site-packages "${VENV_DIR}" >/dev/null 2>&1; then
         printf '      módulo venv ausente — instalando pelo %s\n' "$(_familia_pacotes)"
         run_pkg python-venv || true
@@ -1800,11 +1818,15 @@ _pip_a_causa() {
     local registro="$1"
     if grep -qiE 'ResolutionImpossible|conflicting dependencies|incompatible with' "${registro}" 2>/dev/null; then
         printf 'conflito\n'
-    elif grep -qiE 'fatal error:|Failed building wheel|Failed to build|\bgcc\b|g\+\+|cc1|Python\.h|cannot find -l|error: command' "${registro}" 2>/dev/null; then
+    elif grep -qiE 'fatal error:|\bgcc\b|g\+\+|\bcc1(plus)?\b|Python\.h|cannot find -l|error: command' "${registro}" 2>/dev/null; then
+        printf 'compilacao\n'
+    elif grep -qiE 'NameResolutionError|Failed to resolve .[^ ]+. \(|Temporary failure in name resolution|Falha temporári[ao] na resolução de nome|Name or service not known|Nome ou serviço desconhecido|Network is unreachable|A rede está fora de alcance|Failed to establish a new connection|Connection (refused|reset|timed out|aborted)|ConnectTimeout|ReadTimeout|Max retries exceeded' "${registro}" 2>/dev/null; then
+        printf 'rede\n'
+    elif grep -qiE 'Failed building wheel|Failed to build' "${registro}" 2>/dev/null; then
         printf 'compilacao\n'
     elif grep -qiE 'requires? a different python|Requires-Python' "${registro}" 2>/dev/null; then
         printf 'python\n'
-    elif grep -qiE 'Failed to establish a new connection|Temporary failure in name resolution|Name or service not known|Network is unreachable|Connection (refused|reset|timed out|aborted)|ConnectTimeout|ReadTimeout|Max retries exceeded|SSLError|No matching distribution|Could not find a version that satisfies' "${registro}" 2>/dev/null; then
+    elif grep -qiE 'SSLError|No matching distribution|Could not find a version that satisfies' "${registro}" 2>/dev/null; then
         printf 'rede\n'
     else
         printf 'outra\n'
@@ -1833,6 +1855,15 @@ if [[ "${DRY_RUN:-0}" -eq 0 ]]; then
     if ! "${VENV_DIR}/bin/python" -m pip install --quiet --disable-pip-version-check \
             --upgrade pip packaging > "${_ESTADO_DO_INSTALL}/install-pip-atualizacao.log" 2>&1; then
         warn "não consegui atualizar o pip e o packaging da venv; sigo com os da venv (registro em ${_ESTADO_DO_INSTALL}/install-pip-atualizacao.log)"
+    fi
+fi
+
+if [[ "${_VENV_NASCEU}" -eq 1 && -r "${ROOT_DIR}/travas-python.txt" ]]; then
+    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+        _faria "instalar na venv nova as versões travadas de ${ROOT_DIR}/travas-python.txt"
+    elif ! instalar_as_travas "${VENV_DIR}/bin/pip" "${ROOT_DIR}/travas-python.txt" "${_VENV_NASCEU}" \
+            "${_ESTADO_DO_INSTALL}/install-pip-travas.log"; then
+        warn "as versões travadas não entraram (registro em ${_ESTADO_DO_INSTALL}/install-pip-travas.log); sigo com as mais novas que cabem nos pisos"
     fi
 fi
 
@@ -1883,7 +1914,7 @@ else
             80-*) rules_desc='motion sensors fora da API js legada' ;;
             81-hefesto-usb-power.rules) rules_desc='controles e adaptadores BT nunca dormem (USB)' ;;
             81-hefesto-usb-host-power.rules) rules_desc='hosts USB (xHCI) sem economia que derruba o barramento' ;;
-            82-nintendo-pro-nosniff.rules) rules_desc='Pro Controller sai do sniff na borda da conexão (BT)' ;;
+            82-nintendo-pro-nosniff.rules) rules_desc='Pro Controller sai do sniff e o adaptador que trava na busca LE fica sem LE com controle nele (BT)' ;;
             83-hefesto-bond-snapshot.rules) rules_desc='snapshot dos bonds BT na borda da conexão' ;;
             84-nintendo-pro-variant.rules) rules_desc='separa o Pro genuíno do 8BitDo clone (bcdDevice)' ;;
             *)    rules_desc='' ;;
@@ -1897,17 +1928,6 @@ else
         _faria_root "gravar /etc/modules-load.d/ para o uinput e o uhid subirem no boot, e recarregar o udev"
     else
         install_udev_host
-    fi
-fi
-
-if [[ "${WITH_USB_QUIRK}" -eq 1 ]]; then
-    step "3b" "quirk de boot usbcore.quirks (preserva o áudio do DualSense)"
-    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-        _faria_root "acrescentar usbcore.quirks=054c:0ce6:gn ao cmdline do kernel (kernelstub ou grub) — vale no PRÓXIMO boot"
-    elif bash "${ROOT_DIR}/scripts/install_usb_quirk.sh"; then
-        printf '      quirk aplicado (vale no próximo boot) — confira: scripts/install_usb_quirk.sh --status\n'
-    else
-        warn "install_usb_quirk.sh falhou — rode: sudo bash scripts/install_usb_quirk.sh"
     fi
 fi
 
@@ -2171,8 +2191,39 @@ aplicar_wifi_powersave_off() {
 step "3d-bis" "economia de energia do Wi-Fi USB Realtek (rtw88) OFF (conf.d do NetworkManager + na hora; com bateria, fica)"
 aplicar_wifi_powersave_off
 
+tirar_o_quirk_velho_do_usb() {
+    local dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py" visto feito a_mao resumo
+    visto="$(python3 -I "${dono}" quirk-ver 2>&1)" || true
+    a_mao="$(sed -n 's/^nenhum\t//p' <<<"${visto}")"
+    if [[ -n "${a_mao}" ]]; then
+        warn "o usbcore.quirks velho do Hefesto segue na linha de partida, e o carregador de boot daqui não é kernelstub, grub nem /etc/kernel/cmdline: ${a_mao}"
+    fi
+    visto="$(grep -vE '^(neste-boot|nenhum)' <<<"${visto}")" || true
+    if [[ -z "${visto}" ]]; then
+        [[ -n "${a_mao}" ]] || printf '      nada do Hefesto no usbcore.quirks\n'
+        return 0
+    fi
+    resumo="$(cut -f1,2,3 <<<"${visto}" | tr '\t\n' ' ;')"
+    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+        _faria_root "tirar o usbcore.quirks velho do Hefesto: ${resumo}"
+        return 0
+    fi
+    if ! sudo -n true 2>/dev/null; then
+        warn "o usbcore.quirks velho NÃO saiu (sudo indisponível) — rode: sudo python3 -I ${dono} quirk-remover"
+        return 0
+    fi
+    if feito="$(sudo python3 -I "${dono}" quirk-remover 2>&1)"; then
+        printf '      saiu: %s\n' "${resumo}"
+    else
+        warn "o usbcore.quirks velho NÃO saiu inteiro ($(sed -n 's/^falhou\t//p' <<<"${feito}" | tr '\n' ';')) — rode: sudo python3 -I ${dono} quirk-remover"
+    fi
+    if grep -q '^escreveu' <<<"${feito}"; then
+        anotar_reinicio_pendente "${_PENDENTE_DO_CMDLINE}"
+    fi
+}
+
 if [[ "${SKIP_UDEV}" -eq 0 ]] && command -v python3 >/dev/null 2>&1; then
-    step "3e" "cmdline do kernel (usbcore.autosuspend + usbcore.quirks com merge)"
+    step "3e" "cmdline do kernel (usbcore.autosuspend com merge)"
     _cmdline_bateria=0
     if _desempenho_tem_bateria; then _cmdline_bateria=1; fi
     _cmdline_log=/dev/null
@@ -2236,7 +2287,7 @@ PYEOF
             [[ "${_tagp}" == "plan" ]] || continue
             case "${_op}" in
                 skip)
-                    printf '      %s: pulado — este computador tem bateria (USB sem economia custaria a carga de quem joga fora da tomada); o usbcore.quirks do DualSense segue\n' \
+                    printf '      %s: pulado — este computador tem bateria (USB sem economia custaria a carga de quem joga fora da tomada)\n' \
                         "${_param}"
                     ;;
                 none)
@@ -2299,6 +2350,8 @@ PYEOF
             anotar_reinicio_pendente "${_PENDENTE_DO_CMDLINE}"
         fi
     fi
+    step "3e-quirk" "o usbcore.quirks que o Hefesto punha sai (linha de partida e sysfs)"
+    tirar_o_quirk_velho_do_usb
 fi
 
 step "3e-trava" "a trava comum do rádio (o watchdog root e o daemon no mesmo arquivo)"
@@ -3298,11 +3351,12 @@ readonly GLYPHS_SRC="${ROOT_DIR}/assets/glyphs"
 readonly GLYPHS_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/glyphs"
 
 if [[ "${DRY_RUN:-0}" -eq 1 && -d "${GLYPHS_SRC}" ]]; then
-    _faria "copiar os glifos dos botões (assets/glyphs/*.svg) para ${GLYPHS_TARGET}/"
+    _faria "copiar os glifos dos botões (assets/glyphs/*.svg) para ${GLYPHS_TARGET}/ e tirar os 28 desenhos repetidos de versões antigas"
 elif [[ -d "${GLYPHS_SRC}" ]]; then
     mkdir -p "${GLYPHS_TARGET}"
     cp -f "${GLYPHS_SRC}"/*.svg "${GLYPHS_TARGET}/" 2>/dev/null || \
         warn "nenhum glifo copiado de ${GLYPHS_SRC} — a interface cai no desenho embutido"
+    rm -f "${GLYPHS_TARGET}"/*_active.svg
 fi
 
 readonly LAUNCH_WRAPPER_SRC="${ROOT_DIR}/assets/hefesto-launch.sh"
@@ -4113,7 +4167,7 @@ fi
 
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "instalar o vigia do vdf em ${HOME}/.config/systemd/user/hefesto-steam-input-guard.{path,timer,service} e habilitá-lo (repõe o que a Steam reescrever ao sair)"
-    _faria "  (com placa NVIDIA e shaders da Steam acima de 4 GB, desliga o pré-cache de shaders dela; o uninstall devolve)"
+    _faria "  (religa o pré-cache de shaders da Steam que uma versão anterior do Hefesto desligou, só com a Steam fechada; o que você desligou fica)"
     if [[ "${KEEP_STEAM_INPUT}" -eq 1 ]]; then
         _faria "  (com --keep-steam-input, sem a linha que desliga o Steam Input: ele repõe só o atalho de inicialização e o Proton pinado)"
     fi
@@ -4163,6 +4217,14 @@ else
     else
         warn "não consegui habilitar o guard --user (sessão systemd ausente?) — será pego no próximo login"
     fi
+    _sh_rc=0
+    python3 "${SHADERS_DA_STEAM_PY}" --devolver || _sh_rc=$?
+    if [[ "${_sh_rc}" -eq 3 ]]; then
+        printf '      o pré-cache de shaders que uma versão anterior desligou volta quando a Steam fechar (o vigia devolve)\n'
+    elif [[ "${_sh_rc}" -ne 0 ]]; then
+        warn "o pré-cache de shaders da Steam não voltou — rode com a Steam fechada: python3 ${SHADERS_DA_STEAM_PY} --devolver"
+    fi
+    unset _sh_rc
 fi
 
 step "11b" "Steam: migrar Launch Options antigas para o wrapper hefesto-launch"
@@ -4291,6 +4353,7 @@ religar_o_vigia_se_parei
 trap _cleanup_sudo_keepalive EXIT
 
 if [[ "${RUN_DOCTOR}" -eq 1 ]]; then
+    _anotar_o_tempo_do_passo "[doctor] conferência final"
     printf '\n'
     printf '─────────────────────────────────────────\n'
     printf ' Conferência final (doctor)\n'
@@ -4319,6 +4382,7 @@ if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _ensaio_resumo
     exit 0
 fi
+_fechar_o_tempo_dos_passos
 printf '\n'
 printf '─────────────────────────────────────────\n'
 printf ' Hefesto - DualSense4Unix instalado\n'
@@ -4346,24 +4410,6 @@ if command -v flatpak >/dev/null 2>&1 \
     printf '─────────────────────────────────────────\n'
 fi
 
-QUIRK_MARKER="054c:0ce6:gn"
-quirk_ativo=0
-quirk_agendado=0
-if grep -q "${QUIRK_MARKER}" /proc/cmdline 2>/dev/null; then quirk_ativo=1; fi
-if [[ -r /sys/module/usbcore/parameters/quirks ]] && grep -q "${QUIRK_MARKER}" /sys/module/usbcore/parameters/quirks 2>/dev/null; then quirk_ativo=1; fi
-if [[ -r /etc/kernelstub/configuration ]] && grep -q "${QUIRK_MARKER}" /etc/kernelstub/configuration 2>/dev/null; then quirk_agendado=1; fi
-if [[ -r /etc/default/grub ]] && grep -q "${QUIRK_MARKER}" /etc/default/grub 2>/dev/null; then quirk_agendado=1; fi
-if [[ "${quirk_ativo}" -eq 0 && "${quirk_agendado}" -eq 1 ]]; then
-    anotar_reinicio_pendente "${_PENDENTE_DO_CMDLINE}"
-elif [[ "${quirk_ativo}" -eq 0 ]]; then
-    printf '\n'
-    printf ' Vai usar o MICROFONE do DualSense no cabo?\n'
-    printf '   O quirk de áudio USB segura o storm -71 com o mic ligado, e o\n'
-    printf '   install não o escreveu na linha de comando do kernel. Para\n'
-    printf '   aplicá-lo (vale no próximo boot):\n'
-    printf '     bash scripts/install_usb_quirk.sh\n'
-    printf '─────────────────────────────────────────\n'
-fi
 [[ "${DRY_RUN:-0}" -eq 1 ]] || rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/install-pendente"
 [[ -z "${_PULOS_DE_ROOT:-}" || "${_PULOS_COMECARAM:-0}" -eq 1 ]] || rm -f "${_PULOS_DE_ROOT}"
 [[ "${DRY_RUN:-0}" -ne 1 ]] || _faria "guardar as flags desta linha em ${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/install-escolhas (o install do fecho da janela repete as mesmas)"

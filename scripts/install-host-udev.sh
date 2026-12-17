@@ -355,6 +355,10 @@ if [[ "${MODO}" == "remover" ]]; then
         for unidade in "${UNIDADES[@]}"; do
             cmd+="rm -f '${UNIT_DEST}/${unidade}'; "
         done
+        cmd+="if [ -f '${LIB_DEST}/bt_active_mode.sh' ]; then "
+        cmd+="bash '${LIB_DEST}/bt_active_mode.sh' --devolver-le >/dev/null 2>&1 || true; fi; "
+        cmd+="rm -rf '${BONDS_DEST}/le-desligado' '${BONDS_DEST}/trava-na-busca-le.tsv' "
+        cmd+="'${BONDS_DEST}/trava-na-busca-le.tsv.novo'; "
         for arquivo in "${ARQUIVOS_DA_LIB[@]}"; do
             cmd+="rm -f '${LIB_DEST}/${arquivo}'; "
         done

@@ -559,7 +559,8 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"hci{ar.hci} {_mascarar(endereco)} janela={ar.janela_s}s "
             f"acl_rx/s={ar.entrada_por_s} acl_tx/s={ar.saida_por_s} "
-            f"B_rx/s={ar.bytes_entrada_por_s} erros/s={ar.erros_por_s} "
+            f"B_rx/s={ar.bytes_entrada_por_s} B_tx/s={ar.bytes_saida_por_s} "
+            f"erros/s={ar.erros_por_s} "
             f"acl={ar.acl_mtu}:{ar.acl_pkts} conexoes="
             f"{len(ar.conexoes) if ar.conexoes is not None else 'não sei'}"
             + (f" motivo={ar.motivo!r}" if ar.motivo else "")

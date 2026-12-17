@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from evdev import ecodes
 
+from hefesto_dualsense4unix.core import demora_do_aperto as da
 from hefesto_dualsense4unix.core import evdev_reader as er
 from hefesto_dualsense4unix.core import roteador_de_movimento as roteador
 from hefesto_dualsense4unix.core.controller import ControllerState
@@ -420,3 +421,42 @@ def test_o_despertador_nao_empilha_chamadas_enquanto_a_volta_nao_come_a_anterior
     asyncio.run(cenario())
     assert chamadas == [], f"{len(chamadas)} chamadas ao laço asyncio"
     assert 1 <= daemon.store.counter("poll.volta_do_aperto") <= 2
+
+
+def test_a_demora_do_aperto_vai_do_evento_mais_antigo_ate_a_entrega() -> None:
+    agora = [100.0]
+    demoras = da.DemoraDoAperto(agora=lambda: agora[0])
+    demoras.chegou("aa:bb:cc:00:00:01", 99.990)
+    demoras.chegou("aa:bb:cc:00:00:01", 99.999)
+    demoras.chegou("aa:bb:cc:00:00:02", 99.940)
+    assert demoras.entregue() == []
+    agora[0] = 100.0 + da.JANELA_S
+    demoras.chegou("aa:bb:cc:00:00:01", agora[0] - 0.002)
+    assert demoras.entregue() == [
+        {"controle": "aa:bb:cc:00:00:01", "apertos": 2, "pior_ms": 10.0,
+         "acima_de_8_ms": 1, "acima_de_16_ms": 0, "acima_de_50_ms": 0},
+        {"controle": "aa:bb:cc:00:00:02", "apertos": 1, "pior_ms": 60.0,
+         "acima_de_8_ms": 1, "acima_de_16_ms": 1, "acima_de_50_ms": 1},
+    ]
+    assert demoras.entregue() == []
+
+
+def test_o_primario_que_a_volta_nao_entrega_espera_quem_o_entrega() -> None:
+    agora = [100.0]
+    demoras = da.DemoraDoAperto(agora=lambda: agora[0])
+    demoras.chegou("aa:bb:cc:00:00:01", 99.990)
+    demoras.chegou("aa:bb:cc:00:00:02", 99.990)
+    assert demoras.entregue(lambda controle: controle != "aa:bb:cc:00:00:01") == []
+    assert list(demoras._esperando) == ["aa:bb:cc:00:00:01"]
+    agora[0] = 100.0 + da.JANELA_S
+    linhas = demoras.entregue(lambda controle: controle == "aa:bb:cc:00:00:01")
+    assert [(linha["controle"], linha["pior_ms"]) for linha in linhas] == [
+        ("aa:bb:cc:00:00:01", 60010.0), ("aa:bb:cc:00:00:02", 10.0)]
+
+
+def test_o_aperto_do_leitor_entra_na_conta_da_demora(monkeypatch: pytest.MonkeyPatch) -> None:
+    demoras = da.DemoraDoAperto(agora=lambda: 50.0)
+    monkeypatch.setattr(er, "DEMORAS", demoras)
+    leitor = _leitor(1)
+    _apertar(leitor, ecodes.BTN_SOUTH, 1)
+    assert len(demoras._esperando) == 1

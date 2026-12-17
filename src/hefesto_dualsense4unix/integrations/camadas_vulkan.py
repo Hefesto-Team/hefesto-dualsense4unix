@@ -15,6 +15,7 @@ try:
     from ..utils.arquivo_de_terceiro import escrever as escrever_de_terceiro
     from ..utils.arquivo_de_terceiro import ler as ler_de_terceiro
 except ImportError:  # pragma: no cover
+    sys.path.append(str(Path(__file__).resolve().parents[1] / "utils"))
     from arquivo_de_terceiro import (  # type: ignore[no-redef]
         escrever as escrever_de_terceiro,
     )
@@ -350,7 +351,6 @@ def censo(home: Path | None = None, *, com_nomes: bool = True) -> list[PrefixoDe
 
 AMBIENTE_SEM_AS_CAMADAS_DA_STEAM: tuple[str, ...] = (
     "DISABLE_VK_LAYER_VALVE_steam_overlay_1=1",
-    "DISABLE_VK_LAYER_VALVE_steam_fossilize_1=1",
 )
 
 ESCOLHA_RELPATH = "hefesto-dualsense4unix/camadas_da_steam_fora.env"
@@ -385,12 +385,26 @@ def gravar_camadas_da_steam_fora(fora: bool, config_home: Path | None = None) ->
     alvo.parent.mkdir(parents=True, exist_ok=True)
     tmp = alvo.with_name(f"{alvo.name}.tmp")
     tmp.write_text(
-        "# O «Corrigir Vulkan» da aba Sistema: o lançador entrega estas linhas ao\n"
+        "# As correções automáticas da aba Sistema: o lançador entrega esta linha ao\n"
         "# jogo. Sem este arquivo, a Steam decide.\n"
         + "".join(f"{linha}\n" for linha in AMBIENTE_SEM_AS_CAMADAS_DA_STEAM),
         encoding="utf-8",
     )
     os.replace(tmp, alvo)
+
+
+def tirar_as_linhas_velhas_da_escolha(config_home: Path | None = None) -> bool:
+    try:
+        bruto = caminho_da_escolha(config_home).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    velhas = [linha for linha in bruto.splitlines()
+              if linha.startswith("DISABLE_VK_LAYER_")
+              and linha not in AMBIENTE_SEM_AS_CAMADAS_DA_STEAM]
+    if not velhas or not camadas_da_steam_fora(config_home):
+        return False
+    gravar_camadas_da_steam_fora(True, config_home)
+    return True
 
 
 def a_steam_instalou_as_camadas(home: Path | None = None) -> bool:

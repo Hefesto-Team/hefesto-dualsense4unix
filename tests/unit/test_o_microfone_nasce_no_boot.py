@@ -148,10 +148,10 @@ async def test_o_controle_plugado_na_partida_nasce_no_ar(mesa: _Mesa) -> None:
         "a palavra não foi dita na partida — o `0x32` sai desligado"
     )
     assert P1 in mesa.registro.abertos(), "o canal do controle não foi pedido"
-    assert mesa.eleitor.eleito == P1, (
-        "numa máquina sem outro microfone, o controle da partida não virou a "
-        "fonte padrão"
+    assert mesa.eleitor.chamadas == [], (
+        f"a partida escreveu o microfone padrão sem aperto de botão: {mesa.eleitor.chamadas}"
     )
+    assert mesa.eleitor.eleito is None
 
 
 @pytest.mark.asyncio
@@ -202,10 +202,10 @@ async def test_a_partida_nao_passa_por_cima_do_controle_que_o_usuario_escolheu(
     )
     daemon = await _subir_e_esperar_a_partida(mesa, _config(), (P1, P2))
 
-    assert mesa.eleitor.chamadas == [P2], (
-        "a partida do daemon elegeu outro controle por cima da escolha gravada "
-        f"de quem usa: {mesa.eleitor.chamadas}"
+    assert mesa.eleitor.chamadas == [], (
+        f"a partida reescreveu a escolha que já estava gravada: {mesa.eleitor.chamadas}"
     )
+    assert mesa.eleitor.eleito == P2, "o eleitor não adotou a escolha gravada do controle"
     no_ar = hotkey._no_ar_da_sessao(daemon)
     assert no_ar.esta(P1) and no_ar.esta(P2), (
         "respeitar a escolha de quem usa custou o AR de um dos dois"
@@ -245,4 +245,23 @@ async def test_a_partida_com_o_connect_lento_nasce_cada_controle_no_ar(
     no_ar = hotkey._no_ar_da_sessao(daemon)
     fora = [u for u in uniqs if not no_ar.esta(u)]
     assert not fora, f"com o connect lento, {len(fora)} de {quantos} controle(s) não nasceram no ar"
-    assert mesa.eleitor.chamadas == [uniqs[0]], mesa.eleitor.chamadas
+    assert mesa.eleitor.chamadas == [], mesa.eleitor.chamadas
+
+
+@pytest.mark.asyncio
+async def test_a_partida_nao_adota_o_microfone_do_computador_como_do_controle(
+    mesa: _Mesa,
+) -> None:
+    from pathlib import Path
+
+    estado = Path.home() / ".local" / "state" / "wireplumber"
+    estado.mkdir(parents=True, exist_ok=True)
+    (estado / "default-nodes").write_text(
+        f"[default-nodes]\ndefault.configured.audio.source={HEADSET}\n", encoding="utf-8"
+    )
+
+    daemon = await _subir_e_esperar_a_partida(mesa, _config())
+
+    assert mesa.eleitor.chamadas == []
+    assert mesa.eleitor.eleito is None, "o microfone do computador foi tomado pelo do controle"
+    assert hotkey._no_ar_da_sessao(daemon).esta(P1)

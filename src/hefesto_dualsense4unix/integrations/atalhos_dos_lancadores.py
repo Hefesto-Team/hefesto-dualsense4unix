@@ -7,7 +7,7 @@ import json
 import os
 import re
 import tempfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -186,7 +186,25 @@ def _o_exec_ou_o_motivo(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLa
             argv[0], porta.caminho_da_sessao(), porta.pastas_que_a_caixa_escreve())
     if not resolvido:
         return None, f"o comando {argv[0]!r} não é um lançador conhecido fora da caixa"
-    return " ".join(_termo_do_exec(t) for t in [resolvido, *termos]), ""
+    linha = [resolvido, *termos]
+    return " ".join(_termo_do_exec(t) for t in linha_do_atalho(
+        bloco.chave, jogo.chave, linha, censo._onde(lar).lar)), ""
+
+
+def linha_pelo_hefesto_launch(argv: Sequence[str], casa: Path | None = None) -> list[str]:
+    from hefesto_dualsense4unix.integrations.steam_launch_options import WRAPPER_HOME_RELPATH
+
+    hefesto_launch = (casa or Path.home()) / WRAPPER_HOME_RELPATH
+    return [str(hefesto_launch), *argv] if os.access(hefesto_launch, os.X_OK) else list(argv)
+
+
+def linha_do_atalho(mod_id: str, chave: str, argv: Sequence[str],
+                    casa: Path | None = None) -> list[str]:
+    from hefesto_dualsense4unix.daemon.launch_env import VARIAVEL_DO_JOGO, jogo_de_fora
+
+    linha = linha_pelo_hefesto_launch(argv, casa)
+    jogo = jogo_de_fora(mod_id, chave) if len(linha) > len(argv) and chave else None
+    return ["env", f"{VARIAVEL_DO_JOGO}={jogo}", *linha] if jogo else linha
 
 
 def escritas_das_extensoes(bloco: censo.LancadorDaModificacao,

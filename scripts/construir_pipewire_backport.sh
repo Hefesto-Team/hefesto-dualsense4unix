@@ -267,7 +267,7 @@ avisar_do_libbluetooth_dev() {
     arch="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
     ver="$(dpkg-query -W -f='${Version}' "libbluetooth3:${arch}" 2>/dev/null || true)"
     [[ "${ver}" == *~hefesto* ]] || return 0
-    deb="${HEFESTO_BLUEZ_CACHE:-${HOME}/.cache/hefesto-dualsense4unix}/bluez-obra/libbluetooth-dev_${ver}_${arch}.deb"
+    deb="${HEFESTO_BLUEZ_CACHE:-${HOME}/.cache/hefesto-dualsense4unix}/bluez-backport/libbluetooth-dev_${ver}_${arch}.deb"
     printf '[pipewire-backport] ANTES do mk-build-deps: esta máquina tem o BlueZ da casa (%s), e o\n' "${ver}" >&2
     printf '    libbluetooth-dev do archive o rebaixaria. Instale primeiro o da casa:\n' >&2
     if [[ -f "${deb}" ]]; then

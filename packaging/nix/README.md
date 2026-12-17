@@ -169,5 +169,9 @@ via `python3Packages.buildPythonPackage` + `fetchPypi`.
 - Sem submissao a nixpkgs oficial ainda; aguarda saida de Alpha (v4.0).
 - Wayland backend `wlrctl` não bundlado; usuário instala via
   `environment.systemPackages = [ pkgs.wlrctl ];`.
+- Os roteiros do rádio que a regra 82 roda como root (`bt_active_mode.sh`,
+  `bt_nosniff_now.sh`) refazem o `PATH` para `/usr/sbin:/usr/bin:/sbin:/bin`
+  e se reabrem por `/bin/bash`; no NixOS isso anula o `wrapProgram`, e a
+  regra acha o roteiro, mas ele pode não achar as ferramentas.
 
 Reportar bugs em <https://github.com/Hefesto-Team/hefesto-dualsense4unix/issues>.

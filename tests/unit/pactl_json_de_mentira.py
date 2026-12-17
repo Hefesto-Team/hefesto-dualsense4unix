@@ -180,3 +180,32 @@ def _unidade_do_volume(valor: str) -> str:
 
 def o_pactl_aceita_os_volumes(valores: Sequence[str]) -> bool:
     return len({_unidade_do_volume(v) for v in valores}) <= 1
+
+
+class FilhoDeMentira:
+    pid = 4242
+
+    def __init__(self, argv: Sequence[str] = ()) -> None:
+        self.argv = list(argv)
+        self.codigo: int | None = None
+
+    def poll(self) -> int | None:
+        return self.codigo
+
+    def terminate(self) -> None:
+        self.codigo = 0
+
+    def kill(self) -> None:
+        self.codigo = -9
+
+    def wait(self, timeout: float | None = None) -> int:
+        return self.codigo if self.codigo is not None else 0
+
+
+def fonte_do_conf(caminho: str) -> tuple[str, str, dict[str, str]]:
+    with open(caminho, encoding="utf-8") as arquivo:
+        conf = arquivo.read()
+    fifo = json.loads(re.search(r"pipe\.filename = (\"(?:[^\"\\]|\\.)*\")", conf)[1])
+    miolo = re.search(r"stream\.props = \{(.*)\}", conf)[1]
+    props = {k: json.loads(v) for k, v in re.findall(r"(\S+) = (\"(?:[^\"\\]|\\.)*\")", miolo)}
+    return props.pop("node.name"), fifo, props

@@ -180,83 +180,14 @@ def apply_player_number(
     return False
 
 
-def hidraw_do_uniq(uniq: str | None) -> str | None:
-    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
-    from hefesto_dualsense4unix.utils.texto_do_sysfs import ler_texto
-
-    alvo = norm_mac(uniq)
-    if not alvo:
-        return None
-    for uevent in sorted(glob.glob(f"{RAIZ_HIDRAW}/hidraw*/device/uevent")):
-        for linha in ler_texto(uevent).splitlines():
-            if linha.startswith("HID_UNIQ=") and norm_mac(linha[9:]) == alvo:
-                return "/dev/" + os.path.basename(os.path.dirname(os.path.dirname(uevent)))
-    return None
-
-
-def luzes_do_externo(hidraw_dev: str | None, leds_root: str | None = None) -> list[str]:
-    root = leds_root if leds_root is not None else LEDS_ROOT
-    kind, ident = resolve_external_leds(hidraw_dev, root)
-    if kind == "nintendo" and ident:
-        verdes = [
-            f"{root}/{ident}:green:player-{i}/brightness"
-            for i in range(1, _MAX_PLAYER_LEDS + 1)
-        ]
-        azul = _blue_node(root, ident)
-        return [p for p in (*verdes, azul) if os.path.exists(p)]
-    if kind == "ds4" and ident:
-        cores = [f"{root}/{ident}:{c}/brightness" for c in ("red", "green", "blue", "global")]
-        return [p for p in cores if os.path.exists(p)]
-    return []
-
-
-def retrato_das_luzes(caminhos: list[str]) -> dict[str, int]:
-    from hefesto_dualsense4unix.utils.texto_do_sysfs import ler_texto
-
-    retrato: dict[str, int] = {}
-    for caminho in caminhos:
-        texto = ler_texto(caminho).strip()
-        if texto.isdigit():
-            retrato[caminho] = int(texto)
-    return retrato
-
-
-def devolver_as_luzes(retrato: dict[str, int]) -> bool:
-    escreveu = False
-    for caminho, valor in retrato.items():
-        escreveu = _set_brightness(caminho, valor) or escreveu
-    return escreveu
-
-
-def acender_o_numero_do_jogo(
-    hidraw_dev: str | None, numero: int, leds_root: str | None = None
-) -> bool:
-    if numero >= 1:
-        return apply_player_number(hidraw_dev, numero, leds_root)
-    root = leds_root if leds_root is not None else LEDS_ROOT
-    kind, _ident = resolve_external_leds(hidraw_dev, root)
-    apagar = luzes_do_externo(hidraw_dev, root)
-    if kind == "ds4":
-        apagar = [p for p in apagar if not p.endswith(":global/brightness")]
-    escreveu = False
-    for caminho in apagar:
-        escreveu = _set_brightness(caminho, 0) or escreveu
-    return escreveu
-
-
 __all__ = [
     "LEDS_ROOT",
-    "acender_o_numero_do_jogo",
     "apply_player_number",
     "build_enable_imu_packet",
-    "devolver_as_luzes",
     "enable_imu",
     "hid_instance_for_hidraw",
-    "hidraw_do_uniq",
-    "luzes_do_externo",
     "read_player_pattern",
     "resolve_external_leds",
-    "retrato_das_luzes",
     "write_lightbar_slot",
     "write_player_number",
 ]

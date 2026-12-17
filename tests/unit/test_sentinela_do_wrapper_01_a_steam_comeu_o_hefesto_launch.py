@@ -372,6 +372,55 @@ def test_roda_avulso_com_o_python3_do_sistema(tmp_path: Path):
     assert FICTICIO03 in proc.stdout
 
 
+_RAIZ = Path(sw.__file__).resolve().parents[3]
+
+
+def _avulsos_do_instalador() -> list[str]:
+    import re
+
+    achados: set[str] = set()
+    for nome in ("install.sh", "uninstall.sh"):
+        texto = (_RAIZ / nome).read_text(encoding="utf-8")
+        achados.update(re.findall(r"\$\{ROOT_DIR\}/(src/[\w/]+\.py)", texto))
+    return sorted(achados)
+
+
+def test_o_instalador_ainda_roda_os_avulsos_da_regua() -> None:
+    avulsos = _avulsos_do_instalador()
+    assert {
+        "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+        "src/hefesto_dualsense4unix/integrations/sentinela_do_wrapper.py",
+        "src/hefesto_dualsense4unix/integrations/camadas_vulkan.py",
+    } <= set(avulsos), avulsos
+
+
+@pytest.mark.parametrize("avulso", _avulsos_do_instalador())
+def test_todo_avulso_do_instalador_carrega_so_com_a_biblioteca_padrao(
+    avulso: str, tmp_path: Path
+) -> None:
+    import subprocess
+    import sys
+
+    ambiente = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "XDG_STATE_HOME": str(tmp_path / "state"),
+        "XDG_CONFIG_HOME": str(tmp_path / "config"),
+        "XDG_RUNTIME_DIR": str(tmp_path / "run"),
+    }
+    proc = subprocess.run(
+        [sys.executable, "-S", "-E", str(_RAIZ / avulso), "--help"],
+        capture_output=True,
+        text=True,
+        env=ambiente,
+        cwd=str(tmp_path),
+        timeout=60,
+    )
+
+    assert "Traceback" not in proc.stderr, proc.stderr
+    assert proc.returncode in (0, 2), proc.stderr
+
+
 def test_read_apps_enxerga_o_app_sem_a_linha(tmp_path: Path):
     texto = _vdf({"111": slo.WRAPPER_LAUNCH, "222": None})
 

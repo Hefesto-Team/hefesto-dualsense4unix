@@ -12,7 +12,7 @@
 -- O 0.4 casa por glob (`*` e `?`), não por regex: o `[Dd]ual[Ss]ense` da regra
 -- SPA-JSON vira as quatro grafias abaixo.
 --
--- Portão: tests/unit/test_as_regras_do_som_valem_no_wireplumber_da_distro.py
+-- O portão que conferia esta regra no WirePlumber da distro saiu do repositório em 12/12/2026.
 
 local grafias = { "DualSense", "Dualsense", "dualSense", "dualsense" }
 

@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import enum
+from time import monotonic
+from typing import Any
+
+from pydualsense.enums import ConnectionType
+from pydualsense.pydualsense import DSState
+
+CAMPOS_QUE_SE_GUARDAM = ("L4", "R4", "L5", "R5", "micBtn")
+PRAZO_DO_APERTO_S = 0.25
+
+
+class EstadoDoControle(DSState):  # type: ignore[misc]
+    def __deepcopy__(self, memo: dict[int, Any]) -> EstadoDoControle:
+        copia = object.__new__(type(self))
+        campos = dict(self.__dict__)
+        for nome, valor in campos.items():
+            if hasattr(valor, "__dict__") and not isinstance(valor, enum.Enum):
+                peca = object.__new__(type(valor))
+                peca.__dict__.update(valor.__dict__)
+                campos[nome] = peca
+        copia.__dict__ = campos
+        return copia
+
+
+def chave_da_saida(handle: Any) -> tuple[Any, ...]:
+    return (
+        handle.conType, handle.leftMotor, handle.rightMotor,
+        handle._rumble_active, handle._rumble_stop_pending,
+        handle._haptica_de_audio, handle._vibracao_v2,
+        getattr(handle, "_escala_da_vibracao", 1.0), getattr(handle, "_escala_do_gatilho", 1.0),
+        getattr(handle, "_reducao_escrita", 0),
+        getattr(handle, "_suppress_leds", False), handle._brilho_das_luzes,
+        tuple(getattr(handle, "_volumes_audio", None) or ()),
+        getattr(handle, "_preamp_audio", None),
+        getattr(handle, "_mic_mute_desejado", None), getattr(handle, "_mic_led_desejado", None),
+        getattr(handle, "_raw_trigger_right", None), getattr(handle, "_raw_trigger_left", None),
+        handle.triggerR.mode, tuple(handle.triggerR.forces),
+        handle.triggerL.mode, tuple(handle.triggerL.forces),
+        handle.light.ledOption, handle.light.pulseOptions, handle.light.playerNumber,
+        tuple(handle.light.TouchpadColor),
+    )
+
+
+def bordas_do_relato(cru: bytes, radio: bool) -> bytes:
+    base = 1 if radio else 0
+    if len(cru) < 38 + base:
+        return cru
+    return bytes((cru[base + 5] > 0, cru[base + 6] > 0, *cru[base + 8:base + 11],
+                  cru[base + 33] & 0x80, cru[base + 37] & 0x80))
+
+
+def ler_o_toque_do_radio(estado: Any, relato: Any) -> None:
+    for ponto, i in ((estado.trackPadTouch0, 34), (estado.trackPadTouch1, 38)):
+        ponto.ID = relato[i] & 0x7F
+        ponto.isActive = (relato[i] & 0x80) == 0
+        ponto.X = ((relato[i + 2] & 0x0F) << 8) | relato[i + 1]
+        ponto.Y = (relato[i + 3] << 4) | ((relato[i + 2] & 0xF0) >> 4)
+
+
+def ler_o_lote(handle: Any, aceitos: list[tuple[Any, bytes]]) -> None:
+    radio = getattr(handle, "conType", None) == ConnectionType.BT
+    ultimo = len(aceitos) - 1
+    for n, (relato, cru) in enumerate(aceitos):
+        bordas = bordas_do_relato(cru, radio)
+        if bordas != getattr(handle, "_bordas_lidas", None):
+            estado = getattr(handle, "state", None)
+            antes = _apertados(estado)
+            handle._bordas_lidas = bordas
+            handle.readInput(relato)
+            _contar_os_apertos(estado, antes)
+        elif n == ultimo:
+            handle.readInput(relato)
+
+
+def _apertados(estado: Any) -> frozenset[str]:
+    return frozenset(c for c in CAMPOS_QUE_SE_GUARDAM if getattr(estado, c, None) is True)
+
+
+def _contar_os_apertos(estado: Any, antes: frozenset[str]) -> None:
+    novos = _apertados(estado) - antes
+    if novos:
+        contados = getattr(estado, "_apertos_contados", None) or {}
+        agora = monotonic()
+        estado._apertos_contados = {
+            **contados, **{c: (contados.get(c, (0, agora))[0] + 1, agora) for c in novos}}
+
+
+def apertados_desde_a_leitura(handle: Any, nomes: dict[str, str]) -> frozenset[str]:
+    estado: Any = getattr(handle, "state", None)
+    contados = getattr(estado, "_apertos_contados", None) or {}
+    colhidos = getattr(estado, "_apertos_colhidos", None) or {}
+    pendentes = {c: contados[c] for c in nomes if contados.get(c, (0,))[0] != colhidos.get(c, 0)}
+    vistos: set[str] = set()
+    if pendentes:
+        estado._apertos_colhidos = {**colhidos, **{c: n for c, (n, _) in pendentes.items()}}
+        limite = monotonic() - PRAZO_DO_APERTO_S
+        vistos = {c for c, (_, quando) in pendentes.items() if quando >= limite}
+    return frozenset(n for c, n in nomes.items() if c in vistos or getattr(estado, c, None) is True)
+
+
+__all__ = [
+    "CAMPOS_QUE_SE_GUARDAM", "PRAZO_DO_APERTO_S", "EstadoDoControle", "apertados_desde_a_leitura",
+    "bordas_do_relato", "chave_da_saida", "ler_o_lote", "ler_o_toque_do_radio",
+]

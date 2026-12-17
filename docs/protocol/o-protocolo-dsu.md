@@ -146,7 +146,7 @@ dados   44 53 55 43 e9 03 0c 00 37 89 10 44 28 61 00 00 02 00 10 00 01 00 00 00 
 ```
 
 O CRC dos dois confere com `zlib.crc32` sobre o pacote com os bytes 8..11
-zerados; é o que o teste `test_o_protocolo_dsu_fala_o_que_o_emulador_aceita` afirma.
+zerados (a prova saiu do repositório em 12/12/2026).
 
 ## Fontes (lidas, nunca copiadas)
 

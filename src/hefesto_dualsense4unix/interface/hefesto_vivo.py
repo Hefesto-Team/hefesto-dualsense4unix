@@ -39,6 +39,7 @@ gi.require_version("WebKit2", "4.1")
 from gi.repository import GLib, Gtk  # noqa: E402
 
 from hefesto_dualsense4unix.interface import (  # noqa: E402
+    gerar,
     monta,
     navegacao_interna,
     onde,
@@ -1899,6 +1900,32 @@ class FolgaDoServicoMudo:
 
 RENOVAR_O_FOCO_S = 0.4
 SO_ENVELHECEM = ("visto_ha_s",)
+SEGUNDOS_DA_MESA_SEM_FOCO = 5.0
+
+
+def a_mesa_do_estado(st: Any) -> tuple[tuple[Any, ...], ...]:
+    controles = st.get("controllers") if isinstance(st, dict) else None
+    if not isinstance(controles, list):
+        return ()
+    return tuple(sorted(
+        ((str(c.get("uniq") or ""), bool(c.get("connected")), c.get("player_slot"),
+          str(c.get("transport") or ""), c.get("battery_pct"), str(c.get("battery_state") or ""))
+         for c in controles if isinstance(c, dict)), key=repr))
+
+
+def as_pontes_do_estado(st: Any) -> tuple[tuple[Any, ...], ...]:
+    governador = st.get("radio_governador") if isinstance(st, dict) else None
+    if not isinstance(governador, dict):
+        return ()
+    return tuple(sorted(
+        ((str(p.get("uniq") or ""), str(p.get("tipo") or ""), p.get("hz") is not None,
+          bool(p.get("cedendo")), bool(p.get("pausada_pelo_sinal")))
+         for publicado in governador.values() if isinstance(publicado, dict)
+         for p in publicado.get("pontes") or () if isinstance(p, dict)), key=repr))
+
+
+def o_que_a_janela_parada_repinta(st: Any) -> tuple[Any, ...]:
+    return (a_mesa_do_estado(st), as_pontes_do_estado(st))
 
 
 def _o_que_muda_a_geracao(st: Any) -> Any:
@@ -2081,6 +2108,25 @@ class LeitorDoEstado:
         except Exception as erro:
             print(f"[estado] o aviso da geração nova falhou: {erro}", file=sys.stderr)
 
+    def _ler_a_mesa_e_avisar(self) -> None:
+        if self._parar.is_set() or self._a_vista.is_set():
+            return
+        try:
+            st = self._ler()
+        except Exception:
+            return
+        with self._trava:
+            if (self._erro is None and o_que_a_janela_parada_repinta(st)
+                    == o_que_a_janela_parada_repinta(self._estado)):
+                return
+            self._estado, self._erro = st, None
+            self._geracao += 1
+        if self._avisar is not None:
+            try:
+                self._avisar()
+            except Exception as erro:
+                print(f"[estado] o aviso da mesa nova falhou: {erro}", file=sys.stderr)
+
     def _laco(self) -> None:
         self._ler_e_avisar()
         while not self._parar.is_set():
@@ -2089,7 +2135,9 @@ class LeitorDoEstado:
                     continue
             else:
                 self._canal.fechar()
-                self._acordar.wait()
+                if not self._acordar.wait(SEGUNDOS_DA_MESA_SEM_FOCO):
+                    self._ler_a_mesa_e_avisar()
+                    continue
                 self._acordar.clear()
             if self._parar.is_set():
                 break
@@ -2733,6 +2781,7 @@ class Piloto:
                                   WebKit2.LoadEvent.FINISHED: "carga"}.get(evento, ""))
         if evento != WebKit2.LoadEvent.FINISHED:
             return
+        self._instalada_nesta_carga = False
         nova = _pagina_da_uri(self.view.get_uri())
         if not nova or (nova == self.pagina and self.pronto):
             self._a_mesma_recarregou(nova)
@@ -2746,6 +2795,7 @@ class Piloto:
         if nova not in self.visitadas:
             self.visitadas.append(nova)
         self.pronto = False
+        self._instalada_nesta_carga = True
         self._antes_de_instalar()
 
     def _a_mesma_recarregou(self, nova: str) -> None:
@@ -2762,13 +2812,15 @@ class Piloto:
         self.ponte.perguntar("String(!!window.__hef)", respondeu)
 
     _ir_quando_confirmar = ""
+    _instalada_nesta_carga = False
 
     def _instalar(self) -> None:
         pendente, self._ir_quando_confirmar = self._ir_quando_confirmar, ""
         if pendente and _a_pagina_pedida(pendente) != _pagina_da_uri(self.view.get_uri()):
             self._ir(pendente)
             return
-        self._antes_de_instalar()
+        if not self._instalada_nesta_carga:
+            self._antes_de_instalar()
 
     def _antes_de_instalar(self) -> None:
         self._voltas_do_contador = 0
@@ -3056,6 +3108,10 @@ class Piloto:
             return True
         parada = bool(getattr(self, "_escondida", False))
         if parada:
+            if self._estado_vivo.ultimo()[2] != self._geracao_vista:
+                self._repouso_pintado = False
+                self._tiques_em_repouso = 0
+                _armar_o_tique(self)
             if (getattr(self, "_repouso_pintado", True)
                     or self._tiques_em_repouso >= TIQUES_ATE_O_REPOUSO):
                 return False
@@ -3774,6 +3830,8 @@ class Piloto:
 
     def _ir(self, pagina: str) -> bool:
         alvo = onde.pagina(_a_pagina_pedida(pagina), publicado=True)
+        if alvo.name in gerar.faltam():
+            gerar.garantir()
         if not alvo.exists():
             self.tela._morrer(f"não existe a página pedida: {alvo.name}")
             return False
@@ -4260,6 +4318,7 @@ def main() -> None:
 
         atexit.register(_relatar_a_raiz_recusada, declarar_a_raiz_de_mentira())
 
+    gerar.garantir()
     piloto = Piloto(args)
 
     def _quando_a_pagina_estiver_de_pe(tarefa: Callable[[], Any]) -> None:

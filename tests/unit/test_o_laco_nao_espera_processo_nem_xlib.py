@@ -128,6 +128,24 @@ class _PontesDoRadio:
         self._pactl(["pactl", "unload-module", "78"])
 
 
+class _FilhoLento:
+    pid = 77
+
+    def __init__(self, pactl: _PactlLento) -> None:
+        self._pactl = pactl
+        self.codigo: int | None = None
+
+    def poll(self) -> int | None:
+        return self.codigo
+
+    def terminate(self) -> None:
+        self._pactl(["kill", str(self.pid)])
+        self.codigo = 0
+
+    def wait(self, timeout: float | None = None) -> int:
+        return 0
+
+
 @pytest.fixture
 def canal_do_cabo(monkeypatch: pytest.MonkeyPatch) -> _PactlLento:
     pactl = _PactlLento()
@@ -135,7 +153,7 @@ def canal_do_cabo(monkeypatch: pytest.MonkeyPatch) -> _PactlLento:
     source = entrada.SourceVirtualPipeWire(
         nome="hefesto_mic_teste", descricao="Microfone do teste", runner=pactl
     )
-    source._module_id = "77"
+    source._processo = _FilhoLento(pactl)
     monkeypatch.setitem(canal_do_microfone._DE_PE, UNIQ, source)
     return pactl
 
@@ -148,7 +166,7 @@ async def test_a_parada_do_microfone_nao_espera_o_pactl(canal_do_cabo: _PactlLen
     vao, _ = await _maior_vao(subsistema.stop())
 
     assert vao < TETO_DO_VAO_S, f"o laço parou {vao * 1000:.0f} ms na parada do microfone"
-    assert ("pactl", "unload-module", "77") in canal_do_cabo.comandos, canal_do_cabo.comandos
+    assert ("kill", "77") in canal_do_cabo.comandos, canal_do_cabo.comandos
     assert ("pactl", "unload-module", "78") in canal_do_cabo.comandos, canal_do_cabo.comandos
     assert threading.main_thread().name not in canal_do_cabo.fios, "o pactl rodou no laço"
     assert UNIQ not in canal_do_microfone._DE_PE
@@ -170,7 +188,7 @@ async def test_a_parada_que_passa_do_prazo_segue_sem_prender_o_laco(
     assert time.monotonic() - comeco < DEMORA_S, "a parada esperou além do prazo"
     assert vao < TETO_DO_VAO_S, f"o laço parou {vao * 1000:.0f} ms"
     await asyncio.sleep(DEMORA_S * 1.5)
-    assert ("pactl", "unload-module", "77") in canal_do_cabo.comandos, "o fio desistiu do pactl"
+    assert ("kill", "77") in canal_do_cabo.comandos, "o fio desistiu de parar o filho"
 
 
 def _a_funcao_que_prende_o_laco() -> None:

@@ -30,7 +30,6 @@ if [[ "${HOME}/.local/state/${APP_ID}" != "${ESTADO_DO_XDG}" ]]; then
 fi
 
 REMOVE_UDEV=1
-REMOVE_USB_QUIRK=0
 KEEP_CONFIG=1
 SO_O_APPLET=0
 KEEP_STEAM_INPUT=0
@@ -50,7 +49,7 @@ DKMS, drop-ins). Por padrão PRESERVA sua configuração e seus perfis.
 Opções:
   --keep-udev           preserva as regras udev + modules-load (a do nó do
                         DualSense fica aberta, porque o broker sai)
-  --remove-usb-quirk    remove também o quirk da cmdline (sensível; exige reboot)
+  --remove-usb-quirk    sem efeito desde 14/12/2026: o usbcore.quirks velho sai sempre
   --purge-config        APAGA config, perfis e as cópias de pareamento do
                         Bluetooth (destrutivo; o padrão é preservar)
   --so-o-applet         remove SÓ o applet COSMIC aposentado (binário, .desktop
@@ -82,7 +81,7 @@ for arg in "$@"; do
     case "$arg" in
         --keep-udev)         REMOVE_UDEV=0 ;;
         --udev)              REMOVE_UDEV=1 ;;
-        --remove-usb-quirk)  REMOVE_USB_QUIRK=1 ;;
+        --remove-usb-quirk)  ;;
         --so-o-applet)       SO_O_APPLET=1 ;;
         --purge-config)      KEEP_CONFIG=0 ;;
         --keep-config)       KEEP_CONFIG=1 ;;
@@ -643,7 +642,7 @@ _abrir_a_regra_do_no_que_fica() {
     for regra in /etc/udev/rules.d/73-hefesto-ps5-controller.rules \
                  /etc/udev/rules.d/70-ps5-controller.rules; do
         [[ -f "${regra}" ]] || continue
-        efetivas="$(grep -v '^[[:space:]]*#' "${regra}" 2>/dev/null || true)"
+        efetivas="$(grep -v -e '^[[:space:]]*#' -e '/renasce-fechado/' "${regra}" 2>/dev/null || true)"
         [[ "${efetivas}" == *'TAG-="uaccess"'* ]] || continue
         if [[ "${DRY_RUN}" -eq 1 ]]; then
             _faria "(root) trocar ${regra} pela variante aberta (scripts/regra_do_no_aberta.sh): o broker sai"
@@ -810,6 +809,11 @@ if sudo -n true 2>/dev/null; then
             log "  não consegui devolver o core_pattern de antes — confira: cat /proc/sys/kernel/core_pattern"
         fi
     fi
+    if [[ -f /usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh ]]; then
+        sudo bash /usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh --devolver-le >/dev/null 2>&1 || true
+    fi
+    sudo rm -rf /var/lib/hefesto-dualsense4unix/le-desligado /var/lib/hefesto-dualsense4unix/trava-na-busca-le.tsv \
+        /var/lib/hefesto-dualsense4unix/trava-na-busca-le.tsv.novo 2>/dev/null || true
     sudo rm -f /usr/local/lib/hefesto-dualsense4unix/bt_bonds_restore.sh \
         /usr/local/lib/hefesto-dualsense4unix/bt_bonds_autorestore.sh \
         /usr/local/lib/hefesto-dualsense4unix/bt_health_watchdog.sh \
@@ -1540,17 +1544,16 @@ for _bz_sobra in "${HOME}/.cache/hefesto-dualsense4unix/bluez-obra" \
     fi
 done
 
-if [[ "${REMOVE_USB_QUIRK}" -eq 1 ]]; then
-    if [[ -x "${ROOT_DIR}/scripts/install_usb_quirk.sh" ]]; then
-        log "removendo quirk de boot usbcore.quirks (--remove-usb-quirk)"
-        bash "${ROOT_DIR}/scripts/install_usb_quirk.sh" --remove \
-            || log "  ERRO: install_usb_quirk.sh --remove falhou — rode manualmente"
+_quirk_dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py"
+if command -v python3 >/dev/null 2>&1 && [[ -f "${_quirk_dono}" ]] \
+        && [[ -n "$(python3 -I "${_quirk_dono}" quirk-ver 2>/dev/null | grep -vE '^(neste-boot|nenhum)')" ]]; then
+    if [[ "${DRY_RUN}" -eq 1 ]]; then
+        _ENS_ROOT="(root) " _faria "python3 -I ${_quirk_dono} quirk-remover (tira o usbcore.quirks velho do Hefesto)"
+    elif sudo -n python3 -I "${_quirk_dono}" quirk-remover >/dev/null 2>&1; then
+        log "tirei o usbcore.quirks velho do Hefesto da linha de partida e do sysfs (vale no próximo boot)"
     else
-        log "scripts/install_usb_quirk.sh ausente — pulei a remoção do quirk de boot"
+        log "  ERRO: o usbcore.quirks velho não saiu — rode: sudo python3 -I ${_quirk_dono} quirk-remover"
     fi
-else
-    log "quirk de boot usbcore.quirks preservado (cmdline é sensível). Para remover:"
-    log "  bash scripts/install_usb_quirk.sh --remove   (ou ./uninstall.sh --remove-usb-quirk)"
 fi
 
 CMDLINE_OWNERS_FILE="${HOME}/.local/state/hefesto-dualsense4unix/cmdline-owners.conf"
@@ -1894,13 +1897,21 @@ if [[ "${KEEP_CONFIG}" -eq 0 ]]; then
         if [[ -d "$path" ]]; then
             mkdir -p "${backup_dir}"
             rel="${path#"${HOME}"/}"
-            cp -a "$path" "${backup_dir}/${rel//\//_}" 2>/dev/null || true
+            if [[ "${path}" == "${_cache_do_xdg}/"* || "${path}" == "${HOME}/.cache/"* ]]; then
+                while IFS= read -r -d '' _manifesto; do
+                    _de_qual="$(basename "$(dirname "${_manifesto}")")"
+                    mkdir -p "${backup_dir}/${rel//\//_}/${_de_qual}"
+                    cp -a "${_manifesto}" "${backup_dir}/${rel//\//_}/${_de_qual}/" 2>/dev/null || true
+                done < <(find "${path}" -mindepth 2 -maxdepth 2 -name 'VERSOES-ANTERIORES.txt' -print0 2>/dev/null)
+            else
+                cp -a "$path" "${backup_dir}/${rel//\//_}" 2>/dev/null || true
+            fi
             backed_up=1
             log "removendo ${path}"
             rm -rf "$path"
         fi
     done
-    [[ "${backed_up}" -eq 1 ]] && log "backup da config em ${backup_dir}"
+    [[ "${backed_up}" -eq 1 ]] && log "backup da config em ${backup_dir} (os downloads do cache não são copiados; só o registro das versões de origem)"
 else
     log "configs preservadas (default): ~/.config/hefesto + ~/.config/hefesto-dualsense4unix"
     log "  (use --purge-config para apagar, com backup automático)"
@@ -2107,8 +2118,9 @@ if [[ "${KEEP_CONFIG}" -eq 0 ]]; then
         fi
     done
 fi
-rm -f "${ESTADO_DO_RADIO}/install-pendente" "${ESTADO_DO_RADIO}/install-escolhas" \
-    "${ESTADO_DO_RADIO}/install-ao-fechar.log" "${ESTADO_DO_RADIO}/install-ao-fechar.trava"
+for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
+    rm -f "${_estado}"/install-*
+done
 rmdir "${HOME}/.local/state/hefesto-dualsense4unix" 2>/dev/null || true
 rmdir "${ESTADO_DO_RADIO}" 2>/dev/null || true
 for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
@@ -2119,6 +2131,10 @@ for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
             case "${_sobra##*/}" in
                 proton-pin-lock.json|cmdline-owners.conf|broker-owner.conf|launch_env)
                     log "fica ${_sobra}: o desfazer dele foi adiado (a linha dele, acima, diz como terminar)"
+                    ;;
+                vitrine)
+                    log "removendo o catálogo baixado da vitrine ${_sobra} (--purge-config)"
+                    rm -rf "${_sobra}"
                     ;;
                 mods)
                     _rel_do_estado="${_estado#"${HOME}"/}"

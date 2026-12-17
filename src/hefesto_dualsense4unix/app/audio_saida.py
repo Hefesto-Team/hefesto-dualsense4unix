@@ -590,27 +590,17 @@ def _ambiente_c() -> dict[str, str]:
 
 def rodar_leitura(argv: list[str]) -> str:
     from hefesto_dualsense4unix.integrations import retrato_do_som
+    from hefesto_dualsense4unix.integrations.porta_do_som import rodar_o_comando_do_som
 
     resposta = retrato_do_som.responder(argv)
     if resposta is not None:
         return resposta if isinstance(resposta, str) else ""
-    if shutil.which(argv[0]) is None:
-        return ""
     try:
-        proc = subprocess.run(
-            argv,
-            timeout=_TIMEOUT_LEITURA_S,
-            check=False,
-            capture_output=True,
-            text=True,
-            env=_ambiente_c(),
-        )
+        proc = rodar_o_comando_do_som(argv, prazo=_TIMEOUT_LEITURA_S)
     except Exception as exc:
         logger.debug("audio_saida_comando_falhou", argv=argv[0], err=str(exc))
         return ""
-    finally:
-        retrato_do_som.escreveu(argv)
-    return proc.stdout or ""
+    return (proc.stdout or "") if proc is not None else ""
 
 
 def _rodar_tocador(argv: list[str]) -> int:

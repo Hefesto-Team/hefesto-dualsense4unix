@@ -1,7 +1,12 @@
 #!/bin/bash
 if [[ "${EUID}" -eq 0 ]]; then
-    PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    _do_pacote=""
+    while IFS= read -r -d : _pasta; do
+        [[ "${_pasta}" == /* && -d "${_pasta}" && -O "${_pasta}" && ! -k "${_pasta}" ]] && _do_pacote+="${_pasta}:"
+    done <<<"${HEFESTO_PATH_DO_PACOTE:-}:"
+    PATH="${_do_pacote}/usr/sbin:/usr/bin:/sbin:/bin"
     export PATH
+    unset _do_pacote _pasta
 fi
 set -euo pipefail
 
@@ -38,7 +43,7 @@ guardar_o_core_pattern() {
     atual="$(cat "${CORE_PATTERN_FILE}" 2>/dev/null || true)"
     [[ -n "${atual}" ]] || return 0
     [[ "${atual}" == "|${COREDUMP_CAMINHO}"* ]] && return 0
-    install -d -m 700 "${GUARDADO%/*}"
+    [[ -d "${GUARDADO%/*}" ]] || install -d -m 0755 "${GUARDADO%/*}"
     (umask 077; printf '%s\n' "${atual}" > "${GUARDADO}")
 }
 

@@ -267,6 +267,26 @@ class FiltroDoCorpo:
         return array("f", filtrado.astype(np.float32).tobytes())
 
 
+VIBRA_COM_TUDO = "efeitos_e_musica"
+VIBRA_COM_SO_EFEITOS = "so_efeitos"
+VIBRA_COM: tuple[str, ...] = (VIBRA_COM_TUDO, VIBRA_COM_SO_EFEITOS)
+
+
+def vibra_com_valido(valor: object) -> str | None:
+    return valor if isinstance(valor, str) and valor in VIBRA_COM else None
+
+
+class FiltroDoCorpoSoDosEfeitos:
+    def __init__(self, taxa: int = TAXA) -> None:
+        from hefesto_dualsense4unix.integrations.separador_do_som import SeparadorDoSom
+
+        self._separador = SeparadorDoSom(taxa, canais=2, so_efeitos=True, grave_do_golpe=True)
+        self._filtro = FiltroDoCorpo(taxa)
+
+    def processar(self, pcm: bytes) -> array[float]:
+        return self._filtro.processar(self._separador.processar(pcm))
+
+
 FRACAO_DO_SUSTO = 0.7
 SOLTURA_DO_SUSTO_S = 3.0
 FREQUENCIA_DA_SOLTURA_HZ = 50
@@ -586,7 +606,11 @@ __all__ = [
     "TAXA",
     "TETO_DO_CORPO",
     "TOQUE",
+    "VIBRA_COM",
+    "VIBRA_COM_SO_EFEITOS",
+    "VIBRA_COM_TUDO",
     "FiltroDoCorpo",
+    "FiltroDoCorpoSoDosEfeitos",
     "Forma",
     "GeradorDoGrao",
     "GeradorDoMotorDeEpoca",
@@ -601,4 +625,5 @@ __all__ = [
     "tem_estilo",
     "teto_do_susto",
     "timbre_do_rumble",
+    "vibra_com_valido",
 ]

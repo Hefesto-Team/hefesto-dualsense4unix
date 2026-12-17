@@ -176,6 +176,8 @@ class ControllerIdentityRegistry:
         self._connected: set[str] = set()
         self._lampadas: dict[str, int] = {}
         self._guardados: dict[str, float] = {}
+        self._voltaram_ao_lugar: set[str] = set()
+        self._perderam_o_lugar: set[str] = set()
         self._entrada: dict[str, int] = {}
         self._entradas = 0
         self._entradas_no_ultimo_tique = 0
@@ -371,12 +373,16 @@ class ControllerIdentityRegistry:
                 and key not in self._connected
                 and (autoridade_de_presenca or estreia)
             ):
+                self._vencer_os_guardados_locked()
+                self._quem_perdeu_o_lugar_senta_no_fim_locked(key)
                 dono_de_lugar = key in self._guardados_locked()
                 self._connected.add(key)
                 self._mesa_mexeu_locked()
                 self._marcar_chegada_locked(key)
                 self._entrou_na_mesa_locked(key)
                 self._retomar_o_lugar_locked(key)
+                if dono_de_lugar:
+                    self._voltaram_ao_lugar.add(key)
                 if (
                     not dono_de_lugar
                     and persistable
@@ -499,7 +505,17 @@ class ControllerIdentityRegistry:
         agora = self._agora_do_prazo_locked()
         for key in [k for k, ate in self._guardados.items() if ate <= agora]:
             del self._guardados[key]
+            self._perderam_o_lugar.add(key)
             logger.info("lugar_guardado_venceu", uniq=key)
+
+    def _quem_perdeu_o_lugar_senta_no_fim_locked(self, key: str) -> None:
+        if key not in self._perderam_o_lugar or key in self._connected:
+            return
+        self._perderam_o_lugar.discard(key)
+        self._chegada.pop(key, None)
+        antes = self._ordem.pop(key, None)
+        depois = self._assign_locked(key, key not in self._volatile)
+        logger.info("quem_perdeu_o_lugar_senta_no_fim", uniq=key, antes=antes, depois=depois)
 
     def soltar_os_lugares_guardados(self, *, motivo: str = "renumerar") -> bool:
         with self._lock:
@@ -644,6 +660,25 @@ class ControllerIdentityRegistry:
             self._avaliar_mesa_locked()
             return self._numeros_das_lampadas_locked().get(key)
 
+    def numeros_de_jogador(self, uniqs: Iterable[str]) -> dict[str, int]:
+        pedidos = list(dict.fromkeys(u for u in uniqs if u and isinstance(u, str)))
+        acesos = {
+            u: n for u in pedidos
+            if (n := self.numero_da_lampada(u, assign=False)) is not None
+        }
+        if pedidos and len(acesos) == len(pedidos):
+            return acesos
+        return self.numeros_ao_sentar(pedidos)
+
+    def numero_de_jogador(self, uniq: str | None) -> int | None:
+        if not uniq or not isinstance(uniq, str):
+            return None
+        key, _persistable = self._chave(uniq)
+        with self._lock:
+            mesa = [k for k in self._connected if k != key]
+        numero = self.numeros_de_jogador([*mesa, uniq]).get(uniq)
+        return numero if numero is not None else self.slot_for(uniq, assign=False)
+
     def _posicao_locked(self, key: str) -> int | None:
         rank = self._ordem.get(key)
         if rank is None:
@@ -678,7 +713,11 @@ class ControllerIdentityRegistry:
             self._esquecer_cracha_locked(crus_vivos)
             self._avaliar_mesa_locked()
             anteriores = self._connected
-            donos_de_lugar = set(self._guardados_locked())
+            donos_de_lugar = set(self._guardados_locked()) | self._voltaram_ao_lugar
+            self._voltaram_ao_lugar = set()
+            self._vencer_os_guardados_locked()
+            for key in sorted(vistos - anteriores, key=lambda k: (self._ordem.get(k, 0), k)):
+                self._quem_perdeu_o_lugar_senta_no_fim_locked(key)
             self._connected = vistos
             if vistos != anteriores:
                 self._mesa_mexeu_locked()
@@ -1039,6 +1078,11 @@ class ControllerIdentityRegistry:
             na_mesa += chegam
             onda = self._onda_de_quem_chega_locked()
             chegada = {**{k: onda for k in chegam}, **self._chegada}
+            vivos = set(self._guardados_locked())
+            perderam = [k for k in chegam if k in self._perderam_o_lugar
+                        or (k in self._guardados and k not in vivos)]
+            fim = max([onda, *chegada.values()]) + 1
+            chegada.update({k: fim for k in perderam})
             numeros = self._assentos_locked(na_mesa, chegada)
         return {chaves[k]: numeros[k] for k in sentam if k in numeros}
 
@@ -1106,6 +1150,7 @@ def make_auto_output_provider(
             brilho
         ).lightbar
 
+    provider.chegou = registry.slot_for  # type: ignore[attr-defined]
     provider.numero_do_slot = numero_do_slot  # type: ignore[attr-defined]
     provider.uniqs_da_mesa = uniqs_da_mesa  # type: ignore[attr-defined]
     provider.tom_do_plastico = registry.tom_do_plastico  # type: ignore[attr-defined]

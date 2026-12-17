@@ -104,6 +104,9 @@ class RadioDeMentira:
         self.lapides: list[tuple[str, str]] = []
         self.linha_do_tempo: list[tuple[str, str, str]] = []
         self.gestos_perdidos: list[str] = []
+        self.filtros: dict[str, str] = {}
+        self.firmware_fragil: set[str] = set()
+        self.quedas: list[str] = []
         self._ao_sinal: Callable[[bd.Sinal], None] | None = None
 
 
@@ -416,9 +419,23 @@ class RadioDeMentira:
     def _no_adaptador(self, caminho: str, metodo: str, argumentos: Sequence[Any]) -> bd.Escrita:
         endereco = self._endereco_do_hci(caminho)
         propriedades = self.mesa[caminho][bd.ADAPTADOR]
+        if metodo == "SetDiscoveryFilter":
+            pedido = dict(argumentos[0]).get("Transport") if argumentos else None
+            transporte = getattr(pedido, "valor", pedido) or bd.TRANSPORTE_QUALQUER
+            self.filtros[endereco] = str(transporte)
+            self.linha_do_tempo.append(("SetDiscoveryFilter", endereco, str(transporte)))
+            return bd.Escrita(True, resposta=())
         if metodo == "StartDiscovery":
             if not propriedades.get("Powered"):
                 return bd.Escrita(False, "org.bluez.Error.NotReady")
+            carregados = [f for f in self.fisicos.values() if f.conectado_em == endereco]
+            if (endereco in self.firmware_fragil and carregados
+                    and self.filtros.get(endereco) != bd.TRANSPORTE_CLASSICO):
+                self.quedas.append(endereco)
+                self.linha_do_tempo.append(("Queda", endereco, ""))
+                for fisico in carregados:
+                    self.desligar(fisico.endereco)
+                return bd.Escrita(False, "org.bluez.Error.InProgress")
             self.linha_do_tempo.append(("StartDiscovery", endereco, ""))
             self._mudar(caminho, bd.ADAPTADOR, "Discovering", True)
             for fisico in self.fisicos.values():

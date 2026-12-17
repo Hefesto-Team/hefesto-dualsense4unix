@@ -77,8 +77,8 @@
 #      cache), com o `main.h` dele em `main-por-kernel/`. Os CRCs dos exports
 #      se comparam com os do Module.symvers do linux-headers alvo: se divergirem,
 #      o `rtw88_8822bu` in-tree não carrega contra o nosso módulo. A lista, o
-#      `raiz.txt`, as pastas e o `main-por-kernel/` dizem o mesmo, e uma régua
-#      cobra (tests/unit/test_dkms_rtw88_usb_assets.py).
+#      `raiz.txt`, as pastas e o `main-por-kernel/` dizem o mesmo; a régua
+#      que cobrava isso saiu do repositório em 12/12/2026.
 KERNEL_BASE=v7.0.11
 KERNELS_VALIDADOS=7.0.11-76070011 7.1.5-76070105 7.2.6-76070206 7.2.15-76070215
 KERNEL_TESTED=7.0.11-76070011-generic

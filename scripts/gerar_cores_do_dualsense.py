@@ -23,7 +23,6 @@ from hefesto_dualsense4unix.interface.tokens_do_topo import token_do_topo
 CSV_CORES = RAIZ / "docs/data/cores-do-dualsense.csv"
 CSV_PECAS = RAIZ / "docs/data/pecas-do-dualsense.csv"
 ALVOS = (
-    RAIZ / "assets/control-svg/dualsense.svg",
     RAIZ / "src/hefesto_dualsense4unix/interface/ds_limpo.svg",
 )
 

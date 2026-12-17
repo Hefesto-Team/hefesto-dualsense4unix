@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import contextlib
-import os
+import re
 import shutil
 import subprocess
 import threading
@@ -149,35 +149,19 @@ def esquecer_a_palavra(uniq: str) -> bool:
         return False
 
 
-def _ambiente_c() -> dict[str, str]:
-    env = dict(os.environ)
-    env["LC_ALL"] = "C"
-    env["LANG"] = "C"
-    return env
-
-
 def _rodar(argv: list[str]) -> tuple[int, str]:
     from hefesto_dualsense4unix.integrations import retrato_do_som
+    from hefesto_dualsense4unix.integrations.porta_do_som import rodar_o_comando_do_som
 
     resposta = retrato_do_som.responder(argv)
     if resposta is not None:
         return (0, resposta.strip()) if isinstance(resposta, str) else (127, "")
-    exe = shutil.which(argv[0])
-    if exe is None:
-        return (127, "")
     try:
-        proc = subprocess.run(
-            [exe, *argv[1:]],
-            capture_output=True,
-            text=True,
-            timeout=_TIMEOUT_S,
-            env=_ambiente_c(),
-            check=False,
-        )
+        proc = rodar_o_comando_do_som(argv, prazo=_TIMEOUT_S)
     except (OSError, subprocess.SubprocessError):
         return (127, "")
-    finally:
-        retrato_do_som.escreveu(argv)
+    if proc is None:
+        return (127, "")
     return (proc.returncode, proc.stdout.strip())
 
 
@@ -659,23 +643,18 @@ def passar_a_escolha_gravada_ao_nome_novo(
     return rc == 0
 
 
-def _o_padrao_e(
-    nome: str,
-    ler_ativa: Callable[[], str | None] | None,
-    ler_gravada: Callable[[], str | None] | None,
-) -> bool:
+def fonte_gravada_agora() -> str | None:
+    rc, saida = _rodar(["pw-metadata", "-n", "default", "0", CHAVE_DA_FONTE_GRAVADA])
+    if rc == 0:
+        achado = re.search(r'"name"\s*:\s*"([^"]+)"', saida)
+        return achado.group(1) if achado else None
     from hefesto_dualsense4unix.core.system_check import fonte_configurada_do_wireplumber
 
-    alvo = nome.strip().lower()
-    for ler in (ler_ativa or fonte_ativa, ler_gravada or fonte_configurada_do_wireplumber):
-        try:
-            lida = ler()
-        except Exception:
-            logger.warning("eleicao_mic_leitura_do_padrao_falhou", exc_info=True)
-            continue
-        if lida and lida.strip().lower() == alvo:
-            return True
-    return False
+    try:
+        return fonte_configurada_do_wireplumber()
+    except Exception:
+        logger.warning("eleicao_mic_leitura_do_padrao_falhou", exc_info=True)
+        return None
 
 
 def passar_o_padrao_de_um_no_ao_outro(
@@ -683,11 +662,9 @@ def passar_o_padrao_de_um_no_ao_outro(
     de: str,
     para: str,
     *,
-    ler_ativa: Callable[[], str | None] | None = None,
-    ler_gravada: Callable[[], str | None] | None = None,
     rodar: Callable[[list[str]], tuple[int, str]] | None = None,
 ) -> bool:
-    if not de or not para or de == para or not _o_padrao_e(de, ler_ativa, ler_gravada):
+    if not de or not para or de == para or fonte_gravada_agora() != de:
         return False
     escrever = rodar or _rodar
     try:
@@ -715,6 +692,7 @@ __all__ = [
     "esquecer_a_espera_de_quem_saiu",
     "esquecer_a_palavra",
     "fonte_ativa",
+    "fonte_gravada_agora",
     "fonte_se_sustenta",
     "fontes_de_captura_agora",
     "ha_quem_espere_o_canal",

@@ -154,7 +154,8 @@ def _o_pad_nasceu(pad: object, caminho: str, identity: str | None) -> None:
     if identity:
         from hefesto_dualsense4unix.integrations.uhid_gamepad import o_pad_do_aparelho_nasceu
 
-        o_pad_do_aparelho_nasceu(identity)
+        lugar = getattr(pad, "player", None)
+        o_pad_do_aparelho_nasceu(identity, lugar if isinstance(lugar, int) else None)
 
 
 @runtime_checkable

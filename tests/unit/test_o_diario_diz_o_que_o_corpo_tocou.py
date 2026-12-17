@@ -358,6 +358,26 @@ def _endpoint() -> SimpleNamespace:
     return SimpleNamespace(module_id=7, nome="hefesto_haptica_x")
 
 
+@pytest.mark.parametrize("assento", range(4))
+def test_a_haptica_do_jogo_se_le_sem_tocador_por_assento_e_sai_quando_o_fluxo_some(
+    monkeypatch: pytest.MonkeyPatch, assento: int,
+) -> None:
+    from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
+
+    sub = _subsistema(monkeypatch)
+    sub._aparelho_de = {u: f"m{i}" for i, u in enumerate(P)}
+    sub._endpoints = {f"m{i}": SimpleNamespace(module_id=i, nome=f"hefesto_haptica_{i}")
+                      for i in range(4)}
+    alvo = f"hefesto_haptica_{assento}"
+    lido = (frozenset(), frozenset({alvo}), frozenset({alvo}))
+    monkeypatch.setattr(eh, "fluxos_nos_endpoints", lambda _n, _r=None: lido)
+    sub._ver_quem_toca_nos_endpoints()
+    assert [sub.o_jogo_manda_a_haptica(u) for u in P] == [i == assento for i in range(4)]
+    lido = (frozenset(), frozenset({alvo}), frozenset())
+    sub._ver_quem_toca_nos_endpoints()
+    assert not any(sub.o_jogo_manda_a_haptica(u) for u in P)
+
+
 @pytest.mark.parametrize("motivo", [
     dc.RECUSA_SEM_APARELHO, dc.RECUSA_SEM_ENDPOINT, dc.RECUSA_JOGO_NO_ENDPOINT,
     dc.RECUSA_RADIO_CEDE, dc.RECUSA_FORCA_ZERO,

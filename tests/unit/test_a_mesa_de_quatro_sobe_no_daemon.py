@@ -216,7 +216,12 @@ async def test_cada_um_do_radio_tem_a_sua_ponte(mesa: dict[str, Any]) -> None:
 
 
 @pytest.mark.asyncio
-async def test_nenhum_no_da_mesa_nasce_sumidouro(mesa: dict[str, Any]) -> None:
+async def test_nenhum_no_da_mesa_nasce_sumidouro(
+    mesa: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import pad_usb
+
+    monkeypatch.setattr(pad_usb, "ESPERA_DA_PARTIDA_S", 0.0)
     daemon, run_task = await _subir_o_daemon(mesa)
     try:
         carregados = [

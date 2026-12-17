@@ -473,3 +473,92 @@ def test_sob_a_suite_a_janela_pela_ponte_nao_chama_sudo(
 
     assert janela.abrir_a_janela(), "a janela da ponte abriu sob a suíte"
     assert pedidos == []
+
+
+class _JanelaQueNaoAbre:
+    aberta = False
+
+    def abrir_a_janela(self) -> str:
+        return "o BlueZ não abriu a busca: org.bluez.Error.InProgress"
+
+    def candidatos(self) -> tuple[Any, ...]:
+        return ()
+
+    def parear(self, endereco: str) -> Any:
+        raise AssertionError("não se pareia sem janela")
+
+    def fechar(self) -> None:
+        return None
+
+
+def test_o_mover_que_nao_abre_a_janela_no_destino_nao_toca_na_origem(
+    diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
+) -> None:
+    central = _central(dono, mundo, relogio,
+                       abrir_janela=lambda _d, _s, _dono: _JanelaQueNaoAbre())
+
+    feito = central.mover(VERMELHO, QUARTO)
+
+    assert (feito.estado, feito.motivo) == (cr.NAO_CHEGOU, cr.MOTIVO_SEM_JANELA)
+    assert feito.origens_esquecidas is False
+    assert mundo.lapides == []
+    assert mundo.onde_esta(rm.uniq(VERMELHO)) == SALA
+    assert mundo.objeto(SALA, VERMELHO)["Connected"] is True
+    tocados = [m for _c, _i, m, _a in mundo.chamadas if m in ("Disconnect", "RemoveDevice")]
+    assert tocados == []
+
+
+def test_o_mover_abre_a_janela_antes_de_desligar_e_esquecer_a_origem(
+    diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
+) -> None:
+    central = _central(dono, mundo, relogio)
+    relogio.agendar(2.0, lambda: mundo.segurar_ps_create(VERMELHO))
+
+    central.mover(VERMELHO, QUARTO)
+
+    ordem = [(t, onde) for t, onde, _q in mundo.linha_do_tempo
+             if t in ("StartDiscovery", "RemoveDevice")]
+    assert ordem[:2] == [("StartDiscovery", QUARTO), ("RemoveDevice", SALA)]
+
+
+@pytest.mark.parametrize("conectar", [False, True], ids=["mover", "conectar"])
+def test_a_busca_no_adaptador_que_carrega_controle_nao_derruba_quem_esta_nele(
+    diario: Path, mundo: rm.RadioDeMentira, relogio: rm.Relogio, conectar: bool,
+) -> None:
+    mundo.pareado(QUARTO, rm.VERDE)
+    mundo.firmware_fragil.add(QUARTO)
+    dono = bd.DonoVivo(mundo)
+    assert dono.ligar()
+    central = _central(dono, mundo, relogio)
+    relogio.agendar(2.0, lambda: mundo.segurar_ps_create(VERMELHO))
+
+    try:
+        if conectar:
+            central.conectar(QUARTO)
+        else:
+            central.mover(VERMELHO, QUARTO)
+    finally:
+        dono.fechar()
+
+    assert mundo.quedas == []
+    assert mundo.filtros[QUARTO] == bd.TRANSPORTE_CLASSICO
+    assert mundo.onde_esta(rm.uniq(rm.VERDE)) == QUARTO
+
+
+def test_a_busca_no_adaptador_vazio_procura_em_todo_transporte(
+    diario: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio: rm.Relogio
+) -> None:
+    central = _central(dono, mundo, relogio)
+
+    central.conectar(QUARTO)
+
+    assert mundo.filtros[QUARTO] == bd.TRANSPORTE_QUALQUER
+
+
+def test_o_filtro_da_busca_vira_a_variante_que_o_bluez_le() -> None:
+    glib = pytest.importorskip("gi.repository.GLib")
+    argumentos = ({"Transport": bd.Variante("s", bd.TRANSPORTE_CLASSICO)},)
+
+    variante = glib.Variant("(a{sv})", bd._em_variantes(glib, argumentos))
+
+    assert variante.unpack() == ({"Transport": "bredr"},)

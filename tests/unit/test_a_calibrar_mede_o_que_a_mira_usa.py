@@ -11,7 +11,7 @@ import pytest
 
 from hefesto_dualsense4unix.core import roteador_de_movimento as rot
 from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
-from hefesto_dualsense4unix.daemon import ipc_handlers
+from hefesto_dualsense4unix.daemon import ipc_da_calibragem, ipc_handlers
 from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 from hefesto_dualsense4unix.profiles import loader
@@ -110,6 +110,7 @@ class _Relogio:
 def relogio(monkeypatch: pytest.MonkeyPatch) -> _Relogio:
     certo = _Relogio()
     monkeypatch.setattr(ipc_handlers, "time", certo)
+    monkeypatch.setattr(ipc_da_calibragem, "time", certo)
     REGISTRO.definir_jogo(True)
     yield certo  # type: ignore[misc]
     REGISTRO.definir_jogo(False)
@@ -295,3 +296,30 @@ def test_o_inverter_apaga_o_veredito_que_ele_acabou_de_mudar(
     estados["aabbcc000002"] = {"estado": "bateu"}
     asyncio.run(servidor._handlers["mira.set"]({"uniq": P2, "sensibilidade_h": 7}))
     assert estados["aabbcc000002"] == {"estado": "bateu"}, "só o inverter muda o sentido"
+
+
+_DA_CALIBRAGEM = (
+    "_estados_do_zero",
+    "_handle_motion_calibrate",
+    "_medir_o_zero",
+    "_merge_zero",
+    "_estados_do_sinal",
+    "_esquecer_o_sinal",
+    "_handle_motion_sinal",
+    "_medir_o_sinal",
+    "_handle_motion_rampa",
+    "_merge_passos_da_calibrar",
+)
+
+
+def test_a_calibragem_mora_no_modulo_dela_e_o_servidor_a_herda():
+    for nome in _DA_CALIBRAGEM:
+        assert nome in vars(ipc_da_calibragem.IpcDaCalibragemMixin), nome
+        assert nome not in vars(ipc_handlers.IpcHandlersMixin), nome
+        assert callable(getattr(IpcServer, nome)), nome
+    assert issubclass(IpcServer, ipc_da_calibragem.IpcDaCalibragemMixin)
+
+
+def test_o_ipc_handlers_encolheu_e_nao_volta_a_crescer():
+    linhas = len(Path(ipc_handlers.__file__).read_text(encoding="utf-8").splitlines())
+    assert linhas <= 5978, f"ipc_handlers.py tem {linhas} linhas: o que entrou tem módulo próprio?"

@@ -2428,6 +2428,11 @@ def sub_tudo_junto(s: Sessao, a: argparse.Namespace) -> None:
            _ESPERA_A_HAPTICA + "; a exclusividade som/vibração pelo rádio é o vermelho sabido")
 
 
+_SEM_JOGO_SEM_MOVIMENTO_NO_PAD = (
+    "sem jogo aberto o movimento não vai ao pad (O-MOVIMENTO-SO-VAI-AO-PAD-VIRTUAL-COM-JOGO-ABERTO)"
+)
+
+
 def sub_movimento(s: Sessao, a: argparse.Namespace) -> None:
     if _parar_se_o_1a_caiu(s, a):
         return
@@ -2438,7 +2443,11 @@ def sub_movimento(s: Sessao, a: argparse.Namespace) -> None:
         _passo(s, f"o físico ({nome.removesuffix('.py')})", "todos", "—", NAO_SEI,
                "o ensaio não tem --json; o resumo diz: " + _resumo_do_ensaio(s.mascarado(texto)))
     no_uhid = [c for c in mesa if c.get("vpad_backend") == "uhid"]
-    if no_uhid:
+    jogo = _jogo_vivo(e)
+    if no_uhid and not jogo:
+        _passo(s, "o pad pelo SDL (a linha do jogo nativo)", "todos", "—", NAO_SE_APLICA,
+               _SEM_JOGO_SEM_MOVIMENTO_NO_PAD)
+    elif no_uhid:
         args = ["--so-medir", "--segundos", "3"]
         for lib in a.lib or ():
             args += ["--lib", lib]
@@ -2455,6 +2464,9 @@ def sub_movimento(s: Sessao, a: argparse.Namespace) -> None:
         if _sem_pad_por_desenho(e):
             _passo(s, "o movimento chega ao pad", jogador, transporte_de(c), NAO_SE_APLICA,
                    f"o modo ({modo_de(e)}) não cria pad: o jogo lê o físico, e o físico é a linha acima")
+        elif c.get("vpad_backend") == "uhid" and not jogo:
+            _passo(s, "o movimento chega ao pad", jogador, transporte_de(c), NAO_SE_APLICA,
+                   _SEM_JOGO_SEM_MOVIMENTO_NO_PAD)
         elif c.get("vpad_backend") == "uhid":
             hz = float(pad.get("motion_hz") or 0.0)
             _passo(s, "o movimento chega ao pad", jogador, transporte_de(c),
@@ -2464,7 +2476,7 @@ def sub_movimento(s: Sessao, a: argparse.Namespace) -> None:
             _passo(s, "o movimento chega ao pad", jogador, transporte_de(c), VERMELHO,
                    f"o pad {c.get('vpad_backend')} não leva movimento (canal_sem_imu="
                    f"{emulacao.get('canal_sem_imu')}); no modo Xbox tudo funciona (NO-MODO-XBOX-TUDO-FUNCIONA-01)")
-    if _jogo_vivo(e):
+    if jogo:
         _a_posse_do_jogo(s, mesa, per_vpad)
     else:
         _passo(s, "o pad no Proton (a posse)", "todos", "—", NAO_SE_APLICA, "sem jogo aberto")

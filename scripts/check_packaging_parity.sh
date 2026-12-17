@@ -251,6 +251,66 @@ else
     echo "[ OK ] build_deb.sh: rules.d vivo e espelho udev-rules saem da mesma lista"
 fi
 
+echo "== a regra 82, a 83 e a unit do snapshot acham o roteiro em todo pacote =="
+_rp_falhas=()
+_RP_ARQUIVOS=(assets/82-nintendo-pro-nosniff.rules assets/83-hefesto-bond-snapshot.rules
+              assets/systemd/hefesto-bt-bonds-snapshot.service)
+for _rp_receita in scripts/build_deb.sh packaging/arch/PKGBUILD \
+                   packaging/fedora/hefesto-dualsense4unix.spec packaging/nix/package.nix; do
+    [[ -f "${_rp_receita}" ]] || continue
+    _rp_texto="$(sed -e :a -e '/\\$/N; s/\\\n[[:space:]]*/ /; ta' "${_rp_receita}" | grep -vE '^[[:space:]]*#' | tr -d '"')"
+    for _rp_arq in "${_RP_ARQUIVOS[@]}"; do
+        [[ -f "${_rp_arq}" ]] || continue
+        _rp_chamada="$(grep -E "regra_do_pacote\.sh[[:space:]]+${_rp_arq//./\\.}[[:space:]]" <<<"${_rp_texto}" | head -1)"
+        if [[ -z "${_rp_chamada}" ]]; then
+            _rp_falhas+=("${_rp_receita}: ${_rp_arq##*/} não passa por scripts/regra_do_pacote.sh (o TEST== e o ExecStart ficam em /usr/local/lib, que o pacote não instala)")
+            continue
+        fi
+        read -r _ _ _ _rp_destino _rp_roteiros _ <<<"${_rp_chamada}"
+        _rp_destino="${_rp_destino#\$\{STAGING\}}"; _rp_destino="${_rp_destino#\$pkgdir}"
+        _rp_destino="${_rp_destino#%\{buildroot\}}"; _rp_destino="${_rp_destino#\$out}"
+        case "${_rp_arq}" in
+            *.rules) _rp_vivo='^(/usr/lib/udev/rules\.d|/lib/udev/rules\.d|%\{_udevrulesdir\})/?$' ;;
+            *) _rp_vivo='^(/usr/lib/systemd/system|/lib/systemd/system|%\{_unitdir\})/?$' ;;
+        esac
+        [[ "${_rp_destino}" =~ ${_rp_vivo} ]] \
+            || _rp_falhas+=("${_rp_receita}: ${_rp_arq##*/} vai para ${_rp_destino}, fora da pasta que o udev ou o systemd lê")
+        if [[ "${_rp_receita}" == *.spec ]] \
+            && ! grep -qxF "${_rp_destino%/}/${_rp_arq##*/}" <(sed -n '/^%files/,$p' "${_rp_receita}"); then
+            _rp_falhas+=("${_rp_receita}: %files não leva ${_rp_destino%/}/${_rp_arq##*/}")
+        fi
+        while IFS= read -r _rp_alvo; do
+            [[ -n "${_rp_alvo}" ]] || continue
+            grep -E "^[[:space:]]*install[[:space:]]" <<<"${_rp_texto}" | grep -F "scripts/${_rp_alvo}" \
+                | grep -qF "${_rp_roteiros%/}" \
+                || _rp_falhas+=("${_rp_receita}: ${_rp_arq##*/} roda ${_rp_roteiros%/}/${_rp_alvo}, que o formato não instala lá")
+        done < <(grep -oE '/usr/local/lib/hefesto-dualsense4unix/[A-Za-z0-9_.-]+' "${_rp_arq}" | sed 's|.*/||' | sort -u)
+    done
+done
+for _rp_receita in packaging/arch/PKGBUILD packaging/fedora/hefesto-dualsense4unix.spec; do
+    [[ -f "${_rp_receita}" ]] || continue
+    _rp_texto="$(sed -e :a -e '/\\$/N; s/\\\n[[:space:]]*/ /; ta' "${_rp_receita}" | grep -vE '^[[:space:]]*#' | tr -d '"')"
+    _rp_espelho="$(grep -nE 'install[[:space:]].*(hefesto-dualsense4unix|%\{app_id\})/udev-rules/?[[:space:]]+[^[:space:]]*(rules\.d|%\{_udevrulesdir\})/\*\.rules' \
+        <<<"${_rp_texto}" | head -1 | cut -d: -f1)"
+    _rp_primeira="$(grep -nE 'regra_do_pacote\.sh' <<<"${_rp_texto}" | head -1 | cut -d: -f1)"
+    if [[ -z "${_rp_espelho}" ]]; then
+        _rp_falhas+=("${_rp_receita}: sem o espelho udev-rules tirado das mesmas regras do rules.d (o install-host-udev.sh não acha as regras)")
+    elif [[ -n "${_rp_primeira}" && "${_rp_espelho}" -gt "${_rp_primeira}" ]]; then
+        _rp_falhas+=("${_rp_receita}: o espelho udev-rules sai depois da regra do pacote e leva o caminho do pacote, não o cru")
+    fi
+done
+if ! grep -qxF '%{_datadir}/%{app_id}/udev-rules/' packaging/fedora/hefesto-dualsense4unix.spec 2>/dev/null; then
+    _rp_falhas+=("packaging/fedora/hefesto-dualsense4unix.spec: %files não leva o espelho udev-rules")
+fi
+if [[ "${#_rp_falhas[@]}" -eq 0 ]]; then
+    echo "[ OK ] .deb, Arch, Fedora e Nix: a 82, a 83 e a unit do snapshot apontam para o roteiro que o formato instala, e Arch e Fedora levam o espelho udev-rules"
+else
+    for _rp_m in "${_rp_falhas[@]}"; do
+        echo "[FAIL] ${_rp_m}"
+    done
+    rc=1
+fi
+
 echo "== paridade das regras udev (assets/ × instaladores) =="
 for rules_path in assets/[0-9][0-9]-*.rules; do
     [[ -f "${rules_path}" ]] || continue

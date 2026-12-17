@@ -101,6 +101,12 @@ UDEV_RULES_GLOBS=(
 for rules_file in "${UDEV_RULES_GLOBS[@]}"; do
     [ -f "$rules_file" ] && cp "$rules_file" "${STAGING}/usr/lib/udev/rules.d/"
 done
+bash scripts/regra_do_pacote.sh assets/82-nintendo-pro-nosniff.rules \
+    "${STAGING}/usr/lib/udev/rules.d" /usr/share/hefesto-dualsense4unix/scripts
+bash scripts/regra_do_pacote.sh assets/83-hefesto-bond-snapshot.rules \
+    "${STAGING}/usr/lib/udev/rules.d" /usr/share/hefesto-dualsense4unix/scripts
+bash scripts/regra_do_pacote.sh assets/systemd/hefesto-bt-bonds-snapshot.service \
+    "${STAGING}/usr/lib/systemd/system" /usr/share/hefesto-dualsense4unix/scripts
 
 echo "Copiando helper install-host-udev.sh ..."
 mkdir -p "${STAGING}/usr/share/hefesto-dualsense4unix/scripts"

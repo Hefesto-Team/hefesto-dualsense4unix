@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import os
-import shutil
 import subprocess
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -17,6 +15,7 @@ def fonte_do_controle(uniq: str, *, saida_pactl: str = "") -> str | None:
         escolher_fonte,
         fontes_dualsense,
     )
+    from hefesto_dualsense4unix.integrations.porta_do_som import rodar_o_comando_do_som
 
     saida = saida_pactl
     lista = ["pactl", "list", "short", "sources"]
@@ -24,21 +23,13 @@ def fonte_do_controle(uniq: str, *, saida_pactl: str = "") -> str | None:
     if do_retrato is not None:
         saida = do_retrato if isinstance(do_retrato, str) else ""
     elif not saida:
-        if shutil.which("pactl") is None:
-            return None
-        ambiente = dict(os.environ)
-        ambiente["LC_ALL"] = "C"
         try:
-            saida = subprocess.run(
-                lista,
-                capture_output=True,
-                text=True,
-                timeout=5,
-                env=ambiente,
-                check=False,
-            ).stdout
+            proc = rodar_o_comando_do_som(lista, prazo=5)
         except (OSError, subprocess.SubprocessError):
             return None
+        if proc is None:
+            return None
+        saida = proc.stdout
     if not saida:
         return None
     return escolher_fonte(fontes_dualsense(saida), str(uniq), [str(uniq)])

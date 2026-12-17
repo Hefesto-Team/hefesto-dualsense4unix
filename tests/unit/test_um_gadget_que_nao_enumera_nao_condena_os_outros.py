@@ -70,8 +70,10 @@ class Mesa:
 
     def tentar(self, pad: Any) -> None:
         pad.pump_ff()
-        pedido = pad._pedido_ao_broker
-        if pedido is not None:
+        for _ in range(3):
+            pedido = pad._pedido_ao_broker
+            if pedido is None:
+                return
             assert pedido.esperar(TRAVA_S), "o pedido ao broker não voltou"
             pad.pump_ff()
 

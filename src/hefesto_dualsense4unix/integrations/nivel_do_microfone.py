@@ -16,9 +16,7 @@ from typing import Any, Protocol
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import campo_do_controle
 from hefesto_dualsense4unix.integrations.filho_de_som import (
     PROPRIEDADES_DE_NAO_CAIR,
-)
-from hefesto_dualsense4unix.integrations.filho_de_som import (
-    morrer_com_o_pai as _morrer_com_o_pai,
+    lancar_filho,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -174,13 +172,12 @@ def abrir_fluxo(fonte: str, uniq: str = "") -> Fluxo | None:
         logger.debug("nivel_do_mic_sem_parec", fonte=fonte)
         return None
     try:
-        proc = subprocess.Popen(
+        proc = lancar_filho(
             argv_do_medidor(fonte, uniq),
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             env=_ambiente_c(),
             bufsize=0,
-            preexec_fn=_morrer_com_o_pai,
         )
     except (OSError, ValueError) as exc:
         logger.warning("nivel_do_mic_nao_abriu", fonte=fonte, err=str(exc))

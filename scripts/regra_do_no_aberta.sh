@@ -17,12 +17,12 @@ fi
 _tmp="$(mktemp)"
 trap 'rm -f "${_tmp}"' EXIT
 
-sed -E -e 's/MODE:?="0600", OWNER:?="root", GROUP:?="root", TAG-="uaccess"/MODE="0660", TAG+="uaccess"/' \
+sed -E -e '\#/renasce-fechado/#!s/MODE:?="0600", OWNER:?="root", GROUP:?="root", TAG-="uaccess"/MODE="0660", TAG+="uaccess"/' \
     "${ORIGEM}" > "${_tmp}"
 
 _regras() { grep -v '^[[:space:]]*#' "$1" || true; }
 
-if _regras "${_tmp}" | grep -q 'TAG-="uaccess"'; then
+if _regras "${_tmp}" | grep -v '/renasce-fechado/' | grep -q 'TAG-="uaccess"'; then
     echo "ERRO: não foi possível reabrir todas as linhas de ${ORIGEM}." >&2
     echo "      nada foi escrito em ${DESTINO}." >&2
     exit 1

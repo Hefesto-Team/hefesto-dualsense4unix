@@ -76,7 +76,6 @@ from hefesto_dualsense4unix.cli.cmd_metrics import app as metrics_app  # noqa: E
 from hefesto_dualsense4unix.cli.cmd_mod import app as mod_app  # noqa: E402
 from hefesto_dualsense4unix.cli.cmd_mouse import app as mouse_app  # noqa: E402
 from hefesto_dualsense4unix.cli.cmd_native import app as native_app  # noqa: E402
-from hefesto_dualsense4unix.cli.cmd_plugin import app as plugin_app  # noqa: E402
 from hefesto_dualsense4unix.cli.cmd_profile import app as profile_app  # noqa: E402
 from hefesto_dualsense4unix.cli.cmd_rumble import app as rumble_app  # noqa: E402
 from hefesto_dualsense4unix.cli.cmd_test import app as test_app  # noqa: E402
@@ -88,7 +87,6 @@ app.add_typer(native_app, name="native")
 app.add_typer(gamepad_app, name="gamepad")
 app.add_typer(coop_app, name="coop")
 app.add_typer(controller_app, name="controller")
-app.add_typer(plugin_app, name="plugin")
 app.add_typer(mod_app, name="mod")
 app.add_typer(metrics_app, name="metrics")
 app.add_typer(freestyle_app, name="freestyle")
@@ -269,6 +267,16 @@ def esquecer_controles(
     from hefesto_dualsense4unix.cli.cmd_esquecer import esquecer_cmd
 
     esquecer_cmd(restaurar=restaurar, pasta=pasta, seco=seco)
+
+
+@app.command("limpar")
+def limpar(
+    seco: bool = typer.Option(False, "--seco", help="Mostra o que sairia, sem apagar nada."),
+) -> None:
+    """Mostra e apaga o que o produto baixou e não usa mais."""
+    from hefesto_dualsense4unix.cli.cmd_limpar import limpar_cmd
+
+    limpar_cmd(seco=seco)
 
 
 @app.command()

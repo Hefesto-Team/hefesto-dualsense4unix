@@ -57,7 +57,6 @@ def cenas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
         return msg
 
     return {
-        "quirk_do_usbcore_ausente": frase(sd.check_quirk(""), sd.WARN),
         "quirk_no_pad_virtual": frase(
             sd.check_quirk("054c:0ce6:gn,054c:0df2:gn"), sd.WARN
         ),
@@ -167,11 +166,11 @@ def test_todo_ramo_de_alarme_tem_uma_cena(
         and no.value.elts[0].id in {"WARN", "INFO"}
     ]
 
-    assert len(ramos) == 15, (
+    assert len(ramos) == 14, (
         f"o `storm_doctor` passou a ter {len(ramos)} ramos de alarme, e esta "
-        "ensaio cobre 15 (em 16 cenas). Acrescente a cena do ramo novo em "
+        "ensaio cobre 14 (em 15 cenas). Acrescente a cena do ramo novo em "
         "`cenas()` e ajuste este número no mesmo commit — senão a frase nova "
         "nasce sem o 'o que fazer' e ninguém vê.\n"
         f"Linhas: {ramos}"
     )
-    assert len(cenas(tmp_path, monkeypatch)) == 16
+    assert len(cenas(tmp_path, monkeypatch)) == 15

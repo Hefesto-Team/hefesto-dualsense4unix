@@ -8,15 +8,15 @@
 # que provou em `python-provado.txt` (a pasta `atualizador` do cache), também como
 # piso, e o `install.sh` o lê depois deste: reinstalar nunca rebaixa o que ele provou,
 # e a árvore nova que pedir uma versão acima da provada ainda instala.
-# Uma régua (`tests/unit/test_as_versoes_que_a_casa_mediu.py`) reprova a `.venv` abaixo
-# do piso ou diferente do que o atualizador provou.
+# A régua que reprovava a `.venv` abaixo do piso ou diferente do que o atualizador
+# provou saiu do repositório em 12/12/2026.
 #
 # O PORQUÊ DO `evdev`: a cura da queda da sessão sobrescreve o
 # `UInput._find_device` (`integrations/uinput_gamepad.py`) e depende de o
-# construtor do python-evdev chamar `self._find_device(self.fd)`. A régua
-# `tests/unit/test_o_evdev_travado_cabe_na_cura_do_pad.py` roda o `UInput`
-# REAL da versão instalada e reprova se o gancho mudar; a prova do atualizador
-# (`PROVA_DO_PRODUTO`) confere o mesmo antes de gravar a versão nova. Subir o piso
+# construtor do python-evdev chamar `self._find_device(self.fd)`. A régua que
+# rodava o `UInput` REAL da versão instalada saiu do repositório em 12/12/2026;
+# a prova do atualizador (`PROVA_DO_PRODUTO`) confere o gancho antes de gravar
+# a versão nova. Subir o piso
 # é trocar de versão DE PROPÓSITO, com a medida no aparelho junto.
 evdev>=1.9.3
 hidapi-usb>=0.3.3

@@ -257,7 +257,7 @@ def _mic_bt(*, status_apenas: bool) -> int:
     console.print(
         f"  libopus ............ {diag.libopus or '[red]ausente[/red]'}\n"
         f"  pactl .............. {'ok' if diag.pactl else '[red]ausente[/red]'}\n"
-        f"  module-pipe-source . {'ok' if diag.pipe_source else '[red]ausente[/red]'}\n"
+        f"  processo do microfone virtual {'ok' if diag.pipe_source else '[red]ausente[/red]'}\n"
         f"  broker de hidraw ... {'ok' if diag.broker else 'ausente (usa os.open)'}"
     )
     if diag.controles:
@@ -308,8 +308,8 @@ def _mic_bt(*, status_apenas: bool) -> int:
             "de microfone de pé, e quem a segura é o daemon.\n"
             "  Por quê: uma segunda ponte no mesmo controle seria um segundo "
             "dono do report 0x32.\n"
-            "  O que fazer: para desligar, use o interruptor do card na aba "
-            "Configurações — quem subiu é quem derruba."
+            "  O que fazer: para calar o microfone, use o botão do próprio "
+            "controle; a ponte é do serviço, e quem subiu é quem derruba."
         )
         return 0
 

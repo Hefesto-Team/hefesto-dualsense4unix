@@ -228,6 +228,9 @@ def _copiar_a_receita(receitas: Path, obra: Path, peca: str) -> Path:
     shutil.rmtree(receita, ignore_errors=True)
     (receita / "scripts").mkdir(parents=True)
     shutil.copy2(receitas / "scripts" / SCRIPTS[peca], receita / "scripts" / SCRIPTS[peca])
+    enxugo = receitas / "scripts" / "enxugar_a_obra.sh"
+    if peca == "bluez" and enxugo.is_file():
+        shutil.copy2(enxugo, receita / "scripts" / enxugo.name)
     shutil.copytree(receitas / "assets" / ASSETS[peca], receita / "assets" / ASSETS[peca])
     return receita
 

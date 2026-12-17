@@ -129,7 +129,9 @@ def test_recusa_quando_todo_controle_ja_tem_ponte_do_daemon(monkeypatch, capsys)
     saida = capsys.readouterr().out
     assert rc == 0, "não é erro da usuária: está tudo ligado, só não por nós"
     assert gerenciador.alvos == []
-    assert "Configurações" in saida, "quem subiu é quem derruba"
+    corrida = " ".join(saida.split())
+    assert "botão do próprio controle" in corrida, "diz o gesto que cala"
+    assert "quem subiu é quem derruba" in corrida
 
 
 def test_sobe_so_no_controle_que_o_daemon_nao_segura(

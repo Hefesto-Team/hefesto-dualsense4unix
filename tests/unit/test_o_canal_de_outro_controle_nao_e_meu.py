@@ -350,20 +350,42 @@ class _PactlQueTrava:
         self.chamadas.append(argv)
         if self.mudo:
             raise subprocess.TimeoutExpired(argv, 5.0)
-        if argv[:2] == ["pactl", "load-module"]:
-            return "42\n"
         return ""
 
     def verbos(self) -> list[str]:
         return [argv[1] for argv in self.chamadas if len(argv) > 1]
 
 
-class _PactlQueTravaNoLoad(_PactlQueTrava):
+class _PactlQueTravaNaSonda(_PactlQueTrava):
     def __call__(self, argv: list[str]) -> str | None:
-        if argv[:2] == ["pactl", "load-module"]:
+        if argv == ["pactl", "list", "modules", "short"]:
             self.chamadas.append(argv)
             raise subprocess.TimeoutExpired(argv, 5.0)
         return super().__call__(argv)
+
+
+class _Filho:
+    pid = 4242
+    terminado = False
+
+    def poll(self) -> int | None:
+        return 0 if self.terminado else None
+
+    def terminate(self) -> None:
+        self.terminado = True
+
+    def wait(self, timeout: float | None = None) -> int:
+        return 0
+
+
+class _Lancador:
+    def __init__(self) -> None:
+        self.lancados: list[list[str]] = []
+
+    def __call__(self, argv: list[str]) -> _Filho:
+        self.lancados.append(list(argv))
+        os.mkfifo(argv[2][: -len(".conf")] + ".fifo")
+        return _Filho()
 
 
 def test_o_recuo_cresce_ate_o_teto_e_zera_na_resposta(recuo: Any) -> None:
@@ -379,17 +401,18 @@ def test_o_recuo_cresce_ate_o_teto_e_zera_na_resposta(recuo: Any) -> None:
     assert bt.PACTL.espera_s == 0.0
 
 
-def test_load_module_que_estoura_o_prazo_nao_se_repete_no_ciclo_seguinte(recuo: Any) -> None:
-    pactl = _PactlQueTravaNoLoad()
-    primeira = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl)
+def test_a_sondagem_que_estoura_o_prazo_nao_se_repete_no_ciclo_seguinte(recuo: Any) -> None:
+    pactl, lancar = _PactlQueTravaNaSonda(), _Lancador()
+    primeira = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl, lancar=lancar)
     assert primeira.iniciar() is False
-    assert pactl.verbos().count("load-module") == 1
+    assert pactl.verbos() == ["list"]
     assert bt.pactl_mudo() is True
 
     antes = len(pactl.chamadas)
-    seguinte = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl)
+    seguinte = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl, lancar=lancar)
     assert seguinte.iniciar() is False
     assert len(pactl.chamadas) == antes, "o ciclo seguinte perguntou ao servidor mudo"
+    assert lancar.lancados == [], "o filho subiu com o servidor mudo"
 
 
 def test_vencido_o_recuo_a_sondagem_vem_antes_do_load(recuo: Any) -> None:
@@ -397,29 +420,32 @@ def test_vencido_o_recuo_a_sondagem_vem_antes_do_load(recuo: Any) -> None:
     pactl.mudo = True
     bt.PACTL.estourou()
     recuo.agora += bt.RECUO_PISO_S
-    source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl)
+    lancar = _Lancador()
+    source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl, lancar=lancar)
     assert source.iniciar() is False
-    assert pactl.verbos() == ["list"], "o load-module saiu sem a sondagem responder"
+    assert pactl.verbos() == ["list"]
+    assert lancar.lancados == [], "o filho subiu sem a sondagem responder"
     assert bt.PACTL.espera_s == 10.0
 
     recuo.agora += 10.0
     pactl.mudo = False
-    source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl)
+    source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl, lancar=lancar)
     source._abrir_fifo = lambda: True  # type: ignore[method-assign]
     assert source.iniciar() is True
-    assert pactl.verbos()[-2:] == ["list", "load-module"]
+    assert pactl.verbos()[-1:] == ["list"] and len(lancar.lancados) == 1
     assert bt.PACTL.espera_s == 0.0
+    source.parar()
 
 
 def test_parar_e_estado_com_o_servidor_mudo_nao_perguntam(recuo: Any) -> None:
     pactl = _PactlQueTrava()
     source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl)
-    source._module_id = "77"
+    filho = source._processo = _Filho()
     bt.PACTL.estourou()
     assert source.estado() is None
     source.parar()
     assert pactl.chamadas == []
-    assert source._module_id is None
+    assert source._processo is None and filho.terminado
 
 
 class _Decodador:
@@ -430,14 +456,14 @@ class _Decodador:
         return None
 
 
-def test_o_supervisor_nao_repete_o_load_module_no_ciclo_seguinte(
+def test_o_supervisor_nao_repete_a_sondagem_no_ciclo_seguinte(
     recuo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    pactl = _PactlQueTravaNoLoad()
+    pactl, lancar = _PactlQueTravaNaSonda(), _Lancador()
     real = bt.SourceVirtualPipeWire
 
     def _source(**kw: Any) -> Any:
-        return real(runner=pactl, **kw)
+        return real(runner=pactl, lancar=lancar, **kw)
 
     monkeypatch.setattr(bt, "SourceVirtualPipeWire", _source)
     monkeypatch.setattr(canal, "SourceVirtualPipeWire", _source)
@@ -457,7 +483,8 @@ def test_o_supervisor_nao_repete_o_load_module_no_ciclo_seguinte(
         gerenciador.parar()
         for uniq in list(canal.de_pe()):
             canal.fechar(uniq)
-    assert pactl.verbos().count("load-module") == 1, pactl.verbos()
+    assert pactl.chamadas.count(["pactl", "list", "modules", "short"]) == 1, pactl.verbos()
+    assert lancar.lancados == []
 
 
 def test_o_canal_do_cabo_espera_o_servidor_voltar(

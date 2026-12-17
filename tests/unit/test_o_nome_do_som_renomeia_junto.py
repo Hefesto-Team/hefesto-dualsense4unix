@@ -616,3 +616,16 @@ def test_o_supervisor_solta_o_canal_do_cabo_que_sumiu(
     assert sub._renomear_os_canais_velhos() == []
     assert canal.canal_de_pe(_P3) is None
     assert _P3 not in sub._canais_do_cabo
+
+
+def test_o_alto_falante_espera_o_aparelho_inteiro_calar(
+    monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
+) -> None:
+    _mesa(monkeypatch)
+    ger = GerenciadorDeNosDeSom(em_uso_por_controle=lambda uniq: uniq == _P3)
+    ger.reconciliar(_controles())
+    antes = dict(ger.nos)
+    numerador[_P3], numerador[_P1] = 1, 3
+    ger.reconciliar(_controles())
+    assert ger.nos[_P3] is antes[_P3], "a vibração do aparelho tocava e o alto-falante renasceu"
+    assert ger.nos[_P1] is not antes[_P1]

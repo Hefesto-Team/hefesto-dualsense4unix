@@ -18,124 +18,54 @@ def _by_param(actions: list[kc.CmdlineAction]) -> dict[str, kc.CmdlineAction]:
     return {a.param: a for a in actions}
 
 
-def _count_quirks_tokens(tokens: list[str]) -> int:
-    return len(kc.tokens_for_param(tokens, kc.QUIRKS_PARAM))
-
-
 class TestMaquinaVirgem:
-    def test_adiciona_os_dois_params_como_hefesto(self) -> None:
+    def test_adiciona_so_o_autosuspend(self) -> None:
         plano = _by_param(kc.plan_cmdline(CMDLINE_VIRGEM))
         auto = plano[kc.AUTOSUSPEND_PARAM]
-        quirks = plano[kc.QUIRKS_PARAM]
         assert auto.op == kc.OP_ADD
         assert auto.token == "usbcore.autosuspend=-1"
         assert auto.owner == kc.OWNER_HEFESTO
-        assert quirks.op == kc.OP_ADD
-        assert quirks.token == "usbcore.quirks=054c:0ce6:gn"
-        assert quirks.owner == kc.OWNER_HEFESTO
+        assert kc.QUIRKS_PARAM not in plano
 
-    def test_simulacao_produz_token_unico(self) -> None:
+    def test_simulacao_nao_cria_usbcore_quirks(self) -> None:
         tokens = kc.parse_cmdline(CMDLINE_VIRGEM)
         final = kc.apply_plan(tokens, kc.plan_tokens(tokens))
-        assert _count_quirks_tokens(final) == 1
+        assert kc.tokens_for_param(final, kc.QUIRKS_PARAM) == []
         assert "usbcore.autosuspend=-1" in final
 
 
 class TestAuroraJaProve:
-    def test_plano_e_noop_com_dono_terceiro(self) -> None:
-        plano = _by_param(kc.plan_cmdline(CMDLINE_AURORA))
-        for param in (kc.AUTOSUSPEND_PARAM, kc.QUIRKS_PARAM):
-            assert plano[param].op == kc.OP_NONE, param
-            assert plano[param].owner == kc.OWNER_TERCEIRO, param
-            assert plano[param].remove_tokens == ()
-
-    def test_simulacao_nao_muda_nada(self) -> None:
-        tokens = kc.parse_cmdline(CMDLINE_AURORA)
-        assert kc.apply_plan(tokens, kc.plan_tokens(tokens)) == tokens
+    def test_autosuspend_de_terceiro_fica(self) -> None:
+        auto = _by_param(kc.plan_cmdline(CMDLINE_AURORA))[kc.AUTOSUSPEND_PARAM]
+        assert auto.op == kc.OP_NONE
+        assert auto.owner == kc.OWNER_TERCEIRO
+        assert auto.remove_tokens == ()
 
 
-class TestMergeTokenUnico:
-    def test_token_de_terceiro_vira_merge_compartilhado(self) -> None:
-        cmdline = "quiet usbcore.quirks=0bda:8153:k splash"
-        plano = _by_param(kc.plan_cmdline(cmdline))
-        quirks = plano[kc.QUIRKS_PARAM]
-        assert quirks.op == kc.OP_REPLACE
-        assert quirks.owner == kc.OWNER_COMPARTILHADO
-        assert quirks.remove_tokens == ("usbcore.quirks=0bda:8153:k",)
-        assert quirks.token == "usbcore.quirks=0bda:8153:k,054c:0ce6:gn"
+class TestOQuirkVelhoSai:
+    def test_o_token_so_nosso_sai_inteiro(self) -> None:
+        for cmdline in (CMDLINE_AURORA, f"quiet {TOKEN_VELHO}"):
+            tira, poe = kc.plano_do_quirk(kc.parse_cmdline(cmdline))
+            assert len(tira) == 1 and tira[0].startswith("usbcore.quirks="), cmdline
+            assert poe == [], cmdline
 
-    def test_nunca_dois_tokens_no_resultado(self) -> None:
-        cenarios = [
-            CMDLINE_VIRGEM,
-            CMDLINE_AURORA,
-            "usbcore.quirks=0bda:8153:k",
-            "usbcore.quirks=054c:0ce6:gn",
-            "usbcore.quirks=a:b:c usbcore.quirks=d:e:f",
-        ]
-        for cmdline in cenarios:
-            tokens = kc.parse_cmdline(cmdline)
-            final = kc.apply_plan(tokens, kc.plan_tokens(tokens))
-            assert _count_quirks_tokens(final) == 1, cmdline
+    def test_o_terceiro_fica_no_mesmo_token(self) -> None:
+        tokens = ["usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"]
+        assert kc.plano_do_quirk(tokens) == (tokens, ["usbcore.quirks=0bda:8153:k"])
 
-    def test_dois_tokens_patologicos_sao_fundidos(self) -> None:
-        cmdline = "usbcore.quirks=0bda:8153:k usbcore.quirks=1234:5678:g"
-        plano = _by_param(kc.plan_cmdline(cmdline))
-        quirks = plano[kc.QUIRKS_PARAM]
-        assert quirks.op == kc.OP_REPLACE
-        assert len(quirks.remove_tokens) == 2
-        assert quirks.token == (
-            "usbcore.quirks=0bda:8153:k,1234:5678:g,054c:0ce6:gn"
-        )
+    def test_dois_tokens_cada_um_perde_o_nosso(self) -> None:
+        tokens = ["usbcore.quirks=0bda:8153:k,054c:0ce6:gn", "usbcore.quirks=054c:0df2:gn"]
+        assert kc.plano_do_quirk(tokens) == (tokens, ["usbcore.quirks=0bda:8153:k"])
 
-    def test_id_parcialmente_presente_completa_sem_duplicar(self) -> None:
-        cmdline = "usbcore.quirks=0bda:8153:k,054c:0ce6:gn"
-        plano = _by_param(kc.plan_cmdline(cmdline))
-        quirks = plano[kc.QUIRKS_PARAM]
-        assert quirks.op == kc.OP_NONE
-        assert quirks.token.count("054c:0ce6") == 1
+    def test_sem_nada_nosso_nao_toca(self) -> None:
+        for tokens in ([], ["usbcore.quirks=0bda:8153:k"], ["usbcore.quirks=054c:0ce6:g"]):
+            assert kc.plano_do_quirk(tokens) == ([], []), tokens
 
-
-class TestOPadVirtualSemEspera:
-    def test_maquina_virgem_nao_ganha_o_0df2(self) -> None:
-        quirks = _by_param(kc.plan_cmdline(CMDLINE_VIRGEM))[kc.QUIRKS_PARAM]
-        assert "054c:0df2" not in quirks.token
-
-    def test_o_token_velho_migra_para_o_novo(self) -> None:
-        quirks = _by_param(kc.plan_cmdline(f"quiet {TOKEN_VELHO}"))[kc.QUIRKS_PARAM]
-        assert quirks.op == kc.OP_REPLACE
-        assert quirks.remove_tokens == (TOKEN_VELHO,)
-        assert quirks.token == "usbcore.quirks=054c:0ce6:gn"
-        assert "migração" in quirks.reason
-
-    def test_a_migracao_preserva_o_terceiro(self) -> None:
-        cmdline = "usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"
-        quirks = _by_param(kc.plan_cmdline(cmdline))[kc.QUIRKS_PARAM]
-        assert quirks.token == "usbcore.quirks=0bda:8153:k,054c:0ce6:gn"
-
-    def test_o_0df2_alterado_por_terceiro_fica(self) -> None:
-        cmdline = "usbcore.quirks=054c:0ce6:gn,054c:0df2:g"
-        quirks = _by_param(kc.plan_cmdline(cmdline))[kc.QUIRKS_PARAM]
-        assert quirks.op == kc.OP_NONE
-        assert "054c:0df2:g" in quirks.token
-
-    def test_a_simulacao_da_migracao_deixa_um_token_so(self) -> None:
-        tokens = kc.parse_cmdline(f"quiet {TOKEN_VELHO} splash")
-        final = kc.apply_plan(tokens, kc.plan_tokens(tokens))
-        assert kc.tokens_for_param(final, kc.QUIRKS_PARAM) == ["usbcore.quirks=054c:0ce6:gn"]
-
-
-class TestFlagsMortas:
-    def test_flag_k_do_dualsense_e_substituida_pela_provada(self) -> None:
-        cmdline = "usbcore.quirks=054c:0ce6:k"
-        plano = _by_param(kc.plan_cmdline(cmdline))
-        quirks = plano[kc.QUIRKS_PARAM]
-        assert "054c:0ce6:k," not in quirks.token + ","
-        assert "054c:0ce6:gn" in quirks.token
-        assert kc.forbidden_reintroductions(kc.plan_cmdline(cmdline)) == []
-
-    def test_plano_nunca_reintroduz_banidos(self) -> None:
+    def test_o_plano_nunca_reintroduz_banidos(self) -> None:
         for cmdline in (CMDLINE_VIRGEM, CMDLINE_AURORA, "usbcore.quirks=054c:0ce6:k"):
             assert kc.forbidden_reintroductions(kc.plan_cmdline(cmdline)) == []
+        poe = kc.CmdlineAction(kc.QUIRKS_PARAM, kc.OP_ADD, "usbcore.quirks=054c:0ce6:gn")
+        assert kc.forbidden_reintroductions([poe])
 
 
 class TestAutosuspendDivergente:
@@ -168,15 +98,6 @@ class TestUninstallStrip:
 
 
 class TestRegistroDeDono:
-    @staticmethod
-    def _registro(cmdline: str) -> dict[str, str]:
-        return {f"cmdline.{a.param}": a.owner for a in kc.plan_cmdline(cmdline)}
-
     def test_chaves_do_estado_local(self) -> None:
-        assert self._registro(CMDLINE_VIRGEM) == {
-            "cmdline.usbcore.autosuspend": "hefesto",
-            "cmdline.usbcore.quirks": "hefesto",
-        }
-
-    def test_aurora_registra_terceiro(self) -> None:
-        assert set(self._registro(CMDLINE_AURORA).values()) == {"terceiro"}
+        registro = {f"cmdline.{a.param}": a.owner for a in kc.plan_cmdline(CMDLINE_VIRGEM)}
+        assert registro == {"cmdline.usbcore.autosuspend": "hefesto"}

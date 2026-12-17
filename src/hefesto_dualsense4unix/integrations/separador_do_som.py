@@ -27,6 +27,9 @@ TROCA_DA_CHAVE_MS = 20.0
 FUNDO_SILENCIOSO_DBFS = -60.0
 SILENCIO_LSB = 2
 HORIZONTE_DO_SILENCIO_S = max(JANELA_DOS_PICOS_S, PORTA_ABERTA_NO_MAXIMO_S) + 0.5
+LENTO_DO_GRAVE_S = 1.5
+PESO_DO_GRAVE_LENTO = 4.0
+APRENDE_NO_GOLPE = 0.05
 
 
 def o_separador_cabe_aqui() -> bool:
@@ -164,6 +167,23 @@ class _Porta:
         )
 
 
+class _GraveLento:
+    def __init__(self, taxa_hz: int, salto: int) -> None:
+        np = _np()
+        self._passo = 1.0 - float(np.exp(-1.0 / (LENTO_DO_GRAVE_S * taxa_hz / salto)))
+        self._lento: Any = None
+
+    def mascara(self, grave: Any, envelope: float) -> Any:
+        np = _np()
+        if self._lento is None:
+            self._lento = grave.copy()
+        golpe = grave > PESO_DO_GRAVE_LENTO * self._lento
+        separacao = np.sqrt(np.clip(
+            1.0 - PESO_DO_GRAVE_LENTO * (self._lento / (grave + 1e-12)) ** 2, 0.0, 1.0))
+        self._lento += self._passo * np.where(golpe, APRENDE_NO_GOLPE, 1.0) * (grave - self._lento)
+        return separacao * envelope
+
+
 class SeparadorDoSom:
     atalho_do_silencio = True
 
@@ -175,6 +195,7 @@ class SeparadorDoSom:
         so_efeitos: bool | Callable[[], bool] = True,
         janela: int = AMOSTRAS_DA_JANELA,
         salto: int = AMOSTRAS_DO_SALTO,
+        grave_do_golpe: bool = False,
     ) -> None:
         np = _np()
         self.taxa_hz = int(taxa_hz)
@@ -192,6 +213,7 @@ class SeparadorDoSom:
         self._grave = frequencias < PISO_DA_CAIXA_HZ
         self._harmonico = _Harmonico(self.taxa_hz, janela, salto)
         self._porta = _Porta(self.taxa_hz, janela, salto, float(janela_raiz.sum()))
+        self._grave_lento = _GraveLento(self.taxa_hz, salto) if grave_do_golpe else None
         self._passo_da_chave = min(1.0, (salto / self.taxa_hz) / (TROCA_DA_CHAVE_MS / 1000.0))
         self._ligada = self._a_chave()
         self._mistura = 1.0 if self._ligada else 0.0
@@ -235,7 +257,11 @@ class SeparadorDoSom:
 
     def _mascara(self, modulo: Any) -> Any:
         separacao = self._porta.mascara(modulo) * self._harmonico.mascara(modulo)
-        separacao[self._grave] = 0.0
+        if self._grave_lento is None:
+            separacao[self._grave] = 0.0
+        else:
+            separacao[self._grave] = self._grave_lento.mascara(
+                modulo[self._grave], self._porta._envelope)
         self._ligada = self._a_chave()
         alvo = 1.0 if self._ligada else 0.0
         if self._mistura < alvo:

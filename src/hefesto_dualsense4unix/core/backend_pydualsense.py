@@ -16,10 +16,14 @@ from typing import TYPE_CHECKING, Any
 
 from pydualsense import pydualsense
 from pydualsense.enums import ConnectionType
-from pydualsense.pydualsense import DSAudio, DSBattery, DSLight, DSState, DSTrigger
+from pydualsense.pydualsense import DSAudio, DSBattery, DSLight, DSTrigger
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
-from hefesto_dualsense4unix.core.atraso_da_entrada import ATRASOS
+from hefesto_dualsense4unix.core.buraco_da_entrada import (
+    _o_buraco_da_volta,
+    _pulso_do_leitor,
+    _recebidos_no_silencio,
+)
 from hefesto_dualsense4unix.core.controller import (
     ControllerState,
     IController,
@@ -50,6 +54,7 @@ from hefesto_dualsense4unix.core.led_control import (
     reescalar,
 )
 from hefesto_dualsense4unix.core.numeros_da_sony import (
+    ESTADO_DE_CARGA,
     PID_DUALSENSE_EDGE,
 )
 from hefesto_dualsense4unix.core.physical_report_reader import (
@@ -57,15 +62,25 @@ from hefesto_dualsense4unix.core.physical_report_reader import (
     CALIBRATION_FEATURE_SIZE,
     FIRMWARE_FEATURE_ID,
     FIRMWARE_FEATURE_SIZE,
-    uniq_do_hidraw,
+    FonteDoLote,
 )
-from hefesto_dualsense4unix.core.pulso_do_radio import SEM_PULSO, Pulso, pulso_do_radio
 from hefesto_dualsense4unix.core.relogio_da_conexao import ABERTO, RELOGIO, TENTATIVA_FALHOU
-from hefesto_dualsense4unix.core.ritmo_do_fio import PISO_DA_VOLTA_S
+from hefesto_dualsense4unix.core.ritmo_do_fio import (
+    PISO_DA_VOLTA_S,
+    TETO_DA_VOLTA_DO_LEITOR_S,
+    VOLTA_DO_LEITOR_S,
+)
 from hefesto_dualsense4unix.core.speaker_scale import volume_do_percentual
 from hefesto_dualsense4unix.core.trigger_effects import (
     TAMANHO_DO_BLOCO_DO_GATILHO,
     bloco_do_gatilho,
+)
+from hefesto_dualsense4unix.core.volta_do_leitor import (
+    EstadoDoControle,
+    apertados_desde_a_leitura,
+    chave_da_saida,
+    ler_o_lote,
+    ler_o_toque_do_radio,
 )
 from hefesto_dualsense4unix.integrations import usb_pai
 
@@ -591,9 +606,9 @@ def _porta_usb_do_no(path: bytes | str) -> str | None:
 
 
 REPORT_THREAD_THROTTLE_SEC: float = numero_do_ambiente(
-    "HEFESTO_DUALSENSE4UNIX_REPORT_THROTTLE_SEC", 0.008, piso=0.0)
+    "HEFESTO_DUALSENSE4UNIX_REPORT_THROTTLE_SEC", VOLTA_DO_LEITOR_S, piso=0.0)
 
-REPORT_THREAD_THROTTLE_MAX_SEC: float = 0.032
+REPORT_THREAD_THROTTLE_MAX_SEC: float = TETO_DA_VOLTA_DO_LEITOR_S
 
 PISO_DE_ESCRITA_DO_CABO_SEC: float = PISO_DA_VOLTA_S
 
@@ -718,6 +733,12 @@ _ESPERA_DA_RAJADA_S = 0.05
 _LAYER_USER = "usuaria"
 
 _COOP_LAYER_FIELDS = ("player_leds",)
+
+PALETA_DO_SDL: frozenset[tuple[int, int, int]] = frozenset({
+    (0, 0, 64), (64, 0, 0), (0, 64, 0), (32, 0, 32), (32, 16, 0), (0, 16, 16), (16, 16, 16),
+})
+JANELA_DO_DIARIO_DA_LUZ_S = 1.0
+TETO_DO_DIARIO_DA_LUZ = 2
 
 _CAMPOS_QUE_O_NATIVO_ESCREVE: frozenset[str] = frozenset(
     {"led", "player_leds", "player_led_brightness"}
@@ -911,6 +932,10 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
 
     _escritor_da_luz: _EscritorDaLuz | None = None
 
+    _ao_cair: Callable[[], None] | None = None
+
+    _fonte_do_lote: FonteDoLote | None = None
+
     def __init__(
         self, path: bytes, *, is_edge: bool, dispositivo: _DispositivoPorFd | None = None
     ) -> None:
@@ -969,7 +994,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         self.audio = DSAudio()
         self.triggerL = DSTrigger()
         self.triggerR = DSTrigger()
-        self.state = DSState()
+        self.state = EstadoDoControle()
         if self.is_edge:
             self.state.L4, self.state.L5, self.state.R4, self.state.R5 = (
                 False,
@@ -991,11 +1016,19 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         self.soltar_o_motor_preso()
         self.ds_thread = True
         self.connected = True
+        self._fonte_do_lote = FonteDoLote(
+            os.fsdecode(getattr(self, "_pinned_path", b"") or b""), self.acordar_a_volta
+        ).publicar()
         self.report_thread = threading.Thread(
             target=self.sendReport, daemon=True, name=self._nome_da_thread()
         )
         self.report_thread.start()
         self.states = None
+
+    def readInput(self, inReport: Any) -> None:  # noqa: N802, N803
+        super().readInput(inReport)
+        if getattr(self, "conType", None) == ConnectionType.BT:
+            ler_o_toque_do_radio(self.state, inReport)
 
     def determineConnectionType(self) -> ConnectionType:  # noqa: N802
         caminho = getattr(self, "_pinned_path", b"") or b""
@@ -1045,7 +1078,20 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         try:
             self._girar_a_volta()
         finally:
+            fonte = self._fonte_do_lote
+            if fonte is not None:
+                fonte.encerrar()
             self._sair_e_fechar_se_for_o_ultimo()
+            self._avisar_a_queda()
+
+    def _avisar_a_queda(self) -> None:
+        aviso = self._ao_cair
+        if aviso is None or self.connected or self._fechando or not self.ds_thread:
+            return
+        try:
+            aviso()
+        except Exception as exc:
+            logger.debug("aviso_da_queda_falhou", err=str(exc))
 
     def _girar_a_volta(self) -> None:
         sem_espera = False
@@ -1058,6 +1104,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                     with self._no_c():
                         _ler_sem_espera(self.device)
                     sem_espera = True
+                comecou_em = time.monotonic()
                 lidos = self._esvaziar_a_fila()
                 if not self.ds_thread:
                     self._descartados_depois_do_sinal += len(lidos)
@@ -1098,6 +1145,9 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                             escrito = self.writeReport(out, geracao=geracao)
                             self._last_out_report, self._last_write_at = out, now
                             _o_quadro_saiu(self, out, escrito)
+                fonte = self._fonte_do_lote
+                if fonte is not None:
+                    fonte.entregar(lidos, comecou_em)
                 self._dormir_a_volta(acordar, lidos=bool(lidos))
             except (OSError, AttributeError) as exc:
                 self.connected = False
@@ -1207,7 +1257,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         self._consumir_lote((in_report,))
 
     def _consumir_lote(self, reports: Sequence[Any]) -> None:
-        mais_novo: Any = None
+        aceitos: list[tuple[Any, bytes]] = []
         for in_report in reports:
             try:
                 cru = bytes(in_report)
@@ -1217,9 +1267,8 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                 self._recusar_report(cru)
                 continue
             self._reports_aceitos += 1
-            mais_novo = in_report
-        if mais_novo is not None:
-            self.readInput(mais_novo)
+            aceitos.append((in_report, cru))
+        ler_o_lote(self, aceitos)
 
     def _recusar_report(self, cru: bytes) -> None:
         self._reports_recusados += 1
@@ -1550,13 +1599,13 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             from hefesto_dualsense4unix.core import ds_output_report as rep
 
             stop_pending = self._rumble_stop_pending
-            common = self._build_common(
-                rumble_asserted=self._rumble_active or stop_pending
-            )
-            if self.conType == ConnectionType.BT:
-                report = list(rep.build_bt_report(common, seq=0))
-            else:
-                report = list(rep.build_usb_report(common))
+            chave, guardado = chave_da_saida(self), getattr(self, "_quadro_guardado", None)
+            if guardado is None or chave != guardado[0]:
+                common = self._build_common(rumble_asserted=self._rumble_active or stop_pending)
+                bt = self.conType == ConnectionType.BT
+                quadro = rep.build_bt_report(common) if bt else rep.build_usb_report(common)
+                guardado = self._quadro_guardado = (chave, list(quadro))
+            report: list[int] = guardado[1]
             if stop_pending:
                 self._rumble_stop_pending = False
         except Exception as exc:
@@ -1648,6 +1697,8 @@ class PyDualSenseController(IController):
         self._extensao_by_uniq: dict[str, _DesiredOutput] = {}
         self._jogo_provou_o_gatilho: set[str] = set()
         self._jogo_provou_a_luz: set[str] = set()
+        self._o_jogo_manda_na_luz: bool | None = None
+        self._o_jogo_manda_na_luz_de: dict[str, bool] = {}
         self._game_authority_provider: Callable[[], str] | None = None
         self._retained_game_outputs: dict[str, dict[str, Any]] = {}
         self._retido_por_autor: dict[str, dict[int | None, dict[str, Any]]] = {}
@@ -1671,6 +1722,7 @@ class PyDualSenseController(IController):
         self._opening: set[str] = set()
         self._abrindo: dict[str, _Abertura] = {}
         self._ouvinte_das_aberturas: Callable[[], None] | None = None
+        self._ouvinte_das_quedas: Callable[[], None] | None = None
         self._falta_abrir = False
         self._falhas_da_abertura: dict[str, tuple[str, int]] = {}
         self._evdev = evdev_reader if evdev_reader is not None else EvdevReader()
@@ -1695,6 +1747,24 @@ class PyDualSenseController(IController):
             key = self._primary_key if uniq is None else self._key_for_uniq(uniq)
             handle = self._handles.get(key) if key is not None else None
         return _botoes_do_edge(handle)
+
+    def mudos_pelo_radio(self) -> dict[str, float]:
+        agora = time.monotonic()
+        with self._io_lock:
+            handles = list(self._handles.items())
+        mudos: dict[str, float] = {}
+        for key, handle in handles:
+            desde = getattr(handle, "_leitura_vazia_desde", None)
+            uniq = self._key_to_uniq(key)
+            if (
+                uniq is not None
+                and isinstance(desde, float)
+                and getattr(handle, "ds_thread", False) is True
+                and getattr(handle, "connected", False) is True
+                and getattr(handle, "conType", None) == ConnectionType.BT
+            ):
+                mudos[uniq] = agora - desde
+        return mudos
 
     def _key_for_uniq(self, uniq: str) -> str | None:
         for key in self._handles:
@@ -1926,6 +1996,83 @@ class PyDualSenseController(IController):
             for escrita in escritas:
                 do_autor.update(escrita)
 
+    def set_quem_manda_na_luz(
+        self, o_jogo_geral: bool, o_jogo_por_controle: dict[str, bool] | None = None
+    ) -> None:
+        por_controle = {
+            alvo: bool(manda)
+            for chave, manda in (o_jogo_por_controle or {}).items()
+            if (alvo := self._key_to_uniq(chave)) is not None
+        }
+        with self._io_lock:
+            self._o_jogo_manda_na_luz = bool(o_jogo_geral)
+            self._o_jogo_manda_na_luz_de = por_controle
+            for alvo in list(self._game_output_by_uniq):
+                if self._o_jogo_manda_na_luz_locked(alvo):
+                    continue
+                self._jogo_provou_a_luz.discard(alvo)
+                restante = _sem_os_campos(self._game_output_by_uniq[alvo], frozenset({"led"}))
+                if restante is None:
+                    self._game_output_by_uniq.pop(alvo, None)
+                else:
+                    self._game_output_by_uniq[alvo] = restante
+
+    def a_luz_de_fora_vale(self, uniq: str | None, cor: tuple[int, int, int]) -> bool:
+        alvo = self._key_to_uniq(uniq) if uniq else None
+        with self._io_lock:
+            vale = self._o_jogo_manda_na_luz_locked(alvo)
+            self._dizer_a_luz_de_fora_locked(
+                alvo or "todos", (int(cor[0]), int(cor[1]), int(cor[2])),
+                "aceita" if vale else "a_tela_manda_na_luz",
+            )
+        return vale
+
+    def _o_jogo_manda_na_luz_locked(self, alvo: str | None) -> bool:
+        de = self.__dict__.get("_o_jogo_manda_na_luz_de") or {}
+        manda = de.get(alvo) if alvo is not None else None
+        if manda is None:
+            manda = self.__dict__.get("_o_jogo_manda_na_luz")
+        return manda is not False
+
+    def _por_que_a_luz_de_fora_nao_vale_locked(
+        self, alvo: str, cor: tuple[int, int, int]
+    ) -> str | None:
+        if not self._o_jogo_manda_na_luz_locked(alvo):
+            return "a_tela_manda_na_luz"
+        if alvo in self._jogo_provou_a_luz:
+            return None
+        if cor == (0, 0, 0):
+            return "preto_antes_do_jogo_pintar"
+        if cor in PALETA_DO_SDL:
+            return "cor_automatica_do_sdl"
+        return None
+
+    def _dizer_a_luz_de_fora_locked(
+        self, alvo: str, cor: tuple[int, int, int], veredito: str
+    ) -> None:
+        ditas: dict[str, tuple[Any, str]] = self.__dict__.setdefault("_luz_de_fora_dita", {})
+        vezes: dict[str, list[float]] = self.__dict__.setdefault("_luz_de_fora_vezes", {})
+        caladas: dict[str, int] = self.__dict__.setdefault("_luz_de_fora_calada", {})
+        if ditas.get(alvo) == (cor, veredito):
+            return
+        agora = time.monotonic()
+        recentes = [t for t in vezes.get(alvo, ()) if agora - t < JANELA_DO_DIARIO_DA_LUZ_S]
+        if len(recentes) >= TETO_DO_DIARIO_DA_LUZ:
+            vezes[alvo] = recentes
+            caladas[alvo] = caladas.get(alvo, 0) + 1
+            return
+        recentes.append(agora)
+        vezes[alvo] = recentes
+        ditas[alvo] = (cor, veredito)
+        logger.info(
+            "luz_de_fora",
+            uniq=alvo,
+            cor=cor,
+            veredito=veredito,
+            caladas=caladas.pop(alvo, 0),
+            autoridade=self._autoridade_de_exibicao(),
+        )
+
     def _game_wins(self) -> bool:
         provider = self._game_authority_provider
         if provider is None:
@@ -2065,6 +2212,29 @@ class PyDualSenseController(IController):
         pecas.sort(key=lambda peca: (peca[0], peca[1]))
         return [peca for _, _, peca in pecas]
 
+    _mesa_da_vez: tuple[int, dict[bool, dict[str, Any]]] | None = None
+
+    @contextlib.contextmanager
+    def uma_mesa_de_cores(self) -> Iterator[None]:
+        if self._mesa_da_vez is not None:
+            yield
+            return
+        self._mesa_da_vez = (threading.get_ident(), {})
+        try:
+            yield
+        finally:
+            self._mesa_da_vez = None
+
+    def _cores_da_mesa_locked(self, *, incluir_coop: bool) -> dict[str, Any]:
+        vez = self._mesa_da_vez
+        if vez is None or vez[0] != threading.get_ident():
+            return cores_sem_colisao(self._mesa_de_cores_locked(incluir_coop=incluir_coop))
+        feitas = vez[1].get(incluir_coop)
+        if feitas is None:
+            feitas = vez[1][incluir_coop] = cores_sem_colisao(
+                self._mesa_de_cores_locked(incluir_coop=incluir_coop))
+        return feitas
+
     def _com_cor_unica_locked(
         self, key: str, r: _ResolvidoDoDaemon, *, incluir_coop: bool
     ) -> _DesiredOutput:
@@ -2073,8 +2243,7 @@ class PyDualSenseController(IController):
         uniq = self._key_to_uniq(key)
         if uniq is None:
             return r.saida
-        mesa = self._mesa_de_cores_locked(incluir_coop=incluir_coop)
-        cor = cores_sem_colisao(mesa).get(uniq)
+        cor = self._cores_da_mesa_locked(incluir_coop=incluir_coop).get(uniq)
         if cor is None or cor == r.saida.led:
             return r.saida
         return replace(r.saida, led=cor)
@@ -2355,6 +2524,26 @@ class PyDualSenseController(IController):
     def ouvir_as_aberturas(self, ouvinte: Callable[[], None] | None) -> None:
         self._ouvinte_das_aberturas = ouvinte
 
+    def ouvir_as_quedas(self, ouvinte: Callable[[], None] | None) -> None:
+        self._ouvinte_das_quedas = ouvinte
+
+    def _avisar_a_queda(self) -> None:
+        ouvinte = self._ouvinte_das_quedas
+        if ouvinte is None:
+            return
+        try:
+            ouvinte()
+        except Exception as exc:
+            logger.debug("ouvinte_das_quedas_falhou", err=str(exc))
+
+    def _ligar_o_aviso_da_queda(self, handle: Any) -> None:
+        with contextlib.suppress(AttributeError):
+            handle._ao_cair = self._avisar_a_queda
+        if getattr(handle, "connected", True) is False and not getattr(
+            handle, "_fechando", False
+        ):
+            self._avisar_a_queda()
+
     def falta_abrir_alguem(self) -> bool:
         return self._falta_abrir
 
@@ -2510,6 +2699,7 @@ class PyDualSenseController(IController):
             if dup is not None:
                 _fechar_ou_dizer(dup)
                 continue
+            self._ligar_o_aviso_da_queda(handle)
             _tocar_o_sino_do_mic()
             if antigo is not None:
                 trocados[key] = self._detect_transport(antigo)
@@ -2539,15 +2729,11 @@ class PyDualSenseController(IController):
                 self._religar_o_primario_trocado_locked()
             self._anotar_os_transportes_locked(new_handles, trocados)
             self._offline = not self._handles
-            n = max(1, len(self._handles))
-            throttle = min(
-                REPORT_THREAD_THROTTLE_SEC * n, REPORT_THREAD_THROTTLE_MAX_SEC
-            )
             for handle in self._handles.values():
                 with contextlib.suppress(Exception):
-                    handle._throttle_sec = throttle
                     handle._output_muted = self._output_mute
             self._aplicar_os_pisos_de_escrita_locked()
+        self._dizer_quem_chegou(new_handles)
         novas_bt = 0
         for _key, handle in new_handles:
             with contextlib.suppress(Exception):
@@ -2558,7 +2744,7 @@ class PyDualSenseController(IController):
                 self._conexoes_bt_novas += novas_bt
 
         new_keys = {k for k, _ in new_handles}
-        with self._io_lock:
+        with self._io_lock, self.uma_mesa_de_cores():
             reclaim_candidates = [
                 (
                     key,
@@ -2581,6 +2767,17 @@ class PyDualSenseController(IController):
             self._conhecer_o_firmware(key, handle)
             self._reaplicar_com_as_intensidades(key, handle)
         self.reassert_resolved_outputs()
+
+    def _dizer_quem_chegou(self, new_handles: list[tuple[str, pydualsense]]) -> None:
+        chegou = getattr(self._auto_output_provider, "chegou", None)
+        if not callable(chegou):
+            return
+        for key, handle in new_handles:
+            uniq = self._key_to_uniq(key)
+            if uniq is None or not getattr(handle, "connected", True):
+                continue
+            with contextlib.suppress(Exception):
+                chegou(uniq)
 
     def _esquecer_a_luz_que_o_kernel_perdeu(
         self,
@@ -2638,6 +2835,7 @@ class PyDualSenseController(IController):
             else:
                 piso = PISO_DE_ESCRITA_DO_CABO_SEC
             handle._piso_de_escrita_sec = piso
+            handle._throttle_sec = piso if key in radio else REPORT_THREAD_THROTTLE_SEC
 
     def _close_handles(self, keep: set[str]) -> None:
         saindo: list[tuple[str, Any]] = []
@@ -2786,7 +2984,7 @@ class PyDualSenseController(IController):
             if k not in prev or _node_dir(prev[k]) != _node_dir(mapping[k])
         ]
         if new_keys:
-            with self._io_lock:
+            with self._io_lock, self.uma_mesa_de_cores():
                 pode_player = self._pode_escrever_player_leds()
                 reasserts = [
                     (key, mapping[key], self._merged_desired_for_key(key))
@@ -2867,13 +3065,7 @@ class PyDualSenseController(IController):
         battery, carga = self._ler_a_carga_do_posto(ds)
         if self._evdev.is_available():
             snap = self._evdev.snapshot()
-            buttons = set(snap.buttons_pressed) | _botoes_do_edge(ds)
-            try:
-                if bool(getattr(ds.state, "micBtn", False)):
-                    buttons.add("mic_btn")
-            except AttributeError:
-                logger.debug("ds_state_mic_btn_indisponivel_evdev_path", exc_info=True)
-            buttons_pressed = frozenset(buttons)
+            buttons_pressed = frozenset(snap.buttons_pressed) | _botoes_do_estado(ds)
             return ControllerState(
                 battery_pct=battery, battery_state=carga,
                 l2_raw=snap.l2_raw,
@@ -2889,12 +3081,7 @@ class PyDualSenseController(IController):
         state = ds.state
         l2_raw = int(getattr(state, "L2_value", 0)) & 0xFF
         r2_raw = int(getattr(state, "R2_value", 0)) & 0xFF
-        buttons_fallback = _botoes_do_edge(ds)
-        try:
-            if bool(getattr(state, "micBtn", False)):
-                buttons_fallback = buttons_fallback | {"mic_btn"}
-        except AttributeError:
-            logger.debug("ds_state_mic_btn_indisponivel_fallback_path", exc_info=True)
+        buttons_fallback = _botoes_do_estado(ds)
         return ControllerState(
             battery_pct=battery, battery_state=carga,
             l2_raw=l2_raw,
@@ -3042,7 +3229,7 @@ class PyDualSenseController(IController):
         return saida
 
     def reescrever_lightbar_por_hidraw(self) -> dict[str, bool]:
-        with self._io_lock:
+        with self._io_lock, self.uma_mesa_de_cores():
             pode_player = self._pode_escrever_player_leds()
             alvos = [
                 (key, handle, self._merged_desired_for_key(key))
@@ -3109,7 +3296,7 @@ class PyDualSenseController(IController):
 
     def reafirmar_barra_e_numero(self, uniqs: Iterable[str]) -> dict[str, bool]:
         alvos_uniq = {u for u in (self._key_to_uniq(x) for x in uniqs) if u}
-        with self._io_lock:
+        with self._io_lock, self.uma_mesa_de_cores():
             pode_player = self._pode_escrever_player_leds()
             alvos = []
             for key, handle in self._handles.items():
@@ -3347,7 +3534,7 @@ class PyDualSenseController(IController):
         return quantos
 
     def restaurar_lightbar_do_perfil(self) -> int:
-        with self._io_lock:
+        with self._io_lock, self.uma_mesa_de_cores():
             itens = [
                 (key, handle, self._sysfs.get(key), self._merged_desired_for_key(key).led)
                 for key, handle in self._handles.items()
@@ -4653,6 +4840,7 @@ class PyDualSenseController(IController):
         *,
         led: tuple[int, int, int] | None = None,
         player_leds: tuple[bool, bool, bool, bool, bool] | None = None,
+        de_fora: bool = True,
     ) -> bool:
         alvo = self._key_to_uniq(uniq)
         if alvo is None:
@@ -4667,6 +4855,15 @@ class PyDualSenseController(IController):
             return True
         defender = False
         with self._io_lock:
+            recusa = (
+                self._por_que_a_luz_de_fora_nao_vale_locked(alvo, fields["led"])
+                if de_fora and "led" in fields
+                else None
+            )
+            if recusa is not None:
+                self._dizer_a_luz_de_fora_locked(alvo, fields.pop("led"), recusa)
+                if not fields:
+                    return True
             if (
                 fields.get("led") == (0, 0, 0)
                 and alvo not in self._jogo_provou_a_luz
@@ -4680,9 +4877,14 @@ class PyDualSenseController(IController):
                     )
                 if not fields:
                     return True
-            wins = bool(fields) and self._game_wins()
-            if wins and fields.get("led") is not None:
-                self._jogo_provou_a_luz.add(alvo)
+            wins = bool(fields) and self._game_wins() and not (
+                de_fora and self._autoridade_de_exibicao() == "unknown")
+            if de_fora and fields.get("led") is not None:
+                self._dizer_a_luz_de_fora_locked(
+                    alvo, fields["led"], "aceita" if wins else "retida"
+                )
+                if wins:
+                    self._jogo_provou_a_luz.add(alvo)
             if fields and not wins:
                 retido = self._retained_game_outputs.setdefault(alvo, {})
                 mudou = {k: v for k, v in fields.items() if retido.get(k) != v}
@@ -4820,6 +5022,7 @@ class PyDualSenseController(IController):
             self._retido_por_autor.pop(alvo, None)
             self._retido_sem_autor.pop(alvo, None)
             self._recusa_ao_jogo_logada.pop(alvo, None)
+            self.__dict__.get("_luz_de_fora_dita", {}).pop(alvo, None)
             self._jogo_provou_o_gatilho.discard(alvo)
             self._jogo_provou_a_luz.discard(alvo)
             key = self._key_for_uniq(alvo)
@@ -5030,7 +5233,7 @@ class PyDualSenseController(IController):
         }
 
     def reassert_resolved_outputs(self, *, verify: bool = False) -> None:
-        with self._io_lock:
+        with self._io_lock, self.uma_mesa_de_cores():
             check = verify and not self._game_wins()
             posse = set(self._sysfs_written) if check else set()
             pode_player = self._pode_escrever_player_leds()
@@ -5776,16 +5979,6 @@ class PyDualSenseController(IController):
                 handle._escala_do_gatilho = escala_gat
 
 
-ESTADO_DE_CARGA: dict[int, str] = {
-    0x0: "descarregando",
-    0x1: "carregando",
-    0x2: "cheio",
-    0xA: "fora_de_faixa",
-    0xB: "fora_de_faixa",
-    0xF: "erro",
-}
-
-
 _RELOGIO_DOS_PRAZOS: int = getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC)
 
 
@@ -5849,7 +6042,6 @@ def _tocar_o_sino_do_mic() -> None:
 
 
 __all__ = [
-    "ESTADO_DE_CARGA",
     "FOLGA_DEPOIS_DA_TROCA_S",
     "PRAZO_DA_TROCA_DE_TRANSPORTE_S",
     "PyDualSenseController",
@@ -5882,10 +6074,11 @@ def _entregar_a_luz_do_mic_no_nativo(controle: Any, handle: Any) -> None:
 def _botoes_do_edge(handle: Any) -> frozenset[str]:
     if getattr(handle, "is_edge", False) is not True:
         return frozenset()
-    estado = getattr(handle, "state", None)
-    return frozenset(
-        nome for campo, nome in BOTOES_DO_EDGE.items() if getattr(estado, campo, None) is True
-    )
+    return apertados_desde_a_leitura(handle, BOTOES_DO_EDGE)
+
+
+def _botoes_do_estado(handle: Any) -> frozenset[str]:
+    return _botoes_do_edge(handle) | apertados_desde_a_leitura(handle, {"micBtn": "mic_btn"})
 
 
 _FEATURE_DO_RADIO_ID = 0x08
@@ -6092,100 +6285,6 @@ def _hidraws_da_sony() -> list[_NoHid]:
         no_hid = _NoHid(produto, caminho, uevent.get("HID_UNIQ", ""))
         achados.append((no_do_sys.split("/"), numero, no_hid))
     return [no_hid for _ordem, _numero, no_hid in sorted(achados, key=lambda a: (a[0], a[1]))]
-
-
-BURACO_DA_ENTRADA_PISO_SEC: float = 0.05
-
-BURACO_DA_ENTRADA_JANELA_SEC: float = 60.0
-
-
-@dataclass
-class _BuracoDaEntrada:
-    janela_em: float | None = None
-    mudo_desde: float | None = None
-    voltas: int = 0
-    vezes: int = 0
-    pior_sec: float = 0.0
-    pior_voltas: int = 0
-    pior_recebidos: int | None = None
-    recebidos_no_comeco: int | None = None
-    uniq: str | None = None
-
-
-def _pulso_do_leitor(leitor: Any, *, com_sinal: bool = False) -> Pulso:
-    if getattr(leitor, "conType", None) != ConnectionType.BT:
-        return SEM_PULSO
-    caminho = getattr(leitor, "_pinned_path", b"") or b""
-    return pulso_do_radio(os.fsdecode(caminho), com_sinal=com_sinal)
-
-
-def _recebidos_no_silencio(conta: Any, pulso: Pulso) -> int | None:
-    comeco = getattr(conta, "recebidos_no_comeco", None)
-    if comeco is None or pulso.recebidos is None:
-        return None
-    return int(pulso.recebidos - comeco) & 0xFFFFFFFF
-
-
-def _anotar_o_atraso(leitor: Any, conta: _BuracoDaEntrada, agora: float) -> None:
-    if getattr(leitor, "conType", None) != ConnectionType.BT:
-        return
-    if conta.uniq is None:
-        caminho = getattr(leitor, "_pinned_path", b"") or b""
-        conta.uniq = uniq_do_hidraw(os.fsdecode(caminho)) or ""
-    if conta.uniq:
-        ATRASOS.anotar(conta.uniq, agora)
-
-
-def _o_buraco_da_volta(leitor: Any, lidos: list[Any]) -> list[Any]:
-    conta = getattr(leitor, "_buraco_da_entrada", None)
-    if not isinstance(conta, _BuracoDaEntrada):
-        conta = leitor._buraco_da_entrada = _BuracoDaEntrada()
-    agora = time.monotonic()
-    if conta.janela_em is None:
-        conta.janela_em = agora
-    if not lidos:
-        conta.voltas += 1
-        if conta.mudo_desde is None:
-            conta.mudo_desde = agora
-        elif agora - conta.mudo_desde >= BURACO_DA_ENTRADA_PISO_SEC:
-            _anotar_o_atraso(leitor, conta, agora)
-            if conta.recebidos_no_comeco is None:
-                conta.recebidos_no_comeco = _pulso_do_leitor(leitor).recebidos
-    elif conta.mudo_desde is not None:
-        mudo_por = agora - conta.mudo_desde
-        voltas, conta.voltas, conta.mudo_desde = conta.voltas, 0, None
-        if mudo_por >= BURACO_DA_ENTRADA_PISO_SEC:
-            conta.vezes += 1
-            _anotar_o_atraso(leitor, conta, agora)
-            if mudo_por > conta.pior_sec:
-                conta.pior_sec, conta.pior_voltas = mudo_por, voltas
-                conta.pior_recebidos = _recebidos_no_silencio(conta, _pulso_do_leitor(leitor))
-        conta.recebidos_no_comeco = None
-    if agora - conta.janela_em >= BURACO_DA_ENTRADA_JANELA_SEC:
-        _fechar_a_janela_do_buraco(leitor, conta, agora)
-    return lidos
-
-
-def _fechar_a_janela_do_buraco(leitor: Any, conta: _BuracoDaEntrada, agora: float) -> None:
-    desde = conta.janela_em if conta.janela_em is not None else agora
-    vezes, pior, voltas = conta.vezes, conta.pior_sec, conta.pior_voltas
-    recebidos, conta.pior_recebidos = conta.pior_recebidos, None
-    conta.janela_em = agora
-    conta.vezes = conta.pior_voltas = 0
-    conta.pior_sec = 0.0
-    if not vezes:
-        return
-    logger.info(
-        "entrada_buraco_minuto",
-        path=getattr(leitor, "_pinned_path", None),
-        transporte="bt" if getattr(leitor, "conType", None) == ConnectionType.BT else "usb",
-        vezes=vezes,
-        pior_ms=round(pior * 1000),
-        voltas_vazias_no_pior=voltas,
-        no_adaptador_no_pior=recebidos,
-        sinal=_pulso_do_leitor(leitor, com_sinal=True).sinal,
-        janela_s=round(agora - desde),
-    )
 
 
 def conselho_do_firmware(versao: int | None, *, edge: bool) -> str | None:

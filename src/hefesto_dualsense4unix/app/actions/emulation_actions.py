@@ -146,8 +146,7 @@ class EmulationActionsMixin(WidgetAccessMixin):
 
     ESCOPO_DO_MICROFONE_DESTA_ABA = (
         "Isto vale para o computador inteiro, não para este jogo: não entra no "
-        "perfil e não mexe na ponte de microfone por Bluetooth (aba "
-        "Configurações)."
+        "perfil e não mexe na ponte de microfone por Bluetooth."
     )
 
 

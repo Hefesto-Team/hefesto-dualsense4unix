@@ -67,7 +67,7 @@ class _Vpad:
 def _leitor() -> tuple[PhysicalReportReader, _Relogio, list[tuple[str, int, int, float]]]:
     relogio = _Relogio()
     leitor = PhysicalReportReader(
-        path_provider=lambda: None, vpad=_Vpad(), time_fn=relogio
+        path_provider=lambda: None, vpad=_Vpad(), time_fn=relogio, jogo_aberto=lambda: True
     )
     eventos: list[tuple[str, int, int, float]] = []
     leitor.ouvir_gatilho(lambda *a: eventos.append(a))
@@ -215,7 +215,10 @@ def test_o_dado_e_so_de_leitura() -> None:
             return lambda *_a, **_k: None
 
     leitor = PhysicalReportReader(
-        path_provider=lambda: None, vpad=_VpadQueDenuncia(), time_fn=_Relogio()
+        path_provider=lambda: None,
+        vpad=_VpadQueDenuncia(),
+        time_fn=_Relogio(),
+        jogo_aberto=lambda: True,
     )
     for r2 in (0, 1, 2, 0):
         _como_o_laco(leitor, _usb(r2=r2))
@@ -241,7 +244,9 @@ def test_pelo_laco_da_thread_o_disparo_chega_ao_ouvinte(
 ) -> None:
     lido, escrita = os.pipe()
     monkeypatch.setattr(prr.os, "open", lambda *_a: os.dup(lido))
-    leitor = PhysicalReportReader(path_provider=lambda: "/dev/hidraw-fake", vpad=_Vpad())
+    leitor = PhysicalReportReader(
+        path_provider=lambda: "/dev/hidraw-fake", vpad=_Vpad(), jogo_aberto=lambda: True
+    )
     eventos: list[tuple[str, int, int, float]] = []
     trava = threading.Lock()
 

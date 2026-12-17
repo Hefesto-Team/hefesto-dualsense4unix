@@ -639,7 +639,7 @@ _instalar_as_receitas_do_atualizador() {
     tmp="$(mktemp -d)" || return 1
     mkdir -p "${tmp}/receitas/scripts" "${tmp}/receitas/assets"
     for s in construir_bluez_backport.sh construir_pipewire_backport.sh \
-        construir_portal_cosmic_backport.sh hefesto_receita_nova.py; do
+        construir_portal_cosmic_backport.sh hefesto_receita_nova.py enxugar_a_obra.sh; do
         cp "${ROOT_DIR}/scripts/${s}" "${tmp}/receitas/scripts/${s}" || rc=1
     done
     for a in bluez-backport pipewire-backport portal-cosmic-backport; do

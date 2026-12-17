@@ -188,6 +188,10 @@ class _IndiceSemJogadorError(Exception):
         self.indice = indice
 
 
+class _ATelaMandaNaLuzError(Exception):
+    pass
+
+
 class RateLimiter:
     def __init__(
         self,
@@ -342,6 +346,8 @@ class UdpHandler:
                 logger.warning("udp_unknown_instruction", kind=kind, ip=ip)
                 return
             self.store.bump(f"udp.applied.{kind}")
+        except _ATelaMandaNaLuzError:
+            self.store.bump(f"udp.recusado.{kind}")
         except _IndiceSemJogadorError as exc:
             self.store.bump("udp.indice_sem_jogador")
             indice = exc.indice if exc.indice in INDICES_DE_JOGADOR else None
@@ -472,8 +478,12 @@ class UdpHandler:
             max(0, min(255, int(g))),
             max(0, min(255, int(b))),
         )
+        indice = _como_indice(idx)
+        vale = getattr(self.controller, "a_luz_de_fora_vale", None)
+        if callable(vale) and vale(self._uniq_do_indice(indice), cor) is False:
+            raise _ATelaMandaNaLuzError
         self._escrever_saida(
-            _como_indice(idx),
+            indice,
             OutputSpec(led=cor),
             kind="RGBUpdate",
             sem_endereco=lambda: self.controller.set_led(cor),

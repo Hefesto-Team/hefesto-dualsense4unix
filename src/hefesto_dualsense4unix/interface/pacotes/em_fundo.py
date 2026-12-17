@@ -130,11 +130,10 @@ class Montagem:
                 with self._trava:
                     self._no_ar.discard(pagina)
                     self.ultima_ms = ms
-                    fresca = (valor is not None and selo == self._selo
-                              and pagina == self._pedida)
-                    if fresca:
+                    esperada = valor is not None and pagina == self._pedida
+                    if esperada and selo == self._selo:
                         self._pronta = (pagina, selo, valor)
-            if fresca and self._avisar is not None:
+            if esperada and self._avisar is not None:
                 self._avisar()
 
         fios.soltar("hefesto-pacote", trabalhar)

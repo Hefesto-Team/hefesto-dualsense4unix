@@ -157,7 +157,7 @@ def test_o_conectar_anonimo_que_acaba_sem_ninguem_nao_vira_linha(
         casa.cena()
         casa.gesto("abrir-adaptador", alvo=id_da_tela(QUARTO))
         escolha = set(casa.cena()["fechados"])
-        assert a08.o_lugar_aberto(casa.cena()) == id_da_tela(QUARTO)
+        aberto = a08.o_lugar_aberto(casa.cena())
         resposta = casa.ponte.resultado("radio.mover", destino=id_da_tela(SALA))
         assert isinstance(resposta, dict) and resposta.get("status") == "ok", resposta
         casa.esperar_a_central()
@@ -167,8 +167,8 @@ def test_o_conectar_anonimo_que_acaba_sem_ninguem_nao_vira_linha(
         cena = casa.cena()
         assert nao_conectou(cena) == [], "a busca sem ninguém virou linha"
         assert not [lug["id"] for lug in cena["lugares"] if lug.get("nao_conectou")]
-        assert set(cena["fechados"]) == escolha and a08.o_lugar_aberto(cena) == id_da_tela(
-            QUARTO), "a busca sem ninguém mexeu na aba que o usuário abriu"
+        assert set(cena["fechados"]) == escolha and a08.o_lugar_aberto(cena) == aberto, (
+            "a busca sem ninguém mexeu na caixa que o usuário abriu ou fechou")
     finally:
         casa.fechar()
 

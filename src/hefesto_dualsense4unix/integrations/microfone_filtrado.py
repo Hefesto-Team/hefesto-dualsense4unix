@@ -17,7 +17,7 @@ from hefesto_dualsense4unix.integrations import audio_control
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     PRIORIDADE_SESSAO_DA_PONTE,
 )
-from hefesto_dualsense4unix.integrations.filho_de_som import morrer_com_o_pai
+from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
 from hefesto_dualsense4unix.integrations.fontes_de_captura import (
     PREFIXO_SOURCE_VOZ_FILTRADA,
     sufixo_do_canal_do_mic,
@@ -156,12 +156,11 @@ _TRANCA = threading.Lock()
 
 
 def _lancar_processo(argv: list[str]) -> Any:
-    return subprocess.Popen(
+    return lancar_filho(
         argv,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        preexec_fn=morrer_com_o_pai,
     )
 
 

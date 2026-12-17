@@ -407,7 +407,7 @@ def linha_do_controle(c, tem=None, uniq=None, agora=None):
     grupos = []
     for campo, pecas in SECOES:
         on, nao_diz, dica_da_celula = _celula_de_agora(c, campo, agora)
-        gs = "".join(glifo(p, ativo=on, tam=15) for p in pecas)
+        gs = "".join(glifo(p, tam=15) for p in pecas)
         titulo = f' data-dica="{dica_da_celula}"' if dica_da_celula else ""
         grupos.append(
             f'<span class="gc" data-hef="guarda.dica" data-hef-alvo="atributo"'

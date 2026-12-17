@@ -371,3 +371,37 @@ class TestODesfechoSaiEmInfo:
         assert (controle_a, "sem_fonte", "replug") in desfechos
         assert (controle_b, "aplicado", "replug") in desfechos
         assert (controle_b, "recusado", "no_de_pe") in desfechos
+
+
+class TestOPedidoQueChegaNoNoQueAcabouDeSair:
+    @pytest.mark.parametrize("cabo", [True, False], ids=["cabo", "radio"])
+    def test_a_lista_velha_nao_vira_recusa_e_o_no_novo_leva_o_volume(
+        self, mundo: _Mundo, cabo: bool, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        a = MESA[1] if cabo else MESA[2]
+        mundo.sobe_a_mesa((a,))
+        mundo.perfil(a, VOLUMES[1])
+        recusar = mundo.som.__call__
+
+        def lista_velha_ate_a_recusa(argv: list[str], **kw: Any) -> Any:
+            resposta = recusar(argv, **kw)
+            if argv[:2] == ["pactl", "set-source-volume"] and resposta.returncode:
+                mundo.som.fantasmas.discard(argv[2])
+            return resposta
+
+        canal_do_microfone.fechar(a)
+        mundo.som.morre(_voz(a), fantasma=True)
+        mundo.som.morre(_cru(a))
+        monkeypatch.setattr(audio_control, "_rodar_pelo_recuo", lista_velha_ate_a_recusa)
+        with capture_logs() as linhas:
+            mundo.perfil(a, VOLUMES[3])
+        avisos = [linha["event"] for linha in linhas if linha["log_level"] == "warning"]
+        desfechos = [linha["desfecho"] for linha in linhas
+                     if linha["event"] == "mic_volume_desfecho"]
+        assert desfechos == ["sem_fonte"], (
+            "o pedido no nó que acabou de sair virou recusa, e o nó ainda não existe")
+        assert avisos == [], f"o nó que ainda não existe virou aviso: {avisos}"
+        mundo.abrir(a, cabo=cabo)
+        mundo.som.nasce(_cru(a), _voz(a))
+        assert audio_control.esperar_os_avisos(5.0)
+        assert mundo.som.nos[_voz(a)] == VOLUMES[3], FRASE

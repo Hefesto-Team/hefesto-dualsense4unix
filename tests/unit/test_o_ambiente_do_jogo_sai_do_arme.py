@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -221,3 +222,25 @@ def test_para_todo_appid_o_arquivo_e_a_resposta_dizem_as_mesmas_linhas(
         assert resposta["receita"] == _da_receita(texto), (appid, resposta, texto)
     minimo = {"dualsense": 4, "xbox": 3}[flavor]
     assert escritos >= minimo, f"só {escritos} arquivos de jogo: a régua não cobre os ramos"
+
+
+def test_as_copias_da_lista_de_variaveis_seguem_a_fonte():
+    from hefesto_dualsense4unix.integrations import cura_por_estrada, envs_do_lancamento
+    from hefesto_dualsense4unix.utils import memoria_dos_controles
+
+    fonte = set(envs_do_lancamento.ENV_ALLOWLIST)
+    da_carona = {chave for chave, _valor in cura_por_estrada.CORRECOES_DA_CARONA}
+    do_usuario = cura_por_estrada.PODEM_SER_DO_USUARIO
+
+    assert len(fonte) == len(envs_do_lancamento.ENV_ALLOWLIST)
+    assert le.ENV_ALLOWLIST is envs_do_lancamento.ENV_ALLOWLIST
+    assert do_usuario <= fonte
+    assert fonte - do_usuario == cura_por_estrada._DO_PRODUTO_SEM_REGISTRO
+    assert set(memoria_dos_controles.VARIAVEIS_DO_PRODUTO) == fonte | da_carona
+    assert len(memoria_dos_controles.VARIAVEIS_DO_PRODUTO) == len(fonte | da_carona)
+    assert do_usuario | da_carona == memoria_dos_controles._VARIAVEIS_QUE_PODEM_SER_DO_USUARIO
+
+    lancador = (Path(__file__).resolve().parents[2] / "assets" / "hefesto-launch.sh").read_text(encoding="utf-8")
+    do_lancador = re.findall(r"""^\s+([A-Za-z_]+)=\*\)\s+printf '%s\\n' "\$line" ;;$""", lancador, re.M)
+    assert do_lancador and set(do_lancador) == fonte
+    assert len(do_lancador) == len(fonte)

@@ -55,7 +55,8 @@ TETOS: dict[str, float] = {
     "coop.set": 2.0, "coop.sync": 2.0, "identity.renumber": 2.0,
     "gamepad.mask.set": TETO_DO_GESTO_QUE_PEDE_O_P1_S,
     "identity.number.set": 2.0,
-    "radio.busca.set": PRAZO_DA_TRAVA_DO_GESTO_S + 2.0,
+    **dict.fromkeys(("radio.busca.set", "radio.mover"),
+                    2 * PRAZO_DA_TRAVA_DO_GESTO_S + 3.0),
     "daemon.reload": 15.0,
     "machine.declare": 1.0,
     "lightbar.reset": 2.0,
@@ -68,7 +69,7 @@ TETO_PADRAO_S: float = 0.25
 
 PERGUNTAS: frozenset[str] = frozenset({
     "daemon.status", "daemon.state_full", "controller.list", "profile.list",
-    "plugin.list", "mods.agora", "mods.jogos",
+    "mods.agora", "mods.jogos",
 })
 
 ARRASTOS: frozenset[str] = frozenset({"mods.livre", "mods.opcao"})
@@ -544,6 +545,7 @@ def rumble_motores_set(
     haptica_pct: int | None = None,
     efeito_haptico: str | None = None,
     efeito_imersao: str | None = None,
+    vibra_com: str | None = None,
 ) -> tuple[bool, dict[str, Any] | None]:
     params: dict[str, Any] = {}
     if forte_pct is not None:
@@ -556,6 +558,8 @@ def rumble_motores_set(
         params["efeito_haptico"] = str(efeito_haptico)
     if efeito_imersao is not None:
         params["efeito_imersao"] = str(efeito_imersao)
+    if vibra_com is not None:
+        params["vibra_com"] = str(vibra_com)
     if uniq:
         params["uniq"] = uniq
     corpo = _corpo_do_daemon("rumble.motores.set", params)

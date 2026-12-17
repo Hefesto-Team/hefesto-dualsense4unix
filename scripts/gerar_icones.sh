@@ -4,7 +4,7 @@ set -euo pipefail
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$AQUI"
 
-SVG="assets/hefesto-logo.svg"
+SVG="src/hefesto_dualsense4unix/interface/assets/hefesto-logo.svg"
 
 _ASSADOR="$(dirname "$0")/assar_transforms_svg.py"
 if [ -f "$_ASSADOR" ] && grep -q 'transform-box\|transform-origin' "$SVG" 2>/dev/null; then

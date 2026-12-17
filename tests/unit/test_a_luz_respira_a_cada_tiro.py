@@ -280,14 +280,18 @@ class _Controller:
     def __init__(self) -> None:
         self.primary_uniq = P1
         self.leds: list[tuple[str, tuple[int, int, int]]] = []
+        self.de_fora: list[bool] = []
         self.sessoes: list[str] = []
         self.gatilhos: list[tuple[str, str, bytes]] = []
 
     def resolved_led_for(self, uniq: str) -> tuple[int, int, int] | None:
         return CORES.get(uniq)
 
-    def set_game_output_for(self, uniq: str, *, led: Any = None, player_leds: Any = None) -> bool:
+    def set_game_output_for(
+        self, uniq: str, *, led: Any = None, player_leds: Any = None, de_fora: bool = True
+    ) -> bool:
         self.leds.append((uniq, led))
+        self.de_fora.append(de_fora)
         return True
 
     def set_game_trigger_for(self, uniq: str, side: str, block: bytes) -> bool:
@@ -342,4 +346,5 @@ def test_cada_controle_pulsa_a_sua_cor(monkeypatch: pytest.MonkeyPatch) -> None:
         assert [cor for u, cor in controller.leds if u == uniq] == [
             tv.pico_do_pulso(CORES[uniq]), CORES[uniq]
         ]
+    assert controller.de_fora == [False] * len(controller.leds)
     assert sorted(controller.sessoes) == sorted(QUATRO)

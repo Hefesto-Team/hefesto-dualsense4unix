@@ -241,7 +241,7 @@ def test_o_endpoint_ve_o_jogo_de_nome_perdido_como_outro(nome: str) -> None:
         return texto
 
     resposta = eh.fluxos_nos_endpoints(["hefesto_haptica_x"], runner)
-    assert resposta == (frozenset({"55"}), frozenset({"hefesto_haptica_x"}))
+    assert resposta == (frozenset({"55"}), frozenset({"hefesto_haptica_x"}), frozenset())
 
 
 @pytest.mark.parametrize("nome", NOMES)
@@ -353,6 +353,37 @@ def test_a_mesa_mista_o_estalo_cala_so_no_no_onde_o_jogo_toca(nome: str, assento
     assert vistos == [i == assento for i in ASSENTOS], (MESA[assento], vistos)
 
 
+@pytest.mark.parametrize(("formato", "canais"), [
+    ("float32le 4ch 48000Hz", 4), ("s16le 2ch 48000Hz", 2), ("", None)])
+def test_os_canais_do_fluxo_saem_do_formato_ou_da_propriedade(
+    formato: str, canais: int | None,
+) -> None:
+    assert eh.canais_do_fluxo(SimpleNamespace(formato=formato, propriedades={})) == canais
+    pela_propriedade = SimpleNamespace(formato="", propriedades={"audio.channels": "4"})
+    assert eh.canais_do_fluxo(pela_propriedade) == 4
+
+
+@pytest.mark.parametrize("assento", ASSENTOS)
+@pytest.mark.parametrize("canais", [2, 4, 6])
+def test_a_mesa_mista_so_o_fluxo_de_quatro_canais_marca_a_haptica_do_jogo_no_assento_dele(
+    canais: int, assento: int,
+) -> None:
+    endpoints = [eh.nome_da_marca(marca) for _a, marca, _t in MESA]
+    curtos = "".join(f"{70 + i}\t{n}\tPipeWire\ts16le 4ch 48000Hz\tRUNNING\n"
+                     for i, n in enumerate(endpoints))
+    fluxos = json.loads(_jogo_no_assento("Celeste", assento))
+    for fluxo in fluxos:
+        fluxo["sample_specification"] = f"float32le {canais}ch 48000Hz"
+    texto = json.dumps(fluxos)
+
+    def runner(argv: list[str]) -> str | None:
+        return curtos if argv[-1] == "sinks" else texto
+
+    _nossos, com_outro, com_haptica = eh.fluxos_nos_endpoints(endpoints, runner) or ((),) * 3
+    assert com_outro == frozenset({endpoints[assento]})
+    assert com_haptica == (frozenset({endpoints[assento]}) if canais >= 4 else frozenset())
+
+
 @pytest.mark.parametrize("assento", ASSENTOS)
 @pytest.mark.parametrize("nome", NOMES)
 def test_a_mesa_mista_o_endpoint_ve_o_jogo_so_no_do_assento(nome: str, assento: int) -> None:
@@ -365,7 +396,7 @@ def test_a_mesa_mista_o_endpoint_ve_o_jogo_so_no_do_assento(nome: str, assento: 
         return curtos if argv[-1] == "sinks" else texto
 
     resposta = eh.fluxos_nos_endpoints(endpoints, runner)
-    assert resposta == (frozenset(), frozenset({endpoints[assento]}))
+    assert resposta == (frozenset(), frozenset({endpoints[assento]}), frozenset())
 
 
 @pytest.mark.parametrize("assento", ASSENTOS)

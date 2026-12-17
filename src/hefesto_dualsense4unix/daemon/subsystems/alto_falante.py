@@ -5,7 +5,7 @@ import contextlib
 import functools
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -115,8 +115,10 @@ class GerenciadorDeNosDeSom:
         ponte_do_radio_por_controle: Any = None,
         runner: Any = None,
         so_efeitos_por_controle: Any = None,
+        em_uso_por_controle: Callable[[str], bool] | None = None,
     ) -> None:
         self._runner = runner
+        self._em_uso_por_controle = em_uso_por_controle
         self._fabrica = fabrica
         self._fonte_por_controle = fonte_por_controle
         self._so_efeitos_por_controle = so_efeitos_por_controle
@@ -277,7 +279,7 @@ class GerenciadorDeNosDeSom:
             return False
         if not rotulo_envelheceu(no_ar, de_agora):
             return False
-        if self._esta_tocando(no):
+        if self._esta_tocando(no) or self._o_aparelho_esta_em_uso(uniq):
             logger.info(
                 "som_rotulo_velho_espera_o_silencio",
                 uniq=uniq,
@@ -289,6 +291,15 @@ class GerenciadorDeNosDeSom:
             "som_rotulo_envelheceu", uniq=uniq, no_ar=no_ar, de_agora=de_agora
         )
         return True
+
+    def _o_aparelho_esta_em_uso(self, uniq: str) -> bool:
+        if self._em_uso_por_controle is None:
+            return False
+        try:
+            return bool(self._em_uso_por_controle(uniq))
+        except Exception:
+            logger.debug("som_uso_do_aparelho_ilegivel", uniq=uniq, exc_info=True)
+            return True
 
     def _esta_tocando(self, no: Any) -> bool:
         estado = getattr(no, "estado", None)
@@ -613,6 +624,7 @@ class AltoFalanteSubsystem:
     )
     _clientes_do_rumble: frozenset[str] = frozenset()
     _aparelhos_com_jogo: frozenset[str] = frozenset()
+    _aparelhos_com_haptica_do_jogo: frozenset[str] = frozenset()
     _sem_registro_no_jogo: frozenset[str] = frozenset()
     _teste_da_haptica: Mapping[str, float] = MappingProxyType({})
     _forma_em_laco: Mapping[str, str] = MappingProxyType({})
@@ -623,6 +635,7 @@ class AltoFalanteSubsystem:
     governador: Any = None
     _esperando_vaga: frozenset[tuple[str, str]] = frozenset()
     _sem_ponte_porque: Mapping[str, str] = MappingProxyType({})
+    _caiu_vazia: frozenset[str] = frozenset()
     _ganho_do_radio_dito: Mapping[str, int] = MappingProxyType({})
 
     def __init__(
@@ -658,6 +671,9 @@ class AltoFalanteSubsystem:
         self._passos: Any = None
         self._fonte = fonte_de_controles or controles_na_lista
         self._thread: threading.Thread | None = None
+        self._relogio: Any = time.monotonic
+        self._trocados_pela_tela: dict[str, float] = {}
+        self._partida: float | None = None
         self._parar = threading.Event()
         self._porta = threading.Lock()
         self._backend: Any = None
@@ -860,6 +876,23 @@ class AltoFalanteSubsystem:
             return None
         return lambda: True
 
+    def a_tela_trocou(self, chaves: Iterable[str]) -> None:
+        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import marca_do_aparelho
+
+        ate = self._relogio() + PRAZO_DA_TROCA_PELA_TELA_S
+        for chave in chaves:
+            marca = marca_do_aparelho(str(chave or ""))
+            if marca:
+                self._trocados_pela_tela[marca] = ate
+        logger.info("haptica_troca_pela_tela", controles=sorted(self._trocados_pela_tela))
+        self._acordar_a_volta("troca_pela_tela")
+
+    def _a_tela_pediu(self, endpoint: Any) -> bool:
+        agora = self._relogio()
+        for marca in [m for m, ate in self._trocados_pela_tela.items() if ate < agora]:
+            del self._trocados_pela_tela[marca]
+        return str(getattr(endpoint, "marca", "") or "") in self._trocados_pela_tela
+
     def _renovar_o_rotulo_da_haptica(self, endpoint: Any) -> None:
         envelheceu = getattr(endpoint, "rotulo_envelheceu", None)
         renovar = getattr(endpoint, "renovar_o_rotulo", None)
@@ -868,28 +901,91 @@ class AltoFalanteSubsystem:
         try:
             if not envelheceu():
                 return
+            if self._a_tela_pediu(endpoint):
+                self._renascer_os_trocados()
+                return
             if self._a_haptica_esta_em_uso(endpoint):
                 logger.debug("haptica_rotulo_velho_espera_o_jogo_fechar")
                 return
-            tocador = self._tocadores.get(str(getattr(endpoint, "marca", "") or ""))
-            avisar = getattr(tocador, "o_no_vai_renascer", None)
-            if callable(avisar):
-                avisar()
+            self._avisar_o_tocador(endpoint)
             renovar()
         except Exception:
             logger.debug("haptica_rotulo_nao_renovou", exc_info=True)
+        self._esquecer_se_caiu(endpoint)
+
+    def _avisar_o_tocador(self, endpoint: Any) -> None:
+        tocador = self._tocadores.get(str(getattr(endpoint, "marca", "") or ""))
+        avisar = getattr(tocador, "o_no_vai_renascer", None)
+        if callable(avisar):
+            avisar()
+
+    def _esquecer_se_caiu(self, endpoint: Any) -> None:
         if getattr(endpoint, "module_id", "") is None:
             self._endpoints.pop(str(getattr(endpoint, "marca", "") or ""), None)
 
-    def _a_haptica_esta_em_uso(self, endpoint: Any) -> bool:
-        from hefesto_dualsense4unix.integrations.alto_falante_bt import (
-            sink_esta_tocando,
+    def _renascer_os_trocados(self) -> None:
+        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import numero_do_rotulo
+
+        trocados = [
+            ep for ep in list(self._endpoints.values())
+            if self._a_tela_pediu(ep) and ep.rotulo_envelheceu()
+        ]
+        velhos = {ep.marca: numero_do_rotulo(ep.rotulo) for ep in trocados}
+        for ep in trocados:
+            self._trocados_pela_tela.pop(ep.marca, None)
+            self._avisar_o_tocador(ep)
+            try:
+                ep.renovar_o_rotulo(devolver=False)
+            except Exception:
+                logger.debug("haptica_rotulo_nao_renovou", controle=ep.marca, exc_info=True)
+        por_numero = {
+            numero_do_rotulo(ep.rotulo): ep for ep in self._endpoints.values()
+            if ep.module_id is not None
+        }
+        for ep in trocados:
+            calados = dict(getattr(ep, "fluxos_calados", {}) or {})
+            ep.fluxos_calados = {}
+            destino = por_numero.get(velhos[ep.marca]) or ep
+            if destino.module_id is None:
+                destino = ep
+            destino.receber_os_fluxos(calados)
+            if calados and destino is not ep:
+                logger.info(
+                    "haptica_fluxos_seguiram_o_numero",
+                    de=ep.marca, para=destino.marca, numero=velhos[ep.marca])
+        for ep in trocados:
+            self._esquecer_se_caiu(ep)
+
+    def _gerenciador_de_nos(self) -> GerenciadorDeNosDeSom:
+        return GerenciadorDeNosDeSom(
+            ponte_do_radio_por_controle=self._ponte_do_radio_de,
+            fonte_por_controle=self._fonte_do_controle,
+            so_efeitos_por_controle=self.so_efeitos,
+            em_uso_por_controle=self._o_aparelho_esta_em_uso,
         )
 
-        nome = str(getattr(endpoint, "nome", "") or "")
-        if nome and nome in {self._endpoint_da_ponte.get(u) for u in self._pontes}:
+    def _a_haptica_esta_em_uso(self, endpoint: Any) -> bool:
+        return self._o_aparelho_esta_em_uso(
+            str(getattr(endpoint, "uniq", "") or ""),
+            str(getattr(endpoint, "nome", "") or ""),
+        )
+
+    def _o_aparelho_esta_em_uso(self, uniq: str, haptica: str = "") -> bool:
+        from hefesto_dualsense4unix.integrations.alto_falante_bt import (
+            nome_do_sink,
+            sinks_que_tocam,
+        )
+        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
+            marca_do_aparelho,
+        )
+
+        if not haptica and uniq:
+            endpoint = self._endpoints.get(marca_do_aparelho(uniq))
+            haptica = str(getattr(endpoint, "nome", "") or "")
+        if haptica and haptica in {self._endpoint_da_ponte.get(u) for u in self._pontes}:
             return True
-        if sink_esta_tocando(nome, na_duvida=True):
+        nomes = {n for n in (haptica, nome_do_sink(uniq) if uniq else "") if n}
+        if nomes and sinks_que_tocam(nomes, na_duvida=nomes):
             return True
         return self._ha_jogo_aberto()
 
@@ -930,55 +1026,15 @@ class AltoFalanteSubsystem:
                 de_pe[marca] = uniq
         return de_pe
 
-    def _nos_na_ordem(
-        self,
-        de_pe_agora: Mapping[str, str],
-        de_pe: Mapping[str, Sequence[tuple[str, str]]] | None,
-    ) -> list[str]:
-        from hefesto_dualsense4unix.integrations.alto_falante_bt import sink_esta_tocando
-        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
-            numero_do_assento,
-        )
+    def _nos_na_ordem(self, de_pe_agora: Mapping[str, str]) -> list[str]:
+        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import numero_do_assento
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import (
-            nome_da_marca,
-            plano_da_ordem,
+            na_ordem_dos_assentos,
         )
 
-        no_servidor: dict[str, int] = {}
-        for marca in de_pe_agora:
-            indices = [
-                int(m) for m, _c in (de_pe or {}).get(nome_da_marca(marca), ()) if m.isdigit()
-            ]
-            if indices:
-                no_servidor[marca] = min(indices)
-        na_ordem, refazer = plano_da_ordem(
-            de_pe_agora,
-            lambda marca: numero_do_assento(de_pe_agora.get(marca, "")),
-            no_servidor if de_pe is not None else None,
+        return na_ordem_dos_assentos(
+            de_pe_agora, lambda marca: numero_do_assento(de_pe_agora.get(marca, ""))
         )
-        plano = (tuple(na_ordem), tuple(refazer))
-        if not refazer or plano == getattr(self, "_ordem_ja_refeita", None):
-            self._ordem_ja_refeita = plano if refazer else None
-            return na_ordem
-        lido = {self._endpoint_da_ponte.get(u) for u in self._pontes}
-        endpoints = [self._endpoints.get(m) for m in refazer]
-        if (
-            any(e is None or not getattr(e, "rotulo", "") for e in endpoints)
-            or any(numero_do_assento(u) is None for u in de_pe_agora.values())
-            or self._ha_jogo_aberto()
-            or any(e.nome in lido or sink_esta_tocando(e.nome, na_duvida=True)
-                   for e in endpoints if e is not None)
-        ):
-            return na_ordem
-        for marca, endpoint in zip(refazer, endpoints, strict=True):
-            self._o_cabo().soltar(marca)
-            self._parar_o_tocador(marca)
-            self._endpoints.pop(marca, None)
-            if endpoint is not None:
-                endpoint.parar()
-        self._ordem_ja_refeita = plano
-        logger.info("haptica_nos_na_ordem_dos_assentos", renascem=len(refazer))
-        return na_ordem
 
     def _avisar_quem_o_jogo_nao_conhece(self, marca: str) -> None:
         if not self._donos_da_volta or marca in self._sem_registro_no_jogo:
@@ -1504,8 +1560,9 @@ class AltoFalanteSubsystem:
             return False
 
     def _ver_quem_toca_nos_endpoints(self) -> None:
-        if not self._tocadores:
+        if not self._tocadores and not self._endpoints:
             self._clientes_do_rumble = frozenset()
+            self._aparelhos_com_jogo = self._aparelhos_com_haptica_do_jogo = frozenset()
             return
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import (
             fluxos_nos_endpoints,
@@ -1522,11 +1579,19 @@ class AltoFalanteSubsystem:
             lido = None
         if lido is None:
             return
-        nossos, com_outro = lido
+        nossos, com_outro, com_haptica = lido
         self._clientes_do_rumble = nossos
         self._aparelhos_com_jogo = frozenset(
             marca for marca, nome in nomes.items() if nome and nome in com_outro
         )
+        self._aparelhos_com_haptica_do_jogo = frozenset(
+            marca for marca, nome in nomes.items() if nome and nome in com_haptica
+        )
+
+    def o_jogo_manda_a_haptica(self, uniq: str) -> bool:
+        chave = self._chave_do_rumble(uniq)
+        return chave is not None and (
+            self._aparelho_de.get(chave) in self._aparelhos_com_haptica_do_jogo)
 
     def _conferir_os_tocadores(self, aparelho_de: Mapping[str, str]) -> None:
         for marca, tocador in list(self._tocadores.items()):
@@ -1761,15 +1826,16 @@ class AltoFalanteSubsystem:
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import (
             SEM_PORTA,
             EndpointDeHaptica,
-            ancora_da_interface,
-            ancora_do_gadget,
+            ancora_propria,
             e_sem_porta,
             endpoints_de_pe_ou_nada,
+            escolher_a_ancora,
             varrer_endpoints_orfaos,
         )
         from hefesto_dualsense4unix.integrations.envelope_da_haptica import espiar_a_haptica
         from hefesto_dualsense4unix.integrations.pad_usb import a_ancora_ou_a_espera
 
+        nativo = self._o_jogo_manda_nos_motores()
         vivos: dict[str, str] = {}
         for c in controles:
             uniq = str(getattr(c, "uniq", "") or "")
@@ -1806,7 +1872,7 @@ class AltoFalanteSubsystem:
                 self._endpoints.pop(marca, None)
             com_porta = [
                 m for m, u in de_pe_agora.items()
-                if m in self._endpoints or ancora_do_gadget(u) is not None
+                if m in self._endpoints or ancora_propria(u, nativo=nativo) is not None
             ]
             sem_porta = [
                 m for m in de_pe_agora
@@ -1821,17 +1887,17 @@ class AltoFalanteSubsystem:
                     for nome, instancias in de_pe.items()
                 }
 
-        na_ordem = self._nos_na_ordem(de_pe_agora, de_pe)
+        na_ordem = self._nos_na_ordem(de_pe_agora)
         for marca in [m for m in self._sem_porta if m not in de_pe_agora]:
             self._sem_porta.pop(marca, None)
         for marca in na_ordem:
             uniq = de_pe_agora[marca]
             atual = self._endpoints.get(marca)
             if atual is not None:
-                propria = ancora_do_gadget(uniq)
+                propria = ancora_propria(uniq, nativo=nativo)
                 sem_porta_atual = e_sem_porta(atual.ancora)
                 mesma = (
-                    propria is None and not self._o_jogo_manda_nos_motores()
+                    propria is None and not nativo
                     if sem_porta_atual
                     else propria is not None and propria.syspath == atual.ancora.syspath
                 )
@@ -1857,14 +1923,16 @@ class AltoFalanteSubsystem:
                     )
             if not uniq:
                 continue
-            interface, espera = a_ancora_ou_a_espera(uniq)
-            propria = ancora_da_interface(interface)
+            interface, espera = a_ancora_ou_a_espera(
+                uniq, agora=self._relogio(), partida=self._partida
+            )
+            propria, espera = escolher_a_ancora(uniq, interface, espera, nativo=nativo)
             if propria is None:
                 if espera:
                     logger.debug("haptica_endpoint_espera_o_gadget", controle=marca)
                     continue
                 self._dizer_sem_porta_propria(marca, uniq)
-                if self._o_jogo_manda_nos_motores():
+                if nativo:
                     continue
                 propria = SEM_PORTA
             else:
@@ -1947,7 +2015,8 @@ class AltoFalanteSubsystem:
                 )
                 continue
             tipo = "som" if (som_toca or frente_toca) else "haptica"
-            if o_jogo_manda and caminho and uniq not in self._pontes:
+            espera_sinal = o_jogo_manda or uniq in self._caiu_vazia
+            if espera_sinal and caminho and uniq not in self._pontes:
                 abertos = {
                     **({nome_do_sink(uniq): (uniq, CANAIS_DO_ENCODER, "ouvido-som")}
                        if som_toca else {}),
@@ -1958,9 +2027,10 @@ class AltoFalanteSubsystem:
                 if not frente_toca and not any(
                     self._o_no_tem_sinal(no) is True for no in abertos
                 ):
-                    self._dizer_por_que_sem_ponte(
-                        uniq, "no Nativo, a ponte espera sinal no som ou na vibração"
-                    )
+                    self._dizer_por_que_sem_ponte(uniq, (
+                        "no Nativo, a ponte espera sinal no som ou na vibração" if o_jogo_manda
+                        else "o som e a vibração deste controle estão sem sinal"
+                    ))
                     continue
             if uniq in self._pontes:
                 lia = self._endpoint_da_ponte.get(uniq, "")
@@ -2066,6 +2136,7 @@ class AltoFalanteSubsystem:
                     **self._endpoint_da_ponte, uniq: lendo,
                 })
                 self._ponte_recusada.pop(uniq, None)
+                self._caiu_vazia = self._caiu_vazia - {uniq}
                 self._dizer_por_que_sem_ponte(uniq, None)
             else:
                 ponte.descer()
@@ -2075,6 +2146,7 @@ class AltoFalanteSubsystem:
         self._casar_os_ouvidos_do_radio(escutar)
         self._leva_da_ponte = MappingProxyType(leva_de)
         self._esperando_vaga = frozenset(esperando)
+        self._caiu_vazia = frozenset(u for u in self._caiu_vazia if u in vivos)
         self._sem_ponte_porque = MappingProxyType(
             {u: m for u, m in self._sem_ponte_porque.items() if u in vivos}
         )
@@ -2207,7 +2279,7 @@ class AltoFalanteSubsystem:
         if endpoint is None:
             return "o controle ainda não tem endpoint de vibração"
         if not endpoint_aberto:
-            return "o jogo não abriu o som nem a vibração deste controle"
+            return "nada tocando neste controle agora"
         if GANHO.pct(uniq) <= 0:
             return "a vibração deste controle está em 0"
         return "o som e a vibração deste controle estão sem sinal"
@@ -2228,6 +2300,9 @@ class AltoFalanteSubsystem:
         self._modo_da_ponte.pop(uniq, None)
         if ponte is not None:
             ponte.descer()
+            levou = getattr(ponte, "levou_algo", None)
+            if callable(levou) and levou() is False:
+                self._caiu_vazia = self._caiu_vazia | {uniq}
             logger.info("som_ponte_ociosa_descida", uniq=uniq)
 
     def _abrir_hidraw(self, caminho: str) -> int | None:
@@ -2249,13 +2324,10 @@ class AltoFalanteSubsystem:
         self._backend = getattr(ctx, "controller", None)
         if self._thread is not None and self._thread.is_alive():
             return
+        self._partida = self._relogio()
         self._instalar_o_numerador()
         self._store = getattr(ctx, "store", None)
-        self._gerenciador = self._gerenciador_injetado or GerenciadorDeNosDeSom(
-            ponte_do_radio_por_controle=self._ponte_do_radio_de,
-            fonte_por_controle=self._fonte_do_controle,
-            so_efeitos_por_controle=self.so_efeitos,
-        )
+        self._gerenciador = self._gerenciador_injetado or self._gerenciador_de_nos()
         abrir = getattr(self._gerenciador, "abrir", None)
         if callable(abrir):
             abrir()
@@ -2735,6 +2807,8 @@ class AltoFalanteSubsystem:
 
 
 VIGIA_DO_GRAFO_S = 10.0
+
+PRAZO_DA_TROCA_PELA_TELA_S = 10.0
 """O intervalo do vigia, fora do tique e da volta: lê quando o retrato mudou, há sobra, ou a cada
 :data:`TETO_DO_VIGIA_S` (o ``pw-link`` só dá evento de cliente, que o retrato não vê; medido)."""
 

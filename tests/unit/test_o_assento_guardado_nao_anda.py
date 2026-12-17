@@ -130,6 +130,25 @@ class Mesa:
         handlers.daemon = SimpleNamespace(identity_registry=self.reg)  # type: ignore[attr-defined]
         return handlers._player_slot_for(uniq)
 
+    def volta_antes_do_tique(self, indice: int) -> None:
+        key = KEYS[indice]
+        self.handles[key].connected = True
+        self.backend._handles[key] = self.handles[key]  # type: ignore[index]
+
+    def cartas(self, leitura: str) -> dict[str, int]:
+        handlers = IpcHandlersMixin.__new__(IpcHandlersMixin)
+        handlers.daemon = SimpleNamespace(identity_registry=self.reg)  # type: ignore[attr-defined]
+        handlers.controller = self.backend  # type: ignore[attr-defined]
+        entradas = [
+            e for e in self.backend.describe_controllers()
+            if e.get("connected") and isinstance(e.get("uniq"), str)
+        ]
+        if leitura == "estado":
+            handlers._enrich_controllers_per_controller(entradas, None, entradas=False)
+        else:
+            handlers._carimbar_o_numero(entradas)
+        return {str(e["uniq"]): e["player_slot"] for e in entradas}
+
     def aparelho(self) -> dict[str, tuple[object, object]]:
         fora: dict[str, tuple[object, object]] = {}
         for key in self.backend._handles:  # type: ignore[attr-defined]
@@ -198,7 +217,20 @@ class TestALinha17:
         assert mesa.aparelho() == {P1: lampada(1), P3: lampada(2), P4: lampada(3)}
 
         mesa.volta(1)
-        assert mesa.tela() == {P1: 1, P2: 2, P3: 3, P4: 4}
+        assert mesa.tela() == {P1: 1, P3: 2, P4: 3, P2: 4}, "quem voltou empurrou quem ficou"
+        mesa.reg.liberar_as_lampadas()
+        assert mesa.aparelho() == {
+            P1: lampada(1), P3: lampada(2), P4: lampada(3), P2: lampada(4)
+        }
+        assert [mesa.reg.numero_de_jogador(u) for u in (P1, P2, P3, P4)] == [1, 4, 2, 3]
+
+        mesa.sai(2)
+        mesa.relogio.avancar(VINTE_SEGUNDOS)
+        mesa.tique()
+        assert mesa.tela() == {P1: 1, P4: 3, P2: 4}, "dentro do prazo alguém andou"
+        mesa.relogio.passar_o_prazo()
+        mesa.tique()
+        assert mesa.tela() == {P1: 1, P4: 2, P2: 3}, "o prazo passou e a fila não fechou"
 
     def test_o_prazo_e_o_do_posto_de_primario(self) -> None:
         assert prazo_do_lugar_guardado() == PRIMARIO_RESERVA_SEC
@@ -530,3 +562,249 @@ class TestOJogoNaoPerdeOControleDeQuemFicou:
         assert cartas == {self.VPAD_DO_P1: 2, P3: 3, P4: 4}
         sentados = {0: self.VPAD_DO_P1, 2: P3, 3: P4}
         assert planejar_a_ordem(sentados, cartas) == ([], True)
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("leitura", ["estado", "lista"])
+@pytest.mark.parametrize("voltam", [(0,), (1,), (2,), (3,), (0, 2), (1, 2, 3)],
+                         ids=["p1", "p2", "p3", "p4", "p1-p3", "p2-p3-p4"])
+@pytest.mark.parametrize("transportes", [TRANSPORTE, ("BT", "USB", "USB", "BT")],
+                         ids=["cabo-primeiro", "radio-primeiro"])
+def test_quem_volta_depois_do_prazo_nao_repete_carta_antes_do_tique(
+    voltam: tuple[int, ...], leitura: str, transportes: tuple[str, ...]
+) -> None:
+    mesa = Mesa(transportes)
+    for indice in voltam:
+        mesa.sai(indice)
+    mesa.relogio.passar_o_prazo()
+    mesa.tique()
+    mesa.reg.liberar_as_lampadas()
+    for indice in voltam:
+        mesa.volta_antes_do_tique(indice)
+
+    antes = mesa.cartas(leitura)
+    assert sorted(antes.values()) == [1, 2, 3, 4], f"carta repetida antes do tique: {antes}"
+    mesa.tique()
+    assert mesa.cartas(leitura) == antes, "a carta andou no tique"
+
+
+class _SomQueOuve:
+    def __init__(self) -> None:
+        self.trocados: list[tuple[str, ...]] = []
+
+    def a_tela_trocou(self, chaves: tuple[str, ...]) -> None:
+        self.trocados.append(tuple(chaves))
+
+
+def _o_que_cada_um_diz(mesa: Mesa) -> dict[str, tuple[int | None, int | None, int | None]]:
+    from hefesto_dualsense4unix.daemon.subsystems.base import numero_do_assento_na_mesa
+
+    daemon = SimpleNamespace(identity_registry=mesa.reg)
+    conectados = [e for e in mesa.backend.describe_controllers() if e.get("connected")]
+    tela = mesa.cartas("estado")
+    luz = {
+        u: next((n for n in range(1, 8) if player_led_pattern(n) == bits), None)
+        for u, (bits, _cor) in mesa.aparelho().items()
+    }
+    return {
+        str(e["uniq"]): (
+            tela.get(str(e["uniq"])),
+            luz.get(str(e["uniq"])),
+            numero_do_assento_na_mesa(conectados, str(e["uniq"]), daemon=daemon),
+        )
+        for e in conectados
+    }
+
+
+def _uma_voz_so(mesa: Mesa, passo: str) -> None:
+    vozes = _o_que_cada_um_diz(mesa)
+    for uniq, (tela, luz, vez) in vozes.items():
+        assert tela == luz == vez, f"{passo}: {uniq} tela={tela} luz={luz} nós={vez}"
+    numeros = [tela for tela, _luz, _vez in vozes.values()]
+    assert len(set(numeros)) == len(numeros), f"{passo}: número repetido {vozes}"
+
+
+MODOS_DA_LUZ = ("automatico", "personalizado", "perfil-do-jogo", "o-jogo-escreve")
+
+
+def _no_modo(mesa: Mesa, modo: str) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import gamepad
+
+    from hefesto_dualsense4unix.core.controller import OutputSpec
+
+    if modo == "personalizado":
+        mesa.reg.configure(enabled=False)
+    if modo == "perfil-do-jogo":
+        mesa.backend.apply_output_defaults(OutputSpec(player_leds=player_led_pattern(4)))
+    if modo == "o-jogo-escreve":
+        daemon = SimpleNamespace(
+            controller=mesa.backend, identity_registry=mesa.reg, display_authority="game")
+        for uniq in UNIQS:
+            gamepad.apply_game_player_leds(daemon, player_led_pattern(4), target_uniq=uniq)  # type: ignore[arg-type]
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("modo", MODOS_DA_LUZ)
+@pytest.mark.parametrize(
+    "transportes",
+    [("USB", "USB", "BT", "BT"), ("BT", "USB", "BT", "USB"), ("USB",) * 4, ("BT",) * 4],
+    ids=["cabo-cabo-radio-radio", "misturada", "so-cabo", "so-radio"],
+)
+@pytest.mark.parametrize("primeiro", range(4))
+def test_a_tela_a_luz_e_a_ordem_dos_nos_dizem_o_mesmo_numero(
+    transportes: tuple[str, ...], primeiro: int, modo: str
+) -> None:
+    mesa = Mesa(transportes)
+    _no_modo(mesa, modo)
+    segundo = (primeiro + 2) % 4
+    _uma_voz_so(mesa, "mesa cheia")
+    mesa.sai(primeiro)
+    _uma_voz_so(mesa, "saiu um")
+    mesa.relogio.passar_o_prazo()
+    mesa.tique()
+    _uma_voz_so(mesa, "o prazo passou antes da cor")
+    mesa.reg.liberar_as_lampadas()
+    _uma_voz_so(mesa, "a cor chegou")
+    mesa.volta(primeiro)
+    mesa.reg.liberar_as_lampadas()
+    _uma_voz_so(mesa, "voltou e a cor chegou")
+    mesa.sai(segundo)
+    _uma_voz_so(mesa, "outro saiu")
+    mesa.relogio.passar_o_prazo()
+    mesa.tique()
+    mesa.reg.liberar_as_lampadas()
+    _uma_voz_so(mesa, "a mesa assentou")
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("alvo, numero", [(3, 1), (1, 4), (2, 1)])
+def test_a_troca_na_tela_vale_na_hora_e_so_para_os_trocados(alvo: int, numero: int) -> None:
+    mesa = Mesa()
+    mesa.sai(0)
+    mesa.relogio.passar_o_prazo()
+    mesa.tique()
+    mesa.reg.liberar_as_lampadas()
+    mesa.volta(0)
+    mesa.reg.liberar_as_lampadas()
+    antes = _o_que_cada_um_diz(mesa)
+    som = _SomQueOuve()
+    from hefesto_dualsense4unix.daemon.subsystems.base import a_troca_da_tela_vale_na_hora
+
+    daemon = SimpleNamespace(identity_registry=mesa.reg, _alto_falante_subsystem=som)
+    mudou = IpcHandlersMixin._set_number_locked(mesa.reg, None, UNIQS[alvo], numero)
+    a_troca_da_tela_vale_na_hora(daemon, mesa.reg, mudou)
+
+    depois = _o_que_cada_um_diz(mesa)
+    _uma_voz_so(mesa, "logo depois da troca")
+    assert depois[UNIQS[alvo]][0] == numero, (antes, depois)
+    trocados = {u for u in depois if depois[u] != antes[u]}
+    assert len(trocados) == 2 and UNIQS[alvo] in trocados, (antes, depois)
+    assert som.trocados and {
+        "".join(c for c in k.lower() if c in "0123456789abcdef") for k in som.trocados[-1]
+    } == trocados
+
+
+def test_saida_e_volta_de_outro_nao_contam_como_troca_na_tela() -> None:
+    import ast
+
+    import hefesto_dualsense4unix as pacote
+
+    raiz = Path(pacote.__file__).parent
+    alvo = "a_troca_da_tela_vale_na_hora"
+    chamadas: list[tuple[str, str]] = []
+
+    def _olhar(no: ast.AST, arquivo: str, dono: str, nomes: set[str]) -> None:
+        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef):
+            dono = no.name
+        if (
+            (isinstance(no, ast.Name) and no.id in nomes)
+            or (isinstance(no, ast.Attribute) and no.attr == alvo)
+            or (isinstance(no, ast.Constant) and no.value == alvo)
+        ):
+            chamadas.append((arquivo, dono))
+        for filho in ast.iter_child_nodes(no):
+            _olhar(filho, arquivo, dono, nomes)
+
+    for fonte in sorted(raiz.rglob("*.py")):
+        arvore = ast.parse(fonte.read_text(encoding="utf-8"))
+        nomes = {alvo} | {
+            apelido.asname for no in ast.walk(arvore) if isinstance(no, ast.ImportFrom)
+            for apelido in no.names if apelido.name == alvo and apelido.asname
+        }
+        _olhar(arvore, fonte.relative_to(raiz).as_posix(), "", nomes)
+    assert chamadas == [("daemon/ipc_handlers.py", "_handle_identity_number_set")], chamadas
+
+
+DICA_DO_JOGADOR = (
+    "Dá o número do jogador a este controle, o das cinco luzinhas. "
+    "Dar um número que já é de outro faz os dois trocarem"
+)
+
+
+def test_a_dica_do_jogador_nao_diz_que_o_jogo_manda_no_numero() -> None:
+    import hefesto_dualsense4unix.interface as interface
+
+    raiz = Path(interface.__file__).parent
+    fontes = [raiz / "aba04.py", *(p for p in [raiz / "paginas" / "04-iluminacao.html"] if p.exists())]
+    for fonte in fontes:
+        texto = fonte.read_text(encoding="utf-8")
+        assert f'data-dica="{DICA_DO_JOGADOR}"' in texto, fonte
+        assert "jogo acender" not in texto, f"{fonte}: a tela voltou a dizer que o jogo manda no número"
+
+
+class _PonteDaTela:
+    def __init__(self) -> None:
+        self.chamadas: list[tuple[str, tuple[object, ...]]] = []
+
+    def __getattr__(self, nome: str) -> object:
+        def _anotar(*args: object, **_kw: object) -> object:
+            self.chamadas.append((nome, args))
+            if nome == "identity_number_set":
+                return True, ""
+            return True
+
+        return _anotar
+
+
+@pytest.mark.parametrize("modo_da_luz", ["automatico", "personalizado"])
+def test_o_numero_da_aba_iluminacao_vale_tambem_no_modo_automatico(
+    monkeypatch: pytest.MonkeyPatch, modo_da_luz: str
+) -> None:
+    interface = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix" / "interface"
+    monkeypatch.syspath_prepend(str(interface))
+    import pacotes
+    from pacotes import a04_iluminacao
+
+    monkeypatch.setattr(a04_iluminacao.perfil, "ativo_que_vale",
+                        lambda _nome: {"leds": {"modo": modo_da_luz}})
+    ctx = pacotes.Contexto(state={"active_profile": "jogo", "coop": {"players": 2}},
+                           mesa=[], conectados=[], estados={})
+    ponte = _PonteDaTela()
+
+    a04_iluminacao.player(ctx, {"uniq": "aa:bb:cc:00:00:02", "player": "1"}, ponte)
+
+    assert ("identity_number_set", ("aa:bb:cc:00:00:02", 1)) in ponte.chamadas
+    if modo_da_luz == "automatico":
+        with pytest.raises(RuntimeError, match="modo automático"):
+            a04_iluminacao._nao_no_automatico(ctx)
+
+
+def test_o_modo_automatico_da_luz_apaga_a_coluna_menos_o_numero_do_jogador() -> None:
+    import html
+    import re
+
+    import hefesto_dualsense4unix.interface as interface
+
+    raiz = Path(interface.__file__).parent
+    pagina = raiz / "paginas" / "04-iluminacao.html"
+    if not pagina.exists():
+        pytest.skip("a página 04 não foi gerada nesta árvore")
+    texto = pagina.read_text(encoding="utf-8")
+    governos = {html.unescape(g) for g in re.findall(r'data-governa="([^"]*)"', texto)}
+    governos |= set(re.findall(r'\[data-campo="modo-da-luz-ext"\][^{]*:is\(([^{]*)\)\{', texto))
+    assert governos == {".luz-grade .ctrl > :not(.players)"}, governos
+    coluna = texto.split('<div class="ctrl" data-controle="p1"', 1)[1].split(
+        '<div class="ctrl" data-controle="p2"', 1)[0]
+    filhos = re.findall(r'\n {0,12}<div class="([^"]+)"', coluna)
+    assert "players" in filhos and len(filhos) > 1, filhos
+    assert 'data-gesto="player"' in coluna.split('<div class="players"', 1)[1].split("</div>", 1)[0]
