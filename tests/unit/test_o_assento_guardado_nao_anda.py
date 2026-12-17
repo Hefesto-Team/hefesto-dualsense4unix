@@ -770,11 +770,8 @@ class _PonteDaTela:
 def test_o_numero_da_aba_iluminacao_vale_tambem_no_modo_automatico(
     monkeypatch: pytest.MonkeyPatch, modo_da_luz: str
 ) -> None:
-    import sys
-
     interface = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix" / "interface"
     monkeypatch.syspath_prepend(str(interface))
-    sys.modules.pop("pacotes", None)
     import pacotes
     from pacotes import a04_iluminacao
 

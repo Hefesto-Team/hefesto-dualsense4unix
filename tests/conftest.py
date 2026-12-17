@@ -2163,6 +2163,22 @@ def _nenhuma_ordem_do_mic_atravessa() -> Iterator[None]:
         luz_do_mic._LUZ_DO_JOGO.clear()
 
 
+_REGISTROS_DA_TELA = ("pacotes", "hefesto_dualsense4unix.interface.pacotes")
+
+
+@pytest.fixture(autouse=True)
+def _o_registro_dos_gestos_nao_e_trocado() -> Iterator[None]:
+    antes = {nome: sys.modules.get(nome) for nome in _REGISTROS_DA_TELA}
+    yield
+    trocados = [nome for nome, modulo in antes.items()
+                if modulo is not None and sys.modules.get(nome) is not modulo]
+    for nome in trocados:
+        sys.modules[nome] = antes[nome]
+    assert not trocados, (
+        f"o teste trocou o módulo {trocados} no sys.modules: os pacotes já importados "
+        "ficam no registro antigo e o novo nasce sem gesto para os testes seguintes")
+
+
 _EXCECOES_DO_FILHO: dict[str, type[BaseException]] = {
     "ModuleNotFoundError": ModuleNotFoundError,
     "ImportError": ImportError,
