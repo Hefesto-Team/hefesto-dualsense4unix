@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import ast
+import os
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
+import pytest
+
+from hefesto_dualsense4unix.integrations import filho_de_som
 from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -73,3 +78,40 @@ def test_so_o_filho_de_som_arma_o_preexec_dos_filhos() -> None:
             if isinstance(no, ast.keyword) and no.arg == "preexec_fn":
                 fora.append(f"{relativo}:{no.value.lineno}")
     assert not fora, f"lance o filho por filho_de_som.lancar_filho: {fora}"
+
+
+def _o_nascimento(monkeypatch: pytest.MonkeyPatch) -> tuple[list[str], dict[str, Any]]:
+    visto: list[tuple[list[str], dict[str, Any]]] = []
+    monkeypatch.setattr(
+        filho_de_som.subprocess, "Popen", lambda argv, **kw: visto.append((list(argv), kw)))
+    filho_de_som._Lancador._abrir(["sleep", "30"], {"stdout": subprocess.DEVNULL})
+    return visto[0]
+
+
+def test_o_filho_nasce_sem_copiar_a_memoria_do_servico(monkeypatch: pytest.MonkeyPatch) -> None:
+    argv, kw = _o_nascimento(monkeypatch)
+    assert "preexec_fn" not in kw, "com `preexec_fn` o Python cria o filho por `fork`"
+    assert argv[1:3] == ["--pdeathsig", "KILL"]
+    assert argv[5:7] == [filho_de_som._CONFERE_O_PAI, str(os.getpid())]
+    assert Path(argv[7]).name == "sleep" and argv[8:] == ["30"]
+
+
+def test_sem_o_involucro_o_filho_nasce_pelo_caminho_de_antes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(filho_de_som, "_o_involucro", lambda: None)
+    argv, kw = _o_nascimento(monkeypatch)
+    assert argv == ["sleep", "30"] and callable(kw["preexec_fn"])
+
+
+def test_o_programa_que_nao_existe_segue_dando_o_erro_de_sempre() -> None:
+    with pytest.raises(FileNotFoundError):
+        lancar_filho(["hefesto-programa-que-nao-existe"])
+
+
+def test_o_filho_cujo_pai_ja_nao_e_o_servico_nao_roda() -> None:
+    setpriv, sh = filho_de_som._o_involucro() or ("", "")
+    if not setpriv:
+        pytest.skip("sem `setpriv` nesta máquina")
+    feito = subprocess.run(
+        [setpriv, "--pdeathsig", "KILL", sh, "-c", filho_de_som._CONFERE_O_PAI, "1", "true"],
+        timeout=10, check=False)
+    assert feito.returncode == 1

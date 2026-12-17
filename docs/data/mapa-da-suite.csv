@@ -303,7 +303,7 @@
 "tests/unit/test_o_estado_do_servico_se_le_sem_parar_o_laco.py","laco-do-servico",290,4,"laco-do-servico",3,"ipc-e-linha-de-comando",2,"imports"
 "tests/unit/test_o_estilo_pedido_vem_da_extensao_que_o_traz.py","extensoes",401,22,"extensoes",5,"perfis",5,"mao"
 "tests/unit/test_o_fake_em_zero_e_desligado.py","catraca-da-suite",110,4,"catraca-da-suite",2,"entrada-do-controle",2,"mao"
-"tests/unit/test_o_filho_de_som_vive_com_o_servico_e_nao_com_o_fio.py","som-saida",75,3,"som-saida",3,"laco-do-servico",2,"imports"
+"tests/unit/test_o_filho_de_som_vive_com_o_servico_e_nao_com_o_fio.py","som-saida",117,7,"som-saida",3,"laco-do-servico",2,"imports"
 "tests/unit/test_o_fio_principal_parado_nao_gasta.py","mouse-e-teclado",267,9,"mouse-e-teclado",4,"gatilho-e-luz",2,"imports"
 "tests/unit/test_o_fisico_nasce_escondido_o_instrumento.py","pads-virtuais",182,6,"pads-virtuais",2,"gatilho-e-luz",1,"imports"
 "tests/unit/test_o_fisico_nunca_se_expoe_ao_jogo.py","broker",320,11,"broker",2,"pads-virtuais",2,"mao"
