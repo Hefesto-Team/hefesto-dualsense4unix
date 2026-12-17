@@ -65,8 +65,13 @@ def _trocar_de_perfil(nome: str) -> bool:
     return True
 
 
+O_QUE_A_BANDEJA_LE_DO_ESTADO: dict[str, Any] = {
+    "entradas": False, "saude": False, "contadores": False,
+}
+
+
 def _estado() -> dict[str, Any] | None:
-    resposta = _chamar("daemon.state_full")
+    resposta = _chamar("daemon.state_full", dict(O_QUE_A_BANDEJA_LE_DO_ESTADO))
     return resposta if isinstance(resposta, dict) else None
 
 
@@ -75,8 +80,7 @@ def _definir_o_modo(ligado: bool) -> bool:
 
     if ligado:
         _servico("start")
-    estado = _chamar("daemon.state_full")
-    plano = plano_do_interruptor(ligado, estado if isinstance(estado, dict) else None)
+    plano = plano_do_interruptor(ligado, _estado())
     if plano is None:
         return False
     pegou = True
