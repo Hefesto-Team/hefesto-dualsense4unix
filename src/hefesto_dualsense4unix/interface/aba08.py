@@ -1090,7 +1090,8 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .painel[data-tipo="conectar"]{padding-top:0}
   .radio .painel[data-tipo="conectar"] .painel-cab{position:sticky;top:0;z-index:1;
     padding-top:15px;background:var(--panel)}
-  #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) > .quadro-corpo{padding-right:435px}
+  #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) > .quadro-corpo{padding-right:435px;
+    min-height:300px;box-sizing:border-box}
   #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) .lugar-topo > .lotacao{display:none}
   #rd-secao:has(#rd-painel[data-tipo="conectar"].aberto) .lugar-topo .espera{display:none}
   .radio #rd-painel .espera{align-self:flex-start;width:max-content}
