@@ -216,3 +216,26 @@ def test_o_modo_ou_os_parametros_invalidos_saem_com_rc_2_sem_traceback(
     else:
         assert "position" in resultado.output
     assert _Backend.construidos == 0
+
+
+def test_a_bandeja_pede_o_estado_sem_acordar_os_sensores(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.daemon.ipc_handlers import _o_pedido_do_estado
+
+    pedidos: list[tuple[str, dict[str, Any]]] = []
+
+    def chamar(metodo: str, argumentos: dict[str, Any] | None = None) -> Any:
+        pedidos.append((metodo, dict(argumentos or {})))
+        return dict(ESTADO)
+
+    monkeypatch.setattr(cmd_tray, "_chamar", chamar)
+    monkeypatch.setattr(cmd_tray, "_servico", lambda _verbo: True)
+
+    assert cmd_tray._estado() == ESTADO
+    cmd_tray._definir_o_modo(False)
+
+    do_estado = [argumentos for metodo, argumentos in pedidos if metodo == "daemon.state_full"]
+    assert len(do_estado) == 2
+    for argumentos in do_estado:
+        assert _o_pedido_do_estado(argumentos) == {
+            "entradas": False, "saude": False, "contadores": False,
+        }
