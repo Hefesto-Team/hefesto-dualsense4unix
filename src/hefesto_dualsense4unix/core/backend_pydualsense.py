@@ -19,6 +19,7 @@ from pydualsense.enums import ConnectionType
 from pydualsense.pydualsense import DSAudio, DSBattery, DSLight, DSTrigger
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
+from hefesto_dualsense4unix.core import saida_presa
 from hefesto_dualsense4unix.core.buraco_da_entrada import (
     _o_buraco_da_volta,
     _pulso_do_leitor,
@@ -904,6 +905,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
     _leitura_vazia_avisada: bool = False
 
     _saida_adiada_pelo_silencio: bool = False
+    _chave_da_saida: str = ""
 
     _geracao_da_saida: int = 0
 
@@ -941,6 +943,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
     ) -> None:
         super().__init__()
         self._pinned_path = path
+        self._chave_da_saida = saida_presa.chave_do_no(path)
         self._pinned_is_edge = is_edge
         self._dispositivo = dispositivo
         self._write_lock = threading.Lock()
@@ -1198,12 +1201,10 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             time.sleep(min(falta, throttle))
 
     def _a_saida_espera_a_entrada(self, agora: float) -> bool:
-        if getattr(self, "conType", None) != ConnectionType.BT:
-            return False
         desde = self._leitura_vazia_desde
-        if desde is None:
-            return False
-        return (agora - desde) >= LEITURA_VAZIA_AVISO_SEC
+        return saida_presa.calada(self._chave_da_saida, agora) or (
+            desde is not None and (agora - desde) >= LEITURA_VAZIA_AVISO_SEC
+        )
 
     def _registrar_leitura_vazia(self) -> None:
         agora = time.monotonic()
@@ -1223,7 +1224,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                 no_adaptador=_recebidos_no_silencio(
                     getattr(self, "_buraco_da_entrada", None), pulso),
                 sinal=pulso.sinal,
-                detalhe="o aparelho parou de entregar report; a SAÍDA segue viva",
+                detalhe="o aparelho parou de entregar report; a saída espera a entrada",
             )
 
     def _registrar_leitura_viva(self) -> None:
@@ -1645,6 +1646,8 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         with self._write_lock, self._no_c():
             if geracao is not None and geracao != self._geracao_da_saida:
                 return 0
+            if saida_presa.calada(self._chave_da_saida, time.monotonic()):
+                return 0
             if len(outReport) == BT_REPORT_LEN and outReport[0] == BT_REPORT_ID:
                 from hefesto_dualsense4unix.core import ds_output_report as rep
 
@@ -1655,7 +1658,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             return self._escrever_conferindo(bytes(outReport))
 
     def _escrever_conferindo(self, quadro: bytes) -> int | None:
-        escrito = self.device.write(quadro)
+        escrito = saida_presa.escrever(self._chave_da_saida, self.device.write, quadro)
         saidos = _bytes_que_sairam(escrito)
         if saidos is not None and saidos != len(quadro):
             logger.warning(

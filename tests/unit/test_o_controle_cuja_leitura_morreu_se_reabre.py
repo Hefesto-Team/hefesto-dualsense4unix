@@ -18,6 +18,7 @@ from pydualsense.pydualsense import DSAudio, DSBattery, DSLight, DSState, DSTrig
 from hefesto_dualsense4unix.core import backend_pydualsense as bp
 from hefesto_dualsense4unix.core import evdev_reader
 from hefesto_dualsense4unix.core import relogio_da_conexao as rel
+from hefesto_dualsense4unix.core import saida_presa
 from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseController
 from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.daemon import connection as conn
@@ -46,8 +47,10 @@ def _ambiente(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(evdev_reader, "discover_gamepads", lambda **_k: [])
     monkeypatch.setattr(bp, "TETO_DA_ABERTURA_NA_VOLTA_SEC", 0.5)
     rel.RELOGIO.limpar()
+    saida_presa.limpar()
     yield
     rel.RELOGIO.limpar()
+    saida_presa.limpar()
 
 
 def _mesa(de_pe: tuple[str, ...]) -> tuple[PyDualSenseController, list[_Handle]]:
@@ -342,3 +345,82 @@ def test_com_os_outros_de_pe_a_queda_de_um_acorda_a_volta_na_hora() -> None:
     assert gasto < PRAZO_DA_VOLTA_DEPOIS_DA_QUEDA_S, (
         f"a leitura de um controle caiu com os outros de pé e a volta levou {gasto:.2f} s"
     )
+
+
+class _NoDeSaida:
+    def __init__(self) -> None:
+        self.escritas = 0
+        self.vence = False
+
+    def write(self, dados: bytes) -> int:
+        self.escritas += 1
+        if self.vence:
+            raise TimeoutError(errno.ETIMEDOUT, "a saída não aceitou o relatório no prazo")
+        return len(dados)
+
+
+def _handle_de_saida(path: bytes, transporte: str) -> tuple[bp._PinnedPyDualSense, _NoDeSaida]:
+    no = _NoDeSaida()
+    handle = bp._PinnedPyDualSense(path, is_edge=False)
+    handle.device = no
+    handle.conType = ConnectionType[transporte]
+    return handle, no
+
+
+def _o_recuo_acabou(chave: str, recuo: float | None = None) -> None:
+    passo = saida_presa._presas[chave][1] if recuo is None else recuo
+    saida_presa._presas[chave] = (time.monotonic() - 0.001, passo)
+
+
+_QUADRO = [0x02] + [0] * 47
+
+
+@pytest.mark.parametrize("transporte", ["USB", "BT"])
+def test_a_escrita_que_vence_cala_o_no_e_o_vizinho_segue(transporte: str) -> None:
+    preso, no = _handle_de_saida(b"/ensaio/hidraw7", transporte)
+    vizinho, no_do_vizinho = _handle_de_saida(b"/ensaio/hidraw8", transporte)
+    chave = preso._chave_da_saida
+    no.vence = True
+
+    with pytest.raises(TimeoutError):
+        preso.writeReport(list(_QUADRO))
+    assert no.escritas == 1
+    assert saida_presa._presas[chave][1] == saida_presa.RECUO_INICIAL_S
+
+    assert preso.writeReport(list(_QUADRO)) == 0
+    assert preso._a_saida_espera_a_entrada(time.monotonic()) is True
+    reaberto, no_reaberto = _handle_de_saida(b"/ensaio/hidraw7", transporte)
+    assert reaberto.writeReport(list(_QUADRO)) == 0
+    assert (no.escritas, no_reaberto.escritas) == (1, 0), "no recuo, nada chega ao nó preso"
+
+    assert vizinho.writeReport(list(_QUADRO)) == len(_QUADRO)
+    assert vizinho._a_saida_espera_a_entrada(time.monotonic()) is False
+    assert no_do_vizinho.escritas == 1, "o recuo é do nó que venceu, não da mesa"
+
+    for esperado in (2 * saida_presa.RECUO_INICIAL_S, 4 * saida_presa.RECUO_INICIAL_S):
+        _o_recuo_acabou(chave)
+        with pytest.raises(TimeoutError):
+            preso.writeReport(list(_QUADRO))
+        assert saida_presa._presas[chave][1] == esperado
+    _o_recuo_acabou(chave, saida_presa.RECUO_MAX_S)
+    with pytest.raises(TimeoutError):
+        preso.writeReport(list(_QUADRO))
+    assert saida_presa._presas[chave][1] == saida_presa.RECUO_MAX_S
+
+    _o_recuo_acabou(chave)
+    no.vence = False
+    assert preso.writeReport(list(_QUADRO)) == len(_QUADRO)
+    assert chave not in saida_presa._presas, "a escrita que sai encerra o recuo"
+    assert preso._a_saida_espera_a_entrada(time.monotonic()) is False
+
+
+@pytest.mark.parametrize("transporte", ["USB", "BT"])
+def test_a_saida_espera_a_entrada_muda_em_todo_transporte(transporte: str) -> None:
+    handle, _no = _handle_de_saida(b"/ensaio/hidraw7", transporte)
+    agora = time.monotonic()
+
+    assert handle._a_saida_espera_a_entrada(agora) is False
+    handle._leitura_vazia_desde = agora - bp.LEITURA_VAZIA_AVISO_SEC / 2
+    assert handle._a_saida_espera_a_entrada(agora) is False
+    handle._leitura_vazia_desde = agora - 2 * bp.LEITURA_VAZIA_AVISO_SEC
+    assert handle._a_saida_espera_a_entrada(agora) is True
