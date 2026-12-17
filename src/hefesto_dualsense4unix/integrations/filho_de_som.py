@@ -53,9 +53,8 @@ def _o_involucro() -> tuple[str, str] | None:
     return (setpriv, sh) if setpriv and sh else None
 
 
-def _o_programa(argv: list[str], kw: dict[str, Any]) -> str:
-    ambiente = kw.get("env")
-    programa = shutil.which(argv[0], path=None if ambiente is None else ambiente.get("PATH"))
+def _o_programa(argv: list[str]) -> str:
+    programa = shutil.which(argv[0])
     if programa is None:
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), argv[0])
     return programa
@@ -93,7 +92,7 @@ class _Lancador:
         setpriv, sh = involucro
         return subprocess.Popen(
             [setpriv, "--pdeathsig", "KILL", sh, "-c", _CONFERE_O_PAI, str(os.getpid()),
-             _o_programa(argv, kw), *argv[1:]],
+             _o_programa(argv), *argv[1:]],
             **kw)
 
     def _servir(self) -> None:
