@@ -69,6 +69,7 @@ MODO_NA_ORDEM_DE_CEDER = {TIPO_SOM: "som", TIPO_VIBRACAO: "haptica"}
 QUEM = "governador"
 
 ADAPTADOR_CHEIO = "adaptador cheio"
+SEM_AR_PARA_A_PONTE = "sem ar para a ponte"
 CEDEU_NA_FONTE = "cedeu na fonte"
 VOLTOU_A_ESCREVER = "voltou a escrever"
 FILA_PARADA = "fila parada"
@@ -85,6 +86,7 @@ MOTIVO_DO_REINICIO = "o daemon reiniciou"
 MOTIVO_CHEIO = "cheio"
 MOTIVO_PARADO = "parado"
 MOTIVO_SEM_MEDIDA = "sem medida"
+MOTIVO_SEM_AR = "sem ar"
 
 TETO_DO_NAO_SEI_S = 8 * PERIODO_S
 
@@ -260,6 +262,8 @@ class Recusa:
     def frase(self) -> str:
         if self.motivo == MOTIVO_PARADO:
             return FRASE_DA_FILA_PARADA
+        if self.n_max <= 0:
+            return ""
         nome = self.nome_de(self.adaptador)
         sujeito = _o_lugar(nome, maiuscula=True) if nome else "Este adaptador"
         cheio = f"{sujeito} já tem {self.n_max} controles com som ou vibração."
@@ -370,6 +374,7 @@ class GovernadorDoRadio:
         self._tetos: dict[str, TetoMedido] = {}
         self._corrigidos_marcados: dict[str, int | None] = {}
         self._pedidos: dict[str, _Pedido] = {}
+        self._sem_ar: dict[str, _EsperaDaMedida] = {}
         self._autorizados: dict[tuple[str, str], str] = {}
         self._autorizacoes_vistas_em = -math.inf
         self._parado_ate: dict[str, float] = {}
@@ -442,6 +447,7 @@ class GovernadorDoRadio:
     def _tem_trabalho(self) -> bool:
         return bool(
             self._vagas or self._pedidos or self._esperando_medida or self._autorizados
+            or self._sem_ar
             or self._estados or self._pausas
         )
 
@@ -685,16 +691,25 @@ class GovernadorDoRadio:
                 vaga.sem_medida = sem_medida
                 return vaga
             self._esperando_medida.pop(chave, None)
+            sem_ar = limite <= 0
             recusa = Recusa(
-                uniq, adaptador, tipo, MOTIVO_CHEIO, vagas, n_max=limite, nomear=self._nomear
+                uniq, adaptador, tipo, MOTIVO_SEM_AR if sem_ar else MOTIVO_CHEIO, vagas,
+                n_max=limite, nomear=self._nomear,
             )
-            anterior = self._pedidos.get(chave)
-            self._pedidos[chave] = _Pedido(uniq, tipo, adaptador, vagas, agora)
-            pergunta_nova = anterior is None or anterior.adaptador != adaptador
+            if sem_ar:
+                self._pedidos.pop(chave, None)
+                antes = self._sem_ar.get(chave)
+                self._sem_ar[chave] = _EsperaDaMedida(uniq, adaptador, agora)
+                pergunta_nova = antes is None or antes.adaptador != adaptador
+            else:
+                self._sem_ar.pop(chave, None)
+                anterior = self._pedidos.get(chave)
+                self._pedidos[chave] = _Pedido(uniq, tipo, adaptador, vagas, agora)
+                pergunta_nova = anterior is None or anterior.adaptador != adaptador
             ocupadas_n = len(ocupadas)
         if pergunta_nova:
             self._escrever(
-                ADAPTADOR_CHEIO,
+                SEM_AR_PARA_A_PONTE if sem_ar else ADAPTADOR_CHEIO,
                 f"a ponte número {ocupadas_n + 1} pediu vaga num adaptador "
                 f"que comporta {limite}",
                 antes={"pontes": ocupadas_n},
@@ -705,7 +720,7 @@ class GovernadorDoRadio:
                 frase=recusa.frase,
             )
             logger.info(
-                "governador_adaptador_cheio",
+                "governador_sem_ar_para_a_ponte" if sem_ar else "governador_adaptador_cheio",
                 adaptador=adaptador,
                 uniq=uniq,
                 vagas=list(vagas),
@@ -715,6 +730,7 @@ class GovernadorDoRadio:
     def _conceder(
         self, uniq: str, adaptador: str, tipo: str, *, alem: bool, agora: float
     ) -> Vaga:
+        self._sem_ar.pop(_chave(uniq), None)
         vaga = Vaga(
             uniq=uniq,
             adaptador=adaptador,
@@ -882,6 +898,10 @@ class GovernadorDoRadio:
             if agora - e.renovada_em > VALIDADE_DO_PEDIDO_S
         ]:
             self._esperando_medida.pop(chave, None)
+        for chave in [
+            c for c, e in self._sem_ar.items() if agora - e.renovada_em > VALIDADE_DO_PEDIDO_S
+        ]:
+            self._sem_ar.pop(chave, None)
 
     def _quem_a_medida_acorda(self, agora: float) -> list[str]:
         teto_passou = (
@@ -893,8 +913,10 @@ class GovernadorDoRadio:
             for chave, espera in self._esperando_medida.items()
             if teto_passou or not self._nao_sei_se_ha_vaga(espera.adaptador)
         ]
-        return [self._esperando_medida.pop(chave).uniq for chave in prontas]
-
+        com_ar = [c for c, e in self._sem_ar.items() if self._n_max_de(e.adaptador) > 0]
+        return [self._esperando_medida.pop(chave).uniq for chave in prontas] + [
+            self._sem_ar.pop(chave).uniq for chave in com_ar
+        ]
 
     def tique(self) -> None:
         crua: dict[str, Any] | None = None
@@ -1344,6 +1366,7 @@ class GovernadorDoRadio:
             enderecos = (
                 {v.adaptador for v in self._vagas if v.adaptador}
                 | {p.adaptador for p in self._pedidos.values()}
+                | {e.adaptador for e in self._sem_ar.values()}
                 | {e for e, ate in self._parado_ate.items() if ate > agora}
             )
             saida: dict[str, Any] = {}
@@ -1377,6 +1400,7 @@ class GovernadorDoRadio:
                         for p in self._pedidos.values()
                         if p.adaptador == endereco
                     ],
+                    "sem_ar": [e.uniq for e in self._sem_ar.values() if e.adaptador == endereco],
                 }
             return saida
 
@@ -1405,6 +1429,7 @@ __all__ = [
     "MOTIVO_CHEIO",
     "MOTIVO_DO_REINICIO",
     "MOTIVO_PARADO",
+    "MOTIVO_SEM_AR",
     "MOTIVO_SEM_MEDIDA",
     "PAUSADA_PELA_ENTRADA",
     "PAUSADA_PELO_SINAL",
@@ -1413,6 +1438,7 @@ __all__ = [
     "POR_QUE_NAO_SEI_SE_HA_VAGA",
     "PRAZO_PARA_SUBIR_S",
     "QUEM",
+    "SEM_AR_PARA_A_PONTE",
     "TETO_DA_ESPERA_DA_FILA_S",
     "TETO_DO_NAO_SEI_S",
     "TIPO_SOM",

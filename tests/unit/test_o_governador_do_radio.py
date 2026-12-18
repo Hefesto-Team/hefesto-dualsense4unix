@@ -480,6 +480,48 @@ def test_a_terceira_ponte_pergunta_e_ligar_aqui_a_sobe_marcada() -> None:
     assert subida["por_que"] == "o usuário ligou além do limite"
 
 
+def test_sem_ar_no_adaptador_a_ponte_espera_calada_e_volta_sozinha(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    relogio, registro = _Relogio(), _Diario()
+    onde = {CONTROLE_1: ADAPTADOR_A, CONTROLE_2: ADAPTADOR_A}
+    governador = _dois_adaptadores_de_pe(relogio, registro, onde)
+    tetos = {ADAPTADOR_A: 0, ADAPTADOR_B: 2}
+    monkeypatch.setattr(governador, "_n_max_de", lambda endereco: tetos[endereco])
+    avisados: list[str] = []
+    governador.ao_autorizar = avisados.append
+
+    for _ in range(2):
+        recusa = governador.pedir_vaga(CONTROLE_1, "som")
+        assert isinstance(recusa, gov.Recusa), "a ponte subiu num adaptador sem ar"
+        assert (recusa.motivo, recusa.n_max, recusa.vagas) == (gov.MOTIVO_SEM_AR, 0, (ADAPTADOR_B,))
+        assert recusa.frase == "", f"a recusa sem ar ganhou frase de tela: {recusa.frase!r}"
+    publicado = governador.publicar()[ADAPTADOR_A]
+    assert publicado["pedidos"] == [], "o adaptador sem ar virou pergunta na tela"
+    assert publicado["sem_ar"] == [CONTROLE_1]
+    assert registro.de(gov.ADAPTADOR_CHEIO) == []
+    [escrito] = registro.de(gov.SEM_AR_PARA_A_PONTE)
+    assert (escrito["controle"], escrito["adaptador"]) == (CONTROLE_1, ADAPTADOR_A)
+    assert escrito["por_que"].endswith("que comporta 0") and escrito["frase"] == ""
+
+    governador.tique()
+    assert avisados == [], "a ponte foi acordada com o adaptador ainda sem ar"
+    tetos[ADAPTADOR_A] = 1
+    governador.tique()
+    assert avisados == [CONTROLE_1], "o ar voltou e ninguém acordou a ponte"
+    vaga = governador.pedir_vaga(CONTROLE_1, "som")
+    assert isinstance(vaga, gov.Vaga) and vaga.alem_do_limite is False
+    vaga.subiu()
+    assert governador.publicar()[ADAPTADOR_A]["sem_ar"] == []
+
+    cheio = governador.pedir_vaga(CONTROLE_2, "som")
+    assert isinstance(cheio, gov.Recusa) and cheio.motivo == gov.MOTIVO_CHEIO
+    assert cheio.frase.startswith("Este adaptador já tem 1 "), "com teto de um, a frase segue"
+    [pedido] = governador.publicar()[ADAPTADOR_A]["pedidos"]
+    assert pedido == {"uniq": CONTROLE_2, "tipo": "som", "vagas": [ADAPTADOR_B]}
+    assert len(registro.de(gov.ADAPTADOR_CHEIO)) == 1
+
+
 def test_sem_vaga_em_lugar_nenhum_a_ponte_sobe_marcada_e_o_diario_diz() -> None:
     relogio, registro = _Relogio(), _Diario()
     onde = {
@@ -673,6 +715,24 @@ def test_a_terceira_espera_a_resposta_sem_gravador_e_sem_derrubar_o_no(som: Any)
     )
     assert CONTROLE_3 not in sub._ponte_recusada, "a pergunta virou recusa e apagaria o nó"
     assert sub._esperando_vaga == frozenset({(CONTROLE_3, "som")})
+
+
+def test_a_ponte_sem_ar_espera_sem_motivo_de_tela_e_a_cheia_diz_o_dela(
+    som: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sub, gravadores = som
+    tetos = {ADAPTADOR_A: 0, ADAPTADOR_B: 2}
+    monkeypatch.setattr(sub.governador, "_n_max_de", lambda endereco: tetos[endereco])
+    sub._casar_as_pontes([_Controle(CONTROLE_1)])
+    assert CONTROLE_1 not in sub._pontes and af.nome_do_sink(CONTROLE_1) not in gravadores
+    assert sub._esperando_vaga == frozenset({(CONTROLE_1, "som")})
+    assert not sub.por_que_sem_ponte(CONTROLE_1), (
+        f"a espera do ar chegou à tela: {sub.por_que_sem_ponte(CONTROLE_1)!r}"
+    )
+    tetos[ADAPTADOR_A] = 1
+    sub._casar_as_pontes([_Controle(u) for u in (CONTROLE_1, CONTROLE_2)])
+    assert sorted(sub._pontes) == [CONTROLE_1], "o ar voltou e a ponte não subiu"
+    assert "já tem 1 " in str(sub.por_que_sem_ponte(CONTROLE_2)), "o adaptador cheio perdeu a frase"
 
 
 def test_quem_espera_vaga_nao_acorda_a_volta_e_a_resposta_acorda(

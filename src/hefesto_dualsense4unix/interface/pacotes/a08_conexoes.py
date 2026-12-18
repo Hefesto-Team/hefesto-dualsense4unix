@@ -2802,7 +2802,8 @@ def _a_coluna(ap: dict[str, Any], cena: dict[str, Any], chave: str, rotulo: str,
     alem = " alem" if chave in ("som", "vibra") and ligada and ap.get("alem") else ""
     passou = ": passou do limite, pode engasgar" if alem else ""
     if chave in ("som", "vibra") and not ligada and espera_a_ponte(ap):
-        alem, passou = " aguarda", f": {_x(por_que_sem_ponte(ap))}"
+        alem = " aguarda"
+        passou = "" if ap.get("sem_ar") else f": {_x(por_que_sem_ponte(ap))}"
     return (f'<span class="{classes}{alem}" role="img" aria-label="{rotulo}{de_quem}: {estado}" '
             f'title="{rotulo}{passou}" data-alvo="{aid}">{_ic(icone)}{hz}</span>')
 
@@ -5075,6 +5076,8 @@ def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, 
     ordem_da_vaga = {_so_hex(str(p.get("uniq") or "")): i
                      for publicado in governador.values()
                      for i, p in enumerate(_dicionario(publicado).get("pontes") or ())}
+    sem_ar = {_so_hex(str(u or "")) for publicado in governador.values()
+              for u in _dicionario(publicado).get("sem_ar") or ()}
     alias = nome_do_jogador.nomes_dos_aparelhos(aparelhos_bz)
     fora: list[dict[str, Any]] = []
     vistos: set[str] = set()
@@ -5104,6 +5107,7 @@ def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, 
             else bool(c.get("hz_voz")),
             "ponte": ponte if ponte in ("som", "haptica") else None, "alem": passou,
             "sem_ponte": str(c.get("ponte_porque") or ""),
+            "sem_ar": _so_hex(uniq) in sem_ar,
             "pede_ponte": True, "pelo_motor": c.get("corpo_pelo_motor"),
             "hz_mov": c.get("hz_movimento"), "hz_voz": c.get("hz_voz"),
             "sinal": c.get("sinal_dbm"), "haptica_no_ar": bool(c.get("haptica_no_ar")),
