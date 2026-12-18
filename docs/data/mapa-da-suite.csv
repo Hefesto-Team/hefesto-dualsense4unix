@@ -430,7 +430,7 @@
 "tests/unit/test_o_soltar_do_tato_zera_o_motor_no_report.py","haptica-e-vibracao",75,1,"haptica-e-vibracao",5,"pads-virtuais",1,"imports"
 "tests/unit/test_o_som_do_tiro_sai_tambem_no_controle.py","som-saida",558,25,"som-saida",4,"haptica-e-vibracao",2,"imports"
 "tests/unit/test_o_som_e_o_volume_respeitam_o_recuo.py","som-saida",331,17,"som-saida",5,"",0,"imports"
-"tests/unit/test_o_som_le_o_pactl_em_json.py","som-saida",242,17,"som-saida",3,"",0,"imports"
+"tests/unit/test_o_som_le_o_pactl_em_json.py","som-saida",283,19,"som-saida",3,"",0,"imports"
 "tests/unit/test_o_status_e_a_bateria_mostram_cada_controle.py","ipc-e-linha-de-comando",198,6,"ipc-e-linha-de-comando",4,"entrada-do-controle",2,"imports"
 "tests/unit/test_o_systemctl_do_usuario_tem_uma_porta.py","install-e-sistema",92,7,"install-e-sistema",1,"janela-e-bandeja",1,"mao"
 "tests/unit/test_o_teclado_e_o_pad_virtual_so_nascem_para_quem_esta_na_frente.py","pads-virtuais",446,16,"mouse-e-teclado",2,"pads-virtuais",2,"mao"
