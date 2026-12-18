@@ -3,7 +3,6 @@ from __future__ import annotations
 import contextlib
 import filecmp
 import json
-import mmap
 import os
 import re
 import subprocess
@@ -31,6 +30,7 @@ REINICIE = "Reinicie o computador."
 FONTE_BOM = ("cache", "fabrica")
 PRAZO_S = 10.0
 VALIDADE_S = 30.0
+FATIA_DA_BUSCA = 1 << 20
 ARQUIVO_DO_AVISO = "curas-avisadas.json"
 MODULOS = (
     ("hefesto-hid-playstation", "hid_playstation", "O driver do DualSense"),
@@ -113,12 +113,16 @@ def _baseline(caminho: Path) -> dict[str, str]:
 
 
 def _contem(binario: Path, marca: bytes) -> bool | None:
+    guarda = max(len(marca) - 1, 0)
     try:
         with binario.open("rb") as arquivo:
-            if os.fstat(arquivo.fileno()).st_size == 0:
-                return False
-            with mmap.mmap(arquivo.fileno(), 0, access=mmap.ACCESS_READ) as mapa:
-                return mapa.find(marca) >= 0
+            janela = b""
+            while fatia := arquivo.read(FATIA_DA_BUSCA):
+                janela += fatia
+                if marca in janela:
+                    return True
+                janela = janela[max(len(janela) - guarda, 0):]
+            return False
     except (OSError, ValueError) as erro:
         logger.debug("curas_binario_ilegivel", binario=str(binario), err=str(erro))
         return None
