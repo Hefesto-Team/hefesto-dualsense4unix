@@ -1440,6 +1440,59 @@ def test_a_pergunta_do_jogo_aberto_fica_fora_do_fio_do_aperto(
     assert threading.get_ident() not in fios
 
 
+@pytest.mark.parametrize("jogo", [True, False])
+def test_a_parada_fora_do_tique_pergunta_pelo_jogo_fora_do_fio_de_quem_chama(
+    ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch, jogo: bool
+) -> None:
+    import threading
+
+    fios: list[int] = []
+    resposta = [jogo]
+    solta = threading.Event()
+
+    def jogo_aberto() -> bool:
+        fios.append(threading.get_ident())
+        solta.wait(2.0)
+        return resposta[0]
+
+    ensaio.enumerado = ("hidraw9", INTERFACE_DO_GADGET)
+    pad = ensaio.pad()
+    assert pad.start()
+    assert ensaio.esperar(lambda: pad.is_bound)
+    assert ensaio.jogo is not None
+    pad.forward_buttons(frozenset({"cross"}))
+    ensaio.jogo.recv(512)
+    serial = pad._gadget.serial
+    estacionados = ensaio.ug._GADGETS_ESTACIONADOS
+    monkeypatch.setattr(ensaio.ug, "JOGO_ABERTO", jogo_aberto)
+    ensaio.ug.parar_fora_do_tique(pad)
+    assert threading.get_ident() not in fios
+    neutro = ensaio.jogo.recv(512)
+    assert neutro[0] == 0x01 and neutro[1:5] == bytes([0x80] * 4)
+    assert estacionados.quantos() == 0 and ensaio.clientes[0].desmontados == []
+    assert not ensaio.ug._DESCIDA_AO_BROKER.esperar(serial, 0.05)
+    if not jogo:
+        solta.set()
+        assert ensaio.ug.esperar_as_descidas(3.0)
+        assert fios and threading.get_ident() not in fios
+        assert estacionados.quantos() == 0
+        assert ensaio.clientes[0].desmontados == ["hefesto-pad-0"]
+        return
+    threading.Timer(0.2, solta.set).start()
+    de_volta = ensaio.pad()
+    try:
+        assert de_volta.start()
+        assert fios and threading.get_ident() not in fios
+        assert len(ensaio.pedidos) == 1 and de_volta.is_bound
+        assert ensaio.clientes[0].desmontados == []
+    finally:
+        resposta[0] = False
+        de_volta.stop()
+    assert ensaio.ug.esperar_as_descidas(3.0)
+    assert estacionados.quantos() == 0
+    assert ensaio.clientes[0].desmontados == ["hefesto-pad-0"]
+
+
 def _o_pad_herdado(
     ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch, jogador: int, relogio: list[float]
 ) -> tuple[Any, int, Any]:
