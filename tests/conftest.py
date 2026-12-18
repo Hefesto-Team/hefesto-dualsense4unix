@@ -60,6 +60,7 @@ def _desviar_a_placa(argumentos: dict[str, Any]) -> None:
     argumentos["env"] = {**base, PLACA_ACORDADA_ENV: PLACA_ACORDADA_DESVIADA}
 
 
+import hefesto_dualsense4unix.integrations.uinput_keyboard  # noqa: F401
 from hefesto_dualsense4unix.interface import gerar
 from hefesto_dualsense4unix.utils.tela_de_mentira import (
     garantir_tela_de_mentira,
