@@ -14,7 +14,7 @@
 "tests/unit/test_a_aba_jogar_le_os_seis_avisos.py","aba01-jogar",334,26,"janela-e-bandeja",3,"aba01-jogar",2,"nome"
 "tests/unit/test_a_aba_lancadores_ganha_as_modificacoes.py","aba07-lancadores",893,45,"extensoes",5,"janela-e-bandeja",4,"nome"
 "tests/unit/test_a_aba_perfis_do_todo.py","aba10-perfis",270,13,"perfis",5,"janela-e-bandeja",4,"nome"
-"tests/unit/test_a_aba_sistema_diz_quando_a_atualizacao_desfez_uma_cura.py","aba09-sistema",304,18,"install-e-sistema",4,"cabo-e-portas",2,"nome"
+"tests/unit/test_a_aba_sistema_diz_quando_a_atualizacao_desfez_uma_cura.py","aba09-sistema",323,19,"install-e-sistema",4,"cabo-e-portas",2,"nome"
 "tests/unit/test_a_aba_sistema_do_todo.py","aba09-sistema",410,18,"aba09-sistema",3,"janela-e-bandeja",3,"nome"
 "tests/unit/test_a_aba_sistema_nomeia_o_servico.py","aba09-sistema",33,2,"janela-e-bandeja",3,"extensoes",2,"nome"
 "tests/unit/test_a_aba_vibracao_ganha_os_botoes_de_efeito.py","aba05-vibracao",299,19,"haptica-e-vibracao",4,"janela-e-bandeja",4,"nome"
