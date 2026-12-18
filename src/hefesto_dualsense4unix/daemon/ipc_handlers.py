@@ -4590,6 +4590,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
     _receptores_olhados_em: float = float("-inf")
     _prazo_dos_receptores: Any = None
     _receptores_parados = False
+    _parada_dos_receptores: Any = None
     PRAZO_DOS_RECEPTORES_S = 60.0
     _relogio_dos_receptores = staticmethod(time.monotonic)
 
@@ -4644,6 +4645,8 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             monitor = receptor_sem_fio.MonitorDosReceptores(varrer)
             self._monitor_de_receptores = monitor
             monitor.iniciar()
+        elif self._parada_dos_receptores is not None:
+            return {}
         elif self._receptores_parados:
             monitor.iniciar()
         self._receptores_parados = False
@@ -4676,8 +4679,21 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         if falta > 0:
             self._prazo_dos_receptores = self._agendar_o_prazo_dos_receptores(falta)
             return
-        monitor.parar()
         self._receptores_parados = True
+        try:
+            laco = asyncio.get_running_loop()
+        except RuntimeError:
+            monitor.parar()
+            return
+        parada = laco.create_task(asyncio.to_thread(monitor.parar))
+        self._parada_dos_receptores = parada
+        parada.add_done_callback(self._a_parada_dos_receptores_acabou)
+
+    def _a_parada_dos_receptores_acabou(self, parada: Any) -> None:
+        if self._parada_dos_receptores is parada:
+            self._parada_dos_receptores = None
+        if not parada.cancelled() and parada.exception() is not None:
+            logger.warning("receptores_parada_falhou", err=str(parada.exception()))
 
     @staticmethod
     def _receptores_do_censo() -> dict[str, tuple[str, ...]]:
