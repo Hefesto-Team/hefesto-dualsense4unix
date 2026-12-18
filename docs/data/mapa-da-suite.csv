@@ -219,7 +219,7 @@
 "tests/unit/test_no_modo_xbox_o_jogo_ve_o_pad.py","pads-virtuais",501,17,"pads-virtuais",8,"memoria-e-utilitarios",2,"imports"
 "tests/unit/test_no_modo_xbox_o_toque_e_o_acelerometro.py","pads-virtuais",940,40,"pads-virtuais",7,"entrada-do-controle",4,"imports"
 "tests/unit/test_no_modo_xbox_os_chips_do_toque_na_02.py","pads-virtuais",51,2,"pads-virtuais",2,"ipc-e-linha-de-comando",1,"imports"
-"tests/unit/test_no_nativo_pelo_radio_o_jogo_e_dono_dos_motores.py","haptica-e-vibracao",65,2,"haptica-e-vibracao",3,"som-saida",3,"mao"
+"tests/unit/test_no_nativo_pelo_radio_o_jogo_e_dono_dos_motores.py","haptica-e-vibracao",158,4,"haptica-e-vibracao",3,"som-saida",3,"mao"
 "tests/unit/test_no_xbox_a_bateria_longa_deixa_metade_da_vibracao.py","haptica-e-vibracao",405,9,"haptica-e-vibracao",7,"pads-virtuais",6,"imports"
 "tests/unit/test_o_acionador_chega_ao_jogo_no_aperto.py","pads-virtuais",215,9,"aba08-conexoes",3,"janela-e-bandeja",3,"mao"
 "tests/unit/test_o_acionador_entrega_a_um_controle_de_fora.py","pads-virtuais",619,23,"pads-virtuais",8,"entrada-do-controle",3,"imports"

@@ -5,10 +5,12 @@ import contextvars
 import ctypes
 import errno as _errno
 import os
+import select
 import shutil
 import subprocess
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -1290,6 +1292,21 @@ class ContagemDaBomba:
         ]
 
 
+PedidoDeTrocaDaHaptica = tuple[Callable[[int], bytes] | None, threading.Event]
+ESPERA_PELA_TROCA_DA_HAPTICA_S = 0.5
+
+
+def o_gravador_ja_entrega(gravador: Any, prazo_s: float) -> bool:
+    numero = getattr(getattr(gravador, "stdout", None), "fileno", None)
+    if numero is None:
+        return True
+    try:
+        pronto, _, _ = select.select([numero()], [], [], prazo_s)
+    except (OSError, ValueError):
+        return True
+    return bool(pronto)
+
+
 class BombaDeSomPeloRadio:
     def __init__(
         self,
@@ -1342,6 +1359,33 @@ class BombaDeSomPeloRadio:
         self._escritor_do_relatorio = RelatorioCombinado()
         self.contagem = ContagemDaBomba()
         self.separador_do_som = separador_do_som
+        self._trocas_da_haptica: deque[PedidoDeTrocaDaHaptica] = deque()
+
+    def pedir_a_troca_da_haptica(
+        self, fonte: Callable[[int], bytes] | None
+    ) -> PedidoDeTrocaDaHaptica:
+        pedido = (fonte, threading.Event())
+        self._trocas_da_haptica.append(pedido)
+        return pedido
+
+    def desistir_da_troca_da_haptica(self, pedido: PedidoDeTrocaDaHaptica) -> bool:
+        try:
+            self._trocas_da_haptica.remove(pedido)
+        except ValueError:
+            return False
+        return True
+
+    def _aplicar_as_trocas_da_haptica(self) -> None:
+        while self._trocas_da_haptica:
+            try:
+                fonte, aplicada = self._trocas_da_haptica.popleft()
+            except IndexError:
+                return
+            self.fonte_haptica = fonte
+            self._blocos.clear()
+            self._frentes.clear()
+            self._frente_do_quadro = b""
+            aplicada.set()
 
     def quer_o_microfone(self) -> bool:
         quer = self.com_microfone
@@ -1384,9 +1428,14 @@ class BombaDeSomPeloRadio:
 
     def um_report(self) -> bytes | None:
         haptico: bytes | None = None
-        if self.fonte_haptica is not None:
+        while True:
+            self._aplicar_as_trocas_da_haptica()
+            if self.fonte_haptica is None:
+                break
             haptico = self._bloco_haptico()
-            if haptico is None:
+            if haptico is not None:
+                break
+            if not self._trocas_da_haptica:
                 return None
         pedido = self.bytes_de_pcm_por_report
         pcm = self.fonte(pedido)
@@ -2441,6 +2490,38 @@ class PonteDeSomPorRadio:
     def esta_de_pe(self) -> bool:
         parar = self._parar
         return self._corrida_viva() and (parar is None or not parar.is_set())
+
+    def trocar_a_haptica(
+        self,
+        *,
+        fonte: Callable[[int], bytes] | None,
+        gravador: Any | None,
+        no: str,
+        esperar_s: float = ESPERA_PELA_TROCA_DA_HAPTICA_S,
+    ) -> bool:
+        from hefesto_dualsense4unix.integrations.filho_de_som import (
+            derrubar_leitor_de_pipe,
+        )
+
+        bomba = self._bomba
+        if bomba is None or not self.esta_de_pe():
+            return False
+        if not o_gravador_ja_entrega(gravador, esperar_s):
+            return False
+        ouvida = (
+            None if fonte is None else fonte_que_ouve(fonte, no, canais=CANAIS_DA_HAPTICA)
+        )
+        pedido = bomba.pedir_a_troca_da_haptica(ouvida)
+        if not pedido[1].wait(esperar_s) and bomba.desistir_da_troca_da_haptica(pedido):
+            return False
+        pedido[1].wait(esperar_s)
+        antigo, self._gravador_da_haptica = self._gravador_da_haptica, gravador
+        self._fonte_da_haptica = fonte
+        self._no_da_haptica = no
+        if antigo is not None:
+            derrubar_leitor_de_pipe(antigo)
+            logger.info("haptica_radio_gravador_colhido", uniq=self.uniq)
+        return True
 
     def _corrida_viva(self) -> bool:
         thread = self._thread
