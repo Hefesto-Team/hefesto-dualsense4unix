@@ -3397,6 +3397,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         from hefesto_dualsense4unix.profiles.manager import sob_a_trava_do_perfil
         from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
             chave_no_perfil,
+            escrever_na_vista,
             gravar_pelo_gesto,
         )
         from hefesto_dualsense4unix.profiles.schema import (
@@ -3488,13 +3489,13 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             )
             for campo, valor in pedidos.items():
                 padrao = HAPTICA_PCT_PADRAO if campo == "haptica" else MOTOR_PCT_PADRAO
-                if valor == padrao:
-                    campos.pop(campo, None)
-                else:
-                    campos[campo] = valor
+                escrever_na_vista(
+                    campos, "rumble", campo, valor, padrao, no_jogo=bool(nome), uniq=chave)
             for campo, escolha in escolhas.items():
-                if campo == "vibra_com" and escolha == VIBRA_COM_TUDO:
-                    campos.pop(campo, None)
+                if campo == "vibra_com":
+                    escrever_na_vista(
+                        campos, "rumble", campo, escolha, VIBRA_COM_TUDO,
+                        no_jogo=bool(nome), uniq=chave)
                 else:
                     campos[campo] = escolha
             novo = ControllerRumbleOverride.model_validate(campos) if campos else None
@@ -3632,6 +3633,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         from hefesto_dualsense4unix.profiles.manager import sob_a_trava_do_perfil
         from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
             chave_no_perfil,
+            escrever_na_vista,
             gravar_pelo_gesto,
         )
 
@@ -3645,14 +3647,12 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             antes = dele.sensores
             campos = dict(antes.model_dump(exclude_unset=True)) if antes else {}
             for campo, valor in pedidos.items():
-                if valor:
-                    campos.pop(campo, None)
-                else:
-                    campos[campo] = False
-            if toque == "desligado":
-                campos["touchpad"] = "desligado"
-            elif toque is not None:
-                campos.pop("touchpad", None)
+                escrever_na_vista(
+                    campos, "sensores", campo, bool(valor), True, no_jogo=bool(nome), uniq=chave)
+            if toque is not None:
+                escrever_na_vista(
+                    campos, "sensores", "touchpad", toque, "ligado",
+                    no_jogo=bool(nome), uniq=chave)
             novo = ControllerSensoresOverride.model_validate(campos) if campos else None
             antes_campos = dict(antes.model_dump(exclude_unset=True)) if antes else None
             if antes_campos == (dict(campos) if campos else None):
