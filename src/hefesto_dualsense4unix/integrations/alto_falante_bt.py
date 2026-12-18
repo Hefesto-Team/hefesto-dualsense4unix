@@ -4,10 +4,12 @@ import contextlib
 import contextvars
 import ctypes
 import errno as _errno
+import fcntl
 import os
 import select
 import shutil
 import subprocess
+import termios
 import threading
 import time
 from collections import deque
@@ -2254,6 +2256,16 @@ def argv_do_tocador_da_caixa(
 ) -> list[str]:
     if not sink or not rotulo:
         return []
+    if achar("pacat") is not None:
+        return [
+            "pacat", "--playback", "--raw", f"--device={sink}",
+            f"--rate={TAXA_DA_CAIXA_NO_CABO}", f"--channels={CANAIS_DO_ENCODER}",
+            "--format=s16le", f"--channel-map={CANAIS_DO_ALTO_FALANTE}",
+            f"--latency-msec={LATENCIA_DO_TOCADOR_DA_CAIXA_MS}", "--volume=65536",
+            f"--client-name={rotulo}", f"--stream-name={rotulo}",
+            f"--property=node.name={rotulo}",
+            *(f"--property={p}" for p in RECUO_PROIBIDO_DA_CAIXA),
+        ]
     if achar("pw-cat") is not None and o_servidor_e_o_pipewire():
         serial = (serial_de or serial_do_no)(sink)
         if serial is not None:
@@ -2266,17 +2278,47 @@ def argv_do_tocador_da_caixa(
                                 *RECUO_PROIBIDO_DA_CAIXA)),
                 "-",
             ]
-    if achar("pacat") is not None:
-        return [
-            "pacat", "--playback", "--raw", f"--device={sink}",
-            f"--rate={TAXA_DA_CAIXA_NO_CABO}", f"--channels={CANAIS_DO_ENCODER}",
-            "--format=s16le", f"--channel-map={CANAIS_DO_ALTO_FALANTE}",
-            f"--latency-msec={LATENCIA_DO_TOCADOR_DA_CAIXA_MS}", "--volume=65536",
-            f"--client-name={rotulo}", f"--stream-name={rotulo}",
-            f"--property=node.name={rotulo}",
-            *(f"--property={p}" for p in RECUO_PROIBIDO_DA_CAIXA),
-        ]
     return []
+
+
+VOLTAS_DA_SOBRA_DA_CAIXA = 32
+SOBRA_QUE_SAI_NO_SILENCIO = BYTES_POR_LEITURA_DA_CAIXA
+SOBRA_QUE_SAI_SEMPRE = 4 * BYTES_POR_LEITURA_DA_CAIXA
+AVISO_DA_SOBRA_DA_CAIXA_S = 60.0
+
+
+def som_esperando_no_cano(fd: int) -> int:
+    esperando = ctypes.c_int(0)
+    try:
+        fcntl.ioctl(fd, termios.FIONREAD, esperando)
+    except OSError:
+        return 0
+    return int(esperando.value)
+
+
+class SobraDaCaixa:
+    def __init__(self) -> None:
+        self._vistas: deque[int] = deque(maxlen=VOLTAS_DA_SOBRA_DA_CAIXA)
+        self.fora = 0
+
+    def sai(self, esperando: int, bloco: bytes) -> bool:
+        self._vistas.append(int(esperando))
+        if len(self._vistas) < VOLTAS_DA_SOBRA_DA_CAIXA:
+            return False
+        firme = min(self._vistas)
+        if firme < SOBRA_QUE_SAI_NO_SILENCIO:
+            return False
+        if firme < SOBRA_QUE_SAI_SEMPRE and bloco != bytes(len(bloco)):
+            return False
+        self._vistas = deque(
+            (max(0, vista - len(bloco)) for vista in self._vistas),
+            maxlen=VOLTAS_DA_SOBRA_DA_CAIXA,
+        )
+        self.fora += len(bloco)
+        return True
+
+    def fora_ms(self) -> int:
+        return self.fora * 10 // BYTES_POR_LEITURA_DA_CAIXA
 
 
 def lancar_tocador(argv: Sequence[str]) -> subprocess.Popen[bytes]:
@@ -2375,13 +2417,23 @@ class CaixaQueSeparaNoCabo:
         parar: threading.Event,
     ) -> None:
         por_que = "a caixa desceu"
+        sobra = SobraDaCaixa()
+        avisado = float("-inf")
         try:
             while not parar.is_set():
                 pcm = fonte(BYTES_POR_LEITURA_DA_CAIXA)
                 if not pcm:
                     por_que = "o gravador do nó secou"
                     break
-                dados = memoryview(separador.processar(pcm))
+                bloco = separador.processar(pcm)
+                if sobra.sai(som_esperando_no_cano(saida), bloco):
+                    agora = time.monotonic()
+                    if agora - avisado >= AVISO_DA_SOBRA_DA_CAIXA_S:
+                        avisado = agora
+                        logger.info(
+                            "som_caixa_devolveu_o_atraso", uniq=self.uniq, ms=sobra.fora_ms())
+                    continue
+                dados = memoryview(bloco)
                 while dados:
                     escritos = os.write(saida, dados)
                     dados = dados[escritos:]
