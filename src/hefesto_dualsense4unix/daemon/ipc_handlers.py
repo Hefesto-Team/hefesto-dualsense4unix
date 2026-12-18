@@ -448,6 +448,11 @@ def _rgb_or_none(value: Any) -> tuple[int, int, int] | None:
         return None
 
 
+def _a_escrita_do_no(no: Any) -> tuple[int, int, int] | None:
+    escrita = getattr(no, "escrita", None)
+    return _rgb_or_none(escrita()) if callable(escrita) else None
+
+
 def _numero_de_exibicao(entry: dict[str, Any]) -> int:
     slot = entry.get("player_slot")
     if isinstance(slot, int) and not isinstance(slot, bool):
@@ -588,7 +593,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
 
     def _nos_da_barra_de(
         self, entries: list[dict[str, Any]]
-    ) -> list[tuple[Any, tuple[int, int, int]]]:
+    ) -> list[tuple[Any, tuple[int, int, int] | None]]:
         mapa = getattr(self.controller, "_sysfs", None)
         escrito = getattr(self.controller, "_sysfs_written", None)
         if not isinstance(mapa, dict) or not isinstance(escrito, dict):
@@ -598,11 +603,11 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             if (u := _norm_uniq(k)) is not None and n is not None
         }
         escritos = {
-            u: rgb for k, raw in list(escrito.items())
-            if (u := _norm_uniq(k)) is not None and (rgb := _rgb_or_none(raw)) is not None
+            u for k, raw in list(escrito.items())
+            if (u := _norm_uniq(k)) is not None and _rgb_or_none(raw) is not None
         }
         uniqs = {e["uniq"] for e in entries if isinstance(e.get("uniq"), str)}
-        return [(nos[u], escritos[u]) for u in uniqs if u in nos and u in escritos]
+        return [(nos[u], _a_escrita_do_no(nos[u])) for u in uniqs if u in nos and u in escritos]
 
     async def _esperar_as_leituras_frias(self, entries: list[dict[str, Any]]) -> None:
         if not le_so_do_guardado.get():
@@ -2597,7 +2602,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         if uniq is not None:
             node = node_by_uniq.get(uniq)
             if node is not None and uniq in written_by_uniq:
-                rgb, node_on = self._lightbar_read_cached(node, written_by_uniq[uniq])
+                rgb, node_on = self._lightbar_read_cached(node, _a_escrita_do_no(node))
                 if rgb is not None:
                     return rgb, bool(node_on and rgb != (0, 0, 0)), "sysfs"
             resolved = getattr(self.controller, "resolved_led_for", None)
@@ -2663,7 +2668,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         }
 
     def _lightbar_read_cached(
-        self, node: Any, escrita: tuple[int, int, int]
+        self, node: Any, escrita: tuple[int, int, int] | None
     ) -> tuple[tuple[int, int, int] | None, bool]:
         cache = self._lightbar_read_cache
         if cache is None:
