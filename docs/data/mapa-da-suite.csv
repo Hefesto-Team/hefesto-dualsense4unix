@@ -338,7 +338,7 @@
 "tests/unit/test_o_laco_do_controle_nao_espera_o_pool.py","laco-do-servico",226,5,"laco-do-servico",5,"pads-virtuais",2,"imports"
 "tests/unit/test_o_laco_do_tato_diz_a_falha_e_segue_de_pe.py","haptica-e-vibracao",225,7,"haptica-e-vibracao",3,"laco-do-servico",2,"imports"
 "tests/unit/test_o_laco_nao_espera_processo_nem_xlib.py","laco-do-servico",318,5,"entrada-do-controle",4,"laco-do-servico",4,"mao"
-"tests/unit/test_o_laco_que_morre_ou_trava_volta_sozinho.py","laco-do-servico",482,15,"laco-do-servico",6,"pads-virtuais",3,"imports"
+"tests/unit/test_o_laco_que_morre_ou_trava_volta_sozinho.py","laco-do-servico",564,16,"laco-do-servico",6,"pads-virtuais",3,"imports"
 "tests/unit/test_o_laco_sem_controle_dorme_ate_o_proximo_relogio.py","laco-do-servico",247,7,"laco-do-servico",6,"entrada-do-controle",2,"imports"
 "tests/unit/test_o_lancador_vem_da_modificacao.py","lancamento-do-jogo",323,10,"lancamento-do-jogo",4,"extensoes",3,"imports"
 "tests/unit/test_o_led_de_quem_espera_nao_enche_o_diario.py","gatilho-e-luz",304,6,"gatilho-e-luz",4,"pads-virtuais",2,"imports"
