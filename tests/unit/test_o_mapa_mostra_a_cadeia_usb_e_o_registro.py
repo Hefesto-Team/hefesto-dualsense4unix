@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import json
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +10,12 @@ import pytest
 from hefesto_dualsense4unix.daemon.subsystems import ouvido_do_usb as ou
 from hefesto_dualsense4unix.integrations import diario_do_usb as du
 from hefesto_dualsense4unix.integrations.censo_do_barramento import ler_o_barramento
-from hefesto_dualsense4unix.interface import arranjo_desta_maquina, onde, pagina_do_mapa
+from hefesto_dualsense4unix.interface import (
+    arranjo_desta_maquina,
+    dados_do_mapa,
+    onde,
+    pagina_do_mapa,
+)
 from hefesto_dualsense4unix.utils.maquina import (
     FaceDeclarada,
     MapaDaMesa,
@@ -314,3 +320,73 @@ def test_o_que_a_pagina_le_do_registro_e_o_que_o_produtor_manda(sys_usb: SysDeMe
     for campo in ("hubFisico", "parteDe", "dentroDe", "enlace"):
         assert f"a.{campo}" in _a_cadeia_e_o_registro(), (
             f"o produtor manda `{campo}` e a página não o lê")
+
+
+O_QUE_SE_VE = r"""
+(function(){
+  const q = s => document.querySelector(s);
+  const visto = el => !!el && el.getClientRects().length > 0;
+  const corpo = q('.pagina > .corpo'), convite = q('#convite'), botao = q('#convite a.btn');
+  const caixa = el => el.getBoundingClientRect();
+  return JSON.stringify({
+    convite: visto(convite), abas: visto(q('#modos')), painel: visto(q('#painel')),
+    palco: visto(q('.palco')), legenda: visto(q('#legenda')),
+    quando: (q('#de-quando') || {textContent: ''}).textContent.trim(),
+    frase: q('#convite-frase').textContent, botao: botao.textContent.trim(),
+    destino: botao.getAttribute('href'),
+    faces: [...document.querySelectorAll('.convite-faces > div')]
+      .map(f => [f.querySelector('b').textContent, f.querySelectorAll('i').length]),
+    tracejado: [...document.querySelectorAll('.convite-faces i')]
+      .every(i => getComputedStyle(i).borderTopStyle === 'dashed'),
+    cabe: visto(convite) ? caixa(botao).bottom <= caixa(corpo).bottom + 1 : true,
+    rola: corpo.scrollHeight > corpo.clientHeight + 1,
+    reexaminar: !!q('#reexaminar'),
+  });
+})()
+"""
+
+
+def _o_mapa_na_tela(passos: list[str]) -> list[Any]:
+    from tests.unit import apoio_o_mapa_das_conexoes_cabe_na_aba as vizinha
+
+    anterior = vizinha.NO_ENSAIO
+    vizinha.NO_ENSAIO = True
+    try:
+        return vizinha._no_webkit("mapa-das-portas.html", (1212, 809), passos)
+    finally:
+        vizinha.NO_ENSAIO = anterior
+
+
+def test_o_mapa_sem_entrada_mapeada_convida_a_mapear() -> None:
+    frases = dados_do_mapa.FRASES_SEM_LEITURA
+    sem_mapa = arranjo_desta_maquina.js_sem_leitura(dados_do_mapa.SEM_MAPA)
+    sem_leitura = arranjo_desta_maquina.js_sem_leitura(dados_do_mapa.SEM_LEITURA)
+    chegou = json.dumps(dados_do_mapa.CENSO_DE_EXEMPLO, ensure_ascii=False)
+    lido = _o_mapa_na_tela([
+        sem_mapa, O_QUE_SE_VE, f"window.hefestoArranjo({chegou}, false)", O_QUE_SE_VE,
+        sem_leitura, O_QUE_SE_VE,
+    ])
+    vazio, cheio, ilegivel = lido[1], lido[3], lido[5]
+    assert vazio["convite"] and not vazio["abas"], f"o mapa vazio ainda mostra as abas: {vazio}"
+    assert not (vazio["painel"] or vazio["palco"] or vazio["legenda"]), vazio
+    assert vazio["quando"] == "", f"a frase antiga ficou no cabeçalho: {vazio['quando']!r}"
+    assert vazio["frase"] == frases[dados_do_mapa.SEM_MAPA]
+    assert vazio["botao"] == dados_do_mapa.MAPEAR_ENTRADAS
+    assert vazio["destino"] == "08-conexoes.html#mapear-portas"
+    assert vazio["faces"] == [["Frente", 2], ["Atrás", 6], ["Hub", 4]]
+    assert vazio["tracejado"], "a entrada do convite é contorno tracejado, não entrada lida"
+    assert vazio["cabe"] and not vazio["rola"], f"o convite não cabe na página: {vazio}"
+    assert cheio["abas"] and cheio["palco"] and not cheio["convite"], (
+        f"com o mapa lido, o convite sai e as abas voltam: {cheio}")
+    assert not ilegivel["convite"] and ilegivel["abas"], (
+        f"sem leitura da máquina não há o que mapear: {ilegivel}")
+    assert ilegivel["quando"] == frases[dados_do_mapa.SEM_LEITURA]
+
+
+def test_o_convite_do_mapa_tem_uma_fonte_so() -> None:
+    molde = pagina_do_mapa.MOLDE.read_text(encoding="utf-8")
+    for texto in (*dados_do_mapa.FRASES_SEM_LEITURA.values(), dados_do_mapa.NADA_A_SUGERIR,
+                  dados_do_mapa.MAPEAR_ENTRADAS):
+        assert texto not in molde, f"«{texto}» escrito à mão no molde: a fonte é o dados_do_mapa"
+        assert texto in pagina_do_mapa.pagina()
+

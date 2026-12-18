@@ -19,6 +19,7 @@ from hefesto_dualsense4unix.interface.dados_do_mapa import (  # noqa: F401
     DICA_DO_ENLACE,
     FRASES_DA_ORIGEM_DA_VELOCIDADE,
     FRASES_SEM_LEITURA,
+    MAPEAR_ENTRADAS,
     NADA_A_SUGERIR,
     QUANDO_DO_EXEMPLO,
     SEM_LEITURA,
@@ -64,6 +65,9 @@ def _com_os_dados(texto: str) -> str:
             {t: cores.get(t, COR_SEM_CLASSE) for t, _ in TIPOS_DO_APARELHO_NA_PAGINA}),
         "__LUGARES_DA_ENTRADA__": json.dumps(list(LUGARES_DA_PORTA), ensure_ascii=False),
         "__LETRA_DA_CASA__": caixa_da_janela.letra_da_casa().replace("\n  ", ""),
+        "__FRASES_SEM_LEITURA__": json.dumps(FRASES_SEM_LEITURA, ensure_ascii=False),
+        "__NADA_A_SUGERIR__": json.dumps(NADA_A_SUGERIR, ensure_ascii=False),
+        "__MAPEAR_ENTRADAS__": MAPEAR_ENTRADAS,
     }
     for chave, valor in dados.items():
         texto = texto.replace(chave, valor)
@@ -80,6 +84,8 @@ def pagina() -> str:
     texto = _com_os_dados(MOLDE.read_text(encoding="utf-8"))
     sobrou = sorted({m for m in ("__EXEMPLO__", "__TIPOS_DO_APARELHO__", "__COR_DO_TIPO__",
                                  "__LUGARES_DA_ENTRADA__", "__LETRA_DA_CASA__",
+                                 "__FRASES_SEM_LEITURA__", "__NADA_A_SUGERIR__",
+                                 "__MAPEAR_ENTRADAS__",
                                  "__BASE_COMUM_CSS__", "__BASE_COMUM_JS__") if m in texto})
     if sobrou:
         raise SystemExit(f"ERRO: o molde ficou com marcador sem dado: {', '.join(sobrou)}")

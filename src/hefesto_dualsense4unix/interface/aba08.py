@@ -14,7 +14,7 @@ from monta import (DS, MESA, CONECTADOS, CSS_DA_BARRA_DE_LUZ, CSS_GLIFO, CSS_POP
 from onde import RAIZ as R
 
 from hefesto_dualsense4unix.interface import conexoes as _aba_conexoes
-from hefesto_dualsense4unix.interface.dados_do_mapa import COR_NA_REGUA, COR_NA_SALA
+from hefesto_dualsense4unix.interface.dados_do_mapa import COR_NA_REGUA, COR_NA_SALA, MAPEAR_ENTRADAS
 from hefesto_dualsense4unix.integrations import entrada_a_entrada as _entrada_a_entrada
 
 from hefesto_dualsense4unix.integrations import arranjo_da_mesa as _motor
@@ -632,7 +632,6 @@ VER_IGNORADAS = "Ver as ordens ignoradas"
 ORDEM_IGNORADA_VOLTA = _pacote08.ORDEM_IGNORADA_VOLTA
 
 
-MAPEAR_ENTRADAS = "Mapear entradas"
 MAPEAR_UMA_A_UMA = "Mapear entrada a entrada"
 
 

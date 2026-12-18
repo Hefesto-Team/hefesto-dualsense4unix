@@ -119,10 +119,12 @@ SEM_MAPA = "sem-mapa"
 SEM_LEITURA = "sem-leitura"
 
 FRASES_SEM_LEITURA: dict[str, str] = {
-    SEM_MAPA: "Entradas ainda não mapeadas",
+    SEM_MAPA: "Mostre onde fica cada entrada e o mapa aparece aqui.",
     SEM_LEITURA: "Não deu para ler as entradas deste computador",
 }
 
 NADA_A_SUGERIR = "Nada a sugerir"
+
+MAPEAR_ENTRADAS = "Mapear entradas"
 
 DICA_DO_ENLACE = "Pode ser a entrada, o hub, o cabo, o extensor ou o próprio aparelho."
