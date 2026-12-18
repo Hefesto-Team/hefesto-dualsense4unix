@@ -27,6 +27,6 @@ def test_a_gaveta_conectar_nao_cobre_os_adaptadores_nem_os_escurece():
         r'\.painel\[data-tipo="conectar"\][^{]*\{[^}]*width:\s*(\d+)px', PAGINA).group(1))
     folga = int(re.search(
         r'#rd-secao:has\(#rd-painel\[data-tipo="conectar"\]\.aberto\) > \.quadro-corpo'
-        r"\{padding-right:(\d+)px\}", PAGINA).group(1))
+        r"\{[^}]*padding-right:\s*(\d+)px", PAGINA).group(1))
     assert folga > largura
     assert "rd-veu-painel" not in PAGINA
