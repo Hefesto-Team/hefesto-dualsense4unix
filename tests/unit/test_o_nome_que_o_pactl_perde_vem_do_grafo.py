@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -260,6 +262,78 @@ def test_o_retrato_guarda_o_json_completo_e_le_o_grafo_uma_vez_por_releitura() -
     assert nos is not None and nos[0].nome == nome
     assert grafo.lidas == 0, "quem pergunta ao retrato não lê o grafo de novo"
     assert lidas.count(("pw-dump",)) == 1
+
+
+class _ServidorPreso:
+    def __init__(self, sinks: str) -> None:
+        self.sinks: str | None = sinks
+        self.lidas = 0
+        self.lendo = threading.Event()
+        self.solta = threading.Event()
+        self.solta.set()
+
+    def __call__(self, argv: Sequence[str]) -> str | None:
+        if tuple(argv) == tuple(pj.argv_json("sinks")):
+            self.lidas += 1
+            self.lendo.set()
+            assert self.solta.wait(5.0)
+            return self.sinks
+        if tuple(argv) == rs._SONDA_DO_JSON:
+            return "{}"
+        return "Server Name: PulseAudio\n" if tuple(argv) == ("pactl", "info") else "[]"
+
+    def perguntam_juntos(self, retrato: rs.RetratoDoSom, no_meio: Callable[[], None] | None = None,
+                         ) -> tuple[int, list[object]]:
+        antes, respostas = self.lidas, []
+        self.lendo.clear()
+        self.solta.clear()
+        fios = [threading.Thread(target=lambda: respostas.append(retrato.nos("sinks")), daemon=True)
+                for _ in range(6)]
+        for fio in fios:
+            fio.start()
+        assert self.lendo.wait(3.0)
+        if no_meio is not None:
+            no_meio()
+        time.sleep(0.2)
+        self.solta.set()
+        for fio in fios:
+            fio.join(5.0)
+        assert len(respostas) == 6
+        return self.lidas - antes, respostas
+
+
+def test_o_retrato_le_uma_vez_por_mudanca_e_nao_uma_por_fio(monkeypatch: pytest.MonkeyPatch) -> None:
+    servidor = _ServidorPreso(pj.texto(pj.no(76, "alsa_output.hdmi", porcentos=[100, 100])))
+    retrato = rs.RetratoDoSom(ler=servidor)
+    retrato.carregar()
+    retrato.assumir()
+    analises: list[str] = []
+    de_verdade = rs.nos_do_texto
+
+    def analisar_devagar(texto: str) -> object:
+        analises.append(texto)
+        time.sleep(0.05)
+        return de_verdade(texto)
+
+    monkeypatch.setattr(rs, "nos_do_texto", analisar_devagar)
+    escrita = ["pactl", "set-sink-volume", "76", "50%"]
+
+    retrato.escreveu(escrita)
+    lidas, respostas = servidor.perguntam_juntos(retrato)
+    assert lidas == 1, "seis fios com o tipo pendente pedem UMA leitura ao servidor"
+    assert len(analises) == 1, "e o texto lido é analisado uma vez"
+    assert respostas[0] is not None and all(r == respostas[0] for r in respostas)
+
+    retrato.escreveu(escrita)
+    lidas, respostas = servidor.perguntam_juntos(retrato, lambda: retrato.escreveu(escrita))
+    assert lidas == 2, "a escrita que chega no meio da leitura custa mais uma leitura, e só uma"
+    assert all(r == respostas[0] for r in respostas) and respostas[0] is not None
+
+    servidor.sinks = None
+    retrato.escreveu(escrita)
+    lidas, respostas = servidor.perguntam_juntos(retrato)
+    assert lidas == 1, "quem esperava não repete em fila a leitura que acabou de falhar"
+    assert respostas == [None] * 6
 
 
 FONTE_DO_CABO = "hefesto_dualsense_bt_0000ab"
