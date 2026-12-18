@@ -1031,7 +1031,7 @@ async def _o_disco_guarda_o_ato(daemon: DaemonProtocol, ato: AtoDoMicrofone) -> 
         return
     mudo = not ato.ligado
     try:
-        gravou = await daemon._run_blocking(gravar_o_mudo_do_microfone, chave, mudo)
+        gravou = await _o_fio_de_fundo(daemon)(gravar_o_mudo_do_microfone, chave, mudo)
     except Exception as exc:
         logger.warning("mic_ato_nao_gravado", uniq=chave, motivo="erro", err=str(exc))
         return

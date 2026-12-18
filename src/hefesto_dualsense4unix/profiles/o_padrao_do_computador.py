@@ -791,6 +791,26 @@ def o_perfil_sem_perfil_ativo(computador: Any = None) -> Profile:
     return perfil_que_vale(perfil_vazio(), computador)
 
 
+def o_computador_guarda(uniq: object, secao: str, campo: str) -> bool:
+    dele = o_computador().controles.get(chave(uniq) or "")
+    if dele is None:
+        return False
+    campos = dele.model_dump(mode="json", exclude_unset=True).get(secao)
+    if not isinstance(campos, Mapping):
+        return False
+    return _o_que_o_computador_guarda(secao, campos).get(campo) is not None
+
+
+def escrever_na_vista(
+    campos: dict[str, Any], secao: str, campo: str, valor: Any, de_fabrica: Any,
+    *, no_jogo: bool, uniq: object,
+) -> None:
+    if valor == de_fabrica and not (no_jogo and o_computador_guarda(uniq, secao, campo)):
+        campos.pop(campo, None)
+    else:
+        campos[campo] = valor
+
+
 def gravar_pelo_gesto(
     cartao: str,
     nome: str,
@@ -1251,6 +1271,7 @@ __all__ = [
     "efetivo",
     "escolhas_do_controle_do_jogo",
     "escolhas_globais_do_jogo",
+    "escrever_na_vista",
     "gravar",
     "gravar_o_arranjo_do_point_and_click",
     "gravar_o_modo_escolhido",
@@ -1258,6 +1279,7 @@ __all__ = [
     "migrar_uma_vez",
     "o_arranjo_do_point_and_click",
     "o_computador",
+    "o_computador_guarda",
     "o_modo_que_vale",
     "o_perfil_sem_perfil_ativo",
     "o_point_and_click_solto_vai_ao_computador",
