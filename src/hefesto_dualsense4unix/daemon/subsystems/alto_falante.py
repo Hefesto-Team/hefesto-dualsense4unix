@@ -2049,6 +2049,9 @@ class AltoFalanteSubsystem:
                 if lia == lendo:
                     self._modo_da_ponte[uniq] = tipo
                     continue
+                if self._trocar_a_haptica_da_ponte(uniq, lia, lendo):
+                    self._modo_da_ponte[uniq] = tipo
+                    continue
                 anterior = self._pontes.pop(uniq)
                 anterior.descer()
                 if lia and lendo:
@@ -2291,6 +2294,49 @@ class AltoFalanteSubsystem:
 
     def _a_ponte_leva_a_haptica(self, uniq: str) -> bool:
         return self._leva_da_ponte.get(uniq) is True
+
+    def _trocar_a_haptica_da_ponte(self, uniq: str, lia: str, lendo: str) -> bool:
+        from hefesto_dualsense4unix.integrations.alto_falante_bt import (
+            CANAIS_DA_HAPTICA,
+            fonte_do_monitor_do_no,
+            taxa_da_fonte,
+        )
+        from hefesto_dualsense4unix.integrations.envelope_da_haptica import espiar_a_haptica
+        from hefesto_dualsense4unix.integrations.filho_de_som import (
+            derrubar_leitor_de_pipe,
+        )
+
+        trocar = getattr(self._pontes.get(uniq), "trocar_a_haptica", None)
+        if not callable(trocar):
+            return False
+        fonte: Any = None
+        gravador: Any = None
+        if lendo:
+            fonte, gravador, motivo = fonte_do_monitor_do_no(
+                lendo, uniq=uniq, papel="haptica", canais=CANAIS_DA_HAPTICA
+            )
+            if fonte is None:
+                if gravador is not None:
+                    derrubar_leitor_de_pipe(gravador)
+                logger.info("haptica_sem_fonte", uniq=uniq, motivo=motivo)
+                return True
+            fonte = espiar_a_haptica(
+                self._daemon, uniq, fonte, taxa=taxa_da_fonte("haptica"),
+                ganho=functools.partial(GANHO.fator, uniq),
+                vai=functools.partial(self._a_ponte_leva_a_haptica, uniq),
+            )
+        if not trocar(fonte=fonte, gravador=gravador, no=lendo):
+            if gravador is not None:
+                derrubar_leitor_de_pipe(gravador)
+            return False
+        self._endpoint_da_ponte = MappingProxyType({**self._endpoint_da_ponte, uniq: lendo})
+        if lia and lendo:
+            logger.info("som_ponte_troca_de_endpoint", uniq=uniq, de_pe=True)
+        elif lendo:
+            logger.info("som_ponte_ganha_a_haptica", uniq=uniq, de_pe=True)
+        else:
+            logger.info("som_ponte_solta_a_haptica", uniq=uniq, de_pe=True)
+        return True
 
     @staticmethod
     def _motivo_da_ponte_ociosa(uniq: str, endpoint: Any, endpoint_aberto: bool) -> str:
