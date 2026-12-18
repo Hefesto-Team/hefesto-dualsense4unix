@@ -1950,6 +1950,7 @@ from hefesto_dualsense4unix.integrations.radio_da_mesa import (  # noqa: E402
     ControleNoAr,
     Diagnostico,
     OrcamentoDoAdaptador,
+    quantos_com_som,
     ar_da_porta,
     atualizar_a_referencia,
     cabe_no_adaptador,
@@ -2802,7 +2803,8 @@ def _a_coluna(ap: dict[str, Any], cena: dict[str, Any], chave: str, rotulo: str,
     alem = " alem" if chave in ("som", "vibra") and ligada and ap.get("alem") else ""
     passou = ": passou do limite, pode engasgar" if alem else ""
     if chave in ("som", "vibra") and not ligada and espera_a_ponte(ap):
-        alem, passou = " aguarda", f": {_x(por_que_sem_ponte(ap))}"
+        alem = " aguarda"
+        passou = "" if ap.get("sem_ar") else f": {_x(por_que_sem_ponte(ap))}"
     return (f'<span class="{classes}{alem}" role="img" aria-label="{rotulo}{de_quem}: {estado}" '
             f'title="{rotulo}{passou}" data-alvo="{aid}">{_ic(icone)}{hz}</span>')
 
@@ -3129,16 +3131,16 @@ def _moldes_de_pergunta(cena: dict[str, Any]) -> str:
                     f'data-alvo="{_x(ap["id"])}" data-destino="{_x(destino["id"])}" '
                     f'data-sim="Mover e ligar" data-outro="Ligar aqui">'
                     f'{_maiuscula(como_se_chama_o_lugar(origem))} já tem '
-                    f'{n_max_do_lugar(cena, str(origem["id"]))} '
-                    f'controles com som ou vibração.<br>Mover {como_se_chama(ap)} para '
+                    f'{quantos_com_som(n_max_do_lugar(cena, str(origem["id"])))}.'
+                    f'<br>Mover {como_se_chama(ap)} para '
                     f'{como_se_chama_o_lugar(destino)} e ligar lá?</template>')
             else:
                 moldes.append(
                     f'<template class="pergunta-molde" data-pedido="{chave}" '
                     f'data-alvo="{_x(ap["id"])}" data-destino="" data-sim="" data-outro="Ligar">'
                     f'Todas as entradas já têm '
-                    f'{n_max_do_lugar(cena, str(origem["id"]))} controles com som ou '
-                    f'vibração.<br>Ligar {o_que} mesmo assim? Pode engasgar.</template>')
+                    f'{quantos_com_som(n_max_do_lugar(cena, str(origem["id"])))}.'
+                    f'<br>Ligar {o_que} mesmo assim? Pode engasgar.</template>')
     return "".join(moldes)
 
 
@@ -5075,6 +5077,8 @@ def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, 
     ordem_da_vaga = {_so_hex(str(p.get("uniq") or "")): i
                      for publicado in governador.values()
                      for i, p in enumerate(_dicionario(publicado).get("pontes") or ())}
+    sem_ar = {_so_hex(str(u or "")) for publicado in governador.values()
+              for u in _dicionario(publicado).get("sem_ar") or ()}
     alias = nome_do_jogador.nomes_dos_aparelhos(aparelhos_bz)
     fora: list[dict[str, Any]] = []
     vistos: set[str] = set()
@@ -5104,6 +5108,7 @@ def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, 
             else bool(c.get("hz_voz")),
             "ponte": ponte if ponte in ("som", "haptica") else None, "alem": passou,
             "sem_ponte": str(c.get("ponte_porque") or ""),
+            "sem_ar": _so_hex(uniq) in sem_ar,
             "pede_ponte": True, "pelo_motor": c.get("corpo_pelo_motor"),
             "hz_mov": c.get("hz_movimento"), "hz_voz": c.get("hz_voz"),
             "sinal": c.get("sinal_dbm"), "haptica_no_ar": bool(c.get("haptica_no_ar")),
@@ -6084,19 +6089,13 @@ def html_das_entradas_mapeadas(portas: Any) -> str:
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations.entrada_a_entrada import rotulo_do_numero
 
-    linhas = []
+    casas = []
     for porta in mapeadas:
         numero = str(porta["numero"])
-        entrada = rotulo_do_numero(numero) or ""
-        face = str(porta.get("lugar_no_gabinete") or "")
-        nome = str(porta.get("nome") or "")
-        if nome:
-            titulo, onde = nome, " · ".join(x for x in (entrada, face) if x)
-        else:
-            titulo, onde = entrada, face
-        linhas.append(f"<li><b>{html.escape(titulo)}</b>"
-                      f"<span>{html.escape(onde)}</span></li>")
-    return "".join(linhas)
+        dica = " · ".join(x for x in (str(porta.get("nome") or ""), rotulo_do_numero(numero) or "",
+                                      str(porta.get("lugar_no_gabinete") or "")) if x)
+        casas.append(f'<li data-dica="{html.escape(dica, quote=True)}">{html.escape(numero)}</li>')
+    return "".join(casas)
 
 
 def conta_das_mapeadas(portas: Any) -> str:

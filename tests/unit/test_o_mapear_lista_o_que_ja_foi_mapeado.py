@@ -50,16 +50,20 @@ def _tres_numeradas(disco: pathlib.Path) -> list[dict[str, Any]]:
     return [p.como_dicionario() for p in mapa.portas]
 
 
-def test_a_lista_mostra_as_numeradas_sem_nome(disco: pathlib.Path) -> None:
+def test_cada_entrada_mapeada_e_uma_casa_com_o_numero_e_a_dica(disco: pathlib.Path) -> None:
     portas = _tres_numeradas(disco)
     assert sum(1 for p in portas if p.get("numero")) == 3, "o disco sintético não foi lido"
     lista = pac.html_das_entradas_mapeadas(portas)
-    linhas = [linha for linha in lista.split("</li>") if linha]
-    assert linhas == [
-        f"<li><b>Frente de cima</b><span>Entrada 1 · {ee.FACE_FRENTE}</span>",
-        f"<li><b>Entrada 2</b><span>{ee.FACE_FRENTE}</span>",
-        f"<li><b>Entrada 3</b><span>{ee.FACE_ATRAS}</span>",
+    casas = [casa for casa in lista.split("</li>") if casa]
+    assert casas == [
+        f'<li data-dica="Frente de cima · Entrada 1 · {ee.FACE_FRENTE}">1',
+        f'<li data-dica="Entrada 2 · {ee.FACE_FRENTE}">2',
+        f'<li data-dica="Entrada 3 · {ee.FACE_ATRAS}">3',
     ], lista
+    aspas = pac.html_das_entradas_mapeadas(
+        [{"nome": 'A "de cima" <b>', "numero": "4", "lugar_no_gabinete": ee.FACE_HUB}])
+    assert aspas == (f'<li data-dica="A &quot;de cima&quot; &lt;b&gt; · Entrada 4 · {ee.FACE_HUB}">'
+                     "4</li>"), "o nome escrito pelo usuário não vira marcação"
     assert "Nenhuma ainda." not in lista
     assert pac.html_das_entradas_mapeadas([]) == '<li class="vazio">Nenhuma ainda.</li>'
     assert pac.html_das_entradas_mapeadas(
@@ -177,16 +181,27 @@ ROTEIRO = r"""
   }
   function medir(){
     const q = s => document.querySelector('#mapear-portas ' + s).getBoundingClientRect();
-    const lista = document.querySelector('#mapear-portas .mp-lista');
+    const casas = document.querySelector('#mapear-portas .mp-casas');
+    const itens = [...casas.children].map(li => [li.getBoundingClientRect(), li]);
+    const distintos = f => new Set(itens.map(([r]) => Math.round(f(r)))).size;
     return {cx: q('.mp-cx').height, esq: q('.mp-esq').bottom, dir: q('.mp-dir').bottom,
-            lista_alt: lista.clientHeight, lista_cheia: lista.scrollHeight,
+            casas_alt: casas.clientHeight, casas_cheia: casas.scrollHeight,
+            rolagem: getComputedStyle(casas).overflowY,
+            casas_fim: q('.mp-casas').bottom, conta_fim: q('.mp-conta').bottom,
+            rodape: q('.tn-rod').top, linhas: distintos(r => r.top), colunas: distintos(r => r.left),
+            cortadas: itens.filter(([, li]) => li.scrollWidth > li.clientWidth + 1).length,
+            quantas: itens.length,
             visivel: getComputedStyle(document.getElementById('mapear-portas')).display};
   }
-  pintar(__CAMPOS_UMA__); out.uma = medir();
-  pintar(__CAMPOS_QUINZE__); out.quinze = medir();
+  const cenas = __CENAS__;
+  for (const [nome, campos] of Object.entries(cenas)) { pintar(campos); out[nome] = medir(); }
   return JSON.stringify(out);
 })()
 """
+
+
+QUANTAS = (1, 15, 25, 40, 65)
+COLUNAS = {1: 1, 15: 5, 25: 5, 40: 8, 65: 13}
 
 
 def _campos(quantas: int) -> dict[str, str]:
@@ -195,6 +210,15 @@ def _campos(quantas: int) -> dict[str, str]:
     porta = {"rotulo": "Entrada 9", "usb": "2.0", "hub": "3-1", "hub_produto": "USB2.1 Hub",
              "storm": 0, "lugar_no_gabinete": ee.FACE_HUB}
     return pac.campos_do_mapear({"estado": "porta", "porta": porta, "portas": portas})
+
+
+def _cenas() -> dict[str, dict[str, str]]:
+    cenas = {f"porta-{n}": _campos(n) for n in QUANTAS}
+    for n in QUANTAS:
+        portas = [{"nome": "", "numero": str(i), "lugar_no_gabinete": ee.FACE_HUB}
+                  for i in range(1, n + 1)]
+        cenas[f"esperando-{n}"] = pac.campos_do_mapear({"estado": "esperando", "portas": portas})
+    return cenas
 
 
 @pytest.fixture(scope="module")
@@ -211,8 +235,7 @@ def no_webkit() -> dict[str, Any]:
 
     if not Gtk.init_check(None)[0]:
         pytest.skip("sem sessão gráfica — o WebKit não abre")
-    roteiro = (ROTEIRO.replace("__CAMPOS_UMA__", json.dumps(_campos(1)))
-               .replace("__CAMPOS_QUINZE__", json.dumps(_campos(15))))
+    roteiro = ROTEIRO.replace("__CENAS__", json.dumps(_cenas()))
     saiu: list[str] = []
     janela = Gtk.OffscreenWindow()
     view = WebKit2.WebView()
@@ -244,14 +267,25 @@ def no_webkit() -> dict[str, Any]:
     return dict(json.loads(saiu[0]))
 
 
-def test_a_lista_rola_e_nao_empurra_o_dialogo(no_webkit: dict[str, Any]) -> None:
-    uma, quinze = no_webkit["uma"], no_webkit["quinze"]
+def test_as_casas_cabem_sem_rolar_e_nao_empurram_o_dialogo(no_webkit: dict[str, Any]) -> None:
     assert "falta" not in no_webkit, f"o desenho não tem onde pintar {no_webkit.get('falta')}"
+    uma = no_webkit["porta-1"]
     assert uma["visivel"] != "none", "o «Mapear Entradas» não abriu pela âncora"
-    assert quinze["cx"] - uma["cx"] < 2, (
-        f"a lista empurrou o diálogo: {uma['cx']:.0f} px com uma, {quinze['cx']:.0f} com 15")
-    assert quinze["cx"] <= 400, f"o diálogo tem {quinze['cx']:.0f} px"
-    assert quinze["lista_cheia"] > quinze["lista_alt"] > 0, (
-        f"a lista não rola: {quinze['lista_cheia']} de conteúdo em {quinze['lista_alt']} px")
-    assert abs(quinze["dir"] - quinze["esq"]) < 2, (
-        f"a coluna da direita acaba em {quinze['dir']:.0f} e a da esquerda em {quinze['esq']:.0f}")
+    for nome, medida in no_webkit.items():
+        quantas = int(nome.rsplit("-", 1)[1])
+        assert medida["quantas"] == quantas, f"{nome}: {medida['quantas']} casas pintadas"
+        assert medida["rolagem"] not in ("auto", "scroll"), f"{nome}: a grade voltou a rolar"
+        assert medida["casas_cheia"] <= medida["casas_alt"] + 1, (
+            f"{nome}: {medida['casas_cheia']} px de casas em {medida['casas_alt']} px")
+        assert medida["colunas"] == COLUNAS[quantas], f"{nome}: {medida['colunas']} colunas"
+        assert medida["linhas"] <= 5, f"{nome}: {medida['linhas']} linhas de casas"
+        assert medida["cortadas"] == 0, f"{nome}: {medida['cortadas']} números cortados"
+        assert medida["casas_fim"] <= medida["conta_fim"] <= medida["rodape"], (
+            f"{nome}: as casas acabam em {medida['casas_fim']:.0f}, a conta em "
+            f"{medida['conta_fim']:.0f} e o rodapé começa em {medida['rodape']:.0f}")
+        assert medida["cx"] <= 400, f"{nome}: o diálogo tem {medida['cx']:.0f} px"
+        if nome.startswith("porta-"):
+            assert abs(medida["cx"] - uma["cx"]) < 2, (
+                f"{nome} empurrou o diálogo: {uma['cx']:.0f} px com uma, {medida['cx']:.0f} agora")
+            assert abs(medida["dir"] - medida["esq"]) < 2, (
+                f"{nome}: a direita acaba em {medida['dir']:.0f} e a esquerda em {medida['esq']:.0f}")

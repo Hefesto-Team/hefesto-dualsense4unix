@@ -70,7 +70,9 @@ MEDIR = r"""
 
 
 @recolhe_a_pagina
-def _no_webkit(pagina: str, tamanho: tuple[int, int], passos: list[str]) -> list[Any]:
+def _no_webkit(
+    pagina: str, tamanho: tuple[int, int], passos: list[str], ancora: str = ""
+) -> list[Any]:
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("abre a página num WebKit")
@@ -113,7 +115,9 @@ def _no_webkit(pagina: str, tamanho: tuple[int, int], passos: list[str]) -> list
             GLib.timeout_add(50, seguinte)
 
     view.connect("load-changed", carregou)
-    view.load_uri(onde.pagina(pagina, publicado=not NO_ENSAIO).as_uri())
+    view.load_uri(
+        onde.pagina(pagina, publicado=not NO_ENSAIO).as_uri() + (f"#{ancora}" if ancora else "")
+    )
     guarda = GLib.timeout_add(40000, Gtk.main_quit)
     try:
         Gtk.main()

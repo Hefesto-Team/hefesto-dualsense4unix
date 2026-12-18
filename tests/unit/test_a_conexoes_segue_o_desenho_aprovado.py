@@ -324,6 +324,18 @@ def test_o_porque_da_ponte_sai_escapado_no_titulo_da_coluna_e_do_mapa():
         "o porquê chega às colunas do som e da vibração, escapado"
 
 
+def test_a_ponte_que_espera_o_ar_do_adaptador_nao_diz_nada_na_coluna():
+    cena = _a_cena_da_tarde(None, "")
+    cena["aparelhos"][0]["sem_ar"] = True
+    lugar = a08.html_do_lugar(cena["lugares"][0], cena)
+    for coluna, rotulo in (("som", "Som"), ("vibra", "Vibração")):
+        achado = re.search(rf'class="coluna {coluna} off aguarda"[^>]*title="([^"]*)"', lugar)
+        assert achado, f"a coluna {coluna} deixou de mostrar que espera"
+        assert achado.group(1) == rotulo, f"a coluna {coluna} explica a espera: {achado.group(1)!r}"
+    assert "Nada tocando" not in lugar and "já tem" not in lugar
+    assert "pergunta-molde" not in a08.html_da_sala(cena), "a espera do ar virou pergunta"
+
+
 def test_com_a_ponte_de_pe_as_colunas_acendem_e_o_mapa_do_ar_fica_sem_icones():
     cena = _a_cena_da_tarde("som")
     lugar = a08.html_do_lugar(cena["lugares"][0], cena)
@@ -707,6 +719,21 @@ def cena_com_quatro_no_aberto() -> dict:
             "evitados": [], "canais_medidos": {"L1": True, "L2": True}, "perto": [],
             "vizinhos": [], "wifi": [], "portas": [],
             "aberto": None, "destino_da_central": "L1", "destino_do_conectar": "L1"}
+
+
+@pytest.mark.parametrize("teto, conta", [(1, "1 controle"), (2, "2 controles")])
+def test_a_pergunta_do_adaptador_cheio_conta_os_controles_como_o_governador(teto, conta):
+    from hefesto_dualsense4unix.integrations.radio_da_mesa import quantos_com_som
+    from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as cx
+
+    cena = {**cena_com_quatro_no_aberto(), "teto_publicado": {"L1": teto, "L2": teto}}
+    pedido = {"uniq": cena["aparelhos"][0]["id"], "lugar": "L2", "tipo": "som"}
+    frase = f"{conta} com som ou vibração"
+    assert quantos_com_som(teto) == frase
+    com_vaga = cx._moldes_de_pergunta({**cena, "pedido": {**pedido, "vagas": ["L1"]}})
+    sem_vaga = cx._moldes_de_pergunta({**cena, "pedido": {**pedido, "vagas": []}})
+    assert f"já tem {frase}.<br>Mover" in com_vaga, com_vaga[-400:]
+    assert f"Todas as entradas já têm {frase}.<br>Ligar" in sem_vaga, sem_vaga[-400:]
 
 
 def test_com_o_letreiro_e_o_adaptador_cheio_so_a_lista_dele_rola_e_o_miolo_cabe():

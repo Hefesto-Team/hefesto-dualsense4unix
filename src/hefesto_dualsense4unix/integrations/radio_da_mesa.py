@@ -532,6 +532,10 @@ def n_max_pela_capacidade(
     return max(0, min(maximo, int(sobra // preco)))
 
 
+def quantos_com_som(n: int) -> str:
+    return f"{n} {'controle' if n == 1 else 'controles'} com som ou vibração"
+
+
 def n_max_do_adaptador(
     controles: int,
     *,
@@ -1116,6 +1120,7 @@ __all__ = [
     "palavra_da_ocupacao",
     "palavra_das_pontes",
     "parte_de_cada_ponte",
+    "quantos_com_som",
     "sinais_dos_enlaces",
     "teto_de_pontes",
 ]

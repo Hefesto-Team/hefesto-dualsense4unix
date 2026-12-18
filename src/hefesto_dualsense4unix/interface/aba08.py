@@ -14,7 +14,7 @@ from monta import (DS, MESA, CONECTADOS, CSS_DA_BARRA_DE_LUZ, CSS_GLIFO, CSS_POP
 from onde import RAIZ as R
 
 from hefesto_dualsense4unix.interface import conexoes as _aba_conexoes
-from hefesto_dualsense4unix.interface.dados_do_mapa import COR_NA_REGUA, COR_NA_SALA
+from hefesto_dualsense4unix.interface.dados_do_mapa import COR_NA_REGUA, COR_NA_SALA, MAPEAR_ENTRADAS
 from hefesto_dualsense4unix.integrations import entrada_a_entrada as _entrada_a_entrada
 
 from hefesto_dualsense4unix.integrations import arranjo_da_mesa as _motor
@@ -441,8 +441,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .mp-duas{display:grid;grid-template-columns:minmax(0,1.5fr) 1px minmax(0,1fr);gap:0 18px}
   .mp-duas::before{content:"";grid-column:2;grid-row:1;background:var(--border-sutil)}
   .mp-esq{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:8px;min-width:0}
-  .mp-dir{grid-column:3;grid-row:1;display:flex;flex-direction:column;gap:8px;min-width:0;
-          height:0;min-height:100%}
+  .mp-dir{grid-column:3;grid-row:1;display:flex;flex-direction:column;gap:8px;min-width:0}
   .mp-rot{font-size:12px;font-weight:600;color:var(--rot-campo)}
   .mp-porta{border:1px solid var(--border-sutil);border-radius:7px;background:var(--app-bg);
             padding:4px 12px;min-height:42px}
@@ -460,14 +459,16 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
                   border-radius:7px;border:1px solid var(--border-forte);background:var(--app-bg);
                   color:var(--fg);font:inherit;font-size:12.5px}
   .mp-campos input:focus,.mp-campos select:focus{border-color:var(--purple);outline:none}
-  .mp-lista{list-style:none;margin:0;padding:0;border-top:1px solid var(--border-sutil);
-            flex:1 1 0;min-height:0;overflow-y:auto}
-  .mp-lista li{display:flex;align-items:center;gap:8px;height:25.5px;font-size:12px;
-               border-bottom:1px solid var(--border-sutil);min-width:0}
-  .mp-lista li b{color:var(--fg);font-weight:600;white-space:nowrap}
-  .mp-lista li span{margin-left:auto;color:var(--fg);white-space:nowrap;
-                    overflow:hidden;text-overflow:ellipsis}
-  .mp-lista li.vazio{color:var(--fg)}
+  .mp-casas{list-style:none;margin:0;padding:0;display:grid;font-size:12px;
+            grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .mp-casas:has(li:nth-child(26)){grid-template-columns:repeat(8,minmax(0,1fr))}
+  .mp-casas:has(li:nth-child(41)){grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;
+                                  font-size:11px}
+  .mp-casas li{height:27px;display:flex;align-items:center;justify-content:center;
+               border-radius:6px;font-weight:600;color:var(--green);
+               border:1px solid rgba(80,250,123,.55);background:rgba(80,250,123,.09);cursor:help}
+  .mp-casas li.vazio{grid-column:1 / -1;justify-content:flex-start;height:25.5px;border:0;
+                     background:none;color:var(--fg);font-weight:400;cursor:default}
   .mp-conta{margin:0;font-size:11.5px;color:var(--fg)}
   .mp-cx .tn-rod .btn.principal{border-color:var(--green);color:var(--green)}
   .mp-cx .tn-rod .btn.principal:hover{background:rgba(80,250,123,.09)}
@@ -631,7 +632,6 @@ VER_IGNORADAS = "Ver as ordens ignoradas"
 ORDEM_IGNORADA_VOLTA = _pacote08.ORDEM_IGNORADA_VOLTA
 
 
-MAPEAR_ENTRADAS = "Mapear entradas"
 MAPEAR_UMA_A_UMA = "Mapear entrada a entrada"
 
 
@@ -2705,7 +2705,7 @@ TELA_MAPEAR_PORTAS = f'''
         </div>
         <div class="mp-dir">
           <div class="mp-rot">Já mapeadas</div>
-          <ul class="mp-lista" data-campo="mapear-lista" data-hef-alvo="html">{_MP_CENA["mapear-lista"]}</ul>
+          <ul class="mp-casas" data-campo="mapear-lista" data-hef-alvo="html">{_MP_CENA["mapear-lista"]}</ul>
           <p class="mp-conta" data-campo="mapear-conta">{_MP_CENA["mapear-conta"]}</p>
         </div>
       </div>
@@ -2723,12 +2723,13 @@ TELA_MAPEAR_PORTAS = f'''
     var aberto = false;
     function seguir(){{
       var agora = location.hash === '#mapear-portas';
-      if(agora === aberto) return;
+      if(agora === aberto || !(window.__hef && window.__hef.ouvindo)) return;
       aberto = agora;
       var b = document.getElementById(agora ? 'mp-comecar' : 'mp-parar');
       if(b) b.click();
     }}
     window.addEventListener('hashchange', seguir);
+    window.addEventListener('hef-ouvindo', seguir);
     seguir();
   }})();
 </script>
