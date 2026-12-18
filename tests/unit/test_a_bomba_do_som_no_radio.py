@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import fcntl
 import math
 import os
 import struct
@@ -245,3 +246,99 @@ class TestABombaNaoEscolheOArranjo:
             assert "NÃO medido" in arr.de_onde_sei
 
 
+_BLOCO_DA_CAIXA = af.BYTES_POR_LEITURA_DA_CAIXA
+_SOM_DA_CAIXA = struct.pack("<2h", 9000, -9000) * (_BLOCO_DA_CAIXA // 4)
+
+
+class _SeparadorQuePassa:
+    def processar(self, pcm: bytes) -> bytes:
+        return pcm
+
+
+def _fora_do_laco(
+    monkeypatch: pytest.MonkeyPatch, bloco: bytes, sobra_ms: int, rajada: int, quantos: int = 200
+) -> int:
+    ler_o_cano = af.som_esperando_no_cano
+    leitura, escrita = os.pipe()
+    fcntl.fcntl(escrita, fcntl.F_SETPIPE_SZ, 1 << 20)
+    lidos = {"n": 0}
+
+    def _fonte(_quantos: int) -> bytes:
+        lidos["n"] += 1
+        return bloco if lidos["n"] <= quantos else b""
+
+    def _esperando(_fd: int) -> int:
+        antes = lidos["n"] - 1
+        fora = antes * _BLOCO_DA_CAIXA - ler_o_cano(leitura)
+        firme = max(0, sobra_ms * _BLOCO_DA_CAIXA // 10 - fora)
+        return firme + _BLOCO_DA_CAIXA * (antes % rajada)
+
+    monkeypatch.setattr(af, "som_esperando_no_cano", _esperando)
+    caixa = af.CaixaQueSeparaNoCabo(uniq="aa:bb:cc:00:00:01", no="no", sink="placa")
+    try:
+        caixa._laco(_fonte, escrita, _SeparadorQuePassa(), threading.Event())
+        return (quantos * _BLOCO_DA_CAIXA - ler_o_cano(leitura)) * 10 // _BLOCO_DA_CAIXA
+    finally:
+        os.close(leitura)
+        os.close(escrita)
+
+
+class TestACaixaDoCaboTocaInteiraENaHora:
+    def test_o_tocador_da_caixa_e_o_que_guarda_folga_no_servidor(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda *_a, **_k: True)
+        os_dois = af.argv_do_tocador_da_caixa(
+            "placa", "rotulo", achar=lambda nome: f"/usr/bin/{nome}", serial_de=lambda _s: 7
+        )
+        assert os_dois[0] == "pacat", "o `pw-cat` lê o cano na hora do ciclo e toca buraco"
+        assert "--device=placa" in os_dois
+        assert f"--latency-msec={af.LATENCIA_DO_TOCADOR_DA_CAIXA_MS}" in os_dois
+        for recuo in af.RECUO_PROIBIDO_DA_CAIXA:
+            assert f"--property={recuo}" in os_dois
+        so_o_outro = af.argv_do_tocador_da_caixa(
+            "placa",
+            "rotulo",
+            achar=lambda nome: None if nome == "pacat" else f"/usr/bin/{nome}",
+            serial_de=lambda _s: 7,
+        )
+        assert so_o_outro[:1] == ["pw-cat"] and "--target=7" in so_o_outro
+        assert af.argv_do_tocador_da_caixa("placa", "rotulo", achar=lambda _n: None) == []
+
+    @pytest.mark.parametrize(
+        ("bloco", "sobra_ms", "rajada", "fora_ms"),
+        [
+            (bytes(_BLOCO_DA_CAIXA), 150, 4, 150),
+            (_SOM_DA_CAIXA, 150, 4, 120),
+            (_SOM_DA_CAIXA, 30, 4, 0),
+            (bytes(_BLOCO_DA_CAIXA), 0, 4, 0),
+            (bytes(_BLOCO_DA_CAIXA), 0, 17, 0),
+        ],
+        ids=[
+            "o atraso da parada volta inteiro no silêncio",
+            "o som que toca só é cortado acima do teto",
+            "abaixo do teto o som que toca não é cortado",
+            "a rajada do gravador não é sobra",
+            "nem a rajada de 170 ms",
+        ],
+    )
+    def test_a_sobra_firme_no_cano_do_tocador_sai_e_o_resto_toca(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        bloco: bytes,
+        sobra_ms: int,
+        rajada: int,
+        fora_ms: int,
+    ) -> None:
+        assert _fora_do_laco(monkeypatch, bloco, sobra_ms, rajada) == fora_ms
+
+    def test_o_cano_diz_quanto_som_espera_nele(self) -> None:
+        leitura, escrita = os.pipe()
+        try:
+            assert af.som_esperando_no_cano(leitura) == 0
+            os.write(escrita, bytes(_BLOCO_DA_CAIXA))
+            assert af.som_esperando_no_cano(escrita) == _BLOCO_DA_CAIXA
+        finally:
+            os.close(leitura)
+            os.close(escrita)
+        assert af.som_esperando_no_cano(escrita) == 0
