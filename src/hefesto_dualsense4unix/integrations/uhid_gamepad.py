@@ -821,7 +821,7 @@ class UhidDualSense:
             self._entregar_o_pendente()
             self._silence_rumble()
             self._end_game_session()
-            if not _soltar_o_gadget(self):
+            if not _soltar_o_gadget(self, adiar is not None):
                 if adiar is None:
                     _desfazer_o_fd(fd, no_deposito, neutro)
                 else:
@@ -3218,10 +3218,9 @@ _DESCIDA_DO_SERIAL_ESPERA_S = 4 * _DESCIDA_ESPERA_S
 
 
 class _DesfazerDoPad:
-    serial = ""
-
-    def __init__(self, corpo: Callable[[], None]) -> None:
+    def __init__(self, corpo: Callable[[], None], serial: str = "") -> None:
         self._corpo = corpo
+        self.serial = serial
 
     def _soltar_na_casa(self) -> None:
         pass
@@ -3247,8 +3246,8 @@ class _DescidaAoBroker:
         gadget._soltar_na_casa()
         self._enfileirar(dono, gadget)
 
-    def desfazer(self, dono: object, corpo: Callable[[], None]) -> None:
-        self._enfileirar(dono, _DesfazerDoPad(corpo))
+    def desfazer(self, dono: object, corpo: Callable[[], None], serial: str = "") -> None:
+        self._enfileirar(dono, _DesfazerDoPad(corpo, serial))
 
     def _enfileirar(self, dono: object, vez: Any) -> None:
         with self._trava:
@@ -3479,7 +3478,7 @@ def esperar_os_nos_que_saem(segundos: float = _DESCIDA_ESPERA_S) -> bool:
     return False
 
 
-def _soltar_o_gadget(pad: UhidDualSense) -> bool:
+def _soltar_o_gadget(pad: UhidDualSense, adiar: bool = False) -> bool:
     gadget = pad._gadget
     if gadget is None:
         return False
@@ -3501,13 +3500,28 @@ def _soltar_o_gadget(pad: UhidDualSense) -> bool:
         return True
     if marca:
         sd_notify.soltar_descritor(marca)
-    if not falhou and gadget.hidraw is not None and pad.identity and JOGO_ABERTO():
-        with contextlib.suppress(OSError):
-            os.write(gadget.fd, _report_neutro(pad))
-        _GADGETS_ESTACIONADOS.estacionar(pad.identity, gadget, pad.player)
-        logger.info("pad_usb_espera_o_jogo_fechar", gadget=gadget.gadget, player=pad.player)
+    if falhou or gadget.hidraw is None or not pad.identity:
+        _DESCIDA_AO_BROKER.descer(gadget, pad)
         return True
-    _DESCIDA_AO_BROKER.descer(gadget, pad)
+    identidade, lugar = pad.identity, pad.player
+    with contextlib.suppress(OSError):
+        os.write(gadget.fd, _report_neutro(pad))
+
+    def fica() -> bool:
+        if not JOGO_ABERTO():
+            return False
+        _GADGETS_ESTACIONADOS.estacionar(identidade, gadget, lugar)
+        logger.info("pad_usb_espera_o_jogo_fechar", gadget=gadget.gadget, player=lugar)
+        return True
+
+    def na_fila() -> None:
+        if not fica():
+            gadget.desmontar()
+
+    if adiar:
+        _DESCIDA_AO_BROKER.desfazer(pad, na_fila, gadget.serial)
+    elif not fica():
+        _DESCIDA_AO_BROKER.descer(gadget, pad)
     return True
 
 

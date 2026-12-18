@@ -240,6 +240,8 @@ class RetratoDoSom:
         self._ler_injetado = ler
         self._trava = threading.RLock()
         self._mudou = threading.Condition(self._trava)
+        self._vez = {t: threading.RLock() for t in TIPOS}
+        self._vez_da_analise = {t: threading.Lock() for t in TIPOS}
         self._contador = itertools.count(1)
         self._dono = False
         self._conectado = False
@@ -310,9 +312,13 @@ class RetratoDoSom:
                 self._analisado.pop(tipo, None)
             return mudou
 
+    def _reler_na_vez(self, tipo: str) -> bool:
+        with self._vez[tipo]:
+            return self._reler_um(tipo)
+
     def reler(self, tipos: Iterable[str]) -> frozenset[str]:
         mudaram = frozenset(t for t in dict.fromkeys(tipos) if t in _LEITURA_DO_TIPO
-                            and self._reler_um(t))
+                            and self._reler_na_vez(t))
         if mudaram:
             self._avisar(mudaram)
         return mudaram
@@ -442,30 +448,45 @@ class RetratoDoSom:
                 return self.marca(assunto)
 
 
-    def _texto_em_dia(self, tipo: str) -> str | None:
-        if not self.vivo:
-            return None
+    def _precisa_reler(self, tipo: str) -> tuple[bool, float | None]:
         with self._trava:
             falhou = self._duvida.get(tipo)
             precisa = (tipo in self._pendente_desde or tipo not in self._textos
                        or falhou is not None)
-        precisa = precisa or _servidor_sob_suspeita()
-        if precisa:
-            if falhou is not None and time.monotonic() - falhou < INTERVALO_DA_DUVIDA_S:
-                return None
-            if self._reler_um(tipo):
-                self._avisar({tipo})
+        return precisa or _servidor_sob_suspeita(), falhou
+
+    def _texto_em_dia(self, tipo: str) -> str | None:
+        if not self.vivo:
+            return None
+        if self._precisa_reler(tipo)[0]:
+            with self._vez[tipo]:
+                precisa, falhou = self._precisa_reler(tipo)
+                if falhou is not None and time.monotonic() - falhou < INTERVALO_DA_DUVIDA_S:
+                    return None
+                if precisa and self._reler_um(tipo):
+                    self._avisar({tipo})
         with self._trava:
             if tipo in self._duvida:
                 return None
             return self._textos.get(tipo)
 
-    def _analisar(self, tipo: str, texto: str) -> object:
+    def _ja_analisado(self, tipo: str) -> tuple[int, tuple[int, object] | None]:
         with self._trava:
             seq = self._seq.get(tipo, 0)
             guardado = self._analisado.get(tipo)
-            if guardado is not None and guardado[0] == seq:
+            return seq, guardado if guardado is not None and guardado[0] == seq else None
+
+    def _analisar(self, tipo: str, texto: str) -> object:
+        seq, guardado = self._ja_analisado(tipo)
+        if guardado is not None:
+            return guardado[1]
+        with self._vez_da_analise[tipo]:
+            guardado = self._ja_analisado(tipo)[1]
+            if guardado is not None:
                 return guardado[1]
+            return self._analisar_e_guardar(tipo, texto, seq)
+
+    def _analisar_e_guardar(self, tipo: str, texto: str, seq: int) -> object:
         if tipo in ("sinks", "sources"):
             valor: object = nos_do_texto(texto)
         elif tipo in ("sink-inputs", "source-outputs"):

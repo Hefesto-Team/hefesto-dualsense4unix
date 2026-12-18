@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import mmap
 import shutil
 import subprocess
 from collections.abc import Sequence
@@ -122,6 +123,24 @@ def test_o_bluez_da_distro_derruba_o_bluetooth(lar: Lar) -> None:
     lar.bluetoothd.write_bytes(b"\x7fELF bluez da distro")
     cura = cc.bluetooth(lar.maquina())
     assert cura.estado == cc.CAIU and "sem as correções do Hefesto" in cura.frase
+
+
+def test_a_marca_se_acha_lendo_em_fatias_e_nunca_pelo_mapa(
+        lar: Lar, monkeypatch: pytest.MonkeyPatch) -> None:
+    def recusar(*_a: object, **_k: object) -> None:
+        raise AssertionError("varrer pelo mapa segura a trava do interpretador enquanto o disco lê")
+
+    monkeypatch.setattr(mmap, "mmap", recusar)
+    monkeypatch.setattr(cc, "FATIA_DA_BUSCA", 16)
+    marca = MARCA_BZ.encode()
+    for antes in (0, 1, 9, 15, 16, 17, 40):
+        lar.bluetoothd.write_bytes(b"\x7f" * antes + marca + b"\x00" * 21)
+        assert cc.bluetooth(lar.maquina()).estado == cc.VALE, f"a marca depois de {antes} bytes"
+    for sem in (b"", b"\x7f" * 40 + marca[:-1], b"\x7f" * 9 + marca[:14] + b"\x00" + marca[14:]):
+        lar.bluetoothd.write_bytes(sem)
+        assert cc.bluetooth(lar.maquina()).estado == cc.CAIU, sem
+    lar.bluetoothd.unlink()
+    assert cc.bluetooth(lar.maquina()).estado == cc.NAO_SE_APLICA
 
 
 def test_o_pipewire_da_distro_so_cai_se_for_mais_velho(lar: Lar) -> None:
