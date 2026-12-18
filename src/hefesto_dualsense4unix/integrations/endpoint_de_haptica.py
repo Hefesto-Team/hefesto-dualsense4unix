@@ -697,6 +697,12 @@ def ganho_nosso_do_perfil(dono: str) -> float:
     return float(GANHO.fator_nosso(dono or None))
 
 
+def versao_do_ganho() -> int:
+    from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
+
+    return int(GANHO.versao)
+
+
 def juntar_o_nosso(bloco: bytes, nosso: bytes, desconto: float) -> bytes:
     rumble = np.frombuffer(bloco, dtype=_FLOAT32_LE).astype(np.float64)
     extra = np.frombuffer(nosso, dtype=_FLOAT32_LE).astype(np.float64)
@@ -1073,6 +1079,8 @@ class TocadorDoRumble:
         relogio: Callable[[], float] = time.monotonic,
         ganho_da_via: Callable[[str], float] | None = None,
         ganho_nosso: Callable[[str], float] | None = None,
+        ganho_no_fluxo: Callable[[], float | None] | None = None,
+        versao: Callable[[], int] = versao_do_ganho,
     ) -> None:
         self.marca = str(marca)
         self.rotulo = rotulo_do_tocador(self.marca)
@@ -1113,8 +1121,10 @@ class TocadorDoRumble:
         self._ganho_nosso = ganho_nosso or (
             ganho_nosso_do_perfil if ganho_da_via is None else self._ganho_da_via
         )
-        self._ganho_lido: tuple[float, str, float] = (-LEITURA_DO_GANHO_S, "", 1.0)
-        self._desconto_lido: tuple[float, str, float] = (-LEITURA_DO_GANHO_S, "", 1.0)
+        self._ganho_no_fluxo = ganho_no_fluxo
+        self._versao = versao
+        self._ganho_lido: tuple[float, str, float, int] = (-LEITURA_DO_GANHO_S, "", 1.0, -1)
+        self._desconto_lido: tuple[float, str, float, int] = (-LEITURA_DO_GANHO_S, "", 1.0, -1)
 
 
     @property
@@ -1406,22 +1416,42 @@ class TocadorDoRumble:
         return saida.astype(_FLOAT32_LE).tobytes()
 
     def tetos_da_mistura(self) -> np.ndarray:
-        agora, dono, fator = self._ganho_lido
-        if self._dono != dono or self._relogio() - agora >= LEITURA_DO_GANHO_S:
+        agora, dono, fator, vista = self._ganho_lido
+        versao = self._versao_de_agora()
+        if self._dono != dono or vista != versao or self._relogio() - agora >= LEITURA_DO_GANHO_S:
             try:
                 fator = float(self._ganho_da_via(self._dono))
             except Exception:
                 fator = fator if dono == self._dono else 1.0
             if not math.isfinite(fator) or fator < 1.0:
                 fator = 1.0
-            self._ganho_lido = (self._relogio(), self._dono, fator)
+            self._ganho_lido = (self._relogio(), self._dono, fator, versao)
+        fator = max(fator, self._o_que_a_via_aplica())
         return np.array(
             [TETO_DA_MISTURA, TETO_DA_MISTURA, TETO_DA_MISTURA / fator, TETO_DA_MISTURA / fator]
         )
 
+    def _versao_de_agora(self) -> int:
+        try:
+            return int(self._versao())
+        except Exception:
+            return -1
+
+    def _o_que_a_via_aplica(self) -> float:
+        if self._ganho_no_fluxo is None:
+            return 0.0
+        try:
+            no_fluxo = self._ganho_no_fluxo()
+        except Exception:
+            return 0.0
+        if no_fluxo is None or not math.isfinite(no_fluxo):
+            return 0.0
+        return float(no_fluxo)
+
     def desconto_do_nosso(self) -> float:
-        agora, dono, desconto = self._desconto_lido
-        if self._dono == dono and self._relogio() - agora < LEITURA_DO_GANHO_S:
+        agora, dono, desconto, vista = self._desconto_lido
+        versao = self._versao_de_agora()
+        if self._dono == dono and vista == versao and self._relogio() - agora < LEITURA_DO_GANHO_S:
             return desconto
         try:
             via = float(self._ganho_da_via(self._dono))
@@ -1431,7 +1461,7 @@ class TocadorDoRumble:
             desconto = 1.0
         if not math.isfinite(desconto) or desconto <= 0.0 or desconto >= 1.0:
             desconto = 1.0
-        self._desconto_lido = (self._relogio(), self._dono, desconto)
+        self._desconto_lido = (self._relogio(), self._dono, desconto, versao)
         return desconto
 
     def parar(self) -> None:
