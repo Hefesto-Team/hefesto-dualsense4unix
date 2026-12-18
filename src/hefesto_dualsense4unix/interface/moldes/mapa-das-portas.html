@@ -478,6 +478,22 @@
 <style data-todo-css="cadeia-e-registro">
   .modos { grid-template-columns: repeat(4, 8.5rem); }
   .palco[hidden], .painel[hidden], .legenda[hidden], .registro[hidden] { display: none !important; }
+  .modos[hidden], .convite[hidden] { display: none !important; }
+  .convite { display: flex; flex-direction: column; align-items: center; justify-content: center;
+             gap: 1rem; min-height: 26rem; text-align: center; }
+  .convite p { margin: 0; font-size: 1.0625rem; color: var(--color-ink-quiet); max-width: 30rem; }
+  .convite .btn { display: inline-flex; align-items: center; height: 2.4rem; padding: 0 1.2rem;
+                  border-radius: 6px; border-color: var(--color-accent); color: var(--color-accent);
+                  background: transparent; font-weight: 600; font-size: .9375rem; text-decoration: none; }
+  .convite .btn:hover { background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
+  .convite-faces { display: flex; gap: 3rem; }
+  .convite-faces > div { display: flex; flex-direction: column; gap: .6rem; align-items: flex-start; }
+  .convite-faces b { font-size: .75rem; color: var(--color-ink-faint); font-weight: 600; }
+  .convite-faces span { display: grid; gap: .5rem; }
+  .convite-faces .f2 { grid-template-columns: repeat(2, auto); }
+  .convite-faces .f4 { grid-template-columns: repeat(4, auto); }
+  .convite-faces i { width: 2.3rem; height: 1.25rem; border-radius: 3px;
+                     border: 2px dashed var(--color-ink-faint); }
   .bandeja .chip.recuado { margin-left: 1rem; width: calc(100% - 1rem); }
   .palco > .bandeja .lista { gap: 3px; }
   .bandeja .chip { padding-top: 2px; padding-bottom: 2px; }
@@ -559,6 +575,16 @@ __BASE_COMUM_CSS__</style>
   </div>
 
   <div class="legenda" id="legenda"></div>
+
+  <section class="convite" id="convite" hidden>
+    <div class="convite-faces" aria-hidden="true">
+      <div><b>Frente</b><span><i></i><i></i></span></div>
+      <div><b>Atrás</b><span class="f2"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+      <div><b>Hub</b><span class="f4"><i></i><i></i><i></i><i></i></span></div>
+    </div>
+    <p id="convite-frase"></p>
+    <a class="btn" href="08-conexoes.html#mapear-portas">__MAPEAR_ENTRADAS__</a>
+  </section>
 
   </div>
 </div>
@@ -1711,6 +1737,7 @@ __BASE_COMUM_CSS__</style>
   });
 
   function pintar() {
+    if (semMapa) modo = "mesa";
     APARELHOS.forEach(function (a) { if (a.cor === "#6272a4") a.cor = "#f8f8f2"; });
     alocacao = alocacaoDerivada();
     var op = opDaVariante();
@@ -1722,6 +1749,8 @@ __BASE_COMUM_CSS__</style>
       + '<button class="modo destaque" data-vista="ideal" data-dica="Onde cada aparelho funciona melhor" aria-pressed="' + (modo === "ideal") + '">Sugestões</button>'
       + '<button class="modo" data-vista="mao" data-dica="A melhor entrada para um aparelho novo" aria-pressed="' + (modo === "mao") + '">Adicionar</button>'
       + '<button class="modo" data-vista="registro" data-dica="O que entrou e saiu das entradas" aria-pressed="' + (modo === "registro") + '">Registro</button>';
+    document.getElementById("modos").hidden = !!semMapa;
+    document.getElementById("convite").hidden = !semMapa;
     var noRegistro = modo === "registro";
     document.getElementById("registro").hidden = !noRegistro;
     document.querySelector(".palco").hidden = noRegistro;
@@ -2037,9 +2066,10 @@ __BASE_COMUM_CSS__</style>
     return "ok";
   };
 
-  var FRASES_SEM_LEITURA = {"sem-mapa": "Entradas ainda não mapeadas", "sem-leitura": "Não deu para ler as entradas deste computador"};
-  var NADA_A_SUGERIR = "Nada a sugerir";
+  var FRASES_SEM_LEITURA = __FRASES_SEM_LEITURA__;
+  var NADA_A_SUGERIR = __NADA_A_SUGERIR__;
   var semLeitura = false;
+  var semMapa = false;
 
   window.hefestoSemLeitura = function (porque) {
     var frase = FRASES_SEM_LEITURA[porque];
@@ -2048,9 +2078,11 @@ __BASE_COMUM_CSS__</style>
                      leituras: { agora: { rotulo: "", caminho: {} },
                                  antes: { rotulo: "", caminho: {} } } }, false);
     semLeitura = true;
+    semMapa = porque === "sem-mapa";
     modo = "mesa"; segurando = null; naMao = null; editandoAp = null;
     var el = document.getElementById("de-quando");
-    if (el) el.textContent = frase;
+    if (el) el.textContent = semMapa ? "" : frase;
+    document.getElementById("convite-frase").textContent = semMapa ? frase : "";
     var ex = document.querySelector(".topo #reexaminar");
     if (ex) ex.remove();
     pintar();
@@ -2059,9 +2091,10 @@ __BASE_COMUM_CSS__</style>
 
   var arranjoDaPorta = window.hefestoArranjo;
   window.hefestoArranjo = function (dado, como) {
-    var estava = semLeitura;
-    semLeitura = false;
-    try { return arranjoDaPorta(dado, como); } catch (erro) { semLeitura = estava; throw erro; }
+    var estava = semLeitura, estavaSemMapa = semMapa;
+    semLeitura = false; semMapa = false;
+    try { return arranjoDaPorta(dado, como); }
+    catch (erro) { semLeitura = estava; semMapa = estavaSemMapa; throw erro; }
   };
 
   function esperaAEntrega() {
