@@ -261,12 +261,21 @@ def test_o_watchdog_so_bate_com_o_laco_e_o_tique_andando(
     assert (enviados == ["WATCHDOG=1"]) is bate, enviados
 
 
-def _grupo_de_mentira(pasta: Path, **totais: int) -> None:
+def _grupo_de_mentira(pasta: Path, *, memoria: int = 0, disco: int = 0, processador: int = 0,
+                      nucleo: int = 0, codigo: int = 0, paginas: int = 0) -> None:
     pasta.mkdir(parents=True, exist_ok=True)
-    for nome, total in totais.items():
-        (pasta / vl.ESPERAS_DO_GRUPO[nome]).write_text(
+    for arquivo, total in (("memory", memoria), ("io", disco), ("cpu", processador)):
+        (pasta / f"{arquivo}.pressure").write_text(
             f"some avg10=0.00 avg60=0.00 avg300=0.00 total={total}\n"
             f"full avg10=0.00 avg60=0.00 avg300=0.00 total={total + 7_000_000}\n", encoding="ascii")
+    (pasta / "cpu.stat").write_text(
+        f"usage_usec {nucleo + codigo}\nuser_usec {codigo}\nsystem_usec {nucleo}\n", encoding="ascii")
+    (pasta / "memory.stat").write_text(
+        f"anon 4096\npswpin {paginas}\npswpout 9\n", encoding="ascii")
+
+
+def _conta_dita(parado_s: float, **campos: int) -> dict[str, Any]:
+    return {"parado_s": parado_s, **{campo: 0 for campo, *_ in vl.CONTAS_DO_GRUPO}, **campos}
 
 
 def test_a_volta_do_laco_diz_se_o_servico_esperou_memoria_disco_ou_processador(
@@ -278,50 +287,123 @@ def test_a_volta_do_laco_diz_se_o_servico_esperou_memoria_disco_ou_processador(
     monkeypatch.setattr(vl, "RAIZ_DOS_GRUPOS", str(tmp_path / "grupos"))
     pasta = vl.pasta_do_grupo()
     assert pasta == tmp_path / "grupos" / "user.slice" / "servico.service"
-    _grupo_de_mentira(pasta, memoria=1_000_000, disco=5_000_000, processador=9_000_000)
-    assert vl.esperas_do_grupo(pasta) == {
-        "memoria": 1_000_000, "disco": 5_000_000, "processador": 9_000_000}
+    _grupo_de_mentira(pasta, memoria=1_000_000, disco=5_000_000, processador=9_000_000,
+                      nucleo=2_000_000, codigo=8_000_000, paginas=100)
+    assert vl.conta_do_grupo(pasta) == {
+        "espera_de_memoria_ms": 1000, "espera_de_disco_ms": 5000, "espera_de_processador_ms": 9000,
+        "processador_no_nucleo_ms": 2000, "processador_no_codigo_ms": 8000,
+        "paginas_vindas_da_troca": 100}
 
     ditos: list[tuple[str, dict[str, Any]]] = []
     relogio = _Relogio()
     vigia = vl.VigiaDoLaco(relogio=relogio, avisar=lambda evento, **campos: ditos.append(
-        (evento, campos)), saida=io.StringIO(), esperas=lambda: vl.esperas_do_grupo(pasta))
+        (evento, campos)), saida=io.StringIO(), conta=lambda: vl.conta_do_grupo(pasta))
 
     def _passo() -> None:
         vigia.olhar()
-        vigia.renovar_as_esperas(relogio.agora)
+        vigia.renovar_a_conta(relogio.agora)
 
     _passo()
-    _grupo_de_mentira(pasta, memoria=1_400_000, disco=5_000_000, processador=9_000_000)
+    _grupo_de_mentira(pasta, memoria=1_400_000, disco=5_000_000, processador=9_000_000,
+                      nucleo=2_500_000, codigo=8_000_000, paginas=9_100)
     relogio.agora += 2.0
     _passo()
-    _grupo_de_mentira(pasta, memoria=3_700_000, disco=5_250_000, processador=9_000_999)
+    _grupo_de_mentira(pasta, memoria=3_700_000, disco=5_250_000, processador=9_000_999,
+                      nucleo=7_600_000, codigo=8_000_000, paginas=40_100)
     relogio.agora += 1.5
     _passo()
     vigia._batida = relogio.agora
     _passo()
     voltas = [campos for evento, campos in ditos if evento == "laco_voltou"]
-    assert voltas == [{"parado_s": 3.5, "espera_de_memoria_ms": 2700,
-                       "espera_de_disco_ms": 250, "espera_de_processador_ms": 0}], ditos
+    assert voltas == [_conta_dita(
+        3.5, espera_de_memoria_ms=2700, espera_de_disco_ms=250, processador_no_nucleo_ms=5600,
+        paginas_vindas_da_troca=40_000)], ditos
 
-    (pasta / vl.ESPERAS_DO_GRUPO["disco"]).unlink()
-    (pasta / vl.ESPERAS_DO_GRUPO["processador"]).write_text("sem medida\n", encoding="ascii")
+    (pasta / "io.pressure").unlink()
+    (pasta / "cpu.pressure").write_text("sem medida\n", encoding="ascii")
     relogio.agora += 3.0
     _passo()
     vigia._batida = relogio.agora
     _passo()
-    assert ditos[-1] == ("laco_voltou", {"parado_s": 3.0, "espera_de_memoria_ms": 0}), ditos
+    assert ditos[-1] == ("laco_voltou", {
+        "parado_s": 3.0, "espera_de_memoria_ms": 0, "processador_no_nucleo_ms": 0,
+        "processador_no_codigo_ms": 0, "paginas_vindas_da_troca": 0}), ditos
 
     monkeypatch.setattr(vl, "GRUPO_DO_PROCESSO", str(tmp_path / "nao-existe"))
-    assert vl.pasta_do_grupo() is None and vl.esperas_do_grupo(None) == {}
+    assert vl.pasta_do_grupo() is None and vl.conta_do_grupo(None) == {}
     sem_medida = vl.VigiaDoLaco(relogio=relogio, saida=io.StringIO(), avisar=lambda evento, **campos:
-                                ditos.append((evento, campos)), esperas=lambda: vl.esperas_do_grupo(None))
-    sem_medida.renovar_as_esperas(relogio.agora)
+                                ditos.append((evento, campos)), conta=lambda: vl.conta_do_grupo(None))
+    sem_medida.renovar_a_conta(relogio.agora)
     relogio.agora += 3.0
     sem_medida.olhar()
     sem_medida._batida = relogio.agora
     sem_medida.olhar()
     assert ditos[-1] == ("laco_voltou", {"parado_s": 3.0}), ditos
+
+
+def test_a_conta_da_parada_nao_some_na_corrida_nem_soma_a_parada_de_antes(tmp_path: Path) -> None:
+    pasta = tmp_path / "grupo"
+    _grupo_de_mentira(pasta, memoria=1_000_000)
+    ditos: list[tuple[str, dict[str, Any]]] = []
+    relogio = _Relogio()
+    vigia = vl.VigiaDoLaco(relogio=relogio, avisar=lambda evento, **campos: ditos.append(
+        (evento, campos)), saida=io.StringIO(), conta=lambda: vl.conta_do_grupo(pasta))
+
+    def _voltas_ditas() -> int:
+        return sum(1 for evento, _ in ditos if evento == "laco_voltou")
+
+    def _o_laco_bate_depois_de(segundos: float) -> None:
+        comeco = vigia._batida
+        relogio.agora += segundos
+        vigia._voltas.append((comeco, relogio.agora))
+        vigia._batida = relogio.agora
+
+    vigia.renovar_a_conta(relogio.agora)
+    relogio.agora += 3.0
+    vigia.olhar()
+    _grupo_de_mentira(pasta, memoria=3_000_000)
+    vigia._batida = relogio.agora
+    vigia.renovar_a_conta(relogio.agora)
+    vigia.olhar()
+    assert ditos[-1] == ("laco_voltou", _conta_dita(3.0, espera_de_memoria_ms=2000)), ditos
+
+    _grupo_de_mentira(pasta, memoria=3_300_000)
+    relogio.agora += 2.0
+    vigia.olhar()
+    vigia._batida = relogio.agora
+    vigia.olhar()
+    assert ditos[-1] == ("laco_voltou", _conta_dita(2.0, espera_de_memoria_ms=300)), ditos
+
+    relogio.agora += 1.0
+    vigia._batida = relogio.agora
+    vigia.renovar_a_conta(relogio.agora)
+    _grupo_de_mentira(pasta, memoria=4_000_000)
+    _o_laco_bate_depois_de(3.0)
+    vigia.renovar_a_conta(relogio.agora)
+    vigia.olhar()
+    vigia._dizer_as_voltas()
+    assert [evento for evento, _ in ditos[-2:]] == ["laco_lento", "laco_voltou"], ditos
+    assert ditos[-1][1] == _conta_dita(3.0, espera_de_memoria_ms=700), ditos
+
+    ditas = _voltas_ditas()
+    comeco = vigia._batida
+    relogio.agora += 2.0
+    vigia.olhar()
+    vigia._voltas.append((comeco, relogio.agora))
+    vigia._batida = relogio.agora
+    vigia._dizer_as_voltas()
+    assert _voltas_ditas() == ditas, ditos
+    vigia.olhar()
+    assert _voltas_ditas() == ditas + 1, ditos
+
+    comeco = vigia._batida
+    relogio.agora += 2.0
+    vigia.olhar()
+    vigia._voltas.append((comeco, relogio.agora))
+    vigia._batida = relogio.agora
+    vigia.olhar()
+    vigia._dizer_as_voltas()
+    assert _voltas_ditas() == ditas + 2, ditos
 
 
 class _SaidaPresa:

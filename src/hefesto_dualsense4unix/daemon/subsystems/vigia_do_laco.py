@@ -40,15 +40,20 @@ SEM_AMOSTRA = "sem_amostra"
 DEMAIS_NOMES = "outras"
 RAIZ_DOS_GRUPOS = "/sys/fs/cgroup"
 GRUPO_DO_PROCESSO = "/proc/self/cgroup"
-ESPERAS_DO_GRUPO = {"memoria": "memory.pressure", "disco": "io.pressure",
-                    "processador": "cpu.pressure"}
+_TOTAL_DA_ESPERA = r"^some .*\btotal=(\d+)"
+CONTAS_DO_GRUPO: tuple[tuple[str, str, str, int], ...] = (
+    ("espera_de_memoria_ms", "memory.pressure", _TOTAL_DA_ESPERA, 1000),
+    ("espera_de_disco_ms", "io.pressure", _TOTAL_DA_ESPERA, 1000),
+    ("espera_de_processador_ms", "cpu.pressure", _TOTAL_DA_ESPERA, 1000),
+    ("processador_no_nucleo_ms", "cpu.stat", r"^system_usec (\d+)", 1000),
+    ("processador_no_codigo_ms", "cpu.stat", r"^user_usec (\d+)", 1000),
+    ("paginas_vindas_da_troca", "memory.stat", r"^pswpin (\d+)", 1),
+)
 
 T = TypeVar("T")
 
 _RAIZ_DO_PACOTE = str(Path(__file__).resolve().parents[2]) + os.sep
 _TAREFA_SEM_NOME = re.compile(r"Task-\d+")
-_TOTAL_DA_ESPERA = re.compile(r"^some .*\btotal=(\d+)", re.MULTILINE)
-
 _ativo: VigiaDoLaco | None = None
 _linhas_do_pool: deque[dict[str, Any]] = deque(maxlen=64)
 _linhas_do_trabalho: deque[dict[str, Any]] = deque(maxlen=64)
@@ -138,16 +143,16 @@ def pasta_do_grupo() -> Path | None:
     return None
 
 
-def esperas_do_grupo(pasta: Path | None) -> dict[str, int]:
-    esperas: dict[str, int] = {}
+def conta_do_grupo(pasta: Path | None) -> dict[str, int]:
+    conta: dict[str, int] = {}
     if pasta is None:
-        return esperas
-    for nome, arquivo in ESPERAS_DO_GRUPO.items():
+        return conta
+    for campo, arquivo, padrao, divisor in CONTAS_DO_GRUPO:
         with contextlib.suppress(OSError, ValueError):
-            achado = _TOTAL_DA_ESPERA.search((pasta / arquivo).read_text(encoding="ascii"))
+            achado = re.search(padrao, (pasta / arquivo).read_text(encoding="ascii"), re.MULTILINE)
             if achado is not None:
-                esperas[nome] = int(achado[1])
-    return esperas
+                conta[campo] = int(achado[1]) // divisor
+    return conta
 
 
 POOL_DA_ENTRADA = "entrada"
@@ -239,7 +244,7 @@ class VigiaDoLaco:
         avisar: Callable[..., None] = _no_diario,
         saida: TextIO | None = None,
         relogio: Callable[[], float] = time.monotonic,
-        esperas: Callable[[], dict[str, int]] | None = None,
+        conta: Callable[[], dict[str, int]] | None = None,
     ) -> None:
         self.limite_s = float(limite_s)
         self.passo_s = float(passo_s)
@@ -266,9 +271,10 @@ class VigiaDoLaco:
         self._retrato_em = 0.0
         self._ultimo_tique = self._batida
         self._watchdog_em = float("-inf")
-        self._ler_as_esperas = esperas
-        self._esperas: dict[str, int] = {}
-        self._esperas_em = float("-inf")
+        self._ler_a_conta = conta
+        self._conta: dict[str, int] = {}
+        self._conta_em = float("-inf")
+        self._dita = (float("inf"), float("-inf"))
 
 
     def _abrir_as_pilhas(self) -> None:
@@ -315,25 +321,38 @@ class VigiaDoLaco:
                 self._dizer_a_parada(idade)
             return
         if self._parado_desde is not None:
-            parado = self._batida - self._parado_desde
-            self._parado_desde = None
-            self._avisar("laco_voltou", parado_s=round(parado, 1), **self._esperas_da_parada())
+            desde, self._parado_desde = self._parado_desde, None
+            self._dizer_a_volta(desde, self._batida)
 
 
-    def _esperas_da_parada(self) -> dict[str, int]:
-        if self._ler_as_esperas is None:
+    def _dizer_a_volta(self, desde: float, ate: float) -> None:
+        self._dita = (desde, ate)
+        self._avisar("laco_voltou", parado_s=round(ate - desde, 1), **self._conta_da_parada())
+
+
+    def _volta_ja_dita(self, comeco: float, fim: float) -> bool:
+        if self._parado_desde is not None and comeco >= self._parado_desde:
+            return True
+        return self._dita[0] <= comeco and fim <= self._dita[1]
+
+
+    def _conta_da_parada(self) -> dict[str, int]:
+        if self._ler_a_conta is None:
             return {}
-        return {f"espera_de_{nome}_ms": max(total - self._esperas[nome], 0) // 1000
-                for nome, total in self._ler_as_esperas().items() if nome in self._esperas}
+        antes, self._conta = self._conta, self._ler_a_conta()
+        return {campo: max(total - antes[campo], 0)
+                for campo, total in self._conta.items() if campo in antes}
 
 
-    def renovar_as_esperas(self, agora: float) -> None:
-        if self._ler_as_esperas is None or agora - self._esperas_em < RETRATO_S:
+    def renovar_a_conta(self, agora: float) -> None:
+        if self._ler_a_conta is None or agora - self._conta_em < RETRATO_S:
+            return
+        if self._parado_desde is not None or self._voltas:
             return
         if agora - self._batida > self.volta_s:
             return
-        self._esperas_em = agora
-        self._esperas = self._ler_as_esperas()
+        self._conta_em = agora
+        self._conta = self._ler_a_conta()
 
 
     def _dizer_a_parada(self, idade: float) -> None:
@@ -370,6 +389,8 @@ class VigiaDoLaco:
                 chave = DEMAIS_NOMES
             self._por_tarefa[chave] = max(self._por_tarefa.get(chave, 0.0), intervalo)
             self._avisar("laco_lento", ms=round(intervalo * 1000), tarefa=tarefa, onde=onde)
+            if intervalo > self.limite_s and not self._volta_ja_dita(comeco, fim):
+                self._dizer_a_volta(comeco, fim)
 
 
     def _dizer_o_pool(self) -> None:
@@ -435,7 +456,7 @@ class VigiaDoLaco:
                 self._dizer_o_pool()
                 agora = self._relogio()
                 self._escrever_os_numeros(agora)
-                self.renovar_as_esperas(agora)
+                self.renovar_a_conta(agora)
             except Exception:
                 logger.warning("vigia_do_laco_levantou", exc_info=True)
 
@@ -450,8 +471,8 @@ class VigiaDoLaco:
         self._laco = asyncio.get_running_loop()
         self._fio_do_laco = threading.get_ident()
         self._abrir_as_pilhas()
-        if self._ler_as_esperas is None:
-            self._ler_as_esperas = functools.partial(esperas_do_grupo, pasta_do_grupo())
+        if self._ler_a_conta is None:
+            self._ler_a_conta = functools.partial(conta_do_grupo, pasta_do_grupo())
         with contextlib.suppress(OSError):
             self._numeros = runtime_dir(ensure=True) / ARQUIVO_DOS_NUMEROS
         self._batida = self._relogio()
@@ -508,7 +529,7 @@ __all__ = [
     "PoolQueDizQuem",
     "VigiaDoLaco",
     "caminho_das_pilhas",
-    "esperas_do_grupo",
+    "conta_do_grupo",
     "nome_do_chamavel",
     "pasta_do_grupo",
     "pilha_do_fio",
