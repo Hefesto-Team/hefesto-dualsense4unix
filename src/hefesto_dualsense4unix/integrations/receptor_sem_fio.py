@@ -23,6 +23,7 @@ TECLADO_DE_ARRANQUE = "030101"
 MOUSE_DE_ARRANQUE = "030102"
 VELOCIDADE_MAXIMA_MBPS = 12.0
 _NOME_DE_RECEPTOR = re.compile(r"2[.,]4\s*g|wireless|receiver", re.IGNORECASE)
+_NOME_DE_QUEM_ESTA_NO_CABO = re.compile(r"\b(?:dual|tri|triple|multi)[\s-]?mode\b", re.IGNORECASE)
 
 PRESA_APOS_S = 1.0
 JANELA_S = 3600
@@ -57,7 +58,10 @@ def e_receptor(
         return False
     if not 0 < velocidade_mbps <= VELOCIDADE_MAXIMA_MBPS:
         return False
-    return any(_NOME_DE_RECEPTOR.search(t or "") for t in textos)
+    nomes = [t or "" for t in textos]
+    if any(_NOME_DE_QUEM_ESTA_NO_CABO.search(t) for t in nomes):
+        return False
+    return any(_NOME_DE_RECEPTOR.search(t) for t in nomes)
 
 
 @dataclass(frozen=True)
