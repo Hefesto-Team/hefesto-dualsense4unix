@@ -1131,6 +1131,9 @@ def irmaos_a_vista(retrato: RetratoDosHubs) -> tuple[dict[str, int], list[str]]:
         if filhos is None:
             sairam.append(hub)
             continue
+        for coberto in [p for p, visto in retrato.items() if isinstance(visto, int)
+                        and os.path.dirname(p) == hub and p not in filhos]:
+            del retrato[coberto]
         for filho, inode in filhos.items():
             visto = retrato.get(filho)
             aceito = (_ids_do_usb(filho) in (visto, ("", "")) if isinstance(visto, tuple)
