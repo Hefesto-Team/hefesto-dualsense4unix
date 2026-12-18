@@ -440,7 +440,7 @@
 "tests/unit/test_o_testar_toca_a_forma_escolhida_e_o_fim_do_padrao_poupa_o_par.py","haptica-e-vibracao",188,10,"haptica-e-vibracao",6,"pads-virtuais",3,"imports"
 "tests/unit/test_o_teste_anterior_nao_deixa_pad_na_mesa_do_seguinte.py","pads-virtuais",73,2,"pads-virtuais",8,"entrada-do-controle",3,"imports"
 "tests/unit/test_o_teto_da_extensao_e_de_cada_aparelho.py","extensoes",335,10,"extensoes",7,"aba07-lancadores",4,"imports"
-"tests/unit/test_o_teto_do_radio_so_conta_os_controles.py","radio",244,9,"radio",5,"som-saida",2,"imports"
+"tests/unit/test_o_teto_do_radio_so_conta_os_controles.py","radio",316,13,"radio",5,"som-saida",2,"imports"
 "tests/unit/test_o_tique_so_repinta_a_luz_que_o_kernel_perdeu.py","gatilho-e-luz",316,11,"gatilho-e-luz",3,"entrada-do-controle",2,"imports"
 "tests/unit/test_o_tremor_que_o_jogo_ignora_a_janela_tambem_ignora.py","entrada-do-controle",182,9,"entrada-do-controle",3,"haptica-e-vibracao",2,"imports"
 "tests/unit/test_o_vdf_com_byte_fora_de_utf8_passa_igual_nos_dois_caminhos.py","steam",55,3,"steam",2,"",0,"imports"
