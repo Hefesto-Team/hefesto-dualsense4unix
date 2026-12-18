@@ -445,6 +445,7 @@ MENOR_DEGRAU_DA_HAPTICA = 0x33
 MENOR_DEGRAU_DO_SOM = 0x35
 PICO_INAUDIVEL = 33
 QUADROS_DA_CAUDA_DO_SOM = 24
+QUADROS_GUARDADOS_PELO_CONTROLE = 17
 PICO_QUE_NAO_SE_SENTE = 1
 BLOCOS_DA_CAUDA_DA_HAPTICA = 8
 
@@ -1263,6 +1264,7 @@ class ContagemDaBomba:
     hapticos_no_fio: int = 0
     reports_calados: int = 0
     quadros_com_frente: int = 0
+    quadros_repostos: int = 0
 
     @property
     def reports_por_segundo(self) -> float:
@@ -1355,6 +1357,9 @@ class BombaDeSomPeloRadio:
         self._separador = SeparadorDaFrente()
         self.so_com_sinal = bool(so_com_sinal)
         self._cauda_do_som = 0
+        self._som_calado = 0
+        self._som_ja_foi = False
+        self._a_repor: deque[bytes] = deque()
         self._cauda_da_haptica = 0
         self._haptica_com_sinal = False
         self._calado_desde: float | None = None
@@ -1429,6 +1434,8 @@ class BombaDeSomPeloRadio:
         return quadro if quadro is None else bytes(quadro)
 
     def um_report(self) -> bytes | None:
+        if self._a_repor:
+            return self._a_repor.popleft()
         haptico: bytes | None = None
         while True:
             self._aplicar_as_trocas_da_haptica()
@@ -1451,6 +1458,8 @@ class BombaDeSomPeloRadio:
         pcm = self._com_a_frente(pcm)
         som_vai = self._o_som_vai(pcm)
         bloco = self._o_bloco_da_haptica(haptico)
+        if not som_vai and self._som_ja_foi:
+            self._som_calado = min(self._som_calado, QUADROS_GUARDADOS_PELO_CONTROLE) + 1
         if not som_vai and bloco is None:
             self.contagem.reports_calados += 1
             if self._cedendo and self._calado_desde is None:
@@ -1458,6 +1467,7 @@ class BombaDeSomPeloRadio:
             return b""
         quadro: bytes | None = None
         if som_vai:
+            self._repor_o_silencio()
             quadro = self._codificar(pcm)
             if quadro is None:
                 self.contagem.quadros_recusados += 1
@@ -1473,7 +1483,28 @@ class BombaDeSomPeloRadio:
             tag_som=self.tag_audio,
         )
         self.contagem.reports_montados += 1
+        if self._a_repor:
+            self._a_repor.append(report)
+            return self._a_repor.popleft()
         return report
+
+    def _repor_o_silencio(self) -> None:
+        calados, self._som_calado = self._som_calado, 0
+        ja_foi, self._som_ja_foi = self._som_ja_foi, True
+        if not ja_foi or not 0 < calados <= QUADROS_GUARDADOS_PELO_CONTROLE:
+            return
+        self._escritor_do_relatorio.com_microfone = self.quer_o_microfone()
+        silencio = bytes(self.bytes_de_pcm_por_report)
+        for _ in range(calados):
+            quadro = self._codificar(silencio)
+            if quadro is None:
+                return
+            self._a_repor.append(
+                self._escritor_do_relatorio.relatorio_do_quadro(
+                    quadro_de_som=quadro, common=self.common, tag_som=self.tag_audio
+                )
+            )
+            self.contagem.quadros_repostos += 1
 
     def _o_estado_do_quadro(self, bloco: bytes | None) -> bytes | None:
         if bloco is not None:
@@ -2696,6 +2727,7 @@ class PonteDeSomPorRadio:
                 quadros_de_som=contagem.quadros_opus,
                 hapticos_no_fio=contagem.hapticos_no_fio,
                 calados=contagem.reports_calados,
+                repostos=contagem.quadros_repostos,
                 cedidos=(
                     contagem.quadros_cedidos_por_fila_cheia
                     + contagem.quadros_cedidos_ao_governador
