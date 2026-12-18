@@ -537,6 +537,13 @@ def test_o_doctor_nao_diz_ok_com_o_tique_velho() -> None:
     assert parado is not None and parado[0] != "[ OK ]" and "60" in parado[1], parado
 
 
+def _fora_do_assentado(objetos: list[Any]) -> int:
+    import gc
+
+    soltos = {id(objeto) for objeto in gc.get_objects()}
+    return sum(id(objeto) in soltos for objeto in objetos)
+
+
 def test_o_servico_pronto_assenta_a_memoria_e_a_coleta_cheia_nao_a_revisita(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -551,13 +558,12 @@ def test_o_servico_pronto_assenta_a_memoria_e_a_coleta_cheia_nao_a_revisita(
         assert gc.get_freeze_count() > 0
         lc._dizer_pronto()
         assert gc.callbacks.count(lc._assentar_depois_da_coleta_cheia) == 1
-        assentados = gc.get_freeze_count()
 
         nascidos_depois = [[indice] for indice in range(5000)]
         gc.collect(1)
-        assert gc.get_freeze_count() == assentados
+        assert _fora_do_assentado(nascidos_depois) == len(nascidos_depois)
         gc.collect(2)
-        assert gc.get_freeze_count() >= assentados + len(nascidos_depois)
+        assert _fora_do_assentado(nascidos_depois) == 0
     finally:
         while lc._assentar_depois_da_coleta_cheia in gc.callbacks:
             gc.callbacks.remove(lc._assentar_depois_da_coleta_cheia)
