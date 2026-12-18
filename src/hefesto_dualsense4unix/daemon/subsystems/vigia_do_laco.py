@@ -38,11 +38,16 @@ ARQUIVO_DAS_PILHAS = "vigia-do-laco.pilhas"
 ARQUIVO_DOS_NUMEROS = "vigia-do-laco.json"
 SEM_AMOSTRA = "sem_amostra"
 DEMAIS_NOMES = "outras"
+RAIZ_DOS_GRUPOS = "/sys/fs/cgroup"
+GRUPO_DO_PROCESSO = "/proc/self/cgroup"
+ESPERAS_DO_GRUPO = {"memoria": "memory.pressure", "disco": "io.pressure",
+                    "processador": "cpu.pressure"}
 
 T = TypeVar("T")
 
 _RAIZ_DO_PACOTE = str(Path(__file__).resolve().parents[2]) + os.sep
 _TAREFA_SEM_NOME = re.compile(r"Task-\d+")
+_TOTAL_DA_ESPERA = re.compile(r"^some .*\btotal=(\d+)", re.MULTILINE)
 
 _ativo: VigiaDoLaco | None = None
 _linhas_do_pool: deque[dict[str, Any]] = deque(maxlen=64)
@@ -123,6 +128,26 @@ def caminho_das_pilhas(*, ensure: bool = False) -> Path:
     if ensure:
         pasta.mkdir(mode=0o700, exist_ok=True)
     return pasta / ARQUIVO_DAS_PILHAS
+
+
+def pasta_do_grupo() -> Path | None:
+    with contextlib.suppress(OSError):
+        for linha in Path(GRUPO_DO_PROCESSO).read_text(encoding="utf-8").splitlines():
+            if linha.startswith("0::"):
+                return Path(RAIZ_DOS_GRUPOS) / linha[3:].strip().lstrip("/")
+    return None
+
+
+def esperas_do_grupo(pasta: Path | None) -> dict[str, int]:
+    esperas: dict[str, int] = {}
+    if pasta is None:
+        return esperas
+    for nome, arquivo in ESPERAS_DO_GRUPO.items():
+        with contextlib.suppress(OSError, ValueError):
+            achado = _TOTAL_DA_ESPERA.search((pasta / arquivo).read_text(encoding="ascii"))
+            if achado is not None:
+                esperas[nome] = int(achado[1])
+    return esperas
 
 
 POOL_DA_ENTRADA = "entrada"
@@ -214,6 +239,7 @@ class VigiaDoLaco:
         avisar: Callable[..., None] = _no_diario,
         saida: TextIO | None = None,
         relogio: Callable[[], float] = time.monotonic,
+        esperas: Callable[[], dict[str, int]] | None = None,
     ) -> None:
         self.limite_s = float(limite_s)
         self.passo_s = float(passo_s)
@@ -240,6 +266,9 @@ class VigiaDoLaco:
         self._retrato_em = 0.0
         self._ultimo_tique = self._batida
         self._watchdog_em = float("-inf")
+        self._ler_as_esperas = esperas
+        self._esperas: dict[str, int] = {}
+        self._esperas_em = float("-inf")
 
 
     def _abrir_as_pilhas(self) -> None:
@@ -288,7 +317,23 @@ class VigiaDoLaco:
         if self._parado_desde is not None:
             parado = self._batida - self._parado_desde
             self._parado_desde = None
-            self._avisar("laco_voltou", parado_s=round(parado, 1))
+            self._avisar("laco_voltou", parado_s=round(parado, 1), **self._esperas_da_parada())
+
+
+    def _esperas_da_parada(self) -> dict[str, int]:
+        if self._ler_as_esperas is None:
+            return {}
+        return {f"espera_de_{nome}_ms": max(total - self._esperas[nome], 0) // 1000
+                for nome, total in self._ler_as_esperas().items() if nome in self._esperas}
+
+
+    def renovar_as_esperas(self, agora: float) -> None:
+        if self._ler_as_esperas is None or agora - self._esperas_em < RETRATO_S:
+            return
+        if agora - self._batida > self.volta_s:
+            return
+        self._esperas_em = agora
+        self._esperas = self._ler_as_esperas()
 
 
     def _dizer_a_parada(self, idade: float) -> None:
@@ -390,6 +435,7 @@ class VigiaDoLaco:
                 self._dizer_o_pool()
                 agora = self._relogio()
                 self._escrever_os_numeros(agora)
+                self.renovar_as_esperas(agora)
             except Exception:
                 logger.warning("vigia_do_laco_levantou", exc_info=True)
 
@@ -404,6 +450,8 @@ class VigiaDoLaco:
         self._laco = asyncio.get_running_loop()
         self._fio_do_laco = threading.get_ident()
         self._abrir_as_pilhas()
+        if self._ler_as_esperas is None:
+            self._ler_as_esperas = functools.partial(esperas_do_grupo, pasta_do_grupo())
         with contextlib.suppress(OSError):
             self._numeros = runtime_dir(ensure=True) / ARQUIVO_DOS_NUMEROS
         self._batida = self._relogio()
@@ -460,7 +508,9 @@ __all__ = [
     "PoolQueDizQuem",
     "VigiaDoLaco",
     "caminho_das_pilhas",
+    "esperas_do_grupo",
     "nome_do_chamavel",
+    "pasta_do_grupo",
     "pilha_do_fio",
     "quem_prende",
     "rodar_no_fundo",
