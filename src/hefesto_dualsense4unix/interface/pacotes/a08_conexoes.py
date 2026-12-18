@@ -6084,19 +6084,13 @@ def html_das_entradas_mapeadas(portas: Any) -> str:
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations.entrada_a_entrada import rotulo_do_numero
 
-    linhas = []
+    casas = []
     for porta in mapeadas:
         numero = str(porta["numero"])
-        entrada = rotulo_do_numero(numero) or ""
-        face = str(porta.get("lugar_no_gabinete") or "")
-        nome = str(porta.get("nome") or "")
-        if nome:
-            titulo, onde = nome, " · ".join(x for x in (entrada, face) if x)
-        else:
-            titulo, onde = entrada, face
-        linhas.append(f"<li><b>{html.escape(titulo)}</b>"
-                      f"<span>{html.escape(onde)}</span></li>")
-    return "".join(linhas)
+        dica = " · ".join(x for x in (str(porta.get("nome") or ""), rotulo_do_numero(numero) or "",
+                                      str(porta.get("lugar_no_gabinete") or "")) if x)
+        casas.append(f'<li data-dica="{html.escape(dica, quote=True)}">{html.escape(numero)}</li>')
+    return "".join(casas)
 
 
 def conta_das_mapeadas(portas: Any) -> str:
