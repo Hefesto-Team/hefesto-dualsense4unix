@@ -7,13 +7,16 @@ import pytest
 import structlog
 
 from hefesto_dualsense4unix.integrations import alto_falante_bt as afb
+from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
+from hefesto_dualsense4unix.integrations import haptica_bt
+from hefesto_dualsense4unix.integrations import haptica_do_cabo as hc
 from hefesto_dualsense4unix.integrations.audio_ks_dualsense import MARCA_DO_LACO_DO_CABO
 from hefesto_dualsense4unix.integrations.haptica_do_cabo import (
     HapticaDoCabo,
     RotaDoCabo,
     chave_do_aparelho,
 )
-from hefesto_dualsense4unix.profiles.schema import HAPTICA_FATOR_MAX
+from hefesto_dualsense4unix.profiles.schema import HAPTICA_PCT_MAX, fator_da_haptica
 from tests.unit import pactl_json_de_mentira as pj
 
 _DONO = "aa:bb:cc:00:00:0b"
@@ -23,12 +26,8 @@ _NORMA = 65536
 _CANAIS = ("front-left", "front-right", "rear-left", "rear-right")
 
 
-def _bruto_do_volume(volume: float) -> int:
-    return 0 if volume <= 0 else round(volume ** (1 / 3) * _NORMA)
-
-
 def _bruto(fator: float) -> int:
-    return _bruto_do_volume(fator / HAPTICA_FATOR_MAX)
+    return 0 if fator <= 0 else round(fator ** (1 / 3) * _NORMA)
 
 
 def _nome_da_midia() -> str:
@@ -72,7 +71,7 @@ class _Servidor:
             if indice not in self.fluxos or not pj.o_pactl_aceita_os_volumes(argv[3:]):
                 return None
             if self.aplica:
-                volume = [_bruto_do_volume(float(v)) for v in argv[3:]]
+                volume = [_bruto(float(v)) for v in argv[3:]]
                 self.fluxos[indice]["volume"] = volume
                 self.guardado[self.fluxos[indice]["nome"]] = volume
             return ""
@@ -107,9 +106,9 @@ def _linhas(
     return [r for r in diario if r["event"] == evento and r["log_level"] == "info"]
 
 
-def test_o_fator_dois_sao_os_cem_por_cento() -> None:
-    assert _bruto(2.0) == _NORMA
-    assert round(_bruto(1.5) * 100 / _NORMA) == 91
+def test_os_126_por_cento_sao_o_fator_dois() -> None:
+    assert _bruto(2.0) == 82570
+    assert round(_bruto(2.0) * 100 / _NORMA) == 126
 
 
 def test_o_laco_que_nasce_depois_recebe_o_ganho_na_passada_seguinte(servidor: _Servidor) -> None:
@@ -122,7 +121,7 @@ def test_o_laco_que_nasce_depois_recebe_o_ganho_na_passada_seguinte(servidor: _S
         assert servidor.motores(indice) == [0, 0], "o fluxo nasce com o volume guardado"
         for _ in range(3):
             cabo.casar({_MARCA: _ROTA}, {_MARCA: 2.0})
-    assert servidor.motores(indice) == [_NORMA, _NORMA]
+    assert servidor.motores(indice) == [82570, 82570]
     assert cabo.leva_os_motores(_MARCA)
     assert len(servidor.escritas) == 1, f"escreveu {len(servidor.escritas)} vezes"
     assert len(_linhas(diario, "haptica_do_cabo_portao")) == 1
@@ -135,10 +134,10 @@ def test_o_stream_restore_que_chega_depois_nao_decide_o_ganho(servidor: _Servido
     cabo = HapticaDoCabo(_Lacos())
     cabo.casar({_MARCA: _ROTA}, {_MARCA: 2.0})
     cabo.casar({_MARCA: _ROTA}, {_MARCA: 2.0})
-    assert servidor.motores(indice) == [_NORMA, _NORMA]
+    assert servidor.motores(indice) == [82570, 82570]
     servidor.restaura(indice, [_NORMA, _NORMA, 0, 0])
     cabo.casar({_MARCA: _ROTA}, {_MARCA: 2.0})
-    assert servidor.motores(indice) == [_NORMA, _NORMA], "a restauração velha ficou no fluxo"
+    assert servidor.motores(indice) == [82570, 82570], "a restauração velha ficou no fluxo"
 
 
 def test_o_pactl_que_responde_sem_aplicar_nao_confirma(servidor: _Servidor) -> None:
@@ -213,3 +212,43 @@ def test_quatro_no_cabo_cada_um_no_seu_ganho(servidor: _Servidor) -> None:
     cabo.casar(rotas, ganhos)
     assert servidor.motores(indice["APARELHOVWXYZG"]) == [_bruto(0.5)] * 2
     assert [e[2] for e in servidor.escritas[escritas:]] == [str(indice["APARELHOVWXYZG"])]
+
+
+_PCTS = (25, 50, 75, HAPTICA_PCT_MAX)
+_AMOSTRA = 12000
+
+
+def _via_do_cabo(fator: float) -> float:
+    return float((hc.bruto_do_fator(float(hc.volume_dos_motores(fator))) / hc.VOLUME_NORMAL) ** 3)
+
+
+def _via_do_radio(fator: float) -> float:
+    saiu = haptica_bt.ConversorDeHaptica(ganho=fator)._para_int8(_AMOSTRA)
+    saiu = saiu - 256 if saiu > haptica_bt._PICO_INT8 else saiu
+    return (saiu / haptica_bt._PICO_INT8) / (_AMOSTRA / haptica_bt._PICO_INT16)
+
+
+def _teto_dos_atuadores(fator: float) -> float:
+    tocador = eh.TocadorDoRumble("prova", argv_de=lambda *_a: [], ganho_da_via=lambda _dono: fator)
+    return float(tocador.tetos_da_mistura()[2])
+
+
+@pytest.mark.parametrize("pct", _PCTS)
+def test_a_via_aplica_o_mesmo_ganho_no_cabo_e_no_radio(pct: int) -> None:
+    fator = fator_da_haptica(pct)
+    assert _via_do_cabo(fator) == pytest.approx(fator, rel=0.01)
+    assert _via_do_radio(fator) == pytest.approx(_via_do_cabo(fator), rel=0.03)
+
+
+@pytest.mark.parametrize("pct", _PCTS)
+def test_a_mistura_chega_ao_mesmo_nivel_nos_dois_e_nao_passa_do_fundo_de_escala(pct: int) -> None:
+    fator = fator_da_haptica(pct)
+    teto = _teto_dos_atuadores(fator)
+    no_cabo, no_radio = teto * _via_do_cabo(fator), teto * _via_do_radio(fator)
+    assert no_cabo == pytest.approx(no_radio, rel=0.03)
+    assert no_cabo == pytest.approx(eh.TETO_DA_MISTURA * min(fator, 1.0), rel=0.01)
+
+
+def test_fora_da_faixa_o_no_do_cabo_fica_calado() -> None:
+    assert hc.volume_dos_motores(-3) == "0.0000"
+    assert hc.bruto_do_fator(0) == 0
