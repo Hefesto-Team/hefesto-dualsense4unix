@@ -689,6 +689,10 @@ BOOTSTRAP = r"""
     window.webkit.messageHandlers.hefesto.postMessage(JSON.stringify(o));
   }
   dizer_a_vista();
+  if(!window.__hef.avisou){
+    window.__hef.avisou = true;
+    window.dispatchEvent(new Event('hef-ouvindo'));
+  }
   return 'ok';
 })();
 """
