@@ -157,6 +157,19 @@ def test_invalidate_cache_forca_a_proxima_escrita(
     assert calls["n"] == 2
 
 
+def test_o_no_diz_a_ultima_cor_que_escreveu_e_o_estado_a_le(fake_leds: Path) -> None:
+    from hefesto_dualsense4unix.daemon.ipc_handlers import _a_escrita_do_no
+
+    node = sysfs_leds.discover()["aabbcc000001"]
+    assert _a_escrita_do_no(node) is None
+    node.set_rgb(10, 20, 30)
+    assert _a_escrita_do_no(node) == (10, 20, 30)
+    node.set_rgb(0, 0, 153)
+    assert _a_escrita_do_no(node) == (0, 0, 153)
+    node.invalidate_cache()
+    assert _a_escrita_do_no(node) is None
+
+
 def test_set_rgb_falho_nao_cacheia_e_retenta(
     fake_leds: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
