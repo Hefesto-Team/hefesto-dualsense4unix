@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import os
 import re
@@ -315,6 +316,22 @@ class MonitorDosReceptores:
                 os.close(fd)
 
 
+def parar_fora_do_laco(monitor: Any) -> Any:
+    try:
+        laco = asyncio.get_running_loop()
+    except RuntimeError:
+        monitor.parar()
+        return None
+    parada = laco.create_task(asyncio.to_thread(monitor.parar))
+    parada.add_done_callback(_a_parada_acabou)
+    return parada
+
+
+def _a_parada_acabou(parada: Any) -> None:
+    if not parada.cancelled() and parada.exception() is not None:
+        logger.warning("receptores_parada_falhou", err=str(parada.exception()))
+
+
 PRESAS_QUE_SOFREM = 3
 BURACOS_QUE_SOFREM = 20
 
@@ -564,5 +581,6 @@ __all__ = [
     "e_receptor",
     "eventos_do_fluxo",
     "frase_do_fim",
+    "parar_fora_do_laco",
     "selo_da_saude",
 ]

@@ -4645,7 +4645,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             monitor = receptor_sem_fio.MonitorDosReceptores(varrer)
             self._monitor_de_receptores = monitor
             monitor.iniciar()
-        elif self._parada_dos_receptores is not None:
+        elif self._parada_dos_receptores is not None and not self._parada_dos_receptores.done():
             return {}
         elif self._receptores_parados:
             monitor.iniciar()
@@ -4679,21 +4679,10 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         if falta > 0:
             self._prazo_dos_receptores = self._agendar_o_prazo_dos_receptores(falta)
             return
-        self._receptores_parados = True
-        try:
-            laco = asyncio.get_running_loop()
-        except RuntimeError:
-            monitor.parar()
-            return
-        parada = laco.create_task(asyncio.to_thread(monitor.parar))
-        self._parada_dos_receptores = parada
-        parada.add_done_callback(self._a_parada_dos_receptores_acabou)
+        from hefesto_dualsense4unix.integrations.receptor_sem_fio import parar_fora_do_laco
 
-    def _a_parada_dos_receptores_acabou(self, parada: Any) -> None:
-        if self._parada_dos_receptores is parada:
-            self._parada_dos_receptores = None
-        if not parada.cancelled() and parada.exception() is not None:
-            logger.warning("receptores_parada_falhou", err=str(parada.exception()))
+        self._receptores_parados = True
+        self._parada_dos_receptores = parar_fora_do_laco(monitor)
 
     @staticmethod
     def _receptores_do_censo() -> dict[str, tuple[str, ...]]:

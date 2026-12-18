@@ -175,7 +175,7 @@ async def test_o_prazo_vencido_para_o_monitor_fora_do_laco() -> None:
     await parada
     await asyncio.sleep(0)
     assert fios and fios[0] != threading.current_thread().name, "a parada rodou no fio do laço"
-    assert h._parada_dos_receptores is None
+    assert h._parada_dos_receptores.done()
     try:
         assert h._os_receptores_publicam() == {CHAVE: {"lendo": True}}
         assert ligadas == [1] and not h._receptores_parados, (
