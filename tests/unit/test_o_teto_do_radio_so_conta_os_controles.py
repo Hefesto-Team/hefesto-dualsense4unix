@@ -61,10 +61,15 @@ def _governador(
     return governador, relogio
 
 
-def _tres_pontes_escrevendo(entrada_por_s: float) -> tuple[gov.GovernadorDoRadio, list[gov.Vaga]]:
+def _tres_pontes_escrevendo(
+    entrada_por_s: float, livre_por_s: float | None = None
+) -> tuple[gov.GovernadorDoRadio, list[gov.Vaga]]:
     tres = CONTROLES[:3]
-    medidor = _Medidor({ADAPTADOR_A: [*tres, TECLADO]}, entrada_por_s=entrada_por_s)
+    medidor = _Medidor(
+        {ADAPTADOR_A: [*tres, TECLADO]},
+        entrada_por_s=entrada_por_s if livre_por_s is None else livre_por_s)
     governador, relogio = _governador(medidor, tres)
+    medidor.entrada_por_s = entrada_por_s
     vagas = []
     for uniq in tres:
         vaga = governador.pedir_vaga(uniq, "som")
@@ -90,13 +95,23 @@ def test_1_o_teclado_parado_nao_baixa_o_teto() -> None:
 
 
 def test_2_a_entrada_que_cai_de_verdade_ainda_corrige() -> None:
-    governador, vagas = _tres_pontes_escrevendo(300.0)
+    governador, vagas = _tres_pontes_escrevendo(300.0, livre_por_s=375.0)
     publicado = governador.publicar()[ADAPTADOR_A]
     assert publicado["medida"]["teto_corrigido"] == 2, publicado
     assert publicado["medida"]["hz_por_controle"] == 100.0, publicado
     assert publicado["n_max"] == 2
     assert [v.alem_do_limite for v in vagas] == [False, False, True]
     assert not [v.uniq for v in vagas if v.derrubar], "o teto medido derrubou ponte"
+
+
+def test_2b_a_entrada_que_ja_era_baixa_sem_ponte_nao_marca_vaga_alem_do_limite() -> None:
+    governador, vagas = _tres_pontes_escrevendo(300.0)
+    publicado = governador.publicar()[ADAPTADOR_A]
+    assert publicado["medida"]["hz_por_controle"] == 100.0, publicado
+    assert publicado["medida"]["teto_corrigido"] is None, publicado
+    assert publicado["n_max"] == rm.PONTES_POR_ADAPTADOR_MEDIDO
+    assert not [v.uniq for v in vagas if v.alem_do_limite], (
+        "a ponte pagou por uma entrada que já era baixa sem ela")
 
 
 def test_3_a_previsao_conta_so_os_controles() -> None:
@@ -242,3 +257,60 @@ def test_8_a_lista_se_le_uma_vez_por_amostra_e_a_falha_guarda_a_anterior() -> No
     assert len(lidas) == 2, lidas
     with governador._trava:
         assert governador._controles_do_adaptador(ADAPTADOR_A) == [gov._chave(c) for c in tres]
+
+
+BOA = 2.0 * rm.HZ_MINIMO_DE_ENTRADA_COM_PONTE
+BAIXA = 0.8 * rm.HZ_MINIMO_DE_ENTRADA_COM_PONTE
+PARA_CORRIGIR = rm.JANELAS_ABAIXO_DO_PISO_PARA_CORRIGIR
+
+
+class _Teto:
+
+    def __init__(self, controles: int) -> None:
+        self.teto = rm.TetoMedido()
+        self.controles = controles
+        self.agora = 1000.0
+
+    def ver(self, hz_por_controle: float, pontes: int, janelas: int = PARA_CORRIGIR) -> int | None:
+        for _ in range(janelas):
+            self.agora += gov.PERIODO_S
+            self.teto.ver(
+                formacao=CONTROLES[:self.controles], controles=self.controles,
+                pontes_de_pe=pontes, pontes_escrevendo=pontes,
+                entrada_por_s=hz_por_controle * self.controles, agora=self.agora)
+        return self.teto.medida(self.agora).teto_corrigido
+
+
+@pytest.mark.parametrize("controles", [1, 2, 3, 4])
+def test_9_a_entrada_baixa_com_e_sem_ponte_nao_baixa_o_teto(controles: int) -> None:
+    teto = _Teto(controles)
+    assert teto.ver(BAIXA, 0) is None
+    assert teto.ver(BAIXA, controles, janelas=JANELAS) is None, (
+        "o teto desceu por uma entrada que já era baixa sem ponte nenhuma")
+
+
+@pytest.mark.parametrize("controles", [1, 2, 3, 4])
+def test_10_a_ponte_que_tira_a_entrada_baixa_o_teto_e_a_entrada_que_volta_o_mantem(
+    controles: int,
+) -> None:
+    teto = _Teto(controles)
+    assert teto.ver(BOA, 0) is None
+    assert teto.ver(BAIXA, controles) == controles - 1
+    assert teto.ver(BOA, 0, janelas=JANELAS) == controles - 1, (
+        "a entrada voltou ao tirar as pontes e a correção caiu mesmo assim")
+
+
+@pytest.mark.parametrize("controles", [1, 2, 3, 4])
+def test_11_a_correcao_que_a_entrada_sem_ponte_desmente_cai_e_nao_volta(controles: int) -> None:
+    teto = _Teto(controles)
+    assert teto.ver(BOA, 0) is None
+    assert teto.ver(BAIXA, controles) == controles - 1
+    assert teto.ver(BAIXA, 0, janelas=PARA_CORRIGIR - 1) == controles - 1
+    assert teto.ver(BAIXA, 0, janelas=1) is None, (
+        "sem ponte nenhuma a entrada seguiu baixa, e o teto ficou corrigido")
+    assert teto.ver(BAIXA, controles, janelas=JANELAS) is None, (
+        "as pontes voltaram e o teto desceu de novo pela mesma entrada baixa")
+    assert teto.ver(BOA, controles) is None
+    assert teto.ver(BAIXA, controles) == controles - 1, (
+        "a entrada ficou boa com as pontes de pé e a queda seguinte não corrigiu")
+

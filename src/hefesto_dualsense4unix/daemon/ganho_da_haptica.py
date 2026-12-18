@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Callable
 from typing import Any
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -26,6 +27,27 @@ class GanhoDaHaptica:
         self._politicas: dict[str, str] = {}
         self._politica_global: str | None = None
         self._daemon: Any = None
+        self._versao = 0
+        self._avisados: list[Callable[[], object]] = []
+
+    @property
+    def versao(self) -> int:
+        return self._versao
+
+    def avisar(self, quem: Callable[[], object]) -> Callable[[], None]:
+        self._avisados.append(quem)
+
+        def desfazer() -> None:
+            with contextlib.suppress(ValueError):
+                self._avisados.remove(quem)
+
+        return desfazer
+
+    def _mudou(self) -> None:
+        self._versao += 1
+        for quem in list(self._avisados):
+            with contextlib.suppress(Exception):
+                quem()
 
     def ler_do_perfil(self, controllers: Any) -> None:
         from hefesto_dualsense4unix.profiles.schema import (
@@ -44,8 +66,11 @@ class GanhoDaHaptica:
                 chave = _chave(uniq)
                 if chave is not None:
                     politicas[chave] = politica
+        mudou = mapa != self._escritos or politicas != self._politicas
         self._escritos = mapa
         self._politicas = politicas
+        if mudou:
+            self._mudou()
 
     def ler_do_daemon(self, daemon: Any, *, forcar: bool = False) -> None:
         self.ler_o_teto(daemon)
@@ -77,6 +102,7 @@ class GanhoDaHaptica:
 
     def ler_o_teto(self, daemon: Any) -> None:
         self._daemon = daemon
+        antes = (self._teto, self._politica_global, self._em_economia)
         teto: float | None = None
         with contextlib.suppress(Exception):
             from hefesto_dualsense4unix.core.rumble import (
@@ -94,6 +120,8 @@ class GanhoDaHaptica:
 
             ligados = frozenset(c for c in (_chave(u) for u in controles_em_economia()) if c)
         self._em_economia = ligados
+        if antes != (self._teto, self._politica_global, self._em_economia):
+            self._mudou()
 
     def _teto_de(self, uniq: str | None) -> float | None:
         if self._teto is not None:

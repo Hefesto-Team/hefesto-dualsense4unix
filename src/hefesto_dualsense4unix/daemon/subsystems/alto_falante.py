@@ -609,6 +609,7 @@ class AltoFalanteSubsystem:
     _a_confirmar: frozenset[str] = frozenset()
     _olhado_em: float | None = None
     _desfazer_o_aviso: Callable[[], None] | None = None
+    _desfazer_o_aviso_do_ganho: Callable[[], None] | None = None
     _placas_vistas: frozenset[str] | None = None
     _aparelho_de: Mapping[str, str] = MappingProxyType({})
     _endpoint_da_ponte: Mapping[str, str] = MappingProxyType({})
@@ -1489,10 +1490,21 @@ class AltoFalanteSubsystem:
             tocador = self._tocadores.get(marca)
             if tocador is None:
                 tocador = endpoint_de_haptica.TocadorDoRumble(
-                    marca, ao_mudar=self._acordar_a_volta
+                    marca,
+                    ao_mudar=self._acordar_a_volta,
+                    ganho_no_fluxo=functools.partial(self._ganho_no_fluxo_do_cabo, marca),
                 )
                 self._tocadores = MappingProxyType({**self._tocadores, marca: tocador})
         return tocador
+
+    def _ganho_no_fluxo_do_cabo(self, marca: str) -> float | None:
+        from hefesto_dualsense4unix.profiles.schema import HAPTICA_FATOR_MAX
+
+        cabo = self._cabo
+        if cabo is None:
+            return None
+        no_fluxo: float | None = cabo.ganho_no_fluxo(marca, HAPTICA_FATOR_MAX)
+        return no_fluxo
 
     def _parar_o_tocador(self, marca: str) -> None:
         tocador = self._tocadores.get(marca)
@@ -2037,6 +2049,9 @@ class AltoFalanteSubsystem:
                 if lia == lendo:
                     self._modo_da_ponte[uniq] = tipo
                     continue
+                if self._trocar_a_haptica_da_ponte(uniq, lia, lendo):
+                    self._modo_da_ponte[uniq] = tipo
+                    continue
                 anterior = self._pontes.pop(uniq)
                 anterior.descer()
                 if lia and lendo:
@@ -2223,6 +2238,12 @@ class AltoFalanteSubsystem:
         )
         self._acordar_a_volta()
 
+    def _ouvir_o_ganho(self) -> None:
+        if self._desfazer_o_aviso_do_ganho is None:
+            self._desfazer_o_aviso_do_ganho = GANHO.avisar(
+                functools.partial(self._acordar_a_volta, "ganho")
+            )
+
     def _ouvir_os_assinantes_da_haptica(self) -> None:
         from hefesto_dualsense4unix.core.events import EventTopic
 
@@ -2273,6 +2294,49 @@ class AltoFalanteSubsystem:
 
     def _a_ponte_leva_a_haptica(self, uniq: str) -> bool:
         return self._leva_da_ponte.get(uniq) is True
+
+    def _trocar_a_haptica_da_ponte(self, uniq: str, lia: str, lendo: str) -> bool:
+        from hefesto_dualsense4unix.integrations.alto_falante_bt import (
+            CANAIS_DA_HAPTICA,
+            fonte_do_monitor_do_no,
+            taxa_da_fonte,
+        )
+        from hefesto_dualsense4unix.integrations.envelope_da_haptica import espiar_a_haptica
+        from hefesto_dualsense4unix.integrations.filho_de_som import (
+            derrubar_leitor_de_pipe,
+        )
+
+        trocar = getattr(self._pontes.get(uniq), "trocar_a_haptica", None)
+        if not callable(trocar):
+            return False
+        fonte: Any = None
+        gravador: Any = None
+        if lendo:
+            fonte, gravador, motivo = fonte_do_monitor_do_no(
+                lendo, uniq=uniq, papel="haptica", canais=CANAIS_DA_HAPTICA
+            )
+            if fonte is None:
+                if gravador is not None:
+                    derrubar_leitor_de_pipe(gravador)
+                logger.info("haptica_sem_fonte", uniq=uniq, motivo=motivo)
+                return True
+            fonte = espiar_a_haptica(
+                self._daemon, uniq, fonte, taxa=taxa_da_fonte("haptica"),
+                ganho=functools.partial(GANHO.fator, uniq),
+                vai=functools.partial(self._a_ponte_leva_a_haptica, uniq),
+            )
+        if not trocar(fonte=fonte, gravador=gravador, no=lendo):
+            if gravador is not None:
+                derrubar_leitor_de_pipe(gravador)
+            return False
+        self._endpoint_da_ponte = MappingProxyType({**self._endpoint_da_ponte, uniq: lendo})
+        if lia and lendo:
+            logger.info("som_ponte_troca_de_endpoint", uniq=uniq, de_pe=True)
+        elif lendo:
+            logger.info("som_ponte_ganha_a_haptica", uniq=uniq, de_pe=True)
+        else:
+            logger.info("som_ponte_solta_a_haptica", uniq=uniq, de_pe=True)
+        return True
 
     @staticmethod
     def _motivo_da_ponte_ociosa(uniq: str, endpoint: Any, endpoint_aberto: bool) -> str:
@@ -2350,6 +2414,7 @@ class AltoFalanteSubsystem:
                 self.governador = None
         self._parar.clear()
         self._acordar.clear()
+        self._ouvir_o_ganho()
         self._ouvir_os_assinantes_da_haptica()
         self._ouvinte = threading.Thread(
             target=self._ouvir_o_retrato, name="hefesto-som-fluxos", daemon=True
@@ -2371,6 +2436,9 @@ class AltoFalanteSubsystem:
         desfazer, self._desfazer_o_aviso = self._desfazer_o_aviso, None
         if desfazer is not None:
             desfazer()
+        sem_o_ganho, self._desfazer_o_aviso_do_ganho = self._desfazer_o_aviso_do_ganho, None
+        if sem_o_ganho is not None:
+            sem_o_ganho()
         fechar = getattr(self._gerenciador, "fechar", None)
         if callable(fechar):
             with contextlib.suppress(Exception):

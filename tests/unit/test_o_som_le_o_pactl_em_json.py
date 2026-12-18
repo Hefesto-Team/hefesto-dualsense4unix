@@ -121,6 +121,47 @@ def test_o_fluxo_diz_para_onde_vai_e_quem_o_abriu() -> None:
     assert solto.alvo == "51" and solto.cliente == ""
 
 
+def _pelo_json_inteiro(texto: str) -> list[dict[str, Any]] | None:
+    try:
+        bruto = json.loads(texto)
+    except ValueError:
+        return None
+    return [o for o in bruto if isinstance(o, dict)] if isinstance(bruto, list) else None
+
+
+TEXTOS = (
+    json.dumps(SINKS + SOURCES + FLUXOS), json.dumps(SINKS, indent=2), "[]", " [ ] \n", "\n[{\"a\": 1}]\n",
+    '[{"a": 1}, 7, "x", null, [1], {"b": {"c": [1, 2]}}]', '[{"a": 1},]', '[{"a": 1} {"b": 2}]', '[{"a": 1}',
+    '[{"a": 1}] sobra', '[,{"a": 1}]', '{"a": 1}', '"texto"', "7", "[", "]", "nada",
+)
+
+
+@pytest.mark.parametrize("texto", TEXTOS)
+def test_a_lista_lida_em_fatias_e_a_mesma_do_json_inteiro(texto: str) -> None:
+    assert pds.lista_do_json(texto) == _pelo_json_inteiro(texto)
+
+
+def test_ler_a_lista_solta_a_trava_do_interpretador_a_cada_objeto(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    dormidas: list[float] = []
+    monkeypatch.setattr(pds.time, "sleep", dormidas.append)
+    pds.ceder_a_trava_do_interpretador()
+    assert dormidas == [0], "ceder a trava deixou de ser a espera de zero segundo, que a solta"
+    soltas: list[int] = []
+    inteiras: list[int] = []
+    de_verdade = json.loads
+    monkeypatch.setattr(pds, "ceder_a_trava_do_interpretador", lambda: soltas.append(1))
+    monkeypatch.setattr(
+        pds.json, "loads", lambda texto, **k: inteiras.append(len(texto)) or de_verdade(texto, **k))
+    grafo = [{"id": n, "info": {"props": {"node.name": f"no-{n}"}}} for n in range(300)]
+    assert pds.lista_do_json(json.dumps(grafo)) == grafo
+    assert len(soltas) == len(grafo), (
+        "o grafo de som foi lido sem soltar a trava entre os objetos: enquanto ele é lido, o relatório "
+        "do controle não anda")
+    assert inteiras == [], "a lista foi lida numa chamada só, que segura a trava do começo ao fim"
+
+
 def test_o_tipo_errado_e_erro_de_quem_chama() -> None:
     ler = _servidor({})
     with pytest.raises(ValueError):

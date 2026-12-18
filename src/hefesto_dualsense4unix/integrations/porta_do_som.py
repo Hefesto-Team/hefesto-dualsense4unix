@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 import weakref
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -176,17 +177,55 @@ def _balanco(bruto: object) -> str:
     return f"balance {bruto:.2f}"
 
 
+_DECODIFICADOR = json.JSONDecoder()
+_BRANCO_DO_JSON = re.compile(r"[ \t\n\r]*")
+
+
+def ceder_a_trava_do_interpretador() -> None:
+    time.sleep(0)
+
+
+def _depois_do_branco(texto: str, i: int) -> int:
+    achado = _BRANCO_DO_JSON.match(texto, i)
+    return i if achado is None else achado.end()
+
+
+def _lista_em_fatias(texto: str) -> list[dict[str, Any]] | None:
+    i = _depois_do_branco(texto, 0)
+    if texto[i : i + 1] != "[":
+        json.loads(texto)
+        return None
+    fora: list[dict[str, Any]] = []
+    i = _depois_do_branco(texto, i + 1)
+    if texto[i : i + 1] == "]":
+        i += 1
+    else:
+        while True:
+            objeto, i = _DECODIFICADOR.raw_decode(texto, i)
+            if isinstance(objeto, dict):
+                fora.append(objeto)
+            ceder_a_trava_do_interpretador()
+            i = _depois_do_branco(texto, i)
+            separador = texto[i : i + 1]
+            i += 1
+            if separador == "]":
+                break
+            if separador != ",":
+                raise ValueError("a lista parou no meio")
+            i = _depois_do_branco(texto, i)
+    if _depois_do_branco(texto, i) != len(texto):
+        raise ValueError("sobrou texto depois da lista")
+    return fora
+
+
 def lista_do_json(texto: str | None) -> list[dict[str, Any]] | None:
     if texto is None or not texto.strip():
         return None
     try:
-        bruto = json.loads(texto)
+        return _lista_em_fatias(texto)
     except ValueError:
         logger.debug("pactl_json_ilegivel", inicio=texto[:40])
         return None
-    if not isinstance(bruto, list):
-        return None
-    return [o for o in bruto if isinstance(o, dict)]
 
 
 def _no_do_json(o: Mapping[str, Any]) -> NoDeSom | None:

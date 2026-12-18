@@ -627,6 +627,8 @@ class TetoMedido:
         self._piso_hz = float(piso_hz)
         self._formacao: tuple[frozenset[str], int] | None = None
         self._livre: float | None = None
+        self._hz_livre: float | None = None
+        self._sem_ponte_abaixo = 0
         self._custo: float | None = None
         self._pontes_do_custo = 0
         self._hz: float | None = None
@@ -661,8 +663,13 @@ class TetoMedido:
         self._hz, self._pontes = hz, pontes_escrevendo
         if pontes_escrevendo <= 0:
             self._livre = _media_movel(self._livre, fatias)
+            self._hz_livre = _media_movel(self._hz_livre, hz)
             self._seguidas, self._de_volta, self._pontes_das_seguidas = 0, 0, 0
+            self._desmentir(hz)
             return self._corrigido != antes
+        self._sem_ponte_abaixo = 0
+        if self._hz_livre is not None and hz > self._hz_livre:
+            self._hz_livre = hz
         if self._livre is not None:
             custo = (self._livre - fatias) / pontes_escrevendo
             self._custo = (
@@ -677,6 +684,9 @@ class TetoMedido:
             self._seguidas, self._de_volta = 0, 0
             self._pontes_das_seguidas = pontes
         if hz < self._piso_hz:
+            if self._hz_livre is not None and self._hz_livre < self._piso_hz:
+                self._seguidas, self._de_volta = 0, 0
+                return
             self._seguidas += 1
             self._de_volta = 0
             if self._seguidas < self._janelas:
@@ -690,14 +700,24 @@ class TetoMedido:
             if self._de_volta >= self._janelas:
                 self._corrigido, self._de_volta = None, 0
 
+    def _desmentir(self, hz: float) -> None:
+        if self._corrigido is None or hz >= self._piso_hz:
+            self._sem_ponte_abaixo = 0
+            return
+        self._sem_ponte_abaixo += 1
+        if self._sem_ponte_abaixo < self._janelas:
+            return
+        self._corrigido, self._sem_ponte_abaixo = None, 0
+        self._hz_livre = hz
+
     def _vencer(self, agora: float) -> None:
         if self._corrigido is not None and agora - self._corrigido_em > self._validade_s:
             self._corrigido = None
             self._seguidas, self._de_volta = 0, 0
 
     def _esquecer(self) -> None:
-        self._livre = self._custo = self._hz = None
-        self._pontes = self._pontes_do_custo = 0
+        self._livre = self._hz_livre = self._custo = self._hz = None
+        self._pontes = self._pontes_do_custo = self._sem_ponte_abaixo = 0
         self._corrigido = None
         self._seguidas, self._de_volta, self._pontes_das_seguidas = 0, 0, -1
 

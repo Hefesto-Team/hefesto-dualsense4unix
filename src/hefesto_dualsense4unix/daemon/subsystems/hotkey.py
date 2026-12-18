@@ -763,6 +763,19 @@ def _o_fio_de_fundo(daemon: Any) -> Any:
     return getattr(daemon, "_run_blocking", None)
 
 
+def _fila_da_escolha(daemon: Any) -> asyncio.Lock:
+    fila = getattr(daemon, "_fila_da_escolha_do_mic", None)
+    if not isinstance(fila, asyncio.Lock):
+        fila = asyncio.Lock()
+        daemon._fila_da_escolha_do_mic = fila
+    return fila
+
+
+async def _escolher_na_vez(daemon: Any, fn: Callable[..., Any], *args: Any) -> Any:
+    async with _fila_da_escolha(daemon):
+        return await _o_fio_de_fundo(daemon)(fn, *args)
+
+
 def _ouvir_a_mesa(daemon: Any, sino: asyncio.Event) -> list[tuple[str, asyncio.Queue[Any]]]:
     from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import _acordar_com
 
@@ -1222,8 +1235,8 @@ async def _eleger_ou_devolver(
             no_ar.saiu(uniq)
     else:
         conectados = _uniqs_conectados(daemon)
-        resultado = await daemon._run_blocking(
-            eleitor.eleger_o_controle, uniq, conectados
+        resultado = await _escolher_na_vez(
+            daemon, eleitor.eleger_o_controle, uniq, conectados
         )
         aceso = bool(resultado.ok)
         if resultado.ok:
@@ -1461,7 +1474,7 @@ def _a_escolha_gravada_e_deste_controle(uniq: str, conectados: list[str]) -> str
 
 
 async def _a_escolha_gravada_e_deste(daemon: DaemonProtocol, uniq: str) -> str | None:
-    correr = getattr(daemon, "_run_blocking", None)
+    correr = _o_fio_de_fundo(daemon)
     conectados = recado_do_microfone.mesa_de_agora(daemon) or []
     try:
         if callable(correr):
@@ -1551,8 +1564,8 @@ async def _passar_o_padrao_ou_devolver(
 ) -> ResultadoDaEleicao:
     ordem = _quem_herda_o_padrao(daemon, no_ar, exceto=uniq)
     conectados = _uniqs_conectados(daemon) if ordem else []
-    resultado: ResultadoDaEleicao = await daemon._run_blocking(
-        eleitor.passar_o_padrao, ordem, conectados, uniq
+    resultado: ResultadoDaEleicao = await _escolher_na_vez(
+        daemon, eleitor.passar_o_padrao, ordem, conectados, uniq
     )
     return resultado
 
@@ -1587,7 +1600,7 @@ async def passar_o_padrao_do_no_morto(
     no_ar = _no_ar_da_sessao(daemon)
     if herdeiro_e_de_controle and herdeiro:
         mesa = recado_do_microfone.mesa_de_agora(daemon) or []
-        do_ar: bool | None = await daemon._run_blocking(
+        do_ar: bool | None = await _o_fio_de_fundo(daemon)(
             _o_herdeiro_e_de_quem_esta_no_ar, herdeiro, no_ar.todos(), list(mesa)
         )
         if do_ar is not False:
@@ -1599,8 +1612,8 @@ async def passar_o_padrao_do_no_morto(
             return None
     ordem = _quem_herda_o_padrao(daemon, no_ar, exceto=None)
     conectados = _uniqs_conectados(daemon) if ordem else []
-    resultado: ResultadoDaEleicao = await daemon._run_blocking(
-        eleitor.passar_o_padrao, ordem, conectados
+    resultado: ResultadoDaEleicao = await _escolher_na_vez(
+        daemon, eleitor.passar_o_padrao, ordem, conectados
     )
     return resultado
 

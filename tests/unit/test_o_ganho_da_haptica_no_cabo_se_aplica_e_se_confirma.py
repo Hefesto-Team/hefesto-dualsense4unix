@@ -6,6 +6,8 @@ from typing import Any
 import pytest
 import structlog
 
+from hefesto_dualsense4unix.daemon.ganho_da_haptica import GanhoDaHaptica
+from hefesto_dualsense4unix.daemon.subsystems import alto_falante as af
 from hefesto_dualsense4unix.integrations import alto_falante_bt as afb
 from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
 from hefesto_dualsense4unix.integrations import haptica_bt
@@ -16,7 +18,13 @@ from hefesto_dualsense4unix.integrations.haptica_do_cabo import (
     RotaDoCabo,
     chave_do_aparelho,
 )
-from hefesto_dualsense4unix.profiles.schema import HAPTICA_PCT_MAX, fator_da_haptica
+from hefesto_dualsense4unix.profiles.schema import (
+    HAPTICA_FATOR_MAX,
+    HAPTICA_PCT_MAX,
+    ControllerOverrides,
+    ControllerRumbleOverride,
+    fator_da_haptica,
+)
 from tests.unit import pactl_json_de_mentira as pj
 
 _DONO = "aa:bb:cc:00:00:0b"
@@ -247,6 +255,111 @@ def test_a_mistura_chega_ao_mesmo_nivel_nos_dois_e_nao_passa_do_fundo_de_escala(
     no_cabo, no_radio = teto * _via_do_cabo(fator), teto * _via_do_radio(fator)
     assert no_cabo == pytest.approx(no_radio, rel=0.03)
     assert no_cabo == pytest.approx(eh.TETO_DA_MISTURA * min(fator, 1.0), rel=0.01)
+
+
+def _tocador_do_cabo(
+    cabo: HapticaDoCabo, pedido: list[float], relogio: list[float]
+) -> eh.TocadorDoRumble:
+    return eh.TocadorDoRumble(
+        "prova",
+        argv_de=lambda *_a: [],
+        relogio=lambda: relogio[0],
+        ganho_da_via=lambda _dono: pedido[0],
+        ganho_no_fluxo=lambda: cabo.ganho_no_fluxo(_MARCA, HAPTICA_FATOR_MAX),
+        versao=lambda: 0,
+    )
+
+
+def _nos_atuadores(tocador: eh.TocadorDoRumble, servidor: _Servidor, indice: int) -> float:
+    no_fluxo = float((servidor.motores(indice)[0] / _NORMA) ** 3)
+    return float(tocador.tetos_da_mistura()[2]) * no_fluxo
+
+
+def test_ao_baixar_a_forca_o_teto_espera_o_laco_do_cabo(servidor: _Servidor) -> None:
+    indice = servidor.nasce(_nome_da_midia())
+    cabo = HapticaDoCabo(_Lacos())
+    cabo.casar({_MARCA: _ROTA}, {_MARCA: 2.0})
+    pedido, relogio = [2.0], [10.0]
+    tocador = _tocador_do_cabo(cabo, pedido, relogio)
+    assert _nos_atuadores(tocador, servidor, indice) == pytest.approx(eh.TETO_DA_MISTURA, rel=0.01)
+    pedido[0] = 0.5
+    relogio[0] += 2 * eh.LEITURA_DO_GANHO_S
+    assert _nos_atuadores(tocador, servidor, indice) <= eh.TETO_DA_MISTURA * 1.01, (
+        "o laço ainda multiplica por 2: o teto não pode abrir antes dele"
+    )
+    cabo.casar({_MARCA: _ROTA}, {_MARCA: 0.5})
+    assert servidor.motores(indice) == [_bruto(0.5)] * 2
+    assert float(tocador.tetos_da_mistura()[2]) == pytest.approx(eh.TETO_DA_MISTURA)
+
+
+def test_o_laco_sem_volume_confirmado_conta_como_o_maior_ganho(servidor: _Servidor) -> None:
+    cabo = HapticaDoCabo(_Lacos())
+    assert cabo.ganho_no_fluxo(_MARCA, HAPTICA_FATOR_MAX) is None, "sem laço, nada passa"
+    cabo.casar({_MARCA: _ROTA}, {_MARCA: 0.5})
+    assert cabo.ganho_no_fluxo(_MARCA, HAPTICA_FATOR_MAX) == HAPTICA_FATOR_MAX
+    tocador = _tocador_do_cabo(cabo, [0.5], [10.0])
+    assert float(tocador.tetos_da_mistura()[2]) == pytest.approx(
+        eh.TETO_DA_MISTURA / HAPTICA_FATOR_MAX
+    )
+    servidor.nasce(_nome_da_midia())
+    cabo.casar({_MARCA: _ROTA}, {_MARCA: 0.5})
+    assert cabo.ganho_no_fluxo(_MARCA, HAPTICA_FATOR_MAX) == 0.5
+    assert float(tocador.tetos_da_mistura()[2]) == pytest.approx(eh.TETO_DA_MISTURA)
+    cabo.soltar(_MARCA)
+    assert cabo.ganho_no_fluxo(_MARCA, HAPTICA_FATOR_MAX) is None
+
+
+def _forca(pct: int) -> dict[str, ControllerOverrides]:
+    return {_DONO: ControllerOverrides(rumble=ControllerRumbleOverride(haptica=pct))}
+
+
+def test_a_forca_nova_chega_na_hora_ao_tocador_e_acorda_a_volta() -> None:
+    dono = GanhoDaHaptica()
+    acordadas: list[int] = []
+    desfazer = dono.avisar(lambda: acordadas.append(dono.versao))
+    dono.ler_do_perfil(_forca(25))
+    dono.ler_do_perfil(_forca(25))
+    assert acordadas == [1], "só a mudança avisa"
+    tocador = eh.TocadorDoRumble(
+        "prova",
+        argv_de=lambda *_a: [],
+        relogio=lambda: 10.0,
+        ganho_da_via=lambda _dono: dono.fator(_DONO),
+        versao=lambda: dono.versao,
+    )
+    assert float(tocador.tetos_da_mistura()[2]) == pytest.approx(eh.TETO_DA_MISTURA)
+    dono.ler_do_perfil(_forca(HAPTICA_PCT_MAX))
+    assert acordadas == [1, 2]
+    assert float(tocador.tetos_da_mistura()[2]) == pytest.approx(
+        eh.TETO_DA_MISTURA / HAPTICA_FATOR_MAX
+    ), "com o relógio parado, só a versão faz o tocador reler"
+    desfazer()
+    dono.ler_do_perfil(_forca(75))
+    assert acordadas == [1, 2]
+
+
+def test_no_produto_o_tocador_conta_com_o_laco_e_a_forca_nova_acorda_a_volta(
+    servidor: _Servidor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dono = GanhoDaHaptica()
+    monkeypatch.setattr(af, "GANHO", dono)
+    sub = af.AltoFalanteSubsystem()
+    sub._cabo = HapticaDoCabo(_Lacos())
+    sub._cabo.casar({_MARCA: _ROTA}, {_MARCA: 0.5})
+    tocador = sub._tocador_do_aparelho(_MARCA)
+    try:
+        assert float(tocador.tetos_da_mistura()[2]) == pytest.approx(
+            eh.TETO_DA_MISTURA / HAPTICA_FATOR_MAX
+        ), "o laço do cabo ainda não confirmou o volume"
+    finally:
+        sub._parar_o_tocador(_MARCA)
+    sub._ouvir_o_ganho()
+    sub._ouvir_o_ganho()
+    sub._volta_pedida = False
+    sub._acordar.clear()
+    dono.ler_do_perfil(_forca(25))
+    assert sub._volta_pedida and sub._acordar.is_set()
+    assert len(dono._avisados) == 1
 
 
 def test_fora_da_faixa_o_no_do_cabo_fica_calado() -> None:

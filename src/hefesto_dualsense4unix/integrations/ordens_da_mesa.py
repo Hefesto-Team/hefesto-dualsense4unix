@@ -187,7 +187,7 @@ def radio_largo_no_mesmo_hub(leitura: Leitura) -> Ordem | None:
                 "faixa dos controles."
             ),
             selo=ESPECIFICACAO_DE_TERCEIRO,
-            fonte="docs/protocol/por-que-usb3-atrapalha-24ghz.md",
+            fonte="docs/protocol/usb3-e-o-radio.md",
         ),
         ganho_esperado=Linha(
             texto=_ganho_nao_medido(alvo, livres), selo=DERIVADO_DA_CONTA,
