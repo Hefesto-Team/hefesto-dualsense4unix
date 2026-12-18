@@ -209,3 +209,25 @@ def test_o_que_fala_com_o_som_no_gesto_do_microfone_roda_no_fundo(
     assert sorted(fios) == ["gravada", "herdeiro", "no_morto", "quem_calou"]
     assert {nome: fio.startswith(_FIO_DO_FUNDO) for nome, fio in fios.items()} == dict.fromkeys(fios, True)
     assert daemon._executor.colher_a_janela()["poll.pool.lentas"] == 0
+
+
+def test_o_disco_do_ato_do_microfone_grava_no_fundo(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.utils import maquina
+
+    daemon = _daemon_dos_dois_pools(_SomPreso())
+    gravados: list[tuple[str, str, bool]] = []
+    monkeypatch.setattr(
+        maquina, "gravar_o_mudo_do_microfone",
+        lambda chave, mudo: gravados.append((threading.current_thread().name, chave, mudo)) or True)
+    feita = SimpleNamespace(feita=True)
+    ato: Any = SimpleNamespace(
+        uniq=_JOGADORES[1], ligado=False, canal_no_sistema=feita, firmware=feita)
+    try:
+        asyncio.run(hk._o_disco_guarda_o_ato(daemon, ato))
+    finally:
+        _fechar_os_pools(daemon)
+    assert [(chave, mudo) for _, chave, mudo in gravados] == [
+        (maquina.chave_do_controle(_JOGADORES[1]), True)]
+    assert gravados[0][0].startswith(_FIO_DO_FUNDO), (
+        f"o disco do mudo rodou em {gravados[0][0]}, o pool que escreve no controle")
+    assert daemon._executor.colher_a_janela()["poll.pool.lentas"] == 0
