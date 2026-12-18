@@ -2078,7 +2078,9 @@ class AltoFalanteSubsystem:
                 if isinstance(vaga, Recusa):
                     esperando.add((uniq, tipo))
                     self._dizer_por_que_sem_ponte(
-                        uniq, f"o governador do rádio recusou a vaga: {vaga.frase}"
+                        uniq,
+                        f"o governador do rádio recusou a vaga: {vaga.frase}"
+                        if vaga.frase else None,
                     )
                     continue
             fonte, gravador, motivo = fonte_do_monitor_do_no(

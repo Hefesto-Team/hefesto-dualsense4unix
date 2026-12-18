@@ -324,6 +324,18 @@ def test_o_porque_da_ponte_sai_escapado_no_titulo_da_coluna_e_do_mapa():
         "o porquê chega às colunas do som e da vibração, escapado"
 
 
+def test_a_ponte_que_espera_o_ar_do_adaptador_nao_diz_nada_na_coluna():
+    cena = _a_cena_da_tarde(None, "")
+    cena["aparelhos"][0]["sem_ar"] = True
+    lugar = a08.html_do_lugar(cena["lugares"][0], cena)
+    for coluna, rotulo in (("som", "Som"), ("vibra", "Vibração")):
+        achado = re.search(rf'class="coluna {coluna} off aguarda"[^>]*title="([^"]*)"', lugar)
+        assert achado, f"a coluna {coluna} deixou de mostrar que espera"
+        assert achado.group(1) == rotulo, f"a coluna {coluna} explica a espera: {achado.group(1)!r}"
+    assert "Nada tocando" not in lugar and "já tem" not in lugar
+    assert "pergunta-molde" not in a08.html_da_sala(cena), "a espera do ar virou pergunta"
+
+
 def test_com_a_ponte_de_pe_as_colunas_acendem_e_o_mapa_do_ar_fica_sem_icones():
     cena = _a_cena_da_tarde("som")
     lugar = a08.html_do_lugar(cena["lugares"][0], cena)
