@@ -261,6 +261,69 @@ def test_o_watchdog_so_bate_com_o_laco_e_o_tique_andando(
     assert (enviados == ["WATCHDOG=1"]) is bate, enviados
 
 
+def _grupo_de_mentira(pasta: Path, **totais: int) -> None:
+    pasta.mkdir(parents=True, exist_ok=True)
+    for nome, total in totais.items():
+        (pasta / vl.ESPERAS_DO_GRUPO[nome]).write_text(
+            f"some avg10=0.00 avg60=0.00 avg300=0.00 total={total}\n"
+            f"full avg10=0.00 avg60=0.00 avg300=0.00 total={total + 7_000_000}\n", encoding="ascii")
+
+
+def test_a_volta_do_laco_diz_se_o_servico_esperou_memoria_disco_ou_processador(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    processo = tmp_path / "cgroup-do-processo"
+    processo.write_text("0::/user.slice/servico.service\n", encoding="utf-8")
+    monkeypatch.setattr(vl, "GRUPO_DO_PROCESSO", str(processo))
+    monkeypatch.setattr(vl, "RAIZ_DOS_GRUPOS", str(tmp_path / "grupos"))
+    pasta = vl.pasta_do_grupo()
+    assert pasta == tmp_path / "grupos" / "user.slice" / "servico.service"
+    _grupo_de_mentira(pasta, memoria=1_000_000, disco=5_000_000, processador=9_000_000)
+    assert vl.esperas_do_grupo(pasta) == {
+        "memoria": 1_000_000, "disco": 5_000_000, "processador": 9_000_000}
+
+    ditos: list[tuple[str, dict[str, Any]]] = []
+    relogio = _Relogio()
+    vigia = vl.VigiaDoLaco(relogio=relogio, avisar=lambda evento, **campos: ditos.append(
+        (evento, campos)), saida=io.StringIO(), esperas=lambda: vl.esperas_do_grupo(pasta))
+
+    def _passo() -> None:
+        vigia.olhar()
+        vigia.renovar_as_esperas(relogio.agora)
+
+    _passo()
+    _grupo_de_mentira(pasta, memoria=1_400_000, disco=5_000_000, processador=9_000_000)
+    relogio.agora += 2.0
+    _passo()
+    _grupo_de_mentira(pasta, memoria=3_700_000, disco=5_250_000, processador=9_000_999)
+    relogio.agora += 1.5
+    _passo()
+    vigia._batida = relogio.agora
+    _passo()
+    voltas = [campos for evento, campos in ditos if evento == "laco_voltou"]
+    assert voltas == [{"parado_s": 3.5, "espera_de_memoria_ms": 2700,
+                       "espera_de_disco_ms": 250, "espera_de_processador_ms": 0}], ditos
+
+    (pasta / vl.ESPERAS_DO_GRUPO["disco"]).unlink()
+    (pasta / vl.ESPERAS_DO_GRUPO["processador"]).write_text("sem medida\n", encoding="ascii")
+    relogio.agora += 3.0
+    _passo()
+    vigia._batida = relogio.agora
+    _passo()
+    assert ditos[-1] == ("laco_voltou", {"parado_s": 3.0, "espera_de_memoria_ms": 0}), ditos
+
+    monkeypatch.setattr(vl, "GRUPO_DO_PROCESSO", str(tmp_path / "nao-existe"))
+    assert vl.pasta_do_grupo() is None and vl.esperas_do_grupo(None) == {}
+    sem_medida = vl.VigiaDoLaco(relogio=relogio, saida=io.StringIO(), avisar=lambda evento, **campos:
+                                ditos.append((evento, campos)), esperas=lambda: vl.esperas_do_grupo(None))
+    sem_medida.renovar_as_esperas(relogio.agora)
+    relogio.agora += 3.0
+    sem_medida.olhar()
+    sem_medida._batida = relogio.agora
+    sem_medida.olhar()
+    assert ditos[-1] == ("laco_voltou", {"parado_s": 3.0}), ditos
+
+
 class _SaidaPresa:
     def __init__(self, vazio: int) -> None:
         self.presa = threading.Event()
