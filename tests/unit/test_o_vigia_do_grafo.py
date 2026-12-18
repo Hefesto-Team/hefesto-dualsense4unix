@@ -162,6 +162,27 @@ def test_o_laco_de_um_modulo_que_ninguem_guarda_e_sobra_mesmo_apontando_para_ca(
         "o laço de um serviço que morreu ganhou dono só porque aponta para o nó")
 
 
+def test_a_escuta_que_o_produto_abre_tem_dono_e_a_sobra_na_saida_segue() -> None:
+    g, _no = _a_mesa()
+    hdmi = next(o["id"] for o in g.objetos if o["info"].get("props", {}).get("node.name") == HDMI)
+    referencia = g.no("hefesto-voz-referencia-aabbcc", **{
+        "media.class": "Stream/Input/Audio", "stream.capture.sink": True})
+    g.liga(hdmi, referencia)
+    ponte = g.no("hefesto-ponte-aabbcc-haptica", **{
+        "media.class": "Stream/Input/Audio", "application.name": "pw-record",
+        "target.object": 7})
+    g.liga(g.saida(PLACA_DO_CONTROLE, 5), ponte)
+    veredito = som.julgar_o_grafo(g.texto(), PEDIDOS)
+    assert veredito is not None
+    donos = {lig.ate: lig.dono for lig in veredito.ligacoes}
+    assert donos["hefesto-voz-referencia-aabbcc"] == "o Hefesto (hefesto-voz-referencia-aabbcc)", (
+        "a referência do filtro de voz segue a saída padrão de propósito e virou sobra")
+    assert donos["hefesto-ponte-aabbcc-haptica"] == "o Hefesto (hefesto-ponte-aabbcc-haptica)", (
+        "a ponte da háptica, com o alvo de um nó que renasceu, virou sobra")
+    assert [s.de for s in veredito.sobras] == ["aviso_do_sistema"], (
+        "a notificação que caiu na saída do produto tem de seguir acusada")
+
+
 def test_sem_o_grafo_o_vigia_diz_nao_sei() -> None:
     assert som.julgar_o_grafo(None, PEDIDOS) is None
     assert som.julgar_o_grafo("pw-dump: erro", PEDIDOS) is None
