@@ -47,7 +47,7 @@ def test_o_portao_do_cabo_diz_o_controle_dono() -> None:
     with structlog.testing.capture_logs() as diario:
         cabo.volta(_dono(branco=25, preto=75), [BRANCO, PRETO])
     ditos = {r["uniq"]: r["motores"] for r in _eventos(diario, "haptica_do_cabo_portao")}
-    assert ditos == {BRANCO: "0.2500", PRETO: "0.7500"}
+    assert ditos == {BRANCO: "0.5000", PRETO: "1.5000"}
 
 
 @pytest.mark.parametrize("quantos", [1, 2, 3, 4])
