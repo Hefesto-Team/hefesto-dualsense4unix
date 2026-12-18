@@ -22,7 +22,7 @@
 "tests/unit/test_a_amostra_do_dsu_vem_do_hub.py","movimento-e-dsu",314,13,"entrada-do-controle",2,"movimento-e-dsu",2,"mao"
 "tests/unit/test_a_atualizacao_da_extensao_espera_o_jogo_e_volta_se_cair.py","extensoes",202,7,"extensoes",3,"install-e-sistema",2,"imports"
 "tests/unit/test_a_bomba_cede_a_fila_cheia.py","som-saida",182,8,"som-saida",1,"",0,"imports"
-"tests/unit/test_a_bomba_do_som_no_radio.py","som-saida",247,17,"som-saida",3,"radio",2,"imports"
+"tests/unit/test_a_bomba_do_som_no_radio.py","som-saida",344,20,"som-saida",3,"radio",2,"imports"
 "tests/unit/test_a_caixa_com_rede_abre_so_as_portas_declaradas.py","extensoes",610,19,"extensoes",5,"cabo-e-portas",2,"imports"
 "tests/unit/test_a_caixa_sem_bwrap_nao_abre_calada.py","extensoes",223,10,"extensoes",6,"install-e-sistema",2,"imports"
 "tests/unit/test_a_caixa_so_enxerga_o_que_entra_na_lista.py","extensoes",608,14,"extensoes",5,"cabo-e-portas",1,"imports"
