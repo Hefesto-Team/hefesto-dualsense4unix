@@ -27,6 +27,7 @@ from tests.fixtures.cadeia_usb.montar import SysDeMentira, carregar
 
 BASE_DO_RELOGIO = 1_700_000_000.0
 ADAPTADOR = "3-1.1.3"
+RECEPTOR = "3-1.1.2"
 WIFI = "3-1.4"
 ENTRADA_DO_WIFI = "5"
 
@@ -135,6 +136,28 @@ def test_a_marca_do_enlace_so_no_aparelho_que_publica_superspeed(sys_usb: SysDeM
     sem_bos = _arranjo(sys_usb)
     assert not [a for a in sem_bos["aparelhos"] if "enlace" in a], (
         "sem o BOS não se sabe que ele sabe 5 Gb/s: sem marca")
+
+
+@pytest.mark.parametrize(
+    ("produto", "e_receptor"),
+    [
+        ("2.4G Wireless Receiver", True),
+        ("USB Receiver", True),
+        ("2.4G Dual Mode Mouse", False),
+        ("2.4G Tri-Mode Keyboard", False),
+    ],
+)
+def test_o_aparelho_no_cabo_que_diz_os_modos_que_tem_nao_e_receptor(
+    sys_usb: SysDeMentira, produto: str, e_receptor: bool
+) -> None:
+    sys_usb.nos[RECEPTOR]["attrs"]["product"] = produto
+    sys_usb.montar()
+    (aparelho,) = [
+        a for a in ler_o_barramento(**sys_usb.fontes()).aparelhos if a.nome_do_kernel == RECEPTOR
+    ]
+    assert aparelho.receptor is e_receptor, (
+        f"«{produto}» com teclado e mouse de arranque a 12 Mb/s: quem diz os modos que tem é o "
+        "próprio aparelho ligado pelo cabo, e no cabo ele não é onda")
 
 
 def test_o_apelido_do_usuario_vence_o_nome_da_maquina(sys_usb: SysDeMentira) -> None:
