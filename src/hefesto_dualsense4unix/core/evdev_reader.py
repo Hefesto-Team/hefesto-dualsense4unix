@@ -396,6 +396,31 @@ def find_all_dualsense_evdevs() -> list[Path]:
     return sorted(discover_dualsense_evdevs().values(), key=_event_num)
 
 
+_TRAVA_DA_LIGACAO = threading.Lock()
+
+
+def ligar_ao_primario(dono: Any) -> None:
+    if not dono._evdev_por_ligar:
+        return
+    with _TRAVA_DA_LIGACAO:
+        if not dono._evdev_por_ligar:
+            return
+        dono._evdev_por_ligar = False
+        leitor = dono._evdev
+        leitor.retarget(dono.primary_uniq)
+        leitor.refresh_device()
+        if leitor.is_available():
+            leitor.start()
+            logger.info("controller_primary_bound", transport=dono._transport, with_evdev=True)
+        else:
+            logger.info(
+                "controller_primary_bound",
+                transport=dono._transport,
+                with_evdev=False,
+                hint="input pode ficar zerado se kernel hid_playstation capturar evdev",
+            )
+
+
 def find_dualsense_evdev() -> Path | None:
     paths = find_all_dualsense_evdevs()
     return paths[0] if paths else None
@@ -2216,6 +2241,7 @@ __all__ = [
     "find_dualsense_touchpad_evdev",
     "g_por_unidade",
     "graus_por_segundo",
+    "ligar_ao_primario",
     "localizar_node_por_identidade",
     "normalizar_eixo",
 ]

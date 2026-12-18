@@ -98,6 +98,53 @@ def test_o_handle_morto_se_troca_e_os_vizinhos_ficam(mesa: str) -> None:
     assert len(abertos) == 2 * len(MESAS[mesa])
 
 
+@pytest.mark.parametrize("mesa", sorted(MESAS))
+def test_o_evdev_do_primario_se_liga_com_a_trava_do_backend_solta(mesa: str) -> None:
+    ctl, _abertos = _mesa(MESAS[mesa])
+    visto: list[tuple[str, bool]] = []
+
+    def espiar(nome: str) -> None:
+        de_verdade = getattr(ctl._evdev, nome)
+
+        def espiao(*a: Any, **k: Any) -> Any:
+            livre: list[bool] = []
+
+            def tentar() -> None:
+                livre.append(ctl._io_lock.acquire(timeout=0.2))
+                if livre[0]:
+                    ctl._io_lock.release()
+
+            fio = threading.Thread(target=tentar)
+            fio.start()
+            fio.join()
+            visto.append((nome, livre[0]))
+            return de_verdade(*a, **k)
+
+        setattr(ctl._evdev, nome, espiao)
+
+    espiar("retarget")
+    espiar("refresh_device")
+    gestos = {
+        "a volta": ctl.connect,
+        "a carta": ctl.seguir_a_carta,
+        "o número pedido": lambda: ctl.seguir_o_numero_pedido(sorted(ctl._handles)),
+        "a vaga": ctl._ds_depois_da_vaga,
+    }
+    for nome, gesto in gestos.items():
+        if ctl._handles:
+            ctl._posto_vago_de = ctl._primary_key
+            ctl._primary_key = None
+        visto.clear()
+
+        gesto()
+
+        assert ctl._primary_key is not None, nome
+        assert [n for n, _ in visto] == ["retarget", "refresh_device"], (nome, visto)
+        assert all(livre for _, livre in visto), (
+            f"{nome}: o nó do evdev foi procurado com a trava do backend na mão"
+        )
+
+
 def test_o_handle_que_esta_fechando_nao_se_troca() -> None:
     ctl, abertos = _mesa(MESAS["um-cabo"])
     ctl.connect()
