@@ -30,6 +30,7 @@ from hefesto_dualsense4unix.integrations.radio_da_mesa import (
     TetoMedido,
     n_max_do_adaptador,
     ordem_de_ceder,
+    quantos_com_som,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -266,7 +267,7 @@ class Recusa:
             return ""
         nome = self.nome_de(self.adaptador)
         sujeito = _o_lugar(nome, maiuscula=True) if nome else "Este adaptador"
-        cheio = f"{sujeito} já tem {self.n_max} controles com som ou vibração."
+        cheio = f"{sujeito} já tem {quantos_com_som(self.n_max)}."
         if self.motivo == MOTIVO_SEM_MEDIDA:
             return cheio
         onde = [_o_lugar(n, com_em=True) for n in dict.fromkeys(map(self.nome_de, self.vagas)) if n]

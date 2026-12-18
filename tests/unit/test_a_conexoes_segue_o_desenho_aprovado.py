@@ -721,6 +721,21 @@ def cena_com_quatro_no_aberto() -> dict:
             "aberto": None, "destino_da_central": "L1", "destino_do_conectar": "L1"}
 
 
+@pytest.mark.parametrize("teto, conta", [(1, "1 controle"), (2, "2 controles")])
+def test_a_pergunta_do_adaptador_cheio_conta_os_controles_como_o_governador(teto, conta):
+    from hefesto_dualsense4unix.integrations.radio_da_mesa import quantos_com_som
+    from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as cx
+
+    cena = {**cena_com_quatro_no_aberto(), "teto_publicado": {"L1": teto, "L2": teto}}
+    pedido = {"uniq": cena["aparelhos"][0]["id"], "lugar": "L2", "tipo": "som"}
+    frase = f"{conta} com som ou vibração"
+    assert quantos_com_som(teto) == frase
+    com_vaga = cx._moldes_de_pergunta({**cena, "pedido": {**pedido, "vagas": ["L1"]}})
+    sem_vaga = cx._moldes_de_pergunta({**cena, "pedido": {**pedido, "vagas": []}})
+    assert f"já tem {frase}.<br>Mover" in com_vaga, com_vaga[-400:]
+    assert f"Todas as entradas já têm {frase}.<br>Ligar" in sem_vaga, sem_vaga[-400:]
+
+
 def test_com_o_letreiro_e_o_adaptador_cheio_so_a_lista_dele_rola_e_o_miolo_cabe():
     if not PAGINA.exists():
         pytest.skip("a 08 não foi gerada")

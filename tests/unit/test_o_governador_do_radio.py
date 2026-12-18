@@ -516,7 +516,8 @@ def test_sem_ar_no_adaptador_a_ponte_espera_calada_e_volta_sozinha(
 
     cheio = governador.pedir_vaga(CONTROLE_2, "som")
     assert isinstance(cheio, gov.Recusa) and cheio.motivo == gov.MOTIVO_CHEIO
-    assert cheio.frase.startswith("Este adaptador já tem 1 "), "com teto de um, a frase segue"
+    assert cheio.frase.startswith("Este adaptador já tem 1 controle com som ou vibração."), (
+        f"com teto de um, a frase conta um controle: {cheio.frase}")
     [pedido] = governador.publicar()[ADAPTADOR_A]["pedidos"]
     assert pedido == {"uniq": CONTROLE_2, "tipo": "som", "vagas": [ADAPTADOR_B]}
     assert len(registro.de(gov.ADAPTADOR_CHEIO)) == 1
@@ -732,7 +733,8 @@ def test_a_ponte_sem_ar_espera_sem_motivo_de_tela_e_a_cheia_diz_o_dela(
     tetos[ADAPTADOR_A] = 1
     sub._casar_as_pontes([_Controle(u) for u in (CONTROLE_1, CONTROLE_2)])
     assert sorted(sub._pontes) == [CONTROLE_1], "o ar voltou e a ponte não subiu"
-    assert "já tem 1 " in str(sub.por_que_sem_ponte(CONTROLE_2)), "o adaptador cheio perdeu a frase"
+    assert "já tem 1 controle com som" in str(sub.por_que_sem_ponte(CONTROLE_2)), (
+        "o adaptador cheio perdeu a frase")
 
 
 def test_quem_espera_vaga_nao_acorda_a_volta_e_a_resposta_acorda(

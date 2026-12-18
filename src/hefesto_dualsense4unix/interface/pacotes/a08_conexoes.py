@@ -1950,6 +1950,7 @@ from hefesto_dualsense4unix.integrations.radio_da_mesa import (  # noqa: E402
     ControleNoAr,
     Diagnostico,
     OrcamentoDoAdaptador,
+    quantos_com_som,
     ar_da_porta,
     atualizar_a_referencia,
     cabe_no_adaptador,
@@ -3130,16 +3131,16 @@ def _moldes_de_pergunta(cena: dict[str, Any]) -> str:
                     f'data-alvo="{_x(ap["id"])}" data-destino="{_x(destino["id"])}" '
                     f'data-sim="Mover e ligar" data-outro="Ligar aqui">'
                     f'{_maiuscula(como_se_chama_o_lugar(origem))} já tem '
-                    f'{n_max_do_lugar(cena, str(origem["id"]))} '
-                    f'controles com som ou vibração.<br>Mover {como_se_chama(ap)} para '
+                    f'{quantos_com_som(n_max_do_lugar(cena, str(origem["id"])))}.'
+                    f'<br>Mover {como_se_chama(ap)} para '
                     f'{como_se_chama_o_lugar(destino)} e ligar lá?</template>')
             else:
                 moldes.append(
                     f'<template class="pergunta-molde" data-pedido="{chave}" '
                     f'data-alvo="{_x(ap["id"])}" data-destino="" data-sim="" data-outro="Ligar">'
                     f'Todas as entradas já têm '
-                    f'{n_max_do_lugar(cena, str(origem["id"]))} controles com som ou '
-                    f'vibração.<br>Ligar {o_que} mesmo assim? Pode engasgar.</template>')
+                    f'{quantos_com_som(n_max_do_lugar(cena, str(origem["id"])))}.'
+                    f'<br>Ligar {o_que} mesmo assim? Pode engasgar.</template>')
     return "".join(moldes)
 
 
