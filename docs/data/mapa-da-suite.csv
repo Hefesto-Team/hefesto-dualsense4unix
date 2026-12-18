@@ -117,7 +117,7 @@
 "tests/unit/test_a_sentinela_so_varre_depois_do_evento.py","laco-do-servico",274,13,"laco-do-servico",2,"broker",1,"imports"
 "tests/unit/test_a_soltura_do_par_fixado_devolve_o_que_o_jogo_pede.py","entrada-do-controle",161,7,"entrada-do-controle",3,"laco-do-servico",2,"imports"
 "tests/unit/test_a_soma_do_radio_nao_corta.py","radio",34,3,"radio",2,"haptica-e-vibracao",1,"imports"
-"tests/unit/test_a_sondagem_tem_pool_proprio.py","laco-do-servico",72,1,"laco-do-servico",3,"",0,"imports"
+"tests/unit/test_a_sondagem_tem_pool_proprio.py","laco-do-servico",211,3,"laco-do-servico",3,"mouse-e-teclado",1,"imports"
 "tests/unit/test_a_steam_converge_pelo_estado_lido.py","steam",206,11,"steam",3,"",0,"imports"
 "tests/unit/test_a_steam_em_caixa_recebe_o_atalho_e_o_proton.py","steam",650,26,"proton-e-video",4,"steam",4,"mao"
 "tests/unit/test_a_steam_so_se_da_por_fechada_quando_fechou.py","steam",239,15,"steam",4,"lancamento-do-jogo",1,"imports"
