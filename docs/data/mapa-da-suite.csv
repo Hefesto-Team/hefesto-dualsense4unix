@@ -374,7 +374,7 @@
 "tests/unit/test_o_nome_do_dongle_e_o_prefixo_que_segura_o_pro.py","radio",426,34,"radio",3,"pads-virtuais",1,"imports"
 "tests/unit/test_o_nome_do_jogo_com_acento_nao_se_perde.py","som-saida",432,25,"som-saida",4,"haptica-e-vibracao",3,"imports"
 "tests/unit/test_o_nome_do_som_renomeia_junto.py","som-saida",631,26,"som-saida",5,"som-microfone",2,"imports"
-"tests/unit/test_o_nome_que_o_pactl_perde_vem_do_grafo.py","som-saida",296,13,"som-saida",5,"haptica-e-vibracao",1,"imports"
+"tests/unit/test_o_nome_que_o_pactl_perde_vem_do_grafo.py","som-saida",370,14,"som-saida",5,"haptica-e-vibracao",1,"imports"
 "tests/unit/test_o_nucleo_nao_cita_extensao_pelo_nome.py","portao-fronteiras",96,4,"extensoes",2,"portao-fronteiras",2,"mao"
 "tests/unit/test_o_nucleo_nao_escreve_nome_de_lancador_nem_de_extensao.py","lancamento-do-jogo",160,13,"lancamento-do-jogo",4,"extensoes",3,"imports"
 "tests/unit/test_o_ouvido_do_usb_reabre_o_netlink_que_caiu.py","cabo-e-portas",188,3,"cabo-e-portas",5,"laco-do-servico",1,"imports"
