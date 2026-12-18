@@ -198,6 +198,77 @@ def test_o_fim_do_som_toca_inteiro_antes_de_o_radio_calar() -> None:
     assert cauda <= len(com_som) <= cauda + 4
 
 
+class _CodificadorQueMarca:
+    def codificar(self, pcm: bytes) -> bytes:
+        return bytes((1 if any(pcm) else 0,)) * af.BYTES_POR_QUADRO_OPUS
+
+
+_SOM_MARCADO = bytes((1,)) * af.BYTES_POR_QUADRO_OPUS
+
+
+def _volta_do_som(calados: int, *, antes: int = 2, haptica: int | None = None):
+    quadros = antes + af.QUADROS_DA_CAUDA_DO_SOM + calados + 2
+    som = (
+        _som(480 * antes, 4000)
+        + _som(480 * (af.QUADROS_DA_CAUDA_DO_SOM + calados), 0)
+        + _som(480 * 2, 4000)
+    )
+    escritas: list[bytes] = []
+    bomba = af.BombaDeSomPeloRadio(
+        fonte=_fonte_de(som),
+        fonte_haptica=(
+            None if haptica is None
+            else _fonte_de(_pcm(512 * quadros, canal=2, amplitude=haptica))
+        ),
+        escritor=_escritor_para(escritas),
+        seco=False,
+        so_com_sinal=True,
+        codificador=_CodificadorQueMarca(),
+    )
+    while (report := bomba.um_report()) is not None:
+        if report:
+            bomba.escrever(report)
+    return escritas, bomba.contagem
+
+
+@pytest.mark.parametrize(
+    ("calados", "repostos"),
+    [
+        (1, 1),
+        (5, 5),
+        (af.QUADROS_GUARDADOS_PELO_CONTROLE, af.QUADROS_GUARDADOS_PELO_CONTROLE),
+        (af.QUADROS_GUARDADOS_PELO_CONTROLE + 1, 0),
+        (200, 0),
+    ],
+)
+def test_a_pausa_curta_volta_com_o_silencio_que_o_radio_calou(
+    calados: int, repostos: int
+) -> None:
+    escritas, contagem = _volta_do_som(calados)
+    cauda = af.QUADROS_DA_CAUDA_DO_SOM
+    assert [_SOM_MARCADO in r for r in escritas] == (
+        [True] * 2 + [False] * (cauda + repostos) + [True] * 2
+    ), "o silêncio calado numa pausa curta volta antes do som, na conta certa"
+    assert contagem.quadros_repostos == repostos
+    assert contagem.reports_calados == calados, "a pausa segue calada enquanto dura"
+    assert [r[1] >> 4 for r in escritas] == [n & 0x0F for n in range(len(escritas))]
+
+
+def test_o_som_que_ainda_nao_tocou_nao_repoe_silencio() -> None:
+    escritas, contagem = _volta_do_som(5, antes=0)
+    assert [_SOM_MARCADO in r for r in escritas] == [True] * 2
+    assert contagem.quadros_repostos == 0
+
+
+def test_a_pausa_curta_com_a_vibracao_no_ar_repoe_so_o_som() -> None:
+    escritas, contagem = _volta_do_som(5, haptica=9000)
+    cauda = af.QUADROS_DA_CAUDA_DO_SOM
+    assert [r[0] for r in escritas] == (
+        [0x36] * (2 + cauda) + [0x33] * 5 + [af.MENOR_DEGRAU_DO_SOM] * 5 + [0x36] * 2
+    ), "a vibração segue no ritmo dela e o silêncio reposto vai sem bloco de háptica"
+    assert contagem.quadros_repostos == 5
+
+
 def test_a_vibracao_que_ninguem_sente_nao_ocupa_o_radio() -> None:
     um_passo = 32768 // 127
     assert _com_os_dois(_som(512 * 20, 0), um_passo) == []
