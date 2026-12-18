@@ -14,9 +14,12 @@ import pytest
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.profiles import formas_de_haptica as formas
 from hefesto_dualsense4unix.profiles import loader as loader_module
+from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 from hefesto_dualsense4unix.profiles.loader import save_profile
 from hefesto_dualsense4unix.profiles.o_padrao_do_computador import o_que_vale
 from hefesto_dualsense4unix.profiles.schema import (
+    HAPTICA_PCT_PADRAO,
+    MOTOR_PCT_PADRAO,
     ControllerOverrides,
     ControllerRumbleOverride,
     MatchAny,
@@ -228,8 +231,13 @@ def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return alvo
 
 
+def _o_que_vale_para_o_branco() -> ControllerOverrides | None:
+    vale = o_que_vale(loader_module.load_profile("Ensaio"))
+    return (vale.controllers or {}).get(opc.chave_no_perfil(vale, BRANCO))
+
+
 def _rumble_do_disco() -> ControllerRumbleOverride | None:
-    dele = (o_que_vale(loader_module.load_profile("Ensaio")).controllers or {}).get(BRANCO)
+    dele = _o_que_vale_para_o_branco()
     return dele.rumble if dele is not None else None
 
 
@@ -248,3 +256,37 @@ def test_o_servico_grava_a_escolha_e_o_padrao_apaga_a_chave(perfis: Path) -> Non
     assert rumble is None or rumble.vibra_com is None
     with pytest.raises(ValueError, match="vibra_com"):
         asyncio.run(h._handle_rumble_motores_set({"uniq": BRANCO, "vibra_com": "musica"}))
+
+
+def test_o_gesto_no_jogo_vence_o_computador_ate_com_o_valor_de_fabrica(perfis: Path) -> None:
+    save_profile(Profile(name="Ensaio", match=MatchAny()))
+    opc.gravar("vibracao", {"rumble": {
+        "haptica": 100, "motor_forte_pct": 60, "vibra_com": formas.VIBRA_COM_SO_EFEITOS}},
+        uniq=BRANCO)
+    opc.gravar("sensores", {"sensores": {"giroscopio": False}}, uniq=BRANCO)
+    herdado = _o_que_vale_para_o_branco()
+    assert herdado is not None and herdado.rumble is not None and herdado.sensores is not None
+    assert (herdado.rumble.haptica, herdado.rumble.motor_forte_pct) == (100, 60)
+    assert herdado.sensores.giroscopio is False
+
+    h = _Handlers(ativo="Ensaio", primario=BRANCO)
+    resposta = asyncio.run(h._handle_rumble_motores_set({
+        "uniq": BRANCO, "haptica_pct": HAPTICA_PCT_PADRAO, "forte_pct": MOTOR_PCT_PADRAO,
+        "vibra_com": formas.VIBRA_COM_TUDO}))
+    assert resposta["gravado"] is True
+    assert (resposta["haptica_pct"], resposta["vibra_com"]) == (
+        HAPTICA_PCT_PADRAO, formas.VIBRA_COM_TUDO)
+    vale = _rumble_do_disco()
+    assert vale is not None
+    assert (vale.haptica, vale.motor_forte_pct, vale.vibra_com) == (
+        HAPTICA_PCT_PADRAO, MOTOR_PCT_PADRAO, formas.VIBRA_COM_TUDO), (
+        "o gesto respondeu o valor de fábrica e o do computador seguiu valendo no jogo")
+
+    asyncio.run(h._handle_sensor_set({"uniq": BRANCO, "giroscopio": True}))
+    dele = _o_que_vale_para_o_branco()
+    assert dele is not None and dele.sensores is not None
+    assert dele.sensores.giroscopio is True, "o giroscópio ligado no jogo voltou ao do computador"
+
+    do_computador = opc.o_computador().controles[opc.chave(BRANCO) or ""]
+    assert do_computador.rumble is not None and do_computador.rumble.haptica == 100
+    assert do_computador.sensores is not None and do_computador.sensores.giroscopio is False
