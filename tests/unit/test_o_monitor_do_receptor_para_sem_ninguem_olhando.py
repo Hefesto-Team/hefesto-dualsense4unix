@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+import threading
 import time
 from types import SimpleNamespace
 from typing import Any
@@ -145,6 +146,43 @@ async def test_o_prazo_e_um_disparo_do_laco() -> None:
         assert h._prazo_dos_receptores is prazo
     finally:
         prazo.cancel()
+
+
+@pytest.mark.asyncio
+async def test_o_prazo_vencido_para_o_monitor_fora_do_laco() -> None:
+    fios: list[str] = []
+    ligadas: list[int] = []
+
+    def parar() -> None:
+        fios.append(threading.current_thread().name)
+        time.sleep(0.2)
+
+    h = _Handlers()
+    h._monitor_de_receptores = SimpleNamespace(
+        publicar=lambda: {CHAVE: {"lendo": True}}, iniciar=lambda: ligadas.append(1), parar=parar)
+    h._relogio_dos_receptores = lambda: 100.0  # type: ignore[method-assign]
+    h._receptores_olhados_em = 0.0
+
+    t0 = time.monotonic()
+    h._o_prazo_dos_receptores_venceu()
+    gasto = time.monotonic() - t0
+    assert gasto < 0.05, f"o prazo vencido segurou o laço {gasto * 1000:.0f} ms"
+    parada = h._parada_dos_receptores
+    assert parada is not None and h._receptores_parados
+    assert h._os_receptores_publicam() == {}, "a pergunta leu um monitor que está parando"
+    assert ligadas == [] and h._prazo_dos_receptores is None, (
+        "a pergunta religou o monitor com a parada em voo")
+    await parada
+    await asyncio.sleep(0)
+    assert fios and fios[0] != threading.current_thread().name, "a parada rodou no fio do laço"
+    assert h._parada_dos_receptores is None
+    try:
+        assert h._os_receptores_publicam() == {CHAVE: {"lendo": True}}
+        assert ligadas == [1] and not h._receptores_parados, (
+            "a pergunta depois da parada não religou o monitor")
+    finally:
+        if h._prazo_dos_receptores is not None:
+            h._prazo_dos_receptores.cancel()
 
 
 @pytest.mark.asyncio
