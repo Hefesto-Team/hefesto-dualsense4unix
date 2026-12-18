@@ -185,7 +185,7 @@
 "tests/unit/test_fora_do_foco_do_jogo_o_touchpad_e_mouse_com_o_pad_virtual_de_pe.py","mouse-e-teclado",554,20,"mouse-e-teclado",4,"entrada-do-controle",3,"imports"
 "tests/unit/test_game_output_replica.py","pads-virtuais",414,26,"pads-virtuais",3,"entrada-do-controle",2,"imports"
 "tests/unit/test_grab_dobrado_01_o_primario_nao_tentava_de_novo.py","entrada-do-controle",148,7,"entrada-do-controle",1,"pads-virtuais",1,"mao"
-"tests/unit/test_haptica_por_radio_01_a_bomba_que_vibra.py","haptica-e-vibracao",204,16,"haptica-e-vibracao",3,"radio",2,"imports"
+"tests/unit/test_haptica_por_radio_01_a_bomba_que_vibra.py","haptica-e-vibracao",275,19,"haptica-e-vibracao",3,"radio",2,"imports"
 "tests/unit/test_haptica_por_radio_02_a_ancora_que_nao_se_repete.py","haptica-e-vibracao",382,16,"haptica-e-vibracao",3,"radio",2,"imports"
 "tests/unit/test_hide_so_o_hidraw_02_o_daemon_le_pelo_broker.py","broker",394,15,"broker",3,"laco-do-servico",3,"mao"
 "tests/unit/test_hide_so_o_hidraw_02_os_quatro_nos_de_entrada.py","broker",749,48,"broker",3,"install-e-sistema",1,"imports"
