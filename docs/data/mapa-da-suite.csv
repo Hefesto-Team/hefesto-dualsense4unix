@@ -300,7 +300,7 @@
 "tests/unit/test_o_endereco_do_storm_usb.py","cabo-e-portas",375,34,"cabo-e-portas",3,"portao-anonimato",2,"imports"
 "tests/unit/test_o_estado_bom_nao_e_o_estado_vazio.py","cabo-e-portas",125,10,"cabo-e-portas",1,"",0,"imports"
 "tests/unit/test_o_estado_da_extensao_nao_tem_forma_de_acessorio.py","extensoes",106,4,"extensoes",6,"haptica-e-vibracao",3,"imports"
-"tests/unit/test_o_estado_do_servico_se_le_sem_parar_o_laco.py","laco-do-servico",290,4,"laco-do-servico",3,"ipc-e-linha-de-comando",2,"imports"
+"tests/unit/test_o_estado_do_servico_se_le_sem_parar_o_laco.py","laco-do-servico",327,5,"laco-do-servico",3,"ipc-e-linha-de-comando",2,"imports"
 "tests/unit/test_o_estilo_pedido_vem_da_extensao_que_o_traz.py","extensoes",401,22,"extensoes",5,"perfis",5,"mao"
 "tests/unit/test_o_fake_em_zero_e_desligado.py","catraca-da-suite",110,4,"catraca-da-suite",2,"entrada-do-controle",2,"mao"
 "tests/unit/test_o_filho_de_som_vive_com_o_servico_e_nao_com_o_fio.py","som-saida",117,7,"som-saida",3,"laco-do-servico",2,"imports"
