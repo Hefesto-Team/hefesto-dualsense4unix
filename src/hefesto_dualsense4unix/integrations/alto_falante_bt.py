@@ -2980,6 +2980,8 @@ PREFIXOS_DO_NO_DO_HEFESTO: tuple[str, ...] = ("hefesto_", "hefesto-")
 
 CLASSES_DE_SAIDA: tuple[str, ...] = ("Audio/Sink", "Audio/Duplex")
 
+CLASSES_DE_ESCUTA: tuple[str, ...] = ("Stream/Input/Audio",)
+
 CHAVE_DO_PADRAO_EFETIVO = "default.audio.sink"
 CHAVE_DO_PADRAO_ESCOLHIDO = "default.configured.audio.sink"
 
@@ -3069,6 +3071,8 @@ def _dono_da_ligacao(
     nome_de = str(de.get("node.name") or "")
     if e_no_do_hefesto(nome_de):
         return f"o Hefesto ({nome_de})"
+    if ate.get("media.class") in CLASSES_DE_ESCUTA:
+        return f"o Hefesto ({ate.get('node.name')})"
     alvos_de = _alvos(de, movidos.get(id_o, ()))
     seguiu = not alvos_de and bool(escolhido_vivo) and ate.get("node.name") == escolhido_vivo
     modulo = de.get("pulse.module.id")

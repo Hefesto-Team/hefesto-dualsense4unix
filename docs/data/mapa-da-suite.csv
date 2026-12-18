@@ -446,7 +446,7 @@
 "tests/unit/test_o_vdf_com_byte_fora_de_utf8_passa_igual_nos_dois_caminhos.py","steam",55,3,"steam",2,"",0,"imports"
 "tests/unit/test_o_vigia_de_zumbi_avisa_uma_vez_por_episodio.py","radio",224,8,"radio",3,"cabo-e-portas",1,"imports"
 "tests/unit/test_o_vigia_do_bluetooth_nao_prende_o_radio.py","radio",117,2,"radio",2,"",0,"imports"
-"tests/unit/test_o_vigia_do_grafo.py","som-saida",390,16,"som-saida",3,"install-e-sistema",1,"imports"
+"tests/unit/test_o_vigia_do_grafo.py","som-saida",411,17,"som-saida",3,"install-e-sistema",1,"imports"
 "tests/unit/test_o_vigia_do_zumbi_le_os_enlaces_pelo_kernel.py","radio",130,6,"radio",5,"install-e-sistema",2,"imports"
 "tests/unit/test_o_vigia_ve_as_quatro_familias.py","radio",299,13,"cabo-e-portas",1,"radio",1,"mao"
 "tests/unit/test_o_volume_do_microfone_volta_quando_o_canal_renasce.py","som-microfone",407,14,"som-microfone",4,"som-saida",4,"mao"
