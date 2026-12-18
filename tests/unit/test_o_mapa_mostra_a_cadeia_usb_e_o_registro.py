@@ -383,6 +383,33 @@ def test_o_mapa_sem_entrada_mapeada_convida_a_mapear() -> None:
     assert ilegivel["quando"] == frases[dados_do_mapa.SEM_LEITURA]
 
 
+def test_o_botao_do_convite_chega_a_um_mapear_que_ja_comecou() -> None:
+    from tests.unit import apoio_o_mapa_das_conexoes_cabe_na_aba as apoio
+
+    ler = """(function(){
+      var b = document.getElementById('mp-comecar'), cx = document.querySelector('#mapear-portas .mp-cx');
+      return JSON.stringify({ancora: location.hash, aberto: !!cx && cx.getClientRects().length > 0,
+        ouvindo: !!(window.__hef && window.__hef.ouvindo),
+        comecou: !!b && b.hasAttribute('data-hef-voo'),
+        parou: document.getElementById('mp-parar').hasAttribute('data-hef-voo')});
+    })()"""
+    antes = apoio.NO_ENSAIO
+    apoio.NO_ENSAIO = True
+    try:
+        chegada, _, saida = apoio._no_webkit(
+            "08-conexoes.html", (1212, 809),
+            [ler, "(function(){ location.hash = ''; return 'fechado'; })()", ler],
+            ancora="mapear-portas",
+        )
+    finally:
+        apoio.NO_ENSAIO = antes
+    assert chegada["ancora"] == "#mapear-portas" and chegada["aberto"], chegada
+    assert chegada["ouvindo"], "a ponte de gestos não instalou no ensaio"
+    assert chegada["comecou"], "a página chegou com a âncora e o gesto de começar se perdeu"
+    assert not chegada["parou"], chegada
+    assert saida["parou"], "fechar o diálogo não mandou parar"
+
+
 def test_o_convite_do_mapa_tem_uma_fonte_so() -> None:
     molde = pagina_do_mapa.MOLDE.read_text(encoding="utf-8")
     for texto in (*dados_do_mapa.FRASES_SEM_LEITURA.values(), dados_do_mapa.NADA_A_SUGERIR,

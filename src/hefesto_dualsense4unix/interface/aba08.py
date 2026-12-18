@@ -2723,12 +2723,13 @@ TELA_MAPEAR_PORTAS = f'''
     var aberto = false;
     function seguir(){{
       var agora = location.hash === '#mapear-portas';
-      if(agora === aberto) return;
+      if(agora === aberto || !(window.__hef && window.__hef.ouvindo)) return;
       aberto = agora;
       var b = document.getElementById(agora ? 'mp-comecar' : 'mp-parar');
       if(b) b.click();
     }}
     window.addEventListener('hashchange', seguir);
+    window.addEventListener('hef-ouvindo', seguir);
     seguir();
   }})();
 </script>
