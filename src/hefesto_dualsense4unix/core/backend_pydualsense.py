@@ -40,6 +40,7 @@ from hefesto_dualsense4unix.core.evdev_reader import (
     DUALSENSE_PIDS,
     DUALSENSE_VENDOR,
     EvdevReader,
+    ligar_ao_primario,
 )
 from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
 from hefesto_dualsense4unix.core.led_control import (
@@ -1674,6 +1675,7 @@ class PyDualSenseController(IController):
 
     _brilho_do_perfil: float | None = None
     _cor_do_perfil: tuple[int, int, int] | None = None
+    _evdev_por_ligar = False
 
     def __init__(self, evdev_reader: EvdevReader | None = None) -> None:
         self._handles: dict[str, pydualsense] = {}
@@ -2651,6 +2653,7 @@ class PyDualSenseController(IController):
                 self._recompute_primary()
                 self._offline = True
                 sobras = self._abandonar_as_aberturas_locked()
+            ligar_ao_primario(self)
             for sobra in sobras:
                 _fechar_ou_dizer(sobra)
             return
@@ -2736,6 +2739,7 @@ class PyDualSenseController(IController):
                 with contextlib.suppress(Exception):
                     handle._output_muted = self._output_mute
             self._aplicar_os_pisos_de_escrita_locked()
+        ligar_ao_primario(self)
         self._dizer_quem_chegou(new_handles)
         novas_bt = 0
         for _key, handle in new_handles:
@@ -2905,21 +2909,10 @@ class PyDualSenseController(IController):
         if prev is not None and prev in self._handles:
             self.force_rumble_stop(prev)
         self._transport = self._detect_transport(self._handles[self._primary_key])
-        self._evdev.retarget(self.primary_uniq)
-        self._evdev.refresh_device()
+        self._evdev_por_ligar = True
         if self._motion_reader is not None:
             with contextlib.suppress(Exception):
                 self._motion_reader.request_reopen("primary_changed")
-        if self._evdev.is_available():
-            self._evdev.start()
-            logger.info("controller_primary_bound", transport=self._transport, with_evdev=True)
-        else:
-            logger.info(
-                "controller_primary_bound",
-                transport=self._transport,
-                with_evdev=False,
-                hint="input pode ficar zerado se kernel hid_playstation capturar evdev",
-            )
 
     def disconnect(self) -> None:
         with contextlib.suppress(Exception):
@@ -5495,7 +5488,9 @@ class PyDualSenseController(IController):
                 self._recompute_primary()
             elif self._primary_key is not None:
                 self._posto_vago_de = None
-            return self._ds
+            ds = self._ds
+        ligar_ao_primario(self)
+        return ds
 
     _carga_do_posto: tuple[int, str | None] = (0, None)
 
@@ -5820,7 +5815,9 @@ class PyDualSenseController(IController):
         with self._io_lock:
             antes = self._primary_key
             self._recompute_primary()
-            return self._primary_key != antes
+            mudou = self._primary_key != antes
+        ligar_ao_primario(self)
+        return mudou
 
     def seguir_o_numero_pedido(self, uniqs: Iterable[str]) -> bool:
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -5833,7 +5830,9 @@ class PyDualSenseController(IController):
                 self._carta_menor_esperando = None
             antes = self._primary_key
             self._recompute_primary()
-            return self._primary_key != antes
+            mudou = self._primary_key != antes
+        ligar_ao_primario(self)
+        return mudou
 
     def _o_firmware_de(self, key: str, handle: object) -> dict[str, object]:
         uniq = self._key_to_uniq(key)
