@@ -362,6 +362,30 @@ def test_o_irmao_que_o_hub_vivo_mostra_entra_na_vigia(curto: Path) -> None:
         caixa.communicate("", timeout=60)
 
 
+def test_o_vizinho_que_saiu_do_hub_sai_do_retrato(
+        curto: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    hub = curto / "sys" / "devices" / "usb3" / "3-1"
+    bus = curto / "bus-hid"
+    bus.mkdir()
+    _usb(hub, "3-1.4", "0003:1A86:E429.0001", "hidraw7")
+    _irmao(hub, "3-1.1", "0003:054C:0CE6.0010", bus)
+    vizinho, declarado = str(hub / "3-1.1"), str(hub / "3-1.4")
+    numero = os.stat(vizinho).st_ino
+    retrato: sup.RetratoDosHubs = {declarado: ("1a86", "e429"), vizinho: numero}
+    assert sup.irmaos_a_vista(retrato) == ({}, [])
+    shutil.rmtree(vizinho)
+    shutil.rmtree(declarado)
+    assert sup.irmaos_a_vista(retrato) == ({}, [])
+    _irmao(hub, "3-1.1", "0003:054C:0CE6.0012", bus)
+    _usb(hub, "3-1.4", "0003:1A86:E429.0002", "hidraw8")
+    de_verdade = sup._aparelhos_do_hub
+    monkeypatch.setattr(sup, "_aparelhos_do_hub", lambda h: {
+        filho: numero if filho == vizinho else inode for filho, inode in de_verdade(h).items()})
+    assert sup.irmaos_a_vista(retrato) == ({vizinho: numero}, []), (
+        "o vizinho de antes saiu: o que entra na mesma porta com o mesmo número é outro, e o "
+        "declarado que voltou segue aceito")
+
+
 _DA_MAQUINA = ("0003:046D:C52B.0001", "0018:04F3:3125.0002", "0005:054C:0CE6.0003",
                "0003:1A86:E429.0004")
 

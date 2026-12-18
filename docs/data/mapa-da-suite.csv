@@ -25,7 +25,7 @@
 "tests/unit/test_a_bomba_do_som_no_radio.py","som-saida",247,17,"som-saida",3,"radio",2,"imports"
 "tests/unit/test_a_caixa_com_rede_abre_so_as_portas_declaradas.py","extensoes",610,19,"extensoes",5,"cabo-e-portas",2,"imports"
 "tests/unit/test_a_caixa_sem_bwrap_nao_abre_calada.py","extensoes",223,10,"extensoes",6,"install-e-sistema",2,"imports"
-"tests/unit/test_a_caixa_so_enxerga_o_que_entra_na_lista.py","extensoes",584,13,"extensoes",5,"cabo-e-portas",1,"imports"
+"tests/unit/test_a_caixa_so_enxerga_o_que_entra_na_lista.py","extensoes",608,14,"extensoes",5,"cabo-e-portas",1,"imports"
 "tests/unit/test_a_calibrar_mede_o_que_a_mira_usa.py","movimento-e-dsu",325,17,"movimento-e-dsu",4,"perfis",3,"imports"
 "tests/unit/test_a_central_confere_o_que_aplicou.py","radio",564,26,"radio",4,"catraca-da-suite",1,"imports"
 "tests/unit/test_a_chave_do_jogo_vale_para_todo_lancador.py","lancamento-do-jogo",325,11,"extensoes",5,"lancamento-do-jogo",5,"mao"
