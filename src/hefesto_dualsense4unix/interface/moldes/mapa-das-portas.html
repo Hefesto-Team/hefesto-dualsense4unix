@@ -15,8 +15,8 @@
     --color-ink-faint:  #6272a4;
     --color-accent:     #bd93f9;
     --color-ok:         #50fa7b;
-    --color-lacuna:     #ffb86c;
-    --color-alerta:     #ff5555;
+    --color-lacuna:     #f1fa8c;
+    --color-alerta:     #ffb86c;
     --color-frio:       #8be9fd;
 
     --font-corpo: 'Space Grotesk', system-ui, sans-serif;
@@ -160,11 +160,11 @@
   .plug[data-v="melhor"] { box-shadow: 0 0 0 3px var(--color-ok), 0 0 16px 2px rgba(80,250,123,.4); }
   .plug[data-v="serve"]  { box-shadow: 0 0 0 2px var(--color-ink-faint); }
   .plug[data-v="evite"]  { box-shadow: 0 0 0 2px var(--color-lacuna); }
-  .plug[data-v="ruim"]   { box-shadow: 0 0 0 2px var(--color-alerta), 0 0 14px 2px rgba(255,85,85,.32); }
+  .plug[data-v="ruim"]   { box-shadow: 0 0 0 2px var(--color-alerta), 0 0 14px 2px rgba(255,184,108,.32); }
   .plug[data-v="chega"]  { box-shadow: 0 0 0 3px var(--color-ok), 0 0 16px 2px rgba(80,250,123,.4); }
   .plug[data-v="sai"]    { box-shadow: 0 0 0 2px var(--color-alerta); opacity: .55; }
   .plug[data-v="fica"]   { box-shadow: 0 0 0 2px var(--color-ink-faint); }
-  .plug[data-problema="1"] { box-shadow: 0 0 0 2px var(--color-alerta), 0 0 14px 2px rgba(255,85,85,.32); }
+  .plug[data-problema="1"] { box-shadow: 0 0 0 2px var(--color-alerta), 0 0 14px 2px rgba(255,184,108,.32); }
 
   .rotulo { min-width: 8.6rem; max-width: 13rem; font-size: var(--text-xs); line-height: 1.35; }
   .rotulo .nome { display: block; font-weight: 600; }
@@ -655,7 +655,7 @@ __BASE_COMUM_CSS__</style>
 
   var NA_MAO = [
     { id: "bt", rotulo: "Dongle Bluetooth", cor: "#bd93f9" },
-    { id: "wifi", rotulo: "Adaptador Wi-Fi", cor: "#ff5555" },
+    { id: "wifi", rotulo: "Adaptador Wi-Fi", cor: "#ff79c6" },
     { id: "teclado", rotulo: "Receptor do teclado", cor: "#ffb86c" },
     { id: "mouse", rotulo: "Receptor do mouse", cor: "#f1fa8c" },
     { id: "webcam", rotulo: "Webcam", cor: "#8be9fd" }
@@ -1614,8 +1614,8 @@ __BASE_COMUM_CSS__</style>
       { "hora": "13:40", "evento": "Voltou", "tom": "", "tipo": "Hub", "nome": "Hub USB", "cor": "#f8f8f2", "onde": "Entrada 4" },
       { "hora": "13:40", "evento": "Saiu", "tom": "sai", "tipo": "Hub", "nome": "Hub USB", "cor": "#f8f8f2", "onde": "Entrada 4" },
       { "hora": "13:38", "evento": "Entrou", "tom": "", "tipo": "Bluetooth", "nome": "Adaptador Bluetooth", "cor": "#bd93f9", "onde": "Sem entrada marcada" },
-      { "hora": "13:25", "evento": "Entrou", "tom": "", "tipo": "Wi-Fi", "nome": "Adaptador Wi-Fi", "cor": "#ff5555", "onde": "Sem entrada marcada" },
-      { "hora": "13:24", "evento": "Saiu", "tom": "sai", "tipo": "Wi-Fi", "nome": "Adaptador Wi-Fi", "cor": "#ff5555", "onde": "Entrada 11" },
+      { "hora": "13:25", "evento": "Entrou", "tom": "", "tipo": "Wi-Fi", "nome": "Adaptador Wi-Fi", "cor": "#ff79c6", "onde": "Sem entrada marcada" },
+      { "hora": "13:24", "evento": "Saiu", "tom": "sai", "tipo": "Wi-Fi", "nome": "Adaptador Wi-Fi", "cor": "#ff79c6", "onde": "Entrada 11" },
       { "hora": "13:10", "evento": "Entrou", "tom": "", "tipo": "Teclado", "nome": "Receptor 2,4 GHz", "cor": "#ffb86c", "onde": "Entrada 1" },
       { "hora": "13:02", "evento": "Não apareceu", "tom": "sumiu", "tipo": "Bluetooth", "nome": "Adaptador de reserva", "cor": "#bd93f9", "onde": "—" }
     ] }

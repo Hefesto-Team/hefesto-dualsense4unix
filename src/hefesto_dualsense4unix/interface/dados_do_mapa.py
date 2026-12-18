@@ -17,7 +17,7 @@ CENSO_DE_EXEMPLO: dict[str, Any] = {
         {"id": "bt-c", "tipo": "Bluetooth", "nome": "Adaptador Bluetooth",
          "sementeDoCaminho": "3-3", "cor": "#bd93f9", "classe": "bt", "usb": 2, "mA": 500},
         {"id": "wifi", "tipo": "Wi-Fi", "nome": "Adaptador Wi-Fi",
-         "sementeDoCaminho": "4-1.1.2", "cor": "#ff5555", "classe": "wifi", "usb": 3, "mA": 504},
+         "sementeDoCaminho": "4-1.1.2", "cor": "#ff79c6", "classe": "wifi", "usb": 3, "mA": 504},
         {"id": "webcam", "tipo": "Webcam", "nome": "Webcam USB",
          "sementeDoCaminho": "3-4", "cor": "#8be9fd", "classe": "webcam", "usb": 2, "mA": 500},
         {"id": "teclado", "tipo": "Teclado", "nome": "Receptor 2,4 GHz",
