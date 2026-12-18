@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import ast
+from pathlib import Path
+
 from tests.unit import ensaio_das_ordens as ensaio
 import pytest
 
@@ -246,6 +249,34 @@ def test_nenhuma_ordem_cita_milimetro_nem_altura() -> None:
         ).lower()
         for palavra in proibidas:
             assert palavra not in texto
+
+
+def test_toda_fonte_que_a_ordem_cita_existe_no_repositorio() -> None:
+    raiz = Path(__file__).resolve().parents[2]
+    modulo = ast.parse(Path(ordens.__file__).read_text(encoding="utf-8"))
+    escritas = {
+        chave.value.value
+        for no in ast.walk(modulo)
+        if isinstance(no, ast.Call)
+        for chave in no.keywords
+        if chave.arg == "fonte"
+        and isinstance(chave.value, ast.Constant)
+        and chave.value.value
+    }
+    assert escritas, "nenhuma fonte escrita nas ordens: a régua ficou sem o que conferir"
+    sumidas = sorted(fonte for fonte in escritas if not (raiz / fonte).is_file())
+    assert not sumidas, f"a ordem aponta para fonte que não existe no repositório: {sumidas}"
+    de_terceiro = [
+        linha
+        for ordem in ordens.catalogo(leitura())
+        for linha in ordem.linhas
+        if linha.selo == ordens.ESPECIFICACAO_DE_TERCEIRO
+    ]
+    assert de_terceiro, "o ensaio deixou de emitir ordem com o selo de terceiro"
+    for linha in de_terceiro:
+        assert linha.fonte in escritas, (
+            f"a linha «{linha.texto}» tem o selo de terceiro e não diz de onde tirou"
+        )
 
 
 def test_nao_medi_e_nao_declarado_sao_frases_diferentes() -> None:

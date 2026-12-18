@@ -454,7 +454,7 @@
 "tests/unit/test_o_x_volta_com_a_cor_do_plastico.py","gatilho-e-luz",151,9,"gatilho-e-luz",3,"aba04-iluminacao",2,"imports"
 "tests/unit/test_o_zero_so_vale_se_foi_gravado.py","movimento-e-dsu",120,4,"ipc-e-linha-de-comando",1,"laco-do-servico",1,"mao"
 "tests/unit/test_opcoes_por_jogo_01_uma_linha_um_dono.py","lancamento-do-jogo",354,18,"lancamento-do-jogo",1,"steam",1,"mao"
-"tests/unit/test_ordens_da_mesa.py","cabo-e-portas",305,29,"cabo-e-portas",4,"",0,"imports"
+"tests/unit/test_ordens_da_mesa.py","cabo-e-portas",336,30,"cabo-e-portas",4,"",0,"imports"
 "tests/unit/test_os_acionadores_usb_entram_como_botoes.py","pads-virtuais",620,20,"aba08-conexoes",3,"janela-e-bandeja",3,"mao"
 "tests/unit/test_os_analogicos_do_jogo_ganham_zona_morta_e_curva.py","entrada-do-controle",413,25,"entrada-do-controle",3,"perfis",3,"mao"
 "tests/unit/test_os_arquivos_dos_lancadores_se_escrevem_por_um_dono.py","lancamento-do-jogo",219,9,"lancamento-do-jogo",6,"proton-e-video",3,"imports"
