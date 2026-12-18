@@ -390,3 +390,14 @@ def test_o_convite_do_mapa_tem_uma_fonte_so() -> None:
         assert texto not in molde, f"«{texto}» escrito à mão no molde: a fonte é o dados_do_mapa"
         assert texto in pagina_do_mapa.pagina()
 
+
+def test_o_mapa_nao_pinta_de_vermelho() -> None:
+    molde = pagina_do_mapa.MOLDE.read_text(encoding="utf-8").lower().replace(" ", "")
+    mandado = json.dumps([dados_do_mapa.CENSO_DE_EXEMPLO, dados_do_mapa.CORES_POR_CLASSE,
+                          dados_do_mapa.COR_POR_TIPO_DECLARADO, dados_do_mapa.COR_SEM_CLASSE]).lower()
+    for vermelho in ("#ff5555", "255,85,85", "var(--red)", "#f55"):
+        assert vermelho not in molde, f"o molde do mapa pinta de vermelho: {vermelho}"
+        assert vermelho not in mandado, f"o que o mapa recebe traz vermelho: {vermelho}"
+    assert "--color-alerta:#ffb86c;" in molde and "--color-lacuna:#f1fa8c;" in molde
+    assert dados_do_mapa.CORES_POR_CLASSE["wifi"] == "#ff79c6"
+
