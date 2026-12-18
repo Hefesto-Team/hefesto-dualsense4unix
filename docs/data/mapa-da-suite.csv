@@ -346,7 +346,7 @@
 "tests/unit/test_o_leitor_parado_nao_refaz_a_volta.py","entrada-do-controle",410,12,"entrada-do-controle",2,"gatilho-e-luz",1,"mao"
 "tests/unit/test_o_mapa_das_portas_diz_qual_controle_esta_na_entrada.py","cabo-e-portas",344,24,"cabo-e-portas",4,"aba08-conexoes",3,"imports"
 "tests/unit/test_o_mapa_de_outra_placa_nao_vale_aqui.py","cabo-e-portas",326,12,"cabo-e-portas",1,"install-e-sistema",1,"mao"
-"tests/unit/test_o_mapa_mostra_a_cadeia_usb_e_o_registro.py","cabo-e-portas",430,20,"cabo-e-portas",5,"aba08-conexoes",3,"imports"
+"tests/unit/test_o_mapa_mostra_a_cadeia_usb_e_o_registro.py","cabo-e-portas",453,21,"cabo-e-portas",5,"aba08-conexoes",3,"imports"
 "tests/unit/test_o_mapear_le_o_barramento_fora_do_fio_da_janela.py","aba08-conexoes",476,12,"cabo-e-portas",4,"janela-e-bandeja",4,"mao"
 "tests/unit/test_o_mapear_lista_o_que_ja_foi_mapeado.py","cabo-e-portas",291,6,"cabo-e-portas",4,"aba08-conexoes",2,"imports"
 "tests/unit/test_o_mic_bt_nao_sobe_em_cima_do_daemon.py","som-microfone",176,9,"som-microfone",3,"laco-do-servico",2,"imports"
