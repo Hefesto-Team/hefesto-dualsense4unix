@@ -46,9 +46,11 @@ class _NoLed:
     def __init__(self, n: int, porta: _Porta) -> None:
         self.indicator_dir = f"/sys/class/leds/fake{n}"
         self._porta = porta
+        self.cor: tuple[int, int, int] | None = None
 
     def get_rgb(self) -> tuple[int, int, int]:
-        return self._porta((self.indicator_dir, "rgb"))
+        lida: tuple[int, int, int] = self._porta((self.indicator_dir, "rgb"))
+        return self.cor or lida
 
     def is_on(self) -> bool:
         return True
@@ -274,6 +276,41 @@ async def test_a_primeira_pergunta_ja_traz_o_lido_e_as_seguintes_sao_uma_leitura
         "no": portas.no.chamadas,
     } == {"sem_driver": 1, "barra": 4, "no": 4}
     assert portas.adaptador.chamadas <= 4
+
+
+@pytest.mark.parametrize("teto_s", [0.25, 0.02], ids=["releu", "nao_deu_tempo"])
+@pytest.mark.parametrize("guardado", [True, False], ids=["guardado", "na_hora"])
+async def test_a_cor_que_o_produto_escreveu_ja_vem_na_pergunta_seguinte(
+    tmp_path: Path,
+    portas: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    teto_s: float,
+    guardado: bool,
+) -> None:
+    monkeypatch.setattr(ih, "_TETO_DA_LEITURA_FRIA_S", teto_s)
+    monkeypatch.setattr(ih, "_LIGHTBAR_READ_TTL_SEC", 60.0)
+    servidor = _o_servico(tmp_path, portas)
+    controle: Any = servidor.controller
+    mudou, antiga, nova = _OS_QUATRO[1], (10, 20, 30), (200, 0, 90)
+    marca = ih.le_so_do_guardado.set(guardado)
+    try:
+        await servidor._handle_daemon_state_full({})
+        await asyncio.sleep(DORME_S + 0.1)
+        lidas = portas.barra.chamadas
+        controle._sysfs[mudou].cor = nova
+        controle._sysfs_written[mudou] = nova
+        depois = await servidor._handle_daemon_state_full({})
+        await asyncio.sleep(DORME_S + 0.1)
+    finally:
+        ih.le_so_do_guardado.reset(marca)
+
+    cores = {
+        c["uniq"]: c["lightbar_rgb"] and tuple(c["lightbar_rgb"]) for c in depois["controllers"]
+    }
+    releu = teto_s > DORME_S or not guardado
+    assert cores[mudou] == (nova if releu else None)
+    assert {cor for u, cor in cores.items() if u != mudou} == {antiga}
+    assert portas.barra.chamadas == lidas + 1
 
 
 async def test_sem_a_marca_do_guardado_o_handler_le_na_hora(

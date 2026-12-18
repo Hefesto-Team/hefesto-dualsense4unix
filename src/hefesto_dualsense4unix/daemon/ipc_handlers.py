@@ -586,7 +586,9 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(leitura.sem_leitura_correndo(), timeout=restante)
 
-    def _nos_da_barra_de(self, entries: list[dict[str, Any]]) -> list[Any]:
+    def _nos_da_barra_de(
+        self, entries: list[dict[str, Any]]
+    ) -> list[tuple[Any, tuple[int, int, int]]]:
         mapa = getattr(self.controller, "_sysfs", None)
         escrito = getattr(self.controller, "_sysfs_written", None)
         if not isinstance(mapa, dict) or not isinstance(escrito, dict):
@@ -596,11 +598,11 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             if (u := _norm_uniq(k)) is not None and n is not None
         }
         escritos = {
-            u for k, raw in list(escrito.items())
-            if (u := _norm_uniq(k)) is not None and _rgb_or_none(raw) is not None
+            u: rgb for k, raw in list(escrito.items())
+            if (u := _norm_uniq(k)) is not None and (rgb := _rgb_or_none(raw)) is not None
         }
         uniqs = {e["uniq"] for e in entries if isinstance(e.get("uniq"), str)}
-        return [nos[u] for u in uniqs if u in nos and u in escritos]
+        return [(nos[u], escritos[u]) for u in uniqs if u in nos and u in escritos]
 
     async def _esperar_as_leituras_frias(self, entries: list[dict[str, Any]]) -> None:
         if not le_so_do_guardado.get():
@@ -612,8 +614,8 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                 self._primeira_leitura(self._adaptadores_lidos, tuple(sorted(set(no_radio))))
             )
         pedidos.extend(
-            self._primeira_leitura(self._a_barra_guardada(no))
-            for no in self._nos_da_barra_de(entries)
+            self._primeira_leitura(self._a_barra_guardada(no), escrita)
+            for no, escrita in self._nos_da_barra_de(entries)
         )
         await asyncio.gather(*pedidos, return_exceptions=True)
 
@@ -655,7 +657,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         return self._leitura_de(
             "barra",
             cache_key,
-            lambda: self._ler_a_barra_do_no(node, cache_key),
+            lambda *_: self._ler_a_barra_do_no(node, cache_key),
             (None, False),
             _LIGHTBAR_READ_TTL_SEC,
         )
@@ -2595,7 +2597,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         if uniq is not None:
             node = node_by_uniq.get(uniq)
             if node is not None and uniq in written_by_uniq:
-                rgb, node_on = self._lightbar_read_cached(node)
+                rgb, node_on = self._lightbar_read_cached(node, written_by_uniq[uniq])
                 if rgb is not None:
                     return rgb, bool(node_on and rgb != (0, 0, 0)), "sysfs"
             resolved = getattr(self.controller, "resolved_led_for", None)
@@ -2661,7 +2663,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         }
 
     def _lightbar_read_cached(
-        self, node: Any
+        self, node: Any, escrita: tuple[int, int, int]
     ) -> tuple[tuple[int, int, int] | None, bool]:
         cache = self._lightbar_read_cache
         if cache is None:
@@ -2669,8 +2671,10 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             self._lightbar_read_cache = cache
         cache_key = str(getattr(node, "indicator_dir", "") or f"id:{id(node)}")
         if le_so_do_guardado.get():
-            lida = self._a_barra_guardada(node).agora()
-            return lida[0], lida[1]
+            leitura = self._a_barra_guardada(node)
+            lida = leitura.agora(escrita)
+            return (lida[0], lida[1]) if leitura.e_de(escrita) else (None, False)
+        cache_key = f"{cache_key}|{escrita}"
         now = time.monotonic()
         hit = cache.get(cache_key)
         if hit is not None and (now - hit[0]) < _LIGHTBAR_READ_TTL_SEC:
