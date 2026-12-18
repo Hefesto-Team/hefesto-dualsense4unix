@@ -609,6 +609,7 @@ class AltoFalanteSubsystem:
     _a_confirmar: frozenset[str] = frozenset()
     _olhado_em: float | None = None
     _desfazer_o_aviso: Callable[[], None] | None = None
+    _desfazer_o_aviso_do_ganho: Callable[[], None] | None = None
     _placas_vistas: frozenset[str] | None = None
     _aparelho_de: Mapping[str, str] = MappingProxyType({})
     _endpoint_da_ponte: Mapping[str, str] = MappingProxyType({})
@@ -1489,10 +1490,21 @@ class AltoFalanteSubsystem:
             tocador = self._tocadores.get(marca)
             if tocador is None:
                 tocador = endpoint_de_haptica.TocadorDoRumble(
-                    marca, ao_mudar=self._acordar_a_volta
+                    marca,
+                    ao_mudar=self._acordar_a_volta,
+                    ganho_no_fluxo=functools.partial(self._ganho_no_fluxo_do_cabo, marca),
                 )
                 self._tocadores = MappingProxyType({**self._tocadores, marca: tocador})
         return tocador
+
+    def _ganho_no_fluxo_do_cabo(self, marca: str) -> float | None:
+        from hefesto_dualsense4unix.profiles.schema import HAPTICA_FATOR_MAX
+
+        cabo = self._cabo
+        if cabo is None:
+            return None
+        no_fluxo: float | None = cabo.ganho_no_fluxo(marca, HAPTICA_FATOR_MAX)
+        return no_fluxo
 
     def _parar_o_tocador(self, marca: str) -> None:
         tocador = self._tocadores.get(marca)
@@ -2223,6 +2235,12 @@ class AltoFalanteSubsystem:
         )
         self._acordar_a_volta()
 
+    def _ouvir_o_ganho(self) -> None:
+        if self._desfazer_o_aviso_do_ganho is None:
+            self._desfazer_o_aviso_do_ganho = GANHO.avisar(
+                functools.partial(self._acordar_a_volta, "ganho")
+            )
+
     def _ouvir_os_assinantes_da_haptica(self) -> None:
         from hefesto_dualsense4unix.core.events import EventTopic
 
@@ -2350,6 +2368,7 @@ class AltoFalanteSubsystem:
                 self.governador = None
         self._parar.clear()
         self._acordar.clear()
+        self._ouvir_o_ganho()
         self._ouvir_os_assinantes_da_haptica()
         self._ouvinte = threading.Thread(
             target=self._ouvir_o_retrato, name="hefesto-som-fluxos", daemon=True
@@ -2371,6 +2390,9 @@ class AltoFalanteSubsystem:
         desfazer, self._desfazer_o_aviso = self._desfazer_o_aviso, None
         if desfazer is not None:
             desfazer()
+        sem_o_ganho, self._desfazer_o_aviso_do_ganho = self._desfazer_o_aviso_do_ganho, None
+        if sem_o_ganho is not None:
+            sem_o_ganho()
         fechar = getattr(self._gerenciador, "fechar", None)
         if callable(fechar):
             with contextlib.suppress(Exception):

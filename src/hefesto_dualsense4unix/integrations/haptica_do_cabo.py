@@ -139,6 +139,12 @@ class HapticaDoCabo:
         except ValueError:
             return False
 
+    def ganho_no_fluxo(self, marca: str, sem_confirmar: float) -> float | None:
+        if marca not in self._rotas:
+            return None
+        motores = self._motores.get(marca)
+        return float(sem_confirmar) if motores is None else float(motores)
+
     def casar(
         self,
         rotas: Mapping[str, RotaDoCabo],
