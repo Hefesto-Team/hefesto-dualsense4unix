@@ -55,6 +55,9 @@ class _NoLed:
     def is_on(self) -> bool:
         return True
 
+    def escrita(self) -> tuple[int, int, int] | None:
+        return self.cor
+
 
 _SO_RADIO = ("bt",) * 4
 _MESA_MISTA = ("bt", "usb", "bt", "usb")
@@ -298,7 +301,6 @@ async def test_a_cor_que_o_produto_escreveu_ja_vem_na_pergunta_seguinte(
         await asyncio.sleep(DORME_S + 0.1)
         lidas = portas.barra.chamadas
         controle._sysfs[mudou].cor = nova
-        controle._sysfs_written[mudou] = nova
         depois = await servidor._handle_daemon_state_full({})
         await asyncio.sleep(DORME_S + 0.1)
     finally:

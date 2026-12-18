@@ -125,6 +125,9 @@ class SysfsLedNode:
         self._last_write = None
         self._last_players = None
 
+    def escrita(self) -> tuple[int, int, int] | None:
+        return self._last_write[0] if self._last_write is not None else None
+
     def _padrao(self, bits: tuple[bool, ...]) -> tuple[bool, ...]:
         return tuple(bool(i < len(bits) and bits[i]) for i in range(len(self.player_dirs)))
 
