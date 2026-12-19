@@ -3379,6 +3379,8 @@ GLIFO_SEM_NOME = "ajuda"
 CORES_DOS_ADAPTADORES = ("cyan", "purple", "pink", "yellow")
 COR_DO_QUINTO_EM_DIANTE = "comment"
 NOME_DO_WIFI = "Wi-Fi"
+OUTRAS_CONEXOES = "Outras conexões"
+COR_DAS_OUTRAS_CONEXOES = "orange"
 
 
 def cor_do_adaptador(cena: dict[str, Any], lid: str) -> str:
@@ -4057,7 +4059,7 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
                      f'{_ic("radio", "glifo-do-grupo")}<b>{_x(ad.nome)}</b>'
                      f'{pulso if ad.id in pede else ""}</div>')
         if linhas:
-            saida += [f'<div class="ar-do" data-do="{_x(ad.id)}">' + "".join(_em_colunas(
+            saida += [f'<div class="ar-do cor-{_x(ad.cor)}" data-do="{_x(ad.id)}">' + "".join(_em_colunas(
                 [_a_linha_do_ar(ln, _o_rotulo_do_aparelho(ln), cores, nomes, subs,
                                 respiros.get(ln.id, 0))
                  for ln in linhas]))
@@ -4171,7 +4173,9 @@ def html_das_ondas_de_fora(cena: dict[str, Any], regua: Any, rotulos: dict[str, 
         linhas.append(_selo_dos_de_perto(perto))
     if not linhas:
         return ""
-    return f'<div class="ar-do outros">{"".join(linhas)}</div>'
+    return (f'<div class="ar-grupo cor-{COR_DAS_OUTRAS_CONEXOES}" data-grupo="outras-conexoes">'
+            f'{_ic("radio", "glifo-do-grupo")}<b>{OUTRAS_CONEXOES}</b></div>'
+            f'<div class="ar-do outros cor-{COR_DAS_OUTRAS_CONEXOES}">{"".join(linhas)}</div>')
 
 
 def faixa_achada(banda: tuple[int, int] | None, tipo: str = "") -> str:

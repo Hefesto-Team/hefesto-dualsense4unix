@@ -2864,6 +2864,25 @@ def test_a_linha_do_wifi_nao_pinta_rede_vizinha():
     assert '<i class="v"' not in linha and "vizinha" not in linha
 
 
+def test_os_radios_de_fora_tem_secao_propria_e_cada_bloco_o_trilho_da_cor_do_grupo():
+    from hefesto_dualsense4unix.interface import aba08
+
+    cena = cena_procurando_com_seis(1)
+    cena["wifi"] = [{"no": "", "mhz": 5180, "largura": 80, "chave": "pci:0000:03:00.0"}]
+    canais = a08_aprovado.html_dos_canais(cena)
+    blocos = re.findall(r'<div class="(ar-grupo|ar-do)([^"]*)"', canais)
+    assert blocos[-2:] == [("ar-grupo", f" cor-{a08_aprovado.COR_DAS_OUTRAS_CONEXOES}"),
+                           ("ar-do", f" outros cor-{a08_aprovado.COR_DAS_OUTRAS_CONEXOES}")]
+    assert f"<b>{a08_aprovado.OUTRAS_CONEXOES}</b>" in canais.split('class="ar-do outros')[0].rsplit("ar-grupo", 1)[1]
+    assert all(" cor-" in classe for tipo, classe in blocos if tipo == "ar-do")
+    assert len({classe for tipo, classe in blocos if tipo == "ar-do"}) == len([b for b in blocos if b[0] == "ar-do"])
+    assert a08_aprovado.COR_DAS_OUTRAS_CONEXOES not in (*a08_aprovado.CORES_DOS_ADAPTADORES,
+                                                       a08_aprovado.COR_DO_QUINTO_EM_DIANTE)
+    css = re.sub(r"\s+", "", aba08.CSS_DA_SECAO_DO_RADIO)
+    assert ".radio.ar-do{border-left:2pxsolidvar(--cor-do-grupo" in css
+    assert "dashed" not in css.split(".radio.ar-grupo{")[1].split("}")[0]
+
+
 def _o_diario_com_quedas(instantes: list[float]) -> str:
     nasceu = "usb 1-6: New USB device found, idVendor=2357, idProduct=012d, bcdDevice= 2.10"
     linhas = [f"[    1.000000] nucleo kernel: {nasceu}"]

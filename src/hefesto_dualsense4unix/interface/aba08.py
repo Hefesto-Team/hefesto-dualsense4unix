@@ -1217,10 +1217,9 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .espectro{--vazio:#1b1c24}
   .radio .ar{display:flex;flex-direction:column;gap:7px}
   .radio .ar-grupo{display:flex;align-items:center;gap:8px;font-size:12px;
-                   color:var(--fg);margin-top:6px;padding-top:6px;
-                   border-top:1px dashed var(--border-sutil)}
-  .radio .ar-do.outros:not(:first-child){margin-top:6px;padding-top:6px;
-                                         border-top:1px dashed var(--border-sutil)}
+                   color:var(--fg);margin-top:6px}
+  .radio .ar-do{border-left:2px solid var(--cor-do-grupo,var(--border-forte));
+                padding-left:8px;margin-left:2px}
   .radio .ar-grupo:first-child{margin-top:0;padding-top:0;border-top:0}
   .radio .ar-grupo b{font-weight:600;color:var(--cor-do-grupo,var(--fg))}
   .radio .ar-grupo .glifo-do-grupo{color:var(--cor-do-grupo,var(--texto-suave));font-size:14px}
@@ -1412,7 +1411,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .cadeado.ligada .p{background:var(--green);box-shadow:0 0 6px var(--green)}
   .radio .ar,.radio .ar-do{gap:5px}
   .radio .ar-duas{row-gap:5px}
-  .radio .ar-grupo,.radio .ar-do.outros:not(:first-child){margin-top:3px}
+  .radio .ar-grupo{margin-top:3px}
   .radio .ar-rot,.radio .ar-rot button.rotulo{height:20px}
   .radio .sala{display:flex;flex-direction:column;gap:9px;margin-top:4px}
   .radio .sala > .lugar{--ad:var(--cor-do-grupo,var(--comment));padding:0;gap:0}
