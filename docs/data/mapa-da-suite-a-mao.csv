@@ -1,6 +1,6 @@
 "arquivo","area","porque"
 "tests/unit/test_aba07_lancadores.py","aba07-lancadores","a engrenagem da aba 07"
-"tests/unit/test_a_lista_do_que_o_produto_usa.py","portao-empacotamento","a lista de dependências do pacote"
+"tests/unit/test_portao_empacotamento.py","portao-empacotamento","a lista de dependências do pacote"
 "tests/unit/test_aba02_controles.py","aba02-controles","a página da aba 02"
 "tests/unit/test_jogo_em_cena.py","jogo-em-cena","o jogo em cena"
 "tests/unit/test_aba08_conexoes.py","aba08-conexoes","a página da aba 08"

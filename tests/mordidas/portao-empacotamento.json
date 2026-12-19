@@ -1,0 +1,59 @@
+{
+  "mordidas": [
+    {
+      "o_que": "a licença vem do metadado instalado só na mesma versão",
+      "arquivo": "scripts/lista_do_que_o_produto_usa.py",
+      "de": "    if distribuicao.version != versao:\n        return []",
+      "para": "    if False:\n        return []",
+      "antigos": [
+        "tests/unit/test_a_lista_do_que_o_produto_usa.py"
+      ]
+    },
+    {
+      "o_que": "o marcador de Python da trava vai à lista",
+      "arquivo": "scripts/lista_do_que_o_produto_usa.py",
+      "de": "    if marcador:\n        componente[\"properties\"]",
+      "para": "    if False:\n        componente[\"properties\"]",
+      "antigos": [
+        "tests/unit/test_a_lista_do_que_o_produto_usa.py"
+      ]
+    },
+    {
+      "o_que": "a trava vazia não grava lista",
+      "arquivo": "scripts/lista_do_que_o_produto_usa.py",
+      "de": "    if not lista[\"components\"]:",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_a_lista_do_que_o_produto_usa.py"
+      ]
+    },
+    {
+      "o_que": "a regra do pacote aponta para os roteiros do pacote",
+      "arquivo": "scripts/regra_do_pacote.sh",
+      "de": "sed \"s|${CAMINHO_DO_INSTALL}/|${ROTEIROS%/}/|g\"",
+      "para": "sed \"s|/caminho/que/nao/existe/|${ROTEIROS%/}/|g\"",
+      "antigos": [
+        "tests/unit/test_a_lista_do_que_o_produto_usa.py"
+      ]
+    },
+    {
+      "o_que": "a unit que escreve em /var/lib cria a pasta de estado",
+      "arquivo": "assets/systemd/hefesto-bt-bonds-snapshot.service",
+      "de": "StateDirectory=hefesto-dualsense4unix\n",
+      "para": "",
+      "antigos": [
+        "tests/unit/test_a_lista_do_que_o_produto_usa.py"
+      ]
+    },
+    {
+      "o_que": "quem desinstala devolve a busca LE ao adaptador",
+      "arquivo": "uninstall.sh",
+      "de": "bt_active_mode.sh --devolver-le",
+      "para": "bt_active_mode.sh --deixar-como-esta",
+      "antigos": [
+        "tests/unit/test_a_lista_do_que_o_produto_usa.py"
+      ]
+    }
+  ],
+  "nao_mordem": []
+}
