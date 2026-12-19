@@ -1,0 +1,135 @@
+{
+  "mordidas": [
+    {
+      "o_que": "o hub sem entrada livre no desenho recusa dizendo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    if not _logica_do_mapa().perguntar_o_hub():",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_a_08_mostra_o_desenho_do_controle.py"
+      ]
+    },
+    {
+      "o_que": "o lugar que o gabinete não conhece é recusado ao gravar",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+      "de": "def _face_aceita(face: str, maquina: MaquinaConfig) -> bool:\n    if face in FACES or face in LUGARES_DA_PORTA:\n        return True",
+      "para": "def _face_aceita(face: str, maquina: MaquinaConfig) -> bool:\n    return True\n    if face in FACES or face in LUGARES_DA_PORTA:\n        return True",
+      "antigos": [
+        "tests/unit/test_a_08_um_mapear_so.py"
+      ]
+    },
+    {
+      "o_que": "a resposta que não é da lista do produto é recusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    elif rotulo in para_id:\n        tipo = para_id[rotulo]",
+      "para": "    elif True:\n        tipo = para_id.get(rotulo)",
+      "antigos": [
+        "tests/unit/test_a_aba08_sugere_o_aparelho_e_o_usuario_confirma.py"
+      ]
+    },
+    {
+      "o_que": "renomear sem o adaptador da tela recusa dizendo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    if not isinstance(lug, dict):\n        raise ValueError(f\"o clique não disse um adaptador",
+      "para": "    if False:\n        raise ValueError(f\"o clique não disse um adaptador",
+      "antigos": [
+        "tests/unit/test_a_aba_08_conexoes_fecha_as_linhas.py"
+      ]
+    },
+    {
+      "o_que": "a animação que fica na tela anda em degraus",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+      "de": "animation:ar-respira 1.8s steps(8) infinite alternate",
+      "para": "animation:ar-respira 1.8s infinite alternate",
+      "antigos": [
+        "tests/unit/test_a_conexoes_nao_redesenha_sem_parar.py"
+      ]
+    },
+    {
+      "o_que": "sem proposta o Equilibrar não arma",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    if not _CENA_NA_TELA.get(\"proposta\"):\n        raise RuntimeError(\"já está equilibrado\")",
+      "para": "    if False:\n        raise RuntimeError(\"já está equilibrado\")",
+      "antigos": [
+        "tests/unit/test_a_conexoes_o_que_a_lista_achou.py"
+      ]
+    },
+    {
+      "o_que": "o controle parado diz que nada toca nele",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "NADA_TOCANDO = \"nada tocando neste controle agora\"",
+      "para": "NADA_TOCANDO = \"sem som neste controle agora\"",
+      "antigos": [
+        "tests/unit/test_a_conexoes_segue_o_desenho_aprovado.py"
+      ]
+    },
+    {
+      "o_que": "o quadrado cheio do arranjo não leva a marca de vazio",
+      "arquivo": "src/hefesto_dualsense4unix/interface/conexoes.py",
+      "de": "{\"\" if dentro or tomada else \" mm-vazia\"}",
+      "para": "{\" mm-vazia\"}",
+      "antigos": [
+        "tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py"
+      ]
+    },
+    {
+      "o_que": "o aparelho sem classe fica na entrada em que está",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/arranjo_da_mesa.py",
+      "de": "        if not atual or atual in plano:\n            continue\n        plano[atual] = aparelho.id",
+      "para": "        if True:\n            continue\n        plano[atual] = aparelho.id",
+      "antigos": [
+        "tests/unit/test_o_aparelho_sem_classe_fica_onde_esta.py"
+      ]
+    },
+    {
+      "o_que": "a zona morta recusada diz o motivo do serviço",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "        raise RuntimeError(str(corpo.get(\"motivo\") or f\"o Hefesto recusou: {corpo.get('status')}\"))\n\n\n@gesto(\"08-conexoes.html\", \"teste-motores\")",
+      "para": "        raise RuntimeError(f\"o Hefesto recusou: {corpo.get('status')}\")\n\n\n@gesto(\"08-conexoes.html\", \"teste-motores\")",
+      "antigos": [
+        "tests/unit/test_o_controle_se_testa_inteiro_na_aba_conexoes.py"
+      ]
+    },
+    {
+      "o_que": "o diagnóstico sem controle recusa dizendo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    if not uniq:\n        raise ValueError(\"diagnostico: o clique não disse em qual controle\")",
+      "para": "    if False:\n        raise ValueError(\"diagnostico: o clique não disse em qual controle\")",
+      "antigos": [
+        "tests/unit/test_o_diagnostico_mostra_o_que_o_hefesto_ja_mede.py"
+      ]
+    },
+    {
+      "o_que": "a ativação do rádio fica no diário com o nome de quem pediu",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "acordar(quem=\"tela\")",
+      "para": "acordar(quem=\"janela\")",
+      "antigos": [
+        "tests/unit/test_o_gesto_da_conexoes_acorda_o_radio_parado.py"
+      ]
+    },
+    {
+      "o_que": "a medida dada ao mapear segue na sessão",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+      "de": "return self._storm_dado if self._storm_dado is not None else _storm_do_log()",
+      "para": "return {} if self._storm_dado is not None else _storm_do_log()",
+      "antigos": [
+        "tests/unit/test_o_mapear_le_o_barramento_fora_do_fio_da_janela.py"
+      ]
+    },
+    {
+      "o_que": "escolher a entrada sem o aparelho ensina os dois tempos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "este gesto tem dois \"",
+      "para": "este gesto tem 2 \"",
+      "antigos": [
+        "tests/unit/test_os_sete_de_conexoes_recusam_dizendo.py"
+      ]
+    }
+  ],
+  "nao_mordem": [],
+  "teto_de_letras": {
+    "valor": 212000,
+    "porque": "os catorze arquivos antigos da aba somavam 223 184 letras e cada cena de tela (sala do rádio, gabinete, mapear, diagnóstico) segue com a prova que tinha; a junção tira o repetido e não some com cena"
+  }
+}
