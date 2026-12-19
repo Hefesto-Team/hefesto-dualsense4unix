@@ -1,0 +1,252 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a chegada de cada controle toca uma vez por conexão, em todo estilo menos o nativo e o personalizado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/chegada.py",
+   "de": "    return bool(estilo) and estilo not in SEM_COR and not modo_nativo\n",
+   "para": "    return bool(estilo) and estilo not in SEM_COR\n",
+   "antigos": [
+    "tests/unit/test_a_chegada_e_a_assinatura_de_cada_controle.py"
+   ]
+  },
+  {
+   "o_que": "a háptica é por aparelho: cada controle tem o próprio endpoint, que não muda ao renumerar a mesa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "        segredo, f\"hefesto-aparelho:{digitos}\".encode(\"ascii\"), hashlib.sha256\n",
+   "para": "        segredo, f\"hefesto-aparelho:{digitos[:6]}\".encode(\"ascii\"), hashlib.sha256\n",
+   "antigos": [
+    "tests/unit/test_a_haptica_e_por_aparelho.py"
+   ]
+  },
+  {
+   "o_que": "a recusa do tocador se diz com motivo, vence no prazo e o corpo cai para o motor",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "        return self._recuo.motivo if self._recuo.vale else \"\"\n",
+   "para": "        return self._recuo.motivo\n",
+   "antigos": [
+    "tests/unit/test_a_recusa_do_tocador_se_diz_e_cai_para_o_motor.py"
+   ]
+  },
+  {
+   "o_que": "a vibração de cada controle é independente: o Parar da aba leva o endereço do controle",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
+   "de": "    ok, motivo = _resposta(p.rumble_stop_checked(uniq=uniq))\n",
+   "para": "    ok, motivo = _resposta(p.rumble_stop_checked(uniq=None))\n",
+   "antigos": [
+    "tests/unit/test_a_vibracao_de_cada_controle_e_independente.py"
+   ]
+  },
+  {
+   "o_que": "a vibração fina bate uma vez a cada tiro: a subida dispara e o nível sustentado não repete",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        self._armado[uniq] = False\n        self._pico[uniq] = nivel\n",
+   "para": "        self._armado[uniq] = True\n        self._pico[uniq] = nivel\n",
+   "antigos": [
+    "tests/unit/test_a_vibracao_fina_bate_a_cada_tiro.py"
+   ]
+  },
+  {
+   "o_que": "a aba da vibração não tem clique sem resposta: todo papel do desenho tem gesto",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
+   "de": "@gesto(\"05-vibracao.html\", \"parar\")\ndef parar(",
+   "para": "@gesto(\"05-vibracao.html\", \"parar-velho\")\ndef parar(",
+   "antigos": [
+    "tests/unit/test_a_vibracao_nao_tem_clique_que_nao_responde.py"
+   ]
+  },
+  {
+   "o_que": "a bomba da háptica pelo rádio monta o bloco simples que vibra na mão, com o 0x10 em todo quadro",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "        blocos.append((BLOCO_HAPTICS, BYTES_DO_BLOCO_HAPTICO, haptico))\n",
+   "para": "        blocos.append((BLOCO_HAPTICS + 1, BYTES_DO_BLOCO_HAPTICO, haptico))\n",
+   "antigos": [
+    "tests/unit/test_haptica_por_radio_01_a_bomba_que_vibra.py"
+   ]
+  },
+  {
+   "o_que": "a âncora da háptica pelo rádio não se repete: quem chega depois não herda o nó de quem estava",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            endpoint = EndpointDeHaptica(uniq=uniq, ancora=propria)\n",
+   "para": "            endpoint = EndpointDeHaptica(uniq=uniq, ancora=next((e.ancora for e in self._endpoints.values()), propria))\n",
+   "antigos": [
+    "tests/unit/test_haptica_por_radio_02_a_ancora_que_nao_se_repete.py"
+   ]
+  },
+  {
+   "o_que": "o rumble mira o dono: sem dono cai no histórico, e com dono o MAC que falha nunca vira broadcast",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/rumble.py",
+   "de": "            if not mirar(dono, weak, strong):\n                logger.debug(\"rumble_dono_fora_da_mesa\", uniq=dono)\n            return\n",
+   "para": "            if mirar(dono, weak, strong):\n                return\n",
+   "antigos": [
+    "tests/unit/test_mesa_cheia_05_o_rumble_mira.py"
+   ]
+  },
+  {
+   "o_que": "no modo nativo o rumble pedido é recusado com motivo, distinguível do aplicado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "        if modo_nativo_manda_nos_motores(self.daemon):\n            par_de_pe = getattr(daemon_cfg, \"rumble_active\", None)\n",
+   "para": "        if False:\n            par_de_pe = getattr(daemon_cfg, \"rumble_active\", None)\n",
+   "antigos": [
+    "tests/unit/test_nativo_rumble_01_a_recusa_com_motivo.py"
+   ]
+  },
+  {
+   "o_que": "no nativo pelo rádio o jogo é dono dos motores e a ponte de todo controle vai à háptica sem calar o som",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            leva = bool(endpoint_aberto and GANHO.pct(uniq) > 0)\n",
+   "para": "            leva = bool(endpoint_aberto and GANHO.pct(uniq) > 0 and not self._o_jogo_manda_nos_motores())\n",
+   "antigos": [
+    "tests/unit/test_no_nativo_pelo_radio_o_jogo_e_dono_dos_motores.py"
+   ]
+  },
+  {
+   "o_que": "no modo Xbox a economia de bateria deixa ao menos metade da vibração pedida, sem alcançar o vizinho",
+   "arquivo": "src/hefesto_dualsense4unix/core/rumble.py",
+   "de": "    return max(com_a_economia, min(sem_a_economia, PISO_DO_JOGO_NA_ECONOMIA))\n",
+   "para": "    return com_a_economia\n",
+   "antigos": [
+    "tests/unit/test_no_xbox_a_bateria_longa_deixa_metade_da_vibracao.py"
+   ]
+  },
+  {
+   "o_que": "o corpo vibra só com os efeitos de quem escolheu, e a escolha é de cada controle",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        escolha = self.motor.vibra_com.get(norm_mac(uniq) or \"\")\n        return escolha == formas_de_haptica.VIBRA_COM_SO_EFEITOS\n",
+   "para": "        escolha = next(iter(self.motor.vibra_com.values()), None)\n        return escolha == formas_de_haptica.VIBRA_COM_SO_EFEITOS\n",
+   "antigos": [
+    "tests/unit/test_o_corpo_vibra_so_com_os_efeitos_quando_se_escolhe.py"
+   ]
+  },
+  {
+   "o_que": "o diário diz por controle o que o corpo tocou e o que recusou, e sobe ao contador só no minuto",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/diario_do_corpo.py",
+   "de": "            self._contas.setdefault(uniq, _Conta()).blocos += 1\n",
+   "para": "            self._contas.setdefault(uniq, _Conta()).blocos += 2\n",
+   "antigos": [
+    "tests/unit/test_o_diario_diz_o_que_o_corpo_tocou.py"
+   ]
+  },
+  {
+   "o_que": "o ganho da háptica no cabo se aplica pela raiz cúbica do fator e só se confirma lido de volta",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/haptica_do_cabo.py",
+   "de": "    return 0 if fator <= 0 else round(float(fator) ** (1 / 3) * VOLUME_NORMAL)\n",
+   "para": "    return 0 if fator <= 0 else round(float(fator) ** (1 / 2) * VOLUME_NORMAL)\n",
+   "antigos": [
+    "tests/unit/test_o_ganho_da_haptica_no_cabo_se_aplica_e_se_confirma.py"
+   ]
+  },
+  {
+   "o_que": "o gatilho de um controle só vibra ele: o R2 de cada jogador se lê do leitor dele",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "                r2 = _inteiro(getattr(foto, \"r2_raw\", 0))\n            vpad = getattr(jogador, \"vpad\", None)\n",
+   "para": "                r2 = _inteiro(getattr(estado, \"r2_raw\", 0))\n            vpad = getattr(jogador, \"vpad\", None)\n",
+   "antigos": [
+    "tests/unit/test_o_gatilho_de_um_controle_so_vibra_ele.py"
+   ]
+  },
+  {
+   "o_que": "o gatilho e a háptica do jogo viram eventos por jogador e por lado, e o mesmo bloco reescrito não repete",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gatilho_do_jogo.py",
+   "de": "    chave = (uniq, lado)\n    with vista.trava:\n",
+   "para": "    chave = (uniq, \"esquerdo\")\n    with vista.trava:\n",
+   "antigos": [
+    "tests/unit/test_o_gatilho_e_a_haptica_do_jogo_viram_eventos.py"
+   ]
+  },
+  {
+   "o_que": "o jogo sem rumble se sente pelo som dele só depois de 20 s calado e com a mão viva",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        return (agora - self._calado_desde[uniq] >= SEM_RUMBLE_S\n                and mexeu is not None and agora - mexeu <= ENTRADA_VIVA_S)\n",
+   "para": "        return agora - self._calado_desde[uniq] >= SEM_RUMBLE_S\n",
+   "antigos": [
+    "tests/unit/test_o_jogo_sem_rumble_se_sente_pelo_som_dele.py"
+   ]
+  },
+  {
+   "o_que": "o laço do tato diz a falha uma linha por minuto, conta as repetições e segue de pé",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "            self._vistas[chave] = (visto[0], visto[1] + 1)\n",
+   "para": "            self._vistas[chave] = (visto[0], visto[1])\n",
+   "antigos": [
+    "tests/unit/test_o_laco_do_tato_diz_a_falha_e_segue_de_pe.py"
+   ]
+  },
+  {
+   "o_que": "o primeiro toque não espera o tocador nascer: o passo pedido na partida toca inteiro",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "                if len(pedidos) < 2 or feitos >= teto:\n",
+   "para": "                if True:\n",
+   "antigos": [
+    "tests/unit/test_o_primeiro_toque_nao_espera_o_tocador_nascer.py"
+   ]
+  },
+  {
+   "o_que": "o rumble do jogo no modo Xbox ganha o timbre do estilo: pulso curto vira golpe e o longo vira contínuo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/classe_do_rumble.py",
+   "de": "CONTINUO_DESDE_S = 0.400\n",
+   "para": "CONTINUO_DESDE_S = 0.700\n",
+   "antigos": [
+    "tests/unit/test_o_rumble_do_jogo_xbox_ganha_o_timbre_do_estilo.py"
+   ]
+  },
+  {
+   "o_que": "o testar toca a forma escolhida só daquele controle, em laço até o parar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        escolha = tato_vivo.escolhas_ativas(self._daemon).get(norm_mac(chave) or \"\")\n",
+   "para": "        escolha = next(iter(tato_vivo.escolhas_ativas(self._daemon).values()), None)\n",
+   "antigos": [
+    "tests/unit/test_o_testar_toca_a_forma_escolhida_e_o_fim_do_padrao_poupa_o_par.py"
+   ]
+  },
+  {
+   "o_que": "os efeitos novos nascem: o motor de época é mudo sem rumble, toca com rumble nos quatro e acaba quando o zumbido acaba",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "            elif nivel <= 0.0 and gerador.calado:\n",
+   "para": "            elif False:\n",
+   "antigos": [
+    "tests/unit/test_os_efeitos_novos_do_gatilho_da_haptica_e_da_luz_nascem.py"
+   ]
+  },
+  {
+   "o_que": "quem joga é só quem tem a variável do Proton, e quem vibra não depende de quem joga",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+   "de": "            if ENV_DO_JOGO in achadas}\n",
+   "para": "            if ENV_DO_JOGO not in achadas}\n",
+   "antigos": [
+    "tests/unit/test_quem_joga_e_quem_vibra.py"
+   ]
+  },
+  {
+   "o_que": "o subsistema do rumble escala pela política: a economia deixa 30 % e o resultado fica no teto",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/rumble.py",
+   "de": "    \"economia\": 0.3,\n",
+   "para": "    \"economia\": 0.4,\n",
+   "antigos": [
+    "tests/unit/test_subsystem_rumble.py"
+   ]
+  },
+  {
+   "o_que": "o parar do jogo antes da háptica fina nascer esquece o pedido, e o caminho que sobe depois não reaplica o rumble velho",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        if not self._tocadores and not (fraco or forte) and not vivo:\n            if do_jogo:\n                self._esquecer_o_rumble(uniq)\n",
+   "para": "        if not self._tocadores and not (fraco or forte) and not vivo:\n            if do_jogo:\n                pass\n",
+   "antigos": [
+    "tests/unit/test_o_parar_do_jogo_antes_da_haptica_fina_nao_volta.py"
+   ]
+  },
+  {
+   "o_que": "o soltar do tato no meio do padrão zera todo motor da mesa, em toda combinação de cabo e rádio",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        if par != self._par.get(uniq, (0, 0)):\n",
+   "para": "        if any(par) and par != self._par.get(uniq, (0, 0)):\n",
+   "antigos": [
+    "tests/unit/test_o_soltar_do_tato_zera_o_motor_no_report.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 339000,
+  "porque": "os 27 antigos somam 335 982 letras e a junção 337 534: os nomes trocados nas colisões custam o resto."
+ }
+}

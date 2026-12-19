@@ -54,7 +54,7 @@ from hefesto_dualsense4unix.core import physical_report_reader as prr
 from hefesto_dualsense4unix.daemon.subsystems import rumble
 from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
 from hefesto_dualsense4unix.daemon.subsystems.coop import _SecondaryPlayer
-from tests.unit.test_mesa_cheia_05_o_rumble_mira import _Mesa
+from tests.unit.test_haptica_e_vibracao import _MesaH9 as _Mesa
 import ast
 import types
 import hidapi
