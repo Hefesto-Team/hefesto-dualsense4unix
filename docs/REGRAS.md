@@ -35,7 +35,7 @@ para código, texto e revisão, de gente ou de IA. Os títulos são os mesmos no
   que a tela mostra, e todo botão da tela tem gesto ligado.
 - **Por quê:** quem usa confia no que vê; tela que diz uma coisa e aparelho que faz outra não se depura de fora.
 - **Como se confere:** `tests/unit/test_os_botoes_tem_dono.py` e
-  `tests/unit/test_o_editor_da_aba_perfis_so_grava_no_perfil_que_mostra.py`; a precedência sobre o jogo, sem régua geral.
+  `tests/unit/test_aba10_perfis.py`; a precedência sobre o jogo, sem régua geral.
 
 ### 4. Ponha e tire do sistema só pelo instalador
 

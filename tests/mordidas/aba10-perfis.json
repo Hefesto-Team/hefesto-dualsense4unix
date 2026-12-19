@@ -1,0 +1,104 @@
+{
+  "mordidas": [
+    {
+      "o_que": "o lugar que não existe é recusado sem gravar",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "    if novo not in ALVOS_DO_PERFIL:\n        raise RuntimeError(f\"“{novo}” não é um lugar",
+      "para": "    if False:\n        raise RuntimeError(f\"“{novo}” não é um lugar",
+      "antigos": [
+        "tests/unit/test_a_aba_perfis_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "sair de Eventos leva o momento junto",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "    if novo != \"eventos\":\n        mudanca.update(evento=None)",
+      "para": "    if False:\n        mudanca.update(evento=None)",
+      "antigos": [
+        "tests/unit/test_a_aba_perfis_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "o momento fora da lista é recusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "        if momento is not None and momento not in EVENTOS_DO_PERFIL:",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_a_aba_perfis_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "os valores da nova ordem nunca empatam",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "        novos[k] = max(novos[k], novos[k + 1] + 1)",
+      "para": "        novos[k] = novos[k]",
+      "antigos": [
+        "tests/unit/test_a_aba_perfis_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "arrastar para fora da lista recusa sem gravar",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "    if movido not in nomes or not 1 <= destino <= len(nomes):",
+      "para": "    if movido not in nomes:",
+      "antigos": [
+        "tests/unit/test_a_aba_perfis_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "a lupa acha sem acento e sem caixa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "    return termo in _sem_acento(alvo)",
+      "para": "    return termo in alvo",
+      "antigos": [
+        "tests/unit/test_a_aba10_a_lupa_a_ordem_e_a_largura.py"
+      ]
+    },
+    {
+      "o_que": "a data ordena como data, a mais nova primeiro",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "            return (0, -quando.timestamp(), \"\")",
+      "para": "            return (0, quando.timestamp(), \"\")",
+      "antigos": [
+        "tests/unit/test_a_aba10_a_lupa_a_ordem_e_a_largura.py"
+      ]
+    },
+    {
+      "o_que": "o terceiro duplo clique desliga a ordem",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "        _prefs.guardar_ordem_da_tabela(TABELA_DA_LISTA, \"\", \"\")",
+      "para": "        _prefs.guardar_ordem_da_tabela(TABELA_DA_LISTA, coluna, \"asc\")",
+      "antigos": [
+        "tests/unit/test_a_aba10_a_lupa_a_ordem_e_a_largura.py"
+      ]
+    },
+    {
+      "o_que": "a largura recusa a tabela de outra aba",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "    if tabela not in (TABELA_DA_LISTA, TABELA_DA_GUARDA):",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_a_aba10_a_lupa_a_ordem_e_a_largura.py"
+      ]
+    },
+    {
+      "o_que": "sem perfil de escolher o editor recusa dizendo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "    if not nome:\n        raise RuntimeError(\"escolha um perfil na lista primeiro",
+      "para": "    if False:\n        raise RuntimeError(\"escolha um perfil na lista primeiro",
+      "antigos": [
+        "tests/unit/test_o_editor_da_aba_perfis_so_grava_no_perfil_que_mostra.py"
+      ]
+    },
+    {
+      "o_que": "o editor mira os perfis de escolher e não o padrão do computador",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "        do_disco = os_perfis_de_escolher(load_all_profiles())\n        todos = _so_os_instalados(do_disco, _foto_do_catalogo(), _classe_de_outro_app(ctx))\n    escolhido",
+      "para": "        do_disco = load_all_profiles()\n        todos = _so_os_instalados(do_disco, _foto_do_catalogo(), _classe_de_outro_app(ctx))\n    escolhido",
+      "antigos": [
+        "tests/unit/test_o_editor_da_aba_perfis_so_grava_no_perfil_que_mostra.py"
+      ]
+    }
+  ],
+  "nao_mordem": []
+}
