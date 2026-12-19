@@ -94,11 +94,17 @@ def copiar(raiz: Path, destino: Path, fora: str = "") -> None:
     copiados: list[bytes] = []
     for nome in nomes:
         origem = raiz / os.fsdecode(nome)
-        if os.fsdecode(nome) == fora or b"__pycache__" in nome or not origem.is_file() or origem.is_symlink():
+        atalho = origem.is_symlink() and nome in rastreados
+        if os.fsdecode(nome) == fora or b"__pycache__" in nome:
+            continue
+        if not atalho and (not origem.is_file() or origem.is_symlink()):
             continue
         alvo = destino / os.fsdecode(nome)
         alvo.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(origem, alvo)
+        if atalho:
+            alvo.symlink_to(os.readlink(origem))
+        else:
+            shutil.copy2(origem, alvo)
         copiados.append(nome)
     subprocess.run(["git", "init", "-q", str(destino)], check=True)
     indice = b"\0".join(sorted(nome for nome in set(copiados) if nome in rastreados))

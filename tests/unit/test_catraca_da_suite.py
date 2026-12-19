@@ -253,6 +253,24 @@ def test_a_copia_responde_ao_git_como_a_arvore_e_ainda_nao_tem_a_area_trocada(tm
     assert (raiz / "tests/mordidas/radio.json").is_file()
 
 
+def test_a_copia_leva_o_atalho_versionado_e_deixa_o_solto(tmp_path):
+    raiz = _arvore_de_mentira(tmp_path)
+    (raiz / "dados").mkdir()
+    (raiz / "dados/fonte.ttf").write_text("fonte\n", encoding="utf-8")
+    (raiz / "src/fontes").symlink_to("../dados")
+    (raiz / "src/fora").symlink_to(tmp_path)
+    subprocess.run(["git", "-C", str(raiz), "add", "dados", "src/fontes", "src/alvo.py"], check=True)
+    copia = tmp_path / "copia"
+    copia.mkdir()
+    _roteiro("troca_de_area").copiar(raiz, copia)
+    assert os.readlink(copia / "src/fontes") == "../dados"
+    assert (copia / "src/fontes/fonte.ttf").read_text(encoding="utf-8") == "fonte\n"
+    assert not (copia / "src/fora").exists() and not (copia / "src/fora").is_symlink()
+    rastreados = subprocess.run(["git", "-C", str(copia), "ls-files", "-s", "src/fontes"],
+                                capture_output=True, text=True, check=True).stdout
+    assert rastreados.startswith("120000 ")
+
+
 def test_o_antigo_dispensado_aparece_para_quem_coordena(tmp_path):
     raiz = _arvore_de_mentira(
         tmp_path, nao_mordem=[{"arquivo": "tests/unit/test_velho_b.py", "porque": "mede só texto"}])
