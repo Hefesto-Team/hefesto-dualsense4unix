@@ -94,6 +94,11 @@ def portas_livres(mapa: MapaDaMesa, censo: Censo) -> tuple[str, ...]:
     return tuple(livres)
 
 
+def esticada(mapa: MapaDaMesa, numero: str) -> bool:
+    porta = mapa.portas.get(numero)
+    return bool(porta and porta.extensor)
+
+
 def ocupante_de(mapa: MapaDaMesa, numero: str, censo: Censo) -> str:
     controladores = controladores_do_censo(censo)
     return (_caminho_presente(mapa, numero, _caminhos_do_censo(censo), controladores)
@@ -226,7 +231,7 @@ def mesa_do_motor(
                 velocidades=velocidades,
                 aparelhos=aparelhos_medidos,
                 lacunas=lacunas,
-                esticada=bool(mapa.portas.get(numero) and mapa.portas[numero].extensor),
+                esticada=esticada(mapa, numero),
                 origens=origens,
                 ocupada=bool(
                     _caminho_presente(mapa, numero, presentes_no_censo, controladores)),
@@ -282,7 +287,7 @@ def entradas_sem_lugar(
     return tuple(
         _entrada_do_motor(
             mapa, numero, pares={}, regiao="pc", velocidades=velocidades, aparelhos=medidos,
-            lacunas=set(), esticada=bool(mapa.portas.get(numero) and mapa.portas[numero].extensor),
+            lacunas=set(), esticada=esticada(mapa, numero),
             ocupada=bool(_caminho_presente(mapa, numero, presentes, controladores)),
         )
         for numero in numeros

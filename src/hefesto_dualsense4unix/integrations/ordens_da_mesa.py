@@ -117,6 +117,7 @@ class Leitura:
     nomes_declarados: Mapping[str, str] = field(default_factory=dict)
     tipos_declarados: Mapping[str, str] = field(default_factory=dict)
     nomes_das_entradas: Mapping[str, str] = field(default_factory=dict)
+    entradas_esticadas: tuple[str, ...] = ()
     bateria: bool = False
 
 
@@ -243,7 +244,7 @@ def dongle_atras_de_hub(leitura: Leitura) -> Ordem | None:
     atras = [
         aparelho
         for aparelho in _bluetooth_do_censo(leitura.censo)
-        if aparelho.atras_de_hub
+        if aparelho.atras_de_hub and not _na_ponta_do_extensor(leitura, aparelho)
     ]
     if not atras:
         return None
@@ -546,6 +547,13 @@ def _e_bluetooth(aparelho: Aparelho) -> bool:
 
 def _bluetooth_do_censo(censo: Censo) -> tuple[Aparelho, ...]:
     return tuple(a for a in censo.conectados() if _e_bluetooth(a))
+
+
+def _na_ponta_do_extensor(leitura: Leitura, aparelho: Aparelho) -> bool:
+    return any(
+        leitura.ocupante_da_entrada.get(numero) == aparelho.nome_do_kernel
+        for numero in leitura.entradas_esticadas
+    )
 
 
 def _irradia(leitura: Leitura, numero: str) -> bool:

@@ -179,6 +179,10 @@
   .rotulo .veredito.ruim, .rotulo .veredito.sai { color: var(--color-alerta); }
   .rotulo .veredito.cheia { color: var(--color-ink-faint); }
   .rotulo .porque { display: block; color: var(--color-ink-quiet); }
+  .rotulo .no-extensor { display: block; color: var(--color-ink-quiet); }
+  .soquete .rabicho { position: relative; flex: none; margin-top: .05rem; width: 1.7rem; height: 1.45rem; }
+  .soquete .rabicho::before { content: ""; position: absolute; left: -.2rem; right: -.45rem; top: 50%;
+                              border-top: 2px dashed var(--color-ink-quiet); }
 
   .por-confirmar {
     margin-top: var(--space-2xs); padding: var(--space-2xs) var(--space-xs);
@@ -1162,7 +1166,7 @@ __BASE_COMUM_CSS__</style>
     return { ads: ads, carga: carga, destino: destino, cabe: pico <= SLOTS, sobra: sobra };
   }
 
-  function soqueteHTML(porta, ctx) {
+  function soqueteHTML(porta, ctx, daFilha) {
     var h = "", ap = null, estado = "", vered = "", porque = "", problema = "";
 
     if (ctx.modo === "ideal" && !semLugar(porta)) {
@@ -1185,7 +1189,9 @@ __BASE_COMUM_CSS__</style>
     }
 
     var titulo = emAtributo(ap ? ap.tipo + " — " + ap.nome : rotuloDe(porta.n) + " vazia");
+    var noExtensor = !!porta.esticada && !daFilha;
     h += '<div class="soquete" data-soquete="' + porta.n + '"><span class="num">' + porta.n + "</span>"
+      + (noExtensor ? '<span class="rabicho" aria-hidden="true"></span>' : "")
       + '<button class="plug' + (porta.usb === 3 ? " v3" : "") + '" data-porta="' + porta.n + '"'
       + (estado ? ' data-v="' + estado + '"' : "") + problema
       + ensinaNaEntrada(porta)
@@ -1207,9 +1213,10 @@ __BASE_COMUM_CSS__</style>
     } else {
       h += '<span class="vazio">Vazia</span>';
     }
+    if (noExtensor) h += '<span class="no-extensor" title="' + DICA_DO_EXTENSOR + '">↳ ' + ROTULO_DO_EXTENSOR + "</span>";
     if ((DECLARADO[porta.n] && DECLARADO[porta.n].liga === "hub") || HUB_LIDO[porta.n]) h += '<span class="decl">Hub</span>';
     h += "</span></div>";
-    if (porta.filho) h += '<div class="filho"><div class="cabo">↳ ' + emAtributo(porta.filho.cabo) + "</div>" + soqueteHTML(porta.filho, ctx) + "</div>";
+    if (porta.filho) h += '<div class="filho"><div class="cabo">↳ ' + emAtributo(porta.filho.cabo) + "</div>" + soqueteHTML(porta.filho, ctx, true) + "</div>";
     return h;
   }
 
@@ -1318,13 +1325,15 @@ __BASE_COMUM_CSS__</style>
   }
   function editavelNoProduto(quem) { return !doProduto() || !!quem.modelo; }
 
+  var ROTULO_DO_EXTENSOR = "Extensor";
+  var DICA_DO_EXTENSOR = "Há um cabo de extensão entre esta entrada e o aparelho";
   function chaveDoExtensor(n) {
     var soNaTela = doProduto() && !podeGravar(n);
     if (soNaTela) return "";
     var ligado = !!(DECLARADO[n] || {}).extensor;
     return '<button class="chave" role="switch" aria-checked="' + ligado + '" data-extensor="' + n + '"'
       + ' data-ligado="' + (!ligado) + '"' + gravaNaEntrada(n, "entrada-extensor")
-      + ' title="Há um cabo de extensão entre esta entrada e o aparelho" aria-label="Extensor"><i></i></button>';
+      + ' title="' + DICA_DO_EXTENSOR + '" aria-label="' + ROTULO_DO_EXTENSOR + '"><i></i></button>';
   }
   function semLugar(p) {
     return FACES.some(function (f) { return !!f.semLugar && f.portas.indexOf(p) !== -1; });
@@ -1429,7 +1438,7 @@ __BASE_COMUM_CSS__</style>
             + emAtributo([rotuloDe(m), faceDe(m), ali ? ali.tipo : "Vazia"].join(" · ")) + '</option>';
         }).join("")
       + '</select></span></label>';
-    return h + (chave ? '<div class="campo"><span>Extensor</span>' + chave + "</div>" : "") + mover;
+    return h + (chave ? '<div class="campo"><span>' + ROTULO_DO_EXTENSOR + "</span>" + chave + "</div>" : "") + mover;
   }
   function peDoPainel(n, quem) {
     if (!quem) return "";

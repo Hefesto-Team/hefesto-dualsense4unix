@@ -451,3 +451,67 @@ def test_o_mapa_nao_pinta_de_vermelho() -> None:
     assert "--color-alerta:#ffb86c;" in molde and "--color-lacuna:#f1fa8c;" in molde
     assert dados_do_mapa.CORES_POR_CLASSE["wifi"] == "#ff79c6"
 
+
+A_MARCA_DO_EXTENSOR = r"""
+(function(){
+  const marca = n => {
+    const s = document.querySelector('.soquete[data-soquete="' + n + '"]');
+    const cabo = s && s.querySelector(':scope > .rabicho');
+    const linha = s && s.querySelector(':scope > .rotulo > .no-extensor');
+    return {
+      cabo: !!cabo && cabo.getBoundingClientRect().width > 0
+        && getComputedStyle(cabo, '::before').borderTopStyle === 'dashed',
+      entre: !!cabo && cabo.previousElementSibling.className === 'num'
+        && cabo.nextElementSibling.classList.contains('plug'),
+      linha: linha ? linha.textContent : '',
+    };
+  };
+  const corpo = document.querySelector('.pagina > .corpo');
+  const chave = document.querySelector('#edita [data-extensor]');
+  return JSON.stringify({
+    m13: marca('13'), m14: marca('14'), filha: marca('15a'),
+    chave: chave ? chave.getAttribute('aria-label') : '',
+    alto: corpo.scrollHeight,
+    linha: parseFloat(getComputedStyle(document.querySelector('.soquete .rotulo')).lineHeight),
+    larga: document.documentElement.scrollWidth > window.innerWidth + 1
+      || [...document.querySelectorAll('#faces .rolar')].some(r => r.scrollWidth > r.clientWidth + 1),
+  });
+})()
+"""
+
+ABRIR_A_14 = ("(function(){ document.querySelector('.plug[data-porta=\"14\"]').click();"
+              " return 'aberta'; })()")
+VIRAR_A_CHAVE = ("(function(){ document.querySelector('#edita [data-extensor]').click();"
+                 " return 'virou'; })()")
+
+
+def test_a_entrada_com_extensor_mostra_a_marca_no_mapa() -> None:
+    censo = json.loads(json.dumps(dados_do_mapa.CENSO_DE_EXEMPLO))
+    hub = next(f for f in censo["faces"] if any(p["n"] == "13" for p in f["portas"]))
+    next(p for p in hub["portas"] if p["n"] == "13").update(
+        esticada=True, cabo=arranjo_desta_maquina.CABO_DECLARADO)
+    chegou = json.dumps(censo, ensure_ascii=False)
+    lido = _o_mapa_na_tela([
+        A_MARCA_DO_EXTENSOR, ABRIR_A_14, VIRAR_A_CHAVE, A_MARCA_DO_EXTENSOR,
+        VIRAR_A_CHAVE, A_MARCA_DO_EXTENSOR,
+        f"window.hefestoArranjo({chegou}, false)", A_MARCA_DO_EXTENSOR,
+    ])
+    antes, ligada, desligada, lida = lido[0], lido[3], lido[5], lido[7]
+    nada = {"cabo": False, "entre": False, "linha": ""}
+    assert antes["m13"] == nada and antes["m14"] == nada, (
+        f"a entrada sem extensor saiu com a marca: {antes}")
+    assert antes["filha"] == nada, (
+        f"a entrada-filha já diz o cabo na linha de cima e ganhou a marca de novo: {antes}")
+    assert ligada["chave"], f"o balão da entrada 14 não trouxe a chave do extensor: {ligada}"
+    com = {"cabo": True, "entre": True, "linha": "↳ " + ligada["chave"]}
+    assert ligada["m14"] == com, (
+        f"a chave do extensor ligada não pôs o cabo tracejado e a linha na entrada: {ligada}")
+    assert not ligada["larga"], f"o cabo tracejado alargou o mapa: {ligada}"
+    assert ligada["alto"] - desligada["alto"] <= ligada["linha"] + 1, (
+        f"a marca custou mais que a linha dela na altura do mapa: {ligada} e {desligada}")
+    assert desligada["m14"] == nada, f"a chave desligada deixou a marca: {desligada}"
+    assert lida["m13"] == com and lida["m14"] == nada, (
+        f"a entrada que a máquina diz estar no extensor não mostra a marca: {lida}")
+    assert not lida["larga"], f"o cabo tracejado alargou o mapa: {lida}"
+    assert lida["alto"] - antes["alto"] <= lida["linha"] + 1, (
+        f"a marca custou mais que a linha dela na altura do mapa: {lida} e {antes}")
