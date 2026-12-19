@@ -8,6 +8,8 @@ import re
 import socket
 import tarfile
 import threading
+import time
+from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -39,6 +41,8 @@ from hefesto_dualsense4unix.interface import controle_vivo as cv
 from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 from hefesto_dualsense4unix.interface import frases_banidas
 from hefesto_dualsense4unix.interface import hefesto_vivo as hv
+from hefesto_dualsense4unix.interface import janela as jn
+from gi.repository import Gtk  # isort: skip
 from hefesto_dualsense4unix.interface import regua_do_mockup as regua
 from hefesto_dualsense4unix.interface.pacotes import a05_vibracao as a05
 from hefesto_dualsense4unix.interface.pacotes import GESTOS_QUE_MEXEM
@@ -1005,3 +1009,69 @@ def test_o_vibra_com_grava_em_todo_controle_pelo_gesto_dos_motores(
         assert re.findall(r'class="mk-op on"[^>]*>([^<]+)', tique) == acesos
     with pytest.raises(RuntimeError, match="não é uma escolha"):
         pacote.vibra_com_da_modificacao(ctx, {"v": "toque:tudo_alto"}, p)
+
+
+CENARIO = (200, 40, 120)
+LARGURA, ALTURA = 400, 300
+
+
+class _PaginaQueSoPintaInteira(Gtk.DrawingArea):
+    def __init__(self) -> None:
+        super().__init__()
+        self.set_size_request(LARGURA, ALTURA)
+        self.connect("draw", self._pintar)
+
+    def get_zoom_level(self) -> float:
+        return 1.0
+
+    def _pintar(self, _area: Any, cr: Any) -> bool:
+        x0, y0, x1, y1 = cr.clip_extents()
+        if x1 - x0 >= LARGURA and y1 - y0 >= ALTURA:
+            cr.set_source_rgb(*(c / 255 for c in CENARIO))
+            cr.paint()
+        return False
+
+
+def _rodar(segundos: float) -> None:
+    fim = time.monotonic() + segundos
+    while time.monotonic() < fim:
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        time.sleep(0.005)
+
+
+@pytest.fixture
+def cena() -> Iterator[tuple[Any, Any]]:
+    pagina = _PaginaQueSoPintaInteira()
+    giro = jn.GiroDaEspera(pagina)
+    janela = Gtk.OffscreenWindow()
+    janela.add(getattr(giro, "camada", pagina))
+    janela.show_all()
+    _rodar(0.1)
+    try:
+        yield janela, giro
+    finally:
+        giro.soltar()
+        janela.destroy()
+
+
+def _cores_em_volta_do_centro(janela: Any) -> list[tuple[int, int, int]]:
+    foto = janela.get_pixbuf()
+    cru, passo, canais = foto.get_pixels(), foto.get_rowstride(), foto.get_n_channels()
+    meio = jn.TAMANHO_DO_GIRO_PX // 2
+    cx, cy = LARGURA // 2, ALTURA // 2 + jn.DESCIDA_DO_CENTRO_PX
+    return [tuple(cru[y * passo + x * canais:][:3])
+            for y in range(cy - meio, cy + meio) for x in range(cx - meio, cx + meio)]
+
+
+def test_o_giro_aparece_sobre_o_cenario_sem_quadrado_em_volta(cena: tuple[Any, Any]) -> None:
+    janela, giro = cena
+    giro._mostrar()
+    _rodar(0.3)
+    cores = _cores_em_volta_do_centro(janela)
+    assert giro.visivel
+    assert cores[0] == cores[-1] == CENARIO, (cores[0], cores[-1])
+    assert len(set(cores)) > 1, "o giro não foi desenhado"
+    giro.soltar()
+    _rodar(0.1)
+    assert set(_cores_em_volta_do_centro(janela)) == {CENARIO}, "o giro ficou na tela"
