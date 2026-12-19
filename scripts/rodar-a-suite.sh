@@ -6,18 +6,24 @@ PY="${HEFESTO_PY:-$RAIZ/.venv/bin/python}"; [ -x "$PY" ] || PY="$(command -v pyt
 FAIXAS="${FAIXAS:-4}"
 
 rodar_um() {
-  local lote="$1" rc tmp="${1/lote-/t}"
+  local lote="$1" rc tmp="${1/lote-/t}" teto="${HEFESTO_TETO_DO_LOTE_S:-600}"
   if [ "${#tmp}" -le 20 ]; then mkdir -p "$tmp"; else tmp=$(mktemp -d /tmp/l.XXXXXX) || return 2; fi
   TMP_DO_LOTE=$tmp
   trap 'rm -rf --one-file-system "$TMP_DO_LOTE"' EXIT
   trap 'exit 143' TERM INT
   # shellcheck disable=SC2046
-  TMPDIR="$tmp" timeout 600 "$PY" -m pytest -q -p no:cacheprovider $(cat "$lote") > "$lote.log" 2>&1
+  TMPDIR="$tmp" timeout "$teto" "$PY" -m pytest -q -p no:cacheprovider $(cat "$lote") > "$lote.log" 2>&1
   rc=$?
+  if [ "$rc" = 124 ]; then
+    rm -rf --one-file-system "$tmp"
+    echo "CORTADO pelo teto de $teto s, antes do resumo: $lote.log"
+    echo "testes reprovados até o corte: $(grep -aoE '^[.sxFE]+' "$lote.log" | tr -cd 'FE' | wc -c); parou em: $(grep -aoE '\[ *[0-9]+%\]' "$lote.log" | tail -n 1)"
+    return 1
+  fi
   grep -oE '^(FAILED|ERROR) [^ ]+' "$lote.log" | cut -d' ' -f2 > "$lote.outra-vez"
   if [ "$rc" = 1 ] && [ -s "$lote.outra-vez" ]; then
     # shellcheck disable=SC2046
-    TMPDIR="$tmp" timeout 600 "$PY" -m pytest -q -p no:cacheprovider $(cat "$lote.outra-vez") > "$lote.segunda.txt" 2>&1 \
+    TMPDIR="$tmp" timeout "$teto" "$PY" -m pytest -q -p no:cacheprovider $(cat "$lote.outra-vez") > "$lote.segunda.txt" 2>&1 \
       && { rc=0; sed 's/^/INSTÁVEL, passou na segunda vez: /' "$lote.outra-vez"; }
   fi
   rm -rf --one-file-system "$tmp"
