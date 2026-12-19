@@ -188,6 +188,92 @@ class TestOGravadorNaoCaiNaFontePadrao:
         assert {"node.dont-fallback=true", "node.dont-reconnect=true"} <= set(pedido)
 
 
+def _tom(amplitude: float, segundos: float, taxa: int = 48000) -> bytes:
+    return b"".join(
+        struct.pack("<ff", *(2 * [amplitude * math.sin(2 * math.pi * 440 * i / taxa)]))
+        for i in range(int(taxa * segundos))
+    )
+
+
+def _fonte_de_bytes(dados: bytes) -> Any:
+    resto = {"dados": dados}
+
+    def _ler(quantos: int) -> bytes:
+        pedaco, resto["dados"] = resto["dados"][:quantos], resto["dados"][quantos:]
+        return pedaco
+
+    return _ler
+
+
+def _tocar(flutuante: bytes) -> tuple[list[float], list[int]]:
+    fonte = af.fonte_limitada(_fonte_de_bytes(flutuante), taxa=48000)
+    saida = b""
+    while pedaco := fonte(1920):
+        saida += pedaco
+    entrou = [v[0] for v in struct.iter_unpack("<f", flutuante)]
+    return entrou, [v[0] for v in struct.iter_unpack("<h", saida)]
+
+
+class TestOVolumeAcimaDeCemNaoCortaNoTeto:
+    def test_o_gravador_do_no_grava_em_ponto_flutuante(self) -> None:
+        formatos = {m for _binario, modelo in af.GRAVADORES_DO_MONITOR for m in modelo
+                    if m.startswith("--format=")}
+        assert formatos == {"--format=f32", "--format=float32le"}
+
+    def test_o_que_passa_do_teto_sai_inteiro_e_mais_baixo(self) -> None:
+        entrou, saiu = _tocar(_tom(2.7, 1.0))
+        assert len(saiu) == len(entrou)
+        firme = slice(2 * 960, None)
+        no_teto = sum(1 for v in saiu[firme] if abs(v) >= 32767)
+        assert no_teto < len(saiu[firme]) // 100, no_teto
+        produto = sum(a * b for a, b in zip(entrou[firme], saiu[firme], strict=True))
+        norma = math.sqrt(sum(a * a for a in entrou[firme]) * sum(b * b for b in saiu[firme]))
+        assert produto / norma > 0.999, produto / norma
+        assert max(abs(v) for v in saiu[firme]) > 30000
+
+    def test_dentro_da_faixa_o_som_sai_como_veio(self) -> None:
+        entrou, saiu = _tocar(_tom(0.8, 0.2))
+        assert saiu == [round(v * 32767.0) for v in entrou]
+
+    def test_depois_do_pico_o_ganho_volta_aos_poucos(self) -> None:
+        entrou, saiu = _tocar(_tom(2.7, 0.2) + _tom(0.5, 1.0))
+        logo_depois = saiu[2 * 9600: 2 * 9600 + 960]
+        assert max(abs(v) for v in logo_depois) < 0.5 * 32767 * 0.6
+        assert saiu[-960:] == [round(v * 32767.0) for v in entrou[-960:]]
+
+    def test_fonte_seca_e_leitura_quebrada_nao_levantam(self) -> None:
+        assert af.fonte_limitada(_fonte_de_bytes(b""), taxa=48000)(1920) == b""
+        assert af.fonte_limitada(_fonte_de_bytes(_tom(0.5, 0.001) + b"\x00\x01\x02"), taxa=48000)(
+            1920) == b"".join(struct.pack("<h", round(v[0] * 32767.0))
+                              for v in struct.iter_unpack("<f", _tom(0.5, 0.001)))
+        ruim = struct.pack("<ffff", float("nan"), float("inf"), float("-inf"), 0.25)
+        assert struct.unpack("<hhhh", af.fonte_limitada(_fonte_de_bytes(ruim), taxa=48000)(8)) == (
+            0, 32767, -32767, 8192)
+
+    def test_a_fonte_do_no_ja_vem_limitada(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(af.shutil, "which", lambda nome: f"/usr/bin/{nome}")
+        monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda: True)
+        monkeypatch.setattr(af, "serial_do_no", lambda _no: 41)
+        monkeypatch.setattr(af, "conferir_o_alvo_do_gravador", lambda _rotulo: "hefesto_som_0000ab")
+        leitura, escrita = os.pipe()
+        os.write(escrita, _tom(2.7, 0.05))
+        os.close(escrita)
+
+        class _Gravador:
+            stdout = os.fdopen(leitura, "rb", buffering=0)
+
+        try:
+            fonte, _proc, motivo = af.fonte_do_monitor_do_no(
+                "hefesto_som_0000ab", uniq="aa:bb:cc:00:00:01", abrir=lambda _argv: _Gravador())
+            assert fonte is not None, motivo
+            pcm = fonte(1920)
+        finally:
+            _Gravador.stdout.close()
+        assert len(pcm) == 1920
+        amostras = [v[0] for v in struct.iter_unpack("<h", pcm)]
+        assert sum(1 for v in amostras[96:] if abs(v) >= 32767) < len(amostras) // 20
+
+
 class TestORitmoImpedeAInundacao:
     def test_cada_quadro_tem_prazo_e_o_prazo_nao_deriva(self) -> None:
         agora = {"t": 0.0}
