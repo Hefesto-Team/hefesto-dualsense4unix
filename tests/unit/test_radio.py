@@ -1478,6 +1478,9 @@ class _PonteDeMentira:
     def terminou_sozinha(self) -> bool:
         return False
 
+    def levou_algo(self) -> bool:
+        return True
+
 
 @pytest.fixture
 def som(monkeypatch: pytest.MonkeyPatch) -> Any:
@@ -1559,6 +1562,43 @@ def test_quem_espera_vaga_nao_acorda_a_volta_e_a_resposta_acorda(
     assert sub._volta_pedida is False
     sub._esquecer_a_espera(CONTROLE_3)
     assert sub._volta_pedida is True and sub._acordar.is_set()
+
+
+def test_a_ponte_do_som_calada_fica_de_pe_no_prazo_e_cede_a_quem_espera_vaga(
+    som: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sub, _ = som
+    agora = [100.0]
+    sub._relogio = lambda: agora[0]
+    tocando = [True]
+    monkeypatch.setattr(af, "sink_esta_tocando", lambda nome, *_a, **_k: tocando[0])
+    sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
+    ponte = sub._pontes[CONTROLE_1_A3]
+    assert sub._modo_da_ponte[CONTROLE_1_A3] == "som"
+    tocando[0] = False
+    agora[0] += mod.PONTE_CALADA_FICA_S - 1
+    sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
+    assert sub._pontes.get(CONTROLE_1_A3) is ponte, (
+        "a ponte desceu na primeira pausa e o próximo som chega mudo")
+    assert not sub.por_que_sem_ponte(CONTROLE_1_A3)
+    sub._esperando_vaga = frozenset({(CONTROLE_2_A3, "som")})
+    sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
+    assert CONTROLE_1_A3 not in sub._pontes, "a ponte calada segurou a vaga de quem quer tocar"
+    tocando[0] = True
+    sub._esperando_vaga = frozenset()
+    sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
+    tocando[0] = False
+    agora[0] += mod.PONTE_CALADA_FICA_S + 1
+    sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
+    assert CONTROLE_1_A3 not in sub._pontes, "a ponte calada passou do prazo e não desceu"
+    assert sub.por_que_sem_ponte(CONTROLE_1_A3), "a ponte desceu sem dizer o porquê à tela"
+    monkeypatch.setattr(_PonteDeMentira, "levou_algo", lambda _self: False)
+    tocando[0] = True
+    sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
+    tocando[0] = False
+    agora[0] += 1
+    sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
+    assert CONTROLE_1_A3 not in sub._pontes, "a ponte do fluxo mudo ficou de pé sem ter levado som"
 
 
 def test_a_ponte_que_terminou_sozinha_sai_e_a_sob_demanda_religa(som: Any) -> None:

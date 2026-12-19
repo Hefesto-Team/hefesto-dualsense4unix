@@ -61,6 +61,8 @@ RECUO_DO_OUVIDO_SEM_FONTE_S = 5.0
 
 OLHAR_S = 5.0
 
+PONTE_CALADA_FICA_S = 30.0
+
 PAR_DO_TESTE_DA_HAPTICA: tuple[int, int] = (127, 127)
 
 ENERGIA_DO_TESTE = 1.0
@@ -614,6 +616,7 @@ class AltoFalanteSubsystem:
     _aparelho_de: Mapping[str, str] = MappingProxyType({})
     _endpoint_da_ponte: Mapping[str, str] = MappingProxyType({})
     _leva_da_ponte: Mapping[str, bool] = MappingProxyType({})
+    _som_visto_em: Mapping[str, float] = MappingProxyType({})
     _cabo: Any = None
     _ouvidos_das_placas: Mapping[str, Any] = MappingProxyType({})
     _ouvidos_do_radio: Mapping[str, Any] = MappingProxyType({})
@@ -2008,6 +2011,7 @@ class AltoFalanteSubsystem:
             )
             if som_toca:
                 tocam.add(uniq)
+                self._som_visto_em = MappingProxyType({**self._som_visto_em, uniq: self._relogio()})
             lendo = endpoint.nome if (endpoint_aberto and endpoint is not None) else ""
             frente_toca = self._a_frente_toca(lendo)
             if (
@@ -2020,6 +2024,8 @@ class AltoFalanteSubsystem:
             ):
                 escutar[lendo] = (uniq, CANAIS_DA_HAPTICA, "ouvido-haptica")
             if not som_toca and not leva and not frente_toca:
+                if self._a_ponte_calada_fica(uniq):
+                    continue
                 self._descer_ponte_ociosa(uniq)
                 self._dizer_por_que_sem_ponte(
                     uniq,
@@ -2164,6 +2170,9 @@ class AltoFalanteSubsystem:
         self._leva_da_ponte = MappingProxyType(leva_de)
         self._esperando_vaga = frozenset(esperando)
         self._caiu_vazia = frozenset(u for u in self._caiu_vazia if u in vivos)
+        self._som_visto_em = MappingProxyType(
+            {u: t for u, t in self._som_visto_em.items() if u in vivos}
+        )
         self._sem_ponte_porque = MappingProxyType(
             {u: m for u, m in self._sem_ponte_porque.items() if u in vivos}
         )
@@ -2339,6 +2348,17 @@ class AltoFalanteSubsystem:
         else:
             logger.info("som_ponte_solta_a_haptica", uniq=uniq, de_pe=True)
         return True
+
+    def _a_ponte_calada_fica(self, uniq: str) -> bool:
+        if uniq not in self._pontes or self._modo_da_ponte.get(uniq) != "som":
+            return False
+        if self._esperando_vaga:
+            return False
+        levou = getattr(self._pontes[uniq], "levou_algo", None)
+        if not callable(levou) or levou() is not True:
+            return False
+        visto = self._som_visto_em.get(uniq)
+        return visto is not None and self._relogio() - visto < PONTE_CALADA_FICA_S
 
     @staticmethod
     def _motivo_da_ponte_ociosa(uniq: str, endpoint: Any, endpoint_aberto: bool) -> str:
@@ -2606,6 +2626,8 @@ class AltoFalanteSubsystem:
         recuos = list(getattr(self, "_ouvido_sem_fonte", {}).values())
         prazos += [q + RECUO_DO_OUVIDO_SEM_FONTE_S for _u, q in recuos]
         prazos += [t + TETO_DO_RUMBLE_FIXADO_S for t in list(self._teste_da_haptica.values())]
+        prazos += [visto + PONTE_CALADA_FICA_S for uniq, visto in self._som_visto_em.items()
+                   if uniq in self._pontes]
         if self._a_confirmar:
             prazos.append(self._fim_da_volta + CONFIRMA_A_SAIDA_S)
         olhado = self._olhado_em
