@@ -1,0 +1,234 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a pasta da chave que não se lê não vira desligado de propósito",
+   "arquivo": "src/hefesto_dualsense4unix/utils/chave.py",
+   "de": "        raise PastaIlegivel(alvo.parent, exc) from exc\n",
+   "para": "        return f\"pasta ilegível ({exc})\"\n",
+   "antigos": [
+    "tests/unit/test_a_chave_e_a_permissao_dizem_o_que_sao.py"
+   ]
+  },
+  {
+   "o_que": "a conta que sai da frente solta os nós virtuais e a volta os refaz",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        else:\n            await _os_nos_virtuais_quando_a_acl_sair(daemon)\n",
+   "para": "        else:\n            pass\n",
+   "antigos": [
+    "tests/unit/test_a_conta_que_sai_da_frente_solta_os_nos_virtuais.py"
+   ]
+  },
+  {
+   "o_que": "cada um dos quatro controles ganha o seu nó de som com nome próprio",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "        self.nome = nome_do_sink(uniq)\n",
+   "para": "        self.nome = PREFIXO_SINK_DO_SOM + \"um\"\n",
+   "antigos": [
+    "tests/unit/test_a_mesa_de_quatro_sobe_no_daemon.py"
+   ]
+  },
+  {
+   "o_que": "a sentinela só varre de novo depois do evento do inotify",
+   "arquivo": "src/hefesto_dualsense4unix/core/escritor_cru.py",
+   "de": "        if self._vigia is not None and self._pendente and alvos:\n            return True\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_a_sentinela_so_varre_depois_do_evento.py"
+   ]
+  },
+  {
+   "o_que": "um trabalho lento por laço não segura o resto do pool de fundo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "VAGAS_DO_FUNDO = 6\n",
+   "para": "VAGAS_DO_FUNDO = 5\n",
+   "antigos": [
+    "tests/unit/test_a_sondagem_tem_pool_proprio.py"
+   ]
+  },
+  {
+   "o_que": "a troca de serviço espera o desligamento do antigo e não o mata com SIGKILL",
+   "arquivo": "src/hefesto_dualsense4unix/utils/single_instance.py",
+   "de": "        logger.warning(\"single_instance_sigterm_negado\", pid=pid, err=str(exc))\n        return\n\n    deadline = time.monotonic() + PRAZO_DO_DESLIGAMENTO_S\n",
+   "para": "        logger.warning(\"single_instance_sigterm_negado\", pid=pid, err=str(exc))\n        return\n\n    deadline = time.monotonic() + 1.0\n",
+   "antigos": [
+    "tests/unit/test_a_troca_de_daemon_espera_o_desligamento.py"
+   ]
+  },
+  {
+   "o_que": "o pedido que falha conta como erro nas métricas do IPC",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_server.py",
+   "de": "        status = \"erro\"\n        try:\n            result = await handler(params)\n",
+   "para": "        status = \"ok\"\n        try:\n            result = await handler(params)\n",
+   "antigos": [
+    "tests/unit/test_as_metricas_contam_o_que_a_pagina_promete.py"
+   ]
+  },
+  {
+   "o_que": "o arquivo das métricas estragado conta como desligado",
+   "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+   "de": "        flag = config_dir() / _METRICS_FLAG_FILE\n        if not flag.exists():\n            return False\n        data = json.loads(flag.read_text(encoding=\"utf-8\") or \"{}\")\n    except Exception:\n        return False\n",
+   "para": "        flag = config_dir() / _METRICS_FLAG_FILE\n        if not flag.exists():\n            return False\n        data = json.loads(flag.read_text(encoding=\"utf-8\") or \"{}\")\n    except Exception:\n        return True\n",
+   "antigos": [
+    "tests/unit/test_as_metricas_ligam_pela_mao.py"
+   ]
+  },
+  {
+   "o_que": "o laço do leitor resolve a base e valida o CRC uma vez por relatório",
+   "arquivo": "src/hefesto_dualsense4unix/core/physical_report_reader.py",
+   "de": "            self._observe_mic_button(data, base)\n",
+   "para": "            self._observe_mic_button(data)\n",
+   "antigos": [
+    "tests/unit/test_daemon_acordado_01_o_laco_que_valida_quatro_vezes.py"
+   ]
+  },
+  {
+   "o_que": "dois tiques externos pendurados seguidos degradam e param de agendar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "                self._external_tick_degraded = True\n",
+   "para": "                pass\n",
+   "antigos": [
+    "tests/unit/test_daemon_hang01_external_tick.py"
+   ]
+  },
+  {
+   "o_que": "renumerar um controle republica a luz do jogador com o sync forçado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "                get_coop_manager(self.daemon).sync(force=True)\n",
+   "para": "                get_coop_manager(self.daemon).sync(force=False)\n",
+   "antigos": [
+    "tests/unit/test_daemon_inputs_de_todo_controle_e_a_lampada.py"
+   ]
+  },
+  {
+   "o_que": "recarregar a configuração refaz o gerente de atalhos com a ação nova do PS",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        self.config = new_config\n        stop_hotkey_manager(self)\n        start_hotkey_manager(self)\n",
+   "para": "        self.config = new_config\n",
+   "antigos": [
+    "tests/unit/test_daemon_reload.py"
+   ]
+  },
+  {
+   "o_que": "o carimbo do nascimento da instância que some é esquecido",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/sinal_da_barra.py",
+   "de": "        for morta in [c for c in self._carimbos if c not in vivas]:\n            del self._carimbos[morta]\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_o_carimbo_do_nascimento_no_tique_de_hotplug.py"
+   ]
+  },
+  {
+   "o_que": "a conexão muda das métricas cai sozinha no prazo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/metrics.py",
+   "de": "        timeout = PRAZO_DO_CLIENTE_S\n",
+   "para": "        timeout = None\n",
+   "antigos": [
+    "tests/unit/test_o_cliente_mudo_nao_prende_as_metricas.py"
+   ]
+  },
+  {
+   "o_que": "a pergunta do estado lê do guardado e não lê a porta no fio do laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "    def _controles_sem_driver_payload(self) -> dict[str, Any]:\n        if le_so_do_guardado.get():\n",
+   "para": "    def _controles_sem_driver_payload(self) -> dict[str, Any]:\n        if False:\n",
+   "antigos": [
+    "tests/unit/test_o_estado_do_servico_se_le_sem_parar_o_laco.py"
+   ]
+  },
+  {
+   "o_que": "com o vigia do /dev/input armado, a cura do evdev só corre pelo evento e fora do laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if dono is None and agora >= self._proxima:\n",
+   "para": "        if agora >= self._proxima:\n",
+   "antigos": [
+    "tests/unit/test_o_laco_do_controle_nao_espera_o_pool.py"
+   ]
+  },
+  {
+   "o_que": "a subida do autoswitch prova a conexão do Xlib fora do fio do laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/autoswitch.py",
+   "de": "    leitor_da_janela = await asyncio.to_thread(_build_diag_window_reader, daemon.store)\n",
+   "para": "    leitor_da_janela = _build_diag_window_reader(daemon.store)\n",
+   "antigos": [
+    "tests/unit/test_o_laco_nao_espera_processo_nem_xlib.py"
+   ]
+  },
+  {
+   "o_que": "a volta da reconexão que levanta diz a pilha uma vez e é refeita",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "                falhando = True\n                await _wait_or_stop(daemon, RECONNECT_PROBE_INTERVAL_SEC)\n                continue\n",
+   "para": "                falhando = True\n                return\n",
+   "antigos": [
+    "tests/unit/test_o_laco_que_morre_ou_trava_volta_sozinho.py"
+   ]
+  },
+  {
+   "o_que": "com acionador aberto na ponte, o laço sem controle segue a 60 Hz",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        or a_ponte_tem_acionador_aberto(daemon)\n        or o_p1_que_nasce(daemon) is not None\n",
+   "para": "        or o_p1_que_nasce(daemon) is not None\n",
+   "antigos": [
+    "tests/unit/test_o_laco_sem_controle_dorme_ate_o_proximo_relogio.py"
+   ]
+  },
+  {
+   "o_que": "sem evento no inotify, a ficha do dono não muda e a pergunta não faz trabalho de disco",
+   "arquivo": "src/hefesto_dualsense4unix/core/o_dono_do_evento.py",
+   "de": "            except BlockingIOError:\n                return\n            except OSError:\n",
+   "para": "            except BlockingIOError:\n                self._subir_tudo()\n                return\n            except OSError:\n",
+   "antigos": [
+    "tests/unit/test_o_repouso_espera_o_evento.py"
+   ]
+  },
+  {
+   "o_que": "o registro próprio do serviço guarda a linha do stderr com o endereço mascarado",
+   "arquivo": "src/hefesto_dualsense4unix/utils/logging_config.py",
+   "de": "    mascarado = mascarar_a_linha(texto)\n    _REGISTRO.por(mascarado)\n",
+   "para": "    mascarado = mascarar_a_linha(texto)\n    _REGISTRO.por(texto)\n",
+   "antigos": [
+    "tests/unit/test_o_servico_guarda_o_proprio_registro.py"
+   ]
+  },
+  {
+   "o_que": "o corrigir com o systemctl mudo recusa sem tocar no processo improvisado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+   "de": "    if not _ha_como_subir_a_unit() or not _o_systemd_responde():\n",
+   "para": "    if not _ha_como_subir_a_unit():\n",
+   "antigos": [
+    "tests/unit/test_os_botoes_do_servico_improvisado_conferem_antes_de_agir.py"
+   ]
+  },
+  {
+   "o_que": "o dono do nome do fio instalado duas vezes não embrulha duas vezes",
+   "arquivo": "src/hefesto_dualsense4unix/utils/nome_do_fio.py",
+   "de": "    global _original\n    if _original is not None:\n        return True\n",
+   "para": "    global _original\n",
+   "antigos": [
+    "tests/unit/test_os_fios_do_servico_tem_nome.py"
+   ]
+  },
+  {
+   "o_que": "o eixo parado desde a abertura chega com a posição real lida no nó",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            self._semear_posicao_de_repouso(posicoes, ecodes)\n",
+   "para": "            pass\n",
+   "antigos": [
+    "tests/unit/test_semente_do_repouso_o_eixo_parado_chega_como_128.py"
+   ]
+  },
+  {
+   "o_que": "depois da queda, o status, o estado inteiro e a lista de controles dizem o mesmo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "            \"connected\": bool(controller and controller.connected),\n            \"transport\": controller.transport if controller else None,\n            \"active_profile\": snap.active_profile,\n",
+   "para": "            \"connected\": bool(controller and controller.connected),\n            \"transport\": controller.transport if controller else self.controller.get_transport(),\n            \"active_profile\": snap.active_profile,\n",
+   "antigos": [
+    "tests/unit/test_tres_rotas_concordam_apos_a_queda.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 294000,
+  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia."
+ }
+}

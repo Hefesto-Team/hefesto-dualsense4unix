@@ -16,7 +16,7 @@ from hefesto_dualsense4unix.daemon.subsystems import coop as coop_mod
 from hefesto_dualsense4unix.daemon.subsystems.coop import get_coop_manager
 from hefesto_dualsense4unix.daemon.subsystems.gamepad import OP1QueNasce
 from hefesto_dualsense4unix.integrations import virtual_pad
-from tests.unit.test_a_conta_que_sai_da_frente_solta_os_nos_virtuais import (
+from tests.unit.test_laco_do_servico import (
     _PASSOS,
     _PRAZO_S,
     _SEM_ACL,
