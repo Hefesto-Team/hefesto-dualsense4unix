@@ -3591,7 +3591,7 @@ def _fechar_a_fase(item: Any, fase: str) -> None:
         f"{len(atos)} ato(s) de lançador; sem a guarda, isso fecharia (ou "
         "abriria) o lançador de quem roda a suíte:",
         *relato,
-        "  Dublê o ato no próprio teste (como `test_o_reiniciar_repoe_o_lancador.py`"
+        "  Dublê o ato no próprio teste (como `test_lancamento_do_jogo.py`"
         " dubla `rl.repor`), ou declare-o pela fixture `ato_de_proposito`.",
     ]))
 

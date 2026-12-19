@@ -14,7 +14,7 @@ from tests.unit.apoio_o_pino_chega_a_qualquer_computador import (
     _pino_na,
     _steam_de_verdade,
 )
-from tests.unit.test_opcoes_por_jogo_01_uma_linha_um_dono import (  # noqa: F401
+from tests.unit.test_lancamento_do_jogo import (  # noqa: F401
     APPID,
     OPCOES,
     _a_steam_esta_fechada,

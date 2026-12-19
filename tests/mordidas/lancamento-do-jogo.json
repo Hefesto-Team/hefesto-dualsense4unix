@@ -1,0 +1,189 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a chave de jogo de fora recusa o nome com espaço",
+   "arquivo": "src/hefesto_dualsense4unix/mods/manifesto.py",
+   "de": "    r\"|jogo:(?P<mod>[a-z0-9][a-z0-9_-]{0,31}):[A-Za-z0-9][A-Za-z0-9._-]{0,119})\\Z\")\n",
+   "para": "    r\"|jogo:(?P<mod>[a-z0-9][a-z0-9_-]{0,31}):[A-Za-z0-9][A-Za-z0-9._ -]{0,119})\\Z\")\n",
+   "antigos": [
+    "tests/unit/test_a_chave_do_jogo_vale_para_todo_lancador.py"
+   ]
+  },
+  {
+   "o_que": "o arquivo novo na pasta do jogo muda a roupa sem limpar o cache",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/a_roupa_do_jogo.py",
+   "de": "    if _chave(raiz, [Path(c) for c, _t, _m in chave[1:]]) != chave:\n",
+   "para": "    if False:\n",
+   "antigos": [
+    "tests/unit/test_a_roupa_do_jogo_ve_a_subpasta_e_o_aquecimento_segue.py"
+   ]
+  },
+  {
+   "o_que": "o vigia do jogo novo aponta o arquivo da conta pelo especificador da casa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/vigia_do_jogo_novo.py",
+   "de": "        return \"%h/\" + caminho.relative_to(base).as_posix().replace(\"%\", \"%%\")\n",
+   "para": "        return caminho.as_posix().replace(\"%\", \"%%\")\n",
+   "antigos": [
+    "tests/unit/test_as_configuracoes_chegam_ao_jogo_novo.py"
+   ]
+  },
+  {
+   "o_que": "a cópia do jogo excluído nem é reescrita pela carona",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/cura_por_estrada.py",
+   "de": "        if str(arquivo) in excluidas or arquivo.is_symlink() or not arquivo.is_file():\n",
+   "para": "        if arquivo.is_symlink() or not arquivo.is_file():\n",
+   "antigos": [
+    "tests/unit/test_as_solucoes_nos_lancadores.py"
+   ]
+  },
+  {
+   "o_que": "anotar sem a trava diz ocupada em vez de escrever por cima",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/lista_de_exclusao.py",
+   "de": "        return _anotar_na_trava(destino, novos) if na_mao else \"ocupada\"\n",
+   "para": "        return _anotar_na_trava(destino, novos)\n",
+   "antigos": [
+    "tests/unit/test_a_janela_espera_a_trava_e_diz_a_causa.py"
+   ]
+  },
+  {
+   "o_que": "tirar da lista devolve o yml do Lutris byte a byte",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/lista_de_exclusao.py",
+   "de": "    if cpe.devolver_ao_jogo_do_lutris(achada.lutris) == \"erro\":\n",
+   "para": "    if False:\n",
+   "antigos": [
+    "tests/unit/test_a_exclusao_mora_na_camada_do_jogo.py"
+   ]
+  },
+  {
+   "o_que": "a lista de variáveis do lançador segue a fonte do produto",
+   "arquivo": "assets/hefesto-launch.sh",
+   "de": "            SDL_JOYSTICK_HIDAPI=*)               printf",
+   "para": "            SDL_JOYSTICK_HIDAPI_FORA=*)          printf",
+   "antigos": [
+    "tests/unit/test_o_ambiente_do_jogo_sai_do_arme.py"
+   ]
+  },
+  {
+   "o_que": "a janela do programa da extensão se reconhece em qualquer caixa",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/steam_app.py",
+   "de": "    alvo = wm_class.strip().casefold()\n",
+   "para": "    alvo = wm_class.strip()\n",
+   "antigos": [
+    "tests/unit/test_o_nucleo_nao_escreve_nome_de_lancador_nem_de_extensao.py"
+   ]
+  },
+  {
+   "o_que": "o jogo GDK sem o ajudante ganha o estorvo sem conta",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/prontuario_dos_jogos.py",
+   "de": "                sem_conta=jogo_gdk_sem_ajudante(raiz) if examinar else False,\n",
+   "para": "                sem_conta=False,\n",
+   "antigos": [
+    "tests/unit/test_o_prontuario_diz_sem_conta_sem_o_ajudante.py"
+   ]
+  },
+  {
+   "o_que": "com zero controles físicos num dos lados o aviso do ambiente congelado não sai",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "        if entrega.fisicos <= 0 or atual[4] <= 0:\n",
+   "para": "        if False:\n",
+   "antigos": [
+    "tests/unit/test_o_aviso_do_ambiente_congelado_compara_com_o_que_o_jogo_recebeu.py"
+   ]
+  },
+  {
+   "o_que": "o bloco com prazo do leitor acima do teto fica de fora sem levar as outras",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
+   "de": "            or not 0 < prazo <= PRAZO_MAXIMO_DO_LEITOR_S):\n",
+   "para": "            or not 0 < prazo):\n",
+   "antigos": [
+    "tests/unit/test_o_lancador_vem_da_modificacao.py"
+   ]
+  },
+  {
+   "o_que": "a identidade do jogo de fora não passa adiante ao jogo",
+   "arquivo": "assets/hefesto-launch.sh",
+   "de": "unset HEFESTO_JOGO\n",
+   "para": ":\n",
+   "antigos": [
+    "tests/unit/test_o_jogo_da_extensao_recebe_o_ambiente_do_jogo.py"
+   ]
+  },
+  {
+   "o_que": "a leitura dos processos do lançador prende o idioma",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/reposicao_dos_lancadores.py",
+   "de": "            env={**os.environ, \"LC_ALL\": \"C\", \"LANG\": \"C\"})",
+   "para": "            env={**os.environ})",
+   "antigos": [
+    "tests/unit/test_o_reiniciar_repoe_o_lancador.py"
+   ]
+  },
+  {
+   "o_que": "a linha torta da tabela de opções não derruba as outras",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/opcoes_por_jogo.py",
+   "de": "        if not _APPID.match(appid) or not opcoes:\n",
+   "para": "        if not opcoes:\n",
+   "antigos": [
+    "tests/unit/test_opcoes_por_jogo_01_uma_linha_um_dono.py"
+   ]
+  },
+  {
+   "o_que": "a tabela de opções com byte inválido recusa a escrita e fica igual",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/opcoes_por_jogo.py",
+   "de": "    if leitura.ilegivel:\n        raise TabelaIlegivelError(",
+   "para": "    if False:\n        raise TabelaIlegivelError(",
+   "antigos": [
+    "tests/unit/test_os_arquivos_dos_lancadores_se_escrevem_por_um_dono.py"
+   ]
+  },
+  {
+   "o_que": "tirar da exclusão não apaga a escolha que quem usa fez antes",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/lista_de_exclusao.py",
+   "de": "        for lista in achada.escritas:\n",
+   "para": "        for lista in LISTAS:\n",
+   "antigos": [
+    "tests/unit/test_os_lancadores_iguais_e_a_lista_de_exclusao.py"
+   ]
+  },
+  {
+   "o_que": "o nome da biblioteca da Sony em UTF-16 no executável também conta",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ficha_declarada.py",
+   "de": "            for codificado in (nome.encode(\"ascii\"), nome.encode(\"utf-16-le\"))",
+   "para": "            for codificado in (nome.encode(\"ascii\"),)",
+   "antigos": [
+    "tests/unit/test_o_jogo_se_declara_no_prontuario.py"
+   ]
+  },
+  {
+   "o_que": "o vdf pego no meio da regravação da Steam não vira alarme",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/sentinela_do_wrapper.py",
+   "de": "        if not apps:\n            erros.append(",
+   "para": "        if False:\n            erros.append(",
+   "antigos": [
+    "tests/unit/test_sentinela_do_wrapper_01_a_steam_comeu_o_hefesto_launch.py"
+   ]
+  },
+  {
+   "o_que": "a ponte nativa carimbada arma o modo nativo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "    return ProfileModeConfig(kind=\"native\")\n",
+   "para": "    return ProfileModeConfig(kind=\"gamepad\")\n",
+   "antigos": [
+    "tests/unit/test_ponte_gravada_no_launch.py"
+   ]
+  },
+  {
+   "o_que": "a pílula e o lançador leem o arquivo das camadas do mesmo jeito",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/camadas_vulkan.py",
+   "de": "    presentes = set(bruto.decode(\"utf-8\", errors=\"replace\").split(\"\\n\"))\n",
+   "para": "    presentes = set(bruto.decode(\"utf-8\", errors=\"replace\").split())\n",
+   "antigos": [
+    "tests/unit/test_o_que_chega_ao_jogo.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 261000,
+  "porque": "os 20 antigos somam 252 948 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste"
+ }
+}

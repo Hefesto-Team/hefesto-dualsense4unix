@@ -43,7 +43,7 @@ para código, texto e revisão, de gente ou de IA. Os títulos são os mesmos no
   o primeiro fez; nada se ajusta à mão fora deles.
 - **Por quê:** o ajuste feito à mão funciona numa máquina só e fica para trás quando o produto sai.
 - **Como se confere:** o portão `empacotamento` (`scripts/check_packaging_parity.sh`), `./install.sh --dry-run`,
-  `tests/unit/test_service_install.py` e `tests/unit/test_as_solucoes_nos_lancadores.py`; o ajuste feito à mão, sem régua.
+  `tests/unit/test_service_install.py` e `tests/unit/test_lancamento_do_jogo.py`; o ajuste feito à mão, sem régua.
 
 ### 5. Ensine o sistema em vez de brigar com ele
 

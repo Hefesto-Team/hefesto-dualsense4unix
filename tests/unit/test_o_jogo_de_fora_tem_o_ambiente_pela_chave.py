@@ -20,7 +20,7 @@ from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.utils import xdg_paths
 from tests.unit import test_o_arme_do_lancamento_nao_le_o_disco_no_laco as laco
 from tests.unit import apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme as arme
-from tests.unit.test_o_jogo_da_extensao_recebe_o_ambiente_do_jogo import _Servico
+from tests.unit.test_lancamento_do_jogo import _Servico
 from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import (  # noqa: F401
     JOGO_A,
     _hermetico,

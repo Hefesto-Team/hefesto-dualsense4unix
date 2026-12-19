@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from hefesto_dualsense4unix.integrations import cura_por_estrada as cpe
-from tests.unit.test_a_exclusao_mora_na_camada_do_jogo import (
+from tests.unit.test_lancamento_do_jogo import (
     _PONTE,
 )
 
