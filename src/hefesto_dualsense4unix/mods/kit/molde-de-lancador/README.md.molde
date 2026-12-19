@@ -23,6 +23,11 @@ emulador (`COMANDO`), e no manifesto as `fontes`, os `comandos`, as `janelas` e 
 O `hefesto_mod.py` é o kit do Hefesto, copiado sem mudança: o leitor usa o `varrer`, que para no
 teto de entradas e de tempo e diz o corte.
 
+## O guia
+
+- Como fazer e publicar: {{guia}}
+- O contrato da porta: {{contrato}}
+
 ## Licença
 
 GPL-3.0-or-later.

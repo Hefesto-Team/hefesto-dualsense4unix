@@ -20,6 +20,11 @@ Extensão do Hefesto: pisca a luz de cada controle, um por um, quando abre.
 O `hefesto_mod.py` é o kit do Hefesto, copiado sem mudança; `python3 hefesto_mod.py versao` diz a
 versão dele. A porta de mentira dele (`PortaDeMentira`) prova a extensão sem o Hefesto.
 
+## O guia
+
+- Como fazer e publicar: {{guia}}
+- O contrato da porta: {{contrato}}
+
 ## Licença
 
 GPL-3.0-or-later.

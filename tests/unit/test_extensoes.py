@@ -19815,3 +19815,33 @@ def test_o_kit_fala_a_mesma_porta_que_o_nucleo() -> None:
     from hefesto_dualsense4unix.mods import API_DAS_MODIFICACOES
 
     assert kit.API_DA_PORTA == API_DAS_MODIFICACOES
+
+
+def test_o_guia_cobre_o_contrato_e_a_extensao_nova_aponta_para_ele(tmp_path: Path) -> None:
+    from hefesto_dualsense4unix.cli import cmd_mod
+    from hefesto_dualsense4unix.mods.porta import METODOS_DA_PORTA
+
+    raiz = Path(__file__).resolve().parents[2]
+    guia = (raiz / "docs/usage/criar-extensao.md").read_text(encoding="utf-8")
+    faltam = sorted(m for m in METODOS_DA_PORTA if f"`{m}`" not in guia)
+    faltam += sorted(n for n in kit.__all__ if f"`{n}`" not in guia)
+    faltam += sorted(str(c.name) for c in cmd_mod.app.registered_commands
+                     if f"mod {c.name}" not in guia)
+    assert not faltam, f"o guia não cita: {faltam}"
+    atualizador = raiz / "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py"
+    repo = re.search(r'^REPO_DO_PRODUTO = "([^"]+)"', atualizador.read_text(encoding="utf-8"),
+                     re.MULTILINE)
+    assert repo is not None
+    for endereco, arquivo in ((cmd_mod.GUIA_DA_EXTENSAO, "docs/usage/criar-extensao.md"),
+                              (cmd_mod.CONTRATO_DA_PORTA,
+                               "docs/protocol/porta-das-modificacoes.md")):
+        assert endereco == f"https://github.com/{repo.group(1)}/blob/main/{arquivo}"
+        assert (raiz / arquivo).is_file()
+    for tipo in cmd_mod.ARQUIVOS_DO_MOLDE:
+        pasta = tmp_path / tipo
+        feito = _rodar("novo", f"guia-{tipo}", "--em", str(pasta), "--tipo", tipo)
+        assert feito.exit_code == 0, feito.output
+        assert cmd_mod.GUIA_DA_EXTENSAO in "".join(feito.output.split())
+        leia_me = (pasta / "README.md").read_text(encoding="utf-8")
+        assert cmd_mod.GUIA_DA_EXTENSAO in leia_me and cmd_mod.CONTRATO_DA_PORTA in leia_me
+        assert "{{" not in leia_me

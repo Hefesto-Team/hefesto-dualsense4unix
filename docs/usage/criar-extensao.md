@@ -49,6 +49,9 @@ extensão, a linha mais nova primeiro.
 | `diario` | uma linha no diário da extensão |
 | `ler_com_teto`, `varrer`, `lista_do_qsettings`, `Leitura` | os leitores de arquivo alheio: bytes com teto e o aviso do corte, varredura por `os.scandir` com teto de entradas e de tempo, a lista do QSettings |
 | `PortaDeMentira` | uma porta de verdade num socket de mentira, com quatro controles (dois no cabo, dois no rádio), que anota cada pedido |
+| `Ambiente`, `SemPortaError` | o que o `ambiente_do_hefesto` devolve (a porta, a ficha, o id, as pastas de dados e de opções); sem a porta e a ficha, ele levanta `SemPortaError` |
+| `xdg` | a pasta de uma variável XDG, com o padrão quando ela falta ou não é absoluta |
+| `API_DA_PORTA`, `VERSAO_DO_KIT` | a versão da porta que o kit fala e a do próprio kit |
 
 `python3 hefesto_mod.py versao` diz a versão do kit. Quando o Hefesto traz um kit novo, a cópia velha
 da pasta é a que o `mod validar` acusa.
@@ -59,6 +62,46 @@ A extensão só faz o que o manifesto pede e quem usa aceitou: `ler:conexao` par
 `escrever:luz` para a luz. Os `uniq` que a extensão recebe são apelidos (`ctl-` e 20 letras), nunca o endereço
 do aparelho, e valem nos quatro controles. O árbitro do serviço decide quando dois pedidos disputam a
 mesma luz (`{status: "coberto"}`).
+
+## A porta numa tela
+
+Cada método que escreve no controle leva o `uniq` do controle a que se dirige, do P1 ao P4, no cabo e no rádio. A
+forma dos campos e da resposta está no [contrato](../protocol/porta-das-modificacoes.md#os-métodos).
+
+| o que a extensão quer | o método | a permissão |
+| --- | --- | --- |
+| apresentar-se (a primeira palavra) | `mod.ola` | a ficha e o `SO_PEERCRED` |
+| abrir o aparelho declarado (a primeira e única palavra) | `aparelho.abrir` | `aparelhos` e o aparelho declarado |
+| ouvir eventos | `eventos.assinar` | `ler:<tópico>` para cada um |
+| parar de ouvir | `eventos.desassinar` | os tópicos já assinados pela conexão |
+| a lista dos controles | `controles.lista` | `ler:conexao` |
+| o desenho do controle | `arte.controle` | `ler:conexao` |
+| a cor da luz | `luz.set` | `escrever:luz` |
+| a luz que pulsa | `luz.pulso` | `pedir:luz.pulso` |
+| as luzes de jogador | `leds.set` | `escrever:leds` |
+| a luz do microfone | `luz_do_mic.set` | `escrever:luz_do_mic` |
+| vibrar | `vibracao.set` | `escrever:vibracao` |
+| a força da vibração | `vibracao.escala` | `escrever:vibracao` |
+| o gatilho adaptativo | `gatilho.set` | `escrever:gatilho` |
+| guardar um toque de háptica | `haptica.registrar` | `escrever:haptica` |
+| tocar a háptica | `haptica.tocar` | `escrever:haptica` |
+| guardar um som | `som.registrar` | `escrever:som` |
+| tocar o som no controle | `som.tocar` | `escrever:som` |
+| o som do jogo no corpo do controle | `corpo.ligar` | `escrever:corpo` |
+| o alto-falante do controle | `alto_falante.ligar` | `escrever:alto_falante` |
+| o peso da mira | `mira.peso` | `escrever:mira` |
+| ligar ou desligar a mira | `mira.ligada` | `escrever:mira` |
+| o controle como mouse e teclado | `acessivel.ligar` | `pedir:acessivel` |
+| publicar um evento | `eventos.publicar` | `publicar:<tópico>` |
+| o estado dos acessórios na janela | `acessorios.estado` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` |
+| responder a uma mensagem da página | `extensao.resposta` | a mensagem `para` ser desta extensão e estar à espera |
+| a lista de jogos do lançador | `lancador.jogos` | `lancador` |
+| abrir um jogo do lançador | `lancador.abrir` | `pedir:lancador.abrir` |
+| ligar a chave do jogo | `chave.ligar` | a `chave` no manifesto instalado |
+| ver a tela do jogo | `tela.ver` | `ler:jogo.tela` |
+| parar de ver a tela | `tela.parar` | `ler:jogo.tela` |
+| achar um valor na memória do jogo | `memoria.varrer` | `ler:jogo.memoria` |
+| estreitar a busca na memória | `memoria.refinar` | `ler:jogo.memoria` |
 
 ## Uma extensão de lançador
 
@@ -80,6 +123,19 @@ Ela não tem processo: o Hefesto roda o `leitor.py` numa caixa só de leitura e 
 - São até 12 escritas por segundo em cada controle. Vence o pedido mais forte, e no Modo Nativo a porta recusa com `-32011`: leia a recusa e não insista.
 
 Os campos e as permissões estão no [contrato](../protocol/porta-das-modificacoes.md).
+
+## Os outros comandos
+
+| comando | o que faz |
+| --- | --- |
+| `mod listar` | as extensões instaladas e o estado de cada uma |
+| `mod permissoes <id>` | o que a extensão instalada pede, uma linha por permissão |
+| `mod desligar <id>` | desliga; o serviço para o processo da extensão |
+| `mod atualizar <id>` | baixa de novo; se a versão nova pede permissão nova, a extensão desliga até o «sim» |
+| `mod voltar <id>` | devolve a versão de antes da atualização, com as permissões e as opções de então |
+| `mod de-fabrica` | traz as extensões que o install traz; a removida só volta com `--de-novo <id>` |
+| `mod sem-caixa <id>` | sem o `bwrap`, deixa a extensão rodar sem caixa, com tudo o que você pode |
+| `mod remover <id>` | para, apaga o código, os dados e a linha do registro, e confere os três |
 
 ## E o plugin de antes?
 

@@ -478,6 +478,11 @@ ARQUIVOS_DO_MOLDE = {
     ),
 }
 
+GUIA_DA_EXTENSAO = ("https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/main/"
+                    "docs/usage/criar-extensao.md")
+CONTRATO_DA_PORTA = ("https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/main/"
+                     "docs/protocol/porta-das-modificacoes.md")
+
 
 def _nome_do_molde(mod_id: str) -> str:
     return " ".join(parte.capitalize() for parte in mod_id.replace("_", "-").split("-") if parte)
@@ -493,7 +498,8 @@ def criar_a_pasta_da_extensao(mod_id: str, destino: Path, nome: str = "",
         "licenca": "GPL-3.0-or-later", "tipos": ["tema"], "permissoes": ["tema"]})
     destino.mkdir(parents=True, exist_ok=True)
     feitos: list[str] = []
-    troca = {"{{id}}": mod_id, "{{nome}}": nome or _nome_do_molde(mod_id)}
+    troca = {"{{id}}": mod_id, "{{nome}}": nome or _nome_do_molde(mod_id),
+             "{{guia}}": GUIA_DA_EXTENSAO, "{{contrato}}": CONTRATO_DA_PORTA}
     for molde, origem, alvo in ARQUIVOS_DO_MOLDE[tipo]:
         texto = (PASTA_DO_MOLDE.parent / molde / origem).read_text(encoding="utf-8")
         for de, para in troca.items():
@@ -533,6 +539,7 @@ def cmd_novo(
         raise typer.Exit(code=1) from exc
     _dizer(f"Extensão «{mod_id}» criada em {destino}: {', '.join(feitos)}.")
     _dizer(f"Para conferir: hefesto-dualsense4unix mod validar {destino}")
+    _dizer(f"O guia: {GUIA_DA_EXTENSAO}")
 
 
 def _o_kit_da_pasta(pasta: Path) -> int | None:
