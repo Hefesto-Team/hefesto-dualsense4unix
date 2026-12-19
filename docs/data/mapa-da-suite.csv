@@ -29,6 +29,7 @@
 "tests/unit/test_nenhum_desenho_tem_copia.py","portao-desenho",34,2,"",0,"",0,"mao"
 "tests/unit/test_pads_virtuais.py","pads-virtuais",18394,724,"pads-virtuais",16,"memoria-e-utilitarios",12,"area"
 "tests/unit/test_perfis.py","perfis",1112,43,"perfis",11,"laco-do-servico",3,"area"
+"tests/unit/test_portao_anonimato.py","portao-anonimato",268,18,"portao-anonimato",4,"entrada-do-controle",1,"area"
 "tests/unit/test_portao_desenho.py","portao-desenho",306,12,"",0,"",0,"area"
 "tests/unit/test_portao_fronteiras.py","portao-fronteiras",285,11,"perfis",2,"aba04-iluminacao",1,"area"
 "tests/unit/test_portao_processo.py","portao-processo",444,24,"catraca-da-suite",4,"portao-processo",3,"area"
@@ -38,4 +39,3 @@
 "tests/unit/test_som_microfone.py","som-microfone",9014,412,"som-microfone",17,"extensoes",16,"area"
 "tests/unit/test_som_saida.py","som-saida",8263,420,"som-saida",17,"som-microfone",8,"area"
 "tests/unit/test_steam.py","steam",3884,222,"steam",13,"lancamento-do-jogo",8,"area"
-"tests/unit/test_um_numero_so_01_o_alvo_fala_a_lingua.py","portao-anonimato",307,21,"portao-anonimato",2,"entrada-do-controle",1,"imports"

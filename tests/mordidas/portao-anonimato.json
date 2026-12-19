@@ -1,0 +1,59 @@
+{
+  "mordidas": [
+    {
+      "o_que": "só a faixa local conta como endereço sintético",
+      "arquivo": "src/hefesto_dualsense4unix/core/faixa_sintetica.py",
+      "de": "    return bool(int(faixa[:2], 16) & 0x02)",
+      "para": "    return True",
+      "antigos": [
+        "tests/unit/test_um_numero_so_01_o_alvo_fala_a_lingua.py"
+      ]
+    },
+    {
+      "o_que": "o gesto do portão tira da fila só o endereço sintético",
+      "arquivo": "scripts/check_faixa_sintetica.py",
+      "de": "        if not (isinstance(e, dict) and e_endereco_sintetico(e.get(\"addr\")))",
+      "para": "        if True",
+      "antigos": [
+        "tests/unit/test_um_numero_so_01_o_alvo_fala_a_lingua.py"
+      ]
+    },
+    {
+      "o_que": "o list publica o número da lâmpada, não o índice",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "                entrada[\"numero\"] = _numero_de_exibicao(entrada)",
+      "para": "                entrada[\"numero\"] = entrada.get(\"index\", 0) + 1",
+      "antigos": [
+        "tests/unit/test_um_numero_so_01_o_alvo_fala_a_lingua.py"
+      ]
+    },
+    {
+      "o_que": "o alvo pelo endereço acha o controle desse endereço",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "                if (norm_mac(str(entrada.get(\"uniq\") or \"\")) or \"\").lower() == procurado:",
+      "para": "                if True:",
+      "antigos": [
+        "tests/unit/test_um_numero_so_01_o_alvo_fala_a_lingua.py"
+      ]
+    },
+    {
+      "o_que": "dois alvos juntos recusam",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "        if len(dados) > 1:",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_um_numero_so_01_o_alvo_fala_a_lingua.py"
+      ]
+    },
+    {
+      "o_que": "sem endereço, o alvo de saída ganha do primário",
+      "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+      "de": "                if escolhido is not None and escolhido in self._handles:",
+      "para": "                if False:",
+      "antigos": [
+        "tests/unit/test_um_numero_so_01_o_alvo_fala_a_lingua.py"
+      ]
+    }
+  ],
+  "nao_mordem": []
+}
