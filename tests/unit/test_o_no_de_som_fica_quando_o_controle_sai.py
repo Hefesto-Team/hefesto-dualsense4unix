@@ -73,6 +73,11 @@ class ServidorComFluxos(ServidorDeSomDeMentira):
 _ASSENTO = {_UNIQ_P1: 1, _UNIQ_P2: 2, _UNIQ_P3: 3, _UNIQ_P4: 4}
 
 
+@pytest.fixture(autouse=True)
+def a_caixa_nao_sobe(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(af.CaixaQueSeparaNoCabo, "subir", lambda _caixa: False)
+
+
 @pytest.fixture
 def servidor(monkeypatch: pytest.MonkeyPatch) -> ServidorComFluxos:
     falso = ServidorComFluxos()
