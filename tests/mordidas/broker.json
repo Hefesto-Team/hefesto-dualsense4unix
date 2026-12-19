@@ -1,0 +1,142 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a cor do plástico fecha o descritor que o broker serviu",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/cor_do_plastico.py",
+   "de": "    finally:\n        no.fechar()\n    if lidos <= 0:",
+   "para": "    finally:\n        pass\n    if lidos <= 0:",
+   "antigos": [
+    "tests/unit/test_a_cor_do_plastico_entra_pela_porta_do_broker.py"
+   ]
+  },
+  {
+   "o_que": "o religar por evento revogado respeita a janela",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "        if ultimo is not None and agora - ultimo < JANELA_DO_RELIGAR_REVOGADO_S:\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó fechado que não é de DualSense nunca vai ao broker",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        if not _no_de_dualsense_no_sysfs(caminho):\n            raise\n",
+   "para": "        pass\n",
+   "antigos": [
+    "tests/unit/test_hide_so_o_hidraw_02_o_daemon_le_pelo_broker.py"
+   ]
+  },
+  {
+   "o_que": "o js do movimento fica fora dos nós de entrada do aparelho",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "                if filho.startswith(\"js\") and nome.endswith(_SUFIXO_DO_MOVIMENTO):\n                    continue\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_hide_so_o_hidraw_02_os_quatro_nos_de_entrada.py"
+   ]
+  },
+  {
+   "o_que": "o cliente do broker aborta a resposta com o ancilar truncado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/hidraw_broker_client.py",
+   "de": "                if flags & socket.MSG_CTRUNC:\n                    raise OSError(\"ancillary truncado (MSG_CTRUNC)\")\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_hidraw_broker_client.py"
+   ]
+  },
+  {
+   "o_que": "o esconder repetido da mesma conexão não soma na contagem",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "        if entry is None:\n            self.hidden[canon] = _HiddenNode(uid=peer_uid)\n            self._log(\"node_hidden\", node=canon, conn=conn_id, uid=peer_uid)\n        elif canon not in held:\n",
+   "para": "        if entry is None:\n            self.hidden[canon] = _HiddenNode(uid=peer_uid)\n            self._log(\"node_hidden\", node=canon, conn=conn_id, uid=peer_uid)\n        else:\n",
+   "antigos": [
+    "tests/unit/test_hidraw_broker_protocol.py"
+   ]
+  },
+  {
+   "o_que": "o cliente do broker recua depois da recusa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/hidraw_broker_client.py",
+   "de": "        if self._recuo_ate is not None and self._relogio() < self._recuo_ate:\n",
+   "para": "        if False:\n",
+   "antigos": [
+    "tests/unit/test_o_broker_aguenta_recusa_demora_e_falta_de_descritor.py"
+   ]
+  },
+  {
+   "o_que": "o esconder repetido do controle de fora guarda o que havia antes",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "        if entrada is None:\n            self.externos[canon] = _ExternoEscondido(pai, modo, acl)\n",
+   "para": "        if True:\n            self.externos[canon] = _ExternoEscondido(pai, modo, acl)\n",
+   "antigos": [
+    "tests/unit/test_o_broker_esconde_o_hidraw_do_controle_de_fora.py"
+   ]
+  },
+  {
+   "o_que": "o broker entrega só as teclas declaradas",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "                if codigo not in auth.teclas:\n                    continue\n                if valor == 0:",
+   "para": "                if valor == 0:",
+   "antigos": [
+    "tests/unit/test_o_broker_entrega_so_as_teclas_declaradas.py"
+   ]
+  },
+  {
+   "o_que": "o nó herdado que o serviço esconde de novo deixa de ser herdado",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "        self.herdados.discard(canon)\n        pai = self._pai_hid(base)\n        self.podados_by_conn",
+   "para": "        pai = self._pai_hid(base)\n        self.podados_by_conn",
+   "antigos": [
+    "tests/unit/test_o_broker_novo_herda_os_nos_escondidos.py"
+   ]
+  },
+  {
+   "o_que": "o ping da presença não retoma o esconderijo",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "PEDIDOS_QUE_RETOMAM = frozenset({\"hide\", \"expose\", \"pad_usb_montar\"})\n",
+   "para": "PEDIDOS_QUE_RETOMAM = frozenset({\"hide\", \"expose\", \"pad_usb_montar\", \"ping\"})\n",
+   "antigos": [
+    "tests/unit/test_o_controle_volta_ao_linux_quando_o_hefesto_nao_sobe.py"
+   ]
+  },
+  {
+   "o_que": "o init que falha fecha o descritor que veio do broker",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "        except BaseException:\n            with contextlib.suppress(OSError):\n                dispositivo.close()\n            raise\n",
+   "para": "        except BaseException:\n            raise\n",
+   "antigos": [
+    "tests/unit/test_o_fisico_nunca_se_expoe_ao_jogo.py"
+   ]
+  },
+  {
+   "o_que": "sem resposta do kcmp quem divide o nó com o serviço não perde o nó",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "            desfecho = \"sem_kcmp\" if divide is None else self._revogar_um(pid, fd, node, alvo)\n",
+   "para": "            desfecho = self._revogar_um(pid, fd, node, alvo)\n",
+   "antigos": [
+    "tests/unit/test_o_no_do_fisico_nao_fica_com_quem_o_abriu_na_janela.py"
+   ]
+  },
+  {
+   "o_que": "outro nativo vivo segura o nó aberto",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "    def _repouso(self, canon: str, base: str, *, cmd: str) -> dict[str, object]:\n        if self._exposicao_holders(canon) > 0:",
+   "para": "    def _repouso(self, canon: str, base: str, *, cmd: str) -> dict[str, object]:\n        if False:",
+   "antigos": [
+    "tests/unit/test_o_no_do_nativo_nao_fica_exposto.py"
+   ]
+  },
+  {
+   "o_que": "a exposição lista só o físico",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "        if valid is None:\n            continue\n        out[node] = bool(fs_ops.is_exposed_to(node, uid))\n",
+   "para": "        out[node] = bool(fs_ops.is_exposed_to(node, uid))\n",
+   "antigos": [
+    "tests/unit/test_r06_status_honesto.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 229000,
+  "porque": "os 15 antigos somam 228 960 letras; a junção só tirou o que se repetia e a exigência do GTK da exposição do físico, que não carrega o GTK"
+ }
+}
