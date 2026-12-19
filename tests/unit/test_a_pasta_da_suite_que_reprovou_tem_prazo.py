@@ -73,6 +73,39 @@ def test_o_lote_em_pasta_comprida_liga_o_socket_e_apaga_o_tmp(tmp_path):
     assert not (funda / "4294967295-documentos-t3.txt").exists()
 
 
+def _lote_lento(tmp_path: Path, teto: str | None) -> subprocess.CompletedProcess:
+    teste = tmp_path / "test_demora.py"
+    teste.write_text(
+        "import time\n\n\ndef test_reprova():\n    assert False\n\n\n"
+        "def test_demora():\n    time.sleep(8)\n"
+    )
+    lote = tmp_path / "lote-1"
+    lote.write_text(f"{teste}\n")
+    ambiente = {**os.environ, "HEFESTO_PY": sys.executable}
+    ambiente.pop("HEFESTO_TETO_DO_LOTE_S", None)
+    if teto is not None:
+        ambiente["HEFESTO_TETO_DO_LOTE_S"] = teto
+    return subprocess.run(
+        ["bash", str(SCRIPT), "--lote", str(lote)],
+        cwd=RAIZ, env=ambiente, capture_output=True, text=True, timeout=120,
+    )
+
+
+def test_o_lote_cortado_pelo_teto_diz_o_corte_e_quantos_reprovaram(tmp_path):
+    feito = _lote_lento(tmp_path, "3")
+    assert feito.returncode == 1, feito.stdout
+    assert "CORTADO pelo teto de 3 s" in feito.stdout, feito.stdout
+    assert "testes reprovados até o corte: 1" in feito.stdout, feito.stdout
+    assert not (tmp_path / "t1").exists()
+
+
+def test_o_teto_do_lote_vem_de_quem_chama_e_o_lote_que_cabe_diz_o_nome(tmp_path):
+    feito = _lote_lento(tmp_path, "60")
+    assert feito.returncode == 1, feito.stdout
+    assert "CORTADO" not in feito.stdout, feito.stdout
+    assert "test_reprova" in feito.stdout, feito.stdout
+
+
 def _com_jogo_de_mentira(
     tmp_path: Path, args: list[str], listar: bool, script: Path = SCRIPT
 ) -> subprocess.CompletedProcess:

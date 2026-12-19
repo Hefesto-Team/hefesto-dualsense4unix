@@ -87,7 +87,7 @@
 "tests/unit/test_a_obra_do_bluez_sai_no_fim.py","radio",98,7,"radio",2,"",0,"imports"
 "tests/unit/test_a_opcao_da_extensao_vale_por_jogo.py","extensoes",342,19,"extensoes",6,"aba07-lancadores",3,"imports"
 "tests/unit/test_a_opcao_que_muda_de_nome_leva_a_escolha.py","extensoes",131,6,"extensoes",3,"",0,"imports"
-"tests/unit/test_a_pasta_da_suite_que_reprovou_tem_prazo.py","catraca-da-suite",109,5,"catraca-da-suite",3,"",0,"imports"
+"tests/unit/test_a_pasta_da_suite_que_reprovou_tem_prazo.py","catraca-da-suite",142,7,"catraca-da-suite",3,"",0,"imports"
 "tests/unit/test_a_pasta_de_dados_da_extensao_nasce_fechada.py","extensoes",105,4,"extensoes",4,"",0,"imports"
 "tests/unit/test_a_peca_gdk_cumpre_o_contrato_do_xasync.py","portao-contratos",174,10,"portao-contratos",2,"lancamento-do-jogo",1,"imports"
 "tests/unit/test_a_pergunta_da_atualizacao_na_tela.py","aba09-sistema",546,28,"aba09-sistema",5,"janela-e-bandeja",4,"imports"
