@@ -625,6 +625,80 @@ def diretorios_de_modulos(
     return achados
 
 
+_FATIA_DO_BINARIO: Final[int] = 1 << 20
+_MARCA_DO_ELF: Final[bytes] = b"\x7fELF"
+_MARCA_DO_SCRIPT: Final[bytes] = b"#!"
+_MARCA_DO_RAW: Final[bytes] = b"--raw"
+_MARCA_DO_DUBLE: Final[bytes] = b"SOM-DE-MENTIRA"
+_RAW_POR_BINARIO: dict[tuple[str, int, int], bool] = {}
+_TRAVA_DO_RAW = threading.Lock()
+
+
+def _elf_tem_raw(caminho: Path) -> bool:
+    guarda = len(_MARCA_DO_RAW) - 1
+    with caminho.open("rb") as arquivo:
+        janela = b""
+        while fatia := arquivo.read(_FATIA_DO_BINARIO):
+            janela += fatia
+            if _MARCA_DO_RAW in janela:
+                return True
+            janela = janela[max(len(janela) - guarda, 0):]
+    return False
+
+
+def _ajuda_tem_raw(caminho: Path) -> bool:
+    try:
+        feito = subprocess.run(
+            [str(caminho), "--help"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=PRAZO_DA_PERGUNTA_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return True
+    saida = f"{feito.stdout}\n{feito.stderr}"
+    return True if "SOM-DE-MENTIRA" in saida else "--raw" in saida
+
+
+def _binario_aceita_raw(caminho: Path) -> bool:
+    with caminho.open("rb") as arquivo:
+        inicio = arquivo.read(4096)
+    if _MARCA_DO_DUBLE in inicio:
+        return True
+    if inicio.startswith(_MARCA_DO_ELF):
+        return True if _MARCA_DO_RAW in inicio else _elf_tem_raw(caminho)
+    if inicio.startswith(_MARCA_DO_SCRIPT):
+        return _ajuda_tem_raw(caminho)
+    return _MARCA_DO_RAW in inicio or _elf_tem_raw(caminho)
+
+
+def aceita_raw_no_pipewire(
+    binario: str, achar: Callable[[str], str | None] = shutil.which
+) -> bool:
+    caminho = achar(binario)
+    if not caminho:
+        return True
+    try:
+        real = Path(caminho).resolve()
+        estado = real.stat()
+    except OSError:
+        return True
+    chave = (str(real), estado.st_mtime_ns, estado.st_size)
+    with _TRAVA_DO_RAW:
+        guardado = _RAW_POR_BINARIO.get(chave)
+    if guardado is not None:
+        return guardado
+    try:
+        aceita = _binario_aceita_raw(real)
+    except OSError:
+        return True
+    with _TRAVA_DO_RAW:
+        _RAW_POR_BINARIO[chave] = aceita
+    return aceita
+
+
 def tem_modulo(arquivo: str, diretorios: Iterable[str] | None = None) -> bool:
     return any(Path(d).joinpath(arquivo).exists()
                for d in (diretorios if diretorios is not None else diretorios_de_modulos()))
@@ -640,6 +714,7 @@ __all__ = [
     "Grafo",
     "NoDeSom",
     "NosDoGrafo",
+    "aceita_raw_no_pipewire",
     "argv_da_lista",
     "argv_do_curto",
     "completar_o_json",
