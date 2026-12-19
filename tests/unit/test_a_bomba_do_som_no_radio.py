@@ -502,3 +502,85 @@ class TestOCaboEsperaORadioParaTocarEmPasso:
         assert af.espera_do_cabo_em_bytes() > 0
         som._marcar_os_do_radio([])
         assert af.espera_do_cabo_em_bytes() == 0
+
+    def test_o_radio_com_o_alto_falante_em_zero_nao_atrasa_o_cabo(self) -> None:
+        from types import SimpleNamespace
+
+        from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
+        from hefesto_dualsense4unix.integrations import audio_control
+
+        som = AltoFalanteSubsystem.__new__(AltoFalanteSubsystem)
+        mudo = SimpleNamespace(uniq="aa:bb:cc:00:00:02", transporte="bt")
+        outro = SimpleNamespace(uniq="aa:bb:cc:00:00:03", transporte="bt")
+        audio_control.esquecer_os_volumes_dos_controles()
+        try:
+            audio_control.guardar_o_volume_do_controle(mudo.uniq, 0)
+            som._marcar_os_do_radio([mudo])
+            assert af.espera_do_cabo_em_bytes() == 0, "rádio calado na tela não segura o cabo"
+            som._marcar_os_do_radio([mudo, outro])
+            assert af.espera_do_cabo_em_bytes() > 0, "sem volume guardado vale o do jogo: toca"
+            audio_control.guardar_o_volume_do_controle(mudo.uniq, 40)
+            som._marcar_os_do_radio([mudo])
+            assert af.espera_do_cabo_em_bytes() > 0
+        finally:
+            audio_control.esquecer_os_volumes_dos_controles()
+
+
+class _CaixaDeMentira:
+    def __init__(self, sobe: bool) -> None:
+        self.sobe = sobe
+        self.feitas: list[Any] = []
+
+    def __call__(self, **pedido: Any) -> Any:
+        from types import SimpleNamespace
+
+        caixa = SimpleNamespace(
+            **pedido, motivo="", viva=lambda: self.sobe, subir=lambda: self.sobe, descer=lambda: None
+        )
+        self.feitas.append(caixa)
+        return caixa
+
+
+def _fio_direto(no: Any, rota: Any) -> bool:
+    direto = af.argv_para_ligar_o_no(no.nome, "placa")
+    return direto in af.argv_das_rotas(no.nome, rota)
+
+
+class TestOSomDoPcInteiroNoCaboPassaPelaCaixa:
+    @pytest.mark.parametrize("so_efeitos", [False, True], ids=["o PC inteiro", "só os efeitos"])
+    def test_com_a_caixa_de_pe_nao_sobe_fio_direto_do_no_a_placa(self, so_efeitos: bool) -> None:
+        rota = af.RotaDoNo(True, sink="placa", por_onde=af.POR_CABO, so_efeitos=so_efeitos)
+        fabrica = _CaixaDeMentira(sobe=True)
+        no = af.SinkVirtualPipeWire(uniq="aa:bb:cc:00:00:01", runner=lambda _a: "", rota=rota, caixa=fabrica)
+        efetiva = no._casar_a_caixa(rota)
+        assert len(fabrica.feitas) == 1 and fabrica.feitas[0].sink == "placa"
+        assert not _fio_direto(no, efetiva), "o fio direto passa fora do limitador e da espera"
+        assert fabrica.feitas[0].so_efeitos() is so_efeitos
+
+    def test_trocar_o_modo_nao_derruba_a_caixa_e_o_separador_segue_a_rota(self) -> None:
+        from dataclasses import replace
+
+        rota = af.RotaDoNo(True, sink="placa", por_onde=af.POR_CABO, so_efeitos=True)
+        fabrica = _CaixaDeMentira(sobe=True)
+        no = af.SinkVirtualPipeWire(uniq="aa:bb:cc:00:00:01", runner=lambda _a: "", rota=rota, caixa=fabrica)
+        no._casar_a_caixa(rota)
+        inteiro = replace(rota, so_efeitos=False)
+        no.rota = inteiro
+        efetiva = no._casar_a_caixa(inteiro)
+        assert len(fabrica.feitas) == 1, "a caixa é a mesma nos dois modos"
+        assert fabrica.feitas[0].so_efeitos() is False
+        assert not _fio_direto(no, efetiva)
+
+    def test_a_caixa_que_nao_sobe_devolve_o_fio_direto(self) -> None:
+        rota = af.RotaDoNo(True, sink="placa", por_onde=af.POR_CABO, so_efeitos=False)
+        no = af.SinkVirtualPipeWire(
+            uniq="aa:bb:cc:00:00:01", runner=lambda _a: "", rota=rota, caixa=_CaixaDeMentira(sobe=False)
+        )
+        assert _fio_direto(no, no._casar_a_caixa(rota)), "sem a caixa, o som ainda chega à placa"
+        assert _fio_direto(no, no._casar_a_caixa(rota)), "e segue chegando enquanto dura a recusa"
+
+    def test_o_radio_nao_ganha_caixa(self) -> None:
+        rota = af.RotaDoNo(True, por_onde=af.POR_RADIO)
+        fabrica = _CaixaDeMentira(sobe=True)
+        no = af.SinkVirtualPipeWire(uniq="aa:bb:cc:00:00:02", runner=lambda _a: "", rota=rota, caixa=fabrica)
+        assert no._casar_a_caixa(rota) == rota and not fabrica.feitas

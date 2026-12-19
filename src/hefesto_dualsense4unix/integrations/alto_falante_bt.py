@@ -917,14 +917,18 @@ class SinkVirtualPipeWire:
         caixa.descer()
         logger.info("som_caixa_separada_desceu", sink=self.nome)
 
+    def _a_rota_pede_so_efeitos(self) -> bool:
+        rota = self.rota
+        return bool(rota is not None and rota.so_efeitos)
+
     def _casar_a_caixa(self, rota: RotaDoNo | None) -> RotaDoNo | None:
-        quer = rota is not None and rota.tem_rota and bool(rota.sink) and rota.so_efeitos
+        quer = rota is not None and rota.tem_rota and bool(rota.sink)
         caixa = self._caixa
         if rota is None or not quer:
             self._descer_a_caixa()
             return rota
         if caixa is not None and caixa.sink == rota.sink and caixa.viva():
-            return rota
+            return replace(rota, pela_caixa=True)
         if caixa is not None:
             caiu = caixa.sink == rota.sink
             self._descer_a_caixa()
@@ -935,11 +939,13 @@ class SinkVirtualPipeWire:
         if recusada is not None and self._relogio() - recusada < RECUSA_DA_CAIXA_S:
             return replace(rota, so_efeitos=False)
         fabrica = self._fabrica_da_caixa or CaixaQueSeparaNoCabo
-        nova = fabrica(uniq=self.uniq, no=self.nome, sink=rota.sink)
+        nova = fabrica(
+            uniq=self.uniq, no=self.nome, sink=rota.sink, so_efeitos=self._a_rota_pede_so_efeitos
+        )
         if nova.subir():
             self._caixa = nova
             self._caixa_recusada_em = None
-            return rota
+            return replace(rota, pela_caixa=True)
         nova.descer()
         self._caixa_recusada_em = self._relogio()
         logger.info("som_caixa_separada_nao_subiu", sink=self.nome, motivo=nova.motivo)
@@ -2938,6 +2944,7 @@ class RotaDoNo:
     fonte: str = FONTE_PADRAO
     monitor_do_mix: str | None = ""
     so_efeitos: bool = False
+    pela_caixa: bool = False
 
 
 def _sink_proprio_vivo(uniq: str, saida_curta: str) -> str:
@@ -3115,7 +3122,7 @@ def argv_das_rotas(id_do_no: str, rota: RotaDoNo) -> tuple[tuple[str, ...], ...]
     if not id_do_no or not rota.tem_rota:
         return ()
     comandos: list[tuple[str, ...]] = []
-    if rota.sink and not rota.so_efeitos:
+    if rota.sink and not (rota.so_efeitos or rota.pela_caixa):
         comandos.append(argv_para_ligar_o_no(id_do_no, rota.sink))
     if (
         rota.fonte == FONTE_MIX

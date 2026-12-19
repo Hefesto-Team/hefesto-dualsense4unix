@@ -5,6 +5,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from types import SimpleNamespace
+
 import pytest
 
 from hefesto_dualsense4unix.integrations import alto_falante_bt as af
@@ -139,7 +141,9 @@ def test_o_primeiro_prazo_da_rota_para_a_rota_inteira(recuo: _Relogio) -> None:
     )
     assert len(af.argv_das_rotas(af.nome_do_sink(DELE), rota)) == 2
     pactl = _Pactl(trava=_so_o("module-loopback"))
-    assert af.SinkVirtualPipeWire(uniq=DELE, runner=pactl, rota=rota).iniciar() is True
+    sem_caixa = SimpleNamespace(subir=lambda: False, descer=lambda: None, motivo="dublê")
+    no = af.SinkVirtualPipeWire(uniq=DELE, runner=pactl, rota=rota, caixa=lambda **_p: sem_caixa)
+    assert no.iniciar() is True
     loopbacks = [argv for argv in pactl.chamadas if "module-loopback" in argv]
     assert len(loopbacks) == 1, "o segundo loopback foi para a fila do servidor mudo"
     assert bt.pactl_mudo() is True

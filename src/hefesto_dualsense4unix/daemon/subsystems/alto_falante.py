@@ -2719,9 +2719,10 @@ class AltoFalanteSubsystem:
 
     def _marcar_os_do_radio(self, alvos: Any) -> None:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import marcar_o_radio_junto
+        from hefesto_dualsense4unix.integrations.audio_control import volume_guardado_do_controle
 
         self._no_radio = frozenset(self.controles_no_radio(alvos))
-        marcar_o_radio_junto(bool(self._no_radio))
+        marcar_o_radio_junto(any(volume_guardado_do_controle(u) != 0 for u in self._no_radio))
 
     def controles_no_radio(self, alvos: Any = None) -> list[str]:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import e_radio
