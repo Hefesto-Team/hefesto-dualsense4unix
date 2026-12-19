@@ -1,0 +1,131 @@
+{
+  "mordidas": [
+    {
+      "o_que": "o aviso do grab dobrado está na lista que a tela lê",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/jogar/painel.py",
+      "de": "    Aviso(SELO_DO_GAMEPAD, aviso_do_grab_dobrado, \"painel.aviso_do_grab_dobrado\"),\n",
+      "para": "",
+      "antigos": [
+        "tests/unit/test_a_aba_jogar_le_os_seis_avisos.py"
+      ]
+    },
+    {
+      "o_que": "o desktop sem mouse nem teclado diz as duas faltas",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/home_actions.py",
+      "de": "    if mouse_off and teclado_off:",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_a_aba_jogar_le_os_seis_avisos.py"
+      ]
+    },
+    {
+      "o_que": "com jogo em cena a dica do reconectar aparece",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/home_actions.py",
+      "de": "    return RECONCILIAR_JOGO_ABERTO_TEXT if jogo_com_autoridade(state) else None",
+      "para": "    return None",
+      "antigos": [
+        "tests/unit/test_a_aba_jogar_le_os_seis_avisos.py"
+      ]
+    },
+    {
+      "o_que": "a divergência de máscara chega à coluna",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a01_jogar.py",
+      "de": "        if divergencia:",
+      "para": "        if False:",
+      "antigos": [
+        "tests/unit/test_a_aba_jogar_le_os_seis_avisos.py"
+      ]
+    },
+    {
+      "o_que": "a marcação do Pango não chega à tela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a01_jogar.py",
+      "de": "\"texto\": _sem_markup(frase),",
+      "para": "\"texto\": frase,",
+      "antigos": [
+        "tests/unit/test_a_aba_jogar_le_os_seis_avisos.py"
+      ]
+    },
+    {
+      "o_que": "a origem do modo cala sem o modo de pé",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/jogar/painel.py",
+      "de": "    if state.get(\"native_mode\") and state.get(\"native_mode_origin\") == \"profile\":",
+      "para": "    if state.get(\"native_mode_origin\") == \"profile\":",
+      "antigos": [
+        "tests/unit/test_a_aba_jogar_le_os_seis_avisos.py"
+      ]
+    },
+    {
+      "o_que": "sem o serviço o reconectar recusa com a frase da tela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a01_jogar.py",
+      "de": "        raise RuntimeError(_painel().RECONECTAR_SEM_SERVICO) from erro",
+      "para": "        raise RuntimeError(\"sem serviço\") from erro",
+      "antigos": [
+        "tests/unit/test_a_aba_jogar_le_os_seis_avisos.py"
+      ]
+    },
+    {
+      "o_que": "a recusa por jogo aberto não vira recado",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/jogar/painel.py",
+      "de": "        return resultado.get(\"reason\") == \"sessao_de_jogo_aberta\"",
+      "para": "        return False",
+      "antigos": [
+        "tests/unit/test_a_aba_jogar_le_os_seis_avisos.py"
+      ]
+    },
+    {
+      "o_que": "o acabamento que não respondeu diz que não conferiu",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/jogar/painel.py",
+      "de": "        return _NAO_CONFERIU",
+      "para": "        return \"\"",
+      "antigos": [
+        "tests/unit/test_a_aba_jogar_le_os_seis_avisos.py"
+      ]
+    },
+    {
+      "o_que": "o aviso do nativo usa o nome da posição da Jogar",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/jogar/painel.py",
+      "de": "FRASE_DO_MODO_NATIVO = \"«Status» em «Desligado» com",
+      "para": "FRASE_DO_MODO_NATIVO = \"«Status» em «Conexão Nativa» com",
+      "antigos": [
+        "tests/unit/test_a_aba_jogar_le_os_seis_avisos.py"
+      ]
+    },
+    {
+      "o_que": "com os primeiros passos pendentes a Jogar não lê os controles",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+      "de": "    return Contexto(state={**ctx.state, \"controllers\": []}, estados=dict(ctx.estados))",
+      "para": "    return ctx",
+      "antigos": [
+        "tests/unit/test_a_jogar_espera_os_primeiros_passos.py"
+      ]
+    },
+    {
+      "o_que": "os gestos da Jogar esperam os primeiros passos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+      "de": "            raise RuntimeError(FRASE_DA_ESPERA)",
+      "para": "            pass",
+      "antigos": [
+        "tests/unit/test_a_jogar_espera_os_primeiros_passos.py"
+      ]
+    },
+    {
+      "o_que": "o reinício pendente entra na frase da seção",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/primeiros_passos.py",
+      "de": "    return FALTA_MEDIR_E_REINICIAR if reinicio else FALTA_MEDIR",
+      "para": "    return FALTA_MEDIR",
+      "antigos": [
+        "tests/unit/test_a_jogar_espera_os_primeiros_passos.py"
+      ]
+    },
+    {
+      "o_que": "o disco que não se lê não prende a Jogar",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a01_jogar.py",
+      "de": "    except Exception as erro:\n        print(f\"[jogar] os primeiros passos",
+      "para": "    except ZeroDivisionError as erro:\n        print(f\"[jogar] os primeiros passos",
+      "antigos": [
+        "tests/unit/test_a_jogar_espera_os_primeiros_passos.py"
+      ]
+    }
+  ],
+  "nao_mordem": []
+}

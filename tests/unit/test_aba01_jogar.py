@@ -1,0 +1,388 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from hefesto_dualsense4unix.app.actions import home_actions
+from hefesto_dualsense4unix.app.actions.jogar import painel
+from hefesto_dualsense4unix.core import modos
+from hefesto_dualsense4unix.integrations import registro_da_instalacao as rdi
+from hefesto_dualsense4unix.interface import aba01, mesa_viva, pacotes
+from hefesto_dualsense4unix.interface.pacotes import a01_jogar as jogar
+from hefesto_dualsense4unix.interface.pacotes import primeiros_passos as pp
+
+TRANSPORTES = ("usb", "bt")
+JOGADORES = (1, 2, 3, 4)
+MODOS = (modos.NO_SERVICO_DUALSENSE, modos.NO_SERVICO_XBOX, modos.NO_SERVICO_NAVEGACAO)
+COM_PAD = (modos.NO_SERVICO_DUALSENSE, modos.NO_SERVICO_XBOX)
+PAGINA = jogar.PAGINA
+GRUPO = "o grupo hefesto (o acesso ao controle virtual)"
+PREFIXO = home_actions.DIVERGENCIA_DO_PERFIL_PREFIXO
+
+em_todo_controle = pytest.mark.parametrize(
+    ("transporte", "jogador"), [(t, j) for t in TRANSPORTES for j in JOGADORES])
+
+
+def _uniq(jogador: int) -> str:
+    return f"aa:bb:cc:00:00:0{jogador}"
+
+
+def _emulacao(modo: str) -> dict[str, Any]:
+    if modo == modos.NO_SERVICO_NAVEGACAO:
+        return {"enabled": False, "flavor": modos.NO_SERVICO_DUALSENSE}
+    return {"enabled": True, "flavor": modo}
+
+
+def _mesa(transporte: str = "usb", jogador: int = 1,
+          modo: str = modos.NO_SERVICO_DUALSENSE, **extra: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "connected": True,
+        "native_mode": False,
+        "paused": False,
+        "gamepad_emulation": _emulacao(modo),
+        "controllers": [{"uniq": _uniq(jogador), "connected": True, "is_primary": True,
+                         "player_slot": jogador, "transport": transporte}],
+    }
+    base.update(extra)
+    return base
+
+
+def _textos(state: dict[str, Any]) -> list[str]:
+    ctx = pacotes.Contexto(state=state, mesa=[], conectados=[], estados={})
+    return [str(a["texto"]) for a in jogar.coluna_de_atencao(ctx)]
+
+
+def _com_divergencia(transporte: str = "usb", jogador: int = 1, **extra: Any) -> dict[str, Any]:
+    alarme = {"appid": "424242", "profile": "Ficticio03", "mascara_perfil": "xbox",
+              "mascara_viva": "dualsense", "motivo": "jogo_aberto", "em_cena": True}
+    alarme.update(extra)
+    return _mesa(transporte, jogador, gamepad_emulation={
+        "enabled": True, "flavor": "dualsense", "mascara_divergente": alarme})
+
+
+def _da_origem(state: dict[str, Any]) -> list[str]:
+    return [t for t in _textos(state) if t.startswith("Quem pôs")]
+
+
+class _Ponte:
+    def __init__(self, respostas: dict[str, Any] | None = None) -> None:
+        self.respostas = respostas or {}
+        self.chamadas: list[str] = []
+
+    def resultado(self, metodo: str, **_: Any) -> Any:
+        self.chamadas.append(metodo)
+        valor = self.respostas.get(metodo)
+        if isinstance(valor, Exception):
+            raise valor
+        return valor
+
+    def chamar(self, metodo: str, **_: Any) -> bool:
+        self.chamadas.append(metodo)
+        return True
+
+
+@pytest.fixture(autouse=True)
+def lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    casa = tmp_path / "casa"
+    for var, sub in (("XDG_CONFIG_HOME", ".config"), ("XDG_STATE_HOME", ".local/state"),
+                     ("XDG_CACHE_HOME", ".cache"), ("XDG_DATA_HOME", ".local/share")):
+        (casa / sub).mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv(var, str(casa / sub))
+    monkeypatch.setenv("HOME", str(casa))
+    monkeypatch.setattr(pp, "TELA", {**pp.TELA, "aberta": False, "decidido": False, "passo": 1,
+                                     "calada": False, "entradas": False, "mapeando": False,
+                                     "enviado": "", "aba": "", "sujo": True, "vez": 0,
+                                     "calculado": None, "calculando": False})
+    monkeypatch.setattr(rdi, "boot_de_agora", lambda raiz=None: "boot-a")
+    for nome in ("mapear-comecar", "mapear-parar"):
+        monkeypatch.setitem(pacotes.GESTOS, ("08-conexoes.html", nome), lambda ctx, o, p: None)
+    return casa
+
+
+def _instalar(reinicio: list[str], tmp_path: Path) -> None:
+    raiz = tmp_path / "raiz"
+    (raiz / "etc/udev/rules.d").mkdir(parents=True, exist_ok=True)
+    (raiz / rdi.REGRA_DO_CABO).write_text("x")
+    (raiz / rdi.REGRA_DO_VIRTUAL).write_text("x")
+    registro = rdi.montar([], reinicio, [], "reiniciar" if reinicio else "pronto", raiz=raiz)
+    registro.boot = "boot-a"
+    rdi.gravar(registro)
+
+
+def _gesto(nome: str, ponte: Any = None) -> Any:
+    fn = pacotes.gesto_da_pagina(PAGINA, nome)
+    assert fn is not None, nome
+    return fn(pacotes.Contexto(state={}), {}, ponte)
+
+
+def _com_um_controle(transporte: str = "usb", jogador: int = 1) -> pacotes.Contexto:
+    controle = {"index": 0, "connected": True, "transport": transporte, "is_primary": True,
+                "uniq": _uniq(jogador), "player": jogador, "player_slot": jogador,
+                "battery_pct": 80}
+    state = {"active_profile": "Padrão", "controllers": [controle]}
+    mesa = mesa_viva.mesa_do_estado(state, {})
+    return pacotes.Contexto(state=state, mesa=mesa, conectados=[controle], estados={},
+                            externos=[{"nome": "externo"}], escolhido=mesa[0]["pref"])
+
+
+def _secao() -> tuple[str, str]:
+    fora = jogar.pacote(pacotes.Contexto(state={}))
+    return (fora[jogar.CAMPO_DOS_PRIMEIROS_PASSOS],
+            fora[jogar.CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS])
+
+
+def _depois_do_fazer_depois(reinicio: list[str], tmp_path: Path) -> None:
+    _instalar(reinicio, tmp_path)
+    pp.conteudo(PAGINA)
+    _gesto("bv-depois")
+
+
+@pytest.mark.parametrize("fonte", [
+    "home_actions.texto_do_desktop_sem_emulacao",
+    "painel.aviso_do_grab_dobrado",
+    "home_actions._reconciliar_gate_text",
+    "painel.aviso_da_origem_do_modo",
+])
+def test_o_aviso_que_o_servico_publica_esta_na_lista_da_tela(fonte: str) -> None:
+    assert fonte in {a.nome for a in painel.AVISOS_DA_TELA}
+    assert callable(getattr(jogar, "_aviso_da_divergencia_de_mascara", None))
+
+
+def test_todo_selo_esta_na_escada_da_gravidade() -> None:
+    selos = [a.selo for a in painel.AVISOS_DA_TELA]
+    selos += [str(a["selo"]) for a in jogar.coluna_de_atencao(
+        pacotes.Contexto(state=_com_divergencia(), mesa=[], conectados=[], estados={}))]
+    fora = [s for s in selos if s not in jogar.ORDEM_DA_GRAVIDADE and not s.startswith("+")]
+    assert fora == [], f"selos fora da escada somem atrás do +N: {sorted(set(fora))}"
+
+
+@em_todo_controle
+@pytest.mark.parametrize(("modo", "mouse", "teclado", "fala"), [
+    (modos.NO_SERVICO_NAVEGACAO, False, False, True),
+    (modos.NO_SERVICO_NAVEGACAO, True, True, False),
+    (modos.NO_SERVICO_DUALSENSE, False, False, False),
+    (modos.NO_SERVICO_XBOX, False, False, False),
+])
+def test_so_o_desktop_sem_mouse_nem_teclado_avisa(
+        transporte: str, jogador: int, modo: str, mouse: bool, teclado: bool, fala: bool) -> None:
+    textos = _textos(_mesa(transporte, jogador, modo, mouse_emulation={"enabled": mouse},
+                           keyboard_emulation={"enabled": teclado}))
+    assert (home_actions.TEXTO_DESKTOP_SEM_MOUSE_NEM_TECLADO in textos) is fala
+    for frase in (home_actions.TEXTO_DESKTOP_SEM_MOUSE, home_actions.TEXTO_DESKTOP_SEM_TECLADO):
+        assert frase not in textos
+
+
+@em_todo_controle
+@pytest.mark.parametrize("modo", COM_PAD)
+def test_o_grab_dobrado_diz_a_linha_e_o_porque(transporte: str, jogador: int, modo: str) -> None:
+    textos = _textos(_mesa(transporte, jogador, modo, primary_grab_state="failed"))
+    frase = next(t for t in textos if home_actions.AVISO_DE_GRAB_LINHA in t)
+    assert home_actions.AVISO_DE_GRAB_PORQUE in frase
+
+
+@em_todo_controle
+@pytest.mark.parametrize(("extra", "porque"), [
+    ({"primary_grab_state": "off"}, "só `failed` acende"),
+    ({"primary_grab_state": "pending"}, "`pending` é quem ainda não abriu o dispositivo"),
+    ({"primary_grab_state": "failed",
+      "gamepad_emulation": {"enabled": False, "flavor": "dualsense"}},
+     "sem gamepad do Hefesto não há segundo dispositivo para dobrar"),
+    ({"primary_grab_state": "failed", "controllers": "saiu"},
+     "controle que saiu da sala não dobra botão de jogo nenhum"),
+    ({"primary_grab_state": "failed", "controllers": "secundario"}, "o aviso é do primário"),
+])
+def test_o_grab_dobrado_cala_quando_um_termo_muda(
+        transporte: str, jogador: int, extra: dict[str, Any], porque: str) -> None:
+    extra = dict(extra)
+    caso = extra.get("controllers")
+    if caso:
+        extra["controllers"] = [{"uniq": _uniq(jogador), "transport": transporte,
+                                 "connected": caso != "saiu", "is_primary": caso == "saiu"}]
+    textos = _textos(_mesa(transporte, jogador, **extra))
+    assert not any(home_actions.AVISO_DE_GRAB_LINHA in t for t in textos), porque
+
+
+@em_todo_controle
+@pytest.mark.parametrize("modo", MODOS)
+def test_com_jogo_em_cena_a_dica_do_reconectar_aparece(
+        transporte: str, jogador: int, modo: str) -> None:
+    textos = _textos(_mesa(transporte, jogador, modo, game_signal={"authority": "game"}))
+    assert home_actions.RECONCILIAR_JOGO_ABERTO_TEXT in textos
+
+
+@pytest.mark.parametrize("sinal", [None, {}, {"authority": "desktop"}, {"authority": None}, "nada"])
+def test_sem_jogo_em_cena_a_dica_cala(sinal: Any) -> None:
+    assert home_actions.RECONCILIAR_JOGO_ABERTO_TEXT not in _textos(_mesa(game_signal=sinal))
+
+
+@em_todo_controle
+def test_a_divergencia_de_mascara_chega_a_coluna_sem_markup(transporte: str, jogador: int) -> None:
+    textos = _textos(_com_divergencia(transporte, jogador))
+    frase = next((t for t in textos if t.startswith(PREFIXO)), "")
+    assert frase, "a divergência de máscara não chegou à coluna Atenção"
+    assert "Ficticio03" in frase
+    assert "você escolheu" not in frase
+    assert not any("<span" in t or "</span>" in t for t in textos)
+
+
+@pytest.mark.parametrize(("emulacao", "porque"), [
+    ({"mascara_divergente": {"mascara_perfil": "xbox", "mascara_viva": "xbox"}}, "máscaras iguais"),
+    ({"mascara_divergente": {"mascara_perfil": None, "mascara_viva": "dualsense"}}, "falta ponta"),
+    ({"mascara_divergente": {"mascara_perfil": "xbox", "mascara_viva": ""}}, "falta ponta"),
+    ({"mascara_divergente": None, "mascara_divergencias": []}, "sem alarme"),
+    ({"mascara_divergente": None, "mascara_divergencias": [
+        {"appid": "1", "profile": "P", "mascara_perfil": "xbox", "mascara_viva": "dualsense",
+         "motivo": "x", "em_cena": False}]}, "a lista irmã não acende"),
+])
+def test_a_divergencia_cala_sem_o_alarme_inteiro(emulacao: dict[str, Any], porque: str) -> None:
+    alarme = emulacao.get("mascara_divergente")
+    if alarme:
+        emulacao = {**emulacao, "mascara_divergente": {
+            "appid": "424242", "profile": "Ficticio03", "motivo": "jogo_aberto",
+            "em_cena": True, **alarme}}
+    state = _mesa(gamepad_emulation={"enabled": True, "flavor": "dualsense", **emulacao})
+    assert not any(t.startswith(PREFIXO) for t in _textos(state)), porque
+
+
+@em_todo_controle
+def test_o_modo_ligado_pelo_perfil_se_declara(transporte: str, jogador: int) -> None:
+    nativo = _mesa(transporte, jogador, native_mode=True, native_mode_origin="profile",
+                   gamepad_emulation={"enabled": False, "flavor": "dualsense"})
+    assert f"«{painel.ROTULO_DO_NATIVO_NA_ORIGEM}»" in _da_origem(nativo)[0]
+    xbox = _mesa(transporte, jogador, mode_from_profile="gamepad",
+                 gamepad_emulation={"enabled": True, "flavor": "xbox", "caminho": "xbox"})
+    assert "«Xbox»" in _da_origem(xbox)[0]
+    juntas = _mesa(transporte, jogador, native_mode=True, native_mode_origin="profile",
+                   mode_from_profile="gamepad")
+    assert painel.SEPARADOR_DA_ORIGEM in _da_origem(juntas)[0]
+
+
+@pytest.mark.parametrize(("extra", "porque"), [
+    ({}, "o estado normal não tem origem de perfil"),
+    ({"native_mode": True, "native_mode_origin": "manual"}, "origem manual não é perfil"),
+    ({"native_mode": False, "native_mode_origin": "profile"}, "sem o modo de pé não há o que dizer"),
+    ({"mode_from_profile": "native"}, "o ramo do nativo já responde por isso"),
+])
+def test_a_origem_cala_quando_o_perfil_nao_ligou(extra: dict[str, Any], porque: str) -> None:
+    assert _da_origem(_mesa(**extra)) == [], porque
+
+
+@em_todo_controle
+def test_o_reconectar_vai_na_ordem_e_o_numero_novo_nao_vira_recado(
+        transporte: str, jogador: int) -> None:
+    p = _Ponte({"coop.sync": {"status": "ok", "players": 3, "active": True},
+                "identity.renumber": {"ok": True, "renumbered": {_uniq(jogador): 1, "bb": 2}}})
+    ctx = pacotes.Contexto(state=_mesa(transporte, jogador), mesa=[], conectados=[], estados={})
+    assert jogar.reconectar(ctx, {}, p) is None
+    assert p.chamadas == ["coop.sync", "identity.renumber"]
+
+
+@pytest.mark.parametrize(("renumerar", "recado"), [
+    ({"ok": False, "reason": "sessao_de_jogo_aberta"}, None),
+    ({"ok": True, "renumbered": {}}, None),
+    (RuntimeError("o daemon não respondeu"), painel._NAO_CONFERIU),
+])
+def test_o_acabamento_do_reconectar_so_fala_quando_nao_conferiu(
+        renumerar: Any, recado: str | None) -> None:
+    p = _Ponte({"coop.sync": {"players": 2}, "identity.renumber": renumerar})
+    ctx = pacotes.Contexto(state=_mesa(), mesa=[], conectados=[], estados={})
+    fora = jogar.reconectar(ctx, {}, p)
+    assert (fora or {}).get("recado") == recado
+
+
+def test_sem_o_primeiro_passo_o_reconectar_recusa_dizendo() -> None:
+    p = _Ponte({"coop.sync": RuntimeError("o daemon não respondeu")})
+    ctx = pacotes.Contexto(state=_mesa(), mesa=[], conectados=[], estados={})
+    with pytest.raises(RuntimeError) as erro:
+        jogar.reconectar(ctx, {}, p)
+    frase = painel.RECONECTAR_SEM_SERVICO
+    assert str(erro.value) == frase
+    assert "identity.renumber" not in p.chamadas
+    assert "não reconectei" not in frase.lower() and "nada" not in frase.lower()
+
+
+def test_a_prova_do_reconectar_pede_o_corpo_e_nao_o_bool() -> None:
+    prova = next(p for p in jogar.PROVAS if p["gesto"] == "reconectar")
+    assert [c[0] for c in prova["chama"]] == ["resultado", "resultado"]
+    assert "resultado" in jogar.PONTE
+
+
+@pytest.mark.parametrize("transporte", TRANSPORTES)
+def test_o_aviso_do_nativo_diz_o_nome_da_posicao_na_jogar(transporte: str) -> None:
+    controles = [{"uniq": _uniq(j), "connected": True, "player_slot": j, "transport": transporte}
+                 for j in (1, 2)]
+    frase = painel.aviso_do_modo_nativo(_mesa(native_mode=True, controllers=controles))
+    assert frase, "dois controles no nativo e o aviso calou"
+    desligado = next(rot for chave, _modo, rot, _dica in aba01.INTERRUPTOR if chave == "desligado")
+    assert f"«{desligado}»" in frase
+    assert "Conexão Nativa" not in frase
+
+
+@em_todo_controle
+def test_sem_os_primeiros_passos_a_jogar_le_os_controles(transporte: str, jogador: int) -> None:
+    assert _secao()[0] == jogar.PRIMEIROS_PASSOS_PRONTOS
+    ctx = _com_um_controle(transporte, jogador)
+    assert pacotes.contexto_da_aba(PAGINA, ctx) is ctx
+
+
+@em_todo_controle
+def test_o_fazer_depois_poe_a_secao_e_esvazia_os_controles(
+        transporte: str, jogador: int, tmp_path: Path) -> None:
+    _depois_do_fazer_depois([], tmp_path)
+    assert _secao() == (jogar.PRIMEIROS_PASSOS_FALTANDO, pp.FALTA_MEDIR)
+    vazio = pacotes.contexto_da_aba(PAGINA, _com_um_controle(transporte, jogador))
+    assert vazio.state["controllers"] == [] and vazio.state["active_profile"] == "Padrão"
+    assert (vazio.mesa, vazio.conectados, vazio.externos, vazio.escolhido) == ([], [], [], "")
+    carga = pacotes.pacote_da_pagina(PAGINA, vazio) or {}
+    assert not carga.get("cartoes") and _uniq(jogador) not in repr(carga)
+
+
+def test_o_ja_medi_todas_conclui_e_os_controles_voltam(tmp_path: Path) -> None:
+    _depois_do_fazer_depois([], tmp_path)
+    _gesto("bv-medi-todas")
+    assert _secao()[0] == jogar.PRIMEIROS_PASSOS_PRONTOS
+    ctx = _com_um_controle()
+    assert pacotes.contexto_da_aba(PAGINA, ctx) is ctx
+
+
+def test_o_reinicio_entra_na_frase_e_nao_segura_a_secao(tmp_path: Path) -> None:
+    _depois_do_fazer_depois([GRUPO], tmp_path)
+    assert _secao() == (jogar.PRIMEIROS_PASSOS_FALTANDO, pp.FALTA_MEDIR_E_REINICIAR)
+    pp.marcar(entradas=True)
+    assert _secao()[0] == jogar.PRIMEIROS_PASSOS_PRONTOS
+
+
+@pytest.mark.parametrize("gesto", ["modo-xbox", "modo-dualsense", "modo-navegacao", "hefesto"])
+def test_os_gestos_da_jogar_esperam_os_primeiros_passos(gesto: str, tmp_path: Path) -> None:
+    _depois_do_fazer_depois([], tmp_path)
+    ponte = _Ponte()
+    with pytest.raises(RuntimeError, match=pacotes.FRASE_DA_ESPERA):
+        _gesto(gesto, ponte)
+    assert ponte.chamadas == []
+
+
+def test_concluidos_os_primeiros_passos_o_gesto_chega_ao_servico(tmp_path: Path) -> None:
+    _depois_do_fazer_depois([], tmp_path)
+    _gesto("bv-medi-todas")
+    ponte = _Ponte()
+    _gesto("modo-xbox", ponte)
+    assert "gamepad.emulation.set" in ponte.chamadas
+
+
+@pytest.mark.parametrize("pagina", ["02-controles.html", "05-vibracao.html", "08-conexoes.html"])
+def test_so_a_jogar_espera(pagina: str, tmp_path: Path) -> None:
+    _depois_do_fazer_depois([], tmp_path)
+    ctx = _com_um_controle()
+    assert pacotes.contexto_da_aba(pagina, ctx) is ctx
+
+
+def test_o_disco_que_nao_se_le_nao_prende_a_jogar(monkeypatch: pytest.MonkeyPatch) -> None:
+    def quebrado() -> str:
+        raise OSError("disco")
+
+    monkeypatch.setattr(pp, "falta_na_jogar", quebrado)
+    assert _secao()[0] == jogar.PRIMEIROS_PASSOS_PRONTOS
+    ctx = _com_um_controle()
+    assert pacotes.contexto_da_aba(PAGINA, ctx) is ctx
