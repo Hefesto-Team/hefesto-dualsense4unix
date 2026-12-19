@@ -25,7 +25,7 @@ para código, texto e revisão, de gente ou de IA. Os títulos são os mesmos no
 - **O que é:** toda decisão vale no cabo e no rádio, do P1 ao P4, em qualquer ordem de ligar, com o controle saindo e
   voltando, e nos modos DualSense, Xbox, mouse e teclado.
 - **Por quê:** decidir pelo primeiro controle, por jogador fixo ou por um transporte só é a origem mais comum de defeito.
-- **Como se confere:** `tests/unit/test_o_acionador_vale_em_todo_modo.py` e
+- **Como se confere:** `tests/unit/test_entrada_do_controle.py` e
   `tests/unit/test_a_saida_da_frente_tem_regua_do_p2_ao_p4_e_da_corrida.py` para os casos deles; a tabela
   `docs/data/mapa-controles.csv` diz o que cada transporte alcança, sem régua que a compare com os testes.
 

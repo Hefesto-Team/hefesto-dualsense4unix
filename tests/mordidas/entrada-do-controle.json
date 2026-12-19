@@ -1,0 +1,234 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a abertura que falha do mesmo jeito vai ao diário uma vez só, com a contagem quando o erro muda",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "        if erro == anterior:\n            self._falhas_da_abertura[key] = (erro, repeticoes + 1)\n            return\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_a_abertura_que_falha_espera_o_recuo.py"
+   ]
+  },
+  {
+   "o_que": "a descoberta dos nós auxiliares do DualSense deixa de fora o controle virtual do serviço",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "    found: dict[str, Path] = {}\n    for path in sorted(_nos_de_evento(list_devices), key=lambda p: _event_num(Path(p))):\n        if _is_virtual_evdev(path):\n            continue\n",
+   "para": "    found: dict[str, Path] = {}\n    for path in sorted(_nos_de_evento(list_devices), key=lambda p: _event_num(Path(p))):\n",
+   "antigos": [
+    "tests/unit/test_a_descoberta_le_o_sysfs_e_nao_abre_o_no.py"
+   ]
+  },
+  {
+   "o_que": "quem lê as entradas pela porta não segura o leitor de movimento nem o de toque",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/sensor_hub.py",
+   "de": "                \"motion\": vivos_sensores | desligados,\n                \"touchpad\": vivos_sensores | segurados | do_toque | vivos_dedos,\n",
+   "para": "                \"motion\": vivos_sensores | desligados | vivos_entradas,\n                \"touchpad\": vivos_sensores | segurados | do_toque | vivos_dedos | vivos_entradas,\n",
+   "antigos": [
+    "tests/unit/test_a_porta_fala_os_botoes_no_nativo.py"
+   ]
+  },
+  {
+   "o_que": "o hid_device só fecha depois que a thread de leitura sai do C",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "            fecho_eu = dentro == 0 and not self._fechado\n",
+   "para": "            fecho_eu = not self._fechado\n",
+   "antigos": [
+    "tests/unit/test_a_report_thread_sai_antes_do_handle_fechar.py"
+   ]
+  },
+  {
+   "o_que": "o par fixado que a ociosidade solta devolve aos motores o que o jogo pede",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/rumble.py",
+   "de": "        _publicar_o_resumo(cfg)\n        devolver_os_motores_ao_jogo(daemon, [d for d, p, _em in pares if (d, p) not in vivos])\n",
+   "para": "        _publicar_o_resumo(cfg)\n",
+   "antigos": [
+    "tests/unit/test_a_soltura_do_par_fixado_devolve_o_que_o_jogo_pede.py"
+   ]
+  },
+  {
+   "o_que": "a thread de relatório escreve no controle só quando o relatório de saída muda",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "                        mudou = out != self._last_out_report\n",
+   "para": "                        mudou = True\n",
+   "antigos": [
+    "tests/unit/test_backend_report_throttle.py"
+   ]
+  },
+  {
+   "o_que": "a bateria vai ao diário pela maior fronteira menor ou igual à leitura",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/battery_journal.py",
+   "de": "        if pct >= limite:\n            escolhida = limite\n",
+   "para": "        if pct > limite:\n            escolhida = limite\n",
+   "antigos": [
+    "tests/unit/test_bateria_no_journal.py"
+   ]
+  },
+  {
+   "o_que": "o desligar do gatilho sem uniq diz em quais controles pegou",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "                    self.controller.set_trigger(lado, campos[f\"trigger_{lado}\"])\n            aplicado_em, guardado_em = self._destinos_do_broadcast()\n",
+   "para": "                    self.controller.set_trigger(lado, campos[f\"trigger_{lado}\"])\n            aplicado_em, guardado_em = [], []\n",
+   "antigos": [
+    "tests/unit/test_conserto_1_4_a_rota_classica_diz_onde_pegou.py"
+   ]
+  },
+  {
+   "o_que": "cada recusa do grab do primário conta no store para o diagnóstico enxergar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "            store.bump(\"gamepad.grab.retry_failed\")\n    if falhas == 1",
+   "para": "            pass\n    if falhas == 1",
+   "antigos": [
+    "tests/unit/test_grab_dobrado_01_o_primario_nao_tentava_de_novo.py"
+   ]
+  },
+  {
+   "o_que": "o acionador do controle cujo pad está à espera do lugar não se prende",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            return player.vpad is not None and not (\n                player.cedido_ao_primario or manager._espera(player))\n",
+   "para": "            return player.vpad is not None and not player.cedido_ao_primario\n",
+   "antigos": [
+    "tests/unit/test_o_acionador_vale_em_todo_modo.py"
+   ]
+  },
+  {
+   "o_que": "o ruído de uma contagem no stick parado não acorda a entrega ao jogo",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        if all(abs(a - b) < limiar for a, b in zip(agora, self._ancora, strict=True)):\n            return False\n        self._ancora = agora\n",
+   "para": "        if agora == self._ancora:\n            return False\n        self._ancora = agora\n",
+   "antigos": [
+    "tests/unit/test_o_analogico_chega_no_ritmo_do_controle.py"
+   ]
+  },
+  {
+   "o_que": "o arme do lançamento grava as bandeiras fora do fio do laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "    try:\n        asyncio.get_running_loop()\n    except RuntimeError:\n        gravar()\n        return\n    FIO_DO_PERFIL.submit(gravar)\n",
+   "para": "    gravar()\n",
+   "antigos": [
+    "tests/unit/test_o_arme_do_lancamento_nao_le_o_disco_no_laco.py"
+   ]
+  },
+  {
+   "o_que": "o arme do jogo que já tem a autoridade não a encerra",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "        if _appid_da_autoridade(daemon) == appid:\n            logger.info(\"launch_arm_autoridade_mantida_mesmo_jogo\", appid=appid)\n            return False\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_o_arme_nao_encerra_a_autoridade_do_proprio_jogo.py"
+   ]
+  },
+  {
+   "o_que": "o handle que está fechando não se troca por um novo",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "            and getattr(handle, \"connected\", True) is False\n            and not getattr(handle, \"_fechando\", False)\n        )\n",
+   "para": "            and getattr(handle, \"connected\", True) is False\n        )\n",
+   "antigos": [
+    "tests/unit/test_o_controle_cuja_leitura_morreu_se_reabre.py"
+   ]
+  },
+  {
+   "o_que": "o desligar do controle pelo cabo recusa sem escrever no nó",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "            if self._detect_transport(handle) != \"bt\":\n                logger.info(\"controle_desligar_recusado\", uniq=mascarado, motivo=\"cabo\")\n                return False\n            pedido, opener",
+   "para": "            pedido, opener",
+   "antigos": [
+    "tests/unit/test_o_controle_se_desliga.py"
+   ]
+  },
+  {
+   "o_que": "o diário da entrada guarda o pior buraco da janela, com as voltas vazias dele",
+   "arquivo": "src/hefesto_dualsense4unix/core/buraco_da_entrada.py",
+   "de": "            if mudo_por > conta.pior_sec:\n",
+   "para": "            if mudo_por > conta.pior_sec or True:\n",
+   "antigos": [
+    "tests/unit/test_o_diario_mede_o_buraco_da_entrada.py"
+   ]
+  },
+  {
+   "o_que": "a cor que o mod pede pelo protocolo UDP dos mods acende só a barra do jogador do índice",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/udp_server.py",
+   "de": "        indice = _como_indice(idx)\n        vale = getattr(self.controller, \"a_luz_de_fora_vale\", None)\n",
+   "para": "        indice = _como_indice(idx) and 0\n        vale = getattr(self.controller, \"a_luz_de_fora_vale\", None)\n",
+   "antigos": [
+    "tests/unit/test_o_udp_acende_o_jogador_que_o_mod_pede.py"
+   ]
+  },
+  {
+   "o_que": "depois do SYN_DROPPED, o resto do lote lido antes da releitura do kernel não prende o botão",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            self._relido = self._ressincronizar(dev, ecodes)\n        return False\n",
+   "para": "            self._ressincronizar(dev, ecodes)\n        return False\n",
+   "antigos": [
+    "tests/unit/test_o_leitor_do_controle_ressincroniza_no_syn_dropped.py"
+   ]
+  },
+  {
+   "o_que": "a saída parada não remonta o quadro a cada volta do leitor",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "            if guardado is None or chave != guardado[0]:\n                common = self._build_common(",
+   "para": "            if True:\n                common = self._build_common(",
+   "antigos": [
+    "tests/unit/test_o_leitor_parado_nao_refaz_a_volta.py"
+   ]
+  },
+  {
+   "o_que": "o gatilho na economia gasta menos só na força e não mexe em posição nem tempo",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+   "de": "        for i in indices:\n            if i < len(plano):\n                plano[i] = _forca_na_economia(int(plano[i]))\n",
+   "para": "        for i in range(len(plano)):\n            if i < len(plano):\n                plano[i] = _forca_na_economia(int(plano[i]))\n",
+   "antigos": [
+    "tests/unit/test_o_modo_economia_por_controle.py"
+   ]
+  },
+  {
+   "o_que": "o desligar não escreve no nó que outro controle herdou",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "            if achado is None or norm_mac(achado) != esperado:\n                raise NoDeOutroControleError(caminho)\n",
+   "para": "            if achado is None:\n                raise NoDeOutroControleError(caminho)\n",
+   "antigos": [
+    "tests/unit/test_o_no_reusado_nao_recebe_a_escrita_de_outro_controle.py"
+   ]
+  },
+  {
+   "o_que": "o acelerador segurado zera quando o controle que segurava sai",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/gestos_dos_acessorios.py",
+   "de": "            for membro in sorted(mao.calados):\n                self._soltou(mao, opcoes, membro, mao.t, de)\n        mao.calados.clear()\n",
+   "para": "            pass\n        mao.calados.clear()\n",
+   "antigos": [
+    "tests/unit/test_o_que_esta_preso_se_solta_quando_a_fonte_cala.py"
+   ]
+  },
+  {
+   "o_que": "o reaperto dentro do repique não conta, mesmo chegando noutro tique da janela",
+   "arquivo": "src/hefesto_dualsense4unix/core/filtro_de_botao.py",
+   "de": "            fio.ignorado = (\n                filtro.repique_s > 0 and fio.soltou_em is not None\n                and agora - fio.soltou_em < filtro.repique_s)\n        elif",
+   "para": "            fio.ignorado = False\n        elif",
+   "antigos": [
+    "tests/unit/test_o_tremor_que_o_jogo_ignora_a_janela_tambem_ignora.py"
+   ]
+  },
+  {
+   "o_que": "a zona externa leva o fim do curso do analógico ao máximo",
+   "arquivo": "src/hefesto_dualsense4unix/core/curva_do_analogico.py",
+   "de": "    util = 1.0 - curva.zona_interna - curva.zona_externa\n",
+   "para": "    util = 1.0 - curva.zona_interna\n",
+   "antigos": [
+    "tests/unit/test_os_analogicos_do_jogo_ganham_zona_morta_e_curva.py"
+   ]
+  },
+  {
+   "o_que": "o alvo de saída que saiu da mesa não vira vibração para quem ficou",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "            if alvo is None or alvo in self._handles:\n                return None\n        return self._key_to_uniq(alvo) or alvo\n",
+   "para": "            return None\n        return self._key_to_uniq(alvo) or alvo\n",
+   "antigos": [
+    "tests/unit/test_p4_alvo_ausente_nao_vira_broadcast.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 328000,
+  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto."
+ }
+}

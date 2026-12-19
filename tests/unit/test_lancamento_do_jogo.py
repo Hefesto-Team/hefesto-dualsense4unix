@@ -133,7 +133,7 @@ from hefesto_dualsense4unix.profiles.schema import PonteConfirmada
 from hefesto_dualsense4unix.integrations import leitor_do_estado as leitor
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.utils import xdg_paths
-from tests.unit import test_o_arme_do_lancamento_nao_le_o_disco_no_laco as laco
+from tests.unit import test_entrada_do_controle as laco
 from tests.unit import apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme as arme
 from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import JOGO_A
 from tests.unit import apoio_o_jogo_seguinte_veste_a_propria_roupa as _apoio_o_jogo_seguinte_veste_a_propria_roupa
