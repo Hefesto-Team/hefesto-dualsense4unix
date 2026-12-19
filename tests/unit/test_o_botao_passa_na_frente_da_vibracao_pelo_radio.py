@@ -23,7 +23,7 @@ from tests.unit.test_o_governador_do_radio import (
     _Diario,
     _Relogio,
 )
-from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import ADAPTADORES, Ensaio
+from tests.unit.test_cabo_e_portas import ADAPTADORES, Ensaio
 
 RAIZ = Path(__file__).resolve().parents[2]
 CLONE = "E4:17:D8:00:00:01"

@@ -57,7 +57,6 @@
 "tests/unit/test_o_hefesto_mantem_o_atalho_no_menu_de_cada_jogo_da_extensao_de_lancador.py","extensoes","o atalho da extensão de lançador"
 "tests/unit/test_o_laco_nao_espera_processo_nem_xlib.py","laco-do-servico","o laço sem espera"
 "tests/unit/test_o_leitor_parado_nao_refaz_a_volta.py","entrada-do-controle","o leitor de relatório"
-"tests/unit/test_o_mapa_de_outra_placa_nao_vale_aqui.py","cabo-e-portas","o mapa das portas"
 "tests/unit/test_o_microfone_do_radio_descarrega_antes_de_fechar.py","som-microfone","o microfone pelo rádio"
 "tests/unit/test_o_monitor_do_receptor_para_sem_ninguem_olhando.py","radio","o monitor do receptor"
 "tests/unit/test_portao_fronteiras.py","portao-fronteiras","a fronteira com as extensões"

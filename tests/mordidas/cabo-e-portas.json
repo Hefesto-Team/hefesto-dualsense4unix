@@ -1,0 +1,198 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a dispensa da ordem volta quando o arranjo das portas muda",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ordens_da_mesa.py",
+   "de": "        if not ordem.arranjo or dispensadas.get(ordem.chave) != ordem.arranjo\n",
+   "para": "        if not ordem.arranjo or ordem.chave not in dispensadas\n",
+   "antigos": [
+    "tests/unit/test_a_dispensa_da_ordem_volta_com_o_arranjo.py"
+   ]
+  },
+  {
+   "o_que": "a fila do gadget de um jogador parado não passa do teto de idade",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "    while len(fila) > 1 and agora - fila[0][0] > _GADGET_FILA_IDADE_S:\n",
+   "para": "    while False:\n",
+   "antigos": [
+    "tests/unit/test_a_fila_do_gadget_tem_teto_de_idade.py"
+   ]
+  },
+  {
+   "o_que": "o controle sozinho no rádio não herda a placa de som de outro aparelho",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/fontes_de_captura.py",
+   "de": "        if usb is not None and usb.veta(fontes[0], uniq):\n            return None\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_a_placa_e_o_controle_pelo_usb_pai.py"
+   ]
+  },
+  {
+   "o_que": "a descida lenta do gadget ao uhid conta e diz quanto durou",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "    if ms > _QUEDA_LENTA_MS:\n        CONTAGEM[\"queda_lenta\"] += 1\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_a_queda_de_um_gadget_nao_segura_a_trava_da_entrada.py"
+   ]
+  },
+  {
+   "o_que": "a tabela 8 da BIOS que contradiz o kernel não vence sozinha e vira pergunta",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_do_gabinete.py",
+   "de": "    divergem = firmware is not None and bool(vistos) and firmware not in vistos\n",
+   "para": "    divergem = False\n",
+   "antigos": [
+    "tests/unit/test_censo_do_gabinete.py"
+   ]
+  },
+  {
+   "o_que": "a entrada com ligações demais recusa antes de gravar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "    try:\n        PortaDeclarada(nos=nos)\n    except ValueError:\n        raise ValueError(RECUSA_LIGACOES_DEMAIS) from None\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_ensinar_a_entrada_grava_o_no.py"
+   ]
+  },
+  {
+   "o_que": "o «Não sei onde fica» pula sem gravar e sem perguntar de novo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "                self._ja_perguntados.update(self._perguntas[0].lugares())\n                self._perguntas = self._perguntas[1:]\n",
+   "para": "                self._perguntas = self._perguntas[1:]\n",
+   "antigos": [
+    "tests/unit/test_entrada_a_entrada_02_as_telas_aprovadas.py"
+   ]
+  },
+  {
+   "o_que": "a energia do rádio avisa que a regra só vale no próximo encaixe",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/exame_da_mesa.py",
+   "de": "    if presente:\n        if not valor:\n",
+   "para": "    if False:\n        if not valor:\n",
+   "antigos": [
+    "tests/unit/test_exame_da_mesa.py"
+   ]
+  },
+  {
+   "o_que": "a entrada que hospeda a extensão não é anunciada como livre",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/mapa_das_portas.py",
+   "de": "        if filhas_de(mapa, numero):\n            continue\n        if _caminho_presente(",
+   "para": "        if _caminho_presente(",
+   "antigos": [
+    "tests/unit/test_mapa_das_portas_responde_pela_porta.py"
+   ]
+  },
+  {
+   "o_que": "a porta do hub vira a porta do aparelho na mensagem do kernel",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/exame_da_mesa.py",
+   "de": "    if de_hub is not None:\n        return f\"{de_hub.group('hub')}.{de_hub.group('degrau')}\"\n",
+   "para": "    if de_hub is not None:\n        return de_hub.group('hub')\n",
+   "antigos": [
+    "tests/unit/test_o_endereco_do_storm_usb.py"
+   ]
+  },
+  {
+   "o_que": "o «não sei» do cabeçalho da mesa nunca é verde",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ordens_da_mesa.py",
+   "de": "            estado=\"nao_sei\",\n            botao=\"Ver quais\",\n",
+   "para": "            estado=\"certo\",\n            botao=\"Ver quais\",\n",
+   "antigos": [
+    "tests/unit/test_o_estado_bom_nao_e_o_estado_vazio.py"
+   ]
+  },
+  {
+   "o_que": "cada controle no cabo sai na entrada cujo nó ele tem, com o seu nome e a sua cor",
+   "arquivo": "src/hefesto_dualsense4unix/interface/arranjo_desta_maquina.py",
+   "de": "        lugar = lugares.get(str(controle[\"uniq\"]), \"\")\n",
+   "para": "        lugar = next(iter(lugares.values()), \"\")\n",
+   "antigos": [
+    "tests/unit/test_o_mapa_das_portas_diz_qual_controle_esta_na_entrada.py"
+   ]
+  },
+  {
+   "o_que": "o mapa gravado na placa daqui vale aqui e a segunda leitura não regrava",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "        if serve_para_esta_placa({PLACA_FIELD: gravada}, dict(placa)):\n",
+   "para": "        if False:\n",
+   "antigos": [
+    "tests/unit/test_o_mapa_de_outra_placa_nao_vale_aqui.py"
+   ]
+  },
+  {
+   "o_que": "o hub só com o lado 2.0 diz USB 2 no mapa",
+   "arquivo": "src/hefesto_dualsense4unix/interface/arranjo_desta_maquina.py",
+   "de": "                usb = 3 if any(por_no[no].velocidade_mbps >= _VELOCIDADE_SUPERSPEED_MBPS\n                               for no in do_aparelho.nos) else 2\n",
+   "para": "                usb = 3\n",
+   "antigos": [
+    "tests/unit/test_o_mapa_mostra_a_cadeia_usb_e_o_registro.py"
+   ]
+  },
+  {
+   "o_que": "a conta do mapear é a da lista e some quando não há nenhuma",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    quantas = len(_mapeadas(portas))\n    if not quantas:\n        return \"\"\n",
+   "para": "    quantas = len(_mapeadas(portas))\n",
+   "antigos": [
+    "tests/unit/test_o_mapear_lista_o_que_ja_foi_mapeado.py"
+   ]
+  },
+  {
+   "o_que": "o recuo do netlink que caiu dobra até o teto",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvido_do_usb.py",
+   "de": "                    recuo = min(recuo * 2, recuo_maximo)\n",
+   "para": "                    recuo = recuo_inicial\n",
+   "antigos": [
+    "tests/unit/test_o_ouvido_do_usb_reabre_o_netlink_que_caiu.py"
+   ]
+  },
+  {
+   "o_que": "só controle da Sony marca a entrada, outro aparelho da Sony não",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_do_barramento.py",
+   "de": "            self.vid.lower() == VID_DA_SONY and self.pid.lower() in PIDS_DE_CONTROLE_DA_SONY\n",
+   "para": "            self.vid.lower() == VID_DA_SONY\n",
+   "antigos": [
+    "tests/unit/test_o_passo_das_entradas_mede_com_qualquer_controle_da_sony.py"
+   ]
+  },
+  {
+   "o_que": "a mesma linha do kernel não entra duas vezes no diário do USB",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/diario_do_usb.py",
+   "de": "    if reset is None or _ja_registrado(caminho, RESETOU, reset.no, quando):\n",
+   "para": "    if reset is None:\n",
+   "antigos": [
+    "tests/unit/test_o_reset_do_cabo_se_registra_por_porta.py"
+   ]
+  },
+  {
+   "o_que": "a regra do rádio largo vê os dois lados do mesmo hub pelo peer",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ordens_da_mesa.py",
+   "de": "        saida |= classes.get(nome, frozenset({nome}))\n",
+   "para": "        saida |= frozenset({nome})\n",
+   "antigos": [
+    "tests/unit/test_ordens_da_mesa.py"
+   ]
+  },
+  {
+   "o_que": "o hub declarado vai com o buraco ao trocar duas entradas",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "        corpo[\"nome\"] = nomes_dos_hubs.get(face.nome, face.nome)\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_trocar_duas_entradas_move_o_buraco.py"
+   ]
+  },
+  {
+   "o_que": "o gadget que não enumera tira só a porta dele e não condena os outros",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/pad_usb.py",
+   "de": "        return _FALHAS_DA_PORTA.get(porta, 0) >= FALHAS_ATE_A_PORTA_SAIR\n",
+   "para": "        return any(n >= FALHAS_ATE_A_PORTA_SAIR for n in _FALHAS_DA_PORTA.values())\n",
+   "antigos": [
+    "tests/unit/test_um_gadget_que_nao_enumera_nao_condena_os_outros.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 262000,
+  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia."
+ }
+}

@@ -18,13 +18,13 @@ from hefesto_dualsense4unix.utils import maquina as utils_maquina
 from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina
 from hefesto_dualsense4unix.utils.maquina import carregar_maquina
 from hefesto_dualsense4unix.utils.maquina import lugar_de
-from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import BOOT_1
-from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import DONGLE_BT
-from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import DUALSENSE
-from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import HUB
-from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import PCI_A
-from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import PCI_B
-from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import Gabinete
+from tests.unit.test_cabo_e_portas import BOOT_1
+from tests.unit.test_cabo_e_portas import DONGLE_BT
+from tests.unit.test_cabo_e_portas import DUALSENSE
+from tests.unit.test_cabo_e_portas import HUB
+from tests.unit.test_cabo_e_portas import PCI_A
+from tests.unit.test_cabo_e_portas import PCI_B
+from tests.unit.test_cabo_e_portas import Gabinete
 import dataclasses
 from hefesto_dualsense4unix.interface import onde
 import time
@@ -65,8 +65,8 @@ from tests.unit.apoio_o_radio_parado_nao_acorda_com_uma_pergunta import Banca
 from tests.unit.apoio_o_radio_parado_nao_acorda_com_uma_pergunta import _ha_o_barramento
 from hefesto_dualsense4unix.integrations.censo_do_barramento import Censo
 from hefesto_dualsense4unix.utils.maquina import entrada_do_lugar
-from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import MOUSE
-from tests.unit.test_entrada_a_entrada_02_as_telas_aprovadas import TECLADO as TECLADO_DO_FIO
+from tests.unit.test_cabo_e_portas import MOUSE
+from tests.unit.test_cabo_e_portas import TECLADO as TECLADO_DO_FIO
 
 
 """A-08-MOSTRA-O-DESENHO-DO-CONTROLE-E-O-HUB-PERGUNTA-A-ENTRADA-01, item 1: o desenho no quadrado.
