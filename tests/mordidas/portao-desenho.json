@@ -1,0 +1,30 @@
+{
+  "mordidas": [
+    {
+      "o_que": "o desenho versionado que vira cópia de outro é acusado",
+      "arquivo": "assets/glyphs/dpad_right.svg",
+      "de": "points=\"27,16 16,8 16,13 5,13 5,19 16,19 16,24\" fill=\"#f8f8f2\"",
+      "para": "points=\"16,27 8,16 13,16 13,5 19,5 19,16 24,16\" fill=\"#f8f8f2\"",
+      "antigos": [
+        "tests/unit/test_nenhum_desenho_tem_copia.py"
+      ]
+    },
+    {
+      "o_que": "o desenho versionado que só troca a cor de outro é acusado",
+      "arquivo": "assets/glyphs/dpad_right.svg",
+      "de": "points=\"27,16 16,8 16,13 5,13 5,19 16,19 16,24\" fill=\"#f8f8f2\"",
+      "para": "points=\"16,27 8,16 13,16 13,5 19,5 19,16 24,16\" fill=\"#101010\"",
+      "antigos": [
+        "tests/unit/test_nenhum_desenho_tem_copia.py"
+      ]
+    },
+    {
+      "o_que": "o caminho que sai do pacote de design é recusado",
+      "arquivo": "scripts/pacote_de_design.py",
+      "de": "    if any(parte in (\"..\", \".\") for parte in partes) or not partes:",
+      "para": "    if not partes:",
+      "antigos": []
+    }
+  ],
+  "nao_mordem": []
+}

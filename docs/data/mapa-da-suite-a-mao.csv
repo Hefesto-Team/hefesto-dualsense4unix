@@ -4,7 +4,7 @@
 "tests/unit/test_aba02_controles.py","aba02-controles","a página da aba 02"
 "tests/unit/test_jogo_em_cena.py","jogo-em-cena","o jogo em cena"
 "tests/unit/test_aba08_conexoes.py","aba08-conexoes","a página da aba 08"
-"tests/unit/test_nenhum_desenho_tem_copia.py","portao-desenho","os desenhos versionados"
+"tests/unit/test_portao_desenho.py","portao-desenho","os desenhos versionados"
 "tests/unit/test_portao_texto_da_tela.py","portao-texto-da-tela","o funil do texto da tela"
 "tests/unit/test_portao_fronteiras.py","portao-fronteiras","a fronteira com as extensões"
 "tests/unit/test_portao_processo.py","portao-processo","o tamanho dos arquivos"

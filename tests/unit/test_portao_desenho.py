@@ -7,6 +7,7 @@ import shutil
 import stat
 import subprocess
 import zipfile
+from collections import defaultdict
 from pathlib import Path
 
 import pytest
@@ -304,3 +305,28 @@ def test_o_gerador_de_icones_nao_deixa_nada_na_pasta_temporaria(tmp_path):
         timeout=120,
     )
     assert sorted(p.name for p in pasta.iterdir()) == []
+
+
+def _svgs_versionados() -> list[Path]:
+    nomes = subprocess.run(
+        ["git", "ls-files", "*.svg"], cwd=RAIZ, capture_output=True, text=True, check=True
+    ).stdout.split()
+    return [RAIZ / nome for nome in nomes if (RAIZ / nome).is_file()]
+
+
+def _repetidos(resumo) -> list[list[str]]:
+    grupos = defaultdict(list)
+    for arquivo in _svgs_versionados():
+        grupos[hashlib.md5(resumo(arquivo)).hexdigest()].append(arquivo.relative_to(RAIZ).as_posix())
+    return [grupo for grupo in grupos.values() if len(grupo) > 1]
+
+
+def test_nenhum_svg_versionado_tem_copia():
+    copias = _repetidos(lambda arquivo: arquivo.read_bytes())
+    assert not copias, f"desenho repetido: {copias}"
+
+
+def test_nenhum_svg_versionado_e_copia_com_outra_cor():
+    copias = _repetidos(
+        lambda arquivo: re.sub(r"#[0-9a-fA-F]{3,8}\b", "#cor", arquivo.read_text(encoding="utf-8")).encode())
+    assert not copias, f"desenho repetido com outra cor: {copias}"

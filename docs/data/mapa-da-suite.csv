@@ -24,7 +24,6 @@
 "tests/unit/test_memoria_e_utilitarios.py","memoria-e-utilitarios",854,40,"memoria-e-utilitarios",5,"janela-e-bandeja",2,"area"
 "tests/unit/test_mouse_e_teclado.py","mouse-e-teclado",7336,325,"mouse-e-teclado",16,"entrada-do-controle",8,"area"
 "tests/unit/test_movimento_e_dsu.py","movimento-e-dsu",3842,163,"movimento-e-dsu",8,"entrada-do-controle",6,"area"
-"tests/unit/test_nenhum_desenho_tem_copia.py","portao-desenho",34,2,"",0,"",0,"mao"
 "tests/unit/test_pads_virtuais.py","pads-virtuais",18394,724,"pads-virtuais",16,"memoria-e-utilitarios",12,"area"
 "tests/unit/test_perfis.py","perfis",1112,43,"perfis",11,"laco-do-servico",3,"area"
 "tests/unit/test_portao_anonimato.py","portao-anonimato",268,18,"portao-anonimato",4,"entrada-do-controle",1,"area"
