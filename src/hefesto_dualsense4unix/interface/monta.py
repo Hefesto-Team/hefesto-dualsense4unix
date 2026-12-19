@@ -15,6 +15,7 @@ DS   = (_F / "ds_limpo.svg").read_text()
 
 BASE_CSS = (_F / "base-comum.css").read_text(encoding="utf-8")
 BASE_JS = (_F / "base-comum.js").read_text(encoding="utf-8")
+ESMAECIDO_PELO_JOGO = "{" + BASE_CSS.split(".governado-pelo-jogo{", 1)[1].split("}", 1)[0] + "}"
 
 FIM_DA_ABA = '<script id="base-comum">'
 
@@ -384,7 +385,7 @@ def vaga_da_extensao(gesto: str, governa: str = "") -> str:
     campo = f"{gesto}-{CAMPO_DA_EXTENSAO}"
     esmaece = (
         f'body:has([data-campo="{campo}"] .modo-ext[aria-pressed="true"]) :is({governa})'
-        "{opacity:.42;pointer-events:none;filter:saturate(.6)}" if governa else "")
+        f"{ESMAECIDO_PELO_JOGO}" if governa else "")
     return (f"<style>{CSS_DO_MODO_DA_EXTENSAO}{esmaece}</style>"
             f'<span class="vaga-da-extensao" data-campo="{campo}" data-hef-alvo="html"></span>')
 
