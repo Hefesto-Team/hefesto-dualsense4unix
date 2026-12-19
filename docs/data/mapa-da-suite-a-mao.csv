@@ -75,7 +75,6 @@
 "tests/unit/test_o_no_do_fisico_nao_fica_com_quem_o_abriu_na_janela.py","broker","o nó do físico"
 "tests/unit/test_portao_fronteiras.py","portao-fronteiras","a fronteira com as extensões"
 "tests/unit/test_o_pad_veste_a_identidade_que_o_jogo_obedece.py","pads-virtuais","a identidade do pad"
-"tests/unit/test_o_precache_de_shaders_que_estoura_se_desliga.py","proton-e-video","os shaders"
 "tests/unit/test_o_que_chega_ao_jogo.py","lancamento-do-jogo","o ambiente do jogo"
 "tests/unit/test_o_que_esta_preso_se_solta_quando_a_fonte_cala.py","entrada-do-controle","a entrada que se solta"
 "tests/unit/test_o_que_o_hefesto_baixa_tem_dono.py","install-e-sistema","o que o produto baixa"

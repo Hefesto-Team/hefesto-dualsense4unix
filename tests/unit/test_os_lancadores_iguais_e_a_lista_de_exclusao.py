@@ -38,7 +38,7 @@ from tests.unit.apoio_hefesto_launch_wrapper import (
     _socket_path,
     _write_env_file,
 )
-from tests.unit.test_proton_pin import PIN_NAME, _config_vdf
+from tests.unit.test_proton_e_video import PIN_NAME, _config_vdf
 from tests.unit.apoio_o_censo_responde_como_o_lancador_responde import plantar_o_registro
 from tests.unit.test_sentinela_do_wrapper_01_a_steam_comeu_o_hefesto_launch import (
     _vdf as _localconfig,

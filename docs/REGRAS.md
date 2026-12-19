@@ -79,8 +79,8 @@ para código, texto e revisão, de gente ou de IA. Os títulos são os mesmos no
 
 - **O que é:** o que o produto baixa ou cria tem dono e prazo, e a sobra sai sozinha.
 - **Por quê:** disco e memória são de quem joga, não do Hefesto.
-- **Como se confere:** `tests/unit/test_o_atualizar_pela_interface_troca_e_limpa.py`,
-  `tests/unit/test_o_proton_que_sobra_conta_o_uso_de_todo_lancador.py` e
+- **Como se confere:** `tests/unit/test_proton_e_video.py`,
+  `tests/unit/test_proton_e_video.py` e
   `tests/unit/test_a_versao_recusada_nao_se_baixa_de_novo.py`.
 
 ### 10. Encolha sem perder função

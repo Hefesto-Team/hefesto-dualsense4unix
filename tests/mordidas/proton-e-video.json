@@ -1,0 +1,135 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a configuração do pck se lê com e sem enchimento no nome da chave",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/correcoes_de_video.py",
+   "de": "        for com_enchimento in (False, True):\n",
+   "para": "        for com_enchimento in (False,):\n",
+   "antigos": [
+    "tests/unit/test_a_correcao_de_video_se_reconhece_pelo_motor.py"
+   ]
+  },
+  {
+   "o_que": "a volta das camadas do Vulkan apaga a escolha e a Steam volta a decidir",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/camadas_vulkan.py",
+   "de": "    if not fora:\n        alvo.unlink(missing_ok=True)\n        return\n",
+   "para": "    if not fora:\n        return\n",
+   "antigos": [
+    "tests/unit/test_o_caminho_de_volta_do_proton_e_do_vulkan_segue_em_integrations.py"
+   ]
+  },
+  {
+   "o_que": "o download cortado do Proton retoma do parcial em vez de começar do zero",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "            with dest.open(\"ab\" if retomou else \"wb\") as saida:\n",
+   "para": "            with dest.open(\"wb\") as saida:\n",
+   "antigos": [
+    "tests/unit/test_o_download_do_proton_cortado_retoma.py"
+   ]
+  },
+  {
+   "o_que": "o doctor avisa o Proton fixado sem recibo ou com outro sha256",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/qualificar_proton.py",
+   "de": "            linhas.extend((TAG_WARN, problema) for problema in problemas)\n            if not problemas:\n",
+   "para": "            problemas = []\n            if not problemas:\n",
+   "antigos": [
+    "tests/unit/test_o_doctor_le_o_recibo_do_proton_fixado.py"
+   ]
+  },
+  {
+   "o_que": "a versão anterior do Proton que saiu do cache ainda volta pela rede",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py",
+   "de": "                                  or registro.get(\"anterior_url\")))):\n",
+   "para": "                                  ))):\n",
+   "antigos": [
+    "tests/unit/test_o_atualizar_pela_interface_troca_e_limpa.py"
+   ]
+  },
+  {
+   "o_que": "o sha256 do pino se lê sem importar a caixa das letras",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "    sha = out[\"sha256\"].lower()\n",
+   "para": "    sha = out[\"sha256\"]\n",
+   "antigos": [
+    "tests/unit/test_proton_pin.py"
+   ]
+  },
+  {
+   "o_que": "o resultado da trava do Proton diz quantos jogos ficaram como estavam",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/daemon_actions.py",
+   "de": "        msg += f\" {skipped} jogo(s) ficaram como estavam.\"\n",
+   "para": "        pass\n",
+   "antigos": [
+    "tests/unit/test_proton_lock_button.py"
+   ]
+  },
+  {
+   "o_que": "o pré-cache de shaders só se desliga quando a pasta passou do teto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/shaders_da_steam.py",
+   "de": "    if not estourados(home):\n        return NADA\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_o_precache_de_shaders_que_estoura_se_desliga.py"
+   ]
+  },
+  {
+   "o_que": "o contrato do GE acusa a lista por appid que troca o controle do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/contratos_de_fora.py",
+   "de": "            _fala_das_trocas_do_ge(p, mapa, amb) if na_steam else None,\n",
+   "para": "            None,\n",
+   "antigos": [
+    "tests/unit/test_os_contratos_do_ge_do_sdl_e_do_ucm.py"
+   ]
+  },
+  {
+   "o_que": "o Proton novo sem a variável do som USB no mmdevapi reprova na ficha",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/qualificar_proton.py",
+   "de": "    (\"mmdevapi\", (\"x86_64-windows/mmdevapi.dll\",), \"PROTON_ENABLE_MHWILDS_USB_AUDIO\"),\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_o_proton_novo_so_entra_se_passar.py"
+   ]
+  },
+  {
+   "o_que": "o Proton em uso por qualquer lançador não entra nas sobras",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "    usadas_dos_outros = {n.casefold() for n in dos_outros.versoes}\n",
+   "para": "    usadas_dos_outros = set()\n",
+   "antigos": [
+    "tests/unit/test_o_proton_que_sobra_conta_o_uso_de_todo_lancador.py"
+   ]
+  },
+  {
+   "o_que": "o jogo que o vigia tirou de outro Proton deixa no diário a saída para voltar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "    _dizer_os_reapontados(result, mudancas, prefixo=prefixo, pino=pino)\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_o_jogo_que_nao_abre_no_ge_novo_tem_saida.py"
+   ]
+  },
+  {
+   "o_que": "o Bottles aberto não é escrito e a tela diz por quê",
+   "arquivo": "src/hefesto_dualsense4unix/mods/de_fabrica/bottles/fixador.py",
+   "de": "                self._fica(\"\", \"aberto\")\n",
+   "para": "                pass\n",
+   "antigos": [
+    "tests/unit/test_o_pin_alcanca_o_bottles_e_o_umu_avulso.py"
+   ]
+  },
+  {
+   "o_que": "o jogo nativo do Linux no Heroic não conta para o pino do Proton",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
+   "de": "                       if str(dado.get(\"platform\", \"\")).casefold() == \"linux\")\n",
+   "para": "                       if False)\n",
+   "antigos": [
+    "tests/unit/test_o_pin_do_proton_alcanca_todo_jogo.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 194000,
+  "porque": "os 14 antigos somam 192 357 letras; a junção só tirou o que se repetia, levou a exigência do GTK para dentro dos testes que a pedem e trocou as fixtures automáticas dos apoios por usefixtures nos testes que as pediam"
+ }
+}

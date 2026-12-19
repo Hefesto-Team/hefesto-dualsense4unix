@@ -8,7 +8,7 @@ import pytest
 from hefesto_dualsense4unix.integrations import opcoes_por_jogo as opj
 from hefesto_dualsense4unix.integrations import proton_pin as pp
 from hefesto_dualsense4unix.utils import arquivo_de_terceiro as dono
-from tests.unit.test_o_pin_do_proton_alcanca_todo_jogo import conf, lar  # noqa: F401
+from tests.unit.test_proton_e_video import conf, lar  # noqa: F401
 from tests.unit.apoio_o_pino_chega_a_qualquer_computador import (
     _jogo,
     _pino_na,
