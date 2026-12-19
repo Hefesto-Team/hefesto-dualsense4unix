@@ -1,0 +1,207 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a luz do mic pisca pelo que está pausado, não pelo que ouve",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_ouve_o_microfone.py",
+   "de": "pausados_por_uniq[uniq] = [nome for no in nos for nome in pausados.get(no, ())]",
+   "para": "pausados_por_uniq[uniq] = [nome for no in nos for nome in ouvindo.get(no, ())]",
+   "antigos": [
+    "tests/unit/test_a_luz_do_mic_pisca_com_quem_ouve_de_fora.py"
+   ]
+  },
+  {
+   "o_que": "parar a tela desliga quem vê a tela",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "        if metodo == \"tela.parar\":\n            con.ve_a_tela = False\n",
+   "para": "        if metodo == \"tela.parar\":\n            pass\n",
+   "antigos": [
+    "tests/unit/test_a_tela_so_se_le_no_clique.py"
+   ]
+  },
+  {
+   "o_que": "o pacote do rádio leva o desligar do mic",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "    pkt[4] = AUDIO_CONTROL_MIC_ON if ligar else AUDIO_CONTROL_MIC_OFF",
+   "para": "    pkt[4] = AUDIO_CONTROL_MIC_ON if ligar else 0",
+   "antigos": [
+    "tests/unit/test_dualsense_bt_audio.py"
+   ]
+  },
+  {
+   "o_que": "o bloco do mic no perfil recusa campo estranho",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+   "de": "class ProfileMicConfig(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n",
+   "para": "class ProfileMicConfig(BaseModel):\n    model_config = ConfigDict(extra=\"ignore\")\n",
+   "antigos": [
+    "tests/unit/test_mic_button_exposto.py"
+   ]
+  },
+  {
+   "o_que": "a eleição relê o padrão antes de dizer que elegeu",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/eleicao_de_microfone.py",
+   "de": "        ativo = self._assentar_e_reler(alvo)\n        if ativo == alvo:\n",
+   "para": "        ativo = self._assentar_e_reler(alvo)\n        if True:\n",
+   "antigos": [
+    "tests/unit/test_mic_da_mesa_a_eleicao_nao_acredita_na_propria_escrita.py"
+   ]
+  },
+  {
+   "o_que": "a marca do aparelho leva o endereço inteiro",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "f\"hefesto-aparelho:{digitos}\"",
+   "para": "f\"hefesto-aparelho:{digitos[-6:]}\"",
+   "antigos": [
+    "tests/unit/test_mic_da_mesa_dois_controles_nao_partilham_o_canal.py"
+   ]
+  },
+  {
+   "o_que": "o byte do volume do mic chega ao teto em 100 %",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "    return max(1, round(p * rep.TETO_MIC_VOLUME / 100))",
+   "para": "    return max(1, round(p * rep.TETO_MIC_VOLUME / 101))",
+   "antigos": [
+    "tests/unit/test_mic_volume_02_o_byte_do_aparelho.py"
+   ]
+  },
+  {
+   "o_que": "o nível do mic segura o pico",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/nivel_do_microfone.py",
+   "de": "    limiar_sai: float = LIMIAR_SAI\n    segura_s: float = SEGURA_S\n",
+   "para": "    limiar_sai: float = LIMIAR_SAI\n    segura_s: float = 0.0\n",
+   "antigos": [
+    "tests/unit/test_nivel_do_microfone.py"
+   ]
+  },
+  {
+   "o_que": "o canal de outro controle não é escolhido",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/fontes_de_captura.py",
+   "de": "        if not sem_nome_alheio:\n",
+   "para": "        if False:\n",
+   "antigos": [
+    "tests/unit/test_o_canal_de_outro_controle_nao_e_meu.py"
+   ]
+  },
+  {
+   "o_que": "o nome do canal não depende da caixa do endereço",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/canal_do_microfone.py",
+   "de": "    limpo = uniq.lower()\n",
+   "para": "    limpo = uniq\n",
+   "antigos": [
+    "tests/unit/test_o_canal_do_microfone_tem_nome_de_controle.py"
+   ]
+  },
+  {
+   "o_que": "o eco do mudo em voo não vira ato",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "            em_voo = bool(getattr(handle, \"_mic_mudo_em_voo\", False))",
+   "para": "            em_voo = False",
+   "antigos": [
+    "tests/unit/test_o_eco_do_ato_sem_objeto.py"
+   ]
+  },
+  {
+   "o_que": "o ganho do mic guarda os dois números",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ganho_do_microfone.py",
+   "de": "return f\"{achado.group(1)},{achado.group(2)}\" if achado else crua.strip()",
+   "para": "return f\"{achado.group(1)},0\" if achado else crua.strip()",
+   "antigos": [
+    "tests/unit/test_o_ganho_do_mic_tem_onde_pegar.py"
+   ]
+  },
+  {
+   "o_que": "o serviço que responde sem mic no rádio diz ninguém",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mic.py",
+   "de": "    if not bloco.get(\"running\"):\n        return frozenset(), _DAEMON_RESPONDE\n",
+   "para": "    if False:\n        return frozenset(), _DAEMON_RESPONDE\n",
+   "antigos": [
+    "tests/unit/test_o_mic_bt_nao_sobe_em_cima_do_daemon.py"
+   ]
+  },
+  {
+   "o_que": "o mic desligado não abre a captura do cabo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/canal_do_microfone.py",
+   "de": "    if mudo:\n        logger.info(\"canal_do_mic_alimentador_espera_a_palavra\"",
+   "para": "    if False:\n        logger.info(\"canal_do_mic_alimentador_espera_a_palavra\"",
+   "antigos": [
+    "tests/unit/test_o_microfone_desligado_nao_abre_a_captura_do_cabo.py"
+   ]
+  },
+  {
+   "o_que": "o filho sai antes de o descritor fechar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "            _derrubar_o_filho(self._processo)\n            self._processo = None\n            logger.info(\"bt_mic_source_removida\", source=self.nome)\n",
+   "para": "            os.close(self._fd)\n            self._fd = None\n            _derrubar_o_filho(self._processo)\n            self._processo = None\n            logger.info(\"bt_mic_source_removida\", source=self.nome)\n",
+   "antigos": [
+    "tests/unit/test_o_microfone_do_radio_descarrega_antes_de_fechar.py"
+   ]
+  },
+  {
+   "o_que": "a voz filtrada vence o cru do mesmo controle",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/fontes_de_captura.py",
+   "de": "        for sufixo in (sufixo_da_voz_filtrada, sufixo_do_canal_do_mic):",
+   "para": "        for sufixo in (sufixo_do_canal_do_mic, sufixo_da_voz_filtrada):",
+   "antigos": [
+    "tests/unit/test_o_microfone_filtrado_sai_onde_a_rota_manda.py"
+   ]
+  },
+  {
+   "o_que": "o mic suprimido não pinta verde",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/emulation_actions.py",
+   "de": "            return self.MIC_SUPRIMIDO\n",
+   "para": "            pass\n",
+   "antigos": [
+    "tests/unit/test_o_microfone_nao_pinta_verde_sem_alvo.py"
+   ]
+  },
+  {
+   "o_que": "a recusa de quem usa vale na partida",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/bt_mic.py",
+   "de": "    return frozenset(norm_mac(str(u)) or \"\" for u in negados) - {\"\"}",
+   "para": "    return frozenset()",
+   "antigos": [
+    "tests/unit/test_o_microfone_nasce_no_boot.py"
+   ]
+  },
+  {
+   "o_que": "o mudo do jogo diz não ao rádio",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "    if mudo:\n        dizer_no_ar(chave, False)\n",
+   "para": "    if False:\n        dizer_no_ar(chave, False)\n",
+   "antigos": [
+    "tests/unit/test_o_microfone_obedece_ao_jogo.py"
+   ]
+  },
+  {
+   "o_que": "o volume pedido se guarda para o canal que renasce",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
+   "de": "            guardar_o_volume_do_controle(uniq, volume)\n",
+   "para": "            pass\n",
+   "antigos": [
+    "tests/unit/test_o_volume_do_microfone_volta_quando_o_canal_renasce.py"
+   ]
+  },
+  {
+   "o_que": "ligar um mic não tira o outro do ar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "        self._ordem.append(uniq)\n",
+   "para": "        self._ordem = [uniq]\n",
+   "antigos": [
+    "tests/unit/test_os_quatro_microfones_ficam_no_ar.py"
+   ]
+  },
+  {
+   "o_que": "o vigia vê o kernel andar enquanto o leitor publica o semeado",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            if abs(do_kernel - int(publicado)) > self._TOLERANCIA_MUDO:",
+   "para": "            if abs(do_kernel - int(publicado)) > self._TOLERANCIA_MUDO * 100:",
+   "antigos": [
+    "tests/unit/test_vigia_do_mudo_01_o_leitor_que_ficava_mudo_para_sempre.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 348000,
+  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto."
+ }
+}
