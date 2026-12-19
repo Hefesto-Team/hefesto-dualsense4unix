@@ -1,0 +1,117 @@
+{
+ "mordidas": [
+  {
+   "o_que": "o que a Steam desfez na releitura não vira aplicado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/steam_launch_options.py",
+   "de": "        if tem_o_atalho(lidos.get(a) or \"\") != com_wrapper\n",
+   "para": "        if False\n",
+   "antigos": [
+    "tests/unit/test_a_steam_converge_pelo_estado_lido.py"
+   ]
+  },
+  {
+   "o_que": "a caixa que recusa o preparo aparece nos erros do apply",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/steam_launch_options.py",
+   "de": "            feitos.extend(steam_em_caixa.preparar(caixa))\n        except OSError as erro:\n            falhas.append(f\"{caixa.casa}: {erro}\")\n",
+   "para": "            feitos.extend(steam_em_caixa.preparar(caixa))\n        except OSError as erro:\n            pass\n",
+   "antigos": [
+    "tests/unit/test_a_steam_em_caixa_recebe_o_atalho_e_o_proton.py"
+   ]
+  },
+  {
+   "o_que": "o PID reciclado não leva o sinal de fechar a Steam",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/steam_launch_options.py",
+   "de": "                if _inicio(pasta / str(alvo.pid)) != alvo.inicio:\n",
+   "para": "                if False:\n",
+   "antigos": [
+    "tests/unit/test_a_steam_so_se_da_por_fechada_quando_fechou.py"
+   ]
+  },
+  {
+   "o_que": "a varredura dos PIDs da Steam vale pela validade e não roda a cada tique",
+   "arquivo": "src/hefesto_dualsense4unix/core/escritor_cru.py",
+   "de": "        if foto is not None and (agora - foto[0]) < VALIDADE_DO_VEREDITO_S:\n",
+   "para": "        if False:\n",
+   "antigos": [
+    "tests/unit/test_daemon_acordado_01_bg03_o_pgrep_que_a_janela_forka.py"
+   ]
+  },
+  {
+   "o_que": "o botão Steam Input do desligado põe o jogo na lista da Steam",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a01_jogar.py",
+   "de": "        return LinhaDaFileira(MODE_NATIVE, None, bool(ponte.steam_input))\n",
+   "para": "        return LinhaDaFileira(MODE_NATIVE, None, False)\n",
+   "antigos": [
+    "tests/unit/test_no_desligado_a_steam_nao_se_mete.py"
+   ]
+  },
+  {
+   "o_que": "o jogo de fora da Steam com executável do Windows se reconhece pelo fim do nome",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/atalhos_da_steam.py",
+   "de": ".lower()\n        return exe.endswith((",
+   "para": ".lower() + \"_\"\n        return exe.endswith((",
+   "antigos": [
+    "tests/unit/test_o_jogo_de_fora_da_steam_recebe_o_atalho.py"
+   ]
+  },
+  {
+   "o_que": "a varredura que estoura o prazo diz onde parou e a seguinte retoma dali",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+   "de": "                if parou is not None:\n                    parou.append(pid)\n",
+   "para": "                if parou is not None:\n                    pass\n",
+   "antigos": [
+    "tests/unit/test_o_proc_da_steam_e_do_jogo_segue_a_raiz_dos_processos.py"
+   ]
+  },
+  {
+   "o_que": "o runtime da Steam num buildid diferente do recibo avisa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/contratos_de_fora.py",
+   "de": "        elif provado not in (buildid, versao):\n",
+   "para": "        elif False:\n",
+   "antigos": [
+    "tests/unit/test_o_runtime_da_steam_que_muda_se_avisa.py"
+   ]
+  },
+  {
+   "o_que": "o byte fora de UTF-8 do vdf passa igual ao ligar e desligar a ponte",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/steam_input_ponte.py",
+   "de": "ERROS_DO_VDF = \"surrogateescape\"\n",
+   "para": "ERROS_DO_VDF = \"replace\"\n",
+   "antigos": [
+    "tests/unit/test_o_vdf_com_byte_fora_de_utf8_passa_igual_nos_dois_caminhos.py"
+   ]
+  },
+  {
+   "o_que": "o cifrão do comando da unidade não vira variável do systemd",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/fora_do_servico.py",
+   "de": "    cmd.extend(a.replace(\"$\", \"$$\") for a in argv)\n",
+   "para": "    cmd.extend(argv)\n",
+   "antigos": [
+    "tests/unit/test_steam_fora_do_servico_01.py"
+   ]
+  },
+  {
+   "o_que": "a migração tira o nosso par da lista estendida e deixa o do usuário",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/steam_launch_options.py",
+   "de": "    out = subtrair_nosso_ignore(out).strip()\n",
+   "para": "    out = out.strip()\n",
+   "antigos": [
+    "tests/unit/test_steam_launch_options_vdf.py"
+   ]
+  },
+  {
+   "o_que": "o estado desconhecido da Steam vira recusa honesta e não silêncio",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/daemon_actions.py",
+   "de": "    if janela == \"ok\":\n        return None\n",
+   "para": "    if janela in (\"ok\", None, \"\"):\n        return None\n",
+   "antigos": [
+    "tests/unit/test_steam_modo_simples.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 151000,
+  "porque": "os 12 antigos somam 150 171 letras; a junção só tirou o que se repetia e levou a exigência do GTK para dentro dos testes que a pedem"
+ }
+}

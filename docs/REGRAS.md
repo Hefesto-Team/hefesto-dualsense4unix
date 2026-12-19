@@ -50,8 +50,8 @@ para código, texto e revisão, de gente ou de IA. Os títulos são os mesmos no
 - **O que é:** o produto configura o som, o udev, o Bluetooth e a Steam do jeito que cada um espera, e preserva o que
   a pessoa já tinha.
 - **Por quê:** quem disputa com o sistema perde na atualização seguinte e quebra o que não é seu.
-- **Como se confere:** `tests/unit/test_no_desligado_a_steam_nao_se_mete.py` e
-  `tests/unit/test_steam_launch_options_vdf.py` para a Steam; para o som, o udev e o Bluetooth, sem régua geral.
+- **Como se confere:** `tests/unit/test_steam.py` e
+  `tests/unit/test_steam.py` para a Steam; para o som, o udev e o Bluetooth, sem régua geral.
 
 ### 6. Sirva a qualquer pessoa em qualquer PC
 
