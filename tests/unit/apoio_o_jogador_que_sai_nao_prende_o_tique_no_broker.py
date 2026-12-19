@@ -12,7 +12,7 @@ from tests.unit.apoio_o_ensaio_do_gadget import INTERFACE_DO_GADGET
 from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import (
     _guardar_o_lado_do_jogo,
 )
-from tests.unit.apoio_o_pad_recusado_pelo_broker_tenta_de_novo import Mesa
+from tests.unit.apoio_o_ensaio_do_gadget import Mesa
 
 
 class _Controle(FakeController):

@@ -4,7 +4,7 @@ import time
 from typing import Any
 
 
-from tests.unit.apoio_o_pad_recusado_pelo_broker_tenta_de_novo import Mesa
+from tests.unit.apoio_o_ensaio_do_gadget import Mesa
 
 TETO_DO_TIQUE_S = 0.05
 MESAS = [((1, 2), 2), ((1, 2), 1), ((1, 2, 3, 4), 4), ((1, 2, 3, 4), 3), ((1,), 1),

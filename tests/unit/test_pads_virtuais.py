@@ -226,7 +226,7 @@ from hefesto_dualsense4unix.utils import session
 from hefesto_dualsense4unix.daemon.subsystems.coop import _CHAVE_DO_P1
 from hefesto_dualsense4unix.daemon.subsystems.gamepad import stop_gamepad_emulation
 from hefesto_dualsense4unix.integrations import hidraw_broker_client as hbc
-from tests.unit import apoio_o_pad_recusado_pelo_broker_tenta_de_novo as recusado
+from tests.unit import apoio_o_ensaio_do_gadget as recusado
 from tests.unit.apoio_o_ensaio_do_gadget import IDENTIDADE
 from tests.unit.apoio_o_ensaio_do_gadget import INTERFACE_DO_GADGET
 from tests.unit.apoio_o_ensaio_do_gadget import EnsaioDoGadget
@@ -241,7 +241,7 @@ from tests.unit.apoio_o_jogador_que_sai_nao_prende_o_tique_no_broker import _a_m
 from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import TETO_DO_TIQUE_S
 from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import _guardar_o_lado_do_jogo
 from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import _tique as _tique_v28
-from tests.unit.apoio_o_pad_recusado_pelo_broker_tenta_de_novo import Mesa
+from tests.unit.apoio_o_ensaio_do_gadget import Mesa
 from hefesto_dualsense4unix.core.numeros_da_sony import ROUPA_COMUM
 from hefesto_dualsense4unix.daemon import lifecycle as lc
 from hefesto_dualsense4unix.integrations.steam_launch_options import IGNORE_SIGNATURE

@@ -223,7 +223,7 @@ from hefesto_dualsense4unix.daemon import ganho_da_haptica
 from hefesto_dualsense4unix.mods.porta import _Credencial
 from tests.unit import apoio_o_gatilho_toca_o_tipo_no_lado_dele as mesa_mod
 from tests.unit import apoio_o_servico_em_repouso_espera_quem_consome as repouso_mod
-from tests.unit.apoio_a_porta_liga_o_som_no_corpo import _pela_porta
+from tests.unit.apoio_a_janela_da_extensao import _pela_porta
 from hefesto_dualsense4unix.mods import porta as modulo_da_porta
 from hefesto_dualsense4unix.mods.porta import CONEXOES_POR_FICHA
 from hefesto_dualsense4unix.mods.porta import JANELA_DAS_RECUSAS_S
