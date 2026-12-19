@@ -126,9 +126,9 @@ from tests.unit.apoio_o_nome_da_entrada_e_da_posicao import PCI_A
 from collections.abc import Callable
 from typing import ClassVar
 from hefesto_dualsense4unix.integrations import pad_usb
-from tests.unit.test_o_pad_nasce_no_mesmo_usb_do_som import INTERFACE_DO_GADGET
-from tests.unit.test_o_pad_nasce_no_mesmo_usb_do_som import EnsaioDoGadget
-from tests.unit.test_o_pad_nasce_no_mesmo_usb_do_som import _EspiaoDoDiario
+from tests.unit.apoio_o_ensaio_do_gadget import INTERFACE_DO_GADGET
+from tests.unit.apoio_o_ensaio_do_gadget import EnsaioDoGadget
+from tests.unit.apoio_o_ensaio_do_gadget import _EspiaoDoDiario
 from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import TRAVA_S
 
 

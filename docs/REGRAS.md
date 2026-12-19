@@ -26,7 +26,7 @@ para código, texto e revisão, de gente ou de IA. Os títulos são os mesmos no
   voltando, e nos modos DualSense, Xbox, mouse e teclado.
 - **Por quê:** decidir pelo primeiro controle, por jogador fixo ou por um transporte só é a origem mais comum de defeito.
 - **Como se confere:** `tests/unit/test_entrada_do_controle.py` e
-  `tests/unit/test_a_saida_da_frente_tem_regua_do_p2_ao_p4_e_da_corrida.py` para os casos deles; a tabela
+  `tests/unit/test_pads_virtuais.py` para os casos deles; a tabela
   `docs/data/mapa-controles.csv` diz o que cada transporte alcança, sem régua que a compare com os testes.
 
 ### 3. Faça o aparelho obedecer à tela
@@ -65,7 +65,7 @@ para código, texto e revisão, de gente ou de IA. Os títulos são os mesmos no
 
 - **O que é:** o que aparece em vários lugares (modos, gestos, rótulos, telas irmãs, versão) sai de um lugar só.
 - **Por quê:** duas cópias divergem, e o defeito aparece só na que ninguém olhou.
-- **Como se confere:** os portões `versao`, `contrato-ipc` e `icones`, `tests/unit/test_o_modo_tem_um_dono.py` e o aviso
+- **Como se confere:** os portões `versao`, `contrato-ipc` e `icones`, `tests/unit/test_pads_virtuais.py` e o aviso
   de arquivo repetido do `scripts/enxuto.py`.
 
 ### 8. Faça o teste morder

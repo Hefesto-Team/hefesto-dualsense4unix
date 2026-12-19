@@ -11,10 +11,7 @@ import pytest
 from hefesto_dualsense4unix.integrations import hidraw_broker_client as hbc
 from hefesto_dualsense4unix.integrations import pad_usb
 from hefesto_dualsense4unix.integrations.hidraw_broker_client import SOCKET_PATH_ENV
-from tests.unit.test_o_pad_nasce_no_mesmo_usb_do_som import (
-    EnsaioDoGadget,
-    _EspiaoDoDiario,
-)
+from tests.unit.apoio_o_ensaio_do_gadget import EnsaioDoGadget, _EspiaoDoDiario
 
 MESA_MISTA = {
     1: ("aa:bb:cc:00:00:11", "usb"),

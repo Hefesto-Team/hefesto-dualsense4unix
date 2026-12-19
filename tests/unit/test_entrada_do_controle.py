@@ -83,14 +83,14 @@ from hefesto_dualsense4unix.daemon.subsystems import mouse
 from hefesto_dualsense4unix.daemon.subsystems import poll
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils.maquina import MaquinaConfig
-from tests.unit.test_os_acionadores_usb_entram_como_botoes import CHAVE
-from tests.unit.test_os_acionadores_usb_entram_como_botoes import NOME
-from tests.unit.test_os_acionadores_usb_entram_como_botoes import PEDAL
-from tests.unit.test_os_acionadores_usb_entram_como_botoes import TECLA_1
-from tests.unit.test_os_acionadores_usb_entram_como_botoes import UNIQS as UNIQS_E10
-from tests.unit.test_os_acionadores_usb_entram_como_botoes import _Acionador
-from tests.unit.test_os_acionadores_usb_entram_como_botoes import _pad
-from tests.unit.test_os_acionadores_usb_entram_como_botoes import _sys_de_mentira
+from tests.unit.test_pads_virtuais import CHAVE
+from tests.unit.test_pads_virtuais import NOME
+from tests.unit.test_pads_virtuais import PEDAL
+from tests.unit.test_pads_virtuais import TECLA_1
+from tests.unit.test_pads_virtuais import UNIQS_V4 as UNIQS_E10
+from tests.unit.test_pads_virtuais import _Acionador
+from tests.unit.test_pads_virtuais import _pad_v4 as _pad
+from tests.unit.test_pads_virtuais import _sys_de_mentira
 import itertools
 from types import MethodType
 from evdev import ecodes

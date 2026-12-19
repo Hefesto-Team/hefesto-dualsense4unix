@@ -97,7 +97,7 @@ from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO
 from hefesto_dualsense4unix.mods.porta import Apelidos
 from hefesto_dualsense4unix.mods.porta import Porta
 from tests.unit import apoio_as_modificacoes_rodam_fora_do_daemon as _base
-from tests.unit import test_o_pad_virtual_vai_ao_neutro_quando_a_entrada_emudece as _pads
+from tests.unit import test_pads_virtuais as _pads
 from tests.unit.apoio_o_gatilho_vira_clique_sem_ligar_o_cursor import _estado
 from tests.unit.apoio_o_gatilho_vira_clique_sem_ligar_o_cursor import _OskDeMentira
 from tests.unit.apoio_o_gatilho_vira_clique_sem_ligar_o_cursor import _UinputPorDevice
@@ -3827,7 +3827,7 @@ JANELA = bytes(range(1, 26))
 
 
 def test_o_controle_fica_calado_para_o_jogo_de_p1_a_p4(cena: _Cena) -> None:
-    relogio = _pads._Relogio()
+    relogio = _pads._RelogioV32()
     pads = _os_pads(relogio)
     vibrou: list[int] = []
     entradas = [{"uniq": UM_K11, "connected": True, "is_primary": True, "transport": "usb"}]
@@ -3875,7 +3875,7 @@ def test_o_controle_fica_calado_para_o_jogo_de_p1_a_p4(cena: _Cena) -> None:
         assert dsu.montar_a_tabela(do_dsu, entradas)
     finally:
         for pad in pads:
-            _pads._fechar(pad)
+            _pads._fechar_v32(pad)
 
 
 def _segurando(cena: _Cena) -> None:
@@ -4105,7 +4105,7 @@ def test_o_pedido_novo_solta_o_que_o_mapa_anterior_segurava(cena: _Cena) -> None
 
 
 def test_o_controle_que_sai_e_volta_noutra_porta_nasce_calado_e_clica(cena: _Cena) -> None:
-    relogio = _pads._Relogio()
+    relogio = _pads._RelogioV32()
     cena.pedir(botoes={"cross": "BTN_LEFT"}, auto_clique=AUTO)
     cena.outros[DOIS] = (frozenset({"cross"}), 0, 255)
     cena.tique()
@@ -4120,7 +4120,7 @@ def test_o_controle_que_sai_e_volta_noutra_porta_nasce_calado_e_clica(cena: _Cen
         _pads._segura(novo)
         assert _em_repouso(novo), "o pad que nasceu com o modo ligado não nasceu em repouso"
     finally:
-        _pads._fechar(novo)
+        _pads._fechar_v32(novo)
     cena.outros[TRES] = (frozenset({"cross"}), 0, 0)
     cena.tique()
     assert cena.apertados() == {"BTN_LEFT"}, "o controle que voltou noutra porta não clicou"

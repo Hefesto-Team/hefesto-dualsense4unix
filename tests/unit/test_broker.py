@@ -3750,7 +3750,7 @@ def test_o_pedido_de_aprender_so_vai_ao_broker_quando_o_clique_pede(
 def test_esperar_a_proxima_tecla_abre_o_aparelho_para_aprender(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
-    from tests.unit import test_os_acionadores_usb_entram_como_botoes as usb
+    from tests.unit import test_pads_virtuais as usb
 
     usb._cena(a08, monkeypatch, usb._declarado())
     monkeypatch.setattr(a08, "_RAIZ_DAS_ENTRADAS", str(usb._sys_de_mentira(tmp_path / "input")))

@@ -1,0 +1,378 @@
+{
+ "mordidas": [
+  {
+   "o_que": "o doctor acusa o modo errado sem motivo",
+   "arquivo": "src/hefesto_dualsense4unix/core/o_modo_no_ar.py",
+   "de": "    return AVISO if motivo else FALHA",
+   "para": "    return AVISO",
+   "antigos": [
+    "tests/unit/test_o_doctor_pergunta_o_modo_e_a_hora_do_pad.py"
+   ]
+  },
+  {
+   "o_que": "o toque nasce desligado no modo Xbox",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+   "de": "    toque: Literal[\"nenhum\", \"cursor\", \"zonas\"] = \"nenhum\"",
+   "para": "    toque: Literal[\"nenhum\", \"cursor\", \"zonas\"] = \"cursor\"",
+   "antigos": [
+    "tests/unit/test_no_modo_xbox_o_toque_e_o_acelerometro.py"
+   ]
+  },
+  {
+   "o_que": "os botões do Edge têm os nomes do estado",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "    \"L5\": \"traseira_esquerda\",",
+   "para": "    \"L5\": \"traseira_direita\",",
+   "antigos": [
+    "tests/unit/test_o_edge_fisico_chega_inteiro.py"
+   ]
+  },
+  {
+   "o_que": "o controle de fora só ganha pad depois de escondido",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            if self._esconderijo.get(chave):\n                prontos[chave] = no",
+   "para": "            if True:\n                prontos[chave] = no",
+   "antigos": [
+    "tests/unit/test_o_acionador_entrega_a_um_controle_de_fora.py"
+   ]
+  },
+  {
+   "o_que": "o diário diz o nascimento condenado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "        if condenados:\n            campos[\"nascimento_condenado\"]",
+   "para": "        if False:\n            campos[\"nascimento_condenado\"]",
+   "antigos": [
+    "tests/unit/test_o_fisico_nasce_escondido_o_instrumento.py"
+   ]
+  },
+  {
+   "o_que": "o pad reconhece o próprio serial no mesmo usb do som",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/pad_usb.py",
+   "de": "            return serial.startswith(SERIAL_PREFIXO)",
+   "para": "            return False",
+   "antigos": [
+    "tests/unit/test_o_pad_nasce_no_mesmo_usb_do_som.py"
+   ]
+  },
+  {
+   "o_que": "o gesto da ponte conta o pad que nasce",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "        if desfecho is not None and desfecho not in DESFECHOS_EMULACAO_ATIVA:\n            ok = False",
+   "para": "        if True:\n            ok = False",
+   "antigos": [
+    "tests/unit/test_o_gesto_da_ponte_conta_o_pad_que_esta_nascendo.py"
+   ]
+  },
+  {
+   "o_que": "o acionador usb entra como gatilho cheio",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    return (FORCA_CHEIA if GATILHOS[\"l2\"] in teclas else l2,",
+   "para": "    return (l2,",
+   "antigos": [
+    "tests/unit/test_os_acionadores_usb_entram_como_botoes.py"
+   ]
+  },
+  {
+   "o_que": "o modo que não vestiu diz o motivo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "            resposta[\"motivo\"] = \"aparelho_nao_vestiu\"",
+   "para": "            resposta[\"motivo\"] = \"outro\"",
+   "antigos": [
+    "tests/unit/test_o_gesto_que_pede_o_p1_responde_quando_ele_existe.py"
+   ]
+  },
+  {
+   "o_que": "o motor fraco chega inteiro ao controle",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
+   "de": "        weak = min(0xFFFF, int(weak_total * gain)) >> 8",
+   "para": "        weak = min(0xFFFF, int(weak_total * gain)) >> 9",
+   "antigos": [
+    "tests/unit/test_vpad_ff_passthrough.py"
+   ]
+  },
+  {
+   "o_que": "a máscara escolhida persiste",
+   "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+   "de": "(flavor or 'dualsense').strip()",
+   "para": "'dualsense'",
+   "antigos": [
+    "tests/unit/test_a_mascara_persiste_ate_o_usuario_mudar.py"
+   ]
+  },
+  {
+   "o_que": "o gesto fora do jogo grava a origem",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        save_gamepad_caminho(escolhido, origem=ORIGEM_DO_GESTO_FORA_DO_JOGO)",
+   "para": "        save_gamepad_caminho(escolhido)",
+   "antigos": [
+    "tests/unit/test_o_modo_tem_um_dono.py"
+   ]
+  },
+  {
+   "o_que": "quem sai da frente desmonta os pads",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        self._publicar_a_mesa(None, ativa=False)\n        self.disable()\n",
+   "para": "        self._publicar_a_mesa(None, ativa=False)\n",
+   "antigos": [
+    "tests/unit/test_a_saida_da_frente_tem_regua_do_p2_ao_p4_e_da_corrida.py"
+   ]
+  },
+  {
+   "o_que": "na parada do serviço o P1 desce na hora",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    if _daemon_parando(daemon):\n        device.stop()\n        return\n",
+   "para": "    if False:\n        device.stop()\n        return\n",
+   "antigos": [
+    "tests/unit/test_o_p1_e_o_gadget_tardio_descem_pela_fila_da_descida.py"
+   ]
+  },
+  {
+   "o_que": "desligar o co-op desliga",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "            raise ValueError(\"daemon não disponível para alterar o co-op\")\n        if not enabled:\n",
+   "para": "            raise ValueError(\"daemon não disponível para alterar o co-op\")\n        if False:\n",
+   "antigos": [
+    "tests/unit/test_coop_sem_interruptor_01_a_decisao_que_o_botao_sobreviveu.py"
+   ]
+  },
+  {
+   "o_que": "o Rewired se reconhece pelo arquivo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/a_roupa_do_jogo.py",
+   "de": "_DO_REWIRED = \"rewired_core.dll\"",
+   "para": "_DO_REWIRED = \"outro.dll\"",
+   "antigos": [
+    "tests/unit/test_o_pad_veste_a_identidade_que_o_jogo_obedece.py"
+   ]
+  },
+  {
+   "o_que": "a memória dos controles lê o desligado",
+   "arquivo": "src/hefesto_dualsense4unix/utils/memoria_dos_controles.py",
+   "de": "        \"le-desligado\", \"varlib\", \"le-desligado\",",
+   "para": "        \"le-desligado-velho\", \"varlib\", \"le-desligado-velho\",",
+   "antigos": [
+    "tests/unit/test_esquecer_os_controles.py"
+   ]
+  },
+  {
+   "o_que": "o pedido de vibração se guarda sem tique",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
+   "de": "            self._ff_effects[int(effect.id)] = efeito",
+   "para": "            pass",
+   "antigos": [
+    "tests/unit/test_o_pad_virtual_atende_a_vibracao_desde_que_nasce.py"
+   ]
+  },
+  {
+   "o_que": "o controle de fora respeita o lugar reservado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/external_identity.py",
+   "de": "                rank = max([*ocupados, int(reserve), 0]) + 1",
+   "para": "                rank = max([*ocupados, 0]) + 1",
+   "antigos": [
+    "tests/unit/test_external_identity.py"
+   ]
+  },
+  {
+   "o_que": "o pad espera o kernel soltar o endereço",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "_O_KERNEL_ESPERA_S = 1.0",
+   "para": "_O_KERNEL_ESPERA_S = 0.0",
+   "antigos": [
+    "tests/unit/test_o_pad_virtual_so_nasce_com_o_endereco_que_o_kernel_soltou.py"
+   ]
+  },
+  {
+   "o_que": "o jogo vence a luz quando segura o controle",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "        if game is not None and self._game_wins():\n",
+   "para": "        if False:\n",
+   "antigos": [
+    "tests/unit/test_game_output_replica.py"
+   ]
+  },
+  {
+   "o_que": "o nó que cala vira mudo no piso do hidraw",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        self._piso_do_mudo = REPOUSO_DO_MUDO_S",
+   "para": "        self._piso_do_mudo = REPOUSO_DO_MUDO_S * 2",
+   "antigos": [
+    "tests/unit/test_o_pad_virtual_vai_ao_neutro_quando_a_entrada_emudece.py"
+   ]
+  },
+  {
+   "o_que": "a lâmpada do jogador vale sem o automático",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/identity.py",
+   "de": "    def provider(uniq: str) -> _DesiredOutput | None:\n        slot = registry.numero_da_lampada(uniq, autoridade_de_presenca=False)\n",
+   "para": "    def provider(uniq: str) -> _DesiredOutput | None:\n        slot = None\n",
+   "antigos": [
+    "tests/unit/test_identity_numeracao_r14_r15.py"
+   ]
+  },
+  {
+   "o_que": "o reinício volta com o pad do último jogo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "        if (do_jogo is not None and do_jogo.name == nome) or o_ultimo_jogo() == nome:",
+   "para": "        if do_jogo is not None and do_jogo.name == nome:",
+   "antigos": [
+    "tests/unit/test_o_reinicio_volta_com_o_pad_do_ultimo_jogo.py"
+   ]
+  },
+  {
+   "o_que": "no modo Xbox o jogo vê o nome do pad de Xbox",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
+   "de": "        \"name\": XBOX360_NAME,",
+   "para": "        \"name\": \"outro\",",
+   "antigos": [
+    "tests/unit/test_no_modo_xbox_o_jogo_ve_o_pad.py"
+   ]
+  },
+  {
+   "o_que": "a ponte leva o toque escolhido",
+   "arquivo": "src/hefesto_dualsense4unix/app/ipc_bridge.py",
+   "de": "        payload[\"toque\"] = str(toque)",
+   "para": "        payload[\"toque\"] = \"nenhum\"",
+   "antigos": [
+    "tests/unit/test_no_modo_xbox_os_chips_do_toque_na_02.py"
+   ]
+  },
+  {
+   "o_que": "o jogo morto solta o motor com o motivo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "\"só leitores parados ou zumbis: \"",
+   "para": "\"só leitores: \"",
+   "antigos": [
+    "tests/unit/test_o_rumble_que_o_jogo_segura_nao_expira_em_tres_segundos.py"
+   ]
+  },
+  {
+   "o_que": "o acionador chega ao jogo no mesmo quadro",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        return ponte._retratos.get((_chave_do(controle), papel), frozenset())",
+   "para": "        return frozenset()",
+   "antigos": [
+    "tests/unit/test_o_acionador_chega_ao_jogo_no_aperto.py"
+   ]
+  },
+  {
+   "o_que": "o nó virtual só se abre para quem está na frente",
+   "arquivo": "assets/71-uhid.rules",
+   "de": "KERNEL==\"uhid\", SUBSYSTEM==\"misc\", TAG+=\"uaccess\"",
+   "para": "KERNEL==\"uhid\", SUBSYSTEM==\"misc\", GROUP=\"input\", TAG+=\"uaccess\"",
+   "antigos": [
+    "tests/unit/test_o_teclado_e_o_pad_virtual_so_nascem_para_quem_esta_na_frente.py"
+   ]
+  },
+  {
+   "o_que": "o assento guardado dura o prazo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/identity.py",
+   "de": "    return float(PRIMARIO_RESERVA_SEC)",
+   "para": "    return 0.0",
+   "antigos": [
+    "tests/unit/test_o_assento_guardado_nao_anda.py"
+   ]
+  },
+  {
+   "o_que": "o pad parado no tique sai do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "    _parar_na_casa(pad, adiar=True)\n    _DESCIDA_AO_BROKER.soltar(pad, lambda: _despir_se_parado(pad))",
+   "para": "    _DESCIDA_AO_BROKER.soltar(pad, lambda: _despir_se_parado(pad))",
+   "antigos": [
+    "tests/unit/test_o_teste_anterior_nao_deixa_pad_na_mesa_do_seguinte.py"
+   ]
+  },
+  {
+   "o_que": "o nó de quem mudou de dono volta pelo número",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "            if mac and _MACS_DOS_VPADS_VIVOS.vestir_este(self, mac):",
+   "para": "            if False:",
+   "antigos": [
+    "tests/unit/test_os_pads_virtuais_sobrevivem_a_queda_do_servico.py"
+   ]
+  },
+  {
+   "o_que": "o nó revogado religa o driver",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "            self._religar_o_revogado(chave, base)\n",
+   "para": "            pass\n",
+   "antigos": [
+    "tests/unit/test_revogar_o_no_do_fisico_nao_inunda_o_diario.py"
+   ]
+  },
+  {
+   "o_que": "o terceiro controle vira P3",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        return 1 + len(self._players)",
+   "para": "        return 1 + min(1, len(self._players))",
+   "antigos": [
+    "tests/unit/test_subsystem_coop.py"
+   ]
+  },
+  {
+   "o_que": "a escrita retida vai ao pad do próprio jogo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "            chave = identidade if isinstance(identidade, str) and identidade else f\"#{indice}\"",
+   "para": "            chave = f\"#{indice}\"",
+   "antigos": [
+    "tests/unit/test_o_autor_da_escrita_retida_e_o_jogo_do_proprio_pad.py"
+   ]
+  },
+  {
+   "o_que": "cada jogador tem endereço próprio",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "    return f\"{VPAD_MAC_PREFIXO}:00:00:00:{player:02x}\"",
+   "para": "    return f\"{VPAD_MAC_PREFIXO}:00:00:00:00\"",
+   "antigos": [
+    "tests/unit/test_uhid_gamepad.py"
+   ]
+  },
+  {
+   "o_que": "o controle de mentira veta o uhid",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    return callable(getattr(daemon.controller, \"hidraw_path\", None))",
+   "para": "    return True",
+   "antigos": [
+    "tests/unit/test_vpad_backend_wiring.py"
+   ]
+  },
+  {
+   "o_que": "o círculo mostra o que o jogo vê",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "            entry[\"no_jogo\"] = self._eixos_do_pad(pad)",
+   "para": "            entry[\"no_jogo\"] = None",
+   "antigos": [
+    "tests/unit/test_o_circulo_mostra_o_que_o_jogo_ve.py"
+   ]
+  },
+  {
+   "o_que": "a roupa diz qual biblioteca pede o Edge",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/a_roupa_do_jogo.py",
+   "de": "({', '.join(sorted(sony))}) pede o Edge",
+   "para": "() pede o Edge",
+   "antigos": [
+    "tests/unit/test_o_contrato_do_ficticio07.py"
+   ]
+  },
+  {
+   "o_que": "o controle de fora guarda o lugar do P1",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "            self._p1_com_o_de_fora = pergunta",
+   "para": "            self._p1_com_o_de_fora = None",
+   "antigos": [
+    "tests/unit/test_o_controle_de_fora_guarda_o_lugar.py"
+   ]
+  },
+  {
+   "o_que": "o arquivo ilegível se guarda antes de se escrever",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/identity.py",
+   "de": "    os.replace(caminho, destino)\n    logger.warning(\n        \"identidade_ilegivel_guardado\"",
+   "para": "    logger.warning(\n        \"identidade_ilegivel_guardado\"",
+   "antigos": [
+    "tests/unit/test_o_controllers_json_ilegivel_nao_se_sobrescreve.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 701000,
+  "porque": "os 41 antigos somam 699 911 letras e a junção 698 419: a junção tirou o que se repetia."
+ }
+}

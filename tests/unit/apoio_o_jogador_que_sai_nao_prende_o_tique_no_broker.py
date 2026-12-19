@@ -8,7 +8,7 @@ from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
 from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager, _SecondaryPlayer
 from hefesto_dualsense4unix.testing.fake_controller import FakeController
-from tests.unit.test_o_pad_nasce_no_mesmo_usb_do_som import INTERFACE_DO_GADGET
+from tests.unit.apoio_o_ensaio_do_gadget import INTERFACE_DO_GADGET
 from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import (
     _guardar_o_lado_do_jogo,
 )
