@@ -81,6 +81,11 @@ class _Servidor:
         del self.modulos[module_id]
 
 
+@pytest.fixture(autouse=True)
+def a_caixa_nao_sobe(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(som.CaixaQueSeparaNoCabo, "subir", lambda _caixa: False)
+
+
 @pytest.fixture
 def servidor(monkeypatch: pytest.MonkeyPatch) -> _Servidor:
     srv = _Servidor()

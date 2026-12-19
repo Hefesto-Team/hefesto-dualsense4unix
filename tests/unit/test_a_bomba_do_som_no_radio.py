@@ -188,6 +188,92 @@ class TestOGravadorNaoCaiNaFontePadrao:
         assert {"node.dont-fallback=true", "node.dont-reconnect=true"} <= set(pedido)
 
 
+def _tom(amplitude: float, segundos: float, taxa: int = 48000) -> bytes:
+    return b"".join(
+        struct.pack("<ff", *(2 * [amplitude * math.sin(2 * math.pi * 440 * i / taxa)]))
+        for i in range(int(taxa * segundos))
+    )
+
+
+def _fonte_de_bytes(dados: bytes) -> Any:
+    resto = {"dados": dados}
+
+    def _ler(quantos: int) -> bytes:
+        pedaco, resto["dados"] = resto["dados"][:quantos], resto["dados"][quantos:]
+        return pedaco
+
+    return _ler
+
+
+def _tocar(flutuante: bytes) -> tuple[list[float], list[int]]:
+    fonte = af.fonte_limitada(_fonte_de_bytes(flutuante), taxa=48000)
+    saida = b""
+    while pedaco := fonte(1920):
+        saida += pedaco
+    entrou = [v[0] for v in struct.iter_unpack("<f", flutuante)]
+    return entrou, [v[0] for v in struct.iter_unpack("<h", saida)]
+
+
+class TestOVolumeAcimaDeCemNaoCortaNoTeto:
+    def test_o_gravador_do_no_grava_em_ponto_flutuante(self) -> None:
+        formatos = {m for _binario, modelo in af.GRAVADORES_DO_MONITOR for m in modelo
+                    if m.startswith("--format=")}
+        assert formatos == {"--format=f32", "--format=float32le"}
+
+    def test_o_que_passa_do_teto_sai_inteiro_e_mais_baixo(self) -> None:
+        entrou, saiu = _tocar(_tom(2.7, 1.0))
+        assert len(saiu) == len(entrou)
+        firme = slice(2 * 960, None)
+        no_teto = sum(1 for v in saiu[firme] if abs(v) >= 32767)
+        assert no_teto < len(saiu[firme]) // 100, no_teto
+        produto = sum(a * b for a, b in zip(entrou[firme], saiu[firme], strict=True))
+        norma = math.sqrt(sum(a * a for a in entrou[firme]) * sum(b * b for b in saiu[firme]))
+        assert produto / norma > 0.999, produto / norma
+        assert max(abs(v) for v in saiu[firme]) > 30000
+
+    def test_dentro_da_faixa_o_som_sai_como_veio(self) -> None:
+        entrou, saiu = _tocar(_tom(0.8, 0.2))
+        assert saiu == [round(v * 32767.0) for v in entrou]
+
+    def test_depois_do_pico_o_ganho_volta_aos_poucos(self) -> None:
+        entrou, saiu = _tocar(_tom(2.7, 0.2) + _tom(0.5, 1.0))
+        logo_depois = saiu[2 * 9600: 2 * 9600 + 960]
+        assert max(abs(v) for v in logo_depois) < 0.5 * 32767 * 0.6
+        assert saiu[-960:] == [round(v * 32767.0) for v in entrou[-960:]]
+
+    def test_fonte_seca_e_leitura_quebrada_nao_levantam(self) -> None:
+        assert af.fonte_limitada(_fonte_de_bytes(b""), taxa=48000)(1920) == b""
+        assert af.fonte_limitada(_fonte_de_bytes(_tom(0.5, 0.001) + b"\x00\x01\x02"), taxa=48000)(
+            1920) == b"".join(struct.pack("<h", round(v[0] * 32767.0))
+                              for v in struct.iter_unpack("<f", _tom(0.5, 0.001)))
+        ruim = struct.pack("<ffff", float("nan"), float("inf"), float("-inf"), 0.25)
+        assert struct.unpack("<hhhh", af.fonte_limitada(_fonte_de_bytes(ruim), taxa=48000)(8)) == (
+            0, 32767, -32767, 8192)
+
+    def test_a_fonte_do_no_ja_vem_limitada(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(af.shutil, "which", lambda nome: f"/usr/bin/{nome}")
+        monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda: True)
+        monkeypatch.setattr(af, "serial_do_no", lambda _no: 41)
+        monkeypatch.setattr(af, "conferir_o_alvo_do_gravador", lambda _rotulo: "hefesto_som_0000ab")
+        leitura, escrita = os.pipe()
+        os.write(escrita, _tom(2.7, 0.05))
+        os.close(escrita)
+
+        class _Gravador:
+            stdout = os.fdopen(leitura, "rb", buffering=0)
+
+        try:
+            fonte, _proc, motivo = af.fonte_do_monitor_do_no(
+                "hefesto_som_0000ab", uniq="aa:bb:cc:00:00:01", abrir=lambda _argv: _Gravador())
+            assert fonte is not None, motivo
+            pcm = fonte(1920)
+        finally:
+            _Gravador.stdout.close()
+        assert len(pcm) == 1920
+        assert pcm == af.fonte_limitada(
+            _fonte_de_bytes(_tom(2.7, 0.05)), taxa=af.taxa_da_fonte("som"))(1920)
+
+
 class TestORitmoImpedeAInundacao:
     def test_cada_quadro_tem_prazo_e_o_prazo_nao_deriva(self) -> None:
         agora = {"t": 0.0}
@@ -342,3 +428,159 @@ class TestACaixaDoCaboTocaInteiraENaHora:
             os.close(leitura)
             os.close(escrita)
         assert af.som_esperando_no_cano(escrita) == 0
+
+
+def _blocos_numerados(quantos: int) -> list[bytes]:
+    return [struct.pack("<2h", n + 1, -(n + 1)) * (_BLOCO_DA_CAIXA // 4) for n in range(quantos)]
+
+
+def _o_que_o_laco_escreve(blocos: list[bytes], espera: Any) -> bytes:
+    leitura, escrita = os.pipe()
+    fcntl.fcntl(escrita, fcntl.F_SETPIPE_SZ, 1 << 20)
+    fila = iter(blocos)
+    caixa = af.CaixaQueSeparaNoCabo(uniq="aa:bb:cc:00:00:01", no="no", sink="placa", espera=espera)
+    try:
+        caixa._laco(lambda _q: next(fila, b""), escrita, _SeparadorQuePassa(), threading.Event())
+        os.close(escrita)
+        escrita = -1
+        saiu = b""
+        while pedaco := os.read(leitura, 1 << 20):
+            saiu += pedaco
+        return saiu
+    finally:
+        os.close(leitura)
+        if escrita >= 0:
+            os.close(escrita)
+
+
+class TestOCaboEsperaORadioParaTocarEmPasso:
+    @pytest.fixture(autouse=True)
+    def _sem_marca_de_outro_teste(self) -> Any:
+        af.marcar_o_radio_junto(False)
+        yield
+        af.marcar_o_radio_junto(False)
+
+    def test_sem_controle_no_radio_o_cabo_nao_espera(self) -> None:
+        assert af.espera_do_cabo_em_bytes() == 0
+        blocos = _blocos_numerados(30)
+        assert _o_que_o_laco_escreve(blocos, af.espera_do_cabo_em_bytes) == b"".join(blocos)
+
+    def test_com_controle_no_radio_o_cabo_toca_atrasado_o_tanto_do_radio(self) -> None:
+        af.marcar_o_radio_junto(True)
+        atraso = af.ATRASO_DO_CABO_COM_RADIO_MS // 10
+        assert af.espera_do_cabo_em_bytes() == atraso * _BLOCO_DA_CAIXA
+        assert 100 <= af.ATRASO_DO_CABO_COM_RADIO_MS <= 180, "medido: o rádio chega 134 a 148 ms depois"
+        blocos = _blocos_numerados(40)
+        saiu = _o_que_o_laco_escreve(blocos, af.espera_do_cabo_em_bytes)
+        assert saiu == b"".join(blocos[: 40 - atraso]), "o som sai inteiro, na ordem, só mais tarde"
+
+    def test_o_radio_que_chega_e_sai_no_meio_do_som_muda_a_espera(self) -> None:
+        espera = af.EsperaDoCabo()
+        blocos = _blocos_numerados(60)
+        alvo = 14 * _BLOCO_DA_CAIXA
+        saiu = [espera.passar(b, 0) for b in blocos[:5]]
+        assert saiu == blocos[:5]
+        saiu = [espera.passar(b, alvo) for b in blocos[5:30]]
+        assert saiu[:14] == [b""] * 14, "enquanto a espera enche, o cabo cala"
+        assert saiu[14:] == blocos[5:16], "depois toca o mesmo som, 140 ms atrás"
+        saiu = [espera.passar(b, 0) for b in blocos[30:35]]
+        assert saiu == blocos[30:35], "sem rádio, o cabo volta à hora, sem tocar o guardado de uma vez"
+
+    def test_o_servico_marca_o_radio_pelo_que_esta_ligado(self) -> None:
+        from types import SimpleNamespace
+
+        from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
+
+        som = AltoFalanteSubsystem.__new__(AltoFalanteSubsystem)
+        cabo = SimpleNamespace(uniq="aa:bb:cc:00:00:01", transporte="usb")
+        radio = SimpleNamespace(uniq="aa:bb:cc:00:00:02", transporte="bt")
+        som._marcar_os_do_radio([cabo, radio])
+        assert af.espera_do_cabo_em_bytes() > 0
+        som._marcar_os_do_radio([cabo])
+        assert af.espera_do_cabo_em_bytes() == 0
+        som._marcar_os_do_radio([radio])
+        assert af.espera_do_cabo_em_bytes() > 0
+        som._marcar_os_do_radio([])
+        assert af.espera_do_cabo_em_bytes() == 0
+
+    def test_o_radio_com_o_alto_falante_em_zero_nao_atrasa_o_cabo(self) -> None:
+        from types import SimpleNamespace
+
+        from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
+        from hefesto_dualsense4unix.integrations import audio_control
+
+        som = AltoFalanteSubsystem.__new__(AltoFalanteSubsystem)
+        mudo = SimpleNamespace(uniq="aa:bb:cc:00:00:02", transporte="bt")
+        outro = SimpleNamespace(uniq="aa:bb:cc:00:00:03", transporte="bt")
+        audio_control.esquecer_os_volumes_dos_controles()
+        try:
+            audio_control.guardar_o_volume_do_controle(mudo.uniq, 0)
+            som._marcar_os_do_radio([mudo])
+            assert af.espera_do_cabo_em_bytes() == 0, "rádio calado na tela não segura o cabo"
+            som._marcar_os_do_radio([mudo, outro])
+            assert af.espera_do_cabo_em_bytes() > 0, "sem volume guardado vale o do jogo: toca"
+            audio_control.guardar_o_volume_do_controle(mudo.uniq, 40)
+            som._marcar_os_do_radio([mudo])
+            assert af.espera_do_cabo_em_bytes() > 0
+        finally:
+            audio_control.esquecer_os_volumes_dos_controles()
+
+
+class _CaixaDeMentira:
+    def __init__(self, sobe: bool) -> None:
+        self.sobe = sobe
+        self.feitas: list[Any] = []
+
+    def __call__(self, **pedido: Any) -> Any:
+        from types import SimpleNamespace
+
+        caixa = SimpleNamespace(
+            **pedido, motivo="", viva=lambda: self.sobe, subir=lambda: self.sobe, descer=lambda: None
+        )
+        self.feitas.append(caixa)
+        return caixa
+
+
+def _fio_direto(no: Any, rota: Any) -> bool:
+    direto = af.argv_para_ligar_o_no(no.nome, "placa")
+    return direto in af.argv_das_rotas(no.nome, rota)
+
+
+class TestOSomDoPcInteiroNoCaboPassaPelaCaixa:
+    @pytest.mark.parametrize("so_efeitos", [False, True], ids=["o PC inteiro", "só os efeitos"])
+    def test_com_a_caixa_de_pe_nao_sobe_fio_direto_do_no_a_placa(self, so_efeitos: bool) -> None:
+        rota = af.RotaDoNo(True, sink="placa", por_onde=af.POR_CABO, so_efeitos=so_efeitos)
+        fabrica = _CaixaDeMentira(sobe=True)
+        no = af.SinkVirtualPipeWire(uniq="aa:bb:cc:00:00:01", runner=lambda _a: "", rota=rota, caixa=fabrica)
+        efetiva = no._casar_a_caixa(rota)
+        assert len(fabrica.feitas) == 1 and fabrica.feitas[0].sink == "placa"
+        assert not _fio_direto(no, efetiva), "o fio direto passa fora do limitador e da espera"
+        assert fabrica.feitas[0].so_efeitos() is so_efeitos
+
+    def test_trocar_o_modo_nao_derruba_a_caixa_e_o_separador_segue_a_rota(self) -> None:
+        from dataclasses import replace
+
+        rota = af.RotaDoNo(True, sink="placa", por_onde=af.POR_CABO, so_efeitos=True)
+        fabrica = _CaixaDeMentira(sobe=True)
+        no = af.SinkVirtualPipeWire(uniq="aa:bb:cc:00:00:01", runner=lambda _a: "", rota=rota, caixa=fabrica)
+        no._casar_a_caixa(rota)
+        inteiro = replace(rota, so_efeitos=False)
+        no.rota = inteiro
+        efetiva = no._casar_a_caixa(inteiro)
+        assert len(fabrica.feitas) == 1, "a caixa é a mesma nos dois modos"
+        assert fabrica.feitas[0].so_efeitos() is False
+        assert not _fio_direto(no, efetiva)
+
+    def test_a_caixa_que_nao_sobe_devolve_o_fio_direto(self) -> None:
+        rota = af.RotaDoNo(True, sink="placa", por_onde=af.POR_CABO, so_efeitos=False)
+        no = af.SinkVirtualPipeWire(
+            uniq="aa:bb:cc:00:00:01", runner=lambda _a: "", rota=rota, caixa=_CaixaDeMentira(sobe=False)
+        )
+        assert _fio_direto(no, no._casar_a_caixa(rota)), "sem a caixa, o som ainda chega à placa"
+        assert _fio_direto(no, no._casar_a_caixa(rota)), "e segue chegando enquanto dura a recusa"
+
+    def test_o_radio_nao_ganha_caixa(self) -> None:
+        rota = af.RotaDoNo(True, por_onde=af.POR_RADIO)
+        fabrica = _CaixaDeMentira(sobe=True)
+        no = af.SinkVirtualPipeWire(uniq="aa:bb:cc:00:00:02", runner=lambda _a: "", rota=rota, caixa=fabrica)
+        assert no._casar_a_caixa(rota) == rota and not fabrica.feitas

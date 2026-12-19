@@ -122,7 +122,7 @@ def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
     caixas: list[Any] = []
 
     class _CaixaSeparada:
-        def __init__(self, *, uniq: str, no: str, sink: str) -> None:
+        def __init__(self, *, uniq: str, no: str, sink: str, **_resto: Any) -> None:
             self.uniq, self.no, self.sink, self.motivo = uniq, no, sink, ""
 
         def subir(self) -> bool:

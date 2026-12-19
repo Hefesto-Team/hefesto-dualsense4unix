@@ -917,14 +917,18 @@ class SinkVirtualPipeWire:
         caixa.descer()
         logger.info("som_caixa_separada_desceu", sink=self.nome)
 
+    def _a_rota_pede_so_efeitos(self) -> bool:
+        rota = self.rota
+        return bool(rota is not None and rota.so_efeitos)
+
     def _casar_a_caixa(self, rota: RotaDoNo | None) -> RotaDoNo | None:
-        quer = rota is not None and rota.tem_rota and bool(rota.sink) and rota.so_efeitos
+        quer = rota is not None and rota.tem_rota and bool(rota.sink)
         caixa = self._caixa
         if rota is None or not quer:
             self._descer_a_caixa()
             return rota
         if caixa is not None and caixa.sink == rota.sink and caixa.viva():
-            return rota
+            return replace(rota, pela_caixa=True)
         if caixa is not None:
             caiu = caixa.sink == rota.sink
             self._descer_a_caixa()
@@ -935,11 +939,13 @@ class SinkVirtualPipeWire:
         if recusada is not None and self._relogio() - recusada < RECUSA_DA_CAIXA_S:
             return replace(rota, so_efeitos=False)
         fabrica = self._fabrica_da_caixa or CaixaQueSeparaNoCabo
-        nova = fabrica(uniq=self.uniq, no=self.nome, sink=rota.sink)
+        nova = fabrica(
+            uniq=self.uniq, no=self.nome, sink=rota.sink, so_efeitos=self._a_rota_pede_so_efeitos
+        )
         if nova.subir():
             self._caixa = nova
             self._caixa_recusada_em = None
-            return rota
+            return replace(rota, pela_caixa=True)
         nova.descer()
         self._caixa_recusada_em = self._relogio()
         logger.info("som_caixa_separada_nao_subiu", sink=self.nome, motivo=nova.motivo)
@@ -1089,13 +1095,13 @@ GRAVADORES_DO_MONITOR: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "pw-record",
         ("--raw", "--target={fonte}", "--rate={taxa}", "--channels={canais}",
-         "--format=s16", "--latency={latencia_ms}ms", "-P", "node.name={rotulo}",
+         "--format=f32", "--latency={latencia_ms}ms", "-P", "node.name={rotulo}",
          "-"),
     ),
     (
         "parec",
         ("--device={fonte}", "--rate={taxa}", "--channels={canais}",
-         "--format=s16le", "--raw", "--latency-msec={latencia_ms}",
+         "--format=float32le", "--raw", "--latency-msec={latencia_ms}",
          "--client-name={rotulo}"),
     ),
 )
@@ -1689,6 +1695,52 @@ def fonte_de_arquivo(fd: int) -> Callable[[int], bytes]:
     return _ler
 
 
+SUBIDA_DO_LIMITADOR_S = 0.001
+SOLTURA_DO_LIMITADOR_S = 0.3
+
+
+def fonte_limitada(
+    fonte: Callable[[int], bytes],
+    *,
+    taxa: int,
+    canais: int = CANAIS_DO_ENCODER,
+) -> Callable[[int], bytes]:
+    import numpy as np
+
+    estado = {"ganho": 1.0}
+    subida = max(1, int(taxa * SUBIDA_DO_LIMITADOR_S))
+    volta_por_quadro = 1.0 / (taxa * SOLTURA_DO_LIMITADOR_S)
+
+    def _ler(quantos: int) -> bytes:
+        bruto = fonte(quantos * 2)
+        bruto = bruto[: len(bruto) - len(bruto) % (4 * canais)]
+        if not bruto:
+            return b""
+        som = np.frombuffer(bruto, dtype="<f4")
+        pico = float(np.abs(som).max())
+        if not np.isfinite(pico):
+            som = np.nan_to_num(som, nan=0.0, posinf=1.0, neginf=-1.0)
+            pico = float(np.abs(som).max())
+        antes = estado["ganho"]
+        if pico <= 1.0 and antes >= 1.0:
+            return bytes(np.rint(som * 32767.0).astype("<i2").tobytes())
+        quadros = len(som) // canais
+        alvo = min(1.0, 1.0 / pico) if pico > 0.0 else 1.0
+        if alvo < antes:
+            ganhos = np.full(quadros, alvo)
+            rampa = min(subida, quadros)
+            ganhos[:rampa] = np.linspace(antes, alvo, rampa, endpoint=False)
+            depois = alvo
+        else:
+            depois = min(alvo, antes + volta_por_quadro * quadros)
+            ganhos = np.linspace(antes, depois, quadros, endpoint=False)
+        estado["ganho"] = depois
+        limitado = som.reshape(quadros, canais) * ganhos[:, None]
+        return bytes(np.clip(np.rint(limitado * 32767.0), -32768, 32767).astype("<i2").tobytes())
+
+    return _ler
+
+
 def fonte_com_ritmo(
     fonte: Callable[[int], bytes],
     *,
@@ -2220,10 +2272,11 @@ def fonte_do_monitor_do_no(
     rotulo = rotulo_do_gravador(uniq=uniq, papel=papel)
     if not rotulo:
         return None, None, "sem `uniq` não há rótulo único para o gravador"
+    taxa = taxa_da_fonte(papel) if taxa is None else taxa
     argv = argv_do_gravador(
         f"{id_do_no}.monitor",
         rotulo=rotulo,
-        taxa=taxa_da_fonte(papel) if taxa is None else taxa,
+        taxa=taxa,
         canais=canais,
         propriedades=propriedades,
     )
@@ -2263,7 +2316,7 @@ def fonte_do_monitor_do_no(
         return None, None, (
             f"o gravador ligou-se a `{ligado_a}` e não ao monitor de `{id_do_no}`"
         )
-    return fonte_de_arquivo(saida.fileno()), proc, ""
+    return fonte_limitada(fonte_de_arquivo(saida.fileno()), taxa=taxa, canais=canais), proc, ""
 
 
 TAXA_DA_CAIXA_NO_CABO = TAXA_DE_ENTRADA
@@ -2327,6 +2380,40 @@ def som_esperando_no_cano(fd: int) -> int:
     return int(esperando.value)
 
 
+ATRASO_DO_CABO_COM_RADIO_MS = 140
+_O_RADIO_TOCA_JUNTO = threading.Event()
+
+
+def marcar_o_radio_junto(junto: bool) -> None:
+    if junto:
+        _O_RADIO_TOCA_JUNTO.set()
+    else:
+        _O_RADIO_TOCA_JUNTO.clear()
+
+
+def espera_do_cabo_em_bytes() -> int:
+    if not _O_RADIO_TOCA_JUNTO.is_set():
+        return 0
+    return ATRASO_DO_CABO_COM_RADIO_MS * BYTES_POR_LEITURA_DA_CAIXA // 10
+
+
+class EsperaDoCabo:
+    def __init__(self) -> None:
+        self._guardado = bytearray()
+
+    def passar(self, bloco: bytes, alvo: int) -> bytes:
+        self._guardado += bloco
+        sobra = len(self._guardado) - alvo
+        if sobra <= 0:
+            return b""
+        if sobra > len(bloco):
+            del self._guardado[: sobra - len(bloco)]
+            sobra = len(bloco)
+        sai = bytes(self._guardado[:sobra])
+        del self._guardado[:sobra]
+        return sai
+
+
 class SobraDaCaixa:
     def __init__(self) -> None:
         self._vistas: deque[int] = deque(maxlen=VOLTAS_DA_SOBRA_DA_CAIXA)
@@ -2370,11 +2457,13 @@ class CaixaQueSeparaNoCabo:
         lancar_gravador: Callable[[list[str]], Any] | None = None,
         lancar_o_tocador: Callable[[list[str]], Any] | None = None,
         argv_tocador: Callable[[str, str], list[str]] | None = None,
+        espera: Callable[[], int] = espera_do_cabo_em_bytes,
     ) -> None:
         self.uniq = str(uniq)
         self.no = str(no)
         self.sink = str(sink)
         self.so_efeitos = so_efeitos
+        self._espera = espera
         self._lancar_gravador = lancar_gravador
         self._lancar_o_tocador = lancar_o_tocador or lancar_tocador
         self._argv_tocador = argv_tocador or argv_do_tocador_da_caixa
@@ -2449,6 +2538,7 @@ class CaixaQueSeparaNoCabo:
     ) -> None:
         por_que = "a caixa desceu"
         sobra = SobraDaCaixa()
+        espera = EsperaDoCabo()
         avisado = float("-inf")
         try:
             while not parar.is_set():
@@ -2456,7 +2546,9 @@ class CaixaQueSeparaNoCabo:
                 if not pcm:
                     por_que = "o gravador do nó secou"
                     break
-                bloco = separador.processar(pcm)
+                bloco = espera.passar(separador.processar(pcm), self._espera())
+                if not bloco:
+                    continue
                 if sobra.sai(som_esperando_no_cano(saida), bloco):
                     agora = time.monotonic()
                     if agora - avisado >= AVISO_DA_SOBRA_DA_CAIXA_S:
@@ -2852,6 +2944,7 @@ class RotaDoNo:
     fonte: str = FONTE_PADRAO
     monitor_do_mix: str | None = ""
     so_efeitos: bool = False
+    pela_caixa: bool = False
 
 
 def _sink_proprio_vivo(uniq: str, saida_curta: str) -> str:
@@ -3029,7 +3122,7 @@ def argv_das_rotas(id_do_no: str, rota: RotaDoNo) -> tuple[tuple[str, ...], ...]
     if not id_do_no or not rota.tem_rota:
         return ()
     comandos: list[tuple[str, ...]] = []
-    if rota.sink and not rota.so_efeitos:
+    if rota.sink and not (rota.so_efeitos or rota.pela_caixa):
         comandos.append(argv_para_ligar_o_no(id_do_no, rota.sink))
     if (
         rota.fonte == FONTE_MIX
@@ -3400,6 +3493,7 @@ __all__ = [
     "ARRANJO_COMMON_PRIMEIRO",
     "ARRANJO_DS5DONGLE",
     "ARRANJO_SENSHI",
+    "ATRASO_DO_CABO_COM_RADIO_MS",
     "BITRATE_DO_ENCODER",
     "BUFFER_QUE_TOCOU",
     "BYTES_DE_PCM_POR_QUADRO",
@@ -3484,6 +3578,7 @@ __all__ = [
     "fonte_com_ritmo",
     "fonte_de_arquivo",
     "fonte_do_monitor_do_no",
+    "fonte_limitada",
     "fonte_que_ouve",
     "ha_gravador_de_monitor",
     "historico_das_saidas",
