@@ -1089,13 +1089,13 @@ GRAVADORES_DO_MONITOR: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "pw-record",
         ("--raw", "--target={fonte}", "--rate={taxa}", "--channels={canais}",
-         "--format=s16", "--latency={latencia_ms}ms", "-P", "node.name={rotulo}",
+         "--format=f32", "--latency={latencia_ms}ms", "-P", "node.name={rotulo}",
          "-"),
     ),
     (
         "parec",
         ("--device={fonte}", "--rate={taxa}", "--channels={canais}",
-         "--format=s16le", "--raw", "--latency-msec={latencia_ms}",
+         "--format=float32le", "--raw", "--latency-msec={latencia_ms}",
          "--client-name={rotulo}"),
     ),
 )
@@ -1689,6 +1689,52 @@ def fonte_de_arquivo(fd: int) -> Callable[[int], bytes]:
     return _ler
 
 
+SUBIDA_DO_LIMITADOR_S = 0.001
+SOLTURA_DO_LIMITADOR_S = 0.3
+
+
+def fonte_limitada(
+    fonte: Callable[[int], bytes],
+    *,
+    taxa: int,
+    canais: int = CANAIS_DO_ENCODER,
+) -> Callable[[int], bytes]:
+    import numpy as np
+
+    estado = {"ganho": 1.0}
+    subida = max(1, int(taxa * SUBIDA_DO_LIMITADOR_S))
+    volta_por_quadro = 1.0 / (taxa * SOLTURA_DO_LIMITADOR_S)
+
+    def _ler(quantos: int) -> bytes:
+        bruto = fonte(quantos * 2)
+        bruto = bruto[: len(bruto) - len(bruto) % (4 * canais)]
+        if not bruto:
+            return b""
+        som = np.frombuffer(bruto, dtype="<f4")
+        pico = float(np.abs(som).max())
+        if not np.isfinite(pico):
+            som = np.nan_to_num(som, nan=0.0, posinf=1.0, neginf=-1.0)
+            pico = float(np.abs(som).max())
+        antes = estado["ganho"]
+        if pico <= 1.0 and antes >= 1.0:
+            return bytes(np.rint(som * 32767.0).astype("<i2").tobytes())
+        quadros = len(som) // canais
+        alvo = min(1.0, 1.0 / pico) if pico > 0.0 else 1.0
+        if alvo < antes:
+            ganhos = np.full(quadros, alvo)
+            rampa = min(subida, quadros)
+            ganhos[:rampa] = np.linspace(antes, alvo, rampa, endpoint=False)
+            depois = alvo
+        else:
+            depois = min(alvo, antes + volta_por_quadro * quadros)
+            ganhos = np.linspace(antes, depois, quadros, endpoint=False)
+        estado["ganho"] = depois
+        limitado = som.reshape(quadros, canais) * ganhos[:, None]
+        return bytes(np.clip(np.rint(limitado * 32767.0), -32768, 32767).astype("<i2").tobytes())
+
+    return _ler
+
+
 def fonte_com_ritmo(
     fonte: Callable[[int], bytes],
     *,
@@ -2220,10 +2266,11 @@ def fonte_do_monitor_do_no(
     rotulo = rotulo_do_gravador(uniq=uniq, papel=papel)
     if not rotulo:
         return None, None, "sem `uniq` não há rótulo único para o gravador"
+    taxa = taxa_da_fonte(papel) if taxa is None else taxa
     argv = argv_do_gravador(
         f"{id_do_no}.monitor",
         rotulo=rotulo,
-        taxa=taxa_da_fonte(papel) if taxa is None else taxa,
+        taxa=taxa,
         canais=canais,
         propriedades=propriedades,
     )
@@ -2263,7 +2310,7 @@ def fonte_do_monitor_do_no(
         return None, None, (
             f"o gravador ligou-se a `{ligado_a}` e não ao monitor de `{id_do_no}`"
         )
-    return fonte_de_arquivo(saida.fileno()), proc, ""
+    return fonte_limitada(fonte_de_arquivo(saida.fileno()), taxa=taxa, canais=canais), proc, ""
 
 
 TAXA_DA_CAIXA_NO_CABO = TAXA_DE_ENTRADA
@@ -3484,6 +3531,7 @@ __all__ = [
     "fonte_com_ritmo",
     "fonte_de_arquivo",
     "fonte_do_monitor_do_no",
+    "fonte_limitada",
     "fonte_que_ouve",
     "ha_gravador_de_monitor",
     "historico_das_saidas",
