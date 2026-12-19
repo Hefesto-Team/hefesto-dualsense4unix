@@ -1,0 +1,171 @@
+{
+ "mordidas": [
+  {
+   "o_que": "o apply do nome repetido com outro conteúdo grava com nome próprio",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_profile.py",
+   "de": "                nome = nome_livre(profile.name)\n",
+   "para": "                nome = profile.name\n",
+   "antigos": [
+    "tests/unit/test_a_linha_de_comando_da_nome_proprio_ao_perfil_repetido.py"
+   ]
+  },
+  {
+   "o_que": "a bandeja só lança a troca direta com o serviço parado",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tray.py",
+   "de": "    if desfecho.estado != PARADO:\n        return False\n    try:\n        subprocess.Popen(",
+   "para": "    try:\n        subprocess.Popen(",
+   "antigos": [
+    "tests/unit/test_a_linha_de_comando_so_fala_direto_com_o_servico_parado.py"
+   ]
+  },
+  {
+   "o_que": "fora do fio do laço o lido vem do kernel de agora, não do guardado",
+   "arquivo": "src/hefesto_dualsense4unix/utils/texto_do_sysfs.py",
+   "de": "        if not no_fio_do_laco():\n            return self.ler_agora(selo)\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_a_pergunta_da_janela_le_so_o_guardado.py"
+   ]
+  },
+  {
+   "o_que": "a escolha que não chegou ao disco responde guardado falso",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "            resposta[\"guardado\"] = not falhas\n",
+   "para": "            resposta[\"guardado\"] = True\n",
+   "antigos": [
+    "tests/unit/test_as_acoes_do_app_perdem_o_mixin_e_toda_escolha_diz_se_guardou.py"
+   ]
+  },
+  {
+   "o_que": "o número do controle na linha de comando é o do jogador, não a posição na lista",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_controller.py",
+   "de": "            alvos = [c for c in com_slot if _slot_of(c) == n]\n",
+   "para": "            alvos = [c for c in com_slot if int(c.get(\"index\", -1)) == n - 1]\n",
+   "antigos": [
+    "tests/unit/test_cli_controller.py"
+   ]
+  },
+  {
+   "o_que": "o mouse que o serviço não ligou sai com erro, não com «ligada»",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mouse.py",
+   "de": "    ok = isinstance(result, dict) and bool(result.get(\"enabled\"))\n",
+   "para": "    ok = isinstance(result, dict)\n",
+   "antigos": [
+    "tests/unit/test_cli_mouse.py"
+   ]
+  },
+  {
+   "o_que": "o pedido assíncrono que falha entrega o erro a quem pediu",
+   "arquivo": "src/hefesto_dualsense4unix/app/ipc_bridge.py",
+   "de": "                GLib.idle_add(on_failure, exc)\n            else:\n                logger.warning(\n                    \"ipc_bridge.call_async falhou",
+   "para": "                pass\n            else:\n                logger.warning(\n                    \"ipc_bridge.call_async falhou",
+   "antigos": [
+    "tests/unit/test_ipc_bridge_async.py"
+   ]
+  },
+  {
+   "o_que": "os controles conectados somam os jogadores do Hefesto e os externos",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_coop.py",
+   "de": "    linhas.append(f\"controles conectados: {jogadores + ext}, sendo",
+   "para": "    linhas.append(f\"controles conectados: {jogadores}, sendo",
+   "antigos": [
+    "tests/unit/test_lugar_a_mesa_e0a_dois_numeros_nomeados.py"
+   ]
+  },
+  {
+   "o_que": "o gesto que grava o disco ganha o prazo de quem grava, não o da pergunta",
+   "arquivo": "src/hefesto_dualsense4unix/app/ipc_bridge.py",
+   "de": "        return TETO_PADRAO_S\n    return PRAZO_DO_GESTO_S\n",
+   "para": "        return TETO_PADRAO_S\n    return TETO_PADRAO_S\n",
+   "antigos": [
+    "tests/unit/test_o_gesto_que_grava_espera_o_disco_na_ponte.py"
+   ]
+  },
+  {
+   "o_que": "a cor que não saiu não aparece como aplicada na resposta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "        if resultado in (None, \"sem_alvo\", \"nada_a_fazer\", \"falhou\"):\n            return [], []\n",
+   "para": "        if resultado in (None, \"sem_alvo\", \"nada_a_fazer\"):\n            return [], []\n        if resultado == \"falhou\":\n            return [uniq], []\n",
+   "antigos": [
+    "tests/unit/test_o_pedido_de_luz_com_resposta_nao_para_o_laco.py"
+   ]
+  },
+  {
+   "o_que": "o pedido grande demais recebe o erro antes de a conexão fechar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_server.py",
+   "de": "                    writer.write(_json_rpc_error(\n                        None,\n                        CODE_INVALID_REQUEST,\n                        f\"request excede limite de {MAX_PAYLOAD_BYTES} bytes\",\n                    ) + b\"\\n\")\n                    await writer.drain()\n                    if \"Separator",
+   "para": "                    if \"Separator",
+   "antigos": [
+    "tests/unit/test_o_pedido_grande_demais_recebe_o_erro.py"
+   ]
+  },
+  {
+   "o_que": "o valor que não cabe no tipo do pedido é recusado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/leitor_do_estado.py",
+   "de": "        struct.pack(TIPOS[tipo], valor)\n    except (struct.error, OverflowError) as exc:\n",
+   "para": "        pass\n    except (struct.error, OverflowError) as exc:\n",
+   "antigos": [
+    "tests/unit/test_o_pedido_torto_nao_derruba_o_leitor.py"
+   ]
+  },
+  {
+   "o_que": "o pedido de vibração sai com o processo de quem pediu",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_server.py",
+   "de": "        pid = struct.unpack(\"3i\", cru)[0]\n",
+   "para": "        pid = struct.unpack(\"3i\", cru)[1]\n",
+   "antigos": [
+    "tests/unit/test_o_servico_diz_quem_manda_a_vibracao.py"
+   ]
+  },
+  {
+   "o_que": "só o soquete ausente ou recusado diz que o serviço parou",
+   "arquivo": "src/hefesto_dualsense4unix/app/ipc_bridge.py",
+   "de": "_SERVICO_PARADO: tuple[type[BaseException], ...] = (FileNotFoundError, ConnectionRefusedError)\n",
+   "para": "_SERVICO_PARADO: tuple[type[BaseException], ...] = (OSError,)\n",
+   "antigos": [
+    "tests/unit/test_o_servico_parado_tem_uma_frase_e_um_codigo_so.py"
+   ]
+  },
+  {
+   "o_que": "o status e a bateria trazem todos os controles, não só o primeiro",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_status.py",
+   "de": "    return [_o_controle_em_dados(c, i) for i, c in enumerate(_os_controles(data), start=1)]\n",
+   "para": "    return [_o_controle_em_dados(c, i) for i, c in enumerate(_os_controles(data)[:1], start=1)]\n",
+   "antigos": [
+    "tests/unit/test_o_status_e_a_bateria_mostram_cada_controle.py"
+   ]
+  },
+  {
+   "o_que": "o LED de jogador manda ao serviço o gesto pedido",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_lightbar_reset.py",
+   "de": "    suprimir = normalizada == \"off\"\n",
+   "para": "    suprimir = normalizada == \"on\"\n",
+   "antigos": [
+    "tests/unit/test_os_comandos_de_instrumento_falam_pelo_duble.py"
+   ]
+  },
+  {
+   "o_que": "o parâmetro inválido chega como motivo, separado do serviço fora do ar",
+   "arquivo": "src/hefesto_dualsense4unix/app/ipc_bridge.py",
+   "de": "        if exc.code == CODE_INVALID_PARAMS:\n            return False, exc.message, None\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_p1_a_resposta_do_daemon_atravessa_a_ponte.py"
+   ]
+  },
+  {
+   "o_que": "a barra do gatilho no terminal fica entre 0 e 255",
+   "arquivo": "src/hefesto_dualsense4unix/tui/widgets/__init__.py",
+   "de": "        clamped = max(0, min(MAX_ANALOG, self.value))\n",
+   "para": "        clamped = self.value\n",
+   "antigos": [
+    "tests/unit/test_tui_widgets.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 129000,
+  "porque": "os 18 antigos somam 134 975 letras; a junção já cortou os recados e o que se repetia"
+ }
+}
