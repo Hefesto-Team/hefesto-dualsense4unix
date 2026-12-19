@@ -1,0 +1,78 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a pasta da suíte de mais de um dia some",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "-mmin +1440",
+   "para": "-mmin +99999999",
+   "antigos": [
+    "tests/unit/test_a_pasta_da_suite_que_reprovou_tem_prazo.py"
+   ]
+  },
+  {
+   "o_que": "a suíte não espera a permissão dos nós de verdade nem os olha",
+   "arquivo": "tests/conftest.py",
+   "de": "    a_acl_do_login._os_que_faltam = _os_que_faltam_sem_o_dev\n    try:\n",
+   "para": "    try:\n",
+   "antigos": [
+    "tests/unit/test_a_suite_nao_espera_a_acl_do_login.py"
+   ]
+  },
+  {
+   "o_que": "a captura vazia é recusada",
+   "arquivo": "src/hefesto_dualsense4unix/testing/fake_controller.py",
+   "de": "        if not lines:\n            raise ValueError(f\"capture vazio: {p}\")",
+   "para": "        if False:\n            raise ValueError(f\"capture vazio: {p}\")",
+   "antigos": [
+    "tests/unit/test_fake_controller_capture.py"
+   ]
+  },
+  {
+   "o_que": "o lar isolado do teste fica na pasta combinada",
+   "arquivo": "tests/conftest.py",
+   "de": "    xdg_root = tmp_path / \".xdg\"",
+   "para": "    xdg_root = tmp_path / \".xdg-outro\"",
+   "antigos": [
+    "tests/unit/test_home_tambem_vazava_01_a_cauda_do_berco_de_tmp.py"
+   ]
+  },
+  {
+   "o_que": "a chave do ensaio em zero deixa o ensaio desligado",
+   "arquivo": "src/hefesto_dualsense4unix/utils/xdg_paths.py",
+   "de": "    return os.environ.get(FAKE_ENV_VAR) == \"1\"",
+   "para": "    return bool(os.environ.get(FAKE_ENV_VAR))",
+   "antigos": [
+    "tests/unit/test_o_fake_em_zero_e_desligado.py"
+   ]
+  },
+  {
+   "o_que": "a aba que saiu da barra é acusada",
+   "arquivo": "scripts/check_a_tela_citada_existe.py",
+   "de": "for aba in ABA_CITADA.findall(texto) if aba not in abas]",
+   "para": "for aba in ABA_CITADA.findall(texto) if False]",
+   "antigos": [
+    "tests/unit/test_o_que_o_texto_cita_existe.py"
+   ]
+  },
+  {
+   "o_que": "o ensaio rápido roda num lar próprio e a semente dos perfis não cai na casa de quem roda",
+   "arquivo": "run.sh",
+   "de": "    export HOME=\"$SMOKE_LAR\" XDG_RUNTIME_DIR=\"$SMOKE_LAR/runtime\"",
+   "para": "    export XDG_RUNTIME_DIR=\"$SMOKE_LAR/runtime\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o ensaio rápido conta o tempo do primeiro tique, e não do arranque, e prova que o serviço rodou",
+   "arquivo": "run.sh",
+   "de": "        if daemon.store.counter(\"poll.tick\") or task.done():\n            break\n",
+   "para": "        break\n",
+   "antigos": []
+  }
+ ],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_o_smoke_nao_toca_a_casa_de_quem_roda.py",
+   "porque": "o antigo herdava da suíte a HEFESTO_DUALSENSE4UNIX_SKIP_PRESET_SEED, o ensaio não escrevia nada e a mordida do HOME passava; o novo tira essa chave e morde"
+  }
+ ]
+}

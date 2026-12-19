@@ -1,15 +1,36 @@
+from __future__ import annotations
+
 import csv
 import importlib.util
 import json
-import os
+import re
 import subprocess
 import sys
 from pathlib import Path
-
+import os
+import time
+import asyncio
+from collections.abc import Iterable
+from typing import Any
 import pytest
+from hefesto_dualsense4unix.daemon.lifecycle import Daemon
+from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
+from hefesto_dualsense4unix.integrations import a_acl_do_login
+from hefesto_dualsense4unix.testing import FakeController
+import gzip
+import pwd
+from hefesto_dualsense4unix.core import system_check
+from hefesto_dualsense4unix.utils import i18n
+from types import SimpleNamespace
+import re
+
 
 RAIZ = Path(__file__).resolve().parents[2]
+
+
 CSV = RAIZ / "docs" / "data" / "mapa-da-suite.csv"
+
+
 TETO_DE_ARQUIVOS = 40
 
 
@@ -44,7 +65,7 @@ def test_as_areas_nao_passam_do_teto():
 def test_arquivo_de_teste_novo_so_nasce_como_arquivo_de_area():
     conhecidos = {linha["arquivo"] for linha in _linhas()} | set(_das_areas())
     fora = [a for a in _arquivos_de_teste() if a not in conhecidos]
-    assert not fora, f"arquivo de teste sem área: teste novo entra no arquivo da área dele: {fora}"
+    assert not fora
 
 
 def _trocadas():
@@ -59,7 +80,7 @@ def test_a_area_trocada_nao_guarda_arquivo_antigo():
         if linha["area"] in trocadas and linha["arquivo"] in vivos
         and linha["arquivo"] != MAPA.arquivo_da_area(linha["area"])
     ]
-    assert not sobrando, f"a área já foi trocada e estes antigos ficaram: {sobrando}"
+    assert not sobrando
 
 
 def test_o_mapa_so_aponta_para_area_que_existe():
@@ -90,7 +111,10 @@ def test_o_classificador_decide_pelo_nome_pelos_imports_e_pela_mao(tmp_path):
     assert (linhas["test_resolvido.py"]["area"], linhas["test_resolvido.py"]["origem"]) == ("perfis", "mao")
     assert linhas["test_quem_importa_decide.py"]["testes"] == "1"
 
+
 TROCA = RAIZ / "scripts" / "troca_de_area.py"
+
+
 RODADOR_DE_MENTIRA = """import sys
 from pathlib import Path
 alvo = Path("src/alvo.py").read_text(encoding="utf-8")
@@ -132,7 +156,7 @@ def _provar(raiz):
 
 def test_a_troca_recusa_o_antigo_que_ficou_sem_mordida(tmp_path):
     feito = _provar(_arvore_de_mentira(tmp_path))
-    assert feito.returncode == 1, feito.stdout
+    assert feito.returncode == 1
     assert "SEM MORDIDA tests/unit/test_velho_b.py" in feito.stdout
     assert "ok     #0" in feito.stdout
 
@@ -147,7 +171,7 @@ def test_a_troca_aprova_quando_o_novo_reprova_onde_cada_antigo_reprovava(tmp_pat
     raiz = _arvore_de_mentira(tmp_path, novo="cura_a\ncura_b", mordidas=mordidas)
     antes = (raiz / "src/alvo.py").read_bytes()
     feito = _provar(raiz)
-    assert feito.returncode == 0, feito.stdout
+    assert feito.returncode == 0
     assert (raiz / "src/alvo.py").read_bytes() == antes
 
 
@@ -167,11 +191,73 @@ def test_a_troca_recusa_a_mordida_que_o_antigo_nao_sentia(tmp_path):
     assert "antigo que não reprova tests/unit/test_velho_b.py" in feito.stdout
 
 
+def test_a_troca_recusa_o_antigo_da_ficha_que_o_mapa_poe_noutra_area(tmp_path):
+    mordidas = [
+        {"o_que": "a cura a", "arquivo": "src/alvo.py", "de": "cura_a", "para": "nada",
+         "antigos": ["tests/unit/test_velho_a.py", "tests/unit/test_velho_c.py"]},
+        {"o_que": "a cura b", "arquivo": "src/alvo.py", "de": "cura_b", "para": "nada",
+         "antigos": ["tests/unit/test_velho_b.py"]},
+    ]
+    raiz = _arvore_de_mentira(tmp_path, novo="cura_a\ncura_b", mordidas=mordidas)
+    (raiz / "tests/unit/test_velho_c.py").write_text("cura_a\n", encoding="utf-8")
+    mapa = raiz / "docs/data/mapa-da-suite.csv"
+    mapa.write_text(mapa.read_text(encoding="utf-8") + "tests/unit/test_velho_c.py,perfis\n", encoding="utf-8")
+    feito = _provar(raiz)
+    assert feito.returncode == 1
+    assert "FORA DA ÁREA tests/unit/test_velho_c.py" in feito.stdout
+
+
+def test_a_guarda_do_gi_fixa_o_gtk_3_quando_o_gi_ja_chegou_sem_o_gtk():
+    pytest.importorskip("gi")
+    raiz = Path(__file__).resolve().parents[2]
+    roteiro = (
+        "import gi\n"
+        "from gi.repository import GLib\n"
+        "from tests.conftest import exigir_gi_real\n"
+        "exigir_gi_real('a guarda')\n"
+        "from gi.repository import Gtk\n"
+        "print(Gtk.get_major_version())\n"
+    )
+    ambiente = {**os.environ, "PYTHONPATH": f"{raiz}{os.pathsep}{raiz / 'src'}"}
+    feito = subprocess.run([sys.executable, "-c", roteiro], cwd=raiz, env=ambiente,
+                           capture_output=True, text=True, timeout=60)
+    assert feito.returncode == 0, feito.stderr[-800:]
+    assert feito.stdout.split()[-1] == "3"
+
+
+RODADOR_QUE_OLHA_A_COPIA = """import subprocess, sys
+from pathlib import Path
+rastreados = subprocess.run(["git", "ls-files"], capture_output=True, text=True).stdout.split()
+alvo = Path("src/alvo.py").read_text(encoding="utf-8")
+ruins = [a for a in sys.argv[1:]
+         if Path("tests/mordidas/radio.json").exists() or a not in rastreados
+         or any(linha not in alvo for linha in Path(a).read_text(encoding="utf-8").split())]
+for a in ruins:
+    print(f"FAILED {a}::test_um - assert")
+sys.exit(1 if ruins else 0)
+"""
+
+
+def test_a_copia_responde_ao_git_como_a_arvore_e_ainda_nao_tem_a_area_trocada(tmp_path):
+    mordidas = [
+        {"o_que": "a cura a", "arquivo": "src/alvo.py", "de": "cura_a", "para": "nada",
+         "antigos": ["tests/unit/test_velho_a.py"]},
+        {"o_que": "a cura b", "arquivo": "src/alvo.py", "de": "cura_b", "para": "nada",
+         "antigos": ["tests/unit/test_velho_b.py"]},
+    ]
+    raiz = _arvore_de_mentira(tmp_path, novo="cura_a\ncura_b", mordidas=mordidas)
+    (raiz / "ferramenta/rodar.py").write_text(RODADOR_QUE_OLHA_A_COPIA, encoding="utf-8")
+    subprocess.run(["git", "-C", str(raiz), "add", "src", "tests"], check=True)
+    feito = _provar(raiz)
+    assert feito.returncode == 0
+    assert (raiz / "tests/mordidas/radio.json").is_file()
+
+
 def test_o_antigo_dispensado_aparece_para_quem_coordena(tmp_path):
     raiz = _arvore_de_mentira(
         tmp_path, nao_mordem=[{"arquivo": "tests/unit/test_velho_b.py", "porque": "mede só texto"}])
     feito = _provar(raiz)
-    assert feito.returncode == 0, feito.stdout
+    assert feito.returncode == 0
     assert "NÃO MORDE (a conferir por quem coordena) tests/unit/test_velho_b.py" in feito.stdout
 
 
@@ -190,7 +276,7 @@ A_DECIDIR_NO_MAXIMO = 0
 
 def test_nenhum_arquivo_fica_a_decidir():
     sem_area = [linha["arquivo"] for linha in _linhas() if linha["area"] == MAPA.A_DECIDIR]
-    assert len(sem_area) <= A_DECIDIR_NO_MAXIMO, f"sem área: {sem_area}"
+    assert len(sem_area) <= A_DECIDIR_NO_MAXIMO
 
 
 def test_todo_apoio_dos_testes_tem_chamador():
@@ -201,10 +287,12 @@ def test_nenhum_arquivo_dos_testes_define_o_mesmo_nome_duas_vezes():
     repetidos = _roteiro("troca_de_area").repetidos
     dobrados = {a.relative_to(RAIZ).as_posix(): repetidos(a.read_text(encoding="utf-8"))
                 for a in MAPA.arquivos_dos_testes(RAIZ) if a.suffix == ".py" and a.is_file()}
-    assert not {a: r for a, r in dobrados.items() if r}, "o segundo nome esconde o primeiro de quem o importa"
+    assert not {a: r for a, r in dobrados.items() if r}
 
 
 LINHAS_DO_MAPA = 523
+
+
 APOIOS_NO_MAXIMO = 120
 
 
@@ -216,7 +304,7 @@ def _apoios():
 
 
 def test_o_mapa_nao_ganha_linha():
-    assert len(_linhas()) <= LINHAS_DO_MAPA, "arquivo de teste novo não nasce: o teste entra no arquivo da área"
+    assert len(_linhas()) <= LINHAS_DO_MAPA
 
 
 def test_os_arquivos_de_teste_so_descem_ate_o_teto():
@@ -228,7 +316,7 @@ def test_os_arquivos_de_teste_so_descem_ate_o_teto():
 
 
 def test_os_apoios_dos_testes_so_descem():
-    assert len(_apoios()) <= APOIOS_NO_MAXIMO, "apoio novo entra no arquivo da área ou num apoio que já existe"
+    assert len(_apoios()) <= APOIOS_NO_MAXIMO
 
 
 def test_o_roteiro_do_mapa_recusa_arquivo_de_teste_novo(tmp_path):
@@ -280,19 +368,641 @@ def test_o_mapa_conta_so_o_que_o_git_tem(tmp_path, monkeypatch):
     assert len(MAPA.arquivos_dos_testes(tmp_path)) == 5
 
 
-def test_a_guarda_do_gi_fixa_o_gtk_3_quando_o_gi_ja_chegou_sem_o_gtk():
-    pytest.importorskip("gi")
-    raiz = Path(__file__).resolve().parents[2]
-    roteiro = (
-        "import gi\n"
-        "from gi.repository import GLib\n"
-        "from tests.conftest import exigir_gi_real\n"
-        "exigir_gi_real('a guarda')\n"
-        "from gi.repository import Gtk\n"
-        "print(Gtk.get_major_version())\n"
+SCRIPT = RAIZ / "scripts" / "rodar-a-suite.sh"
+
+
+def _pasta(raiz: Path, nome: str, horas: float) -> Path:
+    pasta = raiz / nome
+    (pasta / "dentro").mkdir(parents=True)
+    (pasta / "dentro" / "lote-000.log").write_text("FAILED x\n")
+    quando = time.time() - horas * 3600
+    os.utime(pasta, (quando, quando))
+    return pasta
+
+
+def _rodar(raiz: Path, usuario: str) -> None:
+    ambiente = {**os.environ, "RAIZ_DO_TMP": str(raiz), "LISTAR_O_WEBKIT": "1", "USER": usuario}
+    feito = subprocess.run(
+        ["bash", str(SCRIPT), "tests/conftest.py"],
+        cwd=RAIZ, env=ambiente, capture_output=True, text=True, timeout=60,
     )
-    ambiente = {**os.environ, "PYTHONPATH": f"{raiz}{os.pathsep}{raiz / 'src'}"}
-    feito = subprocess.run([sys.executable, "-c", roteiro], cwd=raiz, env=ambiente,
-                           capture_output=True, text=True, timeout=60)
-    assert feito.returncode == 0, feito.stderr[-800:]
-    assert feito.stdout.split()[-1] == "3"
+    assert feito.returncode == 0
+
+
+def test_a_pasta_de_mais_de_um_dia_some_e_a_de_hoje_fica(tmp_path):
+    tmp_path = tmp_path / "tmp"
+    tmp_path.mkdir()
+    velha = _pasta(tmp_path, "suite-velha1", 30)
+    nova = _pasta(tmp_path, "suite-nova01", 2)
+    outra = _pasta(tmp_path, "outra-coisa", 30)
+    _rodar(tmp_path, os.environ.get("USER") or subprocess.run(
+        ["id", "-un"], capture_output=True, text=True).stdout.strip())
+    assert not velha.exists()
+    assert nova.exists()
+    assert outra.exists()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["outra-coisa", "suite-nova01"]
+
+
+def test_a_pasta_velha_de_outro_usuario_fica(tmp_path):
+    velha = _pasta(tmp_path, "suite-velha2", 30)
+    _rodar(tmp_path, "root")
+    assert velha.exists()
+
+
+def test_o_lote_em_pasta_comprida_liga_o_socket_e_apaga_o_tmp(tmp_path):
+    marca = tmp_path / "tmp-visto.txt"
+    teste = tmp_path / "test_liga_o_socket.py"
+    teste.write_text(
+        "import os\nimport socket\nfrom pathlib import Path\n\n\n"
+        "def test_liga(tmp_path):\n"
+        f"    Path({str(marca)!r}).write_text(os.environ['TMPDIR'])\n"
+        "    with socket.socket(socket.AF_UNIX) as s:\n"
+        "        s.bind(str(tmp_path / 'hefesto-dualsense4unix.sock'))\n"
+    )
+    funda = tmp_path / ("corridas-" + "x" * 70) / "arquivos"
+    funda.mkdir(parents=True)
+    lote = funda / "4294967295-documentos-lote-3.txt"
+    lote.write_text(f"{teste}\n")
+    feito = subprocess.run(
+        ["bash", str(SCRIPT), "--lote", str(lote)],
+        cwd=RAIZ, env={**os.environ, "HEFESTO_PY": sys.executable},
+        capture_output=True, text=True, timeout=120,
+    )
+    assert Path(f"{lote}.log").is_file()
+    assert feito.returncode == 0
+    visto = marca.read_text()
+    assert len(visto) <= 20
+    assert not Path(visto).exists()
+    assert not (funda / "4294967295-documentos-t3.txt").exists()
+
+
+def _lote_lento(tmp_path: Path, teto: str | None) -> subprocess.CompletedProcess:
+    teste = tmp_path / "test_demora.py"
+    teste.write_text(
+        "import time\n\n\ndef test_reprova():\n    assert False\n\n\n"
+        "def test_demora():\n    time.sleep(8)\n"
+    )
+    lote = tmp_path / "lote-1"
+    lote.write_text(f"{teste}\n")
+    ambiente = {**os.environ, "HEFESTO_PY": sys.executable}
+    ambiente.pop("HEFESTO_TETO_DO_LOTE_S", None)
+    if teto is not None:
+        ambiente["HEFESTO_TETO_DO_LOTE_S"] = teto
+    return subprocess.run(
+        ["bash", str(SCRIPT), "--lote", str(lote)],
+        cwd=RAIZ, env=ambiente, capture_output=True, text=True, timeout=120,
+    )
+
+
+def test_o_lote_cortado_pelo_teto_diz_o_corte_e_quantos_reprovaram(tmp_path):
+    feito = _lote_lento(tmp_path, "3")
+    assert feito.returncode == 1
+    assert "CORTADO pelo teto de 3 s" in feito.stdout
+    assert "testes reprovados até o corte: 1" in feito.stdout
+    assert not (tmp_path / "t1").exists()
+
+
+def test_o_teto_do_lote_vem_de_quem_chama_e_o_lote_que_cabe_diz_o_nome(tmp_path):
+    feito = _lote_lento(tmp_path, "60")
+    assert feito.returncode == 1
+    assert "CORTADO" not in feito.stdout
+    assert "test_reprova" in feito.stdout
+
+
+def _com_jogo_de_mentira(
+    tmp_path: Path, args: list[str], listar: bool, script: Path = SCRIPT
+) -> subprocess.CompletedProcess:
+    marca = f"jogo-de-mentira-{os.getpid()}-{tmp_path.name}"
+    jogo = subprocess.Popen(["bash", "-c", f"exec -a {marca} sleep 60"])
+    try:
+        time.sleep(0.3)
+        ambiente = {**os.environ, "RAIZ_DO_TMP": str(tmp_path), "JOGO_ABERTO": marca}
+        ambiente.pop("LISTAR_O_WEBKIT", None)
+        if listar:
+            ambiente["LISTAR_O_WEBKIT"] = "1"
+        return subprocess.run(
+            ["bash", str(script), *args], cwd=RAIZ, env=ambiente, capture_output=True, text=True, timeout=60,
+        )
+    finally:
+        jogo.kill()
+        jogo.wait()
+
+
+def test_a_suite_inteira_espera_o_jogo_fechar(tmp_path):
+    arvore = tmp_path / "arvore"
+    (arvore / "scripts").mkdir(parents=True)
+    (arvore / "tests").mkdir()
+    copia = arvore / "scripts" / SCRIPT.name
+    copia.write_text(SCRIPT.read_text())
+    feito = _com_jogo_de_mentira(tmp_path, [], listar=False, script=copia)
+    assert feito.returncode == 3
+    assert "jogo aberto" in feito.stderr
+    assert list(tmp_path.glob("suite-*")) == []
+
+
+def test_com_jogo_aberto_o_arquivo_pedido_e_a_lista_da_janela_seguem(tmp_path):
+    assert _com_jogo_de_mentira(tmp_path, ["tests/conftest.py"], listar=True).returncode == 0
+    assert _com_jogo_de_mentira(tmp_path, [], listar=True).returncode == 0
+
+
+NOS_DE_VERDADE = ("/dev/uinput", "/dev/uhid")
+
+
+TETO_S = 0.5
+
+
+class _AMaquinaSemOGrupo:
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, estado: str | None = "active") -> None:
+        self.ao_logind: list[int] = []
+        self.ao_dev: list[str] = []
+        self.esperas: list[tuple[bool, float]] = []
+        self.canos: list[int] = []
+        self._estado = estado
+        acesso = os.access
+        existe = os.path.exists
+
+        def _o_acesso(caminho: Any, modo: int, *args: Any, **kwargs: Any) -> bool:
+            texto = os.fsdecode(caminho)
+            if texto in NOS_DE_VERDADE:
+                self.ao_dev.append(texto)
+                return False
+            return acesso(caminho, modo, *args, **kwargs)
+
+        def _o_existe(caminho: Any) -> bool:
+            if isinstance(caminho, (str, bytes, os.PathLike)):
+                texto = os.fsdecode(caminho)
+                if texto in NOS_DE_VERDADE:
+                    self.ao_dev.append(texto)
+                    return True
+            return existe(caminho)
+
+        esperar = a_acl_do_login.esperar_a_acl_do_login
+
+        def _a_espera_medida(nos: Iterable[str], prazo_s: float) -> bool:
+            comeco = time.monotonic()
+            chegou = esperar(nos, prazo_s)
+            self.esperas.append((chegou, time.monotonic() - comeco))
+            return chegou
+
+        monkeypatch.setattr(os, "access", _o_acesso)
+        monkeypatch.setattr(os.path, "exists", _o_existe)
+        monkeypatch.setattr(a_acl_do_login, "_estado_da_conta", self._o_logind)
+        monkeypatch.setattr(a_acl_do_login, "_abrir_o_olhar", self._o_olhar_que_nao_acorda)
+        monkeypatch.setattr(a_acl_do_login, "PRAZO_DA_ACL_DO_LOGIN_S", 1.0)
+        monkeypatch.setattr(a_acl_do_login, "esperar_a_acl_do_login", _a_espera_medida)
+
+    def _o_logind(self, uid: int) -> str | None:
+        self.ao_logind.append(uid)
+        return self._estado
+
+    def _o_olhar_que_nao_acorda(self, _nos: Iterable[str]) -> int:
+        leitura, escrita = os.pipe()
+        self.canos.append(escrita)
+        return leitura
+
+    def fechar(self) -> None:
+        for escrita in self.canos:
+            os.close(escrita)
+
+
+async def _um_run_curto(maquina: _AMaquinaSemOGrupo) -> None:
+    daemon = Daemon(
+        controller=FakeController(transport="usb", states=[]),
+        config=DaemonConfig(
+            ipc_enabled=False, udp_enabled=False, autoswitch_enabled=False,
+            mouse_emulation_enabled=False, keyboard_emulation_enabled=False,
+        ),
+    )
+    tarefa = asyncio.create_task(daemon.run())
+    prazo = time.monotonic() + 10.0
+    while not maquina.esperas and not tarefa.done() and time.monotonic() < prazo:
+        await asyncio.sleep(0.01)
+    daemon.stop()
+    await asyncio.wait_for(tarefa, 15.0)
+
+
+@pytest.fixture
+def maquina(monkeypatch: pytest.MonkeyPatch) -> Any:
+    aqui = _AMaquinaSemOGrupo(monkeypatch)
+    yield aqui
+    aqui.fechar()
+
+
+def test_o_run_da_suite_nao_espera_a_acl_na_maquina_sem_o_grupo(maquina: Any) -> None:
+    asyncio.run(_um_run_curto(maquina))
+    assert maquina.esperas
+    for chegou, esperou in maquina.esperas:
+        assert esperou < TETO_S
+        assert chegou
+
+
+def test_o_run_da_suite_nao_pergunta_ao_logind(maquina: Any) -> None:
+    asyncio.run(_um_run_curto(maquina))
+    assert maquina.esperas
+    assert maquina.ao_logind == []
+
+
+def test_a_espera_da_suite_nao_olha_o_dev(maquina: Any) -> None:
+    comeco = time.monotonic()
+    chegou = a_acl_do_login.esperar_a_acl_do_login(
+        a_acl_do_login.NOS_DO_LOGIN, a_acl_do_login.PRAZO_DA_ACL_DO_LOGIN_S
+    )
+    assert time.monotonic() - comeco < TETO_S
+    assert chegou is True
+    assert maquina.ao_dev == []
+    assert a_acl_do_login.NOS_DO_LOGIN == NOS_DE_VERDADE
+
+
+def _write_capture(path: Path, transport: str, samples: list[dict]) -> None:
+    header = {
+        "type": "header",
+        "version": 1,
+        "transport": transport,
+        "sample_hz": 30,
+        "duration_target_sec": len(samples) / 30,
+        "recorded_at": "2026-04-20T22:00:00+00:00",
+    }
+    lines = [json.dumps(header)] + [json.dumps(s) for s in samples]
+    payload = ("\n".join(lines) + "\n").encode("utf-8")
+    with gzip.open(path, "wb") as f:
+        f.write(payload)
+
+
+def test_from_capture_carrega_sequencia(tmp_path: Path):
+    path = tmp_path / "c.bin"
+    _write_capture(
+        path,
+        "usb",
+        [
+            {"ts": 0.0, "l2": 10, "r2": 20, "lx": 100, "ly": 100,
+             "rx": 128, "ry": 128, "battery": 80, "connected": True, "buttons": []},
+            {"ts": 0.1, "l2": 50, "r2": 100, "lx": 120, "ly": 120,
+             "rx": 128, "ry": 128, "battery": 80, "connected": True, "buttons": ["cross"]},
+            {"ts": 0.2, "l2": 200, "r2": 255, "lx": 128, "ly": 128,
+             "rx": 128, "ry": 128, "battery": 80, "connected": True,
+             "buttons": ["cross", "circle"]},
+        ],
+    )
+
+    fc = FakeController.from_capture(path)
+    fc.connect()
+    assert fc.get_transport() == "usb"
+
+    s1 = fc.read_state()
+    assert s1.l2_raw == 10
+    assert s1.r2_raw == 20
+    assert s1.raw_lx == 100
+
+    s2 = fc.read_state()
+    assert s2.l2_raw == 50
+    assert s2.r2_raw == 100
+
+    s3 = fc.read_state()
+    assert s3.l2_raw == 200
+    assert s3.r2_raw == 255
+
+    s4 = fc.read_state()
+    assert s4 == s3
+
+
+def test_from_capture_bt(tmp_path: Path):
+    path = tmp_path / "bt.bin"
+    _write_capture(path, "bt", [
+        {"ts": 0.0, "l2": 0, "r2": 0, "lx": 128, "ly": 128,
+         "rx": 128, "ry": 128, "battery": 45, "connected": True, "buttons": []},
+    ])
+    fc = FakeController.from_capture(path)
+    fc.connect()
+    assert fc.get_transport() == "bt"
+    s = fc.read_state()
+    assert s.transport == "bt"
+    assert s.battery_pct == 45
+
+
+def test_from_capture_arquivo_vazio_rejeita(tmp_path: Path):
+    path = tmp_path / "empty.bin"
+    with gzip.open(path, "wb") as f:
+        f.write(b"")
+    with pytest.raises(ValueError, match="capture vazio"):
+        FakeController.from_capture(path)
+
+
+def test_from_capture_sem_header_rejeita(tmp_path: Path):
+    path = tmp_path / "noheader.bin"
+    with gzip.open(path, "wb") as f:
+        f.write(b'{"ts": 0.0, "l2": 0}\n')
+    with pytest.raises(ValueError, match="não é header"):
+        FakeController.from_capture(path)
+
+
+def test_from_capture_versao_desconhecida(tmp_path: Path):
+    path = tmp_path / "v2.bin"
+    header = {"type": "header", "version": 99, "transport": "usb"}
+    with gzip.open(path, "wb") as f:
+        f.write(json.dumps(header).encode() + b"\n")
+    with pytest.raises(ValueError, match="version"):
+        FakeController.from_capture(path)
+
+
+def test_from_capture_transport_invalido(tmp_path: Path):
+    path = tmp_path / "weird.bin"
+    header = {"type": "header", "version": 1, "transport": "ir"}
+    with gzip.open(path, "wb") as f:
+        f.write(json.dumps(header).encode() + b"\n")
+    with pytest.raises(ValueError, match="transport"):
+        FakeController.from_capture(path)
+
+
+def test_from_capture_real_do_repo_se_existir():
+    real_path = Path("tests/fixtures/hid_capture_usb.bin")
+    if not real_path.exists():
+        pytest.skip(f"{real_path} não existe (ok — capture real e opt-in)")
+    fc = FakeController.from_capture(real_path)
+    fc.connect()
+    for _ in range(5):
+        state = fc.read_state()
+        assert state.connected in (True, False)
+        assert 0 <= state.battery_pct <= 100
+
+
+def test_home_isolado_nao_e_o_home_do_dono_do_processo() -> None:
+    home_real_do_processo = pwd.getpwuid(os.getuid()).pw_dir
+    assert os.environ.get("HOME") != home_real_do_processo
+
+
+def test_home_isolado_vive_dentro_do_tmp_da_sessao(tmp_path: Path) -> None:
+    assert Path.home() == tmp_path / ".xdg" / "home"
+    assert Path.home().is_dir()
+
+
+def test_system_check_nunca_alcanca_o_wireplumber_real(tmp_path: Path) -> None:
+    alvo = Path.home() / ".local/state/wireplumber/default-nodes"
+    assert str(alvo).startswith(str(tmp_path))
+    assert system_check._wireplumber_hijacks_mic() is False
+
+
+def test_i18n_fallback_de_home_fica_dentro_do_isolamento(tmp_path: Path) -> None:
+    candidatos = i18n._candidate_locale_dirs()
+    fallback_de_home = candidatos[1]
+    assert fallback_de_home == Path.home() / ".local" / "share" / "locale"
+    assert str(fallback_de_home).startswith(str(tmp_path))
+
+
+CHAVE = "HEFESTO_DUALSENSE4UNIX_FAKE"
+
+
+class _LeitorDeMentira:
+    criados = 0
+
+    def __init__(self) -> None:
+        type(self).criados += 1
+
+    def is_available(self) -> bool:
+        return True
+
+    def start(self) -> bool:
+        return True
+
+
+@pytest.fixture
+def leitor(monkeypatch: pytest.MonkeyPatch) -> type[_LeitorDeMentira]:
+    from hefesto_dualsense4unix.core import evdev_reader
+
+    _LeitorDeMentira.criados = 0
+    monkeypatch.setattr(evdev_reader, "TouchpadReader", _LeitorDeMentira)
+    return _LeitorDeMentira
+
+
+@pytest.mark.parametrize("valor,sobe", [("0", True), ("", True), ("1", False)])
+def test_o_leitor_do_touchpad_sobe_so_com_a_chave_em_um(
+    valor: str, sobe: bool, monkeypatch: pytest.MonkeyPatch, leitor: type[_LeitorDeMentira],
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems.keyboard import _start_touchpad_reader
+
+    monkeypatch.setenv(CHAVE, valor)
+    daemon = SimpleNamespace(_touchpad_reader=None)
+
+    _start_touchpad_reader(daemon)  # type: ignore[arg-type]
+
+    assert (daemon._touchpad_reader is not None) is sobe
+    assert leitor.criados == (1 if sobe else 0)
+
+
+@pytest.mark.parametrize("valor,abre", [("0", True), ("1", False)])
+def test_o_hub_de_sensores_vigia_so_com_a_chave_em_um(
+    valor: str, abre: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems.ipc import _o_hub_vigia_desde_o_arranque
+
+    monkeypatch.setenv(CHAVE, valor)
+    vigiou: list[str] = []
+    hub = SimpleNamespace(vigiar=lambda: vigiou.append("vigiou"))
+    servidor = SimpleNamespace(_garantir_sensor_hub=lambda: hub)
+
+    _o_hub_vigia_desde_o_arranque(servidor)
+
+    assert bool(vigiou) is abre
+
+
+@pytest.mark.parametrize("valor,sobe", [("0", True), ("1", False)])
+def test_a_central_do_radio_sobe_so_com_a_chave_em_um(
+    valor: str, sobe: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.daemon.lifecycle import Daemon
+    from hefesto_dualsense4unix.integrations import central_do_radio
+
+    ligou: list[str] = []
+
+    class _Central:
+        def __init__(self, **_k: Any) -> None:
+            pass
+
+        def ligar(self) -> None:
+            ligou.append("ligou")
+
+        def comecar_a_faxina(self) -> None:
+            ligou.append("faxina")
+
+    monkeypatch.setattr(central_do_radio, "CentralDoRadio", _Central)
+    monkeypatch.setenv(CHAVE, valor)
+    daemon = SimpleNamespace(_central_do_radio=None, _movimento_para_a_central=lambda _u: None)
+
+    asyncio.run(Daemon._start_central_do_radio(daemon))  # type: ignore[arg-type]
+
+    assert bool(ligou) is sobe
+    assert (daemon._central_do_radio is not None) is sobe
+
+
+@pytest.mark.parametrize("valor,e_fake", [("0", False), ("1", True)])
+def test_o_controle_e_o_fake_so_com_a_chave_em_um(
+    valor: str, e_fake: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.core import backend_pydualsense
+    from hefesto_dualsense4unix.daemon.main import build_controller
+    from hefesto_dualsense4unix.testing import FakeController
+
+    class _Real:
+        pass
+
+    monkeypatch.setattr(backend_pydualsense, "PyDualSenseController", _Real)
+    monkeypatch.setenv(CHAVE, valor)
+
+    assert isinstance(build_controller(), FakeController) is e_fake
+
+
+def _carregar(nome: str):
+    spec = importlib.util.spec_from_file_location(nome, RAIZ / "scripts" / f"{nome}.py")
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules[nome] = modulo
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+tela_citada = _carregar("check_a_tela_citada_existe")
+
+
+BARRA = ('<a class="aba ativa" href="01-jogar.html">Jogar</a>'
+         '<a class="aba" href="09-sistema.html">Sistema</a>')
+
+
+def _arvore(tmp_path: Path, arquivos: dict[str, str]) -> Path:
+    paginas = tmp_path / tela_citada.INTERFACE / "paginas"
+    paginas.mkdir(parents=True)
+    (paginas / "01-jogar.html").write_text(
+        BARRA + '<button aria-label="Guardar tudo">Salvar perfil</button>', encoding="utf-8")
+    for nome, texto in arquivos.items():
+        destino = tmp_path / nome
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(texto, encoding="utf-8")
+    return tmp_path
+
+
+def test_o_texto_que_cita_o_que_a_tela_tem_passa(tmp_path: Path) -> None:
+    arquivos = {
+        "docs/usage/abas.md": "Abra a aba Sistema e clique em **Salvar perfil** ou em **Guardar tudo**.\n",
+        "src/pacote/servico.py": 'AVISO = "na aba Jogar, use «Salvar perfil»"\n',
+    }
+    assert tela_citada.achados(_arvore(tmp_path, arquivos), sorted(arquivos)) == []
+
+
+def test_a_aba_e_o_botao_que_sairam_da_tela_sao_acusados(tmp_path: Path) -> None:
+    arquivos = {
+        "docs/usage/abas.md": "Clique em **Apagar tudo**.\n",
+        "src/pacote/servico.py": 'AVISO = "veja a aba Configurações e o botão «Corrigir tudo»"\n',
+    }
+    assert tela_citada.achados(_arvore(tmp_path, arquivos), sorted(arquivos)) == [
+        "docs/usage/abas.md:1: «Apagar tudo» não está na tela",
+        "src/pacote/servico.py:1: aba «Configurações» não está na barra",
+        "src/pacote/servico.py:1: «Corrigir tudo» não está na tela",
+    ]
+
+
+arquivo_citado = _carregar("check_o_arquivo_citado_existe")
+
+
+EXISTENTES = frozenset({
+    "docs/guia.md", "src/pacote/servico.py", "tests/unit/test_o_servico_sobe.py", "docs/usage/figura.png",
+})
+
+
+def test_a_citacao_de_arquivo_e_de_teste_que_existem_passa() -> None:
+    textos = {"docs/guia.md": (
+        "O serviço mora em `src/pacote/servico.py:12` e em `src/pacote/`; a figura é [esta](usage/figura.png) "
+        "e o [site](https://exemplo.org/x.md).\n"
+        "A prova é `tests/unit/test_o_servico_sobe.py` (test_o_servico_sobe_sozinho) e `scripts/*.sh` não conta.\n"
+        "A prova antiga é [`test_que_saiu_do_repositorio.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/"
+        "blob/c0d5ee7b0f/tests/unit/test_que_saiu_do_repositorio.py).\n"
+    )}
+    assert arquivo_citado.achados(textos, EXISTENTES, "def test_o_servico_sobe_sozinho():\n    pass\n") == []
+
+
+def test_o_arquivo_o_elo_e_o_teste_que_sairam_sao_acusados() -> None:
+    textos = {"docs/guia.md": "Veja `scripts/sumiu.py`, [isto](usage/sumiu.png) e test_o_que_ninguem_escreveu.\n"}
+    assert arquivo_citado.achados(textos, EXISTENTES, "") == [
+        "docs/guia.md:1: scripts/sumiu.py não existe no repositório",
+        "docs/guia.md:1: docs/usage/sumiu.png não existe no repositório",
+        "docs/guia.md:1: o teste test_o_que_ninguem_escreveu não existe em tests/",
+    ]
+
+
+CITACAO = re.compile(r"\btests/(?:unit|core)/test_\w+\.py\b")
+
+
+DESENHO = re.compile(r"^src/hefesto_dualsense4unix/interface/aba\d\d\.py$")
+
+
+def _versionados():
+    saida = subprocess.run(["git", "-C", str(RAIZ), "ls-files", "-z"], check=True, capture_output=True).stdout
+    return [nome for nome in saida.decode().split("\0") if nome]
+
+
+def _citacoes_mortas(raiz, arquivos):
+    mortas = []
+    for nome in arquivos:
+        if nome.startswith("tests/") or nome.endswith(".md") or DESENHO.match(nome) or not (raiz / nome).is_file():
+            continue
+        try:
+            texto = (raiz / nome).read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        mortas += [f"{nome}: {citado}" for citado in sorted(set(CITACAO.findall(texto)))
+                   if not (raiz / citado).is_file()]
+    return mortas
+
+
+def test_ninguem_cita_arquivo_de_teste_que_nao_existe():
+    assert _citacoes_mortas(RAIZ, _versionados()) == []
+
+
+def test_a_citacao_de_teste_que_saiu_e_acusada(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "tests" / "unit").mkdir(parents=True)
+    (tmp_path / "tests" / "unit" / "test_vivo.py").write_text("", encoding="utf-8")
+    (tmp_path / "docs" / "nota.txt").write_text(
+        "ver tests/unit/test_vivo.py e tests/unit/test_que_saiu.py\n", encoding="utf-8")
+    assert _citacoes_mortas(tmp_path, ["docs/nota.txt"]) == ["docs/nota.txt: tests/unit/test_que_saiu.py"]
+
+
+COMANDO_CITADO = re.compile(r"`hefesto ([a-z-]+)(?: ([a-z-]+))?(?: [^`]*)?`")
+
+
+def _comandos_ausentes(descricoes, app):
+    raiz = {c.name or c.callback.__name__ for c in app.registered_commands}
+    grupos = {g.name: {c.name or c.callback.__name__ for c in g.typer_instance.registered_commands}
+              for g in app.registered_groups}
+    return [f"{chave}: hefesto {' '.join(filter(None, citado))}"
+            for chave, descricao in descricoes
+            for citado in COMANDO_CITADO.findall(descricao)
+            if not (citado[0] in raiz and not citado[1]) and citado[1] not in grupos.get(citado[0], ())]
+
+
+def test_o_comando_citado_na_memoria_dos_controles_existe():
+    from hefesto_dualsense4unix.cli.app import app
+    from hefesto_dualsense4unix.utils.memoria_dos_controles import CLASSIFICACAO
+
+    descricoes = [(chave, descricao) for chave, (_, descricao) in CLASSIFICACAO.items()]
+    assert _comandos_ausentes(descricoes, app) == []
+    assert _comandos_ausentes([("x.flag", "ligado por `hefesto plugin ligar`"),
+                               ("y.flag", "e por `hefesto plugin ligar --tudo`")], app) == [
+        "x.flag: hefesto plugin ligar", "y.flag: hefesto plugin ligar"]
+
+
+@pytest.mark.skipif(not (RAIZ / ".venv").is_dir(), reason="o run.sh pede a .venv do instalador")
+def test_o_smoke_roda_num_lar_proprio(tmp_path: Path) -> None:
+    casa = tmp_path / "casa"
+    casa.mkdir()
+    ambiente = {k: v for k, v in os.environ.items()
+                if not k.startswith("XDG_") and k != "HEFESTO_DUALSENSE4UNIX_SKIP_PRESET_SEED"}
+    ambiente.update(
+        HOME=str(casa),
+        XDG_CONFIG_HOME=str(casa / "config"),
+        XDG_STATE_HOME=str(casa / "state"),
+        XDG_DATA_HOME=str(casa / "data"),
+        HEFESTO_DUALSENSE4UNIX_SMOKE_DURATION="0.5",
+    )
+    saida = subprocess.run(["bash", "run.sh", "--smoke"], cwd=RAIZ, env=ambiente,
+                           capture_output=True, text=True, timeout=120)
+    assert saida.returncode == 0
+    assert re.search(r"poll\.tick = [1-9]", saida.stdout), "o ensaio terminou sem um tique: não provou nada"
+    assert list(casa.iterdir()) == []
