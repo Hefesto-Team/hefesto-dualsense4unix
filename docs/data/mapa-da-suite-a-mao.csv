@@ -21,7 +21,7 @@
 "tests/unit/test_a_porta_ganha_gesto_notificacao_e_bandeja.py","extensoes","a porta das extensões"
 "tests/unit/test_a_porta_ouve_o_jogo_e_o_microfone.py","extensoes","a porta das extensões"
 "tests/unit/test_a_porta_tem_teto_de_assinaturas_pedidos_e_conexoes.py","extensoes","a porta das extensões"
-"tests/unit/test_a_rota_acesa_segue_o_servico.py","aba02-controles","a página da aba 02"
+"tests/unit/test_aba02_controles.py","aba02-controles","a página da aba 02"
 "tests/unit/test_a_steam_em_caixa_recebe_o_atalho_e_o_proton.py","steam","a Steam em caixa"
 "tests/unit/test_a_telemetria_da_corrida_chega_ao_gatilho.py","gatilho-e-luz","o efeito do gatilho pela telemetria"
 "tests/unit/test_a_troca_de_daemon_espera_o_desligamento.py","laco-do-servico","a troca do serviço"

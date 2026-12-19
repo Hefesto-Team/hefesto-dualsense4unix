@@ -1,0 +1,122 @@
+{
+  "mordidas": [
+    {
+      "o_que": "a rota que muda pede leitura nova do som",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "    if _CAMADA_1_QUANDO[0] and de_quem == _CAMADA_1_LIDA_DE[0]:",
+      "para": "    if _CAMADA_1_QUANDO[0]:",
+      "antigos": [
+        "tests/unit/test_a_rota_acesa_segue_o_servico.py"
+      ]
+    },
+    {
+      "o_que": "a barra do gatilho acompanha em porcentagem",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "        campos[f\"{nome}-barra\"] = cru * 100 // 255",
+      "para": "        campos[f\"{nome}-barra\"] = cru",
+      "antigos": [
+        "tests/unit/test_aba02_a_leitura_viva_tem_endereco.py"
+      ]
+    },
+    {
+      "o_que": "o sensor sem leitura mostra travessão e não número",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "        campos[chave] = grafia(valor) if valor is not None else str(mesa_viva.SEM_LEITOR)",
+      "para": "        campos[chave] = grafia(valor or 0.0)",
+      "antigos": [
+        "tests/unit/test_aba02_a_leitura_viva_tem_endereco.py"
+      ]
+    },
+    {
+      "o_que": "só o botão apertado acende o glifo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "{f\"glifo-{n}\": (\"sim\" if aceso[n] else \"\") for n in aceso}",
+      "para": "{f\"glifo-{n}\": \"sim\" for n in aceso}",
+      "antigos": [
+        "tests/unit/test_aba02_a_leitura_viva_tem_endereco.py"
+      ]
+    },
+    {
+      "o_que": "a leitura velha do medidor não vira onda",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/ondas_de_som.py",
+      "de": "            if (agora - canal.ultimo_dado) >= self._mudez_s:",
+      "para": "            if False:",
+      "antigos": [
+        "tests/unit/test_a02_as_ondas_sonoras_sao_reais.py"
+      ]
+    },
+    {
+      "o_que": "o alto-falante mudo achata a onda",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "    if mudo and alturas is not None:\n        alturas = tuple([_piso_da_onda()]",
+      "para": "    if False:\n        alturas = tuple([_piso_da_onda()]",
+      "antigos": [
+        "tests/unit/test_a02_as_ondas_sonoras_sao_reais.py"
+      ]
+    },
+    {
+      "o_que": "o nó de saída é o monitor do sink do controle",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "    return f\"{sink}.monitor\" if sink else \"\"",
+      "para": "    return sink",
+      "antigos": [
+        "tests/unit/test_a02_as_ondas_sonoras_sao_reais.py"
+      ]
+    },
+    {
+      "o_que": "sem leitura a onda emite o piso e nunca o vazio",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "            alturas[i] if alturas and i < len(alturas) else piso",
+      "para": "            alturas[i] if alturas and i < len(alturas) else \"\"",
+      "antigos": [
+        "tests/unit/test_a02_as_ondas_sonoras_sao_reais.py"
+      ]
+    },
+    {
+      "o_que": "o mudo confessa o alvo que não foi honrado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "        if confissao:\n            raise RuntimeError(confissao)\n        return\n\n    raise ValueError(f\"mudo:",
+      "para": "        if False:\n            raise RuntimeError(confissao)\n        return\n\n    raise ValueError(f\"mudo:",
+      "antigos": [
+        "tests/unit/test_a02_o_botao_confessa_o_alvo_e_o_som_confirma.py"
+      ]
+    },
+    {
+      "o_que": "com a janela de pé o som de confirmação nasce",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "    fios.soltar(\"hefesto-som-de-confirmacao\", fn)",
+      "para": "    pass",
+      "antigos": [
+        "tests/unit/test_a02_o_botao_confessa_o_alvo_e_o_som_confirma.py"
+      ]
+    },
+    {
+      "o_que": "o som que falha não derruba o gesto",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "        except Exception:\n            return\n\n    _fora_do_voo(tocar)",
+      "para": "        except ZeroDivisionError:\n            return\n\n    _fora_do_voo(tocar)",
+      "antigos": [
+        "tests/unit/test_a02_o_botao_confessa_o_alvo_e_o_som_confirma.py"
+      ]
+    },
+    {
+      "o_que": "sem sink conhecido o som não inventa um nome",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "    return str(audio_saida.sink_do_controle(uniq, list(na_mesa)) or \"\")",
+      "para": "    return str(audio_saida.sink_do_controle(uniq, list(na_mesa)) or \"padrao\")",
+      "antigos": [
+        "tests/unit/test_a02_o_botao_confessa_o_alvo_e_o_som_confirma.py"
+      ]
+    },
+    {
+      "o_que": "a chave do som desligada não vai ao sistema de áudio",
+      "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+      "de": "        valor = ler().get(CHAVE_PREF_SOM, True)",
+      "para": "        valor = True",
+      "antigos": [
+        "tests/unit/test_a02_o_botao_confessa_o_alvo_e_o_som_confirma.py"
+      ]
+    }
+  ],
+  "nao_mordem": []
+}
