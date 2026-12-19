@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -10,7 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from hefesto_dualsense4unix.utils import single_instance
+from hefesto_dualsense4unix.daemon import launch_env
+from hefesto_dualsense4unix.mods import instalador
+from hefesto_dualsense4unix.utils import processos, single_instance, tela_de_mentira
 
 
 DESLIGAMENTO_LENTO_S = 3.0
@@ -72,3 +75,66 @@ def test_o_predecessor_que_desliga_devagar_sai_limpo_e_nao_leva_sigkill(
         single_instance.release("daemon")
 
 
+FONTE = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
+TETO_DE_QUEM_PERGUNTA = 3
+_PERGUNTA = re.compile(r"os\.kill\([^,]+, 0\)")
+
+
+def _arquivos_que_perguntam() -> list[str]:
+    return sorted(
+        str(arquivo.relative_to(FONTE))
+        for arquivo in FONTE.rglob("*.py")
+        if _PERGUNTA.search(arquivo.read_text(encoding="utf-8", errors="replace"))
+    )
+
+
+def test_a_pergunta_do_pid_vivo_mora_em_tres_arquivos_e_o_teto_acompanha_a_queda() -> None:
+    assert len(_arquivos_que_perguntam()) == TETO_DE_QUEM_PERGUNTA, _arquivos_que_perguntam()
+
+
+def test_o_proprio_processo_esta_vivo() -> None:
+    assert processos.pid_vivo(os.getpid()) is True
+
+
+@pytest.mark.parametrize("pid", [None, 0, -1])
+def test_o_pid_que_nao_e_de_processo_esta_morto(
+    pid: int | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chamadas: list[int] = []
+    monkeypatch.setattr(processos.os, "kill", lambda p, _sinal: chamadas.append(p))
+    assert processos.pid_vivo(pid) is False
+    assert chamadas == []
+
+
+@pytest.mark.parametrize(
+    ("erro", "esperado"),
+    [(ProcessLookupError(), False), (PermissionError(), True), (OSError(22, "x"), False)],
+)
+def test_cada_erro_do_sinal_tem_a_sua_resposta(
+    erro: OSError, esperado: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def recusa(_pid: int, _sinal: int) -> None:
+        raise erro
+
+    monkeypatch.setattr(processos.os, "kill", recusa)
+    assert processos.pid_vivo(4321) is esperado
+
+
+@pytest.mark.parametrize(
+    ("modulo", "nome"),
+    [(launch_env, "pid_is_alive"), (tela_de_mentira, "_vivo"), (instalador, "_pid_vivo")],
+)
+def test_os_tres_nomes_antigos_respondem_pelo_dono_e_o_pid_zero_esta_morto(
+    modulo: object, nome: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pergunta = getattr(modulo, nome)
+    assert pergunta(0) is False
+    vistos: list[int | None] = []
+
+    def dono(pid: int | None) -> bool:
+        vistos.append(pid)
+        return True
+
+    monkeypatch.setattr(modulo, "pid_vivo", dono)
+    assert pergunta(4321) is True
+    assert vistos == [4321]

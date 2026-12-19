@@ -31,6 +31,7 @@ from hefesto_dualsense4unix.utils.leitura_pela_assinatura import (
     assinatura,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.processos import pid_vivo
 from hefesto_dualsense4unix.utils.xdg_paths import launch_env_dir
 
 if TYPE_CHECKING:
@@ -266,17 +267,7 @@ def read_a_fonte(base_dir: Path | None = None) -> tuple[int, str, int] | None:
 
 
 def pid_is_alive(pid: int | None) -> bool:
-    if pid is None or pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
+    return pid_vivo(pid)
 
 
 def wrapper_game_running(

@@ -50,6 +50,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
 from hefesto_dualsense4unix.utils import xdg_paths
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.maquina import _CHAVE_DE_LANCADOR
+from hefesto_dualsense4unix.utils.processos import pid_vivo
 from hefesto_dualsense4unix.utils.repo_files import NOME_NO_SHARE
 
 logger = get_logger(__name__)
@@ -1904,13 +1905,7 @@ def rodar_sem_caixa(mod_id: str, sim: bool, *, lugares: Lugares | None = None) -
 
 
 def _pid_vivo(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    return pid_vivo(pid)
 
 
 def _e_da_modificacao(pid: int, mod_id: str) -> bool:

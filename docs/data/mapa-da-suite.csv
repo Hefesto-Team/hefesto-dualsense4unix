@@ -125,7 +125,7 @@
 "tests/unit/test_a_tela_so_se_le_no_clique.py","som-microfone",390,14,"som-microfone",3,"extensoes",2,"imports"
 "tests/unit/test_a_telemetria_da_corrida_chega_ao_gatilho.py","gatilho-e-luz",465,22,"gatilho-e-luz",4,"jogo-em-cena",4,"mao"
 "tests/unit/test_a_troca_automatica_dorme_sem_evento.py","jogo-em-cena",386,12,"jogo-em-cena",8,"perfis",4,"imports"
-"tests/unit/test_a_troca_de_daemon_espera_o_desligamento.py","laco-do-servico",74,1,"laco-do-servico",2,"memoria-e-utilitarios",2,"mao"
+"tests/unit/test_a_troca_de_daemon_espera_o_desligamento.py","laco-do-servico",140,6,"memoria-e-utilitarios",4,"laco-do-servico",2,"mao"
 "tests/unit/test_a_troca_de_id_diz_quem_saiu_e_deixa_voltar_a_versao.py","extensoes",221,12,"extensoes",5,"install-e-sistema",2,"imports"
 "tests/unit/test_a_validacao_do_tema_custa_linear.py","extensoes",148,8,"extensoes",3,"",0,"imports"
 "tests/unit/test_a_versao_de_fora_espera_a_quarentena.py","install-e-sistema",224,8,"aba09-sistema",2,"install-e-sistema",2,"mao"

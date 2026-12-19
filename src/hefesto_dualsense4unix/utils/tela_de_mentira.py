@@ -16,6 +16,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from hefesto_dualsense4unix.utils.processos import pid_vivo
+
 _XVFB: subprocess.Popen[bytes] | None = None
 
 _JA_FEITO = False
@@ -47,13 +49,7 @@ def _dono_do_lock(numero: int) -> int | None:
 
 
 def _vivo(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    return pid_vivo(pid)
 
 
 def _escuta_a_tela(pid: int, numero: int) -> bool:
