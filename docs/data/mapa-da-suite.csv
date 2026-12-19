@@ -33,7 +33,7 @@
 "tests/unit/test_portao_processo.py","portao-processo",444,24,"catraca-da-suite",4,"portao-processo",3,"area"
 "tests/unit/test_portao_texto_da_tela.py","portao-texto-da-tela",282,18,"janela-e-bandeja",3,"aba09-sistema",2,"area"
 "tests/unit/test_proton_e_video.py","proton-e-video",4679,246,"proton-e-video",9,"install-e-sistema",4,"area"
-"tests/unit/test_radio.py","radio",11145,504,"radio",19,"cabo-e-portas",16,"area"
+"tests/unit/test_radio.py","radio",11146,504,"radio",19,"cabo-e-portas",16,"area"
 "tests/unit/test_som_microfone.py","som-microfone",9014,412,"som-microfone",17,"extensoes",16,"area"
 "tests/unit/test_som_saida.py","som-saida",8155,418,"som-saida",17,"som-microfone",8,"area"
 "tests/unit/test_steam.py","steam",3884,222,"steam",13,"lancamento-do-jogo",8,"area"
