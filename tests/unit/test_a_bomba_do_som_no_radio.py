@@ -584,3 +584,105 @@ class TestOSomDoPcInteiroNoCaboPassaPelaCaixa:
         fabrica = _CaixaDeMentira(sobe=True)
         no = af.SinkVirtualPipeWire(uniq="aa:bb:cc:00:00:02", runner=lambda _a: "", rota=rota, caixa=fabrica)
         assert no._casar_a_caixa(rota) == rota and not fabrica.feitas
+
+
+def _instalar_pipewire_falso(pasta: Any, *, aceita_raw: bool) -> Any:
+    import subprocess
+
+    ajuda = "  --raw  modo cru\n" if aceita_raw else "  --rate  taxa\n"
+    exige = "1" if aceita_raw else "0"
+    corpo = (
+        "#!/bin/sh\n"
+        'for arg in "$@"; do\n'
+        '  if [ "$arg" = "--help" ]; then\n'
+        f'    printf "%s" "{ajuda}"\n'
+        "    exit 0\n"
+        "  fi\n"
+        "done\n"
+        "tem_raw=0\n"
+        "gravar=0\n"
+        'case "$0" in *pw-record) gravar=1 ;; esac\n'
+        'for arg in "$@"; do\n'
+        '  [ "$arg" = "--" ] && break\n'
+        '  [ "$arg" = "-" ] && continue\n'
+        '  [ "$arg" = "--record" ] && gravar=1\n'
+        '  if [ "$arg" = "--"raw ]; then\n'
+        "    tem_raw=1\n"
+        "  fi\n"
+        "done\n"
+        f'if [ "{exige}" = "0" ] && [ "$tem_raw" = "1" ]; then\n'
+        '  echo "unrecognized option --raw" >&2\n'
+        "  exit 1\n"
+        "fi\n"
+        f'if [ "{exige}" = "1" ] && [ "$tem_raw" = "0" ]; then\n'
+        '  echo "faltou --raw" >&2\n'
+        "  exit 1\n"
+        "fi\n"
+        'if [ "$gravar" = "1" ]; then\n'
+        '  printf "\\0\\0\\0\\0\\0\\0\\0\\0"\n'
+        "else\n"
+        "  cat >/dev/null\n"
+        "fi\n"
+    )
+    for nome in ("pw-record", "pw-cat"):
+        alvo = pasta / nome
+        alvo.write_text(corpo, encoding="utf-8")
+        alvo.chmod(0o755)
+
+    def _achar(nome: str) -> str | None:
+        candidato = pasta / nome
+        return str(candidato) if candidato.is_file() else None
+
+    def _executar(argv: list[str], entrada: bytes = b"") -> subprocess.CompletedProcess[bytes]:
+        real = [str(pasta / argv[0]), *argv[1:]]
+        return subprocess.run(real, input=entrada, capture_output=True, timeout=5, check=False)
+
+    return _achar, _executar
+
+
+class TestOPipeWireSemOpcaoRawNaoMorreNaPartida:
+    @pytest.mark.parametrize("aceita_raw", [False, True], ids=["pipewire-1.0", "pipewire-1.2+"])
+    def test_gravadores_e_tocadores_funcionam_com_e_sem_raw(
+        self, tmp_path: Any, monkeypatch: pytest.MonkeyPatch, aceita_raw: bool
+    ) -> None:
+        from hefesto_dualsense4unix.integrations import (
+            endpoint_de_haptica as eh,
+            transiente_do_jogo as tj,
+        )
+
+        achar, executar = _instalar_pipewire_falso(tmp_path, aceita_raw=aceita_raw)
+        monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda *_a, **_k: True)
+        monkeypatch.setattr(af, "serial_do_no", lambda _no: 77)
+        monkeypatch.setattr(eh, "o_servidor_e_o_pipewire", lambda *_a, **_k: True)
+        monkeypatch.setattr(eh, "serial_do_no", lambda _no: 77)
+        fluxo = tj.FluxoDoJogo(indice=3, serial=77, nome="Jogo", pid=1234)
+        comandos = [
+            (af.argv_do_gravador("hefesto_som_0000ab", achar=achar), True),
+            (af.argv_do_tocador_da_caixa("placa", "hefesto-caixa", achar=achar, serial_de=lambda _s: 77), False),
+            (tj.argv_do_ouvido(fluxo, pipewire=True, achar=achar), True),
+            (tj.argv_do_estalo("placa", "hefesto-estalo", serial=77, achar=achar), False),
+            (eh.argv_do_tocador("placa", "hefesto-haptica", achar=achar), False),
+        ]
+        for argv, grava in comandos:
+            assert argv
+            assert ("--raw" in argv) is aceita_raw
+            feito = executar(argv, b"" if grava else b"\x00" * 64)
+            assert feito.returncode == 0, feito.stderr.decode("utf-8", "replace")
+            if grava:
+                assert len(feito.stdout) == 8
+
+    @pytest.mark.parametrize("aceita_raw", [False, True])
+    def test_binario_elf_decide_sem_abrir_subprocesso(
+        self, tmp_path: Any, monkeypatch: pytest.MonkeyPatch, aceita_raw: bool
+    ) -> None:
+        from hefesto_dualsense4unix.integrations import porta_do_som
+
+        elf = tmp_path / "pw-cat"
+        conteudo = b"\x7fELF" + (b"\x00" * 128) + (b"--raw\x00" if aceita_raw else b"--rate\x00")
+        elf.write_bytes(conteudo)
+        monkeypatch.setattr(
+            porta_do_som.subprocess,
+            "run",
+            lambda *_a, **_k: pytest.fail("ELF não precisa abrir subprocesso"),
+        )
+        assert porta_do_som.aceita_raw_no_pipewire("pw-cat", lambda _n: str(elf)) is aceita_raw

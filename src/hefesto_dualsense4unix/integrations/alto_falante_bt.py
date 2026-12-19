@@ -1155,21 +1155,27 @@ def argv_do_gravador(
     canais: int = CANAIS_DO_ENCODER,
     rotulo: str = "hefesto-ponte",
     propriedades: Sequence[str] = (),
+    achar: Callable[[str], str | None] = shutil.which,
 ) -> list[str]:
     if not fonte:
         return []
     propriedades = tuple(dict.fromkeys((*RECUO_PROIBIDO_DO_OUVIDO, *propriedades)))
     for binario, modelo in GRAVADORES_DO_MONITOR:
-        if shutil.which(binario) is None:
+        if achar(binario) is None:
             continue
         if binario == "pw-record":
             serial = serial_do_no(fonte) if o_servidor_e_o_pipewire() else None
             if serial is None:
                 continue
+            partes = (
+                modelo
+                if porta_do_som.aceita_raw_no_pipewire(binario, achar)
+                else tuple(m for m in modelo if m != "--raw")
+            )
             argv = [binario, *(m.format(fonte=str(serial), taxa=taxa,
                                         canais=canais, rotulo=rotulo,
                                         latencia_ms=LATENCIA_DO_GRAVADOR_MS)
-                               for m in modelo)]
+                               for m in partes)]
             if propriedades:
                 indice = argv.index(f"node.name={rotulo}")
                 argv[indice] = " ".join((argv[indice], *propriedades))
@@ -2353,8 +2359,9 @@ def argv_do_tocador_da_caixa(
     if achar("pw-cat") is not None and o_servidor_e_o_pipewire():
         serial = (serial_de or serial_do_no)(sink)
         if serial is not None:
+            raw = ("--raw",) if porta_do_som.aceita_raw_no_pipewire("pw-cat", achar) else ()
             return [
-                "pw-cat", "--playback", "--raw", f"--target={serial}",
+                "pw-cat", "--playback", *raw, f"--target={serial}",
                 f"--rate={TAXA_DA_CAIXA_NO_CABO}", f"--channels={CANAIS_DO_ENCODER}",
                 "--format=s16", "--channel-map=FL,FR",
                 f"--latency={LATENCIA_DO_TOCADOR_DA_CAIXA_MS}ms", "--volume=1.0",
