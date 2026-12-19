@@ -1,0 +1,243 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a peça sem versão publicada consultada não se diz em dia nem nova",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "    if versoes.publicada is None:\n        return NAO_CONSULTADO\n",
+   "para": "    if False:\n        return NAO_CONSULTADO\n",
+   "antigos": [
+    "tests/unit/test_a_instalacao_por_pacote_sabe_que_ha_versao_nova.py"
+   ]
+  },
+  {
+   "o_que": "a migração do modo único se conta uma vez por perfil e não a cada carga",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+   "de": "        if _MIGRACOES_JA_CONTADAS.get(perfil) != (mascara, tuple(mascaras)):\n",
+   "para": "        if True:\n",
+   "antigos": [
+    "tests/unit/test_a_migracao_do_modo_unico_nao_loga_a_cada_carga.py"
+   ]
+  },
+  {
+   "o_que": "a quarentena de fábrica da versão de fora é de três dias",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "QUARENTENA_PADRAO = 3",
+   "para": "QUARENTENA_PADRAO = 4",
+   "antigos": [
+    "tests/unit/test_a_versao_de_fora_espera_a_quarentena.py"
+   ]
+  },
+  {
+   "o_que": "as cópias do preparar-o-fonte dos módulos DKMS são idênticas",
+   "arquivo": "assets/dkms/uhid/preparar-o-fonte.py",
+   "de": "from __future__ import annotations\n",
+   "para": "from __future__ import annotations\nimport sys\n",
+   "antigos": [
+    "tests/unit/test_as_copias_do_preparar_o_fonte_sao_iguais.py"
+   ]
+  },
+  {
+   "o_que": "toda linha da trava das dependências é nome igual a versão",
+   "arquivo": "travas-python.txt",
+   "de": "annotated-types==0.8.0\n",
+   "para": "annotated-types>=0.8.0\n",
+   "antigos": [
+    "tests/unit/test_as_dependencias_python_tem_trava.py"
+   ]
+  },
+  {
+   "o_que": "o BlueZ sem a assinatura da casa diz por que não se constrói",
+   "arquivo": "scripts/hefesto_receita_nova.py",
+   "de": "if sem_chave else",
+   "para": "if not sem_chave else",
+   "antigos": [
+    "tests/unit/test_as_pecas_da_casa_sobem_pelo_atualizador.py"
+   ]
+  },
+  {
+   "o_que": "o cmdline ganha só o autosuspend desligado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/kernel_cmdline.py",
+   "de": "AUTOSUSPEND_TOKEN = \"usbcore.autosuspend=-1\"",
+   "para": "AUTOSUSPEND_TOKEN = \"usbcore.autosuspend=0\"",
+   "antigos": [
+    "tests/unit/test_kernel_cmdline_merge.py"
+   ]
+  },
+  {
+   "o_que": "quem nunca desenhou a mesa não carrega mapa vazio no arquivo",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "        if filho is None or filho == {} or filho == []:\n",
+   "para": "        if filho is None:\n",
+   "antigos": [
+    "tests/unit/test_mapa_da_mesa_sobrevive_a_versao.py"
+   ]
+  },
+  {
+   "o_que": "a migração do modo de jogo nos presets não sobrescreve a escolha de quem usa",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+   "de": "            if nome in _PRESETS_DE_JOGO and data.get(\"mode\") in (None, {}):\n",
+   "para": "            if nome in _PRESETS_DE_JOGO:\n",
+   "antigos": [
+    "tests/unit/test_migracao_modo_jogo_presets.py"
+   ]
+  },
+  {
+   "o_que": "a chave do acionador no broker é a que o serviço declara",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "hashlib.sha1(f\"{nome}\\0{fisico}\".encode()",
+   "para": "hashlib.sha1(f\"{nome}\".encode()",
+   "antigos": [
+    "tests/unit/test_o_acionador_le_o_aparelho_declarado_sem_o_grupo_input.py"
+   ]
+  },
+  {
+   "o_que": "duas vigias ao mesmo tempo rodam o install uma vez só",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
+   "de": "fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)",
+   "para": "fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)",
+   "antigos": [
+    "tests/unit/test_o_app_roda_o_install_ao_fechar.py"
+   ]
+  },
+  {
+   "o_que": "a peça em dia marcada se reinstala na versão de agora",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "        return \"\"\n    return REINSTALAR\n",
+   "para": "        return \"\"\n    return SUBIR\n",
+   "antigos": [
+    "tests/unit/test_o_atualizador_reinstala_a_peca_em_dia.py"
+   ]
+  },
+  {
+   "o_que": "o aviso do netlink acorda a volta da conexão na hora",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvido_do_usb.py",
+   "de": "    acordar_a_volta(daemon, \"netlink\")\n",
+   "para": "    pass\n",
+   "antigos": [
+    "tests/unit/test_o_cabo_liga_e_e_reconhecido_na_hora.py"
+   ]
+  },
+  {
+   "o_que": "a tag publicada mais nova vale por partes e não por texto",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
+   "de": "key=ordem, reverse=True)",
+   "para": "key=str, reverse=True)",
+   "antigos": [
+    "tests/unit/test_o_clone_segue_a_versao_publicada_e_o_dev_e_escolha.py"
+   ]
+  },
+  {
+   "o_que": "o grub do Ubuntu se regenera pelo update-grub",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/kernel_cmdline.py",
+   "de": "    update = which(\"update-grub\")\n    if update:\n",
+   "para": "    update = which(\"update-grub\")\n    if False:\n",
+   "antigos": [
+    "tests/unit/test_o_cmdline_se_escreve_em_todo_carregador.py"
+   ]
+  },
+  {
+   "o_que": "o desinstalar guarda do cache só o registro das versões",
+   "arquivo": "uninstall.sh",
+   "de": "            if [[ \"${path}\" == \"${_cache_do_xdg}/\"* || \"${path}\" == \"${HOME}/.cache/\"* ]]; then\n",
+   "para": "            if false; then\n",
+   "antigos": [
+    "tests/unit/test_o_desinstalar_nao_copia_o_cache.py"
+   ]
+  },
+  {
+   "o_que": "o doctor julga a taxa de paradas e só avisa acima do teto",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_doctor.py",
+   "de": "    if taxa < _PARADAS_POR_MINUTO_QUE_AVISAM:\n",
+   "para": "    if False:\n",
+   "antigos": [
+    "tests/unit/test_o_doctor_julga_as_paradas_e_da_um_veredito_so.py"
+   ]
+  },
+  {
+   "o_que": "o doctor nomeia o contrato de fora que não responde",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/contratos_de_fora.py",
+   "de": "        if r.estado == OK:\n",
+   "para": "        if True:\n",
+   "antigos": [
+    "tests/unit/test_o_doctor_nomeia_o_contrato.py"
+   ]
+  },
+  {
+   "o_que": "a saída do doctor para colar sai na máscara",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_doctor.py",
+   "de": "    return mascarar(texto)\n",
+   "para": "    return texto\n",
+   "antigos": [
+    "tests/unit/test_o_doctor_para_colar_sai_na_mascara.py"
+   ]
+  },
+  {
+   "o_que": "o portão do shellcheck confere um arquivo por chamada",
+   "arquivo": "scripts/portoes.sh",
+   "de": "xargs -n 1 shellcheck -S error",
+   "para": "xargs shellcheck -S error",
+   "antigos": [
+    "tests/unit/test_o_portao_shellcheck_confere_um_arquivo_por_vez.py"
+   ]
+  },
+  {
+   "o_que": "toda entrada da tabela do que se baixa aponta para código que existe",
+   "arquivo": "src/hefesto_dualsense4unix/utils/o_que_se_baixa.py",
+   "de": "baixa=(_PROTON, \"def baixar_a_release\"),",
+   "para": "baixa=(_PROTON, \"def baixar_a_release_velha\"),",
+   "antigos": [
+    "tests/unit/test_o_que_o_hefesto_baixa_tem_dono.py"
+   ]
+  },
+  {
+   "o_que": "o reiniciar com jogo aberto diz que os controles do jogo ficam",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/reposicao_dos_lancadores.py",
+   "de": "    \"Tem jogo aberto: o serviço voltou sem tirar os controles do jogo.\"",
+   "para": "    \"Tem jogo aberto: o serviço volta no próximo.\"",
+   "antigos": [
+    "tests/unit/test_o_reiniciar_com_jogo_aberto_diz_o_que_acontece.py"
+   ]
+  },
+  {
+   "o_que": "as ações e o doctor só chamam o systemctl pela porta",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/daemon_actions.py",
+   "de": "            [\n                \"show\",\n                GUARDA_STEAM_INPUT_TIMER,",
+   "para": "            [\n                \"systemctl\", \"show\",\n                GUARDA_STEAM_INPUT_TIMER,",
+   "antigos": [
+    "tests/unit/test_o_systemctl_do_usuario_tem_uma_porta.py"
+   ]
+  },
+  {
+   "o_que": "os caminhos de antes se migram uma vez só",
+   "arquivo": "src/hefesto_dualsense4unix/utils/migrate_legacy_paths.py",
+   "de": "escrever_inteiro(marca, \"feita",
+   "para": "print(marca, \"feita",
+   "antigos": [
+    "tests/unit/test_os_caminhos_de_antes_se_migram_uma_vez_so.py"
+   ]
+  },
+  {
+   "o_que": "os marcos da série seguem a versão",
+   "arquivo": "scripts/release/versao.py",
+   "de": "    return {\"feita\": feita, \"aberta\": subir(feita, serie)}",
+   "para": "    return {\"feita\": feita, \"aberta\": feita}",
+   "antigos": [
+    "tests/unit/test_os_marcos_da_serie_seguem_a_versao.py"
+   ]
+  },
+  {
+   "o_que": "a unit se instala sem enable por padrão",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/service_install.py",
+   "de": "    def install(self, *, enable: bool = False) -> Path:",
+   "para": "    def install(self, *, enable: bool = True) -> Path:",
+   "antigos": [
+    "tests/unit/test_service_install.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 335000,
+  "porque": "os 26 antigos somam 328 947 letras e a junção 333 677: os nomes trocados nas colisões custam o resto."
+ }
+}

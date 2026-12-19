@@ -53,7 +53,7 @@ from tests.unit.apoio_o_broker_serve_quem_esta_na_frente import LogindFalso
 import re
 from types import SimpleNamespace
 from hefesto_dualsense4unix.utils import maquina
-from tests.unit import test_o_acionador_le_o_aparelho_declarado_sem_o_grupo_input as leitura
+from tests.unit import test_install_e_sistema as leitura
 from hefesto_dualsense4unix.broker.hidraw_broker import VPAD_PHYS_PREFIX
 from hefesto_dualsense4unix.broker.hidraw_broker import validate_external_node
 import shlex
