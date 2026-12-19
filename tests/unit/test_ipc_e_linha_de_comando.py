@@ -62,8 +62,8 @@ from hefesto_dualsense4unix.daemon.ipc_server import CODE_INVALID_REQUEST
 from hefesto_dualsense4unix.daemon.ipc_server import MAX_PAYLOAD_BYTES
 import logging
 from hefesto_dualsense4unix.integrations import leitor_do_estado as leitor
-from tests.unit.test_a_porta_le_o_estado_que_a_receita_declara import VALOR
-from tests.unit.test_a_porta_le_o_estado_que_a_receita_declara import filho  # noqa: F401
+from tests.unit.test_extensoes import VALOR
+from tests.unit.test_extensoes import filho  # noqa: F401
 from collections.abc import Mapping
 from hefesto_dualsense4unix.cli.ipc_client import IpcClient
 from hefesto_dualsense4unix.core.controller import ControllerState

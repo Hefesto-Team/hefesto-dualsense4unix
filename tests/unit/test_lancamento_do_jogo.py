@@ -83,10 +83,10 @@ from collections.abc import Sequence
 from hefesto_dualsense4unix.integrations import fora_do_servico
 from hefesto_dualsense4unix.integrations.steam_launch_options import WRAPPER_HOME_RELPATH
 from hefesto_dualsense4unix.mods import porta as porta_mod
-from tests.unit.test_a_porta_abre_o_jogo_e_ajusta_por_controle import JOGO as JOGO_DO_HOOKSHOT
-from tests.unit.test_a_porta_abre_o_jogo_e_ajusta_por_controle import _entrar
-from tests.unit.test_a_porta_abre_o_jogo_e_ajusta_por_controle import _porta
-from tests.unit.test_a_porta_abre_o_jogo_e_ajusta_por_controle import lancador  # noqa: F401
+from tests.unit.test_extensoes import JOGO_E32 as JOGO_DO_HOOKSHOT
+from tests.unit.test_extensoes import _entrar_e32 as _entrar
+from tests.unit.test_extensoes import _porta_e32 as _porta
+from tests.unit.test_extensoes import lancador  # noqa: F401
 import struct
 import hefesto_dualsense4unix as _pacote
 from hefesto_dualsense4unix.integrations import ficha_declarada as fd

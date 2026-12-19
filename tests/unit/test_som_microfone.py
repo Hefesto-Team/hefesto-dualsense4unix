@@ -41,7 +41,7 @@ from hefesto_dualsense4unix.mods import porta as modulo_porta
 from hefesto_dualsense4unix.mods.porta import CODE_INVALID_PARAMS
 from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO
 from hefesto_dualsense4unix.mods.porta import Porta
-from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import _Cliente
+from tests.unit.test_extensoes import _Cliente
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 import socket
 import threading

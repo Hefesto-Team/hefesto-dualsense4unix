@@ -64,10 +64,7 @@ from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # n
     curto,
 )
 from tests.unit.test_aba07_lancadores import ctx, lar  # noqa: F401
-from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # noqa: F401
-    _Ponte,
-    janela,
-)
+from tests.unit.test_extensoes import _PonteE4 as _Ponte, janela  # noqa: F401
 
 TRANSPORTES = ("usb", "bt")
 JOGADORES = (1, 2, 3, 4)

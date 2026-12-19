@@ -13,11 +13,7 @@ from tests.unit.test_aba07_lancadores import (  # noqa: F401
     ctx,
     lar,
 )
-from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # noqa: F401
-    VIVO,
-    _Ponte,
-    janela,
-)
+from tests.unit.apoio_a_janela_da_extensao import VIVO, _PonteE4 as _Ponte, janela  # noqa: F401
 
 MOD = "pareado"
 BOTOES = ["cross", "circle", "square", "triangle", "l1", "r1", "l3", "r3", "dpad_up",

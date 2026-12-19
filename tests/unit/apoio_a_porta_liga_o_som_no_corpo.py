@@ -13,7 +13,7 @@ from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.mods.porta import (
     Porta,
 )
-from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import _Cliente
+from tests.unit.apoio_a_janela_da_extensao import _Cliente
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P = tuple(f"aa:bb:cc:00:00:{i:02x}" for i in range(0x81, 0x85))

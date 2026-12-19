@@ -13,11 +13,7 @@ from tests.unit.test_aba07_lancadores import (  # noqa: F401
     ctx,
     lar,
 )
-from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # noqa: F401
-    VIVO,
-    _Ponte,
-    janela,
-)
+from tests.unit.apoio_a_janela_da_extensao import VIVO, _PonteE4 as _Ponte, janela  # noqa: F401
 from tests.unit.apoio_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import (  # noqa: F401
     ENDERECO,
     MOD,

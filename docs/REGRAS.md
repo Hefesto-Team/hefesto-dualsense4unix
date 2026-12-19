@@ -81,7 +81,7 @@ para código, texto e revisão, de gente ou de IA. Os títulos são os mesmos no
 - **Por quê:** disco e memória são de quem joga, não do Hefesto.
 - **Como se confere:** `tests/unit/test_proton_e_video.py`,
   `tests/unit/test_proton_e_video.py` e
-  `tests/unit/test_a_versao_recusada_nao_se_baixa_de_novo.py`.
+  `tests/unit/test_extensoes.py`.
 
 ### 10. Encolha sem perder função
 
