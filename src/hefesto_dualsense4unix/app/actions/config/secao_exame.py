@@ -105,6 +105,9 @@ def leitura_das_ordens(maquina: Any) -> Any:
             for numero in entradas_do_mapa(mapa)
             if (nome := entrada_a_entrada.nome_da_entrada(numero, maquina=maquina))
         },
+        entradas_esticadas=tuple(
+            numero for numero in mapa.portas if mapa_das_portas.esticada(mapa, numero)
+        ),
         bateria=bateria_do_computador.tem_bateria(),
     )
 

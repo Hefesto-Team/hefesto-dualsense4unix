@@ -174,6 +174,38 @@ def test_r3_nao_oferece_destino_dentro_do_proprio_hub() -> None:
     assert ordem.acao == ""
 
 
+def test_r3_cala_para_o_adaptador_na_ponta_do_extensor(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.app.actions.config import secao_exame
+    from hefesto_dualsense4unix.integrations import (
+        bateria_do_computador,
+        censo_do_barramento,
+        entradas_do_gabinete,
+    )
+    from hefesto_dualsense4unix.utils import maquina
+
+    monkeypatch.setattr(censo_do_barramento, "ler_o_barramento", ensaio.censo)
+    monkeypatch.setattr(entradas_do_gabinete, "listar_entradas", ensaio.entradas)
+    monkeypatch.setattr(bateria_do_computador, "tem_bateria", lambda: False)
+
+    def acusados(externo: bool | None = None, interno: bool | None = None) -> str:
+        declarada = maquina.MaquinaConfig(mapa=maquina.MapaDaMesa(portas={
+            "9": maquina.PortaDeclarada(caminho="3-1.2", extensor=externo),
+            "12": maquina.PortaDeclarada(caminho="3-1.1.4", extensor=interno),
+        }))
+        ordem = ordens.dongle_atras_de_hub(secao_exame.leitura_das_ordens(declarada))
+        return "" if ordem is None else ordem.arranjo
+
+    sem_extensor = acusados()
+    assert "3-1.2" in sem_extensor and "3-1.1.4" in sem_extensor, (
+        f"sem extensor, os dois adaptadores atrás do hub seguem acusados: {sem_extensor!r}")
+    so_o_interno = acusados(externo=True)
+    assert "3-1.1.4" in so_o_interno and "3-1.2" not in so_o_interno, (
+        "o mapa chama de boa a entrada na ponta do extensor e a faixa mandou tirar o "
+        f"adaptador dela: {so_o_interno!r}")
+    assert acusados(externo=True, interno=True) == "", (
+        "com todo adaptador na ponta de um extensor, a ordem do hub se cala")
+
+
 def test_r4_cala_com_teclado_direto() -> None:
     direto = ensaio.aparelho(
         "1-1", pai="usb1", busnum=1, devpath="1", pci=ensaio.PCI_DA_PLACA,
