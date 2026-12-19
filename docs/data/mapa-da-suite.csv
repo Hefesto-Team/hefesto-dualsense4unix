@@ -286,7 +286,6 @@
 "tests/unit/test_o_fio_principal_parado_nao_gasta.py","mouse-e-teclado",267,9,"mouse-e-teclado",4,"gatilho-e-luz",2,"imports"
 "tests/unit/test_o_fisico_nasce_escondido_o_instrumento.py","pads-virtuais",182,6,"pads-virtuais",2,"gatilho-e-luz",1,"imports"
 "tests/unit/test_o_fisico_nunca_se_expoe_ao_jogo.py","broker",320,11,"broker",2,"pads-virtuais",2,"mao"
-"tests/unit/test_o_funil_diz_o_campo_e_le_a_citacao.py","portao-texto-da-tela",168,8,"aba09-sistema",2,"janela-e-bandeja",2,"mao"
 "tests/unit/test_o_ganho_da_haptica_no_cabo_se_aplica_e_se_confirma.py","haptica-e-vibracao",367,15,"haptica-e-vibracao",6,"som-saida",3,"imports"
 "tests/unit/test_o_ganho_do_mic_tem_onde_pegar.py","som-microfone",111,9,"perfis",3,"som-microfone",3,"mao"
 "tests/unit/test_o_gatilho_de_um_controle_so_vibra_ele.py","haptica-e-vibracao",119,4,"haptica-e-vibracao",4,"gatilho-e-luz",3,"imports"
@@ -496,5 +495,4 @@
 "tests/unit/test_window_backends.py","jogo-em-cena",448,19,"jogo-em-cena",3,"",0,"imports"
 "tests/unit/test_window_detect_factory.py","jogo-em-cena",578,41,"jogo-em-cena",7,"install-e-sistema",2,"imports"
 "tests/unit/test_wlrctl_backend.py","jogo-em-cena",323,23,"jogo-em-cena",4,"",0,"imports"
-"tests/unit/test_z1_t1_frase_do_desfecho.py","portao-texto-da-tela",114,10,"portao-texto-da-tela",2,"janela-e-bandeja",1,"imports"
 "tests/unit/test_z4_conversor_de_gatilho.py","gatilho-e-luz",64,2,"gatilho-e-luz",3,"perfis",2,"imports"

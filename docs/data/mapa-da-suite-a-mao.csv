@@ -63,7 +63,7 @@
 "tests/unit/test_o_estilo_pedido_vem_da_extensao_que_o_traz.py","extensoes","o estilo da extensão"
 "tests/unit/test_o_fake_em_zero_e_desligado.py","catraca-da-suite","o dublê da suíte"
 "tests/unit/test_o_fisico_nunca_se_expoe_ao_jogo.py","broker","o físico escondido pelo broker"
-"tests/unit/test_o_funil_diz_o_campo_e_le_a_citacao.py","portao-texto-da-tela","o funil do texto da tela"
+"tests/unit/test_portao_texto_da_tela.py","portao-texto-da-tela","o funil do texto da tela"
 "tests/unit/test_o_ganho_do_mic_tem_onde_pegar.py","som-microfone","o ganho do microfone"
 "tests/unit/test_o_hefesto_mantem_o_atalho_no_menu_de_cada_jogo_da_extensao_de_lancador.py","extensoes","o atalho da extensão de lançador"
 "tests/unit/test_o_install_script_nao_e_jogo_vivo.py","jogo-em-cena","o sinal de jogo"

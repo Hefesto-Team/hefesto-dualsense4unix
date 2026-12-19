@@ -1,0 +1,23 @@
+{
+  "mordidas": [
+    {
+      "o_que": "a citação do diário é tirada antes de o funil ler",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "            lido = sem_o_citado(folha) if isinstance(folha, str) else folha",
+      "para": "            lido = folha",
+      "antigos": [
+        "tests/unit/test_o_funil_diz_o_campo_e_le_a_citacao.py"
+      ]
+    },
+    {
+      "o_que": "o motivo com status ok não vira recusa",
+      "arquivo": "src/hefesto_dualsense4unix/app/textos_de_aplicacao.py",
+      "de": "            if corpo.get(\"status\") == \"ok\":\n                return f\"{assunto} — {motivo}\"",
+      "para": "            if False:\n                return f\"{assunto} — {motivo}\"",
+      "antigos": [
+        "tests/unit/test_z1_t1_frase_do_desfecho.py"
+      ]
+    }
+  ],
+  "nao_mordem": []
+}

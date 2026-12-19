@@ -5,7 +5,7 @@ import pathlib
 import subprocess
 import sys
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
@@ -20,15 +20,24 @@ exigir_gi_real("importa `interface.hefesto_vivo`, que carrega o GTK e o WebKit")
 
 import hefesto_vivo as hv
 
+from hefesto_dualsense4unix.app.textos_de_aplicacao import (
+    GUARDADO,
+    NADA_ACONTECEU,
+    frase_do_desfecho,
+)
 from hefesto_dualsense4unix.interface import frases_banidas as fb
 from hefesto_dualsense4unix.interface.pacotes import Contexto
 from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
 from tests.unit import servico_de_mentira
 
 PAGINA = "09-sistema.html"
+
+
 CAMPO = a09.REGISTRO
 
+
 FIXTURE = RAIZ / "tests/fixtures/state_full_quatro_controles.json"
+
 
 STATUS = ("● hefesto-dualsense4unix.service - Hefesto\n"
           "     Loaded: loaded\n"
@@ -86,10 +95,10 @@ def test_o_diario_citado_nao_denuncia(servico: dict[str, Any], modo: str,
                                       capsys: pytest.CaptureFixture[str]) -> None:
     servico["modo"] = modo
     painel = _painel()
-    assert "Registro do serviço" in painel and "uniq=aa:bb:cc" in painel, painel
+    assert "Registro do serviço" in painel and "uniq=aa:bb:cc" in painel
     hv._json({"mesa": {CAMPO: painel}}, pagina=PAGINA)
     erro = capsys.readouterr().err
-    assert "[texto banido]" not in erro, erro
+    assert "[texto banido]" not in erro
     assert [c[0] for c in servico["comandos"]] == ["journalctl"]
 
 
@@ -99,8 +108,8 @@ def test_a_frase_do_produto_no_mesmo_campo_continua_lida(
     painel = "O gesto mexeu no uinput do controle.\n\nRegistro do serviço\n" + diario
     hv._json({"mesa": {CAMPO: painel}}, pagina=PAGINA)
     erro = capsys.readouterr().err
-    assert f"[texto banido] 'uinput' em {PAGINA} · {CAMPO}" in erro, erro
-    assert "'MAC'" not in erro and "'uniq'" not in erro, erro
+    assert f"[texto banido] 'uinput' em {PAGINA} · {CAMPO}" in erro
+    assert "'MAC'" not in erro and "'uniq'" not in erro
 
 
 def test_a_denuncia_diz_a_pagina_e_o_campo(
@@ -108,15 +117,15 @@ def test_a_denuncia_diz_a_pagina_e_o_campo(
     hv._json({"colunas": {"p1": {"aviso-texto": ["o hidraw caiu"]}}},
              pagina="02-controles.html")
     erro = capsys.readouterr().err
-    assert "[texto banido] 'hidraw' em 02-controles.html · aviso-texto" in erro, erro
+    assert "[texto banido] 'hidraw' em 02-controles.html · aviso-texto" in erro
 
 
 def test_dois_trechos_no_mesmo_valor_saem_os_dois(
         limpo: None, capsys: pytest.CaptureFixture[str]) -> None:
     hv._json({"mesa": {"aviso": "o MAC e o uniq do controle"}}, pagina=PAGINA)
     erro = capsys.readouterr().err
-    assert f"'MAC' em {PAGINA} · aviso" in erro, erro
-    assert f"'uniq' em {PAGINA} · aviso" in erro, erro
+    assert f"'MAC' em {PAGINA} · aviso" in erro
+    assert f"'uniq' em {PAGINA} · aviso" in erro
 
 
 def test_dois_donos_da_mesma_palavra_saem_os_dois(
@@ -125,9 +134,9 @@ def test_dois_donos_da_mesma_palavra_saem_os_dois(
     hv._json({"mesa": {"b": "outro MAC"}}, pagina=PAGINA)
     hv._json({"mesa": {"b": "outro MAC, de novo"}}, pagina=PAGINA)
     erro = capsys.readouterr().err
-    assert f"'MAC' em {PAGINA} · a" in erro, erro
-    assert f"'MAC' em {PAGINA} · b" in erro, erro
-    assert erro.count("[texto banido]") == 2, erro
+    assert f"'MAC' em {PAGINA} · a" in erro
+    assert f"'MAC' em {PAGINA} · b" in erro
+    assert erro.count("[texto banido]") == 2
 
 
 def test_a_citacao_nao_muda_um_byte(servico: dict[str, Any],
@@ -150,7 +159,7 @@ def test_a_citacao_nao_muda_um_byte(servico: dict[str, Any],
     sem_marca = _painel()
     assert marcado == sem_marca
     a09.copiar_registro(ctx, {}, None)
-    assert len(copiado) == 2 and copiado[0] == copiado[1], copiado
+    assert len(copiado) == 2 and copiado[0] == copiado[1]
 
 
 @pytest.mark.o_diario_de_verdade
@@ -159,10 +168,115 @@ def test_as_frases_do_produto_no_diario_nao_sao_citacao(
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(
         stdout="", stderr="", returncode=0))
     vazio = a09._diario()
-    assert vazio.endswith("está vazio."), vazio
+    assert vazio.endswith("está vazio.")
     assert vazio not in fb.citados()
 
 
 def test_o_funil_sem_pagina_continua_devolvendo_o_mesmo_json(limpo: None) -> None:
     carga = {"mesa": {"a": "é", "b": [1, None, "x"]}, "fita": ""}
     assert hv._json(carga) == json.dumps(carga, ensure_ascii=False, default=str)
+
+
+class _HostNaMesa:
+    _edit_target_uniq = None
+    _coop_ligado = False
+    _modo_nativo_ligado = False
+
+
+class _HostAlvoFora:
+    _edit_target_uniq = "aa:bb:cc:00:00:01"
+    _edit_target_label = "Controle 2 (BT)"
+    _target_uniq_by_index: ClassVar[dict[int, str]] = {0: "aa:bb:cc:00:00:02"}
+    _coop_ligado = False
+    _modo_nativo_ligado = False
+
+
+CORPO_MESA_VAZIA = {"status": "ok", "aplicado_em": [], "guardado_em": []}
+
+
+def test_z1_t1_corpo_vazio_diz_que_nada_aconteceu_mesmo_com_host_dizendo_mesa_cheia() -> None:
+    msg = frase_do_desfecho("Gatilho esquerdo (L2): Rigid", CORPO_MESA_VAZIA, _HostNaMesa())
+    assert NADA_ACONTECEU in msg
+    assert "aplicado" not in msg
+
+
+def test_z1_t1_mordida_sem_o_passo_2_a_mesa_vazia_minta_de_novo() -> None:
+    def frase_sem_a_cura(assunto: str, corpo: object, host: object) -> str:
+        if getattr(host, "_modo_nativo_ligado", False):
+            return f"{assunto} guardado"
+        if getattr(host, "_edit_target_uniq", None):
+            return f"{assunto} guardado"
+        return f"{assunto} aplicado"
+
+    msg = frase_sem_a_cura("Gatilho esquerdo (L2): Rigid", CORPO_MESA_VAZIA, _HostNaMesa())
+    assert msg.endswith("aplicado")
+
+
+def test_z1_t1_recusado_no_corpo_usa_o_motivo_do_daemon() -> None:
+    corpo = {"status": "recusado", "motivo": "Fim <= Início"}
+    msg = frase_do_desfecho("Gatilho esquerdo (L2): Rigid", corpo, _HostNaMesa())
+    assert "Fim <= Início" in msg
+
+
+def test_z1_t1_status_ok_com_motivo_nao_e_recusa() -> None:
+    corpo = {"status": "ok", "motivo": "o jogo pode seguir vibrando pelo hidraw"}
+    msg = frase_do_desfecho("Vibração", corpo, _HostNaMesa())
+    assert "o jogo pode seguir vibrando pelo hidraw" in msg
+    assert "recusado" not in msg
+
+
+def test_z1_t1_aplicado_em_um_so_destino_fica_byte_a_byte_igual_ao_de_hoje() -> None:
+    corpo = {"status": "ok", "aplicado_em": ["aa:bb:cc:00:00:01"], "guardado_em": []}
+    msg = frase_do_desfecho("Gatilho esquerdo (L2): Rigid", corpo, _HostNaMesa())
+    assert msg == "Gatilho esquerdo (L2): Rigid aplicado"
+
+
+def test_z1_t1_aplicado_em_varios_destinos_nomeia_quantos() -> None:
+    corpo = {
+        "status": "ok",
+        "aplicado_em": ["aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"],
+        "guardado_em": [],
+    }
+    msg = frase_do_desfecho("Cor (50%)", corpo, _HostNaMesa())
+    assert "2 controles" in msg
+
+
+def test_z1_t1_guardado_em_usa_as_razoes_do_host_como_porque() -> None:
+    corpo = {"status": "ok", "aplicado_em": [], "guardado_em": ["aa:bb:cc:00:00:01"]}
+    msg = frase_do_desfecho("Gatilho esquerdo (L2): Rigid", corpo, _HostAlvoFora())
+    assert GUARDADO in msg
+    assert "Controle 2" in msg
+
+
+def test_z1_t1_coop_so_entra_quando_coop_aplica_e_verdade() -> None:
+    class _HostCoopLigado:
+        _edit_target_uniq = None
+        _coop_ligado = True
+        _modo_nativo_ligado = True
+
+    corpo = {"status": "ok", "aplicado_em": [], "guardado_em": ["aa:bb:cc:00:00:01"]}
+    msg = frase_do_desfecho("Gatilho esquerdo (L2): Rigid", corpo, _HostCoopLigado())
+    assert "co-op" not in msg
+    assert "Modo Nativo" in msg or "nativo" in msg.lower()
+
+
+def test_z1_t1_coop_entra_quando_coop_aplica_e_o_chamador_pede() -> None:
+    class _HostCoopLigado:
+        _edit_target_uniq = None
+        _coop_ligado = True
+        _modo_nativo_ligado = False
+
+    corpo = {"status": "ok", "aplicado_em": [], "guardado_em": ["aa:bb:cc:00:00:01"]}
+    msg = frase_do_desfecho(
+        "5 LEDs de jogador", corpo, _HostCoopLigado(), coop_aplica=True
+    )
+    assert "co-op" in msg
+
+
+def test_z1_t1_corpo_ausente_cai_na_heuristica_de_hoje() -> None:
+    msg = frase_do_desfecho("Gatilho esquerdo (L2): Rigid", None, _HostAlvoFora())
+    assert GUARDADO in msg
+    assert "Controle 2" in msg
+
+    msg2 = frase_do_desfecho("Gatilho esquerdo (L2): Rigid", None, _HostNaMesa())
+    assert msg2 == "Gatilho esquerdo (L2): Rigid aplicado"
