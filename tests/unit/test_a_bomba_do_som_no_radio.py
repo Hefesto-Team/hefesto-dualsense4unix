@@ -428,3 +428,77 @@ class TestACaixaDoCaboTocaInteiraENaHora:
             os.close(leitura)
             os.close(escrita)
         assert af.som_esperando_no_cano(escrita) == 0
+
+
+def _blocos_numerados(quantos: int) -> list[bytes]:
+    return [struct.pack("<2h", n + 1, -(n + 1)) * (_BLOCO_DA_CAIXA // 4) for n in range(quantos)]
+
+
+def _o_que_o_laco_escreve(blocos: list[bytes], espera: Any) -> bytes:
+    leitura, escrita = os.pipe()
+    fcntl.fcntl(escrita, fcntl.F_SETPIPE_SZ, 1 << 20)
+    fila = iter(blocos)
+    caixa = af.CaixaQueSeparaNoCabo(uniq="aa:bb:cc:00:00:01", no="no", sink="placa", espera=espera)
+    try:
+        caixa._laco(lambda _q: next(fila, b""), escrita, _SeparadorQuePassa(), threading.Event())
+        os.close(escrita)
+        escrita = -1
+        saiu = b""
+        while pedaco := os.read(leitura, 1 << 20):
+            saiu += pedaco
+        return saiu
+    finally:
+        os.close(leitura)
+        if escrita >= 0:
+            os.close(escrita)
+
+
+class TestOCaboEsperaORadioParaTocarEmPasso:
+    @pytest.fixture(autouse=True)
+    def _sem_marca_de_outro_teste(self) -> Any:
+        af.marcar_o_radio_junto(False)
+        yield
+        af.marcar_o_radio_junto(False)
+
+    def test_sem_controle_no_radio_o_cabo_nao_espera(self) -> None:
+        assert af.espera_do_cabo_em_bytes() == 0
+        blocos = _blocos_numerados(30)
+        assert _o_que_o_laco_escreve(blocos, af.espera_do_cabo_em_bytes) == b"".join(blocos)
+
+    def test_com_controle_no_radio_o_cabo_toca_atrasado_o_tanto_do_radio(self) -> None:
+        af.marcar_o_radio_junto(True)
+        atraso = af.ATRASO_DO_CABO_COM_RADIO_MS // 10
+        assert af.espera_do_cabo_em_bytes() == atraso * _BLOCO_DA_CAIXA
+        assert 100 <= af.ATRASO_DO_CABO_COM_RADIO_MS <= 180, "medido: o rádio chega 134 a 148 ms depois"
+        blocos = _blocos_numerados(40)
+        saiu = _o_que_o_laco_escreve(blocos, af.espera_do_cabo_em_bytes)
+        assert saiu == b"".join(blocos[: 40 - atraso]), "o som sai inteiro, na ordem, só mais tarde"
+
+    def test_o_radio_que_chega_e_sai_no_meio_do_som_muda_a_espera(self) -> None:
+        espera = af.EsperaDoCabo()
+        blocos = _blocos_numerados(60)
+        alvo = 14 * _BLOCO_DA_CAIXA
+        saiu = [espera.passar(b, 0) for b in blocos[:5]]
+        assert saiu == blocos[:5]
+        saiu = [espera.passar(b, alvo) for b in blocos[5:30]]
+        assert saiu[:14] == [b""] * 14, "enquanto a espera enche, o cabo cala"
+        assert saiu[14:] == blocos[5:16], "depois toca o mesmo som, 140 ms atrás"
+        saiu = [espera.passar(b, 0) for b in blocos[30:35]]
+        assert saiu == blocos[30:35], "sem rádio, o cabo volta à hora, sem tocar o guardado de uma vez"
+
+    def test_o_servico_marca_o_radio_pelo_que_esta_ligado(self) -> None:
+        from types import SimpleNamespace
+
+        from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
+
+        som = AltoFalanteSubsystem.__new__(AltoFalanteSubsystem)
+        cabo = SimpleNamespace(uniq="aa:bb:cc:00:00:01", transporte="usb")
+        radio = SimpleNamespace(uniq="aa:bb:cc:00:00:02", transporte="bt")
+        som._marcar_os_do_radio([cabo, radio])
+        assert af.espera_do_cabo_em_bytes() > 0
+        som._marcar_os_do_radio([cabo])
+        assert af.espera_do_cabo_em_bytes() == 0
+        som._marcar_os_do_radio([radio])
+        assert af.espera_do_cabo_em_bytes() > 0
+        som._marcar_os_do_radio([])
+        assert af.espera_do_cabo_em_bytes() == 0
