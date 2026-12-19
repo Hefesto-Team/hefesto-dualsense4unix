@@ -1534,7 +1534,19 @@ def test_o_install_ve_o_emulador_que_segura_o_pad(tmp_path: Path) -> None:
     assert feito.returncode == 0
 
 
-@pytest.mark.parametrize(("leitor", "sai"), [(_EMULADOR, False), (_DE_FUNDO, True)])
+_DA_SESSAO = "0::/user.slice/user-1000.slice/session-c2.scope\n"
+
+
+@pytest.mark.parametrize(
+    ("leitor", "sai"),
+    [
+        (_EMULADOR, False),
+        (_DE_FUNDO, True),
+        (("aw-watcher-afk", "/opt/activitywatch/aw-watcher-afk/aw-watcher-afk", _DA_SESSAO), True),
+        (("python3", "/usr/bin/python3 /usr/bin/aw-watcher-input", _DA_SESSAO), True),
+    ],
+    ids=["emulador", "de-fundo", "aw-watcher", "aw-watcher-em-python"],
+)
 def test_o_leitor_de_fundo_no_pad_nao_prende_a_troca_adiada(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, leitor: tuple[str, str, str], sai: bool
 ) -> None:

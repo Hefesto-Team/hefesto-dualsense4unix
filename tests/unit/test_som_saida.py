@@ -922,6 +922,103 @@ class TestOSomDoPcInteiroNoCaboPassaPelaCaixa:
 P1_S3 = "aa:bb:cc:00:00:01"
 
 
+def _instalar_pipewire_falso(pasta: Any, *, aceita_raw: bool) -> Any:
+    ajuda = "  -a, --raw  RAW mode\n" if aceita_raw else "  --rate  taxa\n"
+    exige = "1" if aceita_raw else "0"
+    corpo = (
+        "#!/bin/sh\n"
+        'for arg in "$@"; do\n'
+        f'  [ "$arg" = "--help" ] && {{ printf "%s" "{ajuda}"; exit 0; }}\n'
+        "done\n"
+        "tem_raw=0\n"
+        "gravar=0\n"
+        'case "$0" in *pw-record) gravar=1 ;; esac\n'
+        'for arg in "$@"; do\n'
+        '  [ "$arg" = "--record" ] && gravar=1\n'
+        '  [ "$arg" = "--"raw ] && tem_raw=1\n'
+        "done\n"
+        f'if [ "{exige}" = "0" ] && [ "$tem_raw" = "1" ]; then\n'
+        '  echo "unrecognized option --raw" >&2; exit 1\n'
+        "fi\n"
+        f'if [ "{exige}" = "1" ] && [ "$tem_raw" = "0" ]; then\n'
+        '  echo "faltou --raw" >&2; exit 1\n'
+        "fi\n"
+        'if [ "$gravar" = "1" ]; then printf "\\0\\0\\0\\0\\0\\0\\0\\0"; else cat >/dev/null; fi\n'
+    )
+    for nome in ("pw-record", "pw-cat"):
+        alvo = pasta / nome
+        alvo.write_text(corpo, encoding="utf-8")
+        alvo.chmod(0o755)
+
+    def _achar(nome: str) -> str | None:
+        candidato = pasta / nome
+        return str(candidato) if candidato.is_file() else None
+
+    def _executar(argv: list[str], entrada: bytes = b"") -> subprocess.CompletedProcess[bytes]:
+        real = [str(pasta / argv[0]), *argv[1:]]
+        return subprocess.run(real, input=entrada, capture_output=True, timeout=5, check=False)
+
+    return _achar, _executar
+
+
+class TestOPipeWireSemOpcaoRawNaoMorreNaPartida:
+    @pytest.mark.parametrize("aceita_raw", [False, True], ids=["pipewire-1.0", "pipewire-1.2+"])
+    def test_gravadores_e_tocadores_funcionam_com_e_sem_raw(
+        self, tmp_path: Any, monkeypatch: pytest.MonkeyPatch, aceita_raw: bool
+    ) -> None:
+        from hefesto_dualsense4unix.integrations import (
+            endpoint_de_haptica as eh,
+            transiente_do_jogo as tj,
+        )
+
+        achar, executar = _instalar_pipewire_falso(tmp_path, aceita_raw=aceita_raw)
+        monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda *_a, **_k: True)
+        monkeypatch.setattr(af, "serial_do_no", lambda _no: 77)
+        monkeypatch.setattr(eh, "o_servidor_e_o_pipewire", lambda *_a, **_k: True)
+        monkeypatch.setattr(eh, "serial_do_no", lambda _no: 77)
+        fluxo = tj.FluxoDoJogo(indice=3, serial=77, nome="Jogo", pid=1234)
+        comandos = [
+            (af.argv_do_gravador("hefesto_som_0000ab", achar=achar), True),
+            (
+                af.argv_do_tocador_da_caixa(
+                    "placa", "hefesto-caixa", achar=achar, serial_de=lambda _s: 77
+                ),
+                False,
+            ),
+            (tj.argv_do_ouvido(fluxo, pipewire=True, achar=achar), True),
+            (tj.argv_do_estalo("placa", "hefesto-estalo", serial=77, achar=achar), False),
+            (eh.argv_do_tocador("placa", "hefesto-haptica", achar=achar), False),
+        ]
+        for argv, grava in comandos:
+            assert argv and argv[0] in ("pw-record", "pw-cat"), argv
+            assert ("--raw" in argv) is aceita_raw
+            feito = executar(argv, b"" if grava else b"\x00" * 64)
+            assert feito.returncode == 0, feito.stderr.decode("utf-8", "replace")
+            if grava:
+                assert len(feito.stdout) == 8
+
+    def test_o_binario_responde_uma_vez_por_versao(
+        self, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from hefesto_dualsense4unix.integrations import porta_do_som
+
+        achar, _executar = _instalar_pipewire_falso(tmp_path, aceita_raw=False)
+        perguntas: list[list[str]] = []
+        rodar = porta_do_som.subprocess.run
+
+        def _contar(argv: list[str], *a: Any, **k: Any) -> Any:
+            perguntas.append(list(argv))
+            return rodar(argv, *a, **k)
+
+        monkeypatch.setattr(porta_do_som.subprocess, "run", _contar)
+        assert [porta_do_som.aceita_raw_no_pipewire("pw-cat", achar) for _ in range(3)] == [False] * 3
+        assert len(perguntas) == 1 and perguntas[0][1:] == ["--help"]
+        _achar, _ = _instalar_pipewire_falso(tmp_path, aceita_raw=True)
+        os.utime(tmp_path / "pw-cat", ns=(1, 1))
+        assert porta_do_som.aceita_raw_no_pipewire("pw-cat", achar) is True
+        assert len(perguntas) == 2, "o PipeWire atualizado se pergunta de novo"
+
+
 P2_S3 = "aa:bb:cc:00:00:02"
 
 
