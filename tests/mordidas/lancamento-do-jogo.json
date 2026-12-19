@@ -179,11 +179,20 @@
    "antigos": [
     "tests/unit/test_o_que_chega_ao_jogo.py"
    ]
+  },
+  {
+   "o_que": "o SteamAppId zero não vence a chave do jogo de fora",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/leitor_do_estado.py",
+   "de": "    if appid.isdigit() and appid != \"0\":\n        return f\"steam_app_{appid}\"\n",
+   "para": "    if appid.isdigit():\n        return f\"steam_app_{appid}\"\n",
+   "antigos": [
+    "tests/unit/test_o_jogo_de_fora_tem_o_ambiente_pela_chave.py"
+   ]
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 261000,
-  "porque": "os 20 antigos somam 252 948 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste"
+  "valor": 277000,
+  "porque": "os 21 antigos somam 267 805 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste"
  }
 }

@@ -8,9 +8,18 @@ from pathlib import Path
 import pytest
 
 from hefesto_dualsense4unix.integrations import cura_por_estrada as cpe
-from tests.unit.test_lancamento_do_jogo import (
-    _PONTE,
-)
+
+_PONTE = {
+    "SDL_GAMECONTROLLER_IGNORE_DEVICES": "0x054c/0x0ce6",
+    "SDL_JOYSTICK_HIDAPI": "0",
+    "SDL_GAMECONTROLLER_USE_BUTTON_LABELS": "0",
+    "PROTON_DISABLE_HIDRAW": "0x054C/0x0CE6",
+    "__GL_SHADER_DISK_CACHE": "1",
+    "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP": "1",
+    "SDL_ACCELEROMETER_AS_JOYSTICK": "0",
+    "PROTON_KEEP_SONY_AUDIO_ENDPOINT_VISIBLE": "1",
+    "PROTON_ENABLE_MHWILDS_USB_AUDIO": "1",
+}
 
 
 @pytest.fixture(autouse=True)
