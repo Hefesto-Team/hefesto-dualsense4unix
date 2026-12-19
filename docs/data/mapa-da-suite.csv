@@ -37,7 +37,7 @@
 "tests/unit/test_a_haptica_e_por_aparelho.py","haptica-e-vibracao",987,31,"haptica-e-vibracao",5,"som-saida",5,"mao"
 "tests/unit/test_a_instalacao_por_pacote_sabe_que_ha_versao_nova.py","install-e-sistema",190,7,"install-e-sistema",2,"janela-e-bandeja",2,"mao"
 "tests/unit/test_a_janela_da_extensao_age_e_gere_os_aparelhos.py","extensoes",537,18,"extensoes",7,"janela-e-bandeja",6,"imports"
-"tests/unit/test_a_janela_da_extensao_ganha_a_pagina_que_a_extensao_desenha.py","a-decidir",487,18,"extensoes",7,"janela-e-bandeja",7,"empate"
+"tests/unit/test_a_janela_da_extensao_ganha_a_pagina_que_a_extensao_desenha.py","extensoes",487,18,"extensoes",7,"janela-e-bandeja",7,"mao"
 "tests/unit/test_a_janela_da_extensao_mostra_o_que_o_modo_imersao_pede.py","extensoes",261,12,"extensoes",7,"janela-e-bandeja",6,"imports"
 "tests/unit/test_a_janela_das_extensoes_desenha_a_curva_dos_cliques.py","extensoes",227,6,"extensoes",6,"janela-e-bandeja",6,"mao"
 "tests/unit/test_a_janela_das_extensoes_desenha_os_botoes_que_viram_acao.py","extensoes",359,11,"extensoes",6,"janela-e-bandeja",6,"mao"

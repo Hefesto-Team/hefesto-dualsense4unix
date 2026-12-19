@@ -60,6 +60,7 @@
 "tests/unit/test_o_css_de_quem_usa_alcanca_a_barra_da_janela.py","extensoes","o tema das extensões"
 "tests/unit/test_o_diario_mede_o_buraco_da_entrada.py","entrada-do-controle","o diário da entrada"
 "tests/unit/test_o_emulador_ja_vem_configurado.py","extensoes","o configurador do emulador é uma extensão de lançador"
+"tests/unit/test_a_janela_da_extensao_ganha_a_pagina_que_a_extensao_desenha.py","extensoes","a página que a extensão desenha"
 "tests/unit/test_o_estilo_pedido_vem_da_extensao_que_o_traz.py","extensoes","o estilo da extensão"
 "tests/unit/test_o_fake_em_zero_e_desligado.py","catraca-da-suite","o dublê da suíte"
 "tests/unit/test_o_fisico_nunca_se_expoe_ao_jogo.py","broker","o físico escondido pelo broker"
