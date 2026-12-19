@@ -99,15 +99,25 @@ class Ensaio:
 
         return GESTOS[(PAGINA, nome)](self.ctx(), clique, self.ponte)
 
-    def esperar_a_central(self, teto: float = 15.0) -> None:
+    def esperar_a_central(self, teto: float = 15.0, de: str | None = None) -> None:
         fim = time.monotonic() + teto
         while time.monotonic() < fim:
             movimentos = self.central.movimentos()
-            if movimentos and not any(m.em_curso for m in movimentos) and not self._fios_vivos():
+            chegou = de is None or any(m.aparelho == de for m in movimentos)
+            if (movimentos and chegou and not any(m.em_curso for m in movimentos)
+                    and not self._fios_vivos()):
                 return
             time.sleep(0.01)
         raise AssertionError(f"a central não terminou: {self.central.movimentos()} "
                              f"(fios vivos: {self._fios_vivos()})")
+
+    def esperar_o_movimento_de(self, aparelho: str, teto: float = 15.0) -> None:
+        fim = time.monotonic() + teto
+        while time.monotonic() < fim:
+            if any(m.aparelho == aparelho for m in self.central.movimentos()):
+                return
+            time.sleep(0.01)
+        raise AssertionError(f"o movimento de {aparelho} não nasceu: {self.central.movimentos()}")
 
     def _fios_vivos(self) -> list[str]:
         from hefesto_dualsense4unix.integrations import central_do_radio as cr

@@ -3786,7 +3786,7 @@ def test_o_conectar_anonimo_depois_nao_apaga_a_linha_dele(
         assert len(nao_conectou(casa.cena())) == 1
         resposta = casa.ponte.resultado("radio.mover", destino=id_da_tela(VARANDA))
         assert isinstance(resposta, dict) and resposta.get("status") == "ok", resposta
-        casa.esperar_a_central()
+        casa.esperar_a_central(de=cr.CONECTANDO)
         (anonimo,) = [m for m in casa.central.movimentos() if m.aparelho == cr.CONECTANDO]
         assert (anonimo.estado, anonimo.destino) == (cr.NAO_CHEGOU, VARANDA), anonimo
 
@@ -4136,11 +4136,12 @@ def test_a_chave_morta_da_origem_sai_so_quando_o_pair_deu(
     casa = Casa(a08_a10, monkeypatch, mundo)
     try:
         casa.cena()
+        rm.o_usuario_pareia(casa.relogio, mundo, casa.central, VERDE)
         casa.gesto("escolher-adaptador", alvo=id_da_tela(VARANDA))
         casa.cena()
-        rm.o_usuario_pareia(casa.relogio, mundo, casa.central, VERDE)
+        casa.esperar_o_movimento_de(VERDE)
         casa.gesto("radio-procurar")
-        casa.esperar_a_central()
+        casa.esperar_a_central(de=VERDE)
         (feito,) = [m for m in casa.central.movimentos() if m.aparelho == VERDE]
         assert feito.estado == cr.NAO_CHEGOU, feito
         if pair == "deu":
