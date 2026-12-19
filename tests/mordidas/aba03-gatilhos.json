@@ -1,0 +1,113 @@
+{
+  "mordidas": [
+    {
+      "o_que": "a dica do efeito é a do acionamento escolhido",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a03_gatilhos.py",
+      "de": "        return f\"{_rotulo_do_modo(modo_)}. {descricao_do_modo(modo_)}\"",
+      "para": "        return \"O que o gatilho faz no jogo\"",
+      "antigos": [
+        "tests/unit/test_a_aba_03_gatilhos_fecha_as_linhas.py"
+      ]
+    },
+    {
+      "o_que": "o sucesso pleno não manda recado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a03_gatilhos.py",
+      "de": "    recibo = \"\"\n    if nao_guardou:\n        recibo = _recibo(lado, modo_, corpo, ctx, uniq)",
+      "para": "    recibo = \"\"\n    if True:\n        recibo = _recibo(lado, modo_, corpo, ctx, uniq)",
+      "antigos": [
+        "tests/unit/test_a_aba_03_gatilhos_fecha_as_linhas.py"
+      ]
+    },
+    {
+      "o_que": "a falha de disco junta a segunda metade ao recibo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a03_gatilhos.py",
+      "de": "        recibo = _E_TAMBEM.join((recibo, nao_guardou))",
+      "para": "        recibo = recibo",
+      "antigos": [
+        "tests/unit/test_a_aba_03_gatilhos_fecha_as_linhas.py"
+      ]
+    },
+    {
+      "o_que": "o perfil que não abre vira notícia",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a03_gatilhos.py",
+      "de": "    except Exception:\n        return (f\"o efeito foi para o aparelho, mas não entrou no perfil \"",
+      "para": "    except Exception:\n        return \"\"\n        return (f\"o efeito foi para o aparelho, mas não entrou no perfil \"",
+      "antigos": [
+        "tests/unit/test_a_aba_03_gatilhos_fecha_as_linhas.py"
+      ]
+    },
+    {
+      "o_que": "o recibo não afirma destino que o serviço não disse",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a03_gatilhos.py",
+      "de": "    if not _fala_de_destino(corpo):\n        return f\"{assunto} aplicado\"",
+      "para": "    if False:\n        return f\"{assunto} aplicado\"",
+      "antigos": [
+        "tests/unit/test_a_aba_03_gatilhos_fecha_as_linhas.py"
+      ]
+    },
+    {
+      "o_que": "com estilo as imersões dele vêm na frente",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/efeitos_de_imersao.py",
+      "de": "    return tuple(sorted(da_familia, key=lambda i: estilo not in i.na_frente))",
+      "para": "    return da_familia",
+      "antigos": [
+        "tests/unit/test_a_aba_gatilhos_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "o efeito criado entra na lista em Seus efeitos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a03_gatilhos.py",
+      "de": "    partes.append(_grupo_dos_seus(_seus_efeitos_do_gatilho(disco)))\n",
+      "para": "",
+      "antigos": [
+        "tests/unit/test_a_aba_gatilhos_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "criar sem nome recusa dizendo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a03_gatilhos.py",
+      "de": "        raise RuntimeError(\"Dê um nome ao efeito.\")",
+      "para": "        apelido = \"sem nome\"",
+      "antigos": [
+        "tests/unit/test_a_aba_gatilhos_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "a imersão que não existe é recusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a03_gatilhos.py",
+      "de": "            raise ValueError(f\"imersão: {chave!r} não é uma imersão do produto.\")",
+      "para": "            return None",
+      "antigos": [
+        "tests/unit/test_a_aba_gatilhos_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "sentir toca nos dois gatilhos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a03_gatilhos.py",
+      "de": "        for disco in LADOS.values():\n            _tocar(p, disco, partir, params, uniq)",
+      "para": "        for disco in (\"left\",):\n            _tocar(p, disco, partir, params, uniq)",
+      "antigos": [
+        "tests/unit/test_a_aba_gatilhos_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "sentir devolve o que vale depois do toque",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a03_gatilhos.py",
+      "de": "            volta = _o_que_o_controle_recebe(agora, uniq, disco)",
+      "para": "            volta = {}",
+      "antigos": [
+        "tests/unit/test_a_aba_gatilhos_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "números que ninguém conhece ficam em branco",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a03_gatilhos.py",
+      "de": "    if cru is not None and not cru[1]:\n        return SEM_IMERSAO\n    return \"\"",
+      "para": "    if cru is not None and not cru[1]:\n        return SEM_IMERSAO\n    return SEM_IMERSAO",
+      "antigos": [
+        "tests/unit/test_a_aba_gatilhos_do_todo.py"
+      ]
+    }
+  ],
+  "nao_mordem": []
+}
