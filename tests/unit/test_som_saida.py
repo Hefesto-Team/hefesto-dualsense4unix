@@ -663,12 +663,30 @@ class _SeparadorQuePassa:
         return pcm
 
 
+@pytest.fixture
+def _o_kernel_recusa_o_cano_maior(monkeypatch: pytest.MonkeyPatch) -> None:
+    fcntl_de_verdade = fcntl.fcntl
+
+    def _recusa(fd: Any, pedido: int, *resto: Any) -> Any:
+        if pedido == getattr(fcntl, "F_SETPIPE_SZ", 1031):
+            raise PermissionError(errno.EPERM, "os canos do usuário passaram da cota")
+        return fcntl_de_verdade(fd, pedido, *resto)
+
+    monkeypatch.setattr(fcntl, "fcntl", _recusa)
+
+
+def _saida_do_laco() -> int:
+    return os.memfd_create("saida-da-caixa")
+
+
+def _escrito(saida: int) -> int:
+    return os.fstat(saida).st_size
+
+
 def _fora_do_laco(
     monkeypatch: pytest.MonkeyPatch, bloco: bytes, sobra_ms: int, rajada: int, quantos: int = 200
 ) -> int:
-    ler_o_cano = af.som_esperando_no_cano
-    leitura, escrita = os.pipe()
-    fcntl.fcntl(escrita, fcntl.F_SETPIPE_SZ, 1 << 20)
+    escrita = _saida_do_laco()
     lidos = {"n": 0}
 
     def _fonte(_quantos: int) -> bytes:
@@ -677,7 +695,7 @@ def _fora_do_laco(
 
     def _esperando(_fd: int) -> int:
         antes = lidos["n"] - 1
-        fora = antes * _BLOCO_DA_CAIXA - ler_o_cano(leitura)
+        fora = antes * _BLOCO_DA_CAIXA - _escrito(escrita)
         firme = max(0, sobra_ms * _BLOCO_DA_CAIXA // 10 - fora)
         return firme + _BLOCO_DA_CAIXA * (antes % rajada)
 
@@ -685,12 +703,12 @@ def _fora_do_laco(
     caixa = af.CaixaQueSeparaNoCabo(uniq="aa:bb:cc:00:00:01", no="no", sink="placa")
     try:
         caixa._laco(_fonte, escrita, _SeparadorQuePassa(), threading.Event())
-        return (quantos * _BLOCO_DA_CAIXA - ler_o_cano(leitura)) * 10 // _BLOCO_DA_CAIXA
+        return (quantos * _BLOCO_DA_CAIXA - _escrito(escrita)) * 10 // _BLOCO_DA_CAIXA
     finally:
-        os.close(leitura)
         os.close(escrita)
 
 
+@pytest.mark.usefixtures("_o_kernel_recusa_o_cano_maior")
 class TestACaixaDoCaboTocaInteiraENaHora:
     def test_o_tocador_da_caixa_e_o_que_guarda_folga_no_servidor(
         self, monkeypatch: pytest.MonkeyPatch
@@ -757,24 +775,17 @@ def _blocos_numerados(quantos: int) -> list[bytes]:
 
 
 def _o_que_o_laco_escreve(blocos: list[bytes], espera: Any) -> bytes:
-    leitura, escrita = os.pipe()
-    fcntl.fcntl(escrita, fcntl.F_SETPIPE_SZ, 1 << 20)
+    escrita = _saida_do_laco()
     fila = iter(blocos)
     caixa = af.CaixaQueSeparaNoCabo(uniq="aa:bb:cc:00:00:01", no="no", sink="placa", espera=espera)
     try:
         caixa._laco(lambda _q: next(fila, b""), escrita, _SeparadorQuePassa(), threading.Event())
-        os.close(escrita)
-        escrita = -1
-        saiu = b""
-        while pedaco := os.read(leitura, 1 << 20):
-            saiu += pedaco
-        return saiu
+        return os.pread(escrita, _escrito(escrita), 0)
     finally:
-        os.close(leitura)
-        if escrita >= 0:
-            os.close(escrita)
+        os.close(escrita)
 
 
+@pytest.mark.usefixtures("_o_kernel_recusa_o_cano_maior")
 class TestOCaboEsperaORadioParaTocarEmPasso:
     @pytest.fixture(autouse=True)
     def _sem_marca_de_outro_teste(self) -> Any:
