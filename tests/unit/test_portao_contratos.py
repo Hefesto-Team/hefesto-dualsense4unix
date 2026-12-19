@@ -30,16 +30,6 @@ def _ensaio() -> ModuleType:
     return modulo
 
 
-def test_o_pino_sem_sha256_valido_nao_aceita_peca_nenhuma(tmp_path: Path) -> None:
-    pino = tmp_path / "pino.txt"
-    pino.write_text("sha256=nao-e-hex\n", encoding="utf-8")
-    dll = rda.pasta_da_peca(tmp_path) / "x86_64-windows" / "xgameruntime.dll"
-    dll.parent.mkdir(parents=True)
-    dll.write_bytes(b"MZ")
-    assert not rda.peca_do_hefesto_instalada(tmp_path, pino)
-    assert not rda.peca_do_hefesto_instalada(tmp_path, tmp_path / "nao-existe.txt")
-
-
 def _pe_de_mentira(caminho: Path, lfanew: int) -> bytes:
     corpo = bytearray(b"MZ" + b"\0" * 254)
     corpo[60:64] = struct.pack("<I", lfanew)
@@ -52,6 +42,37 @@ def _marcar(dll: Path) -> subprocess.CompletedProcess[str]:
         ["bash", str(_CONSTRUIR), "--marcar", str(dll)],
         capture_output=True, text=True, timeout=20, check=False,
     )
+
+
+_WINE = _ensaio().WINE_PADRAO
+
+_precisa_do_wine = pytest.mark.skipif(
+    shutil.which(_CC) is None or not _WINE.exists(),
+    reason="sem o mingw-w64 no PATH ou sem um GE-Proton na Steam",
+)
+
+
+@pytest.fixture(scope="module")
+def _prefixo_do_ensaio() -> Iterator[Path]:
+    ensaio = _ensaio()
+    raiz = Path(tempfile.mkdtemp(prefix="gdkcontrato-", dir="/tmp"))
+    try:
+        yield ensaio.prefixo_seguro(raiz / "pfx")
+    finally:
+        env = ensaio.ambiente_wine(raiz / "pfx")
+        subprocess.run([str(_WINE.with_name("wineserver")), "-k"], env=env, check=False,
+                       timeout=60, capture_output=True)
+        shutil.rmtree(raiz, ignore_errors=True)
+
+
+def test_o_pino_sem_sha256_valido_nao_aceita_peca_nenhuma(tmp_path: Path) -> None:
+    pino = tmp_path / "pino.txt"
+    pino.write_text("sha256=nao-e-hex\n", encoding="utf-8")
+    dll = rda.pasta_da_peca(tmp_path) / "x86_64-windows" / "xgameruntime.dll"
+    dll.parent.mkdir(parents=True)
+    dll.write_bytes(b"MZ")
+    assert not rda.peca_do_hefesto_instalada(tmp_path, pino)
+    assert not rda.peca_do_hefesto_instalada(tmp_path, tmp_path / "nao-existe.txt")
 
 
 def test_a_marca_builtin_do_wine_vai_no_0x40(tmp_path: Path) -> None:
@@ -115,27 +136,6 @@ def test_o_fonte_de_hoje_compila_no_binario_do_pino(tmp_path: Path) -> None:
     assert feito.returncode == 0, feito.stderr
     dll = (tmp_path / "saida" / "xgameruntime.dll").read_bytes()
     assert dll[0x40:0x51] == b"Wine builtin DLL\0"
-
-
-_WINE = _ensaio().WINE_PADRAO
-
-_precisa_do_wine = pytest.mark.skipif(
-    shutil.which(_CC) is None or not _WINE.exists(),
-    reason="sem o mingw-w64 no PATH ou sem um GE-Proton na Steam",
-)
-
-
-@pytest.fixture(scope="module")
-def _prefixo_do_ensaio() -> Iterator[Path]:
-    ensaio = _ensaio()
-    raiz = Path(tempfile.mkdtemp(prefix="gdkcontrato-", dir="/tmp"))
-    try:
-        yield ensaio.prefixo_seguro(raiz / "pfx")
-    finally:
-        env = ensaio.ambiente_wine(raiz / "pfx")
-        subprocess.run([str(_WINE.with_name("wineserver")), "-k"], env=env, check=False,
-                       timeout=60, capture_output=True)
-        shutil.rmtree(raiz, ignore_errors=True)
 
 
 @_precisa_do_wine

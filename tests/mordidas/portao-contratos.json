@@ -1,0 +1,59 @@
+{
+  "mordidas": [
+    {
+      "o_que": "o pino sem sha256 válido não aceita peça nenhuma",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/receitas_de_ambiente.py",
+      "de": "    if esperado is None:\n        return False\n    dll = pasta_da_peca(home) / \"x86_64-windows\" / \"xgameruntime.dll\"\n    try:",
+      "para": "    if esperado is None:\n        return True\n    dll = pasta_da_peca(home) / \"x86_64-windows\" / \"xgameruntime.dll\"\n    try:",
+      "antigos": [
+        "tests/unit/test_a_peca_gdk_cumpre_o_contrato_do_xasync.py"
+      ]
+    },
+    {
+      "o_que": "a marca recusa o PE cujo cabeçalho ela cobriria",
+      "arquivo": "assets/gdk-runtime/construir.sh",
+      "de": "    if [ \"$lfanew\" -lt 81 ]; then",
+      "para": "    if false; then",
+      "antigos": [
+        "tests/unit/test_a_peca_gdk_cumpre_o_contrato_do_xasync.py"
+      ]
+    },
+    {
+      "o_que": "a marca builtin do Wine vai no 0x40",
+      "arquivo": "assets/gdk-runtime/construir.sh",
+      "de": "seek=64",
+      "para": "seek=65",
+      "antigos": [
+        "tests/unit/test_a_peca_gdk_cumpre_o_contrato_do_xasync.py"
+      ]
+    },
+    {
+      "o_que": "o juiz passa só a prova que apareceu com o booleano true",
+      "arquivo": "scripts/ensaios/o_contrato_da_peca_gdk.py",
+      "de": "vistas[prova] = obj.get(\"ok\") is True",
+      "para": "vistas[prova] = bool(obj.get(\"ok\"))",
+      "antigos": [
+        "tests/unit/test_a_peca_gdk_cumpre_o_contrato_do_xasync.py"
+      ]
+    },
+    {
+      "o_que": "o ensaio recusa prefixo no HOME",
+      "arquivo": "scripts/ensaios/o_contrato_da_peca_gdk.py",
+      "de": "if p == home or home in p.parents or not",
+      "para": "if not",
+      "antigos": [
+        "tests/unit/test_a_peca_gdk_cumpre_o_contrato_do_xasync.py"
+      ]
+    },
+    {
+      "o_que": "o Wine do ensaio nasce sem enxergar os controles",
+      "arquivo": "scripts/ensaios/o_contrato_da_peca_gdk.py",
+      "de": "    env[\"WINEDLLOVERRIDES\"] = \"mscoree,mshtml,winebus.sys,winemenubuilder.exe=\"",
+      "para": "    env[\"WINEDLLOVERRIDES\"] = \"mscoree,mshtml,winemenubuilder.exe=\"",
+      "antigos": [
+        "tests/unit/test_a_peca_gdk_cumpre_o_contrato_do_xasync.py"
+      ]
+    }
+  ],
+  "nao_mordem": []
+}
