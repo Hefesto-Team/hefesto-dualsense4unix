@@ -1,11 +1,30 @@
 from __future__ import annotations
 
+import json
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
+from typing import Any, ClassVar
 
 import pytest
+
+from hefesto_dualsense4unix.integrations.censo_dos_lancadores import lancador_da_modificacao
+from hefesto_dualsense4unix.integrations import impedimentos_da_steam as imp
+from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
+from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
+from hefesto_dualsense4unix.interface import pacotes
+from hefesto_dualsense4unix.interface.desenho_da_experimental import janela_pintada
+from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
+from hefesto_dualsense4unix.mods.manifesto import (
+    PREFIXO_DO_COMANDO,
+    alcances_do_sim,
+    configuracao_do_lancador,
+    ler_manifesto,
+    tem_o_que_ajustar,
+)
+from tests.conftest import exigir_gi_real
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 MOCKUP = RAIZ / "src/hefesto_dualsense4unix/interface/paginas" / "07-lancadores.html"
@@ -14,10 +33,17 @@ CHROME = pathlib.Path("/usr/bin/google-chrome")
 LARGURAS = ((1212, 809), (1918, 840), (1212, 740))
 
 
+def _hv() -> Any:
+    exigir_gi_real("importa `interface.hefesto_vivo`, que carrega o GTK e o WebKit")
+    from hefesto_dualsense4unix.interface import hefesto_vivo
+
+    return hefesto_vivo
+
+
 def test_o_gerador_confere_o_proprio_desenho() -> None:
     r = subprocess.run([sys.executable, str(INTERFACE / "aba07.py"), "--conferir", str(MOCKUP)],
                        capture_output=True, text=True, cwd=str(INTERFACE), check=False)
-    assert r.returncode == 0, r.stderr + r.stdout
+    assert r.returncode == 0
 
 
 @pytest.fixture(scope="module")
@@ -40,7 +66,7 @@ def test_a_aba_e_as_janelas_cabem_sem_rolagem_vertical(navegador, larg, alt) -> 
         m = pg.evaluate("""() => { const d = document.documentElement;
           return {alto: d.scrollHeight, cabe: d.clientHeight,
                   largo: d.scrollWidth > d.clientWidth + 1}; }""")
-        assert m["alto"] <= m["cabe"] + 1 and not m["largo"], ("aba", m)
+        assert m["alto"] <= m["cabe"] + 1 and not m["largo"]
         for ancora in ("modificacao", "lanc-conf", "impedimentos"):
             pg.goto(f"{MOCKUP.as_uri()}#{ancora}")
             dentro = pg.evaluate("""(a) => { const r = document.getElementById(a);
@@ -49,8 +75,8 @@ def test_a_aba_e_as_janelas_cabem_sem_rolagem_vertical(navegador, larg, alt) -> 
                 e.scrollHeight > e.clientHeight + 1 && e.clientHeight > 0 &&
                 ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)).length;
               return {topo: cx.top, fundo: cx.bottom, alto: innerHeight, roladores}; }""", ancora)
-            assert dentro["topo"] >= 0 and dentro["fundo"] <= dentro["alto"] + 1, (ancora, dentro)
-            assert dentro["roladores"] == 0, (ancora, dentro)
+            assert dentro["topo"] >= 0 and dentro["fundo"] <= dentro["alto"] + 1
+            assert dentro["roladores"] == 0
     finally:
         pg.close()
 
@@ -58,8 +84,6 @@ def test_a_aba_e_as_janelas_cabem_sem_rolagem_vertical(navegador, larg, alt) -> 
 @pytest.mark.parametrize(("larg", "alt"), LARGURAS)
 def test_a_janela_da_extensao_com_tres_grupos_vai_em_duas_colunas(navegador, larg, alt) -> None:
     sys.path.insert(0, str(INTERFACE))
-    import desenho_da_experimental as exp
-
     sem_agora = exp.modificacao_miolo_html("Minha extensão", exp.OPCOES_DO_DESENHO, mod="exemplo")
     pg = navegador.new_page(viewport={"width": larg, "height": alt})
     try:
@@ -72,21 +96,21 @@ def test_a_janela_da_extensao_com_tres_grupos_vai_em_duas_colunas(navegador, lar
                   colunas: getComputedStyle(g).gridTemplateColumns.split(' ').length,
                   fundo: Math.max(...[...g.children].map(e => e.getBoundingClientRect().bottom)),
                   corpo: c.bottom}; }""")
-        assert m["cartoes"] >= 3, m
-        assert m["colunas"] == 2 and m["fundo"] <= m["corpo"] + 1, m
+        assert m["cartoes"] >= 3
+        assert m["colunas"] == 2 and m["fundo"] <= m["corpo"] + 1
     finally:
         pg.close()
 
-import json
-import shutil
-from hefesto_dualsense4unix.interface.desenho_da_experimental import janela_pintada
 
 
 def _a07():
-    sys.path.insert(0, str(INTERFACE))
-    from hefesto_dualsense4unix.interface.pacotes import a07_lancadores
+    return a07
 
-    return a07_lancadores
+
+def _ponte_do_servico() -> Any:
+    from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import _Ponte
+
+    return _Ponte()
 
 
 @pytest.fixture
@@ -97,7 +121,6 @@ def lar(tmp_path, monkeypatch):
                  registro=tmp_path / "config" / "mods.json",
                  estado=tmp_path / "run" / "mods-estado.json")
     monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lg))
-    a07 = _a07()
     monkeypatch.setattr(a07.VIGIA, "_disparar", lambda: None)
     a07.REGISTRO.esquecer()
     a07._MEXIDA.limpar()
@@ -110,9 +133,6 @@ def lar(tmp_path, monkeypatch):
 
 @pytest.fixture
 def ctx():
-    sys.path.insert(0, str(INTERFACE))
-    import pacotes
-
     return pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
 
 
@@ -139,7 +159,7 @@ class _Ponte:
         return self.escolha
 
 
-def _instalar(a07, ctx, pasta: pathlib.Path) -> dict:
+def _instalar(ctx, pasta: pathlib.Path) -> dict:
     return a07.instalar_modificacao(ctx, {"forma": {"mod-endereco": str(pasta)}}, _Ponte())
 
 
@@ -150,24 +170,21 @@ def _entrada(lar, mod_id: str):
 
 
 def test_instalar_pelo_endereco_nao_liga_e_pinta_a_linha(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    carga = _instalar(a07, ctx, _fonte(tmp_path))
+    carga = _instalar(ctx, _fonte(tmp_path))
     assert "Toque instalada" in carga["recado"]
     entrada = _entrada(lar, "toque")
-    assert entrada is not None and entrada.ligada is False, "instalar ligou sozinha"
+    assert entrada is not None and entrada.ligada is False
     assert 'data-modificacao="toque"' in carga["blocos"][".ext-lista"]
     assert carga["mesa"]["mod-conta"] == "1 instalada"
 
 
 def test_instalar_sem_endereco_recusa_dizendo(lar, ctx) -> None:
-    a07 = _a07()
     with pytest.raises(RuntimeError, match="Digite o endereço"):
         a07.instalar_modificacao(ctx, {"forma": {"mod-endereco": "   "}}, _Ponte())
     assert _entrada(lar, "toque") is None
 
 
 def test_escolher_a_pasta_instala_o_manifesto_apontado(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
     pasta = _fonte(tmp_path)
     carga = a07.escolher_arquivo_da_modificacao(
         ctx, {}, _Ponte(str(pasta / "hefesto-mod.json")))
@@ -178,27 +195,24 @@ def test_escolher_a_pasta_instala_o_manifesto_apontado(lar, ctx, tmp_path) -> No
 
 
 def test_a_recusa_da_infra_chega_como_frase(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
     from hefesto_dualsense4unix.mods.instalador import FRASE_SEM_EXTENSAO
 
     with pytest.raises(RuntimeError, match=re.escape(FRASE_SEM_EXTENSAO)):
-        _instalar(a07, ctx, tmp_path / "nao-existe")
+        _instalar(ctx, tmp_path / "nao-existe")
 
 
 def test_o_nome_de_terceiros_vai_escapado_para_a_linha(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    carga = _instalar(a07, ctx, _fonte(tmp_path, nome="<b>Ops</b>"))
+    carga = _instalar(ctx, _fonte(tmp_path, nome="<b>Ops</b>"))
     html = carga["blocos"][".ext-lista"]
     assert "<b>Ops</b>" not in html and "&lt;b&gt;Ops" in html
 
 
 def test_ligar_com_permissao_nova_mostra_antes_e_liga_no_segundo(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path, permissoes=("rede:local",)))
+    _instalar(ctx, _fonte(tmp_path, permissoes=("rede:local",)))
     primeiro = a07.ver_o_sim_da_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert primeiro.get("armou") is True and "recado" not in primeiro
     assert "Usar a rede desta casa" in primeiro["blocos"]["#sim-janela"]
-    assert _entrada(lar, "toque").ligada is False, "ligou sem o «sim»"
+    assert _entrada(lar, "toque").ligada is False
     segundo = a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert "ligada" in segundo["recado"] and _entrada(lar, "toque").ligada is True
     assert "data-menu=" not in segundo["blocos"][".ext-lista"]
@@ -207,9 +221,8 @@ def test_ligar_com_permissao_nova_mostra_antes_e_liga_no_segundo(lar, ctx, tmp_p
 
 
 def test_o_sim_da_chave_mostra_o_vid_pid_e_grava_o_aparelho_aceito(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
     aparelho = {"classe": "hidraw", "vid": "1a86", "pid": "e429", "nome": "Adaptador"}
-    _instalar(a07, ctx, _fonte(tmp_path, permissoes=("aparelhos",),
+    _instalar(ctx, _fonte(tmp_path, permissoes=("aparelhos",),
                                extra={"aparelhos": [aparelho]}))
     primeiro = a07.ver_o_sim_da_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert primeiro.get("armou") is True
@@ -228,9 +241,8 @@ def test_o_sys_se_le_no_clique_e_a_pintura_so_repete(lar, ctx, tmp_path, monkeyp
         return "Adaptador de mentira"
 
     monkeypatch.setattr(supervisor, "nome_no_sys", nome)
-    a07 = _a07()
     aparelho = {"classe": "hidraw", "vid": "1a86", "pid": "e429", "nome": "Adaptador"}
-    _instalar(a07, ctx, _fonte(tmp_path, permissoes=("aparelhos",),
+    _instalar(ctx, _fonte(tmp_path, permissoes=("aparelhos",),
                                extra={"aparelhos": [aparelho]}))
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     a07.mais_da_modificacao(ctx, {"v": "toque:" + a07.exp.ACOES_DO_MENU[1][0]}, _Ponte())
@@ -242,11 +254,10 @@ def test_o_sys_se_le_no_clique_e_a_pintura_so_repete(lar, ctx, tmp_path, monkeyp
 
 
 def test_atualizar_com_aparelho_novo_arma_a_chave_com_ele(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
     antigo = {"classe": "hidraw", "vid": "1915", "pid": "520a", "nome": "Antigo"}
     novo = {"classe": "hidraw", "vid": "1a86", "pid": "e429", "nome": "Novo"}
     pasta = _fonte(tmp_path, permissoes=("aparelhos",), extra={"aparelhos": [antigo]})
-    _instalar(a07, ctx, pasta)
+    _instalar(ctx, pasta)
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
@@ -268,14 +279,13 @@ _AVISO = "Não é afiliada à marca. Jogue só o que você comprou."
 
 
 def test_o_instalar_da_tela_deixa_o_aviso_para_o_sim_da_chave(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    feito = _instalar(a07, ctx, _fonte(tmp_path, extra={"aviso": _AVISO}))
+    feito = _instalar(ctx, _fonte(tmp_path, extra={"aviso": _AVISO}))
     assert "Toque instalada" in feito["recado"]
     entrada = _entrada(lar, "toque")
     assert entrada.ligada is False and entrada.aviso_aceito == ""
     primeiro = a07.ver_o_sim_da_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert primeiro.get("armou") is True and _AVISO in primeiro["blocos"]["#sim-janela"]
-    assert _entrada(lar, "toque").ligada is False, "ligou sem o aviso passar pela tela"
+    assert _entrada(lar, "toque").ligada is False
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     entrada = _entrada(lar, "toque")
     assert entrada.ligada is True and entrada.aviso_aceito == _AVISO
@@ -284,7 +294,6 @@ def test_o_instalar_da_tela_deixa_o_aviso_para_o_sim_da_chave(lar, ctx, tmp_path
 def test_o_aviso_nao_aceito_vem_primeiro_no_sim_do_ligar(lar, ctx, tmp_path) -> None:
     from hefesto_dualsense4unix.mods.instalador import instalar
 
-    a07 = _a07()
     instalar(str(_fonte(tmp_path, permissoes=("rede:local",), extra={"aviso": _AVISO})))
     primeiro = a07.ver_o_sim_da_modificacao(ctx, {"v": "toque"}, _Ponte())
     lista = primeiro["blocos"]["#sim-janela"]
@@ -296,17 +305,16 @@ def test_o_aviso_nao_aceito_vem_primeiro_no_sim_do_ligar(lar, ctx, tmp_path) -> 
 
 
 def test_ligar_sem_permissao_nova_liga_no_primeiro_clique(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path))
+    _instalar(ctx, _fonte(tmp_path))
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert _entrada(lar, "toque").ligada is True
 
 
 def test_ligar_o_que_nao_esta_instalado_recusa(lar, ctx) -> None:
     with pytest.raises(RuntimeError, match="não está instalada"):
-        _a07().ligar_modificacao(ctx, {"v": "fantasma"}, _Ponte())
+        a07.ligar_modificacao(ctx, {"v": "fantasma"}, _Ponte())
     with pytest.raises(ValueError, match="de qual extensão"):
-        _a07().ligar_modificacao(ctx, {}, _Ponte())
+        a07.ligar_modificacao(ctx, {}, _Ponte())
 
 
 _OPCOES = [
@@ -318,8 +326,7 @@ _OPCOES = [
 
 
 def test_a_janela_da_extensao_traz_o_valor_de_agora_de_cada_opcao(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path, opcoes=_OPCOES))
+    _instalar(ctx, _fonte(tmp_path, opcoes=_OPCOES))
     carga = a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())
     janela = janela_pintada(carga["blocos"])
     assert "Configurar · Toque" in janela and "<select" in janela
@@ -332,28 +339,25 @@ def _guardado(lar) -> dict:
 
 
 def test_a_opcao_mudada_grava_na_hora(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path, opcoes=_OPCOES))
+    _instalar(ctx, _fonte(tmp_path, opcoes=_OPCOES))
     a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())
     carga = a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:quando", "valor": "Nunca", "evento": "change"}, _Ponte())
     assert "<option selected>Nunca" in janela_pintada(carga["blocos"])
-    assert _guardado(lar) == {"quando": "Nunca", "avisar": False, "teto": 50.0}, (
-        "a opção esperou o Guardar")
+    assert _guardado(lar) == {"quando": "Nunca", "avisar": False, "teto": 50.0}
     assert a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:quando", "valor": "Sempre", "evento": "click"}, _Ponte()) is None
     janela = a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())["blocos"]["#mod-janela"]
-    assert "<option selected>Nunca" in janela, "o reabrir largou a opção gravada"
+    assert "<option selected>Nunca" in janela
 
 
 def test_a_chave_de_ligado_vira_no_clique_e_o_numero_valida(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path, opcoes=_OPCOES))
+    _instalar(ctx, _fonte(tmp_path, opcoes=_OPCOES))
     a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:avisar", "evento": "click"}, _Ponte())
     assert _guardado(lar)["avisar"] is True
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:avisar", "evento": "click"}, _Ponte())
-    assert _guardado(lar)["avisar"] is False, "o segundo clique não virou a chave"
+    assert _guardado(lar)["avisar"] is False
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:avisar", "evento": "click"}, _Ponte())
     antes = _guardado(lar)
     assert antes["avisar"] is True
@@ -366,12 +370,11 @@ def test_a_chave_de_ligado_vira_no_clique_e_o_numero_valida(lar, ctx, tmp_path) 
     with pytest.raises(RuntimeError, match="não tem essa opção"):
         a07.guardar_opcao_da_modificacao(
             ctx, {"v": "toque:inventada", "valor": "x", "evento": "change"}, _Ponte())
-    assert _guardado(lar) == antes, "a recusa gravou"
+    assert _guardado(lar) == antes
 
 
 def test_o_menu_abre_mostra_as_permissoes_e_fecha(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path, permissoes=("rede:local",)))
+    _instalar(ctx, _fonte(tmp_path, permissoes=("rede:local",)))
     aberto = a07.mais_da_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert "Ver permissões" in aberto["blocos"][".ext-lista"]
     pedido = {"v": "toque:permissoes"}
@@ -382,8 +385,7 @@ def test_o_menu_abre_mostra_as_permissoes_e_fecha(lar, ctx, tmp_path) -> None:
 
 
 def test_remover_pede_o_segundo_clique_e_apaga_o_codigo_e_os_dados(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path, opcoes=_OPCOES))
+    _instalar(ctx, _fonte(tmp_path, opcoes=_OPCOES))
     a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())
     a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:avisar", "evento": "click"}, _Ponte())
@@ -391,7 +393,7 @@ def test_remover_pede_o_segundo_clique_e_apaga_o_codigo_e_os_dados(lar, ctx, tmp
     primeiro = a07.mais_da_modificacao(ctx, {"v": "toque:remover"}, _Ponte())
     assert primeiro.get("armou") is True and "recado" not in primeiro
     assert "Confirmar remoção" in primeiro["blocos"][".ext-lista"]
-    assert _entrada(lar, "toque") is not None, "removeu no primeiro clique"
+    assert _entrada(lar, "toque") is not None
     segundo = a07.mais_da_modificacao(ctx, {"v": "toque:remover"}, _Ponte())
     assert segundo["recado"] == "Toque removida."
     assert _entrada(lar, "toque") is None
@@ -401,9 +403,8 @@ def test_remover_pede_o_segundo_clique_e_apaga_o_codigo_e_os_dados(lar, ctx, tmp
 
 
 def test_atualizar_baixa_de_novo_do_endereco_gravado(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
     pasta = _fonte(tmp_path)
-    _instalar(a07, ctx, pasta)
+    _instalar(ctx, pasta)
     manifesto = json.loads((pasta / "hefesto-mod.json").read_text(encoding="utf-8"))
     manifesto["versao"] = "0.2"
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
@@ -414,21 +415,17 @@ def test_atualizar_baixa_de_novo_do_endereco_gravado(lar, ctx, tmp_path) -> None
 
 
 def test_acao_inventada_do_menu_recusa(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path))
+    _instalar(ctx, _fonte(tmp_path))
     with pytest.raises(RuntimeError, match="não existe"):
         a07.mais_da_modificacao(ctx, {"v": "toque:formatar"}, _Ponte())
 
 
 def _dois_impedimentos():
-    from hefesto_dualsense4unix.integrations import impedimentos_da_steam as imp
-
     return (imp.Impedimento("111", "Jogo Um", imp.ENTRADA),
             imp.Impedimento("222", "Jogo Dois", imp.PROTON))
 
 
 def test_ver_impedimentos_sonda_e_lista_uma_linha_por_jogo(lar, ctx, monkeypatch) -> None:
-    a07 = _a07()
     monkeypatch.setattr(a07, "_sondar_a_steam", _dois_impedimentos)
     carga = a07.ver_impedimentos(ctx, {"v": "steam"}, _Ponte())
     janela = carga["blocos"]["#imp-janela"]
@@ -439,9 +436,6 @@ def test_ver_impedimentos_sonda_e_lista_uma_linha_por_jogo(lar, ctx, monkeypatch
 
 
 def test_resolver_um_cura_so_aquele_jogo_e_repinta(lar, ctx, monkeypatch) -> None:
-    from hefesto_dualsense4unix.integrations import impedimentos_da_steam as imp
-
-    a07 = _a07()
     restam = list(_dois_impedimentos())
     curados: list[list[str]] = []
     monkeypatch.setattr(a07, "_sondar_a_steam", lambda: tuple(restam))
@@ -455,16 +449,13 @@ def test_resolver_um_cura_so_aquele_jogo_e_repinta(lar, ctx, monkeypatch) -> Non
     monkeypatch.setattr(imp, "curar", curar)
     a07.ver_impedimentos(ctx, {"v": "steam"}, _Ponte())
     carga = a07.resolver_impedimento(ctx, {"v": "entrada:111"}, _Ponte())
-    assert curados == [["entrada:111"]], "curou mais do que o jogo clicado"
+    assert curados == [["entrada:111"]]
     assert carga["recado"] == "Resolvido: Jogo Um."
     assert "Jogo Um" not in carga["blocos"]["#imp-janela"]
     assert "Jogo Dois" in carga["blocos"]["#imp-janela"]
 
 
 def test_resolver_todos_cura_a_lista_inteira(lar, ctx, monkeypatch) -> None:
-    from hefesto_dualsense4unix.integrations import impedimentos_da_steam as imp
-
-    a07 = _a07()
     restam = list(_dois_impedimentos())
     curados: list[list[str]] = []
     monkeypatch.setattr(a07, "_sondar_a_steam", lambda: tuple(restam))
@@ -481,10 +472,8 @@ def test_resolver_todos_cura_a_lista_inteira(lar, ctx, monkeypatch) -> None:
 
 
 def test_com_a_steam_aberta_a_cura_recusa_dizendo(lar, ctx, monkeypatch) -> None:
-    from hefesto_dualsense4unix.integrations import impedimentos_da_steam as imp
     from hefesto_dualsense4unix.integrations import steam_input_ponte as sip
 
-    a07 = _a07()
     monkeypatch.setattr(a07, "_sondar_a_steam", _dois_impedimentos)
     monkeypatch.setattr(imp, "_com_o_steam_input_ligado", lambda home: ["111"])
     monkeypatch.setattr(sip, "ler_allowlist", lambda: [])
@@ -495,15 +484,12 @@ def test_com_a_steam_aberta_a_cura_recusa_dizendo(lar, ctx, monkeypatch) -> None
 
 
 def test_o_impedimento_que_ja_foi_resolvido_nao_vira_cura_cega(lar, ctx, monkeypatch) -> None:
-    a07 = _a07()
     monkeypatch.setattr(a07, "_sondar_a_steam", lambda: ())
     with pytest.raises(RuntimeError, match="já foi resolvido"):
         a07.resolver_impedimento(ctx, {"v": "entrada:111"}, _Ponte())
 
 
 def test_a_sondagem_nunca_levanta_e_nomeia_o_jogo(monkeypatch) -> None:
-    from hefesto_dualsense4unix.integrations import impedimentos_da_steam as imp
-
     def estoura(home):
         raise OSError("sem vdf")
 
@@ -539,7 +525,6 @@ def casa(tmp_path, monkeypatch) -> pathlib.Path:
 def test_configurar_o_lancador_abre_a_janela_igual_para_todos(lar, ctx, casa, monkeypatch) -> None:
     from hefesto_dualsense4unix.integrations import steam_launch_options
 
-    a07 = _a07()
     monkeypatch.setattr(a07, "_sondar_a_steam", _dois_impedimentos)
     monkeypatch.setattr(steam_launch_options, "pastas_steamapps",
                         lambda home=None: [casa / "Jogos/SteamLibrary/steamapps"])
@@ -556,13 +541,13 @@ def test_configurar_o_lancador_abre_a_janela_igual_para_todos(lar, ctx, casa, mo
     assert 'data-gesto="guardar-lancador" data-hef-forma="lanc-janela" data-v="steam"' in rodape
     topo = janela.split('class="tn-corpo"')[0]
     assert 'class="ext-mais"' in topo and 'class="btn mini apagado"' in topo
-    assert topo.count("data-gesto=") == 1, "o ⋮ de fábrica atualiza ou remove a Steam"
+    assert topo.count("data-gesto=") == 1
     assert 'class="ext-menu ext-pop"' in topo
     aberto = a07.mais_da_modificacao(ctx, {"v": "steam"}, _Ponte())["blocos"]["#lanc-janela"]
     assert 'class="ext-menu ext-pop aberto"' in aberto.split('class="tn-corpo"')[0]
     flatpak = a07.configurar_lancador(ctx, {"v": "flatpak"}, _Ponte())["blocos"]["#lanc-janela"]
     assert "ver-impedimentos" not in flatpak and "Pastas dos jogos" not in flatpak
-    assert "perfil-por-jogo" not in flatpak, "o Flatpak não entrega jogo: a chave não liga nada"
+    assert "perfil-por-jogo" not in flatpak
     heroic = a07.configurar_lancador(ctx, {"v": "heroic"}, _Ponte())["blocos"]["#lanc-janela"]
     assert "perfil-por-jogo" in heroic
     with pytest.raises(RuntimeError, match="Não conheço"):
@@ -571,7 +556,6 @@ def test_configurar_o_lancador_abre_a_janela_igual_para_todos(lar, ctx, casa, mo
 
 def test_o_escolher_espera_o_guardar_e_o_guardar_grava_o_atalho_e_a_chave(
         lar, ctx, casa) -> None:
-    a07 = _a07()
     atalho = casa / ".local/share/applications/com.heroicgameslauncher.hgl.desktop"
     atalho.write_text("[Desktop Entry]\nName=Heroic\n", encoding="utf-8")
     p = _Seletor(str(atalho))
@@ -579,11 +563,11 @@ def test_o_escolher_espera_o_guardar_e_o_guardar_grava_o_atalho_e_a_chave(
     carga = a07.escolher_o_lancador(ctx, {"v": "heroic"}, p)
     assert ">~/.local/share/applications/com.heroicgameslauncher.hgl.desktop</code>" in (
         carga["blocos"]["#lanc-janela"])
-    assert p.chamadas == [], "o «Escolher o arquivo…» gravou antes do Guardar"
+    assert p.chamadas == []
     feito = a07.guardar_lancador(
         ctx, {"v": "heroic", "forma": {"perfil-por-jogo": "Desligado"}}, p)
     assert p.chamadas[0] == {"lancadores": {"heroic": {
-        "rotulo": "Heroic (Epic · GOG)", "atalhos": ["com.heroicgameslauncher.hgl"]}}}, p.chamadas
+        "rotulo": "Heroic (Epic · GOG)", "atalhos": ["com.heroicgameslauncher.hgl"]}}}
     assert p.chamadas[1] == {"perfil_por_jogo": {"heroic": False}}
     assert len(p.chamadas) == 2 and "recado" in feito
     assert a07._PARA_QUEM == "" and a07._MEXIDA.onde_escolhido == ""
@@ -593,7 +577,6 @@ def test_o_escolher_espera_o_guardar_e_o_guardar_grava_o_atalho_e_a_chave(
 
 
 def test_o_escolher_fora_das_pastas_recusa_e_o_cancelar_esquece(lar, ctx, casa) -> None:
-    a07 = _a07()
     fora = casa / "Downloads/Heroic.desktop"
     fora.parent.mkdir()
     fora.write_text("[Desktop Entry]\nName=Heroic\n", encoding="utf-8")
@@ -617,8 +600,6 @@ def test_o_escolher_fora_das_pastas_recusa_e_o_cancelar_esquece(lar, ctx, casa) 
 
 
 def test_o_mais_do_configurar_e_o_da_extensao_e_some_com_o_usuario(lar, ctx, monkeypatch) -> None:
-    from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
-
     html = exp.lanc_conf_miolo_html(exp.Conf(
         "kytyps5", "KytyPS5", "Como extensão", "", "", modificacao="kytyps5",
         menu=exp.menu_html("kytyps5", remover=True, fecha=True)))
@@ -626,12 +607,10 @@ def test_o_mais_do_configurar_e_o_da_extensao_e_some_com_o_usuario(lar, ctx, mon
     assert 'data-gesto="mais-da-modificacao" data-v="kytyps5"' in topo
     assert 'class="ext-menu ext-pop aberto"' in topo
     assert ('<a class="btn mini" href="#" data-gesto="mais-da-modificacao" '
-            'data-v="kytyps5:remover" data-onde="conf">Confirmar remoção</a>') in topo, (
-        "a confirmação não fecha")
-    assert topo.count(f'data-onde="{exp.ONDE_DA_CONF}"') == 5, "o ⋮ da janela não diz de onde veio"
-    assert "escolher-o-lancador" not in html, "onde ele está é a extensão quem diz"
+            'data-v="kytyps5:remover" data-onde="conf">Confirmar remoção</a>') in topo
+    assert topo.count(f'data-onde="{exp.ONDE_DA_CONF}"') == 5
+    assert "escolher-o-lancador" not in html
 
-    a07 = _a07()
     montadas: list[str] = []
 
     def montar(chave, state=None):
@@ -643,20 +622,17 @@ def test_o_mais_do_configurar_e_o_da_extensao_e_some_com_o_usuario(lar, ctx, mon
     monkeypatch.setattr(a07, "_mexer_na_modificacao", lambda mod_id, acao: "Toque removida.")
     a07._MEXIDA.conf, a07._MEXIDA.conf_da_modificacao = "kytyps5", "toque"
     a07.mais_da_modificacao(ctx, {"v": "toque"}, _Ponte())
-    assert montadas == ["kytyps5"], "a janela aberta não acompanhou o ⋮"
+    assert montadas == ["kytyps5"]
     a07.mais_da_modificacao(ctx, {"v": "toque:remover"}, _Ponte())
     assert a07._MEXIDA.conf == "" and a07._MEXIDA.html_conf == ""
     a07._MEXIDA.conf, a07._MEXIDA.conf_da_modificacao = "steam", ""
     a07.mais_da_modificacao(ctx, {"v": "toque"}, _Ponte())
-    assert len(montadas) == 2, "o ⋮ de uma extensão repintou a janela da Steam"
+    assert len(montadas) == 2
 
 
 def test_o_mais_da_janela_nao_abre_o_menu_da_linha_atras_do_usuario(lar, ctx, monkeypatch) -> None:
     from types import SimpleNamespace
 
-    from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
-
-    a07 = _a07()
     monkeypatch.setattr(a07, "_montar_a_conf", lambda chave, state=None: None)
     a07._MEXIDA.conf, a07._MEXIDA.conf_da_modificacao = "kytyps5", "toque"
     item = a07._Instalada(manifesto=None, entrada=SimpleNamespace(
@@ -665,12 +641,12 @@ def test_o_mais_da_janela_nao_abre_o_menu_da_linha_atras_do_usuario(lar, ctx, mo
     monkeypatch.setattr(a07, "_a_instalada", lambda mod_id: item)
     a07.mais_da_modificacao(ctx, {"v": "toque", "onde": exp.ONDE_DA_CONF}, _Ponte())
     assert a07._MEXIDA.menu == "toque" and a07._MEXIDA.menu_na_conf
-    assert a07._extensao_de(item).menu == "", "o ⋮ da janela abriu também o da linha, atrás"
+    assert a07._extensao_de(item).menu == ""
     ver = "toque:" + exp.ACOES_DO_MENU[1][0]
     a07.mais_da_modificacao(ctx, {"v": ver, "onde": exp.ONDE_DA_CONF}, _Ponte())
-    assert a07._extensao_de(item).menu == "", "o «Ver permissões» da janela abriu o da linha"
+    assert a07._extensao_de(item).menu == ""
     a07.mais_da_modificacao(ctx, {"v": "toque"}, _Ponte())
-    assert a07._extensao_de(item).menu, "o ⋮ da linha não abre mais o menu da linha"
+    assert a07._extensao_de(item).menu
     assert not a07._MEXIDA.menu_na_conf
 
 
@@ -685,7 +661,7 @@ def test_a_chave_desligada_tira_os_jogos_daquele_lancador_da_semeadura(
     assert censo.lancador_do_jogo("desktop", "9900620") == "steam"
     assert censo.lancador_do_jogo("desktop", "") == ""
     assert censo.lancador_do_jogo("heroic") == "heroic"
-    assert censo.lancador_do_jogo("lutris") == "", "o Lutris sem a extensão ganhou cartão"
+    assert censo.lancador_do_jogo("lutris") == ""
     assert {"steam", "heroic"} <= censo.LANCADORES_COM_JOGOS
     bloco = censo.LancadorDaModificacao(chave="lutris", rotulo="Lutris")
     monkeypatch.setattr(censo, "lancadores_das_extensoes",
@@ -708,16 +684,12 @@ def test_a_chave_desligada_tira_os_jogos_daquele_lancador_da_semeadura(
         lambda home=None, pastas=None: jogos_locais.LeituraDosJogos(jogos[1:], False))
     destino = tmp_path / "perfis"
     feito = loader.semear_perfis_dos_jogos(dest_dir=destino, home=casa)
-    assert len(feito.criados) == 1 and len(feito.linhas) == 1, feito
+    assert len(feito.criados) == 1 and len(feito.linhas) == 1
     gravar_maquina({"perfil_por_jogo": {"lutris": True}})
-    assert len(loader.semear_perfis_dos_jogos(dest_dir=destino, home=casa).criados) == 1, (
-        "religar a chave não semeou o jogo que ficou de fora")
+    assert len(loader.semear_perfis_dos_jogos(dest_dir=destino, home=casa).criados) == 1
 
 
 def test_identificar_diz_o_que_achou_ou_como_ensinar(lar, ctx, monkeypatch) -> None:
-    from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
-
-    a07 = _a07()
     achou = desenho.Leitura(onde_estao=(("flatpak", "/usr/bin/flatpak"), ("heroic", "")))
     monkeypatch.setattr(a07.VIGIA, "ler", lambda: achou)
     monkeypatch.setattr(a07.VIGIA, "esquecer", lambda: None)
@@ -730,9 +702,6 @@ def test_identificar_diz_o_que_achou_ou_como_ensinar(lar, ctx, monkeypatch) -> N
 
 
 def test_criar_perfil_do_jogo_marca_tem_perfil_e_mantem_a_janela(lar, ctx, monkeypatch) -> None:
-    from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
-
-    a07 = _a07()
     jogos = (desenho.JogoParaEscolher(chave="steam_app_1", nome="Um"),
              desenho.JogoParaEscolher(chave="steam_app_2", nome="Dois"))
     a07._ESCOLHA.modo, a07._ESCOLHA.lancador = desenho.CRIAR_PERFIL, "steam"
@@ -751,7 +720,7 @@ def test_criar_perfil_do_jogo_marca_tem_perfil_e_mantem_a_janela(lar, ctx, monke
     assert feitos == ["steam_app_1"] and carga["recado"] == "Perfil de Um criado."
     miolo = carga["blocos"]["#lanc-escolha"]
     assert miolo.count("Tem perfil") == 1 and 'data-v="steam_app_2"' in miolo
-    assert 'data-v="steam_app_1"' not in miolo, "o jogo que ganhou perfil ainda oferece «Criar»"
+    assert 'data-v="steam_app_1"' not in miolo
     with pytest.raises(RuntimeError, match="não está mais na lista"):
         a07.criar_perfil_do_jogo(ctx, {"v": "steam_app_9"}, _Ponte())
 
@@ -803,33 +772,30 @@ def test_a_opcao_de_cor_recusa_o_padrao_que_nao_e_hexa() -> None:
 
 
 def test_a_janela_com_tres_grupos_desenha_um_cartao_por_grupo_e_a_cor(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path, opcoes=_EM_GRUPOS))
+    _instalar(ctx, _fonte(tmp_path, opcoes=_EM_GRUPOS))
     janela = a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())["blocos"]["#mod-janela"]
     titulos = re.findall(r'<span class="ac-tit">([^<]*)</span>', janela)
-    assert titulos == ["Segurança", "Gestos", "Luz"], titulos
+    assert titulos == ["Segurança", "Gestos", "Luz"]
     assert "mg-aba" not in janela and 'type="radio"' not in janela
     assert 'type="color"' in janela and 'value="#00aaff"' in janela
     topo = janela.split('class="tn-corpo"')[0]
     assert '<span class="ext-rot" style="margin-left:18px">Para</span>' in topo
     assert '<option value="" selected>Todo jogo</option>' in topo
-    assert 'class="tn-rod"' not in janela and ">Guardar</a>" not in janela, "a janela tem rodapé"
+    assert 'class="tn-rod"' not in janela and ">Guardar</a>" not in janela
     assert re.search(r'<a class="tn-x" href="#"[^>]*data-gesto="cancelar-modificacao" '
-                     r'data-v="toque">', janela), "o X fecha a janela"
+                     r'data-v="toque">', janela)
 
 
 def test_um_grupo_so_desenha_um_cartao(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
     unico = [{**o, "grupo": "Tudo"} for o in _OPCOES]
-    _instalar(a07, ctx, _fonte(tmp_path, opcoes=unico))
+    _instalar(ctx, _fonte(tmp_path, opcoes=unico))
     janela = a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())["blocos"]["#mod-janela"]
     assert re.findall(r'<span class="ac-tit">([^<]*)</span>', janela) == ["Tudo"]
     assert "mg-aba" not in janela and "<select" in janela
 
 
 def test_guardar_a_cor_valida_e_normaliza(lar, ctx, tmp_path) -> None:
-    a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path, opcoes=_EM_GRUPOS))
+    _instalar(ctx, _fonte(tmp_path, opcoes=_EM_GRUPOS))
     a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())
     carga = a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:luz", "valor": "#FF8800", "evento": "change"}, _Ponte())
@@ -844,7 +810,6 @@ def test_a_linha_da_fila_so_leva_a_contagem_e_a_frase_do_cartao_velho_fica_fora(
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import FRASE_NUNCA_ABERTO
     from hefesto_dualsense4unix.interface import desenho_dos_lancadores as dl
 
-    a07 = _a07()
 
     def lanc(jogos: str, presente: bool = True) -> dl.Lancador:
         return dl.Lancador(chave="heroic", nome="Heroic", selo="", jogos=jogos, diz="",
@@ -859,8 +824,6 @@ def test_a_linha_da_fila_so_leva_a_contagem_e_a_frase_do_cartao_velho_fica_fora(
 
 
 def test_o_mais_do_configurar_da_extensao_fica_ao_lado_do_x_aberto_ou_fechado(navegador) -> None:
-    from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
-
     base = exp.Conf(chave="kyty", nome="Kyty", entrou="Como extensão", onde="", jogos="3 jogos",
                     modificacao="kyty")
     menu = exp.menu_html("kyty", ["Acrescentar um lançador de jogos."], fecha=True)
@@ -872,7 +835,7 @@ def test_o_mais_do_configurar_da_extensao_fica_ao_lado_do_x_aberto_ou_fechado(na
           const i = s.textContent.indexOf(folha.slice(0, 120));
           if (i < 0) return false;
           s.textContent = s.textContent.slice(0, i) + folha; return true; }""", exp.CSS)
-        assert trocou, "o desenho não tem a folha da Experimental"
+        assert trocou
         caixas = []
         for conf in (base, base._replace(menu=menu)):
             caixas.append(pg.evaluate("""(miolo) => {
@@ -885,9 +848,529 @@ def test_o_mais_do_configurar_da_extensao_fica_ao_lado_do_x_aberto_ou_fechado(na
                       pop: pop ? pop.getBoundingClientRect().right : null}; }""",
                 exp.lanc_conf_miolo_html(conf)))
         fechado, aberto = caixas
-        assert aberto["pop"] is not None and aberto["pop"] <= aberto["mais_esq"], (
-            "o menu aberto cobre o próprio ⋮", aberto)
-        assert fechado["x"] - fechado["mais"] <= 16, ("o ⋮ fechado boia longe do «Fechar»", fechado)
-        assert abs(fechado["mais"] - aberto["mais"]) <= 1, ("o ⋮ pula quando abre", caixas)
+        assert aberto["pop"] is not None and aberto["pop"] <= aberto["mais_esq"]
+        assert fechado["x"] - fechado["mais"] <= 16
+        assert abs(fechado["mais"] - aberto["mais"]) <= 1
     finally:
         pg.close()
+
+
+COMANDO = ["retroarch", "--menu"]
+JANELA = "#modificacao"
+
+
+def _fonte_do_lancador(base: pathlib.Path, mod_id: str, *, configuracao: Any = COMANDO,
+           opcoes: list[dict[str, Any]] | None = None) -> pathlib.Path:
+    pasta = base / "fonte" / mod_id
+    pasta.mkdir(parents=True, exist_ok=True)
+    bloco: dict[str, Any] = {"rotulo": mod_id.capitalize(), "comandos": [mod_id]}
+    if configuracao is not None:
+        bloco["configuracao"] = configuracao
+    manifesto = {"id": mod_id, "nome": mod_id.capitalize(), "versao": "0.1",
+                 "api": ">=1,<3", "licenca": "MIT", "tipos": ["lancador"],
+                 "permissoes": ["lancador"],
+                 "descricao": "Os jogos dele na fila.",
+                 "lancador": bloco, "opcoes": opcoes or []}
+    (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
+    return pasta
+
+
+def _ext(**campos: Any) -> exp.Extensao:
+    return exp.Extensao("retroarch", "RetroArch", "Os jogos dele.", JANELA, **campos)
+
+
+def test_o_lancador_com_configuracao_abre_a_do_programa_com_a_dica_do_desenho() -> None:
+    html = exp.extensao_html(_ext(abre_a_configuracao=True))
+    assert 'data-gesto="abrir-a-configuracao-do-lancador"' in html
+    assert 'data-dica="Abrir a configuração do RetroArch"' in html
+    assert f'href="{JANELA}"' not in html
+
+
+def test_a_extensao_com_opcoes_segue_com_a_janela_das_opcoes() -> None:
+    html = exp.extensao_html(_ext())
+    assert 'data-gesto="configurar-modificacao"' in html
+    assert 'data-dica="Configurações: RetroArch"' in html
+
+
+def test_a_extensao_sem_opcoes_e_sem_configuracao_nao_tem_engrenagem() -> None:
+    html = exp.extensao_html(_ext(ajustavel=False))
+    assert "ext-conf" not in html and "configurar-modificacao" not in html
+    assert "abrir-a-configuracao-do-lancador" not in html
+
+
+def test_o_desenho_da_07_traz_as_tres_formas_da_engrenagem() -> None:
+    html = exp.extensoes_html()
+    assert "Abrir a configuração do KytyPS5" in html
+    assert "Configurações: Minha extensão" in html
+    contador = html[html.index('data-modificacao="contador"'):]
+    assert "ext-conf" not in contador[:contador.index("ext-mais")]
+
+
+def test_o_comando_de_configuracao_entra_no_sim_como_abrir_fora_da_caixa(tmp_path) -> None:
+    manifesto = ler_manifesto(_fonte_do_lancador(tmp_path, "retroarch"), exigir_api=False)
+    assert configuracao_do_lancador(manifesto) == tuple(COMANDO)
+    assert PREFIXO_DO_COMANDO + "retroarch --menu" in alcances_do_sim(manifesto)
+
+
+def test_o_manifesto_sem_configuracao_nao_pede_comando_a_mais(tmp_path) -> None:
+    manifesto = ler_manifesto(_fonte_do_lancador(tmp_path, "lutris", configuracao=None), exigir_api=False)
+    assert configuracao_do_lancador(manifesto) == ()
+    assert len(alcances_do_sim(manifesto)) == 1
+
+
+@pytest.mark.parametrize("ruim", ["retroarch", [], [""], ["/usr/bin/retroarch"], ["../fora"],
+                                  [1], ["a"] * 9, ["bin/conf"], ["./bin/../../fora"],
+                                  ["retroarch", "--menu\nrm"]])
+def test_o_censo_recusa_a_configuracao_que_nao_e_um_comando(ruim, tmp_path) -> None:
+    pasta = _fonte_do_lancador(tmp_path, "retroarch", configuracao=ruim)
+    bloco = json.loads((pasta / "hefesto-mod.json").read_text(encoding="utf-8"))["lancador"]
+    with pytest.raises(ValueError, match="configuracao"):
+        lancador_da_modificacao("retroarch", bloco, pasta)
+
+
+def test_o_censo_aceita_a_configuracao_em_forma_de_comando(tmp_path) -> None:
+    pasta = _fonte_do_lancador(tmp_path, "retroarch")
+    bloco = json.loads((pasta / "hefesto-mod.json").read_text(encoding="utf-8"))["lancador"]
+    assert lancador_da_modificacao("retroarch", bloco, pasta).chave == "retroarch"
+
+
+def test_tem_o_que_ajustar_conta_opcoes_e_nao_conta_o_lancador_sozinho(tmp_path) -> None:
+    sem = ler_manifesto(_fonte_do_lancador(tmp_path, "lutris"), exigir_api=False)
+    com = ler_manifesto(_fonte_do_lancador(tmp_path, "heroic", opcoes=[
+        {"id": "avisar", "rotulo": "Avisar", "tipo": "ligado"}]), exigir_api=False)
+    assert not tem_o_que_ajustar(sem) and tem_o_que_ajustar(com)
+
+
+def _fonte_com_parar_tudo(base: pathlib.Path, mod_id: str, **campos: Any) -> pathlib.Path:
+    pasta = _fonte_do_lancador(base, mod_id, **campos)
+    arquivo = pasta / "hefesto-mod.json"
+    manifesto = json.loads(arquivo.read_text(encoding="utf-8"))
+    manifesto["parar_tudo"] = True
+    arquivo.write_text(json.dumps(manifesto), encoding="utf-8")
+    return pasta
+
+
+def test_o_parar_tudo_sozinho_conta_como_o_que_ajustar(tmp_path) -> None:
+    manifesto = ler_manifesto(_fonte_com_parar_tudo(tmp_path, "lutris", configuracao=None),
+                              exigir_api=False)
+    assert tem_o_que_ajustar(manifesto)
+
+
+def _quadro(ctx: Any) -> str:
+    blocos = a07._resposta(a07.VIGIA.agora(), ctx.state)["blocos"]
+    return "".join(str(v) for v in blocos.values())
+
+
+def test_o_quadro_do_produto_so_traz_a_engrenagem_de_quem_tem_o_que_abrir(
+        lar, ctx, tmp_path) -> None:
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch"))
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "lutris", configuracao=None))
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "heroic", configuracao=None, opcoes=[
+        {"id": "avisar", "rotulo": "Avisar", "tipo": "ligado"}]))
+    _ligar(lar, "retroarch")
+    a07.REGISTRO.esquecer()
+    quadro = _quadro(ctx)
+
+    def linha(mod: str) -> str:
+        i = quadro.index(f'data-modificacao="{mod}"')
+        return quadro[i:quadro.index("ext-mais", i)]
+
+    assert "abrir-a-configuracao-do-lancador" in linha("retroarch")
+    assert "ext-conf" not in linha("lutris")
+    assert 'data-gesto="configurar-modificacao"' in linha("heroic")
+
+
+def test_a_extensao_com_parar_tudo_e_sem_opcoes_segue_com_a_janela(
+        lar, ctx, tmp_path) -> None:
+    _instalar(ctx, _fonte_com_parar_tudo(tmp_path, "lutris", configuracao=None))
+    _instalar(ctx, _fonte_com_parar_tudo(tmp_path, "retroarch"))
+    quadro = _quadro(ctx)
+
+    def linha(mod: str) -> str:
+        i = quadro.index(f'data-modificacao="{mod}"')
+        return quadro[i:quadro.index("ext-mais", i)]
+
+    for mod in ("lutris", "retroarch"):
+        assert 'data-gesto="configurar-modificacao"' in linha(mod)
+
+
+def _ligar(lar, mod_id: str) -> None:
+    from hefesto_dualsense4unix.mods.instalador import ligar, manifesto_instalado
+    from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim
+
+    manifesto = manifesto_instalado(mod_id, lugares=lar)
+    ligar(mod_id, permissoes_vistas=pedidos_do_sim(manifesto), aviso_visto=manifesto.aviso or "",
+          lugares=lar)
+
+
+class _Popen:
+    chamadas: ClassVar[list[dict[str, Any]]] = []
+
+    def __init__(self, argv: list[str], **kw: Any) -> None:
+        self.chamadas.append({"argv": argv, **kw})
+
+
+def test_o_clique_na_engrenagem_abre_o_comando_da_extensao_solto_da_interface(
+        lar, ctx, tmp_path, monkeypatch) -> None:
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
+    saida = a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _ponte_do_servico())
+    assert saida["recado"] == "Abri a configuração de Retroarch."
+    (chamada,) = _Popen.chamadas
+    assert chamada["argv"] == ["/usr/bin/retroarch", "--menu"]
+    assert chamada["start_new_session"] is True
+    assert chamada["cwd"] == a07._lugares().codigo / "retroarch"
+
+
+def test_o_clique_numa_extensao_sem_configuracao_recusa_e_nada_abre(
+        lar, ctx, tmp_path, monkeypatch) -> None:
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "lutris", configuracao=None))
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    with pytest.raises(RuntimeError, match="não declara uma configuração"):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "lutris"}, _ponte_do_servico())
+    assert _Popen.chamadas == []
+
+
+def test_o_programa_que_nao_existe_recusa_dizendo_qual(
+        lar, ctx, tmp_path, monkeypatch) -> None:
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch", configuracao=["nao-existe-aqui"]))
+    _ligar(lar, "retroarch")
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: None)
+    with pytest.raises(RuntimeError, match="nao-existe-aqui"):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _ponte_do_servico())
+
+
+def test_a_extensao_sem_o_sim_nao_abre_a_configuracao(
+        lar, ctx, tmp_path, monkeypatch) -> None:
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch"))
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
+    with pytest.raises(RuntimeError, match="espera o «Aceitar e ligar» antes de abrir"):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _ponte_do_servico())
+    assert _Popen.chamadas == []
+
+
+def test_o_comando_que_mudou_depois_do_sim_nao_abre(
+        lar, ctx, tmp_path, monkeypatch) -> None:
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    instalado = lar.codigo / "retroarch" / "hefesto-mod.json"
+    manifesto = json.loads(instalado.read_text(encoding="utf-8"))
+    manifesto["lancador"]["configuracao"] = ["outro", "--tudo"]
+    instalado.write_text(json.dumps(manifesto), encoding="utf-8")
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
+    with pytest.raises(RuntimeError, match="espera o «Aceitar e ligar» antes de abrir"):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _ponte_do_servico())
+    assert _Popen.chamadas == []
+
+
+def test_o_gesto_entra_na_lista_dos_que_gravam_e_dos_sem_eco() -> None:
+    assert exp.GESTO_DA_CONFIGURACAO_DO_LANCADOR in a07.SEM_ECO
+    assert ("07-lancadores.html", exp.GESTO_DA_CONFIGURACAO_DO_LANCADOR) in pacotes.perigosos()
+
+
+def _linha_do_quadro(ctx: Any, mod: str) -> str:
+    a07.REGISTRO.esquecer()
+    quadro = _quadro(ctx)
+    i = quadro.index(f'data-modificacao="{mod}"')
+    return quadro[i:quadro.index("ext-mais", i)]
+
+
+def _clique_que_recusa(ctx: Any, monkeypatch: Any, frase: str) -> None:
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
+    with pytest.raises(RuntimeError, match=frase):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _ponte_do_servico())
+    assert _Popen.chamadas == []
+
+
+def _mudar_o_instalado(lar: Any, **campos: Any) -> None:
+    instalado = lar.codigo / "retroarch" / "hefesto-mod.json"
+    manifesto = json.loads(instalado.read_text(encoding="utf-8"))
+    for chave, valor in campos.items():
+        if chave == "configuracao":
+            manifesto["lancador"][chave] = valor
+        else:
+            manifesto[chave] = valor
+    instalado.write_text(json.dumps(manifesto), encoding="utf-8")
+
+
+def _mudar_a_entrada(lar: Any, **campos: Any) -> None:
+    from hefesto_dualsense4unix.mods.instalador import mudar_o_registro
+
+    def _muda(registro: dict[str, Any]) -> None:
+        for chave, valor in campos.items():
+            setattr(registro["retroarch"], chave, valor)
+
+    mudar_o_registro(lar, _muda)
+
+
+def test_a_extensao_desligada_nao_abre_e_fica_sem_a_engrenagem(
+        lar, ctx, tmp_path, monkeypatch) -> None:
+    from hefesto_dualsense4unix.mods.instalador import desligar
+
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    assert "abrir-a-configuracao-do-lancador" in _linha_do_quadro(ctx, "retroarch")
+    desligar("retroarch", lugares=lar)
+    _clique_que_recusa(ctx, monkeypatch, "Retroarch está desligada")
+    assert "ext-conf" not in _linha_do_quadro(ctx, "retroarch")
+
+
+def test_a_extensao_esperando_o_sim_fica_sem_a_engrenagem(
+        lar, ctx, tmp_path, monkeypatch) -> None:
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch"))
+    assert "ext-conf" not in _linha_do_quadro(ctx, "retroarch")
+    _ligar(lar, "retroarch")
+    _mudar_a_entrada(lar, espera_o_sim=True)
+    _clique_que_recusa(ctx, monkeypatch, "espera o «Aceitar e ligar» antes de abrir")
+    assert "ext-conf" not in _linha_do_quadro(ctx, "retroarch")
+
+
+@pytest.mark.parametrize("mudanca", [
+    {"permissoes": ["lancador", "rede:local"]},
+    {"aviso": "Esta versão apaga a configuração do programa."},
+])
+def test_o_sim_que_nao_esta_em_dia_nao_abre_e_fica_sem_a_engrenagem(
+        mudanca, lar, ctx, tmp_path, monkeypatch) -> None:
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    _mudar_o_instalado(lar, **mudanca)
+    _clique_que_recusa(ctx, monkeypatch, "espera o «Aceitar e ligar» antes de abrir")
+    assert "ext-conf" not in _linha_do_quadro(ctx, "retroarch")
+
+
+def test_o_alcance_que_falta_no_registro_nao_abre(
+        lar, ctx, tmp_path, monkeypatch) -> None:
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    _mudar_a_entrada(lar, alcances_aceitos=[PREFIXO_DO_COMANDO + "retroarch"])
+    _clique_que_recusa(ctx, monkeypatch, "espera o «Aceitar e ligar» antes de abrir")
+
+
+@pytest.mark.parametrize("plantado", [["../fora", "--x"], ["/usr/bin/fora"]])
+def test_o_caminho_plantado_depois_do_sim_nao_abre(
+        plantado, lar, ctx, tmp_path, monkeypatch) -> None:
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    _mudar_o_instalado(lar, configuracao=plantado)
+    _mudar_a_entrada(lar, alcances_aceitos=[
+        PREFIXO_DO_COMANDO + "retroarch", PREFIXO_DO_COMANDO + " ".join(plantado)])
+    _clique_que_recusa(ctx, monkeypatch, "aponta para fora da extensão")
+
+
+def test_o_nome_nu_nunca_e_o_arquivo_da_extensao(
+        lar, ctx, tmp_path, monkeypatch) -> None:
+    fonte = _fonte_do_lancador(tmp_path, "retroarch")
+    (fonte / "retroarch").write_text("#!/bin/sh\n", encoding="utf-8")
+    (fonte / "retroarch").chmod(0o755)
+    _instalar(ctx, fonte)
+    _ligar(lar, "retroarch")
+    assert (lar.codigo / "retroarch" / "retroarch").is_file()
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: None)
+    with pytest.raises(RuntimeError, match="Não achei o programa de configuração"):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _ponte_do_servico())
+    assert _Popen.chamadas == []
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
+    a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _ponte_do_servico())
+    assert _Popen.chamadas[-1]["argv"] == ["/usr/bin/retroarch", "--menu"]
+
+
+def test_o_arquivo_da_extensao_vem_so_pelo_caminho_explicito(
+        lar, ctx, tmp_path, monkeypatch) -> None:
+    from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa
+
+    fonte = _fonte_do_lancador(tmp_path, "retroarch", configuracao=["./bin/conf", "--menu"])
+    (fonte / "bin").mkdir()
+    (fonte / "bin" / "conf").write_text("#!/bin/sh\n", encoding="utf-8")
+    (fonte / "bin" / "fora").symlink_to("/bin/sh")
+    _instalar(ctx, fonte)
+    manifesto = ler_manifesto(lar.codigo / "retroarch", exigir_api=False)
+    frase = o_que_a_permissao_deixa(PREFIXO_DO_COMANDO + "./bin/conf --menu")
+    assert "./bin/conf --menu" in frase
+    assert PREFIXO_DO_COMANDO + "./bin/conf --menu" in alcances_do_sim(manifesto)
+    _ligar(lar, "retroarch")
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
+    a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _ponte_do_servico())
+    assert _Popen.chamadas[-1]["argv"] == [str(lar.codigo / "retroarch" / "bin" / "conf"),
+                                          "--menu"]
+    _mudar_o_instalado(lar, configuracao=["./bin/fora"])
+    _mudar_a_entrada(lar, alcances_aceitos=[
+        PREFIXO_DO_COMANDO + "retroarch", PREFIXO_DO_COMANDO + "./bin/fora"])
+    _Popen.chamadas = []
+    with pytest.raises(RuntimeError, match="Não achei o programa de configuração"):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _ponte_do_servico())
+    assert _Popen.chamadas == []
+
+
+def test_o_programa_de_configuracao_roda_com_o_ambiente_minimo(
+        lar, ctx, tmp_path, monkeypatch) -> None:
+    _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    monkeypatch.setenv("LD_PRELOAD", "/tmp/injeta.so")
+    monkeypatch.setenv("PYTHONPATH", "/em/outra/arvore")
+    monkeypatch.setenv("DISPLAY", ":9")
+    monkeypatch.setenv("PATH", "relativo::/usr/bin")
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
+    a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _ponte_do_servico())
+    ambiente = _Popen.chamadas[-1]["env"]
+    assert "LD_PRELOAD" not in ambiente and "PYTHONPATH" not in ambiente
+    assert ambiente["DISPLAY"] == ":9" and ambiente["PATH"] == "/usr/bin"
+
+
+class _SeletorDoNome:
+    def __init__(self, escolha: str | None) -> None:
+        self.escolha = escolha
+        self.pedidos: list[str] = []
+        self.chamadas: list[dict[str, Any]] = []
+
+    def escolher_arquivo(self, titulo: str, padrao: str = "*", **extra: Any) -> str | None:
+        self.pedidos.append(titulo)
+        return self.escolha
+
+    def machine_declare(self, maquina: dict[str, Any]) -> tuple[bool, None]:
+        self.chamadas.append(maquina)
+        return True, None
+
+
+def _lar(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / ".local/share"))
+    monkeypatch.setenv("XDG_DATA_DIRS", str(tmp_path / "usr/share"))
+    monkeypatch.setattr(pathlib.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(a07, "_PARA_QUEM", "")
+
+
+def _procurar(ctx: Any, p: _SeletorDoNome, forma: dict[str, str]) -> Any:
+    return a07.procurar_o_arquivo(
+        ctx, {"gesto": desenho.PROCURAR_O_ARQUIVO, "forma": forma}, p)
+
+
+@pytest.mark.parametrize("forma", [{}, {desenho.NOVO_ROTULO: ""}, {desenho.NOVO_ROTULO: "   "},
+                                   {desenho.NOVO_ROTULO: "···"}])
+def test_sem_o_nome_o_seletor_nao_abre(
+        ctx: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+        forma: dict[str, str]) -> None:
+    _lar(monkeypatch, tmp_path)
+    p = _SeletorDoNome(str(tmp_path / "x.desktop"))
+    with pytest.raises(a07.RecusaNoCampoError) as caiu:
+        _procurar(ctx, p, forma)
+    assert p.pedidos == []
+    assert p.chamadas == []
+    assert caiu.value.campo == desenho.NOVO_ROTULO
+    assert str(caiu.value) == a07.NOME_ANTES_DO_ARQUIVO == (
+        "Diga como ele se chama antes de escolher o arquivo")
+
+
+def test_com_o_nome_dito_o_seletor_abre_como_sempre(
+        ctx: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    _lar(monkeypatch, tmp_path)
+    p = _SeletorDoNome(None)
+    assert _procurar(ctx, p, {desenho.NOVO_ROTULO: "Ryujinx"}) is None
+    assert len(p.pedidos) == 1
+
+
+def test_o_botao_de_um_cartao_ja_diz_o_nome_e_o_seletor_abre(
+        ctx: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    _lar(monkeypatch, tmp_path)
+    p = _SeletorDoNome(None)
+    a07.adicionar_lancador(ctx, {"gesto": desenho.ADICIONAR, "v": "heroic"}, p)
+    assert _procurar(ctx, p, {}) is None
+    assert len(p.pedidos) == 1
+
+
+def _piloto() -> Any:
+    piloto = object.__new__(_hv().Piloto)
+    piloto._pintada = "algo"
+    piloto.pagina = "07-lancadores.html"
+    piloto.js_pedidos = []
+    piloto._js = piloto.js_pedidos.append
+    return piloto
+
+
+def test_o_piloto_leva_o_foco_ao_campo_da_recusa_que_aponta_um_e_cala_a_frase(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    piloto = _piloto()
+    _hv().a_recusa_volta(piloto, "07-lancadores.html", "procurar-o-arquivo", "",
+                      a07.RecusaNoCampoError(a07.NOME_ANTES_DO_ARQUIVO, desenho.NOVO_ROTULO))
+    (js,) = piloto.js_pedidos
+    assert "focoNoCampo" in js and desenho.NOVO_ROTULO in js
+    assert a07.NOME_ANTES_DO_ARQUIVO not in js
+    assert a07.NOME_ANTES_DO_ARQUIVO in capsys.readouterr().err
+
+
+def test_a_recusa_comum_segue_so_pelo_botao() -> None:
+    piloto = _piloto()
+    _hv().a_recusa_volta(piloto, "07-lancadores.html", "adicionar-lancador", "",
+                      ValueError("Diga como ele se chama — é o nome."))
+    assert piloto.js_pedidos == []
+
+
+def _a_funcao_da_pagina() -> str:
+    achou = re.search(r"window\.__hef\.focoNoCampo = function.*?\n  \};", _hv().BOOTSTRAP, re.S)
+    assert achou
+    return achou.group(0)
+
+
+def test_a_pagina_foca_o_campo_sem_frase_na_dica_e_o_solta_ao_digitar() -> None:
+    from gi.repository import GLib, Gtk, WebKit2
+
+    campo = (INTERFACE / "experimental" / "novo-lancador.html").read_text(encoding="utf-8")
+    html = f"<!doctype html><html><body>{campo}</body></html>"
+    view = WebKit2.WebView()
+    janela = Gtk.OffscreenWindow()
+    janela.add(view)
+    janela.set_default_size(900, 700)
+    janela.show_all()
+    carregou: list[bool] = []
+    view.connect("load-changed",
+                 lambda _v, ev: carregou.append(ev == WebKit2.LoadEvent.FINISHED))
+    view.load_html(html, "file:///")
+    contexto = GLib.MainContext.default()
+
+    def bombear(ate: Any, prazo: float = 10.0) -> bool:
+        import time
+
+        fim = time.monotonic() + prazo
+        while not ate() and time.monotonic() < fim:
+            contexto.iteration(False)
+            time.sleep(0.005)
+        return bool(ate())
+
+    assert bombear(lambda: True in carregou)
+
+    def rodar(script: str) -> str:
+        saida: list[str] = []
+        view.run_javascript(
+            script, None,
+            lambda v, r: saida.append(v.run_javascript_finish(r).get_js_value().to_string()))
+        assert bombear(lambda: bool(saida))
+        return saida[0]
+
+    rodar("window.__hef = {};" + _a_funcao_da_pagina() + ";'pronto'")
+    achou = rodar(f"String(window.__hef.focoNoCampo({desenho.NOVO_ROTULO!r}))")
+    assert achou == "1"
+    leitura = rodar("JSON.stringify({foco: document.activeElement.dataset.linha,"
+                    " invalido: document.activeElement.getAttribute('aria-invalid'),"
+                    " dica: document.activeElement.getAttribute('data-dica')})")
+    esperado = f'{{"foco":"{desenho.NOVO_ROTULO}","invalido":"true","dica":null}}'
+    assert leitura == esperado
+    rodar("String(document.activeElement.dispatchEvent(new Event('input', {bubbles: true})))")
+    leitura = rodar("JSON.stringify({invalido: document.activeElement.hasAttribute("
+                    "'aria-invalid'), dica: document.activeElement.hasAttribute('data-dica')})")
+    assert leitura == '{"invalido":false,"dica":false}'
+    assert rodar("String(window.__hef.focoNoCampo('nao-existe'))") == "0"

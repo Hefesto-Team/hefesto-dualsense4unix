@@ -1,0 +1,63 @@
+{
+  "mordidas": [
+    {
+      "o_que": "instalar sem endereço recusa dizendo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+      "de": "    origem = str(forma.get(\"mod-endereco\") or \"\").strip()\n    if not origem:",
+      "para": "    origem = str(forma.get(\"mod-endereco\") or \"\").strip()\n    if False:",
+      "antigos": [
+        "tests/unit/test_a_aba_lancadores_ganha_as_modificacoes.py"
+      ]
+    },
+    {
+      "o_que": "a opção que a extensão não declara recusa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+      "de": "    if opcao is None:\n        raise RuntimeError(\"Esta extensão não tem essa opção. Nada foi guardado.\")",
+      "para": "    if False:\n        raise RuntimeError(\"Esta extensão não tem essa opção. Nada foi guardado.\")",
+      "antigos": [
+        "tests/unit/test_a_aba_lancadores_ganha_as_modificacoes.py"
+      ]
+    },
+    {
+      "o_que": "a ação inventada do menu recusa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+      "de": "        if acao != \"remover\":\n            raise RuntimeError(\"Essa ação do menu não existe.",
+      "para": "        if False:\n            raise RuntimeError(\"Essa ação do menu não existe.",
+      "antigos": [
+        "tests/unit/test_a_aba_lancadores_ganha_as_modificacoes.py"
+      ]
+    },
+    {
+      "o_que": "o programa de configuração que não existe recusa dizendo qual",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+      "de": "    if resolvido is None:\n        raise RuntimeError(f\"Não achei o programa de configuração",
+      "para": "    if False:\n        raise RuntimeError(f\"Não achei o programa de configuração",
+      "antigos": [
+        "tests/unit/test_a_engrenagem_do_lancador_abre_a_configuracao_dele.py"
+      ]
+    },
+    {
+      "o_que": "sem o nome dito o seletor não abre",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+      "de": "    if not (_PARA_QUEM or chave_do_rotulo(rotulo)):",
+      "para": "    if False:",
+      "antigos": [
+        "tests/unit/test_o_seletor_do_lancador_so_abre_com_o_nome_dito.py"
+      ]
+    },
+    {
+      "o_que": "a recusa que aponta um campo leva o foco a ele",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "    if campo:\n        _esquecer_a_pintura(piloto)",
+      "para": "    if False:\n        _esquecer_a_pintura(piloto)",
+      "antigos": [
+        "tests/unit/test_o_seletor_do_lancador_so_abre_com_o_nome_dito.py"
+      ]
+    }
+  ],
+  "nao_mordem": [],
+  "teto_de_letras": {
+    "valor": 64100,
+    "porque": "os três antigos somavam 68 102 letras em 77 testes; juntos, sem os recados dos assert, sem os imports repetidos e sem a busca repetida do módulo, ficam em 64019 com 95 testes, e o arquivo ainda guarda os ajudantes que vinte arquivos das extensões importam; descer mais pede tirar teste que nenhum outro morde no lugar"
+  }
+}

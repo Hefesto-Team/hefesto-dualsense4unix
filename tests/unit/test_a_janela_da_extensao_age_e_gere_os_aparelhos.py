@@ -18,7 +18,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     ManifestoRecusadoError,
     ler_manifesto,
 )
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F401
+from tests.unit.test_aba07_lancadores import (  # noqa: F401
     _a07,
     _fonte,
     _instalar,
@@ -222,7 +222,7 @@ def janela(lar: Any, ctx: Any, tmp_path: pathlib.Path,
     monkeypatch.setattr(a07, "_OPCOES_VIVAS", a07._OpcoesVivas())
 
     def instalar(mod_id: str = "toque", **extra: Any) -> None:
-        _instalar(a07, ctx, _fonte(tmp_path, mod_id, nome=mod_id.title(),
+        _instalar(ctx, _fonte(tmp_path, mod_id, nome=mod_id.title(),
                                    permissoes=(ESTADO,), extra=extra))
 
     def abrir(ponte: _Ponte, mod_id: str = "toque") -> dict[str, Any]:

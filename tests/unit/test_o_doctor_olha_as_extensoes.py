@@ -12,8 +12,8 @@ from typer.testing import CliRunner
 from hefesto_dualsense4unix.cli import cmd_doctor
 from hefesto_dualsense4unix.cli import cmd_mod as cm
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
-from tests.unit import test_a_aba_lancadores_ganha_as_modificacoes as base
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (
+from tests.unit import test_aba07_lancadores as base
+from tests.unit.test_aba07_lancadores import (
     _a07,
     _fonte,
     _instalar,
@@ -44,7 +44,7 @@ def _listar() -> str:
 
 
 def _instalada(a07: Any, ctx: Any, tmp_path: Any, mod_id: str = "toque", **mais: Any) -> None:
-    _instalar(a07, ctx, _fonte(tmp_path, mod_id, nome=mod_id.capitalize(), **mais))
+    _instalar(ctx, _fonte(tmp_path, mod_id, nome=mod_id.capitalize(), **mais))
 
 
 def test_a_ligada_e_viva_diz_viva_nos_dois(lar, ctx, tmp_path) -> None:

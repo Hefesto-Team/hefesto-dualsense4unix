@@ -7,7 +7,7 @@
 "tests/unit/test_a_conta_que_sai_da_frente_solta_os_nos_virtuais.py","laco-do-servico","a sessão que sai solta os nós pelo laço"
 "tests/unit/test_a_cor_do_plastico_entra_pela_porta_do_broker.py","broker","a leitura pelo descritor do broker"
 "tests/unit/test_a_cor_escolhida_vai_ao_disco_e_o_trilho_nao_reescala.py","gatilho-e-luz","a cor da barra de luz gravada"
-"tests/unit/test_a_engrenagem_do_lancador_abre_a_configuracao_dele.py","aba07-lancadores","a engrenagem da aba 07"
+"tests/unit/test_aba07_lancadores.py","aba07-lancadores","a engrenagem da aba 07"
 "tests/unit/test_a_extensao_so_escreve_na_secao_que_a_pilula_lhe_da.py","extensoes","a porta das extensões barra a escrita"
 "tests/unit/test_a_haptica_e_por_aparelho.py","haptica-e-vibracao","o nó de vibração de cada controle; o alto-falante entra só para provar que não o toma"
 "tests/unit/test_a_instalacao_por_pacote_sabe_que_ha_versao_nova.py","install-e-sistema","a consulta de versão nova"

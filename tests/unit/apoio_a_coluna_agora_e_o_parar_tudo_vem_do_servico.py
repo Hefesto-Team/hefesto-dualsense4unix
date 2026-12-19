@@ -17,7 +17,7 @@ from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.mods.porta import Porta
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F401
+from tests.unit.test_aba07_lancadores import (  # noqa: F401
     _a07,
     _fonte,
     _instalar,
@@ -152,7 +152,7 @@ def janela(lar, ctx, tmp_path, monkeypatch):
     monkeypatch.setattr(a07, "_AGORA", a07._Agora())
 
     def abrir(ponte: _Ponte, **extra: Any) -> dict[str, Any]:
-        _instalar(a07, ctx, _fonte(tmp_path, permissoes=(GESTO,), extra=extra))
+        _instalar(ctx, _fonte(tmp_path, permissoes=(GESTO,), extra=extra))
         return a07.configurar_modificacao(ctx, {"v": "toque"}, ponte)
 
     return a07, abrir

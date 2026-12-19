@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 from hefesto_dualsense4unix.mods import opcoes
 from hefesto_dualsense4unix.mods.manifesto import Manifesto
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F401
+from tests.unit.test_aba07_lancadores import (  # noqa: F401
     ctx,
     lar,
 )

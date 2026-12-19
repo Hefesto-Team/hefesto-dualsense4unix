@@ -20,7 +20,7 @@ from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # no
     _Ponte,
     janela,
 )
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F401
+from tests.unit.test_aba07_lancadores import (  # noqa: F401
     ctx,
     lar,
 )

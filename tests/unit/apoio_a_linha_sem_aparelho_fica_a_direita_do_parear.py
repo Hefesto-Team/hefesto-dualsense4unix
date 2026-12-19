@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F401
+from tests.unit.test_aba07_lancadores import (  # noqa: F401
     ctx,
     lar,
 )

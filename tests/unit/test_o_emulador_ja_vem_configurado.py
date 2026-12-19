@@ -11,7 +11,7 @@ from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 from hefesto_dualsense4unix.mods.manifesto import Manifesto, alcances_do_sim
 from tests.conftest import exigir_caixa_do_bwrap
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import _a07, ctx  # noqa: F401
+from tests.unit.test_aba07_lancadores import _a07, ctx  # noqa: F401
 from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import curto  # noqa: F401
 
 

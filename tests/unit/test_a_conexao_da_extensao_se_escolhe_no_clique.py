@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from hefesto_dualsense4unix.interface.desenho_da_experimental import janela_pintada
 from hefesto_dualsense4unix.mods.manifesto import Manifesto
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import ctx, lar  # noqa: F401
+from tests.unit.test_aba07_lancadores import ctx, lar  # noqa: F401
 from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # noqa: F401
     _manifesto,
     _Ponte,

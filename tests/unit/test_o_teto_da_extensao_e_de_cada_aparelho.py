@@ -17,7 +17,7 @@ from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 from hefesto_dualsense4unix.interface import pacotes
 from hefesto_dualsense4unix.mods import porta as porta_das_extensoes
 from hefesto_dualsense4unix.mods.manifesto import Manifesto
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F401
+from tests.unit.test_aba07_lancadores import (  # noqa: F401
     ctx,
     lar,
 )

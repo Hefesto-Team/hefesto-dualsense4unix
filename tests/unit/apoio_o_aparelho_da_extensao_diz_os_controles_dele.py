@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F401
+from tests.unit.test_aba07_lancadores import (  # noqa: F401
     ctx,
     lar,
 )

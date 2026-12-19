@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F401
+from tests.unit.test_aba07_lancadores import (  # noqa: F401
     _a07,
     _fonte,
     _instalar,
@@ -68,7 +68,7 @@ def test_a_janela_do_desenho_tem_a_forma_escolhida() -> None:
 def test_o_clique_em_diario_abre_a_janela_com_o_que_a_extensao_registrou(
         lar, ctx, tmp_path) -> None:
     a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path))
+    _instalar(ctx, _fonte(tmp_path))
     _escrever_o_diario(lar, "toque", [
         "2026-11-05 21:02:10 Apresentou-se ao Hefesto",
         "2026-11-05 23:44:59 O processo parou: o Hefesto pediu"])
@@ -82,7 +82,7 @@ def test_o_clique_em_diario_abre_a_janela_com_o_que_a_extensao_registrou(
 
 def test_o_gesto_de_ligar_e_desligar_aparece_em_frase(lar, ctx, tmp_path) -> None:
     a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path))
+    _instalar(ctx, _fonte(tmp_path))
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     textos = [t for _h, t in _linhas(_folha(a07.mais_da_modificacao(
@@ -106,8 +106,8 @@ def test_o_diario_diz_quem_desligou_a_tela_a_linha_de_comando_ou_o_hefesto(lar) 
 
 def test_o_gesto_de_outra_extensao_nao_entra_no_diario(lar, ctx, tmp_path) -> None:
     a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path))
-    _instalar(a07, ctx, _fonte(tmp_path, "luz", nome="Luz"))
+    _instalar(ctx, _fonte(tmp_path))
+    _instalar(ctx, _fonte(tmp_path, "luz", nome="Luz"))
     a07.ligar_modificacao(ctx, {"v": "luz"}, _Ponte())
     textos = [t for _h, t in _linhas(_folha(a07.mais_da_modificacao(
         ctx, {"v": "toque:diario"}, _Ponte())))]
@@ -117,7 +117,7 @@ def test_o_gesto_de_outra_extensao_nao_entra_no_diario(lar, ctx, tmp_path) -> No
 def test_o_endereco_de_cada_controle_sai_mascarado_na_mesa_mista(
         lar, ctx, tmp_path) -> None:
     a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path))
+    _instalar(ctx, _fonte(tmp_path))
     ctx.mesa[:] = [{"uniq": u, "via": via} for u, via in _MESA]
     _escrever_o_diario(lar, "toque", [
         f"2026-11-05 21:0{i}:00 Aparelho {i + 1} conectado por {via} {u}"
@@ -133,7 +133,7 @@ def test_o_endereco_de_cada_controle_sai_mascarado_na_mesa_mista(
 def test_o_endereco_em_bytes_soltos_sai_mascarado_pelo_dono(
         lar, ctx, tmp_path) -> None:
     a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path))
+    _instalar(ctx, _fonte(tmp_path))
     ctx.mesa[:] = [{"uniq": u, "via": via} for u, via in _MESA]
     soltos = [" ".join(re.split("[:-]", u)) for u, _via in _MESA]
     _escrever_o_diario(lar, "toque", [
@@ -164,7 +164,7 @@ def test_a_pilha_sem_hora_herda_a_da_linha_de_cima(lar) -> None:
 
 def test_sem_diario_a_janela_abre_vazia_e_nao_levanta(lar, ctx, tmp_path) -> None:
     a07 = _a07()
-    _instalar(a07, ctx, _fonte(tmp_path))
+    _instalar(ctx, _fonte(tmp_path))
     lar.diario_dos_gestos.unlink(missing_ok=True)
     folha = _folha(a07.mais_da_modificacao(ctx, {"v": "toque:diario"}, _Ponte()))
     assert "lc-linha" not in folha and "Diário · Toque" in folha

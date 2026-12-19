@@ -21,7 +21,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
 )
 from hefesto_dualsense4unix.mods.porta import Porta
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F401
+from tests.unit.test_aba07_lancadores import (  # noqa: F401
     ctx,
     lar,
 )

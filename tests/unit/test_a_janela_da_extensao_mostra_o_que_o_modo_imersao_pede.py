@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 from hefesto_dualsense4unix.mods.manifesto import Manifesto
-from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F401
+from tests.unit.test_aba07_lancadores import (  # noqa: F401
     _a07,
     _fonte,
     _instalar,
@@ -162,7 +162,7 @@ def janela(lar: Any, ctx: Any, tmp_path: pathlib.Path,
     monkeypatch.setattr(a07, "_AGORA", a07._Agora())
     monkeypatch.setattr(a07, "_VIVA", a07._Viva())
     monkeypatch.setattr(a07, "_anticheat_de", lambda jogo: "")
-    _instalar(a07, ctx, _fonte(tmp_path, permissoes=(ESTADO, MEMORIA),
+    _instalar(ctx, _fonte(tmp_path, permissoes=(ESTADO, MEMORIA),
                                opcoes=[CHAVE, PULSO]))
 
     def abrir(ponte: _Ponte) -> str:
