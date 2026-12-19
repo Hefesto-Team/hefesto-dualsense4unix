@@ -2080,20 +2080,41 @@ def _nenhum_sensor_desligado_atravessa() -> Iterator[None]:
     REGISTRO.limpar()
 
 
+@functools.cache
+def _o_pad_usb_de_fabrica() -> tuple[Any, dict[str, Any]]:
+    from hefesto_dualsense4unix.integrations import pad_usb
+
+    memoria = {
+        nome: valor.copy() if isinstance(valor, dict | list | set) else valor
+        for nome, valor in vars(pad_usb).items()
+        if nome[:1] == "_" and nome[1:2].isupper()
+        and isinstance(valor, dict | list | set | tuple | type(None))
+    }
+    return pad_usb, memoria
+
+
+def _devolver_o_pad_usb_de_fabrica() -> None:
+    pad_usb, memoria = _o_pad_usb_de_fabrica()
+    for nome, valor in memoria.items():
+        atual = getattr(pad_usb, nome)
+        if isinstance(valor, list) and isinstance(atual, list):
+            atual[:] = valor
+        elif isinstance(valor, dict | set) and type(atual) is type(valor):
+            atual.clear()
+            atual.update(valor)
+        else:
+            setattr(pad_usb, nome, valor.copy() if isinstance(valor, dict | list | set) else valor)
+
+
 @pytest.fixture(autouse=True)
 def _nenhum_gadget_a_caminho_atravessa() -> Iterator[None]:
     try:
-        from hefesto_dualsense4unix.integrations import pad_usb
+        _devolver_o_pad_usb_de_fabrica()
     except ModuleNotFoundError:
         yield
         return
-    for estado in (pad_usb._A_CAMINHO, pad_usb._INTERFACE_DO_APARELHO, pad_usb._SEM_PORTA):
-        estado.clear()
-    pad_usb.a_mesa_saiu()
     yield
-    for estado in (pad_usb._A_CAMINHO, pad_usb._INTERFACE_DO_APARELHO, pad_usb._SEM_PORTA):
-        estado.clear()
-    pad_usb.a_mesa_saiu()
+    _devolver_o_pad_usb_de_fabrica()
 
 
 def _leitores_fisicos_vivos() -> dict[int, Any]:

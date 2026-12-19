@@ -9,7 +9,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
@@ -402,3 +402,34 @@ class TestODoctorLeOQueODaemonViu:
             _linha("vpad_parou", "player=3"),
         ])
         assert "[ OK ]" in saida and "[WARN]" not in saida, saida
+
+
+class TestAMemoriaDoPadUsbNaoAtravessaOTeste:
+    antes: ClassVar[dict[str, Any]] = {}
+
+    def test_1_um_teste_suja_toda_memoria_do_modulo(self, tmp_path: Path) -> None:
+        memoria = {
+            nome: valor for nome, valor in vars(pad_usb).items()
+            if nome[:1] == "_" and nome[1:2].isupper()
+            and isinstance(valor, dict | list | set | tuple | type(None))
+        }
+        type(self).antes = {nome: valor.copy() if isinstance(valor, dict | list | set) else valor
+                            for nome, valor in memoria.items()}
+        (tmp_path / "parametros").mkdir()
+        assert pad_usb.medir_a_marca_do_f_hid(str(tmp_path / "parametros")) is False
+        for nome, valor in memoria.items():
+            if isinstance(valor, list):
+                valor.append("sujo")
+            elif isinstance(valor, dict):
+                valor["sujo"] = "sujo"
+            elif isinstance(valor, set):
+                valor.add("sujo")
+            elif nome != "_MARCAS_QUE_FALTAM":
+                setattr(pad_usb, nome, ("sujo",))
+        assert pad_usb.marca_do_f_hid_medida() is False
+
+    def test_2_o_teste_seguinte_ve_o_modulo_de_fabrica(self) -> None:
+        assert type(self).antes
+        sujos = [nome for nome, valor in type(self).antes.items() if getattr(pad_usb, nome) != valor]
+        assert sujos == []
+        assert pad_usb.marca_do_f_hid_medida() is None
