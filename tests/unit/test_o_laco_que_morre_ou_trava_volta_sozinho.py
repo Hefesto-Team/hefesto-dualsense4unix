@@ -528,6 +528,12 @@ def test_a_unit_tem_watchdog_acima_do_pior_laco_parado() -> None:
     assert unit["Service"]["Restart"] == "on-failure"
 
 
+def test_a_memoria_do_servico_nao_vai_para_a_troca() -> None:
+    unit = configparser.ConfigParser(strict=False, interpolation=None)
+    unit.read(UNIT, encoding="utf-8")
+    assert unit["Service"]["MemorySwapMax"] == "0"
+
+
 def test_o_doctor_nao_diz_ok_com_o_tique_velho() -> None:
     agora_ms = round(time.time() * 1000)
     contadores = {"poll.tique.medidos": 900, "poll.tique.estouros": 0}
