@@ -1,0 +1,288 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a leitura do adaptador tira cada campo do lugar certo da estrutura do kernel",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ar_do_adaptador.py",
+   "de": "        acl_mtu, acl_pkts = campos[9], campos[10]\n",
+   "para": "        acl_mtu, acl_pkts = campos[10], campos[9]\n",
+   "antigos": [
+    "tests/unit/test_o_ar_do_adaptador.py"
+   ]
+  },
+  {
+   "o_que": "a ponte que desce devolve a vaga uma vez só",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/governador_do_radio.py",
+   "de": "                if vaga.solta:\n                    return\n                vaga.solta = True\n",
+   "para": "                vaga.solta = True\n",
+   "antigos": [
+    "tests/unit/test_o_governador_do_radio.py"
+   ]
+  },
+  {
+   "o_que": "o canal do Wi-Fi cobre a faixa certa dos canais do Bluetooth",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/faixa_do_wifi.py",
+   "de": "    return FaixaNoBluetooth(PROVAVEL, primeiro, ultimo + 1, informada)\n",
+   "para": "    return FaixaNoBluetooth(PROVAVEL, primeiro, ultimo, informada)\n",
+   "antigos": [
+    "tests/unit/test_a_faixa_do_wifi_se_le_do_networkmanager.py"
+   ]
+  },
+  {
+   "o_que": "a obra do BlueZ sai inteira no fim",
+   "arquivo": "scripts/enxugar_a_obra.sh",
+   "de": "rm -rf \"${obra}\"\n",
+   "para": ":\n",
+   "antigos": [
+    "tests/unit/test_a_obra_do_bluez_sai_no_fim.py"
+   ]
+  },
+  {
+   "o_que": "a soma de duas ondas altas pelo rádio dobra no joelho e não achata o topo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/haptica_bt.py",
+   "de": "    dobrado = min(JOELHO + round((modulo - JOELHO) * _RAZAO), _TETO)\n",
+   "para": "    dobrado = min(modulo, _TETO)\n",
+   "antigos": [
+    "tests/unit/test_a_soma_do_radio_nao_corta.py"
+   ]
+  },
+  {
+   "o_que": "sem o diário do nascimento, o veredito da barra é não sei e nunca limpa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/sinal_da_barra.py",
+   "de": "    if nascimentos is None:\n        return Leitura(\n            alvo=alvo,\n            confianca=CONFIANCA_NAO_SEI,\n",
+   "para": "    if nascimentos is None:\n        return Leitura(\n            alvo=alvo,\n            confianca=CONFIANCA_LIMPA,\n",
+   "antigos": [
+    "tests/unit/test_barra_muda_01_o_sinal_que_nao_le_a_lampada.py"
+   ]
+  },
+  {
+   "o_que": "o conectar que acaba sem aparelho não vira linha de não conectou",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "        if not aparelho or destino not in enderecos or _so_hex(aparelho) in no_ar:\n",
+   "para": "        if destino not in enderecos or (aparelho and _so_hex(aparelho) in no_ar):\n",
+   "antigos": [
+    "tests/unit/test_esquecer_e_limpar_as_conexoes.py"
+   ]
+  },
+  {
+   "o_que": "a busca do dono do adaptador se cancela uma vez só",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/gesto_de_pareamento.py",
+   "de": "                if not self._no_do_adaptador or self._fechada:\n",
+   "para": "                if not self._no_do_adaptador:\n",
+   "antigos": [
+    "tests/unit/test_o_adaptador_nao_trava_ao_cancelar_a_busca.py"
+   ]
+  },
+  {
+   "o_que": "só o controle já pareado e ouvido noutro adaptador vira pedido de pareamento",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "        if not velhos or not ouvidos:\n            continue\n        nome = next(",
+   "para": "        if not ouvidos:\n            continue\n        nome = next(",
+   "antigos": [
+    "tests/unit/test_o_controle_que_pede_para_parear_aparece.py"
+   ]
+  },
+  {
+   "o_que": "o pacote que o nosso buffer perdeu não derruba os hz do controle",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            if anterior is not None and not perdeu:\n                dt = carimbo - anterior\n",
+   "para": "            if anterior is not None:\n                dt = carimbo - anterior\n",
+   "antigos": [
+    "tests/unit/test_os_hz_de_cada_controle.py"
+   ]
+  },
+  {
+   "o_que": "o pareamento que nós iniciamos deixa o aparelho confiável",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/bluez_dbus.py",
+   "de": "        if escrita.feita:\n            self.confiar(caminho, quem=quem)\n        return escrita\n",
+   "para": "        return escrita\n",
+   "antigos": [
+    "tests/unit/test_o_agente_proprio.py"
+   ]
+  },
+  {
+   "o_que": "o BlueZ da casa é a revisão 7 do 5.88, com as curas do master conferidas",
+   "arquivo": "assets/bluez-backport/BASELINE",
+   "de": "REVISAO_ULTIMA=7\n",
+   "para": "REVISAO_ULTIMA=6\n",
+   "antigos": [
+    "tests/unit/test_o_bluez_da_casa_leva_as_curas_depois_do_5_88.py"
+   ]
+  },
+  {
+   "o_que": "o atraso pelo rádio se anota só no controle do rádio, nunca no do cabo",
+   "arquivo": "src/hefesto_dualsense4unix/core/buraco_da_entrada.py",
+   "de": "    if getattr(leitor, \"conType\", None) != ConnectionType.BT:\n        return\n    if conta.uniq is None:\n",
+   "para": "    if conta.uniq is None:\n",
+   "antigos": [
+    "tests/unit/test_o_botao_passa_na_frente_da_vibracao_pelo_radio.py"
+   ]
+  },
+  {
+   "o_que": "o Wi-Fi entra no censo com a banda certa, de 2,4 a 6 GHz",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "    if mhz < 5925:\n        return BANDA_5_GHZ",
+   "para": "    if mhz < 6925:\n        return BANDA_5_GHZ",
+   "antigos": [
+    "tests/unit/test_o_censo_das_ondas.py"
+   ]
+  },
+  {
+   "o_que": "o conectar segue a caixa que o usuário abriu e leva a busca ao adaptador dela",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "            self._destino_pedido = None if novo == agora.destino else novo\n",
+   "para": "            self._destino_pedido = None\n",
+   "antigos": [
+    "tests/unit/test_o_conectar_segue_a_caixa_aberta.py"
+   ]
+  },
+  {
+   "o_que": "a central confere o que aplicou por dez segundos e não mais",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "        fim = min(self._relogio() + self._conferir_s,",
+   "para": "        fim = min(self._relogio() + 2 * self._conferir_s,",
+   "antigos": [
+    "tests/unit/test_a_central_confere_o_que_aplicou.py"
+   ]
+  },
+  {
+   "o_que": "só o controle calado há um minuto pelo rádio é solto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/conexao_zumbi.py",
+   "de": "            if segundos >= self.segundos_para_mudo\n        }\n",
+   "para": "            if segundos >= 0\n        }\n",
+   "antigos": [
+    "tests/unit/test_o_controle_mudo_pelo_radio_e_solto.py"
+   ]
+  },
+  {
+   "o_que": "o enlace que o BlueZ conhece é outro defeito e não vira zumbi",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/conexao_zumbi.py",
+   "de": "        if (link.hci, link.controle) in conhecidos:\n            continue\n        achados.append(link)\n",
+   "para": "        achados.append(link)\n",
+   "antigos": [
+    "tests/unit/test_o_controle_que_conecta_e_nao_vira_controle.py"
+   ]
+  },
+  {
+   "o_que": "a classe do joystick e a do gamepad contam como controle no gesto de pareamento",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/gesto_de_pareamento.py",
+   "de": "CLASSES_MENORES_DE_CONTROLE = (0x01, 0x02)\n",
+   "para": "CLASSES_MENORES_DE_CONTROLE = (0x02,)\n",
+   "antigos": [
+    "tests/unit/test_o_gesto_de_pareamento.py"
+   ]
+  },
+  {
+   "o_que": "a ponte que desce não gasta o ligar aqui enquanto o controle fica no adaptador",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/governador_do_radio.py",
+   "de": "                vaga.solta = True\n                if vaga in self._vagas:\n",
+   "para": "                vaga.solta = True\n                self._autorizados.clear()\n                if vaga in self._vagas:\n",
+   "antigos": [
+    "tests/unit/test_o_governador_02_os_quatro_acertos.py"
+   ]
+  },
+  {
+   "o_que": "o fio do receptor vive só enquanto alguém pergunta, e o prazo renovado se rearma",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "        if falta > 0:\n            self._prazo_dos_receptores = self._agendar_o_prazo_dos_receptores(falta)\n            return\n        from hefesto_dualsense4unix.integrations.receptor_sem_fio import parar_fora_do_laco\n",
+   "para": "        from hefesto_dualsense4unix.integrations.receptor_sem_fio import parar_fora_do_laco\n",
+   "antigos": [
+    "tests/unit/test_o_monitor_do_receptor_para_sem_ninguem_olhando.py"
+   ]
+  },
+  {
+   "o_que": "o nome do adaptador que hospeda o Pro ganha o prefixo Nintendo na frente",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/apelido_do_dongle.py",
+   "de": "    return f\"{PREFIXO_NINTENDO} {limpo}\"\n",
+   "para": "    return f\"{limpo} {PREFIXO_NINTENDO}\"\n",
+   "antigos": [
+    "tests/unit/test_o_nome_do_dongle_e_o_prefixo_que_segura_o_pro.py"
+   ]
+  },
+  {
+   "o_que": "o rádio não chama de volta o controle parado que saiu sem razão do BlueZ",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "            and (dados.get(\"entrega_a_razao\") or dados.get(\"mexia\"))\n        ):",
+   "para": "            and (dados.get(\"entrega_a_razao\") or dados.get(\"mexia\") or True)\n        ):",
+   "antigos": [
+    "tests/unit/test_o_radio_nao_insiste_em_quem_nao_vai_responder.py"
+   ]
+  },
+  {
+   "o_que": "o controle fora do rádio leva só o Connect, sem o Disconnect",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/gesto_de_reconexao.py",
+   "de": "            if esta_conectado(mac, executar=executar) is not False:\n                if com_hid is None:",
+   "para": "            if True:\n                if com_hid is None:",
+   "antigos": [
+    "tests/unit/test_o_reconectar_toca_o_radio.py"
+   ]
+  },
+  {
+   "o_que": "o sinal de cada controle sai com sinal, em dBm negativo, da resposta do adaptador",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ar_do_adaptador.py",
+   "de": "    return int(struct.unpack_from(\"<b\", evento, 9)[0])\n",
+   "para": "    return int(struct.unpack_from(\"<B\", evento, 9)[0])\n",
+   "antigos": [
+    "tests/unit/test_o_sinal_de_cada_controle_diz_se_ele_esta_longe.py"
+   ]
+  },
+  {
+   "o_que": "o teto do rádio conta só os controles, e o teclado parado no mesmo adaptador não o baixa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/governador_do_radio.py",
+   "de": "        ler = self._controles_no_radio\n        if ler is None:\n            return None\n",
+   "para": "        ler = self._controles_no_radio\n        if ler is None or True:\n            return None\n",
+   "antigos": [
+    "tests/unit/test_o_teto_do_radio_so_conta_os_controles.py"
+   ]
+  },
+  {
+   "o_que": "o vigia de zumbi avisa uma vez por episódio e não a cada volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/conexoes.py",
+   "de": "            if linha not in self._avisadas:\n                logger.warning(\"conexao_zumbi\", recado=linha)",
+   "para": "            if True:\n                logger.warning(\"conexao_zumbi\", recado=linha)",
+   "antigos": [
+    "tests/unit/test_o_vigia_de_zumbi_avisa_uma_vez_por_episodio.py"
+   ]
+  },
+  {
+   "o_que": "o vigia do bluetooth solta a trava do rádio entre duas tentativas",
+   "arquivo": "scripts/bt_health_watchdog.sh",
+   "de": "            _soltar_a_trava\n            sleep 2\n",
+   "para": "            sleep 2\n",
+   "antigos": [
+    "tests/unit/test_o_vigia_do_bluetooth_nao_prende_o_radio.py"
+   ]
+  },
+  {
+   "o_que": "o vigia do zumbi lê pelo kernel só os enlaces ACL, e o SCO do fone não é controle",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/conexao_zumbi.py",
+   "de": "            if enlace.tipo != TIPO_ACL or controle is None:",
+   "para": "            if controle is None:",
+   "antigos": [
+    "tests/unit/test_o_vigia_do_zumbi_le_os_enlaces_pelo_kernel.py"
+   ]
+  },
+  {
+   "o_que": "o vigia dá a cada linha do kernel a tag da família dela",
+   "arquivo": "scripts/storm_watch.sh",
+   "de": "unable to enumerate usb device/) tag = \"[USB-71]\"",
+   "para": "unable to enumerate usb device/) tag = \"[USB]\"",
+   "antigos": [
+    "tests/unit/test_o_vigia_ve_as_quatro_familias.py"
+   ]
+  },
+  {
+   "o_que": "o leitor que perdeu o nó esquece o velho e reabre no novo quando o controle volta",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "                self._reset_on_disconnect()\n                self._device_path = None\n            except Exception as exc:",
+   "para": "                self._reset_on_disconnect()\n            except Exception as exc:",
+   "antigos": [
+    "tests/unit/test_reconexao_bt_01_o_leitor_tem_de_voltar_sozinho.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 448000,
+  "porque": "os 31 antigos somam 446 331 letras e a junção 446 552: os nomes trocados nas colisões custam o resto."
+ }
+}

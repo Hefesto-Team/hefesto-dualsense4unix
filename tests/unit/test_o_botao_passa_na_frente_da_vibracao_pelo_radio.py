@@ -16,7 +16,7 @@ from hefesto_dualsense4unix.core import atraso_da_entrada as ae
 from hefesto_dualsense4unix.core import backend_pydualsense as bp
 from hefesto_dualsense4unix.core import buraco_da_entrada as be
 from hefesto_dualsense4unix.daemon.subsystems import governador_do_radio as gov
-from tests.unit.test_o_governador_do_radio import (
+from tests.unit.test_radio import (
     ADAPTADOR_A,
     CONTROLE_1,
     CONTROLE_2,
