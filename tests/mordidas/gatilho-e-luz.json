@@ -1,0 +1,252 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a luz pelo sysfs acha o controle pelo endereço, grava a cor com o brilho cheio e acende o número certo",
+   "arquivo": "src/hefesto_dualsense4unix/core/sysfs_leds.py",
+   "de": "\"1\" if aceso else \"0\") and ok\n",
+   "para": "\"0\" if aceso else \"1\") and ok\n",
+   "antigos": [
+    "tests/core/test_sysfs_leds.py"
+   ]
+  },
+  {
+   "o_que": "a cor escolhida vai ao disco com a procedência do número, e o trilho de brilho não reescala a cor",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
+   "de": "    if numero is not None:\n        campos[\"lightbar_para_o_numero\"] = int(numero)\n",
+   "para": "    if False:\n        campos[\"lightbar_para_o_numero\"] = int(numero)\n",
+   "antigos": [
+    "tests/unit/test_a_cor_escolhida_vai_ao_disco_e_o_trilho_nao_reescala.py"
+   ]
+  },
+  {
+   "o_que": "a luz dança com o som: sobe depressa, desce devagar e a cauda encurta com o ritmo",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/efeitos_de_luz.py",
+   "de": "    return _entre_ritmos(ritmo, 1.0, 0.2)\n",
+   "para": "    return 0.5\n",
+   "antigos": [
+    "tests/unit/test_a_luz_danca_com_o_som.py"
+   ]
+  },
+  {
+   "o_que": "a luz de ambiente e de aviso: a aurora anda de 60 a 20 s por ciclo e nunca sai preta",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/efeitos_de_luz.py",
+   "de": "    return _entre_ritmos(ritmo, 60.0, 20.0)\n",
+   "para": "    return _entre_ritmos(ritmo, 60.0, 30.0)\n",
+   "antigos": [
+    "tests/unit/test_a_luz_de_ambiente_e_de_aviso.py"
+   ]
+  },
+  {
+   "o_que": "a luz do controle nunca sai preta: a cor legada de outro número é fóssil em todo brilho",
+   "arquivo": "src/hefesto_dualsense4unix/core/led_control.py",
+   "de": "    return any(_mesmo_tom(peca.pedida, numero, vizinhanca=False) for numero in numeros)\n",
+   "para": "    return any(peca.pedida == numero for numero in numeros)\n",
+   "antigos": [
+    "tests/unit/test_a_luz_do_controle_nunca_sai_preta.py"
+   ]
+  },
+  {
+   "o_que": "a luz respira a cada tiro: o pico é a cor do perfil no brilho máximo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "    ganho = 255.0 / maior\n",
+   "para": "    ganho = 200.0 / maior\n",
+   "antigos": [
+    "tests/unit/test_a_luz_respira_a_cada_tiro.py"
+   ]
+  },
+  {
+   "o_que": "a porta dos mods dá a cor, a luz e a arte do controle com a barra no desenho",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "            \"barra\": linhas.get(\"lightbar\", {}).get(\"no_svg\")}\n",
+   "para": "            \"barra\": None}\n",
+   "antigos": [
+    "tests/unit/test_a_porta_da_a_cor_a_luz_e_a_arte_do_controle.py"
+   ]
+  },
+  {
+   "o_que": "a prévia do estilo toca no gatilho só do controle pedido e volta ao perfil",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "                     if (norm_mac(c.uniq) or c.uniq) == alvo), None)\n",
+   "para": "                     if (norm_mac(c.uniq) or c.uniq) != \"\"), None)\n",
+   "antigos": [
+    "tests/unit/test_a_previa_do_do_estilo_toca_no_gatilho.py"
+   ]
+  },
+  {
+   "o_que": "a telemetria da corrida chega ao gatilho: o pacote de tamanho estranho não vira estado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/telemetria_de_corrida.py",
+   "de": "    if formato is None:\n        return None\n    s = _SLED.unpack_from(dados, 0)\n",
+   "para": "    if formato is None and not dados:\n        return None\n    s = _SLED.unpack_from(dados, 0)\n",
+   "antigos": [
+    "tests/unit/test_a_telemetria_da_corrida_chega_ao_gatilho.py"
+   ]
+  },
+  {
+   "o_que": "o sentinela vê o escritor cru que apaga a barra e avisa a borda uma vez só",
+   "arquivo": "src/hefesto_dualsense4unix/core/escritor_cru.py",
+   "de": "        return novo, tuple(n for n in novo.nos_segurados if n not in antes)\n",
+   "para": "        return novo, tuple(novo.nos_segurados)\n",
+   "antigos": [
+    "tests/unit/test_escritor_cru_01_a_steam_apaga_a_lightbar.py"
+   ]
+  },
+  {
+   "o_que": "os LEDs de jogador do controle de fora acendem n da esquerda e apagam o resto",
+   "arquivo": "src/hefesto_dualsense4unix/core/external_leds.py",
+   "de": "1 if i <= verdes else 0",
+   "para": "1 if i < verdes else 0",
+   "antigos": [
+    "tests/unit/test_external_leds.py"
+   ]
+  },
+  {
+   "o_que": "a luz animada ganha a lista boa: nenhum efeito passa de três subidas por segundo",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/efeitos_de_luz.py",
+   "de": "    return min(TETO_DO_PISCAR_HZ, hz)\n",
+   "para": "    return hz + 1.0\n",
+   "antigos": [
+    "tests/unit/test_a_luz_animada_ganha_a_lista_boa.py"
+   ]
+  },
+  {
+   "o_que": "a luz e o número não se apagam quando o jogo abre: a cor automática do SDL não pinta a barra",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "        if cor in PALETA_DO_SDL:\n            return \"cor_automatica_do_sdl\"\n",
+   "para": "        if False:\n            return \"cor_automatica_do_sdl\"\n",
+   "antigos": [
+    "tests/unit/test_a_luz_e_o_numero_nao_se_apagam_quando_o_jogo_abre.py"
+   ]
+  },
+  {
+   "o_que": "a volta pede o número no mesmo prazo pelo cabo e pelo rádio e o lugar guardado espera 30 s",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "PRIMARIO_RESERVA_SEC: float = 30.0\n",
+   "para": "PRIMARIO_RESERVA_SEC: float = 5.0\n",
+   "antigos": [
+    "tests/unit/test_a_volta_pede_o_numero_no_mesmo_prazo_pelo_cabo_e_pelo_radio.py"
+   ]
+  },
+  {
+   "o_que": "o número do controle de fora fica calado até a entrega existir",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/external_identity.py",
+   "de": "EXTERNAL_PLAYER_LED_ENABLED = False\n",
+   "para": "EXTERNAL_PLAYER_LED_ENABLED = True\n",
+   "antigos": [
+    "tests/unit/test_lugar_a_mesa_e0_calar_a_luz.py"
+   ]
+  },
+  {
+   "o_que": "o LED do microfone com endereço acende só no controle pedido",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "        if uniq is not None:\n            self._set_mic_led_em(uniq, flag)\n            return\n",
+   "para": "        if False:\n            self._set_mic_led_em(uniq, flag)\n            return\n",
+   "antigos": [
+    "tests/unit/test_mic_da_mesa_o_led_com_endereco.py"
+   ]
+  },
+  {
+   "o_que": "o gatilho diz quando disparou sem trocar o lado esquerdo pelo direito",
+   "arquivo": "src/hefesto_dualsense4unix/core/physical_report_reader.py",
+   "de": "        int(report[l2]) >> TRIGGER_STATE_SHIFT,\n        int(report[r2]) >> TRIGGER_STATE_SHIFT,\n",
+   "para": "        int(report[r2]) >> TRIGGER_STATE_SHIFT,\n        int(report[l2]) >> TRIGGER_STATE_SHIFT,\n",
+   "antigos": [
+    "tests/unit/test_o_gatilho_diz_quando_disparou.py"
+   ]
+  },
+  {
+   "o_que": "o LED de quem espera não enche o diário",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        if self._espera(self._players.get(mac)):\n            self._led_indisponivel -= {mac}\n            return False\n",
+   "para": "        if False:\n            self._led_indisponivel -= {mac}\n            return False\n",
+   "antigos": [
+    "tests/unit/test_o_led_de_quem_espera_nao_enche_o_diario.py"
+   ]
+  },
+  {
+   "o_que": "o catálogo de efeitos só tem o que funciona: nenhuma imersão repete a outra",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/efeitos_de_imersao.py",
+   "de": "            yield imersao, modo, \"\", dict(imersao.ajustes[modo])\n",
+   "para": "            yield imersao, modo, \"\", {}\n",
+   "antigos": [
+    "tests/unit/test_o_catalogo_de_efeitos_so_tem_o_que_funciona.py"
+   ]
+  },
+  {
+   "o_que": "o rumble do jogo chega ao dedo só com o gatilho apertado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "            quer = (degrau > 0 and self.apertado(uniq, lado) and lado not in do_ritmo\n",
+   "para": "            quer = (degrau > 0 and lado not in do_ritmo\n",
+   "antigos": [
+    "tests/unit/test_o_rumble_do_jogo_chega_ao_dedo_no_gatilho.py"
+   ]
+  },
+  {
+   "o_que": "a imersão com momentos liga o motor do gatilho",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "    if planos_do_perfil(perfil):\n        base = replace(base, momentos_da_imersao=True)\n",
+   "para": "    if False:\n        base = replace(base, momentos_da_imersao=True)\n",
+   "antigos": [
+    "tests/unit/test_os_momentos_da_imersao_tocam_no_gatilho.py"
+   ]
+  },
+  {
+   "o_que": "o tique só repinta a luz que o kernel perdeu",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "        lida = node.cor_perdida(cor)\n        if lida is None:\n            return False\n",
+   "para": "        lida = node.cor_perdida(cor)\n        if False:\n            return False\n",
+   "antigos": [
+    "tests/unit/test_o_tique_so_repinta_a_luz_que_o_kernel_perdeu.py"
+   ]
+  },
+  {
+   "o_que": "o X volta com a cor do plástico: a casa é o tom mais perto",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
+   "de": "    return _hex(min(tons, key=lambda t: sum((a - b) ** 2\n",
+   "para": "    return _hex(max(tons, key=lambda t: sum((a - b) ** 2\n",
+   "antigos": [
+    "tests/unit/test_o_x_volta_com_a_cor_do_plastico.py"
+   ]
+  },
+  {
+   "o_que": "o gatilho de várias posições aceita os parâmetros aninhados",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+   "de": "        return bool(self.params) and isinstance(self.params[0], list)\n",
+   "para": "        return False\n",
+   "antigos": [
+    "tests/unit/test_schema_multi_position.py"
+   ]
+  },
+  {
+   "o_que": "os modos de depuração do firmware são recusados",
+   "arquivo": "src/hefesto_dualsense4unix/core/trigger_effects.py",
+   "de": "    if mode in MODOS_DE_DEPURACAO:\n        raise ValueError(\n",
+   "para": "    if False:\n        raise ValueError(\n",
+   "antigos": [
+    "tests/unit/test_trigger_canon_01.py"
+   ]
+  },
+  {
+   "o_que": "o modo do gatilho sobrevive ao ciclo do conversor",
+   "arquivo": "src/hefesto_dualsense4unix/app/draft_config.py",
+   "de": "            params=_trigger_params_para_disco(triggers.left),\n",
+   "para": "            params=list(reversed(_trigger_params_para_disco(triggers.left))),\n",
+   "antigos": [
+    "tests/unit/test_z4_conversor_de_gatilho.py"
+   ]
+  },
+  {
+   "o_que": "os efeitos de luz dos periféricos RGB: o que tem a cor do controle exige cor",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+   "de": "                        \"cor-da-temperatura\", \"respira-em-cores\")\n",
+   "para": "                        \"cor-da-temperatura\", \"respira-em-cores\", \"vaivem\")\n",
+   "antigos": [
+    "tests/unit/test_os_efeitos_de_luz_dos_perifericos_rgb.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 329000,
+  "porque": "os 27 antigos somam 327 611 letras e a junção 327 134: a junção tirou o que se repetia."
+ }
+}

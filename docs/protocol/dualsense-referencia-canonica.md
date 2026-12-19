@@ -1322,7 +1322,7 @@ E a medição trouxe DUAS correções ao que estava escrito aqui:
 E o aceite de produto mudou o objetivo da correção: os dois nomes estão
 certos, porque é essa a sensação de usar cada um. Os cinco que funcionam **não
 foram tocados** — os bytes deles viraram dado, travados em
-`tests/unit/test_trigger_canon_01.py`. Os sete que não faziam nada passaram a
+`tests/unit/test_gatilho_e_luz.py`. Os sete que não faziam nada passaram a
 mandar o modo oficial correto COM o bitmask de zonas.
 
 **E refutou um bug registrado** (feito em 01/08, ver `trigger_effects.py`): o
@@ -1347,7 +1347,7 @@ SÃO expressáveis.
 > Eles ficaram **fora dos dois grupos** da cura: não estão entre os SETE que
 > o usuário mediu como inertes e que foram corrigidos, nem entre os CINCO que o usuário
 > aprovou pela sensação e cujos bytes viraram dado travado em
-> `tests/unit/test_trigger_canon_01.py`. Caíram no vão.
+> `tests/unit/test_gatilho_e_luz.py`. Caíram no vão.
 >
 > **Grau: BAIXA, e a incerteza é real, não formal.** O critério que os condena é
 > a decodificação desta seção, que é ALTA; mas a §4 também registra que os
