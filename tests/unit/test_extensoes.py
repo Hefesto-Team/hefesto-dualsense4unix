@@ -6629,11 +6629,7 @@ def _um(mesa: _MesaE19, perfil: Profile, metodo: str) -> tuple[dict[str, Any], b
 
 
 def test_todo_metodo_que_escreve_no_controle_tem_secao_e_metodo_novo_sem_ela_reprova() -> None:
-    fonte = Path(porta_mod.__file__).read_text(encoding="utf-8")
-    ditos = set(re.findall(r'metodo [=!]= "([a-z_.]+)"', fonte))
-    for tupla in re.findall(r"metodo in \(([^)]*)\)", fonte):
-        ditos |= set(re.findall(r'"([a-z_.]+)"', tupla))
-    ditos |= set(porta_mod._ESCRITAS) | set(porta_mod._DE_FORA) | set(porta_mod._DA_MEMORIA)
+    ditos = set(porta_mod.METODOS_DA_PORTA)
     assert ditos == set(ESCREVEM) | NAO_ESCREVEM, (
         "método novo na porta: diga em ESCREVEM a seção que o cala, ou em NAO_ESCREVEM")
     canais = {c for c, _s, _t in porta_mod._ESCRITAS.values()} | set(porta_mod._DE_FORA.values())
@@ -19763,3 +19759,59 @@ def test_o_sinal_do_filho_e_o_sigterm(curto_e65: Path) -> None:
         return marca.exists()
 
     assert asyncio.run(corrida())
+
+
+def _metodos_da_tabela_do_contrato() -> set[str]:
+    contrato = Path(__file__).resolve().parents[2] / "docs/protocol/porta-das-modificacoes.md"
+    secao = contrato.read_text(encoding="utf-8").split("\n## Os métodos\n", 1)[1]
+    secao = secao.split("\n## ", 1)[0]
+    return set(re.findall(r"^\| `([a-z_]+\.[a-z_]+)` \|", secao, re.MULTILINE))
+
+
+def _frases_do_despacho(metodos: set[str], tmp: Path) -> dict[str, tuple[str, str]]:
+    from hefesto_dualsense4unix.mods.porta import _Conexao
+
+    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+        return {"status": "ok"}
+
+    async def corrida() -> dict[str, tuple[str, str]]:
+        porta = Porta(tmp / "m.sock", EventBus(), escritor=escritor,
+                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None)
+        frases: dict[str, tuple[str, str]] = {}
+        for metodo in sorted(metodos):
+            cru = json.dumps({"jsonrpc": "2.0", "id": 1, "method": metodo,
+                              "params": {}}).encode("utf-8")
+            par = []
+            for sessao in (_Credencial("ext", os.getpid(), frozenset()), None):
+                resposta = await asyncio.wait_for(
+                    porta._despachar(_Conexao(sessao=sessao), None, cru, None), 5)
+                par.append(json.loads(resposta).get("error", {}).get("message", ""))
+            frases[metodo] = (par[0], par[1])
+        return frases
+
+    return asyncio.run(corrida())
+
+
+def test_a_lista_fechada_e_o_que_o_despacho_atende(tmp_path: Path) -> None:
+    from hefesto_dualsense4unix.mods.porta import METODOS_DA_PORTA
+
+    inventado = "metodo.inventado"
+    frases = _frases_do_despacho({*METODOS_DA_PORTA, inventado}, tmp_path)
+    nao_atendidos = {m for m, (com, sem) in frases.items()
+                     if com == f"método desconhecido: {m}"
+                     and sem == "a primeira palavra é mod.ola"}
+    assert nao_atendidos == {inventado}
+    assert all(frases[m][0] == f"método desconhecido: {m}" for m in ("mod.ola", "aparelho.abrir"))
+    assert len(METODOS_DA_PORTA) >= 32
+
+
+def test_a_tabela_do_contrato_e_a_lista_fechada() -> None:
+    from hefesto_dualsense4unix.mods.porta import METODOS_DA_PORTA
+
+    assert _metodos_da_tabela_do_contrato() == set(METODOS_DA_PORTA)
+
+
+def test_o_kit_fala_a_mesma_porta_que_o_nucleo() -> None:
+    from hefesto_dualsense4unix.mods import API_DAS_MODIFICACOES
+
+    assert kit.API_DA_PORTA == API_DAS_MODIFICACOES

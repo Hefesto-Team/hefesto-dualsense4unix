@@ -130,6 +130,9 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `chave.ligar` | `{}` | a `chave` no manifesto instalado | `{ligada}` |
 | `tela.ver` | `{tela?: {regioes: [...]}}` | `ler:jogo.tela` | `{status}` |
 | `tela.parar` | `{}` | `ler:jogo.tela` | `{status}` |
+| `memoria.varrer` | `{tipo, valor}` | `ler:jogo.memoria` | `{token, contagem}`, e o `endereco` quando sobra um | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| `memoria.refinar` | `{token, comparacao, valor}` | `ler:jogo.memoria` | `{token, contagem}`, e o `endereco` quando sobra um | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| `extensao.resposta` | `{para: id, dados}` (até 64 KB) | a mensagem `para` ser desta extensão e estar à espera | `{entregue: true}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `aparelho.abrir` | `{ficha, no}`, primeira e única palavra da conexão | `aparelhos` e o aparelho declarado | `{no}`, com o descritor do nó junto (`SCM_RIGHTS`) |
 
 O `uniq` que a extensão recebe (na lista, em todo envelope e em todo evento) é um apelido do controle, `ctl-` e 20

@@ -1700,62 +1700,28 @@ class Porta:
                     "api": API_DAS_MODIFICACOES,
                     "permissoes": sorted(con.sessao.permissoes),
                 })
-            if metodo == "eventos.assinar":
-                return _resposta(req_id, self._assinar(con, writer, params))
-            if metodo == "eventos.desassinar":
-                return _resposta(req_id, self._desassinar(con, params))
-            if metodo == "eventos.publicar":
-                return _resposta(req_id, self._publicar(con, params))
-            if metodo in ("tela.ver", "tela.parar"):
-                return _resposta(req_id, self._ver_a_tela(con, metodo, params))
-            if metodo == "acessorios.estado":
-                return _resposta(req_id, self._estado_dos_acessorios(con, params))
-            if metodo == "luz.pulso":
-                return _resposta(req_id, self._pulsar(con.sessao, params))
-            if metodo == "lancador.jogos":
-                return _resposta(req_id, self._jogos_do_lancador(con.sessao, params))
-            if metodo == "lancador.abrir":
-                return _resposta(req_id, await self._abrir_do_lancador(con.sessao, params))
-            if metodo == "chave.ligar":
-                return _resposta(req_id, await self._ligar_a_chave_de(con.sessao))
-            if metodo == "controles.lista":
-                return _resposta(req_id, await asyncio.to_thread(
-                    self._lista_dos_controles, con.sessao))
-            if metodo == "arte.controle":
-                return _resposta(req_id, await asyncio.to_thread(
-                    arte_do_controle, con.sessao, params))
-            if metodo == "mira.peso":
-                return _resposta(req_id, await self._pesar_a_mira(con.sessao, params))
-            if metodo == "mira.ligada":
-                return _resposta(req_id, await self._ligar_a_mira(con.sessao, params))
-            if metodo == "vibracao.escala":
-                return _resposta(req_id, self._escalar_a_vibracao(con.sessao, params))
-            if metodo == "corpo.ligar":
-                return _resposta(req_id, self._ligar_o_corpo(con.sessao, params))
-            if metodo == "acessivel.ligar":
-                return _resposta(req_id, self._ligar_o_acessivel(con.sessao, params))
-            if metodo == "alto_falante.ligar":
-                return _resposta(req_id, self._ligar_o_alto_falante(con.sessao, params))
-            if metodo in _DA_MEMORIA:
-                return _resposta(req_id, await self._varrer(con.sessao, metodo, params))
-            if metodo in _DE_FORA:
-                return _resposta(req_id, await self._de_fora(con.sessao, metodo, params))
-            if metodo == "extensao.resposta":
-                return _resposta(req_id, self._responder(con.sessao.mod_id, params))
-            if metodo in _ESCRITAS:
-                marca_do_gesto = gesto_de_agora.set(f"mod:{con.sessao.mod_id}:{metodo}")
-                try:
-                    feito = await self._escrever(con.sessao, metodo, params)
-                finally:
-                    gesto_de_agora.reset(marca_do_gesto)
-                if metodo == "vibracao.set":
-                    _anotar_a_vibracao(con, params)
-                return _resposta(req_id, feito)
-            raise RecusaError(CODE_METHOD_NOT_FOUND, f"método desconhecido: {metodo}")
+            atender = _ATENDIDOS.get(metodo)
+            if atender is None:
+                raise RecusaError(CODE_METHOD_NOT_FOUND, f"método desconhecido: {metodo}")
+            feito = atender(self, con, con.sessao, writer, metodo, params)
+            if inspect.isawaitable(feito):
+                feito = await feito
+            return _resposta(req_id, feito)
         except RecusaError as recusa:
             if con.sessao is not None:
                 self._anotar_a_recusa(con.sessao.mod_id, recusa)
             return _erro(req_id, recusa.codigo, recusa.frase, recusa.dados)
+
+    async def _escrever_pela_conexao(self, con: _Conexao, sessao: _Credencial, metodo: str,
+                                     params: dict[str, Any]) -> Any:
+        marca_do_gesto = gesto_de_agora.set(f"mod:{sessao.mod_id}:{metodo}")
+        try:
+            feito = await self._escrever(sessao, metodo, params)
+        finally:
+            gesto_de_agora.reset(marca_do_gesto)
+        if metodo == "vibracao.set":
+            _anotar_a_vibracao(con, params)
+        return feito
 
     def _cobrar_o_pedido(self, con: _Conexao) -> RecusaError | None:
         agora = self._relogio()
@@ -3322,6 +3288,38 @@ class Porta:
         if uniq in juntos:
             self._apertados = {u: b for u, b in juntos.items() if u != uniq}
         return _os_apertados(juntos.get(uniq))
+
+
+_Atender = Callable[
+    ["Porta", _Conexao, _Credencial, asyncio.StreamWriter, str, dict[str, Any]], Any]
+
+_ATENDIDOS: dict[str, _Atender] = {
+    "eventos.assinar": lambda p, con, s, w, m, a: p._assinar(con, w, a),
+    "eventos.desassinar": lambda p, con, s, w, m, a: p._desassinar(con, a),
+    "eventos.publicar": lambda p, con, s, w, m, a: p._publicar(con, a),
+    "tela.ver": lambda p, con, s, w, m, a: p._ver_a_tela(con, m, a),
+    "tela.parar": lambda p, con, s, w, m, a: p._ver_a_tela(con, m, a),
+    "acessorios.estado": lambda p, con, s, w, m, a: p._estado_dos_acessorios(con, a),
+    "luz.pulso": lambda p, con, s, w, m, a: p._pulsar(s, a),
+    "lancador.jogos": lambda p, con, s, w, m, a: p._jogos_do_lancador(s, a),
+    "lancador.abrir": lambda p, con, s, w, m, a: p._abrir_do_lancador(s, a),
+    "chave.ligar": lambda p, con, s, w, m, a: p._ligar_a_chave_de(s),
+    "controles.lista": lambda p, con, s, w, m, a: asyncio.to_thread(p._lista_dos_controles, s),
+    "arte.controle": lambda p, con, s, w, m, a: asyncio.to_thread(arte_do_controle, s, a),
+    "mira.peso": lambda p, con, s, w, m, a: p._pesar_a_mira(s, a),
+    "mira.ligada": lambda p, con, s, w, m, a: p._ligar_a_mira(s, a),
+    "vibracao.escala": lambda p, con, s, w, m, a: p._escalar_a_vibracao(s, a),
+    "corpo.ligar": lambda p, con, s, w, m, a: p._ligar_o_corpo(s, a),
+    "acessivel.ligar": lambda p, con, s, w, m, a: p._ligar_o_acessivel(s, a),
+    "alto_falante.ligar": lambda p, con, s, w, m, a: p._ligar_o_alto_falante(s, a),
+    "extensao.resposta": lambda p, con, s, w, m, a: p._responder(s.mod_id, a),
+    **dict.fromkeys(_DA_MEMORIA, lambda p, con, s, w, m, a: p._varrer(s, m, a)),
+    **dict.fromkeys(_DE_FORA, lambda p, con, s, w, m, a: p._de_fora(s, m, a)),
+    **dict.fromkeys(
+        _ESCRITAS, lambda p, con, s, w, m, a: p._escrever_pela_conexao(con, s, m, a)),
+}
+
+METODOS_DA_PORTA: frozenset[str] = frozenset({"mod.ola", "aparelho.abrir", *_ATENDIDOS})
 
 
 def _maximos_do_estado(bruto: Any) -> dict[str, float]:
