@@ -9,7 +9,7 @@ Os defeitos que mais custaram ao projeto tinham a mesma forma: uma correção ce
 máquina, e errada para os outros. As regras que evitam isso estavam espalhadas em decisões, guias e conversas. Este
 documento junta as dez que mais evitam defeito, na ordem de importância, para quem chega ler em dois minutos. Vale
 para código, texto e revisão, de gente ou de IA. Os títulos são os mesmos no [README](../README.md) e no
-[CONTRIBUTING](../.github/CONTRIBUTING.md); `tests/unit/test_as_dez_regras_tem_uma_fonte_so.py` reprova se divergirem.
+[CONTRIBUTING](../.github/CONTRIBUTING.md); `tests/unit/test_portao_processo.py` reprova se divergirem.
 
 ## Decisão
 

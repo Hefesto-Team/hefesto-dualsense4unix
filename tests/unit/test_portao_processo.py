@@ -1,0 +1,444 @@
+from __future__ import annotations
+
+import re
+from pathlib import Path
+import pytest
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+from types import SimpleNamespace
+
+
+RAIZ = Path(__file__).resolve().parents[2]
+
+
+REGRAS = RAIZ / "docs" / "REGRAS.md"
+
+
+VITRINES = ("README.md", ".github/CONTRIBUTING.md")
+
+
+def _titulos_do_adr() -> list[str]:
+    achados = re.findall(r"^### (\d+)\. (.+)$", REGRAS.read_text(encoding="utf-8"), re.M)
+    assert [int(n) for n, _ in achados] == list(range(1, len(achados) + 1))
+    return [t.strip() for _, t in achados]
+
+
+def _titulos_da_vitrine(caminho: str) -> list[str]:
+    texto = (RAIZ / caminho).read_text(encoding="utf-8")
+    secao = re.search(r"^## As dez regras\n(.*?)(?=^## |\Z)", texto, re.M | re.S)
+    assert secao
+    return [t.strip() for t in re.findall(r"^\d+\. (.+)$", secao.group(1), re.M)]
+
+
+def test_as_regras_sao_dez() -> None:
+    assert len(_titulos_do_adr()) == 10
+
+
+@pytest.mark.parametrize("caminho", VITRINES)
+def test_a_vitrine_repete_os_titulos_do_adr(caminho: str) -> None:
+    assert _titulos_da_vitrine(caminho) == _titulos_do_adr()
+
+
+@pytest.mark.parametrize("caminho", VITRINES)
+def test_a_vitrine_aponta_o_adr(caminho: str) -> None:
+    alvos = re.findall(r"\]\(([^)]*REGRAS\.md)\)", (RAIZ / caminho).read_text(encoding="utf-8"))
+    assert alvos and all((RAIZ / caminho).parent.joinpath(a).resolve() == REGRAS for a in alvos)
+
+
+def test_toda_regra_diz_como_se_confere_e_a_regua_citada_existe() -> None:
+    texto = REGRAS.read_text(encoding="utf-8")
+    blocos = re.split(r"^### \d+\. .+$", texto.split("## Consequências")[0], flags=re.M)[1:]
+    assert all("**Como se confere:**" in b for b in blocos)
+    citados = re.findall(r"`((?:tests|scripts|docs)/[^` ]+)`", texto)
+    assert citados and not [c for c in citados if not (RAIZ / c).exists()]
+    portoes = (RAIZ / "scripts" / "portoes.sh").read_text(encoding="utf-8")
+    listas = re.findall(r"port(?:ão|ões)\s+((?:`[^`]+`(?:,\s+|\s+e\s+)?)+)", texto)
+    nomes = [n for lista in listas for n in re.findall(r"`([^`]+)`", lista) if "/" not in n]
+    assert len(nomes) >= 5 and not [n for n in nomes if f'"{n}|' not in portoes]
+
+
+FONTE = RAIZ / "scripts" / "enxuto.py"
+
+
+def _carregar(nome: str):
+    spec = importlib.util.spec_from_file_location(nome, RAIZ / "scripts" / f"{nome}.py")
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules[nome] = modulo
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+enxuto = _carregar("enxuto")
+
+
+CASOS = [
+    ("a.py", 'def f():\n    """Diz."""\n    return "# fica"  # sai\n', 'def f():\n    return "# fica"\n'),
+    ("a.py", 'class E(Exception):\n    """Só isto."""\n', "class E(Exception):\n    ...\n"),
+    ("a.py", "import x  # noqa: F401\n", None),
+    ("a.py", '"""A ajuda."""\nprint(__doc__)\n', None),
+    ("a.py", "# /// script\n# dependencies = []\n# ///\nx = 1\n", None),
+    ("a.sh", "#!/bin/sh\n# sai\ncat <<F\n# fica\nF\necho \"#\" ok # sai\n", '#!/bin/sh\ncat <<F\n# fica\nF\necho "#" ok\n'),
+    ("a.sh", "# sai\nawk '{ print substr($0, 2) }' x\n", "awk '{ print substr($0, 2) }' x\n"),
+    ("a.py", "x = 1\n\n# sai\n", "x = 1\n"),
+    ("a.gd", 'var a = "#fff" # sai\n', 'var a = "#fff"\n'),
+    ("a.cs", 'var u = $"http://{a["//"]}"; // sai\nvar p = @"c:\\"; /* sai */ var z = 1;\n',
+     'var u = $"http://{a["//"]}";\nvar p = @"c:\\";   var z = 1;\n'),
+    ("a.js", "const r = /[/*]/; // sai\nconst t = `//${'`'}`;\n", "const r = /[/*]/;\nconst t = `//${'`'}`;\n"),
+    ("a.css", "/* sai */\na { b: url(//x) }\n", "a { b: url(//x) }\n"),
+    ("a.md", "# Título\n", None),
+]
+
+
+@pytest.mark.parametrize(("nome", "antes", "depois"), CASOS)
+def test_tira_o_comentario_e_deixa_o_que_o_programa_le(nome, antes, depois):
+    limpo = enxuto.limpar(nome, antes)
+    assert limpo == (antes if depois is None else depois)
+    assert enxuto.limpar(nome, limpo) == limpo
+
+
+def test_o_que_nao_se_prova_fica_como_esta():
+    for nome, texto in (("a.py", "def (:  # x\n"), ("a.sh", "# x\nif\n"), ("a.sh", '# ajuda\nsed -n 1p "$0"\n'),
+                        ("a.cs", 'var a = "sem fecho; // x\n')):
+        with pytest.raises(enxuto.NaoProvou):
+            enxuto.limpar(nome, texto)
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    for chave in [c for c in os.environ if c.startswith(("GIT_", "GITHUB_"))]:
+        monkeypatch.delenv(chave)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    monkeypatch.chdir(tmp_path)
+
+    def git(*a, ok=True):
+        r = subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.org", *a], capture_output=True, text=True)
+        assert not ok or r.returncode == 0
+        return r.stdout + ("" if ok else r.stderr)
+    git("init", "-q", "-b", "dev")
+    Path("a.py").write_text("x = 1\n")
+    Path("b.py").write_text("y = 1\n")
+    git("add", "a.py", "b.py")
+    git("commit", "-qm", "base")
+    assert subprocess.run([sys.executable, FONTE, "ligar", "."]).returncode == 0
+    return git
+
+
+def test_o_gancho_conserta_o_commit_e_nao_leva_o_que_nao_foi_escolhido(repo):
+    Path("a.py").write_text("# sai\nx = 2\n")
+    repo("add", "a.py")
+    Path("a.py").write_text("# sai\nx = 2\nz = 3\n")
+    repo("commit", "-qm", "parcial")
+    assert repo("show", "HEAD:a.py") == "x = 2\n"
+    assert Path("a.py").read_text() == "x = 2\nz = 3\n"
+    Path("b.py").write_text("# sai\ny = 2\n")
+    repo("commit", "-qm", "por caminho", "--", "b.py")
+    assert repo("show", "HEAD:b.py") == "y = 2\n"
+    assert repo("status", "--short", "b.py") == ""
+
+
+def test_o_lixo_sai_do_commit_e_fica_na_pasta(repo):
+    Path("a.py.orig").write_text("x\n")
+    Path("c.py").write_text("c = 1\n")
+    repo("add", "a.py.orig", "c.py")
+    repo("commit", "-qm", "lixo")
+    assert "a.py.orig" not in repo("ls-files")
+    assert Path("a.py.orig").is_file()
+
+
+def test_o_arquivo_intocavel_e_o_que_so_gente_decide(repo):
+    Path(".gitattributes").write_text("v.py ia-literal\n")
+    Path("v.py").write_text("# fica\nv = 1\n")
+    Path("third_party").mkdir()
+    Path("third_party/t.py").write_text("# fica\nt = 1\n")
+    Path("c1.txt").write_text("repetido " * 40)
+    shutil.copy("c1.txt", "c2.txt")
+    Path("test_t.py").write_text(
+        "from pathlib import Path\nimport produto\n\n\ndef test_texto():\n    assert 'x' in Path('a.py').read_text()\n\n\n"
+        "def test_faz():\n    assert produto.x(Path('a.py').read_text()) == 1\n")
+    repo("add", ".")
+    repo("commit", "-qm", "avisos")
+    saida = subprocess.run([sys.executable, FONTE, "pr", "HEAD~1"], capture_output=True, text=True).stdout
+    assert "# fica" in repo("show", "HEAD:v.py")
+    assert "# fica" in repo("show", "HEAD:third_party/t.py")
+    assert "igual a c2.txt" in saida
+    assert "test_texto só confere texto" in saida
+    assert "test_faz" not in saida
+    Path("c1.txt").write_text("outro " * 60)
+    shutil.copy("c1.txt", "c2.txt")
+    repo("add", ".")
+    repo("commit", "-qm", "o par de antes muda junto")
+    assert "igual a" not in subprocess.run([sys.executable, FONTE, "pr", "HEAD~1"], capture_output=True, text=True).stdout
+
+
+def test_o_robo_do_conserto_assina_e_outro_robo_nao():
+    autoria = _carregar("check_autoria")
+    casa = (frozenset({"Ana"}), frozenset({"ana@example.org"}))
+    robo = (autoria.ROBO_NOME, autoria.ROBO_ENDERECO)
+    github = (autoria.GITHUB_NOME, autoria.GITHUB_ENDERECO)
+    assert autoria._identidades_do_commit(*robo, *github, casa) == []
+    assert autoria._identidades_do_commit(*robo, *robo, casa) == []
+    assert autoria._identidades_do_commit("outro[bot]", "outro[bot]@users.noreply.github.com", *github, casa)
+    assert autoria._identidades_do_commit(*robo, "Beto", "beto@example.org", casa)
+
+
+def test_ligar_convive_com_o_gancho_que_ja_existe(repo):
+    gancho = Path(".git/hooks/pre-commit")
+    gancho.write_text("#!/usr/bin/env bash\ntouch rodou\n")
+    for _ in range(2):
+        assert subprocess.run([sys.executable, FONTE, "ligar", "."]).returncode == 0
+    assert gancho.read_text().count("commit || exit 1") == 1
+    Path("a.py").write_text("# sai\nx = 5\n")
+    repo("commit", "-qam", "os dois")
+    assert repo("show", "HEAD:a.py") == "x = 5\n"
+    assert Path("rodou").is_file()
+
+
+def _painel():
+    spec = importlib.util.spec_from_file_location("_painel_para_o_teste", RAIZ / "scripts/painel.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _sprint(raiz: Path, ident: str, estado: str) -> None:
+    pasta = raiz / "docs/process/sprints"
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / f"2026-12-14-{ident}.md").write_text(
+        f"---\nsprint: {ident}\nestado: {estado}\nposse: {{}}\n---\n\n# O título de {ident}\n", encoding="utf-8")
+
+
+def _pacote(raiz: Path, nome: str, corpo: str = "") -> None:
+    pasta = raiz / "src/hefesto_dualsense4unix" / nome
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / "__init__.py").write_text(corpo, encoding="utf-8")
+
+
+def _linha(html: str, frente: str) -> list[str]:
+    linha = re.search(rf'<div class="fr" data-frente="{frente}">.*?<span class="mono">(.*?)</span>', html)
+    assert linha
+    return re.findall(r"<b>(\d+)</b>", linha.group(1))
+
+
+def _total(html: str, numero: str) -> str:
+    total = re.search(rf'<b data-total="{numero}"[^>]*>(?:<span data-abertas>)?([\d.]+)<', html)
+    assert total
+    return total.group(1)
+
+
+def _area(html: str, area: str) -> str:
+    linha = re.search(rf'<div class="ar" data-area="{area}">.*?<span class="mono">([\d.]+)</span>', html)
+    assert linha
+    return linha.group(1)
+
+
+def test_a_sprint_a_mais_muda_a_contagem_e_o_pacote_a_mais_aparece_no_mapa(tmp_path: Path) -> None:
+    painel = _painel()
+    saida = tmp_path / "fora/painel.html"
+    frentes = tmp_path / "frentes.tsv"
+    frentes.write_text("som\taberta\tUM-01\tx\nsom\tfeita\tDOIS-01\tx\npeso\taberta\tTRES-01\tx\n", encoding="utf-8")
+    _sprint(tmp_path, "UM-01", "aberta")
+    _sprint(tmp_path, "DOIS-01", "feita")
+    _sprint(tmp_path, "TRES-01", "aberta")
+    _pacote(tmp_path, "core")
+    _pacote(tmp_path, "daemon", "from hefesto_dualsense4unix.core import x\n")
+
+    antes = painel.gerar(tmp_path, saida, frentes)
+    mapa_antes = painel.gerar_mapa(tmp_path, saida)
+    assert _linha(antes, "som") == ["1", "1", "0"]
+    assert 'href="painel-mapa.html"' in antes
+    assert 'data-de="daemon" data-para="core"' in mapa_antes
+    assert 'data-pacote="mentira"' not in mapa_antes
+    tokens = (RAIZ / "src/hefesto_dualsense4unix/interface/topo.html").read_text(encoding="utf-8")
+    fundo = re.search(r"--app-bg:\s*([^;]+);", tokens)
+    assert fundo and f"--app-bg:{fundo.group(1)};" in antes.replace(" ", "")
+
+    _sprint(tmp_path, "QUATRO-01", "aberta")
+    _sprint(tmp_path, "CINCO-01", "espera-teste-no-aparelho")
+    frentes.write_text(frentes.read_text(encoding="utf-8") + "som\taberta\tQUATRO-01\tx\nsom\tespera\tCINCO-01\tx\n",
+                       encoding="utf-8")
+    _pacote(tmp_path, "mentira", "from ..daemon import y\n")
+
+    depois = painel.gerar(tmp_path, saida, frentes)
+    mapa_depois = painel.gerar_mapa(tmp_path, saida)
+    assert _linha(depois, "som") == ["1", "2", "1"]
+    assert _total(depois, "sprints") == "3"
+    assert "1 em outros estados · 1 feitas" in depois
+    assert 'data-pacote="mentira"' in mapa_depois
+    assert 'data-de="mentira" data-para="daemon"' in mapa_depois
+
+
+def test_sem_a_pasta_das_sprints_a_secao_some_sem_erro(tmp_path: Path) -> None:
+    painel = _painel()
+    _pacote(tmp_path, "core")
+    html = painel.gerar(tmp_path, tmp_path / "painel.html")
+    assert 'id="sp"' not in html and 'data-total="sprints"' not in html
+    assert 'href="painel-mapa.html"' in html
+    assert painel.gerar_mapa(tmp_path / "vazia", tmp_path / "painel.html") is None
+    _sprint(tmp_path, "UM-01", "aberta")
+    assert _linha(painel.gerar(tmp_path, tmp_path / "painel.html"), "aberta") == ["1"]
+
+
+def test_os_portoes_a_suite_o_tamanho_e_os_documentos_saem_da_fonte(tmp_path: Path) -> None:
+    painel = _painel()
+    saida = tmp_path / "fora/painel.html"
+    portoes = tmp_path / "scripts/portoes.sh"
+    portoes.parent.mkdir()
+    portoes.write_text("echo 'um|true'\n", encoding="utf-8")
+    (tmp_path / "tests/unit").mkdir(parents=True)
+    (tmp_path / "tests/unit/test_um.py").write_text("", encoding="utf-8")
+    (tmp_path / ".github").mkdir()
+    (tmp_path / ".github/CONTRIBUTING.md").write_text("| o aparelho | `core/` |\n", encoding="utf-8")
+    _pacote(tmp_path, "core", "a = 1\n")
+
+    antes = painel.gerar(tmp_path, saida)
+    assert [_total(antes, s) for s in ("portoes", "suite", "tamanho")] == ["1", "1", "1"]
+    assert _area(antes, "core") == "1"
+    assert antes.count('href="../.github/CONTRIBUTING.md"') == 2
+    assert "@font-face" in antes and "file://" not in antes and str(tmp_path) not in antes
+
+    portoes.write_text("echo 'um|true'\necho 'dois|false'\n", encoding="utf-8")
+    (tmp_path / "tests/fixtures").mkdir()
+    (tmp_path / "tests/fixtures/test_de_mentira.py").write_text("", encoding="utf-8")
+    (tmp_path / "tests/unit/test_dois.py").write_text("", encoding="utf-8")
+    _pacote(tmp_path, "solto", "b = 2\nc = 3\n")
+
+    depois = painel.gerar(tmp_path, saida)
+    assert [_total(depois, s) for s in ("portoes", "suite", "tamanho")] == ["2", "2", "3"]
+    assert '<span class="chip">dois</span>' in depois
+    assert _area(depois, "o resto") == "2"
+
+
+RAIZ_grandes = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
+
+
+TETO_DOS_QUE_PASSAM_DE_2000 = 29
+
+
+TETO_DOS_QUE_PASSAM_DE_1000 = 66
+
+
+TETO_DOS_QUE_ABREM_PROCESSO = 43
+
+
+TETO_DOS_QUE_GRAVAM_SOLTO = 41
+
+
+_ABRE_PROCESSO = re.compile(r"subprocess\.(?:run|Popen|check_output|call|check_call)\(")
+
+
+def _textos() -> dict[str, str]:
+    return {
+        str(arquivo.relative_to(RAIZ_grandes)): arquivo.read_text(encoding="utf-8", errors="replace")
+        for arquivo in RAIZ_grandes.rglob("*.py")
+    }
+
+
+def _maiores_que(linhas: int) -> list[str]:
+    return sorted(
+        f"{nome} ({len(texto.splitlines())})"
+        for nome, texto in _textos().items()
+        if len(texto.splitlines()) > linhas
+    )
+
+
+def test_nenhum_arquivo_novo_passa_de_2000_linhas():
+    achados = _maiores_que(2000)
+    assert len(achados) <= TETO_DOS_QUE_PASSAM_DE_2000
+
+
+def test_nenhum_arquivo_novo_passa_de_1000_linhas():
+    achados = _maiores_que(1000)
+    assert len(achados) <= TETO_DOS_QUE_PASSAM_DE_1000
+
+
+def test_nenhum_modulo_novo_abre_processo_por_conta_propria():
+    achados = sorted(nome for nome, texto in _textos().items() if _ABRE_PROCESSO.search(texto))
+    assert len(achados) <= TETO_DOS_QUE_ABREM_PROCESSO
+
+
+def test_nenhum_modulo_novo_grava_com_write_text():
+    achados = sorted(nome for nome, texto in _textos().items() if ".write_text(" in texto)
+    assert len(achados) <= TETO_DOS_QUE_GRAVAM_SOLTO
+
+
+SIMBOLICO = RAIZ / "assets" / "simbolico" / "hefesto-dualsense4unix-symbolic.svg"
+
+
+@pytest.fixture(scope="module")
+def svg() -> str:
+    return SIMBOLICO.read_text(encoding="utf-8")
+
+
+def _tray_com_tema(monkeypatch: pytest.MonkeyPatch, instalados: set[str]):
+    import hefesto_dualsense4unix.app.tray as apptray_mod
+
+    tema = SimpleNamespace(has_icon=lambda nome: nome in instalados)
+    monkeypatch.setattr(
+        apptray_mod,
+        "Gtk",
+        SimpleNamespace(IconTheme=SimpleNamespace(get_default=lambda: tema)),
+    )
+    return apptray_mod
+
+
+def test_preferred_icon_pede_o_simbolico_quando_ele_existe(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "COSMIC")
+    monkeypatch.delenv("XDG_SESSION_DESKTOP", raising=False)
+    mod = _tray_com_tema(
+        monkeypatch, {"hefesto-dualsense4unix-symbolic", "hefesto-dualsense4unix"}
+    )
+    assert mod.AppTray._preferred_icon() == "hefesto-dualsense4unix-symbolic"
+
+
+def test_preferred_icon_pede_o_colorido_no_gnome(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "pop:GNOME")
+    monkeypatch.delenv("XDG_SESSION_DESKTOP", raising=False)
+    mod = _tray_com_tema(
+        monkeypatch, {"hefesto-dualsense4unix-symbolic", "hefesto-dualsense4unix"}
+    )
+    assert mod.AppTray._preferred_icon() == "hefesto-dualsense4unix"
+
+
+def test_preferred_icon_na_duvida_mantem_o_simbolico(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.delenv("XDG_CURRENT_DESKTOP", raising=False)
+    monkeypatch.delenv("XDG_SESSION_DESKTOP", raising=False)
+    mod = _tray_com_tema(
+        monkeypatch, {"hefesto-dualsense4unix-symbolic", "hefesto-dualsense4unix"}
+    )
+    assert mod.AppTray._preferred_icon() == "hefesto-dualsense4unix-symbolic"
+
+
+def test_preferred_icon_cai_no_colorido_em_instalacao_antiga(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    mod = _tray_com_tema(monkeypatch, {"hefesto-dualsense4unix"})
+    assert mod.AppTray._preferred_icon() == "hefesto-dualsense4unix"
+
+
+def test_preferred_icon_cai_no_generico_sem_nada_instalado(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    mod = _tray_com_tema(monkeypatch, set())
+    assert mod.AppTray._preferred_icon() == "input-gaming"
+
+
+def test_preferred_icon_sem_tema_nenhum(monkeypatch: pytest.MonkeyPatch):
+    import hefesto_dualsense4unix.app.tray as apptray_mod
+
+    monkeypatch.setattr(
+        apptray_mod,
+        "Gtk",
+        SimpleNamespace(IconTheme=SimpleNamespace(get_default=lambda: None)),
+    )
+    assert apptray_mod.AppTray._preferred_icon() == "input-gaming"

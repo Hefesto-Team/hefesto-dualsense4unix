@@ -1,0 +1,50 @@
+{
+  "mordidas": [
+    {
+      "o_que": "a décima regra some do documento",
+      "arquivo": "docs/REGRAS.md",
+      "de": "\n### 10. ",
+      "para": "\n#### 10. ",
+      "antigos": [
+        "tests/unit/test_as_dez_regras_tem_uma_fonte_so.py"
+      ]
+    },
+    {
+      "o_que": "o roteiro que lê o próprio texto não se prova",
+      "arquivo": "scripts/enxuto.py",
+      "de": "        raise NaoProvou(\"o programa lê o próprio texto\")",
+      "para": "        pass",
+      "antigos": [
+        "tests/unit/test_enxuto.py"
+      ]
+    },
+    {
+      "o_que": "o painel conta as sprints feitas",
+      "arquivo": "scripts/painel.py",
+      "de": "em outros estados · {feitas} feitas",
+      "para": "em outros estados · {abertas} feitas",
+      "antigos": [
+        "tests/unit/test_o_painel_do_projeto_e_gerado.py"
+      ]
+    },
+    {
+      "o_que": "o módulo que passa a gravar solto é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/utils/xdg_paths.py",
+      "de": "from __future__ import annotations",
+      "para": "from __future__ import annotations\n\nGRAVA_SOLTO = \".write_text(\"",
+      "antigos": [
+        "tests/unit/test_os_arquivos_grandes_nao_crescem.py"
+      ]
+    },
+    {
+      "o_que": "sem ícone instalado a bandeja cai no genérico",
+      "arquivo": "src/hefesto_dualsense4unix/app/tray.py",
+      "de": "TRAY_ICON_FALLBACK = \"input-gaming\"",
+      "para": "TRAY_ICON_FALLBACK = \"input-keyboard\"",
+      "antigos": [
+        "tests/unit/test_simbolico_do_painel.py"
+      ]
+    }
+  ],
+  "nao_mordem": []
+}

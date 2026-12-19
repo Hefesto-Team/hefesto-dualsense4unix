@@ -95,7 +95,7 @@
 "tests/unit/test_opcoes_por_jogo_01_uma_linha_um_dono.py","lancamento-do-jogo","as opções por jogo"
 "tests/unit/test_os_acionadores_usb_entram_como_botoes.py","pads-virtuais","o acionador entregue ao pad"
 "tests/unit/test_os_analogicos_do_jogo_ganham_zona_morta_e_curva.py","entrada-do-controle","os analógicos"
-"tests/unit/test_os_arquivos_grandes_nao_crescem.py","portao-processo","o tamanho dos arquivos"
+"tests/unit/test_portao_processo.py","portao-processo","o tamanho dos arquivos"
 "tests/unit/test_portao_fronteiras.py","portao-fronteiras","o dono de cada gesto"
 "tests/unit/test_os_efeitos_novos_do_gatilho_da_haptica_e_da_luz_nascem.py","haptica-e-vibracao","os efeitos do estilo"
 "tests/unit/test_os_hz_de_cada_controle.py","radio","a taxa por controle"
