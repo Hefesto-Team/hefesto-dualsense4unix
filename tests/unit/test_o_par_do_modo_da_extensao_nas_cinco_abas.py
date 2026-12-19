@@ -235,3 +235,20 @@ def test_o_botao_da_extensao_nao_tem_margem_e_o_vao_e_o_da_fileira() -> None:
     assert "margin" not in regra.group(1), (
         "o botão da extensão ganhou margem própria — o vão entre os três botões deixa de ser "
         "o mesmo")
+
+
+def test_a_secao_governada_esmaece_sem_filtro_e_as_duas_regras_dizem_o_mesmo() -> None:
+    da_folha = re.search(r"\.governado-pelo-jogo(\{[^}]*\})", monta.BASE_CSS)
+    assert da_folha, "a folha comum perdeu a regra da seção governada pelo jogo"
+    da_extensao = re.search(r":is\(\.alvo\)(\{[^}]*\})",
+                            monta.vaga_da_extensao("modo-dos-controles", ".alvo"))
+    assert da_extensao, "a vaga da extensão deixou de esmaecer o que ela governa"
+    assert da_extensao.group(1) == da_folha.group(1), (
+        "o esmaecer do modo da extensão e o do modo automático dizem coisas diferentes: "
+        f"{da_extensao.group(1)} e {da_folha.group(1)}")
+    assert "opacity:.42" in da_folha.group(1) and "pointer-events:none" in da_folha.group(1), (
+        f"a seção governada deixou de esmaecer ou de recusar o clique: {da_folha.group(1)}")
+    assert "filter" not in da_folha.group(1), (
+        "a seção governada voltou a levar filtro: em caixa HTML ele vira camada da placa e, a cada "
+        "carga de página, o WebKit prende centenas de MiB de memória de vídeo (medido em "
+        f"18/12/2026: 2,8 GB com o filtro, 0,2 a 0,4 GB sem ele): {da_folha.group(1)}")
