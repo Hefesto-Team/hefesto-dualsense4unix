@@ -1,0 +1,95 @@
+{
+  "mordidas": [
+    {
+      "o_que": "o valor fora da lista é recusado antes de pedir ao serviço",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
+      "de": "    if valor not in lista:\n        raise RuntimeError(\"Escolha uma das opções da lista.\")",
+      "para": "    if False:\n        raise RuntimeError(\"Escolha uma das opções da lista.\")",
+      "antigos": [
+        "tests/unit/test_a_aba_vibracao_ganha_os_botoes_de_efeito.py"
+      ]
+    },
+    {
+      "o_que": "sem controle no clique a lista recusa dizendo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
+      "de": "    uniq = _uniq(o)\n    if not uniq:\n        raise RuntimeError(\n            \"Use a lista dentro",
+      "para": "    uniq = _uniq(o)\n    if False:\n        raise RuntimeError(\n            \"Use a lista dentro",
+      "antigos": [
+        "tests/unit/test_a_aba_vibracao_ganha_os_botoes_de_efeito.py"
+      ]
+    },
+    {
+      "o_que": "com um padrão escolhido o Testar toca o padrão",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
+      "de": "    if escolhido:\n        _repetir_o_padrao(ctx, p, uniq, escolhido, _padroes.AMBOS)\n        return",
+      "para": "    if False:\n        _repetir_o_padrao(ctx, p, uniq, escolhido, _padroes.AMBOS)\n        return",
+      "antigos": [
+        "tests/unit/test_a_aba_vibracao_ganha_os_botoes_de_efeito.py"
+      ]
+    },
+    {
+      "o_que": "o Testar do «Do estilo» toca a prévia e não os motores",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
+      "de": "        _provar_o_do_estilo(p, uniq)\n        return\n    escolhido = _padrao_escolhido(ctx, uniq)",
+      "para": "        pass\n    escolhido = _padrao_escolhido(ctx, uniq)",
+      "antigos": [
+        "tests/unit/test_a_aba_vibracao_ganha_os_botoes_de_efeito.py"
+      ]
+    },
+    {
+      "o_que": "a escolha do perfil chega à lista do controle",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
+      "de": "    valor = seu.get(campo) if isinstance(seu, dict) else None\n    return _formas.escolha_que_vale",
+      "para": "    valor = None\n    return _formas.escolha_que_vale",
+      "antigos": [
+        "tests/unit/test_a_aba_vibracao_ganha_os_botoes_de_efeito.py"
+      ]
+    },
+    {
+      "o_que": "a recusa do serviço chega dizendo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
+      "de": "    if str(resposta.get(\"status\") or \"\") != \"ok\":\n        raise RuntimeError(\n            str(resposta.get(\"motivo\")\n                or \"o Hefesto recusou esta escolha",
+      "para": "    if False:\n        raise RuntimeError(\n            str(resposta.get(\"motivo\")\n                or \"o Hefesto recusou esta escolha",
+      "antigos": [
+        "tests/unit/test_a_aba_vibracao_ganha_os_botoes_de_efeito.py"
+      ]
+    },
+    {
+      "o_que": "cada controle em teste recebe um batimento por segundo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
+      "de": "        if agora - _BATEU_EM.get(uniq, 0.0) < SEGUNDOS_ENTRE_BATIMENTOS:\n            continue",
+      "para": "        if False:\n            continue",
+      "antigos": [
+        "tests/unit/test_os_coracoes_nao_seguram_o_tique.py"
+      ]
+    },
+    {
+      "o_que": "o batimento que chega depois do Parar ou do arraste não manda o par",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
+      "de": "    if uniq not in _EM_TESTE or _O_GESTO_MANDOU_O_PAR_EM.get(uniq, 0.0) > lido_em:\n        return \"\"",
+      "para": "    if False:\n        return \"\"",
+      "antigos": [
+        "tests/unit/test_os_coracoes_nao_seguram_o_tique.py"
+      ]
+    },
+    {
+      "o_que": "o batimento pendente não se empilha na fila do controle",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+      "de": "        if chave in _BATIMENTO_NA_FILA:\n            return\n        _BATIMENTO_NA_FILA.add(chave)",
+      "para": "        _BATIMENTO_NA_FILA.add(chave)",
+      "antigos": [
+        "tests/unit/test_os_coracoes_nao_seguram_o_tique.py"
+      ]
+    },
+    {
+      "o_que": "a recusa vai ao diário uma vez por episódio",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+      "de": "        if chave in _RECUSA_NO_DIARIO:\n            return\n        _RECUSA_NO_DIARIO.add(chave)",
+      "para": "        _RECUSA_NO_DIARIO.add(chave)",
+      "antigos": [
+        "tests/unit/test_os_coracoes_nao_seguram_o_tique.py"
+      ]
+    }
+  ],
+  "nao_mordem": []
+}
