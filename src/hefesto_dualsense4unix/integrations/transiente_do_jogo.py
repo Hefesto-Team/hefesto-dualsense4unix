@@ -18,6 +18,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Any, Final
 
+from hefesto_dualsense4unix.integrations import porta_do_som
 from hefesto_dualsense4unix.integrations.alto_falante_bt import (
     LATENCIA_DO_GRAVADOR_MS,
     RECUO_PROIBIDO_DO_OUVIDO,
@@ -516,9 +517,14 @@ def argv_do_ouvido(
             continue
         if binario == "pw-record" and (not pipewire or fluxo.serial is None):
             continue
+        partes = (
+            modelo
+            if binario != "pw-record" or porta_do_som.aceita_raw_no_pipewire(binario, achar)
+            else tuple(m for m in modelo if m != "--raw")
+        )
         argv = [binario, *(m.format(serial=fluxo.serial, indice=fluxo.indice,
                                     latencia_ms=latencia_ms, rotulo=rotulo)
-                           for m in modelo)]
+                           for m in partes)]
         if binario == "pw-record":
             indice = argv.index(f"node.name={rotulo}")
             argv[indice] = " ".join((argv[indice], *propriedades))
@@ -983,8 +989,9 @@ def argv_do_estalo(
     if not sink or not rotulo:
         return []
     if serial is not None and achar("pw-cat") is not None:
+        raw = ("--raw",) if porta_do_som.aceita_raw_no_pipewire("pw-cat", achar) else ()
         return [
-            "pw-cat", "--playback", "--raw", f"--target={serial}",
+            "pw-cat", "--playback", *raw, f"--target={serial}",
             f"--rate={TAXA}", f"--channels={CANAIS}", "--format=s16",
             f"--latency={LATENCIA_DO_ESTALO_MS}ms", "--volume=1.0",
             "-P", " ".join((f"node.name={rotulo}", f"media.name={rotulo}",

@@ -859,6 +859,8 @@ def argv_do_tocador(
     sink: str,
     rotulo: str,
     runner: Callable[[list[str]], str | None] | None = None,
+    *,
+    achar: Callable[[str], str | None] = shutil.which,
 ) -> list[str]:
     if not sink or not rotulo:
         return []
@@ -868,11 +870,12 @@ def argv_do_tocador(
         "state.restore-target=false",
         "state.restore-props=false",
     )
-    if shutil.which("pw-cat") is not None:
+    if achar("pw-cat") is not None:
         serial = serial_do_no(sink) if o_servidor_e_o_pipewire(runner) else None
         if serial is not None:
+            raw = ("--raw",) if porta_do_som.aceita_raw_no_pipewire("pw-cat", achar) else ()
             return [
-                "pw-cat", "--playback", "--raw",
+                "pw-cat", "--playback", *raw,
                 f"--target={serial}",
                 f"--rate={_TAXA}", f"--channels={CANAIS_DA_HAPTICA}", "--format=f32",
                 "--channel-map=FL,FR,RL,RR", f"--latency={LATENCIA_DO_TOCADOR_MS}ms",
@@ -880,7 +883,7 @@ def argv_do_tocador(
                 "-P", " ".join((f"node.name={rotulo}", f"media.name={rotulo}", *recuo_proibido)),
                 "-",
             ]
-    if shutil.which("pacat") is not None:
+    if achar("pacat") is not None:
         return [
             "pacat", "--playback", "--raw", f"--device={sink}",
             f"--rate={_TAXA}", f"--channels={CANAIS_DA_HAPTICA}", "--format=float32le",
