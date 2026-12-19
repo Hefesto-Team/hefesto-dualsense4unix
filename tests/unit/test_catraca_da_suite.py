@@ -1,9 +1,12 @@
 import csv
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 RAIZ = Path(__file__).resolve().parents[2]
 CSV = RAIZ / "docs" / "data" / "mapa-da-suite.csv"
@@ -275,3 +278,21 @@ def test_o_mapa_conta_so_o_que_o_git_tem(tmp_path, monkeypatch):
     (tmp_path / "sem-git").mkdir()
     monkeypatch.setenv("PATH", str(tmp_path / "sem-git"))
     assert len(MAPA.arquivos_dos_testes(tmp_path)) == 5
+
+
+def test_a_guarda_do_gi_fixa_o_gtk_3_quando_o_gi_ja_chegou_sem_o_gtk():
+    pytest.importorskip("gi")
+    raiz = Path(__file__).resolve().parents[2]
+    roteiro = (
+        "import gi\n"
+        "from gi.repository import GLib\n"
+        "from tests.conftest import exigir_gi_real\n"
+        "exigir_gi_real('a guarda')\n"
+        "from gi.repository import Gtk\n"
+        "print(Gtk.get_major_version())\n"
+    )
+    ambiente = {**os.environ, "PYTHONPATH": f"{raiz}{os.pathsep}{raiz / 'src'}"}
+    feito = subprocess.run([sys.executable, "-c", roteiro], cwd=raiz, env=ambiente,
+                           capture_output=True, text=True, timeout=60)
+    assert feito.returncode == 0, feito.stderr[-800:]
+    assert feito.stdout.split()[-1] == "3"

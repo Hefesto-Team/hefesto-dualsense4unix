@@ -197,8 +197,16 @@ def _carregar_gi_real() -> None:
         pass
 
 
+def _fixar_o_gtk_3() -> None:
+    if "gi.repository.Gtk" in sys.modules:
+        return
+    with contextlib.suppress(ValueError):
+        sys.modules[_PREFIXO_GI].require_version("Gtk", "3.0")
+
+
 def exigir_gi_real(motivo: str = "") -> None:
     if gi_real_no_processo():
+        _fixar_o_gtk_3()
         return
 
     if GI_REAL_DISPONIVEL:
