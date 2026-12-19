@@ -270,8 +270,8 @@ class TestOVolumeAcimaDeCemNaoCortaNoTeto:
         finally:
             _Gravador.stdout.close()
         assert len(pcm) == 1920
-        amostras = [v[0] for v in struct.iter_unpack("<h", pcm)]
-        assert sum(1 for v in amostras[96:] if abs(v) >= 32767) < len(amostras) // 20
+        assert pcm == af.fonte_limitada(
+            _fonte_de_bytes(_tom(2.7, 0.05)), taxa=af.taxa_da_fonte("som"))(1920)
 
 
 class TestORitmoImpedeAInundacao:
