@@ -284,7 +284,7 @@
 "tests/unit/test_o_udp_acende_o_jogador_que_o_mod_pede.py","entrada-do-controle",279,14,"entrada-do-controle",3,"extensoes",2,"imports"
 "tests/unit/test_o_eco_do_ato_sem_objeto.py","som-microfone",387,10,"som-microfone",5,"entrada-do-controle",2,"imports"
 "tests/unit/test_o_edge_fisico_chega_inteiro.py","pads-virtuais",231,7,"pads-virtuais",5,"entrada-do-controle",4,"imports"
-"tests/unit/test_o_emulador_ja_vem_configurado.py","janela-e-bandeja",197,9,"janela-e-bandeja",5,"aba07-lancadores",4,"imports"
+"tests/unit/test_o_emulador_ja_vem_configurado.py","extensoes",197,9,"janela-e-bandeja",5,"aba07-lancadores",4,"mao"
 "tests/unit/test_o_endereco_do_storm_usb.py","cabo-e-portas",375,34,"cabo-e-portas",3,"portao-anonimato",2,"imports"
 "tests/unit/test_o_estado_bom_nao_e_o_estado_vazio.py","cabo-e-portas",125,10,"cabo-e-portas",1,"",0,"imports"
 "tests/unit/test_o_estado_da_extensao_nao_tem_forma_de_acessorio.py","extensoes",106,4,"extensoes",6,"haptica-e-vibracao",3,"imports"
