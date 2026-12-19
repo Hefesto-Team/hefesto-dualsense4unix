@@ -19761,11 +19761,20 @@ def test_o_sinal_do_filho_e_o_sigterm(curto_e65: Path) -> None:
     assert asyncio.run(corrida())
 
 
+def _permissao_por_metodo(arquivo: str, titulo: str, coluna: int) -> dict[str, str]:
+    texto = (Path(__file__).resolve().parents[2] / arquivo).read_text(encoding="utf-8")
+    secao = texto.split(f"\n## {titulo}\n", 1)[1].split("\n## ", 1)[0]
+    achados: dict[str, str] = {}
+    for linha in secao.splitlines():
+        celulas = [c.strip() for c in re.split(r"(?<!\\)\|", linha)[1:]]
+        metodo = re.fullmatch(r"`([a-z_]+\.[a-z_]+)`", celulas[coluna]) if celulas[2:] else None
+        if metodo:
+            achados[metodo.group(1)] = celulas[2]
+    return achados
+
+
 def _metodos_da_tabela_do_contrato() -> set[str]:
-    contrato = Path(__file__).resolve().parents[2] / "docs/protocol/porta-das-modificacoes.md"
-    secao = contrato.read_text(encoding="utf-8").split("\n## Os métodos\n", 1)[1]
-    secao = secao.split("\n## ", 1)[0]
-    return set(re.findall(r"^\| `([a-z_]+\.[a-z_]+)` \|", secao, re.MULTILINE))
+    return set(_permissao_por_metodo("docs/protocol/porta-das-modificacoes.md", "Os métodos", 0))
 
 
 def _frases_do_despacho(metodos: set[str], tmp: Path) -> dict[str, tuple[str, str]]:
@@ -19818,6 +19827,7 @@ def test_o_kit_fala_a_mesma_porta_que_o_nucleo() -> None:
 
 
 def test_o_guia_cobre_o_contrato_e_a_extensao_nova_aponta_para_ele(tmp_path: Path) -> None:
+    from hefesto_dualsense4unix.app.actions.pecas_do_atualizador import REPO_DO_PRODUTO
     from hefesto_dualsense4unix.cli import cmd_mod
     from hefesto_dualsense4unix.mods.porta import METODOS_DA_PORTA
 
@@ -19828,14 +19838,13 @@ def test_o_guia_cobre_o_contrato_e_a_extensao_nova_aponta_para_ele(tmp_path: Pat
     faltam += sorted(str(c.name) for c in cmd_mod.app.registered_commands
                      if f"mod {c.name}" not in guia)
     assert not faltam, f"o guia não cita: {faltam}"
-    atualizador = raiz / "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py"
-    repo = re.search(r'^REPO_DO_PRODUTO = "([^"]+)"', atualizador.read_text(encoding="utf-8"),
-                     re.MULTILINE)
-    assert repo is not None
+    no_guia = _permissao_por_metodo("docs/usage/criar-extensao.md", "A porta numa tela", 1)
+    no_contrato = _permissao_por_metodo("docs/protocol/porta-das-modificacoes.md", "Os métodos", 0)
+    assert no_guia == no_contrato
     for endereco, arquivo in ((cmd_mod.GUIA_DA_EXTENSAO, "docs/usage/criar-extensao.md"),
                               (cmd_mod.CONTRATO_DA_PORTA,
                                "docs/protocol/porta-das-modificacoes.md")):
-        assert endereco == f"https://github.com/{repo.group(1)}/blob/main/{arquivo}"
+        assert endereco == f"https://github.com/{REPO_DO_PRODUTO}/blob/main/{arquivo}"
         assert (raiz / arquivo).is_file()
     for tipo in cmd_mod.ARQUIVOS_DO_MOLDE:
         pasta = tmp_path / tipo
