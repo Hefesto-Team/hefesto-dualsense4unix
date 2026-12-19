@@ -16,7 +16,8 @@ REENUMERA_EM_S = 10.0
 DEBOUNCE_S = 5.0
 ESPERA_DO_DIARIO_S = 4.0
 QUEDAS_QUE_SOFREM = 3
-MINUTOS_EM_HORAS = 120
+JANELA_S = 24 * 3600.0
+MINUTOS_EM_HORAS = 60
 
 COMANDO = ["journalctl", "-k", "-b", "-o", "short-monotonic", "--no-pager"]
 
@@ -31,7 +32,7 @@ _SUMIU = re.compile(r"usb (?P<no>\d+-[\d.]+): USB disconnect")
 @dataclass(frozen=True)
 class Quedas:
     n: int
-    minutos: int
+    ultima_min: int
 
 
 def quedas_do_diario(texto: str, agora_s: float) -> dict[str, Quedas]:
@@ -58,10 +59,13 @@ def quedas_do_diario(texto: str, agora_s: float) -> dict[str, Quedas]:
             chave = moradores.pop(foi.group("no"), "")
             if chave:
                 sumiu_em[chave] = quando
-    return {
-        chave: Quedas(n=len(lista), minutos=max(1, round((agora_s - lista[0]) / 60)))
-        for chave, lista in quedas.items() if lista
-    }
+    saida: dict[str, Quedas] = {}
+    for chave, lista in quedas.items():
+        recentes = [partiu for partiu in lista if agora_s - partiu <= JANELA_S]
+        if recentes:
+            saida[chave] = Quedas(
+                n=len(recentes), ultima_min=max(1, round((agora_s - recentes[-1]) / 60)))
+    return saida
 
 
 def ler_as_quedas(
@@ -90,9 +94,9 @@ def ler_as_quedas(
 
 
 def em_palavras(q: Quedas) -> str:
-    quando = (f"{round(q.minutos / 60)} h" if q.minutos >= MINUTOS_EM_HORAS
-              else f"{q.minutos} min")
-    return f"caiu {q.n}× em {quando}"  # noqa: RUF001
+    ultima = (f"{round(q.ultima_min / 60)} h" if q.ultima_min >= MINUTOS_EM_HORAS
+              else f"{q.ultima_min} min")
+    return f"caiu {q.n}× em {round(JANELA_S / 3600)} h · última há {ultima}"  # noqa: RUF001
 
 
 def nivel(q: Quedas) -> str:
@@ -102,6 +106,7 @@ def nivel(q: Quedas) -> str:
 __all__ = [
     "COMANDO",
     "DEBOUNCE_S",
+    "JANELA_S",
     "QUEDAS_QUE_SOFREM",
     "REENUMERA_EM_S",
     "Quedas",
