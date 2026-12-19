@@ -1,0 +1,252 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a fila cheia do kernel cede o quadro com os três errnos, e a ponte segue",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "    {_errno.EAGAIN, _errno.EWOULDBLOCK, _errno.ENOBUFS}\n",
+   "para": "    {_errno.EAGAIN}\n",
+   "antigos": [
+    "tests/unit/test_a_bomba_cede_a_fila_cheia.py"
+   ]
+  },
+  {
+   "o_que": "a leitura curta da fonte do som se completa com silêncio e é contada, nunca engolida",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "            self.contagem.pcm_curto += 1\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_a_bomba_do_som_no_radio.py"
+   ]
+  },
+  {
+   "o_que": "a fonte do som chega pelo IPC ao dono do nó e é de um controle só",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        viva = self._fonte_viva.get(_uniq_de_perfil(uniq))\n",
+   "para": "        viva = next(iter(self._fonte_viva.values()), None)\n",
+   "antigos": [
+    "tests/unit/test_a_fonte_do_som_chega_ao_daemon.py"
+   ]
+  },
+  {
+   "o_que": "a rota do som acende todo o som do PC só com o byte e a saída padrão concordando",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "    if sink_do_controle and sink_padrao == sink_do_controle:\n        return \"pc\"\n",
+   "para": "    if sink_do_controle:\n        return \"pc\"\n",
+   "antigos": [
+    "tests/unit/test_a_rota_do_som_le_as_duas_camadas.py"
+   ]
+  },
+  {
+   "o_que": "a borda da háptica pelo som diz o controle e sai uma vez só por mudança",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "        if mudou:\n            logger.info(\n                \"haptics_select_borda\",",
+   "para": "        if True:\n            logger.info(\n                \"haptics_select_borda\",",
+   "antigos": [
+    "tests/unit/test_as_bordas_do_som_dizem_o_controle.py"
+   ]
+  },
+  {
+   "o_que": "a família de laços do som varre os órfãos uma vez, no primeiro contato, e não ao nascer",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/laco_de_audio.py",
+   "de": "            finally:\n                self._varrida = True\n\n    def esta_ligado",
+   "para": "            finally:\n                pass\n\n    def esta_ligado",
+   "antigos": [
+    "tests/unit/test_importar_um_modulo_de_som_nao_varre_processo.py"
+   ]
+  },
+  {
+   "o_que": "o microfone do controle se acha nos dois transportes e o eco da saída nunca passa por ele",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/audio_control.py",
+   "de": "        if alvo.endswith(\".monitor\") or alvo.startswith(\"alsa_output.\"):",
+   "para": "        if False:",
+   "antigos": [
+    "tests/unit/test_mic_volume_01_o_slider_que_faltava.py"
+   ]
+  },
+  {
+   "o_que": "o terceiro corpo do som pelo rádio escreve no byte dois o valor que o firmware aceita",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "    pkt[2] = BT_TAG\n",
+   "para": "    pkt[2] = 0x91\n",
+   "antigos": [
+    "tests/unit/test_o_byte_dois_e_a_variavel_que_ninguem_variou.py"
+   ]
+  },
+  {
+   "o_que": "o medidor do som do computador publica o pico de 0 a 1, e só com alguém assinando",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/som_do_sistema.py",
+   "de": "    return min(1.0, max(0.0, abs(valor)))\n",
+   "para": "    return max(0.0, abs(valor))\n",
+   "antigos": [
+    "tests/unit/test_o_hefesto_mede_o_som_do_computador.py"
+   ]
+  },
+  {
+   "o_que": "no modo Nativo o fluxo mudo não sobe ponte nem pede vaga, e sobe só a de quem toca",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            if not som_toca and not leva and not frente_toca:\n                self._descer_ponte_ociosa(uniq)\n",
+   "para": "            if False:\n                self._descer_ponte_ociosa(uniq)\n",
+   "antigos": [
+    "tests/unit/test_o_nativo_nao_toca_no_que_e_do_jogo.py"
+   ]
+  },
+  {
+   "o_que": "o nó de som tirado por fora sobe de novo no iniciar e acompanha o ciclo do serviço",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "            if self.no_ar() is not False:\n                return True\n            logger.warning(\"som_sink_sumiu_por_fora\"",
+   "para": "            if True:\n                return True\n            logger.warning(\"som_sink_sumiu_por_fora\"",
+   "antigos": [
+    "tests/unit/test_o_no_de_som_acompanha_o_ciclo_do_daemon.py"
+   ]
+  },
+  {
+   "o_que": "o nó de som fica quando o controle sai, solta a placa que saiu e volta no mesmo nó",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        if not getattr(rota, \"tem_rota\", False):\n            return fora_da_lista\n",
+   "para": "        if not getattr(rota, \"tem_rota\", False):\n            return False\n",
+   "antigos": [
+    "tests/unit/test_o_no_de_som_fica_quando_o_controle_sai.py"
+   ]
+  },
+  {
+   "o_que": "o ouvido confere o fluxo do jogo pelo número do nó, e o nome com acento perdido não o cala",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/transiente_do_jogo.py",
+   "de": "    if serial is not None and fluxo.serial is not None:\n        return bool(serial == fluxo.serial)\n    if ident is not None and fluxo.ident is not None:\n        return bool(ident == fluxo.ident)\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_o_nome_do_jogo_com_acento_nao_se_perde.py"
+   ]
+  },
+  {
+   "o_que": "o nome do som renomeia junto com o número do jogador, e perder o número nunca conta como envelhecer",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "    if numero_do_rotulo(de_agora) is None:\n        return False\n    return str(no_ar or \"\") != de_agora\n",
+   "para": "    return str(no_ar or \"\") != de_agora\n",
+   "antigos": [
+    "tests/unit/test_o_nome_do_som_renomeia_junto.py"
+   ]
+  },
+  {
+   "o_que": "o nome que o pactl perde vem inteiro do grafo, lido uma vez para a mesa toda",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/porta_do_som.py",
+   "de": "    return completar_o_json(ler(argv_da_lista(tipo)), grafo)\n",
+   "para": "    return completar_o_json(ler(argv_da_lista(tipo)), None)\n",
+   "antigos": [
+    "tests/unit/test_o_nome_que_o_pactl_perde_vem_do_grafo.py"
+   ]
+  },
+  {
+   "o_que": "o pactl tem teto de arquivos que o chamam, e o teto acompanha a queda",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "BANDA_6_GHZ = \"6 GHz\"\n",
+   "para": "BANDA_6_GHZ = \"6 GHz\"\n_PACTL = \"pactl\"\n",
+   "antigos": [
+    "tests/unit/test_o_pactl_tem_teto_de_arquivos.py"
+   ]
+  },
+  {
+   "o_que": "o padrão devolve a saída de antes e, sem memória, a porta ligada e não a primeira da lista",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "            (0 if porta == PORTA_DISPONIVEL else 1, -_prioridade(objeto), ordem, nome)\n",
+   "para": "            (ordem, 0, 0, nome)\n",
+   "antigos": [
+    "tests/unit/test_o_padrao_devolve_a_saida_de_antes.py"
+   ]
+  },
+  {
+   "o_que": "o som do tiro sai também no controle, recortado em no máximo 80 ms e terminando em silêncio",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/transiente_do_jogo.py",
+   "de": "        if quantas >= JANELAS_DO_MAXIMO or (\n",
+   "para": "        if quantas >= 2 * JANELAS_DO_MAXIMO or (\n",
+   "antigos": [
+    "tests/unit/test_o_som_do_tiro_sai_tambem_no_controle.py"
+   ]
+  },
+  {
+   "o_que": "o nó de som respeita o recuo do pactl e, vencido o recuo, sonda o servidor antes de carregar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "    if recuo.espera_s > 0 and runner(list(_SONDAGEM)) is None:\n",
+   "para": "    if False:\n",
+   "antigos": [
+    "tests/unit/test_o_som_e_o_volume_respeitam_o_recuo.py"
+   ]
+  },
+  {
+   "o_que": "o som lê o pactl em JSON por campo nomeado, e o acento que o pactl não escreve vira vazio",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/porta_do_som.py",
+   "de": "    return \"\" if texto == NULO_DO_PACTL else texto\n",
+   "para": "    return texto\n",
+   "antigos": [
+    "tests/unit/test_o_som_le_o_pactl_em_json.py"
+   ]
+  },
+  {
+   "o_que": "o vigia do grafo dá dono a toda ligação até o nó, e o fluxo que segue o padrão escolhido não vira sobra",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "        return f\"pedido por {ate.get('node.name') or id_n}\"\n    return DONO_DO_PADRAO_ESCOLHIDO if seguiu else \"\"\n",
+   "para": "        return f\"pedido por {ate.get('node.name') or id_n}\"\n    return \"\"\n",
+   "antigos": [
+    "tests/unit/test_o_vigia_do_grafo.py"
+   ]
+  },
+  {
+   "o_que": "o Padrão devolve a posse do volume: o relatório zera os bits de áudio e a preferência sai",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "            alvo.release_audio_volumes(microfone=False)\n            alvo._speaker_volume_pref = None\n",
+   "para": "            alvo._speaker_volume_pref = None\n",
+   "antigos": [
+    "tests/unit/test_som_02_devolucao_da_posse.py"
+   ]
+  },
+  {
+   "o_que": "o som de confirmação sai no nó do controle e recusa o nó fora da lista viva sem tocar no padrão",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "        if sink not in nomes_de_sinks(lista_viva):\n            return ResultadoDoSom.de(MOTIVO_SEM_SINK, sink)\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_som_04_confirmacao_e_rota.py"
+   ]
+  },
+  {
+   "o_que": "o start fia a fonte escolhida no gerenciador de nós que ele constrói, e o injetado continua vencendo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            fonte_por_controle=self._fonte_do_controle,\n            so_efeitos_por_controle=self.so_efeitos,\n",
+   "para": "            fonte_por_controle=None,\n            so_efeitos_por_controle=self.so_efeitos,\n",
+   "antigos": [
+    "tests/unit/test_som_junto_02_o_fio_da_escolha_viva.py"
+   ]
+  },
+  {
+   "o_que": "o nó de som que morre não deixa monitor nem fantasma como fonte padrão",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/bt_mic.py",
+   "de": "    if nome in morreram:\n        return HerancaDoNoMorto(\n            BURACO_FANTASMA,",
+   "para": "    if False:\n        return HerancaDoNoMorto(\n            BURACO_FANTASMA,",
+   "antigos": [
+    "tests/unit/test_som_painel_01_o_no_que_morre_nao_deixa_monitor.py"
+   ]
+  },
+  {
+   "o_que": "o filho de som nasce do fio fixo do lançador e morre com o processo do serviço",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/filho_de_som.py",
+   "de": "            [setpriv, \"--pdeathsig\", \"KILL\", sh,",
+   "para": "            [setpriv, \"--pdeathsig\", \"CONT\", sh,",
+   "antigos": [
+    "tests/unit/test_o_filho_de_som_vive_com_o_servico_e_nao_com_o_fio.py"
+   ]
+  },
+  {
+   "o_que": "o registro do prefixo perde só o som que não existe mais, e a placa e os vivos ficam byte a byte",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/audio_ks_dualsense.py",
+   "de": "        if m and estado and int(estado.group(1), 16) == AUSENTE:\n",
+   "para": "        if False:\n",
+   "antigos": [
+    "tests/unit/test_o_registro_do_prefixo_perde_o_som_que_nao_existe_mais.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 310000,
+  "porque": "os 27 antigos somam 304 007 letras e a junção 308 461: os nomes trocados nas colisões custam o resto."
+ }
+}

@@ -21,7 +21,6 @@
 "tests/unit/test_a_vibracao_de_cada_controle_e_independente.py","haptica-e-vibracao","a vibração por controle"
 "tests/unit/test_jogo_em_cena.py","jogo-em-cena","o jogo em cena"
 "tests/unit/test_aba08_conexoes.py","aba08-conexoes","a página da aba 08"
-"tests/unit/test_as_bordas_do_som_dizem_o_controle.py","som-saida","o som por controle"
 "tests/unit/test_as_copias_do_preparar_o_fonte_sao_iguais.py","install-e-sistema","os módulos dkms"
 "tests/unit/test_dualsense_bt_audio.py","som-microfone","o microfone pelo rádio"
 "tests/unit/test_home_tambem_vazava_01_a_cauda_do_berco_de_tmp.py","catraca-da-suite","o isolamento da suíte"
@@ -54,5 +53,4 @@
 "tests/unit/test_portao_fronteiras.py","portao-fronteiras","o dono de cada gesto"
 "tests/unit/test_os_efeitos_novos_do_gatilho_da_haptica_e_da_luz_nascem.py","haptica-e-vibracao","os efeitos do estilo"
 "tests/unit/test_schema_multi_position.py","gatilho-e-luz","o efeito do gatilho"
-"tests/unit/test_som_02_devolucao_da_posse.py","som-saida","a posse do som"
 "tests/unit/test_toda_escrita_de_extensao_passa_pelo_teto_do_tato_vivo.py","extensoes","a porta das extensões"
