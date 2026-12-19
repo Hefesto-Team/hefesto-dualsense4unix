@@ -1,0 +1,180 @@
+{
+ "mordidas": [
+  {
+   "o_que": "o «Sempre» da função do teclado digita com o jogo aberto",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "    so_dentro = bool(getattr(daemon, \"_teclado_so_no_jogo\", False)) or bool(\n        getattr(daemon, \"_teclado_sempre\", False))\n",
+   "para": "    so_dentro = bool(getattr(daemon, \"_teclado_so_no_jogo\", False))\n",
+   "antigos": [
+    "tests/unit/test_a_funcao_do_teclado_ganha_o_sempre.py"
+   ]
+  },
+  {
+   "o_que": "o campo omitido na seção da acessibilidade não mexe no que já está",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "            campos = {**escritos, **pedidos}\n",
+   "para": "            campos = dict(pedidos)\n",
+   "antigos": [
+    "tests/unit/test_as_tres_secoes_da_acessibilidade_chegam_ao_controle.py"
+   ]
+  },
+  {
+   "o_que": "o pisca do alt-tab não leva o toque ao computador",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if agora - self._toque_fora_desde >= FOLGA_FORA_DO_JOGO_SEC:\n",
+   "para": "        if True:\n",
+   "antigos": [
+    "tests/unit/test_fora_do_foco_do_jogo_o_touchpad_e_mouse_com_o_pad_virtual_de_pe.py"
+   ]
+  },
+  {
+   "o_que": "o combo dispara uma vez só enquanto segurado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/hotkey_daemon.py",
+   "de": "            if aperto.last_fired is not None:\n                continue\n            self._fire(name, combo, de=de)\n",
+   "para": "            self._fire(name, combo, de=de)\n",
+   "antigos": [
+    "tests/unit/test_hotkey_daemon.py"
+   ]
+  },
+  {
+   "o_que": "no Steam padrão nenhum controle entrega tecla ao Big Picture",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/big_picture.py",
+   "de": "        return self.ligado and self.na_steam != NA_STEAM_PADRAO\n",
+   "para": "        return self.ligado\n",
+   "antigos": [
+    "tests/unit/test_na_navegacao_o_big_picture_ouve_os_quatro.py"
+   ]
+  },
+  {
+   "o_que": "quem mexe primeiro fica com a navegação da janela",
+   "arquivo": "src/hefesto_dualsense4unix/interface/navegacao_interna.py",
+   "de": "        if not self._dono:\n            self._dono = next((u for u in uniqs if mexeu(u)), \"\")\n",
+   "para": "        if True:\n            self._dono = next((u for u in uniqs if mexeu(u)), \"\")\n",
+   "antigos": [
+    "tests/unit/test_o_botao_que_trava_a_navegacao_dos_controles.py"
+   ]
+  },
+  {
+   "o_que": "o mouse e o cursor do toque escrevem um fio por vez",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_mouse.py",
+   "de": "        with self._escrita_trava:\n            return metodo(self, *args, **kwargs)\n",
+   "para": "        return metodo(self, *args, **kwargs)\n",
+   "antigos": [
+    "tests/unit/test_o_cursor_do_toque_escreve_no_mouse_um_fio_por_vez.py"
+   ]
+  },
+  {
+   "o_que": "o pad parado não recodifica o relato a cada tique",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "            if self._last_body is not None and entrada == self._entrada_do_corpo:\n                return False\n            body = self._encode_body()\n",
+   "para": "            body = self._encode_body()\n",
+   "antigos": [
+    "tests/unit/test_o_fio_principal_parado_nao_gasta.py"
+   ]
+  },
+  {
+   "o_que": "o Big Picture só age com a Steam na frente",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/big_picture.py",
+   "de": "        if not e_janela_do_cliente_steam(classe):\n            return False\n        from hefesto_dualsense4unix.daemon.subsystems.hotkey import (\n",
+   "para": "        from hefesto_dualsense4unix.daemon.subsystems.hotkey import (\n",
+   "antigos": [
+    "tests/unit/test_o_modo_big_picture_tem_dono.py"
+   ]
+  },
+  {
+   "o_que": "o L3 alterna o teclado na tela: o segundo toque fecha",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/keyboard.py",
+   "de": "            if token == TOKEN_TOGGLE_OSK:\n                if self._esta_aberto():\n                    self._fechar()\n                else:\n                    self._abrir()\n",
+   "para": "            if token == TOKEN_TOGGLE_OSK:\n                self._abrir()\n",
+   "antigos": [
+    "tests/unit/test_o_l3_alterna_o_teclado_na_tela.py"
+   ]
+  },
+  {
+   "o_que": "o pedido do modo acessível fora do contrato é recusado com o nome do campo",
+   "arquivo": "src/hefesto_dualsense4unix/core/acessivel.py",
+   "de": "    if de_fora:\n        raise ValueError(f\"{campo}.{de_fora[0]} não é campo do pedido\")\n    return grupo\n",
+   "para": "    return grupo\n",
+   "antigos": [
+    "tests/unit/test_o_modo_acessivel.py"
+   ]
+  },
+  {
+   "o_que": "o gesto da ponte leva a Steam junto e a barra passa pelos seis modos em todo jogo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "        with contextlib.suppress(Exception):\n            await _bloqueante(lambda: _a_steam_segue_o_modo(daemon, appid, alvo))\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_o_gesto_da_ponte_e_universal.py"
+   ]
+  },
+  {
+   "o_que": "o pisca do Alt+Tab não devolve o mouse calado pelo modo jogo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if agora - self._foco_fora_desde < FOLGA_FORA_DO_JOGO_SEC:\n            return SEGUIU_ESPERA\n        self._foco_fora_desde = None\n        self._a_supressao_segue_o_foco(False)\n",
+   "para": "        self._foco_fora_desde = None\n        self._a_supressao_segue_o_foco(False)\n",
+   "antigos": [
+    "tests/unit/test_o_modo_jogo_so_cala_o_mouse_com_o_jogo_em_foco.py"
+   ]
+  },
+  {
+   "o_que": "o PS não cai na sacola do teclado e não digita duas vezes",
+   "arquivo": "src/hefesto_dualsense4unix/core/acoes_de_botao.py",
+   "de": "    tabela.pop(BOTAO_PS, None)\n\n    for botao, token in tabela.items():\n",
+   "para": "    for botao, token in tabela.items():\n",
+   "antigos": [
+    "tests/unit/test_o_ps_digita_e_continua_sendo_a_saida.py"
+   ]
+  },
+  {
+   "o_que": "o R1 de pé e o L1 tocado retocam o Tab e andam o seletor de janelas",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_keyboard.py",
+   "de": "                if key_name == final:\n                    self._retocar(ev, seq)\n                    any_emitted = True\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_o_r1_e_o_l1_andam_pelo_seletor_de_janelas.py"
+   ]
+  },
+  {
+   "o_que": "o teclado na tela se escolhe pelo ambiente, não pelo que está instalado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/keyboard.py",
+   "de": "    do_ambiente = _osk_do_ambiente()\n    if do_ambiente is not None:\n        return (do_ambiente,)\n    if _sessao_e_wayland():\n",
+   "para": "    if _sessao_e_wayland():\n",
+   "antigos": [
+    "tests/unit/test_o_teclado_na_tela_se_escolhe_pelo_ambiente.py"
+   ]
+  },
+  {
+   "o_que": "só quem não tem o teclado na tela recebe a frase",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/input_actions.py",
+   "de": "    if osk_disponivel is not False:\n        return \"\"\n",
+   "para": "    if osk_disponivel:\n        return \"\"\n",
+   "antigos": [
+    "tests/unit/test_teclado_na_tela_que_a_janela_nao_le.py"
+   ]
+  },
+  {
+   "o_que": "o teclado desativado cala o WASD do analógico mesmo sem a emulação de mouse",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "    if getattr(daemon, \"_keyboard_device\", None) is None or getattr(\n            daemon, \"_teclado_so_no_jogo\", False):\n",
+   "para": "    if getattr(daemon, \"_teclado_so_no_jogo\", False):\n",
+   "antigos": [
+    "tests/unit/test_o_wasd_do_analogico_age_sem_a_emulacao_de_mouse.py"
+   ]
+  },
+  {
+   "o_que": "o gesto escolhido na tela chega ao controle no mesmo pedido",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "        vivo._maquina = await asyncio.to_thread(carregar_maquina)\n        with contextlib.suppress(Exception):\n            vivo.reaplicar_se_a_economia_mudou(antes)\n",
+   "para": "        with contextlib.suppress(Exception):\n            vivo.reaplicar_se_a_economia_mudou(antes)\n",
+   "antigos": [
+    "tests/unit/test_os_gestos_do_controle_fazem_o_que_dizem.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 297000,
+  "porque": "os 19 antigos somam 296 277 letras; a junção só tirou o que se repetia e deixou um caminho da interface no sys.path em vez de dois"
+ }
+}

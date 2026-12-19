@@ -34,7 +34,8 @@ from hefesto_dualsense4unix.mods.manifesto import (
 from hefesto_dualsense4unix.mods.porta import EVENTO_DO_GESTO, Porta
 from hefesto_dualsense4unix.utils import maquina as mq
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
-from tests.unit.test_os_gestos_do_controle_fazem_o_que_dizem import CONTROLES, _daemon
+from tests.unit.test_mouse_e_teclado import CONTROLES
+from tests.unit.test_mouse_e_teclado import _daemon_k18 as _daemon
 
 MOD = "luz"
 TOKEN = ag.ato_da_extensao(MOD)
