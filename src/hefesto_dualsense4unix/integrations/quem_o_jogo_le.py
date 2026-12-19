@@ -82,6 +82,7 @@ FUNCAO_DO_LEITOR: dict[str, str] = {
     "input-remapper": "remapeador de entrada",
     "antimicrox": "remapeador de entrada",
     "joystickwake": "remapeador de entrada",
+    "aw-watcher": "monitor de atividade",
     "cosmic-osk": "teclado da tela",
     "onboard": "teclado da tela",
     "squeekboard": "teclado da tela",

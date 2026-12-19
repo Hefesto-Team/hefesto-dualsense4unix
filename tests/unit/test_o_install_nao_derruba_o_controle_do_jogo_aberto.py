@@ -214,6 +214,11 @@ _EMULADOR = ("retroarch", "/usr/bin/retroarch -L snes9x",
              "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-r-1.scope\n")
 _DE_FUNDO = ("sunshine", "/usr/bin/sunshine",
              "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sunshine.service\n")
+_MONITOR_DE_ATIVIDADE = (
+    "aw-watcher-afk",
+    "/opt/activitywatch/aw-watcher-afk/aw-watcher-afk",
+    "0::/user.slice/user-1000.slice/session-c2.scope\n",
+)
 
 
 def test_o_install_ve_o_emulador_que_segura_o_pad(tmp_path: Path) -> None:
@@ -230,7 +235,35 @@ def test_o_install_ve_o_emulador_que_segura_o_pad(tmp_path: Path) -> None:
     assert feito.returncode == 0, feito.stderr
 
 
-@pytest.mark.parametrize(("leitor", "sai"), [(_EMULADOR, False), (_DE_FUNDO, True)])
+@pytest.mark.parametrize(
+    ("comm", "cmdline"),
+    [
+        ("aw-watcher-afk", "/opt/activitywatch/aw-watcher-afk/aw-watcher-afk"),
+        ("python3", "/usr/bin/python3 /usr/bin/aw-watcher-input"),
+    ],
+)
+def test_monitor_de_atividade_no_pad_nao_conta_como_jogo_aberto(
+    tmp_path: Path, comm: str, cmdline: str
+) -> None:
+    proc, sys_, dev = _maquina_com_o_pad(
+        tmp_path, comm, cmdline, "0::/user.slice/user-1000.slice/session-c2.scope\n"
+    )
+    argv = ["--ha-jogo", "--proc", proc, "--sys", sys_, "--dev", dev]
+    assert quem_o_jogo_le.main(argv) == quem_o_jogo_le.SEM_JOGO
+    ambiente = {k: v for k, v in os.environ.items()
+                if k not in ("XDG_RUNTIME_DIR", "WAYLAND_DISPLAY")}
+    feito = subprocess.run(
+        ["python3", "-I", str(RAIZ / "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py"),
+         *argv],
+        capture_output=True, check=False, timeout=30, env=ambiente,
+    )
+    assert feito.returncode == quem_o_jogo_le.SEM_JOGO, feito.stderr
+
+
+@pytest.mark.parametrize(
+    ("leitor", "sai"),
+    [(_EMULADOR, False), (_DE_FUNDO, True), (_MONITOR_DE_ATIVIDADE, True)],
+)
 def test_o_leitor_de_fundo_no_pad_nao_prende_a_troca_adiada(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, leitor: tuple[str, str, str], sai: bool
 ) -> None:
