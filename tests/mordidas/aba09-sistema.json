@@ -1,0 +1,63 @@
+{
+  "mordidas": [
+    {
+      "o_que": "o retomar recusa quando não há pausa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/sistema.py",
+      "de": "    if not pausado:\n        presas[\"retomar\"] = (",
+      "para": "    if False:\n        presas[\"retomar\"] = (",
+      "antigos": [
+        "tests/unit/test_a_09_sistema_sai_do_desenho.py"
+      ]
+    },
+    {
+      "o_que": "o Bluetooth da distribuição derruba a cura",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/curas_da_casa.py",
+      "de": "    if not all(tem):\n        return Cura(\"bluetooth\", \"Bluetooth\", CAIU,",
+      "para": "    if False:\n        return Cura(\"bluetooth\", \"Bluetooth\", CAIU,",
+      "antigos": [
+        "tests/unit/test_a_aba_sistema_diz_quando_a_atualizacao_desfez_uma_cura.py"
+      ]
+    },
+    {
+      "o_que": "o tamanho só aceita os da lista",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "    if not escolha.isdigit() or int(escolha) not in validos:",
+      "para": "    if not escolha.isdigit():",
+      "antigos": [
+        "tests/unit/test_a_aba_sistema_do_todo.py"
+      ]
+    },
+    {
+      "o_que": "a dica sem fonte do ambiente fala do programa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/sistema.py",
+      "de": "por qual caminho o Hefesto enxerga a janela.",
+      "para": "por qual caminho o serviço enxerga a janela.",
+      "antigos": [
+        "tests/unit/test_a_aba_sistema_nomeia_o_servico.py"
+      ]
+    },
+    {
+      "o_que": "a marca da peça só age na troca",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/atualizacoes.py",
+      "de": "    if not _so_na_troca(o):\n        return\n    ident = str(o.get(\"v\") or \"\")",
+      "para": "    ident = str(o.get(\"v\") or \"\")",
+      "antigos": [
+        "tests/unit/test_a_pergunta_da_atualizacao_na_tela.py"
+      ]
+    },
+    {
+      "o_que": "a bandeja que não grava recusa dizendo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "    except OSError as erro:\n        raise RuntimeError(\n            f\"Não consegui gravar a escolha do ícone",
+      "para": "    except ZeroDivisionError as erro:\n        raise RuntimeError(\n            f\"Não consegui gravar a escolha do ícone",
+      "antigos": [
+        "tests/unit/test_cada_botao_da_aba_sistema_faz_o_que_diz.py"
+      ]
+    }
+  ],
+  "nao_mordem": [],
+  "teto_de_letras": {
+    "valor": 100000,
+    "porque": "os seis antigos somavam 104 154 letras em 127 testes, que cobrem três coisas da mesma aba: os botões e o painel, as correções do sistema e a pergunta da atualização, mais o roteiro na tela de 11 mil letras; juntos, sem os recados dos assert e sem os imports repetidos, ficam em 99951; descer ao teto comum pede tirar teste que nenhum outro morde no lugar"
+  }
+}
