@@ -387,7 +387,7 @@
 "tests/unit/test_o_pad_virtual_vai_ao_neutro_quando_a_entrada_emudece.py","pads-virtuais",472,15,"pads-virtuais",5,"entrada-do-controle",2,"imports"
 "tests/unit/test_o_padrao_devolve_a_saida_de_antes.py","som-saida",169,3,"som-saida",3,"",0,"imports"
 "tests/unit/test_o_painel_do_projeto_e_gerado.py","portao-processo",123,3,"portao-processo",5,"catraca-da-suite",4,"imports"
-"tests/unit/test_o_par_do_modo_da_extensao_nas_cinco_abas.py","extensoes",237,7,"extensoes",3,"perfis",2,"imports"
+"tests/unit/test_o_par_do_modo_da_extensao_nas_cinco_abas.py","extensoes",254,8,"extensoes",3,"perfis",2,"imports"
 "tests/unit/test_o_parar_do_jogo_antes_da_haptica_fina_nao_volta.py","haptica-e-vibracao",55,2,"haptica-e-vibracao",6,"pads-virtuais",3,"imports"
 "tests/unit/test_o_passo_das_entradas_mede_com_qualquer_controle_da_sony.py","cabo-e-portas",252,14,"cabo-e-portas",5,"radio",2,"imports"
 "tests/unit/test_o_pedido_de_luz_com_resposta_nao_para_o_laco.py","ipc-e-linha-de-comando",409,13,"ipc-e-linha-de-comando",3,"entrada-do-controle",2,"imports"
