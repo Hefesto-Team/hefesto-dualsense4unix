@@ -9558,9 +9558,9 @@ def test_nao_sei_nunca_pausa_e_nao_segura_a_pausa_para_sempre() -> None:
 class _Controles:
     def __init__(self) -> None:
         from tests.unit.test_radio import (
-            ADAPTADOR_A,
-            CONTROLE_1,
-            CONTROLE_2,
+            ADAPTADOR_A_A3 as ADAPTADOR_A,
+            CONTROLE_1_A3 as CONTROLE_1,
+            CONTROLE_2_A3 as CONTROLE_2,
             _Diario,
             _governador,
             _Kernel,
@@ -9659,7 +9659,7 @@ def test_a_pausa_pelo_sinal_nao_entra_na_conta_da_fila_do_adaptador() -> None:
 
 
 def test_a_ponte_publica_a_pausa_pelo_sinal_por_controle() -> None:
-    from tests.unit.test_radio import ADAPTADOR_A
+    from tests.unit.test_radio import ADAPTADOR_A_A3 as ADAPTADOR_A
 
     mesa = _Controles()
     mesa.sinal[12] = -60
