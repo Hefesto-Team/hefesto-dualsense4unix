@@ -83,17 +83,28 @@ def repetidos(texto: str) -> list[str]:
     return sorted(achados)
 
 
-def copiar(raiz: Path, destino: Path) -> None:
-    listar = ["git", "-C", str(raiz), "ls-files", "-z", "--others", "--exclude-standard"]
-    nomes = subprocess.run([*listar, "--cached"], check=True, capture_output=True).stdout.split(b"\0")
-    nomes += subprocess.run([*listar, "--ignored", "--", "scripts"], check=True, capture_output=True).stdout.split(b"\0")
+def copiar(raiz: Path, destino: Path, fora: str = "") -> None:
+    def listar(*opcoes: str) -> list[bytes]:
+        feito = subprocess.run(["git", "-C", str(raiz), "ls-files", "-z", *opcoes], check=True, capture_output=True)
+        return [nome for nome in feito.stdout.split(b"\0") if nome]
+
+    rastreados = set(listar("--cached"))
+    nomes = [*rastreados, *listar("--others", "--exclude-standard"),
+             *listar("--others", "--exclude-standard", "--ignored", "--", "scripts")]
+    copiados: list[bytes] = []
     for nome in nomes:
         origem = raiz / os.fsdecode(nome)
-        if not nome or b"__pycache__" in nome or not origem.is_file() or origem.is_symlink():
+        if os.fsdecode(nome) == fora or b"__pycache__" in nome or not origem.is_file() or origem.is_symlink():
             continue
         alvo = destino / os.fsdecode(nome)
         alvo.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(origem, alvo)
+        copiados.append(nome)
+    subprocess.run(["git", "init", "-q", str(destino)], check=True)
+    indice = b"\0".join(sorted(nome for nome in set(copiados) if nome in rastreados))
+    if indice:
+        subprocess.run(["git", "-C", str(destino), "add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"],
+                       input=indice, check=True)
     if (raiz / ".venv").is_dir():
         (destino / ".venv").symlink_to(raiz / ".venv")
 
@@ -123,6 +134,12 @@ def provar(raiz: Path, area: str, rodador: str, python: str, so: int | None) -> 
     ficha = json.loads(ficha_do_disco.read_text(encoding="utf-8"))
     mordidas = ficha.get("mordidas", [])
     antigos = antigos_da_area(raiz, area)
+    fora = sorted({a for m in mordidas for a in m.get("antigos", [])} - set(antigos))
+    fora = [a for a in fora if (raiz / a).is_file()]
+    for nome in fora:
+        print(f"FORA DA ÁREA {nome}: a ficha o chama de antigo e o mapa o põe noutra área, e ele ficaria na árvore")
+    if fora:
+        return 1
     alvos = [m["arquivo"] for m in mordidas]
     antes = md5(raiz, alvos)
     ruins = 0
@@ -130,7 +147,7 @@ def provar(raiz: Path, area: str, rodador: str, python: str, so: int | None) -> 
     base = os.path.realpath(tempfile.gettempdir())
     copia = Path(tempfile.mkdtemp(prefix="troca-", dir=base if base.startswith("/tmp") else "/tmp"))
     try:
-        copiar(raiz, copia)
+        copiar(raiz, copia, fora=f"{MORDIDAS}/{area}.json")
         codigo, vermelhos = rodar(copia, [novo, *antigos], rodador, python)
         if codigo != 0:
             print(f"troca: sem arrancar nada já reprova: {', '.join(sorted(vermelhos)) or codigo}")
