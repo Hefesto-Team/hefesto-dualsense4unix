@@ -1,8 +1,11 @@
 import hashlib
 import importlib.util
 import json
+import os
 import re
+import shutil
 import stat
+import subprocess
 import zipfile
 from pathlib import Path
 
@@ -288,3 +291,16 @@ def test_as_partes_da_arvore_vao_e_voltam_sem_mudar_nada(tmp_path):
     no_pacote, mudancas = PACOTE.importar(RAIZ, pasta, aplicar=False, partes=partes)
     assert no_pacote == [f"mudou no pacote: {arquivo.relative_to(pasta).as_posix()}"]
     assert len(mudancas) == 1, mudancas
+
+
+@pytest.mark.skipif(shutil.which("rsvg-convert") is None, reason="sem rsvg-convert")
+def test_o_gerador_de_icones_nao_deixa_nada_na_pasta_temporaria(tmp_path):
+    pasta = tmp_path / "tmp"
+    pasta.mkdir()
+    subprocess.run(
+        ["bash", str(RAIZ / "scripts" / "gerar_icones.sh"), "--check"],
+        env={**os.environ, "TMPDIR": str(pasta)},
+        capture_output=True,
+        timeout=120,
+    )
+    assert sorted(p.name for p in pasta.iterdir()) == []

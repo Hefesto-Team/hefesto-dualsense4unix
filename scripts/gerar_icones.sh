@@ -6,12 +6,14 @@ cd "$AQUI"
 
 SVG="src/hefesto_dualsense4unix/interface/assets/hefesto-logo.svg"
 
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
 _ASSADOR="$(dirname "$0")/assar_transforms_svg.py"
 if [ -f "$_ASSADOR" ] && grep -q 'transform-box\|transform-origin' "$SVG" 2>/dev/null; then
     _PY="$(dirname "$0")/../.venv/bin/python"
     [ -x "$_PY" ] || _PY=python3
-    _SVG_ASSADO="$(mktemp -t hefesto-logo-assada-XXXXXX.svg)"
-    trap 'rm -f "$_SVG_ASSADO"' EXIT
+    _SVG_ASSADO="$TMP/hefesto-logo-assada.svg"
     if "$_PY" "$_ASSADOR" "$SVG" "$_SVG_ASSADO" >/dev/null 2>&1; then
         echo "  transforms assados (o librsvg os ignora; o navegador não)"
         SVG="$_SVG_ASSADO"
@@ -35,9 +37,6 @@ fi
 DESTINOS=(
     "assets/appimage/Hefesto-Dualsense4Unix.png:256"
 )
-
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
 
 divergiu=0
 for entrada in "${DESTINOS[@]}"; do
