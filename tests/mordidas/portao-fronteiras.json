@@ -1,0 +1,23 @@
+{
+  "mordidas": [
+    {
+      "o_que": "a citação nova de uma extensão no núcleo é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/utils/xdg_paths.py",
+      "de": "from __future__ import annotations",
+      "para": "from __future__ import annotations\n\nNOME_DE_EXTENSAO = \"azahar\"",
+      "antigos": [
+        "tests/unit/test_o_nucleo_nao_cita_extensao_pelo_nome.py"
+      ]
+    },
+    {
+      "o_que": "o gesto da cor recusa o clique sem controle",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
+      "de": "    if not uniq:\n        raise ValueError(\"cor: o clique não disse em qual controle\")",
+      "para": "    if False:\n        raise ValueError(\"cor: o clique não disse em qual controle\")",
+      "antigos": [
+        "tests/unit/test_os_botoes_tem_dono.py"
+      ]
+    }
+  ],
+  "nao_mordem": []
+}

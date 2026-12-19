@@ -34,7 +34,7 @@ para código, texto e revisão, de gente ou de IA. Os títulos são os mesmos no
 - **O que é:** o controle faz o que a janela mostra, acima do jogo, do lançador e da troca automática; grava-se só o
   que a tela mostra, e todo botão da tela tem gesto ligado.
 - **Por quê:** quem usa confia no que vê; tela que diz uma coisa e aparelho que faz outra não se depura de fora.
-- **Como se confere:** `tests/unit/test_os_botoes_tem_dono.py` e
+- **Como se confere:** `tests/unit/test_portao_fronteiras.py` e
   `tests/unit/test_aba10_perfis.py`; a precedência sobre o jogo, sem régua geral.
 
 ### 4. Ponha e tire do sistema só pelo instalador
