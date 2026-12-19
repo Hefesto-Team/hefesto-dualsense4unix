@@ -269,6 +269,15 @@ BAIXADOS: tuple[Baixado, ...] = (
         fica_porque=_OBRA_OU_CI,
     ),
     Baixado(
+        nome="a folha do tema claro para as telas do design",
+        baixa=("scripts/design_telas.py", "def _baixar(endereco: str) -> str"),
+        raiz="nenhuma",
+        caminho="",
+        apaga=None,
+        prazo="lida na memória",
+        fica_porque=_OBRA_OU_CI,
+    ),
+    Baixado(
         nome="a chave do Pop no CI",
         baixa=("scripts/ci/instalar_como_usuaria.sh", "curl -fsSL --retry 3"),
         raiz="nenhuma",
