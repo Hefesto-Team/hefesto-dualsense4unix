@@ -509,6 +509,38 @@ def test_a_linha_do_wifi_nao_pinta_rede_vizinha():
     assert '<i class="v"' not in linha and "vizinha" not in linha
 
 
+def _o_diario_com_quedas(instantes: list[float]) -> str:
+    nasceu = "usb 1-6: New USB device found, idVendor=2357, idProduct=012d, bcdDevice= 2.10"
+    linhas = [f"[    1.000000] nucleo kernel: {nasceu}"]
+    for t in instantes:
+        linhas.append(f"[{t:12.6f}] nucleo kernel: usb 1-6: USB disconnect, device number 5")
+        linhas.append(f"[{t + 2:12.6f}] nucleo kernel: {nasceu}")
+    return "\n".join(linhas)
+
+
+def test_o_wifi_caindo_olha_as_ultimas_24_horas_e_diz_a_ultima():
+    from hefesto_dualsense4unix.integrations import dicas_da_conexao, queda_do_wifi
+
+    hora, chave = 3600.0, "usb:2357:012d"
+    agora = 40 * hora
+    de_ontem = [hora + 70.0 * i for i in range(24)]
+    assert queda_do_wifi.quedas_do_diario(_o_diario_com_quedas(de_ontem), agora) == {}, \
+        "24 quedas de mais de um dia atrás, com a rede firme desde então, não são «caindo»"
+    de_hoje = [agora - 5 * hora, agora - 3 * hora, agora - hora]
+    contadas = queda_do_wifi.quedas_do_diario(_o_diario_com_quedas(de_ontem + de_hoje), agora)[chave]
+    assert (contadas.n, contadas.ultima_min) == (3, 60), contadas
+    cena = cena_procurando_com_seis(1)
+    cena["wifi"] = a08._o_wifi_com_as_quedas(
+        [{"no": "", "mhz": 5180, "largura": 80, "chave": chave}], {chave: contadas})
+    dica, = a08._a_dica_do_wifi(cena)
+    assert dica.titulo == "Wi-Fi caindo" and dica.nivel == dicas_da_conexao.AJUSTE
+    assert dica.detalhe.startswith("caiu 3") and dica.detalhe.endswith("em 24 h · última há 1 h"), \
+        dica.detalhe
+    ha_pouco = queda_do_wifi.quedas_do_diario(_o_diario_com_quedas([agora - 1500.0]), agora)[chave]
+    assert queda_do_wifi.em_palavras(ha_pouco).endswith("em 24 h · última há 25 min")
+    assert queda_do_wifi.nivel(ha_pouco) == "apertada"
+
+
 O_AGORA_DA_EXTENSAO = [("Modo imersão", {"conexoes": [], "aparelhos": [
     {"id": "jogador-1", "nome": "Starlight Blue · BT", "ligado": True},
     {"id": "jogador-2", "nome": "Nova Pink · USB", "ligado": False},

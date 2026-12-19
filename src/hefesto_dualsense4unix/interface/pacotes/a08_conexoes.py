@@ -3510,7 +3510,7 @@ def _a_saude_do_wifi(rede: dict[str, Any], usb3: bool) -> tuple[Any, str, str]:
     q = rede.get("quedas")
     selo = None
     if isinstance(q, dict) and int(q.get("n") or 0) > 0:
-        contadas = queda_do_wifi.Quedas(n=int(q["n"]), minutos=int(q.get("min") or 1))
+        contadas = queda_do_wifi.Quedas(n=int(q["n"]), ultima_min=int(q.get("ultima") or 1))
         selo = faixas_do_ar.Selo(queda_do_wifi.nivel(contadas), queda_do_wifi.em_palavras(contadas))
     colado = usb3 and int(rede["mhz"]) < 2500
     return selo, NOTA_DO_USB_3_NO_2_4 if colado else "", DICA_DO_USB_3_NO_2_4 if colado else ""
@@ -4430,7 +4430,7 @@ def _o_wifi_com_as_quedas(
     saida = []
     for rede in redes:
         q = (quedas or {}).get(str(rede.get("chave") or ""))
-        saida.append({**rede, "quedas": {"n": q.n, "min": q.minutos}} if q is not None
+        saida.append({**rede, "quedas": {"n": q.n, "ultima": q.ultima_min}} if q is not None
                      else dict(rede))
     return saida
 
