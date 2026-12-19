@@ -100,6 +100,10 @@ async def main():
     configure_logging()
     daemon = Daemon(controller=build_controller(), config=DaemonConfig(poll_hz=30))
     task = asyncio.create_task(daemon.run())
+    for _ in range(600):
+        if daemon.store.counter("poll.tick") or task.done():
+            break
+        await asyncio.sleep(0.05)
     await asyncio.sleep(${SMOKE_DURATION})
     daemon.stop()
     await task
