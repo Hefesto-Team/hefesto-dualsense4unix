@@ -1,0 +1,126 @@
+{
+ "mordidas": [
+  {
+   "o_que": "o movimento que falha não derruba o toque na amostra do DSU",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/sensor_hub.py",
+   "de": "            except Exception:\n                com_movimento = False\n        if touch is not None:",
+   "para": "            except Exception:\n                return None\n        if touch is not None:",
+   "antigos": [
+    "tests/unit/test_a_amostra_do_dsu_vem_do_hub.py"
+   ]
+  },
+  {
+   "o_que": "ir e voltar na calibragem vale pelo primeiro sentido",
+   "arquivo": "src/hefesto_dualsense4unix/core/roteador_de_movimento.py",
+   "de": "        if abs(soma) >= GIRO_DO_SINAL_GRAUS:\n            return -1 if soma < 0.0 else 1\n    return 0\n",
+   "para": "        pass\n    return (-1 if soma < 0.0 else 1) if abs(soma) >= GIRO_DO_SINAL_GRAUS else 0\n",
+   "antigos": [
+    "tests/unit/test_a_calibrar_mede_o_que_a_mira_usa.py"
+   ]
+  },
+  {
+   "o_que": "a Calibrar mostra o número da mira que as outras abas mostram",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a11_calibrar_sensores.py",
+   "de": "            campos[f\"{campo}-num\"] = str(round(valor))\n",
+   "para": "            campos[f\"{campo}-num\"] = calibrar.SEM_LEITURA\n",
+   "antigos": [
+    "tests/unit/test_a_mira_e_a_mesma_nas_quatro_abas.py"
+   ]
+  },
+  {
+   "o_que": "o nó de movimento do 8BitDo se separa do Pro pela versão",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        return FAMILIA_8BITDO if versao == _VERSAO_DO_8BITDO else FAMILIA_PRO\n",
+   "para": "        return FAMILIA_PRO\n",
+   "antigos": [
+    "tests/unit/test_a_mira_vale_no_pro_e_no_8bitdo.py"
+   ]
+  },
+  {
+   "o_que": "o ângulo do giro desconta o viés nos três eixos",
+   "arquivo": "src/hefesto_dualsense4unix/core/roteador_de_movimento.py",
+   "de": "        float(angulo[2]) - vies[2] * dt,\n",
+   "para": "        float(angulo[2]),\n",
+   "antigos": [
+    "tests/unit/test_o_angulo_do_giro_desconta_o_vies.py"
+   ]
+  },
+  {
+   "o_que": "o zero do giro é de cada controle, não do primeiro",
+   "arquivo": "src/hefesto_dualsense4unix/core/roteador_de_movimento.py",
+   "de": "    zero = mapa.get(chave_de_sensor(uniq))\n",
+   "para": "    zero = next(iter(mapa.values()), None)\n",
+   "antigos": [
+    "tests/unit/test_o_comecar_guarda_o_zero_de_cada_controle.py"
+   ]
+  },
+  {
+   "o_que": "o DSU diz a conexão só pelo transporte que conhece",
+   "arquivo": "src/hefesto_dualsense4unix/core/protocolo_dsu.py",
+   "de": "    return _CONEXAO_POR_TRANSPORTE.get(transporte or \"\", CONEXAO_NENHUMA)\n",
+   "para": "    return _CONEXAO_POR_TRANSPORTE.get((transporte or \"\").lower(), CONEXAO_NENHUMA)\n",
+   "antigos": [
+    "tests/unit/test_o_dsu_diz_a_conexao_real.py"
+   ]
+  },
+  {
+   "o_que": "o servidor DSU sem cliente dorme sem prazo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/servidor_dsu.py",
+   "de": "            prazo = _ESPERA_COM_CLIENTE_S if self._clientes else None\n",
+   "para": "            prazo = _ESPERA_COM_CLIENTE_S\n",
+   "antigos": [
+    "tests/unit/test_o_dsu_sem_cliente_dorme.py"
+   ]
+  },
+  {
+   "o_que": "o toque do cartão se normaliza pelos limites que o pacote traz",
+   "arquivo": "src/hefesto_dualsense4unix/interface/cartao_do_controle.py",
+   "de": "            int(bloco.get(\"width\", 1920)),\n",
+   "para": "            1920,\n",
+   "antigos": [
+    "tests/unit/test_status_cards_sensores.py"
+   ]
+  },
+  {
+   "o_que": "o limite de pedidos do UDP é de cada endereço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/udp_server.py",
+   "de": "        ip_window = self.per_ip.setdefault(ip, deque(maxlen=self.rate_per_ip))\n",
+   "para": "        ip_window = self.per_ip.setdefault(\"\", deque(maxlen=self.rate_per_ip))\n",
+   "antigos": [
+    "tests/unit/test_udp_server.py"
+   ]
+  },
+  {
+   "o_que": "o zero que o disco recusou devolve o anterior",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_da_calibragem.py",
+   "de": "            if not gravou:\n                rot.definir_o_zero(self.store, uniq, anterior)\n",
+   "para": "            if not gravou:\n                pass\n",
+   "antigos": [
+    "tests/unit/test_o_zero_so_vale_se_foi_gravado.py"
+   ]
+  },
+  {
+   "o_que": "quem só serve a extensão lê o movimento no tique, sem acordar o fio",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "    def _wait_ready(self, dev: Any) -> list[Any]:\n        if self._no_tique:\n",
+   "para": "    def _wait_ready(self, dev: Any) -> list[Any]:\n        if False:\n",
+   "antigos": [
+    "tests/unit/test_o_movimento_so_da_extensao_se_le_no_tique.py"
+   ]
+  },
+  {
+   "o_que": "sem jogo aberto o movimento do cabo não vai ao controle virtual",
+   "arquivo": "src/hefesto_dualsense4unix/core/physical_report_reader.py",
+   "de": "            return bool(self._jogo_aberto())\n",
+   "para": "            return True\n",
+   "antigos": [
+    "tests/unit/test_o_movimento_chega_ao_jogo_pelo_cabo.py"
+   ]
+  }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 148000,
+  "porque": "os 13 antigos somam 147 437 letras; a junção só tirou o que se repetia, deixou um caminho da interface no sys.path em vez de três e tirou a exigência do GTK do cartão dos sensores, que não carrega o GTK"
+ }
+}
