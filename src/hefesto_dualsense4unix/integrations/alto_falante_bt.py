@@ -2374,6 +2374,40 @@ def som_esperando_no_cano(fd: int) -> int:
     return int(esperando.value)
 
 
+ATRASO_DO_CABO_COM_RADIO_MS = 140
+_O_RADIO_TOCA_JUNTO = threading.Event()
+
+
+def marcar_o_radio_junto(junto: bool) -> None:
+    if junto:
+        _O_RADIO_TOCA_JUNTO.set()
+    else:
+        _O_RADIO_TOCA_JUNTO.clear()
+
+
+def espera_do_cabo_em_bytes() -> int:
+    if not _O_RADIO_TOCA_JUNTO.is_set():
+        return 0
+    return ATRASO_DO_CABO_COM_RADIO_MS * BYTES_POR_LEITURA_DA_CAIXA // 10
+
+
+class EsperaDoCabo:
+    def __init__(self) -> None:
+        self._guardado = bytearray()
+
+    def passar(self, bloco: bytes, alvo: int) -> bytes:
+        self._guardado += bloco
+        sobra = len(self._guardado) - alvo
+        if sobra <= 0:
+            return b""
+        if sobra > len(bloco):
+            del self._guardado[: sobra - len(bloco)]
+            sobra = len(bloco)
+        sai = bytes(self._guardado[:sobra])
+        del self._guardado[:sobra]
+        return sai
+
+
 class SobraDaCaixa:
     def __init__(self) -> None:
         self._vistas: deque[int] = deque(maxlen=VOLTAS_DA_SOBRA_DA_CAIXA)
@@ -2417,11 +2451,13 @@ class CaixaQueSeparaNoCabo:
         lancar_gravador: Callable[[list[str]], Any] | None = None,
         lancar_o_tocador: Callable[[list[str]], Any] | None = None,
         argv_tocador: Callable[[str, str], list[str]] | None = None,
+        espera: Callable[[], int] = espera_do_cabo_em_bytes,
     ) -> None:
         self.uniq = str(uniq)
         self.no = str(no)
         self.sink = str(sink)
         self.so_efeitos = so_efeitos
+        self._espera = espera
         self._lancar_gravador = lancar_gravador
         self._lancar_o_tocador = lancar_o_tocador or lancar_tocador
         self._argv_tocador = argv_tocador or argv_do_tocador_da_caixa
@@ -2496,6 +2532,7 @@ class CaixaQueSeparaNoCabo:
     ) -> None:
         por_que = "a caixa desceu"
         sobra = SobraDaCaixa()
+        espera = EsperaDoCabo()
         avisado = float("-inf")
         try:
             while not parar.is_set():
@@ -2503,7 +2540,9 @@ class CaixaQueSeparaNoCabo:
                 if not pcm:
                     por_que = "o gravador do nó secou"
                     break
-                bloco = separador.processar(pcm)
+                bloco = espera.passar(separador.processar(pcm), self._espera())
+                if not bloco:
+                    continue
                 if sobra.sai(som_esperando_no_cano(saida), bloco):
                     agora = time.monotonic()
                     if agora - avisado >= AVISO_DA_SOBRA_DA_CAIXA_S:
@@ -3447,6 +3486,7 @@ __all__ = [
     "ARRANJO_COMMON_PRIMEIRO",
     "ARRANJO_DS5DONGLE",
     "ARRANJO_SENSHI",
+    "ATRASO_DO_CABO_COM_RADIO_MS",
     "BITRATE_DO_ENCODER",
     "BUFFER_QUE_TOCOU",
     "BYTES_DE_PCM_POR_QUADRO",
