@@ -1,0 +1,108 @@
+{
+  "mordidas": [
+    {
+      "o_que": "sem janela ativa o motivo dito é o de nenhuma ativa",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/window_backends/cosmic_toplevel.py",
+      "de": "        self.last_failure_reason = MOTIVO_NENHUMA_ATIVA",
+      "para": "        self.last_failure_reason = MOTIVO_SEM_SOQUETE",
+      "antigos": [
+        "tests/unit/test_a_janela_ativa_do_cosmic.py"
+      ]
+    },
+    {
+      "o_que": "a saída do jogo espera o prazo maior antes de voltar à escolha",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/autoswitch.py",
+      "de": "            limite = max(self.debounce_sec, self.debounce_saida_sec)",
+      "para": "            limite = self.debounce_sec",
+      "antigos": [
+        "tests/unit/test_a_troca_automatica_dorme_sem_evento.py"
+      ]
+    },
+    {
+      "o_que": "não existe veredito só de XInput",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/api_de_entrada.py",
+      "de": "    INDECISO = \"indeciso\"",
+      "para": "    INDECISO = \"so_xinput\"",
+      "antigos": [
+        "tests/unit/test_api_de_entrada_01_a_assinatura_de_disco_nao_separa.py"
+      ]
+    },
+    {
+      "o_que": "o mesmo candidato suprimido entra no registro uma vez",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/autoswitch.py",
+      "de": "        if self._suppress_log_key == key:\n            return",
+      "para": "        if False:\n            return",
+      "antigos": [
+        "tests/unit/test_autoswitch_log_ratelimit.py"
+      ]
+    },
+    {
+      "o_que": "sem Wayland a janela do X11 não tem resgate",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/window_detect.py",
+      "de": "        if not os.environ.get(\"WAYLAND_DISPLAY\"):\n            return False\n        return self._backend.conexao_provada() is False",
+      "para": "        if False:\n            return False\n        return self._backend.conexao_provada() is False",
+      "antigos": [
+        "tests/unit/test_d_troca_de_perfil_cega_o_xwayland_morto.py"
+      ]
+    },
+    {
+      "o_que": "sem controle virtual aberto o resto do Wine não conta como jogo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+      "de": "    alvos = nos_dos_pads_virtuais(raiz_sys, raiz_dev)\n    if not alvos:\n        return False",
+      "para": "    alvos = nos_dos_pads_virtuais(raiz_sys, raiz_dev)\n    if not alvos:\n        return True",
+      "antigos": [
+        "tests/unit/test_o_install_nao_derruba_o_controle_do_jogo_aberto.py"
+      ]
+    },
+    {
+      "o_que": "a marca do roteiro de instalação só vale antes do comando do jogo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+      "de": "    argumentos_do_reaper = cmd[achado.end():].split(\" -- \", 1)[0]",
+      "para": "    argumentos_do_reaper = cmd[achado.end():]",
+      "antigos": [
+        "tests/unit/test_o_install_script_nao_e_jogo_vivo.py"
+      ]
+    },
+    {
+      "o_que": "a janela .exe do Wine ganha o pid e o executável do jogo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/window_detect.py",
+      "de": "        if pid is None:\n            return info\n        return replace(info, pid=pid, exe_basename=_ultimo_da_linha(app_id))",
+      "para": "        if pid is None:\n            return info\n        return info",
+      "antigos": [
+        "tests/unit/test_o_jogo_no_wine_wayland_se_reconhece.py"
+      ]
+    },
+    {
+      "o_que": "o foco que volta abre outro episódio do portão e o aviso torna a sair",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/window_backends/xlib.py",
+      "de": "            self._focus_gate_active = False\n\n            resolvido = self._janela_do_foco(focus_id)",
+      "para": "\n            resolvido = self._janela_do_foco(focus_id)",
+      "antigos": [
+        "tests/unit/test_window_backends.py"
+      ]
+    },
+    {
+      "o_que": "só com X11 a fábrica entrega o leitor do X11",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/window_detect.py",
+      "de": "        logger.debug(\"window_backend_selected\", backend=\"xlib\", xwayland=False)\n        return XlibBackend()",
+      "para": "        logger.debug(\"window_backend_selected\", backend=\"xlib\", xwayland=False)\n        return NullBackend()",
+      "antigos": [
+        "tests/unit/test_window_detect_factory.py"
+      ]
+    },
+    {
+      "o_que": "sem o programa instalado o leitor do wlroots fica indisponível",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/window_backends/wlr_toplevel.py",
+      "de": "        self._available: bool = shutil.which(_WLRCTL_BIN) is not None",
+      "para": "        self._available: bool = True",
+      "antigos": [
+        "tests/unit/test_wlrctl_backend.py"
+      ]
+    }
+  ],
+  "nao_mordem": [],
+  "teto_de_letras": {
+    "valor": 126000,
+    "porque": "os onze arquivos antigos da área somavam 127 730 letras e cada leitor de janela (X11, COSMIC, wlroots), a troca automática e a pergunta do jogo aberto seguem com a prova que tinham; a junção tira o repetido e não some com caso"
+  }
+}
