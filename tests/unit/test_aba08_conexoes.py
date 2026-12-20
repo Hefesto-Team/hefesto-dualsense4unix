@@ -2669,10 +2669,10 @@ def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
     centro: list[float] = []
     passos: list[tuple[str, Any]] = [
         ("js", hefesto_vivo.BOOTSTRAP), ("esperar", 1500), ("js", GESTAO), ("esperar", 400),
-        ("centro", None), ("mouse", "dentro"), ("esperar", 300), ("ler", None)]
+        ("centro", None), ("mouse", "dentro"), ("esperar", 300), ("ler", True)]
     for vez in (1, 2, 3):
-        passos += [("js", REPINTAR_OS_AVISOS % vez), ("ler", None), ("esperar", 400), ("ler", None)]
-    passos += [("mouse", "fora"), ("esperar", 700), ("ler", None)]
+        passos += [("js", REPINTAR_OS_AVISOS % vez), ("ler", True), ("esperar", 400), ("ler", True)]
+    passos += [("mouse", "fora"), ("esperar", 700), ("ler", False)]
 
     def mouse(x: float, y: float) -> None:
         ponteiro = Gdk.Display.get_default().get_default_seat().get_pointer()
@@ -2690,6 +2690,15 @@ def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
             depois(v.evaluate_javascript_finish(res).to_string())
         view.evaluate_javascript(codigo, -1, None, None, None, respondeu, None)
 
+    def ler(sob: bool, vez: int) -> None:
+        def leu(r: str) -> None:
+            if json.loads(r)["sob"] != sob and vez < 50:
+                GLib.timeout_add(20, lambda: ler(sob, vez + 1))
+                return
+            lidos.append(json.loads(r))
+            seguinte()
+        js(LER_O_LETREIRO, leu)
+
     def seguinte(*_a: Any) -> bool:
         if not passos:
             Gtk.main_quit()
@@ -2700,7 +2709,7 @@ def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
         elif tipo == "js":
             js(arg, seguinte)
         elif tipo == "ler":
-            js(LER_O_LETREIRO, lambda r: (lidos.append(json.loads(r)), seguinte()))
+            ler(arg, 0)
         elif tipo == "centro":
             js("(function(){ var l = document.querySelector('.letreiro');"
                " l.scrollIntoView({block: 'center'}); var r = l.getBoundingClientRect();"
@@ -2740,7 +2749,8 @@ def test_o_letreiro_fica_parado_sob_o_mouse_nas_repinturas_e_segue_quando_ele_sa
     if not PAGINA_aprovado.exists():
         pytest.skip("a 08 não foi gerada")
     *parados, saiu = _o_letreiro_sob_o_mouse(reduzido=False)
-    assert not parados[0]["reduzido"] and all(p["sob"] for p in parados) and not saiu["sob"]
+    assert not parados[0]["reduzido"] and all(p["sob"] for p in parados) and not saiu["sob"], (
+        f"o mouse sobre o letreiro: {[p['sob'] for p in parados]}, fora: {saiu['sob']}")
     lido = parados[0]["no_meio"]
     assert lido, "nenhum aviso no meio do letreiro sob o mouse"
     xs = [p["onde"][lido] for p in parados]
@@ -2753,7 +2763,8 @@ def test_no_movimento_reduzido_o_aviso_da_vez_fica_sob_o_mouse_nas_repinturas():
     if not PAGINA_aprovado.exists():
         pytest.skip("a 08 não foi gerada")
     *parados, saiu = _o_letreiro_sob_o_mouse(reduzido=True)
-    assert parados[0]["reduzido"] and all(p["sob"] for p in parados) and not saiu["sob"]
+    assert parados[0]["reduzido"] and all(p["sob"] for p in parados) and not saiu["sob"], (
+        f"o mouse sobre o letreiro: {[p['sob'] for p in parados]}, fora: {saiu['sob']}")
     assert len(parados[0]["vez"]) == 1
     assert [p["vez"] for p in parados] == [parados[0]["vez"]] * len(parados), (
         f"a repintura trocou o aviso sob o mouse ({SOB_O_MOUSE_SEGUE_O_MESMO_AVISO})")
