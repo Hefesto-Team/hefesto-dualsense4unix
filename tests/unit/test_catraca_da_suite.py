@@ -852,6 +852,98 @@ def test_a_central_do_radio_sobe_so_com_a_chave_em_um(
     assert (daemon._central_do_radio is not None) is sobe
 
 
+SIMULADO_NAO_TOCA = "D-1912-O-MODO-SIMULADO-NAO-TOCA-O-QUE-E-DE-VERDADE"
+
+
+@pytest.mark.parametrize("valor,abre", [("0", True), ("1", False)])
+def test_o_teclado_virtual_abre_o_no_so_fora_do_modo_simulado(
+    valor: str, abre: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import types
+
+    from hefesto_dualsense4unix.integrations.uinput_keyboard import UinputKeyboardDevice
+
+    criados: list[str] = []
+
+    class _No:
+        def __init__(self, _caps: Any, name: str = "") -> None:
+            criados.append(name)
+
+        def destroy(self) -> None:
+            pass
+
+    modulo = types.ModuleType("uinput")
+    modulo.Device = _No  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "uinput", modulo)
+    monkeypatch.setenv(CHAVE, valor)
+    teclado = UinputKeyboardDevice()
+
+    assert teclado.start() is abre, SIMULADO_NAO_TOCA
+    assert bool(criados) is abre, f"{SIMULADO_NAO_TOCA}: {criados}"
+    teclado.stop()
+
+
+@pytest.mark.parametrize("valor,liga", [("0", True), ("1", False)])
+def test_o_cliente_do_broker_so_liga_no_do_sistema_fora_do_modo_simulado(
+    valor: str, liga: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.integrations import hidraw_broker_client as hbc
+
+    ligados: list[str] = []
+
+    class _Soquete:
+        def __init__(self, *_a: Any) -> None:
+            pass
+
+        def settimeout(self, _s: float) -> None:
+            pass
+
+        def connect(self, caminho: str) -> None:
+            ligados.append(caminho)
+            raise ConnectionRefusedError(caminho)
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(hbc.socket, "socket", _Soquete)
+    monkeypatch.delenv(hbc.SOCKET_PATH_ENV, raising=False)
+    monkeypatch.setenv(CHAVE, valor)
+    apontado = "/caminho/de/mentira/broker.sock"
+
+    assert hbc.HidrawBrokerClient().ping() is False
+    assert hbc.HidrawBrokerClient(apontado).ping() is False
+
+    esperado = [hbc.DEFAULT_SOCKET_PATH, apontado] if liga else [apontado]
+    assert ligados == esperado, SIMULADO_NAO_TOCA
+
+
+@pytest.mark.parametrize("valor,escreve", [("0", True), ("1", False)])
+def test_o_bluez_de_verdade_so_recebe_escrita_fora_do_modo_simulado(
+    valor: str, escreve: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.integrations import bluez_dbus
+
+    pedidos: list[str] = []
+
+    def _executar(argumentos: Any) -> str:
+        pedidos.append(argumentos[0])
+        return "b true" if argumentos[0] == "get-property" else ""
+
+    monkeypatch.setenv(bluez_dbus.RADIO_DE_VERDADE_NA_SUITE, "1")
+    monkeypatch.setenv(CHAVE, valor)
+    leitor = bluez_dbus.PeloBusctl(_executar)
+    leitor.toca_o_sistema = True
+    aparelho = "/org/bluez/hci0/dev_02_FE_00_00_00_01"
+
+    leitor.propriedade(aparelho, bluez_dbus.APARELHO, "Trusted")
+    escritas = [leitor.confiar(aparelho), leitor.desconectar(aparelho),
+                leitor.chamar(aparelho, bluez_dbus.APARELHO, "Pair")]
+
+    assert pedidos[0] == "get-property", "a leitura do BlueZ segue no modo simulado"
+    assert (pedidos[1:] != []) is escreve, f"{SIMULADO_NAO_TOCA}: {pedidos}"
+    assert all(e.nem_tentou for e in escritas) is not escreve
+
+
 @pytest.mark.parametrize("valor,e_fake", [("0", False), ("1", True)])
 def test_o_controle_e_o_fake_so_com_a_chave_em_um(
     valor: str, e_fake: bool, monkeypatch: pytest.MonkeyPatch,

@@ -384,6 +384,8 @@ def test_o_teclado_ligado_por_qualquer_caminho_recebe_a_tabela_do_perfil(
     modulo = SimpleNamespace(Device=lambda *a, **k: no,
                              **{nome: (1, i) for i, nome in enumerate(codigos)})
     monkeypatch.setitem(sys.modules, "uinput", modulo)
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.integrations.uinput_keyboard.fake_mode_enabled", lambda: False)
 
     class _Daemon(Daemon):
         def _start_keyboard_emulation(self) -> bool:

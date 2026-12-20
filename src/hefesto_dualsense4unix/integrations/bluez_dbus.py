@@ -18,6 +18,7 @@ from typing import Any, Protocol
 
 from hefesto_dualsense4unix.utils.lugar import lugar_de
 from hefesto_dualsense4unix.utils.texto_do_sysfs import LidoForaDoLaco
+from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 SERVICO = "org.bluez"
 ADAPTADOR = "org.bluez.Adapter1"
@@ -69,6 +70,7 @@ _PAIR_SEM_RESPOSTA = frozenset({
 })
 
 RECUSA_DA_SUITE = "hefesto.RecusaDaSuite"
+RECUSA_DO_MODO_SIMULADO = "hefesto.RecusaDoModoSimulado"
 SEM_BARRAMENTO = "hefesto.SemBarramento"
 SEM_AGENTE = "hefesto.SemAgente"
 TRAVA_OCUPADA = "hefesto.TravaOcupada"
@@ -216,7 +218,8 @@ class Escrita:
 
     @property
     def nem_tentou(self) -> bool:
-        return self.erro in (RECUSA_DA_SUITE, SEM_BARRAMENTO, SEM_AGENTE, TRAVA_OCUPADA)
+        return self.erro in (RECUSA_DA_SUITE, RECUSA_DO_MODO_SIMULADO, SEM_BARRAMENTO, SEM_AGENTE,
+                             TRAVA_OCUPADA)
 
 
 def motivo_do_connect(escrita: Escrita) -> str:
@@ -652,6 +655,10 @@ class LeitorDoBluez:
         if self.toca_o_sistema and a_suite_esta_rodando():
             _registrar("bluez_escrita_recusada_pela_suite", nivel="warning")
             return Escrita(False, RECUSA_DA_SUITE, "a suíte está no ar e este é o BlueZ de verdade")
+        if self.toca_o_sistema and fake_mode_enabled():
+            _registrar("bluez_escrita_recusada_pelo_modo_simulado", nivel="warning")
+            return Escrita(False, RECUSA_DO_MODO_SIMULADO,
+                           "o modo simulado não escreve no BlueZ de verdade")
         return None
 
     def _na_borda(
@@ -1954,6 +1961,7 @@ __all__ = [
     "RAZAO_SUSPENSAO",
     "RAZAO_TIMEOUT",
     "RECUSA_DA_SUITE",
+    "RECUSA_DO_MODO_SIMULADO",
     "SAIDA_CAIU",
     "SAIDA_DAQUI",
     "SAIDA_OUTRO_APARELHO",

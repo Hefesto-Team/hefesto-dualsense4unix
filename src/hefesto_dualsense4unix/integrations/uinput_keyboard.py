@@ -11,6 +11,7 @@ from hefesto_dualsense4unix.core.keyboard_mappings import (
     is_virtual_token,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 logger = get_logger(__name__)
 
@@ -92,6 +93,9 @@ class UinputKeyboardDevice:
     def start(self) -> bool:
         if self._device is not None:
             return True
+        if fake_mode_enabled():
+            logger.info("keyboard_emulator_simulado", name=self.name)
+            return False
         try:
             import uinput
         except ImportError:

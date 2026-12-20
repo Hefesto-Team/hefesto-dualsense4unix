@@ -50,6 +50,8 @@ class _UinputGravador(types.ModuleType):
 def uinput(monkeypatch: pytest.MonkeyPatch) -> _UinputGravador:
     mod = _UinputGravador()
     monkeypatch.setitem(sys.modules, "uinput", mod)
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.integrations.uinput_keyboard.fake_mode_enabled", lambda: False)
     return mod
 
 

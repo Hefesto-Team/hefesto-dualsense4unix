@@ -4373,6 +4373,7 @@ def banca(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Banca]:
     viva = Banca(tmp_path)
     monkeypatch.setenv("PATH", f"{viva.binarios}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(bd, "a_suite_esta_rodando", lambda: False)
+    monkeypatch.setattr(bd, "fake_mode_enabled", lambda: False)
     try:
         yield viva
     finally:

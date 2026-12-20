@@ -1083,6 +1083,8 @@ def _uinput_que_grava(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
     mod.REL_X, mod.REL_Y, mod.BTN_LEFT = "REL_X", "REL_Y", "BTN_LEFT"  # type: ignore[attr-defined]
     mod.Device = _DispositivoDeMentira  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "uinput", mod)
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.integrations.uinput_keyboard.fake_mode_enabled", lambda: False)
     return mod
 
 

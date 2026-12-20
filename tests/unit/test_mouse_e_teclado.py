@@ -482,6 +482,8 @@ def _uinput_que_grava(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
     mod.REL_X, mod.REL_Y, mod.BTN_LEFT = "REL_X", "REL_Y", "BTN_LEFT"  # type: ignore[attr-defined]
     mod.Device = _NoDeMentira  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "uinput", mod)
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.integrations.uinput_keyboard.fake_mode_enabled", lambda: False)
     return mod
 
 
@@ -1832,6 +1834,8 @@ def _o_daemon_de_cada_caso_sai_com_ele() -> Iterator[None]:
 def uinput(monkeypatch: pytest.MonkeyPatch) -> _Uinput:
     mod = _Uinput()
     monkeypatch.setitem(sys.modules, "uinput", mod)
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.integrations.uinput_keyboard.fake_mode_enabled", lambda: False)
     return mod
 
 
@@ -2496,6 +2500,8 @@ def no(monkeypatch: pytest.MonkeyPatch) -> _NoK7:
         KEY_ENTER="KEY_ENTER", KEY_ESC="KEY_ESC",
     )
     monkeypatch.setitem(sys.modules, "uinput", mod)
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.integrations.uinput_keyboard.fake_mode_enabled", lambda: False)
     return criado
 
 
@@ -3422,6 +3428,8 @@ def cena(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Cena]:
     mesa.soltar()
     mesa.atender(True)
     monkeypatch.setitem(sys.modules, "uinput", c.uinput)
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.integrations.uinput_keyboard.fake_mode_enabled", lambda: False)
     monkeypatch.setattr(mesa, "relogio", lambda: c.agora)
     monkeypatch.setattr(sub, "_agora", lambda: c.agora)
     monkeypatch.setattr(
@@ -5923,6 +5931,8 @@ class _UinputK15(types.ModuleType):
 def uinput_k15(monkeypatch: pytest.MonkeyPatch) -> _UinputK15:
     mod = _UinputK15()
     monkeypatch.setitem(sys.modules, "uinput", mod)
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.integrations.uinput_keyboard.fake_mode_enabled", lambda: False)
     return mod
 
 
@@ -6621,6 +6631,8 @@ async def _rodar_o_laco(
 def uinput_k17(monkeypatch: pytest.MonkeyPatch) -> _UinputPorDevice:
     mod = _UinputPorDevice()
     monkeypatch.setitem(sys.modules, "uinput", mod)
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.integrations.uinput_keyboard.fake_mode_enabled", lambda: False)
     return mod
 
 

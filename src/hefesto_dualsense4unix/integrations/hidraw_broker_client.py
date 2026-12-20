@@ -15,6 +15,7 @@ from typing import Any
 
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 logger = get_logger(__name__)
 DEFAULT_SOCKET_PATH = "/run/hefesto-hidraw-broker/broker.sock"
@@ -315,6 +316,11 @@ class HidrawBrokerClient:
         if self._sock is not None:
             return self._sock
         if self._recuo_ate is not None and self._relogio() < self._recuo_ate:
+            return None
+        if self._path == DEFAULT_SOCKET_PATH and fake_mode_enabled():
+            if not self._indisponivel_logado:
+                logger.info("hidraw_broker_simulado", path=self._path)
+                self._indisponivel_logado = True
             return None
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         sock.settimeout(self._timeout_s)
