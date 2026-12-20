@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 import pathlib
 import re
 import sys
@@ -2605,25 +2606,68 @@ def test_a_repintura_dos_avisos_segue_de_onde_estava(avisos, i):
 
 
 SOB_O_MOUSE_SEGUE_O_MESMO_AVISO = "D-1912-O-LETREIRO-REDUZIDO-SEGUE-O-MESMO-AVISO-NA-REPINTURA"
+A_PAUSA_E_GUARDADA_PELO_SCRIPT = "D-2012-A-PAUSA-DO-LETREIRO-E-GUARDADA-PELO-SCRIPT-E-NAO-PELO-HOVER"
 
 
-LER_O_LETREIRO = r"""(function(){
+LER = r"""function(){
   var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
   var cartoes = Array.prototype.slice.call(t.querySelectorAll(':scope > .cartao-dica'));
   var vez = cartoes.filter(function(c){ return getComputedStyle(c).visibility === 'visible'; });
   var relogios = t.getAnimations({subtree: true}).map(function(a){
     return {nome: a.animationName, tempo: a.currentTime, estado: a.playState}; });
+  var andam = relogios.filter(function(r){
+    return r.nome === 'lt-corre' || r.nome === 'lt-relogio' || r.nome.indexOf('lt-vez-') === 0; });
   var caixa = l.getBoundingClientRect(), meio = caixa.left + caixa.width / 2, onde = {}, no_meio = null;
   cartoes.forEach(function(c){
     var r = c.getBoundingClientRect();
     onde[c.getAttribute('data-dica-id')] = r.left - caixa.left;
     if(r.left <= meio && meio < r.right) no_meio = c.getAttribute('data-dica-id');
   });
-  return JSON.stringify({sob: l.matches(':hover'), onde: onde, no_meio: no_meio,
+  return {t: performance.now(), onde: onde, no_meio: no_meio, n: cartoes.length,
+    parado: andam.length > 0 && andam.every(function(r){ return r.estado === 'paused'; }),
     vez: vez.map(function(c){ return c.getAttribute('data-dica-id'); }), relogios: relogios,
-    reduzido: matchMedia('(prefers-reduced-motion: reduce)').matches});
+    reduzido: matchMedia('(prefers-reduced-motion: reduce)').matches};
+}"""
+
+LER_O_LETREIRO = "JSON.stringify((" + LER + ")())"
+
+SEM_O_HOVER = r"""(function(){
+  var tirou = 0;
+  function varrer(regras){
+    for(var i = regras.length - 1; i >= 0; i--){
+      var r = regras[i];
+      if(r.cssRules && !r.selectorText){ varrer(r.cssRules); continue; }
+      if(!r.selectorText || r.selectorText.indexOf('.letreiro:hover') < 0) continue;
+      var resto = r.selectorText.split(',').filter(function(s){ return s.indexOf(':hover') < 0; });
+      tirou++;
+      if(resto.length) r.selectorText = resto.join(','); else r.parentRule
+        ? r.parentRule.deleteRule(i) : r.parentStyleSheet.deleteRule(i);
+    }
+  }
+  Array.prototype.forEach.call(document.styleSheets, function(f){ varrer(f.cssRules); });
+  return String(tirou);
 })()"""
 
+ONDE_POR_O_MOUSE = r"""(function(nome){
+  var l = document.querySelector('.letreiro');
+  l.scrollIntoView({block: 'center'});
+  var c = l.getBoundingClientRect(), y = c.top + c.height / 2;
+  if(nome === 'botao'){
+    var b = Array.prototype.filter.call(l.querySelectorAll('.cd-botao'), function(e){
+      var r = e.getBoundingClientRect();
+      return r.width && r.left >= c.left && r.right <= c.right && getComputedStyle(e).visibility === 'visible';
+    })[0];
+    if(b){ var r = b.getBoundingClientRect(); return JSON.stringify([r.left + r.width / 2, y]); }
+  }
+  if(nome === 'vao'){
+    for(var x = c.left + 3; x < c.right - 3; x += 3){
+      var e = document.elementFromPoint(x, y);
+      if(e && l.contains(e) && !e.closest('.cartao-dica')) return JSON.stringify([x, y]);
+    }
+    return JSON.stringify([c.left + 3, y]);
+  }
+  return JSON.stringify([c.left + c.width / 2, y]);
+})('%s')"""
 
 REPINTAR_OS_AVISOS = r"""(function(vez){
   var campo = document.querySelector('[data-campo="dicas"]');
@@ -2632,6 +2676,7 @@ REPINTAR_OS_AVISOS = r"""(function(vez){
   molde.innerHTML = base;
   var l = molde.content.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
   var cs = Array.prototype.slice.call(t.children);
+  l.removeAttribute('data-lt-parado');
   if(vez === 1) cs[1].querySelector('h4 .t').textContent += ' de novo, mais perto';
   if(vez === 2){ t.removeChild(cs[3]); cs = cs.slice(0, 3); }
   if(vez === 3){ t.appendChild(cs[0]); cs = cs.slice(1).concat([cs[0]]); }
@@ -2639,9 +2684,23 @@ REPINTAR_OS_AVISOS = r"""(function(vez){
   l.className = 'letreiro lt-n' + cs.length;
   l.style.setProperty('--lt-n', cs.length);
   l.style.setProperty('--lt-dur', [43, 46, 35, 41][vez] + 's');
+  var ler = LER, fim = performance.now() + 900, calados = ['pointerover', 'pointermove', 'pointerout',
+    'pointerenter', 'pointerleave', 'mouseover', 'mousemove', 'mouseout', 'mouseenter', 'mouseleave'];
+  function calar(ev){ ev.stopImmediatePropagation(); }
+  calados.forEach(function(n){ window.addEventListener(n, calar, true); });
+  window.__amostras = [];
+  function amostrar(){
+    window.__amostras.push(ler());
+    if(performance.now() < fim) requestAnimationFrame(amostrar);
+    else calados.forEach(function(n){ window.removeEventListener(n, calar, true); });
+  }
   window.__hef.pintar({mesa: {dicas: molde.innerHTML}});
+  requestAnimationFrame(amostrar);
   return 'repintou';
-})(%d)"""
+})(%d)""".replace("LER", LER, 1)
+
+PONTOS_SOB_O_MOUSE = ("meio", "botao", "vao")
+REPINTURAS_EM_CADA_PONTO = (1, 3, 2, 1, 3)
 
 
 def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
@@ -2666,13 +2725,16 @@ def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
     janela.add(view)
     janela.show_all()
     lidos: list[dict] = []
-    centro: list[float] = []
+    tirados: list[int] = []
     passos: list[tuple[str, Any]] = [
         ("js", hefesto_vivo.BOOTSTRAP), ("esperar", 1500), ("js", GESTAO), ("esperar", 400),
-        ("centro", None), ("mouse", "dentro"), ("esperar", 300), ("ler", True)]
-    for vez in (1, 2, 3):
-        passos += [("js", REPINTAR_OS_AVISOS % vez), ("ler", True), ("esperar", 400), ("ler", True)]
-    passos += [("mouse", "fora"), ("esperar", 700), ("ler", False)]
+        ("sem-hover", None)]
+    for ponto in PONTOS_SOB_O_MOUSE:
+        passos += [("mouse", ponto), ("esperar", 300), ("ler", (ponto, "parado"))]
+        for vez in REPINTURAS_EM_CADA_PONTO:
+            passos += [("js", REPINTAR_OS_AVISOS % vez), ("esperar", 1000),
+                       ("amostras", (ponto, f"repintura-{vez}"))]
+    passos += [("mouse", "fora"), ("esperar", 700), ("ler", ("fora", "fora"))]
 
     def mouse(x: float, y: float) -> None:
         ponteiro = Gdk.Display.get_default().get_default_seat().get_pointer()
@@ -2690,14 +2752,15 @@ def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
             depois(v.evaluate_javascript_finish(res).to_string())
         view.evaluate_javascript(codigo, -1, None, None, None, respondeu, None)
 
-    def ler(sob: bool, vez: int) -> None:
-        def leu(r: str) -> None:
-            if json.loads(r)["sob"] != sob and vez < 50:
-                GLib.timeout_add(20, lambda: ler(sob, vez + 1))
-                return
-            lidos.append(json.loads(r))
-            seguinte()
-        js(LER_O_LETREIRO, leu)
+    def guardar(r: str, ponto: str, quando: str) -> None:
+        lido = json.loads(r)
+        for x in lido if isinstance(lido, list) else [lido]:
+            lidos.append({**x, "ponto": ponto, "quando": quando})
+        seguinte()
+
+    def pousar(r: str) -> None:
+        mouse(*json.loads(r))
+        GLib.idle_add(seguinte)
 
     def seguinte(*_a: Any) -> bool:
         if not passos:
@@ -2708,16 +2771,17 @@ def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
             GLib.timeout_add(arg, seguinte)
         elif tipo == "js":
             js(arg, seguinte)
+        elif tipo == "sem-hover":
+            js(SEM_O_HOVER, lambda r: (tirados.append(int(r)), seguinte()))
         elif tipo == "ler":
-            ler(arg, 0)
-        elif tipo == "centro":
-            js("(function(){ var l = document.querySelector('.letreiro');"
-               " l.scrollIntoView({block: 'center'}); var r = l.getBoundingClientRect();"
-               " return JSON.stringify([r.left + r.width / 2, r.top + r.height / 2]); })()",
-               lambda r: (centro.extend(json.loads(r)), seguinte()))
-        else:
-            mouse(*(centro if arg == "dentro" else (4.0, 4.0)))
+            js(LER_O_LETREIRO, lambda r, a=arg: guardar(r, *a))
+        elif tipo == "amostras":
+            js("JSON.stringify(window.__amostras)", lambda r, a=arg: guardar(r, *a))
+        elif arg == "fora":
+            mouse(4.0, 4.0)
             GLib.idle_add(seguinte)
+        else:
+            js(ONDE_POR_O_MOUSE % arg, pousar)
         return False
 
     def carregou(_v: Any, evento: Any) -> None:
@@ -2732,7 +2796,7 @@ def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
         Gtk.main_quit()
         return False
 
-    teto.append(GLib.timeout_add(60_000, estourou))
+    teto.append(GLib.timeout_add(90_000, estourou))
     view.load_uri(PAGINA_aprovado.as_uri())
     try:
         Gtk.main()
@@ -2742,32 +2806,52 @@ def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
         janela.destroy()
         ajuste.set_property("gtk-enable-animations", animava)
     assert not passos, f"a medida parou no meio, faltando {passos[:1]}"
+    assert tirados and tirados[0] >= 1 + reduzido, "o :hover do letreiro não foi tirado da folha"
     return lidos
+
+
+def _parado_sob_o_mouse_no_tempo(lidos: list[dict], reduzido: bool) -> tuple[list[dict], dict]:
+    *parados, saiu = lidos
+    assert all(p["reduzido"] == reduzido for p in lidos)
+    soltos = [(p["ponto"], p["quando"], round(p["t"])) for p in parados if not p["parado"]]
+    assert not soltos, (
+        f"o letreiro andou sob o mouse parado, sem o :hover ({A_PAUSA_E_GUARDADA_PELO_SCRIPT}): "
+        f"{soltos[:6]} de {len(parados)} quadros")
+    for ponto in PONTOS_SOB_O_MOUSE:
+        quadros = [p for p in parados if p["ponto"] == ponto]
+        repintados = {p["quando"] for p in quadros if p["quando"].startswith("repintura-")}
+        assert len(repintados) >= 3 and len(quadros) >= 5 * len(REPINTURAS_EM_CADA_PONTO), (
+            f"no ponto {ponto}: {len(quadros)} quadros em {sorted(repintados)}")
+        assert quadros[-1]["t"] - quadros[0]["t"] > 4000, f"no ponto {ponto} a medida durou pouco"
+    assert {p["n"] for p in parados} >= {3, 4}, "as repinturas não trocaram o número de avisos"
+    assert not saiu["parado"], "o letreiro não voltou a andar depois que o mouse saiu"
+    return parados, saiu
 
 
 def test_o_letreiro_fica_parado_sob_o_mouse_nas_repinturas_e_segue_quando_ele_sai():
     if not PAGINA_aprovado.exists():
         pytest.skip("a 08 não foi gerada")
-    *parados, saiu = _o_letreiro_sob_o_mouse(reduzido=False)
-    assert not parados[0]["reduzido"] and all(p["sob"] for p in parados) and not saiu["sob"], (
-        f"o mouse sobre o letreiro: {[p['sob'] for p in parados]}, fora: {saiu['sob']}")
-    lido = parados[0]["no_meio"]
-    assert lido, "nenhum aviso no meio do letreiro sob o mouse"
-    xs = [p["onde"][lido] for p in parados]
-    assert max(xs) - min(xs) < 1.5, f"a repintura dos avisos moveu o aviso sob o mouse: {xs}"
-    assert len({tuple(p["onde"]) for p in parados}) > 1, "as repinturas não trocaram os avisos"
-    assert saiu["onde"][lido] < xs[-1] - 15, "o letreiro não seguiu depois que o mouse saiu"
+    parados, saiu = _parado_sob_o_mouse_no_tempo(_o_letreiro_sob_o_mouse(reduzido=False), False)
+    pulos = [(d["ponto"], d["quando"], a["no_meio"], a["onde"][a["no_meio"]], d["onde"][a["no_meio"]])
+             for a, d in itertools.pairwise(parados)
+             if a["no_meio"] in d["onde"] and a["ponto"] == d["ponto"]
+             and abs(d["onde"][a["no_meio"]] - a["onde"][a["no_meio"]]) >= 1.5]
+    assert not pulos, f"a repintura moveu o aviso sob o mouse: {pulos[:4]}"
+    ultimo = parados[-1]["no_meio"]
+    assert ultimo and ultimo in saiu["onde"]
+    assert saiu["onde"][ultimo] < parados[-1]["onde"][ultimo] - 15, (
+        "o letreiro não seguiu depois que o mouse saiu")
 
 
 def test_no_movimento_reduzido_o_aviso_da_vez_fica_sob_o_mouse_nas_repinturas():
     if not PAGINA_aprovado.exists():
         pytest.skip("a 08 não foi gerada")
-    *parados, saiu = _o_letreiro_sob_o_mouse(reduzido=True)
-    assert parados[0]["reduzido"] and all(p["sob"] for p in parados) and not saiu["sob"], (
-        f"o mouse sobre o letreiro: {[p['sob'] for p in parados]}, fora: {saiu['sob']}")
-    assert len(parados[0]["vez"]) == 1
-    assert [p["vez"] for p in parados] == [parados[0]["vez"]] * len(parados), (
-        f"a repintura trocou o aviso sob o mouse ({SOB_O_MOUSE_SEGUE_O_MESMO_AVISO})")
+    parados, saiu = _parado_sob_o_mouse_no_tempo(_o_letreiro_sob_o_mouse(reduzido=True), True)
+    assert all(len(p["vez"]) == 1 for p in parados)
+    trocas = [(d["ponto"], d["quando"], a["vez"], d["vez"]) for a, d in itertools.pairwise(parados)
+              if a["vez"][0] in d["onde"] and d["vez"] != a["vez"]]
+    assert not trocas, (
+        f"a repintura trocou o aviso sob o mouse ({SOB_O_MOUSE_SEGUE_O_MESMO_AVISO}): {trocas[:4]}")
     vezes = [r for r in saiu["relogios"] if r["nome"].startswith("lt-vez-")]
     assert vezes and all(r["estado"] == "running" for r in vezes)
     assert min(r["tempo"] for r in vezes) > max(

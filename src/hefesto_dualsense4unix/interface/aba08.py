@@ -258,7 +258,8 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
         background:rgba(255,184,108,.08);color:var(--fg);font-size:13px}
   .lt-trilho{display:flex;align-items:center;flex:none;padding-left:100%;will-change:transform;
         animation:lt-corre var(--lt-dur,30s) linear infinite}
-  .letreiro:hover .lt-trilho,.letreiro:focus-within .lt-trilho{animation-play-state:paused}
+  .letreiro:hover .lt-trilho,.letreiro:focus-within .lt-trilho,
+  .letreiro[data-lt-parado] .lt-trilho{animation-play-state:paused}
   @keyframes lt-corre{from{transform:translateX(0)}to{transform:translateX(-100%)}}
   .cartao-dica{display:flex;align-items:center;gap:10px;flex:none;white-space:nowrap}
   .cartao-dica + .cartao-dica::before{content:"";flex:none;width:5px;height:5px;margin:0 22px 0 26px;
@@ -604,7 +605,8 @@ CSS += f"""
     .letreiro.lt-n3 .lt-trilho > .cartao-dica{{animation-name:lt-vez-3}}
     .letreiro.lt-n4 .lt-trilho > .cartao-dica{{animation-name:lt-vez-4}}
     .letreiro:hover .lt-trilho > .cartao-dica,
-    .letreiro:focus-within .lt-trilho > .cartao-dica{{animation-play-state:paused}}
+    .letreiro:focus-within .lt-trilho > .cartao-dica,
+    .letreiro[data-lt-parado] .lt-trilho > .cartao-dica{{animation-play-state:paused}}
   }}
 """
 
@@ -2053,7 +2055,27 @@ SCRIPT_DO_LETREIRO = r"""
       });
       return v;
     }
+    var ponto = null;
+    function marcar(){
+      var e = ponto && document.elementFromPoint(ponto[0], ponto[1]), sob = e && e.closest('.letreiro');
+      Array.prototype.forEach.call(document.querySelectorAll('.letreiro[data-lt-parado]'), function(l){
+        if(l !== sob) l.removeAttribute('data-lt-parado');
+      });
+      if(sob && !sob.hasAttribute('data-lt-parado')) sob.setAttribute('data-lt-parado', '');
+    }
+    function pairou(ev){
+      ponto = [ev.clientX, ev.clientY];
+      marcar();
+    }
+    document.addEventListener('pointerover', pairou, true);
+    document.addEventListener('pointermove', pairou, true);
+    document.addEventListener('pointerout', function(ev){
+      if(ev.relatedTarget) return;
+      ponto = null;
+      marcar();
+    }, true);
     var repintura = new MutationObserver(function(rs){
+      marcar();
       rs.forEach(function(r){
         var velhos = trilhos_tirados(r);
         if(!velhos.length) return;
