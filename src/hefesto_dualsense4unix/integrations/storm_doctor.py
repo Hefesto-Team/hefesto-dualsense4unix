@@ -309,11 +309,11 @@ def check_quirk(quirks_text: str | None = None) -> tuple[str, str]:
             quirks_text = ""
     if sysfs_com_o_hefesto(quirks_text or "") is not None:
         return WARN, (
-            "defeito: falta o ajuste do USB do controle; sem ele, o controle pelo cabo "
+            "ajuste do USB do controle ausente — sem ele, o controle pelo cabo "
             f"começa a ligar e corta. {PREFIXO_DA_CURA}{gesto_de_atualizar()} (vale no "
             "próximo plugue do cabo, sem reiniciar)."
         )
-    return OK, "o ajuste do USB do controle segura o cabo"
+    return OK, "ajuste do USB do controle ativo (o cabo conecta de primeira)"
 
 
 def find_localconfig_vdfs(home: Path) -> list[Path]:

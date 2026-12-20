@@ -12706,6 +12706,12 @@ def test_o_storm_doctor_acusa_a_falta_do_quirk_do_cabo_e_aceita_a_presenca() -> 
         assert tag == sd.WARN and "começa a ligar e corta" in msg, (falta, msg)
     for presente in ("054c:0ce6:gn", "0bda:8153:k,054c:0df2:gn,054c:0ce6:gn"):
         assert sd.check_quirk(presente)[0] == sd.OK, presente
+    from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
+
+    for texto, na_linha in (("", "Ajuste do USB do controle ausente"),
+                            ("054c:0ce6:gn", "Ajuste do USB do controle ativo")):
+        frase = a09._sem_o_prefixo_da_cura(sd.check_quirk(texto)[1])
+        assert a09.frase_curta_do_exame(frase) == na_linha, frase
 
 
 DE_ANTES = "ponte-velha"
