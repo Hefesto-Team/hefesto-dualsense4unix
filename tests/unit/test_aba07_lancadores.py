@@ -500,6 +500,41 @@ def test_a_sondagem_nunca_levanta_e_nomeia_o_jogo(monkeypatch) -> None:
     assert [(i.chave, i.jogo) for i in achados] == [("proton:222", "Jogo 222")]
 
 
+O_VIGIA_RODA_COM_O_PYTHON_DO_SISTEMA = "D-2211-O-VIGIA-DA-STEAM-QUE-FALHA-TERMINA-FALHADO"
+_UNIDADE_DO_GUARDA = RAIZ / "assets" / "hefesto-steam-input-guard.service"
+_PROGRAMAS_DO_GUARDA = {
+    "__SENTINELA__": ("sentinela_do_wrapper.py", True),
+    "__OPCOES_POR_JOGO__": ("opcoes_por_jogo.py", True),
+    "__SHADERS_DA_STEAM__": ("shaders_da_steam.py", False),
+}
+_DA_PONTE = (("--estado",), ("--ligar", "--dry-run"), ("--desligar-fora-da-lista", "--dry-run"))
+
+
+def _passos_do_guarda() -> list[tuple[str, tuple[str, ...]]]:
+    unidade = _UNIDADE_DO_GUARDA.read_text(encoding="utf-8")
+    passos = [("steam_input_ponte.py", gesto) for gesto in _DA_PONTE]
+    for marca, gestos in re.findall(r"python3 (__[A-Z_]+__)((?: --[a-z-]+)*)", unidade):
+        arquivo, tem_ensaio = _PROGRAMAS_DO_GUARDA[marca]
+        passos.append((arquivo, (*gestos.split(), *(("--dry-run",) if tem_ensaio else ()))))
+    return passos
+
+
+def test_os_programas_do_guarda_rodam_so_com_a_biblioteca_padrao(tmp_path) -> None:
+    ponte = (RAIZ / "scripts" / "disable_steam_input.sh").read_text(encoding="utf-8")
+    assert "integrations/steam_input_ponte.py" in ponte and 'python3 "${PONTE_PY}"' in ponte
+    passos = _passos_do_guarda()
+    assert {a for a, _ in passos} == {"steam_input_ponte.py", *(a for a, _ in _PROGRAMAS_DO_GUARDA.values())}
+    integracoes = RAIZ / "src" / "hefesto_dualsense4unix" / "integrations"
+    ambiente = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+    for arquivo, gestos in passos:
+        feito = subprocess.run(
+            [sys.executable, "-S", "-E", "-s", str(integracoes / arquivo), *gestos],
+            env=ambiente, cwd=tmp_path, capture_output=True, text=True, timeout=60)
+        saida = feito.stdout + feito.stderr
+        assert feito.returncode in (0, 3) and "Traceback" not in saida, (
+            O_VIGIA_RODA_COM_O_PYTHON_DO_SISTEMA, arquivo, gestos, saida[-600:])
+
+
 class _Seletor(_Ponte):
     def __init__(self, escolha: str | None = None) -> None:
         super().__init__(escolha)

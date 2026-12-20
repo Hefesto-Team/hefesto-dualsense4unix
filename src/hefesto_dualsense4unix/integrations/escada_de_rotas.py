@@ -11,11 +11,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from hefesto_dualsense4unix.integrations.envs_do_lancamento import (
-    VALORES_DA_ROTA,
-    VARIAVEIS_DA_ROTA,
-)
-from hefesto_dualsense4unix.utils.logging_config import get_logger
+try:
+    from .envs_do_lancamento import VALORES_DA_ROTA, VARIAVEIS_DA_ROTA
+    from .logger_do_avulso import get_logger
+except ImportError:  # pragma: no cover
+    from envs_do_lancamento import VALORES_DA_ROTA, VARIAVEIS_DA_ROTA  # type: ignore[no-redef]
+    from logger_do_avulso import get_logger  # type: ignore[no-redef]
 
 logger = get_logger(__name__)
 
