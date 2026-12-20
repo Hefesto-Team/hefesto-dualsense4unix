@@ -17139,6 +17139,159 @@ class TestAPortaDeMentiraFalaComoAPorta:
             kit.ambiente_do_hefesto({})
 
 
+CONTRATO_DA_PORTA = RAIZ / "docs/protocol/porta-das-modificacoes.md"
+
+
+def _secao_do_contrato(titulo: str) -> str:
+    texto = CONTRATO_DA_PORTA.read_text(encoding="utf-8")
+    inicio = texto.index(f"\n## {titulo}\n")
+    fim = texto.find("\n## ", inicio + 1)
+    return texto[inicio:fim if fim >= 0 else None]
+
+
+def _real_aceita_o_gatilho(modo: Any, params: Any) -> bool:
+    try:
+        build_from_name(str(modo), list(params or []))
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _casos_do_gatilho() -> list[tuple[str, list[Any]]]:
+    casos: list[tuple[str, list[Any]]] = [("NaoExiste", []), ("rigid", [5, 200]), ("", [])]
+    for modo, formas in kit.MODOS_DO_GATILHO.items():
+        for forma in formas:
+            base = [faixa[0] if faixa else 3 for faixa in forma]
+            if modo in kit.FIM_DEPOIS_DO_INICIO:
+                base[1] = max(base[1], base[0] + 1)
+            if modo == "MultiPositionVibration":
+                base[0] = 40
+            casos += [(modo, base), (modo, [*base, 1]), (modo, base[:-1])]
+            for i, faixa in enumerate(forma):
+                if faixa is None:
+                    casos += [(modo, [*base[:i], v, *base[i + 1:]]) for v in (-50, 999)]
+                    continue
+                casos += [(modo, [*base[:i], v, *base[i + 1:]])
+                          for v in (faixa[0] - 1, faixa[0], faixa[1], faixa[1] + 1)]
+    casos += [("MultiPositionVibration", [0] * 11), ("MultiPositionVibration", [0] + [1] * 10),
+              ("Custom", [0xFC] + [0] * 7), ("Custom", [0xFB] + [0] * 7),
+              ("MultiPositionFeedback", [[3]] * 10), ("MultiPositionFeedback", [[3, 4]] * 5),
+              ("MultiPositionFeedback", [[1] * 5] * 2), ("MultiPositionFeedback", [[3]] * 4),
+              ("MultiPositionFeedback", [[]] * 10), ("MultiPositionVibration", [[2, 9]] * 5),
+              ("MultiPositionVibration", [[2, 3]] * 4), ("Feedback", [[1], [2]]),
+              ("Weapon", [5, 5, 100]), ("SemiAutoGun", [5, 5, 3]), ("Bow", [8, 8, 1, 1])]
+    return casos
+
+
+class TestAPortaDeMentiraRecusaOQueAPortaRecusa:
+    def test_as_constantes_do_kit_sao_as_do_nucleo(self) -> None:
+        from hefesto_dualsense4unix.core.trigger_effects import (
+            MODOS_DE_DEPURACAO,
+            PRESET_FACTORIES,
+        )
+
+        assert kit.GOLPES_POR_PADRAO == tv.GOLPES_POR_PADRAO
+        assert kit.DURACAO_MAXIMA_MS == tv.DURACAO_MAXIMA_MS
+        assert kit.PADROES_POR_EXTENSAO == tv.PADROES_POR_EXTENSAO
+        assert kit.PRAZO_DO_PREPARO_S == instalador.PRAZO_DO_PREPARO_S
+        assert kit.CODIGO_DO_PEDIDO_INVALIDO == CODE_INVALID_PARAMS == pt.CODE_INVALID_PARAMS
+        assert list(kit.MODOS_DO_GATILHO) == list(PRESET_FACTORIES)
+        assert kit.MODOS_DE_DEPURACAO_DO_GATILHO == MODOS_DE_DEPURACAO
+
+    def test_o_contrato_escreve_os_numeros_e_os_modos_do_kit(self) -> None:
+        texto = CONTRATO_DA_PORTA.read_text(encoding="utf-8")
+        preparar = next(linha for linha in texto.splitlines() if linha.startswith("| `preparar` |"))
+        assert f"prazo de {kit.PRAZO_DO_PREPARO_S:.0f} s" in preparar
+        assert f"prazo de {kit.PRAZO_DO_PREPARO_S:.0f} s" in _secao_do_contrato("O preparo da extensão")
+        teto = re.sub(r"\s+", " ", _secao_do_contrato("O teto e o mais forte"))
+        assert (f"até {kit.GOLPES_POR_PADRAO} golpes de até {kit.DURACAO_MAXIMA_MS / 1000:g} s, "
+                f"{kit.PADROES_POR_EXTENSAO} padrões por extensão") in teto
+        linhas = re.findall(r"^\| `(\w+)` \| ([\d ou]+) \| (.*) \|$",
+                            _secao_do_contrato("Os modos do gatilho"), re.M)
+        no_contrato = {modo: (sorted(int(n) for n in re.findall(r"\d+", quantos)),
+                              list(dict.fromkeys(
+                                  (int(a), int(b)) for a, b in re.findall(r"\((\d+) a (\d+)\)", resto))))
+                       for modo, quantos, resto in linhas}
+        no_kit = {modo: (sorted(len(f) for f in formas),
+                         list(dict.fromkeys(faixa for f in formas for faixa in f if faixa)))
+                  for modo, formas in kit.MODOS_DO_GATILHO.items()}
+        assert no_contrato == no_kit
+
+    def test_o_gatilho_recusa_na_mentira_o_que_o_nucleo_recusa(self) -> None:
+        aleatorio = __import__("random").Random(1220)
+        casos = _casos_do_gatilho()
+        for modo in kit.MODOS_DO_GATILHO:
+            casos += [(modo, [aleatorio.randint(-2, 260) for _ in range(aleatorio.randint(0, 12))])
+                      for _ in range(400)]
+            casos += [(modo, [aleatorio.randint(0, 9) for _ in range(len(forma))])
+                      for forma in kit.MODOS_DO_GATILHO[modo] for _ in range(300)]
+        tortos = [(m, p) for m, p in casos
+                  if (kit.recusa_do_gatilho({"lado": "direito", "modo": m, "params": p}) is None)
+                  != _real_aceita_o_gatilho(m, p)]
+        assert not tortos, ("D-2012-A-PORTA-DE-MENTIRA-RECUSA-O-QUE-A-PORTA-RECUSA", tortos[:8])
+
+    def test_o_mesmo_pedido_tem_o_mesmo_codigo_na_porta_e_na_mentira(self) -> None:
+        golpe = [0, 100, 80, 0.5]
+        pedidos: list[tuple[str, dict[str, Any]]] = [
+            ("gatilho.set", {"uniq": P1_E10, "lado": "meio", "modo": "Off"}),
+            *[("gatilho.set", {"uniq": P1_E10, "lado": "direito", "modo": m, "params": p})
+              for m, p in _casos_do_gatilho()]]
+        for metodo in ("haptica.registrar", "som.registrar"):
+            pedidos += [
+                (metodo, {"id": "dezesseis", "golpes": [golpe] * kit.GOLPES_POR_PADRAO}),
+                (metodo, {"id": "dezessete", "golpes": [golpe] * (kit.GOLPES_POR_PADRAO + 1)}),
+                (metodo, {"id": "vazio", "golpes": []}),
+                (metodo, {"id": "Maiuscula", "golpes": [golpe]}),
+                (metodo, {"id": "x" * 33, "golpes": [golpe]}),
+                (metodo, {"id": "torto", "golpes": [[0, 100, 80]]}),
+                (metodo, {"id": "longo", "golpes": [[3990, 20, 80, 0.5]]}),
+                (metodo, {"id": "mudo", "golpes": [[0, 100, 0, 0.5]]}),
+                (metodo, {"id": "forte", "golpes": [[0, 100, 80, 1.5]]}),
+                *[(metodo, {"id": f"p{i}", "golpes": [golpe]})
+                  for i in range(kit.PADROES_POR_EXTENSAO)],
+                (metodo, {"id": "p0", "golpes": [golpe, golpe]})]
+
+        def codigos(respostas: list[dict[str, Any]]) -> list[int | None]:
+            return [r["error"]["code"] if "error" in r
+                    and r["error"]["code"] == CODE_INVALID_PARAMS else None for r in respostas]
+
+        fonte, _ = _fonte_e10(relogio=_RelogioE10(passo=1.0))
+        do_gatilho = sum(1 for m, _p in pedidos if m == "gatilho.set")
+        lotes = [pedidos[i:min(i + 150, do_gatilho)] for i in range(0, do_gatilho, 150)]
+        real: list[dict[str, Any]] = []
+        for lote in [*lotes, pedidos[do_gatilho:]]:
+            async def pela_porta(pedir: Callable[..., Any], _porta: Porta,
+                                 lote: list[Any] = lote) -> list[dict[str, Any]]:
+                return [await pedir(m, p) for m, p in lote]
+
+            real += _pela_porta_e10(fonte, pela_porta)[0]
+
+        async def pela_mentira() -> list[int | None]:
+            async with kit.PortaDeMentira() as mentira:
+                porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
+                vistos: list[int | None] = []
+                for metodo, params in pedidos:
+                    try:
+                        await porta.pedir(metodo, params)
+                        vistos.append(None)
+                    except kit.RecusaDaPorta as recusa:
+                        vistos.append(recusa.codigo)
+                porta.fechar()
+                return vistos
+
+        mentira = asyncio.run(pela_mentira())
+        indice = {(m, p.get("id")): i for i, (m, p) in enumerate(pedidos)}
+        for metodo in ("haptica.registrar", "som.registrar"):
+            assert mentira[indice[(metodo, "dezesseis")]] is None
+            assert mentira[indice[(metodo, "dezessete")]] == CODE_INVALID_PARAMS
+            assert mentira[indice[(metodo, f"p{kit.PADROES_POR_EXTENSAO - 2}")]] is None
+            assert mentira[indice[(metodo, f"p{kit.PADROES_POR_EXTENSAO - 1}")]] == CODE_INVALID_PARAMS
+            assert mentira[indice[(metodo, "p0")]] is None
+        assert mentira == codigos(real), [
+            (m, p, a, b) for (m, p), a, b in zip(pedidos, mentira, codigos(real), strict=True)
+            if a != b][:8]
+
+
 class _LeitorQueCai:
     def __init__(self, erro: BaseException) -> None:
         self._erro = erro

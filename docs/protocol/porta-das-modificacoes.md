@@ -35,7 +35,7 @@ frase e aponta a seção que o explica.
 | `cor` | a cor da extensão | «O ícone e a cor da extensão» |
 | `tipos` | `processo`, `lancador` e `tema`, um ou mais | «O cabeçalho do manifesto» |
 | `processo` | o comando que o supervisor abre, com o tipo `processo` | «O que o filho recebe» |
-| `preparar` | o comando que prepara a extensão uma vez, fora da caixa | «O preparo da extensão» |
+| `preparar` | o comando que prepara a extensão uma vez, fora da caixa, com prazo de 600 s; passado o prazo, o grupo de processos recebe o `SIGKILL` e a extensão fica instalada e desligada | «O preparo da extensão» |
 | `desfazer` | o comando que desfaz o preparo, na remoção | «O preparo da extensão» |
 | `permissoes` | o que a extensão pede à porta; cada uma é uma linha do «sim» | «As permissões» |
 | `opcoes` | as escolhas que a janela da extensão mostra e grava | «A janela da extensão (o que o manifesto declara)» |
@@ -108,10 +108,10 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `eventos.desassinar` | `{topicos: [...]}` | os tópicos já assinados pela conexão | `{desassinados}` |
 | `luz.set` | `{uniq, rgb: [r, g, b], brilho?, ate_ms?, efeito?}` | `escrever:luz` | o resultado do `led.set` com `devolve: true`, ou `{status: "coberto", vence}` |
 | `vibracao.set` | `{uniq, fraco, forte, ate_ms?, efeito?}` (0 a 255) | `escrever:vibracao` | o resultado do `rumble.set`, ou `{status: "coberto", vence}` |
-| `gatilho.set` | `{uniq, lado: esquerdo\|direito, modo, params, ate_ms?, efeito?}` | `escrever:gatilho` | o resultado do `trigger.set` com `devolve: true`, ou `{status: "coberto", vence}` |
-| `haptica.registrar` | `{id, golpes: [[inicio_ms, dura_ms, frequencia_hz, amplitude]], repete?}` | `escrever:haptica` | `{status}` <!-- ref-externa: método da porta das extensões, não do daemon --> |
+| `gatilho.set` | `{uniq, lado: esquerdo\|direito, modo, params, ate_ms?, efeito?}` (o `modo` e os `params` de «Os modos do gatilho») | `escrever:gatilho` | o resultado do `trigger.set` com `devolve: true`, ou `{status: "coberto", vence}` |
+| `haptica.registrar` | `{id, golpes: [[inicio_ms, dura_ms, frequencia_hz, amplitude]], repete?}` (o teto em «O teto e o mais forte») | `escrever:haptica` | `{status}` <!-- ref-externa: método da porta das extensões, não do daemon --> |
 | `haptica.tocar` | `{uniq, id, forca (0 a 1), lado: esquerdo\|direito, bpm?, ate_ms?, efeito?}` | `escrever:haptica` | `{status, pelo_motor}` <!-- ref-externa: método da porta das extensões, não do daemon --> |
-| `som.registrar` | `{id, golpes: [...]}` (como o da háptica) | `escrever:som` | `{status}` |
+| `som.registrar` | `{id, golpes: [...]}` (como o da háptica; o teto em «O teto e o mais forte») | `escrever:som` | `{status}` |
 | `som.tocar` | `{uniq, som: <id>\|recorte, volume (0 a 1), t?, dura_s? (0,05 a 5), efeito?}` | `escrever:som` | `{status}` |
 | `leds.set` | `{uniq, mascara (0 a 31), ate_ms, efeito?}` | `escrever:leds` | `{status}` |
 | `luz_do_mic.set` | `{uniq, aceso: true\|false\|null, ate_ms?, efeito?}` (`null` devolve a luz ao Hefesto, que volta a mostrar o mudo; o fim do prazo também; com o microfone aberto, `false` recusa com `-32011` e `data: {vence: "microfone", canal: "luz_do_mic"}`, e o `false` que já valia cai quando o microfone abre) | `escrever:luz_do_mic` | `{status}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
@@ -607,6 +607,38 @@ uns 100 KB: a extensão o pede uma vez por modelo e o guarda. O método entrou n
 não muda nada. O servidor de aparelhos do próprio DualSense mora na extensão `pareado`
 (`https://github.com/Hefesto-Team/hefesto-mod-pareado`), que usa este método e o `vibracao.set`.
 
+## Os modos do gatilho
+
+O `modo` do `gatilho.set` é um destes nomes, e os `params` são uma lista de inteiros na ordem da tabela. O que sai
+da lista, da contagem ou da faixa recusa o pedido com `-32003` e a frase. Nos modos com início e fim, o fim vem
+depois do início. O `MultiPositionVibration` com frequência 0 e alguma força acima de zero recusa (o controle o lê
+como desligado). O `Custom` recusa os modos de depuração do firmware (`0xFC`, `0xFD` e `0xFE`). Só os dois modos
+por posição aceitam a lista aninhada: 10 sublistas (vale o primeiro de cada), 5 de 2 ou 2 de 5; no
+`MultiPositionVibration` aninhado, a frequência é a padrão. A `PortaDeMentira` do kit recusa o mesmo, com o mesmo
+código.
+
+| modo | quantos | os params, na ordem |
+| --- | --- | --- |
+| `Off` | 0 | nenhum |
+| `Rigid` | 2 | posição (0 a 9), força (0 a 255) |
+| `SimpleRigid` | 1 | força (0 a 8) |
+| `Pulse` | 0 | nenhum |
+| `PulseA` | 3 | início (0 a 9), fim (0 a 9), força (0 a 255) |
+| `PulseB` | 3 | início (0 a 9), fim (0 a 9), força (0 a 255) |
+| `Resistance` | 2 | início (0 a 9), força (0 a 8) |
+| `Bow` | 4 | início (0 a 8), fim (1 a 9), força (0 a 8), estalo (0 a 8) |
+| `Galloping` | 5 | início (0 a 8), fim (1 a 9), primeiro pé (0 a 7), segundo pé (0 a 7), frequência (0 a 255) |
+| `SemiAutoGun` | 3 | início (2 a 7), fim (3 a 8), força (0 a 8) |
+| `AutoGun` | 3 | início (0 a 9), força (0 a 8), frequência (0 a 255) |
+| `Machine` | 4 ou 6 | início, fim, força e frequência (com 6, a forma antiga), sem faixa: o Hefesto encosta cada um na dele |
+| `Feedback` | 2 | posição (0 a 9), força (0 a 8) |
+| `Weapon` | 3 | início (0 a 9), fim (0 a 9), força (0 a 255) |
+| `Vibration` | 3 | posição (0 a 9), amplitude (0 a 8), frequência (0 a 255) |
+| `SlopeFeedback` | 4 | início (0 a 9), fim (0 a 9), força do início (1 a 8), força do fim (1 a 8) |
+| `MultiPositionFeedback` | 10 | dez forças (0 a 8), uma por zona |
+| `MultiPositionVibration` | 11 | frequência (0 a 255), dez forças (0 a 8), uma por zona |
+| `Custom` | 8 | modo do firmware (0 a 255), sete bytes (0 a 255) |
+
 ## O teto e o mais forte
 
 Toda escrita de extensão (`luz.set`, `vibracao.set`, `gatilho.set`, `haptica.tocar`, `som.tocar`, `leds.set` e `luz_do_mic.set`) vai <!-- ref-externa: método da porta das extensões, não do daemon -->
@@ -981,7 +1013,7 @@ dados, o certificado), e é o instalador que o roda (`mods/instalador.py`, `_pre
 - fora da caixa, como quem usa, nunca como root, com a entrada vazia (sem terminal, vale o padrão do
   comando), na pasta do código e com um ambiente curto: `PATH`, `LANG`, `HOME`, `USER`, `LOGNAME`, as
   `XDG_*` e o proxy da sessão, mais `HEFESTO_MOD_ID`, `HEFESTO_MOD_DADOS` e `HEFESTO_MOD_API`;
-- com prazo de dez minutos (`PRAZO_DO_PREPARO_S`): passado ele, o grupo de processos que o instalador abriu
+- com prazo de 600 s, dez minutos (`PRAZO_DO_PREPARO_S`): passado ele, o grupo de processos que o instalador abriu
   recebe o `SIGKILL`;
 - com a saída em `preparo.log`, em `<dados>/.diarios/<id>/`, onde a caixa não alcança (a da última vez, até 256 KiB).
 

@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import json
 import os
+import re
 import shutil
 import signal
 import sys
@@ -14,8 +15,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-VERSAO_DO_KIT = 1
+VERSAO_DO_KIT = 2
 API_DA_PORTA = 2
+CODIGO_DO_PEDIDO_INVALIDO = -32003
+GOLPES_POR_PADRAO = 16
+DURACAO_MAXIMA_MS = 4000.0
+PADROES_POR_EXTENSAO = 32
+PRAZO_DO_PREPARO_S = 600.0
 PRAZO_DO_PEDIDO_S = 10.0
 LIMITE_DA_LINHA = 1 << 20
 TETO_DE_BYTES = 1 << 20
@@ -23,8 +29,46 @@ TETO_DE_ENTRADAS = 20000
 TETO_DE_SEGUNDOS = 5.0
 TETO_DE_PULADAS = 50
 
+_POS = (0, 9)
+_ATE_8 = (0, 8)
+_BYTE = (0, 255)
+_LIVRE = None
+MODOS_DO_GATILHO: dict[str, tuple[tuple[tuple[int, int] | None, ...], ...]] = {
+    "Off": ((),),
+    "Rigid": ((_POS, _BYTE),),
+    "SimpleRigid": ((_ATE_8,),),
+    "Pulse": ((),),
+    "PulseA": ((_POS, _POS, _BYTE),),
+    "PulseB": ((_POS, _POS, _BYTE),),
+    "Resistance": ((_POS, _ATE_8),),
+    "Bow": (((0, 8), (1, 9), _ATE_8, _ATE_8),),
+    "Galloping": (((0, 8), (1, 9), (0, 7), (0, 7), _BYTE),),
+    "SemiAutoGun": (((2, 7), (3, 8), _ATE_8),),
+    "AutoGun": ((_POS, _ATE_8, _BYTE),),
+    "Machine": ((_LIVRE,) * 4, (_LIVRE,) * 6),
+    "Feedback": ((_POS, _ATE_8),),
+    "Weapon": ((_POS, _POS, _BYTE),),
+    "Vibration": ((_POS, _ATE_8, _BYTE),),
+    "SlopeFeedback": ((_POS, _POS, (1, 8), (1, 8)),),
+    "MultiPositionFeedback": ((_ATE_8,) * 10,),
+    "MultiPositionVibration": ((_BYTE,) + (_ATE_8,) * 10,),
+    "Custom": ((_BYTE,) * 8,),
+}
+FIM_DEPOIS_DO_INICIO = frozenset(
+    {"PulseA", "PulseB", "Bow", "Galloping", "SemiAutoGun", "Weapon", "SlopeFeedback"})
+MODOS_DE_DEPURACAO_DO_GATILHO = frozenset({0xFC, 0xFD, 0xFE})
+_POR_POSICAO = ("MultiPositionFeedback", "MultiPositionVibration")
+
 __all__ = [
     "API_DA_PORTA",
+    "CODIGO_DO_PEDIDO_INVALIDO",
+    "DURACAO_MAXIMA_MS",
+    "FIM_DEPOIS_DO_INICIO",
+    "GOLPES_POR_PADRAO",
+    "MODOS_DE_DEPURACAO_DO_GATILHO",
+    "MODOS_DO_GATILHO",
+    "PADROES_POR_EXTENSAO",
+    "PRAZO_DO_PREPARO_S",
     "VERSAO_DO_KIT",
     "Ambiente",
     "Leitura",
@@ -40,6 +84,8 @@ __all__ = [
     "ler_as_opcoes",
     "ler_com_teto",
     "lista_do_qsettings",
+    "recusa_do_gatilho",
+    "recusa_do_padrao",
     "rodar",
     "varrer",
     "xdg",
@@ -322,6 +368,74 @@ def lista_do_qsettings(valor: str) -> list[str]:
     return [i for i in itens if i]
 
 
+def _numero(valor: Any) -> bool:
+    return isinstance(valor, (int, float)) and not isinstance(valor, bool)
+
+
+def recusa_do_padrao(params: dict[str, Any]) -> str | None:
+    ident = params.get("id")
+    if not isinstance(ident, str) or not re.fullmatch(r"[a-z0-9_-]{1,32}", ident):
+        return "pede o id em minúsculas, de 1 a 32 letras"
+    golpes = params.get("golpes")
+    if not isinstance(golpes, list) or not 1 <= len(golpes) <= GOLPES_POR_PADRAO:
+        return f"o padrão pede de 1 a {GOLPES_POR_PADRAO} golpes"
+    for golpe in golpes:
+        if not isinstance(golpe, list) or len(golpe) != 4 or not all(map(_numero, golpe)):
+            return "cada golpe é [inicio_ms, dura_ms, frequencia_hz, amplitude]"
+        inicio, dura, hz, amplitude = (float(v) for v in golpe)
+        if (inicio < 0 or not 0 < dura <= DURACAO_MAXIMA_MS or not 1 <= hz <= 1000
+                or not 0 <= amplitude <= 1 or inicio + dura > DURACAO_MAXIMA_MS):
+            return "golpe fora da faixa"
+    return None
+
+
+def _por_posicao(aninhados: list[Any]) -> list[Any] | None:
+    if not all(isinstance(sub, list) for sub in aninhados):
+        return None
+    tamanhos = {10: None, 5: 2, 2: 5}
+    if len(aninhados) not in tamanhos:
+        return None
+    cada = tamanhos[len(aninhados)]
+    if cada is None:
+        return [sub[0] for sub in aninhados] if all(aninhados) else None
+    if any(len(sub) != cada for sub in aninhados):
+        return None
+    return [v for sub in aninhados for v in sub]
+
+
+def recusa_do_gatilho(params: dict[str, Any]) -> str | None:
+    if params.get("lado") not in ("esquerdo", "direito"):
+        return "gatilho.set pede lado esquerdo ou direito."
+    modo = params.get("modo")
+    if modo not in MODOS_DO_GATILHO:
+        return f"gatilho.set: preset desconhecido: {modo}"
+    valores = params.get("params", []) or []
+    if not isinstance(valores, list):
+        return "gatilho.set: params é uma lista"
+    if valores and isinstance(valores[0], list):
+        if modo not in _POR_POSICAO:
+            return "gatilho.set: params aninhado só nos dois modos por posição"
+        achatados = _por_posicao(valores)
+        if achatados is None:
+            return "gatilho.set: params aninhado com 10, 5 ou 2 sublistas"
+        valores = ([1] if modo == "MultiPositionVibration" else []) + achatados
+    if not all(isinstance(v, int) and not isinstance(v, bool) for v in valores):
+        return "gatilho.set: os params são inteiros"
+    formas = [f for f in MODOS_DO_GATILHO[modo] if len(f) == len(valores)]
+    if not formas:
+        return f"gatilho.set: {modo} não leva {len(valores)} params"
+    if any(faixa is not None and not faixa[0] <= v <= faixa[1]
+           for faixa, v in zip(formas[0], valores, strict=True)):
+        return f"gatilho.set: {modo} com um param fora da faixa"
+    if modo in FIM_DEPOIS_DO_INICIO and valores[1] <= valores[0]:
+        return f"gatilho.set: no {modo} o fim vem depois do início"
+    if modo == "MultiPositionVibration" and valores[0] == 0 and any(valores[1:]):
+        return "gatilho.set: MultiPositionVibration com frequência 0 e força maior que zero"
+    if modo == "Custom" and valores[0] in MODOS_DE_DEPURACAO_DO_GATILHO:
+        return "gatilho.set: o modo de depuração do firmware corrompe o gatilho"
+    return None
+
+
 def _controle_de_mentira(posicao: int, transporte: str) -> dict[str, Any]:
     return {"uniq": f"ctl-{posicao:020x}", "jogador": posicao, "transporte": transporte}
 
@@ -339,6 +453,7 @@ class PortaDeMentira:
         self.descartadas: list[str] = []
         self.quedas: list[str] = []
         self.dados: Path | None = None
+        self.padroes: dict[str, set[str]] = {"haptica.registrar": set(), "som.registrar": set()}
         self._pasta = ""
         self._servidor: asyncio.AbstractServer | None = None
         self._escritores: list[asyncio.StreamWriter] = []
@@ -377,6 +492,20 @@ class PortaDeMentira:
             escritor.write(linha)
             await escritor.drain()
 
+    def _recusa_do_contrato(self, metodo: str, params: dict[str, Any]) -> str | None:
+        if metodo == "gatilho.set":
+            return recusa_do_gatilho(params)
+        if metodo not in self.padroes:
+            return None
+        frase = recusa_do_padrao(params)
+        if frase is not None:
+            return f"{metodo}: {frase}"
+        vistos = self.padroes[metodo]
+        if params["id"] not in vistos and len(vistos) >= PADROES_POR_EXTENSAO:
+            return f"{metodo}: no máximo {PADROES_POR_EXTENSAO} padrões por extensão"
+        vistos.add(params["id"])
+        return None
+
     def _resultado(self, metodo: str, params: dict[str, Any]) -> Any:
         if metodo in self.respostas:
             valor = self.respostas[metodo]
@@ -412,6 +541,9 @@ class PortaDeMentira:
                 try:
                     if metodo in self.recusas:
                         raise RecusaDaPorta(self.recusas[metodo][1], self.recusas[metodo][0])
+                    frase = self._recusa_do_contrato(metodo, params)
+                    if frase is not None:
+                        raise RecusaDaPorta(frase, CODIGO_DO_PEDIDO_INVALIDO)
                     resposta["result"] = self._resultado(metodo, params)
                 except RecusaDaPorta as recusa:
                     resposta["error"] = {"code": recusa.codigo, "message": str(recusa)}
