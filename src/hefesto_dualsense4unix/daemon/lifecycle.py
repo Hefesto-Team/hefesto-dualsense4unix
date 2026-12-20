@@ -3511,7 +3511,9 @@ class Daemon:
                     quem = primary_identity(self)
                     soltar_o_que_o_controle_segurava(self, quem)
                     queda = {"reason": str(exc), "uniq": quem}
-                    self.bus.publish(EventTopic.CONTROLLER_DISCONNECTED, queda)
+                    from hefesto_dualsense4unix.daemon.connection import publicar_a_borda
+
+                    publicar_a_borda(self, EventTopic.CONTROLLER_DISCONNECTED, queda)
                     with passos.isolado("big_picture"):
                         levar_o_big_picture(self, None, frozenset())
                 terminar_o_tique(tick_started)

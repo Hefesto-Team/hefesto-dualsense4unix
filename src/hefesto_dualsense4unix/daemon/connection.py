@@ -238,11 +238,10 @@ async def anunciar_bordas_por_alvo(
                 "controle_trocando_de_transporte", uniq=_endereco_mascarado(uniq)
             )
             continue
-        daemon.bus.publish(
-            EventTopic.CONTROLLER_DISCONNECTED,
-            {"reason": "alvo_sumiu", "uniq": uniq},
-        )
-        logger.info("controller_disconnected", reason="alvo_sumiu", uniq=uniq)
+        if publicar_a_borda(
+            daemon, EventTopic.CONTROLLER_DISCONNECTED, {"reason": "alvo_sumiu", "uniq": uniq}
+        ):
+            logger.info("controller_disconnected", reason="alvo_sumiu", uniq=uniq)
     if not troca_de_transporte:
         anunciar_a_chegada(daemon, antes, agora)
     for key in [k for k in agora if k not in antes]:
@@ -279,7 +278,9 @@ def _publicar_quem_entrou(
     transportes = transportes_dos_alvos_de(daemon) or {}
     for key, uniq in _quem_entrou(daemon, antes, agora):
         transport = transportes.get(key, "unknown")
-        daemon.bus.publish(EventTopic.CONTROLLER_CONNECTED, {"transport": transport, "uniq": uniq})
+        publicar_a_borda(
+            daemon, EventTopic.CONTROLLER_CONNECTED, {"transport": transport, "uniq": uniq}
+        )
         logger.info("controller_connected", transport=transport, uniq=_endereco_mascarado(uniq))
 
 
@@ -1554,6 +1555,18 @@ def o_jogo_que_o_boot_restaura(
     return None
 
 
+def publicar_a_borda(daemon: DaemonProtocol, topico: str, carga: dict[str, Any]) -> bool:
+    uniq = carga.get("uniq")
+    if not isinstance(uniq, str) or not uniq:
+        logger.debug(
+            "borda_sem_endereco_calada", topico=str(topico),
+            **{chave: valor for chave, valor in carga.items() if chave != "uniq"},
+        )
+        return False
+    daemon.bus.publish(topico, carga)
+    return True
+
+
 def publicar_a_borda_do_primario(
     daemon: DaemonProtocol,
     antes: dict[str, str | None],
@@ -1567,8 +1580,10 @@ def publicar_a_borda_do_primario(
     controller = daemon.controller
     transport = controller.get_transport()
     uniq = getattr(controller, "primary_uniq", None)
-    daemon.bus.publish(EventTopic.CONTROLLER_CONNECTED, {"transport": transport, "uniq": uniq})
-    logger.info("controller_connected", transport=transport, uniq=_endereco_mascarado(uniq))
+    if publicar_a_borda(
+        daemon, EventTopic.CONTROLLER_CONNECTED, {"transport": transport, "uniq": uniq}
+    ):
+        logger.info("controller_connected", transport=transport, uniq=_endereco_mascarado(uniq))
 
 
 def publicar_a_queda_de_cada_alvo(
@@ -1582,7 +1597,9 @@ def publicar_a_queda_de_cada_alvo(
     if not uniqs:
         uniqs = [getattr(daemon.controller, "primary_uniq", None)]
     for uniq in uniqs:
-        daemon.bus.publish(EventTopic.CONTROLLER_DISCONNECTED, {"reason": reason, "uniq": uniq})
+        publicar_a_borda(
+            daemon, EventTopic.CONTROLLER_DISCONNECTED, {"reason": reason, "uniq": uniq}
+        )
 
 
 __all__ = [
@@ -1605,6 +1622,7 @@ __all__ = [
     "disparar_gatilhos_devidos",
     "o_jogo_que_o_boot_restaura",
     "parar_as_tarefas",
+    "publicar_a_borda",
     "publicar_a_borda_do_primario",
     "publicar_a_queda_de_cada_alvo",
     "reaplicar_som_de_quem_trocou_de_transporte",

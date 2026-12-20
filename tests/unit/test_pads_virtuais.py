@@ -18507,3 +18507,186 @@ def test_no_modo_simulado_nenhum_criador_abre_no_de_verdade(
             assert volta is True, f"{PAD_DE_PAPEL}: o simulado segue emulando no papel"
     else:
         assert abertos, f"fora do modo simulado o {criador} nasce de verdade"
+
+
+SO_COM_NOME = "D-2012-O-CONTROLE-SO-CHEGA-COM-NOME"
+_P1_DO_NOME = "aabbcc0000f1"
+_P2_DO_NOME = "aabbcc0000f2"
+
+
+class _ControleQueGanhaONome:
+    def __init__(self, passos: list[tuple[dict[str, str | None], str | None]], via: str) -> None:
+        self.passos = passos
+        self.vez = 0
+        self.via = via
+
+    def _agora(self) -> tuple[dict[str, str | None], str | None]:
+        return self.passos[min(self.vez, len(self.passos) - 1)]
+
+    def connect(self) -> None:
+        self.vez += 1
+
+    def is_connected(self) -> bool:
+        return bool(self._agora()[0])
+
+    def alvos_conectados(self) -> dict[str, str | None]:
+        return dict(self._agora()[0])
+
+    def transportes_dos_alvos(self) -> dict[str, str]:
+        return dict.fromkeys(self._agora()[0], self.via)
+
+    @property
+    def primary_uniq(self) -> str | None:
+        return self._agora()[1]
+
+    def get_transport(self) -> str:
+        return self.via
+
+
+def _a_volta_do_nome(
+    controle: _ControleQueGanhaONome, monkeypatch: pytest.MonkeyPatch
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    from concurrent.futures import ThreadPoolExecutor
+
+    async def _nada(*_a: Any, **_k: Any) -> int:
+        return 0
+
+    async def _um_passo(*_a: Any, **_k: Any) -> bool:
+        await asyncio.sleep(0.005)
+        return False
+
+    for nome in ("vigiar_escritor_cru", "carimbar_o_nascimento", "restore_last_profile",
+                 "reaplicar_som_em_todos_os_alvos", "reapply_speaker_after_connect",
+                 "reapply_mic_after_connect"):
+        monkeypatch.setattr(conn, nome, _nada)
+    for nome in ("armar_gatilho_da_cor", "armar_gatilho_da_cor_por_numeracao",
+                 "_passar_os_cabos_sem_segurar_a_volta", "avisar_que_a_mesa_mudou",
+                 "registrar_gatilho_da_lightbar", "registrar_a_chegada",
+                 "nascer_o_microfone_ao_conectar", "anunciar_a_chegada"):
+        monkeypatch.setattr(conn, nome, lambda *_a, **_k: 0)
+    monkeypatch.setattr(conn, "_wait_online_or_hotplug", _um_passo)
+    monkeypatch.setattr(conn, "RECONNECT_PROBE_INTERVAL_SEC", 0.005)
+    monkeypatch.setattr(conn, "PASSO_ENQUANTO_UMA_ABERTURA_FALTA_SEC", 0.005)
+
+    async def _ensaio() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        fios = ThreadPoolExecutor(2)
+        parar = asyncio.Event()
+
+        async def _bloqueante(funcao: Any, *args: Any) -> Any:
+            return await asyncio.get_running_loop().run_in_executor(fios, funcao, *args)
+
+        daemon = SimpleNamespace(
+            controller=controle, bus=EventBus(), store=None, _stop_event=parar,
+            _is_stopping=parar.is_set, _run_blocking=_bloqueante, _arm_input_grace=lambda: None,
+            is_native_mode=lambda: False, _tasks=[], _hidraw_broker_executor=fios,
+        )
+        chegadas = daemon.bus.subscribe(conn.EventTopic.CONTROLLER_CONNECTED)
+        saidas = daemon.bus.subscribe(conn.EventTopic.CONTROLLER_DISCONNECTED)
+        tarefa = asyncio.create_task(
+            conn.reconnect_loop(daemon, input_watch=SimpleNamespace(poll=lambda: False))
+        )
+        fim = time.monotonic() + 5.0
+        while controle.vez < len(controle.passos) + 2 and time.monotonic() < fim:
+            await asyncio.sleep(0.005)
+        parar.set()
+        await asyncio.wait({tarefa}, timeout=2.0)
+        fios.shutdown(wait=False)
+        colhidas: list[list[dict[str, Any]]] = [[], []]
+        for fila, colhida in zip((chegadas, saidas), colhidas, strict=True):
+            while not fila.empty():
+                colhida.append(fila.get_nowait())
+        return colhidas[0], colhidas[1]
+
+    with structlog.testing.capture_logs() as diario:
+        chegaram, sairam = asyncio.run(_ensaio())
+    falhas = [linha for linha in diario if linha["event"] == "volta_da_reconexao_falhou"]
+    return chegaram, sairam, falhas
+
+
+_SEM_NOME_E_DEPOIS_COM_NOME = {
+    "o das 23h16:51, sozinho": (
+        [({}, None), ({"/dev/hidraw7": None}, None), ({_P1_DO_NOME: _P1_DO_NOME}, _P1_DO_NOME)],
+        [_P1_DO_NOME], [],
+    ),
+    "o P2 que chega com o P1 na mesa": (
+        [({_P1_DO_NOME: _P1_DO_NOME}, _P1_DO_NOME),
+         ({_P1_DO_NOME: _P1_DO_NOME, "/dev/hidraw9": None}, _P1_DO_NOME),
+         ({_P1_DO_NOME: _P1_DO_NOME, _P2_DO_NOME: _P2_DO_NOME}, _P1_DO_NOME)],
+        [_P2_DO_NOME], [],
+    ),
+    "o que sai antes de ganhar o nome": (
+        [({}, None), ({"/dev/hidraw7": None}, None), ({}, None)],
+        [], [],
+    ),
+    "o que chega com nome e sai": (
+        [({}, None), ({_P1_DO_NOME: _P1_DO_NOME}, _P1_DO_NOME), ({}, None)],
+        [_P1_DO_NOME], [_P1_DO_NOME],
+    ),
+}
+
+
+@pytest.mark.parametrize("via", ["usb", "bt"])
+@pytest.mark.parametrize("caso", list(_SEM_NOME_E_DEPOIS_COM_NOME))
+def test_o_controle_so_chega_e_sai_com_nome(
+    caso: str, via: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    passos, quem_chega, quem_sai = _SEM_NOME_E_DEPOIS_COM_NOME[caso]
+    controle = _ControleQueGanhaONome(passos, via)
+    chegaram, sairam, falhas = _a_volta_do_nome(controle, monkeypatch)
+    assert not falhas, f"{caso}: a volta levantou com o dublê: {falhas}"
+    assert [c["uniq"] for c in chegaram] == quem_chega, f"{SO_COM_NOME} ({caso}, {via}): {chegaram}"
+    assert all(c["transport"] == via for c in chegaram), f"{SO_COM_NOME}: {chegaram}"
+    assert [s["uniq"] for s in sairam] == quem_sai, f"{SO_COM_NOME} ({caso}, {via}): {sairam}"
+
+
+@pytest.mark.parametrize(("alvos", "primario", "esperado"), [
+    ({"/dev/hidraw7": None}, None, []),
+    ({_P1_DO_NOME: _P1_DO_NOME}, _P1_DO_NOME, [_P1_DO_NOME]),
+    ({}, None, []),
+    ({}, _P1_DO_NOME, [_P1_DO_NOME]),
+])
+def test_a_borda_do_boot_so_sai_com_nome(
+    alvos: dict[str, str | None], primario: str | None, esperado: list[str]
+) -> None:
+    controle = _ControleQueGanhaONome([(alvos, primario)], "usb")
+    daemon = SimpleNamespace(controller=controle, bus=EventBus())
+    fila = daemon.bus.subscribe(conn.EventTopic.CONTROLLER_CONNECTED)
+    conn.publicar_a_borda_do_primario(daemon, {}, None)  # type: ignore[arg-type]
+    publicados = [fila.get_nowait()["uniq"] for _ in range(fila.qsize())]
+    assert publicados == esperado, f"{SO_COM_NOME}: {publicados}"
+
+
+_TOPICOS_DA_BORDA = {"CONTROLLER_CONNECTED", "CONTROLLER_DISCONNECTED",
+                     "controller.connected", "controller.disconnected"}
+
+
+def _publicacoes_da_borda(arvore: ast.AST, dentro: str = "") -> Iterator[tuple[str, int]]:
+    for filho in ast.iter_child_nodes(arvore):
+        nome = filho.name if isinstance(filho, ast.FunctionDef | ast.AsyncFunctionDef) else dentro
+        if (isinstance(filho, ast.Call) and isinstance(filho.func, ast.Attribute)
+                and filho.func.attr == "publish" and filho.args):
+            topico = filho.args[0]
+            rotulo = (topico.attr if isinstance(topico, ast.Attribute)
+                      else topico.value if isinstance(topico, ast.Constant) else None)
+            if rotulo in _TOPICOS_DA_BORDA:
+                yield dentro, filho.lineno
+        yield from _publicacoes_da_borda(filho, nome)
+
+
+def test_toda_borda_do_controle_passa_pelo_porteiro_do_endereco() -> None:
+    raiz = Path(conn.__file__).resolve().parents[1]
+    fora: list[str] = []
+    for arquivo in sorted(raiz.rglob("*.py")):
+        for funcao, linha in _publicacoes_da_borda(ast.parse(arquivo.read_text(encoding="utf-8"))):
+            if (arquivo.resolve(), funcao) != (Path(conn.__file__).resolve(), "publicar_a_borda"):
+                fora.append(f"{arquivo.relative_to(raiz)}:{linha} ({funcao or 'módulo'})")
+    assert not fora, f"{SO_COM_NOME}: borda publicada sem passar por conn.publicar_a_borda: {fora}"
+
+
+@pytest.mark.parametrize(("uniq", "sai"), [(None, False), ("", False), (_P1_DO_NOME, True)])
+def test_o_porteiro_da_borda_cala_quem_nao_tem_endereco(uniq: str | None, sai: bool) -> None:
+    daemon = SimpleNamespace(bus=EventBus())
+    for topico in (conn.EventTopic.CONTROLLER_CONNECTED, conn.EventTopic.CONTROLLER_DISCONNECTED):
+        fila = daemon.bus.subscribe(topico)
+        assert conn.publicar_a_borda(daemon, topico, {"uniq": uniq}) is sai  # type: ignore[arg-type]
+        assert fila.qsize() == int(sai), f"{SO_COM_NOME}: {topico} com uniq={uniq!r}"
