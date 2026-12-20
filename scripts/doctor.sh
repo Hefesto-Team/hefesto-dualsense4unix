@@ -3369,7 +3369,7 @@ check_cmdline_platform() {
     local n_tokens
     n_tokens="$(grep -o 'usbcore\.quirks=' "${cmdline}" 2>/dev/null | wc -l || true)"
     if [[ "${n_tokens:-0}" -gt 1 ]]; then
-        warn "MAIS DE UM token usbcore.quirks= no cmdline (${n_tokens}) — o kernel respeita só um: junte as entradas num token só, no carregador de boot"
+        warn "MAIS DE UM token usbcore.quirks= no cmdline (${n_tokens}) — o kernel respeita só um; $(conselho_de_instalacao)$(so_no_checkout "(o passo 3e funde num token único)")"
     fi
     if [[ -f "${owners}" ]]; then
         info "donos registrados: $(tr '\n' ' ' < "${owners}")"
@@ -5560,26 +5560,25 @@ _ko_da_casa() {
     ( source "${ROOT_DIR}/scripts/dkms_lib.sh"; dkms_ko_da_casa "$1" )
 }
 
-check_cmdline_quirk_velho() {
-    local visto onde
+check_cmdline_quirk() {
+    local visto quirk="usbcore.quirks=054c:0ce6:gn,054c:0df2:gn"
     visto="$(python3 -I "${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py" quirk-ver \
         --kernelstub-conf "${HEFESTO_DOCTOR_KERNELSTUB:-/etc/kernelstub/configuration}" \
         --grub-conf "${HEFESTO_DOCTOR_GRUB:-/etc/default/grub}" \
         --kernel-cmdline "${HEFESTO_DOCTOR_KERNEL_CMDLINE:-/etc/kernel/cmdline}" \
         --sysfs "${HEFESTO_DOCTOR_SYS:-/sys}/module/usbcore/parameters/quirks" \
         --proc-cmdline "${HEFESTO_DOCTOR_CMDLINE:-/proc/cmdline}" 2>/dev/null || true)"
-    [[ -n "${visto}" ]] || return 0
-    onde="$(cut -f1,2 <<<"${visto}" | tr '\t\n' ' ;')"
-    if grep -q '^nenhum' <<<"${visto}"; then
-        warn "DEFEITO: o usbcore.quirks velho do Hefesto segue na linha de partida (o cabo leva uns 10 s para o controle aparecer), e o carregador de boot daqui não é kernelstub, grub nem /etc/kernel/cmdline: $(sed -n 's/^nenhum\t//p' <<<"${visto}")"
-    elif grep -q '^falhou' <<<"${visto}"; then
-        warn "não consegui conferir o usbcore.quirks velho do Hefesto: $(sed -n 's/^falhou\t//p' <<<"${visto}" | tr '\n' ';')"
-    elif grep -q '^troca' <<<"${visto}"; then
-        warn "DEFEITO: o usbcore.quirks velho do Hefesto (${onde}) espera 200 ms por pedido: o cabo leva uns 10 s para o controle aparecer, e com 4 controles o jogo perde os controles. $(conselho_de_instalacao)$(so_no_checkout "(o passo 3e-quirk o tira)")"
-    elif grep -q '^sysfs' <<<"${visto}"; then
-        warn "DEFEITO: o usbcore.quirks velho do Hefesto segue no sysfs (${onde}), e a partida já está curada: $(conselho_de_instalacao) ou reinicie o computador"
-    else
-        info "o usbcore.quirks velho do Hefesto só na linha deste boot, fora do sysfs e do carregador — some ao reiniciar"
+    if grep -q '^falhou' <<<"${visto}"; then
+        warn "não consegui conferir o ${quirk} na linha de partida: $(sed -n 's/^falhou\t//p' <<<"${visto}" | tr '\n' ';')"
+    elif grep -q '^nenhum' <<<"${visto}"; then
+        warn "DEFEITO: falta o ${quirk} na linha de partida (sem ele, o controle pelo cabo dá -71: começa a ligar e corta), e o carregador de boot daqui não é kernelstub, grub nem /etc/kernel/cmdline: $(sed -n 's/^nenhum\t//p' <<<"${visto}")"
+    elif grep -q '^falta' <<<"${visto}"; then
+        warn "DEFEITO: falta o ${quirk} em $(sed -n 's/^falta\t\([^\t]*\).*/\1/p' <<<"${visto}") (sem ele, o controle pelo cabo dá -71: começa a ligar e corta). $(conselho_de_instalacao)$(so_no_checkout "(o passo 3e o põe, com merge e registro de dono)")"
+    fi
+    if grep -q '^sysfs' <<<"${visto}"; then
+        warn "DEFEITO: o ${quirk} não vale neste boot (sysfs): o próximo plugue do cabo pode dar -71. $(conselho_de_instalacao)$(so_no_checkout "(o passo 3e-quirk o põe sem reiniciar)") ou reinicie o computador"
+    elif ! grep -qE '^(falhou|nenhum|falta)' <<<"${visto}"; then
+        pass "${quirk} na linha de partida e neste boot: o cabo chega sem -71 (uns segundos a mais para o controle aparecer)"
     fi
 }
 
@@ -6126,7 +6125,7 @@ check_usb_dropout() {
     done
 
     if [[ "${ds_hits:-0}" -gt 0 ]]; then
-        info "o -71 ATINGE o DualSense -- storm port-independente; fix: a cura do snd_usb_audio (scripts/install_snd_quirk.sh, preserva o áudio) OU a regra 75 authorized=0 (sem áudio)"
+        info "o -71 ATINGE o DualSense -- storm port-independente; fix: o usbcore.quirks=054c:0ce6:gn,054c:0df2:gn com a cura do snd_usb_audio (o install põe os dois, preservando o áudio) OU a regra 75 authorized=0 (sem áudio)"
     else
         info "o -71 deste boot NÃO é do DualSense -- provável outro device (ex: webcam). Valide o udp abrindo a Steam com --watch-dropout."
     fi
@@ -6153,7 +6152,7 @@ suggest_port() {
     bus="$(cat "$ds_dev/busnum" 2>/dev/null)"
     info "DualSense em Bus ${bus}, controlador $(pci_label "$ds_pci")"
     info "  topologia apenas (diagnóstico neutro). O storm -71 é port-independente:"
-    info "  o fix é a cura do snd_usb_audio (scripts/install_snd_quirk.sh, preserva o áudio)"
+    info "  o fix é o usbcore.quirks=054c:0ce6:gn,054c:0df2:gn com a cura do snd_usb_audio (o install põe os dois)"
     info "  OU a regra 75 authorized=0 (sem áudio)"
 }
 
@@ -6710,7 +6709,7 @@ main() {
     check_familias_do_radio
     check_resets_do_usb
     check_cmdline_platform
-    check_cmdline_quirk_velho
+    check_cmdline_quirk
     hdr "rádio e pareamento (G2)"
     check_bluez_backport_version
     check_bluez_curas_do_backport

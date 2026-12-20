@@ -28,10 +28,12 @@ ls -l /dev/hidraw*
 - **Sem `systemd-logind`**: a permissão da sessão depende dele
  .
 - **O controle conecta e desconecta em laço** (`dmesg` mostra `error -71` ou
-  `device descriptor read/64`): é o áudio USB do controle se enumerando sob
-  carga. O instalador já põe a cura do `snd_usb_audio`
-  (`/etc/modprobe.d/hefesto-dualsense-storm.conf`), que resolve isso sem perder
-  o microfone e o fone, e ela vale no próximo plugue. A alternativa é
+  `device descriptor read/64`): é o controle se enumerando sob carga. O
+  instalador põe duas curas, e as duas valem no próximo plugue, sem reiniciar:
+  o `usbcore.quirks=054c:0ce6:gn,054c:0df2:gn` (o controle leva uns segundos a
+  mais para aparecer) e a do `snd_usb_audio`
+  (`/etc/modprobe.d/hefesto-dualsense-storm.conf`), que preserva o microfone e
+  o fone. O `hefesto-dualsense4unix doctor` diz se falta alguma. A alternativa é
   desligar o áudio USB do controle:
   `sudo bash scripts/install_udev.sh --disable-usb-audio` (sem microfone e fone
   pelo cabo). Use uma das duas, nunca as duas.

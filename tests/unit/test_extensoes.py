@@ -12583,9 +12583,7 @@ def cenas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
         return msg
 
     return {
-        "quirk_no_pad_virtual": frase(
-            sd.check_quirk("054c:0ce6:gn,054c:0df2:gn"), sd.WARN
-        ),
+        "quirk_do_usbcore_ausente": frase(sd.check_quirk("0bda:8153:k"), sd.WARN),
         "steam_nao_instalada": frase(
             sd.check_steam_input(_casa_sem_steam(tmp_path)), sd.INFO
         ),
@@ -12700,6 +12698,14 @@ def test_todo_ramo_de_alarme_tem_uma_cena(
         f"Linhas: {ramos}"
     )
     assert len(cenas(tmp_path, monkeypatch)) == 15
+
+
+def test_o_storm_doctor_acusa_a_falta_do_quirk_do_cabo_e_aceita_a_presenca() -> None:
+    for falta in ("", "0bda:8153:k", "054c:0ce6:gn", "054c:0ce6:g,054c:0df2:gn"):
+        tag, msg = sd.check_quirk(falta)
+        assert tag == sd.WARN and "começa a ligar e corta" in msg, (falta, msg)
+    for presente in ("054c:0ce6:gn,054c:0df2:gn", "0bda:8153:k,054c:0df2:gn,054c:0ce6:gn"):
+        assert sd.check_quirk(presente)[0] == sd.OK, presente
 
 
 DE_ANTES = "ponte-velha"

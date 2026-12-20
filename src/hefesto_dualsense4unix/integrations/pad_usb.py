@@ -519,6 +519,19 @@ def o_par_tem_a_quirk_que_atrasa(
     return False
 
 
+_PARES_DO_GADGET_COM_ATRASO: set[tuple[int, int]] = set()
+
+
+def anotar_o_atraso_do_gadget(par: tuple[int, int]) -> None:
+    with _TRAVA:
+        _PARES_DO_GADGET_COM_ATRASO.add((par[0] & 0xFFFF, par[1] & 0xFFFF))
+
+
+def o_gadget_do_par_atrasa(par: tuple[int, int]) -> bool:
+    with _TRAVA:
+        return (par[0] & 0xFFFF, par[1] & 0xFFFF) in _PARES_DO_GADGET_COM_ATRASO
+
+
 def _modulo_disponivel(
     nome: str,
     *,

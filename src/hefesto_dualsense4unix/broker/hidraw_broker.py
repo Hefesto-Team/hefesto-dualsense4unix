@@ -19,7 +19,7 @@ import struct
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -1445,6 +1445,14 @@ _VUDC_RE = re.compile(r"^usbip-vudc\.[0-9]+$")
 _VHCI_LIVRE = 4
 _VELOCIDADES = {"low-speed": 1, "full-speed": 2, "high-speed": 3, "super-speed": 5}
 _VELOCIDADE_PADRAO = 3
+_QUIRK_QUE_ATRASA = 0x2000
+PAD_USB_ESPERA_DA_ENUMERACAO_S = 5.0
+_PASSO_DA_ESPERA_S = 0.02
+
+
+class PadUsbComAtrasoError(OSError):
+    def __init__(self, detalhe: str) -> None:
+        super().__init__(errno.EAGAIN, detalhe)
 
 
 class PadUsbSemContratoError(OSError):
@@ -1595,7 +1603,52 @@ class PadUsbOps:
         os.mkdir(caminho)
         self._povoar(caminho)
 
-    def ligar(self, udc: str, preferida: int | None = None) -> int:
+    def _quirks_do_usbcore(self) -> str:
+        return os.path.normpath(
+            f"{self.raizes.plataforma}/../../module/usbcore/parameters/quirks")
+
+    @contextlib.contextmanager
+    def _sem_o_quirk_do_par(self, par: tuple[int, int] | None) -> Iterator[bool]:
+        caminho = self._quirks_do_usbcore()
+        chave = f"{par[0]:04x}:{par[1]:04x}:" if par is not None else ""
+        entradas = [e for e in _ler_attr(caminho).split(",") if e]
+        tiradas = [e for e in entradas if chave and e.lower().startswith(chave)]
+        if not tiradas:
+            yield False
+            return
+        _escrever_attr(caminho, ",".join(e for e in entradas if e not in tiradas) + "\n")
+        _log("pad_usb_quirk_fora_na_ligacao", par=chave[:-1])
+        try:
+            yield True
+        finally:
+            agora = [e for e in _ler_attr(caminho).split(",") if e]
+            faltam = [e for e in tiradas if e not in agora]
+            if faltam:
+                try:
+                    _escrever_attr(caminho, ",".join(agora + faltam) + "\n")
+                except OSError as exc:
+                    _log("pad_usb_quirk_nao_voltou", par=chave[:-1], errno=exc.errno)
+
+    def _quirks_do_pad(self, porta: int, prazo_s: float) -> int | None:
+        vhci = f"{self.raizes.plataforma}/vhci_hcd.0"
+        limite = time.monotonic() + prazo_s
+        while True:
+            for linha in _ler_attr(f"{vhci}/status").splitlines()[1:]:
+                campos = linha.split()
+                if len(campos) < 7 or not campos[1].isdigit() or int(campos[1]) != porta:
+                    continue
+                with contextlib.suppress(OSError):
+                    for bus in sorted(os.listdir(vhci)):
+                        valor = _ler_attr(f"{vhci}/{bus}/{campos[6]}/quirks")
+                        if bus.startswith("usb") and valor:
+                            return int(valor, 16)
+            if time.monotonic() >= limite:
+                return None
+            time.sleep(_PASSO_DA_ESPERA_S)
+
+    def ligar(
+        self, udc: str, preferida: int | None = None, par: tuple[int, int] | None = None
+    ) -> int:
         vudc = f"{self.raizes.plataforma}/{udc}/usbip_sockfd"
         attach = f"{self.raizes.plataforma}/vhci_hcd.0/attach"
         if not os.path.exists(attach):
@@ -1606,13 +1659,22 @@ class PadUsbOps:
         velocidade = _VELOCIDADES.get(
             _ler_attr(f"{self.raizes.classe_udc}/{udc}/maximum_speed"), _VELOCIDADE_PADRAO
         )
-        servidor, cliente = self._par()
-        try:
-            _escrever_attr(vudc, str(servidor.fileno()))
-            _escrever_attr(attach, f"{porta} {cliente.fileno()} 0 {velocidade}")
-        finally:
-            servidor.close()
-            cliente.close()
+        quirks: int | None = 0
+        with self._sem_o_quirk_do_par(par) as janela:
+            servidor, cliente = self._par()
+            try:
+                _escrever_attr(vudc, str(servidor.fileno()))
+                _escrever_attr(attach, f"{porta} {cliente.fileno()} 0 {velocidade}")
+            finally:
+                servidor.close()
+                cliente.close()
+            if janela:
+                quirks = self._quirks_do_pad(porta, PAD_USB_ESPERA_DA_ENUMERACAO_S)
+        if quirks is None or quirks & _QUIRK_QUE_ATRASA:
+            with contextlib.suppress(OSError):
+                _escrever_attr(f"{self.raizes.plataforma}/vhci_hcd.0/detach", str(porta))
+            raise PadUsbComAtrasoError(
+                f"o pad na porta {porta} enumerou com o atraso do usbcore.quirks")
         return porta
 
     def ceder_hidg(self, nome: str, uid: int) -> int:
@@ -2913,7 +2975,7 @@ class BrokerState:
         porta: int | None = None
         try:
             self._pad_ops.montar(nome, serial, descritor, udcs[0], (vendor, product))
-            porta = self._pad_ops.ligar(udcs[0], porta_do_serial(serial))
+            porta = self._pad_ops.ligar(udcs[0], porta_do_serial(serial), (vendor, product))
             fd = self._pad_ops.ceder_hidg(nome, uid_do_pad)
         except OSError as exc:
             with contextlib.suppress(OSError):
@@ -2927,6 +2989,8 @@ class BrokerState:
                      "contrato": contrato},
                     None,
                 )
+            if isinstance(exc, PadUsbComAtrasoError):
+                return ({"ok": False, "cmd": cmd, "error": "pad_usb_com_atraso"}, None)
             return ({"ok": False, "cmd": cmd, "error": "pad_usb_falhou", "errno": exc.errno},
                     None)
         self.pads_by_conn.setdefault(conn_id, {})[nome] = porta

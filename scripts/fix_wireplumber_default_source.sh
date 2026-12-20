@@ -474,8 +474,9 @@ unmute_dualsense_routes() {
 }
 
 cura_do_storm_ativa() {
-    grep -q "ignore_ctl_error" /sys/module/snd_usb_audio/parameters/quirk_flags 2>/dev/null \
-        || [[ -f /etc/modprobe.d/hefesto-dualsense-storm.conf ]]
+    { grep -q "ignore_ctl_error" /sys/module/snd_usb_audio/parameters/quirk_flags 2>/dev/null \
+        || [[ -f /etc/modprobe.d/hefesto-dualsense-storm.conf ]]; } \
+        && grep -q "054c:0ce6:gn" /sys/module/usbcore/parameters/quirks 2>/dev/null
 }
 
 _arma_dropins_do_mic() {
@@ -546,8 +547,8 @@ enable_mic_dualsense() {
         _marca_do_gesto_gravar "enable-mic" || true
     fi
     if ! cura_do_storm_ativa; then
-        printf '[wp-fix] AVISO: ligar o mic do DualSense SEM a cura do snd_usb_audio pode REABRIR o storm -71 (o controle cai no meio do jogo).\n' >&2
-        printf '[wp-fix]        fix: sudo bash scripts/install_snd_quirk.sh (vale no próximo replug).\n' >&2
+        printf '[wp-fix] AVISO: ligar o mic do DualSense SEM a cura do snd_usb_audio e o usbcore.quirks do Hefesto pode REABRIR o storm -71 (o controle cai no meio do jogo).\n' >&2
+        printf '[wp-fix]        fix: rode o install (passos 3c e 3e-quirk; vale no próximo replug, sem reiniciar).\n' >&2
     fi
     _arma_dropins_do_mic "${1:-}"
     unmute_dualsense_routes

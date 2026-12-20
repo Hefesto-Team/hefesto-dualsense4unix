@@ -1553,7 +1553,10 @@ CMDLINE_AURORA = (
 )
 
 
-TOKEN_VELHO = "usbcore.quirks=054c:0ce6:gn,054c:0df2:gn"
+QUIRK_DO_CABO = "D-2012-O-QUIRK-DO-CABO-E-DO-HEFESTO-E-O-PAD-VIRTUAL-NASCE-SEM-ELE"
+
+
+TOKEN_DO_HEFESTO = "usbcore.quirks=054c:0ce6:gn,054c:0df2:gn"
 
 
 CMDLINE_VIRGEM = "quiet splash loglevel=0"
@@ -1564,18 +1567,24 @@ def _by_param(actions: list[kc.CmdlineAction]) -> dict[str, kc.CmdlineAction]:
 
 
 class TestMaquinaVirgem:
-    def test_adiciona_so_o_autosuspend(self) -> None:
+    def test_poe_o_autosuspend_e_o_quirk_do_cabo(self) -> None:
         plano = _by_param(kc.plan_cmdline(CMDLINE_VIRGEM))
         auto = plano[kc.AUTOSUSPEND_PARAM]
-        assert auto.op == kc.OP_ADD
-        assert auto.token == "usbcore.autosuspend=-1"
-        assert auto.owner == kc.OWNER_HEFESTO
-        assert kc.QUIRKS_PARAM not in plano
+        assert (auto.op, auto.token, auto.owner) == (
+            kc.OP_ADD, "usbcore.autosuspend=-1", kc.OWNER_HEFESTO)
+        quirk = plano[kc.QUIRKS_PARAM]
+        assert (quirk.op, quirk.token, quirk.owner) == (
+            kc.OP_ADD, TOKEN_DO_HEFESTO, kc.OWNER_HEFESTO)
 
-    def test_simulacao_nao_cria_usbcore_quirks(self) -> None:
+    def test_com_bateria_o_quirk_do_cabo_segue(self) -> None:
+        plano = _by_param(kc.plan_cmdline(CMDLINE_VIRGEM, com_bateria=True))
+        assert plano[kc.AUTOSUSPEND_PARAM].op == kc.OP_PULA
+        assert plano[kc.QUIRKS_PARAM].token == TOKEN_DO_HEFESTO
+
+    def test_simulacao_deixa_um_token_so(self) -> None:
         tokens = kc.parse_cmdline(CMDLINE_VIRGEM)
         final = kc.apply_plan(tokens, kc.plan_tokens(tokens))
-        assert kc.tokens_for_param(final, kc.QUIRKS_PARAM) == []
+        assert kc.tokens_for_param(final, kc.QUIRKS_PARAM) == [TOKEN_DO_HEFESTO]
         assert "usbcore.autosuspend=-1" in final
 
 
@@ -1586,31 +1595,48 @@ class TestAuroraJaProve:
         assert auto.owner == kc.OWNER_TERCEIRO
         assert auto.remove_tokens == ()
 
+    def test_o_quirk_ganha_o_edge_no_mesmo_token(self) -> None:
+        quirk = _by_param(kc.plan_cmdline(CMDLINE_AURORA))[kc.QUIRKS_PARAM]
+        assert quirk.op == kc.OP_REPLACE
+        assert quirk.remove_tokens == ("usbcore.quirks=054c:0ce6:gn",)
+        assert quirk.token == TOKEN_DO_HEFESTO
 
-class TestOQuirkVelhoSai:
-    def test_o_token_so_nosso_sai_inteiro(self) -> None:
-        for cmdline in (CMDLINE_AURORA, f"quiet {TOKEN_VELHO}"):
-            tira, poe = kc.plano_do_quirk(kc.parse_cmdline(cmdline))
-            assert len(tira) == 1 and tira[0].startswith("usbcore.quirks="), cmdline
-            assert poe == [], cmdline
 
+class TestOQuirkDoCaboEntra:
     def test_o_terceiro_fica_no_mesmo_token(self) -> None:
-        tokens = ["usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"]
-        assert kc.plano_do_quirk(tokens) == (tokens, ["usbcore.quirks=0bda:8153:k"])
+        quirk = _by_param(kc.plan_cmdline("quiet usbcore.quirks=0bda:8153:k"))[kc.QUIRKS_PARAM]
+        assert quirk.op == kc.OP_REPLACE
+        assert quirk.owner == kc.OWNER_COMPARTILHADO
+        assert quirk.token == "usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"
 
-    def test_dois_tokens_cada_um_perde_o_nosso(self) -> None:
-        tokens = ["usbcore.quirks=0bda:8153:k,054c:0ce6:gn", "usbcore.quirks=054c:0df2:gn"]
-        assert kc.plano_do_quirk(tokens) == (tokens, ["usbcore.quirks=0bda:8153:k"])
+    def test_dois_tokens_viram_um(self) -> None:
+        tokens = ["usbcore.quirks=0bda:8153:k", "usbcore.quirks=054c:0df2:gn"]
+        tira, poe = kc.plano_do_quirk(tokens)
+        assert tira == tokens
+        assert poe == ["usbcore.quirks=0bda:8153:k,054c:0df2:gn,054c:0ce6:gn"]
 
-    def test_sem_nada_nosso_nao_toca(self) -> None:
-        for tokens in ([], ["usbcore.quirks=0bda:8153:k"], ["usbcore.quirks=054c:0ce6:g"]):
+    def test_ja_posto_nao_toca(self) -> None:
+        for tokens in ([TOKEN_DO_HEFESTO],
+                       ["usbcore.quirks=0bda:8153:k,054c:0df2:gn,054c:0ce6:gn"]):
             assert kc.plano_do_quirk(tokens) == ([], []), tokens
+            assert _by_param(kc.plan_tokens(tokens))[kc.QUIRKS_PARAM].op == kc.OP_NONE
+
+    def test_a_flag_diferente_do_par_vira_a_nossa(self) -> None:
+        tira, poe = kc.plano_do_quirk(["usbcore.quirks=054c:0ce6:g"])
+        assert tira == ["usbcore.quirks=054c:0ce6:g"]
+        assert poe == [TOKEN_DO_HEFESTO]
 
     def test_o_plano_nunca_reintroduz_banidos(self) -> None:
-        for cmdline in (CMDLINE_VIRGEM, CMDLINE_AURORA, "usbcore.quirks=054c:0ce6:k"):
+        for cmdline in (CMDLINE_VIRGEM, CMDLINE_AURORA, "usbcore.quirks=0bda:8153:k"):
             assert kc.forbidden_reintroductions(kc.plan_cmdline(cmdline)) == []
-        poe = kc.CmdlineAction(kc.QUIRKS_PARAM, kc.OP_ADD, "usbcore.quirks=054c:0ce6:gn")
+        poe = kc.CmdlineAction(kc.QUIRKS_PARAM, kc.OP_ADD, "usbcore.quirks=054c:0ce6:k")
         assert kc.forbidden_reintroductions([poe])
+
+    def test_o_sysfs_ganha_o_que_falta_e_guarda_o_terceiro(self) -> None:
+        assert kc.sysfs_com_o_hefesto("") == "054c:0ce6:gn,054c:0df2:gn"
+        assert kc.sysfs_com_o_hefesto("0bda:8153:k") == "0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"
+        assert kc.sysfs_com_o_hefesto("054c:0ce6:gn") == "054c:0ce6:gn,054c:0df2:gn"
+        assert kc.sysfs_com_o_hefesto("0bda:8153:k,054c:0df2:gn,054c:0ce6:gn") is None
 
 
 class TestAutosuspendDivergente:
@@ -1631,7 +1657,7 @@ class TestUninstallStrip:
         assert restante == "usbcore.quirks=0bda:8153:k"
 
     def test_strip_de_token_so_nosso_deleta_inteiro(self) -> None:
-        for token in ("usbcore.quirks=054c:0ce6:gn", TOKEN_VELHO):
+        for token in ("usbcore.quirks=054c:0ce6:gn", TOKEN_DO_HEFESTO):
             restante, mudou = kc.strip_quirks_token(token)
             assert mudou, token
             assert restante is None, token
@@ -1641,11 +1667,18 @@ class TestUninstallStrip:
         assert not mudou
         assert restante == "usbcore.quirks=054c:0ce6:xyz"
 
+    def test_a_devolucao_tira_so_o_nosso(self) -> None:
+        tokens = ["quiet", "usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"]
+        assert kc.plano_de_devolucao(tokens, "", kc.OWNER_COMPARTILHADO) == [
+            ("del", tokens[1]), ("add", "usbcore.quirks=0bda:8153:k")]
+        assert kc.plano_de_devolucao(tokens, "", kc.OWNER_TERCEIRO) == []
+
 
 class TestRegistroDeDono:
     def test_chaves_do_estado_local(self) -> None:
         registro = {f"cmdline.{a.param}": a.owner for a in kc.plan_cmdline(CMDLINE_VIRGEM)}
-        assert registro == {"cmdline.usbcore.autosuspend": "hefesto"}
+        assert registro == {"cmdline.usbcore.autosuspend": "hefesto",
+                            "cmdline.usbcore.quirks": "hefesto"}
 
 
 MAPA_DO_USUARIO: dict[str, Any] = {
@@ -5539,19 +5572,20 @@ class TestOEnumerarNaoAbreOQueOKernelAindaCria:
 RAIZ_DO_REPO = Path(__file__).resolve().parents[2]
 
 
-PARTIDA_COM_O_QUIRK = "quiet usbcore.quirks=0bda:8153:k,054c:0ce6:gn splash"
+PARTIDA_COM_O_QUIRK = "quiet usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn splash"
 
 
 PARTIDA_SEM_O_QUIRK = "quiet usbcore.quirks=0bda:8153:k splash"
 
 
-QUIRK_COM_ATRASO = re.compile(r"\b[0-9a-f]{4}:[0-9a-f]{4}:[a-p]*n[a-p]*\b(?![_|a-z])")
+SYSFS_COM_O_QUIRK = "0bda:8153:k,054c:0ce6:gn,054c:0df2:gn\n"
 
 
-def _maquina_com_o_quirk(raiz: Path, backend: str) -> tuple[list[str], Path]:
+def _maquina_do_quirk(raiz: Path, backend: str, partida: str = PARTIDA_SEM_O_QUIRK,
+                      sysfs: str = "0bda:8153:k\n") -> tuple[list[str], Path]:
     bin_dir = raiz / "bin"
     bin_dir.mkdir(parents=True)
-    for nome in ("python3", "grep", "cut", "tr", "cat", "sed"):
+    for nome in ("python3", "grep", "cut", "tr", "cat", "sed", "head"):
         alvo = sys.executable if nome == "python3" else shutil.which(nome)
         assert alvo, nome
         (bin_dir / nome).symlink_to(alvo)
@@ -5569,19 +5603,19 @@ def _maquina_com_o_quirk(raiz: Path, backend: str) -> tuple[list[str], Path]:
     arquivo.parent.mkdir(parents=True)
     if backend == "kernelstub":
         arquivo.write_text(json.dumps(
-            {"user": {"kernel_options": PARTIDA_COM_O_QUIRK.split()}}), encoding="utf-8")
+            {"user": {"kernel_options": partida.split()}}), encoding="utf-8")
     elif backend == "grub":
-        arquivo.write_text(f'GRUB_CMDLINE_LINUX_DEFAULT="{PARTIDA_COM_O_QUIRK}"\n',
-                           encoding="utf-8")
+        arquivo.write_text(f'GRUB_CMDLINE_LINUX_DEFAULT="{partida}"\n', encoding="utf-8")
     else:
-        arquivo.write_text(PARTIDA_COM_O_QUIRK + "\n", encoding="utf-8")
-    sysfs = raiz / "sysfs-quirks"
-    sysfs.write_text("054c:0ce6:gn,0bda:8153:k\n", encoding="ascii")
+        arquivo.write_text(partida + "\n", encoding="utf-8")
+    sysq = raiz / "sys/module/usbcore/parameters/quirks"
+    sysq.parent.mkdir(parents=True)
+    sysq.write_text(sysfs, encoding="ascii")
     (raiz / "proc").mkdir()
-    (raiz / "proc/cmdline").write_text(PARTIDA_COM_O_QUIRK + "\n", encoding="utf-8")
+    (raiz / "proc/cmdline").write_text(partida + "\n", encoding="utf-8")
     argumentos = ["--raiz", str(raiz), "--kernelstub-conf", str(lugares["kernelstub"]),
                   "--grub-conf", str(lugares["grub"]),
-                  "--kernel-cmdline", str(lugares["systemd-boot"]), "--sysfs", str(sysfs)]
+                  "--kernel-cmdline", str(lugares["systemd-boot"]), "--sysfs", str(sysq)]
     return argumentos, arquivo
 
 
@@ -5593,118 +5627,100 @@ def _tokens_da_partida(arquivo: Path, backend: str, raiz: Path) -> list[str]:
     return texto.split('"')[1].split() if backend == "grub" else texto.split()
 
 
+def _sysfs(raiz: Path) -> str:
+    return (raiz / "sys/module/usbcore/parameters/quirks").read_text(encoding="ascii")
+
+
 @pytest.mark.usefixtures("_sem_o_inventario_do_input_de_verdade")
-class TestOQuirkDoUsbSaiDaPartida:
+class TestOQuirkDoCaboFicaNaPartida:
     @pytest.mark.parametrize("backend", ["kernelstub", "grub", "systemd-boot"])
-    def test_a_partida_e_o_sysfs_perdem_so_a_entrada_do_hefesto(
+    def test_a_partida_ganha_o_quirk_e_guarda_o_terceiro(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str], backend: str,
     ) -> None:
-        from hefesto_dualsense4unix.integrations import kernel_cmdline as kc
-
-        argumentos, arquivo = _maquina_com_o_quirk(tmp_path, backend)
+        argumentos, arquivo = _maquina_do_quirk(tmp_path, backend)
         monkeypatch.setenv("PATH", str(tmp_path / "bin"))
         antes = arquivo.read_text(encoding="utf-8")
         assert kc.main(["quirk-ver", *argumentos]) == 0
         visto = capsys.readouterr().out
         assert arquivo.read_text(encoding="utf-8") == antes, "o quirk-ver não escreve"
-        assert f"troca\t{backend}\t" in visto and "sysfs\t" in visto, visto
+        assert _sysfs(tmp_path) == "0bda:8153:k\n", "o quirk-ver não escreve"
+        assert f"falta\t{backend}\t" in visto and "sysfs\t" in visto, visto
 
-        assert kc.main(["quirk-remover", *argumentos]) == 0
+        tira, poe = kc.plano_do_quirk(PARTIDA_SEM_O_QUIRK.split())
+        assert (tira, poe) == (["usbcore.quirks=0bda:8153:k"],
+                               ["usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"])
+        pedido = [x for t in tira for x in ("--tira", t)] + ["--poe", poe[0]]
+        assert kc.main(["escrever", "--backend", backend, *pedido, *argumentos]) == 0
         tokens = _tokens_da_partida(arquivo, backend, tmp_path)
         if backend == "kernelstub":
-            assert tokens == ["usbcore.quirks=0bda:8153:k,054c:0ce6:gn",
-                              "usbcore.quirks=0bda:8153:k"], tokens
+            assert sorted(tokens) == sorted([*tira, *poe]), tokens
         else:
-            assert tokens == PARTIDA_SEM_O_QUIRK.split(), tokens
-        assert (tmp_path / "sysfs-quirks").read_text(encoding="ascii") == "0bda:8153:k\n"
+            assert tokens == PARTIDA_COM_O_QUIRK.split(), tokens
 
-    def test_o_token_so_do_hefesto_sai_inteiro_e_o_sysfs_fica_vazio(
+    def test_o_sysfs_ganha_o_quirk_sem_reiniciar(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        from hefesto_dualsense4unix.integrations import kernel_cmdline as kc
-
-        argumentos, arquivo = _maquina_com_o_quirk(tmp_path, "systemd-boot")
-        arquivo.write_text("quiet usbcore.quirks=054c:0ce6:gn,054c:0df2:gn\n", encoding="utf-8")
-        (tmp_path / "sysfs-quirks").write_text("054c:0ce6:gn\n", encoding="ascii")
+        argumentos, _arquivo = _maquina_do_quirk(tmp_path, "grub")
         monkeypatch.setenv("PATH", str(tmp_path / "bin"))
-        assert kc.main(["quirk-remover", *argumentos]) == 0
-        assert arquivo.read_text(encoding="utf-8") == "quiet\n"
-        assert (tmp_path / "sysfs-quirks").read_text(encoding="ascii") == "\n"
+        assert kc.main(["quirk-sysfs", *argumentos]) == 0
+        assert _sysfs(tmp_path) == SYSFS_COM_O_QUIRK
 
     def _rodar_o_passo_do_install(self, raiz: Path, argumentos: list[str], ensaio: bool) -> str:
         texto = (RAIZ_DO_REPO / "install.sh").read_text(encoding="utf-8")
-        funcao = re.search(r"^tirar_o_quirk_velho_do_usb\(\) \{\n.*?^\}\n", texto, re.S | re.M)
-        assert funcao is not None, "o passo que tira o quirk saiu do install.sh"
-        chamada = re.search(r"^    tirar_o_quirk_velho_do_usb$", texto, re.M)
-        assert chamada is not None, "o install não chama mais o passo que tira o quirk"
+        funcao = re.search(r"^por_o_quirk_do_usb_neste_boot\(\) \{\n.*?^\}\n", texto,
+                           re.S | re.M)
+        assert funcao is not None, "o passo que põe o quirk no sysfs saiu do install.sh"
+        assert re.search(r"^    por_o_quirk_do_usb_neste_boot$", texto, re.M), (
+            "o install não chama mais o passo que põe o quirk no sysfs")
         extras = " ".join(f"'{a}'" for a in [*argumentos, "--proc-cmdline",
                                               str(raiz / "proc/cmdline")])
         roteiro = (
             "warn() { printf 'aviso: %s\\n' \"$*\"; }\n"
             "_faria_root() { printf 'FARIA: %s\\n' \"$*\"; }\n"
-            "anotar_reinicio_pendente() { printf 'REINICIO: %s\\n' \"$*\"; }\n"
             "sudo() { [[ \"$1\" == -n ]] && shift; \"$@\"; }\n"
             f"python3() {{ command python3 \"$@\" {extras}; }}\n"
-            + funcao.group(0) + "tirar_o_quirk_velho_do_usb\n"
+            + funcao.group(0) + "por_o_quirk_do_usb_neste_boot\n"
         )
         env = {"PATH": str(raiz / "bin"), "ROOT_DIR": str(RAIZ_DO_REPO),
-               "DRY_RUN": "1" if ensaio else "0", "_PENDENTE_DO_CMDLINE": "linha"}
+               "DRY_RUN": "1" if ensaio else "0"}
         return subprocess.run([shutil.which("bash") or "/bin/bash", "-c", roteiro],
                               capture_output=True, text=True, timeout=60, check=True,
                               env=env).stdout
 
-    def test_o_install_tira_sozinho_e_o_ensaio_so_diz(self, tmp_path: Path) -> None:
-        argumentos, arquivo = _maquina_com_o_quirk(tmp_path, "grub")
-        antes = arquivo.read_text(encoding="utf-8")
+    def test_o_install_poe_no_sysfs_e_o_ensaio_so_diz(self, tmp_path: Path) -> None:
+        argumentos, _arquivo = _maquina_do_quirk(tmp_path, "grub")
 
         ensaio = self._rodar_o_passo_do_install(tmp_path, argumentos, ensaio=True)
-        assert "FARIA: tirar o usbcore.quirks velho" in ensaio, ensaio
-        assert arquivo.read_text(encoding="utf-8") == antes
+        assert "FARIA: pôr o usbcore.quirks do Hefesto neste boot" in ensaio, ensaio
+        assert _sysfs(tmp_path) == "0bda:8153:k\n"
 
         feito = self._rodar_o_passo_do_install(tmp_path, argumentos, ensaio=False)
-        assert "REINICIO: linha" in feito, feito
-        assert _tokens_da_partida(arquivo, "grub", tmp_path) == PARTIDA_SEM_O_QUIRK.split()
-        assert (tmp_path / "sysfs-quirks").read_text(encoding="ascii") == "0bda:8153:k\n"
+        assert "neste boot:" in feito and "aviso" not in feito, feito
+        assert _sysfs(tmp_path) == SYSFS_COM_O_QUIRK
 
         de_novo = self._rodar_o_passo_do_install(tmp_path, argumentos, ensaio=False)
-        assert "nada do Hefesto no usbcore.quirks" in de_novo, de_novo
+        assert "já vale neste boot" in de_novo, de_novo
 
-        (tmp_path / "sysfs-quirks").write_text("054c:0ce6:gn\n", encoding="ascii")
-        so_o_sysfs = self._rodar_o_passo_do_install(tmp_path, argumentos, ensaio=False)
-        assert "saiu: sysfs" in so_o_sysfs and "REINICIO" not in so_o_sysfs, so_o_sysfs
-        assert (tmp_path / "sysfs-quirks").read_text(encoding="ascii") == "\n"
+    def test_o_install_nunca_tira_o_quirk_do_cabo(self) -> None:
+        install = (RAIZ_DO_REPO / "install.sh").read_text(encoding="utf-8")
+        assert "quirk-remover" not in install, QUIRK_DO_CABO
+        assert "tirar_o_quirk" not in install, QUIRK_DO_CABO
+        assert re.search(r'step "3e-quirk" "o usbcore.quirks do Hefesto vale já', install)
 
-    def test_o_plano_da_partida_nunca_poe_o_quirk(self) -> None:
-        from hefesto_dualsense4unix.integrations import kernel_cmdline as kc
-
+    def test_o_produto_poe_o_gn_do_cabo_em_toda_partida(self) -> None:
+        assert set(kc.HEFESTO_QUIRK_IDS) == {"054c:0ce6:gn", "054c:0df2:gn"}
         for partida in ("quiet", PARTIDA_COM_O_QUIRK, PARTIDA_SEM_O_QUIRK,
-                        "usbcore.quirks=054c:0ce6:k"):
+                        "usbcore.quirks=054c:0ce6:g", "usbcore.quirks=054c:0df2:gn"):
             for com_bateria in (False, True):
-                for acao in kc.plan_cmdline(partida, com_bateria=com_bateria):
-                    assert acao.param != kc.QUIRKS_PARAM, acao
-                    assert not QUIRK_COM_ATRASO.search(acao.token), acao
-
-    def test_nenhum_usbcore_quirks_com_atraso_por_pedido_no_produto(self) -> None:
-        lugares = [RAIZ_DO_REPO / n for n in ("install.sh", "uninstall.sh", "run.sh")]
-        for pasta in ("src", "scripts", "assets", "packaging", "flatpak", "examples"):
-            lugares += [p for p in (RAIZ_DO_REPO / pasta).rglob("*") if p.is_file()]
-        dono = RAIZ_DO_REPO / "src/hefesto_dualsense4unix/integrations/kernel_cmdline.py"
-        achados = []
-        for caminho in lugares:
-            try:
-                texto = caminho.read_text(encoding="utf-8")
-            except (UnicodeDecodeError, OSError):
-                continue
-            for n, linha in enumerate(texto.splitlines(), 1):
-                if not QUIRK_COM_ATRASO.search(linha):
-                    continue
-                if caminho == dono and linha.startswith("HEFESTO_QUIRK_IDS_VELHOS"):
-                    continue
-                achados.append(f"{caminho.relative_to(RAIZ_DO_REPO)}:{n}: {linha.strip()}")
-        assert not achados, (
-            "usbcore.quirks com o n (DELAY_CTRL_MSG, 208 ms por pedido) voltou ao produto; "
-            "o cabo levava 10,7 s para aparecer:\n" + "\n".join(achados))
+                tokens = partida.split()
+                final = kc.apply_plan(tokens, kc.plan_tokens(tokens, com_bateria=com_bateria))
+                quirks = kc.tokens_for_param(final, kc.QUIRKS_PARAM)
+                assert len(quirks) == 1, (partida, final)
+                entradas = quirks[0].split("=", 1)[1].split(",")
+                assert {"054c:0ce6:gn", "054c:0df2:gn"} <= set(entradas), (partida, final)
+                if "0bda:8153:k" in partida:
+                    assert "0bda:8153:k" in entradas, (partida, final)
 
     def test_a_cura_do_snd_usb_audio_segue_ligada_por_padrao(self) -> None:
         install = (RAIZ_DO_REPO / "install.sh").read_text(encoding="utf-8")
@@ -5722,6 +5738,7 @@ class TestOQuirkDoUsbSaiDaPartida:
         roteiro = (
             "warn() { printf 'aviso: %s\\n' \"$*\"; }\n"
             "info() { printf 'info: %s\\n' \"$*\"; }\n"
+            "pass() { printf 'ok: %s\\n' \"$*\"; }\n"
             "log() { printf 'log: %s\\n' \"$*\"; }\n"
             "_faria() { printf 'FARIA: %s\\n' \"$*\"; }\n"
             "conselho_de_instalacao() { printf 'rode o install'; }\n"
@@ -5729,55 +5746,40 @@ class TestOQuirkDoUsbSaiDaPartida:
             "sudo() { [[ \"$1\" == -n ]] && shift; \"$@\"; }\n"
             f"python3() {{ command python3 \"$@\" {extras}; }}\n" + trecho
         )
-        env = {"PATH": str(raiz / "bin"), "ROOT_DIR": str(RAIZ_DO_REPO),
+        env = {"PATH": str(raiz / "bin"), "ROOT_DIR": str(RAIZ_DO_REPO), "HOME": str(raiz),
                "DRY_RUN": "1" if ensaio else "0"}
         return subprocess.run([shutil.which("bash") or "/bin/bash", "-c", roteiro],
                               capture_output=True, text=True, timeout=60, check=True,
                               env=env).stdout
 
-    def test_o_carregador_que_nao_abre_nao_cala_e_o_sysfs_sai(
+    def test_o_carregador_que_nao_abre_nao_cala(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        from hefesto_dualsense4unix.integrations import kernel_cmdline as kc
-
-        argumentos, arquivo = _maquina_com_o_quirk(tmp_path, "kernelstub")
+        argumentos, arquivo = _maquina_do_quirk(tmp_path, "kernelstub")
         arquivo.write_text("{quebrado", encoding="utf-8")
-        grub = tmp_path / "etc/default/grub"
-        grub.parent.mkdir(parents=True)
-        grub.write_text(f'GRUB_CMDLINE_LINUX_DEFAULT="{PARTIDA_COM_O_QUIRK}"\n', encoding="utf-8")
         monkeypatch.setenv("PATH", str(tmp_path / "bin"))
         assert kc.main(["quirk-ver", *argumentos]) != 0
         visto = capsys.readouterr().out
-        assert "falhou\tkernelstub" in visto and "troca\tgrub" in visto, visto
-        assert "nenhum\t" not in visto, visto
-
-        feito = self._rodar_o_passo_do_install(tmp_path, argumentos, ensaio=False)
-        assert "NÃO saiu inteiro" in feito and "kernelstub" in feito, feito
-        assert "nada do Hefesto" not in feito, feito
-        assert "REINICIO: linha" in feito, feito
-        assert _tokens_da_partida(grub, "grub", tmp_path) == PARTIDA_SEM_O_QUIRK.split()
-        assert (tmp_path / "sysfs-quirks").read_text(encoding="ascii") == "0bda:8153:k\n"
-
-    def test_sem_carregador_conhecido_o_install_e_o_doctor_mandam_tirar_a_mao(
-        self, tmp_path: Path,
-    ) -> None:
-        argumentos, arquivo = _maquina_com_o_quirk(tmp_path, "systemd-boot")
-        arquivo.unlink()
-        (tmp_path / "sysfs-quirks").write_text("0bda:8153:k\n", encoding="ascii")
-        feito = self._rodar_o_passo_do_install(tmp_path, argumentos, ensaio=False)
-        assert "aviso: " in feito and "tire à mão" in feito, feito
-        assert "saiu:" not in feito and "nada do Hefesto" not in feito, feito
-        assert "REINICIO" not in feito, feito
+        assert "falhou\t" in visto and "nenhum\t" not in visto, visto
         dito = self._rodar_o_doctor(tmp_path)
-        assert "aviso: DEFEITO" in dito and "tire à mão" in dito, dito
-        assert self._rodar_um_trecho(tmp_path, argumentos, self._trecho_do_uninstall()) == ""
+        assert "aviso: não consegui conferir" in dito and "ok: " not in dito, dito
+
+    def test_sem_carregador_conhecido_o_doctor_manda_por_a_mao(self, tmp_path: Path) -> None:
+        _argumentos, arquivo = _maquina_do_quirk(tmp_path, "systemd-boot")
+        arquivo.unlink()
+        dito = self._rodar_o_doctor(tmp_path)
+        assert "aviso: DEFEITO: falta" in dito and "ponha à mão" in dito, dito
+        (tmp_path / "proc/cmdline").write_text(PARTIDA_COM_O_QUIRK + "\n", encoding="utf-8")
+        (tmp_path / "sys/module/usbcore/parameters/quirks").write_text(
+            SYSFS_COM_O_QUIRK, encoding="ascii")
+        assert self._rodar_o_doctor(tmp_path).startswith("ok: "), "posto à mão vale"
 
     def _rodar_o_doctor(self, raiz: Path) -> str:
         texto = (RAIZ_DO_REPO / "scripts/doctor.sh").read_text(encoding="utf-8")
-        funcao = re.search(r"^check_cmdline_quirk_velho\(\) \{\n.*?^\}\n", texto, re.S | re.M)
-        assert funcao is not None, "o doctor não confere mais o usbcore.quirks velho"
-        assert re.search(r"^    check_cmdline_quirk_velho$", texto, re.M)
+        funcao = re.search(r"^check_cmdline_quirk\(\) \{\n.*?^\}\n", texto, re.S | re.M)
+        assert funcao is not None, "o doctor não confere mais o usbcore.quirks do cabo"
+        assert re.search(r"^    check_cmdline_quirk$", texto, re.M)
         lugares = {
             "HEFESTO_DOCTOR_KERNELSTUB": raiz / "etc/kernelstub/configuration",
             "HEFESTO_DOCTOR_GRUB": raiz / "etc/default/grub",
@@ -5787,50 +5789,158 @@ class TestOQuirkDoUsbSaiDaPartida:
         }
         exportes = "".join(f"export {nome}='{valor}'\n" for nome, valor in lugares.items())
         return self._rodar_um_trecho(
-            raiz, [], exportes + funcao.group(0) + "check_cmdline_quirk_velho\n"
+            raiz, [], exportes + funcao.group(0) + "check_cmdline_quirk\n"
         ).replace("--proc-cmdline", "")
 
-    def test_o_doctor_acusa_a_entrada_e_nunca_a_ausencia(self, tmp_path: Path) -> None:
-        _args, arquivo = _maquina_com_o_quirk(tmp_path, "grub")
-        sysq = tmp_path / "sys/module/usbcore/parameters/quirks"
-        sysq.parent.mkdir(parents=True)
-        sysq.write_text("054c:0ce6:gn\n", encoding="ascii")
+    def test_o_doctor_acusa_a_ausencia_e_aceita_a_presenca(self, tmp_path: Path) -> None:
+        _args, arquivo = _maquina_do_quirk(tmp_path, "grub")
         dito = self._rodar_o_doctor(tmp_path)
-        assert "aviso: DEFEITO" in dito and "troca grub" in dito, dito
+        assert "aviso: DEFEITO: falta" in dito and " em grub " in dito, dito
+        assert "não vale neste boot" in dito, dito
 
-        arquivo.write_text(f'GRUB_CMDLINE_LINUX_DEFAULT="{PARTIDA_SEM_O_QUIRK}"\n',
+        arquivo.write_text(f'GRUB_CMDLINE_LINUX_DEFAULT="{PARTIDA_COM_O_QUIRK}"\n',
                            encoding="utf-8")
         dito = self._rodar_o_doctor(tmp_path)
-        assert "aviso: DEFEITO" in dito and "sysfs" in dito, dito
+        assert "falta" not in dito and "não vale neste boot" in dito, dito
 
-        sysq.write_text("0bda:8153:k\n", encoding="ascii")
+        (tmp_path / "sys/module/usbcore/parameters/quirks").write_text(
+            SYSFS_COM_O_QUIRK, encoding="ascii")
         dito = self._rodar_o_doctor(tmp_path)
-        assert dito.startswith("info: ") and "some ao reiniciar" in dito, dito
-
-        (tmp_path / "proc/cmdline").write_text(PARTIDA_SEM_O_QUIRK + "\n", encoding="utf-8")
-        assert self._rodar_o_doctor(tmp_path) == ""
+        assert dito.startswith("ok: ") and "aviso" not in dito, dito
 
     def _trecho_do_uninstall(self) -> str:
         texto = (RAIZ_DO_REPO / "uninstall.sh").read_text(encoding="utf-8")
         trecho = re.search(r"^_quirk_dono=.*?(?=^CMDLINE_OWNERS_FILE=)", texto, re.S | re.M)
-        assert trecho is not None, "o uninstall não tira mais o usbcore.quirks velho"
+        assert trecho is not None, "o uninstall não tira mais o usbcore.quirks do Hefesto"
         return trecho.group(0)
 
-    def test_o_uninstall_tira_sempre_e_o_ensaio_so_diz(self, tmp_path: Path) -> None:
+    def test_o_uninstall_tira_so_o_nosso_e_o_ensaio_so_diz(self, tmp_path: Path) -> None:
         trecho = self._trecho_do_uninstall()
-        argumentos, arquivo = _maquina_com_o_quirk(tmp_path, "systemd-boot")
+        argumentos, arquivo = _maquina_do_quirk(
+            tmp_path, "systemd-boot", PARTIDA_COM_O_QUIRK, SYSFS_COM_O_QUIRK)
         antes = arquivo.read_text(encoding="utf-8")
 
         ensaio = self._rodar_um_trecho(tmp_path, argumentos, trecho, ensaio=True)
         assert "FARIA: " in ensaio and "quirk-remover" in ensaio, ensaio
         assert arquivo.read_text(encoding="utf-8") == antes
+        assert _sysfs(tmp_path) == SYSFS_COM_O_QUIRK
 
         feito = self._rodar_um_trecho(tmp_path, argumentos, trecho)
-        assert "log: tirei o usbcore.quirks velho" in feito, feito
+        assert "log: tirei o usbcore.quirks do Hefesto" in feito, feito
         assert arquivo.read_text(encoding="utf-8").split() == PARTIDA_SEM_O_QUIRK.split()
-        assert (tmp_path / "sysfs-quirks").read_text(encoding="ascii") == "0bda:8153:k\n"
+        assert _sysfs(tmp_path) == "0bda:8153:k\n"
 
         assert self._rodar_um_trecho(tmp_path, argumentos, trecho) == ""
+
+    def test_o_uninstall_deixa_o_quirk_que_ja_era_de_outro_dono(self, tmp_path: Path) -> None:
+        argumentos, arquivo = _maquina_do_quirk(
+            tmp_path, "systemd-boot", PARTIDA_COM_O_QUIRK, SYSFS_COM_O_QUIRK)
+        registro = tmp_path / ".local/state/hefesto-dualsense4unix/cmdline-owners.conf"
+        registro.parent.mkdir(parents=True)
+        registro.write_text("cmdline.usbcore.quirks=terceiro\n", encoding="utf-8")
+        antes = arquivo.read_text(encoding="utf-8")
+        feito = self._rodar_um_trecho(tmp_path, argumentos, self._trecho_do_uninstall())
+        assert "fica" in feito, feito
+        assert arquivo.read_text(encoding="utf-8") == antes
+        assert _sysfs(tmp_path) == SYSFS_COM_O_QUIRK
+
+
+class _KernelDoVhci:
+    def __init__(self, raiz: Path, monkeypatch: pytest.MonkeyPatch, ignora_a_janela: bool):
+        self.plataforma = raiz / "sys/devices/platform"
+        self.quirks = raiz / "sys/module/usbcore/parameters/quirks"
+        self.quirks.parent.mkdir(parents=True)
+        self.quirks.write_text(SYSFS_COM_O_QUIRK, encoding="ascii")
+        self.vhci = self.plataforma / "vhci_hcd.0"
+        (self.vhci / "usb5").mkdir(parents=True)
+        (self.plataforma / "usbip-vudc.0").mkdir()
+        for no in (self.vhci / "attach", self.vhci / "detach",
+                   self.plataforma / "usbip-vudc.0/usbip_sockfd"):
+            no.write_text("", encoding="ascii")
+        (self.vhci / "status").write_text(
+            "hub port sta spd dev      sockfd local_busid\n"
+            "hs  0000 004 000 00000000 000000 0-0\n", encoding="ascii")
+        self.ignora_a_janela = ignora_a_janela
+        self.vistos: list[str] = []
+        original = hb._escrever_attr
+
+        def _escrever(caminho: str, valor: str | bytes) -> None:
+            original(caminho, valor)
+            if caminho == str(self.vhci / "attach"):
+                self._enumerar()
+            elif caminho == str(self.quirks):
+                self.vistos.append(self.quirks.read_text(encoding="ascii").strip())
+
+        monkeypatch.setattr(hb, "_escrever_attr", _escrever)
+
+    def _enumerar(self) -> None:
+        texto = SYSFS_COM_O_QUIRK if self.ignora_a_janela else self.quirks.read_text("ascii")
+        atrasa = any(e.startswith("054c:0ce6:") and "n" in e.split(":")[2]
+                     for e in texto.strip().split(","))
+        (self.vhci / "usb5/5-1").mkdir()
+        (self.vhci / "usb5/5-1/quirks").write_text(
+            "0x2040\n" if atrasa else "0x0\n", encoding="ascii")
+        (self.vhci / "status").write_text(
+            "hub port sta spd dev      sockfd local_busid\n"
+            "hs  0000 006 003 00000000 000007 5-1\n", encoding="ascii")
+
+    def ops(self) -> hb.PadUsbOps:
+        raizes = hb.RaizesDoPad(configfs=str(self.plataforma.parent / "config"),
+                                plataforma=str(self.plataforma),
+                                classe_udc=str(self.plataforma.parent / "udc"),
+                                dev=str(self.plataforma.parent / "dev"))
+        return hb.PadUsbOps(raizes)
+
+
+def test_o_pad_virtual_nasce_sem_o_atraso_e_o_quirk_volta(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kernel = _KernelDoVhci(tmp_path, monkeypatch, ignora_a_janela=False)
+    assert kernel.ops().ligar("usbip-vudc.0", 0, (0x054C, 0x0CE6)) == 0
+    assert (kernel.vhci / "usb5/5-1/quirks").read_text(encoding="ascii") == "0x0\n", (
+        QUIRK_DO_CABO)
+    assert kernel.vistos[0] == "0bda:8153:k,054c:0df2:gn", "só o par do pad sai na ligação"
+    entradas = kernel.quirks.read_text(encoding="ascii").strip().split(",")
+    assert sorted(entradas) == sorted(SYSFS_COM_O_QUIRK.strip().split(","))
+    assert (kernel.vhci / "detach").read_text(encoding="ascii") == ""
+
+
+def test_o_pad_que_nasce_com_o_atraso_sai_e_o_daemon_lembra(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.integrations import hidraw_broker_client as hbc
+    from hefesto_dualsense4unix.integrations import pad_usb
+    from hefesto_dualsense4unix.integrations import uhid_gamepad
+
+    kernel = _KernelDoVhci(tmp_path, monkeypatch, ignora_a_janela=True)
+    with pytest.raises(hb.PadUsbComAtrasoError):
+        kernel.ops().ligar("usbip-vudc.0", 0, (0x054C, 0x0CE6))
+    assert (kernel.vhci / "detach").read_text(encoding="ascii") == "0"
+    assert sorted(kernel.quirks.read_text(encoding="ascii").strip().split(",")) == sorted(
+        SYSFS_COM_O_QUIRK.strip().split(","))
+
+    monkeypatch.setattr(pad_usb, "_PARES_DO_GADGET_COM_ATRASO", set())
+    monkeypatch.setattr(uhid_gamepad, "fake_mode_enabled", lambda: False)
+    monkeypatch.setattr(pad_usb, "anotar_sem_porta", lambda *_a: None)
+    assert uhid_gamepad.QUIRK_DO_PAR is pad_usb.o_gadget_do_par_atrasa
+    assert not uhid_gamepad.QUIRK_DO_PAR((0x054C, 0x0CE6)), "o quirk global não cala o gadget"
+
+    class _Recusa:
+        def montar_pad_usb(self, *_a: Any) -> tuple[None, dict[str, str]]:
+            return None, {"error": "pad_usb_com_atraso"}
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(hbc, "HidrawBrokerClient", _Recusa)
+    serial = "hefesto-pad-01-aabbcc0000ff"
+    try:
+        assert uhid_gamepad._pedir_ao_broker(serial, b"", "aa:bb:cc:00:00:ff",
+                                             (0x054C, 0x0CE6)) is None
+    finally:
+        uhid_gamepad._esquecer_a_recusa_do_serial(serial)
+    assert uhid_gamepad.QUIRK_DO_PAR((0x054C, 0x0CE6))
+    assert not uhid_gamepad.QUIRK_DO_PAR((0x054C, 0x0DF2))
 
 
 CasaI14 = assinado.Casa
@@ -6367,11 +6477,11 @@ def test_o_plano_escrito_e_revertido_deixa_o_arquivo_como_estava(
     assert carregador.backend == backend, carregador
 
     tira, poe = _plano(carregador.tokens)
-    assert poe == [kc.AUTOSUSPEND_TOKEN], poe
+    assert poe == [kc.AUTOSUSPEND_TOKEN, TOKEN_DO_HEFESTO], poe
     escrita = maquina.escrever(tira, poe)
     assert escrita.falhas == () and escrita.avisos == (), escrita
     depois = maquina.ler()
-    assert kc.AUTOSUSPEND_TOKEN in depois.tokens, depois
+    assert kc.AUTOSUSPEND_TOKEN in depois.tokens and TOKEN_DO_HEFESTO in depois.tokens, depois
     assert _plano(depois.tokens) == ([], []), "a segunda volta do plano tem de ser no-op"
 
     maquina.escrever(poe, tira)
@@ -6495,7 +6605,8 @@ def test_o_passo_3e_le_cada_carregador_pelo_dono(
                        env={"PATH": str(bin_dir)})
     assert f"backend={backend}" in r.stdout.splitlines(), r.stdout
     planos = [ln.split("\t") for ln in r.stdout.splitlines() if ln.startswith("plan\t")]
-    assert {p[1]: p[3] for p in planos} == {kc.AUTOSUSPEND_PARAM: kc.AUTOSUSPEND_TOKEN}, planos
+    assert {p[1]: p[3] for p in planos} == {kc.AUTOSUSPEND_PARAM: kc.AUTOSUSPEND_TOKEN,
+                                            kc.QUIRKS_PARAM: TOKEN_DO_HEFESTO}, planos
 
 
 def test_o_kernelstub_quebrado_nao_cai_no_grub(tmp_path: Path) -> None:

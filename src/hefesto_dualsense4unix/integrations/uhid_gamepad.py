@@ -2213,6 +2213,8 @@ def _pedir_ao_broker(
         if contrato:
             pad_usb.anotar_contrato_que_faltou(str(contrato))
         motivo = str((resposta or {}).get("error", "broker_fora_do_ar"))
+        if motivo == "pad_usb_com_atraso":
+            pad_usb.anotar_o_atraso_do_gadget(par)
         pad_usb.anotar_sem_porta(identidade, motivo)
         with _TRAVA_DAS_RECUSAS:
             antes = _RECUSAS_DO_BROKER.get(serial)
@@ -2366,7 +2368,7 @@ CONSULTAR_O_LEITOR: Callable[[UhidDualSense], tuple[bool | None, str]] = (
 JOGO_ABERTO: Callable[[], bool] = _ha_jogo_aberto
 APARELHO_PRESENTE: Callable[[str], bool] = pad_usb.aparelho_presente
 CONTRATO_QUE_FALTA: Callable[[], list[str]] = system_check.contrato_do_pad_em_usb
-QUIRK_DO_PAR: Callable[[tuple[int, int]], bool] = pad_usb.o_par_tem_a_quirk_que_atrasa
+QUIRK_DO_PAR: Callable[[tuple[int, int]], bool] = pad_usb.o_gadget_do_par_atrasa
 
 
 @dataclass

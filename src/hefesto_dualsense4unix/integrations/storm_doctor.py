@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from hefesto_dualsense4unix.core.numeros_da_sony import PAR_DUALSENSE_TEXTO
-from hefesto_dualsense4unix.integrations.kernel_cmdline import sysfs_sem_o_hefesto
+from hefesto_dualsense4unix.integrations.kernel_cmdline import sysfs_com_o_hefesto
 from hefesto_dualsense4unix.utils.repo_files import (
     FRASE_DE_ATUALIZAR,
     esta_instalacao_e_um_checkout,
@@ -307,14 +307,13 @@ def check_quirk(quirks_text: str | None = None) -> tuple[str, str]:
             ).read_text(encoding="utf-8", errors="ignore")
         except Exception:
             quirks_text = ""
-    if sysfs_sem_o_hefesto(quirks_text or "") is not None:
+    if sysfs_com_o_hefesto(quirks_text or "") is not None:
         return WARN, (
-            "defeito: o ajuste velho do USB do controle espera 200 ms por pedido: o "
-            "controle pelo cabo leva uns 10 s para aparecer e, com 4 controles, o jogo "
-            f"perde os controles. {PREFIXO_DA_CURA}{gesto_de_atualizar()} e reinicie o "
-            "computador (a linha do kernel troca no próximo boot)."
+            "defeito: falta o ajuste do USB do controle; sem ele, o controle pelo cabo "
+            f"começa a ligar e corta. {PREFIXO_DA_CURA}{gesto_de_atualizar()} (vale no "
+            "próximo plugue do cabo, sem reiniciar)."
         )
-    return OK, "o USB do controle sem atraso por pedido"
+    return OK, "o ajuste do USB do controle segura o cabo"
 
 
 def find_localconfig_vdfs(home: Path) -> list[Path]:

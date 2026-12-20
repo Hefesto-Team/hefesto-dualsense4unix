@@ -49,7 +49,8 @@ DKMS, drop-ins). Por padrão PRESERVA sua configuração e seus perfis.
 Opções:
   --keep-udev           preserva as regras udev + modules-load (a do nó do
                         DualSense fica aberta, porque o broker sai)
-  --remove-usb-quirk    sem efeito desde 14/12/2026: o usbcore.quirks velho sai sempre
+  --remove-usb-quirk    sem efeito: o usbcore.quirks do Hefesto sai sempre (o de
+                        outro dono, registrado pelo install, fica)
   --purge-config        APAGA config, perfis e as cópias de pareamento do
                         Bluetooth (destrutivo; o padrão é preservar)
   --so-o-applet         remove SÓ o applet COSMIC aposentado (binário, .desktop
@@ -1545,14 +1546,17 @@ for _bz_sobra in "${HOME}/.cache/hefesto-dualsense4unix/bluez-obra" \
 done
 
 _quirk_dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py"
-if command -v python3 >/dev/null 2>&1 && [[ -f "${_quirk_dono}" ]] \
-        && [[ -n "$(python3 -I "${_quirk_dono}" quirk-ver 2>/dev/null | grep -vE '^(neste-boot|nenhum)')" ]]; then
+_quirk_de="$(sed -n 's/^cmdline\.usbcore\.quirks=//p' "${HOME}/.local/state/hefesto-dualsense4unix/cmdline-owners.conf" 2>/dev/null | head -1)"
+if [[ "${_quirk_de}" == "terceiro" ]]; then
+    log "o usbcore.quirks já estava na linha de partida antes do Hefesto — fica"
+elif command -v python3 >/dev/null 2>&1 && [[ -f "${_quirk_dono}" ]] \
+        && [[ -n "$(python3 -I "${_quirk_dono}" quirk-remover --ensaio 2>/dev/null | grep -vE '^(neste-boot|nenhum)')" ]]; then
     if [[ "${DRY_RUN}" -eq 1 ]]; then
-        _ENS_ROOT="(root) " _faria "python3 -I ${_quirk_dono} quirk-remover (tira o usbcore.quirks velho do Hefesto)"
+        _ENS_ROOT="(root) " _faria "python3 -I ${_quirk_dono} quirk-remover (tira o usbcore.quirks do Hefesto)"
     elif sudo -n python3 -I "${_quirk_dono}" quirk-remover >/dev/null 2>&1; then
-        log "tirei o usbcore.quirks velho do Hefesto da linha de partida e do sysfs (vale no próximo boot)"
+        log "tirei o usbcore.quirks do Hefesto da linha de partida e do sysfs (vale no próximo boot)"
     else
-        log "  ERRO: o usbcore.quirks velho não saiu — rode: sudo python3 -I ${_quirk_dono} quirk-remover"
+        log "  ERRO: o usbcore.quirks do Hefesto não saiu — rode: sudo python3 -I ${_quirk_dono} quirk-remover"
     fi
 fi
 

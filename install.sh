@@ -33,10 +33,9 @@ Flags:
                         POR DEFAULT, as regras canônicas + modules-load (uinput, uhid)
                         são aplicadas automaticamente (re-cópia é idempotente).
                         Se Flatpak Hefesto está instalado, também propaga.
-  --with-usb-quirk      saiu em 14/12/2026: o usbcore.quirks que o Hefesto
-                        punha atrasava o cabo uns 10 s, e o -71 tem a cura do
-                        snd_usb_audio (passo 3c). Aceita e só avisa; o passo
-                        3e-quirk tira a entrada velha da linha de partida e do sysfs.
+  --with-usb-quirk      sem efeito: o usbcore.quirks=054c:0ce6:gn,054c:0df2:gn
+                        (o -71 do cabo) entra por padrão no passo 3e, na linha
+                        de partida, e no 3e-quirk, no sysfs deste boot.
   --no-snd-quirk        OPT-OUT do quirk do snd_usb_audio (DEFAULT ON, passo
                         3c): grava /etc/modprobe.d/hefesto-dualsense-storm.conf
                         com quirk_flags do DualSense (ignore_ctl_error e
@@ -88,8 +87,8 @@ Flags:
                         sem economia de energia), modprobe.d do btusb
                         (enable_autosuspend=0), FastConnectable do BlueZ
                         (SEM restart do bluetoothd) e cmdline gerenciado
-                        (usbcore.autosuspend com MERGE e registro de dono; o
-                        usbcore.quirks velho do Hefesto sai). --no-udev pula os que tocam /etc.
+                        (usbcore.autosuspend/usbcore.quirks com MERGE e
+                        registro de dono). --no-udev pula os que tocam /etc.
   (DEFAULT) broker root hide-hidraw (fd-injection): passo
                         3h — esconde o hidraw FÍSICO do DualSense do JOGO
                         (cura de raiz do controle duplicado) via broker de
@@ -331,7 +330,7 @@ for arg in "$@"; do
         --keep-dualsense-mic) WITH_WIREPLUMBER_FIX=0 ;;
         --no-doctor) RUN_DOCTOR=0 ;;
         --with-wireplumber-disable-mic) WITH_WIREPLUMBER_DISABLE_MIC=1 ;;
-        --with-usb-quirk)     printf '      aviso: --with-usb-quirk saiu (atrasava o cabo); o -71 tem a cura do snd_usb_audio\n' ;;
+        --with-usb-quirk)     ;;
         --no-dkms)            NO_DKMS=1 ;;
         --uhid-contrapressao) COM_UHID_CONTRAPRESSAO=1 ;;
         --com-tela)           COM_TELA=1 ;;
@@ -2191,39 +2190,31 @@ aplicar_wifi_powersave_off() {
 step "3d-bis" "economia de energia do Wi-Fi USB Realtek (rtw88) OFF (conf.d do NetworkManager + na hora; com bateria, fica)"
 aplicar_wifi_powersave_off
 
-tirar_o_quirk_velho_do_usb() {
-    local dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py" visto feito a_mao resumo
-    visto="$(python3 -I "${dono}" quirk-ver 2>&1)" || true
-    a_mao="$(sed -n 's/^nenhum\t//p' <<<"${visto}")"
-    if [[ -n "${a_mao}" ]]; then
-        warn "o usbcore.quirks velho do Hefesto segue na linha de partida, e o carregador de boot daqui não é kernelstub, grub nem /etc/kernel/cmdline: ${a_mao}"
-    fi
-    visto="$(grep -vE '^(neste-boot|nenhum)' <<<"${visto}")" || true
+por_o_quirk_do_usb_neste_boot() {
+    local dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py" visto feito resumo
+    visto="$(python3 -I "${dono}" quirk-ver 2>&1 | grep '^sysfs')" || true
     if [[ -z "${visto}" ]]; then
-        [[ -n "${a_mao}" ]] || printf '      nada do Hefesto no usbcore.quirks\n'
+        printf '      o usbcore.quirks do Hefesto já vale neste boot\n'
         return 0
     fi
-    resumo="$(cut -f1,2,3 <<<"${visto}" | tr '\t\n' ' ;')"
+    resumo="$(cut -f2,4 <<<"${visto}" | tr '\t' ' ')"
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-        _faria_root "tirar o usbcore.quirks velho do Hefesto: ${resumo}"
+        _faria_root "pôr o usbcore.quirks do Hefesto neste boot, sem reiniciar (vale no próximo plugue do cabo): ${resumo}"
         return 0
     fi
     if ! sudo -n true 2>/dev/null; then
-        warn "o usbcore.quirks velho NÃO saiu (sudo indisponível) — rode: sudo python3 -I ${dono} quirk-remover"
+        warn "o usbcore.quirks do Hefesto NÃO entrou neste boot (sudo indisponível) — rode: sudo python3 -I ${dono} quirk-sysfs"
         return 0
     fi
-    if feito="$(sudo python3 -I "${dono}" quirk-remover 2>&1)"; then
-        printf '      saiu: %s\n' "${resumo}"
+    if feito="$(sudo python3 -I "${dono}" quirk-sysfs 2>&1)"; then
+        printf '      neste boot: %s (vale no próximo plugue do cabo)\n' "${resumo}"
     else
-        warn "o usbcore.quirks velho NÃO saiu inteiro ($(sed -n 's/^falhou\t//p' <<<"${feito}" | tr '\n' ';')) — rode: sudo python3 -I ${dono} quirk-remover"
-    fi
-    if grep -q '^escreveu' <<<"${feito}"; then
-        anotar_reinicio_pendente "${_PENDENTE_DO_CMDLINE}"
+        warn "o usbcore.quirks do Hefesto NÃO entrou neste boot ($(sed -n 's/^falhou\t//p' <<<"${feito}" | tr '\n' ';')) — rode: sudo python3 -I ${dono} quirk-sysfs"
     fi
 }
 
 if [[ "${SKIP_UDEV}" -eq 0 ]] && command -v python3 >/dev/null 2>&1; then
-    step "3e" "cmdline do kernel (usbcore.autosuspend com merge)"
+    step "3e" "cmdline do kernel (usbcore.autosuspend + usbcore.quirks com merge)"
     _cmdline_bateria=0
     if _desempenho_tem_bateria; then _cmdline_bateria=1; fi
     _cmdline_log=/dev/null
@@ -2287,7 +2278,7 @@ PYEOF
             [[ "${_tagp}" == "plan" ]] || continue
             case "${_op}" in
                 skip)
-                    printf '      %s: pulado — este computador tem bateria (USB sem economia custaria a carga de quem joga fora da tomada)\n' \
+                    printf '      %s: pulado — este computador tem bateria (USB sem economia custaria a carga de quem joga fora da tomada); o usbcore.quirks do DualSense segue\n' \
                         "${_param}"
                     ;;
                 none)
@@ -2350,8 +2341,8 @@ PYEOF
             anotar_reinicio_pendente "${_PENDENTE_DO_CMDLINE}"
         fi
     fi
-    step "3e-quirk" "o usbcore.quirks que o Hefesto punha sai (linha de partida e sysfs)"
-    tirar_o_quirk_velho_do_usb
+    step "3e-quirk" "o usbcore.quirks do Hefesto vale já neste boot (sysfs, sem reiniciar)"
+    por_o_quirk_do_usb_neste_boot
 fi
 
 step "3e-trava" "a trava comum do rádio (o watchdog root e o daemon no mesmo arquivo)"
