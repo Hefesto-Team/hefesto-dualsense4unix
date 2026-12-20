@@ -4081,7 +4081,7 @@ def test_a_allowlist_arma_sem_tocar_arquivo_e_sem_a_mascara(
     assert _medir(mesa, casa, rota, monkeypatch) == []
 
     assert mesa.d._launch_armed_for == marca
-    assert set(mesa.roupas().values()) == {EDGE}
+    assert mesa.d.roupa_do_pad == EDGE
 
 
 @pytest.mark.usefixtures("_hermetico")
@@ -4475,17 +4475,17 @@ def test_o_arme_do_jogo_que_o_tique_ja_viu_mantem_a_autoridade(
 def test_o_arme_do_proprio_jogo_veste_a_roupa_com_a_autoridade_dele(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transporte: Transport,
 ) -> None:
-    _roupa_do_jogo_novo(monkeypatch, COMUM)
+    _roupa_do_jogo_novo(monkeypatch, EDGE)
     mesa = _MesaE13(monkeypatch, transporte, 0)
-    assert mesa.roupas() == {"p1": EDGE}, "premissa: o pad de antes é o Edge"
+    assert mesa.roupas() == {"p1": COMUM}, "premissa: o pad de antes veste a roupa de fora do jogo"
     _o_tique_ve_o_jogo(mesa, tmp_path, JOGO_A, por="o_marcador")
     mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
 
     with structlog.testing.capture_logs() as diario:
         _arme(mesa, tmp_path)
 
-    assert mesa.roupas() == {"p1": COMUM}, mesa.roupas()
-    assert mesa.d.roupa_do_pad == COMUM
+    assert mesa.roupas() == {"p1": EDGE}, mesa.roupas()
+    assert mesa.d.roupa_do_pad == EDGE
     assert _linhas(diario, "vpad_recriacao_bloqueada_por_jogo") == []
     passagem = _linhas(diario, "pad_recriado_com_o_jogo_aberto")
     assert passagem and passagem[0]["decisao"] == DECISAO, passagem
@@ -4522,7 +4522,7 @@ def test_o_caminho_do_perfil_do_proprio_jogo_nao_e_adiado(
 def test_o_arme_do_proprio_jogo_veste_a_roupa_nos_quatro_controles(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transporte: Transport, secundarios: int,
 ) -> None:
-    _roupa_do_jogo_novo(monkeypatch, COMUM)
+    _roupa_do_jogo_novo(monkeypatch, EDGE)
     mesa = _MesaE13(monkeypatch, transporte, secundarios)
     _o_tique_ve_o_jogo(mesa, tmp_path, JOGO_A, por="o_marcador")
     mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
@@ -4530,7 +4530,7 @@ def test_o_arme_do_proprio_jogo_veste_a_roupa_nos_quatro_controles(
     _arme(mesa, tmp_path)
 
     assert len(mesa.roupas()) == 1 + secundarios
-    assert set(mesa.roupas().values()) == {COMUM}, mesa.roupas()
+    assert set(mesa.roupas().values()) == {EDGE}, mesa.roupas()
 
 
 @pytest.mark.usefixtures("_hermetico")
@@ -4603,16 +4603,17 @@ def test_a_passagem_vale_so_para_o_appid_da_autoridade(
 def test_a_soltura_do_pad_nao_ganha_a_passagem(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _roupa_do_jogo_novo(monkeypatch, COMUM)
+    _roupa_do_jogo_novo(monkeypatch, EDGE)
     mesa = _MesaE13(monkeypatch, "usb", 0)
     _o_tique_ve_o_jogo(mesa, tmp_path, JOGO_A, por="o_marcador")
     mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
     _arme(mesa, tmp_path)
-    assert mesa.roupas() == {"p1": COMUM}
+    assert mesa.roupas() == {"p1": EDGE}
 
     lc._soltar_o_pad_do_lancamento(mesa.d, "regua")
 
-    assert mesa.roupas() == {"p1": COMUM}, "o Edge só volta quando a autoridade sai de game"
+    assert mesa.roupas() == {"p1": EDGE}, (
+        "a roupa de fora do jogo só volta quando a autoridade sai de game")
 
 
 @pytest.mark.usefixtures("_hermetico")
@@ -4675,7 +4676,7 @@ def test_a_tarefa_nascida_no_arme_nao_herda_a_passagem(
 ) -> None:
     import contextvars
 
-    _roupa_do_jogo_novo(monkeypatch, COMUM)
+    _roupa_do_jogo_novo(monkeypatch, EDGE)
     mesa = _MesaE13(monkeypatch, "usb", 0)
     _o_tique_ve_o_jogo(mesa, tmp_path, JOGO_A, por="o_marcador")
     mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
@@ -4689,7 +4690,7 @@ def test_a_tarefa_nascida_no_arme_nao_herda_a_passagem(
 
     monkeypatch.setattr(gp, "vestir_a_roupa", _vestir)
     _arme(mesa, tmp_path)
-    assert contextos and mesa.roupas() == {"p1": COMUM}, "premissa: o arme vestiu a roupa"
+    assert contextos and mesa.roupas() == {"p1": EDGE}, "premissa: o arme vestiu a roupa"
 
     bloqueada = contextos[0].run(
         gp._recriacao_bloqueada_por_jogo, mesa.d, origin="profile", motivo="regua"

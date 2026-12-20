@@ -11,7 +11,7 @@ import pytest
 
 from hefesto_dualsense4unix.core import physical_report_reader as prr
 from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
-from hefesto_dualsense4unix.core.numeros_da_sony import ROUPA_PADRAO
+from hefesto_dualsense4unix.core.numeros_da_sony import roupa_normalizada
 from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 from hefesto_dualsense4unix.daemon.subsystems import coop as coop_mod
@@ -41,7 +41,7 @@ class _Pad:
         self.flavor = flavor
         self.backend = "uhid"
         self.caminho = caminho
-        self.product = ROUPA_PADRAO if roupa is None else roupa
+        self.product = roupa_normalizada(roupa)
         self.entradas: list[float] = []
         self.parado = False
 

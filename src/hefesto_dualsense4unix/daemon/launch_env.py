@@ -19,7 +19,8 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
     PAR_NINTENDO_PRO,
     PAR_XBOX360,
     ROUPA_COMUM,
-    ROUPA_PADRAO,
+    ROUPA_EDGE,
+    ROUPA_FORA_DO_JOGO,
     VENDOR_SONY,
     roupa_normalizada,
 )
@@ -82,6 +83,8 @@ def valor_ignore_devices(pares: Iterable[tuple[int, int]]) -> str:
 def valor_disable_hidraw(pares: Iterable[tuple[int, int]]) -> str:
     return compor_lista_vidpid(pares, maiusculas=True)
 
+
+ROUPA_PADRAO = ROUPA_FORA_DO_JOGO
 
 _IGNORE_VALUE = valor_ignore_devices(
     (PAR_DUALSENSE_FISICO, PAR_STEAM_INPUT_VIRTUAL)
@@ -710,9 +713,7 @@ def _travar_o_pad_que_o_jogo_vai_abrir(daemon: DaemonProtocol, appid: int, epoch
 
 
 def _vestir_para_o_jogo(daemon: Any, appid: int, roupa: int) -> None:
-    if roupa == ROUPA_PADRAO and (
-        roupa_normalizada(getattr(daemon, "roupa_do_pad", None)) == ROUPA_PADRAO
-    ):
+    if roupa == ROUPA_FORA_DO_JOGO == getattr(daemon, "roupa_do_pad", None):
         return
     from hefesto_dualsense4unix.daemon.subsystems.gamepad import vestir_a_roupa
 
@@ -972,8 +973,8 @@ def _armar_o_jogo(
     _guardar_o_modo_do_arme(daemon, appid, None)
     if o_freestyle_manda(getattr(daemon, "store", None)):
         logger.info("launch_arm_pulado_freestyle_ligado", appid=appid)
-        _guardar_a_roupa_do_arme(daemon, appid, ROUPA_PADRAO)
-        _vestir_para_o_jogo(daemon, appid, ROUPA_PADRAO)
+        _guardar_a_roupa_do_arme(daemon, appid, ROUPA_EDGE)
+        _vestir_para_o_jogo(daemon, appid, ROUPA_EDGE)
         return {"appid": appid, "armado": False, "motivo": "freestyle_ligado"}
 
     na_allowlist = leitura.na_allowlist
@@ -1183,7 +1184,7 @@ def compose_env(
     flavor: str,
     backends: Sequence[str],
     fisicos: int = 0,
-    roupa: int = ROUPA_PADRAO,
+    roupa: int = ROUPA_EDGE,
 ) -> dict[str, str]:
     env: dict[str, str] = {}
     tem_cobertura = cobertura_total(backends=backends, fisicos=fisicos)
@@ -1579,11 +1580,11 @@ class ModoAntecipado:
     motivo: str
     fisicos: int = 0
     pronto_para_troca: bool = False
-    roupa: int = ROUPA_PADRAO
+    roupa: int = ROUPA_EDGE
 
     def como_estado(self) -> str:
         pronto = " pronto_para_troca=True" if self.pronto_para_troca else ""
-        roupa = f" roupa={self.roupa:04x}" if self.roupa != ROUPA_PADRAO else ""
+        roupa = f" roupa={self.roupa:04x}" if self.roupa != ROUPA_EDGE else ""
         return (
             f"native={self.native} emulacao={self.emulacao} "
             f"mascara={self.mascara} backends={list(self.backends) or '[]'}{pronto}{roupa}"
@@ -1833,20 +1834,20 @@ def roupa_gravada(
     try:
         if lido_ate is not None and caminho.stat().st_mtime > lido_ate:
             logger.info("launch_arm_roupa_regravada_depois", appid=appid)
-            return ROUPA_PADRAO
+            return ROUPA_EDGE
         texto = caminho.read_text(encoding="utf-8")
     except (OSError, ValueError):
-        return ROUPA_PADRAO
+        return ROUPA_EDGE
     for linha in texto.splitlines():
         if linha.startswith(_LINHA_DA_ROUPA):
             valor = linha[len(_LINHA_DA_ROUPA):].split(" ", 1)[0]
             try:
                 return roupa_normalizada(int(valor, 16))
             except ValueError:
-                return ROUPA_PADRAO
+                return ROUPA_EDGE
         if not linha.startswith("#"):
             break
-    return ROUPA_PADRAO
+    return ROUPA_EDGE
 
 
 def _jogos_do_comum(foto: _FotoDoLancamento) -> dict[str, str]:
@@ -2702,7 +2703,7 @@ def _ler_o_arme(
 ) -> LeituraDoArme:
     appid = marker[0]
     na_allowlist = appid in allowlist
-    roupa = ROUPA_PADRAO if na_allowlist else _a_roupa_da_largada(marker, base_dir)
+    roupa = ROUPA_EDGE if na_allowlist else _a_roupa_da_largada(marker, base_dir)
     fonte = daemon if leitor is None else leitor
     perfil = next((p for a, p in _steam_profiles(fonte) if a == appid), None)
     if leitor is None:
@@ -2790,10 +2791,10 @@ def _rearmar_a_roupa_do_jogo_vivo(
     if viva is None or viva[0] != marker:
         if getattr(daemon, "_roupa_da_largada_no_boot", None) == marker:
             _soltar_a_trava_do_lancamento(daemon)
-            _vestir_para_o_jogo(daemon, marker[0], ROUPA_PADRAO)
+            _vestir_para_o_jogo(daemon, marker[0], ROUPA_FORA_DO_JOGO)
         return
     roupa = viva[1]
-    if roupa == ROUPA_PADRAO:
+    if roupa == ROUPA_FORA_DO_JOGO:
         return
     daemon._launch_armed_for = marker
     logger.info("launch_arm_roupa_do_jogo_vivo", appid=marker[0], roupa=f"{roupa:04x}")

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from hefesto_dualsense4unix.core.evdev_reader import BOTOES_DO_EDGE
-from hefesto_dualsense4unix.core.numeros_da_sony import ROUPA_PADRAO, roupa_normalizada
+from hefesto_dualsense4unix.core.numeros_da_sony import ROUPA_EDGE, roupa_normalizada
 from hefesto_dualsense4unix.daemon.passos_do_laco import LACO_DO_POLL, passos_do_daemon
 from hefesto_dualsense4unix.daemon.protocolo_do_ipc import PRAZO_DO_P1_QUE_NASCE_S
 from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import (
@@ -60,6 +60,8 @@ OrigemEmulacao = Literal["manual", "profile", "gesto_de_perfil"]
 
 
 def _materialize_launch_env(daemon: DaemonProtocol) -> None:
+    if getattr(getattr(daemon, "_coop_manager", None), "a_foto_espera_os_pads", False):
+        return
     with contextlib.suppress(Exception):
         from hefesto_dualsense4unix.daemon.launch_env import (
             armar_rematerializacao,
@@ -694,7 +696,7 @@ def dedup_status(daemon: DaemonProtocol) -> tuple[bool, list[str]]:
     efetiva: list[int] = []
 
     def _sem_o_dono(vpad: Any) -> bool:
-        if not a_roupa_mudou(vpad, ROUPA_PADRAO):
+        if not a_roupa_mudou(vpad, ROUPA_EDGE):
             return False
         if not efetiva:
             efetiva.append(a_roupa_que_o_pad_veste(daemon))
@@ -786,27 +788,18 @@ def _o_fisico_esta_exposto(daemon: Any) -> bool:
         return True
 
 
-def _a_roupa_pedida(daemon: Any) -> object:
-    pedida = getattr(daemon, "roupa_do_pad", None)
-    if pedida is not None or getattr(daemon, "_roupa_da_largada_lida", False) is True:
-        return pedida
-    from hefesto_dualsense4unix.utils import sd_notify
-
-    if not sd_notify.herdados_com_prefixo("hefesto-uhid-"):
-        return pedida
-    try:
-        daemon._roupa_da_largada_lida = True
-    except AttributeError:
-        return pedida
+def ler_a_roupa_da_largada_no_boot(daemon: Any) -> int | None:
+    if getattr(daemon, "roupa_do_pad", None) is not None:
+        return None
     from hefesto_dualsense4unix.daemon.launch_env import a_roupa_da_largada_viva
 
     try:
         viva = a_roupa_da_largada_viva()
     except Exception as exc:
         logger.debug("roupa_da_largada_nao_lida", err=str(exc))
-        return pedida
+        return None
     if viva is None:
-        return pedida
+        return None
     marker, roupa = viva
     daemon.roupa_do_pad = roupa
     daemon._roupa_da_largada_no_boot = marker
@@ -815,11 +808,11 @@ def _a_roupa_pedida(daemon: Any) -> object:
 
 
 def a_roupa_que_o_pad_veste(daemon: Any) -> int:
-    pedida = roupa_normalizada(_a_roupa_pedida(daemon))
-    if pedida == ROUPA_PADRAO:
+    pedida = roupa_normalizada(getattr(daemon, "roupa_do_pad", None))
+    if pedida == ROUPA_EDGE:
         return pedida
     if _o_fisico_esta_exposto(daemon) or not _o_broker_atende(daemon):
-        return ROUPA_PADRAO
+        return ROUPA_EDGE
     return pedida
 
 
@@ -835,12 +828,27 @@ def vestir_a_roupa(daemon: Any, roupa: object) -> list[str]:
     efetiva = a_roupa_que_o_pad_veste(daemon)
     if anterior != pedida:
         logger.info("roupa_do_pad", pedida=f"{pedida:04x}", veste=f"{efetiva:04x}")
-    convergiram: list[str] = []
     cfg = getattr(daemon, "config", None)
     vpad = getattr(daemon, "_gamepad_device", None)
     nascendo = o_p1_que_nasce(daemon) if vpad is None else None
     if not getattr(cfg, "gamepad_emulation_enabled", False) and nascendo is None:
-        return convergiram
+        return []
+    coop = getattr(daemon, "_coop_manager", None)
+    atrasados_do_coop = getattr(coop, "os_atrasados_na_roupa", None)
+    secundarios = list(atrasados_do_coop()) if callable(atrasados_do_coop) else []
+    p1_vivo_atrasado = vpad is not None and vpad_vivo(vpad) and a_roupa_mudou(vpad, efetiva)
+    motivo = f"troca_de_roupa:{efetiva:04x}"
+    if (p1_vivo_atrasado or secundarios) and _recriacao_bloqueada_por_jogo(
+        daemon, origin="profile", motivo=motivo
+    ):
+        return _os_que_vestem(daemon, efetiva)
+    recriar_todos = getattr(coop, "recriar_os_pads_na_ordem", None)
+    if (p1_vivo_atrasado or secundarios) and _autoridade_do_jogo(daemon) and callable(
+        recriar_todos
+    ):
+        with getattr(daemon, "_emu_lock", contextlib.nullcontext()):
+            recriar_todos(motivo=motivo)
+        return _os_que_vestem(daemon, efetiva)
     if (vpad is not None and a_roupa_mudou(vpad, efetiva)) or (
         nascendo is not None and nascendo.kwargs.get("roupa") != efetiva
     ):
@@ -852,17 +860,27 @@ def vestir_a_roupa(daemon: Any, roupa: object) -> list[str]:
                 caminho=caminho_da_sessao(daemon),
                 caminho_e_escolha=False,
             )
-        vpad = getattr(daemon, "_gamepad_device", None)
+    vestir_os_secundarios = getattr(coop, "vestir_a_roupa", None)
+    if secundarios and callable(vestir_os_secundarios):
+        vestir_os_secundarios()
+    return _os_que_vestem(daemon, efetiva)
+
+
+def _os_que_vestem(daemon: Any, efetiva: int) -> list[str]:
+    from hefesto_dualsense4unix.integrations.virtual_pad import a_roupa_mudou
+
+    vestem: list[str] = []
+    vpad = getattr(daemon, "_gamepad_device", None)
     nascendo = o_p1_que_nasce(daemon) if vpad is None else None
     if (vpad is not None and not a_roupa_mudou(vpad, efetiva)) or (
         nascendo is not None and nascendo.kwargs.get("roupa") == efetiva
     ):
-        convergiram.append("p1")
+        vestem.append("p1")
     coop = getattr(daemon, "_coop_manager", None)
-    vestir_os_secundarios = getattr(coop, "vestir_a_roupa", None)
-    if callable(vestir_os_secundarios):
-        convergiram.extend(vestir_os_secundarios())
-    return convergiram
+    os_do_coop = getattr(coop, "os_que_vestem", None)
+    if callable(os_do_coop):
+        vestem.extend(os_do_coop(efetiva))
+    return vestem
 
 
 def _autoridade_do_jogo(daemon: Any) -> bool:
@@ -1499,7 +1517,7 @@ def start_gamepad_emulation_desfecho(
             ),
         ):
             return EMU_BLOQUEADO_POR_JOGO
-        stop_gamepad_emulation(daemon, persist=False, release_grab=False)
+        stop_gamepad_emulation(daemon, persist=False, release_grab=False, materializar=False)
 
     if getattr(daemon, "_mouse_device", None) is not None:
         from hefesto_dualsense4unix.daemon.subsystems.mouse import stop_mouse_emulation
@@ -1665,7 +1683,8 @@ def reconciliar_as_mascaras(daemon: Any) -> str | None:
 
 
 def stop_gamepad_emulation(
-    daemon: DaemonProtocol, *, persist: bool = True, release_grab: bool = True
+    daemon: DaemonProtocol, *, persist: bool = True, release_grab: bool = True,
+    materializar: bool = True,
 ) -> None:
     _largar_o_p1_que_nasce(daemon)
     stop_motion_reader(daemon)
@@ -1688,7 +1707,8 @@ def stop_gamepad_emulation(
     from hefesto_dualsense4unix.daemon.subsystems.rumble import zero_motors_on_mode_exit
 
     zero_motors_on_mode_exit(daemon)
-    _materialize_launch_env(daemon)
+    if materializar:
+        _materialize_launch_env(daemon)
     if tinha_device:
         logger.info("gamepad_emulation_stopped")
     if release_grab and not _daemon_parando(daemon):

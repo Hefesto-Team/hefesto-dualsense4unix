@@ -15,7 +15,7 @@ ROUPA_COMUM = PID_DUALSENSE
 
 ROUPAS_DO_PAD = frozenset({ROUPA_EDGE, ROUPA_COMUM})
 
-ROUPA_PADRAO = ROUPA_EDGE
+ROUPA_FORA_DO_JOGO = ROUPA_COMUM
 
 BOTOES2_DA_ROUPA = {ROUPA_EDGE: 0xFF, ROUPA_COMUM: 0x0F}
 
@@ -72,7 +72,7 @@ PAR_NINTENDO_PRO_TEXTO = f"{VID_NINTENDO_TEXTO}:{hex4(PID_NINTENDO_PRO)}"
 def roupa_normalizada(roupa: object) -> int:
     if isinstance(roupa, int) and not isinstance(roupa, bool) and roupa in ROUPAS_DO_PAD:
         return roupa
-    return ROUPA_PADRAO
+    return ROUPA_FORA_DO_JOGO
 
 
 ESTADO_DE_CARGA: dict[int, str] = {
@@ -110,7 +110,7 @@ __all__ = [
     "ROUPAS_DO_PAD",
     "ROUPA_COMUM",
     "ROUPA_EDGE",
-    "ROUPA_PADRAO",
+    "ROUPA_FORA_DO_JOGO",
     "VENDOR_MICROSOFT",
     "VENDOR_NINTENDO",
     "VENDOR_SONY",

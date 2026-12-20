@@ -8,7 +8,7 @@ import pytest
 from hefesto_dualsense4unix.core.controller import Transport
 from hefesto_dualsense4unix.core.numeros_da_sony import (
     ROUPA_COMUM,
-    ROUPA_PADRAO,
+    ROUPA_EDGE,
     roupa_normalizada,
 )
 from hefesto_dualsense4unix.daemon import launch_env as le
@@ -38,7 +38,7 @@ NOS = {
     SECUNDARIOS[1]: "/dev/input/event9",
     SECUNDARIOS[2]: "/dev/input/event11",
 }
-EDGE = ROUPA_PADRAO
+EDGE = ROUPA_EDGE
 COMUM = ROUPA_COMUM
 
 JOGO_A = 9922360
