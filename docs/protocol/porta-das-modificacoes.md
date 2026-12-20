@@ -14,6 +14,7 @@ Hefesto que não a conhece recusa o manifesto com a frase.
 | o `acessivel.ligar` | 03/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `luz_do_mic.set` e o campo `perfil_de_antes` do `perfil.trocou` (um campo a mais: quem não o lê segue igual) | 14/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `jogo` do `perfil.trocou` e a `chave` do `jogo.identidade` nomeiam o jogo sem appid pela `janela` que a extensão declarou, numa fonte só, e essa janela põe o jogo em cena com a extensão viva (o mesmo campo, com valor onde antes vinha `null`) | 15/12/2026 |
+| a linha de ponte do `jogo.memoria` (`{nome, ponte, hz}`, lida da caixa postal HP1 do prefixo) e o `modulo` do `memoria.varrer` | 20/12/2026 |
 
 ## Os campos do manifesto
 
@@ -414,19 +415,26 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
 - `jogo.memoria` (`ler:jogo.memoria`, ensaio) é o nome dos valores que a receita declara, lidos da memória do jogo:
   `{<nome>: valor, t}`. Quem lê é o leitor (`integrations/leitor_do_estado.py`), pai do jogo, por
   `process_vm_readv`; a extensão nunca recebe acesso ao processo. A receita declara de 1 a 64 linhas
-  `{nome, modulo, cadeia_de_ponteiros (1 a 8), tipo (i8 a u64, f32, f64), hz (até 30)}`. Nada se lê sem a chave
-  «Memória» daquele jogo ligada, que nasce desligada e só a janela grava; num jogo com anticheat conhecido
-  (`integrations/anticheat_conhecido.json`), ligar a chave pede o aviso visto antes. Com o `buildid` fora da faixa
-  `{min, max}` da receita, nada se lê. O caçador (`Varredura`) devolve só `{token, contagem}`, e o endereço sai
-  quando sobra um candidato; acima de 1 000 000 de candidatos guardados, recusa e pede um valor menos comum.
+  `{nome, modulo, cadeia_de_ponteiros (1 a 8), tipo (i8 a u64, f32, f64), hz (até 30)}`, ou a linha de ponte
+  `{nome, ponte, hz}`: o valor `ponte` vem da caixa postal HP1 que um mod de dentro do jogo (o HefestoPonte, no
+  UE4SS) escreve no `%TEMP%` do prefixo do Proton (`hefesto-ponte-<appid>.txt`), lida pelo mesmo leitor, sem
+  entrar no processo do jogo; a linha de ponte não leva `modulo` nem cadeia, e o valor sai `null` quando a caixa
+  falta, quando o número dela para por 1,5 s ou quando o registro já estava lá antes do jogo abrir. Nada se lê,
+  nem a caixa, sem a chave «Memória» daquele jogo ligada, que nasce desligada e só a janela grava; num jogo com
+  anticheat conhecido (`integrations/anticheat_conhecido.json`), ligar a chave pede o aviso visto antes. Com o
+  `buildid` fora da faixa `{min, max}` da receita, nada se lê. O caçador (`Varredura`) devolve só
+  `{token, contagem}`, e o endereço sai quando sobra um candidato; acima de 1 000 000 de candidatos guardados,
+  recusa e pede um valor menos comum.
   O `hefesto-launch.sh` põe o leitor na frente do jogo (`por_o_leitor_na_frente`) só quando a chave daquele jogo
   está gravada; o leitor confere a chave de novo e, desligada, abre o jogo direto, sem ficar de pai. Ligado, ele
   atende a porta em `$XDG_RUNTIME_DIR/hefesto-dualsense4unix/leitor-do-estado.sock` (0600) e some com o jogo. A
   assinatura leva as linhas: `eventos.assinar` com `topicos: ["jogo.memoria"]` e
   `memoria: {entradas: [...], faixa: {min, max}}`; sem as linhas, ou fora da forma, recusa. Sem jogo com o leitor, nada
   chega, e a porta tenta de novo a cada segundo. A chave desligada no meio do jogo para a leitura no pedido seguinte.
-  O caçador fala por `memoria.varrer` (`tipo`, `valor`) e `memoria.refinar` (`token`, `comparacao`, `valor`), com a
-  mesma permissão; voltam `{token, contagem}`, e o `endereco` quando sobra um.
+  O caçador fala por `memoria.varrer` (`tipo`, `valor` e, opcional, `modulo`: só a imagem daquele executável,
+  da base ao `SizeOfImage` do cabeçalho PE, que acha uma variável global como o GWorld) e `memoria.refinar`
+  (`token`, `comparacao`, `valor`), com a mesma permissão; voltam `{token, contagem}`, e o `endereco` quando sobra
+  um.
 - `jogo.tela` (`ler:jogo.tela`, ensaio) entrega `nome: "jogo.tela"`: `{t, dano, flash, escuro, tremor, saturacao}`,
   cada um de 0 a 1, até 5 vezes por segundo, o teto que custa 1% de um núcleo (`integrations/tela_do_jogo.py`).
   Cada quadro do portal de captura vira uma grade de 32 por 18 cores médias. `dano` é o vermelho que sobe nas bordas, `flash` o brilho que salta, `escuro`

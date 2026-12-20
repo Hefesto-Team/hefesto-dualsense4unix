@@ -6,6 +6,7 @@ import ctypes.util
 import errno
 import json
 import logging
+import math
 import os
 import re
 import secrets
@@ -34,12 +35,18 @@ TETO_DA_VARREDURA = 256 * 1024 * 1024
 BLOCO_DA_VARREDURA = 1024 * 1024
 CANDIDATOS_GUARDADOS = 1_000_000
 NOME_DA_ENTRADA = re.compile(r"^[a-z][a-z0-9_]{0,31}\Z")
+NOME_DO_MODULO = re.compile(r"^[\w.-]{1,120}\Z")
 TOPICO_DA_MEMORIA = "jogo.memoria"
 ANTICHEAT = Path(__file__).with_name("anticheat_conhecido.json")
 SOQUETE_DO_LEITOR = "leitor-do-estado.sock"
 ARQUIVO_DAS_CHAVES = "memoria_dos_jogos.json"
 VARIAVEL_DO_JOGO = "HEFESTO_JOGO"
 TETO_DO_PEDIDO = 256 * 1024
+FORMATO_DA_PONTE = b"HP1"
+TAMANHO_DO_REGISTRO = 1024
+PONTE_CALADA_S = 1.5
+PASTA_DA_PONTE_NO_PREFIXO = ("pfx", "drive_c", "users", "steamuser", "AppData", "Local", "Temp")
+ARQUIVO_DA_PONTE = "hefesto-ponte-{appid}.txt"
 
 
 class LeituraRecusadaError(Exception):
@@ -59,6 +66,7 @@ class Entrada:
     cadeia: tuple[int, ...]
     tipo: str
     hz: float
+    ponte: str = ""
 
 
 def entradas_da_receita(lista: Sequence[Mapping[str, Any]]) -> tuple[Entrada, ...]:
@@ -67,6 +75,9 @@ def entradas_da_receita(lista: Sequence[Mapping[str, Any]]) -> tuple[Entrada, ..
             f"A receita declara de 1 a {ENTRADAS_POR_RECEITA} valores para ler.")
     entradas = []
     for linha in lista:
+        if isinstance(linha, Mapping) and "ponte" in linha:
+            entradas.append(_entrada_da_ponte(linha))
+            continue
         try:
             nome = str(linha["nome"])
             modulo = str(linha.get("modulo") or "")
@@ -87,6 +98,86 @@ def entradas_da_receita(lista: Sequence[Mapping[str, Any]]) -> tuple[Entrada, ..
     if len({e.nome for e in entradas}) != len(entradas):
         raise LeituraRecusadaError("A receita repete um nome.")
     return tuple(entradas)
+
+
+def _entrada_da_ponte(linha: Mapping[str, Any]) -> Entrada:
+    try:
+        nome = str(linha["nome"])
+        ponte = str(linha["ponte"])
+        hz = float(linha.get("hz", HZ_MAXIMO))
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise LeituraRecusadaError("Uma linha da receita não tem a forma declarada.") from exc
+    if not NOME_DA_ENTRADA.match(nome):
+        raise LeituraRecusadaError(f"O nome «{nome}» não serve para um valor da receita.")
+    if not NOME_DA_ENTRADA.match(ponte):
+        raise LeituraRecusadaError(f"A ponte «{ponte}» não serve para um valor da receita.")
+    if "cadeia_de_ponteiros" in linha or linha.get("modulo"):
+        raise LeituraRecusadaError(f"«{nome}» lê a ponte ou a memória, não as duas.")
+    if not 0 < hz <= HZ_MAXIMO:
+        raise LeituraRecusadaError(f"«{nome}» pede mais de {HZ_MAXIMO} leituras por segundo.")
+    return Entrada(nome, "", (), "f64", hz, ponte)
+
+
+def caminho_da_caixa(ambiente: Mapping[str, str]) -> Path | None:
+    prefixo = str(ambiente.get("STEAM_COMPAT_DATA_PATH") or "")
+    appid = str(ambiente.get("SteamAppId") or "")
+    if not prefixo or not appid.isdigit() or appid == "0":
+        return None
+    return Path(prefixo).joinpath(*PASTA_DA_PONTE_NO_PREFIXO,
+                                  ARQUIVO_DA_PONTE.format(appid=appid))
+
+
+def ler_registro_da_ponte(bruto: bytes) -> tuple[int, dict[str, float]] | None:
+    linha = bruto.split(b"\n", 1)[0].rstrip(b" \r\x00")
+    partes = linha.split(b"|")
+    if len(partes) != 5 or partes[0] != FORMATO_DA_PONTE or partes[1] != partes[4]:
+        return None
+    try:
+        numero = int(partes[1])
+        int(partes[2])
+        corpo = partes[3].decode("ascii")
+    except (ValueError, UnicodeDecodeError):
+        return None
+    valores: dict[str, float] = {}
+    for par in filter(None, corpo.split(";")):
+        nome, igual, texto = par.partition("=")
+        if not igual or not NOME_DA_ENTRADA.match(nome) or nome in valores:
+            return None
+        try:
+            valor = float(texto)
+        except ValueError:
+            return None
+        if not math.isfinite(valor) or len(valores) >= ENTRADAS_POR_RECEITA:
+            return None
+        valores[nome] = valor
+    return numero, valores
+
+
+class CaixaPostal:
+    def __init__(self, caminho: Path, *, relogio: Callable[[], float] = time.monotonic) -> None:
+        self.caminho = caminho
+        self._relogio = relogio
+        self._desde = -math.inf
+        self._valores: dict[str, float] = {}
+        antes = ler_registro_da_ponte(self._bruto())
+        self._numero: int | None = antes[0] if antes is not None else None
+
+    def _bruto(self) -> bytes:
+        try:
+            with self.caminho.open("rb") as arquivo:
+                return arquivo.read(TAMANHO_DO_REGISTRO)
+        except OSError:
+            return b""
+
+    def ler(self) -> dict[str, float]:
+        agora = self._relogio()
+        registro = ler_registro_da_ponte(self._bruto())
+        if registro is not None and registro[0] != self._numero:
+            self._numero, self._valores = registro
+            self._desde = agora
+        if agora - self._desde >= PONTE_CALADA_S:
+            return {}
+        return dict(self._valores)
 
 
 class _IoVec(ctypes.Structure):
@@ -134,6 +225,17 @@ def base_do_modulo(pid: int, modulo: str) -> int:
         if len(partes) == 6 and Path(partes[5]).name == modulo and int(partes[2], 16) == 0:
             return int(partes[0].split("-")[0], 16)
     raise LeituraRecusadaError(f"O módulo «{modulo}» não está carregado no jogo.")
+
+
+def faixa_do_modulo(pid: int, modulo: str) -> tuple[int, int]:
+    base = base_do_modulo(pid, modulo)
+    cabeca = ler_bytes(pid, base, 0x400)
+    deslocamento_pe = struct.unpack_from("<I", cabeca, 0x3C)[0] if cabeca[:2] == b"MZ" else -1
+    if not 0 <= deslocamento_pe <= len(cabeca) - 0x54 or (
+            cabeca[deslocamento_pe:deslocamento_pe + 4] != b"PE\0\0"):
+        raise LeituraRecusadaError(f"O módulo «{modulo}» não tem o cabeçalho de um executável.")
+    tamanho = struct.unpack_from("<I", cabeca, deslocamento_pe + 0x50)[0]
+    return base, base + tamanho
 
 
 def resolver(pid: int, entrada: Entrada) -> int:
@@ -238,22 +340,30 @@ class Leitor:
     def __init__(self, pid: int, entradas: Sequence[Entrada], *, chave_ligada: bool,
                  buildid: str | int | None = None,
                  faixa: Mapping[str, Any] | None = None,
-                 relogio: Callable[[], float] = time.monotonic) -> None:
+                 relogio: Callable[[], float] = time.monotonic,
+                 caixa: CaixaPostal | None = None) -> None:
         if not chave_ligada:
             raise LeituraRecusadaError("A chave «Memória» deste jogo está desligada.")
         conferir_buildid(buildid, faixa)
         self.pid = pid
         self.entradas = tuple(entradas)
+        self.caixa = caixa
         self._relogio = relogio
         self._ultima: dict[str, float] = {}
 
     def ler(self) -> dict[str, Any]:
         agora = self._relogio()
         valores: dict[str, Any] = {}
+        da_ponte: dict[str, float] | None = None
         for entrada in self.entradas:
             if agora - self._ultima.get(entrada.nome, -1e9) < 1.0 / entrada.hz:
                 continue
             self._ultima[entrada.nome] = agora
+            if entrada.ponte:
+                if da_ponte is None:
+                    da_ponte = self.caixa.ler() if self.caixa is not None else {}
+                valores[entrada.nome] = da_ponte.get(entrada.ponte)
+                continue
             try:
                 valores[entrada.nome] = ler_valor(self.pid, entrada)
             except LeituraRecusadaError as exc:
@@ -295,13 +405,16 @@ def _regioes_gravaveis(pid: int) -> list[tuple[int, int]]:
 
 class Varredura:
     def __init__(self, pid: int, tipo: str, *, chave_ligada: bool,
-                 valor: int | float | None = None) -> None:
+                 valor: int | float | None = None, modulo: str = "") -> None:
         if not chave_ligada:
             raise LeituraRecusadaError("A chave «Memória» deste jogo está desligada.")
         if tipo not in TIPOS:
             raise LeituraRecusadaError(f"O tipo «{tipo}» não é um dos que o leitor conhece.")
+        if modulo and not NOME_DO_MODULO.match(modulo):
+            raise LeituraRecusadaError(f"O módulo «{modulo}» não tem a forma de um arquivo.")
         valor = valor_do_tipo(tipo, valor)
         self.pid = pid
+        self.modulo = modulo
         self.tipo = tipo
         self.token = secrets.token_hex(8)
         self._formato = TIPOS[tipo]
@@ -328,9 +441,17 @@ class Varredura:
         for i, (lido,) in enumerate(struct.iter_unpack(self._formato, bloco[:util])):
             self._candidatos[endereco + i * self._passo] = lido
 
+    def _regioes(self) -> list[tuple[int, int]]:
+        regioes = _regioes_gravaveis(self.pid)
+        if not self.modulo:
+            return regioes
+        de, ate = faixa_do_modulo(self.pid, self.modulo)
+        return [(max(inicio, de), min(fim, ate)) for inicio, fim in regioes
+                if inicio < ate and fim > de]
+
     def _comecar(self, valor: int | float | None) -> None:
         lidos = 0
-        for inicio, fim in _regioes_gravaveis(self.pid):
+        for inicio, fim in self._regioes():
             endereco = inicio
             while endereco < fim and lidos < TETO_DA_VARREDURA:
                 tamanho = min(BLOCO_DA_VARREDURA, fim - endereco)
@@ -461,12 +582,14 @@ class ServicoDoLeitor:
     VARREDURAS = 4
 
     def __init__(self, pid: int, jogo: str, chaves: ChavesDaMemoria, *,
-                 buildid: str | None = None, pasta: Path | None = None) -> None:
+                 buildid: str | None = None, pasta: Path | None = None,
+                 caixa: CaixaPostal | None = None) -> None:
         self.pid = pid
         self.jogo = jogo
         self.chaves = chaves
         self.buildid = buildid
         self.pasta = pasta
+        self.caixa = caixa
         self._leitores: dict[str, Leitor] = {}
         self._varreduras: dict[str, Varredura] = {}
 
@@ -498,7 +621,7 @@ class ServicoDoLeitor:
                 modulo = next((e.modulo for e in entradas if e.modulo), "")
                 alvo = processo_do_jogo(self.pid, modulo)
                 leitor = Leitor(alvo, entradas, chave_ligada=True, buildid=self.buildid,
-                                faixa=faixa)
+                                faixa=faixa, caixa=self.caixa)
                 self._leitores = {marca: leitor}
             try:
                 return {"valores": leitor.ler()}
@@ -506,8 +629,9 @@ class ServicoDoLeitor:
                 self._leitores.clear()
                 raise
         if verbo == "varrer":
-            varredura = Varredura(processo_do_jogo(self.pid), str(pedido.get("tipo")),
-                                  chave_ligada=True, valor=pedido.get("valor"))
+            modulo = str(pedido.get("modulo") or "")
+            varredura = Varredura(processo_do_jogo(self.pid, modulo), str(pedido.get("tipo")),
+                                  chave_ligada=True, valor=pedido.get("valor"), modulo=modulo)
             while len(self._varreduras) >= self.VARREDURAS:
                 self._varreduras.pop(next(iter(self._varreduras)))
             self._varreduras[varredura.token] = varredura
@@ -637,6 +761,8 @@ def _ser_pai(argv: Sequence[str], ambiente: Mapping[str, str] | None = None) -> 
         if sem_pasta and chaves.ligada(jogo):
             logger.warning("leitor_sem_pasta_do_jogo: %s (anticheat «não sei»)", jogo)
         os.execvp(argv[0], list(argv))
+    caminho_da_ponte = caminho_da_caixa(env)
+    caixa = CaixaPostal(caminho_da_ponte) if caminho_da_ponte else None
     filho = os.fork()
     if filho == 0:
         try:
@@ -646,7 +772,7 @@ def _ser_pai(argv: Sequence[str], ambiente: Mapping[str, str] | None = None) -> 
     for sinal in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sinal, lambda numero, _quadro: os.kill(filho, numero))
     servico = ServicoDoLeitor(filho, jogo, chaves, buildid=buildid_do_ambiente(env),
-                              pasta=Path(pasta) if pasta else None)
+                              pasta=Path(pasta) if pasta else None, caixa=caixa)
     try:
         return _atender_enquanto_vive(filho, servico, caminho_do_soquete(env))
     except OSError:
@@ -663,6 +789,7 @@ def main(args: Sequence[str] | None = None) -> int:
 
 
 __all__ = [
+    "ARQUIVO_DA_PONTE",
     "CANDIDATOS_GUARDADOS",
     "COMPARACOES",
     "HZ_MAXIMO",
@@ -671,6 +798,7 @@ __all__ = [
     "TOPICO_DA_MEMORIA",
     "VARIAVEL_DO_JOGO",
     "AvisoDoAnticheatError",
+    "CaixaPostal",
     "ChavesDaMemoria",
     "Entrada",
     "Leitor",
@@ -681,12 +809,15 @@ __all__ = [
     "arquivo_das_chaves",
     "base_do_modulo",
     "buildid_do_ambiente",
+    "caminho_da_caixa",
     "caminho_do_soquete",
     "conferir_buildid",
     "descendentes",
     "entradas_da_receita",
+    "faixa_do_modulo",
     "jogo_do_ambiente",
     "ler_bytes",
+    "ler_registro_da_ponte",
     "ler_valor",
     "processo_do_jogo",
     "resolver",

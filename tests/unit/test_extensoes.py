@@ -19866,3 +19866,409 @@ def test_o_guia_cobre_o_contrato_e_a_extensao_nova_aponta_para_ele(tmp_path: Pat
         leia_me = (pasta / "README.md").read_text(encoding="utf-8")
         assert cmd_mod.GUIA_DA_EXTENSAO in leia_me and cmd_mod.CONTRATO_DA_PORTA in leia_me
         assert "{{" not in leia_me
+
+
+PREFIXO_DA_PONTE = "/home/x/.steam/steam/steamapps/compatdata/9912345"
+
+
+class RelogioDaPonte:
+    def __init__(self) -> None:
+        self.agora = 100.0
+
+    def __call__(self) -> float:
+        return self.agora
+
+
+def _registro_da_ponte(numero: int, corpo: str, fim: int | None = None) -> bytes:
+    linha = f"HP1|{numero}|{numero * 33}|{corpo}|{numero if fim is None else fim}\n"
+    return linha.encode("ascii").ljust(leitor.TAMANHO_DO_REGISTRO, b" ")
+
+
+def _escrever_na_caixa(caixa: Path, dados: bytes) -> None:
+    with caixa.open("r+b" if caixa.exists() else "wb") as arquivo:
+        arquivo.seek(0)
+        arquivo.write(dados)
+
+
+def test_a_caixa_mora_no_temp_do_prefixo_do_jogo() -> None:
+    caminho = leitor.caminho_da_caixa({"STEAM_COMPAT_DATA_PATH": PREFIXO_DA_PONTE, "SteamAppId": "9912345"})
+    assert caminho == Path(PREFIXO_DA_PONTE, "pfx/drive_c/users/steamuser/AppData/Local/Temp",
+                           "hefesto-ponte-9912345.txt")
+    assert leitor.caminho_da_caixa({"SteamAppId": "9912345"}) is None
+    assert leitor.caminho_da_caixa({"STEAM_COMPAT_DATA_PATH": PREFIXO_DA_PONTE, "SteamAppId": "0"}) is None
+
+
+@pytest.mark.parametrize(("bruto", "esperado"), [
+    (b"HP1|7|231|arco_carga=0.75;escudo=1|7\n", (7, {"arco_carga": 0.75, "escudo": 1.0})),
+    (b"HP1|8|264||8   ", (8, {})),
+    (b"HP1|7|231|arco_carga=0.75|6\n", None),
+    (b"HP1|7|231|arco_carga=0.75", None),
+    (b"HP2|7|231|arco_carga=0.75|7\n", None),
+    (b"HP1|7|231|Arco=0.75|7\n", None),
+    (b"HP1|7|231|arco=nan|7\n", None),
+    (b"HP1|7|231|arco=inf|7\n", None),
+    (b"HP1|7|231|arco=1;arco=2|7\n", None),
+    (b"HP1|7|231|arco|7\n", None),
+    (b"HP1|7|231|arco=1,5|7\n", None),
+    ("HP1|7|231|açaí=1|7\n".encode(), None),
+], ids=["dois-valores", "vazio", "escrita-pela-metade", "sem-fim", "formato-outro",
+        "nome-torto", "nan", "infinito", "nome-repetido", "sem-igual", "virgula", "acento"])
+def test_o_registro_so_vale_inteiro_e_na_forma(bruto: bytes, esperado: object) -> None:
+    assert leitor.ler_registro_da_ponte(bruto) == esperado
+
+
+def test_o_registro_recusa_mais_valores_que_a_receita_aceita() -> None:
+    corpo = ";".join(f"v{n}=1" for n in range(leitor.ENTRADAS_POR_RECEITA + 1))
+    assert leitor.ler_registro_da_ponte(_registro_da_ponte(1, corpo)) is None
+    corpo = ";".join(f"v{n}=1" for n in range(leitor.ENTRADAS_POR_RECEITA))
+    assert leitor.ler_registro_da_ponte(_registro_da_ponte(1, corpo)) is not None
+
+
+def test_a_escrita_pela_metade_deixa_o_registro_de_antes(tmp_path: Path) -> None:
+    arquivo, relogio = tmp_path / "caixa.txt", RelogioDaPonte()
+    caixa = leitor.CaixaPostal(arquivo, relogio=relogio)
+    _escrever_na_caixa(arquivo, _registro_da_ponte(1, "arco_carga=0.2"))
+    assert caixa.ler() == {"arco_carga": 0.2}
+    _escrever_na_caixa(arquivo, _registro_da_ponte(2, "arco_carga=0.9", fim=1))
+    relogio.agora += 0.1
+    assert caixa.ler() == {"arco_carga": 0.2}
+    _escrever_na_caixa(arquivo, _registro_da_ponte(2, "arco_carga=0.9"))
+    assert caixa.ler() == {"arco_carga": 0.9}
+
+
+def test_a_caixa_parada_cala_no_prazo_e_volta_com_o_numero_novo(tmp_path: Path) -> None:
+    arquivo, relogio = tmp_path / "caixa.txt", RelogioDaPonte()
+    caixa = leitor.CaixaPostal(arquivo, relogio=relogio)
+    _escrever_na_caixa(arquivo, _registro_da_ponte(5, "escudo=1"))
+    assert caixa.ler() == {"escudo": 1.0}
+    relogio.agora += leitor.PONTE_CALADA_S - 0.01
+    assert caixa.ler() == {"escudo": 1.0}
+    relogio.agora += 0.02
+    assert caixa.ler() == {}
+    _escrever_na_caixa(arquivo, _registro_da_ponte(1, "escudo=0"))
+    assert caixa.ler() == {"escudo": 0.0}
+
+
+def test_o_registro_que_ja_estava_na_caixa_antes_do_jogo_nao_vale(tmp_path: Path) -> None:
+    arquivo, relogio = tmp_path / "caixa.txt", RelogioDaPonte()
+    _escrever_na_caixa(arquivo, _registro_da_ponte(9, "arco_carga=1"))
+    caixa = leitor.CaixaPostal(arquivo, relogio=relogio)
+    assert caixa.ler() == {}
+    _escrever_na_caixa(arquivo, _registro_da_ponte(1, "arco_carga=0"))
+    assert caixa.ler() == {"arco_carga": 0.0}
+
+
+def test_sem_arquivo_a_caixa_responde_vazio(tmp_path: Path) -> None:
+    assert leitor.CaixaPostal(tmp_path / "nao-existe.txt").ler() == {}
+
+
+def test_a_linha_de_ponte_nao_leva_cadeia_e_a_de_memoria_segue_igual() -> None:
+    ponte, memoria = leitor.entradas_da_receita([
+        {"nome": "arco", "ponte": "arco_carga", "hz": 30},
+        {"nome": "vida", "modulo": "Jogo-Win64-Shipping.exe", "cadeia_de_ponteiros": [16, 8],
+         "tipo": "f32"},
+    ])
+    assert (ponte.ponte, ponte.cadeia, ponte.hz) == ("arco_carga", (), 30.0)
+    assert (memoria.ponte, memoria.cadeia) == ("", (16, 8))
+
+
+@pytest.mark.parametrize(("linha", "frase"), [
+    ({"nome": "arco", "ponte": "Arco"}, "A ponte «Arco» não serve"),
+    ({"nome": "Arco", "ponte": "arco"}, "O nome «Arco» não serve"),
+    ({"nome": "arco", "ponte": "arco", "cadeia_de_ponteiros": [1]}, "não as duas"),
+    ({"nome": "arco", "ponte": "arco", "modulo": "Jogo.exe"}, "não as duas"),
+    ({"nome": "arco", "ponte": "arco", "hz": 31}, "mais de 30 leituras"),
+    ({"ponte": "arco"}, "não tem a forma declarada"),
+], ids=["ponte-torta", "nome-torto", "com-cadeia", "com-modulo", "hz-demais", "sem-nome"])
+def test_a_linha_de_ponte_torta_recusa_com_a_frase(linha: dict[str, object], frase: str) -> None:
+    with pytest.raises(leitor.LeituraRecusadaError) as recusa:
+        leitor.entradas_da_receita([linha])
+    assert frase in recusa.value.frase
+
+
+def test_o_leitor_entrega_a_ponte_pelo_nome_da_receita_sem_tocar_no_processo(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def proibido(*_: object) -> bytes:
+        raise AssertionError("a linha de ponte não lê a memória do jogo")
+
+    monkeypatch.setattr(leitor, "ler_bytes", proibido)
+    arquivo, relogio = tmp_path / "caixa.txt", RelogioDaPonte()
+    entradas = leitor.entradas_da_receita([{"nome": "arco", "ponte": "arco_carga"},
+                                           {"nome": "rot", "ponte": "rot_perto"}])
+    lendo = leitor.Leitor(4242, entradas, chave_ligada=True, relogio=relogio,
+                          caixa=leitor.CaixaPostal(arquivo, relogio=relogio))
+    _escrever_na_caixa(arquivo, _registro_da_ponte(3, "arco_carga=0.5;escudo=1"))
+    assert lendo.ler() == {"arco": 0.5, "rot": None, "t": relogio.agora}
+
+
+def test_sem_caixa_a_linha_de_ponte_sai_nula() -> None:
+    entradas = leitor.entradas_da_receita([{"nome": "arco", "ponte": "arco_carga"}])
+    lendo = leitor.Leitor(4242, entradas, chave_ligada=True, relogio=RelogioDaPonte())
+    assert lendo.ler()["arco"] is None
+
+
+def test_a_chave_desligada_recusa_a_ponte_como_recusa_a_memoria(tmp_path: Path) -> None:
+    entradas = leitor.entradas_da_receita([{"nome": "arco", "ponte": "arco_carga"}])
+    with pytest.raises(leitor.LeituraRecusadaError, match="desligada"):
+        leitor.Leitor(4242, entradas, chave_ligada=False,
+                      caixa=leitor.CaixaPostal(tmp_path / "caixa.txt"))
+
+
+BASE_DO_JOGO = 0x140000000
+HEAP_DO_JOGO = 0x7F0000000000
+MUNDO_DO_JOGO = 0x5A5A5A5A50
+
+
+def _memoria_de_mentira(monkeypatch: pytest.MonkeyPatch, tamanho_da_imagem: int,
+                        cabeca_pe: bytes = b"PE\0\0") -> None:
+    cabeca = bytearray(0x400)
+    cabeca[:2] = b"MZ"
+    struct.pack_into("<I", cabeca, 0x3C, 0x80)
+    cabeca[0x80:0x84] = cabeca_pe
+    struct.pack_into("<I", cabeca, 0x80 + 0x50, tamanho_da_imagem)
+    ponteiro = struct.pack("<Q", MUNDO_DO_JOGO).ljust(0x1000, b"\0")
+    regioes = {BASE_DO_JOGO: bytes(cabeca), BASE_DO_JOGO + 0x3000: ponteiro,
+               HEAP_DO_JOGO: ponteiro}
+
+    def ler(_pid: int, endereco: int, tamanho: int) -> bytes:
+        for inicio, dados in regioes.items():
+            if inicio <= endereco and endereco + tamanho <= inicio + len(dados):
+                return dados[endereco - inicio:endereco - inicio + tamanho]
+        raise leitor.LeituraRecusadaError("O endereço declarado está fora da memória do jogo.")
+
+    monkeypatch.setattr(leitor, "ler_bytes", ler)
+    monkeypatch.setattr(leitor, "base_do_modulo", lambda _pid, _modulo: BASE_DO_JOGO)
+    monkeypatch.setattr(leitor, "_regioes_gravaveis", lambda _pid: [
+        (BASE_DO_JOGO + 0x3000, BASE_DO_JOGO + 0x4000), (HEAP_DO_JOGO, HEAP_DO_JOGO + 0x1000)])
+
+
+def test_a_varredura_no_modulo_so_olha_a_imagem_do_executavel(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    _memoria_de_mentira(monkeypatch, 0x5000)
+    tudo = leitor.Varredura(1, "u64", chave_ligada=True, valor=MUNDO_DO_JOGO)
+    assert tudo.contagem == 2
+    no_jogo = leitor.Varredura(1, "u64", chave_ligada=True, valor=MUNDO_DO_JOGO,
+                               modulo="Jogo-Win64-Shipping.exe")
+    assert no_jogo.contagem == 1 and no_jogo.endereco() == BASE_DO_JOGO + 0x3000
+    assert leitor.faixa_do_modulo(1, "Jogo-Win64-Shipping.exe") == (
+        BASE_DO_JOGO, BASE_DO_JOGO + 0x5000)
+
+
+def test_a_imagem_curta_deixa_a_variavel_de_fora(monkeypatch: pytest.MonkeyPatch) -> None:
+    _memoria_de_mentira(monkeypatch, 0x3000)
+    curta = leitor.Varredura(1, "u64", chave_ligada=True, valor=MUNDO_DO_JOGO,
+                             modulo="Jogo-Win64-Shipping.exe")
+    assert curta.contagem == 0
+
+
+def test_o_modulo_sem_cabecalho_de_executavel_recusa(monkeypatch: pytest.MonkeyPatch) -> None:
+    _memoria_de_mentira(monkeypatch, 0x5000, cabeca_pe=b"XX\0\0")
+    with pytest.raises(leitor.LeituraRecusadaError, match="cabeçalho de um executável"):
+        leitor.Varredura(1, "u64", chave_ligada=True, valor=MUNDO_DO_JOGO,
+                         modulo="Jogo-Win64-Shipping.exe")
+
+
+@pytest.mark.parametrize("modulo", ["../Jogo.exe", "Jogo Win64.exe", "a" * 121])
+def test_o_modulo_fora_da_forma_de_arquivo_recusa(modulo: str) -> None:
+    with pytest.raises(leitor.LeituraRecusadaError, match="forma de um arquivo"):
+        leitor.Varredura(1, "u64", chave_ligada=True, valor=1, modulo=modulo)
+
+
+class EscritorDaPonte:
+    def __init__(self, caminho: Path) -> None:
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        self.arquivo = caminho.open("w+b")
+        self.numero = 0
+
+    def escrever(self, valores: dict[str, float], agora_ms: int) -> None:
+        corpo = ";".join(
+            f"{nome}={valores[nome]}" if isinstance(valores[nome], int)
+            else f"{nome}={valores[nome]:.6g}" for nome in sorted(valores)[:64])
+        self.numero += 1
+        linha = f"HP1|{self.numero}|{agora_ms}|{corpo}|{self.numero}\n".encode("ascii")
+        self.arquivo.seek(0)
+        self.arquivo.write(linha.ljust(leitor.TAMANHO_DO_REGISTRO, b" "))
+        self.arquivo.flush()
+
+    def fechar(self) -> None:
+        self.arquivo.close()
+
+
+JOGO_DA_PONTE = "steam_app_9912345"
+
+
+def _servico_da_ponte(tmp_path: Path, caixa: Any, *, ligada: bool = True) -> Any:
+    chaves = leitor.ChavesDaMemoria(tmp_path / "chaves.json")
+    chaves.gravar(JOGO_DA_PONTE, ligada)
+    return leitor.ServicoDoLeitor(4242, JOGO_DA_PONTE, chaves, caixa=caixa)
+
+
+def test_o_servico_le_a_caixa_que_o_escritor_da_ponte_escreve(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def proibido(*_: object) -> bytes:
+        raise AssertionError("a linha de ponte não lê a memória do jogo")
+
+    monkeypatch.setattr(leitor, "ler_bytes", proibido)
+    monkeypatch.setattr(leitor, "processo_do_jogo", lambda raiz, _modulo="": raiz)
+    caminho = leitor.caminho_da_caixa({"STEAM_COMPAT_DATA_PATH": str(tmp_path / "compat"),
+                                       "SteamAppId": "9912345"})
+    assert caminho is not None
+    da_sessao_de_antes = EscritorDaPonte(caminho)
+    for passo in range(3):
+        da_sessao_de_antes.escrever({"arco_carga": 0.9, "ponte_viva": 1}, passo * 250)
+    da_sessao_de_antes.fechar()
+    relogio = RelogioDaPonte()
+    monkeypatch.setitem(leitor.Leitor.__init__.__kwdefaults__, "relogio", relogio)
+    servico = _servico_da_ponte(tmp_path, leitor.CaixaPostal(caminho, relogio=relogio))
+    pedido = {"verbo": "ler", "entradas": [{"nome": "arco", "ponte": "arco_carga", "hz": 30},
+                                           {"nome": "viva", "ponte": "ponte_viva"}]}
+
+    def ler() -> dict[str, Any]:
+        relogio.agora += 0.04
+        return servico.atender(pedido)["valores"]
+
+    assert ler() == {"arco": None, "viva": None, "t": relogio.agora}
+    escritor = EscritorDaPonte(caminho)
+    assert ler()["arco"] is None
+    escritor.escrever({"arco_carga": 1 / 3, "escudo": 1, "ponte_viva": 1}, 0)
+    valores = ler()
+    assert (valores["arco"], valores["viva"]) == (0.333333, 1.0)
+    relogio.agora += leitor.PONTE_CALADA_S
+    assert ler()["viva"] is None
+    escritor.escrever({"arco_carga": 0.5, "ponte_viva": 1}, 2000)
+    assert ler()["arco"] == 0.5
+    escritor.fechar()
+
+
+def test_a_caixa_so_se_le_com_a_chave_memoria_ligada(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(leitor, "processo_do_jogo", lambda raiz, _modulo="": raiz)
+
+    class Caixa:
+        lidas = 0
+
+        def ler(self) -> dict[str, float]:
+            self.lidas += 1
+            return {"arco_carga": 0.5}
+
+    caixa = Caixa()
+    pedido = {"verbo": "ler", "entradas": [{"nome": "arco", "ponte": "arco_carga"}]}
+    desligada = _servico_da_ponte(tmp_path, caixa, ligada=False)
+    assert "desligada" in desligada.atender(pedido)["recusa"]
+    assert caixa.lidas == 0
+    ligada = _servico_da_ponte(tmp_path, caixa)
+    assert ligada.atender(pedido)["valores"]["arco"] == 0.5
+    ligada.chaves.gravar(JOGO_DA_PONTE, False)
+    assert "desligada" in ligada.atender(pedido)["recusa"]
+    assert caixa.lidas == 1
+
+
+class _JogoAbriuDiretoError(Exception):
+    pass
+
+
+def _ambiente_do_pai(tmp_path: Path) -> dict[str, str]:
+    pasta = tmp_path / "common" / "Jogo"
+    pasta.mkdir(parents=True)
+    return {"SteamAppId": "9912345", "STEAM_COMPAT_INSTALL_PATH": str(pasta),
+            "STEAM_COMPAT_DATA_PATH": str(tmp_path / "compat"),
+            "XDG_CONFIG_HOME": str(tmp_path / "config"), "XDG_RUNTIME_DIR": str(tmp_path)}
+
+
+def _pai_de_mentira(monkeypatch: pytest.MonkeyPatch, no_fork: Callable[[], None]) -> list[Any]:
+    servicos: list[Any] = []
+
+    def execvp(*_: object) -> None:
+        raise _JogoAbriuDiretoError
+
+    def fork() -> int:
+        no_fork()
+        return 4242
+
+    def atender(_filho: int, servico: Any, _caminho: Path) -> int:
+        servicos.append(servico)
+        return 0
+
+    monkeypatch.setattr(leitor.os, "execvp", execvp)
+    monkeypatch.setattr(leitor.os, "fork", fork)
+    monkeypatch.setattr(leitor.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(leitor, "_atender_enquanto_vive", atender)
+    return servicos
+
+
+def test_o_registro_que_o_jogo_escreve_ao_abrir_nao_passa_por_registro_de_antes(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = _ambiente_do_pai(tmp_path)
+    leitor.ChavesDaMemoria(leitor.arquivo_das_chaves(env)).gravar(JOGO_DA_PONTE, True)
+    caminho = leitor.caminho_da_caixa(env)
+    assert caminho is not None
+    de_antes = EscritorDaPonte(caminho)
+    for passo in range(9):
+        de_antes.escrever({"arco_carga": 0.9}, passo)
+    de_antes.fechar()
+    escritor = EscritorDaPonte(caminho)
+    servicos = _pai_de_mentira(
+        monkeypatch, lambda: escritor.escrever({"arco_carga": 0.25, "ponte_viva": 1}, 0))
+    assert leitor._ser_pai(["jogo"], env) == 0
+    escritor.fechar()
+    assert servicos[0].caixa.ler() == {"arco_carga": 0.25, "ponte_viva": 1.0}
+
+
+@pytest.mark.parametrize("situacao", ["chave-desligada", "anticheat-sem-aviso"])
+def test_sem_a_chave_liberada_o_jogo_abre_direto_e_a_caixa_nem_se_abre(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, situacao: str) -> None:
+    env = _ambiente_do_pai(tmp_path)
+    leitor.ChavesDaMemoria(leitor.arquivo_das_chaves(env)).gravar(
+        JOGO_DA_PONTE, situacao == "anticheat-sem-aviso")
+    if situacao == "anticheat-sem-aviso":
+        (Path(env["STEAM_COMPAT_INSTALL_PATH"]) / "EasyAntiCheat").mkdir()
+    abertas: list[Path] = []
+    monkeypatch.setattr(leitor, "CaixaPostal", lambda caminho, **_: abertas.append(caminho))
+    servicos = _pai_de_mentira(monkeypatch, lambda: None)
+    with pytest.raises(_JogoAbriuDiretoError):
+        leitor._ser_pai(["jogo"], env)
+    assert (abertas, servicos) == ([], [])
+
+
+def test_a_porta_aceita_a_linha_de_ponte_no_mesmo_teto_da_memoria() -> None:
+    ponte = [{"nome": f"v{n}", "ponte": f"v{n}"} for n in range(leitor.ENTRADAS_POR_RECEITA)]
+    assert porta_mod._pedido_da_memoria({"memoria": {"entradas": ponte}})["entradas"] == ponte
+    demais = [*ponte, {"nome": "vida", "modulo": "Jogo.exe", "cadeia_de_ponteiros": [8],
+                       "tipo": "f32"}]
+    with pytest.raises(porta_mod.RecusaError, match="de 1 a 64"):
+        porta_mod._pedido_da_memoria({"memoria": {"entradas": demais}})
+
+
+def test_a_porta_leva_o_modulo_da_varredura_ao_leitor(monkeypatch: pytest.MonkeyPatch,
+                                                      tmp_path: Path) -> None:
+    _memoria_de_mentira(monkeypatch, 0x5000)
+    monkeypatch.setattr(leitor, "processo_do_jogo", lambda raiz, _modulo="": raiz)
+    servico = _servico_da_ponte(tmp_path, None)
+
+    class Fio:
+        def __init__(self, leitura: asyncio.StreamReader) -> None:
+            self.leitura = leitura
+
+        def write(self, dados: bytes) -> None:
+            resposta = servico.atender(json.loads(dados))
+            self.leitura.feed_data(json.dumps(resposta).encode("utf-8") + b"\n")
+
+        async def drain(self) -> None:
+            return None
+
+        def close(self) -> None:
+            return None
+
+    async def abrir(_caminho: str) -> tuple[asyncio.StreamReader, Fio]:
+        leitura = asyncio.StreamReader()
+        return leitura, Fio(leitura)
+
+    monkeypatch.setattr(porta_mod.asyncio, "open_unix_connection", abrir)
+    sessao = SimpleNamespace(permissoes=frozenset({f"ler:{leitor.TOPICO_DA_MEMORIA}"}))
+    pedido = {"tipo": "u64", "valor": MUNDO_DO_JOGO}
+
+    def varrer(params: dict[str, Any]) -> dict[str, Any]:
+        return asyncio.run(Porta._varrer(Porta.__new__(Porta), sessao, "memoria.varrer", params))
+
+    assert varrer(pedido)["contagem"] == 2
+    assert varrer({**pedido, "modulo": "Jogo-Win64-Shipping.exe"})["contagem"] == 1

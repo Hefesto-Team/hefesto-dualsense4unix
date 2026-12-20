@@ -3023,7 +3023,8 @@ class Porta:
         if f"ler:{TOPICO_DA_MEMORIA}" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, f"falta a permissão ler:{TOPICO_DA_MEMORIA}")
         pedido: dict[str, Any] = {
-            k: params[k] for k in ("tipo", "valor", "token", "comparacao") if k in params}
+            k: params[k] for k in ("tipo", "valor", "token", "comparacao", "modulo")
+            if k in params}
         try:
             reader, writer = await asyncio.open_unix_connection(str(caminho_do_soquete()))
         except OSError as exc:

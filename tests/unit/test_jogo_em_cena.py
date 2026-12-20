@@ -3557,3 +3557,66 @@ def test_parametrizado_app_id_variantes(saida: str, expected_wm_class: str) -> N
 
     assert info is not None
     assert info.wm_class == expected_wm_class
+
+
+def _medida_do_nativo() -> Any:
+    import importlib.util
+
+    caminho = Path(__file__).resolve().parents[2] / "scripts" / "medir_o_dualsense_nativo.py"
+    molde = importlib.util.spec_from_file_location("medir_o_dualsense_nativo", caminho)
+    assert molde is not None and molde.loader is not None
+    modulo = importlib.util.module_from_spec(molde)
+    molde.loader.exec_module(modulo)
+    return modulo
+
+
+def _jogo_ficticio(raiz: Path, executavel: bytes, *, sdk: bool = False) -> Path:
+    pasta = raiz / "Jogo Fictício" / "Binaries" / "Win64"
+    pasta.mkdir(parents=True)
+    (pasta / "Jogo-Ficticio.exe").write_bytes(b"MZ" + b"\0" * 64 + executavel + b"\0" * 64)
+    if sdk:
+        (pasta / "libScePad.dll").write_bytes(b"MZ")
+    (raiz / "Jogo Fictício" / "_CommonRedist").mkdir()
+    (raiz / "Jogo Fictício" / "_CommonRedist" / "Componente.exe").write_bytes(b"DualSense")
+    (pasta / "CrashReportClient.exe").write_bytes(b"DualSense")
+    return raiz / "Jogo Fictício"
+
+
+@pytest.mark.parametrize(("executavel", "sdk", "indicios", "veredito"), [
+    (b"", True, {"sdk_da_sony"}, "nativo_provavel"),
+    ("Wireless Controller".encode("utf-16-le"), False, {"haptica_por_audio"}, "provavel"),
+    (b"DualSense", False, {"nome_dualsense"}, "talvez"),
+    (b"XInputGetState", False, set(), "sem_indicio"),
+], ids=["sdk-da-sony", "haptica-por-audio-utf16", "so-o-nome", "nada"])
+def test_a_medida_do_nativo_le_o_executavel_e_larga_o_redistribuivel(
+        tmp_path: Path, executavel: bytes, sdk: bool, indicios: set[str], veredito: str) -> None:
+    medida = _medida_do_nativo()
+    pasta = _jogo_ficticio(tmp_path, executavel, sdk=sdk)
+    assert medida.indicios_da_pasta(pasta) == indicios
+    assert medida.veredito(medida.indicios_da_pasta(pasta)) == veredito
+
+
+def test_a_agulha_partida_entre_dois_blocos_ainda_e_achada(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    medida = _medida_do_nativo()
+    monkeypatch.setattr(medida, "BLOCO", 8)
+    arquivo = tmp_path / "Jogo.exe"
+    arquivo.write_bytes(b"0123" + b"libScePad" + b"4567")
+    assert medida.achar_agulhas(arquivo, {"sdk_da_sony": (b"libScePad",)}) == {"sdk_da_sony"}
+
+
+def test_a_medida_acha_os_jogos_pelas_bibliotecas_da_steam(tmp_path: Path) -> None:
+    medida = _medida_do_nativo()
+    steam = tmp_path / ".local" / "share" / "Steam"
+    outra = tmp_path / "Biblioteca Fictícia"
+    for raiz in (steam, outra):
+        (raiz / "steamapps" / "common").mkdir(parents=True)
+    (steam / "steamapps" / "libraryfolders.vdf").write_text(
+        f'"libraryfolders"\n{{\n\t"0"\n\t{{\n\t\t"path"\t\t"{steam}"\n\t}}\n'
+        f'\t"1"\n\t{{\n\t\t"path"\t\t"{outra}"\n\t}}\n}}\n', encoding="utf-8")
+    (outra / "steamapps" / "appmanifest_9912345.acf").write_text(
+        '"AppState"\n{\n\t"appid"\t\t"9912345"\n\t"name"\t\t"Jogo Fictício"\n'
+        '\t"installdir"\t\t"Jogo Fictício"\n}\n', encoding="utf-8")
+    _jogo_ficticio(outra / "steamapps" / "common", b"", sdk=True)
+    achados = list(medida.jogos(medida.bibliotecas(medida.raizes_da_steam(tmp_path))))
+    assert [(appid, nome) for appid, nome, _ in achados] == [("9912345", "Jogo Fictício")]
