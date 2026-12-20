@@ -18618,6 +18618,10 @@ _SEM_NOME_E_DEPOIS_COM_NOME = {
         [({}, None), ({"/dev/hidraw7": None}, None), ({}, None)],
         [], [],
     ),
+    "o que o boot já viu sem nome": (
+        [({"/dev/hidraw7": None}, None), ({_P1_DO_NOME: _P1_DO_NOME}, _P1_DO_NOME)],
+        [_P1_DO_NOME], [],
+    ),
     "o que chega com nome e sai": (
         [({}, None), ({_P1_DO_NOME: _P1_DO_NOME}, _P1_DO_NOME), ({}, None)],
         [_P1_DO_NOME], [_P1_DO_NOME],
