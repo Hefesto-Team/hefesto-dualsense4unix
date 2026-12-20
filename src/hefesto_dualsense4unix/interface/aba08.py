@@ -592,8 +592,10 @@ CSS += f"""
   @keyframes lt-vez-2{{0%{{visibility:visible}}50%,100%{{visibility:hidden}}}}
   @keyframes lt-vez-3{{0%{{visibility:visible}}33.334%,100%{{visibility:hidden}}}}
   @keyframes lt-vez-4{{0%{{visibility:visible}}25%,100%{{visibility:hidden}}}}
+  @keyframes lt-relogio{{}}
   @media (prefers-reduced-motion:reduce){{
-    .lt-trilho{{display:grid;flex:1;min-width:0;padding:0 10px 0 {FOLGA_DO_LETREIRO_PX}px;animation:none;will-change:auto}}
+    .lt-trilho{{display:grid;flex:1;min-width:0;padding:0 10px 0 {FOLGA_DO_LETREIRO_PX}px;will-change:auto;
+      animation:lt-relogio calc(var(--lt-n)*{_aba_conexoes.SEGUNDOS_DE_CADA_AVISO_PARADO}s) linear infinite}}
     .lt-trilho > .cartao-dica{{grid-area:1/1;min-width:0}}
     .cartao-dica + .cartao-dica::before{{display:none}}
     .letreiro:not(.lt-n1) .lt-trilho > .cartao-dica{{visibility:hidden;
@@ -1975,10 +1977,44 @@ SCRIPT_DO_LETREIRO = r"""
     'use strict';
     if(window.__hefLetreiro) return;
     window.__hefLetreiro = true;
-    var vistas = new WeakSet();
-    function volta(t){
+    var vistas = new WeakSet(), medida = new WeakMap();
+    function volta(t, nome){
       return (t.getAnimations ? t.getAnimations() : []).filter(function(x){
-        return x.animationName === 'lt-corre'; })[0];
+        return x.animationName === (nome || 'lt-corre'); })[0];
+    }
+    var medidor = window.ResizeObserver ? new ResizeObserver(function(es){
+      es.forEach(function(e){
+        var m = medida.get(e.target), w = e.target.offsetWidth;
+        if(m && w) m.w = w;
+      });
+    }) : null;
+    function medir(t){
+      var a = volta(t), w = t.offsetWidth;
+      if(!a || !w) return;
+      medida.set(t, {w: w, d: a.effect.getComputedTiming().duration});
+      if(medidor) medidor.observe(t);
+    }
+    function no_lugar(t, m){
+      var a = volta(t), w = t.offsetWidth;
+      if(!a || !m || !w || a.currentTime === null) return;
+      var d = a.effect.getComputedTiming().duration, voltas = Math.floor(a.currentTime / m.d);
+      var px = (a.currentTime - voltas * m.d) / m.d * m.w;
+      a.currentTime = voltas * d + px / w * d;
+    }
+    function cartoes(t){
+      return Array.prototype.slice.call(t.querySelectorAll(':scope > .cartao-dica'));
+    }
+    function na_vez(t, velho){
+      var r = volta(t, 'lt-relogio'), novos = cartoes(t), antes = cartoes(velho);
+      if(!r || r.currentTime === null || !novos.length) return;
+      var i = antes.length ? Math.floor(r.currentTime / VEZ) % antes.length : 0;
+      var id = antes.length ? antes[i].getAttribute('data-dica-id') : null;
+      var j = novos.map(function(c){ return c.getAttribute('data-dica-id'); }).indexOf(id);
+      var quando = (j < 0 ? Math.min(i, novos.length - 1) : j) * VEZ + r.currentTime % VEZ;
+      t.getAnimations({subtree: true}).forEach(function(a){
+        if(a.animationName === 'lt-relogio' || a.animationName.indexOf('lt-vez-') === 0)
+          a.currentTime = quando;
+      });
     }
     function acertar(t){
       var l = t.closest('.letreiro'), c = t.querySelector('.cartao-dica'), a = volta(t);
@@ -1990,32 +2026,50 @@ SCRIPT_DO_LETREIRO = r"""
       a.currentTime += anda * a.effect.getComputedTiming().duration / t.offsetWidth;
     }
     function todos(){
-      Array.prototype.forEach.call(document.querySelectorAll('.letreiro .lt-trilho'), acertar);
+      Array.prototype.forEach.call(document.querySelectorAll('.letreiro .lt-trilho'), function(t){
+        acertar(t);
+        medir(t);
+      });
     }
-    function tinha_letreiro(r){
-      return Array.prototype.some.call(r.removedNodes, function(n){
-        return n.nodeType === 1 && (n.matches('.letreiro') || !!n.querySelector('.letreiro')); });
+    function trilhos_tirados(r){
+      var v = [];
+      Array.prototype.forEach.call(r.removedNodes, function(n){
+        if(n.nodeType !== 1) return;
+        if(n.matches('.letreiro .lt-trilho')) v.push(n);
+        else v.push.apply(v, n.querySelectorAll('.letreiro .lt-trilho'));
+      });
+      return v;
     }
     var repintura = new MutationObserver(function(rs){
       rs.forEach(function(r){
-        if(!tinha_letreiro(r)) return;
-        Array.prototype.forEach.call(r.target.querySelectorAll('.letreiro .lt-trilho'), function(t){
+        var velhos = trilhos_tirados(r);
+        if(!velhos.length) return;
+        Array.prototype.forEach.call(r.target.querySelectorAll('.letreiro .lt-trilho'), function(t, i){
           var a = volta(t);
           if(a) vistas.add(a);
+          if(i < velhos.length){
+            no_lugar(t, medida.get(velhos[i]));
+            na_vez(t, velhos[i]);
+          }
+          medir(t);
         });
+        velhos.forEach(function(v){ if(medidor) medidor.unobserve(v); });
       });
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-campo="dicas"]'), function(c){
       repintura.observe(c, {childList: true});
     });
     document.addEventListener('animationstart', function(ev){
-      if(ev.animationName === 'lt-corre') acertar(ev.target);
+      if(ev.animationName !== 'lt-corre') return;
+      acertar(ev.target);
+      medir(ev.target);
     }, true);
     requestAnimationFrame(todos);
     window.addEventListener('load', todos);
   })();
   </script>
-""".replace("FOLGA", str(FOLGA_DO_LETREIRO_PX))
+""".replace("FOLGA", str(FOLGA_DO_LETREIRO_PX)).replace(
+    "VEZ", str(1000 * _aba_conexoes.SEGUNDOS_DE_CADA_AVISO_PARADO))
 
 SCRIPT_DAS_FAIXAS = r"""
   <script>
