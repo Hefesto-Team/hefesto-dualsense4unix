@@ -6959,6 +6959,10 @@ def test_a_chave_desligada_para_a_escada_e_religada_volta_ao_degrau(tmp_path: Pa
     caminho = tmp_path / "escada.json"
     edr.gravar_a_escada({str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(1)}}, caminho)
     edr.gravar_a_chave(APPID_DA_ESCADA, False, caminho)
+    for transporte in (edr.RADIO, edr.MISTO):
+        mesa = edr.Mesa(transporte, frozenset({edr.MODO_DUALSENSE}))
+        assert _abrir_o_jogo(caminho, mesa).jogar(edr.USO_PARA_SUBIR_S * 2) == [], CHAVE_POR_JOGO
+    assert edr.ler_a_escada(caminho) == {str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(1)}}
     jogo = _abrir_o_jogo(caminho)
     assert jogo.escada.abertura is None, CHAVE_POR_JOGO
     assert jogo.jogar(edr.USO_PARA_SUBIR_S * 2) == [], CHAVE_POR_JOGO
