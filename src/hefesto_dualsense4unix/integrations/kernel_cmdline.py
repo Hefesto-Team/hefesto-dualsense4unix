@@ -15,7 +15,7 @@ from pathlib import Path
 AUTOSUSPEND_PARAM = "usbcore.autosuspend"
 AUTOSUSPEND_TOKEN = "usbcore.autosuspend=-1"
 QUIRKS_PARAM = "usbcore.quirks"
-HEFESTO_QUIRK_IDS: tuple[str, ...] = ("054c:0ce6:gn", "054c:0df2:gn")
+HEFESTO_QUIRK_IDS: tuple[str, ...] = ("054c:0ce6:gn",)
 SYSFS_QUIRKS = "sys/module/usbcore/parameters/quirks"
 
 OWNER_HEFESTO = "hefesto"
@@ -152,7 +152,7 @@ def _plan_quirks(tokens: Sequence[str]) -> CmdlineAction:
             op=OP_ADD,
             token=merged,
             owner=OWNER_HEFESTO,
-            reason="ausente — o gn do DualSense e do Edge segura o -71 do cabo",
+            reason="ausente — o gn do DualSense segura o -71 do cabo",
         )
     if not changed:
         return CmdlineAction(

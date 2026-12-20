@@ -30,7 +30,7 @@ ls -l /dev/hidraw*
 - **O controle conecta e desconecta em laço** (`dmesg` mostra `error -71` ou
   `device descriptor read/64`): é o controle se enumerando sob carga. O
   instalador põe duas curas, e as duas valem no próximo plugue, sem reiniciar:
-  o `usbcore.quirks=054c:0ce6:gn,054c:0df2:gn` (o controle leva uns segundos a
+  o `usbcore.quirks=054c:0ce6:gn` (o controle leva uns segundos a
   mais para aparecer) e a do `snd_usb_audio`
   (`/etc/modprobe.d/hefesto-dualsense-storm.conf`), que preserva o microfone e
   o fone. O `hefesto-dualsense4unix doctor` diz se falta alguma. A alternativa é

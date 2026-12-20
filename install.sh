@@ -33,7 +33,7 @@ Flags:
                         POR DEFAULT, as regras canônicas + modules-load (uinput, uhid)
                         são aplicadas automaticamente (re-cópia é idempotente).
                         Se Flatpak Hefesto está instalado, também propaga.
-  --with-usb-quirk      sem efeito: o usbcore.quirks=054c:0ce6:gn,054c:0df2:gn
+  --with-usb-quirk      sem efeito: o usbcore.quirks=054c:0ce6:gn
                         (o -71 do cabo) entra por padrão no passo 3e, na linha
                         de partida, e no 3e-quirk, no sysfs deste boot.
   --no-snd-quirk        OPT-OUT do quirk do snd_usb_audio (DEFAULT ON, passo

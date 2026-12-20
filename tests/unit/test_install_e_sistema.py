@@ -1556,7 +1556,7 @@ CMDLINE_AURORA = (
 QUIRK_DO_CABO = "D-2012-O-QUIRK-DO-CABO-E-DO-HEFESTO-E-O-PAD-VIRTUAL-NASCE-SEM-ELE"
 
 
-TOKEN_DO_HEFESTO = "usbcore.quirks=054c:0ce6:gn,054c:0df2:gn"
+TOKEN_DO_HEFESTO = "usbcore.quirks=054c:0ce6:gn"
 
 
 CMDLINE_VIRGEM = "quiet splash loglevel=0"
@@ -1595,11 +1595,10 @@ class TestAuroraJaProve:
         assert auto.owner == kc.OWNER_TERCEIRO
         assert auto.remove_tokens == ()
 
-    def test_o_quirk_ganha_o_edge_no_mesmo_token(self) -> None:
+    def test_o_quirk_ja_posto_fica(self) -> None:
         quirk = _by_param(kc.plan_cmdline(CMDLINE_AURORA))[kc.QUIRKS_PARAM]
-        assert quirk.op == kc.OP_REPLACE
-        assert quirk.remove_tokens == ("usbcore.quirks=054c:0ce6:gn",)
-        assert quirk.token == TOKEN_DO_HEFESTO
+        assert (quirk.op, quirk.owner, quirk.token) == (
+            kc.OP_NONE, kc.OWNER_TERCEIRO, TOKEN_DO_HEFESTO)
 
 
 class TestOQuirkDoCaboEntra:
@@ -1607,7 +1606,7 @@ class TestOQuirkDoCaboEntra:
         quirk = _by_param(kc.plan_cmdline("quiet usbcore.quirks=0bda:8153:k"))[kc.QUIRKS_PARAM]
         assert quirk.op == kc.OP_REPLACE
         assert quirk.owner == kc.OWNER_COMPARTILHADO
-        assert quirk.token == "usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"
+        assert quirk.token == "usbcore.quirks=0bda:8153:k,054c:0ce6:gn"
 
     def test_dois_tokens_viram_um(self) -> None:
         tokens = ["usbcore.quirks=0bda:8153:k", "usbcore.quirks=054c:0df2:gn"]
@@ -1633,9 +1632,10 @@ class TestOQuirkDoCaboEntra:
         assert kc.forbidden_reintroductions([poe])
 
     def test_o_sysfs_ganha_o_que_falta_e_guarda_o_terceiro(self) -> None:
-        assert kc.sysfs_com_o_hefesto("") == "054c:0ce6:gn,054c:0df2:gn"
-        assert kc.sysfs_com_o_hefesto("0bda:8153:k") == "0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"
-        assert kc.sysfs_com_o_hefesto("054c:0ce6:gn") == "054c:0ce6:gn,054c:0df2:gn"
+        assert kc.sysfs_com_o_hefesto("") == "054c:0ce6:gn"
+        assert kc.sysfs_com_o_hefesto("0bda:8153:k") == "0bda:8153:k,054c:0ce6:gn"
+        assert kc.sysfs_com_o_hefesto("054c:0df2:gn") == "054c:0df2:gn,054c:0ce6:gn"
+        assert kc.sysfs_com_o_hefesto("054c:0ce6:g") == "054c:0ce6:gn"
         assert kc.sysfs_com_o_hefesto("0bda:8153:k,054c:0df2:gn,054c:0ce6:gn") is None
 
 
@@ -1651,7 +1651,7 @@ class TestAutosuspendDivergente:
 
 class TestUninstallStrip:
     def test_strip_de_token_compartilhado_preserva_terceiro(self) -> None:
-        token = "usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"
+        token = "usbcore.quirks=0bda:8153:k,054c:0ce6:gn"
         restante, mudou = kc.strip_quirks_token(token)
         assert mudou
         assert restante == "usbcore.quirks=0bda:8153:k"
@@ -1668,7 +1668,7 @@ class TestUninstallStrip:
         assert restante == "usbcore.quirks=054c:0ce6:xyz"
 
     def test_a_devolucao_tira_so_o_nosso(self) -> None:
-        tokens = ["quiet", "usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"]
+        tokens = ["quiet", "usbcore.quirks=0bda:8153:k,054c:0ce6:gn"]
         assert kc.plano_de_devolucao(tokens, "", kc.OWNER_COMPARTILHADO) == [
             ("del", tokens[1]), ("add", "usbcore.quirks=0bda:8153:k")]
         assert kc.plano_de_devolucao(tokens, "", kc.OWNER_TERCEIRO) == []
@@ -5572,13 +5572,13 @@ class TestOEnumerarNaoAbreOQueOKernelAindaCria:
 RAIZ_DO_REPO = Path(__file__).resolve().parents[2]
 
 
-PARTIDA_COM_O_QUIRK = "quiet usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn splash"
+PARTIDA_COM_O_QUIRK = "quiet usbcore.quirks=0bda:8153:k,054c:0ce6:gn splash"
 
 
 PARTIDA_SEM_O_QUIRK = "quiet usbcore.quirks=0bda:8153:k splash"
 
 
-SYSFS_COM_O_QUIRK = "0bda:8153:k,054c:0ce6:gn,054c:0df2:gn\n"
+SYSFS_COM_O_QUIRK = "0bda:8153:k,054c:0ce6:gn\n"
 
 
 def _maquina_do_quirk(raiz: Path, backend: str, partida: str = PARTIDA_SEM_O_QUIRK,
@@ -5649,7 +5649,7 @@ class TestOQuirkDoCaboFicaNaPartida:
 
         tira, poe = kc.plano_do_quirk(PARTIDA_SEM_O_QUIRK.split())
         assert (tira, poe) == (["usbcore.quirks=0bda:8153:k"],
-                               ["usbcore.quirks=0bda:8153:k,054c:0ce6:gn,054c:0df2:gn"])
+                               ["usbcore.quirks=0bda:8153:k,054c:0ce6:gn"])
         pedido = [x for t in tira for x in ("--tira", t)] + ["--poe", poe[0]]
         assert kc.main(["escrever", "--backend", backend, *pedido, *argumentos]) == 0
         tokens = _tokens_da_partida(arquivo, backend, tmp_path)
@@ -5709,7 +5709,7 @@ class TestOQuirkDoCaboFicaNaPartida:
         assert re.search(r'step "3e-quirk" "o usbcore.quirks do Hefesto vale já', install)
 
     def test_o_produto_poe_o_gn_do_cabo_em_toda_partida(self) -> None:
-        assert set(kc.HEFESTO_QUIRK_IDS) == {"054c:0ce6:gn", "054c:0df2:gn"}
+        assert kc.HEFESTO_QUIRK_IDS == ("054c:0ce6:gn",)
         for partida in ("quiet", PARTIDA_COM_O_QUIRK, PARTIDA_SEM_O_QUIRK,
                         "usbcore.quirks=054c:0ce6:g", "usbcore.quirks=054c:0df2:gn"):
             for com_bateria in (False, True):
@@ -5718,7 +5718,7 @@ class TestOQuirkDoCaboFicaNaPartida:
                 quirks = kc.tokens_for_param(final, kc.QUIRKS_PARAM)
                 assert len(quirks) == 1, (partida, final)
                 entradas = quirks[0].split("=", 1)[1].split(",")
-                assert {"054c:0ce6:gn", "054c:0df2:gn"} <= set(entradas), (partida, final)
+                assert "054c:0ce6:gn" in entradas, (partida, final)
                 if "0bda:8153:k" in partida:
                     assert "0bda:8153:k" in entradas, (partida, final)
 
@@ -5899,7 +5899,7 @@ def test_o_pad_virtual_nasce_sem_o_atraso_e_o_quirk_volta(
     assert kernel.ops().ligar("usbip-vudc.0", 0, (0x054C, 0x0CE6)) == 0
     assert (kernel.vhci / "usb5/5-1/quirks").read_text(encoding="ascii") == "0x0\n", (
         QUIRK_DO_CABO)
-    assert kernel.vistos[0] == "0bda:8153:k,054c:0df2:gn", "só o par do pad sai na ligação"
+    assert kernel.vistos[0] == "0bda:8153:k", "o par do pad sai na ligação"
     entradas = kernel.quirks.read_text(encoding="ascii").strip().split(",")
     assert sorted(entradas) == sorted(SYSFS_COM_O_QUIRK.strip().split(","))
     assert (kernel.vhci / "detach").read_text(encoding="ascii") == ""
@@ -6535,7 +6535,7 @@ def test_o_systemd_boot_leva_o_cmdline_a_cada_kernel_pelo_kernel_install(
 
 def test_o_kernelstub_escreve_pelos_proprios_comandos(tmp_path: Path) -> None:
     maquina, _ = _pop(tmp_path)
-    velho = "usbcore.quirks=054c:0ce6:gn,054c:0df2:gn"
+    velho = "usbcore.quirks=054c:0ce6:gn"
     maquina.escrever([], [velho])
     maquina.rodou.clear()
     maquina.escrever([velho], [QUIRK])

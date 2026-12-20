@@ -12701,10 +12701,10 @@ def test_todo_ramo_de_alarme_tem_uma_cena(
 
 
 def test_o_storm_doctor_acusa_a_falta_do_quirk_do_cabo_e_aceita_a_presenca() -> None:
-    for falta in ("", "0bda:8153:k", "054c:0ce6:gn", "054c:0ce6:g,054c:0df2:gn"):
+    for falta in ("", "0bda:8153:k", "054c:0df2:gn", "054c:0ce6:g,054c:0df2:gn"):
         tag, msg = sd.check_quirk(falta)
         assert tag == sd.WARN and "começa a ligar e corta" in msg, (falta, msg)
-    for presente in ("054c:0ce6:gn,054c:0df2:gn", "0bda:8153:k,054c:0df2:gn,054c:0ce6:gn"):
+    for presente in ("054c:0ce6:gn", "0bda:8153:k,054c:0df2:gn,054c:0ce6:gn"):
         assert sd.check_quirk(presente)[0] == sd.OK, presente
 
 

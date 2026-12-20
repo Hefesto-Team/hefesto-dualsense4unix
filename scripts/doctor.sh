@@ -5561,7 +5561,7 @@ _ko_da_casa() {
 }
 
 check_cmdline_quirk() {
-    local visto quirk="usbcore.quirks=054c:0ce6:gn,054c:0df2:gn"
+    local visto quirk="usbcore.quirks=054c:0ce6:gn"
     visto="$(python3 -I "${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py" quirk-ver \
         --kernelstub-conf "${HEFESTO_DOCTOR_KERNELSTUB:-/etc/kernelstub/configuration}" \
         --grub-conf "${HEFESTO_DOCTOR_GRUB:-/etc/default/grub}" \
@@ -6125,7 +6125,7 @@ check_usb_dropout() {
     done
 
     if [[ "${ds_hits:-0}" -gt 0 ]]; then
-        info "o -71 ATINGE o DualSense -- storm port-independente; fix: o usbcore.quirks=054c:0ce6:gn,054c:0df2:gn com a cura do snd_usb_audio (o install põe os dois, preservando o áudio) OU a regra 75 authorized=0 (sem áudio)"
+        info "o -71 ATINGE o DualSense -- storm port-independente; fix: o usbcore.quirks=054c:0ce6:gn com a cura do snd_usb_audio (o install põe os dois, preservando o áudio) OU a regra 75 authorized=0 (sem áudio)"
     else
         info "o -71 deste boot NÃO é do DualSense -- provável outro device (ex: webcam). Valide o udp abrindo a Steam com --watch-dropout."
     fi
@@ -6152,7 +6152,7 @@ suggest_port() {
     bus="$(cat "$ds_dev/busnum" 2>/dev/null)"
     info "DualSense em Bus ${bus}, controlador $(pci_label "$ds_pci")"
     info "  topologia apenas (diagnóstico neutro). O storm -71 é port-independente:"
-    info "  o fix é o usbcore.quirks=054c:0ce6:gn,054c:0df2:gn com a cura do snd_usb_audio (o install põe os dois)"
+    info "  o fix é o usbcore.quirks=054c:0ce6:gn com a cura do snd_usb_audio (o install põe os dois)"
     info "  OU a regra 75 authorized=0 (sem áudio)"
 }
 
