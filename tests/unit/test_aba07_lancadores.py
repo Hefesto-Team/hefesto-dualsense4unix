@@ -981,6 +981,22 @@ def test_o_menu_com_as_permissoes_nao_cobre_o_mais_e_fecha_por_fora_e_pelo_esc(
     assert "data-menu=" not in fechado["blocos"][".ext-lista"]
 
 
+@pytest.mark.parametrize(("larg", "alt"), LARGURAS)
+def test_o_menu_na_coluna_da_esquerda_tambem_nao_cobre_o_mais(navegador, larg, alt) -> None:
+    assert O_MENU_NAO_COBRE_O_MAIS
+    alvo = exp.extensao_html(exp.Extensao("imersao", "Modo imersão", "O jogo chega ao controle.",
+                                          JANELA, menu=exp.menu_html("imersao", _PERMISSOES_LONGAS)))
+    vizinha = exp.extensao_html(exp.Extensao("vizinha", "Vizinha", "Outra extensão.", JANELA))
+    pg = navegador.new_page(viewport={"width": larg, "height": alt})
+    try:
+        _a_07_com(pg, alvo + vizinha)
+        medida = pg.evaluate(_MEDIR_O_MENU)
+    finally:
+        pg.close()
+    assert not medida["direita"] and medida["alto"] > alt / 2
+    assert medida["livre"] and medida["dentro"]
+
+
 def test_o_menu_mais_alto_que_a_janela_cabe_nela_e_mostra_a_ultima_permissao(navegador) -> None:
     assert O_MENU_NAO_COBRE_O_MAIS
     menu = exp.menu_html("imersao", _PERMISSOES_LONGAS * 3)
