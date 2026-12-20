@@ -249,11 +249,13 @@ def comando_fora_da_caixa(nome: str, caminho: str, pastas: Sequence[Path]) -> st
 
 
 class RecusaError(Exception):
-    def __init__(self, codigo: int, frase: str, dados: dict[str, Any] | None = None) -> None:
+    def __init__(self, codigo: int, frase: str, dados: dict[str, Any] | None = None,
+                 *, conta: bool = True) -> None:
         super().__init__(frase)
         self.codigo = codigo
         self.frase = frase
         self.dados = dados
+        self.conta = conta
 
 
 @dataclass
@@ -629,7 +631,14 @@ def _recusa_da_secao(canal: str, uniq: str) -> RecusaError:
     return RecusaError(
         CODE_NAO_ESCREVEU,
         f"a seção {_NOME_DA_SECAO[secao]} deste controle não está no modo da extensão",
-        {"canal": canal, "secao": secao, "modo": modo})
+        {"canal": canal, "secao": secao, "modo": modo}, conta=False)
+
+
+def _recusa_dos_controles() -> RecusaError:
+    return RecusaError(
+        CODE_NAO_ESCREVEU,
+        f"a seção {_NOME_DA_SECAO['controles']} deste controle não está no modo da extensão",
+        conta=False)
 
 
 def _a_secao_cala(fonte: Any, origem: str, canal: str, uniq: str) -> bool:
@@ -1456,7 +1465,9 @@ class Porta:
         return True
 
     def _contar_a_recusa(self, mod_id: str, recusa: RecusaError) -> None:
-        fila = self._recusas.setdefault(mod_id, deque(maxlen=GUARDA_DAS_RECUSAS))
+        if not recusa.conta:
+            return
+        fila =self._recusas.setdefault(mod_id, deque(maxlen=GUARDA_DAS_RECUSAS))
         fila.append((self._relogio(), self._parede(), recusa.codigo,
                      " ".join(recusa.frase.split())[:TETO_DA_FRASE_DA_RECUSA]))
         if self.ao_recusar is not None:
@@ -1931,8 +1942,7 @@ class Porta:
         alvos = sorted(no_modo) if alvo == TODOS_OS_CONTROLES else [
             a for a in (chave_de_sensor(alvo),) if a in no_modo]
         if not alvos:
-            raise RecusaError(
-                CODE_NAO_ESCREVEU, "a seção Controles deste controle não está no modo da extensão")
+            raise _recusa_dos_controles()
         try:
             for um in alvos:
                 PESO_DA_MIRA.pedir(sessao.mod_id, um, float(ganho), ate_ms)
@@ -2284,8 +2294,7 @@ class Porta:
         alvos = sorted(no_modo) if alvo == TODOS_OS_CONTROLES else [
             a for a in (chave_de_sensor(alvo),) if a in no_modo]
         if not alvos:
-            raise RecusaError(
-                CODE_NAO_ESCREVEU, "a seção Controles deste controle não está no modo da extensão")
+            raise _recusa_dos_controles()
         for um in alvos:
             PESO_DA_MIRA.desligar(sessao.mod_id, um)
         self._vigiar_o_peso()
@@ -2301,8 +2310,7 @@ class Porta:
             raise RecusaError(CODE_INVALID_PARAMS, "vibracao.escala pede a escala de 0 a 1")
         chave = chave_de_sensor(uniq)
         if escala < 1 and chave not in self._no_modo_da_extensao(sessao):
-            raise RecusaError(
-                CODE_NAO_ESCREVEU, "a seção Controles deste controle não está no modo da extensão")
+            raise _recusa_dos_controles()
         ESCALA_DA_VIBRACAO.pedir(sessao.mod_id, uniq, float(escala))
         self._escalas = {(d, u) for d, u in self._escalas
                          if d != sessao.mod_id or chave_de_sensor(u) != chave}

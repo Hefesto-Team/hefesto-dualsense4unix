@@ -181,6 +181,7 @@ import textwrap
 from collections.abc import Sequence
 from hefesto_dualsense4unix.core import roteador_de_movimento as roteador
 from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
+from hefesto_dualsense4unix.daemon.lifecycle import MODO_NAVEGACAO
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo
 from hefesto_dualsense4unix.integrations import prontuario_dos_jogos
 from hefesto_dualsense4unix.integrations.leitor_do_estado import ChavesDaMemoria
@@ -6756,6 +6757,52 @@ def test_a_releitura_do_tato_vivo_para_o_pulso_e_solta_o_corpo_de_quem_perdeu_a_
     assert (("luz.pulso", {"uniq": P1_E19, "parar": True}) in mesa.escritas) is para, mesa.escritas
     assert (corpo_depois is None) is para
     assert tv.modos_da_aba_ditos()[0]["secoes"]["luz"] == depois
+
+
+A_SECAO_NAO_ENTREGUE_NAO_BARRA = "D-2012-A-RECUSA-DA-SECAO-NAO-ENTREGUE-NAO-CONTA-NA-BARRADA"
+
+
+def _linha_do_cartao(porta: Porta) -> Any:
+    conta = porta.recusas_de(MOD_E19)
+    if conta is None:
+        return None
+    return porta_mod.recusas_da_linha({
+        "total": conta.total, "por_motivo": {str(c): n for c, n in conta.por_motivo.items()},
+        "frase": conta.ultima, "motivo": conta.codigo, "em": conta.em}, time.time())
+
+
+@pytest.mark.parametrize("modo", [tv.MODO_DUALSENSE, tv.MODO_XBOX, MODO_NAVEGACAO])
+def test_pedir_a_secao_nao_entregue_nao_barra_e_o_pedido_sem_permissao_segue_barrando(
+        monkeypatch: pytest.MonkeyPatch, modo: str) -> None:
+    mesa = _MesaE19(monkeypatch)
+    mesa.fonte.modo_de = lambda _u: modo
+    vezes = porta_mod.PISO_DAS_RECUSAS + 10
+
+    async def roteiro(pedir: Callable[..., Any], porta: Porta) -> dict[str, Any]:
+        mesa.ler(_perfil(MODO_AUTOMATICO, {P2_E19: DELA}))
+        recusadas = []
+        for vez in range(vezes):
+            uniq = (P1_E19, P2_E19, P3, P4)[vez % 4]
+            for metodo in ("leds.set", "vibracao.set", "vibracao.escala"):
+                recusadas.append(await pedir(metodo, {"uniq": uniq, **ESCREVEM[metodo][1]}))
+        gatilho = await pedir("gatilho.set", {"uniq": P2_E19, **ESCREVEM["gatilho.set"][1]})
+        secao = _linha_do_cartao(porta)
+        abusos = [await pedir("lancador.jogos", {"jogos": []}) for _ in range(vezes)]
+        return {"recusadas": recusadas, "gatilho": gatilho, "secao": secao,
+                "abuso": _linha_do_cartao(porta), "abusos": abusos}
+
+    r = _pela_porta_e19(mesa, roteiro)
+    assert all(p.get("error", {}).get("code") == CODE_NAO_ESCREVEU for p in r["recusadas"]), (
+        "a seção não entregue segue recusada: a tela é soberana")
+    assert "result" in r["gatilho"], r["gatilho"]
+    assert {p["uniq"] for _m, p in mesa.escritas} == {P2_E19}, mesa.escritas
+    assert r["secao"] is None, (
+        f"{A_SECAO_NAO_ENTREGUE_NAO_BARRA}: {len(r['recusadas'])} pedidos à seção que a pessoa não "
+        f"entregou deixaram o cartão «Barrada» ({r['secao']})")
+    assert all(p.get("error", {}).get("code") == CODE_SEM_PERMISSAO for p in r["abusos"]), (
+        r["abusos"][0])
+    assert r["abuso"] is not None and r["abuso"].total == vezes, (
+        "o pedido sem permissão é o abuso que a «Barrada» conta, e só ele")
 
 
 class _Processo:
