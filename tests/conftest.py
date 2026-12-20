@@ -2661,9 +2661,7 @@ def _nenhum_pad_em_usb_na_suite(
             setattr(hidraw_broker, nome, valor)
 
 
-CRIADORES_DE_NO_NA_VIGIA: tuple[str, ...] = (
-    "uinput_gamepad", "uinput_mouse", "uinput_keyboard", "uhid_gamepad",
-)
+CRIADORES_DE_NO_NA_VIGIA: tuple[str, ...] = ("uinput_gamepad", "uinput_mouse", "uhid_gamepad")
 
 
 @pytest.fixture(autouse=True, scope="session")
