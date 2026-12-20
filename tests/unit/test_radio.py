@@ -1564,7 +1564,7 @@ def test_quem_espera_vaga_nao_acorda_a_volta_e_a_resposta_acorda(
     assert sub._volta_pedida is True and sub._acordar.is_set()
 
 
-def test_a_ponte_do_som_calada_fica_de_pe_no_prazo_e_cede_a_quem_espera_vaga(
+def test_a_ponte_do_som_calada_fica_de_pe_na_pausa_e_cede_a_quem_espera_vaga(
     som: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sub, _ = som
@@ -1576,7 +1576,7 @@ def test_a_ponte_do_som_calada_fica_de_pe_no_prazo_e_cede_a_quem_espera_vaga(
     ponte = sub._pontes[CONTROLE_1_A3]
     assert sub._modo_da_ponte[CONTROLE_1_A3] == "som"
     tocando[0] = False
-    agora[0] += mod.PONTE_CALADA_FICA_S - 1
+    agora[0] += 1
     sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
     assert sub._pontes.get(CONTROLE_1_A3) is ponte, (
         "a ponte desceu na primeira pausa e o próximo som chega mudo")
@@ -1584,14 +1584,8 @@ def test_a_ponte_do_som_calada_fica_de_pe_no_prazo_e_cede_a_quem_espera_vaga(
     sub._esperando_vaga = frozenset({(CONTROLE_2_A3, "som")})
     sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
     assert CONTROLE_1_A3 not in sub._pontes, "a ponte calada segurou a vaga de quem quer tocar"
-    tocando[0] = True
-    sub._esperando_vaga = frozenset()
-    sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
-    tocando[0] = False
-    agora[0] += mod.PONTE_CALADA_FICA_S + 1
-    sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
-    assert CONTROLE_1_A3 not in sub._pontes, "a ponte calada passou do prazo e não desceu"
     assert sub.por_que_sem_ponte(CONTROLE_1_A3), "a ponte desceu sem dizer o porquê à tela"
+    sub._esperando_vaga = frozenset()
     monkeypatch.setattr(_PonteDeMentira, "levou_algo", lambda _self: False)
     tocando[0] = True
     sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
@@ -1599,6 +1593,44 @@ def test_a_ponte_do_som_calada_fica_de_pe_no_prazo_e_cede_a_quem_espera_vaga(
     agora[0] += 1
     sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
     assert CONTROLE_1_A3 not in sub._pontes, "a ponte do fluxo mudo ficou de pé sem ter levado som"
+
+
+CONTROLE_4_A3 = "aa:bb:cc:00:00:04"
+
+
+def test_a_ponte_que_levou_som_fica_de_pe_calada_sem_prazo_de_p1_a_p4(
+    som: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sub, _ = som
+    mesa = (CONTROLE_1_A3, CONTROLE_2_A3, CONTROLE_3, CONTROLE_4_A3)
+    sub.governador = _dois_adaptadores_de_pe(_Relogio(), _Diario(), {
+        CONTROLE_1_A3: ADAPTADOR_A_A3, CONTROLE_2_A3: ADAPTADOR_A_A3,
+        CONTROLE_3: ADAPTADOR_B_A3, CONTROLE_4_A3: ADAPTADOR_B_A3})
+    agora = [100.0]
+    sub._relogio = lambda: agora[0]
+    tocando = [True]
+    monkeypatch.setattr(af, "sink_esta_tocando", lambda nome, *_a, **_k: tocando[0])
+    sub._casar_as_pontes([_Controle(u) for u in mesa])
+    pontes = {u: sub._pontes[u] for u in mesa}
+
+    tocando[0] = False
+    for passo in (45.0, 600.0):
+        agora[0] += passo
+        sub._casar_as_pontes([_Controle(u) for u in mesa])
+        assert {u: sub._pontes.get(u) for u in mesa} == pontes, (
+            f"a ponte calada desceu com {passo:.0f} s de silêncio e o primeiro som se perde "
+            "(D-1912-A-PONTE-QUE-LEVOU-SOM-FICA-DE-PE-CALADA)")
+    assert sub._proximo_prazo(None) is None, "a ponte calada ainda acorda a volta por um prazo"
+
+    sub._casar_as_pontes([_Controle(u) for u in mesa if u != CONTROLE_2_A3])
+    assert CONTROLE_2_A3 not in sub._pontes and pontes[CONTROLE_2_A3].desceu, (
+        "o controle saiu e a ponte dele ficou de pé")
+    assert all(sub._pontes.get(u) is pontes[u] for u in mesa if u != CONTROLE_2_A3)
+
+    sub._esperando_vaga = frozenset({(CONTROLE_2_A3, "som")})
+    sub._casar_as_pontes([_Controle(u) for u in mesa])
+    assert not any(u in sub._pontes for u in (CONTROLE_1_A3, CONTROLE_3, CONTROLE_4_A3)), (
+        "a ponte calada segurou a vaga de quem quer tocar")
 
 
 def test_a_ponte_que_terminou_sozinha_sai_e_a_sob_demanda_religa(som: Any) -> None:
