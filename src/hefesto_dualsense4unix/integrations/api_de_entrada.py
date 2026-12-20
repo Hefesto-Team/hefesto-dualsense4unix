@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import mmap
+import os
 import struct
 from dataclasses import dataclass, field
 from enum import Enum
@@ -15,6 +16,7 @@ except ImportError:  # pragma: no cover
 logger = get_logger(__name__)
 
 _TETO_IMPORTS = 1024
+_TETO_AO_LADO = 4096
 
 _TAM_CABECALHO = 0x400
 
@@ -25,7 +27,16 @@ class Familia(str, Enum):
     DINPUT = "dinput"
     RAWINPUT = "rawinput"
     DUALSHOCK = "dualshock"
+    SONY_SDK = "sony_sdk"
+    STEAM_INPUT_DS = "steam_input_ds"
+    HAPTICA_POR_AUDIO = "haptica_por_audio"
 
+
+def _ascii_e_utf16(*textos: str) -> tuple[bytes, ...]:
+    return tuple(c for texto in textos for c in (texto.encode(), texto.encode("utf-16-le")))
+
+
+_PREFIXO_DO_SDK_DA_SONY = "libscepad"
 
 AGULHAS: dict[Familia, tuple[bytes, ...]] = {
     Familia.SDL: (b"SDL2.dll", b"SDL3.dll", b"libSDL2-2.0.so", b"libSDL3.so"),
@@ -33,10 +44,17 @@ AGULHAS: dict[Familia, tuple[bytes, ...]] = {
     Familia.DINPUT: (b"dinput8.dll", b"DINPUT8.dll"),
     Familia.RAWINPUT: (b"RegisterRawInputDevices",),
     Familia.DUALSHOCK: (b"WinDualShock", b"DualShock"),
+    Familia.SONY_SDK: _ascii_e_utf16("libScePad", "LIBSCEPAD", _PREFIXO_DO_SDK_DA_SONY),
+    Familia.STEAM_INPUT_DS: (b"SetDualSenseTriggerEffect",),
+    Familia.HAPTICA_POR_AUDIO: _ascii_e_utf16("Wireless Controller"),
 }
+
+RECURSOS_DO_DUALSENSE = frozenset(
+    {Familia.SONY_SDK, Familia.STEAM_INPUT_DS, Familia.HAPTICA_POR_AUDIO})
 
 
 class Veredito(str, Enum):
+    USA_RECURSOS_DO_DUALSENSE = "usa_recursos_do_dualsense"
     ENTENDE_DUALSENSE = "entende_dualsense"
     INDECISO = "indeciso"
     SEM_EVIDENCIA = "sem_evidencia"
@@ -53,6 +71,8 @@ class Evidencia:
     def veredito(self) -> Veredito:
         if not self.executavel or not self.familias:
             return Veredito.SEM_EVIDENCIA
+        if self.familias & RECURSOS_DO_DUALSENSE:
+            return Veredito.USA_RECURSOS_DO_DUALSENSE
         if Familia.SDL in self.familias or Familia.DUALSHOCK in self.familias:
             return Veredito.ENTENDE_DUALSENSE
         if Familia.XINPUT in self.familias:
@@ -150,9 +170,21 @@ def varrer_agulhas(executavel: Path) -> frozenset[Familia]:
     return frozenset(achadas)
 
 
+def _sdk_da_sony_ao_lado(executavel: Path) -> bool:
+    try:
+        with os.scandir(executavel.parent) as entradas:
+            return any(
+                e.name.lower().startswith(_PREFIXO_DO_SDK_DA_SONY) and e.is_file()
+                for _, e in zip(range(_TETO_AO_LADO), entradas, strict=False))
+    except OSError:
+        return False
+
+
 def examinar(executavel: Path) -> Evidencia:
     imports = ler_imports(executavel)
     familias = varrer_agulhas(executavel)
+    if executavel.is_file() and _sdk_da_sony_ao_lado(executavel):
+        familias = familias | {Familia.SONY_SDK}
     tem_import_xinput = any("xinput" in nome for nome in imports)
     return Evidencia(
         executavel=executavel,
@@ -240,6 +272,7 @@ def examinar_pasta(raiz: Path) -> Evidencia:
 
 __all__ = [
     "AGULHAS",
+    "RECURSOS_DO_DUALSENSE",
     "Evidencia",
     "Familia",
     "Veredito",
