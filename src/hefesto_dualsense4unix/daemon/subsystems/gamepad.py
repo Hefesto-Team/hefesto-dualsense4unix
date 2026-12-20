@@ -786,8 +786,36 @@ def _o_fisico_esta_exposto(daemon: Any) -> bool:
         return True
 
 
+def _a_roupa_pedida(daemon: Any) -> object:
+    pedida = getattr(daemon, "roupa_do_pad", None)
+    if pedida is not None or getattr(daemon, "_roupa_da_largada_lida", False) is True:
+        return pedida
+    from hefesto_dualsense4unix.utils import sd_notify
+
+    if not sd_notify.herdados_com_prefixo("hefesto-uhid-"):
+        return pedida
+    try:
+        daemon._roupa_da_largada_lida = True
+    except AttributeError:
+        return pedida
+    from hefesto_dualsense4unix.daemon.launch_env import a_roupa_da_largada_viva
+
+    try:
+        viva = a_roupa_da_largada_viva()
+    except Exception as exc:
+        logger.debug("roupa_da_largada_nao_lida", err=str(exc))
+        return pedida
+    if viva is None:
+        return pedida
+    marker, roupa = viva
+    daemon.roupa_do_pad = roupa
+    daemon._roupa_da_largada_no_boot = marker
+    logger.info("roupa_da_largada_no_boot", appid=marker[0], roupa=f"{roupa:04x}")
+    return roupa
+
+
 def a_roupa_que_o_pad_veste(daemon: Any) -> int:
-    pedida = roupa_normalizada(getattr(daemon, "roupa_do_pad", None))
+    pedida = roupa_normalizada(_a_roupa_pedida(daemon))
     if pedida == ROUPA_PADRAO:
         return pedida
     if _o_fisico_esta_exposto(daemon) or not _o_broker_atende(daemon):

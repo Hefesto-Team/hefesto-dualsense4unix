@@ -8,6 +8,7 @@ import os
 import threading
 import time
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from concurrent.futures import Future
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -740,6 +741,7 @@ def arm_launch_profile(
     appid, epoch = marker
     moment = now if now is not None else time.time()
     if (moment - epoch) > LAUNCH_ARM_WINDOW_SEC:
+        _rearmar_a_roupa_do_jogo_vivo(daemon, (appid, epoch), base_dir)
         return None
     armado_antes = getattr(daemon, "_launch_armed_for", None)
     if armado_antes == (appid, epoch):
@@ -2749,6 +2751,68 @@ def _guardar_a_roupa_da_largada(
             pasta / _ROUPA_DO_ARME, f"appid={marker[0]}\nepoch={marker[1]}\nroupa={roupa}\n")
     except OSError as exc:
         logger.warning("launch_arm_roupa_da_largada_nao_guardada", appid=marker[0], err=str(exc))
+
+
+def a_roupa_da_largada_viva(
+    base_dir: Path | None = None,
+) -> tuple[tuple[int, int], int] | None:
+    marker = read_last_run_marker(base_dir)
+    if marker is None:
+        return None
+    guardada = _a_roupa_que_o_arme_guardou(marker, base_dir)
+    if guardada is None:
+        return None
+    from hefesto_dualsense4unix.integrations.steam_launch_options import appids_de_jogo_vivos
+
+    if marker[0] not in appids_de_jogo_vivos():
+        return None
+    return marker, guardada
+
+
+def _rearmar_a_roupa_do_jogo_vivo(
+    daemon: Any, marker: tuple[int, int], base_dir: Path | None
+) -> None:
+    if getattr(daemon, "_launch_armed_for", None) is not None:
+        return
+    conferida = getattr(daemon, "_roupa_da_largada_conferida", None)
+    if not (isinstance(conferida, tuple) and conferida[0] == marker):
+        conferida = (marker, _ler_fora_do_laco(lambda: a_roupa_da_largada_viva(base_dir)))
+        daemon._roupa_da_largada_conferida = conferida
+    pendente = conferida[1]
+    if pendente is None or not pendente.done():
+        return
+    daemon._roupa_da_largada_conferida = (marker, None)
+    try:
+        viva = pendente.result()
+    except Exception as exc:
+        logger.warning("launch_arm_roupa_do_jogo_vivo_nao_lida", appid=marker[0], err=str(exc))
+        return
+    if viva is None or viva[0] != marker:
+        if getattr(daemon, "_roupa_da_largada_no_boot", None) == marker:
+            _soltar_a_trava_do_lancamento(daemon)
+            _vestir_para_o_jogo(daemon, marker[0], ROUPA_PADRAO)
+        return
+    roupa = viva[1]
+    if roupa == ROUPA_PADRAO:
+        return
+    daemon._launch_armed_for = marker
+    logger.info("launch_arm_roupa_do_jogo_vivo", appid=marker[0], roupa=f"{roupa:04x}")
+    _soltar_a_trava_do_lancamento(daemon)
+    _vestir_para_o_jogo(daemon, marker[0], roupa)
+    _travar_o_pad_que_o_jogo_vai_abrir(daemon, marker[0], marker[1])
+
+
+def _ler_fora_do_laco(ler: Callable[[], Any]) -> Future[Any]:
+    from hefesto_dualsense4unix.profiles.manager import FIO_DO_PERFIL
+
+    if _no_laco_do_servico():
+        return FIO_DO_PERFIL.submit(ler)
+    lida: Future[Any] = Future()
+    try:
+        lida.set_result(ler())
+    except Exception as exc:
+        lida.set_exception(exc)
+    return lida
 
 
 def _o_computador_lido() -> Any:

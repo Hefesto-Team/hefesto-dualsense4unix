@@ -13517,9 +13517,8 @@ def test_o_arme_que_fica_no_edge(arme: Path, monkeypatch: pytest.MonkeyPatch, ca
 A_ROUPA_DA_LARGADA_SOBREVIVE = "D-2012-A-ROUPA-DA-LARGADA-SOBREVIVE-AO-REINICIO"
 
 
-@pytest.mark.parametrize("jogador", [2, 3, 4])
 def test_o_servico_reiniciado_no_meio_do_jogo_veste_a_roupa_da_largada(
-    arme: Path, monkeypatch: pytest.MonkeyPatch, jogador: int
+    arme: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _lancar(arme, _SEM_PERFIL, roupa=ROUPA_COMUM)
     antes = _DaemonDoArme()
@@ -13533,13 +13532,87 @@ def test_o_servico_reiniciado_no_meio_do_jogo_veste_a_roupa_da_largada(
     assert [r for r, _t, _a in depois.vestidas] == [ROUPA_COMUM], A_ROUPA_DA_LARGADA_SOBREVIVE
     monkeypatch.setattr(gp, "_o_broker_atende", lambda d: True)
     coop = CoopManager(cast(Any, depois))
-    assert coop._roupa() == ROUPA_COMUM, f"o P{jogador} que chega depois veste a roupa da largada"
+    assert coop._roupa() == ROUPA_COMUM, "o jogador que chega depois veste a roupa da largada"
 
-    outro = 1000 + jogador
+    outro = _SEM_PERFIL + 1
     (arme / "last_run").write_text(f"appid={outro}\nepoch=1010\npid=2\n", encoding="utf-8")
     novo = _DaemonDoArme()
     le.arm_launch_profile(novo, base_dir=arme, now=1011.0)
     assert novo.vestidas == [], "a roupa guardada é só do lançamento que a leu"
+
+
+def _os_jogos_vivos(
+    monkeypatch: pytest.MonkeyPatch, vivos: set[int], fios: list[int] | None = None
+) -> None:
+    from hefesto_dualsense4unix.integrations import steam_launch_options
+
+    def ler(proc: Any = None) -> set[int]:
+        if fios is not None:
+            fios.append(threading.get_ident())
+        return vivos
+
+    monkeypatch.setattr(steam_launch_options, "appids_de_jogo_vivos", ler)
+
+
+@pytest.mark.parametrize(
+    "caso", ["jogo-vivo", "no-laco", "jogo-fechado", "fechou-depois-do-boot", "sem-herdado"])
+def test_o_reinicio_tardio_veste_a_roupa_da_largada_so_com_o_jogo_vivo(
+    arme: Path, monkeypatch: pytest.MonkeyPatch, caso: str
+) -> None:
+    from hefesto_dualsense4unix.profiles.manager import FIO_DO_PERFIL
+
+    _lancar(arme, _SEM_PERFIL, roupa=ROUPA_COMUM)
+    le.arm_launch_profile(_DaemonDoArme(), base_dir=arme, now=1001.0)
+    os.utime(arme / f"steam_app_{_SEM_PERFIL}.env", (1000.4, 1000.4))
+    monkeypatch.setattr(gp, "_o_broker_atende", lambda d: True)
+    herdados = [] if caso == "sem-herdado" else ["hefesto-uhid-0ce6-01-02fe00000001"]
+    monkeypatch.setattr(sd_notify, "herdados_com_prefixo", lambda prefixo: herdados)
+    fios: list[int] = []
+    _os_jogos_vivos(monkeypatch, {_SEM_PERFIL}, fios)
+    depois = _DaemonDoArme(roupa=cast(int, None))
+    no_boot = gp.a_roupa_que_o_pad_veste(depois)
+    if caso == "sem-herdado":
+        assert no_boot == ROUPA_PADRAO and fios == [], "sem herdado, o boot não lê o disco"
+        return
+    assert no_boot == ROUPA_COMUM, (
+        "o P1 do boot com o jogo vivo nasce na roupa da largada, antes do arme")
+    if caso == "jogo-fechado":
+        depois = _DaemonDoArme()
+    if caso in ("jogo-fechado", "fechou-depois-do-boot"):
+        _os_jogos_vivos(monkeypatch, set())
+    tarde = 1000.0 + 10 * le.LAUNCH_ARM_WINDOW_SEC
+    fios.clear()
+
+    def armar_tarde() -> None:
+        le.arm_launch_profile(depois, base_dir=arme, now=tarde)
+        if caso == "no-laco":
+            assert depois.vestidas == [], "o laço não espera a leitura do disco"
+            FIO_DO_PERFIL.submit(lambda: None).result(timeout=5)
+            assert fios and threading.get_ident() not in fios, "a leitura rodou no laço"
+        le.arm_launch_profile(depois, base_dir=arme, now=tarde + 1.0)
+        le.arm_launch_profile(depois, base_dir=arme, now=tarde + 2.0)
+
+    async def no_laco() -> None:
+        armar_tarde()
+
+    if caso == "no-laco":
+        asyncio.run(no_laco())
+    else:
+        armar_tarde()
+
+    if caso == "jogo-fechado":
+        assert depois.vestidas == [] and getattr(depois, "_pad_travado_pelo_lancamento", None) is None
+        return
+    if caso == "fechou-depois-do-boot":
+        assert [r for r, _t, _a in depois.vestidas] == [ROUPA_PADRAO], (
+            "o jogo fechou entre o boot e o arme: o pad volta ao Edge")
+        return
+    assert depois.vestidas == [(ROUPA_COMUM, None, 0)], A_ROUPA_DA_LARGADA_SOBREVIVE
+    assert depois._pad_travado_pelo_lancamento == (_SEM_PERFIL, 1000)
+    assert CoopManager(cast(Any, depois))._roupa() == ROUPA_COMUM
+    monkeypatch.setattr(lc, "vestir_a_roupa", lambda d, r: d.vestidas.append((r, None, -1)))
+    lc._soltar_o_pad_do_lancamento(depois, lc.MOTIVO_DA_AUTORIDADE)
+    assert depois.vestidas[-1] == (ROUPA_PADRAO, None, -1), "o fim do jogo devolve o Edge"
 
 
 def test_a_soltura_sem_roupa_nao_mexe(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -15817,6 +15890,37 @@ def test_o_pad_herdado_sai_antes_do_xbox_do_mesmo_jogador_nascer(
         if pad is not None:
             pad.stop()
         nos[jogador].kernel.close()
+
+
+@pytest.mark.parametrize("vivo", [True, False])
+@pytest.mark.parametrize("jogador", [1, 2, 3, 4])
+def test_o_reinicio_com_o_jogo_vivo_adota_o_herdado_na_roupa_da_largada(
+    systemd: _Systemd, ensaio: EnsaioDoGadget, no_uhid: _Uhid, arme: Path,
+    monkeypatch: pytest.MonkeyPatch, jogador: int, vivo: bool,
+) -> None:
+    _lancar(arme, _SEM_PERFIL, roupa=ROUPA_COMUM)
+    le.arm_launch_profile(_DaemonDoArme(), base_dir=arme, now=1001.0)
+    _os_jogos_vivos(monkeypatch, {_SEM_PERFIL} if vivo else set())
+    monkeypatch.setattr(gp, "_o_broker_atende", lambda d: True)
+    nos = _herdados_de_outra_roupa(systemd, (jogador,))
+    roupa = gp.a_roupa_que_o_pad_veste(SimpleNamespace(roupa_do_pad=None, _native_mode=False))
+    velho = nos[jogador]
+    ensaio.enumerado = (f"hidraw{jogador}", _interface(jogador))
+    pad = ensaio.pad(player=jogador, identity=_aparelho(jogador), product=roupa)
+    try:
+        assert pad.start() is True
+        if vivo:
+            assert velho.vivo() and not velho.removido(), (
+                f"o P{jogador} do boot com o jogo vivo soltou o nó que o jogo segura: "
+                "D-2511-O-DEPOSITO-DOS-NOS-VALE-NA-QUEDA-E-NO-REINICIO-E-SAI-NO-STOP")
+            assert pad.__dict__.get("_no_deposito") == velho.nome
+        else:
+            assert not velho.vivo() and velho.removido(), (
+                f"com o jogo fechado, o herdado do P{jogador} sai antes do novo nascer")
+    finally:
+        pad.stop()
+        uhid.esperar_as_descidas(5.0)
+        velho.kernel.close()
 
 
 def test_o_controle_que_sai_com_o_servico_de_pe_tira_o_no_do_deposito(
