@@ -6557,3 +6557,337 @@ def test_o_jogo_da_steam_tambem_nasce_sem_a_variavel(
     with pytest.raises(_ExecError):
         leitor._ser_pai(["jogo"])
     assert "HEFESTO_JOGO" not in pai.vistos[-1]
+
+
+from hefesto_dualsense4unix.daemon.subsystems import gatilho_do_jogo as gdj
+from hefesto_dualsense4unix.integrations import escada_de_rotas as edr
+from hefesto_dualsense4unix.integrations.envs_do_lancamento import VARIAVEIS_DA_ROTA
+
+APPID_DA_ESCADA = 9912345
+_LANCADOR_DA_ESCADA = Path(__file__).resolve().parents[2] / "assets" / "hefesto-launch.sh"
+_CABO_DUALSENSE = edr.Mesa(edr.CABO, frozenset({edr.MODO_DUALSENSE}))
+
+
+class _Relogio:
+    def __init__(self, escada: edr.EscadaDeRotas, mesa: edr.Mesa,
+                 appid: int = APPID_DA_ESCADA) -> None:
+        self.escada, self.mesa, self.appid = escada, mesa, appid
+        self.agora, self.apertos, self.vibracoes = 1000.0, 0, 0
+
+    def tique(self, **extra: Any) -> str | None:
+        return self.escada.tique(edr.Leitura(
+            appid=self.appid, mesa=self.mesa, agora=self.agora,
+            apertos=self.apertos, vibracoes=self.vibracoes, **extra))
+
+    def jogar(self, segundos: float, *, aperta: bool = True, vibra: bool = True) -> list[str]:
+        mudancas: list[str] = []
+        fim = self.agora + segundos
+        while self.agora < fim:
+            self.agora += 30.0
+            self.apertos += int(aperta)
+            self.vibracoes += int(vibra)
+            mudou = self.tique()
+            if mudou is not None:
+                mudancas.append(mudou)
+        return mudancas
+
+
+def _abrir_o_jogo(caminho: Path, mesa: edr.Mesa = _CABO_DUALSENSE,
+                  chegou: bool = True) -> _Relogio:
+    relogio = _Relogio(edr.EscadaDeRotas(caminho, lambda _a, _r: chegou), mesa)
+    assert relogio.tique() is None
+    return relogio
+
+
+def _degrau(caminho: Path, transporte: str = edr.CABO) -> edr.Degrau:
+    return edr.degrau_de(edr.ler_a_escada(caminho), APPID_DA_ESCADA, transporte)
+
+
+def test_dez_minutos_de_vibracao_sem_gatilho_sobem_um_degrau_por_abertura(tmp_path: Path) -> None:
+    caminho = tmp_path / "escada.json"
+    jogo = _abrir_o_jogo(caminho)
+    assert jogo.jogar(edr.USO_PARA_SUBIR_S - 60) == []
+    assert jogo.jogar(120) == [edr.SUBINDO]
+    assert _degrau(caminho).rota.nome == "R1"
+    assert jogo.jogar(edr.USO_PARA_SUBIR_S * 2) == [], "uma abertura sobe um degrau só"
+    assert edr.ambiente_da_rota(APPID_DA_ESCADA, _CABO_DUALSENSE, edr.ler_a_escada(caminho)) == {
+        "PROTON_SONY_WINDOWS_DEVICE_NAMES": "1"}
+    assert edr.desfazer(APPID_DA_ESCADA, caminho=caminho)
+    assert _degrau(caminho).rota.nome == "R0"
+
+
+def test_sem_aperto_ou_sem_vibracao_a_escada_nao_sobe(tmp_path: Path) -> None:
+    caminho = tmp_path / "escada.json"
+    assert _abrir_o_jogo(caminho).jogar(edr.USO_PARA_SUBIR_S * 2, aperta=False) == []
+    assert _abrir_o_jogo(caminho).jogar(edr.USO_PARA_SUBIR_S * 2, vibra=False) == []
+    assert not caminho.exists()
+
+
+def test_o_gatilho_do_jogo_para_a_escada_e_grava_o_degrau(tmp_path: Path) -> None:
+    caminho = tmp_path / "escada.json"
+    edr.gravar_a_escada({str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(1)}}, caminho)
+    jogo = _abrir_o_jogo(caminho)
+    jogo.agora += 30.0
+    assert jogo.tique(gatilho_aceso=True) == edr.CONFIRMADA
+    degrau = _degrau(caminho)
+    assert (degrau.rota.nome, degrau.estado, degrau.prova) == ("R1", edr.CONFIRMADA, edr.PROVA_GATILHO)
+    assert _abrir_o_jogo(caminho).jogar(edr.USO_PARA_SUBIR_S * 2) == []
+    assert _degrau(caminho).rota.nome == "R1"
+    assert edr.campos_da_identidade(APPID_DA_ESCADA, edr.ler_a_escada(caminho))[
+        "dualsense_nativo"] == edr.NATIVO_CONFIRMADO
+
+
+def test_a_haptica_do_jogo_tambem_confirma_a_rota(tmp_path: Path) -> None:
+    caminho = tmp_path / "escada.json"
+    jogo = _abrir_o_jogo(caminho)
+    jogo.agora += 30.0
+    assert jogo.tique(haptica_viva=True) == edr.CONFIRMADA
+    assert _degrau(caminho).prova == edr.PROVA_HAPTICA
+
+
+def test_cabo_radio_e_mesa_mista_tem_degraus_separados(tmp_path: Path) -> None:
+    caminho = tmp_path / "escada.json"
+    assert _abrir_o_jogo(caminho).jogar(edr.USO_PARA_SUBIR_S + 60) == [edr.SUBINDO]
+    radio = edr.Mesa(edr.RADIO, frozenset({edr.MODO_DUALSENSE}))
+    escada = edr.ler_a_escada(caminho)
+    assert edr.ambiente_da_rota(APPID_DA_ESCADA, radio, escada) == {}
+    assert _degrau(caminho, edr.RADIO).rota.nome == "R0"
+    assert edr.chave_do_transporte(["usb", "bt"]) == edr.MISTO
+    assert edr.chave_do_transporte(["bt", "bt"]) == edr.RADIO
+    assert edr.chave_do_transporte([]) is None
+    misto = edr.Mesa(edr.MISTO, frozenset({edr.MODO_DUALSENSE}))
+    assert _abrir_o_jogo(caminho, misto).jogar(edr.USO_PARA_SUBIR_S + 60) == [edr.SUBINDO]
+    assert _degrau(caminho, edr.MISTO).rota.nome == "R1"
+    assert _degrau(caminho, edr.CABO).rota.nome == "R1"
+    assert _degrau(caminho, edr.RADIO).rota.nome == "R0"
+
+
+@pytest.mark.parametrize(("modo", "degraus"), [
+    (edr.MODO_DUALSENSE, ["R1", "R4"]),
+    (edr.MODO_NATIVO, ["R2"]),
+    (edr.MODO_STEAM_INPUT, []),
+])
+def test_a_escada_gasta_volta_ao_r0_com_sem_rota(
+        tmp_path: Path, modo: str, degraus: list[str]) -> None:
+    caminho = tmp_path / "escada.json"
+    mesa = edr.Mesa(edr.CABO, frozenset({modo}))
+    vistos = []
+    for _ in range(len(degraus) + 1):
+        assert len(_abrir_o_jogo(caminho, mesa).jogar(edr.USO_PARA_SUBIR_S + 60)) == 1
+        vistos.append(_degrau(caminho).rota.nome)
+    assert vistos == [*degraus, "R0"]
+    assert _degrau(caminho).estado == edr.SEM_ROTA
+    assert edr.ambiente_da_rota(APPID_DA_ESCADA, mesa, edr.ler_a_escada(caminho)) == {}
+    assert edr.campos_da_identidade(APPID_DA_ESCADA, edr.ler_a_escada(caminho))[
+        "dualsense_nativo"] == edr.SEM_ROTA
+    assert _abrir_o_jogo(caminho, mesa).jogar(edr.USO_PARA_SUBIR_S * 2) == []
+
+
+def test_a_escada_nao_troca_o_modo_e_no_xbox_fica_parada(tmp_path: Path) -> None:
+    caminho = tmp_path / "escada.json"
+    xbox = edr.Mesa(edr.CABO, frozenset({"xbox"}))
+    assert _abrir_o_jogo(caminho, xbox).jogar(edr.USO_PARA_SUBIR_S * 2) == []
+    assert not caminho.exists()
+    edr.gravar_a_escada({str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(2)}}, caminho)
+    escada = edr.ler_a_escada(caminho)
+    assert edr.ambiente_da_rota(APPID_DA_ESCADA, _CABO_DUALSENSE, escada) == {}
+    assert edr.ambiente_da_rota(APPID_DA_ESCADA, xbox, escada) == {}
+    nativo = edr.Mesa(edr.CABO, frozenset({edr.MODO_NATIVO}))
+    assert edr.ambiente_da_rota(APPID_DA_ESCADA, nativo, escada) == {
+        "PROTON_SONY_WINDOWS_DEVICE_NAMES": "1"}
+
+
+def test_a_rota_que_nao_chegou_ao_jogo_nao_sobe_nem_se_confirma(tmp_path: Path) -> None:
+    caminho = tmp_path / "escada.json"
+    edr.gravar_a_escada({str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(1)}}, caminho)
+    assert _abrir_o_jogo(caminho, chegou=False).jogar(edr.USO_PARA_SUBIR_S * 2) == []
+    assert _degrau(caminho).rota.nome == "R1"
+    jogo = _abrir_o_jogo(caminho, chegou=False)
+    jogo.agora += 30.0
+    assert jogo.tique(gatilho_aceso=True) == edr.CONFIRMADA
+    assert _degrau(caminho).rota.nome == "R0", "o gatilho veio sem a rota: vale o R0"
+
+
+def test_a_rota_chegou_le_o_ambiente_do_processo_do_jogo(tmp_path: Path) -> None:
+    rota = edr.ROTAS[1]
+    (tmp_path / "77").mkdir()
+    (tmp_path / "77" / "environ").write_bytes(
+        f"SteamAppId={APPID_DA_ESCADA}\0PROTON_SONY_WINDOWS_DEVICE_NAMES=1\0".encode())
+    (tmp_path / "78").mkdir()
+    (tmp_path / "78" / "environ").write_bytes(b"SteamAppId=9912346\0")
+    assert ij.rota_chegou(APPID_DA_ESCADA, rota, tmp_path)
+    assert not ij.rota_chegou(9912346, rota, tmp_path)
+    assert not ij.rota_chegou(APPID_DA_ESCADA, edr.ROTAS[4], tmp_path)
+
+
+def test_a_leitura_da_mesa_conta_os_apertos_e_ve_o_gatilho_aceso(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = EventBus()
+    controle = SimpleNamespace(uniq="02:fe:00:00:00:01", modo=edr.MODO_DUALSENSE)
+    falante = SimpleNamespace(o_jogo_manda_a_haptica=lambda _uniq: False)
+    daemon = SimpleNamespace(bus=bus, _alto_falante_subsystem=falante)
+    monkeypatch.setattr(ij, "_controles", lambda _d: [controle])
+    monkeypatch.setattr(ij, "_transportes", lambda _d: ["usb", "bt"])
+    bus.publish(EventTopic.BUTTON_DOWN, {"button": "cross", "pressed": True})
+    bus.publish(EventTopic.JOGO_VIBRACAO, {})
+    leitura = ij.leitura_da_mesa(daemon, APPID_DA_ESCADA, agora=5.0)
+    assert (leitura.apertos, leitura.vibracoes, leitura.gatilho_aceso) == (1, 1, False)
+    assert leitura.mesa == edr.Mesa(edr.MISTO, frozenset({edr.MODO_DUALSENSE}))
+    vista = gdj._vista_do(daemon, criar=True)
+    assert vista is not None
+    vista.linhas[(controle.uniq, "r2")] = gdj._Linha(b"\x01", True, enviado_em=0.0, pendente=None)
+    assert ij.leitura_da_mesa(daemon, APPID_DA_ESCADA).gatilho_aceso
+    falante.o_jogo_manda_a_haptica = lambda _uniq: True
+    assert ij.leitura_da_mesa(daemon, APPID_DA_ESCADA).haptica_viva
+
+
+def test_o_ambiente_dos_jogos_leva_a_rota_do_degrau(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    edr.gravar_a_escada({str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(4)}})
+    monkeypatch.setattr(edr, "_MESA", [_CABO_DUALSENSE])
+    monkeypatch.setattr(pdj, "jogos_instalados", lambda _home=None: [
+        (str(APPID_DA_ESCADA), "Jogo da escada", tmp_path), ("9912346", "Outro", tmp_path)])
+    monkeypatch.setattr(rda, "tabela_inteira", lambda: ())
+    ambientes = rda.ambientes_dos_jogos(tmp_path)
+    assert ambientes == {str(APPID_DA_ESCADA): {"PROTON_SONY_DUALSENSE_AS_DUALSHOCK4": "1"}}
+    monkeypatch.setattr(edr, "_MESA", [edr.Mesa()])
+    assert rda.ambientes_dos_jogos(tmp_path) == {}
+
+
+def test_a_receita_so_aceita_0_ou_1_nas_variaveis_da_rota() -> None:
+    for nome in VARIAVEIS_DA_ROTA:
+        assert rda.valor_valido(nome, "1") and rda.valor_valido(nome, "0")
+        for torto in ("2", "", "1;x", "sim", "1 "):
+            assert not rda.valor_valido(nome, torto), (nome, torto)
+    assert not rda.valor_valido("PROTON_STEAMINPUT_XINPUT_FALLBACK", "1")
+    assert set(VARIAVEIS_DA_ROTA) <= rda.VARIAVEIS_DO_WRAPPER
+    assert not set(VARIAVEIS_DA_ROTA) & set(le.ENV_ALLOWLIST)
+
+
+def _funcoes_da_rota() -> str:
+    texto = _LANCADOR_DA_ESCADA.read_text(encoding="utf-8")
+    pedacos = [re.search(rf"^{nome}\(\) {{\n.*?^}}\n", texto, re.M | re.S)
+               for nome in ("receita_descartada", "rota_ja_vem_de_fora", "rota_do_jogo")]
+    assert all(pedacos)
+    return "".join(p.group(0) for p in pedacos if p)
+
+
+def test_o_lancador_passa_so_0_ou_1_e_o_que_vem_de_fora_manda(tmp_path: Path) -> None:
+    mudos = tmp_path / "mudos"
+    mudos.mkdir()
+    (mudos / "logger").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {tmp_path}/log\n")
+    (mudos / "logger").chmod(0o755)
+    entrada = ("SDL_JOYSTICK_HIDAPI=0\nPROTON_SONY_WINDOWS_DEVICE_NAMES=1\n"
+               "PROTON_SONY_DUALSENSE_AS_DUALSHOCK4=2\nPROTON_SONY_HIDRAW_XINPUT=0\n"
+               "PROTON_STEAMINPUT_XINPUT_FALLBACK=1\nWINEDLLOVERRIDES=x=n\n")
+    script = _funcoes_da_rota() + 'printf "%s" "$1" | rota_do_jogo\n'
+    env = {"PATH": f"{mudos}:/usr/bin:/bin", "PROTON_SONY_HIDRAW_XINPUT": "1"}
+    feito = subprocess.run(["sh", "-c", script, "sh", entrada], env=env,
+                           capture_output=True, text=True, timeout=15, check=True)
+    assert feito.stdout.splitlines() == ["PROTON_SONY_WINDOWS_DEVICE_NAMES=1"]
+    log = (tmp_path / "log").read_text(encoding="utf-8")
+    assert "PROTON_SONY_DUALSENSE_AS_DUALSHOCK4 fora de 0 ou 1" in log
+    assert "PROTON_SONY_HIDRAW_XINPUT já vem de quem lançou" in log
+
+
+def test_a_lista_da_rota_no_lancador_segue_a_fonte() -> None:
+    texto = _funcoes_da_rota()
+    do_jogo = re.findall(r"^\s+([A-Z0-9_]+)=\*\) ;;$", texto, re.M)
+    de_fora = re.findall(r"^\s+([A-Z0-9_]+)\) \[ -n \"\$\{(\1)\+x\}\" \] ;;$", texto, re.M)
+    assert tuple(do_jogo) == VARIAVEIS_DA_ROTA
+    assert tuple(n for n, _ in de_fora) == VARIAVEIS_DA_ROTA
+    assert {v for r in edr.ROTAS for v, _ in r.variaveis} <= set(VARIAVEIS_DA_ROTA)
+
+
+def test_a_identidade_do_jogo_diz_o_dualsense_nativo_so_quando_a_escada_sabe(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert "dualsense_nativo" not in ij.identidade(APPID_DA_ESCADA, raiz_proc=tmp_path, pastas=[])
+    edr.gravar_a_escada({str(APPID_DA_ESCADA): {
+        edr.CABO: edr.Degrau(1), edr.RADIO: edr.Degrau(0, edr.SEM_ROTA)}})
+    carga = ij.identidade(APPID_DA_ESCADA, raiz_proc=tmp_path, pastas=[])
+    assert carga["dualsense_nativo"] == edr.NATIVO_PROCURANDO
+    assert carga["rota_do_proton"] == [
+        {"transporte": edr.RADIO, "degrau": "R0", "estado": edr.SEM_ROTA},
+        {"transporte": edr.CABO, "degrau": "R1", "estado": edr.SUBINDO}]
+    monkeypatch.setattr(pdj, "jogos_instalados", lambda _home=None: [
+        (str(APPID_DA_ESCADA), "Jogo da escada", None), ("9912346", "Outro", None)])
+    fichas = {j.appid: j for j in levantar_censo(home=tmp_path, examinar=False, pontes={}).jogos}
+    assert fichas[str(APPID_DA_ESCADA)].como_dicionario()["dualsense_nativo"] == edr.NATIVO_PROCURANDO
+    assert fichas["9912346"].como_dicionario()["rota_do_proton"] == []
+    assert "Jogo da escada: procurando; bt R0 (sem_rota), usb R1 (subindo)" in _tabela(
+        levantar_censo(home=tmp_path, examinar=False, pontes={}))
+    assert pdj.main(["--desfazer-rota", str(APPID_DA_ESCADA)]) == 0
+    assert "dualsense_nativo" not in ij.identidade(APPID_DA_ESCADA, raiz_proc=tmp_path, pastas=[])
+
+
+def _servir_o_ambiente(caminho: Path, receita: list[str], parar: threading.Event) -> None:
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.bind(str(caminho))
+    sock.listen(4)
+    sock.settimeout(0.2)
+    while not parar.is_set():
+        try:
+            con, _ = sock.accept()
+        except TimeoutError:
+            continue
+        with con:
+            pedido = json.loads(con.recv(65536).decode("utf-8"))
+            resultado = {"connected": True,
+                         "ambiente": {"linhas": [], "receita": receita, "estado": "vivo"}}
+            con.sendall(json.dumps({"jsonrpc": "2.0", "id": pedido.get("id"),
+                                    "result": resultado}).encode("utf-8") + b"\n")
+    sock.close()
+
+
+def test_o_jogo_nasce_com_a_rota_que_o_servico_manda(tmp_path: Path) -> None:
+    runtime = tmp_path / "rt"
+    (runtime / "hefesto-dualsense4unix").mkdir(parents=True)
+    mudos = tmp_path / "mudos"
+    mudos.mkdir()
+    for nome in ("system76-power", "busctl", "dbus-send", "systemd-run"):
+        (mudos / nome).write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        (mudos / nome).chmod(0o755)
+    parar = threading.Event()
+    fio = threading.Thread(target=_servir_o_ambiente, daemon=True, args=(
+        runtime / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock",
+        ["PROTON_SONY_DUALSENSE_AS_DUALSHOCK4=1", "PROTON_SONY_HIDRAW_XINPUT=7"], parar))
+    fio.start()
+    while not (runtime / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock").exists():
+        time.sleep(0.01)
+    env = {"PATH": f"{mudos}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+           "HOME": str(tmp_path / "lar"), "XDG_CONFIG_HOME": str(tmp_path / "lar" / ".config"),
+           "XDG_RUNTIME_DIR": str(runtime), "XDG_STATE_HOME": str(tmp_path / "estado"),
+           "SteamAppId": str(APPID_DA_ESCADA), "HEFESTO_PLACA_ACORDADA": str(tmp_path / "x"),
+           "HEFESTO_SYSFS": str(tmp_path / "sys")}
+    try:
+        feito = subprocess.run(
+            ["sh", str(_LANCADOR_DA_ESCADA), "sh", "-c",
+             'printf "%s|%s" "${PROTON_SONY_DUALSENSE_AS_DUALSHOCK4-ausente}" '
+             '"${PROTON_SONY_HIDRAW_XINPUT-ausente}"'],
+            env=env, capture_output=True, text=True, timeout=30, check=False)
+    finally:
+        parar.set()
+        fio.join(timeout=2)
+    assert feito.returncode == 0, feito.stderr
+    assert feito.stdout == "1|ausente"
+
+
+def test_a_volta_da_identidade_confirma_a_rota_e_publica_de_novo(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = EventBus()
+    fila = bus.subscribe(EventTopic.JOGO_IDENTIDADE)
+    controle = SimpleNamespace(uniq="02:fe:00:00:00:01", modo=edr.MODO_DUALSENSE)
+    voltas = iter([False, False, True])
+    daemon = SimpleNamespace(bus=bus, appid_em_cena=APPID_DA_ESCADA, store=None,
+                             _is_stopping=lambda: next(voltas))
+    monkeypatch.setattr(ij, "INTERVALO_S", 0.0)
+    monkeypatch.setattr(ij, "_controles", lambda _d: [controle])
+    monkeypatch.setattr(ij, "_transportes", lambda _d: ["usb"])
+    monkeypatch.setattr(ij, "_gatilho_aceso", lambda _d: next(acesos))
+    acesos = iter([False, True])
+    asyncio.run(ij.identidade_do_jogo_loop(daemon))  # type: ignore[arg-type]
+    cargas = []
+    while not fila.empty():
+        cargas.append(fila.get_nowait())
+    assert [c.get("dualsense_nativo") for c in cargas] == [None, edr.NATIVO_CONFIRMADO]
+    assert edr.degrau_de(edr.ler_a_escada(), APPID_DA_ESCADA, edr.CABO).prova == edr.PROVA_GATILHO

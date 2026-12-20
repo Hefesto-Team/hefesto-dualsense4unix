@@ -88,6 +88,37 @@ receita_do_jogo() {
     return 0
 }
 
+rota_ja_vem_de_fora() {
+    case "$1" in
+        PROTON_SONY_WINDOWS_DEVICE_NAMES) [ -n "${PROTON_SONY_WINDOWS_DEVICE_NAMES+x}" ] ;;
+        PROTON_SONY_DUALSENSE_AS_DUALSHOCK4) [ -n "${PROTON_SONY_DUALSENSE_AS_DUALSHOCK4+x}" ] ;;
+        PROTON_SONY_HIDRAW_XINPUT) [ -n "${PROTON_SONY_HIDRAW_XINPUT+x}" ] ;;
+        *) return 0 ;;
+    esac
+}
+
+rota_do_jogo() {
+    while IFS= read -r rr_linha; do
+        case "$rr_linha" in
+            PROTON_SONY_WINDOWS_DEVICE_NAMES=*) ;;
+            PROTON_SONY_DUALSENSE_AS_DUALSHOCK4=*) ;;
+            PROTON_SONY_HIDRAW_XINPUT=*) ;;
+            *) continue ;;
+        esac
+        rr_nome="${rr_linha%%=*}"
+        case "${rr_linha#*=}" in
+            0|1) ;;
+            *) receita_descartada "$rr_nome fora de 0 ou 1"; continue ;;
+        esac
+        if rota_ja_vem_de_fora "$rr_nome"; then
+            receita_descartada "o $rr_nome já vem de quem lançou; o que ele pôs manda"
+            continue
+        fi
+        printf '%s\n' "$rr_linha"
+    done
+    return 0
+}
+
 registrar_a_fonte() {
     mkdir -p "$state_dir" 2>/dev/null || return 0
     printf 'appid=%s\nfonte=%s\narquivo=%s\nepoch=%s\n' \
@@ -232,6 +263,7 @@ PYEOF
 $linhas
 HEFESTO_AMBIENTE_EOF
     if [ "$pedido" = 0 ]; then printf '%s\n' "$do_daemon" | receita_do_jogo; elif [ -f "$receita" ]; then receita_do_jogo < "$receita"; fi
+    if [ "$pedido" = 0 ]; then printf '%s\n' "$do_daemon" | rota_do_jogo; elif [ -f "$receita" ]; then rota_do_jogo < "$receita"; fi
     return 0
 }
 

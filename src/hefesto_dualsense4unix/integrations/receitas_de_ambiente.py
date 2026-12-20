@@ -4,15 +4,17 @@ import csv
 import hashlib
 import os
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 try:
     from .api_de_entrada import escolher_executavel
+    from .envs_do_lancamento import VALORES_DA_ROTA, VARIAVEIS_DA_ROTA
     from .leitor_do_estado import ChavesDaMemoria, arquivo_das_chaves
 except ImportError:  # pragma: no cover
     from api_de_entrada import escolher_executavel  # type: ignore[no-redef]
+    from envs_do_lancamento import VALORES_DA_ROTA, VARIAVEIS_DA_ROTA  # type: ignore[no-redef]
     from leitor_do_estado import ChavesDaMemoria, arquivo_das_chaves  # type: ignore[no-redef]
 
 _RAIZ = Path(__file__).resolve().parents[3]
@@ -29,7 +31,9 @@ def _do_repo(relpath: str) -> Path:
 TABELA = _do_repo("docs/data/receitas-de-ambiente.csv")
 PINO_DA_PECA = _do_repo("assets/gdk-runtime/pino.txt")
 
-VARIAVEIS_DO_WRAPPER = frozenset({"WINEDLLOVERRIDES", "WINEDLLPATH"})
+VARIAVEIS_QUE_SE_SOMAM = frozenset({"WINEDLLOVERRIDES", "WINEDLLPATH"})
+
+VARIAVEIS_DO_WRAPPER = VARIAVEIS_QUE_SE_SOMAM | frozenset(VARIAVEIS_DA_ROTA)
 
 _NOME_DE_DLL = re.compile(r"^[A-Za-z0-9_.-]+$")
 
@@ -134,7 +138,7 @@ def valor_valido(variavel: str, valor: str) -> bool:
         return override_valido(valor)
     if variavel == "WINEDLLPATH":
         return valor == PASTA_DA_PECA
-    return False
+    return variavel in VARIAVEIS_DA_ROTA and valor in VALORES_DA_ROTA
 
 
 def override_valido(valor: str) -> bool:
@@ -352,7 +356,10 @@ def ambiente_do_jogo(
         if leitura.peca_presente is not True:
             continue
         r = leitura.receita
-        env[r.variavel] = f"{env[r.variavel]};{r.valor}" if r.variavel in env else r.valor
+        if r.variavel not in env:
+            env[r.variavel] = r.valor
+        elif r.variavel in VARIAVEIS_QUE_SE_SOMAM:
+            env[r.variavel] = f"{env[r.variavel]};{r.valor}"
     override = override_do_carregador(carregador, chave_ligada=chave_ligada)
     if override:
         atual = env.get("WINEDLLOVERRIDES")
@@ -384,20 +391,34 @@ def jogo_gdk_sem_ajudante(
     return recebe and not caminho_do_ajudante_de_login(home).exists()
 
 
+def _ambientes_das_rotas() -> Callable[[Iterable[str]], dict[str, dict[str, str]]] | None:
+    try:
+        from .escada_de_rotas import ambientes_das_rotas, ler_a_escada, mesa_de_agora
+    except ImportError:  # pragma: no cover
+        return None
+    if mesa_de_agora().transporte is None or not ler_a_escada():
+        return None
+    return ambientes_das_rotas
+
+
 def ambientes_dos_jogos(home: Path | None = None) -> dict[str, dict[str, str]]:
     tabela = tabela_inteira()
     carregadores = ChavesDaMemoria(arquivo_das_chaves()).carregadores()
-    if not tabela and not carregadores:
+    das_rotas = _ambientes_das_rotas()
+    if not tabela and not carregadores and das_rotas is None:
         return {}
     try:
         from .prontuario_dos_jogos import jogos_instalados
     except ImportError:  # pragma: no cover
         from prontuario_dos_jogos import jogos_instalados  # type: ignore[no-redef]
+    instalados = jogos_instalados(home)
+    rotas = das_rotas(a for a, _nome, _raiz in instalados) if das_rotas is not None else {}
     fora: dict[str, dict[str, str]] = {}
-    for appid, _nome, raiz in jogos_instalados(home):
+    for appid, _nome, raiz in instalados:
         carregador = carregadores.get(f"steam_app_{appid}", "")
         env = ambiente_do_jogo(raiz, tabela, home, carregador=carregador,
-                               chave_ligada=bool(carregador))
+                               chave_ligada=bool(carregador)) if tabela or carregador else {}
+        env = {**env, **rotas.get(appid, {})}
         if env:
             fora[appid] = env
     return fora
@@ -416,6 +437,7 @@ __all__ = [
     "PINO_DA_PECA",
     "TABELA",
     "VARIAVEIS_DO_WRAPPER",
+    "VARIAVEIS_QUE_SE_SOMAM",
     "Leitura",
     "Receita",
     "achar_sinal",

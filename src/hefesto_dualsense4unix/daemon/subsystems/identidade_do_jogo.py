@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import pathlib
 import re
+import time
 from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -162,7 +164,33 @@ def identidade(
         "buildid": buildid_do_appid(appid, pastas),
         "loja": LOJA_STEAM,
         "emulador": emulador_de(argv[0] for argv in argvs),
+        **_campos_da_escada(appid),
     }
+
+
+def _campos_da_escada(appid: int) -> dict[str, Any]:
+    from hefesto_dualsense4unix.integrations.escada_de_rotas import campos_da_identidade
+
+    try:
+        return campos_da_identidade(appid)
+    except Exception as exc:
+        logger.debug("rota_do_proton_ilegivel", appid=appid, err=str(exc))
+        return {}
+
+
+def rota_chegou(appid: int, rota: Any, raiz_proc: pathlib.Path | str | None = None) -> bool:
+    raiz = pathlib.Path(raiz_proc or os.environ.get("HEFESTO_RAIZ_PROC") or "/proc")
+    marcas = tuple(f"\0{chave}={appid}\0" for chave in CHAVES_DO_APPID)
+    pedidas = tuple(f"\0{nome}={valor}\0" for nome, valor in rota.variaveis)
+    try:
+        entradas = [e for e in raiz.iterdir() if e.name.isdigit()]
+    except OSError:
+        return False
+    for entrada in entradas:
+        ambiente = _ambiente(entrada) + "\0"
+        if any(m in ambiente for m in marcas) and all(p in ambiente for p in pedidas):
+            return True
+    return False
 
 
 class Identificador:
@@ -308,24 +336,99 @@ def _executavel_em_foco(daemon: Any) -> str | None:
     return valor if isinstance(valor, str) and valor else None
 
 
+def _controles(daemon: Any) -> list[Any]:
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import controles_do_daemon
+
+    try:
+        return list(controles_do_daemon(daemon))
+    except Exception as exc:
+        logger.debug("rota_do_proton_sem_controles", err=str(exc))
+        return []
+
+
+def _transportes(daemon: Any) -> list[str]:
+    from hefesto_dualsense4unix.daemon.connection import transportes_dos_alvos_de
+
+    try:
+        return list((transportes_dos_alvos_de(daemon) or {}).values())
+    except Exception as exc:
+        logger.debug("rota_do_proton_sem_transporte", err=str(exc))
+        return []
+
+
+def _gatilho_aceso(daemon: Any) -> bool:
+    from hefesto_dualsense4unix.daemon.subsystems.gatilho_do_jogo import _vista_do
+
+    vista = _vista_do(daemon, criar=False)
+    if vista is None:
+        return False
+    with vista.trava:
+        return any(linha.ligada for linha in vista.linhas.values())
+
+
+def _haptica_viva(daemon: Any, controles: list[Any]) -> bool:
+    manda = getattr(getattr(daemon, "_alto_falante_subsystem", None),
+                    "o_jogo_manda_a_haptica", None)
+    if not callable(manda):
+        return False
+    try:
+        return any(bool(manda(c.uniq)) for c in controles)
+    except Exception as exc:
+        logger.debug("rota_do_proton_sem_haptica", err=str(exc))
+        return False
+
+
+def leitura_da_mesa(daemon: Any, appid: int | None, agora: float | None = None) -> Any:
+    from hefesto_dualsense4unix.integrations.escada_de_rotas import (
+        Leitura,
+        Mesa,
+        chave_do_transporte,
+    )
+
+    contar = getattr(getattr(daemon, "bus", None), "contagem_por_topico", None)
+    contagem = contar() if callable(contar) else {}
+    controles = _controles(daemon)
+    modos = frozenset(str(c.modo) for c in controles if getattr(c, "modo", None))
+    return Leitura(
+        appid=appid,
+        mesa=Mesa(chave_do_transporte(_transportes(daemon)), modos),
+        agora=time.monotonic() if agora is None else agora,
+        apertos=int(contagem.get(EventTopic.BUTTON_DOWN, 0)),
+        vibracoes=int(contagem.get(EventTopic.JOGO_VIBRACAO, 0)),
+        gatilho_aceso=appid is not None and _gatilho_aceso(daemon),
+        haptica_viva=appid is not None and _haptica_viva(daemon, controles),
+    )
+
+
 async def identidade_do_jogo_loop(daemon: DaemonProtocol) -> None:
     bus = getattr(daemon, "bus", None)
     if bus is None:
         return
     from hefesto_dualsense4unix.daemon.subsystems.autoswitch import _carimbo_do_perfil
+    from hefesto_dualsense4unix.integrations.escada_de_rotas import EscadaDeRotas
 
     quem = Identificador(lambda carga: bus.publish(EventTopic.JOGO_IDENTIDADE, carga))
     da_regra = JogoDaRegra(_carimbo_do_perfil)
+    escada = EscadaDeRotas(rota_chegou=rota_chegou)
     while not daemon._is_stopping():
         appid = _appid(daemon)
         regra = None if appid is not None else await asyncio.to_thread(
             da_regra, _perfil_ativo(daemon))
         jogo = None if appid is not None else nome_do_jogo(daemon, None, regra)
         alvo = appid if appid is not None else jogo
-        if quem.precisa(alvo):
+        mudou = await _subir_a_escada(escada, daemon, appid)
+        if mudou or quem.precisa(alvo):
             quem.receber(alvo, await asyncio.to_thread(
                 identidade, appid, jogo=jogo, executavel=_executavel_em_foco(daemon)))
         await asyncio.sleep(INTERVALO_S)
+
+
+async def _subir_a_escada(escada: Any, daemon: Any, appid: int | None) -> bool:
+    try:
+        return bool(await asyncio.to_thread(escada.tique, leitura_da_mesa(daemon, appid)))
+    except Exception as exc:
+        logger.debug("rota_do_proton_tique_falhou", err=str(exc))
+        return False
 
 
 def start_identidade_do_jogo(daemon: DaemonProtocol) -> None:

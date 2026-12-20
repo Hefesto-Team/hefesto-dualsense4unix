@@ -30,6 +30,11 @@ CONTRATO_DE_STRINGS: tuple[tuple[str, tuple[str, ...], str], ...] = (
      "PROTON_KEEP_SONY_AUDIO_ENDPOINT_VISIBLE"),
     ("setupapi", ("x86_64-windows/setupapi.dll",), "PROTON_ENABLE_MHWILDS_USB_AUDIO"),
     ("sechost", ("x86_64-windows/sechost.dll",), "PROTON_KEEP_SONY_AUDIO_ENDPOINT_VISIBLE"),
+    ("hidclass", ("x86_64-windows/hidclass.sys",), "PROTON_SONY_WINDOWS_DEVICE_NAMES"),
+    ("winebus", ("x86_64-unix/winebus.so",), "PROTON_SONY_DUALSENSE_AS_DUALSHOCK4"),
+    ("winebus", ("x86_64-unix/winebus.so", "x86_64-windows/winebus.sys"),
+     "PROTON_SONY_HIDRAW_XINPUT"),
+    ("lsteamclient", ("x86_64-windows/lsteamclient.dll",), "PROTON_STEAMINPUT_XINPUT_FALLBACK"),
 )
 
 ACAO_ATRIBUI = "atribui"
@@ -54,9 +59,12 @@ _VERSAO_GE_RE = re.compile(r"GE-Proton(\d+)-(\d+)", re.IGNORECASE)
 
 
 def envs_pedidas() -> tuple[str, ...]:
-    from hefesto_dualsense4unix.integrations.envs_do_lancamento import ENV_ALLOWLIST
+    from hefesto_dualsense4unix.integrations.envs_do_lancamento import (
+        ENV_ALLOWLIST,
+        VARIAVEIS_DA_ROTA,
+    )
 
-    return (*ENV_ALLOWLIST, *ENVS_ALEM_DA_ALLOWLIST)
+    return (*ENV_ALLOWLIST, *VARIAVEIS_DA_ROTA, *ENVS_ALEM_DA_ALLOWLIST)
 
 
 @dataclass(frozen=True)

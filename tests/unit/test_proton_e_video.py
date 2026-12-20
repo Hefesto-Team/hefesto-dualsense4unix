@@ -4677,3 +4677,23 @@ def test_a_contagem_nao_chama_de_travado_o_que_foi_preservado() -> None:
     assert (locked, preservados) == (2, 1), (
         "a contagem somaria 3 travados numa leva em que 1 foi respeitado"
     )
+
+
+ROTA_DO_PROTON_NO_CONTRATO = (
+    "x86_64-windows/hidclass.sys:PROTON_SONY_WINDOWS_DEVICE_NAMES",
+    "x86_64-unix/winebus.so:PROTON_SONY_DUALSENSE_AS_DUALSHOCK4",
+    "x86_64-unix/winebus.so:PROTON_SONY_HIDRAW_XINPUT",
+    "x86_64-windows/lsteamclient.dll:PROTON_STEAMINPUT_XINPUT_FALLBACK",
+)
+
+
+@pytest.mark.parametrize("sem", ROTA_DO_PROTON_NO_CONTRATO)
+def test_a_ficha_reprova_o_ge_sem_uma_das_variaveis_da_rota_do_dualsense(
+    tmp_path: Path, sem: str
+) -> None:
+    inteiro = qp.ficha(_proton_de_mentira_p10(tmp_path / "inteiro"), None, ENVS)
+    assert inteiro.passou, inteiro.faltas
+    candidata = _proton_de_mentira_p10(tmp_path / "candidata", sem=sem)
+    f = qp.ficha(candidata, None, ENVS)
+    variavel = sem.rpartition(":")[2]
+    assert any(variavel in falta for falta in f.faltas), f.faltas

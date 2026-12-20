@@ -9,10 +9,13 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 try:
     from .a_roupa_do_jogo import roupa_do_jogo
     from .api_de_entrada import Evidencia, Veredito, examinar_pasta
+    from .escada_de_rotas import campos_da_identidade, ler_a_escada
+    from .escada_de_rotas import desfazer as desfazer_a_rota
     from .ficha_declarada import FichaDeclarada, explicar_a_capa, fichas_dos_jogos
     from .receitas_de_ambiente import jogo_gdk_sem_ajudante, pecas_que_faltam
     from .steam_em_caixa import FRASE_DO_SNAP
@@ -40,6 +43,8 @@ try:
 except ImportError:  # pragma: no cover
     from a_roupa_do_jogo import roupa_do_jogo  # type: ignore[no-redef]
     from api_de_entrada import Evidencia, Veredito, examinar_pasta  # type: ignore[no-redef]
+    from escada_de_rotas import campos_da_identidade, ler_a_escada  # type: ignore[no-redef]
+    from escada_de_rotas import desfazer as desfazer_a_rota  # type: ignore[no-redef]
     from ficha_declarada import (  # type: ignore[no-redef]
         FichaDeclarada,
         explicar_a_capa,
@@ -332,6 +337,12 @@ class Prontuario:
     sem_conta: bool = False
     declarado: FichaDeclarada | None = None
     roupa: tuple[str, str] | None = None
+    rota_do_proton: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def dualsense_nativo(self) -> str | None:
+        valor = self.rota_do_proton.get("dualsense_nativo")
+        return str(valor) if valor else None
 
     @property
     def capa_da_steam(self) -> str | None:
@@ -428,6 +439,8 @@ class Prontuario:
                 {"roupa": self.roupa[0], "fonte": self.roupa[1]} if self.roupa else None
             ),
             "capa_da_steam": self.capa_da_steam,
+            "dualsense_nativo": self.dualsense_nativo,
+            "rota_do_proton": list(self.rota_do_proton.get("rota_do_proton", ())),
             "estorvos": [
                 {"chave": e.chave, "o_que": e.o_que, "cura": e.a_cura,
                  "automatica": e.automatica, "impede": e.impede}
@@ -616,6 +629,7 @@ def levantar_censo(
             allowlist = []
     permitidos = {str(a).strip() for a in allowlist}
     carimbos = pontes if pontes is not None else pontes_confirmadas()
+    escada = ler_a_escada()
 
     fichas: list[Prontuario] = []
     instalados = jogos_instalados(home)
@@ -658,6 +672,7 @@ def levantar_censo(
                     if examinar and raiz is not None
                     else None
                 ),
+                rota_do_proton=campos_da_identidade(appid, escada),
             )
         )
     return Censo(jogos=fichas, erros=erros)
@@ -831,6 +846,15 @@ def _tabela(censo: Censo) -> str:
             linhas.extend(f"    - aviso: {aviso}" for aviso in ficha.avisos)
             if jogo.capa_da_steam:
                 linhas.append(f"    - capa da Steam: {jogo.capa_da_steam}")
+    com_rota = [j for j in censo.jogos if j.rota_do_proton]
+    if com_rota:
+        linhas.append("")
+        linhas.append("A rota do Proton de cada jogo com DualSense:")
+        for jogo in com_rota:
+            degraus = ", ".join(
+                f"{d['transporte']} {d['degrau']} ({d['estado']})"
+                for d in jogo.rota_do_proton.get("rota_do_proton", ()))
+            linhas.append(f"  {jogo.nome}: {jogo.dualsense_nativo}; {degraus}")
     linhas.append("")
     linhas.append(censo.frase())
     return "\n".join(linhas)
@@ -852,7 +876,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument(
         "--dry-run", action="store_true", help="não escreve nada (com --curar)"
     )
+    ap.add_argument(
+        "--desfazer-rota", metavar="APPID",
+        help="desfaz a rota do Proton que a escada guardou para o jogo (volta ao R0)",
+    )
     args = ap.parse_args(list(argv) if argv is not None else None)
+    if args.desfazer_rota:
+        desfeita = desfazer_a_rota(args.desfazer_rota)
+        feito = "desfeita" if desfeita else "nada a desfazer"
+        print(f"[prontuario] rota de {args.desfazer_rota}: {feito}")
+        return 0
     if args.curar:
         cura = curar_o_que_e_automatico(dry_run=args.dry_run)
         print(f"[prontuario] resultado={cura.status}")
