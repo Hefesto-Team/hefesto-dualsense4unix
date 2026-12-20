@@ -6917,3 +6917,104 @@ def test_a_volta_da_identidade_confirma_a_rota_e_publica_de_novo(
         cargas.append(fila.get_nowait())
     assert [c.get("dualsense_nativo") for c in cargas] == [None, edr.NATIVO_CONFIRMADO]
     assert edr.degrau_de(edr.ler_a_escada(), APPID_DA_ESCADA, edr.CABO).prova == edr.PROVA_GATILHO
+
+
+CHAVE_POR_JOGO = "D-2012-A-CHAVE-DA-TRILHA-A-VALE-PARA-O-JOGO-INTEIRO"
+SO_TIRA_A_AJUDA = "D-2012-DESLIGAR-A-TRILHA-A-SO-TIRA-A-AJUDA"
+
+
+def test_a_chave_desligada_tira_a_rota_do_lancamento_em_todo_transporte(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    appid = str(APPID_DA_ESCADA)
+    edr.gravar_a_escada({appid: {t: edr.Degrau(1) for t in (edr.CABO, edr.RADIO, edr.MISTO)}})
+    monkeypatch.setattr(edr, "_MESA", [_CABO_DUALSENSE])
+    with pytest.raises(ValueError):
+        edr.gravar_a_chave("jogo:egs:abc", False)
+    assert edr.gravar_a_chave(APPID_DA_ESCADA, False)
+    assert not edr.gravar_a_chave(APPID_DA_ESCADA, False)
+    assert edr.caminho_das_chaves().parent == edr.caminho_da_escada().parent, CHAVE_POR_JOGO
+    assert not edr.trilha_ligada(APPID_DA_ESCADA) and edr.trilha_ligada(9912346)
+    for transporte in (edr.CABO, edr.RADIO, edr.MISTO):
+        mesa = edr.Mesa(transporte, frozenset({edr.MODO_DUALSENSE}))
+        assert edr.ambiente_da_rota(APPID_DA_ESCADA, mesa) == {}, CHAVE_POR_JOGO
+        assert edr.ambientes_das_rotas([appid, "9912346"], mesa) == {}, CHAVE_POR_JOGO
+    (tmp_path / "sinal.txt").write_text("x")
+    receitas = (
+        rda.Receita("rota", ("sinal.txt",), "PROTON_SONY_WINDOWS_DEVICE_NAMES", "1", rda.PECA_E_O_SINAL),
+        rda.Receita("dll", ("sinal.txt",), "WINEDLLOVERRIDES", "a=n", rda.PECA_E_O_SINAL),
+    )
+    monkeypatch.setattr(pdj, "jogos_instalados", lambda _home=None: [
+        (appid, "Jogo da escada", tmp_path), ("9912346", "Outro", tmp_path)])
+    monkeypatch.setattr(rda, "tabela_inteira", lambda: receitas)
+    com_a_rota = {"PROTON_SONY_WINDOWS_DEVICE_NAMES": "1", "WINEDLLOVERRIDES": "a=n"}
+    assert rda.ambientes_dos_jogos(tmp_path) == {
+        appid: {"WINEDLLOVERRIDES": "a=n"}, "9912346": com_a_rota}, PELA_RECEITA
+    assert edr.gravar_a_chave(APPID_DA_ESCADA, True)
+    assert edr.ambiente_da_rota(APPID_DA_ESCADA, _CABO_DUALSENSE) == {
+        "PROTON_SONY_WINDOWS_DEVICE_NAMES": "1"}, SO_TIRA_A_AJUDA
+    assert rda.ambientes_dos_jogos(tmp_path)[appid] == com_a_rota
+
+
+def test_a_chave_desligada_para_a_escada_e_religada_volta_ao_degrau(tmp_path: Path) -> None:
+    caminho = tmp_path / "escada.json"
+    edr.gravar_a_escada({str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(1)}}, caminho)
+    edr.gravar_a_chave(APPID_DA_ESCADA, False, caminho)
+    jogo = _abrir_o_jogo(caminho)
+    assert jogo.escada.abertura is None, CHAVE_POR_JOGO
+    assert jogo.jogar(edr.USO_PARA_SUBIR_S * 2) == [], CHAVE_POR_JOGO
+    jogo.agora += 30.0
+    assert jogo.tique(gatilho_aceso=True) is None, SO_TIRA_A_AJUDA
+    assert _degrau(caminho) == edr.Degrau(1)
+    assert edr.gravar_a_chave(APPID_DA_ESCADA, True, caminho)
+    assert jogo.tique() == edr.CHAVE_TROCADA
+    assert jogo.tique() is None
+    abertura = jogo.escada.abertura
+    assert abertura is not None and abertura.degrau.rota.nome == "R1", SO_TIRA_A_AJUDA
+    assert jogo.jogar(edr.USO_PARA_SUBIR_S - 60) == []
+    edr.gravar_a_chave(APPID_DA_ESCADA, False, caminho)
+    assert jogo.jogar(120) == [edr.CHAVE_TROCADA], "a chave desligada no meio larga a abertura"
+    assert jogo.escada.abertura is None
+    assert jogo.jogar(edr.USO_PARA_SUBIR_S * 2) == []
+    assert _degrau(caminho) == edr.Degrau(1)
+
+
+def test_a_identidade_diz_desligado_com_e_sem_degrau(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    edr.gravar_a_chave(APPID_DA_ESCADA, False)
+    carga = ij.identidade(APPID_DA_ESCADA, raiz_proc=tmp_path, pastas=[])
+    assert (carga["dualsense_nativo"], carga["rota_do_proton"]) == (edr.NATIVO_DESLIGADO, [])
+    edr.gravar_a_escada({str(APPID_DA_ESCADA): {
+        edr.CABO: edr.Degrau(1, edr.CONFIRMADA, edr.PROVA_GATILHO)}})
+    carga = ij.identidade(APPID_DA_ESCADA, raiz_proc=tmp_path, pastas=[])
+    assert carga["dualsense_nativo"] == edr.NATIVO_DESLIGADO, CHAVE_POR_JOGO
+    assert carga["rota_do_proton"] == [
+        {"transporte": edr.CABO, "degrau": "R1", "estado": edr.CONFIRMADA}]
+    monkeypatch.setattr(pdj, "jogos_instalados", lambda _home=None: [
+        (str(APPID_DA_ESCADA), "Jogo da escada", None)])
+    fichas = levantar_censo(home=tmp_path, examinar=False, pontes={}).jogos
+    assert [f.como_dicionario()["dualsense_nativo"] for f in fichas] == [edr.NATIVO_DESLIGADO]
+    edr.gravar_a_chave(APPID_DA_ESCADA, True)
+    assert ij.identidade(APPID_DA_ESCADA, raiz_proc=tmp_path, pastas=[])[
+        "dualsense_nativo"] == edr.NATIVO_CONFIRMADO, SO_TIRA_A_AJUDA
+
+
+def test_trocar_a_chave_do_jogo_em_cena_publica_a_identidade_de_novo(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = EventBus()
+    fila = bus.subscribe(EventTopic.JOGO_IDENTIDADE)
+    controle = SimpleNamespace(uniq="02:fe:00:00:00:01", modo=edr.MODO_DUALSENSE)
+    voltas = iter([False, False, True])
+    daemon = SimpleNamespace(bus=bus, appid_em_cena=APPID_DA_ESCADA, store=None,
+                             _is_stopping=lambda: next(voltas))
+    gestos = iter([lambda: False, lambda: edr.gravar_a_chave(APPID_DA_ESCADA, False) and False])
+    monkeypatch.setattr(ij, "INTERVALO_S", 0.0)
+    monkeypatch.setattr(ij, "_controles", lambda _d: [controle])
+    monkeypatch.setattr(ij, "_transportes", lambda _d: ["usb"])
+    monkeypatch.setattr(ij, "_gatilho_aceso", lambda _d: next(gestos)())
+    monkeypatch.setattr(ij, "identidade", lambda appid, **_kw: {
+        "executavel": "Jogo.exe", **edr.campos_da_identidade(appid)})
+    asyncio.run(ij.identidade_do_jogo_loop(daemon))  # type: ignore[arg-type]
+    cargas = []
+    while not fila.empty():
+        cargas.append(fila.get_nowait())
+    assert [c.get("dualsense_nativo") for c in cargas] == [None, edr.NATIVO_DESLIGADO], CHAVE_POR_JOGO

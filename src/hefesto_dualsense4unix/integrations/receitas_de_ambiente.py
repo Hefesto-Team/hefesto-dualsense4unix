@@ -401,6 +401,14 @@ def _ambientes_das_rotas() -> Callable[[Iterable[str]], dict[str, dict[str, str]
     return ambientes_das_rotas
 
 
+def _jogos_sem_a_rota() -> frozenset[str]:
+    try:
+        from .escada_de_rotas import jogos_desligados
+    except ImportError:  # pragma: no cover
+        return frozenset()
+    return jogos_desligados()
+
+
 def ambientes_dos_jogos(home: Path | None = None) -> dict[str, dict[str, str]]:
     tabela = tabela_inteira()
     carregadores = ChavesDaMemoria(arquivo_das_chaves()).carregadores()
@@ -413,11 +421,14 @@ def ambientes_dos_jogos(home: Path | None = None) -> dict[str, dict[str, str]]:
         from prontuario_dos_jogos import jogos_instalados  # type: ignore[no-redef]
     instalados = jogos_instalados(home)
     rotas = das_rotas(a for a, _nome, _raiz in instalados) if das_rotas is not None else {}
+    sem_a_rota = _jogos_sem_a_rota()
     fora: dict[str, dict[str, str]] = {}
     for appid, _nome, raiz in instalados:
         carregador = carregadores.get(f"steam_app_{appid}", "")
         env = ambiente_do_jogo(raiz, tabela, home, carregador=carregador,
                                chave_ligada=bool(carregador)) if tabela or carregador else {}
+        if appid in sem_a_rota:
+            env = {v: valor for v, valor in env.items() if v not in VARIAVEIS_DA_ROTA}
         env = {**env, **rotas.get(appid, {})}
         if env:
             fora[appid] = env

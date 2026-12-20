@@ -37,6 +37,9 @@ ESTADOS = frozenset({SUBINDO, CONFIRMADA, SEM_ROTA})
 
 NATIVO_CONFIRMADO = "confirmado"
 NATIVO_PROCURANDO = "procurando"
+NATIVO_DESLIGADO = "desligado"
+
+CHAVE_TROCADA = "chave_trocada"
 
 PROVA_GATILHO = "gatilho"
 PROVA_HAPTICA = "haptica"
@@ -44,6 +47,7 @@ PROVA_HAPTICA = "haptica"
 USO_PARA_SUBIR_S = 600.0
 JANELA_DO_USO_S = 60.0
 ARQUIVO = "escada_de_rotas.json"
+ARQUIVO_DAS_CHAVES = "escada_de_rotas_chaves.json"
 
 
 @dataclass(frozen=True)
@@ -153,12 +157,45 @@ def ler_a_escada(caminho: Path | None = None) -> Escada:
 
 
 def gravar_a_escada(escada: Escada, caminho: Path | None = None) -> None:
-    alvo = caminho or caminho_da_escada()
+    _gravar_o_json(caminho or caminho_da_escada(), {
+        a: {t: d.como_dicionario() for t, d in sorted(ts.items())}
+        for a, ts in sorted(escada.items()) if ts})
+
+
+def caminho_das_chaves(caminho: Path | None = None) -> Path:
+    return (caminho or caminho_da_escada()).with_name(ARQUIVO_DAS_CHAVES)
+
+
+def jogos_desligados(caminho: Path | None = None) -> frozenset[str]:
+    try:
+        dado = json.loads(caminho_das_chaves(caminho).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset()
+    return frozenset(
+        str(appid) for appid, registro in (dado.items() if isinstance(dado, dict) else ())
+        if str(appid).isdigit() and isinstance(registro, dict) and registro.get("ligada") is False)
+
+
+def trilha_ligada(appid: object, caminho: Path | None = None) -> bool:
+    return str(appid) not in jogos_desligados(caminho)
+
+
+def gravar_a_chave(appid: object, ligada: bool, caminho: Path | None = None) -> bool:
+    if not str(appid).isdigit():
+        raise ValueError(f"a chave da rota pede o appid do jogo, não {appid!r}")
+    desligados = jogos_desligados(caminho)
+    if (str(appid) not in desligados) == bool(ligada):
+        return False
+    desligados = desligados - {str(appid)} if ligada else desligados | {str(appid)}
+    _gravar_o_json(caminho_das_chaves(caminho),
+                   {a: {"ligada": False} for a in sorted(desligados)})
+    logger.info("rota_do_proton_chave", appid=str(appid), ligada=bool(ligada))
+    return True
+
+
+def _gravar_o_json(alvo: Path, dado: object) -> None:
     alvo.parent.mkdir(parents=True, exist_ok=True)
-    texto = json.dumps(
-        {a: {t: d.como_dicionario() for t, d in sorted(ts.items())}
-         for a, ts in sorted(escada.items()) if ts},
-        ensure_ascii=False, indent=1, sort_keys=True)
+    texto = json.dumps(dado, ensure_ascii=False, indent=1, sort_keys=True)
     descritor, temporario = tempfile.mkstemp(dir=alvo.parent, prefix=f".{alvo.name}.")
     try:
         with os.fdopen(descritor, "w", encoding="utf-8") as arquivo:
@@ -189,10 +226,13 @@ def degrau_de(escada: Escada, appid: object, transporte: str) -> Degrau:
 
 
 def ambiente_da_rota(
-    appid: object, mesa: Mesa | None = None, escada: Escada | None = None
+    appid: object, mesa: Mesa | None = None, escada: Escada | None = None,
+    desligados: frozenset[str] | None = None,
 ) -> dict[str, str]:
     mesa = mesa_de_agora() if mesa is None else mesa
     if mesa.transporte is None:
+        return {}
+    if str(appid) in (jogos_desligados() if desligados is None else desligados):
         return {}
     degrau = degrau_de(ler_a_escada() if escada is None else escada, appid, mesa.transporte)
     if not rota_vale(degrau.indice, mesa.modos):
@@ -206,17 +246,22 @@ def ambientes_das_rotas(
     mesa = mesa_de_agora() if mesa is None else mesa
     if mesa.transporte is None:
         return {}
-    escada = ler_a_escada()
-    fora = {a: ambiente_da_rota(a, mesa, escada) for a in appids if a in escada}
+    escada, desligados = ler_a_escada(), jogos_desligados()
+    fora = {a: ambiente_da_rota(a, mesa, escada, desligados) for a in appids if a in escada}
     return {a: env for a, env in fora.items() if env}
 
 
-def campos_da_identidade(appid: object, escada: Escada | None = None) -> dict[str, Any]:
-    do_jogo = (ler_a_escada() if escada is None else escada).get(str(appid))
-    if not do_jogo:
+def campos_da_identidade(
+    appid: object, escada: Escada | None = None, desligados: frozenset[str] | None = None,
+) -> dict[str, Any]:
+    do_jogo = (ler_a_escada() if escada is None else escada).get(str(appid), {})
+    desligado = str(appid) in (jogos_desligados() if desligados is None else desligados)
+    if not do_jogo and not desligado:
         return {}
     estados = {d.estado for d in do_jogo.values()}
-    if CONFIRMADA in estados:
+    if desligado:
+        nativo = NATIVO_DESLIGADO
+    elif CONFIRMADA in estados:
         nativo = NATIVO_CONFIRMADO
     elif estados == {SEM_ROTA}:
         nativo = SEM_ROTA
@@ -282,6 +327,8 @@ class EscadaDeRotas:
         self._caminho = caminho
         self._rota_chegou = rota_chegou or (lambda _appid, _rota: True)
         self._abertura: Abertura | None = None
+        self._desligados: frozenset[str] = frozenset()
+        self._chave_em_cena: tuple[str, bool] | None = None
 
     @property
     def abertura(self) -> Abertura | None:
@@ -290,9 +337,11 @@ class EscadaDeRotas:
     def tique(self, leitura: Leitura) -> str | None:
         anotar_a_mesa(leitura.mesa)
         mesa = leitura.mesa
-        if leitura.appid is None or mesa.transporte is None or not mesa.modos & MODOS_DA_ESCADA:
+        trocou = self._ver_a_chave(leitura.appid)
+        if (leitura.appid is None or mesa.transporte is None or not mesa.modos & MODOS_DA_ESCADA
+                or str(leitura.appid) in self._desligados):
             self._abertura = None
-            return None
+            return trocou
         abertura = self._abertura
         if (abertura is None or abertura.appid != str(leitura.appid)
                 or abertura.transporte != mesa.transporte):
@@ -302,8 +351,20 @@ class EscadaDeRotas:
             self._abertura = Abertura(
                 str(leitura.appid), mesa.transporte, mesa.modos, degrau,
                 leitura.apertos, leitura.vibracoes, leitura.agora)
+            return trocou
+        return self._seguir(abertura, leitura) or trocou
+
+    def _ver_a_chave(self, appid: int | None) -> str | None:
+        if appid is None:
+            self._chave_em_cena = None
             return None
-        return self._seguir(abertura, leitura)
+        self._desligados = jogos_desligados(self._caminho)
+        agora = (str(appid), str(appid) not in self._desligados)
+        antes, self._chave_em_cena = self._chave_em_cena, agora
+        if antes is None or antes[0] != agora[0] or antes[1] == agora[1]:
+            return None
+        logger.info("rota_do_proton_chave_em_cena", appid=agora[0], ligada=agora[1])
+        return CHAVE_TROCADA
 
     def _seguir(self, abertura: Abertura, leitura: Leitura) -> str | None:
         passo = min(max(leitura.agora - abertura.visto_em, 0.0), JANELA_DO_USO_S)
@@ -377,7 +438,9 @@ _conferir_as_rotas()
 
 __all__ = [
     "ARQUIVO",
+    "ARQUIVO_DAS_CHAVES",
     "CABO",
+    "CHAVE_TROCADA",
     "CONFIRMADA",
     "JANELA_DO_USO_S",
     "MISTO",
@@ -387,6 +450,7 @@ __all__ = [
     "MODO_NATIVO",
     "MODO_STEAM_INPUT",
     "NATIVO_CONFIRMADO",
+    "NATIVO_DESLIGADO",
     "NATIVO_PROCURANDO",
     "PROVA_GATILHO",
     "PROVA_HAPTICA",
@@ -405,13 +469,17 @@ __all__ = [
     "ambientes_das_rotas",
     "anotar_a_mesa",
     "caminho_da_escada",
+    "caminho_das_chaves",
     "campos_da_identidade",
     "chave_do_transporte",
     "degrau_de",
     "desfazer",
+    "gravar_a_chave",
     "gravar_a_escada",
+    "jogos_desligados",
     "ler_a_escada",
     "mesa_de_agora",
     "proximo_degrau",
     "rota_vale",
+    "trilha_ligada",
 ]
