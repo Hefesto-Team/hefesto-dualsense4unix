@@ -2213,9 +2213,57 @@ def test_a_identidade_tem_chave_executavel_e_buildid_sem_pid(tmp_path: Path) -> 
 def test_o_emulador_se_reconhece_pelo_executavel(tmp_path: Path) -> None:
     proc = tmp_path / "proc"
     _processo(
-        proc, 20, ["/opt/retroarch/retroarch", "-L", "x.so"], {"STEAM_COMPAT_APP_ID": "9900020"})
+        proc, 20, ["/opt/pcsx2/pcsx2-qt", "-batch", "x.iso"], {"STEAM_COMPAT_APP_ID": "9900020"})
     carga = ij.identidade(9900020, raiz_proc=proc, pastas=[])
-    assert carga["emulador"] == "retroarch" and carga["executavel"] == "retroarch"
+    assert carga["emulador"] == "pcsx2" and carga["executavel"] == "pcsx2-qt"
+
+
+PROCESSOS_DAS_EXTENSOES_DA_CASA = {
+    "retroarch": ("retroarch",), "dolphin": ("dolphin-emu", "dolphin"), "azahar": ("azahar",),
+    "mgba": ("mgba-qt", "mgba")}
+
+
+def _extensao_que_declara(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                          processos: list[str]) -> None:
+    lg = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
+                 registro=tmp_path / "config" / "mods.json",
+                 estado=tmp_path / "run" / "mods-estado.json")
+    pasta = lg.codigo / "emu-de-mentira"
+    pasta.mkdir(parents=True)
+    (pasta / "hefesto-mod.json").write_text(json.dumps({
+        "id": "emu-de-mentira", "nome": "Emulador de mentira", "versao": "0.1",  # (noqa-acento)
+        "api": ">=1,<3", "licenca": "MIT", "tipos": ["lancador"],  # (noqa-acento)
+        "permissoes": ["lancador"], "lancador": {
+            "rotulo": "Emulador de mentira", "comandos": ["emu-de-mentira"],
+            "processos": processos}}), encoding="utf-8")
+    instalador.gravar_registro(lg.registro, {"emu-de-mentira": instalador.Entrada(
+        id="emu-de-mentira", nome="Emulador de mentira", versao="0.1", origem="local",
+        endereco=str(pasta), permissoes_aceitas=["lancador"], ligada=True)})
+    monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lg))
+
+
+def test_a_tabela_do_nucleo_nao_repete_o_processo_que_uma_extensao_da_casa_declara() -> None:
+    declarados = {p for processos in PROCESSOS_DAS_EXTENSOES_DA_CASA.values() for p in processos}
+    assert not set(ij.EMULADORES) & declarados, sorted(set(ij.EMULADORES) & declarados)
+    assert ij.emulador_de(["mgba-qt"]) is None
+    assert ij.emulador_de(["/usr/bin/pcsx2"]) == "pcsx2"
+
+
+def test_o_emulador_com_extensao_vem_do_manifesto_dela(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _extensao_que_declara(tmp_path, monkeypatch, ["mgba-qt"])
+    assert ij.emulador_de(["/usr/bin/mgba-qt"]) == "emu-de-mentira"
+    assert ij.emulador_de(["pcsx2"]) == "pcsx2"
+
+
+def test_o_ambiente_do_flatpak_nao_nomeia_lancador_de_extensao() -> None:
+    from hefesto_dualsense4unix.utils import memoria_dos_controles as mc
+
+    lugar = next(lg for lg in mc.INVENTARIO if lg.chave == "flatpak-ambiente")
+    nomes = ("lutris", "retroarch", "dolphin", "mgba", "azahar", "heroic", "bottles", "itch")
+    assert not [n for n in nomes if n in lugar.guarda.lower()], (
+        "D-2012-O-AMBIENTE-DO-FLATPAK-NAO-NOMEIA-LANCADOR", lugar.guarda)
+    assert lugar.guarda == "o [Environment] que o Hefesto põe no Flatpak de cada lançador"
 
 
 def test_a_identidade_so_se_republica_quando_muda() -> None:

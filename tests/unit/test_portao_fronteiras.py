@@ -15,21 +15,11 @@ CLASSES = ("funcional", "desenho", "texto", "homonimo")
 
 INVENTARIO = {
     "kytyps5": {"interface/desenho_da_experimental.py": "desenho"},
-    "mgba": {
-        "daemon/subsystems/identidade_do_jogo.py": "funcional",
-        "interface/desenho_da_experimental.py": "desenho",
-        "utils/memoria_dos_controles.py": "texto",
-    },
-    "dolphin": {
-        "daemon/subsystems/identidade_do_jogo.py": "funcional",
-        "interface/desenho_da_experimental.py": "desenho",
-        "utils/memoria_dos_controles.py": "texto",
-    },
+    "mgba": {"interface/desenho_da_experimental.py": "desenho"},
+    "dolphin": {"interface/desenho_da_experimental.py": "desenho"},
     "retroarch": {
-        "daemon/subsystems/identidade_do_jogo.py": "funcional",
         "interface/aba10.py": "desenho",
         "interface/desenho_da_experimental.py": "desenho",
-        "utils/memoria_dos_controles.py": "texto",
     },
     "lutris": {
         "integrations/camadas_vulkan.py": "funcional",
@@ -39,9 +29,8 @@ INVENTARIO = {
         "profiles/steam_app.py": "funcional",
         "interface/aba10.py": "desenho",
         "interface/desenho_da_experimental.py": "desenho",
-        "utils/memoria_dos_controles.py": "texto",
     },
-    "azahar": {"daemon/subsystems/identidade_do_jogo.py": "funcional"},
+    "azahar": {},
     "itch": {
         "integrations/quem_o_jogo_le.py": "funcional",
         "profiles/steam_app.py": "funcional",
@@ -65,8 +54,8 @@ INVENTARIO = {
 
 
 TETO_FUNCIONAL = {
-    "imersao": 1, "lutris": 5, "retroarch": 1, "dolphin": 1, "mgba": 1, "kytyps5": 0,
-    "azahar": 1, "itch": 2, "gerenciador-de-tema": 0, "auto-clique": 0,
+    "imersao": 1, "lutris": 5, "retroarch": 0, "dolphin": 0, "mgba": 0, "kytyps5": 0,
+    "azahar": 0, "itch": 2, "gerenciador-de-tema": 0, "auto-clique": 0,
 }
 
 

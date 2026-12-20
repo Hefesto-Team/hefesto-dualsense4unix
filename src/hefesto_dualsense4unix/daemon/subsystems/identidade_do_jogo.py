@@ -21,13 +21,9 @@ LOJA_STEAM = "steam"
 CHAVES_DO_APPID = ("SteamAppId", "STEAM_COMPAT_APP_ID", "SteamGameId")
 
 EMULADORES: dict[str, str] = {
-    "retroarch": "retroarch",
-    "dolphin-emu": "dolphin",
-    "dolphin": "dolphin",
     "pcsx2": "pcsx2",
     "pcsx2-qt": "pcsx2",
     "rpcs3": "rpcs3",
-    "azahar": "azahar",
     "citra": "citra",
     "citra-qt": "citra",
     "ryujinx": "ryujinx",
@@ -40,8 +36,6 @@ EMULADORES: dict[str, str] = {
     "cemu": "cemu",
     "xemu": "xemu",
     "melonds": "melonds",
-    "mgba": "mgba",
-    "mgba-qt": "mgba",
     "flycast": "flycast",
 }
 

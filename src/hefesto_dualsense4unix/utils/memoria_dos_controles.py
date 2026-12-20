@@ -451,8 +451,7 @@ INVENTARIO: tuple[Lugar, ...] = (
         "flatpak-ambiente", "lar", f"{PASTA_DOS_OVERRIDES}/*",
         "integrations/cura_por_estrada.py:_escrever_no_override",
         USUARIO, CASA, COPIAR,
-        "o [Environment] que o Hefesto põe no Flatpak de cada lançador "
-        "(Lutris, RetroArch, Dolphin, mGBA)",
+        "o [Environment] que o Hefesto põe no Flatpak de cada lançador",
     ),
 )
 
