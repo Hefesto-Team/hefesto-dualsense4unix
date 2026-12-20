@@ -48,7 +48,7 @@ Toda tela das nove abas tem a mesma moldura:
   Experimental.
 - **O rodapé:** Aplicar, Salvar perfil, Importar e Exportar.
 
-São 15 telas: as nove abas e seis páginas que abrem dentro da janela.
+São 14 telas: as nove abas e cinco páginas que abrem dentro da janela.
 
 | arquivo no pacote | tela | o que a pessoa faz nela |
 | --- | --- | --- |
@@ -66,7 +66,6 @@ São 15 telas: as nove abas e seis páginas que abrem dentro da janela.
 | `mapa-das-portas.html` | Mapa das conexões | A cadeia de entradas USB e hubs do computador, frente e trás. |
 | `mapa-do-radio.html` | Rádio e adaptadores | Os adaptadores Bluetooth, quem está no ar em cada um, procurar e conectar. |
 | `primeiros-passos.html` | Primeiros passos | O que a instalação deixou pronto, o que espera o reinício e a medida das entradas USB. |
-| `janela-do-modo-imersao.html` | Configurar · Modo imersão | A janela de uma extensão aberta sobre a aba Experimental. |
 
 O que cada botão faz, aba por aba, está em [abas.md](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/dev/docs/usage/abas.md).
 

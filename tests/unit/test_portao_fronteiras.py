@@ -51,8 +51,6 @@ INVENTARIO = {
     "imersao": {
         "profiles/o_jogo_que_passa_ao_modo_da_extensao.py": "funcional",
         "interface/desenho_da_experimental.py": "desenho",
-        "interface/hefesto_vivo.py": "desenho",
-        "interface/janela_do_imersao.py": "desenho",
         "daemon/subsystems/tato_vivo.py": "homonimo",
         "interface/aba03.py": "homonimo",
         "interface/pacotes/a03_gatilhos.py": "homonimo",

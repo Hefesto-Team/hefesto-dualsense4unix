@@ -65,7 +65,7 @@ TIQUE_MS = 100
 
 ABAS_COM_O_APARELHO_VIVO: frozenset[str] = frozenset({
     "01-jogar.html", "03-gatilhos.html", "08-conexoes.html", "calibrar-sensores.html",
-    "mapa-do-controle.html", "janela-do-modo-imersao.html",
+    "mapa-do-controle.html",
 })
 
 ABAS_COM_AS_ENTRADAS: frozenset[str] = ABAS_COM_O_APARELHO_VIVO | {"02-controles.html"}

@@ -65,5 +65,4 @@ scripts/sanitizar_saida_de_agente.py
 scripts/check_colisao_de_sprints.py
 scripts/workflows/
 src/hefesto_dualsense4unix/interface/paginas/*.html
-!src/hefesto_dualsense4unix/interface/paginas/janela-do-modo-imersao.html
 !src/hefesto_dualsense4unix/interface/paginas/mapa-do-radio.html

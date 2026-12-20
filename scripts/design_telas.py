@@ -53,7 +53,6 @@ DESCRICOES = {
     "09-sistema": "O estado do serviço, as correções do sistema e as atualizações.",
     "10-perfis": "Os perfis por jogo: a lista, o editor e a troca automática.",
     "calibrar-sensores": "A calibração do giroscópio e da mira de cada controle.",
-    "janela-do-modo-imersao": "A janela de opções da extensão Modo imersão.",
     "mapa-das-portas": "O mapa das entradas: em que porta e em que rádio está cada controle.",
     "mapa-do-controle": "O mapa do controle: o que cada peça faz, desenhado sobre o controle.",
     "mapa-do-radio": "Os adaptadores de rádio e o que cada um alcança.",
