@@ -2411,13 +2411,21 @@ def test_o_seletor_de_arquivo_abre_no_fio_da_janela(monkeypatch: pytest.MonkeyPa
     trabalho = threading.Thread(target=lambda: respostas.append(
         piloto._escolher_arquivo("Escolha a receita")), daemon=True)
     trabalho.start()
+    trabalho.join(timeout=0.5)
+    esperou = trabalho.is_alive() and respostas == [] and fios == []
+    antes = [(nome, fio.name) for nome, fio in fios]
     contexto = hv.GLib.MainContext.default()
     prazo = time.monotonic() + 5
     while trabalho.is_alive() and time.monotonic() < prazo:
         contexto.iteration(False)
         time.sleep(0.005)
     trabalho.join(timeout=1)
+    for _ in range(50):
+        if not contexto.pending():
+            break
+        contexto.iteration(False)
 
+    assert esperou, (O_SELETOR_ESPERA_SEM_PRAZO, antes)
     assert respostas == ["/lar/receita.json"]
     assert [nome for nome, _ in fios] == ["criou", "botoes", "run", "destroy"]
     assert all(fio is principal for _, fio in fios), [(n, f.name) for n, f in fios]
