@@ -976,6 +976,45 @@ def test_nunca_existe_veredito_so_xinput() -> None:
     }
 
 
+RECURSOS_DO_DUALSENSE_NOVOS = (Familia.SONY_SDK, Familia.STEAM_INPUT_DS, Familia.HAPTICA_POR_AUDIO)
+
+
+def _so_o_texto_utf16(texto: str) -> bytes:
+    return _forjar_pe(["KERNEL32.dll"]) + texto.encode("utf-16-le") + b"\0\0"
+
+
+@pytest.mark.parametrize(("familia", "conteudo"), [
+    (Familia.SONY_SDK, _forjar_pe(["libScePad.dll", "KERNEL32.dll"])),
+    (Familia.SONY_SDK, _forjar_pe(["KERNEL32.dll"], strings_soltas=["libScePad.dll"])),
+    (Familia.STEAM_INPUT_DS, _forjar_pe(
+        ["steam_api64.dll"], strings_soltas=["SteamAPI_ISteamInput_SetDualSenseTriggerEffect"])),
+    (Familia.HAPTICA_POR_AUDIO, _forjar_pe(["KERNEL32.dll"], strings_soltas=["Wireless Controller"])),
+    (Familia.HAPTICA_POR_AUDIO, _so_o_texto_utf16("Wireless Controller")),
+])
+def test_cada_recurso_do_dualsense_acha_o_seu_e_so_o_seu(
+        tmp_path: Path, familia: Familia, conteudo: bytes) -> None:
+    exe = tmp_path / "Jogo" / "Jogo.exe"
+    exe.parent.mkdir()
+    exe.write_bytes(conteudo)
+    evidencia = examinar(exe)
+    assert evidencia.familias & set(RECURSOS_DO_DUALSENSE_NOVOS) == {familia}
+    assert evidencia.veredito is Veredito.USA_RECURSOS_DO_DUALSENSE
+    assert examinar_pasta(exe.parent).veredito is Veredito.USA_RECURSOS_DO_DUALSENSE
+
+
+def test_o_sdk_da_sony_ao_lado_do_executavel_conta_e_o_jogo_comum_nao(tmp_path: Path) -> None:
+    comum = tmp_path / "Comum" / "Comum.exe"
+    comum.parent.mkdir()
+    comum.write_bytes(_forjar_pe(["SDL2.dll", "KERNEL32.dll"], strings_soltas=["XINPUT1_4.dll"]))
+    evidencia = examinar(comum)
+    assert not evidencia.familias & set(RECURSOS_DO_DUALSENSE_NOVOS)
+    assert evidencia.veredito is Veredito.ENTENDE_DUALSENSE
+    (comum.parent / "LIBSCEPAD.DLL").write_bytes(b"MZ")
+    assert Familia.SONY_SDK in examinar(comum).familias
+    assert examinar_pasta(comum.parent).veredito is Veredito.USA_RECURSOS_DO_DUALSENSE
+    assert examinar(tmp_path / "Comum" / "sumiu.exe").familias == frozenset()
+
+
 def test_sdl_e_a_unica_evidencia_que_promove(jogo_sdl: Path) -> None:
     evidencia = examinar(jogo_sdl)
     assert Familia.SDL in evidencia.familias
@@ -3621,41 +3660,3 @@ def test_a_medida_acha_os_jogos_pelas_bibliotecas_da_steam(tmp_path: Path) -> No
     _jogo_ficticio(outra / "steamapps" / "common", b"", sdk=True)
     achados = list(medida.jogos(medida.bibliotecas(medida.raizes_da_steam(tmp_path))))
     assert [(appid, nome) for appid, nome, _ in achados] == [("9912345", "Jogo Fictício")]
-
-RECURSOS_DO_DUALSENSE_NOVOS = (Familia.SONY_SDK, Familia.STEAM_INPUT_DS, Familia.HAPTICA_POR_AUDIO)
-
-
-def _so_o_texto_utf16(texto: str) -> bytes:
-    return _forjar_pe(["KERNEL32.dll"]) + texto.encode("utf-16-le") + b"\0\0"
-
-
-@pytest.mark.parametrize(("familia", "conteudo"), [
-    (Familia.SONY_SDK, _forjar_pe(["libScePad.dll", "KERNEL32.dll"])),
-    (Familia.SONY_SDK, _forjar_pe(["KERNEL32.dll"], strings_soltas=["libScePad.dll"])),
-    (Familia.STEAM_INPUT_DS, _forjar_pe(
-        ["steam_api64.dll"], strings_soltas=["SteamAPI_ISteamInput_SetDualSenseTriggerEffect"])),
-    (Familia.HAPTICA_POR_AUDIO, _forjar_pe(["KERNEL32.dll"], strings_soltas=["Wireless Controller"])),
-    (Familia.HAPTICA_POR_AUDIO, _so_o_texto_utf16("Wireless Controller")),
-])
-def test_cada_recurso_do_dualsense_acha_o_seu_e_so_o_seu(
-        tmp_path: Path, familia: Familia, conteudo: bytes) -> None:
-    exe = tmp_path / "Jogo" / "Jogo.exe"
-    exe.parent.mkdir()
-    exe.write_bytes(conteudo)
-    evidencia = examinar(exe)
-    assert evidencia.familias & set(RECURSOS_DO_DUALSENSE_NOVOS) == {familia}
-    assert evidencia.veredito is Veredito.USA_RECURSOS_DO_DUALSENSE
-    assert examinar_pasta(exe.parent).veredito is Veredito.USA_RECURSOS_DO_DUALSENSE
-
-
-def test_o_sdk_da_sony_ao_lado_do_executavel_conta_e_o_jogo_comum_nao(tmp_path: Path) -> None:
-    comum = tmp_path / "Comum" / "Comum.exe"
-    comum.parent.mkdir()
-    comum.write_bytes(_forjar_pe(["SDL2.dll", "KERNEL32.dll"], strings_soltas=["XINPUT1_4.dll"]))
-    evidencia = examinar(comum)
-    assert not evidencia.familias & set(RECURSOS_DO_DUALSENSE_NOVOS)
-    assert evidencia.veredito is Veredito.ENTENDE_DUALSENSE
-    (comum.parent / "LIBSCEPAD.DLL").write_bytes(b"MZ")
-    assert Familia.SONY_SDK in examinar(comum).familias
-    assert examinar_pasta(comum.parent).veredito is Veredito.USA_RECURSOS_DO_DUALSENSE
-    assert examinar(tmp_path / "Comum" / "sumiu.exe").familias == frozenset()
