@@ -230,6 +230,7 @@ def make_virtual_pad(
     roupa: int | None = None,
 ) -> VirtualPad | None:
     from hefesto_dualsense4unix.daemon.subsystems.external_mask import mascara_efetiva
+    from hefesto_dualsense4unix.integrations.uhid_gamepad import soltar_os_herdados_do_jogador
     from hefesto_dualsense4unix.integrations.uinput_gamepad import UinputGamepad
 
     key = mascara_efetiva(identity, flavor)
@@ -258,6 +259,7 @@ def make_virtual_pad(
     else:
         motivo = "uhid_vetado_pelo_chamador"
         logger.info("vpad_uhid_vetado_pelo_chamador_usando_uinput", player=player)
+    soltar_os_herdados_do_jogador(player)
     pad = UinputGamepad.for_flavor(key, rumble_sink=rumble_sink)
     sem_canal = motivo is not None
     aparelho = mascara_no_jogo(caminho, key, sem_canal=sem_canal)

@@ -15672,6 +15672,125 @@ def test_o_herdado_de_um_controle_que_nao_voltou_se_fecha(
         p1.stop()
 
 
+class _NoHerdado:
+    def __init__(self, systemd: _Systemd, nome: str, mac: str) -> None:
+        self.nome, self.mac, self.systemd = nome, mac, systemd
+        self.kernel, servico = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        self.kernel.setblocking(False)
+        fd = servico.detach()
+        assert sd_notify.guardar_descritor(fd, nome)
+        os.close(fd)
+        self.eventos: list[int] = []
+        self.solto = False
+
+    def vivo(self) -> bool:
+        self.systemd.receber()
+        with contextlib.suppress(BlockingIOError):
+            while not self.solto:
+                dado = self.kernel.recv(8192)
+                if not dado:
+                    self.solto = True
+                    break
+                self.eventos.append(struct.unpack("<I", dado[:4])[0])
+        return not self.solto
+
+    def removido(self) -> bool:
+        return f"FDSTOREREMOVE=1\nFDNAME={self.nome}" in self.systemd.avisos
+
+
+def _herdados_de_outra_roupa(
+    systemd: _Systemd, jogadores: tuple[int, ...]
+) -> dict[int, _NoHerdado]:
+    nos = {}
+    for n in jogadores:
+        mac = uhid.vpad_mac(_aparelho(n), n)
+        nome = sd_notify.nome_no_deposito("hefesto-uhid", "0ce6", f"{n:02d}", mac.replace(":", ""))
+        nos[n] = _NoHerdado(systemd, nome, mac)
+    systemd.entregar()
+    return nos
+
+
+@pytest.mark.parametrize("jogador", [1, 2, 3, 4])
+@pytest.mark.parametrize("caminho", ["vhci", "uhid"])
+def test_o_pad_herdado_de_outra_roupa_sai_antes_do_novo_nascer(
+    systemd: _Systemd, ensaio: EnsaioDoGadget, no_uhid: _Uhid,
+    monkeypatch: pytest.MonkeyPatch, jogador: int, caminho: str,
+) -> None:
+    outro = 1 if jogador != 1 else 2
+    nos = _herdados_de_outra_roupa(systemd, (jogador, outro))
+    velho = nos[jogador]
+    monkeypatch.setattr(uhid, "QUIRK_DO_PAR", lambda _par: False)
+    monkeypatch.setattr(uhid, "_enderecos_no_kernel", lambda: frozenset(
+        no.mac for no in nos.values() if no.vivo()))
+    no_nascimento: list[tuple[bool, bool, bool]] = []
+
+    def nascer() -> None:
+        no_nascimento.append(
+            (velho.vivo(), velho.removido(), uhid.UHID_DESTROY in velho.eventos))
+
+    pedir = ensaio.ug.PEDIR_O_PAD_USB
+    abrir = os.open
+
+    def pedir_espiando(*args: Any) -> Any:
+        nascer()
+        return pedir(*args)
+
+    def abrir_espiando(caminho_do_no: Any, *args: Any, **kwargs: Any) -> int:
+        if caminho_do_no == uhid.UHID_NODE:
+            nascer()
+        return abrir(caminho_do_no, *args, **kwargs)
+
+    monkeypatch.setattr(ensaio.ug, "PEDIR_O_PAD_USB", pedir_espiando)
+    monkeypatch.setattr(os, "open", abrir_espiando)
+    ensaio.enumerado = (f"hidraw{jogador}", _interface(jogador))
+    pad = ensaio.pad(player=jogador, identity=_aparelho(jogador))
+    pad._sem_gadget = caminho == "uhid"
+    assert pad.product != 0x0CE6, "premissa: o pad novo veste outra roupa que o herdado"
+    try:
+        assert pad.start() is True
+        assert (pad._gadget is not None) == (caminho == "vhci")
+        assert no_nascimento == [(False, True, True)], (
+            f"o P{jogador} novo nasceu com o herdado ainda no núcleo: o jogo vê dois "
+            f"jogadores {jogador} (vivo, FDSTOREREMOVE, UHID_DESTROY) = {no_nascimento}")
+        assert pad.mac == velho.mac, "o novo vestiu o próximo endereço em vez de soltar o velho"
+        assert nos[outro].vivo() and not nos[outro].removido(), (
+            "o pad de um jogador soltou o herdado de outro jogador")
+        assert sd_notify.herdados_com_prefixo("hefesto-uhid") == [nos[outro].nome]
+    finally:
+        pad.stop()
+        uhid.esperar_as_descidas(5.0)
+        for no in nos.values():
+            no.kernel.close()
+
+
+@pytest.mark.parametrize("jogador", [1, 2, 3, 4])
+def test_o_pad_herdado_sai_antes_do_xbox_do_mesmo_jogador_nascer(
+    systemd: _Systemd, monkeypatch: pytest.MonkeyPatch, jogador: int
+) -> None:
+    from hefesto_dualsense4unix.integrations.uinput_gamepad import UinputGamepad
+
+    nos = _herdados_de_outra_roupa(systemd, (jogador,))
+    no_nascimento: list[tuple[bool, bool, bool]] = []
+
+    def criar(self: UinputGamepad, *, with_ff: bool) -> _NoDoUinput | None:
+        velho = nos[jogador]
+        no_nascimento.append(
+            (velho.vivo(), velho.removido(), uhid.UHID_DESTROY in velho.eventos))
+        return None if with_ff else _NoDoUinput()
+
+    monkeypatch.setattr(UinputGamepad, "_create_device", criar)
+    pad = make_virtual_pad(
+        "dualsense", identity=_aparelho(jogador), caminho=CAMINHO_XBOX, player=jogador)
+    try:
+        assert pad is not None and isinstance(pad, UinputGamepad)
+        assert no_nascimento[:1] == [(False, True, True)], (
+            f"o Xbox do P{jogador} nasceu com o DualSense herdado no núcleo: {no_nascimento}")
+    finally:
+        if pad is not None:
+            pad.stop()
+        nos[jogador].kernel.close()
+
+
 def test_o_controle_que_sai_com_o_servico_de_pe_tira_o_no_do_deposito(
     systemd: _Systemd, no_uhid: _Uhid
 ) -> None:

@@ -714,6 +714,7 @@ class UhidDualSense:
             return False
         if self._adotar_o_herdado(features):
             return True
+        soltar_os_herdados_do_jogador(self.player, self.mac)
         mac = self.mac
         retomado = _retomar_o_estacionado(self) or _o_gadget_da_graca(self)
         if (_esperar_o_kernel_soltar_o_endereco(self, esperar_o_kernel_s, retomado)
@@ -3426,6 +3427,25 @@ def _o_mac_do_nome(nome: str) -> str:
     return ":".join(digitos[i:i + 2] for i in range(0, 12, 2))
 
 
+def soltar_os_herdados_do_jogador(player: int, mac: str = "") -> list[str]:
+    so_hex = re.sub(r"[^0-9a-f]", "", mac.lower())
+    soltos: list[str] = []
+    for nome in sd_notify.herdados_com_prefixo("hefesto-uhid-"):
+        partes = nome.split("-")
+        do_jogador = len(partes) == 5 and partes[3] == f"{player:02d}"
+        do_endereco = len(partes) == 4 and bool(so_hex) and partes[3] == so_hex
+        if not (do_jogador or do_endereco):
+            continue
+        fd = sd_notify.tomar_herdado(nome)
+        if fd is None:
+            continue
+        _desfazer_o_fd(fd, nome)
+        soltos.append(nome)
+    if soltos:
+        logger.info("uhid_herdado_solto_antes_do_novo", player=player, nomes=soltos)
+    return soltos
+
+
 def _desfazer_o_fd(
     fd: int, no_deposito: str | None = None, neutro: bytes | None = None
 ) -> None:
@@ -3546,6 +3566,7 @@ __all__ = [
     "o_pad_do_aparelho_nasceu",
     "parar_fora_do_tique",
     "player_mac",
+    "soltar_os_herdados_do_jogador",
     "uhid_available",
     "vpad_mac",
     "vpad_macs_do_aparelho",
