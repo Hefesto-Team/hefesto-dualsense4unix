@@ -2053,6 +2053,7 @@ class _OServidorLembraOVolume:
         self.saltos: list[tuple[str, list[int], list[int], bool]] = []
         self.quedas: list[tuple[str, bool]] = []
         self.lembrado_ao_cair: dict[str, list[int]] = {}
+        self.nao_calam: set[int] = set()
 
     def _indice(self, nome: str) -> int | None:
         return next((i for i, s in self.servidor.sinks.items() if s["nome"] == nome), None)
@@ -2082,6 +2083,8 @@ class _OServidorLembraOVolume:
                 self.lembrado[a[2]] = list(self.volumes[indice])
             return ""
         if a[:2] == ["pactl", "set-sink-input-mute"]:
+            if int(a[2]) in self.nao_calam:
+                return None
             (self.mudos.add if a[3] == "1" else self.mudos.discard)(int(a[2]))
             return ""
         if a[:2] == ["pactl", "unload-module"]:
@@ -2225,9 +2228,9 @@ def test_a_troca_pela_tela_com_jogo_aberto_devolve_o_som_sem_salto(
             f"{servidor.lembrado_ao_cair.get(nome)}")
 
 
-@pytest.mark.parametrize("com_fluxo", [True, False])
+@pytest.mark.parametrize("com_fluxo", [True, False, None])
 def test_a_placa_cheia_sobe_em_rampa_quando_ha_som_e_de_uma_vez_quando_calada(
-    com_fluxo: bool, monkeypatch: pytest.MonkeyPatch
+    com_fluxo: bool | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from tests.unit.apoio_a_haptica_chega_a_quem_entra_depois import _Servidor as _ServidorDaMesa
 
@@ -2241,10 +2244,79 @@ def test_a_placa_cheia_sobe_em_rampa_quando_ha_som_e_de_uma_vez_quando_calada(
     if com_fluxo:
         base.jogo_em.add(placa)
 
-    assert _GARANTIR_DE_VERDADE(placa, servidor) is True
+    def _sem_resposta_dos_fluxos(argv: list[str]) -> str | None:
+        return None if "sink-inputs" in argv else servidor(argv)
+
+    correr = servidor if com_fluxo is not None else _sem_resposta_dos_fluxos
+    assert _GARANTIR_DE_VERDADE(placa, correr) is True
     assert servidor.volumes[indice] == [100] * 4, servidor.volumes[indice]
-    assert not servidor.saltos if com_fluxo else len(servidor.saltos) == 1, (
-        f"a placa com som saltou de uma vez: {servidor.saltos} ({NENHUM_NO_QUE_TOCA_SALTA})")
+    assert len(servidor.saltos) == (1 if com_fluxo is False else 0), (
+        f"a placa com som, ou sem resposta sobre o som, saltou de uma vez: {servidor.saltos} "
+        f"({NENHUM_NO_QUE_TOCA_SALTA})")
+
+
+def test_o_no_que_segue_tocando_nao_se_enche_ao_calar_e_os_motores_sobem_em_rampa(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import dualsense_bt_audio as dba
+    from hefesto_dualsense4unix.integrations import pad_usb
+
+    monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", mesa.assentos.get)
+    monkeypatch.setattr(pad_usb, "_INTERFACE_DO_APARELHO", {})
+    monkeypatch.setattr(pad_usb, "_A_CAMINHO", {})
+    servidor, _agora = _o_servidor_que_lembra(mesa, monkeypatch)
+    controles = {_P1: _no_cabo(mesa, _P1, 1, "3-8", 28)}
+    porta.dar_porta(_P1, 1)
+    _o_que_caiu_e_nasceu(mesa, controles, [_P1])
+    nome = eh.nome_do_endpoint(_P1)
+    endpoint = mesa.sub._endpoints[eh.marca_do_aparelho(_P1)]
+    indice = servidor._indice(nome)
+    assert indice is not None, mesa.servidor.nossos()
+    mesa.servidor.jogo_em.add(nome)
+    servidor.nao_calam.update(servidor.fluxos_em(indice))
+    assert servidor.fluxos_em(indice), "o jogo não toca no nó de vibração do dublê"
+    servidor.saltos.clear()
+
+    endpoint._calar()
+    assert not [s for s in servidor.saltos if s[3]], (
+        f"o nó com um fluxo que não calou foi enchido antes de cair: {servidor.saltos} "
+        f"({NENHUM_NO_QUE_TOCA_SALTA})")
+    endpoint._ligar_os_motores()
+    assert not [s for s in servidor.saltos if s[3]], (
+        f"os motores subiram de uma vez num nó com som: {servidor.saltos} "
+        f"({NENHUM_NO_QUE_TOCA_SALTA})")
+    assert servidor.volumes[indice][:4] == [100] * 4, servidor.volumes[indice]
+
+
+def test_o_rotulo_velho_conta_o_assento_desde_que_envelheceu_e_a_volta_acorda_quando_assenta(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    alto = _alto(CABO_H3, {}, monkeypatch)
+    monkeypatch.setattr(alto, "_a_haptica_esta_em_uso", lambda _e: False)
+    agora = [10.0]
+    alto._relogio = lambda: agora[0]
+    velho = [True]
+    renovados: list[float] = []
+    endpoint = SimpleNamespace(
+        marca="m01", module_id=1, rotulo_envelheceu=lambda: velho[0],
+        renovar_o_rotulo=lambda: renovados.append(agora[0]))
+
+    alto._renovar_o_rotulo_da_haptica(endpoint)
+    alto._fim_da_volta = agora[0]
+    assert alto._proximo_prazo(None) == pytest.approx(agora[0] + mod.ASSENTO_ASSENTA_S), (
+        f"a volta não acorda quando o assento assenta ({A_TROCA_DE_NUMERO_ESPERA_O_ASSENTO})")
+    agora[0] += 1.0
+    velho[0] = False
+    alto._renovar_o_rotulo_da_haptica(endpoint)
+    agora[0] += 2.5
+    velho[0] = True
+    alto._renovar_o_rotulo_da_haptica(endpoint)
+    assert renovados == [], (
+        f"o número que voltou e mudou de novo herdou a espera da troca anterior "
+        f"({A_TROCA_DE_NUMERO_ESPERA_O_ASSENTO})")
+    agora[0] += mod.ASSENTO_ASSENTA_S
+    alto._renovar_o_rotulo_da_haptica(endpoint)
+    assert renovados == [agora[0]], renovados
 
 
 def _a_mesa_que_o_jogo_le(
