@@ -51,6 +51,7 @@ DeviceAllow=char-input rw
 ReadWritePaths=-/sys/kernel/config -/sys/devices/platform
 ReadWritePaths=-/sys/bus/hid/drivers
 ReadWritePaths=-/run/hefesto-hidraw-broker
+ReadWritePaths=-/sys/module/usbcore/parameters/quirks
 StateDirectory=hefesto-dualsense4unix/acionadores
 StateDirectoryMode=0755
 

@@ -1616,7 +1616,12 @@ class PadUsbOps:
         if not tiradas:
             yield False
             return
-        _escrever_attr(caminho, ",".join(e for e in entradas if e not in tiradas) + "\n")
+        try:
+            _escrever_attr(caminho, ",".join(e for e in entradas if e not in tiradas) + "\n")
+        except OSError as exc:
+            _log("pad_usb_quirk_nao_saiu", par=chave[:-1], errno=exc.errno)
+            yield True
+            return
         _log("pad_usb_quirk_fora_na_ligacao", par=chave[:-1])
         try:
             yield True

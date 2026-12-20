@@ -5943,6 +5943,39 @@ def test_o_pad_que_nasce_com_o_atraso_sai_e_o_daemon_lembra(
     assert not uhid_gamepad.QUIRK_DO_PAR((0x054C, 0x0DF2))
 
 
+def test_a_unit_do_broker_deixa_escrever_onde_a_ligacao_do_pad_escreve() -> None:
+    unit = (RAIZ_DO_REPO / "assets/systemd/hefesto-hidraw-broker.service").read_text(encoding="utf-8")
+    assert re.search(r"^ProtectKernelTunables=yes$", unit, re.M), "sem a trava, a régua não mede nada"
+    abertos = [p.lstrip("-") for linha in re.findall(r"^ReadWritePaths=(.+)$", unit, re.M)
+               for p in linha.split()]
+    plataforma = "/sys/devices/platform"
+    ops = hb.PadUsbOps(hb.RaizesDoPad(plataforma=plataforma))
+    for escrito in (ops._quirks_do_usbcore(), f"{plataforma}/vhci_hcd.0/attach",
+                    f"{plataforma}/vhci_hcd.0/detach"):
+        assert any(escrito == p or escrito.startswith(p + "/") for p in abertos), (
+            escrito, abertos, QUIRK_DO_CABO)
+
+
+def test_o_quirk_que_o_broker_nao_tira_vira_atraso_e_o_pad_sai(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import errno
+
+    kernel = _KernelDoVhci(tmp_path, monkeypatch, ignora_a_janela=False)
+    escrever = hb._escrever_attr
+
+    def _so_leitura(caminho: str, valor: str | bytes) -> None:
+        if caminho == str(kernel.quirks):
+            raise OSError(errno.EROFS, "sistema de arquivos só de leitura")
+        escrever(caminho, valor)
+
+    monkeypatch.setattr(hb, "_escrever_attr", _so_leitura)
+    with pytest.raises(hb.PadUsbComAtrasoError):
+        kernel.ops().ligar("usbip-vudc.0", 0, (0x054C, 0x0CE6))
+    assert (kernel.vhci / "detach").read_text(encoding="ascii") == "0", QUIRK_DO_CABO
+    assert kernel.quirks.read_text(encoding="ascii") == SYSFS_COM_O_QUIRK
+
+
 CasaI14 = assinado.Casa
 
 
