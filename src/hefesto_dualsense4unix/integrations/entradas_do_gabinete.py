@@ -20,6 +20,8 @@ _NOME_DE_APARELHO = re.compile(r"^[0-9]+-[0-9]+(?:\.[0-9]+)*$")
 
 _HUB_RAIZ = re.compile(r"^usb([0-9]+)$")
 
+_CONECTOR = re.compile(r"^port[0-9]+$")
+
 
 @dataclass(frozen=True)
 class NoDeEntrada:
@@ -33,6 +35,7 @@ class NoDeEntrada:
     posicao_horizontal: str = ""
     posicao_vertical: str = ""
     par: str = ""
+    conector: str = ""
     aparelho: str = ""
     velocidade_mbps: float = 0.0
     excesso_de_corrente: int | None = None
@@ -101,20 +104,30 @@ def listar_entradas(
 
 
 def furos(entradas: Sequence[NoDeEntrada]) -> tuple[Furo, ...]:
-    por_no = {entrada.no: entrada for entrada in entradas}
-    juntados: set[str] = set()
-    saida: list[Furo] = []
-    for entrada in sorted(entradas, key=lambda no: _ordem_do_no(no.no)):
-        if entrada.no in juntados:
-            continue
-        grupo = [entrada]
-        juntados.add(entrada.no)
-        par = por_no.get(entrada.par)
-        if par is not None and par.no not in juntados:
-            grupo.append(par)
-            juntados.add(par.no)
-        saida.append(_montar_furo(grupo))
-    return tuple(saida)
+    ordenadas = sorted(entradas, key=lambda no: _ordem_do_no(no.no))
+    dono = {entrada.no: entrada.no for entrada in ordenadas}
+
+    def raiz(no: str) -> str:
+        while dono[no] != no:
+            dono[no] = dono[dono[no]]
+            no = dono[no]
+        return no
+
+    def juntar(um: str, outro: str) -> None:
+        de_um, de_outro = raiz(um), raiz(outro)
+        if de_um != de_outro:
+            dono[de_outro] = de_um
+
+    primeira_do_conector: dict[str, str] = {}
+    for entrada in ordenadas:
+        if entrada.par in dono:
+            juntar(entrada.no, entrada.par)
+        if entrada.conector:
+            juntar(primeira_do_conector.setdefault(entrada.conector, entrada.no), entrada.no)
+    grupos: dict[str, dict[str, NoDeEntrada]] = {}
+    for entrada in ordenadas:
+        grupos.setdefault(raiz(entrada.no), {}).setdefault(entrada.no, entrada)
+    return tuple(_montar_furo(tuple(grupo.values())) for grupo in grupos.values())
 
 
 def vazias(entradas: Sequence[NoDeEntrada]) -> tuple[Furo, ...]:
@@ -163,6 +176,7 @@ def _ler_um_no(
             caminho, "physical_location/vertical_position", leitor
         ),
         par=_alvo_do_link(caminho, "peer", _NO_DE_ENTRADA, real=real),
+        conector=_alvo_do_link(caminho, "connector", _CONECTOR, real=real),
         aparelho=_alvo_do_link(caminho, "device", _NOME_DE_APARELHO, real=real),
         velocidade_mbps=velocidades.get(hub, 0.0),
         excesso_de_corrente=_talvez_inteiro(

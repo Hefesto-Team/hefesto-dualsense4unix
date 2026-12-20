@@ -6706,3 +6706,111 @@ class TestAMemoriaDoPadUsbNaoAtravessaOTeste:
         sujos = [nome for nome, valor in type(self).antes.items() if getattr(pad_usb, nome) != valor]
         assert sujos == []
         assert pad_usb.marca_do_f_hid_medida() is None
+
+
+PCI_DO_TYPEC_480 = "0000:00:14.0"
+
+
+PCI_DO_TYPEC_RAPIDO = "0000:00:0d.0"
+
+
+def _ligar_ao_conector(gabinete: Gabinete, no: str, porta: str) -> None:
+    alvo = gabinete.raiz / "devices" / "platform" / "USBC000:00" / "typec" / porta
+    alvo.mkdir(parents=True, exist_ok=True)
+    (gabinete._nos[no] / "connector").symlink_to(alvo)
+
+
+def _nos_dos_furos(gabinete: Gabinete) -> list[tuple[str, ...]]:
+    from hefesto_dualsense4unix.integrations.entradas_do_gabinete import furos
+
+    return [furo.nos for furo in furos(gabinete.entradas())]
+
+
+def test_as_duas_metades_da_usb_c_em_controladores_diferentes_sao_uma_entrada(
+    tmp_path: Path,
+) -> None:
+    from hefesto_dualsense4unix.integrations.entradas_do_gabinete import furos
+
+    gabinete = Gabinete(tmp_path, {1: PCI_DO_TYPEC_480, 4: PCI_DO_TYPEC_RAPIDO})
+    _ligar_ao_conector(gabinete, "usb1-port1", "port0")
+    _ligar_ao_conector(gabinete, "usb4-port2", "port0")
+    lidas = {e.no: e for e in gabinete.entradas()}
+    assert lidas["usb1-port1"].conector == "port0", lidas["usb1-port1"]
+    assert lidas["usb1-port2"].conector == "", "porta sem `connector` ganhou conector"
+    assert not lidas["usb1-port1"].par and not lidas["usb4-port2"].par, "a régua pôs `peer`"
+    usb_c = [f for f in furos(gabinete.entradas()) if "usb1-port1" in f.nos]
+    assert [f.nos for f in usb_c] == [("usb1-port1", "usb4-port2")], (
+        f"a USB-C ficou partida: {_nos_dos_furos(gabinete)}")
+    assert usb_c[0].rapido is True, "a USB-C inteira tem a metade de 5000 e saiu lenta"
+    nos = [no for furo in _nos_dos_furos(gabinete) for no in furo]
+    assert len(nos) == len(set(nos)) == PORTAS_DO_RAIZ_20 + PORTAS_DO_RAIZ_3X, nos
+
+
+def test_o_conector_junta_de_forma_transitiva_com_o_peer(tmp_path: Path) -> None:
+    gabinete = Gabinete(tmp_path, {1: PCI_DO_TYPEC_480, 2: PCI_DO_TYPEC_480,
+                                   4: PCI_DO_TYPEC_RAPIDO})
+    _ligar_ao_conector(gabinete, "usb2-port1", "port0")
+    _ligar_ao_conector(gabinete, "usb4-port3", "port0")
+    furos_lidos = _nos_dos_furos(gabinete)
+    assert ("usb1-port1", "usb2-port1", "usb4-port3") in furos_lidos, furos_lidos
+    nos = [no for furo in furos_lidos for no in furo]
+    assert len(nos) == len(set(nos)), f"um nó saiu em duas entradas: {furos_lidos}"
+
+
+def test_conectores_diferentes_sao_entradas_diferentes(tmp_path: Path) -> None:
+    gabinete = Gabinete(tmp_path, {1: PCI_DO_TYPEC_480, 4: PCI_DO_TYPEC_RAPIDO})
+    _ligar_ao_conector(gabinete, "usb1-port1", "port0")
+    _ligar_ao_conector(gabinete, "usb4-port2", "port1")
+    furos_lidos = _nos_dos_furos(gabinete)
+    assert ("usb1-port1",) in furos_lidos and ("usb4-port2",) in furos_lidos, furos_lidos
+
+
+def test_o_conector_de_forma_estranha_nao_junta(tmp_path: Path) -> None:
+    gabinete = Gabinete(tmp_path, {1: PCI_DO_TYPEC_480, 4: PCI_DO_TYPEC_RAPIDO})
+    _ligar_ao_conector(gabinete, "usb1-port1", "outra-coisa")
+    _ligar_ao_conector(gabinete, "usb4-port2", "outra-coisa")
+    lidas = {e.no: e for e in gabinete.entradas()}
+    assert lidas["usb1-port1"].conector == "", lidas["usb1-port1"]
+    furos_lidos = _nos_dos_furos(gabinete)
+    assert ("usb1-port1",) in furos_lidos and ("usb4-port2",) in furos_lidos, furos_lidos
+
+
+def test_sem_conector_os_furos_sao_os_do_peer_sozinho(tmp_path: Path) -> None:
+    gabinete = Gabinete(tmp_path, {1: PCI_DO_TYPEC_480, 2: PCI_DO_TYPEC_480,
+                                   4: PCI_DO_TYPEC_RAPIDO})
+    pares = [(f"usb1-port{n}", f"usb2-port{n}") for n in range(1, PORTAS_DO_RAIZ_3X + 1)]
+    sozinhos = [(f"usb1-port{n}",) for n in range(PORTAS_DO_RAIZ_3X + 1, PORTAS_DO_RAIZ_20 + 1)]
+    rapidos = [(f"usb4-port{n}",) for n in range(1, PORTAS_DO_RAIZ_3X + 1)]
+    assert sorted(_nos_dos_furos(gabinete)) == sorted([*pares, *sozinhos, *rapidos])
+    assert all(not e.conector for e in gabinete.entradas())
+
+
+@pytest.mark.parametrize(("bus", "aparelho"), [
+    (4, ("0781", "5583", ("08", "06", "50"))),
+    (1, DUALSENSE),
+])
+def test_o_aparelho_numa_metade_ensina_a_usb_c_inteira(
+    tmp_path: Path, bus: int, aparelho: tuple[Any, ...]
+) -> None:
+    from hefesto_dualsense4unix.integrations.entradas_do_gabinete import entrada_de
+    from hefesto_dualsense4unix.integrations.lugar_declarado import Recibo
+
+    gabinete = Gabinete(tmp_path, {1: PCI_DO_TYPEC_480, 4: PCI_DO_TYPEC_RAPIDO})
+    _ligar_ao_conector(gabinete, "usb1-port1", "port0")
+    _ligar_ao_conector(gabinete, "usb4-port2", "port0")
+    devpath = "2" if bus == 4 else "1"
+    caminho = gabinete.plugar(bus, devpath, aparelho)
+    lidas = gabinete.entradas()
+    furo = entrada_de(caminho, lidas, raiz_usb=str(gabinete.lista))
+    assert furo is not None and furo.nos == ("usb1-port1", "usb4-port2"), furo
+    documento = MaquinaConfig(mapa=MapaDaMesa(
+        faces=[FaceDeclarada(nome="Direita", portas=["4"])], portas={}))
+    gravado: list[dict[str, Any]] = []
+
+    def gravar(declaracao: Any) -> Recibo:
+        gravado.append(json.loads(json.dumps(declaracao)))
+        return Recibo(True)
+
+    assert ee.ensinar_a_entrada("4", caminho, maquina=documento, lidas=lidas,
+                                gravar=gravar).gravou
+    assert gravado[-1]["mapa"]["portas"]["4"]["nos"] == ["usb1-port1", "usb4-port2"], gravado
