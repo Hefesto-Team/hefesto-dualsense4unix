@@ -13514,6 +13514,34 @@ def test_o_arme_que_fica_no_edge(arme: Path, monkeypatch: pytest.MonkeyPatch, ca
     assert [r for r, _t, _a in daemon.vestidas] == [ROUPA_PADRAO], caso
 
 
+A_ROUPA_DA_LARGADA_SOBREVIVE = "D-2012-A-ROUPA-DA-LARGADA-SOBREVIVE-AO-REINICIO"
+
+
+@pytest.mark.parametrize("jogador", [2, 3, 4])
+def test_o_servico_reiniciado_no_meio_do_jogo_veste_a_roupa_da_largada(
+    arme: Path, monkeypatch: pytest.MonkeyPatch, jogador: int
+) -> None:
+    _lancar(arme, _SEM_PERFIL, roupa=ROUPA_COMUM)
+    antes = _DaemonDoArme()
+    le.arm_launch_profile(antes, base_dir=arme, now=1001.0)
+    assert [r for r, _t, _a in antes.vestidas] == [ROUPA_COMUM]
+
+    os.utime(arme / f"steam_app_{_SEM_PERFIL}.env", (1000.4, 1000.4))
+    depois = _DaemonDoArme()
+    le.arm_launch_profile(depois, base_dir=arme, now=1006.0)
+
+    assert [r for r, _t, _a in depois.vestidas] == [ROUPA_COMUM], A_ROUPA_DA_LARGADA_SOBREVIVE
+    monkeypatch.setattr(gp, "_o_broker_atende", lambda d: True)
+    coop = CoopManager(cast(Any, depois))
+    assert coop._roupa() == ROUPA_COMUM, f"o P{jogador} que chega depois veste a roupa da largada"
+
+    outro = 1000 + jogador
+    (arme / "last_run").write_text(f"appid={outro}\nepoch=1010\npid=2\n", encoding="utf-8")
+    novo = _DaemonDoArme()
+    le.arm_launch_profile(novo, base_dir=arme, now=1011.0)
+    assert novo.vestidas == [], "a roupa guardada é só do lançamento que a leu"
+
+
 def test_a_soltura_sem_roupa_nao_mexe(monkeypatch: pytest.MonkeyPatch) -> None:
     chamadas: list[int] = []
     monkeypatch.setattr(lc, "vestir_a_roupa", lambda d, r: chamadas.append(r))

@@ -753,6 +753,8 @@ def arm_launch_profile(
     if leitura is None or leitura.marker != marker:
         return None
     daemon._launch_armed_for = (appid, epoch)
+    _gravar_fora_do_laco(
+        lambda: _guardar_a_roupa_da_largada((appid, epoch), leitura.roupa, base_dir))
     _encerrar_a_autoridade_do_jogo_que_acabou(
         daemon, appid, armado_antes, leitura.outro_jogo)
     _soltar_a_trava_do_lancamento(daemon)
@@ -2696,9 +2698,9 @@ def _ler_o_arme(
     daemon: Any, marker: tuple[int, int], allowlist: Collection[int], *,
     base_dir: Path | None = None, leitor: Any = None,
 ) -> LeituraDoArme:
-    appid, epoch = marker
+    appid = marker[0]
     na_allowlist = appid in allowlist
-    roupa = ROUPA_PADRAO if na_allowlist else roupa_gravada(appid, base_dir, lido_ate=epoch)
+    roupa = ROUPA_PADRAO if na_allowlist else _a_roupa_da_largada(marker, base_dir)
     fonte = daemon if leitor is None else leitor
     perfil = next((p for a, p in _steam_profiles(fonte) if a == appid), None)
     if leitor is None:
@@ -2716,6 +2718,37 @@ def _ler_o_arme(
         (ja_lido[1] if ja_lido is not None else _o_perfil_do_arranjo(daemon),),
         tuple(_load_profiles(leitor)), _o_computador_lido(), ler_as_bandeiras_do_modo(),
     )
+
+
+_ROUPA_DO_ARME = "roupa_do_arme"
+
+
+def _a_roupa_que_o_arme_guardou(marker: tuple[int, int], base_dir: Path | None) -> int | None:
+    campos = _read_kv_int_fields_do_disco((base_dir or launch_env_dir()) / _ROUPA_DO_ARME)
+    if _o_marker_dos_campos(campos) != tuple(marker) or "roupa" not in campos:
+        return None
+    return roupa_normalizada(campos["roupa"])
+
+
+def _a_roupa_da_largada(marker: tuple[int, int], base_dir: Path | None) -> int:
+    guardada = _a_roupa_que_o_arme_guardou(marker, base_dir)
+    if guardada is not None:
+        logger.info("launch_arm_roupa_da_largada", appid=marker[0], roupa=f"{guardada:04x}")
+        return guardada
+    return roupa_gravada(marker[0], base_dir, lido_ate=marker[1])
+
+
+def _guardar_a_roupa_da_largada(
+    marker: tuple[int, int], roupa: int, base_dir: Path | None
+) -> None:
+    if _a_roupa_que_o_arme_guardou(marker, base_dir) == roupa:
+        return
+    pasta = base_dir if base_dir is not None else launch_env_dir(ensure=True)
+    try:
+        _write_atomic(
+            pasta / _ROUPA_DO_ARME, f"appid={marker[0]}\nepoch={marker[1]}\nroupa={roupa}\n")
+    except OSError as exc:
+        logger.warning("launch_arm_roupa_da_largada_nao_guardada", appid=marker[0], err=str(exc))
 
 
 def _o_computador_lido() -> Any:
