@@ -1655,6 +1655,14 @@ def test_o_som_do_controle_na_tv_captura_a_saida_dele_e_nao_a_fonte_padrao(
         assert _depois_de(argv, "--capture") == af.nome_do_sink(uniq)
         assert not any(".monitor" in a for a in argv), "«.monitor» não casa nó: cai na fonte padrão"
         assert "stream.capture.sink = true" in (_depois_de(argv, "--capture-props") or "")
+    from hefesto_dualsense4unix.integrations.dualsense_bt_audio import marca_do_aparelho
+
+    assert som_do_controle_na_tv._LACOS.seguir(marca_do_aparelho(_CONTROLES_DA_TV[2]), "outra-tv")
+    religado = lancados[-1]
+    assert _depois_de(religado, "--playback") == "outra-tv"
+    assert _depois_de(religado, "--capture") == af.nome_do_sink(_CONTROLES_DA_TV[2])
+    assert "stream.capture.sink = true" in (_depois_de(religado, "--capture-props") or ""), (
+        "o laço da TV que segue a saída nova esqueceu o monitor e cai na fonte padrão")
     assert som_do_controle_na_tv.desligar_todos() == 4
 
     del lancados[:]

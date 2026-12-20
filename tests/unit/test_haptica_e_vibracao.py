@@ -5487,6 +5487,7 @@ def test_a_haptica_do_cabo_volta_com_o_controle_no_serial_novo_e_o_laco_velho_ca
 
     monkeypatch.setattr(laco_de_audio, "_LANCADOR", _Lancador())
     monkeypatch.setattr(laco_de_audio.shutil, "which", lambda _n: "/usr/bin/pw-loopback")
+    monkeypatch.setattr(laco_de_audio, "_FAMILIAS", [*laco_de_audio._FAMILIAS])
     (tmp_path / "proc").mkdir()
     lacos = laco_de_audio.Lacos("haptica-de-ensaio", raiz=tmp_path / "proc")
     marcas = ("APARELHOGHJKMN", "APARELHOPQRSTU", "APARELHOVWXYZG", "APARELHOHJKMNP")
