@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import pathlib
 import re
 import time
@@ -179,7 +178,9 @@ def _campos_da_escada(appid: int) -> dict[str, Any]:
 
 
 def rota_chegou(appid: int, rota: Any, raiz_proc: pathlib.Path | str | None = None) -> bool:
-    raiz = pathlib.Path(raiz_proc or os.environ.get("HEFESTO_RAIZ_PROC") or "/proc")
+    from hefesto_dualsense4unix.integrations.steam_launch_options import _raiz_dos_processos
+
+    raiz = pathlib.Path(raiz_proc or _raiz_dos_processos())
     marcas = tuple(f"\0{chave}={appid}\0" for chave in CHAVES_DO_APPID)
     pedidas = tuple(f"\0{nome}={valor}\0" for nome, valor in rota.variaveis)
     try:
