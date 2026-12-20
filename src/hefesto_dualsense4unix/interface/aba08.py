@@ -1984,22 +1984,35 @@ SCRIPT_DO_LETREIRO = r"""
     }
     var medidor = window.ResizeObserver ? new ResizeObserver(function(es){
       es.forEach(function(e){
-        var m = medida.get(e.target), w = e.target.offsetWidth;
-        if(m && w) m.w = w;
+        var m = medida.has(e.target) && retrato(e.target);
+        if(m) medida.set(e.target, m);
       });
     }) : null;
+    function retrato(t){
+      var a = volta(t), w = t.offsetWidth, l = t.closest('.letreiro');
+      if(!a || !w || !l) return null;
+      var base = t.getBoundingClientRect().left;
+      return {w: w, d: a.effect.getComputedTiming().duration, janela: l.clientWidth,
+        cartoes: cartoes(t).map(function(c){
+          var r = c.getBoundingClientRect();
+          return {id: c.getAttribute('data-dica-id'), x: r.left - base, w: r.width}; })};
+    }
     function medir(t){
-      var a = volta(t), w = t.offsetWidth;
-      if(!a || !w) return;
-      medida.set(t, {w: w, d: a.effect.getComputedTiming().duration});
+      var m = retrato(t);
+      if(!m) return;
+      medida.set(t, m);
       if(medidor) medidor.observe(t);
     }
     function no_lugar(t, m){
-      var a = volta(t), w = t.offsetWidth;
-      if(!a || !m || !w || a.currentTime === null) return;
-      var d = a.effect.getComputedTiming().duration, voltas = Math.floor(a.currentTime / m.d);
-      var px = (a.currentTime - voltas * m.d) / m.d * m.w;
-      a.currentTime = voltas * d + px / w * d;
+      var a = volta(t), agora = retrato(t);
+      if(!a || !m || !agora || a.currentTime === null) return;
+      var voltas = Math.floor(a.currentTime / m.d);
+      var px = (a.currentTime - voltas * m.d) / m.d * m.w, meio = px + m.janela / 2;
+      var ancora = m.cartoes.filter(function(c){ return c.x <= meio && meio < c.x + c.w; })[0];
+      var nova = ancora && agora.cartoes.filter(function(c){ return c.id === ancora.id; })[0];
+      var alvo = nova ? px + nova.x - ancora.x : px;
+      alvo = (alvo % agora.w + agora.w) % agora.w;
+      a.currentTime = voltas * agora.d + alvo / agora.w * agora.d;
     }
     function cartoes(t){
       return Array.prototype.slice.call(t.querySelectorAll(':scope > .cartao-dica'));

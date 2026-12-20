@@ -2613,7 +2613,13 @@ LER_O_LETREIRO = r"""(function(){
   var vez = cartoes.filter(function(c){ return getComputedStyle(c).visibility === 'visible'; });
   var relogios = t.getAnimations({subtree: true}).map(function(a){
     return {nome: a.animationName, tempo: a.currentTime, estado: a.playState}; });
-  return JSON.stringify({sob: l.matches(':hover'), x: new DOMMatrix(getComputedStyle(t).transform).m41,
+  var caixa = l.getBoundingClientRect(), meio = caixa.left + caixa.width / 2, onde = {}, no_meio = null;
+  cartoes.forEach(function(c){
+    var r = c.getBoundingClientRect();
+    onde[c.getAttribute('data-dica-id')] = r.left - caixa.left;
+    if(r.left <= meio && meio < r.right) no_meio = c.getAttribute('data-dica-id');
+  });
+  return JSON.stringify({sob: l.matches(':hover'), onde: onde, no_meio: no_meio,
     vez: vez.map(function(c){ return c.getAttribute('data-dica-id'); }), relogios: relogios,
     reduzido: matchMedia('(prefers-reduced-motion: reduce)').matches});
 })()"""
@@ -2735,9 +2741,12 @@ def test_o_letreiro_fica_parado_sob_o_mouse_nas_repinturas_e_segue_quando_ele_sa
         pytest.skip("a 08 não foi gerada")
     *parados, saiu = _o_letreiro_sob_o_mouse(reduzido=False)
     assert not parados[0]["reduzido"] and all(p["sob"] for p in parados) and not saiu["sob"]
-    xs = [p["x"] for p in parados]
-    assert max(xs) - min(xs) < 1.5, f"a repintura dos avisos moveu o letreiro sob o mouse: {xs}"
-    assert saiu["x"] < parados[0]["x"] - 15, "o letreiro não seguiu depois que o mouse saiu"
+    lido = parados[0]["no_meio"]
+    assert lido, "nenhum aviso no meio do letreiro sob o mouse"
+    xs = [p["onde"][lido] for p in parados]
+    assert max(xs) - min(xs) < 1.5, f"a repintura dos avisos moveu o aviso sob o mouse: {xs}"
+    assert len({tuple(p["onde"]) for p in parados}) > 1, "as repinturas não trocaram os avisos"
+    assert saiu["onde"][lido] < xs[-1] - 15, "o letreiro não seguiu depois que o mouse saiu"
 
 
 def test_no_movimento_reduzido_o_aviso_da_vez_fica_sob_o_mouse_nas_repinturas():
