@@ -1745,8 +1745,8 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
   }, true);
   addEventListener('keydown', function(e){
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    var m = oMenuAberto();
-    if (!m) return;
+    var m = oMenuAberto(), tela = document.querySelector('.tela-nova:target');
+    if (!m || (tela && tela.getClientRects().length && !tela.contains(m))) return;
     e.preventDefault();
     fecharOMenu(m);
   }, true);

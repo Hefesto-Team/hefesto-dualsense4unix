@@ -1040,6 +1040,24 @@ def test_o_esc_com_o_menu_da_janela_aberto_fecha_so_o_menu(navegador) -> None:
                                  "pagina": MOCKUP.name, "onde": exp.ONDE_DA_CONF}]
 
 
+def test_o_esc_com_o_diario_na_frente_fecha_o_diario_e_o_menu_atras(navegador) -> None:
+    assert O_MENU_FECHA_POR_FORA
+    pg = navegador.new_page(viewport={"width": 1212, "height": 809})
+    try:
+        _a_07_com(pg, _cartoes_da_direita(exp.menu_html("imersao", _PERMISSOES_LONGAS[:3])))
+        pg.evaluate(_O_CANAL)
+        pg.evaluate(f"() => {{ location.hash = '{exp.JANELA_DO_DIARIO}'; }}")
+        pg.wait_for_timeout(50)
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(50)
+        lido = pg.evaluate("() => ({hash: location.hash, mandados: window.__mandados})")
+    finally:
+        pg.close()
+    assert lido == {"hash": "", "mandados": [{"gesto": "mais-da-modificacao",
+                                              "v": f"imersao:{exp.ACAO_DE_FECHAR}",
+                                              "pagina": MOCKUP.name}]}
+
+
 @pytest.mark.parametrize("permissoes", [None, _PERMISSOES_LONGAS[:3], _PERMISSOES_LONGAS])
 def test_o_segundo_clique_no_ponto_do_remover_nunca_cai_no_confirmar(navegador, permissoes) -> None:
     assert O_CONFIRMAR_NASCE_LONGE
