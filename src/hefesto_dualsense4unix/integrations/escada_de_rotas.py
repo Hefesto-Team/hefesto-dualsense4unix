@@ -193,7 +193,7 @@ def ambiente_da_rota(
     if mesa.transporte is None:
         return {}
     degrau = degrau_de(ler_a_escada() if escada is None else escada, appid, mesa.transporte)
-    if degrau.estado == SEM_ROTA or not rota_vale(degrau.indice, mesa.modos):
+    if not rota_vale(degrau.indice, mesa.modos):
         return {}
     return degrau.rota.ambiente
 

@@ -6564,6 +6564,10 @@ from hefesto_dualsense4unix.integrations import escada_de_rotas as edr
 from hefesto_dualsense4unix.integrations.envs_do_lancamento import VARIAVEIS_DA_ROTA
 
 APPID_DA_ESCADA = 9912345
+SOBE_SOZINHA = "D-2012-A-ROTA-DO-PROTON-SOBE-SOZINHA"
+NAO_TROCA_O_MODO = "D-2012-A-ESCADA-DE-ROTAS-NAO-TROCA-O-MODO"
+MESA_MISTA = "D-2012-A-MESA-MISTA-TEM-ROTA-PROPRIA"
+PELA_RECEITA = "D-2012-AS-VARIAVEIS-DA-ROTA-VAO-PELA-RECEITA"
 _LANCADOR_DA_ESCADA = Path(__file__).resolve().parents[2] / "assets" / "hefesto-launch.sh"
 _CABO_DUALSENSE = edr.Mesa(edr.CABO, frozenset({edr.MODO_DUALSENSE}))
 
@@ -6607,12 +6611,12 @@ def test_dez_minutos_de_vibracao_sem_gatilho_sobem_um_degrau_por_abertura(tmp_pa
     caminho = tmp_path / "escada.json"
     jogo = _abrir_o_jogo(caminho)
     assert jogo.jogar(edr.USO_PARA_SUBIR_S - 60) == []
-    assert jogo.jogar(120) == [edr.SUBINDO]
+    assert jogo.jogar(120) == [edr.SUBINDO], SOBE_SOZINHA
     assert _degrau(caminho).rota.nome == "R1"
-    assert jogo.jogar(edr.USO_PARA_SUBIR_S * 2) == [], "uma abertura sobe um degrau só"
+    assert jogo.jogar(edr.USO_PARA_SUBIR_S * 2) == [], f"uma abertura sobe um degrau só ({SOBE_SOZINHA})"
     assert edr.ambiente_da_rota(APPID_DA_ESCADA, _CABO_DUALSENSE, edr.ler_a_escada(caminho)) == {
         "PROTON_SONY_WINDOWS_DEVICE_NAMES": "1"}
-    assert edr.desfazer(APPID_DA_ESCADA, caminho=caminho)
+    assert edr.desfazer(APPID_DA_ESCADA, caminho=caminho), SOBE_SOZINHA
     assert _degrau(caminho).rota.nome == "R0"
 
 
@@ -6650,14 +6654,14 @@ def test_cabo_radio_e_mesa_mista_tem_degraus_separados(tmp_path: Path) -> None:
     assert _abrir_o_jogo(caminho).jogar(edr.USO_PARA_SUBIR_S + 60) == [edr.SUBINDO]
     radio = edr.Mesa(edr.RADIO, frozenset({edr.MODO_DUALSENSE}))
     escada = edr.ler_a_escada(caminho)
-    assert edr.ambiente_da_rota(APPID_DA_ESCADA, radio, escada) == {}
+    assert edr.ambiente_da_rota(APPID_DA_ESCADA, radio, escada) == {}, MESA_MISTA
     assert _degrau(caminho, edr.RADIO).rota.nome == "R0"
     assert edr.chave_do_transporte(["usb", "bt"]) == edr.MISTO
     assert edr.chave_do_transporte(["bt", "bt"]) == edr.RADIO
     assert edr.chave_do_transporte([]) is None
     misto = edr.Mesa(edr.MISTO, frozenset({edr.MODO_DUALSENSE}))
     assert _abrir_o_jogo(caminho, misto).jogar(edr.USO_PARA_SUBIR_S + 60) == [edr.SUBINDO]
-    assert _degrau(caminho, edr.MISTO).rota.nome == "R1"
+    assert _degrau(caminho, edr.MISTO).rota.nome == "R1", MESA_MISTA
     assert _degrau(caminho, edr.CABO).rota.nome == "R1"
     assert _degrau(caminho, edr.RADIO).rota.nome == "R0"
 
@@ -6690,8 +6694,8 @@ def test_a_escada_nao_troca_o_modo_e_no_xbox_fica_parada(tmp_path: Path) -> None
     assert not caminho.exists()
     edr.gravar_a_escada({str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(2)}}, caminho)
     escada = edr.ler_a_escada(caminho)
-    assert edr.ambiente_da_rota(APPID_DA_ESCADA, _CABO_DUALSENSE, escada) == {}
-    assert edr.ambiente_da_rota(APPID_DA_ESCADA, xbox, escada) == {}
+    assert edr.ambiente_da_rota(APPID_DA_ESCADA, _CABO_DUALSENSE, escada) == {}, NAO_TROCA_O_MODO
+    assert edr.ambiente_da_rota(APPID_DA_ESCADA, xbox, escada) == {}, NAO_TROCA_O_MODO
     nativo = edr.Mesa(edr.CABO, frozenset({edr.MODO_NATIVO}))
     assert edr.ambiente_da_rota(APPID_DA_ESCADA, nativo, escada) == {
         "PROTON_SONY_WINDOWS_DEVICE_NAMES": "1"}
@@ -6749,7 +6753,7 @@ def test_o_ambiente_dos_jogos_leva_a_rota_do_degrau(
         (str(APPID_DA_ESCADA), "Jogo da escada", tmp_path), ("9912346", "Outro", tmp_path)])
     monkeypatch.setattr(rda, "tabela_inteira", lambda: ())
     ambientes = rda.ambientes_dos_jogos(tmp_path)
-    assert ambientes == {str(APPID_DA_ESCADA): {"PROTON_SONY_DUALSENSE_AS_DUALSHOCK4": "1"}}
+    assert ambientes == {str(APPID_DA_ESCADA): {"PROTON_SONY_DUALSENSE_AS_DUALSHOCK4": "1"}}, PELA_RECEITA
     monkeypatch.setattr(edr, "_MESA", [edr.Mesa()])
     assert rda.ambientes_dos_jogos(tmp_path) == {}
 
@@ -6761,7 +6765,7 @@ def test_a_receita_so_aceita_0_ou_1_nas_variaveis_da_rota() -> None:
             assert not rda.valor_valido(nome, torto), (nome, torto)
     assert not rda.valor_valido("PROTON_STEAMINPUT_XINPUT_FALLBACK", "1")
     assert set(VARIAVEIS_DA_ROTA) <= rda.VARIAVEIS_DO_WRAPPER
-    assert not set(VARIAVEIS_DA_ROTA) & set(le.ENV_ALLOWLIST)
+    assert not set(VARIAVEIS_DA_ROTA) & set(le.ENV_ALLOWLIST), PELA_RECEITA
 
 
 def _funcoes_da_rota() -> str:
@@ -6884,6 +6888,8 @@ def test_a_volta_da_identidade_confirma_a_rota_e_publica_de_novo(
     monkeypatch.setattr(ij, "_controles", lambda _d: [controle])
     monkeypatch.setattr(ij, "_transportes", lambda _d: ["usb"])
     monkeypatch.setattr(ij, "_gatilho_aceso", lambda _d: next(acesos))
+    monkeypatch.setattr(ij, "identidade", lambda appid, **_kw: {
+        "executavel": "Jogo.exe", **edr.campos_da_identidade(appid)})
     acesos = iter([False, True])
     asyncio.run(ij.identidade_do_jogo_loop(daemon))  # type: ignore[arg-type]
     cargas = []
