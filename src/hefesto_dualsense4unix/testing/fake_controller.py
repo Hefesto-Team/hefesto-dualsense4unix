@@ -92,6 +92,9 @@ class FakeController(IController):
     def is_connected(self) -> bool:
         return self._connected
 
+    def identidade_sem_endereco(self, chave: str | None = None) -> str | None:
+        return "simulado"
+
     def read_state(self) -> ControllerState:
         if not self._connected:
             raise RuntimeError("FakeController não conectado — chamar connect() antes")

@@ -239,7 +239,7 @@ async def anunciar_bordas_por_alvo(
             )
             continue
         if publicar_a_borda(
-            daemon, EventTopic.CONTROLLER_DISCONNECTED, {"reason": "alvo_sumiu", "uniq": uniq}
+            daemon, EventTopic.CONTROLLER_DISCONNECTED, {"reason": "alvo_sumiu", "uniq": uniq}, key
         ):
             logger.info("controller_disconnected", reason="alvo_sumiu", uniq=uniq)
     if not troca_de_transporte:
@@ -274,14 +274,19 @@ def _quem_entrou(
 
 def _publicar_quem_entrou(
     daemon: DaemonProtocol, antes: dict[str, str | None], agora: dict[str, str | None]
-) -> None:
+) -> bool:
     transportes = transportes_dos_alvos_de(daemon) or {}
-    for key, uniq in _quem_entrou(daemon, antes, agora):
+    entraram: list[tuple[str, str | None]] = [*_quem_entrou(daemon, antes, agora)]
+    entraram += [(key, None) for key, uniq in agora.items() if not uniq and key not in antes]
+    publicou = False
+    for key, uniq in entraram:
         transport = transportes.get(key, "unknown")
-        publicar_a_borda(
-            daemon, EventTopic.CONTROLLER_CONNECTED, {"transport": transport, "uniq": uniq}
-        )
-        logger.info("controller_connected", transport=transport, uniq=_endereco_mascarado(uniq))
+        if publicar_a_borda(
+            daemon, EventTopic.CONTROLLER_CONNECTED, {"transport": transport, "uniq": uniq}, key
+        ):
+            logger.info("controller_connected", transport=transport, uniq=_endereco_mascarado(uniq))
+            publicou = True
+    return publicou
 
 
 def trocas_de_transporte_pendentes(daemon: DaemonProtocol) -> frozenset[str]:
@@ -1555,14 +1560,31 @@ def o_jogo_que_o_boot_restaura(
     return None
 
 
-def publicar_a_borda(daemon: DaemonProtocol, topico: str, carga: dict[str, Any]) -> bool:
+def _identidade_sem_endereco(daemon: DaemonProtocol, chave: str | None) -> str | None:
+    pergunta = getattr(getattr(daemon, "controller", None), "identidade_sem_endereco", None)
+    if not callable(pergunta):
+        return None
+    try:
+        identidade = pergunta(chave)
+    except Exception as exc:
+        logger.debug("identidade_sem_endereco_falhou", err=str(exc))
+        return None
+    return identidade if isinstance(identidade, str) and identidade else None
+
+
+def publicar_a_borda(
+    daemon: DaemonProtocol, topico: str, carga: dict[str, Any], chave: str | None = None
+) -> bool:
     uniq = carga.get("uniq")
     if not isinstance(uniq, str) or not uniq:
-        logger.debug(
-            "borda_sem_endereco_calada", topico=str(topico),
-            **{chave: valor for chave, valor in carga.items() if chave != "uniq"},
-        )
-        return False
+        identidade = _identidade_sem_endereco(daemon, chave)
+        if identidade is None:
+            logger.debug(
+                "borda_sem_endereco_calada", topico=str(topico),
+                **{nome: valor for nome, valor in carga.items() if nome != "uniq"},
+            )
+            return False
+        carga = {**carga, "uniq": None, "chave": identidade}
     daemon.bus.publish(topico, carga)
     return True
 
@@ -1574,8 +1596,7 @@ def publicar_a_borda_do_primario(
 ) -> None:
     if agora is None:
         agora = alvos_conectados_de(daemon)
-    if agora is not None and _quem_entrou(daemon, antes, agora):
-        _publicar_quem_entrou(daemon, antes, agora)
+    if agora is not None and _publicar_quem_entrou(daemon, antes, agora):
         return
     controller = daemon.controller
     transport = controller.get_transport()
@@ -1592,11 +1613,20 @@ def publicar_a_queda_de_cada_alvo(
     agora: dict[str, str | None] | None,
     reason: str,
 ) -> None:
-    ficaram = {u for u in (agora or {}).values() if u}
-    uniqs: list[str | None] = [u for u in dict.fromkeys(antes.values()) if u and u not in ficaram]
-    if not uniqs:
-        uniqs = [getattr(daemon.controller, "primary_uniq", None)]
-    for uniq in uniqs:
+    agora = agora or {}
+    ficaram = {u for u in agora.values() if u}
+    sairam: list[tuple[str | None, str | None]] = [
+        (None, u) for u in dict.fromkeys(antes.values()) if u and u not in ficaram
+    ]
+    sairam += [(key, None) for key, u in antes.items() if not u and key not in agora]
+    publicou = [
+        publicar_a_borda(
+            daemon, EventTopic.CONTROLLER_DISCONNECTED, {"reason": reason, "uniq": uniq}, chave
+        )
+        for chave, uniq in sairam
+    ]
+    if not any(publicou):
+        uniq = getattr(daemon.controller, "primary_uniq", None)
         publicar_a_borda(
             daemon, EventTopic.CONTROLLER_DISCONNECTED, {"reason": reason, "uniq": uniq}
         )

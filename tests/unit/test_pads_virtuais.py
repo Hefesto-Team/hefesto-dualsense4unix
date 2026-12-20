@@ -18694,3 +18694,165 @@ def test_o_porteiro_da_borda_cala_quem_nao_tem_endereco(uniq: str | None, sai: b
         fila = daemon.bus.subscribe(topico)
         assert conn.publicar_a_borda(daemon, topico, {"uniq": uniq}) is sai  # type: ignore[arg-type]
         assert fila.qsize() == int(sai), f"{SO_COM_NOME}: {topico} com uniq={uniq!r}"
+
+
+SEM_SERIE = "O-CONTROLE-SEM-NUMERO-DE-SERIE-TAMBEM-CHEGA-01"
+_NO_SEM_SERIE = "/dev/hidraw7"
+_OUTRO_NO_SEM_SERIE = "/dev/hidraw8"
+
+
+class _ControleSemSerie(_ControleQueGanhaONome):
+    _posto_vago_de = None
+    _key_to_uniq = staticmethod(PyDualSenseController._key_to_uniq)
+
+    @property
+    def _primary_key(self) -> str | None:
+        return next(iter(self._agora()[0]), None)
+
+    def identidade_sem_endereco(self, chave: str | None = None) -> str | None:
+        return PyDualSenseController.identidade_sem_endereco(self, chave)  # type: ignore[arg-type]
+
+
+def _quem(bordas: list[dict[str, Any]]) -> list[str | None]:
+    return [b["uniq"] or b.get("chave") for b in bordas]
+
+
+_SEM_SERIE_PARA_SEMPRE = {
+    "o sem série, sozinho": (
+        [({}, None), ({_NO_SEM_SERIE: None}, None), ({}, None)],
+        [_NO_SEM_SERIE], [_NO_SEM_SERIE],
+    ),
+    "o sem série que chega com o P1 na mesa": (
+        [({_P1_DO_NOME: _P1_DO_NOME}, _P1_DO_NOME),
+         ({_P1_DO_NOME: _P1_DO_NOME, _NO_SEM_SERIE: None}, _P1_DO_NOME),
+         ({_P1_DO_NOME: _P1_DO_NOME}, _P1_DO_NOME)],
+        [_NO_SEM_SERIE], [_NO_SEM_SERIE],
+    ),
+    "dois sem série, cada um com a sua": (
+        [({}, None), ({_NO_SEM_SERIE: None}, None),
+         ({_NO_SEM_SERIE: None, _OUTRO_NO_SEM_SERIE: None}, None),
+         ({_OUTRO_NO_SEM_SERIE: None}, None), ({}, None)],
+        [_NO_SEM_SERIE, _OUTRO_NO_SEM_SERIE], [_NO_SEM_SERIE, _OUTRO_NO_SEM_SERIE],
+    ),
+    "o sem série que o boot já viu": (
+        [({_NO_SEM_SERIE: None}, None), ({}, None)],
+        [], [_NO_SEM_SERIE],
+    ),
+    "o sem série fica e o P1 sai": (
+        [({_NO_SEM_SERIE: None, _P1_DO_NOME: _P1_DO_NOME}, _P1_DO_NOME),
+         ({_NO_SEM_SERIE: None}, None), ({}, None)],
+        [], [_P1_DO_NOME, _NO_SEM_SERIE],
+    ),
+}
+
+
+@pytest.mark.parametrize("via", ["usb", "bt"])
+@pytest.mark.parametrize("caso", list(_SEM_SERIE_PARA_SEMPRE))
+def test_o_controle_sem_numero_de_serie_chega_e_sai_com_a_mesma_identidade(
+    caso: str, via: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    passos, quem_chega, quem_sai = _SEM_SERIE_PARA_SEMPRE[caso]
+    chegaram, sairam, falhas = _a_volta_do_nome(_ControleSemSerie(passos, via), monkeypatch)
+    assert not falhas, f"{caso}: a volta levantou com o dublê: {falhas}"
+    assert _quem(chegaram) == quem_chega, f"{SEM_SERIE} ({caso}, {via}): {chegaram}"
+    assert all(c["transport"] == via for c in chegaram), f"{SEM_SERIE}: {chegaram}"
+    assert _quem(sairam) == quem_sai, f"{SEM_SERIE} ({caso}, {via}): {sairam}"
+    sem_endereco = [b for b in (*chegaram, *sairam) if b.get("chave")]
+    assert all(b["uniq"] is None for b in sem_endereco), f"{SEM_SERIE}: a chave não é endereço"
+
+
+def test_o_boot_anuncia_o_controle_sem_numero_de_serie() -> None:
+    controle = _ControleSemSerie([({_NO_SEM_SERIE: None}, None)], "usb")
+    daemon = SimpleNamespace(controller=controle, bus=EventBus())
+    fila = daemon.bus.subscribe(conn.EventTopic.CONTROLLER_CONNECTED)
+    conn.publicar_a_borda_do_primario(daemon, {}, None)  # type: ignore[arg-type]
+    publicados = [fila.get_nowait() for _ in range(fila.qsize())]
+    assert publicados == [{"transport": "usb", "uniq": None, "chave": _NO_SEM_SERIE}], SEM_SERIE
+
+
+@pytest.mark.parametrize("via", ["usb", "bt"])
+def test_o_modo_simulado_anuncia_a_chegada_e_a_saida(via: str) -> None:
+    controle = FakeController(transport=via)  # type: ignore[arg-type]
+    controle.connect()
+    daemon = SimpleNamespace(controller=controle, bus=EventBus())
+    chegadas = daemon.bus.subscribe(conn.EventTopic.CONTROLLER_CONNECTED)
+    saidas = daemon.bus.subscribe(conn.EventTopic.CONTROLLER_DISCONNECTED)
+    conn.publicar_a_borda_do_primario(daemon, {}, None)  # type: ignore[arg-type]
+    conn.publicar_a_queda_de_cada_alvo(daemon, {}, None, "probe_offline")  # type: ignore[arg-type]
+    assert conn.publicar_a_borda(  # type: ignore[arg-type]
+        daemon, conn.EventTopic.CONTROLLER_DISCONNECTED, {"reason": "a leitura caiu", "uniq": None}
+    ), f"{SEM_SERIE}: a queda da leitura do simulado ficou muda"
+    chegou = [chegadas.get_nowait() for _ in range(chegadas.qsize())]
+    saiu = [saidas.get_nowait() for _ in range(saidas.qsize())]
+    assert [c["transport"] for c in chegou] == [via], f"{SEM_SERIE}: {chegou}"
+    assert [s["reason"] for s in saiu] == ["probe_offline", "a leitura caiu"], f"{SEM_SERIE}: {saiu}"
+    identidades = {b.get("chave") for b in (*chegou, *saiu)}
+    assert len(identidades) == 1 and all(identidades), f"{SEM_SERIE}: {identidades}"
+    assert all(b["uniq"] is None for b in (*chegou, *saiu)), f"{SEM_SERIE}: o simulado não tem endereço"
+
+
+@pytest.mark.parametrize(("chave", "posto", "esperada"), [
+    (_NO_SEM_SERIE, None, _NO_SEM_SERIE),
+    (_P1_DO_NOME, None, None),
+    ("aa:bb:cc:00:00:f1", None, None),
+    (None, _NO_SEM_SERIE, _NO_SEM_SERIE),
+    (None, _P1_DO_NOME, None),
+    (None, None, None),
+])
+def test_o_backend_so_da_identidade_a_chave_sem_endereco(
+    chave: str | None, posto: str | None, esperada: str | None
+) -> None:
+    backend = SimpleNamespace(
+        _primary_key=posto, _posto_vago_de=None, _key_to_uniq=PyDualSenseController._key_to_uniq
+    )
+    dita = PyDualSenseController.identidade_sem_endereco(backend, chave)  # type: ignore[arg-type]
+    assert dita == esperada, f"{SEM_SERIE}: {chave!r} com o posto em {posto!r}"
+    assert dita is None or bp.PyDualSenseController._key_to_uniq(dita) is None, (
+        f"{SEM_SERIE}: a identidade {dita!r} passa por endereço"
+    )
+
+
+_ENDERECO_QUE_O_KERNEL_DA = "aa:bb:cc:00:00:f1"
+
+
+@pytest.mark.parametrize(("driver", "no_sysfs", "chaves"), [
+    ("playstation", _ENDERECO_QUE_O_KERNEL_DA, [_ENDERECO_QUE_O_KERNEL_DA]),
+    ("playstation", "", []),
+    ("hid-generic", "", ["/dev/hidraw3"]),
+])
+def test_a_chave_por_caminho_so_nasce_para_quem_o_kernel_ja_terminou(
+    driver: str, no_sysfs: str, chaves: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import usb_pai
+
+    aparelho = tmp_path / "hid"
+    aparelho.mkdir()
+    (aparelho / "uevent").write_text(f"HID_ID=0003:0000054C:00000CE6\nHID_UNIQ={no_sysfs}\n")
+    (tmp_path / driver).mkdir()
+    (aparelho / "driver").symlink_to(tmp_path / driver)
+    (tmp_path / "hidraw3").mkdir()
+    (tmp_path / "hidraw3" / "device").symlink_to(aparelho)
+    monkeypatch.setattr(usb_pai, "RAIZ_HIDRAW", str(tmp_path))
+    monkeypatch.setattr(bp, "RAIZ_CLASS_HIDRAW", str(tmp_path))
+    monkeypatch.setattr(bp, "_is_virtual_hidraw", lambda _p: False)
+    lido_antes = SimpleNamespace(product_id=0x0CE6, path=b"/dev/hidraw3", serial_number="")
+    monkeypatch.setattr(bp, "_hidraws_da_sony", lambda: [lido_antes])
+    achadas = [chave for chave, _no, _edge in PyDualSenseController._enumerate_device_keys()]
+    assert achadas == chaves, f"{SEM_SERIE}: o endereço chegou entre as duas leituras ({driver})"
+    assert [PyDualSenseController._key_to_uniq(c) is None for c in achadas] == [not no_sysfs] * len(
+        achadas
+    ), f"{SEM_SERIE}: {achadas}"
+
+
+def test_o_porteiro_deixa_passar_quem_o_backend_diz_que_nao_tera_endereco() -> None:
+    controle = _ControleSemSerie([({_NO_SEM_SERIE: None}, None)], "usb")
+    daemon = SimpleNamespace(controller=controle, bus=EventBus())
+    for topico in (conn.EventTopic.CONTROLLER_CONNECTED, conn.EventTopic.CONTROLLER_DISCONNECTED):
+        fila = daemon.bus.subscribe(topico)
+        assert conn.publicar_a_borda(daemon, topico, {"uniq": None}, _OUTRO_NO_SEM_SERIE)  # type: ignore[arg-type]
+        assert conn.publicar_a_borda(daemon, topico, {"uniq": _P1_DO_NOME}, _P1_DO_NOME)  # type: ignore[arg-type]
+        assert not conn.publicar_a_borda(daemon, topico, {"uniq": None}, _P1_DO_NOME)  # type: ignore[arg-type]
+        saidas = [fila.get_nowait() for _ in range(fila.qsize())]
+        assert saidas == [{"uniq": None, "chave": _OUTRO_NO_SEM_SERIE}, {"uniq": _P1_DO_NOME}], (
+            f"{SEM_SERIE}: {topico} {saidas}"
+        )

@@ -2452,8 +2452,11 @@ class PyDualSenseController(IController):
             if _is_virtual_hidraw(info.path):
                 continue
             serial = info.serial_number
-            if not serial and _o_kernel_ainda_cria(info.path):
-                continue
+            if not serial:
+                if _o_kernel_ainda_cria(info.path):
+                    continue
+                no = os.path.basename(os.fsdecode(info.path))
+                serial = _hidraw_uevent(no).get("HID_UNIQ", "")
             key = serial if serial else info.path.decode("utf-8", "replace")
             entrada = (key, info.path, info.product_id == DUALSENSE_EDGE_PID)
             if key in posicao:
@@ -5219,6 +5222,10 @@ class PyDualSenseController(IController):
         if normalized is None or len(normalized) != 12:
             return None
         return normalized
+
+    def identidade_sem_endereco(self, chave: str | None = None) -> str | None:
+        chave = chave or self._primary_key or self._posto_vago_de
+        return chave if chave and self._key_to_uniq(chave) is None else None
 
     def _carga(self, handle: pydualsense, connected: bool) -> dict[str, object]:
         if not connected:
