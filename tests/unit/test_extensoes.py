@@ -20272,3 +20272,46 @@ def test_a_porta_leva_o_modulo_da_varredura_ao_leitor(monkeypatch: pytest.Monkey
 
     assert varrer(pedido)["contagem"] == 2
     assert varrer({**pedido, "modulo": "Jogo-Win64-Shipping.exe"})["contagem"] == 1
+
+
+def test_a_varredura_no_modulo_olha_o_processo_que_carrega_o_modulo(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _memoria_de_mentira(monkeypatch, 0x5000)
+    lidos: list[int] = []
+    regioes = leitor._regioes_gravaveis
+
+    def gravaveis(pid: int) -> list[tuple[int, int]]:
+        lidos.append(pid)
+        return regioes(pid)
+
+    def base(pid: int, modulo: str) -> int:
+        if pid != 200:
+            raise leitor.LeituraRecusadaError(f"O módulo «{modulo}» não está carregado no jogo.")
+        return BASE_DO_JOGO
+
+    monkeypatch.setattr(leitor, "_regioes_gravaveis", gravaveis)
+    monkeypatch.setattr(leitor, "base_do_modulo", base)
+    monkeypatch.setattr(leitor, "descendentes", lambda _raiz: [100, 200])
+    monkeypatch.setattr(leitor, "_memoria_residente", lambda pid: 9_000_000 if pid == 100 else 1)
+    servico = _servico_da_ponte(tmp_path, None)
+    pedido = {"verbo": "varrer", "tipo": "u64", "valor": MUNDO_DO_JOGO}
+    assert servico.atender({**pedido, "modulo": "Jogo-Win64-Shipping.exe"})["contagem"] == 1
+    assert servico.atender(pedido)["contagem"] == 2
+    assert lidos == [200, 100]
+
+
+def test_a_caixa_que_nao_e_arquivo_nao_segura_o_jogo(tmp_path: Path) -> None:
+    import threading
+
+    caminho = tmp_path / "hefesto-ponte-9912345.txt"
+    os.mkfifo(caminho)
+    feitas: list[dict[str, float]] = []
+    abrindo = threading.Thread(
+        target=lambda: feitas.append(leitor.CaixaPostal(caminho).ler()), daemon=True)
+    abrindo.start()
+    abrindo.join(2.0)
+    presa = abrindo.is_alive()
+    if presa:
+        os.close(os.open(caminho, os.O_WRONLY | os.O_NONBLOCK))
+        abrindo.join(2.0)
+    assert (presa, feitas) == (False, [{}])

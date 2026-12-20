@@ -164,10 +164,15 @@ class CaixaPostal:
 
     def _bruto(self) -> bytes:
         try:
-            with self.caminho.open("rb") as arquivo:
-                return arquivo.read(TAMANHO_DO_REGISTRO)
+            descritor = os.open(self.caminho, os.O_RDONLY | os.O_NONBLOCK)
         except OSError:
             return b""
+        try:
+            return os.read(descritor, TAMANHO_DO_REGISTRO)
+        except OSError:
+            return b""
+        finally:
+            os.close(descritor)
 
     def ler(self) -> dict[str, float]:
         agora = self._relogio()
