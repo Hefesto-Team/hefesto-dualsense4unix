@@ -2489,6 +2489,31 @@ class Piloto:
             print(f"[seletor] {titulo}: a janela está oculta, não abro diálogo",
                   file=sys.stderr)
             return None
+        if threading.current_thread() is threading.main_thread():
+            return self._dialogo_no_fio_da_janela(titulo, acao, rotulo,
+                                                  sugestao=sugestao, padrao=padrao)
+        pronto = threading.Event()
+        volta: list[Any] = [None, None]
+
+        def no_fio_da_janela() -> bool:
+            try:
+                volta[0] = self._dialogo_no_fio_da_janela(titulo, acao, rotulo,
+                                                          sugestao=sugestao, padrao=padrao)
+            except BaseException as erro:
+                volta[1] = erro
+            finally:
+                pronto.set()
+            return False
+
+        GLib.idle_add(no_fio_da_janela)
+        pronto.wait()
+        if volta[1] is not None:
+            raise volta[1]
+        escolhido: str | None = volta[0]
+        return escolhido
+
+    def _dialogo_no_fio_da_janela(self, titulo: str, acao: Any, rotulo: str, *,
+                                  sugestao: str, padrao: str) -> str | None:
         dlg = Gtk.FileChooserDialog(title=titulo, transient_for=self.tela.janela,
                                     action=acao)
         dlg.add_buttons("Cancelar", Gtk.ResponseType.CANCEL,

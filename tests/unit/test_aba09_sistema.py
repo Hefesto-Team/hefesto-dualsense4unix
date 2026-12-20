@@ -2369,3 +2369,68 @@ def test_na_tela_o_clique_que_arma_nao_pisca_e_pergunta(na_tela: dict, marco: st
 def test_na_tela_a_pergunta_vencida_sai_no_tique(na_tela: dict) -> None:
     lido = _marco(na_tela, "vence:restaurar-de-fabrica")
     assert lido["painel"] == REPOUSO
+
+
+O_SELETOR_ESPERA_SEM_PRAZO = "D-2012-O-SELETOR-DE-ARQUIVO-ESPERA-A-ESCOLHA-SEM-PRAZO"
+
+
+def test_o_seletor_de_arquivo_abre_no_fio_da_janela(monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("gi", reason="o piloto importa o GTK")
+    import types
+
+    import hefesto_vivo as hv
+
+    principal = threading.main_thread()
+    fios: list[tuple[str, threading.Thread]] = []
+
+    class DialogoDeMentira:
+        def __init__(self, **_: Any) -> None:
+            fios.append(("criou", threading.current_thread()))
+
+        def add_buttons(self, *_: Any) -> None:
+            fios.append(("botoes", threading.current_thread()))
+
+        def run(self) -> Any:
+            fios.append(("run", threading.current_thread()))
+            return hv.Gtk.ResponseType.ACCEPT
+
+        def get_filename(self) -> str:
+            return "/lar/receita.json"
+
+        def destroy(self) -> None:
+            fios.append(("destroy", threading.current_thread()))
+
+    monkeypatch.setattr(hv, "Gtk", types.SimpleNamespace(
+        FileChooserDialog=DialogoDeMentira, FileChooserAction=hv.Gtk.FileChooserAction,
+        ResponseType=hv.Gtk.ResponseType, FileFilter=hv.Gtk.FileFilter))
+    piloto = hv.Piloto.__new__(hv.Piloto)
+    piloto.args = types.SimpleNamespace(oculta=False)
+    piloto.tela = types.SimpleNamespace(janela=None)
+
+    respostas: list[str | None] = []
+    trabalho = threading.Thread(target=lambda: respostas.append(
+        piloto._escolher_arquivo("Escolha a receita")), daemon=True)
+    trabalho.start()
+    contexto = hv.GLib.MainContext.default()
+    prazo = time.monotonic() + 5
+    while trabalho.is_alive() and time.monotonic() < prazo:
+        contexto.iteration(False)
+        time.sleep(0.005)
+    trabalho.join(timeout=1)
+
+    assert respostas == ["/lar/receita.json"]
+    assert [nome for nome, _ in fios] == ["criou", "botoes", "run", "destroy"]
+    assert all(fio is principal for _, fio in fios), [(n, f.name) for n, f in fios]
+
+    fios.clear()
+    assert piloto._salvar_arquivo("Onde guardar o perfil") == "/lar/receita.json"
+    assert all(fio is principal for _, fio in fios) and fios
+
+    fios.clear()
+    piloto.args.oculta = True
+    respostas.clear()
+    trabalho = threading.Thread(target=lambda: respostas.append(
+        piloto._escolher_arquivo("Escolha a receita")), daemon=True)
+    trabalho.start()
+    trabalho.join(timeout=5)
+    assert respostas == [None] and fios == []
