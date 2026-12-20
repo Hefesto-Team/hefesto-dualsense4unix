@@ -5458,6 +5458,69 @@ def test_quatro_no_cabo_cada_um_no_seu_ganho(servidor_h15: _ServidorH15) -> None
     assert [e[2] for e in servidor_h15.escritas[escritas:]] == [str(indice["APARELHOVWXYZG"])]
 
 
+class _LacoDeVerdade:
+    def __init__(self, argv: list[str]) -> None:
+        self.argv = argv
+        self.vivo = True
+
+    def poll(self) -> int | None:
+        return None if self.vivo else 0
+
+    def kill(self) -> None:
+        self.vivo = False
+
+    def wait(self, timeout: float | None = None) -> int:
+        return 0
+
+
+def test_a_haptica_do_cabo_volta_com_o_controle_no_serial_novo_e_o_laco_velho_cai(
+    servidor_h15: _ServidorH15, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from hefesto_dualsense4unix.integrations import laco_de_audio
+
+    nascidos: list[_LacoDeVerdade] = []
+
+    class _Lancador:
+        def lancar(self, argv: list[str]) -> _LacoDeVerdade:
+            nascidos.append(_LacoDeVerdade(list(argv)))
+            return nascidos[-1]
+
+    monkeypatch.setattr(laco_de_audio, "_LANCADOR", _Lancador())
+    monkeypatch.setattr(laco_de_audio.shutil, "which", lambda _n: "/usr/bin/pw-loopback")
+    (tmp_path / "proc").mkdir()
+    lacos = laco_de_audio.Lacos("haptica-de-ensaio", raiz=tmp_path / "proc")
+    marcas = ("APARELHOGHJKMN", "APARELHOPQRSTU", "APARELHOVWXYZG", "APARELHOHJKMNP")
+    rotas = {m: RotaDoCabo(captura=f"{611 + n}", destino=f"{603 + n}",
+                           dono=f"aa:bb:cc:00:00:0{n + 1}") for n, m in enumerate(marcas)}
+    cabo = HapticaDoCabo(lacos)
+
+    def captura_de(marca: str) -> list[str]:
+        chave = f"hefesto-haptica-de-ensaio-{chave_do_aparelho(marca)}"
+        return [p.argv[p.argv.index("--capture") + 1]
+                for p in nascidos if p.vivo and chave in p.argv]
+
+    cabo.casar(rotas)
+    assert [captura_de(m) for m in marcas] == [["611"], ["612"], ["613"], ["614"]]
+    primeiros = list(nascidos)
+
+    sem_p2 = {m: r for m, r in rotas.items() if m != marcas[1]}
+    cabo.casar(sem_p2)
+    assert captura_de(marcas[1]) == [], "o controle saiu e o laço dele ficou esperando"
+
+    volta = {**sem_p2, marcas[1]: RotaDoCabo(captura="911", destino="603", dono=rotas[marcas[1]].dono),
+             marcas[2]: RotaDoCabo(captura="913", destino="605", dono=rotas[marcas[2]].dono)}
+    cabo.casar(volta)
+
+    assert captura_de(marcas[1]) == ["911"], "voltou noutro serial e o laço não seguiu"
+    assert captura_de(marcas[2]) == ["913"], "trocou de serial na mesma passada e o laço não seguiu"
+    assert [captura_de(m) for m in (marcas[0], marcas[3])] == [["611"], ["614"]]
+    assert [p.vivo for p in primeiros] == [True, False, False, True], "o laço velho ficou vivo"
+    assert all("node.dont-fallback = true node.linger = true" in p.argv[p.argv.index("--capture-props") + 1]
+               for p in nascidos)
+    cabo.parar()
+    assert not any(p.vivo for p in nascidos)
+
+
 _PCTS = (25, 50, 75, HAPTICA_PCT_MAX)
 
 

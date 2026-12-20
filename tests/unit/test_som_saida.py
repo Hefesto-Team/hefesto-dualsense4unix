@@ -1669,6 +1669,42 @@ def test_o_som_do_controle_na_tv_captura_a_saida_dele_e_nao_a_fonte_padrao(
     monitor_do_microfone.desligar_todos()
 
 
+@pytest.mark.usefixtures("_sem_familia_de_teste")
+def test_os_tres_lacos_de_p1_a_p4_esperam_a_fonte_deles_e_nunca_caem_na_padrao(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import (
+        haptica_do_cabo,
+        monitor_do_microfone,
+        som_do_controle_na_tv,
+    )
+
+    lancados, raiz = _lacos_que_anotam(tmp_path, monkeypatch)
+    monkeypatch.setattr(som_do_controle_na_tv, "_LACOS", Lacos("tv-de-ensaio", raiz=raiz))
+    monkeypatch.setattr(monitor_do_microfone, "_LACOS", Lacos("mic-de-ensaio", raiz=raiz))
+    haptica = haptica_do_cabo.HapticaDoCabo(
+        Lacos("haptica-de-ensaio", raiz=raiz), ler_o_fluxo=lambda _no: None)
+
+    for n, uniq in enumerate(_CONTROLES_DA_TV):
+        assert som_do_controle_na_tv.ligar(uniq, destino="saida-da-tv")
+        assert monitor_do_microfone.ligar(uniq, f"hefesto_mic_ENSAIO{n}")
+    haptica.casar({f"MARCA{n}": haptica_do_cabo.RotaDoCabo(f"{700 + n}", f"{800 + n}")
+                   for n in range(4)})
+
+    familias = [a[a.index("--name") + 1].split("-de-ensaio-")[0] for a in lancados]
+    assert sorted(familias) == sorted(["hefesto-tv", "hefesto-mic", "hefesto-haptica"] * 4)
+    for argv in lancados:
+        propriedades = _depois_de(argv, "--capture-props") or ""
+        assert "node.dont-fallback = true" in propriedades, f"sem a trava, cai na padrão: {argv}"
+        assert "node.linger = true" in propriedades, f"sem esperar, morre com a fonte: {argv}"
+        assert argv.count("--capture-props") == 1, "duas listas de propriedades: vale a última"
+        da_tv = (_depois_de(argv, "--name") or "").startswith("hefesto-tv-")
+        assert ("stream.capture.sink = true" in propriedades) is da_tv
+    haptica.parar()
+    som_do_controle_na_tv.desligar_todos()
+    monitor_do_microfone.desligar_todos()
+
+
 _SOURCES_COM_CABO = (
     "42\talsa_input.usb-Sony_Interactive_Entertainment_DualSense_Wireless_"
     "Controller-00.analog-stereo\tPipeWire\ts16le 1ch 48000Hz\tSUSPENDED\n"

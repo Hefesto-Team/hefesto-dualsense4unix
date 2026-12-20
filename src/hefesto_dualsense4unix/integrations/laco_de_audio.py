@@ -15,7 +15,7 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-__all__ = ["LATENCIA_MS", "Lacos", "fechar_tudo", "varrer_orfaos"]
+__all__ = ["LATENCIA_MS", "TRAVA_DA_CAPTURA", "Lacos", "fechar_tudo", "varrer_orfaos"]
 
 LATENCIA_MS = 50
 
@@ -94,9 +94,12 @@ def varrer_orfaos(
     return recolhidos
 
 
+TRAVA_DA_CAPTURA = ("node.dont-fallback = true", "node.linger = true")
+
+
 def _propriedades_da_captura(*, do_monitor: bool) -> str:
-    pares = ["stream.capture.sink = true"] if do_monitor else []
-    return "{ " + " ".join(pares) + " }" if pares else ""
+    pares = [*TRAVA_DA_CAPTURA, *(["stream.capture.sink = true"] if do_monitor else [])]
+    return "{ " + " ".join(pares) + " }"
 
 
 def _e_um_laco_da_familia(argv: list[str], prefixo: str) -> bool:
@@ -191,9 +194,7 @@ class Lacos:
             "--channel-map", mapa,
             "--name", f"hefesto-{self.familia}-{chave}",
         ]
-        propriedades = _propriedades_da_captura(do_monitor=do_monitor)
-        if propriedades:
-            argv += ["--capture-props", propriedades]
+        argv += ["--capture-props", _propriedades_da_captura(do_monitor=do_monitor)]
         if destino:
             argv += ["--playback", destino]
         try:
