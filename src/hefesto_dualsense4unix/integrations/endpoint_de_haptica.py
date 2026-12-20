@@ -29,6 +29,8 @@ from hefesto_dualsense4unix.integrations.alto_falante_bt import (
     o_servidor_e_o_pipewire,
     rodar_pactl,
     serial_do_no,
+    subir_sem_salto,
+    volumes_do_sink,
 )
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     LETRAS_DA_MARCA_DO_APARELHO,
@@ -78,7 +80,9 @@ CHAVE_DA_VEZ = "api.alsa.card"
 
 PRIORIDADE_DO_RELOGIO = 3000
 
-VOLUME_DOS_MOTORES = "100%"
+MOTORES_CHEIOS = 100
+
+VOLUME_DOS_MOTORES = f"{MOTORES_CHEIOS}%"
 
 DEGRAUS_DO_SILENCIO = ("66%", "33%", "0%")
 
@@ -529,8 +533,10 @@ class EndpointDeHaptica:
             logger.warning("haptica_endpoint_sumiu_ao_renovar", controle=self.marca)
         return False
 
-    def _fluxos_do_no(self) -> dict[int, bool]:
-        sinks = self.runner(["pactl", "list", "short", "sinks"]) or ""
+    def _fluxos_do_no(self) -> dict[int, bool] | None:
+        sinks = self.runner(["pactl", "list", "short", "sinks"])
+        if sinks is None:
+            return None
         indice = next(
             (c[0].strip() for c in (ln.split("\t") for ln in sinks.splitlines())
              if len(c) > 1 and c[1] == self.nome),
@@ -538,17 +544,23 @@ class EndpointDeHaptica:
         )
         if indice is None:
             return {}
-        fluxos = porta_do_som.ler_fluxos("sink-inputs", self.runner) or ()
+        fluxos = porta_do_som.ler_fluxos("sink-inputs", self.runner)
+        if fluxos is None:
+            return None
         return {f.indice: bool(f.mudo) for f in fluxos if f.alvo == indice}
 
     def _calar(self) -> dict[int, bool]:
         for degrau in DEGRAUS_DO_SILENCIO:
             self.runner(["pactl", "set-sink-volume", self.nome, degrau])
             time.sleep(PASSO_DO_SILENCIO_S)
-        fluxos = self._fluxos_do_no()
+        fluxos = self._fluxos_do_no() or {}
         calados: dict[int, bool] = {i: mudo for i, mudo in fluxos.items() if not mudo}
         for indice in calados:
             self.runner(["pactl", "set-sink-input-mute", str(indice), "1"])
+        restantes = self._fluxos_do_no()
+        if restantes is not None and all(restantes.values()):
+            self.runner(["pactl", "set-sink-volume", self.nome, *[VOLUME_DOS_MOTORES] * 4])
+            time.sleep(PASSO_DO_SILENCIO_S)
         logger.info("haptica_calou_antes_de_renascer", controle=self.marca, fluxos=len(calados))
         return calados
 
@@ -574,7 +586,8 @@ class EndpointDeHaptica:
 
     def _ligar_os_motores(self) -> None:
         try:
-            self.runner(["pactl", "set-sink-volume", self.nome, *[VOLUME_DOS_MOTORES] * 4])
+            eram = volumes_do_sink(self.nome, self.runner) or [0] * 4
+            subir_sem_salto(self.nome, eram[:4], MOTORES_CHEIOS, self.runner)
         except Exception as exc:  # pragma: no cover
             logger.warning("haptica_motores_sem_volume", controle=self.marca, err=str(exc))
             return

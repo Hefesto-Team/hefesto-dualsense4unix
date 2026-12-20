@@ -1634,13 +1634,25 @@ def test_quem_fica_no_lugar_nao_perde_o_no_e_o_jogo_ve_os_assentos_em_ordem(
     assert mesa.servidor.nossos() == sorted(eh.nome_do_endpoint(u) for u in ordem)
 
 
+def _o_relogio_da_mesa(mesa: _Mesa) -> list[float]:
+    agora = [time.monotonic()]
+    mesa.sub._relogio = lambda: agora[0]
+    return agora
+
+
 def test_quem_troca_de_lugar_de_verdade_renasce_sozinho_com_a_vez_nova(
     mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    agora = _o_relogio_da_mesa(mesa)
     presentes = [_P1, _P2, _P3, _P4]
     _o_que_caiu_e_nasceu(mesa, controles, presentes)
     mesa.assentos.update({_P1: 2, _P2: 1})
+    caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    assert not caidos and not nasceram, (
+        f"o nó renasceu antes de o assento assentar: {caidos}, {nasceram} "
+        f"({A_TROCA_DE_NUMERO_ESPERA_O_ASSENTO})")
+    agora[0] += mod.ASSENTO_ASSENTA_S
     caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
     assert not caidos, caidos
     assert nasceram == {eh.marca_do_aparelho(u) for u in (_P1, _P2)}, nasceram
@@ -1669,11 +1681,14 @@ def test_o_assento_que_muda_espera_o_alto_falante_do_mesmo_aparelho_calar(
     mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    agora = _o_relogio_da_mesa(mesa)
     presentes = [_P1, _P2, _P3, _P4]
     _o_que_caiu_e_nasceu(mesa, controles, presentes)
     mesa.servidor.placa(af.nome_do_sink(_P1), "")
     mesa.servidor.jogo_em.add(af.nome_do_sink(_P1))
     mesa.assentos.update({_P1: 2, _P2: 1})
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    agora[0] += mod.ASSENTO_ASSENTA_S
     caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
     assert not caidos, caidos
     assert nasceram == {eh.marca_do_aparelho(_P2)}, (
@@ -2019,6 +2034,217 @@ def test_a_troca_na_tela_nao_leva_junto_quem_mudou_de_numero_sem_o_gesto(
     assert not caidos, caidos
     assert nasceram == {eh.marca_do_aparelho(_P1), eh.marca_do_aparelho(_P2)}, (
         f"o gesto da tela renasceu quem o jogo segura sem ter sido trocado: {nasceram}")
+
+
+A_TROCA_DE_NUMERO_ESPERA_O_ASSENTO = "D-2012-A-TROCA-DE-NUMERO-ESPERA-O-ASSENTO-ASSENTAR"
+
+NENHUM_NO_QUE_TOCA_SALTA = "D-2012-NENHUM-NO-QUE-TOCA-SALTA-DE-VOLUME"
+
+_GARANTIR_DE_VERDADE = af.garantir_a_placa_cheia
+
+
+class _OServidorLembraOVolume:
+    def __init__(self, servidor: Any) -> None:
+        self.servidor = servidor
+        self.volumes: dict[int, list[int]] = {}
+        self.lembrado: dict[str, list[int]] = {}
+        self.a_devolver: dict[int, list[int]] = {}
+        self.mudos: set[int] = set()
+        self.saltos: list[tuple[str, list[int], list[int], bool]] = []
+        self.quedas: list[tuple[str, bool]] = []
+        self.lembrado_ao_cair: dict[str, list[int]] = {}
+
+    def _indice(self, nome: str) -> int | None:
+        return next((i for i, s in self.servidor.sinks.items() if s["nome"] == nome), None)
+
+    def fluxos_em(self, indice: int) -> list[int]:
+        nome = self.servidor.sinks[indice]["nome"]
+        do_jogo = [int(f"9{indice}")] if nome in self.servidor.jogo_em else []
+        dos_lacos = [i for i, f in self.servidor.fluxos.items() if f["sink"] == indice]
+        return [f for f in do_jogo + dos_lacos if f not in self.mudos]
+
+    def __call__(self, argv: list[str]) -> str | None:
+        a = list(argv)
+        if a[:2] == ["pactl", "set-sink-volume"]:
+            indice = self._indice(a[2])
+            if indice is None:
+                return None
+            canais = int(self.servidor.sinks[indice]["canais"])
+            pedidos = [int(v.rstrip("%")) for v in a[3:]]
+            novos = pedidos * canais if len(pedidos) == 1 else pedidos
+            eram = self.volumes.get(indice, [100] * canais)
+            if any(e < 50 <= 100 <= n for e, n in zip(eram, novos, strict=False)):
+                self.saltos.append((a[2], eram, novos, bool(self.fluxos_em(indice))))
+            self.volumes[indice] = novos
+            self.lembrado[a[2]] = list(novos)
+            if indice in self.a_devolver:
+                self.volumes[indice] = self.a_devolver.pop(indice)
+                self.lembrado[a[2]] = list(self.volumes[indice])
+            return ""
+        if a[:2] == ["pactl", "set-sink-input-mute"]:
+            (self.mudos.add if a[3] == "1" else self.mudos.discard)(int(a[2]))
+            return ""
+        if a[:2] == ["pactl", "unload-module"]:
+            for indice, s in list(self.servidor.sinks.items()):
+                if s["mid"] == a[2]:
+                    self.quedas.append((s["nome"], bool(self.fluxos_em(indice))))
+                    self.lembrado_ao_cair[s["nome"]] = list(self.lembrado.get(s["nome"], [100]))
+        antes = set(self.servidor.sinks)
+        resposta = self.servidor(a)
+        for indice in set(self.servidor.sinks) - antes:
+            no = self.servidor.sinks[indice]
+            self.volumes[indice] = [100] * int(no["canais"])
+            if no["nome"] in self.lembrado:
+                self.a_devolver[indice] = list(self.lembrado[no["nome"]])
+        if resposta and pj.e_lista_json(a, "sinks"):
+            nos = json.loads(resposta)
+            for no in nos:
+                no["volume"] = pj.volume(self.volumes.get(int(no["index"]), [100] * 4))
+            return pj.texto(*nos)
+        if resposta and pj.e_lista_json(a, "sink-inputs"):
+            fluxos = json.loads(resposta)
+            for fluxo in fluxos:
+                fluxo["mute"] = int(fluxo["index"]) in self.mudos
+            return pj.texto(*fluxos)
+        return resposta
+
+
+def _o_servidor_que_lembra(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> tuple[_OServidorLembraOVolume, list[float]]:
+    servidor = _OServidorLembraOVolume(mesa.servidor)
+    monkeypatch.setattr(af, "_rodar", servidor)
+    monkeypatch.setattr(af, "garantir_a_placa_cheia", _GARANTIR_DE_VERDADE)
+    monkeypatch.setattr(af, "_PLACAS_COMO_ESTAVAM", {})
+    monkeypatch.setattr(af, "PASSO_DA_SUBIDA_S", 0.0, raising=False)
+    monkeypatch.setattr(eh, "PASSO_DO_SILENCIO_S", 0.0)
+    agora = [time.monotonic()]
+    mesa.sub._relogio = lambda: agora[0]
+    return servidor, agora
+
+
+def _quedas_de(servidor: _OServidorLembraOVolume, uniq: str) -> list[bool]:
+    return [com_fluxo for nome, com_fluxo in servidor.quedas if nome == eh.nome_do_endpoint(uniq)]
+
+
+@pytest.mark.parametrize("tocando", ["nada", "haptica", "alto-falante"])
+@pytest.mark.parametrize("volta_na_mesma_porta", [True, False])
+@pytest.mark.parametrize(("estava", "chega"), [("usb", "bt"), ("bt", "usb"), ("usb", "usb"), ("bt", "bt")])
+def test_a_chegada_que_troca_o_numero_renasce_o_no_de_quem_ficou_uma_vez_so_e_sem_salto(
+    mesa: _Mesa,
+    monkeypatch: pytest.MonkeyPatch,
+    estava: str,
+    chega: str,
+    volta_na_mesma_porta: bool,
+    tocando: str,
+) -> None:
+    from hefesto_dualsense4unix.integrations import dualsense_bt_audio as dba
+    from hefesto_dualsense4unix.integrations import pad_usb
+
+    monkeypatch.setattr(dba, "_NUMERADOR_DE_ASSENTO", mesa.assentos.get)
+    monkeypatch.setattr(pad_usb, "_INTERFACE_DO_APARELHO", {})
+    monkeypatch.setattr(pad_usb, "_A_CAMINHO", {})
+    servidor, agora = _o_servidor_que_lembra(mesa, monkeypatch)
+
+    def _ligar(uniq: str, transporte: str, lugar: int, aparelho: str, devnum: int) -> _Controle:
+        if transporte == "usb":
+            return _no_cabo(mesa, uniq, lugar, aparelho, devnum)
+        mesa.assentos[uniq] = lugar
+        return _Controle(uniq, "bt", f"/dev/hidraw{uniq[-1]}")
+
+    controles = {_P1: _ligar(_P1, estava, 1, "3-8", 28)}
+    porta.dar_porta(_P1, 1)
+    _o_que_caiu_e_nasceu(mesa, controles, [_P1])
+    assert _quedas_de(servidor, _P1) == [] and "Controle 1" in _o_no(mesa, _P1)["props"][
+        "device.description"]
+    tocam = {
+        "nada": set(),
+        "haptica": {eh.nome_do_endpoint(_P1)},
+        "alto-falante": {af.nome_do_sink(_P1)},
+    }[tocando]
+    if tocando == "alto-falante":
+        mesa.servidor.placa(af.nome_do_sink(_P1), "")
+    mesa.servidor.jogo_em.update(tocam)
+
+    controles[_P2] = _ligar(_P2, chega, 2, "3-7", 27)
+    mesa.assentos.update({_P2: 1, _P1: 2})
+    porta.dar_porta(_P2, 2)
+    _o_que_caiu_e_nasceu(mesa, controles, [_P1, _P2])
+    agora[0] += 0.5
+    pad_usb.esquecer_gadget(_P1)
+    pad_usb.anotar_pad_a_caminho(_P1, 30.0)
+    _o_que_caiu_e_nasceu(mesa, controles, [_P1, _P2])
+    assert eh.nome_do_endpoint(_P1) in mesa.servidor.nossos(), (
+        f"o nó de vibração do {_P1} caiu enquanto o pad dele trocava de porta")
+    agora[0] += 0.5
+    final = porta.dar_porta(_P1, 1 if volta_na_mesma_porta else 3)
+    pad_usb.pad_decidido(_P1)
+    _o_que_caiu_e_nasceu(mesa, controles, [_P1, _P2])
+    if tocam:
+        assert _quedas_de(servidor, _P1) == [], (
+            f"o nó de vibração do {_P1} caiu com o {tocando} dele tocando: estouro")
+    mesa.servidor.jogo_em.difference_update(tocam)
+    agora[0] += 10.0
+    _o_que_caiu_e_nasceu(mesa, controles, [_P1, _P2])
+
+    assert not [c for c in servidor.quedas if c[1]], (
+        f"um nó caiu com fluxo tocando: {servidor.quedas}")
+    assert len(_quedas_de(servidor, _P1)) <= 1, (
+        f"a chegada do {_P2} derrubou o nó de vibração do {_P1}, que seguiu ligado, "
+        f"{len(_quedas_de(servidor, _P1))} vezes ({A_TROCA_DE_NUMERO_ESPERA_O_ASSENTO})")
+    assert not [s for s in servidor.saltos if s[3]], (
+        f"um nó com som saltou de menos de 50% a 100% de uma vez: {servidor.saltos} "
+        f"({NENHUM_NO_QUE_TOCA_SALTA})")
+    no = _o_no(mesa, _P1)["props"]
+    assert "Controle 2" in no["device.description"], no
+    assert no["sysfs.path"] == final, no
+
+
+def test_a_troca_pela_tela_com_jogo_aberto_devolve_o_som_sem_salto(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controles = _a_mesa_de_quatro(mesa, monkeypatch)
+    servidor, _agora = _o_servidor_que_lembra(mesa, monkeypatch)
+    presentes = [_P1, _P2, _P3, _P4]
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    mesa.servidor.jogo_em.update({eh.nome_do_endpoint(_P1), eh.nome_do_endpoint(_P3)})
+
+    mesa.assentos.update({_P1: 2, _P2: 1})
+    mesa.sub.a_tela_trocou([_P1, _P2])
+    _caidos, nasceram = _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+
+    assert nasceram == {eh.marca_do_aparelho(_P1), eh.marca_do_aparelho(_P2)}, nasceram
+    assert not [s for s in servidor.saltos if s[3]], (
+        f"o som voltou ao nó renascido de menos de 50% a 100% de uma vez: {servidor.saltos} "
+        f"({NENHUM_NO_QUE_TOCA_SALTA})")
+    for uniq in (_P1, _P2):
+        nome = eh.nome_do_endpoint(uniq)
+        assert servidor.lembrado_ao_cair.get(nome, [100])[:4] == [100] * 4, (
+            f"o nó {nome} caiu com o servidor lembrando o volume calado, que volta ao renascer: "
+            f"{servidor.lembrado_ao_cair.get(nome)}")
+
+
+@pytest.mark.parametrize("com_fluxo", [True, False])
+def test_a_placa_cheia_sobe_em_rampa_quando_ha_som_e_de_uma_vez_quando_calada(
+    com_fluxo: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.unit.apoio_a_haptica_chega_a_quem_entra_depois import _Servidor as _ServidorDaMesa
+
+    monkeypatch.setattr(af, "_PLACAS_COMO_ESTAVAM", {})
+    monkeypatch.setattr(af, "PASSO_DA_SUBIDA_S", 0.0, raising=False)
+    base = _ServidorDaMesa()
+    servidor = _OServidorLembraOVolume(base)
+    placa = "alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00.HiFi__Speaker__sink"
+    indice = base.placa(placa, "/devices/pci0000:00/usb3/3-8/3-8:1.0/sound/card3")
+    servidor.volumes[indice] = [30, 30, 0, 0]
+    if com_fluxo:
+        base.jogo_em.add(placa)
+
+    assert _GARANTIR_DE_VERDADE(placa, servidor) is True
+    assert servidor.volumes[indice] == [100] * 4, servidor.volumes[indice]
+    assert not servidor.saltos if com_fluxo else len(servidor.saltos) == 1, (
+        f"a placa com som saltou de uma vez: {servidor.saltos} ({NENHUM_NO_QUE_TOCA_SALTA})")
 
 
 def _a_mesa_que_o_jogo_le(
@@ -2439,6 +2665,7 @@ def test_a_renovacao_do_rotulo_com_o_tocador_de_pe_nao_recusa(
 
         endpoint = SimpleNamespace(
             marca="m01", module_id=1, rotulo_envelheceu=lambda: True, renovar_o_rotulo=renovar)
+        alto._rotulo_velho_desde["m01"] = alto._relogio() - mod.ASSENTO_ASSENTA_S
         with structlog.testing.capture_logs() as linhas:
             alto._renovar_o_rotulo_da_haptica(endpoint)
             fio.join(3.0)
@@ -3474,6 +3701,7 @@ class _Servidor:
         self.quedas: list[str] = []
         self.jogo_em: set[str] = set()
         self.som_de: set[str] = set()
+        self.som_toca = True
         self._proximo = 500
 
     def por(self, uniq: str, ancora: eh.Ancora) -> str:
@@ -3526,6 +3754,7 @@ class _Servidor:
             linhas += [
                 f"98{i}\t8{i}\t12\tprotocol-native.c\tfloat32le 2ch 48000Hz"
                 for i, nome in enumerate(sorted(self.som_de))
+                if self.som_toca
             ]
             return "\n".join(linhas)
         return None
@@ -3655,10 +3884,17 @@ def test_os_nos_que_o_defeito_deixou_repetidos_se_separam(mesa_h8: _MesaH8) -> N
     assert mesa_h8.servidor.caminho_de(_B) == [_QUATRO_H8[1].declarado]
 
 
-def test_a_ancora_cujo_aparelho_saiu_e_trocada_fora_do_jogo(mesa_h8: _MesaH8) -> None:
+def test_a_ancora_cujo_aparelho_saiu_e_trocada_fora_do_jogo_e_com_o_alto_falante_calado(
+    mesa_h8: _MesaH8,
+) -> None:
     mesa_h8.casar(_A)
     antes = mesa_h8.servidor.caminho_de(_A)
     mesa_h8.a_porta_muda(_A)
+    mesa_h8.casar(_A)
+    assert mesa_h8.servidor.caminho_de(_A) == antes, (
+        f"o nó de vibração trocou de âncora com o alto-falante do mesmo aparelho tocando "
+        f"({A_TROCA_DE_NUMERO_ESPERA_O_ASSENTO})")
+    mesa_h8.servidor.som_toca = False
     mesa_h8.casar(_A)
     depois = mesa_h8.servidor.caminho_de(_A)
     assert depois == [_A_QUINTA.declarado] != antes
@@ -3770,6 +4006,7 @@ def test_o_servidor_mudo_nao_e_ninguem_tocando(
     mesa_h8.casar(_A)
     assert mesa_h8.servidor.caminho_de(_A) == antes
     mesa_h8.servidor.jogo_em.clear()
+    mesa_h8.servidor.som_toca = False
     mesa_h8.casar(_A)
     mesa_h8.casar(_A)
     assert mesa_h8.servidor.caminho_de(_A) == [_A_QUINTA.declarado] != antes

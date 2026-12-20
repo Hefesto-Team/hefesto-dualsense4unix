@@ -2150,10 +2150,30 @@ def garantir_a_placa_cheia(
     if "HEFESTO" not in nome:
         with _TRAVA_DAS_PLACAS:
             _PLACAS_COMO_ESTAVAM.setdefault(nome, list(volumes[:4]))
-    correr: Any = runner or rodar_pactl
-    correr(["pactl", "set-sink-volume", nome, *[f"{PISO_DOS_MOTORES}%"] * 4])
+    subir_sem_salto(nome, volumes[:4], PISO_DOS_MOTORES, runner)
     logger.info("som_placa_cheia", sink=nome, eram=volumes[:4], agora=PISO_DOS_MOTORES)
     return True
+
+
+DEGRAUS_DA_SUBIDA = (25, 50, 75)
+
+PASSO_DA_SUBIDA_S = 0.02
+
+
+def subir_sem_salto(
+    nome: str,
+    eram: Sequence[int],
+    alvo: int,
+    runner: Callable[[list[str]], str | None] | None = None,
+) -> None:
+    correr: Any = runner or rodar_pactl
+    eram = list(eram)
+    if any(v < alvo for v in eram) and sinks_que_tocam([nome], correr, na_duvida={nome}):
+        for degrau in DEGRAUS_DA_SUBIDA:
+            if degrau < alvo and any(v < degrau for v in eram):
+                correr(["pactl", "set-sink-volume", nome, *[f"{max(v, degrau)}%" for v in eram]])
+                time.sleep(PASSO_DA_SUBIDA_S)
+    correr(["pactl", "set-sink-volume", nome, *[f"{alvo}%"] * len(eram)])
 
 
 def devolver_as_placas(

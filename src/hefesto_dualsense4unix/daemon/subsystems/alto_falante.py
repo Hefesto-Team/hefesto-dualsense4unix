@@ -674,6 +674,7 @@ class AltoFalanteSubsystem:
         self._thread: threading.Thread | None = None
         self._relogio: Any = time.monotonic
         self._trocados_pela_tela: dict[str, float] = {}
+        self._rotulo_velho_desde: dict[str, float] = {}
         self._partida: float | None = None
         self._parar = threading.Event()
         self._porta = threading.Lock()
@@ -899,20 +900,34 @@ class AltoFalanteSubsystem:
         renovar = getattr(endpoint, "renovar_o_rotulo", None)
         if not callable(envelheceu) or not callable(renovar):
             return
+        marca = str(getattr(endpoint, "marca", "") or "")
         try:
             if not envelheceu():
+                self._rotulo_velho_desde.pop(marca, None)
                 return
             if self._a_tela_pediu(endpoint):
+                self._rotulo_velho_desde.pop(marca, None)
                 self._renascer_os_trocados()
+                return
+            if self._o_assento_ainda_assenta(marca):
                 return
             if self._a_haptica_esta_em_uso(endpoint):
                 logger.debug("haptica_rotulo_velho_espera_o_jogo_fechar")
                 return
+            self._rotulo_velho_desde.pop(marca, None)
             self._avisar_o_tocador(endpoint)
             renovar()
         except Exception:
             logger.debug("haptica_rotulo_nao_renovou", exc_info=True)
         self._esquecer_se_caiu(endpoint)
+
+    def _o_assento_ainda_assenta(self, marca: str) -> bool:
+        agora = self._relogio()
+        desde = self._rotulo_velho_desde.setdefault(marca, agora)
+        if agora - desde >= ASSENTO_ASSENTA_S:
+            return False
+        logger.debug("haptica_rotulo_velho_espera_o_assento_assentar", controle=marca)
+        return True
 
     def _avisar_o_tocador(self, endpoint: Any) -> None:
         tocador = self._tocadores.get(str(getattr(endpoint, "marca", "") or ""))
@@ -1867,7 +1882,10 @@ class AltoFalanteSubsystem:
         de_pe_agora = self._aparelhos_de_pe(aparelho_de)
         self._conferir_os_tocadores(aparelho_de)
 
+        for marca in [m for m in self._rotulo_velho_desde if m not in self._endpoints]:
+            self._rotulo_velho_desde.pop(marca, None)
         for marca in [m for m in self._endpoints if m not in de_pe_agora]:
+            self._rotulo_velho_desde.pop(marca, None)
             self._o_cabo().soltar(marca)
             self._parar_o_tocador(marca)
             endpoint = self._endpoints.pop(marca, None)
@@ -1906,8 +1924,14 @@ class AltoFalanteSubsystem:
             uniq = de_pe_agora[marca]
             atual = self._endpoints.get(marca)
             if atual is not None:
-                propria = ancora_propria(uniq, nativo=nativo)
+                interface, espera = a_ancora_ou_a_espera(
+                    uniq, agora=self._relogio(), partida=self._partida
+                )
+                propria, espera = escolher_a_ancora(uniq, interface, espera, nativo=nativo)
                 sem_porta_atual = e_sem_porta(atual.ancora)
+                if propria is None and espera and not sem_porta_atual:
+                    logger.debug("haptica_endpoint_espera_o_gadget_voltar", controle=marca)
+                    continue
                 mesma = (
                     propria is None and not nativo
                     if sem_porta_atual
@@ -1920,9 +1944,12 @@ class AltoFalanteSubsystem:
                     continue
                 lido = {self._endpoint_da_ponte.get(u) for u in self._pontes}
                 if not sem_porta_atual and (
-                    atual.nome in lido or sink_esta_tocando(atual.nome, na_duvida=True)
+                    atual.nome in lido
+                    or sink_esta_tocando(atual.nome, na_duvida=True)
+                    or sink_esta_tocando(nome_do_sink(uniq), na_duvida=True)
                 ):
                     continue
+                self._rotulo_velho_desde.pop(marca, None)
                 self._o_cabo().soltar(marca)
                 self._parar_o_tocador(marca)
                 self._endpoints.pop(marca, None)
@@ -2616,6 +2643,8 @@ class AltoFalanteSubsystem:
         recuos = list(getattr(self, "_ouvido_sem_fonte", {}).values())
         prazos += [q + RECUO_DO_OUVIDO_SEM_FONTE_S for _u, q in recuos]
         prazos += [t + TETO_DO_RUMBLE_FIXADO_S for t in list(self._teste_da_haptica.values())]
+        assentando = list(getattr(self, "_rotulo_velho_desde", {}).values())
+        prazos += [t + ASSENTO_ASSENTA_S for t in assentando]
         if self._a_confirmar:
             prazos.append(self._fim_da_volta + CONFIRMA_A_SAIDA_S)
         olhado = self._olhado_em
@@ -2891,6 +2920,8 @@ class AltoFalanteSubsystem:
 
 
 VIGIA_DO_GRAFO_S = 10.0
+
+ASSENTO_ASSENTA_S = 3.0
 
 PRAZO_DA_TROCA_PELA_TELA_S = 10.0
 """O intervalo do vigia, fora do tique e da volta: lê quando o retrato mudou, há sobra, ou a cada
