@@ -260,6 +260,14 @@ def _com_ouvinte(ouvintes_por_uniq: dict[str, Any] | None) -> list[str]:
 
 
 def _fontes_para(uniqs: list[str], mesa: list[str]) -> dict[str, str]:
+    return _fontes(uniqs, mesa, crua=False)
+
+
+def _fontes_cruas_para(uniqs: list[str], mesa: list[str]) -> dict[str, str]:
+    return _fontes(uniqs, mesa, crua=True)
+
+
+def _fontes(uniqs: list[str], mesa: list[str], *, crua: bool) -> dict[str, str]:
     if not uniqs:
         return {}
     try:
@@ -267,10 +275,14 @@ def _fontes_para(uniqs: list[str], mesa: list[str]) -> dict[str, str]:
             casamento_usb_agora,
             fontes_de_captura_agora,
         )
-        from hefesto_dualsense4unix.integrations.fontes_de_captura import escolher_fonte
+        from hefesto_dualsense4unix.integrations.fontes_de_captura import (
+            escolher_fonte,
+            escolher_fonte_crua,
+        )
     except Exception as exc:  # pragma: no cover
         logger.warning("luz_do_mic_sem_reguas_de_fonte", err=str(exc))
         return {}
+    escolher = escolher_fonte_crua if crua else escolher_fonte
     try:
         fontes = fontes_de_captura_agora()
         if not fontes:
@@ -278,7 +290,7 @@ def _fontes_para(uniqs: list[str], mesa: list[str]) -> dict[str, str]:
         usb = casamento_usb_agora(mesa)
         achadas: dict[str, str] = {}
         for uniq in uniqs:
-            fonte = escolher_fonte(fontes, uniq, mesa, usb)
+            fonte = escolher(fontes, uniq, mesa, usb)
             if fonte:
                 achadas[uniq] = fonte
         return achadas
@@ -495,7 +507,7 @@ async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
     medidor: Any = None
     medidor_avisa = False
     picos_pedidos: bool | None = None
-    seguidos: list[str] | None = None
+    seguidos: tuple[list[str], bool] | None = None
     o_jogo_ouve: dict[str, bool | None] = {}
     jogo_lido_em = float("-inf")
     volta_em = float("-inf")
@@ -601,8 +613,8 @@ async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
             assinado = tem_assinante(bus, EventTopic.MICROFONE_NIVEL)
             a_medir = _a_medir(
                 mesa, ouvintes_por_uniq, _transportes(backend), mudos, assinado)
-            if a_medir != seguidos:
-                seguidos = a_medir
+            if (a_medir, assinado) != seguidos:
+                seguidos = (a_medir, assinado)
                 if a_medir and medidor is None:
                     medidor = _medidor(cache_das_pecas)
                     desfazeres["medidor"] = _ouvir(medidor, "ao_mudar", _tocar)
@@ -610,12 +622,14 @@ async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
                 if medidor is not None:
                     _seguir(
                         medidor,
-                        await _fora_do_laco(daemon, _fontes_para, a_medir, mesa),
+                        await _fora_do_laco(
+                            daemon, _fontes_para if assinado else _fontes_cruas_para,
+                            a_medir, mesa),
                     )
             if medidor_avisa and picos_pedidos is not assinado:
                 picos_pedidos = assinado
                 _pedir_os_picos(medidor, RITMO_DO_NIVEL_S if assinado else None)
-            ritmo = medidor is not None and not medidor_avisa and bool(seguidos or assinado)
+            ritmo = medidor is not None and not medidor_avisa and bool(a_medir or assinado)
             captando_por_uniq = _captando(medidor)
             baterias = _baterias(backend)
             if assinado:

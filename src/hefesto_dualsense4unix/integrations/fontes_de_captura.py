@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 MARCADORES_DUALSENSE: tuple[str, ...] = (
@@ -85,9 +86,28 @@ def escolher_fonte(
     uniqs_com_audio: list[str],
     usb: CasamentoUSB | None = None,
 ) -> str | None:
+    return _escolher(fontes, uniq, uniqs_com_audio, usb, _A_VOZ_ANTES)
+
+
+def escolher_fonte_crua(
+    fontes: list[str],
+    uniq: str,
+    uniqs_com_audio: list[str],
+    usb: CasamentoUSB | None = None,
+) -> str | None:
+    return _escolher(fontes, uniq, uniqs_com_audio, usb, _O_CRU_ANTES)
+
+
+def _escolher(
+    fontes: list[str],
+    uniq: str,
+    uniqs_com_audio: list[str],
+    usb: CasamentoUSB | None,
+    ordem: tuple[Callable[[str], str], ...],
+) -> str | None:
     alvo = so_hex(uniq)
     if alvo:
-        for sufixo in (sufixo_da_voz_filtrada, sufixo_do_canal_do_mic):
+        for sufixo in ordem:
             for fonte in fontes:
                 if identidade_e_do_controle(sufixo(fonte), uniq, forma_velha=False):
                     return fonte
@@ -170,6 +190,11 @@ def sufixo_da_voz_filtrada(fonte: str) -> str:
     return identidade_depois_do_prefixo(fonte, PREFIXO_SOURCE_VOZ_FILTRADA)
 
 
+_A_VOZ_ANTES: tuple[Callable[[str], str], ...] = (sufixo_da_voz_filtrada, sufixo_do_canal_do_mic)
+
+_O_CRU_ANTES: tuple[Callable[[str], str], ...] = (sufixo_do_canal_do_mic, sufixo_da_voz_filtrada)
+
+
 def fonte_crua_da_voz(fonte: str) -> str:
     marca = sufixo_da_voz_filtrada(fonte)
     return f"{PREFIXO_SOURCE_CANAL_DO_MIC}{marca}" if marca else fonte
@@ -237,6 +262,7 @@ __all__ = [
     "CasamentoUSB",
     "e_de_outro_controle",
     "escolher_fonte",
+    "escolher_fonte_crua",
     "escolher_sink",
     "fonte_crua_da_voz",
     "fontes_dualsense",

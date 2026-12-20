@@ -6065,6 +6065,72 @@ class TestAVozFiltradaEAFonteDoControle:
         assert a02_controles.no_do_nivel(entrada) == _cru(MESA[2])
         assert fontes_de_captura.fonte_crua_da_voz("alsa_input.x") == "alsa_input.x"
 
+    @pytest.mark.parametrize("quem", range(4))
+    def test_quem_mede_o_nivel_pede_o_cru_e_quem_pergunta_pelo_jogo_segue_a_voz(
+        self, quem: int
+    ) -> None:
+        fontes = [n for u in MESA for n in (_voz(u), _cru(u))]
+        uniq = MESA[quem]
+        assert fontes_de_captura.escolher_fonte_crua(fontes, uniq, list(MESA)) == _cru(uniq)
+        assert fontes_de_captura.escolher_fonte_crua(fontes[::-1], uniq, list(MESA)) == _cru(uniq)
+        assert fontes_de_captura.escolher_fonte(fontes, uniq, list(MESA)) == _voz(uniq)
+        assert fontes_de_captura.escolher_fonte_crua([_voz(uniq)], uniq, list(MESA)) == _voz(uniq)
+        assert fontes_de_captura.escolher_fonte_crua([_cru(MESA[quem - 1])], uniq, list(MESA)) is None
+
+
+class _ControleDaMesaMisturada(_Controle):
+    def describe_controllers(self) -> list[dict[str, object]]:
+        itens = super().describe_controllers()
+        for item in itens[2:]:
+            item["transport"] = "bt"
+        return itens
+
+
+def test_a_luz_do_mic_mede_o_cru_sem_a_barra_e_a_voz_com_a_barra_de_p1_a_p4(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fontes = [n for u in MESA for n in (_voz(u), _cru(u))]
+    monkeypatch.setattr(eleicao_de_microfone, "fontes_de_captura_agora", lambda: list(fontes))
+    monkeypatch.setattr(eleicao_de_microfone, "casamento_usb_agora", lambda _mesa: None)
+    perguntas_do_jogo: list[dict[str, str]] = []
+    medidor = _MedidorFalso(lambda seguidos: dict.fromkeys(seguidos, False))
+    peca_a = types.ModuleType(luz.MODULO_DE_QUEM_OUVE)
+    peca_a.quem_ouve_agora = lambda uniqs: {u: (["jogo"] if u in MESA[2:] else []) for u in uniqs}  # type: ignore[attr-defined]
+    peca_b = types.ModuleType(luz.MODULO_DO_NIVEL)
+    peca_b.NivelDoMicrofone = lambda: medidor  # type: ignore[attr-defined]
+    peca_b.o_jogo_le = (  # type: ignore[attr-defined]
+        lambda alvos: perguntas_do_jogo.append(dict(alvos)) or dict.fromkeys(alvos, False))
+    monkeypatch.setitem(sys.modules, luz.MODULO_DE_QUEM_OUVE, peca_a)
+    monkeypatch.setitem(sys.modules, luz.MODULO_DO_NIVEL, peca_b)
+    for nome, valor in (("REDE_S", 0.001), ("SEM_RETRATO_S", 60.0), ("SEM_RESPOSTA_ATE_SOLTAR_S", 0.05)):
+        monkeypatch.setattr(luz, nome, valor)
+    controle = _ControleDaMesaMisturada(uniqs=list(MESA), mudo=dict.fromkeys(MESA, False))
+    daemon = _Daemon(controle)
+
+    async def correr() -> None:
+        tarefa = asyncio.create_task(luz.luz_do_mic_loop(daemon))  # type: ignore[arg-type]
+        try:
+            while controle.voltas < 8 and not tarefa.done():
+                await asyncio.sleep(0.002)
+            daemon.bus.subscribe(EventTopic.MICROFONE_NIVEL)
+            while controle.voltas < 16 and not tarefa.done():
+                await asyncio.sleep(0.002)
+            if tarefa.done():
+                tarefa.result()
+        finally:
+            tarefa.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await tarefa
+
+    asyncio.run(correr())
+
+    sem_a_barra = {u: _cru(u) for u in MESA}
+    com_a_barra = {u: _voz(u) for u in MESA}
+    assert medidor.seguidos[0] == sem_a_barra, "a luz acorda o filtro de voz para saber se há voz"
+    assert medidor.seguidos[-1] == com_a_barra, "com a barra aberta, o nível mudou de nó"
+    assert perguntas_do_jogo and all(p == com_a_barra for p in perguntas_do_jogo), (
+        "«o jogo lê?» pergunta pela voz, que é o que o jogo lê")
+
 
 class TestOFiltroDoPipeWire:
     def test_o_conf_e_o_echo_cancel_com_supressao_de_ruido(self) -> None:
@@ -7522,6 +7588,7 @@ def _o_ensaio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
     monkeypatch.setattr(luz, "SEM_RETRATO_S", 0.001)
     monkeypatch.setattr(luz, "SEGURA_A_BORDA_S", 0.2)
     monkeypatch.setattr(luz, "_fontes_para", lambda _uniqs, _mesa: {})
+    monkeypatch.setattr(luz, "_fontes_cruas_para", lambda _uniqs, _mesa: {})
     peca_a = types.ModuleType(luz.MODULO_DE_QUEM_OUVE)
     peca_a.quem_ouve_agora = lambda uniqs: {u: [] for u in uniqs}  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, luz.MODULO_DE_QUEM_OUVE, peca_a)
