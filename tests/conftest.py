@@ -2661,6 +2661,31 @@ def _nenhum_pad_em_usb_na_suite(
             setattr(hidraw_broker, nome, valor)
 
 
+CRIADORES_DE_NO_NA_VIGIA: tuple[str, ...] = ("uinput_gamepad", "uinput_mouse", "uhid_gamepad")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _os_criadores_de_no_respondem_a_vigia_da_suite() -> Iterator[None]:
+    import importlib
+
+    try:
+        modulos = [importlib.import_module(f"hefesto_dualsense4unix.integrations.{nome}")
+                   for nome in CRIADORES_DE_NO_NA_VIGIA]
+    except ModuleNotFoundError as erro:  # pragma: no cover
+        if not _o_produto_nao_roda_neste_ambiente(erro):
+            raise
+        yield
+        return
+    antes = [modulo.fake_mode_enabled for modulo in modulos]
+    for modulo in modulos:
+        modulo.fake_mode_enabled = lambda: False
+    try:
+        yield
+    finally:
+        for modulo, guarda in zip(modulos, antes, strict=True):
+            modulo.fake_mode_enabled = guarda
+
+
 @pytest.fixture(autouse=True, scope="session")
 def _nenhum_cabo_em_espera_vivo_na_suite(
     tmp_path_factory: pytest.TempPathFactory,

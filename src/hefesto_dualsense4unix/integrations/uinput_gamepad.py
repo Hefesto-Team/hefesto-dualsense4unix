@@ -27,6 +27,7 @@ from hefesto_dualsense4unix.integrations import classe_do_rumble
 from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 logger = get_logger(__name__)
 
@@ -57,6 +58,17 @@ MAX_FF_EFFECTS = 16
 _FF_MAX_EVENTS_PER_PUMP = 64
 
 _FF_FIO_ACORDA_S = 0.25
+
+
+class NoDePapel:
+    fd = -1
+    device = None
+
+    def __init__(self, nome: str) -> None:
+        logger.info("no_de_papel_no_modo_simulado", name=nome)
+
+    def __getattr__(self, _nome: str) -> Callable[..., None]:
+        return lambda *_a, **_k: None
 
 
 @functools.cache
@@ -568,6 +580,8 @@ class UinputGamepad:
                         logger.warning("vpad_ff_event_failed", err=str(exc))
 
     def _create_device(self, *, with_ff: bool) -> Any | None:
+        if fake_mode_enabled():
+            return NoDePapel(self.name)
         from evdev import UInput
 
         fabrica = _uinput_sem_no_proprio(UInput) if isinstance(UInput, type) else UInput

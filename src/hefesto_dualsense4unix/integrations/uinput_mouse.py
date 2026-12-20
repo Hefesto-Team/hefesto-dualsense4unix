@@ -18,6 +18,7 @@ from hefesto_dualsense4unix.core.limites_do_mouse import (
 )
 from hefesto_dualsense4unix.core.taxa_do_laco import DEFAULT_POLL_HZ
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 logger = get_logger(__name__)
 
@@ -141,6 +142,14 @@ def botoes_do_cursor(dono: Any) -> frozenset[str]:
     return frozenset(b for b in (ajuste.precisao_botao, ajuste.clique_travado) if b)
 
 
+def _o_no(uinput: Any, capacidades: Any, nome: str) -> Any:
+    if fake_mode_enabled():
+        from hefesto_dualsense4unix.integrations.uinput_gamepad import NoDePapel
+
+        return NoDePapel(nome)
+    return uinput.Device(capacidades, name=nome)
+
+
 def _build_capabilities() -> list[tuple[Any, ...]]:
     import uinput
 
@@ -253,7 +262,7 @@ class UinputMouseDevice:
             return False
         try:
             caps = _build_capabilities()
-            self._device = uinput.Device(caps, name=self.name)
+            self._device = _o_no(uinput, caps, self.name)
             self._uinput_mod = uinput
             self._stick_carry_x = 0.0
             self._stick_carry_y = 0.0
@@ -706,9 +715,7 @@ class CursorDoToque:
             logger.warning("python-uinput não instalado — cursor do toque indisponível")
             return False
         try:
-            self._device = uinput.Device(
-                [uinput.REL_X, uinput.REL_Y, uinput.BTN_LEFT], name=self.name
-            )
+            self._device = _o_no(uinput, [uinput.REL_X, uinput.REL_Y, uinput.BTN_LEFT], self.name)
             self._uinput_mod = uinput
         except Exception as exc:
             logger.warning("cursor_do_toque_create_failed", err=str(exc))

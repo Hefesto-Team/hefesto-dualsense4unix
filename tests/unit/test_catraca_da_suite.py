@@ -944,6 +944,65 @@ def test_o_bluez_de_verdade_so_recebe_escrita_fora_do_modo_simulado(
     assert all(e.nem_tentou for e in escritas) is not escreve
 
 
+PAD_DE_PAPEL = "D-1912-O-SERVICO-SIMULADO-EMULA-COM-PAD-DE-PAPEL"
+NASCEDOUROS_DE_HOJE = {
+    "integrations/uhid_gamepad.py:_criar_o_device", "integrations/uhid_gamepad.py:_pedir_ao_broker",
+    "integrations/uinput_gamepad.py:_create_device", "integrations/uinput_keyboard.py:start",
+    "integrations/uinput_mouse.py:_o_no",
+}
+
+
+def _nasce_no(chamada: Any, fabricas: set[str]) -> bool:
+    import ast
+
+    funcao = chamada.func
+    if isinstance(funcao, ast.Name):
+        return funcao.id in fabricas
+    if not isinstance(funcao, ast.Attribute):
+        return False
+    if funcao.attr == "montar_pad_usb":
+        return True
+    dono = funcao.value.id if isinstance(funcao.value, ast.Name) else ""
+    if (dono, funcao.attr) == ("uinput", "Device"):
+        return True
+    if (dono, funcao.attr) != ("os", "open") or not chamada.args:
+        return False
+    alvo = chamada.args[0]
+    if isinstance(alvo, ast.Name):
+        return "UHID" in alvo.id or "UINPUT" in alvo.id
+    return isinstance(alvo, ast.Constant) and str(alvo.value).startswith(("/dev/uinput", "/dev/uhid"))
+
+
+def _nascedouros() -> dict[str, bool]:
+    import ast
+
+    achados: dict[str, bool] = {}
+    pacote = RAIZ / "src" / "hefesto_dualsense4unix"
+    for arquivo in sorted(pacote.rglob("*.py")):
+        for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8"))):
+            if not isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            fabricas = {"UInput"} | {
+                alvo.id for atrib in ast.walk(no) if isinstance(atrib, ast.Assign)
+                if any(isinstance(n, ast.Name) and n.id == "UInput" for n in ast.walk(atrib.value))
+                for alvo in atrib.targets if isinstance(alvo, ast.Name)}
+            chamadas = [c for c in ast.walk(no) if isinstance(c, ast.Call)]
+            if not any(_nasce_no(c, fabricas) for c in chamadas):
+                continue
+            guarda = any(
+                (c.func.id if isinstance(c.func, ast.Name) else getattr(c.func, "attr", ""))
+                == "fake_mode_enabled" for c in chamadas)
+            achados[f"{arquivo.relative_to(pacote).as_posix()}:{no.name}"] = guarda
+    return achados
+
+
+def test_todo_criador_de_no_de_aparelho_passa_pela_guarda_do_modo_simulado() -> None:
+    achados = _nascedouros()
+    assert set(achados) >= NASCEDOUROS_DE_HOJE, f"a régua deixou de ver: {NASCEDOUROS_DE_HOJE - set(achados)}"
+    sem_guarda = sorted(nome for nome, guarda in achados.items() if not guarda)
+    assert sem_guarda == [], f"{PAD_DE_PAPEL}: nasce nó sem consultar o modo simulado em {sem_guarda}"
+
+
 @pytest.mark.parametrize("valor,e_fake", [("0", False), ("1", True)])
 def test_o_controle_e_o_fake_so_com_a_chave_em_um(
     valor: str, e_fake: bool, monkeypatch: pytest.MonkeyPatch,

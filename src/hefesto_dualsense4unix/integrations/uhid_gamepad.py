@@ -46,6 +46,7 @@ from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.repo_files import como_atualizar_esta_instalacao
+from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 logger = get_logger(__name__)
 
@@ -393,7 +394,7 @@ def capture_dualsense_blueprint(hidraw_path: str) -> dict[str, Any] | None:
 
 
 def uhid_available() -> bool:
-    return os.access(UHID_NODE, os.R_OK | os.W_OK)
+    return not fake_mode_enabled() and os.access(UHID_NODE, os.R_OK | os.W_OK)
 
 def _e_a_parada_do_sdl(body: bytes) -> bool:
     if len(body) <= _RUMBLE_STRONG_OFFSET:
@@ -699,6 +700,9 @@ class UhidDualSense:
     def _criar_o_device(self, esperar_o_kernel_s: float = 0.0) -> bool:
         if self._fd is not None:
             return True
+        if fake_mode_enabled():
+            logger.info("uhid_simulado_nao_abre", name=self.name, player=self.player)
+            return False
         if self.blueprint is None:
             logger.warning("uhid_sem_blueprint", player=self.player)
             return False
@@ -2194,6 +2198,9 @@ def _pedir_ao_broker(
 ) -> _GadgetDoPad | None:
     from hefesto_dualsense4unix.integrations.hidraw_broker_client import HidrawBrokerClient
 
+    if fake_mode_enabled():
+        logger.info("pad_usb_simulado_nao_pede", serial=serial)
+        return None
     with _TRAVA_DAS_RECUSAS:
         cliente = _CLIENTES_RECUSADOS.pop(serial, None)
     if cliente is None:

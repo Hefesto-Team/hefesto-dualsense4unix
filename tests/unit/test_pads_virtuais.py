@@ -18394,3 +18394,100 @@ class TestStartFalhoRematerializaLaunchEnv:
         texto = (tmp_path / "default.env").read_text(encoding="utf-8")
         assert "SDL_GAMECONTROLLER_IGNORE_DEVICES" not in texto
         assert "__GL_SHADER_DISK_CACHE=1" in texto
+
+
+PAD_DE_PAPEL = "D-1912-O-SERVICO-SIMULADO-EMULA-COM-PAD-DE-PAPEL"
+
+
+def _o_pad_pedido(modo: str) -> Any:
+    pad = make_virtual_pad(modo, player=1)
+    assert pad is not None
+    no = pad._device
+    pad.forward_buttons(frozenset({"cross"}))
+    pad.stop()
+    return no
+
+
+def _o_mouse(classe: str) -> Any:
+    from hefesto_dualsense4unix.integrations import uinput_mouse
+
+    return getattr(uinput_mouse, classe)().start()
+
+
+def _o_uhid() -> Any:
+    from hefesto_dualsense4unix.integrations.uhid_blueprint import canonical_blueprint
+
+    pad = uhid_gamepad.UhidDualSense.for_flavor("dualsense", player=1, blueprint=canonical_blueprint())
+    return pad._criar_o_device(0.0)
+
+
+_CRIADORES_DE_NO: dict[str, Callable[[], Any]] = {
+    "pad uinput": lambda: UinputGamepad.for_flavor("xbox").start(),
+    "mouse": lambda: _o_mouse("UinputMouseDevice"),
+    "cursor do toque": lambda: _o_mouse("CursorDoToque"),
+    "pad uhid": _o_uhid,
+    "pad usb": lambda: uhid_gamepad._pedir_ao_broker("serial", b"", "aabbcc000001", (1, 2)),
+    "o pad xbox que o jogo liga": lambda: _o_pad_pedido("xbox"),
+    "o pad dualsense que o jogo liga": lambda: _o_pad_pedido("dualsense"),
+}
+
+
+@pytest.mark.parametrize("simulado", ["1", "0"])
+@pytest.mark.parametrize("criador", sorted(_CRIADORES_DE_NO))
+def test_no_modo_simulado_nenhum_criador_abre_no_de_verdade(
+    criador: str, simulado: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    import evdev
+    import uinput as python_uinput
+
+    from hefesto_dualsense4unix.integrations import hidraw_broker_client, uinput_mouse
+    from hefesto_dualsense4unix.integrations import uinput_gamepad as ug
+    from hefesto_dualsense4unix.utils import xdg_paths
+
+    abertos: list[str] = []
+
+    class _No:
+        fd = -1
+        device = None
+
+        def __init__(self, *_a: Any, **kw: Any) -> None:
+            abertos.append(f"uinput {kw.get('name')}")
+
+        def __getattr__(self, _nome: str) -> Callable[..., None]:
+            return lambda *_a, **_k: None
+
+    abrir = os.open
+
+    def _abrir(caminho: Any, *a: Any, **kw: Any) -> int:
+        if str(caminho) in (uhid_gamepad.UHID_NODE, "/dev/uinput"):
+            abertos.append("uhid")
+            raise PermissionError(caminho)
+        return abrir(caminho, *a, **kw)
+
+    def _montar(_cliente: Any, serial: str, *_a: Any) -> tuple[None, dict[str, str]]:
+        abertos.append(f"gadget {serial}")
+        return None, {"error": "de mentira"}
+
+    no_do_uhid = tmp_path / "uhid"
+    no_do_uhid.write_bytes(b"")
+    for modulo in (ug, uinput_mouse, uhid_gamepad):
+        monkeypatch.setattr(modulo, "fake_mode_enabled", xdg_paths.fake_mode_enabled)
+    monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_FAKE", simulado)
+    monkeypatch.setattr(uhid_gamepad, "UHID_NODE", str(no_do_uhid))
+    monkeypatch.setattr(uhid_gamepad, "_O_KERNEL_ESPERA_S", 0.0)
+    monkeypatch.setattr(evdev, "UInput", _No)
+    monkeypatch.setattr(python_uinput, "Device", _No)
+    monkeypatch.setattr(os, "open", _abrir)
+    monkeypatch.setattr(hidraw_broker_client.HidrawBrokerClient, "montar_pad_usb", _montar)
+
+    volta = _CRIADORES_DE_NO[criador]()
+
+    if simulado == "1":
+        assert abertos == [], f"{PAD_DE_PAPEL}: {criador} abriu {abertos}"
+        assert uhid_gamepad.uhid_available() is False, PAD_DE_PAPEL
+        if criador.startswith("o pad"):
+            assert isinstance(volta, ug.NoDePapel), f"{PAD_DE_PAPEL}: o simulado segue emulando"
+        elif criador in ("pad uinput", "mouse", "cursor do toque"):
+            assert volta is True, f"{PAD_DE_PAPEL}: o simulado segue emulando no papel"
+    else:
+        assert abertos, f"fora do modo simulado o {criador} nasce de verdade"
