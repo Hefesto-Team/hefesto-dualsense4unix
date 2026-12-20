@@ -4,6 +4,7 @@ import functools
 import re
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 CARACTERES_PUBLICOS_DO_SERIAL = 6
 
@@ -268,10 +269,16 @@ def mascarar_endereco(valor: str | None) -> str | None:
     return ":".join(_mascarado(octetos))
 
 
+def identidade_sem_endereco(controle: Any, chave: str | None = None) -> str | None:
+    chave = chave or controle._primary_key or controle._posto_vago_de
+    return chave if chave and controle._key_to_uniq(chave) is None else None
+
+
 __all__ = [
     "CARACTERES_PUBLICOS_DO_SERIAL",
     "PADRAO_DE_SERIAL",
     "formas_do_endereco",
+    "identidade_sem_endereco",
     "mascarar",
     "mascarar_endereco",
 ]

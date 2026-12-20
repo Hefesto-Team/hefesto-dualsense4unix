@@ -42,7 +42,7 @@ from hefesto_dualsense4unix.core.evdev_reader import (
     EvdevReader,
     ligar_ao_primario,
 )
-from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
+from hefesto_dualsense4unix.core.formas_do_endereco import identidade_sem_endereco, mascarar
 from hefesto_dualsense4unix.core.led_control import (
     DA_MAO,
     DA_PALETA,
@@ -1676,6 +1676,7 @@ class PyDualSenseController(IController):
     _brilho_do_perfil: float | None = None
     _cor_do_perfil: tuple[int, int, int] | None = None
     _evdev_por_ligar = False
+    identidade_sem_endereco = identidade_sem_endereco
 
     def __init__(self, evdev_reader: EvdevReader | None = None) -> None:
         self._handles: dict[str, pydualsense] = {}
@@ -2451,13 +2452,10 @@ class PyDualSenseController(IController):
                 continue
             if _is_virtual_hidraw(info.path):
                 continue
-            serial = info.serial_number
-            if not serial:
-                if _o_kernel_ainda_cria(info.path):
-                    continue
-                no = os.path.basename(os.fsdecode(info.path))
-                serial = _hidraw_uevent(no).get("HID_UNIQ", "")
-            key = serial if serial else info.path.decode("utf-8", "replace")
+            no = info.path.decode("utf-8", "replace")
+            if not info.serial_number and _o_kernel_ainda_cria(info.path):
+                continue
+            key = info.serial_number or _hidraw_uevent(os.path.basename(no)).get("HID_UNIQ") or no
             entrada = (key, info.path, info.product_id == DUALSENSE_EDGE_PID)
             if key in posicao:
                 if _o_cabo_vence(info.path, out[posicao[key]][1]):
@@ -5222,10 +5220,6 @@ class PyDualSenseController(IController):
         if normalized is None or len(normalized) != 12:
             return None
         return normalized
-
-    def identidade_sem_endereco(self, chave: str | None = None) -> str | None:
-        chave = chave or self._primary_key or self._posto_vago_de
-        return chave if chave and self._key_to_uniq(chave) is None else None
 
     def _carga(self, handle: pydualsense, connected: bool) -> dict[str, object]:
         if not connected:
