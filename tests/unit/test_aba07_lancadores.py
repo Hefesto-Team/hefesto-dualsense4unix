@@ -997,6 +997,30 @@ def test_o_menu_mais_alto_que_a_janela_cabe_nela_e_mostra_a_ultima_permissao(nav
     assert medida["livre"] and medida["dentro"] and ultima
 
 
+@pytest.mark.parametrize("quantas", [3, 26])
+def test_o_menu_da_janela_configurar_fica_ao_lado_do_mais_e_dentro_da_janela(
+        navegador, quantas) -> None:
+    assert O_MENU_NAO_COBRE_O_MAIS
+    conf = exp.Conf(chave="kyty", nome="Kyty", entrou="Como extensão", onde="", jogos="3 jogos",
+                    modificacao="kyty",
+                    menu=exp.menu_html("kyty", _PERMISSOES_LONGAS[:quantas], fecha=True))
+    pg = navegador.new_page(viewport={"width": 1212, "height": 740})
+    try:
+        pg.goto(f"{MOCKUP.as_uri()}#lanc-conf")
+        pg.evaluate("h => { document.getElementById('lanc-janela').innerHTML = h; }",
+                    exp.lanc_conf_miolo_html(conf))
+        pg.wait_for_timeout(50)
+        m = pg.evaluate("""() => { const j = document.getElementById('lanc-janela');
+          const r = j.querySelector('.ext-pop.aberto').getBoundingClientRect();
+          const b = j.querySelector('.ext-mais').getBoundingClientRect();
+          const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+          return {livre: !!e && e.classList.contains('ext-mais'), ao_lado: r.right <= b.left,
+                  dentro: r.top >= 0 && r.bottom <= innerHeight}; }""")
+    finally:
+        pg.close()
+    assert m == {"livre": True, "ao_lado": True, "dentro": True}
+
+
 def test_o_esc_com_o_menu_da_janela_aberto_fecha_so_o_menu(navegador) -> None:
     conf = exp.Conf(chave="kyty", nome="Kyty", entrou="Como extensão", onde="", jogos="3 jogos",
                     modificacao="kyty", menu=exp.menu_html("kyty", ["Acrescentar um lançador."],

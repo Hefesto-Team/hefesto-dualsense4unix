@@ -282,7 +282,7 @@
 .ext-lista .ext-faz { display:block }
 .ext-lista .ext-vazia { grid-column:1/-1 }
 .ext-instalar-pe { padding-top:6px;margin-top:6px }
-.ext-lista .ext-pop.aberto:has(.ext-perm) { position:fixed;right:auto;transform:none;overflow-y:auto;scrollbar-width:thin }
+.ext-lista .ext-pop.aberto:has(.ext-perm), #lanc-janela .tn-topo .ext-mais + .ext-pop.aberto:has(.ext-perm) { position:fixed;right:auto;transform:none;overflow-y:auto;scrollbar-width:thin }
 .nj-tog.pede { border-color:var(--yellow);background:rgba(241,250,140,.1);color:var(--yellow) }
 .nj-tog.pede .pino { background:var(--yellow) }
 .lanc-fila { overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border-forte) var(--app-bg) }
