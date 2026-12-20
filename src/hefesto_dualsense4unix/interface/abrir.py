@@ -19,6 +19,7 @@ from hefesto_dualsense4unix.utils.identidade import Identidade
 from hefesto_dualsense4unix.utils.marca_do_parar import marca_do_parar
 from hefesto_dualsense4unix.utils.repo_files import encontrar_arquivo_do_repo
 from hefesto_dualsense4unix.utils.tela_de_mentira import garantir_tela_de_mentira
+from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 if TYPE_CHECKING:
     from _typeshed import ReadableBuffer
@@ -345,7 +346,7 @@ def abrir(argv: list[str] | None = None, *, na_tela_por_padrao: bool = False) ->
     print()
     if vez:
         armar_a_volta_a_frente(vez)
-    if a_janela_vai_para_a_tela(args):
+    if a_janela_vai_para_a_tela(args) and not fake_mode_enabled():
         from hefesto_dualsense4unix.app.actions.atos_da_bandeja import garantir_a_bandeja
         from hefesto_dualsense4unix.app.actions.atualizador import conferir_ao_abrir
         from hefesto_dualsense4unix.app.actions.versao_ao_abrir import baixar_ao_abrir

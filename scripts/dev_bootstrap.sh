@@ -9,14 +9,49 @@ for arg in "$@"; do
     esac
 done
 
-echo "[1/4] instalando deps do sistema..."
-sudo apt-get update
-sudo apt-get install -y libhidapi-dev libhidapi-hidraw0 libudev-dev libxi-dev
+GERENTE="apt"
+if [[ -r /etc/os-release ]]; then
+    DISTRO="$(. /etc/os-release && echo " ${ID:-} ${ID_LIKE:-} ")"
+    case "$DISTRO" in
+        *" arch "*) GERENTE="pacman" ;;
+        *" fedora "* | *" rhel "*) GERENTE="dnf" ;;
+    esac
+fi
 
+FALTAM=()
+faltando() {
+    local presente="$1" apt="$2" dnf="$3" pacman="$4"
+    if eval "$presente" >/dev/null 2>&1; then
+        return
+    fi
+    case "$GERENTE" in
+        pacman) FALTAM+=("$pacman") ;;
+        dnf) FALTAM+=("$dnf") ;;
+        *) FALTAM+=("$apt") ;;
+    esac
+}
+
+echo "[1/4] conferindo as bibliotecas do sistema..."
+faltando "pkg-config --exists hidapi-hidraw" "libhidapi-dev libhidapi-hidraw0" hidapi-devel hidapi
+faltando "pkg-config --exists libudev" libudev-dev systemd-devel systemd-libs
+faltando "pkg-config --exists xi" libxi-dev libXi-devel libxi
 if [[ "$WITH_TRAY" == "1" ]]; then
-    echo "[1.5/4] instalando deps opcionais de tray..."
-    sudo apt-get install -y libgirepository1.0-dev libcairo2-dev pkg-config python3-dev
-    sudo apt-get install -y xvfb xdotool imagemagick || true
+    faltando "command -v pkg-config" pkg-config pkgconf-pkg-config pkgconf
+    faltando "pkg-config --exists gobject-introspection-1.0" libgirepository1.0-dev gobject-introspection-devel gobject-introspection
+    faltando "pkg-config --exists cairo" libcairo2-dev cairo-devel cairo
+    faltando "pkg-config --exists python3" python3-dev python3-devel python
+    faltando "python3 -c 'import gi'" python3-gi python3-gobject python-gobject
+    faltando "command -v Xvfb" xvfb xorg-x11-server-Xvfb xorg-server-xvfb
+    faltando "command -v xdotool" xdotool xdotool xdotool
+    faltando "command -v convert" imagemagick ImageMagick imagemagick
+fi
+if (( ${#FALTAM[@]} )); then
+    case "$GERENTE" in
+        pacman) COMANDO="sudo pacman -S --needed" ;;
+        dnf) COMANDO="sudo dnf install" ;;
+        *) COMANDO="sudo apt install" ;;
+    esac
+    echo "      faltam bibliotecas; para instalá-las, se quiser: $COMANDO ${FALTAM[*]}"
 fi
 
 echo "[2/4] criando virtualenv..."
@@ -30,5 +65,6 @@ EXTRAS="dev,emulation"
 pip install --upgrade pip
 pip install -e ".[$EXTRAS]"
 
-echo "[4/4] próximo passo: rodar ./scripts/install_udev.sh para configurar udev rules."
+echo "[4/4] próximo passo: ./run.sh --dev sobe o serviço e a janela com um controle simulado;"
+echo "      o ./scripts/install_udev.sh só é preciso para usar um controle de verdade."
 echo "Bootstrap concluído."

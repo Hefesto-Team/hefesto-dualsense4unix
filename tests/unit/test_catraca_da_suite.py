@@ -1116,3 +1116,139 @@ def test_o_smoke_roda_num_lar_proprio(tmp_path: Path) -> None:
     assert saida.returncode == 0
     assert re.search(r"poll\.tick = [1-9]", saida.stdout), "o ensaio terminou sem um tique: não provou nada"
     assert list(casa.iterdir()) == []
+
+
+def _ambiente_de_casa_nova(casa: Path, **extra: str) -> dict[str, str]:
+    ambiente = {k: v for k, v in os.environ.items()
+                if not k.startswith("XDG_") and k not in ("HEFESTO_DUALSENSE4UNIX_SKIP_PRESET_SEED",
+                                                          "HEFESTO_NA_TELA", CHAVE,
+                                                          "HEFESTO_DUALSENSE4UNIX_IPC_SOCKET_NAME")}
+    ambiente.update(HOME=str(casa), XDG_CONFIG_HOME=str(casa / "config"),
+                    XDG_STATE_HOME=str(casa / "state"), XDG_DATA_HOME=str(casa / "data"), **extra)
+    return ambiente
+
+
+def _conferir_o_fim_do_dev(saida: subprocess.CompletedProcess[str], casa: Path) -> None:
+    assert saida.returncode == 0, saida.stdout + saida.stderr
+    servico = re.search(r"\[dev\] serviço simulado: PID (\d+), lar (\S+)", saida.stdout)
+    janela = re.search(r"\[dev\] janela: PID (\d+)", saida.stdout)
+    assert servico and janela, saida.stdout
+    assert not Path(f"/proc/{servico.group(1)}").exists(), "o serviço simulado sobreviveu ao fim"
+    assert not Path(f"/proc/{janela.group(1)}").exists(), "a janela sobreviveu ao fim"
+    assert not Path(servico.group(2)).exists(), "o lar provisório ficou"
+    assert list(casa.iterdir()) == []
+
+
+@pytest.mark.skipif(not (RAIZ / ".venv").is_dir(), reason="o run.sh pede a .venv do instalador")
+def test_o_modo_de_desenvolvimento_sobe_e_limpa_sem_tocar_a_casa(tmp_path: Path) -> None:
+    casa = tmp_path / "casa"
+    casa.mkdir()
+    foto = tmp_path / "janela.png"
+    saida = subprocess.run(
+        ["bash", "run.sh", "--dev", "--oculta", "--segundos", "4", "--foto", str(foto)],
+        cwd=RAIZ, env=_ambiente_de_casa_nova(casa, HEFESTO_DUALSENSE4UNIX_DEV_DURATION="20"),
+        capture_output=True, text=True, timeout=180)
+    _conferir_o_fim_do_dev(saida, casa)
+    assert foto.stat().st_size > 0
+
+
+_SERVICO_DE_MENTIRA = """#!{python}
+import os, socket, time
+pasta = os.path.join(os.environ["XDG_RUNTIME_DIR"], "produto")
+os.makedirs(pasta)
+soquete = socket.socket(socket.AF_UNIX)
+soquete.bind(os.path.join(pasta, os.environ["HEFESTO_DUALSENSE4UNIX_IPC_SOCKET_NAME"]))
+time.sleep(600)
+"""
+
+_JANELA_DE_MENTIRA = """import json, os, sys, time
+soquete = os.path.join(os.environ["XDG_RUNTIME_DIR"], "produto",
+                       os.environ["HEFESTO_DUALSENSE4UNIX_IPC_SOCKET_NAME"])
+chaves = ("HOME", "HEFESTO_DUALSENSE4UNIX_FAKE", "HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT")
+with open(os.environ["RELATO_DA_JANELA"], "w") as relato:
+    json.dump({{"args": sys.argv[1:], "servico_de_pe": os.path.exists(soquete),
+               **{{c: os.environ.get(c) for c in chaves}}}}, relato)
+time.sleep(600)
+"""
+
+
+def _arvore_com_dubles(raiz: Path) -> None:
+    python = Path("/usr/bin/python3") if Path("/usr/bin/python3").exists() else Path(sys.executable)
+    versao = subprocess.run([str(python), "-c", "import sys;print('%d.%d.%d'%sys.version_info[:3])"],
+                            capture_output=True, text=True, check=True).stdout.strip()
+    (raiz / "scripts" / "lib").mkdir(parents=True)
+    for arquivo in ("run.sh", "scripts/lib/saude_da_venv.sh"):
+        (raiz / arquivo).write_text((RAIZ / arquivo).read_text(encoding="utf-8"), encoding="utf-8")
+    (raiz / "scripts" / "abrir_interface.py").write_text(_JANELA_DE_MENTIRA.format(), encoding="utf-8")
+    binarios = raiz / ".venv" / "bin"
+    binarios.mkdir(parents=True)
+    (raiz / ".venv" / "pyvenv.cfg").write_text(f"home = {python.parent}\nversion = {versao}\n",
+                                                encoding="utf-8")
+    (binarios / "python").symlink_to(python)
+    (binarios / "activate").write_text(f'export PATH="{binarios}:$PATH"\n', encoding="utf-8")
+    servico = binarios / "hefesto-dualsense4unix"
+    servico.write_text(_SERVICO_DE_MENTIRA.format(python=python), encoding="utf-8")
+    servico.chmod(0o755)
+
+
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+def test_o_modo_de_desenvolvimento_encerra_pelo_pid_o_que_subiu(tmp_path: Path, transporte: str) -> None:
+    raiz, casa, relato = tmp_path / "arvore", tmp_path / "casa", tmp_path / "relato.json"
+    raiz.mkdir()
+    casa.mkdir()
+    _arvore_com_dubles(raiz)
+    saida = subprocess.run(
+        ["bash", "run.sh", "--dev", f"--{transporte}", "--oculta", "--segundos", "4"], cwd=raiz,
+        env=_ambiente_de_casa_nova(casa, HEFESTO_DUALSENSE4UNIX_DEV_DURATION="2",
+                                   RELATO_DA_JANELA=str(relato)),
+        capture_output=True, text=True, timeout=60)
+    _conferir_o_fim_do_dev(saida, casa)
+    visto = json.loads(relato.read_text(encoding="utf-8"))
+    lar = re.search(r"lar (\S+)", saida.stdout)
+    assert lar and visto["HOME"] == lar.group(1)
+    assert visto == {"args": ["--oculta", "--segundos", "4"], "servico_de_pe": True,
+                     "HOME": lar.group(1), "HEFESTO_DUALSENSE4UNIX_FAKE": "1",
+                     "HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT": transporte}
+
+
+@pytest.mark.parametrize(("simulado", "esperado"), [
+    ("1", ["piloto"]),
+    ("", ["bandeja", "serviço", "baixar", "conferir", "piloto"]),
+])
+def test_a_janela_do_modo_simulado_nao_sobe_bandeja_servico_nem_atualizacao(
+        monkeypatch: pytest.MonkeyPatch, simulado: str, esperado: list[str]) -> None:
+    from hefesto_dualsense4unix.app import arranque
+    from hefesto_dualsense4unix.app.actions import atos_da_bandeja, atualizador, versao_ao_abrir
+    from hefesto_dualsense4unix.interface import abrir as ai
+
+    chamados: list[str] = []
+    monkeypatch.setenv("HEFESTO_NA_TELA", "1")
+    monkeypatch.setenv(CHAVE, simulado)
+    monkeypatch.setattr(sys, "argv", list(sys.argv))
+    monkeypatch.setattr(arranque, "sanear_loaders_do_gdk_pixbuf", lambda: False)
+    monkeypatch.setattr(ai, "diario_da_janela", lambda: None)
+    monkeypatch.setattr(ai, "achar_o_piloto", lambda: "piloto_de_mentira")
+    monkeypatch.setattr(ai, "tomar_a_vez", lambda _a: "")
+    monkeypatch.setattr(ai, "vestir_a_identidade", lambda _c: [])
+    monkeypatch.setattr(ai.runpy, "run_module", lambda *_a, **_k: chamados.append("piloto"))
+    monkeypatch.setattr(ai, "trazer_o_servico", lambda: chamados.append("serviço"))
+    monkeypatch.setattr(atos_da_bandeja, "garantir_a_bandeja", lambda *_a, **_k: chamados.append("bandeja"))
+    monkeypatch.setattr(atualizador, "conferir_ao_abrir", lambda *_a, **_k: chamados.append("conferir"))
+    monkeypatch.setattr(versao_ao_abrir, "baixar_ao_abrir", lambda *_a, **_k: chamados.append("baixar"))
+    assert ai.abrir([]) == 0
+    assert chamados == esperado
+
+
+def test_a_preparacao_do_ambiente_nao_pede_senha(tmp_path: Path) -> None:
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "dev_bootstrap.sh").write_text(
+        (RAIZ / "scripts" / "dev_bootstrap.sh").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / ".venv" / "bin").mkdir(parents=True)
+    (tmp_path / ".venv" / "bin" / "activate").write_text("", encoding="utf-8")
+    saida = subprocess.run(
+        ["bash", "-c", 'sudo() { echo CHAMOU-SUDO; }; python3() { :; }; pip() { :; }; '
+                       'export -f sudo python3 pip; . scripts/dev_bootstrap.sh --with-tray'],
+        cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    assert "CHAMOU-SUDO" not in saida.stdout + saida.stderr
+    assert "Bootstrap concluído." in saida.stdout, saida.stdout + saida.stderr
+    assert "./run.sh --dev" in saida.stdout
