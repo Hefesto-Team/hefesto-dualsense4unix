@@ -23,6 +23,7 @@ MODO_DUALSENSE = "dualsense"
 MODO_NATIVO = "nativo"
 MODO_STEAM_INPUT = "steam_input"
 MODOS_DA_ESCADA = frozenset({MODO_DUALSENSE, MODO_NATIVO, MODO_STEAM_INPUT})
+MODOS_QUE_SOBEM = frozenset({MODO_DUALSENSE})
 
 CABO = "usb"
 RADIO = "bt"
@@ -319,8 +320,8 @@ class EscadaDeRotas:
             abertura.acabou = True
             prova = PROVA_GATILHO if leitura.gatilho_aceso else PROVA_HAPTICA
             return self._confirmar(abertura, prova)
-        if (abertura.degrau.estado != SUBINDO or not abertura.viu_vibracao
-                or abertura.em_uso_s < USO_PARA_SUBIR_S):
+        if (abertura.degrau.estado != SUBINDO or not abertura.modos & MODOS_QUE_SOBEM
+                or not abertura.viu_vibracao or abertura.em_uso_s < USO_PARA_SUBIR_S):
             return None
         abertura.acabou = True
         return self._subir(abertura)
@@ -380,6 +381,7 @@ __all__ = [
     "JANELA_DO_USO_S",
     "MISTO",
     "MODOS_DA_ESCADA",
+    "MODOS_QUE_SOBEM",
     "MODO_DUALSENSE",
     "MODO_NATIVO",
     "MODO_STEAM_INPUT",

@@ -802,9 +802,9 @@ def _tabela(censo: Censo) -> str:
     largura = max((len(j.nome) for j in censo.jogos), default=4)
     largura = min(largura, 34)
     linhas = [
-        f"{'jogo':{largura}} | {'veredito':26} | {'api':18} | wrapper | "
+        f"{'jogo':{largura}} | {'veredito':26} | {'api':25} | wrapper | "
         f"{'ponte confirmada':20} | {'Steam Input':22} | {'declara':18} | roupa",
-        "-" * (largura + 146),
+        "-" * (largura + 153),
     ]
     for jogo in censo.jogos:
         si = jogo.steam_input_ligado
@@ -813,7 +813,7 @@ def _tabela(censo: Censo) -> str:
             texto_si += " (allowlist)"
         linhas.append(
             f"{jogo.nome[:largura]:{largura}} | {jogo.veredito:26} | "
-            f"{jogo.api.value:18} | {'sim' if jogo.tem_wrapper else 'NÃO':7} | "
+            f"{jogo.api.value:25} | {'sim' if jogo.tem_wrapper else 'NÃO':7} | "
             f"{_texto_da_ponte(jogo.ponte):20} | {texto_si:22} | "
             f"{jogo.declarado.veredito if jogo.declarado else '-':18} | "
             f"{jogo.roupa[0] if jogo.roupa else '-'}"

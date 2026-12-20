@@ -6568,6 +6568,7 @@ SOBE_SOZINHA = "D-2012-A-ROTA-DO-PROTON-SOBE-SOZINHA"
 NAO_TROCA_O_MODO = "D-2012-A-ESCADA-DE-ROTAS-NAO-TROCA-O-MODO"
 MESA_MISTA = "D-2012-A-MESA-MISTA-TEM-ROTA-PROPRIA"
 PELA_RECEITA = "D-2012-AS-VARIAVEIS-DA-ROTA-VAO-PELA-RECEITA"
+SO_SOBE_ONDE_VE = "D-2012-A-ESCADA-SO-SOBE-ONDE-O-HEFESTO-VE-O-JOGO"
 _LANCADOR_DA_ESCADA = Path(__file__).resolve().parents[2] / "assets" / "hefesto-launch.sh"
 _CABO_DUALSENSE = edr.Mesa(edr.CABO, frozenset({edr.MODO_DUALSENSE}))
 
@@ -6666,20 +6667,14 @@ def test_cabo_radio_e_mesa_mista_tem_degraus_separados(tmp_path: Path) -> None:
     assert _degrau(caminho, edr.RADIO).rota.nome == "R0"
 
 
-@pytest.mark.parametrize(("modo", "degraus"), [
-    (edr.MODO_DUALSENSE, ["R1", "R4"]),
-    (edr.MODO_NATIVO, ["R2"]),
-    (edr.MODO_STEAM_INPUT, []),
-])
-def test_a_escada_gasta_volta_ao_r0_com_sem_rota(
-        tmp_path: Path, modo: str, degraus: list[str]) -> None:
+def test_a_escada_gasta_volta_ao_r0_com_sem_rota(tmp_path: Path) -> None:
     caminho = tmp_path / "escada.json"
-    mesa = edr.Mesa(edr.CABO, frozenset({modo}))
+    mesa = _CABO_DUALSENSE
     vistos = []
-    for _ in range(len(degraus) + 1):
+    for _ in range(3):
         assert len(_abrir_o_jogo(caminho, mesa).jogar(edr.USO_PARA_SUBIR_S + 60)) == 1
         vistos.append(_degrau(caminho).rota.nome)
-    assert vistos == [*degraus, "R0"]
+    assert vistos == ["R1", "R4", "R0"]
     assert _degrau(caminho).estado == edr.SEM_ROTA
     assert edr.ambiente_da_rota(APPID_DA_ESCADA, mesa, edr.ler_a_escada(caminho)) == {}
     assert edr.campos_da_identidade(APPID_DA_ESCADA, edr.ler_a_escada(caminho))[
@@ -6699,6 +6694,19 @@ def test_a_escada_nao_troca_o_modo_e_no_xbox_fica_parada(tmp_path: Path) -> None
     nativo = edr.Mesa(edr.CABO, frozenset({edr.MODO_NATIVO}))
     assert edr.ambiente_da_rota(APPID_DA_ESCADA, nativo, escada) == {
         "PROTON_SONY_WINDOWS_DEVICE_NAMES": "1"}
+
+
+@pytest.mark.parametrize("modo", [edr.MODO_NATIVO, edr.MODO_STEAM_INPUT])
+def test_no_nativo_e_no_steam_input_a_escada_nao_sobe_e_a_haptica_ainda_confirma(
+        tmp_path: Path, modo: str) -> None:
+    caminho = tmp_path / "escada.json"
+    mesa = edr.Mesa(edr.CABO, frozenset({modo}))
+    assert _abrir_o_jogo(caminho, mesa).jogar(edr.USO_PARA_SUBIR_S * 3) == [], SO_SOBE_ONDE_VE
+    assert not caminho.exists(), SO_SOBE_ONDE_VE
+    jogo = _abrir_o_jogo(caminho, mesa)
+    jogo.agora += 30.0
+    assert jogo.tique(haptica_viva=True) == edr.CONFIRMADA
+    assert (_degrau(caminho).rota.nome, _degrau(caminho).prova) == ("R0", edr.PROVA_HAPTICA)
 
 
 def test_a_rota_que_nao_chegou_ao_jogo_nao_sobe_nem_se_confirma(tmp_path: Path) -> None:
@@ -6766,6 +6774,18 @@ def test_a_receita_so_aceita_0_ou_1_nas_variaveis_da_rota() -> None:
     assert not rda.valor_valido("PROTON_STEAMINPUT_XINPUT_FALLBACK", "1")
     assert set(VARIAVEIS_DA_ROTA) <= rda.VARIAVEIS_DO_WRAPPER
     assert not set(VARIAVEIS_DA_ROTA) & set(le.ENV_ALLOWLIST), PELA_RECEITA
+
+
+def test_duas_receitas_da_mesma_rota_nao_se_somam_como_as_dlls(tmp_path: Path) -> None:
+    (tmp_path / "sinal.txt").write_text("x")
+    tabela = (
+        rda.Receita("rota-a", ("sinal.txt",), "PROTON_SONY_WINDOWS_DEVICE_NAMES", "1", rda.PECA_E_O_SINAL),
+        rda.Receita("rota-b", ("sinal.txt",), "PROTON_SONY_WINDOWS_DEVICE_NAMES", "0", rda.PECA_E_O_SINAL),
+        rda.Receita("dll-a", ("sinal.txt",), "WINEDLLOVERRIDES", "a=n", rda.PECA_E_O_SINAL),
+        rda.Receita("dll-b", ("sinal.txt",), "WINEDLLOVERRIDES", "b=n", rda.PECA_E_O_SINAL),
+    )
+    env = rda.ambiente_do_jogo(tmp_path, tabela, tmp_path)
+    assert env == {"PROTON_SONY_WINDOWS_DEVICE_NAMES": "1", "WINEDLLOVERRIDES": "a=n;b=n"}, PELA_RECEITA
 
 
 def _funcoes_da_rota() -> str:
