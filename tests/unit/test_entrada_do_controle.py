@@ -2542,6 +2542,7 @@ class TestFiacao:
                 connect=lambda: None,
                 is_connected=lambda: next(conexoes),
                 get_transport=lambda: "bt",
+                primary_uniq=uniq,
             ),
             bus=SimpleNamespace(
                 publish=lambda topico, carga: publicados.append((topico, carga))
@@ -2568,7 +2569,7 @@ class TestFiacao:
         assert quedas[0]["pct_kernel"] == 5
         assert quedas[0]["motivo"] == "probe_offline"
         assert _macs_sem_mascara(_texto_de_registros(registros)) == []
-        assert any(t == "controller.disconnected" for t, _ in publicados)
+        assert [c["uniq"] for t, c in publicados if t == "controller.disconnected"] == [uniq]
 
 
 def test_faixas_estao_ordenadas_e_cobrem_a_escala() -> None:
