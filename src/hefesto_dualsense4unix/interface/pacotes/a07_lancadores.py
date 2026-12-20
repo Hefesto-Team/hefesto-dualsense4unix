@@ -2633,6 +2633,11 @@ def mais_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, A
             _MEXIDA.movimento[mod_id] = _o_item_do_movimento(mod_id)
         _repintar_a_conf_da(mod_id)
         return _a_pintura_agora(ctx)
+    if acao == exp.ACAO_DE_FECHAR:
+        if _MEXIDA.menu == mod_id and _MEXIDA.menu_na_conf == na_conf:
+            _MEXIDA.menu = _MEXIDA.permissoes = _MEXIDA.remover = ""
+            _repintar_a_conf_da(mod_id)
+        return _a_pintura_agora(ctx)
     _MEXIDA.menu, _MEXIDA.menu_na_conf = mod_id, na_conf
     if acao == "permissoes":
         item = _a_instalada(mod_id)
@@ -2701,9 +2706,9 @@ def _mexer_na_modificacao(mod_id: str, acao: str) -> str | None:
                      if feito.permissoes_novas else "")
             return (f"{nome} atualizada para a versão {feito.entrada.versao}."
                     f"{_saiu(feito.substituidas, nomes, feito.entrada.nome)}{extra}")
-        if acao != "remover":
+        if acao not in ("remover", exp.ACAO_DA_CONFIRMACAO):
             raise RuntimeError("Essa ação do menu não existe. Nada foi alterado.")
-        if _MEXIDA.remover != mod_id:
+        if acao == "remover" or _MEXIDA.remover != mod_id:
             _MEXIDA.remover = mod_id
             return None
         restos = remover(mod_id, lugares=lg)

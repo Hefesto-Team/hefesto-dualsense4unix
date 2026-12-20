@@ -379,6 +379,8 @@ JANELA_DO_DIARIO = "#diario"
 ID_DA_JANELA_DO_DIARIO = "dia-janela"
 
 ROTULO_DA_CONFIRMACAO = "Confirmar remoção"
+ACAO_DA_CONFIRMACAO = "confirmar-remocao"
+ACAO_DE_FECHAR = "fechar"
 ACAO_DO_MOVIMENTO = "movimento"
 ROTULO_DO_DESFAZER_MOVIMENTO = "Desfazer movimento e toque"
 DICA_DO_EMULADOR_ABERTO = "Feche o {} antes"
@@ -392,18 +394,18 @@ def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: b
         return "".join(f'<span class="btn mini apagado" aria-disabled="true">{rotulo}</span>'
                        for _acao, rotulo in ACOES_DO_MENU)
     botoes = []
+    onde = f' data-onde="{ONDE_DA_CONF}"' if fecha else ""
+    if remover:
+        alvo = f'data-gesto="mais-da-modificacao" data-v="{_a(chave)}:{ACAO_DA_CONFIRMACAO}"{onde}'
+        botoes.append(f'<a class="btn mini" href="#" {alvo}>{ROTULO_DA_CONFIRMACAO}</a>' if fecha
+                      else f'<button class="btn mini" {alvo}>{ROTULO_DA_CONFIRMACAO}</button>')
     for acao, rotulo in ACOES_DO_MENU:
-        alvo = f'data-gesto="mais-da-modificacao" data-v="{_a(chave)}:{acao}"'
-        if fecha:
-            alvo += f' data-onde="{ONDE_DA_CONF}"'
+        alvo = f'data-gesto="mais-da-modificacao" data-v="{_a(chave)}:{acao}"{onde}'
         if acao == "atualizar" and sem_atualizar:
             botoes.append(f'<span class="btn mini apagado" aria-disabled="true" '
                           f'data-dica="{_a(sem_atualizar)}">{rotulo}</span>')
         elif acao == "diario":
             botoes.append(f'<a class="btn mini" href="{JANELA_DO_DIARIO}" {alvo}>{rotulo}</a>')
-        elif remover and acao == "remover":
-            botoes.append(f'<a class="btn mini" href="#" {alvo}>{ROTULO_DA_CONFIRMACAO}</a>' if fecha
-                          else f'<button class="btn mini" {alvo}>{ROTULO_DA_CONFIRMACAO}</button>')
         else:
             botoes.append(f'<button class="btn mini" {alvo}>{rotulo}</button>')
         if acao == "atualizar" and movimento[0]:
@@ -413,6 +415,10 @@ def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: b
         return "".join(botoes)
     itens = "".join(f"<span>{_e(x)}</span>" for x in permissoes) or "<span>Nenhuma permissão.</span>"
     return f'{"".join(botoes)}<span class="ext-perm">{itens}</span>'
+
+
+def _fecho_do_menu(chave: str, onde: str = "") -> str:
+    return f'data-fecha="{_a(chave)}:{ACAO_DE_FECHAR}"' + (f' data-onde="{onde}"' if onde else "")
 
 
 def _item_do_movimento(alvo: str, rotulo: str, dica: str) -> str:
@@ -465,8 +471,8 @@ def _engrenagem_da_extensao(ext: Extensao) -> str:
 
 
 def extensao_html(ext: Extensao) -> str:
-    menu = (f'\n            <div class="ext-menu ext-pop aberto" data-menu="{_a(ext.chave)}">{ext.menu}</div>'
-            if ext.menu else "")
+    menu = (f'\n            <div class="ext-menu ext-pop aberto" data-menu="{_a(ext.chave)}" '
+            f'{_fecho_do_menu(ext.chave)}>{ext.menu}</div>' if ext.menu else "")
     return f'''          <div class="ext" data-modificacao="{_a(ext.chave)}">
             <span class="ext-ico" style="color:var(--{ext.cor})">{_glifo(ext.icone) if ext.icone else _icone(ext.chave)}</span>
             <div class="ext-quem" data-dica="{_a(ext.nome)}">
@@ -3072,11 +3078,13 @@ def _mais_da_conf(c: Conf) -> str:
                  f'data-onde="{ONDE_DA_CONF}" data-dica="Atualizar, ver as permissões, o diário ou remover">⋮</button>')
         if not c.menu:
             return botao
-        return f'{botao}<div class="ext-menu ext-pop aberto" data-menu="{_a(c.modificacao)}">{c.menu}</div>'
-    classe = "ext-menu ext-pop aberto" if c.menu else "ext-menu ext-pop"
+        return (f'{botao}<div class="ext-menu ext-pop aberto" data-menu="{_a(c.modificacao)}" '
+                f'{_fecho_do_menu(c.modificacao, ONDE_DA_CONF)}>{c.menu}</div>')
+    classe = (f'class="ext-menu ext-pop aberto" {_fecho_do_menu(c.chave)}' if c.menu
+              else 'class="ext-menu ext-pop"')
     return (f'<button class="ext-mais" data-gesto="mais-da-modificacao" data-v="{_a(c.chave)}" '
             'data-dica="Vem com o Hefesto: não se atualiza nem se remove">⋮</button>'
-            f'<div class="{classe}">{menu_html(c.chave, apagado=True)}</div>')
+            f'<div {classe}>{menu_html(c.chave, apagado=True)}</div>')
 
 
 def lanc_conf_miolo_html(c: Conf) -> str:

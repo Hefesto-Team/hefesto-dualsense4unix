@@ -394,7 +394,10 @@ def test_remover_pede_o_segundo_clique_e_apaga_o_codigo_e_os_dados(lar, ctx, tmp
     assert primeiro.get("armou") is True and "recado" not in primeiro
     assert "Confirmar remoção" in primeiro["blocos"][".ext-lista"]
     assert _entrada(lar, "toque") is not None
-    segundo = a07.mais_da_modificacao(ctx, {"v": "toque:remover"}, _Ponte())
+    de_novo = a07.mais_da_modificacao(ctx, {"v": "toque:remover"}, _Ponte())
+    assert de_novo.get("armou") is True and _entrada(lar, "toque") is not None
+    segundo = a07.mais_da_modificacao(
+        ctx, {"v": f"toque:{exp.ACAO_DA_CONFIRMACAO}"}, _Ponte())
     assert segundo["recado"] == "Toque removida."
     assert _entrada(lar, "toque") is None
     assert not (lar.codigo / "toque").exists() and not (lar.dados / "toque").exists()
@@ -642,8 +645,9 @@ def test_o_mais_do_configurar_e_o_da_extensao_e_some_com_o_usuario(lar, ctx, mon
     assert 'data-gesto="mais-da-modificacao" data-v="kytyps5"' in topo
     assert 'class="ext-menu ext-pop aberto"' in topo
     assert ('<a class="btn mini" href="#" data-gesto="mais-da-modificacao" '
-            'data-v="kytyps5:remover" data-onde="conf">Confirmar remoção</a>') in topo
-    assert topo.count(f'data-onde="{exp.ONDE_DA_CONF}"') == 5
+            f'data-v="kytyps5:{exp.ACAO_DA_CONFIRMACAO}" data-onde="conf">Confirmar remoção</a>') in topo
+    assert f'data-fecha="kytyps5:{exp.ACAO_DE_FECHAR}" data-onde="conf"' in topo
+    assert topo.count(f'data-onde="{exp.ONDE_DA_CONF}"') == 7
     assert "escolher-o-lancador" not in html
 
     montadas: list[str] = []
@@ -658,7 +662,7 @@ def test_o_mais_do_configurar_e_o_da_extensao_e_some_com_o_usuario(lar, ctx, mon
     a07._MEXIDA.conf, a07._MEXIDA.conf_da_modificacao = "kytyps5", "toque"
     a07.mais_da_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert montadas == ["kytyps5"]
-    a07.mais_da_modificacao(ctx, {"v": "toque:remover"}, _Ponte())
+    a07.mais_da_modificacao(ctx, {"v": f"toque:{exp.ACAO_DA_CONFIRMACAO}"}, _Ponte())
     assert a07._MEXIDA.conf == "" and a07._MEXIDA.html_conf == ""
     a07._MEXIDA.conf, a07._MEXIDA.conf_da_modificacao = "steam", ""
     a07.mais_da_modificacao(ctx, {"v": "toque"}, _Ponte())
@@ -888,6 +892,148 @@ def test_o_mais_do_configurar_da_extensao_fica_ao_lado_do_x_aberto_ou_fechado(na
         assert abs(fechado["mais"] - aberto["mais"]) <= 1
     finally:
         pg.close()
+
+
+O_MENU_FECHA_POR_FORA = "D-2012-O-MENU-DA-EXTENSAO-FECHA-PELO-CLIQUE-FORA-E-PELO-ESC"
+O_MENU_NAO_COBRE_O_MAIS = "D-2012-O-MENU-QUE-NAO-CABE-EMBAIXO-NEM-EM-CIMA-VAI-AO-LADO-DO-MAIS"
+O_CONFIRMAR_NASCE_LONGE = "D-2012-O-CONFIRMAR-REMOCAO-NASCE-NA-PONTA-LONGE-DO-REMOVER"
+_PERMISSOES_LONGAS = [f"Saber a coisa número {i} que o jogo pede a cada controle, com uma frase "
+                      "comprida que quebra em duas linhas." for i in range(26)]
+
+
+def test_o_fechar_do_menu_fecha_so_o_menu_aberto_e_desarma_o_remover(lar, ctx, tmp_path) -> None:
+    _instalar(ctx, _fonte(tmp_path, permissoes=("rede:local",)))
+    fechar = f"toque:{exp.ACAO_DE_FECHAR}"
+    a07.mais_da_modificacao(ctx, {"v": "toque"}, _Ponte())
+    a07.mais_da_modificacao(ctx, {"v": "toque:permissoes"}, _Ponte())
+    a07.mais_da_modificacao(ctx, {"v": "toque:remover"}, _Ponte())
+    outro = a07.mais_da_modificacao(ctx, {"v": fechar, "onde": exp.ONDE_DA_CONF}, _Ponte())
+    assert "Usar a rede desta casa" in outro["blocos"][".ext-lista"]
+    fechado = a07.mais_da_modificacao(ctx, {"v": fechar}, _Ponte())
+    assert "data-menu=" not in fechado["blocos"][".ext-lista"]
+    assert (a07._MEXIDA.menu, a07._MEXIDA.permissoes, a07._MEXIDA.remover) == ("", "", "")
+    a07.mais_da_modificacao(ctx, {"v": "toque"}, _Ponte())
+    assert a07._MEXIDA.menu == "toque"
+    a07.mais_da_modificacao(ctx, {"v": f"luz:{exp.ACAO_DE_FECHAR}"}, _Ponte())
+    assert a07._MEXIDA.menu == "toque"
+    a07.mais_da_modificacao(ctx, {"v": "toque:" + exp.ACAO_DA_CONFIRMACAO}, _Ponte())
+    assert _entrada(lar, "toque") is not None and a07._MEXIDA.remover == "toque"
+
+
+def _cartoes_da_direita(menu: str) -> str:
+    vizinha = exp.extensao_html(exp.Extensao("vizinha", "Vizinha", "Outra extensão.", JANELA))
+    alvo = exp.extensao_html(exp.Extensao("imersao", "Modo imersão", "O jogo chega ao controle.",
+                                          JANELA, menu=menu))
+    return vizinha + alvo
+
+
+_MEDIR_O_MENU = """() => {
+  const card = document.querySelector('.ext-lista .ext[data-modificacao="imersao"]');
+  const mais = card.querySelector('.ext-mais'), menu = card.querySelector('.ext-pop.aberto');
+  const m = mais.getBoundingClientRect(), r = menu.getBoundingClientRect();
+  const lista = document.querySelector('.ext-lista').getBoundingClientRect();
+  const no_mais = document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2);
+  return {direita: card.getBoundingClientRect().left > lista.left + lista.width / 2,
+          livre: no_mais === mais || mais.contains(no_mais),
+          dentro: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth,
+          alto: r.height}; }"""
+
+_O_CANAL = """() => { window.__mandados = [];
+  window.webkit = {messageHandlers: {hefesto: {postMessage: m => window.__mandados.push(JSON.parse(m))}}}; }"""
+
+
+def _a_07_com(pg: Any, cartoes: str) -> None:
+    pg.goto(MOCKUP.as_uri())
+    pg.evaluate("h => { document.querySelector('.ext-lista').innerHTML = h; }", cartoes)
+    pg.wait_for_timeout(50)
+
+
+@pytest.mark.parametrize(("larg", "alt"), LARGURAS)
+def test_o_menu_com_as_permissoes_nao_cobre_o_mais_e_fecha_por_fora_e_pelo_esc(
+        navegador, lar, ctx, tmp_path, larg, alt) -> None:
+    assert O_MENU_FECHA_POR_FORA and O_MENU_NAO_COBRE_O_MAIS
+    menu = exp.menu_html("imersao", _PERMISSOES_LONGAS)
+    pg = navegador.new_page(viewport={"width": larg, "height": alt})
+    try:
+        _a_07_com(pg, _cartoes_da_direita(menu))
+        medida = pg.evaluate(_MEDIR_O_MENU)
+        assert medida["direita"] and medida["alto"] > alt / 2
+        assert medida["livre"] and medida["dentro"]
+        pg.evaluate(_O_CANAL)
+        pg.mouse.click(larg / 2, alt - 100)
+        pg.evaluate("() => document.activeElement && document.activeElement.blur()")
+        pg.keyboard.press("Escape")
+        mandados = pg.evaluate("() => window.__mandados")
+        dentro = pg.evaluate("""() => { const m = document.querySelector('.ext-pop.aberto');
+          m.querySelector('.ext-perm').dispatchEvent(new MouseEvent('click', {bubbles: true}));
+          document.querySelector('.ext[data-modificacao="imersao"] .ext-mais').dispatchEvent(
+            new MouseEvent('click', {bubbles: true}));
+          return window.__mandados.length; }""")
+    finally:
+        pg.close()
+    fecho = {"gesto": "mais-da-modificacao", "v": f"imersao:{exp.ACAO_DE_FECHAR}",
+             "pagina": MOCKUP.name}
+    assert mandados == [fecho, fecho] and dentro == 2
+    _instalar(ctx, _fonte(tmp_path, "imersao", nome="Modo imersão", permissoes=("rede:local",)))
+    a07.mais_da_modificacao(ctx, {"v": "imersao"}, _Ponte())
+    a07.mais_da_modificacao(ctx, {"v": "imersao:permissoes"}, _Ponte())
+    fechado = a07.mais_da_modificacao(ctx, mandados[0], _Ponte())
+    assert "data-menu=" not in fechado["blocos"][".ext-lista"]
+
+
+def test_o_menu_mais_alto_que_a_janela_cabe_nela_e_mostra_a_ultima_permissao(navegador) -> None:
+    assert O_MENU_NAO_COBRE_O_MAIS
+    menu = exp.menu_html("imersao", _PERMISSOES_LONGAS * 3)
+    pg = navegador.new_page(viewport={"width": 1212, "height": 740})
+    try:
+        _a_07_com(pg, _cartoes_da_direita(menu))
+        medida = pg.evaluate(_MEDIR_O_MENU)
+        ultima = pg.evaluate("""() => { const m = document.querySelector('.ext-pop.aberto');
+          m.scrollTop = m.scrollHeight;
+          const u = m.querySelector('.ext-perm > span:last-child').getBoundingClientRect();
+          return u.top >= 0 && u.bottom <= innerHeight; }""")
+    finally:
+        pg.close()
+    assert medida["livre"] and medida["dentro"] and ultima
+
+
+def test_o_esc_com_o_menu_da_janela_aberto_fecha_so_o_menu(navegador) -> None:
+    conf = exp.Conf(chave="kyty", nome="Kyty", entrou="Como extensão", onde="", jogos="3 jogos",
+                    modificacao="kyty", menu=exp.menu_html("kyty", ["Acrescentar um lançador."],
+                                                           fecha=True))
+    pg = navegador.new_page(viewport={"width": 1212, "height": 800})
+    try:
+        pg.goto(f"{MOCKUP.as_uri()}#lanc-conf")
+        pg.evaluate("h => { document.getElementById('lanc-janela').innerHTML = h; }",
+                    exp.lanc_conf_miolo_html(conf))
+        pg.evaluate(_O_CANAL)
+        pg.keyboard.press("Escape")
+        lido = pg.evaluate("() => ({hash: location.hash, mandados: window.__mandados})")
+    finally:
+        pg.close()
+    assert lido["hash"] == "#lanc-conf"
+    assert lido["mandados"] == [{"gesto": "mais-da-modificacao", "v": f"kyty:{exp.ACAO_DE_FECHAR}",
+                                 "pagina": MOCKUP.name, "onde": exp.ONDE_DA_CONF}]
+
+
+@pytest.mark.parametrize("permissoes", [None, _PERMISSOES_LONGAS[:3], _PERMISSOES_LONGAS])
+def test_o_segundo_clique_no_ponto_do_remover_nunca_cai_no_confirmar(navegador, permissoes) -> None:
+    assert O_CONFIRMAR_NASCE_LONGE
+    pg = navegador.new_page(viewport={"width": 1212, "height": 809})
+    try:
+        _a_07_com(pg, _cartoes_da_direita(exp.menu_html("imersao", permissoes)))
+        ponto = pg.evaluate("""() => { const r = document.querySelector(
+          '.ext-pop.aberto [data-v="imersao:remover"]').getBoundingClientRect();
+          return [r.left + r.width / 2, r.top + r.height / 2]; }""")
+        _a_07_com(pg, _cartoes_da_direita(exp.menu_html("imersao", permissoes, remover=True)))
+        no_ponto = pg.evaluate("""([x, y]) => { const e = document.elementFromPoint(x, y);
+          const b = e && e.closest('[data-v]'); return b ? b.dataset.v : ''; }""", ponto)
+        rotulos = pg.evaluate("""() => [...document.querySelectorAll(
+          '.ext-pop.aberto .btn')].map(b => b.textContent)""")
+    finally:
+        pg.close()
+    assert no_ponto != f"imersao:{exp.ACAO_DA_CONFIRMACAO}"
+    assert rotulos[0] == exp.ROTULO_DA_CONFIRMACAO and rotulos[-1] == "Remover"
 
 
 COMANDO = ["retroarch", "--menu"]
