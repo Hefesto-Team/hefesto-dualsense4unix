@@ -17,6 +17,8 @@ DE_FORA = "<!-- ref-externa"
 NOTA_DO_COMMIT = "ficaram no commit"
 GUARDADOS_NO_COMMIT = ("docs/data/ensaios.csv", "scripts/ensaios", "scripts/ensaio_")
 ELO_AO_COMMIT = "/c0d5ee7b0f/"
+MAPA = ".github/CONTRIBUTING.md"
+PACOTE = re.compile(r"^src/hefesto_dualsense4unix/([a-z_]+)/.+\.py$")
 
 
 def caminho_citado(cru: str) -> str | None:
@@ -48,6 +50,11 @@ def achados(textos: dict[str, str], existentes: frozenset[str], testes: str) -> 
     return ruins
 
 
+def fora_do_mapa(mapa: str, existentes: frozenset[str]) -> list[str]:
+    pacotes = sorted({m.group(1) for m in map(PACOTE.match, existentes) if m})
+    return [f"{MAPA}: o pacote {pacote}/ não está no mapa" for pacote in pacotes if f"`{pacote}/" not in mapa]
+
+
 def main() -> int:
     saida = subprocess.run(["git", "ls-files"], cwd=RAIZ, capture_output=True, text=True, check=True)
     existentes = frozenset(saida.stdout.splitlines())
@@ -56,6 +63,7 @@ def main() -> int:
     testes = "\n".join((RAIZ / nome).read_text(encoding="utf-8")
                        for nome in existentes if nome.startswith("tests/") and nome.endswith(".py"))
     ruins = achados(textos, existentes, testes)
+    ruins += fora_do_mapa(textos.get(MAPA, ""), existentes)
     print("\n".join(ruins))
     return 1 if ruins else 0
 

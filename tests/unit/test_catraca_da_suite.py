@@ -1036,6 +1036,20 @@ def test_o_arquivo_o_elo_e_o_teste_que_sairam_sao_acusados() -> None:
     ]
 
 
+def test_o_pacote_novo_fora_do_mapa_e_acusado() -> None:
+    existentes = frozenset({
+        "src/hefesto_dualsense4unix/core/luz.py",
+        "src/hefesto_dualsense4unix/novidade/coisa.py",
+        "src/hefesto_dualsense4unix/__init__.py",
+        "src/hefesto_dualsense4unix/locale/pt_BR/LC_MESSAGES/hefesto-dualsense4unix.mo",
+    })
+    mapa = "| falar com o controle | `core/` |\n"
+    assert arquivo_citado.fora_do_mapa(mapa, existentes) == [
+        ".github/CONTRIBUTING.md: o pacote novidade/ não está no mapa",
+    ]
+    assert arquivo_citado.fora_do_mapa(mapa + "| a novidade | `novidade/` |\n", existentes) == []
+
+
 CITACAO = re.compile(r"\btests/(?:unit|core)/test_\w+\.py\b")
 
 

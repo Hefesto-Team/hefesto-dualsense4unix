@@ -4,15 +4,15 @@ Três jeitos de ajudar, do mais simples ao mais fundo:
 
 1. **Contar como foi.** Um problema ou uma ideia vira uma [issue](https://github.com/Hefesto-Team/hefesto-dualsense4unix/issues/new/choose); dúvida de uso vai para as [Discussões](https://github.com/Hefesto-Team/hefesto-dualsense4unix/discussions/categories/q-a).
 2. **Medir.** Cole na issue a saída de `hefesto-dualsense4unix doctor --para-colar`. Ela não traz o endereço do controle nem o nome da sua conta.
-3. **Mexer no código.** Combine antes numa issue. Quem contribui entra no `.mailmap`, e daí em diante o pull request é revisado.
+3. **Mexer no código.** Combine antes numa issue; o que já está em andamento está nas [issues abertas](https://github.com/Hefesto-Team/hefesto-dualsense4unix/issues). Quem contribui entra no `.mailmap`, e daí em diante o pull request é revisado.
 
 ## Começar
 
 ```bash
-bash scripts/dev_bootstrap.sh --with-tray           # a .venv, com o GTK
+bash scripts/dev_bootstrap.sh --with-tray           # a .venv, com o GTK; sem senha, diz o que falta no sistema
 bash scripts/github/assinar-commits.sh --aplicar    # o dev e o main só aceitam commit assinado
 git config core.hooksPath scripts/hooks              # confere e emagrece cada commit antes de gravar
-./run.sh --smoke                                    # sobe o serviço com um controle simulado
+HEFESTO_NA_TELA=1 ./run.sh --dev                    # abre a janela com um controle simulado, num lar provisório
 ```
 
 O trabalho do dia entra no `dev`. O `main` só recebe versão pronta.
@@ -24,15 +24,19 @@ Tudo em `src/hefesto_dualsense4unix/`:
 | quero mexer em | abro |
 | --- | --- |
 | o serviço, o laço e o que ele liga | `daemon/lifecycle.py`, `daemon/subsystems/` |
+| o serviço que abre o nó do controle para a sessão | `broker/hidraw_broker.py` |
 | o socket que a janela e a linha de comando usam | `daemon/ipc_handlers.py` |
-| falar com o DualSense: luz, gatilho, vibração | `core/` |
-| Bluetooth, som, Steam, Proton e o controle virtual | `integrations/` |
+| falar com o controle: luz, gatilho, vibração | `core/` |
+| o rádio, o som, a Steam, o Proton e o controle virtual | `integrations/` |
 | os perfis por jogo | `profiles/` |
 | o que cada aba faz ao clicar | `interface/pacotes/aNN_*.py` |
 | o desenho de cada aba | `interface/abaNN.py` gera `interface/paginas/NN-*.html`, fora do git: `python -m hefesto_dualsense4unix.interface.gerar` refaz todas, e a instalação e os testes refazem sozinhos |
 | a janela em si | `interface/hefesto_vivo.py` |
+| o que a janela e a bandeja fazem ao abrir e a cada ação | `app/`, `app/actions/` |
 | a linha de comando e a interface de terminal | `cli/`, `tui/` |
 | as extensões | `mods/`; o contrato está em `docs/protocol/porta-das-modificacoes.md` |
+| caminhos, diário, instância única e o que mais é de todos | `utils/` |
+| o controle simulado dos testes e do `--dev` | `testing/fake_controller.py` |
 
 Fora de `src/`: `install.sh` e `packaging/` instalam, `assets/` guarda o que vai para o sistema (udev, systemd, módulos do
 kernel), `docs/usage/` é de quem usa e `docs/protocol/` é o protocolo dos controles.
@@ -40,19 +44,24 @@ kernel), `docs/usage/` é de quem usa e `docs/protocol/` é o protocolo dos cont
 Um quinto do repositório não ajuda a entender o projeto; deixe fora da leitura (o `.ignore` já diz isso às buscas): `interface/paginas/` (sai dos `abaNN.py`),
 `assets/dkms/`, `assets/*-backport/`, `tests/fixtures/`, `locale/`, `po/` e os `.svg`.
 
+## Testar uma mudança em cinco minutos
+
+1. Ache o teste da área: `grep -rl "<nome do módulo>" tests/unit | head`.
+2. Rode só ele: `bash scripts/rodar-a-suite.sh tests/unit/<arquivo>`.
+3. Se mexeu na tela: `.venv/bin/python -m hefesto_dualsense4unix.interface.gerar` e `HEFESTO_NA_TELA=1 ./run.sh --dev`.
+
 ## Antes do pull request
 
 ```bash
 bash scripts/portoes.sh        # formato, tipos, empacotamento e dados pessoais
-bash scripts/rodar-a-suite.sh  # a suíte inteira; com caminhos depois, só aqueles testes
+bash scripts/rodar-a-suite.sh  # a suíte inteira; teste novo não a leva além de 20 minutos de processamento
 ```
 
-O `scripts/enxuto.py` roda em cada commit e em cada pull request. Ele tira sozinho o comentário, a docstring e o arquivo de
-lixo, sem mudar o programa, e avisa de arquivo repetido, de teste que só confere texto e de peso demais. Nos outros
-repositórios do time, o gancho se liga uma vez: `python3 scripts/enxuto.py ligar ../Forja ../hefesto-mod-itch`. O pull request
-recebe um commit do robô quando havia o que tirar; rode `git pull` antes de continuar.
-
-A suíte inteira cabe em 20 minutos de processamento, e teste novo não pode passar disso.
+No pull request rodam só o `enxuto`, a revisão das dependências e o rótulo da área; os dois comandos acima rodam na sua
+máquina antes de pedir revisão. O `scripts/enxuto.py`, no commit e no pull request, tira sozinho o comentário, a
+docstring e o arquivo de lixo, sem mudar o programa, e avisa de arquivo repetido, de teste que só confere texto e de
+peso demais; quando havia o que tirar, o robô faz um commit no pull request (rode `git pull`). Nos outros repositórios
+do time, o gancho se liga uma vez: `python3 scripts/enxuto.py ligar ../Forja ../hefesto-mod-itch`.
 
 ## As dez regras
 
