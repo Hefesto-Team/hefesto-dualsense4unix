@@ -1607,6 +1607,68 @@ def test_quatro_controles_o_cabo_no_meio_nao_varre_de_novo_nem_derruba_o_alheio(
     assert sinais == [(P + 4, signal.SIGTERM)], "a varredura correu mais de uma vez"
 
 
+def _lacos_que_anotam(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[list[list[str]], Path]:
+    from hefesto_dualsense4unix.integrations import dualsense_bt_audio
+
+    raiz, _sinais, _ = _sem_maquina(tmp_path)
+    lancados: list[list[str]] = []
+
+    class _Lancador:
+        def lancar(self, argv: Any) -> Any:
+            lancados.append(list(argv))
+            return _Processo()
+
+    monkeypatch.setattr(laco_de_audio, "_LANCADOR", _Lancador())
+    monkeypatch.setattr(laco_de_audio.shutil, "which", lambda _n: "/usr/bin/pw-loopback")
+    monkeypatch.setattr(dualsense_bt_audio, "_CHAVE_DA_MARCA", b"chave-de-ensaio" * 2)
+    return lancados, raiz
+
+
+def _depois_de(argv: list[str], opcao: str) -> str | None:
+    return argv[argv.index(opcao) + 1] if opcao in argv else None
+
+
+_CONTROLES_DA_TV = ("aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "02:fe:00:00:00:03", "02:fe:00:00:00:04")
+
+
+@pytest.mark.usefixtures("_sem_familia_de_teste")
+def test_o_som_do_controle_na_tv_captura_a_saida_dele_e_nao_a_fonte_padrao(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import (
+        haptica_do_cabo,
+        monitor_do_microfone,
+        som_do_controle_na_tv,
+    )
+
+    lancados, raiz = _lacos_que_anotam(tmp_path, monkeypatch)
+    monkeypatch.setattr(som_do_controle_na_tv, "_LACOS", Lacos("tv-de-ensaio", raiz=raiz))
+    monkeypatch.setattr(monitor_do_microfone, "_LACOS", Lacos("mic-de-ensaio", raiz=raiz))
+
+    for uniq in _CONTROLES_DA_TV:
+        assert som_do_controle_na_tv.ligar(uniq, destino="saida-da-tv")
+    da_tv = list(lancados)
+    assert len(da_tv) == 4
+    for uniq, argv in zip(_CONTROLES_DA_TV, da_tv, strict=True):
+        assert _depois_de(argv, "--capture") == af.nome_do_sink(uniq)
+        assert not any(".monitor" in a for a in argv), "«.monitor» não casa nó: cai na fonte padrão"
+        assert "stream.capture.sink = true" in (_depois_de(argv, "--capture-props") or "")
+    assert som_do_controle_na_tv.desligar_todos() == 4
+
+    del lancados[:]
+    assert monitor_do_microfone.ligar(_CONTROLES_DA_TV[0], "hefesto_mic_ENSAIO")
+    haptica = haptica_do_cabo.HapticaDoCabo(
+        Lacos("haptica-de-ensaio", raiz=raiz), ler_o_fluxo=lambda _no: None)
+    haptica.casar({"MARCA": haptica_do_cabo.RotaDoCabo("captura-do-cabo", "destino-do-cabo")})
+    assert len(lancados) == 2
+    for argv in lancados:
+        assert "stream.capture.sink" not in " ".join(argv), "só o laço da TV ouve o monitor"
+    haptica.parar()
+    monitor_do_microfone.desligar_todos()
+
+
 _SOURCES_COM_CABO = (
     "42\talsa_input.usb-Sony_Interactive_Entertainment_DualSense_Wireless_"
     "Controller-00.analog-stereo\tPipeWire\ts16le 1ch 48000Hz\tSUSPENDED\n"

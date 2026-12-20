@@ -94,6 +94,11 @@ def varrer_orfaos(
     return recolhidos
 
 
+def _propriedades_da_captura(*, do_monitor: bool) -> str:
+    pares = ["stream.capture.sink = true"] if do_monitor else []
+    return "{ " + " ".join(pares) + " }" if pares else ""
+
+
 def _e_um_laco_da_familia(argv: list[str], prefixo: str) -> bool:
     if not argv or Path(argv[0]).name != "pw-loopback" or "--name" not in argv:
         return False
@@ -166,6 +171,7 @@ class Lacos:
         destino: str = "",
         canais: int = 1,
         mapa: str = "[ MONO ]",
+        do_monitor: bool = False,
     ) -> bool:
         if not chave or not captura:
             return False
@@ -185,6 +191,9 @@ class Lacos:
             "--channel-map", mapa,
             "--name", f"hefesto-{self.familia}-{chave}",
         ]
+        propriedades = _propriedades_da_captura(do_monitor=do_monitor)
+        if propriedades:
+            argv += ["--capture-props", propriedades]
         if destino:
             argv += ["--playback", destino]
         try:
@@ -196,7 +205,8 @@ class Lacos:
         with self._trava:
             self._vivos[chave] = proc
             self._pedidos[chave] = {
-                "captura": captura, "destino": destino, "canais": canais, "mapa": mapa}
+                "captura": captura, "destino": destino, "canais": canais, "mapa": mapa,
+                "do_monitor": do_monitor}
         logger.info(
             "laco_ligado", familia=self.familia, chave=chave,
             captura=captura, destino=destino or "(padrão)")

@@ -22,8 +22,8 @@ def ligar(uniq: str, *, destino: str = "") -> bool:
     if not sink:
         return False
     return _LACOS.ligar(
-        marca_do_aparelho(uniq), captura=f"{sink}.monitor", destino=destino,
-        canais=2, mapa="[ FL FR ]")
+        marca_do_aparelho(uniq), captura=sink, destino=destino,
+        canais=2, mapa="[ FL FR ]", do_monitor=True)
 
 
 def desligar(uniq: str) -> bool:
