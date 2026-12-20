@@ -315,6 +315,11 @@ def _o_desfecho(metodo: str, escrita: Escrita) -> dict[str, Any]:
     return desfecho
 
 
+def _alvo_da_chamada(caminho: str, argumentos: Sequence[Any]) -> str:
+    return next((argumento for argumento in argumentos if isinstance(argumento, str)
+                 and _CAMINHO_DE_APARELHO.match(argumento)), caminho)
+
+
 def _no_diario(quem: str, metodo: str, caminho: str, escrita: Escrita) -> None:
     if metodo not in _METODOS_DO_DIARIO:
         return
@@ -695,7 +700,7 @@ class LeitorDoBluez:
         return self._na_borda(
             quem,
             metodo,
-            caminho,
+            _alvo_da_chamada(caminho, argumentos),
             lambda: self._chamar(caminho, interface, metodo, assinatura, argumentos, espera),
         )
 

@@ -2526,6 +2526,19 @@ def _da_central(diario_a5: Path) -> list[str]:
     return [e["o_que"] for e in diario_do_radio.ler(caminhos=[diario_a5]) if e["o_que"] in alvo]
 
 
+def test_o_diario_diz_qual_controle_foi_esquecido(
+    diario_a5: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo
+) -> None:
+    assert dono.remover_aparelho(rm.no_de(SALA, VERMELHO), quem="tela").feita
+    assert dono.chamar(rm.no_de(SALA, AZUL), bd.APARELHO, "Disconnect", quem="tela").feita
+    escritas = [(e["chamada"], e.get("controle"), e.get("hci"))
+                for e in diario_do_radio.ler(caminhos=[diario_a5])
+                if e["o_que"] == bd.ESCREVEU_NO_BLUEZ]
+    hci = bd.hci_do_aparelho(rm.no_de(SALA, VERMELHO))
+    assert hci
+    assert escritas == [("RemoveDevice", VERMELHO, hci), ("Disconnect", AZUL, hci)]
+
+
 def test_o_aplicar_que_falha_fica_esperando_e_nao_diz_chegou(
     diario_a5: Path, mundo: rm.RadioDeMentira, dono: bd.DonoVivo, relogio_a5: rm.Relogio
 ) -> None:
