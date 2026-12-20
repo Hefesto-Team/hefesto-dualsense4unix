@@ -53,6 +53,27 @@
       "antigos": [
         "tests/unit/test_um_numero_so_01_o_alvo_fala_a_lingua.py"
       ]
+    },
+    {
+      "o_que": "o alvo pelo número acha o controle que acende esse jogador, não o índice",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "            if entrada.get(\"numero\") == jogador:",
+      "para": "            if entrada.get(\"index\") == jogador:",
+      "antigos": []
+    },
+    {
+      "o_que": "o número fora da mesa recusa em vez de cair no primeiro controle",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "        raise ValueError(\n            f\"controller.target.set: não há Controle {jogador} na mesa\"",
+      "para": "        return 0\n        raise ValueError(\n            f\"controller.target.set: não há Controle {jogador} na mesa\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o endereço explícito acha o handle desse endereço, não o primeiro",
+      "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+      "de": "                if self._key_to_uniq(key) == alvo:\n                    return handle\n        return None",
+      "para": "                if True:\n                    return handle\n        return None",
+      "antigos": []
     }
   ],
   "nao_mordem": []
