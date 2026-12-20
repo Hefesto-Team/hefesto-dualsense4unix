@@ -1167,7 +1167,10 @@ def test_o_modo_de_desenvolvimento_sobe_e_limpa_sem_tocar_a_casa(tmp_path: Path)
 
 
 _SERVICO_DE_MENTIRA = """#!{python}
-import os, socket, time
+import json, os, socket, sys, time
+chaves = ("HOME", "HEFESTO_DUALSENSE4UNIX_FAKE", "HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT")
+with open(os.environ["RELATO_DO_SERVICO"], "w") as relato:
+    json.dump({{"args": sys.argv[1:], **{{c: os.environ.get(c) for c in chaves}}}}, relato)
 pasta = os.path.join(os.environ["XDG_RUNTIME_DIR"], "produto")
 os.makedirs(pasta)
 soquete = socket.socket(socket.AF_UNIX)
@@ -1208,21 +1211,24 @@ def _arvore_com_dubles(raiz: Path) -> None:
 @pytest.mark.parametrize("transporte", ["usb", "bt"])
 def test_o_modo_de_desenvolvimento_encerra_pelo_pid_o_que_subiu(tmp_path: Path, transporte: str) -> None:
     raiz, casa, relato = tmp_path / "arvore", tmp_path / "casa", tmp_path / "relato.json"
+    do_servico = tmp_path / "servico.json"
     raiz.mkdir()
     casa.mkdir()
     _arvore_com_dubles(raiz)
     saida = subprocess.run(
         ["bash", "run.sh", "--dev", f"--{transporte}", "--oculta", "--segundos", "4"], cwd=raiz,
         env=_ambiente_de_casa_nova(casa, HEFESTO_DUALSENSE4UNIX_DEV_DURATION="2",
-                                   RELATO_DA_JANELA=str(relato)),
+                                   RELATO_DA_JANELA=str(relato), RELATO_DO_SERVICO=str(do_servico)),
         capture_output=True, text=True, timeout=60)
     _conferir_o_fim_do_dev(saida, casa)
     visto = json.loads(relato.read_text(encoding="utf-8"))
     lar = re.search(r"lar (\S+)", saida.stdout)
     assert lar and visto["HOME"] == lar.group(1)
-    assert visto == {"args": ["--oculta", "--segundos", "4"], "servico_de_pe": True,
-                     "HOME": lar.group(1), "HEFESTO_DUALSENSE4UNIX_FAKE": "1",
-                     "HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT": transporte}
+    simulado = {"HOME": lar.group(1), "HEFESTO_DUALSENSE4UNIX_FAKE": "1",
+                "HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT": transporte}
+    assert visto == {"args": ["--oculta", "--segundos", "4"], "servico_de_pe": True, **simulado}
+    assert json.loads(do_servico.read_text(encoding="utf-8")) == {
+        "args": ["daemon", "start", "--foreground"], **simulado}, SIMULADO_NAO_TOCA
 
 
 @pytest.mark.parametrize(("simulado", "esperado"), [
@@ -1265,4 +1271,34 @@ def test_a_preparacao_do_ambiente_nao_pede_senha(tmp_path: Path) -> None:
         cwd=tmp_path, capture_output=True, text=True, timeout=60)
     assert "CHAMOU-SUDO" not in saida.stdout + saida.stderr
     assert "Bootstrap concluído." in saida.stdout, saida.stdout + saida.stderr
-    assert "./run.sh --dev" in saida.stdout
+    assert "HEFESTO_NA_TELA=1 ./run.sh --dev" in saida.stdout
+
+
+@pytest.mark.parametrize(("distro", "comando", "pacote"), [
+    ('ID=pop\nID_LIKE="ubuntu debian"', "sudo apt install", "libhidapi-dev"),
+    ("ID=endeavouros\nID_LIKE=arch", "sudo pacman -S --needed", "xorg-server-xvfb"),
+    ("ID=fedora", "sudo dnf install", "hidapi-devel"),
+    ('ID=opensuse-tumbleweed\nID_LIKE="opensuse suse"', None, "libhidapi-dev"),
+])
+def test_a_preparacao_diz_o_que_falta_no_idioma_de_cada_distribuicao(
+        tmp_path: Path, distro: str, comando: str | None, pacote: str) -> None:
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "dev_bootstrap.sh").write_text(
+        (RAIZ / "scripts" / "dev_bootstrap.sh").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / ".venv" / "bin").mkdir(parents=True)
+    (tmp_path / ".venv" / "bin" / "activate").write_text("", encoding="utf-8")
+    (tmp_path / "os-release").write_text(distro + "\n", encoding="utf-8")
+    (tmp_path / "vazio").mkdir()
+    saida = subprocess.run(
+        ["/bin/bash", "-c", 'sudo() { echo CHAMOU-SUDO; }; python3() { [ "$1" != -c ]; }; pip() { :; }; '
+                            'export -f sudo python3 pip; . scripts/dev_bootstrap.sh --with-tray'],
+        cwd=tmp_path, capture_output=True, text=True, timeout=60,
+        env={"PATH": str(tmp_path / "vazio"), "HEFESTO_DUALSENSE4UNIX_OS_RELEASE": str(tmp_path / "os-release")})
+    linha = next((li for li in saida.stdout.splitlines() if "faltam bibliotecas" in li), "")
+    assert "CHAMOU-SUDO" not in saida.stdout + saida.stderr
+    assert "Bootstrap concluído." in saida.stdout, saida.stdout + saida.stderr
+    assert pacote in linha, saida.stdout
+    if comando is None:
+        assert "sudo" not in linha, linha
+    else:
+        assert f"{comando} " in linha, linha

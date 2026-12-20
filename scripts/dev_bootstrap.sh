@@ -9,10 +9,13 @@ for arg in "$@"; do
     esac
 done
 
-GERENTE="apt"
-if [[ -r /etc/os-release ]]; then
-    DISTRO="$(. /etc/os-release && echo " ${ID:-} ${ID_LIKE:-} ")"
+GERENTE=""
+OS_RELEASE="${HEFESTO_DUALSENSE4UNIX_OS_RELEASE:-/etc/os-release}"
+if [[ -r "$OS_RELEASE" ]]; then
+    # shellcheck source=/dev/null
+    DISTRO="$(. "$OS_RELEASE" && echo " ${ID:-} ${ID_LIKE:-} ")"
     case "$DISTRO" in
+        *" debian "* | *" ubuntu "*) GERENTE="apt" ;;
         *" arch "*) GERENTE="pacman" ;;
         *" fedora "* | *" rhel "*) GERENTE="dnf" ;;
     esac
@@ -49,9 +52,14 @@ if (( ${#FALTAM[@]} )); then
     case "$GERENTE" in
         pacman) COMANDO="sudo pacman -S --needed" ;;
         dnf) COMANDO="sudo dnf install" ;;
-        *) COMANDO="sudo apt install" ;;
+        apt) COMANDO="sudo apt install" ;;
+        *) COMANDO="" ;;
     esac
-    echo "      faltam bibliotecas; para instalá-las, se quiser: $COMANDO ${FALTAM[*]}"
+    if [[ -n "$COMANDO" ]]; then
+        echo "      faltam bibliotecas; para instalá-las, se quiser: $COMANDO ${FALTAM[*]}"
+    else
+        echo "      faltam bibliotecas (nomes do Debian), a instalar pelo gerenciador da sua distribuição: ${FALTAM[*]}"
+    fi
 fi
 
 echo "[2/4] criando virtualenv..."
@@ -65,6 +73,6 @@ EXTRAS="dev,emulation"
 pip install --upgrade pip
 pip install -e ".[$EXTRAS]"
 
-echo "[4/4] próximo passo: ./run.sh --dev sobe o serviço e a janela com um controle simulado;"
+echo "[4/4] próximo passo: HEFESTO_NA_TELA=1 ./run.sh --dev abre a janela com um controle simulado, num lar provisório;"
 echo "      o ./scripts/install_udev.sh só é preciso para usar um controle de verdade."
 echo "Bootstrap concluído."
