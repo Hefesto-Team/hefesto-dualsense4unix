@@ -54,6 +54,7 @@ from hefesto_dualsense4unix.core import backend_pydualsense as bp
 from hefesto_dualsense4unix.core.controller import OutputSpec
 from hefesto_dualsense4unix.daemon import lifecycle as lc
 from hefesto_dualsense4unix.daemon.ipc_handlers import CAMADA_DA_EXTENSAO
+from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
 from hefesto_dualsense4unix.daemon.udp_server import RateLimiter
 from hefesto_dualsense4unix.daemon.udp_server import UdpHandler
 from collections.abc import AsyncIterator
@@ -2901,6 +2902,9 @@ def test_reconectar_manda_os_dois_passos_para_toda_mesa(daemon: Any, mesa: str) 
     falso = daemon({"coop.sync": {"ok": True}, "identity.renumber": {"ok": True}})
     assert cmd_tray._reconectar_os_controles() is True
     assert [m for m, _ in falso.chamadas] == ["coop.sync", "identity.renumber"]
+    assert falso.chamadas[0][1] == {PEDIDO_DE_RECONECTAR: True}, (
+        "D-2012-O-RECONECTAR-COM-O-JOGO-ABERTO-RECRIA-OS-PADS-NA-ORDEM"
+    )
     daemon(erro=FileNotFoundError("sem socket"))
     assert cmd_tray._reconectar_os_controles() is False
 

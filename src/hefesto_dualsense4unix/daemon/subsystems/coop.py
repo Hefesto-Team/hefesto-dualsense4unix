@@ -30,6 +30,7 @@ _CALIB_PRAZO_S = 2.0
 ESPERA_PELA_ORDEM_S = 4.0
 _PAD_A_CAMINHO_S = _CALIB_PRAZO_S + ESPERA_PELA_ORDEM_S + 4.0
 _A_MESA_VALE_S = 5.0
+PEDIDO_DE_RECONECTAR = "reconectar"
 
 
 def _texto_ou_none(valor: Any) -> str | None:
@@ -115,6 +116,7 @@ class CoopManager:
     _ordem_pendente: bool = False
     _fila_do_nascimento: tuple[str, ...] = ()
     a_foto_espera_os_pads: bool = False
+    _enumerando: Any = None
     _nascendo: tuple[str, _SecondaryPlayer | None, Any] | None = None
     _instalando: tuple[str, _SecondaryPlayer | None, Any, Any] | None = None
     _p1_que_nasce: Any = None
@@ -661,6 +663,21 @@ class CoopManager:
         self._materialize_launch_env()
         return ordem
 
+    def reconectar_com_o_jogo_aberto(self) -> list[str]:
+        from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
+            ORIGEM_DO_RECONECTAR,
+            _recriacao_bloqueada_por_jogo,
+        )
+
+        if not self._jogo_com_a_autoridade():
+            return []
+        if _recriacao_bloqueada_por_jogo(
+            self._daemon, origin=ORIGEM_DO_RECONECTAR, motivo=ORIGEM_DO_RECONECTAR
+        ):
+            return []
+        with getattr(self._daemon, "_emu_lock", contextlib.nullcontext()):
+            return self.recriar_os_pads_na_ordem(motivo=ORIGEM_DO_RECONECTAR)
+
     def _flavor(self) -> str:
         from hefesto_dualsense4unix.integrations.uinput_gamepad import normalize_flavor
 
@@ -1152,6 +1169,10 @@ class CoopManager:
                 self._entregar(chave, jogador, pedido)
             finally:
                 self._instalando = None
+            self._enumerando = pedido.pad
+        if getattr(self._enumerando, "gadget_enumerando", False) is True:
+            return
+        self._enumerando = None
         from hefesto_dualsense4unix.integrations.virtual_pad import o_fio_de_nascimento
 
         while self._fila_do_nascimento:
@@ -2837,6 +2858,7 @@ def planejar_a_ordem(
 
 
 __all__ = [
+    "PEDIDO_DE_RECONECTAR",
     "CoopManager",
     "calibration_cache",
     "descobrir_os_nos",

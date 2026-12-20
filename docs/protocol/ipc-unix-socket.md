@@ -504,7 +504,7 @@ no renumber, para a interface não anunciar sucesso de um no-op. Desde 23/11/202
 | Método      | Parâmetros        | Retorno                                          |
 |-------------|-------------------|--------------------------------------------------|
 | `coop.set`  | `{enabled: bool}` | `{status: "ok", enabled: true, players}` \| `{status: "recusado", enabled: true, players, motivo}` |
-| `coop.sync` | `{}`              | `{status: "ok", players, active}`                 |
+| `coop.sync` | `{reconectar?: bool}` | `{status: "ok", players, active}`            |
 
 **O co-op sem interruptor (06/08/2026, decisão de produto):** o co-op local
 não é mais uma opção — cada controle conectado é um jogador, sempre. Palavra
@@ -529,6 +529,16 @@ quando não há gamepad virtual de pé (modo desktop/nativo) ou quando a exceç�
 de Steam Input suspendeu os vpads. Nesse estado o ciclo apenas desmonta o que
 sobrou: reconciliar **nunca** ressuscita o que o jogo suspendeu (a suspensão é
 `CoopManager.disable()`, que não depende da flag).
+
+**O Reconectar com o jogo aberto (20/12/2026,
+D-2012-O-RECONECTAR-COM-O-JOGO-ABERTO-RECRIA-OS-PADS-NA-ORDEM):** o botão
+«Reconectar controles» da janela e o da bandeja mandam `coop.sync
+{reconectar: true}` (o nome mora em `coop.PEDIDO_DE_RECONECTAR`); o Salvar, o
+Aplicar e o Importar mandam `{}`. Com o jogo com a autoridade, o pedido passa
+pela guarda do jogo com a origem `reconectar` e recria todos os pads vivos na
+ordem P1→P4, pela fila de nascimento do coop: o pad seguinte só é pedido depois
+de o anterior enumerar (o pad USB, no `pad_usb_enumerou`). Os números não mudam.
+Sem jogo, o pedido não recria nada e o ciclo segue como acima.
 
 ### `native.mode.set` — Modo Nativo
 

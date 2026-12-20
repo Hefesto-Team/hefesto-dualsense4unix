@@ -54,7 +54,9 @@ ORIGENS_QUE_PASSAM_COM_O_JOGO: dict[str, str] = {
     "manual": "D-A-MASCARA-POR-CONTROLE-VALE-NO-APLICAR",
     "gesto_de_perfil": "D-A-MASCARA-POR-CONTROLE-VALE-NO-APLICAR",
     "ordem_do_coop": "D-2309-FORA-DE-ORDEM-SE-RECRIA-NA-HORA",
+    "reconectar": "D-2012-O-RECONECTAR-COM-O-JOGO-ABERTO-RECRIA-OS-PADS-NA-ORDEM",
 }
+ORIGEM_DO_RECONECTAR = "reconectar"
 
 OrigemEmulacao = Literal["manual", "profile", "gesto_de_perfil"]
 
@@ -2971,6 +2973,7 @@ __all__ = [
     "EMU_FALHOU",
     "EMU_JA_ESTAVA",
     "LAUNCH_RECONCILE_INTERVAL_SEC",
+    "ORIGEM_DO_RECONECTAR",
     "ORIGENS_GESTO_DO_USUARIO",
     "ORIGENS_QUE_PASSAM_COM_O_JOGO",
     "REBACKEND_COOLDOWN_SEC",

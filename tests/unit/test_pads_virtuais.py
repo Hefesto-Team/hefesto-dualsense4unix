@@ -19253,3 +19253,115 @@ def test_a_foto_do_lancamento_nunca_conta_o_p1_que_renasce_como_ausente(
     assert set(mesa.roupas().values()) == {ROUPA_EDGE}, "premissa: os pads trocaram de roupa"
     assert fotos, "premissa: a troca escreveu a env do lançamento"
     assert all(f == (1 + secundarios, 1 + secundarios, True) for f in fotos), fotos
+
+
+from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
+
+O_RECONECTAR_RECRIA_NA_ORDEM = "D-2012-O-RECONECTAR-COM-O-JOGO-ABERTO-RECRIA-OS-PADS-NA-ORDEM"
+
+
+def _o_handler_do_reconectar(mesa: Any, params: dict[str, Any]) -> dict[str, Any]:
+    return asyncio.run(_Handlers(mesa.d)._handle_coop_sync(params))
+
+
+@pytest.mark.usefixtures("casa_da_roupa")
+@pytest.mark.parametrize("modo", ["dualsense", "xbox"])
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+@pytest.mark.parametrize("secundarios", [1, 2, 3])
+def test_o_reconectar_com_o_jogo_aberto_recria_os_pads_na_ordem_sem_renumerar(
+    monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int, modo: str
+) -> None:
+    mesa = _a_mesa_da_roupa(monkeypatch, transporte, secundarios, modo)
+    ordem = [_roupa.MAC_P1, *_roupa.SECUNDARIOS[:secundarios]]
+    numeros = mesa.mesa.numeros_de_jogador()
+    _o_jogo_aberto(mesa)
+    velhos = list(_roupa._Nascidos.todos)
+
+    with structlog.testing.capture_logs() as diario:
+        resposta = _o_handler_do_reconectar(mesa, {PEDIDO_DE_RECONECTAR: True})
+
+    novos = _roupa._Nascidos.todos[len(velhos):]
+    assert resposta["status"] == "ok"
+    assert all(p.parado for p in velhos), O_RECONECTAR_RECRIA_NA_ORDEM
+    assert [str(p.identity) for p in novos] == ordem, O_RECONECTAR_RECRIA_NA_ORDEM
+    assert mesa.mesa.numeros_de_jogador() == numeros, "o número de cada jogador não muda"
+    assert len(_roupa._linhas(diario, "coop_pads_recriados_na_ordem")) == 1
+    assert len(_roupa._linhas(diario, "pad_recriado_com_o_jogo_aberto")) == 1
+
+
+@pytest.mark.usefixtures("casa_da_roupa")
+@pytest.mark.parametrize("com_o_jogo", [False, True], ids=["sem-jogo", "jogo-aberto"])
+@pytest.mark.parametrize("pedido", [{}, {PEDIDO_DE_RECONECTAR: False}], ids=["salvar", "falso"])
+def test_o_coop_sync_sem_o_pedido_nao_para_nenhum_pad(
+    monkeypatch: pytest.MonkeyPatch, pedido: dict[str, Any], com_o_jogo: bool
+) -> None:
+    mesa = _a_mesa_da_roupa(monkeypatch, "bt", 3)
+    if com_o_jogo:
+        _o_jogo_aberto(mesa)
+    _o_handler_do_reconectar(mesa, pedido)
+    assert [p for p in _roupa._Nascidos.todos if p.parado] == [], O_RECONECTAR_RECRIA_NA_ORDEM
+    assert len(_roupa._Nascidos.todos) == 4
+
+
+@pytest.mark.usefixtures("casa_da_roupa")
+def test_o_reconectar_sem_jogo_segue_so_a_reconciliacao(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mesa = _a_mesa_da_roupa(monkeypatch, "usb", 3)
+    _o_handler_do_reconectar(mesa, {PEDIDO_DE_RECONECTAR: True})
+    assert [p for p in _roupa._Nascidos.todos if p.parado] == [], O_RECONECTAR_RECRIA_NA_ORDEM
+
+
+@pytest.mark.usefixtures("casa_da_roupa")
+@pytest.mark.parametrize("gadget", [True, False], ids=["cabo-pelo-gadget", "uinput-ou-uhid"])
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+def test_na_fila_o_pad_seguinte_so_nasce_depois_de_o_anterior_enumerar(
+    monkeypatch: pytest.MonkeyPatch, transporte: Any, gadget: bool
+) -> None:
+    mesa = _a_mesa_da_roupa(monkeypatch, transporte, 3)
+    ordem = [_roupa.MAC_P1, *_roupa.SECUNDARIOS[:3]]
+    fabrica = vp.make_virtual_pad
+
+    def _nasce_enumerando(flavor: Any, **kw: Any) -> Any:
+        pad = fabrica(flavor, **kw)
+        pad.gadget_enumerando = gadget
+        return pad
+
+    monkeypatch.setattr(vp, "make_virtual_pad", _nasce_enumerando)
+    _o_jogo_aberto(mesa)
+    velhos = len(_roupa._Nascidos.todos)
+    fio = vp.FioDeNascimento()
+    mesa.d._fio_de_nascimento = fio
+    coop = mesa.mesa
+
+    def _nascidos() -> list[Any]:
+        return _roupa._Nascidos.todos[velhos:]
+
+    def _andar_ate(quantos: int) -> None:
+        prazo = time.monotonic() + 5.0
+        while len(_nascidos()) < quantos and time.monotonic() < prazo:
+            coop._andar_a_fila()
+            time.sleep(0.005)
+        coop._andar_a_fila()
+
+    try:
+        coop.reconectar_com_o_jogo_aberto()
+        for vez, chave in enumerate(ordem, start=1):
+            _andar_ate(vez)
+            assert [str(p.identity) for p in _nascidos()] == ordem[:vez], O_RECONECTAR_RECRIA_NA_ORDEM
+            if gadget:
+                for _ in range(20):
+                    coop._andar_a_fila()
+                    time.sleep(0.005)
+                assert len(_nascidos()) == vez, (
+                    f"{O_RECONECTAR_RECRIA_NA_ORDEM}: o pad seguinte nasceu antes de {chave} enumerar"
+                )
+                _nascidos()[-1].gadget_enumerando = False
+        _andar_ate(len(ordem))
+        assert [str(p.identity) for p in _nascidos()] == ordem, O_RECONECTAR_RECRIA_NA_ORDEM
+        assert mesa.d._gamepad_device is _nascidos()[0], "o P1 renasceu e se instalou"
+        assert all(
+            coop._players[chave].vpad is pad for chave, pad in zip(ordem[1:], _nascidos()[1:], strict=True)
+        ), "cada secundário renasceu no seu lugar"
+    finally:
+        fio.parar()

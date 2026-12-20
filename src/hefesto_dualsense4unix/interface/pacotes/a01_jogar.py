@@ -14,6 +14,7 @@ from hefesto_dualsense4unix.app.actions.jogar.painel import (
     SELO_DO_GAMEPAD,
 )
 from hefesto_dualsense4unix.core import modos
+from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
 from hefesto_dualsense4unix.integrations import steam_input_do_modo
 
 from . import (
@@ -1010,7 +1011,7 @@ def reconectar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | Non
     from . import perfil
 
     try:
-        sync, renumerou = perfil.os_jogadores_de_volta(p)
+        sync, renumerou = perfil.os_jogadores_de_volta(p, reconectar=True)
     except Exception as erro:
         raise RuntimeError(_painel().RECONECTAR_SEM_SERVICO) from erro
     jogadores = sync.get("players") if isinstance(sync, dict) else None
@@ -1061,7 +1062,7 @@ PROVAS = [
                ("chamar", ["desktop.arranjo.apply"],
                 {"origin": "manual", "arranjo": "navegacao"})]},
     {"pagina": PAGINA, "gesto": "reconectar", "clique": {},
-     "chama": [("resultado", ["coop.sync"], {}),
+     "chama": [("resultado", ["coop.sync"], {PEDIDO_DE_RECONECTAR: True}),
                ("resultado", ["identity.renumber"], {})]},
     {"pagina": PAGINA,
      "gesto": "cadeado", "clique": {"evento": "click"},

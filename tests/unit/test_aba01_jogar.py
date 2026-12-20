@@ -8,9 +8,11 @@ import pytest
 from hefesto_dualsense4unix.app.actions import home_actions
 from hefesto_dualsense4unix.app.actions.jogar import painel
 from hefesto_dualsense4unix.core import modos
+from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
 from hefesto_dualsense4unix.integrations import registro_da_instalacao as rdi
 from hefesto_dualsense4unix.interface import aba01, mesa_viva, pacotes
 from hefesto_dualsense4unix.interface.pacotes import a01_jogar as jogar
+from hefesto_dualsense4unix.interface.pacotes import perfil
 from hefesto_dualsense4unix.interface.pacotes import primeiros_passos as pp
 
 TRANSPORTES = ("usb", "bt")
@@ -66,13 +68,17 @@ def _da_origem(state: dict[str, Any]) -> list[str]:
     return [t for t in _textos(state) if t.startswith("Quem pôs")]
 
 
+O_RECONECTAR_PEDE_O_RENASCER = "D-2012-O-RECONECTAR-COM-O-JOGO-ABERTO-RECRIA-OS-PADS-NA-ORDEM"
+
 class _Ponte:
     def __init__(self, respostas: dict[str, Any] | None = None) -> None:
         self.respostas = respostas or {}
         self.chamadas: list[str] = []
+        self.pedidos: list[tuple[str, dict[str, Any]]] = []
 
-    def resultado(self, metodo: str, **_: Any) -> Any:
+    def resultado(self, metodo: str, **params: Any) -> Any:
         self.chamadas.append(metodo)
+        self.pedidos.append((metodo, params))
         valor = self.respostas.get(metodo)
         if isinstance(valor, Exception):
             raise valor
@@ -277,6 +283,20 @@ def test_o_reconectar_vai_na_ordem_e_o_numero_novo_nao_vira_recado(
     ctx = pacotes.Contexto(state=_mesa(transporte, jogador), mesa=[], conectados=[], estados={})
     assert jogar.reconectar(ctx, {}, p) is None
     assert p.chamadas == ["coop.sync", "identity.renumber"]
+    assert p.pedidos[0] == ("coop.sync", {PEDIDO_DE_RECONECTAR: True}), O_RECONECTAR_PEDE_O_RENASCER
+
+
+def test_salvar_e_aplicar_reconciliam_sem_pedir_o_renascer_dos_pads(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(perfil, "o_radio_de_volta", lambda ctx: (0, 0))
+    p = _Ponte({"coop.sync": {"status": "ok", "players": 2, "active": True},
+                "identity.renumber": {"ok": True, "renumbered": {}}})
+    ctx = pacotes.Contexto(state=_mesa(), mesa=[], conectados=[], estados={})
+    perfil.a_volta_do_perfil(ctx, p)
+    assert ("coop.sync", {}) in p.pedidos, O_RECONECTAR_PEDE_O_RENASCER
+    assert all(PEDIDO_DE_RECONECTAR not in params for _, params in p.pedidos), (
+        O_RECONECTAR_PEDE_O_RENASCER
+    )
 
 
 @pytest.mark.parametrize(("renumerar", "recado"), [

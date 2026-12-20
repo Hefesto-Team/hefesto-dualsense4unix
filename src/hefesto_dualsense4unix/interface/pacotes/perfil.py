@@ -293,8 +293,10 @@ def com_a_carona(frase: str = "") -> str:
     return f"{frase} · {resultado.frase}" if frase else resultado.frase
 
 
-def os_jogadores_de_volta(p: Any) -> tuple[Any, Any]:
-    sync = p.resultado("coop.sync")
+def os_jogadores_de_volta(p: Any, *, reconectar: bool = False) -> tuple[Any, Any]:
+    from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
+
+    sync = p.resultado("coop.sync", **({PEDIDO_DE_RECONECTAR: True} if reconectar else {}))
     try:
         renumerou = p.resultado("identity.renumber")
     except Exception:

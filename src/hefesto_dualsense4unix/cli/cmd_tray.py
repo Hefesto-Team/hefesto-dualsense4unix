@@ -91,7 +91,9 @@ def _definir_o_modo(ligado: bool) -> bool:
 
 
 def _reconectar_os_controles() -> bool:
-    primeiro = _chamar("coop.sync") is not None
+    from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
+
+    primeiro = _chamar("coop.sync", {PEDIDO_DE_RECONECTAR: True}) is not None
     segundo = _chamar("identity.renumber") is not None
     return primeiro and segundo
 
