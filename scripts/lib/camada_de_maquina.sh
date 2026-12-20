@@ -30,11 +30,36 @@ anotar_reinicio_pendente() {
     return 0
 }
 
+largada_no_disco() {
+    local _d="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/launch_env"
+    local _arq _k _v _appid="" _epoch="" _pid="" _saida="" _pid_saida=""
+    for _arq in last_run last_exit; do
+        [[ -f "${_d}/${_arq}" ]] || continue
+        while IFS='=' read -r _k _v || [[ -n "${_k}" ]]; do
+            _v="${_v#"${_v%%[![:space:]]*}"}"
+            _v="${_v%"${_v##*[![:space:]]}"}"
+            [[ "${_v}" =~ ^[0-9]+$ ]] || continue
+            case "${_arq}:${_k}" in
+                last_run:appid) _appid="$((10#${_v}))" ;;
+                last_run:epoch) _epoch="$((10#${_v}))" ;;
+                last_run:pid) _pid="$((10#${_v}))" ;;
+                last_exit:epoch) _saida="$((10#${_v}))" ;;
+                last_exit:pid) _pid_saida="$((10#${_v}))" ;;
+            esac
+        done < "${_d}/${_arq}"
+    done
+    [[ -n "${_appid}" && -n "${_epoch}" ]] && (( _appid > 0 )) || return 1
+    (( $(date +%s) - _epoch <= 900 )) || return 1
+    [[ -n "${_pid}" ]] && (( _pid > 0 )) && kill -0 "${_pid}" 2>/dev/null || return 1
+    [[ -z "${_saida}" ]] || (( _saida < _epoch )) && return 0
+    [[ -n "${_pid_saida}" && "${_pid_saida}" != "${_pid}" ]]
+}
+
 jogo_em_cena() {
     local _rc=0
     python3 -I "${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py" \
         --ha-jogo --proc "${HEFESTO_RAIZ_PROC:-/proc}" >/dev/null 2>&1 || _rc=$?
-    [[ "${_rc}" -ne 10 ]]
+    [[ "${_rc}" -ne 10 ]] || largada_no_disco
 }
 
 arquivo_da_troca_adiada() {

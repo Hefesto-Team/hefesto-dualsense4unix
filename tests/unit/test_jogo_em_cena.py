@@ -1339,8 +1339,18 @@ def _proc(tmp_path: Path, *, jogo: bool) -> Path:
     return raiz
 
 
+def _estado_com_a_largada(tmp_path: Path, largada: bool) -> Path:
+    estado = tmp_path / "estado"
+    if largada:
+        pasta = estado / "hefesto-dualsense4unix" / "launch_env"
+        pasta.mkdir(parents=True)
+        (pasta / "last_run").write_text(
+            f"appid=4321\nepoch={int(time.time())}\npid={os.getpid()}\n", encoding="utf-8")
+    return estado
+
+
 def _install_broker_host(
-    tmp_path: Path, *, jogo: bool, ja_pendente: str = ""
+    tmp_path: Path, *, jogo: bool, ja_pendente: str = "", largada: bool = False
 ) -> tuple[list[str], Path]:
     texto = CAMADA.read_text(encoding="utf-8")
     diario = tmp_path / "sudo.txt"
@@ -1349,6 +1359,7 @@ def _install_broker_host(
         pendencia.parent.mkdir(parents=True, exist_ok=True)
         pendencia.write_text(ja_pendente, encoding="utf-8")
     roteiro = "\n".join([
+        _funcao(texto, "largada_no_disco"),
         _funcao(texto, "jogo_em_cena"),
         _funcao(texto, "arquivo_da_troca_adiada"),
         _funcao(texto, "adiar_para_o_fim_do_jogo"),
@@ -1364,6 +1375,7 @@ def _install_broker_host(
         **os.environ,
         "ROOT_DIR": str(RAIZ),
         "HOME": str(tmp_path / "lar"),
+        "XDG_STATE_HOME": str(_estado_com_a_largada(tmp_path, largada)),
         "HEFESTO_RAIZ_PROC": str(_proc(tmp_path, jogo=jogo)),
         "HEFESTO_TROCA_NO_FIM_DO_JOGO": str(pendencia),
     }
@@ -1378,6 +1390,12 @@ def test_com_jogo_aberto_o_broker_nao_morre_e_a_troca_espera(tmp_path: Path) -> 
     chamadas, pendencia = _install_broker_host(tmp_path, jogo=True)
     assert not [c for c in chamadas if "SIGKILL" in c or "restart" in c]
     assert any("install -Dm755" in c for c in chamadas)
+    assert pendencia.read_text(encoding="utf-8").split() == ["broker"]
+
+
+def test_com_a_largada_armada_o_install_nao_troca_o_broker(tmp_path: Path) -> None:
+    chamadas, pendencia = _install_broker_host(tmp_path, jogo=False, largada=True)
+    assert not [c for c in chamadas if "SIGKILL" in c or "restart" in c], LARGADA_E_JOGO
     assert pendencia.read_text(encoding="utf-8").split() == ["broker"]
 
 
@@ -1864,6 +1882,48 @@ def test_todo_chamador_que_reinicia_conta_a_largada_armada(
     assert pergunta(), LARGADA_E_JOGO
     _largada_no_disco(tmp_path, acabou=True)
     assert not pergunta()
+
+
+_AGORA = int(time.time())
+_EU = os.getpid()
+_MORTO = int(PID_ACIMA_DO_TETO_DO_KERNEL)
+
+
+@pytest.mark.parametrize(
+    ("rodou", "saiu", "armada"),
+    [
+        (None, None, False),
+        (f"appid=4321\nepoch={_AGORA}\npid={_EU}\n", None, True),
+        (f"appid=4321\nepoch={_AGORA}\npid={_EU}\n", f"epoch={_AGORA}\npid={_EU}\n", False),
+        (f"appid=4321\nepoch={_AGORA}\npid={_EU}\n", f"epoch={_AGORA}\npid=1\n", True),
+        (f"appid=4321\nepoch={_AGORA}\npid={_EU}\n", f"epoch={_AGORA - 5}\npid={_EU}\n", True),
+        (f"appid=4321\nepoch={_AGORA}\npid={_EU}\n", f"epoch={_AGORA}\n", False),
+        (f"appid=4321\nepoch={_AGORA}\npid={_MORTO}\n", None, False),
+        (f"appid=4321\nepoch={_AGORA - 1000}\npid={_EU}\n", None, False),
+        (f"appid=0\nepoch={_AGORA}\npid={_EU}\n", None, False),
+        (f"appid=4321\nepoch= {_AGORA} \npid={_EU}", None, True),
+    ],
+    ids=["sem-marcador", "armada", "saiu-este", "saiu-o-anterior", "saida-velha",
+         "saida-sem-pid", "pid-morto", "marcador-velho", "sem-appid", "espacos"],
+)
+def test_o_install_le_a_largada_como_o_servico(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, rodou: str | None, saiu: str | None,
+    armada: bool,
+) -> None:
+    from hefesto_dualsense4unix.utils.session import o_jogo_em_cena_no_disco
+
+    pasta = tmp_path / "estado" / "hefesto-dualsense4unix" / "launch_env"
+    pasta.mkdir(parents=True)
+    for nome, texto in (("last_run", rodou), ("last_exit", saiu)):
+        if texto is not None:
+            (pasta / nome).write_text(texto, encoding="utf-8")
+    monkeypatch.setattr(le, "launch_env_dir", lambda ensure=False: pasta)
+    roteiro = _funcao(CAMADA.read_text(encoding="utf-8"), "largada_no_disco") + "largada_no_disco\n"
+    no_install = subprocess.run(
+        ["bash", "-c", roteiro], check=False, timeout=30,
+        env={**os.environ, "XDG_STATE_HOME": str(tmp_path / "estado")},
+    ).returncode == 0
+    assert (o_jogo_em_cena_no_disco() is not None, no_install) == (armada, armada), LARGADA_E_JOGO
 
 
 _AVALIADOR = (
