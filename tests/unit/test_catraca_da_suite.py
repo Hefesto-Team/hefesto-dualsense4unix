@@ -861,7 +861,9 @@ def test_o_teclado_virtual_abre_o_no_so_fora_do_modo_simulado(
 ) -> None:
     import types
 
+    from hefesto_dualsense4unix.integrations import uinput_keyboard
     from hefesto_dualsense4unix.integrations.uinput_keyboard import UinputKeyboardDevice
+    from hefesto_dualsense4unix.utils import xdg_paths
 
     criados: list[str] = []
 
@@ -875,10 +877,11 @@ def test_o_teclado_virtual_abre_o_no_so_fora_do_modo_simulado(
     modulo = types.ModuleType("uinput")
     modulo.Device = _No  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "uinput", modulo)
+    monkeypatch.setattr(uinput_keyboard, "fake_mode_enabled", xdg_paths.fake_mode_enabled)
     monkeypatch.setenv(CHAVE, valor)
     teclado = UinputKeyboardDevice()
 
-    assert teclado.start() is abre, SIMULADO_NAO_TOCA
+    assert teclado.start() is True, f"{PAD_DE_PAPEL}: o teclado do simulado nasce de papel"
     assert bool(criados) is abre, f"{SIMULADO_NAO_TOCA}: {criados}"
     teclado.stop()
 
@@ -963,7 +966,7 @@ def _nasce_no(chamada: Any, fabricas: set[str]) -> bool:
     if funcao.attr == "montar_pad_usb":
         return True
     dono = funcao.value.id if isinstance(funcao.value, ast.Name) else ""
-    if (dono, funcao.attr) == ("uinput", "Device"):
+    if (dono, funcao.attr) in {("uinput", "Device"), ("evdev", "UInput")}:
         return True
     if (dono, funcao.attr) != ("os", "open") or not chamada.args:
         return False

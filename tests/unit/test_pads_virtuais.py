@@ -18414,6 +18414,19 @@ def _o_mouse(classe: str) -> Any:
     return getattr(uinput_mouse, classe)().start()
 
 
+def _o_teclado() -> Any:
+    from hefesto_dualsense4unix.integrations.uinput_keyboard import UinputKeyboardDevice
+
+    return UinputKeyboardDevice().start()
+
+
+def _o_modo_mouse() -> Any:
+    from hefesto_dualsense4unix.daemon.subsystems.mouse import TabelaNoJogo
+
+    cfg = SimpleNamespace(mouse_speed=6, mouse_scroll_speed=1, poll_hz=60)
+    return TabelaNoJogo({}, {}, ligada=True)._abrir(SimpleNamespace(config=cfg))
+
+
 def _o_uhid() -> Any:
     from hefesto_dualsense4unix.integrations.uhid_blueprint import canonical_blueprint
 
@@ -18425,6 +18438,8 @@ _CRIADORES_DE_NO: dict[str, Callable[[], Any]] = {
     "pad uinput": lambda: UinputGamepad.for_flavor("xbox").start(),
     "mouse": lambda: _o_mouse("UinputMouseDevice"),
     "cursor do toque": lambda: _o_mouse("CursorDoToque"),
+    "teclado": _o_teclado,
+    "o modo mouse que o jogo liga": _o_modo_mouse,
     "pad uhid": _o_uhid,
     "pad usb": lambda: uhid_gamepad._pedir_ao_broker("serial", b"", "aabbcc000001", (1, 2)),
     "o pad xbox que o jogo liga": lambda: _o_pad_pedido("xbox"),
@@ -18440,7 +18455,7 @@ def test_no_modo_simulado_nenhum_criador_abre_no_de_verdade(
     import evdev
     import uinput as python_uinput
 
-    from hefesto_dualsense4unix.integrations import hidraw_broker_client, uinput_mouse
+    from hefesto_dualsense4unix.integrations import hidraw_broker_client, uinput_keyboard, uinput_mouse
     from hefesto_dualsense4unix.integrations import uinput_gamepad as ug
     from hefesto_dualsense4unix.utils import xdg_paths
 
@@ -18460,7 +18475,7 @@ def test_no_modo_simulado_nenhum_criador_abre_no_de_verdade(
 
     def _abrir(caminho: Any, *a: Any, **kw: Any) -> int:
         if str(caminho) in (uhid_gamepad.UHID_NODE, "/dev/uinput"):
-            abertos.append("uhid")
+            abertos.append(str(caminho))
             raise PermissionError(caminho)
         return abrir(caminho, *a, **kw)
 
@@ -18470,7 +18485,7 @@ def test_no_modo_simulado_nenhum_criador_abre_no_de_verdade(
 
     no_do_uhid = tmp_path / "uhid"
     no_do_uhid.write_bytes(b"")
-    for modulo in (ug, uinput_mouse, uhid_gamepad):
+    for modulo in (ug, uinput_mouse, uinput_keyboard, uhid_gamepad):
         monkeypatch.setattr(modulo, "fake_mode_enabled", xdg_paths.fake_mode_enabled)
     monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_FAKE", simulado)
     monkeypatch.setattr(uhid_gamepad, "UHID_NODE", str(no_do_uhid))
@@ -18487,7 +18502,8 @@ def test_no_modo_simulado_nenhum_criador_abre_no_de_verdade(
         assert uhid_gamepad.uhid_available() is False, PAD_DE_PAPEL
         if criador.startswith("o pad"):
             assert isinstance(volta, ug.NoDePapel), f"{PAD_DE_PAPEL}: o simulado segue emulando"
-        elif criador in ("pad uinput", "mouse", "cursor do toque"):
+        elif criador in ("pad uinput", "mouse", "cursor do toque", "teclado",
+                         "o modo mouse que o jogo liga"):
             assert volta is True, f"{PAD_DE_PAPEL}: o simulado segue emulando no papel"
     else:
         assert abertos, f"fora do modo simulado o {criador} nasce de verdade"

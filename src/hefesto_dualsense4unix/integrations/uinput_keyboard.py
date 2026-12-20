@@ -93,9 +93,6 @@ class UinputKeyboardDevice:
     def start(self) -> bool:
         if self._device is not None:
             return True
-        if fake_mode_enabled():
-            logger.info("keyboard_emulator_simulado", name=self.name)
-            return False
         try:
             import uinput
         except ImportError:
@@ -106,7 +103,12 @@ class UinputKeyboardDevice:
         try:
             self._eventos = _eventos_do_no(uinput)
             caps = _build_capabilities()
-            self._device = uinput.Device(caps, name=self.name)
+            if fake_mode_enabled():
+                from hefesto_dualsense4unix.integrations.uinput_gamepad import NoDePapel
+
+                self._device = NoDePapel(self.name)
+            else:
+                self._device = uinput.Device(caps, name=self.name)
             self._capacidades = frozenset(self._eventos)
             self._uinput_mod = uinput
             logger.info("keyboard_emulator_opened", name=self.name)
