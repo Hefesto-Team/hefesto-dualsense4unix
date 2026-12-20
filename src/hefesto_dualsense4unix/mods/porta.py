@@ -1467,7 +1467,7 @@ class Porta:
     def _contar_a_recusa(self, mod_id: str, recusa: RecusaError) -> None:
         if not recusa.conta:
             return
-        fila =self._recusas.setdefault(mod_id, deque(maxlen=GUARDA_DAS_RECUSAS))
+        fila = self._recusas.setdefault(mod_id, deque(maxlen=GUARDA_DAS_RECUSAS))
         fila.append((self._relogio(), self._parede(), recusa.codigo,
                      " ".join(recusa.frase.split())[:TETO_DA_FRASE_DA_RECUSA]))
         if self.ao_recusar is not None:

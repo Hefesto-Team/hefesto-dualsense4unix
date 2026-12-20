@@ -6780,11 +6780,10 @@ def test_pedir_a_secao_nao_entregue_nao_barra_e_o_pedido_sem_permissao_segue_bar
 
     async def roteiro(pedir: Callable[..., Any], porta: Porta) -> dict[str, Any]:
         mesa.ler(_perfil(MODO_AUTOMATICO, {P2_E19: DELA}))
-        recusadas = []
-        for vez in range(vezes):
-            uniq = (P1_E19, P2_E19, P3, P4)[vez % 4]
-            for metodo in ("leds.set", "vibracao.set", "vibracao.escala"):
-                recusadas.append(await pedir(metodo, {"uniq": uniq, **ESCREVEM[metodo][1]}))
+        pedidos = [(m, u) for m in sorted(set(ESCREVEM) - {"gatilho.set"})
+                   for u in (P1_E19, P2_E19, P3, P4)]
+        assert len(pedidos) >= vezes
+        recusadas = [await pedir(m, {"uniq": u, **ESCREVEM[m][1]}) for m, u in pedidos]
         gatilho = await pedir("gatilho.set", {"uniq": P2_E19, **ESCREVEM["gatilho.set"][1]})
         secao = _linha_do_cartao(porta)
         abusos = [await pedir("lancador.jogos", {"jogos": []}) for _ in range(vezes)]
@@ -6802,7 +6801,7 @@ def test_pedir_a_secao_nao_entregue_nao_barra_e_o_pedido_sem_permissao_segue_bar
     assert all(p.get("error", {}).get("code") == CODE_SEM_PERMISSAO for p in r["abusos"]), (
         r["abusos"][0])
     assert r["abuso"] is not None and r["abuso"].total == vezes, (
-        "o pedido sem permissão é o abuso que a «Barrada» conta, e só ele")
+        f"o pedido sem permissão é o abuso que a «Barrada» conta, e só ele ({r['abuso']})")
 
 
 class _Processo:
