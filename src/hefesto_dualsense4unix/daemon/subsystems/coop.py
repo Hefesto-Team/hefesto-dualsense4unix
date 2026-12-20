@@ -663,6 +663,11 @@ class CoopManager:
         self._materialize_launch_env()
         return ordem
 
+    def atender_o_reconectar(self, params: object) -> list[str]:
+        if not isinstance(params, dict) or params.get(PEDIDO_DE_RECONECTAR) is not True:
+            return []
+        return self.reconectar_com_o_jogo_aberto()
+
     def reconectar_com_o_jogo_aberto(self) -> list[str]:
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
             ORIGEM_DO_RECONECTAR,

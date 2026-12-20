@@ -4466,15 +4466,13 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         if self.daemon is None:
             raise ValueError("daemon não disponível para reconciliar o co-op")
         from hefesto_dualsense4unix.daemon.subsystems.coop import (
-            PEDIDO_DE_RECONECTAR,
             descobrir_os_nos,
             get_coop_manager,
         )
 
         coop = get_coop_manager(self.daemon)
         coop.sync(force=True, nos=await asyncio.to_thread(descobrir_os_nos))
-        if (params or {}).get(PEDIDO_DE_RECONECTAR) is True:
-            coop.reconectar_com_o_jogo_aberto()
+        coop.atender_o_reconectar(params)
         players = coop.player_count()
         return {
             "status": "ok",

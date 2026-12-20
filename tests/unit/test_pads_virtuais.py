@@ -4958,12 +4958,17 @@ class _CoopFalso:
         self._players = players
         self._active = active
         self.syncs: list[bool] = []
+        self.pedidos_de_reconectar: list[Any] = []
         self.disables = 0
 
     def sync(
         self, *, force: bool = False, origem: str | None = None, nos: Any = None
     ) -> None:
         self.syncs.append(force)
+
+    def atender_o_reconectar(self, params: Any) -> list[str]:
+        self.pedidos_de_reconectar.append(params)
+        return []
 
     def disable(self) -> None:
         self.disables += 1
@@ -5040,6 +5045,7 @@ class TestCoopSyncTemDono:
 
         assert coop.syncs == [True], "o ciclo não foi FORÇADO — o tick quieto não recria"
         assert resultado == {"status": "ok", "players": 4, "active": True}
+        assert coop.pedidos_de_reconectar == [{}], "o handler leva o pedido ao coop como veio"
 
     @pytest.mark.asyncio
     async def test_nao_liga_nao_desliga_e_nao_persiste(self) -> None:
