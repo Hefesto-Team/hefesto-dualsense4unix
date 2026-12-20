@@ -84,11 +84,19 @@ class EsperaSemJogo:
         self.desde = None
 
 
-def _jogo_aberto() -> bool:
+def largada_armada(daemon: Any = None) -> bool:
+    from hefesto_dualsense4unix.utils.session import o_jogo_em_cena_no_disco
+
+    if getattr(daemon, "_pad_travado_pelo_lancamento", None) is not None:
+        return True
+    return o_jogo_em_cena_no_disco() is not None
+
+
+def _jogo_aberto(daemon: Any = None) -> bool:
     from hefesto_dualsense4unix.integrations import uhid_gamepad
 
     try:
-        return bool(uhid_gamepad.JOGO_ABERTO())
+        return largada_armada(daemon) or bool(uhid_gamepad.JOGO_ABERTO())
     except Exception as erro:
         logger.warning("troca_no_fim_do_jogo_sem_resposta_do_jogo", err=str(erro))
         return True

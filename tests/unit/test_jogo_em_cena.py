@@ -1774,6 +1774,98 @@ def test_o_disparo_que_falha_devolve_a_pendencia(monkeypatch: pytest.MonkeyPatch
     assert troca.arquivo_da_troca().read_text(encoding="utf-8").split() == ["daemon", "recarga"]
 
 
+LARGADA_E_JOGO = "D-2012-A-LARGADA-ARMADA-CONTA-COMO-JOGO-ABERTO"
+
+
+def _largada_no_disco(pasta: Path, *, acabou: bool = False) -> None:
+    epoch = int(time.time())
+    (pasta / "last_run").write_text(
+        f"appid=4321\nepoch={epoch}\npid={os.getpid()}\n", encoding="utf-8")
+    if acabou:
+        (pasta / "last_exit").write_text(f"epoch={epoch}\npid={os.getpid()}\n", encoding="utf-8")
+
+
+def _sem_jogo_no_pad(monkeypatch: pytest.MonkeyPatch, pasta: Path) -> None:
+    monkeypatch.setattr(le, "launch_env_dir", lambda ensure=False: pasta)
+    monkeypatch.setattr(uhid_gamepad, "JOGO_ABERTO", lambda: False)
+
+
+@pytest.mark.parametrize("largada", ["trava-do-servico", "marcador-do-lancador", None])
+def test_a_troca_adiada_espera_a_largada_que_arma_depois_do_jogo_fechar(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, largada: str | None
+) -> None:
+    _sem_jogo_no_pad(monkeypatch, tmp_path)
+    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
+    troca.arquivo_da_troca().write_text("broker\ndaemon\n", encoding="utf-8")
+    disparos: list[list[str]] = []
+    monkeypatch.setattr(troca, "disparar", lambda itens: disparos.append(list(itens)))
+    daemon = type("Daemon", (), {})()
+
+    def tique(instante: float) -> None:
+        asyncio.run(lifecycle._a_troca_que_o_jogo_adiou(daemon, relogio=lambda: instante))
+
+    def armar(armada: bool) -> None:
+        if largada == "trava-do-servico":
+            daemon._pad_travado_pelo_lancamento = (4321, time.time()) if armada else None
+        else:
+            _largada_no_disco(tmp_path, acabou=not armada)
+
+    tique(0.0)
+    if largada is None:
+        tique(10.0)
+        assert disparos == [["broker", "daemon"]]
+        return
+    armar(True)
+    for instante in (10.0, 30.0):
+        tique(instante)
+    assert disparos == [], LARGADA_E_JOGO
+    armar(False)
+    for instante in (31.0, 40.0):
+        tique(instante)
+    assert disparos == [], LARGADA_E_JOGO
+    tique(41.0)
+    assert disparos == [["broker", "daemon"]]
+
+
+def test_a_vigia_fora_do_servico_espera_a_largada_do_lancador(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _sem_jogo_no_pad(monkeypatch, tmp_path)
+    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
+    troca.arquivo_da_troca().write_text("daemon\n", encoding="utf-8")
+    _largada_no_disco(tmp_path)
+    agora = [0.0]
+    aplicados: list[tuple[float, list[str]]] = []
+
+    def dormir(passo: float) -> None:
+        agora[0] += passo
+        if agora[0] == 20.0:
+            _largada_no_disco(tmp_path, acabou=True)
+
+    def aplicar_os(itens: Any) -> list[str]:
+        aplicados.append((agora[0], list(itens)))
+        return list(itens)
+
+    assert troca.esperar(aplicar_os=aplicar_os, relogio=lambda: agora[0], dormir=dormir,
+                         prazo_s=120.0) == 0
+    assert aplicados == [(30.0, ["daemon"])], LARGADA_E_JOGO
+
+
+@pytest.mark.parametrize("modulo", ["troca_no_fim_do_jogo", "atualizador", "versao_ao_abrir"])
+def test_todo_chamador_que_reinicia_conta_a_largada_armada(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, modulo: str
+) -> None:
+    import importlib
+
+    pergunta = importlib.import_module(f"hefesto_dualsense4unix.app.actions.{modulo}")._jogo_aberto
+    _sem_jogo_no_pad(monkeypatch, tmp_path)
+    assert not pergunta()
+    _largada_no_disco(tmp_path)
+    assert pergunta(), LARGADA_E_JOGO
+    _largada_no_disco(tmp_path, acabou=True)
+    assert not pergunta()
+
+
 _AVALIADOR = (
     "~/.steam/debian-installation/ubuntu12_32/reaper SteamLaunch AppId={appid} "
     "Install=1 -- ~/.steam/debian-installation/ubuntu12_32/steam-launch-wrapper "

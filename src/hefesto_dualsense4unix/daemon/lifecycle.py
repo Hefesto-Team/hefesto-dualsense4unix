@@ -4464,7 +4464,6 @@ async def _a_troca_que_o_jogo_adiou(
     daemon: Any, *, relogio: Callable[[], float] = time.monotonic
 ) -> None:
     from hefesto_dualsense4unix.app.actions import troca_no_fim_do_jogo as troca
-    from hefesto_dualsense4unix.integrations import uhid_gamepad
 
     try:
         if not await asyncio.to_thread(troca.troca_pendente):
@@ -4473,7 +4472,7 @@ async def _a_troca_que_o_jogo_adiou(
         if espera is None:
             espera = troca.EsperaSemJogo()
             daemon._espera_da_troca = espera
-        jogo = await asyncio.to_thread(uhid_gamepad.JOGO_ABERTO)
+        jogo = await asyncio.to_thread(troca._jogo_aberto, daemon)
         if not espera.fechou_de_vez(jogo, relogio()):
             return
         espera.zerar()
