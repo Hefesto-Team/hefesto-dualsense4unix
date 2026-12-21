@@ -8132,7 +8132,9 @@ for arg in "$@"; do
 done
 exec "$@"
 """
-_DO_SISTEMA = re.compile(r"(?<![\w.}/-])/(etc|run|var/lib|usr/local/lib|usr/share/polkit-1)/")
+_DO_SISTEMA = re.compile(
+    r"(?<![\w.}/-])/(etc|run|var/lib|usr/local/lib|usr/share/polkit-1|usr/share/alsa)/")
+_GANCHO_DA_UCM = "Sony Interactive Entertainment DualSense Wireless Controller at usb-0000:00:14.0-.conf"
 
 
 def _trecho_do_desinstalar(texto: str, comeco: str, fim: str = r"^fi\n") -> str:
@@ -8153,7 +8155,12 @@ def _maquina_instalada(raiz: Path) -> dict[str, Path]:
         "binario": lib / "hefesto-hidraw-broker",
         "velho": raiz / "etc/modules-load.d/hefesto.conf",
         "bluez": raiz / "etc/bluetooth/main.conf",
+        "ucm_verbo": raiz / "usr/share/alsa/ucm2/USB-Audio/Hefesto/DualSense-HiFi.conf",
+        "ucm_gancho": raiz / "usr/share/alsa/ucm2/conf.d/USB-Audio" / _GANCHO_DA_UCM,
     }
+    for nome, molde in (("ucm_verbo", "DualSense-HiFi.conf"), ("ucm_gancho", "DualSense-gancho.conf")):
+        pecas[nome].parent.mkdir(parents=True, exist_ok=True)
+        pecas[nome].write_bytes((RAIZ / "assets/ucm" / molde).read_bytes())
     pecas["desempenho"].write_text("[Service]\nExecStart=/bin/true\n", encoding="utf-8")
     for nome in ("servico", "socket"):
         pecas[nome].write_text(
@@ -8182,20 +8189,16 @@ def _maquina_instalada(raiz: Path) -> dict[str, Path]:
     return pecas
 
 
-def _desinstalar_na_raiz_de_mentira(raiz: Path, terminal: bool = False
-                                    ) -> subprocess.CompletedProcess[str]:
-    texto = (RAIZ / "uninstall.sh").read_text(encoding="utf-8")
-    trechos = [
-        _trecho_do_desinstalar(texto, r'SUDO_KEEPALIVE_PID=""', r"^trap _cleanup_sudo_keepalive EXIT\n"),
-        "_start_sudo_keepalive() { :; }\nacquire_sudo\n",
-        f"DISPARO_DO_UDEV='{raiz}/bin/disparo-do-udev'\n",
-        _trecho_do_desinstalar(texto, r"_pendencias_do_udev=\(\)"),
-        _trecho_do_desinstalar(texto, r"if \[\[ -e /etc/systemd/system/hefesto-desempenho\.service"),
-        _trecho_do_desinstalar(texto, r"if sudo -n true 2>/dev/null; then\n    log \"removendo config do BlueZ"),
-        _trecho_do_desinstalar(texto, r"BROKER_BIN="),
-        'command -v sudo > "${RAIZ_DE_MENTIRA}/o-sudo-do-filho"\n',
-    ]
-    roteiro = ("set -euo pipefail\nlog() { printf '[uninstall] %s\\n' \"$*\"; }\n"
+def _o_sudo_do_roteiro(texto: str) -> list[str]:
+    fonte = re.findall(r'^source "\$\{ROOT_DIR\}/scripts/lib/o_sudo_dos_filhos\.sh"\n', texto, re.M)
+    return [*fonte, _trecho_do_desinstalar(
+        texto, r'SUDO_KEEPALIVE_PID=""', r"^trap _cleanup_sudo_keepalive EXIT\n"),
+        "_start_sudo_keepalive() { :; }\nacquire_sudo\n"]
+
+
+def _rodar_na_raiz_de_mentira(raiz: Path, trechos: list[str], terminal: bool
+                              ) -> subprocess.CompletedProcess[str]:
+    roteiro = ("set -euo pipefail\nlog() { printf '[uninstall] %s\\n' \"$*\"; }\nwarn() { log \"$*\"; }\n"
                f"DRY_RUN=0 _NEEDS_SUDO=1 REMOVE_UDEV=1 KEEP_CONFIG=0 ROOT_DIR='{RAIZ}'\n"
                + _DO_SISTEMA.sub(lambda m: f"{raiz}/{m.group(1)}/", "".join(trechos)))
     tmp = raiz / "tmp"
@@ -8205,11 +8208,11 @@ def _desinstalar_na_raiz_de_mentira(raiz: Path, terminal: bool = False
         "RAIZ_DE_MENTIRA": str(raiz), "SUDO_ASKPASS": str(raiz / "bin/pedir-a-senha"),
         "HEFESTO_DESEMPENHO_RAIZ": str(raiz), "HEFESTO_DESEMPENHO_SUDO": "sudo",
         "HEFESTO_BT_ETC": str(raiz / "etc/bluetooth"), "LC_ALL": "C.UTF-8",
+        "HEFESTO_UCM_RAIZ": str(raiz / "usr/share/alsa/ucm2"),
     }
-    if not terminal:
-        return subprocess.run(["bash", "-c", roteiro], env=ambiente, capture_output=True,
-                              text=True, timeout=60, start_new_session=True,
-                              stdin=subprocess.DEVNULL)
+    ucm = raiz / "usr/share/alsa/ucm2"
+    if ucm.is_dir():
+        ucm.chmod(0o555)
     mestre, escravo = os.openpty()
 
     def _com_terminal() -> None:
@@ -8217,11 +8220,33 @@ def _desinstalar_na_raiz_de_mentira(raiz: Path, terminal: bool = False
         fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
     try:
+        if terminal:
+            return subprocess.run(["bash", "-c", roteiro], env=ambiente, capture_output=True,
+                                  text=True, timeout=60, stdin=escravo, preexec_fn=_com_terminal)
         return subprocess.run(["bash", "-c", roteiro], env=ambiente, capture_output=True,
-                              text=True, timeout=60, stdin=escravo, preexec_fn=_com_terminal)
+                              text=True, timeout=60, start_new_session=True,
+                              stdin=subprocess.DEVNULL)
     finally:
         os.close(escravo)
         os.close(mestre)
+        if ucm.is_dir():
+            ucm.chmod(0o755)
+
+
+def _desinstalar_na_raiz_de_mentira(raiz: Path, terminal: bool = False
+                                    ) -> subprocess.CompletedProcess[str]:
+    texto = (RAIZ / "uninstall.sh").read_text(encoding="utf-8")
+    trechos = [
+        *_o_sudo_do_roteiro(texto),
+        f"DISPARO_DO_UDEV='{raiz}/bin/disparo-do-udev'\n",
+        _trecho_do_desinstalar(texto, r"_pendencias_do_udev=\(\)"),
+        _trecho_do_desinstalar(texto, r"UCM_VERBO="),
+        _trecho_do_desinstalar(texto, r"if \[\[ -e /etc/systemd/system/hefesto-desempenho\.service"),
+        _trecho_do_desinstalar(texto, r"if sudo -n true 2>/dev/null; then\n    log \"removendo config do BlueZ"),
+        _trecho_do_desinstalar(texto, r"BROKER_BIN="),
+        'command -v sudo > "${RAIZ_DE_MENTIRA}/o-sudo-do-filho"\n',
+    ]
+    return _rodar_na_raiz_de_mentira(raiz, trechos, terminal)
 
 
 def test_o_uninstall_sem_terminal_tira_o_broker_o_desempenho_o_bluez_e_o_nome_velho(
@@ -8261,3 +8286,4 @@ def test_com_terminal_o_sudo_dos_filhos_segue_o_de_sempre(tmp_path: Path) -> Non
     assert feito.returncode == 0, dito
     assert (tmp_path / "o-sudo-do-filho").read_text().strip() == str(tmp_path / "bin/sudo"), dito
     assert not pecas["desempenho"].exists() and not pecas["servico"].exists(), dito
+

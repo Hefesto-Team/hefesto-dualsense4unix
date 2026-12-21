@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-RAIZ_UCM="/usr/share/alsa/ucm2"
+RAIZ_UCM="${HEFESTO_UCM_RAIZ:-/usr/share/alsa/ucm2}"
 SYSFS="/sys"
 ACAO="aplicar"
 while [[ $# -gt 0 ]]; do
@@ -16,7 +16,7 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
-readonly MARCADOR="hefesto-ucm-dualsense"
+readonly MARCADOR="/USB-Audio/Hefesto/DualSense-HiFi.conf"
 readonly FABRICANTE="Sony Interactive Entertainment"
 readonly MODELOS=("DualSense Wireless Controller" "DualSense Edge Wireless Controller")
 readonly CORTE=79
