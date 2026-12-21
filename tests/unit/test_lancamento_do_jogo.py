@@ -1900,7 +1900,7 @@ def runtime() -> Iterator[Path]:
 def _o_pad_fica_no_padrao(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     pedidas: list[int] = []
     monkeypatch.setattr(gamepad, "vestir_a_roupa", lambda _d, roupa: pedidas.append(roupa) or [])
-    monkeypatch.setattr(gamepad, "a_roupa_que_o_pad_veste", lambda _d: le.ROUPA_PADRAO)
+    monkeypatch.setattr(gamepad, "a_roupa_que_o_pad_veste", lambda _d: le.ROUPA_FORA_DO_JOGO)
     return pedidas
 
 

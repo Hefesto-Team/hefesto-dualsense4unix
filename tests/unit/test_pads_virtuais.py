@@ -19128,7 +19128,7 @@ def test_o_porteiro_deixa_passar_quem_o_backend_diz_que_nao_tera_endereco() -> N
 from hefesto_dualsense4unix.daemon.subsystems.game_signal import o_arme_do_proprio_jogo
 from tests.unit import apoio_o_jogo_seguinte_veste_a_propria_roupa as _roupa
 
-A_ROUPA_ESPERA_O_JOGO = "D-2012-COM-O-JOGO-ABERTO-A-ROUPA-ESPERA-O-JOGO-FECHAR"
+A_ROUPA_ESPERA_O_JOGO = "D-2012-O-PAD-NAO-RENASCE-COM-O-JOGO-ABERTO"
 O_ARME_RECRIA_NA_ORDEM = "D-2310-O-ARME-NAO-ENCERRA-A-AUTORIDADE-DO-PROPRIO-JOGO"
 _OS_JOGADORES = [0, 1, 2, 3]
 

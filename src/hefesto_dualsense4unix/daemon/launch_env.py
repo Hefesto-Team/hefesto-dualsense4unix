@@ -84,8 +84,6 @@ def valor_disable_hidraw(pares: Iterable[tuple[int, int]]) -> str:
     return compor_lista_vidpid(pares, maiusculas=True)
 
 
-ROUPA_PADRAO = ROUPA_FORA_DO_JOGO
-
 _IGNORE_VALUE = valor_ignore_devices(
     (PAR_DUALSENSE_FISICO, PAR_STEAM_INPUT_VIRTUAL)
 )
