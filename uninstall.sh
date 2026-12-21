@@ -129,10 +129,20 @@ source "${ROOT_DIR}/scripts/lib/som_da_sessao.sh"
 source "${ROOT_DIR}/scripts/lib/a_steam_fechada_uma_vez.sh"
 
 SUDO_KEEPALIVE_PID=""
+SUDO_DOS_FILHOS=""
 _start_sudo_keepalive() {
     [[ -n "${SUDO_KEEPALIVE_PID}" ]] && return 0
     ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null || exit 0; sleep 50; done ) &
     SUDO_KEEPALIVE_PID=$!
+}
+_os_filhos_pedem_pelo_askpass() {
+    { : </dev/tty; } 2>/dev/null && return 0
+    local real
+    real="$(command -v sudo)" || return 0
+    SUDO_DOS_FILHOS="$(mktemp -d "${TMPDIR:-/tmp}/hefesto-uninstall-sudo.XXXXXX")" || return 0
+    printf '#!/bin/sh\nexec %q -A "$@"\n' "${real}" > "${SUDO_DOS_FILHOS}/sudo"
+    chmod 700 "${SUDO_DOS_FILHOS}/sudo"
+    export PATH="${SUDO_DOS_FILHOS}:${PATH}"
 }
 acquire_sudo() {
     [[ "${EUID:-$(id -u)}" -eq 0 ]] && return 0
@@ -143,6 +153,7 @@ acquire_sudo() {
     fi
     [[ "${_NEEDS_SUDO:-1}" -eq 1 ]] || return 0
     if sudo -A -v 2>/dev/null; then
+        _os_filhos_pedem_pelo_askpass
         _start_sudo_keepalive
         return 0
     fi
@@ -157,6 +168,7 @@ acquire_sudo() {
 }
 _cleanup_sudo_keepalive() {
     [[ -n "${SUDO_KEEPALIVE_PID}" ]] && kill "${SUDO_KEEPALIVE_PID}" 2>/dev/null || true
+    [[ -z "${SUDO_DOS_FILHOS}" ]] || command rm -rf -- "${SUDO_DOS_FILHOS}"
 }
 trap _cleanup_sudo_keepalive EXIT
 
@@ -698,6 +710,15 @@ if [[ "${REMOVE_UDEV}" -eq 1 ]]; then
                    /etc/udev/rules.d/85-hefesto-o-cabo-assume.rules \
                    /etc/modules-load.d/hefesto-dualsense4unix.conf \
                    /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf
+        _nome_velho=/etc/modules-load.d/hefesto.conf
+        if [[ -f "${_nome_velho}" ]]; then
+            if [[ "$(grep -vE '^[[:space:]]*(#|$)' "${_nome_velho}" 2>/dev/null)" == "uinput" ]]; then
+                log "removendo o nome velho ${_nome_velho} (só carregava o uinput)"
+                sudo rm -f "${_nome_velho}"
+            else
+                log "aviso: ${_nome_velho} carrega mais que o uinput do Hefesto — NÃO removido"
+            fi
+        fi
         if ! sudo udevadm control --reload-rules; then
             _udevd_calado=1
             _pendencias_do_udev+=("sudo udevadm control --reload-rules")
@@ -1056,13 +1077,15 @@ if [[ -e "${BROKER_SERVICE}" || -e "${BROKER_SOCKET}" || -e "${BROKER_BIN}" ]]; 
         fi
         if [[ -f "${BROKER_OWNER_FILE}" ]]; then
             while IFS='=' read -r _bp _bsum; do
-                [[ -z "${_bp}" ]] && continue
-                if grep -qF 'instalado por hefesto-dualsense4unix' "${_bp}" 2>/dev/null \
+                [[ -n "${_bp}" && -e "${_bp}" ]] || continue
+                _bsoma="$(sha256sum "${_bp}" 2>/dev/null | awk '{print $1}')"
+                if [[ -n "${_bsum}" && "${_bsoma}" == "${_bsum}" ]] \
+                        || grep -qF 'instalado por hefesto-dualsense4unix' "${_bp}" 2>/dev/null \
                         || [[ "${_bp}" == "${BROKER_BIN}" ]]; then
                     log "removendo ${_bp}"
                     sudo rm -f "${_bp}"
                 else
-                    log "aviso: ${_bp} não carrega o header do hefesto — NÃO removido"
+                    log "aviso: ${_bp} mudou desde o install (a soma não bate com o registro de posse) — NÃO removido"
                 fi
             done < "${BROKER_OWNER_FILE}"
         else

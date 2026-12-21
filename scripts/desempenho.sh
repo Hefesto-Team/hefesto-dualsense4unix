@@ -18,7 +18,7 @@ ARQ_NVIDIA="${RAIZ}/etc/modprobe.d/hefesto-desempenho-nvidia.conf"
 ARQ_AUDIO="${RAIZ}/etc/modprobe.d/hefesto-desempenho-audio.conf"
 ARQ_ASPM="${RAIZ}/etc/tmpfiles.d/hefesto-desempenho-aspm.conf"
 
-if [[ -n "${RAIZ}" ]]; then
+if [[ -n "${RAIZ}" && -z "${HEFESTO_DESEMPENHO_SUDO:-}" ]]; then
     SUDO=()
 else
     SUDO=(sudo)
@@ -101,9 +101,9 @@ _aplicar_perfil() {
     _como_root install -Dm644 "${tmp}" "${ARQ_UNIT}" || { rm -f "${tmp}"; return 1; }
     rm -f "${tmp}"
     if [[ -z "${RAIZ}" ]]; then
-        sudo systemctl daemon-reload >/dev/null 2>&1 || true
-        sudo systemctl reset-failed hefesto-desempenho.service >/dev/null 2>&1 || true
-        if sudo systemctl enable --now hefesto-desempenho.service >/dev/null 2>&1; then
+        _como_root systemctl daemon-reload >/dev/null 2>&1 || true
+        _como_root systemctl reset-failed hefesto-desempenho.service >/dev/null 2>&1 || true
+        if _como_root systemctl enable --now hefesto-desempenho.service >/dev/null 2>&1; then
             _dizer "perfil: aplicado (${gerenciador}; a unit hefesto-desempenho.service pede Performance a cada boot)"
         else
             _dizer "aviso: perfil: a unit foi gravada e o enable falhou — habilite: sudo systemctl enable --now hefesto-desempenho.service"
@@ -178,14 +178,14 @@ cmd_remover() {
     if [[ -e "${ARQ_UNIT}" || -L "${ARQ_WANTS}" ]]; then
         achou=1
         if [[ -z "${RAIZ}" ]]; then
-            sudo systemctl disable --now hefesto-desempenho.service >/dev/null 2>&1 || true
+            _como_root systemctl disable --now hefesto-desempenho.service >/dev/null 2>&1 || true
         else
             _como_root rm -f "${ARQ_WANTS}"
         fi
         _como_root rm -f "${ARQ_UNIT}" "${ARQ_WANTS}"
         if [[ -z "${RAIZ}" ]]; then
-            sudo systemctl daemon-reload >/dev/null 2>&1 || true
-            sudo systemctl reset-failed hefesto-desempenho.service >/dev/null 2>&1 || true
+            _como_root systemctl daemon-reload >/dev/null 2>&1 || true
+            _como_root systemctl reset-failed hefesto-desempenho.service >/dev/null 2>&1 || true
         fi
         _dizer "perfil: a unit saiu (o perfil de energia de agora fica como está; para mudar: system76-power profile balanced, ou powerprofilesctl set balanced)"
     fi

@@ -43,6 +43,7 @@ from hefesto_dualsense4unix.utils.maquina import carregar_maquina
 from hefesto_dualsense4unix.utils.maquina import gravar_maquina
 from hefesto_dualsense4unix.profiles import loader
 import fcntl
+import termios
 import stat
 from types import SimpleNamespace
 import evdev
@@ -8103,3 +8104,160 @@ def test_o_ensaio_do_install_no_notebook_diz_que_aplicaria_o_desempenho(tmp_path
     assert "FARIA (root) gravar /etc/systemd/system/hefesto-desempenho.service" in saida, (
         O_DESEMPENHO_VALE_EM_TODO_PC, saida)
     assert PERGUNTOU not in saida, saida
+
+
+OS_FILHOS_PEDEM_PELO_ASKPASS = "D-2112-OS-FILHOS-DO-UNINSTALL-PEDEM-PELO-MESMO-ASKPASS"
+SUDO_SEM_TERMINAL = r"""#!/bin/bash
+raiz="${RAIZ_DE_MENTIRA:?}" a=0 n=0
+while [[ "${1:-}" == -* ]]; do
+    case "$1" in -A) a=1 ;; -n) n=1 ;; -v) ;; *) echo "sudo de mentira: $1" >&2; exit 64 ;; esac
+    shift
+done
+if { : </dev/tty; } 2>/dev/null; then chave=tty; else chave="pai-${PPID}"; fi
+printf '%s a=%s n=%s %s\n' "${chave}" "${a}" "${n}" "$*" >> "${raiz}/chamadas"
+if [[ ! -e "${raiz}/selos/${chave}" ]]; then
+    [[ "${n}" -eq 0 ]] || { echo "sudo: uma senha é necessária" >&2; exit 1; }
+    if [[ "${a}" -eq 0 ]]; then
+        echo "sudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper" >&2
+        exit 1
+    fi
+    [[ "$("${SUDO_ASKPASS:?}")" == senha-certa ]] || exit 1
+    mkdir -p "${raiz}/selos" && : > "${raiz}/selos/${chave}"
+fi
+[[ $# -gt 0 ]] || exit 0
+for arg in "$@"; do
+    case "${arg}" in /etc/*|/usr/*|/var/*|/run/*|/boot/*|/sys/*)
+        echo "FORA DA RAIZ: ${arg}" >> "${raiz}/chamadas"; exit 99 ;;
+    esac
+done
+exec "$@"
+"""
+_DO_SISTEMA = re.compile(r"(?<![\w.}/-])/(etc|run|var/lib|usr/local/lib|usr/share/polkit-1)/")
+
+
+def _trecho_do_desinstalar(texto: str, comeco: str, fim: str = r"^fi\n") -> str:
+    achado = re.search(f"^{comeco}.*?{fim}", texto, re.S | re.M)
+    assert achado is not None, f"o uninstall.sh não tem mais o trecho {comeco!r}"
+    return achado.group(0)
+
+
+def _maquina_instalada(raiz: Path) -> dict[str, Path]:
+    unidades = raiz / "etc/systemd/system"
+    lib = raiz / "usr/local/lib/hefesto-dualsense4unix"
+    for pasta in (unidades, lib, raiz / "etc/modules-load.d", raiz / "etc/bluetooth", raiz / "bin"):
+        pasta.mkdir(parents=True, exist_ok=True)
+    pecas = {
+        "desempenho": unidades / "hefesto-desempenho.service",
+        "servico": unidades / "hefesto-hidraw-broker.service",
+        "socket": unidades / "hefesto-hidraw-broker.socket",
+        "binario": lib / "hefesto-hidraw-broker",
+        "velho": raiz / "etc/modules-load.d/hefesto.conf",
+        "bluez": raiz / "etc/bluetooth/main.conf",
+    }
+    pecas["desempenho"].write_text("[Service]\nExecStart=/bin/true\n", encoding="utf-8")
+    for nome in ("servico", "socket"):
+        pecas[nome].write_text(
+            (RAIZ / f"assets/systemd/{pecas[nome].name}").read_text(encoding="utf-8"),
+            encoding="utf-8")
+    pecas["binario"].write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    pecas["binario"].chmod(0o755)
+    pecas["velho"].write_text("uinput\n", encoding="utf-8")
+    pecas["bluez"].write_text(
+        "[General]\nName=casa\n\n" + (RAIZ / "assets/bluetooth/hefesto-bt.block").read_text(
+            encoding="utf-8"), encoding="utf-8")
+    registro = raiz / ".local/state/hefesto-dualsense4unix/broker-owner.conf"
+    registro.parent.mkdir(parents=True)
+    registro.write_text("".join(
+        f"{pecas[n]}={hashlib.sha256(pecas[n].read_bytes()).hexdigest()}\n"
+        for n in ("binario", "servico", "socket")), encoding="utf-8")
+    sudo = raiz / "bin/sudo"
+    sudo.write_text(SUDO_SEM_TERMINAL, encoding="utf-8")
+    pedir = raiz / "bin/pedir-a-senha"
+    pedir.write_text("#!/bin/sh\necho senha-certa\n", encoding="utf-8")
+    for falso in ("systemctl", "udevadm", "gpasswd", "groupdel"):
+        (raiz / "bin" / falso).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    (raiz / "bin/disparo-do-udev").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    for exe in (raiz / "bin").iterdir():
+        exe.chmod(0o755)
+    return pecas
+
+
+def _desinstalar_na_raiz_de_mentira(raiz: Path, terminal: bool = False
+                                    ) -> subprocess.CompletedProcess[str]:
+    texto = (RAIZ / "uninstall.sh").read_text(encoding="utf-8")
+    trechos = [
+        _trecho_do_desinstalar(texto, r'SUDO_KEEPALIVE_PID=""', r"^trap _cleanup_sudo_keepalive EXIT\n"),
+        "_start_sudo_keepalive() { :; }\nacquire_sudo\n",
+        f"DISPARO_DO_UDEV='{raiz}/bin/disparo-do-udev'\n",
+        _trecho_do_desinstalar(texto, r"_pendencias_do_udev=\(\)"),
+        _trecho_do_desinstalar(texto, r"if \[\[ -e /etc/systemd/system/hefesto-desempenho\.service"),
+        _trecho_do_desinstalar(texto, r"if sudo -n true 2>/dev/null; then\n    log \"removendo config do BlueZ"),
+        _trecho_do_desinstalar(texto, r"BROKER_BIN="),
+        'command -v sudo > "${RAIZ_DE_MENTIRA}/o-sudo-do-filho"\n',
+    ]
+    roteiro = ("set -euo pipefail\nlog() { printf '[uninstall] %s\\n' \"$*\"; }\n"
+               f"DRY_RUN=0 _NEEDS_SUDO=1 REMOVE_UDEV=1 KEEP_CONFIG=0 ROOT_DIR='{RAIZ}'\n"
+               + _DO_SISTEMA.sub(lambda m: f"{raiz}/{m.group(1)}/", "".join(trechos)))
+    tmp = raiz / "tmp"
+    tmp.mkdir(exist_ok=True)
+    ambiente = {
+        "PATH": f"{raiz / 'bin'}:/usr/bin:/bin", "HOME": str(raiz), "TMPDIR": str(tmp),
+        "RAIZ_DE_MENTIRA": str(raiz), "SUDO_ASKPASS": str(raiz / "bin/pedir-a-senha"),
+        "HEFESTO_DESEMPENHO_RAIZ": str(raiz), "HEFESTO_DESEMPENHO_SUDO": "sudo",
+        "HEFESTO_BT_ETC": str(raiz / "etc/bluetooth"), "LC_ALL": "C.UTF-8",
+    }
+    if not terminal:
+        return subprocess.run(["bash", "-c", roteiro], env=ambiente, capture_output=True,
+                              text=True, timeout=60, start_new_session=True,
+                              stdin=subprocess.DEVNULL)
+    mestre, escravo = os.openpty()
+
+    def _com_terminal() -> None:
+        os.setsid()
+        fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+    try:
+        return subprocess.run(["bash", "-c", roteiro], env=ambiente, capture_output=True,
+                              text=True, timeout=60, stdin=escravo, preexec_fn=_com_terminal)
+    finally:
+        os.close(escravo)
+        os.close(mestre)
+
+
+def test_o_uninstall_sem_terminal_tira_o_broker_o_desempenho_o_bluez_e_o_nome_velho(
+        tmp_path: Path) -> None:
+    pecas = _maquina_instalada(tmp_path)
+    feito = _desinstalar_na_raiz_de_mentira(tmp_path)
+    dito = feito.stdout + feito.stderr
+    assert feito.returncode == 0, dito
+    ficaram = sorted(n for n, p in pecas.items() if n != "bluez" and p.exists())
+    assert not ficaram, (OS_FILHOS_PEDEM_PELO_ASKPASS, ficaram, dito)
+    assert "# >>> hefesto" not in pecas["bluez"].read_text(encoding="utf-8"), dito
+    chamadas = (tmp_path / "chamadas").read_text(encoding="utf-8")
+    for recado in ("ERRO", "NÃO removido", "a terminal is required", "FORA DA RAIZ"):
+        assert recado not in dito + chamadas, (OS_FILHOS_PEDEM_PELO_ASKPASS, recado, dito)
+    assert f"a=1 n=0 rm -f {pecas['desempenho']}" in chamadas, (
+        "o filho não passou pelo sudo", chamadas)
+    assert not (tmp_path / "tmp").exists() or not any((tmp_path / "tmp").iterdir()), (
+        "o caminho do askpass dos filhos ficou no TMPDIR depois do uninstall")
+
+
+def test_o_uninstall_preserva_a_unidade_editada_e_o_nome_velho_alheio(tmp_path: Path) -> None:
+    pecas = _maquina_instalada(tmp_path)
+    with pecas["servico"].open("a", encoding="utf-8") as unidade:
+        unidade.write("# mexido à mão\n")
+    pecas["velho"].write_text("uinput\nvhci-hcd\n", encoding="utf-8")
+    feito = _desinstalar_na_raiz_de_mentira(tmp_path)
+    dito = feito.stdout + feito.stderr
+    assert pecas["servico"].exists() and pecas["velho"].exists(), dito
+    assert not pecas["socket"].exists() and not pecas["binario"].exists(), dito
+    assert f"{pecas['servico'].as_posix()} mudou desde o install" in dito, dito
+
+
+def test_com_terminal_o_sudo_dos_filhos_segue_o_de_sempre(tmp_path: Path) -> None:
+    pecas = _maquina_instalada(tmp_path)
+    feito = _desinstalar_na_raiz_de_mentira(tmp_path, terminal=True)
+    dito = feito.stdout + feito.stderr
+    assert feito.returncode == 0, dito
+    assert (tmp_path / "o-sudo-do-filho").read_text().strip() == str(tmp_path / "bin/sudo"), dito
+    assert not pecas["desempenho"].exists() and not pecas["servico"].exists(), dito
