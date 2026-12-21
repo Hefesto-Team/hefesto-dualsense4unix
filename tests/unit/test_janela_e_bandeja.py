@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import io
 import os
+import pwd
 import re
 import socket
 import sys
@@ -1118,7 +1119,31 @@ def test_o_piloto_instrumento_nao_sobe_no_lar_nem_no_runtime_da_sessao_de_verdad
     with pytest.raises(SystemExit, match="GUARDA: o XDG_RUNTIME_DIR"):
         hv.main()
     assert subiu == [], "o piloto passou da guarda com o runtime da sessão de verdade"
+    monkeypatch.setenv("HOME", pwd.getpwuid(os.getuid()).pw_dir)
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(run))
+    with pytest.raises(SystemExit, match="GUARDA: o HOME"):
+        hv.main()
+    assert subiu == [], "o piloto passou da guarda com o lar da conta"
+    monkeypatch.setenv("HOME", str(lar))
     with pytest.raises(_OPilotoSubiuError):
         hv.main()
     assert subiu == ["ondas", "raiz", "páginas", "piloto"]
+
+    subiu.clear()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    monkeypatch.setenv("HEFESTO_NA_TELA", "1")
+    monkeypatch.setattr(sys, "argv", ["hefesto_vivo.py", "--abre", "01-jogar"])
+    with pytest.raises(_OPilotoSubiuError):
+        hv.main()
+    assert subiu == ["ondas", "páginas", "piloto"], "a janela do produto, na tela, caiu na guarda"
+
+    subiu.clear()
+    monkeypatch.delenv("HEFESTO_NA_TELA")
+    solto = tmp_path / "solto.html"
+    solto.write_text("<p>solto</p>", encoding="utf-8")
+    monkeypatch.setattr(hv, "fotografar_o_html_solto", lambda *_a: subiu.append("solto") or 0)
+    monkeypatch.setattr(sys, "argv", ["hefesto_vivo.py", "--oculta", "--abre", str(solto),
+                                      "--foto", str(tmp_path / "solto.png")])
+    with pytest.raises(SystemExit) as saida:
+        hv.main()
+    assert (saida.value.code, subiu) == (0, ["solto"]), "o HTML solto caiu na guarda"
