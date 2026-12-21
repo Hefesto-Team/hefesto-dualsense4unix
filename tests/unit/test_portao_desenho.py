@@ -508,14 +508,29 @@ CLARO_DO_MAPA = (
     ":root{--app-bg:#eef0f5;--panel:#ffffff;--elevated:#f5f6fa;--border-sutil:#e1e4ec;"
     "--border-forte:#c5c9d6;--fg:#1c1e29;--texto-suave:#383c4c;--texto-mudo:#545a70;--comment:#4a5486;"
     "--green:#1d7a3c;--cyan:#006d85;--purple:#6a3dc2;--orange:#a35200;--pink:#ad2f6c;--red:#c01f2e;"
-    "--yellow:#7a6400;--fundo-da-pagina:#dde1ea}"
+    "--yellow:#7a6400;--c-vazio:#f2f3f7;--fundo-da-pagina:#dde1ea}"
 )
+O_BRANCO_DO_MAPA = "D-2112-O-BRANCO-DO-MAPA-VIRA-VARIAVEL-DO-TEMA"
+A_COR_QUE_NAO_E_DO_TEMA = "D-2112-A-COR-QUE-NAO-E-DO-TEMA-FICA-EM-HEX"
+O_VAZIO_SEGUE_O_TEMA = "D-2112-O-VAZIO-DO-ESPECTRO-SEGUE-O-TEMA"
+LER_O_VAZIO = r"""JSON.stringify(Object.fromEntries(['no-radio', 'no-fim'].map(function(id){
+  return [id, getComputedStyle(document.getElementById(id)).backgroundColor];
+})))"""
 LER_O_VOLTAR = r"""(function(){
   var e = getComputedStyle(document.querySelector('header.topo > a[href="08-conexoes.html"]'));
   var p = getComputedStyle(document.querySelector('.pagina'));
   return JSON.stringify({letra: e.color, fundo: e.backgroundColor,
     suave: p.getPropertyValue('--texto-suave').trim(), mudo: p.getPropertyValue('--texto-mudo').trim()});
 })()"""
+
+
+def _claro_como_o_produto_aplica() -> str:
+    from hefesto_dualsense4unix.interface import tokens_do_topo
+    from hefesto_dualsense4unix.mods import tema
+
+    topo = tokens_do_topo.TOPO.read_text(encoding="utf-8")
+    aceito = tema.validar(CLARO_DO_MAPA, casa=tema.tokens_do_root(topo), apelidos=tema.apelidos_do_root(topo))
+    return aceito.folha
 
 
 def _nome_da_atribuicao(linhas: list[str], numero: int) -> str:
@@ -537,14 +552,14 @@ def test_nenhuma_cor_dos_donos_repete_a_variavel_do_tema_como_literal():
         if _nome_da_atribuicao((RAIZ / rel).read_text(encoding="utf-8").splitlines(), numero) in HEX_PELO_NOME:
             continue
         soltas.append(f"{rel}:{numero} {nome}")
-    assert soltas == [], f"cor escrita à mão onde a variável do tema existe: {soltas}"
+    assert soltas == [], f"cor escrita à mão onde a variável do tema existe ({A_COR_QUE_NAO_E_DO_TEMA}): {soltas}"
     nomes = tuple(Path(d).name for d in DONOS_DAS_CORES)
     divergem = [a for a in cat.achados if a.startswith("o reserva de var(") and any(n in a for n in nomes)]
     assert divergem == [], divergem
 
 
 @recolhe_a_pagina
-def _o_voltar_no_webkit(pagina: Path) -> dict[str, str]:
+def _ler_no_webkit(pagina: Path, roteiro: str, folha_do_tema: str = "") -> dict[str, str]:
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("abre o mapa das portas num WebKit")
@@ -557,7 +572,12 @@ def _o_voltar_no_webkit(pagina: Path) -> dict[str, str]:
     if not Gtk.init_check(None)[0]:
         pytest.skip("sem sessão gráfica: o WebKit não abre")
     lido: list[str] = []
-    view = WebKit2.WebView()
+    ucm = WebKit2.UserContentManager()
+    if folha_do_tema:
+        ucm.add_style_sheet(WebKit2.UserStyleSheet(
+            folha_do_tema, WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserStyleLevel.USER,
+            None, None))
+    view = WebKit2.WebView.new_with_user_content_manager(ucm)
     janela = Gtk.OffscreenWindow()
     janela.set_default_size(1212, 809)
     janela.add(view)
@@ -569,7 +589,7 @@ def _o_voltar_no_webkit(pagina: Path) -> dict[str, str]:
 
     def carregou(_v, evento):
         if evento == WebKit2.LoadEvent.FINISHED:
-            view.evaluate_javascript(LER_O_VOLTAR, -1, None, None, None, respondeu, None)
+            view.evaluate_javascript(roteiro, -1, None, None, None, respondeu, None)
 
     view.connect("load-changed", carregou)
     view.load_uri(pagina.as_uri())
@@ -579,7 +599,7 @@ def _o_voltar_no_webkit(pagina: Path) -> dict[str, str]:
     finally:
         GLib.source_remove(guarda)
         janela.destroy()
-    assert lido, "o WebKit não leu o Voltar"
+    assert lido, f"o WebKit não leu {pagina.name}"
     return json.loads(lido[0])
 
 
@@ -587,23 +607,28 @@ def test_o_voltar_do_mapa_das_portas_se_le_no_claro_e_o_escuro_segue_branco(tmp_
     from hefesto_dualsense4unix.interface import pagina_do_mapa
     from hefesto_dualsense4unix.mods import tema
 
-    texto = pagina_do_mapa.pagina()
-    escuro, claro = tmp_path / "escuro.html", tmp_path / "claro.html"
-    escuro.write_text(texto, encoding="utf-8")
-    claro.write_text(texto.replace("</head>", f"<style>{CLARO_DO_MAPA}</style></head>", 1), encoding="utf-8")
-    no_escuro, no_claro = _o_voltar_no_webkit(escuro), _o_voltar_no_webkit(claro)
+    pagina = tmp_path / "mapa-das-portas.html"
+    pagina.write_text(pagina_do_mapa.pagina(), encoding="utf-8")
+    claro = _claro_como_o_produto_aplica()
+    no_escuro, no_claro = _ler_no_webkit(pagina, LER_O_VOLTAR), _ler_no_webkit(pagina, LER_O_VOLTAR, claro)
     assert (no_escuro["suave"], no_escuro["mudo"]) == ("#f8f8f2", "#f8f8f2"), no_escuro
     razao = tema.contraste(no_claro["letra"], no_claro["fundo"])
-    assert razao >= 4.5, f"o Voltar no Claro tem {razao:.2f}:1: {no_claro}"
+    assert razao >= 4.5, f"o Voltar no Claro tem {razao:.2f}:1 ({O_BRANCO_DO_MAPA}): {no_claro}"
     assert (no_claro["suave"], no_claro["mudo"]) == ("#1c1e29", "#1c1e29"), no_claro
 
 
-def test_o_vazio_do_espectro_le_a_variavel_que_o_tema_troca():
+def test_o_vazio_do_espectro_le_a_variavel_que_o_tema_troca(tmp_path):
     from hefesto_dualsense4unix.interface import aba08
-    from hefesto_dualsense4unix.mods import tema
 
-    texto = (RAIZ / "src/hefesto_dualsense4unix/interface/aba08.py").read_text(encoding="utf-8")
-    valores = re.findall(r"--vazio:([^;}]+)", texto)
-    assert valores and set(valores) == {"var(--c-vazio)"}, valores
-    assert "--c-vazio:" in aba08._RAIZ_DAS_CORES_DOS_TIPOS and tema.token_permitido("--c-vazio")
+    pagina = tmp_path / "radio.html"
+    pagina.write_text(
+        f"<!doctype html><html><head><style>{aba08.CSS_DA_SECAO_DO_RADIO}</style></head><body>"
+        '<div class="radio"><div class="espectro"><div class="ar-faixa"><i id="no-radio"></i></div></div></div>'
+        '<div class="df-fim"><div class="ar-faixa"><i id="no-fim"></i></div></div></body></html>',
+        encoding="utf-8")
+    claro = _claro_como_o_produto_aplica()
+    no_escuro, no_claro = _ler_no_webkit(pagina, LER_O_VAZIO), _ler_no_webkit(pagina, LER_O_VAZIO, claro)
+    assert no_escuro == {"no-radio": "rgb(27, 28, 36)", "no-fim": "rgb(27, 28, 36)"}, no_escuro
+    assert no_claro == {"no-radio": "rgb(242, 243, 247)", "no-fim": "rgb(242, 243, 247)"}, (
+        f"a faixa livre não segue o tema ({O_VAZIO_SEGUE_O_TEMA}): {no_claro}")
 
