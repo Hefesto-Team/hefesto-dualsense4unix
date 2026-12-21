@@ -410,7 +410,7 @@ def test_o_disco_que_nao_se_le_nao_prende_a_jogar(monkeypatch: pytest.MonkeyPatc
 
 A_USB_C_E_DO_KERNEL = "D-2112-A-USB-C-SE-DESENHA-PELO-CONECTOR-QUE-O-KERNEL-AFIRMA"
 O_RAIO_E_DA_CARGA_DE_AGORA = "D-2112-O-RAIO-E-DA-USB-C-QUE-RECEBE-ENERGIA-COM-PARCEIRO"
-O_SELO_DIZ_O_LADO = "D-2112-O-SELO-DA-LISTA-DIZ-O-LADO-SEM-O-DO-GABINETE"
+O_SELO_DIZ_O_LADO = "D-2112-O-SELO-DA-LISTA-DIZ-O-LADO-NUMA-PALAVRA"
 DESENHO_DA_USB_C = 'class="tc"'
 RAIO_DA_CARGA = 'class="raio"'
 SELO_DO_LADO = 'class="lado"'
@@ -476,7 +476,10 @@ def test_sem_usb_c_a_lista_nao_desenha_porta_nenhuma(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(("lugar", "selo"), [
     ("Frente do gabinete", "Frente"),
-    ("No monitor", "No monitor"),
+    ("Num hub ou extensão", "Hub"),
+    ("No monitor", "Monitor"),
+    ("Traseira, a de cima", "Traseira, a de cima"),
+    ("Direita do gabinete", "Direita"),
     ("", None),
 ])
 def test_o_selo_do_lado_sai_do_lugar_medido(lugar: str, selo: str | None, tmp_path: Path) -> None:
@@ -509,3 +512,12 @@ def test_a_lista_do_disco_leva_os_nos_ate_o_desenho(
         A_USB_C_E_DO_KERNEL, html)
     assert DESENHO_DA_USB_C not in linhas[0], html
     assert html.count('<span class="lado">Lateral</span>') == 2, (O_SELO_DIZ_O_LADO, html)
+
+
+def test_todo_lugar_que_a_medida_oferece_tem_selo_de_uma_palavra(tmp_path: Path) -> None:
+    from hefesto_dualsense4unix.integrations.entrada_a_entrada import FACES, LUGARES_DA_PORTA
+
+    for numero, lugar in enumerate(dict.fromkeys(LUGARES_DA_PORTA + FACES)):
+        linhas = _linhas_da_lista(_gabinete(tmp_path / str(numero), None, False), lugar)
+        selo = linhas["1"].split('<span class="lado">', 1)[1].split("</span>", 1)[0]
+        assert selo and " " not in selo, (O_SELO_DIZ_O_LADO, lugar, selo)

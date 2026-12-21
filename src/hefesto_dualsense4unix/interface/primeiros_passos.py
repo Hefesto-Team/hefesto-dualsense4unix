@@ -8,7 +8,17 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from hefesto_dualsense4unix.integrations.arranjo_da_mesa import julgar_o_controle_no_cabo
-from hefesto_dualsense4unix.integrations.entrada_a_entrada import LUGARES_DA_PORTA
+from hefesto_dualsense4unix.integrations.entrada_a_entrada import (
+    FACE_ESCRIVANINHA,
+    LUGAR_FRENTE,
+    LUGAR_HUB,
+    LUGAR_LATERAL,
+    LUGAR_MONITOR,
+    LUGAR_OUTRO,
+    LUGAR_TOPO,
+    LUGAR_TRASEIRA,
+    LUGARES_DA_PORTA,
+)
 from hefesto_dualsense4unix.integrations.registro_da_instalacao import (
     GRAVADA,
     REGRAS,
@@ -56,6 +66,10 @@ VOLTAR = f'<a class="voltar" href="{BASE}">← Voltar</a>'
 DICA_DA_USB_C = "USB-C"
 DICA_DA_CARGA = "O computador carrega por esta entrada"
 SUFIXO_DO_LADO = " do gabinete"
+SELO_DO_LUGAR = {
+    LUGAR_FRENTE: "Frente", LUGAR_TRASEIRA: "Atrás", LUGAR_TOPO: "Topo", LUGAR_LATERAL: "Lateral",
+    LUGAR_HUB: "Hub", LUGAR_MONITOR: "Monitor", FACE_ESCRIVANINHA: "Escrivaninha", LUGAR_OUTRO: "Outro",
+}
 DIZ_DAS_ENTRADAS = {
     "esperando": "Encaixe o controle numa entrada que ainda não foi medida.",
     "porta": "Entrada medida. Dê um nome e diga onde fica.",
@@ -398,7 +412,7 @@ def _desenho_da_entrada(porta: Mapping[str, Any]) -> str:
 
 
 def _selo_do_lado(face: str) -> str:
-    lado = face.removesuffix(SUFIXO_DO_LADO).strip()
+    lado = SELO_DO_LUGAR.get(face) or face.removesuffix(SUFIXO_DO_LADO).strip()
     return f'<span class="lado">{_e(lado)}</span>' if lado else ""
 
 
