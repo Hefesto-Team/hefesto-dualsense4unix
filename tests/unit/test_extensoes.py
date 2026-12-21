@@ -21170,3 +21170,188 @@ def test_com_as_trilhas_a_faixa_nao_traz_o_agora() -> None:
     trilhas = {t: "em_espera" for t, _r, _c in exp.TRILHAS_DOS_SELOS}
     assert "fx-feed" not in exp.faixa_html(["controle"], {**estado, "trilhas": trilhas}, ultimas=ultimas), (
         SENTIR_E64, "o aviso Agora repete o cartão que acende")
+
+
+EFEITOS_E65 = "D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A"
+TIPOS_E65 = ("Batida", "Pancada", "Pulso")
+
+
+def _efeitos_e65() -> list[Any]:
+    def op(ident: str, rotulo: str, tipo: str, valor: Any, cartao: str, marca: str = "",
+           **resto: Any) -> Any:
+        escolhas = TIPOS_E65 if tipo == "escolha" else ()
+        return exp.OpcaoDaJanela("imersao", ident, rotulo, tipo, valor, escolhas, "Efeitos",
+                                 cartao=cartao, marca=marca, **resto)
+
+    barra = {"minimo": 0, "maximo": 100, "unidade": "%"}
+    return [op("golpe", "Golpe com lado", "deslizante", 70, "Golpe com lado", **barra),
+            op("tipo_do_golpe", "Tipo", "escolha", "Batida", "Golpe com lado"),
+            op("lado_na_luz", "Lado na luz", "ligado", False, "Lado na luz"),
+            op("luz_do_dano", "Luz do dano", "ligado", True, "Luz do dano"),
+            op("cor_do_dano", "Cor", "cor", "#ff79c6", "Luz do dano"),
+            op("impacto", "Impacto nos gatilhos", "ligado", True, "Impacto nos gatilhos"),
+            op("l2", "L2", "escolha", "Pulso", "Impacto nos gatilhos"),
+            op("r2", "R2", "escolha", "Pulso", "Impacto nos gatilhos"),
+            op("coracao", "Coração", "deslizante", 100, "Coração", "Terror", **barra),
+            op("tipo_do_coracao", "Tipo", "escolha", "Batida", "Coração"),
+            op("peso", "Peso da mira", "ligado", True, "Peso da mira", "Terror"),
+            op("alto", "Alto-falante", "ligado", True, "Susto", "Terror"),
+            op("tato", "Tato", "ligado", False, "Susto"),
+            op("intervalo", "Intervalo", "deslizante", 5, "Susto", minimo=1, maximo=30,
+               unidade="s"),
+            op("duracao", "Duração", "deslizante", 300, "Susto", minimo=50, maximo=900,
+               unidade="ms"),
+            op("volume", "Volume", "deslizante", 100, "Susto", **barra),
+            op("forca", "Força", "deslizante", 100, "Susto", **barra),
+            op("tipo_do_susto", "Tipo", "escolha", "Pancada", "Susto")]
+
+
+ACOES_E65 = tuple(exp.AcaoDaJanela(f"testar_{c}", "Testar", "Efeitos", icone="testar", cartao=n)
+                  for c, n in (("golpe", "Golpe com lado"), ("gatilhos", "Impacto nos gatilhos"),
+                               ("coracao", "Coração"), ("susto", "Susto")))
+
+
+def _janela_e65(**resto: Any) -> str:
+    return exp.modificacao_miolo_html("Modo imersão", _efeitos_e65(), mod="imersao",
+                                      acoes=ACOES_E65, abas=("Efeitos",), **resto)
+
+
+def _cartoes_e65(html: str) -> dict[str, str]:
+    pedacos = html.split('<div class="mj-cartao"')[1:]
+    return {re.search(r'<span class="mj-ct-nome">([^<]+)<', p).group(1): p for p in pedacos}
+
+
+def test_os_efeitos_ficam_em_dois_grupos_pela_marca_sem_selo_no_cartao() -> None:
+    html = _janela_e65()
+    grupos = re.findall(r'<div class="mj-grupo-tit">([^<]+)</div><div class="mj-cartoes" '
+                        r'style="--mj-col:(\d)">', html)
+    assert grupos == [(exp.TITULO_DE_TODO_ESTILO, "4"), ("Terror", "3")], (EFEITOS_E65, grupos)
+    todo, terror = html.split('<div class="mj-grupo-tit">')[1:]
+    assert list(_cartoes_e65(todo)) == ["Golpe com lado", "Lado na luz", "Luz do dano",
+                                        "Impacto nos gatilhos"], EFEITOS_E65
+    assert list(_cartoes_e65(terror)) == ["Coração", "Peso da mira", "Susto"], EFEITOS_E65
+    assert "mj-marca" not in html, (EFEITOS_E65, "o selo da marca voltou ao cartão")
+    sem_marca = [o._replace(marca="") for o in _efeitos_e65()]
+    so_cartoes = exp.modificacao_miolo_html("X", sem_marca, mod="imersao", abas=("Efeitos",))
+    assert "mj-grupo-tit" not in so_cartoes, "sem marca nenhuma, o título de grupo sobra"
+    assert exp._colunas_dos_cartoes(6) == 3 and exp._colunas_dos_cartoes(11) == 4
+
+
+def test_o_testar_vira_icone_no_canto_com_o_veredito_na_dica() -> None:
+    frase = "Tocou no jogador 1."
+    html = _janela_e65(vereditos={"testar_coracao": exp.Veredito(frase, True)})
+    assert ">Testar<" not in html and "mj-veredito" not in html, (EFEITOS_E65, "o Testar escrito")
+    cartoes = _cartoes_e65(html)
+    for acao in ACOES_E65:
+        cab = cartoes[acao.cartao].split('<div class="mj-ct-cab">')[1].split("</div>")[0]
+        botao = re.search(rf'<button class="btn mj-acao mj-icone([^"]*)" data-gesto="'
+                          rf'{exp.GESTO_DA_ACAO}" data-v="imersao:{acao.id}"[^>]*>(.*?)</button>',
+                          cab)
+        assert botao and botao.group(2).startswith("<svg"), (EFEITOS_E65, acao.id, cab)
+        assert f'aria-label="{acao.rotulo}"' in botao.group(0)
+    coracao = re.search(r'data-v="imersao:testar_coracao"[^>]*>', html).group(0)
+    assert f'data-dica="{frase}"' in coracao, (EFEITOS_E65, "o veredito saiu da dica do ícone")
+    vivos = exp.acoes_dos_cartoes_html("imersao", ACOES_E65, frozenset({("testar_susto", "")}),
+                                       (), False,
+                                       {"testar_golpe": exp.Veredito("Não tocou.", False)})
+    assert 'mj-icone em-curso" data-gesto' in vivos["Susto"], (EFEITOS_E65, "verde ao tocar")
+    assert "mj-icone falhou" in vivos["Golpe com lado"] and ">Testar<" not in "".join(vivos.values())
+
+
+def test_nos_efeitos_toda_chave_e_o_interruptor() -> None:
+    html = _janela_e65()
+    assert "nj-tog" not in html and ">Ligado<" not in html and ">Desligado<" not in html, (
+        EFEITOS_E65, "o botão Ligado escrito voltou aos efeitos")
+    cartoes = _cartoes_e65(html)
+    for nome, ident, ligado in (("Lado na luz", "lado_na_luz", False),
+                                ("Luz do dano", "luz_do_dano", True),
+                                ("Impacto nos gatilhos", "impacto", True),
+                                ("Peso da mira", "peso", True)):
+        cab = cartoes[nome].split('<div class="mj-ct-cab">')[1]
+        chave = re.search(rf'id="mod-op-{ident}"><span class="mj-chave( on)?" role="switch"'
+                          rf'[^>]*data-gesto="{exp.GESTO_DA_OPCAO}" data-v="imersao:{ident}"', cab)
+        assert chave and bool(chave.group(1)) is ligado, (EFEITOS_E65, nome)
+
+
+def test_o_cartao_de_sete_linhas_mostra_duas_pilulas_e_a_seta() -> None:
+    cartoes = _cartoes_e65(_janela_e65())
+    susto = cartoes["Susto"]
+    base, det = susto.split('<div class="mj-ct-base">')[1].split('<div class="mj-ct-det">')
+    assert re.findall(r'class="mj-fc(?: on)?"[^>]*>([^<]+)<', base) == ["Alto-falante", "Tato"], (
+        EFEITOS_E65, base)
+    assert '<label class="mj-seta" for="mj-mais-susto"' in base, EFEITOS_E65
+    assert '<input class="mj-ct-abre" type="checkbox" id="mj-mais-susto" hidden>' in susto
+    assert re.findall(r'<div class="ky-linha" id="mod-op-(\w+)"', det) == [
+        "intervalo", "duracao", "volume", "forca", "tipo_do_susto"], (EFEITOS_E65, det)
+    for nome, pe in (("Golpe com lado", "tipo_do_golpe"), ("Luz do dano", "cor_do_dano"),
+                     ("Impacto nos gatilhos", "r2"), ("Coração", "tipo_do_coracao")):
+        assert "mj-seta" not in cartoes[nome], (EFEITOS_E65, nome, "o detalhe de uma linha sumiu")
+        assert f'id="mod-op-{pe}"' in cartoes[nome].split('<div class="mj-ct-base">')[1]
+    for nome, barra in (("Golpe com lado", "golpe"), ("Coração", "coracao")):
+        assert f'<div class="mj-ct-barra" id="mod-op-{barra}"' in cartoes[nome], EFEITOS_E65
+
+
+SONDA_E65 = """<script>
+window.addEventListener('load', () => setTimeout(() => {
+  const r = e => e.getBoundingClientRect();
+  const det = document.querySelector('label[for="mj-mais-susto"]').closest('.mj-cartao')
+    .querySelector('.mj-ct-det');
+  const seta = document.querySelector('label[for="mj-mais-susto"]');
+  const alturas = [r(det).height];
+  seta.click(); alturas.push(r(det).height);
+  seta.click(); alturas.push(r(det).height);
+  const grades = [...document.querySelectorAll('.mj-cartoes')].map(g => {
+    const cs = [...g.querySelectorAll(':scope > .mj-cartao')].map(r);
+    return {larguras: cs.map(c => Math.round(c.width)),
+            por_fileira: Object.values(cs.reduce((a, c) => {
+              (a[Math.round(c.top)] = a[Math.round(c.top)] || []).push(Math.round(c.height));
+              return a; }, {}))};
+  });
+  window.webkit.messageHandlers.sonda.postMessage(JSON.stringify({alturas, grades}));
+}, 300));
+</script>"""
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"),
+                    reason="sem sessão gráfica: o WebKit não abre")
+def test_no_webkit_a_seta_abre_e_fecha_e_os_cartoes_sao_iguais() -> None:
+    gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import GLib, Gtk, WebKit2
+
+    if not Gtk.init_check(None)[0]:
+        pytest.skip("sem sessão gráfica: o WebKit não abre")
+    pagina = (f"<html><head><style>{exp.CSS}</style></head><body>"
+              f'<div id="mod-janela" style="width:1080px">{_janela_e65()}</div>{SONDA_E65}'
+              "</body></html>")
+    lido: list[dict[str, Any]] = []
+    janela = Gtk.OffscreenWindow()
+    janela.set_default_size(1200, 900)
+    view = WebKit2.WebView()
+    janela.add(view)
+    janela.show_all()
+    gerente = view.get_user_content_manager()
+    gerente.register_script_message_handler("sonda")
+
+    def recebeu(_g: Any, resultado: Any) -> None:
+        lido.append(json.loads(resultado.get_js_value().to_string()))
+        Gtk.main_quit()
+
+    gerente.connect("script-message-received::sonda", recebeu)
+    view.load_html(pagina, "file:///07-lancadores.html")
+    guarda = GLib.timeout_add(30000, Gtk.main_quit)
+    try:
+        Gtk.main()
+    finally:
+        GLib.source_remove(guarda)
+        janela.destroy()
+    assert lido, "a página não respondeu em 30 s"
+    fechada, aberta, de_novo = lido[0]["alturas"]
+    assert fechada == 0 and aberta > 100 and de_novo == 0, (
+        EFEITOS_E65, "a seta não abre o detalhe no primeiro clique e fecha no segundo",
+        lido[0]["alturas"])
+    for grade in lido[0]["grades"]:
+        assert len(set(grade["larguras"])) == 1, (EFEITOS_E65, "cartões de largura diferente", grade)
+        assert all(len(set(f)) == 1 for f in grade["por_fileira"]), (
+            EFEITOS_E65, "cartões de altura diferente na mesma fileira", grade)

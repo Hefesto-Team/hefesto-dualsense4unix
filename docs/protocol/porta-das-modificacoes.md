@@ -1226,8 +1226,14 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   cada opção é uma pílula com o rótulo, acesa quando ligada. Desde 16/11/2026, a pílula de opção com `canal` leva
   a trilha do que chegou àquela peça nos últimos segundos, e a opção com leitura no `leituras` do estado leva, ao
   lado do rótulo, a frase e o medidor da leitura.
-- **`marca`** (desde 16/11/2026): até 12 letras, o selo ao lado do título do cartão da opção, como «Terror» no
-  efeito que só toca naquele estilo. Vale a da primeira opção do cartão que a declara.
+  Desde 21/12/2026 (D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A), fora do painel, os cartões ficam numa grade de
+  colunas iguais (até cinco por fileira) e de mesma altura na fileira; a linha do título `ligado` é o interruptor no
+  canto e a `deslizante` é a barra logo abaixo do nome. Até duas linhas `escolha` ou `cor` ficam no pé do cartão; com
+  mais, as `ligado` viram pílulas no pé e as outras se guardam atrás de uma seta, que abre e fecha o detalhe.
+- **`marca`** (desde 16/11/2026): até 12 letras, como «Terror» no efeito que só toca naquele estilo. Vale a da
+  primeira opção do cartão que a declara. Desde 21/12/2026 (D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A), a marca
+  deixa de ser selo no cartão: os cartões se juntam por marca, cada grupo sob um título com o nome dela, e os sem marca
+  vêm primeiro, sob «Todo estilo»; sem marca nenhuma na aba, não há título.
 - **`canal`** (desde 16/11/2026): `haptica`, `vibracao`, `gatilho`, `luz`, `leds`, `som`, `mira`, `microfone` ou `tela`, a
   peça do controle de que a opção fala. Com o pedaço `controle` no `agora`, o ponteiro sobre a linha (ou sobre o
   cartão da linha) acende aquela peça no desenho. Os dois entram depois da 0.9.5.4, com a mesma `api` 2; o Hefesto de
@@ -1351,6 +1357,8 @@ Três peças fazem a janela AGIR em vez de só mostrar. As três pedem `publicar
   O `cartao` (desde 16/11/2026, até 30 letras) põe o botão no pé do cartão de opções de mesmo nome, na aba do
   `grupo`, e não na barra da aba; o cartão que não aparece leva o botão junto, e o cartão de chaves que tem botão
   nunca vira a fileira de chaves. O `cartao` que nenhuma opção declara recusa o manifesto. A ação dos aparelhos não o declara.
+  Desde 21/12/2026 (D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A), o botão de cartão com `icone` é só o ícone, no
+  canto do título, com o `rotulo` no nome acessível e a `dica` (ou a frase da resposta) no texto do ponteiro.
   Desde 20/11/2026, a ação pode levar `dica` (até 120 letras, o texto do ponteiro sobre o botão) e `pedida: true`: o
   botão só aparece quando o `acoes` do estado nomeia a ação, com o texto dele ao lado. A `pedida` mora na barra da
   aba: com `cartao`, ou numa ação dos aparelhos, recusa o manifesto. Entram na mesma `api` 2; o Hefesto de antes

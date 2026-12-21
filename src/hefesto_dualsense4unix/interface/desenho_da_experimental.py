@@ -1584,7 +1584,7 @@ def _dica_da_linha(o: OpcaoDaJanela) -> str:
     return dica + (f' data-canal="{_a(o.canal)}"' if o.canal else "")
 
 
-def _linha_da_opcao(o: OpcaoDaJanela, cabeca: bool = False) -> str:
+def _linha_da_opcao(o: OpcaoDaJanela) -> str:
     if o.tipo == "curva":
         return curva_html(o)
     rotulo = _ROTULO_COM_SELO if o.do_jogo else '<div class="ky-rot">'
@@ -1593,7 +1593,7 @@ def _linha_da_opcao(o: OpcaoDaJanela, cabeca: bool = False) -> str:
         return (f'<div id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}>{rotulo}'
                 f'<span>{_e(o.rotulo)}</span>{_nota_da_opcao(o)}{selo}</div>'
                 f'{_controle_da_opcao(o)}</div>')
-    classe = "ky-linha mj-ct-cabeca" if cabeca else "ky-linha"
+    classe = "ky-linha"
     sem = ""
     if o.sem_atalho:
         classe += " mj-sem-efeito"
@@ -2064,22 +2064,98 @@ def id_do_cartao(nome: str) -> str:
     return f"{PEDACO}acoes-c-" + (re.sub(r"[^a-z0-9]+", "-", plano).strip("-") or "cartao")
 
 
+TITULO_DE_TODO_ESTILO = "Todo estilo"
+COLUNAS_DOS_CARTOES = 5
+CABE_NO_PE = 2
+TIPOS_DO_PE = frozenset({"escolha", "cor"})
+TIPOS_DA_CABECA = frozenset({"ligado", "deslizante"})
+SETA_DO_CARTAO = (
+    '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<polyline points="6,3 11,8 6,13"/></svg>')
+
+
+def _fatia_do_cartao(nome: str) -> str:
+    return id_do_cartao(nome).removeprefix(f"{PEDACO}acoes-c-")
+
+
+def _chave_do_cartao(o: OpcaoDaJanela) -> str:
+    ligado = bool(o.valor)
+    return (f'<span class="mj-ct-op" id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}>'
+            f'<span class="mj-chave{" on" if ligado else ""}" role="switch" '
+            f'aria-checked="{"true" if ligado else "false"}" aria-label="{_a(o.rotulo)}" '
+            f'tabindex="0" data-gesto="{GESTO_DA_OPCAO}" data-v="{_a(o.mod)}:{_a(o.id)}"'
+            f"{pedido_da_chave(ligado)}></span></span>")
+
+
+def _pilula_do_cartao(o: OpcaoDaJanela) -> str:
+    pilula = _chave_da_fileira(o, trilha=False).replace(f' id="{PEDACO}op-{_a(o.id)}"', "", 1)
+    return f'<span class="mj-ct-op" id="{PEDACO}op-{_a(o.id)}">{pilula}</span>'
+
+
+def _cabe_no_pe(resto: Sequence[OpcaoDaJanela]) -> bool:
+    return len(resto) <= CABE_NO_PE and all(o.tipo in TIPOS_DO_PE for o in resto)
+
+
+def _pe_do_cartao(nome: str, resto: Sequence[OpcaoDaJanela]) -> str:
+    if not resto:
+        return ""
+    if _cabe_no_pe(resto):
+        return f'<div class="mj-ct-base">{_linhas_soltas(resto)}</div>'
+    pilulas = "".join(_pilula_do_cartao(o) for o in resto if o.tipo == "ligado")
+    guardadas = [o for o in resto if o.tipo != "ligado"]
+    if not guardadas:
+        return f'<div class="mj-ct-base">{pilulas}</div>'
+    abre = f"mj-mais-{_fatia_do_cartao(nome)}"
+    return (f'<input class="mj-ct-abre" type="checkbox" id="{abre}" hidden>'
+            f'<div class="mj-ct-base">{pilulas}<label class="mj-seta" for="{abre}" '
+            f'aria-label="{_a(nome)}">{SETA_DO_CARTAO}</label></div>'
+            f'<div class="mj-ct-det">{_linhas_soltas(guardadas)}</div>')
+
+
 def _cartao_html(nome: str, itens: Sequence[OpcaoDaJanela], acoes: str = "") -> str:
     alvo = nome.strip().casefold()
     cabeca = next((o for o in itens if o.rotulo.strip().casefold() == alvo
-                   and o.tipo not in _EMPILHADAS), None)
+                   and o.tipo in TIPOS_DA_CABECA), None)
     canal = next((o.canal for o in itens if o.canal), "")
-    marca = next((o.marca for o in itens if o.marca), "")
-    selo = f'<span class="mj-marca">{_e(marca)}</span>' if marca else ""
-    titulo = (_linha_da_opcao(cabeca, cabeca=True).replace(
-        f'<div class="ky-rot"><span>{_e(cabeca.rotulo)}</span>',
-        f'<div class="ky-rot"><span>{_e(cabeca.rotulo)}{selo}</span>', 1) if cabeca and selo
-        else _linha_da_opcao(cabeca, cabeca=True) if cabeca
-        else f'<div class="mj-ct-tit">{_e(nome)}{selo}</div>')
-    resto = _linhas_soltas([o for o in itens if o is not cabeca])
+    resto = [o for o in itens if o is not cabeca]
+    chave = _chave_do_cartao(cabeca) if cabeca and cabeca.tipo == "ligado" else ""
+    barra = (f'<div class="mj-ct-barra" id="{PEDACO}op-{_a(cabeca.id)}"{_dica_da_linha(cabeca)}>'
+             f"{_controle_da_opcao(cabeca)}</div>"
+             if cabeca and cabeca.tipo == "deslizante" else "")
+    extra = (f"{_nota_da_opcao(cabeca)}{_selo_do_jogo(cabeca) if cabeca.do_jogo else ''}"
+             f"{_slot_da_leitura(cabeca)}" if cabeca else "")
+    no_canto = (f'<span class="mj-ct-acoes" id="{id_do_cartao(nome)}">{acoes}</span>'
+                if acoes else "")
+    cab = (f'<div class="mj-ct-cab"><span class="mj-ct-nome">{_e(nome)}</span>{extra}'
+           f"{no_canto}{chave}</div>")
     atributo = f' data-canal="{_a(canal)}"' if canal else ""
-    pe = (f'<div class="mj-ct-pe" id="{id_do_cartao(nome)}">{acoes}</div>' if acoes else "")
-    return f'<div class="mj-cartao"{atributo}>{titulo}{resto}{pe}</div>'
+    return (f'<div class="mj-cartao"{atributo}>{cab}{barra}'
+            f"{_pe_do_cartao(nome, resto)}</div>")
+
+
+def _colunas_dos_cartoes(quantos: int) -> int:
+    fileiras = -(-quantos // COLUNAS_DOS_CARTOES)
+    return max(1, -(-quantos // max(1, fileiras)))
+
+
+def _grade_de_cartoes(cartoes: Sequence[tuple[str, Sequence[OpcaoDaJanela]]],
+                      acoes_de: Mapping[str, str]) -> str:
+    return (f'<div class="mj-cartoes" style="--mj-col:{_colunas_dos_cartoes(len(cartoes))}">'
+            + "".join(_cartao_html(n, j, acoes_de.get(n, "")) for n, j in cartoes) + "</div>")
+
+
+def _grupos_de_cartoes(cartoes: Sequence[tuple[str, Sequence[OpcaoDaJanela]]],
+                       acoes_de: Mapping[str, str]) -> str:
+    grupos: dict[str, list[tuple[str, Sequence[OpcaoDaJanela]]]] = {"": []}
+    for n, j in cartoes:
+        grupos.setdefault(next((o.marca for o in j if o.marca), ""), []).append((n, j))
+    if len(grupos) == 1:
+        return _grade_de_cartoes(cartoes, acoes_de)
+    return "".join(
+        f'<section class="mj-grupo"><div class="mj-grupo-tit">{_e(marca or TITULO_DE_TODO_ESTILO)}'
+        f"</div>{_grade_de_cartoes(lista, acoes_de)}</section>"
+        for marca, lista in grupos.items() if lista)
 
 
 def _linhas_das_opcoes(itens: Sequence[OpcaoDaJanela],
@@ -2108,9 +2184,7 @@ def _linhas_das_opcoes(itens: Sequence[OpcaoDaJanela],
         cartoes = [(n, j) for n, j in corpo.items() if (n, j) not in fileiras]
         saida.extend(_fileira_de_chaves(n, j) for n, j in fileiras)
         if cartoes:
-            saida.append('<div class="mj-cartoes">' + "".join(
-                _cartao_html(n, j, acoes_de.get(n, ""))
-                for n, j in cartoes) + "</div>")
+            saida.append(_grupos_de_cartoes(cartoes, acoes_de))
     return "".join(saida)
 
 
@@ -3616,9 +3690,33 @@ def acoes_dos_cartoes_html(mod: str, acoes: Sequence[AcaoDaJanela],
                            vereditos: Mapping[str, Veredito] | None = None,
                            estado: Mapping[str, Any] | None = None) -> dict[str, str]:
     nomes = list(dict.fromkeys(a.cartao for a in acoes if a.cartao))
-    return {n: barra_de_acoes_html(mod, [a for a in acoes if a.cartao == n], em_curso, armada,
-                                   desligada, vereditos, forte=False, estado=estado)
+    visiveis = acoes_que_aparecem(acoes, estado)
+
+    def no_canto(a: AcaoDaJanela) -> str:
+        veredito = (vereditos or {}).get(a.id)
+        if a.icone not in ICONE_DA_ACAO or a.copia or armada_em(armada, a.id):
+            return barra_de_acoes_html(mod, [a], em_curso, armada, desligada, vereditos,
+                                       forte=False, estado=estado)
+        return icone_da_acao_html(mod, a, em_curso=(a.id, "") in em_curso,
+                                  desligada=desligada, veredito=veredito)
+
+    return {n: "".join(no_canto(a) for a in acoes if a.cartao == n and a in visiveis)
             for n in nomes}
+
+
+def icone_da_acao_html(mod: str, acao: AcaoDaJanela, *, em_curso: bool = False,
+                       desligada: bool = False, veredito: Veredito | None = None) -> str:
+    frase = veredito.frase if veredito else (acao.dica or acao.rotulo)
+    rotulo = f' aria-label="{_a(acao.rotulo)}" data-dica="{_a(frase)}"'
+    if desligada:
+        return (f'<span class="btn mj-acao mj-icone apagado" aria-disabled="true"{rotulo}>'
+                f"{_icone_da_acao(acao.icone)}</span>")
+    estado = (" em-curso" if em_curso else "" if veredito is None
+              else " ok" if veredito.tocou else " falhou")
+    ocupado = ' aria-busy="true"' if em_curso else ""
+    return (f'<button class="btn mj-acao mj-icone{estado}" data-gesto="{GESTO_DA_ACAO}" '
+            f'data-v="{_a(valor_da_acao(mod, acao.id))}"{rotulo}{ocupado}>'
+            f"{_icone_da_acao(acao.icone)}</button>")
 
 
 def _aparelhos_geridos(estado: Mapping[str, Any] | None) -> list[dict[str, Any]]:
