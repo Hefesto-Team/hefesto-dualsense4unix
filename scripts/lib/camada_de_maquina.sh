@@ -1341,25 +1341,13 @@ _desempenho_tem_bateria() {
 }
 
 _desempenho_decidir() {
-    case "${DESEMPENHO_PEDIDO}" in
-        sim|sem) _DESEMPENHO_QUER="${DESEMPENHO_PEDIDO}"; return 0 ;;
-    esac
-    local padrao="y" quem="um computador sem bateria"
-    if _desempenho_tem_bateria; then
-        padrao="n"
-        quem="um computador com bateria"
+    if [[ "${DESEMPENHO_PEDIDO}" == "sem" ]]; then
+        _DESEMPENHO_QUER="sem"
+        return 0
     fi
-    printf '      Modo desempenho: o perfil de energia fica em Performance para jogar (custa bateria fora da tomada).\n'
-    printf '      Esta máquina é %s: o padrão é "%s".\n' "${quem}" "$([[ "${padrao}" == "y" ]] && echo sim || echo não)"
-    if declare -F ask_yn >/dev/null 2>&1; then
-        ask_yn "Usar este computador no modo desempenho para jogar?" "${AUTO_YES}" "${padrao}"
-    else
-        REPLY="${padrao}"
-    fi
-    case "${REPLY}" in
-        [YySs]*) _DESEMPENHO_QUER="sim" ;;
-        *)       _DESEMPENHO_QUER="sem" ;;
-    esac
+    _DESEMPENHO_QUER="sim"
+    printf '      Modo desempenho: o perfil de energia fica em Performance para jogar, em todo computador.\n'
+    printf '      Para desfazer: ./install.sh --sem-desempenho, ou bash %s/scripts/desempenho.sh remover.\n' "${ROOT_DIR}"
 }
 
 install_desempenho_host() {
@@ -1369,7 +1357,7 @@ install_desempenho_host() {
     fi
     _desempenho_decidir
     if [[ "${_DESEMPENHO_QUER}" != "sim" ]]; then
-        printf '      modo desempenho não pedido — nada foi alterado (para ligar depois: ./install.sh --desempenho)\n'
+        printf '      --sem-desempenho: nada foi alterado (para ligar depois: ./install.sh)\n'
         if [[ -e "${HEFESTO_DESEMPENHO_RAIZ:-}/etc/systemd/system/hefesto-desempenho.service" ]]; then
             printf '      aviso: ficaram os ajustes de uma instalação anterior; para desfazer: bash %s/scripts/desempenho.sh remover\n' "${ROOT_DIR}"
         fi

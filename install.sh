@@ -153,17 +153,17 @@ Flags:
                         no hefesto-wifi-usb-vigia.timer. Vale para TODO
                         formato. --no-udev também pula.
   --no-wifi-usb         OPT-OUT do vigia do Wi-Fi USB (acima).
-  --desempenho          responde SIM, sem perguntar, ao modo desempenho: o
-                        perfil de energia fica em Performance a cada boot (unit
-                        hefesto-desempenho.service, para o system76-power ou o
-                        power-profiles-daemon). Cada ajuste é um arquivo
+  --desempenho          aceita, sem efeito a mais: o modo desempenho é o padrão
+                        em todo computador, notebook ou desktop, sem pergunta.
+                        O perfil de energia fica em Performance a cada boot
+                        (unit hefesto-desempenho.service, para o system76-power
+                        ou o power-profiles-daemon). Cada ajuste é um arquivo
                         permanente; o uninstall desfaz e o doctor diz o estado
                         de cada um. O que a máquina não tem é pulado e dito.
-                        Sem a flag o install PERGUNTA; sem TTY (--yes) vale o
-                        padrão: sim no desktop, não no notebook (com bateria).
                         --no-udev também pula.
-  --sem-desempenho      responde NÃO ao modo desempenho, sem perguntar. Não
-                        escreve nada.
+  --sem-desempenho      OPT-OUT do modo desempenho (acima). Não escreve nada; o
+                        que uma instalação anterior deixou sai com
+                        bash scripts/desempenho.sh remover.
   --wifi-powersave-off  aceita, sem efeito a mais: desligar a economia de energia
                         do Wi-Fi USB Realtek (rtw88) (conf.d do NetworkManager,
                         wifi.powersave=2, e `iw dev <if> set power_save off` na
@@ -1355,11 +1355,6 @@ _ensaio_camada() {
                 _nao_faria "modo desempenho (--sem-desempenho)"
                 return 0
             fi
-            _desempenho_decidir
-            if [[ "${_DESEMPENHO_QUER}" != "sim" ]]; then
-                _nao_faria "modo desempenho (a resposta assumida é não)"
-                return 0
-            fi
             _faria_root "gravar /etc/systemd/system/hefesto-desempenho.service e habilitar (o perfil de energia em Performance a cada boot; para o system76-power ou o power-profiles-daemon, o que a máquina tiver)"
             if [[ -n "${DESEMPENHO_PROVADOS//[[:space:]]/}" ]]; then
                 _faria_root "os ajustes provados no aparelho (${DESEMPENHO_PROVADOS}): arquivos em /etc/modprobe.d e /etc/tmpfiles.d (hefesto-desempenho-nvidia.conf, hefesto-desempenho-audio.conf, hefesto-desempenho-aspm.conf), valem no próximo boot"
@@ -1629,7 +1624,7 @@ if [[ "${FORMAT}" != "native" ]]; then
     install_dkms_rtw88_usb_host
     step "wifi-usb" "vigia do dongle Wi-Fi USB (DEFAULT em todo formato; opt-out --no-wifi-usb)"
     install_wifi_usb_host
-    step "desempenho" "modo desempenho: o perfil de energia em Performance (pergunta; --desempenho / --sem-desempenho)"
+    step "desempenho" "modo desempenho: o perfil de energia em Performance (DEFAULT em todo formato; opt-out --sem-desempenho)"
     install_desempenho_host
     step "dkms-p" "módulo hid-playstation corrigido (DKMS; DEFAULT em todo formato)"
     install_dkms_hid_playstation_host
@@ -3175,7 +3170,7 @@ install_dkms_rtw88_usb_host
 step "3j2" "vigia do dongle Wi-Fi USB (scan de fundo + travamento mudo)"
 install_wifi_usb_host
 
-step "3j3" "modo desempenho (o perfil de energia em Performance, se a pessoa quiser)"
+step "3j3" "modo desempenho (o perfil de energia em Performance; opt-out --sem-desempenho)"
 install_desempenho_host
 
 step "3k" "módulo hid-playstation corrigido (DKMS: o microfone pelo Bluetooth e vários controles no mesmo adaptador)"

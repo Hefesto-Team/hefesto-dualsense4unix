@@ -7969,3 +7969,67 @@ def test_find_assets_dir_respeita_env_override(tmp_path: Path, monkeypatch: pyte
     monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_ASSETS_DIR", str(fake))
 
     assert find_assets_dir() == fake
+
+
+O_DESEMPENHO_VALE_EM_TODO_PC = "D-2112-O-DESEMPENHO-VALE-EM-TODO-PC"
+CAMADA_DE_MAQUINA = RAIZ / "scripts" / "lib" / "camada_de_maquina.sh"
+PERGUNTOU = "PERGUNTOU-O-DESEMPENHO"
+
+
+def _funcao_do_bash(texto: str, nome: str) -> str:
+    inicio = texto.index(f"\n{nome}() {{") + 1
+    return texto[inicio:texto.index("\n}\n", inicio) + 3]
+
+
+def _sys_de_energia(raiz: Path, bateria: bool) -> Path:
+    fonte = raiz / "class" / "power_supply" / ("BAT1" if bateria else "ACAD")
+    fonte.mkdir(parents=True)
+    (fonte / "type").write_text("Battery\n" if bateria else "Mains\n")
+    (fonte / "scope").write_text("System\n")
+    return raiz
+
+
+def _decidir_o_desempenho(sys_de_mentira: Path, pedido: str, auto_yes: int = 1) -> str:
+    roteiro = (f'ROOT_DIR="{RAIZ}"; DESEMPENHO_PEDIDO="{pedido}"; AUTO_YES={auto_yes}\n'
+               f'ask_yn() {{ echo "{PERGUNTOU}"; REPLY=n; }}\n'
+               f'source "{CAMADA_DE_MAQUINA}"\n'
+               '_desempenho_decidir </dev/null\necho "QUER=${_DESEMPENHO_QUER}"\n')
+    ambiente = {"PATH": os.environ["PATH"], "HEFESTO_DESEMPENHO_SYS": str(sys_de_mentira)}
+    return subprocess.run(["bash", "-c", roteiro], env=ambiente, capture_output=True, text=True,
+                          check=True, timeout=30).stdout
+
+
+@pytest.mark.parametrize("bateria", [True, False], ids=["notebook", "desktop"])
+@pytest.mark.parametrize("pedido", ["", "sim"])
+@pytest.mark.parametrize("auto_yes", [0, 1])
+def test_o_desempenho_vale_em_todo_pc_sem_pergunta(
+        bateria: bool, pedido: str, auto_yes: int, tmp_path: Path) -> None:
+    saida = _decidir_o_desempenho(_sys_de_energia(tmp_path, bateria), pedido, auto_yes)
+    assert "QUER=sim" in saida, (O_DESEMPENHO_VALE_EM_TODO_PC, saida)
+    assert PERGUNTOU not in saida, (f"{O_DESEMPENHO_VALE_EM_TODO_PC}: o install perguntou", saida)
+    assert "--sem-desempenho" in saida, f"a linha não diz como desfazer: {saida}"
+
+
+@pytest.mark.parametrize("bateria", [True, False], ids=["notebook", "desktop"])
+def test_o_sem_desempenho_segue_sendo_a_saida(bateria: bool, tmp_path: Path) -> None:
+    saida = _decidir_o_desempenho(_sys_de_energia(tmp_path, bateria), "sem")
+    assert "QUER=sem" in saida and PERGUNTOU not in saida, saida
+
+
+def test_o_ensaio_do_install_no_notebook_diz_que_aplicaria_o_desempenho(tmp_path: Path) -> None:
+    fonte = (RAIZ / "install.sh").read_text(encoding="utf-8")
+    funcoes = "".join(_funcao_do_bash(fonte, nome) for nome in (
+        "_faria", "_faria_root", "_ensaio_camada"))
+    roteiro = (f'ROOT_DIR="{RAIZ}"; SKIP_UDEV=0; DESEMPENHO_PEDIDO=""; AUTO_YES=1\n'
+               f'ask_yn() {{ echo "{PERGUNTOU}"; REPLY=n; }}\n'
+               f'source "{CAMADA_DE_MAQUINA}"\n'
+               "_distro_so_leitura() { return 1; }\n"
+               "_nao_faria() { printf '      não faria:   %s\\n' \"$*\"; }\n"
+               f"{funcoes}_ensaio_camada desempenho </dev/null\n")
+    ambiente = {"PATH": os.environ["PATH"],
+                "HEFESTO_DESEMPENHO_SYS": str(_sys_de_energia(tmp_path, True))}
+    saida = subprocess.run(["bash", "-c", roteiro], env=ambiente, capture_output=True, text=True,
+                           check=True, timeout=30).stdout
+    assert "FARIA (root) gravar /etc/systemd/system/hefesto-desempenho.service" in saida, (
+        O_DESEMPENHO_VALE_EM_TODO_PC, saida)
+    assert PERGUNTOU not in saida, saida
