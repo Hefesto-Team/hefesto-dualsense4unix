@@ -57,6 +57,7 @@ dev = [
     "types-PyYAML",
     "playwright>=1.62",
     "jeepney>=0.8",
+    "lxml>=5",
     "uv==0.13.10",
 ]
 emulation = [

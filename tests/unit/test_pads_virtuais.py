@@ -18811,13 +18811,44 @@ _CRIADORES_DE_NO: dict[str, Callable[[], Any]] = {
 }
 
 
+def test_nenhum_teste_importa_o_python_uinput_que_o_ci_nao_instala() -> None:
+    import ast
+
+    def _guardados(arvore: ast.AST) -> set[int]:
+        dentro: set[int] = set()
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.Try) and any(
+                isinstance(h.type, ast.Name) and h.type.id in ("ImportError", "ModuleNotFoundError")
+                for h in no.handlers
+            ):
+                dentro.update(id(filho) for parte in no.body for filho in ast.walk(parte))
+        return dentro
+
+    raiz = Path(__file__).resolve().parents[1]
+    achados = []
+    for arquivo in sorted(raiz.rglob("*.py")):
+        arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+        guardados = _guardados(arvore)
+        for no in ast.walk(arvore):
+            nomes = (
+                [a.name for a in no.names] if isinstance(no, ast.Import)
+                else [no.module or ""] if isinstance(no, ast.ImportFrom) else []
+            )
+            if "uinput" in nomes and id(no) not in guardados:
+                achados.append(f"{arquivo.relative_to(raiz)}:{no.lineno}")
+    assert not achados, f"o python-uinput é do extra emulation, fora do dev do CI; use um dublê em sys.modules: {achados}"
+
+
 @pytest.mark.parametrize("simulado", ["1", "0"])
 @pytest.mark.parametrize("criador", sorted(_CRIADORES_DE_NO))
 def test_no_modo_simulado_nenhum_criador_abre_no_de_verdade(
     criador: str, simulado: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
     import evdev
-    import uinput as python_uinput
+
+    python_uinput = types.ModuleType("uinput")
+    python_uinput.__getattr__ = lambda _nome: (0, 0)  # type: ignore[method-assign]
+    monkeypatch.setitem(sys.modules, "uinput", python_uinput)
 
     from hefesto_dualsense4unix.integrations import hidraw_broker_client, uinput_keyboard, uinput_mouse
     from hefesto_dualsense4unix.integrations import uinput_gamepad as ug
