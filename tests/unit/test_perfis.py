@@ -220,7 +220,8 @@ def test_o_estilo_nativo_deixa_o_jogo_decidir_e_sair_dele_devolve_o_personalizad
     assert perfil.triggers.modo == perfil.leds.modo == perfil.rumble.modo == MODO_AUTOMATICO
     assert perfil.controles_modo == MODO_AUTOMATICO and perfil.receita_do_tato is None
     vista = perfil_no_modo(perfil)
-    assert vista.triggers.left.mode == "Off" and tuple(vista.leds.lightbar) == (0, 0, 0)
+    assert vista.triggers.left.mode == "Off" and tuple(vista.leds.lightbar) == (0, 0, 0), (
+        "gatilho.modo e luz.modo: o Automático deixa o jogo decidir")
     _estilo("Terror")
     perfil = disco_do_estilo["perfil"]
     assert perfil.triggers.modo == perfil.leds.modo == MODO_PERSONALIZADO

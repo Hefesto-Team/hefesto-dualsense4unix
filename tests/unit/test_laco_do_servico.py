@@ -2046,7 +2046,7 @@ class TestOsQuatroCamposContinuamChegando:
         assert reader.reports_seen == 3
         assert vpad.janelas == [_janela(1), _janela(2), _janela(3)]
         assert vpad.cliques == [False, True], "o clique sai por BORDA, não por report"
-        assert vpad.jacks == [0, _HP_DETECT]
+        assert vpad.jacks == [0, _HP_DETECT], "audio.jack.deteccao"
         assert vpad.baterias == [(5, False), (95, False)], "energia.bateria.jogo"
         assert reader.touchpad_clicks == 1
         assert reader.jack_forwards == 2

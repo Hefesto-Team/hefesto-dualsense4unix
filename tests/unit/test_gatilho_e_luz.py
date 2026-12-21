@@ -2763,7 +2763,7 @@ def test_o_controle_de_fora_nao_recebe_o_numero_do_jogo(
     gamepad.apply_game_player_leds(daemon, player_led_pattern(2), target_uniq=MACS_G7[2])
     gamepad.apply_game_player_leds(daemon, NENHUMA, target_uniq=MACS_G7[2])
 
-    assert escritos == [], "o número do jogo acendeu o controle de fora"
+    assert escritos == [], "luz.replica_output_jogo: o número do jogo acendeu o controle de fora"
 
 
 def _a_autoridade_cruza_a_borda(mesa: _MesaG7, para: str) -> None:
@@ -7821,6 +7821,52 @@ def test_o_quadro_do_efeito_que_nos_pintamos_nao_conta_como_luz_perdida(
     if key in DO_CABO:
         assert handles[key].de(0x02) == [], f"o brilho do cabo saiu de novo em {key}"
     assert espiao.da_barra(key) == [_texto(COR[key])], "a barra não voltou à cor resolvida"
+
+
+@pytest.mark.parametrize("key", [WHITE, COSMIC], ids=["cabo", "rádio"])
+def test_o_efeito_e_o_aviso_de_modo_chegam_a_barra_nos_dois_transportes(
+    mesa: Any, key: str
+) -> None:
+    inst, handles, espiao, _raiz = mesa
+    _connect(inst)
+    uniq = inst._key_to_uniq(key)
+    assert uniq is not None
+    _limpar(handles, espiao)
+
+    assert inst.pintar_a_barra_sem_lembrar(uniq, (10, 20, 30))
+    assert espiao.da_barra(key) == ["10 20 30"], "luz.lightbar.efeito"
+    no_radio = [tuple(r[47:50]) for r in handles[key].de(0x31)]
+    assert no_radio == ([(10, 20, 30)] if key in DO_RADIO else []), "luz.lightbar.efeito"
+
+    _limpar(handles, espiao)
+    assert inst.piscar_aviso_de_modo((0, 255, 0), aceso_s=0, apagado_s=0) == len(TODOS)
+    piscadas = ["0 255 0", "0 0 0"] * bp.AVISO_PISCADAS
+    assert espiao.da_barra(key) == [*piscadas, _texto(COR[key])], "luz.lightbar.aviso_de_modo"
+    if key in DO_RADIO:
+        no_radio = [_texto((r[47], r[48], r[49])) for r in handles[key].de(0x31)]
+        assert no_radio == [*piscadas, _texto(COR[key])], "luz.lightbar.aviso_de_modo"
+
+
+@pytest.mark.parametrize("barramento", ["0003", "0005"], ids=["cabo", "rádio"])
+def test_as_luzinhas_do_pro_ficam_graváveis_pela_regra_nos_dois_transportes(
+    barramento: str,
+) -> None:
+    import fnmatch
+
+    regras = (RAIZ / "assets" / "79-external-controller-leds.rules").read_text(encoding="utf-8")
+    instancia = f"{barramento}:057E:2009.0007"
+    lampadas = [f"{instancia}:green:player-{n}" for n in range(1, 5)] + [f"{instancia}:blue:player-5"]
+    do_pro = [
+        (padrao, linha) for linha in regras.splitlines() if "DRIVERS==" not in linha
+        for padrao in re.findall(r'KERNEL=="([^"]+)"', linha)
+    ]
+    for lampada in lampadas:
+        casam = [linha for padrao, linha in do_pro if fnmatch.fnmatchcase(lampada, padrao)]
+        assert len(casam) == 1, f"luz.led_jogador.udev: {lampada} sem regra"
+        assert 'RUN+="/bin/chmod 0666 /sys/class/leds/%k/brightness"' in casam[0], (
+            "luz.led_jogador.udev"
+        )
+    assert "uaccess" not in regras, "luz.led_jogador.udev: a escrita não depende da sessão"
 
 
 PAGINA = "04-iluminacao.html"

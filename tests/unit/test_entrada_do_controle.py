@@ -6132,7 +6132,7 @@ def test_o_direcional_perdido_tambem_sai() -> None:
 def test_o_gatilho_digital_perdido_volta_a_zero() -> None:
     leitor, no = _aberto(EIXOS_DO_PRO)
     _apertar_e18(leitor, no, ecodes.BTN_TL2)
-    assert leitor.snapshot().l2_raw == 255
+    assert leitor.snapshot().l2_raw == 255, "gatilho.analogico: o ZL do Pro vira curso inteiro"
 
     no.teclas.clear()
     no.lotes = [[BURACO, FIM_DO_QUADRO]]
@@ -6557,6 +6557,62 @@ def test_toda_mudanca_da_saida_remonta_o_quadro(
         guardado = h.prepareReport()
         h._quadro_guardado = None
         assert h.prepareReport() == guardado, f"o quadro guardado de {nome} difere do montado"
+
+
+def test_cada_saida_do_controle_cai_no_proprio_byte_nos_dois_transportes(
+        leitor: tuple[bp._PinnedPyDualSense, bool]) -> None:
+    h, radio = leitor
+    h._suppress_leds = False
+    h.light.setColorI(10, 20, 30)
+    h.light.playerNumber = PlayerID.ALL
+    h._brilho_das_luzes = 2
+    h.set_microphone_led(True)
+    h.set_microphone_mute(True)
+    h.set_audio_volumes(speaker=50, microphone=40, audio_path=0x30, preamp=2)
+    h.setLeftMotor(90)
+    h.setRightMotor(40)
+    h.triggerR.setMode(TriggerModes.Rigid)
+    h.triggerR.setForce(1, 200)
+    h.triggerL.setMode(TriggerModes.Pulse)
+    h.triggerL.setForce(2, 90)
+
+    quadro = bytes(h.prepareReport())
+    if radio:
+        assert (quadro[0], len(quadro)) == (rep.BT_REPORT_ID, rep.BT_REPORT_LEN)
+        assert quadro[-4:] == bt_crc32(quadro[:-4]).to_bytes(4, "little")
+    else:
+        assert (quadro[0], len(quadro)) == (rep.USB_REPORT_ID, rep.USB_REPORT_LEN)
+    c = quadro[3 if radio else 1:][:rep.COMMON_LEN]
+
+    assert tuple(c[44:47]) == (10, 20, 30), "luz.lightbar.cor"
+    assert c[43] == 0b11111, "luz.led_jogador e luz.led_jogador.escrita_hefesto"
+    assert c[43] & 0x10, "luz.led_jogador.quinto"
+    assert c[42] == 2, "luz.led_jogador.brilho"
+    assert c[8] == 1, "luz.led_microfone"
+    assert c[9] == rep.POWER_SAVE_MIC_MUTE, "audio.microfone.mudo"
+    assert c[rep.COMMON_MIC_VOLUME] == 40, "audio.microfone.volume"
+    assert c[rep.COMMON_SPEAKER_VOLUME] == 50, "audio.alto_falante.volume"
+    assert c[rep.COMMON_AUDIO_PATH] == 0x30, "audio.alto_falante.rota"
+    assert c[rep.COMMON_AUDIO_CONTROL2] == 2, "audio.alto_falante.preamp"
+    assert (c[2], c[3]) == (40, 90), "vibracao.rumble.direito e vibracao.rumble.esquerdo"
+    assert tuple(c[10:13]) == (int(TriggerModes.Rigid.value), 0, 200), (
+        "gatilho.direito.adaptativo e gatilho.adaptativo"
+    )
+    assert tuple(c[21:25]) == (int(TriggerModes.Pulse.value), 0, 0, 90), (
+        "gatilho.esquerdo.adaptativo e gatilho.adaptativo"
+    )
+
+
+def test_o_curso_dos_gatilhos_sai_do_relato_dos_dois_transportes(
+        leitor: tuple[bp._PinnedPyDualSense, bool]) -> None:
+    h, radio = leitor
+    relato = bytearray(_relato(radio, 1))
+    base = 2 if radio else 1
+    relato[base + 4], relato[base + 5] = 200, 50
+    if radio:
+        relato[-4:] = bt_crc32(bytes(relato[:-4]), seed=BT_INPUT_CRC_SEED).to_bytes(4, "little")
+    h.readInput(bytes(relato))
+    assert (h.state.L2_value, h.state.R2_value) == (200, 50), "gatilho.analogico"
 
 
 def _cadeias(funcao: Any, raizes: set[str]) -> set[str]:

@@ -3310,7 +3310,7 @@ def test_cada_controle_toca_o_seu_no_cabo_e_no_radio(
     m.mesa.volta(*controles)
     motor = m.daemon._tato_vivo
     motor.tique(1.0, _xbox, _VIBRA)
-    assert [t[0] for t in _toques(m, uniq)] == [uniq]
+    assert [t[0] for t in _toques(m, uniq)] == [uniq], "vibracao.haptics_vcm"
     for outro in _QUATRO:
         if outro != uniq:
             assert _toques(m, outro) == [], f"o tiro de {uniq} tocou em {outro}"
@@ -3531,7 +3531,7 @@ def test_o_report_da_haptica_leva_os_blocos_que_vibraram_na_mao() -> None:
     assert report[2:11] == _CABECA_MEDIDA[2:11], "o 0x11 é o mesmo que vibrou no 0x32"
     assert report[11:13] == bytes((0x90, 63)), "o 0x10 vai em todo quadro"
     assert report[76:78] == bytes((0x92, 0x40)), "a háptica, SIMPLES — não a dobrada 0xD2"
-    assert report[78:142] == bytes(range(64)), "o bloco vai em [78..141]"
+    assert report[78:142] == bytes(range(64)), "vibracao.haptics_vcm: o bloco vai em [78..141]"
     assert report[142:-4] == bytes(len(report) - 142 - 4), "sem som, o resto fica zerado"
 
 
@@ -3652,7 +3652,22 @@ def test_o_som_que_ninguem_ouve_nao_ocupa_o_radio_e_a_vibracao_segue() -> None:
 def test_o_som_audivel_vai_com_a_vibracao_no_relatorio_inteiro() -> None:
     saidas = _com_os_dois(_som(512 * 20, -af.PICO_INAUDIVEL), 9000)
     assert len(saidas) >= 15
-    assert {(r[0], len(r)) for r in saidas} == {(0x36, 398)}
+    assert {(r[0], len(r)) for r in saidas} == {(0x36, 398)}, (
+        "audio.alto_falante e audio.saida_dedicada: o som audível vai no relatório do rádio")
+
+
+def test_o_quadro_de_som_vai_inteiro_no_seu_bloco_do_degrau() -> None:
+    quadro = bytes((i * 7 + 1) & 0xFF for i in range(af.BYTES_POR_QUADRO_OPUS))
+    report = af.montar_relatorio_combinado(
+        seq=2, controle=af.controle_de_audio_035(contador_de_quadros=5),
+        common=bytes(af.COMMON_LEN), haptico=bytes(range(64)), quadro_de_som=quadro)
+    payload = "audio.saida_dedicada.payload_do_degrau"
+    assert (report[0], len(report)) == (0x36, af.TAMANHO_DO_DEGRAU[0x36]), payload
+    assert [(report[p], report[p + 1]) for p in (2, 11, 76, 142)] == [
+        (0x91, 7), (0x90, 63), (0x92, 64), (0x93, 200)], payload
+    assert report[144:344] == quadro, payload
+    assert report[344:-4] == bytes(len(report) - 344 - 4), payload
+    assert report[-4:] == af.bt_crc32(report[:-4], seed=af.BT_CRC_SEED).to_bytes(4, "little")
 
 
 def test_o_fim_do_som_toca_inteiro_antes_de_o_radio_calar() -> None:

@@ -4128,7 +4128,7 @@ class TestVpadFF:
         gp.pump_ff()
 
         assert [u.retval for u in dev.uploads_done] == [0]
-        assert sink == [(0x80, 0xFF)]
+        assert sink == [(0x80, 0xFF)], "vibracao.rumble.ff: o forte vai à esquerda, o fraco à direita"
 
     def test_stop_zera_o_rumble(self, monkeypatch: pytest.MonkeyPatch) -> None:
         gp, dev, sink, _ = _make_vpad(monkeypatch)
@@ -17562,7 +17562,7 @@ class TestRumblePassthrough:
 
         pad.pump_ff()
 
-        assert recebido == [(200, 100), (0, 255), (0, 0)]
+        assert recebido == [(200, 100), (0, 255), (0, 0)], "vibracao.rumble.passthrough"
         assert pad.ff_last_sent == (0, 0)
         assert pad.ff_play_count == 3
 

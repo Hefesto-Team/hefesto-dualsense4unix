@@ -1354,7 +1354,8 @@ def test_pedido_de_mic_nunca_usa_o_report_id_do_kernel() -> None:
 
 def test_extrai_71_bytes_de_opus_do_report_de_audio() -> None:
     quadro = bytes(range(bt.MIC_OPUS_LEN))
-    assert bt.frame_opus_do_report(_report_de_audio(quadro)) == quadro
+    assert bt.frame_opus_do_report(_report_de_audio(quadro)) == quadro, (
+        "audio.microfone: no rádio, a voz chega em quadros agente no relato")
 
 
 def test_janela_do_opus_encaixa_exatamente_antes_do_crc() -> None:
@@ -4692,6 +4693,8 @@ def test_o_bombeador_le_o_pedaco_do_no_e_nao_de_um_literal() -> None:
     ), "o nó estéreo e o mono deram o mesmo pedaço: o número parou de acompanhar"
     assert "--channels=2" in ProcessoDeMentira.lancados[-1], (
         "o `parec` e o laço deixaram de falar do MESMO formato")
+    assert f"--device={CABO_1}" in ProcessoDeMentira.lancados[-1], (
+        "audio.microfone: no cabo, a captação lê a fonte do próprio controle")
 
 
 def _bloco_m10(indice: int, fonte: int, props: dict[str, str]) -> str:
@@ -5457,6 +5460,28 @@ class TestOElementoNaoSeDigita:
         assert gm.elemento_e_ganho_do_scontents(
             "Simple mixer control 'PCM',0\n  Capabilities: pvolume\n") is None
         assert gm.elemento_e_ganho_do_scontents("") is None
+
+
+def test_o_ganho_do_microfone_vai_a_placa_do_cabo_pelo_amixer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pedidos: list[list[str]] = []
+    nivel = {"agora": 100}
+
+    def amixer(argv: list[str]) -> str:
+        pedidos.append(list(argv))
+        if argv[3] == "sset":
+            nivel["agora"] = int(argv[5].rstrip("%"))
+        return ("Simple mixer control 'Headset',0\n  Capabilities: cvolume cswitch\n"
+                f"  Mono: Capture 60 [{nivel['agora']}%] [-3.00dB] [on]\n")
+
+    monkeypatch.setattr(gm, "placa_do_controle", lambda _u, _m: "3")
+    monkeypatch.setattr(gm.audio_saida, "rodar_leitura", amixer)
+
+    assert gm.definir("aa:bb:cc:00:00:01", 62, ["aa:bb:cc:00:00:01"]) == (62, -3.0)
+    assert ["amixer", "-c", "3", "sset", "Headset,0", "62%"] in pedidos, (
+        f"audio.microfone.ganho: {pedidos}"
+    )
 
 
 class TestOGanhoViajaNoPerfil:

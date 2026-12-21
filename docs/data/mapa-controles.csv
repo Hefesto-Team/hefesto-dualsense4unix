@@ -1,17 +1,17 @@
 chave,controle,rotulo,ponte_alcanca,cabo_aciona,radio_aciona,prova
-audio.alto_falante,dualsense,Alto-falante do controle — som saindo,,parcial,sim,a-provar
+audio.alto_falante,dualsense,Alto-falante do controle — som saindo,,parcial,sim,tests/unit/test_haptica_e_vibracao.py
 audio.alto_falante,pro,Alto-falante do controle — som saindo,,não,não,
 audio.alto_falante,sn30,Alto-falante do controle — som saindo,,não,não,
-audio.alto_falante.preamp,dualsense,Alto-falante — pré-amplificador,,sim,sim,a-provar
+audio.alto_falante.preamp,dualsense,Alto-falante — pré-amplificador,,sim,sim,tests/unit/test_entrada_do_controle.py
 audio.alto_falante.preamp,pro,Alto-falante — pré-amplificador,,não,não,
 audio.alto_falante.preamp,sn30,Alto-falante — pré-amplificador,,não,não,
-audio.alto_falante.rota,dualsense,Alto-falante — rota de saída,,sim,sim,a-provar
+audio.alto_falante.rota,dualsense,Alto-falante — rota de saída,,sim,sim,tests/unit/test_entrada_do_controle.py
 audio.alto_falante.rota,pro,Alto-falante — rota de saída,,não,não,
 audio.alto_falante.rota,sn30,Alto-falante — rota de saída,,não,não,
-audio.alto_falante.volume,dualsense,Alto-falante — volume,,sim,sim,a-provar
+audio.alto_falante.volume,dualsense,Alto-falante — volume,,sim,sim,tests/unit/test_entrada_do_controle.py
 audio.alto_falante.volume,pro,Alto-falante — volume,,não,não,
 audio.alto_falante.volume,sn30,Alto-falante — volume,,não,não,
-audio.jack.deteccao,dualsense,Jack — detecção de fone/microfone plugados,gamepad/dualsense,sim,sim,a-provar
+audio.jack.deteccao,dualsense,Jack — detecção de fone/microfone plugados,gamepad/dualsense,sim,sim,tests/unit/test_laco_do_servico.py
 audio.jack.deteccao,pro,Jack — detecção de fone/microfone plugados,,não,não,
 audio.jack.deteccao,sn30,Jack — detecção de fone/microfone plugados,,não,não,
 audio.jack.volume,dualsense,Fone de ouvido (jack do controle) — volume,,parcial,parcial,
@@ -20,20 +20,20 @@ audio.jack.volume,sn30,Fone de ouvido (jack do controle) — volume,,não,não,
 audio.leitura_de_volta,dualsense,Áudio — leitura de volta (qualquer registrador),,não,não,
 audio.leitura_de_volta,pro,Áudio — leitura de volta (qualquer registrador),,não,não,
 audio.leitura_de_volta,sn30,Áudio — leitura de volta (qualquer registrador),,não,não,
-audio.microfone,dualsense,Microfone — captação do áudio,,sim,parcial,a-provar
+audio.microfone,dualsense,Microfone — captação do áudio,,sim,parcial,tests/unit/test_som_microfone.py
 audio.microfone,pro,Microfone — captação do áudio,,não,não,
 audio.microfone,sn30,Microfone — captação do áudio,,não,não,
-audio.microfone.mudo,dualsense,Microfone — mudo no firmware,,sim,parcial,a-provar
+audio.microfone.mudo,dualsense,Microfone — mudo no firmware,,sim,parcial,tests/unit/test_entrada_do_controle.py
 audio.microfone.mudo,pro,Microfone — mudo no firmware,,não,não,
 audio.microfone.mudo,sn30,Microfone — mudo no firmware,,não,não,
-audio.microfone.volume,dualsense,Microfone — volume,,sim,parcial,a-provar
+audio.microfone.volume,dualsense,Microfone — volume,,sim,parcial,tests/unit/test_entrada_do_controle.py
 audio.microfone.volume,pro,Microfone — volume,,não,não,
 audio.microfone.volume,sn30,Microfone — volume,,não,não,
-audio.microfone.ganho,dualsense,Microfone — ganho de entrada,,sim,não,a-provar
-audio.saida_dedicada,dualsense,Saída de áudio dedicada,,parcial,sim,a-provar
+audio.microfone.ganho,dualsense,Microfone — ganho de entrada,,sim,não,tests/unit/test_som_microfone.py
+audio.saida_dedicada,dualsense,Saída de áudio dedicada,,parcial,sim,tests/unit/test_haptica_e_vibracao.py
 audio.saida_dedicada,pro,Saída de áudio dedicada,,não,não,
 audio.saida_dedicada,sn30,Saída de áudio dedicada,,não,não,
-audio.saida_dedicada.payload_do_degrau,dualsense,Saída de áudio por rádio — o CONTEÚDO do payload dos degraus,,não,sim,a-provar
+audio.saida_dedicada.payload_do_degrau,dualsense,Saída de áudio por rádio — o CONTEÚDO do payload dos degraus,,não,sim,tests/unit/test_haptica_e_vibracao.py
 combinacao.adaptador_no_mesmo_controlador,dualsense,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não,
 combinacao.adaptador_no_mesmo_controlador,pro,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não,
 combinacao.adaptador_no_mesmo_controlador,sn30,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não,
@@ -102,22 +102,22 @@ entrada.stick,sn30,Sticks analógicos (dois eixos por stick),,não,não,
 entrada.stick.calibracao,dualsense,Calibração de fábrica dos sticks,,não,não,
 entrada.stick.calibracao,pro,Calibração de fábrica dos sticks,,não,não,
 entrada.stick.calibracao,sn30,Calibração de fábrica dos sticks,,não,não,
-gatilho.adaptativo,dualsense,Gatilhos adaptativos (resistência por zona) — os dois,,sim,sim,a-provar
+gatilho.adaptativo,dualsense,Gatilhos adaptativos (resistência por zona) — os dois,,sim,sim,tests/unit/test_entrada_do_controle.py
 gatilho.adaptativo,pro,Gatilhos adaptativos (resistência por zona) — os dois,,não,não,
 gatilho.adaptativo,sn30,Gatilhos adaptativos (resistência por zona) — os dois,,não,não,
-gatilho.analogico,dualsense,Gatilhos analógicos (eixo de curso em ZL/ZR ou L2/R2),,sim,sim,a-provar
-gatilho.analogico,pro,Gatilhos analógicos (eixo de curso em ZL/ZR ou L2/R2),,sim,sim,a-provar
+gatilho.analogico,dualsense,Gatilhos analógicos (eixo de curso em ZL/ZR ou L2/R2),,sim,sim,tests/unit/test_entrada_do_controle.py
+gatilho.analogico,pro,Gatilhos analógicos (eixo de curso em ZL/ZR ou L2/R2),,sim,sim,tests/unit/test_entrada_do_controle.py
 gatilho.analogico,sn30,Gatilhos analógicos (eixo de curso em ZL/ZR ou L2/R2),,não,não,
-gatilho.direito.adaptativo,dualsense,Gatilho adaptativo DIREITO,,sim,sim,a-provar
+gatilho.direito.adaptativo,dualsense,Gatilho adaptativo DIREITO,,sim,sim,tests/unit/test_entrada_do_controle.py
 gatilho.direito.adaptativo,pro,Gatilho adaptativo DIREITO,,não,não,
 gatilho.direito.adaptativo,sn30,Gatilho adaptativo DIREITO,,não,não,
-gatilho.esquerdo.adaptativo,dualsense,Gatilho adaptativo ESQUERDO,,sim,sim,a-provar
+gatilho.esquerdo.adaptativo,dualsense,Gatilho adaptativo ESQUERDO,,sim,sim,tests/unit/test_entrada_do_controle.py
 gatilho.esquerdo.adaptativo,pro,Gatilho adaptativo ESQUERDO,,não,não,
 gatilho.esquerdo.adaptativo,sn30,Gatilho adaptativo ESQUERDO,,não,não,
 gatilho.leitura,dualsense,Gatilho — leitura do estado,,não,não,
 gatilho.leitura,pro,Gatilho — leitura do estado,,não,não,
 gatilho.leitura,sn30,Gatilho — leitura do estado,,não,não,
-gatilho.modo,dualsense,Modo dos gatilhos: Automático ou Personalizado (`triggers.modo`),,sim,sim,a-provar
+gatilho.modo,dualsense,Modo dos gatilhos: Automático ou Personalizado (`triggers.modo`),,sim,sim,tests/unit/test_perfis.py
 gatilho.modo,pro,Modo dos gatilhos: Automático ou Personalizado (`triggers.modo`),,não,não,
 gatilho.modo,sn30,Modo dos gatilhos: Automático ou Personalizado (`triggers.modo`),,não,não,
 gatilho.modos_firmware,dualsense,Gatilho — modos do firmware (enum),,parcial,parcial,
@@ -142,13 +142,13 @@ identidade.revisao_de_placa,dualsense,Revisão de placa (`hardware_version` do s
 luz.led_home,dualsense,LED do botão HOME / PS iluminado,,não,não,
 luz.led_home,pro,LED do botão HOME / PS iluminado,,não,não,
 luz.led_home,sn30,LED do botão HOME / PS iluminado,,não,não,
-luz.led_jogador,dualsense,LED de jogador (as lâmpadas de numeração),,sim,sim,a-provar
+luz.led_jogador,dualsense,LED de jogador (as lâmpadas de numeração),,sim,sim,tests/unit/test_entrada_do_controle.py
 luz.led_jogador,pro,LED de jogador (as lâmpadas de numeração),,não,não,
 luz.led_jogador,sn30,LED de jogador (as lâmpadas de numeração),,não,não,
-luz.led_jogador.brilho,dualsense,LED de jogador — brilho de hardware (3 degraus),,sim,sim,a-provar
+luz.led_jogador.brilho,dualsense,LED de jogador — brilho de hardware (3 degraus),,sim,sim,tests/unit/test_entrada_do_controle.py
 luz.led_jogador.brilho,pro,LED de jogador — brilho de hardware (3 degraus),,não,não,
 luz.led_jogador.brilho,sn30,LED de jogador — brilho de hardware (3 degraus),,não,não,
-luz.led_jogador.escrita_hefesto,dualsense,LED de jogador — escrita pelo Hefesto,,sim,parcial,a-provar
+luz.led_jogador.escrita_hefesto,dualsense,LED de jogador — escrita pelo Hefesto,,sim,parcial,tests/unit/test_entrada_do_controle.py
 luz.led_jogador.escrita_hefesto,pro,LED de jogador — escrita pelo Hefesto,,não,não,
 luz.led_jogador.escrita_hefesto,sn30,LED de jogador — escrita pelo Hefesto,,não,não,
 luz.led_jogador.leitura,dualsense,LED de jogador — leitura (saber o que está aceso),,parcial,parcial,
@@ -160,25 +160,25 @@ luz.led_jogador.padrao_driver,sn30,LED de jogador — o padrão que o driver ace
 luz.led_jogador.pisca,dualsense,LED de jogador — pisca em hardware,,não,não,
 luz.led_jogador.pisca,pro,LED de jogador — pisca em hardware,,não,não,
 luz.led_jogador.pisca,sn30,LED de jogador — pisca em hardware,,não,não,
-luz.led_jogador.quinto,dualsense,LED de jogador — a quinta lâmpada,,sim,sim,a-provar
+luz.led_jogador.quinto,dualsense,LED de jogador — a quinta lâmpada,,sim,sim,tests/unit/test_entrada_do_controle.py
 luz.led_jogador.quinto,pro,LED de jogador — a quinta lâmpada,,não,não,
 luz.led_jogador.quinto,sn30,LED de jogador — a quinta lâmpada,,não,não,
 luz.led_jogador.udev,dualsense,LED de jogador — regra udev que o torna gravável sem sudo,,parcial,parcial,
-luz.led_jogador.udev,pro,LED de jogador — regra udev que o torna gravável sem sudo,,sim,sim,a-provar
+luz.led_jogador.udev,pro,LED de jogador — regra udev que o torna gravável sem sudo,,sim,sim,tests/unit/test_gatilho_e_luz.py
 luz.led_jogador.udev,sn30,LED de jogador — regra udev que o torna gravável sem sudo,,parcial,parcial,
-luz.led_microfone,dualsense,LED do microfone (o botão de mudo iluminado),,sim,sim,a-provar
+luz.led_microfone,dualsense,LED do microfone (o botão de mudo iluminado),,sim,sim,tests/unit/test_entrada_do_controle.py
 luz.led_microfone,pro,LED do microfone (o botão de mudo iluminado),,não,não,
 luz.led_microfone,sn30,LED do microfone (o botão de mudo iluminado),,não,não,
-luz.lightbar.aviso_de_modo,dualsense,Lightbar — aviso de MODO (três piscadas na cor do modo novo),,sim,sim,a-provar
+luz.lightbar.aviso_de_modo,dualsense,Lightbar — aviso de MODO (três piscadas na cor do modo novo),,sim,sim,tests/unit/test_gatilho_e_luz.py
 luz.lightbar.aviso_de_modo,pro,Lightbar — aviso de MODO (três piscadas na cor do modo novo),,não,não,
 luz.lightbar.aviso_de_modo,sn30,Lightbar — aviso de MODO (três piscadas na cor do modo novo),,não,não,
-luz.lightbar.efeito,dualsense,"Lightbar — efeito animado (arco-íris, respirar, piscar, Maré, Onda, Relâmpago, Ondulação, Vaivém, Enche e Respira em cores)",,sim,sim,a-provar
+luz.lightbar.efeito,dualsense,"Lightbar — efeito animado (arco-íris, respirar, piscar, Maré, Onda, Relâmpago, Ondulação, Vaivém, Enche e Respira em cores)",,sim,sim,tests/unit/test_gatilho_e_luz.py
 luz.lightbar.efeito,pro,"Lightbar — efeito animado (arco-íris, respirar, piscar, Maré, Onda, Relâmpago, Ondulação, Vaivém, Enche e Respira em cores)",,não,não,
 luz.lightbar.efeito,sn30,"Lightbar — efeito animado (arco-íris, respirar, piscar, Maré, Onda, Relâmpago, Ondulação, Vaivém, Enche e Respira em cores)",,não,não,
 luz.lightbar.brilho,dualsense,Lightbar — brilho de hardware,,não,não,
 luz.lightbar.brilho,pro,Lightbar — brilho de hardware,,não,não,
 luz.lightbar.brilho,sn30,Lightbar — brilho de hardware,,não,não,
-luz.lightbar.cor,dualsense,Lightbar — cor RGB,,sim,sim,a-provar
+luz.lightbar.cor,dualsense,Lightbar — cor RGB,,sim,sim,tests/unit/test_entrada_do_controle.py
 luz.lightbar.cor,pro,Lightbar — cor RGB,,não,não,
 luz.lightbar.cor,sn30,Lightbar — cor RGB,,não,não,
 luz.lightbar.fade,dualsense,Lightbar — fade in/out,,não,não,
@@ -187,15 +187,15 @@ luz.lightbar.fade,sn30,Lightbar — fade in/out,,não,não,
 luz.lightbar.release_leds,dualsense,Lightbar — devolver o claim (RELEASE_LEDS 0x08),,não,parcial,
 luz.lightbar.release_leds,pro,Lightbar — devolver o claim (RELEASE_LEDS 0x08),,não,não,
 luz.lightbar.release_leds,sn30,Lightbar — devolver o claim (RELEASE_LEDS 0x08),,não,não,
-luz.modo,dualsense,Modo da iluminação: Automático ou Personalizado (`leds.modo`),,sim,sim,a-provar
+luz.modo,dualsense,Modo da iluminação: Automático ou Personalizado (`leds.modo`),,sim,sim,tests/unit/test_perfis.py
 luz.modo,pro,Modo da iluminação: Automático ou Personalizado (`leds.modo`),,não,não,
 luz.modo,sn30,Modo da iluminação: Automático ou Personalizado (`leds.modo`),,não,não,
 luz.recursos_proprios,dualsense,"Recursos próprios do fabricante (turbo, LEDs de modo)",,não,não,
 luz.recursos_proprios,pro,"Recursos próprios do fabricante (turbo, LEDs de modo)",,não,não,
 luz.recursos_proprios,sn30,"Recursos próprios do fabricante (turbo, LEDs de modo)",,não,não,
 luz.replica_output_jogo,dualsense,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,parcial,parcial,
-luz.replica_output_jogo,pro,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,sim,sim,a-provar
-luz.replica_output_jogo,sn30,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,sim,sim,a-provar
+luz.replica_output_jogo,pro,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,não,não,tests/unit/test_gatilho_e_luz.py
+luz.replica_output_jogo,sn30,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,não,não,tests/unit/test_gatilho_e_luz.py
 movimento.acelerometro,dualsense,Acelerômetro — número para a interface,,sim,sim,a-provar
 movimento.acelerometro,pro,Acelerômetro — número para a interface,,não,não,
 movimento.acelerometro,sn30,Acelerômetro — número para a interface,,não,não,
@@ -344,16 +344,16 @@ toque.touchpad.cursor,sn30,Touchpad — cursor do mouse (o dedo),,não,não,
 toque.touchpad.escrita,dualsense,Touchpad — escrita (qualquer),,não,não,
 toque.touchpad.escrita,pro,Touchpad — escrita (qualquer),,não,não,
 toque.touchpad.escrita,sn30,Touchpad — escrita (qualquer),,não,não,
-vibracao.haptics_vcm,dualsense,Haptics VCM / PCM (motores voice-coil com forma de onda),,sim,sim,a-provar
+vibracao.haptics_vcm,dualsense,Haptics VCM / PCM (motores voice-coil com forma de onda),,sim,sim,tests/unit/test_haptica_e_vibracao.py
 vibracao.haptics_vcm,pro,Haptics VCM / PCM (motores voice-coil com forma de onda),,não,não,
 vibracao.haptics_vcm,sn30,Haptics VCM / PCM (motores voice-coil com forma de onda),,não,não,
-vibracao.rumble.direito,dualsense,Rumble — motor DIREITO (weak),,sim,sim,a-provar
+vibracao.rumble.direito,dualsense,Rumble — motor DIREITO (weak),,sim,sim,tests/unit/test_entrada_do_controle.py
 vibracao.rumble.direito,pro,Rumble — motor DIREITO (weak),,não,não,
 vibracao.rumble.direito,sn30,Rumble — motor DIREITO (weak),,não,não,
-vibracao.rumble.esquerdo,dualsense,Rumble — motor ESQUERDO (strong),,sim,sim,a-provar
+vibracao.rumble.esquerdo,dualsense,Rumble — motor ESQUERDO (strong),,sim,sim,tests/unit/test_entrada_do_controle.py
 vibracao.rumble.esquerdo,pro,Rumble — motor ESQUERDO (strong),,não,não,
 vibracao.rumble.esquerdo,sn30,Rumble — motor ESQUERDO (strong),,não,não,
-vibracao.rumble.ff,dualsense,"Rumble por amplitude (FF_RUMBLE — motor esquerdo = strong, direito = weak)",gamepad/dualsense,sim,sim,a-provar
+vibracao.rumble.ff,dualsense,"Rumble por amplitude (FF_RUMBLE — motor esquerdo = strong, direito = weak)",gamepad/dualsense,sim,sim,tests/unit/test_pads_virtuais.py
 vibracao.rumble.ff,pro,"Rumble por amplitude (FF_RUMBLE — motor esquerdo = strong, direito = weak)",,não,não,
 vibracao.rumble.ff,sn30,"Rumble por amplitude (FF_RUMBLE — motor esquerdo = strong, direito = weak)",,não,não,
 vibracao.rumble.frequencia,dualsense,Rumble HD — controle de FREQUÊNCIA por motor,,não,não,
@@ -362,6 +362,6 @@ vibracao.rumble.frequencia,sn30,Rumble HD — controle de FREQUÊNCIA por motor,
 vibracao.rumble.habilitar,dualsense,Habilitar o motor no firmware (enable vibration),,parcial,parcial,
 vibracao.rumble.habilitar,pro,Habilitar o motor no firmware (enable vibration),,não,não,
 vibracao.rumble.habilitar,sn30,Habilitar o motor no firmware (enable vibration),,não,não,
-vibracao.rumble.passthrough,dualsense,Rumble do JOGO roteado pelo Hefesto (vpad → físico),gamepad/dualsense,sim,sim,a-provar
+vibracao.rumble.passthrough,dualsense,Rumble do JOGO roteado pelo Hefesto (vpad → físico),gamepad/dualsense,sim,sim,tests/unit/test_pads_virtuais.py
 vibracao.rumble.passthrough,pro,Rumble do JOGO roteado pelo Hefesto (vpad → físico),,não,não,
 vibracao.rumble.passthrough,sn30,Rumble do JOGO roteado pelo Hefesto (vpad → físico),,não,não,

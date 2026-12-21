@@ -24,7 +24,7 @@ MAPA = ".github/CONTRIBUTING.md"
 PACOTE = re.compile(r"^src/hefesto_dualsense4unix/([a-z_]+)/.+\.py$")
 MAPA_DOS_CONTROLES = "docs/data/mapa-controles.csv"
 A_PROVAR = "a-provar"
-TETO_A_PROVAR = 66
+TETO_A_PROVAR = 32
 PROVA_DE_TESTE = re.compile(r"^tests/(?:[^/]+/)*test_[^/]+\.py$")
 
 
