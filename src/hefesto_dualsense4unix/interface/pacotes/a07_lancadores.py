@@ -1562,8 +1562,9 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
     notas = {**_notas_do_tema(manifesto, mod_id), **_MEXIDA.recusa_do_importar}
     vivas = _MEXIDA.vivas = _o_que_muda_a_janela(manifesto, estado)
     _MEXIDA.opcoes_vistas = _as_opcoes_no_disco(mod_id)
-    presentes, jogo, memoria, _lidos = vivas
-    valores = {**valores, **{x.id: memoria for x in manifesto.opcoes if x.tipo == "memoria"}}
+    presentes, jogo, memoria, nativo, _lidos = vivas
+    valores = {**valores, **{x.id: memoria if x.tipo == "memoria" else nativo
+                             for x in manifesto.opcoes if x.tipo in opcoes.CHAVES_DO_JOGO}}
     aparecem = opcoes.aparecem(manifesto, valores, presentes)
     linhas = [exp.OpcaoDaJanela(
         mod=mod_id, id=x.id, rotulo=x.rotulo, tipo=x.tipo, valor=_valor_na_tela(valores[x.id]),
@@ -1590,7 +1591,7 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         **_pecas_da_linha(manifesto, x, valores, mod_id))
         for x in manifesto.opcoes
         if (x.id in aparecem or retrato is not None) and x.id != manifesto.chave
-        and (x.tipo != "memoria" or jogo)]
+        and (x.tipo != "memoria" or jogo) and x.tipo != "nativo"]
     chave = bool(guardados[manifesto.chave]) if manifesto.chave else None
     _MEXIDA.apagadas = frozenset(o.id for o in linhas if o.tipo == "ligado" and not o.valor)
     _MEXIDA.mao = _mao_da_janela(manifesto, valores)
@@ -1767,7 +1768,8 @@ def _o_jogo_da_janela_lido(manifesto: Any, retrato: Any) -> dict[str, Any]:
     from hefesto_dualsense4unix.mods import opcoes
 
     nome = _MEXIDA.perfil_da_janela = _o_perfil_ativo()
-    por_jogo = retrato is None and any(opcoes.vale_por_jogo(manifesto, x) for x in manifesto.opcoes)
+    por_jogo = retrato is None and any(opcoes.vale_por_jogo(manifesto, x)
+                                       or x.tipo in opcoes.CHAVES_DO_JOGO for x in manifesto.opcoes)
     chave = _o_jogo_do_perfil(nome) if por_jogo else ""
     _MEXIDA.jogo = (chave, nome) if chave else ("", "")
     return opcoes.do_jogo(manifesto, chave, _lugares()) if chave else {}
@@ -3391,16 +3393,17 @@ def _estado_da_janela(manifesto: Any) -> dict[str, Any] | None:
 
 def _muda_com_o_estado(manifesto: Any) -> bool:
     from hefesto_dualsense4unix.mods.manifesto import PRESENTE_NO_ESTADO
+    from hefesto_dualsense4unix.mods.opcoes import CHAVES_DO_JOGO
 
-    return any(x.tipo == "memoria" or PRESENTE_NO_ESTADO in (x.aparece_com or {})
+    return any(x.tipo in CHAVES_DO_JOGO or PRESENTE_NO_ESTADO in (x.aparece_com or {})
                for x in manifesto.opcoes)
 
 
 def _o_que_muda_a_janela(manifesto: Any, estado: dict[str, Any] | None
-                         ) -> tuple[tuple[str, ...] | None, str, bool, tuple[str, ...]]:
+                         ) -> tuple[tuple[str, ...] | None, str, bool, bool, tuple[str, ...]]:
     lidos = (*sorted(exp.leituras_do_estado(estado)), *_o_que_as_pecas_leem(manifesto, estado))
     if not _muda_com_o_estado(manifesto):
-        return (), "", False, lidos
+        return (), "", False, False, lidos
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (
         ChavesDaMemoria,
         arquivo_das_chaves,
@@ -3408,10 +3411,21 @@ def _o_que_muda_a_janela(manifesto: Any, estado: dict[str, Any] | None
 
     bruto = (estado or {}).get("presentes")
     presentes = tuple(n for n in bruto if isinstance(n, str)) if isinstance(bruto, list) else None
-    jogo = (estado or {}).get("jogo")
-    jogo = jogo if isinstance(jogo, str) else ""
+    jogo = _MEXIDA.jogo[0]
     return (presentes, jogo, bool(jogo) and ChavesDaMemoria(arquivo_das_chaves()).ligada(jogo),
-            lidos)
+            _o_nativo_ligado(jogo), lidos)
+
+
+def _appid_da_chave(jogo: str) -> str:
+    appid = jogo.removeprefix("steam_app_")
+    return appid if appid != jogo and appid.isdigit() else ""
+
+
+def _o_nativo_ligado(jogo: str) -> bool:
+    from hefesto_dualsense4unix.integrations.escada_de_rotas import trilha_ligada
+
+    appid = _appid_da_chave(jogo)
+    return bool(appid) and trilha_ligada(appid)
 
 
 def _o_que_as_pecas_leem(manifesto: Any, estado: dict[str, Any] | None) -> tuple[str, ...]:
@@ -3442,10 +3456,10 @@ def memoria_do_jogo_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> 
     mod_id = _id_do_clique(o, exp.GESTO_DA_MEMORIA)
     item = _a_instalada(mod_id)
     vivas = _o_que_muda_a_janela(item.manifesto, _AGORA.ler(mod_id, p)) if item.manifesto else None
-    jogo = vivas[1] if vivas else ""
-    if not jogo:
-        raise RuntimeError("Nenhum jogo aberto agora. Nada foi gravado.")
-    ligar = not vivas[2]  # type: ignore[index]
+    jogo = _o_jogo_da_janela(item)
+    if not (vivas and jogo):
+        raise RuntimeError(SEM_JOGO_NA_JANELA)
+    ligar = not vivas[2]
     anticheat = _anticheat_de(jogo) if ligar else ""
     if anticheat and _MEXIDA.aviso_da_memoria[:2] != (mod_id, jogo):
         from hefesto_dualsense4unix.integrations.leitor_do_estado import AvisoDoAnticheatError
@@ -3460,6 +3474,31 @@ def memoria_do_jogo_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> 
         _MEXIDA.aviso_da_memoria = ()
     _montar_a_janela_da_extensao(mod_id, item)
     return _a_pintura_agora(ctx)
+
+
+SEM_JOGO_NA_JANELA = "O perfil em uso não tem jogo. Nada foi gravado."
+
+
+@gesto("07-lancadores.html", exp.GESTO_DO_NATIVO, grava="_gravar_a_chave_do_nativo")
+def nativo_do_jogo_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    _MEXIDA.armada = ()
+    mod_id = _id_do_clique(o, exp.GESTO_DO_NATIVO)
+    item = _a_instalada(mod_id)
+    jogo = _o_jogo_da_janela(item)
+    if not (item.manifesto and jogo):
+        raise RuntimeError(SEM_JOGO_NA_JANELA)
+    appid = _appid_da_chave(jogo)
+    if not appid:
+        raise RuntimeError("Este jogo não abre pela Steam. Nada foi gravado.")
+    _gravar_a_chave_do_nativo(appid, not _o_nativo_ligado(jogo))
+    _montar_a_janela_da_extensao(mod_id, item)
+    return _a_pintura_agora(ctx)
+
+
+def _gravar_a_chave_do_nativo(appid: str, ligada: bool) -> None:
+    from hefesto_dualsense4unix.integrations.escada_de_rotas import gravar_a_chave
+
+    gravar_a_chave(appid, ligada)
 
 
 def _gravar_a_memoria_do_jogo(jogo: str, ligada: bool, anticheat: str, *,

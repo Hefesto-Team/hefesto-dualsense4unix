@@ -101,6 +101,8 @@ LINHAS_DO_AGORA = 6
 ROTULO_DA_LINHA = 20
 VALOR_DA_LINHA = 40
 SITUACOES = ("tocando", "calado", "esperando")
+TRILHAS = ("jogo", "memoria", "universal")
+ESTADOS_DA_TRILHA = ("agindo", "desligada", "em_espera")
 FRASE_DA_SITUACAO = 120
 FRASE_DA_LEITURA = 60
 CONTROLES_DO_APARELHO = 6
@@ -1026,7 +1028,17 @@ def _linhas_e_presentes(params: dict[str, Any]) -> dict[str, Any]:
         saida["maximos"] = _maximos_do_estado(params["maximos"])
     if params.get("acoes") is not None:
         saida["acoes"] = _acoes_do_estado(params["acoes"])
+    if params.get("trilhas") is not None:
+        saida["trilhas"] = _trilhas_do_estado(params["trilhas"])
     return saida
+
+
+def _trilhas_do_estado(bruto: Any) -> dict[str, str]:
+    if (not isinstance(bruto, dict) or sorted(bruto) != sorted(TRILHAS)
+            or any(v not in ESTADOS_DA_TRILHA for v in bruto.values())):
+        raise _recusa_do_estado(
+            f"as trilhas são {{{', '.join(TRILHAS)}}}, cada uma {', '.join(ESTADOS_DA_TRILHA)}.")
+    return {t: bruto[t] for t in TRILHAS}
 
 
 def _acoes_do_estado(bruto: Any) -> dict[str, str]:

@@ -39,6 +39,7 @@ TETO_DO_EM_CENA = 1024
 NOME_DO_QUE_VALE = "opcoes-de-agora.json"
 TIPOS_POR_JOGO = frozenset({"ligado", "escolha", "cor", "deslizante", "numero", "endereco",
                             "botao_acao"})
+CHAVES_DO_JOGO = frozenset({"memoria", "nativo"})
 TETO_DO_ARQUIVO = 1024 * 1024
 PROFUNDIDADE_MAXIMA = 32
 
@@ -184,11 +185,11 @@ def padrao_de(opcao: Opcao) -> Valor:
         return "#ffffff"
     if opcao.tipo == "jogos":
         return []
-    return False if opcao.tipo in ("ligado", "css", "memoria") else 0.0
+    return False if opcao.tipo in ("ligado", "css", "memoria", "nativo") else 0.0
 
 
 def validar(opcao: Opcao, valor: Any, *, formas_extras: Sequence[str] = ()) -> Valor:
-    if opcao.tipo in ("ligado", "css", "memoria"):
+    if opcao.tipo in ("ligado", "css", "memoria", "nativo"):
         if isinstance(valor, bool):
             return valor
         if str(valor).strip().lower() in ("true", "1", "ligado", "sim"):
@@ -502,6 +503,8 @@ def guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares,
         raise InstalacaoRecusadaError(f"«{manifesto.nome}» não tem a opção «{opcao_id}».")
     if opcao is not None and opcao.tipo == "memoria":
         raise InstalacaoRecusadaError(f"«{opcao.rotulo}» é a chave do jogo em cena, não uma opção.")
+    if opcao is not None and opcao.tipo == "nativo":
+        raise InstalacaoRecusadaError(f"«{opcao.rotulo}» é a chave do jogo nativo, não uma opção.")
     atuais = ler(manifesto, lugares)
     certo = modo_valido(valor) if opcao is None else validar(
         opcao, valor, formas_extras=aceitas_de(manifesto, opcao, atuais, valor))
@@ -511,7 +514,7 @@ def guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares,
     todos = _objeto_de(caminho_por_jogo(manifesto.id, lugares)) if (
         manifesto.pares_dos_deslizantes) else {}
     nos_jogos = _o_par_nos_jogos(manifesto, todos, atuais, [opcao_id, *empurrados], list(todos))
-    memorias = {o.id for o in manifesto.opcoes if o.tipo == "memoria"}
+    memorias = {o.id for o in manifesto.opcoes if o.tipo in CHAVES_DO_JOGO}
     _gravar(manifesto, {k: v for k, v in atuais.items() if k not in memorias}, lugares)
     if nos_jogos:
         _gravar_por_jogo(manifesto, todos, lugares)

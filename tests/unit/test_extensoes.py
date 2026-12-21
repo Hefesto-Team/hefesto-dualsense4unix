@@ -8081,11 +8081,22 @@ def _ligada_e23() -> bool:
     return ChavesDaMemoria(arquivo_das_chaves()).ligada(JOGO_E23)
 
 
-def test_a_memoria_liga_e_desliga_o_jogo_em_cena(janela_e23: Any, ctx: Any) -> None:
+TRILHAS_E23 = "D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A"
+
+
+def _perfil_e23(ctx: Any, classe: str = JOGO_E23, nome: str = "Jogo E23") -> None:
+    save_profile(Profile(name=nome, match=MatchCriteria(window_class=[classe])), origem="régua")
+    ctx.state["active_profile"] = nome
+
+
+def test_a_memoria_liga_e_desliga_o_jogo_do_perfil_em_uso(janela_e23: Any, ctx: Any) -> None:
     a07, abrir = janela_e23
-    assert _chave_da_memoria(abrir(_PonteE4({"ligado": True}))) is None, "sem jogo, a linha ficou"
     ponte = _PonteE4({"ligado": True, "jogo": JOGO_E23})
-    assert _chave_da_memoria(abrir(ponte)) == ("nj-tog", "Desligado")
+    assert _chave_da_memoria(abrir(ponte)) is None, (
+        TRILHAS_E23, "sem perfil de jogo em uso, a chave da memória ficou pelo jogo em cena")
+    _perfil_e23(ctx)
+    assert _chave_da_memoria(abrir(_PonteE4({"ligado": True}))) == ("nj-tog", "Desligado"), (
+        TRILHAS_E23, "com o perfil do jogo em uso, a chave da memória esperou o jogo abrir")
     carga = a07.memoria_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
     assert _ligada_e23() and _chave_da_memoria(exp.janela_pintada(carga["blocos"])) == (
         "nj-tog ligado", "Ligado")
@@ -8102,7 +8113,8 @@ def test_com_anticheat_o_primeiro_clique_mostra_o_aviso(janela_e23: Any, ctx: An
 
     a07, abrir = janela_e23
     monkeypatch.setattr(a07, "_anticheat_de", lambda jogo: "EasyAntiCheat")
-    ponte = _PonteE4({"ligado": True, "jogo": JOGO_E23})
+    _perfil_e23(ctx)
+    ponte = _PonteE4({"ligado": True})
     abrir(ponte)
     armada = a07.memoria_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
     html = exp.janela_pintada(armada["blocos"])
@@ -8110,6 +8122,132 @@ def test_com_anticheat_o_primeiro_clique_mostra_o_aviso(janela_e23: Any, ctx: An
     assert "EasyAntiCheat" in html, "o aviso não foi à dica"
     a07.memoria_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
     assert ChavesDaMemoria(arquivo_das_chaves()).liberada(JOGO_E23, "EasyAntiCheat")
+
+
+OUTRO_E23 = "steam_app_9900002"
+
+
+NATIVO_E23 = {"id": "nativo", "rotulo": "Jogo", "tipo": "nativo"}
+
+
+IDENTIDADE_E23 = "ler:jogo.identidade"
+
+
+def test_a_memoria_grava_a_chave_do_jogo_do_perfil_e_nao_a_do_jogo_em_cena(
+        janela_e23: Any, ctx: Any) -> None:
+    from hefesto_dualsense4unix.integrations.leitor_do_estado import (
+        ChavesDaMemoria,
+        arquivo_das_chaves,
+    )
+
+    a07, abrir = janela_e23
+    _perfil_e23(ctx)
+    ponte = _PonteE4({"ligado": True, "jogo": OUTRO_E23})
+    abrir(ponte)
+    a07.memoria_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
+    assert _ligada_e23() and not ChavesDaMemoria(arquivo_das_chaves()).ligada(OUTRO_E23), (
+        "D-2012-A-JANELA-DA-EXTENSAO-SEGUE-O-PERFIL-ATIVO",
+        "a chave da memória foi ao jogo em cena, não ao jogo da janela")
+    _perfil_e23(ctx, "firefox", "Navegação")
+    abrir(ponte)
+    with pytest.raises(RuntimeError, match=re.escape(a07.SEM_JOGO_NA_JANELA)):
+        a07.memoria_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
+    assert _ligada_e23(), "a recusa sem jogo mexeu na chave"
+
+
+def test_o_manifesto_confere_a_chave_do_jogo_nativo(lar: Any, tmp_path: pathlib.Path) -> None:
+    from hefesto_dualsense4unix.mods import opcoes
+    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError
+
+    certo = Manifesto.model_validate(_manifesto_e4(opcoes=[NATIVO_E23],
+                                                   permissoes=[ESTADO, IDENTIDADE_E23]))
+    assert certo.opcoes[0].tipo == "nativo"
+    for opcoes_, permissoes, frase in (
+            ([NATIVO_E23, {**NATIVO_E23, "id": "outro"}], [ESTADO, IDENTIDADE_E23],
+             "mais de uma chave do jogo nativo"),
+            ([NATIVO_E23], [ESTADO], "pede a permissão ler:jogo.identidade"),
+            ([{**NATIVO_E23, "padrao": True}], [ESTADO, IDENTIDADE_E23], "não tem padrão")):
+        with pytest.raises(ValidationError, match=re.escape(frase)):
+            Manifesto.model_validate(_manifesto_e4(opcoes=opcoes_, permissoes=permissoes))
+    with pytest.raises(InstalacaoRecusadaError, match="chave do jogo nativo"):
+        opcoes.guardar(certo, "nativo", False, lar)
+
+
+@pytest.fixture
+def janela_do_nativo(lar: Any, ctx: Any, tmp_path: pathlib.Path,
+                     monkeypatch: pytest.MonkeyPatch) -> Any:
+    a07 = _a07()
+    a07._MEXIDA.limpar()
+    monkeypatch.setattr(a07, "_AGORA", a07._Agora())
+    monkeypatch.setattr(a07, "_VIVA", a07._Viva())
+    _instalar(ctx, _fonte(tmp_path, permissoes=(ESTADO, IDENTIDADE_E23, MEMORIA),
+                          opcoes=[NATIVO_E23, CHAVE_E23, PULSO_E23]))
+
+    def abrir(ponte: _PonteE4) -> str:
+        return str(a07.configurar_modificacao(ctx, {"v": "toque"}, ponte)["blocos"]["#mod-janela"])
+
+    yield a07, abrir
+    a07._MEXIDA.limpar()
+
+
+def test_a_chave_do_nativo_troca_a_do_jogo_do_perfil_e_o_segundo_clique_devolve(
+        janela_do_nativo: Any, ctx: Any) -> None:
+    from hefesto_dualsense4unix.integrations import escada_de_rotas
+
+    a07, abrir = janela_do_nativo
+    _perfil_e23(ctx)
+    ponte = _PonteE4({"ligado": True, "jogo": OUTRO_E23})
+    abrir(ponte)
+    a07.nativo_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
+    assert escada_de_rotas.jogos_desligados() == {"9900001"}, (
+        TRILHAS_E23, "a chave do jogo nativo não desligou o jogo da janela")
+    a07.nativo_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
+    assert escada_de_rotas.trilha_ligada("9900001"), "o segundo clique não devolveu a chave"
+
+
+def test_a_chave_do_nativo_sem_appid_ou_sem_jogo_recusa_sem_gravar(
+        janela_do_nativo: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.integrations import escada_de_rotas
+
+    a07, abrir = janela_do_nativo
+    ponte = _PonteE4({"ligado": True})
+    _perfil_e23(ctx, "firefox", "Navegação")
+    abrir(ponte)
+    with pytest.raises(RuntimeError, match=re.escape(a07.SEM_JOGO_NA_JANELA)):
+        a07.nativo_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
+    monkeypatch.setattr(a07, "_o_jogo_do_perfil", lambda nome: "jogo:retro:mario" if nome else "")
+    abrir(ponte)
+    with pytest.raises(RuntimeError, match=re.escape("Este jogo não abre pela Steam.")):
+        a07.nativo_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
+    assert not escada_de_rotas.caminho_das_chaves().exists(), "a recusa gravou o registro"
+
+
+def test_as_trilhas_do_estado_chegam_a_janela_e_a_forma_torta_recusa(curto: pathlib.Path) -> None:
+    from hefesto_dualsense4unix.mods.porta import RecusaError, estado_dos_acessorios
+
+    trilhas = {"jogo": "em_espera", "memoria": "desligada", "universal": "agindo"}
+    for torta in ({"jogo": "talvez", "memoria": "desligada", "universal": "agindo"},
+                  {"jogo": "agindo"}, ["agindo"],
+                  {**trilhas, "outra": "agindo"}):
+        with pytest.raises(RecusaError, match="as trilhas"):
+            estado_dos_acessorios("m", {"ligado": True, "trilhas": torta})
+    assert "trilhas" not in estado_dos_acessorios("m", {"ligado": True})
+
+    async def corrida() -> None:
+        porta = await _porta(curto, EventBus())
+        a = await _entrar(curto, "ficha-a", {"ligado": True, "trilhas": trilhas})
+        try:
+            assert porta.agora_de("acessorios")["trilhas"] == trilhas, (
+                "D-2012-O-QUE-AGE-EM-TRES-SELOS", "as trilhas não chegaram à janela")
+            torto = await asyncio.to_thread(
+                a.pedir, "acessorios.estado", {"ligado": True, "trilhas": {"jogo": "talvez"}})
+            assert "as trilhas" in torto["error"]["message"], torto
+            assert porta.agora_de("acessorios")["trilhas"] == trilhas
+        finally:
+            a.fechar()
+            await porta.parar()
+
+    asyncio.run(corrida())
 
 
 def _linhas_das_opcoes(html: str) -> set[str]:

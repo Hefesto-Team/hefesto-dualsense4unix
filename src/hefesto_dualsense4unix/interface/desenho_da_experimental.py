@@ -714,6 +714,7 @@ _ROTULO_COM_SELO = ('<div class="ky-rot" style="display:flex;flex-direction:row;
 
 GESTO_DA_OPCAO = "guardar-opcao-da-modificacao"
 GESTO_DA_MEMORIA = "memoria-do-jogo-da-modificacao"
+GESTO_DO_NATIVO = "nativo-do-jogo-da-modificacao"
 GESTO_DO_CSS = "editar-o-css-da-modificacao"
 ROTULO_DO_CSS = "Editar"
 GESTO_DE_IMPORTAR = "importar-na-modificacao"

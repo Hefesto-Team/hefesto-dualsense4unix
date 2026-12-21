@@ -248,6 +248,7 @@ COR_HEXA = re.compile(r"^#[0-9a-fA-F]{6}\Z")
 PERMISSOES_DO_ESTADO = ("ler:acessorios.gesto", "publicar:acessorios.estado")
 PRESENTE_NO_ESTADO = "@presente"
 TOPICO_DA_MEMORIA_DO_JOGO = "jogo.memoria"
+TOPICO_DA_IDENTIDADE_DO_JOGO = "jogo.identidade"
 
 _NOME_DE_HOST = re.compile(r"^(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
                            r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\Z")
@@ -550,7 +551,7 @@ class Opcao(BaseModel):
     rotulo: Texto = Field(min_length=1, max_length=60)
     tipo: Literal[
         "escolha", "ligado", "numero", "cor", "deslizante", "jogos", "css", "endereco", "por_botao",
-        "livre", "importar", "memoria", "botao_acao", "atalho", "alvo", "curva",
+        "livre", "importar", "memoria", "nativo", "botao_acao", "atalho", "alvo", "curva",
     ]
     escolhas: list[str] = Field(default_factory=list)
     padrao: (str | bool | float | list[str] | dict[str, str] | dict[str, dict[str, str]]
@@ -654,6 +655,8 @@ class Opcao(BaseModel):
             raise ValueError(f"a opção {self.id} não é deslizante e declara o par ou o máximo")
         if self.tipo == "memoria" and self.padrao is not None:
             raise ValueError(f"a opção {self.id} é a memória do jogo em cena e não tem padrão")
+        if self.tipo == "nativo" and self.padrao is not None:
+            raise ValueError(f"a opção {self.id} é a chave do jogo nativo e não tem padrão")
         if self.desligada is not None and self.tipo != "ligado":
             raise ValueError(f"a opção {self.id} não é ligado e declara a frase da aba desligada")
         if (self.tipo == "importar") != (self.formato is not None) or (
@@ -1635,6 +1638,12 @@ class Manifesto(BaseModel):
         if memorias and f"ler:{TOPICO_DA_MEMORIA_DO_JOGO}" not in self.permissoes:
             raise ValueError(f"a opção {memorias[0]} pede a permissão "
                              f"ler:{TOPICO_DA_MEMORIA_DO_JOGO}")
+        nativos = [o.id for o in self.opcoes if o.tipo == "nativo"]
+        if len(nativos) > 1:
+            raise ValueError("mais de uma chave do jogo nativo")
+        if nativos and f"ler:{TOPICO_DA_IDENTIDADE_DO_JOGO}" not in self.permissoes:
+            raise ValueError(f"a opção {nativos[0]} pede a permissão "
+                             f"ler:{TOPICO_DA_IDENTIDADE_DO_JOGO}")
 
     def _conferir_o_aparece_com(self) -> None:
         por_id = {o.id: o for o in self.opcoes}

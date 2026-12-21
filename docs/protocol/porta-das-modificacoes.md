@@ -15,6 +15,7 @@ Hefesto que não a conhece recusa o manifesto com a frase.
 | o `luz_do_mic.set` e o campo `perfil_de_antes` do `perfil.trocou` (um campo a mais: quem não o lê segue igual) | 14/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `jogo` do `perfil.trocou` e a `chave` do `jogo.identidade` nomeiam o jogo sem appid pela `janela` que a extensão declarou, numa fonte só, e essa janela põe o jogo em cena com a extensão viva (o mesmo campo, com valor onde antes vinha `null`) | 15/12/2026 |
 | a linha de ponte do `jogo.memoria` (`{nome, ponte, hz}`, lida da caixa postal HP1 do prefixo) e o `modulo` do `memoria.varrer` | 20/12/2026 |
+| o tipo `nativo` das opções, o `dualsense_nativo` e a `rota_do_proton` do `jogo.identidade` e as `trilhas` do `acessorios.estado` (campos a mais: quem não os lê segue igual) | 20/12/2026 |
 
 ## Os campos do manifesto
 
@@ -122,7 +123,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `alto_falante.ligar` | `{uniq, fonte?: jogo\|tudo, volume? (0 a 1), ate_ms (1 a 10000)}` | `escrever:alto_falante` | `{status, alto_falante?, motivo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `acessivel.ligar` | `{mao: direita\|esquerda\|desligada, ate_ms (1 a 2000), cursor?: {velocidade (1 a 12)}, rolagem?: {segurando?, velocidade? (1 a 5)}, botoes?: {<botão>: <ação>}, auto_clique?: {acao?, inicio_cps, teto_cps, ate_o_teto_ms, acelera?, curso_ate_o_teto?, ativar?}}` | `pedir:acessivel` | `{status, mao, cps_maximo, valendo?, estado?, atende?, modo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `eventos.publicar` | `{topico, dados}` | `publicar:<tópico>` | `{publicado}` |
-| `acessorios.estado` | `{ligado?, nivel (0 a 10), perfil?, aparelhos: [...], conexoes: [...], ajustes?, linhas?, presentes?, situacao?, leituras?, maximos?}` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` | `{recebido}` |
+| `acessorios.estado` | `{ligado?, nivel (0 a 10), perfil?, aparelhos: [...], conexoes: [...], ajustes?, linhas?, presentes?, situacao?, leituras?, maximos?, trilhas?}` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` | `{recebido}` |
 | `luz.pulso` | `{uniq, cor: [r, g, b], cor_quente?, fundo (0 a 1), periodo_s}` ou `{uniq, parar: true}` | `pedir:luz.pulso` | `{aplicado, motivo, periodo_s?}` |
 | `lancador.jogos` | `{jogos: [{chave, nome, abrir: [...], janela?}]}` | `lancador` | `{recebidos}` |
 | `lancador.abrir` | `{chave}` | `pedir:lancador.abrir` | `{aberto, chave}` |
@@ -222,6 +223,10 @@ Desde 02/11/2026 o estado pode levar `linhas`, até 6 pares `{rotulo, valor}` (r
 que o pedaço `linhas` do «Agora» mostra como estão, e `presentes`, até 32 nomes (até 40 letras cada) do que a
 extensão tem agora, como as entradas da receita ativa, que o `aparece_com` lê pela chave `@presente`. A linha a mais
 se corta; o texto longo, o par torto ou o nome vazio recusa o estado.
+Desde 20/12/2026 o estado pode levar `trilhas`, `{jogo, memoria, universal}`, as três chaves e só elas, cada uma
+`agindo`, `desligada` ou `em_espera`: qual parte da extensão age no jogo agora (`jogo`, o suporte próprio do jogo;
+`memoria`, a leitura da memória do jogo; `universal`, o que a extensão faz em qualquer jogo). Fora da forma, recusa o
+estado; sem `trilhas`, nada muda. A janela as lê pelo `mods.agora`.
 Desde 16/11/2026 o estado pode levar `limiar`, de 0 a 10 na escala do `nivel`: a linha tracejada do pedaço
 `clima`, onde a cena fica tensa. Fora da faixa, ou que não é número inteiro, recusa o estado.
 Também desde 16/11/2026, a `situacao`, `{estado, frase}`, que a faixa do alto da janela mostra: `estado` é `tocando`,
@@ -392,6 +397,11 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
   `jogo:<id>:<chave>` ou `null` fora de jogo), `executavel` o nome do arquivo do jogo (ou `null`; sem appid, o da
   janela em foco), `buildid` o da versão instalada, lido do `appmanifest_<N>.acf` (ou `null`), `loja` é `steam` ou o
   id da extensão que entrega o jogo, e `emulador` o nome do emulador quando o jogo roda num (ou `null`). Nunca leva PID. É estado: quem assina depois recebe o de agora logo na assinatura.
+  O jogo da Steam por que a escada de rotas do Proton já passou leva também `dualsense_nativo` e `rota_do_proton`
+  (`[{transporte, degrau, estado}]`). O `dualsense_nativo` é `confirmado` (uma rota acendeu o gatilho ou a háptica
+  do jogo), `procurando` (a escada ainda sobe), `sem_rota` (nenhum degrau acendeu) ou `desligado` (a chave do jogo
+  nativo daquele jogo está desligada: o jogo abre sem a variável da rota e a escada não sobe). Sem escada nem chave
+  desligada, os dois campos não vêm.
 - `jogo.estilo` (`ler:jogo.estilo`, desde 14/11/2026) entrega `nome: "jogo.estilo"`: `{estilo, jogo, controles:
   [{jogador, estilo}], t}`, em que `estilo` é a chave do catálogo dos estilos
   (`src/hefesto_dualsense4unix/profiles/estilos_de_jogo.py`, como `terror`, `fps`, `corrida`, `luta`) do perfil
@@ -1075,7 +1085,7 @@ A interface desenha a janela «Configurar» de cada extensão do que o `hefesto-
 código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opcionais, `escolhas`, `padrao`, `grupo`,
 `aparece_com`, `dica`, `unidade` e `zero`.
 
-- **`tipo`**: `escolha` (lista em `escolhas`), `ligado`, `numero`, `cor`, `deslizante`, `jogos`, `endereco`, `por_botao`, `botao_acao`, `atalho`, `alvo`, `curva`, `livre` (ver «As ações, os aparelhos e o controle livre»), `memoria`, `importar` e `css` (só em extensão de tema; ver «O CSS de quem usa»). A `cor` é um
+- **`tipo`**: `escolha` (lista em `escolhas`), `ligado`, `numero`, `cor`, `deslizante`, `jogos`, `endereco`, `por_botao`, `botao_acao`, `atalho`, `alvo`, `curva`, `livre` (ver «As ações, os aparelhos e o controle livre»), `memoria`, `nativo`, `importar` e `css` (só em extensão de tema; ver «O CSS de quem usa»). A `cor` é um
   seletor de cor da interface; o valor é `#rrggbb` em minúsculas, e um `padrao` que não seja `#rrggbb` recusa
   o manifesto. O `deslizante` declara `minimo`, `maximo` e `passo` (`minimo` menor que `maximo`, `passo`
   maior que zero) e o `padrao`, **obrigatório** e dentro da faixa: é a posição inicial; a janela desenha um
@@ -1129,15 +1139,21 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   aceso é o ritmo cujos números são os de agora. O alto do desenho é o máximo de agora do `teto` (o `maximos` do
   estado), e o ponto de agora é o `nivel` da leitura da curva. A curva não guarda valor próprio; os deslizantes
   seguem no `opcoes.json`, e a extensão os lê como sempre.
-  A `memoria` (desde 02/11/2026) é a chave «Memória» do jogo em cena, a que o leitor da receita lê ao abrir o
+  A `memoria` (desde 02/11/2026) é a chave «Memória» do jogo, a que o leitor da receita lê ao abrir o
   jogo: uma por manifesto, sem `padrao`, e pede `ler:jogo.memoria`. Só o Hefesto a grava, pelo clique na janela;
-  a chave não vai a `opcoes.json`, e a linha só aparece com um jogo em cena. No jogo com anticheat, o primeiro clique
+  a chave não vai a `opcoes.json`. Desde 20/12/2026 o jogo é o da janela, o do perfil em uso (o mesmo do título),
+  e não mais o jogo em cena: a chave aparece quando o perfil em uso tem jogo, aberto ou não. No jogo com anticheat, o primeiro clique
   mostra o aviso («Aceitar e ligar», com o risco à conta na dica) e o segundo liga; vale na próxima abertura do jogo.
   O `carregador` do manifesto (opcional, desde 05/12/2026, da lista fechada `CARREGADORES_DE_MOD`, hoje só `ue4ss`,
   sem permissão nova) é o carregador de mod que o jogo recebe: o Hefesto grava o nome ao lado da chave quando a chave é
   ligada pela janela da extensão, a extensão nunca o grava, e o override (`WINEDLLOVERRIDES`) chega ao ambiente do
   jogo só com a chave ligada (D-0512-O-CARREGADOR-SE-DECLARA-NO-MANIFESTO-E-O-HEFESTO-O-GRAVA). O Hefesto de antes
   recusa o campo: a extensão que o declara pede no `hefesto` a versão que o traz.
+  O `nativo` (desde 20/12/2026) é a chave do jogo nativo do jogo da janela: ligada, a escada de rotas do Proton
+  procura o suporte próprio do jogo ao DualSense; desligada, o jogo abre sem a variável da rota e o `jogo.identidade`
+  diz `dualsense_nativo: desligado`. Uma por manifesto, sem `padrao`, e pede `ler:jogo.identidade`. Como a
+  `memoria`, só o Hefesto a grava (no registro da escada, nunca em `opcoes.json`), e só no jogo da Steam: o jogo
+  sem appid recusa o clique sem gravar nada.
 - **`grupo`**: o nome (até 30 letras) da aba interna em que a opção mora. Com dois ou mais grupos a janela
   desenha uma aba por grupo, na ordem em que aparecem; a opção sem grupo vai à primeira aba; com um grupo
   só, não há aba. Ao mudar uma opção a janela reabre na aba da opção. O `ligado` cujo `rotulo` é o nome do
@@ -1269,7 +1285,7 @@ ele mostra; sem nenhuma das duas o manifesto é recusado. O `parar_tudo` não pe
 `ipc.sock`, não esta porta):
 
 - `mods.agora {mod}` devolve o último `acessorios.estado` daquela extensão, `{mod, ligado, nivel, perfil,
-  aparelhos, conexoes, ajustes}`, mais `ao_vivo` (com a extensão conectada), `linhas`, `presentes`, `limiar` e <!-- noqa-acento: chave do estado -->
+  aparelhos, conexoes, ajustes}`, mais `ao_vivo` (com a extensão conectada), `linhas`, `presentes`, `limiar`, `trilhas` e <!-- noqa-acento: chave do estado -->
   `jogo` (o jogo em cena) quando os há. O `ao_vivo` (desde 16/11/2026) é `{controles: [{jogador, cor, apertados?}], escritas: [{canal,
   controle, ha_ms, todos?, efeito?}]}`: os controles ligados, com o nome do plástico, e a última escrita de cada canal em
   cada controle nos últimos 2 s (há quantos milissegundos), sem o `uniq`. O `controle` é o lugar do controle na
