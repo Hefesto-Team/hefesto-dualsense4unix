@@ -228,8 +228,15 @@
   {
    "o_que": "o tique não escreve nos pads dos jogadores 2 a 4: acorda o fio da entrega",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
-   "de": "            self._promote_pending()\n            if a_entrega_acordou(self._daemon):\n                return\n",
-   "para": "            self._promote_pending()\n",
+   "de": "            if a_entrega_acordou(self._daemon):\n                return\n        with trava_da_entrada(self._daemon):\n",
+   "para": "        with trava_da_entrada(self._daemon):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem pad a repousar, o tique não acorda o fio da entrega e o serviço parado dorme",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            if not any(player.vpad is not None for player in self._players.values()):\n                return\n",
+   "para": "",
    "antigos": []
   },
   {
@@ -251,6 +258,13 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
    "de": "                prazo = self._ultima + _o_periodo_do_repouso(self._daemon)\n",
    "para": "                prazo = math.inf\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o repouso do fio da entrega vale um segundo depois do último pedido do tique",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        self._repouso_ate = agora + JANELA_DO_REPOUSO_S\n",
+   "para": "        self._repouso_ate = math.inf\n",
    "antigos": []
   },
   {

@@ -1815,6 +1815,8 @@ class CoopManager:
             self._recolher_os_cedidos()
             self._andar_a_fila()
             self._promote_pending()
+            if not any(player.vpad is not None for player in self._players.values()):
+                return
             if a_entrega_acordou(self._daemon):
                 return
         with trava_da_entrada(self._daemon):

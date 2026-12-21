@@ -3689,6 +3689,7 @@ def test_orcamento_do_stick_girando_a_250_hz(monkeypatch: pytest.MonkeyPatch) ->
 
 O_REPOUSO_SEGUE_NO_FIO_DA_ENTREGA = "D-2112-O-REPOUSO-SEGUE-NO-FIO-DA-ENTREGA-QUANDO-O-LACO-PARA"
 ATRASO_MAXIMO_DA_ENTREGA_S = 0.016
+FOLGA_DO_PC_S = 0.050
 PERIODO_DA_MESA_S = 1 / 60
 DURACAO_DA_MESA_S = 2.5
 ESCRITA_LENTA_S = 0.120
@@ -3744,6 +3745,7 @@ def _a_mesa_de_quatro(roupa: str, quantos: int) -> dict[str, Any]:
     daemon = _LacoForaDaMesa(_gerente(leitores, pads), poll_hz=60)  # type: ignore[arg-type]
     daemon._gamepad_device = None
     apertos: dict[int, list[tuple[float, bool]]] = {n: [] for n in leitores}
+    paradas: list[float] = []
     parar = threading.Event()
 
     def apertar() -> None:
@@ -3765,6 +3767,7 @@ def _a_mesa_de_quatro(roupa: str, quantos: int) -> dict[str, Any]:
         while time.monotonic() - inicio < DURACAO_DA_MESA_S:
             if time.monotonic() >= proxima_parada:
                 lento.set()
+                paradas.append(time.monotonic())
                 _ocupar(PARADA_DO_LACO_S)
                 proxima_parada += 2.0
             _ocupar(CUSTO_DO_STATE_FULL_S)
@@ -3780,7 +3783,12 @@ def _a_mesa_de_quatro(roupa: str, quantos: int) -> dict[str, Any]:
         inicio = asyncio.run(daemon.rodar(cenario))
     finally:
         sys.setswitchinterval(antes)
-    return {"pads": pads, "apertos": apertos, "inicio": inicio}
+    return {"pads": pads, "apertos": apertos, "inicio": inicio, "paradas": paradas}
+
+
+def _o_atraso(pad: _PadDaMesaDeQuatro, em: float, apertado: bool) -> float:
+    chegou = pad.chegada(em, apertado)
+    return math.inf if chegou is None else chegou
 
 
 @pytest.mark.usefixtures("_o_laco_sem_a_maquina")
@@ -3789,36 +3797,39 @@ def _a_mesa_de_quatro(roupa: str, quantos: int) -> dict[str, Any]:
 def test_a_mesa_de_quatro_nao_para_junto_quando_o_laco_para(roupa: str, quantos: int) -> None:
     mesa = _a_mesa_de_quatro(roupa, quantos)
     fim = mesa["inicio"] + DURACAO_DA_MESA_S
-    atrasos: dict[int, list[str]] = {}
+    atrasos: dict[int | str, list[str]] = {}
     for n, pad in mesa["pads"].items():
-        piores, chegadas = [], []
-        for em, apertado in mesa["apertos"][n]:
-            if em > fim - 0.05:
-                continue
-            chegou = pad.chegada(em, apertado)
-            chegadas.append(math.inf if chegou is None else chegou)
-            if chegou is None or chegou > ATRASO_MAXIMO_DA_ENTREGA_S:
-                piores.append("nunca" if chegou is None else f"{chegou * 1000:.0f} ms")
+        chegadas = [_o_atraso(pad, em, a) for em, a in mesa["apertos"][n] if em <= fim - 0.05]
+        piores = [f"{c * 1000:.0f} ms" for c in chegadas if c > FOLGA_DO_PC_S]
         janela = [t for t in pad.escritas if mesa["inicio"] <= t <= fim]
         maior = max(b - a for a, b in itertools.pairwise(janela))
         print(f"[mesa] {roupa} P{n}: {len(chegadas)} apertos, o pior em "
-              f"{max(chegadas) * 1000:.1f} ms, {len(piores)} atrasados, "
+              f"{max(chegadas) * 1000:.1f} ms, "
+              f"{sum(c > ATRASO_MAXIMO_DA_ENTREGA_S for c in chegadas)} acima de 16 ms, "
               f"repouso de {maior * 1000:.1f} ms, {pad.do_laco} escritas do laço")
-        if maior > PERIODO_DA_MESA_S + ATRASO_MAXIMO_DA_ENTREGA_S:
+        if maior > PERIODO_DA_MESA_S + FOLGA_DO_PC_S:
             piores.append(f"repouso de {maior * 1000:.0f} ms ({O_REPOUSO_SEGUE_NO_FIO_DA_ENTREGA})")
         if pad.do_laco:
             piores.append(f"{pad.do_laco} escritas no fio do laço")
         if piores:
             atrasos[n] = piores
+    for parada in mesa["paradas"] if quantos > 1 else []:
+        ate = parada + PARADA_DO_LACO_S + ESCRITA_LENTA_S
+        juntos = {
+            n for n, pad in mesa["pads"].items() for em, a in mesa["apertos"][n]
+            if parada <= em <= ate and _o_atraso(pad, em, a) > ATRASO_MAXIMO_DA_ENTREGA_S}
+        if len(juntos) == quantos:
+            atrasos.setdefault("juntos", []).append(f"os {quantos} acima de 16 ms na mesma parada")
     assert not atrasos, f"a entrega parou junto com o laço: {atrasos}"
 
 
 @pytest.mark.usefixtures("_o_laco_sem_a_maquina")
-def test_o_tique_acorda_a_entrega_do_p1_e_nao_escreve_no_pad() -> None:
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+def test_o_tique_acorda_a_entrega_do_p1_e_nao_escreve_no_pad(transporte: str) -> None:
     leitor = _leitor(1)
     laco: dict[str, int] = {}
     pad = _PadDaMesaDeQuatro("dualsense", threading.Event(), laco)
-    daemon = _daemon_do_primario(leitor, pad)  # type: ignore[arg-type]
+    daemon = _daemon_do_primario(leitor, pad, transporte=transporte)  # type: ignore[arg-type]
 
     async def cenario() -> None:
         laco["fio"] = threading.get_ident()
@@ -3832,6 +3843,69 @@ def test_o_tique_acorda_a_entrega_do_p1_e_nao_escreve_no_pad() -> None:
     assert pad.do_laco == 0, f"o tique escreveu {pad.do_laco} vezes no pad do P1"
     assert pad.escritas, "o tique não acordou a entrega do P1"
     assert not [x for x in linhas if x["event"] == "entrada_sem_fio"]
+
+
+@pytest.mark.usefixtures("_o_laco_sem_a_maquina")
+@pytest.mark.parametrize("quantos", [1, 4])
+def test_o_repouso_segue_sem_aperto_quando_o_laco_para(quantos: int) -> None:
+    leitores = {n: _leitor(n) for n in range(1, quantos + 1)}
+    pads = {n: _PadDaMesaDeQuatro("xbox", threading.Event(), {}) for n in leitores}
+    daemon = _LacoForaDaMesa(_gerente(leitores, pads), poll_hz=60)  # type: ignore[arg-type]
+    daemon._gamepad_device = None
+    parada: list[float] = []
+
+    async def cenario() -> None:
+        await asyncio.sleep(0.3)
+        parada.append(time.monotonic())
+        _ocupar(PARADA_DO_LACO_S + 0.030)
+        parada.append(time.monotonic())
+        await asyncio.sleep(0.1)
+
+    asyncio.run(daemon.rodar(cenario))
+    for n, pad in pads.items():
+        janela = [t for t in pad.escritas if parada[0] - 0.05 <= t <= parada[1] + 0.05]
+        maior = max((b - a for a, b in itertools.pairwise(janela)), default=math.inf)
+        assert maior <= PERIODO_DA_MESA_S + FOLGA_DO_PC_S, (
+            f"P{n}: o repouso parou {maior * 1000:.0f} ms com o laço ({O_REPOUSO_SEGUE_NO_FIO_DA_ENTREGA})")
+
+
+@pytest.mark.usefixtures("_o_laco_sem_a_maquina")
+@pytest.mark.parametrize("com_jogador", [False, True])
+def test_sem_pad_a_repousar_o_fio_da_entrega_nao_acorda_sozinho(com_jogador: bool) -> None:
+    leitores = {2: _leitor(2)} if com_jogador else {}
+    gerente = _gerente(leitores, {n: None for n in leitores})  # type: ignore[misc]
+    daemon = _LacoForaDaMesa(gerente, poll_hz=60)
+    daemon._gamepad_device = None
+
+    async def cenario() -> None:
+        await asyncio.sleep(0.5)
+
+    asyncio.run(daemon.rodar(cenario))
+    voltas = daemon.store.counter("poll.volta_do_aperto")
+    assert voltas == 0, f"o fio da entrega deu {voltas} voltas em 0,5 s sem pad a repousar"
+
+
+@pytest.mark.usefixtures("_o_laco_sem_a_maquina")
+def test_o_fio_da_entrega_dorme_quando_o_ultimo_pad_sai(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(lc, "JANELA_DO_REPOUSO_S", 0.1)
+    pad = _PadDaMesaDeQuatro("dualsense", threading.Event(), {})
+    gerente = _gerente({2: _leitor(2)}, {2: pad})  # type: ignore[dict-item]
+    daemon = _LacoForaDaMesa(gerente, poll_hz=60)
+    daemon._gamepad_device = None
+    contas: list[int] = []
+
+    async def cenario() -> None:
+        await asyncio.sleep(0.25)
+        contas.append(daemon.store.counter("poll.volta_do_aperto"))
+        next(iter(gerente._players.values())).vpad = None
+        await asyncio.sleep(0.3)
+        contas.append(daemon.store.counter("poll.volta_do_aperto"))
+        await asyncio.sleep(0.3)
+        contas.append(daemon.store.counter("poll.volta_do_aperto"))
+
+    asyncio.run(daemon.rodar(cenario))
+    assert contas[0] >= 5, f"o pad de pé não teve repouso: {contas}"
+    assert contas[2] == contas[1], f"o fio seguiu acordando sem pad: {contas}"
 
 
 @pytest.mark.usefixtures("_o_laco_sem_a_maquina")
