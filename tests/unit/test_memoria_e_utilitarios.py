@@ -850,8 +850,12 @@ def test_a_linha_que_fecha_a_janela_da_ponte_soma_os_contadores_das_saidas_que_e
                       repostos=repostos, quadros_de_som=quadros, segundos_de_pe=segundos,
                       leituras_por_segundo=float(quadros))
         janelas.dizer("som_radio_sem_ponte", uniq="02:fe:00:00:00:01", tentativas=repostos)
+        janelas.dizer("som_radio_ponte_saiu", uniq="02:fe:00:00:00:03", repostos=1, quadros_de_som=10)
     janelas.fim()
-    primeira, fecho = janelas.linhas("som_radio_ponte_saiu")
+    outro = [c for c in janelas.linhas("som_radio_ponte_saiu") if c["uniq"] == "02:fe:00:00:00:03"]
+    assert [(c["repostos"], c["quadros_de_som"]) for c in outro] == [(1, 10), (2, 20)], outro
+    primeira, fecho = [
+        c for c in janelas.linhas("som_radio_ponte_saiu") if c["uniq"] == "02:fe:00:00:00:01"]
     assert primeira["repostos"] == 0 and primeira["quadros_de_som"] == 0, primeira
     assert fecho["repostos"] == 7 and fecho["quadros_de_som"] == 900 and fecho["vezes"] == 2, fecho
     assert fecho["segundos_de_pe"] == 10.1 and fecho["leituras_por_segundo"] == 0.0, fecho
