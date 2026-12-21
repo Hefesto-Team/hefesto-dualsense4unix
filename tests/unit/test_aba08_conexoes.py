@@ -2734,13 +2734,18 @@ def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
         for vez in REPINTURAS_EM_CADA_PONTO:
             passos += [("js", REPINTAR_OS_AVISOS % vez), ("esperar", 1000),
                        ("amostras", (ponto, f"repintura-{vez}"))]
-    passos += [("mouse", "fora"), ("esperar", 700), ("ler", ("fora", "fora"))]
+    passos += [("mouse", "fora"), ("esperar", 700), ("ler", ("fora", "fora")),
+               ("mouse", "meio"), ("esperar", 300), ("ler", ("volta", "parado")),
+               ("sair", None), ("esperar", 500), ("ler", ("janela", "saiu")),
+               ("js", REPINTAR_OS_AVISOS % 1), ("esperar", 1000), ("amostras", ("janela", "repintura-1"))]
+    ultimo: list[float] = []
 
-    def mouse(x: float, y: float) -> None:
+    def mouse(x: float, y: float, tipos: tuple[Any, ...] = ()) -> None:
+        ultimo[:] = [x, y]
         ponteiro = Gdk.Display.get_default().get_default_seat().get_pointer()
-        for tipo in (Gdk.EventType.ENTER_NOTIFY, Gdk.EventType.MOTION_NOTIFY):
+        for tipo in tipos or (Gdk.EventType.ENTER_NOTIFY, Gdk.EventType.MOTION_NOTIFY):
             ev = Gdk.Event.new(tipo)
-            campo = ev.crossing if tipo == Gdk.EventType.ENTER_NOTIFY else ev.motion
+            campo = ev.motion if tipo == Gdk.EventType.MOTION_NOTIFY else ev.crossing
             campo.window, campo.send_event = view.get_window(), 1
             campo.x, campo.y, campo.x_root, campo.y_root = x, y, x, y
             campo.time = Gdk.CURRENT_TIME
@@ -2777,6 +2782,9 @@ def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
             js(LER_O_LETREIRO, lambda r, a=arg: guardar(r, *a))
         elif tipo == "amostras":
             js("JSON.stringify(window.__amostras)", lambda r, a=arg: guardar(r, *a))
+        elif tipo == "sair":
+            mouse(-2.0, ultimo[1], tipos=(Gdk.EventType.LEAVE_NOTIFY,))
+            GLib.idle_add(seguinte)
         elif arg == "fora":
             mouse(4.0, 4.0)
             GLib.idle_add(seguinte)
@@ -2811,7 +2819,8 @@ def _o_letreiro_sob_o_mouse(reduzido: bool) -> list[dict]:
 
 
 def _parado_sob_o_mouse_no_tempo(lidos: list[dict], reduzido: bool) -> tuple[list[dict], dict]:
-    *parados, saiu = lidos
+    parados = [p for p in lidos if p["ponto"] in PONTOS_SOB_O_MOUSE]
+    saiu = next(p for p in lidos if p["ponto"] == "fora")
     assert all(p["reduzido"] == reduzido for p in lidos)
     soltos = [(p["ponto"], p["quando"], round(p["t"])) for p in parados if not p["parado"]]
     assert not soltos, (
@@ -2825,6 +2834,11 @@ def _parado_sob_o_mouse_no_tempo(lidos: list[dict], reduzido: bool) -> tuple[lis
         assert quadros[-1]["t"] - quadros[0]["t"] > 4000, f"no ponto {ponto} a medida durou pouco"
     assert {p["n"] for p in parados} >= {3, 4}, "as repinturas não trocaram o número de avisos"
     assert not saiu["parado"], "o letreiro não voltou a andar depois que o mouse saiu"
+    voltou = [p for p in lidos if p["ponto"] == "volta"]
+    assert voltou and all(p["parado"] for p in voltou), "o mouse voltou e o letreiro não parou"
+    fora_da_janela = [(p["quando"], round(p["t"])) for p in lidos if p["ponto"] == "janela" and p["parado"]]
+    assert len([p for p in lidos if p["ponto"] == "janela"]) > 5 and not fora_da_janela, (
+        f"o mouse saiu da janela e o letreiro seguiu parado: {fora_da_janela[:6]}")
     return parados, saiu
 
 
