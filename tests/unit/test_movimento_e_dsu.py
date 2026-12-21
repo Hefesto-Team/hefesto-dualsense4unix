@@ -2283,6 +2283,33 @@ def test_a_abertura_por_quem_nao_e_jogo_sai_na_varredura_que_a_viu(
         assert not quem.le_o_movimento(pad)
 
 
+O_GIRO_SEGUE_PELA_STEAM_NA_EXCECAO = "O-GIRO-SEGUE-PELA-STEAM-QUANDO-O-STEAM-INPUT-E-A-EXCECAO-01"
+
+
+@pytest.mark.parametrize("no_lido", ["movimento", "hidraw"])
+@pytest.mark.parametrize("transporte", ["cabo", "radio"])
+def test_na_excecao_do_steam_input_a_steam_que_le_o_pad_leva_o_giro_e_nao_segura_o_motor(
+    abrir: type[_Fio], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transporte: str, no_lido: str,
+) -> None:
+    from hefesto_dualsense4unix.integrations import quem_segura_o_pad as qsp
+
+    assert O_GIRO_SEGUE_PELA_STEAM_NA_EXCECAO
+    nos, jogador, opcoes = _nos_de_mentira(tmp_path, monkeypatch, (1, 2, 3, 4))
+    daemon = SimpleNamespace(_steam_input_excecao=False)
+    quem = qsp.leitor_do_dono(daemon)
+    fios = {j: abrir(_PRODUTOS["dualsense"], jogador=j, lido=lambda pad: lambda: quem.le_o_movimento(pad)) for j in (1, 2, 3, 4)}
+    pads = {f"p{j}": fio.pad for j, fio in fios.items()}
+    jogador.update({fio.pad.mac: j for j, fio in fios.items()})
+    for j in fios:
+        _segura(Path(opcoes["raiz_proc"]), 30, "steam", nos[j, no_lido])
+    for n, excecao in enumerate((False, True, False), start=1):
+        daemon._steam_input_excecao = excecao
+        assert quem(pads, **opcoes) == {}
+        for fio in fios.values():
+            fio.chega(_report(transporte, n, _GIRO_A, 4000 + n * 1250))
+            assert [r[_GIRO_E_ACELEROMETRO] for r in fio.o_jogo_leu()] == ([_GIRO_A] if excecao else [])
+
+
 class _PadQueConta:
     player = 1
     game_open = True

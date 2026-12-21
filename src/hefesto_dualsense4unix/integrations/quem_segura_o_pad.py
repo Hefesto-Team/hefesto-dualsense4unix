@@ -13,6 +13,7 @@ from typing import Any
 from hefesto_dualsense4unix.integrations import no_do_vpad
 from hefesto_dualsense4unix.integrations.no_do_vpad import resolver_no_do_vpad
 from hefesto_dualsense4unix.integrations.quem_o_jogo_le import (
+    ARVORE_DA_STEAM,
     Segurador,
     _entradas,
     _inode,
@@ -154,6 +155,7 @@ def varredura_dos_pads(
     raiz_dev: str | None = None,
     meu_pid: int | None = None,
     passo: PassoDaVarredura | None = None,
+    steam_le: bool = False,
 ) -> tuple[dict[str, Segurador], bool]:
     raiz_proc = RAIZ_PROC if raiz_proc is None else raiz_proc
     passo = PassoDaVarredura() if passo is None else passo
@@ -179,6 +181,8 @@ def varredura_dos_pads(
             achados.setdefault(dono, segurador)
             if le:
                 passo.movimento.add(dono)
+        elif le and steam_le and segurador.nome in ARVORE_DA_STEAM:
+            passo.movimento.add(dono)
     resposta = dict(achados)
     if inteira:
         passo.a_partir_de = 0
@@ -321,8 +325,13 @@ class AvisoDeAbertura(VigiaDosNos):
 
 class QuemSeguraOsPads:
     def __init__(
-        self, vigia: VigiaDosNos | None = None, aviso: AvisoDeAbertura | None = None
+        self,
+        vigia: VigiaDosNos | None = None,
+        aviso: AvisoDeAbertura | None = None,
+        steam_le: Callable[[], bool] | None = None,
     ) -> None:
+        self._steam_le = steam_le
+        self._steam_lia: bool | None = None
         self._vigia = vigia if vigia is not None else VigiaDosNos()
         self._aviso = aviso if aviso is not None or vigia is not None else AvisoDeAbertura()
         self._trava = threading.Lock()
@@ -356,16 +365,18 @@ class QuemSeguraOsPads:
                 for jogo in self._resposta.values()
             )
             aviso = self._aviso
-            if chave != self._chave or mexeram or saiu:
+            steam = bool(self._steam_le()) if self._steam_le is not None else False
+            if chave != self._chave or mexeram or saiu or steam != self._steam_lia:
                 self._passo = PassoDaVarredura()
                 self._chave = chave
+                self._steam_lia = steam
                 self._inteira = False
                 if aviso is not None:
                     aviso.ouvir()
                 self._vez_do_passo = aviso.vez if aviso is not None else 0
             if not self._inteira:
                 self._resposta, self._inteira = varredura_dos_pads(
-                    pads, passo=self._passo, **opcoes
+                    pads, passo=self._passo, steam_le=steam, **opcoes
                 )
                 lidos = {id(pads[d]): pads[d] for d in self._passo.movimento if d in pads}
                 self._lidos = lidos if self._inteira else {**self._lidos, **lidos}
@@ -411,7 +422,11 @@ def leitor_do_dono(dono: Any) -> QuemSeguraOsPads:
     with _TRAVA_DOS_LEITORES:
         leitor = getattr(dono, "_quem_segura_os_pads", None)
         if not isinstance(leitor, QuemSeguraOsPads):
-            leitor = QuemSeguraOsPads()
+            from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
+                steam_input_excecao_ativa,
+            )
+
+            leitor = QuemSeguraOsPads(steam_le=lambda: steam_input_excecao_ativa(dono))
             dono._quem_segura_os_pads = leitor
         return leitor
 

@@ -144,11 +144,32 @@
    "de": "                if aviso is not None:\n                    aviso.ouvir()\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "na exceção do Steam Input a Steam que lê o pad conta como quem lê o movimento",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_segura_o_pad.py",
+   "de": "        elif le and steam_le and segurador.nome in ARVORE_DA_STEAM:\n            passo.movimento.add(dono)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a exceção do Steam Input que liga ou desliga refaz a varredura",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_segura_o_pad.py",
+   "de": " or saiu or steam != self._steam_lia:",
+   "para": " or saiu:",
+   "antigos": []
+  },
+  {
+   "o_que": "a Steam que leva o giro na exceção do Steam Input não segura o motor",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_segura_o_pad.py",
+   "de": "        elif le and steam_le and segurador.nome in ARVORE_DA_STEAM:\n            passo.movimento.add(dono)\n",
+   "para": "        elif le and steam_le and segurador.nome in ARVORE_DA_STEAM:\n            passo.movimento.add(dono)\n            achados.setdefault(dono, segurador)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 154000,
-  "porque": "os 13 antigos somam 147 437 letras; a junção só tirou o que se repetia, deixou um caminho da interface no sys.path em vez de três e tirou a exigência do GTK do cartão dos sensores, que não carrega o GTK; 21/12/2026: sobe para 151 000 com a régua do movimento que vai só ao pad que um jogo lê (D-2112-O-MOVIMENTO-VAI-SO-AO-PAD-QUE-UM-JOGO-LE), 3,4 mil letras; 21/12/2026: sobe para 154 000 com o hidraw e o nó de movimento resolvido no sysfs de mentira, o controle que volta (D-2112-O-PAD-QUE-CHEGA-RECEBE-O-MOVIMENTO-ATE-A-PRIMEIRA-VARREDURA) e a abertura por quem não é jogo, 2,7 mil letras"
+  "valor": 155000,
+  "porque": "os 13 antigos somam 147 437 letras; a junção só tirou o que se repetia, deixou um caminho da interface no sys.path em vez de três e tirou a exigência do GTK do cartão dos sensores, que não carrega o GTK; 21/12/2026: sobe para 151 000 com a régua do movimento que vai só ao pad que um jogo lê (D-2112-O-MOVIMENTO-VAI-SO-AO-PAD-QUE-UM-JOGO-LE), 3,4 mil letras; 21/12/2026: sobe para 154 000 com o hidraw e o nó de movimento resolvido no sysfs de mentira, o controle que volta (D-2112-O-PAD-QUE-CHEGA-RECEBE-O-MOVIMENTO-ATE-A-PRIMEIRA-VARREDURA) e a abertura por quem não é jogo, 2,7 mil letras; 21/12/2026: sobe para 155 000 com a Steam que leva o giro na exceção do Steam Input, de P1 a P4, sem segurar o motor (O-GIRO-SEGUE-PELA-STEAM-QUANDO-O-STEAM-INPUT-E-A-EXCECAO-01), 1,4 mil letras"
  }
 }
