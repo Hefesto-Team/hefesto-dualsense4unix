@@ -7820,7 +7820,8 @@ def _dois_jogos_na_mesa(
     from tests.unit.apoio_o_jogo_sem_appid_tambem_esta_em_cena import MACS, MESAS, _servico
 
     proc = tmp_path / "proc"
-    for pid, ambiente in ((101, "SteamAppId=9900010"), (303, "HEFESTO_JOGO=jogo:emu:okami")):
+    for pid, ambiente in ((101, "SteamAppId=9900010"), (303, "HEFESTO_JOGO=jogo:emu:okami"),
+                          (404, "SteamAppId=0\0SteamGameId=13835058055282163712")):
         (proc / str(pid)).mkdir(parents=True)
         (proc / str(pid) / "environ").write_bytes(f"HOME=/x\0{ambiente}\0".encode())
     monkeypatch.setattr(sub_autoswitch, "RAIZ_PROC", str(proc))
@@ -7881,6 +7882,9 @@ def test_cada_controle_anuncia_o_jogo_que_segura_o_pad_dele(
     d._gamepad_device = None
     d._processo_no_pad()
     assert _jogo_de_cada_um(d) == [em_cena, em_cena, em_cena, "jogo:emu:okami"]
+    donos[id(novo)] = 404
+    d._processo_no_pad()
+    assert _jogo_de_cada_um(d) == [em_cena] * 4, "o número do atalho de fora virou appid"
 
 
 _DO_PRODUTO = f"{os.sep}hefesto_dualsense4unix{os.sep}"
@@ -7916,7 +7920,8 @@ def _o_disco_no_laco() -> Iterator[list[str]]:
         setattr(dono, nome, _embrulhada)
 
     for dono, nome in ((builtins, "open"), (io, "open"), (os, "stat"), (os, "scandir"),
-                       (os, "listdir"), (os.path, "realpath")):
+                       (os, "listdir"), (os.path, "realpath"), (os, "lstat"), (os, "open"),
+                       (os, "readlink"), (os, "access")):
         _embrulhar(dono, nome)
     try:
         yield lidas
@@ -7999,12 +8004,16 @@ async def test_as_perguntas_guardadas_nao_leem_o_disco_no_laco(
 ) -> None:
     servidor, sub = _o_servico_com_o_som(tmp_path, portas, monkeypatch, mesa, modo)
     await asyncio.to_thread(sub.retratar)
+    monotonico, relogio, passou = time.monotonic, time.time, [0.0]
+    monkeypatch.setattr(time, "monotonic", lambda: monotonico() + passou[0])
+    monkeypatch.setattr(time, "time", lambda: relogio() + passou[0])
     marca = ih.le_so_do_guardado.set(True)
     try:
         await servidor._handle_daemon_state_full({})
         await servidor._handle_controller_list({})
         with _o_disco_no_laco() as lidas:
             for _ in range(10):
+                passou[0] += 120.0
                 estado = await servidor._handle_daemon_state_full({})
                 await servidor._handle_controller_list({})
     finally:
@@ -8029,6 +8038,21 @@ def _a_volta_dorme(sub: Any) -> None:
     sub._volta_pedida = False
 
 
+def _uma_volta_sem_reconciliar(sub: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sub, "_pela_rede", True)
+    monkeypatch.setattr(sub, "_assinatura", ("a mesa parada",))
+    monkeypatch.setattr(sub, "_assinatura_da_volta", lambda _g: ("a mesa parada",))
+    monkeypatch.setattr(sub, "_esperar_a_mesa_do_som", lambda _g: True)
+    type(sub)._loop(sub)
+
+
+async def _subir_sem_as_threads(sub: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    for nome in ("_loop", "_ouvir_o_retrato", "_vigiar_em_laco"):
+        monkeypatch.setattr(sub, nome, lambda: None)
+    daemon = sub._daemon
+    await sub.start(SimpleNamespace(controller=sub._backend, store=daemon.store))
+
+
 @pytest.mark.parametrize("modo", ["dualsense", "xbox"])
 @pytest.mark.parametrize("mesa", sorted(_MESA_DO_SOM))
 async def test_a_troca_e_a_regravacao_do_perfil_acordam_o_retrato_que_a_tela_le(
@@ -8036,22 +8060,36 @@ async def test_a_troca_e_a_regravacao_do_perfil_acordam_o_retrato_que_a_tela_le(
     modo: str,
 ) -> None:
     servidor, sub = _o_servico_com_o_som(tmp_path, portas, monkeypatch, mesa, modo)
-    sub._ouvir_a_troca_do_perfil()
-    await asyncio.to_thread(sub.retratar)
-    assert await _a_fonte_que_a_tela_le(servidor) == "mix"
+    await _subir_sem_as_threads(sub, monkeypatch)
+    try:
+        await asyncio.to_thread(sub.retratar)
+        assert await _a_fonte_que_a_tela_le(servidor) == "mix"
 
-    _a_volta_dorme(sub)
-    servidor.daemon.store.set_active_profile("outra-mesa")
-    assert sub._volta_pedida and sub._acordar.is_set(), "a troca do perfil não acordou a volta"
-    assert await _a_fonte_que_a_tela_le(servidor) == "mix"
-    await asyncio.to_thread(sub._fontes_do_perfil)
-    assert await _a_fonte_que_a_tela_le(servidor) == "sfx"
+        _a_volta_dorme(sub)
+        servidor.daemon.store.set_active_profile("outra-mesa")
+        assert sub._volta_pedida and sub._acordar.is_set(), "a troca do perfil não acordou a volta"
+        assert await _a_fonte_que_a_tela_le(servidor) == "mix"
+        await asyncio.to_thread(_uma_volta_sem_reconciliar, sub, monkeypatch)
+        assert await _a_fonte_que_a_tela_le(servidor) == "sfx", "a volta acordada não refez o retrato"
 
-    _a_volta_dorme(sub)
-    monkeypatch.setattr(servidor, "profile_manager", SimpleNamespace(
-        reaplicar=lambda nome, **_k: SimpleNamespace(name=nome)))
-    await servidor._handle_profile_reaplicar({"name": "outra-mesa"})
-    assert sub._volta_pedida and sub._acordar.is_set(), "regravar o perfil não acordou a volta"
+        arquivo = loader.profiles_dir() / "outra-mesa.json"
+        regravado = json.loads(arquivo.read_text(encoding="utf-8"))
+        regravado["controllers"][_OS_QUATRO[2]]["speaker"]["fonte"] = "mix"
+        arquivo.write_text(json.dumps(regravado), encoding="utf-8")
+        carimbo = arquivo.stat().st_mtime_ns + 10**9
+        os.utime(arquivo, ns=(carimbo, carimbo))
+        _a_volta_dorme(sub)
+        monkeypatch.setattr(servidor, "profile_manager", SimpleNamespace(
+            reaplicar=lambda nome, **_k: SimpleNamespace(name=nome)))
+        await servidor._handle_profile_reaplicar({"name": "outra-mesa"})
+        assert sub._volta_pedida and sub._acordar.is_set(), "regravar o perfil não acordou a volta"
+        assert await _a_fonte_que_a_tela_le(servidor) == "sfx"
+        await asyncio.to_thread(_uma_volta_sem_reconciliar, sub, monkeypatch)
+        assert await _a_fonte_que_a_tela_le(servidor) == "mix", "a volta não leu o perfil regravado"
+    finally:
+        await sub.stop()
+    avisos = getattr(servidor.daemon, "_avisos_do_tique", {})
+    assert "alto_falante.perfil" not in avisos, "o stop deixou o aviso do perfil de pé"
 
 
 async def test_a_volta_lenta_diz_no_diario_a_cadeia_do_produto_que_a_prendeu(

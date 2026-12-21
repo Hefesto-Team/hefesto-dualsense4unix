@@ -266,11 +266,39 @@
    "de": "            self._avisar(\"laco_lento\", ms=round(intervalo * 1000), tarefa=tarefa, onde=onde,\n                         cadeia=cadeia)\n",
    "para": "            self._avisar(\"laco_lento\", ms=round(intervalo * 1000), tarefa=tarefa, onde=onde)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a volta acordada refaz o retrato das fontes do perfil antes de tudo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        while not self._parar.is_set():\n            with self._passos_da_volta().isolado(\"som.retrato\"):\n                self._fontes_do_perfil()\n",
+   "para": "        while not self._parar.is_set():\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o start do alto-falante liga o aviso da troca do perfil",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        self._ouvir_a_troca_do_perfil()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o stop do alto-falante tira o aviso da troca do perfil",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        if sem_o_perfil is not None:\n            sem_o_perfil()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o número do atalho de fora da Steam não vira appid do controle",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/autoswitch.py",
+   "de": "        if valor.isdigit() and 0 < int(valor) <= TETO_DO_APPID:\n",
+   "para": "        if valor.isdigit() and int(valor) > 0:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 300000,
-  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras)."
+  "valor": 301000,
+  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras)."
  }
 }

@@ -237,6 +237,8 @@ def _memoria_ligada(jogo: str | None) -> bool:
 
 RAIZ_PROC = "/proc"
 
+TETO_DO_APPID = 0xFFFFFFFF
+
 
 def _jogo_do_processo(pid: int) -> str | None:
     from hefesto_dualsense4unix.daemon.subsystems.identidade_do_jogo import CHAVES_DO_APPID
@@ -250,7 +252,7 @@ def _jogo_do_processo(pid: int) -> str | None:
     ambiente = dict(par.partition("=")[::2] for par in cru.split("\0") if "=" in par)
     for chave in CHAVES_DO_APPID:
         valor = ambiente.get(chave, "")
-        if valor.isdigit() and int(valor) > 0:
+        if valor.isdigit() and 0 < int(valor) <= TETO_DO_APPID:
             return f"steam_app_{int(valor)}"
     return jogo_do_ambiente(ambiente) or None
 
