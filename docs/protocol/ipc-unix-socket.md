@@ -169,7 +169,7 @@ a solta é a ativação de um perfil pela mão (`origin` `manual`). Nenhum
 código do produto o chama; o método fica no contrato para quem ainda o usa, e
 `escopo` diz na resposta que nada aqui é por controle. O que está guardado por
 controle se lê em `controllers[].camada_da_usuaria` do `daemon.state_full`: a
-lista dos campos (`led`, `player_leds`, `trigger_left`…) que a usuária fixou e
+lista dos campos (`led`, `player_leds`, `trigger_left`…) que quem usa fixou e
 ainda valem, vazia quando o controle não tem ajuste próprio.
 
 ### `aplicado_em` e `guardado_em` — o que a resposta AFIRMA
@@ -507,9 +507,8 @@ no renumber, para a interface não anunciar sucesso de um no-op. Desde 23/11/202
 | `coop.sync` | `{reconectar?: bool}` | `{status: "ok", players, active}`            |
 
 **O co-op sem interruptor (06/08/2026, decisão de produto):** o co-op local
-não é mais uma opção — cada controle conectado é um jogador, sempre. Palavra
-de produto: *"se eu conecto 4 controles no PC eu espero, com 4 pessoas jogando, que
-cada um controle o próprio personagem"*.
+não é mais uma opção — cada controle conectado é um jogador, sempre: quatro
+controles no PC são quatro pessoas jogando, cada uma com o próprio personagem.
 
 - `coop.set {enabled: true}` continua ligando/reconciliando e **persiste** o
   gesto manual (é gesto do usuário: toma a posse do eixo `mode`).
@@ -910,7 +909,7 @@ autoswitch por janela, hotkey PS+D-pad):
   liga/desliga só quando o perfil diz Navegação (`mode.kind: desktop`): fora
   da Navegação quem desliga o mouse é a exclusão mútua do modo, e um perfil sem opinião
   de modo não desliga o mouse da Navegação (29/09/2026). Tudo respeitando o **lock manual**:
-  se a usuária mexeu na emulação (mouse
+  se quem usa mexeu na emulação (mouse
   OU gamepad) manualmente há menos de 30 s, o perfil NÃO toca no estado — não
   sequestra um gamepad virtual ligado na mão. É idempotente (não recria o
   device a cada tick do autoswitch);
@@ -925,11 +924,11 @@ autoswitch por janela, hotkey PS+D-pad):
 - **restore no boot**: a seção `mouse` do
   último perfil NÃO é reaplicada — o estado da emulação no boot vem dos **flags
   persistidos** (`mouse_emulation.flag`/`gamepad_emulation.flag`), não do perfil.
-  Reaplicar matava o gamepad recém-restaurado e invertia a escolha da usuária a
+  Reaplicar matava o gamepad recém-restaurado e invertia a escolha de quem usa a
   cada boot. O perfil ainda restaura triggers/LEDs/teclado;
 - `suppress_desktop_emulation: true` → modo-jogo ligado (equivale a
   `daemon.emulation.suppress`); trocar para um perfil sem o campo libera a
-  supressão **somente se a supressão veio de perfil** — um toggle manual da usuária
+  supressão **somente se a supressão veio de perfil** — um toggle manual de quem usa
   (hotkey/GUI/CLI) nunca é revertido por perfil, e qualquer toggle manual há
   menos de 30 s congela a supressão (mesma janela do lock de perfil manual).
 

@@ -1,5 +1,8 @@
 # Por que USB 3.0 atrapalha 2,4 GHz — a fonte da afirmação
 
+De onde vem a afirmação de que o USB 3.0 atrapalha o rádio de 2,4 GHz dos controles, e o que
+ela autoriza o produto a dizer.
+
 - **Levantado em:** 25/08/2026
 - **Por que existe:** o produto afirma, em **quatro** lugares, que USB 3.0 emite
   ruído em cima da faixa de 2,4 GHz — e não dizia de onde tirou isso. Autoridade
@@ -32,12 +35,12 @@ O que a Intel afirma, e que é o que o produto repete:
 
 ## 2. O grau desta página, e ele não é "medido"
 
-**GRAU: `especificacao-de-terceiro`.** E dentro dele, o grau da minha
-conferência, que é menor do que eu gostaria e por isso está escrito:
+**GRAU: `especificacao-de-terceiro`.** E dentro dele, a conferência da fonte é
+menor que isso, e por isso está escrita:
 
 - o documento **existe**, o número e a data conferem, e ele é publicado pela
   USB-IF e pela Intel — os dois endereços acima;
-- **eu não li o PDF nesta sessão.** As duas tentativas de baixá-lo (usb.org e
+- **o PDF não foi lido.** As duas tentativas de baixá-lo (usb.org e
   intel.com) responderam **HTTP 403**. O conteúdo da tabela acima vem de
   resumo de busca, não do documento aberto;
 - portanto: **a existência e a identidade da fonte estão conferidas; os números

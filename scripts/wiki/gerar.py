@@ -458,7 +458,9 @@ def montar(raiz: Path, *, seguradas: set[str] | None = None, previa: bool = Fals
     textos = {f: (raiz / f).read_text(encoding="utf-8") for f in publicados}
     titulos = {publicados[f]: titulo_do(t, Path(f).stem) for f, t in textos.items()}
     frases = {f: primeira_frase(t) for f, t in textos.items()}
-    ctx = Contexto(raiz, publicados, wiki, seguradas=seguradas, titulos=titulos)
+    wiki.avisos += [f"{f}: a primeira frase não diz o que a página é: {frases[f]}" for f in publicados
+                    if frases[f].endswith(":")]
+    ctx =Contexto(raiz, publicados, wiki, seguradas=seguradas, titulos=titulos)
     for fonte, nome in publicados.items():
         corpo = com_sumario(reescrever(textos[fonte].rstrip("\n"), fonte, ctx))
         wiki.paginas[nome] = Pagina(nome, titulos[nome], fonte, _cabeca(fonte) + corpo + _pe(fonte))

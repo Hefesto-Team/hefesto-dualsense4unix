@@ -534,8 +534,8 @@ GRAU: ALTA para o mecanismo; **SEM PROVA** de que tenha ocorrido.
 Bluetooth no Linux quando o rumble está ligado, reproduzido em **dois**
 adaptadores diferentes, com `Bluetooth: Frame is too long (len 54, expected len
 51)` no kernel. Aberto em 30/01/2021, **sem cura registrada**. GRAU: **MÉDIA** —
-relato de usuário com log, não medição controlada, **não conferido nesta
-máquina**. Casa com o comentário do kernel, o que não é o mesmo que confirmar.
+relato de usuário com log, não medição controlada, **não conferido na
+máquina de teste**. Casa com o comentário do kernel, o que não é o mesmo que confirmar.
 
 ### 3.8 Bateria — o instrumento que o projeto quase usou errado
 
@@ -1019,7 +1019,7 @@ MEDIDO AQUI.
 | **default do adaptador** | RSWITCH HOLD SNIFF PARK |
 
 **O no-sniff está VIVO e é POR-LINK**, exatamente como a cura de 23/07 desenhou.
-É a primeira confirmação medida de que a cura ainda vale nesta sessão — e o
+É a confirmação medida de que a cura segue valendo — e o
 `scripts/bt_active_mode.sh` reaplica a cada 2 minutos (visto no journal às
 19:31:20, 19:33:20, 19:35:20, 19:37:20 e 19:39:21). GRAU: MEDIDO AQUI.
 

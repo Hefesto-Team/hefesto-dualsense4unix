@@ -1,8 +1,10 @@
 # O driver `hid-nintendo` por dentro — o C que governa o Pro e o clone 8BitDo
 
-- **Levantado em:** 11/08/2026, lendo o **fonte do módulo que roda nesta
-  máquina** e medindo os dois controles `057E:2009` que estavam ligados na hora
-  (um por cabo, um por rádio)
+O que o código C do `hid-nintendo` faz com o Pro Controller e com o 8BitDo no modo Switch: o envelope,
+as luzes, a IMU e o que muda do cabo ao rádio.
+
+- **Levantado em:** 11/08/2026, lendo o **fonte do módulo instalado na máquina
+  de teste** e medindo dois controles `057E:2009` (um por cabo, um por rádio)
 - **Por que existe:** a página canônica dos externos descreve o **comportamento
   observável**. Esta descreve o **código que produz esse comportamento** — struct,
   offset, bitmask e `arquivo.c:linha` — para que a próxima pergunta de protocolo
@@ -66,7 +68,7 @@ igual ao `SHA256_PATCHED_C` declarado em `assets/dkms/hid-nintendo/patch/BASELIN
 8fa3ae00eed5c2a769acc5f8fe5a716e0c02e40c05c2e675db315e83d9151dae
 ```
 
-**Consequência prática, e é o motivo de eu ter conferido:** toda citação
+**Consequência prática:** toda citação
 `hid-nintendo.c:linha` desta página vale igual para quem abrir o arquivo no
 repositório e para quem abrir o arquivo instalado. **[MEDIDO 11/08]**, grau
 **ALTA**.
@@ -600,10 +602,10 @@ Com `usb_probe_degrade=Y` (ligado agora), um controle que não responde
 Bluetooth uma falha significa link degradado, e fingir que o controle respondeu
 seria mentira — lá a cura é `bt_probe_retries`.
 
-**Ressalva de leitura, e a ressalva é o gancho da seção 6.4:** eu **não** consigo
+**Ressalva de leitura, e a ressalva é o gancho da seção 6.4:** **não** se sabe
 dizer, do estado atual, se a identidade do 8BitDo veio real ou sintetizada. A
 linha que diferencia (`falling back to a synthesized identity`) sai no `dmesg`
-do probe, e o probe dele é anterior ao buffer que consegui ler. Grau **SEM
+do probe, e o probe dele é anterior ao buffer legível. Grau **SEM
 PROVA** para qual dos dois caminhos foi tomado hoje.
 
 ### 6.4 A dívida: a marca existe, é conferida, e ninguém no produto a lê
@@ -744,9 +746,9 @@ página contradiz.
 
 ---
 
-## 8. O que eu NÃO consegui verificar
+## 8. O que NÃO foi verificado
 
-Honestidade primeiro, porque cada linha aqui é trabalho de outra sessão.
+Cada linha aqui é uma medição que falta.
 
 1. **Se o 8BitDo teve identidade real ou sintetizada hoje.** A linha decisiva
    do `dmesg` é anterior ao buffer legível. Custa um replug com `dmesg -w`.
@@ -758,19 +760,18 @@ Honestidade primeiro, porque cada linha aqui é trabalho de outra sessão.
    OUI funciona (seção 6.4, item 2). Continua a P-2 da canônica.
 5. **Se o anel de Home do 8BitDo acende.** O nó existe; a lâmpada é pergunta de
    olho. P-4 da canônica.
-6. **Se `0x31` (`GET_PLAYER_LIGHTS`) responde de verdade.** Sei que o driver
-   nunca pergunta. **Não** testei perguntar por `hidraw` — e não testei de
-   propósito: disputar o `hidraw` com o driver vivo é a terceira das armadilhas
-   listadas nas instruções da raiz do repositório, e o instrumento mentiria
-   "aplicado" sem ter aplicado.
+6. **Se `0x31` (`GET_PLAYER_LIGHTS`) responde de verdade.** O driver nunca
+   pergunta. Perguntar por `hidraw` **não** foi testado, de propósito: disputar
+   o `hidraw` com o driver vivo faz o instrumento mentir "aplicado" sem ter
+   aplicado.
 7. **Comparar descritores no mesmo barramento.** Ver a ressalva na seção 6.2.
 
 ---
 
 ## 9. Notas de instrumento
 
-**O método da seção 5.4 foi validado antes de eu acreditar no método.** Registro o
-caminho porque a primeira tentativa estava errada e teria produzido um número
+**O método da seção 5.4 foi validado antes de ser usado.** O caminho fica
+registrado porque a primeira tentativa estava errada e teria produzido um número
 convincente e falso.
 
 - **O que não funcionou:** contar **bytes** de `/dev/input/eventN`. Dá 1098
@@ -806,7 +807,7 @@ declarado em `assets/dkms/hid-nintendo/patch/BASELINE`. Todas as citações
 **localmente**, conferindo quais linhas os quatro patches em
 `assets/dkms/hid-nintendo/patch/` tocam. É por isso que as marcas
 **[MAINLINE]** desta página são afirmações sobre **o que os patches não
-mudaram**, e não sobre um arquivo que eu tenha lido de outro lugar. Grau
+mudaram**, e não sobre um arquivo lido de outro lugar. Grau
 **ALTA** para a separação; quem quiser o texto vanilla reverte os patches na
 ordem inversa, como o `BASELINE` ensina.
 

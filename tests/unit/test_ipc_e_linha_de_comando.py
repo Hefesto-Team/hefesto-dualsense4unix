@@ -3629,7 +3629,7 @@ def _os_caminhos_do_resumo(pagina: str) -> set[str]:
 
 
 def test_o_resumo_da_linha_de_comando_traz_cada_comando_que_existe():
-    pagina = (Path(__file__).resolve().parents[2] / "docs" / "usage" / "cli.md").read_text(
+    pagina =(Path(__file__).resolve().parents[2] / "docs" / "usage" / "cli.md").read_text(
         encoding="utf-8"
     )
     folhas = _as_folhas_da_linha_de_comando()

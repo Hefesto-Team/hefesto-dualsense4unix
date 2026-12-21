@@ -826,8 +826,8 @@ Cinco janelas de 8 a 10 s, no mesmo controle, sem tocar nele:
 Três leituras honestas:
 
 1. **A taxa por rádio não é estável.** A taxa caiu de ~334 Hz para ~55 Hz entre
-   duas janelas consecutivas de 8 s, no mesmo controle, sem nenhuma mudança que
-   eu tenha feito.
+   duas janelas consecutivas de 8 s, no mesmo controle, sem nenhuma mudança no
+   instrumento.
 2. **O fluxo é em rajadas.** O p05 do intervalo é teimosamente **1255 us**
    (~797 Hz instantâneos) enquanto o p95 chega a 187 ms. Dentro da rajada o
    controle é rápido; o que varia é o silêncio entre rajadas.

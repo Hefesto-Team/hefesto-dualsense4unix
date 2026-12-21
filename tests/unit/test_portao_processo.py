@@ -785,9 +785,11 @@ def test_a_wiki_abre_pelo_que_quem_chega_procura(tmp_path: Path, listas_de_menti
     (raiz / "docs/data/mapa-controles.csv").write_text(
         "chave,controle,rotulo,ponte_alcanca,cabo_aciona,radio_aciona,prova\nluz.barra,dualsense,A barra,,talvez,sim,\n",
         encoding="utf-8")
+    (raiz / "docs/usage/bluetooth.md").write_text("# Bluetooth\n\nComece por:\n\n- parear.\n", encoding="utf-8")
     quebrada = gerar.gerar(raiz)
     assert gerar.links_que_nao_resolvem(quebrada.wiki, raiz) == ["Usar-zeta: Usar-beta#sem-par", "Usar-zeta: #nada"]
     assert "docs/data/mapa-controles.csv: valor sem legenda: talvez" in quebrada.wiki.avisos
+    assert "docs/usage/bluetooth.md: a primeira frase não diz o que a página é: Comece por:" in quebrada.wiki.avisos
 
 
 def test_a_previa_monta_sem_as_listas_e_nao_afrouxa_o_que_mede(tmp_path: Path, listas_de_mentira: None,
@@ -818,6 +820,7 @@ CITACAO_DE_LINHA = re.compile(
     r"(?<![\w/.-])([\w./-]+\.(py|conf|sh|c|h|rules|toml|json|yml|service|md))(?::|#L)(\d+)(?:-(\d+))?"
 )
 ID_DE_DECISAO = re.compile(r"\bD-\d{4}-[A-Z]")
+FALA_DE_UMA_BANCADA = re.compile(r"\bnesta máquina\b|\bdos agentes\b|\ba usuária\b", re.I)
 
 
 def _o_que_os_documentos_publicos_citam_sem_valer(raiz: Path) -> list[str]:
@@ -825,11 +828,15 @@ def _o_que_os_documentos_publicos_citam_sem_valer(raiz: Path) -> list[str]:
         ["git", "-C", str(raiz), "ls-files"], capture_output=True, text=True, check=True
     ).stdout.splitlines()
     nossos = [f for f in rastreados if not f.startswith("tests/fixtures/")]
-    documentos = [f for f in rastreados if f.startswith(("docs/usage/", "docs/protocol/")) and f.endswith(".md")]
+    documentos = [f for f in rastreados if (f.startswith(("docs/usage/", "docs/protocol/")) and f.endswith(".md"))
+                  or f in ("README.md", ".github/CONTRIBUTING.md", "docs/REGRAS.md")]
     linhas: dict[str, int] = {}
     achados = []
     for doc in documentos:
-        for n, linha in enumerate((raiz / doc).read_text(encoding="utf-8").splitlines(), 1):
+        texto = (raiz / doc).read_text(encoding="utf-8")
+        achados += [f"{doc}: fala de uma bancada só: {m.group(0)}" for m in FALA_DE_UMA_BANCADA.finditer(
+            " ".join(texto.split()))]
+        for n, linha in enumerate(texto.splitlines(), 1):
             achados += [f"{doc}:{n}: ID de decisão {m.group(0)}…" for m in ID_DE_DECISAO.finditer(linha)]
             for m in CITACAO_DE_LINHA.finditer(linha):
                 caminho, ext = m.group(1).lstrip("./"), m.group(2)
@@ -850,4 +857,9 @@ def _o_que_os_documentos_publicos_citam_sem_valer(raiz: Path) -> list[str]:
 
 
 def test_os_documentos_publicos_citam_o_codigo_pelo_nome_e_a_regra_em_prosa():
+    """AS-REFERENCIAS-DO-PROTOCOLO-SO-DIZEM-O-QUE-VALE-01: as páginas que a Wiki publica citam o código pelo nome.
+
+    Sem ID de decisão, sem número de linha de arquivo nosso, sem linha além do fim e sem a fala de uma bancada só,
+    também quando a frase quebra de linha.
+    """
     assert _o_que_os_documentos_publicos_citam_sem_valer(RAIZ) == []

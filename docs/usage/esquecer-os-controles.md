@@ -1,7 +1,7 @@
 # Esquecer os controles
 
-Para ver como o Hefesto se comporta na primeira vez que um controle é
-conectado, sem perder o que ele já sabe:
+O `esquecer-controles` guarda o que o Hefesto sabe dos controles e o esquece, para ver
+de novo a primeira vez que um controle é conectado; o `--restaurar` devolve tudo.
 
 ```bash
 hefesto-dualsense4unix esquecer-controles --seco      # só mostra o que faria

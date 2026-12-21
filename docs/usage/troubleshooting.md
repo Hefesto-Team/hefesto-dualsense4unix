@@ -1,6 +1,7 @@
 # Solução de problemas
 
-Comece sempre por:
+O que fazer quando o controle não aparece, o serviço não sobe ou o jogo não recebe o que a
+tela mostra. Comece sempre por:
 
 ```bash
 hefesto-dualsense4unix doctor          # confere a instalação; --fix corrige o que puder

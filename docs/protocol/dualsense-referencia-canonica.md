@@ -509,22 +509,6 @@ nenhuma. Concluir que ele está vivo porque veio vazio é a **falácia
 do canal que responde** de cabeça para baixo — e a falácia morde de novo aqui se a
 deixarmos.
 
-### O crédito, que não é de quem escreveu esta seção
-
-A palavra *"impossível"* caiu duas vezes no mesmo dia, e as duas vezes por causa
-da própria medição. De manhã pelo argumento: se no PlayStation tudo isso
-funciona pelo BT, existe um meio físico ainda não descoberto, porque a
-documentação oficial é focada no cabo; muita coisa dada como impossível já foi
-feita (a barra de luz no BT, o microfone com processador AMD e kernel
-problemático), e falta mapear com método para tirar os achismos do projeto.
-
-De madrugada pelo aparelho. E a mesa 2+2 — o instrumento sem o qual nenhuma
-linha desta seção existiria — **também foi decisão de produto**.
-
-A regra que a decisão fixou no mesmo dia, tirar os achismos do projeto, é a que
-manda esta seção parar onde parou. A primeira chance de usá-la foi contra a
-nossa própria vontade de ter achado mais do que achamos.
-
 ---
 
 ## 3. Áudio — o alto-falante do controle

@@ -1,8 +1,7 @@
 # Instalação
 
-O caminho curto está no [`README.md`](../../README.md). Esta página traz o
-resto: os requisitos, as opções do instalador, o que ele muda no sistema e como
-desfazer.
+Os requisitos, as opções do instalador, o que ele muda no sistema e como
+desfazer; o caminho curto está no [`README.md`](../../README.md).
 
 ## Requisitos
 

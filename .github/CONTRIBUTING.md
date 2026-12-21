@@ -1,6 +1,7 @@
 # Contribuindo
 
-Três jeitos de ajudar, do mais simples ao mais fundo:
+Como ajudar o Hefesto, onde está cada coisa e como as peças falam. Três jeitos de ajudar, do mais
+simples ao mais fundo:
 
 1. **Contar como foi.** Um problema ou uma ideia vira uma [issue](https://github.com/Hefesto-Team/hefesto-dualsense4unix/issues/new/choose); dúvida de uso vai para as [Discussões](https://github.com/Hefesto-Team/hefesto-dualsense4unix/discussions/categories/q-a).
 2. **Medir.** Cole na issue a saída de `hefesto-dualsense4unix doctor --para-colar`. Ela não traz o endereço do controle nem o nome da sua conta.
