@@ -2040,23 +2040,99 @@ def o_pad_da_peca_muda_repousa(device: Any, leitor: Any) -> bool:
 
 
 _ATRIBUTO_DA_TRAVA_DA_ENTRADA = "_trava_da_entrada"
+ESPERA_ANTES_DE_OLHAR_O_DONO_S = 0.016
+_PACOTE_DO_PRODUTO = os.sep + "hefesto_dualsense4unix" + os.sep
+
+
+def pilha_do_produto(ident: int, quantas: int = 4) -> str | None:
+    import sys
+    import traceback
+
+    quadro = sys._current_frames().get(ident)
+    if quadro is None:
+        return None
+    pilha = reversed(traceback.extract_stack(quadro))
+    nossas = [q for q in pilha if _PACOTE_DO_PRODUTO in q.filename][:quantas]
+    return " < ".join(f"{q.name}@{Path(q.filename).name}:{q.lineno}" for q in nossas) or None
+
+
+class TravaDaEntrada:
+    __slots__ = ("_fundo", "_presos", "_trava", "dono")
+
+    def __init__(self) -> None:
+        self._trava = threading.RLock()
+        self._fundo = 0
+        self._presos: dict[int, str] = {}
+        self.dono: int | None = None
+
+    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
+        if not self._trava.acquire(False) and not (blocking and self._esperar(timeout)):
+            return False
+        self.dono = threading.get_ident()
+        self._fundo += 1
+        return True
+
+    def _esperar(self, timeout: float) -> bool:
+        olhar = ESPERA_ANTES_DE_OLHAR_O_DONO_S
+        if 0 <= timeout <= olhar:
+            return self._trava.acquire(True, timeout)
+        if self._trava.acquire(True, olhar):
+            return True
+        dono = self.dono
+        quem = pilha_do_produto(dono) if dono is not None else None
+        if quem is not None:
+            self._presos[threading.get_ident()] = quem
+        return self._trava.acquire(True, -1 if timeout < 0 else timeout - olhar)
+
+    def release(self) -> None:
+        if self.dono != threading.get_ident():
+            raise RuntimeError("cannot release un-acquired lock")
+        self._fundo -= 1
+        if self._fundo == 0:
+            self.dono = None
+        self._trava.release()
+
+    def levar_o_preso(self) -> str | None:
+        return self._presos.pop(threading.get_ident(), None)
+
+    def __enter__(self) -> bool:
+        return self.acquire()
+
+    def __exit__(self, *_erro: object) -> None:
+        self.release()
+
+
 _trava_das_travas = threading.Lock()
-_TRAVA_SEM_DONO = threading.RLock()
+_TRAVA_SEM_DONO = TravaDaEntrada()
 
 
-def trava_da_entrada(daemon: Any) -> threading.RLock:
+def trava_da_entrada(daemon: Any) -> TravaDaEntrada:
     trava = getattr(daemon, _ATRIBUTO_DA_TRAVA_DA_ENTRADA, None)
     if trava is not None:
-        return cast(threading.RLock, trava)
+        return cast(TravaDaEntrada, trava)
     with _trava_das_travas:
         trava = getattr(daemon, _ATRIBUTO_DA_TRAVA_DA_ENTRADA, None)
         if trava is None:
-            trava = threading.RLock()
+            trava = TravaDaEntrada()
             try:
                 setattr(daemon, _ATRIBUTO_DA_TRAVA_DA_ENTRADA, trava)
             except (AttributeError, TypeError):
                 return _TRAVA_SEM_DONO
-        return cast(threading.RLock, trava)
+        return cast(TravaDaEntrada, trava)
+
+
+def a_entrega_acordou(daemon: Any) -> bool:
+    fio = getattr(getattr(daemon, "_o_aperto_do_laco", None), "fio", None)
+    if fio is not None and fio.vivo():
+        fio.acordar_o_repouso()
+        if getattr(daemon, "_entrada_sem_fio_dita", False):
+            daemon._entrada_sem_fio_dita = False
+        return True
+    if not getattr(daemon, "_entrada_sem_fio_dita", False):
+        logger.warning("entrada_sem_fio")
+        with contextlib.suppress(AttributeError, TypeError):
+            daemon._entrada_sem_fio_dita = True
+    return False
 
 
 def dispatch_gamepad(
@@ -2070,6 +2146,8 @@ def dispatch_gamepad(
         _avisar_troca_de_modo(daemon)
         bater_a_vibracao(daemon)
         _bater_os_eventos_do_jogo(daemon)
+        if a_entrega_acordou(daemon):
+            return
     with trava_da_entrada(daemon):
         device = daemon._gamepad_device
         if device is None or _o_p1_e_do_de_fora(daemon):
@@ -2980,6 +3058,7 @@ __all__ = [
     "ORIGENS_QUE_PASSAM_COM_O_JOGO",
     "REBACKEND_COOLDOWN_SEC",
     "PonteDosAcionadores",
+    "TravaDaEntrada",
     "a_emulacao_de_mouse_e_teclado_entrega",
     "acionadores_nas_maos",
     "andar_os_acionadores",

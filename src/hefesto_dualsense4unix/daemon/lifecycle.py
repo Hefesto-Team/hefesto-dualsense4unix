@@ -60,6 +60,7 @@ from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
     seguir_o_p1_uma_vez,
     sem_o_eixo_do_gesto,
     soltar_o_que_o_controle_segurava,
+    trava_da_entrada,
     vestir_a_roupa,
 )
 from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import uso_geral_vale
@@ -4533,21 +4534,43 @@ def _o_movimento_vai_ao_stick(daemon: Any, uniq: str | None) -> bool:
 
 
 ESPERA_DO_FIO_DA_ENTRADA_S: Final[float] = 0.25
+ATRASO_DA_VOLTA_S: Final[float] = 0.016
+INTERVALO_DO_AVISO_DE_ATRASO_S: Final[float] = 1.0
+JANELA_DO_REPOUSO_S: Final[float] = 1.0
+
+
+def _o_periodo_do_repouso(daemon: Any) -> float:
+    hz = getattr(getattr(daemon, "config", None), "poll_hz", None)
+    if isinstance(hz, (int, float)) and not isinstance(hz, bool) and hz > 0:
+        return 1.0 / hz
+    return 1.0 / DEFAULT_POLL_HZ
 
 
 class _FioDaEntrada:
-    __slots__ = ("_acordado", "_daemon", "_fio", "_laco")
+    __slots__ = (
+        "_acordado", "_acordado_em", "_daemon", "_dito_em", "_fio", "_laco", "_repouso_ate",
+        "_ultima")
 
     def __init__(self, laco: asyncio.AbstractEventLoop, daemon: Any) -> None:
         self._laco = laco
         self._daemon = daemon
         self._acordado = threading.Event()
+        self._acordado_em = self._ultima = time.monotonic()
+        self._dito_em = self._repouso_ate = -math.inf
         self._fio = threading.Thread(
             target=self._correr, name="hefesto-entrada", daemon=True)
         self._fio.start()
 
     def acordar(self) -> None:
+        if not self._acordado.is_set():
+            self._acordado_em = time.monotonic()
         self._acordado.set()
+
+    def acordar_o_repouso(self) -> None:
+        agora = time.monotonic()
+        self._repouso_ate = agora + JANELA_DO_REPOUSO_S
+        if agora - self._ultima >= _o_periodo_do_repouso(self._daemon) / 2:
+            self.acordar()
 
     def vivo(self) -> bool:
         return self._fio.is_alive()
@@ -4559,16 +4582,33 @@ class _FioDaEntrada:
         return not (isinstance(parada, asyncio.Event) and parada.is_set())
 
     def _correr(self) -> None:
-        ultima = -math.inf
         while self._de_pe():
-            if not self._acordado.wait(ESPERA_DO_FIO_DA_ENTRADA_S):
+            agora = time.monotonic()
+            prazo = math.inf
+            if agora < self._repouso_ate:
+                prazo = self._ultima + _o_periodo_do_repouso(self._daemon)
+            if self._acordado.wait(min(ESPERA_DO_FIO_DA_ENTRADA_S, max(0.0, prazo - agora))):
+                self._acordado.clear()
+                pedido = self._acordado_em
+            elif time.monotonic() >= prazo:
+                pedido = prazo
+            else:
                 continue
-            self._acordado.clear()
-            cedo = ultima + INTERVALO_MINIMO_DA_VOLTA_S - time.monotonic()
+            inicio = max(pedido, self._ultima + INTERVALO_MINIMO_DA_VOLTA_S)
+            cedo = inicio - time.monotonic()
             if cedo > 0:
                 time.sleep(cedo)
             _volta_do_aperto(self._daemon)
-            ultima = time.monotonic()
+            self._ultima = time.monotonic()
+            self._dizer_o_atraso(self._ultima - inicio)
+
+    def _dizer_o_atraso(self, atraso: float) -> None:
+        quem = trava_da_entrada(self._daemon).levar_o_preso()
+        cedo_demais = self._ultima - self._dito_em < INTERVALO_DO_AVISO_DE_ATRASO_S
+        if atraso <= ATRASO_DA_VOLTA_S or cedo_demais:
+            return
+        self._dito_em = self._ultima
+        logger.warning("entrada_volta_atrasada", ms=round(atraso * 1000, 1), quem=quem or "gil")
 
 
 class _OAperto:

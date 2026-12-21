@@ -112,6 +112,7 @@ from tests.unit.apoio_o_aperto_acorda_o_tique import _leitor
 from tests.unit.apoio_o_aperto_acorda_o_tique import _LacoForaDaMesa
 from tests.unit.apoio_o_aperto_acorda_o_tique import _numa_thread
 import sys
+import math
 from hefesto_dualsense4unix.daemon import launch_env as le
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.manager import FIO_DO_PERFIL
@@ -3684,6 +3685,245 @@ def test_orcamento_do_stick_girando_a_250_hz(monkeypatch: pytest.MonkeyPatch) ->
     )
     menor = min(b - a for a, b in itertools.pairwise(voltas))
     assert menor >= lc.INTERVALO_MINIMO_DA_VOLTA_S, f"{menor * 1000:.2f} ms"
+
+
+O_REPOUSO_SEGUE_NO_FIO_DA_ENTREGA = "D-2112-O-REPOUSO-SEGUE-NO-FIO-DA-ENTREGA-QUANDO-O-LACO-PARA"
+ATRASO_MAXIMO_DA_ENTREGA_S = 0.016
+PERIODO_DA_MESA_S = 1 / 60
+DURACAO_DA_MESA_S = 2.5
+ESCRITA_LENTA_S = 0.120
+PARADA_DO_LACO_S = 0.120
+CUSTO_DO_STATE_FULL_S = 0.008
+_ESCRITA_LENTA = {"dualsense": "forward_analog", "xbox": "forward_buttons"}
+
+
+def _ocupar(segundos: float) -> None:
+    fim = time.perf_counter() + segundos
+    while time.perf_counter() < fim:
+        pass
+
+
+class _PadDaMesaDeQuatro:
+    def __init__(self, roupa: str, lento: threading.Event, laco: dict[str, int]) -> None:
+        self.roupa = roupa
+        self._lento = lento
+        self._laco = laco
+        self.escritas: list[float] = []
+        self.botoes: list[tuple[float, frozenset[str]]] = []
+        self.do_laco = 0
+
+    def _escrever(self, onde: str) -> None:
+        if threading.get_ident() != self._laco.get("fio"):
+            return
+        self.do_laco += 1
+        if onde == _ESCRITA_LENTA[self.roupa] and self._lento.is_set():
+            self._lento.clear()
+            time.sleep(ESCRITA_LENTA_S)
+
+    def forward_analog(self, **_eixos: int) -> None:
+        self._escrever("forward_analog")
+        self.escritas.append(time.monotonic())
+
+    def forward_buttons(self, pressed: frozenset[str]) -> None:
+        self._escrever("forward_buttons")
+        self.botoes.append((time.monotonic(), frozenset(pressed)))
+
+    def chegada(self, desde: float, apertado: bool) -> float | None:
+        for em, botoes in self.botoes:
+            if em >= desde and ("cross" in botoes) == apertado:
+                return em - desde
+        return None
+
+
+def _a_mesa_de_quatro(roupa: str, quantos: int) -> dict[str, Any]:
+    from hefesto_dualsense4unix.daemon.main import VEZ_DO_GIL_S
+
+    leitores = {n: _leitor(n) for n in range(1, quantos + 1)}
+    lento, laco = threading.Event(), {}
+    pads = {n: _PadDaMesaDeQuatro(roupa, lento, laco) for n in leitores}
+    daemon = _LacoForaDaMesa(_gerente(leitores, pads), poll_hz=60)  # type: ignore[arg-type]
+    daemon._gamepad_device = None
+    apertos: dict[int, list[tuple[float, bool]]] = {n: [] for n in leitores}
+    parar = threading.Event()
+
+    def apertar() -> None:
+        vez = 0
+        while not parar.is_set():
+            n = 1 + vez % quantos
+            apertado = not (apertos[n] and apertos[n][-1][1])
+            apertos[n].append((time.monotonic(), apertado))
+            _apertar(leitores[n], ecodes.BTN_SOUTH, int(apertado))
+            vez += 1
+            time.sleep(0.040 / quantos)
+
+    async def cenario() -> float:
+        laco["fio"] = threading.get_ident()
+        await asyncio.sleep(0.1)
+        inicio = time.monotonic()
+        fio = _numa_thread(apertar)
+        proxima_parada = inicio + 0.25
+        while time.monotonic() - inicio < DURACAO_DA_MESA_S:
+            if time.monotonic() >= proxima_parada:
+                lento.set()
+                _ocupar(PARADA_DO_LACO_S)
+                proxima_parada += 2.0
+            _ocupar(CUSTO_DO_STATE_FULL_S)
+            await asyncio.sleep(0.020 - CUSTO_DO_STATE_FULL_S)
+        parar.set()
+        fio.join()
+        await asyncio.sleep(0.1)
+        return inicio
+
+    antes = sys.getswitchinterval()
+    sys.setswitchinterval(VEZ_DO_GIL_S)
+    try:
+        inicio = asyncio.run(daemon.rodar(cenario))
+    finally:
+        sys.setswitchinterval(antes)
+    return {"pads": pads, "apertos": apertos, "inicio": inicio}
+
+
+@pytest.mark.usefixtures("_o_laco_sem_a_maquina")
+@pytest.mark.parametrize("quantos", [1, 4])
+@pytest.mark.parametrize("roupa", ["dualsense", "xbox"])
+def test_a_mesa_de_quatro_nao_para_junto_quando_o_laco_para(roupa: str, quantos: int) -> None:
+    mesa = _a_mesa_de_quatro(roupa, quantos)
+    fim = mesa["inicio"] + DURACAO_DA_MESA_S
+    atrasos: dict[int, list[str]] = {}
+    for n, pad in mesa["pads"].items():
+        piores, chegadas = [], []
+        for em, apertado in mesa["apertos"][n]:
+            if em > fim - 0.05:
+                continue
+            chegou = pad.chegada(em, apertado)
+            chegadas.append(math.inf if chegou is None else chegou)
+            if chegou is None or chegou > ATRASO_MAXIMO_DA_ENTREGA_S:
+                piores.append("nunca" if chegou is None else f"{chegou * 1000:.0f} ms")
+        janela = [t for t in pad.escritas if mesa["inicio"] <= t <= fim]
+        maior = max(b - a for a, b in itertools.pairwise(janela))
+        print(f"[mesa] {roupa} P{n}: {len(chegadas)} apertos, o pior em "
+              f"{max(chegadas) * 1000:.1f} ms, {len(piores)} atrasados, "
+              f"repouso de {maior * 1000:.1f} ms, {pad.do_laco} escritas do laço")
+        if maior > PERIODO_DA_MESA_S + ATRASO_MAXIMO_DA_ENTREGA_S:
+            piores.append(f"repouso de {maior * 1000:.0f} ms ({O_REPOUSO_SEGUE_NO_FIO_DA_ENTREGA})")
+        if pad.do_laco:
+            piores.append(f"{pad.do_laco} escritas no fio do laço")
+        if piores:
+            atrasos[n] = piores
+    assert not atrasos, f"a entrega parou junto com o laço: {atrasos}"
+
+
+@pytest.mark.usefixtures("_o_laco_sem_a_maquina")
+def test_o_tique_acorda_a_entrega_do_p1_e_nao_escreve_no_pad() -> None:
+    leitor = _leitor(1)
+    laco: dict[str, int] = {}
+    pad = _PadDaMesaDeQuatro("dualsense", threading.Event(), laco)
+    daemon = _daemon_do_primario(leitor, pad)  # type: ignore[arg-type]
+
+    async def cenario() -> None:
+        laco["fio"] = threading.get_ident()
+        lc._o_aperto_do_laco(daemon)
+        await asyncio.sleep(0.02)
+        daemon._dispatch_gamepad_emulation(daemon._last_state, frozenset())
+        await asyncio.sleep(0.05)
+
+    with capture_logs() as linhas:
+        asyncio.run(cenario())
+    assert pad.do_laco == 0, f"o tique escreveu {pad.do_laco} vezes no pad do P1"
+    assert pad.escritas, "o tique não acordou a entrega do P1"
+    assert not [x for x in linhas if x["event"] == "entrada_sem_fio"]
+
+
+@pytest.mark.usefixtures("_o_laco_sem_a_maquina")
+def test_sem_o_fio_da_entrada_o_tique_escreve_e_o_repouso_nao_para(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(lc._FioDaEntrada, "_correr", lambda self: None)
+    leitores = {n: _leitor(n) for n in (2, 3)}
+    laco: dict[str, int] = {}
+    pads = {n: _PadDaMesaDeQuatro("dualsense", threading.Event(), laco) for n in leitores}
+    daemon = _LacoForaDaMesa(_gerente(leitores, pads), poll_hz=60)  # type: ignore[arg-type]
+    daemon._gamepad_device = None
+
+    async def cenario() -> None:
+        laco["fio"] = threading.get_ident()
+        await asyncio.sleep(0.5)
+
+    with capture_logs() as linhas:
+        asyncio.run(daemon.rodar(cenario))
+    for n, pad in pads.items():
+        janela = pad.escritas[1:]
+        assert len(janela) >= 10, f"P{n}: o repouso calou sem o fio ({len(pad.escritas)} escritas)"
+        maior = max(b - a for a, b in itertools.pairwise(janela))
+        assert maior <= PERIODO_DA_MESA_S + ATRASO_MAXIMO_DA_ENTREGA_S, f"P{n}: {maior * 1000:.0f} ms"
+    assert len([x for x in linhas if x["event"] == "entrada_sem_fio"]) == 1
+
+
+def _os_atrasos_da_volta(cena: Callable[[Any, lc._FioDaEntrada], None]) -> list[dict[str, Any]]:
+    daemon = _daemon_do_primario(_leitor(1), _PadDoJogoE11())
+
+    async def cenario() -> None:
+        fio = lc._FioDaEntrada(asyncio.get_running_loop(), daemon)
+        await asyncio.sleep(0.03)
+        cena(daemon, fio)
+        await asyncio.sleep(0.15)
+
+    with capture_logs() as linhas:
+        asyncio.run(cenario())
+    return [x for x in linhas if x["event"] == "entrada_volta_atrasada"]
+
+
+@pytest.mark.usefixtures("_o_laco_sem_a_maquina")
+def test_a_volta_atrasada_diz_a_funcao_que_prendeu_a_trava() -> None:
+    def prender(daemon: Any, fio: lc._FioDaEntrada) -> None:
+        preso = threading.Event()
+        escrever = daemon._gamepad_device.forward_analog
+
+        def devagar(**eixos: int) -> None:
+            if threading.current_thread().name == "quem-prende":
+                preso.set()
+                time.sleep(0.040)
+            escrever(**eixos)
+
+        daemon._gamepad_device.forward_analog = devagar
+        _numa_thread_com_nome(
+            lambda: gp.dispatch_gamepad(daemon, daemon._last_state, frozenset(), manter=False),
+            "quem-prende",
+        )
+        assert preso.wait(1.0)
+        fio.acordar()
+
+    linhas = _os_atrasos_da_volta(prender)
+    assert linhas, "a volta presa 40 ms não foi ao diário"
+    assert linhas[0]["ms"] >= 16
+    assert "dispatch_gamepad@gamepad.py" in linhas[0]["quem"], linhas[0]
+    assert len(linhas) == 1, "o aviso passou de um por segundo"
+
+
+@pytest.mark.usefixtures("_o_laco_sem_a_maquina")
+def test_a_volta_atrasada_com_a_trava_livre_diz_gil() -> None:
+    lista = [(i * 2654435761) % 1000003 / 7.0 for i in range(100_000)]
+    antes = time.perf_counter()
+    sorted(lista)
+    while time.perf_counter() - antes < 0.040 and len(lista) < 8_000_000:
+        lista = lista * 2
+        antes = time.perf_counter()
+        sorted(lista)
+
+    def segurar_o_gil(_daemon: Any, fio: lc._FioDaEntrada) -> None:
+        fio.acordar()
+        sorted(lista)
+
+    linhas = _os_atrasos_da_volta(segurar_o_gil)
+    assert linhas, "a volta segurada 40 ms pelo GIL não foi ao diário"
+    assert linhas[0]["quem"] == "gil", linhas[0]
+    assert linhas[0]["ms"] >= 30
+
+
+def _numa_thread_com_nome(alvo: Callable[[], None], nome: str) -> threading.Thread:
+    fio = threading.Thread(target=alvo, name=nome, daemon=True)
+    fio.start()
+    return fio
 
 
 def _motion() -> MotionSensorReader:

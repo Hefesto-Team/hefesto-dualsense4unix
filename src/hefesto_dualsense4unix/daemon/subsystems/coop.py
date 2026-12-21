@@ -1815,6 +1815,8 @@ class CoopManager:
             self._recolher_os_cedidos()
             self._andar_a_fila()
             self._promote_pending()
+            if a_entrega_acordou(self._daemon):
+                return
         with trava_da_entrada(self._daemon):
             store = getattr(self._daemon, "store", None)
             com_modo = alguma_ativacao(store)
@@ -2625,6 +2627,7 @@ from hefesto_dualsense4unix.daemon.subsystems.big_picture import (  # noqa: E402
 )
 from hefesto_dualsense4unix.daemon.subsystems.gamepad import (  # noqa: E402
     ApertosVistos,
+    a_entrega_acordou,
     aplicar_o_movimento,
     aplicar_o_toque,
     ativar_o_botao,

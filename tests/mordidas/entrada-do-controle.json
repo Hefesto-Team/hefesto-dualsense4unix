@@ -224,6 +224,48 @@
    "antigos": [
     "tests/unit/test_p4_alvo_ausente_nao_vira_broadcast.py"
    ]
+  },
+  {
+   "o_que": "o tique não escreve nos pads dos jogadores 2 a 4: acorda o fio da entrega",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            self._promote_pending()\n            if a_entrega_acordou(self._daemon):\n                return\n",
+   "para": "            self._promote_pending()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o tique não escreve no pad do P1: acorda o fio da entrega",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        _bater_os_eventos_do_jogo(daemon)\n        if a_entrega_acordou(daemon):\n            return\n",
+   "para": "        _bater_os_eventos_do_jogo(daemon)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem o fio da entrega vivo, o tique escreve e o repouso não para",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    if fio is not None and fio.vivo():\n",
+   "para": "    if fio is not None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o relatório de repouso segue no fio da entrega quando o laço para",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "                prazo = self._ultima + _o_periodo_do_repouso(self._daemon)\n",
+   "para": "                prazo = math.inf\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta atrasada pela trava presa diz a pilha do produto de quem a prendeu",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        if quem is not None:\n            self._presos[threading.get_ident()] = quem\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta atrasada vai ao diário",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if atraso <= ATRASO_DA_VOLTA_S or cedo_demais:\n",
+   "para": "        if True:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
