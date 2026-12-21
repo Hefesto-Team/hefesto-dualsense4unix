@@ -20402,7 +20402,7 @@ def test_o_para_sem_ligado_false_em_300_ms_encerra_a_modificacao_pelo_pid(
 
     monkeypatch.setattr(os, "killpg", espiao)
 
-    async def corrida() -> tuple[float, bool]:
+    async def corrida() -> tuple[float, list[float], bool]:
         bus = EventBus()
         sup = _supervisor_e65(bus, curto_e65)
         assert sup.prazo_do_parar_curto_s == 0.3
@@ -20411,6 +20411,8 @@ def test_o_para_sem_ligado_false_em_300_ms_encerra_a_modificacao_pelo_pid(
         bus.publish(EventTopic.ACESSORIOS_ESTADO, _estado_e65(ligado=True))
         fila = bus.subscribe(EventTopic.ACESSORIOS_GESTO)
         ouvinte = asyncio.create_task(sup._ouvir_o_parar(fila))
+        irmao: list[float] = []
+        asyncio.get_running_loop().call_later(0.3, lambda: irmao.append(time.monotonic()))
         pedido_em = time.monotonic()
         bus.publish(EventTopic.ACESSORIOS_GESTO, {"uniq": P1_E65, "gesto": "para", "valor": 1})
         limite = pedido_em + FOLGA_CONTRA_O_TRAVAMENTO_E65_S
@@ -20421,16 +20423,19 @@ def test_o_para_sem_ligado_false_em_300_ms_encerra_a_modificacao_pelo_pid(
         if processo.returncode is None:
             processo.kill()
         await processo.wait()
-        return pedido_em, chegou
+        return pedido_em, irmao, chegou
 
-    pedido_em, chegou = asyncio.run(corrida())
+    pedido_em, irmao, chegou = asyncio.run(corrida())
     assert sigterms, "D-2112-O-PARAR-CURTO-SE-PROVA-PELA-ESPERA: o supervisor não mandou o SIGTERM"
     espera = sigterms[0] - pedido_em
     assert espera >= 0.3, (
         f"D-2112-O-PARAR-CURTO-SE-PROVA-PELA-ESPERA: o SIGTERM saiu {espera:.3f} s depois do para, antes do prazo")
-    assert espera <= 0.3 + FOLGA_CONTRA_O_TRAVAMENTO_E65_S, "o supervisor travou no parar curto"
+    assert irmao, "o relógio irmão do mesmo laço não acordou"
+    atraso = sigterms[0] - irmao[0]
+    assert atraso <= 0.3, (
+        f"D-2112-O-PARAR-CURTO-SE-PROVA-PELA-ESPERA: o SIGTERM saiu {atraso:.3f} s depois de um relógio de 0,3 s "
+        "armado junto no mesmo laço")
     assert chegou, "o SIGTERM saiu e não chegou à modificação"
-
 
 
 def test_o_para_com_ligado_false_a_tempo_deixa_a_modificacao_viva(curto_e65: Path) -> None:
