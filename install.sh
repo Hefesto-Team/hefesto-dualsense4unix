@@ -1090,6 +1090,9 @@ _register_cmdline_owner() {
     mv "${CMDLINE_OWNERS_FILE}.tmp" "${CMDLINE_OWNERS_FILE}"
 }
 
+# shellcheck source=scripts/lib/o_sudo_dos_filhos.sh
+source "${ROOT_DIR}/scripts/lib/o_sudo_dos_filhos.sh"
+
 SUDO_KEEPALIVE_PID=""
 
 _start_sudo_keepalive() {
@@ -1119,6 +1122,7 @@ acquire_sudo() {
     fi
     [[ "${_NEEDS_SUDO:-1}" -eq 1 ]] || return 0
     if sudo -A -v 2>/dev/null; then
+        _os_filhos_pedem_pelo_askpass
         _start_sudo_keepalive
         return 0
     fi
@@ -1134,6 +1138,7 @@ acquire_sudo() {
 
 _cleanup_sudo_keepalive() {
     [[ -n "${SUDO_KEEPALIVE_PID}" ]] && kill "${SUDO_KEEPALIVE_PID}" 2>/dev/null || true
+    _os_filhos_soltam_o_askpass
 }
 trap _cleanup_sudo_keepalive EXIT
 

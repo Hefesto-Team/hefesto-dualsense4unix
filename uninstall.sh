@@ -128,21 +128,14 @@ source "${ROOT_DIR}/scripts/lib/som_da_sessao.sh"
 # shellcheck source=scripts/lib/a_steam_fechada_uma_vez.sh
 source "${ROOT_DIR}/scripts/lib/a_steam_fechada_uma_vez.sh"
 
+# shellcheck source=scripts/lib/o_sudo_dos_filhos.sh
+source "${ROOT_DIR}/scripts/lib/o_sudo_dos_filhos.sh"
+
 SUDO_KEEPALIVE_PID=""
-SUDO_DOS_FILHOS=""
 _start_sudo_keepalive() {
     [[ -n "${SUDO_KEEPALIVE_PID}" ]] && return 0
     ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null || exit 0; sleep 50; done ) &
     SUDO_KEEPALIVE_PID=$!
-}
-_os_filhos_pedem_pelo_askpass() {
-    { : </dev/tty; } 2>/dev/null && return 0
-    local real
-    real="$(command -v sudo)" || return 0
-    SUDO_DOS_FILHOS="$(mktemp -d "${TMPDIR:-/tmp}/hefesto-uninstall-sudo.XXXXXX")" || return 0
-    printf '#!/bin/sh\nexec %q -A "$@"\n' "${real}" > "${SUDO_DOS_FILHOS}/sudo"
-    chmod 700 "${SUDO_DOS_FILHOS}/sudo"
-    export PATH="${SUDO_DOS_FILHOS}:${PATH}"
 }
 acquire_sudo() {
     [[ "${EUID:-$(id -u)}" -eq 0 ]] && return 0
@@ -168,7 +161,7 @@ acquire_sudo() {
 }
 _cleanup_sudo_keepalive() {
     [[ -n "${SUDO_KEEPALIVE_PID}" ]] && kill "${SUDO_KEEPALIVE_PID}" 2>/dev/null || true
-    [[ -z "${SUDO_DOS_FILHOS}" ]] || command rm -rf -- "${SUDO_DOS_FILHOS}"
+    _os_filhos_soltam_o_askpass
 }
 trap _cleanup_sudo_keepalive EXIT
 

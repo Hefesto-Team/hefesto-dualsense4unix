@@ -8287,3 +8287,13 @@ def test_com_terminal_o_sudo_dos_filhos_segue_o_de_sempre(tmp_path: Path) -> Non
     assert (tmp_path / "o-sudo-do-filho").read_text().strip() == str(tmp_path / "bin/sudo"), dito
     assert not pecas["desempenho"].exists() and not pecas["servico"].exists(), dito
 
+
+def test_o_install_sem_terminal_da_aos_filhos_o_mesmo_askpass(tmp_path: Path) -> None:
+    _maquina_instalada(tmp_path)
+    texto = (RAIZ / "install.sh").read_text(encoding="utf-8")
+    feito = _rodar_na_raiz_de_mentira(
+        tmp_path, [*_o_sudo_do_roteiro(texto), "bash -c 'sudo true; :'\n"], terminal=False)
+    dito = feito.stdout + feito.stderr
+    assert feito.returncode == 0, (OS_FILHOS_PEDEM_PELO_ASKPASS, dito)
+    assert "a terminal is required" not in dito, dito
+    assert not any((tmp_path / "tmp").iterdir()), "o caminho do askpass dos filhos ficou no TMPDIR"
