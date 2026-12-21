@@ -24,6 +24,20 @@
       "de": "    if any(parte in (\"..\", \".\") for parte in partes) or not partes:",
       "para": "    if not partes:",
       "antigos": []
+    },
+    {
+      "o_que": "o SVG da tela que leva a composição do cairo, que o Figma perde e pinta de preto, é acusado",
+      "arquivo": "scripts/design_telas.py",
+      "de": "    for nome, (fonte, destino) in somas.items():",
+      "para": "    for nome, (fonte, destino) in {}.items():",
+      "antigos": []
+    },
+    {
+      "o_que": "a tela do pacote que sai apagada, sem a carga dos Primeiros passos feitos, é acusada",
+      "arquivo": "scripts/design_telas.py",
+      "de": "    pg.evaluate(PINTAR, carga)",
+      "para": "    pg.evaluate(\"() => 0\")",
+      "antigos": []
     }
   ],
   "nao_mordem": []

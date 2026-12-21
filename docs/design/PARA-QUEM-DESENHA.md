@@ -86,9 +86,10 @@ As mesmas telas mudam bastante com o que está ligado. O desenho tem de funciona
 | jogo no comando | Com o **Modo automático** ligado, o que o jogo decide fica esmaecido e sem clique. |
 
 No pacote, cada tela sai com os dados de exemplo do gerador: dois controles ligados, um pelo cabo e outro pelo
-rádio, e o lugar vazio dos outros dois, sem o serviço vivo por trás; por isso algumas partes aparecem mais apagadas
-que na tela em uso. Os estados sem controle, um controle e carregando não saem como telas à parte: desenhe-os a partir
-das descrições acima.
+rádio, e o lugar vazio dos outros dois, sem o serviço vivo por trás, e com os Primeiros passos já feitos, acesa como
+na tela em uso. A Jogar com os Primeiros passos por acabar (a faixa no topo e os quadros apagados) sai à parte, em
+`01-jogar-primeiros-passos.png`. Os estados sem controle, um controle e carregando não saem como telas à parte:
+desenhe-os a partir das descrições acima.
 
 ## 3. As regras de desenho
 
@@ -189,7 +190,7 @@ repositório: gera-se de novo a cada rodada, sempre do código de hoje.
 | `LEIA-PRIMEIRO.md` | este guia |
 | `manifesto.json` | uma linha por arquivo: o caminho no pacote, o tipo, de onde ele saiu no código e como abri-lo no Figma |
 | `variaveis/` | as variáveis de cor, tipo, espaço, raio, sombra e movimento em JSON no formato DTCG (W3C Design Tokens): `escuro.tokens.json` e `claro.tokens.json`, um por modo, para a importação nativa do Figma, e `hefesto.tokens.json`, os dois modos num arquivo só, para o plugin Tokens Studio |
-| `telas/` | as 15 telas em Escuro e em Claro: PNG em 1x e 2x, e o HTML autossuficiente de cada uma; o `indice.json` diz o nome, a aba, o que a tela faz e o tamanho da janela de cada uma; `telas/volta/` recebe as telas redesenhadas |
+| `telas/` | as 15 telas em Escuro e em Claro: PNG em 1x e 2x, o SVG (`telas/svg/`) e o HTML autossuficiente de cada uma; o `indice.json` diz o nome, a aba, o que a tela faz e o tamanho da janela de cada uma; `telas/volta/` recebe as telas redesenhadas |
 | `marca/logo/` | a logo em SVG, em PNG de 16 a 512 px (`png/`) e a imagem de divulgação do projeto (`referencia/`) |
 | `marca/icones/` | os ícones do aplicativo e da bandeja |
 | `marca/glifos/` | os glifos: o símbolo de cada peça do controle (botões, direcional, gatilhos, sensores) |
@@ -215,11 +216,15 @@ do produto de que saiu.
 4. **Abra os SVG** de `marca/` arrastando cada um para o canvas: eles entram como vetor. No mapa de peças do DualSense,
    cada camada tem o nome de uma peça (`cross`, `dpad_up`, `l2`, `touchpad`…). Esse nome é o que o código usa para
    acender a peça, então não renomeie nenhuma camada.
-5. **Traga as telas.** Há dois caminhos:
+5. **Traga as telas.** Há três caminhos:
    - **Para avaliar:** coloque o PNG 2x de cada tela num frame de 1212 × 809 (o 2x no tamanho 1x) e trave a camada.
-   - **Para redesenhar em camadas:** no plugin html.to.design, aba File, solte o HTML autossuficiente da tela, com a
-     largura da janela que o `telas/indice.json` indica. O HTML já traz as fontes e as imagens dentro dele. A conversão
-     nunca é perfeita: confira sempre contra o PNG.
+   - **Para redesenhar em camadas:** arraste o SVG da tela, de `telas/svg/escuro/` ou `telas/svg/claro/`, para o
+     canvas (ou abra no Boxy SVG): ele entra em vetor, no tamanho da janela, sem filtro nem composição que o
+     importador perde. Quando a tela rola, o `-inteira` traz a tela toda.
+   - **Pelo plugin html.to.design,** aba File, solte o HTML autossuficiente da tela, com a largura da janela que o
+     `telas/indice.json` indica. O HTML já traz as fontes e as imagens dentro dele. A conversão nunca é perfeita:
+     confira sempre contra o PNG. Não converta o HTML em PDF para importar: o PDF passa pelo cairo, que pinta as
+     sobreposições com filtros que o Figma perde, e a tela entra preta.
 6. **Ligue as camadas às variáveis.** Assim, trocar uma cor na variável muda todas as telas, nos dois modos.
 
 ## 7. Devolver o trabalho

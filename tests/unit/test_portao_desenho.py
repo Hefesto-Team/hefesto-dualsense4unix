@@ -342,3 +342,149 @@ def test_todo_job_do_ci_que_roda_a_suite_tem_o_rsvg_convert_que_o_desenho_chama(
         and not any("librsvg2-bin" in str(p.get("run", "")) for p in job.get("steps", []))
     ]
     assert sem == [], f"o scripts/design_marca.py chama o rsvg-convert, do librsvg2-bin: {sem}"
+
+
+_MOLDE_DAS_TELAS = importlib.util.spec_from_file_location("design_telas", RAIZ / "scripts" / "design_telas.py")
+TELAS = importlib.util.module_from_spec(_MOLDE_DAS_TELAS)
+_MOLDE_DAS_TELAS.loader.exec_module(TELAS)
+SEM_MOTOR = not TELAS._navegador() or shutil.which("pdftocairo") is None
+
+
+def _cinza_em_png() -> str:
+    import base64
+    import io
+
+    from PIL import Image
+
+    saida = io.BytesIO()
+    Image.new("L", (2, 2), 128).save(saida, "PNG")
+    return "data:image/png;base64," + base64.b64encode(saida.getvalue()).decode("ascii")
+
+
+def _como_o_cairo_escreve() -> str:
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="9" height="6" viewBox="0 0 9 6">
+<defs>
+<filter id="filter-remove-color" x="0%" y="0%" width="100%" height="100%">
+<feColorMatrix color-interpolation-filters="sRGB" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0" />
+</filter>
+<filter id="filter-color-to-alpha" x="0%" y="0%" width="100%" height="100%">
+<feColorMatrix color-interpolation-filters="sRGB" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.2126 0.7152 0.0722 0 0"/>
+</filter>
+<filter id="filter-remove-color-and-invert-alpha" x="0%" y="0%" width="100%" height="100%">
+<feColorMatrix color-interpolation-filters="sRGB" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -1 1"/>
+</filter>
+<filter id="filter-0" x="0%" y="0%" width="100%" height="100%">
+<feImage xlink:href="#compositing-group-1" result="source" x="0" y="0" width="11" height="8"/>
+<feImage xlink:href="#compositing-group-2" result="destination" x="0" y="0" width="11" height="8"/>
+<feComposite in="source" in2="destination" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" color-interpolation-filters="sRGB"/>
+</filter>
+<image id="source-5" x="0" y="0" width="2" height="2" xlink:href="{_cinza_em_png()}"/>
+<g id="compositing-group-0"><rect width="3" height="6" fill="rgb(100%, 100%, 100%)"/></g>
+<mask id="mask-0">
+<use xlink:href="#compositing-group-0"/>
+</mask>
+<mask id="mask-1">
+<use xlink:href="#compositing-group-0" filter="url(#filter-remove-color-and-invert-alpha)"/>
+</mask>
+<mask id="mask-2">
+<g filter="url(#filter-remove-color)">
+<use xlink:href="#source-5" filter="url(#filter-color-to-alpha)" transform="matrix(1, 0, 0, 1, 0, 0)"/>
+</g>
+</mask>
+<g id="compositing-group-1" mask="url(#mask-0)"><rect width="9" height="6" fill="rgb(0%, 50%, 0%)"/></g>
+<g id="compositing-group-2" mask="url(#mask-1)"><rect width="9" height="6" fill="rgb(90%, 90%, 90%)"/></g>
+</defs>
+<g mask="url(#mask-2)"><rect width="2" height="2" fill="rgb(100%, 0%, 0%)"/></g>
+<g filter="url(#filter-0)" transform="translate(-1, -1)">
+<rect x="0" y="0" width="11" height="8" fill="rgb(0%, 0%, 0%)" fill-opacity="1"/>
+</g>
+</svg>
+'''
+
+
+def test_o_svg_da_tela_sai_sem_o_filtro_que_o_figma_perde_e_pinta_de_preto():
+    import base64
+    import io
+
+    from lxml import etree
+    from PIL import Image
+
+    texto = TELAS.svg_para_o_figma(_como_o_cairo_escreve(), 12, 8)
+    etree.fromstring(texto.encode("utf-8"))
+    assert "filter" not in texto and "feImage" not in texto, texto
+    assert re.search(r'<svg[^>]* width="12" height="8" viewBox="0 0 9 6"', texto)
+    assert '<use xlink:href="#compositing-group-2"/><use xlink:href="#compositing-group-1"/>' in texto
+    assert '<g id="compositing-group-2">' in texto and 'id="mask-1"' not in texto
+    assert texto.count("<mask ") == texto.count('mask-type:alpha') == 2
+    alfa = re.search(r'<image id="source-5-alfa"[^>]* xlink:href="data:image/png;base64,([^"]+)"', texto)
+    assert alfa and '<use xlink:href="#source-5-alfa"' in texto
+    imagem = Image.open(io.BytesIO(base64.b64decode(alfa.group(1)))).convert("RGBA")
+    assert imagem.getpixel((0, 0)) == (255, 255, 255, 128)
+
+
+def test_o_filtro_que_o_svg_da_tela_nao_sabe_traduzir_e_recusado():
+    estranho = _como_o_cairo_escreve().replace('<g mask="url(#mask-2)">', '<g filter="url(#filter-9)">')
+    with pytest.raises(ValueError, match="filtro"):
+        TELAS.svg_para_o_figma(estranho, 12, 8)
+
+
+def _pagina_gerada(tmp_path, modulo):
+    from hefesto_dualsense4unix.interface import gerar
+
+    (tmp_path / "assets").symlink_to(RAIZ / TELAS.INTERFACE / "assets")
+    return gerar._rodar(modulo, tmp_path / "paginas")
+
+
+def _como_o_figma_le(texto):
+    return re.sub(r'\sfilter="url\([^)]*\)"', "", texto)
+
+
+def _escuro(png):
+    from PIL import Image
+
+    pixels = list(Image.open(png).convert("L").getdata())
+    return sum(1 for p in pixels if p < 6) / len(pixels)
+
+
+@pytest.mark.skipif(SEM_MOTOR, reason="sem Chrome ou sem pdftocairo: o SVG da tela não tem motor")
+def test_a_tela_que_saia_preta_no_figma_entra_inteira_e_igual_a_foto(tmp_path):
+    from PIL import Image, ImageChops, ImageStat
+    from playwright.sync_api import sync_playwright
+
+    pagina = _pagina_gerada(tmp_path, "aba08")
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch(executable_path=TELAS._navegador(), args=["--no-sandbox"])
+        pg = nav.new_page(viewport={"width": 1212, "height": 809})
+        pg.goto(pagina.as_uri())
+        pg.wait_for_function(TELAS.ESPERA_DOIS_QUADROS)
+        pg.screenshot(path=str(tmp_path / "foto.png"))
+        svg = tmp_path / "tela.svg"
+        svg.write_text(_como_o_figma_le(TELAS._svg_da_vista(pg, tmp_path, 1212, 809)), encoding="utf-8")
+        pg.goto(svg.as_uri())
+        pg.screenshot(path=str(tmp_path / "no-figma.png"))
+        nav.close()
+    assert _escuro(tmp_path / "no-figma.png") < 0.05
+    diferenca = ImageChops.difference(Image.open(tmp_path / "foto.png").convert("RGB"),
+                                      Image.open(tmp_path / "no-figma.png").convert("RGB"))
+    assert ImageStat.Stat(diferenca.convert("L")).mean[0] < 8
+
+
+@pytest.mark.skipif(not TELAS._navegador(), reason="sem Chrome: a régua do apagado não tem motor")
+def test_a_jogar_do_pacote_sai_acesa_pela_carga_do_produto(tmp_path, monkeypatch):
+    from playwright.sync_api import sync_playwright
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
+    carga = TELAS.carga_de_exemplo()
+    assert carga["mesa"]["primeiros-passos"] == "PRONTO"
+    pagina = _pagina_gerada(tmp_path, "aba01")
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch(executable_path=TELAS._navegador(), args=["--no-sandbox"])
+        pg = nav.new_page(viewport={"width": 1212, "height": 809})
+        pg.goto(pagina.as_uri())
+        pg.wait_for_function(TELAS.ESPERA_DOIS_QUADROS)
+        pendente = pg.evaluate(TELAS.APAGADOS, [TELAS.OPACIDADE_ACESA, TELAS.FATIA_DA_JANELA])
+        acesa = TELAS.acender(pg, TELAS._pintor(RAIZ), carga)
+        nav.close()
+    assert any("quadro" in item and "0.38" in item for item in pendente), pendente
+    assert acesa == []

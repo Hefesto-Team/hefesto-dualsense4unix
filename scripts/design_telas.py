@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import base64
+import io
 import json
 import os
 import pwd
@@ -65,8 +67,20 @@ FIGMA_DA_INTEIRA = ("A mesma tela com a janela esticada até caber o que rola po
                     "mostra o conteúdo que a janela do tamanho padrão esconde.")
 FIGMA_DO_HTML = ("No plugin html.to.design, aba File, solte este .html (ou um .zip da pasta) "
                  "com a largura da janela do indice.json: a tela vira camadas editáveis.")
+FIGMA_DO_SVG = ("Arraste o SVG para o Figma (ou abra no Boxy SVG): a tela entra inteira, em vetor, "
+                "no tamanho da janela, sem filtro nem composição que o importador perde.")
+FIGMA_DA_PENDENTE = ("A Jogar com os Primeiros passos por acabar, o único estado apagado de "
+                     "propósito; as outras fotos saem acesas.")
 FIGMA_DO_INDICE = ("Não se importa: diz o nome, a aba, o que a tela faz e o tamanho da janela "
                    "de cada quadro.")
+SVG = "svg"
+JOGAR = "01-jogar"
+PENDENTE = "primeiros-passos"
+FAZ_DA_PENDENTE = ("A Jogar antes de acabar os Primeiros passos: a faixa no topo e os "
+                   "quadros apagados, sem clique.")
+OPACIDADE_ACESA = 0.6
+FATIA_DA_JANELA = 0.15
+PRAZO_DO_PDFTOCAIRO_S = 120
 FIGMA_DA_VOLTA = "Ponha aqui os PNG ou PDF das telas redesenhadas, com o nome da tela."
 
 LEIA_DA_VOLTA = """# As telas que voltam
@@ -114,6 +128,40 @@ RETRATO_DO_DOM = """(modo) => {
   return '<!DOCTYPE html>\\n' + copia.outerHTML;
 }"""
 
+APAGADOS = """([opacidade, fatia]) => {
+  const vista = window.innerWidth * window.innerHeight;
+  const fora = [];
+  for (const el of document.querySelectorAll('body *')) {
+    const r = el.getBoundingClientRect();
+    if (r.width * r.height < vista * fatia) continue;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden') continue;
+    let o = 1, cinza = false;
+    for (let p = el; p && p.nodeType === 1; p = p.parentElement) {
+      const c = getComputedStyle(p);
+      o *= parseFloat(c.opacity);
+      cinza = cinza || /grayscale\\((1|100%)/.test(c.filter);
+    }
+    if ((o > 0.05 && o < opacidade) || (cinza && o > 0.05)) {
+      fora.push((el.className && typeof el.className === 'string'
+                 ? el.tagName.toLowerCase() + '.' + el.className.trim().split(/\\s+/).join('.')
+                 : el.tagName.toLowerCase()) + ' a ' + o.toFixed(2) + (cinza ? ' em cinza' : ''));
+    }
+  }
+  return fora;
+}"""
+
+PINTAR = "(carga) => window.__hef.pintar(carga)"
+ALTURA_DO_DOCUMENTO = "() => document.documentElement.scrollHeight"
+
+_FILTRO = re.compile(r'<filter id="([^"]+)"[^>]*>(.*?)</filter>', re.S)
+_FONTE_DO_FILTRO = re.compile(r'<feImage xlink:href="#([^"]+)" result="source"')
+_DESTINO_DO_FILTRO = re.compile(r'<feImage xlink:href="#([^"]+)" result="destination"')
+_SOMA = re.compile(r'operator="arithmetic" k1="0" k2="1" k3="1" k4="0"')
+_TAMANHO_DO_SVG = re.compile(r'<svg([^>]*?) width="[^"]*" height="[^"]*"')
+_MASCARA = re.compile(r'<mask id="([^"]+)".*?</mask>', re.S)
+_LUZ_EM_ALFA = re.compile(r'<use xlink:href="#([^"]+)" filter="url\(#filter-color-to-alpha\)"')
+_ATRIBUTO_DE_FILTRO = re.compile(r'\sfilter="url\(#[^)]*\)"')
 _URL_DA_FONTE = re.compile(r"url\((['\"]?)\.\./assets/fontes/([^'\")]+)\1\)")
 _PAGINA_DO_PDF = re.compile(rb"/Type\s*/Page(?![a-zA-Z])")
 
@@ -164,6 +212,86 @@ def folha_clara(raiz: Path) -> str:
     raise FileNotFoundError("A folha do tema claro não foi achada. Tentei: "
                             + "; ".join(tentativas)
                             + f". Aponte {VARIAVEL_DO_CLARO} para o tema.css da extensão.")
+
+
+def _alfa_da_luz(uri: str) -> str:
+    from PIL import Image
+
+    luz = Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))).convert("L")
+    branca = Image.new("RGBA", luz.size, (255, 255, 255, 0))
+    branca.putalpha(luz)
+    saida = io.BytesIO()
+    branca.save(saida, "PNG")
+    return "data:image/png;base64," + base64.b64encode(saida.getvalue()).decode("ascii")
+
+
+def svg_para_o_figma(texto: str, largura: int, altura: int) -> str:
+    somas: dict[str, tuple[str, str]] = {}
+    for m in _FILTRO.finditer(texto):
+        fonte, destino = _FONTE_DO_FILTRO.search(m.group(2)), _DESTINO_DO_FILTRO.search(m.group(2))
+        if fonte and destino and _SOMA.search(m.group(2)):
+            somas[m.group(1)] = (fonte.group(1), destino.group(1))
+    for nome, (fonte, destino) in somas.items():
+        texto, feitos = re.subn(
+            rf'<g filter="url\(#{re.escape(nome)}\)"([^>]*)>\s*<rect [^>]*/>\s*</g>',
+            rf'<g\1><use xlink:href="#{destino}"/><use xlink:href="#{fonte}"/></g>', texto)
+        if feitos != 1:
+            raise ValueError(f"a composição {nome} não tem o retângulo que o cairo pinta")
+        texto = re.sub(rf'(<g id="{re.escape(destino)}") mask="url\(#[^)]*\)"', r"\1", texto)
+    usadas = set(re.findall(r'mask="url\(#([^)]+)\)"', texto))
+    texto = _MASCARA.sub(lambda m: m.group(0) if m.group(1) in usadas else "", texto)
+    for fonte in sorted(set(_LUZ_EM_ALFA.findall(texto))):
+        imagem = re.search(rf'<image id="{re.escape(fonte)}"([^>]*?) xlink:href="([^"]+)"', texto)
+        if imagem is None:
+            raise ValueError(f"a máscara {fonte} não é uma imagem: o Figma não a traduz")
+        texto = texto.replace(imagem.group(0), f'<image id="{fonte}-alfa"{imagem.group(1)} '
+                              f'xlink:href="{_alfa_da_luz(imagem.group(2))}"/>' + imagem.group(0))
+        texto = texto.replace(f'<use xlink:href="#{fonte}" filter="url(#filter-color-to-alpha)"',
+                              f'<use xlink:href="#{fonte}-alfa"')
+    texto = texto.replace(' filter="url(#filter-remove-color)"', "")
+    texto = texto.replace("<mask ", '<mask style="mask-type:alpha" ')
+    if _ATRIBUTO_DE_FILTRO.search(texto):
+        raise ValueError("sobrou filtro no SVG: o Figma o perde e pinta a tela de preto")
+    texto = _FILTRO.sub("", texto)
+    return _TAMANHO_DO_SVG.sub(rf'<svg\1 width="{largura}" height="{altura}"', texto, count=1)
+
+
+def _pintor(raiz: Path) -> str:
+    arvore = ast.parse((raiz / INTERFACE / "hefesto_vivo.py").read_text(encoding="utf-8"))
+    for no in arvore.body:
+        if (isinstance(no, ast.Assign) and any(isinstance(a, ast.Name) and a.id == "BOOTSTRAP"
+                                               for a in no.targets)
+                and isinstance(no.value, ast.Constant)):
+            return str(no.value.value)
+    raise LookupError("o hefesto_vivo.py não tem o BOOTSTRAP que pinta a carga")
+
+
+def carga_de_exemplo() -> dict[str, Any]:
+    from hefesto_dualsense4unix.interface import pacotes
+    from hefesto_dualsense4unix.interface.pacotes import a01_jogar, primeiros_passos
+
+    primeiros_passos.marcar(faixa=True, entradas=True)
+    return pacotes.normalizar(a01_jogar._os_primeiros_passos())
+
+
+def acender(pg: Any, pintor: str, carga: dict[str, Any]) -> list[str]:
+    pg.add_script_tag(content=pintor)
+    pg.evaluate(PINTAR, carga)
+    pg.wait_for_function(ESPERA_DOIS_QUADROS)
+    return list(pg.evaluate(APAGADOS, [OPACIDADE_ACESA, FATIA_DA_JANELA]))
+
+
+def _svg_da_vista(pg: Any, trabalho: Path, largura: int, altura: int) -> str:
+    pdftocairo = shutil.which("pdftocairo")
+    if not pdftocairo:
+        raise SystemExit("O SVG das telas pede o pdftocairo (pacote poppler-utils).")
+    pdf, svg = trabalho / "vista.pdf", trabalho / "vista.svg"
+    pg.emulate_media(media="screen")
+    pg.pdf(path=str(pdf), width=f"{largura}px", height=f"{altura}px", print_background=True,
+           page_ranges="1")
+    subprocess.run([pdftocairo, "-svg", "-f", "1", "-l", "1", str(pdf), str(svg)], check=True,
+                   capture_output=True, timeout=PRAZO_DO_PDFTOCAIRO_S)
+    return svg_para_o_figma(svg.read_text(encoding="utf-8"), largura, altura)
 
 
 def _navegador() -> str:
@@ -275,11 +403,22 @@ def _entrada(caminho: Path, destino: Path, tipo: str, origem: str, figma: str) -
             "figma": figma}
 
 
+def _svg_da_tela(pg: Any, item: dict[str, Any], destino: Path, modo: str, nome: str,
+                 tamanho: tuple[int, int], trabalho: Path) -> dict[str, str]:
+    svg = destino / PASTA / SVG / modo / f"{nome}.svg"
+    svg.parent.mkdir(parents=True, exist_ok=True)
+    svg.write_text(_svg_da_vista(pg, trabalho, *tamanho), encoding="utf-8")
+    item["svg"].setdefault(modo, []).append(svg.relative_to(destino).as_posix())
+    return _entrada(svg, destino, "tela-svg", item["origem"], FIGMA_DO_SVG)
+
+
 def _retratar_a_tela(pg: Any, item: dict[str, Any], destino: Path, modo: str, escala: int,
-                     janela: tuple[int, int], fontes: dict[str, str]) -> list[dict[str, str]]:
+                     janela: tuple[int, int], fontes: dict[str, str],
+                     trabalho: Path) -> list[dict[str, str]]:
     saida: list[dict[str, str]] = []
     alvo, origem, stem = destino / PASTA, item["origem"], item["nome"]
     sufixo = "" if escala == 1 else f"@{escala}x"
+    largura, altura = janela
     if escala == 1:
         html = _embutir_fontes(pg.evaluate(RETRATO_DO_DOM, modo), fontes)
         arquivo = alvo / "html" / modo / item["arquivo"]
@@ -292,10 +431,13 @@ def _retratar_a_tela(pg: Any, item: dict[str, Any], destino: Path, modo: str, es
     pg.screenshot(path=str(png), full_page=True, animations="disabled")
     saida.append(_entrada(png, destino, f"tela-png{sufixo}", origem, FIGMA_DO_PNG))
     item["png"].setdefault(modo, []).append(png.relative_to(destino).as_posix())
+    if escala == 1:
+        documento = int(pg.evaluate(ALTURA_DO_DOCUMENTO))
+        saida.append(_svg_da_tela(pg, item, destino, modo, stem,
+                                  (largura, max(altura, documento)), trabalho))
     sobra = int(pg.evaluate(SOBRA_QUE_ROLA))
     if sobra <= 0:
         return saida
-    largura, altura = janela
     pg.set_viewport_size({"width": largura, "height": altura + sobra})
     pg.wait_for_function(ESPERA_DOIS_QUADROS)
     inteira = alvo / modo / f"{stem}-inteira{sufixo}.png"
@@ -303,8 +445,25 @@ def _retratar_a_tela(pg: Any, item: dict[str, Any], destino: Path, modo: str, es
     saida.append(_entrada(inteira, destino, f"tela-inteira-png{sufixo}", origem,
                           FIGMA_DA_INTEIRA))
     item["png"][modo].append(inteira.relative_to(destino).as_posix())
+    if escala == 1:
+        documento = int(pg.evaluate(ALTURA_DO_DOCUMENTO))
+        saida.append(_svg_da_tela(pg, item, destino, modo, f"{stem}-inteira",
+                                  (largura, max(altura + sobra, documento)), trabalho))
     item["rola"][modo] = sobra
     return saida
+
+
+def _retratar_a_pendente(pg: Any, item: dict[str, Any], destino: Path, modo: str,
+                         escala: int) -> dict[str, str]:
+    sufixo = "" if escala == 1 else f"@{escala}x"
+    png = destino / PASTA / modo / f"{item['nome']}-{PENDENTE}{sufixo}.png"
+    png.parent.mkdir(parents=True, exist_ok=True)
+    pg.screenshot(path=str(png), full_page=True, animations="disabled")
+    pendente = item.setdefault(PENDENTE, {"nome": f"{item['nome']}-{PENDENTE}",
+                                          "faz": FAZ_DA_PENDENTE, "png": {}})
+    pendente["png"].setdefault(modo, []).append(png.relative_to(destino).as_posix())
+    return _entrada(png, destino, f"tela-pendente-png{sufixo}", item["origem"],
+                    FIGMA_DA_PENDENTE)
 
 
 def retratar(raiz: Path, destino: Path, trabalho: Path) -> list[dict[str, str]]:
@@ -333,6 +492,7 @@ def retratar(raiz: Path, destino: Path, trabalho: Path) -> list[dict[str, str]]:
     folhas = {"escuro": "", "claro": aceito.folha}
     escondidos = "".join(f"{s}{{display:none}}" for s in folha_da_casa.seletores_escondidos())
     fontes = _fontes_embutidas(raiz)
+    pintor, carga = _pintor(raiz), carga_de_exemplo()
     abas = {stem: nome for nome, stem in monta.ABAS}
     largura, altura = VISTA_DO_DESENHO
     alvo = destino / PASTA
@@ -353,7 +513,7 @@ def retratar(raiz: Path, destino: Path, trabalho: Path) -> list[dict[str, str]]:
                         "nome": pagina.stem, "arquivo": nome, "aba": _aba(pagina, abas),
                         "faz": DESCRICOES.get(pagina.stem, _aba(pagina, abas)),
                         "janela": {"largura": largura, "altura": altura},
-                        "origem": origem, "rola": {}, "png": {}, "html": {}})
+                        "origem": origem, "rola": {}, "png": {}, "svg": {}, "html": {}})
                     for modo in MODOS:
                         pg = contexto.new_page()
                         try:
@@ -365,8 +525,15 @@ def retratar(raiz: Path, destino: Path, trabalho: Path) -> list[dict[str, str]]:
                             if folhas[modo]:
                                 pg.add_style_tag(content=folhas[modo])
                             pg.wait_for_function(ESPERA_DOIS_QUADROS)
+                            if pagina.stem == JOGAR:
+                                saida.append(_retratar_a_pendente(pg, item, destino, modo,
+                                                                  escala))
+                            apagados = acender(pg, pintor, carga)
+                            if apagados:
+                                raise SystemExit(f"{nome} ({modo}) sai apagada: "
+                                                 + "; ".join(apagados[:5]))
                             saida += _retratar_a_tela(pg, item, destino, modo, escala,
-                                                      (largura, altura), fontes)
+                                                      (largura, altura), fontes, trabalho)
                         finally:
                             pg.close()
                 contexto.close()
@@ -436,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
         (Path(args[3]) / "saida.json").write_text(json.dumps(saida, ensure_ascii=False),
                                                   encoding="utf-8")
         return 0
-    p = argparse.ArgumentParser(description="As telas do Hefesto em PNG e HTML para o Figma")
+    p = argparse.ArgumentParser(description="As telas do Hefesto em PNG, SVG e HTML para o Figma")
     p.add_argument("--raiz", type=Path, default=raiz_padrao())
     verbos = p.add_subparsers(dest="verbo", required=True)
     ida = verbos.add_parser("exportar")
