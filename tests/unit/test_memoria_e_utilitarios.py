@@ -866,22 +866,22 @@ def test_o_diario_e_o_resumo_do_agregado_vao_ao_stderr_e_nada_ao_stdout(
     assert "linha_da_regua_do_stderr" in saida.err and "resumo_da_regua_do_stderr" in saida.err
 
 
-_CHAVE_QUE_ATRAVESSA = ("evdev_ressincronizado", repr("/regua/janela-que-atravessa"), repr(True))
-_A_JANELA_ABRIU: list[bool] = []
+def test_a_janela_esquecida_entre_os_testes_nao_escreve_depois(
+        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    from tests.conftest import _esquecer_as_janelas_do_diario
 
-
-def test_a_janela_do_diario_abre_no_teste_que_loga() -> None:
+    armados: list[tuple[Any, Any]] = []
+    monkeypatch.setattr(lc._AGREGADO, "_agendar",
+                        lambda chave, janela, _s: armados.append((chave, janela)))
     for _ in range(2):
         lc.get_logger("regua").info(
             "evdev_ressincronizado", path="/regua/janela-que-atravessa", botoes=0, mudou=True)
-    assert lc._AGREGADO._janelas[_CHAVE_QUE_ATRAVESSA].contagem == 1
-    _A_JANELA_ABRIU.append(True)
-
-
-def test_a_janela_do_teste_anterior_nao_escreve_neste() -> None:
-    assert _A_JANELA_ABRIU, "roda logo depois do test_a_janela_do_diario_abre_no_teste_que_loga"
-    assert _CHAVE_QUE_ATRAVESSA not in lc._AGREGADO._janelas
-    assert _CHAVE_QUE_ATRAVESSA not in lc._AGREGADO._ultimas
+    assert len(armados) == 1
+    capsys.readouterr()
+    _esquecer_as_janelas_do_diario()
+    lc._AGREGADO._fechar(*armados[0])
+    assert "janela-que-atravessa" not in capsys.readouterr().err
+    assert armados[0][0] not in lc._AGREGADO._ultimas
 
 
 def _os_comandos_de_json() -> list[str]:
