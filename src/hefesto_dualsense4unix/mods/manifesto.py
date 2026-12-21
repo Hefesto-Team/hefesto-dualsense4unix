@@ -564,6 +564,7 @@ class Opcao(BaseModel):
     grupo: Texto | None = Field(default=None, min_length=1, max_length=30)
     modos: bool = False
     aparece_com: dict[str, str | bool | list[str]] | None = None
+    em_uso_com: dict[str, str | bool] | None = None
     dica: Texto | None = Field(default=None, min_length=1, max_length=120)
     unidade: str | None = Field(default=None, min_length=1, max_length=4)
     zero: str | None = Field(default=None, min_length=1, max_length=24)
@@ -695,6 +696,10 @@ class Opcao(BaseModel):
             raise ValueError(f"o alvo {self.id} mora na faixa de baixo, sem grupo nem valor")
         if self.aparece_com is not None:
             self._conferir_o_aparece_com()
+        if self.em_uso_com is not None and (self.tipo != "importar" or len(self.em_uso_com) != 1
+                                            or self.id in self.em_uso_com):
+            raise ValueError(f"a opção {self.id}: o em_uso_com é do importar, com um par só "
+                             "de outra opção")
         if self.tipo == "livre":
             self._conferir_o_livre()
         elif self.modos:
@@ -814,6 +819,9 @@ class Opcao(BaseModel):
             raise ValueError(f"a opção {self.id} aparece consigo mesma")
         if self.tipo == "livre":
             raise ValueError(f"o livre {self.id} mora na faixa de baixo e não declara aparece_com")
+
+    def fora_de_uso(self, valores: dict[str, Any]) -> bool:
+        return any(valores.get(alvo) != valor for alvo, valor in (self.em_uso_com or {}).items())
 
     def _conferir_o_livre(self) -> None:
         if self.escolhas:
@@ -1461,6 +1469,7 @@ class Manifesto(BaseModel):
         self._conferir_a_chave()
         self._conferir_as_ligas()
         self._conferir_o_aparece_com()
+        self._conferir_o_em_uso_com()
         self._conferir_a_memoria()
         self._conferir_o_lado_e_as_opcoes_do_tema()
         self._conferir_a_opcao_do_css()
@@ -1686,6 +1695,17 @@ class Manifesto(BaseModel):
                     if alvo not in vistos:
                         vistos.add(alvo)
                         pilha.append((alvo, (*caminho, alvo)))
+
+    def _conferir_o_em_uso_com(self) -> None:
+        por_id = {o.id: o for o in self.opcoes}
+        for opcao in self.opcoes:
+            for alvo, valor in (opcao.em_uso_com or {}).items():
+                outra = por_id.get(alvo)
+                if not (outra is not None and (
+                        (outra.tipo == "escolha" and valor in outra.escolhas)
+                        or (outra.tipo == "ligado" and isinstance(valor, bool)))):
+                    raise ValueError(f"a opção {opcao.id} está em uso com {alvo!r} valendo "
+                                     f"{valor!r}, que não é escolha nem ligado dela")
 
     def _conferir_o_presente(self, opcao_id: str, valor: Any) -> None:
         nomes = valor if isinstance(valor, list) else [valor]

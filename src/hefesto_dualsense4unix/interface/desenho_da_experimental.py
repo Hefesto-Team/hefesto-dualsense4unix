@@ -687,6 +687,7 @@ class OpcaoDaJanela(NamedTuple):
     ritmos: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = ()
     movidas: tuple[OpcaoDaJanela, ...] = ()
     lugar: str = ""
+    fora_de_uso: bool = False
 
 
 GESTO_AO_PADRAO = "opcao-ao-padrao"
@@ -723,6 +724,11 @@ GESTO_DE_TIRAR = "tirar-da-modificacao"
 ROTULO_DE_IMPORTAR = "Importar"
 ROTULO_DE_TROCAR = "Trocar"
 ROTULO_DE_TIRAR = "Tirar"
+ROTULO_DE_FORA_DE_USO = "Fora de uso"
+ICONE_DO_ARQUIVO = {
+    GESTO_DE_IMPORTAR: '<path d="M2 4.5h4l1.5 1.5H14v7H2z"/>',
+    GESTO_DE_TIRAR: '<path d="M4 4l8 8M12 4l-8 8"/>',
+}
 
 
 OPCOES_DO_DESENHO = (
@@ -1210,13 +1216,20 @@ def _botao_de_importar(o: OpcaoDaJanela, rotulo: str, dica: str = "") -> str:
             f'data-v="{_a(o.mod)}:{_a(o.id)}"{dica_}>{rotulo}</button>')
 
 
+def _icone_do_arquivo(o: OpcaoDaJanela, gesto_: str, dica: str) -> str:
+    return (f'<button class="ext-mais ext-arq-ico" type="button" data-gesto="{gesto_}" '
+            f'data-v="{_a(o.mod)}:{_a(o.id)}" aria-label="{_a(dica)}" data-dica="{_a(dica)}">'
+            f"<svg {_TRACO_DA_ACAO}>{ICONE_DO_ARQUIVO[gesto_]}</svg></button>")
+
+
 def _controle_de_importar(o: OpcaoDaJanela) -> str:
     nome = o.valor if isinstance(o.valor, str) else ""
     if not nome:
-        return _botao_de_importar(o, ROTULO_DE_IMPORTAR)
-    return (f"{_botao_de_importar(o, ROTULO_DE_TROCAR, nome)}"
-            f'<button class="btn mini" data-gesto="{GESTO_DE_TIRAR}" '
-            f'data-v="{_a(o.mod)}:{_a(o.id)}" data-dica="{_a(nome)}">{ROTULO_DE_TIRAR}</button>')
+        return f'<span class="ext-arq">{_icone_do_arquivo(o, GESTO_DE_IMPORTAR, ROTULO_DE_IMPORTAR)}</span>'
+    fora = f'<span class="ext-arq-fora">{ROTULO_DE_FORA_DE_USO}</span>' if o.fora_de_uso else ""
+    return (f'<span class="ext-arq"><span class="ext-arq-nome" data-dica="{_a(nome)}">{_e(nome)}</span>'
+            f"{fora}{_icone_do_arquivo(o, GESTO_DE_IMPORTAR, ROTULO_DE_TROCAR)}"
+            f"{_icone_do_arquivo(o, GESTO_DE_TIRAR, ROTULO_DE_TIRAR)}</span>")
 
 
 def _jogos_da_opcao(o: OpcaoDaJanela) -> str:
@@ -2006,11 +2019,11 @@ def _painel_html(itens: Sequence[OpcaoDaJanela], acoes_de: Mapping[str, str],
     escuta = [o for o in itens if figuras.get(o.id) == ESCUTA]
     nome_sente, nome_escuta = sente[0].cartao, escuta[0].cartao
     resto = [o for o in itens if o.id not in figuras]
-    titulo = next((o.cartao for o in resto if o.cartao and o.cartao != nome_escuta), "")
     acoes = "".join(f'<span class="mj-ct-pe mk-acoes" id="{id_do_cartao(n)}">{html}</span>'
                     for n, html in acoes_de.items() if html and n in {o.cartao for o in itens})
-    faixa = (f'<div class="mk-jogo">{f"""<span class="mk-tit">{_e(titulo)}</span>""" if titulo else ""}'
-             f'{"".join(_par_da_faixa(o) for o in resto)}{acoes}</div>')
+    arquivos = "".join(_par_da_faixa(o) for o in resto if o.tipo == "importar")
+    faixa = (f'<div class="mk-jogo">{"".join(_par_da_faixa(o) for o in resto if o.tipo != "importar")}'
+             f'{f"""<span class="mk-dir">{arquivos}</span>""" if arquivos else ""}{acoes}</div>')
     impar = len(escuta) % 2 == 1
     return (f'<div class="mk">{faixa}'
             f'<section class="mk-bloco"><div class="mj-ct-tit">{_e(nome_sente)}</div>'

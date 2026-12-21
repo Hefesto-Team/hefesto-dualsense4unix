@@ -9208,18 +9208,21 @@ def _sem_tags(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
 
 
-def test_o_importar_sem_arquivo_e_um_botao_so() -> None:
+def test_o_importar_sem_arquivo_e_o_icone_da_pasta_so() -> None:
     html = _linha_e27(exp.OpcaoDaJanela("m", "logo", "Logo", "importar", ""))
     assert f'data-gesto="{exp.GESTO_DE_IMPORTAR}" data-v="m:logo"' in html
+    assert f'data-dica="{exp.ROTULO_DE_IMPORTAR}"' in html
     assert exp.GESTO_DE_TIRAR not in html
-    assert _sem_tags(html) == "Logo Importar"
+    assert _sem_tags(html) == "Logo"
 
 
-def test_com_arquivo_trocar_e_tirar_e_o_nome_na_dica() -> None:
+def test_com_arquivo_o_nome_aparece_e_trocar_e_tirar_sao_icones() -> None:
     html = _linha_e27(exp.OpcaoDaJanela("m", "logo", "Logo", "importar", "minha-logo.png"))
-    assert _sem_tags(html) == "Logo Trocar Tirar", "o nome do arquivo virou texto na linha"
-    assert f'data-gesto="{exp.GESTO_DE_TIRAR}" data-v="m:logo" data-dica="minha-logo.png"' in html
-    assert html.count('data-dica="minha-logo.png"') == 2
+    assert _sem_tags(html) == "Logo minha-logo.png", "o nome do arquivo não está na linha"
+    assert (f'data-gesto="{exp.GESTO_DE_TIRAR}" data-v="m:logo" aria-label="{exp.ROTULO_DE_TIRAR}" '
+            f'data-dica="{exp.ROTULO_DE_TIRAR}"') in html
+    assert f'data-dica="{exp.ROTULO_DE_TROCAR}"' in html
+    assert exp.ROTULO_DE_FORA_DE_USO not in html, "sem em_uso_com, nunca há selo"
 
 
 def test_o_css_ganha_o_importar_ao_lado_do_editar() -> None:
@@ -20980,3 +20983,99 @@ def test_a_caixa_que_nao_e_arquivo_nao_segura_o_jogo(tmp_path: Path) -> None:
         os.close(os.open(caminho, os.O_WRONLY | os.O_NONBLOCK))
         abrindo.join(2.0)
     assert (presa, feitas) == (False, [{}])
+
+
+RECEITA_E63 = "D-2012-IMPORTAR-A-RECEITA-NAO-MUDA-O-AJUSTE"
+AJUSTE_E63 = {"id": "receita", "rotulo": "Ajuste", "tipo": "escolha", "grupo": "Sentir",
+              "escolhas": ["Automático", "Sua receita"], "padrao": "Automático"}
+IMPORTADA_E63 = {"id": "receita_importada", "rotulo": "Receita", "tipo": "importar",
+                 "formato": "json", "grupo": "Sentir", "em_uso_com": {"receita": "Sua receita"}}
+
+
+@pytest.fixture
+def janela_da_receita(lar: Any, ctx: Any, tmp_path: pathlib.Path,
+                      monkeypatch: pytest.MonkeyPatch) -> Any:
+    a07 = _a07()
+    a07._MEXIDA.limpar()
+    monkeypatch.setattr(a07, "_AGORA", a07._Agora())
+    monkeypatch.setattr(a07, "_VIVA", a07._Viva())
+    _instalar(ctx, _fonte(tmp_path, opcoes=[AJUSTE_E63, IMPORTADA_E63]))
+    yield a07
+    a07._MEXIDA.limpar()
+
+
+class _PonteDaReceita(_PonteE4):
+    def __init__(self, arquivo: pathlib.Path) -> None:
+        super().__init__({"ligado": True})
+        self.arquivo = arquivo
+
+    def escolher_arquivo(self, *_: Any, **__: Any) -> str | None:
+        return str(self.arquivo)
+
+
+def _linha_da_receita(html: str) -> str:
+    achado = re.search(r'<span class="ext-arq">.*?</span></span>|<span class="ext-arq">.*?</button>'
+                       r'</span>', html, re.S)
+    return achado.group(0) if achado else ""
+
+
+def test_importar_nao_muda_o_ajuste_e_a_linha_diz_fora_de_uso_ate_sua_receita(
+        janela_da_receita: Any, ctx: Any, lar: Any, tmp_path: pathlib.Path) -> None:
+    a07 = janela_da_receita
+    arquivo = tmp_path / "receita-de-mentira.json"
+    arquivo.write_text('{"efeitos": []}', encoding="utf-8")
+    ponte = _PonteDaReceita(arquivo)
+    a07.configurar_modificacao(ctx, {"v": "toque"}, ponte)
+    a07.importar_na_modificacao(ctx, {"v": "toque:receita_importada"}, ponte)
+    guardados = opcoes.ler(instalador.manifesto_instalado("toque", lugares=lar), lar)
+    assert guardados["receita"] == "Automático", (RECEITA_E63, "importar trocou o Ajuste")
+    assert guardados["receita_importada"] == "receita-de-mentira.json"
+    linha = _sem_tags(_linha_da_receita(a07._MEXIDA.html_mod))
+    assert linha == f"receita-de-mentira.json {exp.ROTULO_DE_FORA_DE_USO}", (RECEITA_E63, linha)
+    carga = a07.guardar_opcao_da_modificacao(
+        ctx, {"v": "toque:receita", "valor": "Sua receita", "evento": "change"}, ponte)
+    em_uso = _sem_tags(_linha_da_receita(exp.janela_pintada(carga["blocos"])))
+    assert em_uso == "receita-de-mentira.json", (RECEITA_E63, "em uso, o selo ficou", em_uso)
+
+
+def test_o_manifesto_confere_o_em_uso_com() -> None:
+    certo = Manifesto.model_validate(_manifesto_e4(opcoes=[AJUSTE_E63, IMPORTADA_E63]))
+    importada = certo.opcoes[1]
+    assert importada.fora_de_uso({"receita": "Automático"})
+    assert not importada.fora_de_uso({"receita": "Sua receita"})
+    assert not certo.opcoes[0].fora_de_uso({}), "sem em_uso_com, nunca fora de uso"
+    for torta, frase in (
+            ({**IMPORTADA_E63, "em_uso_com": {"receita": "Outra"}}, "não é escolha nem ligado"),
+            ({**IMPORTADA_E63, "em_uso_com": {"nada": "Sua receita"}}, "não é escolha nem ligado"),
+            ({**IMPORTADA_E63, "em_uso_com": {"receita": "Sua receita", "x": "y"}}, "um par só"),
+            ({**AJUSTE_E63, "id": "outra", "em_uso_com": {"receita": "Sua receita"}},
+             "é do importar")):
+        with pytest.raises(ValidationError, match=re.escape(frase)):
+            Manifesto.model_validate(_manifesto_e4(opcoes=[AJUSTE_E63, torta]))
+
+
+def test_a_linha_do_jogo_tem_ajuste_e_estilo_a_esquerda_e_a_receita_a_direita() -> None:
+    sentir = [exp.OpcaoDaJanela("m", f"c{n}", r, "ligado", True, grupo="Sentir", cartao=cartao,
+                                canal=c)
+              for n, (cartao, r, c) in enumerate((("Sente", "Motores", "vibracao"),
+                                                  ("Sente", "Gatilhos", "gatilho"),
+                                                  ("Escuta", "Som do jogo", "som"),
+                                                  ("Escuta", "Microfone", "microfone")))]
+    jogo = [exp.OpcaoDaJanela("m", "receita", "Ajuste", "escolha", "Automático",
+                              ("Automático", "Sua receita"), "Sentir", cartao="Este jogo"),
+            exp.OpcaoDaJanela("m", "receita_importada", "Receita", "importar", "r.json",
+                              grupo="Sentir", cartao="Este jogo", fora_de_uso=True),
+            exp.OpcaoDaJanela("m", "estilo", "Estilo", "escolha", "Terror", ("Terror",), "Sentir",
+                              cartao="Este jogo")]
+    html = exp.modificacao_miolo_html("M", [*jogo, *sentir], mod="m", abas=("Sentir",),
+                                      acoes=(exp.AcaoDaJanela("ver", "Ver", "Sentir", "ligar",
+                                                              "Escuta"),))
+    linha = re.search(r'<div class="mk-jogo">(.*?)</div><section', html, re.S)
+    assert linha, "o painel não desenhou a linha do jogo"
+    ordem = re.findall(r'id="mod-op-([a-z_]+)"', linha.group(1))
+    assert ordem == ["receita", "estilo", "receita_importada"], (RECEITA_E63, ordem)
+    assert '<span class="mk-dir">' in linha.group(1) and "Este jogo" not in linha.group(1)
+    assert exp.ROTULO_DE_FORA_DE_USO in linha.group(1)
+    regra = exp.CSS.split("#mod-janela .mk-jogo {", 1)[1].split("}", 1)[0]
+    assert "flex-wrap:nowrap" in regra, "a linha do jogo quebra"
+

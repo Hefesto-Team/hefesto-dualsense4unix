@@ -1587,7 +1587,7 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         desligada=x.desligada or "",
         do_jogo=_MEXIDA.jogo[1] if _tem_o_proprio(manifesto, x, proprios) else "",
         no_padrao=_dito_na_tela(x, guardados[x.id]) if _tem_o_proprio(manifesto, x, proprios)
-        else "", lugar=x.lugar or "",
+        else "", lugar=x.lugar or "", fora_de_uso=x.fora_de_uso(valores),
         **_pecas_da_linha(manifesto, x, valores, mod_id))
         for x in manifesto.opcoes
         if (x.id in aparecem or retrato is not None) and x.id != manifesto.chave

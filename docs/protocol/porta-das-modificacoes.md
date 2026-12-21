@@ -1210,7 +1210,13 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   arquivo na janela, e o Hefesto o confere antes de gravar a cópia em `<config>/mods/<id>/<opção>.importado`: o `tema`
   passa pela conferência da folha de «A extensão de tema» (só em extensão de tema), a `logo` é PNG, JPEG ou WebP conferida pelos
   bytes, até 256 KB e de 16 a 1024 px de lado (nunca SVG), e o `json` vale a qualquer extensão, até 64 KB. O valor da
-  opção é o nome do arquivo de origem, só para a tela; vazio é «nada importado».
+  opção é o nome do arquivo de origem, só para a tela; vazio é «nada importado». A linha mostra o nome, a pasta
+  (trocar) e o × (tirar); importar grava só o arquivo e não muda nenhuma outra opção (fora da extensão de tema).
+- **`em_uso_com`** (desde 20/12/2026, D-2012-IMPORTAR-A-RECEITA-NAO-MUDA-O-AJUSTE): só no `importar`, um par
+  `{id: valor}` de outra opção `escolha` (o valor é uma das escolhas) ou `ligado` (`true` ou `false`). Enquanto a
+  outra opção não vale isso, a linha do arquivo importado mostra «Fora de uso» ao lado do nome; sem o campo, nunca.
+  Recusam o manifesto: o campo fora do `importar`, mais de um par, o par consigo mesma e o alvo que não existe ou
+  cujo valor não é escolha dele. O Hefesto de antes recusa o campo.
 - **`herda`**: `{id de outra opção da antiga: {valor da antiga em JSON: valor daqui}}`, lido pelo `substitui` (ver «A
   extensão que substitui outra»).
 - **`cartao`** (desde 16/11/2026): o nome (até 30 letras) do cartão em que a opção mora dentro da aba. As opções
