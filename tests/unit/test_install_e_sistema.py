@@ -7120,7 +7120,7 @@ def test_o_json_segue_so_a_lista_dos_blocos(
     r = _o_doctor_com(
         monkeypatch, tmp_path, do_script=(0, 0, 0), do_daemon=[("[WARN]", "x")], args=("--json",)
     )
-    assert json.loads(r.output)[0]["mensagem"] == "x"
+    assert json.loads(r.stdout)[0]["mensagem"] == "x"
 
 
 def test_o_script_so_imprime_o_veredito_dele_rodado_sozinho() -> None:

@@ -1126,7 +1126,7 @@ def test_mouse_status_json(mock_ipc: dict[str, Any]) -> None:
     }
     result = runner.invoke(app, ["mouse", "status", "--json"])
     assert result.exit_code == 0
-    payload = json.loads(result.output)
+    payload = json.loads(result.stdout)
     assert payload == {"enabled": False, "speed": 6, "scroll_speed": 1}
 
 
@@ -2629,7 +2629,7 @@ def servico(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
 def test_o_status_mostra_uma_linha_por_controle(servico: Any, n: int) -> None:
     servico(n)
 
-    dados = json.loads(runner.invoke(app, ["status", "--json"]).output)
+    dados = json.loads(runner.invoke(app, ["status", "--json"]).stdout)
     assert dados["active_profile"] == "Ensaio"
     assert len(dados["controllers"]) == n
 
@@ -2648,7 +2648,7 @@ def test_o_status_mostra_uma_linha_por_controle(servico: Any, n: int) -> None:
 def test_a_bateria_mostra_a_carga_de_cada_controle(servico: Any, n: int) -> None:
     servico(n)
 
-    dados = json.loads(runner.invoke(app, ["battery", "--json"]).output)
+    dados = json.loads(runner.invoke(app, ["battery", "--json"]).stdout)
     assert [c["bateria"] for c in dados["controllers"]] == [90 - 20 * i for i in range(n)]
 
     texto = runner.invoke(app, ["battery"])
@@ -2663,7 +2663,7 @@ def test_sem_controle_a_lista_do_json_sai_vazia_e_o_rc_e_zero(servico: Any) -> N
     for comando in ("status", "battery"):
         resultado = runner.invoke(app, [comando, "--json"])
         assert resultado.exit_code == 0
-        assert json.loads(resultado.output)["controllers"] == []
+        assert json.loads(resultado.stdout)["controllers"] == []
 
 
 def test_o_doctor_quiet_nao_imprime_o_que_esta_certo() -> None:
@@ -2682,11 +2682,11 @@ def test_o_doctor_e_a_lista_de_perfis_falam_json() -> None:
 
     save_profile(Profile(name="Ensaio", match=MatchManual(), priority=1), enxuto=True)
 
-    doctor = json.loads(runner.invoke(app, ["doctor", "--perfis", "--json"]).output)
+    doctor = json.loads(runner.invoke(app, ["doctor", "--perfis", "--json"]).stdout)
     assert doctor and {"bloco", "tag", "mensagem"} <= set(doctor[0])
     assert any(linha["tag"] == "OK" for linha in doctor)
 
-    perfis = json.loads(runner.invoke(app, ["profile", "list", "--json"]).output)
+    perfis = json.loads(runner.invoke(app, ["profile", "list", "--json"]).stdout)
     assert [p["nome"] for p in perfis] == ["Ensaio"]
 
 
@@ -2861,7 +2861,7 @@ def test_o_estado_do_nativo_vale_para_toda_mesa(daemon: Any, mesa: str) -> None:
         daemon({"daemon.state_full": {"native_mode": ligado, "controllers": controles}})
         simples = _roda("native", "status")
         assert ("Modo Nativo: ligado" in simples.output) == ligado
-        assert json.loads(_roda("native", "status", "--json").output) == {"native_mode": ligado}
+        assert json.loads(_roda("native", "status", "--json").stdout) == {"native_mode": ligado}
 
 
 def test_o_estado_do_nativo_com_corpo_que_nao_e_dicionario_diz_desligado(daemon: Any) -> None:

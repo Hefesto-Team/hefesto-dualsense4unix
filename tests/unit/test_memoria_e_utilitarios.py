@@ -942,3 +942,30 @@ def test_a_saida_json_e_so_json_no_stdout_e_o_erro_vai_ao_stderr(
         assert feito.stdout == "" and feito.stderr.strip(), (feito.stdout, feito.stderr)
     else:
         json.loads(feito.stdout)
+
+
+def _leituras_de_json_do_output(texto: str) -> list[int]:
+    import ast
+
+    achadas = []
+    for no in ast.walk(ast.parse(texto)):
+        if (isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute) and no.func.attr == "loads"
+                and isinstance(no.func.value, ast.Name) and no.func.value.id == "json"
+                and any(isinstance(dentro, ast.Attribute) and dentro.attr == "output"
+                        for argumento in no.args for dentro in ast.walk(argumento))):
+            achadas.append(no.lineno)
+    return achadas
+
+
+def test_nenhum_teste_le_json_do_output_que_junta_o_stderr() -> None:
+    import subprocess
+
+    raiz = Path(__file__).resolve().parents[2]
+    assert _leituras_de_json_do_output("json.loads(r.output)\njson.loads(r.stdout)\n") == [1]
+    rastreados = subprocess.run(["git", "ls-files", "tests/*.py"], cwd=raiz, capture_output=True,
+                                text=True, check=True).stdout.split()
+    assert rastreados
+    lidas = {caminho: _leituras_de_json_do_output((raiz / caminho).read_text(encoding="utf-8"))
+             for caminho in rastreados}
+    assert {caminho: linhas for caminho, linhas in lidas.items() if linhas} == {}, (
+        "A-SAIDA-DE-MAQUINA-SE-LE-SO-DO-STDOUT-01: o JSON do CliRunner se lê do .stdout")
