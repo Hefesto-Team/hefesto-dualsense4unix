@@ -12153,7 +12153,8 @@ def _fabrica(flavor: Any, *, identity: Any = None, caminho: Any = None, **_kw: A
 
 
 def _parar(
-    daemon: Any, *, persist: bool = True, release_grab: bool = True, materializar: bool = True
+    daemon: Any, *, persist: bool = True, release_grab: bool = True, materializar: bool = True,
+    estacionar: bool = True,
 ) -> None:
     if daemon._gamepad_device is not None:
         daemon._gamepad_device.stop()
