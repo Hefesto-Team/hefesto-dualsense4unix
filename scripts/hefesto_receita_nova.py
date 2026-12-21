@@ -127,7 +127,7 @@ def conferir_assinatura(assinatura: Path, dado: Path, chaveiro: Path, digitais: 
         [gpgv, "--homedir", str(lar), "--keyring", str(anel), "--status-fd", "1",
          str(assinatura), str(dado)],
         capture_output=True, timeout=PRAZO_S, check=False,
-        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": str(lar)})
     status = feito.stdout.decode("utf-8", "replace").splitlines()
     validas = [linha.split()[-1] for linha in status if linha.startswith("[GNUPG:] VALIDSIG ")]
     if feito.returncode != 0 or not validas:

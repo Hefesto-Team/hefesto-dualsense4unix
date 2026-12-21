@@ -1665,8 +1665,8 @@ def _sessionfinish_das_guardas(session: Any) -> None:
         "  Um teste hermético não deixa rastro em $HOME. Procure constante de",
         "  módulo com Path.home() avaliada no import (monkeypatch de HOME não a",
         "  alcança) — mova para função e injete o caminho.",
-        f"  Se o daemon/GUI estava rodando ao lado, {_CANARIO_DESLIGADO_ENV}=1 "
-        "desliga este canário.",
+        "  O serviço vivo de quem roda já vira aviso: esta escrita veio da suíte ou de processo "
+        f"que não é do serviço. {_CANARIO_DESLIGADO_ENV}=1 desliga este canário.",
     ]
     _escrever_no_terminal(session, linhas)
     session.exitstatus = 1
@@ -3897,6 +3897,50 @@ def o_servico_falou_desde(desde: str) -> bool:
     return saida.returncode == 0 and bool(saida.stdout.strip())
 
 
+_ENTRADAS_DO_SERVICO = (_NOME_DO_PRODUTO, "abrir_interface.py")
+
+
+def _a_arvore_de_processos() -> dict[int, int]:
+    pais: dict[int, int] = {}
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        with contextlib.suppress(OSError, ValueError, IndexError):
+            pais[int(stat.parent.name)] = int(stat.read_text().rsplit(") ", 1)[1].split()[1])
+    return pais
+
+
+def _a_familia_da_sessao(pais: dict[int, int]) -> set[int]:
+    filhos = {os.getpid()}
+    crescer = True
+    while crescer:
+        novos = {pid for pid, pai in pais.items() if pai in filhos and pid not in filhos}
+        filhos |= novos
+        crescer = bool(novos)
+    avos: set[int] = set()
+    pai = pais.get(os.getpid(), 0)
+    while pai > 1 and pai not in avos:
+        avos.add(pai)
+        pai = pais.get(pai, 0)
+    return filhos | avos
+
+
+def _e_do_servico(pid: int, lar: str) -> bool:
+    try:
+        argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+        ambiente = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
+    except OSError:
+        return False
+    if os.fsencode(f"HOME={lar}") not in ambiente:
+        return False
+    nomes = (os.path.basename(os.fsdecode(arg)) for arg in argv)
+    return any(n in _ENTRADAS_DO_SERVICO or n.startswith("hefesto_dualsense4unix.") for n in nomes)
+
+
+def o_servico_vivo(lar: str) -> bool:
+    pais = _a_arvore_de_processos()
+    familia = _a_familia_da_sessao(pais)
+    return any(_e_do_servico(pid, lar) for pid in pais if pid not in familia)
+
+
 def _caminho_do_delta(delta: str) -> str:
     resto = delta.split(None, 1)[-1]
     return resto.rsplit(" (", 1)[0] if delta.startswith("MUDADO") else resto
@@ -3962,7 +4006,8 @@ def _escritas_que_a_suite_nao_podia_fazer(deltas: list[str]) -> list[str]:
         if guarda.protege(_caminho_do_delta(d))
         and not any(filho.cobre(_mtime_do_delta(d)) for filho in _FILHOS_COM_O_LAR_REAL)
     ]
-    if de_fora and not o_servico_falou_desde(_INICIO_DA_SESSAO[0]):
+    vivo = o_servico_vivo(str(lar_real()))
+    if de_fora and not (vivo or o_servico_falou_desde(_INICIO_DA_SESSAO[0])):
         return []
     return de_fora
 
@@ -3978,8 +4023,8 @@ def _sem_a_escrita_de_fora_da_suite(session: Any, deltas: list[str]) -> list[str
         f"alcançou (guarda sem recusa, nenhum filho com o lar real): {len(de_fora)} caminho(s):",
         *[f"  - {d}" for d in de_fora[:_CANARIO_LIMITE_AVISO]],
         *([f"  ... e mais {restam}"] if restam > 0 else []),
-        "  O serviço de quem roda falou no diário durante a sessão: a escrita é dele, em outro "
-        "processo. Nada aqui é restaurado.",
+        "  O serviço de quem roda está vivo ou falou no diário durante a sessão: a escrita é dele, "
+        "em outro processo. Nada aqui é restaurado.",
     ])
     return [d for d in deltas if d not in de_fora]
 

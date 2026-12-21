@@ -589,6 +589,115 @@ def test_com_jogo_aberto_o_arquivo_pedido_e_a_lista_da_janela_seguem(tmp_path):
     assert _com_jogo_de_mentira(tmp_path, [], listar=True).returncode == 0
 
 
+O_SERVICO_VIVO_VIRA_AVISO = "D-2112-O-CANARIO-DO-DISCO-AVISA-DA-ESCRITA-DO-SERVICO-VIVO-E-REPROVA-A-DO-TESTE"
+
+ESCREVENTE = (
+    "import pathlib, sys, time\n"
+    "alvo = pathlib.Path(sys.argv[1])\n"
+    "fim = time.time() + 60\n"
+    "while time.time() < fim:\n"
+    "    alvo.write_text(repr(time.time()))\n"
+    "    time.sleep(0.2)\n"
+)
+
+ESCREVENTE_CURTO = ESCREVENTE.replace("time.time() + 60", "time.time() + 4")
+
+
+def _canario_com_escrevente(
+    tmp_path: Path, nome: str | None, corpo: str, *, de_outro_lar: bool = False, escrevente: bool = True
+) -> subprocess.CompletedProcess:
+    lar = tmp_path / "lar"
+    alvo = lar / ".config" / "hefesto-dualsense4unix" / "mods" / "imersao" / "em-cena"
+    alvo.parent.mkdir(parents=True)
+    alvo.write_text("antes")
+    (lar / ".local" / "share" / "hefesto-dualsense4unix").mkdir(parents=True)
+    calado = tmp_path / "bin"
+    calado.mkdir()
+    (calado / "journalctl").write_text("#!/bin/sh\nexit 0\n")
+    (calado / "journalctl").chmod(0o755)
+    pasta = tmp_path / "aninhada"
+    pasta.mkdir()
+    teste = pasta / "test_aninhado.py"
+    teste.write_text(corpo.replace("LAR", repr(str(lar))))
+    ambiente = {**os.environ, "HOME": str(lar), "PATH": f"{calado}:{os.environ['PATH']}"}
+    for chave in ("HEFESTO_SEM_CANARIO_FS", "HEFESTO_SEM_GUARDA_DO_REAL", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+                  "XDG_CACHE_HOME", "XDG_STATE_HOME", "PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST"):
+        ambiente.pop(chave, None)
+    outro = tmp_path / "outro-lar"
+    outro.mkdir()
+    lancado = subprocess.Popen(
+        [sys.executable, "-c", ESCREVENTE, str(alvo), *([nome, "daemon", "start"] if nome else [])],
+        env={**ambiente, "HOME": str(outro if de_outro_lar else lar)}, start_new_session=True,
+    ) if escrevente else None
+    try:
+        time.sleep(0.5)
+        return subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "tests.conftest",
+             "-c", os.devnull, "--rootdir", str(pasta), str(teste)],
+            cwd=RAIZ, env=ambiente, capture_output=True, text=True, timeout=240,
+        )
+    finally:
+        if lancado is not None:
+            lancado.kill()
+            lancado.wait()
+
+
+ESPERA = "import time\n\n\ndef test_espera():\n    time.sleep(1.5)\n"
+
+ESCREVE_COM_O_LAR_REAL = (
+    "import os, subprocess, sys\n\n\ndef test_escreve():\n"
+    "    alvo = os.path.join(LAR, '.local', 'share', 'hefesto-dualsense4unix', 'do-teste')\n"
+    "    subprocess.run([sys.executable, '-c', 'import pathlib, sys; pathlib.Path(sys.argv[1]).write_text(\"x\")', alvo],\n"
+    "                   env={**os.environ, 'HOME': LAR}, check=True)\n"
+)
+
+
+def test_o_servico_vivo_que_escreve_o_lar_real_vira_aviso_e_nao_reprova(tmp_path):
+    assert O_SERVICO_VIVO_VIRA_AVISO
+    feito = _canario_com_escrevente(tmp_path, "hefesto-dualsense4unix", ESPERA)
+    assert "CANARIO-FS-01 (aviso, não é portão): o lar real mudou" in feito.stdout, feito.stdout[-3000:]
+    assert "em-cena" in feito.stdout
+    assert "a suíte ESCREVEU" not in feito.stdout
+    assert feito.returncode == 0, feito.stdout[-3000:]
+
+
+def test_a_escrita_que_nenhum_servico_explica_segue_reprovando(tmp_path):
+    feito = _canario_com_escrevente(tmp_path, None, ESPERA)
+    assert "CANARIO-FS-01: a suíte ESCREVEU" in feito.stdout, feito.stdout[-3000:]
+    assert feito.returncode == 1
+
+
+def test_o_filho_do_teste_com_o_lar_real_reprova_mesmo_com_o_servico_vivo(tmp_path):
+    feito = _canario_com_escrevente(tmp_path, "hefesto-dualsense4unix", ESCREVE_COM_O_LAR_REAL)
+    assert "CANARIO-FS-01: a suíte ESCREVEU" in feito.stdout, feito.stdout[-3000:]
+    assert "do-teste" in feito.stdout.split("a suíte ESCREVEU", 1)[1]
+    assert feito.returncode == 1
+
+
+def test_o_servico_de_outro_lar_nao_explica_a_escrita(tmp_path):
+    feito = _canario_com_escrevente(tmp_path, "hefesto-dualsense4unix", ESPERA, de_outro_lar=True)
+    assert "CANARIO-FS-01: a suíte ESCREVEU" in feito.stdout, feito.stdout[-3000:]
+    assert feito.returncode == 1
+
+
+SOLTA_UM_SERVICO = (
+    "import os, sys, time\n\nESCREVENTE = ESCRITO\n\n\ndef test_solta():\n"
+    "    alvo = os.path.join(LAR, '.config', 'hefesto-dualsense4unix', 'mods', 'imersao', 'em-cena')\n"
+    "    os.posix_spawn(sys.executable, [sys.executable, '-c', ESCREVENTE, alvo, 'hefesto-dualsense4unix', 'daemon'],\n"
+    "                   {**os.environ, 'HOME': LAR})\n"
+    "    time.sleep(1)\n"
+)
+
+
+def test_o_servico_que_o_proprio_teste_lancou_nao_explica_a_escrita(tmp_path):
+    corpo = SOLTA_UM_SERVICO.replace("ESCRITO", repr(ESCREVENTE_CURTO))
+    feito = _canario_com_escrevente(tmp_path, None, corpo, escrevente=False)
+    assert "CANARIO-FS-01: a suíte ESCREVEU" in feito.stdout, feito.stdout[-3000:]
+    assert "em-cena" in feito.stdout.split("a suíte ESCREVEU", 1)[1]
+    assert feito.returncode == 1
+    time.sleep(4)
+
+
 NOS_DE_VERDADE = ("/dev/uinput", "/dev/uhid")
 
 

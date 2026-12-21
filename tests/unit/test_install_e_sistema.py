@@ -923,6 +923,31 @@ def test_a_chave_do_chaveiro_sem_a_digital_fixada_nao_assina(receita_bz) -> None
         rn.receita_do_bluez(receita, receita / "fontes")
 
 
+def _o_lar_inteiro(lar: Path) -> dict[str, tuple[int, int]]:
+    return {str(c): (c.lstat().st_mtime_ns, c.lstat().st_size) for c in lar.rglob("*")}
+
+
+@COM_GPGV
+def test_o_gpgv_da_receita_roda_com_o_lar_proprio_e_nao_escreve_no_home(
+        casa_de_mentira: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    rn = _receita()
+    antes = _o_lar_inteiro(casa_de_mentira)
+    ambientes: list[dict[str, str]] = []
+    rodar = subprocess.run
+
+    def _espia(args: Any, **kw: Any) -> Any:
+        ambientes.append(dict(kw.get("env") or {}))
+        return rodar(args, **kw)
+
+    monkeypatch.setattr(rn.subprocess, "run", _espia)
+    pasta = tmp_path / "conferencia"
+    digital = rn.conferir_assinatura(ASSINADA / "bluez-5.89.tar.sign", ASSINADA / "bluez-5.89.tar",
+                                     ASSINADA / "chaves-de-teste.asc", {DIGITAL_DE_TESTE}, pasta)
+    assert digital == DIGITAL_DE_TESTE
+    assert [a.get("HOME") for a in ambientes] == [str(pasta / "gpgv")]
+    assert _o_lar_inteiro(casa_de_mentira) == antes
+
+
 @pytest.mark.usefixtures("casa_de_mentira")
 @COM_GPGV
 def test_a_assinatura_que_nao_confere_para_antes_da_receita(
