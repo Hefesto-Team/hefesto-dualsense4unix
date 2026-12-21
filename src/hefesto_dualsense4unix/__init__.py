@@ -1,26 +1,7 @@
 import os
-from collections.abc import Mapping, MutableMapping
 from typing import TYPE_CHECKING
 
-FIOS_DO_CALCULO: tuple[str, ...] = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS")
-MARCA_DOS_FIOS_DO_CALCULO = "HEFESTO_DUALSENSE4UNIX_FIOS_DO_CALCULO"
-
-
-def postas_pelo_pacote(environ: Mapping[str, str]) -> frozenset[str]:
-    marca = environ.get(MARCA_DOS_FIOS_DO_CALCULO, "")
-    return frozenset(n for n in marca.split(":") if n in FIOS_DO_CALCULO)
-
-
-def um_fio_no_calculo(environ: MutableMapping[str, str]) -> frozenset[str]:
-    postas = set(postas_pelo_pacote(environ))
-    for nome in FIOS_DO_CALCULO:
-        if nome not in environ:
-            environ[nome] = "1"
-            postas.add(nome)
-    if postas:
-        environ[MARCA_DOS_FIOS_DO_CALCULO] = ":".join(sorted(postas))
-    return frozenset(postas)
-
+from hefesto_dualsense4unix.integrations.ambiente_do_jogo import um_fio_no_calculo
 
 um_fio_no_calculo(os.environ)
 

@@ -667,66 +667,23 @@ def _pid_do_servico() -> int | None:
     return pid
 
 
-CONTROLES_SEM_RESPOSTA = 4
-
-
 def _quantos_controles() -> int | None:
     async def _perguntar() -> Any:
         async with IpcClient.connect() as client:
-            return await client.call("controller.list")
+            return (await client.call("controller.list")).get("controllers")
 
     try:
-        lista = asyncio.run(_perguntar())
-    except (FileNotFoundError, ConnectionError, IpcError, OSError):
+        controles = asyncio.run(_perguntar())
+    except (FileNotFoundError, ConnectionError, IpcError, OSError, AttributeError):
         return None
-    controles = lista.get("controllers") if isinstance(lista, dict) else None
     if not isinstance(controles, list):
         return None
     return sum(1 for c in controles if isinstance(c, dict) and c.get("connected"))
 
 
-def _os_que_cresceram(custos: list[Any], pid: int, controles: int) -> list[str]:
-    from hefesto_dualsense4unix.daemon.lifecycle import FIOS_DE_CADA_CONTROLE, dono_do_fio
-
-    principal = next((c.nome for c in custos if c.tid == pid), None)
-    conta: dict[Any, int] = {}
-    for c in custos:
-        if c.tid == pid:
-            continue
-        chave = "sem nome" if c.nome == principal else dono_do_fio(c.nome)
-        if chave is None:
-            chave = f"sem dono {re.sub(r'[0-9]+$', '', c.nome)}"
-        conta[chave] = conta.get(chave, 0) + 1
-    cresceram = []
-    for chave, quantos in conta.items():
-        if isinstance(chave, str):
-            cresceram.append(f"{chave} ({quantos})")
-            continue
-        cabe = chave.quantos * (controles if chave in FIOS_DE_CADA_CONTROLE else 1)
-        if quantos > cabe:
-            cresceram.append(f"{chave.prefixos[0]} ({quantos} de {cabe})")
-    return sorted(cresceram)
-
-
-def _linha_do_teto(custos: list[Any], pid: int, controles: int | None) -> tuple[str, str]:
-    from hefesto_dualsense4unix.daemon.lifecycle import TETO_DE_FIOS_EM_REPOUSO
-
-    quantos = CONTROLES_SEM_RESPOSTA if controles is None else controles
-    teto = TETO_DE_FIOS_EM_REPOUSO.para(quantos)
-    de_quem = (f"até {quantos} controles" if controles is None
-               else f"{quantos} {'controle' if quantos == 1 else 'controles'}")
-    if len(custos) <= teto:
-        return ("[INFO]", f"fios do serviço: {len(custos)} no teto de {teto} para {de_quem}")
-    cresceram = ", ".join(_os_que_cresceram(custos, pid, quantos)) or "nenhum prefixo"
-    return ("[WARN]", (
-        f"fios do serviço: {len(custos)} acima do teto de {teto} para {de_quem}; "
-        f"cresceram {cresceram}"
-    ))
-
-
-def _linhas_dos_fios(
-    pid: int | None, janela_s: float = JANELA_DOS_FIOS_S, controles: int | None = None,
-) -> list[tuple[str, str]]:
+def _linhas_dos_fios(pid: int | None, janela_s: float = JANELA_DOS_FIOS_S,
+                     controles: int | None = None) -> list[tuple[str, str]]:
+    from hefesto_dualsense4unix.daemon.lifecycle import linha_do_teto_de_fios
     from hefesto_dualsense4unix.utils.nome_do_fio import custo_dos_fios
 
     if pid is None:
@@ -741,7 +698,7 @@ def _linhas_dos_fios(
         f"{len(custos)} fios em {formata_pt_br(janela_s)} s: "
         f"{formata_pt_br(round(nucleo * 100, 1))}% de um núcleo, "
         f"{round(acordadas)} acordadas/s"
-    )), _linha_do_teto(custos, pid, controles)]
+    )), linha_do_teto_de_fios({c.tid: c.nome for c in custos}, pid, controles)]
     linhas.extend(
         ("[INFO]", (
             f"fio {c.nome}: {formata_pt_br(round(c.nucleo * 100, 1))}% de um núcleo, "

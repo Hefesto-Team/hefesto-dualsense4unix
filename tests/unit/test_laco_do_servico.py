@@ -8226,7 +8226,8 @@ print(len(os.listdir("/proc/self/task")))
 
 
 def _ambiente_sem_o_fio_do_calculo() -> dict[str, str]:
-    pacote = hefesto_dualsense4unix
+    from hefesto_dualsense4unix.integrations import ambiente_do_jogo as pacote
+
     fora = (*pacote.FIOS_DO_CALCULO, pacote.MARCA_DOS_FIOS_DO_CALCULO)
     return {k: v for k, v in os.environ.items() if k not in fora}
 
@@ -8249,18 +8250,18 @@ def test_o_pacote_poe_o_calculo_num_fio_so_em_qualquer_numero_de_nucleos() -> No
 def test_o_filho_do_ambiente_limpo_nao_herda_o_fio_que_o_pacote_pos(
     de_quem_chamou: str | None,
 ) -> None:
-    from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
+    from hefesto_dualsense4unix.integrations import ambiente_do_jogo as pacote
 
     chamador = _ambiente_sem_o_fio_do_calculo()
     if de_quem_chamou is not None:
         chamador["OPENBLAS_NUM_THREADS"] = de_quem_chamou
-    postas = hefesto_dualsense4unix.um_fio_no_calculo(chamador)
+    postas = pacote.um_fio_no_calculo(chamador)
     assert chamador["OPENBLAS_NUM_THREADS"] == (de_quem_chamou or "1")
     ler = "import os, sys; print(repr([os.environ.get(n) for n in sys.argv[1:]]))"
-    marca = hefesto_dualsense4unix.MARCA_DOS_FIOS_DO_CALCULO
+    marca = pacote.MARCA_DOS_FIOS_DO_CALCULO
     feito = subprocess.run(
         [sys.executable, "-c", ler, "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", marca],
-        env=ambiente_limpo(chamador), capture_output=True, text=True, timeout=30, check=True)
+        env=pacote.ambiente_limpo(chamador), capture_output=True, text=True, timeout=30, check=True)
     assert feito.stdout.strip() == repr([de_quem_chamou, None, None]), postas
 
 

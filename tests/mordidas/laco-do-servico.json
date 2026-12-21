@@ -305,7 +305,7 @@
   {
    "o_que": "o executor padrão do laço tem tamanho fixo e nome",
    "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
-   "de": "        laco.set_default_executor(executor)\n",
+   "de": "        loop.set_default_executor(executor[0])\n",
    "para": "        pass\n",
    "antigos": []
   },
@@ -318,8 +318,8 @@
   },
   {
    "o_que": "o doctor avisa os fios acima do teto",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_doctor.py",
-   "de": "    if len(custos) <= teto:\n",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "    if len(fios) <= teto:\n",
    "para": "    if True:\n",
    "antigos": []
   },

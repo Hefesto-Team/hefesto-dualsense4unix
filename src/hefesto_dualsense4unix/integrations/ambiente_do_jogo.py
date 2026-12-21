@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
-
-from hefesto_dualsense4unix import MARCA_DOS_FIOS_DO_CALCULO, postas_pelo_pacote
+from collections.abc import Mapping, MutableMapping
 
 VARIAVEIS_DO_INTERPRETADOR: tuple[str, ...] = (
     "VIRTUAL_ENV",
@@ -17,6 +15,26 @@ VARIAVEIS_DO_INTERPRETADOR: tuple[str, ...] = (
 PREFIXOS_COM_BIN_NO_PATH: tuple[str, ...] = ("VIRTUAL_ENV", "CONDA_PREFIX")
 
 VARIAVEIS_DE_BUSCA: tuple[str, ...] = ("PATH", "SYSTEM_PATH")
+
+FIOS_DO_CALCULO: tuple[str, ...] = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS")
+
+MARCA_DOS_FIOS_DO_CALCULO = "HEFESTO_DUALSENSE4UNIX_FIOS_DO_CALCULO"
+
+
+def postas_pelo_pacote(environ: Mapping[str, str]) -> frozenset[str]:
+    marca = environ.get(MARCA_DOS_FIOS_DO_CALCULO, "")
+    return frozenset(n for n in marca.split(":") if n in FIOS_DO_CALCULO)
+
+
+def um_fio_no_calculo(environ: MutableMapping[str, str]) -> frozenset[str]:
+    postas = set(postas_pelo_pacote(environ))
+    for nome in FIOS_DO_CALCULO:
+        if nome not in environ:
+            environ[nome] = "1"
+            postas.add(nome)
+    if postas:
+        environ[MARCA_DOS_FIOS_DO_CALCULO] = ":".join(sorted(postas))
+    return frozenset(postas)
 
 
 def _bins_do_chamador(environ: Mapping[str, str]) -> frozenset[str]:
@@ -48,8 +66,12 @@ def ambiente_limpo(environ: Mapping[str, str]) -> dict[str, str]:
 
 
 __all__ = [
+    "FIOS_DO_CALCULO",
+    "MARCA_DOS_FIOS_DO_CALCULO",
     "PREFIXOS_COM_BIN_NO_PATH",
     "VARIAVEIS_DE_BUSCA",
     "VARIAVEIS_DO_INTERPRETADOR",
     "ambiente_limpo",
+    "postas_pelo_pacote",
+    "um_fio_no_calculo",
 ]

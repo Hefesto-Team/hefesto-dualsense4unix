@@ -700,15 +700,6 @@ class Daemon:
     roupa_do_pad: int | None = None
 
     async def run(self) -> None:
-        laco = asyncio.get_running_loop()
-        executor, anterior = ExecutorDoLaco(), getattr(laco, "_default_executor", None)
-        laco.set_default_executor(executor)
-        try:
-            await self._subir_e_rodar()
-        finally:
-            _devolver_o_executor(laco, executor, anterior)
-
-    async def _subir_e_rodar(self) -> None:
         from hefesto_dualsense4unix.daemon.connection import (
             reconnect_loop,
             shutdown,
@@ -716,11 +707,14 @@ class Daemon:
         from hefesto_dualsense4unix.daemon.subsystems import subir
 
         loop = asyncio.get_running_loop()
+        executor = ExecutorDoLaco(), getattr(loop, "_default_executor", None)
+        loop.set_default_executor(executor[0])
         self.bus.bind_loop(loop)
         registrar_o_store_do_processo(self.store)
         self._install_signal_handlers(loop)
         await asyncio.to_thread(_importar_o_que_a_subida_usa)
         if self._is_stopping():
+            _devolver_o_executor(loop, *executor)
             return
         self._executor = PoolQueDizQuem(max_workers=2, thread_name_prefix="hefesto-hid")
         self._executor_de_fundo = _pool_de_fundo()
@@ -929,6 +923,7 @@ class Daemon:
                 )
 
                 _soltar_a_mesa(None)
+                _devolver_o_executor(loop, *executor)
                 _sair_se_o_laco_nao_volta(self)
 
     def stop(self) -> None:
@@ -4425,6 +4420,43 @@ def dono_do_fio(nome: str) -> FiosDeUmDono | None:
     return max(achados, key=lambda a: a[0])[1] if achados else None
 
 
+CONTROLES_SEM_RESPOSTA = 4
+
+
+def linha_do_teto_de_fios(fios: dict[int, str], pid: int, controles: int | None) -> tuple[str, str]:
+    quantos = CONTROLES_SEM_RESPOSTA if controles is None else controles
+    teto = TETO_DE_FIOS_EM_REPOUSO.para(quantos)
+    de_quem = (f"até {quantos} controles" if controles is None
+               else f"{quantos} {'controle' if quantos == 1 else 'controles'}")
+    if len(fios) <= teto:
+        return ("[INFO]", f"fios do serviço: {len(fios)} no teto de {teto} para {de_quem}")
+    cresceram = ", ".join(os_fios_que_cresceram(fios, pid, quantos)) or "nenhum prefixo"
+    return ("[WARN]", (
+        f"fios do serviço: {len(fios)} acima do teto de {teto} para {de_quem}; "
+        f"cresceram {cresceram}"
+    ))
+
+
+def os_fios_que_cresceram(fios: dict[int, str], pid: int, controles: int) -> list[str]:
+    principal = fios.get(pid)
+    conta: dict[FiosDeUmDono | str, int] = {}
+    for tid, nome in fios.items():
+        if tid == pid:
+            continue
+        chave = "sem nome" if nome == principal else dono_do_fio(nome)
+        chave = chave or f"sem dono {nome.rstrip('0123456789')}"
+        conta[chave] = conta.get(chave, 0) + 1
+    cresceram = []
+    for chave, quantos in conta.items():
+        if isinstance(chave, str):
+            cresceram.append(f"{chave} ({quantos})")
+            continue
+        cabe = chave.quantos * (controles if chave in FIOS_DE_CADA_CONTROLE else 1)
+        if quantos > cabe:
+            cresceram.append(f"{chave.prefixos[0]} ({quantos} de {cabe})")
+    return sorted(cresceram)
+
+
 class CuraDoEvdev:
     def __init__(self, daemon: Any, passos: PassosDoLaco) -> None:
         self._daemon = daemon
@@ -4960,6 +4992,8 @@ __all__ = [
     "FiosDeUmDono",
     "TetoDeFios",
     "dono_do_fio",
+    "linha_do_teto_de_fios",
+    "os_fios_que_cresceram",
 ]
 
 
