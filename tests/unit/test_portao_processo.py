@@ -508,7 +508,10 @@ def test_a_wiki_anunciada_tem_quem_a_gere(tmp_path: Path) -> None:
 
 def test_a_wiki_de_hoje_gera_os_mesmos_bytes_com_a_fonte_e_link_que_resolve(
         tmp_path: Path, listas_de_mentira: None, capsys: pytest.CaptureFixture[str]) -> None:
-    """D-2112-A-WIKI-APONTA-O-MAIN: o link da Wiki para o repositório vai ao main, como o da página pública."""
+    """A-WIKI-VOLTA-A-NASCER-DO-REPOSITORIO-01: a Wiki de hoje gera os mesmos bytes, com a fonte e link que resolve.
+
+    D-2112-A-WIKI-APONTA-O-MAIN: o link da Wiki para o repositório vai ao main, como o da página pública.
+    """
     gerar = _gerador_da_wiki()
     r = gerar.gerar(RAIZ)
     assert r.nao_medido == [] and r.seguradas == {} and r.wiki.avisos == []
@@ -519,6 +522,7 @@ def test_a_wiki_de_hoje_gera_os_mesmos_bytes_com_a_fonte_e_link_que_resolve(
     inicio = r.wiki.paginas["Home"].corpo
     for alvo in ("(Guia-de-uso)", "/blob/main/docs/REGRAS.md)", "/scripts/painel.py)", "/scripts/lista_do_que_o_produto_usa.py)"):
         assert alvo in inicio, alvo
+    assert f"[{gerar.titulo_do(REGRAS.read_text(encoding='utf-8'), '')}](" in inicio
     saida = tmp_path / "wiki"
     assert gerar.principal(["--saida", str(saida)]) == 0
     primeira = gerar.do_disco(saida)
@@ -551,7 +555,10 @@ FORJADO = ":".join(("aa", "bb", "cc", "12", "34", "01"))
 def test_o_endereco_na_fonte_segura_a_pagina_e_so_ela(
         tmp_path: Path, listas_de_mentira: None, monkeypatch: pytest.MonkeyPatch, linha: str,
         conhecidos: list[str]) -> None:
-    """D-2112-A-WIKI-SO-SOBE-MEDIDA-E-INTEIRA: endereço em qualquer forma segura a página, e a saída é 1."""
+    """A-WIKI-VOLTA-A-NASCER-DO-REPOSITORIO-01: endereço em qualquer forma segura a página, e a saída é 1.
+
+    D-2112-A-WIKI-SO-SOBE-MEDIDA-E-INTEIRA.
+    """
     gerar = _gerador_da_wiki()
     raiz = _fonte_de_mentira(tmp_path / "arvore", linha)
     r = gerar.gerar(raiz, conhecidos=conhecidos)
@@ -565,14 +572,24 @@ def test_o_endereco_na_fonte_segura_a_pagina_e_so_ela(
     assert gerar.gerar(_fonte_de_mentira(tmp_path / "limpa", "Sem endereço."), conhecidos=conhecidos).seguradas == {}
 
 
-@pytest.mark.parametrize("lista", ["AUTORIA_VEDADOS", "HEFESTO_VOCABULARIO_VEDADO"])
+@pytest.mark.parametrize(("lista", "valor"), [
+    ("AUTORIA_VEDADOS", None), ("HEFESTO_VOCABULARIO_VEDADO", None),
+    ("AUTORIA_VEDADOS", "# só comentário"), ("HEFESTO_VOCABULARIO_VEDADO", "# só comentário\n!docs/*"),
+], ids=["autoria-sem-lista", "vocabulario-sem-lista", "autoria-sem-termo", "vocabulario-sem-termo"])
 def test_o_filtro_que_nao_mede_reprova_e_nada_sobe(tmp_path: Path, listas_de_mentira: None,
-                                                    monkeypatch: pytest.MonkeyPatch, lista: str) -> None:
-    """D-2112-A-WIKI-SO-SOBE-MEDIDA-E-INTEIRA: sem a lista de um filtro, sai 3 e nada se escreve."""
+                                                    monkeypatch: pytest.MonkeyPatch, lista: str,
+                                                    valor: str | None) -> None:
+    """A-WIKI-VOLTA-A-NASCER-DO-REPOSITORIO-01: lista que não chega ou chega sem termo sai 3 e nada se escreve.
+
+    D-2112-A-WIKI-SO-SOBE-MEDIDA-E-INTEIRA.
+    """
     gerar = _gerador_da_wiki()
     raiz = _fonte_de_mentira(tmp_path / "arvore", "Sem endereço.")
     saida = tmp_path / "wiki"
-    monkeypatch.delenv(lista)
+    if valor is None:
+        monkeypatch.delenv(lista)
+    else:
+        monkeypatch.setenv(lista, valor)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)

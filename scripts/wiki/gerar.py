@@ -43,7 +43,7 @@ REPOSITORIO = ".github/repositorio.yml"
 MAPA = "docs/data/mapa-controles.csv"
 GRUPOS = (("docs/usage", "Usar", "Guia-de-uso", "Guia de uso"),
           ("docs/protocol", "Protocolo", "O-protocolo", "O protocolo"))
-ALEM = (("As dez regras do projeto", "docs/REGRAS.md", ""),
+ALEM = (("As regras do projeto", "docs/REGRAS.md", ""),
         ("O painel do projeto", "scripts/painel.py", "python3 scripts/painel.py --saida painel.html"),
         ("A lista do que o produto usa", "scripts/lista_do_que_o_produto_usa.py",
          "python3 scripts/lista_do_que_o_produto_usa.py --saida lista.json"))
@@ -225,6 +225,8 @@ def _inicio(raiz: Path, wiki: Wiki) -> None:
         itens.append("- [O mapa dos controles](Mapa-dos-controles)")
     for rotulo, caminho, comando in ALEM:
         if (raiz / caminho).is_file():
+            if caminho.endswith(".md"):
+                rotulo = titulo_do((raiz / caminho).read_text(encoding="utf-8"), rotulo)
             itens.append(f"- [{rotulo}]({url_do(caminho)})" + (f": `{comando}`" if comando else ""))
     corpo = [f"# {titulo}", "", _descricao(raiz), "", *itens]
     wiki.paginas["Home"] = Pagina("Home", "Início", LEIAME, _cabeca(LEIAME) + "\n".join(corpo) + _pe(LEIAME))

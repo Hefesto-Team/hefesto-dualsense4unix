@@ -83,6 +83,9 @@ def vocabulario(paginas: dict[str, str], veredito: Veredito) -> None:
         veredito.nao_medido.append(f"vocabulário: a lista não chegou ({portao.ENV_LISTA})")
         return
     termos, _ = portao.ler_lista(texto_da_lista)
+    if not termos:
+        veredito.nao_medido.append(f"vocabulário: a lista chegou sem termo ({portao.ENV_LISTA})")
+        return
     for nome, texto in paginas.items():
         for numero, linha in _linhas(texto):
             for n, termo in enumerate(termos, 1):
