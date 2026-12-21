@@ -6911,7 +6911,7 @@ def test_daemon_leitura_falha_e_skip_como_hoje(
 
 
 @pytest.mark.usefixtures("_hermetico")
-def test_authority_game_numera_device_novo_mas_nao_corrige_cacheado(
+def test_authority_game_numera_device_novo_e_leva_o_cacheado_ao_numero_novo(
     monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
 ) -> None:
     sync = _sync(
@@ -6933,9 +6933,12 @@ def test_authority_game_numera_device_novo_mas_nao_corrige_cacheado(
         ],
     )
     sync.tick(now=5.0)
-    assert led_escritas == [("/dev/hidraw6", 1), ("/dev/hidraw7", 2)], (
-        "A cacheado (mesmo com cache divergente) fica intocado; B novo numera"
+    assert led_escritas == [("/dev/hidraw6", 1), ("/dev/hidraw6", 1), ("/dev/hidraw7", 2)], (
+        "D-2112-A-LUZ-DO-CONTROLE-DE-FORA-SENTADO-SEGUE-O-NUMERO: em jogo, o cacheado com número velho "
+        "vai ao número do Hefesto; B novo numera"
     )
+    sync.tick(now=10.0)
+    assert len(led_escritas) == 3, "o mesmo número não escreve de novo em jogo"
 
 
 @pytest.mark.usefixtures("_hermetico")
