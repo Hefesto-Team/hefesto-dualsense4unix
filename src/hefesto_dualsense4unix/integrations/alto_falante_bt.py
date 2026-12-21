@@ -12,6 +12,7 @@ import subprocess
 import termios
 import threading
 import time
+from array import array
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -446,6 +447,7 @@ MENOR_DEGRAU_DO_SOM = 0x35
 PICO_INAUDIVEL = 33
 QUADROS_DA_CAUDA_DO_SOM = 24
 QUADROS_GUARDADOS_PELO_CONTROLE = 17
+TETO_ANTES_DO_CODIFICADOR = round(32767 * 10 ** (-1 / 20))
 PICO_QUE_NAO_SE_SENTE = 1
 BLOCOS_DA_CAUDA_DA_HAPTICA = 8
 
@@ -1372,6 +1374,9 @@ class BombaDeSomPeloRadio:
         self._som_calado = 0
         self._som_ja_foi = False
         self._a_repor: deque[bytes] = deque()
+        self._fim_no_controle = 0.0
+        self._folgas: deque[float] = deque(maxlen=QUADROS_DA_CAUDA_DO_SOM)
+        self._ganho_do_teto = 1.0
         self._cauda_da_haptica = 0
         self._haptica_com_sinal = False
         self._calado_desde: float | None = None
@@ -1480,11 +1485,12 @@ class BombaDeSomPeloRadio:
         quadro: bytes | None = None
         if som_vai:
             self._repor_o_silencio()
-            quadro = self._codificar(pcm)
+            quadro = self._codificar(self._no_teto(pcm))
             if quadro is None:
                 self.contagem.quadros_recusados += 1
                 return b""
             self.contagem.quadros_opus += 1
+            self._contar_no_controle()
         if bloco is not None:
             self.contagem.hapticos_no_fio += 1
         self._escritor_do_relatorio.com_microfone = self.quer_o_microfone()
@@ -1500,14 +1506,43 @@ class BombaDeSomPeloRadio:
             return self._a_repor.popleft()
         return report
 
+    def _contar_no_controle(self) -> None:
+        agora = self._relogio()
+        inicio = max(self._fim_no_controle, agora)
+        self._folgas.append(inicio - agora)
+        self._fim_no_controle = inicio + INTERVALO_DE_ENVIO_035
+
+    def _no_teto(self, pcm: bytes) -> bytes:
+        pico = pico_do_pcm(pcm)
+        antes = self._ganho_do_teto
+        if pico <= TETO_ANTES_DO_CODIFICADOR and antes >= 1.0:
+            return pcm
+        alvo = min(1.0, TETO_ANTES_DO_CODIFICADOR / pico) if pico else 1.0
+        amostras = array("h")
+        amostras.frombytes(pcm[: len(pcm) & ~1])
+        quadros = len(amostras) // CANAIS_DO_ENCODER
+        if alvo < antes or not quadros:
+            depois = alvo
+            ganhos = [alvo] * quadros
+        else:
+            depois = min(alvo, antes + quadros / (TAXA_DA_FONTE_DO_SOM * SOLTURA_DO_LIMITADOR_S))
+            ganhos = [antes + (depois - antes) * i / quadros for i in range(quadros)]
+        self._ganho_do_teto = depois
+        for i, valor in enumerate(amostras):
+            amostras[i] = int(valor * ganhos[i // CANAIS_DO_ENCODER])
+        return amostras.tobytes()
+
     def _repor_o_silencio(self) -> None:
         calados, self._som_calado = self._som_calado, 0
         ja_foi, self._som_ja_foi = self._som_ja_foi, True
         if not ja_foi or not 0 < calados <= QUADROS_GUARDADOS_PELO_CONTROLE:
             return
+        piso = min(self._folgas, default=0.0)
+        restante = max(0.0, self._fim_no_controle - self._relogio())
+        perdidos = int((piso - restante) / INTERVALO_DE_ENVIO_035 + 1e-6)
         self._escritor_do_relatorio.com_microfone = self.quer_o_microfone()
         silencio = bytes(self.bytes_de_pcm_por_report)
-        for _ in range(calados):
+        for _ in range(min(calados, max(0, perdidos))):
             quadro = self._codificar(silencio)
             if quadro is None:
                 return
@@ -1516,6 +1551,7 @@ class BombaDeSomPeloRadio:
                     quadro_de_som=quadro, common=self.common, tag_som=self.tag_audio
                 )
             )
+            self._contar_no_controle()
             self.contagem.quadros_repostos += 1
 
     def _o_estado_do_quadro(self, bloco: bytes | None) -> bytes | None:
@@ -1701,7 +1737,6 @@ def fonte_de_arquivo(fd: int) -> Callable[[int], bytes]:
     return _ler
 
 
-SUBIDA_DO_LIMITADOR_S = 0.001
 SOLTURA_DO_LIMITADOR_S = 0.3
 
 
@@ -1714,7 +1749,6 @@ def fonte_limitada(
     import numpy as np
 
     estado = {"ganho": 1.0}
-    subida = max(1, int(taxa * SUBIDA_DO_LIMITADOR_S))
     volta_por_quadro = 1.0 / (taxa * SOLTURA_DO_LIMITADOR_S)
 
     def _ler(quantos: int) -> bytes:
@@ -1734,8 +1768,6 @@ def fonte_limitada(
         alvo = min(1.0, 1.0 / pico) if pico > 0.0 else 1.0
         if alvo < antes:
             ganhos = np.full(quadros, alvo)
-            rampa = min(subida, quadros)
-            ganhos[:rampa] = np.linspace(antes, alvo, rampa, endpoint=False)
             depois = alvo
         else:
             depois = min(alvo, antes + volta_por_quadro * quadros)
@@ -3591,6 +3623,7 @@ __all__ = [
     "TAXA_DA_FONTE_POR_PAPEL",
     "TAXA_DO_ENCODER",
     "TAXA_DO_OUVIDO_DA_PLACA",
+    "TETO_ANTES_DO_CODIFICADOR",
     "TETO_DE_CEDER_S",
     "TRANSPORTE_CABO",
     "TRANSPORTE_RADIO",

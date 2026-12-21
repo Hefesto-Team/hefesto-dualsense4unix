@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 import fcntl
+import itertools
 import math
 import os
 import struct
@@ -561,6 +562,14 @@ class TestOVolumeAcimaDeCemNaoCortaNoTeto:
         assert max(abs(v) for v in logo_depois) < 0.5 * 32767 * 0.6
         assert saiu[-960:] == [round(v * 32767.0) for v in entrou[-960:]]
 
+    def test_o_pico_que_chega_baixa_o_ganho_na_hora_sem_cortar_no_teto(self) -> None:
+        assert O_SOM_DO_RADIO_SAI_LIMPO
+        _entrou, ambos = _tocar(_tom(0.5, 0.1) + _tom(2.7, 0.1))
+        saiu = ambos[::2]
+        corridas = sum(1 for a, b in itertools.pairwise(saiu)
+                       if abs(a) >= 32767 and abs(b) >= 32767)
+        assert corridas == 0, f"o limitador deixou o pico passar e cortou {corridas} vezes no teto"
+
     def test_fonte_seca_e_leitura_quebrada_nao_levantam(self) -> None:
         assert af.fonte_limitada(_fonte_de_bytes(b""), taxa=48000)(1920) == b""
         assert af.fonte_limitada(_fonte_de_bytes(_tom(0.5, 0.001) + b"\x00\x01\x02"), taxa=48000)(
@@ -592,6 +601,174 @@ class TestOVolumeAcimaDeCemNaoCortaNoTeto:
         assert len(pcm) == 1920
         assert pcm == af.fonte_limitada(
             _fonte_de_bytes(_tom(2.7, 0.05)), taxa=af.taxa_da_fonte("som"))(1920)
+
+
+O_SOM_DO_RADIO_SAI_LIMPO = "D-2012-O-SOM-DO-RADIO-REPOE-SO-A-FOLGA-QUE-O-RELOGIO-VIU-E-NUNCA-PASSA-DO-TETO"
+
+
+RAJADA_DO_GRAVADOR = 4
+
+
+class _PonteDeMentira:
+
+    def __init__(self, *, rajada: int = RAJADA_DO_GRAVADOR, atraso_max_s: float = 0.0, semente: int = 7) -> None:
+        import random
+
+        self.t = 0.0
+        self._sorte = random.Random(semente)
+        self._rajada, self._atraso_max_s = rajada, atraso_max_s
+        self._lidos = 0
+        self._chegada = 0.0
+
+    def relogio(self) -> float:
+        return self.t
+
+    def andar(self) -> None:
+        if self._lidos % self._rajada == 0:
+            passo = self._rajada * af.INTERVALO_DE_ENVIO_035
+            nominal = (self._lidos // self._rajada + 1) * passo
+            atraso = self._sorte.uniform(0.0, self._atraso_max_s) if self._sorte.random() < 0.3 else 0.0
+            self._chegada = max(self._chegada, nominal + atraso)
+            self.t = max(self.t, self._chegada)
+        self._lidos += 1
+
+
+def _flutuante(amostras: list[float], canais: int) -> bytes:
+    from array import array
+
+    return array("f", (v for v in amostras for _c in range(canais))).tobytes()
+
+
+def _tom_que_cala(
+    blocos: list[tuple[float, int]], *, taxa: int = af.TAXA_DA_FONTE_DO_SOM, borda: int = 64,
+) -> list[float]:
+    amostras: list[float] = []
+    fase = 0
+    for amplitude, quadros in blocos:
+        n = quadros * af.AMOSTRAS_POR_QUADRO
+        for i in range(n):
+            janela = min(1.0, (i + 1) / borda, (n - i) / borda) if borda else 1.0
+            amostras.append(amplitude * janela * math.sin(2 * math.pi * 1000 * fase / taxa))
+            fase += 1
+    return amostras
+
+
+class _CodificadorQueGrava:
+
+    def __init__(self) -> None:
+        self._real = af.CodificadorOpus()
+        self.quadros: list[bytes] = []
+
+    def codificar(self, pcm: bytes) -> bytes | None:
+        quadro = self._real.codificar(pcm)
+        if quadro is not None:
+            self.quadros.append(bytes(quadro))
+        return quadro
+
+
+def _medir_a_ponte(
+    som: list[float], *, ponte: _PonteDeMentira, frente: list[float] | None = None,
+) -> dict[str, float]:
+    from hefesto_dualsense4unix.integrations.dualsense_bt_audio import DecodadorOpus
+
+    fonte_crua = _fonte_de_bytes(_flutuante(som, af.CANAIS_DO_ENCODER))
+    limitada = af.fonte_limitada(fonte_crua, taxa=af.TAXA_DA_FONTE_DO_SOM)
+
+    def fonte(quantos: int) -> bytes:
+        ponte.andar()
+        return limitada(quantos)
+
+    fonte_haptica = None
+    if frente is not None:
+        from array import array
+
+        quatro = array("f", (x for v in frente for x in (v, v, 0.0, 0.0))).tobytes()
+        fonte_haptica = af.fonte_limitada(_fonte_de_bytes(quatro), taxa=48000, canais=4)
+    codificador = _CodificadorQueGrava()
+    bomba = af.BombaDeSomPeloRadio(
+        fonte=fonte, fonte_haptica=fonte_haptica, escritor=lambda r: len(r), seco=False,
+        so_com_sinal=True, codificador=codificador, relogio=ponte.relogio,
+    )
+    fila, visto, fila_max, filas = 0.0, 0.0, 0.0, []
+    while (report := bomba.um_report()) is not None:
+        if report and report[0] >= af.MENOR_DEGRAU_DO_SOM and bomba.escrever(report):
+            fila = max(0.0, fila - (ponte.t - visto) / af.INTERVALO_DE_ENVIO_035) + 1.0
+            visto = ponte.t
+            fila_max = max(fila_max, fila)
+            filas.append((ponte.t, fila))
+    decodificador = DecodadorOpus(taxa_hz=af.TAXA_DO_ENCODER, canais=af.CANAIS_DO_ENCODER)
+    saida: list[int] = []
+    for quadro in codificador.quadros:
+        pcm = decodificador.decodificar(quadro) or b""
+        saida.extend(v[0] for v in list(struct.iter_unpack("<h", pcm))[::2])
+    decodificador.close()
+    pico_de_som = max((abs(v) for v in som), default=0.0) * 32767
+    limiar = max(0.35 * pico_de_som, 1500.0)
+    saltos = sum(1 for a, b in itertools.pairwise(saida) if abs(b - a) > limiar)
+    fim = [f for t, f in filas if t >= ponte.t - 5.0]
+    comeco = [f for t, f in filas if t <= 5.0]
+    return {
+        "repostos": bomba.contagem.quadros_repostos,
+        "calados": bomba.contagem.reports_calados,
+        "saltos": saltos,
+        "no_teto": sum(1 for v in saida if abs(v) >= 32767),
+        "pico": max((abs(v) for v in saida), default=0),
+        "fila_max": round(fila_max, 2),
+        "fila_no_comeco": round(max(comeco, default=0.0), 2),
+        "fila_no_fim": round(max(fim, default=0.0), 2),
+        "segundos": round(ponte.t, 1),
+    }
+
+
+QUADROS_EM_60_S = round(60 / af.INTERVALO_DE_ENVIO_035)
+
+
+PICO_DECODIFICADO_COM_FOLGA = round(32767 * 10 ** (-0.5 / 20))
+
+
+def _pausas_reais() -> list[tuple[float, int]]:
+    blocos: list[tuple[float, int]] = []
+    calado = 1
+    while sum(q for _a, q in blocos) < QUADROS_EM_60_S:
+        blocos += [(0.5, 28), (0.0, af.QUADROS_DA_CAUDA_DO_SOM + calado)]
+        calado = calado % af.QUADROS_GUARDADOS_PELO_CONTROLE + 1
+    return blocos
+
+
+class TestOSomDoRadioViveNoTempo:
+    def test_o_tom_continuo_com_o_gravador_atrasado_sai_sem_salto_nem_silencio_reposto(self) -> None:
+        assert O_SOM_DO_RADIO_SAI_LIMPO
+        medida = _medir_a_ponte(
+            _tom_que_cala([(0.5, QUADROS_EM_60_S)]),
+            ponte=_PonteDeMentira(atraso_max_s=0.03),
+        )
+        assert medida["segundos"] >= 59.0, medida
+        assert medida["repostos"] == 0 and medida["saltos"] == 0, medida
+        assert medida["fila_no_fim"] <= medida["fila_no_comeco"] + 1, medida
+
+    def test_as_pausas_de_verdade_nao_fazem_o_atraso_crescer(self) -> None:
+        assert O_SOM_DO_RADIO_SAI_LIMPO
+        medida = _medir_a_ponte(_tom_que_cala(_pausas_reais()), ponte=_PonteDeMentira())
+        assert medida["segundos"] >= 59.0, medida
+        assert medida["fila_no_fim"] <= medida["fila_no_comeco"] + 1, (
+            f"o silêncio reposto a cada pausa acumulou atraso no controle: {medida}")
+        assert medida["fila_max"] <= RAJADA_DO_GRAVADOR + 1, medida
+
+    @pytest.mark.parametrize("volume", [1.0, 1.6])
+    def test_em_zero_dbfs_e_acima_nada_satura_no_controle(self, volume: float) -> None:
+        assert O_SOM_DO_RADIO_SAI_LIMPO
+        som = _tom_que_cala([(volume, 900)])
+        medida = _medir_a_ponte(som, ponte=_PonteDeMentira())
+        assert medida["no_teto"] == 0 and medida["pico"] < PICO_DECODIFICADO_COM_FOLGA, (
+            f"o som chegou ao controle cortado no teto: {medida}")
+
+    def test_o_som_somado_a_frente_do_jogo_nao_passa_do_teto(self) -> None:
+        assert O_SOM_DO_RADIO_SAI_LIMPO
+        som = _tom_que_cala([(0.9, 900)])
+        frente = [0.9 * math.sin(2 * math.pi * 1000 * i / 48000) for i in range(900 * 512)]
+        medida = _medir_a_ponte(som, ponte=_PonteDeMentira(), frente=frente)
+        assert medida["no_teto"] == 0 and medida["pico"] < PICO_DECODIFICADO_COM_FOLGA, (
+            f"a soma do som com a frente do jogo chegou ao controle cortada: {medida}")
 
 
 class TestORitmoImpedeAInundacao:

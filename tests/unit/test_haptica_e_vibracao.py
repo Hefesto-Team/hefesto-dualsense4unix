@@ -3670,7 +3670,11 @@ class _CodificadorQueMarca:
 _SOM_MARCADO = bytes((1,)) * af.BYTES_POR_QUADRO_OPUS
 
 
-def _volta_do_som(calados: int, *, antes: int = 2, haptica: int | None = None):
+def _volta_do_som(
+    calados: int, *, antes: int = 2, haptica: int | None = None,
+    folga: int = af.QUADROS_GUARDADOS_PELO_CONTROLE,
+):
+    agora = [-folga * af.INTERVALO_DE_ENVIO_035]
     quadros = antes + af.QUADROS_DA_CAUDA_DO_SOM + calados + 2
     som = (
         _som(480 * antes, 4000)
@@ -3688,10 +3692,12 @@ def _volta_do_som(calados: int, *, antes: int = 2, haptica: int | None = None):
         seco=False,
         so_com_sinal=True,
         codificador=_CodificadorQueMarca(),
+        relogio=lambda: agora[0],
     )
     while (report := bomba.um_report()) is not None:
         if report:
             bomba.escrever(report)
+        agora[0] += af.INTERVALO_DE_ENVIO_035
     return escritas, bomba.contagem
 
 
@@ -3716,6 +3722,13 @@ def test_a_pausa_curta_volta_com_o_silencio_que_o_radio_calou(
     assert contagem.quadros_repostos == repostos
     assert contagem.reports_calados == calados, "a pausa segue calada enquanto dura"
     assert [r[1] >> 4 for r in escritas] == [n & 0x0F for n in range(len(escritas))]
+
+
+def test_a_pausa_que_o_relogio_nao_viu_esvaziar_o_controle_nao_repoe_nada() -> None:
+    escritas, contagem = _volta_do_som(5, folga=0)
+    cauda = af.QUADROS_DA_CAUDA_DO_SOM
+    assert [_SOM_MARCADO in r for r in escritas] == [True] * 2 + [False] * cauda + [True] * 2
+    assert contagem.quadros_repostos == 0, "sem folga perdida, o silêncio reposto só atrasaria o som"
 
 
 def test_o_som_que_ainda_nao_tocou_nao_repoe_silencio() -> None:
