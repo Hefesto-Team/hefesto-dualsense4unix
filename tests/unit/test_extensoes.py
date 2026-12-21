@@ -9218,7 +9218,7 @@ def test_o_importar_sem_arquivo_e_o_icone_da_pasta_so() -> None:
 
 def test_com_arquivo_o_nome_aparece_e_trocar_e_tirar_sao_icones() -> None:
     html = _linha_e27(exp.OpcaoDaJanela("m", "logo", "Logo", "importar", "minha-logo.png"))
-    assert _sem_tags(html) == "Logo minha-logo.png", "o nome do arquivo não está na linha"
+    assert _sem_tags(html) == "Logo minha-logo.png", (RECEITA_E63, "o nome não está na linha")
     assert (f'data-gesto="{exp.GESTO_DE_TIRAR}" data-v="m:logo" aria-label="{exp.ROTULO_DE_TIRAR}" '
             f'data-dica="{exp.ROTULO_DE_TIRAR}"') in html
     assert f'data-dica="{exp.ROTULO_DE_TROCAR}"' in html
@@ -20986,6 +20986,7 @@ def test_a_caixa_que_nao_e_arquivo_nao_segura_o_jogo(tmp_path: Path) -> None:
 
 
 RECEITA_E63 = "D-2012-IMPORTAR-A-RECEITA-NAO-MUDA-O-AJUSTE"
+LIMPA_E63 = "D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A"
 AJUSTE_E63 = {"id": "receita", "rotulo": "Ajuste", "tipo": "escolha", "grupo": "Sentir",
               "escolhas": ["Automático", "Sua receita"], "padrao": "Automático"}
 IMPORTADA_E63 = {"id": "receita_importada", "rotulo": "Receita", "tipo": "importar",
@@ -21041,7 +21042,7 @@ def test_importar_nao_muda_o_ajuste_e_a_linha_diz_fora_de_uso_ate_sua_receita(
 def test_o_manifesto_confere_o_em_uso_com() -> None:
     certo = Manifesto.model_validate(_manifesto_e4(opcoes=[AJUSTE_E63, IMPORTADA_E63]))
     importada = certo.opcoes[1]
-    assert importada.fora_de_uso({"receita": "Automático"})
+    assert importada.fora_de_uso({"receita": "Automático"}), RECEITA_E63
     assert not importada.fora_de_uso({"receita": "Sua receita"})
     assert not certo.opcoes[0].fora_de_uso({}), "sem em_uso_com, nunca fora de uso"
     for torta, frase in (
@@ -21073,9 +21074,9 @@ def test_a_linha_do_jogo_tem_ajuste_e_estilo_a_esquerda_e_a_receita_a_direita() 
     linha = re.search(r'<div class="mk-jogo">(.*?)</div><section', html, re.S)
     assert linha, "o painel não desenhou a linha do jogo"
     ordem = re.findall(r'id="mod-op-([a-z_]+)"', linha.group(1))
-    assert ordem == ["receita", "estilo", "receita_importada"], (RECEITA_E63, ordem)
-    assert '<span class="mk-dir">' in linha.group(1) and "Este jogo" not in linha.group(1)
+    assert ordem == ["receita", "estilo", "receita_importada"], (LIMPA_E63, ordem)
+    assert '<span class="mk-dir">' in linha.group(1) and "Este jogo" not in linha.group(1), LIMPA_E63
     assert exp.ROTULO_DE_FORA_DE_USO in linha.group(1)
     regra = exp.CSS.split("#mod-janela .mk-jogo {", 1)[1].split("}", 1)[0]
-    assert "flex-wrap:nowrap" in regra, "a linha do jogo quebra"
+    assert "flex-wrap:nowrap" in regra, (LIMPA_E63, "a linha do jogo quebra")
 
