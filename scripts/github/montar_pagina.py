@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import os
 import re
 import shutil
 import sys
@@ -211,7 +212,16 @@ def links_relativos(pagina: str) -> list[str]:
     return [h for h in re.findall(r'href="([^"]+)"', pagina) if not re.match(r"[a-z][a-z0-9+.-]*:|//|#", h)]
 
 
-def montar(raiz: Path, saida: Path) -> list[str]:
+def arquivo_do_google(saida: Path, nome: str) -> Path | None:
+    nome = nome.strip()
+    if not re.fullmatch(r"google[0-9a-f]{8,32}\.html", nome):
+        return None
+    alvo = saida / nome
+    alvo.write_text(f"google-site-verification: {nome}", encoding="utf-8")
+    return alvo
+
+
+def montar(raiz: Path, saida: Path, google: str = "") -> list[str]:
     markdown = (raiz / "README.md").read_text(encoding="utf-8")
     corpo = MarkdownIt("commonmark", {"html": True}).enable("table").render(markdown)
     titulo, descricao = titulo_e_descricao(markdown)
@@ -222,6 +232,7 @@ def montar(raiz: Path, saida: Path) -> list[str]:
               + links_para_o_repositorio(corpo) + secao_de_apoio(formas) + PE.format(repo=REPO))
     saida.mkdir(parents=True, exist_ok=True)
     (saida / "index.html").write_text(pagina, encoding="utf-8")
+    arquivo_do_google(saida, google)
     for pasta in PASTAS_DE_IMAGEM:
         origem = raiz / pasta
         if origem.is_dir():
@@ -234,9 +245,10 @@ def principal(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
     ap.add_argument("--saida", type=Path, required=True)
     ap.add_argument("--raiz", type=Path, default=RAIZ)
+    ap.add_argument("--google", default=os.environ.get("GOOGLE_SITE_VERIFICATION", ""))
     a = ap.parse_args(argv)
     try:
-        faltam = montar(a.raiz, a.saida)
+        faltam = montar(a.raiz, a.saida, a.google)
     except ValueError as erro:
         print(f"montar_pagina: {erro}", file=sys.stderr)
         return 1

@@ -863,3 +863,20 @@ def test_os_documentos_publicos_citam_o_codigo_pelo_nome_e_a_regra_em_prosa():
     também quando a frase quebra de linha.
     """
     assert _o_que_os_documentos_publicos_citam_sem_valer(RAIZ) == []
+
+
+def test_o_site_leva_o_arquivo_do_google_so_com_nome_valido(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("markdown_it")
+    spec = importlib.util.spec_from_file_location("montar_pagina", RAIZ / "scripts/github/montar_pagina.py")
+    mp = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "montar_pagina", mp)
+    spec.loader.exec_module(mp)
+    nome = "google0123456789abcdef.html"
+    mp.montar(RAIZ, tmp_path / "com", nome)
+    assert (tmp_path / "com" / nome).read_text(encoding="utf-8") == f"google-site-verification: {nome}"
+    for ruim in ("", "../google0123456789abcdef.html", "index.html", "google0123456789abcdef.html.js"):
+        saida = tmp_path / f"sem{len(ruim)}"
+        mp.montar(RAIZ, saida, ruim)
+        assert sorted(p.name for p in saida.glob("google*")) == []
+    workflow = (RAIZ / ".github/workflows/paginas.yml").read_text(encoding="utf-8")
+    assert "GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}" in workflow

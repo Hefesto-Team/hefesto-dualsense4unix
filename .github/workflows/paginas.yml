@@ -30,6 +30,8 @@ jobs:
           python-version: "3.12"
       - run: python3 -m pip install markdown-it-py
       - run: python3 scripts/github/montar_pagina.py --saida _site
+        env:
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
