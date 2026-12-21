@@ -620,6 +620,59 @@ def test_o_controle_que_saiu_nao_aparece(mesa: Mesa) -> None:
     assert mesa.aberturas == []
 
 
+class _NoDaTela:
+    def __init__(self, _uniq: str, no: Any) -> None:
+        self.n = int(Path(str(no)).name.removeprefix("event"))
+
+    def start(self) -> bool:
+        return True
+
+    def stop(self) -> None:
+        ...
+
+    def snapshot(self) -> Any:
+        return er.GyroSnapshot(x=float(self.n), y=-1.5, z=2.25)
+
+    def accel_snapshot(self) -> Any:
+        return er.AccelSnapshot(x=0.125, y=float(self.n), z=-1.0)
+
+    def touch_state(self) -> TouchState:
+        return TouchState(touching=True, x=self.n, y=7, pontos=(
+            PontoDeToque(slot=0, x=self.n, y=7, identidade=3),
+            PontoDeToque(slot=1, x=11, y=self.n, identidade=4)))
+
+
+def test_a_tela_le_o_giro_a_aceleracao_e_os_dedos_do_no_de_cada_um_no_cabo_e_no_radio(
+    mesa: Mesa,
+) -> None:
+    hub = SensorHub(
+        motion_factory=_NoDaTela, touch_factory=_NoDaTela, gamepad_factory=_NoDaTela,
+        descobrir_motion=er.discover_dualsense_motion_evdevs,
+        descobrir_touch=er.discover_dualsense_touchpad_evdevs,
+        descobrir_gamepad=dict, auto_manutencao=False,
+    )
+    try:
+        for uniq, bus in CONTROLES:
+            via = "cabo" if bus == 0x03 else "rádio"
+            chave = uniq.replace(":", "")
+            no = {nome: int(Path(c).name.removeprefix("event"))
+                  for c, (nome, dono, _b) in mesa.nos.items() if dono == uniq}
+            hub.leitura(chave)
+            hub.reconciliar()
+            lido = hub.leitura(chave)
+            giro = no[NOMES["Motion Sensors"]]
+            assert lido["gyro"] == {"x": giro, "y": -1.5, "z": 2.25}, (
+                f"movimento.giroscopio pelo {via}")
+            assert lido["accel"] == {"x": 0.125, "y": giro, "z": -1.0}, (
+                f"movimento.acelerometro pelo {via}")
+            dedo = no[NOMES["Touchpad"]]
+            assert lido["touchpad"]["pontos"] == [
+                {"slot": 0, "x": dedo, "y": 7, "id": 3},
+                {"slot": 1, "x": 11, "y": dedo, "id": 4}], f"toque.touchpad.dedos pelo {via}"
+    finally:
+        hub.stop_all()
+
+
 PASSO = 0.01
 
 
@@ -1066,7 +1119,9 @@ async def test_o_aperto_de_cada_controle_chega_no_nativo_e_fora_dele(
     for nome in (EventTopic.BUTTON_DOWN, EventTopic.BUTTON_UP):
         visto = [e["dados"]["uniq"] for e in eventos
                  if e["nome"] == nome and e["dados"]["botao"] == "cross"]
-        assert visto == [None, *outros], f"{mesa}/{'nativo' if nativo else 'comum'} {nome}: {visto}"
+        assert visto == [None, *outros], (
+            "combinacao.cabo_e_radio.entrada e combinacao.tres_na_mesa: "
+            f"{mesa}/{'nativo' if nativo else 'comum'} {nome}: {visto}")
 
 
 class _Leitor:
@@ -6603,6 +6658,68 @@ def test_cada_saida_do_controle_cai_no_proprio_byte_nos_dois_transportes(
     )
 
 
+def test_botoes_sticks_e_toque_saem_do_relato_dos_dois_transportes(
+        leitor: tuple[bp._PinnedPyDualSense, bool]) -> None:
+    h, radio = leitor
+    relato = bytearray(_relato(radio, 1))
+    base = 2 if radio else 1
+    relato[base:base + 4] = bytes([10, 20, 230, 240])
+    relato[base + 4], relato[base + 5] = 180, 60
+    relato[base + 7] = 0x80 | 0x02
+    relato[base + 8] = 0x01 | 0x80
+    relato[base + 9] = 0x01 | 0x02
+    relato[base + 32:base + 36] = bytes([0x07, 0x34, 0x12, 0x1F])
+    relato[base + 36] = 0x80
+    if radio:
+        relato[-4:] = bt_crc32(bytes(relato[:-4]), seed=BT_INPUT_CRC_SEED).to_bytes(4, "little")
+    h.readInput(bytes(relato))
+    st = h.state
+    assert (st.LX, st.LY, st.RX, st.RY) == (-118, -108, 102, 112), "entrada.stick"
+    apertados = {nome for nome in ("triangle", "cross", "circle", "square", "DpadUp",
+                                   "DpadRight", "L1", "R1", "L3", "R3", "ps", "options")
+                 if getattr(st, nome)}
+    assert apertados == {"triangle", "DpadRight", "L1", "R3", "ps"}, "entrada.botoes"
+    assert (st.L2_value, st.R2_value, st.LX) == (180, 60, -118), "entrada.bruta"
+    assert st.touchBtn, "toque.touchpad.clique"
+    dedo, solto = st.trackPadTouch0, st.trackPadTouch1
+    assert (dedo.isActive, dedo.ID, dedo.X, dedo.Y) == (True, 7, 0x234, 0x1F1), "toque.touchpad"
+    assert not solto.isActive, "toque.touchpad"
+
+
+def test_a_vibracao_de_cada_um_sai_no_proprio_relato_com_cabo_e_dois_radios(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bp._PinnedPyDualSense, "sendReport", lambda self: None)
+    mesa = {"aa:bb:cc:00:00:31": False, "aa:bb:cc:00:00:32": True, "aa:bb:cc:00:00:33": True}
+    pares, handles = [], {}
+    for key, radio in mesa.items():
+        nosso, deles = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        deles.send(_relato(radio, 0))
+        h = bp._PinnedPyDualSense(
+            f"/dev/hidraw-mentira-{key[-2:]}".encode(), is_edge=False,
+            dispositivo=bp._DispositivoPorFd(nosso.detach()))
+        h.init()
+        pares.append((h, deles))
+        handles[key] = h
+    try:
+        inst = PyDualSenseController(evdev_reader=EvdevReader(device_path=None))
+        inst._handles = dict(handles)
+        motores = {key: (10 * n + 5, 200 - 10 * n) for n, key in enumerate(mesa)}
+        for key, (fraco, forte) in motores.items():
+            assert inst.set_rumble_for(key, fraco, forte)
+        for key, radio in mesa.items():
+            quadro = bytes(handles[key].prepareReport())
+            c = quadro[3 if radio else 1:]
+            assert (c[2], c[3]) == motores[key], (
+                f"combinacao.rumble_simultaneo, combinacao.cabo_e_radio.saida e "
+                f"combinacao.dois_no_radio.saida: {key}")
+    finally:
+        for h, deles in pares:
+            if h._fonte_do_lote is not None:
+                h._fonte_do_lote.encerrar()
+            h.close()
+            deles.close()
+
+
 def test_o_curso_dos_gatilhos_sai_do_relato_dos_dois_transportes(
         leitor: tuple[bp._PinnedPyDualSense, bool]) -> None:
     h, radio = leitor
@@ -7502,7 +7619,7 @@ def test_sem_troca_de_numero_cada_controle_recebe_so_o_dele(
     for key in _NO_RADIO:
         assert inst.desligar_o_controle(_uniq(key)) is True
     for key in _NOS:
-        assert _calibracao(inst, key) == _pagina_de(key, 0x05, 41), key
+        assert _calibracao(inst, key) == _pagina_de(key, 0x05, 41), f"movimento.imu.calibracao {key}"
 
     assert sorted(ocupante for ocupante, _ in mundo.escritas) == sorted(_NO_RADIO), (
         "o desligar de cada rádio escreveu no nó dele e em nenhum outro"

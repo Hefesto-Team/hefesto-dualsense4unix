@@ -37,10 +37,10 @@ audio.saida_dedicada.payload_do_degrau,dualsense,Saída de áudio por rádio —
 combinacao.adaptador_no_mesmo_controlador,dualsense,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não,
 combinacao.adaptador_no_mesmo_controlador,pro,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não,
 combinacao.adaptador_no_mesmo_controlador,sn30,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não,
-combinacao.cabo_e_radio.entrada,dualsense,"Dois na mesa (um no cabo, um no rádio) — a ENTRADA de cada um continua chegando?",,sim,sim,a-provar
+combinacao.cabo_e_radio.entrada,dualsense,"Dois na mesa (um no cabo, um no rádio) — a ENTRADA de cada um continua chegando?",,sim,sim,tests/unit/test_entrada_do_controle.py
 combinacao.cabo_e_radio.entrada,pro,"Dois na mesa (um no cabo, um no rádio) — a ENTRADA de cada um continua chegando?",,não,não,
 combinacao.cabo_e_radio.entrada,sn30,"Dois na mesa (um no cabo, um no rádio) — a ENTRADA de cada um continua chegando?",,não,não,
-combinacao.cabo_e_radio.saida,dualsense,"Dois na mesa (um no cabo, um no rádio) — a SAÍDA de cada um sobrevive?",,sim,sim,a-provar
+combinacao.cabo_e_radio.saida,dualsense,"Dois na mesa (um no cabo, um no rádio) — a SAÍDA de cada um sobrevive?",,sim,sim,tests/unit/test_entrada_do_controle.py
 combinacao.cabo_e_radio.saida,pro,"Dois na mesa (um no cabo, um no rádio) — a SAÍDA de cada um sobrevive?",,parcial,não,
 combinacao.cabo_e_radio.saida,sn30,"Dois na mesa (um no cabo, um no rádio) — a SAÍDA de cada um sobrevive?",,não,não,
 combinacao.cabo_e_radio.taxa,dualsense,"Dois na mesa (um no cabo, um no rádio) — a TAXA de relatórios de cada um, medida junta",,sim,sim,a-provar
@@ -49,16 +49,16 @@ combinacao.cabo_e_radio.taxa,sn30,"Dois na mesa (um no cabo, um no rádio) — a
 combinacao.dois_no_radio.crc,dualsense,Dois no RÁDIO — os erros de CRC de entrada aumentam?,,não,não,
 combinacao.dois_no_radio.crc,pro,Dois no RÁDIO — os erros de CRC de entrada aumentam?,,não,não,
 combinacao.dois_no_radio.crc,sn30,Dois no RÁDIO — os erros de CRC de entrada aumentam?,,não,não,
-combinacao.dois_no_radio.saida,dualsense,Dois no RÁDIO ao mesmo tempo — a saída de cada um sobrevive?,,não,sim,a-provar
+combinacao.dois_no_radio.saida,dualsense,Dois no RÁDIO ao mesmo tempo — a saída de cada um sobrevive?,,não,sim,tests/unit/test_entrada_do_controle.py
 combinacao.dois_no_radio.saida,pro,Dois no RÁDIO ao mesmo tempo — a saída de cada um sobrevive?,,não,não,
 combinacao.dois_no_radio.saida,sn30,Dois no RÁDIO ao mesmo tempo — a saída de cada um sobrevive?,,não,não,
-combinacao.rumble_simultaneo,dualsense,Rumble em dois controles ao mesmo tempo,,sim,sim,a-provar
+combinacao.rumble_simultaneo,dualsense,Rumble em dois controles ao mesmo tempo,,sim,sim,tests/unit/test_entrada_do_controle.py
 combinacao.rumble_simultaneo,pro,Rumble em dois controles ao mesmo tempo,,não,não,
 combinacao.rumble_simultaneo,sn30,Rumble em dois controles ao mesmo tempo,,não,não,
 combinacao.slot_jogador.estabilidade,dualsense,O número de jogador se mantém quando outro controle entra ou sai?,,parcial,desconhecido,
-combinacao.slot_jogador.estabilidade,pro,O número de jogador se mantém quando outro controle entra ou sai?,,sim,sim,a-provar
+combinacao.slot_jogador.estabilidade,pro,O número de jogador se mantém quando outro controle entra ou sai?,,sim,sim,tests/unit/test_pads_virtuais.py
 combinacao.slot_jogador.estabilidade,sn30,O número de jogador se mantém quando outro controle entra ou sai?,,parcial,parcial,
-combinacao.tres_na_mesa,dualsense,TRÊS controles ao mesmo tempo (o caso de co-op),,sim,sim,a-provar
+combinacao.tres_na_mesa,dualsense,TRÊS controles ao mesmo tempo (o caso de co-op),,sim,sim,tests/unit/test_entrada_do_controle.py
 combinacao.tres_na_mesa,pro,TRÊS controles ao mesmo tempo (o caso de co-op),,não,não,
 combinacao.tres_na_mesa,sn30,TRÊS controles ao mesmo tempo (o caso de co-op),,não,não,
 energia.bateria.degraus,dualsense,Bateria — nível em cinco degraus,,sim,sim,tests/unit/test_entrada_do_controle.py
@@ -76,27 +76,27 @@ energia.bateria.percentual,sn30,Bateria — percentual e estado de carga,,não,n
 energia.desligar,dualsense,Desligar o controle por software,,não,não,
 energia.desligar,pro,Desligar o controle por software,,não,não,
 energia.desligar,sn30,Desligar o controle por software,,não,não,
-entrada.troca,dualsense,Troca de botões: um botão faz o papel de outro (por perfil e por controle),,sim,sim,a-provar
+entrada.troca,dualsense,Troca de botões: um botão faz o papel de outro (por perfil e por controle),,sim,sim,tests/unit/test_mouse_e_teclado.py
 entrada.troca,pro,Troca de botões: um botão faz o papel de outro (por perfil e por controle),,parcial,parcial,
 entrada.troca,sn30,Troca de botões: um botão faz o papel de outro (por perfil e por controle),,parcial,desconhecido,
-entrada.sequencia,dualsense,"Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual)",,sim,sim,a-provar
+entrada.sequencia,dualsense,"Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual)",,sim,sim,tests/unit/test_janela_e_bandeja.py
 entrada.sequencia,pro,"Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual)",,parcial,parcial,
 entrada.sequencia,sn30,"Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual)",,parcial,desconhecido,
-entrada.acao_de_tecla,dualsense,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,sim,sim,a-provar
+entrada.acao_de_tecla,dualsense,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,sim,sim,tests/unit/test_mouse_e_teclado.py
 entrada.acao_de_tecla,pro,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,parcial,parcial,
 entrada.acao_de_tecla,sn30,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,parcial,desconhecido,
-entrada.botoes,dualsense,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,sim,sim,a-provar
+entrada.botoes,dualsense,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,sim,sim,tests/unit/test_entrada_do_controle.py
 entrada.botoes,pro,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,sim,sim,a-provar
 entrada.botoes,sn30,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,não,não,
-entrada.bruta,dualsense,"Botões, sticks e gatilhos analógicos (entrada bruta)",,sim,sim,a-provar
+entrada.bruta,dualsense,"Botões, sticks e gatilhos analógicos (entrada bruta)",,sim,sim,tests/unit/test_entrada_do_controle.py
 entrada.bruta,pro,"Botões, sticks e gatilhos analógicos (entrada bruta)",,parcial,parcial,
 entrada.bruta,sn30,"Botões, sticks e gatilhos analógicos (entrada bruta)",,não,não,
-entrada.combo.ponte,dualsense,Combo PS + R3 — a LEITURA do gesto que pede a próxima ponte,,sim,sim,a-provar
+entrada.combo.ponte,dualsense,Combo PS + R3 — a LEITURA do gesto que pede a próxima ponte,,sim,sim,tests/unit/test_mouse_e_teclado.py
 entrada.combo.ponte,pro,Combo PS + R3 — a LEITURA do gesto que pede a próxima ponte,,não,não,
 entrada.combo.ponte,sn30,Combo PS + R3 — a LEITURA do gesto que pede a próxima ponte,,não,não,
-entrada.emulacao_mouse.analogico,dualsense,Analogico como movimento do cursor (emulacao),,sim,sim,a-provar
-entrada.emulacao_mouse.gatilhos,dualsense,Gatilhos L2/R2 como botao do mouse (emulacao),,sim,sim,a-provar
-entrada.stick,dualsense,Sticks analógicos (dois eixos por stick),,sim,sim,a-provar
+entrada.emulacao_mouse.analogico,dualsense,Analogico como movimento do cursor (emulacao),,sim,sim,tests/unit/test_mouse_e_teclado.py
+entrada.emulacao_mouse.gatilhos,dualsense,Gatilhos L2/R2 como botao do mouse (emulacao),,sim,sim,tests/unit/test_mouse_e_teclado.py
+entrada.stick,dualsense,Sticks analógicos (dois eixos por stick),,sim,sim,tests/unit/test_entrada_do_controle.py
 entrada.stick,pro,Sticks analógicos (dois eixos por stick),,parcial,parcial,
 entrada.stick,sn30,Sticks analógicos (dois eixos por stick),,não,não,
 entrada.stick.calibracao,dualsense,Calibração de fábrica dos sticks,,não,não,
@@ -196,22 +196,22 @@ luz.recursos_proprios,sn30,"Recursos próprios do fabricante (turbo, LEDs de mod
 luz.replica_output_jogo,dualsense,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,parcial,parcial,
 luz.replica_output_jogo,pro,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,não,não,tests/unit/test_gatilho_e_luz.py
 luz.replica_output_jogo,sn30,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,não,não,tests/unit/test_gatilho_e_luz.py
-movimento.acelerometro,dualsense,Acelerômetro — número para a interface,,sim,sim,a-provar
+movimento.acelerometro,dualsense,Acelerômetro — número para a interface,,sim,sim,tests/unit/test_entrada_do_controle.py
 movimento.acelerometro,pro,Acelerômetro — número para a interface,,não,não,
 movimento.acelerometro,sn30,Acelerômetro — número para a interface,,não,não,
-movimento.acelerometro.jogo,dualsense,Acelerômetro — dado para o jogo,gamepad/dualsense,sim,sim,a-provar
+movimento.acelerometro.jogo,dualsense,Acelerômetro — dado para o jogo,gamepad/dualsense,sim,sim,tests/unit/test_movimento_e_dsu.py
 movimento.acelerometro.jogo,pro,Acelerômetro — dado para o jogo,,não,não,
 movimento.acelerometro.jogo,sn30,Acelerômetro — dado para o jogo,,parcial,parcial,
-movimento.giroscopio,dualsense,Giroscópio — número para a interface,,sim,sim,a-provar
+movimento.giroscopio,dualsense,Giroscópio — número para a interface,,sim,sim,tests/unit/test_entrada_do_controle.py
 movimento.giroscopio,pro,Giroscópio — número para a interface,,parcial,não,
 movimento.giroscopio,sn30,Giroscópio — número para a interface,,não,não,
-movimento.giroscopio.jogo,dualsense,Giroscópio — dado para o jogo (espelho ao vpad),gamepad/dualsense,sim,sim,a-provar
+movimento.giroscopio.jogo,dualsense,Giroscópio — dado para o jogo (espelho ao vpad),gamepad/dualsense,sim,sim,tests/unit/test_movimento_e_dsu.py
 movimento.giroscopio.jogo,pro,Giroscópio — dado para o jogo (espelho ao vpad),,não,não,
 movimento.giroscopio.jogo,sn30,Giroscópio — dado para o jogo (espelho ao vpad),,parcial,parcial,
 movimento.giroscopio.taxa,dualsense,Giroscópio — taxa declarada contra entregue,gamepad/dualsense,parcial,parcial,
 movimento.giroscopio.taxa,pro,Giroscópio — taxa declarada contra entregue,,não,não,
 movimento.giroscopio.taxa,sn30,Giroscópio — taxa declarada contra entregue,,não,não,
-movimento.imu.calibracao,dualsense,Calibração de fábrica da IMU,,sim,sim,a-provar
+movimento.imu.calibracao,dualsense,Calibração de fábrica da IMU,,sim,sim,tests/unit/test_entrada_do_controle.py
 movimento.imu.calibracao,pro,Calibração de fábrica da IMU,,não,não,
 movimento.imu.calibracao,sn30,Calibração de fábrica da IMU,,não,não,
 movimento.imu.ligar,dualsense,Ligar a IMU,,não,não,
@@ -331,14 +331,14 @@ plataforma.vigia_zumbi,sn30,Vigia de zumbi (link de pé e controle mudo),,não,p
 plataforma.vpad,dualsense,Gamepad virtual (vpad) que o Hefesto cria,,sim,sim,tests/unit/test_pads_virtuais.py
 plataforma.vpad,pro,Gamepad virtual (vpad) que o Hefesto cria,,parcial,parcial,
 plataforma.vpad,sn30,Gamepad virtual (vpad) que o Hefesto cria,,parcial,parcial,
-toque.touchpad,dualsense,Touchpad — os pontos de toque,gamepad/dualsense,sim,sim,a-provar
+toque.touchpad,dualsense,Touchpad — os pontos de toque,gamepad/dualsense,sim,sim,tests/unit/test_entrada_do_controle.py
 toque.touchpad,pro,Touchpad — os pontos de toque,,não,não,
 toque.touchpad,sn30,Touchpad — os pontos de toque,,não,não,
-toque.touchpad.clique,dualsense,Touchpad — o clique (botão),gamepad/dualsense,sim,sim,a-provar
+toque.touchpad.clique,dualsense,Touchpad — o clique (botão),gamepad/dualsense,sim,sim,tests/unit/test_entrada_do_controle.py
 toque.touchpad.clique,pro,Touchpad — o clique (botão),,não,não,
 toque.touchpad.clique,sn30,Touchpad — o clique (botão),,não,não,
-toque.touchpad.cursor,dualsense,Touchpad — cursor do mouse (o dedo),,sim,sim,a-provar
-toque.touchpad.dedos,dualsense,Touchpad — os dedos na TELA (leitura por slot),,sim,sim,a-provar
+toque.touchpad.cursor,dualsense,Touchpad — cursor do mouse (o dedo),,sim,sim,tests/unit/test_mouse_e_teclado.py
+toque.touchpad.dedos,dualsense,Touchpad — os dedos na TELA (leitura por slot),,sim,sim,tests/unit/test_entrada_do_controle.py
 toque.touchpad.cursor,pro,Touchpad — cursor do mouse (o dedo),,não,não,
 toque.touchpad.cursor,sn30,Touchpad — cursor do mouse (o dedo),,não,não,
 toque.touchpad.escrita,dualsense,Touchpad — escrita (qualquer),,não,não,

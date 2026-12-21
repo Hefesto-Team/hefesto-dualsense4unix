@@ -2102,7 +2102,8 @@ def test_o_giro_e_o_acelerometro_do_fisico_chegam_ao_jogo_e_andam(
     fio.chega(_report(transporte, 2, _GIRO_A, 5250))
     fio.chega(_report(transporte, 3, _GIRO_B, 6500))
     lidos = fio.o_jogo_leu()
-    assert [r[_GIRO_E_ACELEROMETRO] for r in lidos] == [_GIRO_A, _GIRO_B]
+    assert [r[_GIRO_E_ACELEROMETRO] for r in lidos] == [_GIRO_A, _GIRO_B], (
+        "movimento.giroscopio.jogo e movimento.acelerometro.jogo")
     assert _GIRO_A != _GIRO_B
 
 

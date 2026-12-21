@@ -861,7 +861,7 @@ async def test_fora_do_jogo_o_dedo_move_o_cursor_e_o_clique_clica(
         mesa.foco(AREA_DE_TRABALHO)
         await _esperar(lambda: mesa.daemon._toque_do_computador, "o toque virar do computador")
         mesa.dedo(40, 25)
-        await _esperar(mesa.no.andou, "o cursor andar")
+        await _esperar(mesa.no.andou, "toque.touchpad.cursor: o cursor andar")
         mesa.leitor.apertado = True
         await _esperar(lambda: mesa.no.esquerdo() == 1, "o clique apertar")
         mesa.leitor.apertado = False
@@ -1298,7 +1298,7 @@ def test_o_mesmo_combo_em_dois_controles_dispara_nos_dois():
     for t in (0.0, 0.2, 0.4):
         mgr.observe(["ps", "r3"], now=t, de=UM)
         mgr.observe(["ps", "r3"], now=t, de=OUTRO)
-    assert fired == [UM, OUTRO]
+    assert fired == [UM, OUTRO], "entrada.combo.ponte"
 
 
 def test_o_ato_sabe_de_quem_e_o_gesto_e_fora_dele_ninguem():
@@ -2588,6 +2588,24 @@ def test_o_giro_do_fio_da_entrada_e_o_tique_do_laco_nao_misturam_o_report_do_mou
     _um_fio_por_report(no)
 
 
+def test_o_analogico_anda_o_cursor_e_os_gatilhos_clicam(no: _NoK7) -> None:
+    mouse = UinputMouseDevice()
+    assert mouse.start()
+    centro = {"lx": 128, "ly": 128, "rx": 128, "ry": 128}
+    for agora, (l2, r2) in enumerate(((255, 0), (0, 255), (0, 0))):
+        mouse.dispatch(**centro, l2=l2, r2=r2, buttons=frozenset(), now=1.0 + agora / 100)
+    botoes = [(nome, valor) for _fio, nome, valor in no.eventos if nome.startswith("BTN_")]
+    assert sorted(botoes) == [("BTN_LEFT", 0), ("BTN_LEFT", 1), ("BTN_RIGHT", 0),
+                              ("BTN_RIGHT", 1)], f"entrada.emulacao_mouse.gatilhos: {botoes}"
+    no.eventos.clear()
+    for passo in range(5):
+        mouse.dispatch(**{**centro, "lx": 255}, l2=0, r2=0, buttons=frozenset(),
+                       now=1.1 + passo / 100)
+    andou = [valor for _fio, nome, valor in no.eventos if nome == "REL_X"]
+    assert andou and all(v > 0 for v in andou), f"entrada.emulacao_mouse.analogico: {andou}"
+    mouse.stop()
+
+
 def test_fechar_o_cursor_do_toque_no_meio_da_escrita_do_outro_fio_nao_escreve_no_no_fechado(
     no: _NoK7,
 ) -> None:
@@ -3699,7 +3717,8 @@ def test_o_botao_vira_clique_e_tecla_e_o_que_nao_esta_no_mapa_nao_faz_nada(
     cena.pedir(botoes={"cross": "BTN_LEFT", "circle": "KEY_SPACE"})
     for _ in range(3):
         cena.tique(frozenset({"cross", "circle"}), transport=transporte)  # type: ignore[arg-type]
-    assert cena.mouse() == [("BTN_LEFT", 1)] and cena.teclado() == [("KEY_SPACE", 1)]
+    assert cena.mouse() == [("BTN_LEFT", 1)] and cena.teclado() == [("KEY_SPACE", 1)], (
+        f"entrada.acao_de_tecla pelo {transporte}")
     cena.tique()
     assert cena.mouse()[-1] == ("BTN_LEFT", 0) and cena.teclado()[-1] == ("KEY_SPACE", 0)
     cena.limpar()
@@ -5183,6 +5202,26 @@ def test_10_o_primario_com_o_pad_virtual_nao_manda_a_seta_ao_pad(
 
 
 @pytest.mark.usefixtures("_o_modo_vivo_e_o_do_duble")
+def test_a_troca_do_perfil_e_a_da_peca_chegam_ao_pad_de_cada_controle(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gp, "_reconciliar_launch", lambda d: None)
+    monkeypatch.setattr(gp, "_avisar_troca_de_modo", lambda d: None)
+    store = SimpleNamespace(udp_trigger_thresholds=(0, 0), window_detect_current_class="jogo")
+    remap.definir_ativo(store, {"cross": "circle"}, {OUTRO: {"cross": "triangle"}})
+    estado = SimpleNamespace(raw_lx=128, raw_ly=128, raw_rx=128, raw_ry=128, l2_raw=0, r2_raw=0)
+    try:
+        for uniq, papel in ((UM, "circle"), (OUTRO, "triangle")):
+            pad = _Pad()
+            daemon = SimpleNamespace(
+                store=store, _gamepad_device=pad, controller=SimpleNamespace(primary_uniq=uniq),
+                _big_picture=dono.BigPicture(ligado=False), _modo_de_mentira=hotkey.PONTE_DUALSENSE)
+            gp.dispatch_gamepad(daemon, estado, frozenset({"cross", "l1"}))
+            assert pad.buttons == [frozenset({papel, "l1"})], f"entrada.troca {uniq}: {pad.buttons}"
+    finally:
+        remap.definir_ativo(store, None)
+
+
+@pytest.mark.usefixtures("_o_modo_vivo_e_o_do_duble")
 def test_10_o_secundario_navega_o_big_picture_e_o_analogico_segue() -> None:
     store = SimpleNamespace(window_detect_current_class=STEAM)
     remap.definir_ativo(store, None)
@@ -5724,7 +5763,8 @@ def test_o_ps_digita_combo(steam):
     gesto()
     assert gesto.esperar(5.0)
     assert dev.emitidos == [
-        ("KEY_LEFTALT", 1), ("KEY_TAB", 1), ("KEY_TAB", 0), ("KEY_LEFTALT", 0)]
+        ("KEY_LEFTALT", 1), ("KEY_TAB", 1), ("KEY_TAB", 0), ("KEY_LEFTALT", 0)], (
+        "entrada.acao_de_tecla: a combinação")
 
 
 def test_o_perfil_vence_a_maquina_calada(steam):

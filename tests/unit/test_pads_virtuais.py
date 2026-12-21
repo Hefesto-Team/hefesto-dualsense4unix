@@ -6474,6 +6474,37 @@ def test_externo_nao_rouba_o_slot_1_dos_dualsense_presentes(
     assert led_escritas == [("/dev/hidraw6", 3)], "o LED bate com o número"
 
 
+@pytest.mark.usefixtures("_hermetico")
+@pytest.mark.parametrize("barramento", ["usb", "bluetooth"], ids=["cabo", "rádio"])
+def test_o_numero_do_pro_fica_quando_outro_controle_sai_ou_entra(
+    monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]], barramento: str
+) -> None:
+    ds = id_mod.ControllerIdentityRegistry()
+    ext = ExternalIdentityRegistry()
+    ds.set_external_reserve_provider(lambda: set(ext.snapshot().values()))
+    pro = {**_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261"), "bus": barramento}
+    outro = {**_entry(MAC_B, "/dev/hidraw7", "/dev/input/event262"), "bus": barramento}
+    na_mesa = [dict(pro)]
+    monkeypatch.setattr(er_mod, "discover_external_gamepads", lambda: [dict(e) for e in na_mesa])
+    sync = ExternalLedSync(SimpleNamespace(identity_registry=ds), ext)
+    ds.sync_connected([MAC_DS, MAC_DS_B])
+    sync.tick(now=0.0)
+    assert ext.snapshot() == {_KEY_A: 3}
+    ds.sync_connected([MAC_DS])
+    sync.tick(now=10.0)
+    assert ext.peek(MAC_A) == 3, "combinacao.slot_jogador.estabilidade: quem saiu guarda o lugar"
+    ds.segurar_os_prazos(True)
+    ds.sync_connected([MAC_DS, MAC_DS_C])
+    ds.slot_for(MAC_DS_C)
+    na_mesa.append(dict(outro))
+    sync.tick(now=20.0)
+    na_mesa.remove(outro)
+    sync.tick(now=30.0)
+    assert ext.peek(MAC_A) == 3, "combinacao.slot_jogador.estabilidade: o Pro mudou de número"
+    assert {n for h, n in led_escritas if h == "/dev/hidraw6"} == {3}, (
+        f"combinacao.slot_jogador.estabilidade: a luz do Pro mudou: {led_escritas}")
+
+
 MAC_SINTETIZADO = "02:fe:00:20:09:03"
 
 
