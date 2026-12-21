@@ -4096,6 +4096,25 @@ def test_no_steam_input_a_extensao_segue_calada_porque_a_steam_pinta_a_barra() -
     assert steam["escritas"] == [] and steam["contadas"] is None
 
 
+def test_em_producao_o_jogo_escreve_le_a_luz_as_luzes_e_o_som_do_jogo() -> None:
+    from types import SimpleNamespace
+
+    falante = SimpleNamespace(_chave_do_rumble=lambda u: u, _aparelho_de={P1_E10: "placa-1"},
+                              _aparelhos_com_jogo=frozenset())
+    saida = SimpleNamespace(player_leds=None)
+    daemon = SimpleNamespace(controller=SimpleNamespace(_game_output_by_uniq={P1_E10: saida}),
+                             _alto_falante_subsystem=falante)
+    luz = {"forca": 0.0}
+    escreve = tv._jogo_escreve_de_producao(daemon, lambda _u, canal, _v: luz["forca"])
+    assert [escreve(P1_E10, c) for c in ("luz", "leds", "som", "gatilho")] == [
+        False, False, False, True]
+    luz["forca"] = 0.5
+    saida.player_leds = (True, False, False, False, False)
+    falante._aparelhos_com_jogo = frozenset({"placa-1"})
+    assert [escreve(P1_E10, c) for c in ("luz", "leds", "som")] == [True, True, True]
+    assert not escreve("aa:bb:cc:00:00:72", "som")
+
+
 def test_o_padrao_com_bpm_gasta_uma_vaga_do_teto_e_toca_ate_o_prazo() -> None:
     fonte, anotado = _fonte_e10()
     fonte.registrar(EXT_A, "pulso", tv.padrao_de(PULSO))

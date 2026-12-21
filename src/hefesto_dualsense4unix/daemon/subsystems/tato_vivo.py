@@ -4239,9 +4239,10 @@ def _jogo_escreve_de_producao(
             return getattr(saida, "player_leds", None) is not None
         if canal == "som":
             quem = getattr(daemon, "_alto_falante_subsystem", None)
-            chave = quem._chave_do_rumble(uniq) if quem is not None else None
-            com_jogo = getattr(quem, "_aparelhos_com_jogo", frozenset())
-            return chave is not None and quem._aparelho_de.get(chave) in com_jogo
+            if quem is None or (chave := quem._chave_do_rumble(uniq)) is None:
+                return False
+            com_jogo: frozenset[str] = getattr(quem, "_aparelhos_com_jogo", frozenset())
+            return quem._aparelho_de.get(chave) in com_jogo
         return True
 
     return jogo_escreve
