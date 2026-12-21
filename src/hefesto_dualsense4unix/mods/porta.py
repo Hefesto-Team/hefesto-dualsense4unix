@@ -918,7 +918,9 @@ def _controle(bruto: Any) -> dict[str, Any]:
 
 
 def _faixa_do_deslizante(bruto: dict[str, Any]) -> dict[str, Any]:
-    minimo, maximo, passo = bruto.get("minimo"), bruto.get("maximo"), bruto.get("passo")
+    minimo: Any = bruto.get("minimo")
+    maximo: Any = bruto.get("maximo")
+    passo: Any = bruto.get("passo")
     if not (_numero(minimo) and _numero(maximo) and _numero(passo)) or not (
             minimo < maximo and passo > 0):
         raise _recusa_do_estado("o deslizante leva mínimo menor que o máximo e passo positivo.")
