@@ -154,6 +154,7 @@ class AnunciadorDoJogo:
         from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
 
         itens = []
+        jogo: str | None
         for controle in controles_do_daemon(self._daemon):
             proprio = None if self._jogo_de is None else self._jogo_de(controle.uniq)
             if isinstance(proprio, str) and proprio:
