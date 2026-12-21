@@ -502,7 +502,8 @@ def guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares,
     if opcao is None and not modo:
         raise InstalacaoRecusadaError(f"«{manifesto.nome}» não tem a opção «{opcao_id}».")
     if opcao is not None and opcao.tipo == "memoria":
-        raise InstalacaoRecusadaError(f"«{opcao.rotulo}» é a chave do jogo em cena, não uma opção.")
+        raise InstalacaoRecusadaError(
+            f"«{opcao.rotulo}» é a chave da memória do jogo, não uma opção.")
     if opcao is not None and opcao.tipo == "nativo":
         raise InstalacaoRecusadaError(f"«{opcao.rotulo}» é a chave do jogo nativo, não uma opção.")
     atuais = ler(manifesto, lugares)

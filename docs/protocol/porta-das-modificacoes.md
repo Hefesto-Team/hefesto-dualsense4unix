@@ -228,11 +228,12 @@ Desde 20/12/2026 o estado pode levar `trilhas`, `{jogo, memoria, universal}`, as
 `agindo`, `desligada` ou `em_espera`: qual parte da extensão age no jogo agora (`jogo`, o suporte próprio do jogo;
 `memoria`, a leitura da memória do jogo; `universal`, o que a extensão faz em qualquer jogo). Fora da forma, recusa o
 estado; sem `trilhas`, nada muda. A janela as lê pelo `mods.agora`: logo abaixo do topo, três selos (Jogo,
-Memória e Universal) dizem cada um Agindo, Desligada ou Em espera, e acende o que age, sem precedência do Hefesto
+Memória e Universal) dizem cada um Agindo, Desligado (na Memória, Desligada) ou Em espera, e acende o que age, sem precedência do Hefesto
 (dois `agindo`, dois acesos). Com `trilhas`, a faixa do alto deixa a `situacao` e os pares das `linhas`, que o
 estado segue levando; a `frase` da `situacao` `calado` vai à dica do selo que age, que passa a Em espera. Quando
 o jogo da janela não é o jogo em cena (ou a extensão não está ligada), nenhum selo age: o Jogo e a Memória dizem
-a chave guardada (ligada, Em espera; desligada, Desligada) e o Universal, Em espera.
+a chave guardada (ligada, Em espera; desligada, Desligado ou Desligada) e o Universal, Em espera; na janela
+que vale para todo jogo, o Jogo diz Em espera, porque a chave do jogo nativo nasce ligada em cada jogo.
 Desde 16/11/2026 o estado pode levar `limiar`, de 0 a 10 na escala do `nivel`: a linha tracejada do pedaço
 `clima`, onde a cena fica tensa. Fora da faixa, ou que não é número inteiro, recusa o estado.
 Também desde 16/11/2026, a `situacao`, `{estado, frase}`, que a faixa do alto da janela mostra: `estado` é `tocando`,

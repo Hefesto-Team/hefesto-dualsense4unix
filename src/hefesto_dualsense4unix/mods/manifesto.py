@@ -655,7 +655,7 @@ class Opcao(BaseModel):
         elif self.nunca_acima_de or self.nunca_abaixo_de or self.mostra_o_maximo:
             raise ValueError(f"a opção {self.id} não é deslizante e declara o par ou o máximo")
         if self.tipo == "memoria" and self.padrao is not None:
-            raise ValueError(f"a opção {self.id} é a memória do jogo em cena e não tem padrão")
+            raise ValueError(f"a opção {self.id} é a chave da memória do jogo e não tem padrão")
         if self.tipo == "nativo" and self.padrao is not None:
             raise ValueError(f"a opção {self.id} é a chave do jogo nativo e não tem padrão")
         if self.lugar is not None and self.tipo != "deslizante":

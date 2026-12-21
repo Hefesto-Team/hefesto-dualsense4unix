@@ -8355,6 +8355,28 @@ def test_calado_o_selo_aceso_espera_com_a_frase_na_dica(janela_dos_selos: Any) -
     assert _selos(html)[2][3] == "Em espera" and "Calado" not in html
 
 
+GENERO_E23 = "D-2112-O-SELO-DIZ-DESLIGADO-NO-GENERO-DELE-E-TODO-JOGO-ESPERA"
+
+
+def test_o_selo_diz_desligado_no_genero_dele_e_na_janela_de_todo_jogo_o_jogo_espera(
+        janela_dos_selos: Any, ctx: Any) -> None:
+    a07, abrir = janela_dos_selos
+    ponte = _PonteE4({"ligado": False})
+    abrir(ponte)
+    selos = _selos(exp.janela_pintada(
+        a07.nativo_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)["blocos"]))
+    assert [s[3] for s in selos] == ["Desligado", "Desligada", "Em espera"], (
+        GENERO_E23, "o selo Jogo desligado não concorda com o rótulo", selos)
+    calado = {"jogo": "desligada", "memoria": "desligada", "universal": "desligada"}
+    vivos = _selos(abrir(_PonteE4({"ligado": True, "jogo": JOGO_E23, "trilhas": calado})))
+    assert [s[3] for s in vivos] == ["Desligado", "Desligada", "Desligado"], (GENERO_E23, vivos)
+    ctx.state["active_profile"] = ""
+    todo = _selos(abrir(ponte))
+    assert [(s[2], s[3]) for s in todo] == [("", "Em espera"), ("", "Desligada"),
+                                            ("", "Em espera")], (
+        GENERO_E23, "na janela de todo jogo o selo Jogo negou a chave que nasce ligada", todo)
+
+
 def test_o_manifesto_aceita_uma_opcao_no_topo_e_so_deslizante() -> None:
     perm = [ESTADO]
     certo = Manifesto.model_validate(_manifesto_e4(opcoes=[FORCA_E23], permissoes=perm))
@@ -8391,7 +8413,7 @@ def test_a_memoria_nao_se_grava_no_arquivo_das_opcoes(janela_e23: Any, lar: Any)
     manifesto = manifesto_instalado("toque", lugares=lar)
     opcoes.guardar(manifesto, "efeito-pulso", False, lar)
     assert "memoria" not in opcoes.caminho("toque", lar).read_text(encoding="utf-8")
-    with pytest.raises(InstalacaoRecusadaError, match="chave do jogo em cena"):
+    with pytest.raises(InstalacaoRecusadaError, match="chave da memória do jogo"):
         opcoes.guardar(manifesto, "memoria", True, lar)
 
 

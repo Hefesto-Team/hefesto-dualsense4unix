@@ -800,6 +800,7 @@ def pedido_da_chave(ligada: bool) -> str:
 TRILHAS_DOS_SELOS = (("jogo", "Jogo", "nativo"), ("memoria", "Memória", "memoria"),
                      ("universal", "Universal", ""))
 PALAVRA_DA_TRILHA = {"agindo": "Agindo", "desligada": "Desligada", "em_espera": "Em espera"}
+DESLIGADO_DO_SELO = {"jogo": "Desligado", "memoria": "Desligada", "universal": "Desligado"}
 GESTO_DO_SELO = {"nativo": GESTO_DO_NATIVO, "memoria": GESTO_DA_MEMORIA}
 LUGAR_DO_TOPO = "topo"
 
@@ -812,15 +813,17 @@ def trilhas_do_estado(estado: Mapping[str, Any] | None) -> dict[str, str] | None
     return {str(t): str(v) for t, v in trilhas.items()}
 
 
-def _trilhas_guardadas(chaves: Mapping[str, OpcaoDaJanela]) -> dict[str, str]:
+def _trilhas_guardadas(chaves: Mapping[str, OpcaoDaJanela],
+                       nativo_no_padrao: bool) -> dict[str, str]:
     return {t: ("em_espera" if not tipo or (tipo in chaves and chaves[tipo].valor is True)
+                or (tipo == "nativo" and tipo not in chaves and nativo_no_padrao)
                 else "desligada") for t, _r, tipo in TRILHAS_DOS_SELOS}
 
 
 def _selo_html(trilha: str, rotulo: str, estado: str, chave: OpcaoDaJanela | None,
                dica: str) -> str:
     classe = " agindo" if estado == "agindo" else ""
-    palavra = PALAVRA_DA_TRILHA[estado]
+    palavra = DESLIGADO_DO_SELO[trilha] if estado == "desligada" else PALAVRA_DA_TRILHA[estado]
     if chave is not None and chave.pede:
         classe, palavra, dica = f"{classe} pede", ROTULO_DO_SIM, chave.pede
     dica = dica or (chave.dica if chave is not None else "")
@@ -835,13 +838,13 @@ def _selo_html(trilha: str, rotulo: str, estado: str, chave: OpcaoDaJanela | Non
 
 
 def faixa_dos_selos_html(opcoes: Sequence[OpcaoDaJanela], estado: Mapping[str, Any] | None, *,
-                         selos: bool, fora_de_cena: bool) -> str:
+                         selos: bool, fora_de_cena: bool, nativo_no_padrao: bool = False) -> str:
     chaves = {o.tipo: o for o in opcoes if o.tipo in GESTO_DO_SELO}
     vivas = None if fora_de_cena else trilhas_do_estado(estado)
     situacao = (estado or {}).get("situacao") if vivas else None
     calado = str(situacao.get("frase") or "") if isinstance(situacao, Mapping) \
         and situacao.get("estado") == "calado" else None
-    trilhas = vivas or _trilhas_guardadas(chaves)
+    trilhas = vivas or _trilhas_guardadas(chaves, nativo_no_padrao)
     pilulas = ""
     for t, rotulo, tipo in TRILHAS_DOS_SELOS if selos else ():
         agindo = trilhas[t] == "agindo"
@@ -3010,9 +3013,9 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
     plastico = vivo.controles[vivo.escolhido].colorway if (
         vivo is not None and vivo.escolhido is not None) else ""
     opcoes = [o._replace(plastico=plastico) if o.tipo == "botao_acao" else o for o in opcoes]
-    selos = bool(mod) and com_os_selos(estado, selos)
-    no_alto = faixa_dos_selos_html(opcoes, estado, selos=selos,
-                                   fora_de_cena=fora_de_cena) if mod else ""
+    nativo_no_padrao, selos = selos and not jogo, bool(mod) and com_os_selos(estado, selos)
+    no_alto = faixa_dos_selos_html(opcoes, estado, selos=selos, fora_de_cena=fora_de_cena,
+                                   nativo_no_padrao=nativo_no_padrao) if mod else ""
     opcoes = fora_da_barra(opcoes, selos)
     parar = espera_o_sim_html(espera_o_sim) + (
         chave_da_extensao_html(mod, chave, dica_da_chave) if chave is not None and mod
