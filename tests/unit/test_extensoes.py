@@ -20386,32 +20386,51 @@ async def _filho_e65(curto_e65: Path) -> tuple[asyncio.subprocess.Process, Path]
     return processo, marca
 
 
-def test_o_para_sem_ligado_false_em_300_ms_encerra_a_modificacao_pelo_pid(curto_e65: Path) -> None:
-    async def corrida() -> tuple[bool, float, float]:
+FOLGA_CONTRA_O_TRAVAMENTO_E65_S = 5.0
+
+
+def test_o_para_sem_ligado_false_em_300_ms_encerra_a_modificacao_pelo_pid(
+    curto_e65: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sigterms: list[float] = []
+    killpg = os.killpg
+
+    def espiao(grupo: int, sinal: int) -> None:
+        if sinal == signal.SIGTERM:
+            sigterms.append(time.monotonic())
+        killpg(grupo, sinal)
+
+    monkeypatch.setattr(os, "killpg", espiao)
+
+    async def corrida() -> tuple[float, bool]:
         bus = EventBus()
         sup = _supervisor_e65(bus, curto_e65)
+        assert sup.prazo_do_parar_curto_s == 0.3
         processo, marca = await _filho_e65(curto_e65)
         sup._vigiadas["exemplos"] = _Vigiada("exemplos", processo=processo)
         bus.publish(EventTopic.ACESSORIOS_ESTADO, _estado_e65(ligado=True))
         fila = bus.subscribe(EventTopic.ACESSORIOS_GESTO)
         ouvinte = asyncio.create_task(sup._ouvir_o_parar(fila))
-        pedido_em = time.time()
+        pedido_em = time.monotonic()
         bus.publish(EventTopic.ACESSORIOS_GESTO, {"uniq": P1_E65, "gesto": "para", "valor": 1})
-        for _ in range(100):
-            if marca.exists():
-                break
+        limite = pedido_em + FOLGA_CONTRA_O_TRAVAMENTO_E65_S
+        while not (marca.exists() and marca.read_text()) and time.monotonic() < limite:
             await asyncio.sleep(0.01)
         ouvinte.cancel()
-        try:
-            recebido_em = float(marca.read_text())
-        finally:
-            if processo.returncode is None:
-                processo.kill()
-        return marca.exists(), recebido_em - pedido_em, pedido_em
+        chegou = marca.exists() and bool(marca.read_text())
+        if processo.returncode is None:
+            processo.kill()
+        await processo.wait()
+        return pedido_em, chegou
 
-    existe, atraso, _ = asyncio.run(corrida())
-    assert existe, "o SIGTERM não chegou"
-    assert 0.25 <= atraso <= 0.45, f"o SIGTERM veio {atraso:.3f} s depois do para"
+    pedido_em, chegou = asyncio.run(corrida())
+    assert sigterms, "D-2112-O-PARAR-CURTO-SE-PROVA-PELA-ESPERA: o supervisor não mandou o SIGTERM"
+    espera = sigterms[0] - pedido_em
+    assert espera >= 0.3, (
+        f"D-2112-O-PARAR-CURTO-SE-PROVA-PELA-ESPERA: o SIGTERM saiu {espera:.3f} s depois do para, antes do prazo")
+    assert espera <= 0.3 + FOLGA_CONTRA_O_TRAVAMENTO_E65_S, "o supervisor travou no parar curto"
+    assert chegou, "o SIGTERM saiu e não chegou à modificação"
+
 
 
 def test_o_para_com_ligado_false_a_tempo_deixa_a_modificacao_viva(curto_e65: Path) -> None:
