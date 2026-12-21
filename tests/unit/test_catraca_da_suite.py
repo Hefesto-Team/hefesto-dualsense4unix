@@ -454,37 +454,51 @@ def test_o_lote_em_pasta_comprida_liga_o_socket_e_apaga_o_tmp(tmp_path):
     assert not (funda / "4294967295-documentos-t3.txt").exists()
 
 
-def _lote_lento(tmp_path: Path, teto: str | None) -> subprocess.CompletedProcess:
-    teste = tmp_path / "test_demora.py"
-    teste.write_text(
-        "import time\n\n\ndef test_reprova():\n    assert False\n\n\n"
-        "def test_demora():\n    time.sleep(8)\n"
-    )
+O_TETO_CONTA_O_PROCESSAMENTO = "D-2112-O-TETO-DO-LOTE-CONTA-O-PROCESSAMENTO-E-O-RELOGIO-SO-PEGA-O-TRAVADO"
+A_LISTA_DO_WEBKIT_SEGUE_SEM_ARQUIVO = "D-2112-A-CHAMADA-SEM-ARQUIVO-SO-LISTA-O-WEBKIT-E-A-SUITE-PEDE-O-TUDO"
+
+DORME = "import time\n\n\ndef test_reprova():\n    assert False\n\n\ndef test_demora():\n    time.sleep(8)\n"
+GASTA = "def test_reprova():\n    assert False\n\n\ndef test_gasta():\n    while True:\n        pass\n"
+
+
+def _lote(tmp_path: Path, corpo: str, **tetos: str) -> subprocess.CompletedProcess:
+    teste = tmp_path / "test_do_lote.py"
+    teste.write_text(corpo)
     lote = tmp_path / "lote-1"
     lote.write_text(f"{teste}\n")
     ambiente = {**os.environ, "HEFESTO_PY": sys.executable}
-    ambiente.pop("HEFESTO_TETO_DO_LOTE_S", None)
-    if teto is not None:
-        ambiente["HEFESTO_TETO_DO_LOTE_S"] = teto
+    for chave in ("HEFESTO_TETO_DO_LOTE_S", "HEFESTO_RELOGIO_DO_LOTE_S"):
+        ambiente.pop(chave, None)
+    ambiente.update(tetos)
     return subprocess.run(
         ["bash", str(SCRIPT), "--lote", str(lote)],
         cwd=RAIZ, env=ambiente, capture_output=True, text=True, timeout=120,
     )
 
 
-def test_o_lote_cortado_pelo_teto_diz_o_corte_e_quantos_reprovaram(tmp_path):
-    feito = _lote_lento(tmp_path, "3")
+def test_o_lote_que_gasta_processamento_e_cortado_e_o_corte_nomeia_o_teste(tmp_path):
+    assert O_TETO_CONTA_O_PROCESSAMENTO
+    feito = _lote(tmp_path, GASTA, HEFESTO_TETO_DO_LOTE_S="3")
     assert feito.returncode == 1
-    assert "CORTADO pelo teto de 3 s" in feito.stdout
+    assert "CORTADO pelo teto de 3 s de processamento" in feito.stdout
     assert "testes reprovados até o corte: 1" in feito.stdout
+    assert re.search(r"parou em: \S*test_do_lote\.py::test_gasta ", feito.stdout)
     assert not (tmp_path / "t1").exists()
+    assert sorted(p.name for p in tmp_path.glob("lote-1*")) == ["lote-1", "lote-1.log"]
 
 
-def test_o_teto_do_lote_vem_de_quem_chama_e_o_lote_que_cabe_diz_o_nome(tmp_path):
-    feito = _lote_lento(tmp_path, "60")
+def test_o_lote_que_dorme_alem_do_teto_nao_e_cortado_e_diz_o_nome(tmp_path):
+    feito = _lote(tmp_path, DORME, HEFESTO_TETO_DO_LOTE_S="3")
     assert feito.returncode == 1
     assert "CORTADO" not in feito.stdout
     assert "test_reprova" in feito.stdout
+
+
+def test_o_lote_parado_alem_do_relogio_e_cortado_como_travado(tmp_path):
+    feito = _lote(tmp_path, DORME, HEFESTO_TETO_DO_LOTE_S="60", HEFESTO_RELOGIO_DO_LOTE_S="3")
+    assert feito.returncode == 1
+    assert "CORTADO pelo relógio de 3 s, parado com" in feito.stdout
+    assert re.search(r"parou em: \S*test_do_lote\.py::test_demora ", feito.stdout)
 
 
 def _com_jogo_de_mentira(
@@ -506,16 +520,68 @@ def _com_jogo_de_mentira(
         jogo.wait()
 
 
-def test_a_suite_inteira_espera_o_jogo_fechar(tmp_path):
+def _arvore_da_suite(tmp_path: Path) -> Path:
     arvore = tmp_path / "arvore"
     (arvore / "scripts").mkdir(parents=True)
     (arvore / "tests").mkdir()
-    copia = arvore / "scripts" / SCRIPT.name
-    copia.write_text(SCRIPT.read_text())
-    feito = _com_jogo_de_mentira(tmp_path, [], listar=False, script=copia)
+    (arvore / "tests" / "test_um.py").write_text("def test_um():\n    pass\n")
+    for nome in (SCRIPT.name, JOGO_ABERTO.name):
+        (arvore / "scripts" / nome).write_text((SCRIPT.parent / nome).read_text())
+    return arvore / "scripts" / SCRIPT.name
+
+
+def test_a_suite_inteira_espera_o_jogo_fechar(tmp_path):
+    feito = _com_jogo_de_mentira(tmp_path, ["--tudo"], listar=False, script=_arvore_da_suite(tmp_path))
     assert feito.returncode == 3
     assert "jogo aberto" in feito.stderr
     assert list(tmp_path.glob("suite-*")) == []
+
+
+def test_a_chamada_sem_arquivo_nao_vira_a_suite(tmp_path):
+    assert A_LISTA_DO_WEBKIT_SEGUE_SEM_ARQUIVO
+    ambiente = {**os.environ, "RAIZ_DO_TMP": str(tmp_path), "JOGO_ABERTO": f"nenhum-jogo-{os.getpid()}"}
+    for chave in ("LISTAR_O_WEBKIT", "LISTAR_A_SUITE", "SUITE_INTEIRA"):
+        ambiente.pop(chave, None)
+    feito = subprocess.run(
+        ["bash", str(_arvore_da_suite(tmp_path))], cwd=RAIZ, env=ambiente, capture_output=True, text=True, timeout=60,
+    )
+    assert feito.returncode == 2
+    assert "--tudo" in feito.stderr
+    assert list(tmp_path.glob("suite-*")) == []
+
+
+@pytest.mark.parametrize("pedido", [["--tudo"], []])
+def test_o_pedido_explicito_monta_a_suite_inteira(tmp_path, pedido):
+    ambiente = {**os.environ, "RAIZ_DO_TMP": str(tmp_path), "LISTAR_A_SUITE": "1", "JOGO_ABERTO": f"nenhum-{os.getpid()}"}
+    ambiente.pop("LISTAR_O_WEBKIT", None)
+    ambiente.pop("SUITE_INTEIRA", None)
+    if not pedido:
+        ambiente["SUITE_INTEIRA"] = "1"
+    feito = subprocess.run(
+        ["bash", str(SCRIPT), *pedido], cwd=RAIZ, env=ambiente, capture_output=True, text=True, timeout=60,
+    )
+    assert feito.returncode == 0
+    esperado = sorted(str(p.relative_to(RAIZ)) for p in (RAIZ / "tests").rglob("test_*.py"))
+    assert feito.stdout.split() == esperado
+    assert len(esperado) > 20
+
+
+JOGO_ABERTO = RAIZ / "scripts" / "jogo-aberto.sh"
+
+
+def test_o_jogo_aberto_tem_uma_fonte_so(tmp_path):
+    marca = f"jogo-de-mentira-{os.getpid()}-{tmp_path.name}"
+    sem = subprocess.run(["bash", str(JOGO_ABERTO)], env={**os.environ, "JOGO_ABERTO": marca}, timeout=30)
+    jogo = subprocess.Popen(["bash", "-c", f"exec -a {marca} sleep 60"])
+    try:
+        time.sleep(0.3)
+        com = subprocess.run(["bash", str(JOGO_ABERTO)], env={**os.environ, "JOGO_ABERTO": marca}, timeout=30)
+    finally:
+        jogo.kill()
+        jogo.wait()
+    assert (sem.returncode, com.returncode) == (1, 0)
+    assert "SteamLaunch AppId=" not in SCRIPT.read_text()
+    assert "jogo-aberto.sh" in SCRIPT.read_text()
 
 
 def test_com_jogo_aberto_o_arquivo_pedido_e_a_lista_da_janela_seguem(tmp_path):

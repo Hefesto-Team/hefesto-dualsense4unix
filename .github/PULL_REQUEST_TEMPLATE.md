@@ -24,7 +24,7 @@
 
 ## Antes de pedir a revisão
 
-- [ ] `bash scripts/portoes.sh` e `bash scripts/rodar-a-suite.sh` verdes.
+- [ ] `bash scripts/portoes.sh` e `bash scripts/rodar-a-suite.sh --tudo` verdes.
 - [ ] Commits assinados, com o autor no `.mailmap`.
 - [ ] Vale para o cabo e para o Bluetooth, e para um a quatro controles.
 

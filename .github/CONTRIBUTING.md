@@ -54,7 +54,7 @@ Um quinto do repositório não ajuda a entender o projeto; deixe fora da leitura
 
 ```bash
 bash scripts/portoes.sh        # formato, tipos, empacotamento e dados pessoais
-bash scripts/rodar-a-suite.sh  # a suíte inteira; teste novo não a leva além de 20 minutos de processamento
+bash scripts/rodar-a-suite.sh --tudo  # a suíte inteira (sem arquivo e sem --tudo, nada roda); teste novo não a leva além de 20 minutos de processamento
 ```
 
 No pull request rodam só o `enxuto`, a revisão das dependências e o rótulo da área; os dois comandos acima rodam na sua

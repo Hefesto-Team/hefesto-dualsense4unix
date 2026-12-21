@@ -5,34 +5,78 @@ cd "$RAIZ" || exit 2
 PY="${HEFESTO_PY:-$RAIZ/.venv/bin/python}"; [ -x "$PY" ] || PY="$(command -v python3)"
 FAIXAS="${FAIXAS:-4}"
 
+PYTEST_DO_LOTE='import os, sys, pytest
+MARCA = os.environ.pop("MARCA_DO_LOTE")
+class Marca:
+    def pytest_runtest_logstart(self, nodeid, location):
+        with open(MARCA, "w") as f:
+            f.write(nodeid)
+sys.exit(pytest.main(sys.argv[1:], plugins=[Marca()]))'
+
+processamento_da_arvore() {
+  cat /proc/[0-9]*/stat 2> /dev/null | awk -v raiz="$1" -v hz="$(getconf CLK_TCK)" '
+    { s = $0; sub(/^[^ ]+ \(.*\) /, "", s); split(s, f, " "); pai[$1] = f[2]; cpu[$1] = f[12] + f[13] + f[14] + f[15] }
+    END { em[raiz] = 1; for (mudou = 1; mudou;) { mudou = 0; for (p in pai) if (!(p in em) && (pai[p] in em)) { em[p] = 1; mudou = 1 } }
+          for (p in em) t += cpu[p]; printf "%d\n", t / hz }'
+}
+
+vigiar() {
+  local pid="$1" corte="$2" cpu inicio=$SECONDS
+  while sleep 1 && kill -0 "$pid" 2> /dev/null; do
+    cpu=$(processamento_da_arvore "$pid")
+    if [ "$cpu" -ge "$teto" ]; then echo "pelo teto de $teto s de processamento" > "$corte"
+    elif [ $((SECONDS - inicio)) -ge "$relogio" ]; then echo "pelo relógio de $relogio s, parado com $cpu s de processamento" > "$corte"
+    else continue; fi
+    kill -TERM "$pid" 2> /dev/null; sleep 10; kill -KILL "$pid" 2> /dev/null; return
+  done
+}
+
+pytest_vigiado() {
+  local pid vigia rc
+  rm -f "$lote.corte" "$lote.marca"
+  # shellcheck disable=SC2046
+  TMPDIR="$tmp" MARCA_DO_LOTE="$lote.marca" "$PY" -c "$PYTEST_DO_LOTE" -q -p no:cacheprovider $(cat "$1") > "$2" 2>&1 &
+  pid=$!
+  vigiar "$pid" "$lote.corte" &
+  vigia=$!
+  wait "$pid"; rc=$?
+  kill "$vigia" 2> /dev/null; wait "$vigia" 2> /dev/null
+  [ ! -s "$lote.corte" ] || rc=124
+  return "$rc"
+}
+
 rodar_um() {
-  local lote="$1" rc tmp="${1/lote-/t}" teto="${HEFESTO_TETO_DO_LOTE_S:-600}"
+  local lote="$1" rc tmp="${1/lote-/t}" teto="${HEFESTO_TETO_DO_LOTE_S:-600}" relogio
+  relogio="${HEFESTO_RELOGIO_DO_LOTE_S:-$((teto * 4))}"
   if [ "${#tmp}" -le 20 ]; then mkdir -p "$tmp"; else tmp=$(mktemp -d /tmp/l.XXXXXX) || return 2; fi
   TMP_DO_LOTE=$tmp
   trap 'rm -rf --one-file-system "$TMP_DO_LOTE"' EXIT
   trap 'exit 143' TERM INT
-  # shellcheck disable=SC2046
-  TMPDIR="$tmp" timeout "$teto" "$PY" -m pytest -q -p no:cacheprovider $(cat "$lote") > "$lote.log" 2>&1
+  pytest_vigiado "$lote" "$lote.log"
   rc=$?
   if [ "$rc" = 124 ]; then
     rm -rf --one-file-system "$tmp"
-    echo "CORTADO pelo teto de $teto s, antes do resumo: $lote.log"
-    echo "testes reprovados até o corte: $(grep -aoE '^[.sxFE]+' "$lote.log" | tr -cd 'FE' | wc -c); parou em: $(grep -aoE '\[ *[0-9]+%\]' "$lote.log" | tail -n 1)"
+    echo "CORTADO $(cat "$lote.corte"), antes do resumo: $lote.log"
+    echo "testes reprovados até o corte: $(grep -aoE '^[.sxFE]+' "$lote.log" | tr -cd 'FE' | wc -c); parou em: $(cat "$lote.marca" 2> /dev/null) $(grep -aoE '\[ *[0-9]+%\]' "$lote.log" | tail -n 1)"
+    rm -f "$lote.corte" "$lote.marca"
     return 1
   fi
   grep -oE '^(FAILED|ERROR) [^ ]+' "$lote.log" | cut -d' ' -f2 > "$lote.outra-vez"
   if [ "$rc" = 1 ] && [ -s "$lote.outra-vez" ]; then
-    # shellcheck disable=SC2046
-    TMPDIR="$tmp" timeout "$teto" "$PY" -m pytest -q -p no:cacheprovider $(cat "$lote.outra-vez") > "$lote.segunda.txt" 2>&1 \
+    pytest_vigiado "$lote.outra-vez" "$lote.segunda.txt" \
       && { rc=0; sed 's/^/INSTÁVEL, passou na segunda vez: /' "$lote.outra-vez"; }
   fi
-  rm -rf --one-file-system "$tmp"
+  rm -rf --one-file-system "$tmp"; rm -f "$lote.corte" "$lote.marca"
   [ "$rc" = 0 ] || [ "$rc" = 5 ] || { echo "FALHA $lote.log"; grep -E '^(FAILED|ERROR) ' "$lote.log" || grep -m1 -B6 -A14 'Fatal Python error' "$lote.log" || tail -n 15 "$lote.log"; return 1; }
 }
 if [ "${1:-}" = --lote ]; then rodar_um "$2"; exit; fi
-case "${1:-}" in -*) echo "uso: scripts/rodar-a-suite.sh [arquivo de teste...]" >&2; exit 2 ;; esac
-JOGO_ABERTO="${JOGO_ABERTO:-SteamLaunch AppId=|reaper SteamLaunch|/proton waitforexitandrun|wineserver}"
-if [ "$#" -eq 0 ] && [ -z "${LISTAR_O_WEBKIT:-}" ] && pgrep -f "$JOGO_ABERTO" > /dev/null 2>&1; then
+TUDO="${SUITE_INTEIRA:-}"
+if [ "${1:-}" = --tudo ] && [ "$#" -eq 1 ]; then TUDO=1; shift; fi
+case "${1:-}" in -*) echo "uso: scripts/rodar-a-suite.sh <arquivo de teste...> | --tudo" >&2; exit 2 ;; esac
+if [ "$#" -eq 0 ] && [ -z "$TUDO" ] && [ -z "${LISTAR_O_WEBKIT:-}" ]; then
+  echo "rodar-a-suite: sem arquivo de teste, nada roda; a suíte inteira pede --tudo (ou SUITE_INTEIRA=1)" >&2; exit 2
+fi
+if [ "$#" -eq 0 ] && [ -z "${LISTAR_O_WEBKIT:-}${LISTAR_A_SUITE:-}" ] && bash "$RAIZ/scripts/jogo-aberto.sh"; then
   echo "rodar-a-suite: há jogo aberto; a suíte inteira espera o jogo fechar (com arquivos de teste, roda)" >&2; exit 3
 fi
 RAIZ_DO_TMP="${RAIZ_DO_TMP:-/tmp}"
@@ -50,6 +94,7 @@ calar_os_portais() {
 
 if [ "$#" -gt 0 ]; then printf '%s\n' "$@"; else find tests -name 'test_*.py'; fi | sort > "$PASTA/todos"
 xargs -d '\n' grep -lE 'WebKit|hefesto_vivo|webview' < "$PASTA/todos" > "$PASTA/janela"
+[ -z "${LISTAR_A_SUITE:-}" ] || { cat "$PASTA/todos"; rm -rf --one-file-system "$PASTA"; exit 0; }
 [ -z "${LISTAR_O_WEBKIT:-}" ] || { cat "$PASTA/janela"; rm -rf --one-file-system "$PASTA"; exit 0; }
 grep -vxFf "$PASTA/janela" "$PASTA/todos" | split -l 25 -d -a 3 - "$PASTA/lote-"
 split -l 1 -d -a 3 "$PASTA/janela" "$PASTA/lote-j"
