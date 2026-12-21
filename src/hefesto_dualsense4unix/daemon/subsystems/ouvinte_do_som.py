@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import os
 import shutil
 from dataclasses import dataclass
 from typing import Any
 
 from hefesto_dualsense4unix.core.events import EventTopic
-from hefesto_dualsense4unix.integrations import retrato_do_som
+from hefesto_dualsense4unix.integrations import porta_do_som, retrato_do_som
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -37,10 +36,6 @@ class SomDoSistema:
     def como_dicionario(self) -> dict[str, str]:
         return {"saida": self.saida, "entrada": self.entrada,
                 "saida_nome": self.saida_nome, "entrada_nome": self.entrada_nome}
-
-
-def _ambiente() -> dict[str, str]:
-    return {**os.environ, "LC_ALL": "C", "LANG": "C"}
 
 
 async def ler_o_padrao() -> SomDoSistema:
@@ -125,11 +120,9 @@ async def _carregar_o_retrato(retrato: retrato_do_som.RetratoDoSom) -> bool:
 
 async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
     retrato = retrato_do_som.RETRATO
-    proc = await asyncio.create_subprocess_exec(
-        "pactl", "subscribe",
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
-        env=_ambiente())
+    proc = await porta_do_som.abrir_a_escuta_do_som()
+    if proc is None:
+        return False
     pendentes: set[str] = set()
     tarefas: list[asyncio.Task[None]] = []
     viva = False

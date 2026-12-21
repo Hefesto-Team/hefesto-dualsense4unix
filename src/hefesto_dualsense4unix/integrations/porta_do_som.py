@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -659,6 +660,16 @@ def rodar_o_comando_do_som(
         retrato_do_som.escreveu(argv)
 
 
+async def abrir_a_escuta_do_som() -> asyncio.subprocess.Process | None:
+    from hefesto_dualsense4unix.integrations import dualsense_bt_audio
+
+    if shutil.which("pactl") is None or dualsense_bt_audio.PACTL.mudo():
+        return None
+    return await asyncio.create_subprocess_exec(
+        "pactl", "subscribe", stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL, env={**os.environ, "LC_ALL": "C", "LANG": "C"})
+
+
 def diretorios_de_modulos(
     perguntar: Callable[[list[str]], str | None] | None = None,
     ambiente: Mapping[str, str] | None = None,
@@ -749,6 +760,7 @@ __all__ = [
     "Grafo",
     "NoDeSom",
     "NosDoGrafo",
+    "abrir_a_escuta_do_som",
     "aceita_raw_no_pipewire",
     "argv_da_lista",
     "argv_do_curto",

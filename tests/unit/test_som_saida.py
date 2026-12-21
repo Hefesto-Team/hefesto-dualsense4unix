@@ -98,6 +98,7 @@ from hefesto_dualsense4unix.integrations import porta_do_som as ps
 from hefesto_dualsense4unix.integrations import quem_ouve_o_microfone as qom
 from hefesto_dualsense4unix.integrations import transiente_do_jogo as tj
 from hefesto_dualsense4unix.integrations import canal_do_microfone as canal
+from hefesto_dualsense4unix.daemon.subsystems import ouvinte_do_som as mod_ouvinte
 from collections.abc import Callable
 from collections.abc import Sequence
 from hefesto_dualsense4unix.integrations import retrato_do_som as rs
@@ -5077,49 +5078,148 @@ def test_quem_ouve_o_microfone_nomeia_o_jogo_inteiro(
 RAIZ_S17 = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
 
 
-TETO = 20
+A_CATRACA_DO_PACTL_E_A_PORTA = "D-2112-A-CATRACA-DO-PACTL-CONTA-A-FUNCAO-QUE-ABRE-O-PROCESSO-E-A-LISTA-FECHADA-DIZ-O-MOTIVO"
 
 
-def _arquivos_com_pactl() -> list[str]:
-    return sorted(
-        str(arquivo.relative_to(RAIZ_S17))
-        for arquivo in RAIZ_S17.rglob("*.py")
-        if '"pactl"' in arquivo.read_text(encoding="utf-8", errors="replace")
-    )
+_DO_SUBPROCESS = frozenset({"run", "Popen", "check_output", "call", "check_call"})
+_DO_ASYNCIO = frozenset({"create_subprocess_exec", "create_subprocess_shell"})
 
 
-def test_o_pactl_nao_ganha_arquivo_novo():
-    achados = _arquivos_com_pactl()
-    assert len(achados) <= TETO, f"{len(achados)} arquivos chamam pactl: {achados}"
+OS_QUE_ABREM_COM_MOTIVO: dict[tuple[str, str], str] = {
+    ("integrations/porta_do_som.py", "rodar_o_comando_do_som"): "a porta, por onde sai todo pactl",
+    ("integrations/porta_do_som.py", "abrir_a_escuta_do_som"): "a escuta da porta, com o recuo do PACTL",
+    ("integrations/porta_do_som.py", "_pergunta"): "a porta pergunta ao sistema pelo programa achado",
+    ("integrations/porta_do_som.py", "_a_ajuda_cita_o_raw"): "a porta lê a ajuda do gravador achado",
+    ("app/audio_saida.py", "_rodar_tocador"): "o tocador da confirmação, que nunca recebe o pactl",
+    ("integrations/audio_ks_dualsense.py", "_pactl"): "instalado sozinho como hefesto-audio-ks, sem o pacote",
+    ("integrations/contratos_de_fora.py", "rodar_de_verdade"): "o rodador das sondas do doutor, provado pelo dublê",
+    ("integrations/audio_control.py", "_rodar_pelo_recuo"): "o ramo do que não é pactl; o pactl vai pela porta",
+}
 
 
-def test_o_teto_acompanha_a_queda():
-    achados = _arquivos_com_pactl()
-    assert len(achados) == TETO, f"baixe o TETO para o número medido: {len(achados)}"
+def _apelidos(arvore: ast.AST) -> tuple[set[str], set[str], set[str]]:
+    do_subprocess: set[str] = set()
+    do_asyncio: set[str] = set()
+    soltos: set[str] = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Import):
+            for nome in no.names:
+                if nome.name == "subprocess":
+                    do_subprocess.add(nome.asname or nome.name)
+                elif nome.name in ("asyncio", "asyncio.subprocess"):
+                    do_asyncio.add(nome.asname or "asyncio")
+        elif isinstance(no, ast.ImportFrom) and no.module in ("subprocess", "asyncio", "asyncio.subprocess"):
+            for nome in no.names:
+                if nome.name in _DO_SUBPROCESS | _DO_ASYNCIO:
+                    soltos.add(nome.asname or nome.name)
+    return do_subprocess, do_asyncio, soltos
 
 
-TETO_DOS_QUE_ABREM_O_PROCESSO = 7
+def _abre_o_processo(chamada: ast.Call, apelidos: tuple[set[str], set[str], set[str]]) -> bool:
+    do_subprocess, do_asyncio, soltos = apelidos
+    funcao = chamada.func
+    if isinstance(funcao, ast.Name):
+        return funcao.id in soltos
+    if not isinstance(funcao, ast.Attribute):
+        return False
+    base = funcao.value
+    if isinstance(base, ast.Attribute) and base.attr == "subprocess":
+        return isinstance(base.value, ast.Name) and base.value.id in do_asyncio and funcao.attr in _DO_ASYNCIO
+    if isinstance(base, ast.Name) and base.id in do_subprocess:
+        return funcao.attr in _DO_SUBPROCESS
+    return isinstance(base, ast.Name) and base.id in do_asyncio and funcao.attr in _DO_ASYNCIO
 
 
-_ABRE_PROCESSO = re.compile(r"\b(?:subprocess|_sp)\.(?:run|Popen|check_output)\(")
+def _de_outro_programa(chamada: ast.Call) -> bool:
+    if not chamada.args:
+        return False
+    primeiro = chamada.args[0]
+    if isinstance(primeiro, (ast.List, ast.Tuple)) and primeiro.elts:
+        primeiro = primeiro.elts[0]
+    return (isinstance(primeiro, ast.Constant) and isinstance(primeiro.value, str)
+            and primeiro.value.rsplit("/", 1)[-1] != "pactl")
 
 
-def _arquivos_que_abrem_o_pactl() -> list[str]:
-    achados = []
-    for arquivo in RAIZ_S17.rglob("*.py"):
-        texto = arquivo.read_text(encoding="utf-8", errors="replace")
-        if '"pactl"' in texto and _ABRE_PROCESSO.search(texto):
-            achados.append(str(arquivo.relative_to(RAIZ_S17)))
-    return sorted(achados)
+def _quem_abre_o_processo(raiz: Path) -> set[tuple[str, str]]:
+    achados: set[tuple[str, str]] = set()
+    for arquivo in sorted(raiz.rglob("*.py")):
+        arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+        if not any(isinstance(no, ast.Constant) and no.value == "pactl" for no in ast.walk(arvore)):
+            continue
+        apelidos = _apelidos(arvore)
+        relativo = str(arquivo.relative_to(raiz))
+        pilha: list[tuple[ast.AST, str]] = [(arvore, "")]
+        while pilha:
+            no, dono = pilha.pop()
+            for filho in ast.iter_child_nodes(no):
+                if isinstance(filho, ast.Call) and _abre_o_processo(filho, apelidos) and not _de_outro_programa(filho):
+                    achados.add((relativo, dono or "<módulo>"))
+                nome = filho.name if isinstance(
+                    filho, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else ""
+                pilha.append((filho, f"{dono}.{nome}" if dono and nome else nome or dono))
+    return achados
 
 
-def test_ninguem_novo_abre_o_pactl_por_conta_propria():
-    achados = _arquivos_que_abrem_o_pactl()
-    assert len(achados) <= TETO_DOS_QUE_ABREM_O_PROCESSO, achados
+def test_fora_da_lista_fechada_ninguem_abre_o_pactl():
+    assert A_CATRACA_DO_PACTL_E_A_PORTA
+    fora = _quem_abre_o_processo(RAIZ_S17) - set(OS_QUE_ABREM_COM_MOTIVO)
+    assert sorted(fora) == [], "abre processo num arquivo que cita o pactl: passe pela porta do som"
 
 
-def test_o_teto_dos_que_abrem_acompanha_a_queda():
-    assert len(_arquivos_que_abrem_o_pactl()) == TETO_DOS_QUE_ABREM_O_PROCESSO, "baixe o teto"
+def test_a_lista_fechada_nao_guarda_sobra():
+    sobra = set(OS_QUE_ABREM_COM_MOTIVO) - _quem_abre_o_processo(RAIZ_S17)
+    assert sorted(sobra) == [], "a função deixou de abrir processo: tire o par da lista"
+    assert all(OS_QUE_ABREM_COM_MOTIVO.values())
+
+
+_ARVORE_DE_MENTIRA_DA_CATRACA = {
+    "escuta.py": 'import asyncio\n\nasync def escutar():\n    return await asyncio.create_subprocess_exec("pactl", "subscribe")\n',
+    "apelido.py": 'import subprocess as _sp\nP = "pactl"\n\ndef rodar(argv):\n    return _sp.run(argv)\n',
+    "grafo.py": 'import subprocess\nP = "pactl"\n\ndef ler():\n    return subprocess.run(["pw-dump"])\n',
+    "solto.py": 'from subprocess import Popen as Abre\n\nclass Dono:\n    def abrir(self):\n        return Abre(["pactl", "info"])\n',
+    "sem_pactl.py": 'import subprocess\n\ndef rodar(argv):\n    return subprocess.run(argv)\n',
+}
+
+
+def test_a_catraca_ve_o_asyncio_e_o_apelido_e_deixa_o_outro_programa(tmp_path: Path) -> None:
+    for nome, texto in _ARVORE_DE_MENTIRA_DA_CATRACA.items():
+        (tmp_path / nome).write_text(texto, encoding="utf-8")
+    assert _quem_abre_o_processo(tmp_path) == {
+        ("escuta.py", "escutar"), ("apelido.py", "rodar"), ("solto.py", "Dono.abrir")}
+
+
+def test_o_canal_do_microfone_escreve_pela_porta(som_de_mentira):
+    pedidos, escritas = som_de_mentira
+    pedido = ["pactl", "set-source-mute", "hefesto_mic_00005c", "1"]
+    assert canal._rodar_pactl(pedido) is True
+    assert pedidos[0][0] == pedido and pedidos[0][1]["timeout"] == canal._TIMEOUT_PACTL_S
+    assert escritas == [pedido], "a escrita do canal não avisou o retrato pela porta"
+
+
+class _EscutaDeMentira:
+    def __init__(self) -> None:
+        self.aberturas: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+
+    async def __call__(self, *argv: Any, **opcoes: Any) -> Any:
+        self.aberturas.append((argv, opcoes))
+        return SimpleNamespace(stdout=None)
+
+
+def test_a_escuta_da_porta_espera_o_recuo_do_pactl(
+    recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    escuta = _EscutaDeMentira()
+    monkeypatch.setattr(porta_do_som.asyncio, "create_subprocess_exec", escuta)
+    _estoura_pela_porta()
+    assert asyncio.run(porta_do_som.abrir_a_escuta_do_som()) is None
+    assert asyncio.run(mod_ouvinte._uma_volta(SimpleNamespace())) is False
+    assert escuta.aberturas == [], "a escuta abriu o pactl no tempo do recuo"
+    recuo.agora += bt.RECUO_PISO_S
+    assert asyncio.run(porta_do_som.abrir_a_escuta_do_som()) is not None
+    ((argv, opcoes),) = escuta.aberturas
+    assert argv == ("pactl", "subscribe")
+    assert opcoes["env"]["LC_ALL"] == "C" and opcoes["env"]["LANG"] == "C"
+    assert opcoes["stdout"] is asyncio.subprocess.PIPE
 
 
 @pytest.fixture

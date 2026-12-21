@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import subprocess
 import threading
 from collections.abc import Callable
 from typing import Any
@@ -183,17 +182,10 @@ def _lancar_processo(argv: list[str]) -> Any:
 
 
 def _rodar_pactl(argv: list[str]) -> bool:
-    from hefesto_dualsense4unix.integrations import retrato_do_som
+    from hefesto_dualsense4unix.integrations.porta_do_som import rodar_o_comando_do_som
 
-    try:
-        return (
-            subprocess.run(
-                argv, capture_output=True, timeout=_TIMEOUT_PACTL_S, check=False
-            ).returncode
-            == 0
-        )
-    finally:
-        retrato_do_som.escreveu(argv)
+    proc = rodar_o_comando_do_som(argv, prazo=_TIMEOUT_PACTL_S)
+    return proc is not None and proc.returncode == 0
 
 
 def _escrever_o_mudo(nome: str, valor: str, rodar: Any) -> bool:
