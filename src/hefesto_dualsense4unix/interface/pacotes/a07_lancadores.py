@@ -3597,8 +3597,9 @@ def _com_os_aparelhos(carga: dict[str, Any]) -> dict[str, Any]:
     em_curso = _VIVA.esperando(mod_id, estado)
     armada = _armada_de(mod_id)
     aba_cc = _aba_dos_controles(manifesto)
+    vivo = _vivo_da_janela(manifesto, estado)
     gestao = (exp.Gestao(mod_id, aparelhos, estado, em_curso, armada, _MEXIDA.desligada,
-                         bool(aba_cc) and aba_cc == aparelhos.grupo)
+                         bool(aba_cc) and aba_cc == aparelhos.grupo, vivo)
               if aparelhos else None)
     if gestao and gestao.aparelhos.grupo:
         if not _BARRAS.sob_o_dedo(mod_id):
@@ -3607,11 +3608,11 @@ def _com_os_aparelhos(carga: dict[str, Any]) -> dict[str, Any]:
         blocos["#mod-agora"] = exp.agora_html(
             _MEXIDA.agora, estado, processo=exp.processo_de(item.entrada.ligada, item.estado),
             porque=item.porque, gestao=gestao, ligas=_MEXIDA.ligas,
-            vivo=_vivo_da_janela(manifesto, estado), mod=mod_id,
+            vivo=vivo, mod=mod_id,
             ultimas=_ultimas_da_janela(estado), agora_em=_MEXIDA.agora_em)
     if aba_cc and not (gestao and gestao.controles):
         blocos["#mod-controles"] = exp.controles_dos_aparelhos_html(mod_id, estado, em_curso,
-                                                                    _MEXIDA.desligada)
+                                                                    _MEXIDA.desligada, vivo)
     acoes = tuple(_acao_da_janela(a) for a in manifesto.acoes)
     if acoes or (aparelhos and aparelhos.grupo) or aba_cc:
         grupos = [exp.OpcaoDaJanela(mod_id, o.id, o.rotulo, o.tipo, "", grupo=o.grupo or "")
@@ -3640,7 +3641,7 @@ def _partes_do_clique(o: dict[str, Any], gesto_: str, quantas: int) -> list[str]
 
 
 @gesto("07-lancadores.html", exp.GESTO_DA_ACAO)
-def acao_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+def acao_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     mod_id, acao, alvo = _partes_do_clique(o, exp.GESTO_DA_ACAO, 3)
     if not acao:
         raise RuntimeError("O clique não disse qual ação. Nada foi enviado.")
@@ -3655,7 +3656,11 @@ def acao_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, A
     if alvo and acao == exp.ACAO_DE_LIGAR:
         params["valor"] = str(o.get("ligado") or "") == "1"
     antes = _AGORA.ler(mod_id, p) if _MEXIDA.mod == mod_id else None
-    if alvo and o.get("quer") is not None:
+    if alvo and o.get("quer") is None and str(o.get("tipoDoCampo") or "") == "range":
+        if str(o.get("evento") or "") != "change":
+            return None
+        params["valor"] = _valor_do_controle(antes, alvo, acao, str(o.get("valor")))
+    elif alvo and o.get("quer") is not None:
         params["valor"] = _valor_do_controle(antes, alvo, acao, str(o.get("quer")))
     ok, motivo, corpo = p.chamar_com_o_corpo(METODO_DA_ACAO, **params)
     if not ok:
@@ -3705,6 +3710,13 @@ def _valor_do_controle(estado: dict[str, Any] | None, alvo: str, controle_id: st
                      if c.get("id") == controle_id), None)
     if controle is None:
         raise RuntimeError("Este controle não está mais no aparelho. Nada foi enviado.")
+    if controle.get("tipo") == "deslizante":
+        from hefesto_dualsense4unix.mods.porta import passo_do_deslizante
+
+        try:
+            return passo_do_deslizante(controle, quer)
+        except ValueError:
+            raise RuntimeError("O deslizante não disse o valor. Nada foi enviado.") from None
     return quer == "1" if controle.get("tipo") == "chave" else quer
 
 

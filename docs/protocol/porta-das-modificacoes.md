@@ -1416,13 +1416,25 @@ Três peças fazem a janela AGIR em vez de só mostrar. As três pedem `publicar
   a aba existe sempre que o manifesto a declara e, sem aparelho com controle, mostra a linha vazia. Como em toda a
   janela, o aparelho com `ligado` falso ou `estado` diferente de `ligado` aparece apagado. O cartão mostra o `valor` do estado: o clique pede, e o valor novo
   só aparece quando a extensão o devolve. Um controle torto recusa o estado inteiro, com a frase.
+- **O deslizante do aparelho, a cor do plástico e o cartão sem «Desligado»** (21/12/2026,
+  D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A). O controle do aparelho pode ser também `deslizante`, com
+  `minimo`, `maximo` e `passo` no lugar de `opcoes` (`minimo` menor que `maximo`, `passo` positivo que divide a
+  faixa em até 21 valores) e a `unidade` opcional (até 4 letras, escrita ao lado do número). O `valor` é um número
+  na faixa, ou `null`, e a porta o leva ao degrau mais perto; os degraus saem publicados como `opcoes` (`id` = o
+  número escrito, `"25"`), e o pedido do deslizante é o `id` do degrau, na mesma conferência da escolha. A janela
+  desenha uma faixa por deslizante, na linha inteira do cartão, com o número ao lado; o arrastar só mexe no
+  número, e o pedido sai uma vez, ao soltar. O aparelho pode dizer o `jogador` (1 a 4, ou `null`): com ele, o
+  cartão da aba dos controles ganha a borda da esquerda e o ícone na cor do plástico do controle do mesmo jogador
+  (a cor que o serviço lê do modelo), e sem ele, ou sem a cor, fica na cor de sempre. Na aba dos controles, o
+  cartão com a chave na cabeça não escreve «Desligado»: a chave e o cartão apagado já o dizem.
 
 A extensão recebe estes como eventos (`{"method": "evento", "params": {"topico", "nome", "uniq": null,
 "dados"}}`), só a extensão, sem assinar tópico nenhum:
 
 - `extensao.acao` com `dados: {mod, acao, alvo, valor?}`: `alvo` é o `id` do aparelho (ou `null` nas `acoes` da
   janela) e `valor` vem só na chave `ligar` (`true` liga) e nos `controles` do aparelho: a `acao` é o `id` do
-  controle, e o `valor`, o pedido (a chave, `true` ou `false`; a paleta e a escolha, o `id` da opção). Na ação
+  controle, e o `valor`, o pedido (a chave, `true` ou `false`; a paleta e a escolha, o `id` da opção; o
+  deslizante, o `id` do degrau, como `"75"`). Na ação
   com `responde: true`, os `dados` levam também o `id` da vez, e a extensão responde por
   `extensao.resposta {para: id, dados}`, em até 1 s e uma vez só, como na página. Na `barra` dos aparelhos, a
   `acao` é o `id` da barra, o `valor` é o número da faixa e `soltou` diz se é o soltar (grava) ou o arrastar (vale

@@ -21355,3 +21355,205 @@ def test_no_webkit_a_seta_abre_e_fecha_e_os_cartoes_sao_iguais() -> None:
         assert len(set(grade["larguras"])) == 1, (EFEITOS_E65, "cartões de largura diferente", grade)
         assert all(len(set(f)) == 1 for f in grade["por_fileira"]), (
             EFEITOS_E65, "cartões de altura diferente na mesma fileira", grade)
+
+
+CONTROLES_E66 = "D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A"
+
+
+def _deslizante_e66(ident: str = "forca", **troca: Any) -> dict[str, Any]:
+    return {"id": ident, "tipo": "deslizante", "rotulo": ident.capitalize(), "minimo": 0,
+            "maximo": 100, "passo": 25, "unidade": "%", "valor": 100, **troca}
+
+
+def _aparelho_e66(**troca: Any) -> dict[str, Any]:
+    return {"id": "jogador-2", "nome": "Starlight Blue", "ligado": False, "jogador": 2,
+            "controles": [_deslizante_e66(valor=50), _deslizante_e66("volume"),
+                          {"id": "impacto", "tipo": "chave", "rotulo": "Impacto", "valor": True}],
+            **troca}
+
+
+def _gestao_e66(aparelho: dict[str, Any], vivo: Any) -> exp.Gestao:
+    acoes = (exp.AcaoDaJanela("ligar", "Sente os efeitos", icone="ligar"),)
+    return exp.Gestao("imersao", exp.AparelhosDaJanela(acoes, "Controles"),
+                      {"aparelhos": [aparelho]}, controles=True, vivo=vivo)
+
+
+def _vivo_e66(jogador: int, cor: str = "#3366FF") -> Any:
+    from hefesto_dualsense4unix.interface import controle_vivo as cv
+
+    return cv.Vivo(controles=(cv.ControleDoVivo(jogador, "DualSense", "Azul", cor),))
+
+
+def test_a_porta_aceita_o_deslizante_e_publica_os_degraus_como_opcoes() -> None:
+    from hefesto_dualsense4unix.mods import porta
+
+    lido = porta._controle(_deslizante_e66(valor=60))
+    assert lido["valor"] == 50, (CONTROLES_E66, "o valor cai no degrau mais perto", lido)
+    assert [o["id"] for o in lido["opcoes"]] == ["0", "25", "50", "75", "100"], (
+        CONTROLES_E66, "os degraus vão como opções para a conferência do serviço", lido)
+    assert lido["opcoes"][1]["rotulo"] == "25 %"
+    meio = porta._controle(_deslizante_e66(minimo=0, maximo=2, passo=0.5, unidade="", valor=1.2))
+    assert meio["valor"] == 1.0 and [o["id"] for o in meio["opcoes"]] == [
+        "0", "0.5", "1", "1.5", "2"]
+    assert porta.passo_do_deslizante(lido, "130") == "100"
+    assert porta.passo_do_deslizante(lido, -4) == "0"
+
+
+@pytest.mark.parametrize("troca", [
+    {"valor": 101}, {"valor": "50"}, {"valor": True}, {"minimo": 100, "maximo": 0},
+    {"passo": 0}, {"passo": 30}, {"passo": 1}, {"unidade": "metros"}, {"maximo": None},
+], ids=["acima", "texto", "bool", "faixa-ao-contrario", "passo-zero", "passo-que-nao-divide",
+        "degraus-demais", "unidade-longa", "sem-maximo"])
+def test_a_porta_recusa_o_deslizante_torto(troca: dict[str, Any]) -> None:
+    from hefesto_dualsense4unix.mods import porta
+
+    with pytest.raises(porta.RecusaError):
+        porta._controle(_deslizante_e66(**troca))
+
+
+def test_a_porta_leva_o_jogador_do_aparelho_de_1_a_4() -> None:
+    from hefesto_dualsense4unix.mods import porta
+
+    assert porta._aparelho({"id": "a", "nome": "Azul", "jogador": 4})["jogador"] == 4
+    assert "jogador" not in porta._aparelho({"id": "a", "nome": "Azul"})
+    for torto in (0, 5, True, "2"):
+        with pytest.raises(porta.RecusaError, match="jogador"):
+            porta._aparelho({"id": "a", "nome": "Azul", "jogador": torto})
+
+
+def test_a_forca_e_o_volume_do_cartao_sao_deslizantes_sem_botoes_de_porcentagem() -> None:
+    html = exp.aparelhos_geridos_html(_gestao_e66(_aparelho_e66(), None))
+    faixas = re.findall(r'<input type="range"[^>]*>', html)
+    assert len(faixas) == 2, (CONTROLES_E66, "Força e Volume viram deslizantes", html)
+    assert all(f'data-gesto="{exp.GESTO_DA_ACAO}"' in f for f in faixas)
+    assert 'data-v="imersao:forca:jogador-2"' in faixas[0] and 'value="50"' in faixas[0]
+    assert 'step="25"' in faixas[1] and 'max="100"' in faixas[1]
+    assert "mj-cores" not in html and "data-quer=\"25\"" not in html, (
+        CONTROLES_E66, "nenhum botão de porcentagem sobra no cartão", html)
+    assert html.count("mj-ap-cc-linha") == 2, "cada deslizante ocupa a linha inteira"
+    assert html.count('role="switch"') == 2, "a chave da cabeça e a do impacto seguem"
+
+
+def test_o_cartao_desligado_da_aba_controles_nao_escreve_desligado() -> None:
+    html = exp.aparelhos_geridos_html(_gestao_e66(_aparelho_e66(), None))
+    assert "Desligado" not in html and "mj-ap-meio" not in html, (
+        CONTROLES_E66, "a chave e o cartão apagado já dizem que está desligado", html)
+    assert '<div class="mj-ap fora' in html, "o cartão desligado segue apagado"
+    sem_chave = exp.Gestao("imersao", exp.AparelhosDaJanela((), "Controles"),
+                           {"aparelhos": [_aparelho_e66()]}, controles=True)
+    assert "mj-ap-meio" in exp.aparelhos_geridos_html(sem_chave), (
+        "sem a chave da cabeça, o estado escrito segue sendo o único aviso")
+
+
+def test_a_borda_do_cartao_tem_a_cor_do_plastico_do_mesmo_jogador() -> None:
+    html = exp.aparelhos_geridos_html(_gestao_e66(_aparelho_e66(), _vivo_e66(2)))
+    assert 'class="mj-ap fora com-plastico"' in html and 'style="--mj-plastico:#3366ff"' in html, (
+        CONTROLES_E66, "a borda e o ícone pegam a cor do plástico do jogador 2", html)
+    for ap, vivo in ((_aparelho_e66(), _vivo_e66(3)), (_aparelho_e66(jogador=None), _vivo_e66(2)),
+                     (_aparelho_e66(), _vivo_e66(2, "azul")), (_aparelho_e66(), None)):
+        assert "com-plastico" not in exp.aparelhos_geridos_html(_gestao_e66(ap, vivo)), (
+            "sem o mesmo jogador com cor de verdade, o cartão fica sem a borda", ap, vivo)
+    coluna = exp.controles_dos_aparelhos_html("imersao", {"aparelhos": [_aparelho_e66()]},
+                                              vivo=_vivo_e66(2))
+    assert 'style="--mj-plastico:#3366ff"' in coluna
+
+
+def test_o_deslizante_manda_o_degrau_e_so_no_fim_do_arrasto() -> None:
+    from hefesto_dualsense4unix.daemon import ipc_handlers
+    from hefesto_dualsense4unix.mods import porta
+
+    a07 = _a07()
+    estado = {"aparelhos": [_aparelho_e66()]}
+    assert a07._valor_do_controle(estado, "jogador-2", "forca", "60") == "50", CONTROLES_E66
+    assert a07._valor_do_controle(estado, "jogador-2", "volume", "100") == "100"
+    with pytest.raises(RuntimeError, match="não disse o valor"):
+        a07._valor_do_controle(estado, "jogador-2", "forca", "None")
+    publicado = porta._controle(_deslizante_e66())
+    ipc_handlers._conferir_o_valor_do_controle(
+        publicado, a07._valor_do_controle(estado, "jogador-2", "forca", "74"))
+
+    class _Ponte:
+        def __init__(self) -> None:
+            self.chamadas: list[Any] = []
+
+        def chamar_com_o_corpo(self, metodo: str, **params: Any) -> Any:
+            self.chamadas.append((metodo, params))
+            return True, None, {"enviada": True}
+
+    ponte = _Ponte()
+    for evento in ("input", "click", ""):
+        clique = {"v": "imersao:forca:jogador-2", "tipoDoCampo": "range", "evento": evento,
+                  "valor": "60"}
+        assert a07.acao_da_modificacao(None, clique, ponte) is None
+    assert ponte.chamadas == [], (CONTROLES_E66, "arrastar não manda nada antes de soltar")
+
+
+SONDA_E66 = """<script>
+window.addEventListener('load', () => setTimeout(() => {
+  const r = e => e.getBoundingClientRect();
+  const cartoes = [...document.querySelectorAll('.mj-aps > .mj-ap')].map(c => {
+    const s = getComputedStyle(c), faixa = c.querySelector('input[type="range"]');
+    return {alvo: c.dataset.alvo, topo: Math.round(r(c).top), largura: Math.round(r(c).width),
+            borda: s.borderLeftColor, grossura: s.borderLeftWidth,
+            icone: getComputedStyle(c.querySelector('.mj-ap-cab > .ic')).color,
+            faixa: faixa ? Math.round(r(faixa).width) : 0};
+  });
+  window.webkit.messageHandlers.sonda.postMessage(JSON.stringify({cartoes}));
+}, 300));
+</script>"""
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"),
+                    reason="sem sessão gráfica: o WebKit não abre")
+def test_no_webkit_os_cartoes_dos_controles_tem_a_borda_do_plastico_e_a_faixa_larga() -> None:
+    gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import GLib, Gtk, WebKit2
+
+    from hefesto_dualsense4unix.interface import controle_vivo as cv
+
+    if not Gtk.init_check(None)[0]:
+        pytest.skip("sem sessão gráfica: o WebKit não abre")
+    vivo = cv.Vivo(controles=(cv.ControleDoVivo(1, "DualSense", "Azul", "#3366ff"),
+                              cv.ControleDoVivo(3, "DualSense", "Verde", "#22aa55")))
+    aparelhos = [_aparelho_e66(id=f"jogador-{n}", jogador=n, ligado=n != 2) for n in (1, 2, 3, 4)]
+    acoes = (exp.AcaoDaJanela("ligar", "Sente os efeitos", icone="ligar"),)
+    g = exp.Gestao("imersao", exp.AparelhosDaJanela(acoes, "Controles"),
+                   {"aparelhos": aparelhos}, controles=True, vivo=vivo)
+    pagina = (f"<html><head><style>{exp.CSS}</style></head><body>"
+              f'<div id="mod-janela" style="width:1080px"><div class="mj-aps">'
+              f"{exp.aparelhos_geridos_html(g)}</div></div>{SONDA_E66}</body></html>")
+    lido: list[dict[str, Any]] = []
+    janela = Gtk.OffscreenWindow()
+    janela.set_default_size(1200, 900)
+    view = WebKit2.WebView()
+    janela.add(view)
+    janela.show_all()
+    gerente = view.get_user_content_manager()
+    gerente.register_script_message_handler("sonda")
+
+    def recebeu(_g: Any, resultado: Any) -> None:
+        lido.append(json.loads(resultado.get_js_value().to_string()))
+        Gtk.main_quit()
+
+    gerente.connect("script-message-received::sonda", recebeu)
+    view.load_html(pagina, "file:///07-lancadores.html")
+    guarda = GLib.timeout_add(30000, Gtk.main_quit)
+    try:
+        Gtk.main()
+    finally:
+        GLib.source_remove(guarda)
+        janela.destroy()
+    assert lido, "a página não respondeu em 30 s"
+    cartoes = {c["alvo"]: c for c in lido[0]["cartoes"]}
+    assert len({c["topo"] for c in cartoes.values()}) == 2 and len(
+        {c["largura"] for c in cartoes.values()}) == 1, (
+        CONTROLES_E66, "quatro cartões iguais, dois por fileira", cartoes)
+    for alvo, cor in (("jogador-1", "rgb(51, 102, 255)"), ("jogador-3", "rgb(34, 170, 85)")):
+        c = cartoes[alvo]
+        assert (c["borda"], c["grossura"], c["icone"]) == (cor, "3px", cor), (
+            CONTROLES_E66, "a borda e o ícone na cor do plástico do jogador", c)
+    assert cartoes["jogador-4"]["borda"] != cartoes["jogador-1"]["borda"]
+    assert all(c["faixa"] > c["largura"] * 0.5 for c in cartoes.values()), (
+        CONTROLES_E66, "o deslizante ocupa a linha do cartão", cartoes)

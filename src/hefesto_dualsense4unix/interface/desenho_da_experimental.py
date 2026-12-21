@@ -3134,9 +3134,9 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
     acoes = tuple(acoes) if mod else ()
     controles = controles if mod else ""
     gestao = (Gestao(mod, aparelhos, estado, em_curso, tuple(armada), desligada,
-                     bool(controles) and controles == aparelhos.grupo)
+                     bool(controles) and controles == aparelhos.grupo, vivo)
               if mod and aparelhos else None)
-    cc = ((controles, controles_dos_aparelhos_html(mod, estado, em_curso, desligada))
+    cc = ((controles, controles_dos_aparelhos_html(mod, estado, em_curso, desligada, vivo))
           if controles else ("", ""))
     com_painel = bool(mod and figuras_do_painel(opcoes, ()))
     if agora or acoes or gestao or livre_op or alvo_op or controles or com_painel:
@@ -3537,6 +3537,7 @@ class Gestao(NamedTuple):
     armada: tuple[str, ...] = ()
     desligada: bool = False
     controles: bool = False
+    vivo: Any = None
 
 
 GESTO_DA_ACAO = "acao-da-modificacao"
@@ -3782,7 +3783,7 @@ def _controles_no_cartao(g: Gestao, ap: Mapping[str, Any]) -> str:
     if not controles:
         return ""
     alvo = str(ap["id"])
-    com_rotulo = sum(1 for c in controles if c["tipo"] == "escolha") > 1
+    com_rotulo = sum(1 for c in controles if c["tipo"] in TIPOS_COM_ROTULO) > 1
     partes = []
     for c in controles:
         em_curso = (str(c["id"]), alvo) in g.em_curso
@@ -3790,24 +3791,46 @@ def _controles_no_cartao(g: Gestao, ap: Mapping[str, Any]) -> str:
                  else _miolo_do_controle(g.mod, alvo, c, em_curso, g.desligada))
         dica = f' data-dica="{_a(c["dica"])}"' if c.get("dica") and c["tipo"] != "chave" else ""
         rotulo = (f'<span class="mj-ap-cc-rot">{_e(c.get("rotulo") or "")}</span>'
-                  if com_rotulo and c["tipo"] == "escolha" and c.get("rotulo") else "")
-        partes.append(f'<span class="mj-ap-cc-um" data-controle-do-aparelho="{_a(c["id"])}"'
-                      f"{dica}>{rotulo}{miolo}</span>")
+                  if com_rotulo and c["tipo"] in TIPOS_COM_ROTULO and c.get("rotulo") else "")
+        linha = " mj-ap-cc-linha" if c["tipo"] == "deslizante" else ""
+        partes.append(f'<span class="mj-ap-cc-um{linha}" '
+                      f'data-controle-do-aparelho="{_a(c["id"])}"{dica}>{rotulo}{miolo}</span>')
     return f'<div class="mj-ap-cc">{"".join(partes)}</div>'
+
+
+TIPOS_COM_ROTULO = frozenset({"escolha", "deslizante"})
+_COR_DO_PLASTICO = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def plastico_do_aparelho(ap: Mapping[str, Any], vivo: Any) -> str:
+    jogador = ap.get("jogador")
+    if isinstance(jogador, bool) or not isinstance(jogador, int) or vivo is None:
+        return ""
+    cor = next((str(c.cor) for c in getattr(vivo, "controles", ()) if c.jogador == jogador), "")
+    return cor.lower() if _COR_DO_PLASTICO.fullmatch(cor) else ""
+
+
+def _com_plastico(ap: Mapping[str, Any], vivo: Any) -> tuple[str, str]:
+    cor = plastico_do_aparelho(ap, vivo)
+    return (" com-plastico", f' style="--mj-plastico:{cor}"') if cor else ("", "")
 
 
 def aparelhos_geridos_html(g: Gestao) -> str:
     cartoes = []
     for ap in _aparelhos_geridos(g.estado):
         como = como_esta(ap)
+        chave = _chave_do_aparelho(g, ap)
+        calado = g.controles and bool(chave) and ap.get("ligado") is False
+        meio = "" if calado else como.vivo
+        classe, estilo = _com_plastico(ap, g.vivo) if g.controles else ("", "")
         cartoes.append(
-            f'<div class="mj-ap{como.fora}" data-alvo="{_a(ap["id"])}"><div class="mj-ap-cab">'
-            f'{icone_html(ICONE_DO_APARELHO, como.cor)}'
+            f'<div class="mj-ap{como.fora}{classe}" data-alvo="{_a(ap["id"])}"{estilo}>'
+            f'<div class="mj-ap-cab">{icone_html(ICONE_DO_APARELHO, como.cor)}'
             f'<span class="mj-ap-nome">{_e(ap.get("nome") or ap["id"])}</span>'
             f'{bateria_html(ap.get("bateria"))}{_por_cento(ap.get("bateria"))}'
-            f'{_chave_do_aparelho(g, ap)}</div>{_barra_do_aparelho(g, ap)}'
-            f'<div class="mj-ap-meio">{como.vivo}</div>'
-            f'{_controles_no_cartao(g, ap)}'
+            f'{chave}</div>{_barra_do_aparelho(g, ap)}'
+            + (f'<div class="mj-ap-meio">{meio}</div>' if meio or not g.controles else "")
+            + f'{_controles_no_cartao(g, ap)}'
             f'<div class="mj-ap-pe">{_botoes_do_aparelho(g, ap)}</div></div>')
     busca = ANDAMENTO_DO_PAREAR.ver(g.mod, g.estado)
     if not cartoes:
@@ -4020,8 +4043,25 @@ def _botoes_do_controle(mod: str, alvo: str, c: Mapping[str, Any], opcoes: Seque
     return "".join(botoes)
 
 
+def _deslizante_do_controle(mod: str, alvo: str, c: Mapping[str, Any], em_curso: bool,
+                            desligada: bool = False) -> str:
+    v = c.get("valor")
+    v = c["minimo"] if isinstance(v, bool) or not isinstance(v, (int, float)) else v
+    unidade = str(c.get("unidade") or "")
+    gesto = ('disabled aria-disabled="true"' if desligada else
+             f'data-gesto="{GESTO_DA_ACAO}" data-v="{_a(valor_da_acao(mod, str(c["id"]), alvo))}"')
+    rotulo = str(c.get("rotulo") or c["id"])
+    return (f'<span class="ext-desl mj-cc-desl{" em-curso" if em_curso else ""}">'
+            f'<input type="range" min="{c["minimo"]:g}" max="{c["maximo"]:g}" '
+            f'step="{c["passo"]:g}" value="{v:g}" {gesto} aria-label="{_a(rotulo)}" '
+            f'oninput="{_NUMERO_AO_ARRASTAR}"><b data-unidade="{_a(unidade)}" data-zero="">'
+            f'{_e(numero_do_deslizante(f"{v:g}", unidade))}</b></span>')
+
+
 def _miolo_do_controle(mod: str, alvo: str, c: Mapping[str, Any], em_curso: bool,
                        desligada: bool = False) -> str:
+    if c["tipo"] == "deslizante":
+        return _deslizante_do_controle(mod, alvo, c, em_curso, desligada)
     opcoes = list(c.get("opcoes") or [])
     fileiras = ([[o for o in opcoes if not isinstance(o.get("cor"), list)],
                  [o for o in opcoes if isinstance(o.get("cor"), list)]]
@@ -4047,7 +4087,7 @@ def _linha_do_controle(mod: str, alvo: str, c: Mapping[str, Any], em_curso: bool
 
 def controles_dos_aparelhos_html(mod: str, estado: Mapping[str, Any] | None,
                                  em_curso: frozenset[tuple[str, str]] = frozenset(),
-                                 desligada: bool = False) -> str:
+                                 desligada: bool = False, vivo: Any = None) -> str:
     cartoes = []
     for ap in com_controles(estado):
         alvo = str(ap["id"])
@@ -4059,8 +4099,10 @@ def controles_dos_aparelhos_html(mod: str, estado: Mapping[str, Any] | None,
                                             desligada)
                          for c in controles if c is not cabeca)
         como = como_esta(ap)
+        classe, estilo = _com_plastico(ap, vivo)
         cartoes.append(
-            f'<div class="mj-ap mj-cc{como.fora}" data-alvo="{_a(alvo)}"><div class="mj-ap-cab">'
+            f'<div class="mj-ap mj-cc{como.fora}{classe}" data-alvo="{_a(alvo)}"{estilo}>'
+            f'<div class="mj-ap-cab">'
             f'{icone_html(ICONE_DO_APARELHO, como.cor)}'
             f'<span class="mj-ap-nome">{_e(ap.get("nome") or alvo)}</span>{chave}</div>'
             f"{linhas}</div>")

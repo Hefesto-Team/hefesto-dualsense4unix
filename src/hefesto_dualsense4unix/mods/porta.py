@@ -106,7 +106,10 @@ ESTADOS_DA_TRILHA = ("agindo", "desligada", "em_espera")
 FRASE_DA_SITUACAO = 120
 FRASE_DA_LEITURA = 60
 CONTROLES_DO_APARELHO = 6
-TIPOS_DO_CONTROLE = ("chave", "paleta", "escolha")
+TIPOS_DO_CONTROLE = ("chave", "paleta", "escolha", "deslizante")
+PASSOS_DO_DESLIZANTE = 21
+UNIDADE_DO_DESLIZANTE = 4
+JOGADORES_DO_APARELHO = (1, 2, 3, 4)
 ICONES_DO_CONTROLE = ("lampada",)
 OPCOES_DO_CONTROLE = 16
 CORES_DO_PONTO = 3
@@ -847,6 +850,10 @@ def _aparelho(bruto: Any, ids_das_acoes: frozenset[str] = frozenset()) -> dict[s
         if "id" not in saida or not _numero(bruto["barra"]):
             raise _recusa_do_estado("a barra de um aparelho é um número, no aparelho com id.")
         saida["barra"] = float(bruto["barra"])
+    if bruto.get("jogador") is not None:
+        if isinstance(bruto["jogador"], bool) or bruto["jogador"] not in JOGADORES_DO_APARELHO:
+            raise _recusa_do_estado("o jogador de um aparelho vai de 1 a 4, ou nulo.")
+        saida["jogador"] = bruto["jogador"]
     if bruto.get("controles") is not None:
         saida["controles"] = _controles_do_aparelho(bruto["controles"], "id" in saida,
                                                     ids_das_acoes)
@@ -873,7 +880,8 @@ def _controles_do_aparelho(bruto: Any, tem_id: bool,
 def _controle(bruto: Any) -> dict[str, Any]:
     if not isinstance(bruto, dict):
         raise _recusa_do_estado(
-            "cada controle é um objeto `{id, tipo, valor, opcoes, dica}`.")
+            "cada controle é um objeto `{id, tipo, valor, opcoes, dica}`; o deslizante leva "
+            "`minimo, maximo, passo, unidade` no lugar de `opcoes`.")
     tipo = bruto.get("tipo")
     if tipo not in TIPOS_DO_CONTROLE:
         raise _recusa_do_estado(f"o tipo de um controle é um de {', '.join(TIPOS_DO_CONTROLE)}.")
@@ -882,6 +890,14 @@ def _controle(bruto: Any) -> dict[str, Any]:
     if tipo == "chave":
         if not isinstance(valor, bool):
             raise _recusa_do_estado("o valor da chave é verdadeiro ou falso.")
+    elif tipo == "deslizante":
+        saida.update(_faixa_do_deslizante(bruto))
+        if valor is not None:
+            if not _numero(valor) or not saida["minimo"] <= valor <= saida["maximo"]:
+                raise _recusa_do_estado(
+                    "o valor do deslizante é um número dentro da faixa, ou nulo.")
+            numero = float(passo_do_deslizante(saida, valor))
+            valor = int(numero) if numero.is_integer() else numero
     else:
         saida["opcoes"] = _opcoes_do_controle(bruto.get("opcoes"), tipo)
         if valor is not None and valor not in {
@@ -899,6 +915,40 @@ def _controle(bruto: Any) -> dict[str, Any]:
                 f"o ícone de um controle é um de {', '.join(ICONES_DO_CONTROLE)}.")
         saida["icone"] = bruto["icone"]
     return saida
+
+
+def _faixa_do_deslizante(bruto: dict[str, Any]) -> dict[str, Any]:
+    minimo, maximo, passo = bruto.get("minimo"), bruto.get("maximo"), bruto.get("passo")
+    if not (_numero(minimo) and _numero(maximo) and _numero(passo)) or not (
+            minimo < maximo and passo > 0):
+        raise _recusa_do_estado("o deslizante leva mínimo menor que o máximo e passo positivo.")
+    passos = (maximo - minimo) / passo
+    if abs(passos - round(passos)) > 1e-9 or round(passos) + 1 > PASSOS_DO_DESLIZANTE:
+        raise _recusa_do_estado(
+            f"o passo do deslizante divide a faixa em até {PASSOS_DO_DESLIZANTE} valores.")
+    unidade = bruto.get("unidade")
+    faixa: dict[str, Any] = {"minimo": minimo, "maximo": maximo, "passo": passo,
+                             "unidade": "" if unidade in (None, "") else _curto(
+                                 unidade, "a unidade do deslizante", UNIDADE_DO_DESLIZANTE)}
+    degraus = [_numero_do_passo(minimo + n * passo) for n in range(round(passos) + 1)]
+    faixa["opcoes"] = [{"id": d, "rotulo": f"{d} {faixa['unidade']}".strip()} for d in degraus]
+    return faixa
+
+
+def _numero_do_passo(valor: float) -> str:
+    return f"{round(valor, 6):g}"
+
+
+def passo_do_deslizante(controle: dict[str, Any], valor: Any) -> str:
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        numero = math.nan
+    if not math.isfinite(numero):
+        raise ValueError("o deslizante pede um número.")
+    minimo, maximo, passo = controle["minimo"], controle["maximo"], controle["passo"]
+    numero = min(maximo, max(minimo, numero))
+    return _numero_do_passo(minimo + round((numero - minimo) / passo) * passo)
 
 
 def _opcoes_do_controle(bruto: Any, tipo: str) -> list[dict[str, Any]]:
