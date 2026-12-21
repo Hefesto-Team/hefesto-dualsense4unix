@@ -8,6 +8,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import onde
 import monta
 import aba02
+import mapa as _mapa
 from monta import MASCARAS, MESA, glifo, monta as montar, svg
 
 from hefesto_dualsense4unix.core import modos
@@ -356,16 +357,27 @@ ARTE_DOS_CONTROLES = onde.RAIZ / "assets" / "control-svg"
 SILHUETAS = {m.chave: m.silhueta for m in modos.MODOS}
 
 
+_FORA_DA_SILHUETA = ("grupo-invisiveis", "grupo-glifos", "grupo-luzes")
+
+
 def silhueta(chave: str) -> str:
     arquivo, estilo = SILHUETAS[chave]
     cru = (ARTE_DOS_CONTROLES / arquivo).read_text(encoding="utf-8")
-    cru = re.sub(r"<\?xml[^>]*\?>", "", cru).strip()
+    cru = re.sub(r"<\?xml[^>]*\?>|<!--.*?-->|<defs\b.*?</defs>", "", cru, flags=re.S).strip()
+    for gid in _FORA_DA_SILHUETA:
+        if f'<g id="{gid}"' in cru:
+            cru = _mapa._sem_o_grupo(cru, gid)
+    cru = re.sub(r"<title\b[^>]*>[^<]*</title>|<desc>[^<]*</desc>|<text\b.*?</text>"
+                 r'|<g class="miolo">.*?</g>', "", cru, flags=re.S)
+    cru = re.sub(r'\s(?:id|class|filter|role|aria-labelledby|pointer-events|data-[a-z-]+)="[^"]*"',
+                 "", cru)
+    cru = re.sub(r'(fill|stroke)="#[0-9a-fA-F]{3,8}"', r'\1="currentColor"', cru)
     raiz = re.search(r"<svg[^>]*>", cru)
     tag = re.sub(r'\s(?:width|height|xmlns:bx)="[^"]*"', "", raiz.group(0))
     classe = f"silhueta {estilo}".strip()
     tag = tag.replace("<svg", f'<svg class="{classe}" aria-hidden="true" focusable="false"', 1)
     corpo = "".join(linha.strip() for linha in cru[raiz.end():].splitlines())
-    return re.sub(r'"#(?:000|111)(?:000)?"', '"currentColor"', tag + corpo)
+    return tag + corpo
 
 
 ROTULO_DO_MODO = "rot-do-modo"

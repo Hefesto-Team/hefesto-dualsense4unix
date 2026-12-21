@@ -1,19 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0.948 -0.859 493.178 340.123" role="img" aria-labelledby="titulo-sn30"
-     data-controle="sn30" data-modelo="8BitDo SN30 Pro (modo Switch)">
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0.948 -0.859 493.178 340.123" role="img" aria-labelledby="titulo-sn30" data-controle="sn30" data-modelo="8BitDo SN30 Pro (modo Switch)" width="512" height="353.104">
   <title id="titulo-sn30">8BitDo SN30 Pro — mapa de peças e features</title>
 
 
-  <style>
-    svg[data-colorway="cinza"] .corpo { stroke: #9aa1ad; }
-    svg[data-colorway="preto"] .corpo { stroke: #2f333c; }
-    g[data-entrada]:hover > .peca,
-    g[data-feature]:hover > .peca,
-    g.marcada > .peca { stroke: #bd93f9; }
-    .oculta       { opacity: 0; }
-    .oculta.acesa { opacity: .95; }
-  </style>
-
-<g id="sn30pro" fill="none" stroke="#2f333c" stroke-linejoin="bevel" transform="translate(-18416 -15880)"><title>Desenho</title>
+  <g id="sn30pro" fill="none" stroke="#2f333c" stroke-linejoin="bevel" transform="translate(-18416 -15880)"><title>Desenho</title>
   <g id="corpo" data-feature="chassi">
       <title>Corpo</title>
       <path class="corpo" stroke-width="3.9" data-name="直线 2789" transform="translate(18830.771 16028.805)" d="M 0 0.004 L 0.008 0"/>
@@ -210,20 +200,20 @@
       <rect class="peca" fill="none" stroke="#2f333c" stroke-width="2.5" x="270" y="80" width="11" height="8" rx="1.5"/>
   </g>
 
-  <g id="feat-rumble" class="oculta" data-feature="rumble">
+  <g id="feat-rumble" class="oculta" data-feature="rumble" opacity="0">
       <title>Vibração</title>
       <ellipse cx="120" cy="200" rx="40" ry="40" fill="none" stroke="#bd93f9" stroke-width="3.9" stroke-dasharray="9 7"/>
       <ellipse cx="375" cy="200" rx="40" ry="40" fill="none" stroke="#bd93f9" stroke-width="3.9" stroke-dasharray="9 7"/>
   </g>
-  <g id="feat-giroscopio" class="oculta" data-feature="giroscopio">
+  <g id="feat-giroscopio" class="oculta" data-feature="giroscopio" opacity="0">
       <title>Giroscópio</title>
       <rect x="222" y="150" width="50" height="50" rx="8" fill="none" stroke="#bd93f9" stroke-width="3.9" stroke-dasharray="9 7"/>
   </g>
-  <g id="feat-acelerometro" class="oculta" data-feature="acelerometro">
+  <g id="feat-acelerometro" class="oculta" data-feature="acelerometro" opacity="0">
       <title>Acelerômetro</title>
       <rect x="210" y="138" width="74" height="74" rx="12" fill="none" stroke="#bd93f9" stroke-width="3.9" stroke-dasharray="9 7"/>
   </g>
-  <g id="feat-bateria" class="oculta" data-feature="bateria">
+  <g id="feat-bateria" class="oculta" data-feature="bateria" opacity="0">
       <title>Bateria</title>
       <rect x="200" y="235" width="94" height="30" rx="8" fill="none" stroke="#bd93f9" stroke-width="3.9" stroke-dasharray="9 7"/>
   </g>

@@ -1,13 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 72" fill="none" stroke="#111" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
-  <path d="M14 18Q24 9 40 12H60Q76 9 86 18Q95 27 97 52Q98 68 87 68Q78 68 72 56Q68 49 60 49H40Q32 49 28 56Q22 68 13 68Q2 68 3 52Q5 27 14 18Z"/>
-  <circle cx="25" cy="28" r="6.5"/>
-  <path d="M39 34V46M33 40H45"/>
-  <circle cx="61" cy="40" r="6.5"/>
-  <circle cx="76" cy="22" r="2.6"/>
-  <circle cx="83" cy="28" r="2.6"/>
-  <circle cx="76" cy="34" r="2.6"/>
-  <circle cx="69" cy="28" r="2.6"/>
-  <path d="M40 21H45M55 21H60M57.5 18.5V23.5"/>
-  <rect x="42" y="27" width="3" height="3"/>
-  <circle cx="56.5" cy="28.5" r="1.6"/>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.1 -3.33 111.97 81.87" width="1160" height="848" data-controle="nintendo" data-modelo="Nintendo Switch Pro Controller" fill="none" stroke="currentColor" stroke-width="0.55" stroke-linejoin="round" stroke-linecap="round" pointer-events="all">
+  <title>Nintendo Switch Pro Controller — ícone</title>
+  <desc>Nintendo Switch Pro Controller, desenhado sobre «Nintendo Switch Pro Controller Smash Bros (cropped).jpg» (TaurusEmerald, CC BY-SA 4.0, Wikimedia Commons), na escala de 152 por 106 mm</desc>
+  <g id="grupo-chassi">
+    <title>Chassi</title>
+    <g id="corpo" class="z-chassi" data-feature="chassi"><title>Corpo</title><path class="peca" d="M 53.88 0 C 50.2 0 46.5 -0.18 42.84 -0.16 C 39.18 -0.13 35.06 -0.03 31.95 0.16 C 28.84 0.34 26.38 0.61 24.17 0.93 C 21.97 1.26 20.41 1.58 18.73 2.1 C 17.04 2.62 15.49 3.2 14.06 4.04 C 12.64 4.89 11.28 5.99 10.17 7.16 C 9.07 8.32 8.23 9.62 7.45 11.04 C 6.67 12.47 6.03 14.16 5.51 15.71 C 4.99 17.27 4.66 18.82 4.34 20.38 C 4.02 21.93 3.89 23.36 3.56 25.04 C 3.24 26.73 2.82 28.54 2.4 30.49 C 1.97 32.43 1.38 34.64 1 36.71 C 0.61 38.78 0.28 40.73 0.06 42.93 C -0.16 45.14 -0.29 47.6 -0.33 49.93 C -0.37 52.27 -0.34 54.73 -0.17 56.93 C 0 59.14 0.28 61.21 0.68 63.16 C 1.09 65.1 1.54 66.91 2.24 68.6 C 2.94 70.28 3.89 72.03 4.88 73.27 C 5.88 74.5 7.09 75.41 8.23 75.99 C 9.37 76.57 10.56 76.73 11.73 76.77 C 12.9 76.81 14.15 76.65 15.23 76.22 C 16.3 75.79 17.32 75.15 18.18 74.2 C 19.05 73.25 19.8 71.87 20.44 70.54 C 21.07 69.22 21.54 67.76 22 66.27 C 22.45 64.78 22.77 63 23.16 61.6 C 23.55 60.2 23.87 58.97 24.33 57.87 C 24.78 56.76 25.07 55.66 25.88 54.99 C 26.7 54.31 27.18 54.07 29.23 53.82 C 31.28 53.58 34.06 53.59 38.17 53.51 C 42.28 53.43 48.65 53.36 53.88 53.36 C 59.12 53.36 65.49 53.43 69.6 53.51 C 73.7 53.59 76.49 53.58 78.54 53.82 C 80.59 54.07 81.07 54.31 81.88 54.99 C 82.7 55.66 82.99 56.76 83.44 57.87 C 83.89 58.97 84.22 60.2 84.61 61.6 C 84.99 63 85.32 64.78 85.77 66.27 C 86.23 67.76 86.69 69.22 87.33 70.54 C 87.96 71.87 88.72 73.25 89.58 74.2 C 90.45 75.15 91.46 75.79 92.54 76.22 C 93.62 76.65 94.87 76.81 96.04 76.77 C 97.21 76.73 98.4 76.57 99.54 75.99 C 100.68 75.41 101.89 74.5 102.88 73.27 C 103.88 72.03 104.83 70.28 105.53 68.6 C 106.23 66.91 106.68 65.1 107.08 63.16 C 107.49 61.21 107.77 59.14 107.94 56.93 C 108.11 54.73 108.13 52.27 108.09 49.93 C 108.06 47.6 107.93 45.14 107.71 42.93 C 107.49 40.73 107.16 38.78 106.77 36.71 C 106.38 34.64 105.8 32.43 105.37 30.49 C 104.94 28.54 104.53 26.73 104.21 25.04 C 103.88 23.36 103.75 21.93 103.43 20.38 C 103.1 18.82 102.78 17.27 102.26 15.71 C 101.74 14.16 101.09 12.47 100.32 11.04 C 99.54 9.62 98.7 8.32 97.59 7.16 C 96.49 5.99 95.13 4.89 93.71 4.04 C 92.28 3.2 90.72 2.62 89.04 2.1 C 87.35 1.58 85.8 1.26 83.59 0.93 C 81.39 0.61 78.93 0.34 75.82 0.16 C 72.71 -0.03 68.58 -0.13 64.93 -0.16 C 61.27 -0.18 57.57 0 53.88 0 Z"/></g>
+  </g>
+  <g id="grupo-ombros">
+    <title>Ombros e gatilhos</title>
+    <g id="l" class="z-ombros" data-entrada="l"><title>L</title><path class="peca" d="M 10.02 8.09 C 10.46 7.29 12.61 5.5 14.22 4.51 C 15.82 3.53 17.68 2.77 19.66 2.18 C 21.65 1.58 25 0.86 26.12 0.93 C 27.23 1.01 27.3 2.18 26.35 2.64 C 25.4 3.11 22.23 3.19 20.44 3.73 C 18.65 4.28 17.1 4.98 15.62 5.91 C 14.14 6.84 12.51 8.97 11.57 9.33 C 10.64 9.7 9.58 8.89 10.02 8.09 Z"/></g>
+    <g id="zl" class="z-ombros" data-entrada="zl" data-posicao="face-traseira"><title>ZL</title><path class="peca" d="M 10.95 4.2 C 11.46 3.5 13.65 2.18 15.23 1.4 C 16.81 0.62 18.56 0.03 20.44 -0.47 C 22.32 -0.96 25.46 -1.61 26.51 -1.56 C 27.56 -1.5 27.65 -0.6 26.74 -0.16 C 25.83 0.29 22.81 0.54 21.06 1.09 C 19.31 1.63 17.72 2.36 16.24 3.11 C 14.76 3.86 13.08 5.42 12.2 5.6 C 11.31 5.78 10.45 4.9 10.95 4.2 Z"/></g>
+    <g id="r" class="z-ombros" data-entrada="r"><title>R</title><path class="peca" d="M 97.75 8.09 C 97.31 7.29 95.16 5.5 93.55 4.51 C 91.94 3.53 90.09 2.77 88.11 2.18 C 86.12 1.58 82.77 0.86 81.65 0.93 C 80.54 1.01 80.47 2.18 81.42 2.64 C 82.36 3.11 85.54 3.19 87.33 3.73 C 89.12 4.28 90.67 4.98 92.15 5.91 C 93.63 6.84 95.26 8.97 96.19 9.33 C 97.13 9.7 98.19 8.89 97.75 8.09 Z"/></g>
+    <g id="zr" class="z-ombros" data-entrada="zr" data-posicao="face-traseira"><title>ZR</title><path class="peca" d="M 96.82 4.2 C 96.31 3.5 94.12 2.18 92.54 1.4 C 90.96 0.62 89.21 0.03 87.33 -0.47 C 85.45 -0.96 82.31 -1.61 81.26 -1.56 C 80.21 -1.5 80.12 -0.6 81.03 -0.16 C 81.94 0.29 84.96 0.54 86.71 1.09 C 88.46 1.63 90.05 2.36 91.53 3.11 C 93.01 3.86 94.69 5.42 95.57 5.6 C 96.45 5.78 97.32 4.9 96.82 4.2 Z"/></g>
+  </g>
+  <g id="grupo-face">
+    <title>Botões da face</title>
+    <g id="x" class="z-face" data-entrada="x"><title>Botão X</title><path class="peca" d="M 81.75 12.76 a 3.4 3.4 0 1 0 6.81 0 a 3.4 3.4 0 1 0 -6.81 0 Z"/></g>
+    <g id="a" class="z-face" data-entrada="a"><title>Botão A</title><path class="peca" d="M 90.68 20.77 a 3.4 3.4 0 1 0 6.81 0 a 3.4 3.4 0 1 0 -6.81 0 Z"/></g>
+    <g id="b" class="z-face" data-entrada="b"><title>Botão B</title><path class="peca" d="M 81.75 28.79 a 3.4 3.4 0 1 0 6.81 0 a 3.4 3.4 0 1 0 -6.81 0 Z"/></g>
+    <g id="y" class="z-face" data-entrada="y"><title>Botão Y</title><path class="peca" d="M 72.81 20.77 a 3.4 3.4 0 1 0 6.81 0 a 3.4 3.4 0 1 0 -6.81 0 Z"/></g>
+  </g>
+  <g id="grupo-direcional">
+    <title>Direcional</title>
+    <path class="detalhe" d="M 33.17 32.83 H 38.16 A 0.62 0.62 0 0 1 38.78 33.45 V 38.44 A 0.62 0.62 0 0 1 38.16 39.07 H 33.17 A 0.62 0.62 0 0 1 32.54 38.44 V 33.45 A 0.62 0.62 0 0 1 33.17 32.83 Z"/>
+    <g id="dpad_up" class="z-direcional" data-entrada="dpad_up"><title>Direcional cima</title><path class="peca" d="M 33.95 27.01 H 37.38 A 1.4 1.4 0 0 1 38.78 28.42 V 31.42 A 1.4 1.4 0 0 1 37.38 32.83 H 33.95 A 1.4 1.4 0 0 1 32.54 31.42 V 28.42 A 1.4 1.4 0 0 1 33.95 27.01 Z"/></g>
+    <g id="dpad_right" class="z-direcional" data-entrada="dpad_right"><title>Direcional direita</title><path class="peca" d="M 40.19 32.83 H 43.19 A 1.4 1.4 0 0 1 44.6 34.23 V 37.66 A 1.4 1.4 0 0 1 43.19 39.07 H 40.19 A 1.4 1.4 0 0 1 38.78 37.66 V 34.23 A 1.4 1.4 0 0 1 40.19 32.83 Z"/></g>
+    <g id="dpad_down" class="z-direcional" data-entrada="dpad_down"><title>Direcional baixo</title><path class="peca" d="M 33.95 39.07 H 37.38 A 1.4 1.4 0 0 1 38.78 40.47 V 43.48 A 1.4 1.4 0 0 1 37.38 44.88 H 33.95 A 1.4 1.4 0 0 1 32.54 43.48 V 40.47 A 1.4 1.4 0 0 1 33.95 39.07 Z"/></g>
+    <g id="dpad_left" class="z-direcional" data-entrada="dpad_left"><title>Direcional esquerda</title><path class="peca" d="M 28.13 32.83 H 31.14 A 1.4 1.4 0 0 1 32.54 34.23 V 37.66 A 1.4 1.4 0 0 1 31.14 39.07 H 28.13 A 1.4 1.4 0 0 1 26.73 37.66 V 34.23 A 1.4 1.4 0 0 1 28.13 32.83 Z"/></g>
+  </g>
+  <g id="grupo-analogicos">
+    <title>Analógicos</title>
+    <path class="detalhe" d="M 12.9 21.13 a 9.71 9.71 0 1 0 19.43 0 a 9.71 9.71 0 1 0 -19.43 0 Z"/>
+    <g id="stick_l" class="z-analogicos" data-entrada="stick_l" data-clique="l3"><title>Analógico esquerdo (L3)</title><path class="peca" d="M 16.52 21.13 a 6.1 6.1 0 1 0 12.19 0 a 6.1 6.1 0 1 0 -12.19 0 Z"/><g class="miolo"><path d="M 18.84 21.13 a 3.78 3.78 0 1 0 7.56 0 a 3.78 3.78 0 1 0 -7.56 0 Z"/></g></g>
+    <path class="detalhe" d="M 61.26 36.66 a 9.71 9.71 0 1 0 19.43 0 a 9.71 9.71 0 1 0 -19.43 0 Z"/>
+    <g id="stick_r" class="z-analogicos" data-entrada="stick_r" data-clique="r3"><title>Analógico direito (R3)</title><path class="peca" d="M 64.87 36.66 a 6.1 6.1 0 1 0 12.19 0 a 6.1 6.1 0 1 0 -12.19 0 Z"/><g class="miolo"><path d="M 67.19 36.66 a 3.78 3.78 0 1 0 7.56 0 a 3.78 3.78 0 1 0 -7.56 0 Z"/></g></g>
+  </g>
+  <g id="grupo-centro">
+    <title>Botões do centro</title>
+    <g id="minus" class="z-centro" data-entrada="minus"><title>Menos</title><path class="peca" d="M 36.94 12.19 a 2.41 2.41 0 1 0 4.82 0 a 2.41 2.41 0 1 0 -4.82 0 Z"/></g>
+    <g id="plus" class="z-centro" data-entrada="plus"><title>Mais</title><path class="peca" d="M 66.01 12.19 a 2.41 2.41 0 1 0 4.82 0 a 2.41 2.41 0 1 0 -4.82 0 Z"/></g>
+    <g id="capture" class="z-centro" data-entrada="capture"><title>Captura</title><path class="peca" d="M 44.31 18.65 H 47.15 A 0.85 0.85 0 0 1 48 19.5 V 22.33 A 0.85 0.85 0 0 1 47.15 23.18 H 44.31 A 0.85 0.85 0 0 1 43.46 22.33 V 19.5 A 0.85 0.85 0 0 1 44.31 18.65 Z"/></g>
+    <g id="home" class="z-centro" data-entrada="home"><title>Home</title><path class="peca" d="M 59.34 20.92 a 2.62 2.62 0 1 0 5.25 0 a 2.62 2.62 0 1 0 -5.25 0 Z"/></g>
+  </g>
 </svg>

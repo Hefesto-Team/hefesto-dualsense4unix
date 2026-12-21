@@ -1,8 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 72" fill="none" stroke="#111" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
-  <path d="M20 18H80Q94 18 96 40Q98 64 86 64Q78 64 72 52H28Q22 64 14 64Q2 64 4 40Q6 18 20 18Z"/>
-  <path d="M26 30V42M20 36H32"/>
-  <circle cx="74" cy="30" r="2.6"/>
-  <circle cx="80" cy="36" r="2.6"/>
-  <circle cx="74" cy="42" r="2.6"/>
-  <circle cx="68" cy="36" r="2.6"/>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.07 -5.6 108.62 69.06" width="1160" height="737" data-controle="generico" data-modelo="Controle genérico" fill="none" stroke="currentColor" stroke-width="0.55" stroke-linejoin="round" stroke-linecap="round" pointer-events="all">
+  <title>Controle genérico — mapa de peças</title>
+  <desc>Controle genérico, sem marca, no traço dos outros desenhos</desc>
+  <g id="grupo-chassi">
+    <title>Chassi</title>
+    <g id="corpo" class="z-chassi" data-feature="chassi"><title>Corpo</title><path class="peca" d="M 54.24 1.84 C 50.81 1.84 46.85 1.91 43.96 1.84 C 41.06 1.77 39.47 1.68 36.87 1.42 C 34.27 1.16 30.96 0.35 28.36 0.28 C 25.76 0.21 23.4 0.52 21.27 0.99 C 19.14 1.47 17.25 2.1 15.6 3.12 C 13.94 4.14 12.64 5.36 11.34 7.09 C 10.04 8.82 8.86 11.11 7.8 13.47 C 6.74 15.83 5.79 18.32 4.96 21.27 C 4.14 24.22 3.38 27.89 2.84 31.2 C 2.29 34.5 1.89 38.05 1.7 41.12 C 1.51 44.19 1.47 47.15 1.7 49.63 C 1.94 52.11 2.34 54.24 3.12 56.01 C 3.9 57.78 5.13 59.32 6.38 60.26 C 7.63 61.21 9.34 61.68 10.63 61.68 C 11.93 61.68 13 61.21 14.18 60.26 C 15.36 59.32 16.43 57.55 17.72 56.01 C 19.02 54.47 20.44 52.58 21.98 51.05 C 23.52 49.51 25.17 47.98 26.94 46.79 C 28.71 45.61 30.49 44.62 32.61 43.96 C 34.74 43.3 37.34 43.06 39.7 42.82 C 42.07 42.59 44.37 42.59 46.79 42.54 C 49.22 42.49 51.76 42.54 54.24 42.54 C 56.72 42.54 59.26 42.49 61.68 42.54 C 64.11 42.59 66.41 42.59 68.77 42.82 C 71.14 43.06 73.74 43.3 75.86 43.96 C 77.99 44.62 79.76 45.61 81.53 46.79 C 83.31 47.98 84.96 49.51 86.5 51.05 C 88.03 52.58 89.45 54.47 90.75 56.01 C 92.05 57.55 93.12 59.32 94.3 60.26 C 95.48 61.21 96.54 61.68 97.84 61.68 C 99.14 61.68 100.84 61.21 102.1 60.26 C 103.35 59.32 104.58 57.78 105.36 56.01 C 106.14 54.24 106.54 52.11 106.78 49.63 C 107.01 47.15 106.96 44.19 106.78 41.12 C 106.59 38.05 106.18 34.5 105.64 31.2 C 105.1 27.89 104.34 24.22 103.51 21.27 C 102.69 18.32 101.74 15.83 100.68 13.47 C 99.61 11.11 98.43 8.82 97.13 7.09 C 95.83 5.36 94.53 4.14 92.88 3.12 C 91.22 2.1 89.33 1.47 87.21 0.99 C 85.08 0.52 82.72 0.21 80.12 0.28 C 77.52 0.35 74.21 1.16 71.61 1.42 C 69.01 1.68 67.41 1.77 64.52 1.84 C 61.62 1.91 57.67 1.84 54.24 1.84 Z"/></g>
+  </g>
+  <g id="grupo-ombros">
+    <title>Ombros e gatilhos</title>
+    <g id="tl" class="z-ombros" data-entrada="tl"><title>Ombro esquerdo</title><path class="peca" d="M 12.76 4.96 C 13.35 4.11 16.07 2.51 18.43 1.7 C 20.8 0.9 24.34 0.26 26.94 0.14 C 29.54 0.02 32.97 0.52 34.03 0.99 C 35.1 1.47 34.5 2.74 33.32 2.98 C 32.14 3.21 29.19 2.29 26.94 2.41 C 24.7 2.53 21.86 2.95 19.85 3.69 C 17.84 4.42 16.07 6.59 14.89 6.81 C 13.71 7.02 12.17 5.81 12.76 4.96 Z"/></g>
+    <g id="tl2" class="z-ombros" data-entrada="tl2" data-posicao="face-traseira"><title>Gatilho esquerdo</title><path class="peca" d="M 17.02 0 C 17.61 -0.76 20.09 -2.2 21.98 -2.84 C 23.87 -3.47 26.35 -3.83 28.36 -3.83 C 30.37 -3.83 33.2 -3.31 34.03 -2.84 C 34.86 -2.36 34.27 -1.18 33.32 -0.99 C 32.38 -0.8 30.13 -1.73 28.36 -1.7 C 26.59 -1.68 24.34 -1.42 22.69 -0.85 C 21.03 -0.28 19.38 1.56 18.43 1.7 C 17.49 1.84 16.43 0.76 17.02 0 Z"/></g>
+    <g id="tr" class="z-ombros" data-entrada="tr"><title>Ombro direito</title><path class="peca" d="M 95.71 4.96 C 95.12 4.11 92.41 2.51 90.04 1.7 C 87.68 0.9 84.13 0.26 81.53 0.14 C 78.94 0.02 75.51 0.52 74.44 0.99 C 73.38 1.47 73.97 2.74 75.15 2.98 C 76.34 3.21 79.29 2.29 81.53 2.41 C 83.78 2.53 86.62 2.95 88.62 3.69 C 90.63 4.42 92.41 6.59 93.59 6.81 C 94.77 7.02 96.31 5.81 95.71 4.96 Z"/></g>
+    <g id="tr2" class="z-ombros" data-entrada="tr2" data-posicao="face-traseira"><title>Gatilho direito</title><path class="peca" d="M 91.46 0 C 90.87 -0.76 88.39 -2.2 86.5 -2.84 C 84.61 -3.47 82.13 -3.83 80.12 -3.83 C 78.11 -3.83 75.27 -3.31 74.44 -2.84 C 73.62 -2.36 74.21 -1.18 75.15 -0.99 C 76.1 -0.8 78.34 -1.73 80.12 -1.7 C 81.89 -1.68 84.13 -1.42 85.79 -0.85 C 87.44 -0.28 89.1 1.56 90.04 1.7 C 90.99 1.84 92.05 0.76 91.46 0 Z"/></g>
+  </g>
+  <g id="grupo-face">
+    <title>Botões da face</title>
+    <g id="north" class="z-face" data-entrada="north"><title>Botão de cima</title><path class="peca" d="M 80.19 10.35 a 3.12 3.12 0 1 0 6.24 0 a 3.12 3.12 0 1 0 -6.24 0 Z"/></g>
+    <g id="east" class="z-face" data-entrada="east"><title>Botão de direita</title><path class="peca" d="M 86.85 17.02 a 3.12 3.12 0 1 0 6.24 0 a 3.12 3.12 0 1 0 -6.24 0 Z"/></g>
+    <g id="south" class="z-face" data-entrada="south"><title>Botão de baixo</title><path class="peca" d="M 80.19 23.68 a 3.12 3.12 0 1 0 6.24 0 a 3.12 3.12 0 1 0 -6.24 0 Z"/></g>
+    <g id="west" class="z-face" data-entrada="west"><title>Botão de esquerda</title><path class="peca" d="M 73.52 17.02 a 3.12 3.12 0 1 0 6.24 0 a 3.12 3.12 0 1 0 -6.24 0 Z"/></g>
+  </g>
+  <g id="grupo-direcional">
+    <title>Direcional</title>
+    <path class="detalhe" d="M 23.01 14.32 H 27.32 A 0.54 0.54 0 0 1 27.86 14.86 V 19.17 A 0.54 0.54 0 0 1 27.32 19.71 H 23.01 A 0.54 0.54 0 0 1 22.48 19.17 V 14.86 A 0.54 0.54 0 0 1 23.01 14.32 Z"/>
+    <g id="dpad_up" class="z-direcional" data-entrada="dpad_up"><title>Direcional cima</title><path class="peca" d="M 23.69 9.22 H 26.65 A 1.21 1.21 0 0 1 27.86 10.43 V 13.11 A 1.21 1.21 0 0 1 26.65 14.32 H 23.69 A 1.21 1.21 0 0 1 22.48 13.11 V 10.43 A 1.21 1.21 0 0 1 23.69 9.22 Z"/></g>
+    <g id="dpad_right" class="z-direcional" data-entrada="dpad_right"><title>Direcional direita</title><path class="peca" d="M 29.08 14.32 H 31.76 A 1.21 1.21 0 0 1 32.97 15.53 V 18.5 A 1.21 1.21 0 0 1 31.76 19.71 H 29.08 A 1.21 1.21 0 0 1 27.86 18.5 V 15.53 A 1.21 1.21 0 0 1 29.08 14.32 Z"/></g>
+    <g id="dpad_down" class="z-direcional" data-entrada="dpad_down"><title>Direcional baixo</title><path class="peca" d="M 23.69 19.71 H 26.65 A 1.21 1.21 0 0 1 27.86 20.92 V 23.6 A 1.21 1.21 0 0 1 26.65 24.81 H 23.69 A 1.21 1.21 0 0 1 22.48 23.6 V 20.92 A 1.21 1.21 0 0 1 23.69 19.71 Z"/></g>
+    <g id="dpad_left" class="z-direcional" data-entrada="dpad_left"><title>Direcional esquerda</title><path class="peca" d="M 18.58 14.32 H 21.26 A 1.21 1.21 0 0 1 22.48 15.53 V 18.5 A 1.21 1.21 0 0 1 21.26 19.71 H 18.58 A 1.21 1.21 0 0 1 17.37 18.5 V 15.53 A 1.21 1.21 0 0 1 18.58 14.32 Z"/></g>
+  </g>
+  <g id="grupo-analogicos">
+    <title>Analógicos</title>
+    <path class="detalhe" d="M 31.48 32.61 a 7.52 7.52 0 1 0 15.03 0 a 7.52 7.52 0 1 0 -15.03 0 Z"/>
+    <g id="stick_l" class="z-analogicos" data-entrada="stick_l" data-clique="l3"><title>Analógico esquerdo</title><path class="peca" d="M 34.32 32.61 a 4.68 4.68 0 1 0 9.36 0 a 4.68 4.68 0 1 0 -9.36 0 Z"/><g class="miolo"><path d="M 36.09 32.61 a 2.9 2.9 0 1 0 5.8 0 a 2.9 2.9 0 1 0 -5.8 0 Z"/></g></g>
+    <path class="detalhe" d="M 61.97 32.61 a 7.52 7.52 0 1 0 15.03 0 a 7.52 7.52 0 1 0 -15.03 0 Z"/>
+    <g id="stick_r" class="z-analogicos" data-entrada="stick_r" data-clique="r3"><title>Analógico direito</title><path class="peca" d="M 64.8 32.61 a 4.68 4.68 0 1 0 9.36 0 a 4.68 4.68 0 1 0 -9.36 0 Z"/><g class="miolo"><path d="M 66.58 32.61 a 2.9 2.9 0 1 0 5.8 0 a 2.9 2.9 0 1 0 -5.8 0 Z"/></g></g>
+  </g>
+  <g id="grupo-centro">
+    <title>Botões do centro</title>
+    <g id="select" class="z-centro" data-entrada="select"><title>Select</title><path class="peca" d="M 46.3 15.95 H 48.71 A 1.06 1.06 0 0 1 49.77 17.02 V 17.02 A 1.06 1.06 0 0 1 48.71 18.08 H 46.3 A 1.06 1.06 0 0 1 45.23 17.02 V 17.02 A 1.06 1.06 0 0 1 46.3 15.95 Z"/></g>
+    <g id="start" class="z-centro" data-entrada="start"><title>Start</title><path class="peca" d="M 59.77 15.95 H 62.18 A 1.06 1.06 0 0 1 63.24 17.02 V 17.02 A 1.06 1.06 0 0 1 62.18 18.08 H 59.77 A 1.06 1.06 0 0 1 58.71 17.02 V 17.02 A 1.06 1.06 0 0 1 59.77 15.95 Z"/></g>
+    <g id="mode" class="z-centro" data-entrada="mode"><title>Botão central</title><path class="peca" d="M 51.54 9.22 a 2.69 2.69 0 1 0 5.39 0 a 2.69 2.69 0 1 0 -5.39 0 Z"/></g>
+  </g>
 </svg>

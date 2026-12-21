@@ -34,11 +34,11 @@ MODOS: tuple[Modo, ...] = (
     Modo("navegacao", NO_SERVICO_NAVEGACAO, LIGADO, "Navegação", "Navegação",
          "Navegação", (255, 184, 108), ("teclado-e-mouse.svg", "traco")),
     Modo("nativo", NO_SERVICO_NATIVO, DESLIGADO, "Nativo", "Nativo",
-         "Nativo", (248, 248, 242), ("dualsense-edge.svg", "traco")),
+         "Nativo", (248, 248, 242), ("dualsense-edge.svg", "contorno")),
     Modo("steam", NO_SERVICO_STEAM_INPUT, DESLIGADO, "Steam Input", "Steam Input",
          "Steam Input", (139, 233, 253), ("steam.svg", "traco")),
     Modo("nintendo", NO_SERVICO_NINTENDO, DESLIGADO, "Nintendo Pro", "Nintendo Pro",
-         "Pelo canal do Pro Controller", (189, 147, 249), ("Nintendo-pro_controller.svg", "")),
+         "Pelo canal do Pro Controller", (189, 147, 249), ("nintendo-pro.svg", "traco")),
 )
 
 POR_CHAVE: dict[str, Modo] = {m.chave: m for m in MODOS}
