@@ -1070,7 +1070,7 @@ CORES_NA_REGUA = COR_NA_REGUA
 CORES_NA_SALA = COR_NA_SALA
 _RAIZ_DAS_CORES_DOS_TIPOS = ";".join(
     [f"--c-{tipo}:{cor}" for tipo, cor in CORES_NA_REGUA.items()]
-    + [f"--sala-{tipo}:{cor}" for tipo, cor in CORES_NA_SALA.items()])
+    + [f"--sala-{tipo}:{cor}" for tipo, cor in CORES_NA_SALA.items()] + ["--c-vazio:#1b1c24"])
 
 
 CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
@@ -1218,7 +1218,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
                        font:inherit;text-align:left}
   .radio button.rotulo:hover{border-color:var(--purple);color:var(--fg)}
   .radio button.rotulo:focus-visible{outline:2px solid var(--purple);outline-offset:1px}
-  .radio .espectro{--vazio:#1b1c24}
+  .radio .espectro{--vazio:var(--c-vazio)}
   .radio .ar{display:flex;flex-direction:column;gap:7px}
   .radio .ar-grupo{display:flex;align-items:center;gap:8px;font-size:12px;
                    color:var(--fg);margin-top:6px}
@@ -1349,7 +1349,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .df-cx[data-passo="nada"] .df-fala[data-passo="nada"]{display:flex}
   .df-diz{margin:0;font-size:17px;font-weight:600;color:var(--fg);line-height:1.3}
   .df-sub{margin:0;font-size:13px;color:var(--texto-suave);line-height:1.5}
-  .df-fim{--vazio:#1b1c24;display:flex;flex-direction:column;gap:7px}
+  .df-fim{--vazio:var(--c-vazio);display:flex;flex-direction:column;gap:7px}
   .df-fim:empty{display:none}
   .df-fim .ar-faixa{display:grid;grid-template-columns:repeat(79,minmax(0,1fr));gap:1px;height:14px}
   .df-fim .ar-faixa i{display:block;background:var(--vazio);border-radius:1px}

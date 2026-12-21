@@ -52,6 +52,13 @@
       "de": ".pagina { --texto-suave: var(--texto-do-mapa); --texto-mudo: var(--texto-do-mapa); }",
       "para": ".pagina { --texto-suave: #f8f8f2; --texto-mudo: #f8f8f2; }",
       "antigos": []
+    },
+    {
+      "o_que": "o vazio do espectro do rádio cravado num seletor, que nenhum tema troca, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+      "de": ".radio .espectro{--vazio:var(--c-vazio)}",
+      "para": ".radio .espectro{--vazio:#1b1c24}",
+      "antigos": []
     }
   ],
   "nao_mordem": []

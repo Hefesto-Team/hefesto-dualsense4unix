@@ -596,3 +596,14 @@ def test_o_voltar_do_mapa_das_portas_se_le_no_claro_e_o_escuro_segue_branco(tmp_
     razao = tema.contraste(no_claro["letra"], no_claro["fundo"])
     assert razao >= 4.5, f"o Voltar no Claro tem {razao:.2f}:1: {no_claro}"
     assert (no_claro["suave"], no_claro["mudo"]) == ("#1c1e29", "#1c1e29"), no_claro
+
+
+def test_o_vazio_do_espectro_le_a_variavel_que_o_tema_troca():
+    from hefesto_dualsense4unix.interface import aba08
+    from hefesto_dualsense4unix.mods import tema
+
+    texto = (RAIZ / "src/hefesto_dualsense4unix/interface/aba08.py").read_text(encoding="utf-8")
+    valores = re.findall(r"--vazio:([^;}]+)", texto)
+    assert valores and set(valores) == {"var(--c-vazio)"}, valores
+    assert "--c-vazio:" in aba08._RAIZ_DAS_CORES_DOS_TIPOS and tema.token_permitido("--c-vazio")
+
