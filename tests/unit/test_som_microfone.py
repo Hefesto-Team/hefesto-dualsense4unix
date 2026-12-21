@@ -1355,7 +1355,7 @@ def test_pedido_de_mic_nunca_usa_o_report_id_do_kernel() -> None:
 def test_extrai_71_bytes_de_opus_do_report_de_audio() -> None:
     quadro = bytes(range(bt.MIC_OPUS_LEN))
     assert bt.frame_opus_do_report(_report_de_audio(quadro)) == quadro, (
-        "audio.microfone: no rádio, a voz chega em quadros agente no relato")
+        "audio.microfone: no rádio, a voz chega comprimida no relato do controle")
 
 
 def test_janela_do_opus_encaixa_exatamente_antes_do_crc() -> None:

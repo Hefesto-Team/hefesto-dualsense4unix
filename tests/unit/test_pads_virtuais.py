@@ -17864,6 +17864,38 @@ class TestBlueprint:
     def test_path_fora_do_padrao_e_recusado(self, path: str) -> None:
         assert uhid_gamepad.capture_dualsense_blueprint(path) is None
 
+    @pytest.mark.parametrize("barramento", ["0003", "0005"], ids=["cabo", "rádio"])
+    def test_o_pedido_do_endereco_volta_do_aparelho_nos_dois_transportes(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, barramento: str
+    ) -> None:
+        aparelho = tmp_path / "hidraw9" / "device"
+        aparelho.mkdir(parents=True)
+        (aparelho / "uevent").write_text(f"HID_ID={barramento}:0000054C:00000CE6\n")
+        (aparelho / "report_descriptor").write_bytes(b"\x05\x01\x09\x05\xa1\x01\xc0")
+        monkeypatch.setattr(uhid_gamepad, "RAIZ_DOS_HIDRAW", str(tmp_path))
+        fechado: list[bool] = []
+        monkeypatch.setattr(hbc, "abrir_hidraw", lambda _p, escrita: SimpleNamespace(
+            fd=7, porta="direta", motivo="", fechar=lambda: fechado.append(escrita)))
+        endereco = bytes([uhid_gamepad.MAC_FEATURE_ID, 0xF1, 0, 0, 0xCC, 0xBB, 0xAA]) + bytes(13)
+        resposta = {uhid_gamepad.MAC_FEATURE_ID: endereco}
+        pedidos: list[tuple[int, int, int]] = []
+
+        def pedir(fd: int, report_id: int, tamanho: int) -> bytes:
+            pedidos.append((fd, report_id, tamanho))
+            return resposta.get(report_id, bytes([report_id]) + bytes(tamanho - 1))
+
+        monkeypatch.setattr(uhid_gamepad, "_hidiocgfeature", pedir)
+        planta = uhid_gamepad.capture_dualsense_blueprint("/dev/hidraw9")
+
+        assert (7, uhid_gamepad.MAC_FEATURE_ID, uhid_gamepad.MAC_FEATURE_SIZE) in pedidos, (
+            f"identidade.req_dev_info: o pedido do endereço não foi ao aparelho: {pedidos}")
+        assert planta is not None and planta["features"][uhid_gamepad.MAC_FEATURE_ID] == endereco, (
+            "identidade.req_dev_info: a resposta do aparelho não chegou à planta")
+        assert fechado == [True]
+        resposta[uhid_gamepad.MAC_FEATURE_ID] = b""
+        assert uhid_gamepad.capture_dualsense_blueprint("/dev/hidraw9") is None, (
+            "identidade.req_dev_info: sem o endereço do aparelho não há planta")
+
 
 def _payloads(fake: _FakeFdV40) -> list[bytes]:
     saidas = []
@@ -19197,7 +19229,7 @@ def test_o_cabo_e_o_radio_sobem_pela_mesma_probe_e_o_cracha_e_o_mesmo(
     )
     assert [PyDualSenseController._key_to_uniq(c) for c, _n, _e in achadas] == [
         "aabbcc0000f1", "aabbcc0000f2"
-    ], "identidade.req_dev_info: o endereço e o tipo saem nos dois transportes"
+    ], "plataforma.probe: o endereço e o tipo saem nos dois transportes"
 
     shutil.rmtree(tmp_path / "hidraw3")
     _no_da_sony(tmp_path, "hidraw7", "0005:0000054C:00000CE6", ds)
