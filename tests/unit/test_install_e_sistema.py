@@ -653,6 +653,49 @@ def test_toda_dependencia_de_execucao_esta_travada() -> None:
     assert faltam == []
 
 
+def _imports_sem_guarda(arquivo: Path) -> Iterator[tuple[str, int]]:
+    import ast
+
+    arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+    guardados: set[int] = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Try) and no.handlers:
+            guardados.update(id(filho) for parte in no.body for filho in ast.walk(parte))
+        if isinstance(no, ast.If):
+            guardados.update(id(filho) for parte in no.body for filho in ast.walk(parte))
+    for no in ast.walk(arvore):
+        if id(no) in guardados:
+            continue
+        if isinstance(no, ast.Import):
+            yield from ((a.name.split(".")[0], no.lineno) for a in no.names)
+        elif isinstance(no, ast.ImportFrom) and no.level == 0 and no.module:
+            yield no.module.split(".")[0], no.lineno
+
+
+def test_todo_modulo_de_terceiro_dos_testes_e_scripts_esta_pedido_no_ci() -> None:
+    projeto = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    fila = [_nome(p) for p in [*projeto["dependencies"], *projeto["optional-dependencies"]["dev"]]]
+    pedidos = {_canonico(projeto["name"])}
+    while fila:
+        nome = fila.pop()
+        if nome in pedidos:
+            continue
+        pedidos.add(nome)
+        try:
+            fila.extend(_nome(r) for r in metadata.requires(nome) or [] if "extra ==" not in r)
+        except metadata.PackageNotFoundError:
+            continue
+    distribuicoes = metadata.packages_distributions()
+    achados = []
+    for pasta in ("tests", "scripts"):
+        for arquivo in sorted((RAIZ / pasta).rglob("*.py")):
+            for importado, linha in _imports_sem_guarda(arquivo):
+                dono = {_canonico(d) for d in distribuicoes.get(importado, [])}
+                if dono and importado not in sys.stdlib_module_names and not dono & pedidos:
+                    achados.append(f"{arquivo.relative_to(RAIZ)}:{linha} {importado} ({', '.join(sorted(dono))})")
+    assert achados == [], "o CI instala só as dependências e o dev; peça no dev ou guarde o import: " + str(achados)
+
+
 def test_toda_linha_da_trava_e_nome_igual_a_versao() -> None:
     linhas = [
         linha.strip()

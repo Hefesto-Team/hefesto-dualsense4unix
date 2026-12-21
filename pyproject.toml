@@ -58,6 +58,7 @@ dev = [
     "playwright>=1.62",
     "jeepney>=0.8",
     "lxml>=5",
+    "pillow>=10",
     "uv==0.13.10",
 ]
 emulation = [
