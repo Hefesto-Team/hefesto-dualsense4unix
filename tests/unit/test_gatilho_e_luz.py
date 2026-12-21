@@ -26,6 +26,7 @@ import subprocess
 import time
 from types import SimpleNamespace
 from typing import Any
+from typing import cast
 from hefesto_dualsense4unix.integrations import energia_do_som as som
 from hefesto_dualsense4unix.profiles.schema import BASES_DO_SOM_DA_LUZ
 from hefesto_dualsense4unix.profiles.schema import TODAS_AS_BASES_DA_LUZ
@@ -56,6 +57,7 @@ from hefesto_dualsense4unix.core import external_leds
 from hefesto_dualsense4unix.core.led_control import player_led_pattern
 from hefesto_dualsense4unix.daemon.subsystems import gamepad
 from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
+from hefesto_dualsense4unix.daemon.subsystems.coop import _SecondaryPlayer
 from hefesto_dualsense4unix.integrations import uhid_gamepad
 from hefesto_dualsense4unix.integrations.uhid_gamepad import _GAME_REPLICA_GRACE_S
 from hefesto_dualsense4unix.integrations.uhid_gamepad import HID_MAX_DESCRIPTOR_SIZE
@@ -5354,6 +5356,115 @@ class TestACapacidadeNaoFoiEnterrada:
             f"{INST_PRO}:green:player-4/brightness": "0",
             f"{INST_PRO}:blue:player-5/brightness": "0",
         }
+
+
+A_LUZ_DO_SENTADO_SEGUE_O_NUMERO = "D-2112-A-LUZ-DO-CONTROLE-DE-FORA-SENTADO-SEGUE-O-NUMERO"
+
+
+DS_DA_LUZ = "aa:bb:cc:00:00:31"
+
+
+DS_QUE_CHEGA = "aa:bb:cc:00:00:32"
+
+
+AUTORIDADES = ["daemon", "unknown", "game"]
+
+
+BARRAMENTOS = ["usb", "bluetooth"]
+
+
+def _mesa_da_luz(
+    monkeypatch: pytest.MonkeyPatch, autoridade: str, barramento: str, *, sentados: bool = True
+) -> tuple[ExternalLedSync, ControllerIdentityRegistry, list[dict[str, Any]]]:
+    ds = ControllerIdentityRegistry()
+    ext = ExternalIdentityRegistry()
+    ds.set_external_reserve_provider(lambda: set(ext.snapshot().values()))
+    na_mesa = [
+        {**_entry(MAC_8BITDO, "/dev/hidraw2", "/dev/input/event262"), "bus": barramento},
+        {**_entry(MAC_PRO, "/dev/hidraw7", "/dev/input/event261"), "bus": barramento},
+    ]
+    monkeypatch.setattr(er_mod, "discover_external_gamepads", lambda: [dict(e) for e in na_mesa])
+    daemon = SimpleNamespace(identity_registry=ds, display_authority=autoridade)
+    gerente = CoopManager(daemon)  # type: ignore[arg-type]
+    daemon._coop_manager = gerente
+    if sentados:
+        for indice, entrada in enumerate(na_mesa, start=2):
+            chave = norm_mac(entrada["uniq"]) or ""
+            gerente._players[chave] = _SecondaryPlayer(
+                identity=chave, evdev_path=entrada["evdev_path"], reader=cast(Any, None),
+                player_index=indice, vpad=cast(Any, object()), externo=True)
+    sync = ExternalLedSync(daemon, ext)
+    ds.sync_connected([DS_DA_LUZ])
+    ds.slot_for(DS_DA_LUZ)
+    return sync, ds, na_mesa
+
+
+def _o_pro_vai_ao_2(sync: ExternalLedSync, ds: ControllerIdentityRegistry, autoridade: str) -> None:
+    if autoridade == "game":
+        sync._registry.compact({norm_mac(MAC_PRO) or "": 2, norm_mac(MAC_8BITDO) or "": 3})
+        return
+    ds.sync_connected([DS_DA_LUZ, DS_QUE_CHEGA])
+    ds.slot_for(DS_QUE_CHEGA)
+
+
+def _o_pro_no_3_com_o_vizinho_fora(
+    monkeypatch: pytest.MonkeyPatch, autoridade: str, barramento: str, *, sentados: bool = True
+) -> tuple[ExternalLedSync, ControllerIdentityRegistry]:
+    sync, ds, na_mesa = _mesa_da_luz(monkeypatch, autoridade, barramento, sentados=sentados)
+    sync.tick(now=0.0)
+    na_mesa.pop(0)
+    sync.tick(now=10.0)
+    assert sync._registry.peek(MAC_PRO) == 3, "combinacao.slot_jogador.estabilidade"
+    return sync, ds
+
+
+@pytest.mark.usefixtures("_hermetico")
+class TestALuzDoControleDeForaSegueONumero:
+    @pytest.mark.parametrize("barramento", BARRAMENTOS)
+    @pytest.mark.parametrize("autoridade", AUTORIDADES)
+    def test_a_luz_do_pro_sentado_vai_ao_numero_novo(
+        self, monkeypatch: pytest.MonkeyPatch, sysfs_de_led: Path, autoridade: str, barramento: str
+    ) -> None:
+        sync, ds = _o_pro_no_3_com_o_vizinho_fora(monkeypatch, autoridade, barramento)
+        assert leds_mod.read_player_pattern(INST_PRO) == 3, "luz.led_jogador.escrita_hefesto"
+
+        _o_pro_vai_ao_2(sync, ds, autoridade)
+        sync.tick(now=10.0 + ei_mod.LED_MIN_INTERVAL_SEC)
+
+        assert sync._registry.peek(MAC_PRO) == 2, "combinacao.slot_jogador.estabilidade"
+        assert leds_mod.read_player_pattern(INST_PRO) == 2, (
+            f"luz.led_jogador.escrita_hefesto: com autoridade {autoridade} no {barramento} a luz ficou "
+            f"no número velho ({A_LUZ_DO_SENTADO_SEGUE_O_NUMERO})")
+
+    @pytest.mark.parametrize("barramento", BARRAMENTOS)
+    @pytest.mark.parametrize("autoridade", AUTORIDADES)
+    def test_o_padrao_de_fora_so_e_repintado_com_o_daemon_na_tela(
+        self, monkeypatch: pytest.MonkeyPatch, sysfs_de_led: Path, autoridade: str, barramento: str
+    ) -> None:
+        sync, _ = _o_pro_no_3_com_o_vizinho_fora(monkeypatch, autoridade, barramento)
+        _barra_nintendo(sysfs_de_led, INST_PRO, acesos=(1,))
+
+        sync.tick(now=10.0 + ei_mod.LED_MIN_INTERVAL_SEC)
+
+        esperado = 3 if autoridade == "daemon" else 1
+        assert leds_mod.read_player_pattern(INST_PRO) == esperado, (
+            f"luz.led_jogador.escrita_hefesto: com {autoridade} o padrão de fora devia dar {esperado}")
+
+    @pytest.mark.parametrize("autoridade", AUTORIDADES)
+    def test_o_pro_nativo_segue_calado_quando_o_numero_muda(
+        self, monkeypatch: pytest.MonkeyPatch, sysfs_de_led: Path, autoridade: str
+    ) -> None:
+        espiao = _LoggerEspiao()
+        monkeypatch.setattr(ei_mod, "logger", espiao)
+        antes = _retrato(sysfs_de_led)
+        sync, ds = _o_pro_no_3_com_o_vizinho_fora(monkeypatch, autoridade, "bluetooth", sentados=False)
+
+        _o_pro_vai_ao_2(sync, ds, autoridade)
+        sync.tick(now=10.0 + ei_mod.LED_MIN_INTERVAL_SEC)
+
+        assert sync._registry.peek(MAC_PRO) == 2
+        assert _retrato(sysfs_de_led) == antes, "luz.led_jogador.escrita_hefesto: o nativo foi escrito"
+        assert [ev for ev, _ in espiao.eventos if ev == "external_led_written"] == []
 
 
 _A = "aabbcc000001"

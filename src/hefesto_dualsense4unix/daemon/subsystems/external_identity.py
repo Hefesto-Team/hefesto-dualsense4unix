@@ -580,6 +580,14 @@ class ExternalLedSync:
         return piso
 
 
+    def _sentado(self, identity: str) -> bool:
+        from hefesto_dualsense4unix.daemon.subsystems.coop import o_coop_entrega_a
+
+        try:
+            return bool(o_coop_entrega_a(self._daemon, identity))
+        except Exception:
+            return False
+
     def _display_authority(self) -> str:
         valor = getattr(self._daemon, "display_authority", "unknown")
         return valor if valor in ("game", "daemon", "unknown") else "unknown"
@@ -609,7 +617,7 @@ class ExternalLedSync:
         identidades = [identity_for_entry(entry) for entry in inventory]
         self._registry.sync_connected(identidades)
 
-        atribuidos: list[tuple[str | None, str | None, int]] = []
+        atribuidos: list[tuple[str | None, str | None, int, str]] = []
         for entry, identity in zip(inventory, identidades, strict=True):
             uniq_raw = entry.get("uniq")
             uniq = uniq_raw if isinstance(uniq_raw, str) and uniq_raw else None
@@ -618,7 +626,7 @@ class ExternalLedSync:
             slot = self._registry.slot_for(identity, reserve=reserve)
             if slot is None:
                 continue
-            atribuidos.append((uniq, hidraw, slot))
+            atribuidos.append((uniq, hidraw, slot, identity))
 
         try:
             autoridade = self._display_authority()
@@ -627,7 +635,12 @@ class ExternalLedSync:
                 self._last_write_at.clear()
             self._last_authority = autoridade
 
-            if not EXTERNAL_PLAYER_LED_ENABLED:
+            acesos = [
+                (uniq, hidraw, slot)
+                for uniq, hidraw, slot, identity in atribuidos
+                if EXTERNAL_PLAYER_LED_ENABLED or self._sentado(identity)
+            ]
+            if not acesos:
                 if self._last_value or self._last_write_at:
                     self._last_value.clear()
                     self._last_write_at.clear()
@@ -640,14 +653,12 @@ class ExternalLedSync:
                 return
 
             vivos: set[tuple[str, str]] = set()
-            for uniq, hidraw, slot in atribuidos:
+            for uniq, hidraw, slot in acesos:
                 if hidraw is None:
                     continue
                 key = (uniq or "", hidraw)
                 vivos.add(key)
                 ja_cacheado = key in self._last_value
-                if autoridade != "daemon" and ja_cacheado:
-                    continue
 
                 intruso: int | None = None
                 if autoridade == "daemon" and ja_cacheado:

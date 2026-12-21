@@ -497,6 +497,10 @@ o resíduo da última escrita nossa — hoje, `player-1=1, player-2=1, player-3=
 player-4=0`, congelado desde 15:24:01 de 07/08. É o custo que a decisão de produto
 aceitou, e está registrado para ninguém o redescobrir como surpresa.
 
+Nota de 21/12/2026 (D-2112-A-LUZ-DO-CONTROLE-DE-FORA-SENTADO-SEGUE-O-NUMERO, a validar): o controle de
+fora sentado no co-op, com controle virtual do Hefesto, volta a receber o número dele na luz, e a luz acompanha
+o número em toda autoridade de exibição. O nativo, sem controle virtual, segue com a escrita calada descrita acima.
+
 ### 3.7 O rumble
 
 - **Tubulação própria e contínua.** Enquanto houver efeito, o driver reenvia o
@@ -828,6 +832,10 @@ nunca foi olhada neste projeto**. Fecha com cinco segundos de olho de quem confe
 
 **O produto não escreve nesses nós desde 07/08 02:59**
 (`EXTERNAL_PLAYER_LED_ENABLED = False`).
+
+Nota de 21/12/2026: a escrita volta para o controle de fora sentado no co-op
+(D-2112-A-LUZ-DO-CONTROLE-DE-FORA-SENTADO-SEGUE-O-NUMERO); a chave acima passa a valer só para quem não está
+sentado.
 
 ### 4.8 Sensores e touchpad — a correção a uma linha que o projeto escreveu hoje
 

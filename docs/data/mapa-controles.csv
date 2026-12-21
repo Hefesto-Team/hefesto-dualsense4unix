@@ -149,7 +149,7 @@ luz.led_jogador.brilho,dualsense,LED de jogador — brilho de hardware (3 degrau
 luz.led_jogador.brilho,pro,LED de jogador — brilho de hardware (3 degraus),,não,não,
 luz.led_jogador.brilho,sn30,LED de jogador — brilho de hardware (3 degraus),,não,não,
 luz.led_jogador.escrita_hefesto,dualsense,LED de jogador — escrita pelo Hefesto,,sim,parcial,tests/unit/test_entrada_do_controle.py
-luz.led_jogador.escrita_hefesto,pro,LED de jogador — escrita pelo Hefesto,,não,não,
+luz.led_jogador.escrita_hefesto,pro,LED de jogador — escrita pelo Hefesto,,sim,sim,tests/unit/test_gatilho_e_luz.py
 luz.led_jogador.escrita_hefesto,sn30,LED de jogador — escrita pelo Hefesto,,não,não,
 luz.led_jogador.leitura,dualsense,LED de jogador — leitura (saber o que está aceso),,parcial,parcial,
 luz.led_jogador.leitura,pro,LED de jogador — leitura (saber o que está aceso),,parcial,parcial,
