@@ -53,6 +53,9 @@ REINICIO_NA_TELA = {
 ESTADOS_DAS_ENTRADAS = ("esperando", "porta", "calada")
 NENHUMA = '<li class="vazio">Nenhuma ainda.</li>'
 VOLTAR = f'<a class="voltar" href="{BASE}">← Voltar</a>'
+DICA_DA_USB_C = "USB-C"
+DICA_DA_CARGA = "O computador carrega por esta entrada"
+SUFIXO_DO_LADO = " do gabinete"
 DIZ_DAS_ENTRADAS = {
     "esperando": "Encaixe o controle numa entrada que ainda não foi medida.",
     "porta": "Entrada medida. Dê um nome e diga onde fica.",
@@ -234,6 +237,16 @@ CSS = """
   white-space:nowrap}
 .hp .bv-feitas li span{margin-left:auto;flex:none;font-size:11px;color:var(--texto-suave)}
 .hp .bv-feitas li .usb{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:10.5px}
+.hp .bv-feitas li .lado{flex:none;max-width:112px;height:18px;padding:0 6px;border-radius:4px;
+  border:1px solid var(--border-forte);font-size:10.5px;line-height:16px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.hp .bv-feitas li .lado+.usb{margin-left:4px}
+.hp .bv-feitas li .tc{flex:none;position:relative;width:17px;height:9px;border-radius:5px;
+  border:1.5px solid var(--cyan)}
+.hp .bv-feitas li .tc::after{content:"";position:absolute;left:3px;right:3px;top:2px;height:1.5px;
+  border-radius:1px;background:var(--cyan)}
+.hp .bv-feitas li .raio{flex:none;width:8px;height:12px;margin-left:-4px;background:var(--yellow);
+  clip-path:polygon(62% 0,0 58%,44% 58%,34% 100%,100% 40%,56% 40%)}
 .hp .bv-feitas li .v{margin-left:0;min-width:76px;text-align:right;font-weight:600;
   white-space:nowrap}
 .hp .bv-feitas li .v.serve{color:var(--green)}
@@ -375,19 +388,35 @@ def entradas_numeradas(portas: Iterable[Mapping[str, Any]] | None) -> list[Mappi
     return [p for p in (portas or []) if isinstance(p, Mapping) and p.get("numero")]
 
 
+def _desenho_da_entrada(porta: Mapping[str, Any]) -> str:
+    if not porta.get("usb_c"):
+        return ""
+    raio = (f'<i class="raio" role="img" aria-label="{_e(DICA_DA_CARGA)}" '
+            f'data-dica="{_e(DICA_DA_CARGA)}"></i>' if porta.get("carregando") else "")
+    return (f'<i class="tc" role="img" aria-label="{DICA_DA_USB_C}" '
+            f'data-dica="{DICA_DA_USB_C}"></i>{raio}')
+
+
+def _selo_do_lado(face: str) -> str:
+    lado = face.removesuffix(SUFIXO_DO_LADO).strip()
+    return f'<span class="lado">{_e(lado)}</span>' if lado else ""
+
+
 def html_da_lista(portas: Iterable[Mapping[str, Any]] | None) -> str:
     linhas = []
     for porta in entradas_numeradas(portas):
-        face = _e(str(porta.get("lugar_no_gabinete") or ""))
-        titulo = _e(_titulo_da_entrada(porta))
+        lugar = str(porta.get("lugar_no_gabinete") or "")
+        face = _e(lugar)
+        cabeca = f'<b>{_e(_titulo_da_entrada(porta))}</b>{_desenho_da_entrada(porta)}'
+        cabeca += _selo_do_lado(lugar)
         if porta.get("sem_resposta"):
-            linhas.append(f'<li class="mudo" data-dica="{face}"><b>{titulo}</b>'
+            linhas.append(f'<li class="mudo" data-dica="{face}">{cabeca}'
                           '<span class="usb">–</span><span class="v">Sem resposta</span></li>')
             continue
         veredito = _veredito_da_entrada(porta)
         usb = f"USB {_e(str(porta['usb']))}" if porta.get("usb") else "–"
         linhas.append(
-            f'<li data-dica="{face}"><b>{titulo}</b><span class="usb">{usb}</span>'
+            f'<li data-dica="{face}">{cabeca}<span class="usb">{usb}</span>'
             f'<span class="v {veredito.v}" data-dica="{_e(_com_a_inicial_grande(veredito.porque))}">'
             f'{_e(veredito.texto)}</span></li>')
     return "".join(linhas)

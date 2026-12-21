@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from hefesto_dualsense4unix.utils.texto_do_sysfs import ler_texto
 
@@ -22,6 +23,10 @@ _HUB_RAIZ = re.compile(r"^usb([0-9]+)$")
 
 _CONECTOR = re.compile(r"^port[0-9]+$")
 
+_PAPEL_VIGENTE = re.compile(r"\[([a-z]+)\]")
+
+PAPEL_QUE_RECEBE = "sink"
+
 
 @dataclass(frozen=True)
 class NoDeEntrada:
@@ -39,6 +44,7 @@ class NoDeEntrada:
     aparelho: str = ""
     velocidade_mbps: float = 0.0
     excesso_de_corrente: int | None = None
+    carregando: bool = False
 
     @property
     def vazio(self) -> bool:
@@ -64,6 +70,14 @@ class Furo:
         if all(e.velocidade_mbps <= 0 for e in self.entradas):
             return None
         return False
+
+    @property
+    def usb_c(self) -> bool:
+        return any(e.conector for e in self.entradas)
+
+    @property
+    def carregando(self) -> bool:
+        return any(e.carregando for e in self.entradas)
 
 
 def listar_entradas(
@@ -134,6 +148,22 @@ def vazias(entradas: Sequence[NoDeEntrada]) -> tuple[Furo, ...]:
     return tuple(furo for furo in furos(entradas) if furo.vazio)
 
 
+def com_a_usb_c(
+    portas: Iterable[Any], entradas: Sequence[NoDeEntrada]
+) -> list[Any]:
+    buracos = furos(entradas)
+    saida: list[Any] = []
+    for porta in portas:
+        if not isinstance(porta, Mapping):
+            saida.append(porta)
+            continue
+        nos = set(porta.get("nos") or ())
+        furo = next((f for f in buracos if nos & set(f.nos)), None)
+        saida.append({**porta, "usb_c": bool(furo and furo.usb_c),
+                      "carregando": bool(furo and furo.carregando)})
+    return saida
+
+
 def entrada_de(
     caminho: str,
     entradas: Sequence[NoDeEntrada],
@@ -161,6 +191,7 @@ def _ler_um_no(
     leitor: Callable[[str], str],
     real: Callable[[str], str],
 ) -> NoDeEntrada:
+    conector = _alvo_do_link(caminho, "connector", _CONECTOR, real=real)
     return NoDeEntrada(
         no=nome,
         caminho_sysfs=caminho,
@@ -176,12 +207,24 @@ def _ler_um_no(
             caminho, "physical_location/vertical_position", leitor
         ),
         par=_alvo_do_link(caminho, "peer", _NO_DE_ENTRADA, real=real),
-        conector=_alvo_do_link(caminho, "connector", _CONECTOR, real=real),
+        conector=conector,
         aparelho=_alvo_do_link(caminho, "device", _NOME_DE_APARELHO, real=real),
         velocidade_mbps=velocidades.get(hub, 0.0),
         excesso_de_corrente=_talvez_inteiro(
             _campo(caminho, "over_current_count", leitor)
         ),
+        carregando=bool(conector) and _carrega(
+            os.path.join(caminho, "connector"), conector, leitor
+        ),
+    )
+
+
+def _carrega(porta: str, nome: str, ler: Callable[[str], str]) -> bool:
+    papel = _campo(porta, "power_role", ler)
+    casado = _PAPEL_VIGENTE.search(papel)
+    vigente = casado.group(1) if casado else papel
+    return vigente == PAPEL_QUE_RECEBE and bool(
+        _campo(porta, f"{nome}-partner/uevent", ler)
     )
 
 
@@ -262,10 +305,12 @@ def _talvez_inteiro(valor: str) -> int | None:
 
 __all__ = [
     "ESTADO_VAZIO",
+    "PAPEL_QUE_RECEBE",
     "RAIZ_USB_PADRAO",
     "VELOCIDADE_SUPERSPEED_MBPS",
     "Furo",
     "NoDeEntrada",
+    "com_a_usb_c",
     "entrada_de",
     "furos",
     "listar_entradas",

@@ -406,3 +406,106 @@ def test_o_disco_que_nao_se_le_nao_prende_a_jogar(monkeypatch: pytest.MonkeyPatc
     assert _secao()[0] == jogar.PRIMEIROS_PASSOS_PRONTOS
     ctx = _com_um_controle()
     assert pacotes.contexto_da_aba(PAGINA, ctx) is ctx
+
+
+A_USB_C_E_DO_KERNEL = "D-2112-A-USB-C-SE-DESENHA-PELO-CONECTOR-QUE-O-KERNEL-AFIRMA"
+O_RAIO_E_DA_CARGA_DE_AGORA = "D-2112-O-RAIO-E-DA-USB-C-QUE-RECEBE-ENERGIA-COM-PARCEIRO"
+O_SELO_DIZ_O_LADO = "D-2112-O-SELO-DA-LISTA-DIZ-O-LADO-SEM-O-DO-GABINETE"
+DESENHO_DA_USB_C = 'class="tc"'
+RAIO_DA_CARGA = 'class="raio"'
+SELO_DO_LADO = 'class="lado"'
+QUEM_RECEBE = "source [sink]"
+QUEM_DA = "[source] sink"
+
+
+def _gabinete(raiz: Path, papel: str | None, parceiro: bool) -> Path:
+    from hefesto_dualsense4unix.integrations import entradas_do_gabinete as gab
+
+    lista = raiz / "bus" / "usb" / "devices"
+    lista.mkdir(parents=True)
+    hub = raiz / "devices" / "pci0000:00" / "0000:00:14.0" / "usb3"
+    interface = hub / "3-0:1.0"
+    for numero in (1, 2):
+        no = interface / f"usb3-port{numero}"
+        no.mkdir(parents=True)
+        (no / "state").write_text(gab.ESTADO_VAZIO + "\n")
+    (hub / "speed").write_text("5000\n")
+    (lista / "usb3").symlink_to(hub)
+    (lista / "3-0:1.0").symlink_to(interface)
+    if papel is not None:
+        typec = raiz / "devices" / "platform" / "USBC000:00" / "typec" / "port0"
+        typec.mkdir(parents=True)
+        (typec / "power_role").write_text(papel + "\n")
+        if parceiro:
+            (typec / "port0-partner").mkdir()
+            (typec / "port0-partner" / "uevent").write_text("DEVTYPE=typec_partner\n")
+        (interface / "usb3-port2" / "connector").symlink_to(typec)
+    return lista
+
+
+def _linhas_da_lista(lista: Path, lugar: str = "") -> dict[str, str]:
+    from hefesto_dualsense4unix.integrations import entradas_do_gabinete as gab
+    from hefesto_dualsense4unix.interface import primeiros_passos as tela
+
+    portas = [{"numero": str(n), "nome": "USB-C" if n == 1 else "", "nos": [f"usb3-port{n}"],
+               "lugar_no_gabinete": lugar, "usb": "3.0", "storm": 0} for n in (1, 2)]
+    medidas = gab.com_a_usb_c(portas, gab.listar_entradas(raiz_usb=str(lista)))
+    return {str(p["numero"]): tela.html_da_lista([p]) for p in medidas}
+
+
+@pytest.mark.parametrize(("papel", "parceiro", "raio"), [
+    (QUEM_RECEBE, True, True),
+    ("[sink]", True, True),
+    (QUEM_DA, True, False),
+    (QUEM_RECEBE, False, False),
+])
+def test_a_usb_c_se_desenha_pelo_conector_e_o_raio_pela_carga(
+        papel: str, parceiro: bool, raio: bool, tmp_path: Path) -> None:
+    linhas = _linhas_da_lista(_gabinete(tmp_path, papel, parceiro))
+    assert DESENHO_DA_USB_C in linhas["2"], (A_USB_C_E_DO_KERNEL, linhas["2"])
+    assert DESENHO_DA_USB_C not in linhas["1"], (
+        f"{A_USB_C_E_DO_KERNEL}: o nome «USB-C» sem `connector` ganhou o desenho")
+    assert (RAIO_DA_CARGA in linhas["2"]) is raio, (O_RAIO_E_DA_CARGA_DE_AGORA, papel, parceiro)
+    assert RAIO_DA_CARGA not in linhas["1"]
+
+
+def test_sem_usb_c_a_lista_nao_desenha_porta_nenhuma(tmp_path: Path) -> None:
+    linhas = _linhas_da_lista(_gabinete(tmp_path, None, False))
+    assert not any(DESENHO_DA_USB_C in h or RAIO_DA_CARGA in h for h in linhas.values()), linhas
+
+
+@pytest.mark.parametrize(("lugar", "selo"), [
+    ("Frente do gabinete", "Frente"),
+    ("No monitor", "No monitor"),
+    ("", None),
+])
+def test_o_selo_do_lado_sai_do_lugar_medido(lugar: str, selo: str | None, tmp_path: Path) -> None:
+    linhas = _linhas_da_lista(_gabinete(tmp_path, QUEM_RECEBE, True), lugar)
+    for linha in linhas.values():
+        if selo is None:
+            assert SELO_DO_LADO not in linha, (O_SELO_DIZ_O_LADO, linha)
+        else:
+            assert f'<span class="lado">{selo}</span>' in linha, (O_SELO_DIZ_O_LADO, linha)
+
+
+def test_a_lista_do_disco_leva_os_nos_ate_o_desenho(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from hefesto_dualsense4unix.integrations import entradas_do_gabinete as gab
+    from hefesto_dualsense4unix.utils import maquina
+    from hefesto_dualsense4unix.utils.maquina import FaceDeclarada, MapaDaMesa, PortaDeclarada
+
+    lista = _gabinete(tmp_path / "sys", QUEM_RECEBE, True)
+    mapa = MapaDaMesa(faces=[FaceDeclarada(nome="Lateral do gabinete", portas=["1", "2"])],
+                      portas={"1": PortaDeclarada(nos=["usb3-port1"], usb=3),
+                              "2": PortaDeclarada(nos=["usb3-port2"], usb=3)})
+    monkeypatch.setattr(maquina, "carregar_maquina", lambda *a, **k: SimpleNamespace(mapa=mapa))
+    lido = gab.listar_entradas
+    monkeypatch.setattr(gab, "listar_entradas", lambda **k: lido(raiz_usb=str(lista)))
+    html = pp._entradas().lista
+    linhas = html.split("</li>")
+    assert DESENHO_DA_USB_C in linhas[1] and RAIO_DA_CARGA in linhas[1], (
+        A_USB_C_E_DO_KERNEL, html)
+    assert DESENHO_DA_USB_C not in linhas[0], html
+    assert html.count('<span class="lado">Lateral</span>') == 2, (O_SELO_DIZ_O_LADO, html)

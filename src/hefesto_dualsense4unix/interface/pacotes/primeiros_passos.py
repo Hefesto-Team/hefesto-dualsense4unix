@@ -135,11 +135,18 @@ def _entradas() -> tela.Entradas:
     portas = foto.get("portas")
     if portas is None or not TELA["mapeando"]:
         portas = _portas_do_disco()
+    portas = _com_a_usb_c(portas)
     medidas, _ = tela.medidas_e_caladas(portas)
     porta = tela.html_da_porta(foto.get("porta")) if estado == "porta" else ""
     return tela.Entradas(estado=estado, porta=porta, lista=tela.html_da_lista(portas),
                          conta=tela.conta_das_medidas(portas), medidas=medidas,
                          marca=str(zlib.crc32(porta.encode())) if porta else "")
+
+
+def _com_a_usb_c(portas: list[Any]) -> list[Any]:
+    from hefesto_dualsense4unix.integrations import entradas_do_gabinete as gabinete
+
+    return gabinete.com_a_usb_c(portas or [], gabinete.listar_entradas())
 
 
 def _portas_do_disco() -> list[dict[str, Any]]:
@@ -152,7 +159,7 @@ def _portas_do_disco() -> list[dict[str, Any]]:
     faces = {n: f.nome for f in mapa.faces for n in f.portas}
     return [{"numero": n, "nome": p.nome or "", "lugar_no_gabinete": faces.get(n, ""),
              "usb": f"{p.usb}.0" if p.usb else "", "hub": "hub" if p.liga == "hub" else "",
-             "sem_resposta": bool(p.sem_resposta)}
+             "sem_resposta": bool(p.sem_resposta), "nos": list(p.nos)}
             for n, p in mapa.portas.items()]
 
 

@@ -26,7 +26,7 @@ PORTAS_DE_EXEMPLO = (
     {"numero": "1", "nome": "Frente, a de cima", "lugar_no_gabinete": "Frente do gabinete",
      "usb": "3.0", "hub": "", "storm": 0},
     {"numero": "2", "nome": "Frente, a de baixo", "lugar_no_gabinete": "Frente do gabinete",
-     "usb": "3.0", "hub": "", "storm": 0},
+     "usb": "3.0", "hub": "", "storm": 0, "usb_c": True, "carregando": True},
     {"numero": "3", "nome": "Atrás, perto do teclado", "lugar_no_gabinete": "Atrás do gabinete",
      "usb": "2.0", "hub": "", "storm": 0},
     {"numero": "4", "nome": "Hub do monitor", "lugar_no_gabinete": "No monitor",
