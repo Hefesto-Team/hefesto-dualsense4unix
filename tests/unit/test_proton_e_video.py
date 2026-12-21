@@ -3244,6 +3244,83 @@ def test_o_que_a_pessoa_desligou_fica_desligado(lar_p9, monkeypatch):
     assert vdf.read_text(encoding="utf-8") == VDF % (LINHA % "1")
 
 
+@pytest.fixture
+def doctor_do_precache(lar_p9, monkeypatch, doctor_sem_o_resto, capsys):
+    home, vdf, _juntado = lar_p9
+    monkeypatch.setattr(Path, "home", lambda: home)
+    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+
+    def rodar(**como: bool) -> tuple[int, str]:
+        monkeypatch.setattr(
+            qp, "linhas_do_doctor_desta_maquina", lambda home=None: [])
+        with pytest.raises(typer.Exit) as saiu:
+            cmd_doctor.doctor_cmd(**como)
+        return int(saiu.value.exit_code), capsys.readouterr().out
+
+    return home, vdf, rodar
+
+
+def _o_bloco_do_precache(saida: str) -> list[str]:
+    _antes, _titulo, depois = saida.partition("== pré-cache de shaders da Steam ==\n")
+    return [linha for linha in depois.split("\n== ")[0].splitlines() if linha.strip()]
+
+
+def test_o_doctor_diz_o_precache_desligado_fora_do_hefesto(doctor_do_precache):
+    _home, vdf, rodar = doctor_do_precache
+    vdf.write_text(VDF % (LINHA % "1"), encoding="utf-8")
+    rc, saida = rodar()
+    linhas = _o_bloco_do_precache(saida)
+    assert linhas == [
+        f"[WARN] desligado fora do Hefesto em {vdf}: a Steam recompila os shaders a cada abertura "
+        "do jogo; religa-se nas configurações da Steam, em Pré-cache de shaders"], saida
+    assert rc == 1
+    assert vdf.read_text(encoding="utf-8") == VDF % (LINHA % "1"), "o doctor religou"
+
+
+def test_o_doctor_diz_que_o_precache_do_hefesto_volta_com_a_steam_fechada(doctor_do_precache):
+    home, vdf, rodar = doctor_do_precache
+    assert sds.aplicar(home) == sds.DESLIGADO
+    _rc, saida = rodar()
+    assert _o_bloco_do_precache(saida) == [
+        f"[INFO] desligado pelo Hefesto em {vdf}: volta quando a Steam fechar"], saida
+
+
+@pytest.mark.parametrize("antes", ["", LINHA % "0"])
+def test_o_precache_ligado_e_uma_linha_ok_com_os_indices_acima_de_4_gib(doctor_do_precache, antes):
+    _home, vdf, rodar = doctor_do_precache
+    vdf.write_text(VDF % antes, encoding="utf-8")
+    rc, saida = rodar()
+    assert _o_bloco_do_precache(saida) == [
+        f"[ OK ] ligado em {vdf}; 1 índice(s) juntado(s) da NVIDIA acima de 4 GiB"], saida
+    assert rc == 0
+
+
+def test_o_config_ilegivel_diz_o_motivo_sem_excecao(doctor_do_precache):
+    _home, vdf, rodar = doctor_do_precache
+    vdf.write_bytes((VDF % (LINHA % "1")).encode() + b"\xff")
+    _rc, saida = rodar()
+    linhas = _o_bloco_do_precache(saida)
+    assert len(linhas) == 1 and linhas[0].startswith(f"[WARN] não consegui ler {vdf}: "), saida
+    assert "UTF-8" in linhas[0]
+
+
+def test_duas_raizes_da_steam_dao_uma_linha_por_arquivo_tambem_no_json(doctor_do_precache):
+    home, vdf, rodar = doctor_do_precache
+    outra = home / ".local/share/Steam/config/config.vdf"
+    outra.parent.mkdir(parents=True)
+    outra.write_text(VDF % (LINHA % "1"), encoding="utf-8")
+    _rc, saida = rodar()
+    linhas = _o_bloco_do_precache(saida)
+    assert len(linhas) == 2, saida
+    assert any(str(vdf) in linha and linha.startswith("[ OK ]") for linha in linhas)
+    assert any(str(outra) in linha and "fora do Hefesto" in linha for linha in linhas)
+    _rc, saida = rodar(como_json=True)
+    achados = [a for a in json.loads(saida) if a["bloco"] == "pré-cache de shaders da Steam"]
+    assert sorted(a["tag"] for a in achados) == ["OK", "WARN"], achados
+    _rc, saida = rodar(para_colar=True)
+    assert "~/.local/share/Steam/config/config.vdf" in "".join(_o_bloco_do_precache(saida))
+
+
 SCRIPT_DA_FIXADA = '''\
 class Session:
     def init_session(self):

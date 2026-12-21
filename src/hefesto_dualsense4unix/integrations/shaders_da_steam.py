@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 try:
@@ -49,6 +50,11 @@ DESLIGADO = "desligado"
 DEVOLVIDO = "devolvido"
 ESCOLHA_DA_PESSOA = "escolha_da_pessoa"
 RC_ADIADO = 3
+
+LIGADO = "ligado"
+DESLIGADO_PELO_HEFESTO = "desligado_pelo_hefesto"
+DESLIGADO_POR_FORA = "desligado_por_fora"
+ILEGIVEL = "ilegivel"
 
 FRASES = {
     NADA: "nada a fazer",
@@ -132,6 +138,28 @@ def _estado(home: Path | None) -> dict[str, str | None] | None:
     except (OSError, ValueError):
         return {}
     return lido if isinstance(lido, dict) else {}
+
+
+@dataclass(frozen=True)
+class ComoEsta:
+    arquivos: tuple[tuple[Path, str, str], ...]
+    estourados: int
+
+
+def como_esta(home: Path | None = None) -> ComoEsta:
+    registro = _estado(home) or {}
+    arquivos = []
+    for vdf in _configs(home):
+        lido = ler_de_terceiro(vdf)
+        if lido.texto is None:
+            arquivos.append((vdf, ILEGIVEL, lido.motivo or "não abre"))
+        elif _valor(lido.texto) != "1":
+            arquivos.append((vdf, LIGADO, ""))
+        elif str(vdf) in registro:
+            arquivos.append((vdf, DESLIGADO_PELO_HEFESTO, ""))
+        else:
+            arquivos.append((vdf, DESLIGADO_POR_FORA, ""))
+    return ComoEsta(tuple(arquivos), len(estourados(home)))
 
 
 def aplicar(home: Path | None = None) -> str:

@@ -522,6 +522,32 @@ def _print_bloco_proton_fixado() -> int:
     return _gravidade_das_linhas(linhas)
 
 
+def _linha_do_precache(vdf: Path, estado: str, motivo: str, estourados: int) -> tuple[str, str]:
+    from hefesto_dualsense4unix.integrations import shaders_da_steam as sds
+
+    if estado == sds.DESLIGADO_POR_FORA:
+        return ("[WARN]", f"desligado fora do Hefesto em {vdf}: a Steam recompila os shaders a "
+                          "cada abertura do jogo; religa-se nas configurações da Steam, em "
+                          "Pré-cache de shaders")
+    if estado == sds.DESLIGADO_PELO_HEFESTO:
+        return ("[INFO]", f"desligado pelo Hefesto em {vdf}: volta quando a Steam fechar")
+    if estado == sds.ILEGIVEL:
+        return ("[WARN]", f"não consegui ler {vdf}: {motivo}")
+    acima = f"; {estourados} índice(s) juntado(s) da NVIDIA acima de 4 GiB" if estourados else ""
+    return ("[ OK ]", f"ligado em {vdf}{acima}")
+
+
+def _print_bloco_precache() -> int:
+    from hefesto_dualsense4unix.integrations import shaders_da_steam as sds
+
+    agora = sds.como_esta()
+    if not agora.arquivos:
+        return 0
+    linhas = [_linha_do_precache(*arquivo, agora.estourados) for arquivo in agora.arquivos]
+    _bloco("pré-cache de shaders da Steam", linhas, soft_wrap=True, highlight=False, markup=False)
+    return _gravidade_das_linhas(linhas)
+
+
 def _print_bloco_steam_em_caixa() -> int:
     from hefesto_dualsense4unix.integrations import steam_em_caixa
 
@@ -899,6 +925,7 @@ def _rodar_o_doctor(
     rc = max(rc, _print_bloco_contratos())
 
     rc = max(rc, _print_bloco_proton_fixado())
+    rc = max(rc, _print_bloco_precache())
 
     rc = max(rc, _print_bloco_steam_em_caixa())
 

@@ -125,6 +125,20 @@
    "antigos": [
     "tests/unit/test_o_pin_do_proton_alcanca_todo_jogo.py"
    ]
+  },
+  {
+   "o_que": "o doctor diz o pré-cache de shaders da Steam desligado fora do Hefesto",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_doctor.py",
+   "de": "    rc = max(rc, _print_bloco_precache())\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o estado do pré-cache sai do config.vdf e não só do registro do produto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/shaders_da_steam.py",
+   "de": "        elif _valor(lido.texto) != \"1\":\n",
+   "para": "        elif str(vdf) not in registro:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
