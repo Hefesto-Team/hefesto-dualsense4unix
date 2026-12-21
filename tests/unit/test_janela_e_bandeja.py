@@ -933,7 +933,7 @@ def test_a_barra_e_as_luzes_de_jogador_acendem_so_com_a_escrita_delas_e_no_contr
 
 def test_cada_peca_mostra_o_lado_e_a_forca_que_a_escrita_levou() -> None:
     def raios(html: str) -> list[int]:
-        return [int(r) for r in re.findall(r'r="(\d+)" fill="#ff79c6"', html)]
+        return [int(r) for r in re.findall(rf'r="(\d+)" fill="{re.escape(exp.ROSA)}"', html)]
 
     def figura(e: dict[str, Any], canal: str) -> str:
         return exp.figura_do_que_sente(canal, exp.forcas_do_estado(e).get(canal, 0.0),
@@ -943,7 +943,7 @@ def test_cada_peca_mostra_o_lado_e_a_forca_que_a_escrita_levou() -> None:
     assert raios(figura(motores, "vibracao")) == [44, 9]
     arcos = figura(_escritas({"canal": "gatilho", "controle": 0, "ha_ms": 0, "valor": {"l2": 0.8, "r2": 0.0}}),
                    "gatilho")
-    assert arcos.count('stroke="#ff79c6"') == 1 and arcos.count('fill="#f8f8f2" stroke') == 1
+    assert arcos.count(f'stroke="{exp.ROSA}"') == 1 and arcos.count(f'fill="{exp.CLARO}" stroke') == 1
     luz = _escritas({"canal": "luz", "controle": 1, "ha_ms": 0, "valor": {"cor": "#ff8c00", "brilho": 0.6}},
                     {"canal": "leds", "controle": 0, "ha_ms": 0, "valor": {"mascara": 0b00011}})
     assert _luz_de(luz, tintas={2: "#123456"}) == [(APAGADA, 2), ("#FF8C00", 0)]

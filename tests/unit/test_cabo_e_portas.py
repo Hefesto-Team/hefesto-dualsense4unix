@@ -4428,7 +4428,7 @@ def test_quem_nao_apareceu_fica_esmaecido_ate_entrar(
 
     sys_usb.tirar(ADAPTADOR)
     assert _arranjo_c14(sys_usb, diario=ate_o_aviso)["sumiram"] == [
-        {"tipo": "Bluetooth", "nome": "Adaptador de rádio", "cor": "#bd93f9"}]
+        {"tipo": "Bluetooth", "nome": "Adaptador de rádio", "cor": "var(--purple,#bd93f9)"}]
     assert _arranjo_c14(sys_usb, diario=ate_o_aviso, boot="boot-c")["sumiram"] == [], (
         "o aviso é do início daquele boot: noutro boot ele não vale")
     sem_boot = [{**e, "boot_id": ""} for e in ate_o_aviso]
@@ -4624,7 +4624,7 @@ def test_o_mapa_nao_pinta_de_vermelho() -> None:
         assert vermelho not in molde, f"o molde do mapa pinta de vermelho: {vermelho}"
         assert vermelho not in mandado, f"o que o mapa recebe traz vermelho: {vermelho}"
     assert "--color-alerta:var(--orange,#ffb86c);" in molde and "--color-lacuna:var(--yellow,#f1fa8c);" in molde
-    assert dados_do_mapa.CORES_POR_CLASSE["wifi"] == "#ff79c6"
+    assert dados_do_mapa.CORES_POR_CLASSE["wifi"] == "var(--pink,#ff79c6)"
 
 
 A_MARCA_DO_EXTENSOR = r"""

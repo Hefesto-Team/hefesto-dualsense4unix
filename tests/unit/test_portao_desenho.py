@@ -494,9 +494,9 @@ def test_a_jogar_do_pacote_sai_acesa_pela_carga_do_produto(tmp_path, monkeypatch
 
 
 _MOLDE_DAS_VARIAVEIS = importlib.util.spec_from_file_location("design_tokens", RAIZ / "scripts" / "design_tokens.py")
-VARIAVEIS = importlib.util.module_from_spec(_MOLDE_DAS_VARIAVEIS)
-sys.modules.setdefault("design_tokens", VARIAVEIS)
-_MOLDE_DAS_VARIAVEIS.loader.exec_module(VARIAVEIS)
+TOKENS_DO_DESENHO = importlib.util.module_from_spec(_MOLDE_DAS_VARIAVEIS)
+sys.modules.setdefault("design_tokens", TOKENS_DO_DESENHO)
+_MOLDE_DAS_VARIAVEIS.loader.exec_module(TOKENS_DO_DESENHO)
 
 DONOS_DAS_CORES = (
     "moldes/mapa-das-portas.html", "dados_do_mapa.py", "mapa.py", "desenho_da_experimental.py",
@@ -528,7 +528,7 @@ def _nome_da_atribuicao(linhas: list[str], numero: int) -> str:
 def test_nenhuma_cor_dos_donos_repete_a_variavel_do_tema_como_literal():
     from hefesto_dualsense4unix.mods import tema
 
-    cat = VARIAVEIS.catalogo(RAIZ)
+    cat = TOKENS_DO_DESENHO.catalogo(RAIZ)
     donos = tuple(f"interface/{d}" for d in DONOS_DAS_CORES)
     soltas = []
     for rel, numero, nome in cat.literais:
