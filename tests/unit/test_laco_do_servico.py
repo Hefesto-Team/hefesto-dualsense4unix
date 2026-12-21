@@ -7807,3 +7807,77 @@ async def test_as_tres_rotas_concordam_depois_da_queda_real(
     primeira = controller_list["controllers"][0]
     assert primeira["connected"] is False, "controller.list"
     assert primeira["transport"] is None, "controller.list"
+
+
+O_MOUSE_SEGUE_A_JANELA = "D-2112-O-MOUSE-E-O-TECLADO-SEGUEM-O-JOGO-DA-JANELA-EM-FOCO"
+
+
+def _dois_jogos_na_mesa(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mesa: str, modo: str
+) -> tuple[Daemon, dict[str, Any]]:
+    from hefesto_dualsense4unix.integrations import quem_segura_o_pad as qsp
+    from hefesto_dualsense4unix.integrations.quem_o_jogo_le import Segurador
+    from tests.unit.apoio_o_jogo_sem_appid_tambem_esta_em_cena import MACS, MESAS, _servico
+
+    proc = tmp_path / "proc"
+    for pid, ambiente in ((101, "SteamAppId=9900010"), (303, "HEFESTO_JOGO=jogo:emu:okami")):
+        (proc / str(pid)).mkdir(parents=True)
+        (proc / str(pid) / "environ").write_bytes(f"HOME=/x\0{ambiente}\0".encode())
+    monkeypatch.setattr(sub_autoswitch, "RAIZ_PROC", str(proc))
+    d = _servico(MESAS[mesa], "game", 9900020)
+    backend = "uhid" if modo == "dualsense" else "uinput"
+    pads = {mac: SimpleNamespace(backend=backend, game_open=True) for mac in MACS[:3]}
+    d._gamepad_device = pads[MACS[0]]
+    for mac in MACS[1:3]:
+        d._coop_manager._players[mac].vpad = pads[mac]
+    donos = {id(pads[MACS[0]]): 101, id(pads[MACS[2]]): 303}
+
+    def _leitor(alvos: dict[str, Any], **_k: Any) -> dict[str, Any]:
+        return {alvo: Segurador(donos[id(vpad)], "jogo", "/dev/x")
+                for alvo, vpad in alvos.items() if id(vpad) in donos}
+
+    monkeypatch.setattr(qsp, "leitor_do_dono", lambda _dono: _leitor)
+    return d, {"pads": pads, "donos": donos}
+
+
+def _jogo_de_cada_um(d: Daemon) -> list[Any]:
+    bus = EventBus()
+    fila = bus.subscribe(EventTopic.PERFIL_TROCOU)
+    anunciador = sub_autoswitch._anunciador_do(bus, SimpleNamespace(active_profile=None), d)
+    assert anunciador is not None
+    anunciador.ver()
+    dito = None
+    while not fila.empty():
+        dito = fila.get_nowait()
+    assert dito is not None
+    return [c["jogo"] for c in dito["controles"]]
+
+
+@pytest.mark.parametrize("modo", ["dualsense", "xbox"])
+@pytest.mark.parametrize("mesa", ["4 cabos", "2 e 2", "4 rádios"])
+def test_cada_controle_anuncia_o_jogo_que_segura_o_pad_dele(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mesa: str, modo: str
+) -> None:
+    assert O_MOUSE_SEGUE_A_JANELA
+    from tests.unit.apoio_o_jogo_sem_appid_tambem_esta_em_cena import MACS
+
+    d, mesa_de_dois = _dois_jogos_na_mesa(tmp_path, monkeypatch, mesa, modo)
+    pads, donos = mesa_de_dois["pads"], mesa_de_dois["donos"]
+    em_cena = "steam_app_9900020"
+    assert _jogo_de_cada_um(d) == [em_cena] * 4
+    d._processo_no_pad()
+    esperado = ["steam_app_9900010", em_cena, "jogo:emu:okami", em_cena]
+    assert _jogo_de_cada_um(d) == esperado
+
+    saiu = d._coop_manager._players.pop(MACS[2])
+    assert _jogo_de_cada_um(d) == ["steam_app_9900010", em_cena, em_cena]
+    novo = SimpleNamespace(backend=pads[MACS[2]].backend, game_open=True)
+    saiu.vpad = novo
+    d._coop_manager._players[MACS[2]] = saiu
+    assert _jogo_de_cada_um(d) == ["steam_app_9900010", em_cena, em_cena, em_cena]
+    donos[id(novo)] = 303
+    d._processo_no_pad()
+    assert _jogo_de_cada_um(d) == ["steam_app_9900010", em_cena, em_cena, "jogo:emu:okami"]
+    d._gamepad_device = None
+    d._processo_no_pad()
+    assert _jogo_de_cada_um(d) == [em_cena, em_cena, em_cena, "jogo:emu:okami"]

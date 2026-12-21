@@ -85,7 +85,7 @@ class AnunciadorDoJogo:
         bus: EventBus,
         store: Any,
         daemon: Any,
-        jogo_de: Callable[[str], int | None] | None = None,
+        jogo_de: Callable[[str], int | str | None] | None = None,
     ) -> None:
         self._bus = bus
         self._store = store
@@ -153,16 +153,16 @@ class AnunciadorDoJogo:
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import controles_do_daemon
         from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
 
-        sem_appid = em_cena and _appid_valido(self._em_cena()) is None
         itens = []
         for controle in controles_do_daemon(self._daemon):
-            if self._jogo_de is None:
-                appid, no_jogo = self._em_cena(), em_cena
+            proprio = None if self._jogo_de is None else self._jogo_de(controle.uniq)
+            if isinstance(proprio, str) and proprio:
+                jogo, no_jogo = proprio, True
+            elif (chave := chave_do_appid(_appid_valido(proprio))) is not None:
+                jogo, no_jogo = chave, True
             else:
-                appid = self._jogo_de(controle.uniq)
-                no_jogo = _appid_valido(appid) is not None or sem_appid
-            jogo = chave_do_appid(appid) or (
-                sem_appid_chave if no_jogo or self._jogo_de is None else None)
+                jogo = chave_do_appid(self._em_cena()) or sem_appid_chave
+                no_jogo = em_cena
             itens.append((
                 ("jogador", _jogador_de(self._daemon, controle.uniq)),
                 ("perfil", nome),
@@ -234,9 +234,49 @@ def _memoria_ligada(jogo: str | None) -> bool:
     return ChavesDaMemoria(arquivo_das_chaves()).ligada(jogo)
 
 
+RAIZ_PROC = "/proc"
+
+
+def _jogo_do_processo(pid: int) -> str | None:
+    from hefesto_dualsense4unix.daemon.subsystems.identidade_do_jogo import CHAVES_DO_APPID
+    from hefesto_dualsense4unix.integrations.leitor_do_estado import jogo_do_ambiente
+
+    try:
+        with open(os.path.join(RAIZ_PROC, str(pid), "environ"), "rb") as arquivo:
+            cru = arquivo.read().decode("utf-8", "replace")
+    except OSError:
+        return None
+    ambiente = dict(par.partition("=")[::2] for par in cru.split("\0") if "=" in par)
+    for chave in CHAVES_DO_APPID:
+        valor = ambiente.get(chave, "")
+        if valor.isdigit() and int(valor) > 0:
+            return f"steam_app_{int(valor)}"
+    return jogo_do_ambiente(ambiente) or None
+
+
+def _o_jogo_de_cada_controle(daemon: Any) -> Callable[[str], str | None]:
+    lidos: dict[int, str | None] = {}
+
+    def _jogo_de(uniq: str) -> str | None:
+        quem = getattr(daemon, "quem_segura_o_controle", None)
+        segurador = quem(uniq) if callable(quem) else None
+        pid = getattr(segurador, "pid", None)
+        if not isinstance(pid, int) or pid <= 0:
+            return None
+        if pid not in lidos:
+            if len(lidos) >= 16:
+                lidos.clear()
+            lidos[pid] = _jogo_do_processo(pid)
+        return lidos[pid]
+
+    return _jogo_de
+
+
 def _anunciador_do(bus: object, store: Any, daemon: object) -> AnunciadorDoJogo | None:
     publicar = getattr(bus, "publish", None)
-    return AnunciadorDoJogo(bus, store, daemon) if callable(publicar) else None  # type: ignore[arg-type]
+    if not callable(publicar):
+        return None
+    return AnunciadorDoJogo(bus, store, daemon, _o_jogo_de_cada_controle(daemon))  # type: ignore[arg-type]
 
 
 def _anunciando(
