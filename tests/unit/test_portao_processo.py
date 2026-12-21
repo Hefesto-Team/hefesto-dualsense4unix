@@ -442,3 +442,140 @@ def test_preferred_icon_sem_tema_nenhum(monkeypatch: pytest.MonkeyPatch):
         SimpleNamespace(IconTheme=SimpleNamespace(get_default=lambda: None)),
     )
     assert apptray_mod.AppTray._preferred_icon() == "input-gaming"
+
+
+WIKI_GERAR = RAIZ / "scripts/wiki/gerar.py"
+QUEM_GERA_A_WIKI = ("scripts/wiki/gerar.py", "scripts/wiki/filtros_de_publicacao.py", ".github/workflows/wiki.yml")
+LISTAS_DE_MENTIRA = {"AUTORIA_VEDADOS": "1 termo-de-mentira-da-wiki",
+                     "HEFESTO_VOCABULARIO_VEDADO": "palavra-de-mentira-da-wiki"}
+
+
+def _anuncios_da_wiki(raiz: Path) -> list[str]:
+    achados = []
+    repositorio = raiz / ".github/repositorio.yml"
+    if repositorio.is_file() and re.search(r"^  wiki:\n    ligada: true\b", repositorio.read_text(encoding="utf-8"), re.M):
+        achados.append(".github/repositorio.yml")
+    pagina = raiz / "scripts/github/montar_pagina.py"
+    if pagina.is_file() and "{repo}/wiki" in pagina.read_text(encoding="utf-8"):
+        achados.append("scripts/github/montar_pagina.py")
+    return achados
+
+
+def _a_wiki_sem_par(raiz: Path) -> list[str]:
+    anuncios = _anuncios_da_wiki(raiz)
+    faltam = [c for c in QUEM_GERA_A_WIKI if not (raiz / c).is_file()]
+    if anuncios and faltam:
+        return [f"{a} anuncia a Wiki e falta {f}" for a in anuncios for f in faltam]
+    if not anuncios and len(faltam) < len(QUEM_GERA_A_WIKI):
+        return ["a Wiki é gerada e nada a anuncia"]
+    workflow = raiz / ".github/workflows/wiki.yml"
+    if workflow.is_file() and "scripts/wiki/gerar.py --saida" not in workflow.read_text(encoding="utf-8"):
+        return [".github/workflows/wiki.yml não roda o gerador"]
+    return []
+
+
+def _gerador_da_wiki():
+    assert WIKI_GERAR.is_file(), "a Wiki é anunciada e scripts/wiki/gerar.py não existe"
+    spec = importlib.util.spec_from_file_location("_wiki_gerar_para_o_teste", WIKI_GERAR)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.fixture
+def listas_de_mentira(monkeypatch: pytest.MonkeyPatch) -> None:
+    for chave, valor in LISTAS_DE_MENTIRA.items():
+        monkeypatch.setenv(chave, valor)
+    monkeypatch.delenv("WIKI_ENDERECOS_CONHECIDOS", raising=False)
+    monkeypatch.delenv("WIKI_REPO", raising=False)
+
+
+def test_a_wiki_anunciada_tem_quem_a_gere(tmp_path: Path) -> None:
+    """A-WIKI-VOLTA-A-NASCER-DO-REPOSITORIO-01: o anúncio e o gerador andam juntos, nos dois sentidos."""
+    assert _anuncios_da_wiki(RAIZ) and _a_wiki_sem_par(RAIZ) == []
+    (tmp_path / ".github").mkdir()
+    shutil.copy(RAIZ / ".github/repositorio.yml", tmp_path / ".github/repositorio.yml")
+    assert "anuncia a Wiki e falta scripts/wiki/gerar.py" in " ".join(_a_wiki_sem_par(tmp_path))
+    for caminho in QUEM_GERA_A_WIKI:
+        (tmp_path / caminho).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(RAIZ / caminho, tmp_path / caminho)
+    assert _a_wiki_sem_par(tmp_path) == []
+    (tmp_path / ".github/repositorio.yml").write_text("funções:\n  wiki:\n    ligada: false\n", encoding="utf-8")
+    assert _a_wiki_sem_par(tmp_path) == ["a Wiki é gerada e nada a anuncia"]
+
+
+def test_a_wiki_de_hoje_gera_os_mesmos_bytes_com_a_fonte_e_link_que_resolve(
+        tmp_path: Path, listas_de_mentira: None, capsys: pytest.CaptureFixture[str]) -> None:
+    """D-2112-A-WIKI-APONTA-O-MAIN: o link da Wiki para o repositório vai ao main, como o da página pública."""
+    gerar = _gerador_da_wiki()
+    r = gerar.gerar(RAIZ)
+    assert r.nao_medido == [] and r.seguradas == {} and r.wiki.avisos == []
+    assert gerar.paginas_sem_fonte(r.wiki) == [] and gerar.links_que_nao_resolvem(r.wiki, RAIZ) == []
+    fontes = {f"{p}/{a.name}" for p in ("docs/usage", "docs/protocol") for a in (RAIZ / p).glob("*.md")}
+    assert fontes | {"README.md"} <= {p.fonte for p in r.wiki.paginas.values()}
+    assert {"Home", "Mapa-dos-controles", "Mapa-som", "Guia-de-uso", "_Sidebar", "_Footer"} <= set(r.wiki.paginas)
+    inicio = r.wiki.paginas["Home"].corpo
+    for alvo in ("(Guia-de-uso)", "/blob/main/docs/REGRAS.md)", "/scripts/painel.py)", "/scripts/lista_do_que_o_produto_usa.py)"):
+        assert alvo in inicio, alvo
+    saida = tmp_path / "wiki"
+    assert gerar.principal(["--saida", str(saida)]) == 0
+    primeira = gerar.do_disco(saida)
+    assert gerar.principal(["--saida", str(saida)]) == 0 and gerar.do_disco(saida) == primeira
+    assert gerar.principal(["--saida", str(saida), "--conferir"]) == 0
+    (saida / "Home.md").write_text("escrito à mão\n", encoding="utf-8")
+    assert gerar.principal(["--saida", str(saida), "--conferir"]) == 1 and "muda Home.md" in capsys.readouterr().out
+    assert gerar.principal(["--saida", str(RAIZ / "docs")]) == 2
+
+
+def _fonte_de_mentira(raiz: Path, linha: str) -> Path:
+    (raiz / "docs/usage").mkdir(parents=True)
+    (raiz / ".github").mkdir()
+    (raiz / ".github/repositorio.yml").write_text('about:\n  descrição: "Um produto."\n', encoding="utf-8")
+    (raiz / "README.md").write_text("# Produto\n\nVeja [o uso](docs/usage/a.md).\n", encoding="utf-8")
+    (raiz / "docs/usage/a.md").write_text(f"# Usar A\n\n{linha}\n", encoding="utf-8")
+    (raiz / "docs/usage/b.md").write_text("# Usar B\n\nNada aqui.\n", encoding="utf-8")
+    return raiz
+
+
+FORJADO = ":".join(("aa", "bb", "cc", "12", "34", "01"))
+
+
+@pytest.mark.parametrize(("linha", "conhecidos"), [
+    (f"O controle {FORJADO} pareou.", [FORJADO]),
+    (f"O nó {FORJADO.replace(':', '').upper()} ficou.", [FORJADO]),
+    (f"Sobrou {FORJADO[6:].replace(':', '-')} no diário.", [FORJADO]),
+    ("O controle " + ":".join(("5a", "11", "22", "33", "44", "55")) + " pareou.", []),
+], ids=["dois-pontos", "colado", "pedaco-com-hifen", "sem-conhecido"])
+def test_o_endereco_na_fonte_segura_a_pagina_e_so_ela(
+        tmp_path: Path, listas_de_mentira: None, monkeypatch: pytest.MonkeyPatch, linha: str,
+        conhecidos: list[str]) -> None:
+    """D-2112-A-WIKI-SO-SOBE-MEDIDA-E-INTEIRA: endereço em qualquer forma segura a página, e a saída é 1."""
+    gerar = _gerador_da_wiki()
+    raiz = _fonte_de_mentira(tmp_path / "arvore", linha)
+    r = gerar.gerar(raiz, conhecidos=conhecidos)
+    assert list(r.seguradas) == ["Usar-a"] and "Usar-a" not in r.wiki.paginas and "Usar-b" in r.wiki.paginas
+    assert all(FORJADO not in m and "5a:11" not in m for ms in r.seguradas.values() for m in ms)
+    assert "(Usar-a)" not in r.wiki.paginas["Leia-me"].corpo
+    assert gerar.links_que_nao_resolvem(r.wiki, raiz) == []
+    monkeypatch.setenv("WIKI_ENDERECOS_CONHECIDOS", ",".join(conhecidos))
+    assert gerar.principal(["--saida", str(tmp_path / "wiki"), "--raiz", str(raiz)]) == 1
+    assert sorted(p.name for p in (tmp_path / "wiki").glob("Usar-*")) == ["Usar-b.md"]
+    assert gerar.gerar(_fonte_de_mentira(tmp_path / "limpa", "Sem endereço."), conhecidos=conhecidos).seguradas == {}
+
+
+@pytest.mark.parametrize("lista", ["AUTORIA_VEDADOS", "HEFESTO_VOCABULARIO_VEDADO"])
+def test_o_filtro_que_nao_mede_reprova_e_nada_sobe(tmp_path: Path, listas_de_mentira: None,
+                                                    monkeypatch: pytest.MonkeyPatch, lista: str) -> None:
+    """D-2112-A-WIKI-SO-SOBE-MEDIDA-E-INTEIRA: sem a lista de um filtro, sai 3 e nada se escreve."""
+    gerar = _gerador_da_wiki()
+    raiz = _fonte_de_mentira(tmp_path / "arvore", "Sem endereço.")
+    saida = tmp_path / "wiki"
+    monkeypatch.delenv(lista)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    monkeypatch.chdir(tmp_path)
+    assert gerar.principal(["--saida", str(saida), "--raiz", str(raiz)]) == 3
+    assert not saida.exists()
