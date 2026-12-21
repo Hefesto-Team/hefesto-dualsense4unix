@@ -348,7 +348,7 @@ class Leitor:
                  relogio: Callable[[], float] = time.monotonic,
                  caixa: CaixaPostal | None = None) -> None:
         if not chave_ligada:
-            raise LeituraRecusadaError("A chave «Memória» deste jogo está desligada.")
+            raise LeituraRecusadaError("A chave da memória deste jogo está desligada.")
         conferir_buildid(buildid, faixa)
         self.pid = pid
         self.entradas = tuple(entradas)
@@ -412,7 +412,7 @@ class Varredura:
     def __init__(self, pid: int, tipo: str, *, chave_ligada: bool,
                  valor: int | float | None = None, modulo: str = "") -> None:
         if not chave_ligada:
-            raise LeituraRecusadaError("A chave «Memória» deste jogo está desligada.")
+            raise LeituraRecusadaError("A chave da memória deste jogo está desligada.")
         if tipo not in TIPOS:
             raise LeituraRecusadaError(f"O tipo «{tipo}» não é um dos que o leitor conhece.")
         if modulo and not NOME_DO_MODULO.match(modulo):
@@ -616,7 +616,7 @@ class ServicoDoLeitor:
         if not self._ligada():
             self._leitores.clear()
             self._varreduras.clear()
-            raise LeituraRecusadaError("A chave «Memória» deste jogo está desligada.")
+            raise LeituraRecusadaError("A chave da memória deste jogo está desligada.")
         if verbo == "ler":
             entradas = entradas_da_receita(pedido.get("entradas") or ())
             faixa = pedido.get("faixa") if isinstance(pedido.get("faixa"), Mapping) else None

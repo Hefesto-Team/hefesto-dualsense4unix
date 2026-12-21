@@ -133,7 +133,7 @@ _O_QUE_DEIXA: dict[str, str] = {
     ),
     "ler:jogo.identidade": "Saber qual jogo está aberto, a versão dele e a loja de onde veio.",
     "ler:jogo.memoria": (
-        "Ler do jogo só os valores que a receita declara, como a vida, com a chave «Memória» "
+        "Ler do jogo só os valores que a receita declara, como a vida, com a chave da memória "
         "daquele jogo ligada."
     ),
     "ler:jogo.tela": (
