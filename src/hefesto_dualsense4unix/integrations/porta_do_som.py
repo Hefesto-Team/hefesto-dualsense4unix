@@ -596,6 +596,46 @@ def _pergunta(argv: list[str]) -> str | None:
     return proc.stdout if proc.returncode == 0 else None
 
 
+_TRAVA_DO_AR = threading.Lock()
+_NO_AR: list[int] = [0]
+
+_PALAVRAS_SEM_NO: Final[frozenset[str]] = frozenset(
+    {*TIPOS_DE_NO, *TIPOS_DE_FLUXO, "modules", "clients", "cards", "samples"})
+
+
+def comandos_no_ar() -> int:
+    with _TRAVA_DO_AR:
+        return _NO_AR[0]
+
+
+def _somar_no_ar(passo: int) -> int:
+    with _TRAVA_DO_AR:
+        _NO_AR[0] += passo
+        return _NO_AR[0]
+
+
+def _e_o_pactl(argv: Sequence[object]) -> bool:
+    return bool(argv) and os.path.basename(str(argv[0])) == "pactl"
+
+
+def comando_do_som(argv: Sequence[object]) -> str:
+    limpo, _ = sem_o_formato(argv)
+    palavras = [p for p in limpo[1:] if not p.startswith("-")]
+    if not palavras:
+        return ""
+    seguinte = [p for p in palavras[1:3] if p in _PALAVRAS_SEM_NO or p.startswith("module-")]
+    return " ".join(palavras[:1] + seguinte[:1])
+
+
+def _anotar_o_estouro(argv: Sequence[str], prazo: float, comeco: float, no_ar: int) -> None:
+    from hefesto_dualsense4unix.integrations import dualsense_bt_audio
+
+    dualsense_bt_audio.PACTL.estourou(
+        comando=comando_do_som(argv), prazo_s=prazo,
+        esperou_s=time.monotonic() - comeco, no_ar=no_ar,
+        fio=threading.current_thread().name)
+
+
 def rodar_o_comando_do_som(
     argv: Sequence[str], *, prazo: float
 ) -> subprocess.CompletedProcess[str] | None:
@@ -603,12 +643,19 @@ def rodar_o_comando_do_som(
 
     if shutil.which(argv[0]) is None:
         return None
+    comeco = time.monotonic()
+    _somar_no_ar(1)
     try:
         return subprocess.run(
             list(argv), capture_output=True, text=True, check=False, timeout=prazo,
             env={**os.environ, "LC_ALL": "C", "LANG": "C"},
         )
+    except subprocess.TimeoutExpired:
+        if _e_o_pactl(argv):
+            _anotar_o_estouro(argv, prazo, comeco, comandos_no_ar())
+        raise
     finally:
+        _somar_no_ar(-1)
         retrato_do_som.escreveu(argv)
 
 
@@ -706,6 +753,8 @@ __all__ = [
     "argv_da_lista",
     "argv_do_curto",
     "baixar_o_que_nasceu_acima_de_cem",
+    "comando_do_som",
+    "comandos_no_ar",
     "completar_o_json",
     "diretorios_de_modulos",
     "fluxos_do_texto",

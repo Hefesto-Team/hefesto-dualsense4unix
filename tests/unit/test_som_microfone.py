@@ -4101,6 +4101,18 @@ def test_quem_escreve_no_fifo_e_o_o_wronly_de_verdade(tmp_path: Any) -> None:
     assert bt.alguem_escreve_no_fifo("") is None
 
 
+def _estoura_pela_porta(argv: list[str] | None = None, prazo: float = 5.0) -> None:
+    from hefesto_dualsense4unix.integrations import porta_do_som
+
+    def _estoura(pedido: list[str], **opcoes: Any) -> Any:
+        raise subprocess.TimeoutExpired(pedido, opcoes["timeout"])
+
+    with patch.object(porta_do_som.subprocess, "run", _estoura), patch.object(
+        porta_do_som.shutil, "which", lambda nome: f"/usr/bin/{nome}"
+    ), contextlib.suppress(subprocess.TimeoutExpired):
+        porta_do_som.rodar_o_comando_do_som(argv or ["pactl", "info"], prazo=prazo)
+
+
 class _PactlQueTrava:
     def __init__(self) -> None:
         self.chamadas: list[list[str]] = []
@@ -4109,7 +4121,7 @@ class _PactlQueTrava:
     def __call__(self, argv: list[str]) -> str | None:
         self.chamadas.append(argv)
         if self.mudo:
-            raise subprocess.TimeoutExpired(argv, 5.0)
+            return _estoura_pela_porta(argv)
         return ""
 
     def verbos(self) -> list[str]:
@@ -4120,7 +4132,7 @@ class _PactlQueTravaNaSonda(_PactlQueTrava):
     def __call__(self, argv: list[str]) -> str | None:
         if argv == ["pactl", "list", "modules", "short"]:
             self.chamadas.append(argv)
-            raise subprocess.TimeoutExpired(argv, 5.0)
+            return _estoura_pela_porta(argv)
         return super().__call__(argv)
 
 
@@ -4151,7 +4163,7 @@ class _LancadorM9:
 def test_o_recuo_cresce_ate_o_teto_e_zera_na_resposta(recuo: Any) -> None:
     esperas = []
     for _ in range(6):
-        bt.PACTL.estourou()
+        _estoura_pela_porta()
         esperas.append(bt.PACTL.espera_s)
     assert esperas == [5.0, 10.0, 20.0, 40.0, 60.0, 60.0]
     assert bt.pactl_mudo() is True
@@ -4178,7 +4190,7 @@ def test_a_sondagem_que_estoura_o_prazo_nao_se_repete_no_ciclo_seguinte(recuo: A
 def test_vencido_o_recuo_a_sondagem_vem_antes_do_load(recuo: Any) -> None:
     pactl = _PactlQueTrava()
     pactl.mudo = True
-    bt.PACTL.estourou()
+    _estoura_pela_porta()
     recuo.agora += bt.RECUO_PISO_S
     lancar = _LancadorM9()
     source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl, lancar=lancar)
@@ -4201,7 +4213,7 @@ def test_parar_e_estado_com_o_servidor_mudo_nao_perguntam(recuo: Any) -> None:
     pactl = _PactlQueTrava()
     source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl)
     filho = source._processo = _FilhoM9()
-    bt.PACTL.estourou()
+    _estoura_pela_porta()
     assert source.estado() is None
     source.parar()
     assert pactl.chamadas == []
@@ -4253,7 +4265,7 @@ def test_o_canal_do_cabo_espera_o_servidor_voltar(
     perguntas: list[str] = []
     monkeypatch.setattr(elm, "fontes_de_captura_agora", lambda: perguntas.append("fontes") or [])
     sub = bt_mic.BtMicSubsystem(registro=bt_mic.RegistroDePedidosDeCanal())
-    bt.PACTL.estourou()
+    _estoura_pela_porta()
     sub._abrir_os_canais_do_cabo([_hex(DELE)])
     assert perguntas == [], "o supervisor perguntou ao servidor mudo pelo canal do cabo"
     recuo.agora += bt.RECUO_PISO_S

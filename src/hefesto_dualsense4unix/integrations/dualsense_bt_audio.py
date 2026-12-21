@@ -811,7 +811,6 @@ def _rodar(argv: list[str]) -> str | None:
     try:
         proc = rodar_o_comando_do_som(argv, prazo=_TIMEOUT_PACTL_S)
     except Exception as exc:
-        _anotar_o_prazo(exc)
         logger.debug("bt_mic_comando_falhou", argv=argv[0], err=str(exc))
         return None
     if proc is None:
@@ -1547,33 +1546,46 @@ class RecuoDoPactl:
         self._lock = threading.Lock()
         self._espera_s = 0.0
         self._ate = 0.0
+        self._mudo_desde: float | None = None
+        self._recusas = 0
 
     @property
     def espera_s(self) -> float:
         with self._lock:
             return self._espera_s
 
-    def estourou(self) -> None:
+    def estourou(
+        self, *, comando: str, prazo_s: float, esperou_s: float, no_ar: int, fio: str
+    ) -> None:
         with self._lock:
             if self._espera_s <= 0:
                 self._espera_s = RECUO_PISO_S
             else:
                 self._espera_s = min(RECUO_TETO_S, self._espera_s * 2)
-            self._ate = self._relogio() + self._espera_s
+            agora = self._relogio()
+            self._ate = agora + self._espera_s
+            if self._mudo_desde is None:
+                self._mudo_desde = agora
             espera = self._espera_s
-        logger.warning("pactl_mudo", espera_s=espera)
+        logger.warning(
+            "pactl_mudo", comando=comando, prazo_s=round(prazo_s, 2),
+            esperou_s=round(esperou_s, 2), no_ar=no_ar, fio=fio, espera_s=espera)
 
     def respondeu(self) -> None:
         with self._lock:
             estava = self._espera_s > 0
-            self._espera_s = 0.0
-            self._ate = 0.0
+            desde, recusas = self._mudo_desde, self._recusas
+            mudo_por_s = self._relogio() - desde if desde is not None else 0.0
+            self._limpar()
         if estava:
-            logger.info("pactl_voltou")
+            logger.info("pactl_voltou", mudo_por_s=round(mudo_por_s, 2), recusou=recusas)
 
     def mudo(self) -> bool:
         with self._lock:
-            return self._relogio() < self._ate
+            mudo = self._relogio() < self._ate
+            if mudo:
+                self._recusas += 1
+            return mudo
 
     def falta_s(self) -> float:
         with self._lock:
@@ -1582,19 +1594,20 @@ class RecuoDoPactl:
     def perguntar(
         self, runner: Callable[[list[str]], str | None], argv: list[str]
     ) -> str | None:
-        try:
-            saida = runner(argv)
-        except subprocess.TimeoutExpired:
-            self.estourou()
-            return None
+        saida = runner(argv)
         if saida is not None:
             self.respondeu()
         return saida
 
+    def _limpar(self) -> None:
+        self._espera_s = 0.0
+        self._ate = 0.0
+        self._mudo_desde = None
+        self._recusas = 0
+
     def zerar(self) -> None:
         with self._lock:
-            self._espera_s = 0.0
-            self._ate = 0.0
+            self._limpar()
 
 
 PACTL = RecuoDoPactl()
@@ -1606,11 +1619,6 @@ def pactl_mudo() -> bool:
 
 def falta_do_recuo_do_pactl() -> float:
     return PACTL.falta_s()
-
-
-def _anotar_o_prazo(exc: BaseException) -> None:
-    if isinstance(exc, subprocess.TimeoutExpired):
-        PACTL.estourou()
 
 
 def _com_recuo(

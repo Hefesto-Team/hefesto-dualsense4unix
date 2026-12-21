@@ -21,6 +21,7 @@ from hefesto_dualsense4unix.integrations.porta_do_som import (
     completar_o_json,
     fluxos_do_texto,
     nos_do_texto,
+    rodar_o_comando_do_som,
     sem_o_formato,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -198,16 +199,10 @@ def ler_do_servidor(argv: Sequence[str]) -> str | None:
     if shutil.which("pactl") is None or PACTL.mudo():
         return None
     try:
-        proc = subprocess.run(
-            list(argv), capture_output=True, text=True,
-            timeout=TETO_DA_LEITURA_S, check=False, env=_ambiente(),
-        )
-    except subprocess.TimeoutExpired:
-        PACTL.estourou()
-        return None
+        proc = rodar_o_comando_do_som(argv, prazo=TETO_DA_LEITURA_S)
     except (OSError, subprocess.SubprocessError):
         return None
-    if proc.returncode != 0:
+    if proc is None or proc.returncode != 0:
         return None
     PACTL.respondeu()
     return proc.stdout or ""

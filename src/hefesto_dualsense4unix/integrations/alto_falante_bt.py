@@ -703,8 +703,7 @@ def _rodar(argv: list[str]) -> str | None:
         return resposta if isinstance(resposta, str) else None
     try:
         proc = porta_do_som.rodar_o_comando_do_som(argv, prazo=prazo)
-    except (OSError, subprocess.SubprocessError) as exc:
-        _anotar_o_prazo(argv, exc)
+    except (OSError, subprocess.SubprocessError):
         return None
     if proc is None or proc.returncode != 0:
         return None
@@ -3227,11 +3226,6 @@ def _o_recuo() -> RecuoDoPactl:
 
 def _e_pactl(argv: Sequence[str]) -> bool:
     return bool(argv) and argv[0] == "pactl"
-
-
-def _anotar_o_prazo(argv: Sequence[str], exc: BaseException) -> None:
-    if _e_pactl(argv) and isinstance(exc, subprocess.TimeoutExpired):
-        _o_recuo().estourou()
 
 
 def _anotar_a_resposta(argv: Sequence[str]) -> None:

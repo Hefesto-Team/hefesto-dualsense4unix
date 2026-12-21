@@ -314,7 +314,7 @@ def _rodar_pelo_recuo(
             argv, capture_output=capture_output, text=text, timeout=timeout,
             check=check, env=env,
         )
-    from hefesto_dualsense4unix.integrations import retrato_do_som
+    from hefesto_dualsense4unix.integrations import porta_do_som, retrato_do_som
 
     resposta = retrato_do_som.responder(argv)
     if isinstance(resposta, str):
@@ -329,16 +329,9 @@ def _rodar_pelo_recuo(
         raise PactlEmRecuoError(
             f"pactl em recuo por {PACTL.espera_s:.0f} s: {' '.join(argv[1:3])} não saiu"
         )
-    try:
-        proc = subprocess.run(
-            argv, capture_output=capture_output, text=text, timeout=timeout,
-            check=check, env=env,
-        )
-    except subprocess.TimeoutExpired:
-        PACTL.estourou()
-        raise
-    finally:
-        retrato_do_som.escreveu(argv)
+    proc = porta_do_som.rodar_o_comando_do_som(argv, prazo=timeout)
+    if proc is None:
+        raise FileNotFoundError(argv[0])
     if getattr(proc, "returncode", 0) == 0:
         PACTL.respondeu()
     return proc

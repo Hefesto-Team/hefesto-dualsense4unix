@@ -102,6 +102,7 @@ from collections.abc import Callable
 from collections.abc import Sequence
 from hefesto_dualsense4unix.integrations import retrato_do_som as rs
 from tests.unit import pactl_json_de_mentira as pj
+import inspect
 import re
 from hefesto_dualsense4unix.daemon.subsystems import bt_mic
 from hefesto_dualsense4unix.daemon.subsystems import hotkey
@@ -6334,6 +6335,16 @@ def recuo(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> _RelogioS21:
     return relogio
 
 
+def _estoura_pela_porta(argv: list[str] | None = None, prazo: float = 5.0) -> None:
+    def _estoura(pedido: list[str], **opcoes: Any) -> Any:
+        raise subprocess.TimeoutExpired(pedido, opcoes["timeout"])
+
+    with patch.object(porta_do_som.subprocess, "run", _estoura), patch.object(
+        porta_do_som.shutil, "which", lambda nome: f"/usr/bin/{nome}"
+    ), contextlib.suppress(subprocess.TimeoutExpired):
+        porta_do_som.rodar_o_comando_do_som(argv or ["pactl", "info"], prazo=prazo)
+
+
 def _nunca(_argv: list[str]) -> bool:
     return False
 
@@ -6354,7 +6365,7 @@ class _Pactl:
     def __call__(self, argv: list[str]) -> str | None:
         self.chamadas.append(list(argv))
         if self.trava(argv):
-            raise subprocess.TimeoutExpired(argv, 5.0)
+            return _estoura_pela_porta(argv)
         if len(argv) > 1 and argv[1] == "load-module":
             return f"{536870900 + len(self.chamadas)}\n"
         return ""
@@ -6397,7 +6408,7 @@ def test_dois_ciclos_com_o_load_module_estourando_fazem_um_load_module(
 
 def test_vencido_o_recuo_a_sondagem_vem_antes_do_load(recuo: _RelogioS21) -> None:
     pactl = _Pactl(trava=_sempre)
-    bt.PACTL.estourou()
+    _estoura_pela_porta()
     recuo.agora += bt.RECUO_PISO_S
     assert af.SinkVirtualPipeWire(uniq=DELE, runner=pactl).iniciar() is False
     assert pactl.verbos() == ["info"], "o load-module saiu sem a sondagem responder"
@@ -6423,7 +6434,7 @@ def test_estado_com_o_servidor_mudo_responde_nao_sei_sem_perguntar(
     pactl = _Pactl()
     no = af.SinkVirtualPipeWire(uniq=DELE, runner=pactl)
     no._module_id = "77"
-    bt.PACTL.estourou()
+    _estoura_pela_porta()
     assert no.estado() is None
     assert pactl.chamadas == [], "o estado perguntou ao servidor em recuo"
     recuo.agora += bt.RECUO_PISO_S
@@ -6451,7 +6462,7 @@ def test_o_primeiro_prazo_da_rota_para_a_rota_inteira(recuo: _RelogioS21) -> Non
 
 def test_as_leituras_da_rota_esperam_o_servidor(recuo: _RelogioS21) -> None:
     pactl = _Pactl()
-    bt.PACTL.estourou()
+    _estoura_pela_porta()
     assert af.sink_do_controle(DELE, [DELE], runner=pactl) == ""
     assert af.monitor_da_saida_padrao(runner=pactl) is None, "recuo é «não sei», não «sem mix»"
     rota = af.rota_do_no(DELE, af.TRANSPORTE_CABO, (DELE,), fonte=af.FONTE_MIX, runner=pactl)
@@ -6520,7 +6531,7 @@ def test_em_recuo_a_fonte_do_uniq_volta_na_hora(
 ) -> None:
     run = _RunDoServidorMudo(espera_s=1.0)
     monkeypatch.setattr(subprocess, "run", run)
-    bt.PACTL.estourou()
+    _estoura_pela_porta()
     ac.fonte_de_captura_do_uniq(DELE)
     comeco = time.monotonic()
     assert ac.fonte_de_captura_do_uniq(DELE) is None
@@ -6555,7 +6566,7 @@ def test_em_recuo_toda_pergunta_do_volume_devolve_o_nao_sei_sem_perguntar(
 ) -> None:
     run = _RunDoServidorMudo(espera_s=1.0)
     monkeypatch.setattr(subprocess, "run", run)
-    bt.PACTL.estourou()
+    _estoura_pela_porta()
     assert pergunta() is nao_sei
     assert run.chamadas == [], f"{nome} perguntou ao servidor em recuo"
 
@@ -6591,7 +6602,7 @@ def test_vencido_o_recuo_so_a_resposta_de_verdade_zera(
         return respostas.pop(0)
 
     monkeypatch.setattr(subprocess, "run", _run)
-    bt.PACTL.estourou()
+    _estoura_pela_porta()
     recuo.agora += bt.RECUO_PISO_S
     respostas.append(_resposta("", rc=1))
     assert ac.volume_da_captura(fonte=CANAL_DELE) is None
@@ -6626,13 +6637,150 @@ def test_a_source_sem_runner_nao_carrega_modulo_no_servidor_de_verdade(
 
 
 def test_o_recuo_do_processo_fica_sujo_dentro_de_um_teste() -> None:
-    bt.PACTL.estourou()
+    _estoura_pela_porta()
     assert bt.pactl_mudo() is True
 
 
 def test_e_o_teste_seguinte_nasce_com_o_recuo_zerado() -> None:
     assert bt.PACTL.espera_s == 0.0, "o recuo sujo do teste anterior chegou a este"
     assert bt.pactl_mudo() is False
+
+
+O_PACTL_MUDO_DIZ_O_VERBO_E_NUNCA_O_NO = "D-2112-O-PACTL-MUDO-DIZ-O-VERBO-E-O-FIO-E-NUNCA-O-NOME-DO-NO"
+
+
+def _linhas(diario: list[dict[str, Any]], evento: str) -> list[dict[str, Any]]:
+    return [linha for linha in diario if linha["event"] == evento]
+
+
+def test_o_pactl_mudo_diz_quem_chamou_quanto_esperou_e_o_voltou_quanto_durou(
+    recuo: _RelogioS21, som_de_mentira: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pedidos, _escritas = som_de_mentira
+    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+
+    def _demora_e_estoura(argv: list[str], **opcoes: Any) -> Any:
+        pedidos.append((list(argv), opcoes))
+        time.sleep(0.05)
+        raise subprocess.TimeoutExpired(argv, opcoes["timeout"])
+
+    monkeypatch.setattr(porta_do_som.subprocess, "run", _demora_e_estoura)
+    pedido = ["pactl", "set-sink-volume", "hefesto_som_00005c", "50%"]
+    with structlog.testing.capture_logs() as diario:
+        fio = threading.Thread(target=af.rodar_pactl, args=(pedido,), name="som-radio-de-mentira")
+        fio.start()
+        fio.join(5)
+        assert rs.ler_do_servidor(["pactl", "info"]) is None
+        assert ac.volume_da_captura(fonte="hefesto_mic_00005c") is None
+        assert len(pedidos) == 1, "o pedido no tempo do recuo abriu o processo"
+        recuo.agora += bt.RECUO_PISO_S + 2.0
+
+        def _responde(argv: list[str], **opcoes: Any) -> Any:
+            pedidos.append((list(argv), opcoes))
+            return subprocess.CompletedProcess(argv, 0, stdout="Server Name: x\n", stderr="")
+
+        monkeypatch.setattr(porta_do_som.subprocess, "run", _responde)
+        assert rs.ler_do_servidor(["pactl", "info"]) == "Server Name: x\n"
+    (mudo,) = _linhas(diario, "pactl_mudo")
+    assert O_PACTL_MUDO_DIZ_O_VERBO_E_NUNCA_O_NO
+    assert mudo["comando"] == "set-sink-volume", "o nó, com a marca do aparelho, foi ao diário"
+    assert mudo["prazo_s"] == af._TIMEOUT_PACTL_S
+    assert mudo["esperou_s"] >= 0.05
+    assert mudo["no_ar"] == 1
+    assert mudo["fio"] == "som-radio-de-mentira"
+    assert mudo["espera_s"] == bt.RECUO_PISO_S
+    (voltou,) = _linhas(diario, "pactl_voltou")
+    assert voltou["mudo_por_s"] == bt.RECUO_PISO_S + 2.0
+    assert voltou["recusou"] == 2
+
+
+def test_o_estouro_conta_quantos_comandos_esperavam_junto(
+    recuo: _RelogioS21, som_de_mentira: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    solta = threading.Event()
+
+    def _run(argv: list[str], **opcoes: Any) -> Any:
+        if "info" in argv:
+            raise subprocess.TimeoutExpired(argv, opcoes["timeout"])
+        solta.wait(5)
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(porta_do_som.subprocess, "run", _run)
+    lista = threading.Thread(
+        target=porta_do_som.rodar_o_comando_do_som,
+        args=(["pactl", "list", "sinks", "short"],), kwargs={"prazo": 5.0}, name="lista-de-mentira")
+    with structlog.testing.capture_logs() as diario:
+        lista.start()
+        prazo = time.monotonic() + 5
+        while porta_do_som.comandos_no_ar() < 1 and time.monotonic() < prazo:
+            time.sleep(0.005)
+        with pytest.raises(subprocess.TimeoutExpired):
+            porta_do_som.rodar_o_comando_do_som(["pactl", "info"], prazo=1.0)
+        solta.set()
+        lista.join(5)
+    (mudo,) = _linhas(diario, "pactl_mudo")
+    assert (mudo["comando"], mudo["no_ar"], mudo["prazo_s"]) == ("info", 2, 1.0)
+    assert porta_do_som.comandos_no_ar() == 0
+
+
+@pytest.mark.parametrize(
+    ("quem", "pedir", "prazo"),
+    [
+        ("retrato_do_som.ler_do_servidor", lambda: rs.ler_do_servidor(["pactl", "info"]),
+         rs.TETO_DA_LEITURA_S),
+        ("audio_control", lambda: ac.volume_da_captura(fonte="hefesto_mic_00005c"),
+         ac.SUBPROCESS_TIMEOUT_SEC),
+    ],
+)
+def test_a_leitura_do_retrato_e_o_volume_passam_pela_porta(
+    recuo: _RelogioS21, som_de_mentira: Any, monkeypatch: pytest.MonkeyPatch,
+    quem: str, pedir: Callable[[], object], prazo: float,
+) -> None:
+    vistos: list[tuple[int, float]] = []
+    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+
+    def _estoura(argv: list[str], **opcoes: Any) -> Any:
+        vistos.append((porta_do_som.comandos_no_ar(), opcoes["timeout"]))
+        raise subprocess.TimeoutExpired(argv, opcoes["timeout"])
+
+    monkeypatch.setattr(porta_do_som.subprocess, "run", _estoura)
+    with structlog.testing.capture_logs() as diario:
+        assert pedir() is None
+    assert vistos == [(1, prazo)], f"{quem} abriu o pactl por fora da porta"
+    (mudo,) = _linhas(diario, "pactl_mudo")
+    assert mudo["prazo_s"] == prazo and mudo["fio"] == threading.current_thread().name
+
+
+def test_so_a_porta_anota_o_prazo_vencido_e_sempre_com_os_campos() -> None:
+    anotam = sorted(
+        str(arquivo.relative_to(RAIZ_S17))
+        for arquivo in RAIZ_S17.rglob("*.py")
+        if re.search(r"\.estourou\(", arquivo.read_text(encoding="utf-8")))
+    assert anotam == ["integrations/porta_do_som.py"], anotam
+    assinatura = inspect.signature(bt.RecuoDoPactl.estourou)
+    obrigatorios = {
+        nome for nome, p in assinatura.parameters.items()
+        if p.kind is inspect.Parameter.KEYWORD_ONLY and p.default is inspect.Parameter.empty}
+    assert obrigatorios == {"comando", "prazo_s", "esperou_s", "no_ar", "fio"}
+
+
+@pytest.mark.parametrize(
+    ("argv", "comando"),
+    [
+        (["pactl", "set-sink-volume", "hefesto_som_00005c", "50%"], "set-sink-volume"),
+        (["pactl", "--format=json", "list", "sinks"], "list sinks"),
+        (["pactl", "list", "short", "sources"], "list sources"),
+        (["pactl", "list", "source-outputs", "short"], "list source-outputs"),
+        (["pactl", "load-module", "module-null-sink", "sink_name=hefesto_som_00005c"],
+         "load-module module-null-sink"),
+        (["pactl", "unload-module", "536870912"], "unload-module"),
+        (["pactl", "move-source-output", "12", "hefesto_mic_00005c"], "move-source-output"),
+        (["pactl", "get-default-source"], "get-default-source"),
+    ],
+)
+def test_o_comando_do_diario_nunca_leva_o_nome_do_no(argv: list[str], comando: str) -> None:
+    assert O_PACTL_MUDO_DIZ_O_VERBO_E_NUNCA_O_NO
+    assert porta_do_som.comando_do_som(argv) == comando
 
 
 SRC = RAIZ / "src" / "hefesto_dualsense4unix"
