@@ -8586,6 +8586,9 @@ NASCENCA = 100
 FRASE = "o volume do perfil não voltou ao canal que renasceu"
 
 
+A_VOZ_NASCE_NO_VOLUME_DA_CRUA = "D-2112-A-VOZ-NASCE-NO-VOLUME-DA-CRUA"
+
+
 class _Som:
     def __init__(self) -> None:
         self.nos: dict[str, int] = {}
@@ -8805,13 +8808,46 @@ class TestAAtivacaoChegaAntesDoNo:
         assert audio_control.esperar_os_avisos(5.0)
         assert mundo_m20.som.nos[_cru(a)] == VOLUMES[2], FRASE
 
-    def test_sem_volume_guardado_nada_se_escreve(self, mundo_m20: _MundoM20) -> None:
-        a = MESA[3]
-        mundo_m20.abrir(a)
-        mundo_m20.som.nasce(_cru(a), _voz(a))
-        assert audio_control.esperar_os_avisos(5.0)
-        assert mundo_m20.som.escritas == []
-        assert mundo_m20.som.nos[_voz(a)] == NASCENCA
+    @pytest.mark.parametrize("cabo", [True, False], ids=["cabo", "radio"])
+    def test_sem_volume_pedido_a_voz_nasce_no_volume_da_crua(
+        self, mundo_m20: _MundoM20, cabo: bool
+    ) -> None:
+        som = mundo_m20.som
+        a = MESA[1] if cabo else MESA[3]
+        herdado = VOLUMES[1] if cabo else VOLUMES[2]
+
+        def nasce_herdando() -> None:
+            som.nos[CABO_M20] = VOLUMES[1]
+            som.nos[_cru(a)] = VOLUMES[3]
+            som.nos[_voz(a)] = herdado
+
+        with capture_logs() as linhas:
+            mundo_m20.abrir(a, cabo=cabo)
+            nasce_herdando()
+            assert audio_control.esperar_os_avisos(5.0)
+            assert som.nos[_voz(a)] == VOLUMES[3], (
+                f"{A_VOZ_NASCE_NO_VOLUME_DA_CRUA}: a voz ficou no volume que herdou")
+
+            som.nos[_voz(a)] = 55
+            escritas = list(som.escritas)
+            assert audio_control.esperar_os_avisos(1.0)
+            assert som.escritas == escritas, "o volume posto pelo sistema foi reescrito"
+
+            som.morre(_voz(a))
+            som.morre(_cru(a))
+            mundo_m20.renomear(a, "Microfone do Controle 3")
+            nasce_herdando()
+            assert audio_control.esperar_os_avisos(5.0)
+            assert som.nos[_voz(a)] == VOLUMES[3], "a voz que renasceu perdeu o volume"
+
+            mundo_m20.perfil(a, VOLUMES[0])
+            assert som.nos[_voz(a)] == VOLUMES[0], "o pedido de volume não chegou à voz"
+        assert som.nos[_cru(a)] == VOLUMES[3] and som.nos[CABO_M20] == VOLUMES[1]
+        assert {no for _ok, no, _pct in som.escritas} == {_voz(a)}
+        nascimentos = [linha for linha in linhas
+                       if linha["event"] == "microfone_voz_volume_inicial"]
+        assert [(n["fonte"], n["volume"], n["de"]) for n in nascimentos] == (
+            [(_voz(a), VOLUMES[3], "crua")] * 2)
 
 
 class TestOsQuatroNosDePe:
@@ -8821,7 +8857,8 @@ class TestOsQuatroNosDePe:
             mundo_m20.perfil(uniq, volume)
         for uniq, volume in zip(MESA, VOLUMES, strict=True):
             assert mundo_m20.som.nos[_voz(uniq)] == volume
-            assert mundo_m20.som.escritas_em(_voz(uniq)) == [volume]
+            assert mundo_m20.som.escritas_em(_voz(uniq)) == [NASCENCA, volume], (
+                A_VOZ_NASCE_NO_VOLUME_DA_CRUA)
         assert not [n for n in mundo_m20.som.nos if n.startswith("hefesto_mic_voz_")
                     and n not in {_voz(u) for u in MESA}]
 

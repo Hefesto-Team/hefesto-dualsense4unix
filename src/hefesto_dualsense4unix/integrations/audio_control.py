@@ -8,6 +8,7 @@ import time
 from typing import Literal
 
 from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
+from hefesto_dualsense4unix.integrations.fontes_de_captura import fonte_crua_da_voz
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -224,6 +225,16 @@ def _no_listado(no: str) -> bool:
     return False
 
 
+def _volume_do_nascimento(chave: str, no: str) -> tuple[int | None, str]:
+    guardado = volume_guardado_do_controle(chave)
+    if guardado is not None:
+        return guardado, "pedido"
+    crua = fonte_crua_da_voz(no)
+    if crua == no:
+        return None, ""
+    return volume_da_captura(fonte=crua), "crua"
+
+
 def _esperar_o_no(chave: str, uniq: str, no: str, geracao: int) -> None:
     ultimo: Literal["sem_fonte", "recusado"] = "sem_fonte"
     voltas = max(1, int(TETO_DO_NO_NASCER_S / max(PASSO_DO_NO_NASCER_S, 1e-3)))
@@ -232,15 +243,22 @@ def _esperar_o_no(chave: str, uniq: str, no: str, geracao: int) -> None:
             if not _aviso_vigente(chave, geracao):
                 return
             if _no_listado(no):
-                volume = volume_guardado_do_controle(chave)
-                if volume is None:
+                volume, de_onde = _volume_do_nascimento(chave, no)
+                if not de_onde:
                     return
-                if definir_volume_da_captura(volume, fonte=no):
-                    registrar_o_desfecho_do_volume(
-                        uniq, "aplicado", volume=volume, origem="no_de_pe", fonte=no
-                    )
+                if volume is not None and definir_volume_da_captura(volume, fonte=no):
+                    if no != fonte_crua_da_voz(no):
+                        logger.info(
+                            "microfone_voz_volume_inicial", controle=mascarar(uniq),
+                            fonte=no, volume=volume, de=de_onde,
+                        )
+                    if de_onde == "pedido":
+                        registrar_o_desfecho_do_volume(
+                            uniq, "aplicado", volume=volume, origem="no_de_pe", fonte=no
+                        )
                     return
-                ultimo = "recusado"
+                if volume is not None:
+                    ultimo = "recusado"
             if volta + 1 < voltas:
                 with _MUDOU_O_AVISO:
                     _MUDOU_O_AVISO.wait_for(
