@@ -2004,6 +2004,15 @@ def gravar_o_modo_no_perfil_ativo(
     return novo
 
 
+def o_modo_vai_ao_computador(nome: object, appid_do_jogo: object) -> bool:
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import COMPUTADOR
+    from hefesto_dualsense4unix.profiles.slug import mesmo_slug
+
+    if appid_do_jogo is not None:
+        return False
+    return not nome or (isinstance(nome, str) and mesmo_slug(nome, COMPUTADOR))
+
+
 def gravar_o_modo_escolhido_no_computador(
     nome: str | None,
     *,
@@ -2665,6 +2674,7 @@ __all__ = [
     "mudar_o_perfil",
     "o_carimbo_leva_o_modo",
     "o_freestyle_manda",
+    "o_modo_vai_ao_computador",
     "os_perfis_de_escolher",
     "peca_com_forca_propria",
     "perfil_no_formato_da_aba_jogar",

@@ -190,10 +190,10 @@
       ]
     },
     {
-      "o_que": "o modo escolhido no computador vence o do jogo",
+      "o_que": "o modo salvo no jogo vence o do computador",
       "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
-      "de": "    if escolhido is None or e_o_freestyle(getattr(perfil, \"name\", None)):",
-      "para": "    if True:",
+      "de": "    if do_jogo is not None or e_o_freestyle(getattr(perfil, \"name\", None)):",
+      "para": "    if False:",
       "antigos": [
         "tests/unit/test_quem_manda_no_controle.py"
       ]

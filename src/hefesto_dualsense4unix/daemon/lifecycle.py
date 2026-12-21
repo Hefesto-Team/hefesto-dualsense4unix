@@ -4219,20 +4219,29 @@ def _gravar_o_modo_sob_a_trava(ativo: str | None, *, kind: str, **modo: Any) -> 
         gravar_o_modo_escolhido_no_computador,
         gravar_o_modo_no_perfil_ativo,
         nome_do_perfil_que_grava,
+        o_modo_vai_ao_computador,
         sob_a_trava_do_perfil,
     )
 
     nome = nome_do_perfil_que_grava(ativo)
     try:
-        sob_a_trava_do_perfil(
-            gravar_o_modo_escolhido_no_computador, nome, kind=kind,
-            caminho=modo.get("caminho"), mascara=modo.get("mascara"), arranjo=modo.get("arranjo"))
+        appid = launch_env.launch_session_appid()
     except Exception as exc:
         logger.warning(
-            "modo_escolhido_nao_foi_ao_computador", kind=kind, porta=modo.get("porta"),
-            err=str(exc))
+            "modo_escolhido_nao_gravou", kind=kind, porta=modo.get("porta"), err=str(exc)
+        )
+        return None
+    if o_modo_vai_ao_computador(nome, appid):
+        try:
+            sob_a_trava_do_perfil(
+                gravar_o_modo_escolhido_no_computador, nome, kind=kind,
+                caminho=modo.get("caminho"), mascara=modo.get("mascara"),
+                arranjo=modo.get("arranjo"))
+        except Exception as exc:
+            logger.warning(
+                "modo_escolhido_nao_foi_ao_computador", kind=kind, porta=modo.get("porta"),
+                err=str(exc))
     try:
-        appid = launch_env.launch_session_appid()
         salvo = sob_a_trava_do_perfil(
             gravar_o_modo_no_perfil_ativo,
             nome,

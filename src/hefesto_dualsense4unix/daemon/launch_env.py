@@ -444,19 +444,9 @@ def appid_do_jogo_da_vez(daemon: Any | None) -> int | None:
 
 
 def _modo_da_ponte(ponte: ponte_escada.Ponte) -> Any:
-    from hefesto_dualsense4unix.integrations.virtual_pad import normalizar_caminho
-    from hefesto_dualsense4unix.profiles.schema import (
-        ProfileModeConfig,
-        normalizar_gamepad_flavor,
-    )
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import o_modo_da_ponte
 
-    if ponte.kind == ponte_escada.KIND_GAMEPAD:
-        return ProfileModeConfig(
-            kind="gamepad",
-            gamepad_flavor=normalizar_gamepad_flavor(ponte.mascara),
-            caminho=normalizar_caminho(ponte.mascara),  # type: ignore[arg-type]
-        )
-    return ProfileModeConfig(kind="native")
+    return o_modo_da_ponte(ponte)
 
 
 def ponte_do_lancamento(
@@ -487,10 +477,9 @@ def _com_o_modo_que_vale(profile: Any, computador: Any) -> Any:
     if modo is getattr(profile, "mode", None):
         return profile
     logger.debug(
-        "launch_modo_escolhido_vence_o_do_jogo",
+        "launch_jogo_sem_mode_ganha_o_modo",
         profile=getattr(profile, "name", None),
-        do_jogo=getattr(getattr(profile, "mode", None), "kind", None),
-        escolhido=getattr(modo, "kind", None),
+        kind=getattr(modo, "kind", None),
     )
     return profile.model_copy(update={"mode": modo})
 
@@ -1052,7 +1041,7 @@ def _armar_o_jogo(
 
     veio_do_carimbo = False
     if (
-        mode is None
+        getattr(leitura.perfil, "mode", None) is None
         and ponte_gravada is not None
         and ponte_gravada.kind != ponte_escada.KIND_DESKTOP
     ):

@@ -69,7 +69,7 @@ SECOES: dict[str, Secao] = {
 }
 
 DO_JOGO: dict[str, str] = {
-    "mode": "o modo escolhido na aba Jogar vale em todo jogo; sem escolha, vale o de cada jogo",
+    "mode": "o modo é de cada jogo; sem modo salvo, vale a ponte confirmada, e depois o computador",
     "movimento": "a Mira é do jogo que mira",
     "triggers": "o efeito do gatilho e o modo valem no computador; o jogo que escolhe os sobrepõe",
     "remapeamento": "a troca de botões é do jogo",
@@ -309,10 +309,39 @@ def perfil_que_vale(perfil: Profile, computador: Any) -> Profile:
 
 
 def o_modo_que_vale(perfil: Profile, computador: Any) -> Any:
-    escolhido = getattr(getattr(computador, "global_", None), "mode", None)
-    if escolhido is None or e_o_freestyle(getattr(perfil, "name", None)):
-        return getattr(perfil, "mode", None)
-    return escolhido
+    do_jogo = getattr(perfil, "mode", None)
+    if do_jogo is not None or e_o_freestyle(getattr(perfil, "name", None)):
+        return do_jogo
+    da_ponte = o_modo_da_ponte_confirmada(perfil)
+    if da_ponte is not None:
+        return da_ponte
+    return getattr(getattr(computador, "global_", None), "mode", None)
+
+
+def o_modo_da_ponte_confirmada(perfil: Any) -> Any:
+    from hefesto_dualsense4unix.integrations import ponte_escada
+
+    ponte = ponte_escada.ponte_do_carimbo(getattr(perfil, "ponte", None))
+    if ponte is None or ponte.kind == ponte_escada.KIND_DESKTOP:
+        return None
+    return o_modo_da_ponte(ponte)
+
+
+def o_modo_da_ponte(ponte: Any) -> Any:
+    from hefesto_dualsense4unix.integrations import ponte_escada
+    from hefesto_dualsense4unix.integrations.virtual_pad import normalizar_caminho
+    from hefesto_dualsense4unix.profiles.schema import (
+        ProfileModeConfig,
+        normalizar_gamepad_flavor,
+    )
+
+    if ponte.kind == ponte_escada.KIND_GAMEPAD:
+        return ProfileModeConfig(
+            kind="gamepad",
+            gamepad_flavor=normalizar_gamepad_flavor(ponte.mascara),
+            caminho=normalizar_caminho(ponte.mascara),  # type: ignore[arg-type]
+        )
+    return ProfileModeConfig(kind="native")
 
 
 def o_arranjo_do_point_and_click(computador: Any = None) -> Profile:
@@ -1280,6 +1309,8 @@ __all__ = [
     "o_arranjo_do_point_and_click",
     "o_computador",
     "o_computador_guarda",
+    "o_modo_da_ponte",
+    "o_modo_da_ponte_confirmada",
     "o_modo_que_vale",
     "o_perfil_sem_perfil_ativo",
     "o_point_and_click_solto_vai_ao_computador",

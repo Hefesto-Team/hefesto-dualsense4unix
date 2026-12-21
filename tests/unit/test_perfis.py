@@ -589,23 +589,115 @@ def test_o_padrao_antigo_do_usuario_muda_de_nome_sem_perder_linha_e_uma_vez_so(
     assert loader.migrate_default_profile_name(disco) is None
 
 
+CADA_JOGO = "D-2112-CADA-JOGO-ABRE-NO-SEU-MODO"
+APPID_DO_JOGO_B = 9912345
+
+
+def _jogo_b(mode: dict | None = None, ponte: dict | None = None, nome: str = "J") -> Profile:
+    return Profile.model_validate({
+        "name": nome, "priority": 80, "mode": mode, "ponte": ponte,
+        "match": {"type": "criteria", "window_class": [f"steam_app_{APPID_DO_JOGO_B}"]}})
+
+
 @pytest.mark.parametrize("mascara", ["xbox", "dualsense"])
-def test_o_modo_escolhido_no_computador_vence_o_do_jogo_e_o_freestyle_vence_os_dois(
+def test_o_modo_salvo_no_jogo_vence_o_do_computador_e_o_freestyle_vence_todos(
     mascara: str,
 ) -> None:
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
     from hefesto_dualsense4unix.utils import maquina
 
     outra = "dualsense" if mascara == "xbox" else "xbox"
-    jogo = Profile.model_validate({"name": "J", "mode": {"kind": "gamepad", "gamepad_flavor": outra},
-                                   "match": {"type": "criteria", "window_class": ["steam_app_1"]}})
-    livre = Profile.model_validate({"name": "Freestyle", "match": {"type": "any"},
-                                    "mode": {"kind": "gamepad", "gamepad_flavor": outra}})
+    do_jogo = {"kind": "gamepad", "gamepad_flavor": outra}
+    jogo = _jogo_b(do_jogo)
+    livre = Profile.model_validate({"name": "Freestyle", "match": {"type": "any"}, "mode": do_jogo})
+    so_a_ponte = _jogo_b(ponte={"kind": "gamepad", "gamepad_flavor": outra})
+    nativo = _jogo_b(ponte={"kind": "native"})
+    da_area = _jogo_b(ponte={"kind": "desktop"})
     assert opc.perfil_que_vale(jogo, maquina.ComputadorDeclarado()).mode.gamepad_flavor == outra
     assert maquina.gravar_o_computador({"global": {"mode": {
         "kind": "gamepad", "gamepad_flavor": mascara, "caminho": mascara}}})
-    assert opc.perfil_que_vale(jogo, opc.o_computador()).mode.gamepad_flavor == mascara
-    assert opc.perfil_que_vale(livre, opc.o_computador()).mode.gamepad_flavor == outra
+    computador = opc.o_computador()
+    assert opc.perfil_que_vale(jogo, computador).mode.gamepad_flavor == outra, CADA_JOGO
+    da_ponte = opc.perfil_que_vale(so_a_ponte, computador).mode
+    assert (da_ponte.kind, da_ponte.gamepad_flavor) == ("gamepad", outra), CADA_JOGO
+    assert opc.o_modo_que_vale(nativo, computador).kind == "native", CADA_JOGO
+    assert opc.perfil_que_vale(da_area, computador).mode.gamepad_flavor == mascara
+    assert opc.perfil_que_vale(_jogo_b(), computador).mode.gamepad_flavor == mascara
+    assert opc.perfil_que_vale(livre, computador).mode.gamepad_flavor == outra
+
+
+def test_o_jogo_sem_mode_abre_na_ponte_confirmada_e_nao_no_modo_do_jogo_anterior(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import structlog
+
+    from hefesto_dualsense4unix.daemon import launch_env as le
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
+    from hefesto_dualsense4unix.utils import maquina
+
+    assert maquina.gravar_o_computador({"global": {"mode": {
+        "kind": "gamepad", "gamepad_flavor": "xbox", "caminho": "xbox"}}})
+    jogo = _jogo_b(ponte={"kind": "gamepad", "gamepad_flavor": "dualsense"})
+    (tmp_path / "last_run").write_text(
+        f"appid={APPID_DO_JOGO_B}\nepoch=1000\npid=1\n", encoding="utf-8")
+    monkeypatch.setattr(le, "launch_env_dir", lambda ensure=False: tmp_path)
+    monkeypatch.setattr(le, "materialize_launch_env", lambda daemon: None)
+    monkeypatch.setattr(le, "steam_input_appids", lambda path=None: set())
+    monkeypatch.setattr(le, "_steam_profiles", lambda d: [(APPID_DO_JOGO_B, jogo)])
+    aplicados: list[Any] = []
+
+    def aplicar(mode: Any, *, profile: Any = None, origin: str = "") -> str:
+        aplicados.append((mode, origin))
+        daemon.config.gamepad_flavor = mode.gamepad_flavor
+        return "aplicado"
+
+    daemon = SimpleNamespace(
+        config=SimpleNamespace(gamepad_emulation_enabled=True, gamepad_flavor="xbox"),
+        _gamepad_device=SimpleNamespace(backend="uhid"), _coop_manager=None,
+        controller=SimpleNamespace(), is_native_mode=lambda: False,
+        apply_profile_mode=aplicar)
+    with structlog.testing.capture_logs() as diario:
+        resultado = le.arm_launch_profile(daemon, base_dir=tmp_path, now=1001.0)
+    assert [(m.kind, m.gamepad_flavor, o) for m, o in aplicados] == [
+        ("gamepad", "dualsense", "launch")], CADA_JOGO
+    assert resultado is not None and resultado["ponte_do_carimbo"] is True
+    assert resultado["ponte"] == "gamepad/dualsense"
+    assert "ponte_confirmada_diverge_do_perfil" not in [r["event"] for r in diario]
+    assert opc.o_modo_que_vale(jogo, opc.o_computador()).gamepad_flavor == "dualsense", CADA_JOGO
+
+
+@pytest.mark.parametrize("transporte", TRANSPORTES)
+@pytest.mark.parametrize(("kind", "caminho"), [
+    ("gamepad", "dualsense"), ("gamepad", "xbox"), ("native", None)])
+def test_o_modo_escolhido_com_jogo_aberto_grava_so_no_jogo_e_sem_jogo_no_computador(
+    monkeypatch: pytest.MonkeyPatch, kind: str, caminho: str | None, transporte: str,
+) -> None:
+    from hefesto_dualsense4unix.daemon import launch_env
+    from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
+    from hefesto_dualsense4unix.testing import FakeController
+    from hefesto_dualsense4unix.utils import maquina
+
+    monkeypatch.setattr(launch_env, "steam_input_appids", lambda *_a, **_k: set())
+    navegacao = {"kind": "desktop", "gamepad_flavor": None, "caminho": None,
+                 "arranjo": None}
+    assert maquina.gravar_o_computador({"global": {"mode": navegacao}})
+    loader.save_profile(_jogo_b(nome="Jogo B"), origem="régua")
+    d = Daemon(controller=FakeController(transport=transporte), config=DaemonConfig())
+    for aberto in (APPID_DO_JOGO_B, None):
+        monkeypatch.setattr(launch_env, "launch_session_appid",
+                            lambda aberto=aberto, **_k: aberto)
+        d.store.set_active_profile("Jogo B" if aberto else None)
+        assert d.gravar_o_modo_escolhido(kind, caminho=caminho, porta="controle") == (
+            "Jogo B" if aberto else None)
+        modo = opc.o_computador().global_.mode
+        no_computador = (modo.kind, modo.caminho)
+        if aberto:
+            assert no_computador == ("desktop", None), CADA_JOGO
+            salvo = loader.load_profile("Jogo B").mode
+            assert (salvo.kind, salvo.caminho) == (kind, caminho), CADA_JOGO
+        else:
+            assert no_computador == (kind, caminho)
 
 
 def test_o_perfil_corrompido_avisa_uma_vez_e_a_maquina_ilegivel_vai_para_o_lado(
