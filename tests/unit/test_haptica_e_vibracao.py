@@ -5888,6 +5888,35 @@ def test_a_mistura_chega_ao_mesmo_nivel_nos_dois_e_nao_passa_do_fundo_de_escala(
     assert no_cabo == pytest.approx(eh.TETO_DA_MISTURA * min(fator, 1.0), rel=0.01)
 
 
+A_FORCA_POR_FREQUENCIA_ESPERA_O_MESMO_CONTROLE = "D-1912-A-FORCA-POR-FREQUENCIA-ESPERA-O-MESMO-CONTROLE"
+
+_HZ_ONDE_O_AR_DIFERE = (135, 160, 210, 240)
+
+
+def _o_radio_com_o_seno(fator: float, hz: int, amplitude: float) -> tuple[float, float]:
+    taxa = haptica_bt.TAXA_DE_ENTRADA
+    onda = np.round(amplitude * np.sin(2 * np.pi * hz * np.arange(taxa // 4) / taxa)).astype("<i2")
+    quadros = np.zeros((onda.size, haptica_bt.CANAIS_DE_ENTRADA), dtype="<i2")
+    quadros[:, list(haptica_bt.CANAIS_DOS_MOTORES)] = onda[:, None]
+    blocos = haptica_bt.ConversorDeHaptica(ganho=fator).alimentar(quadros.tobytes())
+    saiu = np.frombuffer(b"".join(blocos), dtype=np.int8).astype(float) / haptica_bt._PICO_INT8
+    return float(np.sqrt(np.mean(saiu**2))), float(np.abs(saiu).max())
+
+
+def test_cada_jogador_sai_no_mesmo_nivel_no_cabo_e_no_radio_em_toda_frequencia() -> None:
+    for jogador, pct in enumerate(_PCTS, start=1):
+        fator = fator_da_haptica(pct)
+        amplitude = _teto_dos_atuadores(fator) * (haptica_bt._PICO_INT16 - 1)
+        pico_no_cabo = amplitude * _via_do_cabo(fator) / haptica_bt._PICO_INT16
+        assert pico_no_cabo <= eh.TETO_DA_MISTURA + 0.01, f"P{jogador}: o cabo passou do teto"
+        for hz in _HZ_ONDE_O_AR_DIFERE:
+            eficaz, pico = _o_radio_com_o_seno(fator, hz, amplitude)
+            db = 20 * math.log10(eficaz / (pico_no_cabo / math.sqrt(2)))
+            assert abs(db) <= 3.0, f"P{jogador} a {hz} Hz: o rádio sai {db:+.1f} dB do cabo"
+            assert pico <= eh.TETO_DA_MISTURA + 1 / haptica_bt._PICO_INT8, (
+                f"P{jogador} a {hz} Hz: o rádio passou do teto")
+
+
 def _tocador_do_cabo(
     cabo: HapticaDoCabo, pedido: list[float], relogio: list[float]
 ) -> eh.TocadorDoRumble:
