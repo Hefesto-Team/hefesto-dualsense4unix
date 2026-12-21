@@ -247,6 +247,10 @@ def _esperar_o_no(chave: str, uniq: str, no: str, geracao: int) -> None:
                 if not de_onde:
                     return
                 if volume is not None and definir_volume_da_captura(volume, fonte=no):
+                    pedido = volume_guardado_do_controle(chave)
+                    if (pedido is not None and pedido != volume
+                            and definir_volume_da_captura(pedido, fonte=no)):
+                        volume, de_onde = pedido, "pedido"
                     if no != fonte_crua_da_voz(no):
                         logger.info(
                             "microfone_voz_volume_inicial", controle=mascarar(uniq),

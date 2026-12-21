@@ -8849,8 +8849,44 @@ class TestAAtivacaoChegaAntesDoNo:
         assert [(n["fonte"], n["volume"], n["de"]) for n in nascimentos] == (
             [(_voz(a), VOLUMES[3], "crua")] * 2)
 
+    @pytest.mark.parametrize("cabo", [True, False], ids=["cabo", "radio"])
+    def test_o_pedido_que_chega_na_leitura_da_crua_vence_o_nascimento(
+        self, mundo_m20: _MundoM20, monkeypatch: pytest.MonkeyPatch, cabo: bool
+    ) -> None:
+        som = mundo_m20.som
+        a = MESA[0] if cabo else MESA[2]
+        disparou: list[bool] = []
+
+        def som_com_pedido_no_meio(argv: list[str], **kw: Any) -> Any:
+            if argv[:3] == ["pactl", "get-source-volume", _cru(a)] and not disparou:
+                disparou.append(True)
+                mundo_m20.perfil(a, VOLUMES[0])
+            return som(argv, **kw)
+
+        monkeypatch.setattr(audio_control, "_rodar_pelo_recuo", som_com_pedido_no_meio)
+        mundo_m20.abrir(a, cabo=cabo)
+        som.nos[_cru(a)] = VOLUMES[3]
+        som.nos[_voz(a)] = VOLUMES[1]
+        assert audio_control.esperar_os_avisos(5.0)
+        assert disparou
+        assert som.nos[_voz(a)] == VOLUMES[0], (
+            f"{A_VOZ_NASCE_NO_VOLUME_DA_CRUA}: o nascimento apagou o pedido que chegou no meio")
+
 
 class TestOsQuatroNosDePe:
+    def test_cada_voz_da_mesa_nasce_no_volume_da_sua_crua(self, mundo_m20: _MundoM20) -> None:
+        cruas = dict(zip(MESA, (VOLUMES[3], 71, 64, 58), strict=True))
+        for i, uniq in enumerate(MESA):
+            mundo_m20.abrir(uniq, cabo=i == 0)
+            mundo_m20.som.nos[_cru(uniq)] = cruas[uniq]
+            mundo_m20.som.nos[_voz(uniq)] = VOLUMES[1 + i % 2]
+        assert audio_control.esperar_os_avisos(5.0)
+        for uniq in MESA:
+            assert mundo_m20.som.nos[_voz(uniq)] == cruas[uniq], (
+                f"{A_VOZ_NASCE_NO_VOLUME_DA_CRUA}: a voz de {_voz(uniq)} não nasceu no da sua crua")
+            assert mundo_m20.som.escritas_em(_voz(uniq)) == [cruas[uniq]]
+        assert {uniq: mundo_m20.som.nos[_cru(uniq)] for uniq in MESA} == cruas
+
     def test_cada_escrita_leva_o_volume_do_seu_controle(self, mundo_m20: _MundoM20) -> None:
         mundo_m20.sobe_a_mesa(MESA)
         for uniq, volume in zip(MESA, VOLUMES, strict=True):
