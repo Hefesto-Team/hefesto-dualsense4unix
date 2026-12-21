@@ -3210,6 +3210,87 @@ def test_o_cliente_recua_cinco_segundos_depois_da_recusa(pasta_curta: Path) -> N
         thread.join(timeout=5)
 
 
+def _conexoes_na_fila(escuta: socket.socket) -> int:
+    escuta.setblocking(False)
+    chegaram = 0
+    while True:
+        try:
+            conexao, _ = escuta.accept()
+        except BlockingIOError:
+            return chegaram
+        chegaram += 1
+        conexao.close()
+
+
+def test_a_recusa_que_chega_depois_do_prazo_tambem_liga_o_recuo(pasta_curta: Path) -> None:
+    caminho = str(pasta_curta / "s")
+    escuta = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    escuta.bind(caminho)
+    escuta.listen(64)
+    relogio = [10.0]
+    cliente = HidrawBrokerClient(caminho, timeout_s=0.05, relogio=lambda: relogio[0])
+    try:
+        assert cliente.ping() is False
+        conexao, _ = escuta.accept()
+        assert conexao.recv(256) == b'{"cmd": "ping"}\n'
+        conexao.sendall(b'{"ok": false, "error": "reject_sem_sessao_ativa"}\n')
+        conexao.close()
+        for _ in range(10):
+            assert cliente.ping() is False
+            assert cliente.abrir_no("/dev/hidraw0")[0] is None
+            relogio[0] += 0.4
+        assert _conexoes_na_fila(escuta) == 0, "a recusa atrasada liga o recuo"
+    finally:
+        cliente.close()
+        escuta.close()
+
+
+@pytest.mark.parametrize("pedido", ["ping", "abrir_no"])
+def test_a_recusa_dita_antes_do_envio_tambem_liga_o_recuo(
+    logind: LogindFalso, pasta_curta: Path, pedido: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    logind.na_frente("c9", os.getuid() + 1)
+    eventos: list[tuple[str, dict[str, object]]] = []
+    conexoes: list[int] = []
+
+    def peercred(sock: socket.socket) -> tuple[int, int, int]:
+        conexoes.append(1)
+        return hb.peer_credentials(sock)
+
+    caminho = str(pasta_curta / "s")
+    escuta = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    escuta.bind(caminho)
+    escuta.listen(8)
+    broker = hb.Broker(
+        _estado_b7([100.0], eventos), escuta, peercred_fn=peercred,
+        log=lambda e, **c: eventos.append((e, c)), graca_da_entrega_s=0,
+    )
+    relogio = [0.0]
+    cliente = HidrawBrokerClient(caminho, relogio=lambda: relogio[0])
+    conectar = cliente._ensure_sock_locked
+
+    def conectar_e_o_broker_atende_antes(*a: Any, **k: Any) -> socket.socket | None:
+        antes = cliente._sock
+        sock = conectar(*a, **k)
+        if sock is not None and sock is not antes:
+            broker.step(timeout=2.0)
+        return sock
+
+    monkeypatch.setattr(cliente, "_ensure_sock_locked", conectar_e_o_broker_atende_antes)
+    pedir = (lambda: cliente.ping()) if pedido == "ping" else (
+        lambda: cliente.abrir_no("/dev/hidraw0")[0] is not None)
+    try:
+        respostas = []
+        for _ in range(40):
+            respostas.append(pedir())
+            relogio[0] += 0.1
+    finally:
+        cliente.close()
+        escuta.close()
+    assert not any(respostas)
+    assert len(conexoes) == 1, f"{len(conexoes)} conexões para 40 pedidos em 4 s de recuo"
+
+
 def test_o_logind_que_demora_nao_prende_o_laco_nem_derruba_a_lease(logind: LogindFalso) -> None:
     logind.na_frente("c2", O_USUARIO)
     agora = [100.0]

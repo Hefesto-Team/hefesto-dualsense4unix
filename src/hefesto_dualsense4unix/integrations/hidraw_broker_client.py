@@ -225,8 +225,7 @@ class HidrawBrokerClient:
                 if sock is None:
                     return None
                 try:
-                    sock.sendall(line)
-                    self._em_voo += 1
+                    self._enviar_locked(sock, line)
                     raw = self._read_line_locked(sock)
                 except OSError:
                     self._close_locked()
@@ -239,14 +238,7 @@ class HidrawBrokerClient:
                 break
             else:  # pragma: no cover
                 return None
-            try:
-                response = json.loads(raw.decode("utf-8"))
-            except (UnicodeDecodeError, ValueError):
-                return None
-            if not isinstance(response, dict):
-                return None
-            self._lease_atendeu(response)
-            return response
+            return self._ouvir_locked(raw)
 
     def _request_with_fds(
         self, payload: dict[str, Any]
@@ -258,8 +250,7 @@ class HidrawBrokerClient:
         fds: list[int] = []
         buf = bytearray()
         try:
-            sock.sendall(line)
-            self._em_voo += 1
+            self._enviar_locked(sock, line)
             while b"\n" not in buf:
                 if len(buf) > _MAX_RESPONSE_BYTES:
                     raise OSError("resposta do broker sem fim de linha")
@@ -283,18 +274,45 @@ class HidrawBrokerClient:
                 self._close_locked()
             return None, []
         self._em_voo -= 1
-        raw = bytes(buf[: buf.find(b"\n")])
-        try:
-            response = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
-            response = None
-        if not isinstance(response, dict):
+        response = self._ouvir_locked(bytes(buf[: buf.find(b"\n")]))
+        if response is None:
             for fd in fds:
                 with contextlib.suppress(OSError):
                     os.close(fd)
             return None, []
-        self._lease_atendeu(response)
         return response, fds
+
+    def _enviar_locked(self, sock: socket.socket, line: bytes) -> None:
+        try:
+            sock.sendall(line)
+        except OSError:
+            self._ouvir_o_que_ja_disse_locked(sock)
+            raise
+        self._em_voo += 1
+
+    def _ouvir_o_que_ja_disse_locked(self, sock: socket.socket) -> None:
+        dito = bytearray()
+        with contextlib.suppress(OSError):
+            while len(dito) <= _MAX_RESPONSE_BYTES:
+                data, ancdata, _flags, _addr = sock.recvmsg(
+                    4096, _ANCILLARY_SPACE, socket.MSG_CMSG_CLOEXEC | socket.MSG_DONTWAIT
+                )
+                _fechar_os_fds(ancdata)
+                if not data:
+                    break
+                dito.extend(data)
+        for linha in bytes(dito).split(b"\n")[:-1]:
+            self._ouvir_locked(linha)
+
+    def _ouvir_locked(self, raw: bytes) -> dict[str, Any] | None:
+        try:
+            response = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return None
+        if not isinstance(response, dict):
+            return None
+        self._lease_atendeu(response)
+        return response
 
     def _lease_atendeu(self, response: dict[str, Any]) -> None:
         if response.get("ok"):
@@ -344,26 +362,27 @@ class HidrawBrokerClient:
 
     def _drenar_locked(self, sock: socket.socket) -> None:
         sobra = bytearray()
+        atrasadas: list[bytes] = []
         try:
             while self._em_voo:
                 data, ancdata, flags, _addr = sock.recvmsg(
                     4096, _ANCILLARY_SPACE, socket.MSG_CMSG_CLOEXEC
                 )
-                for level, ctype, cdata in ancdata:
-                    if level == socket.SOL_SOCKET and ctype == socket.SCM_RIGHTS:
-                        n = len(cdata) // _FD_INT_SIZE
-                        for fd in struct.unpack(f"{n}i", cdata[: n * _FD_INT_SIZE]):
-                            os.close(fd)
+                _fechar_os_fds(ancdata)
                 if flags & socket.MSG_CTRUNC or not data:
                     raise OSError("broker fechou a conexão")
                 sobra.extend(data)
                 while self._em_voo and b"\n" in sobra:
-                    del sobra[: sobra.find(b"\n") + 1]
+                    fim = sobra.find(b"\n")
+                    atrasadas.append(bytes(sobra[:fim]))
+                    del sobra[: fim + 1]
                     self._em_voo -= 1
             if sobra:
                 raise OSError("sobra de resposta atrasada")
         except OSError:
             self._close_locked()
+        for linha in atrasadas:
+            self._ouvir_locked(linha)
 
     def _read_line_locked(self, sock: socket.socket) -> bytes | None:
         chunks = bytearray()
@@ -408,6 +427,15 @@ class HidrawBrokerClient:
             node=node,
             error=(response or {}).get("error"),
         )
+
+
+def _fechar_os_fds(ancdata: list[tuple[int, int, bytes]]) -> None:
+    for level, ctype, cdata in ancdata:
+        if level == socket.SOL_SOCKET and ctype == socket.SCM_RIGHTS:
+            n = len(cdata) // _FD_INT_SIZE
+            for fd in struct.unpack(f"{n}i", cdata[: n * _FD_INT_SIZE]):
+                with contextlib.suppress(OSError):
+                    os.close(fd)
 
 
 def reabrir_o_no_cedido(fd_o_path: int) -> int:
