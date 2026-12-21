@@ -21416,7 +21416,7 @@ def test_a_porta_leva_o_jogador_do_aparelho_de_1_a_4() -> None:
 
     assert porta._aparelho({"id": "a", "nome": "Azul", "jogador": 4})["jogador"] == 4
     assert "jogador" not in porta._aparelho({"id": "a", "nome": "Azul"})
-    for torto in (0, 5, True, "2"):
+    for torto in (0, 5, True, "2", 2.0):
         with pytest.raises(porta.RecusaError, match="jogador"):
             porta._aparelho({"id": "a", "nome": "Azul", "jogador": torto})
 

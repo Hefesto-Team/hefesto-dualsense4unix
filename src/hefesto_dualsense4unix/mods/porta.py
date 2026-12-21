@@ -851,7 +851,7 @@ def _aparelho(bruto: Any, ids_das_acoes: frozenset[str] = frozenset()) -> dict[s
             raise _recusa_do_estado("a barra de um aparelho é um número, no aparelho com id.")
         saida["barra"] = float(bruto["barra"])
     if bruto.get("jogador") is not None:
-        if isinstance(bruto["jogador"], bool) or bruto["jogador"] not in JOGADORES_DO_APARELHO:
+        if type(bruto["jogador"]) is not int or bruto["jogador"] not in JOGADORES_DO_APARELHO:
             raise _recusa_do_estado("o jogador de um aparelho vai de 1 a 4, ou nulo.")
         saida["jogador"] = bruto["jogador"]
     if bruto.get("controles") is not None:
