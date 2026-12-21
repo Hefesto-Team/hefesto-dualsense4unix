@@ -6763,6 +6763,21 @@ class Grafo:
         return self.no(nome, **{"media.class": "Audio/Sink", "priority.session": prioridade,
                                 **props})
 
+    def aparelho(self, rotas: list[tuple[int, str]]) -> int:
+        ident = self._proximo
+        self._proximo += 2
+        self.objetos.append({
+            "id": ident, "type": "PipeWire:Interface:Device",
+            "info": {"props": {"device.name": f"alsa_card.de_mentira_{ident}"}, "params": {
+                "Route": [
+                    {"index": i, "direction": "Output", "device": dispositivo,
+                     "name": f"[Out] porta {i}", "available": disponivel}
+                    for i, (dispositivo, disponivel) in enumerate(rotas)
+                ],
+            }},
+        })
+        return ident
+
     def liga(self, de: int, ate: int) -> None:
         for _porta in ("FL", "FR"):
             self.objetos.append({
@@ -7092,6 +7107,115 @@ def test_a_volta_tira_o_no_eleito_sozinho_do_padrao(monkeypatch: pytest.MonkeyPa
     sub._reconciliar(_G())
     assert escritas == [som.argv_do_padrao_efetivo(ANALOGICA)], (
         f"a volta deixou o nó do Hefesto na saída padrão que ninguém escolheu: {escritas}")
+
+
+ALTO_FALANTE_DO_NOTEBOOK = "alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Speaker__sink"
+
+
+FONE_DO_NOTEBOOK = "alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Headphones__sink"
+
+
+O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA = "D-2012-A-SAIDA-DO-CONTROLE-SO-VIRA-PADRAO-POR-ESCOLHA"
+
+
+NO_CABO_O_NO_NAO_VIRA_PADRAO = "D-0609-O-NO-DE-SOM-VIVE-COM-O-CONTROLE"
+
+
+A_SAIDA_SEM_PORTA_LIGADA_FICA_DE_FORA = "D-2012-A-SAIDA-SEM-PORTA-LIGADA-NAO-RECEBE-O-PADRAO"
+
+
+CONTROLE_CRU = (
+    "alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00"
+    ".HiFi__Speaker__sink"
+)
+
+
+def _controle_renomeado() -> str:
+    from hefesto_dualsense4unix.integrations.endpoint_de_haptica import MOLDE_DO_NOME
+
+    return MOLDE_DO_NOME.format(marca="aabbcc")
+
+
+def _notebook_com_o_controle_eleito(controle: str, fone: str | None = None) -> Grafo:
+    g = Grafo()
+    g.saida(ALTO_FALANTE_DO_NOTEBOOK, 900)
+    if fone is not None:
+        placa = g.aparelho([(0, "yes"), (1, fone)])
+        g.saida(FONE_DO_NOTEBOOK, 1100, **{"device.id": placa, "card.profile.device": 1})
+    g.saida(controle, 1500)
+    g.saida(NO, 10)
+    g.padrao(controle, FONE_DO_NOTEBOOK)
+    return g
+
+
+@pytest.mark.parametrize("controle", [CONTROLE_CRU, "renomeado"])
+def test_o_controle_eleito_sem_escolha_devolve_o_padrao_ao_computador(controle: str) -> None:
+    assert O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA and NO_CABO_O_NO_NAO_VIRA_PADRAO
+    controle = _controle_renomeado() if controle == "renomeado" else controle
+    veredito = som.julgar_o_grafo(_notebook_com_o_controle_eleito(controle).texto(), {})
+    assert veredito is not None and veredito.padrao_eleito_sozinho, (
+        "o servidor de som elegeu o controle com a escolhida fora e o guarda não viu")
+    escritas: list[list[str]] = []
+    destino = som.tirar_o_hefesto_do_padrao(
+        veredito, [FONE_DO_NOTEBOOK], [CONTROLE_CRU], runner=_anotador(escritas))
+    assert destino == ALTO_FALANTE_DO_NOTEBOOK, (
+        f"a saída padrão ficou no controle ({destino!r}) em vez do alto-falante do computador")
+    assert escritas == [som.argv_do_padrao_efetivo(ALTO_FALANTE_DO_NOTEBOOK)]
+
+
+def test_a_escolhida_sem_porta_ligada_conta_como_fora() -> None:
+    assert A_SAIDA_SEM_PORTA_LIGADA_FICA_DE_FORA
+    veredito = som.julgar_o_grafo(
+        _notebook_com_o_controle_eleito(CONTROLE_CRU, fone="no").texto(), {})
+    assert veredito is not None and veredito.padrao_eleito_sozinho
+    assert som.padrao_sem_o_hefesto(veredito, [FONE_DO_NOTEBOOK]) == ALTO_FALANTE_DO_NOTEBOOK, (
+        "o guarda mandou o som para o fone que não está ligado")
+    ligado = som.julgar_o_grafo(
+        _notebook_com_o_controle_eleito(CONTROLE_CRU, fone="yes").texto(), {})
+    assert ligado is not None
+    assert som.padrao_sem_o_hefesto(ligado, [FONE_DO_NOTEBOOK]) == FONE_DO_NOTEBOOK
+
+
+def test_o_controle_escolhido_antes_na_pilha_fica_no_padrao() -> None:
+    assert O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA
+    veredito = som.julgar_o_grafo(_notebook_com_o_controle_eleito(CONTROLE_CRU).texto(), {})
+    assert veredito is not None
+    escritas: list[list[str]] = []
+    assert som.tirar_o_hefesto_do_padrao(
+        veredito, [FONE_DO_NOTEBOOK, CONTROLE_CRU, ALTO_FALANTE_DO_NOTEBOOK],
+        [CONTROLE_CRU], runner=_anotador(escritas)) == ""
+    assert escritas == [], "o controle que a pessoa escolheu antes foi tirado da saída padrão"
+
+
+@pytest.mark.parametrize("controle", [CONTROLE_CRU, "renomeado"])
+def test_a_volta_tira_o_controle_eleito_sozinho_do_padrao(
+    monkeypatch: pytest.MonkeyPatch, controle: str,
+) -> None:
+    assert O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
+    controle = _controle_renomeado() if controle == "renomeado" else controle
+    g = _notebook_com_o_controle_eleito(controle)
+    escritas: list[list[str]] = []
+
+    def retrato_vivo(argv: list[str]) -> str | None:
+        if argv[:2] == ["pactl", "get-default-sink"]:
+            return controle + "\n"
+        if argv[:4] == ["pactl", "list", "sinks", "short"]:
+            nomes = (ALTO_FALANTE_DO_NOTEBOOK, controle, NO)
+            return "".join(f"{i}\t{n}\tPipeWire\ts16le\tRUNNING\n" for i, n in enumerate(nomes))
+        return None
+
+    monkeypatch.setattr(retrato_do_som, "responder", retrato_vivo)
+    monkeypatch.setattr(som, "_rodar", _anotador(escritas))
+    monkeypatch.setattr(som, "historico_das_saidas", lambda: [FONE_DO_NOTEBOOK])
+    sub = af_s23.AltoFalanteSubsystem(fonte_de_controles=list)
+    sub._ler_o_grafo_injetado = g.texto
+    sub._store = _Store()
+    sub._o_no_do_hefesto_nao_fica_padrao(None)
+    assert escritas == [som.argv_do_padrao_efetivo(ALTO_FALANTE_DO_NOTEBOOK)], (
+        f"a volta deixou o controle na saída padrão que ninguém escolheu: {escritas}")
+    assert sub._store.contas.get("som.grafo.padrao_devolvido") == 1
 
 
 def test_sem_o_retrato_vivo_a_volta_nao_pergunta_ao_servidor(

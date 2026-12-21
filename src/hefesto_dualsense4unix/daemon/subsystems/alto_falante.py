@@ -2841,7 +2841,7 @@ class AltoFalanteSubsystem:
         from hefesto_dualsense4unix.integrations.fontes_de_captura import sinks_dualsense
 
         padrao = retrato_do_som.responder(["pactl", "get-default-sink"])
-        if not isinstance(padrao, str) or not som.e_no_do_hefesto(padrao.strip()):
+        if not isinstance(padrao, str) or not som.so_vira_padrao_por_escolha(padrao.strip()):
             return
         veredito = som.julgar_o_grafo(self._o_grafo(), {})
         if veredito is None or not veredito.padrao_eleito_sozinho:

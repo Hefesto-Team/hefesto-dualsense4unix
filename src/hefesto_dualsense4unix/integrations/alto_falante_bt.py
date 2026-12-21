@@ -3277,6 +3277,15 @@ def e_no_do_hefesto(nome: str) -> bool:
     return str(nome or "").strip().lower().startswith(PREFIXOS_DO_NO_DO_HEFESTO)
 
 
+def so_vira_padrao_por_escolha(nome: str) -> bool:
+    from hefesto_dualsense4unix.integrations.fontes_de_captura import MARCADORES_DUALSENSE
+
+    alvo = str(nome or "").strip().lower()
+    if not alvo or alvo.endswith(".monitor") or alvo.startswith("alsa_input."):
+        return False
+    return e_no_do_hefesto(alvo) or any(marca in alvo for marca in MARCADORES_DUALSENSE)
+
+
 @dataclass(frozen=True)
 class LigacaoDoGrafo:
 
@@ -3299,7 +3308,7 @@ class VereditoDoGrafo:
 
     @property
     def padrao_eleito_sozinho(self) -> bool:
-        return e_no_do_hefesto(self.padrao) and self.padrao != self.escolhido
+        return so_vira_padrao_por_escolha(self.padrao) and self.padrao != self.escolhido
 
 
 def _nome_do_metadado(valor: Any) -> str:
@@ -3322,6 +3331,17 @@ def _prioridade_do_no(props: Mapping[str, Any]) -> int:
         if valor.removeprefix("-").isdecimal():
             return int(valor)
     return 0
+
+
+def _portas_fora(aparelhos: Mapping[int, Any], props: Mapping[str, Any]) -> bool:
+    aparelho, dispositivo = (str(props.get(c, "")) for c in ("device.id", "card.profile.device"))
+    if not aparelho.isdecimal() or not dispositivo.isdecimal():
+        return False
+    return any(
+        isinstance(rota, Mapping) and str(rota.get("device")) == dispositivo
+        and rota.get("available") == "no"
+        for rota in aparelhos.get(int(aparelho)) or ()
+    )
 
 
 def _identidades(ident: int, props: Mapping[str, Any]) -> frozenset[str]:
@@ -3379,6 +3399,7 @@ def julgar_o_grafo(
     if objetos is None:
         return None
     nos: dict[int, Mapping[str, Any]] = {}
+    aparelhos: dict[int, Any] = {}
     pares: list[tuple[int, int]] = []
     padrao = escolhido = ""
     movidos: dict[int, frozenset[str]] = {}
@@ -3389,6 +3410,9 @@ def julgar_o_grafo(
         if tipo == "PipeWire:Interface:Node" and isinstance(obj.get("id"), int):
             props = info.get("props")
             nos[obj["id"]] = props if isinstance(props, Mapping) else {}
+        elif tipo == "PipeWire:Interface:Device" and isinstance(obj.get("id"), int):
+            params = info.get("params")
+            aparelhos[obj["id"]] = params.get("Route") if isinstance(params, Mapping) else ()
         elif tipo == "PipeWire:Interface:Link":
             saida, entrada = info.get("output-node-id"), info.get("input-node-id")
             par = (saida, entrada)
@@ -3428,6 +3452,7 @@ def julgar_o_grafo(
         (str(p.get("node.name")), _prioridade_do_no(p))
         for p in nos.values()
         if p.get("media.class") in CLASSES_DE_SAIDA and p.get("node.name")
+        and not _portas_fora(aparelhos, p)
     )
     return VereditoDoGrafo(tuple(ligacoes), padrao, escolhido, saidas)
 
@@ -3470,7 +3495,7 @@ def padrao_sem_o_hefesto(
     fora = set(de_controle)
     candidatas = [
         (prioridade, nome) for nome, prioridade in veredito.saidas
-        if not e_no_do_hefesto(nome) and nome not in fora
+        if not so_vira_padrao_por_escolha(nome) and nome not in fora
     ]
     return max(candidatas)[1] if candidatas else ""
 
@@ -3493,6 +3518,8 @@ def tirar_o_hefesto_do_padrao(
     if veredito is None or not veredito.padrao_eleito_sozinho:
         return ""
     destino = padrao_sem_o_hefesto(veredito, historico, de_controle)
+    if destino == veredito.padrao:
+        return ""
     if not destino:
         logger.info("som_no_do_hefesto_no_padrao_sem_destino", no=veredito.padrao)
         return ""
@@ -3633,6 +3660,7 @@ __all__ = [
     "serial_do_no",
     "sink_do_controle",
     "so_hex",
+    "so_vira_padrao_por_escolha",
     "sufixo_do_sink_do_som",
     "tag_tlv",
     "taxa_da_fonte",
