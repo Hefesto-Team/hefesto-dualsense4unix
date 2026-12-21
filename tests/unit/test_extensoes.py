@@ -21080,3 +21080,93 @@ def test_a_linha_do_jogo_tem_ajuste_e_estilo_a_esquerda_e_a_receita_a_direita() 
     regra = exp.CSS.split("#mod-janela .mk-jogo {", 1)[1].split("}", 1)[0]
     assert "flex-wrap:nowrap" in regra, (LIMPA_E63, "a linha do jogo quebra")
 
+
+
+SENTIR_E64 = "D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A"
+SENTE_E64 = (("c_fina", "Vibração fina", "haptica"), ("c_motor", "Motores", "vibracao"),
+             ("c_luz", "Barra de luz", "luz"), ("c_leds", "Luzes de jogador", "leds"))
+ESCUTA_E64 = (("s_som", "Som do jogo", "som"), ("s_mic", "Microfone", "microfone"),
+              ("s_tela", "Ver a tela", "tela"))
+CARTOES_E64 = (("O que o controle sente", SENTE_E64), ("O que ele escuta", ESCUTA_E64))
+
+
+def _opcoes_e64(valor: bool = True) -> list[Any]:
+    return [exp.OpcaoDaJanela("toque", i, r, "ligado", valor, grupo="Sentir", cartao=c, canal=k)
+            for c, lista in CARTOES_E64 for i, r, k in lista]
+
+
+def _painel_e64(valor: bool = True, estado: dict[str, Any] | None = None) -> str:
+    return exp.modificacao_miolo_html("Toque", _opcoes_e64(valor), mod="toque", estado=estado,
+                                      abas=("Sentir",))
+
+
+def _escrevendo_e64(*canais: str) -> dict[str, Any]:
+    return {"ligado": True, "ao_vivo": {"controles": [{"jogador": 1}], "escritas": [
+        {"canal": c, "controle": 0, "ha_ms": 0} for c in canais]}}
+
+
+def _cartao_e64(html: str, ident: str) -> str:
+    return next(p for p in html.split('<div class="mk-q')[1:] if f'id="mod-figura-{ident}"' in p)
+
+
+def test_o_painel_se_forma_sem_acao_e_toda_chave_e_a_pilula_do_nome() -> None:
+    html = _painel_e64()
+    assert '<div class="mk">' in html, (SENTIR_E64, "sem ação nem memória o painel some")
+    for _c, lista in CARTOES_E64:
+        for ident, rotulo, _k in lista:
+            pilula = re.search(rf'<span class="mj-fc on" id="mod-op-{ident}"[^>]*>([^<]+)', html)
+            assert pilula and pilula.group(1) == rotulo, (SENTIR_E64, ident)
+            assert f'data-v="toque:{ident}"' in pilula.group(0)
+            assert f'data-gesto="{exp.GESTO_DA_OPCAO}"' in pilula.group(0)
+    assert "nj-tog" not in html and ">Ligado<" not in html, (SENTIR_E64, "o botão Ligado voltou")
+    assert html.index(">O que ele escuta<") < html.index(">O que o controle sente<"), SENTIR_E64
+    pe = html.split('<div class="mk-pe">', 1)
+    assert len(pe) == 2 and pe[0].rfind("</section>") > pe[0].rfind(">O que o controle sente<"), (
+        SENTIR_E64, "o vibra com não está ao pé da aba")
+    assert pe[1].startswith("<span>Som do jogo vibra com</span>")
+    assert f'id="{exp.ID_DO_VIBRA_COM}"' in pe[1] and f'data-gesto="{exp.GESTO_DO_VIBRA_COM}"' in pe[1]
+    assert all(exp.ID_DO_VIBRA_COM not in _cartao_e64(html, i) for i, _r, _k in ESCUTA_E64)
+    regra = exp.CSS.split("#mod-janela .mk-grade-escuta {", 1)[1].split("}", 1)[0]
+    assert "grid-template-columns:repeat(3," in regra, (SENTIR_E64, "a grade do que escuta não é de três")
+
+
+def test_o_cartao_acende_com_a_forca_e_apaga_sem_ela() -> None:
+    assert exp.MARCA_DE_ACESA in exp.figura_do_que_sente("haptica", 0.4), SENTIR_E64
+    assert exp.MARCA_DE_ACESA not in exp.figura_do_que_sente("haptica", 0.0)
+    assert exp.MARCA_DE_ACESA in exp.figura_do_que_sente("vibracao", 0.0, {"esquerdo": 0.0, "direito": 0.3})
+    assert exp.MARCA_DE_ACESA not in exp.figura_do_que_sente("vibracao", 0.0, {"esquerdo": 0.0})
+    assert exp.MARCA_DE_ACESA in exp.figura_da_luz(_escrevendo_e64("luz"), {}, True, True)
+    assert exp.MARCA_DE_ACESA not in exp.figura_da_luz(_escrevendo_e64(), {}, True, True)
+    assert exp.MARCA_DE_ACESA not in exp.figura_da_luz(_escrevendo_e64("luz"), {}, False, True)
+    tocando = _escrevendo_e64("haptica")
+    assert exp.MARCA_DE_ACESA in _cartao_e64(_painel_e64(estado=tocando), "c_fina"), SENTIR_E64
+    assert exp.MARCA_DE_ACESA not in _cartao_e64(_painel_e64(estado=tocando), "c_motor")
+    assert exp.MARCA_DE_ACESA not in _painel_e64(valor=False, estado=tocando)
+    assert re.search(r"#mod-janela \.mk-q:has\(\.mk-acesa\) \{[^}]*border-color:var\(--pink\)", exp.CSS)
+    a07 = _a07()
+    manifesto = SimpleNamespace(opcoes=[SimpleNamespace(id=o.id, tipo=o.tipo, canal=o.canal, cartao=o.cartao,
+                                                        grupo=o.grupo) for o in _opcoes_e64()], acoes=())
+    vivo = a07._blocos_dos_sentidos(manifesto, tocando)
+    assert exp.MARCA_DE_ACESA in vivo["#mod-figura-c_fina"], (SENTIR_E64, "o bloco ao vivo não acende")
+    assert exp.MARCA_DE_ACESA not in a07._blocos_dos_sentidos(manifesto, _escrevendo_e64())[
+        "#mod-figura-c_fina"]
+
+
+def test_a_tela_e_um_canal_do_que_escuta_e_acende_pela_leitura() -> None:
+    bruto = _manifesto_e4(opcoes=[{"id": "s_tela", "rotulo": "Ver a tela", "tipo": "ligado",
+                                   "grupo": "Sentir", "cartao": "O que ele escuta", "canal": "tela"}])
+    assert Manifesto.model_validate(bruto).opcoes[0].canal == "tela", SENTIR_E64
+    assert exp.LILAS in exp.figura_do_que_escuta("tela", {"opcao": "s_tela", "nivel": 100})
+    assert exp.LILAS not in exp.figura_do_que_escuta("tela", {"opcao": "s_tela", "nivel": 0})
+    html = _painel_e64(estado={"ligado": True, "leituras": [{"opcao": "s_tela", "nivel": 100}]})
+    figura = html.split('id="mod-figura-s_tela">', 1)[1].split("</div>", 1)[0]
+    assert "<svg" in figura and exp.LILAS in figura, (SENTIR_E64, "o cartão Ver a tela sem a tela")
+
+
+def test_com_as_trilhas_a_faixa_nao_traz_o_agora() -> None:
+    ultimas = [exp.Ultima("haptica", "Cosmic Red", 0)]
+    estado: dict[str, Any] = {"ligado": True}
+    assert "fx-feed" in exp.faixa_html(["controle"], estado, ultimas=ultimas)
+    trilhas = {t: "em_espera" for t, _r, _c in exp.TRILHAS_DOS_SELOS}
+    assert "fx-feed" not in exp.faixa_html(["controle"], {**estado, "trilhas": trilhas}, ultimas=ultimas), (
+        SENTIR_E64, "o aviso Agora repete o cartão que acende")

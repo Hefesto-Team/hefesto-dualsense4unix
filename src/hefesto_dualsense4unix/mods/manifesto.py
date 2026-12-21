@@ -573,7 +573,7 @@ class Opcao(BaseModel):
     herda: dict[str, dict[str, str | bool]] | None = None
     cartao: Texto | None = Field(default=None, min_length=1, max_length=30)
     canal: Literal["haptica", "vibracao", "gatilho", "luz", "leds", "som", "mira",
-                   "microfone"] | None = None
+                   "microfone", "tela"] | None = None
     marca: str | None = Field(default=None, min_length=1, max_length=12)
     desligada: str | None = Field(default=None, min_length=1, max_length=FRASE_DA_ABA_DESLIGADA)
     acoes_da_extensao: list[str] = Field(default_factory=list, max_length=ACOES_DA_EXTENSAO)

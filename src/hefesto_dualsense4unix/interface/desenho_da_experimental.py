@@ -1657,10 +1657,12 @@ CANAIS_DA_LUZ = ("luz", "leds")
 LADOS_DO_CANAL = {"vibracao": ("esquerdo", "direito"), "gatilho": ("l2", "r2"), "som": ("volume",)}
 NUMEROS_DA_ESCRITA = ("esquerdo", "direito", "l2", "r2", "brilho", "volume")
 COR_DA_ESCRITA = re.compile(r"#[0-9A-Fa-f]{6}")
-FIGURAS_DO_QUE_ESCUTA = ("som", "vibracao", "microfone", "mira", "gatilho")
+FIGURAS_DO_QUE_ESCUTA = ("som", "vibracao", "microfone", "mira", "gatilho", "tela")
+SO_DO_QUE_ESCUTA = frozenset(FIGURAS_DO_QUE_ESCUTA) - frozenset(FIGURAS_DO_QUE_SENTE)
+MARCA_DE_ACESA = '<i class="mk-acesa" hidden></i>'
 GESTO_DO_VIBRA_COM = "vibra-com-da-modificacao"
 ID_DO_VIBRA_COM = "mod-vibra-com"
-ROTULO_DO_VIBRA_COM = "Vibra com"
+ROTULO_DO_VIBRA_COM = "vibra com"
 ROTULOS_DO_VIBRA_COM = ("Só efeitos", "Efeitos e música")
 
 
@@ -1784,6 +1786,13 @@ def _volume(v: float) -> str:
         f'rx="4" fill="{ROSA if i < acesas else APAGADO}"/>' for i in range(5)))
 
 
+def _tela(nivel: int) -> str:
+    cor = LILAS if nivel > 0 else APAGADO
+    return _svg("100 30 160 110", f'<rect x="120" y="40" width="120" height="76" rx="8" fill="none" '
+                f'stroke="{cor}" stroke-width="6"/><path d="M160 134 h40 M180 116 v18" fill="none" '
+                f'stroke="{cor}" stroke-width="6" stroke-linecap="round"/>')
+
+
 def _ponteiro(nivel: int) -> str:
     a = math.radians(180 - 1.8 * max(0, min(100, nivel)))
     cor = LILAS if nivel > 0 else APAGADO
@@ -1821,15 +1830,16 @@ def _sismo(nivel: int) -> str:
 def figura_do_que_sente(canal: str, forca: float,
                         lados: Mapping[str, float] | None = None) -> str:
     v = max(0.0, min(1.0, float(forca)))
+    acesa = MARCA_DE_ACESA if v > 0 or any(x > 0 for x in (lados or {}).values()) else ""
     if lados:
         if canal == "vibracao":
-            return _circulos(lados.get("esquerdo", 0.0), lados.get("direito", 0.0))
+            return _circulos(lados.get("esquerdo", 0.0), lados.get("direito", 0.0)) + acesa
         if canal == "gatilho":
-            return _arcos(lados.get("l2", 0.0), r2=lados.get("r2", 0.0))
+            return _arcos(lados.get("l2", 0.0), r2=lados.get("r2", 0.0)) + acesa
         if canal == "som":
-            return _volume(lados.get("volume", 0.0))
+            return _volume(lados.get("volume", 0.0)) + acesa
     desenho = {"haptica": _onda, "vibracao": _circulos, "gatilho": _arcos, "som": _volume}.get(canal)
-    return desenho(v) if desenho else ""
+    return desenho(v) + acesa if desenho else ""
 
 
 def _jogador_do_vivo(c: Any) -> int:
@@ -1878,9 +1888,11 @@ def figura_da_luz(estado: Mapping[str, Any] | None, tintas: Mapping[int, str],
 
     jogadores, forcas, valores = luz_do_estado(estado)
     linhas = []
+    acesa = ""
     for n, j in enumerate(jogadores or [0]):
         da_barra = forcas.get(("luz", n), 0.0) if barra else 0.0
         das_luzes = forcas.get(("leds", n), 0.0) if luzes else 0.0
+        acesa = MARCA_DE_ACESA if da_barra > 0 or das_luzes > 0 else acesa
         escrita = valores.get(("luz", n), {})
         tinta = (tintas.get(j) or "#%02X%02X%02X" % player_slot_color(j)) if j and da_barra else ""
         brilho = da_barra or 1.0
@@ -1893,7 +1905,7 @@ def figura_da_luz(estado: Mapping[str, Any] | None, tintas: Mapping[int, str],
         linhas.append(f'<div class="aceso{" acesa" if tinta or (das_luzes and acesas != "") else ""}">'
                       f'{desenho_da_luz(tinta, brilho, j if das_luzes else 0, estado=ACESA if tinta else APAGADA, acesas=acesas)}'
                       "</div>")
-    return f'<div class="mk-luzes">{"".join(linhas)}</div>'
+    return f'<div class="mk-luzes">{"".join(linhas)}</div>{acesa}'
 
 
 def figura_do_que_escuta(canal: str, leitura: Mapping[str, Any] | None) -> str:
@@ -1909,6 +1921,8 @@ def figura_do_que_escuta(canal: str, leitura: Mapping[str, Any] | None) -> str:
         desenho = _sismo(nivel)
     elif canal == "gatilho":
         desenho = _arcos(max(0, min(100, nivel)) / 100, faisca=nivel >= 50)
+    elif canal == "tela":
+        desenho = _tela(nivel)
     else:
         desenho = ""
     frase = leitura.get("frase")
@@ -1931,10 +1945,10 @@ def figuras_do_painel(opcoes: Sequence[Any], cartoes_com_acoes: Sequence[str]) -
         sente = [j for n, j in cartoes.items() if len(j) >= 2 and n not in cartoes_com_acoes
                  and all(_pode_no_painel(o, FIGURAS_DO_QUE_SENTE) for o in j)]
         escuta = []
-        for n, j in cartoes.items():
+        for j in cartoes.values():
             chaves = [o for o in j if getattr(o, "tipo", "") == "ligado"]
             if (len(chaves) >= 2 and all(_pode_no_painel(o, FIGURAS_DO_QUE_ESCUTA) for o in chaves)
-                    and (n in cartoes_com_acoes or len(chaves) < len(j))):
+                    and any(o.canal in SO_DO_QUE_ESCUTA for o in chaves)):
                 escuta.append(chaves)
         if len(sente) == 1 and len(escuta) == 1:
             saida.update({o.id: SENTE for o in sente[0]})
@@ -1949,7 +1963,7 @@ def vibra_com_html(mod: str, valores: Sequence[str]) -> str:
         f'<button type="button" class="mk-op{" on" if v in acesos else ""}" '
         f'aria-pressed="{"true" if v in acesos else "false"}" data-gesto="{GESTO_DO_VIBRA_COM}" '
         f'data-v="{_a(mod)}:{v}">{_e(r)}</button>' for v, r in escolhas)
-    return f'<span>{ROTULO_DO_VIBRA_COM}</span><span class="mk-seg">{botoes}</span>'
+    return botoes
 
 
 def _par_da_faixa(o: OpcaoDaJanela) -> str:
@@ -1999,15 +2013,19 @@ def _quadro_que_sente(o: OpcaoDaJanela, painel: Painel, classe: str = "") -> str
             "</div></div>")
 
 
-def _quadro_que_escuta(o: OpcaoDaJanela, painel: Painel, larga: bool) -> str:
-    vibra = (f'<div class="mk-vibra" id="{ID_DO_VIBRA_COM}" role="group" '
-             f'aria-label="{ROTULO_DO_VIBRA_COM}">{vibra_com_html(o.mod, painel.vibra_com)}</div>'
-             if o.canal == "som" else "")
-    classe = "mk-q mk-q-escuta" + (" mk-larga" if larga else "") + ("" if o.valor else " apagada")
-    return (f'<div class="{classe}" id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}>'
-            f'<div class="mk-cab"><span class="mk-nome">{_e(o.rotulo)}</span>{vibra}'
-            f'{_controle_da_opcao(o)}</div><div class="mk-fig" id="{PEDACO}figura-{_a(o.id)}">'
+def _quadro_que_escuta(o: OpcaoDaJanela) -> str:
+    return (f'<div class="mk-q mk-q-escuta{"" if o.valor else " apagada"}">'
+            f'{_chave_da_fileira(o, trilha=False)}<div class="mk-fig" id="{PEDACO}figura-{_a(o.id)}">'
             f'{figura_do_que_escuta(o.canal, o.leitura if o.valor else None)}</div></div>')
+
+
+def _pe_do_vibra_com(escuta: Sequence[OpcaoDaJanela], painel: Painel) -> str:
+    som = next((o for o in escuta if o.canal == "som"), None)
+    if som is None:
+        return ""
+    frase = f"{som.rotulo} {ROTULO_DO_VIBRA_COM}"
+    return (f'<div class="mk-pe"><span>{_e(frase)}</span><span class="mk-seg" id="{ID_DO_VIBRA_COM}" '
+            f'role="group" aria-label="{_a(frase)}">{vibra_com_html(som.mod, painel.vibra_com)}</span></div>')
 
 
 def _painel_html(itens: Sequence[OpcaoDaJanela], acoes_de: Mapping[str, str],
@@ -2024,14 +2042,12 @@ def _painel_html(itens: Sequence[OpcaoDaJanela], acoes_de: Mapping[str, str],
     arquivos = "".join(_par_da_faixa(o) for o in resto if o.tipo == "importar")
     faixa = (f'<div class="mk-jogo">{"".join(_par_da_faixa(o) for o in resto if o.tipo != "importar")}'
              f'{f"""<span class="mk-dir">{arquivos}</span>""" if arquivos else ""}{acoes}</div>')
-    impar = len(escuta) % 2 == 1
     return (f'<div class="mk">{faixa}'
-            f'<section class="mk-bloco"><div class="mj-ct-tit">{_e(nome_sente)}</div>'
-            f'<div class="mk-grade-sente">{_quadros_que_sentem(sente, painel)}'
-            f'</div></section><section class="mk-bloco"><div class="mj-ct-tit">{_e(nome_escuta)}'
-            f'</div><div class="mk-grade-escuta">'
-            f'{"".join(_quadro_que_escuta(o, painel, impar and n == 0) for n, o in enumerate(escuta))}'
-            "</div></section></div>")
+            f'<section class="mk-bloco"><div class="mj-ct-tit">{_e(nome_escuta)}</div>'
+            f'<div class="mk-grade-escuta">{"".join(_quadro_que_escuta(o) for o in escuta)}'
+            f'</div></section><section class="mk-bloco"><div class="mj-ct-tit">{_e(nome_sente)}'
+            f'</div><div class="mk-grade-sente">{_quadros_que_sentem(sente, painel)}</div></section>'
+            f"{_pe_do_vibra_com(escuta, painel)}</div>")
 
 
 def _so_chaves(nome: str, itens: Sequence[OpcaoDaJanela]) -> bool:
@@ -2525,7 +2541,7 @@ def faixa_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, proc
         feed = _ultimas_html(ultimas if ultimas is not None else ultimas_do_estado(estado))
     botao = BOTAO_DO_ABRIR_A_JOGAR if ligada and estado_da_situacao == "esperando" else ""
     if trilhas_do_estado(estado) is not None:
-        pilula, frase, texto_dos_pares = "", "", ""
+        pilula, frase, texto_dos_pares, feed = "", "", "", ""
     linha1 = f'<div class="fx-l1">{_e(frase)}</div>' if frase else ""
     linha2 = f'<div class="fx-l2">{texto_dos_pares}{botao}</div>' if texto_dos_pares or botao else ""
     oque = f'<div class="fx-oque">{linha1}{linha2}</div>' if pilula or linha1 or linha2 else ""
@@ -3048,9 +3064,10 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
               if mod and aparelhos else None)
     cc = ((controles, controles_dos_aparelhos_html(mod, estado, em_curso, desligada))
           if controles else ("", ""))
-    if agora or acoes or gestao or livre_op or alvo_op or controles:
+    com_painel = bool(mod and figuras_do_painel(opcoes, ()))
+    if agora or acoes or gestao or livre_op or alvo_op or controles or com_painel:
         aba_da_pagina = (pagina.rotulo, na_pagina) if pagina is not None and na_pagina else None
-        if acoes or (gestao and gestao.aparelhos.grupo) or controles:
+        if acoes or (gestao and gestao.aparelhos.grupo) or controles or com_painel:
             ajustes = _abas_com_as_pecas(opcoes, aba, mod=mod, acoes=acoes, gestao=gestao,
                                          controles=cc, armada=armada, desligada=desligada,
                                          pagina=aba_da_pagina, abas=abas, vereditos=vereditos,

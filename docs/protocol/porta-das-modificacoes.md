@@ -1228,10 +1228,16 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   lado do rótulo, a frase e o medidor da leitura.
 - **`marca`** (desde 16/11/2026): até 12 letras, o selo ao lado do título do cartão da opção, como «Terror» no
   efeito que só toca naquele estilo. Vale a da primeira opção do cartão que a declara.
-- **`canal`** (desde 16/11/2026): `haptica`, `vibracao`, `gatilho`, `luz`, `leds`, `som`, `mira` ou `microfone`, a
+- **`canal`** (desde 16/11/2026): `haptica`, `vibracao`, `gatilho`, `luz`, `leds`, `som`, `mira`, `microfone` ou `tela`, a
   peça do controle de que a opção fala. Com o pedaço `controle` no `agora`, o ponteiro sobre a linha (ou sobre o
   cartão da linha) acende aquela peça no desenho. Os dois entram depois da 0.9.5.4, com a mesma `api` 2; o Hefesto de
-  antes recusa o manifesto pelo campo.
+  antes recusa o manifesto pelo campo. Desde 20/12/2026 (D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A) o canal
+  `tela` diz o sentido que lê a tela do jogo, aceso pela leitura da opção (nível acima de zero). Uma aba com um
+  cartão de duas opções `ligado` ou mais com canal do que o controle sente (`haptica`, `luz` e `leds` só ele tem) e
+  outro com canal do que ele escuta (`microfone`, `mira` e `tela` só ele tem) vira o painel, sem pedir ação nem
+  opção de outro tipo: «O que ele escuta» à esquerda, «O que o controle sente» à direita, cada cartão ligado pela
+  pílula do próprio nome, a borda em rosa enquanto a peça toca, e a escolha do que o som do jogo vibra ao pé da aba.
+  Com as `trilhas` no estado, a faixa não repete quem tocou agora.
 - **`desligada`** (desde 29/11/2026, só na opção `ligado` que é a chave da aba): até 30 letras, a frase da
   faixa que a aba mostra no alto enquanto essa chave está apagada, com o botão «Ligar», que faz o que o pontinho faz.
   Sem a frase, a aba desligada não ganha a faixa. O Hefesto de antes recusa o manifesto pelo campo.

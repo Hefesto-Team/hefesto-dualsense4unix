@@ -789,7 +789,7 @@ a.nj-tog { text-decoration:none }
 #mod-janela:has(.mk) { height:min(717px,calc(100vh - 40px)) }
 #mod-janela:has(.mk) .ja-corpo.com-estado { grid-template-rows:auto minmax(0,1fr) }
 #mod-janela .mj-abas > .mj-tela:has(> .mk) { overflow:hidden;padding-right:0;display:flex;flex-direction:column }
-#mod-janela .mk { flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px 12px;min-height:0;padding-top:10px;box-sizing:border-box }
+#mod-janela .mk { flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:10px 12px;min-height:0;padding-top:10px;box-sizing:border-box }
 #mod-janela .mk-jogo { grid-column:1 / -1;display:flex;flex-wrap:nowrap;align-items:center;gap:6px 22px;min-width:0;padding:0 2px }
 #mod-janela .mk-dir { margin-left:auto;display:inline-flex;min-width:0 }
 #mod-janela .ext-arq { display:inline-flex;align-items:center;gap:6px;min-width:0 }
@@ -803,21 +803,19 @@ a.nj-tog { text-decoration:none }
 #mod-janela .mk-par .ext-desl b { min-width:44px }
 #mod-janela .mk-acoes { margin-left:auto;display:inline-flex;gap:6px;padding:0;border:0 }
 #mod-janela .mk-acoes .btn { height:28px;padding:0 10px;font-size:11.5px }
-#mod-janela .mk-bloco { display:flex;flex-direction:column;min-height:0;border:1px solid var(--border-sutil);border-radius:9px;background:var(--app-bg);padding:0 10px 10px }
+#mod-janela .mk-bloco { display:flex;flex-direction:column;min-height:0 }
 #mod-janela .mk-bloco > .mj-ct-tit { margin-bottom:8px }
 #mod-janela .mk-svg { display:block;width:100%;height:100%;max-height:100%;font-family:'Space Grotesk',sans-serif }
-#mod-janela .mk-nome { font-size:12px;color:var(--fg);white-space:nowrap }
 #mod-janela .mk-seg { display:inline-flex;gap:6px }
 #mod-janela .mk-op { display:inline-flex;align-items:center;height:26px;padding:0 11px;border:1px solid var(--border-forte);border-radius:6px;font:inherit;font-size:11.5px;color:var(--fg);background:var(--panel);white-space:nowrap;cursor:pointer }
 #mod-janela .mk-op.on { border-color:var(--purple);background:var(--sel-bg);font-weight:600 }
 #mod-janela .mk-grade-sente { flex:1;min-height:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px }
-#mod-janela .mk-grade-escuta { flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:8px }
-#mod-janela .mk-q { display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;border:1px solid var(--border-sutil);border-radius:9px;background:var(--panel);padding:8px;transition:opacity .2s }
-#mod-janela .mk-q .mj-fc { align-self:stretch;justify-content:flex-start;cursor:pointer }
+#mod-janela .mk-grade-escuta { flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px }
+#mod-janela .mk-q { display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;border:1px solid var(--border-sutil);border-radius:9px;background:var(--panel);padding:8px;transition:opacity .2s,border-color .2s }
+#mod-janela .mk-q:has(.mk-acesa) { border-color:var(--pink) }
+#mod-janela .mk-q .mj-fc { align-self:flex-start;max-width:100%;justify-content:flex-start;cursor:pointer }
 #mod-janela .mk-q .mk-fig { position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px 6px;transition:filter .2s,opacity .2s }
 #mod-janela .mk-q.apagada .mk-fig { filter:grayscale(1);opacity:.4 }
-#mod-janela .mk-cab { display:flex;align-items:center;gap:8px;min-height:28px }
-#mod-janela .mk-cab .nj-tog { margin-left:auto }
 #mod-janela .mk-grade-sente > .mk-q { grid-column:span 2 }
 #mod-janela .mk-grade-sente > .mk-meia { grid-column:span 3 }
 #mod-janela .mk-q-luz { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr);gap:8px }
@@ -827,24 +825,16 @@ a.nj-tog { text-decoration:none }
 #mod-janela .mk-luzes > .aceso { height:34px }
 #mod-janela .mk-luzes > .aceso:only-child { grid-column:1 / -1 }
 #mod-janela .mk-q-luz.sem-luz .tira-luz, #mod-janela .mk-q-luz.sem-leds .luzinhas { opacity:.4 }
-#mod-janela .mk-larga { grid-column:span 2 }
-#mod-janela .mk-cab .mk-vibra { display:flex;align-items:center;gap:8px;margin-left:auto;padding:3px 4px 3px 10px;border:1px solid var(--border-forte);border-radius:9px;font-size:11.5px;color:var(--texto-suave);white-space:nowrap }
-#mod-janela .mk-cab .mk-vibra + .nj-tog { margin-left:14px }
+#mod-janela .mk-pe { grid-column:1 / -1;display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--texto-suave);white-space:nowrap }
 #mod-janela .mk-frase { position:absolute;left:6px;right:6px;bottom:0;font-size:11px;line-height:1.2;color:var(--texto-suave);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
 #mod-janela .mk-frase.cego { color:var(--texto-mudo) }
 @media (max-width:1199px) {
   #mod-janela .mk { gap:8px }
   #mod-janela .mk-jogo { gap:6px 8px }
   #mod-janela .mk-par .ext-sel { min-width:96px }
-  #mod-janela .mk-bloco { padding:0 8px 8px }
   #mod-janela .mk-grade-sente, #mod-janela .mk-grade-escuta { gap:6px }
   #mod-janela .mk-q { padding:6px;gap:6px }
   #mod-janela .mk-q .mj-fc { gap:5px;padding:0 7px;font-size:11px }
-  #mod-janela .mk-nome { font-size:11.5px }
-  #mod-janela .mk-cab { gap:4px }
-  #mod-janela .mk-cab .nj-tog { width:auto;padding:0 7px;gap:4px }
-  #mod-janela .mk-cab .mk-vibra { gap:4px;padding:2px 2px 2px 6px }
-  #mod-janela .mk-cab .mk-vibra + .nj-tog { margin-left:6px }
   #mod-janela .mk-op { padding:0 6px;font-size:11px }
 }
 #mod-janela .mj-selos { display:flex;align-items:center;gap:10px;padding:12px 18px 0;min-width:0 }
