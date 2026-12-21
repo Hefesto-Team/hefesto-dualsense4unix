@@ -59,6 +59,13 @@
       "de": ".radio .espectro{--vazio:var(--c-vazio)}",
       "para": ".radio .espectro{--vazio:#1b1c24}",
       "antigos": []
+    },
+    {
+      "o_que": "a dica flutuante com a letra do tema sobre o fundo escuro fixo, que some no Claro, é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
+      "de": "border:1px solid var(--border-forte,#44475a);color:#c8ccda;",
+      "para": "border:1px solid var(--border-forte,#44475a);color:var(--texto-suave,#c8ccda);",
+      "antigos": []
     }
   ],
   "nao_mordem": []

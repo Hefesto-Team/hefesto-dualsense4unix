@@ -632,3 +632,26 @@ def test_o_vazio_do_espectro_le_a_variavel_que_o_tema_troca(tmp_path):
     assert no_claro == {"no-radio": "rgb(242, 243, 247)", "no-fim": "rgb(242, 243, 247)"}, (
         f"a faixa livre não segue o tema ({O_VAZIO_SEGUE_O_TEMA}): {no_claro}")
 
+
+
+A_DICA_SE_LE_EM_TODO_TEMA = "D-2112-A-DICA-FLUTUANTE-E-ESCURA-EM-TODO-TEMA"
+LER_A_DICA = r"""(function(){
+  var s = getComputedStyle(document.getElementById('hef-dica'));
+  return JSON.stringify({letra: s.color, fundo: s.backgroundColor});
+})()"""
+
+
+def test_a_dica_flutuante_se_le_no_claro_e_no_escuro(tmp_path):
+    from hefesto_dualsense4unix.mods import tema
+
+    base = (RAIZ / "src/hefesto_dualsense4unix/interface/base-comum.css").read_text(encoding="utf-8")
+    pagina = tmp_path / "dica.html"
+    pagina.write_text(
+        f"<!doctype html><html><head><style>{base}</style></head><body>"
+        '<div id="hef-dica" class="da-base visivel" role="tooltip">Volta para a aba Conexões</div></body></html>',
+        encoding="utf-8")
+    no_escuro = _ler_no_webkit(pagina, LER_A_DICA)
+    no_claro = _ler_no_webkit(pagina, LER_A_DICA, _claro_como_o_produto_aplica())
+    assert no_escuro == {"letra": "rgb(200, 204, 218)", "fundo": "rgb(27, 28, 37)"}, no_escuro
+    razao = tema.contraste(no_claro["letra"], no_claro["fundo"])
+    assert razao >= 4.5, f"a dica no Claro tem {razao:.2f}:1 ({A_DICA_SE_LE_EM_TODO_TEMA}): {no_claro}"
