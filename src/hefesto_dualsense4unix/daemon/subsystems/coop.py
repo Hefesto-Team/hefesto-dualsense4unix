@@ -650,7 +650,7 @@ class CoopManager:
         self.a_foto_espera_os_pads = True
         try:
             for chave in ordem:
-                self._derrubar_para_renascer(chave)
+                self._derrubar_para_renascer(chave, estacionar=False)
             for chave in ordem:
                 if chave == _CHAVE_DO_P1:
                     self._reerguer_o_p1(motivo)
@@ -2095,14 +2095,15 @@ class CoopManager:
             if jogador is not None and jogador.vpad is None:
                 self._promote_player(jogador)
 
-    def _derrubar_para_renascer(self, chave: str) -> None:
+    def _derrubar_para_renascer(self, chave: str, *, estacionar: bool = True) -> None:
         if chave == _CHAVE_DO_P1:
             from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
                 stop_gamepad_emulation,
             )
 
             stop_gamepad_emulation(
-                self._daemon, persist=False, release_grab=False, materializar=False
+                self._daemon, persist=False, release_grab=False, materializar=False,
+                estacionar=estacionar,
             )
             self._acompanhar_o_p1()
             return
@@ -2116,7 +2117,7 @@ class CoopManager:
         self._zerar_rumble_do_jogador(chave)
         _soltar_o_pad(jogador.vpad)
         with contextlib.suppress(Exception):
-            _parar_fora_do_tique(jogador.vpad)
+            _parar_fora_do_tique(jogador.vpad, estacionar=estacionar)
         jogador.vpad = None
         self._levantar(chave)
 
@@ -2942,10 +2943,10 @@ def ralo_do_p1_de_fora(daemon: Any) -> Callable[[int, int], None] | None:
     return ralo if callable(ralo) else None
 
 
-def _parar_fora_do_tique(vpad: Any) -> None:
+def _parar_fora_do_tique(vpad: Any, estacionar: bool = True) -> None:
     from hefesto_dualsense4unix.integrations.uhid_gamepad import parar_fora_do_tique
 
-    parar_fora_do_tique(vpad)
+    parar_fora_do_tique(vpad, estacionar=estacionar)
 
 
 def _esperar_as_descidas() -> None:

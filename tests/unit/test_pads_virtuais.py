@@ -19371,3 +19371,93 @@ def test_na_fila_o_pad_seguinte_so_nasce_depois_de_o_anterior_enumerar(
         ), "cada secundário renasceu no seu lugar"
     finally:
         fio.parar()
+
+
+@pytest.mark.parametrize("estacionar", [True, False], ids=["parada-comum", "reconectar"])
+def test_o_reconectar_desce_o_gadget_para_o_jogo_rever_o_pad(
+    ensaio: EnsaioDoGadget, estacionar: bool
+) -> None:
+    ensaio.enumerado = ("hidraw9", INTERFACE_DO_GADGET)
+    ensaio.jogo_aberto = True
+    pad = ensaio.pad()
+    assert pad.start()
+    assert ensaio.esperar(lambda: pad.is_bound)
+
+    ensaio.ug.parar_fora_do_tique(pad, estacionar=estacionar)
+
+    assert "_descer_com_o_jogo_aberto" not in pad.__dict__
+    if estacionar:
+        assert ensaio.esperar(lambda: ensaio.ug._GADGETS_ESTACIONADOS.quantos() == 1), (
+            "premissa: a parada comum com o jogo aberto estaciona o gadget")
+        assert ensaio.clientes[0].desmontados == []
+    else:
+        assert ensaio.esperar(lambda: ensaio.clientes[0].desmontados == ["hefesto-pad-0"]), (
+            f"{O_RECONECTAR_RECRIA_NA_ORDEM}: o gadget ficou estacionado e o jogo não revê o pad")
+        assert ensaio.ug._GADGETS_ESTACIONADOS.quantos() == 0
+    de_volta = ensaio.pad()
+    try:
+        assert de_volta.start()
+        assert len(ensaio.pedidos) == (1 if estacionar else 2), (
+            f"{O_RECONECTAR_RECRIA_NA_ORDEM}: o pad que renasce retomou o gadget velho")
+    finally:
+        de_volta.stop()
+
+
+@pytest.mark.usefixtures("casa_da_roupa")
+@pytest.mark.parametrize("pelo", ["reconectar", "arme-do-proprio-jogo"])
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+@pytest.mark.parametrize("secundarios", [1, 2, 3])
+def test_a_recriacao_na_ordem_para_cada_pad_sem_estacionar_o_gadget(
+    monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int, pelo: str
+) -> None:
+    from hefesto_dualsense4unix.integrations import uhid_gamepad as ug
+
+    mesa = _a_mesa_da_roupa(monkeypatch, transporte, secundarios)
+    paradas: list[tuple[Any, bool]] = []
+    real = ug.parar_fora_do_tique
+
+    def _espia(pad: Any, *, estacionar: bool = True) -> None:
+        paradas.append((pad, estacionar))
+        real(pad, estacionar=estacionar)
+
+    monkeypatch.setattr(ug, "parar_fora_do_tique", _espia)
+    _o_jogo_aberto(mesa)
+    velhos = list(_roupa._Nascidos.todos)
+
+    if pelo == "reconectar":
+        _o_handler_do_reconectar(mesa, {PEDIDO_DE_RECONECTAR: True})
+    else:
+        with o_arme_do_proprio_jogo(_roupa.JOGO_A):
+            gp.vestir_a_roupa(mesa.d, ROUPA_EDGE)
+
+    assert all(p.parado for p in velhos), "premissa: todos os pads renasceram"
+    assert sorted(id(p) for p, _e in paradas) == sorted(id(p) for p in velhos), (
+        f"{O_RECONECTAR_RECRIA_NA_ORDEM}: pad parado fora da parada que desce o gadget")
+    assert [e for _p, e in paradas] == [False] * len(velhos), (
+        f"{O_RECONECTAR_RECRIA_NA_ORDEM}: pad estacionado, o jogo não o revê na ordem")
+
+
+@pytest.mark.parametrize("jogo_vivo", [True, False], ids=["jogo-vivo", "sem-jogo"])
+def test_o_boot_com_o_jogo_vivo_nasce_o_p1_na_roupa_da_largada_sem_fd_herdado(
+    _lar_do_boot: list[Any], monkeypatch: pytest.MonkeyPatch, jogo_vivo: bool
+) -> None:
+    loader.save_profile(Profile(name=DE_FORA, match=MatchAny()), origem="teste")
+    roupas: list[Any] = []
+    fabrica = vp.make_virtual_pad
+
+    def _anota_a_roupa(flavor: Any, **kw: Any) -> Any:
+        roupas.append(kw.get("roupa"))
+        return fabrica(flavor, **kw)
+
+    monkeypatch.setattr(vp, "make_virtual_pad", _anota_a_roupa)
+    monkeypatch.setattr(sd_notify, "herdados_com_prefixo", lambda prefixo: [])
+    monkeypatch.setattr(gp, "_o_broker_atende", lambda d: True)
+    monkeypatch.setattr(gp, "_o_fisico_esta_exposto", lambda d: False)
+    monkeypatch.setattr(
+        le, "a_roupa_da_largada_viva",
+        lambda base_dir=None: ((_roupa.JOGO_A, 1000), ROUPA_EDGE) if jogo_vivo else None)
+
+    asyncio.run(_o_boot(com_foco=False))
+
+    assert roupas == [ROUPA_EDGE if jogo_vivo else ROUPA_FORA_DO_JOGO], (
+        f"{A_ROUPA_DA_LARGADA_SOBREVIVE}: o P1 do boot nasceu em {roupas}")

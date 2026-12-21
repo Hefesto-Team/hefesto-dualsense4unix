@@ -1686,7 +1686,7 @@ def reconciliar_as_mascaras(daemon: Any) -> str | None:
 
 def stop_gamepad_emulation(
     daemon: DaemonProtocol, *, persist: bool = True, release_grab: bool = True,
-    materializar: bool = True,
+    materializar: bool = True, estacionar: bool = True,
 ) -> None:
     _largar_o_p1_que_nasce(daemon)
     stop_motion_reader(daemon)
@@ -1695,7 +1695,7 @@ def stop_gamepad_emulation(
     tinha_device = daemon._gamepad_device is not None
     if tinha_device:
         with contextlib.suppress(Exception):
-            _parar_o_pad_do_p1(daemon, daemon._gamepad_device)
+            _parar_o_pad_do_p1(daemon, daemon._gamepad_device, estacionar=estacionar)
         daemon._gamepad_device = None
     daemon.config.gamepad_emulation_enabled = False
     if release_grab:
@@ -2694,13 +2694,13 @@ def _decisao_do_arme(daemon: Any) -> str | None:
     return decisao_do_arme(daemon)
 
 
-def _parar_o_pad_do_p1(daemon: DaemonProtocol, device: Any) -> None:
+def _parar_o_pad_do_p1(daemon: DaemonProtocol, device: Any, *, estacionar: bool = True) -> None:
     if _daemon_parando(daemon):
         device.stop()
         return
     from hefesto_dualsense4unix.integrations.uhid_gamepad import parar_fora_do_tique
 
-    parar_fora_do_tique(device)
+    parar_fora_do_tique(device, estacionar=estacionar)
 
 
 class _PassoDoP1:

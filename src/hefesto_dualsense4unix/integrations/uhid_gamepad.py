@@ -3478,7 +3478,7 @@ def _despir_se_parado(pad: UhidDualSense) -> None:
         _MACS_DOS_VPADS_VIVOS.despir(pad)
 
 
-def parar_fora_do_tique(pad: Any) -> None:
+def parar_fora_do_tique(pad: Any, *, estacionar: bool = True) -> None:
     if not isinstance(pad, UhidDualSense):
         sem_esperar = getattr(pad, "parar_sem_esperar", None)
         if sem_esperar is None:
@@ -3488,7 +3488,12 @@ def parar_fora_do_tique(pad: Any) -> None:
         if resto is not None:
             _DESCIDA_AO_BROKER.desfazer(pad, resto)
         return
-    _parar_na_casa(pad, adiar=True)
+    if not estacionar:
+        pad.__dict__["_descer_com_o_jogo_aberto"] = True
+    try:
+        _parar_na_casa(pad, adiar=True)
+    finally:
+        pad.__dict__.pop("_descer_com_o_jogo_aberto", None)
     _DESCIDA_AO_BROKER.soltar(pad, lambda: _despir_se_parado(pad))
     logger.info("vpad_parou", player=pad.player)
 
@@ -3533,11 +3538,15 @@ def _soltar_o_gadget(pad: UhidDualSense, adiar: bool = False) -> bool:
         _DESCIDA_AO_BROKER.descer(gadget, pad)
         return True
     identidade, lugar = pad.identity, pad.player
+    de_vez = pad.__dict__.get("_descer_com_o_jogo_aberto", False) is True
     with contextlib.suppress(OSError):
         os.write(gadget.fd, _report_neutro(pad))
 
     def fica() -> bool:
         if not JOGO_ABERTO():
+            return False
+        if de_vez:
+            logger.info("pad_usb_desce_para_o_jogo_rever", gadget=gadget.gadget, player=lugar)
             return False
         _GADGETS_ESTACIONADOS.estacionar(identidade, gadget, lugar)
         logger.info("pad_usb_espera_o_jogo_fechar", gadget=gadget.gadget, player=lugar)
