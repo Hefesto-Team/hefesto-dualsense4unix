@@ -53,7 +53,7 @@
     if (ms.some(m => m.type === 'childList' || (m.target.matches && m.target.matches('.modo-auto')))) sincronizarTodos();
   }).observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed']});
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('.modo-auto');
+    const b = e.target.closest && e.target.closest('button.modo-auto');
     if (b) setTimeout(() => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'), 0);
   });
   const fechar = () => {

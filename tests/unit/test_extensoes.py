@@ -21557,3 +21557,65 @@ def test_no_webkit_os_cartoes_dos_controles_tem_a_borda_do_plastico_e_a_faixa_la
     assert cartoes["jogador-4"]["borda"] != cartoes["jogador-1"]["borda"]
     assert all(c["faixa"] > c["largura"] * 0.5 for c in cartoes.values()), (
         CONTROLES_E66, "o deslizante ocupa a linha do cartão", cartoes)
+
+
+SELO_SEM_CHAVE_E67 = "D-2112-O-SELO-SEM-CHAVE-NAO-ACENDE-NO-CLIQUE"
+
+
+SONDA_E67 = """<script>
+window.addEventListener('load', () => setTimeout(() => {
+  const selo = t => document.querySelector(`.mj-selo[data-trilha="${t}"]`);
+  const antes = {universal: selo('universal').getAttribute('aria-pressed'),
+                 jogo: selo('jogo').getAttribute('aria-pressed')};
+  selo('universal').click(); selo('jogo').click();
+  setTimeout(() => window.webkit.messageHandlers.sonda.postMessage(JSON.stringify({antes,
+    depois: {universal: selo('universal').getAttribute('aria-pressed'),
+             jogo: selo('jogo').getAttribute('aria-pressed')},
+    span: selo('universal').tagName})), 100);
+}, 300));
+</script>"""
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"),
+                    reason="sem sessão gráfica: o WebKit não abre")
+def test_no_webkit_o_selo_sem_chave_nao_acende_no_clique() -> None:
+    gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import GLib, Gtk, WebKit2
+
+    if not Gtk.init_check(None)[0]:
+        pytest.skip("sem sessão gráfica: o WebKit não abre")
+    nativo = exp.OpcaoDaJanela("imersao", "nativo", "Jogo", "nativo", False)
+    selos = exp.faixa_dos_selos_html([nativo], None, selos=True, fora_de_cena=False)
+    pagina = (f"<html><head><style>{exp.CSS}</style></head><body>"
+              f'<div id="mod-janela" style="width:1080px">{selos}</div>'
+              f"<script>{monta.BASE_JS}</script>{SONDA_E67}</body></html>")
+    lido: list[dict[str, Any]] = []
+    janela = Gtk.OffscreenWindow()
+    janela.set_default_size(1200, 400)
+    view = WebKit2.WebView()
+    janela.add(view)
+    janela.show_all()
+    gerente = view.get_user_content_manager()
+    gerente.register_script_message_handler("sonda")
+
+    def recebeu(_g: Any, resultado: Any) -> None:
+        lido.append(json.loads(resultado.get_js_value().to_string()))
+        Gtk.main_quit()
+
+    gerente.connect("script-message-received::sonda", recebeu)
+    view.load_html(pagina, "file:///07-lancadores.html")
+    guarda = GLib.timeout_add(30000, Gtk.main_quit)
+    try:
+        Gtk.main()
+    finally:
+        GLib.source_remove(guarda)
+        janela.destroy()
+    assert lido, "a página não respondeu em 30 s"
+    assert lido[0]["span"] == "SPAN" and lido[0]["antes"] == {"universal": None, "jogo": "false"}, (
+        SELO_SEM_CHAVE_E67, lido[0])
+    assert lido[0]["depois"]["universal"] is None, (
+        SELO_SEM_CHAVE_E67, "o selo sem chave acendeu no clique sem gesto nenhum", lido[0])
+    assert lido[0]["depois"]["jogo"] == "true", (
+        SELO_SEM_CHAVE_E67, "o selo com chave deixou de acender no clique", lido[0])
