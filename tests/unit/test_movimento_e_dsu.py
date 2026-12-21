@@ -2180,25 +2180,51 @@ def _segura(raiz: Path, pid: int, comm: str, no: Path) -> None:
     (pasta / str(len(list(pasta.iterdir())) + 3)).symlink_to(no)
 
 
+O_PAD_QUE_CHEGA_RECEBE_ATE_A_VARREDURA = "D-2112-O-PAD-QUE-CHEGA-RECEBE-O-MOVIMENTO-ATE-A-PRIMEIRA-VARREDURA"
+
+
+def _nos_de_mentira(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, jogadores: Any,
+) -> tuple[dict[tuple[int, str], Path], dict[str, int], dict[str, Any]]:
+    from hefesto_dualsense4unix.integrations import no_do_vpad
+    from hefesto_dualsense4unix.integrations import quem_segura_o_pad as qsp
+
+    classe, dev, raiz = tmp_path / "sys" / "class", tmp_path / "dev", tmp_path / "proc"
+    monkeypatch.setattr(no_do_vpad, "RAIZ_CLASS_INPUT", str(classe / "input"))
+    monkeypatch.setattr(no_do_vpad, "RAIZ_DEV_INPUT", str(dev / "input"))
+    (dev / "input").mkdir(parents=True)
+    raiz.mkdir()
+    nos: dict[tuple[int, str], Path] = {}
+    for j in jogadores:
+        for k, sufixo in enumerate(("", " Motion Sensors", " Touchpad")):
+            entrada = classe / "hidraw" / f"hidraw{j}" / "device" / "input" / f"input{j}{k}"
+            (entrada / f"event{j}{k}").mkdir(parents=True)
+            (entrada / "uevent").write_text("", encoding="utf-8")
+            (entrada / "name").write_text(f"DualSense Wireless Controller{sufixo}\n", encoding="utf-8")
+        nos[j, "evdev"], nos[j, "movimento"] = dev / "input" / f"event{j}0", dev / "input" / f"event{j}1"
+        nos[j, "hidraw"] = dev / f"hidraw{j}"
+        for no in (nos[j, "evdev"], nos[j, "movimento"], nos[j, "hidraw"]):
+            no.write_text("", encoding="utf-8")
+    jogador: dict[str, int] = {}
+    monkeypatch.setattr(qsp, "resolver_no_do_vpad", lambda uniq, **_k: {
+        "evdev": str(nos[jogador[uniq], "evdev"]), "hidraw": str(nos[jogador[uniq], "hidraw"])})
+    return nos, jogador, {"raiz_proc": str(raiz), "meu_pid": 1}
+
+
+@pytest.mark.parametrize("no_lido", ["movimento", "hidraw"])
 @pytest.mark.parametrize("transporte", ["cabo", "radio"])
 def test_com_jogo_aberto_o_movimento_vai_so_ao_pad_que_um_jogo_le(
-    abrir: type[_Fio], tmp_path: Path, transporte: str,
+    abrir: type[_Fio], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transporte: str, no_lido: str,
 ) -> None:
     from hefesto_dualsense4unix.integrations import quem_segura_o_pad as qsp
 
-    assert SO_O_PAD_QUE_UM_JOGO_LE
-    raiz, nos = tmp_path / "proc", {}
-    for j in (1, 2):
-        for parte in ("evdev", "hidraw", "movimento"):
-            nos[j, parte] = tmp_path / f"{parte}{j}"
-            nos[j, parte].write_text("", encoding="utf-8")
+    assert SO_O_PAD_QUE_UM_JOGO_LE and O_PAD_QUE_CHEGA_RECEBE_ATE_A_VARREDURA
+    nos, jogador, opcoes = _nos_de_mentira(tmp_path, monkeypatch, (1, 2, 3))
+    raiz = Path(opcoes["raiz_proc"])
     quem = qsp.QuemSeguraOsPads()
     fios = {j: abrir(_PRODUTOS["dualsense"], jogador=j, lido=lambda pad: lambda: quem.le_o_movimento(pad)) for j in (1, 2)}
     pads = {f"p{j}": fio.pad for j, fio in fios.items()}
-    jogador = {fio.pad.mac: j for j, fio in fios.items()}
-    opcoes = {"raiz_proc": str(raiz), "meu_pid": 1, "resolver": lambda uniq, **_k: {
-        parte: str(nos[jogador[uniq], parte]) for parte in ("evdev", "hidraw", "movimento")}}
-    raiz.mkdir()
+    jogador.update({fio.pad.mac: j for j, fio in fios.items()})
     _segura(raiz, 30, "steam", nos[1, "hidraw"])
     _segura(raiz, 40, "jogo.exe", nos[1, "evdev"])
     _segura(raiz, 40, "jogo.exe", nos[2, "evdev"])
@@ -2210,8 +2236,8 @@ def test_com_jogo_aberto_o_movimento_vai_so_ao_pad_que_um_jogo_le(
         lidos = fio.tudo_que_o_jogo_leu()
         assert not _o_giro_chegou(lidos) and fio.pad.motion_forward_count == 0
         assert any(r[1 + BUTTONS2_OFFSET] & 0x02 for r in lidos)
-    with open(nos[2, "movimento"], "rb"):
-        _segura(raiz, 40, "jogo.exe", nos[2, "movimento"])
+    with open(nos[2, no_lido], "rb"):
+        _segura(raiz, 40, "jogo.exe", nos[2, no_lido])
         assert _ate(lambda: quem.le_o_movimento(fios[2].pad))
         for fio in fios.values():
             fio.chega(_report(transporte, 101, _GIRO_A, 300000))
@@ -2225,6 +2251,36 @@ def test_com_jogo_aberto_o_movimento_vai_so_ao_pad_que_um_jogo_le(
         fio.chega(_report(transporte, 102, _GIRO_B, 301250))
         assert not _o_giro_chegou(fio.tudo_que_o_jogo_leu())
     assert fios[2].pad.motion_streaming is False
+    volta = abrir(_PRODUTOS["dualsense"], jogador=1, lido=lambda pad: lambda: quem.le_o_movimento(pad))
+    jogador[volta.pad.mac] = 3
+    pads["p1"] = volta.pad
+    with open(nos[3, no_lido], "rb"):
+        _segura(raiz, 50, "jogo.exe", nos[3, no_lido])
+        volta.chega(_report(transporte, 1, _GIRO_A, 400000))
+        assert [r[_GIRO_E_ACELEROMETRO] for r in volta.o_jogo_leu()] == [_GIRO_A]
+        quem(pads, **opcoes)
+        volta.chega(_report(transporte, 2, _GIRO_B, 401250))
+        assert [r[_GIRO_E_ACELEROMETRO] for r in volta.o_jogo_leu()] == [_GIRO_B]
+        assert not quem.le_o_movimento(fios[2].pad)
+
+
+def test_a_abertura_por_quem_nao_e_jogo_sai_na_varredura_que_a_viu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.integrations import quem_segura_o_pad as qsp
+
+    nos, jogador, opcoes = _nos_de_mentira(tmp_path, monkeypatch, (1,))
+    pad = SimpleNamespace(mac="aa:bb:cc:00:00:01", name="DualSense Wireless Controller")
+    jogador[pad.mac] = 1
+    quem = qsp.QuemSeguraOsPads(aviso=qsp.AvisoDeAbertura(fio=False))
+    quem({"p1": pad}, **opcoes)
+    assert not quem.le_o_movimento(pad)
+    with open(nos[1, "hidraw"], "rb"):
+        _segura(Path(opcoes["raiz_proc"]), 30, "steam", nos[1, "hidraw"])
+        quem({"p1": pad}, **opcoes)
+        assert not quem.le_o_movimento(pad)
+        quem({"p1": pad}, **opcoes)
+        assert not quem.le_o_movimento(pad)
 
 
 class _PadQueConta:

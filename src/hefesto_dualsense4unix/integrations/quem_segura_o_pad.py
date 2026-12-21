@@ -332,10 +332,16 @@ class QuemSeguraOsPads:
         self._inteira = False
         self._vez_do_passo = 0
         self._lidos: dict[int, Any] = {}
+        self._vistos: dict[int, Any] = {}
 
     def le_o_movimento(self, vpad: Any) -> bool:
         aviso = self._aviso
-        return id(vpad) in self._lidos or (aviso is not None and aviso.abriu(id(vpad)))
+        pad = id(vpad)
+        return (
+            pad not in self._vistos
+            or pad in self._lidos
+            or (aviso is not None and aviso.abriu(pad))
+        )
 
     def __call__(self, pads: dict[str, Any], **opcoes: Any) -> dict[str, Segurador]:
         with self._trava:
@@ -354,6 +360,8 @@ class QuemSeguraOsPads:
                 self._passo = PassoDaVarredura()
                 self._chave = chave
                 self._inteira = False
+                if aviso is not None:
+                    aviso.ouvir()
                 self._vez_do_passo = aviso.vez if aviso is not None else 0
             if not self._inteira:
                 self._resposta, self._inteira = varredura_dos_pads(
@@ -361,6 +369,8 @@ class QuemSeguraOsPads:
                 )
                 lidos = {id(pads[d]): pads[d] for d in self._passo.movimento if d in pads}
                 self._lidos = lidos if self._inteira else {**self._lidos, **lidos}
+                if self._inteira:
+                    self._vistos = {id(vpad): vpad for vpad in pads.values()}
                 if self._inteira and aviso is not None:
                     aviso.esquecer_ate(self._vez_do_passo)
             if aviso is not None:

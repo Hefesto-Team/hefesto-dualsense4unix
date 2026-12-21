@@ -123,11 +123,32 @@
    "de": "        return self._jogo_agora() and self._alguem_le()\n",
    "para": "        return self._jogo_agora()\n",
    "antigos": []
+  },
+  {
+   "o_que": "o jogo que lê o hidraw do pad conta como quem lê o movimento",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_segura_o_pad.py",
+   "de": "                if chave_no != \"evdev\":\n",
+   "para": "                if chave_no == \"movimento\":\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad que chega recebe o movimento até a primeira varredura inteira que o cobre",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_segura_o_pad.py",
+   "de": "            pad not in self._vistos\n            or ",
+   "para": "            ",
+   "antigos": []
+  },
+  {
+   "o_que": "a abertura por quem não é jogo sai do aviso na varredura que a viu",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_segura_o_pad.py",
+   "de": "                if aviso is not None:\n                    aviso.ouvir()\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 151000,
-  "porque": "os 13 antigos somam 147 437 letras; a junção só tirou o que se repetia, deixou um caminho da interface no sys.path em vez de três e tirou a exigência do GTK do cartão dos sensores, que não carrega o GTK; 21/12/2026: sobe para 151 000 com a régua do movimento que vai só ao pad que um jogo lê (D-2112-O-MOVIMENTO-VAI-SO-AO-PAD-QUE-UM-JOGO-LE), 3,4 mil letras"
+  "valor": 154000,
+  "porque": "os 13 antigos somam 147 437 letras; a junção só tirou o que se repetia, deixou um caminho da interface no sys.path em vez de três e tirou a exigência do GTK do cartão dos sensores, que não carrega o GTK; 21/12/2026: sobe para 151 000 com a régua do movimento que vai só ao pad que um jogo lê (D-2112-O-MOVIMENTO-VAI-SO-AO-PAD-QUE-UM-JOGO-LE), 3,4 mil letras; 21/12/2026: sobe para 154 000 com o hidraw e o nó de movimento resolvido no sysfs de mentira, o controle que volta (D-2112-O-PAD-QUE-CHEGA-RECEBE-O-MOVIMENTO-ATE-A-PRIMEIRA-VARREDURA) e a abertura por quem não é jogo, 2,7 mil letras"
  }
 }
