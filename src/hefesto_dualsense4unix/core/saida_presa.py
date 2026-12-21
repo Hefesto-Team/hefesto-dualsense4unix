@@ -51,9 +51,13 @@ def _esquecer(chave: str) -> None:
     _esperando.discard(chave)
 
 
+def _esquecivel(chave: str, ate: float, agora: float) -> bool:
+    return ate + RECUO_MAX_S < agora and (chave in _leram or not os.path.exists(chave))
+
+
 def venceu(chave: str, agora: float) -> float:
     with _trava:
-        for velha in [c for c, (ate, _r) in _presas.items() if ate + RECUO_MAX_S < agora]:
+        for velha in [c for c, (ate, _r) in _presas.items() if _esquecivel(c, ate, agora)]:
             del _presas[velha]
             _esquecer(velha)
         antes = _presas.get(chave)
