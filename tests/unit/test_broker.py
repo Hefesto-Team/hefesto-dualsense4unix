@@ -3291,6 +3291,33 @@ def test_a_recusa_dita_antes_do_envio_tambem_liga_o_recuo(
     assert len(conexoes) == 1, f"{len(conexoes)} conexões para 40 pedidos em 4 s de recuo"
 
 
+def test_o_envio_que_falha_com_o_broker_vivo_ouve_a_fila_sem_esperar_o_prazo(
+    pasta_curta: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    caminho = str(pasta_curta / "s")
+    escuta = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    escuta.bind(caminho)
+    escuta.listen(8)
+
+    def envio_que_trava(_sock: socket.socket, *_a: object) -> None:
+        raise TimeoutError("timed out")
+
+    cliente = HidrawBrokerClient(caminho, timeout_s=2.0)
+    monkeypatch.setattr(socket.socket, "sendall", envio_que_trava)
+    try:
+        inicio = time.monotonic()
+        assert cliente.ping() is False
+        assert cliente.abrir_no("/dev/hidraw0")[0] is None
+        gasto = time.monotonic() - inicio
+        prazo_que_ficou = cliente._sock.gettimeout() if cliente._sock is not None else None
+    finally:
+        monkeypatch.undo()
+        cliente.close()
+        escuta.close()
+    assert gasto < 1.5, f"{gasto:.1f} s para ouvir uma fila vazia"
+    assert prazo_que_ficou == 2.0, "o socket que fica segue com o prazo do pedido"
+
+
 def test_o_logind_que_demora_nao_prende_o_laco_nem_derruba_a_lease(logind: LogindFalso) -> None:
     logind.na_frente("c2", O_USUARIO)
     agora = [100.0]

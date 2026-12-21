@@ -292,15 +292,18 @@ class HidrawBrokerClient:
 
     def _ouvir_o_que_ja_disse_locked(self, sock: socket.socket) -> None:
         dito = bytearray()
+        prazo = sock.gettimeout()
+        sock.settimeout(0)
         with contextlib.suppress(OSError):
             while len(dito) <= _MAX_RESPONSE_BYTES:
                 data, ancdata, _flags, _addr = sock.recvmsg(
-                    4096, _ANCILLARY_SPACE, socket.MSG_CMSG_CLOEXEC | socket.MSG_DONTWAIT
+                    4096, _ANCILLARY_SPACE, socket.MSG_CMSG_CLOEXEC
                 )
                 _fechar_os_fds(ancdata)
                 if not data:
                     break
                 dito.extend(data)
+        sock.settimeout(prazo)
         for linha in bytes(dito).split(b"\n")[:-1]:
             self._ouvir_locked(linha)
 
