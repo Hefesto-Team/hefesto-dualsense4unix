@@ -108,11 +108,11 @@ rotulos:
     - {nome: "prioridade: baixa", cor: "0e8a16", descrição: "Pode esperar"}
 
 milestones:
-  - titulo: "0.9.5.8"
-    descrição: "O que já está pronto e sai na versão 0.9.5.8."
-    recebe: feita
   - titulo: "0.9.5.9"
-    descrição: "O que está planejado para a versão 0.9.5.9."
+    descrição: "O que já está pronto e sai na versão 0.9.5.9."
+    recebe: feita
+  - titulo: "0.9.5.10"
+    descrição: "O que está planejado para a versão 0.9.5.10."
     recebe: aberta
   - titulo: "Aguarda o teste no aparelho"
     descrição: "Pronto no código; falta o teste com o controle na mão para entrar numa versão."

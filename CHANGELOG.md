@@ -4,29 +4,117 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
-Pelo Bluetooth, o botão passa na frente da vibração. O Hefesto manda metade do que mandava, e o controle fica fora do modo de economia.
+## [0.9.5.8] — 2026-12-21
+
+O número do jogador sai só da aba Iluminação e leva junto a luz, o som e a vibração de cada controle, em todo modo.
+No cabo, a vibração sai com a força inteira e toca em passo com os controles do rádio.
+O aperto curto não se perde mais, e o controle deixa de parar por dezenas de milissegundos no meio do jogo.
+Pelo Bluetooth, o botão passa na frente da vibração, e a aba Sentir do Modo imersão mostra o que chega ao controle.
+
+### Adicionado
+
+- A aba Sentir do Modo imersão mostra o que o controle recebe: um círculo por motor, um arco por gatilho, a barra e as luzes de jogador na cor e no brilho que foram ao controle.
+- No Som do jogo, o «Vibra com» deixa cada controle vibrar só com os efeitos do jogo, sem a música. O padrão segue o som inteiro.
+- No modo DualSense, o Hefesto experimenta, jogo a jogo, no cabo e no rádio, o caminho do Proton até o gatilho adaptativo ou a háptica do jogo acenderem, e guarda o que deu certo. Desligado para um jogo, ele abre como antes.
+- O Hefesto reconhece o jogo que usa os recursos do DualSense: o kit da Sony, o gatilho pelo Steam Input ou a háptica pelo áudio.
+- No Modo Nativo, a extensão pode acender a luz, as luzes de jogador e o alto-falante enquanto o jogo não os usa.
+- O controle de fora sentado no co-op mostra o próprio número na luz, e a luz acompanha a troca do número.
+- O botão Captura do Nintendo Pro e do 8BitDo SN30 chega ao jogo pelo controle virtual Nintendo.
+- Nos Primeiros passos, a lista das entradas USB desenha a USB-C, o raio da entrada que carrega o computador e o lado do gabinete numa palavra.
+- Na aba Conexões, o mapa das entradas mostra o extensor com o cabo tracejado e as entradas mapeadas como casas numeradas. Sem nenhuma mapeada, mostra o contorno delas e leva ao Mapear.
+- O cartão do controle na aba Conexões mostra o percentual da bateria, a bateria cheia na proporção do valor e o selo da háptica quando ela está ligada.
+- Os rádios de fora dos adaptadores ganham a seção Outras conexões.
+- O comando `hefesto-dualsense4unix limpar` mostra e apaga o que o Hefesto baixou e não usa mais, como sobras de compilação e Proton fora de uso. Com `--seco`, só mostra. A pasta que uma compilação está usando fica.
+- O diário diz, por controle, quanto cada aperto esperou até chegar ao jogo. Diz também quanto o serviço esperou memória, disco e processador numa parada, e todo trabalho de fundo que passa de um décimo de segundo.
+- A instalação grava quanto tempo levou cada passo, e a primeira instalação usa as versões travadas das bibliotecas. A lista do que o Hefesto usa sai em CycloneDX.
+- Para quem escreve extensão: o contrato lista os métodos, os modos do gatilho e o prazo do preparo. A extensão declara a chave do jogo nativo, acende a luz do microfone por controle e recebe o perfil que saiu e o valor de cada escrita que foi ao controle. O guia cobre o contrato inteiro.
+- Para quem contribui: o `run.sh --dev` sobe o serviço simulado e a janela num lar provisório, sem senha e sem tocar em aparelho de verdade. O desenho vai ao Figma e volta por uma ferramenta só.
 
 ### Mudado
 
+- O número do jogador é o da aba Iluminação em todo modo, também no Automático da luz. O número que o jogo acende vai só ao diário. Trocar o número na tela leva na hora o som e a vibração do controle, mesmo com o jogo aberto.
+- A barra de luz segue o modo da Iluminação: só o Automático deixa o jogo e o protocolo UDP dos mods pintarem. Sem modo escrito, a cor de um controle vira o Personalizado que a tela mostra.
 - Pelo Bluetooth, só viaja o som que se ouve e a vibração que se sente. O que sobra de espaço no ar fica para os botões.
-- Quando os botões atrasam, a vibração espera até eles ficarem em dia por 2 segundos.
-- O DualSense pelo Bluetooth não entra mais no modo de economia de energia.
+- Pelo Bluetooth, quando os botões atrasam, a vibração espera até eles ficarem em dia por 2 segundos.
+- O DualSense pelo Bluetooth sai do modo de economia de energia assim que conecta e não volta a ele. Antes, isso levava até 2 minutos.
 - Cada falha do controle entra no registro com a força do sinal e com a resposta a uma pergunta: o controle calou ou o computador perdeu o que chegou?
+- O modo desempenho vale em todo computador, notebook ou desktop, sem pergunta. O `--sem-desempenho` só deixa de ligar, e o `desempenho.sh remover` desfaz.
+- Sem jogo aberto, o movimento não vai ao controle virtual, e o sensor só se lê quando algum programa pede. Os botões, o toque, o microfone, a bateria e o fone seguem sempre.
+- Com os controles parados, o serviço refaz menos trabalho a cada relato e gasta menos processador.
+- O ajuste do USB do DualSense no cabo segue ligado desde a partida, e o controle virtual nasce sem o atraso dele. A aba Sistema diz «ausente» ou «ativo».
+- A janela de uma extensão segue o jogo do perfil em uso e diz «nome · jogo» no topo. O seletor «Para» sai.
+- Na janela de uma extensão, a Força e o Volume viram deslizantes, os efeitos ficam em cartões iguais por grupo e cada cartão liga pela pílula do nome e acende enquanto toca. Os três selos dizem o que age, e a receita importada mostra o nome e «Fora de uso» até valer.
+- Na aba Conexões, os adaptadores viram sanfona: só o clicado fica aberto, e o Conectar procura nele. A sanfona abre no primeiro adaptador com controle ligado, e cada seta fecha e reabre só a própria seção.
+- Na aba Conexões, o cabeçalho do adaptador fica só com o nome, a legenda do mapa do ar vai ao lado do Equilibrar e o painel de procura cabe numa linha. Um adaptador com até quatro controles cabe sem rolar.
+- O controle à espera do jogo aparece na vaga tracejada de som e vibração. O motivo da espera vai ao registro, não à tela.
+- O mapa das conexões usa laranja no aviso, amarelo no que falta e rosa no Wi-Fi. A linha do Wi-Fi mostra só a rede conectada, na faixa dela, e o aviso de Wi-Fi caindo diz há quanto tempo foi a última queda.
+- O pacote do Proton anterior sai do cache depois do prazo, e o Voltar o baixa de novo.
+- Os plugins em Python de antes saem do serviço. A extensão é o caminho, e a pasta de quem usa fica.
+- A Wiki volta a nascer do repositório, só com imagem rastreada e passada pelos filtros.
 
 ### Corrigido
 
-- Na aba Conexões, a faixa dos avisos já abre com o aviso dentro, ao entrar na aba e ao reabrir a Gestão de controles. Antes, ela abria vazia, só com a ponta de um ícone na borda direita, e o texto entrava aos poucos.
-- O pré-cache de shaders da Steam que a versão 0.9.5.7 desligou volta a ligar na instalação, com a Steam fechada. Com a Steam aberta, volta quando ela fechar. O que você desligou na Steam fica como está.
-- O som do computador ou da TV não sai mais pelo controle quando a fonte do som do jogo é recriada.
+- Com o jogo aberto, o Reconectar recria os controles virtuais na ordem de P1 a P4, sem trocar números.
+- Com o jogo aberto, o tipo do controle virtual espera o jogo fechar para mudar. Ele sobrevive ao reinício do serviço, e o controle que chega depois veste o que o jogo pediu.
+- O jogo não vê mais dois jogadores com o mesmo número quando o controle virtual troca de tipo ou de caminho.
+- O serviço que volta dá a cada jogador o número guardado já no primeiro instante, e o controle virtual fica com o lugar quando o número troca com o jogo aberto.
+- Quem volta depois do prazo pega o menor número livre e não empurra quem ficou. A luz do jogador acende na hora, no cabo e no rádio.
+- Uma recusa passageira volta a pedir o controle virtual pelo USB, com espera crescente até um minuto. Ao fechar o jogo, ele é pedido de novo.
+- Depois que o serviço volta, o jogo que tinha aberto o controle real perde esse acesso e fica só com o virtual, também pelo joystick antigo.
+- O aperto mais curto que uma volta do leitor chega ao jogo, também nas pás do Edge, no botão do microfone e no touchpad pelo rádio. O aperto que ninguém colheu não vira toque fantasma depois.
+- O ritmo de leitura de cada controle conta só quem divide o adaptador com ele.
+- O controle que volta recebe o movimento na hora e não fica com o giroscópio mudo. Quando a Steam lê o controle pelo Steam Input, o giroscópio chega a ela.
+- O controle no cabo que ainda não aceita escrita espera calado e volta a escrever assim que responde.
+- O controle sem número de série chega e sai como os outros.
+- O controle não para mais de 30 a 50 ms na limpeza de memória do serviço, nem de 6 a 12 ms a cada programa de som aberto. A memória do serviço não vai mais para a troca.
+- Conferir o som, perguntar pelo jogo aberto ou um controle sair não seguram mais a leitura dos outros controles.
 - O serviço não cai mais ao registrar uma parada longa.
+- O ícone da bandeja não abre mais os sensores do controle a cada minuto.
+- A cor nova da barra aparece no estado já na pergunta seguinte, no cabo e no rádio.
+- Ferramenta que roda no Proton sem a placa de vídeo, programa declarado por uma extensão de lançador e monitor de atividade não contam mais como jogo aberto.
+- No cabo, a vibração deixa de sair com metade da força: 100 % na tela é 100 % no controle, e a força nova vale na hora.
+- O mesmo som toca em passo nos controles do cabo e do rádio, e o atraso que uma parada do serviço deixa no cabo se desfaz.
+- O volume acima de 100 % e a soma do som com a vibração pelo rádio são suavizados em vez de cortados.
+- Pelo rádio, o alto-falante não perde o primeiro som depois de um silêncio, e o atraso não encolhe a cada pausa curta.
+- A chegada ou a saída de um controle não recria o som e a vibração de quem ficou, nem salta o volume dele.
+- No cabo, a placa de som do DualSense não toma mais o lugar do primeiro controle no jogo, e o cabo religado noutra porta leva a vibração junto.
+- A voz de cada controle nasce no volume da fonte dela, sem herdar o de outro.
+- O som do controle na TV e cada laço de som esperam a própria fonte e não caem na saída padrão. O som do computador ou da TV não sai mais pelo controle quando a fonte do som do jogo é recriada.
+- O alto-falante do controle eleito sem escolha devolve a saída padrão ao computador.
+- O jogo que manda a própria háptica no controle fica com ela, e a vibração tirada do som e a da extensão cedem só nesse controle.
+- O som funciona com o PipeWire que não aceita a opção `--raw`.
+- O microfone virtual roda em processo próprio e não derruba o servidor de som.
+- O microfone do controle que acaba de ligar não vira o padrão do computador: só o botão do controle escolhe.
 - O microfone do controle só viaja pelo Bluetooth quando algum programa ouve. Antes, bastava um jogo tirar o mudo.
-- O controle sai do modo de economia de energia assim que conecta pelo Bluetooth. Antes, isso levava até 2 minutos.
+- A escolha do microfone roda no fundo e não segura a luz nem o mudo dos controles. A luz do microfone não liga o filtro de voz.
+- O adaptador cujo firmware trava na busca LE é reconhecido pelo sintoma, sem lista de fabricante. Enquanto carrega um controle, ele não busca, e a busca de outro programa não o derruba. A desinstalação devolve a busca.
+- Mover um controle para outro adaptador abre a busca no destino antes de soltar a origem.
+- O vigia do Bluetooth não prende mais o Conectar.
+- Quem joga sozinho não perde a vibração por dois minutos quando o Hefesto ajusta o limite do adaptador.
+- O controle que cai com outros ligados volta na hora.
 - O controle que fica 1 minuto calado pelo Bluetooth, com a ligação de pé, é solto pelo Hefesto, e o botão PS conecta de novo. Antes, ele podia ficar mudo por meia hora.
-- O giro do carregamento aparece direto sobre a tela, sem um quadrado cinza atrás.
 - Na aba Conexões, um clique escolhe qualquer adaptador, mesmo vazio ou com outra tentativa em curso. Antes, um pedido preso deixava só um adaptador disponível.
 - A gaveta Conectar não cobre mais os adaptadores e mostra o que segurar no controle.
 - A aba Conexões para de redesenhar a janela sem pausa e pesa menos no processador.
+- Na aba Conexões, a faixa dos avisos já abre com o aviso dentro, ao entrar na aba e ao reabrir a Gestão de controles. Ela fica parada sob o mouse e no mesmo ponto quando a aba se repinta.
 - Cada aba aparece assim que os dados dela ficam prontos. Antes, a primeira visita e alguns cliques esperavam até 1 segundo a mais.
+- Sem foco, a janela repinta quando um controle sai, volta, muda de número ou de bateria.
+- O giro do carregamento aparece direto sobre a tela, sem um quadrado cinza atrás.
+- A parte da tela que o jogo governa esmaece sem prender memória de vídeo.
+- Importar ou guardar um arquivo não derruba mais a janela.
+- Na janela das extensões, o menu de três pontos fecha pelo clique fora e pelo Esc e não cobre o próprio botão. O «Confirmar remoção» fica longe do «Remover», e o Esc com o Diário aberto fecha o Diário.
+- Na janela do Modo imersão, os seis canais cabem numa linha, o clique alterna só a pílula que é botão e o selo sem chave não acende sozinho.
+- A extensão só escreve na parte do controle que foi entregue a ela. A luz do microfone que ela pede fica até ela soltar, sem apagar a luz com o microfone aberto.
+- O atalho do jogo de fora, a janela da extensão e a troca de perfil dizem o mesmo jogo.
+- A extensão esquece o aparelho que saiu do hub, e o que entra na mesma porta fica protegido.
+- O gesto de vibração e de sensores feito num jogo vence o padrão do computador, mesmo pedindo o valor de fábrica.
+- O jogo tirado da tabela de opções por jogo volta ao que era no próximo aplicar.
+- A versão do GE-Proton que o autor marca como «não use» não sobe, e a já fixada volta à anterior. O Proton escolhido na Steam depois do pino fica até sair um pino mais novo.
+- A instalação deixa de desligar o pré-cache de shaders da Steam e o liga de novo onde a 0.9.5.7 o desligou, com a Steam fechada. Com a Steam aberta, volta quando ela fechar. O que você desligou na Steam fica como está.
+- A instalação espera também o jogo que está abrindo antes de trocar o serviço, e uma queda de rede nas dependências de construção diz que é rede.
+- A instalação apaga a árvore de compilação do BlueZ ao terminar e gera as páginas da janela também por cima de uma instalação existente. Uma medida que falha não escreve erro na tela.
+- A desinstalação tira todo arquivo de instalação da pasta de estado, não leva os downloads ao backup e apaga o catálogo da Vitrine no `--purge-config`.
+- O erro dos comandos com `--json` vai ao stderr, e a saída se lê limpa.
 
 ## [0.9.5.7] — 2026-12-13
 

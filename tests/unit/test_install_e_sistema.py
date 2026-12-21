@@ -6108,10 +6108,10 @@ def test_a_tag_antiga_sem_assinatura_de_numero_maior_nao_esconde_a_nova(casa_i14
     _etiquetar(casa_i14, "v4.0.0", None)
     _git_i14(casa_i14.autor, "tag", "v3.12.0")
     _git_i14(casa_i14.autor, "push", "-q", "origin", "v3.12.0")
-    nova = _versao(casa_i14, "0.9.5.7")
+    nova = _versao(casa_i14, "0.9.5.8")
 
     assert _baixar(casa_i14, at.CANAL_PUBLICADO) == nova
-    assert va.ler_a_baixa()["tag"] == "v0.9.5.7"
+    assert va.ler_a_baixa()["tag"] == "v0.9.5.8"
     _avancar_para(casa_i14, nova)
     assert _baixar(casa_i14, at.CANAL_PUBLICADO) is None
     assert va.ler_a_baixa()["veredito"] == va.ATUAL
