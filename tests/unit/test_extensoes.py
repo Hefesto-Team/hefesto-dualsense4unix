@@ -4018,7 +4018,7 @@ def test_na_luz_o_brilho_igual_vai_ao_pedido_mais_recente_e_o_mais_fraco_ouve_qu
     assert not c.vale and c.vence == EXT_A
 
 
-def test_sem_jogo_a_luz_e_a_haptica_saem_e_no_modo_nativo_recusam() -> None:
+def test_sem_jogo_a_luz_e_a_haptica_saem_e_no_modo_nativo_a_vibracao_recusa() -> None:
     fonte, anotado = _fonte_e10(modo=tv.MODO_DUALSENSE)
     fonte.registrar(EXT_A, "pulso", tv.padrao_de(PULSO))
     assert fonte.pedir(EXT_A, "luz", P1_E10, {"centro": 0.4}, 0.0).vale
