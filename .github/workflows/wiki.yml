@@ -35,6 +35,7 @@ jobs:
     env:
       AUTORIA_VEDADOS: ${{ secrets.AUTORIA_VEDADOS }}
       HEFESTO_VOCABULARIO_VEDADO: ${{ secrets.HEFESTO_VOCABULARIO_VEDADO }}
+      WIKI_ENDERECOS_CONHECIDOS: ${{ secrets.WIKI_ENDERECOS_CONHECIDOS }}
       WIKI_REPO: https://github.com/${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

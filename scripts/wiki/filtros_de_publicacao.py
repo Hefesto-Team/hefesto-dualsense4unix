@@ -40,8 +40,16 @@ def conhecidos_do_ambiente() -> list[str]:
     return [v for v in re.split(r"[\s,;]+", os.environ.get(ENV_CONHECIDOS, "")) if v]
 
 
-def endereco_de_radio(paginas: dict[str, str], veredito: Veredito, conhecidos: list[str]) -> None:
+def endereco_de_radio(paginas: dict[str, str], veredito: Veredito, conhecidos: list[str] | None) -> None:
     portao = carregar("check_endereco_de_radio")
+    if conhecidos is None:
+        conhecidos = conhecidos_do_ambiente()
+        if not conhecidos:
+            veredito.nao_medido.append(f"endereço: a lista de endereços conhecidos não chegou ({ENV_CONHECIDOS})")
+            return
+    if any(portao.octetos_de(c) is None for c in conhecidos):
+        veredito.nao_medido.append(f"endereço: há endereço da lista que não se lê ({ENV_CONHECIDOS})")
+        return
     acusados = [o for o in (portao.octetos_de(c) for c in conhecidos) if o]
     achados: list[tuple[str, int, str]] = []
     for nome, texto in paginas.items():
@@ -95,7 +103,7 @@ def vocabulario(paginas: dict[str, str], veredito: Veredito) -> None:
 
 def medir(paginas: dict[str, str], *, conhecidos: list[str] | None = None) -> Veredito:
     veredito = Veredito()
-    endereco_de_radio(paginas, veredito, conhecidos_do_ambiente() if conhecidos is None else conhecidos)
+    endereco_de_radio(paginas, veredito, conhecidos)
     rastro(paginas, veredito)
     vocabulario(paginas, veredito)
     return veredito

@@ -446,8 +446,10 @@ def test_preferred_icon_sem_tema_nenhum(monkeypatch: pytest.MonkeyPatch):
 
 WIKI_GERAR = RAIZ / "scripts/wiki/gerar.py"
 QUEM_GERA_A_WIKI = ("scripts/wiki/gerar.py", "scripts/wiki/filtros_de_publicacao.py", ".github/workflows/wiki.yml")
+CONHECIDO_DE_FUNDO = ":".join(("02", "fe", "9d", "5e", "7d", "01"))
 LISTAS_DE_MENTIRA = {"AUTORIA_VEDADOS": "1 termo-de-mentira-da-wiki",
-                     "HEFESTO_VOCABULARIO_VEDADO": "palavra-de-mentira-da-wiki"}
+                     "HEFESTO_VOCABULARIO_VEDADO": "palavra-de-mentira-da-wiki",
+                     "WIKI_ENDERECOS_CONHECIDOS": CONHECIDO_DE_FUNDO}
 
 
 def _anuncios_da_wiki(raiz: Path) -> list[str]:
@@ -469,9 +471,11 @@ def _a_wiki_sem_par(raiz: Path) -> list[str]:
     if not anuncios and len(faltam) < len(QUEM_GERA_A_WIKI):
         return ["a Wiki é gerada e nada a anuncia"]
     workflow = raiz / ".github/workflows/wiki.yml"
-    if workflow.is_file() and "scripts/wiki/gerar.py --saida" not in workflow.read_text(encoding="utf-8"):
+    texto = workflow.read_text(encoding="utf-8") if workflow.is_file() else ""
+    if workflow.is_file() and "scripts/wiki/gerar.py --saida" not in texto:
         return [".github/workflows/wiki.yml não roda o gerador"]
-    return []
+    return [f".github/workflows/wiki.yml não passa {v}" for v in LISTAS_DE_MENTIRA
+            if workflow.is_file() and f"{v}: ${{{{ secrets.{v} }}}}" not in texto]
 
 
 def _gerador_da_wiki():
@@ -488,7 +492,6 @@ def _gerador_da_wiki():
 def listas_de_mentira(monkeypatch: pytest.MonkeyPatch) -> None:
     for chave, valor in LISTAS_DE_MENTIRA.items():
         monkeypatch.setenv(chave, valor)
-    monkeypatch.delenv("WIKI_ENDERECOS_CONHECIDOS", raising=False)
     monkeypatch.delenv("WIKI_REPO", raising=False)
 
 
@@ -502,6 +505,11 @@ def test_a_wiki_anunciada_tem_quem_a_gere(tmp_path: Path) -> None:
         (tmp_path / caminho).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(RAIZ / caminho, tmp_path / caminho)
     assert _a_wiki_sem_par(tmp_path) == []
+    workflow = tmp_path / ".github/workflows/wiki.yml"
+    texto = workflow.read_text(encoding="utf-8")
+    workflow.write_text(re.sub(r"^ *WIKI_ENDERECOS_CONHECIDOS:.*\n", "", texto, flags=re.M), encoding="utf-8")
+    assert _a_wiki_sem_par(tmp_path) == [".github/workflows/wiki.yml não passa WIKI_ENDERECOS_CONHECIDOS"]
+    workflow.write_text(texto, encoding="utf-8")
     (tmp_path / ".github/repositorio.yml").write_text("funções:\n  wiki:\n    ligada: false\n", encoding="utf-8")
     assert _a_wiki_sem_par(tmp_path) == ["a Wiki é gerada e nada a anuncia"]
 
@@ -566,7 +574,7 @@ def test_o_endereco_na_fonte_segura_a_pagina_e_so_ela(
     assert all(FORJADO not in m and "5a:11" not in m for ms in r.seguradas.values() for m in ms)
     assert "(Usar-a)" not in r.wiki.paginas["Leia-me"].corpo
     assert gerar.links_que_nao_resolvem(r.wiki, raiz) == []
-    monkeypatch.setenv("WIKI_ENDERECOS_CONHECIDOS", ",".join(conhecidos))
+    monkeypatch.setenv("WIKI_ENDERECOS_CONHECIDOS", ",".join(conhecidos or [CONHECIDO_DE_FUNDO]))
     assert gerar.principal(["--saida", str(tmp_path / "wiki"), "--raiz", str(raiz)]) == 1
     assert sorted(p.name for p in (tmp_path / "wiki").glob("Usar-*")) == ["Usar-b.md"]
     assert gerar.gerar(_fonte_de_mentira(tmp_path / "limpa", "Sem endereço."), conhecidos=conhecidos).seguradas == {}
@@ -575,12 +583,16 @@ def test_o_endereco_na_fonte_segura_a_pagina_e_so_ela(
 @pytest.mark.parametrize(("lista", "valor"), [
     ("AUTORIA_VEDADOS", None), ("HEFESTO_VOCABULARIO_VEDADO", None),
     ("AUTORIA_VEDADOS", "# só comentário"), ("HEFESTO_VOCABULARIO_VEDADO", "# só comentário\n!docs/*"),
-], ids=["autoria-sem-lista", "vocabulario-sem-lista", "autoria-sem-termo", "vocabulario-sem-termo"])
+    ("WIKI_ENDERECOS_CONHECIDOS", None), ("WIKI_ENDERECOS_CONHECIDOS", " , ;"),
+    ("WIKI_ENDERECOS_CONHECIDOS", f"{CONHECIDO_DE_FUNDO},02:fe:9d"),
+], ids=["autoria-sem-lista", "vocabulario-sem-lista", "autoria-sem-termo", "vocabulario-sem-termo",
+        "enderecos-sem-lista", "enderecos-vazia", "enderecos-ilegivel"])
 def test_o_filtro_que_nao_mede_reprova_e_nada_sobe(tmp_path: Path, listas_de_mentira: None,
                                                     monkeypatch: pytest.MonkeyPatch, lista: str,
                                                     valor: str | None) -> None:
     """A-WIKI-VOLTA-A-NASCER-DO-REPOSITORIO-01: lista que não chega ou chega sem termo sai 3 e nada se escreve.
 
+    A-WIKI-SO-PUBLICA-IMAGEM-RASTREADA-E-MEDE-OS-ENDERECOS-01: a lista de endereços conhecidos também.
     D-2112-A-WIKI-SO-SOBE-MEDIDA-E-INTEIRA.
     """
     gerar = _gerador_da_wiki()
