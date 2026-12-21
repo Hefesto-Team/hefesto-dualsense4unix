@@ -5912,7 +5912,9 @@ def test_cada_jogador_sai_no_mesmo_nivel_no_cabo_e_no_radio_em_toda_frequencia()
         for hz in _HZ_ONDE_O_AR_DIFERE:
             eficaz, pico = _o_radio_com_o_seno(fator, hz, amplitude)
             db = 20 * math.log10(eficaz / (pico_no_cabo / math.sqrt(2)))
-            assert abs(db) <= 3.0, f"P{jogador} a {hz} Hz: o rádio sai {db:+.1f} dB do cabo"
+            assert abs(db) <= 3.0, (
+                f"P{jogador} a {hz} Hz: o rádio sai {db:+.1f} dB do cabo "
+                f"({A_FORCA_POR_FREQUENCIA_ESPERA_O_MESMO_CONTROLE})")
             assert pico <= eh.TETO_DA_MISTURA + 1 / haptica_bt._PICO_INT8, (
                 f"P{jogador} a {hz} Hz: o rádio passou do teto")
 
