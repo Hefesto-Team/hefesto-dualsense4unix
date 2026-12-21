@@ -12,7 +12,6 @@ import subprocess
 import termios
 import threading
 import time
-from array import array
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -1517,20 +1516,20 @@ class BombaDeSomPeloRadio:
         antes = self._ganho_do_teto
         if pico <= TETO_ANTES_DO_CODIFICADOR and antes >= 1.0:
             return pcm
+        import numpy as np
+
         alvo = min(1.0, TETO_ANTES_DO_CODIFICADOR / pico) if pico else 1.0
-        amostras = array("h")
-        amostras.frombytes(pcm[: len(pcm) & ~1])
-        quadros = len(amostras) // CANAIS_DO_ENCODER
+        quadros = len(pcm) // (2 * CANAIS_DO_ENCODER)
+        amostras = np.frombuffer(pcm, dtype="<i2", count=quadros * CANAIS_DO_ENCODER)
         if alvo < antes or not quadros:
             depois = alvo
-            ganhos = [alvo] * quadros
+            ganhos = np.full(quadros, alvo)
         else:
             depois = min(alvo, antes + quadros / (TAXA_DA_FONTE_DO_SOM * SOLTURA_DO_LIMITADOR_S))
-            ganhos = [antes + (depois - antes) * i / quadros for i in range(quadros)]
+            ganhos = np.linspace(antes, depois, quadros, endpoint=False)
         self._ganho_do_teto = depois
-        for i, valor in enumerate(amostras):
-            amostras[i] = int(valor * ganhos[i // CANAIS_DO_ENCODER])
-        return amostras.tobytes()
+        limitado = amostras.reshape(quadros, CANAIS_DO_ENCODER) * ganhos[:, None]
+        return limitado.astype("<i2").tobytes() + pcm[quadros * 2 * CANAIS_DO_ENCODER:]
 
     def _repor_o_silencio(self) -> None:
         calados, self._som_calado = self._som_calado, 0
@@ -3313,8 +3312,6 @@ def so_vira_padrao_por_escolha(nome: str) -> bool:
     from hefesto_dualsense4unix.integrations.fontes_de_captura import MARCADORES_DUALSENSE
 
     alvo = str(nome or "").strip().lower()
-    if not alvo or alvo.endswith(".monitor") or alvo.startswith("alsa_input."):
-        return False
     return e_no_do_hefesto(alvo) or any(marca in alvo for marca in MARCADORES_DUALSENSE)
 
 

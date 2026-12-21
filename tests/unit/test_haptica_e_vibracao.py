@@ -3672,7 +3672,7 @@ _SOM_MARCADO = bytes((1,)) * af.BYTES_POR_QUADRO_OPUS
 
 def _volta_do_som(
     calados: int, *, antes: int = 2, haptica: int | None = None,
-    folga: int = af.QUADROS_GUARDADOS_PELO_CONTROLE,
+    folga: int = af.QUADROS_GUARDADOS_PELO_CONTROLE, passo_na_pausa: float = 1.0,
 ):
     agora = [-folga * af.INTERVALO_DE_ENVIO_035]
     quadros = antes + af.QUADROS_DA_CAUDA_DO_SOM + calados + 2
@@ -3697,7 +3697,7 @@ def _volta_do_som(
     while (report := bomba.um_report()) is not None:
         if report:
             bomba.escrever(report)
-        agora[0] += af.INTERVALO_DE_ENVIO_035
+        agora[0] += af.INTERVALO_DE_ENVIO_035 * (1.0 if report else passo_na_pausa)
     return escritas, bomba.contagem
 
 
@@ -3729,6 +3729,13 @@ def test_a_pausa_que_o_relogio_nao_viu_esvaziar_o_controle_nao_repoe_nada() -> N
     cauda = af.QUADROS_DA_CAUDA_DO_SOM
     assert [_SOM_MARCADO in r for r in escritas] == [True] * 2 + [False] * cauda + [True] * 2
     assert contagem.quadros_repostos == 0, "sem folga perdida, o silêncio reposto só atrasaria o som"
+
+
+def test_a_pausa_lida_mais_depressa_que_o_relogio_repoe_so_o_que_ele_viu_passar() -> None:
+    escritas, contagem = _volta_do_som(10, passo_na_pausa=0.5)
+    cauda = af.QUADROS_DA_CAUDA_DO_SOM
+    assert [_SOM_MARCADO in r for r in escritas] == [True] * 2 + [False] * (cauda + 5) + [True] * 2
+    assert contagem.quadros_repostos == 5, "repor a pausa lida inteira empilharia atraso no controle"
 
 
 def test_o_som_que_ainda_nao_tocou_nao_repoe_silencio() -> None:
