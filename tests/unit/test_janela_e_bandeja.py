@@ -6,6 +6,7 @@ import io
 import os
 import re
 import socket
+import sys
 import tarfile
 import threading
 import time
@@ -32,7 +33,7 @@ from hefesto_dualsense4unix.core import escritor_cru as ec
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.integrations import cor_do_plastico as cp
 from hefesto_dualsense4unix.integrations import desktop_notifications as dn
-from hefesto_dualsense4unix.integrations import mapa_das_portas, tela_do_jogo
+from hefesto_dualsense4unix.integrations import mapa_das_portas, ondas_de_som, tela_do_jogo
 from hefesto_dualsense4unix.integrations import proton_pin as pp
 from hefesto_dualsense4unix.integrations import registro_da_instalacao as rdi
 from hefesto_dualsense4unix.integrations.censo_do_barramento import Aparelho, Barramento, Censo
@@ -1074,3 +1075,50 @@ def test_o_giro_aparece_sobre_o_cenario_sem_quadrado_em_volta(cena: tuple[Any, A
     giro.soltar()
     _rodar(0.1)
     assert set(_cores_em_volta_do_centro(janela)) == {CENARIO}, "o giro ficou na tela"
+
+
+class _OPilotoSubiuError(Exception):
+    pass
+
+
+def test_o_piloto_instrumento_nao_sobe_no_lar_nem_no_runtime_da_sessao_de_verdade(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lar, run, conta = tmp_path / "lar", tmp_path / "run", tmp_path / "conta"
+    for pasta in (lar, run, conta):
+        pasta.mkdir()
+    (tmp_path / "atalho").symlink_to(conta)
+    uid = 4242
+    sessao = f"/run/user/{uid}"
+    for ambiente in ({"HOME": str(lar), "XDG_RUNTIME_DIR": sessao},
+                     {"HOME": str(lar), "XDG_RUNTIME_DIR": sessao + "/"},
+                     {"HOME": str(lar)},
+                     {"HOME": str(conta), "XDG_RUNTIME_DIR": str(run)},
+                     {"HOME": str(tmp_path / "atalho"), "XDG_RUNTIME_DIR": str(run)},
+                     {"XDG_RUNTIME_DIR": str(run)}):
+        with pytest.raises(SystemExit, match=r"GUARDA: .*rodar\.sh.*HTML solto"):
+            hv.recusar_a_sessao_de_verdade(ambiente, uid=uid, lar_da_conta=str(conta))
+    hv.recusar_a_sessao_de_verdade({"HOME": str(lar), "XDG_RUNTIME_DIR": str(run)}, uid=uid,
+                                   lar_da_conta=str(conta))
+
+    subiu: list[str] = []
+
+    def _piloto(_args: Any) -> None:
+        subiu.append("piloto")
+        raise _OPilotoSubiuError
+
+    monkeypatch.setattr(hv, "Piloto", _piloto)
+    monkeypatch.setattr(gerar, "garantir", lambda *_a, **_k: subiu.append("páginas"))
+    monkeypatch.setattr(ondas_de_som, "ligar", lambda *_a, **_k: subiu.append("ondas"))
+    monkeypatch.setattr(hv, "declarar_a_raiz_de_mentira", lambda: subiu.append("raiz") or tmp_path)
+    monkeypatch.setattr(hv, "_relatar_a_raiz_recusada", lambda _pasta: None)
+    monkeypatch.delenv("HEFESTO_NA_TELA", raising=False)
+    monkeypatch.setattr(sys, "argv", ["hefesto_vivo.py", "--oculta", "--abre", "01-jogar"])
+    monkeypatch.setenv("HOME", str(lar))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    with pytest.raises(SystemExit, match="GUARDA: o XDG_RUNTIME_DIR"):
+        hv.main()
+    assert subiu == [], "o piloto passou da guarda com o runtime da sessão de verdade"
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(run))
+    with pytest.raises(_OPilotoSubiuError):
+        hv.main()
+    assert subiu == ["ondas", "raiz", "páginas", "piloto"]

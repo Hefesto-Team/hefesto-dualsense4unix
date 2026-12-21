@@ -4338,11 +4338,15 @@ def main() -> None:
               "há UMA tela só.")
         args.oculta = True
 
+    instrumento = o_piloto_e_o_instrumento(args.oculta, sys.argv[1:])
+    if instrumento:
+        recusar_a_sessao_de_verdade()
+
     from hefesto_dualsense4unix.integrations import ondas_de_som
 
     ondas_de_som.ligar(not args.sem_ondas)
 
-    if o_piloto_e_o_instrumento(args.oculta, sys.argv[1:]):
+    if instrumento:
         import atexit
 
         atexit.register(_relatar_a_raiz_recusada, declarar_a_raiz_de_mentira())
@@ -4811,6 +4815,28 @@ def o_piloto_e_o_instrumento(oculta: bool, argv: list[str]) -> bool:
     from hefesto_dualsense4unix.interface.abrir import a_janela_vai_para_a_tela
 
     return oculta or not a_janela_vai_para_a_tela(argv)
+
+
+def recusar_a_sessao_de_verdade(ambiente: Any = None, uid: int | None = None,
+                                lar_da_conta: str | None = None) -> None:
+    import pwd
+
+    ambiente = os.environ if ambiente is None else ambiente
+    uid = os.getuid() if uid is None else uid
+    if lar_da_conta is None:
+        try:
+            lar_da_conta = pwd.getpwuid(uid).pw_dir
+        except KeyError:
+            lar_da_conta = ""
+    da_sessao = f"/run/user/{uid}"
+    pares = (("XDG_RUNTIME_DIR", (ambiente.get("XDG_RUNTIME_DIR") or "").strip() or da_sessao, da_sessao),
+             ("HOME", (ambiente.get("HOME") or "").strip() or lar_da_conta, lar_da_conta))
+    for nome, valor, de_verdade in pares:
+        if de_verdade and valor and pathlib.Path(valor).resolve() == pathlib.Path(de_verdade).resolve():
+            raise SystemExit(
+                f"GUARDA: o {nome} é {valor}, o da sessão de verdade: o piloto não sobe nele. Rode pela "
+                "receita bancada-de-tela-em-lar-de-mentira/rodar.sh, que dá o lar e o runtime de mentira, "
+                "ou abra o HTML solto (`--abre` de um arquivo fora das páginas)")
 
 
 def declarar_a_raiz_de_mentira(ambiente: Any = None, achar: Callable[[str], str | None] | None = None
