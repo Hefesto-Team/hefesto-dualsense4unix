@@ -1340,6 +1340,65 @@ def test_o_pacote_novo_fora_do_mapa_e_acusado() -> None:
     assert arquivo_citado.fora_do_mapa(mapa + "| a novidade | `novidade/` |\n", existentes) == []
 
 
+CABECALHO_DO_MAPA = "chave,controle,rotulo,ponte_alcanca,cabo_aciona,radio_aciona,prova\n"
+PROVAS = {"tests/unit/test_o_servico_sobe.py": "luz.lightbar e toque.touchpad\n", "docs/guia.md": "luz.lightbar\n"}
+
+
+def _paridade(linhas: str, teto: int) -> list[str]:
+    return arquivo_citado.paridade_sem_prova(CABECALHO_DO_MAPA + linhas, EXISTENTES, PROVAS.__getitem__, teto)
+
+
+def test_a_afirmacao_de_transporte_sem_prova_e_acusada_em_todo_controle() -> None:
+    certo = (
+        "luz.lightbar,dualsense,Barra de luz,,sim,sim,tests/unit/test_o_servico_sobe.py\n"
+        "toque.touchpad,pro,Touchpad,,sim,não,a-provar\n"
+        "vibracao.rumble,sn30,Vibração,,não,não,\n"
+    )
+    assert _paridade(certo, 1) == []
+    errado = (
+        "luz.lightbar,dualsense,Barra de luz,,sim,parcial,\n"
+        "toque.touchpad,pro,Touchpad,,não,sim,tests/unit/test_que_sumiu.py\n"
+        "vibracao.rumble,sn30,Vibração,,sim,sim,tests/unit/test_o_servico_sobe.py\n"
+        "luz.player,sn30,Luz do jogador,,sim,sim,docs/guia.md\n"
+        "audio.jack,pro,Fone,,sim,sim,a-provar\n"
+        "audio.mic,sn30,Microfone,,não,sim,a-provar\n"
+    )
+    mapa = "docs/data/mapa-controles.csv"
+    assert _paridade(errado, 1) == [
+        f"{mapa}: `luz.lightbar` (`dualsense`) afirma `sim` sem prova",
+        f"{mapa}: a prova `tests/unit/test_que_sumiu.py` não existe",
+        f"{mapa}: a prova `tests/unit/test_o_servico_sobe.py` não fala de `vibracao.rumble`",
+        f"{mapa}: a prova `docs/guia.md` não mora em tests/",
+        f"{mapa}: 2 células `a-provar`, acima do teto 1",
+    ], "D-2112-A-PROVA-MORA-EM-TESTS"
+    assert _paridade(certo, 2) == [
+        f"{mapa}: 1 células `a-provar`; baixe o TETO_A_PROVAR de 2 para 1",
+    ], "D-2112-O-TETO-DO-A-PROVAR-SO-DESCE"
+
+
+def test_o_mapa_verdadeiro_tem_prova_e_os_leitores_nao_veem_a_coluna_nova(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.integrations import canal_sem_imu
+    from hefesto_dualsense4unix.interface import mesa_viva
+
+    caminho = RAIZ / "docs" / "data" / "mapa-controles.csv"
+    texto = caminho.read_text(encoding="utf-8")
+    existentes = frozenset(subprocess.run(["git", "ls-files"], cwd=RAIZ, capture_output=True, text=True,
+                                          check=True).stdout.splitlines())
+    assert arquivo_citado.paridade_sem_prova(texto, existentes) == []
+    linhas = list(csv.reader(texto.splitlines()))
+    assert linhas[0] == CABECALHO_DO_MAPA.strip().split(",")
+    sem_prova = tmp_path / "mapa-controles.csv"
+    with sem_prova.open("w", encoding="utf-8", newline="") as arq:
+        csv.writer(arq, lineterminator="\n").writerows(linha[:-1] for linha in linhas)
+    com_coluna = (mesa_viva._carregar_mapa(), canal_sem_imu.linhas_do_mapa())
+    monkeypatch.setattr(mesa_viva, "ler_arquivo_do_repo", lambda _nome: sem_prova.read_text(encoding="utf-8"))
+    monkeypatch.setattr(canal_sem_imu, "MAPA", sem_prova)
+    assert com_coluna == (mesa_viva._carregar_mapa(), canal_sem_imu.linhas_do_mapa())
+    assert com_coluna[1] == canal_sem_imu.DEZ_LINHAS_CONGELADAS
+
+
 CITACAO = re.compile(r"\btests/(?:unit|core)/test_\w+\.py\b")
 
 

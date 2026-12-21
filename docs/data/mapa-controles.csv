@@ -1,367 +1,367 @@
-chave,controle,rotulo,ponte_alcanca,cabo_aciona,radio_aciona
-audio.alto_falante,dualsense,Alto-falante do controle — som saindo,,parcial,sim
-audio.alto_falante,pro,Alto-falante do controle — som saindo,,não,não
-audio.alto_falante,sn30,Alto-falante do controle — som saindo,,não,não
-audio.alto_falante.preamp,dualsense,Alto-falante — pré-amplificador,,sim,sim
-audio.alto_falante.preamp,pro,Alto-falante — pré-amplificador,,não,não
-audio.alto_falante.preamp,sn30,Alto-falante — pré-amplificador,,não,não
-audio.alto_falante.rota,dualsense,Alto-falante — rota de saída,,sim,sim
-audio.alto_falante.rota,pro,Alto-falante — rota de saída,,não,não
-audio.alto_falante.rota,sn30,Alto-falante — rota de saída,,não,não
-audio.alto_falante.volume,dualsense,Alto-falante — volume,,sim,sim
-audio.alto_falante.volume,pro,Alto-falante — volume,,não,não
-audio.alto_falante.volume,sn30,Alto-falante — volume,,não,não
-audio.jack.deteccao,dualsense,Jack — detecção de fone/microfone plugados,gamepad/dualsense,sim,sim
-audio.jack.deteccao,pro,Jack — detecção de fone/microfone plugados,,não,não
-audio.jack.deteccao,sn30,Jack — detecção de fone/microfone plugados,,não,não
-audio.jack.volume,dualsense,Fone de ouvido (jack do controle) — volume,,parcial,parcial
-audio.jack.volume,pro,Fone de ouvido (jack do controle) — volume,,não,não
-audio.jack.volume,sn30,Fone de ouvido (jack do controle) — volume,,não,não
-audio.leitura_de_volta,dualsense,Áudio — leitura de volta (qualquer registrador),,não,não
-audio.leitura_de_volta,pro,Áudio — leitura de volta (qualquer registrador),,não,não
-audio.leitura_de_volta,sn30,Áudio — leitura de volta (qualquer registrador),,não,não
-audio.microfone,dualsense,Microfone — captação do áudio,,sim,parcial
-audio.microfone,pro,Microfone — captação do áudio,,não,não
-audio.microfone,sn30,Microfone — captação do áudio,,não,não
-audio.microfone.mudo,dualsense,Microfone — mudo no firmware,,sim,parcial
-audio.microfone.mudo,pro,Microfone — mudo no firmware,,não,não
-audio.microfone.mudo,sn30,Microfone — mudo no firmware,,não,não
-audio.microfone.volume,dualsense,Microfone — volume,,sim,parcial
-audio.microfone.volume,pro,Microfone — volume,,não,não
-audio.microfone.volume,sn30,Microfone — volume,,não,não
-audio.microfone.ganho,dualsense,Microfone — ganho de entrada,,sim,não
-audio.saida_dedicada,dualsense,Saída de áudio dedicada,,parcial,sim
-audio.saida_dedicada,pro,Saída de áudio dedicada,,não,não
-audio.saida_dedicada,sn30,Saída de áudio dedicada,,não,não
-audio.saida_dedicada.payload_do_degrau,dualsense,Saída de áudio por rádio — o CONTEÚDO do payload dos degraus,,não,sim
-combinacao.adaptador_no_mesmo_controlador,dualsense,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não
-combinacao.adaptador_no_mesmo_controlador,pro,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não
-combinacao.adaptador_no_mesmo_controlador,sn30,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não
-combinacao.cabo_e_radio.entrada,dualsense,"Dois na mesa (um no cabo, um no rádio) — a ENTRADA de cada um continua chegando?",,sim,sim
-combinacao.cabo_e_radio.entrada,pro,"Dois na mesa (um no cabo, um no rádio) — a ENTRADA de cada um continua chegando?",,não,não
-combinacao.cabo_e_radio.entrada,sn30,"Dois na mesa (um no cabo, um no rádio) — a ENTRADA de cada um continua chegando?",,não,não
-combinacao.cabo_e_radio.saida,dualsense,"Dois na mesa (um no cabo, um no rádio) — a SAÍDA de cada um sobrevive?",,sim,sim
-combinacao.cabo_e_radio.saida,pro,"Dois na mesa (um no cabo, um no rádio) — a SAÍDA de cada um sobrevive?",,parcial,não
-combinacao.cabo_e_radio.saida,sn30,"Dois na mesa (um no cabo, um no rádio) — a SAÍDA de cada um sobrevive?",,não,não
-combinacao.cabo_e_radio.taxa,dualsense,"Dois na mesa (um no cabo, um no rádio) — a TAXA de relatórios de cada um, medida junta",,sim,sim
-combinacao.cabo_e_radio.taxa,pro,"Dois na mesa (um no cabo, um no rádio) — a TAXA de relatórios de cada um, medida junta",,não,não
-combinacao.cabo_e_radio.taxa,sn30,"Dois na mesa (um no cabo, um no rádio) — a TAXA de relatórios de cada um, medida junta",,não,não
-combinacao.dois_no_radio.crc,dualsense,Dois no RÁDIO — os erros de CRC de entrada aumentam?,,não,não
-combinacao.dois_no_radio.crc,pro,Dois no RÁDIO — os erros de CRC de entrada aumentam?,,não,não
-combinacao.dois_no_radio.crc,sn30,Dois no RÁDIO — os erros de CRC de entrada aumentam?,,não,não
-combinacao.dois_no_radio.saida,dualsense,Dois no RÁDIO ao mesmo tempo — a saída de cada um sobrevive?,,não,sim
-combinacao.dois_no_radio.saida,pro,Dois no RÁDIO ao mesmo tempo — a saída de cada um sobrevive?,,não,não
-combinacao.dois_no_radio.saida,sn30,Dois no RÁDIO ao mesmo tempo — a saída de cada um sobrevive?,,não,não
-combinacao.rumble_simultaneo,dualsense,Rumble em dois controles ao mesmo tempo,,sim,sim
-combinacao.rumble_simultaneo,pro,Rumble em dois controles ao mesmo tempo,,não,não
-combinacao.rumble_simultaneo,sn30,Rumble em dois controles ao mesmo tempo,,não,não
-combinacao.slot_jogador.estabilidade,dualsense,O número de jogador se mantém quando outro controle entra ou sai?,,parcial,desconhecido
-combinacao.slot_jogador.estabilidade,pro,O número de jogador se mantém quando outro controle entra ou sai?,,sim,sim
-combinacao.slot_jogador.estabilidade,sn30,O número de jogador se mantém quando outro controle entra ou sai?,,parcial,parcial
-combinacao.tres_na_mesa,dualsense,TRÊS controles ao mesmo tempo (o caso de co-op),,sim,sim
-combinacao.tres_na_mesa,pro,TRÊS controles ao mesmo tempo (o caso de co-op),,não,não
-combinacao.tres_na_mesa,sn30,TRÊS controles ao mesmo tempo (o caso de co-op),,não,não
-energia.bateria.degraus,dualsense,Bateria — nível em cinco degraus,,sim,sim
-energia.bateria.degraus,pro,Bateria — nível em cinco degraus,,não,não
-energia.bateria.degraus,sn30,Bateria — nível em cinco degraus,,não,não
-energia.bateria.jogo,dualsense,Bateria — espelho ao jogo (vpad),gamepad/dualsense,sim,sim
-energia.bateria.jogo,pro,Bateria — espelho ao jogo (vpad),,não,não
-energia.bateria.jogo,sn30,Bateria — espelho ao jogo (vpad),,não,não
-energia.bateria.leitura_hefesto,dualsense,Bateria — leitura pelo Hefesto,,sim,sim
-energia.bateria.leitura_hefesto,pro,Bateria — leitura pelo Hefesto,,não,não
-energia.bateria.leitura_hefesto,sn30,Bateria — leitura pelo Hefesto,,não,não
-energia.bateria.percentual,dualsense,Bateria — percentual e estado de carga,,sim,sim
-energia.bateria.percentual,pro,Bateria — percentual e estado de carga,,não,não
-energia.bateria.percentual,sn30,Bateria — percentual e estado de carga,,não,não
-energia.desligar,dualsense,Desligar o controle por software,,não,não
-energia.desligar,pro,Desligar o controle por software,,não,não
-energia.desligar,sn30,Desligar o controle por software,,não,não
-entrada.troca,dualsense,Troca de botões: um botão faz o papel de outro (por perfil e por controle),,sim,sim
-entrada.troca,pro,Troca de botões: um botão faz o papel de outro (por perfil e por controle),,parcial,parcial
-entrada.troca,sn30,Troca de botões: um botão faz o papel de outro (por perfil e por controle),,parcial,desconhecido
-entrada.sequencia,dualsense,"Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual)",,sim,sim
-entrada.sequencia,pro,"Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual)",,parcial,parcial
-entrada.sequencia,sn30,"Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual)",,parcial,desconhecido
-entrada.acao_de_tecla,dualsense,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,sim,sim
-entrada.acao_de_tecla,pro,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,parcial,parcial
-entrada.acao_de_tecla,sn30,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,parcial,desconhecido
-entrada.botoes,dualsense,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,sim,sim
-entrada.botoes,pro,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,sim,sim
-entrada.botoes,sn30,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,não,não
-entrada.bruta,dualsense,"Botões, sticks e gatilhos analógicos (entrada bruta)",,sim,sim
-entrada.bruta,pro,"Botões, sticks e gatilhos analógicos (entrada bruta)",,parcial,parcial
-entrada.bruta,sn30,"Botões, sticks e gatilhos analógicos (entrada bruta)",,não,não
-entrada.combo.ponte,dualsense,Combo PS + R3 — a LEITURA do gesto que pede a próxima ponte,,sim,sim
-entrada.combo.ponte,pro,Combo PS + R3 — a LEITURA do gesto que pede a próxima ponte,,não,não
-entrada.combo.ponte,sn30,Combo PS + R3 — a LEITURA do gesto que pede a próxima ponte,,não,não
-entrada.emulacao_mouse.analogico,dualsense,Analogico como movimento do cursor (emulacao),,sim,sim
-entrada.emulacao_mouse.gatilhos,dualsense,Gatilhos L2/R2 como botao do mouse (emulacao),,sim,sim
-entrada.stick,dualsense,Sticks analógicos (dois eixos por stick),,sim,sim
-entrada.stick,pro,Sticks analógicos (dois eixos por stick),,parcial,parcial
-entrada.stick,sn30,Sticks analógicos (dois eixos por stick),,não,não
-entrada.stick.calibracao,dualsense,Calibração de fábrica dos sticks,,não,não
-entrada.stick.calibracao,pro,Calibração de fábrica dos sticks,,não,não
-entrada.stick.calibracao,sn30,Calibração de fábrica dos sticks,,não,não
-gatilho.adaptativo,dualsense,Gatilhos adaptativos (resistência por zona) — os dois,,sim,sim
-gatilho.adaptativo,pro,Gatilhos adaptativos (resistência por zona) — os dois,,não,não
-gatilho.adaptativo,sn30,Gatilhos adaptativos (resistência por zona) — os dois,,não,não
-gatilho.analogico,dualsense,Gatilhos analógicos (eixo de curso em ZL/ZR ou L2/R2),,sim,sim
-gatilho.analogico,pro,Gatilhos analógicos (eixo de curso em ZL/ZR ou L2/R2),,sim,sim
-gatilho.analogico,sn30,Gatilhos analógicos (eixo de curso em ZL/ZR ou L2/R2),,não,não
-gatilho.direito.adaptativo,dualsense,Gatilho adaptativo DIREITO,,sim,sim
-gatilho.direito.adaptativo,pro,Gatilho adaptativo DIREITO,,não,não
-gatilho.direito.adaptativo,sn30,Gatilho adaptativo DIREITO,,não,não
-gatilho.esquerdo.adaptativo,dualsense,Gatilho adaptativo ESQUERDO,,sim,sim
-gatilho.esquerdo.adaptativo,pro,Gatilho adaptativo ESQUERDO,,não,não
-gatilho.esquerdo.adaptativo,sn30,Gatilho adaptativo ESQUERDO,,não,não
-gatilho.leitura,dualsense,Gatilho — leitura do estado,,não,não
-gatilho.leitura,pro,Gatilho — leitura do estado,,não,não
-gatilho.leitura,sn30,Gatilho — leitura do estado,,não,não
-gatilho.modo,dualsense,Modo dos gatilhos: Automático ou Personalizado (`triggers.modo`),,sim,sim
-gatilho.modo,pro,Modo dos gatilhos: Automático ou Personalizado (`triggers.modo`),,não,não
-gatilho.modo,sn30,Modo dos gatilhos: Automático ou Personalizado (`triggers.modo`),,não,não
-gatilho.modos_firmware,dualsense,Gatilho — modos do firmware (enum),,parcial,parcial
-gatilho.modos_firmware,pro,Gatilho — modos do firmware (enum),,não,não
-gatilho.modos_firmware,sn30,Gatilho — modos do firmware (enum),,não,não
-identidade.cor_do_aparelho,dualsense,"Cor de fábrica do controle (a cor do plástico, lida do aparelho)",,sim,sim
-identidade.cracha_nos_dois_transportes,dualsense,O crachá que serve nos DOIS transportes sem escrita,,sim,sim
-identidade.firmware,dualsense,Atualização de firmware,,não,não
-identidade.firmware,pro,Atualização de firmware,,não,não
-identidade.firmware,sn30,Atualização de firmware,,não,não
-identidade.leitura_de_feature,dualsense,"Ler feature report do aparelho — a regra de leitura, e o que a regra custa por rádio",,parcial,parcial
-identidade.pareamento,dualsense,Pareamento / bond e esquecer o host,,não,parcial
-identidade.pareamento,pro,Pareamento / bond e esquecer o host,,não,não
-identidade.pareamento,sn30,Pareamento / bond e esquecer o host,,não,sim
-identidade.req_dev_info,dualsense,REQ_DEV_INFO — endereço de rádio e tipo do controle,,sim,sim
-identidade.req_dev_info,pro,REQ_DEV_INFO — endereço de rádio e tipo do controle,,não,não
-identidade.req_dev_info,sn30,REQ_DEV_INFO — endereço de rádio e tipo do controle,,desconhecido,desconhecido
-identidade.req_dev_info.fallback,dualsense,Identidade quando o REQ_DEV_INFO não responde (endereço sintético),,parcial,parcial
-identidade.req_dev_info.fallback,pro,Identidade quando o REQ_DEV_INFO não responde (endereço sintético),,sim,não
-identidade.req_dev_info.fallback,sn30,Identidade quando o REQ_DEV_INFO não responde (endereço sintético),,sim,não
-identidade.revisao_de_placa,dualsense,Revisão de placa (`hardware_version` do sysfs) — NÃO é a cor,,não,não
-luz.led_home,dualsense,LED do botão HOME / PS iluminado,,não,não
-luz.led_home,pro,LED do botão HOME / PS iluminado,,não,não
-luz.led_home,sn30,LED do botão HOME / PS iluminado,,não,não
-luz.led_jogador,dualsense,LED de jogador (as lâmpadas de numeração),,sim,sim
-luz.led_jogador,pro,LED de jogador (as lâmpadas de numeração),,não,não
-luz.led_jogador,sn30,LED de jogador (as lâmpadas de numeração),,não,não
-luz.led_jogador.brilho,dualsense,LED de jogador — brilho de hardware (3 degraus),,sim,sim
-luz.led_jogador.brilho,pro,LED de jogador — brilho de hardware (3 degraus),,não,não
-luz.led_jogador.brilho,sn30,LED de jogador — brilho de hardware (3 degraus),,não,não
-luz.led_jogador.escrita_hefesto,dualsense,LED de jogador — escrita pelo Hefesto,,sim,parcial
-luz.led_jogador.escrita_hefesto,pro,LED de jogador — escrita pelo Hefesto,,não,não
-luz.led_jogador.escrita_hefesto,sn30,LED de jogador — escrita pelo Hefesto,,não,não
-luz.led_jogador.leitura,dualsense,LED de jogador — leitura (saber o que está aceso),,parcial,parcial
-luz.led_jogador.leitura,pro,LED de jogador — leitura (saber o que está aceso),,parcial,parcial
-luz.led_jogador.leitura,sn30,LED de jogador — leitura (saber o que está aceso),,não,não
-luz.led_jogador.padrao_driver,dualsense,LED de jogador — o padrão que o driver acende na probe,,parcial,parcial
-luz.led_jogador.padrao_driver,pro,LED de jogador — o padrão que o driver acende na probe,,não,não
-luz.led_jogador.padrao_driver,sn30,LED de jogador — o padrão que o driver acende na probe,,não,não
-luz.led_jogador.pisca,dualsense,LED de jogador — pisca em hardware,,não,não
-luz.led_jogador.pisca,pro,LED de jogador — pisca em hardware,,não,não
-luz.led_jogador.pisca,sn30,LED de jogador — pisca em hardware,,não,não
-luz.led_jogador.quinto,dualsense,LED de jogador — a quinta lâmpada,,sim,sim
-luz.led_jogador.quinto,pro,LED de jogador — a quinta lâmpada,,não,não
-luz.led_jogador.quinto,sn30,LED de jogador — a quinta lâmpada,,não,não
-luz.led_jogador.udev,dualsense,LED de jogador — regra udev que o torna gravável sem sudo,,parcial,parcial
-luz.led_jogador.udev,pro,LED de jogador — regra udev que o torna gravável sem sudo,,sim,sim
-luz.led_jogador.udev,sn30,LED de jogador — regra udev que o torna gravável sem sudo,,parcial,parcial
-luz.led_microfone,dualsense,LED do microfone (o botão de mudo iluminado),,sim,sim
-luz.led_microfone,pro,LED do microfone (o botão de mudo iluminado),,não,não
-luz.led_microfone,sn30,LED do microfone (o botão de mudo iluminado),,não,não
-luz.lightbar.aviso_de_modo,dualsense,Lightbar — aviso de MODO (três piscadas na cor do modo novo),,sim,sim
-luz.lightbar.aviso_de_modo,pro,Lightbar — aviso de MODO (três piscadas na cor do modo novo),,não,não
-luz.lightbar.aviso_de_modo,sn30,Lightbar — aviso de MODO (três piscadas na cor do modo novo),,não,não
-luz.lightbar.efeito,dualsense,"Lightbar — efeito animado (arco-íris, respirar, piscar, Maré, Onda, Relâmpago, Ondulação, Vaivém, Enche e Respira em cores)",,sim,sim
-luz.lightbar.efeito,pro,"Lightbar — efeito animado (arco-íris, respirar, piscar, Maré, Onda, Relâmpago, Ondulação, Vaivém, Enche e Respira em cores)",,não,não
-luz.lightbar.efeito,sn30,"Lightbar — efeito animado (arco-íris, respirar, piscar, Maré, Onda, Relâmpago, Ondulação, Vaivém, Enche e Respira em cores)",,não,não
-luz.lightbar.brilho,dualsense,Lightbar — brilho de hardware,,não,não
-luz.lightbar.brilho,pro,Lightbar — brilho de hardware,,não,não
-luz.lightbar.brilho,sn30,Lightbar — brilho de hardware,,não,não
-luz.lightbar.cor,dualsense,Lightbar — cor RGB,,sim,sim
-luz.lightbar.cor,pro,Lightbar — cor RGB,,não,não
-luz.lightbar.cor,sn30,Lightbar — cor RGB,,não,não
-luz.lightbar.fade,dualsense,Lightbar — fade in/out,,não,não
-luz.lightbar.fade,pro,Lightbar — fade in/out,,não,não
-luz.lightbar.fade,sn30,Lightbar — fade in/out,,não,não
-luz.lightbar.release_leds,dualsense,Lightbar — devolver o claim (RELEASE_LEDS 0x08),,não,parcial
-luz.lightbar.release_leds,pro,Lightbar — devolver o claim (RELEASE_LEDS 0x08),,não,não
-luz.lightbar.release_leds,sn30,Lightbar — devolver o claim (RELEASE_LEDS 0x08),,não,não
-luz.modo,dualsense,Modo da iluminação: Automático ou Personalizado (`leds.modo`),,sim,sim
-luz.modo,pro,Modo da iluminação: Automático ou Personalizado (`leds.modo`),,não,não
-luz.modo,sn30,Modo da iluminação: Automático ou Personalizado (`leds.modo`),,não,não
-luz.recursos_proprios,dualsense,"Recursos próprios do fabricante (turbo, LEDs de modo)",,não,não
-luz.recursos_proprios,pro,"Recursos próprios do fabricante (turbo, LEDs de modo)",,não,não
-luz.recursos_proprios,sn30,"Recursos próprios do fabricante (turbo, LEDs de modo)",,não,não
-luz.replica_output_jogo,dualsense,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,parcial,parcial
-luz.replica_output_jogo,pro,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,sim,sim
-luz.replica_output_jogo,sn30,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,sim,sim
-movimento.acelerometro,dualsense,Acelerômetro — número para a interface,,sim,sim
-movimento.acelerometro,pro,Acelerômetro — número para a interface,,não,não
-movimento.acelerometro,sn30,Acelerômetro — número para a interface,,não,não
-movimento.acelerometro.jogo,dualsense,Acelerômetro — dado para o jogo,gamepad/dualsense,sim,sim
-movimento.acelerometro.jogo,pro,Acelerômetro — dado para o jogo,,não,não
-movimento.acelerometro.jogo,sn30,Acelerômetro — dado para o jogo,,parcial,parcial
-movimento.giroscopio,dualsense,Giroscópio — número para a interface,,sim,sim
-movimento.giroscopio,pro,Giroscópio — número para a interface,,parcial,não
-movimento.giroscopio,sn30,Giroscópio — número para a interface,,não,não
-movimento.giroscopio.jogo,dualsense,Giroscópio — dado para o jogo (espelho ao vpad),gamepad/dualsense,sim,sim
-movimento.giroscopio.jogo,pro,Giroscópio — dado para o jogo (espelho ao vpad),,não,não
-movimento.giroscopio.jogo,sn30,Giroscópio — dado para o jogo (espelho ao vpad),,parcial,parcial
-movimento.giroscopio.taxa,dualsense,Giroscópio — taxa declarada contra entregue,gamepad/dualsense,parcial,parcial
-movimento.giroscopio.taxa,pro,Giroscópio — taxa declarada contra entregue,,não,não
-movimento.giroscopio.taxa,sn30,Giroscópio — taxa declarada contra entregue,,não,não
-movimento.imu.calibracao,dualsense,Calibração de fábrica da IMU,,sim,sim
-movimento.imu.calibracao,pro,Calibração de fábrica da IMU,,não,não
-movimento.imu.calibracao,sn30,Calibração de fábrica da IMU,,não,não
-movimento.imu.ligar,dualsense,Ligar a IMU,,não,não
-movimento.imu.ligar,pro,Ligar a IMU,,parcial,não
-movimento.imu.ligar,sn30,Ligar a IMU,,não,não
-movimento.imu.perda,dualsense,Perda de amostras de IMU,,não,parcial
-movimento.imu.perda,pro,Perda de amostras de IMU,,não,não
-movimento.imu.perda,sn30,Perda de amostras de IMU,,não,não
-plataforma.adocao,dualsense,"Adoção pelo Hefesto (grab, vpad, perfil)",,parcial,parcial
-plataforma.adocao,pro,"Adoção pelo Hefesto (grab, vpad, perfil)",,não,não
-plataforma.adocao,sn30,"Adoção pelo Hefesto (grab, vpad, perfil)",,não,não
-plataforma.big_picture,dualsense,Modo Big Picture na Steam (o controle navega o Big Picture),,sim,sim
-plataforma.big_picture,pro,Modo Big Picture na Steam (o controle navega o Big Picture),,parcial,parcial
-plataforma.big_picture,sn30,Modo Big Picture na Steam (o controle navega o Big Picture),,parcial,parcial
-plataforma.camera_ir,dualsense,Câmera IR,,não,não
-plataforma.camera_ir,pro,Câmera IR,,não,não
-plataforma.camera_ir,sn30,Câmera IR,,não,não
-plataforma.crc32,dualsense,CRC-32 no envelope (integridade de report),,não,sim
-plataforma.crc32,pro,CRC-32 no envelope (integridade de report),,não,não
-plataforma.crc32,sn30,CRC-32 no envelope (integridade de report),,não,não
-plataforma.declarado_sem_resposta,dualsense,O que o descritor declara e o firmware NÃO entrega (EPIPE na leitura),,não,não
-plataforma.descritor_hid,dualsense,Descritor HID — o que cada transporte DECLARA (cabo 289 B x rádio 320 B),,parcial,parcial
-plataforma.diagnostico_morte_radio,dualsense,Diagnóstico da morte por rádio (doctor),,não,parcial
-plataforma.diagnostico_morte_radio,pro,Diagnóstico da morte por rádio (doctor),,parcial,sim
-plataforma.diagnostico_morte_radio,sn30,Diagnóstico da morte por rádio (doctor),,não,parcial
-plataforma.distinguir_clone,dualsense,Distinguir o genuíno do clone,,parcial,parcial
-plataforma.distinguir_clone,pro,Distinguir o genuíno do clone,,parcial,sim
-plataforma.distinguir_clone,sn30,Distinguir o genuíno do clone,,parcial,sim
-plataforma.escada_de_output,dualsense,"Escada de reports de OUTPUT por rádio — 0x31 a 0x39, de 64 em 64 bytes",,não,parcial
-plataforma.escrita_crua,dualsense,Escrita crua por hidraw (qualquer subcomando),,parcial,sim
-plataforma.escrita_crua,pro,Escrita crua por hidraw (qualquer subcomando),,sim,não
-plataforma.escrita_crua,sn30,Escrita crua por hidraw (qualquer subcomando),,não,não
-plataforma.feature_f6,dualsense,"FEATURE 0xF6 (547 B) — existe só no rádio, lê VAZIO, função desconhecida",,não,não
-plataforma.handshake_usb,dualsense,"Handshake USB, baudrate 3M e no-timeout",,não,não
-plataforma.handshake_usb,pro,"Handshake USB, baudrate 3M e no-timeout",,não,não
-plataforma.handshake_usb,sn30,"Handshake USB, baudrate 3M e no-timeout",,não,não
-plataforma.inventario,dualsense,Inventário read-only do controle na interface e na CLI,,sim,sim
-plataforma.inventario,pro,Inventário read-only do controle na interface e na CLI,,sim,sim
-plataforma.inventario,sn30,Inventário read-only do controle na interface e na CLI,,parcial,parcial
-plataforma.limitador_subcomando,dualsense,Limitador de subcomando (o que governa toda escrita),,parcial,parcial
-plataforma.limitador_subcomando,pro,Limitador de subcomando (o que governa toda escrita),,não,não
-plataforma.limitador_subcomando,sn30,Limitador de subcomando (o que governa toda escrita),,não,não
-plataforma.link_parametros,dualsense,"Parâmetros do link (supervisão, sniff negociado, latência)",,não,não
-plataforma.link_parametros,pro,"Parâmetros do link (supervisão, sniff negociado, latência)",,não,sim
-plataforma.link_parametros,sn30,"Parâmetros do link (supervisão, sniff negociado, latência)",,não,não
-plataforma.mapeamento_posicao,dualsense,Mapeamento por posição nos jogos lançados pelo Hefesto,,não,não
-plataforma.mapeamento_posicao,pro,Mapeamento por posição nos jogos lançados pelo Hefesto,,sim,sim
-plataforma.mapeamento_posicao,sn30,Mapeamento por posição nos jogos lançados pelo Hefesto,,parcial,parcial
-plataforma.modo_relatorio,dualsense,Modo de relatório (SET_REPORT_MODE),,não,não
-plataforma.modo_relatorio,pro,Modo de relatório (SET_REPORT_MODE),,não,não
-plataforma.modo_relatorio,sn30,Modo de relatório (SET_REPORT_MODE),,não,não
-plataforma.nfc,dualsense,NFC / amiibo,,não,não
-plataforma.nfc,pro,NFC / amiibo,,não,não
-plataforma.nfc,sn30,NFC / amiibo,,não,não
-plataforma.porta.estado,dualsense,"Porta das extensões — ler o estado do controle (botões, eixos, gatilhos, bateria) (`estado`)",,parcial,parcial
-plataforma.porta.botoes,dualsense,Porta das extensões — ler o botão apertado e solto (`botoes`),,parcial,parcial
-plataforma.porta.entradas,dualsense,"Porta das extensões — ler os analógicos, os gatilhos e o touchpad de cada controle (`entradas`)",,parcial,parcial
-plataforma.porta.movimento,dualsense,Porta das extensões — ler o giroscópio e o acelerômetro de cada controle (`movimento`),,parcial,parcial
-plataforma.porta.bateria,dualsense,Porta das extensões — ler a carga da bateria (`bateria`),,parcial,parcial
-plataforma.porta.conexao,dualsense,Porta das extensões — ler o controle que entra ou sai (o tópico da conexão),,parcial,parcial
-plataforma.porta.luz,dualsense,Porta das extensões — ler a cor que a barra de luz de cada controle mostra (`luz`),,parcial,parcial
-plataforma.porta.jogo_vibracao,dualsense,Porta das extensões — ler a vibração que o jogo pede a cada controle (`jogo.vibracao`),,parcial,parcial
-plataforma.porta.jogo_gatilho,dualsense,Porta das extensões — ler o efeito de gatilho que o jogo pede a cada controle (`jogo.gatilho`),,parcial,parcial
-plataforma.porta.jogo_haptica,dualsense,Porta das extensões — ler a vibração fina que o jogo envia a cada controle (`jogo.haptica`),,parcial,parcial
-plataforma.porta.perfil_jogo,dualsense,"Porta das extensões — ler o perfil, o jogo e o estilo em uso em cada controle (`perfil.jogo`)",,parcial,parcial
-plataforma.porta.jogo_acessorio,dualsense,"Porta das extensões — ler o que o jogo pede a um acessório, passado por outra extensão (`jogo.acessorio`)",,parcial,parcial
-plataforma.porta.acessorios_gesto,dualsense,Porta das extensões — ler os gestos do botão PS que comandam os acessórios (`acessorios.gesto`),,parcial,parcial
-plataforma.porta.jogo_som,dualsense,"Porta das extensões — ler o som do jogo (estalo, lado e timbre, sem o áudio) (`jogo.som`)",,parcial,parcial
-plataforma.porta.microfone_nivel,dualsense,Porta das extensões — ler o volume do microfone de cada controle (`microfone.nivel`),,parcial,parcial
-plataforma.porta.jogo_identidade,dualsense,"Porta das extensões — ler qual jogo está aberto, a versão e a loja (`jogo.identidade`)",,parcial,parcial
-plataforma.porta.modo_aba,dualsense,Porta das extensões — ler em que seções de cada controle o modo da extensão está aceso (`modo.aba`),,parcial,parcial
-plataforma.porta.jogo_memoria,dualsense,Porta das extensões — ler os valores do jogo que a receita declara (`jogo.memoria`),,parcial,parcial
-plataforma.porta.jogo_tela,dualsense,"Porta das extensões — ler o dano, o clarão, o escuro e o tremor da tela do jogo (`jogo.tela`)",,parcial,parcial
-plataforma.porta.jogo_estilo,dualsense,Porta das extensões — ler o estilo do jogo aberto (`jogo.estilo`),,parcial,parcial
-plataforma.porta.sistema_som,dualsense,"Porta das extensões — ler o volume do som do computador, sem o áudio (`sistema.som`)",,parcial,parcial
-plataforma.porta.escrever_luz,dualsense,Porta das extensões — escrever a cor da luz de um controle (`escrever:luz`),,parcial,parcial
-plataforma.porta.escrever_vibracao,dualsense,Porta das extensões — escrever a vibração de um controle (`escrever:vibracao`),,parcial,parcial
-plataforma.porta.escrever_gatilho,dualsense,Porta das extensões — escrever a resistência dos gatilhos (`escrever:gatilho`),,parcial,parcial
-plataforma.porta.escrever_haptica,dualsense,Porta das extensões — escrever os padrões de vibração fina (`escrever:haptica`),,parcial,parcial
-plataforma.porta.escrever_som,dualsense,Porta das extensões — escrever um som curto no alto-falante do controle (`escrever:som`),,parcial,parcial
-plataforma.porta.escrever_leds,dualsense,Porta das extensões — escrever as cinco luzes de jogador (`escrever:leds`),,parcial,parcial
-plataforma.porta.escrever_luz_do_mic,dualsense,Porta das extensões — acender ou apagar a luz do microfone (`escrever:luz_do_mic`),,parcial,parcial
-plataforma.porta.escrever_corpo,dualsense,Porta das extensões — escrever o som do jogo na vibração e a vibração ao apertar L2 e R2 (`escrever:corpo`),,parcial,parcial
-plataforma.porta.escrever_alto_falante,dualsense,Porta das extensões — escrever a fonte e o volume do alto-falante (`escrever:alto_falante`),,parcial,parcial
-plataforma.porta.escrever_mira,dualsense,Porta das extensões — escrever o peso da mira e o giroscópio ligado ou não (`escrever:mira`),,parcial,parcial
-plataforma.probe,dualsense,Subir a probe (o controle EXISTIR para o sistema),,sim,sim
-plataforma.probe,pro,Subir a probe (o controle EXISTIR para o sistema),,sim,sim
-plataforma.probe,sn30,Subir a probe (o controle EXISTIR para o sistema),,sim,desconhecido
-plataforma.probe.retry,dualsense,Retry de probe,,sim,sim
-plataforma.probe.retry,pro,Retry de probe,,não,sim
-plataforma.probe.retry,sn30,Retry de probe,,não,parcial
-plataforma.referencias_nintendo,dualsense,Referências a Nintendo em src/,,não,não
-plataforma.referencias_nintendo,pro,Referências a Nintendo em src/,,não,não
-plataforma.referencias_nintendo,sn30,Referências a Nintendo em src/,,não,não
-plataforma.religar,dualsense,"Religar o controle que perdeu a probe (o -71 do cabo, a disputa do rádio)",,sim,sim
-plataforma.slot_jogador,dualsense,Slot / número de jogador atribuído pelo Hefesto,,parcial,parcial
-plataforma.slot_jogador,pro,Slot / número de jogador atribuído pelo Hefesto,,sim,sim
-plataforma.slot_jogador,sn30,Slot / número de jogador atribuído pelo Hefesto,,parcial,parcial
-plataforma.sniff,dualsense,Sniff / link policy do rádio,,não,não
-plataforma.sniff,pro,Sniff / link policy do rádio,,não,sim
-plataforma.sniff,sn30,Sniff / link policy do rádio,,não,sim
-plataforma.taxa_relatorios,dualsense,Taxa de relatórios de entrada,,parcial,parcial
-plataforma.taxa_relatorios,pro,Taxa de relatórios de entrada,,não,não
-plataforma.taxa_relatorios,sn30,Taxa de relatórios de entrada,,não,não
-plataforma.taxa_relatorios.botao,dualsense,Taxa de relatórios — botão na interface,,não,não
-plataforma.taxa_relatorios.botao,pro,Taxa de relatórios — botão na interface,,não,não
-plataforma.taxa_relatorios.botao,sn30,Taxa de relatórios — botão na interface,,não,não
-plataforma.transporte_radio,dualsense,Transporte de rádio (tipo de link),,parcial,parcial
-plataforma.transporte_radio,pro,Transporte de rádio (tipo de link),,não,não
-plataforma.transporte_radio,sn30,Transporte de rádio (tipo de link),,não,não
-plataforma.udev_autosuspend,dualsense,Regra udev — o controle nunca dorme no barramento USB,,parcial,não
-plataforma.udev_autosuspend,pro,Regra udev — o controle nunca dorme no barramento USB,,sim,não
-plataforma.udev_autosuspend,sn30,Regra udev — o controle nunca dorme no barramento USB,,sim,não
-plataforma.vigia_zumbi,dualsense,Vigia de zumbi (link de pé e controle mudo),,parcial,parcial
-plataforma.vigia_zumbi,pro,Vigia de zumbi (link de pé e controle mudo),,não,parcial
-plataforma.vigia_zumbi,sn30,Vigia de zumbi (link de pé e controle mudo),,não,parcial
-plataforma.vpad,dualsense,Gamepad virtual (vpad) que o Hefesto cria,,sim,sim
-plataforma.vpad,pro,Gamepad virtual (vpad) que o Hefesto cria,,parcial,parcial
-plataforma.vpad,sn30,Gamepad virtual (vpad) que o Hefesto cria,,parcial,parcial
-toque.touchpad,dualsense,Touchpad — os pontos de toque,gamepad/dualsense,sim,sim
-toque.touchpad,pro,Touchpad — os pontos de toque,,não,não
-toque.touchpad,sn30,Touchpad — os pontos de toque,,não,não
-toque.touchpad.clique,dualsense,Touchpad — o clique (botão),gamepad/dualsense,sim,sim
-toque.touchpad.clique,pro,Touchpad — o clique (botão),,não,não
-toque.touchpad.clique,sn30,Touchpad — o clique (botão),,não,não
-toque.touchpad.cursor,dualsense,Touchpad — cursor do mouse (o dedo),,sim,sim
-toque.touchpad.dedos,dualsense,Touchpad — os dedos na TELA (leitura por slot),,sim,sim
-toque.touchpad.cursor,pro,Touchpad — cursor do mouse (o dedo),,não,não
-toque.touchpad.cursor,sn30,Touchpad — cursor do mouse (o dedo),,não,não
-toque.touchpad.escrita,dualsense,Touchpad — escrita (qualquer),,não,não
-toque.touchpad.escrita,pro,Touchpad — escrita (qualquer),,não,não
-toque.touchpad.escrita,sn30,Touchpad — escrita (qualquer),,não,não
-vibracao.haptics_vcm,dualsense,Haptics VCM / PCM (motores voice-coil com forma de onda),,sim,sim
-vibracao.haptics_vcm,pro,Haptics VCM / PCM (motores voice-coil com forma de onda),,não,não
-vibracao.haptics_vcm,sn30,Haptics VCM / PCM (motores voice-coil com forma de onda),,não,não
-vibracao.rumble.direito,dualsense,Rumble — motor DIREITO (weak),,sim,sim
-vibracao.rumble.direito,pro,Rumble — motor DIREITO (weak),,não,não
-vibracao.rumble.direito,sn30,Rumble — motor DIREITO (weak),,não,não
-vibracao.rumble.esquerdo,dualsense,Rumble — motor ESQUERDO (strong),,sim,sim
-vibracao.rumble.esquerdo,pro,Rumble — motor ESQUERDO (strong),,não,não
-vibracao.rumble.esquerdo,sn30,Rumble — motor ESQUERDO (strong),,não,não
-vibracao.rumble.ff,dualsense,"Rumble por amplitude (FF_RUMBLE — motor esquerdo = strong, direito = weak)",gamepad/dualsense,sim,sim
-vibracao.rumble.ff,pro,"Rumble por amplitude (FF_RUMBLE — motor esquerdo = strong, direito = weak)",,não,não
-vibracao.rumble.ff,sn30,"Rumble por amplitude (FF_RUMBLE — motor esquerdo = strong, direito = weak)",,não,não
-vibracao.rumble.frequencia,dualsense,Rumble HD — controle de FREQUÊNCIA por motor,,não,não
-vibracao.rumble.frequencia,pro,Rumble HD — controle de FREQUÊNCIA por motor,,não,não
-vibracao.rumble.frequencia,sn30,Rumble HD — controle de FREQUÊNCIA por motor,,não,não
-vibracao.rumble.habilitar,dualsense,Habilitar o motor no firmware (enable vibration),,parcial,parcial
-vibracao.rumble.habilitar,pro,Habilitar o motor no firmware (enable vibration),,não,não
-vibracao.rumble.habilitar,sn30,Habilitar o motor no firmware (enable vibration),,não,não
-vibracao.rumble.passthrough,dualsense,Rumble do JOGO roteado pelo Hefesto (vpad → físico),gamepad/dualsense,sim,sim
-vibracao.rumble.passthrough,pro,Rumble do JOGO roteado pelo Hefesto (vpad → físico),,não,não
-vibracao.rumble.passthrough,sn30,Rumble do JOGO roteado pelo Hefesto (vpad → físico),,não,não
+chave,controle,rotulo,ponte_alcanca,cabo_aciona,radio_aciona,prova
+audio.alto_falante,dualsense,Alto-falante do controle — som saindo,,parcial,sim,a-provar
+audio.alto_falante,pro,Alto-falante do controle — som saindo,,não,não,
+audio.alto_falante,sn30,Alto-falante do controle — som saindo,,não,não,
+audio.alto_falante.preamp,dualsense,Alto-falante — pré-amplificador,,sim,sim,a-provar
+audio.alto_falante.preamp,pro,Alto-falante — pré-amplificador,,não,não,
+audio.alto_falante.preamp,sn30,Alto-falante — pré-amplificador,,não,não,
+audio.alto_falante.rota,dualsense,Alto-falante — rota de saída,,sim,sim,a-provar
+audio.alto_falante.rota,pro,Alto-falante — rota de saída,,não,não,
+audio.alto_falante.rota,sn30,Alto-falante — rota de saída,,não,não,
+audio.alto_falante.volume,dualsense,Alto-falante — volume,,sim,sim,a-provar
+audio.alto_falante.volume,pro,Alto-falante — volume,,não,não,
+audio.alto_falante.volume,sn30,Alto-falante — volume,,não,não,
+audio.jack.deteccao,dualsense,Jack — detecção de fone/microfone plugados,gamepad/dualsense,sim,sim,a-provar
+audio.jack.deteccao,pro,Jack — detecção de fone/microfone plugados,,não,não,
+audio.jack.deteccao,sn30,Jack — detecção de fone/microfone plugados,,não,não,
+audio.jack.volume,dualsense,Fone de ouvido (jack do controle) — volume,,parcial,parcial,
+audio.jack.volume,pro,Fone de ouvido (jack do controle) — volume,,não,não,
+audio.jack.volume,sn30,Fone de ouvido (jack do controle) — volume,,não,não,
+audio.leitura_de_volta,dualsense,Áudio — leitura de volta (qualquer registrador),,não,não,
+audio.leitura_de_volta,pro,Áudio — leitura de volta (qualquer registrador),,não,não,
+audio.leitura_de_volta,sn30,Áudio — leitura de volta (qualquer registrador),,não,não,
+audio.microfone,dualsense,Microfone — captação do áudio,,sim,parcial,a-provar
+audio.microfone,pro,Microfone — captação do áudio,,não,não,
+audio.microfone,sn30,Microfone — captação do áudio,,não,não,
+audio.microfone.mudo,dualsense,Microfone — mudo no firmware,,sim,parcial,a-provar
+audio.microfone.mudo,pro,Microfone — mudo no firmware,,não,não,
+audio.microfone.mudo,sn30,Microfone — mudo no firmware,,não,não,
+audio.microfone.volume,dualsense,Microfone — volume,,sim,parcial,a-provar
+audio.microfone.volume,pro,Microfone — volume,,não,não,
+audio.microfone.volume,sn30,Microfone — volume,,não,não,
+audio.microfone.ganho,dualsense,Microfone — ganho de entrada,,sim,não,a-provar
+audio.saida_dedicada,dualsense,Saída de áudio dedicada,,parcial,sim,a-provar
+audio.saida_dedicada,pro,Saída de áudio dedicada,,não,não,
+audio.saida_dedicada,sn30,Saída de áudio dedicada,,não,não,
+audio.saida_dedicada.payload_do_degrau,dualsense,Saída de áudio por rádio — o CONTEÚDO do payload dos degraus,,não,sim,a-provar
+combinacao.adaptador_no_mesmo_controlador,dualsense,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não,
+combinacao.adaptador_no_mesmo_controlador,pro,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não,
+combinacao.adaptador_no_mesmo_controlador,sn30,O adaptador Bluetooth e o cabo no MESMO controlador USB,,não,não,
+combinacao.cabo_e_radio.entrada,dualsense,"Dois na mesa (um no cabo, um no rádio) — a ENTRADA de cada um continua chegando?",,sim,sim,a-provar
+combinacao.cabo_e_radio.entrada,pro,"Dois na mesa (um no cabo, um no rádio) — a ENTRADA de cada um continua chegando?",,não,não,
+combinacao.cabo_e_radio.entrada,sn30,"Dois na mesa (um no cabo, um no rádio) — a ENTRADA de cada um continua chegando?",,não,não,
+combinacao.cabo_e_radio.saida,dualsense,"Dois na mesa (um no cabo, um no rádio) — a SAÍDA de cada um sobrevive?",,sim,sim,a-provar
+combinacao.cabo_e_radio.saida,pro,"Dois na mesa (um no cabo, um no rádio) — a SAÍDA de cada um sobrevive?",,parcial,não,
+combinacao.cabo_e_radio.saida,sn30,"Dois na mesa (um no cabo, um no rádio) — a SAÍDA de cada um sobrevive?",,não,não,
+combinacao.cabo_e_radio.taxa,dualsense,"Dois na mesa (um no cabo, um no rádio) — a TAXA de relatórios de cada um, medida junta",,sim,sim,a-provar
+combinacao.cabo_e_radio.taxa,pro,"Dois na mesa (um no cabo, um no rádio) — a TAXA de relatórios de cada um, medida junta",,não,não,
+combinacao.cabo_e_radio.taxa,sn30,"Dois na mesa (um no cabo, um no rádio) — a TAXA de relatórios de cada um, medida junta",,não,não,
+combinacao.dois_no_radio.crc,dualsense,Dois no RÁDIO — os erros de CRC de entrada aumentam?,,não,não,
+combinacao.dois_no_radio.crc,pro,Dois no RÁDIO — os erros de CRC de entrada aumentam?,,não,não,
+combinacao.dois_no_radio.crc,sn30,Dois no RÁDIO — os erros de CRC de entrada aumentam?,,não,não,
+combinacao.dois_no_radio.saida,dualsense,Dois no RÁDIO ao mesmo tempo — a saída de cada um sobrevive?,,não,sim,a-provar
+combinacao.dois_no_radio.saida,pro,Dois no RÁDIO ao mesmo tempo — a saída de cada um sobrevive?,,não,não,
+combinacao.dois_no_radio.saida,sn30,Dois no RÁDIO ao mesmo tempo — a saída de cada um sobrevive?,,não,não,
+combinacao.rumble_simultaneo,dualsense,Rumble em dois controles ao mesmo tempo,,sim,sim,a-provar
+combinacao.rumble_simultaneo,pro,Rumble em dois controles ao mesmo tempo,,não,não,
+combinacao.rumble_simultaneo,sn30,Rumble em dois controles ao mesmo tempo,,não,não,
+combinacao.slot_jogador.estabilidade,dualsense,O número de jogador se mantém quando outro controle entra ou sai?,,parcial,desconhecido,
+combinacao.slot_jogador.estabilidade,pro,O número de jogador se mantém quando outro controle entra ou sai?,,sim,sim,a-provar
+combinacao.slot_jogador.estabilidade,sn30,O número de jogador se mantém quando outro controle entra ou sai?,,parcial,parcial,
+combinacao.tres_na_mesa,dualsense,TRÊS controles ao mesmo tempo (o caso de co-op),,sim,sim,a-provar
+combinacao.tres_na_mesa,pro,TRÊS controles ao mesmo tempo (o caso de co-op),,não,não,
+combinacao.tres_na_mesa,sn30,TRÊS controles ao mesmo tempo (o caso de co-op),,não,não,
+energia.bateria.degraus,dualsense,Bateria — nível em cinco degraus,,sim,sim,a-provar
+energia.bateria.degraus,pro,Bateria — nível em cinco degraus,,não,não,
+energia.bateria.degraus,sn30,Bateria — nível em cinco degraus,,não,não,
+energia.bateria.jogo,dualsense,Bateria — espelho ao jogo (vpad),gamepad/dualsense,sim,sim,a-provar
+energia.bateria.jogo,pro,Bateria — espelho ao jogo (vpad),,não,não,
+energia.bateria.jogo,sn30,Bateria — espelho ao jogo (vpad),,não,não,
+energia.bateria.leitura_hefesto,dualsense,Bateria — leitura pelo Hefesto,,sim,sim,a-provar
+energia.bateria.leitura_hefesto,pro,Bateria — leitura pelo Hefesto,,não,não,
+energia.bateria.leitura_hefesto,sn30,Bateria — leitura pelo Hefesto,,não,não,
+energia.bateria.percentual,dualsense,Bateria — percentual e estado de carga,,sim,sim,a-provar
+energia.bateria.percentual,pro,Bateria — percentual e estado de carga,,não,não,
+energia.bateria.percentual,sn30,Bateria — percentual e estado de carga,,não,não,
+energia.desligar,dualsense,Desligar o controle por software,,não,não,
+energia.desligar,pro,Desligar o controle por software,,não,não,
+energia.desligar,sn30,Desligar o controle por software,,não,não,
+entrada.troca,dualsense,Troca de botões: um botão faz o papel de outro (por perfil e por controle),,sim,sim,a-provar
+entrada.troca,pro,Troca de botões: um botão faz o papel de outro (por perfil e por controle),,parcial,parcial,
+entrada.troca,sn30,Troca de botões: um botão faz o papel de outro (por perfil e por controle),,parcial,desconhecido,
+entrada.sequencia,dualsense,"Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual)",,sim,sim,a-provar
+entrada.sequencia,pro,"Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual)",,parcial,parcial,
+entrada.sequencia,sn30,"Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual)",,parcial,desconhecido,
+entrada.acao_de_tecla,dualsense,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,sim,sim,a-provar
+entrada.acao_de_tecla,pro,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,parcial,parcial,
+entrada.acao_de_tecla,sn30,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,parcial,desconhecido,
+entrada.botoes,dualsense,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,sim,sim,a-provar
+entrada.botoes,pro,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,sim,sim,a-provar
+entrada.botoes,sn30,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,não,não,
+entrada.bruta,dualsense,"Botões, sticks e gatilhos analógicos (entrada bruta)",,sim,sim,a-provar
+entrada.bruta,pro,"Botões, sticks e gatilhos analógicos (entrada bruta)",,parcial,parcial,
+entrada.bruta,sn30,"Botões, sticks e gatilhos analógicos (entrada bruta)",,não,não,
+entrada.combo.ponte,dualsense,Combo PS + R3 — a LEITURA do gesto que pede a próxima ponte,,sim,sim,a-provar
+entrada.combo.ponte,pro,Combo PS + R3 — a LEITURA do gesto que pede a próxima ponte,,não,não,
+entrada.combo.ponte,sn30,Combo PS + R3 — a LEITURA do gesto que pede a próxima ponte,,não,não,
+entrada.emulacao_mouse.analogico,dualsense,Analogico como movimento do cursor (emulacao),,sim,sim,a-provar
+entrada.emulacao_mouse.gatilhos,dualsense,Gatilhos L2/R2 como botao do mouse (emulacao),,sim,sim,a-provar
+entrada.stick,dualsense,Sticks analógicos (dois eixos por stick),,sim,sim,a-provar
+entrada.stick,pro,Sticks analógicos (dois eixos por stick),,parcial,parcial,
+entrada.stick,sn30,Sticks analógicos (dois eixos por stick),,não,não,
+entrada.stick.calibracao,dualsense,Calibração de fábrica dos sticks,,não,não,
+entrada.stick.calibracao,pro,Calibração de fábrica dos sticks,,não,não,
+entrada.stick.calibracao,sn30,Calibração de fábrica dos sticks,,não,não,
+gatilho.adaptativo,dualsense,Gatilhos adaptativos (resistência por zona) — os dois,,sim,sim,a-provar
+gatilho.adaptativo,pro,Gatilhos adaptativos (resistência por zona) — os dois,,não,não,
+gatilho.adaptativo,sn30,Gatilhos adaptativos (resistência por zona) — os dois,,não,não,
+gatilho.analogico,dualsense,Gatilhos analógicos (eixo de curso em ZL/ZR ou L2/R2),,sim,sim,a-provar
+gatilho.analogico,pro,Gatilhos analógicos (eixo de curso em ZL/ZR ou L2/R2),,sim,sim,a-provar
+gatilho.analogico,sn30,Gatilhos analógicos (eixo de curso em ZL/ZR ou L2/R2),,não,não,
+gatilho.direito.adaptativo,dualsense,Gatilho adaptativo DIREITO,,sim,sim,a-provar
+gatilho.direito.adaptativo,pro,Gatilho adaptativo DIREITO,,não,não,
+gatilho.direito.adaptativo,sn30,Gatilho adaptativo DIREITO,,não,não,
+gatilho.esquerdo.adaptativo,dualsense,Gatilho adaptativo ESQUERDO,,sim,sim,a-provar
+gatilho.esquerdo.adaptativo,pro,Gatilho adaptativo ESQUERDO,,não,não,
+gatilho.esquerdo.adaptativo,sn30,Gatilho adaptativo ESQUERDO,,não,não,
+gatilho.leitura,dualsense,Gatilho — leitura do estado,,não,não,
+gatilho.leitura,pro,Gatilho — leitura do estado,,não,não,
+gatilho.leitura,sn30,Gatilho — leitura do estado,,não,não,
+gatilho.modo,dualsense,Modo dos gatilhos: Automático ou Personalizado (`triggers.modo`),,sim,sim,a-provar
+gatilho.modo,pro,Modo dos gatilhos: Automático ou Personalizado (`triggers.modo`),,não,não,
+gatilho.modo,sn30,Modo dos gatilhos: Automático ou Personalizado (`triggers.modo`),,não,não,
+gatilho.modos_firmware,dualsense,Gatilho — modos do firmware (enum),,parcial,parcial,
+gatilho.modos_firmware,pro,Gatilho — modos do firmware (enum),,não,não,
+gatilho.modos_firmware,sn30,Gatilho — modos do firmware (enum),,não,não,
+identidade.cor_do_aparelho,dualsense,"Cor de fábrica do controle (a cor do plástico, lida do aparelho)",,sim,sim,a-provar
+identidade.cracha_nos_dois_transportes,dualsense,O crachá que serve nos DOIS transportes sem escrita,,sim,sim,a-provar
+identidade.firmware,dualsense,Atualização de firmware,,não,não,
+identidade.firmware,pro,Atualização de firmware,,não,não,
+identidade.firmware,sn30,Atualização de firmware,,não,não,
+identidade.leitura_de_feature,dualsense,"Ler feature report do aparelho — a regra de leitura, e o que a regra custa por rádio",,parcial,parcial,
+identidade.pareamento,dualsense,Pareamento / bond e esquecer o host,,não,parcial,
+identidade.pareamento,pro,Pareamento / bond e esquecer o host,,não,não,
+identidade.pareamento,sn30,Pareamento / bond e esquecer o host,,não,sim,a-provar
+identidade.req_dev_info,dualsense,REQ_DEV_INFO — endereço de rádio e tipo do controle,,sim,sim,a-provar
+identidade.req_dev_info,pro,REQ_DEV_INFO — endereço de rádio e tipo do controle,,não,não,
+identidade.req_dev_info,sn30,REQ_DEV_INFO — endereço de rádio e tipo do controle,,desconhecido,desconhecido,
+identidade.req_dev_info.fallback,dualsense,Identidade quando o REQ_DEV_INFO não responde (endereço sintético),,parcial,parcial,
+identidade.req_dev_info.fallback,pro,Identidade quando o REQ_DEV_INFO não responde (endereço sintético),,sim,não,a-provar
+identidade.req_dev_info.fallback,sn30,Identidade quando o REQ_DEV_INFO não responde (endereço sintético),,sim,não,a-provar
+identidade.revisao_de_placa,dualsense,Revisão de placa (`hardware_version` do sysfs) — NÃO é a cor,,não,não,
+luz.led_home,dualsense,LED do botão HOME / PS iluminado,,não,não,
+luz.led_home,pro,LED do botão HOME / PS iluminado,,não,não,
+luz.led_home,sn30,LED do botão HOME / PS iluminado,,não,não,
+luz.led_jogador,dualsense,LED de jogador (as lâmpadas de numeração),,sim,sim,a-provar
+luz.led_jogador,pro,LED de jogador (as lâmpadas de numeração),,não,não,
+luz.led_jogador,sn30,LED de jogador (as lâmpadas de numeração),,não,não,
+luz.led_jogador.brilho,dualsense,LED de jogador — brilho de hardware (3 degraus),,sim,sim,a-provar
+luz.led_jogador.brilho,pro,LED de jogador — brilho de hardware (3 degraus),,não,não,
+luz.led_jogador.brilho,sn30,LED de jogador — brilho de hardware (3 degraus),,não,não,
+luz.led_jogador.escrita_hefesto,dualsense,LED de jogador — escrita pelo Hefesto,,sim,parcial,a-provar
+luz.led_jogador.escrita_hefesto,pro,LED de jogador — escrita pelo Hefesto,,não,não,
+luz.led_jogador.escrita_hefesto,sn30,LED de jogador — escrita pelo Hefesto,,não,não,
+luz.led_jogador.leitura,dualsense,LED de jogador — leitura (saber o que está aceso),,parcial,parcial,
+luz.led_jogador.leitura,pro,LED de jogador — leitura (saber o que está aceso),,parcial,parcial,
+luz.led_jogador.leitura,sn30,LED de jogador — leitura (saber o que está aceso),,não,não,
+luz.led_jogador.padrao_driver,dualsense,LED de jogador — o padrão que o driver acende na probe,,parcial,parcial,
+luz.led_jogador.padrao_driver,pro,LED de jogador — o padrão que o driver acende na probe,,não,não,
+luz.led_jogador.padrao_driver,sn30,LED de jogador — o padrão que o driver acende na probe,,não,não,
+luz.led_jogador.pisca,dualsense,LED de jogador — pisca em hardware,,não,não,
+luz.led_jogador.pisca,pro,LED de jogador — pisca em hardware,,não,não,
+luz.led_jogador.pisca,sn30,LED de jogador — pisca em hardware,,não,não,
+luz.led_jogador.quinto,dualsense,LED de jogador — a quinta lâmpada,,sim,sim,a-provar
+luz.led_jogador.quinto,pro,LED de jogador — a quinta lâmpada,,não,não,
+luz.led_jogador.quinto,sn30,LED de jogador — a quinta lâmpada,,não,não,
+luz.led_jogador.udev,dualsense,LED de jogador — regra udev que o torna gravável sem sudo,,parcial,parcial,
+luz.led_jogador.udev,pro,LED de jogador — regra udev que o torna gravável sem sudo,,sim,sim,a-provar
+luz.led_jogador.udev,sn30,LED de jogador — regra udev que o torna gravável sem sudo,,parcial,parcial,
+luz.led_microfone,dualsense,LED do microfone (o botão de mudo iluminado),,sim,sim,a-provar
+luz.led_microfone,pro,LED do microfone (o botão de mudo iluminado),,não,não,
+luz.led_microfone,sn30,LED do microfone (o botão de mudo iluminado),,não,não,
+luz.lightbar.aviso_de_modo,dualsense,Lightbar — aviso de MODO (três piscadas na cor do modo novo),,sim,sim,a-provar
+luz.lightbar.aviso_de_modo,pro,Lightbar — aviso de MODO (três piscadas na cor do modo novo),,não,não,
+luz.lightbar.aviso_de_modo,sn30,Lightbar — aviso de MODO (três piscadas na cor do modo novo),,não,não,
+luz.lightbar.efeito,dualsense,"Lightbar — efeito animado (arco-íris, respirar, piscar, Maré, Onda, Relâmpago, Ondulação, Vaivém, Enche e Respira em cores)",,sim,sim,a-provar
+luz.lightbar.efeito,pro,"Lightbar — efeito animado (arco-íris, respirar, piscar, Maré, Onda, Relâmpago, Ondulação, Vaivém, Enche e Respira em cores)",,não,não,
+luz.lightbar.efeito,sn30,"Lightbar — efeito animado (arco-íris, respirar, piscar, Maré, Onda, Relâmpago, Ondulação, Vaivém, Enche e Respira em cores)",,não,não,
+luz.lightbar.brilho,dualsense,Lightbar — brilho de hardware,,não,não,
+luz.lightbar.brilho,pro,Lightbar — brilho de hardware,,não,não,
+luz.lightbar.brilho,sn30,Lightbar — brilho de hardware,,não,não,
+luz.lightbar.cor,dualsense,Lightbar — cor RGB,,sim,sim,a-provar
+luz.lightbar.cor,pro,Lightbar — cor RGB,,não,não,
+luz.lightbar.cor,sn30,Lightbar — cor RGB,,não,não,
+luz.lightbar.fade,dualsense,Lightbar — fade in/out,,não,não,
+luz.lightbar.fade,pro,Lightbar — fade in/out,,não,não,
+luz.lightbar.fade,sn30,Lightbar — fade in/out,,não,não,
+luz.lightbar.release_leds,dualsense,Lightbar — devolver o claim (RELEASE_LEDS 0x08),,não,parcial,
+luz.lightbar.release_leds,pro,Lightbar — devolver o claim (RELEASE_LEDS 0x08),,não,não,
+luz.lightbar.release_leds,sn30,Lightbar — devolver o claim (RELEASE_LEDS 0x08),,não,não,
+luz.modo,dualsense,Modo da iluminação: Automático ou Personalizado (`leds.modo`),,sim,sim,a-provar
+luz.modo,pro,Modo da iluminação: Automático ou Personalizado (`leds.modo`),,não,não,
+luz.modo,sn30,Modo da iluminação: Automático ou Personalizado (`leds.modo`),,não,não,
+luz.recursos_proprios,dualsense,"Recursos próprios do fabricante (turbo, LEDs de modo)",,não,não,
+luz.recursos_proprios,pro,"Recursos próprios do fabricante (turbo, LEDs de modo)",,não,não,
+luz.recursos_proprios,sn30,"Recursos próprios do fabricante (turbo, LEDs de modo)",,não,não,
+luz.replica_output_jogo,dualsense,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,parcial,parcial,
+luz.replica_output_jogo,pro,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,sim,sim,a-provar
+luz.replica_output_jogo,sn30,"Réplica do output do jogo (lightbar, LED de jogador, gatilho)",gamepad/dualsense,sim,sim,a-provar
+movimento.acelerometro,dualsense,Acelerômetro — número para a interface,,sim,sim,a-provar
+movimento.acelerometro,pro,Acelerômetro — número para a interface,,não,não,
+movimento.acelerometro,sn30,Acelerômetro — número para a interface,,não,não,
+movimento.acelerometro.jogo,dualsense,Acelerômetro — dado para o jogo,gamepad/dualsense,sim,sim,a-provar
+movimento.acelerometro.jogo,pro,Acelerômetro — dado para o jogo,,não,não,
+movimento.acelerometro.jogo,sn30,Acelerômetro — dado para o jogo,,parcial,parcial,
+movimento.giroscopio,dualsense,Giroscópio — número para a interface,,sim,sim,a-provar
+movimento.giroscopio,pro,Giroscópio — número para a interface,,parcial,não,
+movimento.giroscopio,sn30,Giroscópio — número para a interface,,não,não,
+movimento.giroscopio.jogo,dualsense,Giroscópio — dado para o jogo (espelho ao vpad),gamepad/dualsense,sim,sim,a-provar
+movimento.giroscopio.jogo,pro,Giroscópio — dado para o jogo (espelho ao vpad),,não,não,
+movimento.giroscopio.jogo,sn30,Giroscópio — dado para o jogo (espelho ao vpad),,parcial,parcial,
+movimento.giroscopio.taxa,dualsense,Giroscópio — taxa declarada contra entregue,gamepad/dualsense,parcial,parcial,
+movimento.giroscopio.taxa,pro,Giroscópio — taxa declarada contra entregue,,não,não,
+movimento.giroscopio.taxa,sn30,Giroscópio — taxa declarada contra entregue,,não,não,
+movimento.imu.calibracao,dualsense,Calibração de fábrica da IMU,,sim,sim,a-provar
+movimento.imu.calibracao,pro,Calibração de fábrica da IMU,,não,não,
+movimento.imu.calibracao,sn30,Calibração de fábrica da IMU,,não,não,
+movimento.imu.ligar,dualsense,Ligar a IMU,,não,não,
+movimento.imu.ligar,pro,Ligar a IMU,,parcial,não,
+movimento.imu.ligar,sn30,Ligar a IMU,,não,não,
+movimento.imu.perda,dualsense,Perda de amostras de IMU,,não,parcial,
+movimento.imu.perda,pro,Perda de amostras de IMU,,não,não,
+movimento.imu.perda,sn30,Perda de amostras de IMU,,não,não,
+plataforma.adocao,dualsense,"Adoção pelo Hefesto (grab, vpad, perfil)",,parcial,parcial,
+plataforma.adocao,pro,"Adoção pelo Hefesto (grab, vpad, perfil)",,não,não,
+plataforma.adocao,sn30,"Adoção pelo Hefesto (grab, vpad, perfil)",,não,não,
+plataforma.big_picture,dualsense,Modo Big Picture na Steam (o controle navega o Big Picture),,sim,sim,a-provar
+plataforma.big_picture,pro,Modo Big Picture na Steam (o controle navega o Big Picture),,parcial,parcial,
+plataforma.big_picture,sn30,Modo Big Picture na Steam (o controle navega o Big Picture),,parcial,parcial,
+plataforma.camera_ir,dualsense,Câmera IR,,não,não,
+plataforma.camera_ir,pro,Câmera IR,,não,não,
+plataforma.camera_ir,sn30,Câmera IR,,não,não,
+plataforma.crc32,dualsense,CRC-32 no envelope (integridade de report),,não,sim,a-provar
+plataforma.crc32,pro,CRC-32 no envelope (integridade de report),,não,não,
+plataforma.crc32,sn30,CRC-32 no envelope (integridade de report),,não,não,
+plataforma.declarado_sem_resposta,dualsense,O que o descritor declara e o firmware NÃO entrega (EPIPE na leitura),,não,não,
+plataforma.descritor_hid,dualsense,Descritor HID — o que cada transporte DECLARA (cabo 289 B x rádio 320 B),,parcial,parcial,
+plataforma.diagnostico_morte_radio,dualsense,Diagnóstico da morte por rádio (doctor),,não,parcial,
+plataforma.diagnostico_morte_radio,pro,Diagnóstico da morte por rádio (doctor),,parcial,sim,a-provar
+plataforma.diagnostico_morte_radio,sn30,Diagnóstico da morte por rádio (doctor),,não,parcial,
+plataforma.distinguir_clone,dualsense,Distinguir o genuíno do clone,,parcial,parcial,
+plataforma.distinguir_clone,pro,Distinguir o genuíno do clone,,parcial,sim,a-provar
+plataforma.distinguir_clone,sn30,Distinguir o genuíno do clone,,parcial,sim,a-provar
+plataforma.escada_de_output,dualsense,"Escada de reports de OUTPUT por rádio — 0x31 a 0x39, de 64 em 64 bytes",,não,parcial,
+plataforma.escrita_crua,dualsense,Escrita crua por hidraw (qualquer subcomando),,parcial,sim,a-provar
+plataforma.escrita_crua,pro,Escrita crua por hidraw (qualquer subcomando),,sim,não,a-provar
+plataforma.escrita_crua,sn30,Escrita crua por hidraw (qualquer subcomando),,não,não,
+plataforma.feature_f6,dualsense,"FEATURE 0xF6 (547 B) — existe só no rádio, lê VAZIO, função desconhecida",,não,não,
+plataforma.handshake_usb,dualsense,"Handshake USB, baudrate 3M e no-timeout",,não,não,
+plataforma.handshake_usb,pro,"Handshake USB, baudrate 3M e no-timeout",,não,não,
+plataforma.handshake_usb,sn30,"Handshake USB, baudrate 3M e no-timeout",,não,não,
+plataforma.inventario,dualsense,Inventário read-only do controle na interface e na CLI,,sim,sim,a-provar
+plataforma.inventario,pro,Inventário read-only do controle na interface e na CLI,,sim,sim,a-provar
+plataforma.inventario,sn30,Inventário read-only do controle na interface e na CLI,,parcial,parcial,
+plataforma.limitador_subcomando,dualsense,Limitador de subcomando (o que governa toda escrita),,parcial,parcial,
+plataforma.limitador_subcomando,pro,Limitador de subcomando (o que governa toda escrita),,não,não,
+plataforma.limitador_subcomando,sn30,Limitador de subcomando (o que governa toda escrita),,não,não,
+plataforma.link_parametros,dualsense,"Parâmetros do link (supervisão, sniff negociado, latência)",,não,não,
+plataforma.link_parametros,pro,"Parâmetros do link (supervisão, sniff negociado, latência)",,não,sim,a-provar
+plataforma.link_parametros,sn30,"Parâmetros do link (supervisão, sniff negociado, latência)",,não,não,
+plataforma.mapeamento_posicao,dualsense,Mapeamento por posição nos jogos lançados pelo Hefesto,,não,não,
+plataforma.mapeamento_posicao,pro,Mapeamento por posição nos jogos lançados pelo Hefesto,,sim,sim,a-provar
+plataforma.mapeamento_posicao,sn30,Mapeamento por posição nos jogos lançados pelo Hefesto,,parcial,parcial,
+plataforma.modo_relatorio,dualsense,Modo de relatório (SET_REPORT_MODE),,não,não,
+plataforma.modo_relatorio,pro,Modo de relatório (SET_REPORT_MODE),,não,não,
+plataforma.modo_relatorio,sn30,Modo de relatório (SET_REPORT_MODE),,não,não,
+plataforma.nfc,dualsense,NFC / amiibo,,não,não,
+plataforma.nfc,pro,NFC / amiibo,,não,não,
+plataforma.nfc,sn30,NFC / amiibo,,não,não,
+plataforma.porta.estado,dualsense,"Porta das extensões — ler o estado do controle (botões, eixos, gatilhos, bateria) (`estado`)",,parcial,parcial,
+plataforma.porta.botoes,dualsense,Porta das extensões — ler o botão apertado e solto (`botoes`),,parcial,parcial,
+plataforma.porta.entradas,dualsense,"Porta das extensões — ler os analógicos, os gatilhos e o touchpad de cada controle (`entradas`)",,parcial,parcial,
+plataforma.porta.movimento,dualsense,Porta das extensões — ler o giroscópio e o acelerômetro de cada controle (`movimento`),,parcial,parcial,
+plataforma.porta.bateria,dualsense,Porta das extensões — ler a carga da bateria (`bateria`),,parcial,parcial,
+plataforma.porta.conexao,dualsense,Porta das extensões — ler o controle que entra ou sai (o tópico da conexão),,parcial,parcial,
+plataforma.porta.luz,dualsense,Porta das extensões — ler a cor que a barra de luz de cada controle mostra (`luz`),,parcial,parcial,
+plataforma.porta.jogo_vibracao,dualsense,Porta das extensões — ler a vibração que o jogo pede a cada controle (`jogo.vibracao`),,parcial,parcial,
+plataforma.porta.jogo_gatilho,dualsense,Porta das extensões — ler o efeito de gatilho que o jogo pede a cada controle (`jogo.gatilho`),,parcial,parcial,
+plataforma.porta.jogo_haptica,dualsense,Porta das extensões — ler a vibração fina que o jogo envia a cada controle (`jogo.haptica`),,parcial,parcial,
+plataforma.porta.perfil_jogo,dualsense,"Porta das extensões — ler o perfil, o jogo e o estilo em uso em cada controle (`perfil.jogo`)",,parcial,parcial,
+plataforma.porta.jogo_acessorio,dualsense,"Porta das extensões — ler o que o jogo pede a um acessório, passado por outra extensão (`jogo.acessorio`)",,parcial,parcial,
+plataforma.porta.acessorios_gesto,dualsense,Porta das extensões — ler os gestos do botão PS que comandam os acessórios (`acessorios.gesto`),,parcial,parcial,
+plataforma.porta.jogo_som,dualsense,"Porta das extensões — ler o som do jogo (estalo, lado e timbre, sem o áudio) (`jogo.som`)",,parcial,parcial,
+plataforma.porta.microfone_nivel,dualsense,Porta das extensões — ler o volume do microfone de cada controle (`microfone.nivel`),,parcial,parcial,
+plataforma.porta.jogo_identidade,dualsense,"Porta das extensões — ler qual jogo está aberto, a versão e a loja (`jogo.identidade`)",,parcial,parcial,
+plataforma.porta.modo_aba,dualsense,Porta das extensões — ler em que seções de cada controle o modo da extensão está aceso (`modo.aba`),,parcial,parcial,
+plataforma.porta.jogo_memoria,dualsense,Porta das extensões — ler os valores do jogo que a receita declara (`jogo.memoria`),,parcial,parcial,
+plataforma.porta.jogo_tela,dualsense,"Porta das extensões — ler o dano, o clarão, o escuro e o tremor da tela do jogo (`jogo.tela`)",,parcial,parcial,
+plataforma.porta.jogo_estilo,dualsense,Porta das extensões — ler o estilo do jogo aberto (`jogo.estilo`),,parcial,parcial,
+plataforma.porta.sistema_som,dualsense,"Porta das extensões — ler o volume do som do computador, sem o áudio (`sistema.som`)",,parcial,parcial,
+plataforma.porta.escrever_luz,dualsense,Porta das extensões — escrever a cor da luz de um controle (`escrever:luz`),,parcial,parcial,
+plataforma.porta.escrever_vibracao,dualsense,Porta das extensões — escrever a vibração de um controle (`escrever:vibracao`),,parcial,parcial,
+plataforma.porta.escrever_gatilho,dualsense,Porta das extensões — escrever a resistência dos gatilhos (`escrever:gatilho`),,parcial,parcial,
+plataforma.porta.escrever_haptica,dualsense,Porta das extensões — escrever os padrões de vibração fina (`escrever:haptica`),,parcial,parcial,
+plataforma.porta.escrever_som,dualsense,Porta das extensões — escrever um som curto no alto-falante do controle (`escrever:som`),,parcial,parcial,
+plataforma.porta.escrever_leds,dualsense,Porta das extensões — escrever as cinco luzes de jogador (`escrever:leds`),,parcial,parcial,
+plataforma.porta.escrever_luz_do_mic,dualsense,Porta das extensões — acender ou apagar a luz do microfone (`escrever:luz_do_mic`),,parcial,parcial,
+plataforma.porta.escrever_corpo,dualsense,Porta das extensões — escrever o som do jogo na vibração e a vibração ao apertar L2 e R2 (`escrever:corpo`),,parcial,parcial,
+plataforma.porta.escrever_alto_falante,dualsense,Porta das extensões — escrever a fonte e o volume do alto-falante (`escrever:alto_falante`),,parcial,parcial,
+plataforma.porta.escrever_mira,dualsense,Porta das extensões — escrever o peso da mira e o giroscópio ligado ou não (`escrever:mira`),,parcial,parcial,
+plataforma.probe,dualsense,Subir a probe (o controle EXISTIR para o sistema),,sim,sim,a-provar
+plataforma.probe,pro,Subir a probe (o controle EXISTIR para o sistema),,sim,sim,a-provar
+plataforma.probe,sn30,Subir a probe (o controle EXISTIR para o sistema),,sim,desconhecido,a-provar
+plataforma.probe.retry,dualsense,Retry de probe,,sim,sim,a-provar
+plataforma.probe.retry,pro,Retry de probe,,não,sim,a-provar
+plataforma.probe.retry,sn30,Retry de probe,,não,parcial,
+plataforma.referencias_nintendo,dualsense,Referências a Nintendo em src/,,não,não,
+plataforma.referencias_nintendo,pro,Referências a Nintendo em src/,,não,não,
+plataforma.referencias_nintendo,sn30,Referências a Nintendo em src/,,não,não,
+plataforma.religar,dualsense,"Religar o controle que perdeu a probe (o -71 do cabo, a disputa do rádio)",,sim,sim,a-provar
+plataforma.slot_jogador,dualsense,Slot / número de jogador atribuído pelo Hefesto,,parcial,parcial,
+plataforma.slot_jogador,pro,Slot / número de jogador atribuído pelo Hefesto,,sim,sim,a-provar
+plataforma.slot_jogador,sn30,Slot / número de jogador atribuído pelo Hefesto,,parcial,parcial,
+plataforma.sniff,dualsense,Sniff / link policy do rádio,,não,não,
+plataforma.sniff,pro,Sniff / link policy do rádio,,não,sim,a-provar
+plataforma.sniff,sn30,Sniff / link policy do rádio,,não,sim,a-provar
+plataforma.taxa_relatorios,dualsense,Taxa de relatórios de entrada,,parcial,parcial,
+plataforma.taxa_relatorios,pro,Taxa de relatórios de entrada,,não,não,
+plataforma.taxa_relatorios,sn30,Taxa de relatórios de entrada,,não,não,
+plataforma.taxa_relatorios.botao,dualsense,Taxa de relatórios — botão na interface,,não,não,
+plataforma.taxa_relatorios.botao,pro,Taxa de relatórios — botão na interface,,não,não,
+plataforma.taxa_relatorios.botao,sn30,Taxa de relatórios — botão na interface,,não,não,
+plataforma.transporte_radio,dualsense,Transporte de rádio (tipo de link),,parcial,parcial,
+plataforma.transporte_radio,pro,Transporte de rádio (tipo de link),,não,não,
+plataforma.transporte_radio,sn30,Transporte de rádio (tipo de link),,não,não,
+plataforma.udev_autosuspend,dualsense,Regra udev — o controle nunca dorme no barramento USB,,parcial,não,
+plataforma.udev_autosuspend,pro,Regra udev — o controle nunca dorme no barramento USB,,sim,não,a-provar
+plataforma.udev_autosuspend,sn30,Regra udev — o controle nunca dorme no barramento USB,,sim,não,a-provar
+plataforma.vigia_zumbi,dualsense,Vigia de zumbi (link de pé e controle mudo),,parcial,parcial,
+plataforma.vigia_zumbi,pro,Vigia de zumbi (link de pé e controle mudo),,não,parcial,
+plataforma.vigia_zumbi,sn30,Vigia de zumbi (link de pé e controle mudo),,não,parcial,
+plataforma.vpad,dualsense,Gamepad virtual (vpad) que o Hefesto cria,,sim,sim,a-provar
+plataforma.vpad,pro,Gamepad virtual (vpad) que o Hefesto cria,,parcial,parcial,
+plataforma.vpad,sn30,Gamepad virtual (vpad) que o Hefesto cria,,parcial,parcial,
+toque.touchpad,dualsense,Touchpad — os pontos de toque,gamepad/dualsense,sim,sim,a-provar
+toque.touchpad,pro,Touchpad — os pontos de toque,,não,não,
+toque.touchpad,sn30,Touchpad — os pontos de toque,,não,não,
+toque.touchpad.clique,dualsense,Touchpad — o clique (botão),gamepad/dualsense,sim,sim,a-provar
+toque.touchpad.clique,pro,Touchpad — o clique (botão),,não,não,
+toque.touchpad.clique,sn30,Touchpad — o clique (botão),,não,não,
+toque.touchpad.cursor,dualsense,Touchpad — cursor do mouse (o dedo),,sim,sim,a-provar
+toque.touchpad.dedos,dualsense,Touchpad — os dedos na TELA (leitura por slot),,sim,sim,a-provar
+toque.touchpad.cursor,pro,Touchpad — cursor do mouse (o dedo),,não,não,
+toque.touchpad.cursor,sn30,Touchpad — cursor do mouse (o dedo),,não,não,
+toque.touchpad.escrita,dualsense,Touchpad — escrita (qualquer),,não,não,
+toque.touchpad.escrita,pro,Touchpad — escrita (qualquer),,não,não,
+toque.touchpad.escrita,sn30,Touchpad — escrita (qualquer),,não,não,
+vibracao.haptics_vcm,dualsense,Haptics VCM / PCM (motores voice-coil com forma de onda),,sim,sim,a-provar
+vibracao.haptics_vcm,pro,Haptics VCM / PCM (motores voice-coil com forma de onda),,não,não,
+vibracao.haptics_vcm,sn30,Haptics VCM / PCM (motores voice-coil com forma de onda),,não,não,
+vibracao.rumble.direito,dualsense,Rumble — motor DIREITO (weak),,sim,sim,a-provar
+vibracao.rumble.direito,pro,Rumble — motor DIREITO (weak),,não,não,
+vibracao.rumble.direito,sn30,Rumble — motor DIREITO (weak),,não,não,
+vibracao.rumble.esquerdo,dualsense,Rumble — motor ESQUERDO (strong),,sim,sim,a-provar
+vibracao.rumble.esquerdo,pro,Rumble — motor ESQUERDO (strong),,não,não,
+vibracao.rumble.esquerdo,sn30,Rumble — motor ESQUERDO (strong),,não,não,
+vibracao.rumble.ff,dualsense,"Rumble por amplitude (FF_RUMBLE — motor esquerdo = strong, direito = weak)",gamepad/dualsense,sim,sim,a-provar
+vibracao.rumble.ff,pro,"Rumble por amplitude (FF_RUMBLE — motor esquerdo = strong, direito = weak)",,não,não,
+vibracao.rumble.ff,sn30,"Rumble por amplitude (FF_RUMBLE — motor esquerdo = strong, direito = weak)",,não,não,
+vibracao.rumble.frequencia,dualsense,Rumble HD — controle de FREQUÊNCIA por motor,,não,não,
+vibracao.rumble.frequencia,pro,Rumble HD — controle de FREQUÊNCIA por motor,,não,não,
+vibracao.rumble.frequencia,sn30,Rumble HD — controle de FREQUÊNCIA por motor,,não,não,
+vibracao.rumble.habilitar,dualsense,Habilitar o motor no firmware (enable vibration),,parcial,parcial,
+vibracao.rumble.habilitar,pro,Habilitar o motor no firmware (enable vibration),,não,não,
+vibracao.rumble.habilitar,sn30,Habilitar o motor no firmware (enable vibration),,não,não,
+vibracao.rumble.passthrough,dualsense,Rumble do JOGO roteado pelo Hefesto (vpad → físico),gamepad/dualsense,sim,sim,a-provar
+vibracao.rumble.passthrough,pro,Rumble do JOGO roteado pelo Hefesto (vpad → físico),,não,não,
+vibracao.rumble.passthrough,sn30,Rumble do JOGO roteado pelo Hefesto (vpad → físico),,não,não,

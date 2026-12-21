@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import csv
+import io
 import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -19,6 +22,9 @@ GUARDADOS_NO_COMMIT = ("docs/data/ensaios.csv", "scripts/ensaios", "scripts/ensa
 ELO_AO_COMMIT = "/c0d5ee7b0f/"
 MAPA = ".github/CONTRIBUTING.md"
 PACOTE = re.compile(r"^src/hefesto_dualsense4unix/([a-z_]+)/.+\.py$")
+MAPA_DOS_CONTROLES = "docs/data/mapa-controles.csv"
+A_PROVAR = "a-provar"
+TETO_A_PROVAR = 93
 
 
 def caminho_citado(cru: str) -> str | None:
@@ -55,6 +61,34 @@ def fora_do_mapa(mapa: str, existentes: frozenset[str]) -> list[str]:
     return [f"{MAPA}: o pacote {pacote}/ não está no mapa" for pacote in pacotes if f"`{pacote}/" not in mapa]
 
 
+def paridade_sem_prova(texto_do_csv: str, existentes: frozenset[str],
+                       ler: Callable[[str], str] = lambda nome: (RAIZ / nome).read_text(encoding="utf-8"),
+                       teto: int | None = None) -> list[str]:
+    teto = TETO_A_PROVAR if teto is None else teto
+    ruins: list[str] = []
+    a_provar = 0
+    for linha in csv.DictReader(io.StringIO(texto_do_csv)):
+        chave, controle = (linha.get("chave") or "").strip(), (linha.get("controle") or "").strip()
+        prova = (linha.get("prova") or "").strip()
+        afirma = "sim" in ((linha.get("cabo_aciona") or "").strip(), (linha.get("radio_aciona") or "").strip())
+        if prova == A_PROVAR:
+            a_provar += 1
+        elif not prova:
+            ruins += [f"{MAPA_DOS_CONTROLES}: `{chave}` (`{controle}`) afirma `sim` sem prova"] if afirma else []
+        elif prova not in existentes:
+            ruins.append(f"{MAPA_DOS_CONTROLES}: a prova `{prova}` não existe")
+        elif not prova.startswith("tests/"):
+            ruins.append(f"{MAPA_DOS_CONTROLES}: a prova `{prova}` não mora em tests/")
+        elif chave not in ler(prova):
+            ruins.append(f"{MAPA_DOS_CONTROLES}: a prova `{prova}` não fala de `{chave}`")
+    if a_provar > teto:
+        ruins.append(f"{MAPA_DOS_CONTROLES}: {a_provar} células `{A_PROVAR}`, acima do teto {teto}")
+    elif a_provar < teto:
+        ruins.append(f"{MAPA_DOS_CONTROLES}: {a_provar} células `{A_PROVAR}`; baixe o TETO_A_PROVAR de {teto} "
+                     f"para {a_provar}")
+    return ruins
+
+
 def main() -> int:
     saida = subprocess.run(["git", "ls-files"], cwd=RAIZ, capture_output=True, text=True, check=True)
     existentes = frozenset(saida.stdout.splitlines())
@@ -64,6 +98,7 @@ def main() -> int:
                        for nome in existentes if nome.startswith("tests/") and nome.endswith(".py"))
     ruins = achados(textos, existentes, testes)
     ruins += fora_do_mapa(textos.get(MAPA, ""), existentes)
+    ruins += paridade_sem_prova((RAIZ / MAPA_DOS_CONTROLES).read_text(encoding="utf-8"), existentes)
     print("\n".join(ruins))
     return 1 if ruins else 0
 
