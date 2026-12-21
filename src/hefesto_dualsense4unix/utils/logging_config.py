@@ -300,6 +300,7 @@ class AgregadoDoDiario:
         campos = self.eventos.get(nome) if isinstance(nome, str) else None
         if campos is None:
             return evento
+        somados = CAMPOS_SOMADOS_NO_AGREGADO.get(str(nome), ())
         chave = (nome, *(repr(evento.get(c)) for c in campos))
         with self._trava:
             agora = self.relogio()
@@ -310,7 +311,7 @@ class AgregadoDoDiario:
                 janela.recente = dict(evento)
                 if nome in EVENTOS_COM_MEDIDA:
                     janela.medir(evento)
-                janela.somar(evento, CAMPOS_SOMADOS_NO_AGREGADO.get(nome, ()))
+                janela.somar(evento, somados)
                 self._ultimas[chave] = (agora, janela.largura)
                 if janela.contagem == 1:
                     self._agendar(chave, janela, janela.largura - (agora - janela.inicio))
@@ -322,7 +323,7 @@ class AgregadoDoDiario:
                 evento["vezes"] = janela.contagem + 1
                 evento["janela_s"] = janela.largura
                 evento.update(janela.resumo())
-                janela.somar(evento, CAMPOS_SOMADOS_NO_AGREGADO.get(nome, ()))
+                janela.somar(evento, somados)
                 evento.update(janela.somas)
         return evento
 
