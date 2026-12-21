@@ -8555,7 +8555,8 @@ def test_a_lista_mostra_so_os_marcados_com_o_aberto_o_conjunto_e_a_busca(
                      r'<span class="mj-valor">Livre</span>', html, re.S), "o jogo do perfil se marca"
     assert re.search(rf'<div class="mj-jogo" id="mod-op-jogos-{UM_E25}">.*?'
                      r'<span class="mj-valor">Clicker</span>', html, re.S)
-    assert "mj-vai" not in html and 'data-gesto="opcao-por-jogo"' not in html
+    assert "mj-vai" not in html and 'data-gesto="opcao-por-jogo"' not in html, (
+        "D-2012-O-VALOR-DE-CADA-JOGO-FICA-NA-LISTA-SEM-BOTAO")
     a07.guardar_opcao_da_modificacao(ctx, {"v": f"toque:jogos:{DOIS_E25}", "evento": "change"},
                                      ponte)
     assert _no_disco(lar)["jogos"] == [UM_E25, SEM_PERFIL], "desmarcar tira o jogo"
@@ -9515,8 +9516,9 @@ def test_a_janela_segue_o_jogo_do_perfil_ativo_grava_nele_e_volta_ao_padrao(
     instalar(**_opcoes_da_extensao())
     ponte = _PonteE4({"jogo": UM_E29})
     html = exp.janela_pintada(abrir(ponte)["blocos"])
-    assert _topo(html) == "Toque · Jogo um"
-    assert 'data-gesto="opcao-por-jogo"' not in html and "Para qual jogo" not in html
+    assert _topo(html) == "Toque · Jogo um", "D-2012-A-JANELA-DA-EXTENSAO-SEGUE-O-PERFIL-ATIVO"
+    assert 'data-gesto="opcao-por-jogo"' not in html and "Para qual jogo" not in html, (
+        "D-2012-A-JANELA-DO-IMERSAO-SEM-SELETOR")
     assert "Configurar ·" not in html and "pc-para" not in html
     assert "opcao-ao-padrao" not in html and "lanc-selo" not in html
 
@@ -9541,7 +9543,8 @@ def test_sem_jogo_no_perfil_ativo_a_janela_vale_para_todo_jogo_e_grava_no_padrao
     _perfis_e29(ctx, ativo)
     instalar(**_opcoes_da_extensao())
     ponte = _PonteE4({"jogo": UM_E29})
-    assert _topo(exp.janela_pintada(abrir(ponte)["blocos"])) == f"Toque · {exp.TODO_JOGO}"
+    assert _topo(exp.janela_pintada(abrir(ponte)["blocos"])) == f"Toque · {exp.TODO_JOGO}", (
+        "D-2012-A-JANELA-DA-EXTENSAO-SEGUE-O-PERFIL-ATIVO")
     a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:forca", "valor": "60", "evento": "change"}, ponte)
     assert _forca_no_disco(lar) == 60
