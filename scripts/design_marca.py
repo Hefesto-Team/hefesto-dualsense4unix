@@ -659,6 +659,42 @@ def _filhos_de_desenho(el) -> list:
     return [c for c in el if isinstance(c.tag, str) and _local(c) not in SEM_DESENHO and not c.get("id")]
 
 
+def sem_o_filtro(texto: str | bytes) -> str:
+    raiz = _ler(texto)
+    for el in list(raiz.iter(f"{{{SVG}}}filter")):
+        pai = el.getparent()
+        pai.remove(el)
+        if _local(pai) == "defs" and not len(pai):
+            pai.getparent().remove(pai)
+    for el in raiz.iter():
+        if isinstance(el.tag, str):
+            el.attrib.pop("filter", None)
+    return _escrever(raiz)
+
+
+def _devolver_os_filtros(original: str | bytes, para) -> None:
+    de = _ler(limpar(original))
+    por_id = {el.get("id"): el for el in de.iter() if isinstance(el.tag, str) and el.get("id")}
+    for el in para.iter():
+        if not isinstance(el.tag, str) or el.get("id") not in por_id:
+            continue
+        origem = por_id[el.get("id")]
+        pares = [(origem, el)]
+        filhos_o, filhos_n = _filhos_de_desenho(origem), _filhos_de_desenho(el)
+        if len(filhos_o) == len(filhos_n):
+            pares += list(zip(filhos_o, filhos_n, strict=True))
+        for a, b in pares:
+            if a.get("filter") and not b.get("filter"):
+                b.set("filter", a.get("filter"))
+    ja = {el.get("id") for el in para.iter(f"{{{SVG}}}filter")}
+    faltam = [el for el in de.iter(f"{{{SVG}}}filter") if el.get("id") not in ja]
+    if faltam:
+        defs = etree.Element(f"{{{SVG}}}defs")
+        for el in faltam:
+            defs.append(copy.deepcopy(el))
+        para.insert(0, defs)
+
+
 def transplantar(original: str | bytes, devolvido: str | bytes) -> tuple[str, list[str]]:
     o = _ler(original)
     n = _ler(limpar(devolvido))
@@ -673,6 +709,7 @@ def transplantar(original: str | bytes, devolvido: str | bytes) -> tuple[str, li
         if len(filhos_o) == len(filhos_n):
             for a, b in zip(filhos_o, filhos_n, strict=True):
                 _copiar_ganchos(a, b)
+    _devolver_os_filtros(original, n)
     ja = {e.text or "" for e in n.iter(f"{{{SVG}}}style")}
     for i, estilo in enumerate(o.iter(f"{{{SVG}}}style")):
         if (estilo.text or "") not in ja:
@@ -719,6 +756,8 @@ def _exportar_svg(raiz: Path, destino: Path, origem: Path, caminho: str, tipo: s
     limpo = limpar(texto, 512)
     if not mesma_figura(texto, limpo):
         falhas.append(f"{_rel(raiz, origem)}: o SVG limpo não desenha igual ao original")
+    if tipo == "controle":
+        limpo = sem_o_filtro(limpo)
     alvo = destino / caminho
     alvo.parent.mkdir(parents=True, exist_ok=True)
     alvo.write_text(limpo, encoding="utf-8")
@@ -849,7 +888,7 @@ def _importar_controles(raiz: Path, marca: Path, aplicar: bool, linhas: list[str
         if novo is None:
             continue
         antigo = alvo.read_text(encoding="utf-8")
-        if mesma_figura(antigo, novo):
+        if mesma_figura(sem_o_filtro(limpar(antigo, 512)), novo):
             continue
         rel = _rel(raiz, alvo)
         if _estrutural(_ler(antigo)):
