@@ -57,7 +57,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libhidapi-dev libhidapi-hidraw0 libudev-dev libxi-dev \
-            bubblewrap librsvg2-common libopus0 xvfb dbus-x11
+            bubblewrap librsvg2-common librsvg2-bin libopus0 xvfb dbus-x11
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           pip install -c constraints.txt -e ".[dev]"
       - name: A suíte, sem o GTK do sistema
@@ -81,7 +81,7 @@ jobs:
             libgirepository-1.0-1 libgtk-3-0 libcairo2 libcairo-gobject2 \
             libhidapi-dev libhidapi-hidraw0 libudev-dev libxi-dev \
             xvfb dbus-x11 \
-            librsvg2-2 librsvg2-common gir1.2-rsvg-2.0 \
+            librsvg2-2 librsvg2-common librsvg2-bin gir1.2-rsvg-2.0 \
             gir1.2-webkit2-4.1 libopus0 bubblewrap \
             fonts-space-grotesk-ttf fonts-jetbrains-mono
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true

@@ -330,3 +330,15 @@ def test_nenhum_svg_versionado_e_copia_com_outra_cor():
     copias = _repetidos(
         lambda arquivo: re.sub(r"#[0-9a-fA-F]{3,8}\b", "#cor", arquivo.read_text(encoding="utf-8")).encode())
     assert not copias, f"desenho repetido com outra cor: {copias}"
+
+
+def test_todo_job_do_ci_que_roda_a_suite_tem_o_rsvg_convert_que_o_desenho_chama() -> None:
+    import yaml
+
+    jobs = yaml.safe_load((RAIZ / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
+    sem = [
+        nome for nome, job in jobs.items()
+        if any("rodar-a-suite.sh" in str(p.get("run", "")) for p in job.get("steps", []))
+        and not any("librsvg2-bin" in str(p.get("run", "")) for p in job.get("steps", []))
+    ]
+    assert sem == [], f"o scripts/design_marca.py chama o rsvg-convert, do librsvg2-bin: {sem}"
