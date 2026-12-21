@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 from array import array
 from dataclasses import dataclass, field
+from typing import TypeVar
 
 TAXA_DO_BLOCO = 3000
 AMOSTRAS_POR_CANAL = 32
@@ -53,15 +54,19 @@ def frente_reamostrada(esquerdo: array[int], direito: array[int]) -> bytes:
 
 JOELHO = 24000
 _TETO = 32767
-_RAZAO = (_TETO - JOELHO) / (2 * _TETO - JOELHO)
+TETO_DA_MISTURA = 0.9
+_JOELHO_DA_VIBRACAO = round(TETO_DA_MISTURA * _TETO)
+
+_N = TypeVar("_N", int, float)
 
 
-def _com_joelho(soma: int) -> int:
-    modulo = -soma if soma < 0 else soma
-    if modulo <= JOELHO:
-        return soma
-    dobrado = min(JOELHO + round((modulo - JOELHO) * _RAZAO), _TETO)
-    return -dobrado if soma < 0 else dobrado
+def _com_joelho(valor: _N, joelho: int = JOELHO) -> _N:
+    modulo = -valor if valor < 0 else valor
+    if modulo <= joelho:
+        return valor
+    razao = (_TETO - joelho) / (2 * _TETO - joelho)
+    dobrado = min(joelho + round((modulo - joelho) * razao), _TETO)
+    return -dobrado if valor < 0 else dobrado
 
 
 def somar_com_saturacao(base: bytes, outro: bytes) -> bytes:
@@ -136,7 +141,8 @@ class ConversorDeHaptica:
         return bytes(saida)
 
     def _para_int8(self, valor: float) -> int:
-        escalado = round(valor * self.ganho * _PICO_INT8 / _PICO_INT16)
+        dobrado = _com_joelho(valor * self.ganho, _JOELHO_DA_VIBRACAO)
+        escalado = round(dobrado * _PICO_INT8 / _PICO_INT16)
         if escalado > _PICO_INT8:
             escalado = _PICO_INT8
         elif escalado < -_PICO_INT8:
@@ -199,6 +205,7 @@ __all__ = [
     "QUADROS_POR_BLOCO",
     "TAXA_DE_ENTRADA",
     "TAXA_DO_BLOCO",
+    "TETO_DA_MISTURA",
     "ConversorDeHaptica",
     "SeparadorDaFrente",
     "bloco_de_silencio",

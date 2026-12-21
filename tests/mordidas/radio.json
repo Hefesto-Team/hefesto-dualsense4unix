@@ -39,7 +39,7 @@
   {
    "o_que": "a soma de duas ondas altas pelo rádio dobra no joelho e não achata o topo",
    "arquivo": "src/hefesto_dualsense4unix/integrations/haptica_bt.py",
-   "de": "    dobrado = min(JOELHO + round((modulo - JOELHO) * _RAZAO), _TETO)\n",
+   "de": "    dobrado = min(joelho + round((modulo - joelho) * razao), _TETO)\n",
    "para": "    dobrado = min(modulo, _TETO)\n",
    "antigos": [
     "tests/unit/test_a_soma_do_radio_nao_corta.py"

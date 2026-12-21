@@ -5934,6 +5934,71 @@ def test_cada_jogador_sai_no_mesmo_nivel_no_cabo_e_no_radio_em_toda_frequencia()
                 f"P{jogador} a {hz} Hz: o rádio passou do teto")
 
 
+A_TEXTURA_FRACA_DOBRA_SEM_CORTAR = "D-2710-A-HAPTICA-VAI-DE-0-A-100-COM-O-MESMO-FATOR"
+
+_O_QUE_O_JOGO_ESCREVE_ATRAS = (0.67, 0.8, 0.9)
+
+
+def _o_seno_do_jogo_nos_canais_de_tras(amplitude: float) -> bytes:
+    taxa = haptica_bt.TAXA_DE_ENTRADA
+    seno = np.sin(2 * np.pi * 160 * np.arange(taxa) / taxa)
+    quadros = np.zeros((taxa, haptica_bt.CANAIS_DE_ENTRADA), dtype="<i2")
+    quadros[:, list(haptica_bt.CANAIS_DOS_MOTORES)] = np.round(amplitude * 32767 * seno)[:, None]
+    return quadros.tobytes()
+
+
+def _maior_corrida_de_iguais(motor: np.ndarray) -> int:
+    maior = corrida = 1
+    for antes, agora in pairwise(motor.tolist()):
+        corrida = corrida + 1 if antes == agora != 0 else 1
+        maior = max(maior, corrida)
+    return maior
+
+
+@pytest.mark.parametrize("pct", _PCTS)
+@pytest.mark.parametrize("amplitude", _O_QUE_O_JOGO_ESCREVE_ATRAS)
+def test_o_que_o_jogo_escreve_atras_dobra_no_teto_e_nao_corta_pelo_radio(
+    pct: int, amplitude: float
+) -> None:
+    pcm = _o_seno_do_jogo_nos_canais_de_tras(amplitude)
+    jogadores = [haptica_bt.ConversorDeHaptica(ganho=fator_da_haptica(pct)) for _ in range(4)]
+    saidas: list[list[bytes]] = [[] for _ in jogadores]
+    pedaco = 1000 * haptica_bt.CANAIS_DE_ENTRADA * 2
+    for inicio in range(0, len(pcm), pedaco):
+        for conversor, saida in zip(jogadores, saidas, strict=True):
+            saida.extend(conversor.alimentar(pcm[inicio:inicio + pedaco]))
+    for jogador, saida in enumerate(saidas, start=1):
+        amostras = np.frombuffer(b"".join(saida), dtype=np.int8).astype(int)
+        assert amostras.size == 5952
+        no_teto = int(np.sum(np.abs(amostras) >= haptica_bt._PICO_INT8))
+        assert no_teto == 0, (
+            f"P{jogador} a {pct} %: {no_teto} amostras cortadas em ±127 ({A_TEXTURA_FRACA_DOBRA_SEM_CORTAR})")
+        for motor in (amostras[0::2], amostras[1::2]):
+            assert _maior_corrida_de_iguais(motor) <= 3, f"P{jogador} a {pct} %: o pico virou patamar"
+    assert len({b"".join(s) for s in saidas}) == 1, "um jogador saiu diferente do outro com a mesma força"
+
+
+_PARA_INT8_DE_HOJE = {
+    (12000, 1.0): 47, (12000, 1.5): 70, (12000, 2.0): 93, (24000, 1.0): 93,
+    (-12000, 1.0): 209, (-12000, 1.5): 186, (-12000, 2.0): 163, (-24000, 1.0): 163,
+}
+
+_PARA_INT8_DOBRADO = {(24000, 1.5): 117, (24000, 2.0): 121, (-24000, 1.5): 139, (-24000, 2.0): 135}
+
+
+def test_abaixo_do_teto_da_mistura_a_vibracao_do_radio_sai_igual_bit_a_bit() -> None:
+    for (valor, fator), esperado in {**_PARA_INT8_DE_HOJE, **_PARA_INT8_DOBRADO}.items():
+        assert haptica_bt.ConversorDeHaptica(ganho=fator)._para_int8(valor) == esperado
+    joelho = eh.TETO_DA_MISTURA * 32767
+    for fator in (0.5, 1.0, 1.5, 2.0):
+        conversor = haptica_bt.ConversorDeHaptica(ganho=fator)
+        for valor in range(-32768, 32768, 7):
+            if abs(valor * fator) <= joelho - 1:
+                assert conversor._para_int8(valor) == round(valor * fator * 127 / 32768) & 0xFF
+    acima = [haptica_bt.ConversorDeHaptica(ganho=2.0)._para_int8(v) for v in (15000, 20000, 24000, 32767)]
+    assert acima == sorted(acima) and len(set(acima)) == 4 and max(acima) <= haptica_bt._PICO_INT8
+
+
 def _tocador_do_cabo(
     cabo: HapticaDoCabo, pedido: list[float], relogio: list[float]
 ) -> eh.TocadorDoRumble:

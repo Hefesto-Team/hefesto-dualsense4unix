@@ -41,7 +41,7 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     marca_do_aparelho,
 )
 from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
-from hefesto_dualsense4unix.integrations.haptica_bt import TAXA_DE_ENTRADA
+from hefesto_dualsense4unix.integrations.haptica_bt import TAXA_DE_ENTRADA, TETO_DA_MISTURA
 from hefesto_dualsense4unix.integrations.vestido_de_dualsense import (
     PID_DUALSENSE,
     VID_SONY,
@@ -659,7 +659,6 @@ _SENO_DO_FRACO = np.array(_seno(FREQUENCIA_DO_FRACO_HZ), dtype=np.float64)
 _BLOCO_MUDO = bytes(QUADROS_POR_BLOCO * _BYTES_POR_QUADRO)
 _FLOAT32_LE = np.dtype("<f4")
 
-TETO_DA_MISTURA = 0.9
 JOELHO_DA_MISTURA = 0.85
 ATAQUE_DO_LIMITADOR_QUADROS = 48
 SOLTURA_DO_LIMITADOR_S = 0.08
