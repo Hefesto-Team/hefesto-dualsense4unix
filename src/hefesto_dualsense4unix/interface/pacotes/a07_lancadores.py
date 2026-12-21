@@ -1587,11 +1587,12 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         desligada=x.desligada or "",
         do_jogo=_MEXIDA.jogo[1] if _tem_o_proprio(manifesto, x, proprios) else "",
         no_padrao=_dito_na_tela(x, guardados[x.id]) if _tem_o_proprio(manifesto, x, proprios)
-        else "",
+        else "", lugar=x.lugar or "",
         **_pecas_da_linha(manifesto, x, valores, mod_id))
         for x in manifesto.opcoes
         if (x.id in aparecem or retrato is not None) and x.id != manifesto.chave
-        and (x.tipo != "memoria" or jogo) and x.tipo != "nativo"]
+        and (x.tipo != "memoria" or jogo)
+        and (x.tipo != "nativo" or (retrato is None and bool(_appid_da_chave(jogo))))]
     chave = bool(guardados[manifesto.chave]) if manifesto.chave else None
     _MEXIDA.apagadas = frozenset(o.id for o in linhas if o.tipo == "ligado" and not o.valor)
     _MEXIDA.mao = _mao_da_janela(manifesto, valores)
@@ -1614,7 +1615,9 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         vivo=_vivo_da_janela(manifesto, estado), abas=tuple(manifesto.abas),
         vereditos=_MEXIDA.vereditos, ultimas=_ultimas_da_janela(estado),
         espera_o_sim=_o_que_a_atualizacao_espera(item), jogo=_MEXIDA.jogo[1],
-        vibra_com=_MEXIDA.vibra_com, tintas=_MEXIDA.tintas, **_pecas_da_janela(manifesto, mod_id))
+        vibra_com=_MEXIDA.vibra_com, tintas=_MEXIDA.tintas,
+        selos=any(x.tipo == "nativo" for x in manifesto.opcoes),
+        fora_de_cena=jogo != _o_jogo_em_cena(), **_pecas_da_janela(manifesto, mod_id))
 
 
 def _donos_do_conjunto(manifesto: Any, escolha_id: str) -> list[Any]:
@@ -3401,7 +3404,8 @@ def _muda_com_o_estado(manifesto: Any) -> bool:
 
 def _o_que_muda_a_janela(manifesto: Any, estado: dict[str, Any] | None
                          ) -> tuple[tuple[str, ...] | None, str, bool, bool, tuple[str, ...]]:
-    lidos = (*sorted(exp.leituras_do_estado(estado)), *_o_que_as_pecas_leem(manifesto, estado))
+    lidos = (*sorted(exp.leituras_do_estado(estado)), *_o_que_as_pecas_leem(manifesto, estado),
+             *_o_que_os_selos_leem(estado))
     if not _muda_com_o_estado(manifesto):
         return (), "", False, False, lidos
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (
@@ -3414,6 +3418,17 @@ def _o_que_muda_a_janela(manifesto: Any, estado: dict[str, Any] | None
     jogo = _MEXIDA.jogo[0]
     return (presentes, jogo, bool(jogo) and ChavesDaMemoria(arquivo_das_chaves()).ligada(jogo),
             _o_nativo_ligado(jogo), lidos)
+
+
+def _o_que_os_selos_leem(estado: dict[str, Any] | None) -> tuple[str, ...]:
+    trilhas = exp.trilhas_do_estado(estado)
+    if trilhas is None:
+        return ()
+    situacao = (estado or {}).get("situacao")
+    calado = (str(situacao.get("frase") or "") if isinstance(situacao, dict)
+              and situacao.get("estado") == "calado" else None)
+    return (*(f"trilha:{t}={v}" for t, v in sorted(trilhas.items())),
+            f"em-cena:{(estado or {}).get('jogo')}", f"calado:{calado}")
 
 
 def _appid_da_chave(jogo: str) -> str:

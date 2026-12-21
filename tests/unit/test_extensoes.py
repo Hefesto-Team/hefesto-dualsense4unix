@@ -8250,6 +8250,121 @@ def test_as_trilhas_do_estado_chegam_a_janela_e_a_forma_torta_recusa(curto: path
     asyncio.run(corrida())
 
 
+SELOS_E23 = "D-2012-O-QUE-AGE-EM-TRES-SELOS"
+
+
+PILULAS_E23 = "D-2012-AS-CHAVES-DAS-TRILHAS-SAO-PILULAS"
+
+
+FORCA_E23 = {"id": "forca", "rotulo": "Intensidade", "tipo": "deslizante", "minimo": 0,
+             "maximo": 100, "passo": 5, "padrao": 100, "unidade": "%", "lugar": "topo",
+             "grupo": "Sentidos"}
+
+
+TRILHAS_DE_ESPERA = {"jogo": "em_espera", "memoria": "desligada", "universal": "agindo"}
+
+
+@pytest.fixture
+def janela_dos_selos(lar: Any, ctx: Any, tmp_path: pathlib.Path,
+                     monkeypatch: pytest.MonkeyPatch) -> Any:
+    a07 = _a07()
+    a07._MEXIDA.limpar()
+    monkeypatch.setattr(a07, "_AGORA", a07._Agora())
+    monkeypatch.setattr(a07, "_VIVA", a07._Viva())
+    monkeypatch.setattr(a07, "_anticheat_de", lambda jogo: "")
+    _instalar(ctx, _fonte(tmp_path, permissoes=(ESTADO, IDENTIDADE_E23, MEMORIA),
+                          opcoes=[NATIVO_E23, CHAVE_E23, FORCA_E23, PULSO_E23],
+                          extra={"agora": ["linhas"]}))
+    _perfil_e23(ctx)
+
+    def abrir(ponte: _PonteE4) -> str:
+        return str(a07.configurar_modificacao(ctx, {"v": "toque"}, ponte)["blocos"]["#mod-janela"])
+
+    yield a07, abrir
+    a07._MEXIDA.limpar()
+
+
+def _selos(html: str) -> list[tuple[str, str, str, str]]:
+    return [(t, classe, gesto, diz) for classe, t, gesto, diz in re.findall(
+        r'class="modo-auto mj-selo([^"]*)"[^>]*?data-trilha="(\w+)"'
+        r'(?: data-gesto="([^"]+)")?[^>]*>.*?<span class="mj-selo-diz">([^<]*)</span>', html)]
+
+
+def _faixa_dos_selos(html: str) -> str:
+    achado = re.search(r'<div class="mj-selos" id="mod-selos">(.*?)</div>\s*<div class="ja-corpo',
+                       html, re.S)
+    return achado.group(1) if achado else ""
+
+
+def test_os_tres_selos_dizem_o_que_age_com_as_chaves_e_a_intensidade(
+        janela_dos_selos: Any) -> None:
+    _, abrir = janela_dos_selos
+    estado = {"ligado": True, "jogo": JOGO_E23, "trilhas": dict(TRILHAS_DE_ESPERA),
+              "situacao": {"estado": "tocando", "frase": "Tocando o ajuste do jogo"},
+              "linhas": [{"rotulo": "Tensão da cena", "valor": "Alta"},
+                         {"rotulo": "Estilo", "valor": "Terror"}]}
+    html = abrir(_PonteE4(estado))
+    selos = _selos(html)
+    assert [s[0] for s in selos] == ["jogo", "memoria", "universal"], (SELOS_E23, selos)
+    assert [s[3] for s in selos] == ["Em espera", "Desligada", "Agindo"], (SELOS_E23, selos)
+    assert ["agindo" in s[1] for s in selos] == [False, False, True], (
+        SELOS_E23, "aceso não é só o selo que age", selos)
+    assert [s[2] for s in selos] == [exp.GESTO_DO_NATIVO, exp.GESTO_DA_MEMORIA, ""], (
+        PILULAS_E23, "a chave não mora na pílula da trilha", selos)
+    assert html.count(f'data-gesto="{exp.GESTO_DA_MEMORIA}"') == 1, (
+        PILULAS_E23, "a chave da memória ficou também na barra")
+    faixa = _faixa_dos_selos(html)
+    assert 'data-v="toque:forca"' in faixa and html.count('data-v="toque:forca"') == 1, (
+        TRILHAS_E23, "a Intensidade não subiu à faixa dos selos, ou ficou também na barra")
+    assert "Tocando" not in html and "Tensão da cena" not in html and "fx-par" not in html, (
+        TRILHAS_E23, "a faixa com trilhas repete a situação e os pares")
+
+
+def test_trocar_as_trilhas_redesenha_os_selos_da_janela_aberta(
+        janela_dos_selos: Any, ctx: Any) -> None:
+    a07, abrir = janela_dos_selos
+    ponte = _PonteE4({"ligado": True, "jogo": JOGO_E23, "trilhas": dict(TRILHAS_DE_ESPERA)})
+    abrir(ponte)
+    ponte.estado["trilhas"] = {"jogo": "agindo", "memoria": "agindo", "universal": "em_espera"}
+    a07._AGORA.ler("toque", ponte)
+    selos = _selos(exp.janela_pintada(a07._a_pintura_agora(ctx)["blocos"]))
+    assert ["agindo" in s[1] for s in selos] == [True, True, False], (
+        SELOS_E23, "as trilhas novas não redesenharam a janela, ou o núcleo escolheu uma", selos)
+
+
+def test_fora_de_cena_nenhum_selo_age_e_cada_chave_diz_o_guardado(
+        janela_dos_selos: Any) -> None:
+    _, abrir = janela_dos_selos
+    agindo = {"jogo": "agindo", "memoria": "agindo", "universal": "agindo"}
+    selos = _selos(abrir(_PonteE4({"ligado": True, "jogo": OUTRO_E23, "trilhas": agindo})))
+    assert [s[3] for s in selos] == ["Em espera", "Desligada", "Em espera"], (
+        SELOS_E23, "o selo de outro jogo disse o que age no jogo em cena", selos)
+    assert not any("agindo" in s[1] for s in selos), selos
+    parada = _selos(abrir(_PonteE4({"ligado": False})))
+    assert [s[3] for s in parada] == ["Em espera", "Desligada", "Em espera"], parada
+
+
+def test_calado_o_selo_aceso_espera_com_a_frase_na_dica(janela_dos_selos: Any) -> None:
+    _, abrir = janela_dos_selos
+    html = abrir(_PonteE4({"ligado": True, "jogo": JOGO_E23, "trilhas": dict(TRILHAS_DE_ESPERA),
+                           "situacao": {"estado": "calado", "frase": "O jogo vibra sozinho"}}))
+    universal = re.search(r'<span class="modo-auto mj-selo[^"]*"[^>]*data-trilha="universal"'
+                          r'[^>]*>', html)
+    assert universal and 'data-dica="O jogo vibra sozinho"' in universal.group(0), (
+        TRILHAS_E23, "a frase do Calado não foi à dica do selo")
+    assert _selos(html)[2][3] == "Em espera" and "Calado" not in html
+
+
+def test_o_manifesto_aceita_uma_opcao_no_topo_e_so_deslizante() -> None:
+    perm = [ESTADO]
+    certo = Manifesto.model_validate(_manifesto_e4(opcoes=[FORCA_E23], permissoes=perm))
+    assert certo.opcoes[0].lugar == "topo"
+    for opcoes_, frase in (([FORCA_E23, {**FORCA_E23, "id": "outra"}], "mais de uma opção no topo"),
+                           ([{**PULSO_E23, "lugar": "topo"}], "só o deslizante mora no topo")):
+        with pytest.raises(ValidationError, match=re.escape(frase)):
+            Manifesto.model_validate(_manifesto_e4(opcoes=opcoes_, permissoes=perm))
+
+
 def _linhas_das_opcoes(html: str) -> set[str]:
     return set(re.findall(r'data-gesto="guardar-opcao-da-modificacao" data-v="toque:([^":]+)',
                           html))

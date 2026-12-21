@@ -686,6 +686,7 @@ class OpcaoDaJanela(NamedTuple):
     partes: tuple[tuple[str, str], ...] = ()
     ritmos: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = ()
     movidas: tuple[OpcaoDaJanela, ...] = ()
+    lugar: str = ""
 
 
 GESTO_AO_PADRAO = "opcao-ao-padrao"
@@ -794,6 +795,77 @@ def _chave_da_memoria(o: OpcaoDaJanela) -> str:
 
 def pedido_da_chave(ligada: bool) -> str:
     return f' data-ligado="{"0" if ligada else "1"}"'
+
+
+TRILHAS_DOS_SELOS = (("jogo", "Jogo", "nativo"), ("memoria", "Memória", "memoria"),
+                     ("universal", "Universal", ""))
+PALAVRA_DA_TRILHA = {"agindo": "Agindo", "desligada": "Desligada", "em_espera": "Em espera"}
+GESTO_DO_SELO = {"nativo": GESTO_DO_NATIVO, "memoria": GESTO_DA_MEMORIA}
+LUGAR_DO_TOPO = "topo"
+
+
+def trilhas_do_estado(estado: Mapping[str, Any] | None) -> dict[str, str] | None:
+    trilhas = estado.get("trilhas") if estado and estado.get("ligado") is True else None
+    if not isinstance(trilhas, Mapping) or set(trilhas) != {t for t, _r, _c in TRILHAS_DOS_SELOS} \
+            or any(v not in PALAVRA_DA_TRILHA for v in trilhas.values()):
+        return None
+    return {str(t): str(v) for t, v in trilhas.items()}
+
+
+def _trilhas_guardadas(chaves: Mapping[str, OpcaoDaJanela]) -> dict[str, str]:
+    return {t: ("em_espera" if not tipo or (tipo in chaves and chaves[tipo].valor is True)
+                else "desligada") for t, _r, tipo in TRILHAS_DOS_SELOS}
+
+
+def _selo_html(trilha: str, rotulo: str, estado: str, chave: OpcaoDaJanela | None,
+               dica: str) -> str:
+    classe = " agindo" if estado == "agindo" else ""
+    palavra = PALAVRA_DA_TRILHA[estado]
+    if chave is not None and chave.pede:
+        classe, palavra, dica = f"{classe} pede", ROTULO_DO_SIM, chave.pede
+    dica = dica or (chave.dica if chave is not None else "")
+    atributo = f' data-dica="{_a(dica)}"' if dica else ""
+    corpo = f'<span class="p"></span>{_e(rotulo)}<span class="mj-selo-diz">{_e(palavra)}</span>'
+    if chave is None:
+        return (f'<span class="modo-auto mj-selo sem-chave{classe}" data-trilha="{trilha}"'
+                f'{atributo}>{corpo}</span>')
+    return (f'<button class="modo-auto mj-selo{classe}" type="button" data-trilha="{trilha}" '
+            f'data-gesto="{GESTO_DO_SELO[chave.tipo]}" data-v="{_a(chave.mod)}" '
+            f'aria-pressed="{str(chave.valor is True).lower()}"{atributo}>{corpo}</button>')
+
+
+def faixa_dos_selos_html(opcoes: Sequence[OpcaoDaJanela], estado: Mapping[str, Any] | None, *,
+                         selos: bool, fora_de_cena: bool) -> str:
+    chaves = {o.tipo: o for o in opcoes if o.tipo in GESTO_DO_SELO}
+    vivas = None if fora_de_cena else trilhas_do_estado(estado)
+    situacao = (estado or {}).get("situacao") if vivas else None
+    calado = str(situacao.get("frase") or "") if isinstance(situacao, Mapping) \
+        and situacao.get("estado") == "calado" else None
+    trilhas = vivas or _trilhas_guardadas(chaves)
+    pilulas = ""
+    for t, rotulo, tipo in TRILHAS_DOS_SELOS if selos else ():
+        agindo = trilhas[t] == "agindo"
+        pilulas += _selo_html(t, rotulo, "em_espera" if agindo and calado is not None
+                              else trilhas[t], chaves.get(tipo) if tipo else None,
+                              (calado or "") if agindo else "")
+    topo = next((o for o in opcoes if o.lugar == LUGAR_DO_TOPO), None)
+    medida = ""
+    if topo is not None:
+        dica = f' data-dica="{_a(topo.dica)}"' if topo.dica else ""
+        medida = (f'<div class="mj-selo-topo"{dica}><span class="mj-selo-rot">{_e(topo.rotulo)}'
+                  f"</span>{_controle_da_opcao(topo)}</div>")
+    if not (pilulas or medida):
+        return ""
+    return f'<div class="mj-selos" id="mod-selos">{pilulas}{medida}</div>'
+
+
+def com_os_selos(estado: Mapping[str, Any] | None, selos: bool) -> bool:
+    return selos or trilhas_do_estado(estado) is not None
+
+
+def fora_da_barra(opcoes: Sequence[OpcaoDaJanela], selos: bool) -> list[OpcaoDaJanela]:
+    return [o for o in opcoes if o.tipo != "nativo" and o.lugar != LUGAR_DO_TOPO
+            and not (selos and o.tipo == "memoria")]
 
 
 def _controle_da_opcao(o: OpcaoDaJanela) -> str:
@@ -2436,9 +2508,12 @@ def faixa_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, proc
     if "controle" in pedacos and ligada and estado_da_situacao != "calado":
         feed = _ultimas_html(ultimas if ultimas is not None else ultimas_do_estado(estado))
     botao = BOTAO_DO_ABRIR_A_JOGAR if ligada and estado_da_situacao == "esperando" else ""
+    if trilhas_do_estado(estado) is not None:
+        pilula, frase, texto_dos_pares = "", "", ""
     linha1 = f'<div class="fx-l1">{_e(frase)}</div>' if frase else ""
     linha2 = f'<div class="fx-l2">{texto_dos_pares}{botao}</div>' if texto_dos_pares or botao else ""
-    return (f'{pilula}<div class="fx-oque">{linha1}{linha2}</div>{feed}')
+    oque = f'<div class="fx-oque">{linha1}{linha2}</div>' if pilula or linha1 or linha2 else ""
+    return f"{pilula}{oque}{feed}"
 
 
 def _linhas_do_agora_html(estado: Mapping[str, Any] | None) -> str:
@@ -2471,7 +2546,7 @@ def _arranjo_c(nome: str, ajustes: str, *, mod: str, agora: Sequence[str],
                porque: str = "", faixa: str = "", gestao: Gestao | None = None,
                coluna: str = "", corpo: str = "", ligas: Mapping[str, Liga] | None = None,
                vivo: cv.Vivo | None = None, ultimas: Sequence[Ultima] | None = None,
-               agora_em: str | None = None, jogo: str = "") -> str:
+               agora_em: str | None = None, jogo: str = "", selos: str = "") -> str:
     no_alto = not coluna and em_faixa(agora, agora_em)
     tem_coluna = bool(agora or coluna) and not no_alto
     if no_alto:
@@ -2488,11 +2563,12 @@ def _arranjo_c(nome: str, ajustes: str, *, mod: str, agora: Sequence[str],
     classe = ("ja-corpo" + ("" if tem_coluna else " sem-agora")
               + (" com-estado" if no_alto else "")
               + (" com-faixa" if faixa and (tem_coluna or ajustes) else "")
+              + (" com-selos" if selos else "")
               + (f" {corpo}" if corpo else ""))
     return f'''    <div class="tn-topo ja-topo">
       {titulo_da_extensao_html(nome, jogo)}{parar}
       {_o_x(mod)}
-    </div>
+    </div>{selos}
     <div class="{classe}">
       {coluna}
       {opcoes}
@@ -2924,7 +3000,8 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
                            espera_o_sim: Sequence[str] = (),
                            jogo: str = "", agora_em: str | None = None,
                            dica_da_chave: str = "", vibra_com: Sequence[str] = (),
-                           tintas: Mapping[int, str] | None = None) -> str:
+                           tintas: Mapping[int, str] | None = None, selos: bool = False,
+                           fora_de_cena: bool = False) -> str:
     leituras = leituras_do_estado(estado)
     opcoes = [o._replace(leitura=leituras[o.id]) if o.id in leituras else o for o in opcoes]
     maximos = maximos_do_estado(estado)
@@ -2933,6 +3010,10 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
     plastico = vivo.controles[vivo.escolhido].colorway if (
         vivo is not None and vivo.escolhido is not None) else ""
     opcoes = [o._replace(plastico=plastico) if o.tipo == "botao_acao" else o for o in opcoes]
+    selos = bool(mod) and com_os_selos(estado, selos)
+    no_alto = faixa_dos_selos_html(opcoes, estado, selos=selos,
+                                   fora_de_cena=fora_de_cena) if mod else ""
+    opcoes = fora_da_barra(opcoes, selos)
     parar = espera_o_sim_html(espera_o_sim) + (
         chave_da_extensao_html(mod, chave, dica_da_chave) if chave is not None and mod
         else parar_tudo_html(mod) if parar_tudo and mod else "")
@@ -2970,13 +3051,13 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
         return _arranjo_c(nome, ajustes, mod=mod, agora=agora, estado=estado,
                           parar=parar, processo=processo, porque=porque, faixa=faixa,
                           gestao=gestao, ligas=ligas, vivo=vivo, ultimas=ultimas,
-                          agora_em=agora_em, jogo=jogo)
+                          agora_em=agora_em, jogo=jogo, selos=no_alto)
     corpo = ((_abas_das_opcoes(opcoes, aba, mod) if em_abas else _cartoes_das_opcoes(opcoes))
              if opcoes else vazio) + na_pagina
     return f'''    <div class="tn-topo">
       {titulo_da_extensao_html(nome, jogo)}{parar}
       {_o_x(mod)}
-    </div>
+    </div>{no_alto}
     <div class="tn-corpo">
       {corpo}
     </div>'''

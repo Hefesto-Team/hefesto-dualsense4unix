@@ -595,6 +595,7 @@ class Opcao(BaseModel):
     tempo: str | None = None
     curso: str | None = None
     ritmos: dict[str, dict[str, float]] = Field(default_factory=dict)
+    lugar: Literal["topo"] | None = None
     _conjuntos: tuple[str, ...] = ()
 
     @model_validator(mode="before")
@@ -657,6 +658,8 @@ class Opcao(BaseModel):
             raise ValueError(f"a opção {self.id} é a memória do jogo em cena e não tem padrão")
         if self.tipo == "nativo" and self.padrao is not None:
             raise ValueError(f"a opção {self.id} é a chave do jogo nativo e não tem padrão")
+        if self.lugar is not None and self.tipo != "deslizante":
+            raise ValueError(f"a opção {self.id}: só o deslizante mora no topo")
         if self.desligada is not None and self.tipo != "ligado":
             raise ValueError(f"a opção {self.id} não é ligado e declara a frase da aba desligada")
         if (self.tipo == "importar") != (self.formato is not None) or (
@@ -1644,6 +1647,8 @@ class Manifesto(BaseModel):
         if nativos and f"ler:{TOPICO_DA_IDENTIDADE_DO_JOGO}" not in self.permissoes:
             raise ValueError(f"a opção {nativos[0]} pede a permissão "
                              f"ler:{TOPICO_DA_IDENTIDADE_DO_JOGO}")
+        if sum(o.lugar is not None for o in self.opcoes) > 1:
+            raise ValueError("mais de uma opção no topo")
 
     def _conferir_o_aparece_com(self) -> None:
         por_id = {o.id: o for o in self.opcoes}

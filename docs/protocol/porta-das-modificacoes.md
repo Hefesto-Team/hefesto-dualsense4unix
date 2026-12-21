@@ -16,6 +16,7 @@ Hefesto que não a conhece recusa o manifesto com a frase.
 | o `jogo` do `perfil.trocou` e a `chave` do `jogo.identidade` nomeiam o jogo sem appid pela `janela` que a extensão declarou, numa fonte só, e essa janela põe o jogo em cena com a extensão viva (o mesmo campo, com valor onde antes vinha `null`) | 15/12/2026 |
 | a linha de ponte do `jogo.memoria` (`{nome, ponte, hz}`, lida da caixa postal HP1 do prefixo) e o `modulo` do `memoria.varrer` | 20/12/2026 |
 | o tipo `nativo` das opções, o `dualsense_nativo` e a `rota_do_proton` do `jogo.identidade` e as `trilhas` do `acessorios.estado` (campos a mais: quem não os lê segue igual) | 20/12/2026 |
+| o `lugar` das opções (`topo`: o deslizante sobe à faixa dos selos) | 20/12/2026 |
 
 ## Os campos do manifesto
 
@@ -226,7 +227,12 @@ se corta; o texto longo, o par torto ou o nome vazio recusa o estado.
 Desde 20/12/2026 o estado pode levar `trilhas`, `{jogo, memoria, universal}`, as três chaves e só elas, cada uma
 `agindo`, `desligada` ou `em_espera`: qual parte da extensão age no jogo agora (`jogo`, o suporte próprio do jogo;
 `memoria`, a leitura da memória do jogo; `universal`, o que a extensão faz em qualquer jogo). Fora da forma, recusa o
-estado; sem `trilhas`, nada muda. A janela as lê pelo `mods.agora`.
+estado; sem `trilhas`, nada muda. A janela as lê pelo `mods.agora`: logo abaixo do topo, três selos (Jogo,
+Memória e Universal) dizem cada um Agindo, Desligada ou Em espera, e acende o que age, sem precedência do Hefesto
+(dois `agindo`, dois acesos). Com `trilhas`, a faixa do alto deixa a `situacao` e os pares das `linhas`, que o
+estado segue levando; a `frase` da `situacao` `calado` vai à dica do selo que age, que passa a Em espera. Quando
+o jogo da janela não é o jogo em cena (ou a extensão não está ligada), nenhum selo age: o Jogo e a Memória dizem
+a chave guardada (ligada, Em espera; desligada, Desligada) e o Universal, Em espera.
 Desde 16/11/2026 o estado pode levar `limiar`, de 0 a 10 na escala do `nivel`: a linha tracejada do pedaço
 `clima`, onde a cena fica tensa. Fora da faixa, ou que não é número inteiro, recusa o estado.
 Também desde 16/11/2026, a `situacao`, `{estado, frase}`, que a faixa do alto da janela mostra: `estado` é `tocando`,
@@ -1153,7 +1159,12 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   procura o suporte próprio do jogo ao DualSense; desligada, o jogo abre sem a variável da rota e o `jogo.identidade`
   diz `dualsense_nativo: desligado`. Uma por manifesto, sem `padrao`, e pede `ler:jogo.identidade`. Como a
   `memoria`, só o Hefesto a grava (no registro da escada, nunca em `opcoes.json`), e só no jogo da Steam: o jogo
-  sem appid recusa o clique sem gravar nada.
+  sem appid recusa o clique sem gravar nada. A extensão que declara o `nativo` (ou publica `trilhas`) ganha a
+  faixa dos selos: o `nativo` é a pílula do selo Jogo e a `memoria` sai da barra para a pílula do selo Memória;
+  a pílula é a chave, e o selo sem a opção (ou o jogo sem appid) fica sem chave.
+- **`lugar`** (desde 20/12/2026): `topo`, só no `deslizante` e no máximo um por manifesto: a opção sai da barra e
+  mora na faixa dos selos, à direita. Recusam o manifesto o `lugar` fora do `deslizante` e dois no `topo`. O
+  Hefesto de antes recusa o campo.
 - **`grupo`**: o nome (até 30 letras) da aba interna em que a opção mora. Com dois ou mais grupos a janela
   desenha uma aba por grupo, na ordem em que aparecem; a opção sem grupo vai à primeira aba; com um grupo
   só, não há aba. Ao mudar uma opção a janela reabre na aba da opção. O `ligado` cujo `rotulo` é o nome do
