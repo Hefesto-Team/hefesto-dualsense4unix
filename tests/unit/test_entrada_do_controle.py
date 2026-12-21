@@ -5107,15 +5107,18 @@ def test_a_escrita_que_vence_cala_o_no_e_o_vizinho_segue(transporte: str) -> Non
 
     for esperado in (2 * saida_presa.RECUO_INICIAL_S, 4 * saida_presa.RECUO_INICIAL_S):
         _o_recuo_acabou(chave)
+        preso._registrar_leitura_viva()
         with pytest.raises(TimeoutError):
             preso.writeReport(list(_QUADRO))
         assert saida_presa._presas[chave][1] == esperado
     _o_recuo_acabou(chave, saida_presa.RECUO_MAX_S)
+    preso._registrar_leitura_viva()
     with pytest.raises(TimeoutError):
         preso.writeReport(list(_QUADRO))
     assert saida_presa._presas[chave][1] == saida_presa.RECUO_MAX_S
 
     _o_recuo_acabou(chave)
+    preso._registrar_leitura_viva()
     no.vence = False
     assert preso.writeReport(list(_QUADRO)) == len(_QUADRO)
     assert chave not in saida_presa._presas, "a escrita que sai encerra o recuo"
@@ -5133,6 +5136,53 @@ def test_a_saida_espera_a_entrada_muda_em_todo_transporte(transporte: str) -> No
     assert handle._a_saida_espera_a_entrada(agora) is False
     handle._leitura_vazia_desde = agora - 2 * bp.LEITURA_VAZIA_AVISO_SEC
     assert handle._a_saida_espera_a_entrada(agora) is True
+
+
+DECISAO_DA_LEITURA_NO_RECUO = "D-2112-A-LEITURA-NO-RECUO-NAO-ENCURTA-O-RECUO"
+
+
+@pytest.mark.usefixtures("_ambiente_e14")
+@pytest.mark.parametrize("transporte", ["USB", "BT"])
+def test_o_no_em_recuo_so_volta_a_escrever_depois_de_ler(transporte: str) -> None:
+    preso, no = _handle_de_saida(b"/ensaio/hidraw7", transporte)
+    vizinho, no_do_vizinho = _handle_de_saida(b"/ensaio/hidraw8", transporte)
+    chave = preso._chave_da_saida
+    no.vence = True
+    with pytest.raises(TimeoutError):
+        preso.writeReport(list(_QUADRO))
+    no.vence = False
+    _o_recuo_acabou(chave)
+    reaberto, no_reaberto = _handle_de_saida(b"/ensaio/hidraw7", transporte)
+
+    with capture_logs() as linhas:
+        for _volta in range(3):
+            for handle in (preso, reaberto):
+                assert handle.writeReport(list(_QUADRO)) == 0
+                assert handle._a_saida_espera_a_entrada(time.monotonic()) is True
+            assert vizinho.writeReport(list(_QUADRO)) == len(_QUADRO)
+    assert (no.escritas, no_reaberto.escritas) == (1, 0), (
+        "o recuo acabou sem leitura e a escrita chegou ao nó de entrada morta"
+    )
+    esperas = [x for x in linhas if x["event"] == "saida_presa_espera_leitura"]
+    assert [x["no"] for x in esperas] == [chave], "o fato vai ao diário uma vez por chave"
+
+    reaberto._registrar_leitura_viva()
+    assert reaberto.writeReport(list(_QUADRO)) == len(_QUADRO)
+    assert no_reaberto.escritas == 1, "a chave que leu volta a escrever na primeira chamada"
+    assert chave not in saida_presa._presas
+
+    no_reaberto.vence = True
+    with pytest.raises(TimeoutError):
+        reaberto.writeReport(list(_QUADRO))
+    no_reaberto.vence = False
+    reaberto._registrar_leitura_viva()
+    assert reaberto.writeReport(list(_QUADRO)) == 0, DECISAO_DA_LEITURA_NO_RECUO
+    assert vizinho.writeReport(list(_QUADRO)) == len(_QUADRO)
+    _o_recuo_acabou(chave)
+    assert reaberto.writeReport(list(_QUADRO)) == len(_QUADRO)
+    assert (no_reaberto.escritas, no_do_vizinho.escritas) == (3, 4), (
+        "o vizinho segue escrevendo enquanto o nó preso espera a leitura"
+    )
 
 
 STARLIGHT_BLUE = "AA:BB:CC:00:00:01"

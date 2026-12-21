@@ -902,7 +902,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
     _write_lock: threading.Lock = threading.Lock()
 
     _leitura_vazia_desde: float | None = None
-
     _leitura_vazia_avisada: bool = False
 
     _saida_adiada_pelo_silencio: bool = False
@@ -1229,6 +1228,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             )
 
     def _registrar_leitura_viva(self) -> None:
+        saida_presa.leu(self._chave_da_saida)
         if self._leitura_vazia_desde is None:
             return
         mudo_por = time.monotonic() - self._leitura_vazia_desde
