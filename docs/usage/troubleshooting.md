@@ -19,14 +19,18 @@ Com outros conectados, pelo cabo ou pelo Bluetooth, a tabela traz a linha de cad
 um e falta só a do controle do cabo.
 
 ```bash
-lsusb | grep -i 054c                   # o DualSense é 054c:0ce6 (o Edge, 054c:0df2)
+lsusb | grep -iE '054c|057e'
 ls -l /dev/hidraw*
 ```
 
+O `054c` é a Sony (o DualSense é `054c:0ce6`, o Edge `054c:0df2`), e o `057e`
+é a Nintendo (o Pro Controller e o 8BitDo no modo Switch são `057e:2009`).
+
 - **Faltam as regras udev**: reaplique ([instalacao.md](instalacao.md), «Reaplicar
   as regras udev») e desconecte e reconecte o controle.
-- **Sem `systemd-logind`**: a permissão da sessão depende dele
- .
+- **Sem `systemd-logind`**: a permissão da sessão depende dele, e as
+  distribuições sem ele (Alpine com OpenRC, Void, Artix) não são suportadas
+  ([instalacao.md](instalacao.md)).
 - **O controle conecta e desconecta em laço** (`dmesg` mostra `error -71` ou
   `device descriptor read/64`): é o controle se enumerando sob carga. O
   instalador põe duas curas, e as duas valem no próximo plugue, sem reiniciar:
@@ -34,9 +38,9 @@ ls -l /dev/hidraw*
   mais para aparecer) e a do `snd_usb_audio`
   (`/etc/modprobe.d/hefesto-dualsense-storm.conf`), que preserva o microfone e
   o fone. O `hefesto-dualsense4unix doctor` diz se falta alguma. A alternativa é
-  desligar o áudio USB do controle:
-  `sudo bash scripts/install_udev.sh --disable-usb-audio` (sem microfone e fone
-  pelo cabo). Use uma das duas, nunca as duas.
+  desligar o áudio USB do controle, na pasta do clone (instalação pelo
+  `./install.sh`): `sudo bash scripts/install_udev.sh --disable-usb-audio` (sem
+  microfone e fone pelo cabo). Use uma das duas, nunca as duas.
 
 ## O controle não aparece pelo Bluetooth
 
@@ -132,7 +136,10 @@ minimizada, ou o aviso de microfone liga e desliga em laço.
 
 É a Steam com o suporte a controle PlayStation ligado, que pega o controle e o
 transforma em teclado e mouse. O instalador desliga isso nos jogos, e o vigia do
-Steam Input mantém desligado ([instalacao.md](instalacao.md)). À mão:
+Steam Input mantém desligado ([instalacao.md](instalacao.md)). Por qualquer
+instalação, `hefesto-dualsense4unix doctor --fix-safe` o desliga de novo. À mão,
+na pasta do clone (instalação pelo `./install.sh`; no `.deb`, o mesmo script
+está em `/usr/share/hefesto-dualsense4unix/scripts/`):
 
 ```bash
 bash scripts/disable_steam_input.sh --status    # só olha
@@ -220,7 +227,7 @@ Para anexar a uma issue:
 
 ```bash
 { grep PRETTY_NAME /etc/os-release; uname -r; echo "$XDG_CURRENT_DESKTOP / $XDG_SESSION_TYPE"
-  hefesto-dualsense4unix version; lsusb | grep -i 054c; ls -l /dev/hidraw* /dev/uinput
+  hefesto-dualsense4unix version; lsusb | grep -iE '054c|057e'; ls -l /dev/hidraw* /dev/uinput
   hefesto-dualsense4unix doctor --para-colar
   journalctl --user -u hefesto-dualsense4unix.service -n 30 --no-pager; } > diagnostico.txt 2>&1
 ```

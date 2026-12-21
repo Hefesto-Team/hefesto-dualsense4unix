@@ -164,7 +164,8 @@ Quatro ajustes entram por padrão:
   15 minutos, e `hefesto-bt-health-watchdog.timer` reinicia o Bluetooth quando
   ele trava.
 - **A cópia dos pareamentos** em `/var/lib/hefesto-dualsense4unix/bt-bonds/`,
-  tirada pelo timer e a cada conexão. `scripts/bt_bonds_restore.sh` a devolve.
+  tirada pelo timer e a cada conexão. Na pasta do clone,
+  `scripts/bt_bonds_restore.sh` a devolve; os pacotes não o trazem.
 
 ## Atualizar
 
@@ -236,6 +237,8 @@ gh attestation verify NOME-DO-ARQUIVO --repo Hefesto-Team/hefesto-dualsense4unix
 
 ### Construir o pacote
 
+Na pasta do clone:
+
 - **`.deb`**: `scripts/build_deb.sh`. O pacote leva o ambiente Python dele, com o
   `pydantic` 2 dentro: não há o que instalar antes.
 - **Flatpak**: `scripts/build_flatpak.sh`; ver [flatpak.md](flatpak.md), que traz o comando do sistema que libera o controle e o que o desfaz (`--remover`).
@@ -248,7 +251,7 @@ gh attestation verify NOME-DO-ARQUIVO --repo Hefesto-Team/hefesto-dualsense4unix
 Depois de trocar de kernel ou perder a permissão do controle:
 
 ```bash
-sudo bash scripts/install_udev.sh                                        # código-fonte
+sudo bash scripts/install_udev.sh                                        # na pasta do clone (./install.sh)
 sudo bash /usr/share/hefesto-dualsense4unix/scripts/install-host-udev.sh # .deb
 sudo bash "$(flatpak info --show-location io.github.hefesto_team.hefesto_dualsense4unix)/files/bin/install-host-udev.sh" # Flatpak, fora do sandbox
 ```
@@ -284,7 +287,7 @@ restaurá-las. `--purge-config` apaga a configuração (depois de uma cópia de
 segurança) e todas essas cópias, inclusive as de uninstalls anteriores.
 `--dry-run` mostra o que sairia, sem tirar nada.
 
-Para limpar instalações antigas de outros formatos:
+Para limpar instalações antigas de outros formatos, na pasta do clone (instalação pelo `./install.sh`):
 
 ```bash
 bash scripts/purge.sh --dry-run

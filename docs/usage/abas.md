@@ -239,8 +239,9 @@ Um perfil guarda o que você ajustou nas outras abas e o traz quando o jogo abre
   desinstalado sai da lista (o arquivo fica, e volta quando o jogo volta), e um
   jogo baixado de novo depois de o perfil ser apagado ganha um perfil novo.
 - **Editar**: **Nome do jogo** (um jogo desta máquina; o perfil leva o nome
-  dele), **Aplicar em** (**Jogos**, **Programas** ou **Eventos**, com o
-  **Quando**: um momento do jogo, do sistema ou o seu comando) e **Estilo de
+  dele), **Aplicar em** (**Jogos**, quando o jogo abre; **Navegação**, fora do
+  jogo, no computador; **Programas**, com o programa na frente; ou **Eventos**,
+  com o **Quando**: um momento do jogo, do sistema ou o seu comando) e **Estilo de
   jogo** (FPS, Corrida, Terror, Retrô/Emulador e outros), que decide o
   automático: gatilho, vibração e luz. Em **Qual vale primeiro**, o perfil de
   cima vale quando dois servem.

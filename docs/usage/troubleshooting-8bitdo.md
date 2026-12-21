@@ -74,7 +74,7 @@ todos os programas.
 `Host is down (112)` repetido no diário do `bluetoothd`, e o controle some da
 lista de pareados. Acontece com o controle pareado pelo Bluetooth e em uso pelo
 cabo: o BlueZ insiste em procurar o rádio desligado e desiste do controle.
-Pareie de novo, ou restaure a cópia com `sudo scripts/bt_bonds_restore.sh
+Pareie de novo ou, na pasta do clone, restaure a cópia com `sudo scripts/bt_bonds_restore.sh
 --list` e `--latest` (ele para o Bluetooth por um instante).
 
 ## O giroscópio no jogo

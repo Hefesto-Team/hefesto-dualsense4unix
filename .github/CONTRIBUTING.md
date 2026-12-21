@@ -44,6 +44,29 @@ kernel), `docs/usage/` é de quem usa e `docs/protocol/` é o protocolo dos cont
 Um quinto do repositório não ajuda a entender o projeto; deixe fora da leitura (o `.ignore` já diz isso às buscas): `interface/paginas/` (sai dos `abaNN.py`),
 `assets/dkms/`, `assets/*-backport/`, `tests/fixtures/`, `locale/`, `po/` e os `.svg`.
 
+## Como as peças falam
+
+O serviço é um processo de usuário só (`hefesto-dualsense4unix.service`): o `Daemon` de `daemon/lifecycle.py` liga os
+subsistemas de `daemon/subsystems/` e lê os controles. Ele não abre o nó do controle sozinho: pede ao broker, um serviço
+do sistema (`hefesto-hidraw-broker`, em `broker/hidraw_broker.py`), que confere se o nó é de um controle
+(`validate_physical_node`) e se quem pede está na sessão, abre o nó e devolve o descritor pelo socket
+`/run/hefesto-hidraw-broker/broker.sock`; o lado do serviço é o `integrations/hidraw_broker_client.py`.
+
+A janela (`app/ipc_bridge.py`) e a linha de comando (`IpcClient`, em `cli/ipc_client.py`) falam com o serviço por um
+socket de usuário, o `ipc_socket_path` de `utils/xdg_paths.py`, em `$XDG_RUNTIME_DIR/hefesto-dualsense4unix/`. Quem
+atende é o `IpcServer` de `daemon/ipc_server.py`; os pedidos estão em `daemon/ipc_handlers.py` e descritos em
+[o protocolo do socket](../docs/protocol/ipc-unix-socket.md).
+
+O controle que o jogo vê nasce no `make_virtual_pad` de `integrations/virtual_pad.py`, um por controle físico: no modo
+DualSense é um DualSense pelo `uhid` (`integrations/uhid_gamepad.py`), e no modo Xbox um controle Xbox pelo `uinput`
+(`integrations/uinput_gamepad.py`); o `quer_uhid` decide qual.
+
+Para ir mais fundo: [o BlueZ corrigido](../docs/usage/receita-backport-bluez.md),
+[o PipeWire corrigido](../docs/usage/receita-backport-pipewire.md),
+[o portal do COSMIC corrigido](../docs/usage/receita-backport-portal-cosmic.md),
+[a troca da chave que assina](../docs/usage/troca-da-chave.md), [as métricas](../docs/usage/metrics.md) e
+[a primeira extensão](../docs/usage/criar-extensao.md).
+
 ## Testar uma mudança em cinco minutos
 
 1. Ache o teste da área: `grep -rl "<nome do módulo>" tests/unit | head`.

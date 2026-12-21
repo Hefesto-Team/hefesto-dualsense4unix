@@ -8,14 +8,14 @@ sandbox.
 
 Com o arquivo `Hefesto-Dualsense4Unix-<versão>-x86_64.flatpak` da release em
 mãos (ou o `io.github.hefesto_team.hefesto_dualsense4unix.flatpak` que o
-`scripts/build_flatpak.sh --bundle` grava na raiz do repositório):
+`scripts/build_flatpak.sh --bundle` grava na raiz do clone):
 
 ```bash
 flatpak install --user Hefesto-Dualsense4Unix-<versão>-x86_64.flatpak
 ```
 
-Ou construa a partir do código (precisa do `flatpak-builder` e do remoto
-Flathub configurado):
+Ou construa a partir do código, num clone (precisa do `flatpak-builder` e do
+remoto Flathub configurado):
 
 ```bash
 git clone https://github.com/Hefesto-Team/hefesto-dualsense4unix.git

@@ -11,6 +11,9 @@ outra distro, a cura vem da própria distro.
 
 ## Em uma linha
 
+Na pasta do clone (instalação pelo `./install.sh`; quem instalou por pacote clona antes, com
+`git clone https://github.com/Hefesto-Team/hefesto-dualsense4unix.git`):
+
 ```bash
 scripts/construir_pipewire_backport.sh
 ```
@@ -62,6 +65,8 @@ O script faz os ajustes de empacotamento, cada um conferindo o alvo antes:
    do PipeWire: os dois conflitam no noble, e a 0.5.18 constrói com o 1.7.
 
 ## A prova sem dependência de build
+
+Na pasta do clone:
 
 ```bash
 scripts/construir_pipewire_backport.sh --prova

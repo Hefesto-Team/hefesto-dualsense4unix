@@ -1,8 +1,7 @@
 # As versões em que isto funciona
 
 O que o produto confere sozinho, o que rodou na máquina de teste e o que ainda
-não foi testado. A página e o código são conferidos juntos por
-[`test_versoes_validadas_batem_com_o_codigo.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_versoes_validadas_batem_com_o_codigo.py).
+não foi testado.
 
 ## O que o produto confere sozinho
 

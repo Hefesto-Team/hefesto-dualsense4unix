@@ -12,6 +12,7 @@ instala o completar pelo Tab no bash e no zsh.
 | `status` | o perfil em vigor e uma linha por controle (`--json`) |
 | `doctor` | o diagnóstico (`--fix`, `--fix-safe`, `--quiet`, `--perfis`, `--json`) |
 | `battery` | a bateria de cada controle (`--json`) |
+| `basico <etapa>` | a conferência do aparelho, por etapa: `retrato`, `sessao`, `eixos` e `entrada` só leem; `saidas`, `som` e `haptica` escrevem no controle e devolvem o que havia |
 | `led --color …` | a cor da barra de luz (`--brightness` opcional) |
 | `mouse on/off/status` | o controle como mouse e teclado |
 | `profile list/show/activate/create/delete/apply/save` | os perfis |
@@ -24,7 +25,7 @@ instala o completar pelo Tab no bash e no zsh.
 | `rumble policy/passthrough/provar` | a intensidade da vibração, o repasse do jogo e a prévia do «Do estilo» |
 | `gamepad steam-input list/remove` | os jogos com o Steam Input ligado |
 | `native on/off/status` | o Modo Nativo |
-| `coop on/status` | os jogadores |
+| `coop on/off/status` | os jogadores; o `off` diz que o co-op fica sempre ligado e sai com `2` |
 | `controller list/target` | a quem os comandos de saída se aplicam |
 | `mic …` | o microfone do controle |
 | `speaker …` | o alto-falante e o fone do controle |

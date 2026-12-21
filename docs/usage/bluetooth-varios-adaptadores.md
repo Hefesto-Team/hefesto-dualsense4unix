@@ -91,15 +91,8 @@ bluetoothctl
 
 Não há arquivo para apagar à mão: o `remove` (`Adapter1.RemoveDevice`) já tira o
 registro SDP do cache do BlueZ (`device_remove_stored`, `device.c` do BlueZ 5.86), e sem
-ele o BlueZ refaz o SDP na conexão seguinte. O `scripts/doctor.sh` avisa quando um
+ele o BlueZ refaz o SDP na conexão seguinte. O `hefesto-dualsense4unix doctor` avisa quando um
 controle tem pareamento sem registro SDP.
-
-O PS + Create é obrigatório porque ninguém construiu a alternativa, e não
-porque o firmware a proíba. O feature report `0x0A` «Set Bluetooth Pairing»
-grava o host e a chave de enlace no controle pelo cabo
-(dualsense-plataforma-e-identidade.md §3).
-Ele nunca foi medido no aparelho, não está implementado, e o próprio documento
-desaconselha a escrita.
 
 ### 3.4 Divisão sugerida
 

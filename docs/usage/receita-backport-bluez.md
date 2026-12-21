@@ -9,6 +9,9 @@ tem.
 
 ## Em uma linha
 
+Na pasta do clone (instalação pelo `./install.sh`; quem instalou por pacote clona antes, com
+`git clone https://github.com/Hefesto-Team/hefesto-dualsense4unix.git`):
+
 ```bash
 scripts/construir_bluez_backport.sh
 ```
@@ -250,6 +253,8 @@ bloqueante, cheio até o kernel devolver EAGAIN, o mesmo erro do Bluetooth:
 | 1001 saídas com o buffer cheio | desconectado 1001 vezes, 1001 linhas no diário | nenhuma desconexão, 1001 descartes, 2 linhas |
 | `SET_REPORT` / `GET_REPORT` com o buffer cheio | desconectado | fica; o kernel recebe EIO |
 | EPIPE, ENOTCONN, sem canal | desconectado | desconectado |
+
+Na pasta do clone:
 
 ```bash
 scripts/construir_bluez_backport.sh --mordida tests/fixtures/bluez-5.87/device.c

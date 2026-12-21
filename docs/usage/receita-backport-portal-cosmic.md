@@ -16,6 +16,9 @@ portal em execução não traz a cura.
 
 ## Em uma linha
 
+Na pasta do clone (instalação pelo `./install.sh`; quem instalou por pacote clona antes, com
+`git clone https://github.com/Hefesto-Team/hefesto-dualsense4unix.git`):
+
 ```bash
 scripts/construir_portal_cosmic_backport.sh
 ```
@@ -136,6 +139,8 @@ systemctl --user try-restart --no-block org.freedesktop.impl.portal.desktop.cosm
 ```
 
 ## A prova
+
+Na pasta do clone:
 
 ```bash
 scripts/construir_portal_cosmic_backport.sh --conferir-programa /usr/libexec/xdg-desktop-portal-cosmic

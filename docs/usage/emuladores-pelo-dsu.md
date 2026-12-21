@@ -18,8 +18,8 @@ desligar, ponha no `~/.config/hefesto-dualsense4unix/maquina.json`:
 e reinicie o serviço: `systemctl --user restart hefesto-dualsense4unix.service`.
 A porta também se troca ali (`"porta": 26760`). Se outro programa já ocupa a
 porta (um evdevhook2, um DS4Windows sob Wine), o Hefesto sobe sem o servidor, e
-o diário do serviço diz que a porta já tem dono. Quem é o dono, o ensaio diz:
-`python3 scripts/ensaios/o_dsu_chega_ao_emulador.py --slot 0` (ou
+o diário do serviço diz que a porta já tem dono. Quem é o dono, o ensaio diz, na
+pasta do clone: `python3 scripts/ensaios/o_dsu_chega_ao_emulador.py --slot 0` (ou
 `ss -ulpn 'sport = :26760'`).
 
 **Enquanto um emulador escuta, o dedo no touchpad não move o cursor do PC**:
@@ -86,6 +86,8 @@ isso, mesmo quando o controle real está no rádio.
 tempo que recua, e o Hefesto garante o carimbo crescente por slot.
 
 ## Como conferir sem o emulador
+
+Na pasta do clone (instalação pelo `./install.sh`):
 
 ```bash
 python3 scripts/ensaios/o_dsu_chega_ao_emulador.py --slot 0 --segundos 10

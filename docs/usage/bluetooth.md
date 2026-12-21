@@ -6,15 +6,27 @@ que muda é o pareamento, e que o rádio tem um limite de controles por adaptado
 
 ## Parear pela aba Conexões
 
+![Aba Conexões](assets/aba-08-conexoes.png)
+
 1. Na aba **Conexões**, abra o adaptador que vai receber o controle e ligue o
    **Procurar**.
-2. No controle, segure **PS + Create** até a barra de luz piscar rápido.
+2. No controle, faça o gesto de pareamento dele (abaixo).
 3. O controle aparece na lista. Clique em **Parear** na linha dele. Se não
    conectar, a linha ganha o selo «Não conectou», e o **Parear** dessa linha
    tenta de novo no mesmo adaptador (se o controle já era pareado ali, esquece
    o pareamento antigo antes).
 
 Nas próximas vezes, um toque no PS liga o controle e ele volta sozinho.
+
+O gesto de cada controle:
+
+- **DualSense**: com o controle desligado, segure **Create** e,
+  sem soltar, segure **PS** até a barra de luz piscar
+  ([a Sony](https://www.playstation.com/en-us/support/hardware/pair-dualsense-controller-bluetooth/)).
+- **Pro Controller**: aperte o botão **SYNC**, no alto do controle, ao lado do
+  conector USB-C ([o diagrama da Nintendo](https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538)).
+- **8BitDo SN30 Pro**: ligue no modo DirectInput/PS4 (**Start + A**), o que
+  conecta de primeira pelo rádio ([o 8BitDo](troubleshooting-8bitdo.md)).
 
 Com mais de um adaptador, a aba Conexões também move um controle de um adaptador
 para outro. Quantos controles cabem em cada um, e como dividi-los, está em
@@ -28,8 +40,8 @@ power on
 agent on
 default-agent
 scan on
-# segure PS + Create no controle até a barra piscar rápido,
-# e espere aparecer "Wireless Controller" com o endereço
+# faça o gesto de pareamento do controle (acima)
+# e espere aparecer o nome dele com o endereço
 pair  AA:BB:CC:00:00:FF      # o endereço que apareceu
 trust AA:BB:CC:00:00:FF
 connect AA:BB:CC:00:00:FF
@@ -38,20 +50,6 @@ exit
 
 Em até cinco segundos o Hefesto encontra o controle; `hefesto-dualsense4unix
 status` mostra a linha dele, «Controle N», com `BT — bateria` e a carga.
-
-### Por que o PS + Create
-
-O controle entra em modo de pareamento pelo PS + Create porque ninguém construiu
-a alternativa, e não porque o controle a proíba. O DualSense tem uma porta para
-gravar o pareamento pelo cabo, o feature report `0x0A` («Set Bluetooth
-Pairing»), descrito em
-dualsense-plataforma-e-identidade.md,
-§3. Três ressalvas:
-
-1. o grau do documento é `afirmado-no-doc`: nenhum byte foi mandado ao controle;
-2. o Hefesto não o usa: não está implementado;
-3. o próprio documento desaconselha, porque uma escrita mal formada troca o
-   pareamento de um controle em uso.
 
 ## O que o instalador faz pelo Bluetooth
 
@@ -75,8 +73,9 @@ observado foi ligar dois controles Nintendo no mesmo instante.
 - Ligue um controle por vez e espere ele conectar antes do próximo.
 - O instalador oferece o BlueZ 5.88 corrigido
   ([receita-backport-bluez.md](receita-backport-bluez.md)).
-- As cópias de pareamento ficam guardadas; `scripts/bt_bonds_restore.sh` as
-  devolve. Ele é manual de propósito: se o controle já trocou a chave dele,
+- As cópias de pareamento ficam guardadas. Na pasta do clone (instalação pelo
+  `./install.sh`), `scripts/bt_bonds_restore.sh` as devolve; os pacotes não o
+  trazem. Ele é manual de propósito: se o controle já trocou a chave dele,
   impor a antiga cria um laço de falha.
 - Parear de novo sempre resolve.
 

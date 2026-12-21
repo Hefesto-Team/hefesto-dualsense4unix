@@ -3591,3 +3591,60 @@ def test_bar_e_a_tabela_de_codepoints():
     assert {ord(c) for c in _bar(255)} == {0x2588}
     assert {ord(c) for c in _bar(128)} == {0x2588, 0x2591}
     assert len(_bar(128)) == LARGURA_BARRA
+
+
+INSTRUMENTOS_DA_LINHA_DE_COMANDO = ("test", "lightbar-reset", "player-leds")
+
+
+def _as_folhas_da_linha_de_comando() -> set[str]:
+    def andar(comando: Any, caminho: list[str]) -> Iterator[str]:
+        if hasattr(comando, "commands"):
+            for nome, sub in comando.commands.items():
+                if not getattr(sub, "hidden", False):
+                    yield from andar(sub, [*caminho, nome])
+        else:
+            yield " ".join(caminho)
+
+    return set(andar(typer.main.get_command(app), []))
+
+
+def _os_caminhos_do_resumo(pagina: str) -> set[str]:
+    import re
+
+    resumo = pagina.split("\n## Resumo\n", 1)[1].split("\n## ", 1)[0]
+    caminhos: set[str] = set()
+    for linha in resumo.splitlines():
+        if not linha.startswith("| `"):
+            continue
+        for trecho in re.findall(r"`([^`]+)`", linha.split("|")[1]):
+            palavras: list[str] = []
+            for palavra in trecho.split():
+                if palavra[0] in "-<[…":
+                    break
+                palavras.append(palavra)
+            if palavras:
+                *antes, ultima = palavras
+                caminhos |= {" ".join([*antes, alt]) for alt in ultima.split("/")}
+    return caminhos
+
+
+def test_o_resumo_da_linha_de_comando_traz_cada_comando_que_existe():
+    pagina = (Path(__file__).resolve().parents[2] / "docs" / "usage" / "cli.md").read_text(
+        encoding="utf-8"
+    )
+    folhas = _as_folhas_da_linha_de_comando()
+    resumo = _os_caminhos_do_resumo(pagina)
+    instrumento = {
+        f for f in folhas if f.split()[0] in INSTRUMENTOS_DA_LINHA_DE_COMANDO
+    }
+    assert {"basico", "coop off", "led", "mod novo"} <= folhas
+    assert not (folhas - instrumento) - resumo, (
+        "comando que a linha de comando tem e o Resumo do docs/usage/cli.md não traz: "
+        f"{sorted((folhas - instrumento) - resumo)}"
+    )
+    assert not resumo - folhas, (
+        f"o Resumo do docs/usage/cli.md traz comando que não existe: {sorted(resumo - folhas)}"
+    )
+    assert not instrumento & resumo
+    for nome in INSTRUMENTOS_DA_LINHA_DE_COMANDO:
+        assert f"`{nome}`" in pagina, f"o instrumento {nome} sumiu da página"
