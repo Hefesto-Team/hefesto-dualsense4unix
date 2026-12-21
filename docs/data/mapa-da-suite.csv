@@ -23,7 +23,7 @@
 "tests/unit/test_lancamento_do_jogo.py","lancamento-do-jogo",7024,327,"extensoes",17,"lancamento-do-jogo",17,"area"
 "tests/unit/test_memoria_e_utilitarios.py","memoria-e-utilitarios",854,40,"memoria-e-utilitarios",5,"janela-e-bandeja",2,"area"
 "tests/unit/test_mouse_e_teclado.py","mouse-e-teclado",7348,325,"mouse-e-teclado",16,"entrada-do-controle",8,"area"
-"tests/unit/test_movimento_e_dsu.py","movimento-e-dsu",3842,163,"movimento-e-dsu",8,"entrada-do-controle",6,"area"
+"tests/unit/test_movimento_e_dsu.py","movimento-e-dsu",3990,166,"movimento-e-dsu",8,"entrada-do-controle",6,"area"
 "tests/unit/test_pads_virtuais.py","pads-virtuais",19464,751,"pads-virtuais",16,"memoria-e-utilitarios",12,"area"
 "tests/unit/test_perfis.py","perfis",1114,43,"perfis",11,"laco-do-servico",3,"area"
 "tests/unit/test_portao_anonimato.py","portao-anonimato",268,18,"portao-anonimato",4,"entrada-do-controle",1,"area"
