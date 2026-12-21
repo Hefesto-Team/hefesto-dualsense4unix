@@ -5130,6 +5130,11 @@ def _abre_o_processo(chamada: ast.Call, apelidos: tuple[set[str], set[str], set[
     return isinstance(base, ast.Name) and base.id in do_asyncio and funcao.attr in _DO_ASYNCIO
 
 
+def _programa(texto: str) -> str:
+    palavras = texto.split(maxsplit=1)
+    return palavras[0].rsplit("/", 1)[-1] if palavras else ""
+
+
 def _de_outro_programa(chamada: ast.Call) -> bool:
     if not chamada.args:
         return False
@@ -5137,14 +5142,19 @@ def _de_outro_programa(chamada: ast.Call) -> bool:
     if isinstance(primeiro, (ast.List, ast.Tuple)) and primeiro.elts:
         primeiro = primeiro.elts[0]
     return (isinstance(primeiro, ast.Constant) and isinstance(primeiro.value, str)
-            and primeiro.value.rsplit("/", 1)[-1] != "pactl")
+            and _programa(primeiro.value) != "pactl")
+
+
+def _cita_o_pactl(arvore: ast.AST) -> bool:
+    return any(isinstance(no, ast.Constant) and isinstance(no.value, str)
+               and _programa(no.value) == "pactl" for no in ast.walk(arvore))
 
 
 def _quem_abre_o_processo(raiz: Path) -> set[tuple[str, str]]:
     achados: set[tuple[str, str]] = set()
     for arquivo in sorted(raiz.rglob("*.py")):
         arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
-        if not any(isinstance(no, ast.Constant) and no.value == "pactl" for no in ast.walk(arvore)):
+        if not _cita_o_pactl(arvore):
             continue
         apelidos = _apelidos(arvore)
         relativo = str(arquivo.relative_to(raiz))
@@ -5178,6 +5188,9 @@ _ARVORE_DE_MENTIRA_DA_CATRACA = {
     "grafo.py": 'import subprocess\nP = "pactl"\n\ndef ler():\n    return subprocess.run(["pw-dump"])\n',
     "solto.py": 'from subprocess import Popen as Abre\n\nclass Dono:\n    def abrir(self):\n        return Abre(["pactl", "info"])\n',
     "sem_pactl.py": 'import subprocess\n\ndef rodar(argv):\n    return subprocess.run(argv)\n',
+    "caminho.py": 'import subprocess\n\ndef rodar():\n    return subprocess.run(["/usr/bin/pactl", "info"])\n',
+    "frase.py": 'import subprocess\n\ndef rodar():\n    return subprocess.check_output("pactl info")\n',
+    "ajuda.py": 'import subprocess\nA = "pactl_mudo"\n\ndef rodar(argv):\n    return subprocess.run(argv)\n',
 }
 
 
@@ -5185,7 +5198,8 @@ def test_a_catraca_ve_o_asyncio_e_o_apelido_e_deixa_o_outro_programa(tmp_path: P
     for nome, texto in _ARVORE_DE_MENTIRA_DA_CATRACA.items():
         (tmp_path / nome).write_text(texto, encoding="utf-8")
     assert _quem_abre_o_processo(tmp_path) == {
-        ("escuta.py", "escutar"), ("apelido.py", "rodar"), ("solto.py", "Dono.abrir")}
+        ("escuta.py", "escutar"), ("apelido.py", "rodar"), ("solto.py", "Dono.abrir"),
+        ("caminho.py", "rodar"), ("frase.py", "rodar")}
 
 
 def test_o_canal_do_microfone_escreve_pela_porta(som_de_mentira):
@@ -6785,7 +6799,7 @@ def test_o_pactl_mudo_diz_quem_chamou_quanto_esperou_e_o_voltou_quanto_durou(
     assert O_PACTL_MUDO_DIZ_O_VERBO_E_NUNCA_O_NO
     assert mudo["comando"] == "set-sink-volume", "o nó, com a marca do aparelho, foi ao diário"
     assert mudo["prazo_s"] == af._TIMEOUT_PACTL_S
-    assert mudo["esperou_s"] >= 0.05
+    assert 0.05 <= mudo["esperou_s"] < mudo["prazo_s"], "o esperou_s não é o medido"
     assert mudo["no_ar"] == 1
     assert mudo["fio"] == "som-radio-de-mentira"
     assert mudo["espera_s"] == bt.RECUO_PISO_S
@@ -6821,6 +6835,25 @@ def test_o_estouro_conta_quantos_comandos_esperavam_junto(
     (mudo,) = _linhas(diario, "pactl_mudo")
     assert (mudo["comando"], mudo["no_ar"], mudo["prazo_s"]) == ("info", 2, 1.0)
     assert porta_do_som.comandos_no_ar() == 0
+
+
+def test_o_silencio_conta_do_primeiro_estouro_e_o_seguinte_nasce_limpo(recuo: _RelogioS21) -> None:
+    with structlog.testing.capture_logs() as diario:
+        _estoura_pela_porta()
+        assert bt.pactl_mudo() is True
+        recuo.agora += bt.RECUO_PISO_S
+        _estoura_pela_porta()
+        recuo.agora += 3.0
+        assert bt.pactl_mudo() is True
+        bt.PACTL.respondeu()
+        _estoura_pela_porta()
+        recuo.agora += 1.0
+        bt.PACTL.respondeu()
+    primeiro, segundo = _linhas(diario, "pactl_voltou")
+    assert (primeiro["mudo_por_s"], primeiro["recusou"]) == (bt.RECUO_PISO_S + 3.0, 2)
+    assert (segundo["mudo_por_s"], segundo["recusou"]) == (1.0, 0)
+    assert [linha["espera_s"] for linha in _linhas(diario, "pactl_mudo")] == [
+        bt.RECUO_PISO_S, 2 * bt.RECUO_PISO_S, bt.RECUO_PISO_S]
 
 
 @pytest.mark.parametrize(
