@@ -14,3 +14,12 @@ def token_do_topo(nome: str) -> str:
     if achado is None:
         raise KeyError(f"o `:root` de topo.html não tem o token --{nome}")
     return achado.group(1).strip()
+
+
+def raiz_do_topo(nomes: tuple[str, ...] = ()) -> str:
+    if nomes:
+        return " ".join(f"--{nome}:{token_do_topo(nome)};" for nome in nomes)
+    raiz = _RAIZ_DO_TOPO.search(TOPO.read_text(encoding="utf-8"))
+    if raiz is None:
+        raise KeyError("topo.html não tem o `:root`")
+    return " ".join(raiz.group(1).split())

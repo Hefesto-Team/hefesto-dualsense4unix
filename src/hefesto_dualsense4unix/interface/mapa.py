@@ -495,12 +495,7 @@ def _com_os_alvos(x, pecas):
 
 CSS_BASE = """
   :root{
-    --app-bg:#21222c; --panel:#282a36; --elevated:#2b2d3a;
-    --fundo-da-pagina:#11121a;
-    --border-sutil:#343746; --border-forte:#44475a;
-    --branco:#ffffff; --fg:#f8f8f2; --texto-suave:#c8ccda; --texto-mudo:@TEXTO_MUDO@; --comment:@COMMENT@;
-    --cyan:#8be9fd; --green:#50fa7b; --orange:#ffb86c;
-    --pink:#ff79c6; --purple:#bd93f9; --red:#ff5555; --yellow:#f1fa8c;
+    @RAIZ_DA_CASA@ --branco:#ffffff;
     --luz-apagada:#3f4350; --led-apagado:#4a4f5c; --led-aceso:#e8ecf5;
     --sem-plastico:#3a3f4b;
     --f:ui-sans-serif,system-ui,"Cantarell","Segoe UI",Roboto,sans-serif;
@@ -536,8 +531,9 @@ CSS_DA_PINTURA_CHEIA = """
   .sobre [stroke-width]{stroke-width:calc(var(--pena) * 32 / var(--lado))}
 """
 
-CSS_BASE = CSS_BASE.replace("@TEXTO_MUDO@", tokens_do_topo.token_do_topo("texto-mudo")).replace(
-    "@COMMENT@", tokens_do_topo.token_do_topo("comment"))
+CSS_BASE = CSS_BASE.replace("@RAIZ_DA_CASA@", tokens_do_topo.raiz_do_topo((
+    "app-bg", "panel", "elevated", "fundo-da-pagina", "border-sutil", "border-forte", "fg", "texto-suave",
+    "texto-mudo", "comment", "cyan", "green", "orange", "pink", "purple", "red", "yellow", "sel-bg")))
 
 CSS_TELA = """
   .mc{--tipo:var(--purple)}
@@ -555,7 +551,7 @@ CSS_TELA = """
   .chip{height:30px;padding:0 12px;border-radius:7px;border:2px solid var(--plastico,var(--border-forte));
     background:var(--app-bg);color:var(--texto-suave);font:12px var(--f);cursor:pointer;white-space:nowrap;text-align:center;
     overflow:hidden;text-overflow:ellipsis}
-  .chip.on{background:rgba(189,147,249,.16);color:var(--fg);font-weight:600}
+  .chip.on{background:var(--sel-bg);color:var(--fg);font-weight:600}
   .chip .pt{color:var(--fg);margin:0 2px}
   @media (max-width:1000px){.mc-chips{flex:1 1 auto;gap:5px;grid-auto-columns:auto}.chip{padding:0 7px}
     .mc-topo h1{flex:none;width:6em}.mc-topo{flex-wrap:wrap;row-gap:10px}.mc-vale{flex:1 1 auto}}
@@ -623,7 +619,7 @@ CSS_TELA = """
   .seg2 button{height:30px;padding:0 14px;border-radius:7px;border:1px solid var(--border-forte);background:var(--app-bg);
     color:var(--texto-suave);font:12px var(--f);cursor:pointer}
   .seg2 button[hidden]{display:none}
-  .seg2 button.on{border-color:var(--purple);background:rgba(189,147,249,.16);color:var(--fg);font-weight:600}
+  .seg2 button.on{border-color:var(--purple);background:var(--sel-bg);color:var(--fg);font-weight:600}
   .sel2-x{width:30px;height:30px;border-radius:7px;border:1px solid var(--border-forte);background:transparent;
     color:var(--fg);font-size:15px;cursor:pointer}
   .sel2-grade{flex:none;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:42px;gap:9px;align-content:start}
@@ -656,7 +652,7 @@ CSS_TELA = """
   .mc-rod{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:12px 20px;border-top:1px solid var(--border-sutil);flex:none}
   .btn2{height:36px;display:flex;align-items:center;justify-content:center;border-radius:7px;border:1px solid var(--border-forte);
     background:transparent;color:var(--texto-suave);font:12.5px var(--f);cursor:pointer;text-decoration:none}
-  .btn2.amarelo{border-color:#f1fa8c;color:#f1fa8c}
+  .btn2.amarelo{border-color:var(--yellow);color:var(--yellow)}
   .btn2.roxo{border-color:var(--purple);color:var(--purple)}
 """
 

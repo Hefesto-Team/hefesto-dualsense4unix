@@ -106,6 +106,7 @@ class Catalogo:
     texto_do_claro: str
     achados: list[str]
     repetidas: dict[tuple[str, ...], list[str]]
+    literais: list[tuple[str, int, str]] = field(default_factory=list)
 
 
 def _num(v: float) -> str:
@@ -477,7 +478,8 @@ def catalogo(raiz: Path) -> Catalogo:
     _constantes(raiz, tokens)
     _familias_da_casa(raiz, tokens)
     sombras = _escalas(textos, tokens, reservado, desenhos)
-    repetidas = _soltas(textos, tokens, reservado, sombras, desenhos)
+    literais: list[tuple[str, int, str]] = []
+    repetidas = _soltas(textos, tokens, reservado, sombras, desenhos, literais)
     claro = folha_do_claro(raiz)
     texto_do_claro = _ler(claro) if claro else ""
     _o_claro(tokens, texto_do_claro, achados)
@@ -487,7 +489,7 @@ def catalogo(raiz: Path) -> Catalogo:
     for caminho, onde in sorted(repetidas.items()):
         achados.append(f"{tokens[caminho].css or '/'.join(caminho)} ({tokens[caminho].escuro}) se "
                        f"repete como literal em {len(onde)} lugares: {', '.join(sorted(set(onde)))}")
-    return Catalogo(tokens, claro, texto_do_claro, achados, repetidas)
+    return Catalogo(tokens, claro, texto_do_claro, achados, repetidas, literais)
 
 
 def _dicionarios(raiz: Path, tokens: dict[tuple[str, ...], Token],
@@ -597,7 +599,8 @@ def _escalas(textos: dict[str, str], tokens: dict[tuple[str, ...], Token],
 
 def _soltas(textos: dict[str, str], tokens: dict[tuple[str, ...], Token],
             reservado: dict[str, list[tuple[int, int]]], sombras: dict[str, list[tuple[int, int]]],
-            desenhos: dict[str, list[tuple[int, int]]]) -> dict[tuple[str, ...], list[str]]:
+            desenhos: dict[str, list[tuple[int, int]]],
+            literais: list[tuple[str, int, str]]) -> dict[tuple[str, ...], list[str]]:
     por_cor: dict[object, tuple[str, ...]] = {}
     for t in tokens.values():
         da_paleta = t.especie == "dicionário" or any(r == str(TOPO) for r, _a, _b in t.lugares)
@@ -614,6 +617,8 @@ def _soltas(textos: dict[str, str], tokens: dict[tuple[str, ...], Token],
                 continue
             if c in por_cor:
                 repetidas[por_cor[c]].append(Path(rel).name)
+                literais.append((rel, texto.count("\n", 0, m.start()) + 1,
+                                 tokens[por_cor[c]].css or "/".join(por_cor[c])))
                 continue
             if texto[m.start() - 1:m.start()] not in ("'", '"', ">"):
                 juntas[c].append((rel, m.start(), m.end(), m.group(0)))

@@ -1648,7 +1648,8 @@ def _fileira_de_chaves(nome: str, itens: Sequence[OpcaoDaJanela]) -> str:
 
 
 ROSA, LILAS, APAGADO, CLARO, VERDE, LUZ, SUAVE = (
-    "#ff79c6", "#bd93f9", "#44475a", "#f8f8f2", "#50fa7b", "#f1c97a", "#c8ccda")
+    "var(--pink)", "var(--purple)", "var(--border-forte)", "var(--fg)", "var(--green)", "#f1c97a",
+    "var(--texto-suave)")
 JANELA_DA_ESCRITA_MS = 500
 SENTE = "sente"
 ESCUTA = "escuta"
@@ -1774,7 +1775,7 @@ def _arcos(v: float, faisca: bool = False, r2: float | None = None) -> str:
                    f'l6 -9 l-7 -8 l10 2 z" fill="{LUZ}"/>' if faisca else "")
         return (trecho(1, APAGADO) + (trecho(v, ROSA) if v > 0 else "")
                 + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="9" fill="{CLARO if v > 0 else APAGADO}" '
-                f'stroke="#21222c" stroke-width="3"/>' + estrela
+                f'stroke="var(--app-bg)" stroke-width="3"/>' + estrela
                 + _texto_svg(cx - 12, 176, nome, SUAVE, 22, 600))
     return _svg("36 52 256 132", arco(110, "L2", v) + arco(250, "R2", v if r2 is None else r2))
 
@@ -1805,7 +1806,7 @@ def _ponteiro(nivel: int) -> str:
 
 def _microfone(nivel: int) -> str:
     ondas = min(3, math.ceil(max(0, nivel) / 34))
-    cabeca = CLARO if nivel > 0 else "#9a9eb8"
+    cabeca = CLARO if nivel > 0 else "var(--texto-mudo)"
     return _svg("96 36 190 120", f'<rect x="120" y="45" width="34" height="62" rx="17" '
                 f'fill="{cabeca}"/><path d="M108 88 q0 34 29 34 q29 0 29 -34 M137 122 v22 '
                 f'M118 144 h38" fill="none" stroke="{cabeca}" stroke-width="5" '

@@ -2077,7 +2077,7 @@ DICA_DO_ACIONADOR = "Aperte uma tecla do acionador e clique no botão do control
 ESPERAR_A_TECLA = "Esperar a próxima tecla"
 ROTULO_DA_TECLA = "Tecla {n}"
 ESPERA_DA_TECLA_S = 10.0
-_BRILHO_DO_DESTINO = "{{filter:drop-shadow(0 0 1.2px #bd93f9) drop-shadow(0 0 2.4px #bd93f9)}}"
+_BRILHO_DO_DESTINO = "{{filter:drop-shadow(0 0 1.2px var(--purple)) drop-shadow(0 0 2.4px var(--purple))}}"
 PECAS_SO_DE_ALVO = frozenset({"ps"})
 
 
@@ -2124,8 +2124,8 @@ ENTRADAS_DO_MODELO: dict[str, dict[str, tuple[str, str]]] = {
 }
 O_DPAD_INTEIRO = {"8bitdo": "dpad"}
 MARCADA_DO_MODELO: dict[str, tuple[tuple[str, str], ...]] = {
-    "pro": ((".peca", "fill:#bd93f9"), (".regiao", "fill:#bd93f9;opacity:.55")),
-    "8bitdo": ((".peca", "stroke:#bd93f9"),),
+    "pro": ((".peca", "fill:var(--purple)"), (".regiao", "fill:var(--purple);opacity:.55")),
+    "8bitdo": ((".peca", "stroke:var(--purple)"),),
 }
 _MODELO_DO_SIMBOLO = {"ext-pro": "pro", "ext-8bitdo": "8bitdo"}
 
@@ -6180,8 +6180,8 @@ DICA_DOS_MOTORES = "Vibra o esquerdo e depois o direito"
 DICA_DA_FICHA = "Copia o resultado, sem a identidade do controle"
 PREFIXO_DO_TESTE = "tc-"
 CAMPOS_DO_TESTE = ("teste-quem", "teste-lista", "teste-brilho", "teste-desenho")
-COR_DO_VISTO = "{fill:#bd93f9 !important}"
-COR_DO_GLIFO_VISTO = "{color:#bd93f9 !important}"
+COR_DO_VISTO = "{fill:var(--purple) !important}"
+COR_DO_GLIFO_VISTO = "{color:var(--purple) !important}"
 PECA_DO_BOTAO_DO_TESTE = {"l2_btn": "l2", "r2_btn": "r2", "create": "share", "l3": "stick_l",
                           "r3": "stick_r"}
 

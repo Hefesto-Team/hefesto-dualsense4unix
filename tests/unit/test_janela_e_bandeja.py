@@ -910,7 +910,8 @@ def test_a_chave_desligada_apaga_a_peca_mesmo_com_a_escrita_chegando() -> None:
             mod="imersao", estado=estado, abas=("Sentir",), acoes=(exp.AcaoDaJanela(
                 "ver_a_tela", "Ver a tela", "Sentir", "ligar", "O que ele escuta"),))
         figuras = [p.split('class="mk-q', 1)[0] for p in html.split('id="mod-figura-')[1:]]
-        acesas = [any(c in f for c in ("#ff79c6", "#bd93f9", "#50fa7b", "#f1c97a", 'fill="#f8f8f2"'))
+        acesas = [any(c in f for c in (exp.ROSA, exp.LILAS, exp.VERDE, exp.LUZ,
+                                       f'fill="{exp.CLARO}"'))
                   or "acesa" in f for f in figuras]
         assert acesas == [valor] * 10 and html.count(" apagada") == (0 if valor else 10), (valor, acesas)
 

@@ -6,18 +6,19 @@
 <title>Hefesto — o mapa das entradas</title>
 <style>__LETRA_DA_CASA__
   :root {
-    --color-paper:      #282a36;
-    --color-paper-2:    #21222c;
-    --color-paper-3:    #343746;
-    --color-rule:       #44475a;
-    --color-ink:        #f8f8f2;
-    --color-ink-quiet:  #a8b0c8;
-    --color-ink-faint:  #6272a4;
-    --color-accent:     #bd93f9;
-    --color-ok:         #50fa7b;
-    --color-lacuna:     #f1fa8c;
-    --color-alerta:     #ffb86c;
-    --color-frio:       #8be9fd;
+    --color-paper:      var(--panel,#282a36);
+    --color-paper-2:    var(--app-bg,#21222c);
+    --color-paper-3:    var(--border-sutil,#343746);
+    --color-rule:       var(--border-forte,#44475a);
+    --color-ink:        var(--fg,#f8f8f2);
+    --texto-do-mapa:    var(--fg,#f8f8f2);
+    --color-ink-quiet:  var(--texto-do-mapa);
+    --color-ink-faint:  var(--texto-do-mapa);
+    --color-accent:     var(--purple,#bd93f9);
+    --color-ok:         var(--green,#50fa7b);
+    --color-lacuna:     var(--yellow,#f1fa8c);
+    --color-alerta:     var(--orange,#ffb86c);
+    --color-frio:       var(--cyan,#8be9fd);
 
     --font-corpo: 'Space Grotesk', system-ui, sans-serif;
     --font-dado:  'JetBrains Mono', ui-monospace, monospace;
@@ -276,8 +277,7 @@
   .rolar { overflow-x: auto; }
 </style>
 <style>
-  :root { --color-ink-quiet: #f8f8f2; --color-ink-faint: #f8f8f2; }
-  .pagina { --texto-suave: #f8f8f2; --texto-mudo: #f8f8f2; }
+  .pagina { --texto-suave: var(--texto-do-mapa); --texto-mudo: var(--texto-do-mapa); }
   .plug[data-v="serve"], .plug[data-v="fica"] { box-shadow: 0 0 0 2px #6272a4; }
   .chip:hover { border-color: #6272a4; }
   .chip[data-alocado="1"] { opacity: 1; }
@@ -658,11 +658,11 @@ __BASE_COMUM_CSS__</style>
   }
 
   var NA_MAO = [
-    { id: "bt", rotulo: "Dongle Bluetooth", cor: "#bd93f9" },
-    { id: "wifi", rotulo: "Adaptador Wi-Fi", cor: "#ff79c6" },
-    { id: "teclado", rotulo: "Receptor do teclado", cor: "#ffb86c" },
-    { id: "mouse", rotulo: "Receptor do mouse", cor: "#f1fa8c" },
-    { id: "webcam", rotulo: "Webcam", cor: "#8be9fd" }
+    { id: "bt", rotulo: "Dongle Bluetooth", cor: "var(--purple,#bd93f9)" },
+    { id: "wifi", rotulo: "Adaptador Wi-Fi", cor: "var(--pink,#ff79c6)" },
+    { id: "teclado", rotulo: "Receptor do teclado", cor: "var(--orange,#ffb86c)" },
+    { id: "mouse", rotulo: "Receptor do mouse", cor: "var(--yellow,#f1fa8c)" },
+    { id: "webcam", rotulo: "Webcam", cor: "var(--cyan,#8be9fd)" }
   ];
 
   var LICOES = {
@@ -1617,16 +1617,16 @@ __BASE_COMUM_CSS__</style>
   var DA_CENA = {
     hubFisico: { "hub": "Hub USB 3 · 7 entradas" },
     enlace: { "hub": "480 Mb/s · Sabe 5 Gb/s" },
-    sumiram: [{ "tipo": "Bluetooth", "nome": "Adaptador de reserva", "cor": "#bd93f9" }],
+    sumiram: [{ "tipo": "Bluetooth", "nome": "Adaptador de reserva", "cor": "var(--purple,#bd93f9)" }],
     registro: { "ouvindo": "Ouvindo desde 13:02", "linhas": [
-      { "hora": "13:41", "evento": "Ficou mais lento", "tom": "lento", "tipo": "Hub", "nome": "Hub USB", "cor": "#f8f8f2", "onde": "Entrada 4" },
-      { "hora": "13:40", "evento": "Voltou", "tom": "", "tipo": "Hub", "nome": "Hub USB", "cor": "#f8f8f2", "onde": "Entrada 4" },
-      { "hora": "13:40", "evento": "Saiu", "tom": "sai", "tipo": "Hub", "nome": "Hub USB", "cor": "#f8f8f2", "onde": "Entrada 4" },
-      { "hora": "13:38", "evento": "Entrou", "tom": "", "tipo": "Bluetooth", "nome": "Adaptador Bluetooth", "cor": "#bd93f9", "onde": "Sem entrada marcada" },
-      { "hora": "13:25", "evento": "Entrou", "tom": "", "tipo": "Wi-Fi", "nome": "Adaptador Wi-Fi", "cor": "#ff79c6", "onde": "Sem entrada marcada" },
-      { "hora": "13:24", "evento": "Saiu", "tom": "sai", "tipo": "Wi-Fi", "nome": "Adaptador Wi-Fi", "cor": "#ff79c6", "onde": "Entrada 11" },
-      { "hora": "13:10", "evento": "Entrou", "tom": "", "tipo": "Teclado", "nome": "Receptor 2,4 GHz", "cor": "#ffb86c", "onde": "Entrada 1" },
-      { "hora": "13:02", "evento": "Não apareceu", "tom": "sumiu", "tipo": "Bluetooth", "nome": "Adaptador de reserva", "cor": "#bd93f9", "onde": "—" }
+      { "hora": "13:41", "evento": "Ficou mais lento", "tom": "lento", "tipo": "Hub", "nome": "Hub USB", "cor": "var(--texto-do-mapa)", "onde": "Entrada 4" },
+      { "hora": "13:40", "evento": "Voltou", "tom": "", "tipo": "Hub", "nome": "Hub USB", "cor": "var(--texto-do-mapa)", "onde": "Entrada 4" },
+      { "hora": "13:40", "evento": "Saiu", "tom": "sai", "tipo": "Hub", "nome": "Hub USB", "cor": "var(--texto-do-mapa)", "onde": "Entrada 4" },
+      { "hora": "13:38", "evento": "Entrou", "tom": "", "tipo": "Bluetooth", "nome": "Adaptador Bluetooth", "cor": "var(--purple,#bd93f9)", "onde": "Sem entrada marcada" },
+      { "hora": "13:25", "evento": "Entrou", "tom": "", "tipo": "Wi-Fi", "nome": "Adaptador Wi-Fi", "cor": "var(--pink,#ff79c6)", "onde": "Sem entrada marcada" },
+      { "hora": "13:24", "evento": "Saiu", "tom": "sai", "tipo": "Wi-Fi", "nome": "Adaptador Wi-Fi", "cor": "var(--pink,#ff79c6)", "onde": "Entrada 11" },
+      { "hora": "13:10", "evento": "Entrou", "tom": "", "tipo": "Teclado", "nome": "Receptor 2,4 GHz", "cor": "var(--orange,#ffb86c)", "onde": "Entrada 1" },
+      { "hora": "13:02", "evento": "Não apareceu", "tom": "sumiu", "tipo": "Bluetooth", "nome": "Adaptador de reserva", "cor": "var(--purple,#bd93f9)", "onde": "—" }
     ] }
   };
 
@@ -1711,7 +1711,7 @@ __BASE_COMUM_CSS__</style>
     var reg = registro || { ouvindo: "", linhas: [] };
     document.getElementById("registro-ouvindo").textContent = reg.ouvindo || "";
     document.getElementById("registro-linhas").innerHTML = (reg.linhas || []).map(function (l) {
-      var cor = l.cor === "#6272a4" ? "#f8f8f2" : l.cor;
+      var cor = l.cor === "#6272a4" ? "var(--texto-do-mapa)" : l.cor;
       return "<li><time>" + emAtributo(l.hora) + '</time><span class="ev' + (l.tom ? " " + l.tom : "") + '">'
         + emAtributo(l.evento) + "</span>"
         + '<span class="quem"><i class="marca" style="background:' + emAtributo(cor) + '"></i><b>'
@@ -1747,7 +1747,7 @@ __BASE_COMUM_CSS__</style>
 
   function pintar() {
     if (semMapa) modo = "mesa";
-    APARELHOS.forEach(function (a) { if (a.cor === "#6272a4") a.cor = "#f8f8f2"; });
+    APARELHOS.forEach(function (a) { if (a.cor === "#6272a4") a.cor = "var(--texto-do-mapa)"; });
     alocacao = alocacaoDerivada();
     var op = opDaVariante();
     var r = planejar(op);

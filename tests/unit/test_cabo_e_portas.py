@@ -4623,7 +4623,7 @@ def test_o_mapa_nao_pinta_de_vermelho() -> None:
     for vermelho in ("#ff5555", "255,85,85", "var(--red)", "#f55"):
         assert vermelho not in molde, f"o molde do mapa pinta de vermelho: {vermelho}"
         assert vermelho not in mandado, f"o que o mapa recebe traz vermelho: {vermelho}"
-    assert "--color-alerta:#ffb86c;" in molde and "--color-lacuna:#f1fa8c;" in molde
+    assert "--color-alerta:var(--orange,#ffb86c);" in molde and "--color-lacuna:var(--yellow,#f1fa8c);" in molde
     assert dados_do_mapa.CORES_POR_CLASSE["wifi"] == "#ff79c6"
 
 

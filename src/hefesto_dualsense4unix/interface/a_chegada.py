@@ -28,7 +28,7 @@ CSS = (
     '.chegada[data-chegada="a-caminho"]{background:var(--yellow,#f1fa8c)}'
     '.chegada[data-chegada="fora-do-ar"]{background:var(--red,#ff5555)}'
     '.chegada[data-chegada="jogo"]{background:var(--cyan,#8be9fd)}'
-    '.chegada[data-chegada="sem-recibo"]{box-shadow:inset 0 0 0 1px var(--comment,#6272a4)}'
+    '.chegada[data-chegada="sem-recibo"]{box-shadow:inset 0 0 0 1px var(--comment,#8896c4)}'
 )
 
 

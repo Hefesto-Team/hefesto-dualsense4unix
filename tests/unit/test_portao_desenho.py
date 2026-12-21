@@ -6,11 +6,14 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import zipfile
 from collections import defaultdict
 from pathlib import Path
 
 import pytest
+
+from tests.conftest import recolhe_a_pagina
 
 RAIZ = Path(__file__).resolve().parents[2]
 _MOLDE = importlib.util.spec_from_file_location("pacote_de_design", RAIZ / "scripts" / "pacote_de_design.py")
@@ -488,3 +491,108 @@ def test_a_jogar_do_pacote_sai_acesa_pela_carga_do_produto(tmp_path, monkeypatch
         nav.close()
     assert any("quadro" in item and "0.38" in item for item in pendente), pendente
     assert acesa == []
+
+
+_MOLDE_DAS_VARIAVEIS = importlib.util.spec_from_file_location("design_tokens", RAIZ / "scripts" / "design_tokens.py")
+VARIAVEIS = importlib.util.module_from_spec(_MOLDE_DAS_VARIAVEIS)
+sys.modules.setdefault("design_tokens", VARIAVEIS)
+_MOLDE_DAS_VARIAVEIS.loader.exec_module(VARIAVEIS)
+
+DONOS_DAS_CORES = (
+    "moldes/mapa-das-portas.html", "dados_do_mapa.py", "mapa.py", "desenho_da_experimental.py",
+    "experimental/experimental.css", "calibrar.py", "a_chegada.py", "pacotes/a02_controles.py",
+    "pacotes/a08_conexoes.py", "paginas/mapa-do-radio.html",
+)
+HEX_PELO_NOME = frozenset({"TINTA_CLARA", "CORES_DO_DESENHO"})
+CLARO_DO_MAPA = (
+    ":root{--app-bg:#eef0f5;--panel:#ffffff;--elevated:#f5f6fa;--border-sutil:#e1e4ec;"
+    "--border-forte:#c5c9d6;--fg:#1c1e29;--texto-suave:#383c4c;--texto-mudo:#545a70;--comment:#4a5486;"
+    "--green:#1d7a3c;--cyan:#006d85;--purple:#6a3dc2;--orange:#a35200;--pink:#ad2f6c;--red:#c01f2e;"
+    "--yellow:#7a6400;--fundo-da-pagina:#dde1ea}"
+)
+LER_O_VOLTAR = r"""(function(){
+  var e = getComputedStyle(document.querySelector('header.topo > a[href="08-conexoes.html"]'));
+  var p = getComputedStyle(document.querySelector('.pagina'));
+  return JSON.stringify({letra: e.color, fundo: e.backgroundColor,
+    suave: p.getPropertyValue('--texto-suave').trim(), mudo: p.getPropertyValue('--texto-mudo').trim()});
+})()"""
+
+
+def _nome_da_atribuicao(linhas: list[str], numero: int) -> str:
+    for linha in reversed(linhas[:numero]):
+        if linha and not linha[0].isspace():
+            return re.split(r"[\s:=]", linha, maxsplit=1)[0]
+    return ""
+
+
+def test_nenhuma_cor_dos_donos_repete_a_variavel_do_tema_como_literal():
+    from hefesto_dualsense4unix.mods import tema
+
+    cat = VARIAVEIS.catalogo(RAIZ)
+    donos = tuple(f"interface/{d}" for d in DONOS_DAS_CORES)
+    soltas = []
+    for rel, numero, nome in cat.literais:
+        if not rel.endswith(donos) or nome in tema.PLASTICOS:
+            continue
+        if _nome_da_atribuicao((RAIZ / rel).read_text(encoding="utf-8").splitlines(), numero) in HEX_PELO_NOME:
+            continue
+        soltas.append(f"{rel}:{numero} {nome}")
+    assert soltas == [], f"cor escrita à mão onde a variável do tema existe: {soltas}"
+    nomes = tuple(Path(d).name for d in DONOS_DAS_CORES)
+    divergem = [a for a in cat.achados if a.startswith("o reserva de var(") and any(n in a for n in nomes)]
+    assert divergem == [], divergem
+
+
+@recolhe_a_pagina
+def _o_voltar_no_webkit(pagina: Path) -> dict[str, str]:
+    from tests.conftest import exigir_gi_real
+
+    exigir_gi_real("abre o mapa das portas num WebKit")
+    import gi
+
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import GLib, Gtk, WebKit2
+
+    if not Gtk.init_check(None)[0]:
+        pytest.skip("sem sessão gráfica: o WebKit não abre")
+    lido: list[str] = []
+    view = WebKit2.WebView()
+    janela = Gtk.OffscreenWindow()
+    janela.set_default_size(1212, 809)
+    janela.add(view)
+    janela.show_all()
+
+    def respondeu(v, res, _u=None):
+        lido.append(v.evaluate_javascript_finish(res).to_string())
+        Gtk.main_quit()
+
+    def carregou(_v, evento):
+        if evento == WebKit2.LoadEvent.FINISHED:
+            view.evaluate_javascript(LER_O_VOLTAR, -1, None, None, None, respondeu, None)
+
+    view.connect("load-changed", carregou)
+    view.load_uri(pagina.as_uri())
+    guarda = GLib.timeout_add(30000, Gtk.main_quit)
+    try:
+        Gtk.main()
+    finally:
+        GLib.source_remove(guarda)
+        janela.destroy()
+    assert lido, "o WebKit não leu o Voltar"
+    return json.loads(lido[0])
+
+
+def test_o_voltar_do_mapa_das_portas_se_le_no_claro_e_o_escuro_segue_branco(tmp_path):
+    from hefesto_dualsense4unix.interface import pagina_do_mapa
+    from hefesto_dualsense4unix.mods import tema
+
+    texto = pagina_do_mapa.pagina()
+    escuro, claro = tmp_path / "escuro.html", tmp_path / "claro.html"
+    escuro.write_text(texto, encoding="utf-8")
+    claro.write_text(texto.replace("</head>", f"<style>{CLARO_DO_MAPA}</style></head>", 1), encoding="utf-8")
+    no_escuro, no_claro = _o_voltar_no_webkit(escuro), _o_voltar_no_webkit(claro)
+    assert (no_escuro["suave"], no_escuro["mudo"]) == ("#f8f8f2", "#f8f8f2"), no_escuro
+    razao = tema.contraste(no_claro["letra"], no_claro["fundo"])
+    assert razao >= 4.5, f"o Voltar no Claro tem {razao:.2f}:1: {no_claro}"
+    assert (no_claro["suave"], no_claro["mudo"]) == ("#1c1e29", "#1c1e29"), no_claro

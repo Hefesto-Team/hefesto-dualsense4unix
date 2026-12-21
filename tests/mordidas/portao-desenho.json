@@ -38,6 +38,20 @@
       "de": "    pg.evaluate(PINTAR, carga)",
       "para": "    pg.evaluate(\"() => 0\")",
       "antigos": []
+    },
+    {
+      "o_que": "a cor dos donos escrita à mão onde a variável do tema existe é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/dados_do_mapa.py",
+      "de": "\"sementeDoCaminho\": \"3-1.2\", \"cor\": \"var(--purple,#bd93f9)\"",
+      "para": "\"sementeDoCaminho\": \"3-1.2\", \"cor\": \"#bd93f9\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o Voltar do mapa das portas que some no Claro, com o branco cravado no texto secundário, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/moldes/mapa-das-portas.html",
+      "de": ".pagina { --texto-suave: var(--texto-do-mapa); --texto-mudo: var(--texto-do-mapa); }",
+      "para": ".pagina { --texto-suave: #f8f8f2; --texto-mudo: #f8f8f2; }",
+      "antigos": []
     }
   ],
   "nao_mordem": []

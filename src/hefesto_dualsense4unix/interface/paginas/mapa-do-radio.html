@@ -13,6 +13,8 @@
     --cyan:#8be9fd; --green:#50fa7b; --orange:#ffb86c;
     --pink:#ff79c6; --purple:#bd93f9; --red:#ff5555; --yellow:#f1fa8c;
     --sel-bg:rgba(189,147,249,0.16);
+    --sala-teclado:#8b8fa8; --sala-mouse:#6d7186; --sala-webcam:#a8a08c;
+    --sala-caixa:#8c8299; --sala-fone:#7e9aa8; --sala-outro:#606062;
 
     --font-corpo: 'Space Grotesk', system-ui, sans-serif;
     --font-dado:  'JetBrains Mono', ui-monospace, monospace;
@@ -932,14 +934,16 @@ const ICONE_DO_RADIO = {
 };
 const ICONE_DO_CUSTO = { mic: 'i-mic', som: 'i-som', haptica: 'i-vibra' };
 function veuDaCor(cor, alfa) {
+  const v = /^var\((--[\w-]+)\)$/.exec(cor || '');
+  if (v) cor = getComputedStyle(document.documentElement).getPropertyValue(v[1]).trim();
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(cor || '');
   if (!m) return cor;
   return 'rgba(' + parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' +
     parseInt(m[3], 16) + ',' + alfa + ')';
 }
 const COR_DO_TIPO = {
-  teclado: '#8b8fa8', mouse: '#6d7186', webcam: '#a8a08c',
-  caixa: '#8c8299', fone: '#7e9aa8', outro: '#606062',
+  teclado: 'var(--sala-teclado)', mouse: 'var(--sala-mouse)', webcam: 'var(--sala-webcam)',
+  caixa: 'var(--sala-caixa)', fone: 'var(--sala-fone)', outro: 'var(--sala-outro)',
 };
 function corDe(ap) { return ap.cor || COR_DO_TIPO[ap.tipo] || 'var(--texto-mudo)'; }
 const maiuscula = s => (s || '').replace(/^./, c => c.toUpperCase());

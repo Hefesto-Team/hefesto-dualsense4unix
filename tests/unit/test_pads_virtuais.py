@@ -3865,7 +3865,7 @@ def test_o_tique_da_pagina_escreve_a_janela_do_acionador(
     assert 'selected>Cosmic Red' in campos["acionador-quem"]
     assert campos["acionador-brilho"] == (
         "#acionador #ac-cross .peca,#acionador #ac-circle .peca,#acionador #ac-l2 .peca"
-        "{fill:#bd93f9 !important}")
+        "{fill:var(--purple) !important}")
 
 
 def test_a_tecla_que_perdeu_o_botao_sai_do_maquina_json(
