@@ -64,9 +64,9 @@ combinacao.tres_na_mesa,sn30,TRÊS controles ao mesmo tempo (o caso de co-op),,n
 energia.bateria.degraus,dualsense,Bateria — nível em cinco degraus,,sim,sim,tests/unit/test_entrada_do_controle.py
 energia.bateria.degraus,pro,Bateria — nível em cinco degraus,,não,não,
 energia.bateria.degraus,sn30,Bateria — nível em cinco degraus,,não,não,
-energia.bateria.jogo,dualsense,Bateria — espelho ao jogo (vpad),gamepad/dualsense,sim,sim,tests/unit/test_laco_do_servico.py
-energia.bateria.jogo,pro,Bateria — espelho ao jogo (vpad),,não,não,
-energia.bateria.jogo,sn30,Bateria — espelho ao jogo (vpad),,não,não,
+energia.bateria.jogo,dualsense,Bateria — o jogo vê a carga pelo controle virtual,gamepad/dualsense,sim,sim,tests/unit/test_laco_do_servico.py
+energia.bateria.jogo,pro,Bateria — o jogo vê a carga pelo controle virtual,,não,não,
+energia.bateria.jogo,sn30,Bateria — o jogo vê a carga pelo controle virtual,,não,não,
 energia.bateria.leitura_hefesto,dualsense,Bateria — leitura pelo Hefesto,,sim,sim,tests/unit/test_entrada_do_controle.py
 energia.bateria.leitura_hefesto,pro,Bateria — leitura pelo Hefesto,,não,não,
 energia.bateria.leitura_hefesto,sn30,Bateria — leitura pelo Hefesto,,não,não,
@@ -205,9 +205,9 @@ movimento.acelerometro.jogo,sn30,Acelerômetro — dado para o jogo,,parcial,par
 movimento.giroscopio,dualsense,Giroscópio — número para a interface,,sim,sim,tests/unit/test_entrada_do_controle.py
 movimento.giroscopio,pro,Giroscópio — número para a interface,,parcial,não,
 movimento.giroscopio,sn30,Giroscópio — número para a interface,,não,não,
-movimento.giroscopio.jogo,dualsense,Giroscópio — dado para o jogo (espelho ao vpad),gamepad/dualsense,sim,sim,tests/unit/test_movimento_e_dsu.py
-movimento.giroscopio.jogo,pro,Giroscópio — dado para o jogo (espelho ao vpad),,não,não,
-movimento.giroscopio.jogo,sn30,Giroscópio — dado para o jogo (espelho ao vpad),,parcial,parcial,
+movimento.giroscopio.jogo,dualsense,Giroscópio — dado para o jogo pelo controle virtual,gamepad/dualsense,sim,sim,tests/unit/test_movimento_e_dsu.py
+movimento.giroscopio.jogo,pro,Giroscópio — dado para o jogo pelo controle virtual,,não,não,
+movimento.giroscopio.jogo,sn30,Giroscópio — dado para o jogo pelo controle virtual,,parcial,parcial,
 movimento.giroscopio.taxa,dualsense,Giroscópio — taxa declarada contra entregue,gamepad/dualsense,parcial,parcial,
 movimento.giroscopio.taxa,pro,Giroscópio — taxa declarada contra entregue,,não,não,
 movimento.giroscopio.taxa,sn30,Giroscópio — taxa declarada contra entregue,,não,não,
@@ -220,9 +220,9 @@ movimento.imu.ligar,sn30,Ligar a IMU,,não,não,
 movimento.imu.perda,dualsense,Perda de amostras de IMU,,não,parcial,
 movimento.imu.perda,pro,Perda de amostras de IMU,,não,não,
 movimento.imu.perda,sn30,Perda de amostras de IMU,,não,não,
-plataforma.adocao,dualsense,"Adoção pelo Hefesto (grab, vpad, perfil)",,parcial,parcial,
-plataforma.adocao,pro,"Adoção pelo Hefesto (grab, vpad, perfil)",,não,não,
-plataforma.adocao,sn30,"Adoção pelo Hefesto (grab, vpad, perfil)",,não,não,
+plataforma.adocao,dualsense,"O Hefesto assume o controle (só ele o lê, cria o controle virtual, aplica o perfil)",,parcial,parcial,
+plataforma.adocao,pro,"O Hefesto assume o controle (só ele o lê, cria o controle virtual, aplica o perfil)",,não,não,
+plataforma.adocao,sn30,"O Hefesto assume o controle (só ele o lê, cria o controle virtual, aplica o perfil)",,não,não,
 plataforma.big_picture,dualsense,Modo Big Picture na Steam (o controle navega o Big Picture),,sim,sim,tests/unit/test_mouse_e_teclado.py
 plataforma.big_picture,pro,Modo Big Picture na Steam (o controle navega o Big Picture),,parcial,parcial,
 plataforma.big_picture,sn30,Modo Big Picture na Steam (o controle navega o Big Picture),,parcial,parcial,
@@ -328,9 +328,9 @@ plataforma.udev_autosuspend,sn30,Regra udev — o controle nunca dorme no barram
 plataforma.vigia_zumbi,dualsense,Vigia de zumbi (link de pé e controle mudo),,parcial,parcial,
 plataforma.vigia_zumbi,pro,Vigia de zumbi (link de pé e controle mudo),,não,parcial,
 plataforma.vigia_zumbi,sn30,Vigia de zumbi (link de pé e controle mudo),,não,parcial,
-plataforma.vpad,dualsense,Gamepad virtual (vpad) que o Hefesto cria,,sim,sim,tests/unit/test_pads_virtuais.py
-plataforma.vpad,pro,Gamepad virtual (vpad) que o Hefesto cria,,parcial,parcial,
-plataforma.vpad,sn30,Gamepad virtual (vpad) que o Hefesto cria,,parcial,parcial,
+plataforma.vpad,dualsense,Controle virtual que o Hefesto cria,,sim,sim,tests/unit/test_pads_virtuais.py
+plataforma.vpad,pro,Controle virtual que o Hefesto cria,,parcial,parcial,
+plataforma.vpad,sn30,Controle virtual que o Hefesto cria,,parcial,parcial,
 toque.touchpad,dualsense,Touchpad — os pontos de toque,gamepad/dualsense,sim,sim,tests/unit/test_entrada_do_controle.py
 toque.touchpad,pro,Touchpad — os pontos de toque,,não,não,
 toque.touchpad,sn30,Touchpad — os pontos de toque,,não,não,
@@ -362,6 +362,6 @@ vibracao.rumble.frequencia,sn30,Rumble HD — controle de FREQUÊNCIA por motor,
 vibracao.rumble.habilitar,dualsense,Habilitar o motor no firmware (enable vibration),,parcial,parcial,
 vibracao.rumble.habilitar,pro,Habilitar o motor no firmware (enable vibration),,não,não,
 vibracao.rumble.habilitar,sn30,Habilitar o motor no firmware (enable vibration),,não,não,
-vibracao.rumble.passthrough,dualsense,Rumble do JOGO roteado pelo Hefesto (vpad → físico),gamepad/dualsense,sim,sim,tests/unit/test_pads_virtuais.py
-vibracao.rumble.passthrough,pro,Rumble do JOGO roteado pelo Hefesto (vpad → físico),,não,não,
-vibracao.rumble.passthrough,sn30,Rumble do JOGO roteado pelo Hefesto (vpad → físico),,não,não,
+vibracao.rumble.passthrough,dualsense,Vibração do jogo levada pelo Hefesto do controle virtual ao físico,gamepad/dualsense,sim,sim,tests/unit/test_pads_virtuais.py
+vibracao.rumble.passthrough,pro,Vibração do jogo levada pelo Hefesto do controle virtual ao físico,,não,não,
+vibracao.rumble.passthrough,sn30,Vibração do jogo levada pelo Hefesto do controle virtual ao físico,,não,não,

@@ -447,6 +447,8 @@ def test_preferred_icon_sem_tema_nenhum(monkeypatch: pytest.MonkeyPatch):
 WIKI_GERAR = RAIZ / "scripts/wiki/gerar.py"
 QUEM_GERA_A_WIKI = ("scripts/wiki/gerar.py", "scripts/wiki/filtros_de_publicacao.py", ".github/workflows/wiki.yml")
 CONHECIDO_DE_FUNDO = ":".join(("02", "fe", "9d", "5e", "7d", "01"))
+FONTES_UNICAS_DA_WIKI = ("README.md", ".github/CONTRIBUTING.md", "docs/REGRAS.md", "docs/data/mapa-controles.csv",
+                         "pyproject.toml")
 LISTAS_DE_MENTIRA = {"AUTORIA_VEDADOS": "1 termo-de-mentira-da-wiki",
                      "HEFESTO_VOCABULARIO_VEDADO": "palavra-de-mentira-da-wiki",
                      "WIKI_ENDERECOS_CONHECIDOS": CONHECIDO_DE_FUNDO}
@@ -474,6 +476,12 @@ def _a_wiki_sem_par(raiz: Path) -> list[str]:
     texto = workflow.read_text(encoding="utf-8") if workflow.is_file() else ""
     if workflow.is_file() and "scripts/wiki/gerar.py --saida" not in texto:
         return [".github/workflows/wiki.yml não roda o gerador"]
+    if "--previa" in texto:
+        return [".github/workflows/wiki.yml publica a prévia"]
+    vigiadas = set(re.findall(r"^ +- (\S+)$", texto, re.M))
+    lidas = [c for c in FONTES_UNICAS_DA_WIKI if (raiz / c).is_file() and c not in vigiadas]
+    if workflow.is_file() and lidas:
+        return [f".github/workflows/wiki.yml não vigia {c}" for c in lidas]
     return [f".github/workflows/wiki.yml não passa {v}" for v in LISTAS_DE_MENTIRA
             if workflow.is_file() and f"{v}: ${{{{ secrets.{v} }}}}" not in texto]
 
@@ -496,7 +504,10 @@ def listas_de_mentira(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_a_wiki_anunciada_tem_quem_a_gere(tmp_path: Path) -> None:
-    """A-WIKI-VOLTA-A-NASCER-DO-REPOSITORIO-01: o anúncio e o gerador andam juntos, nos dois sentidos."""
+    """A-WIKI-VOLTA-A-NASCER-DO-REPOSITORIO-01: o anúncio e o gerador andam juntos, nos dois sentidos.
+
+    A-WIKI-ABRE-PELO-QUE-QUEM-CHEGA-PROCURA-01: o CI vigia toda fonte que o gerador lê e nunca publica a prévia.
+    """
     assert _anuncios_da_wiki(RAIZ) and _a_wiki_sem_par(RAIZ) == []
     (tmp_path / ".github").mkdir()
     shutil.copy(RAIZ / ".github/repositorio.yml", tmp_path / ".github/repositorio.yml")
@@ -509,6 +520,11 @@ def test_a_wiki_anunciada_tem_quem_a_gere(tmp_path: Path) -> None:
     texto = workflow.read_text(encoding="utf-8")
     workflow.write_text(re.sub(r"^ *WIKI_ENDERECOS_CONHECIDOS:.*\n", "", texto, flags=re.M), encoding="utf-8")
     assert _a_wiki_sem_par(tmp_path) == [".github/workflows/wiki.yml não passa WIKI_ENDERECOS_CONHECIDOS"]
+    workflow.write_text(texto.replace('--saida "$RUNNER_TEMP/wiki"', '--saida "$RUNNER_TEMP/wiki" --previa'), encoding="utf-8")
+    assert _a_wiki_sem_par(tmp_path) == [".github/workflows/wiki.yml publica a prévia"]
+    (tmp_path / ".github/CONTRIBUTING.md").write_text("# Contribuindo\n", encoding="utf-8")
+    workflow.write_text(texto.replace("      - .github/CONTRIBUTING.md\n", ""), encoding="utf-8")
+    assert _a_wiki_sem_par(tmp_path) == [".github/workflows/wiki.yml não vigia .github/CONTRIBUTING.md"]
     workflow.write_text(texto, encoding="utf-8")
     (tmp_path / ".github/repositorio.yml").write_text("funções:\n  wiki:\n    ligada: false\n", encoding="utf-8")
     assert _a_wiki_sem_par(tmp_path) == ["a Wiki é gerada e nada a anuncia"]
@@ -525,12 +541,14 @@ def test_a_wiki_de_hoje_gera_os_mesmos_bytes_com_a_fonte_e_link_que_resolve(
     assert r.nao_medido == [] and r.seguradas == {} and r.wiki.avisos == []
     assert gerar.paginas_sem_fonte(r.wiki) == [] and gerar.links_que_nao_resolvem(r.wiki, RAIZ) == []
     fontes = {f"{p}/{a.name}" for p in ("docs/usage", "docs/protocol") for a in (RAIZ / p).glob("*.md")}
-    assert fontes | {"README.md"} <= {p.fonte for p in r.wiki.paginas.values()}
-    assert {"Home", "Mapa-dos-controles", "Mapa-som", "Guia-de-uso", "_Sidebar", "_Footer"} <= set(r.wiki.paginas)
+    assert fontes | {"README.md", ".github/CONTRIBUTING.md", "docs/REGRAS.md"} <= {p.fonte for p in r.wiki.paginas.values()}
+    assert {"Home", "Mapa-dos-controles", "Mapa-som", "Guia-de-uso", "Mapa-da-Wiki", "Regras", "Contribuir", "_Sidebar",
+            "_Footer"} <= set(r.wiki.paginas)
     inicio = r.wiki.paginas["Home"].corpo
-    for alvo in ("(Guia-de-uso)", "/blob/main/docs/REGRAS.md)", "/scripts/painel.py)", "/scripts/lista_do_que_o_produto_usa.py)"):
+    for alvo in ("(Usar-instalacao)", "(Usar-bluetooth)", "(Usar-troubleshooting)", "(Guia-de-uso)", "(Regras)",
+                 "(Contribuir)", "/scripts/painel.py)", "/scripts/lista_do_que_o_produto_usa.py)"):
         assert alvo in inicio, alvo
-    assert f"[{gerar.titulo_do(REGRAS.read_text(encoding='utf-8'), '')}](" in inicio
+    assert f"[{gerar.titulo_do(REGRAS.read_text(encoding='utf-8'), '')}](Regras)" in r.wiki.paginas["Leia-me"].corpo
     saida = tmp_path / "wiki"
     assert gerar.principal(["--saida", str(saida)]) == 0
     primeira = gerar.do_disco(saida)
@@ -673,3 +691,124 @@ def test_a_wiki_so_publica_imagem_rastreada_de_dentro_e_medida(
     publicados = gerar.do_disco(saida)
     assert sorted(n for n in publicados if n.startswith("images/")) == ["images/limpa.png"]
     assert not any(b"segredo de fora" in d or b"<svg" in d for d in publicados.values())
+
+
+def _arvore_de_quem_chega(raiz: Path) -> Path:
+    for pasta in ("docs/usage", "docs/protocol", "docs/data", "docs/process", ".github", "examples", "tests/unit"):
+        (raiz / pasta).mkdir(parents=True)
+    escrever = {
+        ".github/repositorio.yml": 'about:\n  descrição: "Um produto."\n',
+        "pyproject.toml": 'version = "1.2.3"\n',
+        "README.md": ("# Produto\n\nComece por [troubleshooting.md](docs/usage/troubleshooting.md), depois "
+                      "[`instalacao.md`](docs/usage/instalacao.md#pacotes) e [bluetooth.md](docs/usage/bluetooth.md). "
+                      "Há um [exemplo](examples/), o [CONTRIBUTING.md](.github/CONTRIBUTING.md#onde-está-cada-coisa) "
+                      "e o [udp-schema.md](docs/protocol/udp-schema.md).\n"),
+        ".github/CONTRIBUTING.md": ("# Contribuindo\n\nLeia as [REGRAS.md](../docs/REGRAS.md) e as "
+                                    "[métricas](../docs/usage/metrics.md).\n\n## Onde está cada coisa\n\nAqui.\n"),
+        "docs/REGRAS.md": "# As regras\n\nDez regras.\n",
+        "docs/usage/troubleshooting.md": "# Solução de problemas\n\nQuando algo falha. Depois, o resto.\n",
+        "docs/usage/instalacao.md": "# Instalação\n\nComo instalar.\n\n## Pacotes\n\nOs pacotes.\n",
+        "docs/usage/bluetooth.md": "# Bluetooth\n\nComo parear.\n",
+        "docs/usage/metrics.md": "# Métricas\n\nAs métricas do serviço.\n",
+        "docs/usage/zeta.md": "# Alfa por último\n\nUma página a mais.\n",
+        "docs/usage/beta.md": ("# Zebra primeiro\n\nOutra página. <!-- ref-externa: método de mentira -->\n\n"
+                               "Veja [beta.md](beta.md#seção-três) e o [processo](../process/nota.md).\n\n"
+                               + "".join(f"## Seção {n}\n\nTexto {n}.\n\n" for n in ("um", "dois", "três", "quatro", "cinco"))
+                               + "## Seção um\n\nDe novo.\n"),
+        "docs/process/nota.md": "# Nota\n",
+        "docs/protocol/udp-schema.md": "# UDP\n\nO UDP.\n",
+        "docs/protocol/dualsense-referencia-canonica.md": "# A referência\n\nOs bytes.\n",
+        "examples/um.py": "print(1)\n",
+        "tests/unit/test_luz.py": "def test_luz():\n    assert 'luz.barra'\n",
+        "docs/data/mapa-controles.csv": (
+            "chave,controle,rotulo,ponte_alcanca,cabo_aciona,radio_aciona,prova\n"
+            "luz.barra,dualsense,A barra,gamepad/dualsense,sim,parcial,tests/unit/test_luz.py\n"
+            "luz.barra,pro,A barra,,não,desconhecido,a-provar\n"),
+    }
+    for caminho, texto in escrever.items():
+        (raiz / caminho).write_text(texto, encoding="utf-8")
+    ambiente = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+    for comando in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+        subprocess.run(["git", "-C", str(raiz), *comando], check=True, env=ambiente)
+    return raiz
+
+
+def test_a_wiki_abre_pelo_que_quem_chega_procura(tmp_path: Path, listas_de_mentira: None) -> None:
+    """A-WIKI-ABRE-PELO-QUE-QUEM-CHEGA-PROCURA-01: a Home e a barra levam a instalar, parear e resolver; o Guia de uso
+    segue a ordem do README; nenhum link mostra nome de arquivo; o mapa tem a chave, a prova e a legenda de todo valor;
+    o Mapa da Wiki tem uma linha por página; a página longa ganha sumário com âncoras que resolvem."""
+    gerar = _gerador_da_wiki()
+    assert set(FONTES_UNICAS_DA_WIKI) == {f for f, _ in gerar.UNICAS} | {gerar.MAPA, gerar.PROJETO}
+    raiz = _arvore_de_quem_chega(tmp_path / "arvore")
+    r = gerar.gerar(raiz)
+    paginas = {n: p.corpo for n, p in r.wiki.paginas.items()}
+    assert r.wiki.avisos == ["docs/usage/beta.md: link que vira texto, o caminho não se publica: docs/process/nota.md"]
+    assert gerar.links_que_nao_resolvem(r.wiki, raiz) == []
+    for nome in ("Home", "_Sidebar"):
+        uso = [paginas[nome].index(f"]({p})") for p in ("Usar-instalacao", "Usar-bluetooth", "Usar-troubleshooting")]
+        assert uso == sorted(uso) and paginas[nome].index("](Leia-me)") > uso[-1], nome
+        assert "](Contribuir)" in paginas[nome] and "](Regras)" in paginas[nome] and "](Mapa-da-Wiki)" in paginas[nome]
+    guia = paginas["Guia-de-uso"]
+    ordem = [guia.index(f"]({p})") for p in ("Usar-troubleshooting", "Usar-instalacao", "Usar-bluetooth")]
+    assert ordem == sorted(ordem) and "(Usar-troubleshooting): Quando algo falha.\n" in guia
+    dev, mais = guia.index("## Para quem desenvolve"), guia.index("## Mais")
+    assert ordem[-1] < dev < guia.index("(Usar-metrics)") < mais < guia.index("(Usar-zeta)") < guia.index("(Usar-beta)")
+    assert paginas["O-protocolo"].index("(Protocolo-dualsense-referencia-canonica)") < paginas["O-protocolo"].index(
+        "(Protocolo-udp-schema)")
+    link_com_arquivo = re.compile(r"\[`?[^\]\[`]*\.md`?\]\((?!https?:)")
+    assert [n for n, t in paginas.items() if link_com_arquivo.search(t)] == []
+    assert "[Instalação](Usar-instalacao#pacotes)" in paginas["Leia-me"]
+    assert "[Contribuindo](Contribuir#onde-está-cada-coisa)" in paginas["Leia-me"]
+    assert "[exemplo](https://github.com/Hefesto-Team/hefesto-dualsense4unix/tree/main/examples)" in paginas["Leia-me"]
+    assert "[As regras](Regras)" in paginas["Contribuir"]
+    assert "ref-externa" not in paginas["Usar-beta"] and paginas["Usar-beta"].startswith("<!-- gerado por")
+    sumario = paginas["Usar-beta"].split("**Nesta página:**")[1].split("\n## ")[0]
+    assert "[Seção um](#seção-um)" in sumario and "[Seção um](#seção-um-1)" in sumario
+    assert "Nesta página" not in paginas["Usar-instalacao"]
+    assert all("corrija lá" not in t and t.count("Esta página nasce de") <= 1 for t in paginas.values())
+    mapa = paginas["Mapa-luz"]
+    assert "| Recurso | Controle | Cabo | Rádio | Prova |" in mapa
+    assert "| A barra `luz.barra` · pelo modo DualSense | DualSense | sim | parcial | [test_luz.py](https://github.com/" \
+           "Hefesto-Team/hefesto-dualsense4unix/blob/main/tests/unit/test_luz.py) |" in mapa
+    assert "| A barra `luz.barra` | Nintendo Pro | não | desconhecido | a provar |" in mapa
+    legenda = paginas["Mapa-dos-controles"]
+    assert all(f"- **{v}**" in legenda for v in ("sim", "parcial", "não", "desconhecido", "pelo modo DualSense"))
+    commit = subprocess.run(["git", "-C", str(raiz), "rev-parse", "--short=10", "HEAD"], capture_output=True, text=True,
+                            check=True).stdout.strip()
+    indice = paginas["Mapa-da-Wiki"]
+    assert f"commit `{commit}`, versão 1.2.3" in indice and f"commit `{commit}`, versão 1.2.3" in paginas["_Footer"]
+    linhas = re.findall(r"^\| \[([^\]]+)\]\(\1\) \|", indice, re.M)
+    assert sorted(linhas) == sorted(n for n in paginas if not n.startswith("_") and n != "Mapa-da-Wiki")
+    assert "| [Usar-troubleshooting](Usar-troubleshooting) | Solução de problemas | Quando algo falha. | " \
+           "`docs/usage/troubleshooting.md` |" in indice
+    (raiz / "docs/usage/zeta.md").write_text("# Alfa\n\n[ali](beta.md#sem-par) e [lá](#nada).\n", encoding="utf-8")
+    (raiz / "docs/data/mapa-controles.csv").write_text(
+        "chave,controle,rotulo,ponte_alcanca,cabo_aciona,radio_aciona,prova\nluz.barra,dualsense,A barra,,talvez,sim,\n",
+        encoding="utf-8")
+    quebrada = gerar.gerar(raiz)
+    assert gerar.links_que_nao_resolvem(quebrada.wiki, raiz) == ["Usar-zeta: Usar-beta#sem-par", "Usar-zeta: #nada"]
+    assert "docs/data/mapa-controles.csv: valor sem legenda: talvez" in quebrada.wiki.avisos
+
+
+def test_a_previa_monta_sem_as_listas_e_nao_afrouxa_o_que_mede(tmp_path: Path, listas_de_mentira: None,
+                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    """A-WIKI-ABRE-PELO-QUE-QUEM-CHEGA-PROCURA-01: sem as listas do CI a prévia escreve, fora da árvore, com cada
+    página marcada; o endereço que se lê sem lista segue segurando a página.
+
+    D-2112-A-PREVIA-DA-WIKI-NAO-AFROUXA-OS-FILTROS.
+    """
+    gerar = _gerador_da_wiki()
+    raiz = _fonte_de_mentira(tmp_path / "arvore", "O controle " + ":".join(("5a", "11", "22", "33", "44", "55")) + " pareou.")
+    for lista in LISTAS_DE_MENTIRA:
+        monkeypatch.delenv(lista)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    monkeypatch.chdir(tmp_path)
+    saida = tmp_path / "previa"
+    assert gerar.principal(["--saida", str(saida), "--raiz", str(raiz)]) == 3 and not saida.exists()
+    assert gerar.principal(["--saida", str(saida), "--raiz", str(raiz), "--previa"]) == 1
+    escritas = gerar.do_disco(saida)
+    assert "Usar-a.md" not in escritas and "Usar-b.md" in escritas
+    assert all(b"Pr\xc3\xa9via, n\xc3\xa3o public\xc3\xa1vel" in d for n, d in escritas.items() if n.endswith(".md"))
+    assert gerar.principal(["--saida", str(raiz / "docs"), "--raiz", str(raiz), "--previa"]) == 2

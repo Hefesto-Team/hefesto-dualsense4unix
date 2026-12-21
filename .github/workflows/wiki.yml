@@ -8,6 +8,8 @@ on:
       - docs/protocol/**
       - docs/data/mapa-controles.csv
       - docs/REGRAS.md
+      - .github/CONTRIBUTING.md
+      - pyproject.toml
       - scripts/painel.py
       - scripts/lista_do_que_o_produto_usa.py
       - assets/appimage/**
