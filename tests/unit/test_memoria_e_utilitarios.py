@@ -842,6 +842,32 @@ def test_trezentos_pedidos_lentos_em_um_minuto_dao_uma_linha_com_a_conta() -> No
     assert linhas[1]["metodo"] == "profile.list"
 
 
+def test_a_linha_que_fecha_a_janela_da_ponte_soma_os_contadores_das_saidas_que_ela_representa() -> None:
+    assert "OS-SILENCIOS-REPOSTOS-DO-RADIO-TEM-TETO-ZERO-COM-SOM-TOCANDO-01"
+    janelas = _Janelas()
+    for repostos, quadros, segundos in ((0, 0, 1.25), (2, 900, 9.6), (5, 0, 0.5)):
+        janelas.dizer("som_radio_ponte_saiu", uniq="02:fe:00:00:00:01", por_que="fim",
+                      repostos=repostos, quadros_de_som=quadros, segundos_de_pe=segundos,
+                      leituras_por_segundo=float(quadros))
+        janelas.dizer("som_radio_sem_ponte", uniq="02:fe:00:00:00:01", tentativas=repostos)
+    janelas.fim()
+    primeira, fecho = janelas.linhas("som_radio_ponte_saiu")
+    assert primeira["repostos"] == 0 and primeira["quadros_de_som"] == 0, primeira
+    assert fecho["repostos"] == 7 and fecho["quadros_de_som"] == 900 and fecho["vezes"] == 2, fecho
+    assert fecho["segundos_de_pe"] == 10.1 and fecho["leituras_por_segundo"] == 0.0, fecho
+    assert janelas.linhas("som_radio_sem_ponte")[-1]["tentativas"] == 5
+    herdeira = _Janelas()
+    for repostos, quadros in ((0, 0), (2, 900)):
+        herdeira.dizer("som_radio_ponte_saiu", uniq="02:fe:00:00:00:02",
+                       repostos=repostos, quadros_de_som=quadros)
+    herdeira.agora += lc.JANELA_DO_AGREGADO_S
+    herdeira.dizer("som_radio_ponte_saiu", uniq="02:fe:00:00:00:02", repostos=5, quadros_de_som=0)
+    linhas = herdeira.linhas("som_radio_ponte_saiu")
+    assert len(linhas) == 2, linhas
+    assert linhas[1]["repostos"] == 7 and linhas[1]["quadros_de_som"] == 900, linhas[1]
+    assert linhas[1]["vezes"] == 2, linhas[1]
+
+
 def test_a_primeira_volta_lenta_depois_de_uma_janela_limpa_sai_na_hora() -> None:
     janelas = _Janelas()
     janelas.dizer("laco_lento", ms=150, tarefa="laco", onde="")

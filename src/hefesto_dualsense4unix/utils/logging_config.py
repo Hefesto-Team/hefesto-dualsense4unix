@@ -171,6 +171,12 @@ EVENTOS_AGREGADOS: dict[str, tuple[str, ...]] = {
     "trabalho_lento": ("trabalho", "pool"),
 }
 EVENTOS_COM_MEDIDA: frozenset[str] = frozenset({"ipc_lento", "laco_lento", "trabalho_lento"})
+CAMPOS_SOMADOS_NO_AGREGADO: dict[str, tuple[str, ...]] = {
+    "som_radio_ponte_saiu": (
+        "quadros_de_som", "repostos", "calados", "cedidos", "escritas_aceitas",
+        "hapticos_no_fio", "leituras", "segundos_de_pe",
+    ),
+}
 TETO_DAS_MEDIDAS = 4096
 JANELA_DO_AGREGADO_S = 60.0
 JANELA_MAXIMA_DO_AGREGADO_S = 900.0
@@ -223,7 +229,7 @@ def desce_o_estado_normal(
 
 
 class _Janela:
-    __slots__ = ("contagem", "do_pior", "inicio", "largura", "medidas", "nivel", "recente")
+    __slots__ = ("contagem", "do_pior", "inicio", "largura", "medidas", "nivel", "recente", "somas")
 
     def __init__(self, inicio: float, largura: float) -> None:
         self.inicio = inicio
@@ -233,6 +239,13 @@ class _Janela:
         self.recente: dict[str, Any] = {}
         self.medidas: list[float] = []
         self.do_pior: dict[str, Any] | None = None
+        self.somas: dict[str, int | float] = {}
+
+    def somar(self, evento: MutableMapping[str, Any], campos: tuple[str, ...]) -> None:
+        for campo in campos:
+            valor = evento.get(campo)
+            if isinstance(valor, (int, float)) and not isinstance(valor, bool):
+                self.somas[campo] = _somado(self.somas.get(campo, 0), valor)
 
     def medir(self, evento: MutableMapping[str, Any]) -> None:
         ms = evento.get("ms")
@@ -297,6 +310,7 @@ class AgregadoDoDiario:
                 janela.recente = dict(evento)
                 if nome in EVENTOS_COM_MEDIDA:
                     janela.medir(evento)
+                janela.somar(evento, CAMPOS_SOMADOS_NO_AGREGADO.get(nome, ()))
                 self._ultimas[chave] = (agora, janela.largura)
                 if janela.contagem == 1:
                     self._agendar(chave, janela, janela.largura - (agora - janela.inicio))
@@ -308,6 +322,8 @@ class AgregadoDoDiario:
                 evento["vezes"] = janela.contagem + 1
                 evento["janela_s"] = janela.largura
                 evento.update(janela.resumo())
+                janela.somar(evento, CAMPOS_SOMADOS_NO_AGREGADO.get(nome, ()))
+                evento.update(janela.somas)
         return evento
 
     def _agendar(self, chave: tuple[Any, ...], janela: _Janela, segundos: float) -> None:
@@ -336,6 +352,7 @@ class AgregadoDoDiario:
         if janela.do_pior is not None:
             campos.pop("ms", None)
         campos.update(vezes=janela.contagem, janela_s=janela.largura, **janela.resumo())
+        campos.update(janela.somas)
         campos[_MARCA_DO_AGREGADO] = True
         diario = self.diario if self.diario is not None else structlog.get_logger("agregado")
         try:
@@ -343,6 +360,11 @@ class AgregadoDoDiario:
         except (ValueError, OSError) as erro:
             if not _o_destino_fechou(erro):
                 raise
+
+
+def _somado(antes: int | float, valor: int | float) -> int | float:
+    soma = antes + valor
+    return round(soma, 3) if isinstance(soma, float) else soma
 
 
 def _o_destino_fechou(erro: BaseException) -> bool:

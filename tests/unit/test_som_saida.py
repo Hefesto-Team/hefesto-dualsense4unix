@@ -735,40 +735,70 @@ def _pausas_reais() -> list[tuple[float, int]]:
     return blocos
 
 
+def _frente_do_jogo(quadros: int, *, calada_antes: int = 0, calada_depois: int = 0) -> list[float]:
+    por_quadro = 512
+    tom = [0.9 * math.sin(2 * math.pi * 1000 * i / 48000) for i in range(quadros * por_quadro)]
+    return [0.0] * (calada_antes * por_quadro) + tom + [0.0] * (calada_depois * por_quadro)
+
+
+CASOS_DO_SOM_PELO_RADIO: dict[str, tuple[Any, dict[str, Any], Any]] = {
+    "tom contínuo, gravador atrasado até 30 ms": (
+        lambda: _tom_que_cala([(0.5, QUADROS_EM_60_S)]), {"atraso_max_s": 0.03}, None),
+    "tom contínuo, gravador atrasado até 60 ms": (
+        lambda: _tom_que_cala([(0.5, QUADROS_EM_60_S)]), {"atraso_max_s": 0.06}, None),
+    "pausas de verdade": (lambda: _tom_que_cala(_pausas_reais()), {}, None),
+    "0 dBFS": (lambda: _tom_que_cala([(1.0, 900)]), {}, None),
+    "1,6": (lambda: _tom_que_cala([(1.6, 900)]), {}, None),
+    "frente do jogo somada": (lambda: _tom_que_cala([(0.9, 900)]), {}, lambda: _frente_do_jogo(900)),
+    "frente do jogo que entra e sai no meio do som": (
+        lambda: _tom_que_cala([(0.5, 900)]), {},
+        lambda: _frente_do_jogo(300, calada_antes=300, calada_depois=400)),
+}
+_MEDIDAS_DO_SOM_PELO_RADIO: dict[str, dict[str, float]] = {}
+
+
+def _medida_do_caso(nome: str) -> dict[str, float]:
+    if nome not in _MEDIDAS_DO_SOM_PELO_RADIO:
+        som, ponte, frente = CASOS_DO_SOM_PELO_RADIO[nome]
+        _MEDIDAS_DO_SOM_PELO_RADIO[nome] = _medir_a_ponte(
+            som(), ponte=_PonteDeMentira(**ponte), frente=frente() if frente else None)
+    return _MEDIDAS_DO_SOM_PELO_RADIO[nome]
+
+
 class TestOSomDoRadioViveNoTempo:
     def test_o_tom_continuo_com_o_gravador_atrasado_sai_sem_salto_nem_silencio_reposto(self) -> None:
         assert O_SOM_DO_RADIO_SAI_LIMPO
-        medida = _medir_a_ponte(
-            _tom_que_cala([(0.5, QUADROS_EM_60_S)]),
-            ponte=_PonteDeMentira(atraso_max_s=0.03),
-        )
+        medida = _medida_do_caso("tom contínuo, gravador atrasado até 30 ms")
         assert medida["segundos"] >= 59.0, medida
         assert medida["repostos"] == 0 and medida["saltos"] == 0, medida
         assert medida["fila_no_fim"] <= medida["fila_no_comeco"] + 1, medida
 
     def test_as_pausas_de_verdade_nao_fazem_o_atraso_crescer(self) -> None:
         assert O_SOM_DO_RADIO_SAI_LIMPO
-        medida = _medir_a_ponte(_tom_que_cala(_pausas_reais()), ponte=_PonteDeMentira())
+        medida = _medida_do_caso("pausas de verdade")
         assert medida["segundos"] >= 59.0, medida
         assert medida["fila_no_fim"] <= medida["fila_no_comeco"] + 1, (
             f"o silêncio reposto a cada pausa acumulou atraso no controle: {medida}")
         assert medida["fila_max"] <= RAJADA_DO_GRAVADOR + 1, medida
 
-    @pytest.mark.parametrize("volume", [1.0, 1.6])
-    def test_em_zero_dbfs_e_acima_nada_satura_no_controle(self, volume: float) -> None:
+    @pytest.mark.parametrize("caso", ["0 dBFS", "1,6"])
+    def test_em_zero_dbfs_e_acima_nada_satura_no_controle(self, caso: str) -> None:
         assert O_SOM_DO_RADIO_SAI_LIMPO
-        som = _tom_que_cala([(volume, 900)])
-        medida = _medir_a_ponte(som, ponte=_PonteDeMentira())
+        medida = _medida_do_caso(caso)
         assert medida["no_teto"] == 0 and medida["pico"] < PICO_DECODIFICADO_COM_FOLGA, (
             f"o som chegou ao controle cortado no teto: {medida}")
 
     def test_o_som_somado_a_frente_do_jogo_nao_passa_do_teto(self) -> None:
         assert O_SOM_DO_RADIO_SAI_LIMPO
-        som = _tom_que_cala([(0.9, 900)])
-        frente = [0.9 * math.sin(2 * math.pi * 1000 * i / 48000) for i in range(900 * 512)]
-        medida = _medir_a_ponte(som, ponte=_PonteDeMentira(), frente=frente)
+        medida = _medida_do_caso("frente do jogo somada")
         assert medida["no_teto"] == 0 and medida["pico"] < PICO_DECODIFICADO_COM_FOLGA, (
             f"a soma do som com a frente do jogo chegou ao controle cortada: {medida}")
+
+    def test_com_som_tocando_nenhum_caso_repoe_silencio(self) -> None:
+        assert O_SOM_DO_RADIO_SAI_LIMPO
+        repostos = {nome: _medida_do_caso(nome)["repostos"] for nome in CASOS_DO_SOM_PELO_RADIO}
+        com_reposto = {nome: n for nome, n in repostos.items() if n}
+        assert sum(repostos.values()) == 0, f"silêncio reposto com som tocando: {com_reposto}"
 
 
 class TestORitmoImpedeAInundacao:
