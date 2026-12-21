@@ -5,13 +5,12 @@ cd "$RAIZ" || exit 2
 PY="${HEFESTO_PY:-$RAIZ/.venv/bin/python}"; [ -x "$PY" ] || PY="$(command -v python3)"
 FAIXAS="${FAIXAS:-4}"
 
-PYTEST_DO_LOTE='import os, sys, pytest
-MARCA = os.environ.pop("MARCA_DO_LOTE")
-class Marca:
-    def pytest_runtest_logstart(self, nodeid, location):
+MARCA_DO_LOTE='import os
+MARCA = os.environ.pop("MARCA_DO_LOTE", "")
+def pytest_runtest_logstart(nodeid, location):
+    if MARCA:
         with open(MARCA, "w") as f:
-            f.write(nodeid)
-sys.exit(pytest.main(sys.argv[1:], plugins=[Marca()]))'
+            f.write(nodeid)'
 
 processamento_da_arvore() {
   cat /proc/[0-9]*/stat 2> /dev/null | awk -v raiz="$1" -v hz="$(getconf CLK_TCK)" '
@@ -34,8 +33,10 @@ vigiar() {
 pytest_vigiado() {
   local pid vigia rc
   rm -f "$lote.corte" "$lote.marca"
+  mkdir -p "$tmp/.marca" && printf '%s\n' "$MARCA_DO_LOTE" > "$tmp/.marca/hefesto_marca_do_lote.py"
   # shellcheck disable=SC2046
-  TMPDIR="$tmp" MARCA_DO_LOTE="$lote.marca" "$PY" -c "$PYTEST_DO_LOTE" -q -p no:cacheprovider $(cat "$1") > "$2" 2>&1 &
+  TMPDIR="$tmp" MARCA_DO_LOTE="$lote.marca" PYTHONPATH="$tmp/.marca${PYTHONPATH:+:$PYTHONPATH}" \
+    "$PY" -m pytest -q -p no:cacheprovider -p hefesto_marca_do_lote $(cat "$1") > "$2" 2>&1 &
   pid=$!
   vigiar "$pid" "$lote.corte" &
   vigia=$!
