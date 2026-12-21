@@ -2777,6 +2777,8 @@ def _rearmar_a_roupa_do_jogo_vivo(
     if not (isinstance(conferida, tuple) and conferida[0] == marker):
         conferida = (marker, _ler_fora_do_laco(lambda: a_roupa_da_largada_viva(base_dir)))
         daemon._roupa_da_largada_conferida = conferida
+        if _no_laco_do_servico():
+            return
     pendente = conferida[1]
     if pendente is None or not pendente.done():
         return

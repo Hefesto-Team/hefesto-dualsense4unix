@@ -13659,6 +13659,15 @@ def test_o_reinicio_tardio_veste_a_roupa_da_largada_so_com_o_jogo_vivo(
         _os_jogos_vivos(monkeypatch, set())
     tarde = 1000.0 + 10 * le.LAUNCH_ARM_WINDOW_SEC
     fios.clear()
+    if caso == "no-laco":
+        submeter = FIO_DO_PERFIL.submit
+
+        def submeter_e_terminar(fn: Any, *a: Any, **kw: Any) -> Any:
+            lida = submeter(fn, *a, **kw)
+            lida.exception(timeout=5)
+            return lida
+
+        monkeypatch.setattr(FIO_DO_PERFIL, "submit", submeter_e_terminar)
 
     def armar_tarde() -> None:
         le.arm_launch_profile(depois, base_dir=arme, now=tarde)

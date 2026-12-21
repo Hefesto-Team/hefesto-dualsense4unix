@@ -5711,6 +5711,8 @@ def test_o_pulso_sai_do_adaptador_em_que_o_controle_esta(
 
     monkeypatch.setattr(pr.fcntl, "ioctl", _ioctl)
     monkeypatch.setattr(pr.socket, "socket", _tomada_de_mentira(resposta))
+    for constante, valor in (("AF_BLUETOOTH", 31), ("BTPROTO_HCI", 1), ("SOL_HCI", 0)):
+        monkeypatch.setattr(pr.socket, constante, valor, raising=False)
     assert pr.pulso_do_radio("/dev/hidraw7", com_sinal=True) == pr.Pulso(501, sinal)
     assert pr.pulso_do_radio("/dev/hidraw7") == pr.Pulso(501, None)
     assert pr.pulso_do_radio("/dev/hidraw8") == pr.SEM_PULSO
