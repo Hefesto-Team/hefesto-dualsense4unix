@@ -4096,23 +4096,46 @@ def test_no_steam_input_a_extensao_segue_calada_porque_a_steam_pinta_a_barra() -
     assert steam["escritas"] == [] and steam["contadas"] is None
 
 
-def test_em_producao_o_jogo_escreve_le_a_luz_as_luzes_e_o_som_do_jogo() -> None:
-    from types import SimpleNamespace
+def test_na_mesa_misturada_cada_controle_cede_pelo_seu_modo_e_pelo_seu_jogo() -> None:
+    p1, p2, p3, p4 = P1_E10, "aa:bb:cc:00:00:72", "aa:bb:cc:00:00:73", "aa:bb:cc:00:00:74"
+    modos = {p1: tv.MODO_NATIVO, p2: tv.MODO_NATIVO, p3: tv.MODO_DUALSENSE, p4: MODO_STEAM_INPUT}
+    fonte, _ = _fonte_e10()
+    fonte.modo_de = lambda u: modos[u]
+    fonte.jogo_escreve = lambda u, canal: u == p1 and canal == "luz"
+    luz = [fonte.pedir(EXT_A, "luz", u, {"centro": 0.5}, 0.0) for u in (p1, p2, p3, p4)]
+    assert [(v.vale, v.motivo if not v.vale else None, v.modo) for v in luz] == [
+        (False, "modo", tv.MODO_NATIVO), (True, None, None), (True, None, None),
+        (False, "modo", MODO_STEAM_INPUT)], ("D-2012-NO-NATIVO-A-EXTENSAO-SOMA-ONDE-O-JOGO-CALA", luz)
+    vibra = [fonte.pedir(EXT_A, "vibracao", u, {tv.LADO_ESQUERDO: 0.8}, 0.0) for u in (p2, p3)]
+    assert [v.vale for v in vibra] == [False, True]
 
-    falante = SimpleNamespace(_chave_do_rumble=lambda u: u, _aparelho_de={P1_E10: "placa-1"},
-                              _aparelhos_com_jogo=frozenset())
-    saida = SimpleNamespace(player_leds=None)
-    daemon = SimpleNamespace(controller=SimpleNamespace(_game_output_by_uniq={P1_E10: saida}),
-                             _alto_falante_subsystem=falante)
-    luz = {"forca": 0.0}
-    escreve = tv._jogo_escreve_de_producao(daemon, lambda _u, canal, _v: luz["forca"])
+
+def test_em_producao_o_jogo_escreve_le_a_luz_as_luzes_e_o_som_do_jogo() -> None:
+    from types import MappingProxyType, SimpleNamespace
+
+    from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
+    from hefesto_dualsense4unix.mods.porta import o_jogo_escreve_no_servico
+
+    p2 = "aa:bb:cc:00:00:72"
+    falante = AltoFalanteSubsystem()
+    falante._aparelho_de = MappingProxyType({P1_E10.upper(): "placa-1", p2.upper(): "placa-2"})
+    saida = SimpleNamespace(led=None, player_leds=None)
+    do_p2 = SimpleNamespace(led=None, player_leds=None)
+    daemon = SimpleNamespace(
+        controller=SimpleNamespace(_game_output_by_uniq={tv.norm_mac(P1_E10): saida,
+                                                         tv.norm_mac(p2): do_p2}),
+        _alto_falante_subsystem=falante)
+    escreve = tv._jogo_escreve_de_producao(daemon)
     assert [escreve(P1_E10, c) for c in ("luz", "leds", "som", "gatilho")] == [
         False, False, False, True]
-    luz["forca"] = 0.5
+    saida.led = (0, 0, 0)
     saida.player_leds = (True, False, False, False, False)
     falante._aparelhos_com_jogo = frozenset({"placa-1"})
-    assert [escreve(P1_E10, c) for c in ("luz", "leds", "som")] == [True, True, True]
-    assert not escreve("aa:bb:cc:00:00:72", "som")
+    assert [escreve(P1_E10, c) for c in ("luz", "leds", "som")] == [True, True, True], (
+        "a barra que o jogo pinta de preto é do jogo")
+    assert [escreve(p2, c) for c in ("luz", "leds", "som")] == [False, False, False]
+    na_porta = o_jogo_escreve_no_servico(daemon)
+    assert [na_porta(u, "luz") for u in (P1_E10, p2)] == [escreve(u, "luz") for u in (P1_E10, p2)]
 
 
 def test_o_padrao_com_bpm_gasta_uma_vaga_do_teto_e_toca_ate_o_prazo() -> None:
@@ -17358,6 +17381,36 @@ class TestAPortaDeMentiraRecusaOQueAPortaRecusa:
                   if (kit.recusa_do_gatilho({"lado": "direito", "modo": m, "params": p}) is None)
                   != _real_aceita_o_gatilho(m, p)]
         assert not tortos, ("D-2012-A-PORTA-DE-MENTIRA-RECUSA-O-QUE-A-PORTA-RECUSA", tortos[:8])
+
+    def test_o_padrao_recusa_na_mentira_o_que_o_nucleo_recusa(self) -> None:
+        aleatorio = __import__("random").Random(1220)
+
+        def real_aceita(dados: dict[str, Any]) -> bool:
+            try:
+                pt._ident(dados, "haptica.registrar")
+                tv.padrao_de(dados)
+            except ValueError:
+                return False
+            return True
+
+        def golpe() -> Any:
+            valores = [aleatorio.choice((-1, 0, 5, 3990, 4000)),
+                       aleatorio.choice((0, 0.5, 1, 10, 3999, 4000, 4001)),
+                       aleatorio.choice((0, 0.9, 1, 500, 1000, 1000.5, 1001)),
+                       aleatorio.choice((-0.1, 0, 0.5, 1, 1.01))]
+            forma = aleatorio.random()
+            if forma < 0.05:
+                return valores[:3]
+            if forma < 0.1:
+                return [*valores[:3], True]
+            return valores if forma < 0.95 else tuple(valores)
+
+        casos = [{"id": aleatorio.choice(("ok", "a_b-1", "Maiuscula", "x" * 32, "x" * 33, "", 7)),
+                  "golpes": [golpe() for _ in range(aleatorio.choice(
+                      (0, 1, 1, 1, 2, 2, kit.GOLPES_POR_PADRAO, kit.GOLPES_POR_PADRAO + 1)))]}
+                 for _ in range(6000)]
+        tortos = [c for c in casos if (kit.recusa_do_padrao(c) is None) != real_aceita(c)]
+        assert not tortos, ("D-2012-A-PORTA-DE-MENTIRA-RECUSA-O-QUE-A-PORTA-RECUSA", tortos[:4])
 
     def test_o_mesmo_pedido_tem_o_mesmo_codigo_na_porta_e_na_mentira(self) -> None:
         golpe = [0, 100, 80, 0.5]

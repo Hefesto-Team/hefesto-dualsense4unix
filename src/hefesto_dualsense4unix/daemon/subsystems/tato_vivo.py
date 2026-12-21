@@ -4225,18 +4225,14 @@ def _do_jogo_de_producao(daemon: Any) -> Callable[[str, str, str], float]:
     return do_jogo
 
 
-def _jogo_escreve_de_producao(
-    daemon: Any, do_jogo: Callable[[str, str, str], float],
-) -> Callable[[str, str], bool]:
+def _jogo_escreve_de_producao(daemon: Any) -> Callable[[str, str], bool]:
     def jogo_escreve(uniq: str, canal: str) -> bool:
-        if canal == "luz":
-            return do_jogo(uniq, "luz", "centro") > 0
-        if canal == "leds":
+        if canal in ("luz", "leds"):
             pintado = getattr(getattr(daemon, "controller", None), "_game_output_by_uniq", None)
             alvo = norm_mac(uniq)
             saida = next((v for k, v in pintado.items() if norm_mac(k) == alvo), None) if (
                 isinstance(pintado, dict) and alvo is not None) else None
-            return getattr(saida, "player_leds", None) is not None
+            return getattr(saida, "led" if canal == "luz" else "player_leds", None) is not None
         if canal == "som":
             quem = getattr(daemon, "_alto_falante_subsystem", None)
             if quem is None or (chave := quem._chave_do_rumble(uniq)) is None:
@@ -4354,7 +4350,7 @@ def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
 
     fonte.modo_de = modo_de
     fonte.do_jogo = _do_jogo_de_producao(daemon)
-    fonte.jogo_escreve = _jogo_escreve_de_producao(daemon, fonte.do_jogo)
+    fonte.jogo_escreve = _jogo_escreve_de_producao(daemon)
     fonte.radio_cede = radio_cede
     fonte.jogo_manda_a_haptica = haptica_do_jogo_do(daemon)
     fonte.tocar_haptica = tocar_haptica
