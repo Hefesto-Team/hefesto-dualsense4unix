@@ -19,6 +19,7 @@
        A numeração recomeçou em 0.1.0: as versões anteriores ficam de fora porque o
        AppStream compara versões e a loja nunca ofereceria uma 0.x depois de uma 3.x. -->
   <releases>
+    <release version="0.9.5.9" date="2026-12-21"/>
     <release version="0.9.5.8" date="2026-12-21">
       <description>
         <p>A aba Sentir do Modo imersão mostra o que o controle recebe: um círculo por motor, um arco por gatilho, a barra e as luzes de jogador na cor e no brilho que foram ao controle. No Som do jogo, o «Vibra com» deixa cada controle vibrar só com os efeitos do jogo, sem a música. O padrão segue o som inteiro. No modo DualSense, o Hefesto experimenta, jogo a jogo, no cabo e no rádio, o caminho do Proton até o gatilho adaptativo ou a háptica do jogo acenderem, e guarda o que deu certo. Desligado para um jogo, ele abre como antes.</p>

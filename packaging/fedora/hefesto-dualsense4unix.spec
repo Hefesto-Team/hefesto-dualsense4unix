@@ -4,7 +4,7 @@
 
 Name:           %{pypi_name}
 Epoch:          1
-Version:        0.9.5.8
+Version:        0.9.5.9
 Release:        1%{?dist}
 Summary:        Linux adaptive trigger daemon for the PS5 DualSense controller
 
@@ -491,6 +491,8 @@ fi
 %{_datadir}/%{app_id}/docs/
 
 %changelog
+* Mon Dec 21 2026 Vitoria Maria <[REDACTED]> - 1:0.9.5.9-1
+- Versão 0.9.5.9
 * Mon Dec 21 2026 Vitoria Maria <[REDACTED]> - 1:0.9.5.8-1
 - A aba Sentir do Modo imersão mostra o que o controle recebe: um círculo por motor, um arco por gatilho, a barra e as luzes de jogador na cor e no brilho que foram ao controle.
 - No Som do jogo, o «Vibra com» deixa cada controle vibrar só com os efeitos do jogo, sem a música. O padrão segue o som inteiro.

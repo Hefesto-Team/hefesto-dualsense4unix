@@ -4,6 +4,66 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
+## [0.9.5.9] — 2026-12-21
+
+Cada jogo abre no modo de conexão salvo no perfil dele: trocar para Xbox num jogo não muda mais o modo do jogo seguinte.
+O modo escolhido com um jogo aberto grava só nesse jogo; o padrão do computador muda só quando nenhum jogo está aberto.
+Com o PC carregado, a recusa do serviço dos controles sempre faz o cliente esperar, em vez de abrir dezenas de conexões.
+A aparência escolhida para a largada do jogo não se aplica antes da hora, e os pacotes voltam a ser montados e conferidos a cada versão.
+
+### A janela e as abas
+
+- A janela de configurar uma extensão tinha uma lista para escolher o jogo. Agora ela vale para o jogo do perfil em uso, mostra o nome dele no alto e, sem jogo, vale para todos.
+- Uma extensão pode dizer se está agindo pelo próprio jogo, pela memória do jogo ou pelo modo universal, e oferecer uma chave para desligar a ajuda ao suporte próprio do jogo.
+- Importar uma receita no Modo imersão não muda mais o Ajuste. A linha da receita mostra o nome do arquivo e avisa «Fora de uso» até o Ajuste ir para «Sua receita».
+- O letreiro da Gestão de controles fica parado enquanto o mouse está sobre ele, mesmo quando a aba se atualiza.
+- O menu de três pontos de uma extensão podia cobrir o próprio botão e não fechava. Agora ele fecha com um clique fora dele ou com o Esc.
+- Com o jogo aberto, o «Reconectar controles» não mexia nos controles virtuais, e um coop em que dois controles moviam o mesmo personagem só se consertava fechando o jogo. Agora o gesto recria os controles virtuais um a um, na ordem dos jogadores, sem mudar o número de ninguém.
+- Na janela do Modo imersão, cada cartão do que ele escuta e do que o controle sente liga e desliga pelo próprio nome, e acende enquanto toca. Ver a tela virou um desses cartões.
+- Na janela do Modo imersão, cada controle aparece num cartão com a borda na cor do plástico dele, e a Força e o Volume viraram deslizantes no lugar das fileiras de botões.
+- Os efeitos do Modo imersão ficam em cartões do mesmo tamanho, em dois grupos: os que valem para todo estilo e os do terror. O teste virou um ícone no canto, e o que é raro fica atrás de uma seta.
+- A janela do Modo imersão ganhou três selos no alto, Jogo, Memória e Universal, que mostram qual deles está agindo. As chaves do jogo e da memória ficam no próprio selo, e a Intensidade fica ao lado.
+- O botão Captura do Pro Controller e do SN30 não era lido. Agora ele chega ao jogo como o botão do microfone do DualSense, o mesmo par que o SDL usa.
+- Em Primeiros passos, cada entrada USB mostra o lado do computador, e a USB-C ganha o desenho da porta e um raio quando carrega o notebook.
+- O Pro Controller e o SN30 sentados como jogador acendem o número de jogador que a tela mostra, e a luz acompanha quando o número muda.
+- Em Primeiros passos, uma entrada de nome longo cortava o selo do lado. Agora o selo aparece inteiro e quem cede é o nome.
+- Uma régua do parar curto do modo imersão reprovava quando a máquina estava cheia. Agora ela confere só o que o Hefesto decide.
+
+### Pareamento e Bluetooth
+
+- Uma régua do rádio às vezes falhava com o computador ocupado. Agora ela passa sempre.
+- A recusa do broker que chega atrasada também faz o cliente esperar antes de tentar de novo, e o PC carregado não vira uma enxurrada de conexões.
+
+### Microfone e alto-falante
+
+- Com a saída de som escolhida desligada, o sistema podia passar a tocar tudo no alto-falante do controle ligado pelo cabo, que estalava. Agora o som volta à saída do computador, a menos que o controle tenha sido escolhido.
+- No Bluetooth, o som do jogo no alto-falante do controle saía com estalos e saturado. Agora sai limpo, sem estalo e sem distorção.
+- O microfone de cada controle passa a gravar no volume escolhido, no cabo e no Bluetooth, sem um controle sair quase mudo.
+
+### Vibração
+
+- Num jogo que já fala direto com o DualSense, uma extensão ficava parada. Agora a vibração e os gatilhos seguem do jogo, e a extensão usa a barra de luz, as luzes de jogador e o alto-falante enquanto o jogo não usar.
+- A vibração fina dos jogos sai com a mesma força pelo cabo e pelo Bluetooth também nos tons agudos, onde o controle sem fio vibrava mais.
+- Quando um controle para de responder, o Hefesto espera ele voltar a falar antes de mandar luz ou vibração de novo, e os outros controles seguem sem engasgo.
+
+### Steam, Heroic, Lutris e RetroArch
+
+- O Hefesto ajuda cada jogo a achar o próprio suporte ao DualSense. Agora essa ajuda pode ser desligada num jogo só, e volta de onde parou quando é religada.
+- Com dois ou mais controles num jogo aberto, um reinício do serviço ou o fim de outro jogo podia fazer o Hefesto recriar um controle virtual no meio da partida, e o jogo passava a ler os dois controles como o primeiro jogador. Agora os controles virtuais ficam como estão até o jogo fechar, e fora do jogo vestem o DualSense comum.
+- Quando a Steam reescrevia a configuração, o Hefesto deixava de devolver o Steam Input desligado. Agora ele volta a devolver.
+- O modo escolhido com um jogo aberto fica só naquele jogo; o próximo jogo abre no modo salvo nele, e o padrão do computador muda só quando o modo se escolhe sem jogo aberto.
+
+### Instalação e pacotes
+
+- A régua que vigia o disco durante os testes reprovava quando o serviço em uso escrevia a própria pasta. Agora só reprova o que o teste escreveu.
+- A instalação deixa o computador no modo desempenho para jogar, também no notebook, sem perguntar. Quem não quiser instala com --sem-desempenho.
+- O limite de tempo de cada lote de testes media o relógio e cortava lotes sãos numa máquina ocupada. Agora mede o trabalho, e chamar sem arquivo não roda mais todos os testes por engano.
+
+### Outras mudanças
+
+- O teste que dizia que a saída e a volta de um controle não contam como troca de número passava sempre; agora reprova se outro caminho passar a avisar a troca.
+- O movimento do controle só é repassado ao controle virtual quando o jogo lê o sensor de movimento.
+
 ## [0.9.5.8] — 2026-12-21
 
 O número do jogador sai só da aba Iluminação e leva junto a luz, o som e a vibração de cada controle, em todo modo.
