@@ -3346,6 +3346,7 @@ PRAZO_MAXIMO_DE_FORA_S = 300.0
 EMPATE_DO_BRILHO = 0.10
 TROCA_DA_HAPTICA_S = 0.05
 CANAIS_DO_MAIS_NOVO = frozenset({"luz", "leds", "luz_do_mic"})
+CANAIS_QUE_O_NATIVO_DEIXA = frozenset({"luz", "leds", "som"})
 CANAIS_DE_FORA_DA_VIBRACAO = frozenset({"haptica", "vibracao"})
 MOTIVO_HAPTICA_DO_JOGO = "haptica_do_jogo"
 ESTALOS_GUARDADOS = 16
@@ -3364,6 +3365,18 @@ _FORCA_NO_BYTE_3 = frozenset({0x22, 0x25})
 
 def o_modo_cala_a_extensao(modo: str | None) -> bool:
     return modo is not None and not o_hefesto_fala_no_modo(modo)
+
+
+def o_modo_cala_o_canal(modo: str | None, canal: str, o_jogo_escreve: Callable[[], bool]) -> bool:
+    if not o_modo_cala_a_extensao(modo):
+        return False
+    if modo != MODO_NATIVO or canal not in CANAIS_QUE_O_NATIVO_DEIXA:
+        return True
+    try:
+        return bool(o_jogo_escreve())
+    except Exception:
+        logger.debug("tato_de_fora_o_jogo_escreve_ilegivel", canal=canal, exc_info=True)
+        return True
 
 
 def forca_do_bloco(bloco: bytes | bytearray | None) -> int:
@@ -3411,6 +3424,7 @@ class Veredito:
     vence: str | None = None
     fortes: Mapping[str, float] = field(default_factory=dict)
     coberto: bool = False
+    modo: str | None = None
 
 
 @dataclass(frozen=True)
@@ -3716,6 +3730,7 @@ class FonteDeFora:
         modo_de: Callable[[str], str | None] = lambda uniq: None,
         secao_cala: Callable[[str, str, str], bool] = lambda origem, canal, uniq: False,
         do_jogo: Callable[[str, str, str], float] = lambda uniq, canal, vaga: 0.0,
+        jogo_escreve: Callable[[str, str], bool] = lambda uniq, canal: False,
         radio_cede: Callable[[str], bool] = lambda uniq: False,
         jogo_manda_a_haptica: Callable[[str], bool] = lambda uniq: False,
         tocar_haptica: Callable[[str, Any, str], object] = lambda uniq, amostras, lado: False,
@@ -3733,6 +3748,7 @@ class FonteDeFora:
         self.modo_de = modo_de
         self.secao_cala = secao_cala
         self.do_jogo = do_jogo
+        self.jogo_escreve = jogo_escreve
         self.radio_cede = radio_cede
         self.jogo_manda_a_haptica = jogo_manda_a_haptica
         self.tocar_haptica = tocar_haptica
@@ -3765,6 +3781,13 @@ class FonteDeFora:
     def _acordar_o_laco(self) -> None:
         if self.acordar is not None:
             self.acordar()
+
+    def _calado_pelo_modo(self, canal: str, uniq: str) -> Veredito | None:
+        modo = self.modo_de(uniq)
+        if not o_modo_cala_o_canal(modo, canal, lambda: self.jogo_escreve(uniq, canal)):
+            return None
+        self.contadores["recusas_do_modo"] += 1
+        return Veredito(False, "modo", ORIGEM_DO_JOGO, modo=modo)
 
     def ociosa(self) -> bool:
         with self._trava:
@@ -3822,9 +3845,8 @@ class FonteDeFora:
     ) -> Veredito:
         self._acordar_o_laco()
         self.contadores["pedidos"] += 1
-        if o_modo_cala_a_extensao(self.modo_de(uniq)):
-            self.contadores["recusas_do_modo"] += 1
-            return Veredito(False, "modo", ORIGEM_DO_JOGO)
+        if (calado := self._calado_pelo_modo(canal, uniq)) is not None:
+            return calado
         if self.secao_cala(origem, canal, uniq):
             self.soltar(origem, canal, uniq, vagas)
             return Veredito(False, "secao", ORIGEM_DO_JOGO)
@@ -3987,9 +4009,8 @@ class FonteDeFora:
                      else float(getattr(recorte, "duracao_s", 0.0)))
         if dura_s is not None:
             inteiro_s = min(inteiro_s, dura_s) if inteiro_s > 0 else dura_s
-        if o_modo_cala_a_extensao(self.modo_de(uniq)):
-            self.contadores["recusas_do_modo"] += 1
-            return Veredito(False, "modo", ORIGEM_DO_JOGO)
+        if (calado := self._calado_pelo_modo("som", uniq)) is not None:
+            return calado
         if self.radio_cede(uniq):
             return Veredito(False, "sem_ponte")
         veredito = self.pedir(origem, "som", uniq, {"centro": volume}, agora,
@@ -4204,6 +4225,28 @@ def _do_jogo_de_producao(daemon: Any) -> Callable[[str, str, str], float]:
     return do_jogo
 
 
+def _jogo_escreve_de_producao(
+    daemon: Any, do_jogo: Callable[[str, str, str], float],
+) -> Callable[[str, str], bool]:
+    def jogo_escreve(uniq: str, canal: str) -> bool:
+        if canal == "luz":
+            return do_jogo(uniq, "luz", "centro") > 0
+        if canal == "leds":
+            pintado = getattr(getattr(daemon, "controller", None), "_game_output_by_uniq", None)
+            alvo = norm_mac(uniq)
+            saida = next((v for k, v in pintado.items() if norm_mac(k) == alvo), None) if (
+                isinstance(pintado, dict) and alvo is not None) else None
+            return getattr(saida, "player_leds", None) is not None
+        if canal == "som":
+            quem = getattr(daemon, "_alto_falante_subsystem", None)
+            chave = quem._chave_do_rumble(uniq) if quem is not None else None
+            com_jogo = getattr(quem, "_aparelhos_com_jogo", frozenset())
+            return chave is not None and quem._aparelho_de.get(chave) in com_jogo
+        return True
+
+    return jogo_escreve
+
+
 def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
     fonte.secao_cala = partial(a_secao_cala_a_extensao, daemon=daemon)
 
@@ -4310,6 +4353,7 @@ def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
 
     fonte.modo_de = modo_de
     fonte.do_jogo = _do_jogo_de_producao(daemon)
+    fonte.jogo_escreve = _jogo_escreve_de_producao(daemon, fonte.do_jogo)
     fonte.radio_cede = radio_cede
     fonte.jogo_manda_a_haptica = haptica_do_jogo_do(daemon)
     fonte.tocar_haptica = tocar_haptica

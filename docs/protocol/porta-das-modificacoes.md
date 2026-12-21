@@ -646,8 +646,14 @@ Toda escrita de extensão (`luz.set`, `vibracao.set`, `gatilho.set`, `haptica.to
 divide o mesmo teto dos efeitos do Hefesto: 12 escritas por segundo por controle e 40 no total. A escrita que não
 cabe recebe `-32014`, nunca o silêncio. A ordem é sempre a mesma: o modo, o mais forte, o teto.
 
-- **O modo.** No Modo Nativo o jogo fala direto com o controle, e toda escrita recusa com `-32011` e
-  `data: {vence: "jogo", modo: "nativo"}`. Sem jogo em cena a escrita sai: não há a quem ceder.
+- **O modo.** No Modo Nativo o jogo fala direto com o controle: a vibração, o gatilho, a háptica e a luz do
+  microfone recusam com `-32011` e `data: {vence: "jogo", canal, modo: "nativo"}`; a barra de luz (`luz.set`), as
+  luzes de jogador (`leds.set`) e o som no alto-falante (`som.tocar`) ficam com a extensão enquanto o jogo não os
+  escreve (desde 20/12/2026, `CANAIS_QUE_O_NATIVO_DEIXA`): o serviço vê a luz e as luzes que o jogo manda pelo
+  controle virtual e o som do jogo no alto-falante do controle, e no canal em que vê o jogo, recusa só aquele. No
+  Steam Input a Steam pinta a barra e as luzes, e toda escrita recusa com `data.modo: "steam_input"` e a frase do
+  Steam Input. A recusa do modo não conta nas recusas da extensão (nem no «Barrada»). Sem jogo em cena a escrita
+  sai: não há a quem ceder.
 - **O mais forte.** Em cada canal sai o pedido mais forte, do jogo ou de uma extensão, sem soma e sem dono fixo.
   A força, de 0 a 1, é a amplitude de cada motor (o esquerdo é o `forte`, o direito o `fraco`); no gatilho, a
   maior força que o modo aplica em qualquer zona, de 1 a 8 (desligado e frequência 0 valem 0), e o empate fica com
@@ -1778,7 +1784,7 @@ Além dos códigos do IPC principal (`-32700`, `-32600`, `-32601`, e `-32003` pa
 | código | quando |
 | --- | --- |
 | `-32010` | falta a permissão (a mensagem nomeia: «falta a permissão ler:botoes») |
-| `-32011` | o pedido é mais fraco que o pedido vivo no canal, do jogo ou de outra extensão (`data.vence`), ou o controle está no Modo Nativo, ou o jogo manda a háptica própria àquele controle (`haptica.tocar` e `vibracao.set`, `data.motivo: "haptica_do_jogo"`); no `luz_do_mic.set`, apagar a luz com o microfone aberto (`data: {vence: "microfone", canal: "luz_do_mic"}`); no `acessivel.ligar`, o Modo Nativo ou o Steam Input (`data: {canal: "acessivel", modo}`) e a outra extensão com o modo valendo (`data: {canal: "acessivel", vence: "extensao:<id>"}`) | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| `-32011` | o pedido é mais fraco que o pedido vivo no canal, do jogo ou de outra extensão (`data.vence`), ou o controle está no Modo Nativo (no canal que o jogo usa) ou no Steam Input (`data.modo`), ou o jogo manda a háptica própria àquele controle (`haptica.tocar` e `vibracao.set`, `data.motivo: "haptica_do_jogo"`); no `luz_do_mic.set`, apagar a luz com o microfone aberto (`data: {vence: "microfone", canal: "luz_do_mic"}`); no `acessivel.ligar`, o Modo Nativo ou o Steam Input (`data: {canal: "acessivel", modo}`) e a outra extensão com o modo valendo (`data: {canal: "acessivel", vence: "extensao:<id>"}`) | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `-32012` | quem é você: ficha desconhecida, processo estranho ou primeira palavra errada |
 | `-32013` | o serviço não conseguiu aplicar a escrita; no `acessivel.ligar`, o mouse e o teclado virtuais não abriram | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `-32014` | o teto de efeitos daquele controle está cheio, a conexão passou de 200 pedidos por segundo («pedidos demais»), a extensão já tem 4 conexões abertas ou o `aparelho.abrir` passou de 4 por segundo |

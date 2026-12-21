@@ -94,6 +94,8 @@ from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import VoltaD
 from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import lampadas_do_nivel
 from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import volta_de_producao
 from hefesto_dualsense4unix.mods.porta import CODE_O_JOGO_ESCREVE
+from hefesto_dualsense4unix.mods.porta import _FRASE_DO_MODO_QUE_CALA
+from hefesto_dualsense4unix.daemon.lifecycle import MODO_STEAM_INPUT
 from hefesto_dualsense4unix.mods.porta import estado_dos_acessorios
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 from tests.unit.estilo_trazido_de_mentira import CHAVE
@@ -4025,13 +4027,73 @@ def test_sem_jogo_a_luz_e_a_haptica_saem_e_no_modo_nativo_recusam() -> None:
     nativo, _ = _fonte_e10(modo=tv.MODO_NATIVO)
 
     async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> list[dict[str, Any]]:
-        return [await pedir("luz.set", {"uniq": P1_E10, "rgb": [255, 0, 0]}),
-                await pedir("vibracao.set", {"uniq": P1_E10, "fraco": 10, "forte": 10})]
+        return [await pedir("vibracao.set", {"uniq": P1_E10, "fraco": 10, "forte": 10})]
 
     respostas, escritas = _pela_porta_e10(nativo, roteiro)
-    assert [r["error"]["code"] for r in respostas] == [CODE_O_JOGO_ESCREVE] * 2
+    assert [r["error"]["code"] for r in respostas] == [CODE_O_JOGO_ESCREVE]
     assert respostas[0]["error"]["data"]["modo"] == "nativo"
     assert escritas == []
+
+
+def _no_modo_que_cala(modo: str, escreve: set[str]) -> dict[str, Any]:
+    fonte, anotado = _fonte_e10(modo=modo)
+    fonte.jogo_escreve = lambda _u, canal: canal in escreve
+
+    async def roteiro(pedir: Callable[..., Any], porta: Porta) -> dict[str, Any]:
+        await pedir("haptica.registrar", {"id": "pulso", **PULSO})
+        await pedir("som.registrar", {"id": "susto", "golpes": [[0, 120, 90, 0.9]]})
+        livres = [await pedir("luz.set", {"uniq": P1_E10, "rgb": [255, 0, 0]}),
+                  await pedir("leds.set", {"uniq": P1_E10, "mascara": 4}),
+                  await pedir("som.tocar", {"uniq": P1_E10, "som": "susto", "volume": 0.8})]
+        do_jogo = [
+            await pedir("vibracao.set", {"uniq": P1_E10, "fraco": 10, "forte": 10}),
+            await pedir("gatilho.set", {"uniq": P1_E10, "lado": "direito", "modo": "Rigid",
+                                        "params": [2, 200]}),
+            await pedir("haptica.tocar", {"uniq": P1_E10, "id": "pulso", "forca": 1.0,
+                                          "lado": "esquerdo"})]
+        return {"livres": livres, "do_jogo": do_jogo, "contadas": porta.recusas_de("ext")}
+
+    saida, escritas = _pela_porta_e10(fonte, roteiro)
+    return {**saida, "escritas": [m for m, _p in escritas], "som": anotado["som"]}
+
+
+def _recusa_do_modo(resposta: dict[str, Any]) -> tuple[int, str, str] | None:
+    erro = resposta.get("error")
+    if not erro:
+        return None
+    return erro["code"], erro["data"].get("canal"), erro["data"].get("modo")
+
+
+def test_no_nativo_a_extensao_soma_onde_o_jogo_cala() -> None:
+    livre = _no_modo_que_cala(tv.MODO_NATIVO, set())
+    assert [_recusa_do_modo(r) for r in livre["livres"]] == [None] * 3, (
+        "D-2012-NO-NATIVO-A-EXTENSAO-SOMA-ONDE-O-JOGO-CALA", livre["livres"])
+    assert livre["escritas"] == ["led.set", "led.player_set"] and len(livre["som"]) == 1
+    assert [_recusa_do_modo(r) for r in livre["do_jogo"]] == [
+        (CODE_O_JOGO_ESCREVE, "vibracao", "nativo"), (CODE_O_JOGO_ESCREVE, "gatilho", "nativo"),
+        (CODE_O_JOGO_ESCREVE, "haptica", "nativo")]
+    assert livre["do_jogo"][0]["error"]["message"] == _FRASE_DO_MODO_QUE_CALA["nativo"]
+    assert livre["contadas"] is None
+    escrito = _no_modo_que_cala(tv.MODO_NATIVO, {"luz", "leds", "som"})
+    assert [_recusa_do_modo(r) for r in escrito["livres"]] == [
+        (CODE_O_JOGO_ESCREVE, "luz", "nativo"), (CODE_O_JOGO_ESCREVE, "leds", "nativo"),
+        (CODE_O_JOGO_ESCREVE, "som", "nativo")]
+    assert escrito["escritas"] == [] and escrito["som"] == [] and escrito["contadas"] is None
+    so_a_luz = _no_modo_que_cala(tv.MODO_NATIVO, {"luz"})
+    assert [_recusa_do_modo(r) for r in so_a_luz["livres"]] == [
+        (CODE_O_JOGO_ESCREVE, "luz", "nativo"), None, None]
+    assert {"luz", "leds", "som"} == tv.CANAIS_QUE_O_NATIVO_DEIXA
+    assert "`CANAIS_QUE_O_NATIVO_DEIXA`" in CONTRATO_DA_PORTA.read_text(encoding="utf-8")
+
+
+def test_no_steam_input_a_extensao_segue_calada_porque_a_steam_pinta_a_barra() -> None:
+    steam = _no_modo_que_cala(MODO_STEAM_INPUT, set())
+    assert [_recusa_do_modo(r) for r in steam["livres"] + steam["do_jogo"]] == [
+        (CODE_O_JOGO_ESCREVE, canal, MODO_STEAM_INPUT)
+        for canal in ("luz", "leds", "som", "vibracao", "gatilho", "haptica")], (
+        "D-2012-NO-STEAM-INPUT-A-EXTENSAO-SEGUE-CALADA", steam["livres"])
+    assert steam["livres"][0]["error"]["message"] == _FRASE_DO_MODO_QUE_CALA["steam_input"]
+    assert steam["escritas"] == [] and steam["contadas"] is None
 
 
 def test_o_padrao_com_bpm_gasta_uma_vaga_do_teto_e_toca_ate_o_prazo() -> None:

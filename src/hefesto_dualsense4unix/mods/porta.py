@@ -771,8 +771,10 @@ def _recusa_do_veredito(veredito: Any, canal: str, uniq: str) -> RecusaError:
     if veredito.motivo == "sem_no":
         return RecusaError(CODE_NAO_ESCREVEU, "o controle está sem o alto-falante agora")
     if veredito.motivo == "modo":
-        return RecusaError(CODE_O_JOGO_ESCREVE, "no Modo Nativo o jogo fala direto com o controle",
-                           {"vence": veredito.vence, "canal": canal, "modo": "nativo"})
+        modo = str(getattr(veredito, "modo", None) or "nativo")
+        return RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
+            modo, _FRASE_DO_MODO_QUE_CALA["nativo"]),
+            {"vence": veredito.vence, "canal": canal, "modo": modo}, conta=False)
     if veredito.motivo == "haptica_do_jogo":
         return RecusaError(CODE_O_JOGO_ESCREVE, "o jogo toca a háptica própria neste controle",
                            {"vence": veredito.vence, "canal": canal, "motivo": veredito.motivo})
@@ -2346,7 +2348,8 @@ class Porta:
             raise RecusaError(CODE_NAO_ESCREVEU, "corpo.ligar: nenhum controle tem esse uniq")
         if o_modo_cala_a_extensao(modo):
             raise RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
-                str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "corpo", "modo": modo})
+                str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "corpo", "modo": modo},
+                conta=False)
         pedido = PedidoDoCorpo(
             float(corpo),
             None if gatilhos is None else str(gatilhos["tipo"]),
@@ -2391,7 +2394,7 @@ class Porta:
             acessivel.ACESSIVEL.soltar(sessao.mod_id, acessivel.SOLTOU_PELO_MODO)
             raise RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
                 str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]),
-                {"canal": acessivel.CANAL, "modo": modo})
+                {"canal": acessivel.CANAL, "modo": modo}, conta=False)
         outro = acessivel.ACESSIVEL.dono()
         if outro not in (None, sessao.mod_id):
             raise RecusaError(
@@ -2430,7 +2433,8 @@ class Porta:
                 CODE_NAO_ESCREVEU, "alto_falante.ligar: nenhum controle tem esse uniq")
         if o_modo_cala_a_extensao(modo):
             raise RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
-                str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "som", "modo": modo})
+                str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "som", "modo": modo},
+                conta=False)
         pedido = PedidoDoAltoFalante(pedida, None if volume is None else float(volume))
         if (pedida is not None or volume is not None) and _a_secao_cala(
                 fonte, _origem(sessao), "alto_falante", uniq):
