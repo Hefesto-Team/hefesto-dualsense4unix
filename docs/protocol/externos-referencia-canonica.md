@@ -497,7 +497,7 @@ o resíduo da última escrita nossa — hoje, `player-1=1, player-2=1, player-3=
 player-4=0`, congelado desde 15:24:01 de 07/08. É o custo que a decisão de produto
 aceitou, e está registrado para ninguém o redescobrir como surpresa.
 
-Nota de 21/12/2026 (D-2112-A-LUZ-DO-CONTROLE-DE-FORA-SENTADO-SEGUE-O-NUMERO, a validar): o controle de
+Nota de 21/12/2026 (D-2112-A-LUZ-DO-CONTROLE-DE-FORA-SENTADO-SEGUE-O-NUMERO, aprovada em 21/12/2026): o controle de
 fora sentado no co-op, com controle virtual do Hefesto, volta a receber o número dele na luz, e a luz acompanha
 o número em toda autoridade de exibição. O nativo, sem controle virtual, segue com a escrita calada descrita acima.
 
