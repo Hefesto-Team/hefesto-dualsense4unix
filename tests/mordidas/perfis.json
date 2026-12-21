@@ -199,6 +199,20 @@
       ]
     },
     {
+      "o_que": "o modo escolhido com jogo aberto não vai ao computador",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+      "de": "    if o_modo_vai_ao_computador(nome, appid):",
+      "para": "    if True:",
+      "antigos": []
+    },
+    {
+      "o_que": "o modo escolhido com perfil de jogo ativo e sem lançamento vivo não vai ao computador",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
+      "de": "    return not nome or (isinstance(nome, str) and mesmo_slug(nome, COMPUTADOR))",
+      "para": "    return True",
+      "antigos": []
+    },
+    {
       "o_que": "o perfil corrompido avisa uma vez só",
       "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
       "de": "        if _INVALIDOS_JA_AVISADOS.get(chave) == assinatura:\n            return",

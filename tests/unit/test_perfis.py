@@ -682,18 +682,17 @@ def test_o_modo_escolhido_com_jogo_aberto_grava_so_no_jogo_e_sem_jogo_no_computa
     navegacao = {"kind": "desktop", "gamepad_flavor": None, "caminho": None,
                  "arranjo": None}
     assert maquina.gravar_o_computador({"global": {"mode": navegacao}})
-    loader.save_profile(_jogo_b(nome="Jogo B"), origem="régua")
     d = Daemon(controller=FakeController(transport=transporte), config=DaemonConfig())
-    for aberto in (APPID_DO_JOGO_B, None):
+    for aberto, ativo in ((APPID_DO_JOGO_B, "Jogo B"), (None, "Jogo B"), (None, None)):
+        loader.save_profile(_jogo_b(nome="Jogo B"), origem="régua")
         monkeypatch.setattr(launch_env, "launch_session_appid",
                             lambda aberto=aberto, **_k: aberto)
-        d.store.set_active_profile("Jogo B" if aberto else None)
-        assert d.gravar_o_modo_escolhido(kind, caminho=caminho, porta="controle") == (
-            "Jogo B" if aberto else None)
+        d.store.set_active_profile(ativo)
+        assert d.gravar_o_modo_escolhido(kind, caminho=caminho, porta="controle") == ativo
         modo = opc.o_computador().global_.mode
         no_computador = (modo.kind, modo.caminho)
-        if aberto:
-            assert no_computador == ("desktop", None), CADA_JOGO
+        if ativo:
+            assert no_computador == ("desktop", None), (CADA_JOGO, aberto)
             salvo = loader.load_profile("Jogo B").mode
             assert (salvo.kind, salvo.caminho) == (kind, caminho), CADA_JOGO
         else:

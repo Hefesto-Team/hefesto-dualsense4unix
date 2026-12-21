@@ -36,7 +36,9 @@ aberto recria o controle virtual, e alguns jogos só o reconhecem reabrindo. Cor
 brilho, gatilho, vibração e microfone mudam na hora, em qualquer modo.
 
 O modo de um jogo vale enquanto ele está aberto. Quando ele fecha, o computador
-volta ao modo escolhido para ele, e o jogo seguinte nasce nesse modo.
+volta ao modo escolhido para ele. O modo escolhido com um jogo aberto fica só
+nele, e o jogo seguinte abre no modo salvo nele; o escolhido sem jogo aberto vale
+para o jogo que não tem modo salvo.
 
 No Modo Nativo, o jogo fala direto com o DualSense. É para jogos que já tratam o
 controle sozinhos.
