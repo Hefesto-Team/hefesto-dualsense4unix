@@ -256,7 +256,7 @@
   {
    "o_que": "regravar o perfil acorda a volta do som",
    "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "        if callable(reler_o_som):\n            reler_o_som()\n",
+   "de": "        getattr(getattr(self.daemon, \"_alto_falante_subsystem\", None), \"o_perfil_mudou\", str)()\n",
    "para": "",
    "antigos": []
   },
