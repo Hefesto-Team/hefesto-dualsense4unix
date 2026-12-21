@@ -1529,7 +1529,7 @@ class BombaDeSomPeloRadio:
             ganhos = np.linspace(antes, depois, quadros, endpoint=False)
         self._ganho_do_teto = depois
         limitado = amostras.reshape(quadros, CANAIS_DO_ENCODER) * ganhos[:, None]
-        return limitado.astype("<i2").tobytes() + pcm[quadros * 2 * CANAIS_DO_ENCODER:]
+        return bytes(limitado.astype("<i2").tobytes()) + pcm[quadros * 2 * CANAIS_DO_ENCODER:]
 
     def _repor_o_silencio(self) -> None:
         calados, self._som_calado = self._som_calado, 0
