@@ -494,6 +494,7 @@ def _relatar(gesto_: str, frase: str) -> None:
 def _resposta(lida: desenho.Leitura | None,
               state: dict[str, Any] | None = None) -> dict[str, Any]:
     cartoes = desenho.cartoes(lida)
+    _MEXIDA.perfil_ativo = perfil.nome_do_ativo(state)
     if state:
         _MEXIDA.modo = _o_modo_do_servico(state)
         if exp.ID_DO_VIBRA_COM in _MEXIDA.html_mod:
@@ -895,7 +896,9 @@ class _Mexida:
     pinta: bool = True
     pintura: exp.PinturaDaJanela = dataclasses.field(default_factory=exp.PinturaDaJanela)
     aviso_da_memoria: tuple[str, ...] = ()
-    jogo: str = ""
+    jogo: tuple[str, str] = ("", "")
+    perfil_ativo: str | None = None
+    perfil_da_janela: str | None = None
     vivas: tuple[Any, ...] | None = None
     controle_vivo: int | None = None
     clima: list[tuple[float, int]] = dataclasses.field(default_factory=list)
@@ -934,7 +937,8 @@ class _Mexida:
         self.pinta = True
         self.pintura.esquecer()
         self.aviso_da_memoria = ()
-        self.jogo = ""
+        self.jogo = ("", "")
+        self.perfil_ativo = self.perfil_da_janela = None
         self.vivas = None
         self.opcoes_vistas: tuple[int, int] | None = None
         self.controle_vivo = None
@@ -1446,9 +1450,7 @@ def _valor_na_tela(valor: Any) -> Any:
 
 
 def _jogos_com_perfil(de_lancador: Sequence[Any] | None = None) -> tuple[tuple[str, str], ...]:
-    from hefesto_dualsense4unix.profiles.loader import jogo_do_perfil, load_all_profiles
-    from hefesto_dualsense4unix.profiles.schema import MatchCriteria
-    from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
+    from hefesto_dualsense4unix.profiles.loader import load_all_profiles
 
     try:
         perfis = list(load_all_profiles())
@@ -1459,16 +1461,23 @@ def _jogos_com_perfil(de_lancador: Sequence[Any] | None = None) -> tuple[tuple[s
     if de_lancador is None:
         de_lancador = _jogos_de_lancador_com_regra()
     for perfil_ in perfis:
-        if not isinstance(perfil_.match, MatchCriteria):
-            continue
-        for classe in perfil_.match.window_class:
-            appid = steam_appid_from_wm_class(classe)
-            if appid is not None:
-                achados.setdefault(f"steam_app_{appid}", perfil_.name)
-        chave = jogo_do_perfil(perfil_, de_lancador)
-        if chave:
+        for chave in _chaves_do_perfil(perfil_, de_lancador):
             achados.setdefault(chave, perfil_.name)
     return tuple(sorted(achados.items(), key=lambda par: (par[1].casefold(), par[0])))
+
+
+def _chaves_do_perfil(perfil_: Any, de_lancador: Sequence[Any]) -> list[str]:
+    from hefesto_dualsense4unix.profiles.loader import jogo_do_perfil
+    from hefesto_dualsense4unix.profiles.schema import MatchCriteria
+    from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
+
+    if not isinstance(perfil_.match, MatchCriteria):
+        return []
+    chaves = [f"steam_app_{appid}" for appid in map(steam_appid_from_wm_class,
+                                                    perfil_.match.window_class)
+              if appid is not None]
+    chave = jogo_do_perfil(perfil_, de_lancador)
+    return [*chaves, chave] if chave else chaves
 
 
 def _jogos_de_lancador_com_regra() -> list[Any]:
@@ -1546,7 +1555,7 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
     guardados = opcoes.ler(manifesto, _lugares())
     _MEXIDA.agora, _MEXIDA.agora_em = tuple(manifesto.agora), manifesto.agora_em
     estado = _estado_da_janela(manifesto)
-    para, proprios = _o_para_da_janela(manifesto, retrato)
+    proprios = _o_jogo_da_janela_lido(manifesto, retrato)
     valores = {**guardados, **proprios}
     jogos = _jogos_com_perfil() if any(x.tipo == "jogos" for x in manifesto.opcoes) else ()
     nota = _MEXIDA.nota_do_css = item.nota_do_css
@@ -1575,7 +1584,7 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         and x.tipo == "memoria" else "",
         cartao=x.cartao or "", canal=x.canal or "", marca=x.marca or "",
         desligada=x.desligada or "",
-        do_jogo=_nome_do_jogo(para) if _tem_o_proprio(manifesto, x, proprios) else "",
+        do_jogo=_MEXIDA.jogo[1] if _tem_o_proprio(manifesto, x, proprios) else "",
         no_padrao=_dito_na_tela(x, guardados[x.id]) if _tem_o_proprio(manifesto, x, proprios)
         else "",
         **_pecas_da_linha(manifesto, x, valores, mod_id))
@@ -1603,7 +1612,7 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         pagina=_pagina_da_janela(manifesto, mod_id),
         vivo=_vivo_da_janela(manifesto, estado), abas=tuple(manifesto.abas),
         vereditos=_MEXIDA.vereditos, ultimas=_ultimas_da_janela(estado),
-        espera_o_sim=_o_que_a_atualizacao_espera(item), para=para,
+        espera_o_sim=_o_que_a_atualizacao_espera(item), jogo=_MEXIDA.jogo[1],
         vibra_com=_MEXIDA.vibra_com, tintas=_MEXIDA.tintas, **_pecas_da_janela(manifesto, mod_id))
 
 
@@ -1662,7 +1671,8 @@ def _pecas_da_linha(manifesto: Any, x: Any, valores: dict[str, Any], mod_id: str
                      esperando="botao" if _MEXIDA.atalho[:2] == (mod_id, x.id) else "",
                      sem_atalho=_sem_atalho_no_modo())
     if x.tipo == "jogos" and x.so_os_marcados:
-        pecas.update(so_os_marcados=True, em_cena=_o_jogo_em_cena(), jogo_do_para=_MEXIDA.jogo,
+        pecas.update(so_os_marcados=True, em_cena=_o_jogo_em_cena(),
+                     jogo_da_janela=_MEXIDA.jogo[0],
                      candidatos=tuple(c for c in _jogos_do_censo()
                                       if c[0] not in set(valores[x.id])),
                      mostrados=_os_valores_de_cada_jogo(manifesto, x, valores[x.id]))
@@ -1729,46 +1739,38 @@ def _os_valores_de_cada_jogo(manifesto: Any, opcao: Any, marcados: Any
                  for c in (marcados or ()) if isinstance(c, str))
 
 
-def _marcados_da_janela(manifesto: Any) -> set[str]:
-    from hefesto_dualsense4unix.mods import opcoes
-
-    valores = opcoes.ler(manifesto, _lugares())
-    return {c for x in manifesto.opcoes if x.tipo == "jogos" and x.so_os_marcados
-            for c in _a_lista(valores.get(x.id)) if isinstance(c, str)}
-
-
-def _a_lista(valor: Any) -> list[Any]:
-    return list(valor) if isinstance(valor, (list, tuple)) else []
-
-
 def _o_jogo_em_cena() -> str:
     jogo = (_AGORA.agora() or {}).get("jogo")
     return jogo if isinstance(jogo, str) else ""
 
 
-def _o_para_da_janela(
-        manifesto: Any, retrato: Any) -> tuple[exp.ParaDaJanela | None, dict[str, Any]]:
+def _o_perfil_ativo() -> str:
+    if _MEXIDA.perfil_ativo is None:
+        _MEXIDA.perfil_ativo = perfil.nome_do_ativo()
+    return _MEXIDA.perfil_ativo
+
+
+def _o_jogo_do_perfil(nome: str) -> str:
+    from hefesto_dualsense4unix.profiles.loader import load_all_profiles
+
+    if not nome:
+        return ""
+    try:
+        dele = next((x for x in load_all_profiles() if x.name == nome), None)
+    except Exception:
+        _LOG.debug("perfis_ilegiveis_para_o_jogo_da_janela", exc_info=True)
+        return ""
+    return next(iter(_chaves_do_perfil(dele, _jogos_de_lancador_com_regra())), "") if dele else ""
+
+
+def _o_jogo_da_janela_lido(manifesto: Any, retrato: Any) -> dict[str, Any]:
     from hefesto_dualsense4unix.mods import opcoes
 
-    if retrato is not None or not any(opcoes.vale_por_jogo(manifesto, x) for x in manifesto.opcoes):
-        _MEXIDA.jogo = ""
-        return None, {}
-    em_cena = _o_jogo_em_cena()
-    jogos = dict(_jogos_com_perfil())
-    for chave, nome in _jogos_marcados(sorted(_marcados_da_janela(manifesto))):
-        jogos.setdefault(chave, nome)
-    if em_cena and em_cena not in jogos:
-        jogos[em_cena] = em_cena
-    if _MEXIDA.jogo not in jogos:
-        _MEXIDA.jogo = ""
-    proprios = opcoes.do_jogo(manifesto, _MEXIDA.jogo, _lugares()) if _MEXIDA.jogo else {}
-    return exp.ParaDaJanela(tuple(jogos.items()), _MEXIDA.jogo, em_cena), proprios
-
-
-def _nome_do_jogo(para: exp.ParaDaJanela | None) -> str:
-    if para is None:
-        return ""
-    return next((nome for chave, nome in para.jogos if chave == para.escolhido), "")
+    nome = _MEXIDA.perfil_da_janela = _o_perfil_ativo()
+    por_jogo = retrato is None and any(opcoes.vale_por_jogo(manifesto, x) for x in manifesto.opcoes)
+    chave = _o_jogo_do_perfil(nome) if por_jogo else ""
+    _MEXIDA.jogo = (chave, nome) if chave else ("", "")
+    return opcoes.do_jogo(manifesto, chave, _lugares()) if chave else {}
 
 
 def _dito_na_tela(opcao: Any, valor: Any) -> str:
@@ -1780,25 +1782,7 @@ def _dito_na_tela(opcao: Any, valor: Any) -> str:
 
 
 def _o_jogo_da_janela(item: _Instalada) -> str:
-    return _MEXIDA.jogo if _MEXIDA.mod == item.entrada.id else ""
-
-
-@gesto("07-lancadores.html", exp.GESTO_DO_PARA)
-def opcao_por_jogo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    if str(o.get("evento") or "") == "click" and o.get("tipo") != "button":
-        return None
-    _MEXIDA.armada = ()
-    if not _MEXIDA.mod:
-        raise RuntimeError("A janela da extensão não está aberta. Nada foi alterado.")
-    jogo = str(o.get("valor") or "")
-    item = _a_instalada_ou_nada(_MEXIDA.mod)
-    marcados = _marcados_da_janela(item.manifesto) if item and item.manifesto else set()
-    if jogo and jogo not in {chave for chave, _nome in _jogos_com_perfil()} | {
-            _o_jogo_em_cena()} | marcados:
-        raise RuntimeError("Esse jogo não tem perfil. Nada foi alterado.")
-    _MEXIDA.jogo = jogo
-    _montar_a_janela_da_extensao(_MEXIDA.mod)
-    return _a_pintura_agora(ctx)
+    return _MEXIDA.jogo[0] if _MEXIDA.mod == item.entrada.id else ""
 
 
 @gesto("07-lancadores.html", exp.GESTO_DO_VIBRA_COM, grava="rumble_motores_set")
@@ -1835,7 +1819,7 @@ def opcao_ao_padrao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     item = _a_instalada(mod_id)
     jogo = _o_jogo_da_janela(item)
     if item.manifesto is None or not jogo:
-        raise RuntimeError("Escolha um jogo em «Para». Nada foi alterado.")
+        raise RuntimeError("O perfil em uso não tem jogo. Nada foi alterado.")
     _ao_padrao_da_opcao(item, opcao_id, jogo)
     _montar_a_janela_da_extensao(mod_id)
     return _a_pintura_agora(ctx)
@@ -2167,7 +2151,8 @@ def configurar_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str
     mod_id = _id_do_clique(o, "configurar-modificacao")
     anterior = _VIVA.mod
     recusa = _desfazer_o_modo(anterior, p) if anterior else None
-    _MEXIDA.mod, _MEXIDA.aba, _MEXIDA.jogo = mod_id, "", ""
+    _MEXIDA.mod, _MEXIDA.aba = mod_id, ""
+    _MEXIDA.perfil_ativo = perfil.nome_do_ativo(ctx.state)
     _MEXIDA.pintura.esquecer()
     _AGORA.abrir(mod_id, p)
     _AGORA.ler(mod_id, p)
@@ -3445,7 +3430,8 @@ def _redesenhar_se_mudou(instaladas: Sequence[_Instalada]) -> None:
     if item is None or item.manifesto is None:
         return
     if (_o_que_muda_a_janela(item.manifesto, _AGORA.agora()) != _MEXIDA.vivas
-            or _as_opcoes_no_disco(_MEXIDA.mod) != _MEXIDA.opcoes_vistas):
+            or _as_opcoes_no_disco(_MEXIDA.mod) != _MEXIDA.opcoes_vistas
+            or _o_perfil_ativo() != _MEXIDA.perfil_da_janela):
         with contextlib.suppress(RuntimeError):
             _montar_a_janela_da_extensao(_MEXIDA.mod, item)
 
@@ -4138,4 +4124,4 @@ SEM_ECO = (*SEM_ECO, exp.GESTO_DA_ACAO, exp.GESTO_DO_LIVRE, exp.GESTO_DE_SOLTAR,
            exp.GESTO_DA_OPCAO_VIVA, exp.GESTO_DA_BARRA_VIVA, exp.GESTO_DE_SOLTAR_A_BARRA,
            exp.GESTO_DA_PAGINA,
            exp.GESTO_DE_GRAVAR, exp.GESTO_DE_ESQUECER_A_FORMA, exp.GESTO_DO_MODO,
-           exp.GESTO_DO_CANCELAR, exp.GESTO_DO_PARA, exp.GESTO_AO_PADRAO)
+           exp.GESTO_DO_CANCELAR, exp.GESTO_AO_PADRAO)

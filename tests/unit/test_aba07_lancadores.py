@@ -329,7 +329,7 @@ def test_a_janela_da_extensao_traz_o_valor_de_agora_de_cada_opcao(lar, ctx, tmp_
     _instalar(ctx, _fonte(tmp_path, opcoes=_OPCOES))
     carga = a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())
     janela = janela_pintada(carga["blocos"])
-    assert "Configurar · Toque" in janela and "<select" in janela
+    assert 'Toque<span class="mj-do-jogo"> · Todo jogo' in janela and "<select" in janela
     assert 'value="50"' in janela and "Nunca" in janela
 
 
@@ -818,8 +818,8 @@ def test_a_janela_com_tres_grupos_desenha_um_cartao_por_grupo_e_a_cor(lar, ctx, 
     assert "mg-aba" not in janela and 'type="radio"' not in janela
     assert 'type="color"' in janela and 'value="#00aaff"' in janela
     topo = janela.split('class="tn-corpo"')[0]
-    assert '<span class="ext-rot" style="margin-left:18px">Para</span>' in topo
-    assert '<option value="" selected>Todo jogo</option>' in topo
+    assert '<span class="tn-tit">Toque<span class="mj-do-jogo"> · Todo jogo</span></span>' in topo
+    assert "<select" not in topo, "o topo não tem seletor de jogo"
     assert 'class="tn-rod"' not in janela and ">Guardar</a>" not in janela
     assert re.search(r'<a class="tn-x" href="#"[^>]*data-gesto="cancelar-modificacao" '
                      r'data-v="toque">', janela)

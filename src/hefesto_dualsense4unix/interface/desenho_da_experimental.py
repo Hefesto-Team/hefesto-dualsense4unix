@@ -673,7 +673,7 @@ class OpcaoDaJanela(NamedTuple):
     sem_atalho: str = ""
     so_os_marcados: bool = False
     em_cena: str = ""
-    jogo_do_para: str = ""
+    jogo_da_janela: str = ""
     mostrados: tuple[tuple[str, str], ...] = ()
     candidatos: tuple[tuple[str, str], ...] = ()
     teto: str = ""
@@ -688,35 +688,15 @@ class OpcaoDaJanela(NamedTuple):
     movidas: tuple[OpcaoDaJanela, ...] = ()
 
 
-class ParaDaJanela(NamedTuple):
-    jogos: tuple[tuple[str, str], ...] = ()
-    escolhido: str = ""
-    em_cena: str = ""
-
-
-GESTO_DO_PARA = "opcao-por-jogo"
 GESTO_AO_PADRAO = "opcao-ao-padrao"
 TODO_JOGO = "Todo jogo"
 PALAVRA_DO_ABERTO = "· aberto"
-DICA_DO_PARA = "O que você muda aqui vale só para este jogo; o resto segue o padrão"
 VOLTAR_AO_PADRAO = "Voltar ao padrão"
 
 
-PARA_FIXO = '<span class="pc-para"><span class="ext-rot">Para</span>Todos</span>'
-
-
-def para_html(para: ParaDaJanela | None) -> str:
-    if para is None:
-        return ""
-    itens = [("", TODO_JOGO), *para.jogos]
-    opcoes = "".join(
-        f'<option value="{_a(chave)}"{" selected" if chave == para.escolhido else ""}>'
-        f'{_e(nome)}{f" {PALAVRA_DO_ABERTO}" if chave and chave == para.em_cena else ""}</option>'
-        for chave, nome in itens)
-    return (f'<span class="ext-rot" style="margin-left:18px">Para</span>'
-            f'<select class="ext-sel" data-gesto="{GESTO_DO_PARA}" aria-label="Para qual jogo" '
-            f'data-dica="{_a(DICA_DO_PARA)}" style="width:190px;margin-right:auto">{opcoes}'
-            "</select>")
+def titulo_da_extensao_html(nome: str, jogo: str) -> str:
+    return (f'<span class="tn-tit">{_e(nome)}<span class="mj-do-jogo"> · '
+            f'{_e(jogo or TODO_JOGO)}</span></span>')
 
 
 def _selo_do_jogo(o: OpcaoDaJanela) -> str:
@@ -1129,15 +1109,13 @@ def _jogos_marcados(o: OpcaoDaJanela) -> str:
     for chave, nome in o.jogos:
         aberto = (f'<span class="mj-aberto">{PALAVRA_DO_ABERTO}</span>' if chave == o.em_cena
                   else "")
-        vai = (f'<button type="button" class="mj-vai" data-gesto="{GESTO_DO_PARA}" '
-               f'data-v="{_a(o.mod)}:{_a(chave)}" value="{_a(chave)}" '
-               f'data-dica="Ver e mudar os valores deste jogo">{_e(mostrados[chave])}</button>'
-               if chave in mostrados else "")
+        valor = (f'<span class="mj-valor">{_e(mostrados[chave])}</span>'
+                 if chave in mostrados else "")
         celulas.append(
-            f'<div class="mj-jogo{" mj-do-para" if chave == o.jogo_do_para else ""}" '
+            f'<div class="mj-jogo{" mj-da-janela" if chave == o.jogo_da_janela else ""}" '
             f'id="{PEDACO}op-{_a(o.id)}-{_a(chave)}"><label class="jg-l"><input type="checkbox" '
             f'checked data-gesto="{GESTO_DA_OPCAO}" data-v="{_a(o.mod)}:{_a(o.id)}:{_a(chave)}">'
-            f'<span class="jg-n">{_e(nome)}</span>{aberto}</label>{vai}</div>')
+            f'<span class="jg-n">{_e(nome)}</span>{aberto}</label>{valor}</div>')
     classe = "mj-jogos" + (" mj-muitos" if len(celulas) > 12 else "") + (
         " mj-teto" if len(celulas) > TETO_DA_LISTA_DE_JOGOS else "")
     grade = (f'<div class="{classe}" role="group" aria-label="{_a(o.rotulo)}">'
@@ -2492,7 +2470,7 @@ def _arranjo_c(nome: str, ajustes: str, *, mod: str, agora: Sequence[str],
                porque: str = "", faixa: str = "", gestao: Gestao | None = None,
                coluna: str = "", corpo: str = "", ligas: Mapping[str, Liga] | None = None,
                vivo: cv.Vivo | None = None, ultimas: Sequence[Ultima] | None = None,
-               agora_em: str | None = None) -> str:
+               agora_em: str | None = None, jogo: str = "") -> str:
     no_alto = not coluna and em_faixa(agora, agora_em)
     tem_coluna = bool(agora or coluna) and not no_alto
     if no_alto:
@@ -2511,7 +2489,7 @@ def _arranjo_c(nome: str, ajustes: str, *, mod: str, agora: Sequence[str],
               + (" com-faixa" if faixa and (tem_coluna or ajustes) else "")
               + (f" {corpo}" if corpo else ""))
     return f'''    <div class="tn-topo ja-topo">
-      <span class="tn-tit">Configurar · {_e(nome)}</span>{parar}
+      {titulo_da_extensao_html(nome, jogo)}{parar}
       {_o_x(mod)}
     </div>
     <div class="{classe}">
@@ -2943,7 +2921,7 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
                            vereditos: Mapping[str, Veredito] | None = None,
                            ultimas: Sequence[Ultima] | None = None,
                            espera_o_sim: Sequence[str] = (),
-                           para: ParaDaJanela | None = None, agora_em: str | None = None,
+                           jogo: str = "", agora_em: str | None = None,
                            dica_da_chave: str = "", vibra_com: Sequence[str] = (),
                            tintas: Mapping[int, str] | None = None) -> str:
     leituras = leituras_do_estado(estado)
@@ -2989,15 +2967,13 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
                  if livre_op else faixa_do_alvo_html(alvo_op, teto_do_alvo, desligada)
                  if alvo_op else "")
         return _arranjo_c(nome, ajustes, mod=mod, agora=agora, estado=estado,
-                          parar=para_html(para) + parar,
-                          processo=processo, porque=porque, faixa=faixa, gestao=gestao,
-                          ligas=ligas, vivo=vivo, ultimas=ultimas, agora_em=agora_em)
+                          parar=parar, processo=processo, porque=porque, faixa=faixa,
+                          gestao=gestao, ligas=ligas, vivo=vivo, ultimas=ultimas,
+                          agora_em=agora_em, jogo=jogo)
     corpo = ((_abas_das_opcoes(opcoes, aba, mod) if em_abas else _cartoes_das_opcoes(opcoes))
              if opcoes else vazio) + na_pagina
-    topo_para = para_html(para) or PARA_FIXO
     return f'''    <div class="tn-topo">
-      <span class="tn-tit">Configurar · {_e(nome)}</span>
-      {topo_para}{parar}
+      {titulo_da_extensao_html(nome, jogo)}{parar}
       {_o_x(mod)}
     </div>
     <div class="tn-corpo">
@@ -3243,17 +3219,13 @@ def janela_da_extensao(miolo: str) -> str:
     return _fragmento("modificacao").replace("{{MODIFICACAO}}", miolo).strip()
 
 
-PARA_DO_DESENHO = ParaDaJanela(
-    (("steam_app_1", "Jogo um"), ("steam_app_2", "Jogo dois")), "steam_app_1", "steam_app_1")
-
-
 def miolo_do_desenho_da_extensao() -> str:
     opcoes = tuple(
         o._replace(valor="60", do_jogo="Jogo um", no_padrao="7/20") if o.id == "forca" else o
         for o in OPCOES_DO_DESENHO_DAS_PECAS)
     return modificacao_miolo_html(
         "Minha extensão", opcoes, mod="exemplo", agora=AGORA_DO_DESENHO,
-        para=PARA_DO_DESENHO,
+        jogo="Jogo um",
         estado=ESTADO_DA_CONEXAO_DO_DESENHO, parar_tudo=True, acoes=ACOES_DO_DESENHO,
         aparelhos=APARELHOS_DO_DESENHO, em_curso=frozenset({("testar", "ap-2")}),
         livre=LIVRE_DO_DESENHO, controles=CONTROLES_DO_DESENHO, ligas=LIGAS_DO_DESENHO,

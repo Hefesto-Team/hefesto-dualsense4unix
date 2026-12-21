@@ -1760,12 +1760,12 @@ def test_o_conjunto_mudado_leva_o_ponto_e_o_volta_ao_de_fabrica(
     assert "mudado" not in _pintura(a07, ctx)
 
 
-def test_com_um_jogo_no_para_o_botao_grava_so_no_jogo(
-        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    a07 = janela[0]
-    monkeypatch.setattr(a07, "_jogos_com_perfil", lambda: ((JOGO, "Jogo um"),))
+def test_com_o_perfil_de_um_jogo_o_botao_grava_so_no_jogo(
+        janela: Any, ctx: Any, lar: Any) -> None:
+    save_profile(Profile(name="Jogo um", match=MatchCriteria(window_class=[JOGO])),
+                 origem="régua")
+    ctx.state["active_profile"] = "Jogo um"
     a07, ponte, _html = _abrir(janela)
-    a07.opcao_por_jogo(ctx, {"valor": JOGO}, ponte)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "change",
                                            "valor": "Esc"}, ponte)
     assert _no_disco(lar)["botoes"]["Clicker"]["cross"] == "BTN_LEFT", "o padrão fica"
@@ -8540,7 +8540,10 @@ def test_a_lista_mostra_so_os_marcados_com_o_aberto_o_conjunto_e_a_busca(
         nome = dict(CENSO)[jogo]
         a07.acrescentar_jogo(ctx, {"v": "toque:jogos", "valor": nome, "evento": "change"}, ponte)
     assert _no_disco(lar)["jogos"] == [UM_E25, DOIS_E25, SEM_PERFIL]
-    a07.opcao_por_jogo(ctx, {"valor": DOIS_E25, "evento": "change"}, ponte)
+    save_profile(Profile(name="Cartas ao mar", match=MatchCriteria(window_class=[DOIS_E25])),
+                 origem="régua")
+    ctx.state["active_profile"] = "Cartas ao mar"
+    _pintura(a07, ctx)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:conjunto:Livre", "evento": "click",
                                            "tipo": "button"}, ponte)
     html = _pintura(a07, ctx)
@@ -8548,10 +8551,11 @@ def test_a_lista_mostra_so_os_marcados_com_o_aberto_o_conjunto_e_a_busca(
     assert jogos == [UM_E25, DOIS_E25, SEM_PERFIL], "só os três marcados, e o sem perfil entra"
     assert re.search(rf'id="mod-op-jogos-{UM_E25}".*?<span class="mj-aberto">'
                      rf'{exp.PALAVRA_DO_ABERTO}</span>', html, re.S)
-    assert re.search(rf'data-v="toque:{DOIS_E25}" value="{DOIS_E25}"[^>]*>Livre</button>', html)
-    assert re.search(rf'data-v="toque:{UM_E25}" value="{UM_E25}"[^>]*>Clicker</button>', html)
-    a07.opcao_por_jogo(ctx, {"valor": SEM_PERFIL, "evento": "click", "tipo": "button"}, ponte)
-    assert f'<option value="{SEM_PERFIL}" selected>' in _pintura(a07, ctx)
+    assert re.search(rf'<div class="mj-jogo mj-da-janela" id="mod-op-jogos-{DOIS_E25}">.*?'
+                     r'<span class="mj-valor">Livre</span>', html, re.S), "o jogo do perfil se marca"
+    assert re.search(rf'<div class="mj-jogo" id="mod-op-jogos-{UM_E25}">.*?'
+                     r'<span class="mj-valor">Clicker</span>', html, re.S)
+    assert "mj-vai" not in html and 'data-gesto="opcao-por-jogo"' not in html
     a07.guardar_opcao_da_modificacao(ctx, {"v": f"toque:jogos:{DOIS_E25}", "evento": "change"},
                                      ponte)
     assert _no_disco(lar)["jogos"] == [UM_E25, SEM_PERFIL], "desmarcar tira o jogo"
@@ -9462,14 +9466,7 @@ def test_o_supervisor_refaz_a_copia_a_cada_jogo_que_entra_e_sai(lugares: Lugares
     assert asyncio.run(corre()) == [80, 33, 33]
 
 
-def test_o_para_e_o_selo_so_aparecem_com_o_que_o_desenho_mostra() -> None:
-    para = exp.ParaDaJanela(((UM_E29, "Jogo um"), (DOIS_E29, "Jogo dois")), UM_E29, UM_E29)
-    html = exp.para_html(para)
-    assert '<option value="">Todo jogo</option>' in html
-    assert f'<option value="{UM_E29}" selected>Jogo um · aberto</option>' in html
-    assert f'<option value="{DOIS_E29}">Jogo dois</option>' in html
-    assert 'data-gesto="opcao-por-jogo"' in html
-    assert exp.para_html(None) == ""
+def test_o_selo_do_jogo_so_aparece_com_o_valor_proprio() -> None:
     linha = exp._linha_da_opcao(exp.OpcaoDaJanela(
         "m", "forca", "Força", "deslizante", "60", do_jogo="Jogo um", no_padrao="7/20",
         degraus=20, maximo=100))
@@ -9483,13 +9480,21 @@ def _opcoes_da_extensao(extra: list[dict[str, Any]] | None = None) -> dict[str, 
     return {"opcoes": [FORCA, AVISO, *(extra or [])]}
 
 
-def _com_jogos_e29(a07: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(a07, "_jogos_com_perfil",
-                        lambda: ((UM_E29, "Jogo um"), (DOIS_E29, "Jogo dois")))
+PERFIS_E29 = (("Jogo um", UM_E29), ("Jogo dois", DOIS_E29), ("Navegação", "firefox"))
 
 
-def _carga(a07: Any, ctx: Any, ponte: _PonteE4, **o: Any) -> str:
-    return exp.janela_pintada(a07.opcao_por_jogo(ctx, o, ponte)["blocos"])
+def _perfis_e29(ctx: Any, ativo: str = "") -> None:
+    for nome, classe in PERFIS_E29:
+        save_profile(Profile(name=nome, match=MatchCriteria(window_class=[classe])),
+                     origem="régua")
+    ctx.state["active_profile"] = ativo
+
+
+def _topo(html: str) -> str:
+    achado = re.search(r'<span class="tn-tit">([^<]*)<span class="mj-do-jogo">([^<]*)</span>'
+                       r'</span>', html)
+    assert achado, "o topo não diz o jogo da janela"
+    return achado.group(1) + achado.group(2)
 
 
 def _forca_no_disco(lar: Lugares, jogo: str | None = None) -> Any:
@@ -9503,18 +9508,17 @@ def opcoes_ler_manifesto(lar: Lugares) -> Manifesto:
     return ler_manifesto(lar.codigo / "toque", exigir_api=False)
 
 
-def test_a_janela_escolhe_o_jogo_grava_nele_e_volta_ao_padrao(
-        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_janela_segue_o_jogo_do_perfil_ativo_grava_nele_e_volta_ao_padrao(
+        janela: Any, ctx: Any, lar: Any) -> None:
     a07, instalar, abrir = janela
-    _com_jogos_e29(a07, monkeypatch)
+    _perfis_e29(ctx, "Jogo um")
     instalar(**_opcoes_da_extensao())
     ponte = _PonteE4({"jogo": UM_E29})
     html = exp.janela_pintada(abrir(ponte)["blocos"])
-    assert 'data-gesto="opcao-por-jogo"' in html and "Jogo um · aberto" in html
+    assert _topo(html) == "Toque · Jogo um"
+    assert 'data-gesto="opcao-por-jogo"' not in html and "Para qual jogo" not in html
+    assert "Configurar ·" not in html and "pc-para" not in html
     assert "opcao-ao-padrao" not in html and "lanc-selo" not in html
-
-    html = _carga(a07, ctx, ponte, valor=UM_E29)
-    assert f'<option value="{UM_E29}" selected>' in html
 
     a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:forca", "valor": "80", "evento": "change"}, ponte)
@@ -9530,58 +9534,60 @@ def test_a_janela_escolhe_o_jogo_grava_nele_e_volta_ao_padrao(
         a07._a_pintura_agora(ctx)["blocos"]))
 
 
-def test_com_todo_jogo_escolhido_a_janela_grava_no_padrao(
-        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("ativo", ["Navegação", ""])
+def test_sem_jogo_no_perfil_ativo_a_janela_vale_para_todo_jogo_e_grava_no_padrao(
+        janela: Any, ctx: Any, lar: Any, ativo: str) -> None:
     a07, instalar, abrir = janela
-    _com_jogos_e29(a07, monkeypatch)
+    _perfis_e29(ctx, ativo)
     instalar(**_opcoes_da_extensao())
     ponte = _PonteE4({"jogo": UM_E29})
-    abrir(ponte)
+    assert _topo(exp.janela_pintada(abrir(ponte)["blocos"])) == f"Toque · {exp.TODO_JOGO}"
     a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:forca", "valor": "60", "evento": "change"}, ponte)
     assert _forca_no_disco(lar) == 60
     assert not opcoes.caminho_por_jogo("toque", lar).exists()
-
-
-def test_o_ao_padrao_sem_jogo_escolhido_recusa_dizendo(
-        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    a07, instalar, abrir = janela
-    _com_jogos_e29(a07, monkeypatch)
-    instalar(**_opcoes_da_extensao())
-    ponte = _PonteE4({})
-    abrir(ponte)
-    with pytest.raises(RuntimeError, match="Escolha um jogo"):
+    with pytest.raises(RuntimeError, match="não tem jogo"):
         a07.opcao_ao_padrao(ctx, {"v": "toque:forca"}, ponte)
 
 
-def test_o_jogo_sem_perfil_e_recusado_e_a_extensao_sem_opcao_por_jogo_nao_tem_para(
-        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    a07, instalar, abrir = janela
-    _com_jogos_e29(a07, monkeypatch)
-    instalar(**_opcoes_da_extensao())
-    ponte = _PonteE4({})
-    abrir(ponte)
-    with pytest.raises(RuntimeError, match="não tem perfil"):
-        a07.opcao_por_jogo(ctx, {"valor": "steam_app_99"}, ponte)
-    lista = {"id": "ids", "rotulo": "Jogos", "tipo": "jogos", "padrao": []}
-    instalar("sem", opcoes=[lista])
-    html = exp.janela_pintada(abrir(ponte, "sem")["blocos"])
+def test_a_extensao_sem_opcao_por_jogo_diz_todo_jogo_mesmo_com_o_perfil_de_um_jogo(
+        janela: Any, ctx: Any) -> None:
+    _a07, instalar, abrir = janela
+    _perfis_e29(ctx, "Jogo um")
+    instalar("sem", opcoes=[{"id": "ids", "rotulo": "Jogos", "tipo": "jogos", "padrao": []}])
+    html = exp.janela_pintada(abrir(_PonteE4({}), "sem")["blocos"])
+    assert _topo(html) == f"Sem · {exp.TODO_JOGO}"
     assert "opcao-por-jogo" not in html
 
 
-@pytest.mark.parametrize("escolhido,em_cena,vale", [
-    ("", "", True), ("", UM_E29, True), (UM_E29, UM_E29, True), (UM_E29, DOIS_E29, False), (UM_E29, "", False),
-    (DOIS_E29, UM_E29, False)])
+def test_trocar_o_perfil_ativo_redesenha_o_topo_e_muda_onde_grava(
+        janela: Any, ctx: Any, lar: Any) -> None:
+    a07, instalar, abrir = janela
+    _perfis_e29(ctx, "Jogo um")
+    instalar(**_opcoes_da_extensao())
+    ponte = _PonteE4({})
+    assert _topo(exp.janela_pintada(abrir(ponte)["blocos"])) == "Toque · Jogo um"
+    ctx.state["active_profile"] = "Jogo dois"
+    assert _topo(_pintura(a07, ctx)) == "Toque · Jogo dois"
+    a07.guardar_opcao_da_modificacao(
+        ctx, {"v": "toque:forca", "valor": "70", "evento": "change"}, ponte)
+    assert (_forca_no_disco(lar), _forca_no_disco(lar, UM_E29),
+            _forca_no_disco(lar, DOIS_E29)) == (33, 33, 70)
+    ctx.state["active_profile"] = "Navegação"
+    assert _topo(_pintura(a07, ctx)) == f"Toque · {exp.TODO_JOGO}"
+
+
+@pytest.mark.parametrize("ativo,em_cena,vale", [
+    ("", "", True), ("", UM_E29, True), ("Jogo um", UM_E29, True),
+    ("Jogo um", DOIS_E29, False), ("Jogo um", "", False), ("Jogo dois", UM_E29, False)])
 def test_o_arrastar_so_chega_a_extensao_quando_vale_agora(
         janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,
-        escolhido: str, em_cena: str, vale: bool) -> None:
+        ativo: str, em_cena: str, vale: bool) -> None:
     a07, instalar, abrir = janela
-    _com_jogos_e29(a07, monkeypatch)
+    _perfis_e29(ctx, ativo)
     instalar(**_opcoes_da_extensao())
     ponte = _PonteE4({"jogo": em_cena} if em_cena else {})
     abrir(ponte)
-    if escolhido:
-        a07.opcao_por_jogo(ctx, {"valor": escolhido}, ponte)
     enviados: list[Any] = []
     monkeypatch.setattr(a07._OPCOES_VIVAS, "enviar", lambda *a: enviados.append(a))
     a07.arrastar_a_opcao_da_modificacao(
@@ -9592,14 +9598,14 @@ def test_o_arrastar_so_chega_a_extensao_quando_vale_agora(
 def test_o_arrastar_com_o_jogo_em_cena_que_tem_valor_proprio_nao_mexe_na_extensao(
         janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     a07, instalar, abrir = janela
-    _com_jogos_e29(a07, monkeypatch)
+    _perfis_e29(ctx, "Jogo um")
     instalar(**_opcoes_da_extensao())
     ponte = _PonteE4({"jogo": UM_E29})
     abrir(ponte)
-    a07.opcao_por_jogo(ctx, {"valor": UM_E29}, ponte)
     a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:forca", "valor": "80", "evento": "change"}, ponte)
-    a07.opcao_por_jogo(ctx, {"valor": ""}, ponte)
+    ctx.state["active_profile"] = "Navegação"
+    _pintura(a07, ctx)
     enviados: list[Any] = []
     monkeypatch.setattr(a07._OPCOES_VIVAS, "enviar", lambda *a: enviados.append(a))
     a07.arrastar_a_opcao_da_modificacao(
