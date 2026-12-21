@@ -2180,13 +2180,6 @@ def _segura(raiz: Path, pid: int, comm: str, no: Path) -> None:
     (pasta / str(len(list(pasta.iterdir())) + 3)).symlink_to(no)
 
 
-def _ate(condicao: Any) -> bool:
-    prazo = time.monotonic() + 2.0
-    while not condicao() and time.monotonic() < prazo:
-        time.sleep(0.005)
-    return bool(condicao())
-
-
 @pytest.mark.parametrize("transporte", ["cabo", "radio"])
 def test_com_jogo_aberto_o_movimento_vai_so_ao_pad_que_um_jogo_le(
     abrir: type[_Fio], tmp_path: Path, transporte: str,
