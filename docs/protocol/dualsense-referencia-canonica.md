@@ -1,18 +1,48 @@
 # DualSense — a referência canônica do protocolo
 
+**A fonte única de verdade deste projeto sobre o que o controle entende**, levantada em 01/08/2026 por duas frentes de
+pesquisa e conferida contra o código desta árvore. Quando este documento e outro discordarem, **este vence** — mas só
+nas linhas marcadas ALTA (ver *"Como ler os graus de confiança"*). Vale **só para o DualSense**: os controles das
+outras linhagens estão em [os externos — Pro Controller e 8BitDo](externos-referencia-canonica.md), com envelope,
+escalas de IMU, escala de bateria e limitador de taxa **diferentes**, e um instrumento escrito para um deles escreve
+lixo no outro.
+
 Os ensaios citados aqui (`docs/data/ensaios.csv`, `scripts/ensaios/` e afins) ficaram no commit
 [`c0d5ee7b0f`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/tree/c0d5ee7b0f).
 
-**A fonte única de verdade deste projeto sobre o que o controle entende.**
+## O report de saída `0x02` num relance — os 47 bytes do `common`
 
-- **Levantado em:** 01/08/2026, por duas frentes de pesquisa, e conferido contra
-  o código desta árvore
-- **Por que este arquivo existe:** o pedido foi guardar a
-  pesquisa dos agentes de forma permanente no projeto, como
-  documentação física, e atualizar as demais páginas principais para que essa
-  lacuna de conhecimento não se repita no repositório.
-- **Regra de uso:** quando este documento e outro discordarem, **este vence** —
-  mas só nas linhas marcadas ALTA. Ver "Como ler os graus de confiança"
+**Grau: FONTE DO MÓDULO** — a `struct dualsense_output_report_common` do
+driver que roda aqui (`assets/dkms/hid-playstation/hid-playstation.c:341-369`,
+com o `static_assert` de 47 bytes em `:349`) e o `dualsensectl` são idênticos
+campo a campo.
+
+| off | campo | faixa | validado por |
+|---|---|---|---|
+| 0, 1 | `valid_flag0`, `valid_flag1` | — | — |
+| 2, 3 | `motor_right`, `motor_left` | 0-255 | flag0 bit0/bit1 |
+| 4 | `headphone_volume` | **0x00–0x7F** | flag0 bit4 *(MÉDIA)* |
+| 5 | `speaker_volume` | 0x00–0xFF | flag0 bit5 |
+| 6 | `mic_volume` | **0x00–0x40** | flag0 bit6 |
+| 7 | `audio_control` | ver §3 | flag0 bit7 |
+| 8 | `mute_button_led` | **0–3, e SÓ** (ver §8.1) | flag1 bit0 |
+| 9 | `power_save_control` | bit4 = mic mute | flag1 bit1 |
+| 10 | `right_trigger_motor_mode` | ver §4 | flag0 0x04 |
+| 11–20 | `right_trigger_param[10]` | — | idem |
+| 21 | `left_trigger_motor_mode` | — | flag0 0x08 |
+| 22–31 | `left_trigger_param[10]` | — | idem |
+| 32–35 | `host_timestamp` (u32) | sincronismo de haptics | — |
+| 36 | `reduce_motor_power` | — | flag1 bit6 |
+| 37 | `audio_control2` | bits0-2 **pré-amp**; bit4 beam forming | **flag1 bit7** |
+| 38 | `valid_flag2` | bit1 lightbar setup, bit2 vibration v2 | — |
+| 39 | `haptics_flags` | bit0 filtro passa-baixa | — |
+| 41 | `lightbar_setup` | **bit1 = fade out** | flag2 bit1 |
+| 42 | `led_brightness` | 0-2 | flag2 bit0 |
+| 43 | `player_leds` | `& 0x1F`; 0x20 = sem fade | flag1 bit4 |
+| 44–46 | lightbar R, G, B | — | flag1 bit2 |
+
+O que cada campo faz, medido, está no §2; o mesmo `common` viaja nos reports `0x31`-`0x39` do rádio (ver *"Os reports de
+saída por transporte"*).
 
 ## Como ler os graus de confiança
 
@@ -24,8 +54,8 @@ tomou decisão errada por confundir "documentação de comunidade" com "fato".
 | **ALTA** | está no kernel mainline, ou na enum da própria Sony, ou em ≥2 engenharias reversas independentes que concordam | o mapa dos 47 bytes do report de saída |
 | **MÉDIA** | uma fonte de comunidade respeitada, sem contradição conhecida | o byte de volume do fone |
 | **BAIXA** | inferência ou fonte única | os modos de gatilho "não oficiais" |
-| **MEDIDO AQUI** | conferido nesta máquina, nesta árvore | a curva do volume do alto-falante |
-| **FONTE DESTA MÁQUINA** | lido no fonte que compilou o módulo carregado agora, com `caminho:linha` | o padrão de player LED do jogador 4 |
+| **MEDIDO AQUI** | conferido na máquina de teste, nesta árvore | a curva do volume do alto-falante |
+| **FONTE DO MÓDULO** | lido no fonte que compilou o módulo carregado agora, com `caminho:linha` | o padrão de player LED do jogador 4 |
 | **LIDO NO DESCRITOR** | o que o `report_descriptor` **daquela unidade, naquele transporte** declara. É dado do aparelho, e **não** é o que o firmware faz com ele | os nove reports de saída que o rádio declara |
 | **HIPÓTESE** | não medido, e marcado assim para que ninguém o cite como fato. Uma hipótese forte continua sendo hipótese | que os bytes além do `common` sejam áudio |
 
@@ -35,8 +65,8 @@ escada `0x31`-`0x39` os escreve:
 
 | apelido | é o mesmo que |
 |---|---|
-| **MEDIDO NO APARELHO** | **MEDIDO AQUI** — o que o usuário viu no plástico, ou o que o `btmon` capturou no fio |
-| **LIDO NO FONTE** | **FONTE DESTA MÁQUINA** quando a fonte é o driver desta árvore; **ALTA** quando é o header da Sony |
+| **MEDIDO NO APARELHO** | **MEDIDO AQUI** — o que se viu no plástico, ou o que o `btmon` capturou no fio |
+| **LIDO NO FONTE** | **FONTE DO MÓDULO** quando a fonte é o driver desta árvore; **ALTA** quando é o header da Sony |
 
 E a regra que a origina: **medir contra a ferramenta errada produz um resultado
 convincente e falso.** Em 01/08 mediu-se o gamepad virtual contra a `libSDL2`
@@ -54,84 +84,12 @@ foi feita.** São duas metades:
    o DKMS desta árvore (`assets/dkms/hid-playstation/`), que é o `v7.0.11` do
    Pop!_OS mais os dois patches do Hefesto — proveniência e `sha256` conferidos
    em `assets/dkms/hid-playstation/patch/BASELINE`. É esse arquivo que as
-   linhas **FONTE DESTA MÁQUINA** citam.
+   linhas **FONTE DO MÓDULO** citam.
 
 **Consequência de grau, e a regra derruba linhas que já estiveram escritas aqui:**
 grau herdado de *"o kernel tal faz assim"*, sem o fonte na mão, **não é ALTA**.
-Ou se abre o arquivo e se cita a linha — e aí é FONTE DESTA MÁQUINA — ou o grau
+Ou se abre o arquivo e se cita a linha — e aí é FONTE DO MÓDULO — ou o grau
 desce.
-
-## O que caducou em 11/08/2026 — leia antes de citar esta página
-
-Oito afirmações daqui foram confrontadas **linha a linha contra o código desta
-árvore** em 11/08/2026, a partir das ressalvas do mapa de canais
-(`docs/data/mapa-controles.csv`). Este índice é só o atalho.
-
-**E a segunda passagem do mesmo dia mudou o que se faz com o que caduca**, por
-decisão de produto: **fato errado se substitui, decisão medida se data.** Número
-errado não guarda decisão nenhuma — mantê-lo ao lado do certo só obriga a
-próxima pessoa a escolher entre duas afirmações, e a próxima pessoa pode escolher errado. O
-que ganha nota datada é o que, se sumisse, faria alguém repetir trabalho ou
-pagar um custo já pago.
-
-| onde | o que a página dizia | o que vale em 11/08 |
-|---|---|---|
-| §2 | `common[4..7]` é PROVÁVEL; o kernel os chama `reserved[4]` | **CADUCOU** — ALTA nos bytes 5, 6 e 7. O byte 4 se parte em dois: campo ALTA, **bit** de autorização MÉDIA |
-| §3 | *"Este projeto escreve só o volume"* | **CADUCOU** — o pré-amp e a rota são escritos desde 01-02/08 |
-| §3 | o áudio por Bluetooth sai no report `0x32` | **RESPONDIDO EM 10/09/2026: é o `0x35`, de 334 B** — um quadro Opus de 10 ms por report, a cada 10,667 ms, escrito no `/dev/hidraw` com o daemon vivo. Foram 70 s de áudio ouvido, sem corte. Nem `0x32` nem `0x39`: os dois aceitam o `common` e nenhum toca som — é a **falácia do canal que responde**. Ver *"O som que saiu pelo rádio"* |
-| §4 | a decodificação dos modos está curada | `weapon()` e `vibration()` seguem mandando o modo ERRADO pelo critério desta própria seção — **não medido** |
-| §5 | player LED do jogador 4 | **CORRIGIDO** — é `xx-xx`, pelo fonte do driver instalado na máquina de teste. O padrão que estava escrito aqui é o de *slot fora da tabela* do código do Hefesto |
-| §5 | a taxa do giroscópio, *"nunca medida"* | **MEDIDA em 11/08** — cabo 250,0 Hz exatos, rádio variável em rajadas. O que continua aberto é o que o **SDL declara ao jogo**, não o que o aparelho entrega |
-| §6 | *"o gamepad virtual nunca escreve o byte 53"* | **CADUCOU** — escreve desde 09/08, e a conclusão que se tirava dali estava **invertida** |
-| §6 | byte 52 = `ucBatteryLevel` | **INCOMPLETO** — o nibble ALTO é estado de carga, e o código o decodifica em cinco casos |
-
-**E uma nona, medida no ensaio de 11→12/08/2026, que é a mais cara das nove:**
-a coluna *"validado por"* da tabela do §2 descreve o que o report **declara**,
-não o que o firmware **exige**. Para os dois bytes de motor os dois divergem —
-o aparelho obedeceu a `common[2]`/`common[3]` **com os bits de vibração
-desligados**, e essa diferença derrubou a premissa de uma cura inteira que já
-estava escrita nesta árvore. A medição, com a fala do usuário e a ressalva de escopo,
-está no §2, em *"Os BITS de vibração não são porteiro dos BYTES de motor"*.
-
-**E uma décima, de 15/08/2026, que é de escopo e não de byte:** esta página
-descrevia **três** feature reports, e o descritor **do rádio** declara
-**dezessete**. Os dezessete foram lidos nos quatro DualSense do usuário, por rádio, e
-o resultado está em *"Os feature reports — o censo dos dezessete"*, mais abaixo.
-Duas coisas saem de lá e valem para quem for medir qualquer feature: **por rádio
-se repete a leitura** — o retry é **seguro de vida, não pedágio** (o timeout de
-3 s do BlueZ custa 3,2-3,7 s **quando bate**, e naquela manhã um dos quatro só
-respondeu na quinta tentativa; o regime normal é outro, e está medido) — e **se
-valida `buf[0] == report_id`** (um dos quatro devolveu `0x80` no lugar do `0x20`
-pedido).
-
-> **SUBSTITUIÇÃO DE FATO — 15/08/2026, 19h, pela troca de braços.** Esta entrada
-> dizia, sem a ressalva do *"quando bate"*, que ler feature por rádio custava
-> 3,2-3,7 s. **O braço caro é o CABO, e por um fator de vinte:** com os mesmos
-> quatro aparelhos passando pelos dois transportes, 78 leituras deram **0,21 s
-> por leitura no cabo** (`min = max = 0,21` em 44 leituras de cabo, cara de
-> temporizador) contra **0,01-0,02 s no rádio**. Nenhum retry em 102 leituras
-> somando as duas corridas da tarde. A medição, a ressalva e a explicação de como
-> a crença nasceu estão em
-> A TROCA DE BRAÇOS.
-> E o número **dezessete** é do descritor do **rádio**: o do cabo declara
-> **vinte e dois**, a união é **vinte e quatro**, e nenhum conjunto é
-> subconjunto do outro.
-
-**E uma décima primeira, da mesma madrugada de 15/08/2026, que é a de maior
-alcance:** esta página descrevia o report de saída como se houvesse **um**, o
-`0x02`. Isso vale **só para o cabo**. Por rádio o aparelho declara **nove**
-reports de saída — `0x31` a `0x39`, em escada de +64 bytes até 525 — e o
-firmware **executa** o `common` de 47 bytes em pelo menos três deles, medido com
-a lightbar e o olho de quem confere. A seção *"Os reports de saída por transporte — a
-escada `0x31`-`0x39` do rádio"*, logo depois do §2, traz a tabela, o método e o
-envelope. **O que a tabela NÃO diz** — e a distinção é o ponto — é o que os bytes
-além do `common` carregam: isso continua **não identificado**.
-
-**Documento irmão:**
-[os externos — Pro Controller e 8BitDo](externos-referencia-canonica.md). Esta
-página vale **só para o DualSense**. Os controles das outras linhagens têm
-envelope, escalas de IMU, escala de bateria e limitador de taxa **diferentes** —
-e um instrumento escrito para um deles escreve lixo no outro.
 
 ---
 
@@ -194,36 +152,9 @@ falando HID cru.
 
 ---
 
-## 2. O report de saída `0x02` — os 47 bytes do `common`
+## 2. O report de saída `0x02` — o que cada campo faz
 
-**Grau: FONTE DESTA MÁQUINA** — a `struct dualsense_output_report_common` do
-driver que roda aqui (`assets/dkms/hid-playstation/hid-playstation.c:341-369`,
-com o `static_assert` de 47 bytes em `:349`) e o `dualsensectl` são idênticos
-campo a campo.
-
-| off | campo | faixa | validado por |
-|---|---|---|---|
-| 0, 1 | `valid_flag0`, `valid_flag1` | — | — |
-| 2, 3 | `motor_right`, `motor_left` | 0-255 | flag0 bit0/bit1 |
-| 4 | `headphone_volume` | **0x00–0x7F** | flag0 bit4 *(MÉDIA)* |
-| 5 | `speaker_volume` | 0x00–0xFF | flag0 bit5 |
-| 6 | `mic_volume` | **0x00–0x40** | flag0 bit6 |
-| 7 | `audio_control` | ver §3 | flag0 bit7 |
-| 8 | `mute_button_led` | **0–3, e SÓ** (ver §8.1) | flag1 bit0 |
-| 9 | `power_save_control` | bit4 = mic mute | flag1 bit1 |
-| 10 | `right_trigger_motor_mode` | ver §4 | flag0 0x04 |
-| 11–20 | `right_trigger_param[10]` | — | idem |
-| 21 | `left_trigger_motor_mode` | — | flag0 0x08 |
-| 22–31 | `left_trigger_param[10]` | — | idem |
-| 32–35 | `host_timestamp` (u32) | sincronismo de haptics | — |
-| 36 | `reduce_motor_power` | — | flag1 bit6 |
-| 37 | `audio_control2` | bits0-2 **pré-amp**; bit4 beam forming | **flag1 bit7** |
-| 38 | `valid_flag2` | bit1 lightbar setup, bit2 vibration v2 | — |
-| 39 | `haptics_flags` | bit0 filtro passa-baixa | — |
-| 41 | `lightbar_setup` | **bit1 = fade out** | flag2 bit1 |
-| 42 | `led_brightness` | 0-2 | flag2 bit0 |
-| 43 | `player_leds` | `& 0x1F`; 0x20 = sem fade | flag1 bit4 |
-| 44–46 | lightbar R, G, B | — | flag1 bit2 |
+A tabela dos 47 bytes abre esta página.
 
 ### §8.1 — `mute_button_led` é um ENUM DE QUATRO ESTADOS, não um brilho
 
@@ -267,52 +198,25 @@ daemon vivo (`mic.led.set`), porque escrita crua no hidraw é sobrescrita pelo
 report seguinte — e devolve a posse no `finally`, sem o quê o botão físico
 para de mandar na luz.
 
-**Nota de proveniência que muda o que estava escrito nesta árvore:** o
-`core/ds_output_report.py` marcava `common[4..7]` como *"PROVÁVEL, não medido"*,
-porque o kernel os declarava `reserved`. **Isso caducou**, e a fonte que o
-derruba está no disco: o driver desta máquina **nomeia esses campos exatamente
-assim** — `headphone_volume`, `speaker_volume`, `mic_volume` e `audio_control`
-em `assets/dkms/hid-playstation/hid-playstation.c:350-353`, com os tetos `0x7f`
-e `0x40` escritos no próprio comentário do fonte. (A origem upstream é a série
-do jack de áudio da Collabora, que entrou no 6.18; o que se cita aqui por linha
-é o fonte compilado nesta máquina, não o 6.18.) Os bytes 5, 6 e 7 podem ser
-promovidos a ALTA; o byte 4 (fone) segue MÉDIA.
+### O grau dos bytes de áudio, `common[4..7]`
 
-> **NOTA DATADA — 11/08/2026: o código não tinha acompanhado, e ele se
-> contradizia sozinho.**
->
-> A nota acima é de 01/08 e diz *"podem ser promovidos"*. Dez dias depois o
-> comentário do `core/ds_output_report.py` **ainda** afirmava que o kernel
-> declara `common[4..7]` como `reserved[4]`, que nunca os escreve, e que o
-> mapeamento é PROVÁVEL — enquanto **o mesmo arquivo**, umas dezenas de linhas
-> abaixo, atribuía "ao kernel 6.18", sem dizer contra que fonte, os tetos
-> `0x7F` (fone) e `0x40` (microfone). Um comentário negava a fonte que o outro
-> citava, e nenhum dos dois apontava para um arquivo que alguém pudesse abrir.
->
-> **Curado hoje**, sem tocar em lógica: `core/ds_output_report.py:57-57`. O
-> texto de 01/08 ficou visível ali dentro, riscado por nota, não por deleção.
->
-> **O grau, agora explícito** — e ele se parte em dois no byte 4, que é o
-> ponto que se perdia quando a linha dizia só *"MÉDIA"*:
->
-> | | o CAMPO | o BIT que o autoriza |
-> |---|---|---|
-> | `common[5]` alto-falante | **ALTA** — `hid-playstation.c:330` | **ALTA** — `SPEAKER_VOLUME_ENABLE`, `:209` |
-> | `common[6]` microfone | **ALTA** — `:331`, com o teto `0x40` no comentário do fonte | **ALTA** — `MIC_VOLUME_ENABLE`, `:210` |
-> | `common[7]` caminho de áudio | **ALTA** — `:332` | **ALTA** — `AUDIO_CONTROL_ENABLE`, `:211` |
-> | `common[4]` fone | **ALTA** — `:329`, com o teto `0x7f` no comentário do fonte | **MÉDIA** — o driver define enable para os outros três e **nenhum** para o fone; o `0x10` desta árvore é de comunidade, e **ninguém mediu o que ele faz** |
->
-> **A fonte, agora com endereço:** o `hid-playstation` **foi relido em 11/08**,
-> e o que se releu é o desta máquina —
-> `assets/dkms/hid-playstation/hid-playstation.c`, o fonte que compilou o
-> módulo carregado agora. As linhas da tabela acima saem dele. A leitura
-> completa, seção a seção, está em
-> [o driver `hid-playstation` por dentro](driver-hid-playstation.md).
->
-> **O que a releitura NÃO fecha:** o bit `0x10`. Ele não existe no driver em
-> forma nenhuma, então nenhuma leitura de fonte pode promovê-lo — quem quiser
-> grau MEDIDO AQUI para ele precisa do ensaio da lista final desta página, com
-> headset no jack.
+O driver **nomeia esses campos** — `headphone_volume`, `speaker_volume`, `mic_volume` e `audio_control` em
+`assets/dkms/hid-playstation/hid-playstation.c:350-353`, com os tetos `0x7f` e `0x40` escritos no próprio comentário
+do fonte (a origem upstream é a série do jack de áudio da Collabora, que entrou no 6.18; o que se cita por linha é o
+fonte do módulo). No Hefesto, os tetos são o `TETO_HEADPHONE_VOLUME` e o `TETO_MIC_VOLUME` de
+`core/ds_output_report.py`. O grau se parte em dois no byte 4 (fixado em 11/08/2026, pela releitura do fonte):
+
+| | o CAMPO | o BIT que o autoriza |
+|---|---|---|
+| `common[5]` alto-falante | **ALTA** — `hid-playstation.c:330` | **ALTA** — `SPEAKER_VOLUME_ENABLE`, `:209` |
+| `common[6]` microfone | **ALTA** — `:331`, com o teto `0x40` no comentário do fonte | **ALTA** — `MIC_VOLUME_ENABLE`, `:210` |
+| `common[7]` caminho de áudio | **ALTA** — `:332` | **ALTA** — `AUDIO_CONTROL_ENABLE`, `:211` |
+| `common[4]` fone | **ALTA** — `:329`, com o teto `0x7f` no comentário do fonte | **MÉDIA** — o driver define enable para os outros três e **nenhum** para o fone; o `0x10` desta árvore é de comunidade, e **ninguém mediu o que ele faz** |
+
+A leitura completa do driver, seção a seção, está em
+[o driver `hid-playstation` por dentro](driver-hid-playstation.md). **O que ela não fecha:** o bit `0x10`, que não
+existe no driver em forma nenhuma; o grau MEDIDO AQUI para ele pede o ensaio da lista final desta página, com headset
+no jack.
 
 ### Os BITS de vibração não são porteiro dos BYTES de motor
 
@@ -322,12 +226,12 @@ aceite. Ensaio `keepalive-premissa-troca-de-lado`
 `scripts/ensaio_o_keepalive_mata_o_rumble.py`, report montado pelo
 `_build_common` do próprio produto.
 
-A tabela acima diz que `motor_right`/`motor_left` são *"validados por flag0
+A tabela do topo diz que `motor_right`/`motor_left` são *"validados por flag0
 bit0/bit1"*. Isso descreve o que o report **declara** — e este projeto leu ali,
 por meses, uma promessa que o firmware não faz: a de que **sem os bits o
 aparelho ignora os bytes**.
 
-**O ensaio, desenhado para não pedir cronômetro à mão do usuário.** Com o daemon
+**O ensaio, desenhado para não pedir cronômetro.** Com o daemon
 parado, um `EV_FF` pelo evdev ligou o motor **esquerdo**. Em seguida saiu **um
 único** report com os bits de vibração **desligados** (`flag0` `0x01|0x02`, a
 atenuação `0x40` do `flag1` e o `0x04` do `flag2`) pedindo `common[2] = 200`
@@ -374,15 +278,10 @@ valer só na janela de confirmação depois de cada mudança real).
 
 ## Os reports de saída por transporte — a escada `0x31`-`0x39` do rádio
 
-Até 14/08/2026 esta página tratava *"o DualSense"* como **um** aparelho, e o §2
-acima ainda se chama *"o report de saída `0x02`"*. **O `0x02` é o report do
-cabo.** Por rádio o aparelho declara outra coisa, e a diferença não é de
-detalhe: é de **quantos** reports de saída existem. Isso é estrutural, e é a
-razão de esta seção morar entre o §2 e o §3.
-
-Medido em **15/08/2026**, de madrugada, na máquina do usuário. A medição completa, com
-os MACs e o passo a passo, está em
-a escada que responde.
+**O `0x02` é o report do cabo.** Por rádio o aparelho declara **nove** reports de saída, `0x31` a `0x39`, em escada
+de +64 bytes até 525, e o firmware **executa** o `common` de 47 bytes em pelo menos três deles, medido com a
+lightbar e o olho de quem confere. O que os bytes além do `common` carregam continua **não identificado**. Medido em
+**15/08/2026**.
 
 ### O instrumento, declarado — porque instrumento mente mais que produto
 
@@ -442,7 +341,7 @@ melhor prova de que a leitura está certa.** O tamanho declarado é payload; o
 
 | declarado | `+1` do id | onde este número já estava |
 |---|---|---|
-| `0x31` 77 B | **78** | os dois tamanhos de `0x31` do driver desta máquina: `hid-playstation.c:143` (entrada) e `:147` (saída) |
+| `0x31` 77 B | **78** | os dois tamanhos de `0x31` do driver da máquina de teste: `hid-playstation.c:143` (entrada) e `:147` (saída) |
 | `0x32` 141 B | **142** | os 142 bytes do `0x32` que este projeto mediu ao vivo em 25/07 (§3) |
 | `0x39` 546 B | **547** | — |
 | `0xF6` 546 B | **547** | a linha do `0xf6` no censo dos dezessete, mais abaixo |
@@ -478,7 +377,7 @@ lightbar (`valid_flag1 = 0x04`, RGB em `common[44..46]`), com o envelope BT
 completo, foi mandado por **ids diferentes**. O usuário olhando a lightbar do controle
 BRANCO, no rádio:
 
-| passo | report | pedido | **o que o usuário viu** | papel |
+| passo | report | pedido | **o que se viu** | papel |
 |---|---|---|---|---|
 | 1 | `0x31` 78 B | vermelho | **vermelho** | **controle positivo** — a rota conhecida funciona |
 | 2 | `0x31` 78 B | apagar | apagou | volta ao zero, para o passo seguinte não herdar |
@@ -497,7 +396,7 @@ descritor: são reports vivos. **GRAU: MEDIDO NO APARELHO.**
 1. **Foram tentados TRÊS ids: `0x31`, `0x32` e `0x39`.** Os degraus `0x33` a
    `0x38` **nunca foram tentados**. Que eles executem é expectativa razoável
    pela forma da escada, e expectativa não é medição — o título desta subseção
-   diz *"os degraus"* e o que o usuário mediu foram dois deles, acima do `0x31`.
+   diz *"os degraus"* e o que se mediu foram dois deles, acima do `0x31`.
 2. **Foi UM aparelho: o branco** (`hw 0x0711`, BDM-050), por rádio. O outro
    controle que estava no rádio na mesma mesa — o vermelho, `hw 0x0811` — não
    foi tentado. Esta página já mediu, no *censo dos dezessete*, que **o layout
@@ -589,7 +488,7 @@ dele"*. Um canal que executa um `common` de 47 bytes provou que executa um
 variado nos bytes extras** e observar se a cor ainda obedece. Se obedecer
 sempre, o excedente é ignorado naquela posição; se alguma variação quebrar a
 obediência, o excedente **tem estrutura** — e é onde o formato mora. Variável
-única, com o controle na mão do usuário.
+única, com o controle na mão.
 
 **O suspeito seguinte é o `0xF6`**, o FEATURE de 546 bytes que só existe por
 rádio. **HIPÓTESE:** negociação — dizer ao controle qual codec e qual taxa vêm
@@ -628,9 +527,9 @@ nossa própria vontade de ter achado mais do que achamos.
 
 ---
 
-## 3. Áudio — o caso do alto-falante relatado pelo usuário
+## 3. Áudio — o alto-falante do controle
 
-O exemplo relatado: em Zelda Skyward Sword, o alto-falante do controle faz os barulhos
+O caso de referência: em Zelda Skyward Sword, o alto-falante do controle faz os barulhos
 da espada, enquanto a TV toca o som normal do jogo.
 
 **No PS5** o jogo abre uma **porta de áudio dedicada** ao alto-falante do pad,
@@ -680,7 +579,7 @@ audio_control (byte 7):
 
 O `OUTPUT_PATH_SEL` diz o que o FIRMWARE faz com os canais; ele não diz de onde
 os canais vêm. Por USB o DualSense é uma **placa de som de quatro canais**, e o
-mapa canal→destino foi medido com a orelha do usuário em 16/08/2026, um canal por vez,
+mapa canal→destino foi medido de ouvido em 16/08/2026, um canal por vez,
 com o nó do PipeWire mantido em `RUNNING` (`docs/data/ensaios.csv`):
 
 | canal ALSA | posição | destino físico | ensaio |
@@ -696,7 +595,7 @@ manda por cima da rota (`sfx-o-fone-manda-por-cima`), e as rotas 2 e 3 foram
 exercidas as duas (`sfx-rota2-sem-fone`, `sfx-canal1-e-o-alto-falante`).
 
 ATENÇÃO: **o `front-left` é perdido quando não há headset.** Com um arquivo de
-quatro canais NATIVOS, grave só no `front-left`, o usuário ouviu só o `front-right`
+quatro canais NATIVOS, grave só no `front-left`, ouviu-se só o `front-right`
 (`sfx-so-o-R-chega`). Quem mandar uma mistura estéreo para o sink do controle
 esperando que o alto-falante toque os dois canais está mandando metade para o
 pino do fone. O que acontece com um arquivo de DOIS canais no mesmo sink de
@@ -729,17 +628,15 @@ PlayStation**.
 
 **O que isto significa para este projeto:** o canal sempre esteve no aparelho —
 faltava o Proton achá-lo, e desde 16/09/2026 o pino do produto é o
-`GE-Proton11-6-x86_64` exatamente por isso (`install.sh:3982-4035` (`PROTON_PIN_PY`), o passo `11a`). Num jogo
+`GE-Proton11-6-x86_64` exatamente por isso (o `PROTON_PIN_PY` do `install.sh`, o passo `11a`). Num jogo
 que fale DualSense nativamente, **o alto-falante não passa pelo Hefesto**: o
 jogo abre o sink do controle sozinho. O nó `hefesto_som_<marca>` e o `mix`/`sfx`
 de `integrations/alto_falante_bt` são para o resto — o jogo que não sabe o que é
 um DualSense.
 
-### O que isso corrige na medição do Hefesto
+### Os três campos que fazem o alto-falante soar
 
-Em 01/08 mediu-se a curva do volume do alto-falante: **mudo até 38, satura em
-102** — 60% do curso inerte. A explicação está aqui: o driver desta máquina,
-para fazer o alto-falante soar quando o fone sai, escreve **três** campos —
+Para fazer o alto-falante soar quando o fone sai, o driver escreve **três** campos —
 `assets/dkms/hid-playstation/hid-playstation.c:1536-1552`, no ramo `else` da
 borda de `DS_STATUS1_HP_DETECT`:
 
@@ -749,94 +646,20 @@ common->speaker_volume = 0x64;                                  /* 100 */
 common->audio_control2 = FIELD_PREP(...SP_PREAMP_GAIN, 0x2);    /* o PRÉ-AMP */
 ```
 
-Este projeto escreve **só o volume**. Os 64 passos úteis são a assinatura de
-estar mexendo em um de três botões — e o `0x64` que o driver escolhe é
-exatamente o topo da faixa medida aqui. **A medição do Hefesto e o driver
-concordam**, e o que falta é o pré-amp e a rota. (O comentário do próprio fonte,
-em `:1514`, diz que a faixa aceita parece ser `[0x3d..0x64]`.)
+(O comentário do próprio fonte, em `:1514`, diz que a faixa aceita do volume parece ser `[0x3d..0x64]`.) O Hefesto
+escreve os três:
 
-> **NOTA DATADA — 11/08/2026: o parágrafo acima descreve o produto de 01/08,
-> e induz a refazer trabalho já feito.**
->
-> *"Este projeto escreve só o volume"* **caducou**. Os três campos são
-> escritos hoje, e cada um tem endereço:
->
-> | campo | onde é escrito | grau |
-> |---|---|---|
-> | volume, `common[5]` | o laço dos quatro bytes de áudio — `_AUDIO_COMMON_OFFSETS` em `core/backend_pydualsense.py:714-715` | **ALTA** — lido no código |
-> | pré-amp, `common[37]` | `core/backend_pydualsense.py:1716-1718`, com o `VALID_FLAG1_AUDIO_CONTROL2_ENABLE` em `:1804-1806`; o valor padrão `0x2` é o `SP_PREAMP_GAIN_PADRAO` em `core/ds_output_report.py:93` | **ALTA** — lido no código |
-<!-- ENDEREÇOS REAPONTADOS em 20/09/2026: um ajuste acrescentou a
-     exposição do nó sob pedido ao `backend_pydualsense.py` e ao `lifecycle.py`
-     (o `hidapi` não aceita fd, e com o nó nascendo `0600 root` o handle de
-     controle precisa do nó exposto DURANTE o open), e as citações desceram.
-     As AFIRMAÇÕES não mudaram — só onde as afirmações abrem. O mapa do reaponte foi o
-     diff HEAD->árvore linha a linha, e o oráculo foi o próprio
-     `scripts/validar-citacoes-de-linha.py --all`: 3285 citações conferidas
-     antes e depois, o mesmo número, zero podre. -->
-<!-- ENDEREÇOS REAPONTADOS em 09/09/2026: um ajuste acrescentou a função
-     `byte_do_volume_do_microfone` e os dois métodos de posse do `common[6]` ao
-     `backend_pydualsense.py`, e as citações de áudio desceram ~57 linhas. As
-     AFIRMAÇÕES não mudaram — só onde as afirmações abrem. O mapa do reaponte foi o diff
-     HEAD->árvore, linha por linha, e o símbolo prometido foi conferido dentro
-     de cada faixa nova: reaponte por aritmética foi o que já pôs `:789` no meio
-     de um docstring. -->
-<!-- ENDEREÇOS REAPONTADOS em 01/09/2026: um ajuste acrescentou
-     a leitura disciplinada do byte de áudio e o contador de bordas ao
-     `backend_pydualsense.py`, e as citações de áudio desceram ~59 linhas.
-     As AFIRMAÇÕES não mudaram — só onde as afirmações abrem. -->
-<!-- ENDEREÇOS REAPONTADOS em 25/08/2026: um ajuste acrescentou
-     `set_primary_change_observer` e a reserva de posto ao
-     `backend_pydualsense.py`, e as três citações de áudio desceram ~21 linhas.
-     As AFIRMAÇÕES não mudaram — só onde as afirmações abrem. -->
+| campo | onde é escrito | grau |
+|---|---|---|
+| volume, `common[5]` | o laço dos quatro bytes de áudio — `_AUDIO_COMMON_OFFSETS` em `core/backend_pydualsense.py` | **ALTA** — lido no código |
+| pré-amp, `common[37]` | `_build_common` em `core/backend_pydualsense.py`, com o `VALID_FLAG1_AUDIO_CONTROL2_ENABLE` de `core/ds_output_report.py`; o valor padrão `0x2` é o `SP_PREAMP_GAIN_PADRAO`, no mesmo arquivo | **ALTA** — lido no código |
+| rota, `common[7]` bits 4-5 | `_byte_da_rota` em `core/backend_pydualsense.py` | **MEDIDO** — de ouvido em 02/08, rota 3 audível, rota 0 sem fone inaudível |
 
-> | rota, `common[7]` bits 4-5 | `core/backend_pydualsense.py:755-770` (`_byte_da_rota`) | **MEDIDO** — com a orelha do usuário em 02/08, rota 3 audível, rota 0 sem fone inaudível |
->
-> *(Os endereços das duas primeiras linhas foram REAPONTADOS em 13/08/2026: eles
-> apontavam para `:780-782`, `:783-790`/`:789` e `:2695`, que a refatoração do
-> `_build_common` mudou de lugar — `:789` caiu no meio de um docstring e o flag
-> passou a viver em `:937`. As afirmações não mudaram; só o endereço estava
-> podre. Desde então [`validar-citacoes-de-linha.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/scripts/validar-citacoes-de-linha.py) abre cada endereço
-> deste documento e reprova quando ele não contém o que promete.)*
->
-> *(REAPONTADOS de novo em 14/08/2026, e o motivo é o mesmo de sempre: um
-> ajuste acrescentou um import no topo de `backend_pydualsense.py` e
-> **empurrou o arquivo inteiro uma linha para baixo**. `:937` virou `:938` e a
-> faixa do `_byte_da_rota` virou `:286-316`. Endereço podre é fato errado, e
-> fato errado se substitui — a afirmação continua a mesma.)*
->
-> *(REAPONTADOS de novo em 15/08/2026, mesmo motivo: um ajuste pôs
-> lock no `writeReport` e guarda de leitura vazia no `sendReport`, e as linhas
-> novas empurraram o `_build_common` para baixo. `:930-932` virou
-> `:1063-1065`, e `:936-941`/`:938` virou `:1066-1073`/`:1070`. As afirmações
-> continuam as mesmas.)*
->
-> *(REAPONTADOS de novo em 16/08/2026, e desta vez o empurrão veio do próprio
-> áudio: um ajuste acrescentou ao `_PinnedPyDualSense` o volume que
-> nasce em 100% — as três faixas desceram ~39 linhas. `:1063-1065` virou
-> `:1102-1104`, `:1066-1073`/`:1070` virou `:1105-1112`/`:1109`, e o
-> `_byte_da_rota`, que estava em `:286-316`, virou `:338-368`. Quarto reaponte
-> em quatro dias, e nenhuma afirmação mudou em nenhum deles: é exatamente o
-> trabalho que [`validar-citacoes-de-linha.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/scripts/validar-citacoes-de-linha.py) existe para tornar
-> barato — sem ele o endereço apodrece calado, e o próximo a ler abre o arquivo
-> no lugar errado e conclui que a afirmação é falsa.)*
->
-> *(Reaponte de 23/08/2026, mesmo motivo mecânico: o P4 pôs `_resolver_escopo`
-> e `_casar_key` como funções de módulo em `:491` e desceu o resto ~73 linhas.
-> `:1120-1122` virou `:1193-1195` e `:1123-1130`/`:1127` virou
-> `:1196-1203`/`:1200`. Nenhuma afirmação mudou.)*
->
-> **E a medição da curva caducou junto, que é o efeito mais caro deste
-> parágrafo.** O *"mudo até 38, satura em 102"* foi levantado **sem** o
-> pré-amp, num caminho de código que não existe mais. O número continua
-> verdadeiro sobre o que foi medido em 01/08 e **deixou de descrever o produto
-> de hoje**; a curva **com** pré-amp é **não medida**. Quem citar os 64 passos
-> úteis como propriedade do hardware está citando uma medida que mediu outra
-> coisa.
->
-> Só o **quarto** item do áudio de saída continua não escrito, e ele não é
-> registrador nenhum: são os **dados** de PCM (a §7, itens 14 a 17). Não
-> confundir *"o Hefesto não toca som"* com *"o Hefesto não mexe no
-> alto-falante"*.
+**A curva do volume com o pré-amp não está medida.** A de 01/08/2026 («mudo até 38, satura em 102») foi levantada
+**sem** o pré-amp, num caminho de código que não existe mais, e não descreve o produto de hoje.
+
+O que o Hefesto não escreve por este report são os **dados** de PCM (a §7, itens 14 a 17): «o Hefesto não toca som
+por aqui» não é «o Hefesto não mexe no alto-falante».
 
 ### Haptics VCM — ALTA para USB, MÉDIA para Bluetooth
 
@@ -874,63 +697,18 @@ em `:1514`, diz que a faixa aceita parece ser `[0x3d..0x64]`.)
   e o `0x11` não é opcional. **O que o produto escreve é o `0x36` combinado**,
   de 398 B, com os quatro blocos num quadro só (`0x11`, `0x10`, `0x12` e o som
   em `0x13`/`0x16`), desde 03/10/2026, provado no aparelho:
-  `integrations/alto_falante_bt.py:551` (`DEGRAU_COMBINADO`).
+  `DEGRAU_COMBINADO` em `integrations/alto_falante_bt.py`.
 
-> **NOTA DATADA — 11/08/2026: CONTRADIÇÃO INTERNA EM ABERTO, e não é a que
-> parece.**
->
-> A linha acima e o `integrations/dualsense_bt_audio.py` discordam sobre o
-> report que leva **os dados de áudio para fora** — e a discordância
-> sobreviveu porque os dois falam de `0x32` em algum ponto:
->
-> | fonte | diz | grau |
-> |---|---|---|
-> | esta página | os blocos TLV de áudio saem no report **`0x32`**, tag `0x12` | **BAIXA** — fonte única de comunidade (SAxense) |
-> | `AUDIO_OUTPUT_REPORT_ID` e `AUDIO_OUTPUT_REPORT_LEN` em `core/ds_output_report.py:45-46` | o `0x32` é o **AudioControl** (liga/desliga do microfone, tag `0x11`); quem carrega háptico (`0x12`) e alto-falante (`0x13`/`0x16`) é o report **`0x39`** | **BAIXA** — lido do firmware `DS5Dongle`, não medido |
->
-> **O `0x32` que este projeto mediu não decide a questão.** O que foi medido ao
-> vivo em 25/07 é o `0x32` de **controle** — 142 bytes, TLV `0x11|0x80`, o
-> byte que destrava o microfone (`AUDIO_OUTPUT_REPORT_ID` em `core/ds_output_report.py:45`).
-> Isso não é o report de **payload**, e nunca foi. Ninguém aqui escreveu um
-> byte de áudio de saída por rádio.
->
-> **Não escolhemos um lado.** Os dois candidatos são de fonte única e nenhum
-> foi medido nesta máquina; a coincidência do número `0x32` é exatamente o
-> tipo de semelhança que produz alarme convincente e falso.
->
-> **O ensaio que resolve:** ler o *report descriptor* do DualSense por
-> Bluetooth e ver quais IDs de output existem e com que tamanho declarado — é
-> como o `0x32` de 142 bytes já foi estabelecido (`85 32 09 32 95 8d 91 02`,
-> o tamanho que o código usa, `AUDIO_OUTPUT_REPORT_LEN` em `core/ds_output_report.py:46`). Se houver um
-> `0x39` no descritor, com tamanho compatível com dois blocos de 200 bytes, a
-> contradição fecha sem tocar no controle. É leitura pura, sem escrita, sem
-> risco.
->
-> **O ensaio FOI FEITO em 15/08/2026, e a resposta é que a pergunta estava mal
-> feita.** O descritor por rádio foi lido nos quatro controles do usuário. Não há
-> `0x32` **ou** `0x39`: **há nove reports de saída, `0x31` a `0x39`**, e os dois
-> candidatos estão os dois lá — o `0x32` com 141 bytes de payload (142 com o id,
-> exatamente os 142 que este projeto mediu em 25/07) e o `0x39` com 546 (547 com o
-> id). A tabela inteira está em *"Os reports de saída por transporte"*, logo
-> acima do §3. **GRAU: LIDO NO DESCRITOR.**
->
-> **O que o descritor fecha:** que os dois existem, com tamanho declarado, e que
-> o firmware **executa o `common` de 47 bytes nos dois** — medido com a lightbar
-> e o olho de quem confere. **O que o descritor NÃO fecha, e continua exatamente como
-> estava:** qual deles carrega **os dados de áudio**. Nenhuma das duas fontes de
-> comunidade foi confirmada nem derrubada, e **ninguém aqui escreveu um byte de
-> áudio de saída por rádio.** Um id que aceita um `common` não é um id que toca
-> som: é a **falácia do canal que responde**, batizada na mesma seção.
-
-> **E FOI MEDIDO EM 10/09/2026: é o `0x35`.** A frase acima — *"ninguém aqui
-> escreveu um byte de áudio de saída por rádio"* — **caducou no ensaio**,
-> com o alto-falante do DualSense tocando por rádio pela primeira vez neste
-> projeto. Os dois candidatos de comunidade estavam **os dois errados**: não é o
-> `0x32` nem o `0x39`. É o quinto degrau, e o layout está logo abaixo.
+**Quem leva o quê pelo rádio.** O descritor por rádio declara **nove reports de saída, `0x31` a `0x39`** (a tabela
+está em *"Os reports de saída por transporte"*, acima do §3; **LIDO NO DESCRITOR**). O `0x32` de 142 bytes
+(`AUDIO_OUTPUT_REPORT_ID` e `AUDIO_OUTPUT_REPORT_LEN` em `core/ds_output_report.py`) é o **AudioControl**: TLV
+`0x11|0x80`, o byte que destrava o microfone. O som do alto-falante sai no **`0x35`** (medido em 10/09/2026, abaixo),
+não no `0x32` nem no `0x39` que as duas fontes de comunidade apontavam: um id que aceita um `common` não é um id que
+toca som — é a **falácia do canal que responde**.
 
 ### O som que saiu pelo rádio — o `0x35`, medido em 10/09/2026
 
-**GRAU: MEDIDO NO APARELHO**, com a orelha do usuário como instrumento: 70 segundos
+**GRAU: MEDIDO NO APARELHO**, com o ouvido como instrumento: 70 segundos
 contínuos sem um corte, alcance testado, e a mordida do CRC calando o som.
 
 ```
@@ -955,8 +733,7 @@ sem primer · sem socket L2CAP · sem root · sem unbind
 
 **A CADÊNCIA É 512/48000 = 10,667 ms, e não 10 nem 20.** O aparelho consome
 93,75 quadros/s; alimentá-lo a 20 ms dá 100 quadros/s — a taxa de estouro que o
-`dualsense-neo` diagnosticou. Esta página dizia *"um report a cada 20 ms"*, e
-isso **caducou**.
+`dualsense-neo` diagnosticou.
 
 **QUATRO OUTRAS AFIRMAÇÕES DESTE PROJETO CAÍRAM NA MESMA CORRIDA:**
 
@@ -971,7 +748,7 @@ isso **caducou**.
 primer passou por engano — a mordida tocou sem primer logo depois de uma corrida COM
 primer. **A rota persiste no firmware entre corridas**, então a mordida MEDIA a
 memória do aparelho, não o primer. Refeita com `--desarmar` (um `0x31` pedindo
-rota=fone, o padrão de fábrica), o usuário ouviu igual, e só então a hipótese caiu.
+rota=fone, o padrão de fábrica), ouviu-se igual, e só então a hipótese caiu.
 
 > **Mordida que não desfaz o estado da corrida anterior não mede o que promete.
 > O aparelho tem memória, e a corrida sobrevive ao processo que a escreveu.**
@@ -985,9 +762,7 @@ enquadramento. O layout vem do `HeadsetPlayMusic` de `awalol/dualsense-bt-haptic
 `install.sh` já a instala — ver `_dep_presente "lib:libopus.so.0"` —, e desde
 10/09 a biblioteca é dependência **do alto-falante por rádio também**, não só do microfone.
 
-**A PONTE ESTÁ NO PRODUTO desde a tarde do mesmo 10/09**. O
-texto acima dizia *"o `alto_falante_bt.py` monta `0x39` a 20 ms; o som de hoje
-vive só no ensaio"* — **caducou em horas**:
+**A PONTE ESTÁ NO PRODUTO desde a tarde do mesmo 10/09**:
 
 * `ARRANJO_035` é o arranjo PADRÃO do módulo, provado byte a byte contra o
   ensaio em 64 combinações (a prova saiu do repositório em 12/12/2026);
@@ -1037,7 +812,7 @@ reação do firmware.
 
 **E o corte do microfone em 1,1 s tem a cadeia inteira:** o gating oscila; o
 debounce de 1,0 s do daemon (`MIC_SOSSEGO_S`) engole as primeiras transições; a
-seguinte é aceita como o dedo do usuário no botão; o daemon desliga o microfone. Sem
+seguinte é aceita como um dedo no botão; o daemon desliga o microfone. Sem
 o `0x32` o firmware para de oscilar, então nunca mais nasce borda e ele não
 volta. No journal do ensaio, às 09:42 de 10/09:
 
@@ -1088,7 +863,7 @@ bit.
 - **USB:** placa de áudio comum. Volume em `common[6]`, **máximo 0x40** (não
   0xFF). Caminho e processamento em `audio_control`. Mute em
   `power_save_control` bit4.
-- **Detecção de jack — FONTE DESTA MÁQUINA:** `DS_STATUS1_HP_DETECT` (bit0) e
+- **Detecção de jack — FONTE DO MÓDULO:** `DS_STATUS1_HP_DETECT` (bit0) e
   `DS_STATUS1_MIC_DETECT` (bit1) **no report de entrada, byte 53**, definidos em
   `assets/dkms/hid-playstation/hid-playstation.c:177-178` (e o `MIC_MUTE` do
   bit2 em `:180`). Dá para saber se há fone sem adivinhar. Upstream isto veio
@@ -1134,15 +909,13 @@ Quem decide é a definição da porta ativa, e desde o UCM do Hefesto
 `CaptureVolume`/`CaptureMixerElem`. Quem vigia é
 `_dualsense_porta_de_captura_status` em `scripts/doctor.sh`.
 
-**FATO SUBSTITUÍDO:** a medição de 25/07/2026 mediu esse elemento em **31%**,
-e o ensaio do cabo carregava os 31% como hipótese mais forte. O número caiu, e a
-hipótese virou do avesso: não falta ganho — **sobra ganho, e ele não tem dono.**
+**Não falta ganho — sobra ganho, e ele não tem dono** (os 31% medidos em 25/07/2026 caíram).
 Se esses +48 dB pioram o som depende de o ganho ser analógico ou digital, e isso
 **não foi medido**: só o par controlado do `--ganho` separa, ele escreve no
 mixer, e o valor final é decisão de produto.
 
 **O `ctlerr=1` de `/proc/asound/cardN/usbmixer` NÃO é contador de erro.** Ele é
-o `ignore_ctl_error` do mixer, e nesta máquina vem do quirk **do Hefesto**:
+o `ignore_ctl_error` do mixer, e na máquina de teste vem do quirk **do Hefesto**:
 `/etc/modprobe.d/hefesto-dualsense-storm.conf` define
 `quirk_flags=054c:0ce6:ignore_ctl_error|ctl_msg_delay_1m`, enquanto o parâmetro
 global `ignore_ctl_error` continua em `N`. Ler `ctlerr=1` como «uma requisição
@@ -1155,7 +928,7 @@ comando que lê é `amixer -c N contents` (ou `cget numid=<n>`).
 
 ---
 
-## 4. Gatilhos adaptativos — a seção que corrige esta árvore
+## 4. Gatilhos adaptativos
 
 **Grau: ALTA** (a enum da Sony + três engenharias reversas independentes que
 concordam: gist do Nielk1, `dualsensectl`, wiki do Game Controller Collective).
@@ -1188,7 +961,7 @@ desligar desta árvore manda `0x00` — `off()`, `trigger.reset`, o release do
 Modo Nativo, o fim de sessão de jogo — e a tabela não o reconhecia, concluiu-se
 que *"Desligar" podia não desfazer*.
 
-**Medido com a mão do usuário**, pelo IPC, com o daemon vivo: `Rigid` (`0x21` com as
+**Medido à mão**, pelo IPC, com o daemon vivo: `Rigid` (`0x21` com as
 dez zonas ativas, força 255) endurece o L2 — *"duro"*; `Off` (`0x00`) o solta —
 *"soltou"*.
 
@@ -1200,7 +973,7 @@ higiene, **não** correção de defeito — e a decisão está medida, não supo
 ### O lado, confirmado no aparelho — MEDIDO AQUI em 11/08/2026
 
 **Grau: MEDIDO AQUI.** Ensaio `gatilho-lado-nao-esta-invertido`
-(`docs/data/ensaios.csv:36`), com o controle na mão do usuário.
+(`docs/data/ensaios.csv:36`), com o controle na mão.
 
 A tabela do §2 põe `right_trigger_motor_mode` em `common[10]` (autorizado por
 `flag0 0x04`) e `left_trigger_motor_mode` em `common[21]` (`flag0 0x08`). Isso
@@ -1280,112 +1053,47 @@ Machine   (0x27): [1,2] zonas ; [3] ampA | ampB<<3 ; [4] frequency ; [5] period
 **Os modos oficiais NÃO recebem posições cruas.** Recebem um **bitmask de zonas
 ativas** e **forças de 3 bits com valor `força − 1`**.
 
-### O que isso significa para `core/trigger_effects.py` — A CONFERIR NO HARDWARE
+### O que `core/trigger_effects.py` manda
 
-A tabela desta árvore herdou a nomenclatura opaca de uma engenharia reversa de
-2020 (`Rigid_A/B/AB`, `Pulse_A/B/AB`). Decodificada contra as fontes acima:
+Os nomes antigos de uma engenharia reversa de 2020 (`Rigid_A/B/AB`, `Pulse_A/B/AB`) seguem na enum `TriggerMode` como
+**alias** dos canônicos, porque perfis gravados no disco os usam; o firmware entende o valor, não o nome:
 
-| `TriggerMode` daqui | valor | o firmware entende |
+| `TriggerMode` | valor | o firmware entende |
 |---|---|---|
-| `RIGID_A` | 0x21 | Feedback (oficial) — hoje é o `FEEDBACK`, e sete presets o usam |
-| `RIGID_B` | **0x05** | **OFF** — nenhum preset o manda mais |
-| `RIGID_AB` | 0x25 | Weapon |
-| `PULSE_A` | 0x22 | Bow |
-| `PULSE_B` | 0x06 | Simple_Vibration |
-| `PULSE_AB` | 0x26 | Vibration — os cinco presets que o usuário aprovou |
-| `CALIBRATION` | 0xFC | **Debug — REMOVIDO da enum em 01/08; o `custom()` recusa 0xFC-0xFE** |
+| `FEEDBACK` (`RIGID_A`) | `0x21` | Feedback, oficial |
+| `DESLIGADO_OFICIAL` (`RIGID_B`) | `0x05` | Off, oficial |
+| `WEAPON` (`RIGID_AB`) | `0x25` | Weapon, oficial |
+| `VIBRATION` (`PULSE_AB`) | `0x26` | Vibration, oficial |
+| `BOW` (`PULSE_A`) | `0x22` | Bow, não oficial |
+| `GALLOPING` | `0x23` | Galloping, não oficial |
+| `MACHINE` | `0x27` | Machine, não oficial |
+| `RIGID` / `PULSE` / `SIMPLE_VIBRATION` (`PULSE_B`) | `0x01` / `0x02` / `0x06` | legado |
 
-Desde a unificação dos nomes de gatilho, os nomes da coluna 1 são **alias** dos canônicos
-(`FEEDBACK`, `WEAPON`, `VIBRATION`, `BOW`, `GALLOPING`, `MACHINE`) — eles
-ficam porque estão em perfis no disco do usuário.
+Os modos de debug (`0xFC`-`0xFE`) não estão na enum, e o `custom()` os recusa.
 
-Consequência, se a decodificação estiver certa: `rigid()`, `simple_rigid()` e
-`feedback()` mandam **OFF** — não fazem nada; `weapon()` **vibra** em vez de
-resistir; e por aí.
+Cada efeito, com o modo que manda e o grau:
 
-**MEDIDO E CURADO em 01/08/2026.** O teste pela aba
-Gatilhos e a decodificação se confirmou: o rígido e o desligado sem diferença,
-a resistência sem efeito também, e o arco, o galope, o pulso e a metralhadora funcionando.
+| efeito | manda | grau |
+|---|---|---|
+| `rigid()`, `simple_rigid()`, `resistance()`, `feedback()` | `0x21` com a máscara de zonas e a força menos um em 3 bits | **MEDIDO AQUI** (01/08/2026): o rígido endurece |
+| `weapon()` e `pulse_b()` | `0x25`, os bits do início e do fim na máscara e a força menos um (`25 24 00 05` nos padrões) | **ALTA** para o byte, **BAIXA** para a sensação |
+| `vibration()` e `machine()` | `0x26` oficial, com as zonas e a frequência no byte 9 | **ALTA** para o byte, **BAIXA** para a sensação |
+| `pulse_a()` | `0x22`, o arco do firmware (`22 84 00 2D` nos padrões) | **BAIXA** para a sensação |
+| `bow()`, `galloping()`, `semi_auto_gun()`, `auto_gun()` | `0x26` com os bytes de 01/08, travados em `tests/unit/test_gatilho_e_luz.py` | **MEDIDO AQUI** (01/08/2026): cada um se sente diferente |
 
-E a medição trouxe DUAS correções ao que estava escrito aqui:
+Três fatos que a medição de 01/08/2026 fixou:
 
-1. **a previsão de que os cinco presets de `0x26` seriam idênticos ERROU.**
-   Os cinco se sentem bem diferentes. O motivo é instrutivo — os
-   `forces[0]`/`forces[1]` desta árvore caíam em cima do bitmask de zonas, e
-   cada preset produzia um bitmask ACIDENTAL diferente. Os parâmetros chegam e
-   surtem efeito nos modos não oficiais;
-2. **o empacotamento errado é um defeito INDEPENDENTE do modo errado**, e a
-   prova é o `0x25`: ele é o Weapon OFICIAL, estava com o número certo, e não
-   fez nada. Os modos oficiais VALIDAM os parâmetros; os legados e os não
-   oficiais não.
+1. **O empacotamento é um defeito independente do modo.** O `0x25` com o número certo e posições cruas não fez nada:
+   os modos oficiais VALIDAM os parâmetros (máscara de zonas e força menos um); os legados e os não oficiais, não. É
+   por isso que os presets de `0x26` com bytes «errados» se sentem diferentes entre si: cada um produz uma máscara
+   acidental diferente, e o nome deles ficou pela sensação.
+2. **Os 8 níveis de força cabem nos 3 bits:** a codificação é `(strength − 1) & 0x07` com `strength` em 1..8, e
+   `strength == 0` é **zona inativa**, dita pela máscara.
+3. **O `0x22` e o `0x23` não mexem no estado do gatilho** do report de entrada; só os modos oficiais mexem.
 
-E o aceite de produto mudou o objetivo da correção: os dois nomes estão
-certos, porque é essa a sensação de usar cada um. Os cinco que funcionam **não
-foram tocados** — os bytes deles viraram dado, travados em
-`tests/unit/test_gatilho_e_luz.py`. Os sete que não faziam nada passaram a
-mandar o modo oficial correto COM o bitmask de zonas.
-
-**E refutou um bug registrado** (feito em 01/08, ver `trigger_effects.py`): o
-registro anterior concluiu
-*"o campo tem 3 bits, logo o máximo é 7 e a força 8 satura"*. A codificação real
-é `(strength − 1) & 0x07` com `strength` em 1..8, e `strength == 0` significa
-**zona inativa** — expresso no bitmask que esta árvore não escreve. Os 8 níveis
-SÃO expressáveis.
-
-> **NOTA DATADA — 11/08/2026: a unificação dos nomes não alcançou dois
-> presets, e são justamente os dois de nome oficial.**
->
-> A seção acima conta a leva curada. Conferido no código hoje, **dois efeitos
-> continuam mandando o modo que esta própria tabela chama de errado**, e
-> ninguém mediu se fazem alguma coisa:
->
-> | função | manda | a tabela desta seção decodifica como | deveria ser |
-> |---|---|---|---|
-> | `weapon()` — `core/trigger_effects.py:275-280` | `PULSE_B` = **`0x06`** (`:43`) | Simple_Vibration, **legado** | `0x25`, o Weapon oficial |
-> | `vibration()` — `core/trigger_effects.py:403-415` | `PULSE_A` = **`0x22`** (`:42`) | **Bow**, não oficial | `0x26`, o Vibration oficial |
->
-> Eles ficaram **fora dos dois grupos** da cura: não estão entre os SETE que
-> o usuário mediu como inertes e que foram corrigidos, nem entre os CINCO que o usuário
-> aprovou pela sensação e cujos bytes viraram dado travado em
-> `tests/unit/test_gatilho_e_luz.py`. Caíram no vão.
->
-> **Grau: BAIXA, e a incerteza é real, não formal.** O critério que os condena é
-> a decodificação desta seção, que é ALTA; mas a §4 também registra que os
-> modos **não oficiais e legados NÃO validam parâmetros** — foi por isso que
-> os cinco presets de `0x26` produziram sensações diferentes por acidente. Um
-> `0x22` com os parâmetros de uma vibração pode muito bem estar entregando
-> algo que o usuário aprova. **Nada aqui autoriza trocar os bytes sem a mão do usuário no
-> gatilho.**
->
-> **O ensaio que resolve, e ele é o mesmo de 01/08:** aplicar os dois pela aba
-> Gatilhos, com o daemon vivo, e perguntar o que o dedo sente. Se
-> `weapon()` não resistir e `vibration()` não pulsar, é a mesma classe de
-> defeito já curada; se o usuário gostar do que sente, o nome é que está errado, e
-> a decisão em 01/08 já disse qual vence — os dois nomes estão certos, porque
-> é essa a sensação de usar cada um.
-
-> **NOTA DATADA — 08/10/2026: a Metralhadora saiu da tabela de 01/08.** Os bytes
-> aprovados (`26 00 09 03 03 32 08`) tinham a frequência em zero, e o `0x26` lê o
-> bloco com máscara de zonas, força em 3 bits e frequência no byte 9: o que se
-> sentia era o toque de entrada na zona, não a batida. Por escolha na revisão
-> dos desenhos (opção b), a Metralhadora passou a mandar a vibração oficial com
-> quatro ajustes: `26 FC 03 C0 B6 6D 1B 00 00 28 00` nos padrões (zonas 2 a 9, força
-> 4, 40 por segundo). A Arma automática e a Vibração não mudaram. Falta a prova com a
-> mão no gatilho.
-
-> **NOTA DATADA — 08/10/2026: `weapon()` saiu do `0x06`.** O `weapon()` (e o `pulse_b()`, que
-> mandava o mesmo bloco) agora manda a arma oficial `0x25`: `25 24 00 05` nos padrões, com os
-> bits do início e do fim na máscara e a força menos um em 3 bits. O `0x06` é a vibração simples
-> (frequência, amplitude, posição), não a arma. O `vibration()` ficou como estava. **Grau: ALTA
-> para o byte** (Nielk1 e Microsoft concordam), **BAIXA para a sensação**: falta a prova com a mão no
-> gatilho, às cegas, cabo e rádio.
-
-> **NOTA DATADA — 08/10/2026: o arco e o galope.** O `pulse_a()` manda o arco do firmware (`0x22`):
-> `22 84 00 2D` nos padrões, com a máscara das duas zonas nos bytes 1-2 (o fim vai até a zona 8; a 9 é do
-> galope) e, nos bytes 3-4, a força menos um e o estalo menos um deslocado três bits. O `0x22` e o `0x23` vivem no firmware mas a Sony não os oferece, e
-> **não mexem no estado do gatilho** do relatório de entrada (só os modos oficiais mexem). O Arco e o Galope
-> da aba seguem com os bytes de 01/08 (`26 01 07 C0 E0` e `26 00 09 07 07 0A`) até a sessão às cegas; neste
-> layout a frequência do Galope cai nos bytes de amplitude e é inerte. **Grau: BAIXA para a sensação.**
+A Metralhadora manda a vibração oficial (`26 FC 03 C0 B6 6D 1B 00 00 28 00` nos padrões: zonas 2 a 9, força 4, 40 por
+segundo), decisão de 08/10/2026. Falta a prova às cegas, com a mão no gatilho, no cabo e no rádio, para o `0x25`, o
+`0x26` da `vibration()`, o arco e a Metralhadora: nenhum byte aprovado pela sensação se troca sem ela.
 
 ### Leitura de estado do gatilho
 
@@ -1415,7 +1123,7 @@ está certo.
 
 > **Contraste obrigatório, acrescentado em 11/08/2026 — estas escalas são
 > SÓ do DualSense.** O Pro Controller usa `4096` LSB/g (±8 g) e `14,247`
-> LSB/(°/s) (±2000 °/s), medidos no driver desta máquina e registrados na
+> LSB/(°/s) (±2000 °/s), medidos no driver da máquina de teste e registrados na
 > [canônica dos externos](externos-referencia-canonica.md), seção 3.5. Quem
 > comparar eixos das duas linhagens sem converter erra por **2×** no
 > acelerômetro e por cerca de **14×** no giroscópio. GRAU: ALTA.
@@ -1424,7 +1132,7 @@ está certo.
 
 **Grau: MEDIDO AQUI.** Antes do número, o que o driver impõe: **nada**. Ele não
 pede taxa nenhuma ao DualSense, nem por cabo nem por rádio — não há campo,
-função nem default no fonte desta máquina. O contraste dentro do mesmo arquivo
+função nem default no fonte da máquina de teste. O contraste dentro do mesmo arquivo
 é a prova:
 o **DualShock 4** tem `bt_poll_interval` na struct
 (`assets/dkms/hid-playstation/hid-playstation.c:504-505`, dentro de
@@ -1480,7 +1188,7 @@ A medição completa, com as cinco janelas e as medianas, está em
 **O que o SDL declara ao jogo — MEDIDO em 02/11/2026** (a Forja, sobre a SDL3
 3.4.14 que a Steam distribui): DualSense por USB 250 Hz, por Bluetooth 1000 Hz, e
 **Edge por USB 1000 Hz**. O gamepad virtual deste projeto se declara **Edge**
-(`VPAD_PRODUCT = PID_DUALSENSE_EDGE`, o `0x0DF2` do dono, `integrations/uhid_gamepad.py:127`), e o jogo vê 1000 Hz
+(`VPAD_PRODUCT = PID_DUALSENSE_EDGE`, o `0x0DF2` do dono, em `integrations/uhid_gamepad.py`), e o jogo vê 1000 Hz
 declarados.
 
 **O que o pad virtual entrega — desde 03/11/2026, toda amostra do físico.** Pelo
@@ -1586,7 +1294,7 @@ pergunta certa deixa de ser *"por que o controle perdeu a cor?"* e passa a ser
 com medição no fio: ver
 a pilha do Steam Input, seção 6-bis.
 
-**Os padrões de player LED — FONTE DESTA MÁQUINA.** A tabela sai do driver, em
+**Os padrões de player LED — FONTE DO MÓDULO.** A tabela sai do driver, em
 `assets/dkms/hid-playstation/hid-playstation.c:1895-1901`, e o comentário logo
 acima (`:1831-1834`) diz de onde a tabela vem: *"Behavior on the PlayStation 5
 console is to center the player id across the LEDs"*.
@@ -1604,33 +1312,17 @@ sentidos, então **não há como errar por orientação** — a pergunta *"a fig
 começa pela esquerda ou pela direita?"* não muda nenhuma das cinco, e por isso
 é uma pergunta mal formulada. Este parágrafo existe para encerrá-la.
 
-> **NOTA DATADA — 11/08/2026: o P4 já custou quatro leituras por olho, e o
-> fonte resolveu em uma. Fica registrado para ninguém repetir o caminho.**
->
-> Esta página atribuiu ao jogador 4, até hoje, uma figura que **é de outra
-> coisa**: `x-xx-`, byte a byte o `_PLAYER_LED_OVERFLOW` de
-> `core/led_control.py:118` — o padrão de *"slot fora da tabela"* (≥9),
-> escolhido justamente para **não** se confundir com número de jogador nenhum.
-> Alguém trocou os dois. **O código do Hefesto sempre esteve certo**
-> (`core/led_control.py:107-116`, com o P4 em `:111`); quem estava errado era
-> a página, e o número saiu.
->
-> **O custo já pago, que é o motivo desta nota existir:** antes de alguém
-> abrir o fonte do driver, houve **quatro tentativas de ler o padrão pelo
-> olho**, e as quatro falharam — porque o que se escreveu no aparelho para
-> "ver o P4" (`0x02`, `0x08`, `0x05`, `0x01`, `0x10`) são valores que a tabela
-> do driver **não produz**. Não se estava olhando o P4; estava-se olhando
-> figuras inventadas. Quem for medir player LED por observação escreve `27`,
-> ou não está medindo o P4.
->
-> **O limite desta resposta, e ele é honesto:** o fonte prova o que o **Linux**
-> manda ao aparelho. Não prova o que o **console PS5** desenha — nenhum
-> PS5 foi observado aqui, e o comentário do driver diz *"follow a similar
-> mapping"*, que é semelhança declarada, não igualdade medida. Para o produto
-> isto não muda nada: o que roda na máquina do usuário é o Linux.
->
-> **NOTA DATADA — 11/08/2026, ponto 2: o `lightbar_setup` tem DOIS regimes
-> neste produto, e esta página não os distingue.**
+**O P4 é `xx-xx` (27), e não `x-xx-`.** O `x-xx-` é o `_PLAYER_LED_OVERFLOW` de `core/led_control.py`, o padrão de
+«slot fora da tabela» (≥9), escolhido para **não** se confundir com número de jogador nenhum; o `_PLAYER_LED_PATTERNS`,
+no mesmo arquivo, segue a tabela do driver. Quem for medir player LED por observação escreve `27`: os valores `0x02`,
+`0x08`, `0x05`, `0x01` e `0x10` não são figura de jogador nenhum (fixado pelo fonte em 11/08/2026, depois de quatro
+leituras por olho que falharam por isso).
+
+**O limite:** o fonte prova o que o **Linux** manda ao aparelho, não o que o **console PS5** desenha — nenhum PS5 foi
+observado, e o comentário do driver diz *"follow a similar mapping"*, que é semelhança declarada, não igualdade
+medida.
+
+> **O `lightbar_setup` tem DOIS regimes neste produto.**
 >
 > A frase *"bit1 é o fade out"* é ALTA e continua verdadeira sobre o campo. O
 > que falta é o que este projeto faz com ele, e são coisas opostas por
@@ -1638,10 +1330,10 @@ começa pela esquerda ou pela direita?"* não muda nenhuma das cinco, e por isso
 >
 > - **fora de supressão (cabo):** o `flag2` sai com setup **e** brilho
 >   ligados em TODO report, e o `common[41]` vai sempre zero
->   (`core/backend_pydualsense.py:917`) — escolha deliberada, travada por
+>   (`_build_common` em `core/backend_pydualsense.py`) — escolha deliberada, travada por
 >   teste;
 > - **sob supressão (rádio):** o bit de setup é **explicitamente limpo**
->   (`core/backend_pydualsense.py:902-907`), porque reengatá-lo em regime
+>   (o `suppress_leds` do mesmo `_build_common`), porque reengatá-lo em regime
 >   trava a exibição no firmware — é o keepalive da barra de luz.
 >
 > E o perigo registrado, que esta página não carregava: uma
@@ -1652,7 +1344,7 @@ começa pela esquerda ou pela direita?"* não muda nenhuma das cinco, e por isso
 
 ### O touchpad são DOIS dedos, e o terceiro não existe — medido em 18/09/2026
 
-**Grau: MEDIDO AQUI**, com os quatro DualSense do usuário no rádio.
+**Grau: MEDIDO AQUI**, com quatro DualSense no rádio.
 
 O nó evdev `DualSense Wireless Controller Touchpad` declara, nos quatro
 controles:
@@ -1693,7 +1385,7 @@ slots.
 
 ---
 
-## 6. O que o report de ENTRADA carrega — e o byte que este projeto esquece
+## 6. O que o report de ENTRADA carrega — a bateria e o jack
 
 | off | campo |
 |---|---|
@@ -1704,73 +1396,45 @@ slots.
 | 21-26 | acelerômetro |
 | 27-30 | `sensor_timestamp` (unidade 0,33 µs) — é o `dt` que o SDL integra |
 | 32-35, 36-39 | os dois pontos de toque |
-| 52 | `ucBatteryLevel` (`nibble*10+5`) |
+| 52 | `status[0]`: nibble baixo = nível da bateria (`nibble*10+5`), nibble alto = estado de carga |
 | **53** | **`status[1]`: bit0 `HP_DETECT`, bit1 `MIC_DETECT`, bit2 `MIC_MUTE`** |
 
-ATENÇÃO: **O gamepad virtual deste projeto nunca escreve o byte 53** — ele sai sempre
-`0x00`. Consequência: o vpad anuncia **"fone e microfone sempre plugados"**, que
-é o pior default possível justamente para o caso do alto-falante. Estava aberto.
+### O byte 53, do físico ao gamepad virtual
 
-> **NOTA DATADA — 11/08/2026: o parágrafo acima está errado DUAS VEZES, e o
-> título desta seção envelheceu com ele.**
->
-> **(1) O byte 53 é escrito hoje.** Isso foi curado em 09/08/2026,
-> e o caminho inteiro existe:
->
-> | etapa | onde | grau |
-> |---|---|---|
-> | lê o byte 53 do report cru do físico | `core/physical_report_reader.py:327` (`extract_jack_status`), offset (`JACK_STATUS_OFFSET`) em `:54` | **ALTA** — lido no código |
-> | entrega ao vpad na borda | `core/physical_report_reader.py:955-990` (`_observe_jack`) | **ALTA** |
-> | o vpad espelha, mascarado nos três bits conhecidos | `integrations/uhid_gamepad.py:1383` (`forward_jack`), com `_STATUS1_BITS_CONHECIDOS = 0x07` em `:297` | **ALTA** |
-> | o byte sai no report do vpad | `integrations/uhid_gamepad.py:1352 (`_STATUS1_OFFSET`)`, offset `_STATUS1_OFFSET = 53` em `:294 (`_STATUS1_OFFSET`)` | **ALTA** |
->
-> **(2) A conclusão estava INVERTIDA — e este é o erro mais perigoso dos
-> dois**, porque sobreviveria mesmo se a cura nunca tivesse sido feita. Os bits
-> são de **detecção**: `HP_DETECT` **ligado** significa *"há fone"*. Com o byte
-> em `0x00`, o vpad não anunciava *"fone e microfone sempre plugados"* —
-> anunciava **"nada plugado"**, que é o oposto. O código diz isso com todas as
-> letras em `integrations/uhid_gamepad.py:240-242`: *"O valor neutro do byte
-> 53: nada plugado, nada mudo (...) é honesto, porque 'não sei' e 'não há'
-> levam o jogo à mesma decisão (usar o alto-falante do controle)"*.
->
-> Ou seja: o default de antes era o **melhor** possível para o caso do
-> alto-falante, e não o pior. Quem lesse o parágrafo original e fosse
-> "consertar" o default inverteria um byte que já estava certo.
->
-> **(3) O título da seção** — *"e o byte que este projeto esquece"* — deixou
-> de descrever a árvore em 09/08. Fica como está, porque decisão medida não se
-> apaga, mas o byte não é mais esquecido.
->
-> **NOTA DATADA — 11/08/2026: o byte 52 da tabela acima está INCOMPLETO.**
->
-> A linha diz `ucBatteryLevel` (`nibble*10+5`), e isso descreve só o **nibble
-> baixo**. O **nibble alto é o estado de carga**: o driver desta máquina parte
-> o byte em dois campos nomeados —
-> `assets/dkms/hid-playstation/hid-playstation.c:196-197`,
-> `DS_STATUS0_BATTERY_CAPACITY` = `GENMASK(3, 0)` e `DS_STATUS0_CHARGING` =
-> `GENMASK(7, 4)` — e o código do Hefesto o decodifica em cinco casos
-> (`core/physical_report_reader.py:361-396`, `decodificar_bateria`):
->
-> | nibble alto | significa | o que esta árvore faz |
-> |---|---|---|
-> | `0x0` | descarregando | `(nível*10+5, carregando=False)` |
-> | `0x1` | carregando | `(nível*10+5, carregando=True)` |
-> | `0x2` | cheio | `(100, carregando=True)` — o campo do vpad só sabe dizer dois estados |
-> | `0xa`, `0xb`, `0xf` | erro de temperatura / carga | `(None, False)` = **"não sei"**, que não dispara alerta |
->
-> A escala **não é percentual**: são **11 níveis** (5, 15, ..., 95, 100) num
-> nibble. E este byte também é espelhado ao vpad desde 09/08
-> (`integrations/uhid_gamepad.py:1394` `forward_battery`, saindo em `:1377 (`forward_battery`)`,
-> offset `_STATUS_OFFSET = 52` em `:254`) — a mesma leva do byte 53.
->
-> **Grau: FONTE DESTA MÁQUINA** — o `switch` de `charging_status` dentro de
-> `dualsense_parse_report` está em
-> `assets/dkms/hid-playstation/hid-playstation.c:1786-1812`, com o
-> `min(battery_data * 10 + 5, 100)` em `:1792` e `:1796`, e o código do Hefesto
-> aplica a mesma conta nos dois sentidos. **O grau não é mais herdado de "o
-> kernel 6.18 faz assim":** é o fonte que compilou o módulo carregado agora, com
-> a linha na mão. **Não medido:** o que o **jogo** faz com o número — nenhum
-> jogo foi observado lendo bateria do vpad.
+O gamepad virtual escreve o byte 53 (desde 09/08/2026), e o caminho inteiro existe:
+
+| etapa | onde | grau |
+|---|---|---|
+| lê o byte 53 do report cru do físico | `extract_jack_status` em `core/physical_report_reader.py`, offset no `JACK_STATUS_OFFSET` | **ALTA** — lido no código |
+| entrega ao vpad na borda | `_observe_jack` em `core/physical_report_reader.py` | **ALTA** |
+| o vpad espelha, mascarado nos três bits conhecidos | `forward_jack` em `integrations/uhid_gamepad.py`, com `_STATUS1_BITS_CONHECIDOS = 0x07` | **ALTA** |
+| o byte sai no report do vpad | `_STATUS1_OFFSET` em `integrations/uhid_gamepad.py`, que vale o `JACK_STATUS_OFFSET` (53) | **ALTA** |
+
+Os bits são de **detecção**: `HP_DETECT` **ligado** significa «há fone». O byte em `0x00` anuncia **«nada
+plugado»**, e é o valor neutro do vpad (`_STATUS1_NEUTRO = 0x00` em `integrations/uhid_gamepad.py`): «não sei» e
+«não há» levam o jogo à mesma decisão, usar o alto-falante do controle. Quem «consertar» esse neutro inverte um byte
+que está certo.
+
+### O byte 52: o nível e o estado de carga
+
+O driver parte o byte em dois campos nomeados — `assets/dkms/hid-playstation/hid-playstation.c:196-197`,
+`DS_STATUS0_BATTERY_CAPACITY` = `GENMASK(3, 0)` e `DS_STATUS0_CHARGING` = `GENMASK(7, 4)` — e o Hefesto o decodifica
+em cinco casos (`decodificar_bateria` em `core/physical_report_reader.py`):
+
+| nibble alto | significa | o que o Hefesto faz |
+|---|---|---|
+| `0x0` | descarregando | `(nível*10+5, carregando=False)` |
+| `0x1` | carregando | `(nível*10+5, carregando=True)` |
+| `0x2` | cheio | `(100, carregando=True)` — o campo do vpad só sabe dizer dois estados |
+| `0xa`, `0xb`, `0xf` | erro de temperatura / carga | `(None, False)` = **«não sei»**, que não dispara alerta |
+
+A escala **não é percentual**: são **11 níveis** (5, 15, ..., 95, 100) num nibble. O byte é espelhado ao vpad
+(`forward_battery` em `integrations/uhid_gamepad.py`, no `_STATUS_OFFSET`, que vale o `BATTERY_STATUS_OFFSET` (52)).
+
+**Grau: FONTE DO MÓDULO** — o `switch` de `charging_status` dentro de `dualsense_parse_report` está em
+`assets/dkms/hid-playstation/hid-playstation.c:1786-1812`, com o `min(battery_data * 10 + 5, 100)` em `:1792` e
+`:1796`, e o Hefesto aplica a mesma conta nos dois sentidos. **Não medido:** o que o **jogo** faz com o número —
+nenhum jogo foi observado lendo bateria do vpad.
 
 ---
 
@@ -1801,9 +1465,9 @@ Derivada do que o SDL exige no probe e do que os jogos procuram. **ALTA.**
 >
 > | sentido | semente | onde |
 > |---|---|---|
-> | saída (`HIDP DATA\|OUTPUT`) | `0xA2` | `BT_CRC_SEED` em `core/ds_output_report.py:48` |
-> | entrada (`HIDP DATA\|INPUT`) | `0xA1` | `BT_INPUT_CRC_SEED` em `core/ds_output_report.py:50` |
-> | feature (`GET_REPORT` por BT) | `0xA3` | `BT_FEATURE_CRC_SEED` em `core/ds_output_report.py:51` |
+> | saída (`HIDP DATA\|OUTPUT`) | `0xA2` | `BT_CRC_SEED` em `core/ds_output_report.py` |
+> | entrada (`HIDP DATA\|INPUT`) | `0xA1` | `BT_INPUT_CRC_SEED` em `core/ds_output_report.py` |
+> | feature (`GET_REPORT` por BT) | `0xA3` | `BT_FEATURE_CRC_SEED` em `core/ds_output_report.py` |
 >
 > GRAU: **ALTA** (`ps_check_crc32` do `hid-playstation`; as três estão em uso
 > nesta árvore). As sementes são **compartilhadas com o DualShock 4** — ver a
@@ -1893,29 +1557,17 @@ O discriminador que separa os dois casos é limpo:
 
 ---
 
-## Os feature reports — o censo dos dezessete, lido nos quatro em 15/08/2026
+## Os feature reports — um censo por transporte, lido em 15/08/2026
 
-Até 14/08/2026 esta página descrevia **três** feature reports (`0x05`, `0x09` e
-`0x20`), que são os três que o driver conhece, e o índice daquele dia registrava
-como pendente *"catorze reports que o aparelho declara e ninguém leu"*.
+O driver conhece três feature reports (`0x05`, `0x09` e `0x20`); o descritor declara muitos mais, e **o descritor é do
+TRANSPORTE**, não da unidade: **o rádio declara 17, o cabo declara 22, a união é 24**, e **nenhum conjunto é
+subconjunto do outro**. Sete só existem no cabo (`0x0a`, `0x0c`, `0x21`, `0x84`, `0x85`, `0xa0`, `0xe0`) e dois só
+no rádio (`0xf6`, `0xf7`), medido com os **mesmos quatro aparelhos** nos **dois** braços. **Não existe «a lista dos
+feature reports do DualSense» — existe uma por transporte.** Dos sete exclusivos do cabo, **cinco devolvem `EPIPE`**
+na leitura (`0x0a`, `0x0c`, `0x21`, `0x84`, `0xa0`): o descritor promete, o firmware não entrega.
 
-**Essa linha caducou em 15/08/2026:** os **dezessete** que o descritor declara
-foram lidos, **nos quatro** DualSense do usuário, **por rádio**, com retry e com
-validação de id. O que segue é o resultado, e nenhum byte foi escrito em
-controle nenhum para obtê-lo.
-
-> **ESCOPO, medido na troca de braços de 15/08/2026, 19h — e é o que impede de
-> citar "dezessete" como número do aparelho.** O **descritor é do TRANSPORTE**,
-> não da unidade: **o rádio declara 17, o cabo declara 22, a união é 24**, e
-> **nenhum conjunto é subconjunto do outro**. Sete só existem no cabo (`0x0a`,
-> `0x0c`, `0x21`, `0x84`, `0x85`, `0xa0`, `0xe0`) e dois só no rádio (`0xf6`,
-> `0xf7`). Isso foi medido com os **mesmos quatro aparelhos** nos **dois**
-> braços: as duas listas são as mesmas antes e depois da troca. **Não existe "a
-> lista dos feature reports do DualSense" — existe uma por transporte.** E dos
-> sete exclusivos do cabo, **cinco devolvem `EPIPE`** na leitura (`0x0a`,
-> `0x0c`, `0x21`, `0x84`, `0xa0`): o descritor promete, o firmware não entrega.
-> Ver
-> A TROCA DE BRAÇOS.
+Os dezessete do rádio foram lidos **em quatro** DualSense, com retry e com validação de id, sem escrever byte nenhum
+em controle nenhum.
 
 ### O instrumento, declarado — porque instrumento mente mais que produto
 
@@ -2020,26 +1672,15 @@ Quem for atrás da cor por aqui: é um candidato, não uma resposta.
 **GRAU: MEDIDO AQUI, 15/08/2026.** Esta é a parte que mais custou, e a parte derruba
 uma hipótese que já esteve escrita neste projeto.
 
-**O tamanho do buffer não era o problema. O transporte era.** Por rádio o
-`GET_REPORT` sai pelo canal de controle L2CAP e bate no `REPORT_REQ_TIMEOUT` de
-**3 s** do BlueZ. Cada falha custa **3,2 a 3,7 s** de relógio de parede — e essa
-assinatura de tempo é o que identifica o caso: se a leitura demorou três
-segundos e voltou vazia, foi timeout de transporte, **não** é feature ausente.
+**O custo de ler é o do transporte, e o cabo é o caro.** Com os mesmos quatro aparelhos nos dois braços, 78
+leituras: o cabo custa **0,21 s** por leitura (`min = max = 0,21` em 44 leituras de cabo) e o rádio, **0,01-0,02 s**;
+são 102 leituras sem um único retry, e o 0,21 s do cabo se repete com pares de unidades diferentes no fio.
 
-> **SUBSTITUIÇÃO DE FATO — 15/08/2026, 19h.** Esta seção deixava entender que
-> 3,2-3,7 s era o **custo de ler por rádio**. É o custo **da falha**, e a falha
-> é a exceção. **Medido com os mesmos quatro aparelhos nos dois braços, 78
-> leituras: o cabo custa 0,21 s por leitura (`min = max = 0,21` em 44 leituras de cabo)
-> e o rádio custa 0,01-0,02 s — o rádio é ~20× MAIS RÁPIDO que o cabo para ler
-> feature.** Somando as 24 leituras da corrida das 17h32, são **102 leituras sem
-> um único retry**, e o 0,21 s do cabo **reproduz nas duas corridas com pares de
-> unidades diferentes no fio**. O timeout de 3 s **existe** e foi observado na manhã do
-> mesmo dia; o que caiu é que ele seja o regime normal. **O retry é seguro de
-> vida, não pedágio** — a regra 1 abaixo fica inteira, e o `feature_retries` do
-> DKMS desta árvore continua justificado. Quem **orçar** 3 s por leitura desenha
-> o ensaio em cima de um custo que não existe. A medição e a explicação de como
-> a crença nasceu estão em
-> A TROCA DE BRAÇOS.
+**A falha tem assinatura.** Por rádio o `GET_REPORT` sai pelo canal de controle L2CAP e bate no `REPORT_REQ_TIMEOUT`
+de **3 s** do BlueZ: cada falha custa **3,2 a 3,7 s** de relógio de parede. Leitura que demorou três segundos e voltou
+vazia é timeout de transporte, **não** feature ausente. O timeout existe e foi observado, mas não é o regime normal:
+o retry é **seguro de vida, não pedágio**, e quem orçar 3 s por leitura desenha o ensaio sobre um custo que não
+existe.
 
 Daí as duas regras, e nenhuma das regras é opcional:
 
@@ -2122,7 +1763,7 @@ reports de entrada depois da escrita.
 **A ressalva que sobra:**
 
 1. **A leitura exige uma ESCRITA** (`SET_FEATURE 0x80`), e escrita em controle
-   do usuário é decisão de produto, não do agente. As seis travas do instrumento existem
+   de quem usa é decisão de produto, não de quem mede. As seis travas do instrumento existem
    por isso, e a de última milha **mordeu de verdade** em 27/08.
 2. **A escrita é da família de comandos de FÁBRICA.** É a mesma família em que
    `[1, 1]` **reseta o controle** e `[12, 1, ...]` **grava calibração na NVS**.
@@ -2130,9 +1771,7 @@ reports de entrada depois da escrita.
    não devia**, e não há desfazer.
 3. **FUNCIONA POR RÁDIO — e a semente do CRC é que estava errada.**
 
-   **FATO ERRADO, SUBSTITUÍDO (27/08/2026).** Esta linha dizia *"funciona por
-   cabo, e o APARELHO recusa por rádio (…) não é o BlueZ, não é o uhid, não é o
-   kernel — é o firmware"*. **Não era o firmware: era o nosso CRC.**
+   O aparelho não recusa por rádio: quem errava era a semente do CRC (medido em 27/08/2026).
 
    As sementes deste CRC são o **byte de cabeçalho da transação HIDP**, e há
    uma por sentido. O ensaio de 23/08 assinou um `SET_REPORT` com a semente de
@@ -2175,13 +1814,7 @@ quatro unidades de quatro cores diferentes):
 | prefixo de MAC | fornecedor de rádio / lote; **nenhuma fonte liga isso à cor** | — |
 | `0x22`, offsets 45-51 | muda por `sw_series`, não por cor | o censo, acima |
 
-Escrever *"a cor não existe no aparelho"* seria falso. **E a frase que estava
-aqui — *"o caminho existe, está identificado, e não foi percorrido aqui"* —
-caducou em 27/08/2026 e foi SUBSTITUÍDA em 29/08/2026:** a frase é sobra de 15/08,
-quando nada tinha sido enviado, e contradizia a tabela de resultados 60 linhas
-acima **nesta mesma seção**. O caminho FOI percorrido, nos dois transportes.
-
-Com data e tamanho de amostra, o que se escreve hoje é: **o caminho está
+Escrever *"a cor não existe no aparelho"* seria falso. Com data e tamanho de amostra: **o caminho está
 percorrido — quatro unidades pelo cabo (15/08/2026) e uma pelo rádio
 (27/08/2026) —, e quem ainda não o percorre é o PRODUTO**, por três filtros
 nossos no rádio e por permissão de nó no cabo (o broker deixa o hidraw
@@ -2195,7 +1828,7 @@ campos, que vem da struct da comunidade.
 
 O `hid_playstation` publica
 `/sys/class/hidraw/hidrawN/device/hardware_version` — de graça, sem abrir o
-hidraw. Nos quatro aparelhos do usuário os quatro valores são **diferentes**:
+hidraw. Em quatro aparelhos os quatro valores são **diferentes**:
 
 | MAC (mascarado) | `hardware_version` | placa |
 |---|---|---|
@@ -2213,18 +1846,14 @@ como identidade estável de unidade.
 
 ---
 
-## O que continua em aberto por falta de medição — 11/08/2026
+## O que continua em aberto por falta de medição
 
-Estas cinco linhas **não** foram resolvidas na conferência de 11/08, e nenhuma
-das linhas se resolve lendo código: cada uma precisa do controle na mão. Estão aqui
-juntas porque é assim que se ataca uma de cada vez, com variável única.
-
-**Três perguntas entraram nesta lista em 12/08**, saídas do ensaio de 11→12/08
-e escritas aqui porque nenhuma das perguntas se responde lendo arquivo:
+Nenhuma destas perguntas se responde lendo código: cada uma precisa do controle na mão, e estão juntas para se
+atacar uma de cada vez, com variável única.
 
 | # | pergunta em aberto | o ensaio que a fecha | onde |
 |---|---|---|---|
-| 6 | de **quantos** bits de autorização o firmware precisa para vibrar? Sabe-se que o conjunto inteiro funciona e que os bytes agem sem os bits; não se sabe qual bit ainda compra alguma coisa | ensaio no aparelho, **um bit por vez**, com a vibração em curso e o controle na mão do usuário | §2 |
+| 6 | de **quantos** bits de autorização o firmware precisa para vibrar? Sabe-se que o conjunto inteiro funciona e que os bytes agem sem os bits; não se sabe qual bit ainda compra alguma coisa | ensaio no aparelho, **um bit por vez**, com a vibração em curso e o controle na mão | §2 |
 | 7 | os bits são porteiro dos blocos de **LED** e de **áudio**? | o mesmo desenho de troca-de-lado do §2, aplicado a cor e a volume — mudar o valor com o bit desligado e ver se muda | §2 |
 | 8 | **quem** reaplica o efeito de gatilho com período de minutos? | reproduzir a rodada de 120 s do §4 com o daemon parado, e depois com ele vivo | §4 |
 
@@ -2234,18 +1863,14 @@ cinco canais para um.
 
 | # | pergunta em aberto | o ensaio que a fecha | onde |
 |---|---|---|---|
-| 1 | **o que carregam os bytes ALÉM do `common`** nos degraus `0x32`-`0x39`? (a pergunta antiga — *"`0x32` ou `0x39`?"* — foi respondida em 15/08 e estava mal feita: existem **nove** outputs, e os dois candidatos são reais) | mandar o mesmo degrau com **conteúdo variado nos bytes extras** e ver se a cor ainda obedece. Obedecendo sempre, o excedente é ignorado ali; quebrando, ele tem estrutura | *"Os reports de saída por transporte"* |
+| 1 | **o que carregam os bytes ALÉM do `common`** nos degraus `0x32`-`0x39`? | mandar o mesmo degrau com **conteúdo variado nos bytes extras** e ver se a cor ainda obedece. Obedecendo sempre, o excedente é ignorado ali; quebrando, ele tem estrutura | *"Os reports de saída por transporte"* |
 | 1-bis | o `0xF6` — FEATURE de 546 B **só no rádio** — é negociação de codec/taxa? | lê-lo **depois** de um comando da mesma família, já que sem pedido prévio ele volta vazio (censo dos dezessete) | *"Os reports de saída por transporte"* |
 | 2 | `weapon()` e `vibration()` fazem alguma coisa no gatilho? | aplicar os dois pela aba Gatilhos, daemon vivo, e perguntar o que o dedo sente | §4 |
 | 4 | o bit `0x10` (autorização do volume do fone) existe neste firmware? | com headset no jack, variar `common[4]` com e sem o bit e ouvir | §2 |
 | 5 | a curva do volume do alto-falante **com** o pré-amp ligado | refazer a curva pelo caminho de hoje; a de 01/08 mediu um código que não existe mais | §3 |
 
-**Duas perguntas saíram desta lista em 11/08, e é bom saber para onde foram:**
-o padrão do player LED do **jogador 4** foi respondido pelo **fonte do driver**,
-e a §5 traz a tabela e a ressalva do que o fonte não cobre (o console PS5); e a
-**taxa do aparelho** foi medida nos dois transportes, também na §5. A antiga
-pergunta 3, a taxa que o SDL declara ao vpad Edge, saiu em 03/11/2026: 1000 Hz,
-medidos contra a SDL3 3.4.14 (§5).
+O player LED do jogador 4, a taxa do aparelho nos dois transportes e a taxa que a SDL declara ao vpad Edge (1000 Hz,
+contra a SDL3 3.4.14) estão respondidos na §5.
 
 O critério de paridade entre transportes, e o que já está medido em cada um, mora
 em paridade Bluetooth × cabo.
@@ -2259,7 +1884,7 @@ topo desta página: `master` e `main` andam, e uma citação de linha contra ele
 apodrece sozinha. Quem acrescentar fonte aqui fixa também.
 
 **Oficiais / semi-oficiais**
-- `hid-playstation.c` **como roda nesta máquina** — a fonte que esta página
+- `hid-playstation.c` **como roda na máquina de teste** — a fonte que esta página
   cita por linha: `assets/dkms/hid-playstation/hid-playstation.c` desta árvore.
   Proveniência, `sha256` e a lista de patches em
   `assets/dkms/hid-playstation/patch/BASELINE`; o vanilla veio de

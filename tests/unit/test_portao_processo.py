@@ -812,3 +812,42 @@ def test_a_previa_monta_sem_as_listas_e_nao_afrouxa_o_que_mede(tmp_path: Path, l
     assert "Usar-a.md" not in escritas and "Usar-b.md" in escritas
     assert all(b"Pr\xc3\xa9via, n\xc3\xa3o public\xc3\xa1vel" in d for n, d in escritas.items() if n.endswith(".md"))
     assert gerar.principal(["--saida", str(raiz / "docs"), "--raiz", str(raiz), "--previa"]) == 2
+
+
+CITACAO_DE_LINHA = re.compile(
+    r"(?<![\w/.-])([\w./-]+\.(py|conf|sh|c|h|rules|toml|json|yml|service|md))(?::|#L)(\d+)(?:-(\d+))?"
+)
+ID_DE_DECISAO = re.compile(r"\bD-\d{4}-[A-Z]")
+
+
+def _o_que_os_documentos_publicos_citam_sem_valer(raiz: Path) -> list[str]:
+    rastreados = subprocess.run(
+        ["git", "-C", str(raiz), "ls-files"], capture_output=True, text=True, check=True
+    ).stdout.splitlines()
+    nossos = [f for f in rastreados if not f.startswith("tests/fixtures/")]
+    documentos = [f for f in rastreados if f.startswith(("docs/usage/", "docs/protocol/")) and f.endswith(".md")]
+    linhas: dict[str, int] = {}
+    achados = []
+    for doc in documentos:
+        for n, linha in enumerate((raiz / doc).read_text(encoding="utf-8").splitlines(), 1):
+            achados += [f"{doc}:{n}: ID de decisão {m.group(0)}…" for m in ID_DE_DECISAO.finditer(linha)]
+            for m in CITACAO_DE_LINHA.finditer(linha):
+                caminho, ext = m.group(1).lstrip("./"), m.group(2)
+                if "/" not in caminho and ext not in ("py", "conf", "sh"):
+                    continue
+                alvos = [f for f in nossos if f == caminho or f.endswith("/" + caminho)]
+                if not alvos:
+                    continue
+                if ext in ("py", "conf", "sh"):
+                    achados.append(f"{doc}:{n}: número de linha de arquivo nosso: {m.group(0)}")
+                fim = int(m.group(4) or m.group(3))
+                for alvo in alvos:
+                    if alvo not in linhas:
+                        linhas[alvo] = (raiz / alvo).read_bytes().count(b"\n")
+                if all(fim > linhas[a] for a in alvos):
+                    achados.append(f"{doc}:{n}: linha além do fim de {alvos[0]} ({linhas[alvos[0]]}): {m.group(0)}")
+    return achados
+
+
+def test_os_documentos_publicos_citam_o_codigo_pelo_nome_e_a_regra_em_prosa():
+    assert _o_que_os_documentos_publicos_citam_sem_valer(RAIZ) == []

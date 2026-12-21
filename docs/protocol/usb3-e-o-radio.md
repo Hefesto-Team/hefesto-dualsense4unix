@@ -10,7 +10,7 @@
   arquivo sumir.
 - **Limite de escopo, declarado antes de qualquer afirmação:** **nada aqui foi
   medido no aparelho de teste.** Esta página cita terceiro, e só. A medição que fecharia
-  o ganho de afastar o rádio de banda larga desta máquina ainda não foi feita:
+  o ganho de afastar o rádio de banda larga da máquina de teste ainda não foi feita:
   depende de mover o hardware e de quem o tem em mãos.
 
 ---
@@ -48,13 +48,13 @@ número errado não é decisão a preservar, e sai de todos os lugares onde apar
 
 ## 3. O que esta página NÃO autoriza a dizer
 
-Ruído existir **não** é ruído estar atrapalhando a máquina do usuário. As duas
+Ruído existir **não** é ruído estar atrapalhando a máquina de quem usa. As duas
 afirmações estão a uma medição de distância, e a medição não foi feita:
 
 1. **não** se pode dizer que o aparelho de 5 Gbps está derrubando o Bluetooth
-   do usuário — é hipótese, e é a W1 da §9 que a fecharia;
+   de quem usa — é hipótese, e é a W1 da §9 que a fecharia;
 2. **não** se pode prometer ganho por afastar o aparelho. Por isso a terceira
-   linha de R1 diz "não medi o ganho nesta máquina", e diz sempre;
+   linha de R1 diz "não medi o ganho na máquina de teste", e diz sempre;
 3. **não** se pode citar milímetro, altura de antena ou linha de visada. Esses
    números são conselho de montagem, não desta fonte.
 

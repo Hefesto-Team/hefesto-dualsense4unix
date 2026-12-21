@@ -21,7 +21,7 @@
 
 | marca | o que significa |
 |---|---|
-| **[DRIVER-AQUI]** | lido no fonte do módulo instalado nesta máquina. Verdade local, verificável agora |
+| **[DRIVER-AQUI]** | lido no fonte do módulo instalado na máquina de teste. Verdade local, verificável agora |
 | **[MAINLINE]** | trecho que os patches do projeto **não** tocam, logo é o `hid-nintendo` de origem |
 | **[COMUNIDADE]** | engenharia reversa pública (dekuNukem e derivados). O driver a cita como fonte, e a engenharia reversa **já foi refutada neste projeto em pelo menos um número** |
 | **[MEDIDO 11/08]** | medido no hardware do projeto hoje, com o método descrito na seção 9 |
@@ -47,7 +47,7 @@ u8 output_id; /* must be 0x01 for subcommand, 0x10 for rumble only */
 
 ---
 
-## 1. Qual driver é a verdade desta máquina
+## 1. Qual driver é a verdade da máquina de teste
 
 **Não é o `hid-nintendo` do kernel.** O módulo carregado é um fork do projeto,
 por DKMS, e o kernel o marca `(OE)`:
@@ -291,12 +291,12 @@ verificáveis em segundos:
 foi escrito por último (ou o padrão que o probe inventou), **nunca o que a
 lâmpada está fazendo**. **[DRIVER-AQUI]**/**[MAINLINE]**, grau **ALTA**.
 
-### 3.4 E aqui o mesmo defeito do DualSense é pior: nesta máquina ele é opção ligada
+### 3.4 E aqui o mesmo defeito do DualSense é pior: na máquina de teste ele é opção ligada
 
 A pergunta que originou esta seção foi: *medimos hoje que num DualSense o nó
 sysfs afirma um valor enquanto o aparelho mostra outro; vale o mesmo aqui?*
 
-**Vale, e nesta máquina há um caminho a mais para divergir, ligado de
+**Vale, e na máquina de teste há um caminho a mais para divergir, ligado de
 propósito.** A ordem em `joycon_leds_create` é:
 
 1. `led->brightness` recebe o padrão da tabela — `hid-nintendo.c:2546`,
@@ -796,7 +796,7 @@ disponível sem `hidraw`.
 
 ## 10. Fontes
 
-**Fonte primária — o driver desta máquina.** `hid-nintendo.c`, 3303 linhas,
+**Fonte primária — o driver da máquina de teste.** `hid-nintendo.c`, 3303 linhas,
 instalado em `/usr/src/hefesto-hid-nintendo-1.0.0/` e versionado em
 `assets/dkms/hid-nintendo/`, `sha256` conferido igual nos dois e igual ao
 declarado em `assets/dkms/hid-nintendo/patch/BASELINE`. Todas as citações

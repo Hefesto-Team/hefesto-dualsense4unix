@@ -322,7 +322,7 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
   `pedido` é o que o jogo mandou; `efetivo` é o que chegou aos motores (`[0, 0]` quando o par fixado pela tela
   vence ou a escrita foi recusada), e a batida segue o `efetivo`. `jogo` diz o `efetivo` por lado do controle
   (`esq` é o motor forte, `dir` o fraco; `pedido` e `efetivo` ficam na ordem `[fraco, forte]`); o campo `toques`,
-  que vinha da seção dos meus toques, saiu junto com a seção (D-3011-MEUS-TOQUES-SAI-DO-PRODUTO).
+  que vinha da seção dos meus toques, saiu junto com a seção.
   `jogador` é o número que o controle acende agora (ou `null`); `t` é
   o `time.monotonic()` do serviço. Enquanto o `efetivo` não for zero o evento se repete a cada 250 ms, mesmo
   sem valor novo: quem acompanha para o aparelho dele quando a batida some. O teto é de 60 por segundo por
@@ -596,13 +596,12 @@ e cada controle que o último `vibracao.set` da extensão deixou acima de zero r
 em que o jogo ou outra extensão ainda vibra: nenhum motor fica preso.
 
 O par de um `vibracao.set` vale por 3 s
-(`TETO_DO_RUMBLE_FIXADO_S` em `src/hefesto_dualsense4unix/daemon/subsystems/rumble.py:16`): sem um novo pedido
-nesse prazo, o serviço o solta
-(`TETO_DO_RUMBLE_FIXADO_S` em `src/hefesto_dualsense4unix/daemon/subsystems/rumble.py:378`). Quem quer uma
+(`TETO_DO_RUMBLE_FIXADO_S` em `src/hefesto_dualsense4unix/daemon/subsystems/rumble.py`): sem um novo pedido
+nesse prazo, o serviço o solta (`reassert_rumble`, no mesmo arquivo). Quem quer uma
 vibração contínua repete o pedido antes dos 3 s. A resposta de sucesso não garante o motor: no Modo Nativo, e com o `uniq` de um controle fora da
 mesa, a resposta traz `status: "recusado"`, o `desfecho` e o `motivo` na frase
-(`RUMBLE_RECUSADO_MODO_NATIVO` em `src/hefesto_dualsense4unix/daemon/ipc_handlers.py:3853`,
-`RUMBLE_RECUSADO_ALVO_AUSENTE` em `src/hefesto_dualsense4unix/daemon/ipc_handlers.py:3869`). Quem acompanha o
+(`RUMBLE_RECUSADO_MODO_NATIVO` e `RUMBLE_RECUSADO_ALVO_AUSENTE`, em
+`src/hefesto_dualsense4unix/daemon/subsystems/rumble.py`). Quem acompanha o
 resultado lê o `status`.
 
 Quem faz CADA controle vibrar (não só o do posto) pede `controles.lista`: os controles ligados agora, cada um
@@ -791,7 +790,7 @@ saem com a sprint de cada uma.
 
 ### O perfil do jogo
 
-Desde 08/12/2026 (D-3011-UM-PERFIL-POR-JOGO-TAMBEM-NO-EMULADOR), todo jogo que o leitor ou o `lancador.jogos`
+Desde 08/12/2026, todo jogo que o leitor ou o `lancador.jogos`
 entrega ganha o seu perfil, e a identidade dele é `jogo:<id da extensão>:<chave>`, nunca a classe da janela. A
 regra do perfil é uma só, na semeadura e no «Criar» da aba Experimental (`profiles/loader.regra_do_jogo`):
 
@@ -802,7 +801,7 @@ regra do perfil é uma só, na semeadura e no «Criar» da aba Experimental (`pr
 - o jogo sem janela própria e sem título fica no «todos os jogos», que segue valendo para a ROM sem título.
 
 Entre os perfis que casam a janela, vence o que o Hefesto criou sozinho para o jogo, antes da prioridade, e
-entre dois títulos que casam vence o mais longo (D-3011-O-PERFIL-CRIADO-SOZINHO-VENCE-E-A-PILULA-PRIORIZAR).
+entre dois títulos que casam vence o mais longo.
 
 ### O leitor no manifesto
 
@@ -827,7 +826,7 @@ a pasta de jogos num disco externo se lê ali como fora da caixa:
   não acha nada, então a extensão que o usa declara no `hefesto` a versão que o traz. A linha do «sim» diz a pasta
   resolvida de quem usa («Alcançar ~/.config/dolphin-emu/Dolphin.ini.», ou `~/.cfg/...` com o XDG mudado), nunca a
   variável: sem o XDG mudado a linha sai igual à da fonte literal e o «sim» aceito vale; a fonte que não entra na caixa não
-  pede «sim» (D-0512-A-FONTE-DO-XDG-SE-DIZ-PELA-PASTA-RESOLVIDA). Nunca o que roda na sessão ou
+  pede «sim». Nunca o que roda na sessão ou
   guarda chave (os rc de shell, `.config/autostart`, `.config/systemd`, `.config/environment.d`, `.config/fish`,
   `.config/zsh`, as pastas do próprio Hefesto, `.local/share/applications`, `.local/bin`, `.local/lib`,
   `site-packages`, `.ssh`, `.gnupg`; o padrão que os alcança também recusa). A mudança de um deles é o que faz a
@@ -900,7 +899,7 @@ que não chegou inteira (`estado` diferente de `LIDO`, ou com linhas que não se
 #### O emulador e a ROM
 
 O emulador abre o jogo pelo caminho da ROM, e a regra do `abrir` aceita, no atalho, um termo com `/` só quando ele é o
-`caminho` que o leitor entregou para aquele mesmo jogo e passa em tudo isto (D-3011-O-ATALHO-ACEITA-SO-A-ROM-ACHADA): o
+`caminho` que o leitor entregou para aquele mesmo jogo e passa em tudo isto: o
 caminho é absoluto, sem quebra de linha e sem `..`; nem ele, pelo texto, nem o seu `realpath` caem onde um processo de
 extensão escreve (as pastas da caixa, isto é, o código e os dados das extensões, `/dev` e `/proc`, e as `fontes` do
 fixador e do configurador desta e de toda extensão ligada); o `realpath` é um arquivo regular; e ele mora dentro da
@@ -921,7 +920,7 @@ não ganhariam o atalho, e por quê.
 
 ### O fixador no manifesto
 
-O Proton fixado vale para todo jogo instalado, de qualquer lançador (D-3010-O-PIN-DO-PROTON-VALE-PARA-TODO-JOGO).
+O Proton fixado vale para todo jogo instalado, de qualquer lançador.
 O Hefesto não conhece o formato da configuração de um lançador que é extensão: quem sabe fixar é a configuração, pelo
 `lancador.fixador`. O vigia da Steam, o install e o «Aplicar soluções» o rodam na mesma caixa do leitor, sem
 rede, com a `HOME` só das `fontes`, graváveis, e das pastas da última leitura; o «sim» da extensão lista as `fontes`
@@ -963,7 +962,7 @@ Só nelas ele extrai o Proton conferido do cache, e nunca numa pasta que o manif
 
 O emulador que lê o servidor DSU do Hefesto (o Dolphin, o Azahar) só recebe o giro e o toque do controle com a
 configuração do emulador apontada para o servidor, e quem sabe o formato do arquivo é a extensão, pelo
-`lancador.configurador` (D-0512-O-EMULADOR-SE-CONFIGURA-PELO-MENU-DA-EXTENSAO). O ⋮ da extensão ligada que o
+`lancador.configurador`. O ⋮ da extensão ligada que o
 declara ganha «Ligar movimento e toque», logo depois do «Atualizar»; ligado, o mesmo item vira «Desfazer movimento e
 toque». Com o emulador aberto (um processo deste lar com o nome de um dos `comandos`), o item fica apagado, com a
 dica «Feche o <rótulo> antes», e o clique recusa sem rodar nada. O Hefesto o roda na caixa do fixador, sem rede,
@@ -1076,8 +1075,7 @@ escrever nada:
   esmaecer (`0x20` do byte 43), e depois o número do jogador. Na camada do Modo acessível ficam no medidor enquanto
   a camada vale; `para` as apaga;
 - o pulso da barra, só com o perfil num estilo que uma extensão declara com `pulso: true`,
-  `ajustes.pulso_da_barra` ligado e a permissão `pedir:luz.pulso` (06/12/2026,
-  D-0612-O-ESTILO-PEDIDO-VEM-DA-EXTENSAO-QUE-O-TRAZ). O `luz.pulso` leva a cor, a `cor_quente` (a cor esquenta com o nível), o `fundo` (a fração
+  `ajustes.pulso_da_barra` ligado e a permissão `pedir:luz.pulso` (06/12/2026). O `luz.pulso` leva a cor, a `cor_quente` (a cor esquenta com o nível), o `fundo` (a fração
   do brilho no vale, de 0 a 0,5) e o `periodo_s`, que o serviço limita a 1 a 4 s: nunca mais de um ciclo por
   segundo, sempre em curva, no máximo 15 escritas por segundo. Com `ajustes.sem_pisca`, o brilho só acompanha
   o nível (10 % no 1, o brilho do perfil no 10), devagar. A recusa do motor volta como `aplicado: false` e um
@@ -1133,7 +1131,7 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   Nativo a linha fica apagada e diz por quê. A extensão lê o atalho como lê as outras opções e o aplica pelo tópico
   `botoes`. Os `jogos` com `so_os_marcados` mostram só os marcados, em duas colunas (três a partir de 13), com o «· aberto» do jogo em
   cena e, com `mostra` (o id de uma opção que vale por jogo), um botão com o valor daquela opção no jogo, que leva o «Para»
-  a ele; a busca embaixo acha nos jogos que os lançadores desta máquina têm, com ou sem perfil, e acrescenta.
+  a ele; a busca embaixo acha nos jogos que os lançadores deste PC têm, com ou sem perfil, e acrescenta.
   O `alvo` (desde 08/12/2026) é a faixa «Ao vivo» de baixo, sem grupo nem valor, um só e nunca junto do `livre`, com
   `teto` (o id de um `deslizante`): a trilha dos cliques por segundo que chegam ao alvo, contados na própria janela,
   a linha tracejada no valor do `teto`, o número de agora, o alvo com a conta e o «Zerar». A conta é da tela: não
@@ -1154,7 +1152,7 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   O `carregador` do manifesto (opcional, desde 05/12/2026, da lista fechada `CARREGADORES_DE_MOD`, hoje só `ue4ss`,
   sem permissão nova) é o carregador de mod que o jogo recebe: o Hefesto grava o nome ao lado da chave quando a chave é
   ligada pela janela da extensão, a extensão nunca o grava, e o override (`WINEDLLOVERRIDES`) chega ao ambiente do
-  jogo só com a chave ligada (D-0512-O-CARREGADOR-SE-DECLARA-NO-MANIFESTO-E-O-HEFESTO-O-GRAVA). O Hefesto de antes
+  jogo só com a chave ligada. O Hefesto de antes
   recusa o campo: a extensão que o declara pede no `hefesto` a versão que o traz.
   O `nativo` (desde 20/12/2026) é a chave do jogo nativo do jogo da janela: ligada, a escada de rotas do Proton
   procura o suporte próprio do jogo ao DualSense; desligada, o jogo abre sem a variável da rota e o `jogo.identidade`
@@ -1212,7 +1210,7 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   bytes, até 256 KB e de 16 a 1024 px de lado (nunca SVG), e o `json` vale a qualquer extensão, até 64 KB. O valor da
   opção é o nome do arquivo de origem, só para a tela; vazio é «nada importado». A linha mostra o nome, a pasta
   (trocar) e o × (tirar); importar grava só o arquivo e não muda nenhuma outra opção (fora da extensão de tema).
-- **`em_uso_com`** (desde 20/12/2026, D-2012-IMPORTAR-A-RECEITA-NAO-MUDA-O-AJUSTE): só no `importar`, um par
+- **`em_uso_com`** (desde 20/12/2026): só no `importar`, um par
   `{id: valor}` de outra opção `escolha` (o valor é uma das escolhas) ou `ligado` (`true` ou `false`). Enquanto a
   outra opção não vale isso, a linha do arquivo importado mostra «Fora de uso» ao lado do nome; sem o campo, nunca.
   Recusam o manifesto: o campo fora do `importar`, mais de um par, o par consigo mesma e o alvo que não existe ou
@@ -1226,18 +1224,18 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   cada opção é uma pílula com o rótulo, acesa quando ligada. Desde 16/11/2026, a pílula de opção com `canal` leva
   a trilha do que chegou àquela peça nos últimos segundos, e a opção com leitura no `leituras` do estado leva, ao
   lado do rótulo, a frase e o medidor da leitura.
-  Desde 21/12/2026 (D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A), fora do painel, os cartões ficam numa grade de
+  Desde 21/12/2026, fora do painel, os cartões ficam numa grade de
   colunas iguais (até cinco por fileira) e de mesma altura na fileira; a linha do título `ligado` é o interruptor no
   canto e a `deslizante` é a barra logo abaixo do nome. Até duas linhas `escolha` ou `cor` ficam no pé do cartão; com
   mais, as `ligado` viram pílulas no pé e as outras se guardam atrás de uma seta, que abre e fecha o detalhe.
 - **`marca`** (desde 16/11/2026): até 12 letras, como «Terror» no efeito que só toca naquele estilo. Vale a da
-  primeira opção do cartão que a declara. Desde 21/12/2026 (D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A), a marca
+  primeira opção do cartão que a declara. Desde 21/12/2026, a marca
   deixa de ser selo no cartão: os cartões se juntam por marca, cada grupo sob um título com o nome dela, e os sem marca
   vêm primeiro, sob «Todo estilo»; sem marca nenhuma na aba, não há título.
 - **`canal`** (desde 16/11/2026): `haptica`, `vibracao`, `gatilho`, `luz`, `leds`, `som`, `mira`, `microfone` ou `tela`, a
   peça do controle de que a opção fala. Com o pedaço `controle` no `agora`, o ponteiro sobre a linha (ou sobre o
   cartão da linha) acende aquela peça no desenho. Os dois entram depois da 0.9.5.4, com a mesma `api` 2; o Hefesto de
-  antes recusa o manifesto pelo campo. Desde 20/12/2026 (D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A) o canal
+  antes recusa o manifesto pelo campo. Desde 20/12/2026 o canal
   `tela` diz o sentido que lê a tela do jogo, aceso pela leitura da opção (nível acima de zero). Uma aba com um
   cartão de duas opções `ligado` ou mais com canal do que o controle sente (`haptica`, `luz` e `leds` só ele tem) e
   outro com canal do que ele escuta (`microfone`, `mira` e `tela` só ele tem) vira o painel, sem pedir ação nem
@@ -1357,7 +1355,7 @@ Três peças fazem a janela AGIR em vez de só mostrar. As três pedem `publicar
   O `cartao` (desde 16/11/2026, até 30 letras) põe o botão no pé do cartão de opções de mesmo nome, na aba do
   `grupo`, e não na barra da aba; o cartão que não aparece leva o botão junto, e o cartão de chaves que tem botão
   nunca vira a fileira de chaves. O `cartao` que nenhuma opção declara recusa o manifesto. A ação dos aparelhos não o declara.
-  Desde 21/12/2026 (D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A), o botão de cartão com `icone` é só o ícone, no
+  Desde 21/12/2026, o botão de cartão com `icone` é só o ícone, no
   canto do título, com o `rotulo` no nome acessível e a `dica` (ou a frase da resposta) no texto do ponteiro.
   Desde 20/11/2026, a ação pode levar `dica` (até 120 letras, o texto do ponteiro sobre o botão) e `pedida: true`: o
   botão só aparece quando o `acoes` do estado nomeia a ação, com o texto dele ao lado. A `pedida` mora na barra da
@@ -1416,8 +1414,7 @@ Três peças fazem a janela AGIR em vez de só mostrar. As três pedem `publicar
   a aba existe sempre que o manifesto a declara e, sem aparelho com controle, mostra a linha vazia. Como em toda a
   janela, o aparelho com `ligado` falso ou `estado` diferente de `ligado` aparece apagado. O cartão mostra o `valor` do estado: o clique pede, e o valor novo
   só aparece quando a extensão o devolve. Um controle torto recusa o estado inteiro, com a frase.
-- **O deslizante do aparelho, a cor do plástico e o cartão sem «Desligado»** (21/12/2026,
-  D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A). O controle do aparelho pode ser também `deslizante`, com
+- **O deslizante do aparelho, a cor do plástico e o cartão sem «Desligado»** (21/12/2026). O controle do aparelho pode ser também `deslizante`, com
   `minimo`, `maximo` e `passo` no lugar de `opcoes` (`minimo` menor que `maximo`, `passo` positivo que divide a
   faixa em até 21 valores) e a `unidade` opcional (até 4 letras, escrita ao lado do número). O `valor` é um número
   na faixa, ou `null`, e a porta o leva ao degrau mais perto; os degraus saem publicados como `opcoes` (`id` = o
@@ -1518,7 +1515,7 @@ Com `rede:local` ou `rede:internet` e com o `pasta` na máquina, a caixa tem um 
 rede da casa respondem, e do `127.0.0.1` da máquina só as portas que o manifesto declara.
 
 ```json
-"portas": {"da_casa": [{"porta": 12345, "nome": "o servidor de aparelhos desta máquina"}],
+"portas": {"da_casa": [{"porta": 12345, "nome": "o servidor de aparelhos deste PC"}],
            "para_a_casa": [{"porta": 20010, "nome": "a ponte que os jogos usam"},
                            {"porta": 30010, "nome": "a ponte que os jogos usam"}]}
 ```
@@ -1533,7 +1530,7 @@ rede da casa respondem, e do `127.0.0.1` da máquina só as portas que o manifes
 
 A mesma porta (e protocolo) não se repete, e `portas` sem rede recusa o manifesto. A ponte que outro programa da
 máquina já escuta fica de fora, e a extensão abre assim mesmo. Sem o `pasta`, a caixa com rede fica no espaço de rede da
-casa, e o «sim» diz que a rede inclui os serviços desta máquina.
+casa, e o «sim» diz que a rede inclui os serviços deste PC.
 
 Desde 05/12/2026, `rede:maquina` é o menor alcance com rede: com o `pasta`, a caixa tira toda rota de fora (IPv4 e
 IPv6) e não põe nenhuma de volta, e sobram o loopback da caixa e as `portas` declaradas, nos dois sentidos; o DNS não entra.
@@ -1635,7 +1632,7 @@ pedido. O que a extensão escreve na seção passa pela porta, como qualquer esc
 
 ## O gesto da extensão (o que o manifesto declara)
 
-Desde 05/12/2026 (D-0512-A-EXTENSAO-GANHA-SO-O-GESTO-DO-PS), a extensão com processo e a permissão `gesto`
+Desde 05/12/2026, a extensão com processo e a permissão `gesto`
 declara um ato só, que aparece na lista de cada gesto do PS da aba Navegação, num grupo com o nome da extensão:
 
 ```json
@@ -1653,8 +1650,7 @@ extensão desligada ou removida, o ato sai da lista e o gesto que o fazia mostra
 
 ## Os estilos que a extensão pede
 
-O campo `estilos` declara inteiros os estilos de jogo que a extensão traz (06/12/2026,
-D-0612-O-ESTILO-PEDIDO-VEM-DA-EXTENSAO-QUE-O-TRAZ): `chave`, `rotulo`, `cor` (a família da luz), `brilho`,
+O campo `estilos` declara inteiros os estilos de jogo que a extensão traz (06/12/2026): `chave`, `rotulo`, `cor` (a família da luz), `brilho`,
 `gatilho` (um dos do catálogo), `vibracao`, `porque`, `sem_timbre` (o rumble sem timbre), `pulso` (libera o
 `luz.pulso`) e, se quiser, `botoes` (o molde do Mapa do controle). Instalada, a extensão põe o estilo no catálogo;
 ligada, ele aparece onde se escolhe o estilo do perfil (Perfis, Navegação, o Mapa do controle); desligada, não
@@ -1664,14 +1660,13 @@ botões que um perfil não aceita, o repetido e o estilo só pela chave recusam 
 em cena chega à extensão pelo tópico `jogo.estilo` (`ler:jogo.estilo`).
 
 A extensão que troca a chave de um estilo declara as de antes em `chaves_antigas` (até 8, na forma da chave, fora
-do catálogo e sem a própria; D-0612-O-ESTILO-TRAZIDO-GUARDA-AS-CHAVES-ANTIGAS): com a extensão instalada, o perfil que
+do catálogo e sem a própria): com a extensão instalada, o perfil que
 guarda uma chave antiga segue no estilo, e o `jogo.estilo` diz a chave de hoje. O arquivo do perfil não se
 reescreve; o `perfil.jogo` leva a chave que o arquivo guarda, e a extensão que o lê reconhece também as antigas.
 
 O campo `receitas_de_ambiente` traz as receitas de ambiente que só os jogos da extensão precisam, na forma de uma
 linha de `docs/data/receitas-de-ambiente.csv` (`id`, `sinais`, `variavel` `WINEDLLOVERRIDES`, `valor`, `peca` no
-próprio sinal ou ao lado do executável); valem só com a extensão ligada, com o id da extensão no id da receita
-(D-0612-A-RECEITA-DE-AMBIENTE-DE-UMA-EXTENSAO-MORA-NO-MANIFESTO).
+próprio sinal ou ao lado do executável); valem só com a extensão ligada, com o id da extensão no id da receita.
 
 ## A extensão de tema
 

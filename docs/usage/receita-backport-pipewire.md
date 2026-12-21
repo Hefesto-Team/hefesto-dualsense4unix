@@ -2,9 +2,8 @@
 
 Até a 1.6.8, a do Pop!_OS 24.04, o PipeWire deixa preso para sempre o cliente
 que faz bind num metadata enquanto o WirePlumber sai. A Steam roda
-`wpctl settings`, o `wpctl` não sai, e a Steam não fecha
-(o estudo). O upstream curou
-na 1.6.9. O Hefesto oferece o PipeWire 1.6.11 e o WirePlumber 0.5.19, as
+`wpctl settings`, o `wpctl` não sai, e a Steam não fecha.
+O upstream curou na 1.6.9. O Hefesto oferece o PipeWire 1.6.11 e o WirePlumber 0.5.19, as
 estáveis mais novas (a 1.6.x que o `BASELINE` diz), com o empacotamento do Pop. O `hefesto-dualsense4unix doctor`
 manda para cá quando o PipeWire de um Pop!_OS 24.04 está abaixo da 1.6.9; em
 outra distro, a cura vem da própria distro.
@@ -234,14 +233,14 @@ do Hefesto, com o lugar dele, para conferir depois de instalar:
 | WirePlumber 0.5.19 | o `bluetooth.autoswitch-restore-timeout` sobe para 4 s, e os perfis A2DP duplex ganham o laço da fonte | o microfone pelo rádio, que o Hefesto liga por conta própria |
 | PipeWire 1.6.11 | as correções do Bluetooth trazidas para a 1.6 (registros de perfil concorrentes, remoção assíncrona de aparelho e nó, ponteiro velho de transporte) e o dreno do plugin ALSA sem XRUN (#5544) | os controles pelo rádio em dois adaptadores |
 | PipeWire 1.6.10 | o `RegisterApplication` do Bluetooth se cancela quando o adaptador some (#5096), e o upmix volta a aceitar o atraso traseiro zero (#5490) | o adaptador desplugado com os controles ligados |
-| WirePlumber 0.5.18 | o `default-nodes` ordena os nós guardados só pela pilha, e o `priority.session` não passa por cima da última escolha do usuário (#1005) | `assets/wireplumber/51-hefesto-dualsense-no-default-source.conf:144-166`, `src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py:34`, `src/hefesto_dualsense4unix/integrations/alto_falante_bt.py:826` e `:2909` |
-| WirePlumber 0.5.18 | o `prepare-link` destrói o fluxo com `node.dont-reconnect` quando o alvo some, como na 0.4, em vez de deixá-lo solto (#1026) | `src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py:802` e `src/hefesto_dualsense4unix/integrations/alto_falante_bt.py:2136`: o `pw-cat` da háptica e o ouvido saem quando o controle cai |
+| WirePlumber 0.5.18 | o `default-nodes` ordena os nós guardados só pela pilha, e o `priority.session` não passa por cima da última escolha do usuário (#1005) | o `priority.session` que `assets/wireplumber/51-hefesto-dualsense-no-default-source.conf` dá aos nós do controle |
+| WirePlumber 0.5.18 | o `prepare-link` destrói o fluxo com `node.dont-reconnect` quando o alvo some, como na 0.4, em vez de deixá-lo solto (#1026) | o `argv_do_tocador` de `src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py` e o `RECUO_PROIBIDO_DO_OUVIDO` de `src/hefesto_dualsense4unix/integrations/alto_falante_bt.py`: o `pw-cat` da háptica e o ouvido saem quando o controle cai |
 | WirePlumber 0.5.18 | o `find-best-profile` escolhe o perfil pela saída disponível antes da prioridade, e o nó ALSA que falha tem no máximo 3 tentativas, zeradas depois de 60 s sem erro | a placa USB do controle no cabo |
-| WirePlumber 0.5.17 | o `default-nodes` desempata também pelo `object.serial` do aparelho e do nó | com quatro placas de controle no cabo, qual vira a saída padrão: `assets/wireplumber/51-hefesto-dualsense-no-default-source.conf:144-166` |
-| WirePlumber 0.5.15 | o `wpctl` fala pelo socket do manager, e o acesso passa pelo `WpPermissionManager` | `scripts/fix_wireplumber_default_source.sh:325`, que lê o `wpctl status` |
-| WirePlumber 0.5.14 | a fonte padrão nunca é um `Audio/Sink` sem escolha do usuário | `assets/wireplumber/51-hefesto-dualsense-no-default-source.conf:144-166` |
+| WirePlumber 0.5.17 | o `default-nodes` desempata também pelo `object.serial` do aparelho e do nó | com quatro placas de controle no cabo, qual vira a saída padrão: o `priority.session` de `assets/wireplumber/51-hefesto-dualsense-no-default-source.conf` |
+| WirePlumber 0.5.15 | o `wpctl` fala pelo socket do manager, e o acesso passa pelo `WpPermissionManager` | o `active_default_source` e o `pick_dualsense_source_id` de `scripts/fix_wireplumber_default_source.sh`, que leem o `wpctl status` |
+| WirePlumber 0.5.14 | a fonte padrão nunca é um `Audio/Sink` sem escolha do usuário | o `priority.session` de `assets/wireplumber/51-hefesto-dualsense-no-default-source.conf` |
 | WirePlumber 0.5.13 | os nós ganham as propriedades `alsa.*` do aparelho | os casamentos por `node.name` do mesmo drop-in |
-| PipeWire 1.6.9 | o `pw-loopback` corrige o tratamento de canais e posições | `src/hefesto_dualsense4unix/integrations/laco_de_audio.py:79`, a háptica do cabo em 4 canais |
+| PipeWire 1.6.9 | o `pw-loopback` corrige o tratamento de canais e posições | o `Lacos.ligar` de `src/hefesto_dualsense4unix/integrations/laco_de_audio.py`, a háptica do cabo em 4 canais |
 | PipeWire 1.6.9 | o upmix muda o volume do FC e do LFE, e o resampler preserva mais agudos | o som que o Hefesto leva ao controle |
 
 O «Fix name of ALSA source» da 1.6.9 é do `module-alsa-source` do pulse, que o

@@ -3,7 +3,7 @@
 **A fonte única de verdade deste projeto sobre o que os controles que NÃO são
 DualSense entendem.**
 
-- **Levantado em:** 07/08/2026, entre 19h10 e 19h45, com a máquina do usuário **viva**
+- **Levantado em:** 07/08/2026, entre 19h10 e 19h45, com a máquina de teste **viva**
   e os **quatro** controles no rádio — dois DualSense, um Pro Controller
   Nintendo genuíno e um 8BitDo em modo PS4. Por três frentes de pesquisa
   simultâneas (o driver do kernel, o rádio, o conhecimento público), e conferido
@@ -47,8 +47,8 @@ decisão errada por confundir "documentação de comunidade" com "fato".
 | **ALTA** | está no código do driver que **esta máquina carrega**, ou em duas engenharias reversas independentes que concordam |
 | **MÉDIA** | uma fonte de comunidade respeitada, sem contradição conhecida, **ainda não conferida no aparelho** |
 | **BAIXA** | inferência, ou fonte única, ou derivação de duas medições que não se tocam |
-| **MEDIDO AQUI** | conferido nesta máquina na varredura de 07/08, com o comando citado |
-| **MEDIDO 11/08** | conferido nesta máquina em 11/08/2026, com o 8BitDo pelo **cabo** em modo Switch e o Pro genuíno no rádio. Vale o mesmo que MEDIDO AQUI; a data está no rótulo porque a **mesa era outra**, e transporte não atravessa |
+| **MEDIDO AQUI** | conferido na máquina de teste na varredura de 07/08, com o comando citado |
+| **MEDIDO 11/08** | conferido na máquina de teste em 11/08/2026, com o 8BitDo pelo **cabo** em modo Switch e o Pro genuíno no rádio. Vale o mesmo que MEDIDO AQUI; a data está no rótulo porque a **mesa era outra**, e transporte não atravessa |
 
 ### 0.2 As três camadas que esta página separa — e é o motivo de a página existir
 
@@ -61,10 +61,10 @@ errada neste projeto duas vezes:
    É a camada mais barata e a mais confiável — e **não** diz o que o aparelho
    aceita.
 2. **O APARELHO ACEITA.** O que o firmware honra de verdade. Só fecha
-   **medindo**, com o controle na mão do usuário. É a camada mais cara e a mais rasa
+   **medindo**, com o controle na mão. É a camada mais cara e a mais rasa
    deste documento.
 3. **ALGUÉM NA INTERNET DISSE.** Engenharia reversa de comunidade. **Toda linha
-   desta camada é SUSPEITA até ser conferida contra a máquina do usuário**, e cada uma
+   desta camada é SUSPEITA até ser conferida contra a máquina de teste**, e cada uma
    diz aqui se foi conferida, e com que desfecho.
 
 E a lei desta página, medida no 8BitDo e válida para os dois aparelhos:
@@ -223,7 +223,7 @@ Por rádio o **único** discriminador entre o Pro genuíno e o clone é a OUI.
 > escritores.
 
 A regra vive em `core/linhagem_nintendo.py`; `NINTENDO_REAL_OUI`
-em `daemon/subsystems/external_identity.py:121` e `scripts/bt_active_mode.sh` a
+em `daemon/subsystems/external_identity.py` e `scripts/bt_active_mode.sh` a
 consomem, junto de `assets/82-nintendo-pro-nosniff.rules`; e a
 `assets/84-nintendo-pro-variant.rules`, que usa o `bcdDevice`, é escopada só ao
 cabo. GRAU: ALTA.
@@ -329,7 +329,7 @@ GRAU: ALTA (`:973-1048`):
 
 Teto: `subcmd_rate_max_attempts` = **25** tentativas.
 
-**O que acontece ao estourar as 25 tentativas DEPENDE do módulo, e a máquina do usuário
+**O que acontece ao estourar as 25 tentativas DEPENDE do módulo, e a máquina de teste
 NÃO roda o vanilla.** No vanilla o driver loga `exceeded max attempts` e
 **transmite assim mesmo, sem ritmo** — e o comentário do próprio código diz que é
 isso que derruba o link Bluetooth. Aqui, com `skip_tx_on_rate_exceeded=Y`, o TX é
@@ -355,7 +355,7 @@ GRAU: ALTA (`:883-911`) + MEDIDO AQUI (o parâmetro).
 `joycon_enable_imu()` (subcomando `0x40`, `data[0] = 0x01`) é chamado dentro do
 `joycon_init` sob `if (joycon_has_imu(ctlr))`, **sem nenhum porteiro de bus**
 (`:1569-1580`, chamada em `:2937`). O pacote que ele monta é **byte a byte** o
-mesmo que o `build_enable_imu_packet` (`core/external_leds.py:124`) monta.
+mesmo que o `build_enable_imu_packet` (`core/external_leds.py`) monta.
 GRAU: ALTA.
 
 **As escalas, e as escalas NÃO são as do DualSense:**
@@ -391,16 +391,13 @@ converter erra por **2x** no acelerômetro e por cerca de **14x** no giroscópio
 **Honestidade obrigatória:** o próprio comentário do driver já avisava que o
 número publicado não vale — *"In my own testing, I've discovered that my pro
 controller either reports IMU sample batches every 11ms or every 15ms."* O
-controle do usuário está no ramo de 11 ms. GRAU: ALTA.
+controle medido está no ramo de 11 ms. GRAU: ALTA.
 
 ATENÇÃO: **quem integrar velocidade angular do Pro pela constante do driver, em
 vez de pelo valor aprendido, erra a escala.** É o análogo, para o Pro, da
 divergência da taxa do giroscópio que fica aberta para o DualSense.
 
-> **NOTA DATADA — 11/08/2026:** a taxa do giroscópio do DualSense é uma
-> **divergência registrada**, não um trabalho em curso. E a assimetria entre os dois aparelhos é a informação
-> importante: **aqui o número está medido** (11,2 ms, três medições em 07/08);
-> **no DualSense a taxa continua NÃO MEDIDA**. Ver a seção 11 desta página.
+No Pro o número está medido (11,2 ms, três medições em 07/08/2026). No DualSense, o que o aparelho entrega foi medido em 11/08/2026 (cabo 250,0 Hz exatos, rádio variável em rajadas), e a taxa que a SDL declara ao vpad Edge, em 03/11/2026 (1000 Hz; canônica, §5).
 
 #### O instrumento de qualidade de rádio que estava de graça no journal
 
@@ -467,7 +464,7 @@ Três consequências, e as três mordem:
 
 ATENÇÃO — **valor lido no `sysfs` NÃO é prova de que alguma luz acendeu**, e
 aqui isso vale ainda mais forte que na lightbar do `ds4` (a mesma advertência
-está em 4.7, escrita só para lá). Três razões, e as três são desta máquina:
+está em 4.7, escrita só para lá). Três razões, e as três são da máquina de teste:
 
 1. **Não há leitura de estado nenhuma.** O `hid-nintendo` **não registra
    `brightness_get`** em nó de LED algum, e o subcomando que perguntaria ao
@@ -476,7 +473,7 @@ está em 4.7, escrita só para lá). Três razões, e as três são desta máqui
    chamado**. GRAU: ALTA (conferido no fonte desta árvore).
 2. **O que se lê é a cache do subsistema de LED**, isto é, o último valor que
    alguém *escreveu*. É **fonte de intenção, nunca de estado**.
-3. **E nesta máquina há um caminho a mais para divergir, ligado de propósito:**
+3. **E na máquina de teste há um caminho a mais para divergir, ligado de propósito:**
    com `register_leds_on_set_failure=Y` (parâmetro do fork, `:82-84`, usado em
    `:2557` e `:2594`) o driver **registra os nós mesmo quando o único `set`
    falhou** — inclusive com `-ETIMEDOUT`. O nó passa a afirmar um padrão que o
@@ -497,7 +494,7 @@ o resíduo da última escrita nossa — hoje, `player-1=1, player-2=1, player-3=
 player-4=0`, congelado desde 15:24:01 de 07/08. É o custo que a decisão de produto
 aceitou, e está registrado para ninguém o redescobrir como surpresa.
 
-Nota de 21/12/2026 (D-2112-A-LUZ-DO-CONTROLE-DE-FORA-SENTADO-SEGUE-O-NUMERO, aprovada em 21/12/2026): o controle de
+Nota de 21/12/2026 (aprovada em 21/12/2026): o controle de
 fora sentado no co-op, com controle virtual do Hefesto, volta a receber o número dele na luz, e a luz acompanha
 o número em toda autoridade de exibição. O nativo, sem controle virtual, segue com a escrita calada descrita acima.
 
@@ -803,8 +800,7 @@ D-input, LED2 X-input, LED3 macOS, rotativo = Switch ou pareamento). GRAU:
 **MÉDIA** — a semântica dos LEDs vem do manual do fabricante, e **a parte física
 nunca foi olhada neste projeto**. Fecha com cinco segundos de olho de quem confere.
 
-> **NOTA DATADA — 07/08/2026 21h06: o usuário olhou, e a metade física da `P-4` está
-> respondida.** Com o aparelho na mão: não há lightbar,
+> **A metade física da `P-4` está respondida (07/08/2026).** Com o aparelho na mão: não há lightbar,
 > mas há LED de identificação de player, igual ao Pro
 > Controller.
 >
@@ -827,14 +823,13 @@ nunca foi olhada neste projeto**. Fecha com cinco segundos de olho de quem confe
 >   lugar que não chega a lugar nenhum. **GRAU: SEM PROVA**, e é isto que a
 >   `P-4` da seção 8.4 passa a perguntar.
 >
-> **Decisão em 07/08 (resposta 23):** *"preparar, e rodar quando ele
-> estiver ligado"*. GRAU: DECISÃO DE PRODUTO.
+> **Decisão de produto (07/08/2026):** o ensaio fica preparado e roda com o aparelho ligado.
 
 **O produto não escreve nesses nós desde 07/08 02:59**
 (`EXTERNAL_PLAYER_LED_ENABLED = False`).
 
-Nota de 21/12/2026: a escrita volta para o controle de fora sentado no co-op
-(D-2112-A-LUZ-DO-CONTROLE-DE-FORA-SENTADO-SEGUE-O-NUMERO); a chave acima passa a valer só para quem não está
+Nota de 21/12/2026: a escrita volta para o controle de fora sentado no co-op;
+a chave acima passa a valer só para quem não está
 sentado.
 
 ### 4.8 Sensores e touchpad — a correção a uma linha que o projeto escreveu hoje
@@ -919,12 +914,8 @@ causa; MEDIDO 11/08 para o número.
 
 ### 5.2 Pelo RÁDIO — continua sem medição, e o preço é um pareamento novo
 
-> **NOTA DATADA — 07/08/2026, e a nota continua valendo para o RÁDIO.** Neste
-> adaptador **não há bond do 8BitDo em modo Switch**: eram quatro bonds em
-> 07/08, e nenhum era ele. **Qualquer medição deste modo pelo rádio começa por
-> um pareamento novo**, e continua sendo o item mais caro desta página. O que
-> caducou é o **alcance** da frase: em 07/08 a frase valia para o modo inteiro;
-> desde 11/08 vale **só para o rádio**, porque o cabo respondeu (5.1).
+**Qualquer medição deste modo pelo rádio começa por um pareamento novo** (não havia bond do 8BitDo em modo Switch
+no adaptador medido em 07/08/2026), e é o item mais caro desta página; o cabo já respondeu (5.1).
 
 O que o cabo **não** responde, e por construção:
 
@@ -1124,8 +1115,8 @@ linha de grau baixo, isso é dívida e tem de estar à vista.**
 
 | caminho | escreve o quê | onde | estado |
 |---|---|---|---|
-| `apply_player_number` (`core/external_leds.py:343`) | número do jogador, lâmpada por lâmpada | `sysfs` | **DESLIGADO** desde 07/08 02:59 |
-| `enable_imu` (`core/external_leds.py:124`) | pacote cru de 12 bytes | `hidraw` | vivo, **só por USB** |
+| `apply_player_number` (`core/external_leds.py`) | número do jogador, lâmpada por lâmpada | `sysfs` | **DESLIGADO** desde 07/08 02:59 |
+| `enable_imu` (`core/external_leds.py`) | pacote cru de 12 bytes | `hidraw` | vivo, **só por USB** |
 
 ### 7.2 O que o produto apoia, e em que grau
 
@@ -1268,10 +1259,8 @@ modo. **Cinco segundos.**
 `ds4` de LED externo é **escrita em nó que não acende**, e isso muda o valor da
 E3.
 
-> **NOTA DATADA — 07/08/2026 21h06: metade desta pergunta está RESPONDIDA, e a
-> previsão acima se confirmou.** O aparelho conferido na mão: não há lightbar, mas
-> há LED de identificação de player, igual ao Pro Controller.
-> Os cinco segundos foram gastos e o desfecho está na seção 4.7.
+> **Metade desta pergunta está respondida (07/08/2026), e a previsão acima se confirmou:** não há lightbar, mas
+> há LED de identificação de player, igual ao Pro Controller (seção 4.7).
 >
 > **O que RESTA da `P-4`, e a pergunta vira esta pergunta:** *quando o daemon escreve
 > uma cor conhecida na lightbar do 8BitDo, as quatro luzes do plástico mudam?*
@@ -1286,17 +1275,14 @@ E3.
 >   está desde a saída de 19h38 (seção 1.2). A escrita é no caminho `ds4`, que
 >   **não** passa pelo `EXTERNAL_PLAYER_LED_ENABLED`, então a decisão de produto 12
 >   (a luz dos externos fica calada) tem de ser lida **antes** de armar isto:
->   pintar uma cor É afirmar alguma coisa no plástico do aparelho do usuário;
-> - **DECISÃO DE PRODUTO (resposta 23, 07/08):** *"preparar, e rodar quando ele
->   estiver ligado"*. Logo o preparo pode ser escrito agora; a rodada espera o
->   aparelho.
+>   pintar uma cor É afirmar alguma coisa no plástico do aparelho;
+>  - **decisão de produto (07/08/2026):** o preparo fica escrito, e a rodada espera o aparelho ligado.
 >
 > **GRAU: SEM PROVA** — ninguém mediu, e a docstring de `write_lightbar_slot`
 > em `src/hefesto_dualsense4unix/core/external_leds.py` carrega a mesma
 > pergunta, com a leitura do driver que a sustenta.
 
-> **NOTA DATADA — 11/08/2026: a `P-4` ganhou uma SEGUNDA lâmpada para perguntar,
-> e a lâmpada é de outro modo.** Em modo Switch pelo cabo o clone registra os **cinco**
+> **A `P-4` tem uma SEGUNDA lâmpada, de outro modo (11/08/2026).** Em modo Switch pelo cabo o clone registra os **cinco**
 > nós do Pro, e o quinto é `<instância>:blue:player-5` com `max_brightness=15`
 > — o **LED HOME**, por `SET_HOME_LIGHT` (`0x38`), não um quinto jogador (3.6 e
 > 5.1). **O nó existe: MEDIDO 11/08. Que o anel de Home do 8BitDo ACENDA
@@ -1373,7 +1359,7 @@ varredura acrescentou:
 
 ## 10. Fontes
 
-**Código do kernel — nesta árvore, e é o que a máquina do usuário carrega**
+**Código do kernel — nesta árvore, e é o que a máquina de teste carrega**
 
 - `assets/dkms/hid-nintendo/hid-nintendo.c` (3303 linhas) e os remendos do projeto
   em `assets/dkms/hid-nintendo/patch/`
@@ -1455,22 +1441,9 @@ E os três pontos em que a página do DualSense **ganha** conteúdo desta:
    documenta a de saída (`0xA2`).
 3. **A taxa do giroscópio.** O Pro **declara** uma taxa (8 ms no comentário do
    driver, 15 ms no default) e **entrega outra** (11,2 ms, medida três vezes). É
-   a mesma família de defeito da divergência aberta do DualSense, com um segundo aparelho e um
-   número medido.
+   a mesma família de divergência do DualSense, com um segundo aparelho e um número medido.
 
-> **NOTA DATADA — 11/08/2026: dívida PAGA, e uma correção de vocabulário.**
->
-> Os quatro itens acima entraram na página do DualSense em 11/08, com a mão
-> livre: o "Documento irmão" está no cabeçalho daquela página, o contraste das escalas de
-> IMU está na seção 5, e as três sementes de CRC-32 (`0xA2` saída, `0xA1`
-> entrada, `0xA3` feature) ganharam tabela própria na seção 7. Esta seção 11
-> fica como está — a seção registra por que a recíproca demorou, e isso não se
-> apaga.
->
-> **A correção:** a taxa do giroscópio vinha sendo citada como *"trabalho aberto"*
-> aqui (`:371` e o item 3 acima), na página do DualSense e no mapa de canais.
-> É uma **divergência registrada**, não um trabalho em curso. Chamá-la de trabalho
-> faz parecer que alguém está com aquilo na mão, e ninguém está: a taxa do
-> DualSense **continua não medida**, e só é medível contra a SDL3 que a Steam
-> distribui. O que o Pro tem medido (11,2 ms contra os 8 ms declarados) é
-> **irmão** desse número, não prova dele.
+Os quatro itens acima estão na página do DualSense desde 11/08/2026: a ligação com esta página no cabeçalho, o
+contraste das escalas de IMU na seção 5 e as três sementes de CRC-32 (`0xA2` saída, `0xA1` entrada, `0xA3` feature)
+na seção 7. Da taxa do giroscópio do DualSense, o que o aparelho entrega foi medido em 11/08/2026 (cabo 250,0 Hz exatos, rádio variável em rajadas), e a taxa que a SDL declara ao vpad Edge, em 03/11/2026 (1000 Hz; canônica, §5); o que o Pro tem medido (11,2 ms contra os 8 ms declarados) é
+**irmão** desse número, não prova dele.
