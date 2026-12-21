@@ -521,3 +521,126 @@ def test_todo_lugar_que_a_medida_oferece_tem_selo_de_uma_palavra(tmp_path: Path)
         linhas = _linhas_da_lista(_gabinete(tmp_path / str(numero), None, False), lugar)
         selo = linhas["1"].split('<span class="lado">', 1)[1].split("</span>", 1)[0]
         assert selo and " " not in selo, (O_SELO_DIZ_O_LADO, lugar, selo)
+
+
+O_NOME_CEDE = "D-2112-O-NOME-LONGO-CEDE-E-O-SELO-E-O-DESENHO-NAO-ENCOLHEM"
+NOME_LONGO = "Frente de cima, a do lado do botão power"
+VISTAS_DO_SELO = ((1212, 809), (1918, 840))
+PORTAS_DE_NOME_LONGO = (
+    {"numero": "6", "nome": NOME_LONGO, "lugar_no_gabinete": "Na escrivaninha", "usb": "3.0",
+     "hub": "", "storm": 0, "usb_c": True, "carregando": True},
+    {"numero": "7", "nome": NOME_LONGO, "lugar_no_gabinete": "Esquerda do gabinete", "usb": "2.0",
+     "hub": "1-4", "storm": 3, "usb_c": True},
+    {"numero": "8", "nome": NOME_LONGO, "lugar_no_gabinete": "Lateral do gabinete",
+     "sem_resposta": True},
+)
+SONDA_DO_SELO = r"""
+import json, pathlib, sys
+from hefesto_dualsense4unix.utils.tela_de_mentira import garantir_tela_de_mentira
+garantir_tela_de_mentira(anunciar=False)
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk
+from hefesto_dualsense4unix.interface.janela import PonteDaTela
+
+PEDIDO = json.loads(sys.stdin.read())
+PRONTA = ("location.protocol === 'file:' && document.readyState === 'complete'"
+          " && document.fonts.status === 'loaded' ? 'ok' : ''")
+
+def perguntar(ponte, js):
+    caixa = {}
+    ponte.perguntar(js, lambda v, e: caixa.update(v=v, e=repr(e) if e else ""))
+    fim = GLib.get_monotonic_time() + 8_000_000
+    while "v" not in caixa and GLib.get_monotonic_time() < fim:
+        Gtk.main_iteration_do(False)
+    return {"erro": caixa["e"]} if caixa.get("e") else caixa.get("v")
+
+saida = {}
+for largura, altura in PEDIDO["vistas"]:
+    ponte = PonteDaTela(folha=None)
+    janela = Gtk.OffscreenWindow()
+    janela.set_default_size(largura, altura)
+    janela.add(ponte.view)
+    janela.show_all()
+    ponte.view.load_uri(pathlib.Path(sys.argv[1]).as_uri())
+    fim = GLib.get_monotonic_time() + 30_000_000
+    while perguntar(ponte, PRONTA) != "ok" and GLib.get_monotonic_time() < fim:
+        pass
+    perguntar(ponte, PEDIDO["caixa"])
+    saida[f"{largura}x{altura}"] = perguntar(ponte, PEDIDO["ler"])
+    janela.destroy()
+print(json.dumps(saida))
+"""
+LER_AS_LINHAS = """(function(){
+  const fora = [];
+  for (const [onde, sel] of [['cartão', '#hef-passos-pagina .bv-feitas'],
+                             ['caixa', '#hef-passos .bv-feitas']]) {
+    const ul = document.querySelector(sel);
+    if (!ul) { fora.push({onde: onde, falta: location.href + ' ' + document.readyState}); continue; }
+    const u = ul.getBoundingClientRect();
+    for (const li of ul.querySelectorAll('li:not(.vazio)')) {
+      fora.push({onde: onde, rola: ul.scrollWidth > ul.clientWidth + 1,
+                 de: u.left, ate: u.left + ul.clientWidth,
+                 pecas: [...li.children].map(c => {
+                   const r = c.getBoundingClientRect();
+                   return {classe: c.className || c.tagName.toLowerCase(), texto: c.textContent,
+                           de: r.left, ate: r.right, largura: r.width,
+                           cortada: c.scrollWidth > c.clientWidth + 1,
+                           encolhe: getComputedStyle(c).flexShrink};
+                 })});
+    }
+  }
+  return JSON.stringify(fora);
+})()"""
+
+
+def _as_linhas_no_webkit(tmp_path: Path) -> dict[str, list[dict[str, Any]]]:
+    import json
+    import os
+    import subprocess
+    import sys
+    from dataclasses import replace
+
+    from hefesto_dualsense4unix.interface import onde
+    from hefesto_dualsense4unix.interface import pagina_dos_primeiros_passos as pagina
+    from hefesto_dualsense4unix.interface import primeiros_passos as tela
+    from tests.conftest import a_sonda_do_webkit_subiu
+
+    portas = (*pagina.PORTAS_DE_EXEMPLO, *PORTAS_DE_NOME_LONGO)
+    v = replace(pagina.EXEMPLO, entradas=tela.Entradas(
+        lista=tela.html_da_lista(portas), conta=tela.conta_das_medidas(portas)))
+    (tmp_path / "assets").symlink_to(onde.AQUI / "assets")
+    (tmp_path / "paginas").mkdir()
+    arquivo = tmp_path / "paginas" / tela.PAGINA
+    arquivo.write_text(pagina.documento(v), encoding="utf-8")
+    pedido = {"vistas": VISTAS_DO_SELO, "ler": LER_AS_LINHAS,
+              "caixa": tela.js_da_caixa(tela.janela_das_entradas(v))}
+    filho = subprocess.run([sys.executable, "-c", SONDA_DO_SELO, str(arquivo)],
+                           input=json.dumps(pedido), capture_output=True, text=True, timeout=300,
+                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    a_sonda_do_webkit_subiu(filho)
+    lido = json.loads(filho.stdout.strip().splitlines()[-1])
+    return {vista: json.loads(linhas) for vista, linhas in lido.items()}
+
+
+def test_o_nome_longo_cede_e_o_selo_e_o_desenho_ficam_inteiros(tmp_path: Path) -> None:
+    for vista, linhas in _as_linhas_no_webkit(tmp_path).items():
+        assert {linha["onde"] for linha in linhas if not linha.get("falta")} == {
+            "cartão", "caixa"}, (vista, linhas)
+        longas = 0
+        for linha in linhas:
+            assert not linha["rola"], (O_NOME_CEDE, vista, linha)
+            nome, *resto = linha["pecas"]
+            assert nome["classe"] == "b", (vista, linha)
+            for peca in linha["pecas"]:
+                assert linha["de"] - 0.5 <= peca["de"] and peca["ate"] <= linha["ate"] + 0.5, (
+                    O_NOME_CEDE, vista, linha["onde"], peca)
+            for peca in resto:
+                assert peca["encolhe"] == "0" and not peca["cortada"], (
+                    O_NOME_CEDE, vista, linha["onde"], peca)
+            if nome["texto"] == NOME_LONGO:
+                longas += 1
+                assert nome["cortada"], (O_NOME_CEDE, vista, linha["onde"], nome)
+                lado = next(p for p in resto if p["classe"] == "lado")
+                assert lado["texto"] in ("Escrivaninha", "Esquerda", "Lateral"), lado
+        assert longas == 2 * len(PORTAS_DE_NOME_LONGO), (vista, longas)
