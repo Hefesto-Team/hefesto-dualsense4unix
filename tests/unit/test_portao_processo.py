@@ -608,3 +608,68 @@ def test_o_filtro_que_nao_mede_reprova_e_nada_sobe(tmp_path: Path, listas_de_men
     monkeypatch.chdir(tmp_path)
     assert gerar.principal(["--saida", str(saida), "--raiz", str(raiz)]) == 3
     assert not saida.exists()
+
+
+def _arvore_com_imagem(raiz: Path, fora: Path, caso: str) -> str:
+    _fonte_de_mentira(raiz, "Sem endereço.")
+    (raiz / "docs/usage/assets").mkdir()
+    (raiz / "docs/usage/assets/limpa.png").write_bytes(b"\x89PNG limpa")
+    fora.mkdir()
+    (fora / "segredo.png").write_bytes(b"\x89PNG segredo de fora")
+    rastrear = ["README.md", "docs/usage/a.md", "docs/usage/b.md", "docs/usage/assets/limpa.png"]
+    if caso == "link-para-fora":
+        (raiz / "docs/usage/assets/foto.png").symlink_to(fora / "segredo.png")
+        alvo = "assets/foto.png"
+        rastrear.append("docs/usage/assets/foto.png")
+    elif caso == "link-para-dentro":
+        (raiz / "docs/usage/assets/atalho.png").symlink_to("limpa.png")
+        alvo = "assets/atalho.png"
+        rastrear.append("docs/usage/assets/atalho.png")
+    elif caso == "pasta-por-link":
+        (raiz / "docs/usage/fora").symlink_to(fora, target_is_directory=True)
+        alvo = "fora/segredo.png"
+        rastrear.append("docs/usage/fora")
+    elif caso == "absoluto":
+        alvo = str(fora / "segredo.png")
+    elif caso == "ponto-ponto":
+        alvo = os.path.relpath(fora / "segredo.png", raiz / "docs/usage")
+    elif caso == "nao-rastreada":
+        (raiz / "docs/usage/assets/solta.png").write_bytes(b"\x89PNG segredo de fora")
+        alvo = "assets/solta.png"
+    else:
+        proibido = {"svg-com-termo": "palavra-de-mentira-da-wiki", "svg-com-endereco": FORJADO}[caso]
+        (raiz / "docs/usage/assets/desenho.svg").write_text(
+            f'<svg xmlns="http://www.w3.org/2000/svg"><text>{proibido}</text></svg>\n', encoding="utf-8")
+        alvo = "assets/desenho.svg"
+        rastrear.append("docs/usage/assets/desenho.svg")
+    (raiz / "docs/usage/a.md").write_text(
+        f"# Usar A\n\n![limpa](assets/limpa.png) ![proibida]({alvo})\n<img src=\"{alvo}\">\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(raiz)], check=True)
+    subprocess.run(["git", "-C", str(raiz), "add", *rastrear], check=True)
+    return alvo
+
+
+@pytest.mark.parametrize("caso", ["link-para-fora", "link-para-dentro", "pasta-por-link", "absoluto", "ponto-ponto", "nao-rastreada",
+                                  "svg-com-termo", "svg-com-endereco"])
+def test_a_wiki_so_publica_imagem_rastreada_de_dentro_e_medida(
+        tmp_path: Path, listas_de_mentira: None, monkeypatch: pytest.MonkeyPatch, caso: str) -> None:
+    """A-WIKI-SO-PUBLICA-IMAGEM-RASTREADA-E-MEDE-OS-ENDERECOS-01: imagem de fora, por link simbólico, solta ou
+    com texto proibido não sobe, e o link dela some; a imagem limpa e rastreada segue publicada."""
+    gerar = _gerador_da_wiki()
+    raiz = tmp_path / "arvore"
+    alvo = _arvore_com_imagem(raiz, tmp_path / "fora", caso)
+    monkeypatch.setenv("WIKI_ENDERECOS_CONHECIDOS", FORJADO)
+    r = gerar.gerar(raiz)
+    assert r.nao_medido == [] and set(r.wiki.imagens) == {"images/limpa.png"}
+    pagina = r.wiki.paginas["Usar-a"].corpo
+    assert "(images/limpa.png)" in pagina and alvo not in pagina and "proibida" in pagina
+    if caso.startswith("svg"):
+        assert list(r.seguradas) == ["images/desenho.svg"] and r.wiki.avisos == []
+    else:
+        assert r.seguradas == {} and len(r.wiki.avisos) == 2 and all(alvo in a or "segredo" in a for a in r.wiki.avisos)
+    assert gerar.links_que_nao_resolvem(r.wiki, raiz) == []
+    saida = tmp_path / "wiki"
+    assert gerar.principal(["--saida", str(saida), "--raiz", str(raiz)]) == (1 if caso.startswith("svg") else 0)
+    publicados = gerar.do_disco(saida)
+    assert sorted(n for n in publicados if n.startswith("images/")) == ["images/limpa.png"]
+    assert not any(b"segredo de fora" in d or b"<svg" in d for d in publicados.values())

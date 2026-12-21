@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import os
 import re
+import subprocess
 import sys
 import unicodedata
 from collections.abc import Iterator
@@ -106,12 +108,35 @@ _LINK = re.compile(r'(?P<img>!?)\[(?P<txt>[^\[\]]*)\]\((?P<t>[^)\s]+)(?P<ti>\s+"
 _ATRIBUTO = re.compile(r'\b(?P<a>src|href)="(?P<t>[^"]*)"')
 
 
+@functools.cache
+def rastreados(raiz: Path) -> frozenset[str]:
+    r = subprocess.run(["git", "-C", str(raiz), "ls-files", "-z"], capture_output=True, check=False)
+    if r.returncode != 0:
+        return frozenset()
+    return frozenset(r.stdout.decode("utf-8", "surrogateescape").split("\0")) - {""}
+
+
 @dataclass
 class Contexto:
     raiz: Path
     publicados: dict[str, str]
     wiki: Wiki
     origem: str = ""
+    seguradas: set[str] = field(default_factory=set)
+
+    def recusa_da_imagem(self, relativo: str) -> str | None:
+        if os.path.isabs(relativo) or relativo.startswith(".."):
+            return "imagem fora da árvore"
+        if not os.path.lexists(self.raiz / relativo):
+            return "link para arquivo que não existe"
+        partes = Path(relativo).parts
+        if any(self.raiz.joinpath(*partes[:i]).is_symlink() for i in range(1, len(partes) + 1)):
+            return "imagem por link simbólico"
+        if not (self.raiz / relativo).resolve().is_relative_to(self.raiz.resolve()):
+            return "imagem fora da árvore"
+        if relativo not in rastreados(self.raiz):
+            return "imagem que o git não rastreia"
+        return None
 
     def destino(self, alvo: str) -> str | None:
         if not alvo or alvo.startswith("#") or _ESQUEMA.match(alvo):
@@ -121,12 +146,17 @@ class Contexto:
         sufixo = f"#{ancora}" if ancora else ""
         if relativo in self.publicados:
             return self.publicados[relativo] + sufixo
-        existe = not relativo.startswith("..") and (self.raiz / relativo).exists()
-        if existe and relativo.lower().endswith(SUFIXOS_DE_IMAGEM):
+        if relativo.lower().endswith(SUFIXOS_DE_IMAGEM):
+            recusa = self.recusa_da_imagem(relativo)
             nome = f"images/{Path(relativo).name}"
+            if recusa:
+                self.wiki.avisos.append(f"{self.origem}: {recusa}: {relativo}")
+            if recusa or nome in self.seguradas:
+                return None
             if self.wiki.imagens.setdefault(nome, relativo) != relativo:
                 raise ValueError(f"duas imagens com o mesmo nome na Wiki: {nome}")
             return nome
+        existe = not relativo.startswith("..") and (self.raiz / relativo).exists()
         if existe and not relativo.startswith(FORA_DO_LINK) and (
                 relativo in LINKAVEIS_NA_RAIZ or relativo.startswith(LINKAVEIS)):
             return url_do(relativo, pasta=(self.raiz / relativo).is_dir()) + sufixo
@@ -242,7 +272,7 @@ def montar(raiz: Path, *, seguradas: set[str] | None = None) -> Wiki:
     if (raiz / LEIAME).is_file():
         fontes[LEIAME] = ("Leia-me", "")
     publicados = {f: nome for f, (nome, _) in fontes.items() if nome not in seguradas}
-    ctx = Contexto(raiz, publicados, wiki)
+    ctx = Contexto(raiz, publicados, wiki, seguradas=seguradas)
     for fonte, nome in publicados.items():
         texto = (raiz / fonte).read_text(encoding="utf-8")
         wiki.paginas[nome] = Pagina(nome, titulo_do(texto, Path(fonte).stem), fonte,
@@ -299,7 +329,10 @@ def gerar(raiz: Path, *, conhecidos: list[str] | None = None) -> Resultado:
     seguradas: dict[str, list[str]] = {}
     for _ in range(4):
         wiki = montar(raiz, seguradas=set(seguradas))
-        veredito = filtros.medir({n: p.corpo for n, p in wiki.paginas.items()}, conhecidos=conhecidos)
+        textos = {n: p.corpo for n, p in wiki.paginas.items()}
+        textos.update({n: (raiz / o).read_bytes().decode("utf-8", "replace")
+                       for n, o in wiki.imagens.items() if n.lower().endswith(".svg")})
+        veredito = filtros.medir(textos, conhecidos=conhecidos)
         if veredito.nao_medido:
             return Resultado(wiki, {}, veredito.nao_medido)
         novas = {n: m for n, m in veredito.seguradas.items() if n not in seguradas}
