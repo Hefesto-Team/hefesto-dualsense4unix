@@ -6814,3 +6814,57 @@ def test_o_aparelho_numa_metade_ensina_a_usb_c_inteira(
     assert ee.ensinar_a_entrada("4", caminho, maquina=documento, lidas=lidas,
                                 gravar=gravar).gravou
     assert gravado[-1]["mapa"]["portas"]["4"]["nos"] == ["usb1-port1", "usb4-port2"], gravado
+
+
+def _usb_c_do_notebook(tmp_path: Path) -> Gabinete:
+    gabinete = Gabinete(tmp_path, {2: PCI_DO_TYPEC_RAPIDO, 3: PCI_DO_TYPEC_480})
+    _ligar_ao_conector(gabinete, "usb2-port1", "port0")
+    _ligar_ao_conector(gabinete, "usb3-port2", "port0")
+    return gabinete
+
+
+LUGAR_DA_METADE_480 = lugar_de(PCI_DO_TYPEC_480, "2")
+
+
+@pytest.mark.parametrize(("bus", "devpath", "aparelho"), [
+    (3, "2", DUALSENSE),
+    (2, "1", ("0781", "5583", ("08", "06", "50"))),
+])
+def test_a_usb_c_gravada_pela_metade_de_480_segue_uma_entrada_so(
+    tmp_path: Path, bus: int, devpath: str, aparelho: tuple[Any, ...]
+) -> None:
+    gabinete = _usb_c_do_notebook(tmp_path)
+    caminho = gabinete.plugar(bus, devpath, aparelho)
+    documento = MaquinaConfig(mapa=MapaDaMesa(
+        faces=[FaceDeclarada(nome="Esquerda", portas=["4"])],
+        portas={"4": PortaDeclarada(nome="USB-C", lugar=LUGAR_DA_METADE_480,
+                                    nos=["usb3-port2"])}))
+    mapa = ee.ler_o_mapa(maquina=documento, censo=gabinete.ler(),
+                         entradas=gabinete.entradas(), storm={}, adaptadores=())
+    com_o_aparelho = [(p.chave, p.nos) for p in mapa.portas if p.aparelho == caminho]
+    assert com_o_aparelho == [("4", ("usb2-port1", "usb3-port2"))], com_o_aparelho
+
+
+def test_a_usb_c_medida_em_pe_pelo_controle_nao_volta_para_a_conta(
+    tmp_path: Path, disco_c7: Path
+) -> None:
+    gabinete = _usb_c_do_notebook(tmp_path / "sys")
+    laco = _em_pe(gabinete)
+    total = laco.estado()["total"]
+    ds = gabinete.plugar(3, "2", DUALSENSE)
+    foto = laco.olhar()
+    assert foto[ULTIMA]["gravou"] and foto[ULTIMA]["lugar"] == LUGAR_DA_METADE_480, foto
+    gravada = carregar_maquina().mapa.portas[foto[ULTIMA]["entrada"]]
+    assert gravada.nos == ["usb2-port1", "usb3-port2"], gravada
+    gabinete.tirar(ds)
+    assert laco.olhar()["total"] == total, "a USB-C medida voltou para a conta"
+
+
+def test_a_usb_c_fora_de_alcance_pela_metade_de_480_traz_as_duas(tmp_path: Path) -> None:
+    gabinete = _usb_c_do_notebook(tmp_path)
+    documento = MaquinaConfig(mapa=MapaDaMesa(fora=[LUGAR_DA_METADE_480]))
+    mapa = ee.ler_o_mapa(maquina=documento, censo=gabinete.ler(),
+                         entradas=gabinete.entradas(), storm={}, adaptadores=())
+    porta = mapa.porta(LUGAR_DA_METADE_480)
+    assert porta is not None and porta.fora, mapa.portas
+    assert porta.nos == ("usb2-port1", "usb3-port2"), porta

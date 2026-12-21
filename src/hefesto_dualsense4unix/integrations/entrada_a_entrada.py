@@ -13,6 +13,7 @@ from hefesto_dualsense4unix.integrations.censo_do_barramento import (
     cadeia_de_hubs,
 )
 from hefesto_dualsense4unix.integrations.entradas_do_gabinete import (
+    VELOCIDADE_SUPERSPEED_MBPS,
     Furo,
     NoDeEntrada,
     entrada_de,
@@ -632,9 +633,10 @@ def _o_dualsense_no_furo(furo: Furo, censo: Censo) -> Aparelho | None:
 
 
 def _lugar_do_furo(furo: Furo, controladores: Mapping[int, str]) -> str:
+    rapidos = {e.no for e in furo.entradas if e.velocidade_mbps >= VELOCIDADE_SUPERSPEED_MBPS}
     nos = sorted(
         (no for no in furo.nos if caminho_do_no(no)),
-        key=lambda no: int(caminho_do_no(no).partition("-")[0]),
+        key=lambda no: (no in rapidos, int(caminho_do_no(no).partition("-")[0])),
     )
     return lugar_do_no(nos[0], controladores) if nos else ""
 
