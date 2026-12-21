@@ -27,7 +27,8 @@ para código, texto e revisão, de gente ou de IA. Os títulos são os mesmos no
 - **Por quê:** decidir pelo primeiro controle, por jogador fixo ou por um transporte só é a origem mais comum de defeito.
 - **Como se confere:** `tests/unit/test_entrada_do_controle.py` e
   `tests/unit/test_pads_virtuais.py` para os casos deles; a tabela
-  `docs/data/mapa-controles.csv` diz o que cada transporte alcança, sem régua que a compare com os testes.
+  `docs/data/mapa-controles.csv` diz o que cada transporte alcança, e o portão `arquivo-citado` reprova o `sim` cuja
+  coluna `prova` não nomeia um teste que cite a chave (ou o `a-provar` acima do teto).
 
 ### 3. Faça o aparelho obedecer à tela
 

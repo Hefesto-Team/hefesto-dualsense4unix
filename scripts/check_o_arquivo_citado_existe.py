@@ -25,6 +25,7 @@ PACOTE = re.compile(r"^src/hefesto_dualsense4unix/([a-z_]+)/.+\.py$")
 MAPA_DOS_CONTROLES = "docs/data/mapa-controles.csv"
 A_PROVAR = "a-provar"
 TETO_A_PROVAR = 93
+PROVA_DE_TESTE = re.compile(r"^tests/(?:[^/]+/)*test_[^/]+\.py$")
 
 
 def caminho_citado(cru: str) -> str | None:
@@ -73,13 +74,15 @@ def paridade_sem_prova(texto_do_csv: str, existentes: frozenset[str],
         afirma = "sim" in ((linha.get("cabo_aciona") or "").strip(), (linha.get("radio_aciona") or "").strip())
         if prova == A_PROVAR:
             a_provar += 1
+            if not afirma:
+                ruins.append(f"{MAPA_DOS_CONTROLES}: `{chave}` (`{controle}`) é `{A_PROVAR}` sem afirmar `sim`")
         elif not prova:
             ruins += [f"{MAPA_DOS_CONTROLES}: `{chave}` (`{controle}`) afirma `sim` sem prova"] if afirma else []
         elif prova not in existentes:
             ruins.append(f"{MAPA_DOS_CONTROLES}: a prova `{prova}` não existe")
-        elif not prova.startswith("tests/"):
-            ruins.append(f"{MAPA_DOS_CONTROLES}: a prova `{prova}` não mora em tests/")
-        elif chave not in ler(prova):
+        elif not PROVA_DE_TESTE.match(prova):
+            ruins.append(f"{MAPA_DOS_CONTROLES}: a prova `{prova}` não é um teste de tests/")
+        elif not re.search(rf"(?<![\w.]){re.escape(chave)}(?!\.?\w)", ler(prova)):
             ruins.append(f"{MAPA_DOS_CONTROLES}: a prova `{prova}` não fala de `{chave}`")
     if a_provar > teto:
         ruins.append(f"{MAPA_DOS_CONTROLES}: {a_provar} células `{A_PROVAR}`, acima do teto {teto}")

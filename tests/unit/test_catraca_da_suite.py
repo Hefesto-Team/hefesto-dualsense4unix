@@ -1341,16 +1341,22 @@ def test_o_pacote_novo_fora_do_mapa_e_acusado() -> None:
 
 
 CABECALHO_DO_MAPA = "chave,controle,rotulo,ponte_alcanca,cabo_aciona,radio_aciona,prova\n"
-PROVAS = {"tests/unit/test_o_servico_sobe.py": "luz.lightbar e toque.touchpad\n", "docs/guia.md": "luz.lightbar\n"}
+PROVAS = {
+    "tests/unit/test_o_servico_sobe.py": "luz.lightbar e toque.touchpad.\naudio.jack.volume\n",
+    "docs/guia.md": "luz.lightbar\n",
+    "tests/mordidas/luz.json": "luz.lightbar\n",
+}
 
 
 def _paridade(linhas: str, teto: int) -> list[str]:
-    return arquivo_citado.paridade_sem_prova(CABECALHO_DO_MAPA + linhas, EXISTENTES, PROVAS.__getitem__, teto)
+    existentes = EXISTENTES | {"tests/mordidas/luz.json"}
+    return arquivo_citado.paridade_sem_prova(CABECALHO_DO_MAPA + linhas, existentes, PROVAS.__getitem__, teto)
 
 
 def test_a_afirmacao_de_transporte_sem_prova_e_acusada_em_todo_controle() -> None:
     certo = (
         "luz.lightbar,dualsense,Barra de luz,,sim,sim,tests/unit/test_o_servico_sobe.py\n"
+        "toque.touchpad,dualsense,Touchpad,,sim,não,tests/unit/test_o_servico_sobe.py\n"
         "toque.touchpad,pro,Touchpad,,sim,não,a-provar\n"
         "vibracao.rumble,sn30,Vibração,,não,não,\n"
     )
@@ -1360,16 +1366,24 @@ def test_a_afirmacao_de_transporte_sem_prova_e_acusada_em_todo_controle() -> Non
         "toque.touchpad,pro,Touchpad,,não,sim,tests/unit/test_que_sumiu.py\n"
         "vibracao.rumble,sn30,Vibração,,sim,sim,tests/unit/test_o_servico_sobe.py\n"
         "luz.player,sn30,Luz do jogador,,sim,sim,docs/guia.md\n"
-        "audio.jack,pro,Fone,,sim,sim,a-provar\n"
+        "luz.lightbar,pro,Barra de luz,,sim,sim,tests/mordidas/luz.json\n"
+        "audio.jack,pro,Fone,,sim,sim,tests/unit/test_o_servico_sobe.py\n"
+        "luz,dualsense,Luz,,sim,sim,tests/unit/test_o_servico_sobe.py\n"
+        "audio.jack,dualsense,Fone,,sim,sim,a-provar\n"
         "audio.mic,sn30,Microfone,,não,sim,a-provar\n"
+        "audio.volta,dualsense,Leitura de volta,,não,parcial,a-provar\n"
     )
     mapa = "docs/data/mapa-controles.csv"
     assert _paridade(errado, 1) == [
         f"{mapa}: `luz.lightbar` (`dualsense`) afirma `sim` sem prova",
         f"{mapa}: a prova `tests/unit/test_que_sumiu.py` não existe",
         f"{mapa}: a prova `tests/unit/test_o_servico_sobe.py` não fala de `vibracao.rumble`",
-        f"{mapa}: a prova `docs/guia.md` não mora em tests/",
-        f"{mapa}: 2 células `a-provar`, acima do teto 1",
+        f"{mapa}: a prova `docs/guia.md` não é um teste de tests/",
+        f"{mapa}: a prova `tests/mordidas/luz.json` não é um teste de tests/",
+        f"{mapa}: a prova `tests/unit/test_o_servico_sobe.py` não fala de `audio.jack`",
+        f"{mapa}: a prova `tests/unit/test_o_servico_sobe.py` não fala de `luz`",
+        f"{mapa}: `audio.volta` (`dualsense`) é `a-provar` sem afirmar `sim`",
+        f"{mapa}: 3 células `a-provar`, acima do teto 1",
     ], "D-2112-A-PROVA-MORA-EM-TESTS"
     assert _paridade(certo, 2) == [
         f"{mapa}: 1 células `a-provar`; baixe o TETO_A_PROVAR de 2 para 1",
