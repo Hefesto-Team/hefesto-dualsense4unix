@@ -6452,17 +6452,15 @@ def test_externo_sem_mac_gui_bate_com_led_do_tick(
 
 
 @pytest.mark.usefixtures("_hermetico")
+@pytest.mark.parametrize("barramento", ["usb", "bluetooth"], ids=["cabo", "rádio"])
 def test_externo_nao_rouba_o_slot_1_dos_dualsense_presentes(
-    monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]]
+    monkeypatch: pytest.MonkeyPatch, led_escritas: list[tuple[str, int]], barramento: str
 ) -> None:
     ds = id_mod.ControllerIdentityRegistry()
     ext = ExternalIdentityRegistry()
     ds.set_external_reserve_provider(lambda: set(ext.snapshot().values()))
-    monkeypatch.setattr(
-        er_mod,
-        "discover_external_gamepads",
-        lambda: [_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261")],
-    )
+    pro = {**_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261"), "bus": barramento}
+    monkeypatch.setattr(er_mod, "discover_external_gamepads", lambda: [dict(pro)])
     sync = ExternalLedSync(SimpleNamespace(identity_registry=ds), ext)
 
     ds.sync_connected([MAC_DS, MAC_DS_B])
@@ -6472,7 +6470,7 @@ def test_externo_nao_rouba_o_slot_1_dos_dualsense_presentes(
         MAC_DS.replace(":", ""): 1,
         MAC_DS_B.replace(":", ""): 2,
     }, "os DualSense ocupam 1..N — existe Controle 1"
-    assert ext.snapshot() == {_KEY_A: 3}, "o externo CONTINUA a contagem"
+    assert ext.snapshot() == {_KEY_A: 3}, "plataforma.slot_jogador: o externo CONTINUA a contagem"
     assert led_escritas == [("/dev/hidraw6", 3)], "o LED bate com o número"
 
 
@@ -6719,7 +6717,7 @@ def test_dois_clones_degradados_recebem_slots_e_leds_distintos(
     assert sync._registry.snapshot() == {
         f"dev:{DONO_PRO}": 1,
         f"dev:{DONO_CLONE}": 2,
-    }, "dois aparelhos, dois slots"
+    }, "identidade.req_dev_info.fallback: dois aparelhos, dois slots"
     assert led_escritas == [("/dev/hidraw2", 1), ("/dev/hidraw5", 2)], (
         "e cada LED acende o SEU número"
     )
@@ -7049,6 +7047,39 @@ def imu_escritas(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
 
     monkeypatch.setattr(leds_mod, "enable_imu", _fake)
     return chamadas
+
+
+@pytest.mark.usefixtures("_hermetico")
+@pytest.mark.parametrize("barramento", ["usb", "bluetooth"], ids=["cabo", "rádio"])
+def test_a_escrita_crua_do_pro_sai_inteira_no_hidraw_so_pelo_cabo(
+    barramento: str, oui_nintendo_forjada: str, tmp_path: Path
+) -> None:
+    import hefesto_dualsense4unix.core.external_leds as leds_mod
+
+    no = tmp_path / "hidraw5"
+    no.write_bytes(b"")
+    ExternalImuEnabler().tick([_imu_entry(MAC_NINTENDO_FAKE, str(no), bus=barramento)], now=0.0)
+
+    esperado = leds_mod.build_enable_imu_packet() if barramento == "usb" else b""
+    assert no.read_bytes() == esperado, f"plataforma.escrita_crua pelo {barramento}"
+
+
+@pytest.mark.parametrize(
+    ("uniq", "marca", "genuino"),
+    [(MAC_NINTENDO_FAKE, "Nintendo", True), (MAC_CLONE_8BITDO, "8BitDo", False)],
+    ids=["pro", "sn30"],
+)
+def test_pelo_radio_a_faixa_do_endereco_separa_o_genuino_do_clone(
+    uniq: str, marca: str, genuino: bool, oui_nintendo_forjada: str
+) -> None:
+    from hefesto_dualsense4unix.app.actions.external_controllers import brand_of
+    from hefesto_dualsense4unix.core.linhagem_nintendo import e_pro_genuino
+
+    entrada = _imu_entry(uniq, "/dev/hidraw5", bus="bluetooth")
+    assert brand_of(entrada) == marca, "plataforma.distinguir_clone"
+    assert e_pro_genuino(
+        uniq=uniq, nome=entrada["name"], vid=entrada["vid"], pid=entrada["pid"]
+    ) is genuino, "plataforma.distinguir_clone"
 
 
 @pytest.mark.usefixtures("_hermetico")
@@ -19111,6 +19142,41 @@ def test_a_chave_por_caminho_so_nasce_para_quem_o_kernel_ja_terminou(
     ), f"{SEM_SERIE}: {achadas}"
 
 
+def _no_da_sony(raiz: Path, no: str, hid_id: str, uniq: str) -> None:
+    aparelho = raiz / f"aparelho-{no}"
+    aparelho.mkdir()
+    (aparelho / "uevent").write_text(f"HID_ID={hid_id}\nHID_UNIQ={uniq}\n")
+    (raiz / no).mkdir()
+    (raiz / no / "device").symlink_to(aparelho)
+
+
+def test_o_cabo_e_o_radio_sobem_pela_mesma_probe_e_o_cracha_e_o_mesmo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bp, "RAIZ_CLASS_HIDRAW", str(tmp_path))
+    monkeypatch.setattr(bp, "_is_virtual_hidraw", lambda _p: False)
+    ds, edge = "aa:bb:cc:00:00:f1", "aa:bb:cc:00:00:f2"
+    _no_da_sony(tmp_path, "hidraw3", "0003:0000054C:00000CE6", ds)
+    _no_da_sony(tmp_path, "hidraw5", "0005:0000054C:00000DF2", edge)
+
+    achadas = PyDualSenseController._enumerate_device_keys()
+
+    assert achadas == [(ds, b"/dev/hidraw3", False), (edge, b"/dev/hidraw5", True)], (
+        f"plataforma.probe: o cabo e o rádio existem pelo mesmo código: {achadas}"
+    )
+    assert [PyDualSenseController._key_to_uniq(c) for c, _n, _e in achadas] == [
+        "aabbcc0000f1", "aabbcc0000f2"
+    ], "identidade.req_dev_info: o endereço e o tipo saem nos dois transportes"
+
+    shutil.rmtree(tmp_path / "hidraw3")
+    _no_da_sony(tmp_path, "hidraw7", "0005:0000054C:00000CE6", ds)
+    pelo_radio = PyDualSenseController._enumerate_device_keys()
+
+    assert (ds, b"/dev/hidraw7", False) in pelo_radio, (
+        "identidade.cracha_nos_dois_transportes: no rádio a chave é a do cabo"
+    )
+
+
 def test_o_porteiro_deixa_passar_quem_o_backend_diz_que_nao_tera_endereco() -> None:
     controle = _ControleSemSerie([({_NO_SEM_SERIE: None}, None)], "usb")
     daemon = SimpleNamespace(controller=controle, bus=EventBus())
@@ -19201,7 +19267,7 @@ def test_fora_do_jogo_todo_pad_veste_o_comum(
 
     assert mesa.d.roupa_do_pad == ROUPA_COMUM, O_PAD_VESTE_O_COMUM
     assert set(mesa.roupas().values()) == {ROUPA_COMUM}, O_PAD_VESTE_O_COMUM
-    assert len(mesa.roupas()) == 1 + secundarios
+    assert len(mesa.roupas()) == 1 + secundarios, f"plataforma.vpad pelo {transporte}"
 
 
 @pytest.mark.usefixtures("casa_da_roupa")

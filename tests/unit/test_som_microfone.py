@@ -1520,7 +1520,7 @@ def test_ponte_liga_o_mic_no_start_e_desliga_no_stop(par) -> None:  # type: igno
     assert _esperar_m3(lambda: bool(par.escritos))
     primeiro = par.escritos[0]
     assert primeiro[0] == bt.AUDIO_OUTPUT_REPORT_ID
-    assert primeiro[4] == bt.AUDIO_CONTROL_MIC_ON
+    assert primeiro[4] == bt.AUDIO_CONTROL_MIC_ON, "plataforma.escrita_crua"
 
     ponte.parar()
     assert _esperar_m3(lambda: len(par.escritos) >= 2)

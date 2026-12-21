@@ -2022,7 +2022,7 @@ class TestUmReportUmaValidacao:
                                 for m in range(1, 6)], vpad)
 
         assert reader.reports_seen == 5
-        assert reader.bt_drops == 5, "o descarte de CRC ruim tem de continuar contado"
+        assert reader.bt_drops == 5, "plataforma.crc32: o CRC ruim é descartado e contado"
         assert contador.crc == 5
         assert vpad.janelas == [], "rádio corrompido não pode virar motion"
 
@@ -2047,7 +2047,7 @@ class TestOsQuatroCamposContinuamChegando:
         assert vpad.janelas == [_janela(1), _janela(2), _janela(3)]
         assert vpad.cliques == [False, True], "o clique sai por BORDA, não por report"
         assert vpad.jacks == [0, _HP_DETECT]
-        assert [p for p, _ in vpad.baterias] == [5, 95]
+        assert vpad.baterias == [(5, False), (95, False)], "energia.bateria.jogo"
         assert reader.touchpad_clicks == 1
         assert reader.jack_forwards == 2
         assert reader.battery_forwards == 2

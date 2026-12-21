@@ -602,6 +602,25 @@ def _doctor(funcao: str, env: dict[str, str]) -> str:
     return feito.stdout
 
 
+@pytest.mark.parametrize(("timeouts", "acusa"), [(10, True), (9, False)])
+def test_o_doctor_acusa_a_morte_do_pro_pelo_radio_so_na_cascata(
+    tmp_path: Path, timeouts: int, acusa: bool
+) -> None:
+    instancia = "0005:057E:2009.0003"
+    linhas = [f"nintendo {instancia}: timeout waiting for input report"] * timeouts
+    linhas.append(f"nintendo {instancia}: joycon_enforce_subcmd_rate: exceeded max attempts")
+    (tmp_path / "diario.txt").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    falso = tmp_path / "journalctl"
+    falso.write_text(f"#!/bin/bash\ncat '{tmp_path / 'diario.txt'}'\n", encoding="utf-8")
+    falso.chmod(0o755)
+
+    saida = _doctor("check_hid_nintendo_bt_cascade", {"PATH": f"{tmp_path}:/usr/bin:/bin"})
+
+    assert (f"instância {instancia}" in saida) is acusa, (
+        f"plataforma.diagnostico_morte_radio: {saida!r}"
+    )
+
+
 @pytest.mark.skipif(shutil.which("dpkg") is None, reason="o doctor confere o BlueZ pelo dpkg")
 @pytest.mark.parametrize("com_a_marca", [True, False])
 def test_o_doctor_e_o_dono_respondem_igual_no_bluez(lar: Lar, com_a_marca: bool) -> None:

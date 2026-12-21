@@ -4942,6 +4942,27 @@ def test_na_conexao_so_o_dualsense_sai_da_economia(
     assert _pedidos(tmp_path) == ([f"lp {mac} RSWITCH"] if pede else [])
 
 
+def _do_pro_deste_ensaio() -> str:
+    from hefesto_dualsense4unix.core import linhagem_nintendo
+
+    oui = linhagem_nintendo.OUI_PRO_DESTE_ENSAIO
+    return f"{oui[0:2]}:{oui[2:4]}:{oui[4:6]}:00:00:01".upper()
+
+
+@pytest.mark.parametrize(
+    ("mac", "pede"), [(_do_pro_deste_ensaio(), True), (CLONE, False)], ids=["pro", "sn30"]
+)
+def test_o_pro_sai_do_sniff_e_o_clone_fica_nele_pela_faixa_do_radio(
+    tmp_path: Path, mac: str, pede: bool
+) -> None:
+    ambiente = {**_fakes(tmp_path, "", mac), "HID_ID": "0005:0000057E:00002009"}
+    subprocess.run(
+        ["bash", str(RAIZ / "scripts" / "bt_nosniff_now.sh"), mac, "Pro Controller"],
+        env=ambiente, check=True, timeout=30,
+    )
+    assert _pedidos(tmp_path) == ([f"lp {mac} RSWITCH"] if pede else []), "plataforma.sniff"
+
+
 def test_a_regra_do_udev_pede_fora_da_cerca_que_barra_o_bluetooth(tmp_path: Path) -> None:
     mac = CONTROLE_1_A3.upper()
     ambiente = {

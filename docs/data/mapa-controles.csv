@@ -61,16 +61,16 @@ combinacao.slot_jogador.estabilidade,sn30,O número de jogador se mantém quando
 combinacao.tres_na_mesa,dualsense,TRÊS controles ao mesmo tempo (o caso de co-op),,sim,sim,a-provar
 combinacao.tres_na_mesa,pro,TRÊS controles ao mesmo tempo (o caso de co-op),,não,não,
 combinacao.tres_na_mesa,sn30,TRÊS controles ao mesmo tempo (o caso de co-op),,não,não,
-energia.bateria.degraus,dualsense,Bateria — nível em cinco degraus,,sim,sim,a-provar
+energia.bateria.degraus,dualsense,Bateria — nível em cinco degraus,,sim,sim,tests/unit/test_entrada_do_controle.py
 energia.bateria.degraus,pro,Bateria — nível em cinco degraus,,não,não,
 energia.bateria.degraus,sn30,Bateria — nível em cinco degraus,,não,não,
-energia.bateria.jogo,dualsense,Bateria — espelho ao jogo (vpad),gamepad/dualsense,sim,sim,a-provar
+energia.bateria.jogo,dualsense,Bateria — espelho ao jogo (vpad),gamepad/dualsense,sim,sim,tests/unit/test_laco_do_servico.py
 energia.bateria.jogo,pro,Bateria — espelho ao jogo (vpad),,não,não,
 energia.bateria.jogo,sn30,Bateria — espelho ao jogo (vpad),,não,não,
-energia.bateria.leitura_hefesto,dualsense,Bateria — leitura pelo Hefesto,,sim,sim,a-provar
+energia.bateria.leitura_hefesto,dualsense,Bateria — leitura pelo Hefesto,,sim,sim,tests/unit/test_entrada_do_controle.py
 energia.bateria.leitura_hefesto,pro,Bateria — leitura pelo Hefesto,,não,não,
 energia.bateria.leitura_hefesto,sn30,Bateria — leitura pelo Hefesto,,não,não,
-energia.bateria.percentual,dualsense,Bateria — percentual e estado de carga,,sim,sim,a-provar
+energia.bateria.percentual,dualsense,Bateria — percentual e estado de carga,,sim,sim,tests/unit/test_entrada_do_controle.py
 energia.bateria.percentual,pro,Bateria — percentual e estado de carga,,não,não,
 energia.bateria.percentual,sn30,Bateria — percentual e estado de carga,,não,não,
 energia.desligar,dualsense,Desligar o controle por software,,não,não,
@@ -123,8 +123,8 @@ gatilho.modo,sn30,Modo dos gatilhos: Automático ou Personalizado (`triggers.mod
 gatilho.modos_firmware,dualsense,Gatilho — modos do firmware (enum),,parcial,parcial,
 gatilho.modos_firmware,pro,Gatilho — modos do firmware (enum),,não,não,
 gatilho.modos_firmware,sn30,Gatilho — modos do firmware (enum),,não,não,
-identidade.cor_do_aparelho,dualsense,"Cor de fábrica do controle (a cor do plástico, lida do aparelho)",,sim,sim,a-provar
-identidade.cracha_nos_dois_transportes,dualsense,O crachá que serve nos DOIS transportes sem escrita,,sim,sim,a-provar
+identidade.cor_do_aparelho,dualsense,"Cor de fábrica do controle (a cor do plástico, lida do aparelho)",,sim,sim,tests/unit/test_broker.py
+identidade.cracha_nos_dois_transportes,dualsense,O crachá que serve nos DOIS transportes sem escrita,,sim,sim,tests/unit/test_pads_virtuais.py
 identidade.firmware,dualsense,Atualização de firmware,,não,não,
 identidade.firmware,pro,Atualização de firmware,,não,não,
 identidade.firmware,sn30,Atualização de firmware,,não,não,
@@ -132,12 +132,12 @@ identidade.leitura_de_feature,dualsense,"Ler feature report do aparelho — a re
 identidade.pareamento,dualsense,Pareamento / bond e esquecer o host,,não,parcial,
 identidade.pareamento,pro,Pareamento / bond e esquecer o host,,não,não,
 identidade.pareamento,sn30,Pareamento / bond e esquecer o host,,não,sim,a-provar
-identidade.req_dev_info,dualsense,REQ_DEV_INFO — endereço de rádio e tipo do controle,,sim,sim,a-provar
+identidade.req_dev_info,dualsense,REQ_DEV_INFO — endereço de rádio e tipo do controle,,sim,sim,tests/unit/test_pads_virtuais.py
 identidade.req_dev_info,pro,REQ_DEV_INFO — endereço de rádio e tipo do controle,,não,não,
 identidade.req_dev_info,sn30,REQ_DEV_INFO — endereço de rádio e tipo do controle,,desconhecido,desconhecido,
 identidade.req_dev_info.fallback,dualsense,Identidade quando o REQ_DEV_INFO não responde (endereço sintético),,parcial,parcial,
-identidade.req_dev_info.fallback,pro,Identidade quando o REQ_DEV_INFO não responde (endereço sintético),,sim,não,a-provar
-identidade.req_dev_info.fallback,sn30,Identidade quando o REQ_DEV_INFO não responde (endereço sintético),,sim,não,a-provar
+identidade.req_dev_info.fallback,pro,Identidade quando o REQ_DEV_INFO não responde (endereço sintético),,sim,não,tests/unit/test_pads_virtuais.py
+identidade.req_dev_info.fallback,sn30,Identidade quando o REQ_DEV_INFO não responde (endereço sintético),,sim,não,tests/unit/test_pads_virtuais.py
 identidade.revisao_de_placa,dualsense,Revisão de placa (`hardware_version` do sysfs) — NÃO é a cor,,não,não,
 luz.led_home,dualsense,LED do botão HOME / PS iluminado,,não,não,
 luz.led_home,pro,LED do botão HOME / PS iluminado,,não,não,
@@ -223,33 +223,33 @@ movimento.imu.perda,sn30,Perda de amostras de IMU,,não,não,
 plataforma.adocao,dualsense,"Adoção pelo Hefesto (grab, vpad, perfil)",,parcial,parcial,
 plataforma.adocao,pro,"Adoção pelo Hefesto (grab, vpad, perfil)",,não,não,
 plataforma.adocao,sn30,"Adoção pelo Hefesto (grab, vpad, perfil)",,não,não,
-plataforma.big_picture,dualsense,Modo Big Picture na Steam (o controle navega o Big Picture),,sim,sim,a-provar
+plataforma.big_picture,dualsense,Modo Big Picture na Steam (o controle navega o Big Picture),,sim,sim,tests/unit/test_mouse_e_teclado.py
 plataforma.big_picture,pro,Modo Big Picture na Steam (o controle navega o Big Picture),,parcial,parcial,
 plataforma.big_picture,sn30,Modo Big Picture na Steam (o controle navega o Big Picture),,parcial,parcial,
 plataforma.camera_ir,dualsense,Câmera IR,,não,não,
 plataforma.camera_ir,pro,Câmera IR,,não,não,
 plataforma.camera_ir,sn30,Câmera IR,,não,não,
-plataforma.crc32,dualsense,CRC-32 no envelope (integridade de report),,não,sim,a-provar
+plataforma.crc32,dualsense,CRC-32 no envelope (integridade de report),,não,sim,tests/unit/test_laco_do_servico.py
 plataforma.crc32,pro,CRC-32 no envelope (integridade de report),,não,não,
 plataforma.crc32,sn30,CRC-32 no envelope (integridade de report),,não,não,
 plataforma.declarado_sem_resposta,dualsense,O que o descritor declara e o firmware NÃO entrega (EPIPE na leitura),,não,não,
 plataforma.descritor_hid,dualsense,Descritor HID — o que cada transporte DECLARA (cabo 289 B x rádio 320 B),,parcial,parcial,
 plataforma.diagnostico_morte_radio,dualsense,Diagnóstico da morte por rádio (doctor),,não,parcial,
-plataforma.diagnostico_morte_radio,pro,Diagnóstico da morte por rádio (doctor),,parcial,sim,a-provar
+plataforma.diagnostico_morte_radio,pro,Diagnóstico da morte por rádio (doctor),,parcial,sim,tests/unit/test_aba09_sistema.py
 plataforma.diagnostico_morte_radio,sn30,Diagnóstico da morte por rádio (doctor),,não,parcial,
 plataforma.distinguir_clone,dualsense,Distinguir o genuíno do clone,,parcial,parcial,
-plataforma.distinguir_clone,pro,Distinguir o genuíno do clone,,parcial,sim,a-provar
-plataforma.distinguir_clone,sn30,Distinguir o genuíno do clone,,parcial,sim,a-provar
+plataforma.distinguir_clone,pro,Distinguir o genuíno do clone,,parcial,sim,tests/unit/test_pads_virtuais.py
+plataforma.distinguir_clone,sn30,Distinguir o genuíno do clone,,parcial,sim,tests/unit/test_pads_virtuais.py
 plataforma.escada_de_output,dualsense,"Escada de reports de OUTPUT por rádio — 0x31 a 0x39, de 64 em 64 bytes",,não,parcial,
-plataforma.escrita_crua,dualsense,Escrita crua por hidraw (qualquer subcomando),,parcial,sim,a-provar
-plataforma.escrita_crua,pro,Escrita crua por hidraw (qualquer subcomando),,sim,não,a-provar
+plataforma.escrita_crua,dualsense,Escrita crua por hidraw (qualquer subcomando),,parcial,sim,tests/unit/test_som_microfone.py
+plataforma.escrita_crua,pro,Escrita crua por hidraw (qualquer subcomando),,sim,não,tests/unit/test_pads_virtuais.py
 plataforma.escrita_crua,sn30,Escrita crua por hidraw (qualquer subcomando),,não,não,
 plataforma.feature_f6,dualsense,"FEATURE 0xF6 (547 B) — existe só no rádio, lê VAZIO, função desconhecida",,não,não,
 plataforma.handshake_usb,dualsense,"Handshake USB, baudrate 3M e no-timeout",,não,não,
 plataforma.handshake_usb,pro,"Handshake USB, baudrate 3M e no-timeout",,não,não,
 plataforma.handshake_usb,sn30,"Handshake USB, baudrate 3M e no-timeout",,não,não,
-plataforma.inventario,dualsense,Inventário read-only do controle na interface e na CLI,,sim,sim,a-provar
-plataforma.inventario,pro,Inventário read-only do controle na interface e na CLI,,sim,sim,a-provar
+plataforma.inventario,dualsense,Inventário read-only do controle na interface e na CLI,,sim,sim,tests/unit/test_ipc_e_linha_de_comando.py
+plataforma.inventario,pro,Inventário read-only do controle na interface e na CLI,,sim,sim,tests/unit/test_ipc_e_linha_de_comando.py
 plataforma.inventario,sn30,Inventário read-only do controle na interface e na CLI,,parcial,parcial,
 plataforma.limitador_subcomando,dualsense,Limitador de subcomando (o que governa toda escrita),,parcial,parcial,
 plataforma.limitador_subcomando,pro,Limitador de subcomando (o que governa toda escrita),,não,não,
@@ -297,22 +297,22 @@ plataforma.porta.escrever_luz_do_mic,dualsense,Porta das extensões — acender 
 plataforma.porta.escrever_corpo,dualsense,Porta das extensões — escrever o som do jogo na vibração e a vibração ao apertar L2 e R2 (`escrever:corpo`),,parcial,parcial,
 plataforma.porta.escrever_alto_falante,dualsense,Porta das extensões — escrever a fonte e o volume do alto-falante (`escrever:alto_falante`),,parcial,parcial,
 plataforma.porta.escrever_mira,dualsense,Porta das extensões — escrever o peso da mira e o giroscópio ligado ou não (`escrever:mira`),,parcial,parcial,
-plataforma.probe,dualsense,Subir a probe (o controle EXISTIR para o sistema),,sim,sim,a-provar
+plataforma.probe,dualsense,Subir a probe (o controle EXISTIR para o sistema),,sim,sim,tests/unit/test_pads_virtuais.py
 plataforma.probe,pro,Subir a probe (o controle EXISTIR para o sistema),,sim,sim,a-provar
 plataforma.probe,sn30,Subir a probe (o controle EXISTIR para o sistema),,sim,desconhecido,a-provar
-plataforma.probe.retry,dualsense,Retry de probe,,sim,sim,a-provar
+plataforma.probe.retry,dualsense,Retry de probe,,sim,sim,tests/unit/test_entrada_do_controle.py
 plataforma.probe.retry,pro,Retry de probe,,não,sim,a-provar
 plataforma.probe.retry,sn30,Retry de probe,,não,parcial,
 plataforma.referencias_nintendo,dualsense,Referências a Nintendo em src/,,não,não,
 plataforma.referencias_nintendo,pro,Referências a Nintendo em src/,,não,não,
 plataforma.referencias_nintendo,sn30,Referências a Nintendo em src/,,não,não,
-plataforma.religar,dualsense,"Religar o controle que perdeu a probe (o -71 do cabo, a disputa do rádio)",,sim,sim,a-provar
+plataforma.religar,dualsense,"Religar o controle que perdeu a probe (o -71 do cabo, a disputa do rádio)",,sim,sim,tests/unit/test_cabo_e_portas.py
 plataforma.slot_jogador,dualsense,Slot / número de jogador atribuído pelo Hefesto,,parcial,parcial,
-plataforma.slot_jogador,pro,Slot / número de jogador atribuído pelo Hefesto,,sim,sim,a-provar
+plataforma.slot_jogador,pro,Slot / número de jogador atribuído pelo Hefesto,,sim,sim,tests/unit/test_pads_virtuais.py
 plataforma.slot_jogador,sn30,Slot / número de jogador atribuído pelo Hefesto,,parcial,parcial,
 plataforma.sniff,dualsense,Sniff / link policy do rádio,,não,não,
-plataforma.sniff,pro,Sniff / link policy do rádio,,não,sim,a-provar
-plataforma.sniff,sn30,Sniff / link policy do rádio,,não,sim,a-provar
+plataforma.sniff,pro,Sniff / link policy do rádio,,não,sim,tests/unit/test_radio.py
+plataforma.sniff,sn30,Sniff / link policy do rádio,,não,sim,tests/unit/test_radio.py
 plataforma.taxa_relatorios,dualsense,Taxa de relatórios de entrada,,parcial,parcial,
 plataforma.taxa_relatorios,pro,Taxa de relatórios de entrada,,não,não,
 plataforma.taxa_relatorios,sn30,Taxa de relatórios de entrada,,não,não,
@@ -323,12 +323,12 @@ plataforma.transporte_radio,dualsense,Transporte de rádio (tipo de link),,parci
 plataforma.transporte_radio,pro,Transporte de rádio (tipo de link),,não,não,
 plataforma.transporte_radio,sn30,Transporte de rádio (tipo de link),,não,não,
 plataforma.udev_autosuspend,dualsense,Regra udev — o controle nunca dorme no barramento USB,,parcial,não,
-plataforma.udev_autosuspend,pro,Regra udev — o controle nunca dorme no barramento USB,,sim,não,a-provar
-plataforma.udev_autosuspend,sn30,Regra udev — o controle nunca dorme no barramento USB,,sim,não,a-provar
+plataforma.udev_autosuspend,pro,Regra udev — o controle nunca dorme no barramento USB,,sim,não,tests/unit/test_cabo_e_portas.py
+plataforma.udev_autosuspend,sn30,Regra udev — o controle nunca dorme no barramento USB,,sim,não,tests/unit/test_cabo_e_portas.py
 plataforma.vigia_zumbi,dualsense,Vigia de zumbi (link de pé e controle mudo),,parcial,parcial,
 plataforma.vigia_zumbi,pro,Vigia de zumbi (link de pé e controle mudo),,não,parcial,
 plataforma.vigia_zumbi,sn30,Vigia de zumbi (link de pé e controle mudo),,não,parcial,
-plataforma.vpad,dualsense,Gamepad virtual (vpad) que o Hefesto cria,,sim,sim,a-provar
+plataforma.vpad,dualsense,Gamepad virtual (vpad) que o Hefesto cria,,sim,sim,tests/unit/test_pads_virtuais.py
 plataforma.vpad,pro,Gamepad virtual (vpad) que o Hefesto cria,,parcial,parcial,
 plataforma.vpad,sn30,Gamepad virtual (vpad) que o Hefesto cria,,parcial,parcial,
 toque.touchpad,dualsense,Touchpad — os pontos de toque,gamepad/dualsense,sim,sim,a-provar

@@ -4997,7 +4997,7 @@ def test_4_o_p2_e_o_p3_navegam_o_big_picture() -> None:
     assert teclado.entregas[-1] == frozenset({"dpad_up", "cross", "circle"})
     bp.rotear(d, P2, frozenset())
     assert teclado.entregas[-1] == frozenset({"dpad_up", "circle"}), (
-        "soltar a Cruz do P2 não podia soltar a seta que o P1 e o P3 seguram")
+        "plataforma.big_picture: soltar a Cruz do P2 não solta a seta do P1 e do P3")
 
 
 @pytest.mark.usefixtures("_o_modo_vivo_e_o_do_duble")

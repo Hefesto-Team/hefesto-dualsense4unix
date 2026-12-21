@@ -347,7 +347,7 @@ def test_a_abertura_que_falha_espera_o_recuo_e_vai_ao_diario_uma_vez(mesa: str) 
         asyncio.run(_girar(ctl, lambda: False, JANELA_S))
     falhas = [linha for linha in linhas if linha["event"] == "backend_open_one_failed"]
     assert len(connects) <= TETO_DE_CONNECTS, f"a volta girou sem recuo: {len(connects)}"
-    assert len(falhas) == 1, f"uma linha por volta no diário: {len(falhas)}"
+    assert len(falhas) == 1, f"plataforma.probe.retry: uma linha por volta: {len(falhas)}"
 
 
 @pytest.mark.usefixtures("_ambiente")
@@ -2575,6 +2575,39 @@ class TestFiacao:
 def test_faixas_estao_ordenadas_e_cobrem_a_escala() -> None:
     assert list(FAIXAS) == sorted(set(FAIXAS))
     assert FAIXAS[0] == 0 and FAIXAS[-1] == 100
+
+
+ONZE_DEGRAUS_DA_BATERIA = frozenset({*range(5, 100, 10), 100})
+
+
+@pytest.mark.parametrize(
+    ("tipo", "tamanho", "numero", "byte_da_bateria"),
+    [(ConnectionType.USB, 64, 0x01, 53), (ConnectionType.BT, 78, 0x31, 54)],
+    ids=["cabo", "rádio"],
+)
+def test_a_bateria_que_o_hefesto_le_sai_do_byte_do_proprio_transporte(
+    tipo: ConnectionType, tamanho: int, numero: int, byte_da_bateria: int
+) -> None:
+    h = bp._PinnedPyDualSense(b"/dev/hidraw9", is_edge=False)
+    h.state, h.battery, h.conType = DSState(), DSBattery(), tipo
+    h.is_edge, h.last_states = False, None
+    backend = PyDualSenseController.__new__(PyDualSenseController)
+    lido: dict[int, dict[str, object]] = {}
+    for status in range(0x30):
+        report = bytearray(tamanho)
+        report[0] = numero
+        report[byte_da_bateria] = status
+        h.readInput(report)
+        lido[status] = backend._carga(h, True)
+    assert {c["battery_pct"] for c in lido.values()} == ONZE_DEGRAUS_DA_BATERIA, (
+        "energia.bateria.degraus: o aparelho só diz onze níveis"
+    )
+    assert lido[0x15] == {"battery_pct": 55, "battery_state": "carregando"}, (
+        "energia.bateria.leitura_hefesto"
+    )
+    assert [lido[s]["battery_state"] for s in (0x09, 0x19, 0x29)] == [
+        "descarregando", "carregando", "cheio"
+    ], "energia.bateria.percentual"
 
 
 FIXTURE = (

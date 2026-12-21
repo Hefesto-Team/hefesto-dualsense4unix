@@ -83,9 +83,11 @@ UNIQ = "aa:bb:cc:00:00:01"
 HID_ID_DUALSENSE_NO_CABO = "0003:0000054C:00000CE6"
 
 
-def sysfs_de_mentira(no: str = "hidraw9") -> dict[str, Any]:
+def sysfs_de_mentira(
+    no: str = "hidraw9", hid_id: str = HID_ID_DUALSENSE_NO_CABO
+) -> dict[str, Any]:
     uevent = (
-        f"HID_ID={HID_ID_DUALSENSE_NO_CABO}\n"
+        f"HID_ID={hid_id}\n"
         "HID_NAME=Sony Interactive Entertainment DualSense Wireless Controller\n"
         "HID_PHYS=usb-0000:00:00.0-1/input3\n"
         f"HID_UNIQ={UNIQ}\n"
@@ -179,6 +181,27 @@ def test_mordida_1_com_o_no_escondido_a_cor_chega_pela_porta_do_broker(
         "o produto tem de PEDIR o nó ao broker — ele pediu " + repr(broker.pedidos)
     )
     assert len(aparelho.escritas) == 1, "um SET_FEATURE, nem zero nem dois"
+
+
+@pytest.mark.parametrize(
+    ("hid_id", "assinado"),
+    [(HID_ID_DUALSENSE_NO_CABO, False), ("0005:0000054C:00000CE6", True)],
+    ids=["cabo", "rádio"],
+)
+def test_a_cor_do_plastico_volta_do_aparelho_nos_dois_transportes(
+    tmp_path: Path, hid_id: str, assinado: bool
+) -> None:
+    arquivo = tmp_path / "hidraw9"
+    arquivo.write_bytes(b"")
+    perguntar, _broker, aparelho = porta_do_broker(arquivo)
+
+    cor = ler_pelo_cabo(UNIQ, **sysfs_de_mentira(hid_id=hid_id), perguntar=perguntar)
+
+    assert cor is not None and cor.nome == "Cosmic Red", "identidade.cor_do_aparelho"
+    assert len(aparelho.escritas) == 1
+    assert any(aparelho.escritas[0][-4:]) is assinado, (
+        "identidade.cor_do_aparelho: só o pedido do rádio leva a assinatura"
+    )
 
 
 def test_mordida_1_sem_broker_a_porta_direta_continua_servindo(

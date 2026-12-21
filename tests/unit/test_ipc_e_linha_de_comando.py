@@ -1052,6 +1052,25 @@ def test_list_sem_controles(mock_ipc: dict[str, Any]) -> None:
     assert "nenhum controle" in result.output.lower()
 
 
+def test_o_inventario_lista_o_pro_pelo_cabo_e_pelo_radio(mock_ipc: dict[str, Any]) -> None:
+    pro = {"name": "Pro Controller", "vid": "057e", "pid": "2009", "driver": "nintendo"}
+
+    def responder(metodo: str, _params: Any) -> Any:
+        if metodo == "controller.list":
+            return {"external": [{**pro, "bus": "usb"}, {**pro, "bus": "bluetooth"}]}
+        return {"controllers": [], "output_target_index": None}
+
+    mock_ipc["response"] = responder
+    result = runner.invoke(app, ["controller", "list", "--external"])
+    assert result.exit_code == 0
+    assert mock_ipc["calls"][-1] == ("controller.list", {"external": True})
+    linhas = [linha.strip() for linha in result.output.splitlines() if "057e:2009" in linha]
+    assert linhas == [
+        "Pro Controller — 057e:2009 — USB — driver nintendo",
+        "Pro Controller — 057e:2009 — BLUETOOTH — driver nintendo",
+    ], f"plataforma.inventario: {result.output}"
+
+
 def test_mouse_on_sem_parametros(mock_ipc: dict[str, Any]) -> None:
     mock_ipc["response"] = {"status": "ok", "enabled": True}
     result = runner.invoke(app, ["mouse", "on"])
@@ -2620,7 +2639,9 @@ def test_o_status_mostra_uma_linha_por_controle(servico: Any, n: int) -> None:
     for i in range(n):
         assert NOMES[i] in texto.output
         assert f"{90 - 20 * i}%" in texto.output
-    assert texto.output.count("USB") == min(n, 2) and texto.output.count("BT") == max(n - 2, 0)
+    assert texto.output.count("USB") == min(n, 2) and texto.output.count("BT") == max(n - 2, 0), (
+        "plataforma.inventario: cada controle diz o próprio transporte"
+    )
 
 
 @pytest.mark.parametrize("n", [1, 4])

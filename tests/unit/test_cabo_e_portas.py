@@ -6868,3 +6868,48 @@ def test_a_usb_c_fora_de_alcance_pela_metade_de_480_traz_as_duas(tmp_path: Path)
     porta = mapa.porta(LUGAR_DA_METADE_480)
     assert porta is not None and porta.fora, mapa.portas
     assert porta.nos == ("usb2-port1", "usb3-port2"), porta
+
+
+@pytest.mark.parametrize("vendor", ["057e", "2dc8"], ids=["pro", "sn30"])
+def test_o_cabo_do_pro_e_do_clone_nunca_dorme_pela_regra_do_udev(vendor: str) -> None:
+    regras = (RAIZ / "assets" / "81-hefesto-usb-power.rules").read_text(encoding="utf-8")
+    linha = next(
+        (r for r in regras.splitlines() if f'ATTR{{idVendor}}=="{vendor}"' in r), ""
+    )
+    termos = re.findall(r'([\w{}/]+)(==|=)"([^"]*)"', linha)
+    condicoes = {c: v for c, op, v in termos if op == "=="}
+    escritas = {c: v for c, op, v in termos if op == "="}
+    assert condicoes.get("SUBSYSTEM") == "usb" and condicoes.get("ENV{DEVTYPE}") == "usb_device", (
+        f"plataforma.udev_autosuspend: a regra vale para o aparelho USB: {linha!r}"
+    )
+    assert escritas == {
+        "ATTR{power/control}": "on", "ATTR{power/autosuspend_delay_ms}": "-1"
+    }, f"plataforma.udev_autosuspend: {escritas}"
+
+
+def test_o_controle_orfao_e_religado_no_rádio_e_no_cabo(tmp_path: Path) -> None:
+    hid, hid_drv = tmp_path / "hid", tmp_path / "hid_drivers"
+    usb, usb_drv = tmp_path / "usb", tmp_path / "usb_drivers"
+    radio, pro = "0005:054C:0CE6.0007", "0005:057E:2009.0008"
+    for no in (hid / radio, hid / pro, usb / "3-2:1.3", usb / "3-2"):
+        no.mkdir(parents=True)
+    (usb / "3-2:1.3" / "bInterfaceClass").write_text("03\n")
+    (usb / "3-2" / "idVendor").write_text("054c\n")
+    (usb / "3-2" / "devnum").write_text("9\n")
+    for bind in (hid_drv / "playstation" / "bind", usb_drv / "usbhid" / "bind"):
+        bind.parent.mkdir(parents=True)
+        bind.write_text("")
+    ambiente = {
+        **os.environ,
+        "HEFESTO_HID_DEVICES_DIR": str(hid), "HEFESTO_HID_DRIVERS_DIR": str(hid_drv),
+        "HEFESTO_USB_DEVICES_DIR": str(usb), "HEFESTO_USB_DRIVERS_DIR": str(usb_drv),
+        "HEFESTO_REBIND_STAMP_DIR": str(tmp_path / "selos"), "HEFESTO_BT_LOG_DEST": "none",
+    }
+    ambiente.pop("SUDO_UID", None)
+    ambiente.pop("SUDO_USER", None)
+    subprocess.run(
+        ["bash", str(RAIZ / "scripts" / "bt_rebind_orphans.sh")],
+        env=ambiente, check=True, timeout=30, capture_output=True,
+    )
+    assert (hid_drv / "playstation" / "bind").read_text() == radio, "plataforma.religar no rádio"
+    assert (usb_drv / "usbhid" / "bind").read_text() == "3-2:1.3", "plataforma.religar no cabo"
