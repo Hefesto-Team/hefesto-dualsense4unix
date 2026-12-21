@@ -6691,7 +6691,7 @@ def _json(*partes: str) -> tuple[str, ...]:
     return ("pactl", "--format=json", "list", *partes)
 
 
-O_NO_NASCE_NO_MAXIMO_A_CEM = "NENHUM-NO-DO-PRODUTO-RENASCE-ACIMA-DE-CEM-01"
+O_NO_NASCE_NO_MAXIMO_A_CEM = "D-2112-OS-NOS-INTERNOS-NASCEM-SEM-MEMORIA-E-O-DE-QUEM-USA-NASCE-NO-MAXIMO-A-CEM"
 
 
 class _ServidorQueRepoe:
