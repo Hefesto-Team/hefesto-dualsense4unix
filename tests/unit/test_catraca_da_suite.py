@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import contextlib
 import csv
 import importlib.util
 import json
 import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -487,8 +489,37 @@ def test_o_lote_que_gasta_processamento_e_cortado_e_o_corte_nomeia_o_teste(tmp_p
     assert sorted(p.name for p in tmp_path.glob("lote-1*")) == ["lote-1", "lote-1.log"]
 
 
+def test_o_corte_leva_o_neto_que_gasta_junto_com_o_pytest(tmp_path):
+    pid = tmp_path / "neto.pid"
+    corpo = (
+        "import subprocess, sys, time\n\n\ndef test_neto():\n"
+        "    neto = subprocess.Popen([sys.executable, '-c', 'while True: pass'])\n"
+        f"    open({str(pid)!r}, 'w').write(str(neto.pid))\n"
+        "    time.sleep(120)\n"
+    )
+    feito = _lote(tmp_path, corpo, HEFESTO_TETO_DO_LOTE_S="3")
+    neto = int(pid.read_text())
+    try:
+        assert "CORTADO pelo teto de 3 s de processamento" in feito.stdout
+        assert re.search(r"parou em: \S*test_do_lote\.py::test_neto ", feito.stdout)
+        fim = time.monotonic() + 5
+        while _vivo(neto) and time.monotonic() < fim:
+            time.sleep(0.2)
+        assert not _vivo(neto)
+    finally:
+        with contextlib.suppress(OSError):
+            os.kill(neto, signal.SIGKILL)
+
+
+def _vivo(pid: int) -> bool:
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(") ", 1)[1].split()[0] != "Z"
+    except (OSError, IndexError):
+        return False
+
+
 def test_o_lote_que_dorme_alem_do_teto_nao_e_cortado_e_diz_o_nome(tmp_path):
-    feito = _lote(tmp_path, DORME, HEFESTO_TETO_DO_LOTE_S="3")
+    feito = _lote(tmp_path, DORME, HEFESTO_TETO_DO_LOTE_S="3", HEFESTO_RELOGIO_DO_LOTE_S="60")
     assert feito.returncode == 1
     assert "CORTADO" not in feito.stdout
     assert "test_reprova" in feito.stdout
@@ -508,7 +539,7 @@ def _com_jogo_de_mentira(
     jogo = subprocess.Popen(["bash", "-c", f"exec -a {marca} sleep 60"])
     try:
         time.sleep(0.3)
-        ambiente = {**os.environ, "RAIZ_DO_TMP": str(tmp_path), "JOGO_ABERTO": marca}
+        ambiente = {**os.environ, "RAIZ_DO_TMP": str(tmp_path), "JOGO_ABERTO": "", "JOGO_ABERTO_PADRAO": marca}
         ambiente.pop("LISTAR_O_WEBKIT", None)
         if listar:
             ambiente["LISTAR_O_WEBKIT"] = "1"
@@ -539,7 +570,7 @@ def test_a_suite_inteira_espera_o_jogo_fechar(tmp_path):
 
 def test_a_chamada_sem_arquivo_nao_vira_a_suite(tmp_path):
     assert A_LISTA_DO_WEBKIT_SEGUE_SEM_ARQUIVO
-    ambiente = {**os.environ, "RAIZ_DO_TMP": str(tmp_path), "JOGO_ABERTO": f"nenhum-jogo-{os.getpid()}"}
+    ambiente = {**os.environ, "RAIZ_DO_TMP": str(tmp_path), "JOGO_ABERTO": "", "JOGO_ABERTO_PADRAO": f"nenhum-jogo-{os.getpid()}"}
     for chave in ("LISTAR_O_WEBKIT", "LISTAR_A_SUITE", "SUITE_INTEIRA"):
         ambiente.pop(chave, None)
     feito = subprocess.run(
@@ -552,7 +583,7 @@ def test_a_chamada_sem_arquivo_nao_vira_a_suite(tmp_path):
 
 @pytest.mark.parametrize("pedido", [["--tudo"], []])
 def test_o_pedido_explicito_monta_a_suite_inteira(tmp_path, pedido):
-    ambiente = {**os.environ, "RAIZ_DO_TMP": str(tmp_path), "LISTAR_A_SUITE": "1", "JOGO_ABERTO": f"nenhum-{os.getpid()}"}
+    ambiente = {**os.environ, "RAIZ_DO_TMP": str(tmp_path), "LISTAR_A_SUITE": "1", "JOGO_ABERTO": "", "JOGO_ABERTO_PADRAO": f"nenhum-{os.getpid()}"}
     ambiente.pop("LISTAR_O_WEBKIT", None)
     ambiente.pop("SUITE_INTEIRA", None)
     if not pedido:
@@ -569,17 +600,23 @@ def test_o_pedido_explicito_monta_a_suite_inteira(tmp_path, pedido):
 JOGO_ABERTO = RAIZ / "scripts" / "jogo-aberto.sh"
 
 
+def _jogo_aberto(marca: str, forca: str = "") -> int:
+    ambiente = {**os.environ, "JOGO_ABERTO": forca, "JOGO_ABERTO_PADRAO": marca}
+    return subprocess.run(["bash", str(JOGO_ABERTO)], env=ambiente, timeout=30).returncode
+
+
 def test_o_jogo_aberto_tem_uma_fonte_so(tmp_path):
     marca = f"jogo-de-mentira-{os.getpid()}-{tmp_path.name}"
-    sem = subprocess.run(["bash", str(JOGO_ABERTO)], env={**os.environ, "JOGO_ABERTO": marca}, timeout=30)
+    sem = (_jogo_aberto(marca), _jogo_aberto(marca, "1"), _jogo_aberto(marca, "sim"))
     jogo = subprocess.Popen(["bash", "-c", f"exec -a {marca} sleep 60"])
     try:
         time.sleep(0.3)
-        com = subprocess.run(["bash", str(JOGO_ABERTO)], env={**os.environ, "JOGO_ABERTO": marca}, timeout=30)
+        com = (_jogo_aberto(marca), _jogo_aberto(marca, "0"), _jogo_aberto(marca, "não"))
     finally:
         jogo.kill()
         jogo.wait()
-    assert (sem.returncode, com.returncode) == (1, 0)
+    assert sem == (1, 0, 0)
+    assert com == (0, 1, 1)
     assert "SteamLaunch AppId=" not in SCRIPT.read_text()
     assert "jogo-aberto.sh" in SCRIPT.read_text()
 
@@ -603,8 +640,16 @@ ESCREVENTE = (
 ESCREVENTE_CURTO = ESCREVENTE.replace("time.time() + 60", "time.time() + 4")
 
 
+def _programa(pasta: Path, nome: str, corpo: str) -> Path:
+    pasta.mkdir(exist_ok=True)
+    programa = pasta / nome
+    programa.write_text(corpo)
+    return programa
+
+
 def _canario_com_escrevente(
-    tmp_path: Path, nome: str | None, corpo: str, *, de_outro_lar: bool = False, escrevente: bool = True
+    tmp_path: Path, nome: str | None, corpo: str, *, de_outro_lar: bool = False, escrevente: bool = True,
+    argumentos: tuple[str, ...] = ("daemon", "start"),
 ) -> subprocess.CompletedProcess:
     lar = tmp_path / "lar"
     alvo = lar / ".config" / "hefesto-dualsense4unix" / "mods" / "imersao" / "em-cena"
@@ -625,8 +670,9 @@ def _canario_com_escrevente(
         ambiente.pop(chave, None)
     outro = tmp_path / "outro-lar"
     outro.mkdir()
+    programa = _programa(tmp_path / "servico", nome or "escrevente.py", ESCREVENTE)
     lancado = subprocess.Popen(
-        [sys.executable, "-c", ESCREVENTE, str(alvo), *([nome, "daemon", "start"] if nome else [])],
+        [sys.executable, str(programa), str(alvo), *argumentos],
         env={**ambiente, "HOME": str(outro if de_outro_lar else lar)}, start_new_session=True,
     ) if escrevente else None
     try:
@@ -674,6 +720,12 @@ def test_o_filho_do_teste_com_o_lar_real_reprova_mesmo_com_o_servico_vivo(tmp_pa
     assert feito.returncode == 1
 
 
+def test_o_nome_do_servico_so_como_argumento_nao_explica_a_escrita(tmp_path):
+    feito = _canario_com_escrevente(tmp_path, None, ESPERA, argumentos=("-u", "hefesto-dualsense4unix"))
+    assert "CANARIO-FS-01: a suíte ESCREVEU" in feito.stdout, feito.stdout[-3000:]
+    assert feito.returncode == 1
+
+
 def test_o_servico_de_outro_lar_nao_explica_a_escrita(tmp_path):
     feito = _canario_com_escrevente(tmp_path, "hefesto-dualsense4unix", ESPERA, de_outro_lar=True)
     assert "CANARIO-FS-01: a suíte ESCREVEU" in feito.stdout, feito.stdout[-3000:]
@@ -681,16 +733,17 @@ def test_o_servico_de_outro_lar_nao_explica_a_escrita(tmp_path):
 
 
 SOLTA_UM_SERVICO = (
-    "import os, sys, time\n\nESCREVENTE = ESCRITO\n\n\ndef test_solta():\n"
+    "import os, sys, time\n\n\ndef test_solta():\n"
     "    alvo = os.path.join(LAR, '.config', 'hefesto-dualsense4unix', 'mods', 'imersao', 'em-cena')\n"
-    "    os.posix_spawn(sys.executable, [sys.executable, '-c', ESCREVENTE, alvo, 'hefesto-dualsense4unix', 'daemon'],\n"
+    "    os.posix_spawn(sys.executable, [sys.executable, PROGRAMA, alvo, 'daemon', 'start'],\n"
     "                   {**os.environ, 'HOME': LAR})\n"
     "    time.sleep(1)\n"
 )
 
 
 def test_o_servico_que_o_proprio_teste_lancou_nao_explica_a_escrita(tmp_path):
-    corpo = SOLTA_UM_SERVICO.replace("ESCRITO", repr(ESCREVENTE_CURTO))
+    programa = _programa(tmp_path / "curto", "hefesto-dualsense4unix", ESCREVENTE_CURTO)
+    corpo = SOLTA_UM_SERVICO.replace("PROGRAMA", repr(str(programa)))
     feito = _canario_com_escrevente(tmp_path, None, corpo, escrevente=False)
     assert "CANARIO-FS-01: a suíte ESCREVEU" in feito.stdout, feito.stdout[-3000:]
     assert "em-cena" in feito.stdout.split("a suíte ESCREVEU", 1)[1]

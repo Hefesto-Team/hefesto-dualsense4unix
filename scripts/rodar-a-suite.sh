@@ -26,23 +26,30 @@ vigiar() {
     if [ "$cpu" -ge "$teto" ]; then echo "pelo teto de $teto s de processamento" > "$corte"
     elif [ $((SECONDS - inicio)) -ge "$relogio" ]; then echo "pelo relógio de $relogio s, parado com $cpu s de processamento" > "$corte"
     else continue; fi
-    kill -TERM "$pid" 2> /dev/null; sleep 10; kill -KILL "$pid" 2> /dev/null; return
+    cortar_o_grupo "$pid"; return
   done
 }
 
+cortar_o_grupo() {
+  local espera=10
+  kill -TERM -- "-$1" 2> /dev/null || return 0
+  while [ "$espera" -gt 0 ]; do sleep 1; kill -0 -- "-$1" 2> /dev/null || return 0; espera=$((espera - 1)); done
+  kill -KILL -- "-$1" 2> /dev/null
+}
+
 pytest_vigiado() {
-  local pid vigia rc
+  local vigia rc
   rm -f "$lote.corte" "$lote.marca"
   mkdir -p "$tmp/.marca" && printf '%s\n' "$MARCA_DO_LOTE" > "$tmp/.marca/hefesto_marca_do_lote.py"
   # shellcheck disable=SC2046
   TMPDIR="$tmp" MARCA_DO_LOTE="$lote.marca" PYTHONPATH="$tmp/.marca${PYTHONPATH:+:$PYTHONPATH}" \
-    "$PY" -m pytest -q -p no:cacheprovider -p hefesto_marca_do_lote $(cat "$1") > "$2" 2>&1 &
-  pid=$!
-  vigiar "$pid" "$lote.corte" &
+    setsid -w "$PY" -m pytest -q -p no:cacheprovider -p hefesto_marca_do_lote $(cat "$1") > "$2" 2>&1 &
+  PYTEST_DO_LOTE=$!
+  vigiar "$PYTEST_DO_LOTE" "$lote.corte" > /dev/null 2>&1 &
   vigia=$!
-  wait "$pid"; rc=$?
-  kill "$vigia" 2> /dev/null; wait "$vigia" 2> /dev/null
-  [ ! -s "$lote.corte" ] || rc=124
+  wait "$PYTEST_DO_LOTE"; rc=$?
+  if [ -s "$lote.corte" ]; then wait "$vigia"; rc=124; else kill "$vigia" 2> /dev/null; wait "$vigia" 2> /dev/null; fi
+  PYTEST_DO_LOTE=
   return "$rc"
 }
 
@@ -52,7 +59,7 @@ rodar_um() {
   if [ "${#tmp}" -le 20 ]; then mkdir -p "$tmp"; else tmp=$(mktemp -d /tmp/l.XXXXXX) || return 2; fi
   TMP_DO_LOTE=$tmp
   trap 'rm -rf --one-file-system "$TMP_DO_LOTE"' EXIT
-  trap 'exit 143' TERM INT
+  trap '[ -z "${PYTEST_DO_LOTE:-}" ] || cortar_o_grupo "$PYTEST_DO_LOTE"; exit 143' TERM INT
   pytest_vigiado "$lote" "$lote.log"
   rc=$?
   if [ "$rc" = 124 ]; then

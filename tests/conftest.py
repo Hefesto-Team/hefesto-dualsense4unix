@@ -3931,8 +3931,17 @@ def _e_do_servico(pid: int, lar: str) -> bool:
         return False
     if os.fsencode(f"HOME={lar}") not in ambiente:
         return False
-    nomes = (os.path.basename(os.fsdecode(arg)) for arg in argv)
-    return any(n in _ENTRADAS_DO_SERVICO or n.startswith("hefesto_dualsense4unix.") for n in nomes)
+    programa = _o_programa([os.path.basename(os.fsdecode(arg)) for arg in argv if arg])
+    return programa in _ENTRADAS_DO_SERVICO or programa.split(".")[0] == "hefesto_dualsense4unix"
+
+
+def _o_programa(nomes: list[str]) -> str:
+    if nomes and nomes[0].startswith("python"):
+        nomes = nomes[1:]
+        while nomes and nomes[0].startswith("-") and nomes[0] != "-m":
+            nomes = nomes[1:]
+        nomes = nomes[1:] if nomes[:1] == ["-m"] else nomes
+    return nomes[0] if nomes else ""
 
 
 def o_servico_vivo(lar: str) -> bool:
