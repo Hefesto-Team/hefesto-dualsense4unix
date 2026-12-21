@@ -2018,7 +2018,9 @@ def _report(
 
 
 class _Fio:
-    def __init__(self, produto: int, calibracao: bytes | None = None, jogador: int = 1) -> None:
+    def __init__(
+        self, produto: int, calibracao: bytes | None = None, jogador: int = 1, lido: Any = None,
+    ) -> None:
         self.relogio = _Relogio()
         self._leitura, self._escrita = os.pipe()
         os.set_blocking(self._leitura, False)
@@ -2035,7 +2037,8 @@ class _Fio:
         self.pad._game_open = True
         self.jogo = True
         self.leitor = PhysicalReportReader(
-            lambda: None, self.pad, time_fn=self.relogio, jogo_aberto=lambda: self.jogo
+            lambda: None, self.pad, time_fn=self.relogio, jogo_aberto=lambda: self.jogo,
+            pad_lido=lido and lido(self.pad),
         )
 
     def chega(self, report: bytes) -> None:
@@ -2071,8 +2074,9 @@ def abrir() -> Iterator[type[_Fio]]:
     class _Aberto(_Fio):
         def __init__(
             self, produto: int, calibracao: bytes | None = None, jogador: int = 1,
+            lido: Any = None,
         ) -> None:
-            super().__init__(produto, calibracao, jogador)
+            super().__init__(produto, calibracao, jogador, lido)
             abertos.append(self)
 
     yield _Aberto
@@ -2157,9 +2161,77 @@ def test_todo_leitor_do_servico_pergunta_o_jogo_ao_sinal_de_jogo() -> None:
             jogo = next((k.value for k in no.keywords if k.arg == "jogo_aberto"), None)
             corpo = jogo.body if isinstance(jogo, ast.Lambda) else None
             chama = corpo.func.id if isinstance(corpo, ast.Call) and isinstance(corpo.func, ast.Name) else ""
-            achados[f"{arquivo.relative_to(raiz)}:{no.lineno}"] = chama
+            lido = next((k.value for k in no.keywords if k.arg == "pad_lido"), None)
+            pergunta = lido.func.id if isinstance(lido, ast.Call) and isinstance(lido.func, ast.Name) else ""
+            achados[f"{arquivo.relative_to(raiz)}:{no.lineno}"] = f"{chama} {pergunta}"
     assert len(achados) >= 2
-    assert {lugar: chama for lugar, chama in achados.items() if chama != "_autoridade_do_jogo"} == {}
+    certo = "_autoridade_do_jogo quem_le_o_movimento"
+    assert {lugar: chama for lugar, chama in achados.items() if chama != certo} == {}
+
+
+SO_O_PAD_QUE_UM_JOGO_LE = "D-2112-O-MOVIMENTO-VAI-SO-AO-PAD-QUE-UM-JOGO-LE"
+
+
+def _segura(raiz: Path, pid: int, comm: str, no: Path) -> None:
+    pasta = raiz / str(pid) / "fd"
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta.parent / "comm").write_text(comm, encoding="utf-8")
+    (pasta.parent / "cmdline").write_text(comm, encoding="utf-8")
+    (pasta / str(len(list(pasta.iterdir())) + 3)).symlink_to(no)
+
+
+def _ate(condicao: Any) -> bool:
+    prazo = time.monotonic() + 2.0
+    while not condicao() and time.monotonic() < prazo:
+        time.sleep(0.005)
+    return bool(condicao())
+
+
+@pytest.mark.parametrize("transporte", ["cabo", "radio"])
+def test_com_jogo_aberto_o_movimento_vai_so_ao_pad_que_um_jogo_le(
+    abrir: type[_Fio], tmp_path: Path, transporte: str,
+) -> None:
+    from hefesto_dualsense4unix.integrations import quem_segura_o_pad as qsp
+
+    assert SO_O_PAD_QUE_UM_JOGO_LE
+    raiz, nos = tmp_path / "proc", {}
+    for j in (1, 2):
+        for parte in ("evdev", "hidraw", "movimento"):
+            nos[j, parte] = tmp_path / f"{parte}{j}"
+            nos[j, parte].write_text("", encoding="utf-8")
+    quem = qsp.QuemSeguraOsPads()
+    fios = {j: abrir(_PRODUTOS["dualsense"], jogador=j, lido=lambda pad: lambda: quem.le_o_movimento(pad)) for j in (1, 2)}
+    pads = {f"p{j}": fio.pad for j, fio in fios.items()}
+    jogador = {fio.pad.mac: j for j, fio in fios.items()}
+    opcoes = {"raiz_proc": str(raiz), "meu_pid": 1, "resolver": lambda uniq, **_k: {
+        parte: str(nos[jogador[uniq], parte]) for parte in ("evdev", "hidraw", "movimento")}}
+    raiz.mkdir()
+    _segura(raiz, 30, "steam", nos[1, "hidraw"])
+    _segura(raiz, 40, "jogo.exe", nos[1, "evdev"])
+    _segura(raiz, 40, "jogo.exe", nos[2, "evdev"])
+    quem(pads, **opcoes)
+    for n in range(1, 101):
+        for fio in fios.values():
+            fio.chega(_report(transporte, n, _GIRO_A if n % 2 else _GIRO_B, 4000 + n * 1250, clique=n == 100))
+    for fio in fios.values():
+        lidos = fio.tudo_que_o_jogo_leu()
+        assert not _o_giro_chegou(lidos) and fio.pad.motion_forward_count == 0
+        assert any(r[1 + BUTTONS2_OFFSET] & 0x02 for r in lidos)
+    with open(nos[2, "movimento"], "rb"):
+        _segura(raiz, 40, "jogo.exe", nos[2, "movimento"])
+        assert _ate(lambda: quem.le_o_movimento(fios[2].pad))
+        for fio in fios.values():
+            fio.chega(_report(transporte, 101, _GIRO_A, 300000))
+        assert [r[_GIRO_E_ACELEROMETRO] for r in fios[2].o_jogo_leu()] == [_GIRO_A]
+        assert not _o_giro_chegou(fios[1].tudo_que_o_jogo_leu())
+        quem(pads, **opcoes)
+        assert quem.le_o_movimento(fios[2].pad) and not quem.le_o_movimento(fios[1].pad)
+    (raiz / "40" / "fd" / "5").unlink()
+    assert _ate(lambda: (quem(pads, **opcoes), not quem.le_o_movimento(fios[2].pad))[1])
+    for fio in fios.values():
+        fio.chega(_report(transporte, 102, _GIRO_B, 301250))
+        assert not _o_giro_chegou(fio.tudo_que_o_jogo_leu())
+    assert fios[2].pad.motion_streaming is False
 
 
 class _PadQueConta:

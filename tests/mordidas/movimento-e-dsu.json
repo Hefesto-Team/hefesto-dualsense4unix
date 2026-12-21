@@ -116,11 +116,18 @@
    "antigos": [
     "tests/unit/test_o_movimento_chega_ao_jogo_pelo_cabo.py"
    ]
+  },
+  {
+   "o_que": "com jogo aberto o movimento vai só ao pad que um jogo lê, pergunta feita por pad",
+   "arquivo": "src/hefesto_dualsense4unix/core/physical_report_reader.py",
+   "de": "        return self._jogo_agora() and self._alguem_le()\n",
+   "para": "        return self._jogo_agora()\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 148000,
-  "porque": "os 13 antigos somam 147 437 letras; a junção só tirou o que se repetia, deixou um caminho da interface no sys.path em vez de três e tirou a exigência do GTK do cartão dos sensores, que não carrega o GTK"
+  "valor": 151000,
+  "porque": "os 13 antigos somam 147 437 letras; a junção só tirou o que se repetia, deixou um caminho da interface no sys.path em vez de três e tirou a exigência do GTK do cartão dos sensores, que não carrega o GTK; 21/12/2026: sobe para 151 000 com a régua do movimento que vai só ao pad que um jogo lê (D-2112-O-MOVIMENTO-VAI-SO-AO-PAD-QUE-UM-JOGO-LE), 3,4 mil letras"
  }
 }

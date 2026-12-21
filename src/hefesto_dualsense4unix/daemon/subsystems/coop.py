@@ -1403,6 +1403,9 @@ class CoopManager:
         from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
             make_broker_opener,
         )
+        from hefesto_dualsense4unix.integrations.quem_segura_o_pad import (
+            quem_le_o_movimento,
+        )
 
         daemon = self._daemon
         reader = PhysicalReportReader(
@@ -1410,6 +1413,7 @@ class CoopManager:
             vpad=vpad,
             opener=make_broker_opener(daemon),
             jogo_aberto=lambda: _autoridade_do_jogo(daemon),
+            pad_lido=quem_le_o_movimento(daemon, vpad),
         )
         reader.start()
         player.motion_reader = reader

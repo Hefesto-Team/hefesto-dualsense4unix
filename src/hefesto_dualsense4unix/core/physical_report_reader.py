@@ -388,12 +388,14 @@ class PhysicalReportReader:
         vpad: Any,
         *,
         jogo_aberto: Callable[[], bool],
+        pad_lido: Callable[[], bool] | None = None,
         time_fn: Callable[[], float] = time.monotonic,
         opener: Callable[[str], int] | None = None,
     ) -> None:
         self._path_provider = path_provider
         self._vpad = vpad
         self._jogo_aberto = jogo_aberto
+        self._pad_lido = pad_lido
         self._repassando: bool | None = None
         self._time_fn = time_fn
         self._opener: Callable[[str], int] = (
@@ -734,8 +736,20 @@ class PhysicalReportReader:
             logger.debug("motion_reader_jogo_nao_respondeu", err=str(exc))
             return True
 
+    def _alguem_le(self) -> bool:
+        if self._pad_lido is None:
+            return True
+        try:
+            return bool(self._pad_lido())
+        except Exception as exc:
+            logger.debug("motion_reader_leitor_nao_respondeu", err=str(exc))
+            return True
+
+    def _repasse_pedido(self) -> bool:
+        return self._jogo_agora() and self._alguem_le()
+
     def _fonte_que_serve(self, path: str) -> FonteDoLote | None:
-        if self._jogo_agora():
+        if self._repasse_pedido():
             return None
         fonte = fonte_do_lote(path)
         if fonte is None or not fonte.fresca(time.monotonic()):
@@ -782,7 +796,7 @@ class PhysicalReportReader:
             self._lote_alcancou = comecou_em
         if not self._no_lote:
             self._wake()
-        elif self._jogo_agora():
+        elif self._repasse_pedido():
             self._pedir_o_fd = True
             self._wake()
 
@@ -797,7 +811,7 @@ class PhysicalReportReader:
         )
         try:
             while not self._stop_flag.is_set() and not self._reopen_flag.is_set():
-                if self._pedir_o_fd or self._jogo_agora():
+                if self._pedir_o_fd or self._repasse_pedido():
                     return
                 if not fonte.viva or self._fonte is not fonte:
                     logger.info("motion_reader_lote_caiu", path=path)
@@ -1024,7 +1038,7 @@ class PhysicalReportReader:
         self._maybe_emit(window)
 
     def _seguir_o_jogo(self) -> bool:
-        jogo = self._jogo_agora()
+        jogo = self._repasse_pedido()
         if jogo == self._repassando:
             return jogo
         self._repassando = jogo
@@ -1035,13 +1049,15 @@ class PhysicalReportReader:
         self._reset_jack()
         self._reset_battery()
         if not jogo:
-            self._fechar_a_sessao_de_jogo(motivo="jogo_fechou")
+            self._fechar_a_sessao_de_jogo(motivo="ninguem_le")
         with contextlib.suppress(Exception):
             self._vpad.set_motion_streaming(jogo)
         logger.info(
             "motion_reader_repasse",
             player=getattr(self._vpad, "player", "?"),
-            jogo_aberto=jogo,
+            repassa=jogo,
+            jogo_aberto=self._jogo_agora(),
+            lido=self._alguem_le(),
         )
         return jogo
 

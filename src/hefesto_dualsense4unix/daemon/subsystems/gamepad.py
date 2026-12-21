@@ -1134,6 +1134,7 @@ def start_motion_reader(daemon: DaemonProtocol, device: Any) -> None:
     from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
         make_broker_opener,
     )
+    from hefesto_dualsense4unix.integrations.quem_segura_o_pad import quem_le_o_movimento
 
     def _primary_hidraw() -> str | None:
         try:
@@ -1147,6 +1148,7 @@ def start_motion_reader(daemon: DaemonProtocol, device: Any) -> None:
         vpad=device,
         opener=make_broker_opener(daemon),
         jogo_aberto=lambda: _autoridade_do_jogo(daemon),
+        pad_lido=quem_le_o_movimento(daemon, device),
     )
     if not reader.start():  # pragma: no cover
         return
