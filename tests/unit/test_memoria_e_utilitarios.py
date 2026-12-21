@@ -852,3 +852,93 @@ def test_a_primeira_volta_lenta_depois_de_uma_janela_limpa_sai_na_hora() -> None
     janelas.agora += lc.JANELA_DO_AGREGADO_S * 10
     janelas.dizer("laco_lento", ms=170, tarefa="laco", onde="")
     assert len(janelas.linhas("laco_lento")) == 3
+
+
+def test_o_diario_e_o_resumo_do_agregado_vao_ao_stderr_e_nada_ao_stdout(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    lc.get_logger("regua").warning("linha_da_regua_do_stderr")
+    janela = lc._Janela(0.0, 1.0)
+    janela.contagem, janela.nivel = 1, "warning"
+    janela.recente = {"event": "resumo_da_regua_do_stderr"}
+    lc.AgregadoDoDiario(eventos={})._escrever(janela)
+    saida = capsys.readouterr()
+    assert saida.out == ""
+    assert "linha_da_regua_do_stderr" in saida.err and "resumo_da_regua_do_stderr" in saida.err
+
+
+_CHAVE_QUE_ATRAVESSA = ("evdev_ressincronizado", repr("/regua/janela-que-atravessa"), repr(True))
+_A_JANELA_ABRIU: list[bool] = []
+
+
+def test_a_janela_do_diario_abre_no_teste_que_loga() -> None:
+    for _ in range(2):
+        lc.get_logger("regua").info(
+            "evdev_ressincronizado", path="/regua/janela-que-atravessa", botoes=0, mudou=True)
+    assert lc._AGREGADO._janelas[_CHAVE_QUE_ATRAVESSA].contagem == 1
+    _A_JANELA_ABRIU.append(True)
+
+
+def test_a_janela_do_teste_anterior_nao_escreve_neste() -> None:
+    assert _A_JANELA_ABRIU, "roda logo depois do test_a_janela_do_diario_abre_no_teste_que_loga"
+    assert _CHAVE_QUE_ATRAVESSA not in lc._AGREGADO._janelas
+    assert _CHAVE_QUE_ATRAVESSA not in lc._AGREGADO._ultimas
+
+
+def _os_comandos_de_json() -> list[str]:
+    import typer
+
+    from hefesto_dualsense4unix.cli.app import app
+
+    def andar(comando: Any, caminho: list[str]) -> Any:
+        if hasattr(comando, "commands"):
+            for nome, sub in comando.commands.items():
+                yield from andar(sub, [*caminho, nome])
+        elif any("--json" in getattr(p, "opts", ()) for p in comando.params):
+            yield " ".join(caminho)
+
+    return sorted(c for c in andar(typer.main.get_command(app), []) if c != "doctor")
+
+
+class _SemHidraw:
+    def connect(self) -> None:
+        raise OSError(errno.ENODEV, "sem controle de mentira")
+
+    def disconnect(self) -> None:
+        return None
+
+
+def _o_servico(resposta: str) -> Any:
+    from hefesto_dualsense4unix.cli.ipc_client import IpcError
+
+    erros = {
+        "parado": ConnectionRefusedError(errno.ECONNREFUSED, "serviço de mentira parado"),
+        "mudo": OSError(errno.EIO, "serviço de mentira mudo"),
+        "recusou": IpcError(-32603, "serviço de mentira recusou"),
+    }
+
+    def chamar(*_a: Any, **_k: Any) -> Any:
+        if resposta in erros:
+            raise erros[resposta]
+        return {}
+
+    return chamar
+
+
+@pytest.mark.parametrize("resposta", ["parado", "mudo", "recusou", "sem-dado"])
+@pytest.mark.parametrize("comando", _os_comandos_de_json())
+def test_a_saida_json_e_so_json_no_stdout_e_o_erro_vai_ao_stderr(
+        monkeypatch: pytest.MonkeyPatch, comando: str, resposta: str) -> None:
+    from typer.testing import CliRunner
+
+    from hefesto_dualsense4unix.app import ipc_bridge
+    from hefesto_dualsense4unix.cli.app import app
+    from hefesto_dualsense4unix.core import backend_pydualsense
+
+    monkeypatch.setattr(ipc_bridge, "_run_call", _o_servico(resposta))
+    monkeypatch.setattr(backend_pydualsense, "PyDualSenseController", _SemHidraw)
+    feito = CliRunner().invoke(app, [*comando.split(), "--json"])
+    assert feito.exception is None or isinstance(feito.exception, SystemExit), feito.exception
+    if feito.exit_code:
+        assert feito.stdout == "" and feito.stderr.strip(), (feito.stdout, feito.stderr)
+    else:
+        json.loads(feito.stdout)

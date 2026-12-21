@@ -2144,6 +2144,23 @@ def _nenhum_leitor_fisico_atravessa() -> Iterator[None]:
                 leitor.stop()
 
 
+def _esquecer_as_janelas_do_diario() -> None:
+    modulo = sys.modules.get("hefesto_dualsense4unix.utils.logging_config")
+    agregado = getattr(modulo, "_AGREGADO", None) if modulo else None
+    if agregado is None:
+        return
+    with agregado._trava:
+        agregado._janelas.clear()
+        agregado._ultimas.clear()
+
+
+@pytest.fixture(autouse=True)
+def _nenhuma_janela_do_diario_atravessa() -> Iterator[None]:
+    _esquecer_as_janelas_do_diario()
+    yield
+    _esquecer_as_janelas_do_diario()
+
+
 def _aposentar_os_avisos_do_volume() -> None:
     modulo = sys.modules.get("hefesto_dualsense4unix.integrations.audio_control")
     if modulo is None:

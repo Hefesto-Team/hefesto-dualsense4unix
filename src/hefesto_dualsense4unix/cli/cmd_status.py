@@ -7,6 +7,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from hefesto_dualsense4unix.cli.chamada_ao_servico import console_do_erro
 from hefesto_dualsense4unix.core.bateria import COR_NO_TERMINAL, faixa_da_bateria
 from hefesto_dualsense4unix.utils import identidade
 
@@ -38,7 +39,8 @@ def _status_ou_sair() -> dict[str, Any] | None:
     try:
         return _daemon_status_via_ipc()
     except DaemonNaoRespondeuError as exc:
-        console.print(f"[red]{exc}[/red] — confira o serviço: `hefesto-dualsense4unix doctor`")
+        console_do_erro.print(
+            f"[red]{exc}[/red] — confira o serviço: `hefesto-dualsense4unix doctor`")
         raise typer.Exit(code=1) from exc
 
 
@@ -143,7 +145,7 @@ def _fallback_hardware_read() -> dict[str, Any]:
             with contextlib.suppress(Exception):
                 controller.disconnect()
     except Exception as exc:
-        console.print(f"[red]sem controle disponivel: {exc}[/red]")
+        console_do_erro.print(f"[red]sem controle disponivel: {exc}[/red]")
         return sem_controle
 
 

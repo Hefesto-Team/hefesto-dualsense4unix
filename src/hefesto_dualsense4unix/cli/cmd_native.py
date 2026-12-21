@@ -20,7 +20,7 @@ def _call_sync(method: str, params: dict[str, Any] | None = None) -> Any:
         prazo_vencido,
         teto_da_linha_de_comando,
     )
-    from hefesto_dualsense4unix.cli.chamada_ao_servico import dizer_se_nao_guardou
+    from hefesto_dualsense4unix.cli.chamada_ao_servico import console_do_erro, dizer_se_nao_guardou
     from hefesto_dualsense4unix.cli.ipc_client import IpcError
 
     try:
@@ -29,12 +29,12 @@ def _call_sync(method: str, params: dict[str, Any] | None = None) -> Any:
         return corpo
     except IpcError as exc:
         if prazo_vencido(exc):
-            console.print(f"[yellow]{FRASE_DO_PRAZO_VENCIDO}[/yellow]")
+            console_do_erro.print(f"[yellow]{FRASE_DO_PRAZO_VENCIDO}[/yellow]")
             raise typer.Exit(code=2) from None
-        console.print(f"[red]daemon recusou chamada:[/red] {exc.message}")
+        console_do_erro.print(f"[red]daemon recusou chamada:[/red] {exc.message}")
         raise typer.Exit(code=2) from None
     except (FileNotFoundError, ConnectionError, OSError) as exc:
-        console.print(f"[red]daemon offline[/red] (socket IPC inacessível): {exc}")
+        console_do_erro.print(f"[red]daemon offline[/red] (socket IPC inacessível): {exc}")
         raise typer.Exit(code=3) from None
 
 

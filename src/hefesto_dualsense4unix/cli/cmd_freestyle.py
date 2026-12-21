@@ -4,7 +4,7 @@ from typing import Any
 
 import typer
 
-from hefesto_dualsense4unix.cli.chamada_ao_servico import chamar, console
+from hefesto_dualsense4unix.cli.chamada_ao_servico import chamar, console, console_do_erro
 
 app = typer.Typer(
     name="freestyle",
@@ -52,7 +52,7 @@ def cmd_status(
     estado: Any = chamar("daemon.status")
     ligado = estado.get("freestyle_ligado") if isinstance(estado, dict) else None
     if not isinstance(ligado, bool):
-        console.print("[yellow]o serviço não informou o estado do Freestyle[/yellow]")
+        console_do_erro.print("[yellow]o serviço não informou o estado do Freestyle[/yellow]")
         raise typer.Exit(code=1)
     if as_json:
         console.print_json(data={"freestyle_ligado": ligado})

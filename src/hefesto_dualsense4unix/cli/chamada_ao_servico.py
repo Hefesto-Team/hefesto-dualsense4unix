@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from hefesto_dualsense4unix.app.ipc_bridge import Desfecho
 
 console = Console()
+console_do_erro = Console(stderr=True)
 
 FRASE_DO_SERVICO_PARADO = (
     "O serviço do Hefesto está parado. Suba com `hefesto-dualsense4unix daemon start`."
@@ -33,7 +34,7 @@ def chamar(
         from hefesto_dualsense4unix.utils.logging_config import get_logger
 
         get_logger(__name__).info("servico_parado", metodo=metodo, erro=desfecho.motivo)
-        saida.print(f"[red]{FRASE_DO_SERVICO_PARADO}[/red]")
+        console_do_erro.print(f"[red]{FRASE_DO_SERVICO_PARADO}[/red]")
         raise typer.Exit(code=3)
     if desfecho.estado != RECUSOU or desfecho.corpo is None:
         sair_se_o_servico_vive(saida, desfecho)
@@ -53,10 +54,10 @@ def sair_se_o_servico_vive(console_do_comando: Console, desfecho: Desfecho) -> N
 
     if desfecho.estado == RECUSOU:
         motivo = desfecho.motivo or "sem motivo informado"
-        console_do_comando.print(f"[red]o serviço recusou o pedido:[/red] {motivo}")
+        console_do_erro.print(f"[red]o serviço recusou o pedido:[/red] {motivo}")
         raise typer.Exit(code=2)
     if desfecho.estado == MUDO:
-        console_do_comando.print(f"[yellow]{FRASE_DO_PRAZO_VENCIDO}[/yellow]")
+        console_do_erro.print(f"[yellow]{FRASE_DO_PRAZO_VENCIDO}[/yellow]")
         raise typer.Exit(code=1)
 
 
@@ -65,6 +66,7 @@ __all__ = [
     "FRASE_DO_SERVICO_PARADO",
     "chamar",
     "console",
+    "console_do_erro",
     "dizer_se_nao_guardou",
     "sair_se_o_servico_vive",
 ]
