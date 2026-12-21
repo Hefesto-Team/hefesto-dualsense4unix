@@ -11449,7 +11449,7 @@ def test_o_override_do_carregador_so_da_lista_fechada_e_com_a_chave() -> None:
 def test_a_permissao_e_o_topico_da_memoria() -> None:
     assert TOPICOS_DE_LEITURA["jogo.memoria"] == (leitor.TOPICO_DA_MEMORIA,)
     frase = o_que_a_permissao_deixa("ler:jogo.memoria")
-    assert "Memória" in frase and frase != "ler:jogo.memoria"
+    assert "chave da memória" in frase and frase != "ler:jogo.memoria"
 
 
 def test_o_leitor_e_pai_do_jogo_com_a_chave_ligada(curto) -> None:
