@@ -111,14 +111,6 @@ class Ensaio:
         raise AssertionError(f"a central não terminou: {self.central.movimentos()} "
                              f"(fios vivos: {self._fios_vivos()})")
 
-    def esperar_o_movimento_de(self, aparelho: str, teto: float = 15.0) -> None:
-        fim = time.monotonic() + teto
-        while time.monotonic() < fim:
-            if any(m.aparelho == aparelho for m in self.central.movimentos()):
-                return
-            time.sleep(0.01)
-        raise AssertionError(f"o movimento de {aparelho} não nasceu: {self.central.movimentos()}")
-
     def _fios_vivos(self) -> list[str]:
         from hefesto_dualsense4unix.integrations import central_do_radio as cr
 

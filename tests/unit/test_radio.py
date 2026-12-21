@@ -4224,9 +4224,9 @@ def test_a_chave_morta_da_origem_sai_so_quando_o_pair_deu(
         rm.o_usuario_pareia(casa.relogio, mundo, casa.central, VERDE)
         casa.gesto("escolher-adaptador", alvo=id_da_tela(VARANDA))
         casa.cena()
-        casa.esperar_o_movimento_de(VERDE)
-        casa.gesto("radio-procurar")
         casa.esperar_a_central(de=VERDE)
+        assert [metodo for metodo, _ in casa.ponte.chamadas] == ["radio.busca.set"], (
+            "um gesto da tela com a central no meio do Pair faz o fim depender da vez dos fios")
         (feito,) = [m for m in casa.central.movimentos() if m.aparelho == VERDE]
         assert feito.estado == cr.NAO_CHEGOU, feito
         if pair == "deu":
