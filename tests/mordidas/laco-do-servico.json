@@ -294,11 +294,53 @@
    "de": "        if valor.isdigit() and 0 < int(valor) <= TETO_DO_APPID:\n",
    "para": "        if valor.isdigit() and int(valor) > 0:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o pacote põe o cálculo do OpenBLAS num fio só",
+   "arquivo": "src/hefesto_dualsense4unix/__init__.py",
+   "de": "um_fio_no_calculo(os.environ)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o executor padrão do laço tem tamanho fixo e nome",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        laco.set_default_executor(executor)\n",
+   "para": "        pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o filho do ambiente limpo não herda o fio que o pacote pôs",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ambiente_do_jogo.py",
+   "de": "    podadas = (*VARIAVEIS_DO_INTERPRETADOR, *postas_pelo_pacote(env), MARCA_DOS_FIOS_DO_CALCULO)\n",
+   "para": "    podadas = VARIAVEIS_DO_INTERPRETADOR\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o doctor avisa os fios acima do teto",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_doctor.py",
+   "de": "    if len(custos) <= teto:\n",
+   "para": "    if True:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o executor do laço cheio diz quem esperou",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if espera > ESPERA_DO_EXECUTOR_CHEIO_S:\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "cada controle soma os mesmos fios no modo Xbox",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "(\"hefesto-uhid-p\", \"hefesto-ff-\", \"hefesto-pad-usb\")",
+   "para": "(\"hefesto-uhid-p\", \"hefesto-pad-usb\")",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 301000,
-  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras)."
+  "valor": 310500,
+  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras). Ainda em 21/12, as réguas dos fios do serviço em repouso (o teto, o dono de cada fio, o OpenBLAS num fio só, o ambiente limpo, o executor cheio e o doctor) somaram 309 897 letras."
  }
 }

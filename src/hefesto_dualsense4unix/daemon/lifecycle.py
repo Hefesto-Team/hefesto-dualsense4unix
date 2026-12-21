@@ -79,6 +79,7 @@ from hefesto_dualsense4unix.daemon.subsystems.rumble import (
 from hefesto_dualsense4unix.daemon.subsystems.vigia_do_laco import (
     POOL_DE_FUNDO,
     PoolQueDizQuem,
+    nome_do_chamavel,
     rodar_no_fundo,
     vigia_ativo,
 )
@@ -699,6 +700,15 @@ class Daemon:
     roupa_do_pad: int | None = None
 
     async def run(self) -> None:
+        laco = asyncio.get_running_loop()
+        executor, anterior = ExecutorDoLaco(), getattr(laco, "_default_executor", None)
+        laco.set_default_executor(executor)
+        try:
+            await self._subir_e_rodar()
+        finally:
+            _devolver_o_executor(laco, executor, anterior)
+
+    async def _subir_e_rodar(self) -> None:
         from hefesto_dualsense4unix.daemon.connection import (
             reconnect_loop,
             shutdown,
@@ -4290,6 +4300,131 @@ def _pool_de_fundo() -> PoolQueDizQuem:
     )
 
 
+VAGAS_DO_LACO = 16
+ESPERA_DO_EXECUTOR_CHEIO_S = 0.1
+
+
+def _nome_da_chamada(fn: Any) -> str:
+    while isinstance(fn, functools.partial):
+        de_quem = getattr(fn.func, "__self__", None)
+        fn = fn.args[0] if isinstance(de_quem, contextvars.Context) and fn.args else fn.func
+    return nome_do_chamavel(fn)
+
+
+class ExecutorDoLaco(ThreadPoolExecutor):
+    def __init__(self, vagas: int = VAGAS_DO_LACO) -> None:
+        super().__init__(max_workers=vagas, thread_name_prefix="hefesto-laco")
+        self.vagas = vagas
+        self._ocupantes: dict[int, str] = {}
+
+    def submit(self, fn: Callable[..., Any], /, *args: Any, **kwargs: Any) -> Any:
+        ocupantes = list(self._ocupantes.values())
+        ocupantes = sorted(set(ocupantes)) if len(ocupantes) >= self.vagas else []
+        return super().submit(
+            self._rodar, _nome_da_chamada(fn), time.monotonic(), ocupantes, fn, *args, **kwargs)
+
+    def _rodar(
+        self, nome: str, chegou: float, ocupantes: list[str], fn: Callable[..., Any], /,
+        *args: Any, **kwargs: Any,
+    ) -> Any:
+        espera = time.monotonic() - chegou
+        if espera > ESPERA_DO_EXECUTOR_CHEIO_S:
+            logger.warning("executor_do_laco_cheio", esperou=nome, ms=round(espera * 1000),
+                           ocupado_por=ocupantes, vagas=self.vagas)
+        fio = threading.get_ident()
+        self._ocupantes[fio] = nome
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            self._ocupantes.pop(fio, None)
+
+
+def _devolver_o_executor(
+    laco: asyncio.AbstractEventLoop, executor: ExecutorDoLaco, anterior: Any,
+) -> None:
+    executor.shutdown(wait=False, cancel_futures=True)
+    if getattr(laco, "_default_executor", None) is executor:
+        vars(laco)["_default_executor"] = anterior
+
+
+@dataclass(frozen=True)
+class FiosDeUmDono:
+    prefixos: tuple[str, ...]
+    dono: str
+    quantos: int = 1
+
+
+FIOS_FIXOS_DO_SERVICO: tuple[FiosDeUmDono, ...] = (
+    FiosDeUmDono(("hefesto-laco",), "o executor do laço (asyncio.to_thread)", VAGAS_DO_LACO),
+    FiosDeUmDono(("hefesto-fundo",), "o pool de fundo do laço", VAGAS_DO_FUNDO),
+    FiosDeUmDono(("hefesto-hid",), "o pool da entrada", 2),
+    FiosDeUmDono(("hefesto-caderno",), "os cadernos do tique e do lançamento", 2),
+    FiosDeUmDono(("hefesto-ext",), "o pool dos controles de fora"),
+    FiosDeUmDono(("hefesto-tique",), "o pool do tique"),
+    FiosDeUmDono(("hefesto-perfil",), "o fio do perfil"),
+    FiosDeUmDono(("hefesto-broker",), "o cliente do broker do hidraw"),
+    FiosDeUmDono(("hefesto-autoswi",), "a troca automática de perfil"),
+    FiosDeUmDono(("hefesto-btmic-s",), "o supervisor do microfone pelo rádio"),
+    FiosDeUmDono(("hefesto-btmic-f",), "as fontes do microfone pelo rádio"),
+    FiosDeUmDono(("hefesto-som-flu",), "os fluxos do alto-falante"),
+    FiosDeUmDono(("hefesto-som-sup",), "o supervisor do alto-falante"),
+    FiosDeUmDono(("hefesto-som-vig",), "o vigia do alto-falante"),
+    FiosDeUmDono(("hefesto-sensor-",), "o hub dos sensores"),
+    FiosDeUmDono(("hefesto-nascime",), "o nascimento do pad virtual"),
+    FiosDeUmDono(("hefesto-lancame",), "o lançamento dos jogos"),
+    FiosDeUmDono(("hefesto-lancado",), "o lançador do som"),
+    FiosDeUmDono(("hefesto-entrada",), "a entrega da entrada aos pads"),
+    FiosDeUmDono(("hefesto-dsu",), "o servidor DSU"),
+    FiosDeUmDono(("hefesto-conexoe",), "o vigia das conexões"),
+    FiosDeUmDono(("hefesto-central",), "a central do rádio"),
+    FiosDeUmDono(("hefesto-bluez",), "o BlueZ pelo D-Bus"),
+    FiosDeUmDono(("hefesto-aviso-d",), "o aviso de modo e de movimento"),
+    FiosDeUmDono(("hefesto-watchdo",), "o watchdog do laço"),
+    FiosDeUmDono(("hefesto-vigia-d",), "o vigia do laço"),
+    FiosDeUmDono(("registro-do-ser",), "o registro do serviço"),
+    FiosDeUmDono(("nivel_do_microf",), "o nível do microfone"),
+    FiosDeUmDono(("gmain", "gdbus", "pool-spawner"), "o GLib do D-Bus", 3),
+)
+
+FIOS_DE_CADA_CONTROLE: tuple[FiosDeUmDono, ...] = (
+    FiosDeUmDono(("hefesto-uhid-p", "hefesto-ff-", "hefesto-pad-usb"), "o pad virtual do jogador"),
+    FiosDeUmDono(("hefesto-report-",), "a leitura do relatório do controle"),
+    FiosDeUmDono(("hefesto-luz-hid",), "a luz do controle"),
+    FiosDeUmDono(("hefesto-motion-",), "o movimento do controle"),
+    FiosDeUmDono(("hefesto-evdev",), "o evdev do controle"),
+    FiosDeUmDono(("som-caixa-", "som-radio-"), "o alto-falante do controle"),
+    FiosDeUmDono(("hefesto-btmic-",), "o microfone do controle pelo rádio"),
+    FiosDeUmDono(("canal-do-mic-",), "o canal do microfone do controle"),
+)
+
+
+@dataclass(frozen=True)
+class TetoDeFios:
+    fixos: int
+    por_controle: int
+
+    def para(self, controles: int) -> int:
+        return self.fixos + self.por_controle * max(controles, 0)
+
+
+FIO_PRINCIPAL = 1
+
+TETO_DE_FIOS_EM_REPOUSO = TetoDeFios(
+    fixos=FIO_PRINCIPAL + sum(f.quantos for f in FIOS_FIXOS_DO_SERVICO),
+    por_controle=sum(f.quantos for f in FIOS_DE_CADA_CONTROLE),
+)
+
+
+def dono_do_fio(nome: str) -> FiosDeUmDono | None:
+    achados = [
+        (len(prefixo), fios)
+        for fios in (*FIOS_FIXOS_DO_SERVICO, *FIOS_DE_CADA_CONTROLE)
+        for prefixo in fios.prefixos
+        if nome.startswith(prefixo)
+    ]
+    return max(achados, key=lambda a: a[0])[1] if achados else None
+
+
 class CuraDoEvdev:
     def __init__(self, daemon: Any, passos: PassosDoLaco) -> None:
         self._daemon = daemon
@@ -4813,10 +4948,18 @@ __all__ = [
     "BATTERY_DELTA_THRESHOLD_PCT",
     "BATTERY_MIN_INTERVAL_SEC",
     "DEFAULT_POLL_HZ",
+    "FIOS_DE_CADA_CONTROLE",
+    "FIOS_FIXOS_DO_SERVICO",
     "RUMBLE_POLICY_MULT",
+    "TETO_DE_FIOS_EM_REPOUSO",
+    "VAGAS_DO_LACO",
     "BatteryDebouncer",
     "Daemon",
     "DaemonConfig",
+    "ExecutorDoLaco",
+    "FiosDeUmDono",
+    "TetoDeFios",
+    "dono_do_fio",
 ]
 
 

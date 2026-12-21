@@ -8119,3 +8119,217 @@ async def test_a_volta_lenta_diz_no_diario_a_cadeia_do_produto_que_a_prendeu(
     cadeia = str(lentas[0].get("cadeia", ""))
     assert "_fontes_do_perfil" in cadeia and "_fonte_do_controle" in cadeia, lentas[0]
     assert cadeia.index("_fontes_do_perfil") < cadeia.index("_fonte_do_controle"), cadeia
+
+
+def _fios_do_processo() -> dict[int, str]:
+    fios: dict[int, str] = {}
+    for pasta in Path("/proc/self/task").iterdir():
+        with contextlib.suppress(OSError, ValueError):
+            fios[int(pasta.name)] = (pasta / "comm").read_text(encoding="utf-8").strip()
+    return fios
+
+
+def _os_fios_novos_do_servico_em_repouso(
+    monkeypatch: pytest.MonkeyPatch, mesa_s3: dict[str, Any],
+) -> list[str]:
+    from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco
+    from hefesto_dualsense4unix.utils import migrate_legacy_paths
+
+    criados: list[Daemon] = []
+
+    class _DaemonGuardado(Daemon):
+        def __init__(self, **kw: Any) -> None:
+            super().__init__(**kw)
+            criados.append(self)
+
+    monkeypatch.setattr(migrate_legacy_paths, "migrate_legacy_paths", lambda: None)
+    monkeypatch.setattr(single_instance, "acquire_or_takeover", lambda nome: None)
+    monkeypatch.setattr(daemon_main, "build_controller",
+                        lambda: FakeController(transport="usb", states=[_state()]))
+    monkeypatch.setattr(daemon_main, "montar_a_configuracao", lambda poll_hz=None: _config())
+    monkeypatch.setattr(daemon_main, "Daemon", _DaemonGuardado)
+    antes = set(_fios_do_processo())
+    novos: list[str] = []
+
+    async def _medir_em_repouso(corrotina: Any) -> None:
+        tarefa = asyncio.ensure_future(corrotina)
+        try:
+            for _ in range(800):
+                daemon = criados[0] if criados else None
+                sub = getattr(daemon, "_alto_falante_subsystem", None)
+                ger = getattr(sub, "_gerenciador", None)
+                if (daemon is not None and daemon.store.counter("poll.tick") >= 1
+                        and ger is not None and len(ger.nos) >= len(mesa_s3["quatro"])):
+                    break
+                await asyncio.sleep(0.01)
+            await asyncio.sleep(0.5)
+            novos.extend(n for tid, n in _fios_do_processo().items() if tid not in antes)
+        finally:
+            criados[0].stop()
+            await asyncio.wait_for(tarefa, timeout=10.0)
+
+    monkeypatch.setattr(vigia_do_laco, "vigiado", _medir_em_repouso)
+    instalado = nome_do_fio._original is not None
+    try:
+        assert daemon_main.run_daemon() == 0
+    finally:
+        if not instalado:
+            nome_do_fio.desinstalar()
+    return novos
+
+
+
+TETO_DE_FIOS = "D-2112-O-SERVICO-PARADO-TEM-TETO-DE-FIOS-QUE-NAO-SEGUE-OS-NUCLEOS"
+TETO_SEM_RESPOSTA = "D-2112-SEM-A-LISTA-DE-CONTROLES-O-DOCTOR-JULGA-OS-FIOS-PARA-QUATRO"
+
+
+def test_os_fios_do_servico_em_repouso_tem_dono_e_cabem_no_teto_fixo(
+    monkeypatch: pytest.MonkeyPatch, mesa_s3: dict[str, Any],
+) -> None:
+    assert TETO_DE_FIOS
+    processo = Path("/proc/self/comm").read_text(encoding="utf-8").strip()
+    novos = _os_fios_novos_do_servico_em_repouso(monkeypatch, mesa_s3)
+    sem_nome = [n for n in novos if n == processo]
+    sem_dono = sorted({n for n in novos if n != processo and lc.dono_do_fio(n) is None})
+    assert not sem_nome, f"{len(sem_nome)} fios novos sem nome no serviço"
+    assert not sem_dono, f"fios sem dono na tabela: {sem_dono}"
+    fixos = [n for n in novos if lc.dono_do_fio(n) in lc.FIOS_FIXOS_DO_SERVICO]
+    teto = lc.TETO_DE_FIOS_EM_REPOUSO
+    assert len(fixos) <= teto.fixos - lc.FIO_PRINCIPAL, (len(fixos), sorted(fixos))
+    assert any(n.startswith("hefesto-laco") for n in novos), sorted(novos)
+
+
+def test_cada_controle_soma_os_mesmos_fios_em_todo_modo_e_transporte() -> None:
+    def _dono(nome: str) -> Any:
+        return lc.dono_do_fio(nome_do_fio.nome_curto(nome).decode("utf-8"))
+
+    assert _dono("hefesto-uhid-p1") is _dono("hefesto-ff-xbox360") is _dono("hefesto-pad-usb-p3")
+    assert _dono("som-caixa-a0fa01") is _dono("som-radio-aa:bb:c")
+    assert _dono("hefesto-report-hidraw7") in lc.FIOS_DE_CADA_CONTROLE
+    assert _dono("hefesto-btmic-sup") in lc.FIOS_FIXOS_DO_SERVICO
+    assert _dono("hefesto-btmic-APARELHO1") in lc.FIOS_DE_CADA_CONTROLE
+    for fios in (*lc.FIOS_FIXOS_DO_SERVICO, *lc.FIOS_DE_CADA_CONTROLE):
+        for prefixo in fios.prefixos:
+            assert len(prefixo.encode("utf-8")) <= nome_do_fio.BYTES_DO_NOME, prefixo
+    teto = lc.TETO_DE_FIOS_EM_REPOUSO
+    assert teto.para(4) - teto.para(3) == teto.para(1) - teto.para(0) == teto.por_controle
+
+
+_OS_FIOS_DO_CALCULO = """
+import os, sys
+nucleos = {"todos": set(range(os.cpu_count() or 1)), "um": {sorted(os.sched_getaffinity(0))[0]}}
+os.sched_setaffinity(0, nucleos[sys.argv[1]])
+import hefesto_dualsense4unix
+import numpy
+print(len(os.listdir("/proc/self/task")))
+"""
+
+
+def _ambiente_sem_o_fio_do_calculo() -> dict[str, str]:
+    pacote = hefesto_dualsense4unix
+    fora = (*pacote.FIOS_DO_CALCULO, pacote.MARCA_DOS_FIOS_DO_CALCULO)
+    return {k: v for k, v in os.environ.items() if k not in fora}
+
+
+@pytest.mark.skipif((os.cpu_count() or 1) < 2, reason="com um núcleo o OpenBLAS não abre fio")
+def test_o_pacote_poe_o_calculo_num_fio_so_em_qualquer_numero_de_nucleos() -> None:
+    pytest.importorskip("numpy")
+    fonte = str(Path(hefesto_dualsense4unix.__file__).parents[1])
+    env = {**_ambiente_sem_o_fio_do_calculo(), "PYTHONPATH": fonte}
+
+    def _fios(nucleos: str) -> int:
+        feito = subprocess.run([sys.executable, "-c", _OS_FIOS_DO_CALCULO, nucleos], env=env,
+                               capture_output=True, text=True, timeout=60, check=True)
+        return int(feito.stdout.strip())
+
+    assert _fios("todos") == _fios("um") == 1
+
+
+@pytest.mark.parametrize("de_quem_chamou", [None, "3"])
+def test_o_filho_do_ambiente_limpo_nao_herda_o_fio_que_o_pacote_pos(
+    de_quem_chamou: str | None,
+) -> None:
+    from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
+
+    chamador = _ambiente_sem_o_fio_do_calculo()
+    if de_quem_chamou is not None:
+        chamador["OPENBLAS_NUM_THREADS"] = de_quem_chamou
+    postas = hefesto_dualsense4unix.um_fio_no_calculo(chamador)
+    assert chamador["OPENBLAS_NUM_THREADS"] == (de_quem_chamou or "1")
+    ler = "import os, sys; print(repr([os.environ.get(n) for n in sys.argv[1:]]))"
+    marca = hefesto_dualsense4unix.MARCA_DOS_FIOS_DO_CALCULO
+    feito = subprocess.run(
+        [sys.executable, "-c", ler, "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", marca],
+        env=ambiente_limpo(chamador), capture_output=True, text=True, timeout=30, check=True)
+    assert feito.stdout.strip() == repr([de_quem_chamou, None, None]), postas
+
+
+async def test_o_executor_do_laco_cheio_faz_a_chamada_esperar_e_diz_quem_ocupa() -> None:
+    laco = asyncio.get_running_loop()
+    executor = lc.ExecutorDoLaco(vagas=2)
+    anterior = getattr(laco, "_default_executor", None)
+    laco.set_default_executor(executor)
+    solta = threading.Event()
+
+    def _presa() -> None:
+        solta.wait(5)
+
+    def _a_mais() -> str:
+        return "feita"
+
+    try:
+        with capture_logs() as ditos:
+            presas = [asyncio.ensure_future(asyncio.to_thread(_presa)) for _ in range(2)]
+            await asyncio.sleep(0.05)
+            a_mais = asyncio.ensure_future(asyncio.to_thread(_a_mais))
+            await asyncio.sleep(0.2)
+            assert not a_mais.done(), "a chamada a mais não esperou vaga"
+            solta.set()
+            assert await a_mais == "feita"
+            await asyncio.gather(*presas)
+    finally:
+        solta.set()
+        lc._devolver_o_executor(laco, executor, anterior)
+    cheios = [d for d in ditos if d.get("event") == "executor_do_laco_cheio"]
+    assert len(cheios) == 1, ditos
+    assert cheios[0]["esperou"].endswith("_a_mais") and cheios[0]["ms"] >= 100, cheios
+    assert [o.rsplit(".", 1)[-1] for o in cheios[0]["ocupado_por"]] == ["_presa"], cheios
+    assert getattr(laco, "_default_executor", None) is anterior
+
+
+def _os_fios_no_teto(pid: int, controles: int) -> list[Any]:
+    custos = [nome_do_fio.CustoDoFio(pid, "hefesto-dualsen", 0.0, 0.0)]
+    for n, fios in enumerate((*lc.FIOS_FIXOS_DO_SERVICO, *lc.FIOS_DE_CADA_CONTROLE)):
+        vezes = fios.quantos * (controles if fios in lc.FIOS_DE_CADA_CONTROLE else 1)
+        custos.extend(nome_do_fio.CustoDoFio(pid + 1000 * (n + 1) + i, f"{fios.prefixos[0]}{i}",
+                                             0.0, 0.0) for i in range(vezes))
+    return custos
+
+
+def test_o_doctor_avisa_os_fios_acima_do_teto_e_nomeia_os_que_cresceram(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert TETO_SEM_RESPOSTA
+    pid = 4242
+    no_teto = _os_fios_no_teto(pid, 2)
+    assert len(no_teto) == lc.TETO_DE_FIOS_EM_REPOUSO.para(2)
+    com_o_blas = [*no_teto, *(nome_do_fio.CustoDoFio(pid + 90 + i, "hefesto-dualsen", 0.0, 0.0)
+                              for i in range(15)),
+                  *(nome_do_fio.CustoDoFio(pid + 200 + i, f"asyncio_{i}", 0.0, 0.0)
+                    for i in range(20))]
+    lido: dict[str, list[Any]] = {}
+    monkeypatch.setattr(nome_do_fio, "custo_dos_fios", lambda _pid, _janela: lido["agora"])
+
+    def _linha(custos: list[Any], controles: int | None) -> tuple[str, str]:
+        lido["agora"] = custos
+        return cmd_doctor._linhas_dos_fios(pid, 1.0, controles=controles)[1]
+
+    assert _linha(no_teto, 2)[0] == "[INFO]"
+    marca, texto = _linha(com_o_blas, 2)
+    assert marca == "[WARN]", texto
+    assert "sem nome (15)" in texto and "sem dono asyncio_ (20)" in texto, texto
+    um_a_mais = [*no_teto, nome_do_fio.CustoDoFio(pid + 999_999, "hefesto-report-", 0.0, 0.0)]
+    marca, texto = _linha(um_a_mais, 2)
+    assert marca == "[WARN]" and "hefesto-report- (3 de 2)" in texto, texto
+    assert _linha(um_a_mais, None)[0] == "[INFO]"
+    assert "até 4 controles" in _linha(um_a_mais, None)[1]

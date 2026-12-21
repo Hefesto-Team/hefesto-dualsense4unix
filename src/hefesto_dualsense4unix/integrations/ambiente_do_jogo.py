@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from hefesto_dualsense4unix import MARCA_DOS_FIOS_DO_CALCULO, postas_pelo_pacote
+
 VARIAVEIS_DO_INTERPRETADOR: tuple[str, ...] = (
     "VIRTUAL_ENV",
     "CONDA_PREFIX",
@@ -34,7 +36,8 @@ def _podar(caminho: str, bins: frozenset[str]) -> str:
 def ambiente_limpo(environ: Mapping[str, str]) -> dict[str, str]:
     env = dict(environ)
     bins = _bins_do_chamador(env)
-    for nome in VARIAVEIS_DO_INTERPRETADOR:
+    podadas = (*VARIAVEIS_DO_INTERPRETADOR, *postas_pelo_pacote(env), MARCA_DOS_FIOS_DO_CALCULO)
+    for nome in podadas:
         env.pop(nome, None)
     if bins:
         for nome in VARIAVEIS_DE_BUSCA:
