@@ -552,6 +552,25 @@ def volumes_do_no(tipo: str, nome: str, ler: Leitor) -> list[int] | None:
     return None
 
 
+TETO_DO_NASCIMENTO: Final[int] = 100
+_VERBO_DO_VOLUME: Final[dict[str, str]] = {
+    "sinks": "set-sink-volume", "sources": "set-source-volume"}
+
+
+def baixar_o_que_nasceu_acima_de_cem(tipo: str, nome: str, ler: Leitor) -> bool:
+    try:
+        volumes = volumes_do_no(tipo, nome, ler)
+        if not volumes or max(volumes) <= TETO_DO_NASCIMENTO:
+            return False
+        logger.info("som_no_nasceu_acima_de_cem", tipo=tipo, no=nome, volumes=volumes)
+        ler(["pactl", _VERBO_DO_VOLUME[tipo], nome,
+             *[f"{min(v, TETO_DO_NASCIMENTO)}%" for v in volumes]])
+    except Exception:
+        logger.debug("som_no_nascido_nao_conferido", tipo=tipo, no=nome, exc_info=True)
+        return False
+    return True
+
+
 AMBIENTE_DO_DIRETORIO: Final[str] = "PIPEWIRE_MODULE_DIR"
 
 _BIBLIOTECA_DO_PIPEWIRE: Final[re.Pattern[str]] = re.compile(
@@ -677,6 +696,7 @@ __all__ = [
     "CHAVE_DO_GRAFO",
     "FORMATO_JSON",
     "NULO_DO_PACTL",
+    "TETO_DO_NASCIMENTO",
     "Canal",
     "Fluxo",
     "Grafo",
@@ -685,6 +705,7 @@ __all__ = [
     "aceita_raw_no_pipewire",
     "argv_da_lista",
     "argv_do_curto",
+    "baixar_o_que_nasceu_acima_de_cem",
     "completar_o_json",
     "diretorios_de_modulos",
     "fluxos_do_texto",

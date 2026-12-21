@@ -968,11 +968,7 @@ PRAZO_DO_FIO_DO_ESTALO_S = 2.0
 VIGIA_DO_ESTALO_S = 1.0
 PRAZO_DA_MORTE_DO_ESTALO_S = 2.0
 ESPERAS_DA_CONFERENCIA_S: tuple[float, ...] = (0.3, 0.7, 1.0)
-RECUO_PROIBIDO_DO_ESTALO: tuple[str, ...] = (
-    *RECUO_PROIBIDO_DO_OUVIDO,
-    "state.restore-target=false",
-    "state.restore-props=false",
-)
+RECUO_PROIBIDO_DO_ESTALO: tuple[str, ...] = RECUO_PROIBIDO_DO_OUVIDO
 
 
 def rotulo_do_estalo(sink: str) -> str:

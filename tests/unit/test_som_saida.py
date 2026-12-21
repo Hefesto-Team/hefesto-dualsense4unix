@@ -6407,14 +6407,14 @@ def test_vencido_o_recuo_a_sondagem_vem_antes_do_load(recuo: _RelogioS21) -> Non
     pactl.trava = _nunca
     no = af.SinkVirtualPipeWire(uniq=DELE, runner=pactl)
     assert no.iniciar() is True
-    assert pactl.verbos()[-3:] == ["info", "list", "load-module"]
+    assert pactl.verbos()[-4:] == ["info", "list", "load-module", "--format=json"]
     assert bt.PACTL.espera_s == 0.0
 
 
 def test_sem_recuo_nenhum_o_load_module_sai_sem_sondagem(recuo: _RelogioS21) -> None:
     pactl = _Pactl()
     assert af.SinkVirtualPipeWire(uniq=DELE, runner=pactl).iniciar() is True
-    assert pactl.verbos() == ["list", "load-module"]
+    assert pactl.verbos() == ["list", "load-module", "--format=json"]
 
 
 def test_estado_com_o_servidor_mudo_responde_nao_sei_sem_perguntar(
@@ -6689,6 +6689,164 @@ def _servidor(respostas: dict[tuple[str, ...], str | None]) -> Any:
 
 def _json(*partes: str) -> tuple[str, ...]:
     return ("pactl", "--format=json", "list", *partes)
+
+
+O_NO_NASCE_NO_MAXIMO_A_CEM = "NENHUM-NO-DO-PRODUTO-RENASCE-ACIMA-DE-CEM-01"
+
+
+class _ServidorQueRepoe:
+
+    def __init__(self, pct: int, *, tipo: str = "sinks", canais: int = 2) -> None:
+        self.pct, self.tipo, self.canais, self.nome = pct, tipo, canais, ""
+        self.chamadas: list[list[str]] = []
+
+    def __call__(self, argv: list[str]) -> str | None:
+        self.chamadas.append(list(argv))
+        if len(argv) > 1 and argv[1] == "load-module":
+            self.nome = next(a.split("=", 1)[1] for a in argv if a.startswith("sink_name="))
+            return "536870912\n"
+        if list(argv) == list(_json(self.tipo)) and self.nome:
+            canal = {"value": round(65536 * self.pct / 100), "value_percent": f"{self.pct}%",
+                     "db": "0.00 dB"}
+            return json.dumps([{"index": 70, "name": self.nome, "properties": {},
+                                "volume": {f"c{n}": dict(canal) for n in range(self.canais)}}])
+        return ""
+
+    def volumes_pedidos(self) -> list[list[str]]:
+        return [a for a in self.chamadas if a[:2] in (["pactl", "set-sink-volume"],
+                                                       ["pactl", "set-source-volume"])]
+
+
+class _FilhoQueFica:
+    pid = 9
+
+    def poll(self) -> int | None:
+        return None
+
+    def terminate(self) -> None:
+        return None
+
+    def kill(self) -> None:
+        return None
+
+    def wait(self, timeout: float | None = None) -> int:
+        return 0
+
+
+def _os_internos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    from hefesto_dualsense4unix.integrations import energia_do_som, microfone_filtrado
+
+    lancados, raiz = _lacos_que_anotam(tmp_path, monkeypatch)
+    assert Lacos("nascimento-de-ensaio", raiz=raiz).ligar("x1", captura="mic", destino="tv")
+    (laco,) = lancados
+    monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda *_a, **_k: True)
+    monkeypatch.setattr(af, "serial_do_no", lambda _n: 7)
+    so_pacat = _so("pacat", "parec")
+    canal_do_mic = canal.nome_do_canal(DELE)
+    filtro = microfone_filtrado.conf_do_filtro(canal_do_mic, "Microfone")
+    return {
+        "laço, lado que ouve": _depois_de(laco, "--capture-props") or "",
+        "laço, lado que toca": _depois_de(laco, "--playback-props") or "",
+        "nó de vibração": eh.propriedades_do_endpoint(DELE, eh.Ancora(syspath="/x", declarado="1")),
+        "alimentador do microfone": " ".join(canal.argv_do_alimentador(
+            DELE, canal_do_mic, taxa_hz=48000, canais=1)),
+        "medidor do microfone": " ".join(argv_do_medidor(canal_do_mic, DELE)),
+        "entrada do filtro de voz": filtro.split("capture.props = {")[1].split("}")[0],
+        "referência do filtro de voz": filtro.split("sink.props = {")[1].split("}")[0],
+        "tocador da caixa": " ".join(af.argv_do_tocador_da_caixa(
+            "placa", "rotulo", achar=so_pacat, serial_de=lambda _s: 7)),
+        "tocador da vibração": " ".join(eh.argv_do_tocador("no", "rotulo", achar=so_pacat)),
+        "tocador do estalo": " ".join(tj.argv_do_estalo("no", "rotulo", serial=None, achar=so_pacat)),
+        "gravador do monitor": " ".join(af.argv_do_gravador("no.monitor", achar=so_pacat)),
+        "gravador do fluxo do jogo": " ".join(tj.argv_do_ouvido(
+            tj.FluxoDoJogo(indice=9, serial=None, nome="jogo", pid=1), pipewire=False,
+            achar=so_pacat)),
+        "energia do som": " ".join(energia_do_som.argv_da_energia()),
+    }
+
+
+def _os_de_quem_usa() -> dict[str, str]:
+    from hefesto_dualsense4unix.integrations import microfone_filtrado
+
+    filtro = microfone_filtrado.conf_do_filtro(canal.nome_do_canal(DELE), "Microfone")
+    return {
+        "alto-falante": af.propriedades_do_sink("Alto-falante", DELE),
+        "fonte do microfone": " ".join(
+            f"{k}={v}" for k, v in bt.propriedades_da_source("Microfone", DELE).items()),
+        "voz filtrada": filtro.split("source.props = {")[1].split("}")[0],
+    }
+
+
+@pytest.mark.usefixtures("_sem_familia_de_teste")
+class TestNenhumNoDoProdutoRenasceAcimaDeCem:
+    def test_os_internos_nascem_sem_memoria_e_os_de_quem_usa_guardam_a_dele(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        assert O_NO_NASCE_NO_MAXIMO_A_CEM
+        internos = _os_internos(tmp_path, monkeypatch)
+        sem_a_marca = [n for n, texto in internos.items()
+                       if not texto or not all(m in texto for m in bt.SEM_MEMORIA)]
+        assert not sem_a_marca, f"nasce com o volume de outro dia: {sem_a_marca}"
+        com_a_marca = [n for n, texto in _os_de_quem_usa().items()
+                       if any(m in texto for m in bt.SEM_MEMORIA)]
+        assert not com_a_marca, f"perde a escolha de quem usa a cada religar: {com_a_marca}"
+
+    def test_o_alto_falante_que_renasce_acima_de_cem_desce_a_cem_uma_vez(
+        self, recuo: _RelogioS21
+    ) -> None:
+        assert O_NO_NASCE_NO_MAXIMO_A_CEM
+        servidor = _ServidorQueRepoe(150)
+        with structlog.testing.capture_logs() as diario:
+            assert af.SinkVirtualPipeWire(uniq=DELE, runner=servidor).iniciar()
+        nome = af.nome_do_sink(DELE)
+        assert servidor.volumes_pedidos() == [["pactl", "set-sink-volume", nome, "100%", "100%"]]
+        (linha,) = [d for d in diario if d["event"] == "som_no_nasceu_acima_de_cem"]
+        assert linha["no"] == nome and linha["volumes"] == [150, 150] and DELE not in str(linha)
+
+    def test_a_fonte_e_a_voz_que_renascem_acima_de_cem_descem_a_cem(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from hefesto_dualsense4unix.integrations import microfone_filtrado
+
+        assert O_NO_NASCE_NO_MAXIMO_A_CEM
+        monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+        monkeypatch.setattr(bt.shutil, "which", lambda n: f"/usr/bin/{n}")
+        monkeypatch.setattr(bt, "_orfaos_se_o_pactl_responde", lambda _f: [])
+        monkeypatch.setattr(bt, "_ESPERA_PELA_FIFO_S", 0.0)
+        monkeypatch.setattr(bt.SourceVirtualPipeWire, "_abrir_fifo", lambda self: True)
+        nome = canal.nome_do_canal(DELE)
+        servidor = _ServidorQueRepoe(150, tipo="sources", canais=1)
+        servidor.nome = nome
+        fonte = bt.SourceVirtualPipeWire(nome=nome, descricao="Microfone", runner=servidor,
+                                         lancar=lambda _a: _FilhoQueFica())
+        try:
+            assert fonte.iniciar()
+        finally:
+            fonte.parar()
+        assert servidor.volumes_pedidos() == [["pactl", "set-source-volume", nome, "100%"]]
+        voz = _ServidorQueRepoe(150, tipo="sources", canais=1)
+        voz.nome = microfone_filtrado.abrir(DELE, nome, "Microfone", lancar=lambda _a: _FilhoQueFica())
+        try:
+            for _ in range(2):
+                microfone_filtrado.voz_no_ar(DELE, lambda _v: True, ligada=lambda _c: True, ler=voz)
+        finally:
+            microfone_filtrado.fechar(DELE, de_vez=True)
+        assert voz.volumes_pedidos() == [["pactl", "set-source-volume", voz.nome, "100%"]]
+
+    def test_o_que_nasce_abaixo_de_cem_e_o_que_muda_com_o_no_vivo_ficam(
+        self, recuo: _RelogioS21
+    ) -> None:
+        assert O_NO_NASCE_NO_MAXIMO_A_CEM
+        quarenta = _ServidorQueRepoe(40)
+        assert af.SinkVirtualPipeWire(uniq=DELE, runner=quarenta).iniciar()
+        assert quarenta.volumes_pedidos() == [], "a escolha abaixo de 100 % foi apagada"
+        vivo = _ServidorQueRepoe(100)
+        no = af.SinkVirtualPipeWire(uniq=DELE, runner=vivo)
+        assert no.iniciar()
+        vivo.pct = 120
+        no.no_ar()
+        no.estado()
+        assert vivo.volumes_pedidos() == [], "o volume posto com o nó vivo foi baixado"
 
 
 @pytest.mark.usefixtures("_sem_lembranca")

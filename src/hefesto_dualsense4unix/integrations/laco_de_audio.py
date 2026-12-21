@@ -10,6 +10,7 @@ import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from hefesto_dualsense4unix.integrations.dualsense_bt_audio import SEM_MEMORIA
 from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -98,8 +99,13 @@ TRAVA_DA_CAPTURA = ("node.dont-fallback = true", "node.linger = true")
 
 
 def _propriedades_da_captura(*, do_monitor: bool) -> str:
-    pares = [*TRAVA_DA_CAPTURA, *(["stream.capture.sink = true"] if do_monitor else [])]
+    monitor = ["stream.capture.sink = true"] if do_monitor else []
+    pares = [*TRAVA_DA_CAPTURA, *SEM_MEMORIA, *monitor]
     return "{ " + " ".join(pares) + " }"
+
+
+def _propriedades_do_toque() -> str:
+    return "{ " + " ".join(SEM_MEMORIA) + " }"
 
 
 def _e_um_laco_da_familia(argv: list[str], prefixo: str) -> bool:
@@ -195,6 +201,7 @@ class Lacos:
             "--name", f"hefesto-{self.familia}-{chave}",
         ]
         argv += ["--capture-props", _propriedades_da_captura(do_monitor=do_monitor)]
+        argv += ["--playback-props", _propriedades_do_toque()]
         if destino:
             argv += ["--playback", destino]
         try:

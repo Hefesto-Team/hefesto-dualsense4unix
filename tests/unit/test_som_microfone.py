@@ -4192,7 +4192,7 @@ def test_vencido_o_recuo_a_sondagem_vem_antes_do_load(recuo: Any) -> None:
     source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl, lancar=lancar)
     source._abrir_fifo = lambda: True  # type: ignore[method-assign]
     assert source.iniciar() is True
-    assert pactl.verbos()[-1:] == ["list"] and len(lancar.lancados) == 1
+    assert pactl.verbos()[-2:] == ["list", "--format=json"] and len(lancar.lancados) == 1
     assert bt.PACTL.espera_s == 0.0
     source.parar()
 
@@ -4565,7 +4565,7 @@ def test_o_leitor_leva_as_propriedades_uma_por_argv() -> None:
     props = [a for a in argv if a.startswith("--property=")]
     assert len(canal.propriedades_do_canal(P1_M10)) >= 2, argv
     assert len(props) == len(canal.propriedades_do_canal(P1_M10)) + len(
-        canal.PROPRIEDADES_DE_NAO_CAIR), argv
+        canal.PROPRIEDADES_DE_NAO_CAIR) + len(canal.SEM_MEMORIA), argv
     for pedaco in argv:
         assert " " not in pedaco, (
             f"um argv com espaço dentro: {pedaco!r} — é assim que o "

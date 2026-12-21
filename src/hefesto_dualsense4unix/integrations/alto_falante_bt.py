@@ -40,6 +40,7 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     BLOCO_SPEAKER,
     MIC_TAXA_HZ,
     PREFIXO_DA_MARCA_DO_APARELHO,
+    SEM_MEMORIA,
     OpusIndisponivelError,
 )
 from hefesto_dualsense4unix.integrations.fontes_de_captura import so_hex
@@ -856,6 +857,7 @@ class SinkVirtualPipeWire:
             return False
         self._module_id = linhas[-1]
         logger.info("som_sink_publicado", sink=self.nome, module_id=self._module_id)
+        porta_do_som.baixar_o_que_nasceu_acima_de_cem("sinks", self.nome, self.runner)
         self._ligar_a_rota()
         self._passar_a_escolha_do_usuario()
         return True
@@ -2060,6 +2062,7 @@ def fonte_que_ouve(
 RECUO_PROIBIDO_DO_OUVIDO: tuple[str, ...] = (
     "node.dont-reconnect=true",
     "node.dont-fallback=true",
+    *SEM_MEMORIA,
 )
 
 CAPTURA_PASSIVA: tuple[str, ...] = ("node.passive=true",)
@@ -2382,8 +2385,7 @@ BYTES_POR_LEITURA_DA_CAIXA = AMOSTRAS_POR_QUADRO * CANAIS_DO_ENCODER * 2
 RECUO_PROIBIDO_DA_CAIXA: tuple[str, ...] = (
     "node.dont-fallback=true",
     "node.dont-reconnect=true",
-    "state.restore-target=false",
-    "state.restore-props=false",
+    *SEM_MEMORIA,
     "channelmix.upmix=false",
 )
 

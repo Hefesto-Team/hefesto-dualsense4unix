@@ -41,7 +41,10 @@ from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
 from hefesto_dualsense4unix.integrations.fontes_de_captura import (
     PREFIXO_SOURCE_PONTE_BT,
 )
-from hefesto_dualsense4unix.integrations.porta_do_som import rodar_o_comando_do_som
+from hefesto_dualsense4unix.integrations.porta_do_som import (
+    baixar_o_que_nasceu_acima_de_cem,
+    rodar_o_comando_do_som,
+)
 from hefesto_dualsense4unix.integrations.storm_doctor import gesto_de_instalar
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
@@ -441,6 +444,13 @@ def campo_do_controle(uniq: str | None) -> tuple[str, ...]:
     return (f"{PREFIXO_PROPRIEDADE_HEFESTO}controle={marca}",) if marca else ()
 
 
+SEM_MEMORIA: tuple[str, ...] = ("state.restore-props=false", "state.restore-target=false")
+
+
+def sem_memoria() -> dict[str, str]:
+    return dict(campo.split("=", 1) for campo in SEM_MEMORIA)
+
+
 def propriedades_da_source(descricao: str, controle: str | None = None) -> dict[str, str]:
     return {
         "node.description": descricao,
@@ -655,6 +665,7 @@ class SourceVirtualPipeWire:
             self.parar()
             return False
         logger.info("bt_mic_source_publicada", source=self.nome, pid=self.module_id)
+        baixar_o_que_nasceu_acima_de_cem("sources", self.nome, self.runner)
         return True
 
     def _abrir_a_fifo_do_filho(self) -> bool:
@@ -1741,6 +1752,7 @@ __all__ = [
     "PRIORIDADE_SESSAO_DA_PONTE",
     "RECUO_PISO_S",
     "RECUO_TETO_S",
+    "SEM_MEMORIA",
     "STATUS_FONE_PLUGADO",
     "STATUS_MIC_MUDO",
     "DecodadorOpus",
@@ -1775,6 +1787,7 @@ __all__ = [
     "registrar_numerador_de_assento",
     "registrar_ouvinte_do_microfone",
     "rotulo_envelheceu",
+    "sem_memoria",
     "status_de_audio",
     "versao_libopus",
 ]

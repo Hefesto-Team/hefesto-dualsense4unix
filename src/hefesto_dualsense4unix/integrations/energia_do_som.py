@@ -12,6 +12,7 @@ import time
 from collections.abc import Callable
 from typing import Any, Protocol
 
+from hefesto_dualsense4unix.integrations.dualsense_bt_audio import SEM_MEMORIA
 from hefesto_dualsense4unix.integrations.filho_de_som import (
     lancar_filho,
 )
@@ -70,6 +71,7 @@ def argv_da_energia(fonte: str = FONTE_DO_MONITOR) -> list[str]:
         f"--stream-name={NOME_DO_FLUXO}",
         f"--property=application.id={APLICACAO_ID}",
         "--property=hefesto.papel=energia-do-som",
+        *(f"--property={p}" for p in SEM_MEMORIA),
     ]
 
 

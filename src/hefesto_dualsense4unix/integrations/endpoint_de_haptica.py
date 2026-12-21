@@ -35,6 +35,7 @@ from hefesto_dualsense4unix.integrations.alto_falante_bt import (
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     LETRAS_DA_MARCA_DO_APARELHO,
     PREFIXO_DA_MARCA_DO_APARELHO,
+    SEM_MEMORIA,
     TAMANHO_DA_MARCA_DO_APARELHO,
     campo_do_controle,
     marca_do_aparelho,
@@ -252,6 +253,7 @@ def propriedades_do_endpoint(uniq: str, ancora: Ancora, rotulo: str | None = Non
         f"priority.driver={PRIORIDADE_DO_RELOGIO}",
         "device.icon_name=audio-speakers",
         *campo_do_controle(uniq),
+        *SEM_MEMORIA,
     )
     return 'sink_properties="' + " ".join(campos) + '"'
 
@@ -880,8 +882,7 @@ def argv_do_tocador(
     recuo_proibido = (
         "node.dont-fallback=true",
         "node.dont-reconnect=true",
-        "state.restore-target=false",
-        "state.restore-props=false",
+        *SEM_MEMORIA,
     )
     if achar("pw-cat") is not None:
         serial = serial_do_no(sink) if o_servidor_e_o_pipewire(runner) else None

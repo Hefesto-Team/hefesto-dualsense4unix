@@ -16,13 +16,19 @@ from typing import Any
 from hefesto_dualsense4unix.integrations import audio_control
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     PRIORIDADE_SESSAO_DA_PONTE,
+    SEM_MEMORIA,
 )
 from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
 from hefesto_dualsense4unix.integrations.fontes_de_captura import (
     PREFIXO_SOURCE_VOZ_FILTRADA,
     sufixo_do_canal_do_mic,
 )
-from hefesto_dualsense4unix.integrations.porta_do_som import Fluxo, NoDeSom
+from hefesto_dualsense4unix.integrations.porta_do_som import (
+    Fluxo,
+    Leitor,
+    NoDeSom,
+    baixar_o_que_nasceu_acima_de_cem,
+)
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -92,7 +98,7 @@ def conf_do_filtro(
     marca = sufixo_do_canal_do_mic(canal)
     q = json.dumps
     ajustes = " ".join(f"{chave} = {valor}" for chave, valor in AJUSTES_DO_FILTRO)
-    papel = f"hefesto.papel = {q(PAPEL_DO_FILTRO)}"
+    papel = " ".join((f"hefesto.papel = {q(PAPEL_DO_FILTRO)}", *SEM_MEMORIA))
     entrada = (
         f"node.name = {q(entrada_do_filtro(canal))} target.object = {q(canal)} "
         f"node.passive = true node.dont-fallback = true {papel}"
@@ -254,6 +260,12 @@ def entrada_ligada(canal: str, fluxos: Sequence[Fluxo], nos: Sequence[NoDeSom]) 
     return fluxo.alvo == cru
 
 
+def _rodar_pactl(argv: list[str]) -> str | None:
+    from hefesto_dualsense4unix.integrations.alto_falante_bt import rodar_pactl
+
+    return rodar_pactl(argv)
+
+
 def _entrada_ligada_no_servidor(canal: str) -> bool | None:
     from hefesto_dualsense4unix.integrations.alto_falante_bt import rodar_pactl
     from hefesto_dualsense4unix.integrations.porta_do_som import ler_fluxos, ler_nos
@@ -269,6 +281,7 @@ def voz_no_ar(
     uniq: str,
     no_ar_no_servidor: Callable[[str], bool | None],
     ligada: Callable[[str], bool | None] | None = None,
+    ler: Leitor | None = None,
 ) -> bool | None:
     with _TRANCA:
         filtro = _DE_PE.get(uniq)
@@ -280,6 +293,8 @@ def voz_no_ar(
     if na_lista is None:
         return None
     if na_lista:
+        if not filtro.visto:
+            baixar_o_que_nasceu_acima_de_cem("sources", filtro.voz, ler or _rodar_pactl)
         filtro.visto = True
         if not _passou_da_carencia(filtro):
             return True

@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from hefesto_dualsense4unix.integrations.dualsense_bt_audio import campo_do_controle
+from hefesto_dualsense4unix.integrations.dualsense_bt_audio import campo_do_controle, sem_memoria
 from hefesto_dualsense4unix.integrations.filho_de_som import (
     PROPRIEDADES_DE_NAO_CAIR,
     lancar_filho,
@@ -41,6 +41,7 @@ def propriedades_do_medidor(uniq: str = "") -> dict[str, str]:
         CHAVE_DO_PICO: VALOR_DO_PICO,
         "application.id": APLICACAO_ID,
         CHAVE_DO_PAPEL: PAPEL_DO_MEDIDOR,
+        **sem_memoria(),
     }
     props.update((c, v) for c, _, v in (item.partition("=") for item in campo_do_controle(uniq)))
     return props

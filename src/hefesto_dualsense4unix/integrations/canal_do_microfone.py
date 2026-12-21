@@ -14,6 +14,7 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     MIC_CANAIS,
     MIC_TAXA_HZ,
     PRIORIDADE_SESSAO_DA_PONTE,
+    SEM_MEMORIA,
     SourceVirtualPipeWire,
     campo_do_controle,
     marca_do_aparelho,
@@ -97,7 +98,7 @@ def argv_do_alimentador(uniq: str, fonte: str, *, taxa_hz: int, canais: int) -> 
     ]
     props = sorted(propriedades_do_canal(uniq).items())
     argv += [f"--property={chave}={valor}" for chave, valor in props]
-    argv += [f"--property={par}" for par in PROPRIEDADES_DE_NAO_CAIR]
+    argv += [f"--property={par}" for par in (*PROPRIEDADES_DE_NAO_CAIR, *SEM_MEMORIA)]
     return argv
 
 
