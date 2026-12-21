@@ -266,3 +266,42 @@ def test_alvo_que_saiu_da_mesa_cai_no_primario_em_vez_de_sumir() -> None:
     b = _BackendDeMentira()
     b._output_target_key = "k9-que-nao-existe"
     assert b._handle_for(None) == "handle-do-1"
+
+
+FRASE_QUE_SAIU = (9, 41, "531b8c0152259292b22307ecb8f2cb7ef012078b7c0987edd3859c2ff149c99e")
+IMAGENS_QUE_SAIRAM = {"d4f96145200656d478ea9c8297fcf5dd0c83a950b2c7f71676979242ef85c943"}
+
+
+def _palavras(texto: str) -> list[str]:
+    import re
+    import unicodedata
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", texto.lower()) if not unicodedata.combining(c))
+    return re.findall(r"[a-z0-9]+", sem_acento)
+
+
+def _tem_a_frase(texto: str) -> bool:
+    import hashlib
+    n, tamanho, alvo = FRASE_QUE_SAIU
+    palavras = _palavras(texto)
+    for i in range(len(palavras) - n + 1):
+        janela = palavras[i:i + n]
+        if sum(map(len, janela)) + n - 1 == tamanho and \
+                hashlib.sha256(" ".join(janela).encode()).hexdigest() == alvo:
+            return True
+    return False
+
+
+def test_a_frase_e_a_imagem_que_sairam_nao_voltam_ao_repositorio():
+    import hashlib
+    import subprocess
+    arquivos = subprocess.run(["git", "ls-files", "-z"], cwd=RAIZ, capture_output=True, check=True).stdout
+    voltaram = []
+    for nome in filter(None, arquivos.decode().split("\0")):
+        caminho = RAIZ / nome
+        if not caminho.is_file():
+            continue
+        dados = caminho.read_bytes()
+        if hashlib.sha256(dados).hexdigest() in IMAGENS_QUE_SAIRAM or (
+                b"\0" not in dados[:4096] and _tem_a_frase(dados.decode("utf-8", "ignore"))):
+            voltaram.append(nome)
+    assert voltaram == []

@@ -25,7 +25,6 @@ XML_ESPACO = "{http://www.w3.org/XML/1998/namespace}space"
 LOGO = "src/hefesto_dualsense4unix/interface/assets/hefesto-logo.svg"
 SIMBOLICO = "assets/simbolico/hefesto-dualsense4unix-symbolic.svg"
 ICONE = "assets/appimage/Hefesto-Dualsense4Unix.png"
-SOCIAL = "docs/usage/assets/social-preview.png"
 GLIFOS = "assets/glyphs"
 CONTROLES = "assets/control-svg"
 DS_LIMPO = "src/hefesto_dualsense4unix/interface/ds_limpo.svg"
@@ -748,9 +747,6 @@ def exportar(raiz: Path, destino: Path) -> list[dict]:
         (destino / caminho).parent.mkdir(parents=True, exist_ok=True)
         desenhar(assado, lado, lado).save(destino / caminho)
         itens.append(_item(caminho, "logo-png", LOGO, FIGMA_PNG))
-    if (raiz / SOCIAL).is_file():
-        itens.append(_copiar(raiz, destino, raiz / SOCIAL, "marca/logo/referencia/social-preview.png",
-                             "referência", FIGMA_PNG))
     itens.append(_copiar(raiz, destino, raiz / ICONE, f"marca/icones/{Path(ICONE).name}", "ícone-png", FIGMA_PNG))
     itens.append(_exportar_svg(raiz, destino, raiz / SIMBOLICO, f"marca/icones/{Path(SIMBOLICO).name}",
                                "ícone-simbólico", falhas))

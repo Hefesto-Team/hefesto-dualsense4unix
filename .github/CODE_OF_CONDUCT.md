@@ -91,7 +91,3 @@ Este Código de Conduta é adaptado do [Contributor Covenant](https://www.contri
 As Diretrizes de Impacto na Comunidade foram inspiradas pela [escada de aplicação do código de conduta da Mozilla](https://github.com/mozilla/diversity).
 
 Para respostas a perguntas comuns sobre este código de conduta, consulte a FAQ em `https://www.contributor-covenant.org/faq`.
-
----
-
-*"A forja não revela o ferreiro. Só a espada."*
