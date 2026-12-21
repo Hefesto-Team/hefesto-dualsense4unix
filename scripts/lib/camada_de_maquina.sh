@@ -1347,7 +1347,7 @@ _desempenho_decidir() {
     fi
     _DESEMPENHO_QUER="sim"
     printf '      Modo desempenho: o perfil de energia fica em Performance para jogar, em todo computador.\n'
-    printf '      Para desfazer: ./install.sh --sem-desempenho, ou bash %s/scripts/desempenho.sh remover.\n' "${ROOT_DIR}"
+    printf '      Para desfazer: bash %s/scripts/desempenho.sh remover; para não ligar: ./install.sh --sem-desempenho.\n' "${ROOT_DIR}"
 }
 
 install_desempenho_host() {

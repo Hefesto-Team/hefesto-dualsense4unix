@@ -8007,7 +8007,9 @@ def test_o_desempenho_vale_em_todo_pc_sem_pergunta(
     saida = _decidir_o_desempenho(_sys_de_energia(tmp_path, bateria), pedido, auto_yes)
     assert "QUER=sim" in saida, (O_DESEMPENHO_VALE_EM_TODO_PC, saida)
     assert PERGUNTOU not in saida, (f"{O_DESEMPENHO_VALE_EM_TODO_PC}: o install perguntou", saida)
-    assert "--sem-desempenho" in saida, f"a linha não diz como desfazer: {saida}"
+    assert "--sem-desempenho" in saida, f"a linha não diz como recusar: {saida}"
+    assert "Para desfazer: bash " in saida and "desempenho.sh remover" in saida, (
+        f"{O_DESEMPENHO_VALE_EM_TODO_PC}: o --sem-desempenho não desfaz o que já se gravou", saida)
 
 
 @pytest.mark.parametrize("bateria", [True, False], ids=["notebook", "desktop"])
