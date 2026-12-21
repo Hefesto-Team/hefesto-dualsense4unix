@@ -86,7 +86,7 @@ entrada.acao_de_tecla,dualsense,"Ação de teclado de um botão (tecla, combina�
 entrada.acao_de_tecla,pro,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,parcial,parcial,
 entrada.acao_de_tecla,sn30,"Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador",,parcial,desconhecido,
 entrada.botoes,dualsense,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,sim,sim,tests/unit/test_entrada_do_controle.py
-entrada.botoes,pro,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,sim,sim,a-provar
+entrada.botoes,pro,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,sim,sim,tests/unit/test_entrada_do_controle.py
 entrada.botoes,sn30,"Botões digitais (A/B/X/Y, L/R, ZL/ZR, −, +, Home, Captura, L3/R3) + D-pad",,não,não,
 entrada.bruta,dualsense,"Botões, sticks e gatilhos analógicos (entrada bruta)",,sim,sim,tests/unit/test_entrada_do_controle.py
 entrada.bruta,pro,"Botões, sticks e gatilhos analógicos (entrada bruta)",,parcial,parcial,

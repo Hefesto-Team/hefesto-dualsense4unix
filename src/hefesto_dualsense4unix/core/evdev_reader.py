@@ -1092,6 +1092,7 @@ BOTOES_DO_LEITOR: dict[str, str] = {
     "BTN_MODE": "ps",
     "BTN_THUMBL": "l3",
     "BTN_THUMBR": "r3",
+    "BTN_Z": "mic_btn",
 }
 
 BOTOES_DO_EDGE: dict[str, str] = {

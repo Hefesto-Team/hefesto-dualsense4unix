@@ -89,6 +89,11 @@ from tests.unit.test_pads_virtuais import PEDAL
 from tests.unit.test_pads_virtuais import TECLA_1
 from tests.unit.test_pads_virtuais import UNIQS_V4 as UNIQS_E10
 from tests.unit.test_pads_virtuais import _Acionador
+from tests.unit.test_pads_virtuais import _FakeFdV40
+from tests.unit.test_pads_virtuais import _pad_ligado
+from tests.unit.test_pads_virtuais import _ultimo_payload
+from tests.unit.test_pads_virtuais import fake_uhid_v40  # noqa: F401
+from hefesto_dualsense4unix.daemon.subsystems import mic_da_mesa
 from tests.unit.test_pads_virtuais import _pad_v4 as _pad
 from tests.unit.test_pads_virtuais import _sys_de_mentira
 import itertools
@@ -6238,6 +6243,124 @@ def test_o_resto_do_quadro_perdido_nao_entra() -> None:
     retrato = leitor.snapshot()
     assert "circle" not in retrato.buttons_pressed and retrato.lx != 7
     assert retrato.apertos == {}
+
+
+A_CAPTURA_E_O_BOTAO_DO_MICROFONE = "D-2112-A-CAPTURA-DO-CONTROLE-DE-FORA-E-O-BOTAO-DO-MICROFONE"
+
+
+TECLAS_DO_HID_NINTENDO = {
+    "A": (ecodes.BTN_EAST, "circle"), "B": (ecodes.BTN_SOUTH, "cross"),
+    "X": (ecodes.BTN_NORTH, "triangle"), "Y": (ecodes.BTN_WEST, "square"),
+    "L": (ecodes.BTN_TL, "l1"), "R": (ecodes.BTN_TR, "r1"),
+    "ZL": (ecodes.BTN_TL2, "l2_btn"), "ZR": (ecodes.BTN_TR2, "r2_btn"),
+    "Menos": (ecodes.BTN_SELECT, "create"), "Mais": (ecodes.BTN_START, "options"),
+    "Home": (ecodes.BTN_MODE, "ps"), "Captura": (ecodes.BTN_Z, "mic_btn"),
+    "L3": (ecodes.BTN_THUMBL, "l3"), "R3": (ecodes.BTN_THUMBR, "r3"),
+}
+
+
+DIRECIONAL_DO_HID_NINTENDO = {
+    "cima": (ecodes.ABS_HAT0Y, -1, "dpad_up"), "baixo": (ecodes.ABS_HAT0Y, 1, "dpad_down"),
+    "esquerda": (ecodes.ABS_HAT0X, -1, "dpad_left"), "direita": (ecodes.ABS_HAT0X, 1, "dpad_right"),
+}
+
+
+UNIQ_DE_FORA = {"cabo": "aabbcc000021", "radio": "aabbcc000022"}
+
+
+def _de_fora_aberto(familia: str, transporte: str) -> tuple[EvdevReader, _NoE18]:
+    leitor = EvdevReader(device_path=Path("/nao/existe"), target_uniq=UNIQ_DE_FORA[transporte])
+    no = _NoE18(FAMILIAS[familia], [], leitor)
+    no.valores = {code: (lo + hi) // 2 for code, (lo, hi) in FAMILIAS[familia].items()}
+    leitor._on_device_opened(no)
+    return leitor, no
+
+
+def _soltar_e18(leitor: EvdevReader, no: _NoE18, codigo: int) -> None:
+    no.teclas.discard(codigo)
+    no.lotes = [[_tecla(codigo, 0), FIM_DO_QUADRO]]
+    _conduzir(leitor, no)
+
+
+@pytest.mark.parametrize("transporte", ["cabo", "radio"])
+@pytest.mark.parametrize("familia", ["pro", "8bitdo"])
+def test_cada_botao_do_controle_de_fora_chega_com_o_nome_do_produto_e_sai_na_soltura(
+        familia: str, transporte: str) -> None:
+    leitor, no = _de_fora_aberto(familia, transporte)
+    for rotulo, (codigo, nome) in TECLAS_DO_HID_NINTENDO.items():
+        _apertar_e18(leitor, no, codigo)
+        assert leitor.snapshot().buttons_pressed == {nome}, (
+            f"entrada.botoes: o {rotulo} do {familia} no {transporte} não chegou como {nome} "
+            f"({A_CAPTURA_E_O_BOTAO_DO_MICROFONE})")
+        _soltar_e18(leitor, no, codigo)
+        assert leitor.snapshot().buttons_pressed == frozenset(), f"o {rotulo} ficou preso"
+    for rotulo, (eixo, valor, nome) in DIRECIONAL_DO_HID_NINTENDO.items():
+        no.valores[eixo] = valor
+        no.lotes = [[_eixo(eixo, valor), FIM_DO_QUADRO]]
+        _conduzir(leitor, no)
+        assert leitor.snapshot().buttons_pressed == {nome}, f"o direcional para {rotulo} não chegou"
+        no.valores[eixo] = 0
+        no.lotes = [[_eixo(eixo, 0), FIM_DO_QUADRO]]
+        _conduzir(leitor, no)
+        assert leitor.snapshot().buttons_pressed == frozenset(), f"o direcional para {rotulo} ficou preso"
+
+
+class _NoQueGravaAsTeclas:
+    def __init__(self) -> None:
+        self.teclas: list[tuple[int, int]] = []
+
+    def write(self, tipo: int, codigo: int, valor: int) -> None:
+        if tipo == ecodes.EV_KEY:
+            self.teclas.append((codigo, valor))
+
+    def syn(self) -> None:
+        pass
+
+
+@pytest.mark.parametrize("transporte", ["cabo", "radio"])
+def test_a_captura_do_controle_de_fora_chega_ao_pad_como_o_botao_do_microfone(
+        fake_uhid_v40: _FakeFdV40, transporte: str) -> None:
+    leitor, no = _de_fora_aberto("pro", transporte)
+    _apertar_e18(leitor, no, ecodes.BTN_Z)
+    apertados = leitor.snapshot().buttons_pressed
+    assert apertados == {"mic_btn"}, f"entrada.botoes: {A_CAPTURA_E_O_BOTAO_DO_MICROFONE}"
+
+    uhid = _pad_ligado(fake_uhid_v40)
+    try:
+        uhid.forward_buttons(apertados)
+        assert _ultimo_payload(fake_uhid_v40)[9] == 0x04, "a Captura não acendeu o bit do microfone"
+        uhid.forward_buttons(frozenset())
+        assert _ultimo_payload(fake_uhid_v40)[9] == 0
+    finally:
+        uhid.stop()
+
+    teclas: dict[str, list[tuple[int, int]]] = {}
+    for roupa in ("nintendo", "xbox", "dualsense"):
+        pad, _ = _pad(roupa)
+        gravador = _NoQueGravaAsTeclas()
+        pad._device = gravador
+        pad.forward_buttons(apertados)
+        pad.forward_buttons(frozenset())
+        teclas[roupa] = gravador.teclas
+    assert teclas == {"nintendo": [(ecodes.BTN_Z, 1), (ecodes.BTN_Z, 0)], "xbox": [], "dualsense": []}
+
+
+async def test_a_captura_do_controle_de_fora_nao_mexe_no_microfone() -> None:
+    leitor, no = _de_fora_aberto("pro", "radio")
+    controle = PyDualSenseController(evdev_reader=leitor)
+    bus = EventBus()
+    espiao = bus.subscribe(EventTopic.MIC_DA_MESA)
+    daemon = SimpleNamespace(bus=bus)
+    visto: dict[str, int] = {}
+    ultimo: dict[str, float] = {}
+    await mic_da_mesa._uma_leitura(daemon, controle, 100.0, 0.0, visto, ultimo, 0)  # type: ignore[arg-type]
+    _apertar_e18(leitor, no, ecodes.BTN_Z)
+    assert "mic_btn" in leitor.snapshot().buttons_pressed
+    await mic_da_mesa._uma_leitura(daemon, controle, 200.0, 0.0, visto, ultimo, 0)  # type: ignore[arg-type]
+    _soltar_e18(leitor, no, ecodes.BTN_Z)
+    await mic_da_mesa._uma_leitura(daemon, controle, 300.0, 0.0, visto, ultimo, 0)  # type: ignore[arg-type]
+    assert espiao.empty(), "a Captura do Pro publicou um aperto do microfone"
+    assert visto == {}
 
 
 def test_o_quadro_seguinte_ao_buraco_vale_inteiro() -> None:

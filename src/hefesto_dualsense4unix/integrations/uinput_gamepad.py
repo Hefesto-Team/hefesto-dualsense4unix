@@ -261,12 +261,19 @@ TRASEIRAS_POR_FLAVOR: dict[str, dict[str, str]] = {
     "nintendo": _TRASEIRAS_DO_HID_PLAYSTATION,
 }
 
-_BOTOES_DA_SONY: dict[str, str] = {**BOTOES_POSICIONAIS, **_TRASEIRAS_DO_HID_PLAYSTATION}
+_SO_NA_ROUPA_NINTENDO = frozenset({"mic_btn"})
+
+_BOTOES_DA_NINTENDO: dict[str, str] = {**BOTOES_POSICIONAIS, **_TRASEIRAS_DO_HID_PLAYSTATION}
+
+_BOTOES_DA_SONY: dict[str, str] = {
+    nome: codigo for nome, codigo in _BOTOES_DA_NINTENDO.items()
+    if nome not in _SO_NA_ROUPA_NINTENDO
+}
 
 BOTOES_POR_FLAVOR: dict[str, dict[str, str]] = {
     "dualsense": _BOTOES_DA_SONY,
     "xbox": {**BUTTON_TO_UINPUT, **_TRASEIRAS_DO_XPAD},
-    "nintendo": _BOTOES_DA_SONY,
+    "nintendo": _BOTOES_DA_NINTENDO,
 }
 
 
