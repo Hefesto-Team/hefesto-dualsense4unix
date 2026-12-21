@@ -14,7 +14,7 @@
 "tests/unit/test_entrada_do_controle.py","entrada-do-controle",8601,335,"haptica-e-vibracao",15,"entrada-do-controle",13,"area"
 "tests/unit/test_extensoes.py","extensoes",20363,893,"extensoes",19,"mouse-e-teclado",15,"area"
 "tests/unit/test_gatilho_e_luz.py","gatilho-e-luz",8420,434,"gatilho-e-luz",13,"pads-virtuais",8,"area"
-"tests/unit/test_haptica_e_vibracao.py","haptica-e-vibracao",8927,382,"haptica-e-vibracao",18,"som-saida",8,"area"
+"tests/unit/test_haptica_e_vibracao.py","haptica-e-vibracao",8958,383,"haptica-e-vibracao",18,"som-saida",8,"area"
 "tests/unit/test_install_e_sistema.py","install-e-sistema",8062,405,"install-e-sistema",17,"janela-e-bandeja",8,"area"
 "tests/unit/test_ipc_e_linha_de_comando.py","ipc-e-linha-de-comando",3572,181,"extensoes",17,"ipc-e-linha-de-comando",12,"area"
 "tests/unit/test_janela_e_bandeja.py","janela-e-bandeja",1074,60,"janela-e-bandeja",27,"extensoes",17,"area"
