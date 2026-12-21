@@ -8884,22 +8884,35 @@ def test_no_webkit_trinta_jogos_cabem_sem_rolar_e_mais_rolam_por_dentro(
         assert medida["lista_rola"] is caso.startswith("40"), (caso, medida)
 
 
+MONTAGEM_E25 = "D-2112-A-RELEITURA-DE-FUNDO-DO-CADERNO-NAO-CONTA-NA-MONTAGEM"
+
+
 @pytest.mark.parametrize(("com_a_lista", "leituras"), [(True, 1), (False, 0)])
 def test_a_montagem_le_os_jogos_dos_lancadores_uma_vez_e_so_com_a_lista(
         janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,
         com_a_lista: bool, leituras: int) -> None:
+    import threading
+
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+    from hefesto_dualsense4unix.integrations import jogos_locais
 
     a07, instalar, abrir = janela
     opcoes_ = [{**o, "padrao": [UM_E25, SEM_PERFIL]} if o["tipo"] == "jogos" else o  # (noqa-acento)
                for o in copy.deepcopy(TODAS_E25) if com_a_lista or o["tipo"] != "jogos"]
     instalar(MOD_E25, opcoes=opcoes_, **{**MAIS, "abas": ["Mão", "Botões"]})
     abrir(_PonteE4({}))
-    lidas: list[Any] = []
+    de_quem: list[bool] = []
     monkeypatch.setattr(censo, "_ler_as_chaves_de_janela",
-                        lambda onde: lidas.append(onde) or ([], True))
+                        lambda onde: de_quem.append(threading.current_thread() is principal)
+                        or ([], True))
+    principal = threading.current_thread()
+    monkeypatch.setattr(jogos_locais, "_NOMES_DAS_JANELAS", (object(), [], {}))
+    monkeypatch.setattr(jogos_locais, "_relido_em", float("-inf"))
     a07._montar_a_janela_da_extensao(MOD_E25)
-    assert len(lidas) == leituras
+    for fio in threading.enumerate():
+        if fio.name == jogos_locais.FIO_DA_RELEITURA:
+            fio.join(timeout=10)
+    assert de_quem.count(True) == leituras, (MONTAGEM_E25, de_quem)
 
 
 MOD_E26 = "toque"
