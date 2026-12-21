@@ -794,6 +794,10 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         relatorio: dict[str, str] = {}
         prender = params.get("prender") is True
         profile = self.profile_manager.reaplicar(name, relatorio=relatorio, prender=prender)
+        reler_o_som = getattr(
+            getattr(self.daemon, "_alto_falante_subsystem", None), "o_perfil_mudou", None)
+        if callable(reler_o_som):
+            reler_o_som()
         if self.daemon is not None:
             with contextlib.suppress(Exception):
                 from hefesto_dualsense4unix.daemon.launch_env import (

@@ -34,6 +34,7 @@ RETRATO_S = 1.0
 TETO_DAS_PILHAS_BYTES = 256 * 1024
 TETO_DE_NOMES = 32
 LINHAS_DA_PILHA = 6
+LINHAS_DA_CADEIA = 4
 ARQUIVO_DAS_PILHAS = "vigia-do-laco.pilhas"
 ARQUIVO_DOS_NUMEROS = "vigia-do-laco.json"
 SEM_AMOSTRA = "sem_amostra"
@@ -261,7 +262,7 @@ class VigiaDoLaco:
         self._tarefa: asyncio.Task[None] | None = None
         self._laco: asyncio.AbstractEventLoop | None = None
         self._fio_do_laco: int | None = None
-        self._amostra: tuple[float, str, str] | None = None
+        self._amostra: tuple[Any, ...] | None = None
         self._voltas: deque[tuple[float, float]] = deque(maxlen=64)
         self._lentas = 0
         self._pior_volta_s = 0.0
@@ -314,7 +315,8 @@ class VigiaDoLaco:
         idade = agora - self._batida
         if idade > self.passo_s * 1.1 and self._laco is not None:
             assert self._fio_do_laco is not None
-            self._amostra = (agora, *quem_prende(self._laco, self._fio_do_laco))
+            cadeia = " <- ".join(pilha_do_fio(self._fio_do_laco, LINHAS_DA_CADEIA))
+            self._amostra = (agora, *quem_prende(self._laco, self._fio_do_laco), cadeia)
         if idade > self.limite_s:
             if self._parado_desde is None:
                 self._parado_desde = self._batida
@@ -378,9 +380,10 @@ class VigiaDoLaco:
         while self._voltas:
             comeco, fim = self._voltas.popleft()
             amostra = self._amostra
-            tarefa, onde = SEM_AMOSTRA, ""
+            tarefa, onde, cadeia = SEM_AMOSTRA, "", ""
             if amostra is not None and comeco <= amostra[0] <= fim:
-                _, tarefa, onde = amostra
+                _, tarefa, onde, *resto = amostra
+                cadeia = resto[0] if resto else ""
             intervalo = fim - comeco
             self._lentas += 1
             self._pior_volta_s = max(self._pior_volta_s, intervalo)
@@ -388,7 +391,8 @@ class VigiaDoLaco:
             if chave not in self._por_tarefa and len(self._por_tarefa) >= TETO_DE_NOMES:
                 chave = DEMAIS_NOMES
             self._por_tarefa[chave] = max(self._por_tarefa.get(chave, 0.0), intervalo)
-            self._avisar("laco_lento", ms=round(intervalo * 1000), tarefa=tarefa, onde=onde)
+            self._avisar("laco_lento", ms=round(intervalo * 1000), tarefa=tarefa, onde=onde,
+                         cadeia=cadeia)
             if intervalo > self.limite_s and not self._volta_ja_dita(comeco, fim):
                 self._dizer_a_volta(comeco, fim)
 

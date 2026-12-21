@@ -7881,3 +7881,203 @@ def test_cada_controle_anuncia_o_jogo_que_segura_o_pad_dele(
     d._gamepad_device = None
     d._processo_no_pad()
     assert _jogo_de_cada_um(d) == [em_cena, em_cena, em_cena, "jogo:emu:okami"]
+
+
+_DO_PRODUTO = f"{os.sep}hefesto_dualsense4unix{os.sep}"
+
+
+@contextlib.contextmanager
+def _o_disco_no_laco() -> Iterator[list[str]]:
+    import builtins
+    import traceback
+
+    laco = threading.get_ident()
+    lidas: list[str] = []
+    ligado = [True]
+    devolver: list[tuple[Any, str, Any]] = []
+
+    def _embrulhar(dono: Any, nome: str) -> None:
+        original = getattr(dono, nome)
+        devolver.append((dono, nome, original))
+
+        def _embrulhada(*a: Any, **k: Any) -> Any:
+            if ligado[0] and threading.get_ident() == laco:
+                ligado[0] = False
+                try:
+                    pilha = [f"{q.filename.rsplit(_DO_PRODUTO, 1)[-1]}:{q.lineno} {q.name}"
+                             for q in traceback.extract_stack(limit=40)[:-1]
+                             if _DO_PRODUTO in q.filename]
+                finally:
+                    ligado[0] = True
+                if pilha:
+                    lidas.append(f"{nome}({a[0] if a else ''}) <- " + " <- ".join(pilha[::-1][:6]))
+            return original(*a, **k)
+
+        setattr(dono, nome, _embrulhada)
+
+    for dono, nome in ((builtins, "open"), (io, "open"), (os, "stat"), (os, "scandir"),
+                       (os, "listdir"), (os.path, "realpath")):
+        _embrulhar(dono, nome)
+    try:
+        yield lidas
+    finally:
+        ligado[0] = False
+        for dono, nome, original in reversed(devolver):
+            setattr(dono, nome, original)
+
+
+_MESA_DO_SOM = {"radio": _SO_RADIO, "mista": ("usb", "bt", "usb", "bt"), "cabo": ("usb",) * 4}
+
+
+def _com_dois_pontos(uniq: str) -> str:
+    return ":".join(uniq[i:i + 2] for i in range(0, 12, 2))
+
+
+class _AMesaQueToca(_AMesa):
+    def speaker_state_for(self, uniq: Any) -> dict[str, Any]:
+        return {"volume": 120, "muted": False}
+
+
+def _o_servico_com_o_som(
+    tmp_path: Path, portas: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+    mesa: str, modo: str,
+) -> tuple[IpcServer, Any]:
+    from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
+    from hefesto_dualsense4unix.integrations import alto_falante_bt as af
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    transportes = _MESA_DO_SOM[mesa]
+    quatro = tuple((_com_dois_pontos(u), "radio" if t == "bt" else "cabo")
+                   for u, t in zip(_OS_QUATRO, transportes, strict=True))
+    monkeypatch.setattr(entrada, "_SYSFS_HIDRAW", str(_forjar_sysfs(tmp_path / "sys", quatro)))
+    servidor = _o_servico(tmp_path, portas, transportes)
+    controle = _AMesaQueToca(portas.barra, transportes)
+    servidor.controller = controle
+    daemon = servidor.daemon
+    daemon.controller = controle
+    backend = "uhid" if modo == "dualsense" else "uinput"
+    for jogador in daemon._coop_manager._players.values():
+        jogador.vpad.backend = backend
+    daemon._gamepad_device.backend = backend
+    pasta = loader.profiles_dir(ensure=True)
+    for nome, fonte in (("mesa-do-som", "mix"), ("outra-mesa", "sfx")):
+        (pasta / f"{nome}.json").write_text(json.dumps({
+            "name": nome, "match": {"type": "any"},
+            "controllers": {_OS_QUATRO[2]: {"speaker": {"volume": 180, "fonte": fonte}}},
+        }), encoding="utf-8")
+    daemon.store.set_active_profile("mesa-do-som")
+    sub = AltoFalanteSubsystem(daemon=daemon, gerenciador=SimpleNamespace(nos={}))
+    sub._store = daemon.store
+    sub._backend = controle
+    sub.governador = _o_governador_sem_kernel(sub)
+    daemon._alto_falante_subsystem = sub
+    monkeypatch.setattr(af, "_DIZEDOR_DA_FONTE", sub._fonte_do_controle)
+    return servidor, sub
+
+
+def _o_governador_sem_kernel(sub: Any) -> Any:
+    from hefesto_dualsense4unix.daemon.subsystems.governador_do_radio import GovernadorDoRadio
+
+    governador = GovernadorDoRadio(
+        medidor=SimpleNamespace(amostrar=dict), adaptador_de=lambda _u: "",
+        registrar=lambda *_a, **_k: None, ler_o_diario=list, nomear=str,
+        controles_no_radio=sub.controles_no_radio, periodo_s=0.0)
+    governador._ligado = True
+    return governador
+
+
+def _fontes_do_estado(estado: dict[str, Any]) -> dict[str, Any]:
+    return {str(c.get("uniq")): (c.get("speaker") or {}).get("fonte")
+            for c in estado.get("controllers") or []}
+
+
+@pytest.mark.parametrize("modo", ["dualsense", "xbox"])
+@pytest.mark.parametrize("mesa", sorted(_MESA_DO_SOM))
+async def test_as_perguntas_guardadas_nao_leem_o_disco_no_laco(
+    tmp_path: Path, portas: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, mesa: str,
+    modo: str,
+) -> None:
+    servidor, sub = _o_servico_com_o_som(tmp_path, portas, monkeypatch, mesa, modo)
+    await asyncio.to_thread(sub.retratar)
+    marca = ih.le_so_do_guardado.set(True)
+    try:
+        await servidor._handle_daemon_state_full({})
+        await servidor._handle_controller_list({})
+        with _o_disco_no_laco() as lidas:
+            for _ in range(10):
+                estado = await servidor._handle_daemon_state_full({})
+                await servidor._handle_controller_list({})
+    finally:
+        ih.le_so_do_guardado.reset(marca)
+    assert not lidas, "a pergunta guardada leu o disco no laço:\n" + "\n".join(
+        dict.fromkeys(lidas))
+    assert _fontes_do_estado(estado).get(_OS_QUATRO[2]) == "mix", estado.get("controllers")
+
+
+
+async def _a_fonte_que_a_tela_le(servidor: IpcServer) -> Any:
+    marca = ih.le_so_do_guardado.set(True)
+    try:
+        estado = await servidor._handle_daemon_state_full({})
+    finally:
+        ih.le_so_do_guardado.reset(marca)
+    return _fontes_do_estado(estado).get(_OS_QUATRO[2])
+
+
+def _a_volta_dorme(sub: Any) -> None:
+    sub._acordar.clear()
+    sub._volta_pedida = False
+
+
+@pytest.mark.parametrize("modo", ["dualsense", "xbox"])
+@pytest.mark.parametrize("mesa", sorted(_MESA_DO_SOM))
+async def test_a_troca_e_a_regravacao_do_perfil_acordam_o_retrato_que_a_tela_le(
+    tmp_path: Path, portas: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, mesa: str,
+    modo: str,
+) -> None:
+    servidor, sub = _o_servico_com_o_som(tmp_path, portas, monkeypatch, mesa, modo)
+    sub._ouvir_a_troca_do_perfil()
+    await asyncio.to_thread(sub.retratar)
+    assert await _a_fonte_que_a_tela_le(servidor) == "mix"
+
+    _a_volta_dorme(sub)
+    servidor.daemon.store.set_active_profile("outra-mesa")
+    assert sub._volta_pedida and sub._acordar.is_set(), "a troca do perfil não acordou a volta"
+    assert await _a_fonte_que_a_tela_le(servidor) == "mix"
+    await asyncio.to_thread(sub._fontes_do_perfil)
+    assert await _a_fonte_que_a_tela_le(servidor) == "sfx"
+
+    _a_volta_dorme(sub)
+    monkeypatch.setattr(servidor, "profile_manager", SimpleNamespace(
+        reaplicar=lambda nome, **_k: SimpleNamespace(name=nome)))
+    await servidor._handle_profile_reaplicar({"name": "outra-mesa"})
+    assert sub._volta_pedida and sub._acordar.is_set(), "regravar o perfil não acordou a volta"
+
+
+async def test_a_volta_lenta_diz_no_diario_a_cadeia_do_produto_que_a_prendeu(
+    tmp_path: Path, portas: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import alto_falante as sub_alto_falante
+
+    _servidor, sub = _o_servico_com_o_som(tmp_path, portas, monkeypatch, "mista", "dualsense")
+
+    def _o_disco_que_prende(_nome: str) -> Any:
+        time.sleep(0.25)
+        return None
+
+    monkeypatch.setattr(sub_alto_falante, "_carimbo_do_perfil", _o_disco_que_prende)
+    ditos: list[dict[str, Any]] = []
+    vigia = VigiaDoLaco(limite_s=5.0, passo_s=0.02, volta_s=0.05, saida=io.StringIO(),
+                        conta=dict, avisar=lambda evento, **c: ditos.append({"evento": evento, **c}))
+    vigia.ligar()
+    try:
+        await asyncio.sleep(0.1)
+        sub._fonte_do_controle(_OS_QUATRO[2])
+        await asyncio.sleep(0.3)
+    finally:
+        vigia.desligar()
+    lentas = [d for d in ditos if d["evento"] == "laco_lento" and d["ms"] >= 200]
+    assert lentas, ditos
+    cadeia = str(lentas[0].get("cadeia", ""))
+    assert "_fontes_do_perfil" in cadeia and "_fonte_do_controle" in cadeia, lentas[0]
+    assert cadeia.index("_fontes_do_perfil") < cadeia.index("_fonte_do_controle"), cadeia

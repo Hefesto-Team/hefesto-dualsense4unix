@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import functools
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping
@@ -515,6 +516,12 @@ class GerenciadorDeNosDeSom:
                     logger.warning("som_nos_ficaram_no_stop", quantos=len(restou))
 
 
+def _so_o_guardado() -> bool:
+    atendimento = sys.modules.get("hefesto_dualsense4unix.daemon.ipc_handlers")
+    marca = getattr(atendimento, "le_so_do_guardado", None)
+    return marca is not None and marca.get() is True
+
+
 def _uniq_de_perfil(uniq: str) -> str:
     return "".join(c for c in uniq.lower() if c in "0123456789abcdef")[:12]
 
@@ -609,6 +616,7 @@ class AltoFalanteSubsystem:
     _a_confirmar: frozenset[str] = frozenset()
     _olhado_em: float | None = None
     _desfazer_o_aviso: Callable[[], None] | None = None
+    _desfazer_o_aviso_do_perfil: Callable[[], None] | None = None
     _desfazer_o_aviso_do_ganho: Callable[[], None] | None = None
     _placas_vistas: frozenset[str] | None = None
     _aparelho_de: Mapping[str, str] = MappingProxyType({})
@@ -768,7 +776,7 @@ class AltoFalanteSubsystem:
         viva = self._fonte_viva.get(_uniq_de_perfil(uniq))
         if viva:
             return viva
-        fontes = self._fontes_do_perfil()
+        fontes = self._fontes_em_cache[0] if _so_o_guardado() else self._fontes_do_perfil()
         return fontes.get(_uniq_de_perfil(uniq)) or FONTE_PADRAO
 
     def escolher_a_fonte(self, uniq: str, fonte: str) -> bool:
@@ -2301,6 +2309,24 @@ class AltoFalanteSubsystem:
             return
         self._acordar_a_volta("sinal")
 
+    def _ouvir_a_troca_do_perfil(self) -> None:
+        if self._daemon is None or self._desfazer_o_aviso_do_perfil is not None:
+            return
+        from hefesto_dualsense4unix.daemon.caderno_do_tique import avisar_quem_espera
+
+        self._desfazer_o_aviso_do_perfil = avisar_quem_espera(
+            self._daemon, "alto_falante.perfil", self.o_perfil_mudou,
+            lambda: getattr(self._store, "active_profile", None))
+
+    def o_perfil_mudou(self) -> None:
+        self._acordar_a_volta("perfil")
+
+    def retratar(self, alvos: Any = None) -> None:
+        self._fontes_do_perfil()
+        if alvos is None:
+            alvos = self.alvos(list(self._fonte()))
+        self._no_radio = frozenset(self.controles_no_radio(alvos))
+
     def _acordar_a_volta(self, _por_quem: str = "") -> None:
         self._volta_pedida = True
         acordar = getattr(self, "_acordar", None)
@@ -2435,6 +2461,7 @@ class AltoFalanteSubsystem:
         if callable(abrir):
             abrir()
         self._dizedor_anterior = registrar_dizedor_da_fonte(self._fonte_do_controle)
+        self._ouvir_a_troca_do_perfil()
         if self.governador is None:
             try:
                 if self._governador_injetado is not None:
@@ -2475,6 +2502,9 @@ class AltoFalanteSubsystem:
         desfazer, self._desfazer_o_aviso = self._desfazer_o_aviso, None
         if desfazer is not None:
             desfazer()
+        sem_o_perfil, self._desfazer_o_aviso_do_perfil = self._desfazer_o_aviso_do_perfil, None
+        if sem_o_perfil is not None:
+            sem_o_perfil()
         sem_o_ganho, self._desfazer_o_aviso_do_ganho = self._desfazer_o_aviso_do_ganho, None
         if sem_o_ganho is not None:
             sem_o_ganho()
@@ -2578,6 +2608,8 @@ class AltoFalanteSubsystem:
         if gerenciador is None:
             return
         while not self._parar.is_set():
+            with self._passos_da_volta().isolado("som.retrato"):
+                self._fontes_do_perfil()
             if self._pela_rede and self._assinatura == self._assinatura_da_volta(gerenciador):
                 self._contar("som.volta.puladas")
             else:
@@ -2760,12 +2792,14 @@ class AltoFalanteSubsystem:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import marcar_o_radio_junto
         from hefesto_dualsense4unix.integrations.audio_control import volume_guardado_do_controle
 
-        self._no_radio = frozenset(self.controles_no_radio(alvos))
+        self.retratar(alvos)
         marcar_o_radio_junto(any(volume_guardado_do_controle(u) != 0 for u in self._no_radio))
 
     def controles_no_radio(self, alvos: Any = None) -> list[str]:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import e_radio
 
+        if alvos is None and _so_o_guardado():
+            return sorted(self._no_radio)
         if alvos is None:
             alvos = self.alvos(list(self._fonte()))
         return [
@@ -2890,6 +2924,8 @@ class AltoFalanteSubsystem:
         marca: int | None = None
         lida = time.monotonic()
         while not self._parar.wait(VIGIA_DO_GRAFO_S):
+            with self._passos_da_volta().isolado("som.retrato"):
+                self._fontes_do_perfil()
             nova = RETRATO.marca(_O_QUE_O_VIGIA_OUVE) if RETRATO.vivo else None
             em_dia = time.monotonic() - lida < TETO_DO_VIGIA_S
             if nova is not None and nova == marca and not self._sobras_vistas and em_dia:

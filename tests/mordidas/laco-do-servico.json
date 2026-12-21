@@ -224,11 +224,53 @@
    "antigos": [
     "tests/unit/test_tres_rotas_concordam_apos_a_queda.py"
    ]
+  },
+  {
+   "o_que": "cada controle anuncia o jogo do processo que segura o pad virtual dele",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/autoswitch.py",
+   "de": "            proprio = None if self._jogo_de is None else self._jogo_de(controle.uniq)\n",
+   "para": "            proprio = None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a pergunta guardada lê a fonte do retrato, não o carimbo do perfil no disco",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        fontes = self._fontes_em_cache[0] if _so_o_guardado() else self._fontes_do_perfil()\n",
+   "para": "        fontes = self._fontes_do_perfil()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a pergunta guardada lê os controles do rádio do retrato, não o sysfs",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        if alvos is None and _so_o_guardado():\n            return sorted(self._no_radio)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a troca do perfil ativo acorda a volta que refaz o retrato",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            self._daemon, \"alto_falante.perfil\", self.o_perfil_mudou,\n",
+   "para": "            self._daemon, \"alto_falante.perfil\", lambda: None,\n",
+   "antigos": []
+  },
+  {
+   "o_que": "regravar o perfil acorda a volta do som",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "        if callable(reler_o_som):\n            reler_o_som()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta lenta diz no diário a cadeia do produto que prendeu o laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/vigia_do_laco.py",
+   "de": "            self._avisar(\"laco_lento\", ms=round(intervalo * 1000), tarefa=tarefa, onde=onde,\n                         cadeia=cadeia)\n",
+   "para": "            self._avisar(\"laco_lento\", ms=round(intervalo * 1000), tarefa=tarefa, onde=onde)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 294000,
-  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia."
+  "valor": 300000,
+  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras)."
  }
 }
