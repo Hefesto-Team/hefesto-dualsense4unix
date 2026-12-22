@@ -895,6 +895,23 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
         assert not lido["rola"], f"em {largura} px a aba rola"
 
 
+@pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")
+def test_o_card_aberto_tem_na_vista_do_desenho_a_altura_da_conta_do_molde() -> None:
+    from playwright.sync_api import sync_playwright
+
+    from hefesto_dualsense4unix.interface import aba02
+    from hefesto_dualsense4unix.interface.folha_da_casa import VISTA_DO_DESENHO
+
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch(executable_path=str(CHROME), args=["--no-sandbox"])
+        pg = nav.new_page(viewport=dict(zip(("width", "height"), VISTA_DO_DESENHO, strict=True)))
+        pg.goto(onde.pagina(PAGINA, publicado=True).as_uri())
+        altura = pg.evaluate("() => document.querySelector('.ctl.card[data-controle=\"p1\"]').getBoundingClientRect().height")
+        nav.close()
+    assert abs(altura - aba02.ALTURA_DO_CARD) <= 1, (
+        f"o card mede {altura:.0f} px na vista do desenho e a conta do molde parte de {aba02.ALTURA_DO_CARD}")
+
+
 def test_o_microfone_e_o_alto_falante_usam_os_glifos_da_casa() -> None:
     doc = _publicado()
     for cartao in _cartoes(doc):
