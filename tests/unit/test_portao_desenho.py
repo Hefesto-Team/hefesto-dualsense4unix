@@ -11,6 +11,7 @@ import subprocess
 import sys
 import zipfile
 from collections import defaultdict
+from itertools import pairwise
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -360,23 +361,12 @@ def test_cada_controle_do_mapa_tem_uma_peca_por_botao(arquivo: str) -> None:
 
 
 AS_LETRAS_FICAM_NO_CENTRO = "AS-LETRAS-DOS-BOTOES-FICAM-NO-CENTRO-01"
-FOLGA_DO_CENTRO = 0.25
+FOLGA_DO_CENTRO = 0.12
 AS_LETRAS_DO_DUALSENSE_FICAM_NO_CENTRO = "AS-LETRAS-DO-DUALSENSE-FICAM-NO-CENTRO-01"
 LETRAS_DE_CADA_DESENHO = {"xbox.svg": 4, "nintendo-pro.svg": 6, "steam.svg": 6, "Sony-dualsense.svg": 6,
                           "dualsense-edge.svg": 6}
 _TRANSFORMACAO = re.compile(r"(\w+)\s*\(([^)]*)\)")
 _PASSO = re.compile(r"[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
-
-
-def _cubica(p0: float, p1: float, p2: float, p3: float) -> list[float]:
-    a, b, c = -p0 + 3 * p1 - 3 * p2 + p3, 2 * (p0 - 2 * p1 + p2), p1 - p0
-    if abs(a) < 1e-12:
-        raizes = [-c / b] if abs(b) > 1e-12 else []
-    else:
-        disc = b * b - 4 * a * c
-        raizes = [(-b + s * max(disc, 0) ** 0.5) / (2 * a) for s in (1, -1)] if disc >= 0 else []
-    em = [(1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t**3 * p3 for t in raizes if 0 < t < 1]
-    return [p0, p3, *em]
 
 
 def _arco(x1, y1, rx, ry, giro, grande, horario, x2, y2) -> list[tuple[float, float]]:
@@ -399,10 +389,9 @@ def _arco(x1, y1, rx, ry, giro, grande, horario, x2, y2) -> list[tuple[float, fl
             for t in angulos]
 
 
-def _caixa_da_tinta(d: str) -> tuple[float, float, float, float]:
+def _contornos(d: str) -> list[list[tuple[float, float]]]:
     passos = _PASSO.findall(d)
-    xs: list[float] = []
-    ys: list[float] = []
+    contornos: list[list[tuple[float, float]]] = [[(0.0, 0.0)]]
     x = y = inicio_x = inicio_y = 0.0
     alca = None
     i, cmd = 0, "M"
@@ -412,6 +401,7 @@ def _caixa_da_tinta(d: str) -> tuple[float, float, float, float]:
             i += 1
             if cmd in "Zz":
                 x, y = inicio_x, inicio_y
+                contornos.append([(x, y)])
                 continue
         rel, nome = cmd.islower(), cmd.upper()
         n = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "T": 2, "A": 7}[nome]
@@ -427,16 +417,14 @@ def _caixa_da_tinta(d: str) -> tuple[float, float, float, float]:
             v = [p + (x if k % 2 == 0 else y) * rel for k, p in enumerate(v)]
         if nome == "M":
             x, y = inicio_x, inicio_y = v
+            contornos.append([(x, y)])
             cmd, alca = ("l" if rel else "L"), None
             continue
         if nome in "LHV":
-            xs += [x, v[0]]
-            ys += [y, v[1]]
+            pontos = [(v[0], v[1])]
             alca = None
         elif nome == "A":
             pontos = _arco(x, y, *v[:5], *v[5:])
-            xs += [x, *(p[0] for p in pontos)]
-            ys += [y, *(p[1] for p in pontos)]
             alca = None
         else:
             if nome in "CS":
@@ -447,11 +435,13 @@ def _caixa_da_tinta(d: str) -> tuple[float, float, float, float]:
                 fim = v[-2:]
                 c1 = [x + 2 / 3 * (q[0] - x), y + 2 / 3 * (q[1] - y)]
                 c2 = [fim[0] + 2 / 3 * (q[0] - fim[0]), fim[1] + 2 / 3 * (q[1] - fim[1])]
-            xs += _cubica(x, c1[0], c2[0], fim[0])
-            ys += _cubica(y, c1[1], c2[1], fim[1])
+            pontos = [((1 - t) ** 3 * x + 3 * (1 - t) ** 2 * t * c1[0] + 3 * (1 - t) * t * t * c2[0] + t**3 * fim[0],
+                       (1 - t) ** 3 * y + 3 * (1 - t) ** 2 * t * c1[1] + 3 * (1 - t) * t * t * c2[1] + t**3 * fim[1])
+                      for t in (k / 32 for k in range(1, 33))]
             alca = c2 if nome in "CS" else q
+        contornos[-1] += pontos
         x, y = v[-2:]
-    return min(xs), min(ys), max(xs), max(ys)
+    return [c for c in contornos if len(c) > 1]
 
 
 def _vezes(a: tuple, b: tuple) -> tuple:
@@ -478,33 +468,126 @@ def _matriz(texto: str | None) -> tuple:
     return m
 
 
+_FORMAS = {f"{SVG}{nome}" for nome in ("path", "circle", "ellipse", "rect", "polygon")}
+_FORA_DA_TELA = {f"{SVG}{nome}" for nome in ("defs", "clipPath", "mask", "symbol", "pattern", "marker", "filter")}
+
+
+def _contornos_da_forma(el) -> list[list[tuple[float, float]]]:
+    nome = el.tag[len(SVG):]
+
+    def n(atributo: str) -> float:
+        return float(el.get(atributo) or 0)
+
+    if nome == "path":
+        return _contornos(el.get("d") or "")
+    if nome in ("circle", "ellipse"):
+        rx, ry = (n("r"), n("r")) if nome == "circle" else (n("rx"), n("ry"))
+        return [[(n("cx") + rx * math.cos(k * math.pi / 32), n("cy") + ry * math.sin(k * math.pi / 32)) for k in range(64)]]
+    if nome == "rect":
+        x, y, w, h = n("x"), n("y"), n("width"), n("height")
+        return [[(x, y), (x + w, y), (x + w, y + h), (x, y + h)]]
+    v = [float(p) for p in _PASSO.findall(el.get("points") or "")]
+    return [list(zip(v[::2], v[1::2], strict=False))]
+
+
+def _caixa(contornos) -> tuple[float, float, float, float]:
+    xs, ys = [x for c in contornos for x, _ in c], [y for c in contornos for _, y in c]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _arestas(contornos, y0: float, y1: float) -> list[tuple[float, float, float, float]]:
+    return [(xa, ya, xb, yb) for c in contornos for (xa, ya), (xb, yb) in zip(c, c[1:] + c[:1], strict=True)
+            if max(ya, yb) >= y0 and min(ya, yb) <= y1]
+
+
+def _cortes(arestas, y: float) -> list[tuple[float, int]]:
+    return [(xa + (y - ya) * (xb - xa) / (yb - ya), 1 if yb > ya else -1) for xa, ya, xb, yb in arestas
+            if (ya <= y) != (yb <= y)]
+
+
+def _dentro(cortes, x: float, par: bool) -> bool:
+    antes = [sinal for corte, sinal in cortes if corte < x]
+    return len(antes) % 2 == 1 if par else sum(antes) != 0
+
+
 def _letras_nos_botoes(arquivo: Path) -> tuple[list[tuple[str, float]], list[int]]:
     raiz = ET.fromstring(arquivo.read_bytes())
     pai = {filho: no for no in raiz.iter() for filho in no}
+    ordem = {el: k for k, el in enumerate(raiz.iter())}
 
-    def no_desenho(el) -> tuple[tuple[float, float], tuple[float, float, float, float]]:
+    def subindo(el):
+        while el is not None:
+            yield el
+            el = pai.get(el)
+
+    def herdado(el, nome: str, padrao: str) -> str:
+        for no in subindo(el):
+            estilo = re.search(rf"(?:^|;)\s*{nome}\s*:\s*([^;]+)", no.get("style") or "")
+            if estilo or no.get(nome):
+                return (estilo.group(1) if estilo else no.get(nome)).strip()
+        return padrao
+
+    def matriz_de(el) -> tuple:
         m = (1, 0, 0, 1, 0, 0)
-        no = el
-        while no is not None:
+        for no in subindo(el):
             m = _vezes(_matriz(no.get("transform")), m)
-            no = pai.get(no)
-        x0, y0, x1, y1 = _caixa_da_tinta(el.get("d"))
-        pontos = [(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]) for x, y in
-                  ((x0, y0), (x1, y0), (x0, y1), (x1, y1), ((x0 + x1) / 2, (y0 + y1) / 2))]
-        xs, ys = [p[0] for p in pontos[:4]], [p[1] for p in pontos[:4]]
-        return pontos[4], (min(xs), min(ys), max(xs), max(ys))
+        return m
 
-    botoes = [(g.get("id"), *no_desenho(p)) for g in raiz.iter(f"{SVG}g") if g.get("data-entrada")
+    def levar(m, pontos) -> list[tuple[float, float]]:
+        return [(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]) for x, y in pontos]
+
+    def no_desenho(el) -> list[list[tuple[float, float]]]:
+        return [levar(matriz_de(el), c) for c in _contornos_da_forma(el)]
+
+    def centro(caixa) -> tuple[float, float]:
+        return (caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2
+
+    def pinta(el) -> bool:
+        return (el.tag in _FORMAS and el.get("class") != "letra" and herdado(el, "fill", "#000") != "none"
+                and not any(no.tag in _FORA_DA_TELA for no in subindo(el)))
+
+    def janela(peca, m) -> tuple[float, float]:
+        contornos = no_desenho(peca)
+        x0, y0, x1, y1 = _caixa(contornos)
+        cobre = []
+        for el in raiz.iter():
+            if ordem[el] > ordem[peca] and pinta(el) and (outro := no_desenho(el)):
+                ox0, oy0, ox1, oy1 = _caixa(outro)
+                if ox0 <= x1 and ox1 >= x0 and oy0 <= y1 and oy1 >= y0:
+                    cobre.append((_arestas(outro, y0, y1), herdado(el, "fill-rule", "nonzero") == "evenodd"))
+        cada = [_arestas([c], y0, y1) for c in contornos]
+        tudo, par = _arestas(contornos, y0, y1), herdado(peca, "fill-rule", "nonzero") == "evenodd"
+        livres = []
+        linhas = max(1, round((y1 - y0) / 0.02))
+        for k in range(linhas):
+            y = y0 + (k + 0.5) * (y1 - y0) / linhas
+            fora, cheia = [_cortes(a, y) for a in cada], _cortes(tudo, y)
+            por_cima = [(_cortes(a, y), p) for a, p in cobre]
+            bordas = sorted({corte for lista in (*fora, cheia, *(c for c, _ in por_cima)) for corte, _ in lista})
+            for a, b in pairwise(bordas):
+                meio = (a + b) / 2
+                if (any(_dentro(f, meio, True) for f in fora) and not _dentro(cheia, meio, par)
+                        and not any(_dentro(c, meio, p) for c, p in por_cima)):
+                    livres += [(a, y), (b, y)]
+        if not livres:
+            return centro((x0, y0, x1, y1))
+        det = m[0] * m[3] - m[1] * m[2]
+        volta = (m[3] / det, -m[1] / det, -m[2] / det, m[0] / det, 0, 0)
+        return levar((*m[:4], 0, 0), [centro(_caixa([levar(volta, livres)]))])[0]
+
+    botoes = [(g.get("id"), p, _caixa(no_desenho(p))) for g in raiz.iter(f"{SVG}g") if g.get("data-entrada")
               for p in g if p.tag == f"{SVG}path" and "peca" in (p.get("class") or "").split()]
     medidas, sem_botao = [], []
     for indice, letra in enumerate(p for p in raiz.iter(f"{SVG}path") if p.get("class") == "letra"):
-        (lx, ly), _ = no_desenho(letra)
-        dentro = sorted((c[2] - c[0], ident, centro) for ident, centro, c in botoes
-                        if c[0] <= lx <= c[2] and c[1] <= ly <= c[3])
+        m = matriz_de(letra)
+        lx, ly = levar(m, [centro(_caixa(_contornos_da_forma(letra)))])[0]
+        dentro = sorted(((c[2] - c[0], ident, peca) for ident, peca, c in botoes
+                         if c[0] <= lx <= c[2] and c[1] <= ly <= c[3]), key=lambda b: b[:2])
         if not dentro:
             sem_botao.append(indice)
             continue
-        _, ident, (cx, cy) = dentro[0]
+        _, ident, peca = dentro[0]
+        cx, cy = janela(peca, m)
         medidas.append((ident, math.hypot(lx - cx, ly - cy)))
     return medidas, sem_botao
 
