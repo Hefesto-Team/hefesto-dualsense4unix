@@ -146,3 +146,27 @@ def test_a_rolagem_apara_na_faixa_do_produto(mod) -> None:
     ponte = _Ponte()
     mod.vel_rolagem(_ctx(), {"gesto": "vel-rolagem", "valor": str(SCROLL_SPEED_MIN - 3)}, ponte)
     assert ponte.chamadas[0][1]["scroll_speed"] == SCROLL_SPEED_MIN
+
+
+def test_o_clique_do_touchpad_mostra_so_o_ponto_da_sua_posicao() -> None:
+    import re
+
+    from hefesto_dualsense4unix.interface import onde
+    from hefesto_dualsense4unix.utils.repo_files import encontrar_glifo
+
+    arquivo = encontrar_glifo("touchpad.svg")
+    assert arquivo is not None
+    xs = sorted(float(x) for x in re.findall(r'<circle[^>]*\scx="([\d.]+)"', arquivo.read_text(encoding="utf-8")))
+    assert len(xs) == 3, "o touchpad.svg não tem mais os três pontos dos cliques"
+    motores = ("touchpad_left_press", "touchpad_middle_press", "touchpad_right_press")
+    no_mapa = ("tp_esq", "tp_meio", "tp_dir")
+    for i, x in enumerate(xs):
+        for pagina, ancora, depois in (("06-navegacao.html", f'data-gesto="linha-de-botao" data-linha="{motores[i]}"', False),
+                                       ("mapa-do-controle.html", f'data-b="{no_mapa[i]}"', True)):
+            doc = onde.pagina(pagina, publicado=True).read_text(encoding="utf-8")
+            em = doc.find(ancora)
+            assert em > 0, f"{pagina} perdeu a linha {ancora}"
+            comeco = doc.find("<svg", em) if depois else doc.rfind("<svg", 0, em)
+            svg = doc[comeco:doc.find("</svg>", comeco)]
+            pontos = [float(c) for c in re.findall(r'<circle[^>]*\scx="([\d.]+)"', svg)]
+            assert pontos == [x], f"{pagina}: {ancora} mostra os pontos {pontos}, e só o {x} é dele"

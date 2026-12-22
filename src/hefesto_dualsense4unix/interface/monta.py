@@ -467,10 +467,10 @@ CSS_GLIFO = """  .gl{display:inline-block;vertical-align:-6px;flex:0 0 auto}
 """
 
 CSS_LUZINHAS = """  .luzinhas{--led-apagado:#4a4f5c; --led-aceso:#e8ecf5;
-            display:flex;gap:3px;align-items:center}
-  .luzinhas i{width:6px;height:6px;border-radius:2px;background:var(--led-apagado);display:block}
-  .luzinhas i.on{background:var(--led-aceso);box-shadow:0 0 6px rgba(255,255,255,.85)}
-  .luzinhas .vao{width:4px;background:none;box-shadow:none}
+            display:flex;align-items:center}
+  .luzinhas .gl{display:block;vertical-align:0;overflow:visible}
+  .luzinhas .gl rect{fill:var(--led-apagado)}
+  .luzinhas .gl rect.on{fill:var(--led-aceso)}
 """
 
 CSS_DAS_TIRAS_DE_LUZ = """  .aceso{border-radius:8px;background:var(--app-bg);
@@ -483,15 +483,81 @@ CSS_DAS_TIRAS_DE_LUZ = """  .aceso{border-radius:8px;background:var(--app-bg);
 """
 
 
+def recortado(svg: str, caixa: str, largura: float | str, altura: float | str) -> str:
+    svg = re.sub(r'viewBox="[^"]*"', f'viewBox="{caixa}"', svg, count=1)
+    return re.sub(r'(<svg\b[^>]*?)\swidth="[^"]*"\s+height="[^"]*"',
+                  rf'\1 width="{largura}" height="{altura}"', svg, count=1)
+
+
+def _da_esquerda_para_a_direita(svg: str, tag: str) -> list[re.Match[str]]:
+    return sorted(re.finditer(rf'<{tag}\b[^>]*?\s{"cx" if tag == "circle" else "x"}="([\d.]+)"[^>]*/>', svg),
+                  key=lambda m: float(m.group(1)))
+
+
+ALTURA_DO_DESENHO = 92
+ALTURA_DO_DESENHO_BAIXA = 54
+CSS_DO_NOME_DO_CONTROLE = """  .nome-do-controle{display:block;width:100%;height:100%;box-sizing:border-box;padding:0 4px;
+    border:2px solid var(--plastico, var(--border-forte));border-radius:7px;line-height:26px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  [data-conectado="nao"] .nome-do-controle{border:1px dashed var(--border-sutil);line-height:28px}
+"""
+
+
+def nome_do_controle(miolo: str, plastico: str = "") -> str:
+    tinta = f' style="--plastico:{plastico}"' if plastico else ""
+    return (f'<span class="nome-do-controle" data-campo="plastico" data-hef-alvo="plastico"{tinta}>'
+            f"{miolo}</span>")
+
+
+CAIXA_DAS_LUZINHAS = "0.5 14.5 31 3"
+LARGURA_DAS_LUZINHAS = 62
+
+
 def luzinhas(jogador: int, extra: str = "", acesas: str | None = None) -> str:
     if acesas is None:
         acesas = "" if jogador == 0 else PADRAO_JOGADOR[jogador]
-    saida = []
-    for n in "12345":
-        if n in "25":
-            saida.append('<span class="vao"></span>')
-        saida.append('<i class="on"></i>' if n in acesas else "<i></i>")
-    return f'<span class="luzinhas{extra}">' + "".join(saida) + "</span>"
+    x = glifo("led-jogador", tam=LARGURA_DAS_LUZINHAS)
+    lampadas = _da_esquerda_para_a_direita(x, "rect")
+    if lampadas and len(lampadas) != 5:
+        raise SystemExit("ERRO: o glifo led-jogador.svg não tem mais as cinco lâmpadas")
+    for n, m in sorted(zip("12345", lampadas, strict=False), key=lambda par: -par[1].start()):
+        if n in acesas:
+            x = x[:m.start()] + m.group(0).replace("<rect ", '<rect class="on" ', 1) + x[m.end():]
+    altura = round(LARGURA_DAS_LUZINHAS * 3 / 31, 2)
+    return (f'<span class="luzinhas{extra}">'
+            f"{recortado(x, CAIXA_DAS_LUZINHAS, LARGURA_DAS_LUZINHAS, altura)}</span>")
+
+
+PONTOS_DO_TOUCHPAD = ("esquerda", "meio", "direita")
+REGIAO_DO_CLIQUE_DO_TOUCHPAD = dict(zip(
+    ("touchpad_left_press", "touchpad_middle_press", "touchpad_right_press"), PONTOS_DO_TOUCHPAD,
+    strict=True))
+
+
+def _pontos_do_touchpad(svg: str) -> list[re.Match[str]]:
+    pontos = _da_esquerda_para_a_direita(svg, "circle")
+    if pontos and len(pontos) != len(PONTOS_DO_TOUCHPAD):
+        raise SystemExit("ERRO: o glifo touchpad.svg não tem mais os três pontos dos cliques")
+    return pontos
+
+
+def so_o_ponto(svg: str, regiao: str) -> str:
+    pontos = _pontos_do_touchpad(svg)
+    if not pontos:
+        return svg
+    fica = PONTOS_DO_TOUCHPAD.index(regiao)
+    for i, m in sorted(enumerate(pontos), key=lambda par: -par[1].start()):
+        if i != fica:
+            svg = svg[:m.start()] + svg[m.end():]
+    return svg
+
+
+def pontos_com_regiao(svg: str) -> str:
+    for regiao, m in sorted(zip(PONTOS_DO_TOUCHPAD, _pontos_do_touchpad(svg), strict=False),
+                            key=lambda par: -par[1].start()):
+        svg = (svg[:m.start()] + m.group(0).replace("<circle ", f'<circle data-regiao="{regiao}" ', 1)
+               + svg[m.end():])
+    return svg
 
 
 CSS_POPUP = """  .tela-nova{display:none;position:fixed;inset:0;z-index:60;

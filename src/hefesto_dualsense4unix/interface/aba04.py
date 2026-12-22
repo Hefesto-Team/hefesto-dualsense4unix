@@ -64,11 +64,11 @@ CSS = """  .luz-grade{
     display:grid;
     grid-template-columns:calc(var(--larg-rot) + var(--gap-col)) repeat(4,minmax(0,1fr));
     column-gap:0;margin-right:-14px;
-    --r-des:92px;--r-nome:30px;--r-cor:66px;--r-brilho:26px;
+    --r-des:""" + str(monta_.ALTURA_DO_DESENHO) + """px;--r-nome:30px;--r-cor:66px;--r-brilho:26px;
     --r-player:52px;--r-leds:64px;--r-acoes:48px;
     --r-ar:6px;--r-passo:calc(var(--r-ar) * 2);
   }
-  @media (max-height:780px){.luz-grade{--r-des:54px;--r-player:40px;--r-cor:60px;--r-ar:5px}}
+  @media (max-height:780px){.luz-grade{--r-des:""" + str(monta_.ALTURA_DO_DESENHO_BAIXA) + """px;--r-player:40px;--r-cor:60px;--r-ar:5px}}
   .luz-grade > .rotulos{padding-right:var(--gap-col)}
   .luz-grade > div{
     display:grid;row-gap:var(--r-passo);
@@ -80,7 +80,7 @@ CSS = """  .luz-grade{
   .luz-grade .ctrl[data-conectado="nao"] > *{display:flex;align-items:center;justify-content:center}
   .luz-grade .ctrl[data-conectado="nao"] .moldura{display:block;color:var(--linha) !important;
                                                   border-color:var(--border-forte) !important}
-  .luz-grade .ctrl[data-conectado="nao"] .ctrl-rot{color:var(--fg);border-color:var(--border-forte)}
+  .luz-grade .ctrl[data-conectado="nao"] .ctrl-rot{color:var(--fg)}
   .luz-grade .ctrl[data-conectado="nao"] .nada{display:flex;align-items:center;justify-content:center;
                                                height:100%;width:100%;color:var(--linha)}
   .luz-grade .ctrl[data-conectado="nao"] .ds-svg .peca,
@@ -118,7 +118,8 @@ CSS = """  .luz-grade{
   .luz-grade > .rotulos > *::before{left:0;right:calc(var(--gap-col) * -1)}
   .luz-grade > div > *:first-child::before{display:none}
   .luz-grade > div > *:nth-child(3)::before{display:none}
-  .luz-grade > .rotulos > *:nth-child(3)::before{display:block}
+  .luz-grade > .rotulos > :not(:first-child)::before{display:block}
+  .luz-grade > .rotulos > .cel-des{grid-row:span 2}
 
   .luz-grade .rotulos > *{display:flex;flex-direction:column;justify-content:center;gap:5px}
   .luz-grade .rotulos > *{align-items:flex-start;text-align:left}
@@ -138,8 +139,7 @@ CSS = """  .luz-grade{
                       justify-content:center}
   .luz-grade .moldura .ds-svg{height:100%;width:auto;max-width:100%}
   .ctrl-rot{height:30px;box-sizing:border-box;display:block;text-align:center;
-            padding:0 4px;border:1px solid var(--linha);border-radius:7px;
-            font:600 12.5px/28px 'Space Grotesk',system-ui,sans-serif;
+            font:600 12.5px 'Space Grotesk',system-ui,sans-serif;
             color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:center;
             width:100%;min-width:0}
   .ctrl-rot .pt{margin:0 6px}
@@ -213,7 +213,7 @@ CSS = """  .luz-grade{
   .luz-grade .ctrl[data-conectado="nao"] .brilhos button{display:none}
   .luz-grade .ctrl[data-conectado="nao"] .cel-leds{align-items:stretch}
 """ + CSS_DAS_TIRAS_DE_LUZ + """
-""" + CSS_LUZINHAS.lstrip("\n") + """  .cel-acoes{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:2px;justify-content:center;
+""" + monta_.CSS_DO_NOME_DO_CONTROLE + CSS_LUZINHAS.lstrip("\n") + """  .cel-acoes{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:2px;justify-content:center;
              margin-top:0;min-width:0}
   .g4-efeito{flex:0 0 32px;width:100%;min-width:0;height:32px;padding:0 9px;border-radius:7px;
     border:1px solid var(--linha);background:var(--app-bg);color:var(--fg);
@@ -308,7 +308,7 @@ def coluna(c):
           <div class="moldura" data-campo="plastico" data-hef-alvo="cor"{plastico_de_partida}{dica_da_moldura}>
             {desenho(f"il-{p}", c["cor"], ligado, **resto_do_desenho)}
           </div>
-          <div class="ctrl-rot" data-campo="{_pacote04.CAMPO_DA_DICA_DA_IDENTIDADE}" data-hef-alvo="atributo" data-hef-atributo="data-dica"{dica_do_nome}><span data-campo="identidade">{rotulo}</span></div>
+          <div class="ctrl-rot" data-campo="{_pacote04.CAMPO_DA_DICA_DA_IDENTIDADE}" data-hef-alvo="atributo" data-hef-atributo="data-dica"{dica_do_nome}>{monta_.nome_do_controle(f'<span data-campo="identidade">{rotulo}</span>', cor_da_zona(c["cor"]) if ligado else "")}</div>
           <div class="cel-cor" data-campo="hex" data-hef-alvo="atributo" data-hef-atributo="data-dica"{dica_do_hex}>
             {guia}<span class="nada">{VAZIO}</span>
           </div>
@@ -352,7 +352,6 @@ MIOLO = f'''
             <div class="cel-des">
               <div class="sec-rot" data-dica="A barra acende na cor do número; a borda é a cor do plástico; as cinco luzinhas dizem o número">Controle</div>
             </div>
-            <div><span class="sec-rot">Modelo</span></div>
             <div>
               <div class="sec-rot" data-dica="Sem escolha à mão, a barra fica na cor do número do controle. Escolher um tom pinta a barra e não muda o número">Cor</div>
             </div>
@@ -635,8 +634,12 @@ def _conferir(doc):
     exigir('class="quadro criar"' not in corpo and "Criar efeitos novos" not in corpo
            and f'data-gesto="{_pacote04.GESTO_DE_CRIAR_EFEITO}"' not in corpo,
            "o «Criar efeitos novos» voltou à Iluminação: ele não criava nada que se usasse")
-    exigir(".luz-grade > .rotulos > *:nth-child(3)::before{display:block}" in doc,
-           "a linha entre «Modelo» e «Cor» saiu da coluna dos rótulos")
+    exigir(".luz-grade > .rotulos > :not(:first-child)::before{display:block}" in doc
+           and ".luz-grade > .rotulos > .cel-des{grid-row:span 2}" in doc
+           and ">Modelo<" not in corpo,
+           "a linha «Modelo» voltou à Iluminação, ou o «Controle» deixou de cobrir o desenho e o nome")
+    exigir(corpo.count('class="nome-do-controle"') == len(MESA),
+           "o nome do controle saiu da fonte única monta.nome_do_controle, a mesma da Vibração")
 
     campos_por_lugar = {}
     vazias, cheias = _cada_coluna(grade)

@@ -859,7 +859,11 @@ def _chips_de_exemplo():
 def _linha_da_tela(x, pecas, valores, escolhida):
     from pacotes import a13_mapa_do_controle as a13
 
+    from monta import REGIAO_DO_CLIQUE_DO_TOUCHPAD, so_o_ponto
+
     g = glifo(pecas[x.peca]["glifo"], tam=18) if pecas[x.peca]["glifo"] != "-" else ""
+    if x.motor in REGIAO_DO_CLIQUE_DO_TOUCHPAD:
+        g = so_o_ponto(g, REGIAO_DO_CLIQUE_DO_TOUCHPAD[x.motor])
     par = valores.get(x.b)
     palavras = (["muda"] if par else []) + (["on"] if x.b == escolhida else [])
     fisico = x.b in a13.PODE_TROCAR

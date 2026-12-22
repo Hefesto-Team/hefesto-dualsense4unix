@@ -26,7 +26,8 @@ from hefesto_dualsense4unix.integrations.uinput_mouse import (
     SCROLL_SPEED_MIN,
 )
 from hefesto_dualsense4unix.profiles.loader import MOLDES_DE_PERFIL, moldes_a_vista
-from monta import CONECTADOS, CSS_GLIFO, DADOS_DO_REPO, FIM_DA_ABA, MESA, glifo, monta
+from monta import CONECTADOS, CSS_GLIFO, DADOS_DO_REPO, FIM_DA_ABA, MESA, glifo, monta, so_o_ponto
+from monta import REGIAO_DO_CLIQUE_DO_TOUCHPAD as _CLIQUES_DO_TOUCHPAD
 from pacotes.a06_navegacao import (
     AC_CHIPS,
     AC_CURVA,
@@ -69,12 +70,6 @@ OPCOES_TECLADO = [
     "Desativado",
 ]
 TECLADO_PADRAO = OPCOES_TECLADO[1]
-
-_CLIQUES_DO_TOUCHPAD = {
-    "touchpad_left_press": "esquerda",
-    "touchpad_middle_press": "meio",
-    "touchpad_right_press": "direita",
-}
 
 PADRAO_DO_PONTE = f"molde:{MOLDES_DE_PERFIL[0].chave}"
 
@@ -209,7 +204,10 @@ def _celula_da_acao(linha):
 
 
 def _linha_de_botao(pid, linha, nm, rot):
-    glifos = f'<span class="gls">{_um(pid, rot=rot, nm=nm)}</span>'
+    um = _um(pid, rot=rot, nm=nm)
+    if linha in _CLIQUES_DO_TOUCHPAD:
+        um = so_o_ponto(um, _CLIQUES_DO_TOUCHPAD[linha])
+    glifos = f'<span class="gls">{um}</span>'
     return f'<tr data-linha="{linha}"><td class="b">{glifos}</td><td>{_celula_da_acao(linha)}</td></tr>'
 
 

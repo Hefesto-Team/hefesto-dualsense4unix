@@ -508,3 +508,40 @@ class TestOsCoracoes:
         assert do_p1[-1][1] == 0, (
             f"o último par do P1 foi {do_p1[-1]} (os pares: {do_p1}): o batimento lido "
             "antes do arraste chegou depois dele e religou o motor que a barra calou")
+
+
+CHROME = Path("/usr/bin/google-chrome")
+TOLERANCIA_DA_ALTURA_PX = 4
+
+
+@pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")
+def test_o_controle_tem_a_altura_do_da_iluminacao_e_o_nome_fica_sem_a_linha_modelo() -> None:
+    from playwright.sync_api import sync_playwright
+
+    from hefesto_dualsense4unix.interface import onde
+
+    medir = """(grade) => {
+      const g = document.querySelector(grade);
+      const des = [...g.querySelectorAll('.ctrl > .moldura')].map(e => e.getBoundingClientRect().height);
+      const nomes = [...g.querySelectorAll('.ctrl .nome-do-controle')].map(e => e.innerText.trim());
+      const rotulos = [...g.querySelectorAll('.rotulos .sec-rot')].map(e => e.innerText.trim());
+      return {des, nomes, rotulos};
+    }"""
+    medidas = {}
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch(executable_path=str(CHROME), args=["--no-sandbox"])
+        for pagina, grade in (("04-iluminacao.html", ".luz-grade"), (PAGINA, ".vib")):
+            pg = nav.new_page(viewport={"width": 1600, "height": 900})
+            pg.goto(onde.pagina(pagina, publicado=True).as_uri())
+            medidas[pagina] = pg.evaluate(medir, grade)
+            pg.close()
+        nav.close()
+    luz, vib = medidas["04-iluminacao.html"], medidas[PAGINA]
+    for m in (luz, vib):
+        assert "Modelo" not in m["rotulos"], f"a linha «Modelo» voltou: {m['rotulos']}"
+        assert len(m["des"]) == 4 and len(m["nomes"]) == 4, m
+        assert m["nomes"][0].startswith("P1") and m["nomes"][1].startswith("P2"), m["nomes"]
+    assert vib["nomes"] == luz["nomes"], "o nome do controle não é o mesmo nas duas abas irmãs"
+    for a, b in zip(vib["des"], luz["des"], strict=True):
+        assert abs(a - b) <= TOLERANCIA_DA_ALTURA_PX, (
+            f"o controle da Vibração tem {a:.0f} px e o da Iluminação {b:.0f} px")

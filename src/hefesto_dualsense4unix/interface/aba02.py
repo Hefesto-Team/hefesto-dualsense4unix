@@ -3,7 +3,7 @@ import gerar
 import mesa_viva
 import monta as _monta_modulo
 import onde
-from monta import (monta, glifo, rotulo, CSS_GLIFO, CSS_LUZINHAS,
+from monta import (monta, glifo, rotulo, CSS_GLIFO, CSS_LUZINHAS, PONTOS_DO_TOUCHPAD, pontos_com_regiao, recortado,
                    MESA, CONECTADOS,
                    NADA_A_DIZER, SEPARADOR, cor_da_zona, luzinhas, numero_do_jogador,
                    player_slot_color,
@@ -12,7 +12,7 @@ from monta import (monta, glifo, rotulo, CSS_GLIFO, CSS_LUZINHAS,
 from hefesto_dualsense4unix.app.actions.home_actions import palavra_do_transporte
 from hefesto_dualsense4unix.interface.folha_da_casa import com_o_piso
 from pacotes import SEM_NINGUEM_AQUI
-from pacotes.a02_controles import ROTULO_DO_CLIQUE, carga_na_tela
+from pacotes.a02_controles import CLICADO, ROTULO_DO_CLIQUE, carga_na_tela
 from pacotes.a02_controles import campo_da_onda_calada
 from pacotes.a02_controles import meias_da_barra as _meias_da_barra
 from pacotes.a02_controles import texto_do_xy as _texto_do_xy
@@ -105,7 +105,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .card-corpo > div:first-child > .moldura.touchp{flex:0 0 auto}
   .card-corpo > div:first-child > .moldura.luz{flex:1 1 0%;min-height:55px}
   .card-corpo > div:first-child > .moldura.led{flex:1 1 0%;min-height:41px}
-  .moldura.luz .barra-luz{flex:1;min-height:20px}
+  .moldura.luz .barra-luz{flex:1;min-height:36px}
   .lampadas{flex:1;display:flex;align-items:center;justify-content:center}
   .card-corpo > div:last-child > .moldura{display:flex;flex-direction:column}
   .card-corpo > div:last-child > .moldura.leituras{flex:0 0 auto}
@@ -132,22 +132,32 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .de-quem{margin-left:auto;font-size:10.5px;color:var(--fg)}
   .rot .mudo{color:var(--fg);font-weight:400}
   .sob{font-size:10.5px;color:var(--fg);margin-top:4px}
-  .touch{border-radius:4px;background:var(--panel);position:relative}
-  .touch .ponto{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--cyan);
+  .touch{border-radius:4px;position:relative}
+  .touch > .gl{position:absolute;inset:0;width:100%;height:100%;color:var(--plastico)}
+  .touch > .gl path{stroke:none}
+  .touch > .gl circle{fill:color-mix(in srgb, var(--plastico) 40%, transparent)}
+""" + "".join(f'  .touch:has(.todo-terca.on[data-hef-quando="{r}"]) > .gl circle[data-regiao="{r}"]'
+                    "{fill:var(--pink);filter:drop-shadow(0 0 3px var(--pink))}\n"
+                    for r in PONTOS_DO_TOUCHPAD) + """  .touch .ponto{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--cyan);
                 box-shadow:0 0 8px var(--cyan);transform:translate(-50%,-50%);opacity:0}
   .touch .ponto.on{opacity:1}
-  .barra-luz{height:20px;border-radius:4px;background:currentColor;color:var(--panel)}
+  .barra-luz{height:36px;display:flex;align-items:center;justify-content:center;color:var(--panel)}
+  .barra-luz .gl{display:block;height:100%;width:auto;max-height:44px;overflow:visible;
+                 filter:drop-shadow(0 0 5px currentColor)}
+  .barra-luz .gl path:first-of-type{fill:color-mix(in srgb, var(--plastico) 70%, transparent)}
   .sticks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .stick-rot{font-size:10.5px;font-weight:600;color:var(--rot-campo);text-align:center;line-height:1.3;
              padding-top:8px;margin-bottom:5px}
-  .stick{width:100px;height:100px;border-radius:50%;border:2px solid var(--plastico);
+  .stick{width:100px;height:100px;border-radius:50%;
          position:relative;margin:0 auto;display:flex;align-items:center;justify-content:center}
+  .stick .clique{position:absolute;inset:0;color:var(--plastico)}
+  .stick .clique .gl{display:block;width:100%;height:100%}
+  .stick .clique .gl circle{vector-effect:non-scaling-stroke}
+  .stick .clique.on{color:var(--pink);filter:drop-shadow(0 0 6px rgba(255,121,198,.55))}
   .stick::before,.stick::after{content:'';position:absolute;
     background:color-mix(in srgb, var(--plastico) 30%, transparent)}
   .stick::before{left:50%;top:6px;bottom:6px;width:1px}
   .stick::after{top:50%;left:6px;right:6px;height:1px}
-  .stick .rotl{font-family:'JetBrains Mono',monospace;font-size:26px;
-               color:color-mix(in srgb, var(--plastico) 72%, transparent)}
   .stick .p{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--pink);z-index:2;
             transform:translate(-50%,-50%)}
   .stick .pj{position:absolute;width:13px;height:13px;box-sizing:border-box;border-radius:50%;
@@ -179,8 +189,9 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .rot .selo-ativo.no-rotulo{vertical-align:1px;margin-left:5px}
   .rot .selo-ativo.no-rotulo:has(.nada){display:none}
   .rot .selo-ativo.no-rotulo:has(.selo-palavra:empty){display:none}
-  .mic-glifo{position:relative;display:inline-flex;flex:0 0 auto;width:9px;height:9px}
-  .mic-glifo svg{display:block}
+  .mic-glifo{position:relative;display:inline-flex;flex:0 0 auto;width:10px;height:10px}
+  .mic-glifo svg,.mudo-i svg{display:block}
+  .mic-glifo svg *,.mudo-i svg *{stroke-width:3}
   .mic-glifo.cortado::after{content:'';position:absolute;left:-1.5px;top:50%;
     width:12px;height:1.5px;background:currentColor;border-radius:1px;
     transform:translateY(-50%) rotate(-45deg)}
@@ -203,7 +214,8 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .moldura:has(.padrao-i.on) .vol .n{flex:0 0 auto;color:var(--green)}
   .mudo-i{width:16px;height:16px;flex:0 0 16px;border-radius:5px;cursor:pointer;
           border:1px solid var(--border-forte);background:var(--panel);color:var(--fg);
-          font-size:10px;line-height:14px;text-align:center;padding:0;font-family:inherit}
+          font-size:10px;line-height:14px;text-align:center;padding:0;font-family:inherit;
+          display:inline-flex;align-items:center;justify-content:center}
   .mudo-i[disabled]{opacity:.4;cursor:not-allowed}
   .vol[data-porque] .mudo-i{border-color:var(--border-sutil);
                             color:var(--fg);cursor:not-allowed}
@@ -317,7 +329,6 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .touch .todo-terca:nth-child(1){left:0}
   .touch .todo-terca:nth-child(2){left:33.333%}
   .touch .todo-terca:nth-child(3){left:66.666%}
-  .touch .todo-terca.on{background:var(--sel-bg);box-shadow:inset 0 0 0 1px var(--purple)}
   .moldura.touchp:has(.todo-sw-toque.off) .touch > *{opacity:.35}
   .porque-dica{display:contents}
   .touch .ponto{z-index:2}
@@ -484,20 +495,29 @@ def selo_da_carga(estado):
             f'>{GLIFOS_DA_CARGA}</i></span>')
 
 
-MIC_SVG = ('<svg viewBox="0 0 24 24" width="9" height="9" aria-hidden="true"'
-           ' focusable="false">'
-           '<rect x="9" y="2" width="6" height="11" rx="3" fill="currentColor"/>'
-           '<path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor"'
-           ' stroke-width="2" stroke-linecap="round"/>'
-           '<path d="M12 17.5v4" fill="none" stroke="currentColor" stroke-width="2"'
-           ' stroke-linecap="round"/></svg>')
+def _so_o_desenho(svg):
+    return re.sub(r"<title>.*?</title>", "", svg).replace('<svg class="gl" ', '<svg class="gl" aria-hidden="true" ', 1)
 
 
-ALTO_SVG = ('<svg viewBox="0 0 24 24" width="9" height="9" aria-hidden="true"'
-            ' focusable="false">'
-            '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>'
-            '<path d="M17 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor"'
-            ' stroke-width="2" stroke-linecap="round"/></svg>')
+MIC_SVG = _so_o_desenho(glifo("mic", tam=10))
+ALTO_SVG = _so_o_desenho(glifo("alto-falante", tam=10))
+GLIFO_DO_RETORNO = _so_o_desenho(glifo("mic", tam=12))
+CAIXA_DO_TOUCHPAD = "1.3 7.5 29.6 17"
+GLIFO_DO_TOUCHPAD = pontos_com_regiao(recortado(
+    _so_o_desenho(glifo("touchpad")), CAIXA_DO_TOUCHPAD, "100%", "100%").replace(
+    "<svg ", '<svg preserveAspectRatio="none" ', 1))
+CAIXA_DA_BARRA_DE_LUZ = "0.9 8.1 31 17.9"
+GLIFO_DA_BARRA_DE_LUZ = recortado(_so_o_desenho(glifo("lightbar")), CAIXA_DA_BARRA_DE_LUZ, 62, 36)
+CAIXA_DO_ANALOGICO = "2 2 28 28"
+GLIFO_DO_CLIQUE = {lado: recortado(_so_o_desenho(glifo(f"stick_{lado}")), CAIXA_DO_ANALOGICO, 100, 100)
+                   for lado in ROTULO_DO_CLIQUE}
+
+
+def clique_do_analogico(lado, apertado=False):
+    rotulo = ROTULO_DO_CLIQUE[lado]
+    return (f'<span class="clique{" on" if apertado else ""}" data-campo="{rotulo.lower()}" '
+            f'data-hef-alvo="classe" data-hef-quando="{CLICADO % rotulo}" title="{rotulo}">'
+            f'{GLIFO_DO_CLIQUE[lado]}</span>')
 
 
 def selo_do_microfone(mic_mudo, *, estilo=""):
@@ -617,6 +637,7 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
               <button class="sw todo-sw-toque" data-gesto="touchpad" data-campo="touchpad" data-hef-alvo="classe" data-hef-classe="off" data-hef-quando="DESLIGADO" data-dica="{DICA_DO_TOUCHPAD}"><span class="p"></span><span class="t-lig">{ROTULO_TOUCHPAD_LIGADO}</span><span class="t-des">{ROTULO_TOUCHPAD_DESLIGADO}</span></button></div>
             <div class="touch">
               {tercas}
+              {GLIFO_DO_TOUCHPAD}
               <span data-campo="{CAMPOS_DA_POSICAO["touch"]}" data-hef-alvo="posicao"{onde_esta(touch[0], touch[1])}><span class="ponto ponto-1{ponto_on}" data-campo="touch-ponto" data-hef-alvo="classe"></span></span>
               <span data-campo="{CAMPOS_DA_POSICAO["touch2"]}" data-hef-alvo="posicao"{onde_esta(touch2[0], touch2[1])}><span class="ponto ponto-2{ponto2_on}" data-campo="touch-ponto-2" data-hef-alvo="classe"></span></span></div>
           </div>
@@ -624,7 +645,7 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
             <div class="rot rot-linha" data-campo="luz-porque" data-hef-alvo="atributo" data-hef-atributo="title" title="{DE_QUEM_E_A_LUZ}">Barra de luz
               <span class="de-quem" data-campo="luz-hex">{luz.upper()}</span></div>
             <div class="barra-luz" data-campo="luz-cor" data-hef-alvo="cor"
-              style="color:{luz}"></div>
+              style="color:{luz}">{GLIFO_DA_BARRA_DE_LUZ}</div>
           </div>
           <div class="moldura led" style="margin-top:9px" title="{DICA_LED_JOGADOR}">
             <div class="rot rot-linha">LED do jogador</div>
@@ -640,7 +661,7 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
                 <div class="stick-topo"><div class="stick-rot">Analógico<br>esquerdo</div>
                   {chip_da_inclinacao("analogico_esquerdo", aceso=no_jogo is not None)}</div>
                 <div class="stick" data-stick="l">
-                  <span class="rotl" data-campo="l3">{ROTULO_DO_CLIQUE["l"]}</span>
+                  {clique_do_analogico("l", "l3" in glifos_on)}
                   {anel("ana-e", no_jogo)}
                   <span class="p" data-campo="{CAMPOS_DA_POSICAO["ana-e"]}" data-hef-alvo="posicao"{onde_esta(pos(sticks[0]), pos(sticks[1]))}></span></div>
                 <div class="xy" data-xy="l" data-campo="xy-l" data-hef-alvo="html">{_texto_do_xy(sticks[0], sticks[1])}</div>
@@ -649,7 +670,7 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
                 <div class="stick-topo"><div class="stick-rot">Analógico<br>direito</div>
                   {chip_da_inclinacao("analogico_direito")}</div>
                 <div class="stick" data-stick="r">
-                  <span class="rotl" data-campo="r3">{ROTULO_DO_CLIQUE["r"]}</span>
+                  {clique_do_analogico("r", "r3" in glifos_on)}
                   {anel("ana-d", None)}
                   <span class="p" data-campo="{CAMPOS_DA_POSICAO["ana-d"]}" data-hef-alvo="posicao"{onde_esta(pos(sticks[2]), pos(sticks[3]))}></span></div>
                 <div class="xy" data-xy="r" data-campo="xy-r" data-hef-alvo="html">{_texto_do_xy(sticks[2], sticks[3])}</div>
@@ -678,7 +699,7 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
               <span class="trilho"><span class="cheio" data-campo="mic-barra"
                 data-hef-alvo="largura" style="width:{mic_vol}%"></span><input class="puxa-vol" type="range" min="0" max="100" step="1" value="{mic_vol}" data-gesto="volume" data-volume="microfone" data-campo="mic-barra" data-hef-alvo="valor" aria-label="{ROTULO_VOL_MIC}" data-dica="{DICA_VOL_MIC}"></span>
               <span class="n" data-campo="mic-num">{mic_vol}</span>
-              <button class="mudo-i" data-gesto="mic-retorno" data-campo="mic-retorno" data-hef-alvo="atributo" data-hef-atributo="{ATRIBUTO_DA_LUZ_DO_MIC}" data-dica="{DICA_MIC_TESTAR}" aria-pressed="false">🎙</button>
+              <button class="mudo-i" data-gesto="mic-retorno" data-campo="mic-retorno" data-hef-alvo="atributo" data-hef-atributo="{ATRIBUTO_DA_LUZ_DO_MIC}" data-dica="{DICA_MIC_TESTAR}" aria-pressed="false">{GLIFO_DO_RETORNO}</button>
             </div></div>
             {monta_ressalva("mic-ressalva")}
 

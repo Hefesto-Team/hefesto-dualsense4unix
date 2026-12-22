@@ -129,16 +129,17 @@ CSS = """  .vib{
     grid-template-columns:calc(var(--larg-rot) + var(--gap-col)) repeat(4,minmax(0,1fr));
     column-gap:0;margin-right:-14px;
     flex:1 1 auto;min-height:0;grid-template-rows:minmax(0,1fr);
-    --r-des:72px;--r-nome:30px;--r-forca:36px;--r-barra:36px;--r-motor:36px;
+    --r-des:""" + str(monta_.ALTURA_DO_DESENHO) + """px;--r-nome:30px;--r-forca:36px;--r-barra:36px;--r-motor:36px;
     --r-efeito:38px;--r-acoes:34px;
     --r-ar:2px;--r-passo:calc(var(--r-ar) * 2);
   }
+  @media (max-height:780px){.vib{--r-des:""" + str(monta_.ALTURA_DO_DESENHO_BAIXA) + """px}}
   .miolo > .quadro.vib-quadro{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
   .miolo > .quadro.vib-quadro > .quadro-corpo{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
   .vib > .rotulos{padding-right:var(--gap-col)}
   .vib > div{
     display:grid;row-gap:var(--r-passo);
-    grid-template-rows:minmax(var(--r-des),3fr) var(--r-nome) minmax(var(--r-forca),1fr)
+    grid-template-rows:var(--r-des) var(--r-nome) minmax(var(--r-forca),1fr)
                        minmax(var(--r-motor),1fr) minmax(var(--r-efeito),1fr)
                        minmax(var(--r-motor),1fr) minmax(var(--r-motor),1fr)
                        minmax(var(--r-efeito),1fr) minmax(var(--r-acoes),1fr);
@@ -201,7 +202,8 @@ CSS = """  .vib{
   .vib > .rotulos > *::before{left:0;right:calc(var(--gap-col) * -1)}
   .vib > div > *:first-child::before{display:none}
   .vib > div > *:nth-child(3)::before{display:none}
-  .vib > .rotulos > *:nth-child(3)::before{display:block}
+  .vib > .rotulos > :not(:first-child)::before{display:block}
+  .vib > .rotulos > .cel-des{grid-row:span 2}
   .vib > .ctrl > .acoes-col::before{display:none}
 
   .vib .rotulos > *{display:flex;flex-direction:column;justify-content:center;gap:5px}
@@ -221,13 +223,11 @@ CSS = """  .vib{
   .vib .moldura .ds-svg{height:100%;width:auto;max-width:100%}
   .rot-ctrl{font-size:11px;color:var(--fg);text-align:center;
             display:flex;align-items:center;justify-content:center}
-  .vib .rot-ctrl{height:30px;box-sizing:border-box;border:1px solid var(--linha);border-radius:7px;
+  .vib .rot-ctrl{height:30px;box-sizing:border-box;
     font:600 12px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);white-space:nowrap;
-    overflow:hidden;text-overflow:ellipsis;align-self:center;width:100%;display:block;
-    line-height:28px;padding:0 4px}
+    overflow:hidden;align-self:center;width:100%;display:block}
   .vib .rot-ctrl .pt{margin:0 6px}
-  .vib .ctrl[data-conectado="nao"] .rot-ctrl{color:var(--fg);border:1px dashed var(--border-sutil);
-    background:transparent}
+  .vib .ctrl[data-conectado="nao"] .rot-ctrl{color:var(--fg);background:transparent}
 
   .motor{display:grid;grid-template-columns:36px minmax(0,1fr) 44px 8px;align-items:center;
          gap:8px;height:100%}
@@ -288,7 +288,7 @@ CSS = """  .vib{
   .motor{grid-template-columns:36px minmax(0,1fr) 3ch 10px;column-gap:6px}
   .vib .forca ~ .motor:has(> .lado:not(.on)),.vib .forca.padrao ~ .motor{
     grid-template-columns:36px minmax(0,1fr) 58px 0}
-"""
+""" + monta_.CSS_DO_NOME_DO_CONTROLE
 
 PAPEIS_QUE_SAO_GESTO = ("testar", "parar",
                         "intensidade", "motor", "haptica", "testar-haptica")
@@ -492,7 +492,7 @@ def _coluna(c, e=None, conectado=None):
             <div class="moldura" data-hef="desenho" data-campo="plastico"
                  data-hef-alvo="plastico"{tinta}>{desenho}</div>
             <div class="rot-ctrl" data-campo="identidade-titulo" data-hef-alvo="atributo"
-                 data-hef-atributo="title" title="{re.sub(r"<[^>]+>", "", rotulo)}"><span data-hef="identidade">{rotulo}</span></div>
+                 data-hef-atributo="title" title="{re.sub(r"<[^>]+>", "", rotulo)}">{monta_.nome_do_controle(f'<span data-hef="identidade">{rotulo}</span>', plastico if conectado else "")}</div>
             <div class="forca" data-campo="padrao" data-hef-alvo="classe"
                  data-hef-classe="padrao">
               {_linha_da_forca(e["pct"], vazio=not conectado)}
@@ -534,7 +534,6 @@ MIOLO = f'''
             <div class="cel-des">
               <span class="sec-rot" data-dica="O lado que treme acende em laranja; o contorno na cor do plástico diz de quem é o controle. Apagado é lado desligado">Controle</span>
             </div>
-            <div><span class="sec-rot">Modelo</span></div>
             <div><span class="sec-rot" data-dica="{DICA_DA_FORCA}. {DICA_DO_TETO_DA_MESA}">Força da vibração</span></div>
             <div><span class="sec-rot" data-dica="A vibração fina que o jogo envia como som, no cabo e no BT. O risco no meio é 50%: o jogo como ele mandou. {DICA_DO_TETO_DA_MESA}">Sensor háptico</span></div>
             <div><span class="sec-rot" data-dica="A forma do toque háptico deste controle. Do estilo segue o estilo e o «—» cala o toque; a força é a do Sensor háptico">Efeito háptico</span></div>
@@ -712,9 +711,12 @@ def _conferir(doc):
            f"o «Sensor háptico» para em {TETO_DA_HAPTICA}% e os motores em {TETO_DO_MOTOR}%")
     exigir('class="quadro criar' not in corpo and "Criar efeitos novos" not in corpo,
            "o «Criar efeitos novos» voltou à Vibração: ele não criava nada que se usasse")
-    exigir(".vib > .rotulos > *:nth-child(3)::before{display:block}" in doc
+    exigir(".vib > .rotulos > :not(:first-child)::before{display:block}" in doc
+           and ".vib > .rotulos > .cel-des{grid-row:span 2}" in doc
            and ".vib > .ctrl > .acoes-col::before{display:none}" in doc,
-           "a linha entre «Modelo» e «Força» saiu dos rótulos, ou a de «Testar agora» voltou às colunas")
+           "o «Controle» deixou de cobrir o desenho e o nome, ou a linha de «Testar agora» voltou às colunas")
+    exigir(corpo.count('class="nome-do-controle"') == len(MESA),
+           "o nome do controle saiu da fonte única monta.nome_do_controle, a mesma da Iluminação")
     exigir(".vib .forca .trilho.arrasta{height:9px" in doc,
            "a «Força da vibração» perdeu o trilho largo que a separa das outras três barras")
     exigir(len(de_motor) == len(LADOS) * len(MESA),
@@ -756,7 +758,7 @@ def _conferir(doc):
            "15/10/2026")
     _ordem = _re.findall(r'<span class="sec-rot"[^>]*>([^<]+)</span>',
                          corpo.split('<div class="rotulos">', 1)[-1].split('<div class="ctrl', 1)[0])
-    exigir(_ordem == ["Controle", "Modelo", "Força da vibração", "Sensor háptico", "Efeito háptico",
+    exigir(_ordem == ["Controle", "Força da vibração", "Sensor háptico", "Efeito háptico",
                       ESQ["rot"], DIR["rot"], "Padrão dos motores",
                       "Testar agora"],
            f"as faixas da aba 05 saíram da ordem do desenho A: {_ordem}")
@@ -781,9 +783,11 @@ def _conferir(doc):
                    f"o «Do estilo» da lista {gesto!r} perdeu o endereço do texto dele")
             exigir(_re.findall(r'<option value="([^"]+)"[^>]*selected', opcoes) == [_sem_efeito.VALOR],
                    f"a lista {gesto!r} não nasce com o «—» escolhido")
-    exigir("grid-template-rows:minmax(var(--r-des),3fr) var(--r-nome) minmax(var(--r-forca),1fr)" in doc
+    exigir("grid-template-rows:var(--r-des) var(--r-nome) minmax(var(--r-forca),1fr)" in doc
+           and f"--r-des:{monta_.ALTURA_DO_DESENHO}px;" in doc
            and "grid-template-rows:minmax(0,1fr)" in doc,
-           "as faixas da grade da aba 05 voltaram a ter altura fixa: a coluna deixa de encher o quadro")
+           "o desenho da aba 05 deixou a altura da Iluminação (monta.ALTURA_DO_DESENHO), ou as "
+           "faixas de baixo deixaram de encher o quadro")
     _testar = _re.search(r'data-dica="([^"]*)">Testar agora</span>', corpo)
     exigir(_testar is not None,
            'o rótulo "Testar agora" saiu da coluna de rótulos — sem ele não há '

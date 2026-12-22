@@ -748,3 +748,104 @@ def test_o_sink_sai_do_cache_da_camada_1_e_nunca_do_padrao(
         "sem sink conhecido o caminho do som inventou um nome — e um nome "
         "inventado toca no sink PADRÃO do sistema"
     )
+
+
+CHROME = pathlib.Path("/usr/bin/google-chrome")
+
+
+def _desenho_do_glifo(nome: str) -> list[str]:
+    from hefesto_dualsense4unix.utils.repo_files import encontrar_glifo
+
+    arquivo = encontrar_glifo(f"{nome}.svg")
+    assert arquivo is not None, f"o glifo {nome}.svg sumiu de assets/glyphs"
+    return re.findall(r'\sd="([^"]+)"', arquivo.read_text(encoding="utf-8"))
+
+
+def _bootstrap_do_piloto() -> str:
+    import ast
+
+    fonte = (RAIZ / "src/hefesto_dualsense4unix/interface/hefesto_vivo.py").read_text(encoding="utf-8")
+    for no in ast.parse(fonte).body:
+        if isinstance(no, ast.Assign) and any(getattr(a, "id", "") == "BOOTSTRAP" for a in no.targets):
+            return str(ast.literal_eval(no.value))
+    raise AssertionError("o piloto perdeu o BOOTSTRAP")
+
+
+def _cartoes(doc: str) -> list[str]:
+    return re.split(r'<div class="ctl card[^"]*" data-controle="', doc)[1:]
+
+
+def test_o_cartao_desenha_o_touchpad_a_luz_o_led_e_os_cliques_com_os_glifos_da_casa() -> None:
+    doc = _publicado()
+    cartoes = _cartoes(doc)
+    assert cartoes and len(cartoes) == doc.count('<div class="touch">')
+    pecas = {"touch": "touchpad", "barra-luz": "lightbar", "luzinhas": "led-jogador"}
+    for cartao in cartoes:
+        for classe, glifo in pecas.items():
+            trecho = cartao.split(f'class="{classe}', 1)[1].split("</svg>", 1)[0]
+            assert all(d in trecho for d in _desenho_do_glifo(glifo)), (
+                f"a peça {classe!r} não usa o {glifo}.svg da casa")
+        for lado, glifo in (("l", "stick_l"), ("r", "stick_r")):
+            rot = a02.ROTULO_DO_CLIQUE[lado]
+            marca = (f'data-campo="{rot.lower()}" data-hef-alvo="classe" '
+                     f'data-hef-quando="{a02.CLICADO % rot}"')
+            assert marca in cartao, f"o {rot} não acende pelo clique que a carga manda"
+            trecho = cartao.split(marca, 1)[1].split("</svg>", 1)[0]
+            assert all(d in trecho for d in _desenho_do_glifo(glifo)), f"o {rot} não usa o {glifo}.svg"
+        assert 'class="rotl"' not in cartao and "<i class=\"on\"></i>" not in cartao
+        touch = cartao.split('class="touch"', 1)[1].split("</svg>", 1)[0]
+        assert re.findall(r'<circle data-regiao="([a-z]+)"', touch) == ["esquerda", "meio", "direita"]
+
+
+@pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")
+def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
+    from playwright.sync_api import sync_playwright
+
+    ler = """() => {
+      const c = document.querySelector('.ctl.card[data-controle="p1"]');
+      const cor = el => getComputedStyle(el).fill;
+      const rosa = getComputedStyle(document.documentElement).getPropertyValue('--pink').trim();
+      return {
+        pontos: [...c.querySelectorAll('.touch circle[data-regiao]')].map(cor),
+        l3: c.querySelector('[data-campo="l3"]').classList.contains('on'),
+        r3: c.querySelector('[data-campo="r3"]').classList.contains('on'),
+        corL3: getComputedStyle(c.querySelector('[data-campo="l3"]')).color,
+        rosa: rosa,
+      };
+    }"""
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch(executable_path=str(CHROME), args=["--no-sandbox"])
+        pg = nav.new_page(viewport={"width": 1600, "height": 900})
+        pg.goto(onde.pagina(PAGINA, publicado=True).as_uri())
+        pg.evaluate(_bootstrap_do_piloto())
+        apagado = {"touch-regiao": "", "l3": a02.ROTULO_DO_CLIQUE["l"], "r3": a02.ROTULO_DO_CLIQUE["r"]}
+        pg.evaluate("p => window.__hef.pintar({colunas: {p1: p}})", apagado)
+        antes = pg.evaluate(ler)
+        pg.evaluate("p => window.__hef.pintar({colunas: {p1: p}})", {
+            "touch-regiao": "meio", "l3": a02.CLICADO % a02.ROTULO_DO_CLIQUE["l"],
+            "r3": a02.ROTULO_DO_CLIQUE["r"]})
+        depois = pg.evaluate(ler)
+        nav.close()
+    assert not antes["l3"] and not antes["r3"] and len(set(antes["pontos"])) == 1, (
+        f"uma peça aparece acesa sem ser apertada: {antes}")
+    assert depois["l3"] and not depois["r3"], depois
+    assert depois["corL3"] != antes["corL3"], "o L3 apertado não muda de cor"
+    esq, meio, dire = depois["pontos"]
+    assert meio != esq and esq == dire == antes["pontos"][0], (
+        f"o dedo no meio não acende só o ponto do meio: {depois['pontos']}")
+
+
+def test_o_microfone_e_o_alto_falante_usam_os_glifos_da_casa() -> None:
+    doc = _publicado()
+    for cartao in _cartoes(doc):
+        for classe, glifo in (("mic-glifo", "mic"), ("mudo-i", "mic")):
+            assert f'class="{classe}' in cartao
+            trecho = cartao.split(f'class="{classe}', 1)[1].split("</svg>", 1)[0]
+            assert all(d in trecho for d in _desenho_do_glifo(glifo)), (
+                f"o {classe!r} não usa o {glifo}.svg da casa")
+    from hefesto_dualsense4unix.interface import aba02
+
+    alto = _desenho_do_glifo("alto-falante")
+    assert all(d in aba02.ALTO_SVG for d in alto) and all(d in doc for d in alto), (
+        "o alto-falante não usa o alto-falante.svg da casa")
+    assert "🎙" not in doc, "o emoji do microfone voltou no lugar do glifo"
