@@ -23,7 +23,13 @@ vira um jogador, até quatro, e tudo se ajusta numa janela.
 - Botão trocado, mira pelo giroscópio e o controle como mouse e teclado.
 - Perfis por jogo para Steam, Heroic e Flatpak, que entram sozinhos quando o jogo abre.
 
-![A aba Jogar do Hefesto](docs/usage/assets/aba-01-jogar.png)
+| Jogar | Gatilhos | Iluminação |
+|---|---|---|
+| ![Jogar](docs/usage/assets/aba-01-jogar.png) | ![Gatilhos](docs/usage/assets/aba-03-gatilhos.png) | ![Iluminação](docs/usage/assets/aba-04-iluminacao.png) |
+| **Vibração** | **Navegação** | **Conexões** |
+| ![Vibração](docs/usage/assets/aba-05-vibracao.png) | ![Navegação](docs/usage/assets/aba-06-navegacao.png) | ![Conexões](docs/usage/assets/aba-08-conexoes.png) |
+| **Sistema** | **Perfis** | **Experimental** |
+| ![Sistema](docs/usage/assets/aba-09-sistema.png) | ![Perfis](docs/usage/assets/aba-10-perfis.png) | ![Experimental](docs/usage/assets/aba-07-lancadores.png) |
 
 [As nove abas, uma a uma](docs/usage/abas.md).
 

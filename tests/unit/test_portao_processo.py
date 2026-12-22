@@ -322,10 +322,10 @@ TETO_DOS_QUE_PASSAM_DE_2000 = 29
 TETO_DOS_QUE_PASSAM_DE_1000 = 66
 
 
-TETO_DOS_QUE_ABREM_PROCESSO = 43
+TETO_DOS_QUE_ABREM_PROCESSO = 42
 
 
-TETO_DOS_QUE_GRAVAM_SOLTO = 41
+TETO_DOS_QUE_GRAVAM_SOLTO = 39
 
 
 _ABRE_PROCESSO = re.compile(r"subprocess\.(?:run|Popen|check_output|call|check_call)\(")
@@ -348,22 +348,22 @@ def _maiores_que(linhas: int) -> list[str]:
 
 def test_nenhum_arquivo_novo_passa_de_2000_linhas():
     achados = _maiores_que(2000)
-    assert len(achados) <= TETO_DOS_QUE_PASSAM_DE_2000
+    assert len(achados) == TETO_DOS_QUE_PASSAM_DE_2000, f"{len(achados)}: o teto é catraca, iguale-o"
 
 
 def test_nenhum_arquivo_novo_passa_de_1000_linhas():
     achados = _maiores_que(1000)
-    assert len(achados) <= TETO_DOS_QUE_PASSAM_DE_1000
+    assert len(achados) == TETO_DOS_QUE_PASSAM_DE_1000, f"{len(achados)}: o teto é catraca, iguale-o"
 
 
 def test_nenhum_modulo_novo_abre_processo_por_conta_propria():
     achados = sorted(nome for nome, texto in _textos().items() if _ABRE_PROCESSO.search(texto))
-    assert len(achados) <= TETO_DOS_QUE_ABREM_PROCESSO
+    assert len(achados) == TETO_DOS_QUE_ABREM_PROCESSO, f"{len(achados)}: o teto é catraca, iguale-o"
 
 
 def test_nenhum_modulo_novo_grava_com_write_text():
     achados = sorted(nome for nome, texto in _textos().items() if ".write_text(" in texto)
-    assert len(achados) <= TETO_DOS_QUE_GRAVAM_SOLTO
+    assert len(achados) == TETO_DOS_QUE_GRAVAM_SOLTO, f"{len(achados)}: o teto é catraca, iguale-o"
 
 
 SIMBOLICO = RAIZ / "assets" / "simbolico" / "hefesto-dualsense4unix-symbolic.svg"
@@ -1039,7 +1039,8 @@ METAINFO = "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.metainfo.xml"
 
 def _o_readme_passa_de_um_minuto(raiz: Path) -> list[str]:
     texto = (raiz / "README.md").read_text(encoding="utf-8")
-    ruins = [f"{len(texto.split())} palavras"] if len(texto.split()) > 700 else []
+    lidas = [p for p in re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", texto).replace("|", " ").split() if re.search(r"\w", p)]
+    ruins = [f"{len(lidas)} palavras"] if len(lidas) > 700 else []
     blocos: list[list[str]] = [[]]
     for linha, prosa in _gerador_da_wiki()._fora_do_codigo(texto):
         if not prosa and not linha.startswith("```") and len(linha) > 80:
