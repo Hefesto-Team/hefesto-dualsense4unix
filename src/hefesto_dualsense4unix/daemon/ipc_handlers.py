@@ -2616,11 +2616,11 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         return None, False, "desconhecida"
 
     def _brilhos_acesos(self, uniq: str | None) -> dict[str, Any]:
-        from hefesto_dualsense4unix.core.led_control import BRILHOS_DAS_LUZES, luz_forte_lida
+        from hefesto_dualsense4unix.core.led_control import BRILHOS_DAS_LUZES, luzes_lidas
 
         saida: dict[str, Any] = {"brilho_da_barra": None, "brilho_das_luzes": None}
         if uniq is None:
-            return {**saida, "luzes_do_numero": None}
+            return {**saida, **luzes_lidas(self.controller, None)}
         barra = getattr(self.controller, "brilho_da_barra_para", None)
         if callable(barra):
             with contextlib.suppress(Exception):
@@ -2635,23 +2635,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                     saida["brilho_das_luzes"] = next(
                         (p for p, d in BRILHOS_DAS_LUZES.items() if d == degrau), None
                     )
-        return {
-            **saida,
-            "luz_forte_do_jogador": luz_forte_lida(self.controller, uniq) or None,
-            "luzes_do_numero": self._luzes_do_numero(uniq),
-        }
-
-    def _luzes_do_numero(self, uniq: str) -> list[bool] | None:
-        ler = getattr(self.controller, "resolved_player_leds_for", None)
-        if not callable(ler):
-            return None
-        try:
-            bits = ler(uniq, incluir_coop=True)
-        except Exception:
-            return None
-        if not isinstance(bits, (tuple, list)) or len(bits) != 5:
-            return None
-        return [bool(b) for b in bits]
+        return {**saida, **luzes_lidas(self.controller, uniq)}
 
     def _lightbar_disputada(
         self, uniq: str | None, nos_por_uniq: dict[str, str]

@@ -144,6 +144,23 @@ def luz_forte_lida(controller: object, uniq: str) -> str:
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
+def luzes_do_numero_lidas(controller: object, uniq: str | None) -> list[bool] | None:
+    ler = getattr(controller, "resolved_player_leds_for", None)
+    try:
+        bits = ler(uniq, incluir_coop=True) if callable(ler) and uniq else None
+    except Exception:
+        bits = None
+    if not isinstance(bits, (tuple, list)) or len(bits) != 5:
+        return None
+    return [bool(b) for b in bits]
+
+
+def luzes_lidas(controller: object, uniq: str | None) -> dict[str, object]:
+    forte = luz_forte_lida(controller, uniq) if uniq else ""
+    return {"luz_forte_do_jogador": forte or None,
+            "luzes_do_numero": luzes_do_numero_lidas(controller, uniq)}
+
+
 DA_PALETA = "paleta"
 DO_BROADCAST = "todos"
 DO_GLOBAL = "global"

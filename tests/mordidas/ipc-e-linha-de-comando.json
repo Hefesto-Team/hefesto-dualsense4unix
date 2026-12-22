@@ -164,9 +164,9 @@
   },
   {
    "o_que": "o estado diz o desenho das luzes do número que o aparelho recebe, com a camada do co-op",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "            bits = ler(uniq, incluir_coop=True)\n",
-   "para": "            bits = ler(uniq)\n",
+   "arquivo": "src/hefesto_dualsense4unix/core/led_control.py",
+   "de": "        bits = ler(uniq, incluir_coop=True) if callable(ler) and uniq else None\n",
+   "para": "        bits = ler(uniq) if callable(ler) and uniq else None\n",
    "antigos": []
   }
  ],
