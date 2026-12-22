@@ -516,7 +516,7 @@ jobs:
             [ $((SECONDS - inicio)) -ge 20 ] || { echo "a janela não ficou viva os 20 s"; return 1; }
           }
           ok=0
-          passo clone git clone --no-local "$GITHUB_WORKSPACE" "$CLONE" && cd "$CLONE" \
+          passo clone git clone --depth 1 "file://$GITHUB_WORKSPACE" "$CLONE" && cd "$CLONE" \
             && passo bootstrap bash scripts/dev_bootstrap.sh --with-tray --sem-perguntar \
             && passo janela janela \
             && passo teste-da-area bash scripts/rodar-a-suite.sh tests/unit/test_perfis.py \
