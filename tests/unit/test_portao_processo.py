@@ -887,7 +887,8 @@ SEGREDO_DE_PUBLICACAO_DEPOIS_DO_PIP: dict[tuple[str, str, str], str] = {}
 def _segredo_depois_do_pip(raiz: Path) -> list[str]:
     import yaml
 
-    segredo, pip_install = re.compile(r"secrets\.|github\.token"), re.compile(r"\bpip3?\s+install\b")
+    segredo = re.compile(r"\bsecrets\s*[.\[]|\(\s*secrets\s*\)|github\.token")
+    pip_install, script = re.compile(r"\bpip3?\s+install\b"), re.compile(r"\bpython3?\s+(?:-\S+\s+)*(scripts/\S+\.py)")
     ruins = []
     for arquivo in sorted((raiz / ".github/workflows").glob("*.y*ml")):
         dados = yaml.safe_load(arquivo.read_text(encoding="utf-8"))
@@ -899,7 +900,28 @@ def _segredo_depois_do_pip(raiz: Path) -> list[str]:
             ruins += [f"{arquivo.name}: {nome}: {s.get('name', f'passo {i + 1}')}" for i, s in enumerate(passos[pip:], pip)
                       if segredo.search(str(s))
                       and (arquivo.name, nome, s.get("name", "")) not in SEGREDO_DE_PUBLICACAO_DEPOIS_DO_PIP]
+            for s in passos[:pip] if pip < len(passos) else []:
+                for caminho in script.findall(str(s.get("run", ""))) if segredo.search(str(s)) else []:
+                    ruins += [f"{arquivo.name}: {nome}: {fora}" for fora in _de_fora_da_biblioteca_padrao(raiz, raiz / caminho)]
     return ruins
+
+
+def _de_fora_da_biblioteca_padrao(raiz: Path, script: Path, vistos: set[Path] | None = None) -> list[str]:
+    import ast
+
+    vistos = set() if vistos is None else vistos
+    vistos.add(script)
+    fora = []
+    for n in ast.walk(ast.parse(script.read_text(encoding="utf-8"))):
+        nomes = [a.name for a in n.names] if isinstance(n, ast.Import) else (
+            ["." * n.level + (n.module or "")] if isinstance(n, ast.ImportFrom) else [])
+        for m in nomes:
+            vizinho = script.parent / f"{m}.py"
+            if vizinho.is_file():
+                fora += [] if vizinho in vistos else _de_fora_da_biblioteca_padrao(raiz, vizinho, vistos)
+            elif m.split(".")[0] not in sys.stdlib_module_names:
+                fora.append(f"{script.relative_to(raiz).as_posix()} importa {m}")
+    return fora
 
 
 def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de_mentira: None,
@@ -951,7 +973,7 @@ def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de
     assert all(f"{v}: ${{{{ secrets.{v} }}}}" in paginas for v in LISTAS_DE_MENTIRA)
 
 
-def test_os_segredos_do_ci_nao_passam_pelo_que_o_pip_baixou(tmp_path: Path) -> None:
+def test_os_segredos_do_ci_nao_passam_pelo_que_o_pip_baixou(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert _segredo_depois_do_pip(RAIZ) == []
     pasta = tmp_path / ".github/workflows"
     pasta.mkdir(parents=True)
@@ -959,7 +981,17 @@ def test_os_segredos_do_ci_nao_passam_pelo_que_o_pip_baixou(tmp_path: Path) -> N
                                  encoding="utf-8")
     (pasta / "b.yml").write_text("jobs:\n  k:\n    steps:\n      - run: python3 -m pip install x\n      - name: Publicar\n"
                                  "        env:\n          T: ${{ github.token }}\n        run: y\n", encoding="utf-8")
-    assert _segredo_depois_do_pip(tmp_path) == ["a.yml: j: env do job", "b.yml: k: Publicar"]
+    (pasta / "c.yml").write_text("env:\n  B: ${{ secrets['B'] }}\njobs:\n  m:\n    steps:\n      - run: pip3 install x\n",
+                                 encoding="utf-8")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts/le.py").write_text("import os\nfrom yaml import safe_load\nfrom . import vizinho\n",
+                                            encoding="utf-8")
+    (pasta / "d.yml").write_text("jobs:\n  n:\n    steps:\n      - env:\n          C: ${{ secrets.C }}\n"
+                                 "        run: python3 -I scripts/le.py\n      - run: pip install x\n", encoding="utf-8")
+    assert _segredo_depois_do_pip(tmp_path) == ["a.yml: j: env do job", "b.yml: k: Publicar", "c.yml: m: env do job",
+                                                "d.yml: n: scripts/le.py importa yaml", "d.yml: n: scripts/le.py importa ."]
+    monkeypatch.setitem(SEGREDO_DE_PUBLICACAO_DEPOIS_DO_PIP, ("b.yml", "k", "Publicar"), "o passo que publica")
+    assert "b.yml: k: Publicar" not in _segredo_depois_do_pip(tmp_path)
 
 
 def _o_credito_diverge(raiz: Path) -> list[str]:
