@@ -81,6 +81,9 @@ SELO_DA_ETAPA = {"baixar": BAIXANDO, "instalar": INSTALANDO, "aplicar": APLICAND
 
 SUBIR = "subir"
 REINSTALAR = "reinstalar"
+ROTULO_DE_REINSTALAR = "Reinstalar"
+ROTULO_DA_REINSTALADA = "Reinstalado"
+ROTULO_DA_PREPARADA = "Troca no fim"
 NAO_SE_REINSTALA = "esta peça não se reinstala pela janela"
 
 ANDANDO = "andando"
@@ -927,8 +930,9 @@ def _rodar_a_peca(peca: Peca, versoes: Versoes, andamento: _Andamento,
             _gravar_json(_estado() / ARQUIVO_DAS_ANTERIORES, anteriores)
     preparada = peca.trocar is not None and not reinstala
     linha["selo"] = PREPARADA if preparada else PRONTA
-    _anotar(f"{peca.id}: {versoes.instalada} reinstalada" if reinstala
-            else f"{peca.id}: {_de_para(versoes)} {'preparada' if preparada else 'pronta'}")
+    _anotar(f"{peca.id}: {versoes.instalada} · {ROTULO_DA_REINSTALADA}" if reinstala
+            else f"{peca.id}: {_de_para(versoes)} · {ROTULO_DA_PREPARADA}" if preparada
+            else f"{peca.id}: {_de_para(versoes)} pronta")
     andamento.gravar()
     return None
 
@@ -1098,7 +1102,9 @@ def rodar(
                                        completa=str(visto.get("completa", ""))) \
                 if visto else Versoes()
         andamento = _Andamento(escolhidas, versoes, o_que_fazer)
-        _anotar(f"fila: {', '.join(p.id for p in escolhidas) or 'nada'}")
+        _anotar("fila: " + (", ".join(
+            f"{p.id} · {ROTULO_DE_REINSTALAR}" if o_que_fazer[p.id] == REINSTALAR else p.id
+            for p in escolhidas) or "nada"))
         limite = relogio() + (PRAZO_DA_VIGIA_S if prazo_do_jogo_s is None else prazo_do_jogo_s)
 
         def prazo() -> float:

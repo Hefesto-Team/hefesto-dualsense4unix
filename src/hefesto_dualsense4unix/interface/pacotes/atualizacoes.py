@@ -358,14 +358,25 @@ def peca(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     registro = {x.id: x for x in at.pecas()}
     if ident not in registro or registro[ident].volta != 1:
         raise ValueError(f"peça desconhecida: {ident!r}")
-    item = next((i for i in conferencia_vista().get("pecas") or [] if str(i.get("id")) == ident),
-                None)
+    item = _item_da_vista(ident)
     if item is None or not tela.marcavel(item):
         raise ValueError(f"a peça {ident!r} não se marca")
-    if tela.e_reinstalacao(item):
-        _reinstalar().symmetric_difference_update({ident})
-    else:
-        at.mudar_a_escolha(peca=ident, marcada=not at.ler_a_escolha().marcada(registro[ident]))
+    at.mudar_a_escolha(peca=ident, marcada=not at.ler_a_escolha().marcada(registro[ident]))
+    _repintar()
+
+
+def _item_da_vista(ident: str) -> dict[str, Any] | None:
+    return next((i for i in conferencia_vista().get("pecas") or [] if str(i.get("id")) == ident),
+                None)
+
+
+@gesto("*", tela.GESTO_DA_REINSTALACAO)
+def reinstalar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    ident = str(o.get("v") or "")
+    item = _item_da_vista(ident)
+    if item is None or not tela.reinstalavel(item):
+        raise ValueError(f"a peça {ident!r} não se reinstala pela janela")
+    _reinstalar().symmetric_difference_update({ident})
     _repintar()
 
 

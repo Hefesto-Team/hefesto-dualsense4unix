@@ -1147,9 +1147,9 @@ def test_o_mapa_agrupa_o_que_ha_para_baixar_e_so_a_nova_e_marcavel_inteira(
     assert '<input type="checkbox" class="mp-m" data-gesto="peca-da-atualizacao" ' \
            'data-v="python">' in corpo
     assert re.search(r'<label class="mp-l nova">(?:(?!</label>).)*?data-v="proton"', corpo)
-    assert re.search(r'<label class="mp-l ok">(?:(?!</label>).)*?'
-                     r'<input type="checkbox" class="mp-m" data-gesto="peca-da-atualizacao" '
-                     r'data-v="kernel">', corpo)
+    assert re.search(r'<div class="mp-l ok">(?:(?!</div>).)*?'
+                     r'<button class="mp-re" data-gesto="reinstalar-a-peca" data-v="kernel"', corpo)
+    assert 'class="mp-m" data-gesto="peca-da-atualizacao" data-v="kernel"' not in corpo
     assert gestos.tela.ids_para_atualizar(gestos.conferencia_vista()) == ["hefesto", "proton"]
 
 
@@ -1201,22 +1201,34 @@ def test_atualizar_solta_so_as_marcadas(registro: list[at.Peca],
 
 
 @pytest.mark.usefixtures("lar_pergunta")
-def test_marcar_a_em_dia_reinstala_e_vale_ate_o_atualizar(registro: list[at.Peca],
-                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_so_o_botao_reinstalar_poe_a_peca_em_dia_na_fila_e_apertar_de_novo_tira(
+        registro: list[at.Peca], monkeypatch: pytest.MonkeyPatch) -> None:
     soltas: list[tuple[list[str], list[str]]] = []
     monkeypatch.setattr(at, "soltar", lambda ids, reinstalar=(), **_k: soltas.append(
         (list(ids), list(reinstalar))) or True)
     assert tela_pergunta.ids_para_atualizar(gestos.conferencia_vista()) == ["hefesto", "proton", "python"]
-    _gesto("peca-da-atualizacao", v="kernel", evento="change")
+    for _ in range(2):
+        with pytest.raises(ValueError):
+            _gesto("peca-da-atualizacao", v="kernel", evento="change")
     assert "kernel" not in at.ler_a_escolha().marcadas
+    assert tela_pergunta.ids_para_atualizar(gestos.conferencia_vista()) == \
+        ["hefesto", "proton", "python"], "a caixa da peça em dia não põe a peça na fila"
+    _gesto(tela_pergunta.GESTO_DA_REINSTALACAO, v="kernel", evento="click")
     vista = gestos.conferencia_vista()
     assert tela_pergunta.ids_para_atualizar(vista) == ["hefesto", "proton", "python", "kernel"]
     corpo = tela_pergunta.html_da_pergunta(vista, {"sozinho": False, "dias": 7}, jogo_aberto=False)
     assert 'Atualizar tudo <span class="n">4</span>' in corpo
-    assert 'class="mp-m" checked data-gesto="peca-da-atualizacao" data-v="kernel"' in corpo
-    _gesto("peca-da-atualizacao", v="kernel", evento="change")
-    assert tela_pergunta.ids_para_atualizar(gestos.conferencia_vista()) == ["hefesto", "proton", "python"]
-    _gesto("peca-da-atualizacao", v="kernel", evento="change")
+    assert re.search(r'<button class="mp-re vai" data-gesto="reinstalar-a-peca" data-v="kernel"'
+                     r'[^>]*aria-pressed="true"[^>]*>✓ Reinstalar</button>', corpo)
+    assert 'class="mp-m" checked data-gesto="peca-da-atualizacao" data-v="kernel"' not in corpo
+    _gesto(tela_pergunta.GESTO_DA_REINSTALACAO, v="kernel", evento="click")
+    vista = gestos.conferencia_vista()
+    assert tela_pergunta.ids_para_atualizar(vista) == ["hefesto", "proton", "python"]
+    assert re.search(r'<button class="mp-re" [^>]*aria-pressed="false"[^>]*>Reinstalar</button>',
+                     tela_pergunta.html_do_mapa(vista))
+    with pytest.raises(ValueError):
+        _gesto(tela_pergunta.GESTO_DA_REINSTALACAO, v="python", evento="click")
+    _gesto(tela_pergunta.GESTO_DA_REINSTALACAO, v="kernel", evento="click")
     _gesto("atualizacoes-atualizar")
     assert soltas == [(["hefesto", "proton", "python"], ["kernel"])], "a em dia vai só pedida"
     assert "kernel" not in tela_pergunta.ids_para_atualizar(gestos.conferencia_vista())
@@ -1323,7 +1335,7 @@ def test_com_a_fila_esperando_o_mapa_abre_e_o_atualizar_se_apaga(
         assert f'<span class="pendente">{motivo[:1].upper() + motivo[1:]}</span>' in corpo
         _gesto("atualizacoes-abrir")
         mapa = gestos.conteudo(None, agora=1010.0)
-        assert 'class="mp-lista"' in mapa and "and-total" not in mapa
+        assert 'class="mp-lista' in mapa and "and-total" not in mapa
         assert re.search(r'class="btn principal apagado" data-gesto="atualizacoes-atualizar" '
                          rf'data-dica="{tela_pergunta.DICA_DA_FILA}"', mapa)
         _gesto("atualizacoes-fechar")
@@ -1517,13 +1529,42 @@ def test_o_jogo_de_fora_da_steam_diz_o_nome_do_perfil_de_jogo_que_entrou(
 
 
 @pytest.mark.usefixtures("lar_pergunta")
-def test_a_linha_que_reinstala_tem_glifo_proprio_e_a_que_sobe_diz_de_para() -> None:
+def test_a_linha_que_reinstala_diz_reinstalar_e_a_que_sobe_diz_de_para() -> None:
     sobe = {**_andamento("fila")["pecas"][0], "fazer": "subir"}
     refaz = {**sobe, "fazer": "reinstalar", "de": "11-12", "para": "11-12"}
-    assert "→" in tela_pergunta._linha_do_andamento(sobe) and tela_pergunta.GLIFO_DA_REINSTALACAO not in \
+    assert "→" in tela_pergunta._linha_do_andamento(sobe) and "mp-chip" not in \
         tela_pergunta._linha_do_andamento(sobe)
     linha = tela_pergunta._linha_do_andamento(refaz)
-    assert tela_pergunta.GLIFO_DA_REINSTALACAO in linha and "→" not in linha and linha.count("11-12") == 1
+    assert f'<span class="mp-chip">{at.ROTULO_DE_REINSTALAR}</span>' in linha
+    assert "→" not in linha and linha.count("11-12") == 1
+    feita = tela_pergunta._linha_do_andamento({**refaz, "selo": at.PRONTA})
+    assert f'<span class="mp-chip">{at.ROTULO_DA_REINSTALADA}</span>' in feita
+    assert '<div class="mp-l ok">' in feita
+
+
+def _linha_da_fila(ident: str, selo: str, fazer: str = at.SUBIR) -> dict[str, Any]:
+    return {"id": ident, "nome": ident.upper(), "de": "1", "para": "1" if fazer == at.REINSTALAR
+            else "2", "fazer": fazer, "etapas": {}, "pct": 100 if selo == at.PRONTA else 0,
+            "selo": selo, "motivo": "", "contagens": []}
+
+
+@pytest.mark.usefixtures("lar_pergunta")
+def test_a_fila_lista_na_ordem_da_fila_conta_as_linhas_e_a_preparada_fica_sem_visto() -> None:
+    andamento = {"inicio": 1.0, "fase": at.ANDANDO, "pecas": [
+        _linha_da_fila("python", at.PREPARADA), _linha_da_fila("kernel", at.PRONTA, at.REINSTALAR),
+        _linha_da_fila("dkms", at.INSTALANDO), _linha_da_fila("sistema", at.FILA),
+        _linha_da_fila("proton", at.FILA), _linha_da_fila("hefesto", at.FILA)],
+        "reinicio": {"etapas": {}, "pct": 0, "selo": at.FILA},
+        "total": {"feitas": 4, "de": 9, "pct": 49, "falhas": 0}}
+    corpo = tela_pergunta.html_do_andamento(andamento, rodando=True)
+    nomes = re.findall(r'class="mp-n"[^>]*>([^<]+)<', corpo)
+    assert nomes == ["PYTHON", "KERNEL", "DKMS", "SISTEMA", "PROTON", "HEFESTO", "Serviço"]
+    assert f"1 de {len(nomes)}" in corpo and "4 de 9" not in corpo
+    python = re.search(r'<div class="mp-l preparada">.*?</div>', corpo).group(0)
+    assert f'<span class="mp-chip">{at.ROTULO_DA_PREPARADA}</span>' in python
+    assert f'<span class="mp-s preparada" data-dica="{at.ROTULO_DA_PREPARADA}">◐</span>' in python
+    assert "✓" not in python
+    assert re.findall(r'class="mp-l ([a-z-]*)"', corpo).count("ok") == 1
 
 
 @pytest.mark.usefixtures("lar_pergunta")

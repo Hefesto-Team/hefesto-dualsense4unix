@@ -3682,6 +3682,11 @@ def test_o_gesto_de_reinstalar_leva_so_a_peca_pedida_do_botao_ao_motor(
     assert _rodar_i12(lista, [], ("a",)) == 0
     assert diario == ["a:baixar-de-novo", "a:reinstalar", "a:reaplicar"]
     assert [(p["id"], p["fazer"]) for p in at.ler_o_andamento()["pecas"]] == [("a", at.REINSTALAR)]
+    registro = at.caminho_do_registro().read_text(encoding="utf-8")
+    assert f"fila: a · {at.ROTULO_DE_REINSTALAR}" in registro
+    assert f"a: 1.0 · {at.ROTULO_DA_REINSTALADA}" in registro
+    assert f'<span class="mp-chip">{at.ROTULO_DA_REINSTALADA}</span>' in tela.html_do_andamento(
+        at.ler_o_andamento(), rodando=False), "a linha, a fila e o registro dizem o mesmo"
 
 
 @pytest.mark.usefixtures("lar_i12")
@@ -3708,6 +3713,9 @@ def test_a_peca_preparada_so_conta_e_ganha_o_visto_depois_da_troca() -> None:
     selo, feitas, corpo = vistos[0]
     assert (selo, feitas) == (at.PREPARADA, 0), "preparada ainda não é feita"
     assert "ok" not in re.findall(r'class="mp-l ([a-z-]*)"', corpo), "sem visto antes da troca"
+    assert f'<span class="mp-chip">{at.ROTULO_DA_PREPARADA}</span>' in corpo
+    assert f"py: 1.0 -> 1.1 · {at.ROTULO_DA_PREPARADA}" in at.caminho_do_registro().read_text(
+        encoding="utf-8")
     linha = at.ler_o_andamento()["pecas"][0]
     assert linha["selo"] == at.PRONTA and at.ler_o_andamento()["total"]["feitas"] == 3
     parada = {**at.ler_o_andamento(), "fase": at.ANDANDO, "pid": -1}

@@ -7,7 +7,15 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
-from hefesto_dualsense4unix.app.actions.atualizador import linhas_do_andamento, pagina_oficial
+from hefesto_dualsense4unix.app.actions.atualizador import (
+    REINSTALAR,
+    ROTULO_DA_PREPARADA,
+    ROTULO_DA_REINSTALADA,
+    ROTULO_DE_REINSTALAR,
+    linhas_do_andamento,
+    pagina_oficial,
+)
+from hefesto_dualsense4unix.app.actions.atualizador import total as total_do_andamento
 from hefesto_dualsense4unix.interface.movimento_da_casa import folha_do_giro
 
 ID_DA_CAIXA = "hef-atualizacoes"
@@ -17,7 +25,7 @@ ESTADOS_DO_MAPA = ("nova", "revisar", "em_dia")
 GRUPO_DO_ESTADO = {"fixa": "em_dia"}
 REINSTALAVEIS = ("em_dia", "revisar")
 ROTULO_DO_ATUALIZAR = "Atualizar tudo"
-DICA_DA_REINSTALACAO = "Marcar reinstala a versão de agora"
+DICA_DA_REINSTALACAO = "Reinstala a versão de agora no próximo Atualizar"
 DICA_SEM_REINSTALAR = "O Hefesto ainda não reinstala esta peça"
 DICA_SEM_REDE = "Sem rede: a versão publicada não foi conferida"
 DICA_DO_SOZINHO = "Sem pergunta, só com o jogo fechado"
@@ -27,18 +35,19 @@ DICA_DO_JOGO = "Espera o jogo fechar"
 DICA_DA_FILA = "Espera a atualização em curso"
 DICA_DA_PAGINA = "Ver o que muda"
 GESTO_DA_PAGINA = "atualizacoes-pagina"
+GESTO_DA_REINSTALACAO = "reinstalar-a-peca"
+MARCA_DA_REINSTALACAO = "✓"
 PARADA, PARANDO, REINICIE = "Parada", "Parando…", "Reinicie o computador para concluir"
 ROTULO_DO_REINICIO = "Reiniciar o computador"
 REINICIAR_AGORA = "Reiniciar agora"
 REINICIAR_DEPOIS = "Reiniciar depois"
 PERGUNTA_DO_REINICIO = "Reiniciar o computador agora?"
 O_QUE_O_REINICIO_FECHA = "O que estiver aberto fecha."
-GLIFO_DA_REINSTALACAO = "↻"
 ATUALIZADO, NOVA_VERSAO, ESPERANDO, APLICANDO, FALHOU, NA_FILA, A_REVISAR, SEM_REDE = (
     "Atualizado", "Nova versão", "Esperando", "Aplicando", "Falhou", "Na fila", "A revisar",
     "Sem rede")
 GLIFO = {"ok": "✓", "nova": "↑", "esperando": "◷", "aplicando": "", "falhou": "!",
-         "fila": "○", "revisar": "!", "sem-rede": "?"}
+         "fila": "○", "revisar": "!", "sem-rede": "?", "preparada": "◐"}
 ESTADO_DO_MAPA = {"nova": ("nova", NOVA_VERSAO), "em_dia": ("ok", ATUALIZADO),
                   "revisar": ("revisar", A_REVISAR), "sem_rede": ("sem-rede", SEM_REDE)}
 ESTADO_DO_ANDAMENTO = {"fila": ("fila", NA_FILA), "baixando": ("aplicando", APLICANDO),
@@ -46,6 +55,7 @@ ESTADO_DO_ANDAMENTO = {"fila": ("fila", NA_FILA), "baixando": ("aplicando", APLI
                        "aplicando": ("aplicando", APLICANDO),
                        "reiniciando": ("aplicando", APLICANDO),
                        "esperando": ("esperando", ESPERANDO),
+                       "preparada": ("preparada", ROTULO_DA_PREPARADA),
                        "pronta": ("ok", ATUALIZADO), "atualizada": ("ok", ATUALIZADO),
                        "falhou": ("falhou", FALHOU)}
 ETAPA_NA_DICA = {"baixar": "Baixar", "instalar": "Instalar", "aplicar": "Aplicar em todos",
@@ -146,6 +156,7 @@ body:has(.hef-atualiza.aberta) :not(.hef-atualiza,.hef-atualiza *){scrollbar-wid
   color:var(--app-bg)}
 .hef-atualiza .mp-s.esperando{color:var(--yellow);box-shadow:inset 0 0 0 1.5px var(--yellow)}
 .hef-atualiza .mp-s.aplicando{width:20px;height:20px;margin:1px}
+.hef-atualiza .mp-s.preparada{color:var(--cyan);box-shadow:inset 0 0 0 1.5px var(--cyan)}
 .hef-atualiza .mp-s.fila,.hef-atualiza .mp-s.sem-rede{color:var(--texto-mudo);
   box-shadow:inset 0 0 0 1.5px var(--border-forte)}
 .hef-atualiza .mp-l.nova .mp-i{color:var(--purple);
@@ -160,6 +171,17 @@ body:has(.hef-atualiza.aberta) :not(.hef-atualiza,.hef-atualiza *){scrollbar-wid
 .hef-atualiza .mp-m:checked::after{content:"";width:9px;height:5px;margin-top:-2px;
   border-left:2px solid var(--app-bg);border-bottom:2px solid var(--app-bg);
   transform:rotate(-45deg)}
+.hef-atualiza .mp-lista.com-re .mp-l{grid-template-columns:28px minmax(0,1fr) auto 24px 104px}
+.hef-atualiza .mp-lista.com-re .mp-mx{width:104px;justify-content:flex-end}
+.hef-atualiza .mp-re{height:26px;padding:0 10px;border-radius:6px;font-family:inherit;font-size:12px;
+  font-weight:600;border:1px solid var(--linha,#53576f);background:transparent;cursor:pointer;
+  color:var(--texto-suave);white-space:nowrap}
+.hef-atualiza .mp-re:hover{border-color:var(--texto-suave);color:var(--fg)}
+.hef-atualiza .mp-re.vai{border-color:var(--pink);color:var(--pink);
+  background:color-mix(in srgb,var(--pink) 10%,transparent)}
+.hef-atualiza .mp-chip{display:inline-flex;align-items:center;height:20px;padding:0 7px;
+  margin-right:8px;border-radius:5px;border:1px solid var(--cyan);color:var(--cyan);
+  font:600 11px/1 'Space Grotesk',system-ui,sans-serif;vertical-align:middle}
 .hef-atualiza .pendente{display:flex;align-items:center;gap:8px;padding:7px 10px;
   border:1px dashed var(--orange);border-radius:6px;font-size:12px;color:var(--orange);
   background:rgba(255,184,108,.07)}
@@ -188,7 +210,6 @@ body:has(.hef-atualiza.aberta) :not(.hef-atualiza,.hef-atualiza *){scrollbar-wid
   background:var(--cyan)}
 .hef-atualiza .and-total .trilho .cheio{background:var(--green)}
 .hef-atualiza .mp-l .and-barra{width:120px;display:flex;align-items:center}
-.hef-atualiza .refaz{color:var(--cyan);margin-right:6px}
 .hef-atualiza .and-reinicio{margin-top:10px}
 .hef-atualiza .registro{min-height:240px;max-height:360px;overflow:auto;margin:0;padding:8px 10px;
   font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--fg);white-space:pre-wrap;
@@ -289,21 +310,27 @@ def _grupo_do_cartao(item: dict[str, Any]) -> str:
     return estado if estado in ESTADOS_DO_MAPA else "sem_rede"
 
 
+def _da_janela(item: dict[str, Any]) -> bool:
+    return item.get("volta", 1) == 1 and not item.get("gesto")
+
+
 def marcavel(item: dict[str, Any]) -> bool:
-    if item.get("volta", 1) != 1 or item.get("gesto"):
-        return False
-    grupo = _grupo_do_cartao(item)
-    return grupo == "nova" or (grupo in REINSTALAVEIS and item.get("reinstala", True) is not False)
+    return _da_janela(item) and _grupo_do_cartao(item) == "nova"
 
 
-def e_reinstalacao(item: dict[str, Any]) -> bool:
-    return marcavel(item) and _grupo_do_cartao(item) != "nova"
+def reinstalavel(item: dict[str, Any]) -> bool:
+    return (_da_janela(item) and _grupo_do_cartao(item) in REINSTALAVEIS
+            and item.get("reinstala", True) is not False)
 
 
 def marcada(item: dict[str, Any]) -> bool:
-    if not marcavel(item):
-        return False
-    return bool(item.get("reinstalar" if e_reinstalacao(item) else "marcada"))
+    if marcavel(item):
+        return bool(item.get("marcada"))
+    return reinstalavel(item) and bool(item.get("reinstalar"))
+
+
+def rotulo_da_reinstalacao(pedida: bool) -> str:
+    return f"{MARCA_DA_REINSTALACAO} {ROTULO_DE_REINSTALAR}" if pedida else ROTULO_DE_REINSTALAR
 
 
 def _por_que_sem_marca(item: dict[str, Any]) -> str:
@@ -357,6 +384,14 @@ def _linha_do_mapa(item: dict[str, Any]) -> str:
     antes = (f'<span style="color:var(--texto-mudo);margin-right:12px"{_dica(dica_da_idade)}>'
              f'{_e(idade)}</span>' if idade else "")
     versao = f'<span class="mp-v">{antes}{_versao_a_vista(item)}</span>'
+    if reinstalavel(item):
+        pedida, ident = marcada(item), _e(item["id"])
+        botao = (f'<button class="mp-re{" vai" if pedida else ""}" '
+                 f'data-gesto="{GESTO_DA_REINSTALACAO}" data-v="{ident}" data-linha="{ident}" '
+                 f'aria-pressed="{"true" if pedida else "false"}"'
+                 f'{_dica(DICA_DA_REINSTALACAO)}>{rotulo_da_reinstalacao(pedida)}</button>')
+        dica = _junto(str(item.get("dica") or ""), _versao_inteira(item))
+        return _linha(item, classe, estado, versao, botao, dica)
     if not marcavel(item):
         gesto = str(item.get("gesto") or "")
         if gesto and classe != "nova":
@@ -365,16 +400,16 @@ def _linha_do_mapa(item: dict[str, Any]) -> str:
         dica = _junto(str(item.get("dica") or ""), _versao_inteira(item), dica_da_idade, gesto,
                       por_que)
         return _linha(item, classe, estado, versao, "", dica)
-    reinstala = DICA_DA_REINSTALACAO if e_reinstalacao(item) else ""
     caixa = (f'<input type="checkbox" class="mp-m"{" checked" if marcada(item) else ""}'
              f' data-gesto="peca-da-atualizacao" data-v="{_e(item["id"])}">')
-    dica = _junto(str(item.get("dica") or ""), _versao_inteira(item), dica_da_idade, reinstala)
+    dica = _junto(str(item.get("dica") or ""), _versao_inteira(item), dica_da_idade)
     return _linha(item, classe, estado, versao, caixa, dica, marca=True)
 
 
 def html_do_mapa(conferencia: dict[str, Any]) -> str:
     itens = _ordenadas(conferencia.get("pecas") or [])
-    return f'<div class="mp-lista">{"".join(_linha_do_mapa(i) for i in itens)}</div>'
+    com_re = " com-re" if any(reinstalavel(i) for i in itens) else ""
+    return f'<div class="mp-lista{com_re}">{"".join(_linha_do_mapa(i) for i in itens)}</div>'
 
 
 def ids_para_atualizar(conferencia: dict[str, Any]) -> list[str]:
@@ -383,7 +418,7 @@ def ids_para_atualizar(conferencia: dict[str, Any]) -> list[str]:
 
 def ids_para_reinstalar(conferencia: dict[str, Any]) -> list[str]:
     return [str(i["id"]) for i in _ordenadas(conferencia.get("pecas") or [])
-            if marcada(i) and e_reinstalacao(i)]
+            if marcada(i) and reinstalavel(i)]
 
 
 def html_da_pergunta(conferencia: dict[str, Any], escolha: dict[str, Any], *,
@@ -473,9 +508,15 @@ def _linha_do_andamento(peca: dict[str, Any], *, parada: bool = False) -> str:
     elif classe in ("esperando", "falhou", "ok", "fila") and motivo:
         estado = f"{estado}: {motivo}"
     de, para = str(peca.get("de") or ""), str(peca.get("para") or "")
-    if peca.get("fazer") == "reinstalar":
-        ver = (f'<span class="refaz"{_dica("Reinstala")}>{GLIFO_DA_REINSTALACAO}</span>'
-               f'<span class="nv">{_e(peca.get("rotulo") or versao_curta(de or para))}</span>')
+    refaz = peca.get("fazer") == REINSTALAR
+    escrito = ""
+    if classe == "preparada":
+        escrito = ROTULO_DA_PREPARADA
+    elif refaz:
+        escrito = ROTULO_DA_REINSTALADA if classe == "ok" else ROTULO_DE_REINSTALAR
+    chip = f'<span class="mp-chip">{_e(escrito)}</span>' if escrito else ""
+    if refaz:
+        ver = f'<span class="nv">{_e(peca.get("rotulo") or versao_curta(de or para))}</span>'
     elif peca.get("rotulo"):
         ver = f'<span class="nv">{_e(peca["rotulo"])}</span>'
     elif de and para and de != para:
@@ -486,7 +527,7 @@ def _linha_do_andamento(peca: dict[str, Any], *, parada: bool = False) -> str:
     contagens = _junto(*(f'{c.get("qual")} {c.get("feitos", 0)}/{c.get("de", 0)}'
                          for c in peca.get("contagens") or [] if isinstance(c, dict)))
     barra = _barra(peca.get("pct", 0), contagens) if classe == "aplicando" else ""
-    meio = f'<span class="mp-v">{barra or ver}</span>'
+    meio = f'<span class="mp-v">{barra or chip + ver}</span>'
     if classe == "esperando" and motivo:
         meio = f'<span class="pendente">{_e(motivo[:1].upper() + motivo[1:])}</span>'
     dica = _junto(_versao_inteira({"de": de, "para": para, "estado": "nova"}),
@@ -512,13 +553,9 @@ def html_da_pergunta_do_reinicio() -> str:
 def html_do_andamento(andamento: dict[str, Any], *, rodando: bool, parando: bool = False,
                       pede_reinicio: str = "", fecha_a_steam: bool = False) -> str:
     parada = not rodando and andamento.get("fase") == "parado"
-    linhas = linhas_do_andamento(andamento)
-    pecas = [*_ordenadas([p for p in linhas if not p.get("servico")]),
-             *(p for p in linhas if p.get("servico"))]
-    total = andamento.get("total") or {}
-    feitas, de, pct = int(total.get("feitas", 0)), int(total.get("de", len(pecas))), \
-        int(total.get("pct", 0))
-    falhas = int(total.get("falhas", 0))
+    pecas = linhas_do_andamento(andamento)
+    total = total_do_andamento(andamento)
+    feitas, de, pct, falhas = total["feitas"], total["de"], total["pct"], total["falhas"]
     botoes = [f'<button class="btn" data-gesto="atualizacoes-registro"{_dica(DICA_DO_REGISTRO)}>'
               'Registro</button>']
     empurra = " empurra"
