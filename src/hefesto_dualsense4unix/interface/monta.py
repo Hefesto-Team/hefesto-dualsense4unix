@@ -466,8 +466,7 @@ CSS_GLIFO = """  .gl{display:inline-block;vertical-align:-6px;flex:0 0 auto}
   .gls .mais{color:var(--fg);font-size:11px;margin:0 1px}
 """
 
-CSS_LUZINHAS = """  .luzinhas{--led-apagado:#4a4f5c; --led-aceso:#e8ecf5;
-            display:flex;align-items:center}
+CSS_LUZINHAS = """  .luzinhas{display:flex;align-items:center}
   .luzinhas .gl{display:block;vertical-align:0;overflow:visible}
   .luzinhas .gl rect{fill:var(--led-apagado)}
   .luzinhas .gl rect.on{fill:var(--led-aceso)}

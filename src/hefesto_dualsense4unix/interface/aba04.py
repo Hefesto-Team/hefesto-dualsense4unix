@@ -58,7 +58,6 @@ TONS = [tom_da_casa(h) for h in CRUS_DA_GUIA]
 
 
 
-CSS_DA_LUZ_NO_DESENHO = "  " + _pacote04.tokens_da_luz()
 
 CSS = """  .luz-grade{
     display:grid;
@@ -145,7 +144,6 @@ CSS = """  .luz-grade{
   .ctrl-rot .pt{margin:0 6px}
 
   .luzes{--luz-apagada:#3f4350}
-""" + CSS_DA_LUZ_NO_DESENHO + """
   .luz-grade [id$="-lightbar"] .peca{fill:var(--luz,var(--luz-apagada))}
   .luz-grade [id$="-lightbar"]{filter:drop-shadow(0 0 1.1px var(--luz))}
 

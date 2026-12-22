@@ -592,35 +592,13 @@ ALVO_DAS_LAMPADAS = '[id*="-led-jogador-"]'
 BARRA_APAGADA = "initial"
 
 
-ESCOPO_DO_DESENHO = ".luz-grade"
-
-
-def token_das_luzinhas(nome: str) -> str:
-    import re
-
-    import monta
-
-    achado = re.search(rf"{re.escape(nome)}\s*:\s*([^;}}]+)", monta.CSS_LUZINHAS)
-    if achado is None:
-        raise SystemExit(
-            f"ERRO em 04-iluminacao: `{nome}` sumiu do `monta.CSS_LUZINHAS` — o "
-            f"desenho grande lê de lá o par de cores das lâmpadas.")
-    return achado.group(1).strip()
-
-
-def tokens_da_luz() -> str:
-    return (f"{ESCOPO_DO_DESENHO}{{"
-            f"--led-apagado:{token_das_luzinhas('--led-apagado')};"
-            f"--led-aceso:{token_das_luzinhas('--led-aceso')}}}")
-
-
 def folha_da_luz(luzes: dict[str, tuple[str, int | None]],
                  caixa: str = CAIXA_DA_COLUNA) -> str:
     from hefesto_dualsense4unix.core.led_control import player_led_pattern
 
     from . import TODOS_OS_LUGARES, TRAVESSAO
 
-    regras: list[str] = [tokens_da_luz()]
+    regras: list[str] = []
     for pref in sorted(TODOS_OS_LUGARES | set(luzes)):
         onde = f'{caixa}[data-controle="{pref}"]'
         cor, numero = luzes.get(pref) or ("", None)

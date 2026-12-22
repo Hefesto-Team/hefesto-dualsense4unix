@@ -1438,3 +1438,48 @@ def test_a_linha_do_dono_do_tom_de_toda_cor_aparece_nos_dois_temas(tema) -> None
         assert por_cor["white"] == lido["tons"], por_cor
     else:
         assert sum(por_cor.values()) == 0, {k: v for k, v in por_cor.items() if v}
+
+
+O_LED_DO_JOGADOR_SE_LE_EM_TODO_TEMA = "S5-O-LED-DO-JOGADOR-SEGUE-O-TEMA-22-12"
+LIMIAR_DO_LED = 3.0
+LER_O_LED_E_A_BARRA = r"""(function(){
+  var camadas = function(e){ var c = []; for(; e; e = e.parentElement){ c.push(getComputedStyle(e).backgroundColor); } return c; };
+  var leds = Array.prototype.filter.call(document.querySelectorAll('.luzinhas'), function(l){
+    return l.getClientRects().length && l.querySelector('rect.on') && l.querySelector('rect:not(.on)'); });
+  var barras = Array.prototype.filter.call(document.querySelectorAll('.barra-luz[data-campo="luz-cor"]'), function(b){
+    var hex = b.closest('.moldura').querySelector('[data-campo="luz-hex"]');
+    return b.getClientRects().length && hex && /^#[0-9a-f]{6}$/i.test(hex.textContent.trim()); });
+  return JSON.stringify({
+    leds: leds.map(function(l){ return {aceso: getComputedStyle(l.querySelector('rect.on')).fill,
+      apagado: getComputedStyle(l.querySelector('rect:not(.on)')).fill, fundo: camadas(l)}; }),
+    barras: barras.map(function(b){ return {cor: getComputedStyle(b).color,
+      hex: b.closest('.moldura').querySelector('[data-campo="luz-hex"]').textContent.trim()}; })});
+})()"""
+
+
+@pytest.mark.parametrize("tema", ["escuro", "claro"])
+@pytest.mark.parametrize("tela", ["01-jogar.html", "04-iluminacao.html"])
+def test_o_led_do_jogador_se_le_no_tema_e_a_barra_de_luz_segue_a_propria_cor(tela, tema) -> None:
+    from hefesto_dualsense4unix.interface import onde
+    from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
+
+    folha = _claro_como_o_produto_aplica() if tema == "claro" else ""
+    lido = _medir_no_webkit(onde.PUBLICADO / tela, [LER_O_LED_E_A_BARRA], folha)[0]
+    assert lido["leds"], f"{tela} sem LED do jogador aceso e apagado: a régua mediria o vazio"
+    fracos = []
+    for led in lido["leds"]:
+        aceso, apagado = _cor_css(led["aceso"]), _cor_css(led["apagado"])
+        assert aceso and apagado, led
+        fundo = _fundo_composto(led["fundo"])
+        contra_o_fundo = razao_contraste(aceso[0], fundo)
+        contra_o_apagado = razao_contraste(aceso[0], apagado[0])
+        if min(contra_o_fundo, contra_o_apagado) < LIMIAR_DO_LED:
+            fracos.append(f"aceso {aceso[0]} apagado {apagado[0]} fundo {fundo}: "
+                          f"{contra_o_fundo:.2f}:1 e {contra_o_apagado:.2f}:1")
+    assert fracos == [], f"o LED do jogador some no {tema} ({O_LED_DO_JOGADOR_SE_LE_EM_TODO_TEMA}): {fracos}"
+    if tela == "01-jogar.html":
+        assert lido["barras"], "o Jogar sem a barra de luz com a própria cor"
+        for barra in lido["barras"]:
+            cor = _cor_css(barra["cor"])[0]
+            assert _perto(cor, _hex_rgb(barra["hex"])), (
+                f"a barra de luz deixou a própria cor ({barra['hex']}) e pinta {cor}: o LED e a barra são peças diferentes")

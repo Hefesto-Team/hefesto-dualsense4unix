@@ -496,7 +496,7 @@ def _com_os_alvos(x, pecas):
 CSS_BASE = """
   :root{
     @RAIZ_DA_CASA@ --branco:#ffffff;
-    --luz-apagada:#3f4350; --led-apagado:#4a4f5c; --led-aceso:#e8ecf5;
+    --luz-apagada:#3f4350; @LEDS_DA_CASA@
     --sem-plastico:#3a3f4b;
     --f:ui-sans-serif,system-ui,"Cantarell","Segoe UI",Roboto,sans-serif;
     --m:ui-monospace,"JetBrains Mono","Fira Mono","DejaVu Sans Mono",monospace;
@@ -533,7 +533,8 @@ CSS_DA_PINTURA_CHEIA = """
 
 CSS_BASE = CSS_BASE.replace("@RAIZ_DA_CASA@", tokens_do_topo.raiz_do_topo((
     "app-bg", "panel", "elevated", "fundo-da-pagina", "border-sutil", "border-forte", "fg", "texto-suave",
-    "texto-mudo", "comment", "cyan", "green", "orange", "pink", "purple", "red", "yellow", "sel-bg")))
+    "texto-mudo", "comment", "cyan", "green", "orange", "pink", "purple", "red", "yellow", "sel-bg"))).replace(
+    "@LEDS_DA_CASA@", tokens_do_topo.raiz_do_topo(("led-apagado", "led-aceso")))
 
 CSS_TELA = """
   .mc{--tipo:var(--purple)}
