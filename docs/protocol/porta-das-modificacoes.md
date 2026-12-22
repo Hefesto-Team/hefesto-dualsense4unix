@@ -128,7 +128,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `luz.pulso` | `{uniq, cor: [r, g, b], cor_quente?, fundo (0 a 1), periodo_s}` ou `{uniq, parar: true}` | `pedir:luz.pulso` | `{aplicado, motivo, periodo_s?}` |
 | `lancador.jogos` | `{jogos: [{chave, nome, abrir: [...], janela?}]}` | `lancador` | `{recebidos}` |
 | `lancador.abrir` | `{chave}` | `pedir:lancador.abrir` | `{aberto, chave}` |
-| `controles.lista` | `{}` | `ler:conexao` | `{controles: [{uniq, jogador, cor?, luz?, tom?, modelo, transporte}]}` |
+| `controles.lista` | `{}` | `ler:conexao` | `{controles: [{uniq, jogador, cor?, luz?, tom?, luz_forte_do_jogador?, modelo, transporte}]}` |
 | `arte.controle` | `{modelo?}` | `ler:conexao` | `{modelo, svg, pecas, barra}` |
 | `chave.ligar` | `{}` | a `chave` no manifesto instalado | `{ligada}` |
 | `tela.ver` | `{tela?: {regioes: [...]}}` | `ler:jogo.tela` | `{status}` |
@@ -613,7 +613,11 @@ do plástico, só quando o serviço sabe o plástico: `luz`, `[r, g, b]`, a cor 
 plástico» (a mesma da aba Iluminação; o plástico escuro e neutro fica sem a `luz`), e `tom`, `#rrggbb`, a cor da borda
 do controle nas telas, já legível no fundo escuro; e o `modelo` (`dualsense`), que o `arte.controle` recebe. As duas
 cores saem da tabela dos plásticos do Hefesto: a extensão não leva cópia da tabela, e o modelo novo chega sem mudar a
-extensão. Sem a lista do serviço, vale o controle do posto; a lista que falha volta vazia.
+extensão. Desde 21/12/2026, a `luz_forte_do_jogador`, `#rrggbb`: a cor que o serviço acende naquele controle (a do
+jogador, a escolhida na aba Iluminação ou a do plástico, sem a camada das extensões nem a do jogo), mais forte (o mesmo
+matiz na luz 0,65 e na saturação cheia; o cinza vira branco); sem a cor lida, a do número do jogador. É a cor que a
+`cor` de `padrao` `jogador` acende. A extensão relê a lista a cada conexão e a cada minuto, então a cor trocada na
+tela chega a ela em até um minuto. Sem a lista do serviço, vale o controle do posto; a lista que falha volta vazia.
 
 O `arte.controle {modelo?}` (`ler:conexao`, desde 05/12/2026) entrega o desenho do controle do Mapa, só para ler:
 `svg`, o mesmo arquivo que a tela desenha (a extensão nunca leva cópia), `pecas`, `{botão: id do grupo no svg}`
@@ -1091,8 +1095,9 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
 `aparece_com`, `dica`, `unidade` e `zero`.
 
 - **`tipo`**: `escolha` (lista em `escolhas`), `ligado`, `numero`, `cor`, `deslizante`, `jogos`, `endereco`, `por_botao`, `botao_acao`, `atalho`, `alvo`, `curva`, `livre` (ver «As ações, os aparelhos e o controle livre»), `memoria`, `nativo`, `importar` e `css` (só em extensão de tema; ver «O CSS de quem usa»). A `cor` é um
-  seletor de cor da interface; o valor é `#rrggbb` em minúsculas, e um `padrao` que não seja `#rrggbb` recusa
-  o manifesto. O `deslizante` declara `minimo`, `maximo` e `passo` (`minimo` menor que `maximo`, `passo`
+  seletor de cor da interface; o valor é `#rrggbb` em minúsculas, e um `padrao` que não seja `#rrggbb` nem
+  `jogador` recusa o manifesto. O `padrao` `jogador` (desde 21/12/2026) guarda a palavra até a pessoa escolher: a
+  amostra mostra a `luz_forte_do_jogador` do menor jogador da mesa (sem mesa, a do P1), e cada controle acende a sua. O `deslizante` declara `minimo`, `maximo` e `passo` (`minimo` menor que `maximo`, `passo`
   maior que zero) e o `padrao`, **obrigatório** e dentro da faixa: é a posição inicial; a janela desenha um
   `input[type=range]` com a faixa dele, e o valor guardado cai no degrau do `passo` mais perto. Os `jogos` são
   uma lista de chaves de jogo, `steam_app_<N>` ou `jogo:<id da extensão>:<chave>` (a mesma forma da

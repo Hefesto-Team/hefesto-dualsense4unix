@@ -901,8 +901,11 @@ def _controle_da_opcao(o: OpcaoDaJanela) -> str:
     if o.tipo == "importar":
         return _controle_de_importar(o)
     if o.tipo == "cor":
+        from hefesto_dualsense4unix.mods.manifesto import COR_DO_JOGADOR
+
+        valor = cor_do_jogador_na_amostra() if o.valor == COR_DO_JOGADOR else o.valor
         return (f'<input class="ext-cor-in" type="color" {alvo} '
-                f'value="{_a(o.valor)}" aria-label="{_a(o.rotulo)}">')
+                f'value="{_a(valor)}" aria-label="{_a(o.rotulo)}">')
     if o.tipo == "deslizante":
         return _deslizante_da_opcao(o, alvo)
     if o.tipo == "jogos":
@@ -917,6 +920,14 @@ def _controle_da_opcao(o: OpcaoDaJanela) -> str:
                 f'aria-label="{_a(o.rotulo)}">')
     return (f'<input class="ext-num" type="text" inputmode="decimal" {alvo} '
             f'value="{_a(o.valor)}" aria-label="{_a(o.rotulo)}">')
+
+
+def cor_do_jogador_na_amostra(tintas: Mapping[int, str] | None = None) -> str:
+    from hefesto_dualsense4unix.core.led_control import cor_forte, hex_to_rgb, player_slot_color
+    from hefesto_dualsense4unix.utils.color_contrast import rgb_para_hex
+
+    vivas = sorted((j, t) for j, t in (tintas or {}).items() if j)
+    return rgb_para_hex(cor_forte(hex_to_rgb(vivas[0][1]) if vivas else player_slot_color(1)))
 
 
 def _deslizante_da_opcao(o: OpcaoDaJanela, alvo: str) -> str:

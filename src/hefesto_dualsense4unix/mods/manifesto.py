@@ -244,6 +244,7 @@ def forma_valida(nome: object, passos: object) -> bool:
     return True
 
 COR_HEXA = re.compile(r"^#[0-9a-fA-F]{6}\Z")
+COR_DO_JOGADOR = "jogador"
 
 PERMISSOES_DO_ESTADO = ("ler:acessorios.gesto", "publicar:acessorios.estado")
 PRESENTE_NO_ESTADO = "@presente"
@@ -642,9 +643,11 @@ class Opcao(BaseModel):
         if self.tipo == "escolha" and not self.escolhas:
             raise ValueError(f"a opção {self.id} é de escolha e não lista as escolhas")
         if self.tipo == "cor" and self.padrao is not None and not (
-            isinstance(self.padrao, str) and COR_HEXA.match(self.padrao)
+            isinstance(self.padrao, str)
+            and (COR_HEXA.match(self.padrao) or self.padrao == COR_DO_JOGADOR)
         ):
-            raise ValueError(f"a opção {self.id} é de cor e o padrão não é #rrggbb")
+            raise ValueError(f"a opção {self.id} é de cor e o padrão não é #rrggbb nem "
+                             f"{COR_DO_JOGADOR!r}")
         if self.tipo == "deslizante":
             self._conferir_o_deslizante()
         elif (self.minimo, self.maximo, self.passo) != (None, None, None):
@@ -1894,6 +1897,7 @@ __all__ = [
     "APARELHOS_DECLARADOS",
     "BOTOES_DO_POR_BOTAO",
     "CORES_DA_EXTENSAO",
+    "COR_DO_JOGADOR",
     "COR_HEXA",
     "FUNCOES_POR_PEDIDO",
     "ICONES_DA_EXTENSAO",

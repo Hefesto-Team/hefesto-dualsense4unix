@@ -7961,6 +7961,46 @@ def test_o_servico_da_o_nome_declarado_e_senao_o_de_fabrica() -> None:
     assert cores == {UM: "Cosmic Red", DOIS: "Galactic Purple", "aa:bb:cc:00:00:03": None}
 
 
+A_LUZ_DO_DANO_NASCE_NO_JOGADOR = "D-2112-A-LUZ-DO-DANO-NASCE-NA-COR-DO-JOGADOR-MAIS-FORTE"
+
+
+def test_a_lista_leva_a_luz_forte_do_jogador_de_p1_a_p4_pela_cor_resolvida() -> None:
+    from hefesto_dualsense4unix.core.led_control import cor_forte, player_slot_color
+    from hefesto_dualsense4unix.mods.porta import controles_no_servico
+
+    tres, quatro, cinco = "aa:bb:cc:00:00:03", "aa:bb:cc:00:00:04", "aa:bb:cc:00:00:05"
+    numeros = {UM: 4, DOIS: 1, tres: 2, quatro: 3}
+    lidas = {UM: (0, 0, 77), DOIS: None, tres: (0, 0, 0)}
+
+    def cor_do_jogador_para(uniq: str) -> Any:
+        if uniq == quatro:
+            raise RuntimeError("caiu")
+        return lidas.get(uniq)
+
+    descricao = [{"connected": True, "uniq": u} for u in (UM, DOIS, tres, quatro, cinco)]
+    daemon = SimpleNamespace(
+        controller=SimpleNamespace(describe_controllers=lambda: descricao,
+                                   cor_do_jogador_para=cor_do_jogador_para),
+        identity_registry=SimpleNamespace(
+            numero_da_lampada=lambda uniq, assign=False: numeros.get(uniq)))
+    fortes = {c["uniq"]: c.get("luz_forte_do_jogador") for c in controles_no_servico(daemon)()}
+    assert fortes == {UM: "#4d4dff", DOIS: "#4d4dff", tres: "#ff4d4d", quatro: "#4dff4d",
+                      cinco: None}, A_LUZ_DO_DANO_NASCE_NO_JOGADOR
+    assert [cor_forte(player_slot_color(n)) for n in (1, 2, 3, 4)] == [
+        (77, 77, 255), (255, 77, 77), (77, 255, 77), (255, 77, 166)]
+    assert cor_forte((77, 77, 255)) == (77, 77, 255) and cor_forte((40, 40, 40)) == (255, 255, 255)
+
+
+def test_a_lista_da_porta_passa_a_luz_forte_so_na_forma_de_cor(curto: pathlib.Path) -> None:
+    def controles() -> list[dict[str, Any]]:
+        return [{"uniq": UM, "jogador": 1, "luz_forte_do_jogador": "#4D4DFF"},
+                {"uniq": DOIS, "jogador": 2, "luz_forte_do_jogador": "vermelho"}]
+
+    lista = _pedir_a_lista(curto, [LER_CONEXAO], controles)["result"]["controles"]
+    assert [c.get("luz_forte_do_jogador") for c in lista] == ["#4d4dff", None], (
+        A_LUZ_DO_DANO_NASCE_NO_JOGADOR)
+
+
 def test_o_perfil_trocou_leva_a_memoria_e_muda_com_a_chave() -> None:
     from hefesto_dualsense4unix.daemon.subsystems.autoswitch import AnunciadorDoJogo
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (

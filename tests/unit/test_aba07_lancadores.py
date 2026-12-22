@@ -845,6 +845,37 @@ def test_guardar_a_cor_valida_e_normaliza(lar, ctx, tmp_path) -> None:
             ctx, {"v": "toque:luz", "valor": "vermelho", "evento": "change"}, _Ponte())
 
 
+A_COR_NASCE_NO_JOGADOR = "D-2112-A-LUZ-DO-DANO-NASCE-NA-COR-DO-JOGADOR-MAIS-FORTE"
+
+
+def test_a_cor_que_nasce_no_jogador_mostra_a_do_menor_jogador_mais_forte_e_a_escolha_vence(
+        lar, ctx, tmp_path) -> None:
+    import pydantic
+
+    from hefesto_dualsense4unix.mods import opcoes
+    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError
+    from hefesto_dualsense4unix.mods.manifesto import COR_DO_JOGADOR
+
+    do_jogador = [{**_EM_GRUPOS[2], "padrao": COR_DO_JOGADOR}]
+    m = _manifesto_de(opcoes=do_jogador)
+    assert opcoes.padrao_de(m.opcoes[0]) == COR_DO_JOGADOR
+    with pytest.raises(InstalacaoRecusadaError, match="#rrggbb"):
+        opcoes.validar(_manifesto_de(opcoes=_EM_GRUPOS[2:]).opcoes[0], COR_DO_JOGADOR)
+    with pytest.raises(pydantic.ValidationError, match="#rrggbb"):
+        _manifesto_de(opcoes=[{**_EM_GRUPOS[2], "padrao": "do jogador"}])
+    _instalar(ctx, _fonte(tmp_path, opcoes=do_jogador))
+    janela = a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())["blocos"]["#mod-janela"]
+    assert 'type="color"' in janela and 'value="#4d4dff"' in janela, A_COR_NASCE_NO_JOGADOR
+    a07._MEXIDA.tintas = {3: "#00FF00", 2: "#FF0000"}
+    a07._montar_a_janela_da_extensao("toque")
+    assert 'value="#ff4d4d"' in a07._MEXIDA.html_mod
+    assert _guardado(lar) == {}
+    carga = a07.guardar_opcao_da_modificacao(
+        ctx, {"v": "toque:luz", "valor": "#FF0000", "evento": "change"}, _Ponte())
+    assert 'value="#ff0000"' in janela_pintada(carga["blocos"])
+    assert _guardado(lar)["luz"] == "#ff0000"
+
+
 def test_a_linha_da_fila_so_leva_a_contagem_e_a_frase_do_cartao_velho_fica_fora() -> None:
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import FRASE_NUNCA_ABERTO
     from hefesto_dualsense4unix.interface import desenho_dos_lancadores as dl

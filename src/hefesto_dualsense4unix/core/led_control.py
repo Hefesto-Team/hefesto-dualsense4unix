@@ -120,6 +120,18 @@ def player_slot_color(slot: int) -> RGB:
     return _PLAYER_SLOT_COLORS.get(slot, (255, 255, 255))
 
 
+LUZ_DA_COR_FORTE = 0.65
+
+
+def cor_forte(rgb: Iterable[int]) -> RGB:
+    r, g, b = (max(0, min(255, int(c))) / 255 for c in tuple(rgb)[:3])
+    matiz, _luz, saturacao = colorsys.rgb_to_hls(r, g, b)
+    if saturacao <= 0.0:
+        return (255, 255, 255)
+    return tuple(round(c * 255) for c in colorsys.hls_to_rgb(  # type: ignore[return-value]
+        matiz, LUZ_DA_COR_FORTE, 1.0))
+
+
 DA_PALETA = "paleta"
 DO_BROADCAST = "todos"
 DO_GLOBAL = "global"
@@ -373,6 +385,7 @@ __all__ = [
     "PecaDaMesa",
     "cor_automatica",
     "cor_escolhida",
+    "cor_forte",
     "cores_sem_colisao",
     "degrau_do_brilho_das_luzes",
     "fator_do_brilho",

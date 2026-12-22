@@ -1449,6 +1449,14 @@ def _valor_na_tela(valor: Any) -> Any:
     return int(valor) if isinstance(valor, float) and valor == int(valor) else valor
 
 
+def _na_amostra(opcao: Any, valor: Any) -> Any:
+    from hefesto_dualsense4unix.mods.manifesto import COR_DO_JOGADOR
+
+    if opcao.tipo == "cor" and valor == COR_DO_JOGADOR:
+        return exp.cor_do_jogador_na_amostra(_MEXIDA.tintas)
+    return valor
+
+
 def _jogos_com_perfil(de_lancador: Sequence[Any] | None = None) -> tuple[tuple[str, str], ...]:
     from hefesto_dualsense4unix.profiles.loader import load_all_profiles
 
@@ -1567,7 +1575,8 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
                              for x in manifesto.opcoes if x.tipo in opcoes.CHAVES_DO_JOGO}}
     aparecem = opcoes.aparecem(manifesto, valores, presentes)
     linhas = [exp.OpcaoDaJanela(
-        mod=mod_id, id=x.id, rotulo=x.rotulo, tipo=x.tipo, valor=_valor_na_tela(valores[x.id]),
+        mod=mod_id, id=x.id, rotulo=x.rotulo, tipo=x.tipo,
+        valor=_valor_na_tela(_na_amostra(x, valores[x.id])),
         escolhas=tuple(x.gestos) if x.tipo == "atalho" else opcoes.escolhas_de(
             manifesto, x, valores, _publicadas(manifesto, x, estado)),
         grupo=x.grupo or "",

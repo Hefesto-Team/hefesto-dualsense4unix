@@ -18,6 +18,7 @@ from hefesto_dualsense4unix.mods.leitura_da_caixa import dizer_a_recusa, ler_da_
 from hefesto_dualsense4unix.mods.manifesto import (
     APERTO_LONGO,
     CHAVE_DE_JOGO,
+    COR_DO_JOGADOR,
     COR_HEXA,
     MODOS_DO_LIVRE,
     PRESENTE_NO_ESTADO,
@@ -202,6 +203,8 @@ def validar(opcao: Opcao, valor: Any, *, formas_extras: Sequence[str] = ()) -> V
             raise InstalacaoRecusadaError(f"«{valor}» não é uma das escolhas de «{opcao.rotulo}».")
         return str(valor)
     if opcao.tipo == "cor":
+        if valor == COR_DO_JOGADOR and opcao.padrao == COR_DO_JOGADOR:
+            return COR_DO_JOGADOR
         if not isinstance(valor, str) or not COR_HEXA.match(valor):
             raise InstalacaoRecusadaError(f"«{opcao.rotulo}» pede uma cor no formato #rrggbb.")
         return valor.lower()

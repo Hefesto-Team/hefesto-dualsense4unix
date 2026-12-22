@@ -1939,6 +1939,21 @@ async def test_o_soltar_da_extensao_espera_a_escrita_sem_parar_o_laco(mesa_i10: 
     assert mesa_i10.nos[MACS[0]].cores[-1] == (9, 9, 9)
 
 
+A_COR_DO_JOGADOR_NAO_LE_A_EXTENSAO = "D-2112-A-LUZ-DO-DANO-NASCE-NA-COR-DO-JOGADOR-MAIS-FORTE"
+
+
+@pytest.mark.asyncio
+async def test_a_cor_do_jogador_e_a_do_servico_sem_a_camada_da_extensao(mesa_i10: _Mesa) -> None:
+    ctl = mesa_i10.ctl
+    assert ctl.cor_do_jogador_para(MACS[1]) is None
+    await asyncio.to_thread(ctl.apply_output_for, MACS[0], OutputSpec(led=(9, 9, 200)))
+    await _HandlersDaMesa(ctl)._handle_led_set(
+        {"rgb": [255, 0, 0], "uniq": MACS[0], "camada": CAMADA_DA_EXTENSAO}
+    )
+    assert ctl.resolved_led_for(MACS[0]) == (255, 0, 0)
+    assert ctl.cor_do_jogador_para(MACS[0]) == (9, 9, 200), A_COR_DO_JOGADOR_NAO_LE_A_EXTENSAO
+
+
 @pytest.mark.asyncio
 async def test_a_cor_que_nao_saiu_conta_o_erro_do_udp_e_a_resposta_do_ipc_nao_afirma() -> None:
     mesa_i10 = _Mesa(quebrados=(True, False, False, False))

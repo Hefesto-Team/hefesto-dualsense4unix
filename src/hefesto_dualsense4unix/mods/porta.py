@@ -57,6 +57,7 @@ from hefesto_dualsense4unix.integrations.tela_do_jogo import (
 )
 from hefesto_dualsense4unix.mods import API_DAS_MODIFICACOES
 from hefesto_dualsense4unix.mods.manifesto import (
+    COR_HEXA,
     FUNCOES_POR_PEDIDO,
     NOME_DA_FUNCAO,
     PERMISSOES_DO_ESTADO,
@@ -2231,8 +2232,11 @@ class Porta:
             ok = isinstance(jogador, int) and not isinstance(jogador, bool) and jogador >= 1
             cor, via = bruto.get("cor"), bruto.get("transporte")
             cor = cor.strip()[:40] if isinstance(cor, str) else ""
+            forte = bruto.get("luz_forte_do_jogador")
+            forte = forte.lower() if isinstance(forte, str) and COR_HEXA.match(forte) else ""
             controles.append({"uniq": uniq, "jogador": jogador if ok else None,
                               **({"cor": cor, **numeros_do_plastico(cor)} if cor else {}),
+                              **({"luz_forte_do_jogador": forte} if forte else {}),
                               "modelo": MODELO_DO_CONTROLE, "transporte": via_publica(via)})
         return {"controles": controles}
 
@@ -3528,8 +3532,12 @@ def controles_no_servico(daemon: Any) -> Controles:
 
         def um(uniq: str, via: Any) -> dict[str, Any]:
             cor = cor_do_plastico_no_servico(daemon, uniq)
-            return {"uniq": uniq, "jogador": _jogador_de(daemon, uniq),
-                    **({"cor": cor} if cor else {}), "transporte": via_publica(via)}
+            jogador = _jogador_de(daemon, uniq)
+            forte = luz_forte_no_servico(daemon, uniq, jogador)
+            return {"uniq": uniq, "jogador": jogador,
+                    **({"cor": cor} if cor else {}),
+                    **({"luz_forte_do_jogador": forte} if forte else {}),
+                    "transporte": via_publica(via)}
 
         descrever = getattr(getattr(daemon, "controller", None), "describe_controllers", None)
         if not callable(descrever):
@@ -3542,6 +3550,23 @@ def controles_no_servico(daemon: Any) -> Controles:
                 and item["uniq"] and item.get("connected")]
 
     return controles
+
+
+def luz_forte_no_servico(daemon: Any, uniq: str, jogador: Any) -> str:
+    from hefesto_dualsense4unix.core.led_control import cor_forte, player_slot_color
+    from hefesto_dualsense4unix.utils.color_contrast import rgb_para_hex
+
+    ler = getattr(getattr(daemon, "controller", None), "cor_do_jogador_para", None)
+    try:
+        cor = ler(uniq) if callable(ler) else None
+    except Exception as exc:
+        logger.debug("mods_porta_cor_do_jogador_falhou", err=str(exc))
+        cor = None
+    if not cor or not any(cor):
+        if not isinstance(jogador, int) or isinstance(jogador, bool) or jogador < 1:
+            return ""
+        cor = player_slot_color(jogador)
+    return rgb_para_hex(cor_forte(cor))
 
 
 def arte_do_controle(sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
@@ -3942,6 +3967,7 @@ __all__ = [
     "estado_dos_acessorios",
     "estado_vazio_dos_acessorios",
     "luz_de_todo_controle_no_servico",
+    "luz_forte_no_servico",
     "motivo_da_rom",
     "motivo_do_termo",
     "movimento_de_todo_controle_no_servico",

@@ -5147,6 +5147,11 @@ class PyDualSenseController(IController):
         with self._io_lock:
             return self._merged_desired_for_key(uniq).led
 
+    def cor_do_jogador_para(self, uniq: str) -> tuple[int, int, int] | None:
+        with self._io_lock:
+            return self._com_cor_unica_locked(
+                uniq, self._resolvido_do_daemon(uniq), incluir_coop=True).led
+
 
     def ouvir_o_mic(self, aviso: Callable[[], object]) -> Callable[[], None]:
         with _TRAVA_DOS_SINOS:
