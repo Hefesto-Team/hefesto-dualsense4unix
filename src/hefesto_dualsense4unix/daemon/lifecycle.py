@@ -3255,29 +3255,7 @@ class Daemon:
     def _jogos_nos_pads(self) -> dict[str, Any]:
         from hefesto_dualsense4unix.integrations.quem_segura_o_pad import leitor_do_dono
 
-        pads = _os_pads_por_alvo(self)
-        jogos = leitor_do_dono(self)(pads)
-        self._pads_segurados = {
-            id(pads[alvo]): (pads[alvo], segurador)
-            for alvo, segurador in jogos.items() if alvo in pads}
-        return jogos
-
-    def quem_segura_o_controle(self, uniq: str) -> Any:
-        from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
-
-        alvo = norm_mac(uniq) or uniq
-        vpad = None
-        primario = getattr(self.controller, "primary_uniq", None)
-        if isinstance(primario, str) and (norm_mac(primario) or primario) == alvo:
-            vpad = getattr(self, "_gamepad_device", None)
-        else:
-            jogadores = getattr(getattr(self, "_coop_manager", None), "_players", None)
-            for mac, jogador in list(jogadores.items()) if isinstance(jogadores, dict) else ():
-                if isinstance(mac, str) and (norm_mac(mac) or mac) == alvo:
-                    vpad = getattr(jogador, "vpad", None)
-                    break
-        par = (getattr(self, "_pads_segurados", None) or {}).get(id(vpad))
-        return par[1] if vpad is not None and par is not None and par[0] is vpad else None
+        return leitor_do_dono(self)(_os_pads_por_alvo(self))
 
     def _processo_no_pad(self) -> str | None:
         jogos = self._jogos_nos_pads()

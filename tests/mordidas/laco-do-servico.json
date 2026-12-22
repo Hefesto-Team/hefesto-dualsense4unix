@@ -289,13 +289,6 @@
    "antigos": []
   },
   {
-   "o_que": "o número do atalho de fora da Steam não vira appid do controle",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/autoswitch.py",
-   "de": "        if valor.isdigit() and 0 < int(valor) <= TETO_DO_APPID:\n",
-   "para": "        if valor.isdigit() and int(valor) > 0:\n",
-   "antigos": []
-  },
-  {
    "o_que": "o pacote põe o cálculo do OpenBLAS num fio só",
    "arquivo": "src/hefesto_dualsense4unix/__init__.py",
    "de": "um_fio_no_calculo(os.environ)\n",
