@@ -2255,7 +2255,7 @@ class PyDualSenseController(IController):
         return replace(r.saida, led=cor)
 
     def _merged_desired_for_key(
-        self, key: str, *, incluir_coop: bool = True
+        self, key: str, *, incluir_coop: bool = True, camadas: bool = True
     ) -> _DesiredOutput:
         uniq = self._key_to_uniq(key)
         resolved = self._com_cor_unica_locked(
@@ -2263,10 +2263,10 @@ class PyDualSenseController(IController):
             self._resolvido_do_daemon(key, incluir_coop=incluir_coop),
             incluir_coop=incluir_coop,
         )
-        extensao = self._camadas_da_extensao().get(uniq) if uniq is not None else None
+        extensao = self._camadas_da_extensao().get(uniq) if uniq is not None and camadas else None
         if extensao is not None:
             resolved = _merge_desired(resolved, extensao)
-        game = self._game_output_by_uniq.get(uniq) if uniq is not None else None
+        game = self._game_output_by_uniq.get(uniq) if uniq is not None and camadas else None
         if game is not None and self._game_wins():
             resolved = _merge_desired(resolved, game)
         return resolved
@@ -5143,14 +5143,9 @@ class PyDualSenseController(IController):
         with self._io_lock:
             return self._merged_desired_for_key(uniq, incluir_coop=incluir_coop).player_leds
 
-    def resolved_led_for(self, uniq: str) -> tuple[int, int, int] | None:
+    def resolved_led_for(self, uniq: str, *, camadas: bool = True) -> tuple[int, int, int] | None:
         with self._io_lock:
-            return self._merged_desired_for_key(uniq).led
-
-    def cor_do_jogador_para(self, uniq: str) -> tuple[int, int, int] | None:
-        with self._io_lock:
-            return self._com_cor_unica_locked(
-                uniq, self._resolvido_do_daemon(uniq), incluir_coop=True).led
+            return self._merged_desired_for_key(uniq, camadas=camadas).led
 
 
     def ouvir_o_mic(self, aviso: Callable[[], object]) -> Callable[[], None]:

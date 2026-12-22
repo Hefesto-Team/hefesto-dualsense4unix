@@ -3556,9 +3556,9 @@ def luz_forte_no_servico(daemon: Any, uniq: str, jogador: Any) -> str:
     from hefesto_dualsense4unix.core.led_control import cor_forte, player_slot_color
     from hefesto_dualsense4unix.utils.color_contrast import rgb_para_hex
 
-    ler = getattr(getattr(daemon, "controller", None), "cor_do_jogador_para", None)
+    ler = getattr(getattr(daemon, "controller", None), "resolved_led_for", None)
     try:
-        cor = ler(uniq) if callable(ler) else None
+        cor = ler(uniq, camadas=False) if callable(ler) else None
     except Exception as exc:
         logger.debug("mods_porta_cor_do_jogador_falhou", err=str(exc))
         cor = None

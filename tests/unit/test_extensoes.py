@@ -7972,15 +7972,15 @@ def test_a_lista_leva_a_luz_forte_do_jogador_de_p1_a_p4_pela_cor_resolvida() -> 
     numeros = {UM: 4, DOIS: 1, tres: 2, quatro: 3}
     lidas = {UM: (0, 0, 77), DOIS: None, tres: (0, 0, 0)}
 
-    def cor_do_jogador_para(uniq: str) -> Any:
-        if uniq == quatro:
+    def resolved_led_for(uniq: str, *, camadas: bool = True) -> Any:
+        if camadas or uniq == quatro:
             raise RuntimeError("caiu")
         return lidas.get(uniq)
 
     descricao = [{"connected": True, "uniq": u} for u in (UM, DOIS, tres, quatro, cinco)]
     daemon = SimpleNamespace(
         controller=SimpleNamespace(describe_controllers=lambda: descricao,
-                                   cor_do_jogador_para=cor_do_jogador_para),
+                                   resolved_led_for=resolved_led_for),
         identity_registry=SimpleNamespace(
             numero_da_lampada=lambda uniq, assign=False: numeros.get(uniq)))
     fortes = {c["uniq"]: c.get("luz_forte_do_jogador") for c in controles_no_servico(daemon)()}
