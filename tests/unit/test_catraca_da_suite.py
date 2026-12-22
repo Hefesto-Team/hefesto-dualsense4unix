@@ -1626,6 +1626,9 @@ def test_a_preparacao_do_ambiente_nao_pede_senha(tmp_path: Path) -> None:
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "dev_bootstrap.sh").write_text(
         (RAIZ / "scripts" / "dev_bootstrap.sh").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "scripts" / "lib").mkdir()
+    (tmp_path / "scripts" / "lib" / "saude_da_venv.sh").write_text(
+        (RAIZ / "scripts" / "lib" / "saude_da_venv.sh").read_text(encoding="utf-8"), encoding="utf-8")
     (tmp_path / ".venv" / "bin").mkdir(parents=True)
     (tmp_path / ".venv" / "bin" / "activate").write_text("", encoding="utf-8")
     saida = subprocess.run(
@@ -1648,6 +1651,9 @@ def test_a_preparacao_diz_o_que_falta_no_idioma_de_cada_distribuicao(
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "dev_bootstrap.sh").write_text(
         (RAIZ / "scripts" / "dev_bootstrap.sh").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "scripts" / "lib").mkdir()
+    (tmp_path / "scripts" / "lib" / "saude_da_venv.sh").write_text(
+        (RAIZ / "scripts" / "lib" / "saude_da_venv.sh").read_text(encoding="utf-8"), encoding="utf-8")
     (tmp_path / ".venv" / "bin").mkdir(parents=True)
     (tmp_path / ".venv" / "bin" / "activate").write_text("", encoding="utf-8")
     (tmp_path / "os-release").write_text(distro + "\n", encoding="utf-8")

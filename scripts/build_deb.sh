@@ -46,7 +46,9 @@ fi
 echo "Python target: ${TARGET_PYTHON} ($(${TARGET_PYTHON} --version 2>&1)) -> ${PYTAG} em ${DISTRO}"
 
 echo "Criando venv em ${VENV_DIR} ..."
-"${TARGET_PYTHON}" -m venv --copies "${VENV_DIR}"
+# shellcheck source=scripts/lib/saude_da_venv.sh
+. "${REPO_ROOT}/scripts/lib/saude_da_venv.sh"
+criar_a_venv --copies "${VENV_DIR}" "${TARGET_PYTHON}" /usr/lib/python3/dist-packages
 
 VENV_PY="${VENV_DIR}/bin/python"
 VENV_PIP="${VENV_DIR}/bin/pip"
@@ -56,13 +58,6 @@ echo "Atualizando pip dentro do venv ..."
 
 echo "Instalando hefesto-dualsense4unix + deps no venv (off-line para o usuário final) ..."
 "${VENV_PIP}" install --quiet --no-cache-dir ".[emulation,cosmic]"
-
-echo "Adicionando shim PyGObject -> dist-packages do sistema ..."
-PY_SITE_DIR=$(find "${VENV_DIR}/lib" -mindepth 1 -maxdepth 1 -type d -name 'python*' | head -1)/site-packages
-mkdir -p "${PY_SITE_DIR}"
-cat > "${PY_SITE_DIR}/hefesto_pygobject_shim.pth" <<'PTH'
-import sys; sys.path.append('/usr/lib/python3/dist-packages')
-PTH
 
 echo "Limpando .pyc / __pycache__ / dist-info docs do venv ..."
 find "${VENV_DIR}" -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true

@@ -859,13 +859,15 @@ def _instalar(pasta: Path, ensaio: str, venv: str) -> tuple[str, str]:
     molde = f'#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "{chamadas}"\n'
     python = pasta / "python"
     python.write_text(
-        f'#!/usr/bin/env bash\n[[ "$2" == venv ]] || exit 0\nmkdir -p "$4/bin"\n'
-        f"cat > \"$4/bin/pip\" <<'FIM'\n{molde}FIM\nchmod +x \"$4/bin/pip\"\n", encoding="utf-8")
+        f'#!/usr/bin/env bash\n[[ "$2" == venv ]] || exit 0\nd="${{@: -1}}"\nmkdir -p "$d/bin"\n'
+        f"cat > \"$d/bin/pip\" <<'FIM'\n{molde}FIM\nchmod +x \"$d/bin/pip\"\n", encoding="utf-8")
     python.chmod(0o755)
     if venv != "ausente":
         (da_venv / "bin").mkdir(parents=True)
         (da_venv / "bin" / "pip").write_text(molde, encoding="utf-8")
         (da_venv / "bin" / "pip").chmod(0o755)
+    if venv == "aberta":
+        (da_venv / "pyvenv.cfg").write_text("home = /usr/bin\ninclude-system-site-packages = true\n", encoding="utf-8")
     doente = "printf 'doente\\n'; return 0" if venv == "doente" else "return 1"
     roteiro = "\n".join([
         "set -euo pipefail",
@@ -885,13 +887,99 @@ def _instalar(pasta: Path, ensaio: str, venv: str) -> tuple[str, str]:
     return feito.stdout, chamadas.read_text(encoding="utf-8") if chamadas.exists() else ""
 
 
-@pytest.mark.parametrize(("venv", "trava"), [("ausente", True), ("doente", True), ("sadia", False)])
+@pytest.mark.parametrize(("venv", "trava"), [
+    ("ausente", True), ("doente", True), ("aberta", True), ("sadia", False)])
 def test_o_install_so_trava_a_venv_que_nasce(tmp_path: Path, venv: str, trava: bool) -> None:
     dito, chamada = _instalar(tmp_path / "ensaio", "1", venv)
     assert ("as versões travadas" in dito) is trava
     assert chamada == ""
     _, chamada = _instalar(tmp_path / "de-verdade", "0", venv)
     assert ("--no-deps -r" in chamada) is trava
+
+
+CRIAM_A_VENV = [INSTALL, RAIZ / "scripts" / "dev_bootstrap.sh", BUILD_DEB, RAIZ / ".github" / "workflows" / "ci.yml"]
+
+
+SONDA = """
+import importlib.metadata, importlib.util, json, sys
+def onde(nome):
+    achado = importlib.util.find_spec(nome)
+    return list(achado.submodule_search_locations or [achado.origin]) if achado else []
+print(json.dumps({
+    "gi": onde("gi"), "cairo": onde("cairo"), "Xlib": onde("Xlib"),
+    "distribuicoes": [str(d.locate_file("")) for d in importlib.metadata.distributions()],
+    "pacotes": [p for p in sys.path if p.rstrip("/").endswith("-packages")],
+}))
+"""
+
+
+def _criar_a_venv(*argumentos: str) -> None:
+    subprocess.run(["bash", "-c", f'source "{LIB}"; criar_a_venv "$@"', "_", *argumentos],
+                   check=True, timeout=180, capture_output=True)
+
+
+def _python_do_sistema() -> str:
+    return subprocess.run(["bash", "-c", f'source "{LIB}"; python_do_sistema'],
+                          check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _sondar(venv: Path) -> dict[str, list[str]]:
+    ambiente = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    feito = subprocess.run([str(venv / "bin" / "python"), "-c", SONDA], check=True, timeout=60,
+                           capture_output=True, text=True, env=ambiente)
+    return json.loads(feito.stdout)
+
+
+def _dentro(caminho: str, pasta: Path) -> bool:
+    return Path(os.path.realpath(caminho)).is_relative_to(os.path.realpath(pasta))
+
+
+def test_a_venv_nasce_isolada_e_do_sistema_ve_so_o_gi_e_o_cairo(tmp_path: Path) -> None:
+    python = _python_do_sistema()
+    tem_o_gi = subprocess.run([python, "-I", "-c", "import importlib.util as u; exit(u.find_spec('gi') is None)"],
+                              timeout=30).returncode == 0
+    venv = tmp_path / "venv"
+    _criar_a_venv(str(venv), python)
+    vista = _sondar(venv)
+    assert vista["Xlib"] == []
+    assert [d for d in vista["distribuicoes"] if not _dentro(d, venv)] == []
+    assert [p for p in vista["pacotes"] if not _dentro(p, venv)] == []
+    for nome in ("gi", "cairo"):
+        assert all(_dentro(str(Path(p).parent), venv / "sistema") for p in vista[nome]), vista[nome]
+    assert bool(vista["gi"]) is tem_o_gi
+
+
+def test_a_venv_do_pacote_liga_o_gi_ao_caminho_dado_e_segue_ao_mudar_de_pasta(tmp_path: Path) -> None:
+    origem = tmp_path / "dist-packages"
+    for nome in ("gi", "cairo", "Xlib"):
+        (origem / nome).mkdir(parents=True)
+        (origem / nome / "__init__.py").write_text(f"QUEM = {nome!r}\n", encoding="utf-8")
+    montada = tmp_path / "montagem" / "venv"
+    _criar_a_venv("--copies", str(montada), _python_do_sistema(), str(origem))
+    instalada = tmp_path / "opt" / "venv"
+    instalada.parent.mkdir()
+    montada.rename(instalada)
+    vista = _sondar(instalada)
+    ligados = vista["gi"] + vista["cairo"]
+    assert len(ligados) == 2 and all(_dentro(str(Path(p).parent), instalada / "sistema") for p in ligados)
+    assert all(_dentro(p, origem) for p in ligados)
+    assert vista["Xlib"] == []
+
+
+def test_toda_venv_nasce_pela_criar_a_venv_e_nada_abre_o_sistema_inteiro() -> None:
+    for chamador in CRIAM_A_VENV:
+        texto = chamador.read_text(encoding="utf-8")
+        assert "criar_a_venv" in texto and not re.search(r"-m venv\b", texto), chamador.name
+    nomes = subprocess.run(["git", "ls-files", "-z"], cwd=RAIZ, capture_output=True, check=True).stdout
+    abrem = []
+    for nome in filter(None, nomes.decode().split("\0")):
+        caminho = RAIZ / nome
+        if caminho == Path(__file__).resolve() or not caminho.is_file():
+            continue
+        texto = caminho.read_text(encoding="utf-8", errors="replace")
+        if "--system-site-packages" in texto or re.search(r"sys\.path\.(append|insert)\([^)]*-packages", texto):
+            abrem.append(nome)
+    assert abrem == []
 
 
 REGISTROS = RAIZ / "tests" / "fixtures" / "registro_do_pip"

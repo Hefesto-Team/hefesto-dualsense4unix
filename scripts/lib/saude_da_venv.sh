@@ -29,6 +29,45 @@ venv_fora_do_sistema() {
     printf 'a .venv foi criada com um Python que não é o do sistema (%s)\n' "${casa}"
 }
 
+venv_aberta_ao_sistema() {
+    local venv="$1"
+    [[ -r "${venv}/pyvenv.cfg" ]] || return 1
+    grep -qiE '^include-system-site-packages[[:space:]]*=[[:space:]]*true' "${venv}/pyvenv.cfg" || return 1
+    printf 'a .venv enxerga todos os pacotes de Python do sistema, e não só o gi e o cairo\n'
+}
+
+criar_a_venv() {
+    local copias=()
+    if [[ "${1:-}" == --copies ]]; then
+        copias=(--copies)
+        shift
+    fi
+    local venv="$1" python="$2" origem="${3:-}" site
+    "${python}" -m venv ${copias[@]+"${copias[@]}"} "${venv}" || return 1
+    "${python}" -I -c '
+import importlib.util, os, sys
+venv, origem = sys.argv[1], sys.argv[2]
+sistema = os.path.join(venv, "sistema")
+os.makedirs(sistema, exist_ok=True)
+for nome in ("gi", "cairo"):
+    if origem:
+        alvo = os.path.join(origem, nome)
+    else:
+        achado = importlib.util.find_spec(nome)
+        if achado is None or not achado.submodule_search_locations:
+            continue
+        alvo = list(achado.submodule_search_locations)[0]
+    link = os.path.join(sistema, nome)
+    if os.path.lexists(link):
+        os.remove(link)
+    os.symlink(alvo, link)
+' "${venv}" "${origem}" || return 1
+    for site in "${venv}"/lib/python[0-9]*/site-packages; do
+        [[ -d "${site}" ]] && printf '../../../sistema\n' > "${site}/hefesto_do_sistema.pth"
+    done
+    return 0
+}
+
 venv_doente() {
     local venv="$1" sistema="$2" casa versao_do_sistema
     [[ -d "${venv}" ]] || return 1

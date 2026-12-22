@@ -85,9 +85,9 @@ jobs:
             gir1.2-webkit2-4.1 libopus0 bubblewrap \
             fonts-space-grotesk-ttf fonts-jetbrains-mono
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-      - name: venv com acesso ao dist-packages do sistema
+      - name: venv isolada, com só o gi e o cairo do sistema
         run: |
-          /usr/bin/python3 -m venv --system-site-packages .venv
+          bash -c '. scripts/lib/saude_da_venv.sh; criar_a_venv .venv /usr/bin/python3'
           .venv/bin/pip install --upgrade pip
           .venv/bin/pip install -c constraints.txt -e ".[dev]"
       - name: Confirmar que o gi do sistema chegou ao venv
@@ -137,7 +137,7 @@ jobs:
       - name: Preparar venv esperado pelo run.sh
         run: |
           sudo apt-get install -y python3-venv python3-dev
-          /usr/bin/python3 -m venv .venv
+          bash -c '. scripts/lib/saude_da_venv.sh; criar_a_venv .venv /usr/bin/python3'
           .venv/bin/pip install --upgrade pip
           .venv/bin/pip install -c constraints.txt -e ".[dev]"
       - name: Configurar ambiente de DE mockado (CHORE-CI-COSMIC-MATRIX-01)

@@ -63,7 +63,9 @@ if (( ${#FALTAM[@]} )); then
 fi
 
 echo "[2/4] criando virtualenv..."
-python3 -m venv --system-site-packages .venv
+# shellcheck source=scripts/lib/saude_da_venv.sh
+. scripts/lib/saude_da_venv.sh
+criar_a_venv .venv python3
 # shellcheck disable=SC1091
 . .venv/bin/activate
 
