@@ -132,6 +132,18 @@ def cor_forte(rgb: Iterable[int]) -> RGB:
         matiz, LUZ_DA_COR_FORTE, 1.0))
 
 
+def luz_forte_lida(controller: object, uniq: str) -> str:
+    ler = getattr(controller, "resolved_led_for", None)
+    try:
+        cor = ler(uniq, camadas=False) if callable(ler) else None
+    except Exception:
+        cor = None
+    if not cor or not any(cor):
+        return ""
+    r, g, b = cor_forte(cor)
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
 DA_PALETA = "paleta"
 DO_BROADCAST = "todos"
 DO_GLOBAL = "global"
@@ -391,6 +403,7 @@ __all__ = [
     "fator_do_brilho",
     "fosseis",
     "hex_to_rgb",
+    "luz_forte_lida",
     "off",
     "player_bitmask",
     "player_led_pattern",

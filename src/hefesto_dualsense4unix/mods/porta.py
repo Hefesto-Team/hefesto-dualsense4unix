@@ -3553,20 +3553,17 @@ def controles_no_servico(daemon: Any) -> Controles:
 
 
 def luz_forte_no_servico(daemon: Any, uniq: str, jogador: Any) -> str:
-    from hefesto_dualsense4unix.core.led_control import cor_forte, player_slot_color
+    from hefesto_dualsense4unix.core.led_control import (
+        cor_forte,
+        luz_forte_lida,
+        player_slot_color,
+    )
     from hefesto_dualsense4unix.utils.color_contrast import rgb_para_hex
 
-    ler = getattr(getattr(daemon, "controller", None), "resolved_led_for", None)
-    try:
-        cor = ler(uniq, camadas=False) if callable(ler) else None
-    except Exception as exc:
-        logger.debug("mods_porta_cor_do_jogador_falhou", err=str(exc))
-        cor = None
-    if not cor or not any(cor):
-        if not isinstance(jogador, int) or isinstance(jogador, bool) or jogador < 1:
-            return ""
-        cor = player_slot_color(jogador)
-    return rgb_para_hex(cor_forte(cor))
+    lida = luz_forte_lida(getattr(daemon, "controller", None), uniq)
+    if lida or not isinstance(jogador, int) or isinstance(jogador, bool) or jogador < 1:
+        return lida
+    return rgb_para_hex(cor_forte(player_slot_color(jogador)))
 
 
 def arte_do_controle(sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:

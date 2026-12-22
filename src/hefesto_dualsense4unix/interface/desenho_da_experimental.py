@@ -922,12 +922,14 @@ def _controle_da_opcao(o: OpcaoDaJanela) -> str:
             f'value="{_a(o.valor)}" aria-label="{_a(o.rotulo)}">')
 
 
-def cor_do_jogador_na_amostra(tintas: Mapping[int, str] | None = None) -> str:
-    from hefesto_dualsense4unix.core.led_control import cor_forte, hex_to_rgb, player_slot_color
+def cor_do_jogador_na_amostra(fortes: Mapping[int, str] | None = None) -> str:
+    from hefesto_dualsense4unix.core.led_control import cor_forte, player_slot_color
+    from hefesto_dualsense4unix.mods.manifesto import COR_HEXA
     from hefesto_dualsense4unix.utils.color_contrast import rgb_para_hex
 
-    vivas = sorted((j, t) for j, t in (tintas or {}).items() if j)
-    return rgb_para_hex(cor_forte(hex_to_rgb(vivas[0][1]) if vivas else player_slot_color(1)))
+    jogador, lida = min(((j, f) for j, f in (fortes or {}).items() if j > 0), default=(1, ""))
+    return lida.lower() if COR_HEXA.match(lida) else rgb_para_hex(
+        cor_forte(player_slot_color(jogador)))
 
 
 def _deslizante_da_opcao(o: OpcaoDaJanela, alvo: str) -> str:

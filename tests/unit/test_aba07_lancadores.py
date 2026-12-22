@@ -866,9 +866,13 @@ def test_a_cor_que_nasce_no_jogador_mostra_a_do_menor_jogador_mais_forte_e_a_esc
     _instalar(ctx, _fonte(tmp_path, opcoes=do_jogador))
     janela = a07.configurar_modificacao(ctx, {"v": "toque"}, _Ponte())["blocos"]["#mod-janela"]
     assert 'type="color"' in janela and 'value="#4d4dff"' in janela, A_COR_NASCE_NO_JOGADOR
-    a07._MEXIDA.tintas = {3: "#00FF00", 2: "#FF0000"}
-    a07._montar_a_janela_da_extensao("toque")
-    assert 'value="#ff4d4d"' in a07._MEXIDA.html_mod
+    pintada_pelo_jogo = [255, 128, 0]
+    for mesa, amostra in (([(3, "#4DFF4D"), (2, None)], "#ff4d4d"), ([(3, "#4DFF4D")], "#4dff4d")):
+        a07._resposta(a07.VIGIA.agora(), {"controllers": [
+            {"player_slot": n, "lightbar_rgb": pintada_pelo_jogo, "luz_forte_do_jogador": forte}
+            for n, forte in mesa]})
+        a07._montar_a_janela_da_extensao("toque")
+        assert f'value="{amostra}"' in a07._MEXIDA.html_mod, mesa
     assert _guardado(lar) == {}
     carga = a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:luz", "valor": "#FF0000", "evento": "change"}, _Ponte())

@@ -500,6 +500,7 @@ def _resposta(lida: desenho.Leitura | None,
         if exp.ID_DO_VIBRA_COM in _MEXIDA.html_mod:
             _MEXIDA.vibra_com = _vibra_com_da_mesa(state)
         _MEXIDA.tintas = _tintas_da_mesa(state)
+        _MEXIDA.fortes = _fortes_da_mesa(state)
     return _com_as_extensoes({"mesa": {}, "blocos": {}}, cartoes,
                              lida.viraram_extensao if lida is not None else (),
                              desenho.os_outros(lida, cartoes))
@@ -916,6 +917,7 @@ class _Mexida:
     vibra_com: tuple[str, ...] = ()
     apagadas: frozenset[str] = frozenset()
     tintas: dict[int, str] = dataclasses.field(default_factory=dict)
+    fortes: dict[int, str] = dataclasses.field(default_factory=dict)
 
     def limpar(self) -> None:
         self.menu = self.permissoes = self.remover = self.conf = self.imp = self.mod = ""
@@ -954,6 +956,7 @@ class _Mexida:
         self.vibra_com = ()
         self.apagadas = frozenset()
         self.tintas = {}
+        self.fortes = {}
 
 
 _MEXIDA = _Mexida()
@@ -1070,6 +1073,13 @@ def _tintas_da_mesa(state: dict[str, Any] | None) -> dict[int, str]:
         if rgb is not None and any(rgb):
             tintas.setdefault(numero_do_controle(c), "#%02X%02X%02X" % tuple(rgb))
     return tintas
+
+
+def _fortes_da_mesa(state: dict[str, Any] | None) -> dict[int, str]:
+    from hefesto_dualsense4unix.app.actions.base import numero_do_controle
+
+    return {numero_do_controle(c): str(c.get("luz_forte_do_jogador") or "")
+            for c in (state or {}).get("controllers") or () if isinstance(c, dict)}
 
 
 def _vibra_com_da_mesa(state: dict[str, Any] | None) -> tuple[str, ...]:
@@ -1453,7 +1463,7 @@ def _na_amostra(opcao: Any, valor: Any) -> Any:
     from hefesto_dualsense4unix.mods.manifesto import COR_DO_JOGADOR
 
     if opcao.tipo == "cor" and valor == COR_DO_JOGADOR:
-        return exp.cor_do_jogador_na_amostra(_MEXIDA.tintas)
+        return exp.cor_do_jogador_na_amostra(_MEXIDA.fortes)
     return valor
 
 

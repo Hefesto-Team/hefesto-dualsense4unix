@@ -1944,15 +1944,23 @@ A_COR_DO_JOGADOR_NAO_LE_A_EXTENSAO = "D-2112-A-LUZ-DO-DANO-NASCE-NA-COR-DO-JOGAD
 
 @pytest.mark.asyncio
 async def test_a_cor_do_jogador_e_a_do_servico_sem_a_camada_da_extensao(mesa_i10: _Mesa) -> None:
+    from hefesto_dualsense4unix.mods.porta import luz_forte_no_servico
+
     ctl = mesa_i10.ctl
+    handlers = _HandlersDaMesa(ctl)
     assert ctl.resolved_led_for(MACS[1], camadas=False) is None
     await asyncio.to_thread(ctl.apply_output_for, MACS[0], OutputSpec(led=(9, 9, 200)))
-    await _HandlersDaMesa(ctl)._handle_led_set(
+    await handlers._handle_led_set(
         {"rgb": [255, 0, 0], "uniq": MACS[0], "camada": CAMADA_DA_EXTENSAO}
     )
     assert ctl.resolved_led_for(MACS[0]) == (255, 0, 0)
     assert ctl.resolved_led_for(MACS[0], camadas=False) == (9, 9, 200), (
         A_COR_DO_JOGADOR_NAO_LE_A_EXTENSAO)
+    entradas = [{"uniq": u, "connected": True} for u in MACS[:2]]
+    handlers._enrich_controllers_per_controller(entradas, None, entradas=False)
+    assert entradas[0]["lightbar_rgb"] == [255, 0, 0]
+    assert [e["luz_forte_do_jogador"] for e in entradas] == ["#4d4dff", None]
+    assert luz_forte_no_servico(SimpleNamespace(controller=ctl), MACS[0], 1) == "#4d4dff"
 
 
 @pytest.mark.asyncio

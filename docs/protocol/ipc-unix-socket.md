@@ -249,7 +249,10 @@ que a cor de `lightbar_rgb` foi acesa). Os dois saem do dono do merge, com a
 camada da usuária — a que atravessa a troca automática de perfil —, e `null`
 quer dizer «não sei»: a aba Iluminação cai no perfil do disco. O `led.set`
 leva o `brightness` até o backend para isso, e a cor que chega sem ele (a CLI
-antiga) publica `null`.
+antiga) publica `null`. Desde 21/12/2026, cada controle traz também
+`luz_forte_do_jogador` (`#rrggbb`, ou `null` sem a cor lida): a cor do serviço sem a
+camada das extensões nem a do jogo, mais forte, a mesma da `controles.lista` da
+porta; a amostra de uma `cor` de padrão `jogador` a mostra.
 
 ### `rumble.motores.set` — a BARRA de cada motor
 

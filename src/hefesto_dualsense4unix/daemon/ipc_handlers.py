@@ -2616,7 +2616,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         return None, False, "desconhecida"
 
     def _brilhos_acesos(self, uniq: str | None) -> dict[str, Any]:
-        from hefesto_dualsense4unix.core.led_control import BRILHOS_DAS_LUZES
+        from hefesto_dualsense4unix.core.led_control import BRILHOS_DAS_LUZES, luz_forte_lida
 
         saida: dict[str, Any] = {"brilho_da_barra": None, "brilho_das_luzes": None}
         if uniq is None:
@@ -2635,7 +2635,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                     saida["brilho_das_luzes"] = next(
                         (p for p, d in BRILHOS_DAS_LUZES.items() if d == degrau), None
                     )
-        return saida
+        return {**saida, "luz_forte_do_jogador": luz_forte_lida(self.controller, uniq) or None}
 
     def _lightbar_disputada(
         self, uniq: str | None, nos_por_uniq: dict[str, str]
