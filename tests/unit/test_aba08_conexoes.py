@@ -5557,7 +5557,7 @@ def test_o_painel_o_que_e_traz_os_dezessete_tipos_na_ordem_com_o_glifo_de_cada_u
     glifos = {valor: glifo for valor, _classe, glifo, _rotulo in botoes}
     assert {k: glifos[k] for k in GLIFO_NA_PERGUNTA} == GLIFO_NA_PERGUNTA
     assert [c for v, c, _g, _r in botoes if c] == ["ds"] and botoes[3][0] == "Controle"
-    assert len(set(glifos.values())) == len(glifos) - 0
+    assert len(set(glifos.values())) == len(glifos)
     pagina = PAGINA_aprovado.read_text(encoding="utf-8")
     assert grade in pagina
     assert [g for g in glifos.values() if f'<symbol id="rd-{g}"' not in pagina] == []
@@ -5627,6 +5627,30 @@ def test_a_fala_muda_aos_20_s_e_o_prazo_deixa_a_causa_nos_campos() -> None:
     assert (campos["descoberta-passo"], campos["descoberta-causa"], campos["descoberta-alvo"],
             campos["descoberta-fim"], campos["descoberta-longa"]) == (
         rsf.PASSO_NADA, rsf.CAUSA_NAO_VOLTOU, CHAVE_DO_DONGLE, "", "")
+
+
+
+def test_o_wifi_no_prazo_nao_fala_do_encaixe_da_usb(monkeypatch) -> None:
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+
+    a08 = a08_aprovado
+    linha = dataclasses.make_dataclass("L", ["id", "sem_faixa"])(
+        CHAVE_DO_DONGLE, a08.faixas_do_ar.NAO_DESCOBERTA)
+    for presente, causa in ((False, rsf.CAUSA_NAO_VOLTOU), (True, rsf.CAUSA_NAO_SAIU)):
+        d = rsf.Descoberta()
+        if presente:
+            d.iniciar(CHAVE_DO_DONGLE, 0.0)
+        t = 0.0 if presente else _ate_o_ponha(d)
+        d.andar(t + rsf.ESPERA_DO_GESTO_S, _sem_mapa, presente)
+        assert (d.passo, d.causa) == (rsf.PASSO_NADA, causa)
+        monkeypatch.setattr(a08, "_DESCOBERTA", d)
+        monkeypatch.setattr(a08, "_WIFI_NO_GESTO", {})
+        assert a08._o_botao_da_descoberta(linha)[0] == rsf.FRASE_DA_CAUSA[causa]
+        monkeypatch.setattr(a08, "_WIFI_NO_GESTO", {CHAVE_DO_DONGLE: ("placa", 2437)})
+        assert a08._o_botao_da_descoberta(linha)[0] == a08.FAIXA_NAO_ENCONTRADA
+        campos = a08.campos_da_descoberta({"vizinhos": []})
+        assert (campos["descoberta-de"], campos["descoberta-causa"], campos["descoberta-fim"]) == (
+            "wifi", "", "")
 
 
 LER_A_JANELA_DA_FAIXA = r"""(function(){

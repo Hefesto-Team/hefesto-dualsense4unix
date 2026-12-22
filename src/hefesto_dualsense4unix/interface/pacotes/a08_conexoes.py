@@ -3611,6 +3611,8 @@ def _o_fim_da_descoberta(chave: str) -> str:
     d = _DESCOBERTA
     if d.chave != chave or d.causa not in receptor_sem_fio.FRASE_DA_CAUSA:
         return ""
+    if d.causa in receptor_sem_fio.FALA_DO_PRAZO and chave in _WIFI_NO_GESTO:
+        return ""
     return receptor_sem_fio.frase_do_fim(d)
 
 
