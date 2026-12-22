@@ -11,17 +11,6 @@ DICA: str | None = (
     "hub e altura mudam o alcance e não aparecem em lugar nenhum do sistema."
 )
 
-_TIPOS_DE_RADIO: tuple[tuple[str, str], ...] = (
-    ("wifi", "Wi-Fi"),
-    ("teclado", "Teclado"),
-    ("mouse", "Mouse"),
-    ("webcam", "Webcam"),
-    ("caixa_de_som", "Caixa de som"),
-    ("outro", "Outro"),
-    ("nao_sei", "Não sei"),
-)
-
-
 _PERGUNTA_DA_ALTURA = "O dongle fica acima da cabeça de quem joga sentado?"
 
 _DICA_DA_ALTURA = (

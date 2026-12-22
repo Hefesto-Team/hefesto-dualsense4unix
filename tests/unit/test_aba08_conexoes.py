@@ -5489,3 +5489,44 @@ def test_o_voo_que_pendura_tem_idade_e_some_quando_a_leitura_volta(
         solta.set()
     assert _esperar(lambda: "pendura" not in em_fundo._FUNDO_EM_VOO)
     assert em_fundo.pendurada("pendura", 0.0) is None and not em_fundo._VOO_DESDE
+
+
+def _textos_da_lista(no: Any) -> set[str]:
+    import ast
+
+    saida: set[str] = set()
+    for e in no.elts:
+        for f in e.elts if isinstance(e, ast.Tuple | ast.List) else (e,):
+            if isinstance(f, ast.Constant) and isinstance(f.value, str):
+                saida.add(f.value)
+    return saida
+
+
+def test_os_tipos_de_radio_moram_numa_tupla_so() -> None:
+    import ast
+    from typing import get_args
+
+    from hefesto_dualsense4unix.interface import dados_do_mapa
+    from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
+
+    dona = utils_maquina.TIPOS_DE_RADIO
+    ids = tuple(t for t, _ in dona)
+    respostas = (*dona, utils_maquina.RESPOSTA_NAO_SEI)
+    assert dados_do_mapa.TIPOS_DO_APARELHO_NA_PAGINA is dona
+    assert ids == ee.TIPOS_DECLARAVEIS_DO_APARELHO
+    assert a08._tipos_de_radio() == ({r: t for t, r in respostas}, dict(respostas))
+    literal = get_args(utils_maquina.RadioDeclarado.model_fields["tipo"].annotation)[0]
+    assert set(get_args(literal)) == set(ids)
+    grade = {guarda for _r, guarda, _g in a08.TIPOS_DA_GRADE}
+    assert grade == set(utils_maquina.TIPOS_DO_APARELHO)
+    literal_bt = get_args(utils_maquina.AparelhoDeclarado.model_fields["tipo"].annotation)[0]
+    assert set(get_args(literal_bt)) == set(utils_maquina.TIPOS_DO_APARELHO)
+    raiz = pathlib.Path(__file__).resolve().parents[2] / "src"
+    marcas = ({"wifi", "webcam", "caixa_de_som"}, {r for _t, r in dona if r != "Outro"})
+    copias = sorted(
+        f"{p.relative_to(raiz)}:{no.lineno}"
+        for p in raiz.rglob("*.py") if p.name != "maquina.py"
+        for no in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
+        if isinstance(no, ast.Tuple | ast.List | ast.Set)
+        and any(m <= _textos_da_lista(no) for m in marcas))
+    assert copias == []

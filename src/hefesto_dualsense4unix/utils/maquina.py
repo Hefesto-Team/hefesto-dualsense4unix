@@ -127,6 +127,13 @@ _DOZE_HEX = re.compile(r"[0-9a-fA-F]{12}")
 _SLUG_DO_PERFIL = re.compile(r"^[a-z0-9_]{1,128}$")
 
 
+TIPOS_DE_RADIO: tuple[tuple[str, str], ...] = (
+    ("teclado", "Teclado"), ("mouse", "Mouse"), ("wifi", "Wi-Fi"), ("webcam", "Webcam"),
+    ("caixa_de_som", "Caixa de som"), ("outro", "Outro"),
+)
+RESPOSTA_NAO_SEI: tuple[str, str] = ("nao_sei", "Não sei")
+
+
 class RadioDeclarado(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

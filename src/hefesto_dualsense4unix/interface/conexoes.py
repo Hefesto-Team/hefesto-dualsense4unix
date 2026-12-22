@@ -213,16 +213,7 @@ def html_das_dicas(painel: Any, icone: Callable[[str], str] = lambda _nome: "") 
             f'--lt-n:{n}"><div class="lt-trilho">{avisos}</div></div></div>')
 
 
-RESPOSTAS_DO_VIZINHO = (
-    "— O que é? —",
-    "Wi-Fi",
-    "Teclado",
-    "Mouse",
-    "Webcam",
-    "Caixa de som",
-    "Outro",
-    "Não sei",
-)
+PERGUNTA_DO_VIZINHO = "— O que é? —"
 
 
 DICA_NOVA_ENTRADA = "Cria uma entrada nova nesta face, com o próximo número livre."

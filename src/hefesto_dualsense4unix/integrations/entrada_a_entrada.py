@@ -32,6 +32,7 @@ from hefesto_dualsense4unix.utils.lugar import (
 )
 from hefesto_dualsense4unix.utils.maquina import (
     CALCULADOS_DA_ENTRADA,
+    TIPOS_DE_RADIO,
     MapaDaMesa,
     MaquinaConfig,
     PortaDeclarada,
@@ -96,9 +97,7 @@ FACE_QUE_E_ALTO = FACE_HUB
 FACE_EM_PE = FACE_ATRAS
 
 LIGACOES_DECLARAVEIS = ("hub",)
-TIPOS_DECLARAVEIS_DO_APARELHO = (
-    "teclado", "mouse", "wifi", "webcam", "caixa_de_som", "outro",
-)
+TIPOS_DECLARAVEIS_DO_APARELHO = tuple(tipo for tipo, _rotulo in TIPOS_DE_RADIO)
 _CHAVE_DO_MODELO = re.compile(r"^[0-9a-f]{4}:[0-9a-f]{4}$")
 RECUSA_O_MODELO = "Este aparelho não diz o modelo."
 RECUSA_O_TIPO = "Este tipo não é uma das respostas."

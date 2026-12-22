@@ -25,6 +25,7 @@ from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.interface import dados_do_mapa as _dados_do_mapa
 from hefesto_dualsense4unix.interface.monta import dono_na_linha, nome_sem_dono
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
+from hefesto_dualsense4unix.utils.maquina import RESPOSTA_NAO_SEI, TIPOS_DE_RADIO
 
 from . import (
     TODOS_OS_LUGARES,
@@ -153,22 +154,16 @@ def _chave_do_radio(r: Any) -> str:
 
 
 def _tipos_de_radio() -> tuple[dict[str, str], dict[str, str]]:
-    try:
-        perfil._com_o_src()
-        from hefesto_dualsense4unix.app.actions.config.secao_mesa import _TIPOS_DE_RADIO
-
-        return ({rotulo: ident for ident, rotulo in _TIPOS_DE_RADIO},
-                dict(_TIPOS_DE_RADIO))
-    except Exception:
-        return {}, {}
+    respostas = (*TIPOS_DE_RADIO, RESPOSTA_NAO_SEI)
+    return {rotulo: ident for ident, rotulo in respostas}, dict(respostas)
 
 
 def _a_pergunta() -> str:
     try:
         perfil._com_o_src()
-        from hefesto_dualsense4unix.interface.conexoes import RESPOSTAS_DO_VIZINHO
+        from hefesto_dualsense4unix.interface.conexoes import PERGUNTA_DO_VIZINHO
 
-        return str(RESPOSTAS_DO_VIZINHO[0])
+        return PERGUNTA_DO_VIZINHO
     except Exception:
         return ""
 
@@ -1482,7 +1477,7 @@ def vizinho_o_que_e(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] 
         tipo = None
     elif rotulo in para_id:
         tipo = para_id[rotulo]
-        if tipo == "nao_sei":
+        if tipo == RESPOSTA_NAO_SEI[0]:
             tipo = None
     else:
         raise ValueError(

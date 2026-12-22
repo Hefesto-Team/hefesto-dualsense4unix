@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from hefesto_dualsense4unix.utils.maquina import TIPOS_DE_RADIO
+
 QUANDO_DO_EXEMPLO = "leitura de exemplo · 24/08/2026"
 
 ALTURA_DO_EXEMPLO = "abaixo"
@@ -110,10 +112,7 @@ FRASES_DA_ORIGEM_DA_VELOCIDADE = {
     "": "A placa-mãe não diz. Diga você.",
 }
 
-TIPOS_DO_APARELHO_NA_PAGINA: tuple[tuple[str, str], ...] = (
-    ("teclado", "Teclado"), ("mouse", "Mouse"), ("wifi", "Wi-Fi"), ("webcam", "Webcam"),
-    ("caixa_de_som", "Caixa de som"), ("outro", "Outro"),
-)
+TIPOS_DO_APARELHO_NA_PAGINA = TIPOS_DE_RADIO
 
 SEM_MAPA = "sem-mapa"
 SEM_LEITURA = "sem-leitura"
