@@ -2,6 +2,7 @@ import ast
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -356,6 +357,138 @@ def test_cada_controle_do_mapa_tem_uma_peca_por_botao(arquivo: str) -> None:
     assert sorted(set(BOTOES_DE_CADA_MAPA[arquivo]) - set(pecas)) == []
     for entrada in BOTOES_DE_CADA_MAPA[arquivo]:
         assert any("peca" in (filho.get("class") or "").split() for filho in pecas[entrada]), entrada
+
+
+AS_LETRAS_FICAM_NO_CENTRO = "AS-LETRAS-DOS-BOTOES-FICAM-NO-CENTRO-01"
+FOLGA_DO_CENTRO = 0.25
+LETRAS_DE_CADA_DESENHO = {"xbox.svg": 4, "nintendo-pro.svg": 6, "steam.svg": 6}
+O_DUALSENSE_E_O_EDGE_VEM_DO_RAMO_DOS_GLIFOS = {"Sony-dualsense.svg", "dualsense-edge.svg"}
+_PASSO = re.compile(r"[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+
+
+def _cubica(p0: float, p1: float, p2: float, p3: float) -> list[float]:
+    a, b, c = -p0 + 3 * p1 - 3 * p2 + p3, 2 * (p0 - 2 * p1 + p2), p1 - p0
+    if abs(a) < 1e-12:
+        raizes = [-c / b] if abs(b) > 1e-12 else []
+    else:
+        disc = b * b - 4 * a * c
+        raizes = [(-b + s * max(disc, 0) ** 0.5) / (2 * a) for s in (1, -1)] if disc >= 0 else []
+    em = [(1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t**3 * p3 for t in raizes if 0 < t < 1]
+    return [p0, p3, *em]
+
+
+def _arco(x1, y1, rx, ry, giro, grande, horario, x2, y2) -> list[tuple[float, float]]:
+    cos, sen = math.cos(math.radians(giro)), math.sin(math.radians(giro))
+    mx, my = (x1 - x2) / 2, (y1 - y2) / 2
+    px, py = cos * mx + sen * my, -sen * mx + cos * my
+    rx, ry = abs(rx), abs(ry)
+    escala = max(1.0, (px**2 / rx**2 + py**2 / ry**2) ** 0.5)
+    rx, ry = rx * escala, ry * escala
+    acima = rx * rx * ry * ry - rx * rx * py * py - ry * ry * px * px
+    k = (max(acima, 0) / (rx * rx * py * py + ry * ry * px * px)) ** 0.5 * (-1 if grande == horario else 1)
+    qx, qy = k * rx * py / ry, -k * ry * px / rx
+    cx, cy = cos * qx - sen * qy + (x1 + x2) / 2, sen * qx + cos * qy + (y1 + y2) / 2
+    inicio = math.atan2((py - qy) / ry, (px - qx) / rx)
+    volta = (math.atan2((-py - qy) / ry, (-px - qx) / rx) - inicio) % (2 * math.pi)
+    if not horario:
+        volta -= 2 * math.pi
+    angulos = [inicio + volta * i / 720 for i in range(721)]
+    return [(cx + rx * math.cos(t) * cos - ry * math.sin(t) * sen, cy + rx * math.cos(t) * sen + ry * math.sin(t) * cos)
+            for t in angulos]
+
+
+def _caixa_da_tinta(d: str) -> tuple[float, float, float, float]:
+    passos = _PASSO.findall(d)
+    xs: list[float] = []
+    ys: list[float] = []
+    x = y = inicio_x = inicio_y = 0.0
+    alca = None
+    i, cmd = 0, "M"
+    while i < len(passos):
+        if passos[i].isalpha():
+            cmd = passos[i]
+            i += 1
+            if cmd in "Zz":
+                x, y = inicio_x, inicio_y
+                continue
+        rel, nome = cmd.islower(), cmd.upper()
+        n = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "T": 2, "A": 7}[nome]
+        v = [float(p) for p in passos[i:i + n]]
+        i += n
+        if nome == "H":
+            v = [v[0] + x * rel, y]
+        elif nome == "V":
+            v = [x, v[0] + y * rel]
+        elif nome == "A":
+            v[5:] = [v[5] + x * rel, v[6] + y * rel]
+        else:
+            v = [p + (x if k % 2 == 0 else y) * rel for k, p in enumerate(v)]
+        if nome == "M":
+            x, y = inicio_x, inicio_y = v
+            cmd, alca = ("l" if rel else "L"), None
+            continue
+        if nome in "LHV":
+            xs += [x, v[0]]
+            ys += [y, v[1]]
+            alca = None
+        elif nome == "A":
+            pontos = _arco(x, y, *v[:5], *v[5:])
+            xs += [x, *(p[0] for p in pontos)]
+            ys += [y, *(p[1] for p in pontos)]
+            alca = None
+        else:
+            if nome in "CS":
+                c1 = v[:2] if nome == "C" else ([2 * x - alca[0], 2 * y - alca[1]] if alca else [x, y])
+                c2, fim = v[-4:-2], v[-2:]
+            else:
+                q = v[:2] if nome == "Q" else ([2 * x - alca[0], 2 * y - alca[1]] if alca else [x, y])
+                fim = v[-2:]
+                c1 = [x + 2 / 3 * (q[0] - x), y + 2 / 3 * (q[1] - y)]
+                c2 = [fim[0] + 2 / 3 * (q[0] - fim[0]), fim[1] + 2 / 3 * (q[1] - fim[1])]
+            xs += _cubica(x, c1[0], c2[0], fim[0])
+            ys += _cubica(y, c1[1], c2[1], fim[1])
+            alca = c2 if nome in "CS" else q
+        x, y = v[-2:]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _letras_nos_botoes(arquivo: Path) -> tuple[list[tuple[str, float]], list[int], int]:
+    raiz = ET.fromstring(arquivo.read_bytes())
+    pai = {filho: no for no in raiz.iter() for filho in no}
+
+    def solto(el) -> bool:
+        while el is not None:
+            if el.get("transform"):
+                return False
+            el = pai.get(el)
+        return True
+
+    botoes = [(g.get("id"), _caixa_da_tinta(p.get("d"))) for g in raiz.iter(f"{SVG}g") if g.get("data-entrada")
+              for p in g if p.tag == f"{SVG}path" and "peca" in (p.get("class") or "").split() and solto(p)]
+    letras = [p for p in raiz.iter(f"{SVG}path") if p.get("class") == "letra"]
+    medidas, sem_botao = [], []
+    for indice, letra in enumerate(p for p in letras if solto(p)):
+        x0, y0, x1, y1 = _caixa_da_tinta(letra.get("d"))
+        lx, ly = (x0 + x1) / 2, (y0 + y1) / 2
+        dentro = sorted((c[2] - c[0], ident, c) for ident, c in botoes if c[0] <= lx <= c[2] and c[1] <= ly <= c[3])
+        if not dentro:
+            sem_botao.append(indice)
+            continue
+        _, ident, c = dentro[0]
+        medidas.append((ident, math.hypot(lx - (c[0] + c[2]) / 2, ly - (c[1] + c[3]) / 2)))
+    return medidas, sem_botao, sum(not solto(p) for p in letras)
+
+
+@pytest.mark.parametrize("arquivo", _desenhos(), ids=lambda p: p.name)
+def test_a_letra_de_cada_botao_fica_no_centro_da_tinta(arquivo: Path) -> None:
+    medidas, sem_botao, presas = _letras_nos_botoes(arquivo)
+    if arquivo.name in O_DUALSENSE_E_O_EDGE_VEM_DO_RAMO_DOS_GLIFOS:
+        assert presas, f"{arquivo.name} já tem a letra solta: saia da lista e passe pela régua"
+        return
+    assert presas == 0
+    assert sem_botao == []
+    assert len(medidas) >= LETRAS_DE_CADA_DESENHO.get(arquivo.name, 0)
+    assert [(ident, round(desvio, 3)) for ident, desvio in medidas if desvio > FOLGA_DO_CENTRO] == []
 
 
 def test_o_acionador_acha_a_peca_de_cada_botao_pelo_id() -> None:
