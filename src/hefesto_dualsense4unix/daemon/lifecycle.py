@@ -529,7 +529,6 @@ MODO_DUALSENSE: Final = "dualsense"
 MODO_XBOX: Final = "xbox"
 MODO_NAVEGACAO: Final = "navegacao"
 MODO_STEAM_INPUT: Final = "steam_input"
-ESTILO_NATIVO: Final = "nativo"
 
 
 def modo_do_pad(vpad: Any) -> str:
@@ -544,11 +543,8 @@ def modo_do_pad(vpad: Any) -> str:
 
 
 def modo_do_controle(
-    daemon: Any, vpad: Any, *, estilo: str | None = None,
-    steam_input: frozenset[int] = frozenset(),
+    daemon: Any, vpad: Any, *, steam_input: frozenset[int] = frozenset(),
 ) -> str:
-    if estilo == ESTILO_NATIVO and ha_jogo_em_cena(daemon):
-        return MODO_NATIVO
     nativo = getattr(daemon, "is_native_mode", None)
     if not callable(nativo):
         return modo_do_pad(vpad)

@@ -1345,6 +1345,11 @@ class Profile(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
+    def _o_estilo_que_saiu_fica_sem_estilo(cls, data: Any) -> Any:
+        return perfil_sem_o_estilo_que_saiu(data) if isinstance(data, dict) else data
+
+    @model_validator(mode="before")
+    @classmethod
     def _a_marca_de_antes_vira_o_estilo(cls, data: Any) -> Any:
         if not isinstance(data, dict) or "marcas" not in data:
             return data
@@ -2839,6 +2844,21 @@ def extensao_do_modo(modo: object) -> str | None:
     if isinstance(modo, str) and _MODO_DA_EXTENSAO.match(modo):
         return modo[len(PREFIXO_DO_MODO_DA_EXTENSAO):]
     return None
+
+
+def perfil_sem_o_estilo_que_saiu(dados: dict[str, Any]) -> dict[str, Any]:
+    from hefesto_dualsense4unix.profiles.estilos_de_jogo import VIROU_SEM_ESTILO
+
+    if dados.get("estilo") not in VIROU_SEM_ESTILO:
+        return dados
+    novo = {**dados, "estilo": None}
+    for campo in ("triggers", "leds", "rumble"):
+        secao = dados.get(campo) if isinstance(dados.get(campo), dict) else {}
+        if extensao_do_modo(secao.get("modo")) is None:
+            novo[campo] = {**secao, "modo": MODO_AUTOMATICO}
+    if extensao_do_modo(dados.get("controles_modo")) is None:
+        novo["controles_modo"] = MODO_AUTOMATICO
+    return novo
 
 
 def modo_que_vale(modo: str | None, vivas: frozenset[str]) -> str | None:

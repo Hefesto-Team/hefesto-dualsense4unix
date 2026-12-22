@@ -1238,6 +1238,29 @@ def a_mira_antiga_vai_aos_dois_eixos(dest_dir: Path | None = None) -> list[str]:
     return regravados
 
 
+def o_estilo_que_saiu_vira_sem_estilo(dest_dir: Path | None = None) -> list[str]:
+    from hefesto_dualsense4unix.profiles.schema import perfil_sem_o_estilo_que_saiu
+
+    directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
+    migrados: list[str] = []
+    for path in sorted(directory.glob("*.json")):
+        with _anota_o_perfil(path), FileLock(str(_lock_path(path))):
+            dados = _dados_crus_do_perfil(path)
+            if dados is None or (novo := perfil_sem_o_estilo_que_saiu(dados)) is dados:
+                continue
+            try:
+                Profile.model_validate(novo)
+                _arquivar_versao(path.stem, path.read_bytes(), raiz=directory)
+                _atomic_write_json(path, novo)
+            except (ValidationError, OSError, ValueError) as exc:
+                logger.warning("estilo_que_saiu_nao_migrou", arquivo=path.name, err=str(exc)[:200])
+                continue
+        migrados.append(path.name)
+    if migrados:
+        logger.info("estilo_que_saiu_virou_sem_estilo", perfis=migrados)
+    return migrados
+
+
 def todo_perfil_no_formato_da_aba_jogar(dest_dir: Path | None = None) -> list[str]:
     from hefesto_dualsense4unix.profiles.manager import perfil_no_formato_da_aba_jogar
 
@@ -1310,6 +1333,7 @@ def _maybe_seed_presets() -> None:
         o_carimbo_da_escolha_ganha_o_nome_novo()
         a_mira_antiga_vai_aos_dois_eixos()
         todo_perfil_no_formato_da_aba_jogar()
+        o_estilo_que_saiu_vira_sem_estilo()
     except Exception as exc:
         logger.warning(
             "presets_seed_failed",
@@ -3206,6 +3230,7 @@ __all__ = [
     "nome_livre",
     "nome_ocupado",
     "o_carimbo_da_escolha_ganha_o_nome_novo",
+    "o_estilo_que_saiu_vira_sem_estilo",
     "o_freestyle_de_fabrica_nasce_ligado",
     "o_mudo_do_microfone_vai_para_o_controle",
     "o_perfil_de_fora_do_jogo",

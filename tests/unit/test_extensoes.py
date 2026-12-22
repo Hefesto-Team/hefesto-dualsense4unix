@@ -17109,9 +17109,10 @@ def test_sem_extensao_a_lista_nao_oferece_o_estilo(lg_e57: instalador.Lugares) -
     _o_disco()
     opcoes = _opcoes_do_estilo(TARDE)
     assert ROTULO not in _rotulos(opcoes)
-    assert _rotulos(opcoes)[:2] == ["—", "Nativo"] and _rotulos(opcoes)[-1] == "Personalizado"
+    assert _rotulos(opcoes)[0] == "—" and _rotulos(opcoes)[-1] == "Personalizado"
+    assert "Nativo" not in _rotulos(opcoes), "D-2212-A-ABA-PERFIS-SEM-O-ESTILO-NATIVO"
     assert _escolhido(opcoes) == ["—"], "sem estilo guardado, o travessão abre a lista"
-    assert 'data-dica="O jogo decide"' in opcoes[1][0]
+    assert "disabled" not in opcoes[0][0], "o «—» se escolhe: é o sem estilo"
 
 
 def test_com_a_extensao_ligada_a_lista_oferece_e_desligada_esconde(

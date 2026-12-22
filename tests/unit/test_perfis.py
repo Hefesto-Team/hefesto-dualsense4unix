@@ -205,27 +205,51 @@ def _estilo(rotulo: str) -> None:
                                       conectados=mesa, estados={}), {"valor": rotulo}, _Ponte())
 
 
-def test_o_estilo_nativo_deixa_o_jogo_decidir_e_sair_dele_devolve_o_personalizado(
+EXT = "extensao:imersao"
+
+
+def _secoes(p: Profile) -> tuple[Any, ...]:
+    dele = p.controllers.get(_uniq(1).replace(":", ""))
+    return (p.triggers.modo, p.leds.modo, p.rumble.modo, p.controles_modo,
+            dele.triggers.modo if dele and dele.triggers else None)
+
+
+def test_trocar_de_estilo_nunca_tira_a_secao_entregue_a_extensao(
     disco_do_estilo: dict[str, Any],
 ) -> None:
-    from hefesto_dualsense4unix.profiles.schema import (
-        MODO_AUTOMATICO,
-        MODO_PERSONALIZADO,
-        perfil_no_modo,
-    )
+    from hefesto_dualsense4unix.profiles import schema as s
 
-    _estilo("Ação")
-    _estilo("Nativo")
-    perfil = disco_do_estilo["perfil"]
-    assert perfil.triggers.modo == perfil.leds.modo == perfil.rumble.modo == MODO_AUTOMATICO
-    assert perfil.controles_modo == MODO_AUTOMATICO and perfil.receita_do_tato is None
-    vista = perfil_no_modo(perfil)
-    assert vista.triggers.left.mode == "Off" and tuple(vista.leds.lightbar) == (0, 0, 0), (
-        "gatilho.modo e luz.modo: o Automático deixa o jogo decidir")
-    _estilo("Terror")
-    perfil = disco_do_estilo["perfil"]
-    assert perfil.triggers.modo == perfil.leds.modo == MODO_PERSONALIZADO
-    assert perfil_no_modo(perfil).triggers.left.mode != "Off"
+    disco_do_estilo["perfil"] = Profile(
+        name="Ficticio03", match=MatchAny(), estilo="acao", controles_modo=EXT,
+        triggers=s.TriggersConfig(modo=EXT), leds=s.LedsConfig(modo=EXT),
+        rumble=s.RumbleConfig(modo=EXT),
+        controllers={_uniq(1): s.ControllerOverrides(triggers=s.TriggersConfig(modo=EXT))})
+    for rotulo in ("Aventura", "Personalizado", "—", "Terror", "Point and click", "—"):
+        _estilo(rotulo)
+        assert _secoes(disco_do_estilo["perfil"]) == (EXT,) * 5, rotulo
+    assert disco_do_estilo["perfil"].estilo is None, "o «—» grava o perfil sem estilo"
+
+
+def test_o_perfil_com_o_estilo_nativo_carrega_sem_estilo_e_a_segunda_carga_nao_muda(
+    pasta: Path,
+) -> None:
+    import hashlib
+
+    cru = {"name": "Ficticio03", "match": {"type": "any"}, "estilo": "nativo",
+           "triggers": {"modo": EXT}, "leds": {"modo": "personalizado"}, "rumble": {"modo": EXT}}
+    arquivo, velhas = pasta / "ficticio03.json", pasta / loader.HISTORICO_DIR_NAME / "ficticio03"
+    arquivo.write_text(json.dumps(cru), encoding="utf-8")
+    assert loader.o_estilo_que_saiu_vira_sem_estilo(pasta) == ["ficticio03.json"]
+    gravado = json.loads(arquivo.read_text(encoding="utf-8"))
+    assert (gravado["estilo"], gravado["triggers"]["modo"], gravado["rumble"]["modo"],
+            gravado["leds"]["modo"], gravado["controles_modo"]) == (
+        None, EXT, EXT, "automatico", "automatico"), gravado
+    assert [json.loads(a.read_text())["estilo"] for a in velhas.glob("*.json")] == ["nativo"]
+    md5 = hashlib.md5(arquivo.read_bytes()).hexdigest()
+    assert loader.o_estilo_que_saiu_vira_sem_estilo(pasta) == []
+    assert hashlib.md5(arquivo.read_bytes()).hexdigest() == md5
+    assert len(list(velhas.glob("*.json"))) == 1
+    assert loader.perfil_do_cru(cru).estilo is None and loader.perfil_do_cru(cru).triggers.modo == EXT
 
 
 def test_o_volume_do_mic_do_perfil_vai_num_fio_proprio_e_a_ultima_ativacao_vence(

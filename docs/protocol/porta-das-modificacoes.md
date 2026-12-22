@@ -676,8 +676,8 @@ cabe recebe `-32014`, nunca o silêncio. A ordem é sempre a mesma: o modo, o ma
   escreve (desde 20/12/2026, `CANAIS_QUE_O_NATIVO_DEIXA`): o serviço vê a luz e as luzes que o jogo manda pelo
   controle virtual e o som do jogo no alto-falante do controle, e no canal em que vê o jogo, recusa só aquele. Desde
   22/12/2026 (D-2212-A-PILULA-DA-EXTENSAO-VENCE-O-NATIVO), a seção daquele controle entregue à extensão (a pílula em
-  `extensao:<id>` na Vibração, nos Gatilhos, na Luz ou nos Controles) vence o Modo Nativo, do estilo do perfil ou da
-  aba Jogar: todo canal dessa seção (`SECAO_DO_CANAL`) fica com a extensão, escreva o jogo ou não, no `pedir`, no
+  `extensao:<id>` na Vibração, nos Gatilhos, na Luz ou nos Controles) vence o Modo Nativo da aba Jogar
+  (o estilo Nativo do perfil saiu na mesma data: D-2212-A-ABA-PERFIS-SEM-O-ESTILO-NATIVO): todo canal dessa seção (`SECAO_DO_CANAL`) fica com a extensão, escreva o jogo ou não, no `pedir`, no
   `corpo.ligar`, no `alto_falante.ligar` e no `acessivel.ligar` (pela seção Controles). A seção em automático segue
   como acima. No
   Steam Input a Steam pinta a barra e as luzes, e toda escrita recusa com `data.modo: "steam_input"` e a frase do

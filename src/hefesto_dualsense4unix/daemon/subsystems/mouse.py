@@ -585,11 +585,11 @@ class MotorAcessivel(TabelaNoJogo):
 
 def modo_do_servico(daemon: Any) -> str:
     from hefesto_dualsense4unix.daemon.lifecycle import modo_do_controle
-    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import estilo_ativo, motor_do
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import motor_do
 
     tato = motor_do(daemon)
     return modo_do_controle(
-        daemon, getattr(daemon, "_gamepad_device", None), estilo=estilo_ativo(daemon),
+        daemon, getattr(daemon, "_gamepad_device", None),
         steam_input=tato.steam_input if tato is not None else frozenset())
 
 

@@ -2472,12 +2472,11 @@ def sem_gatilho_adaptativo(daemon: Any, uniq: str) -> bool:
 
 def controles_do_daemon(daemon: Any) -> list[Controle]:
     vistos: dict[str, Controle] = {}
-    estilo = estilo_ativo(daemon)
     motor = motor_do(daemon)
     steam_input = motor.steam_input if motor is not None else frozenset()
 
     def modo_de(vpad: Any) -> str:
-        return modo_do_controle(daemon, vpad, estilo=estilo, steam_input=steam_input)
+        return modo_do_controle(daemon, vpad, steam_input=steam_input)
 
     controller = getattr(daemon, "controller", None)
     primario = getattr(controller, "primary_uniq", None)

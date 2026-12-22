@@ -1088,11 +1088,16 @@ class EstiloDeclarado(BaseModel):
     @field_validator("chave")
     @classmethod
     def _chave_fora_do_catalogo(cls, valor: str) -> str:
-        from hefesto_dualsense4unix.profiles.estilos_de_jogo import ESTILOS, SAIU_DO_CATALOGO
+        from hefesto_dualsense4unix.profiles.estilos_de_jogo import (
+            ESTILOS,
+            SAIU_DO_CATALOGO,
+            VIROU_SEM_ESTILO,
+        )
 
         if not _CHAVE_DE_LANCADOR.match(valor):
             raise ValueError("estilos: chave fora da forma: minúsculas, dígitos, - e _, até 32")
-        if valor in {e.chave for e in ESTILOS} or valor in SAIU_DO_CATALOGO:
+        if valor in {e.chave for e in ESTILOS} or (
+                valor in SAIU_DO_CATALOGO or valor in VIROU_SEM_ESTILO):
             raise ValueError(f"estilos: «{valor}» já é um estilo do Hefesto")
         return valor
 

@@ -130,9 +130,6 @@ class Estilo:
 
 
 ESTILOS: tuple[Estilo, ...] = (
-    Estilo("nativo", "Nativo", None, "", (0, 0, 0), 0.0,
-           "o jogo decide o gatilho, a vibração, a luz e o toque; o Hefesto não escolhe nada",
-           dica_na_lista="O jogo decide"),
     Estilo("fps", "FPS", "Machine", "max", (255, 40, 40), 1.0,
            "o R2 estala em rajada, que é o gesto do gênero, e o L2 tem o peso da mira",
            _respira((("start", 2), ("end", 9), ("strength", 4), ("frequency", 40))),
@@ -209,6 +206,7 @@ ESTILOS: tuple[Estilo, ...] = (
 )
 
 SAIU_DO_CATALOGO: dict[str, str] = {"arco": "acao"}
+VIROU_SEM_ESTILO: frozenset[str] = frozenset({"nativo"})
 
 POR_ROTULO = {e.rotulo: e for e in ESTILOS}
 POR_CHAVE = {e.chave: e for e in ESTILOS}

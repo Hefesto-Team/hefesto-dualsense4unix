@@ -375,7 +375,7 @@ TRAVESSAO = "—"
 def opts(lista, escolhido, vazio=False, travessao=False):
     linhas = []
     if vazio:
-        linhas.append('                <option value="" disabled selected>—</option>')
+        linhas.append(f'                <option selected>{TRAVESSAO}</option>')
     if travessao:
         linhas.append(f'                <option value="{TRAVESSAO}" disabled>'
                       f'{TRAVESSAO}</option>')
@@ -922,9 +922,9 @@ LEGENDA = '''<div class="nota">
     <li><b>Qual vale primeiro.</b> Com dois perfis do mesmo jogo, arrastar um acima do outro
       decide qual entra quando os dois servem. O perfil que o Hefesto criou sozinho cede a vez
       ao seu.</li>
-    <li><b>O estilo ganhou dois.</b> <b>Nativo</b> (o jogo decide: gatilho, vibração e luz em
-      Automático) e <b>Visual novel</b>; o <b>Point and click</b> trouxe a tabela de botões do
-      jogo de clicar. O seletor abre em <b>—</b>.</li>
+    <li><b>O estilo ganhou o Visual novel</b>; o <b>Point and click</b> trouxe a tabela de botões do
+      jogo de clicar. O seletor abre em <b>—</b>, sem estilo: nada muda nas abas (22/12/2026,
+      D-2212-A-ABA-PERFIS-SEM-O-ESTILO-NATIVO).</li>
     <li><b>O Importar abre um menu (05/12/2026):</b> <b>De um arquivo</b> e <b>Da comunidade</b>,
       que traz o que a comunidade confirmou para o jogo do editor: o modo, a máscara, o gatilho, a
       troca de botões e a mira. Só baixa com o clique, e só entra no jogo sem perfil feito aqui; a
@@ -1247,8 +1247,8 @@ def _conferir(html: str) -> None:
         exigir(f">{e.rotulo}</option>" in html,
                f"o estilo '{e.rotulo}' está no motor e não está no `<select>` "
                f"— o gesto saberia aplicá-lo e o usuário não teria como pedir")
-    exigir('<option value="" disabled selected>—</option>' in html,
-           "a opção vazia do estilo de jogo saiu — o campo voltaria a abrir "
+    exigir('<option selected>—</option>' in html,
+           "a opção «—» (sem estilo) saiu — o campo voltaria a abrir "
            "afirmando um estilo que perfil nenhum guarda")
     exigir('data-dica="O estilo decide o automático: gatilho, vibração e luz">Estilo de jogo:' in html,
            "a dica do estilo de jogo mudou — é a frase curta do desenho")
@@ -1256,10 +1256,8 @@ def _conferir(html: str) -> None:
     exigir(opcoes is not None, "o select do estilo sumiu")
     if opcoes:
         rotulos = re.findall(r">([^<]+)</option>", opcoes.group(1))
-        exigir(rotulos[:2] == ["—", "Nativo"] and rotulos[-1] == "Personalizado",
-               f"o estilo abre em «—», depois «Nativo», e fecha em «Personalizado»: {rotulos}")
-        exigir('<option data-dica="O jogo decide">Nativo</option>' in opcoes.group(1),
-               "o Nativo perdeu a dica «O jogo decide»")
+        exigir(rotulos[0] == "—" and "Nativo" not in rotulos and rotulos[-1] == "Personalizado",
+               f"o estilo abre em «—», sem o Nativo, e fecha em «Personalizado»: {rotulos}")
     exigir("Criar perfil de point and click" not in html and "Criar perfil de point-and-click"
            not in html,
            "voltou o botão «Criar perfil de point and click» — o estilo Point and click do "

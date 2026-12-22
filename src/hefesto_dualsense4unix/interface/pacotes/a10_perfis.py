@@ -279,13 +279,16 @@ def _estilos_a_vista(guardado: object) -> tuple[Any, ...]:
     return receitas.estilos_a_vista(estilos_pedidos(), guardado)
 
 
+SEM_ESTILO = "—"
+
+
 def _html_dos_estilos(guardado: object) -> str:
     from hefesto_dualsense4unix.profiles import estilos_de_jogo as receitas
 
     vista = _estilos_a_vista(guardado)
     chave = receitas.chave_do_catalogo(guardado)
     nenhum = not any(e.chave == chave for e in vista)
-    linhas = [f'<option value="" disabled{" selected" if nenhum else ""}>—</option>']
+    linhas = [f'<option{" selected" if nenhum else ""}>{SEM_ESTILO}</option>']
     linhas += [f'<option{" selected" if e.chave == chave else ""}'
                f'{f" data-dica={chr(34)}{_atr(e.dica_na_lista)}{chr(34)}" * bool(e.dica_na_lista)}'
                f'>{_texto(e.rotulo)}</option>' for e in vista]
@@ -1084,41 +1087,27 @@ def _com_o_estilo(prof: Any, estilo: Any, mesa: list[dict[str, Any]]) -> tuple[A
         pintados += 1
     if pintados or largaram:
         mudanca["controllers"] = atuais
-    _sai_do_nativo(prof, mudanca)
     return prof.model_copy(update=mudanca), pintados
 
 
-def _sai_do_nativo(prof: Any, mudanca: dict[str, Any]) -> None:
-    if getattr(prof, "estilo", None) != "nativo":
-        return
-    for campo in ("triggers", "leds", "rumble"):
-        atual = mudanca.get(campo, getattr(prof, campo))
-        mudanca[campo] = atual.model_copy(update={"modo": "personalizado"})
-    mudanca["controles_modo"] = "personalizado"
+def _com_as_secoes_da_extensao(antes: Any, novo: Any) -> Any:
+    from hefesto_dualsense4unix.profiles.schema import ControllerOverrides, extensao_do_modo
 
+    def dela(cfg: Any) -> bool:
+        return extensao_do_modo(getattr(cfg, "modo", None)) is not None
 
-def _com_o_nativo(prof: Any, estilo: Any) -> tuple[Any, int]:
-    from hefesto_dualsense4unix.profiles.manager import secao_do_modo_do_estilo
-    from hefesto_dualsense4unix.profiles.schema import MODO_AUTOMATICO, RumbleConfig
-
-    mudanca: dict[str, Any] = {
-        "estilo": estilo.chave,
-        "triggers": prof.triggers.model_copy(update={"modo": MODO_AUTOMATICO}),
-        "leds": prof.leds.model_copy(update={"modo": MODO_AUTOMATICO}),
-        "rumble": RumbleConfig(
-            passthrough=bool(getattr(prof.rumble, "passthrough", True)),
-            policy=None, modo="automatico"),
-        "controles_modo": MODO_AUTOMATICO,
-        "receita_do_tato": None,
-    }
-    mudou, secao = secao_do_modo_do_estilo(prof.mode, None)
-    if mudou:
-        mudanca["mode"] = secao
-    mudanca.update(_com_a_tabela_do_estilo(prof, estilo))
-    atuais, largaram = _sem_o_ajuste_do_estilo(prof.controllers, gatilho=True, vibracao=True)
-    if atuais != dict(prof.controllers or {}):
-        mudanca["controllers"] = atuais
-    return prof.model_copy(update=mudanca), largaram
+    mudanca: dict[str, Any] = {c: getattr(antes, c) for c in ("triggers", "leds", "rumble")
+                               if dela(getattr(antes, c))}
+    if extensao_do_modo(antes.controles_modo) is not None:
+        mudanca["controles_modo"] = antes.controles_modo
+    controles = dict(novo.controllers or {})
+    for uniq, dele in dict(antes.controllers or {}).items():
+        seus = {c: getattr(dele, c) for c in ("triggers", "leds") if dela(getattr(dele, c))}
+        if seus:
+            controles[uniq] = (controles.get(uniq) or ControllerOverrides()).model_copy(update=seus)
+    if controles != dict(novo.controllers or {}):
+        mudanca["controllers"] = controles
+    return novo.model_copy(update=mudanca) if mudanca else novo
 
 
 @gesto("10-perfis.html", "editor.estilo", grava="_gravar")
@@ -1126,14 +1115,16 @@ def editor_estilo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
     from hefesto_dualsense4unix.profiles import estilos_de_jogo as receitas
 
     escolhido = str(o.get("valor") or o.get("rotulo") or "").strip()
-    if escolhido == "—":
-        escolhido = ""
     if not escolhido:
         raise RuntimeError(
             "escolha um estilo de jogo na lista — um estilo de jogo não foi "
             "salvo, e o que vale continua sendo o que está nas abas.")
     nome = _perfil_do_editor(ctx)
     prof = _o_perfil_no_disco(nome)
+    if escolhido == SEM_ESTILO:
+        if getattr(prof, "estilo", None) is not None:
+            _gravar(prof.model_copy(update={"estilo": None}), ctx, p)
+        return _dizer(f"Sem estilo em “{prof.name}”: o que vale é o que está nas abas.")
     vista = _estilos_a_vista(getattr(prof, "estilo", None))
     estilo = receitas.POR_ROTULO.get(escolhido)
     if estilo is None:
@@ -1147,26 +1138,16 @@ def editor_estilo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
     if estilo.chave == "personalizado":
         era = receitas.POR_CHAVE.get(str(getattr(prof, "estilo", "") or ""))
         if era is not estilo:
-            mudanca: dict[str, Any] = {"estilo": estilo.chave}
-            _sai_do_nativo(prof, mudanca)
-            _gravar(prof.model_copy(update=mudanca), ctx, p)
+            _gravar(prof.model_copy(update={"estilo": estilo.chave}), ctx, p)
         desligou = (f"a receita de “{era.rotulo}” foi desligada, e "
                     if era is not None and era is not estilo else "")
         return _dizer(
             f"“{estilo.rotulo}” em “{prof.name}”: {desligou}o que vale é o que "
             f"está nas abas.")
-    if estilo.chave == "nativo":
-        novo, largaram = _com_o_nativo(prof, estilo)
-        _gravar(novo, ctx, p)
-        proprio = (f" {largaram} controle{'s deixaram' if largaram != 1 else ' deixou'} "
-                   f"o ajuste próprio de gatilho e vibração." if largaram else "")
-        return _dizer(
-            f"“{estilo.rotulo}” em “{prof.name}”: o jogo decide o gatilho, a vibração, a luz "
-            f"e o toque.{proprio}")
     _, largaram = _sem_o_ajuste_do_estilo(
         prof.controllers, gatilho=bool(estilo.gatilho), vibracao=bool(estilo.vibracao))
     novo, pintados = _com_o_estilo(prof, estilo, ctx.mesa)
-    _gravar(novo, ctx, p)
+    _gravar(_com_as_secoes_da_extensao(prof, novo), ctx, p)
     luz = (f"e a luz de {pintados} controle{'s' if pintados != 1 else ''}"
            if pintados else "e nenhum controle ligado para acender")
     invisivel = estilo.receita_invisivel

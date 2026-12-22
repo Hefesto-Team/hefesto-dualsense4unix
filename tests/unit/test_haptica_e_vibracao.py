@@ -706,8 +706,8 @@ def test_uma_chegada_por_conexao_e_reconectar_toca_de_novo() -> None:
 
 
 @pytest.mark.parametrize("estilo", [e.chave for e in ej.ESTILOS])
-def test_a_chegada_vale_em_todo_estilo_menos_o_nativo_e_o_personalizado(estilo: str) -> None:
-    assert ch.a_chegada_vale(estilo, False) is (estilo not in {"nativo", "personalizado"})
+def test_a_chegada_vale_em_todo_estilo_menos_o_personalizado(estilo: str) -> None:
+    assert ch.a_chegada_vale(estilo, False) is (estilo != "personalizado")
     assert ch.a_chegada_vale(estilo, True) is False
 
 
@@ -1037,8 +1037,8 @@ def test_o_toque_do_tiro_toca_na_nota_de_cada_controle() -> None:
     assert len(set(formas.values())) == 4
 
 
-@pytest.mark.parametrize("estilo", ["personalizado", "nativo", None])
-def test_no_personalizado_no_nativo_e_sem_estilo_o_toque_e_o_de_sempre(estilo: str | None) -> None:
+@pytest.mark.parametrize("estilo", ["personalizado", None])
+def test_no_personalizado_e_sem_estilo_o_toque_e_o_de_sempre(estilo: str | None) -> None:
     assert set(_toque_do_tiro(estilo).values()) == {fh.TOQUE}
 
 
@@ -7153,11 +7153,8 @@ def test_nos_quatro_controles_o_rumble_de_um_so_cala_a_fonte_dele(
     assert mesa.motor.acordados_pelo_som == frozenset(QUATRO_H18) - {QUATRO_H18[1]}
 
 
-@pytest.mark.parametrize("estilo", ["retro", "nativo"])
-def test_no_retro_e_no_nativo_o_mesmo_estalo_nao_toca_nada(
-    monkeypatch: pytest.MonkeyPatch, estilo: str,
-) -> None:
-    mesa = _MesaH18(monkeypatch, estilo)
+def test_no_retro_o_mesmo_estalo_nao_toca_nada(monkeypatch: pytest.MonkeyPatch) -> None:
+    mesa = _MesaH18(monkeypatch, "retro")
     mesa.jogar(21)
     mesa.grave()
     mesa.estalo()
@@ -8034,8 +8031,8 @@ def test_par_zero_da_o_bloco_mudo_e_a_rampa_tambem_nao_perde() -> None:
         assert all(_rms_h22(n) + 1e-6 >= _rms_h22(h) for h, n in zip(hoje, novo, strict=True)), timbre
 
 
-@pytest.mark.parametrize("estilo", [None, "nativo", "personalizado", "retro"])
-def test_sem_estilo_nativo_personalizado_e_retro_o_bloco_e_o_de_hoje(estilo: str | None) -> None:
+@pytest.mark.parametrize("estilo", [None, "personalizado", "retro"])
+def test_sem_estilo_personalizado_e_retro_o_bloco_e_o_de_hoje(estilo: str | None) -> None:
     relogio = _RelogioH22()
     tocador = _tocador(relogio=relogio)
     forma = formas.forma_que_vale(None, estilo)
@@ -8809,8 +8806,6 @@ def test_as_tres_imersoes_novas_estao_na_frente_do_estilo_que_a_pagina_pede(
 
 def test_cada_estilo_segue_com_um_a_cinco_na_frente() -> None:
     for e in ej.DE_FABRICA:
-        if e.chave == "nativo":
-            continue
         da_frente = [i.chave for i in ei.IMERSOES if e.chave in i.na_frente]
         assert 1 <= len(da_frente) <= 5, (e.chave, da_frente)
 
