@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 WITH_TRAY=0
 SEM_PERGUNTAR=0
@@ -70,16 +71,16 @@ fi
 
 echo "[2/4] criando virtualenv..."
 # shellcheck source=scripts/lib/saude_da_venv.sh
-. scripts/lib/saude_da_venv.sh
-criar_a_venv .venv python3
+. "${RAIZ}/scripts/lib/saude_da_venv.sh"
+criar_a_venv "${RAIZ}/.venv" python3
 # shellcheck disable=SC1091
-. .venv/bin/activate
+. "${RAIZ}/.venv/bin/activate"
 
 echo "[3/4] instalando Hefesto - DualSense4Unix em modo dev..."
 EXTRAS="dev,emulation"
 [[ "$WITH_TRAY" == "1" ]] && EXTRAS="$EXTRAS,tray"
 pip install --upgrade pip
-pip install -e ".[$EXTRAS]"
+pip install -e "${RAIZ}[$EXTRAS]"
 
 echo "[4/4] próximo passo: HEFESTO_NA_TELA=1 ./run.sh --dev abre a janela com um controle simulado, num lar provisório;"
 echo "      o ./scripts/install_udev.sh só é preciso para usar um controle de verdade."

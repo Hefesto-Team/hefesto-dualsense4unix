@@ -636,7 +636,7 @@ def _bootstrap(tmp_path: Path, *argumentos: str) -> subprocess.CompletedProcess[
     binarios = tmp_path / "bin"
     livro = tmp_path / "livro-do-sudo"
     _binario(binarios, "pkg-config", "exit 1")
-    _binario(binarios, "python3", "exit 7")
+    _binario(binarios, "python3", f'printf "%s\\n" "$*" >> {tmp_path / "livro-do-python"}; exit 7')
     _binario(binarios, "sudo", f'printf "%s\\n" "$*" >> {livro}; exit 1')
     release = tmp_path / "os-release"
     release.write_text("ID=ubuntu\nID_LIKE=debian\n", encoding="utf-8")
@@ -652,7 +652,8 @@ def test_sem_perguntar_o_que_falta_no_sistema_para_com_o_comando(tmp_path: Path)
     assert "sudo apt install libhidapi-dev libhidapi-hidraw0 libudev-dev libxi-dev" in parado.stderr
     assert "[2/4]" not in parado.stdout and not (tmp_path / "livro-do-sudo").exists()
     segue = _bootstrap(tmp_path)
-    assert "[2/4]" in segue.stdout and segue.returncode == 7
+    assert "[2/4]" in segue.stdout and segue.returncode == 1, segue.stderr
+    assert f"-m venv {RAIZ.resolve()}/.venv" in (tmp_path / "livro-do-python").read_text(encoding="utf-8")
 
 
 def _o_passo_de_quem_chega() -> tuple[dict[str, Any], str]:
