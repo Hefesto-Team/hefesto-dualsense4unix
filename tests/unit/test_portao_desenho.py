@@ -600,6 +600,18 @@ def test_a_letra_de_cada_botao_fica_no_centro_da_tinta(arquivo: Path) -> None:
     assert [(ident, round(desvio, 3)) for ident, desvio in medidas if desvio > FOLGA_DO_CENTRO] == []
 
 
+O_XBOX_TEM_ICONE_NOS_BOTOES_DE_SISTEMA = "O-XBOX-GANHA-ICONE-SIMPLES-NOS-BOTOES-DE-SISTEMA"
+OS_BOTOES_DE_SISTEMA_DO_XBOX = ("xbox", "view", "menu", "share")
+
+
+def test_cada_botao_de_sistema_do_xbox_tem_um_icone_no_centro_da_tinta() -> None:
+    medidas, sem_botao = _letras_nos_botoes(PASTA / "xbox.svg")
+    assert sem_botao == []
+    assert {botao: [i for i, _ in medidas].count(botao) for botao in OS_BOTOES_DE_SISTEMA_DO_XBOX} == dict.fromkeys(
+        OS_BOTOES_DE_SISTEMA_DO_XBOX, 1)
+    assert [(i, round(d, 3)) for i, d in medidas if i in OS_BOTOES_DE_SISTEMA_DO_XBOX and d > FOLGA_DO_CENTRO] == []
+
+
 def test_o_acionador_acha_a_peca_de_cada_botao_pelo_id() -> None:
     from hefesto_dualsense4unix.interface import aba08
     from hefesto_dualsense4unix.interface.pacotes.a08_conexoes import (
