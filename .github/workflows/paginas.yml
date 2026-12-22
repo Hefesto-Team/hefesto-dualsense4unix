@@ -42,14 +42,17 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
-      - run: python3 -m pip install markdown-it-py pyyaml
-      - run: python3 scripts/github/montar_pagina.py --saida _site
+      - name: Gerar a Wiki, só com a biblioteca padrão
+        run: python3 scripts/wiki/gerar.py --saida "$RUNNER_TEMP/wiki"
         env:
-          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
           AUTORIA_VEDADOS: ${{ secrets.AUTORIA_VEDADOS }}
           HEFESTO_VOCABULARIO_VEDADO: ${{ secrets.HEFESTO_VOCABULARIO_VEDADO }}
           WIKI_ENDERECOS_CONHECIDOS: ${{ secrets.WIKI_ENDERECOS_CONHECIDOS }}
           WIKI_REPO: https://github.com/${{ github.repository }}
+      - run: python3 -m pip install markdown-it-py pyyaml
+      - run: python3 scripts/github/montar_pagina.py --saida _site --wiki-pronta "$RUNNER_TEMP/wiki"
+        env:
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:

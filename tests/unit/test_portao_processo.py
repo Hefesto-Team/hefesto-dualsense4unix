@@ -881,6 +881,19 @@ def _md5_da_pasta(pasta: Path) -> str:
                                 for p in sorted(pasta.rglob("*")) if p.is_file())).hexdigest()
 
 
+def _segredo_depois_do_pip(texto: str) -> list[str]:
+    import yaml
+
+    ruins = []
+    for nome, job in yaml.safe_load(texto)["jobs"].items():
+        passos = job.get("steps", [])
+        pip = next((i for i, s in enumerate(passos) if "pip install" in str(s.get("run", ""))), len(passos))
+        if pip < len(passos) and "secrets." in str(job.get("env", "")):
+            ruins.append(f"{nome}: env do job")
+        ruins += [f"{nome}: passo {i + 1}" for i, s in enumerate(passos[pip:], pip) if "secrets." in str(s)]
+    return ruins
+
+
 def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de_mentira: None) -> None:
     """A-WIKI-TAMBEM-SAI-NO-SITE-E-O-BUSCADOR-ACHA-01: toda página da Wiki no site e no sitemap, link que resolve,
     os mesmos bytes no mesmo commit, as marcas do buscador e da rede social, e nenhuma imagem acima de 300 KB."""
@@ -897,6 +910,8 @@ def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de
     assert f"Sitemap: {endereco}sitemap.xml" in (site / "robots.txt").read_text(encoding="utf-8")
     wiki = mp.gerar_a_wiki(RAIZ, tmp_path / "wiki")
     assert len(wiki) > 40 and "Leia-me" in wiki
+    assert mp.montar(RAIZ, tmp_path / "pronta", nome, tmp_path / "wiki") == []
+    assert _md5_da_pasta(tmp_path / "pronta") == _md5_da_pasta(site)
     for pagina in wiki:
         caminho = mp.caminho_da_pagina(pagina)
         assert f"<loc>{endereco}{caminho}</loc>" in mapa, pagina
@@ -923,6 +938,9 @@ def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de
     assert set(re.findall(r"^ +- (\S+)$", wiki_yml, re.M)) - {".github/workflows/wiki.yml"} <= vigiadas
     assert "GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}" in paginas
     assert all(f"{v}: ${{{{ secrets.{v} }}}}" in paginas for v in LISTAS_DE_MENTIRA)
+    assert _segredo_depois_do_pip(paginas) == [] and _segredo_depois_do_pip(wiki_yml) == []
+    falso = "jobs:\n  j:\n    env:\n      A: ${{ secrets.A }}\n    steps:\n      - run: pip install x\n"
+    assert _segredo_depois_do_pip(falso) == ["j: env do job"]
 
 
 def _o_credito_diverge(raiz: Path) -> list[str]:

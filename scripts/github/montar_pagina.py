@@ -289,7 +289,14 @@ def gerar_a_wiki(raiz: Path, pasta: Path) -> dict[str, str]:
                        capture_output=True, text=True, check=False)
     if r.returncode != 0:
         raise ValueError(f"a Wiki não se gerou (saída {r.returncode}): {(r.stderr or r.stdout).strip()[-600:]}")
-    return {p.stem: p.read_text(encoding="utf-8") for p in sorted(pasta.glob("*.md")) if p.stem not in SEM_PAGINA}
+    return paginas_da_wiki(pasta)
+
+
+def paginas_da_wiki(pasta: Path) -> dict[str, str]:
+    paginas = {p.stem: p.read_text(encoding="utf-8") for p in sorted(pasta.glob("*.md")) if p.stem not in SEM_PAGINA}
+    if NO_INDICE not in paginas:
+        raise ValueError(f"{pasta} não tem a Wiki gerada (falta {NO_INDICE}.md)")
+    return paginas
 
 
 def fonte_da_pagina(corpo: str) -> str:
@@ -382,7 +389,7 @@ def mapa_do_site(site: str, caminhos: list[str], data: str) -> str:
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(linhas) + "\n</urlset>\n")
 
 
-def montar(raiz: Path, saida: Path, google: str = "") -> list[str]:
+def montar(raiz: Path, saida: Path, google: str = "", wiki_pronta: Path | None = None) -> list[str]:
     site = site_do(raiz)
     md = _md()
     markdown = (raiz / "README.md").read_text(encoding="utf-8")
@@ -391,8 +398,9 @@ def montar(raiz: Path, saida: Path, google: str = "") -> list[str]:
     saida.mkdir(parents=True, exist_ok=True)
     por_md5 = _imagens(raiz, saida)
     with tempfile.TemporaryDirectory(prefix="wiki-") as pasta:
-        wiki = gerar_a_wiki(raiz, Path(pasta) / "wiki")
-        imagens = {f"images/{p.name}": p.read_bytes() for p in (Path(pasta) / "wiki/images").glob("*")}
+        origem = wiki_pronta or Path(pasta) / "wiki"
+        wiki = paginas_da_wiki(origem) if wiki_pronta else gerar_a_wiki(raiz, origem)
+        imagens = {f"images/{p.name}": p.read_bytes() for p in sorted((origem / "images").glob("*"))}
     publicadas = {fonte_da_pagina(corpo): nome for nome, corpo in wiki.items() if fonte_da_pagina(corpo)}
     for nome, dados in sorted(imagens.items()):
         if hashlib.md5(dados).hexdigest() not in por_md5:
@@ -459,9 +467,10 @@ def principal(argv: list[str] | None = None) -> int:
     ap.add_argument("--saida", type=Path, required=True)
     ap.add_argument("--raiz", type=Path, default=RAIZ)
     ap.add_argument("--google", default=os.environ.get("GOOGLE_SITE_VERIFICATION", ""))
+    ap.add_argument("--wiki-pronta", type=Path)
     a = ap.parse_args(argv)
     try:
-        faltam = montar(a.raiz, a.saida, a.google)
+        faltam = montar(a.raiz, a.saida, a.google, a.wiki_pronta)
     except ValueError as erro:
         print(f"montar_pagina: {erro}", file=sys.stderr)
         return 1
