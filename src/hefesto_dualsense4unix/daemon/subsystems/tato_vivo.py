@@ -2731,12 +2731,17 @@ def pilulas_do_controle(
     return {s: modo_que_vale(m, vivas) or m for s, m in secoes_do_perfil(lida[1], uniq).items()}
 
 
-def a_secao_cala_a_extensao(origem: str, canal: str, uniq: str, *, daemon: Any) -> bool:
+def a_secao_e_da_extensao(origem: str, canal: str, uniq: str, *, daemon: Any) -> bool:
     secao = SECAO_DO_CANAL[canal]
     if not origem.startswith(PREFIXO_DA_EXTENSAO):
         return False
     pilulas = pilulas_do_controle(daemon, uniq)
-    return pilulas is None or pilulas.get(secao) != origem
+    return pilulas is not None and pilulas.get(secao) == origem
+
+
+def a_secao_cala_a_extensao(origem: str, canal: str, uniq: str, *, daemon: Any) -> bool:
+    return origem.startswith(PREFIXO_DA_EXTENSAO) and not a_secao_e_da_extensao(
+        origem, canal, uniq, daemon=daemon)
 
 
 def publicar_o_modo_da_aba(daemon: Any, vivas: frozenset[str]) -> None:
@@ -2758,6 +2763,11 @@ def publicar_o_modo_da_aba(daemon: Any, vivas: frozenset[str]) -> None:
 
 def modos_da_aba_ditos() -> list[dict[str, Any]]:
     return [dict(c) for c in _MODO_DA_ABA_DITO.values()]
+
+
+def o_acessivel_e_da(origem: str) -> bool:
+    return any(isinstance(c.get("secoes"), dict)
+               and c["secoes"].get(SECAO_DO_CANAL["mira"]) == origem for c in modos_da_aba_ditos())
 
 
 def momentos_ativos(daemon: Any) -> MapaDosMomentos:
@@ -3367,8 +3377,11 @@ def o_modo_cala_a_extensao(modo: str | None) -> bool:
     return modo is not None and not o_hefesto_fala_no_modo(modo)
 
 
-def o_modo_cala_o_canal(modo: str | None, canal: str, o_jogo_escreve: Callable[[], bool]) -> bool:
-    if not o_modo_cala_a_extensao(modo):
+def o_modo_cala_o_canal(
+    modo: str | None, canal: str, o_jogo_escreve: Callable[[], bool],
+    a_secao_e_dela: Callable[[], bool] = lambda: False,
+) -> bool:
+    if not o_modo_cala_a_extensao(modo) or (modo == MODO_NATIVO and a_secao_e_dela()):
         return False
     if modo != MODO_NATIVO or canal not in CANAIS_QUE_O_NATIVO_DEIXA:
         return True
@@ -3607,21 +3620,23 @@ class PedidosDoCorpo:
         with self._trava:
             return list(self._pedidos)
 
-    def _vivos(self) -> list[tuple[str, PedidoDoCorpo]]:
+    def _vivos(self) -> list[tuple[str, str, PedidoDoCorpo]]:
         agora = self._relogio()
         with self._trava:
             for chave in [c for c, (_p, ate) in self._pedidos.items() if ate <= agora]:
                 del self._pedidos[chave]
-            return [(c[1], p) for c, (p, _ate) in self._pedidos.items()]
+            return [(c[0], c[1], p) for c, (p, _ate) in self._pedidos.items()]
 
     def pedem(self) -> tuple[bool, bool]:
-        vivos = [p for _u, p in self._vivos()]
+        vivos = [p for _d, _u, p in self._vivos()]
         return (any(p.som_no_corpo > 0.0 for p in vivos),
                 any(p.tipo is not None for p in vivos))
 
-    def de(self, uniq: str) -> PedidoDoCorpo | None:
+    def de(
+        self, uniq: str, vale: Callable[[str], bool] = lambda _dono: True,
+    ) -> PedidoDoCorpo | None:
         alvo = norm_mac(uniq) or uniq
-        dele = [p for u, p in self._vivos() if u == alvo]
+        dele = [p for d, u, p in self._vivos() if u == alvo and vale(d)]
         if not dele:
             return None
         motores = max((p for p in dele if p.tipo is not None),
@@ -3729,6 +3744,7 @@ class FonteDeFora:
         *,
         modo_de: Callable[[str], str | None] = lambda uniq: None,
         secao_cala: Callable[[str, str, str], bool] = lambda origem, canal, uniq: False,
+        secao_e_dela: Callable[[str, str, str], bool] = lambda origem, canal, uniq: False,
         do_jogo: Callable[[str, str, str], float] = lambda uniq, canal, vaga: 0.0,
         jogo_escreve: Callable[[str, str], bool] = lambda uniq, canal: False,
         radio_cede: Callable[[str], bool] = lambda uniq: False,
@@ -3747,6 +3763,7 @@ class FonteDeFora:
         self.teto = teto
         self.modo_de = modo_de
         self.secao_cala = secao_cala
+        self.secao_e_dela = secao_e_dela
         self.do_jogo = do_jogo
         self.jogo_escreve = jogo_escreve
         self.radio_cede = radio_cede
@@ -3782,9 +3799,15 @@ class FonteDeFora:
         if self.acordar is not None:
             self.acordar()
 
-    def _calado_pelo_modo(self, canal: str, uniq: str) -> Veredito | None:
+    def cala_pelo_modo(self, origem: str, canal: str, uniq: str) -> str | None:
         modo = self.modo_de(uniq)
-        if not o_modo_cala_o_canal(modo, canal, lambda: self.jogo_escreve(uniq, canal)):
+        return modo if o_modo_cala_o_canal(
+            modo, canal, lambda: self.jogo_escreve(uniq, canal),
+            lambda: self.secao_e_dela(origem, canal, uniq)) else None
+
+    def _calado_pelo_modo(self, origem: str, canal: str, uniq: str) -> Veredito | None:
+        modo = self.cala_pelo_modo(origem, canal, uniq)
+        if modo is None:
             return None
         self.contadores["recusas_do_modo"] += 1
         return Veredito(False, "modo", ORIGEM_DO_JOGO, modo=modo)
@@ -3845,7 +3868,7 @@ class FonteDeFora:
     ) -> Veredito:
         self._acordar_o_laco()
         self.contadores["pedidos"] += 1
-        if (calado := self._calado_pelo_modo(canal, uniq)) is not None:
+        if (calado := self._calado_pelo_modo(origem, canal, uniq)) is not None:
             return calado
         if self.secao_cala(origem, canal, uniq):
             self.soltar(origem, canal, uniq, vagas)
@@ -4009,7 +4032,7 @@ class FonteDeFora:
                      else float(getattr(recorte, "duracao_s", 0.0)))
         if dura_s is not None:
             inteiro_s = min(inteiro_s, dura_s) if inteiro_s > 0 else dura_s
-        if (calado := self._calado_pelo_modo("som", uniq)) is not None:
+        if (calado := self._calado_pelo_modo(origem, "som", uniq)) is not None:
             return calado
         if self.radio_cede(uniq):
             return Veredito(False, "sem_ponte")
@@ -4246,6 +4269,7 @@ def _jogo_escreve_de_producao(daemon: Any) -> Callable[[str, str], bool]:
 
 def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
     fonte.secao_cala = partial(a_secao_cala_a_extensao, daemon=daemon)
+    fonte.secao_e_dela = partial(a_secao_e_da_extensao, daemon=daemon)
 
     def modo_de(uniq: str) -> str | None:
         alvo = norm_mac(uniq)
@@ -4597,15 +4621,21 @@ class Passo:
         donos: Sequence[str],
     ) -> dict[str, float]:
         fora: dict[str, float] = {}
+        de_fora = self.motor.de_fora
         for uniq in uniqs:
-            pedido = self.motor.de_fora.corpo.de(uniq) if uniq not in donos else None
             estado = estado_de(uniq)
-            if pedido is None or pedido.som_no_corpo <= 0.0 or estado is None:
+            if uniq in donos or estado is None:
+                continue
+            calado = _o_modo_cala_o_motor(estado)
+            pedido = de_fora.corpo.de(uniq) if not calado else de_fora.corpo.de(
+                uniq, lambda dono, u=uniq: de_fora.cala_pelo_modo(dono, "haptica", u) is None,
+            ) if estado.ha_jogo else None
+            if pedido is None or pedido.som_no_corpo <= 0.0:
                 continue
             motivo = self._o_que_cala_o_corpo(uniq, estado)
             if motivo is not None:
                 self._recusar(uniq, motivo)
-            elif not _o_modo_cala_o_motor(estado):
+            else:
                 fora[uniq] = pedido.som_no_corpo
         return fora
 
@@ -5129,6 +5159,7 @@ __all__ = [
     "Veredito",
     "VibracaoDoGatilho",
     "a_secao_cala_a_extensao",
+    "a_secao_e_da_extensao",
     "andar_a_fonte_de_fora",
     "anotar_o_rumble",
     "bloco_do_dedo",

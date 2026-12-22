@@ -170,6 +170,13 @@
    "antigos": [
     "tests/unit/test_os_gestos_do_controle_fazem_o_que_dizem.py"
    ]
+  },
+  {
+   "o_que": "no Nativo, o Modo acessível fica onde os Controles são da extensão",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "        lambda: dono is not None and o_acessivel_e_da(f\"{PREFIXO_DA_EXTENSAO}{dono}\"))\n",
+   "para": "        lambda: False)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

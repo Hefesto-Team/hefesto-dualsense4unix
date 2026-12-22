@@ -593,10 +593,16 @@ def modo_do_servico(daemon: Any) -> str:
         steam_input=tato.steam_input if tato is not None else frozenset())
 
 
-def _o_modo_cala(daemon: Any) -> bool:
-    from hefesto_dualsense4unix.daemon.lifecycle import o_hefesto_fala_no_modo
+def _o_modo_cala(daemon: Any, dono: str | None) -> bool:
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
+        PREFIXO_DA_EXTENSAO,
+        o_acessivel_e_da,
+        o_modo_cala_o_canal,
+    )
 
-    return not o_hefesto_fala_no_modo(modo_do_servico(daemon))
+    return o_modo_cala_o_canal(
+        modo_do_servico(daemon), acessivel.CANAL, lambda: True,
+        lambda: dono is not None and o_acessivel_e_da(f"{PREFIXO_DA_EXTENSAO}{dono}"))
 
 
 class ServicoAcessivel:
@@ -640,7 +646,7 @@ def atender_ao_acessivel(daemon: Any, pronto: bool) -> None:
     mesa = acessivel.ACESSIVEL
     mesa.atender(pronto and not getattr(daemon, "_acessivel_suspenso", False))
     daemon._o_laco_atende = bool(pronto)
-    if mesa.dono() is not None and _o_modo_cala(daemon):
+    if (dono := mesa.dono()) is not None and _o_modo_cala(daemon, dono):
         mesa.soltar(motivo=acessivel.SOLTOU_PELO_MODO)
 
 

@@ -3950,6 +3950,23 @@ def test_o_prazo_a_pausa_o_modo_nativo_e_o_desligar_soltam_tudo(cena: _Cena) -> 
     assert cena.apertados() == set(), "a queda da leitura deixou tecla apertada"
 
 
+def test_no_nativo_o_modo_acessivel_fica_onde_os_controles_sao_da_extensao(
+    cena: _Cena, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import tato_vivo
+
+    monkeypatch.setattr(tato_vivo, "o_acessivel_e_da",
+                        lambda origem: origem == tato_vivo.PREFIXO_DA_EXTENSAO + "ext-a")
+    _segurando(cena)
+    cena.nativo = True
+    cena.tique(frozenset({"cross", "circle"}), r2_raw=255)
+    assert acessivel.ACESSIVEL.dono() == "ext-a", "D-2212-A-PILULA-DA-EXTENSAO-VENCE-O-NATIVO"
+    assert cena.apertados() == {"KEY_SPACE", "BTN_RIGHT", "BTN_LEFT"}
+    monkeypatch.setattr(tato_vivo, "o_acessivel_e_da", lambda _origem: False)
+    _soltou(cena, "o Modo Nativo sem a pílula dos Controles")
+    assert acessivel.ACESSIVEL.motivo() == acessivel.SOLTOU_PELO_MODO
+
+
 def _tres_segundos_segurando(cena: _Cena) -> int:
     cena.limpar()
     de_pe = 0

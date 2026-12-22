@@ -2390,10 +2390,7 @@ class Porta:
         return {"status": "ok", "escala": float(escala)}
 
     def _ligar_o_corpo(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
-        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
-            PedidoDoCorpo,
-            o_modo_cala_a_extensao,
-        )
+        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import PedidoDoCorpo
 
         if "escrever:corpo" not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão escrever:corpo")
@@ -2414,14 +2411,18 @@ class Porta:
         modo = fonte.modo_de(uniq)
         if modo is None:
             raise RecusaError(CODE_NAO_ESCREVEU, "corpo.ligar: nenhum controle tem esse uniq")
-        if o_modo_cala_a_extensao(modo):
+        origem = _origem(sessao)
+        pede = {"haptica": float(corpo) > 0, "gatilho": gatilhos is not None}
+        calados = [c for c, sim in pede.items() if sim and fonte.cala_pelo_modo(origem, c, uniq)]
+        if (calados and len(calados) == sum(pede.values())) or (
+                not any(pede.values()) and fonte.cala_pelo_modo(origem, "corpo", uniq)):
             raise RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
                 str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "corpo", "modo": modo},
                 conta=False)
         pedido = PedidoDoCorpo(
-            float(corpo),
-            None if gatilhos is None else str(gatilhos["tipo"]),
-            0.0 if gatilhos is None else float(gatilhos["forca"]))
+            0.0 if "haptica" in calados else float(corpo),
+            None if gatilhos is None or "gatilho" in calados else str(gatilhos["tipo"]),
+            0.0 if gatilhos is None or "gatilho" in calados else float(gatilhos["forca"]))
         if (pedido.som_no_corpo > 0 or pedido.tipo is not None) and _a_secao_cala(
                 fonte, _origem(sessao), "corpo", uniq):
             raise _recusa_da_secao("corpo", uniq)
@@ -2430,6 +2431,8 @@ class Porta:
         except ValueError as exc:
             raise RecusaError(CODE_INVALID_PARAMS, f"corpo.ligar: {exc}") from exc
         resposta: dict[str, Any] = {"status": "ok"}
+        if calados:
+            resposta.update({"calados": calados, "modo": modo})
         if pedido.som_no_corpo > 0:
             self._anotar_a_escrita(sessao.mod_id, "haptica", uniq)
             motivo = fonte.desfecho_do_corpo(uniq)
@@ -2440,7 +2443,10 @@ class Porta:
         return resposta
 
     def _ligar_o_acessivel(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
-        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import o_modo_cala_a_extensao
+        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
+            o_acessivel_e_da,
+            o_modo_cala_o_canal,
+        )
 
         if acessivel.PERMISSAO not in sessao.permissoes:
             raise RecusaError(CODE_SEM_PERMISSAO, f"falta a permissão {acessivel.PERMISSAO}")
@@ -2453,7 +2459,8 @@ class Porta:
         except ValueError as exc:
             raise RecusaError(CODE_INVALID_PARAMS, f"acessivel.ligar: {exc}") from exc
         modo = servico.modo()
-        cala = o_modo_cala_a_extensao(modo)
+        cala = o_modo_cala_o_canal(
+            modo, acessivel.CANAL, lambda: True, lambda: o_acessivel_e_da(_origem(sessao)))
         if pedido is None:
             acessivel.ACESSIVEL.soltar(sessao.mod_id, acessivel.SOLTOU_PELO_PEDIDO)
             return {"status": "ok", acessivel.CAMPO_MAO: acessivel.DESLIGADA, "cps_maximo": teto,
@@ -2478,7 +2485,6 @@ class Porta:
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
             FONTES_DO_ALTO_FALANTE,
             PedidoDoAltoFalante,
-            o_modo_cala_a_extensao,
         )
 
         if "escrever:alto_falante" not in sessao.permissoes:
@@ -2499,7 +2505,7 @@ class Porta:
         if modo is None:
             raise RecusaError(
                 CODE_NAO_ESCREVEU, "alto_falante.ligar: nenhum controle tem esse uniq")
-        if o_modo_cala_a_extensao(modo):
+        if fonte.cala_pelo_modo(_origem(sessao), "alto_falante", uniq):
             raise RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
                 str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "som", "modo": modo},
                 conta=False)

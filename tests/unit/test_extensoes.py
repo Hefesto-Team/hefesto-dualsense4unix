@@ -4040,9 +4040,17 @@ def test_sem_jogo_a_luz_e_a_haptica_saem_e_no_modo_nativo_a_vibracao_recusa() ->
     assert escritas == []
 
 
-def _no_modo_que_cala(modo: str, escreve: set[str]) -> dict[str, Any]:
+SECOES_DA_PILULA = frozenset({"controles", "gatilhos", "luz", "vibracao"})
+CORPO_INTEIRO = {"uniq": P1_E10, "ate_ms": 500, "som_no_corpo": 0.5,
+                 "gatilhos": {"tipo": "tranco", "forca": 0.5}}
+
+
+def _no_modo_que_cala(
+    modo: str, escreve: set[str], dela: frozenset[str] = frozenset(),
+) -> dict[str, Any]:
     fonte, anotado = _fonte_e10(modo=modo)
     fonte.jogo_escreve = lambda _u, canal: canal in escreve
+    fonte.secao_e_dela = lambda _o, canal, _u: tv.SECAO_DO_CANAL[canal] in dela
 
     async def roteiro(pedir: Callable[..., Any], porta: Porta) -> dict[str, Any]:
         await pedir("haptica.registrar", {"id": "pulso", **PULSO})
@@ -4056,10 +4064,15 @@ def _no_modo_que_cala(modo: str, escreve: set[str]) -> dict[str, Any]:
                                         "params": [2, 200]}),
             await pedir("haptica.tocar", {"uniq": P1_E10, "id": "pulso", "forca": 1.0,
                                           "lado": "esquerdo"})]
-        return {"livres": livres, "do_jogo": do_jogo, "contadas": porta.recusas_de("ext")}
+        corpo = [await pedir("corpo.ligar", CORPO_INTEIRO),
+                 await pedir("alto_falante.ligar", {"uniq": P1_E10, "ate_ms": 500, "volume": 0.5})]
+        return {"livres": livres, "do_jogo": do_jogo, "corpo": corpo,
+                "contadas": porta.recusas_de("ext"), "pedido_do_corpo": fonte.corpo.de(P1_E10)}
 
-    saida, escritas = _pela_porta_e10(fonte, roteiro)
-    return {**saida, "escritas": [m for m, _p in escritas], "som": anotado["som"]}
+    saida, escritas = _pela_porta_e10(
+        fonte, roteiro, permissoes=[*TODAS, "escrever:corpo", "escrever:alto_falante"])
+    return {**saida, "escritas": [m for m, _p in escritas], "som": anotado["som"],
+            "haptica": anotado["haptica"]}
 
 
 def _recusa_do_modo(resposta: dict[str, Any]) -> tuple[int, str, str] | None:
@@ -4069,16 +4082,30 @@ def _recusa_do_modo(resposta: dict[str, Any]) -> tuple[int, str, str] | None:
     return erro["code"], erro["data"].get("canal"), erro["data"].get("modo")
 
 
-def test_no_nativo_a_extensao_soma_onde_o_jogo_cala() -> None:
+def test_no_nativo_a_pilula_da_extensao_vence_e_a_secao_em_automatico_segue_o_jogo() -> None:
+    dela = _no_modo_que_cala(tv.MODO_NATIVO, {"luz", "leds", "som"}, SECOES_DA_PILULA)
+    respostas = dela["livres"] + dela["do_jogo"] + dela["corpo"]
+    assert [_recusa_do_modo(r) for r in respostas] == [None] * 8, (
+        "D-2212-A-PILULA-DA-EXTENSAO-VENCE-O-NATIVO", respostas)
+    assert dela["escritas"][:4] == ["led.set", "led.player_set", "rumble.set", "trigger.set"]
+    assert len(dela["som"]) == 1 and dela["haptica"]
+    assert dela["pedido_do_corpo"] == tv.PedidoDoCorpo(0.5, "tranco", 0.5)
+    assert "calados" not in dela["corpo"][0]["result"]
+    so_a_vibracao = _no_modo_que_cala(tv.MODO_NATIVO, set(), frozenset({"vibracao"}))
+    assert [_recusa_do_modo(r) for r in so_a_vibracao["do_jogo"]] == [
+        None, (CODE_O_JOGO_ESCREVE, "gatilho", "nativo"), None]
+    assert so_a_vibracao["corpo"][0]["result"]["calados"] == ["gatilho"]
+    assert so_a_vibracao["pedido_do_corpo"] == tv.PedidoDoCorpo(0.5, None, 0.0)
     livre = _no_modo_que_cala(tv.MODO_NATIVO, set())
     assert [_recusa_do_modo(r) for r in livre["livres"]] == [None] * 3, (
         "D-2012-NO-NATIVO-A-EXTENSAO-SOMA-ONDE-O-JOGO-CALA", livre["livres"])
     assert livre["escritas"] == ["led.set", "led.player_set"] and len(livre["som"]) == 1
-    assert [_recusa_do_modo(r) for r in livre["do_jogo"]] == [
+    assert [_recusa_do_modo(r) for r in livre["do_jogo"] + livre["corpo"]] == [
         (CODE_O_JOGO_ESCREVE, "vibracao", "nativo"), (CODE_O_JOGO_ESCREVE, "gatilho", "nativo"),
-        (CODE_O_JOGO_ESCREVE, "haptica", "nativo")]
+        (CODE_O_JOGO_ESCREVE, "haptica", "nativo"), (CODE_O_JOGO_ESCREVE, "corpo", "nativo"),
+        (CODE_O_JOGO_ESCREVE, "som", "nativo")]
     assert livre["do_jogo"][0]["error"]["message"] == _FRASE_DO_MODO_QUE_CALA["nativo"]
-    assert livre["contadas"] is None
+    assert livre["contadas"] is None and livre["pedido_do_corpo"] is None
     escrito = _no_modo_que_cala(tv.MODO_NATIVO, {"luz", "leds", "som"})
     assert [_recusa_do_modo(r) for r in escrito["livres"]] == [
         (CODE_O_JOGO_ESCREVE, "luz", "nativo"), (CODE_O_JOGO_ESCREVE, "leds", "nativo"),
@@ -4092,7 +4119,7 @@ def test_no_nativo_a_extensao_soma_onde_o_jogo_cala() -> None:
 
 
 def test_no_steam_input_a_extensao_segue_calada_porque_a_steam_pinta_a_barra() -> None:
-    steam = _no_modo_que_cala(MODO_STEAM_INPUT, set())
+    steam = _no_modo_que_cala(MODO_STEAM_INPUT, set(), SECOES_DA_PILULA)
     assert [_recusa_do_modo(r) for r in steam["livres"] + steam["do_jogo"]] == [
         (CODE_O_JOGO_ESCREVE, canal, MODO_STEAM_INPUT)
         for canal in ("luz", "leds", "som", "vibracao", "gatilho", "haptica")], (
@@ -4113,6 +4140,22 @@ def test_na_mesa_misturada_cada_controle_cede_pelo_seu_modo_e_pelo_seu_jogo() ->
         (False, "modo", MODO_STEAM_INPUT)], ("D-2012-NO-NATIVO-A-EXTENSAO-SOMA-ONDE-O-JOGO-CALA", luz)
     vibra = [fonte.pedir(EXT_A, "vibracao", u, {tv.LADO_ESQUERDO: 0.8}, 0.0) for u in (p2, p3)]
     assert [v.vale for v in vibra] == [False, True]
+
+
+def test_na_mesa_misturada_no_nativo_vence_so_a_pilula_daquele_controle() -> None:
+    p1, p2 = P1_E10, "aa:bb:cc:00:00:72"
+    fonte, _ = _fonte_e10(modo=tv.MODO_NATIVO)
+    fonte.secao_e_dela = lambda origem, _c, u: u == p1 and origem == EXT_A
+    vagas = {"gatilho": {"direito": 0.5}, "haptica": {"esquerdo": 0.5},
+             "vibracao": {tv.LADO_ESQUERDO: 0.5}}
+    vale = {(u, canal): fonte.pedir(EXT_A, canal, u, v, 0.0).vale
+            for u in (p1, p2) for canal, v in vagas.items()}
+    assert vale == {**{(p1, c): True for c in vagas}, **{(p2, c): False for c in vagas}}, (
+        "D-2212-A-PILULA-DA-EXTENSAO-VENCE-O-NATIVO", vale)
+    assert [fonte.cala_pelo_modo(o, "haptica", u) for o, u in (
+        (EXT_A, p1), (EXT_A, p2), (EXT_B, p1))] == [None, tv.MODO_NATIVO, tv.MODO_NATIVO]
+    fonte.modo_de = lambda _u: MODO_STEAM_INPUT
+    assert fonte.cala_pelo_modo(EXT_A, "haptica", p1) == MODO_STEAM_INPUT
 
 
 def test_em_producao_o_jogo_escreve_le_a_luz_as_luzes_e_o_som_do_jogo() -> None:
@@ -9044,7 +9087,10 @@ async def _porta_que_cala(pasta: pathlib.Path, modos: dict[str, str]) -> Porta:
     async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
         return {"status": "ok"}
 
-    fonte = types.SimpleNamespace(modo_de=lambda uniq: modos.get(uniq))
+    fonte = types.SimpleNamespace(
+        modo_de=lambda uniq: modos.get(uniq),
+        cala_pelo_modo=lambda _o, _c, uniq: modos.get(uniq) if tv.o_modo_cala_a_extensao(
+            modos.get(uniq)) else None)
     porta = Porta(pasta / "mods.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
                   relogio=_Relogio(), arbitro=lambda: fonte,

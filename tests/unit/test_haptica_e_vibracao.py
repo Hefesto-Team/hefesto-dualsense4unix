@@ -5001,6 +5001,19 @@ def test_o_corpo_pedido_pela_extensao_segue_a_escolha_de_cada_controle(
     assert _rms_h13(musica[QUATRO[2]]) == pytest.approx(0.6 * _rms_h13(musica[QUATRO[1]]), rel=1e-3)
 
 
+def test_no_nativo_o_corpo_da_extensao_toca_so_onde_a_pilula_da_vibracao_e_dela(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(tv, "modo_do_controle", lambda *_a, **_k: tv.MODO_NATIVO)
+    mesa = _mesa(monkeypatch, {}, donos=(), pedidos=QUATRO[:2])
+    de_fora = mesa.passo.motor.de_fora
+    de_fora.modo_de = lambda _u: tv.MODO_NATIVO
+    de_fora.secao_e_dela = lambda _o, canal, u: canal == "haptica" and u == QUATRO[0]
+    recebido = _tocar(mesa, _cena("musica")[: int(TAXA * 0.5) * 4])
+    assert sorted(recebido) == [QUATRO[0]], "D-2212-A-PILULA-DA-EXTENSAO-VENCE-O-NATIVO"
+    assert _rms_h13(recebido[QUATRO[0]]) > 0
+
+
 def test_a_escolha_de_quem_nao_toca_nao_liga_o_separador(monkeypatch: pytest.MonkeyPatch) -> None:
     fora = "aa:bb:cc:00:00:09"
     pcm = _cena("musica")[: int(TAXA * 1.0) * 4]

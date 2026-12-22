@@ -17,6 +17,7 @@ Hefesto que não a conhece recusa o manifesto com a frase.
 | a linha de ponte do `jogo.memoria` (`{nome, ponte, hz}`, lida da caixa postal HP1 do prefixo) e o `modulo` do `memoria.varrer` | 20/12/2026 |
 | o tipo `nativo` das opções, o `dualsense_nativo` e a `rota_do_proton` do `jogo.identidade` e as `trilhas` do `acessorios.estado` (campos a mais: quem não os lê segue igual) | 20/12/2026 |
 | o `lugar` das opções (`topo`: o deslizante sobe à faixa dos selos) | 20/12/2026 |
+| o `calados` do `corpo.ligar` (um campo a mais: quem não o lê segue igual) | 22/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 
 ## Os campos do manifesto
 
@@ -189,6 +190,9 @@ valendo: no corpo vale o mais forte, e nos motores fica o padrão do perfil, com
 toca na soltura do gatilho e a `pancada_do_lado` com o estalo do som, como no perfil. Toca só com um jogo aberto; na
 Bateria longa o corpo não toca e os motores descem à força da economia. No Modo Nativo e no Steam Input o jogo fala
 direto com o controle: o pedido recusa (`-32011`, com `{canal: "corpo", modo}`), e o que já estava pedido cala ali.
+No Nativo, o `som_no_corpo` vale onde a Vibração daquele controle está com a extensão e os `gatilhos`, onde os
+Gatilhos estão (22/12/2026); a parte calada sai do pedido e a resposta a diz em `calados` (`haptica`, `gatilho`),
+com o `modo`, e só o pedido calado por inteiro recusa.
 Vale por controle, de um a quatro, no cabo e no rádio. Com `som_no_corpo` pedido, a resposta diz o desfecho de agora
 em `corpo`: `tocando`, ou `cedeu` com o `motivo` (`sem_aparelho`, `forca_zero`, `sem_endpoint`, `jogo_no_endpoint`,
 `radio_cede`; o Pro e o 8BitDo respondem `sem_endpoint`). O toque de padrão registrado (`haptica.tocar`) honra a <!-- ref-externa: método da porta das extensões, não do daemon -->
@@ -670,7 +674,12 @@ cabe recebe `-32014`, nunca o silêncio. A ordem é sempre a mesma: o modo, o ma
   microfone recusam com `-32011` e `data: {vence: "jogo", canal, modo: "nativo"}`; a barra de luz (`luz.set`), as
   luzes de jogador (`leds.set`) e o som no alto-falante (`som.tocar`) ficam com a extensão enquanto o jogo não os
   escreve (desde 20/12/2026, `CANAIS_QUE_O_NATIVO_DEIXA`): o serviço vê a luz e as luzes que o jogo manda pelo
-  controle virtual e o som do jogo no alto-falante do controle, e no canal em que vê o jogo, recusa só aquele. No
+  controle virtual e o som do jogo no alto-falante do controle, e no canal em que vê o jogo, recusa só aquele. Desde
+  22/12/2026 (D-2212-A-PILULA-DA-EXTENSAO-VENCE-O-NATIVO), a seção daquele controle entregue à extensão (a pílula em
+  `extensao:<id>` na Vibração, nos Gatilhos, na Luz ou nos Controles) vence o Modo Nativo, do estilo do perfil ou da
+  aba Jogar: todo canal dessa seção (`SECAO_DO_CANAL`) fica com a extensão, escreva o jogo ou não, no `pedir`, no
+  `corpo.ligar`, no `alto_falante.ligar` e no `acessivel.ligar` (pela seção Controles). A seção em automático segue
+  como acima. No
   Steam Input a Steam pinta a barra e as luzes, e toda escrita recusa com `data.modo: "steam_input"` e a frase do
   Steam Input. A recusa do modo não conta nas recusas da extensão (nem no «Barrada»). Sem jogo em cena a escrita
   sai: não há a quem ceder.

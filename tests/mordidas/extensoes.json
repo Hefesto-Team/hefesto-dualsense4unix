@@ -584,6 +584,13 @@
    "antigos": [
     "tests/unit/test_o_css_de_quem_usa_alcanca_a_barra_da_janela.py"
    ]
+  },
+  {
+   "o_que": "no Nativo, a pílula da extensão vence o modo naquele controle, e a seção em automático segue com o jogo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "    if not o_modo_cala_a_extensao(modo) or (modo == MODO_NATIVO and a_secao_e_dela()):\n",
+   "para": "    if not o_modo_cala_a_extensao(modo):\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
