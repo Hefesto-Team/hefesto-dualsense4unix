@@ -502,10 +502,8 @@ CSS_DO_NOME_DO_CONTROLE = """  .nome-do-controle{display:block;width:100%;height
 """
 
 
-def nome_do_controle(miolo: str, plastico: str = "") -> str:
-    tinta = f' style="--plastico:{plastico}"' if plastico else ""
-    return (f'<span class="nome-do-controle" data-campo="plastico" data-hef-alvo="plastico"{tinta}>'
-            f"{miolo}</span>")
+def nome_do_controle(miolo: str) -> str:
+    return f'<span class="nome-do-controle">{miolo}</span>'
 
 
 CAIXA_DAS_LUZINHAS = "0.5 14.5 31 3"

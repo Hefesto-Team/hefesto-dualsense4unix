@@ -534,7 +534,8 @@ def test_o_controle_tem_a_altura_do_da_iluminacao_e_o_nome_fica_sem_a_linha_mode
         const s = getComputedStyle(e);
         return {cor: s.borderTopColor, largura: s.borderTopWidth, estilo: s.borderTopStyle};
       });
-      return {des, nomes, rotulos, neutra, bordas};
+      const tingidas = [...g.querySelectorAll('.nome-do-controle')].filter(e => e.hasAttribute('style') || e.hasAttribute('data-campo')).length;
+      return {des, nomes, rotulos, neutra, bordas, tingidas};
     }"""
     medidas = {}
     with sync_playwright() as pw:
@@ -553,6 +554,7 @@ def test_o_controle_tem_a_altura_do_da_iluminacao_e_o_nome_fica_sem_a_linha_mode
     assert vib["nomes"] == luz["nomes"], "o nome do controle não é o mesmo nas duas abas irmãs"
     for pagina, m in medidas.items():
         assert len(m["bordas"]) >= 2, f"{pagina} sem a faixa do nome dos controles ligados: {m}"
+        assert not m["tingidas"], f"a faixa do nome em {pagina} voltou a receber o `--plastico` que nada nela lê"
         for borda in m["bordas"]:
             assert (borda["cor"], borda["largura"], borda["estilo"]) == (m["neutra"], "1px", "solid"), (
                 f"a faixa do nome em {pagina} deixou a borda neutra das caixas: {borda} (neutra {m['neutra']})")

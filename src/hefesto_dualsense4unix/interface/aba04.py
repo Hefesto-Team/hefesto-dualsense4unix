@@ -306,7 +306,7 @@ def coluna(c):
           <div class="moldura" data-campo="plastico" data-hef-alvo="cor"{plastico_de_partida}{dica_da_moldura}>
             {desenho(f"il-{p}", c["cor"], ligado, **resto_do_desenho)}
           </div>
-          <div class="ctrl-rot" data-campo="{_pacote04.CAMPO_DA_DICA_DA_IDENTIDADE}" data-hef-alvo="atributo" data-hef-atributo="data-dica"{dica_do_nome}>{monta_.nome_do_controle(f'<span data-campo="identidade">{rotulo}</span>', cor_da_zona(c["cor"]) if ligado else "")}</div>
+          <div class="ctrl-rot" data-campo="{_pacote04.CAMPO_DA_DICA_DA_IDENTIDADE}" data-hef-alvo="atributo" data-hef-atributo="data-dica"{dica_do_nome}>{monta_.nome_do_controle(f'<span data-campo="identidade">{rotulo}</span>')}</div>
           <div class="cel-cor" data-campo="hex" data-hef-alvo="atributo" data-hef-atributo="data-dica"{dica_do_hex}>
             {guia}<span class="nada">{VAZIO}</span>
           </div>

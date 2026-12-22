@@ -492,7 +492,7 @@ def _coluna(c, e=None, conectado=None):
             <div class="moldura" data-hef="desenho" data-campo="plastico"
                  data-hef-alvo="plastico"{tinta}>{desenho}</div>
             <div class="rot-ctrl" data-campo="identidade-titulo" data-hef-alvo="atributo"
-                 data-hef-atributo="title" title="{re.sub(r"<[^>]+>", "", rotulo)}">{monta_.nome_do_controle(f'<span data-hef="identidade">{rotulo}</span>', plastico if conectado else "")}</div>
+                 data-hef-atributo="title" title="{re.sub(r"<[^>]+>", "", rotulo)}">{monta_.nome_do_controle(f'<span data-hef="identidade">{rotulo}</span>')}</div>
             <div class="forca" data-campo="padrao" data-hef-alvo="classe"
                  data-hef-classe="padrao">
               {_linha_da_forca(e["pct"], vazio=not conectado)}
