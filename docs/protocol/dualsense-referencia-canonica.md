@@ -1181,7 +1181,15 @@ cabo, 250 Hz; pelo rádio, o que o rádio trouxer (as janelas acima: de ~38 a ~3
 sustentados, em rajadas de ~797 Hz). Uma amostra é distinta pelo carimbo do sensor;
 a de carimbo ou valor repetido não sai. No gadget USB, o endpoint é de 1 ms
 (`ep_81 1ms Interrupt`, lido no sysfs em 02/11) e o report que ele ainda não levou
-espera na fila, que não descarta.
+espera na fila. Desde 22/12/2026 a fila guarda em ordem só as mudanças de botão, de
+toque, de bateria e de fone; o relatório que só traz amostra nova (eixo, giroscópio,
+acelerômetro, posição do dedo) toma o lugar do que ainda espera, e o host leva sempre
+o estado mais novo. Pelo cabo (250 Hz, 4 ms entre relatórios) o leitor acha o endpoint
+livre a cada chegada; pelo rádio (rajadas a ~1,25 ms, 611 a 744 por segundo medidos em
+22/12) as chegadas vencem o escoamento do host, que nos episódios medidos levou de
+~300 a ~430 por segundo, e a fila em ordem de toda amostra podava ~300 relatórios por
+segundo pelo teto de 8 ms (50.136 numa hora de P1). O diário diz por minuto quantos
+saíram (`pad_usb_fila_do_minuto`, `descartados` e `substituidos`).
 
 **A divergência, como fato:** o declarado (1000 Hz) não é o entregue. O jogo que
 integra a velocidade angular pelo carimbo do sensor não sente; o que integra pela

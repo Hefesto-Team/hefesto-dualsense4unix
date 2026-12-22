@@ -250,7 +250,16 @@ class _Peca:
         return self.pad._gadget
 
     def manda(self) -> bytes:
-        report = self.player.to_bytes(1, "little") + self.n.to_bytes(8, "little") + bytes(55)
+        report = bytes([self.player]) + bytes(7) + self.n.to_bytes(8, "little") + bytes(48)
+        return self._entregar(report)
+
+    def amostra(self, botoes: int = 0) -> bytes:
+        report = (
+            bytes([self.player]) + self.n.to_bytes(6, "little") + bytes([0, botoes]) + bytes(55)
+        )
+        return self._entregar(report)
+
+    def _entregar(self, report: bytes) -> bytes:
         self.n += 1
         self.nascido[report] = self.relogio.agora
         assert uhid._enviar_pelo_gadget(self.pad, report), "o report novo foi recusado"
@@ -275,6 +284,10 @@ class _Peca:
         for fd in (self._leitura, self._escrita):
             with contextlib.suppress(OSError):
                 os.close(fd)
+
+
+def _numero(report: bytes) -> int:
+    return int.from_bytes(report[8:16], "little")
 
 
 @pytest.fixture
@@ -338,7 +351,7 @@ def test_o_host_parado_de_um_jogador_nao_enche_a_fila_alem_da_idade(
     assert all(
         quieto.nascido[r] >= fim - teto - _PERIODO_S for r in lidos_na_volta
     ), "o jogo leu estado mais velho que o teto na volta do host"
-    numeros = [int.from_bytes(r[1:9], "little") for r in lidos_na_volta]
+    numeros = [_numero(r) for r in lidos_na_volta]
     assert numeros == sorted(numeros), "a fila saiu fora da ordem"
     eventos = [r for r in registros if r.get("player") == parado]
     assert [r["event"] for r in eventos].count("pad_usb_fila_parada") == (
@@ -440,7 +453,7 @@ def test_bt_alta_taxa_mantem_atraso_no_teto_de_oito_ms(
     assert pico_idade_s <= uhid._GADGET_FILA_IDADE_S + 1e-9
     assert peca.gadget.descartados > 0
     assert peca.endpoint.no_jogo[-1] == ultimo
-    numeros = [int.from_bytes(r[1:9], "little") for r in peca.endpoint.no_jogo]
+    numeros = [_numero(r) for r in peca.endpoint.no_jogo]
     assert numeros == sorted(numeros)
 
 
@@ -507,6 +520,131 @@ def test_cooldown_evita_spam_nos_logs_de_fila_parada_e_escoou(
         assert len(paradas_depois) == 2
         assert len(escoou_depois) == 2
         assert peca.gadget.descartados > descartados_parcial
+
+
+_RADIO_RAJADAS = (40, 25, 60, 33)
+_RADIO_SILENCIOS_S = (0.004, 0.009, 0.002, 0.006)
+_RADIO_PASSO_S = 0.001255
+
+
+def _chegadas_do_radio(inicio: float, fim: float) -> Iterator[float]:
+    agora, volta = inicio, 0
+    while True:
+        for _ in range(_RADIO_RAJADAS[volta % len(_RADIO_RAJADAS)]):
+            if agora > fim:
+                return
+            yield agora
+            agora += _RADIO_PASSO_S
+        agora += _RADIO_SILENCIOS_S[volta % len(_RADIO_SILENCIOS_S)]
+        volta += 1
+
+
+def _botoes_do_toque(n: int) -> int:
+    return 0x20 if n % 50 < 20 else 0
+
+
+def _sem_repetir(valores: list[int]) -> list[int]:
+    return [v for i, v in enumerate(valores) if i == 0 or valores[i - 1] != v]
+
+
+@pytest.mark.parametrize("host_hz", [1000.0, 430.0, 300.0])
+def test_o_radio_no_ritmo_medido_nao_descarta_entrada_em_jogador_nenhum(
+    mesa: list[_Peca], os_falso: _OsDoGadget, host_hz: float
+) -> None:
+    relogio = _Relogio()
+    _quatro(mesa, relogio, os_falso)
+    inicio, fim = relogio.agora, relogio.agora + 2.0
+    eventos: list[tuple[float, int, int]] = []
+    for peca in mesa:
+        atraso = 0.0003 * peca.player
+        eventos += [(t + atraso, 1, peca.player) for t in _chegadas_do_radio(inicio, fim)]
+        periodo = 1.0 / host_hz
+        leitura = inicio + periodo * (0.25 * peca.player)
+        while leitura <= fim + 0.05:
+            eventos.append((leitura, 0, peca.player))
+            leitura += periodo
+    eventos.sort()
+    mandados: dict[int, list[bytes]] = {p.player: [] for p in mesa}
+    pior_idade = dict.fromkeys(mandados, 0.0)
+    with structlog.testing.capture_logs() as registros:
+        for momento, tipo, player in eventos:
+            relogio.agora = momento
+            peca = mesa[player - 1]
+            if tipo:
+                mandados[player].append(peca.amostra(_botoes_do_toque(peca.n)))
+                continue
+            antes = len(peca.endpoint.no_jogo)
+            peca.host_le()
+            for lido in peca.endpoint.no_jogo[antes:]:
+                pior_idade[player] = max(pior_idade[player], momento - peca.nascido[lido])
+    taxa = len(mandados[1]) / 2.0
+    assert 611.0 <= taxa <= 800.0, f"o dublê saiu do ritmo medido do rádio: {taxa:.0f}/s"
+    for peca in mesa:
+        enviados, lidos = mandados[peca.player], peca.endpoint.no_jogo
+        assert peca.gadget.descartados == 0, (
+            f"P{peca.player} perdeu {peca.gadget.descartados} relatórios com o host a {host_hz:.0f} Hz"
+        )
+        assert lidos[-1] == enviados[-1], "o estado de agora não chegou ao jogo"
+        assert _sem_repetir([r[8] for r in lidos]) == _sem_repetir([r[8] for r in enviados]), (
+            "um toque de botão não chegou ao jogo"
+        )
+        numeros = [int.from_bytes(r[1:7], "little") for r in lidos]
+        assert numeros == sorted(numeros), "a fila saiu fora da ordem"
+        assert pior_idade[peca.player] <= 3.0 / host_hz + 1e-9
+        if host_hz >= 1.0 / _RADIO_PASSO_S:
+            assert lidos == enviados, "o host que leva tudo não recebeu toda amostra"
+            assert peca.gadget.substituidos == 0
+    assert not [r for r in registros if r["event"] == "pad_usb_fila_parada"]
+
+
+def test_o_diario_diz_por_minuto_quantos_sairam_da_fila(
+    mesa: list[_Peca], os_falso: _OsDoGadget, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(uhid, "_GADGET_LOG_FILA_S", 1.0)
+    relogio = _Relogio()
+    lenta, parada = _Peca(1, relogio, os_falso), _Peca(2, relogio, os_falso)
+    mesa += [lenta, parada]
+    inicio = relogio.agora
+    proxima_leitura = inicio
+    with structlog.testing.capture_logs() as registros:
+        for momento in _chegadas_do_radio(inicio, inicio + 2.5):
+            relogio.agora = momento
+            while proxima_leitura <= momento:
+                lenta.host_le()
+                proxima_leitura += 1.0 / 300.0
+            lenta.amostra()
+            if int(momento * 1000) % 4 == 0:
+                parada.manda()
+    linhas = {
+        p: [r for r in registros if r["event"] == "pad_usb_fila_do_minuto" and r["player"] == p]
+        for p in (1, 2)
+    }
+    assert len(linhas[1]) == 2 and all(r["substituidos"] > 0 for r in linhas[1])
+    assert all(r["descartados"] == 0 for r in linhas[1])
+    assert sum(r["substituidos"] for r in linhas[1]) <= lenta.gadget.substituidos
+    assert len(linhas[2]) == 2 and all(r["descartados"] > 0 for r in linhas[2])
+    assert sum(r["descartados"] for r in linhas[2]) <= parada.gadget.descartados
+    assert all(r["janela_s"] >= 1.0 for r in linhas[1] + linhas[2])
+
+
+@pytest.mark.parametrize("estranho", [b"\x05\x01\x02", b"\x01", b"\xa2" + bytes(47)])
+def test_o_relatorio_de_saida_com_id_estranho_conta_no_gadget(estranho: bytes) -> None:
+    import select
+
+    leitura, escrita = os.pipe()
+    os.set_blocking(leitura, False)
+    pad = uhid.UhidDualSense(player=3, time_fn=lambda: 1000.0, sleep_fn=lambda _s: None)
+    pad._gadget = uhid._GadgetDoPad(cliente=None, fd=-1, gadget="g3", serial="hefesto-pad-3")
+    try:
+        os.write(escrita, estranho)
+        assert uhid._drenar_o_gadget(pad, leitura, select.POLLIN) is False
+        assert pad._output_id_estranho_count == 1
+        assert pad._output_id_estranho_amostra == (estranho[0], len(estranho))
+        assert pad._output_count == 0
+    finally:
+        pad._gadget = None
+        for fd in (leitura, escrita):
+            os.close(fd)
 
 
 _CABO_A = "aa:bb:cc:00:00:ab"

@@ -2128,6 +2128,10 @@ class _GadgetDoPad:
     maior_idade_s: float = 0.0
     ultimo_log_fila: float = float("-inf")
     episodio_logado: bool = False
+    substituidos: int = 0
+    minuto_desde: float = float("-inf")
+    descartados_no_minuto: int = 0
+    substituidos_no_minuto: int = 0
     par: tuple[int, int] = (DUALSENSE_VENDOR, VPAD_PRODUCT)
 
     def desmontar(self) -> None:
@@ -2837,8 +2841,6 @@ def _drenar_o_gadget(pad: UhidDualSense, fd: int, eventos: int) -> bool:
         _fechar_a_rajada(pad, gadget)
         if not report:
             return False
-        if report[0] != _OUTPUT_REPORT_USB:
-            continue
         evento = (
             struct.pack("<I", UHID_OUTPUT)
             + report.ljust(HID_MAX_DESCRIPTOR_SIZE, b"\0")[:HID_MAX_DESCRIPTOR_SIZE]
@@ -2983,8 +2985,15 @@ def _enviar_pelo_gadget(pad: UhidDualSense, report: bytes) -> bool:
         gadget, fd = pad._gadget, pad._fd
         if gadget is None or fd is None or pad._gadget_caiu or pad._gadget_falhou:
             return False
-        gadget.fila.append((pad.time_fn(), report))
+        fila, agora = gadget.fila, pad.time_fn()
+        if fila and _so_a_amostra_muda(fila[-1][1], report):
+            fila[-1] = (agora, report)
+            gadget.substituidos += 1
+            gadget.substituidos_no_minuto += 1
+        else:
+            fila.append((agora, report))
         _podar_a_fila(pad, gadget)
+        _dizer_o_minuto(pad, gadget, agora)
         if len(gadget.fila) > gadget.maior_fundura:
             gadget.maior_fundura = len(gadget.fila)
         if _escoar_a_fila(pad, gadget, fd):
@@ -3011,6 +3020,36 @@ def _podar_a_fila(pad: UhidDualSense, gadget: _GadgetDoPad) -> None:
         gadget.episodio_logado = True
     gadget.fila_cheia += podados
     gadget.descartados += podados
+    gadget.descartados_no_minuto += podados
+
+
+_AS_BORDAS_DO_REPORT = (
+    slice(0, 1),
+    slice(2 + _SEQ_OFFSET, 1 + _MOTION_WINDOW_START),
+    *(slice(1 + offset, 2 + offset) for offset in _TOUCH_POINT_OFFSETS),
+    slice(1 + _MOTION_WINDOW_START + _MOTION_WINDOW_LEN, None),
+)
+
+
+def _so_a_amostra_muda(velho: bytes, novo: bytes) -> bool:
+    return len(velho) == len(novo) and all(
+        velho[borda] == novo[borda] for borda in _AS_BORDAS_DO_REPORT
+    )
+
+
+def _dizer_o_minuto(pad: UhidDualSense, gadget: _GadgetDoPad, agora: float) -> None:
+    if gadget.minuto_desde == float("-inf"):
+        gadget.minuto_desde = agora
+    if agora - gadget.minuto_desde < _GADGET_LOG_FILA_S:
+        return
+    if gadget.descartados_no_minuto or gadget.substituidos_no_minuto:
+        logger.info("pad_usb_fila_do_minuto", player=pad.player,
+                    descartados=gadget.descartados_no_minuto,
+                    substituidos=gadget.substituidos_no_minuto,
+                    janela_s=round(agora - gadget.minuto_desde, 1))
+    gadget.minuto_desde = agora
+    gadget.descartados_no_minuto = 0
+    gadget.substituidos_no_minuto = 0
 
 
 def filas_dos_gadgets() -> list[dict[str, Any]]:
@@ -3035,6 +3074,7 @@ def filas_dos_gadgets() -> list[dict[str, Any]]:
             "maior_fundura": gadget.maior_fundura,
             "maior_idade_ms": round(max(gadget.maior_idade_s, idade) * 1000.0, 1),
             "descartados": gadget.descartados,
+            "substituidos": gadget.substituidos,
         })
     return sorted(filas, key=lambda f: f["player"] if isinstance(f["player"], int) else 0)
 

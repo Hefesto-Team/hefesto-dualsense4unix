@@ -188,6 +188,27 @@
    "antigos": [
     "tests/unit/test_um_gadget_que_nao_enumera_nao_condena_os_outros.py"
    ]
+  },
+  {
+   "o_que": "a amostra nova toma o lugar da que espera no gadget, e o rádio no ritmo medido não perde entrada",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        if fila and _so_a_amostra_muda(fila[-1][1], report):\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o relatório de saída com id estranho conta no gadget como no uhid",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "            return False\n        evento = (\n",
+   "para": "            return False\n        if report[0] != _OUTPUT_REPORT_USB:\n            continue\n        evento = (\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o diário diz por minuto quantos relatórios saíram da fila do gadget",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "    if gadget.descartados_no_minuto or gadget.substituidos_no_minuto:\n",
+   "para": "    if False:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

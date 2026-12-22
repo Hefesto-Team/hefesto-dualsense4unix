@@ -2480,7 +2480,8 @@ class TestOVpadNasceNoGadget:
                     break
                 time.sleep(0.02)
             assert pedidos and pedidos[-1] != (0, 0)
-            assert pad.ff_report_estranho_count == 0
+            assert pad.ff_report_estranho_count == 1
+            assert pad.ff_report_estranho_amostra == (0x08, 47)
             assert ("warning", "pad_usb_leitura_falhou") not in espiao.eventos
         finally:
             pad.stop()
