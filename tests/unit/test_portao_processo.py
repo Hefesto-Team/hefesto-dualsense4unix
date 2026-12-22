@@ -968,8 +968,15 @@ def test_o_readme_e_o_citation_dao_o_mesmo_credito(tmp_path: Path) -> None:
     assert _o_credito_diverge(RAIZ) == []
     nomes = [a["nome"] for a in _montador_do_site().autores(RAIZ)]
     assert nomes == ["Vitória Maria", "André Farias", "Johnathan", "João V. Farias"]
-    for arquivo in ("CITATION.cff", "README.md", "pyproject.toml", "CHANGELOG.md"):
+    for arquivo in ("CITATION.cff", "README.md", "pyproject.toml", "CHANGELOG.md", ".github/repositorio.yml",
+                    "scripts/check_version_consistency.py", "scripts/release/_comum.py", "scripts/release/versao.py"):
+        (tmp_path / arquivo).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(RAIZ / arquivo, tmp_path / arquivo)
+    mudas = tmp_path / "CHANGELOG.md"
+    mudas.write_text("## [0.9.5.99] — 2027-01-02\n\n" + mudas.read_text(encoding="utf-8"), encoding="utf-8")
+    r = subprocess.run([sys.executable, str(tmp_path / "scripts/release/versao.py"), "--raiz", str(tmp_path), "gravar",
+                        "0.9.5.99", "--data", "2027-01-02"], capture_output=True, text=True, check=False, timeout=60)
+    assert r.returncode == 0 and _o_credito_diverge(tmp_path) == [], r.stdout + r.stderr
     citacao = tmp_path / "CITATION.cff"
     citacao.write_text(citacao.read_text(encoding="utf-8").replace('version: "', 'version: "9.', 1), encoding="utf-8")
     assert [r.split(":")[0] for r in _o_credito_diverge(tmp_path)] == ["version"]

@@ -19,6 +19,7 @@ VALIDA = re.compile(r"^\d+(?:\.\d+){1,3}$")
 COMMIT = re.compile(r"^(?P<tipo>[a-z]+)(?:\([^)]*\))?(?P<bang>!)?:\s")
 PYPROJECT = "pyproject.toml"
 PKGBUILD = "packaging/arch/PKGBUILD"
+CITACAO = "CITATION.cff"
 
 
 def carregar_conferencia(raiz: Path):  # type: ignore[no-untyped-def]
@@ -217,6 +218,13 @@ def plano_de_gravacao(raiz: Path, numero: str, data: str) -> list[tuple[str, str
             textos[rel] = atual[: m.start(1)] + alvo + atual[m.end(1):]
 
     trocar(PYPROJECT, "pyproject", r'^version\s*=\s*"([^"]+)"', traduzir=False)
+    if (raiz / CITACAO).is_file():
+        texto = originais.setdefault(CITACAO, (raiz / CITACAO).read_text(encoding="utf-8"))
+        for chave, valor in (("version", numero), ("date-released", data)):
+            texto, n = re.subn(rf'^({chave}:[ \t]*)"?[^"\n]*"?[ \t]*$', rf'\g<1>"{valor}"', texto, count=1, flags=re.M)
+            if not n:
+                raise SystemExit(f"{CITACAO}: falta a linha `{chave}:`")
+        textos[CITACAO] = texto
     for rotulo, rel, padrao in conf._TARGETS:
         trocar(rel, rotulo, padrao)
     if (raiz / SPEC).is_file():
