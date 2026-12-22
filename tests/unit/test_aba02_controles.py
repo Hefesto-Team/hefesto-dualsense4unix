@@ -801,6 +801,8 @@ def test_o_cartao_desenha_o_touchpad_a_luz_o_led_e_os_cliques_com_os_glifos_da_c
 def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
     from playwright.sync_api import sync_playwright
 
+    from hefesto_dualsense4unix.interface import aba02
+
     ler = """() => {
       const c = document.querySelector('.ctl.card[data-controle="p1"]');
       const cor = el => getComputedStyle(el).fill;
@@ -836,7 +838,7 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
     assert meio != esq and esq == dire == antes["pontos"][0], (
         f"o dedo no meio não acende só o ponto do meio: {depois['pontos']}")
     caixa, desenho = antes["barra"]
-    assert round(caixa[2]) == a02.ALTURA_DA_BARRA_DE_LUZ and caixa[0] <= desenho[0] and desenho[1] <= caixa[1], (
+    assert round(caixa[2]) == aba02.ALTURA_DA_BARRA_DE_LUZ and caixa[0] <= desenho[0] and desenho[1] <= caixa[1], (
         f"o glifo da barra de luz cresce o cartão: a caixa {caixa}, o desenho {desenho}")
 
 
