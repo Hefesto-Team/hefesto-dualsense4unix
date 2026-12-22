@@ -275,3 +275,28 @@
       document.querySelectorAll('label[role=radio],label[role=checkbox]').forEach(estado);
   });
 })();
+(() => {
+  const MINIMO = 2.2;
+  const GLIFO = 'svg.ds[style*="color"]';
+  const rgb = c => { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || ''); return m && (m[4] === undefined || +m[4] > 0) ? [+m[1], +m[2], +m[3]] : null; };
+  const luz = c => c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const razao = (a, b) => { const x = luz(a), y = luz(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const fundo = el => { for (let e = el.parentElement; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c) return c; } return [255, 255, 255]; };
+  const contornar = el => {
+    const cor = rgb(getComputedStyle(el).color), traco = el.querySelector(':scope > use:not(.contorno)');
+    if (!cor || !traco) return;
+    const fraco = razao(cor, fundo(el)) < MINIMO, feito = el.querySelector(':scope > use.contorno');
+    if (fraco && !feito) { const c = traco.cloneNode(); c.setAttribute('class', 'contorno'); el.insertBefore(c, traco); }
+    else if (!fraco && feito) feito.remove();
+    el.toggleAttribute('data-contorno', fraco);
+  };
+  let marcado = false;
+  const varrer = () => { marcado = false; document.querySelectorAll(GLIFO).forEach(contornar); };
+  window.__hefContorno = varrer;
+  const pedir = () => { if (!marcado) { marcado = true; setTimeout(varrer, 120); } };
+  varrer();
+  addEventListener('load', varrer);
+  const traz = n => n.nodeType === 1 && (n.matches(GLIFO) || !!n.querySelector(GLIFO));
+  new MutationObserver(ms => { if (ms.some(m => m.type === 'childList' ? Array.prototype.some.call(m.addedNodes, traz) : m.target.matches(GLIFO))) pedir(); })
+    .observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['style']});
+})();

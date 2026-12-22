@@ -5721,3 +5721,99 @@ def test_a_grade_do_o_que_e_cabe_sem_rolar_em_duas_colunas_iguais(vista) -> None
     assert lido["corpo_pede"] <= lido["corpo_tem"] + 1
     assert lido["painel_pede"] <= lido["painel_tem"] + 1
     assert lido["dentro"] and lido["inteiros"] and lido["cabe"], json.dumps(lido)
+
+
+FOLHA_CLARA_DE_TESTE = (":root{--app-bg:#eef0f5 !important;--panel:#ffffff !important;--elevated:#f5f6fa !important;"
+                        "--border-sutil:#e1e4ec !important;--fg:#1c1e29 !important;--texto-suave:#383c4c !important;"
+                        "--texto-mudo:#545a70 !important}")
+
+
+def _plasticos_conhecidos() -> dict[str, str]:
+    import csv
+
+    from hefesto_dualsense4unix.integrations import cor_do_plastico
+
+    with open(cor_do_plastico.TABELA_DAS_CORES, encoding="utf-8") as f:
+        ids = sorted({linha["id"] for linha in csv.DictReader(f)})
+    cores = {i: a08_aprovado._hex_do_plastico(i) for i in ids}
+    return {i: c for i, c in cores.items() if c}
+
+
+def _medir_os_glifos(folha: str, cores: dict[str, str]) -> str:
+    glifos = "".join(f'<li data-mk="{i}">{a08_aprovado._silhueta({"cor": c})}</li>' for i, c in cores.items())
+    return r"""(function(folha, glifos){
+  if(folha){ var s = document.createElement('style'); s.textContent = folha; document.head.appendChild(s); }
+  document.getElementById('cx8-3').checked = true;
+  var o = document.querySelector('.ar-rot.onda[data-fonte="E1"]'); o.classList.add('mostra');
+  var d = o.querySelector('.onda-detalhe'), ul = document.createElement('ul'); ul.innerHTML = glifos; d.appendChild(ul);
+  window.__hefContorno();
+  var fundo = function(e){ for(e = e.parentElement; e; e = e.parentElement){ var c = getComputedStyle(e).backgroundColor;
+    if(c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) return c; } return 'rgb(255, 255, 255)'; };
+  return JSON.stringify(Array.prototype.map.call(ul.querySelectorAll('li'), function(li){
+    var s = li.querySelector('svg'), c = s.querySelector('use.contorno');
+    return {id: li.getAttribute('data-mk'), cor: getComputedStyle(s).color, fundo: fundo(s),
+            contorno: c ? getComputedStyle(c).stroke : '', largura: c ? parseFloat(getComputedStyle(c).strokeWidth) : 0,
+            traco: parseFloat(getComputedStyle(s.querySelector('use:not(.contorno)')).strokeWidth)}; }));
+})(""" + json.dumps(folha) + ", " + json.dumps(glifos) + ")"
+
+
+def _rgb(css: str) -> tuple[int, int, int]:
+    r, g, b = (int(float(x)) for x in re.findall(r"[\d.]+", css)[:3])
+    return r, g, b
+
+
+def test_o_minimo_do_contorno_e_o_mesmo_da_borda_do_plastico() -> None:
+    from hefesto_dualsense4unix.integrations import cor_do_plastico
+    from hefesto_dualsense4unix.interface import janela
+
+    js = (pathlib.Path(a08_aprovado.__file__).parents[1] / "base-comum.js").read_text(encoding="utf-8")
+    assert float(re.search(r"const MINIMO = ([\d.]+);", js).group(1)) == cor_do_plastico.RAZAO_DA_BORDA
+    assert "__hefContorno" in janela.CONTORNAR_DE_NOVO
+
+    class Folhas:
+        def remove_all_style_sheets(self) -> None:
+            return None
+
+    class Ponte:
+        def __init__(self) -> None:
+            self.ucm = Folhas()
+            self.rodados: list[str] = []
+
+        def _por_as_folhas(self) -> None:
+            return None
+
+        def rodar(self, js: str) -> None:
+            self.rodados.append(js)
+
+    ponte = Ponte()
+    janela.PonteDaTela.trocar_o_tema(ponte, "", None)
+    assert ponte.rodados == [janela.CONTORNAR_DE_NOVO]
+
+
+@pytest.mark.parametrize("tema", ["escuro", "claro"])
+def test_o_controle_de_toda_cor_conhecida_aparece_nos_dois_temas(tema) -> None:
+    from hefesto_dualsense4unix.integrations.cor_do_plastico import RAZAO_DA_BORDA
+    from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
+
+    if not PAGINA_aprovado.exists():
+        pytest.skip("a 08 não foi gerada")
+    cores = _plasticos_conhecidos()
+    assert {"white", "cosmic-red", "starlight-blue"} <= set(cores)
+    lido = _no_webkit(PAGINA_aprovado, VISTA, [_medir_os_glifos(FOLHA_CLARA_DE_TESTE if tema == "claro" else "", cores)])[0]
+    glifos = json.loads(lido) if isinstance(lido, str) else lido
+    assert len(glifos) == len(cores)
+    somem, contornados = [], []
+    for g in glifos:
+        fundo, proprio = _rgb(g["fundo"]), razao_contraste(_rgb(g["cor"]), _rgb(g["fundo"]))
+        if g["contorno"]:
+            contornados.append(g["id"])
+            assert proprio < RAZAO_DA_BORDA and g["largura"] > g["traco"]
+            if razao_contraste(_rgb(g["contorno"]), fundo) < 4.5:
+                somem.append(g["id"])
+        elif proprio < RAZAO_DA_BORDA:
+            somem.append(g["id"])
+    assert somem == []
+    if tema == "claro":
+        assert "white" in contornados
+    else:
+        assert "white" not in contornados

@@ -68,6 +68,9 @@ def _dizer_uma_vez(quem: str, frases: tuple[str, ...]) -> None:
         print(f"[tema] {frase}", file=sys.stderr)
 
 
+CONTORNAR_DE_NOVO = "window.__hefContorno && window.__hefContorno()"
+
+
 def folha_do_tema() -> str:
     casa = _tema_das_mods.tema_da_casa()
     _dizer_uma_vez("tema", (casa.recusa, *casa.avisos))
@@ -727,6 +730,7 @@ class PonteDaTela:
         if meu_css is not None:
             self.meu_css = meu_css
         self._por_as_folhas()
+        self.rodar(CONTORNAR_DE_NOVO)
 
     @staticmethod
     def _calar_o_menu_do_webkit(_view: Any, _menu: Any, _evento: Any, _resultado: Any) -> bool:
