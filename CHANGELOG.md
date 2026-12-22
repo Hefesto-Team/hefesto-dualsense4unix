@@ -236,7 +236,7 @@ A instalação foi provada em Arch, Debian, Fedora, openSUSE Tumbleweed e Pop!_O
 ### Corrigido
 
 - A vibração que o jogo já parou não volta quando a háptica fina troca de caminho no meio da partida.
-- O controle virtual pelo cabo descarta a entrada atrasada em vez de acumular, e o jogo responde na hora (contribuição de Haktakai).
+- O controle virtual pelo cabo descarta a entrada atrasada em vez de acumular, e o jogo responde na hora (contribuição de Johnathan).
 - Na aba Jogar, o botão da rota do alto-falante acende sempre a rota que o controle está usando.
 - A janela de Atualizações e o ícone da bandeja funcionam no Python 3.10.
 - O pacote do Nix volta a compilar, e o do Fedora instala no 44 e no 45.
