@@ -3183,11 +3183,10 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             RUMBLE_APLICADO,
             RUMBLE_RECUSADO_ALVO_AUSENTE,
             RUMBLE_RECUSADO_MODO_NATIVO,
-            a_extensao_vence_o_nativo,
             escrever_com_a_forca,
             escrever_rumble_no_dono,
             fixar_par,
-            modo_nativo_manda_nos_motores,
+            o_nativo_recusa_o_rumble,
         )
 
         weak = params.get("weak")
@@ -3201,8 +3200,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             self, "rumble.set", uniq or uniq_do_alvo_de_output(self.controller), (weak, strong)
         )
         daemon_cfg = getattr(self.daemon, "config", None) if self.daemon else None
-        if modo_nativo_manda_nos_motores(self.daemon) and not a_extensao_vence_o_nativo(
-                self.daemon, params, uniq):
+        if o_nativo_recusa_o_rumble(self.daemon, params, uniq):
             par_de_pe = getattr(daemon_cfg, "rumble_active", None)
             logger.warning(
                 "rumble_set_recusado_modo_nativo",

@@ -84,8 +84,8 @@
   {
    "o_que": "no modo nativo o rumble pedido é recusado com motivo, distinguível do aplicado",
    "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "                self.daemon, params, uniq):\n            par_de_pe = getattr(daemon_cfg, \"rumble_active\", None)\n",
-   "para": "                self.daemon, params, uniq) and False:\n            par_de_pe = getattr(daemon_cfg, \"rumble_active\", None)\n",
+   "de": "        if o_nativo_recusa_o_rumble(self.daemon, params, uniq):\n            par_de_pe = getattr(daemon_cfg, \"rumble_active\", None)\n",
+   "para": "        if False:\n            par_de_pe = getattr(daemon_cfg, \"rumble_active\", None)\n",
    "antigos": [
     "tests/unit/test_nativo_rumble_01_a_recusa_com_motivo.py"
    ]
@@ -252,9 +252,9 @@
   },
   {
    "o_que": "no Nativo, o rumble.set da extensão vale onde a Vibração é dela",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "        if modo_nativo_manda_nos_motores(self.daemon) and not a_extensao_vence_o_nativo(\n                self.daemon, params, uniq):\n",
-   "para": "        if modo_nativo_manda_nos_motores(self.daemon):\n",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/rumble.py",
+   "de": "    return modo_nativo_manda_nos_motores(daemon) and not a_extensao_vence_o_nativo(\n        daemon, params, uniq)\n",
+   "para": "    return modo_nativo_manda_nos_motores(daemon)\n",
    "antigos": []
   },
   {

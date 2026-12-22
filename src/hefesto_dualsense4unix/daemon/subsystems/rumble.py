@@ -399,6 +399,11 @@ def a_extensao_vence_o_nativo(daemon: Any, params: dict[str, Any], uniq: str | N
     return True
 
 
+def o_nativo_recusa_o_rumble(daemon: Any, params: dict[str, Any], uniq: str | None) -> bool:
+    return modo_nativo_manda_nos_motores(daemon) and not a_extensao_vence_o_nativo(
+        daemon, params, uniq)
+
+
 def modo_nativo_manda_nos_motores(daemon: Any) -> bool:
     if daemon is None:
         return False
@@ -431,6 +436,7 @@ __all__ = [
     "escrever_rumble_no_dono",
     "fixar_par",
     "modo_nativo_manda_nos_motores",
+    "o_nativo_recusa_o_rumble",
     "par_fixado_vale_para",
     "pares_fixados",
     "reassert_rumble",
