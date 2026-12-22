@@ -204,6 +204,13 @@
       "sairam": [
         "tests/unit/test_portao_desenho.py::test_cada_botao_de_sistema_do_xbox_tem_um_icone_no_centro_da_tinta"
       ]
+    },
+    {
+      "o_que": "o desenho único do touchpad sem o contorno no controle branco é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "  .ctl[data-contorno] .unico > .desenho > .gl,.stick",
+      "para": "  .ctl[data-contorno] .nada,.stick",
+      "antigos": []
     }
   ],
   "nao_mordem": []

@@ -116,6 +116,76 @@
       "antigos": [
         "tests/unit/test_a02_o_botao_confessa_o_alvo_e_o_som_confirma.py"
       ]
+    },
+    {
+      "o_que": "o LED do jogador que sai do desenho único do touchpad é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "f\"{lampadas_do_jogador(jogador)}</g></g></svg>\")",
+      "para": "f\"</g></g></svg>\")",
+      "antigos": []
+    },
+    {
+      "o_que": "as laterais da barra de luz que saem do desenho único são acusadas",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "barra = \"\".join(_LATERAIS)",
+      "para": "barra = \"\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o contorno da barra que acende ao contrário da escolha A_BARRA_ACENDE_O_CONTORNO é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "    if A_BARRA_ACENDE_O_CONTORNO:\n",
+      "para": "    if not A_BARRA_ACENDE_O_CONTORNO:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "as laterais da barra pintadas com a tinta do LED, e não com a cor da barra, são acusadas",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": ".unico .barra-luz path{fill:currentColor;",
+      "para": ".unico .barra-luz path{fill:var(--led-aceso);",
+      "antigos": []
+    },
+    {
+      "o_que": "o LED aceso pintado com a tinta do apagado é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/monta.py",
+      "de": ".luzinhas rect.on{fill:var(--led-aceso)}",
+      "para": ".luzinhas rect.on{fill:var(--led-apagado)}",
+      "antigos": []
+    },
+    {
+      "o_que": "o LED do jogador que não acende pelo estado vivo é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "data-campo=\"lampadas\" data-hef-alvo=\"html\" transform",
+      "para": "transform",
+      "antigos": []
+    },
+    {
+      "o_que": "o dedo no touchpad que não acende o ponto da região é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "  .desenho:has(.todo-terca.on[",
+      "para": "  .nada:has(.todo-terca.on[",
+      "antigos": []
+    },
+    {
+      "o_que": "a caixa única do touchpad menor que as três caixas de antes é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": " + str(ALTURA_DA_LUZ_E_DO_LED_DE_ANTES) + ",
+      "para": " + str(0) + ",
+      "antigos": []
+    },
+    {
+      "o_que": "o LED do jogador pintado com a cor da barra de luz é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/monta.py",
+      "de": ".luzinhas rect.on{fill:var(--led-aceso)}",
+      "para": ".luzinhas rect.on{fill:#f1a33c}",
+      "antigos": []
+    },
+    {
+      "o_que": "a conta do molde que parte de um card mais alto que o medido na vista do desenho é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "ALTURA_DO_CARD = 267\n",
+      "para": "ALTURA_DO_CARD = 304\n",
+      "antigos": []
     }
   ],
   "nao_mordem": []

@@ -89,6 +89,20 @@
       "antigos": [
         "tests/unit/test_os_coracoes_nao_seguram_o_tique.py"
       ]
+    },
+    {
+      "o_que": "a faixa do nome do controle que volta à borda do plástico é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/monta.py",
+      "de": "border:1px solid var(--linha);border-radius:7px;line-height:28px;",
+      "para": "border:2px solid var(--plastico, var(--border-forte));border-radius:7px;line-height:26px;",
+      "antigos": []
+    },
+    {
+      "o_que": "a faixa do nome do controle que volta a receber o --plastico que nada nela lê é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/monta.py",
+      "de": "return f'<span class=\"nome-do-controle\">{miolo}</span>'",
+      "para": "return f'<span class=\"nome-do-controle\" data-campo=\"plastico\" data-hef-alvo=\"plastico\">{miolo}</span>'",
+      "antigos": []
     }
   ],
   "nao_mordem": []
