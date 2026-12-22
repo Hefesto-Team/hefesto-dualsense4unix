@@ -1171,7 +1171,7 @@ A medição completa, com as cinco janelas e as medianas, está em
 
 **O que o SDL declara ao jogo — MEDIDO em 02/11/2026** (a Forja, sobre a SDL3
 3.4.14 que a Steam distribui): DualSense por USB 250 Hz, por Bluetooth 1000 Hz, e
-**Edge por USB 1000 Hz**. Desde 22/12/2026 (D-2212-O-PAD-VIRTUAL-VESTE-SO-O-DUALSENSE-COMUM) o gamepad virtual
+**Edge por USB 1000 Hz**. Desde 22/12/2026 o gamepad virtual
 deste projeto se declara só **DualSense comum** (`VPAD_PRODUCT = PID_DO_PAD`, o `0x0CE6`, em
 `integrations/uhid_gamepad.py`), e o jogo vê 250 Hz declarados. Até ali ele vestia o Edge (`0x0DF2`) e o jogo via
 1000 Hz.
