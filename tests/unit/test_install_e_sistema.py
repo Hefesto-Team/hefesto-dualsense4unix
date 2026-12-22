@@ -3531,6 +3531,42 @@ def test_a_peca_preparada_so_conta_e_ganha_o_visto_depois_da_troca() -> None:
     assert at.ler_o_andamento()["pecas"][0]["selo"] == at.FILA, "sem a troca, volta à fila"
 
 
+@pytest.mark.usefixtures("lar_i12")
+@pytest.mark.usefixtures("trava_da_rede_i12")
+def test_o_parar_com_a_peca_preparada_nunca_a_deu_por_feita(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    diario: list[str] = []
+    base = _peca_i12(diario, "py", para="1.1")
+    depois = _peca_i12(diario, "outra", para="1.1")
+    gravados: list[tuple[str, int]] = []
+    gravar = at._gravar_json
+
+    def espiar(caminho: Path, dado: dict[str, Any]) -> None:
+        if caminho.name == at.ARQUIVO_DO_ANDAMENTO and dado.get("pecas"):
+            gravados.append((dado["pecas"][0]["selo"], dado["total"]["feitas"]))
+        gravar(caminho, dado)
+
+    def parar(_passo: at.Passo, _dados: dict[str, Any]) -> Any:
+        (at._runtime() / at.PEDIDO_DE_PARAR).touch()
+
+    lista = [at.Peca("py", "PY", "dica", "todos", base.versoes, base.baixar, base.instalar,
+                     base.aplicar, base.voltar, reinicia_o_servico=False,
+                     trocar=lambda _d: diario.append("py:trocar")),
+             at.Peca("outra", "OUTRA", "dica", "todos", depois.versoes, parar, depois.instalar,
+                     depois.aplicar, depois.voltar, reinicia_o_servico=False)]
+    monkeypatch.setattr(at, "_gravar_json", espiar)
+    assert _rodar_i12(lista, ["py", "outra"]) == 2
+    assert "py:trocar" not in diario
+    assert at.PREPARADA in {s for s, _f in gravados}
+    assert all(s != at.PRONTA and f == 0 for s, f in gravados), gravados
+    fim = at.ler_o_andamento()
+    assert (fim["pecas"][0]["selo"], fim["total"]["feitas"]) == (at.FILA, 0)
+    corpo = tela.html_do_andamento(fim, rodando=False)
+    assert "ok" not in re.findall(r'class="mp-l ([a-z-]*)"', corpo) and "0 de 3" in corpo
+    assert "py: a fila parou antes da troca; fica como estava" in \
+        at.caminho_do_registro().read_text(encoding="utf-8")
+
+
 def test_a_contagem_do_andamento_conta_as_mesmas_linhas_que_a_lista_mostra() -> None:
     def linha(ident: str, selo: str) -> dict[str, Any]:
         return {"id": ident, "nome": ident.upper(), "de": "1", "para": "2", "etapas": {},

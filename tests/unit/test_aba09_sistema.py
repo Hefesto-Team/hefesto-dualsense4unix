@@ -1535,11 +1535,13 @@ def test_a_fila_parada_diz_parada_oferece_continuar_e_o_x_fecha(
     assert 'data-gesto="atualizacoes-continuar"' in corpo and 'data-dica="Fechar"' in corpo
     parando = tela_pergunta.html_do_andamento(_andamento("aplicando"), rodando=True, parando=True)
     assert tela_pergunta.PARANDO in parando and "disabled" in parando
-    soltas: list[list[str]] = []
-    monkeypatch.setattr(at, "soltar", lambda ids, **_k: soltas.append(list(ids)) or True)
+    soltas: list[tuple[list[str], list[str]]] = []
+    monkeypatch.setattr(at, "soltar", lambda ids, reinstalar=(), **_k: soltas.append(
+        (list(ids), list(reinstalar))) or True)
+    parada["pecas"][1]["fazer"] = at.REINSTALAR
     at._gravar_json(at._estado() / at.ARQUIVO_DO_ANDAMENTO, parada)
     _gesto("atualizacoes-continuar")
-    assert soltas == [["kernel", "proton"]]
+    assert soltas == [(["kernel"], ["proton"])], "a reinstalação pedida segue pedida"
 
 
 @pytest.mark.usefixtures("lar_pergunta")

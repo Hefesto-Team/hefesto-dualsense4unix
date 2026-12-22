@@ -925,9 +925,10 @@ def _rodar_a_peca(peca: Peca, versoes: Versoes, andamento: _Andamento,
         if peca.id in anteriores:
             anteriores[peca.id]["dados"] = dados
             _gravar_json(_estado() / ARQUIVO_DAS_ANTERIORES, anteriores)
-    linha["selo"] = PRONTA
+    preparada = peca.trocar is not None and not reinstala
+    linha["selo"] = PREPARADA if preparada else PRONTA
     _anotar(f"{peca.id}: {versoes.instalada} reinstalada" if reinstala
-            else f"{peca.id}: {_de_para(versoes)} pronta")
+            else f"{peca.id}: {_de_para(versoes)} {'preparada' if preparada else 'pronta'}")
     andamento.gravar()
     return None
 
@@ -1118,10 +1119,7 @@ def rodar(
             espera = _rodar_a_peca(peca, versoes[peca.id], andamento, agora, jogo_aberto, vez,
                                    maquina=maquina, inibidor=inibidor)
             linha = andamento.peca(peca.id)
-            if peca.trocar is not None and linha.get("selo") == PRONTA \
-                    and linha.get("fazer") == SUBIR:
-                linha["selo"] = PREPARADA
-                andamento.gravar()
+            if linha.get("selo") == PREPARADA:
                 por_trocar[peca.id] = (peca, vez)
             if vez.dados.get("reiniciou") and andamento.peca(peca.id).get("selo") == PRONTA:
                 reiniciadas.update(_prontas(andamento))
