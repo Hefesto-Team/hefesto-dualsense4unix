@@ -906,6 +906,54 @@ def test_a_jogar_do_pacote_sai_acesa_pela_carga_do_produto(tmp_path, monkeypatch
     assert acesa == []
 
 
+def _png_sem_svg_irmao(destino, nos, saida):
+    no_manifesto = {e["caminho"] for e in saida if e["tipo"].endswith("-svg")}
+    faltam = []
+    for no in nos:
+        for modo, pngs in no["png"].items():
+            for png in (p for p in pngs if "@" not in Path(p).name):
+                svg = f"{TELAS.PASTA}/{TELAS.SVG}/{modo}/{Path(png).stem}.svg"
+                if svg not in no.get("svg", {}).get(modo, []) or svg not in no_manifesto or not (
+                        destino / svg).is_file():
+                    faltam.append(png)
+    return faltam
+
+
+@pytest.mark.skipif(SEM_MOTOR, reason="sem Chrome ou sem pdftocairo: o SVG da tela não tem motor")
+def test_todo_png_de_tela_tem_o_svg_irmao_a_jogar_dos_primeiros_passos_inclusive(tmp_path, monkeypatch):
+    from playwright.sync_api import sync_playwright
+
+    from hefesto_dualsense4unix.interface.folha_da_casa import VISTA_DO_DESENHO
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
+    pagina, destino = _pagina_gerada(tmp_path, "aba01"), tmp_path / "pacote"
+    item = {"nome": pagina.stem, "arquivo": pagina.name, "origem": "aba01.py", "rola": {}, "png": {},
+            "svg": {}, "html": {}}
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch(executable_path=TELAS._navegador(), args=["--no-sandbox"])
+        largura, altura = VISTA_DO_DESENHO
+        pg = nav.new_page(viewport={"width": largura, "height": altura})
+        pg.goto(pagina.as_uri())
+        pg.wait_for_function(TELAS.ESPERA_DOIS_QUADROS)
+        saida = TELAS._retratar_a_pendente(pg, item, destino, "claro", 1, VISTA_DO_DESENHO, tmp_path)
+        TELAS.acender(pg, TELAS._pintor(RAIZ), TELAS.carga_de_exemplo())
+        saida += TELAS._retratar_a_tela(pg, item, destino, "claro", 1, VISTA_DO_DESENHO, {}, tmp_path)
+        nav.close()
+    pendente = item[TELAS.PENDENTE]
+    assert pendente["png"]["claro"] and "tela-pendente-svg" in {e["tipo"] for e in saida}, saida
+    assert _png_sem_svg_irmao(destino, [item, pendente], saida) == []
+
+
+def test_a_volta_reconhece_a_jogar_dos_primeiros_passos_pelo_nome(tmp_path):
+    telas = tmp_path / TELAS.PASTA
+    (telas / TELAS.VOLTA).mkdir(parents=True)
+    (telas / TELAS.INDICE).write_text(json.dumps({"telas": [
+        {"nome": "01-jogar", TELAS.PENDENTE: {"nome": f"01-jogar-{TELAS.PENDENTE}"}}]}), encoding="utf-8")
+    (telas / TELAS.VOLTA / f"01-jogar-{TELAS.PENDENTE}-claro.pdf").write_bytes(b"%PDF-1.4\n")
+    (linha,) = TELAS.importar(RAIZ, tmp_path, aplicar=False)
+    assert linha.endswith(f"para a tela 01-jogar-{TELAS.PENDENTE}; fica no pacote, a tela muda pelo mockup escolhido")
+
+
 _MOLDE_DAS_VARIAVEIS = importlib.util.spec_from_file_location("design_tokens", RAIZ / "scripts" / "design_tokens.py")
 TOKENS_DO_DESENHO = importlib.util.module_from_spec(_MOLDE_DAS_VARIAVEIS)
 sys.modules.setdefault("design_tokens", TOKENS_DO_DESENHO)

@@ -404,12 +404,13 @@ def _entrada(caminho: Path, destino: Path, tipo: str, origem: str, figma: str) -
 
 
 def _svg_da_tela(pg: Any, item: dict[str, Any], destino: Path, modo: str, nome: str,
-                 tamanho: tuple[int, int], trabalho: Path) -> dict[str, str]:
+                 tamanho: tuple[int, int], trabalho: Path, tipo: str = "tela-svg",
+                 origem: str = "") -> dict[str, str]:
     svg = destino / PASTA / SVG / modo / f"{nome}.svg"
     svg.parent.mkdir(parents=True, exist_ok=True)
     svg.write_text(_svg_da_vista(pg, trabalho, *tamanho), encoding="utf-8")
     item["svg"].setdefault(modo, []).append(svg.relative_to(destino).as_posix())
-    return _entrada(svg, destino, "tela-svg", item["origem"], FIGMA_DO_SVG)
+    return _entrada(svg, destino, tipo, origem or item["origem"], FIGMA_DO_SVG)
 
 
 def _retratar_a_tela(pg: Any, item: dict[str, Any], destino: Path, modo: str, escala: int,
@@ -454,16 +455,25 @@ def _retratar_a_tela(pg: Any, item: dict[str, Any], destino: Path, modo: str, es
 
 
 def _retratar_a_pendente(pg: Any, item: dict[str, Any], destino: Path, modo: str,
-                         escala: int) -> dict[str, str]:
+                         escala: int, janela: tuple[int, int],
+                         trabalho: Path) -> list[dict[str, str]]:
     sufixo = "" if escala == 1 else f"@{escala}x"
-    png = destino / PASTA / modo / f"{item['nome']}-{PENDENTE}{sufixo}.png"
+    nome = f"{item['nome']}-{PENDENTE}"
+    png = destino / PASTA / modo / f"{nome}{sufixo}.png"
     png.parent.mkdir(parents=True, exist_ok=True)
     pg.screenshot(path=str(png), full_page=True, animations="disabled")
-    pendente = item.setdefault(PENDENTE, {"nome": f"{item['nome']}-{PENDENTE}",
-                                          "faz": FAZ_DA_PENDENTE, "png": {}})
+    pendente = item.setdefault(PENDENTE, {"nome": nome, "faz": FAZ_DA_PENDENTE, "png": {},
+                                          "svg": {}})
     pendente["png"].setdefault(modo, []).append(png.relative_to(destino).as_posix())
-    return _entrada(png, destino, f"tela-pendente-png{sufixo}", item["origem"],
-                    FIGMA_DA_PENDENTE)
+    saida = [_entrada(png, destino, f"tela-pendente-png{sufixo}", item["origem"],
+                      FIGMA_DA_PENDENTE)]
+    if escala == 1:
+        largura, altura = janela
+        documento = int(pg.evaluate(ALTURA_DO_DOCUMENTO))
+        saida.append(_svg_da_tela(pg, pendente, destino, modo, nome,
+                                  (largura, max(altura, documento)), trabalho,
+                                  "tela-pendente-svg", item["origem"]))
+    return saida
 
 
 def retratar(raiz: Path, destino: Path, trabalho: Path) -> list[dict[str, str]]:
@@ -526,8 +536,8 @@ def retratar(raiz: Path, destino: Path, trabalho: Path) -> list[dict[str, str]]:
                                 pg.add_style_tag(content=folhas[modo])
                             pg.wait_for_function(ESPERA_DOIS_QUADROS)
                             if pagina.stem == JOGAR:
-                                saida.append(_retratar_a_pendente(pg, item, destino, modo,
-                                                                  escala))
+                                saida += _retratar_a_pendente(pg, item, destino, modo, escala,
+                                                              (largura, altura), trabalho)
                             apagados = acender(pg, pintor, carga)
                             if apagados:
                                 raise SystemExit(f"{nome} ({modo}) sai apagada: "
@@ -574,8 +584,10 @@ def _telas_conhecidas(pacote: Path) -> list[str]:
         dados = json.loads((pacote / PASTA / INDICE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    return sorted((str(t.get("nome", "")) for t in dados.get("telas", [])), key=len,
-                  reverse=True)
+    telas = dados.get("telas", [])
+    nomes = [t.get("nome", "") for t in telas] + [t[PENDENTE].get("nome", "") for t in telas
+                                                  if isinstance(t.get(PENDENTE), dict)]
+    return sorted(map(str, nomes), key=len, reverse=True)
 
 
 def importar(raiz: Path, pacote: Path, aplicar: bool) -> list[str]:
