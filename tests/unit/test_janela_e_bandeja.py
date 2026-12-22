@@ -1216,3 +1216,60 @@ def test_a_lista_da_escolha_e_a_dica_nativa_saem_nas_cores_da_casa_em_todo_tema_
             assert _fundo_gtk(do_dialogo) == do_tema[0], "a lista do diálogo de arquivo mudou"
             assert _fundo_gtk(dica) == _rgba("#1b1c25") != do_tema[1], (nome, escuro)
             jn._PECAS_DA_TELA[0].load_from_data(b"")
+
+
+_SESSAO_DE_MENTIRA = """
+import json, sys
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+from hefesto_dualsense4unix.interface import tema_da_sessao as tema
+ajustes = Gtk.Settings.get_default()
+ajustes.set_property("gtk-theme-name", sys.argv[1])
+devolveu = tema.adotar_o_tema_da_sessao()
+adotado = ajustes.get_property("gtk-theme-name")
+tema.pedir_a_variante_escura()
+caminho = Gtk.WidgetPath()
+for nome, classe in (("window", "background"), ("treeview", "view")):
+    indice = caminho.append_type(Gtk.Widget)
+    caminho.iter_set_object_name(indice, nome)
+    caminho.iter_add_class(indice, classe)
+contexto = Gtk.StyleContext()
+contexto.set_path(caminho)
+cor = contexto.get_property("background-color", Gtk.StateFlags.NORMAL)
+print(json.dumps({"devolveu": devolveu, "adotado": adotado, "final": ajustes.get_property("gtk-theme-name"),
+                  "luz": 0.2126 * cor.red + 0.7152 * cor.green + 0.0722 * cor.blue}))
+"""
+
+
+def _abrir_na_sessao(lar: Path, gsettings: str, aberto: str) -> dict[str, Any]:
+    import json
+    import subprocess
+
+    import hefesto_dualsense4unix
+
+    chaves = lar / "cfg" / "glib-2.0" / "settings" / "keyfile"
+    chaves.parent.mkdir(parents=True, exist_ok=True)
+    chaves.write_text(f"[org/gnome/desktop/interface]\ngtk-theme='{gsettings}'\n", encoding="utf-8")
+    tema_instalado = lar / "dados" / "themes" / "MeuTema" / "gtk-3.0" / "gtk.css"
+    tema_instalado.parent.mkdir(parents=True, exist_ok=True)
+    tema_instalado.write_text("window { background-color: #ffffff; }\n", encoding="utf-8")
+    ambiente = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "GTK_THEME")}
+    ambiente.update(HOME=str(lar), XDG_CONFIG_HOME=str(lar / "cfg"), XDG_DATA_HOME=str(lar / "dados"),
+                    GSETTINGS_BACKEND="keyfile", GDK_BACKEND="x11",
+                    PYTHONPATH=str(Path(hefesto_dualsense4unix.__file__).parents[1]))
+    feito = subprocess.run([sys.executable, "-c", _SESSAO_DE_MENTIRA, aberto], env=ambiente,
+                           capture_output=True, text=True, timeout=60, check=False)
+    assert feito.returncode == 0, feito.stderr[-2000:]
+    return dict(json.loads(feito.stdout.strip().splitlines()[-1]))
+
+
+def test_o_alto_contraste_que_a_sessao_entregou_fica_e_escurece_com_a_casa(tmp_path: Path) -> None:
+    contraste = _abrir_na_sessao(tmp_path, "Adwaita", "HighContrast")
+    assert (contraste["devolveu"], contraste["adotado"]) == ("", "HighContrast"), contraste
+    assert contraste["final"] == "HighContrastInverse" and contraste["luz"] < 0.3, contraste
+    for de_dentro in ("Adwaita", "HighContrast", "HighContrastInverse"):
+        assert _abrir_na_sessao(tmp_path, "Adwaita", de_dentro)["luz"] < 0.3, de_dentro
+    for sem_tema in ("Adwaita", "TemaQueNaoExiste"):
+        cosmic = _abrir_na_sessao(tmp_path, "MeuTema", sem_tema)
+        assert (cosmic["devolveu"], cosmic["adotado"]) == ("MeuTema", "MeuTema"), (sem_tema, cosmic)

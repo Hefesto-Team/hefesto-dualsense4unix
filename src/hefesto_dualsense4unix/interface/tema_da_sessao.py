@@ -107,7 +107,11 @@ def adotar_o_tema_da_sessao() -> str:
     if settings is None:
         return ""
     try:
-        if (settings.get_property("gtk-theme-name") or "") == escolhido:
+        aberto = str(settings.get_property("gtk-theme-name") or "")
+        if aberto == escolhido:
+            return ""
+        if aberto != settings.find_property("gtk-theme-name").default_value and _tema_existe(aberto):
+            logger.info("tema_da_sessao_mantido", tema=aberto, gsettings=escolhido)
             return ""
         settings.set_property("gtk-theme-name", escolhido)
     except (TypeError, ValueError) as exc:
@@ -117,7 +121,8 @@ def adotar_o_tema_da_sessao() -> str:
     return escolhido
 
 
-TEMAS_DE_DENTRO_DO_GTK = frozenset({"Adwaita", "HighContrast", "HighContrastInverse"})
+ESCURO_DOS_TEMAS_DE_DENTRO = {"HighContrast": "HighContrastInverse",
+                              "HighContrastInverse": "HighContrastInverse"}
 
 TEMA_QUE_OBEDECE_A_VARIANTE = "Adwaita"
 
@@ -135,9 +140,26 @@ def _folhas_do_tema(nome: str) -> set[str]:
             for css in ("gtk.css", "gtk-dark.css") if (pasta / css).is_file()}
 
 
+def _folhas_de_dentro(nome: str) -> set[str]:
+    if not nome:
+        return set()
+    from gi.repository import Gio, GLib
+
+    try:
+        return set(Gio.resources_enumerate_children(f"/org/gtk/libgtk/theme/{nome}/", 0))
+    except GLib.Error:
+        return set()
+
+
+def _tema_existe(nome: str) -> bool:
+    return bool(_folhas_de_dentro(nome) or _folhas_do_tema(nome))
+
+
 def tema_que_pinta_escuro(nome: str) -> str:
-    if nome in TEMAS_DE_DENTRO_DO_GTK:
-        return nome
+    de_dentro = _folhas_de_dentro(nome)
+    if de_dentro:
+        return nome if "gtk-dark.css" in de_dentro else ESCURO_DOS_TEMAS_DE_DENTRO.get(
+            nome, TEMA_QUE_OBEDECE_A_VARIANTE)
     folhas = _folhas_do_tema(nome)
     if "gtk-dark.css" in folhas or (folhas and "-dark" in nome.lower()):
         return nome

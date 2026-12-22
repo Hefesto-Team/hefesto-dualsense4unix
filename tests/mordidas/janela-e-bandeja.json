@@ -554,6 +554,20 @@
    "de": "    tela = (f\"webkitwebview treeview.view {{ background-color: {fundo}; color: {letra}; }}\\n\"\n            f\"webkitwebview treeview.view:selected {{ background-color: {selecao}; \"\n",
    "para": "    tela = (f\"menu, .menu {{ background-color: {fundo}; color: {letra}; }}\\n\"\n            f\"menu menuitem:hover {{ background-color: {selecao}; \"\n",
    "antigos": []
+  },
+  {
+   "o_que": "o tema que a sessão entregou fica (o adotar escreve o gsettings por cima)",
+   "arquivo": "src/hefesto_dualsense4unix/interface/tema_da_sessao.py",
+   "de": "        if aberto != settings.find_property(\"gtk-theme-name\").default_value and _tema_existe(aberto):\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o alto contraste escurece com a casa (o tema de dentro sem folha escura fica claro)",
+   "arquivo": "src/hefesto_dualsense4unix/interface/tema_da_sessao.py",
+   "de": "        return nome if \"gtk-dark.css\" in de_dentro else ESCURO_DOS_TEMAS_DE_DENTRO.get(\n            nome, TEMA_QUE_OBEDECE_A_VARIANTE)\n",
+   "para": "        return nome\n",
+   "antigos": []
   }
  ]
 }
