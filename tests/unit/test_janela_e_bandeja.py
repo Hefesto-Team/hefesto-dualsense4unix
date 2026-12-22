@@ -1187,6 +1187,9 @@ def temas_gtk() -> Iterator[Any]:
         provedor.load_from_data(b"")
 
 
+A_DICA_NATIVA_VESTE_A_CAIXA_DA_DICA_DA_CASA = "D-2112-A-DICA-NATIVA-VESTE-A-CAIXA-DA-DICA-DA-CASA"
+
+
 def test_a_lista_da_escolha_e_a_dica_nativa_saem_nas_cores_da_casa_em_todo_tema_gtk(
         temas_gtk: Any) -> None:
     from gi.repository import WebKit2
@@ -1214,7 +1217,8 @@ def test_a_lista_da_escolha_e_a_dica_nativa_saem_nas_cores_da_casa_em_todo_tema_
             assert _fundo_gtk(lista) == _rgba(panel), (nome, escuro, folha)
             assert _fundo_gtk(lista, Gtk.StateFlags.SELECTED) == _rgba(selecao), (nome, escuro)
             assert _fundo_gtk(do_dialogo) == do_tema[0], "a lista do diálogo de arquivo mudou"
-            assert _fundo_gtk(dica) == _rgba("#1b1c25") != do_tema[1], (nome, escuro)
+            assert _fundo_gtk(dica) == _rgba("#1b1c25") != do_tema[1], (
+                A_DICA_NATIVA_VESTE_A_CAIXA_DA_DICA_DA_CASA, nome, escuro)
             jn._PECAS_DA_TELA[0].load_from_data(b"")
 
 
@@ -1264,6 +1268,9 @@ def _abrir_na_sessao(lar: Path, gsettings: str, aberto: str) -> dict[str, Any]:
     return dict(json.loads(feito.stdout.strip().splitlines()[-1]))
 
 
+O_TEMA_QUE_NAO_EXISTE_NAO_E_DA_SESSAO = "D-2112-O-TEMA-QUE-NAO-EXISTE-NAO-E-ESCOLHA-DA-SESSAO"
+
+
 def test_o_alto_contraste_que_a_sessao_entregou_fica_e_escurece_com_a_casa(tmp_path: Path) -> None:
     contraste = _abrir_na_sessao(tmp_path, "Adwaita", "HighContrast")
     assert (contraste["devolveu"], contraste["adotado"]) == ("", "HighContrast"), contraste
@@ -1272,7 +1279,11 @@ def test_o_alto_contraste_que_a_sessao_entregou_fica_e_escurece_com_a_casa(tmp_p
         assert _abrir_na_sessao(tmp_path, "Adwaita", de_dentro)["luz"] < 0.3, de_dentro
     for sem_tema in ("Adwaita", "TemaQueNaoExiste"):
         cosmic = _abrir_na_sessao(tmp_path, "MeuTema", sem_tema)
-        assert (cosmic["devolveu"], cosmic["adotado"]) == ("MeuTema", "MeuTema"), (sem_tema, cosmic)
+        assert (cosmic["devolveu"], cosmic["adotado"]) == ("MeuTema", "MeuTema"), (
+            O_TEMA_QUE_NAO_EXISTE_NAO_E_DA_SESSAO, sem_tema, cosmic)
+
+
+O_TAMANHO_PEDIDO_PASSA_SEM_LIMITE = "D-2112-O-TAMANHO-PEDIDO-POR-QUEM-CHAMA-PASSA-SEM-O-LIMITE-DA-TELA"
 
 
 def test_a_janela_nasce_com_a_barra_medida_e_dentro_da_area_util_da_tela() -> None:
@@ -1299,7 +1310,8 @@ def test_a_janela_nasce_com_a_barra_medida_e_dentro_da_area_util_da_tela() -> No
         pequena = jn.tamanho_da_janela(barra, (1366, 736))
         assert pequena["janela"] == (1212, 736) and pequena["piso"][1] <= 736, pequena
         assert pequena["vista"] == (1212, 736 - reservada), pequena
-        assert jn.tamanho_da_janela(barra, (1366, 736), (1500, 900))["janela"] == (1500, 900)
+        assert jn.tamanho_da_janela(barra, (1366, 736), (1500, 900))["janela"] == (1500, 900), (
+            O_TAMANHO_PEDIDO_PASSA_SEM_LIMITE)
         janela.destroy()
     finally:
         ajustes.set_property("gtk-font-name", fonte)
