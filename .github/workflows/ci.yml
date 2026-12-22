@@ -480,7 +480,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends git python3 python3-venv python3-dev python3-gi \
             python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-notify-0.7 gir1.2-ayatanaappindicator3-0.1 \
             libhidapi-dev libhidapi-hidraw0 libudev-dev libxi-dev pkg-config libgirepository1.0-dev libcairo2-dev \
-            gcc xvfb xauth xdotool imagemagick dbus-x11 librsvg2-common libopus0 bubblewrap
+            gcc xvfb xauth xdotool imagemagick dbus-x11 librsvg2-common librsvg2-bin libopus0 bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Do clone à janela e ao teste da área
         run: |
