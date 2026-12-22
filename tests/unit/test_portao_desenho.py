@@ -1075,7 +1075,8 @@ if str(RAIZ / "scripts") not in sys.path:
 
 A_BORDA_DO_PLASTICO_APARECE = "A-BORDA-DO-PLASTICO-APARECE-NO-TEMA-CLARO-01"
 TELAS_DO_PLASTICO = {"01-jogar.html": "", "calibrar-sensores.html": "", "mapa-do-controle.html": "",
-                     "05-vibracao.html": "", "06-navegacao.html": "location.hash = '#acessibilidade';"}
+                     "03-gatilhos.html": "", "04-iluminacao.html": "", "05-vibracao.html": "",
+                     "06-navegacao.html": "location.hash = '#acessibilidade';"}
 MEDIR_AS_BORDAS = r"""(function(cores){
   var LADOS = [['Top', 't'], ['Right', 'r'], ['Bottom', 'b'], ['Left', 'l']];
   var raizes = Array.prototype.filter.call(document.querySelectorAll('body *'), function(e){
@@ -1291,3 +1292,34 @@ def test_o_controle_branco_que_chega_ao_jogar_ganha_o_contorno_sem_ninguem_pedir
     assert any(o.startswith("label.aba-ctl") for o in marcados(depois)), marcados(depois)
     assert any(o.startswith("div.stick") for o in marcados(depois)), marcados(depois)
     assert any(o.startswith("span.rotl") for o in marcados(depois)), marcados(depois)
+
+
+@pytest.mark.parametrize("tema", ["escuro", "claro"])
+@pytest.mark.parametrize(("tela", "vaga", "molde"), [
+    ("01-jogar.html", "externos",
+     '<div class="ext-cartao"{}><input class="radio-mesa" type="radio" name="mesa" id="c-x1" checked>'
+     '<div class="ext-nome">Externo</div></div>'),
+    ("08-conexoes.html", "externos-lista", '<div class="ext-linha"{}><span class="ext-nome">Externo</span></div>'),
+], ids=["jogar", "conexoes"])
+def test_a_borda_do_externo_de_cor_declarada_sai_do_plastico_e_aparece(monkeypatch, tela, vaga, molde, tema) -> None:
+    from hefesto_dualsense4unix.integrations.cor_do_plastico import tom_para_a_borda
+    from hefesto_dualsense4unix.interface import onde
+    from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
+
+    branco = a08_conexoes._hex_do_plastico("white")
+    assert branco, "o White não tem tom no mapa"
+    monkeypatch.setattr(a08_conexoes, "a_declaracao_do_externo",
+                        lambda *_a, **_k: {"cor": branco, "cor_nome": "White", "botoes": ""})
+    da_borda, _ = a08_conexoes.marcas_do_externo({}, "div")
+    assert f"--plastico:{tom_para_a_borda(branco)}" in da_borda, da_borda
+    por = r"""(function(html){
+      document.querySelector('[data-campo=""" + json.dumps(vaga) + r"""]').innerHTML = html;
+      return JSON.stringify({pos: true});
+    })(""" + json.dumps(molde.format(da_borda)) + ")"
+    folha = _claro_como_o_produto_aplica() if tema == "claro" else ""
+    _, lido = _medir_no_webkit(onde.PUBLICADO / tela, [por, MEDIR_AS_BORDAS + "(null)"], folha)
+    cartao = [a for a in lido["por_cor"]["vivo"] if a["onde"].startswith(("div.ext-cartao", "div.ext-linha"))]
+    assert cartao, f"o cartão do externo de {tela} não pinta a borda com `--plastico`"
+    somem, contornados = _o_que_some(cartao)
+    assert somem == [], f"a borda do externo some ({A_BORDA_DO_PLASTICO_APARECE}): {somem}"
+    assert contornados == (tema == "claro"), (tema, cartao)

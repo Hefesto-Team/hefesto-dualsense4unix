@@ -785,7 +785,10 @@ def marcas_do_externo(entrada: dict[str, Any], elemento: str) -> tuple[str, str]
     a_declaracao = a_declaracao_do_externo(entrada)
     atributos = ""
     if a_declaracao["cor"]:
-        atributos = (f' style="border-color:{a_declaracao["cor"]}" '
+        from hefesto_dualsense4unix.integrations.cor_do_plastico import tom_para_a_borda
+
+        tom = tom_para_a_borda(a_declaracao["cor"])
+        atributos = (f' style="--plastico:{tom};border-color:var(--plastico)" '
                      f'title="{html.escape(a_declaracao["cor_nome"], quote=True)}"')
     botoes = ""
     if a_declaracao["botoes"]:
