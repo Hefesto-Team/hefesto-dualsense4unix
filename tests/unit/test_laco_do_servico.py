@@ -8015,10 +8015,12 @@ async def test_a_troca_e_a_regravacao_do_perfil_acordam_o_retrato_que_a_tela_le(
     assert "alto_falante.perfil" not in avisos, "o stop deixou o aviso do perfil de pé"
 
 
+@pytest.mark.parametrize("cauda_s", [0.0, 0.06], ids=["sem-cauda", "com-cauda-lenta-no-disco"])
 async def test_a_volta_lenta_diz_no_diario_a_cadeia_do_produto_que_a_prendeu(
-    tmp_path: Path, portas: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, portas: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, cauda_s: float,
 ) -> None:
     from hefesto_dualsense4unix.daemon.subsystems import alto_falante as sub_alto_falante
+    from hefesto_dualsense4unix.profiles import loader as o_loader
 
     _servidor, sub = _o_servico_com_o_som(tmp_path, portas, monkeypatch, "mista", "dualsense")
 
@@ -8026,7 +8028,14 @@ async def test_a_volta_lenta_diz_no_diario_a_cadeia_do_produto_que_a_prendeu(
         time.sleep(0.25)
         return None
 
+    ler_o_cru = o_loader._ler_o_cru
+
+    def _a_cauda_no_disco(caminho: Path) -> dict[str, Any]:
+        time.sleep(cauda_s)
+        return ler_o_cru(caminho)
+
     monkeypatch.setattr(sub_alto_falante, "_carimbo_do_perfil", _o_disco_que_prende)
+    monkeypatch.setattr(o_loader, "_ler_o_cru", _a_cauda_no_disco)
     ditos: list[dict[str, Any]] = []
     vigia = VigiaDoLaco(limite_s=5.0, passo_s=0.02, volta_s=0.05, saida=io.StringIO(),
                         conta=dict, avisar=lambda evento, **c: ditos.append({"evento": evento, **c}))

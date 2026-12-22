@@ -263,6 +263,8 @@ class VigiaDoLaco:
         self._laco: asyncio.AbstractEventLoop | None = None
         self._fio_do_laco: int | None = None
         self._amostra: tuple[Any, ...] | None = None
+        self._vistas: dict[tuple[str, str, str], int] = {}
+        self._vistas_da_batida: float | None = None
         self._voltas: deque[tuple[float, float]] = deque(maxlen=64)
         self._lentas = 0
         self._pior_volta_s = 0.0
@@ -316,7 +318,11 @@ class VigiaDoLaco:
         if idade > self.passo_s * 1.1 and self._laco is not None:
             assert self._fio_do_laco is not None
             cadeia = " <- ".join(pilha_do_fio(self._fio_do_laco, LINHAS_DA_CADEIA))
-            self._amostra = (agora, *quem_prende(self._laco, self._fio_do_laco), cadeia)
+            if self._vistas_da_batida != self._batida:
+                self._vistas, self._vistas_da_batida = {}, self._batida
+            vista = (*quem_prende(self._laco, self._fio_do_laco), cadeia)
+            self._vistas[vista] = self._vistas.get(vista, 0) + 1
+            self._amostra = (agora, *max(self._vistas, key=self._vistas.__getitem__))
         if idade > self.limite_s:
             if self._parado_desde is None:
                 self._parado_desde = self._batida
