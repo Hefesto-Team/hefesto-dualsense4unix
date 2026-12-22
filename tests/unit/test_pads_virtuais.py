@@ -2995,8 +2995,8 @@ def test_o_alto_falante_ancora_o_no_do_aparelho_no_gadget_dele(
 def _pelo_vhci(serial: str | None) -> Any:
     from tests.unit.apoio_o_fisico_nasce_escondido_em_qualquer_maquina import Aparelho, Elo
 
-    hid = "0003:054C:0DF2.0010"
-    attrs = {"idVendor": "054c", "idProduct": "0df2"}
+    hid = "0003:054C:0CE6.0010"
+    attrs = {"idVendor": "054c", "idProduct": "0ce6"}
     if serial is not None:
         attrs["serial"] = serial
     return Aparelho(
