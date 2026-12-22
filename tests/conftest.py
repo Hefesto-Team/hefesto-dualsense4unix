@@ -2076,6 +2076,19 @@ def _nenhuma_placa_cheia_atravessa() -> Iterator[None]:
         registro.clear()
 
 
+def _apagar_a_marca_do_radio() -> None:
+    modulo = sys.modules.get("hefesto_dualsense4unix.integrations.alto_falante_bt")
+    if modulo is not None:
+        modulo.marcar_o_radio_junto(False)
+
+
+@pytest.fixture(autouse=True)
+def _a_marca_do_radio_nao_atravessa() -> Iterator[None]:
+    _apagar_a_marca_do_radio()
+    yield
+    _apagar_a_marca_do_radio()
+
+
 @pytest.fixture(autouse=True)
 def _nenhum_sensor_desligado_atravessa() -> Iterator[None]:
     try:

@@ -909,7 +909,8 @@ def _fora_do_laco(
         return firme + _BLOCO_DA_CAIXA * (antes % rajada)
 
     monkeypatch.setattr(af, "som_esperando_no_cano", _esperando)
-    caixa = af.CaixaQueSeparaNoCabo(uniq="aa:bb:cc:00:00:01", no="no", sink="placa")
+    caixa = af.CaixaQueSeparaNoCabo(
+        uniq="aa:bb:cc:00:00:01", no="no", sink="placa", espera=lambda: 0)
     try:
         caixa._laco(_fonte, escrita, _SeparadorQuePassa(), threading.Event())
         return (quantos * _BLOCO_DA_CAIXA - _escrito(escrita)) * 10 // _BLOCO_DA_CAIXA
@@ -965,6 +966,7 @@ class TestACaixaDoCaboTocaInteiraENaHora:
         rajada: int,
         fora_ms: int,
     ) -> None:
+        af.marcar_o_radio_junto(True)
         assert _fora_do_laco(monkeypatch, bloco, sobra_ms, rajada) == fora_ms
 
     def test_o_cano_diz_quanto_som_espera_nele(self) -> None:
@@ -996,12 +998,6 @@ def _o_que_o_laco_escreve(blocos: list[bytes], espera: Any) -> bytes:
 
 @pytest.mark.usefixtures("_o_kernel_recusa_o_cano_maior")
 class TestOCaboEsperaORadioParaTocarEmPasso:
-    @pytest.fixture(autouse=True)
-    def _sem_marca_de_outro_teste(self) -> Any:
-        af.marcar_o_radio_junto(False)
-        yield
-        af.marcar_o_radio_junto(False)
-
     def test_sem_controle_no_radio_o_cabo_nao_espera(self) -> None:
         assert af.espera_do_cabo_em_bytes() == 0
         blocos = _blocos_numerados(30)
@@ -1066,6 +1062,9 @@ class TestOCaboEsperaORadioParaTocarEmPasso:
             assert af.espera_do_cabo_em_bytes() > 0
         finally:
             audio_control.esquecer_os_volumes_dos_controles()
+
+    def test_a_marca_do_radio_do_teste_de_cima_nao_chega_a_este(self) -> None:
+        assert af.espera_do_cabo_em_bytes() == 0, "a marca é do processo: o teste anterior a deixou"
 
 
 class _CaixaDeMentira:
