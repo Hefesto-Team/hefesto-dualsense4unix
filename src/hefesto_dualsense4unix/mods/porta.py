@@ -637,14 +637,29 @@ def _recusa_da_secao(canal: str, uniq: str) -> RecusaError:
     return RecusaError(
         CODE_NAO_ESCREVEU,
         f"a seção {_NOME_DA_SECAO[secao]} deste controle não está no modo da extensão",
-        {"canal": canal, "secao": secao, "modo": modo}, conta=False)
+        {"canal": canal, "secao": secao, "modo": modo, "motivo": "secao"}, conta=False)
 
 
 def _recusa_dos_controles() -> RecusaError:
     return RecusaError(
         CODE_NAO_ESCREVEU,
         f"a seção {_NOME_DA_SECAO['controles']} deste controle não está no modo da extensão",
-        conta=False)
+        {"canal": "controles", "secao": "controles", "motivo": "secao"}, conta=False)
+
+
+def _motivo_da_porta_calada(recusa: RecusaError) -> str | None:
+    dados = recusa.dados if isinstance(recusa.dados, dict) else {}
+    if dados.get("motivo") == "secao":
+        return f"secao={dados.get('secao')}"
+    modo = dados.get("modo")
+    if recusa.codigo == CODE_O_JOGO_ESCREVE and isinstance(modo, str) and modo:
+        return f"modo={modo}"
+    return None
+
+
+def _uniq_do_diario(params: dict[str, Any]) -> str:
+    uniq = params.get("uniq")
+    return uniq.strip() if isinstance(uniq, str) else ""
 
 
 def _a_secao_cala(fonte: Any, origem: str, canal: str, uniq: str) -> bool:
@@ -1514,6 +1529,8 @@ class Porta:
             frozenset(acoes_dos_aparelhos), abrir_o_aparelho)
 
     def esquecer(self, ficha: str) -> None:
+        if (credencial := self._fichas.get(ficha)) is not None:
+            self._abrir_a_porta_calada(credencial.mod_id, None, None)
         self._fichas.pop(ficha, None)
         self._apresentadas.pop(ficha, None)
 
@@ -1784,10 +1801,12 @@ class Porta:
             feito = atender(self, con, con.sessao, writer, metodo, params)
             if inspect.isawaitable(feito):
                 feito = await feito
+            self._abrir_a_porta_calada(con.sessao.mod_id, metodo, _uniq_do_diario(params))
             return _resposta(req_id, feito)
         except RecusaError as recusa:
             if con.sessao is not None:
                 self._anotar_a_recusa(con.sessao.mod_id, recusa)
+                self._anotar_a_porta_calada(con.sessao.mod_id, recusa, metodo, params)
             return _erro(req_id, recusa.codigo, recusa.frase, recusa.dados)
 
     async def _escrever_pela_conexao(self, con: _Conexao, sessao: _Credencial, metodo: str,
@@ -3333,6 +3352,46 @@ class Porta:
     _apertados: dict[str | None, frozenset[str]] | None = None
 
     _caladas: dict[str, str] | None = None
+    _portas_caladas: dict[tuple[str, str, str], tuple[str, str]] | None = None
+
+    def _cor_no_diario(self, uniq: str) -> str:
+        try:
+            brutos = self._controles() if self._controles is not None and uniq else []
+        except Exception:
+            return ""
+        chave = chave_de_sensor(uniq)
+        return next((str(c.get("cor") or "") for c in brutos if isinstance(c, dict)
+                     and isinstance(c.get("uniq"), str) and chave_de_sensor(c["uniq"]) == chave),
+                    "")
+
+    def _dizer_a_porta_calada(self, chave: tuple[str, str, str], motivo: str,
+                              estado: str) -> None:
+        mod_id, uniq, canal = chave
+        logger.info("mods_porta_calada", mod=mod_id, cor=self._cor_no_diario(uniq) or "?",
+                    canal=canal, motivo=motivo, estado=estado)
+
+    def _anotar_a_porta_calada(self, mod_id: str, recusa: RecusaError, metodo: str,
+                               params: dict[str, Any]) -> None:
+        motivo = _motivo_da_porta_calada(recusa)
+        if motivo is None:
+            return
+        dados = recusa.dados if isinstance(recusa.dados, dict) else {}
+        chave = (mod_id, _uniq_do_diario(params), str(dados.get("canal") or metodo))
+        antes = (self._portas_caladas or {}).get(chave)
+        if antes is not None and antes[0] == motivo:
+            return
+        self._portas_caladas = {**(self._portas_caladas or {}), chave: (motivo, metodo)}
+        self._dizer_a_porta_calada(chave, motivo, "começou" if antes is None else "mudou")
+
+    def _abrir_a_porta_calada(self, mod_id: str, metodo: str | None,
+                              uniq: str | None) -> None:
+        caladas = self._portas_caladas or {}
+        abertas = [chave for chave, (_m, de) in caladas.items() if chave[0] == mod_id
+                   and (metodo is None or (de == metodo and chave[1] == uniq))]
+        for chave in abertas:
+            self._dizer_a_porta_calada(chave, caladas[chave][0], "acabou")
+        if abertas:
+            self._portas_caladas = {c: v for c, v in caladas.items() if c not in abertas}
 
     def ao_vivo_de(self, mod_id: str) -> dict[str, Any]:
         return {**self._ao_vivo_sem_a_calada(mod_id),

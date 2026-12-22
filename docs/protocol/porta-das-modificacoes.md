@@ -682,7 +682,10 @@ cabe recebe `-32014`, nunca o silêncio. A ordem é sempre a mesma: o modo, o ma
   como acima. No
   Steam Input a Steam pinta a barra e as luzes, e toda escrita recusa com `data.modo: "steam_input"` e a frase do
   Steam Input. A recusa do modo não conta nas recusas da extensão (nem no «Barrada»). Sem jogo em cena a escrita
-  sai: não há a quem ceder.
+  sai: não há a quem ceder. A recusa da seção (a pílula que não é da extensão) leva `data.motivo: "secao"` e a
+  `secao`. Desde 22/12/2026, a recusa pelo modo ou pela seção deixa a linha `mods_porta_calada` no diário do serviço
+  (`mod`, a `cor` do controle, `canal`, `motivo` em `modo=<modo>` ou `secao=<secao>`, `estado`), uma vez quando
+  começa ou muda e outra quando acaba (o mesmo pedido passa ou a extensão sai), por extensão, controle e canal.
 - **O mais forte.** Em cada canal sai o pedido mais forte, do jogo ou de uma extensão, sem soma e sem dono fixo.
   A força, de 0 a 1, é a amplitude de cada motor (o esquerdo é o `forte`, o direito o `fraco`); no gatilho, a
   maior força que o modo aplica em qualquer zona, de 1 a 8 (desligado e frequência 0 valem 0), e o empate fica com

@@ -4158,6 +4158,35 @@ def test_na_mesa_misturada_no_nativo_vence_so_a_pilula_daquele_controle() -> Non
     assert fonte.cala_pelo_modo(EXT_A, "haptica", p1) == MODO_STEAM_INPUT
 
 
+def test_a_porta_calada_deixa_uma_linha_ao_comecar_mudar_e_acabar_fora_da_barrada() -> None:
+    import structlog
+
+    fonte, _ = _fonte_e10(modo=tv.MODO_NATIVO)
+    gatilho = {"uniq": P1_E10, "lado": "direito", "modo": "Rigid", "params": [2, 200]}
+
+    async def roteiro(pedir: Callable[..., Any], porta: Porta) -> dict[str, Any]:
+        porta._controles = lambda: [{"uniq": P1_E10, "cor": "Cosmic Red"}]
+        pelo_modo = [await pedir("gatilho.set", gatilho) for _ in range(50)]
+        fonte.modo_de = lambda _u: tv.MODO_DUALSENSE
+        fonte.secao_cala = lambda _o, _c, _u: True
+        pela_secao = [await pedir("gatilho.set", gatilho) for _ in range(50)]
+        fonte.secao_cala = lambda _o, _c, _u: False
+        aberta = [await pedir("gatilho.set", gatilho) for _ in range(3)]
+        return {"modo": pelo_modo, "secao": pela_secao, "aberta": aberta,
+                "contadas": porta.recusas_de("ext")}
+
+    with structlog.testing.capture_logs() as diario:
+        saida, _ = _pela_porta_e10(fonte, roteiro)
+    linhas = [(d["mod"], d["cor"], d["canal"], d["motivo"], d["estado"])
+              for d in diario if d["event"] == "mods_porta_calada"]
+    assert linhas == [("ext", "Cosmic Red", "gatilho", "modo=nativo", "começou"),
+                      ("ext", "Cosmic Red", "gatilho", "secao=gatilhos", "mudou"),
+                      ("ext", "Cosmic Red", "gatilho", "secao=gatilhos", "acabou")], linhas
+    assert {r["error"]["data"]["motivo"] for r in saida["secao"]} == {"secao"}
+    assert all("error" in r for r in saida["modo"]) and not any("error" in r for r in saida["aberta"])
+    assert saida["contadas"] is None, "a porta calada fica fora da conta do «Barrada»"
+
+
 def test_em_producao_o_jogo_escreve_le_a_luz_as_luzes_e_o_som_do_jogo() -> None:
     from types import MappingProxyType, SimpleNamespace
 
@@ -6852,7 +6881,7 @@ def test_com_a_pilula_que_nao_e_dela_a_extensao_nao_escreve(
     if metodo not in PELO_MODO_DITO:
         canal = ESCREVEM[metodo][0]
         assert resposta["error"]["data"] == {
-            "canal": canal, "secao": tv.SECAO_DO_CANAL[canal], "modo": pilula}
+            "canal": canal, "secao": tv.SECAO_DO_CANAL[canal], "modo": pilula, "motivo": "secao"}
 
 
 @pytest.mark.parametrize("pilula", [MODO_AUTOMATICO, MODO_PERSONALIZADO, OUTRA])
@@ -12647,6 +12676,7 @@ def test_com_a_secao_controles_fora_do_modo_da_extensao_o_pedido_recusa(
     um, todos, ganho = asyncio.run(corrida())
     assert um["error"]["code"] == CODE_NAO_ESCREVEU
     assert todos["error"]["code"] == CODE_NAO_ESCREVEU
+    assert um["error"]["data"]["motivo"] == todos["error"]["data"]["motivo"] == "secao"
     assert ganho == 1.0
 
 

@@ -591,6 +591,20 @@
    "de": "    if not o_modo_cala_a_extensao(modo) or (modo == MODO_NATIVO and a_secao_e_dela()):\n",
    "para": "    if not o_modo_cala_a_extensao(modo):\n",
    "antigos": []
+  },
+  {
+   "o_que": "cinquenta recusas iguais da porta calada dão uma linha no diário",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "        if antes is not None and antes[0] == motivo:\n            return\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a recusa da seção leva o motivo secao nos dados",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "{\"canal\": canal, \"secao\": secao, \"modo\": modo, \"motivo\": \"secao\"}, conta=False)",
+   "para": "{\"canal\": canal, \"secao\": secao, \"modo\": modo}, conta=False)",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
