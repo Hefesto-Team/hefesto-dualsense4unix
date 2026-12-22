@@ -15,7 +15,8 @@ from html.parser import HTMLParser
 from typing import Any, NamedTuple
 
 from hefesto_dualsense4unix.interface import controle_vivo as cv
-from hefesto_dualsense4unix.interface.monta import CSS_DAS_TIRAS_DE_LUZ, CSS_LUZINHAS
+from hefesto_dualsense4unix.interface.monta import (CSS_DAS_TIRAS_DE_LUZ, CSS_LUZINHAS,
+                                                    REGIAO_DO_CLIQUE_DO_TOUCHPAD, so_o_ponto)
 from hefesto_dualsense4unix.interface.desenho_dos_lancadores import (
     CONFIGURAR_ROTULO,
     IDENTIFICAR_ROTULO,
@@ -1261,8 +1262,6 @@ DICA_DO_ENDERECO = "IP:porta"
 GLIFO_DO_BOTAO = {"l3": "stick_l", "r3": "stick_r", "create": "share",
                   "touchpad_left_press": "touchpad", "touchpad_middle_press": "touchpad",
                   "touchpad_right_press": "touchpad"}
-_TERCA_DO_TOUCHPAD = {"touchpad_left_press": 3.0, "touchpad_middle_press": 11.67,
-                      "touchpad_right_press": 20.33}
 _ONDA_L, _ONDA_A = 48.0, 12.0
 
 
@@ -1360,15 +1359,14 @@ def _linha_da_entrada(o: OpcaoDaJanela) -> str:
             f'{onda}{nota_curta(o.nota)}{_controle_da_opcao(o)}</div>')
 
 
-def _simbolo_do_glifo(ident: str, arquivo: str, terca: float | None = None) -> str:
+def _simbolo_do_glifo(ident: str, arquivo: str, regiao: str | None = None) -> str:
     pasta = pathlib.Path(__file__).resolve().parents[3] / "assets" / "glyphs"
     bruto = (pasta / f"{arquivo}.svg").read_text(encoding="utf-8")
     achado = re.search(r"<svg\b[^>]*>(.*)</svg>", bruto, flags=re.S)
     miolo = re.sub(r"<!--.*?-->", "", achado.group(1) if achado else "", flags=re.S)
     miolo = re.sub(r"#[0-9a-fA-F]{6}\b", "currentColor", miolo)
-    if terca is not None:
-        miolo += (f'<rect x="{terca:g}" y="8" width="8.67" height="16" '
-                  'fill="currentColor" opacity=".4"/>')
+    if regiao is not None:
+        miolo = so_o_ponto(miolo, regiao)
     return f'<symbol id="{ident}" viewBox="0 0 32 32">{" ".join(miolo.split())}</symbol>'
 
 
@@ -1376,7 +1374,7 @@ def sprite_dos_botoes() -> str:
     from hefesto_dualsense4unix.mods.manifesto import BOTOES_DO_POR_BOTAO
 
     simbolos = [_simbolo_do_glifo(f"bt-{botao}", GLIFO_DO_BOTAO.get(botao, botao),
-                                  _TERCA_DO_TOUCHPAD.get(botao))
+                                  REGIAO_DO_CLIQUE_DO_TOUCHPAD.get(botao))
                 for botao in (*BOTOES_DO_POR_BOTAO, "ps")]
     simbolos += [_simbolo_do_glifo(f"en-{entrada}", glifo)
                  for entrada, glifo in GLIFO_DA_ENTRADA.items()]

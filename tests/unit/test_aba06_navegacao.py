@@ -152,6 +152,7 @@ def test_o_clique_do_touchpad_mostra_so_o_ponto_da_sua_posicao() -> None:
     import re
 
     from hefesto_dualsense4unix.interface import onde
+    from hefesto_dualsense4unix.interface.desenho_da_experimental import sprite_dos_botoes
     from hefesto_dualsense4unix.utils.repo_files import encontrar_glifo
 
     arquivo = encontrar_glifo("touchpad.svg")
@@ -170,3 +171,8 @@ def test_o_clique_do_touchpad_mostra_so_o_ponto_da_sua_posicao() -> None:
             svg = doc[comeco:doc.find("</svg>", comeco)]
             pontos = [float(c) for c in re.findall(r'<circle[^>]*\scx="([\d.]+)"', svg)]
             assert pontos == [x], f"{pagina}: {ancora} mostra os pontos {pontos}, e só o {x} é dele"
+        sprite = sprite_dos_botoes()
+        simbolo = sprite.split(f'id="bt-{motores[i]}"', 1)[1].split("</symbol>", 1)[0]
+        pontos = [float(c) for c in re.findall(r'<circle[^>]*\scx="([\d.]+)"', simbolo)]
+        assert pontos == [x] and "<rect" not in simbolo, (
+            f"a Experimental desenha {motores[i]} com os pontos {pontos}, e só o {x} é dele")
