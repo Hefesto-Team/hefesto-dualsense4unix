@@ -933,7 +933,6 @@ VAO_DEPOIS_P3 = 108
 VAO_DEPOIS_P1 = 270.8
 CUSTO_HEFESTO_ON = 91.7
 CUSTO_GIRO_RAJADAS = 168.8
-EMPILHADOS = len(MESA) * ALTURA_DO_CARD + (len(MESA) - 1) * 14
 
 PARA_O_CARD = (VISIVEL - PAD_DO_CORPO - FECHADOS * ALTURA_FECHADA
                - VAZIOS * ALTURA_VAZIA - (len(MESA) - 1) * GAP_ENTRE)
@@ -1183,7 +1182,7 @@ LEGENDA = f'''<div class="nota">
     <li><b>A linha da máscara ganhou o endereço de onde se muda</b> — passe o ponteiro: <span class="marca">a escolha é por controle e mora na aba Jogar</span>. Era a única coisa que faltava a quem chegava aqui procurando o seletor.</li>
     <li><b>As três máscaras estão na tela ao mesmo tempo</b>, uma por controle: <b>DualSense</b> (P1 e P3), <b>Xbox 360</b> (P2) e <b>Nintendo Pro</b> (P4). É assim que se aprende que a linha muda de controle para controle. <b>A Nintendo Pro deixou de ser sprint em 07/09/2026</b>: o catálogo do produto (<code>uinput_gamepad.FLAVORS</code>) tem <code>dualsense</code>, <code>xbox</code> e <code>nintendo</code>. E o PID forjado <b>é 0x2009 porque tem de ser</b> — esta legenda dizia o contrário, e a medição derrubou: dirigindo a SDL desta máquina, <code>057e:2009</code> é o único par que devolve <code>NINTENDO_SWITCH_PRO</code>; qualquer PID "seguro" entrega uma máscara que não mostra prompt de Nintendo nenhum, que é a máscara inteira. O que aquela ressalva acertava fica declarado no código: se um Pro de verdade estiver ligado <b>e</b> a lista de exclusão da Steam citar <code>057e/2009</code>, o jogo perde os dois juntos — mas essa lista o produto nunca escreve.</li>
     <li><b>Máscara Nintendo Pro não é adotar um Pro.</b> São duas coisas, e confundi-las é o erro clássico daqui: a máscara faz o <i>seu DualSense</i> aparecer como Pro para o jogo. O <b>aparelho</b> Nintendo e o 8BitDo estão <b>fora de escopo agora</b>, por decisão sua — viram sprint própria, e é por isso que nada nesta aba fala de controle externo.</li>
-    <li><b>O hexadecimal voltou.</b> Eu o tinha tirado em 27/08 ("cru é para quem programa"); você decidiu que ele <b>fica nas duas</b>, aqui e na Iluminação. Ele está ao lado da barra de luz e <b>não é digitado</b>: sai de <code>core/led_control.py::player_slot_color</code>, a mesma tabela que acende as cinco lâmpadas. O que sobrou da minha razão está no ponteiro: o número é a cor do <b>jogador</b>, não a do plástico.</li>
+    <li><b>O hexadecimal voltou.</b> Eu o tinha tirado em 27/08 ("cru é para quem programa"); você decidiu que ele <b>fica nas duas</b>, aqui e na Iluminação. Ele está na linha do <b>Touchpad</b> e <b>não é digitado</b>: sai de <code>core/led_control.py::player_slot_color</code>, a mesma tabela que acende as cinco lâmpadas. O que sobrou da minha razão está no ponteiro: o número é a cor do <b>jogador</b>, não a do plástico. <i>(Nota de 22/12: com o desenho único, o número saiu de junto da luz e foi para a linha do rótulo.)</i></li>
   </ul>
 
   <h2>Onde apertou, com o número</h2>
@@ -1230,7 +1229,7 @@ TERMOS_DA_TELA = (
     ROTULO_SO_OS_EFEITOS, ROTULO_NADA_NO_CONTROLE,
     ROTULO_TUDO_NO_CONTROLE,
     ROTULO_DO_CALIBRAR, "Mapa do controle", "Dispositivos conectados",
-    "Ligado", "Desligado", "Touchpad",
+    "Ligado", "Desligado", "LED do jogador", "Touchpad",
     "Microfone", "Alto-falante", "Gatilhos", "Giroscópio",
     "Acelerômetro", "Virtual", "Nativo", ROTULO_DA_INCLINACAO,
 )

@@ -125,6 +125,13 @@
       "antigos": [
         "tests/unit/test_a_jogar_espera_os_primeiros_passos.py"
       ]
+    },
+    {
+      "o_que": "a legenda do molde da Controles que promete um rótulo que saiu da tela barra a geração da Jogar",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "<li class=\"foi\"><b>O LED do jogador virou campo</b>",
+      "para": "<li><b>O LED do jogador virou campo</b>",
+      "antigos": []
     }
   ],
   "nao_mordem": []

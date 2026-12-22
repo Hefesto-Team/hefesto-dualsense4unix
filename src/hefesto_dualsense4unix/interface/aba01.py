@@ -676,6 +676,7 @@ if __name__ == "__main__":
     import shutil
     import tempfile
 
+    aba02.a_legenda_nao_promete_o_que_a_tela_nao_tem(aba02.LEGENDA, aba02.MIOLO)
     _real = onde.saida()
     _prova = pathlib.Path(tempfile.mkdtemp(prefix="hefesto-prova-01-"))
     for _vizinha in _real.glob("*.html"):
