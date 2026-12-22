@@ -153,8 +153,12 @@ def _chave_do_radio(r: Any) -> str:
     return f"{getattr(r, 'vid', '')}:{getattr(r, 'pid', '')}"
 
 
+PRIMEIRO_NA_PERGUNTA = "wifi"
+
+
 def _tipos_de_radio() -> tuple[dict[str, str], dict[str, str]]:
-    respostas = (*TIPOS_DE_RADIO, RESPOSTA_NAO_SEI)
+    respostas = (*sorted(TIPOS_DE_RADIO, key=lambda t: t[0] != PRIMEIRO_NA_PERGUNTA),
+                 RESPOSTA_NAO_SEI)
     return {rotulo: ident for ident, rotulo in respostas}, dict(respostas)
 
 

@@ -5515,7 +5515,9 @@ def test_os_tipos_de_radio_moram_numa_tupla_so() -> None:
     assert dados_do_mapa.TIPOS_DO_APARELHO_NA_PAGINA is dona
     assert ids == ee.TIPOS_DECLARAVEIS_DO_APARELHO
     assert a08._tipos_de_radio() == ({r: t for t, r in respostas}, dict(respostas))
-    literal = get_args(utils_maquina.RadioDeclarado.model_fields["tipo"].annotation)[0]
+    assert list(a08._tipos_de_radio()[1]) == [
+        "wifi", "teclado", "mouse", "webcam", "caixa_de_som", "outro", "nao_sei"]
+    literal =get_args(utils_maquina.RadioDeclarado.model_fields["tipo"].annotation)[0]
     assert set(get_args(literal)) == set(ids)
     grade = {guarda for _r, guarda, _g in a08.TIPOS_DA_GRADE}
     assert grade == set(utils_maquina.TIPOS_DO_APARELHO)
