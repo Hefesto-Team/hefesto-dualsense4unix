@@ -9992,6 +9992,75 @@ def test_nenhum_caminho_do_pad_virtual_nasce_edge(
     assert FLAVORS["dualsense"]["product"] == 0x0CE6, O_PAD_VESTE_SO_O_COMUM
 
 
+_A_MESA_MISTURADA = {1: "radio", 2: "cabo", 3: "radio", 4: "cabo"}
+
+
+def _o_gadget_que_o_broker_monta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                 pedido: dict[str, Any], nome: str) -> dict[str, str | bytes]:
+    from hefesto_dualsense4unix.broker import hidraw_broker as broker
+
+    escritos: dict[str, str | bytes] = {}
+    monkeypatch.setattr(broker, "_escrever_attr",
+                        lambda caminho, valor: escritos.__setitem__(caminho, valor))
+
+    def povoar(grupo: str) -> None:
+        if grupo.endswith(nome):
+            for filho in ("strings", "configs", "functions"):
+                (Path(grupo) / filho).mkdir()
+
+    raiz = tmp_path / "configfs"
+    raiz.mkdir(exist_ok=True)
+    descritor = bytes.fromhex(pedido["descritor"])
+    par = (pedido["vendor"], pedido["product"])
+    assert hashlib.sha256(descritor).hexdigest() in broker.PAD_USB_DESCRITORES_SHA256
+    assert par in broker.PAD_USB_VESTIDOS, f"o broker recusaria o par {par}"
+    broker.PadUsbOps(broker.RaizesDoPad(configfs=str(raiz)), povoar=povoar).montar(
+        nome, pedido["serial"], descritor, "usbip-vudc.0", par)
+    g = raiz / nome
+    return {str(Path(c).relative_to(g)): v for c, v in escritos.items()}
+
+
+@pytest.mark.parametrize("ordem", [(1, 2, 3, 4), (4, 3, 2, 1), (3, 1, 4, 2)])
+def test_o_dualsense_pelo_radio_chega_ao_jogo_como_o_comum_no_cabo(
+    gravador: Gravador, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ordem: tuple[int, ...],
+) -> None:
+    blueprint = canonical_blueprint()
+    vistos: dict[int, list[tuple[int, int, int, int]]] = {j: [] for j in ordem}
+    gadgets: dict[int, list[dict[str, str | bytes]]] = {j: [] for j in ordem}
+    volta = (*ordem, ordem[0])
+    for vez, jogador in enumerate(volta):
+        via = _A_MESA_MISTURADA[jogador]
+        identidade = f"{'aa:bb:cc' if via == 'cabo' else '02:fe:00'}:00:00:{jogador:02x}"
+        pedidos_antes = len(gravador.pedidos)
+        pad = uhid_gamepad.UhidDualSense(player=jogador, blueprint=blueprint, identity=identidade)
+        try:
+            assert pad.start() is True
+        finally:
+            pad.stop()
+        novos = gravador.pedidos[pedidos_antes:]
+        assert len(novos) == 1, f"o P{jogador} pelo {via} pediu {novos}"
+        gadgets[jogador].append(
+            _o_gadget_que_o_broker_monta(tmp_path, monkeypatch, novos[0], f"hefesto-pad-{vez}"))
+        criado = Path(uhid_gamepad.UHID_NODE).read_bytes()[:280]
+        assert criado[4:132].rstrip(b"\0").decode().endswith(f"(Hefesto P{jogador})")
+        vistos[jogador].append(_o_que_nasceu(criado))
+    for jogador in ordem:
+        via = _A_MESA_MISTURADA[jogador]
+        for nasceu in vistos[jogador]:
+            assert nasceu == (VENDOR_SONY, 0x0CE6, 0x0100, uhid_gamepad.BUS_USB), (
+                f"{O_PAD_VESTE_SO_O_COMUM}: o uhid do P{jogador} pelo {via} chegou como {nasceu}")
+        for gadget in gadgets[jogador]:
+            assert (gadget["idVendor"], gadget["idProduct"]) == ("0x054c", "0x0ce6"), (
+                f"{O_PAD_VESTE_SO_O_COMUM}: o gadget do P{jogador} pelo {via}")
+            assert gadget["bcdUSB"] == "0x0200"
+            assert gadget["strings/0x409/product"] == "DualSense Wireless Controller"
+            descritor = gadget["functions/hid.usb0/report_desc"]
+            assert isinstance(descritor, bytes)
+            assert hashlib.sha256(descritor).hexdigest() == SHA_DO_DESCRITOR
+    assert len(vistos[ordem[0]]) == 2, "o jogador que saiu e voltou nasceu uma vez só"
+
+
 @pytest.mark.parametrize("jogador", JOGADORES)
 def test_o_pad_virtual_e_o_comum_de_hoje(jogador: int) -> None:
     blueprint = canonical_blueprint()

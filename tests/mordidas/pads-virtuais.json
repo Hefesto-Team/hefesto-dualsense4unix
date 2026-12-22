@@ -427,6 +427,22 @@
     "tests/unit/test_pads_virtuais.py::test_o_p1_edge_entrega_as_traseiras_e_os_fn_ao_jogo",
     "tests/unit/test_pads_virtuais.py::test_o_edge_do_p2_ao_p4_entrega_as_traseiras_e_os_fn_ao_jogo"
    ]
+  },
+  {
+   "o_que": "o DualSense pelo rádio chega ao jogo no barramento USB, nunca no do Bluetooth",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        event += struct.pack(\"<HH\", len(descriptor), BUS_USB)\n",
+   "para": "        event += struct.pack(\"<HH\", len(descriptor), 0x05)\n",
+   "antigos": [],
+   "sairam": []
+  },
+  {
+   "o_que": "o gadget que o broker monta para o pad de qualquer jogador é o DualSense comum",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "            _escrever_attr(f\"{g}/idProduct\", f\"0x{product:04x}\")\n",
+   "para": "            _escrever_attr(f\"{g}/idProduct\", \"0x0df2\")\n",
+   "antigos": [],
+   "sairam": []
   }
  ],
  "nao_mordem": [],
