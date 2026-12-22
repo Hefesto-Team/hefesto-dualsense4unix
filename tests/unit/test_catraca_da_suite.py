@@ -666,13 +666,14 @@ def _programa(pasta: Path, nome: str, corpo: str) -> Path:
 
 def _canario_com_escrevente(
     tmp_path: Path, nome: str | None, corpo: str, *, de_outro_lar: bool = False, escrevente: bool = True,
-    argumentos: tuple[str, ...] = ("daemon", "start"),
+    argumentos: tuple[str, ...] = ("daemon", "start"), no_lar: str = ".config/hefesto-dualsense4unix/mods/imersao/em-cena",
+    pai: str | None = None,
 ) -> subprocess.CompletedProcess:
     lar = tmp_path / "lar"
-    alvo = lar / ".config" / "hefesto-dualsense4unix" / "mods" / "imersao" / "em-cena"
+    alvo = lar / no_lar
     alvo.parent.mkdir(parents=True)
     alvo.write_text("antes")
-    (lar / ".local" / "share" / "hefesto-dualsense4unix").mkdir(parents=True)
+    (lar / ".local" / "share" / "hefesto-dualsense4unix").mkdir(parents=True, exist_ok=True)
     calado = tmp_path / "bin"
     calado.mkdir()
     (calado / "journalctl").write_text("#!/bin/sh\nexit 0\n")
@@ -688,9 +689,11 @@ def _canario_com_escrevente(
     outro = tmp_path / "outro-lar"
     outro.mkdir()
     programa = _programa(tmp_path / "servico", nome or "escrevente.py", ESCREVENTE)
+    comando = [sys.executable, str(programa), str(alvo), *argumentos]
+    if pai is not None:
+        comando = [sys.executable, str(_programa(tmp_path / "servico", pai, PAI_DO_ESCREVENTE)), *comando]
     lancado = subprocess.Popen(
-        [sys.executable, str(programa), str(alvo), *argumentos],
-        env={**ambiente, "HOME": str(outro if de_outro_lar else lar)}, start_new_session=True,
+        comando, env={**ambiente, "HOME": str(outro if de_outro_lar else lar)}, start_new_session=True,
     ) if escrevente else None
     try:
         time.sleep(0.5)
@@ -701,9 +704,11 @@ def _canario_com_escrevente(
         )
     finally:
         if lancado is not None:
-            lancado.kill()
+            os.killpg(lancado.pid, signal.SIGKILL)
             lancado.wait()
 
+
+PAI_DO_ESCREVENTE = "import subprocess, sys\nsubprocess.run(sys.argv[1:])\n"
 
 ESPERA = "import time\n\n\ndef test_espera():\n    time.sleep(1.5)\n"
 
@@ -756,6 +761,43 @@ SOLTA_UM_SERVICO = (
     "                   {**os.environ, 'HOME': LAR})\n"
     "    time.sleep(1)\n"
 )
+
+
+DA_INTERFACE = ".local/share/hefesto-dualsense4unix/resourcemonitorthrottler/ResourceMonitorPersistence.db-wal"
+
+FILHOS_COM_O_LAR_REAL_ATE_O_FIM = (
+    "import subprocess, time\n\n\ndef test_filhos():\n"
+    "    fim = time.time() + 1.5\n"
+    "    while time.time() < fim:\n"
+    "        subprocess.run(['/bin/true'], env={'PATH': '/usr/bin:/bin'}, check=True)\n"
+    "        time.sleep(0.05)\n"
+)
+
+
+@pytest.mark.parametrize("nome, pai", [
+    ("WebKitNetworkProcess", "hefesto-dualsense4unix-gui"),
+    ("WebKitWebProcess", "abrir_interface.py"),
+    ("WebKitNetworkProcess", "hefesto-dualsense4unix"),
+])
+def test_o_que_a_interface_viva_grava_vira_aviso_mesmo_na_janela_do_filho_com_o_lar_real(tmp_path, nome, pai):
+    feito = _canario_com_escrevente(tmp_path, nome, FILHOS_COM_O_LAR_REAL_ATE_O_FIM, no_lar=DA_INTERFACE, pai=pai)
+    assert "CANARIO-FS-01 (aviso, não é portão): o lar real mudou" in feito.stdout, feito.stdout[-3000:]
+    assert "resourcemonitorthrottler" in feito.stdout
+    assert "a suíte ESCREVEU" not in feito.stdout
+    assert feito.returncode == 0, feito.stdout[-3000:]
+
+
+@pytest.mark.parametrize("no_lar, nome, pai", [
+    (".local/share/hefesto-dualsense4unix/do-teste", "WebKitNetworkProcess", "hefesto-dualsense4unix-gui"),
+    (DA_INTERFACE, "WebKitNetworkProcess", "outro-programa"),
+    (DA_INTERFACE, "outro-programa", None),
+    (DA_INTERFACE, "hefesto-dualsense4unix", None),
+])
+def test_a_escrita_fora_do_que_a_interface_viva_grava_reprova_na_janela_do_filho(tmp_path, no_lar, nome, pai):
+    feito = _canario_com_escrevente(tmp_path, nome, FILHOS_COM_O_LAR_REAL_ATE_O_FIM, no_lar=no_lar, pai=pai)
+    assert "CANARIO-FS-01: a suíte ESCREVEU" in feito.stdout, feito.stdout[-3000:]
+    assert Path(no_lar).name in feito.stdout.split("a suíte ESCREVEU", 1)[1]
+    assert feito.returncode == 1
 
 
 def test_o_servico_que_o_proprio_teste_lancou_nao_explica_a_escrita(tmp_path):

@@ -3927,7 +3927,14 @@ def o_servico_falou_desde(desde: str) -> bool:
     return saida.returncode == 0 and bool(saida.stdout.strip())
 
 
-_ENTRADAS_DO_SERVICO = (_NOME_DO_PRODUTO, "abrir_interface.py")
+_ENTRADAS_DO_SERVICO = (_NOME_DO_PRODUTO, f"{_NOME_DO_PRODUTO}-gui", "abrir_interface.py")
+
+_FILHOS_DA_INTERFACE = ("WebKitNetworkProcess", "WebKitWebProcess", "WebKitGPUProcess")
+
+_O_QUE_SO_A_INTERFACE_VIVA_GRAVA = tuple(
+    (".local", "share", _NOME_DO_PRODUTO, nome)
+    for nome in ("resourcemonitorthrottler", "hsts-storage.sqlite", "mediakeys", "storage")
+)
 
 
 def _a_arvore_de_processos() -> dict[int, int]:
@@ -3953,15 +3960,18 @@ def _a_familia_da_sessao(pais: dict[int, int]) -> set[int]:
     return filhos | avos
 
 
-def _e_do_servico(pid: int, lar: str) -> bool:
+def _programa_no_lar(pid: int, lar: str) -> str:
     try:
         argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
         ambiente = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
     except OSError:
-        return False
+        return ""
     if os.fsencode(f"HOME={lar}") not in ambiente:
-        return False
-    programa = _o_programa([os.path.basename(os.fsdecode(arg)) for arg in argv if arg])
+        return ""
+    return _o_programa([os.path.basename(os.fsdecode(arg)) for arg in argv if arg])
+
+
+def _e_do_servico(programa: str) -> bool:
     return programa in _ENTRADAS_DO_SERVICO or programa.split(".")[0] == "hefesto_dualsense4unix"
 
 
@@ -3974,10 +3984,23 @@ def _o_programa(nomes: list[str]) -> str:
     return nomes[0] if nomes else ""
 
 
-def o_servico_vivo(lar: str) -> bool:
+def os_vivos_do_produto(lar: str) -> tuple[bool, bool]:
     pais = _a_arvore_de_processos()
     familia = _a_familia_da_sessao(pais)
-    return any(_e_do_servico(pid, lar) for pid in pais if pid not in familia)
+    programas = {pid: _programa_no_lar(pid, lar) for pid in pais if pid not in familia}
+    servico = any(_e_do_servico(p) for p in programas.values())
+    interface = any(
+        p in _FILHOS_DA_INTERFACE and _e_do_servico(programas.get(pais[pid], ""))
+        for pid, p in programas.items()
+    )
+    return servico, interface
+
+
+def _so_a_interface_viva_grava(caminho: str) -> bool:
+    return any(
+        caminho == alvo or caminho.startswith(alvo + os.sep)
+        for alvo in (os.path.join(str(lar_real()), *folha) for folha in _O_QUE_SO_A_INTERFACE_VIVA_GRAVA)
+    )
 
 
 def _caminho_do_delta(delta: str) -> str:
@@ -4040,13 +4063,14 @@ def _escritas_que_a_suite_nao_podia_fazer(deltas: list[str]) -> list[str]:
     guarda = _GUARDA_DA_SESSAO[0]
     if guarda.recusas:
         return []
+    servico, interface = os_vivos_do_produto(str(lar_real()))
     de_fora = [
         d for d in deltas
-        if guarda.protege(_caminho_do_delta(d))
-        and not any(filho.cobre(_mtime_do_delta(d)) for filho in _FILHOS_COM_O_LAR_REAL)
+        if guarda.protege(_caminho_do_delta(d)) and (
+            (interface and _so_a_interface_viva_grava(_caminho_do_delta(d)))
+            or not any(filho.cobre(_mtime_do_delta(d)) for filho in _FILHOS_COM_O_LAR_REAL))
     ]
-    vivo = o_servico_vivo(str(lar_real()))
-    if de_fora and not (vivo or o_servico_falou_desde(_INICIO_DA_SESSAO[0])):
+    if de_fora and not (servico or o_servico_falou_desde(_INICIO_DA_SESSAO[0])):
         return []
     return de_fora
 
@@ -4059,10 +4083,11 @@ def _sem_a_escrita_de_fora_da_suite(session: Any, deltas: list[str]) -> list[str
     _escrever_no_terminal(session, [
         "",
         "CANARIO-FS-01 (aviso, não é portão): o lar real mudou, e nenhum escrevente da suíte o "
-        f"alcançou (guarda sem recusa, nenhum filho com o lar real): {len(de_fora)} caminho(s):",
+        f"alcançou (guarda sem recusa, nenhum filho com o lar real, ou o que só a interface viva grava): "
+        f"{len(de_fora)} caminho(s):",
         *[f"  - {d}" for d in de_fora[:_CANARIO_LIMITE_AVISO]],
         *([f"  ... e mais {restam}"] if restam > 0 else []),
-        "  O serviço de quem roda está vivo ou falou no diário durante a sessão: a escrita é dele, "
+        "  O serviço ou a interface de quem roda está vivo ou falou no diário durante a sessão: a escrita é dele, "
         "em outro processo. Nada aqui é restaurado.",
     ])
     return [d for d in deltas if d not in de_fora]
