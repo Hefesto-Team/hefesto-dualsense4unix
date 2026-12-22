@@ -608,6 +608,27 @@
    "de": "{\"canal\": canal, \"secao\": secao, \"modo\": modo, \"motivo\": \"secao\"}, conta=False)",
    "para": "{\"canal\": canal, \"secao\": secao, \"modo\": modo}, conta=False)",
    "antigos": []
+  },
+  {
+   "o_que": "a recusa com o uniq que nenhum controle tem cai num balde só",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "        return chave if chave in mesa else UNIQ_FORA_DA_MESA\n",
+   "para": "        return chave\n",
+   "antigos": []
+  },
+  {
+   "o_que": "as portas caladas de uma extensão ficam no teto",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "        if antes is None and sum(1 for c in caladas if c[0] == mod_id) >= (\n                PORTAS_CALADAS_POR_EXTENSAO):\n            return\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a conexão que fecha leva as portas caladas da extensão",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "            (\"caladas\", lambda: self._abrir_a_porta_calada(m, None, None)\n             if (m := da_ultima()) else None),\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

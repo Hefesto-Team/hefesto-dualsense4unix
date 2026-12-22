@@ -83,6 +83,8 @@ JANELA_DA_VIBRACAO_DO_JOGO_S = 2.0
 PUBLICACOES_POR_SEGUNDO = 20
 APARELHOS_POR_SEGUNDO = 4
 TETO_DE_PEDIDOS_POR_SEGUNDO = 200
+PORTAS_CALADAS_POR_EXTENSAO = 64
+UNIQ_FORA_DA_MESA = "?"
 CONEXOES_POR_FICHA = 4
 
 PRAZO_PARA_FECHAR_S = 2.0
@@ -657,9 +659,13 @@ def _motivo_da_porta_calada(recusa: RecusaError) -> str | None:
     return None
 
 
-def _uniq_do_diario(params: dict[str, Any]) -> str:
-    uniq = params.get("uniq")
-    return uniq.strip() if isinstance(uniq, str) else ""
+def _canal_da_porta_calada(dados: dict[str, Any], metodo: str) -> str:
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import SECAO_DO_CANAL
+
+    canal = dados.get("canal")
+    if isinstance(canal, str) and (canal in SECAO_DO_CANAL or canal == "controles"):
+        return canal
+    return metodo
 
 
 def _a_secao_cala(fonte: Any, origem: str, canal: str, uniq: str) -> bool:
@@ -1715,6 +1721,8 @@ class Porta:
             ("motores", soltar_a_vibracao),
             ("escritas", lambda: self._esquecer_as_escritas(m) if (m := da_ultima()) else None),
             ("ajustes", lambda: self._soltar_os_ajustes(m) if (m := da_ultima()) else None),
+            ("caladas", lambda: self._abrir_a_porta_calada(m, None, None)
+             if (m := da_ultima()) else None),
             ("vivas", lambda: self._mudaram_as_vivas() if sessao is not None else None),
         ]
         for nome, passo in passos:
@@ -1801,7 +1809,7 @@ class Porta:
             feito = atender(self, con, con.sessao, writer, metodo, params)
             if inspect.isawaitable(feito):
                 feito = await feito
-            self._abrir_a_porta_calada(con.sessao.mod_id, metodo, _uniq_do_diario(params))
+            self._abrir_a_porta_calada(con.sessao.mod_id, metodo, params)
             return _resposta(req_id, feito)
         except RecusaError as recusa:
             if con.sessao is not None:
@@ -3354,44 +3362,72 @@ class Porta:
     _caladas: dict[str, str] | None = None
     _portas_caladas: dict[tuple[str, str, str], tuple[str, str]] | None = None
 
-    def _cor_no_diario(self, uniq: str) -> str:
+    def _controles_do_diario(self) -> dict[str, str]:
         try:
-            brutos = self._controles() if self._controles is not None and uniq else []
+            if self._controles is not None:
+                brutos = list(self._controles())
+            else:
+                posto = self._uniq_do_posto()
+                brutos = [{"uniq": posto}] if posto else []
         except Exception:
-            return ""
-        chave = chave_de_sensor(uniq)
-        return next((str(c.get("cor") or "") for c in brutos if isinstance(c, dict)
-                     and isinstance(c.get("uniq"), str) and chave_de_sensor(c["uniq"]) == chave),
-                    "")
+            return {}
+        return {chave_de_sensor(c["uniq"]): str(c.get("cor") or "") for c in brutos
+                if isinstance(c, dict) and isinstance(c.get("uniq"), str)
+                and chave_de_sensor(c["uniq"])}
 
-    def _dizer_a_porta_calada(self, chave: tuple[str, str, str], motivo: str,
-                              estado: str) -> None:
+    def _uniq_da_porta_calada(self, params: dict[str, Any], mesa: dict[str, str]) -> str:
+        bruto = params.get("uniq")
+        if not isinstance(bruto, str) or not bruto.strip():
+            return ""
+        chave = chave_de_sensor(bruto)
+        return chave if chave in mesa else UNIQ_FORA_DA_MESA
+
+    def _dizer_a_porta_calada(self, chave: tuple[str, str, str], motivo: str, estado: str,
+                              mesa: dict[str, str]) -> None:
         mod_id, uniq, canal = chave
-        logger.info("mods_porta_calada", mod=mod_id, cor=self._cor_no_diario(uniq) or "?",
+        logger.info("mods_porta_calada", mod=mod_id, cor=mesa.get(uniq) or "?",
                     canal=canal, motivo=motivo, estado=estado)
 
     def _anotar_a_porta_calada(self, mod_id: str, recusa: RecusaError, metodo: str,
                                params: dict[str, Any]) -> None:
         motivo = _motivo_da_porta_calada(recusa)
-        if motivo is None:
+        if motivo is None or metodo not in _ATENDIDOS:
             return
         dados = recusa.dados if isinstance(recusa.dados, dict) else {}
-        chave = (mod_id, _uniq_do_diario(params), str(dados.get("canal") or metodo))
-        antes = (self._portas_caladas or {}).get(chave)
+        canal = _canal_da_porta_calada(dados, metodo)
+        if self._portas_caladas is None:
+            self._portas_caladas = {}
+        caladas = self._portas_caladas
+        bruto = params.get("uniq")
+        chave = (mod_id, chave_de_sensor(bruto) if isinstance(bruto, str) else "", canal)
+        mesa: dict[str, str] | None = None
+        if chave not in caladas:
+            mesa = self._controles_do_diario()
+            chave = (mod_id, self._uniq_da_porta_calada(params, mesa), canal)
+        antes = caladas.get(chave)
         if antes is not None and antes[0] == motivo:
             return
-        self._portas_caladas = {**(self._portas_caladas or {}), chave: (motivo, metodo)}
-        self._dizer_a_porta_calada(chave, motivo, "começou" if antes is None else "mudou")
+        if antes is None and sum(1 for c in caladas if c[0] == mod_id) >= (
+                PORTAS_CALADAS_POR_EXTENSAO):
+            return
+        caladas[chave] = (motivo, metodo)
+        self._dizer_a_porta_calada(chave, motivo, "começou" if antes is None else "mudou",
+                                   self._controles_do_diario() if mesa is None else mesa)
 
     def _abrir_a_porta_calada(self, mod_id: str, metodo: str | None,
-                              uniq: str | None) -> None:
-        caladas = self._portas_caladas or {}
+                              params: dict[str, Any] | None) -> None:
+        caladas = self._portas_caladas
+        if not caladas:
+            return
+        bruto = (params or {}).get("uniq")
+        uniq = chave_de_sensor(bruto) if isinstance(bruto, str) else ""
         abertas = [chave for chave, (_m, de) in caladas.items() if chave[0] == mod_id
                    and (metodo is None or (de == metodo and chave[1] == uniq))]
+        if not abertas:
+            return
+        mesa = self._controles_do_diario()
         for chave in abertas:
-            self._dizer_a_porta_calada(chave, caladas[chave][0], "acabou")
-        if abertas:
-            self._portas_caladas = {c: v for c, v in caladas.items() if c not in abertas}
+            self._dizer_a_porta_calada(chave, caladas.pop(chave)[0], "acabou", mesa)
 
     def ao_vivo_de(self, mod_id: str) -> dict[str, Any]:
         return {**self._ao_vivo_sem_a_calada(mod_id),

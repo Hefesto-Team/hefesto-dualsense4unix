@@ -4187,6 +4187,67 @@ def test_a_porta_calada_deixa_uma_linha_ao_comecar_mudar_e_acabar_fora_da_barrad
     assert saida["contadas"] is None, "a porta calada fica fora da conta do «Barrada»"
 
 
+def test_mil_recusas_ao_acaso_ficam_no_teto_e_a_conexao_que_fecha_leva_as_suas() -> None:
+    import random
+
+    import structlog
+
+    from hefesto_dualsense4unix.mods import porta as modulo
+
+    sorte = random.Random(9912345)
+    fonte, _ = _fonte_e10(modo=tv.MODO_NATIVO)
+    mesa = [{"uniq": f"aa:bb:cc:00:{i // 256:02x}:{i % 256:02x}", "cor": "Cosmic Red"}
+            for i in range(200)]
+    conhecidas = {modulo.chave_de_sensor(c["uniq"]) for c in mesa}
+
+    def ao_acaso(conhecido: bool) -> dict[str, Any]:
+        uniq = (sorte.choice(mesa)["uniq"] if conhecido
+                else ":".join(f"{sorte.randrange(256):02x}" for _ in range(6)))
+        return {"uniq": uniq, "canal": str(sorte.random()), "lado": "direito", "modo": "Rigid",
+                "params": [2, 200], "fraco": 10, "forte": 10}
+
+    async def corrida() -> dict[str, Any]:
+        with tempfile.TemporaryDirectory(prefix="pt") as pasta:
+            caminho = Path(pasta) / "mods.sock"
+
+            async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+                return {"status": "ok"}
+
+            porta = Porta(caminho, EventBus(), escritor=escritor,
+                          o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1_E10,
+                          arbitro=lambda: fonte, relogio=_RelogioE10(passo=0.01))
+            await porta.iniciar()
+            porta.registrar("ficha", "ext", os.getpid(), TODAS)
+            cliente = _ClienteE10(caminho)
+            try:
+                await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha"})
+                porta._controles = lambda: mesa
+                for i in range(1000):
+                    await asyncio.to_thread(cliente.pedir, sorte.choice(
+                        ("gatilho.set", "vibracao.set")), ao_acaso(i % 2 == 0))
+                cheia = dict(porta._portas_caladas or {})
+                cliente.fechar()
+                for _ in range(200):
+                    if not porta._portas_caladas:
+                        break
+                    await asyncio.sleep(0.01)
+                return {"cheia": cheia, "depois": dict(porta._portas_caladas or {})}
+            finally:
+                cliente.fechar()
+                await porta.parar()
+
+    with structlog.testing.capture_logs() as diario:
+        saida = asyncio.run(corrida())
+    cheia = saida["cheia"]
+    linhas = [d["estado"] for d in diario if d["event"] == "mods_porta_calada"]
+    assert len(cheia) <= modulo.PORTAS_CALADAS_POR_EXTENSAO, len(cheia)
+    assert {u for _m, u, _c in cheia} <= conhecidas | {modulo.UNIQ_FORA_DA_MESA}, (
+        "o uniq que nenhum controle tem cai num balde só")
+    assert {c for _m, _u, c in cheia} <= {"gatilho", "vibracao"}
+    assert linhas.count("começou") == len(cheia) and linhas.count("acabou") == len(cheia)
+    assert saida["depois"] == {}, "a conexão que fecha leva as portas caladas dela"
+
+
 def test_em_producao_o_jogo_escreve_le_a_luz_as_luzes_e_o_som_do_jogo() -> None:
     from types import MappingProxyType, SimpleNamespace
 
