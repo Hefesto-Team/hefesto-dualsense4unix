@@ -8,6 +8,8 @@ uso: enxuto.py commit           o que vai no commit (o gancho)
      enxuto.py pr BASE          o que mudou desde BASE, na árvore; com --gravar, envia o conserto ao PR
      enxuto.py tudo             o repositório inteiro, na árvore
      enxuto.py ligar [PASTA...] liga o gancho nesses repositórios
+     enxuto.py sem-uso          a definição sem uso e os corpos iguais em src/, contra os dois tetos;
+                                o corpo igual compara só o corpo, sem o nome nem a assinatura
 
 No .gitattributes, `ia-literal` é o arquivo que nunca se toca (como o `third_party/`) e `linguist-generated` o que não conta no peso.
 """
@@ -574,10 +576,191 @@ def modo_ligar(pastas: list[str]) -> int:
     return ruim
 
 
+PACOTE = "src/hefesto_dualsense4unix"
+CORPUS = ("src", "assets", "scripts", "install.sh", "uninstall.sh", "run.sh", "pyproject.toml")
+REGISTRAM = {
+    "gesto": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+    "registrar": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+    "ao_abrir": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+    "poda": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+    "coracao": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+    "largada": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+    "app.command": "typer: src/hefesto_dualsense4unix/cli/app.py",
+    "daemon_app.command": "typer: src/hefesto_dualsense4unix/cli/app.py",
+    "app.callback": "typer: src/hefesto_dualsense4unix/cli/app.py",
+    "field_validator": "pydantic: o modelo chama na validação",
+    "model_validator": "pydantic: o modelo chama na validação",
+    "model_serializer": "pydantic: o modelo chama no model_dump",
+    "computed_field": "pydantic: o modelo chama no model_dump",
+    "on": "textual: a tela despacha a mensagem",
+}
+PREFIXOS_DE_FORA = {
+    "ast.NodeVisitor": ("visit_",),
+    "http.server.BaseHTTPRequestHandler": ("do_",),
+}
+TEXTUAL = ("compose", "on_")
+CONTRATO_DE_FORA = ("src/hefesto_dualsense4unix/mods/kit/",)
+LINHAS_DO_CORPO_IGUAL = 4
+FONTE_DO_ROTEIRO = Path(__file__).name
+TETO_DOS_SEM_USO = 71
+TETO_DOS_CORPOS_IGUAIS = 51
+IDENTIFICADOR = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _base_do_decorador(d: ast.expr) -> str:
+    return ast.unparse(d.func if isinstance(d, ast.Call) else d)
+
+
+def _importados(arvore: ast.Module) -> dict[str, str]:
+    nomes: dict[str, str] = {}
+    for n in ast.walk(arvore):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                nomes[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(n, ast.ImportFrom) and n.module and not n.level:
+            for a in n.names:
+                nomes[a.asname or a.name] = f"{n.module}.{a.name}"
+    return nomes
+
+
+def _classe_de_fora(caminho: str):
+    import importlib
+
+    partes = caminho.split(".")
+    if partes[0] not in sys.stdlib_module_names:
+        return None
+    for corte in range(len(partes) - 1, 0, -1):
+        try:
+            alvo = importlib.import_module(".".join(partes[:corte]))
+        except ImportError:
+            continue
+        for nome in partes[corte:]:
+            alvo = getattr(alvo, nome, None)
+        return alvo if isinstance(alvo, type) else None
+    return None
+
+
+def _sobrescreve(nome: str, bases: list[str], classes: dict[str, list[list[str]]], fundo: int = 0) -> bool:
+    for base in bases:
+        if base.split(".")[0] == "textual" and (nome == TEXTUAL[0] or nome.startswith(TEXTUAL[1])):
+            return True
+        de_fora = _classe_de_fora(base)
+        if de_fora is not None:
+            if hasattr(de_fora, nome):
+                return True
+            for classe in de_fora.__mro__:
+                chave = f"{classe.__module__}.{classe.__qualname__}"
+                if any(nome.startswith(p) for p in PREFIXOS_DE_FORA.get(chave, ())):
+                    return True
+        elif fundo < 6:
+            for outras in classes.get(base.split(".")[-1], []):
+                if _sobrescreve(nome, outras, classes, fundo + 1):
+                    return True
+    return False
+
+
+def _textos(raiz: Path, onde: tuple[str, ...]) -> list[str]:
+    textos = []
+    for parte in onde:
+        alvo = raiz / parte
+        arquivos = [alvo] if alvo.is_file() else sorted(p for p in alvo.rglob("*") if p.is_file()) if alvo.is_dir() else []
+        for arq in arquivos:
+            if "__pycache__" in arq.parts or arq.name == FONTE_DO_ROTEIRO or arq.stat().st_size > 4_000_000:
+                continue
+            try:
+                textos.append(arq.read_text(encoding="utf-8"))
+            except (UnicodeDecodeError, OSError):
+                continue
+    return textos
+
+
+def _contar(textos: list[str]) -> dict[str, int]:
+    conta: dict[str, int] = defaultdict(int)
+    for texto in textos:
+        for nome in IDENTIFICADOR.findall(texto):
+            conta[nome] += 1
+    return conta
+
+
+def _corpo(f: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+    corpo = f.body
+    if corpo and isinstance(corpo[0], ast.Expr) and isinstance(getattr(corpo[0], "value", None), ast.Constant) \
+            and isinstance(corpo[0].value.value, str):
+        corpo = corpo[1:]
+    return "|".join(ast.dump(n) for n in corpo)
+
+
+def _resolver(b: str, importados: dict[str, str]) -> str:
+    b = b.split("[")[0]
+    cabeca = b.split(".")[0]
+    return importados.get(cabeca, cabeca) + b[len(cabeca):]
+
+
+def sem_uso(raiz: Path) -> dict:
+    defs: list[tuple[str, ast.AST, list[str] | None]] = []
+    classes: dict[str, list[list[str]]] = defaultdict(list)
+    for arq in sorted((raiz / PACOTE).rglob("*.py")):
+        rel = arq.relative_to(raiz).as_posix()
+        arvore = ast.parse(arq.read_text(encoding="utf-8"))
+        importados = _importados(arvore)
+        for n in ast.walk(arvore):
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                defs.append((rel, n, None))
+            if isinstance(n, ast.ClassDef):
+                bases = [_resolver(ast.unparse(b), importados) for b in n.bases]
+                classes[n.name].append(bases)
+                for f in n.body:
+                    if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        defs.append((rel, f, bases))
+    vistos: set[int] = set()
+    defs = [d for d in sorted(defs, key=lambda d: d[2] is None) if not (id(d[1]) in vistos or vistos.add(id(d[1])))]
+    conta = _contar(_textos(raiz, CORPUS))
+    nos_testes = _contar(_textos(raiz, ("tests",)))
+    quantas: dict[str, int] = defaultdict(int)
+    for _rel, no, _bases in defs:
+        quantas[no.name] += 1
+    achados, iguais = [], defaultdict(list)
+    for rel, no, bases in defs:
+        nome, linhas = no.name, (no.end_lineno or no.lineno) - no.lineno + 1
+        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)) and linhas >= LINHAS_DO_CORPO_IGUAL:
+            iguais[_corpo(no)].append((rel, no.lineno, nome, linhas))
+        if conta.get(nome, 0) > quantas[nome] or (nome.startswith("__") and nome.endswith("__")):
+            continue
+        if rel.startswith(CONTRATO_DE_FORA) or any(_base_do_decorador(d) in REGISTRAM for d in no.decorator_list):
+            continue
+        if bases is not None and _sobrescreve(nome, bases, classes):
+            continue
+        achados.append((rel, no.lineno, nome, linhas, "teste" if nos_testes.get(nome) else "nada"))
+    grupos = [sorted(g) for g in iguais.values() if len(g) > 1]
+    return {"definicoes": len(defs), "sem_uso": sorted(achados), "iguais": sorted(grupos)}
+
+
+def modo_sem_uso(raiz: Path) -> int:
+    r = sem_uso(raiz)
+    for i, grupo in enumerate(r["iguais"], 1):
+        for rel, linha, nome, _linhas in grupo:
+            print(f"IGUAIS\t{i}\t{rel}:{linha}\t{nome}")
+    for rel, linha, nome, linhas, onde in r["sem_uso"]:
+        print(f"SEM-USO\t{rel}:{linha}\t{nome}\t{linhas}\t{onde}")
+    n, g = len(r["sem_uso"]), len(r["iguais"])
+    linhas = sum(a[3] for a in r["sem_uso"])
+    so_teste = sum(a[4] == "teste" for a in r["sem_uso"])
+    a_mais = sum(gr[0][3] * (len(gr) - 1) for gr in r["iguais"])
+    print(f"sem-uso: {r['definicoes']} definições; {n} sem uso ({linhas} linhas; {so_teste} vivas só pelo teste, "
+          f"{n - so_teste} sem nada), teto {TETO_DOS_SEM_USO}; {g} grupos de corpos iguais ({a_mais} linhas a mais), "
+          f"teto {TETO_DOS_CORPOS_IGUAIS}")
+    if n > TETO_DOS_SEM_USO or g > TETO_DOS_CORPOS_IGUAIS:
+        print("sem-uso: acima do teto; quem cria tira, e quem tira baixa o teto no mesmo commit", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(a: list[str]) -> int:
     modo, resto = (a[0] if a else ""), [x for x in a[1:] if x != "--gravar"]
     if modo == "ligar":
         return modo_ligar(resto)
+    if modo == "sem-uso" and not resto:
+        return modo_sem_uso(Path(git("rev-parse", "--show-toplevel").decode().strip()))
     if modo not in ("commit", "pr", "tudo") or (modo == "pr") != (len(resto) == 1):
         print(__doc__)
         return 2

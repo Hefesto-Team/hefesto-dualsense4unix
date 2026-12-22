@@ -880,3 +880,35 @@ def test_o_site_leva_o_arquivo_do_google_so_com_nome_valido(tmp_path: Path, monk
         assert sorted(p.name for p in saida.glob("google*")) == []
     workflow = (RAIZ / ".github/workflows/paginas.yml").read_text(encoding="utf-8")
     assert "GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}" in workflow
+
+
+def test_a_conta_dos_sem_uso_e_dos_corpos_iguais_e_o_teto_do_portao():
+    medido = enxuto.sem_uso(RAIZ)
+    assert (len(medido["sem_uso"]), len(medido["iguais"])) == (enxuto.TETO_DOS_SEM_USO, enxuto.TETO_DOS_CORPOS_IGUAIS)
+    portoes = (RAIZ / "scripts" / "portoes.sh").read_text(encoding="utf-8")
+    assert '"sem-uso|$PY scripts/enxuto.py sem-uso"' in portoes
+
+
+def test_o_sem_uso_acha_a_funcao_sem_chamador_e_poupa_o_que_um_registro_chama(tmp_path: Path) -> None:
+    pacote = tmp_path / "src" / "hefesto_dualsense4unix"
+    pacote.mkdir(parents=True)
+    corpo = "    a = 1\n    b = a + 1\n    c = b * 2\n    return c\n"
+    (pacote / "um.py").write_text(
+        "from html.parser import HTMLParser\n"
+        "from .pacotes import gesto\n\n\n"
+        "def esquecida():\n    return 1\n\n\n"
+        "@gesto('x')\ndef chamada_pelo_registro():\n    return 2\n\n\n"
+        "class Leitor(HTMLParser):\n"
+        "    def handle_starttag(self, tag, attrs):\n        return tag\n\n"
+        "    @property\n    def propriedade_esquecida(self):\n        return 3\n\n\n"
+        f"def primeira_igual():\n{corpo}\n\ndef segunda_igual():\n{corpo}\n\n"
+        "def usada():\n    return Leitor, primeira_igual, segunda_igual\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "run.sh").write_text("python3 -c 'from um import usada; usada()'\n", encoding="utf-8")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_um.py").write_text("from um import esquecida\n", encoding="utf-8")
+    medido = enxuto.sem_uso(tmp_path)
+    achados = {a[2]: a[4] for a in medido["sem_uso"]}
+    assert achados == {"esquecida": "teste", "propriedade_esquecida": "nada"}
+    assert [[g[2] for g in grupo] for grupo in medido["iguais"]] == [["primeira_igual", "segunda_igual"]]

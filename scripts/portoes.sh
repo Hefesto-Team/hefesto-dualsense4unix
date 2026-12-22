@@ -22,6 +22,7 @@ LISTA=(
   "biblioteca-pessoal|$PY scripts/check_a_biblioteca_pessoal_fica_fora.py"
   "vocabulario-vedado|$PY scripts/check_o_vocabulario_vedado_fica_fora.py"
   "autoria|$PY scripts/check_autoria.py arvore"
+  "sem-uso|$PY scripts/enxuto.py sem-uso"
 )
 
 case "${1:-}" in
