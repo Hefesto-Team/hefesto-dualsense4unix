@@ -5067,7 +5067,7 @@ def _motores_da_extensao_no_modo(
     motor = tv.TatoVivo([a for a in tv.atuadores_de_producao(SimpleNamespace(
         controller=None, _alto_falante_subsystem=None)) if isinstance(a, tv.AtuadorDosMotores)])
     casa.de_fora.modo_de = lambda _u: modo
-    casa.de_fora.secao_e_dela = lambda _o, canal, u: canal == "gatilho" and u == p1
+    casa.de_fora.secao_e_dela = lambda _o, canal, u: canal == "vibracao" and u == p1
     casa.escolhas_de_imersao = {p1.replace(":", ""): "onda", p3.replace(":", ""): "onda"}
     for uniq in (p1, p2):
         casa.de_fora.corpo.pedir(tv.PREFIXO_DA_EXTENSAO + "imersao", uniq, tv.PedidoDoCorpo(
@@ -5081,7 +5081,7 @@ def _motores_da_extensao_no_modo(
     return escritos
 
 
-def test_no_nativo_o_padrao_dos_motores_da_extensao_toca_so_onde_os_gatilhos_sao_dela(
+def test_no_nativo_o_padrao_dos_motores_da_extensao_toca_so_onde_a_vibracao_e_dela(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     p1, p2, p3 = "aa:bb:cc:00:00:41", "aa:bb:cc:00:00:42", "aa:bb:cc:00:00:43"

@@ -84,8 +84,8 @@
   {
    "o_que": "no modo nativo o rumble pedido é recusado com motivo, distinguível do aplicado",
    "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "        if modo_nativo_manda_nos_motores(self.daemon):\n            par_de_pe = getattr(daemon_cfg, \"rumble_active\", None)\n",
-   "para": "        if False:\n            par_de_pe = getattr(daemon_cfg, \"rumble_active\", None)\n",
+   "de": "                self.daemon, params, uniq):\n            par_de_pe = getattr(daemon_cfg, \"rumble_active\", None)\n",
+   "para": "                self.daemon, params, uniq) and False:\n            par_de_pe = getattr(daemon_cfg, \"rumble_active\", None)\n",
    "antigos": [
     "tests/unit/test_nativo_rumble_01_a_recusa_com_motivo.py"
    ]

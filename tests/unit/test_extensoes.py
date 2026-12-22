@@ -4095,8 +4095,11 @@ def test_no_nativo_a_pilula_da_extensao_vence_e_a_secao_em_automatico_segue_o_jo
     so_a_vibracao = _no_modo_que_cala(tv.MODO_NATIVO, set(), frozenset({"vibracao"}))
     assert [_recusa_do_modo(r) for r in so_a_vibracao["do_jogo"]] == [
         None, (CODE_O_JOGO_ESCREVE, "gatilho", "nativo"), None]
-    assert so_a_vibracao["corpo"][0]["result"]["calados"] == ["gatilho"]
-    assert so_a_vibracao["pedido_do_corpo"] == tv.PedidoDoCorpo(0.5, None, 0.0)
+    assert "calados" not in so_a_vibracao["corpo"][0]["result"]
+    assert so_a_vibracao["pedido_do_corpo"] == tv.PedidoDoCorpo(0.5, "tranco", 0.5)
+    so_os_gatilhos = _no_modo_que_cala(tv.MODO_NATIVO, set(), frozenset({"gatilhos"}))
+    assert _recusa_do_modo(so_os_gatilhos["corpo"][0]) == (CODE_O_JOGO_ESCREVE, "corpo", "nativo")
+    assert so_os_gatilhos["pedido_do_corpo"] is None
     livre = _no_modo_que_cala(tv.MODO_NATIVO, set())
     assert [_recusa_do_modo(r) for r in livre["livres"]] == [None] * 3, (
         "D-2012-NO-NATIVO-A-EXTENSAO-SOMA-ONDE-O-JOGO-CALA", livre["livres"])

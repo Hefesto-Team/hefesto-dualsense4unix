@@ -636,6 +636,13 @@
    "de": "        if canal == \"vibracao\":\n            pedido = {**pedido, CAMPO_DA_EXTENSAO: _origem(sessao)}\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "no Nativo, o corpo.ligar inteiro segue a Vibração da extensão",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "        if fonte.cala_pelo_modo(_origem(sessao), \"corpo\", uniq):\n            raise RecusaError(",
+   "para": "        if fonte.cala_pelo_modo(_origem(sessao), \"gatilho\", uniq):\n            raise RecusaError(",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

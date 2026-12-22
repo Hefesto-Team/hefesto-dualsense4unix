@@ -3187,7 +3187,7 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
 
     def o_que_vence_o_modo(uniq: str) -> PedidoDoCorpo | None:
         motor = motor_do(daemon)
-        pedido = None if motor is None else motor.de_fora.corpo_que_vence_o_modo(uniq, "gatilho")
+        pedido = None if motor is None else motor.de_fora.corpo_que_vence_o_modo(uniq, "vibracao")
         return pedido if pedido is not None and pedido.tipo is not None else None
 
     def padrao_de(uniq: str) -> str | None:

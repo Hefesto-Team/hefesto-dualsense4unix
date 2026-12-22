@@ -2439,18 +2439,14 @@ class Porta:
         modo = fonte.modo_de(uniq)
         if modo is None:
             raise RecusaError(CODE_NAO_ESCREVEU, "corpo.ligar: nenhum controle tem esse uniq")
-        origem = _origem(sessao)
-        pede = {"haptica": float(corpo) > 0, "gatilho": gatilhos is not None}
-        calados = [c for c, sim in pede.items() if sim and fonte.cala_pelo_modo(origem, c, uniq)]
-        if (calados and len(calados) == sum(pede.values())) or (
-                not any(pede.values()) and fonte.cala_pelo_modo(origem, "corpo", uniq)):
+        if fonte.cala_pelo_modo(_origem(sessao), "corpo", uniq):
             raise RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
                 str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "corpo", "modo": modo},
                 conta=False)
         pedido = PedidoDoCorpo(
-            0.0 if "haptica" in calados else float(corpo),
-            None if gatilhos is None or "gatilho" in calados else str(gatilhos["tipo"]),
-            0.0 if gatilhos is None or "gatilho" in calados else float(gatilhos["forca"]))
+            float(corpo),
+            None if gatilhos is None else str(gatilhos["tipo"]),
+            0.0 if gatilhos is None else float(gatilhos["forca"]))
         if (pedido.som_no_corpo > 0 or pedido.tipo is not None) and _a_secao_cala(
                 fonte, _origem(sessao), "corpo", uniq):
             raise _recusa_da_secao("corpo", uniq)
@@ -2459,8 +2455,6 @@ class Porta:
         except ValueError as exc:
             raise RecusaError(CODE_INVALID_PARAMS, f"corpo.ligar: {exc}") from exc
         resposta: dict[str, Any] = {"status": "ok"}
-        if calados:
-            resposta.update({"calados": calados, "modo": modo})
         if pedido.som_no_corpo > 0:
             self._anotar_a_escrita(sessao.mod_id, "haptica", uniq)
             motivo = fonte.desfecho_do_corpo(uniq)
