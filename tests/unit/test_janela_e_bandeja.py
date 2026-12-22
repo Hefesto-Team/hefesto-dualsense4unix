@@ -929,7 +929,7 @@ def _luz_de(estado: dict[str, Any], barra: bool = True, luzes: bool = True,
             tintas: dict[int, str] | None = None) -> list[tuple[str, int]]:
     html = exp.figura_da_luz(estado, tintas or {}, barra, luzes)
     return [(re.findall(r'class="tira-luz esq"[^>]*style="background:([^;]+);', a)[0],
-             a.count('<i class="on">')) for a in html.split('<div class="aceso')[1:]]
+             a.count('<rect class="on" ')) for a in html.split('<div class="aceso')[1:]]
 
 
 def test_a_chave_desligada_apaga_a_peca_mesmo_com_a_escrita_chegando() -> None:
@@ -985,8 +985,8 @@ def test_cada_peca_mostra_o_lado_e_a_forca_que_a_escrita_levou() -> None:
     assert _luz_de(luz, tintas={2: "#123456"}) == [(APAGADA, 2), ("#FF8C00", 0)]
     html = exp.figura_da_luz(luz, {}, True, True)
     assert "background:#FF8C00;color:#FF8C00;opacity:0.6" in html
-    assert re.findall(r"<i(?: class=\"on\")?></i>", html.split('<div class="aceso')[1])[:2] == [
-        '<i class="on"></i>', '<i class="on"></i>'], "a máscara acende os dois pontos da esquerda"
+    assert re.findall(r"<rect(?: class=\"on\")? ", html.split('<div class="aceso')[1])[:3] == [
+        '<rect class="on" ', '<rect class="on" ', '<rect '], "a máscara acende os dois pontos da esquerda"
     apagada = _escritas({"canal": "luz", "controle": 0, "ha_ms": 0, "valor": {"cor": "#FF8C00", "brilho": 0}})
     assert _luz_de(apagada)[0][0] == APAGADA, "brilho zero escrito é barra apagada"
     sem = _escritas(*[{"canal": c, "controle": 0, "ha_ms": 0} for c in ("vibracao", "gatilho", "som")])

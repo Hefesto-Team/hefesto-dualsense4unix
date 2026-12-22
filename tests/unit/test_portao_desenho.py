@@ -1326,9 +1326,12 @@ def test_o_controle_branco_que_chega_ao_jogar_ganha_o_contorno_sem_ninguem_pedir
       f.innerHTML = f.innerHTML.replace(/(data-controle="p1"\]\{--plastico:)[^;]+/, '$1' + cor);
       return JSON.stringify({trocou: f.innerHTML.indexOf(cor) >= 0});
     })(""" + json.dumps(branco) + ")"
-    antes, trocou, depois = _medir_no_webkit(
+    glifos = r"""JSON.stringify(Array.prototype.map.call(
+      document.querySelectorAll('[data-controle="p1"] .touch > .gl, [data-controle="p1"] .stick > .clique > .gl'),
+      function(g){ return getComputedStyle(g).filter; }))"""
+    antes, trocou, depois, filtros = _medir_no_webkit(
         onde.PUBLICADO / "01-jogar.html",
-        [MEDIR_AS_BORDAS + "(null)", trocar, MEDIR_AS_BORDAS + "(null)"],
+        [MEDIR_AS_BORDAS + "(null)", trocar, MEDIR_AS_BORDAS + "(null)", glifos],
         _claro_como_o_produto_aplica())
     assert trocou["trocou"]
 
@@ -1343,7 +1346,7 @@ def test_o_controle_branco_que_chega_ao_jogar_ganha_o_contorno_sem_ninguem_pedir
     assert somem == [] and contornados >= 4, (somem, marcados(depois))
     assert any(o.startswith("label.aba-ctl") for o in marcados(depois)), marcados(depois)
     assert any(o.startswith("div.stick") for o in marcados(depois)), marcados(depois)
-    assert any(o.startswith("span.rotl") for o in marcados(depois)), marcados(depois)
+    assert len(filtros) == 3 and all(f.count("drop-shadow") >= 4 for f in filtros), filtros
 
 
 @pytest.mark.parametrize("tema", ["escuro", "claro"])

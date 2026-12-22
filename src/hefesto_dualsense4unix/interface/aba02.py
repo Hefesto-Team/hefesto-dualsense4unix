@@ -28,6 +28,8 @@ from pacotes.a02_controles import (CAMPOS_DA_POSICAO, MAX_DEDOS,
                                    REGRA_DAS_POSICOES,
                                    pos_do_analogico as pos)
 
+CONTORNO_DO_GLIFO = " ".join(f"drop-shadow({x} {y} 0 var(--fg,#f8f8f2))"
+                             for x, y in (("1px", "0"), ("-1px", "0"), ("0", "1px"), ("0", "-1px")))
 CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;height:0;opacity:0;margin:0}
   .quadro-corpo{overflow-y:auto;gap:9px}
   .ctl{display:flex;flex-direction:column;flex:0 0 auto;height:var(--h-acao);
@@ -148,12 +150,15 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .sticks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .stick-rot{font-size:10.5px;font-weight:600;color:var(--rot-campo);text-align:center;line-height:1.3;
              padding-top:8px;margin-bottom:5px}
-  .stick{width:100px;height:100px;border-radius:50%;
+  .stick{width:100px;height:100px;border-radius:50%;border:2px solid var(--plastico);
          position:relative;margin:0 auto;display:flex;align-items:center;justify-content:center}
   .stick .clique{position:absolute;inset:0;color:var(--plastico)}
   .stick .clique .gl{display:block;width:100%;height:100%}
   .stick .clique .gl circle{vector-effect:non-scaling-stroke}
+  .stick .clique .gl circle:first-of-type{stroke:none}
   .stick .clique.on{color:var(--pink);filter:drop-shadow(0 0 6px rgba(255,121,198,.55))}
+  .stick:has(> .clique.on){border-color:var(--pink)}
+  .ctl[data-contorno] .touch > .gl,.stick[data-contorno] > .clique:not(.on) > .gl{filter:""" + CONTORNO_DO_GLIFO + """}
   .stick::before,.stick::after{content:'';position:absolute;
     background:color-mix(in srgb, var(--plastico) 30%, transparent)}
   .stick::before{left:50%;top:6px;bottom:6px;width:1px}
