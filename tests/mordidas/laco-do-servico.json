@@ -336,11 +336,60 @@
    "de": "(\"hefesto-uhid-p\", \"hefesto-ff-\", \"hefesto-pad-usb\")",
    "para": "(\"hefesto-uhid-p\", \"hefesto-pad-usb\")",
    "antigos": []
+  },
+  {
+   "o_que": "quem já escolheu o fio do cálculo fica com o seu",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ambiente_do_jogo.py",
+   "de": "        if nome not in environ:\n",
+   "para": "        if True:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pacote marca o fio do cálculo que ele mesmo pôs",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ambiente_do_jogo.py",
+   "de": "            postas.add(nome)\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o fio é do dono do prefixo mais longo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "    return max(achados, key=lambda a: a[0])[1] if achados else None\n",
+   "para": "    return min(achados, key=lambda a: a[0])[1] if achados else None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o que cabe de cada controle cresce com os controles",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        cabe = chave.quantos * (controles if chave in FIOS_DE_CADA_CONTROLE else 1)\n",
+   "para": "        cabe = chave.quantos\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o executor do laço cheio diz quem ocupa as vagas",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        ocupantes = sorted(set(ocupantes)) if len(ocupantes) >= self.vagas else []\n",
+   "para": "        ocupantes = []\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o doctor pergunta ao serviço quantos controles ele tem",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_doctor.py",
+   "de": "controles=None if pid is None else _quantos_controles()",
+   "para": "controles=None",
+   "antigos": []
+  },
+  {
+   "o_que": "o doctor conta só os controles ligados",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_doctor.py",
+   "de": "    return sum(1 for c in controles if isinstance(c, dict) and c.get(\"connected\"))\n",
+   "para": "    return len(controles)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 310500,
-  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras). Ainda em 21/12, as réguas dos fios do serviço em repouso (o teto, o dono de cada fio, o OpenBLAS num fio só, o ambiente limpo, o executor cheio e o doctor) somaram 309 897 letras."
+  "valor": 312500,
+  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras). Ainda em 21/12, as réguas dos fios do serviço em repouso (o teto, o dono de cada fio, o OpenBLAS num fio só, o ambiente limpo, o executor cheio e o doctor) somaram 309 897 letras. Na conferência da mesma noite, o doctor ganhou a régua que conta os controles ligados pela lista do serviço e cai para quatro sem resposta (311 783 letras)."
  }
 }

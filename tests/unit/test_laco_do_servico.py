@@ -8334,3 +8334,48 @@ def test_o_doctor_avisa_os_fios_acima_do_teto_e_nomeia_os_que_cresceram(
     assert marca == "[WARN]" and "hefesto-report- (3 de 2)" in texto, texto
     assert _linha(um_a_mais, None)[0] == "[INFO]"
     assert "até 4 controles" in _linha(um_a_mais, None)[1]
+
+
+def test_o_doctor_julga_os_fios_pelos_controles_ligados_que_o_servico_lista(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.cli import ipc_client
+
+    assert TETO_SEM_RESPOSTA
+    pid = 4242
+    um_a_mais = [*_os_fios_no_teto(pid, 2),
+                 nome_do_fio.CustoDoFio(pid + 999_999, "hefesto-report-", 0.0, 0.0)]
+    monkeypatch.setattr(nome_do_fio, "custo_dos_fios", lambda _pid, _janela: um_a_mais)
+    monkeypatch.setattr(cmd_doctor, "_pid_do_servico", lambda: pid)
+    blocos: list[list[tuple[str, str]]] = []
+    monkeypatch.setattr(cmd_doctor, "_bloco", lambda _titulo, linhas, **_k: blocos.append(linhas))
+    listados = [{"index": 0, "connected": True, "transport": "usb"},
+                {"index": 1, "connected": False, "transport": None},
+                {"index": 2, "connected": True, "transport": "bt"}]
+    perguntas: list[str] = []
+
+    class _Cliente:
+        async def __aenter__(self) -> Any:
+            return self
+
+        async def __aexit__(self, *_a: Any) -> None:
+            return None
+
+        async def call(self, metodo: str, *_a: Any, **_k: Any) -> dict[str, Any]:
+            perguntas.append(metodo)
+            return {"controllers": listados}
+
+    monkeypatch.setattr(ipc_client.IpcClient, "connect", lambda *_a, **_k: _Cliente())
+    assert cmd_doctor._print_bloco_fios() > 0
+    assert perguntas == ["controller.list"]
+    marca, texto = blocos[-1][1]
+    assert marca == "[WARN]" and "para 2 controles" in texto, texto
+
+    def _recusar(*_a: Any, **_k: Any) -> Any:
+        raise ConnectionRefusedError("sem serviço")
+
+    monkeypatch.setattr(ipc_client.IpcClient, "connect", _recusar)
+    cmd_doctor._print_bloco_fios()
+    assert blocos[-1][1] == ("[INFO]", (
+        f"fios do serviço: {len(um_a_mais)} no teto de "
+        f"{lc.TETO_DE_FIOS_EM_REPOUSO.para(4)} para até 4 controles"))
