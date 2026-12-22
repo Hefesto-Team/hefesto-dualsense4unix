@@ -1964,6 +1964,28 @@ async def test_a_cor_do_jogador_e_a_do_servico_sem_a_camada_da_extensao(mesa_i10
 
 
 @pytest.mark.asyncio
+async def test_o_estado_diz_as_luzes_do_numero_que_o_aparelho_recebeu(mesa_i10: _Mesa) -> None:
+    from hefesto_dualsense4unix.core.led_control import player_led_pattern
+
+    ctl = mesa_i10.ctl
+    for n, mac in enumerate(MACS, 1):
+        await asyncio.to_thread(
+            ctl.apply_output_for, mac, OutputSpec(player_leds=player_led_pattern(n))
+        )
+    coop = {MACS[3]: OutputSpec(player_leds=player_led_pattern(2))}
+    await asyncio.to_thread(ctl.set_coop_outputs, coop)
+    mesa_i10.esperar_a_luz()
+    entradas = [{"uniq": u, "connected": True} for u in MACS]
+    _HandlersDaMesa(ctl)._enrich_controllers_per_controller(entradas, None, entradas=False)
+    recebidas = [list(mesa_i10.nos[mac].numeros[-1]) for mac in MACS]
+    assert [e["luzes_do_numero"] for e in entradas] == recebidas
+    assert recebidas == [list(player_led_pattern(n)) for n in (1, 2, 3, 2)]
+    sem_controle = [{"uniq": None, "connected": True}]
+    _HandlersDaMesa(ctl)._enrich_controllers_per_controller(sem_controle, None, entradas=False)
+    assert sem_controle[0]["luzes_do_numero"] is None
+
+
+@pytest.mark.asyncio
 async def test_a_cor_que_nao_saiu_conta_o_erro_do_udp_e_a_resposta_do_ipc_nao_afirma() -> None:
     mesa_i10 = _Mesa(quebrados=(True, False, False, False))
     try:

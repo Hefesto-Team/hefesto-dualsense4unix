@@ -252,7 +252,10 @@ leva o `brightness` até o backend para isso, e a cor que chega sem ele (a CLI
 antiga) publica `null`. Desde 21/12/2026, cada controle traz também
 `luz_forte_do_jogador` (`#rrggbb`, ou `null` sem a cor lida): a cor do serviço sem a
 camada das extensões nem a do jogo, mais forte, a mesma da `controles.lista` da
-porta; a amostra de uma `cor` de padrão `jogador` a mostra.
+porta; a amostra de uma `cor` de padrão `jogador` a mostra. Desde 22/12/2026,
+cada controle traz também `luzes_do_numero` (cinco booleanos, na ordem das cinco
+luzes, ou `null` sem o desenho lido): o desenho das luzes do número que o merge
+manda ao aparelho, com a camada do co-op e a do jogo, a mesma fonte da escrita.
 
 ### `rumble.motores.set` — a BARRA de cada motor
 

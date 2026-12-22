@@ -161,6 +161,13 @@
    "antigos": [
     "tests/unit/test_tui_widgets.py"
    ]
+  },
+  {
+   "o_que": "o estado diz o desenho das luzes do número que o aparelho recebe, com a camada do co-op",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "            bits = ler(uniq, incluir_coop=True)\n",
+   "para": "            bits = ler(uniq)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

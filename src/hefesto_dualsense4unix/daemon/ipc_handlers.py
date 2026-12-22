@@ -2620,7 +2620,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
 
         saida: dict[str, Any] = {"brilho_da_barra": None, "brilho_das_luzes": None}
         if uniq is None:
-            return saida
+            return {**saida, "luzes_do_numero": None}
         barra = getattr(self.controller, "brilho_da_barra_para", None)
         if callable(barra):
             with contextlib.suppress(Exception):
@@ -2635,7 +2635,23 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                     saida["brilho_das_luzes"] = next(
                         (p for p, d in BRILHOS_DAS_LUZES.items() if d == degrau), None
                     )
-        return {**saida, "luz_forte_do_jogador": luz_forte_lida(self.controller, uniq) or None}
+        return {
+            **saida,
+            "luz_forte_do_jogador": luz_forte_lida(self.controller, uniq) or None,
+            "luzes_do_numero": self._luzes_do_numero(uniq),
+        }
+
+    def _luzes_do_numero(self, uniq: str) -> list[bool] | None:
+        ler = getattr(self.controller, "resolved_player_leds_for", None)
+        if not callable(ler):
+            return None
+        try:
+            bits = ler(uniq, incluir_coop=True)
+        except Exception:
+            return None
+        if not isinstance(bits, (tuple, list)) or len(bits) != 5:
+            return None
+        return [bool(b) for b in bits]
 
     def _lightbar_disputada(
         self, uniq: str | None, nos_por_uniq: dict[str, str]
