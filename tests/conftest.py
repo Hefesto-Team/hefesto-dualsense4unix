@@ -4396,7 +4396,6 @@ os.close = _fechar_vigiado
 
 @pytest.fixture(autouse=True)
 def _ninguem_fecha_o_fd_que_nao_e_seu() -> Iterator[None]:
-    _FECHOS_DO_QUE_NAO_ESTAVA_ABERTO.clear()
     yield
     achados = list(_FECHOS_DO_QUE_NAO_ESTAVA_ABERTO)
     _FECHOS_DO_QUE_NAO_ESTAVA_ABERTO.clear()

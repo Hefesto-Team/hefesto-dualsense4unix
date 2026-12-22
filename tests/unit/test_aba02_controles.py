@@ -182,6 +182,7 @@ def test_o_sensor_ausente_e_diferente_do_sensor_em_zero() -> None:
 class _FluxoDeMentira:
     def __init__(self) -> None:
         self._r, self._w = os.pipe()
+        self._abertos = [self._r, self._w]
         self.parado = False
 
     @property
@@ -192,11 +193,13 @@ class _FluxoDeMentira:
         return not self.parado
 
     def parar(self) -> None:
-        import contextlib
         self.parado = True
-        for fd in (self._r, self._w):
-            with contextlib.suppress(OSError):
-                os.close(fd)
+        while self._abertos:
+            os.close(self._abertos.pop())
+
+    def fechar_a_escrita(self) -> None:
+        self._abertos.remove(self._w)
+        os.close(self._w)
 
     def manda(self, *picos: float) -> None:
         os.write(self._w, b"".join(struct.pack("<f", p) for p in picos))
@@ -288,7 +291,7 @@ def test_o_leitor_que_morre_com_o_no_reabre_no_mesmo_no(medidor: Any) -> None:
     m.seguir({"hefesto_mic_aparelho01": "u"})
     m.bombear(timeout_s=0)
     primeiro = fluxos["hefesto_mic_aparelho01"]
-    os.close(primeiro._w)
+    primeiro.fechar_a_escrita()
     m.bombear(timeout_s=0.2)
     m.bombear(timeout_s=0)
     assert m.alturas("hefesto_mic_aparelho01") is None
