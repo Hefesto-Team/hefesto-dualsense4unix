@@ -1053,9 +1053,9 @@ def test_toda_porta_da_libudev_segura_o_gil() -> None:
     import re
 
     src = Path(__file__).resolve().parents[2] / "src"
-    abertas = {str(arquivo.relative_to(src)): re.findall(r"ctypes\.(\w+)\(\s*[\"']libudev", texto)
-               for arquivo in src.rglob("*.py")
-               if "libudev" in (texto := arquivo.read_text(encoding="utf-8"))}
-    portas = {nome: tipos for nome, tipos in abertas.items() if tipos}
-    assert len(portas) >= 2 and all(set(tipos) == {"PyDLL"} for tipos in portas.values()), (
+    portas = {str(arquivo.relative_to(src)): set(re.findall(r"\b(CDLL|PyDLL|LoadLibrary|cdll|pydll)\b", texto))
+              for arquivo in src.rglob("*.py")
+              if re.search(r"[\"'](?:lib)?udev(?:\.so[\d.]*)?[\"']",
+                           texto := arquivo.read_text(encoding="utf-8"))}
+    assert len(portas) >= 2 and all(tipos == {"PyDLL"} for tipos in portas.values()), (
         "O-BANCO-DO-UDEV-NAO-DERRUBA-O-PROCESSO-01: a libudev se abre por PyDLL", portas)
