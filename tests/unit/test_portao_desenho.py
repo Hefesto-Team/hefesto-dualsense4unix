@@ -1323,3 +1323,63 @@ def test_a_borda_do_externo_de_cor_declarada_sai_do_plastico_e_aparece(monkeypat
     somem, contornados = _o_que_some(cartao)
     assert somem == [], f"a borda do externo some ({A_BORDA_DO_PLASTICO_APARECE}): {somem}"
     assert contornados == (tema == "claro"), (tema, cartao)
+
+
+A_LINHA_DO_DONO_APARECE = "A-LINHA-DO-DONO-DO-TOM-APARECE-NO-TEMA-CLARO-01"
+MEDIR_A_LINHA_DO_DONO = r"""(function(tintas){
+  var tons = Array.prototype.filter.call(document.querySelectorAll('.guia .tom.com-dono'), function(e){ return e.getClientRects().length; });
+  var camadas = function(e){ var c = []; for(e = e.parentElement; e; e = e.parentElement){ c.push(getComputedStyle(e).backgroundColor); } return c; };
+  var ler = function(){ return tons.map(function(e){ var a = getComputedStyle(e, '::before');
+    return {cores: [a.backgroundColor].concat(a.backgroundImage.match(/rgba?\([^)]*\)|color\([^)]*\)/g) || []),
+      fundo: camadas(e), sombra: a.boxShadow}; }); };
+  var por = {};
+  Object.keys(tintas).forEach(function(id){
+    tons.forEach(function(e){ e.style.setProperty('--dono', tintas[id]); });
+    window.__hefContorno(); por[id] = ler(); });
+  return JSON.stringify({tons: tons.length, por: por});
+})"""
+
+
+def _a_linha_que_some(lidos: list[dict]) -> tuple[list[str], int]:
+    from hefesto_dualsense4unix.integrations.cor_do_plastico import RAZAO_DA_BORDA
+    from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
+
+    somem, contornadas = [], 0
+    for t in lidos:
+        cores = [c[0] for x in t["cores"] if (c := _cor_css(x)) and c[1] > 0]
+        fundo, sombra = _fundo_composto(t["fundo"]), _cores_da_sombra(t["sombra"])
+        assert cores, f"a linha do dono não pinta cor nenhuma: {t}"
+        contornadas += bool(sombra)
+        if min(razao_contraste(c, fundo) for c in cores) >= RAZAO_DA_BORDA:
+            if sombra:
+                somem.append(f"{cores} sobre {fundo} ganhou contorno sem precisar")
+        elif not any(razao_contraste(c, fundo) >= 4.5 for c in sombra):
+            somem.append(f"{cores} sobre {fundo}: sem contorno que se leia")
+    return somem, contornadas
+
+
+@pytest.mark.parametrize("tema", ["escuro", "claro"])
+def test_a_linha_do_dono_do_tom_de_toda_cor_aparece_nos_dois_temas(tema) -> None:
+    from hefesto_dualsense4unix.interface import onde
+    from hefesto_dualsense4unix.interface.pacotes.a04_iluminacao import tinta_da_linha
+
+    cores = _plasticos_do_csv()
+    nomes = sorted(cores)
+    tintas = {}
+    for i, nome in enumerate(nomes):
+        par = nomes[(i + 1) % len(nomes)]
+        tintas[nome] = tinta_da_linha([{"plastico": cores[nome]}])
+        tintas[f"{nome}+{par}"] = tinta_da_linha([{"plastico": cores[nome]}, {"plastico": cores[par]}])
+    folha = _claro_como_o_produto_aplica() if tema == "claro" else ""
+    lido = _medir_no_webkit(onde.PUBLICADO / "04-iluminacao.html", [MEDIR_A_LINHA_DO_DONO + f"({json.dumps(tintas)})"],
+                            folha)[0]
+    assert lido["tons"] > 0, "a Iluminação não mostra tom com dono: a régua mediria o vazio"
+    somem, por_cor = [], {}
+    for chave, lidos in lido["por"].items():
+        falta, por_cor[chave] = _a_linha_que_some(lidos)
+        somem += [f"{chave}: {f}" for f in falta]
+    assert somem == [], f"a linha do dono do tom some ({A_LINHA_DO_DONO_APARECE}): {somem[:12]}"
+    if tema == "claro":
+        assert por_cor["white"] == lido["tons"], por_cor
+    else:
+        assert sum(por_cor.values()) == 0, {k: v for k, v in por_cor.items() if v}

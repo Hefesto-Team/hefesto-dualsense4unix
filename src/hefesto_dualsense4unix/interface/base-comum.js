@@ -304,8 +304,15 @@
   };
   const LADOS = [['Top', 't'], ['Right', 'r'], ['Bottom', 'b'], ['Left', 'l']];
   const marcar = (el, lados) => { if (lados) { if (el.getAttribute('data-contorno') !== lados) el.setAttribute('data-contorno', lados); } else if (el.hasAttribute('data-contorno')) el.removeAttribute('data-contorno'); };
+  const sublinhar = (el, s) => {
+    const a = s.getPropertyValue('--dono').trim() && getComputedStyle(el, '::before');
+    const fraca = !!a && [a.backgroundColor, ...(a.backgroundImage.match(/rgba?\([^)]*\)|color\([^)]*\)/g) || [])]
+      .some(c => { const x = rgb(c); return !!x && razao(x, fundo(el)) < MINIMO; });
+    if (fraca !== el.hasAttribute('data-contorno-da-linha')) el.toggleAttribute('data-contorno-da-linha', fraca);
+  };
   const bordear = el => {
     const s = getComputedStyle(el), p = hexa(s.getPropertyValue('--plastico'));
+    sublinhar(el, s);
     if (!p || igual(p, hexa(s.getPropertyValue('--border-forte'))) || razao(p, fundo(el)) >= MINIMO) return marcar(el, '');
     const lados = LADOS.filter(([n]) => parseFloat(s[`border${n}Width`]) > 0 && s[`border${n}Style`] !== 'none' && igual(rgb(s[`border${n}Color`]), p)).map(l => l[1]);
     const letra = !lados.length && !el.childElementCount && el.textContent.trim() && igual(rgb(s.color), p);

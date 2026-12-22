@@ -34,3 +34,4 @@ svg.ds > use.contorno{stroke:var(--fg,#f8f8f2);stroke-width:2.9}
 [data-contorno~="l"]{--hef-cl:-1px 0 var(--fg,#f8f8f2)}
 [data-contorno]:not(svg,[data-contorno="letra"]){box-shadow:var(--hef-ct),var(--hef-cr),var(--hef-cb),var(--hef-cl)}
 [data-contorno="letra"]{text-shadow:1px 0 var(--fg,#f8f8f2),-1px 0 var(--fg,#f8f8f2),0 1px var(--fg,#f8f8f2),0 -1px var(--fg,#f8f8f2)}
+[data-contorno-da-linha]::before{box-shadow:0 0 0 1px var(--fg,#f8f8f2)}
