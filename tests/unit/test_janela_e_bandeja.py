@@ -275,7 +275,7 @@ def test_o_install_sem_janela_aberta_diz_e_nao_abre_nenhuma(
     monkeypatch.setattr(recarga, "janelas_abertas", lambda: [])
     monkeypatch.setattr(recarga.bandeja, "bandejas_da_sessao", lambda: [])
     abertas: list[str] = []
-    frases = recarga.recarregar(abrir=lambda _t, a: bool(abertas.append(a)),
+    frases = recarga.recarregar(abrir=lambda _t, a: abertas.append(a) or "",
                                 subir_a_bandeja=lambda: False)
     assert frases == ["janela: nenhuma aberta", "ícone na bandeja: desligado pela escolha"]
     assert abertas == []
