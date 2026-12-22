@@ -1,5 +1,8 @@
 import ast
+import base64
+import csv
 import hashlib
+import io
 import importlib.util
 import json
 import math
@@ -11,24 +14,48 @@ import subprocess
 import sys
 import zipfile
 from collections import defaultdict
+from contextlib import contextmanager
 from itertools import pairwise
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import pytest
 
-from tests.conftest import recolhe_a_pagina
+from tests.conftest import exigir_gi_real, recolhe_a_pagina
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.core.nomes_dos_botoes import PECA_DO_BOTAO
+from hefesto_dualsense4unix.integrations import cor_do_plastico
+from hefesto_dualsense4unix.interface import aba01, aba08, onde, pagina_do_mapa
+from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
+from hefesto_dualsense4unix.mods import tema as temas
+from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
 
 RAIZ = Path(__file__).resolve().parents[2]
-_MOLDE = importlib.util.spec_from_file_location("pacote_de_design", RAIZ / "scripts" / "pacote_de_design.py")
-PACOTE = importlib.util.module_from_spec(_MOLDE)
-_MOLDE.loader.exec_module(PACOTE)
+
+
+def _do_script(nome, registrar=False):
+    molde = importlib.util.spec_from_file_location(nome, RAIZ / "scripts" / f"{nome}.py")
+    modulo = importlib.util.module_from_spec(molde)
+    if registrar:
+        sys.modules.setdefault(nome, modulo)
+    molde.loader.exec_module(modulo)
+    return modulo
+
+
+PACOTE = _do_script("pacote_de_design")
+if str(RAIZ / "scripts") not in sys.path:
+    sys.path.insert(0, str(RAIZ / "scripts"))
+MARCA, TELAS = _do_script("design_marca"), _do_script("design_telas")
+TOKENS_DO_DESENHO = _do_script("design_tokens", registrar=True)
+SEM_MOTOR = not TELAS._navegador() or shutil.which("pdftocairo") is None
 
 CSS = ":root {\n  --fundo: #101010;\n  --texto: #eeeeee;\n}\nbody { color: var(--texto); }\n"
 LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#101010"/></svg>\n'
 VARIAVEIS = "variaveis/cores.escuro.json"
+
+
+def _trocar(arquivo, de, para):
+    arquivo.write_text(arquivo.read_text(encoding="utf-8").replace(de, para), encoding="utf-8")
 
 
 class TokensDeMentira:
@@ -77,6 +104,22 @@ class MarcaDeMentira:
         return ["logo: assets/logo.svg"]
 
 
+class RecusaDeMentira:
+    __name__ = "recusa_de_mentira"
+
+    @staticmethod
+    def importar(raiz, pacote, aplicar):
+        return ["recusado · claro · o texto ficaria ilegível"]
+
+
+class QuebraDeMentira(MarcaDeMentira):
+    __name__ = "quebra_de_mentira"
+
+    @staticmethod
+    def importar(raiz, pacote, aplicar):
+        raise ValueError("JSON ilegível")
+
+
 PARTES = [(TokensDeMentira, "variaveis/"), (MarcaDeMentira, "marca/")]
 
 
@@ -95,18 +138,16 @@ def _retrato(raiz):
     return {p.relative_to(raiz).as_posix(): p.read_bytes() for p in sorted(raiz.rglob("*")) if p.is_file()}
 
 
-def _exportado(tmp_path):
+def _aberto(tmp_path):
     raiz = _arvore(tmp_path)
-    return raiz, PACOTE.exportar(raiz, tmp_path / "saida", partes=PARTES)
-
-
-def _abrir(arquivo_zip, pasta):
+    arquivo_zip = PACOTE.exportar(raiz, tmp_path / "saida", partes=PARTES)
     with zipfile.ZipFile(arquivo_zip) as aberto:
-        aberto.extractall(pasta)
-    return pasta / "hefesto-design-1.2.3"
+        aberto.extractall(tmp_path / "aberto")
+    return raiz, arquivo_zip, tmp_path / "aberto/hefesto-design-1.2.3"
 
 
-def _fechar(pasta, arquivo_zip, extras=()):
+def _fechar(pasta, extras=()):
+    arquivo_zip = pasta.parents[1] / "devolvido.zip"
     with zipfile.ZipFile(arquivo_zip, "w") as fechado:
         for arquivo in sorted(p for p in pasta.rglob("*") if p.is_file()):
             fechado.write(arquivo, f"{pasta.name}/{arquivo.relative_to(pasta).as_posix()}")
@@ -116,7 +157,7 @@ def _fechar(pasta, arquivo_zip, extras=()):
 
 
 def test_o_manifesto_traz_o_sha256_de_cada_arquivo_do_pacote(tmp_path):
-    _, arquivo_zip = _exportado(tmp_path)
+    _, arquivo_zip, _ = _aberto(tmp_path)
     assert arquivo_zip.name == "hefesto-design-1.2.3.zip"
     with zipfile.ZipFile(arquivo_zip) as aberto:
         corpos = {nome.removeprefix("hefesto-design-1.2.3/"): aberto.read(nome) for nome in aberto.namelist()}
@@ -131,19 +172,17 @@ def test_o_manifesto_traz_o_sha256_de_cada_arquivo_do_pacote(tmp_path):
 
 
 def test_a_ida_e_volta_sem_mudanca_nao_muda_nenhum_byte(tmp_path):
-    raiz, arquivo_zip = _exportado(tmp_path)
+    raiz, arquivo_zip, pasta = _aberto(tmp_path)
     antes = _retrato(raiz)
     assert PACOTE.importar(raiz, arquivo_zip, aplicar=True, partes=PARTES) == ([], [])
-    assert PACOTE.importar(raiz, _abrir(arquivo_zip, tmp_path / "aberto"), aplicar=True, partes=PARTES) == ([], [])
+    assert PACOTE.importar(raiz, pasta, aplicar=True, partes=PARTES) == ([], [])
     assert _retrato(raiz) == antes
 
 
 def test_a_cor_trocada_no_json_muda_so_aquele_token(tmp_path):
-    raiz, arquivo_zip = _exportado(tmp_path)
-    pasta = _abrir(arquivo_zip, tmp_path / "aberto")
-    variaveis = pasta / VARIAVEIS
-    variaveis.write_text(variaveis.read_text(encoding="utf-8").replace("#101010", "#202a3b"), encoding="utf-8")
-    devolvido = _fechar(pasta, tmp_path / "devolvido.zip", extras=[("__MACOSX/._x", b"x")])
+    raiz, _, pasta = _aberto(tmp_path)
+    _trocar(pasta / VARIAVEIS, "#101010", "#202a3b")
+    devolvido = _fechar(pasta, [("__MACOSX/._x", b"x")])
     antes = _retrato(raiz)
     no_pacote, mudancas = PACOTE.importar(raiz, devolvido, aplicar=True, partes=PARTES)
     assert no_pacote == [f"mudou no pacote: {VARIAVEIS}"]
@@ -153,25 +192,28 @@ def test_a_cor_trocada_no_json_muda_so_aquele_token(tmp_path):
     assert depois["src/estilo.css"].decode() == CSS.replace("--fundo: #101010", "--fundo: #202a3b")
 
 
-@pytest.mark.parametrize("nome", [
-    "hefesto-design-1.2.3/../../fora.json",
-    "hefesto-design-1.2.3/variaveis/../../../fora.json",
-    "/ABS/fora.json",
-    "hefesto-design-1.2.3/variaveis\\..\\..\\fora.json",
+@pytest.mark.parametrize(("nome", "recusa"), [
+    ("hefesto-design-1.2.3/../../fora.json", "fora do pacote"),
+    ("hefesto-design-1.2.3/variaveis/../../../fora.json", "fora do pacote"),
+    ("/ABS/fora.json", "fora do pacote"),
+    ("hefesto-design-1.2.3/variaveis\\..\\..\\fora.json", "fora do pacote"),
+    ("hefesto-design-1.2.3/marca/solta.svg", "fora do layout"),
+    ("hefesto-design-1.2.3/rodar.sh", "fora do layout"),
+    ("hefesto-design-1.2.3/variaveis", "fora do layout"),
 ])
-def test_o_caminho_que_sai_do_pacote_e_recusado(tmp_path, nome):
-    raiz, arquivo_zip = _exportado(tmp_path)
-    pasta = _abrir(arquivo_zip, tmp_path / "aberto")
-    devolvido = _fechar(pasta, tmp_path / "devolvido.zip", extras=[(nome.replace("/ABS", str(tmp_path)), b"{}")])
-    with pytest.raises(PACOTE.PacoteRecusado, match="fora do pacote"):
+def test_o_arquivo_fora_do_pacote_ou_do_layout_e_recusado(tmp_path, nome, recusa):
+    raiz, _, pasta = _aberto(tmp_path)
+    devolvido = _fechar(pasta, [(nome.replace("/ABS", str(tmp_path)), b"{}")])
+    antes = _retrato(raiz)
+    with pytest.raises(PACOTE.PacoteRecusado, match=recusa):
         PACOTE.importar(raiz, devolvido, aplicar=True, partes=PARTES)
+    assert _retrato(raiz) == antes
     assert not list(tmp_path.rglob("fora.json"))
 
 
 def test_o_atalho_no_pacote_e_recusado(tmp_path):
-    raiz, arquivo_zip = _exportado(tmp_path)
-    pasta = _abrir(arquivo_zip, tmp_path / "aberto")
-    devolvido = _fechar(pasta, tmp_path / "devolvido.zip")
+    raiz, _, pasta = _aberto(tmp_path)
+    devolvido = _fechar(pasta)
     with zipfile.ZipFile(devolvido, "a") as fechado:
         info = zipfile.ZipInfo("hefesto-design-1.2.3/marca/logo/atalho.svg")
         info.external_attr = (stat.S_IFLNK | 0o777) << 16
@@ -183,55 +225,11 @@ def test_o_atalho_no_pacote_e_recusado(tmp_path):
         PACOTE.importar(raiz, pasta, aplicar=True, partes=PARTES)
 
 
-@pytest.mark.parametrize("nome", ["marca/solta.svg", "rodar.sh", "variaveis"])
-def test_o_arquivo_fora_do_layout_e_recusado(tmp_path, nome):
-    raiz, arquivo_zip = _exportado(tmp_path)
-    pasta = _abrir(arquivo_zip, tmp_path / "aberto")
-    devolvido = _fechar(pasta, tmp_path / "devolvido.zip", extras=[(f"hefesto-design-1.2.3/{nome}", b"x")])
-    antes = _retrato(raiz)
-    with pytest.raises(PACOTE.PacoteRecusado, match="fora do layout"):
-        PACOTE.importar(raiz, devolvido, aplicar=True, partes=PARTES)
-    assert _retrato(raiz) == antes
-
-
-def test_sem_aplicar_nada_se_escreve(tmp_path, monkeypatch, capsys):
-    raiz, arquivo_zip = _exportado(tmp_path)
-    pasta = _abrir(arquivo_zip, tmp_path / "aberto")
-    variaveis = pasta / VARIAVEIS
-    variaveis.write_text(variaveis.read_text(encoding="utf-8").replace("#eeeeee", "#fafafa"), encoding="utf-8")
+def test_sem_aplicar_ou_com_uma_parte_recusada_nada_se_escreve(tmp_path, monkeypatch, capsys):
+    raiz, _, pasta = _aberto(tmp_path)
+    _trocar(pasta / VARIAVEIS, "#eeeeee", "#fafafa")
     (pasta / "marca/logo/hefesto-logo.svg").write_text(LOGO.replace("8", "9"), encoding="utf-8")
-    devolvido = _fechar(pasta, tmp_path / "devolvido.zip")
-    monkeypatch.setattr(PACOTE, "carregar_partes", lambda sem_telas=False: PARTES)
-    antes = _retrato(raiz)
-    assert PACOTE._principal(["--raiz", str(raiz), "importar", str(devolvido)]) == 0
-    saida = capsys.readouterr().out
-    assert "--texto: #eeeeee -> #fafafa" in saida and "logo: assets/logo.svg" in saida and "--aplicar" in saida
-    assert _retrato(raiz) == antes
-    assert PACOTE._principal(["--raiz", str(raiz), "importar", str(devolvido), "--aplicar"]) == 0
-    assert _retrato(raiz) != antes
-
-
-class RecusaDeMentira:
-    __name__ = "recusa_de_mentira"
-
-    @staticmethod
-    def importar(raiz, pacote, aplicar):
-        return ["recusado · claro · o texto ficaria ilegível"]
-
-
-class QuebraDeMentira(MarcaDeMentira):
-    __name__ = "quebra_de_mentira"
-
-    @staticmethod
-    def importar(raiz, pacote, aplicar):
-        raise ValueError("JSON ilegível")
-
-
-def test_a_recusa_de_uma_parte_nao_deixa_nenhuma_outra_escrever(tmp_path, monkeypatch, capsys):
-    raiz, arquivo_zip = _exportado(tmp_path)
-    pasta = _abrir(arquivo_zip, tmp_path / "aberto")
-    (pasta / "marca/logo/hefesto-logo.svg").write_text(LOGO.replace("8", "9"), encoding="utf-8")
-    devolvido = _fechar(pasta, tmp_path / "devolvido.zip")
+    devolvido = _fechar(pasta)
     antes = _retrato(raiz)
     for partes in ([(MarcaDeMentira, "marca/"), (RecusaDeMentira, "variaveis/")],
                    [(MarcaDeMentira, "marca/"), (QuebraDeMentira, "variaveis/")]):
@@ -241,17 +239,20 @@ def test_a_recusa_de_uma_parte_nao_deixa_nenhuma_outra_escrever(tmp_path, monkey
         assert PACOTE._principal(["--raiz", str(raiz), "importar", str(devolvido), "--aplicar"]) == 2
         assert "recusado" in capsys.readouterr().err
     assert _retrato(raiz) == antes
+    monkeypatch.setattr(PACOTE, "carregar_partes", lambda sem_telas=False: PARTES)
+    assert PACOTE._principal(["--raiz", str(raiz), "importar", str(devolvido)]) == 0
+    saida = capsys.readouterr().out
+    assert "--texto: #eeeeee -> #fafafa" in saida and "logo: assets/logo.svg" in saida and "--aplicar" in saida
+    assert _retrato(raiz) == antes
+    assert PACOTE._principal(["--raiz", str(raiz), "importar", str(devolvido), "--aplicar"]) == 0
+    assert _retrato(raiz) != antes
 
 
-def test_o_pacote_nao_nasce_dentro_da_arvore(tmp_path):
+def test_o_pacote_nao_nasce_dentro_da_arvore_nem_com_item_fora_do_layout(tmp_path):
     raiz = _arvore(tmp_path)
     with pytest.raises(PACOTE.PacoteRecusado, match="fora da árvore"):
         PACOTE.exportar(raiz, raiz / "saida", partes=PARTES)
     assert not (raiz / "saida").exists()
-
-
-def test_o_item_que_a_parte_poe_fora_do_layout_e_recusado(tmp_path):
-    raiz = _arvore(tmp_path)
 
     class Torta(MarcaDeMentira):
         @staticmethod
@@ -265,56 +266,42 @@ def test_o_item_que_a_parte_poe_fora_do_layout_e_recusado(tmp_path):
 
 
 def _primeira_cor(no):
-    if isinstance(no, dict):
-        if no.get("$type") == "color" and "$value" in no:
-            return no
-        for filho in no.values():
-            achada = _primeira_cor(filho)
-            if achada is not None:
-                return achada
-    return None
+    if not isinstance(no, dict):
+        return None
+    if no.get("$type") == "color" and "$value" in no:
+        return no
+    return next((achada for filho in no.values() if (achada := _primeira_cor(filho)) is not None), None)
 
 
 OS_DESENHOS_NASCEM_NOSSOS = "D-2112-OS-DESENHOS-DOS-CONTROLES-NASCEM-NOSSOS"
 PASTA = RAIZ / "assets" / "control-svg"
 SVG = "{http://www.w3.org/2000/svg}"
-if str(RAIZ / "scripts") not in sys.path:
-    sys.path.insert(0, str(RAIZ / "scripts"))
-_MOLDE_DA_MARCA = importlib.util.spec_from_file_location("design_marca", RAIZ / "scripts" / "design_marca.py")
-MARCA = importlib.util.module_from_spec(_MOLDE_DA_MARCA)
-_MOLDE_DA_MARCA.loader.exec_module(MARCA)
-
 PROIBIDOS = ("mask", "clipPath", "foreignObject", "image", "script", "linearGradient", "radialGradient",
              "pattern", "text", "tspan")
 A_LETRA_SO_EM_CURVA = "D-2112-A-LETRA-DO-DESENHO-SO-EM-CURVA"
 O_8BITDO_SEM_ZL_E_ZR_DESENHADOS = {("8bitdo", "zl"), ("8bitdo", "zr")}
-DIRECIONAL = ("dpad_up", "dpad_right", "dpad_down", "dpad_left")
-modos = importlib.import_module("hefesto_dualsense4unix.core.modos")
-PECA_DO_BOTAO = importlib.import_module("hefesto_dualsense4unix.core.nomes_dos_botoes").PECA_DO_BOTAO
+STICKS_E_DIRECIONAL = ("stick_l", "stick_r", "dpad_up", "dpad_right", "dpad_down", "dpad_left")
 DO_DUALSENSE = tuple(sorted(set(PECA_DO_BOTAO.values())))
 BOTOES_DE_CADA_MAPA = {
     "Sony-dualsense.svg": DO_DUALSENSE,
     "dualsense-edge.svg": (*DO_DUALSENSE, "fn_l", "fn_r", "back_l", "back_r"),
-    "xbox.svg": ("a", "b", "x", "y", "lb", "rb", "lt", "rt", "view", "menu", "share", "xbox",
-                 "stick_l", "stick_r", *DIRECIONAL),
+    "xbox.svg": ("a", "b", "x", "y", "lb", "rb", "lt", "rt", "view", "menu", "share", "xbox", *STICKS_E_DIRECIONAL),
     "steam.svg": ("a", "b", "x", "y", "l1", "r1", "l2", "r2", "l4", "l5", "r4", "r5", "view", "menu",
-                  "steam", "quick", "trackpad_l", "trackpad_r", "stick_l", "stick_r", *DIRECIONAL),
+                  "steam", "quick", "trackpad_l", "trackpad_r", *STICKS_E_DIRECIONAL),
     "nintendo-pro.svg": ("a", "b", "x", "y", "l", "r", "zl", "zr", "minus", "plus", "home", "capture",
-                         "stick_l", "stick_r", *DIRECIONAL),
+                         *STICKS_E_DIRECIONAL),
     "generico.svg": ("south", "east", "west", "north", "tl", "tr", "tl2", "tr2", "select", "start",
-                     "mode", "stick_l", "stick_r", *DIRECIONAL),
+                     "mode", *STICKS_E_DIRECIONAL),
 }
 
 
-def _desenhos() -> list[Path]:
+def _desenhos():
     return sorted(PASTA.glob("*.svg"))
 
 
-def fora_do_contrato(texto: str) -> list[str]:
+def fora_do_contrato(texto):
     raiz = ET.fromstring(texto.encode("utf-8"))
-    achados = []
-    if not raiz.get("viewBox"):
-        achados.append("sem viewBox")
+    achados = [] if raiz.get("viewBox") else ["sem viewBox"]
     for el in raiz.iter():
         nome = el.tag.removeprefix(SVG)
         if nome in PROIBIDOS:
@@ -330,34 +317,19 @@ def fora_do_contrato(texto: str) -> list[str]:
     return achados
 
 
-def _citados_na_aba08() -> set[str]:
-    arvore = ast.parse((RAIZ / "src/hefesto_dualsense4unix/interface/aba08.py").read_text(encoding="utf-8"))
+def _citados_na_aba08():
     nomes = set()
-    for no in arvore.body:
+    for no in ast.parse((RAIZ / "src/hefesto_dualsense4unix/interface/aba08.py").read_text(encoding="utf-8")).body:
         alvo = no.targets[0] if isinstance(no, ast.Assign) else getattr(no, "target", None)
         if getattr(alvo, "id", "") in ("ARTE_DOS_EXTERNOS", "_ARTE_DO_ACIONADOR"):
             nomes |= set(ast.literal_eval(no.value).values())
     return nomes
 
 
-@pytest.mark.parametrize("arquivo", _desenhos(), ids=lambda p: p.name)
-def test_todo_desenho_cumpre_o_contrato(arquivo: Path) -> None:
-    assert fora_do_contrato(arquivo.read_text(encoding="utf-8")) == []
-
-
-def test_todo_desenho_citado_pelo_produto_existe() -> None:
+def test_todo_desenho_citado_pelo_produto_existe():
     citados = {m.silhueta[0] for m in modos.MODOS} | _citados_na_aba08()
     assert len(citados) >= 8
-    assert sorted(n for n in citados if not (PASTA / n).is_file()) == []
-
-
-@pytest.mark.parametrize("arquivo", sorted(BOTOES_DE_CADA_MAPA))
-def test_cada_controle_do_mapa_tem_uma_peca_por_botao(arquivo: str) -> None:
-    raiz = ET.fromstring((PASTA / arquivo).read_bytes())
-    pecas = {el.get("data-entrada"): el for el in raiz.iter() if el.get("data-entrada")}
-    assert sorted(set(BOTOES_DE_CADA_MAPA[arquivo]) - set(pecas)) == []
-    for entrada in BOTOES_DE_CADA_MAPA[arquivo]:
-        assert any("peca" in (filho.get("class") or "").split() for filho in pecas[entrada]), entrada
+    assert sorted(n for n in {*citados, *BOTOES_DE_CADA_MAPA} if not (PASTA / n).is_file()) == []
 
 
 AS_LETRAS_FICAM_NO_CENTRO = "AS-LETRAS-DOS-BOTOES-FICAM-NO-CENTRO-01"
@@ -365,11 +337,13 @@ FOLGA_DO_CENTRO = 0.12
 AS_LETRAS_DO_DUALSENSE_FICAM_NO_CENTRO = "AS-LETRAS-DO-DUALSENSE-FICAM-NO-CENTRO-01"
 LETRAS_DE_CADA_DESENHO = {"xbox.svg": 4, "nintendo-pro.svg": 6, "steam.svg": 6, "Sony-dualsense.svg": 6,
                           "dualsense-edge.svg": 6}
+O_XBOX_TEM_ICONE_NOS_BOTOES_DE_SISTEMA = "O-XBOX-GANHA-ICONE-SIMPLES-NOS-BOTOES-DE-SISTEMA"
+OS_BOTOES_DE_SISTEMA_DO_XBOX = ("xbox", "view", "menu", "share")
 _TRANSFORMACAO = re.compile(r"(\w+)\s*\(([^)]*)\)")
 _PASSO = re.compile(r"[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 
 
-def _arco(x1, y1, rx, ry, giro, grande, horario, x2, y2) -> list[tuple[float, float]]:
+def _arco(x1, y1, rx, ry, giro, grande, horario, x2, y2):
     cos, sen = math.cos(math.radians(giro)), math.sin(math.radians(giro))
     mx, my = (x1 - x2) / 2, (y1 - y2) / 2
     px, py = cos * mx + sen * my, -sen * mx + cos * my
@@ -389,11 +363,10 @@ def _arco(x1, y1, rx, ry, giro, grande, horario, x2, y2) -> list[tuple[float, fl
             for t in angulos]
 
 
-def _contornos(d: str) -> list[list[tuple[float, float]]]:
+def _contornos(d):
     passos = _PASSO.findall(d)
-    contornos: list[list[tuple[float, float]]] = [[(0.0, 0.0)]]
+    contornos = [[(0.0, 0.0)]]
     x = y = inicio_x = inicio_y = 0.0
-    alca = None
     i, cmd = 0, "M"
     while i < len(passos):
         if passos[i].isalpha():
@@ -404,7 +377,7 @@ def _contornos(d: str) -> list[list[tuple[float, float]]]:
                 contornos.append([(x, y)])
                 continue
         rel, nome = cmd.islower(), cmd.upper()
-        n = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "T": 2, "A": 7}[nome]
+        n = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "Q": 4, "A": 7}[nome]
         v = [float(p) for p in passos[i:i + n]]
         i += n
         if nome == "H":
@@ -418,46 +391,35 @@ def _contornos(d: str) -> list[list[tuple[float, float]]]:
         if nome == "M":
             x, y = inicio_x, inicio_y = v
             contornos.append([(x, y)])
-            cmd, alca = ("l" if rel else "L"), None
+            cmd = "l" if rel else "L"
             continue
         if nome in "LHV":
             pontos = [(v[0], v[1])]
-            alca = None
         elif nome == "A":
             pontos = _arco(x, y, *v[:5], *v[5:])
-            alca = None
         else:
-            if nome in "CS":
-                c1 = v[:2] if nome == "C" else ([2 * x - alca[0], 2 * y - alca[1]] if alca else [x, y])
-                c2, fim = v[-4:-2], v[-2:]
-            else:
-                q = v[:2] if nome == "Q" else ([2 * x - alca[0], 2 * y - alca[1]] if alca else [x, y])
-                fim = v[-2:]
-                c1 = [x + 2 / 3 * (q[0] - x), y + 2 / 3 * (q[1] - y)]
-                c2 = [fim[0] + 2 / 3 * (q[0] - fim[0]), fim[1] + 2 / 3 * (q[1] - fim[1])]
+            if nome == "Q":
+                v = [x + 2 / 3 * (v[0] - x), y + 2 / 3 * (v[1] - y), v[2] + 2 / 3 * (v[0] - v[2]),
+                     v[3] + 2 / 3 * (v[1] - v[3]), *v[2:]]
+            c1, c2, fim = v[:2], v[2:4], v[4:]
             pontos = [((1 - t) ** 3 * x + 3 * (1 - t) ** 2 * t * c1[0] + 3 * (1 - t) * t * t * c2[0] + t**3 * fim[0],
                        (1 - t) ** 3 * y + 3 * (1 - t) ** 2 * t * c1[1] + 3 * (1 - t) * t * t * c2[1] + t**3 * fim[1])
                       for t in (k / 32 for k in range(1, 33))]
-            alca = c2 if nome in "CS" else q
         contornos[-1] += pontos
         x, y = v[-2:]
     return [c for c in contornos if len(c) > 1]
 
 
-def _vezes(a: tuple, b: tuple) -> tuple:
+def _vezes(a, b):
     return (a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3],
             a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5])
 
 
-def _matriz(texto: str | None) -> tuple:
+def _matriz(texto):
     m = (1, 0, 0, 1, 0, 0)
     for nome, args in _TRANSFORMACAO.findall(texto or ""):
         v = [float(n) for n in _PASSO.findall(args)]
-        if nome == "rotate":
-            cos, sen = math.cos(math.radians(v[0])), math.sin(math.radians(v[0]))
-            x, y = [*v[1:], 0, 0][:2]
-            passo = (cos, sen, -sen, cos, x - cos * x + sen * y, y - sen * x - cos * y)
-        elif nome == "translate":
+        if nome == "translate":
             passo = (1, 0, 0, 1, v[0], [*v, 0][1])
         elif nome == "scale":
             passo = (v[0], 0, 0, v[-1], 0, 0)
@@ -472,10 +434,10 @@ _FORMAS = {f"{SVG}{nome}" for nome in ("path", "circle", "ellipse", "rect", "pol
 _FORA_DA_TELA = {f"{SVG}{nome}" for nome in ("defs", "clipPath", "mask", "symbol", "pattern", "marker", "filter")}
 
 
-def _contornos_da_forma(el) -> list[list[tuple[float, float]]]:
+def _contornos_da_forma(el):
     nome = el.tag[len(SVG):]
 
-    def n(atributo: str) -> float:
+    def n(atributo):
         return float(el.get(atributo) or 0)
 
     if nome == "path":
@@ -490,27 +452,27 @@ def _contornos_da_forma(el) -> list[list[tuple[float, float]]]:
     return [list(zip(v[::2], v[1::2], strict=False))]
 
 
-def _caixa(contornos) -> tuple[float, float, float, float]:
+def _caixa(contornos):
     xs, ys = [x for c in contornos for x, _ in c], [y for c in contornos for _, y in c]
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def _arestas(contornos, y0: float, y1: float) -> list[tuple[float, float, float, float]]:
+def _arestas(contornos, y0, y1):
     return [(xa, ya, xb, yb) for c in contornos for (xa, ya), (xb, yb) in zip(c, c[1:] + c[:1], strict=True)
             if max(ya, yb) >= y0 and min(ya, yb) <= y1]
 
 
-def _cortes(arestas, y: float) -> list[tuple[float, int]]:
+def _cortes(arestas, y):
     return [(xa + (y - ya) * (xb - xa) / (yb - ya), 1 if yb > ya else -1) for xa, ya, xb, yb in arestas
             if (ya <= y) != (yb <= y)]
 
 
-def _dentro(cortes, x: float, par: bool) -> bool:
+def _dentro(cortes, x, par):
     antes = [sinal for corte, sinal in cortes if corte < x]
     return len(antes) % 2 == 1 if par else sum(antes) != 0
 
 
-def _letras_nos_botoes(arquivo: Path) -> tuple[list[tuple[str, float]], list[int]]:
+def _letras_nos_botoes(arquivo):
     raiz = ET.fromstring(arquivo.read_bytes())
     pai = {filho: no for no in raiz.iter() for filho in no}
     ordem = {el: k for k, el in enumerate(raiz.iter())}
@@ -520,33 +482,33 @@ def _letras_nos_botoes(arquivo: Path) -> tuple[list[tuple[str, float]], list[int
             yield el
             el = pai.get(el)
 
-    def herdado(el, nome: str, padrao: str) -> str:
+    def herdado(el, nome, padrao):
         for no in subindo(el):
             estilo = re.search(rf"(?:^|;)\s*{nome}\s*:\s*([^;]+)", no.get("style") or "")
             if estilo or no.get(nome):
                 return (estilo.group(1) if estilo else no.get(nome)).strip()
         return padrao
 
-    def matriz_de(el) -> tuple:
+    def matriz_de(el):
         m = (1, 0, 0, 1, 0, 0)
         for no in subindo(el):
             m = _vezes(_matriz(no.get("transform")), m)
         return m
 
-    def levar(m, pontos) -> list[tuple[float, float]]:
+    def levar(m, pontos):
         return [(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]) for x, y in pontos]
 
-    def no_desenho(el) -> list[list[tuple[float, float]]]:
+    def no_desenho(el):
         return [levar(matriz_de(el), c) for c in _contornos_da_forma(el)]
 
-    def centro(caixa) -> tuple[float, float]:
+    def centro(caixa):
         return (caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2
 
-    def pinta(el) -> bool:
+    def pinta(el):
         return (el.tag in _FORMAS and el.get("class") != "letra" and herdado(el, "fill", "#000") != "none"
                 and not any(no.tag in _FORA_DA_TELA for no in subindo(el)))
 
-    def janela(peca, m) -> tuple[float, float]:
+    def janela(peca, m):
         contornos = no_desenho(peca)
         x0, y0, x1, y1 = _caixa(contornos)
         cobre = []
@@ -593,39 +555,28 @@ def _letras_nos_botoes(arquivo: Path) -> tuple[list[tuple[str, float]], list[int
 
 
 @pytest.mark.parametrize("arquivo", _desenhos(), ids=lambda p: p.name)
-def test_a_letra_de_cada_botao_fica_no_centro_da_tinta(arquivo: Path) -> None:
+def test_todo_desenho_cumpre_o_contrato_tem_cada_peca_e_a_letra_no_centro_da_tinta(arquivo):
+    assert fora_do_contrato(arquivo.read_text(encoding="utf-8")) == []
+    pecas = {el.get("data-entrada"): el for el in ET.fromstring(arquivo.read_bytes()).iter() if el.get("data-entrada")}
+    botoes = BOTOES_DE_CADA_MAPA.get(arquivo.name, ())
+    assert sorted(set(botoes) - set(pecas)) == []
+    for entrada in botoes:
+        assert any("peca" in (filho.get("class") or "").split() for filho in pecas[entrada]), entrada
     medidas, sem_botao = _letras_nos_botoes(arquivo)
     assert sem_botao == []
     assert len(medidas) >= LETRAS_DE_CADA_DESENHO.get(arquivo.name, 0)
     assert [(ident, round(desvio, 3)) for ident, desvio in medidas if desvio > FOLGA_DO_CENTRO] == []
+    sistema = OS_BOTOES_DE_SISTEMA_DO_XBOX if arquivo.name == "xbox.svg" else ()
+    assert {botao: [i for i, _ in medidas].count(botao) for botao in sistema} == dict.fromkeys(sistema, 1)
 
 
-O_XBOX_TEM_ICONE_NOS_BOTOES_DE_SISTEMA = "O-XBOX-GANHA-ICONE-SIMPLES-NOS-BOTOES-DE-SISTEMA"
-OS_BOTOES_DE_SISTEMA_DO_XBOX = ("xbox", "view", "menu", "share")
-
-
-def test_cada_botao_de_sistema_do_xbox_tem_um_icone_no_centro_da_tinta() -> None:
-    medidas, sem_botao = _letras_nos_botoes(PASTA / "xbox.svg")
-    assert sem_botao == []
-    assert {botao: [i for i, _ in medidas].count(botao) for botao in OS_BOTOES_DE_SISTEMA_DO_XBOX} == dict.fromkeys(
-        OS_BOTOES_DE_SISTEMA_DO_XBOX, 1)
-    assert [(i, round(d, 3)) for i, d in medidas if i in OS_BOTOES_DE_SISTEMA_DO_XBOX and d > FOLGA_DO_CENTRO] == []
-
-
-def test_o_acionador_acha_a_peca_de_cada_botao_pelo_id() -> None:
-    from hefesto_dualsense4unix.interface import aba08
-    from hefesto_dualsense4unix.interface.pacotes.a08_conexoes import (
-        ENTRADAS_DO_MODELO,
-        O_DPAD_INTEIRO,
-        PREFIXO_DA_PECA,
-    )
-
+def test_o_acionador_acha_a_peca_de_cada_botao_pelo_id():
     for modelo in ("pro", "8bitdo"):
         raiz = ET.fromstring(aba08._desenho_do_modelo(modelo).encode("utf-8"))
         por_id = {el.get("id"): el for el in raiz.iter() if el.get("id")}
-        for entrada, _ in ENTRADAS_DO_MODELO[modelo].values():
-            alvo = O_DPAD_INTEIRO.get(modelo, entrada) if entrada.startswith("dpad") else entrada
-            peca = por_id.get(PREFIXO_DA_PECA[modelo] + alvo)
+        for entrada, _ in a08_conexoes.ENTRADAS_DO_MODELO[modelo].values():
+            alvo = a08_conexoes.O_DPAD_INTEIRO.get(modelo, entrada) if entrada.startswith("dpad") else entrada
+            peca = por_id.get(a08_conexoes.PREFIXO_DA_PECA[modelo] + alvo)
             assert peca is not None, (modelo, alvo)
             if alvo == entrada:
                 assert peca.get("data-gesto") == "acionador-botao", (modelo, alvo)
@@ -640,9 +591,7 @@ AINDA_SAO_O_MAPA_INTEIRO = {"ext-xbox", "ext-generico"}
 O_ICONE_SAI_REDUZIDO_DO_DESENHO = "O-ICONE-DA-LISTA-DA-CONEXOES-SAI-REDUZIDO-DO-DESENHO-01"
 
 
-def test_o_icone_da_lista_da_conexoes_e_o_desenho_reduzido_sem_id_repetido() -> None:
-    from hefesto_dualsense4unix.interface import aba08
-
+def test_o_icone_da_lista_da_conexoes_e_o_desenho_reduzido_sem_id_repetido():
     for ident in aba08.ARTE_DOS_EXTERNOS:
         simbolo = re.search(rf'<symbol id="{ident}".*?</symbol>', aba08.SPRITE_DOS_EXTERNOS, re.S).group(0)
         sobra = re.findall(r'\sid="[^"]+"|class="(?:miolo|letra)"', simbolo)[1:]
@@ -652,11 +601,11 @@ def test_o_icone_da_lista_da_conexoes_e_o_desenho_reduzido_sem_id_repetido() -> 
         assert sobra == [], ident
 
 
-def test_o_pacote_do_desenho_sai_sem_filtro_e_o_filtro_volta_na_importacao(tmp_path: Path) -> None:
+def test_o_pacote_do_desenho_sai_sem_filtro_e_o_filtro_volta_na_importacao(tmp_path):
     com_filtro = [p for p in _desenhos() if "<filter" in p.read_text(encoding="utf-8")]
     assert com_filtro
     for origem in com_filtro:
-        falhas: list[str] = []
+        falhas = []
         item = MARCA._exportar_svg(RAIZ, tmp_path, origem, f"marca/controles/{origem.name}", "controle", falhas)
         exportado = (tmp_path / item["caminho"]).read_text(encoding="utf-8")
         assert falhas == []
@@ -671,9 +620,7 @@ def test_o_pacote_do_desenho_sai_sem_filtro_e_o_filtro_volta_na_importacao(tmp_p
 A_SILHUETA_DO_MODO_TEM_A_COR_DO_TEXTO = "D-2112-A-SILHUETA-DO-MODO-TEM-A-COR-DO-TEXTO"
 
 
-def test_a_silhueta_da_jogar_tem_so_o_traco_na_cor_do_texto() -> None:
-    from hefesto_dualsense4unix.interface import aba01
-
+def test_a_silhueta_da_jogar_tem_so_o_traco_na_cor_do_texto():
     for modo in modos.MODOS:
         chip = aba01.silhueta(modo.chave)
         assert "currentColor" in chip, modo.chave
@@ -681,12 +628,6 @@ def test_a_silhueta_da_jogar_tem_so_o_traco_na_cor_do_texto() -> None:
         assert re.findall(r"\sid=|filter|<text|<title|opacity=\"0\"", chip) == [], modo.chave
         letras = re.findall(r'<path class="letra"[^>]*\sd="([^"]+)"', (PASTA / modo.silhueta[0]).read_text(encoding="utf-8"))
         assert [d for d in letras if d in chip] == [], modo.chave
-
-def _trocar_a_cor(token):
-    if isinstance(token["$value"], dict):
-        token["$value"] = {**token["$value"], "hex": "#123457", "components": [0.0706, 0.2039, 0.3412]}
-    else:
-        token["$value"] = "#123457" if token["$value"].lower() != "#123457" else "#654321"
 
 
 def test_as_partes_da_arvore_vao_e_voltam_sem_mudar_nada(tmp_path):
@@ -700,7 +641,10 @@ def test_as_partes_da_arvore_vao_e_voltam_sem_mudar_nada(tmp_path):
         corpo = json.loads(arquivo.read_text(encoding="utf-8"))
         token = _primeira_cor(corpo)
         if token is not None:
-            _trocar_a_cor(token)
+            if isinstance(token["$value"], dict):
+                token["$value"] = {**token["$value"], "hex": "#123457", "components": [0.0706, 0.2039, 0.3412]}
+            else:
+                token["$value"] = "#123457" if token["$value"].lower() != "#123457" else "#654321"
             arquivo.write_text(json.dumps(corpo, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             break
     else:
@@ -714,62 +658,30 @@ def test_as_partes_da_arvore_vao_e_voltam_sem_mudar_nada(tmp_path):
 def test_o_gerador_de_icones_nao_deixa_nada_na_pasta_temporaria(tmp_path):
     pasta = tmp_path / "tmp"
     pasta.mkdir()
-    subprocess.run(
-        ["bash", str(RAIZ / "scripts" / "gerar_icones.sh"), "--check"],
-        env={**os.environ, "TMPDIR": str(pasta)},
-        capture_output=True,
-        timeout=120,
-    )
+    subprocess.run(["bash", str(RAIZ / "scripts" / "gerar_icones.sh"), "--check"],
+                   env={**os.environ, "TMPDIR": str(pasta)}, capture_output=True, timeout=120)
     assert sorted(p.name for p in pasta.iterdir()) == []
 
 
-def _svgs_versionados() -> list[Path]:
-    nomes = subprocess.run(
-        ["git", "ls-files", "*.svg"], cwd=RAIZ, capture_output=True, text=True, check=True
-    ).stdout.split()
-    return [RAIZ / nome for nome in nomes if (RAIZ / nome).is_file()]
-
-
-def _repetidos(resumo) -> list[list[str]]:
+def test_nenhum_svg_versionado_e_copia_de_outro_nem_com_outra_cor():
     grupos = defaultdict(list)
-    for arquivo in _svgs_versionados():
-        grupos[hashlib.md5(resumo(arquivo)).hexdigest()].append(arquivo.relative_to(RAIZ).as_posix())
-    return [grupo for grupo in grupos.values() if len(grupo) > 1]
+    for nome in subprocess.run(["git", "ls-files", "*.svg"], cwd=RAIZ, capture_output=True, text=True,
+                               check=True).stdout.split():
+        if (RAIZ / nome).is_file():
+            grupos[re.sub(r"#[0-9a-fA-F]{3,8}\b", "#cor", (RAIZ / nome).read_text(encoding="utf-8"))].append(nome)
+    assert [grupo for grupo in grupos.values() if len(grupo) > 1] == []
 
 
-def test_nenhum_svg_versionado_tem_copia():
-    copias = _repetidos(lambda arquivo: arquivo.read_bytes())
-    assert not copias, f"desenho repetido: {copias}"
-
-
-def test_nenhum_svg_versionado_e_copia_com_outra_cor():
-    copias = _repetidos(
-        lambda arquivo: re.sub(r"#[0-9a-fA-F]{3,8}\b", "#cor", arquivo.read_text(encoding="utf-8")).encode())
-    assert not copias, f"desenho repetido com outra cor: {copias}"
-
-
-def test_todo_job_do_ci_que_roda_a_suite_tem_o_rsvg_convert_que_o_desenho_chama() -> None:
+def test_todo_job_do_ci_que_roda_a_suite_tem_o_rsvg_convert_que_o_desenho_chama():
     import yaml
 
     jobs = yaml.safe_load((RAIZ / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
-    sem = [
-        nome for nome, job in jobs.items()
-        if any("rodar-a-suite.sh" in str(p.get("run", "")) for p in job.get("steps", []))
-        and not any("librsvg2-bin" in str(p.get("run", "")) for p in job.get("steps", []))
-    ]
+    roda = {nome: " ".join(str(p.get("run", "")) for p in job.get("steps", [])) for nome, job in jobs.items()}
+    sem = [nome for nome, run in roda.items() if "rodar-a-suite.sh" in run and "librsvg2-bin" not in run]
     assert sem == [], f"o scripts/design_marca.py chama o rsvg-convert, do librsvg2-bin: {sem}"
 
 
-_MOLDE_DAS_TELAS = importlib.util.spec_from_file_location("design_telas", RAIZ / "scripts" / "design_telas.py")
-TELAS = importlib.util.module_from_spec(_MOLDE_DAS_TELAS)
-_MOLDE_DAS_TELAS.loader.exec_module(TELAS)
-SEM_MOTOR = not TELAS._navegador() or shutil.which("pdftocairo") is None
-
-
-def _cinza_em_png() -> str:
-    import base64
-    import io
-
+def _cinza_em_png():
     from PIL import Image
 
     saida = io.BytesIO()
@@ -777,23 +689,19 @@ def _cinza_em_png() -> str:
     return "data:image/png;base64," + base64.b64encode(saida.getvalue()).decode("ascii")
 
 
-def _como_o_cairo_escreve() -> str:
+def _como_o_cairo_escreve():
+    cheio = 'x="0%" y="0%" width="100%" height="100%"'
+    cores = "".join(
+        f'<filter id="filter-{nome}" {cheio}>\n<feColorMatrix color-interpolation-filters="sRGB" '
+        f'values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 {fim}"{fecho}\n</filter>\n'
+        for nome, fim, fecho in (("remove-color", "0 0 0 1 0", " />"), ("color-to-alpha", "0.2126 0.7152 0.0722 0 0", "/>"),
+                                 ("remove-color-and-invert-alpha", "0 0 0 -1 1", "/>")))
+    grupo = '<feImage xlink:href="#compositing-group-{}" result="{}" x="0" y="0" width="11" height="8"/>\n'
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="9" height="6" viewBox="0 0 9 6">
 <defs>
-<filter id="filter-remove-color" x="0%" y="0%" width="100%" height="100%">
-<feColorMatrix color-interpolation-filters="sRGB" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0" />
-</filter>
-<filter id="filter-color-to-alpha" x="0%" y="0%" width="100%" height="100%">
-<feColorMatrix color-interpolation-filters="sRGB" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.2126 0.7152 0.0722 0 0"/>
-</filter>
-<filter id="filter-remove-color-and-invert-alpha" x="0%" y="0%" width="100%" height="100%">
-<feColorMatrix color-interpolation-filters="sRGB" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -1 1"/>
-</filter>
-<filter id="filter-0" x="0%" y="0%" width="100%" height="100%">
-<feImage xlink:href="#compositing-group-1" result="source" x="0" y="0" width="11" height="8"/>
-<feImage xlink:href="#compositing-group-2" result="destination" x="0" y="0" width="11" height="8"/>
-<feComposite in="source" in2="destination" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" color-interpolation-filters="sRGB"/>
+{cores}<filter id="filter-0" {cheio}>
+{grupo.format(1, "source")}{grupo.format(2, "destination")}<feComposite in="source" in2="destination" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" color-interpolation-filters="sRGB"/>
 </filter>
 <image id="source-5" x="0" y="0" width="2" height="2" xlink:href="{_cinza_em_png()}"/>
 <g id="compositing-group-0"><rect width="3" height="6" fill="rgb(100%, 100%, 100%)"/></g>
@@ -820,9 +728,6 @@ def _como_o_cairo_escreve() -> str:
 
 
 def test_o_svg_da_tela_sai_sem_o_filtro_que_o_figma_perde_e_pinta_de_preto():
-    import base64
-    import io
-
     from lxml import etree
     from PIL import Image
 
@@ -837,12 +742,8 @@ def test_o_svg_da_tela_sai_sem_o_filtro_que_o_figma_perde_e_pinta_de_preto():
     assert alfa and '<use xlink:href="#source-5-alfa"' in texto
     imagem = Image.open(io.BytesIO(base64.b64decode(alfa.group(1)))).convert("RGBA")
     assert imagem.getpixel((0, 0)) == (255, 255, 255, 128)
-
-
-def test_o_filtro_que_o_svg_da_tela_nao_sabe_traduzir_e_recusado():
-    estranho = _como_o_cairo_escreve().replace('<g mask="url(#mask-2)">', '<g filter="url(#filter-9)">')
     with pytest.raises(ValueError, match="filtro"):
-        TELAS.svg_para_o_figma(estranho, 12, 8)
+        TELAS.svg_para_o_figma(_como_o_cairo_escreve().replace('<g mask="url(#mask-2)">', '<g filter="url(#filter-9)">'), 12, 8)
 
 
 def _pagina_gerada(tmp_path, modulo):
@@ -852,96 +753,65 @@ def _pagina_gerada(tmp_path, modulo):
     return gerar._rodar(modulo, tmp_path / "paginas")
 
 
-def _como_o_figma_le(texto):
-    return re.sub(r'\sfilter="url\([^)]*\)"', "", texto)
+@contextmanager
+def _no_chrome(pagina, largura=1212, altura=809):
+    from playwright.sync_api import sync_playwright
 
-
-def _escuro(png):
-    from PIL import Image
-
-    pixels = list(Image.open(png).convert("L").getdata())
-    return sum(1 for p in pixels if p < 6) / len(pixels)
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch(executable_path=TELAS._navegador(), args=["--no-sandbox"])
+        pg = nav.new_page(viewport={"width": largura, "height": altura})
+        pg.goto(pagina.as_uri())
+        pg.wait_for_function(TELAS.ESPERA_DOIS_QUADROS)
+        yield pg
+        nav.close()
 
 
 @pytest.mark.skipif(SEM_MOTOR, reason="sem Chrome ou sem pdftocairo: o SVG da tela não tem motor")
 def test_a_tela_que_saia_preta_no_figma_entra_inteira_e_igual_a_foto(tmp_path):
     from PIL import Image, ImageChops, ImageStat
-    from playwright.sync_api import sync_playwright
 
-    pagina = _pagina_gerada(tmp_path, "aba08")
-    with sync_playwright() as pw:
-        nav = pw.chromium.launch(executable_path=TELAS._navegador(), args=["--no-sandbox"])
-        pg = nav.new_page(viewport={"width": 1212, "height": 809})
-        pg.goto(pagina.as_uri())
-        pg.wait_for_function(TELAS.ESPERA_DOIS_QUADROS)
+    with _no_chrome(_pagina_gerada(tmp_path, "aba08")) as pg:
         pg.screenshot(path=str(tmp_path / "foto.png"))
         svg = tmp_path / "tela.svg"
-        svg.write_text(_como_o_figma_le(TELAS._svg_da_vista(pg, tmp_path, 1212, 809)), encoding="utf-8")
+        svg.write_text(re.sub(r'\sfilter="url\([^)]*\)"', "", TELAS._svg_da_vista(pg, tmp_path, 1212, 809)),
+                       encoding="utf-8")
         pg.goto(svg.as_uri())
         pg.screenshot(path=str(tmp_path / "no-figma.png"))
-        nav.close()
-    assert _escuro(tmp_path / "no-figma.png") < 0.05
-    diferenca = ImageChops.difference(Image.open(tmp_path / "foto.png").convert("RGB"),
-                                      Image.open(tmp_path / "no-figma.png").convert("RGB"))
+    no_figma = Image.open(tmp_path / "no-figma.png").convert("RGB")
+    pixels = list(no_figma.convert("L").getdata())
+    assert sum(1 for p in pixels if p < 6) / len(pixels) < 0.05
+    diferenca = ImageChops.difference(Image.open(tmp_path / "foto.png").convert("RGB"), no_figma)
     assert ImageStat.Stat(diferenca.convert("L")).mean[0] < 8
 
 
-@pytest.mark.skipif(not TELAS._navegador(), reason="sem Chrome: a régua do apagado não tem motor")
-def test_a_jogar_do_pacote_sai_acesa_pela_carga_do_produto(tmp_path, monkeypatch):
-    from playwright.sync_api import sync_playwright
+@pytest.mark.skipif(SEM_MOTOR, reason="sem Chrome ou sem pdftocairo: o SVG da tela não tem motor")
+def test_a_jogar_do_pacote_sai_acesa_pela_carga_e_todo_png_tem_o_svg_irmao_a_pendente_inclusive(tmp_path, monkeypatch):
+    from hefesto_dualsense4unix.interface.folha_da_casa import VISTA_DO_DESENHO
 
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
     carga = TELAS.carga_de_exemplo()
     assert carga["mesa"]["primeiros-passos"] == "PRONTO"
-    pagina = _pagina_gerada(tmp_path, "aba01")
-    with sync_playwright() as pw:
-        nav = pw.chromium.launch(executable_path=TELAS._navegador(), args=["--no-sandbox"])
-        pg = nav.new_page(viewport={"width": 1212, "height": 809})
-        pg.goto(pagina.as_uri())
-        pg.wait_for_function(TELAS.ESPERA_DOIS_QUADROS)
-        pendente = pg.evaluate(TELAS.APAGADOS, [TELAS.OPACIDADE_ACESA, TELAS.FATIA_DA_JANELA])
-        acesa = TELAS.acender(pg, TELAS._pintor(RAIZ), carga)
-        nav.close()
-    assert any("quadro" in item and "0.38" in item for item in pendente), pendente
-    assert acesa == []
-
-
-def _png_sem_svg_irmao(destino, nos, saida):
-    no_manifesto = {e["caminho"] for e in saida if e["tipo"].endswith("-svg")}
-    faltam = []
-    for no in nos:
-        for modo, pngs in no["png"].items():
-            for png in (p for p in pngs if "@" not in Path(p).name):
-                svg = f"{TELAS.PASTA}/{TELAS.SVG}/{modo}/{Path(png).stem}.svg"
-                if svg not in no.get("svg", {}).get(modo, []) or svg not in no_manifesto or not (
-                        destino / svg).is_file():
-                    faltam.append(png)
-    return faltam
-
-
-@pytest.mark.skipif(SEM_MOTOR, reason="sem Chrome ou sem pdftocairo: o SVG da tela não tem motor")
-def test_todo_png_de_tela_tem_o_svg_irmao_a_jogar_dos_primeiros_passos_inclusive(tmp_path, monkeypatch):
-    from playwright.sync_api import sync_playwright
-
-    from hefesto_dualsense4unix.interface.folha_da_casa import VISTA_DO_DESENHO
-
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
     pagina, destino = _pagina_gerada(tmp_path, "aba01"), tmp_path / "pacote"
     item = {"nome": pagina.stem, "arquivo": pagina.name, "origem": "aba01.py", "rola": {}, "png": {},
             "svg": {}, "html": {}}
-    with sync_playwright() as pw:
-        nav = pw.chromium.launch(executable_path=TELAS._navegador(), args=["--no-sandbox"])
-        largura, altura = VISTA_DO_DESENHO
-        pg = nav.new_page(viewport={"width": largura, "height": altura})
-        pg.goto(pagina.as_uri())
-        pg.wait_for_function(TELAS.ESPERA_DOIS_QUADROS)
+    with _no_chrome(pagina, *VISTA_DO_DESENHO) as pg:
+        apagados = pg.evaluate(TELAS.APAGADOS, [TELAS.OPACIDADE_ACESA, TELAS.FATIA_DA_JANELA])
         saida = TELAS._retratar_a_pendente(pg, item, destino, "claro", 1, VISTA_DO_DESENHO, tmp_path)
-        TELAS.acender(pg, TELAS._pintor(RAIZ), TELAS.carga_de_exemplo())
+        acesa = TELAS.acender(pg, TELAS._pintor(RAIZ), carga)
         saida += TELAS._retratar_a_tela(pg, item, destino, "claro", 1, VISTA_DO_DESENHO, {}, tmp_path)
-        nav.close()
+    assert any("quadro" in apagado and "0.38" in apagado for apagado in apagados), apagados
+    assert acesa == []
     pendente = item[TELAS.PENDENTE]
     assert pendente["png"]["claro"] and "tela-pendente-svg" in {e["tipo"] for e in saida}, saida
-    assert _png_sem_svg_irmao(destino, [item, pendente], saida) == []
+    no_manifesto = {e["caminho"] for e in saida if e["tipo"].endswith("-svg")}
+    faltam = []
+    for no in (item, pendente):
+        for modo, pngs in no["png"].items():
+            for png in (p for p in pngs if "@" not in Path(p).name):
+                svg = f"{TELAS.PASTA}/{TELAS.SVG}/{modo}/{Path(png).stem}.svg"
+                if svg not in no.get("svg", {}).get(modo, []) or svg not in no_manifesto or not (destino / svg).is_file():
+                    faltam.append(png)
+    assert faltam == []
 
 
 def test_a_volta_reconhece_a_jogar_dos_primeiros_passos_pelo_nome(tmp_path):
@@ -953,11 +823,6 @@ def test_a_volta_reconhece_a_jogar_dos_primeiros_passos_pelo_nome(tmp_path):
     (linha,) = TELAS.importar(RAIZ, tmp_path, aplicar=False)
     assert linha.endswith(f"para a tela 01-jogar-{TELAS.PENDENTE}; fica no pacote, a tela muda pelo mockup escolhido")
 
-
-_MOLDE_DAS_VARIAVEIS = importlib.util.spec_from_file_location("design_tokens", RAIZ / "scripts" / "design_tokens.py")
-TOKENS_DO_DESENHO = importlib.util.module_from_spec(_MOLDE_DAS_VARIAVEIS)
-sys.modules.setdefault("design_tokens", TOKENS_DO_DESENHO)
-_MOLDE_DAS_VARIAVEIS.loader.exec_module(TOKENS_DO_DESENHO)
 
 DONOS_DAS_CORES = (
     "moldes/mapa-das-portas.html", "dados_do_mapa.py", "mapa.py", "desenho_da_experimental.py",
@@ -974,56 +839,40 @@ CLARO_DO_MAPA = (
 O_BRANCO_DO_MAPA = "D-2112-O-BRANCO-DO-MAPA-VIRA-VARIAVEL-DO-TEMA"
 A_COR_QUE_NAO_E_DO_TEMA = "D-2112-A-COR-QUE-NAO-E-DO-TEMA-FICA-EM-HEX"
 O_VAZIO_SEGUE_O_TEMA = "D-2112-O-VAZIO-DO-ESPECTRO-SEGUE-O-TEMA"
-LER_O_VAZIO = r"""JSON.stringify(Object.fromEntries(['no-radio', 'no-fim'].map(function(id){
-  return [id, getComputedStyle(document.getElementById(id)).backgroundColor];
-})))"""
-LER_O_VOLTAR = r"""(function(){
-  var e = getComputedStyle(document.querySelector('header.topo > a[href="08-conexoes.html"]'));
-  var p = getComputedStyle(document.querySelector('.pagina'));
-  return JSON.stringify({letra: e.color, fundo: e.backgroundColor,
-    suave: p.getPropertyValue('--texto-suave').trim(), mudo: p.getPropertyValue('--texto-mudo').trim()});
-})()"""
+A_DICA_SE_LE_EM_TODO_TEMA = "D-2112-A-DICA-FLUTUANTE-E-ESCURA-EM-TODO-TEMA"
+LER = r"""(function(q){ return JSON.stringify(Object.fromEntries(Object.entries(q).map(function(p){
+  return [p[0], getComputedStyle(document.querySelector(p[1][0])).getPropertyValue(p[1][1]).trim()]; }))); })"""
 
 
-def _claro_como_o_produto_aplica() -> str:
+def _claro_como_o_produto_aplica():
     from hefesto_dualsense4unix.interface import tokens_do_topo
-    from hefesto_dualsense4unix.mods import tema
 
     topo = tokens_do_topo.TOPO.read_text(encoding="utf-8")
-    aceito = tema.validar(CLARO_DO_MAPA, casa=tema.tokens_do_root(topo), apelidos=tema.apelidos_do_root(topo))
-    return aceito.folha
-
-
-def _nome_da_atribuicao(linhas: list[str], numero: int) -> str:
-    for linha in reversed(linhas[:numero]):
-        if linha and not linha[0].isspace():
-            return re.split(r"[\s:=]", linha, maxsplit=1)[0]
-    return ""
+    return temas.validar(CLARO_DO_MAPA, casa=temas.tokens_do_root(topo), apelidos=temas.apelidos_do_root(topo)).folha
 
 
 def test_nenhuma_cor_dos_donos_repete_a_variavel_do_tema_como_literal():
-    from hefesto_dualsense4unix.mods import tema
-
     cat = TOKENS_DO_DESENHO.catalogo(RAIZ)
     donos = tuple(f"interface/{d}" for d in DONOS_DAS_CORES)
     soltas = []
     for rel, numero, nome in cat.literais:
-        if not rel.endswith(donos) or nome in tema.PLASTICOS:
+        if not rel.endswith(donos) or nome in temas.PLASTICOS:
             continue
-        if _nome_da_atribuicao((RAIZ / rel).read_text(encoding="utf-8").splitlines(), numero) in HEX_PELO_NOME:
-            continue
-        soltas.append(f"{rel}:{numero} {nome}")
+        for linha in reversed((RAIZ / rel).read_text(encoding="utf-8").splitlines()[:numero]):
+            if linha and not linha[0].isspace():
+                break
+        else:
+            linha = ""
+        if re.split(r"[\s:=]", linha, maxsplit=1)[0] not in HEX_PELO_NOME:
+            soltas.append(f"{rel}:{numero} {nome}")
     assert soltas == [], f"cor escrita à mão onde a variável do tema existe ({A_COR_QUE_NAO_E_DO_TEMA}): {soltas}"
     nomes = tuple(Path(d).name for d in DONOS_DAS_CORES)
-    divergem = [a for a in cat.achados if a.startswith("o reserva de var(") and any(n in a for n in nomes)]
-    assert divergem == [], divergem
+    assert [a for a in cat.achados if a.startswith("o reserva de var(") and any(n in a for n in nomes)] == []
 
 
 @recolhe_a_pagina
-def _ler_no_webkit(pagina: Path, roteiro: str, folha_do_tema: str = "") -> dict[str, str]:
-    from tests.conftest import exigir_gi_real
-
-    exigir_gi_real("abre o mapa das portas num WebKit")
+def _no_webkit(pagina, passos, tema="escuro"):
+    exigir_gi_real("lê a página num WebKit")
     import gi
 
     gi.require_version("Gtk", "3.0")
@@ -1032,230 +881,25 @@ def _ler_no_webkit(pagina: Path, roteiro: str, folha_do_tema: str = "") -> dict[
 
     if not Gtk.init_check(None)[0]:
         pytest.skip("sem sessão gráfica: o WebKit não abre")
-    lido: list[str] = []
-    ucm = WebKit2.UserContentManager()
-    if folha_do_tema:
-        ucm.add_style_sheet(WebKit2.UserStyleSheet(
-            folha_do_tema, WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserStyleLevel.USER,
-            None, None))
+    pagina = onde.PUBLICADO / pagina if isinstance(pagina, str) else pagina
+    lido, fila, ucm = [], list(passos), WebKit2.UserContentManager()
+    if tema == "claro":
+        ucm.add_style_sheet(WebKit2.UserStyleSheet(_claro_como_o_produto_aplica(), WebKit2.UserContentInjectedFrames.TOP_FRAME,
+                                                   WebKit2.UserStyleLevel.USER, None, None))
     view = WebKit2.WebView.new_with_user_content_manager(ucm)
     janela = Gtk.OffscreenWindow()
     janela.set_default_size(1212, 809)
     janela.add(view)
     janela.show_all()
 
-    def respondeu(v, res, _u=None):
-        lido.append(v.evaluate_javascript_finish(res).to_string())
-        Gtk.main_quit()
-
-    def carregou(_v, evento):
-        if evento == WebKit2.LoadEvent.FINISHED:
-            view.evaluate_javascript(roteiro, -1, None, None, None, respondeu, None)
-
-    view.connect("load-changed", carregou)
-    view.load_uri(pagina.as_uri())
-    guarda = GLib.timeout_add(30000, Gtk.main_quit)
-    try:
-        Gtk.main()
-    finally:
-        GLib.source_remove(guarda)
-        janela.destroy()
-    assert lido, f"o WebKit não leu {pagina.name}"
-    return json.loads(lido[0])
-
-
-def test_o_voltar_do_mapa_das_portas_se_le_no_claro_e_o_escuro_segue_branco(tmp_path):
-    from hefesto_dualsense4unix.interface import pagina_do_mapa
-    from hefesto_dualsense4unix.mods import tema
-
-    pagina = tmp_path / "mapa-das-portas.html"
-    pagina.write_text(pagina_do_mapa.pagina(), encoding="utf-8")
-    claro = _claro_como_o_produto_aplica()
-    no_escuro, no_claro = _ler_no_webkit(pagina, LER_O_VOLTAR), _ler_no_webkit(pagina, LER_O_VOLTAR, claro)
-    assert (no_escuro["suave"], no_escuro["mudo"]) == ("#f8f8f2", "#f8f8f2"), no_escuro
-    razao = tema.contraste(no_claro["letra"], no_claro["fundo"])
-    assert razao >= 4.5, f"o Voltar no Claro tem {razao:.2f}:1 ({O_BRANCO_DO_MAPA}): {no_claro}"
-    assert (no_claro["suave"], no_claro["mudo"]) == ("#1c1e29", "#1c1e29"), no_claro
-
-
-def test_o_vazio_do_espectro_le_a_variavel_que_o_tema_troca(tmp_path):
-    from hefesto_dualsense4unix.interface import aba08
-
-    pagina = tmp_path / "radio.html"
-    pagina.write_text(
-        f"<!doctype html><html><head><style>{aba08.CSS_DA_SECAO_DO_RADIO}</style></head><body>"
-        '<div class="radio"><div class="espectro"><div class="ar-faixa"><i id="no-radio"></i></div></div></div>'
-        '<div class="df-fim"><div class="ar-faixa"><i id="no-fim"></i></div></div></body></html>',
-        encoding="utf-8")
-    claro = _claro_como_o_produto_aplica()
-    no_escuro, no_claro = _ler_no_webkit(pagina, LER_O_VAZIO), _ler_no_webkit(pagina, LER_O_VAZIO, claro)
-    assert no_escuro == {"no-radio": "rgb(27, 28, 36)", "no-fim": "rgb(27, 28, 36)"}, no_escuro
-    assert no_claro == {"no-radio": "rgb(242, 243, 247)", "no-fim": "rgb(242, 243, 247)"}, (
-        f"a faixa livre não segue o tema ({O_VAZIO_SEGUE_O_TEMA}): {no_claro}")
-
-
-A_DICA_SE_LE_EM_TODO_TEMA = "D-2112-A-DICA-FLUTUANTE-E-ESCURA-EM-TODO-TEMA"
-LER_A_DICA = r"""(function(){
-  var s = getComputedStyle(document.getElementById('hef-dica'));
-  return JSON.stringify({letra: s.color, fundo: s.backgroundColor});
-})()"""
-
-
-def test_a_dica_flutuante_se_le_no_claro_e_no_escuro(tmp_path):
-    from hefesto_dualsense4unix.mods import tema
-
-    base = (RAIZ / "src/hefesto_dualsense4unix/interface/base-comum.css").read_text(encoding="utf-8")
-    pagina = tmp_path / "dica.html"
-    pagina.write_text(
-        f"<!doctype html><html><head><style>{base}</style></head><body>"
-        '<div id="hef-dica" class="da-base visivel" role="tooltip">Volta para a aba Conexões</div></body></html>',
-        encoding="utf-8")
-    no_escuro = _ler_no_webkit(pagina, LER_A_DICA)
-    no_claro = _ler_no_webkit(pagina, LER_A_DICA, _claro_como_o_produto_aplica())
-    assert no_escuro == {"letra": "rgb(200, 204, 218)", "fundo": "rgb(27, 28, 37)"}, no_escuro
-    razao = tema.contraste(no_claro["letra"], no_claro["fundo"])
-    assert razao >= 4.5, f"a dica no Claro tem {razao:.2f}:1 ({A_DICA_SE_LE_EM_TODO_TEMA}): {no_claro}"
-if str(RAIZ / "scripts") not in sys.path:
-    sys.path.insert(0, str(RAIZ / "scripts"))
-
-
-
-
-A_BORDA_DO_PLASTICO_APARECE = "A-BORDA-DO-PLASTICO-APARECE-NO-TEMA-CLARO-01"
-TELAS_DO_PLASTICO = {"01-jogar.html": "", "calibrar-sensores.html": "", "mapa-do-controle.html": "",
-                     "03-gatilhos.html": "", "04-iluminacao.html": "", "05-vibracao.html": "",
-                     "06-navegacao.html": "location.hash = '#acessibilidade';"}
-MEDIR_AS_BORDAS = r"""(function(cores){
-  var LADOS = [['Top', 't'], ['Right', 'r'], ['Bottom', 'b'], ['Left', 'l']];
-  var raizes = Array.prototype.filter.call(document.querySelectorAll('body *'), function(e){
-    var p = getComputedStyle(e).getPropertyValue('--plastico').trim();
-    return p && p !== getComputedStyle(e.parentElement).getPropertyValue('--plastico').trim(); });
-  var onde = function(e){ return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + '.' + Array.prototype.join.call(e.classList, '.'); };
-  var camadas = function(e){ var c = []; for(e = e.parentElement; e; e = e.parentElement){ c.push(getComputedStyle(e).backgroundColor); } return c; };
-  var ler = function(){
-    var achados = [];
-    Array.prototype.forEach.call(document.querySelectorAll('body *:not(svg *, svg, script, style)'), function(e){
-      var s = getComputedStyle(e), p = s.getPropertyValue('--plastico').trim();
-      if(!p || !e.getClientRects().length) return;
-      var lados = LADOS.filter(function(l){ return parseFloat(s['border' + l[0] + 'Width']) > 0 && s['border' + l[0] + 'Style'] !== 'none'; })
-        .map(function(l){ return [l[1], s['border' + l[0] + 'Color']]; });
-      var letra = !e.childElementCount && e.textContent.trim() ? s.color : '';
-      if(!lados.length && !letra) return;
-      var dono = e.closest('[data-controle]');
-      achados.push({onde: onde(e), dono: dono ? dono.getAttribute('data-controle') : '', plastico: p,
-        forte: s.getPropertyValue('--border-forte').trim(), lados: lados, letra: letra, fundo: camadas(e),
-        marca: e.getAttribute('data-contorno'), sombra: s.boxShadow, sombra_da_letra: s.textShadow});
-    });
-    return achados;
-  };
-  var pintar = function(cor){
-    document.documentElement.style.setProperty('--plastico', cor);
-    raizes.forEach(function(e){ e.style.setProperty('--plastico', cor); });
-  };
-  if(cores === null) return JSON.stringify({por_cor: {vivo: ler()}, raizes: raizes.length});
-  var por_cor = {};
-  Object.keys(cores).forEach(function(id){ pintar(cores[id]); window.__hefContorno(); por_cor[id] = ler(); });
-  return JSON.stringify({por_cor: por_cor, raizes: raizes.length});
-})"""
-
-
-def _cor_css(css: str) -> tuple[tuple[int, int, int], float] | None:
-    m = (re.match(r"rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)", css)
-         or re.match(r"color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: / ([\d.]+))?\)", css))
-    if not m:
-        return None
-    k = 255 if css.startswith("color") else 1
-    alfa = 1.0 if m.group(4) is None else float(m.group(4))
-    return tuple(round(float(m.group(i)) * k) for i in (1, 2, 3)), alfa
-
-
-def _hex_rgb(v: str) -> tuple[int, int, int]:
-    h = v.strip().lstrip("#")
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-
-
-def _fundo_composto(camadas: list[str]) -> tuple[int, int, int]:
-    pilha = []
-    for c in camadas:
-        lida = _cor_css(c)
-        if lida and lida[1] > 0:
-            pilha.append(lida)
-            if lida[1] >= 1:
-                break
-    base = (255.0, 255.0, 255.0)
-    for rgb, alfa in reversed(pilha):
-        base = tuple(rgb[i] * alfa + base[i] * (1 - alfa) for i in range(3))
-    return tuple(round(v) for v in base)
-
-
-def _perto(a, b) -> bool:
-    return all(abs(x - y) <= 1 for x, y in zip(a, b, strict=True))
-
-
-def _cores_da_sombra(sombra: str) -> list[tuple[int, int, int]]:
-    achadas = re.findall(r"rgba?\([^)]*\)|color\(srgb [^)]*\)", sombra or "")
-    return [lida[0] for c in achadas if (lida := _cor_css(c)) and lida[1] > 0]
-
-
-def _o_que_some(achados: list[dict]) -> tuple[list[str], int]:
-    from hefesto_dualsense4unix.integrations.cor_do_plastico import RAZAO_DA_BORDA
-    from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
-
-    somem, contornados = [], 0
-    for a in achados:
-        if not a["plastico"].startswith("#") or a["plastico"].lower() == a["forte"].lower():
-            continue
-        plastico, fundo = _hex_rgb(a["plastico"]), _fundo_composto(a["fundo"])
-        lados = [lado for lado, cor in a["lados"] if (c := _cor_css(cor)) and _perto(c[0], plastico)]
-        letra = bool(a["letra"]) and not lados and (c := _cor_css(a["letra"])) is not None and _perto(c[0], plastico)
-        if not (lados or letra):
-            continue
-        marca = (a["marca"] or "").split()
-        contornados += bool(marca)
-        if razao_contraste(plastico, fundo) >= RAZAO_DA_BORDA:
-            if marca:
-                somem.append(f"{a['onde']} ganhou contorno sem precisar")
-            continue
-        sombra = _cores_da_sombra(a["sombra_da_letra"] if letra else a["sombra"])
-        falta = ["letra"] if letra and marca != ["letra"] else [lado for lado in lados if lado not in marca]
-        if falta or not any(razao_contraste(c, fundo) >= 4.5 for c in sombra):
-            somem.append(f"{a['onde']} {a['plastico']} sobre {fundo}: falta {falta or 'a cor do contorno'}")
-    return somem, contornados
-
-
-@recolhe_a_pagina
-def _medir_no_webkit(pagina: Path, passos: list[str], folha_do_tema: str, espera_ms: int = 600) -> list[dict]:
-    from tests.conftest import exigir_gi_real
-
-    exigir_gi_real("mede a borda do plástico num WebKit")
-    import gi
-
-    gi.require_version("Gtk", "3.0")
-    gi.require_version("WebKit2", "4.1")
-    from gi.repository import GLib, Gtk, WebKit2
-
-    if not Gtk.init_check(None)[0]:
-        pytest.skip("sem sessão gráfica: o WebKit não abre")
-    lido: list[str] = []
-    ucm = WebKit2.UserContentManager()
-    if folha_do_tema:
-        ucm.add_style_sheet(WebKit2.UserStyleSheet(
-            folha_do_tema, WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserStyleLevel.USER, None, None))
-    view = WebKit2.WebView.new_with_user_content_manager(ucm)
-    janela = Gtk.OffscreenWindow()
-    janela.set_default_size(1212, 809)
-    janela.add(view)
-    janela.show_all()
-    fila = list(passos)
-
-    def proximo() -> bool:
+    def proximo():
         view.evaluate_javascript(fila.pop(0), -1, None, None, None, respondeu, None)
         return False
 
     def respondeu(v, res, _u=None):
         lido.append(v.evaluate_javascript_finish(res).to_string())
         if fila:
-            GLib.timeout_add(espera_ms, proximo)
+            GLib.timeout_add(600, proximo)
         else:
             Gtk.main_quit()
 
@@ -1275,12 +919,149 @@ def _medir_no_webkit(pagina: Path, passos: list[str], folha_do_tema: str, espera
     return [json.loads(x) for x in lido]
 
 
-def _tons_das_31_cores() -> dict[str, str]:
-    import csv
+def _so_o_corpo(estilo, corpo):
+    return f"<!doctype html><html><head><style>{estilo}</style></head><body>{corpo}</body></html>"
 
-    from hefesto_dualsense4unix.integrations import cor_do_plastico
 
-    tons: dict[str, str] = {}
+VOLTAR = 'header.topo > a[href="08-conexoes.html"]'
+LIDOS_NOS_DOIS_TEMAS = {
+    O_BRANCO_DO_MAPA: (
+        pagina_do_mapa.pagina,
+        {"letra": (VOLTAR, "color"), "fundo": (VOLTAR, "background-color"),
+         "suave": (".pagina", "--texto-suave"), "mudo": (".pagina", "--texto-mudo")},
+        {"suave": "#f8f8f2", "mudo": "#f8f8f2"}, {"suave": "#1c1e29", "mudo": "#1c1e29"}),
+    O_VAZIO_SEGUE_O_TEMA: (
+        lambda: _so_o_corpo(aba08.CSS_DA_SECAO_DO_RADIO,
+                            '<div class="radio"><div class="espectro"><div class="ar-faixa"><i id="no-radio"></i></div></div></div>'
+                            '<div class="df-fim"><div class="ar-faixa"><i id="no-fim"></i></div></div>'),
+        {"no-radio": ("#no-radio", "background-color"), "no-fim": ("#no-fim", "background-color")},
+        dict.fromkeys(("no-radio", "no-fim"), "rgb(27, 28, 36)"), dict.fromkeys(("no-radio", "no-fim"), "rgb(242, 243, 247)")),
+    A_DICA_SE_LE_EM_TODO_TEMA: (
+        lambda: _so_o_corpo((RAIZ / "src/hefesto_dualsense4unix/interface/base-comum.css").read_text(encoding="utf-8"),
+                            '<div id="hef-dica" class="da-base visivel" role="tooltip">Volta para a aba Conexões</div>'),
+        {"letra": ("#hef-dica", "color"), "fundo": ("#hef-dica", "background-color")},
+        {"letra": "rgb(200, 204, 218)", "fundo": "rgb(27, 28, 37)"}, {}),
+}
+
+
+@pytest.mark.parametrize("decisao", LIDOS_NOS_DOIS_TEMAS)
+def test_a_letra_e_o_vazio_se_leem_no_claro_e_no_escuro(tmp_path, decisao):
+    pagina, pedidos, escuro, claro = LIDOS_NOS_DOIS_TEMAS[decisao]
+    (tmp_path / "pagina.html").write_text(pagina(), encoding="utf-8")
+    no_escuro, no_claro = (_no_webkit(tmp_path / "pagina.html", [LER + f"({json.dumps(pedidos)})"], t)[0]
+                           for t in ("escuro", "claro"))
+    assert {k: no_escuro[k] for k in escuro} == escuro, no_escuro
+    assert {k: no_claro[k] for k in claro} == claro, no_claro
+    if "letra" in no_claro:
+        razao = temas.contraste(no_claro["letra"], no_claro["fundo"])
+        assert razao >= 4.5, f"a letra no Claro tem {razao:.2f}:1 ({decisao}): {no_claro}"
+
+
+CAMADAS = r"""  var camadas = function(e){ var c = []; for(; e; e = e.parentElement){ c.push(getComputedStyle(e).backgroundColor); } return c; };
+"""
+A_BORDA_DO_PLASTICO_APARECE = "A-BORDA-DO-PLASTICO-APARECE-NO-TEMA-CLARO-01"
+TELAS_DO_PLASTICO = {**dict.fromkeys(("01-jogar.html", "calibrar-sensores.html", "mapa-do-controle.html", "03-gatilhos.html",
+                                      "04-iluminacao.html", "05-vibracao.html"), ""),
+                     "06-navegacao.html": "location.hash = '#acessibilidade';"}
+MEDIR_AS_BORDAS = r"""(function(cores){
+"""+CAMADAS+r"""  var LADOS = [['Top', 't'], ['Right', 'r'], ['Bottom', 'b'], ['Left', 'l']];
+  var raizes = Array.prototype.filter.call(document.querySelectorAll('body *'), function(e){
+    var p = getComputedStyle(e).getPropertyValue('--plastico').trim();
+    return p && p !== getComputedStyle(e.parentElement).getPropertyValue('--plastico').trim(); });
+  var onde = function(e){ return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + '.' + Array.prototype.join.call(e.classList, '.'); };
+  var ler = function(){
+    var achados = [];
+    Array.prototype.forEach.call(document.querySelectorAll('body *:not(svg *, svg, script, style)'), function(e){
+      var s = getComputedStyle(e), p = s.getPropertyValue('--plastico').trim();
+      if(!p || !e.getClientRects().length) return;
+      var lados = LADOS.filter(function(l){ return parseFloat(s['border' + l[0] + 'Width']) > 0 && s['border' + l[0] + 'Style'] !== 'none'; })
+        .map(function(l){ return [l[1], s['border' + l[0] + 'Color']]; });
+      var letra = !e.childElementCount && e.textContent.trim() ? s.color : '';
+      if(!lados.length && !letra) return;
+      var dono = e.closest('[data-controle]');
+      achados.push({onde: onde(e), dono: dono ? dono.getAttribute('data-controle') : '', plastico: p,
+        forte: s.getPropertyValue('--border-forte').trim(), lados: lados, letra: letra, fundo: camadas(e.parentElement),
+        marca: e.getAttribute('data-contorno'), sombra: s.boxShadow, sombra_da_letra: s.textShadow});
+    });
+    return achados;
+  };
+  var pintar = function(cor){
+    document.documentElement.style.setProperty('--plastico', cor);
+    raizes.forEach(function(e){ e.style.setProperty('--plastico', cor); });
+  };
+  if(cores === null) return JSON.stringify({por_cor: {vivo: ler()}, raizes: raizes.length});
+  var por_cor = {};
+  Object.keys(cores).forEach(function(id){ pintar(cores[id]); window.__hefContorno(); por_cor[id] = ler(); });
+  return JSON.stringify({por_cor: por_cor, raizes: raizes.length});
+})"""
+
+
+def _cor_css(css):
+    m = (re.match(r"rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)", css)
+         or re.match(r"color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: / ([\d.]+))?\)", css))
+    if not m:
+        return None
+    k = 255 if css.startswith("color") else 1
+    alfa = 1.0 if m.group(4) is None else float(m.group(4))
+    return tuple(round(float(m.group(i)) * k) for i in (1, 2, 3)), alfa
+
+
+def _hex_rgb(v):
+    return tuple(bytes.fromhex(v.strip().lstrip("#")[:6]))
+
+
+def _fundo_composto(camadas):
+    pilha = []
+    for c in camadas:
+        lida = _cor_css(c)
+        if lida and lida[1] > 0:
+            pilha.append(lida)
+            if lida[1] >= 1:
+                break
+    base = (255.0, 255.0, 255.0)
+    for rgb, alfa in reversed(pilha):
+        base = tuple(rgb[i] * alfa + base[i] * (1 - alfa) for i in range(3))
+    return tuple(round(v) for v in base)
+
+
+def _perto(a, b):
+    return all(abs(x - y) <= 1 for x, y in zip(a, b, strict=True))
+
+
+def _cores_da_sombra(sombra):
+    achadas = re.findall(r"rgba?\([^)]*\)|color\(srgb [^)]*\)", sombra or "")
+    return [lida[0] for c in achadas if (lida := _cor_css(c)) and lida[1] > 0]
+
+
+def _o_contorno_errado(cores, fundo, sombra, contornado, falta=()):
+    if min(razao_contraste(c, fundo) for c in cores) >= cor_do_plastico.RAZAO_DA_BORDA:
+        return "ganhou contorno sem precisar" if contornado else ""
+    if falta or not any(razao_contraste(c, fundo) >= 4.5 for c in sombra):
+        return f"falta {falta or 'a cor do contorno que se leia'}"
+    return ""
+
+
+def _o_que_some(achados):
+    somem, contornados = [], 0
+    for a in achados:
+        if not a["plastico"].startswith("#") or a["plastico"].lower() == a["forte"].lower():
+            continue
+        plastico, fundo = _hex_rgb(a["plastico"]), _fundo_composto(a["fundo"])
+        lados = [lado for lado, cor in a["lados"] if (c := _cor_css(cor)) and _perto(c[0], plastico)]
+        letra = bool(a["letra"]) and not lados and (c := _cor_css(a["letra"])) is not None and _perto(c[0], plastico)
+        if not (lados or letra):
+            continue
+        marca = (a["marca"] or "").split()
+        contornados += bool(marca)
+        sombra = _cores_da_sombra(a["sombra_da_letra"] if letra else a["sombra"])
+        falta = ["letra"] if letra and marca != ["letra"] else [lado for lado in lados if lado not in marca]
+        if erro := _o_contorno_errado([plastico], fundo, sombra, marca, falta):
+            somem.append(f"{a['onde']} {a['plastico']} sobre {fundo}: {erro}")
+    return somem, contornados
+
+
+def _tons_das_31_cores():
+    tons = {}
     with open(cor_do_plastico.TABELA_DAS_CORES, encoding="utf-8") as f:
         for linha in csv.DictReader(f):
             if linha["zona"] == "casca_esq" or linha["id"] not in tons:
@@ -1289,20 +1070,12 @@ def _tons_das_31_cores() -> dict[str, str]:
     return tons
 
 
-def _plasticos_do_csv() -> dict[str, str]:
-    return {i: c for i, c in _tons_das_31_cores().items() if c}
-
-
 @pytest.mark.parametrize("tema", ["escuro", "claro"])
 @pytest.mark.parametrize("tela", TELAS_DO_PLASTICO)
-def test_a_borda_do_plastico_de_toda_cor_aparece_nos_dois_temas(tela, tema) -> None:
-    from hefesto_dualsense4unix.interface import onde
-
-    cores = _plasticos_do_csv()
+def test_a_borda_do_plastico_de_toda_cor_aparece_nos_dois_temas(tela, tema):
+    cores = {i: c for i, c in _tons_das_31_cores().items() if c}
     assert {"white", "astro-bot", "sterling-silver", "starlight-blue", "cosmic-red"} <= set(cores), sorted(cores)
-    folha = _claro_como_o_produto_aplica() if tema == "claro" else ""
-    passo = TELAS_DO_PLASTICO[tela] + MEDIR_AS_BORDAS + f"({json.dumps(cores)})"
-    lido = _medir_no_webkit(onde.PUBLICADO / tela, [passo], folha)[0]
+    lido = _no_webkit(tela, [TELAS_DO_PLASTICO[tela] + MEDIR_AS_BORDAS + f"({json.dumps(cores)})"], tema)[0]
     assert lido["raizes"] > 0, f"{tela} não pinta `--plastico` em nada: a régua mediria o vazio"
     somem, brancos = [], 0
     for cor, achados in lido["por_cor"].items():
@@ -1311,16 +1084,11 @@ def test_a_borda_do_plastico_de_toda_cor_aparece_nos_dois_temas(tela, tema) -> N
         somem += [f"{cor}: {f}" for f in falta]
         brancos += contornados if cor == "white" else 0
     assert somem == [], f"a borda do plástico some ({A_BORDA_DO_PLASTICO_APARECE}): {somem[:12]}"
-    if tema == "claro":
-        assert brancos > 0, f"o White não ganhou contorno no Claro em {tela}"
-    else:
-        assert brancos == 0, f"o White ganhou contorno no Escuro em {tela}"
+    assert (brancos > 0) == (tema == "claro"), f"o White no {tema} em {tela}: {brancos} contornos"
 
 
-def test_o_controle_branco_que_chega_ao_jogar_ganha_o_contorno_sem_ninguem_pedir() -> None:
-    from hefesto_dualsense4unix.interface import onde
-
-    branco = _plasticos_do_csv()["white"]
+def test_o_controle_branco_que_chega_ao_jogar_ganha_o_contorno_sem_ninguem_pedir():
+    branco = _tons_das_31_cores()["white"]
     trocar = r"""(function(cor){
       var f = document.querySelector('style[data-campo="plastico-css"]');
       f.innerHTML = f.innerHTML.replace(/(data-controle="p1"\]\{--plastico:)[^;]+/, '$1' + cor);
@@ -1329,13 +1097,11 @@ def test_o_controle_branco_que_chega_ao_jogar_ganha_o_contorno_sem_ninguem_pedir
     glifos = r"""JSON.stringify(Array.prototype.map.call(
       document.querySelectorAll('[data-controle="p1"] .unico > .desenho > .gl, [data-controle="p1"] .stick > .clique > .gl'),
       function(g){ return getComputedStyle(g).filter; }))"""
-    antes, trocou, depois, filtros = _medir_no_webkit(
-        onde.PUBLICADO / "01-jogar.html",
-        [MEDIR_AS_BORDAS + "(null)", trocar, MEDIR_AS_BORDAS + "(null)", glifos],
-        _claro_como_o_produto_aplica())
+    antes, trocou, depois, filtros = _no_webkit(
+        "01-jogar.html", [MEDIR_AS_BORDAS + "(null)", trocar, MEDIR_AS_BORDAS + "(null)", glifos], "claro")
     assert trocou["trocou"]
 
-    def marcados(lido: dict) -> list[str]:
+    def marcados(lido):
         return [a["onde"] for a in lido["por_cor"]["vivo"] if a["marca"] and a["dono"] == "p1"]
 
     assert marcados(antes) == [], marcados(antes)
@@ -1356,23 +1122,18 @@ def test_o_controle_branco_que_chega_ao_jogar_ganha_o_contorno_sem_ninguem_pedir
      '<div class="ext-nome">Externo</div></div>'),
     ("08-conexoes.html", "externos-lista", '<div class="ext-linha"{}><span class="ext-nome">Externo</span></div>'),
 ], ids=["jogar", "conexoes"])
-def test_a_borda_do_externo_de_cor_declarada_sai_do_plastico_e_aparece(monkeypatch, tela, vaga, molde, tema) -> None:
-    from hefesto_dualsense4unix.integrations.cor_do_plastico import tom_para_a_borda
-    from hefesto_dualsense4unix.interface import onde
-    from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
-
+def test_a_borda_do_externo_de_cor_declarada_sai_do_plastico_e_aparece(monkeypatch, tela, vaga, molde, tema):
     branco = a08_conexoes._hex_do_plastico("white")
     assert branco, "o White não tem tom no mapa"
     monkeypatch.setattr(a08_conexoes, "a_declaracao_do_externo",
                         lambda *_a, **_k: {"cor": branco, "cor_nome": "White", "botoes": ""})
     da_borda, _ = a08_conexoes.marcas_do_externo({}, "div")
-    assert f"--plastico:{tom_para_a_borda(branco)}" in da_borda, da_borda
+    assert f"--plastico:{cor_do_plastico.tom_para_a_borda(branco)}" in da_borda, da_borda
     por = r"""(function(html){
       document.querySelector('[data-campo=""" + json.dumps(vaga) + r"""]').innerHTML = html;
       return JSON.stringify({pos: true});
     })(""" + json.dumps(molde.format(da_borda)) + ")"
-    folha = _claro_como_o_produto_aplica() if tema == "claro" else ""
-    _, lido = _medir_no_webkit(onde.PUBLICADO / tela, [por, MEDIR_AS_BORDAS + "(null)"], folha)
+    _, lido = _no_webkit(tela, [por, MEDIR_AS_BORDAS + "(null)"], tema)
     cartao = [a for a in lido["por_cor"]["vivo"] if a["onde"].startswith(("div.ext-cartao", "div.ext-linha"))]
     assert cartao, f"o cartão do externo de {tela} não pinta a borda com `--plastico`"
     somem, contornados = _o_que_some(cartao)
@@ -1382,11 +1143,10 @@ def test_a_borda_do_externo_de_cor_declarada_sai_do_plastico_e_aparece(monkeypat
 
 A_LINHA_DO_DONO_APARECE = "A-LINHA-DO-DONO-DO-TOM-APARECE-NO-TEMA-CLARO-01"
 MEDIR_A_LINHA_DO_DONO = r"""(function(tintas){
-  var tons = Array.prototype.filter.call(document.querySelectorAll('.guia .tom.com-dono'), function(e){ return e.getClientRects().length; });
-  var camadas = function(e){ var c = []; for(e = e.parentElement; e; e = e.parentElement){ c.push(getComputedStyle(e).backgroundColor); } return c; };
+"""+CAMADAS+r"""  var tons = Array.prototype.filter.call(document.querySelectorAll('.guia .tom.com-dono'), function(e){ return e.getClientRects().length; });
   var ler = function(){ return tons.map(function(e){ var a = getComputedStyle(e, '::before');
     return {cores: [a.backgroundColor].concat(a.backgroundImage.match(/rgba?\([^)]*\)|color\([^)]*\)/g) || []),
-      fundo: camadas(e), sombra: a.boxShadow}; }); };
+      fundo: camadas(e.parentElement), sombra: a.boxShadow}; }); };
   var por = {};
   Object.keys(tintas).forEach(function(id){
     tons.forEach(function(e){ e.style.setProperty('--dono', tintas[id]); });
@@ -1395,27 +1155,20 @@ MEDIR_A_LINHA_DO_DONO = r"""(function(tintas){
 })"""
 
 
-def _a_linha_que_some(lidos: list[dict]) -> tuple[list[str], int]:
-    from hefesto_dualsense4unix.integrations.cor_do_plastico import RAZAO_DA_BORDA
-    from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
-
+def _a_linha_que_some(lidos):
     somem, contornadas = [], 0
     for t in lidos:
         cores = [c[0] for x in t["cores"] if (c := _cor_css(x)) and c[1] > 0]
         fundo, sombra = _fundo_composto(t["fundo"]), _cores_da_sombra(t["sombra"])
         assert cores, f"a linha do dono não pinta cor nenhuma: {t}"
         contornadas += bool(sombra)
-        if min(razao_contraste(c, fundo) for c in cores) >= RAZAO_DA_BORDA:
-            if sombra:
-                somem.append(f"{cores} sobre {fundo} ganhou contorno sem precisar")
-        elif not any(razao_contraste(c, fundo) >= 4.5 for c in sombra):
-            somem.append(f"{cores} sobre {fundo}: sem contorno que se leia")
+        if erro := _o_contorno_errado(cores, fundo, sombra, sombra):
+            somem.append(f"{cores} sobre {fundo}: {erro}")
     return somem, contornadas
 
 
 @pytest.mark.parametrize("tema", ["escuro", "claro"])
-def test_a_linha_do_dono_do_tom_de_toda_cor_aparece_nos_dois_temas(tema) -> None:
-    from hefesto_dualsense4unix.interface import onde
+def test_a_linha_do_dono_do_tom_de_toda_cor_aparece_nos_dois_temas(tema):
     from hefesto_dualsense4unix.interface.pacotes.a04_iluminacao import tinta_da_linha
 
     cores = _tons_das_31_cores()
@@ -1425,26 +1178,20 @@ def test_a_linha_do_dono_do_tom_de_toda_cor_aparece_nos_dois_temas(tema) -> None
         par = nomes[(i + 1) % len(nomes)]
         tintas[nome] = tinta_da_linha([{"plastico": cores[nome]}])
         tintas[f"{nome}+{par}"] = tinta_da_linha([{"plastico": cores[nome]}, {"plastico": cores[par]}])
-    folha = _claro_como_o_produto_aplica() if tema == "claro" else ""
-    lido = _medir_no_webkit(onde.PUBLICADO / "04-iluminacao.html", [MEDIR_A_LINHA_DO_DONO + f"({json.dumps(tintas)})"],
-                            folha)[0]
+    lido = _no_webkit("04-iluminacao.html", [MEDIR_A_LINHA_DO_DONO + f"({json.dumps(tintas)})"], tema)[0]
     assert lido["tons"] > 0, "a Iluminação não mostra tom com dono: a régua mediria o vazio"
     somem, por_cor = [], {}
     for chave, lidos in lido["por"].items():
         falta, por_cor[chave] = _a_linha_que_some(lidos)
         somem += [f"{chave}: {f}" for f in falta]
     assert somem == [], f"a linha do dono do tom some ({A_LINHA_DO_DONO_APARECE}): {somem[:12]}"
-    if tema == "claro":
-        assert por_cor["white"] == lido["tons"], por_cor
-    else:
-        assert sum(por_cor.values()) == 0, {k: v for k, v in por_cor.items() if v}
+    assert por_cor["white"] == lido["tons"] if tema == "claro" else sum(por_cor.values()) == 0, por_cor
 
 
 O_LED_DO_JOGADOR_SE_LE_EM_TODO_TEMA = "S5-O-LED-DO-JOGADOR-SEGUE-O-TEMA-22-12"
 LIMIAR_DO_LED = 3.0
 LER_O_LED_E_A_BARRA = r"""(function(){
-  var camadas = function(e){ var c = []; for(; e; e = e.parentElement){ c.push(getComputedStyle(e).backgroundColor); } return c; };
-  var leds = Array.prototype.filter.call(document.querySelectorAll('.luzinhas'), function(l){
+"""+CAMADAS+r"""  var leds = Array.prototype.filter.call(document.querySelectorAll('.luzinhas'), function(l){
     return l.getClientRects().length && l.querySelector('rect.on') && l.querySelector('rect:not(.on)'); });
   var barras = Array.prototype.filter.call(document.querySelectorAll('.barra-luz[data-campo="luz-cor"]'), function(b){
     var hex = b.closest('.moldura').querySelector('[data-campo="luz-hex"]');
@@ -1459,20 +1206,15 @@ LER_O_LED_E_A_BARRA = r"""(function(){
 
 @pytest.mark.parametrize("tema", ["escuro", "claro"])
 @pytest.mark.parametrize("tela", ["01-jogar.html", "04-iluminacao.html"])
-def test_o_led_do_jogador_se_le_no_tema_e_a_barra_de_luz_segue_a_propria_cor(tela, tema) -> None:
-    from hefesto_dualsense4unix.interface import onde
-    from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
-
-    folha = _claro_como_o_produto_aplica() if tema == "claro" else ""
-    lido = _medir_no_webkit(onde.PUBLICADO / tela, [LER_O_LED_E_A_BARRA], folha)[0]
+def test_o_led_do_jogador_se_le_no_tema_e_a_barra_de_luz_segue_a_propria_cor(tela, tema):
+    lido = _no_webkit(tela, [LER_O_LED_E_A_BARRA], tema)[0]
     assert lido["leds"], f"{tela} sem LED do jogador aceso e apagado: a régua mediria o vazio"
     fracos = []
     for led in lido["leds"]:
         aceso, apagado = _cor_css(led["aceso"]), _cor_css(led["apagado"])
         assert aceso and apagado, led
         fundo = _fundo_composto(led["fundo"])
-        contra_o_fundo = razao_contraste(aceso[0], fundo)
-        contra_o_apagado = razao_contraste(aceso[0], apagado[0])
+        contra_o_fundo, contra_o_apagado = razao_contraste(aceso[0], fundo), razao_contraste(aceso[0], apagado[0])
         if min(contra_o_fundo, contra_o_apagado) < LIMIAR_DO_LED:
             fracos.append(f"aceso {aceso[0]} apagado {apagado[0]} fundo {fundo}: "
                           f"{contra_o_fundo:.2f}:1 e {contra_o_apagado:.2f}:1")
