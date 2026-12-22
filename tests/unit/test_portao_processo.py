@@ -925,6 +925,38 @@ def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de
     assert all(f"{v}: ${{{{ secrets.{v} }}}}" in paginas for v in LISTAS_DE_MENTIRA)
 
 
+def _o_credito_diverge(raiz: Path) -> list[str]:
+    import yaml
+
+    citacao = yaml.safe_load((raiz / "CITATION.cff").read_text(encoding="utf-8"))
+    versao = re.search(r'^version = "(.+)"', (raiz / "pyproject.toml").read_text(encoding="utf-8"), re.M).group(1)
+    data = re.search(rf"^## \[{re.escape(versao)}\] — (\S+)$", (raiz / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
+    leiame = (raiz / "README.md").read_text(encoding="utf-8")
+    quem = re.search(r"^## Quem faz\n(.*?)(?=^## )", leiame, re.M | re.S).group(1)
+    perfis = [a.get("website", "") for a in citacao["authors"]]
+    ruins = [f"{campo}: {achado!r} != {esperado!r}" for campo, achado, esperado in (
+        ("cff-version", citacao.get("cff-version"), "1.2.0"), ("version", citacao.get("version"), versao),
+        ("date-released", str(citacao.get("date-released")), data and data.group(1)),
+        ("license", citacao.get("license"), "GPL-3.0-or-later"), ("autores", len(perfis), 4),
+        ("ordem no README", re.findall(r"\((https://github\.com/[^)]+)\)", quem), perfis))
+        if achado != esperado]
+    return ruins + [f"e-mail no crédito: {e}" for e in re.findall(r"[\w.+-]+@[\w-]+\.[\w.]+", quem + str(citacao))]
+
+
+def test_o_readme_e_o_citation_dao_o_mesmo_credito(tmp_path: Path) -> None:
+    """O-README-E-O-CITATION-DAO-O-CREDITO-01: a versão e a data do CITATION.cff são as do pyproject.toml e do
+    CHANGELOG, os quatro autores na ordem do «Quem faz», sem e-mail, e o site os leva no JSON-LD."""
+    pytest.importorskip("yaml")
+    assert _o_credito_diverge(RAIZ) == []
+    nomes = [a["nome"] for a in _montador_do_site().autores(RAIZ)]
+    assert nomes == ["Vitória Maria", "André Farias", "Johnathan", "João V. Farias"]
+    for arquivo in ("CITATION.cff", "README.md", "pyproject.toml", "CHANGELOG.md"):
+        shutil.copy(RAIZ / arquivo, tmp_path / arquivo)
+    citacao = tmp_path / "CITATION.cff"
+    citacao.write_text(citacao.read_text(encoding="utf-8").replace('version: "', 'version: "9.', 1), encoding="utf-8")
+    assert [r.split(":")[0] for r in _o_credito_diverge(tmp_path)] == ["version"]
+
+
 def test_a_conta_dos_sem_uso_e_dos_corpos_iguais_e_o_teto_do_portao():
     medido = enxuto.sem_uso(RAIZ)
     assert (len(medido["sem_uso"]), len(medido["iguais"])) == (enxuto.TETO_DOS_SEM_USO, enxuto.TETO_DOS_CORPOS_IGUAIS)

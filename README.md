@@ -124,10 +124,9 @@ Issues são bem-vindas, inclusive relatos de outras distribuições com a saída
 
 ## Quem faz
 
-- [Vitória Maria](https://github.com/vitoriamariadb)
-- [André Farias](https://github.com/AndreBFarias)
-- [Johnathan](https://github.com/Haktakai)
-- [João V. Farias](https://github.com/BeyondMagic)
+Criado por **[Vitória Maria](https://github.com/vitoriamariadb)**, a autora inicial, e feito hoje por quatro pessoas:
+Vitória Maria, [André Farias](https://github.com/AndreBFarias), [Johnathan](https://github.com/Haktakai) e
+[João V. Farias](https://github.com/BeyondMagic).
 
 ## Licença
 

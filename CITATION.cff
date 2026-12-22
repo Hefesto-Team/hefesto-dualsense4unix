@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "Se o Hefesto entrar num trabalho seu, cite-o com estes dados."
+type: software
+title: "Hefesto - DualSense4Unix"
+abstract: "O DualSense completo no Linux: gatilhos adaptativos, luz, vibração, giroscópio, áudio e até quatro jogadores."
+license: GPL-3.0-or-later
+repository-code: "https://github.com/Hefesto-Team/hefesto-dualsense4unix"
+url: "https://hefesto-team.github.io/hefesto-dualsense4unix/"
+version: "0.9.5.9"
+date-released: "2026-12-21"
+keywords:
+  - dualsense
+  - linux
+  - gamepad
+  - adaptive-triggers
+  - accessibility
+authors:
+  - given-names: "Vitória Maria"
+    website: "https://github.com/vitoriamariadb"
+  - given-names: "André"
+    family-names: "Farias"
+    website: "https://github.com/AndreBFarias"
+  - given-names: "Johnathan"
+    website: "https://github.com/Haktakai"
+  - given-names: "João V."
+    family-names: "Farias"
+    website: "https://github.com/BeyondMagic"
