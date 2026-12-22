@@ -375,6 +375,30 @@ MOTIVO_ALVO_FORA_DA_MESA = (
 )
 
 
+CAMPO_DA_EXTENSAO = "extensao"
+_ACESOS_PELA_EXTENSAO_NO_NATIVO: dict[str, str] = {}
+
+
+def a_extensao_vence_o_nativo(daemon: Any, params: dict[str, Any], uniq: str | None) -> bool:
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
+        PREFIXO_DA_EXTENSAO,
+        a_secao_e_da_extensao,
+    )
+
+    origem = params.get(CAMPO_DA_EXTENSAO)
+    if not isinstance(origem, str) or not origem.startswith(PREFIXO_DA_EXTENSAO) or not uniq:
+        return False
+    if params.get("weak") == 0 and params.get("strong") == 0:
+        if _ACESOS_PELA_EXTENSAO_NO_NATIVO.get(uniq) != origem:
+            return False
+        del _ACESOS_PELA_EXTENSAO_NO_NATIVO[uniq]
+        return True
+    if not a_secao_e_da_extensao(origem, "vibracao", uniq, daemon=daemon):
+        return False
+    _ACESOS_PELA_EXTENSAO_NO_NATIVO[uniq] = origem
+    return True
+
+
 def modo_nativo_manda_nos_motores(daemon: Any) -> bool:
     if daemon is None:
         return False
@@ -390,6 +414,7 @@ def modo_nativo_manda_nos_motores(daemon: Any) -> bool:
 
 __all__ = [
     "AUTO_DEBOUNCE_SEC",
+    "CAMPO_DA_EXTENSAO",
     "MOTIVO_ALVO_FORA_DA_MESA",
     "MOTIVO_MODO_NATIVO_MANDA_NOS_MOTORES",
     "MOTIVO_MODO_NATIVO_SOLTOU_O_PAR",
@@ -399,6 +424,7 @@ __all__ = [
     "RUMBLE_RECUSADO_ALVO_AUSENTE",
     "RUMBLE_RECUSADO_MODO_NATIVO",
     "RUMBLE_SOLTO_NO_MODO_NATIVO",
+    "a_extensao_vence_o_nativo",
     "devolver_os_motores_ao_jogo",
     "donos_de_pe",
     "escrever_com_a_forca",

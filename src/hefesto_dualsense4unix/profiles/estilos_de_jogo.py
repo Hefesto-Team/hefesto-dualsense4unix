@@ -298,8 +298,8 @@ def as_quatro(estilo: str | Estilo) -> tuple[RGB, RGB, RGB, RGB]:
     e = estilo if isinstance(estilo, Estilo) else POR_CHAVE[str(estilo)]
     if e.chave in SEM_COR:
         raise ValueError(
-            f"o estilo {e.rotulo!r} não escolhe cor: o Personalizado diz 'eu ajusto na mão' e o "
-            "Nativo deixa a luz com o jogo. Perguntar a cor dele é perguntar o que não delegou.")
+            f"o estilo {e.rotulo!r} não escolhe cor: o Personalizado diz 'eu ajusto na mão'. "
+            "Perguntar a cor dele é perguntar o que não delegou.")
     escala = 1.0
     while escala <= ESCALA_MAXIMA:
         cores = tuple(_variar(e.familia, i, escala) for i in range(JOGADORES_NA_MESA))

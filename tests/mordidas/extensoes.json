@@ -629,6 +629,13 @@
    "de": "            (\"caladas\", lambda: self._abrir_a_porta_calada(m, None, None)\n             if (m := da_ultima()) else None),\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a vibração da porta diz a extensão que pede",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "        if canal == \"vibracao\":\n            pedido = {**pedido, CAMPO_DA_EXTENSAO: _origem(sessao)}\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

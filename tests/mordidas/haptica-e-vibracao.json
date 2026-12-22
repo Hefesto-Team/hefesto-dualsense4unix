@@ -246,8 +246,64 @@
   {
    "o_que": "no Nativo, o corpo pedido pela extensão toca onde a pílula da vibração é dela",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "                uniq, a_pilula_vale) if estado.ha_jogo else None\n",
-   "para": "                uniq, a_pilula_vale) if False else None\n",
+   "de": "                de_fora.corpo_que_vence_o_modo(uniq, \"haptica\") if estado.ha_jogo else None)\n",
+   "para": "                None)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "no Nativo, o rumble.set da extensão vale onde a Vibração é dela",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "        if modo_nativo_manda_nos_motores(self.daemon) and not a_extensao_vence_o_nativo(\n                self.daemon, params, uniq):\n",
+   "para": "        if modo_nativo_manda_nos_motores(self.daemon):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "no Nativo, só o zero de quem acendeu passa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/rumble.py",
+   "de": "        if _ACESOS_PELA_EXTENSAO_NO_NATIVO.get(uniq) != origem:\n            return False\n        del _ACESOS_PELA_EXTENSAO_NO_NATIVO[uniq]\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "no Nativo, o par da extensão sem a Vibração recusa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/rumble.py",
+   "de": "    if not a_secao_e_da_extensao(origem, \"vibracao\", uniq, daemon=daemon):\n        return False\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "no Nativo, o padrão dos motores da extensão passa no laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "                      if decidir(a.canal, estado) or _vence_o_modo(a, evento.uniq, estado)]",
+   "para": "                      if decidir(a.canal, estado)]",
+   "antigos": []
+  },
+  {
+   "o_que": "no Nativo, o padrão da extensão não volta ao jogo no meio",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "            if estado is not None and not decidir(canal, estado) and not _vence_o_modo(\n                    self._atuador(canal), uniq, estado):\n",
+   "para": "            if estado is not None and not decidir(canal, estado):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "no Nativo, toca o padrão da extensão e não o do perfil",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        vence = o_que_vence_o_modo(uniq)\n        if vence is not None:\n            return vence.tipo\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "no Nativo, a força do padrão é a da extensão",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "                  if vence is None and do_perfil(uniq) is not None else 0.0)",
+   "para": "                  if do_perfil(uniq) is not None else 0.0)",
+   "antigos": []
+  },
+  {
+   "o_que": "no Nativo, vale só o pedido da extensão dona da seção",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        return self.corpo.de(uniq, lambda dono: self.cala_pelo_modo(dono, canal, uniq) is None)\n",
+   "para": "        return self.corpo.de(uniq)\n",
    "antigos": []
   }
  ],

@@ -3820,6 +3820,7 @@ def test_o_nome_importado_e_so_texto_curto(nova: Manifesto, lg: Lugares) -> None
 P1_E10 = "aa:bb:cc:00:00:71"
 
 
+DA_EXT = {"extensao": tv.PREFIXO_DA_EXTENSAO + "ext"}
 EXT_A = tv.PREFIXO_DA_EXTENSAO + "a"
 
 
@@ -3951,7 +3952,7 @@ def test_cem_vibracoes_num_segundo_escrevem_no_maximo_o_teto_e_o_resto_e_recusad
     respostas, escritas = _pela_porta_e10(fonte, roteiro)
     vibrando = [e for e in escritas if e[1]["weak"] or e[1]["strong"]]
     assert len(vibrando) == tv.TETO_POR_CONTROLE
-    assert escritas[-1] == ("rumble.set", {"uniq": P1_E10, "weak": 0, "strong": 0})
+    assert escritas[-1] == ("rumble.set", {"uniq": P1_E10, "weak": 0, "strong": 0, **DA_EXT})
     recusas = [r["error"]["code"] for r in respostas if "error" in r]
     assert recusas == [CODE_TETO_CHEIO] * (100 - tv.TETO_POR_CONTROLE)
     assert all("result" in r for r in respostas[: tv.TETO_POR_CONTROLE])
@@ -3982,7 +3983,7 @@ def test_o_mais_forte_vence_no_motor_e_o_lado_que_a_extensao_nao_venceu_fica_com
     assert fraca["error"]["code"] == CODE_O_JOGO_ESCREVE
     assert fraca["error"]["data"]["vence"] == "jogo"
     assert forte["result"] == {"status": "ok"}
-    assert escritas == [("rumble.set", {"uniq": P1_E10, "weak": 50, "strong": 230})]
+    assert escritas == [("rumble.set", {"uniq": P1_E10, "weak": 50, "strong": 230, **DA_EXT})]
 
 
 def test_o_gatilho_de_forca_6_vence_o_de_forca_3_e_o_empate_fica_com_o_que_vale() -> None:
@@ -4325,8 +4326,8 @@ def test_o_pedido_com_prazo_que_perde_fica_vivo_e_sai_quando_volta_a_ser_o_mais_
 
     coberto, escritas = _pela_porta_e10(fonte, roteiro)
     assert coberto["result"] == {"status": "coberto", "vence": "jogo"}
-    assert escritas == [("rumble.set", {"uniq": P1_E10, "weak": 0, "strong": 120}),
-                        ("rumble.set", {"uniq": P1_E10, "weak": 0, "strong": 0})]
+    assert escritas == [("rumble.set", {"uniq": P1_E10, "weak": 0, "strong": 120, **DA_EXT}),
+                        ("rumble.set", {"uniq": P1_E10, "weak": 0, "strong": 0, **DA_EXT})]
 
 
 def test_as_luzes_de_jogador_acendem_pela_mascara_e_o_numero_volta_no_fim_do_prazo() -> None:

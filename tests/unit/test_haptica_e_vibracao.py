@@ -4222,6 +4222,37 @@ async def test_rumble_set_no_modo_nativo_e_recusado_com_motivo(
 
 
 @pytest.mark.asyncio
+async def test_no_modo_nativo_o_rumble_da_extensao_vale_onde_a_vibracao_e_dela(
+    servidor: Any, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
+
+    server, daemon, fc = servidor
+    daemon.set_native_mode(True, origin="manual")
+    escritos: list[tuple[str, int, int]] = []
+    fc.set_rumble_for = lambda u, w, s: escritos.append((u, w, s)) is None
+    p1, p2 = "aa:bb:cc:00:00:31", "aa:bb:cc:00:00:32"
+    dona = tv.PREFIXO_DA_EXTENSAO + "imersao"
+    monkeypatch.setattr(tv, "a_secao_e_da_extensao", lambda origem, canal, uniq, *, daemon: (
+        canal == "vibracao" and uniq == p1 and origem == dona))
+    ext = {"extensao": dona}
+    outra = {"extensao": tv.PREFIXO_DA_EXTENSAO + "outra"}
+    respostas = [await server._handle_rumble_set(pedido) for pedido in (
+        {"weak": 160, "strong": 220, "uniq": p1, **ext},
+        {"weak": 160, "strong": 220, "uniq": p2, **ext},
+        {"weak": 160, "strong": 220, "uniq": p1},
+        {"weak": 0, "strong": 0, "uniq": p2, **ext},
+        {"weak": 0, "strong": 0, "uniq": p1, **outra},
+        {"weak": 0, "strong": 0, "uniq": p1, **ext},
+        {"weak": 0, "strong": 0, "uniq": p1, **ext})]
+    assert [r["desfecho"] for r in respostas] == [
+        RUMBLE_APLICADO, RUMBLE_RECUSADO_MODO_NATIVO, RUMBLE_RECUSADO_MODO_NATIVO,
+        RUMBLE_RECUSADO_MODO_NATIVO, RUMBLE_RECUSADO_MODO_NATIVO, RUMBLE_APLICADO,
+        RUMBLE_RECUSADO_MODO_NATIVO], "D-2212-A-PILULA-DA-EXTENSAO-VENCE-O-NATIVO"
+    assert escritos == [(p1, 160, 220), (p1, 0, 0)]
+
+
+@pytest.mark.asyncio
 async def test_a_recusa_e_distinguivel_do_aplicado(servidor: Any) -> None:
     server, daemon, _fc = servidor
 
@@ -5012,6 +5043,54 @@ def test_no_nativo_o_corpo_da_extensao_toca_so_onde_a_pilula_da_vibracao_e_dela(
     recebido = _tocar(mesa, _cena("musica")[: int(TAXA * 0.5) * 4])
     assert sorted(recebido) == [QUATRO[0]], "D-2212-A-PILULA-DA-EXTENSAO-VENCE-O-NATIVO"
     assert _rms_h13(recebido[QUATRO[0]]) > 0
+
+
+def _motores_da_extensao_no_modo(
+    monkeypatch: pytest.MonkeyPatch, modo: str, p1: str, p2: str, p3: str,
+) -> list[tuple[float, str, int, int]]:
+    escritos: list[tuple[float, str, int, int]] = []
+    agora = [0.0]
+
+    class _Saida:
+        def __call__(self, uniq: str, fraco: int, forte: int) -> bool:
+            escritos.append((round(agora[0], 3), uniq, fraco, forte))
+            return True
+
+        def largar(self, _uniq: str) -> None:
+            return None
+
+    monkeypatch.setattr(tv, "saida_dos_padroes", lambda _d: _Saida())
+    monkeypatch.setattr(tv, "estilo_ativo", lambda _d: None)
+    monkeypatch.setattr(tv, "_controle_na_economia", lambda _u: False)
+    casa = tv.TatoVivo([])
+    monkeypatch.setattr(tv, "motor_do", lambda _d: casa)
+    motor = tv.TatoVivo([a for a in tv.atuadores_de_producao(SimpleNamespace(
+        controller=None, _alto_falante_subsystem=None)) if isinstance(a, tv.AtuadorDosMotores)])
+    casa.de_fora.modo_de = lambda _u: modo
+    casa.de_fora.secao_e_dela = lambda _o, canal, u: canal == "gatilho" and u == p1
+    casa.escolhas_de_imersao = {p1.replace(":", ""): "onda", p3.replace(":", ""): "onda"}
+    for uniq in (p1, p2):
+        casa.de_fora.corpo.pedir(tv.PREFIXO_DA_EXTENSAO + "imersao", uniq, tv.PedidoDoCorpo(
+            tipo="tranco", forca_dos_motores=0.5), 10_000)
+    estado = tv.EstadoDoCanal(modo=modo, ha_jogo=True)
+    for uniq in (p1, p2, p3):
+        motor.anotar(tv.Evento(0.0, uniq, tv.TIPO_DEDO, tv.LADO_DIREITO, 1.0))
+    while agora[0] <= 1.5:
+        motor.tique(agora[0], lambda _u: estado, tv.Receita(), uniqs=(p1, p2, p3))
+        agora[0] += tv.INTERVALO_S
+    return escritos
+
+
+def test_no_nativo_o_padrao_dos_motores_da_extensao_toca_so_onde_os_gatilhos_sao_dela(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    p1, p2, p3 = "aa:bb:cc:00:00:41", "aa:bb:cc:00:00:42", "aa:bb:cc:00:00:43"
+    fora = _motores_da_extensao_no_modo(monkeypatch, "xbox", p1, p2, p3)
+    nativo = _motores_da_extensao_no_modo(monkeypatch, tv.MODO_NATIVO, p1, p2, p3)
+    assert sorted({u for _t, u, fraco, forte in fora if fraco or forte}) == [p1, p2, p3]
+    so_a_extensao = [(t, p1, fraco, forte) for t, u, fraco, forte in fora if u == p2]
+    assert len(so_a_extensao) > 2 and so_a_extensao[-1][2:] == (0, 0)
+    assert nativo == so_a_extensao, "D-2212-A-PILULA-DA-EXTENSAO-VENCE-O-NATIVO"
 
 
 def test_a_escolha_de_quem_nao_toca_nao_liga_o_separador(monkeypatch: pytest.MonkeyPatch) -> None:

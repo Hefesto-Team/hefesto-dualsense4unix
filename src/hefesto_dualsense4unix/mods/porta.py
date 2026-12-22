@@ -35,6 +35,7 @@ from hefesto_dualsense4unix.daemon.protocolo_do_ipc import (
     MAX_PAYLOAD_BYTES,
     PROTOCOL_VERSION,
 )
+from hefesto_dualsense4unix.daemon.subsystems.rumble import CAMPO_DA_EXTENSAO
 from hefesto_dualsense4unix.integrations.leitor_do_estado import (
     TOPICO_DA_MEMORIA,
     ChavesDaMemoria,
@@ -2572,7 +2573,8 @@ class Porta:
                     fonte.rival(uniq, "vibracao", lado, "", agora)[1] > 0 for lado in _LADOS):
                 continue
             try:
-                await self._escritor("rumble.set", {"uniq": uniq, "weak": 0, "strong": 0})
+                await self._escritor("rumble.set", {"uniq": uniq, "weak": 0, "strong": 0,
+                                                    CAMPO_DA_EXTENSAO: _origem(sessao)})
             except Exception as exc:
                 logger.warning("mods_porta_vibracao_nao_soltou", mod=sessao.mod_id,
                                err=type(exc).__name__)
@@ -3160,6 +3162,8 @@ class Porta:
             raise RecusaError(CODE_SEM_PERMISSAO, f"falta a permissão escrever:{canal}")
         uniq = _uniq_do_pedido(params, metodo)
         pedido = traduzir(params, uniq)
+        if canal == "vibracao":
+            pedido = {**pedido, CAMPO_DA_EXTENSAO: _origem(sessao)}
         fonte = self._fonte()
         if fonte is None:
             raise _recusa_da_secao(canal, uniq)

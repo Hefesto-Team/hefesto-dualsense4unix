@@ -153,6 +153,12 @@ def _o_modo_cala_o_motor(estado: EstadoDoCanal) -> bool:
     return not estado.ha_jogo or not o_hefesto_fala_no_modo(estado.modo)
 
 
+def _vence_o_modo(atuador: Any, uniq: str, estado: EstadoDoCanal) -> bool:
+    vence = getattr(atuador, "vence_o_modo", None)
+    return (estado.ha_jogo and _o_modo_cala_o_motor(estado) and callable(vence)
+            and bool(vence(uniq)))
+
+
 def decidir(canal: str, estado: EstadoDoCanal) -> bool:
     if canal == CANAL_MOTORES and estado.motores_no_audio:
         return estado.ha_jogo and estado.modo != MODO_NATIVO
@@ -557,7 +563,8 @@ class TatoVivo:
                 ouvir(eventos, receita)
         for (uniq, canal), prazo in list(self._pendentes.items()):
             estado = estado_de(uniq)
-            if estado is not None and not decidir(canal, estado):
+            if estado is not None and not decidir(canal, estado) and not _vence_o_modo(
+                    self._atuador(canal), uniq, estado):
                 if canal == CANAL_MOTORES and _o_modo_cala_o_motor(estado):
                     self._devolver(uniq, canal, agora)
                     continue
@@ -590,7 +597,8 @@ class TatoVivo:
                     pedem = [a for a in pedem if a not in do_jogo]
             if not pedem:
                 continue
-            livres = [a for a in pedem if decidir(a.canal, estado)]
+            livres = [a for a in pedem
+                      if decidir(a.canal, estado) or _vence_o_modo(a, evento.uniq, estado)]
             if not livres:
                 chave = (
                     "recusas_do_modo" if _o_modo_cala_o_motor(estado) else "recusas_do_jogo"
@@ -2014,8 +2022,10 @@ class AtuadorDosMotores:
         forca_de: Callable[[str], float],
         estilo_de: Callable[[], Any] | None = None,
         largar: Callable[[str], object] = lambda _uniq: None,
+        vence_o_modo: Callable[[str], bool] = lambda _uniq: False,
     ) -> None:
         self._escrever = escrever
+        self.vence_o_modo = vence_o_modo
         self._estilo_de = estilo_de or (lambda: None)
         self._padrao_de = padrao_de
         self._forca_de = forca_de
@@ -3175,7 +3185,15 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
         motor = motor_do(daemon)
         return None if motor is None else motor.de_fora.corpo.de(uniq)
 
+    def o_que_vence_o_modo(uniq: str) -> PedidoDoCorpo | None:
+        motor = motor_do(daemon)
+        pedido = None if motor is None else motor.de_fora.corpo_que_vence_o_modo(uniq, "gatilho")
+        return pedido if pedido is not None and pedido.tipo is not None else None
+
     def padrao_de(uniq: str) -> str | None:
+        vence = o_que_vence_o_modo(uniq)
+        if vence is not None:
+            return vence.tipo
         dele = do_perfil(uniq)
         if dele is not None:
             return dele
@@ -3190,9 +3208,10 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
         from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE
 
         chave = estilo_ativo(daemon)
+        vence = o_que_vence_o_modo(uniq)
         degrau = (FORCA_DO_DEGRAU.get(getattr(POR_CHAVE.get(chave or ""), "vibracao", ""), 1.0)
-                  if do_perfil(uniq) is not None else 0.0)
-        pedido = pedido_de(uniq)
+                  if vence is None and do_perfil(uniq) is not None else 0.0)
+        pedido = pedido_de(uniq) if vence is None else vence
         if pedido is not None and pedido.tipo is not None:
             degrau = max(degrau, pedido.forca_dos_motores)
         forca = min(degrau, FORCA_NA_ECONOMIA) if na_economia(uniq) else degrau
@@ -3343,7 +3362,8 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
             na_economia,
         ),
         AtuadorDosMotores(
-            motores, padrao_de, forca_do_padrao, lambda: estilo_ativo(daemon), motores.largar),
+            motores, padrao_de, forca_do_padrao, lambda: estilo_ativo(daemon), motores.largar,
+            lambda uniq: o_que_vence_o_modo(uniq) is not None),
         padrao_no_gatilho,
     ]
 
@@ -3797,6 +3817,11 @@ class FonteDeFora:
     def _acordar_o_laco(self) -> None:
         if self.acordar is not None:
             self.acordar()
+
+    def corpo_que_vence_o_modo(self, uniq: str, canal: str) -> PedidoDoCorpo | None:
+        if not o_modo_cala_a_extensao(self.modo_de(uniq)):
+            return None
+        return self.corpo.de(uniq, lambda dono: self.cala_pelo_modo(dono, canal, uniq) is None)
 
     def cala_pelo_modo(self, origem: str, canal: str, uniq: str) -> str | None:
         modo = self.modo_de(uniq)
@@ -4626,12 +4651,8 @@ class Passo:
             if uniq in donos or estado is None:
                 continue
             calado = _o_modo_cala_o_motor(estado)
-
-            def a_pilula_vale(dono: str, u: str = uniq) -> bool:
-                return de_fora.cala_pelo_modo(dono, "haptica", u) is None
-
-            pedido = de_fora.corpo.de(uniq) if not calado else de_fora.corpo.de(
-                uniq, a_pilula_vale) if estado.ha_jogo else None
+            pedido = de_fora.corpo.de(uniq) if not calado else (
+                de_fora.corpo_que_vence_o_modo(uniq, "haptica") if estado.ha_jogo else None)
             if pedido is None or pedido.som_no_corpo <= 0.0:
                 continue
             motivo = self._o_que_cala_o_corpo(uniq, estado)
