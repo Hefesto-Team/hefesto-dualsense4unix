@@ -4569,6 +4569,25 @@ def test_o_watchdog_so_bate_com_o_laco_e_o_tique_andando(
     assert (enviados == ["WATCHDOG=1"]) is bate, enviados
 
 
+def test_a_volta_que_muda_de_cadeia_a_cada_olhada_guarda_um_teto_de_cadeias(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    olhadas = iter(range(10_000))
+    monkeypatch.setattr(vl, "quem_prende", lambda _laco, _fio: ("tarefa", "onde"))
+    monkeypatch.setattr(vl, "pilha_do_fio", lambda _fio, _linhas=None: [f"passo {next(olhadas)}"])
+    relogio = _Relogio()
+    vigia = vl.VigiaDoLaco(limite_s=1e9, passo_s=0.02, relogio=relogio, avisar=lambda *_a, **_k: None)
+    vigia._laco, vigia._fio_do_laco = asyncio.new_event_loop(), 1
+    try:
+        for _ in range(5_000):
+            relogio.agora += 0.02
+            vigia.olhar()
+    finally:
+        vigia._laco.close()
+    assert len(vigia._vistas) == vl.TETO_DE_NOMES
+    assert vigia._amostra is not None and vigia._amostra[3] == "passo 0"
+
+
 def _grupo_de_mentira(pasta: Path, *, memoria: int = 0, disco: int = 0, processador: int = 0,
                       nucleo: int = 0, codigo: int = 0, paginas: int = 0) -> None:
     pasta.mkdir(parents=True, exist_ok=True)

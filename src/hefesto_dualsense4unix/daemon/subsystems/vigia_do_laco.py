@@ -321,7 +321,8 @@ class VigiaDoLaco:
             if self._vistas_da_batida != self._batida:
                 self._vistas, self._vistas_da_batida = {}, self._batida
             vista = (*quem_prende(self._laco, self._fio_do_laco), cadeia)
-            self._vistas[vista] = self._vistas.get(vista, 0) + 1
+            if vista in self._vistas or len(self._vistas) < TETO_DE_NOMES:
+                self._vistas[vista] = self._vistas.get(vista, 0) + 1
             self._amostra = (agora, *max(self._vistas, key=self._vistas.__getitem__))
         if idade > self.limite_s:
             if self._parado_desde is None:
