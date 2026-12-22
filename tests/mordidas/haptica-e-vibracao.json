@@ -246,8 +246,8 @@
   {
    "o_que": "no Nativo, o corpo pedido pela extensão toca onde a pílula da vibração é dela",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "            ) if estado.ha_jogo else None\n",
-   "para": "            ) if False else None\n",
+   "de": "                uniq, a_pilula_vale) if estado.ha_jogo else None\n",
+   "para": "                uniq, a_pilula_vale) if False else None\n",
    "antigos": []
   }
  ],

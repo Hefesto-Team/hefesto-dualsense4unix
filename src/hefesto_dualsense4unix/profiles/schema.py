@@ -2853,7 +2853,8 @@ def perfil_sem_o_estilo_que_saiu(dados: dict[str, Any]) -> dict[str, Any]:
         return dados
     novo = {**dados, "estilo": None}
     for campo in ("triggers", "leds", "rumble"):
-        secao = dados.get(campo) if isinstance(dados.get(campo), dict) else {}
+        bruto = dados.get(campo)
+        secao: dict[str, Any] = bruto if isinstance(bruto, dict) else {}
         if extensao_do_modo(secao.get("modo")) is None:
             novo[campo] = {**secao, "modo": MODO_AUTOMATICO}
     if extensao_do_modo(dados.get("controles_modo")) is None:

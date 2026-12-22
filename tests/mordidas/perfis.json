@@ -46,10 +46,10 @@
       ]
     },
     {
-      "o_que": "o Nativo põe a luz no automático",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
-      "de": "        \"leds\": prof.leds.model_copy(update={\"modo\": MODO_AUTOMATICO}),",
-      "para": "        \"leds\": prof.leds,",
+      "o_que": "o perfil com o estilo Nativo que saiu carrega com a luz no automático",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+      "de": "            novo[campo] = {**secao, \"modo\": MODO_AUTOMATICO}\n",
+      "para": "            novo[campo] = dict(secao)\n",
       "antigos": [
         "tests/unit/test_o_estilo_nativo_deixa_o_jogo_decidir.py"
       ]
@@ -433,14 +433,21 @@
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
       "de": "    _gravar(_com_as_secoes_da_extensao(prof, novo), ctx, p)\n",
       "para": "    _gravar(novo, ctx, p)\n",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_perfis.py::test_o_estilo_nativo_deixa_o_jogo_decidir_e_sair_dele_devolve_o_personalizado"
+      ]
     },
     {
       "o_que": "o perfil gravado com o estilo Nativo carrega sem estilo, com as seções da extensão, e a segunda carga não muda nada",
       "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
       "de": "    if dados.get(\"estilo\") not in VIROU_SEM_ESTILO:\n",
       "para": "    if True:\n",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_haptica_e_vibracao.py::test_a_chegada_vale_em_todo_estilo_menos_o_nativo_e_o_personalizado",
+        "tests/unit/test_haptica_e_vibracao.py::test_no_retro_e_no_nativo_o_mesmo_estalo_nao_toca_nada"
+      ]
     }
   ],
   "nao_mordem": [],

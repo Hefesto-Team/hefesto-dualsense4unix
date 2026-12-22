@@ -4626,9 +4626,12 @@ class Passo:
             if uniq in donos or estado is None:
                 continue
             calado = _o_modo_cala_o_motor(estado)
+
+            def a_pilula_vale(dono: str, u: str = uniq) -> bool:
+                return de_fora.cala_pelo_modo(dono, "haptica", u) is None
+
             pedido = de_fora.corpo.de(uniq) if not calado else de_fora.corpo.de(
-                uniq, lambda dono, u=uniq: de_fora.cala_pelo_modo(dono, "haptica", u) is None,
-            ) if estado.ha_jogo else None
+                uniq, a_pilula_vale) if estado.ha_jogo else None
             if pedido is None or pedido.som_no_corpo <= 0.0:
                 continue
             motivo = self._o_que_cala_o_corpo(uniq, estado)

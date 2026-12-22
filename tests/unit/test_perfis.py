@@ -243,7 +243,8 @@ def test_o_perfil_com_o_estilo_nativo_carrega_sem_estilo_e_a_segunda_carga_nao_m
     gravado = json.loads(arquivo.read_text(encoding="utf-8"))
     assert (gravado["estilo"], gravado["triggers"]["modo"], gravado["rumble"]["modo"],
             gravado["leds"]["modo"], gravado["controles_modo"]) == (
-        None, EXT, EXT, "automatico", "automatico"), gravado
+        None, EXT, EXT, "automatico", "automatico"), (
+        "gatilho.modo e luz.modo: sem a extensão, o Automático deixa o jogo decidir", gravado)
     assert [json.loads(a.read_text())["estilo"] for a in velhas.glob("*.json")] == ["nativo"]
     md5 = hashlib.md5(arquivo.read_bytes()).hexdigest()
     assert loader.o_estilo_que_saiu_vira_sem_estilo(pasta) == []

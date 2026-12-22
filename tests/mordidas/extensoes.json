@@ -590,7 +590,10 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
    "de": "    if not o_modo_cala_a_extensao(modo) or (modo == MODO_NATIVO and a_secao_e_dela()):\n",
    "para": "    if not o_modo_cala_a_extensao(modo):\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_extensoes.py::test_no_nativo_a_extensao_soma_onde_o_jogo_cala"
+   ]
   },
   {
    "o_que": "cinquenta recusas iguais da porta calada dão uma linha no diário",
