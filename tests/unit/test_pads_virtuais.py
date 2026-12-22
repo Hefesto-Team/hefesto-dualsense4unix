@@ -13926,22 +13926,28 @@ class Mundo:
         )
         if driver:
             os.symlink(self.driver, pasta / "driver")
+            (pasta / "hidraw" / f"hidraw{self._n}").mkdir(parents=True)
         if na_lista:
             self.kernel.lista[mac_no_report(mac)] = -1
         self.dirs[mac] = pasta
 
-    def soltar(self, mac: str) -> None:
+    def soltar(self, mac: str, pausa_s: float = 0.0) -> None:
         pasta = self.dirs.pop(mac, None)
         if pasta is not None:
-            shutil.rmtree(pasta, ignore_errors=True)
+            with contextlib.suppress(FileNotFoundError):
+                (pasta / "driver").unlink()
+        time.sleep(pausa_s)
         self.kernel.lista.pop(mac_no_report(mac), None)
         self.soltou_em[mac] = time.monotonic()
+        if pasta is not None:
+            shutil.rmtree(pasta / "hidraw", ignore_errors=True)
+            shutil.rmtree(pasta, ignore_errors=True)
 
-    def soltar_em(self, mac: str, segundos: float) -> None:
+    def soltar_em(self, mac: str, segundos: float, pausa_s: float = 0.0) -> None:
         if segundos <= 0:
-            self.soltar(mac)
+            self.soltar(mac, pausa_s)
             return
-        timer = threading.Timer(segundos, self.soltar, args=(mac,))
+        timer = threading.Timer(segundos, self.soltar, args=(mac, pausa_s))
         timer.daemon = True
         self._timers.append(timer)
         timer.start()
@@ -14006,6 +14012,19 @@ def test_o_pad_nao_nasce_com_o_gemeo_vivo_no_kernel(mundo: Mundo) -> None:
     mac = _primeiro(P2_V31, 2)
     mundo.plantar(mac)
     mundo.soltar_em(mac, 0.1)
+
+    pad = mundo.nascer(P2_V31, 2)
+
+    _no_uhid(pad, mundo)
+    assert pad.mac == mac
+    assert [uniq for _t, uniq in mundo.create2] == [mac]
+    assert mundo.create2[0][0] >= mundo.soltou_em[mac]
+
+
+def test_o_endereco_so_sai_do_kernel_quando_o_driver_acaba_de_descer(mundo: Mundo) -> None:
+    mac = _primeiro(P2_V31, 2)
+    mundo.plantar(mac)
+    mundo.soltar_em(mac, 0.05, pausa_s=0.2)
 
     pad = mundo.nascer(P2_V31, 2)
 

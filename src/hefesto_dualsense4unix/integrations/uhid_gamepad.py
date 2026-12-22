@@ -2541,12 +2541,21 @@ def _enderecos_no_kernel() -> frozenset[str]:
         return frozenset()
     achados: set[str] = set()
     for pasta in pastas:
-        if not (pasta / "driver").exists():
+        if not _o_driver_segura_o_endereco(pasta):
             continue
         uniq = o_cabo_em_espera._uniq_do_hid(pasta)
         if uniq:
             achados.add(uniq.lower())
     return frozenset(achados)
+
+
+def _o_driver_segura_o_endereco(pasta: Path) -> bool:
+    if (pasta / "driver").exists():
+        return True
+    try:
+        return any((pasta / "hidraw").iterdir())
+    except OSError:
+        return False
 
 
 def _esperar_o_kernel_soltar_o_endereco(

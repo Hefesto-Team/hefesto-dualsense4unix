@@ -368,6 +368,13 @@
    "antigos": [
     "tests/unit/test_o_controllers_json_ilegivel_nao_se_sobrescreve.py"
    ]
+  },
+  {
+   "o_que": "o endereço sai do kernel só quando o driver acaba de descer, e não quando o elo do driver some",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "    try:\n        return any((pasta / \"hidraw\").iterdir())\n    except OSError:\n        return False\n",
+   "para": "    return False\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
