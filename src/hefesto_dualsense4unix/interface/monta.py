@@ -496,7 +496,7 @@ def _da_esquerda_para_a_direita(svg: str, tag: str) -> list[re.Match[str]]:
 ALTURA_DO_DESENHO = 92
 ALTURA_DO_DESENHO_BAIXA = 54
 CSS_DO_NOME_DO_CONTROLE = """  .nome-do-controle{display:block;width:100%;height:100%;box-sizing:border-box;padding:0 4px;
-    border:2px solid var(--plastico, var(--border-forte));border-radius:7px;line-height:26px;
+    border:1px solid var(--linha);border-radius:7px;line-height:28px;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   [data-conectado="nao"] .nome-do-controle{border:1px dashed var(--border-sutil);line-height:28px}
 """

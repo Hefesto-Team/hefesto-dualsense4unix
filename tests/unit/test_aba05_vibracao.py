@@ -525,7 +525,16 @@ def test_o_controle_tem_a_altura_do_da_iluminacao_e_o_nome_fica_sem_a_linha_mode
       const des = [...g.querySelectorAll('.ctrl > .moldura svg')].map(e => e.getBoundingClientRect().height);
       const nomes = [...g.querySelectorAll('.ctrl .nome-do-controle')].map(e => e.innerText.trim());
       const rotulos = [...g.querySelectorAll('.rotulos .sec-rot')].map(e => e.innerText.trim());
-      return {des, nomes, rotulos};
+      const prova = document.createElement('div');
+      prova.style.border = '1px solid var(--linha)';
+      g.appendChild(prova);
+      const neutra = getComputedStyle(prova).borderTopColor;
+      prova.remove();
+      const bordas = [...g.querySelectorAll('.ctrl:not([data-conectado="nao"]) .nome-do-controle')].map(e => {
+        const s = getComputedStyle(e);
+        return {cor: s.borderTopColor, largura: s.borderTopWidth, estilo: s.borderTopStyle};
+      });
+      return {des, nomes, rotulos, neutra, bordas};
     }"""
     medidas = {}
     with sync_playwright() as pw:
@@ -542,6 +551,11 @@ def test_o_controle_tem_a_altura_do_da_iluminacao_e_o_nome_fica_sem_a_linha_mode
         assert len(m["des"]) == 4 and len(m["nomes"]) == 4, m
         assert m["nomes"][0].startswith("P1") and m["nomes"][1].startswith("P2"), m["nomes"]
     assert vib["nomes"] == luz["nomes"], "o nome do controle não é o mesmo nas duas abas irmãs"
+    for pagina, m in medidas.items():
+        assert len(m["bordas"]) >= 2, f"{pagina} sem a faixa do nome dos controles ligados: {m}"
+        for borda in m["bordas"]:
+            assert (borda["cor"], borda["largura"], borda["estilo"]) == (m["neutra"], "1px", "solid"), (
+                f"a faixa do nome em {pagina} deixou a borda neutra das caixas: {borda} (neutra {m['neutra']})")
     for a, b in zip(vib["des"], luz["des"], strict=True):
         assert abs(a - b) <= TOLERANCIA_DA_ALTURA_PX, (
             f"o controle da Vibração tem {a:.0f} px e o da Iluminação {b:.0f} px")
