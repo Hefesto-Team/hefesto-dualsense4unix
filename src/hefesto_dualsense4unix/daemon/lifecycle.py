@@ -701,6 +701,7 @@ class Daemon:
     roupa_do_pad: int | None = None
 
     async def run(self) -> None:
+        sd_notify.abrir_a_fase("imports_da_subida")
         from hefesto_dualsense4unix.daemon.connection import (
             reconnect_loop,
             shutdown,
@@ -713,8 +714,10 @@ class Daemon:
         self.bus.bind_loop(loop)
         registrar_o_store_do_processo(self.store)
         self._install_signal_handlers(loop)
-        with sd_notify.fase("imports_da_subida"):
+        try:
             await asyncio.to_thread(_importar_o_que_a_subida_usa)
+        finally:
+            sd_notify.fechar_a_fase("imports_da_subida")
         if self._is_stopping():
             _devolver_o_executor(loop, *executor)
             return

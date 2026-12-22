@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import builtins
 import os
 import stat
 from collections.abc import Iterator
@@ -8363,6 +8364,13 @@ def test_a_partida_com_o_disco_frio_estende_o_prazo_a_cada_fase_e_nao_cai(
         return _lenta
 
     ipc_de_verdade = sub_ipc.start_ipc
+    import_de_verdade, frio = builtins.__import__, []
+
+    def _conexao_fria(nome: str, *a: Any, **kw: Any) -> Any:
+        if nome == "hefesto_dualsense4unix.daemon.connection" and not frio and criados:
+            frio.append(nome)
+            relogio.agora += 3
+        return import_de_verdade(nome, *a, **kw)
 
     async def _ipc_lento(daemon: Any) -> None:
         relogio.agora += 6
@@ -8388,6 +8396,7 @@ def test_a_partida_com_o_disco_frio_estende_o_prazo_a_cada_fase_e_nao_cai(
         (daemon_main, "Daemon", _DaemonGuardado),
         (daemon_main, "configure_logging", lambda: None),
         (vigia_do_laco, "vigiado", _com_prazo),
+        (builtins, "__import__", _conexao_fria),
     ):
         monkeypatch.setattr(dono, nome, troca)
     sd_notify.abrir_a_fase("imports")
@@ -8400,10 +8409,10 @@ def test_a_partida_com_o_disco_frio_estende_o_prazo_a_cada_fase_e_nao_cai(
         if not instalado:
             nome_do_fio.desinstalar()
     fases = [(x["nome"], x["ms"]) for x in linhas if x["event"] == "partida_fase"]
-    assert fases == [("imports", 12000), ("a_casa", 4000), ("imports_da_subida", 9000),
+    assert fases == [("imports", 12000), ("a_casa", 4000), ("imports_da_subida", 12000),
                      ("perfis_e_estado", 11000), ("acl", 8000), ("ipc", 6000)], fases
     pronto_em = next(q for q, m in ditas if m == "READY=1")
-    assert pronto_em == 50 and _o_prazo_do_systemd(ditas) is None, ditas
+    assert frio and pronto_em == 53 and _o_prazo_do_systemd(ditas) is None, ditas
     assert [m for _q, m in ditas if m.startswith("EXTEND")] == [
         f"EXTEND_TIMEOUT_USEC={int((sd_notify.PRAZOS_DAS_FASES[n] + sd_notify.FOLGA_DA_FASE_S) * 1e6)}"
         for n, _ms in fases]
