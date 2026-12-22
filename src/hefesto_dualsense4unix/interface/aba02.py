@@ -5,7 +5,7 @@ import monta as _monta_modulo
 import onde
 from monta import (monta, glifo, rotulo, CSS_GLIFO, CSS_LUZINHAS, PONTOS_DO_TOUCHPAD, pontos_com_regiao, recortado,
                    MESA, CONECTADOS,
-                   NADA_A_DIZER, SEPARADOR, cor_da_zona, luzinhas, numero_do_jogador,
+                   NADA_A_DIZER, SEPARADOR, cor_da_zona, lampadas_do_jogador, numero_do_jogador,
                    player_slot_color,
                    ressalva as monta_ressalva, tom_da_casa)
 
@@ -30,7 +30,36 @@ from pacotes.a02_controles import (CAMPOS_DA_POSICAO, MAX_DEDOS,
 
 CONTORNO_DO_GLIFO = " ".join(f"drop-shadow({x} {y} 0 var(--fg,#f8f8f2))"
                              for x, y in (("1px", "0"), ("-1px", "0"), ("0", "1px"), ("0", "-1px")))
-ALTURA_DA_BARRA_DE_LUZ = 20
+A_BARRA_ACENDE_O_CONTORNO = False
+VAO_DO_LED = 1.2
+ESCALA_DO_LED = 0.5
+FOLGA_DO_UNICO = 0.6
+ALTURA_DA_LUZ_E_DO_LED_DE_ANTES = 9 + 55 + 9 + 43
+
+
+def _caixa_do_traco(svg: str) -> tuple[float, ...]:
+    n = [float(v) for v in re.findall(r"-?\d*\.?\d+", re.search(r'\sd="([^"]+)"', svg)[1])]
+    return min(n[0::2]), min(n[1::2]), max(n[0::2]), max(n[1::2])
+
+
+def _numero(v: float) -> str:
+    return f"{v:.3f}".rstrip("0").rstrip(".")
+
+
+_CONTORNO, *_LATERAIS = re.findall(r"<path\b[^>]*/>", glifo("lightbar"))
+_X0, _Y0, _X1, _Y1 = _caixa_do_traco(_CONTORNO)
+_TOQUE = pontos_com_regiao(glifo("touchpad"))
+_TX0, _TY0, _TX1, _TY1 = _caixa_do_traco(_TOQUE)
+_EX, _EY = (_X1 - _X0) / (_TX1 - _TX0), (_Y1 - _Y0) / (_TY1 - _TY0)
+ENCAIXE_DOS_PONTOS = " ".join(map(_numero, (_EX, 0, 0, _EY, _X0 - _EX * _TX0, _Y0 - _EY * _TY0)))
+LUGAR_DO_LED = " ".join(map(_numero, (ESCALA_DO_LED, 0, 0, ESCALA_DO_LED, (_X0 + _X1) / 2 - 16 * ESCALA_DO_LED,
+                                      _Y1 + VAO_DO_LED - 15 * ESCALA_DO_LED)))
+_VX, _VY = _X0 - FOLGA_DO_UNICO, _Y0 - FOLGA_DO_UNICO
+_VW, _VH = _X1 - _X0 + 2 * FOLGA_DO_UNICO, _Y1 + VAO_DO_LED + 2 * ESCALA_DO_LED + FOLGA_DO_UNICO - _VY
+CAIXA_DO_UNICO = " ".join(map(_numero, (_VX, _VY, _VW, _VH)))
+LARGURA_DO_UNICO, ALTURA_DO_UNICO = _numero(_VW), _numero(_VH)
+LUGAR_DO_TOQUE = (f"left:{_numero((_X0 - _VX) / _VW * 100)}%;top:{_numero((_Y0 - _VY) / _VH * 100)}%;"
+                  f"width:{_numero((_X1 - _X0) / _VW * 100)}%;height:{_numero((_Y1 - _Y0) / _VH * 100)}%")
 CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;height:0;opacity:0;margin:0}
   .quadro-corpo{overflow-y:auto;gap:9px}
   .ctl{display:flex;flex-direction:column;flex:0 0 auto;height:var(--h-acao);
@@ -105,11 +134,6 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .card-corpo > div{display:flex;flex-direction:column}
   .card-corpo > div > .moldura{flex:1;display:flex;flex-direction:column}
   .card-corpo > div > .moldura:first-child{flex:1;display:flex;flex-direction:column}
-  .card-corpo > div:first-child > .moldura.touchp{flex:0 0 auto}
-  .card-corpo > div:first-child > .moldura.luz{flex:1 1 0%;min-height:55px}
-  .card-corpo > div:first-child > .moldura.led{flex:1 1 0%;min-height:41px}
-  .moldura.luz .barra-luz{flex:1;min-height:""" + str(ALTURA_DA_BARRA_DE_LUZ) + """px}
-  .lampadas{flex:1;display:flex;align-items:center;justify-content:center}
   .card-corpo > div:last-child > .moldura{display:flex;flex-direction:column}
   .card-corpo > div:last-child > .moldura.leituras{flex:0 0 auto}
   .card-corpo > div:last-child > .moldura.leituras > .eixo{height:14px;flex:0 0 auto;
@@ -119,11 +143,13 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .sub-sensor{font-size:10px;color:var(--rot-campo);font-weight:600;margin-top:3px;line-height:12px}
   .sub-sensor:first-of-type{margin-top:2px}
   .sub-sensor .mudo{font-weight:400}
-  .moldura.touchp .touch{flex:0 0 auto;height:auto;aspect-ratio:16/9}
-  @supports (height:round(down, 1cqw, 1px)){
-    .moldura.touchp{container-type:inline-size}
-    .moldura.touchp .touch{aspect-ratio:auto;height:round(down, calc(100cqw * 9 / 16), 1px)}
-  }
+  .moldura.touchp{container-type:inline-size}
+  .unico{flex:1 1 0;display:flex;container-type:size;
+    min-height:calc(round(down, 100cqw * 9 / 16, 1px) + """ + str(ALTURA_DA_LUZ_E_DO_LED_DE_ANTES) + """px)}
+  .unico > .desenho{position:relative;margin:auto;aspect-ratio:""" + LARGURA_DO_UNICO + " / " + ALTURA_DO_UNICO + """;
+    width:min(100cqw, calc(100cqh * """ + LARGURA_DO_UNICO + " / " + ALTURA_DO_UNICO + """))}
+  .unico > .desenho > .gl{position:absolute;inset:0;width:100%;height:100%;overflow:visible;vertical-align:0}
+  .unico .touch{position:absolute;""" + LUGAR_DO_TOQUE + """}
   .moldura > .sticks{display:grid;grid-template-columns:1fr 1fr;height:100%}
   .moldura > .sticks > div{display:flex;flex-direction:column;justify-content:space-between}
   .moldura > .sticks .stick{flex:0 0 auto;align-self:center}
@@ -135,19 +161,16 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .de-quem{margin-left:auto;font-size:10.5px;color:var(--fg)}
   .rot .mudo{color:var(--fg);font-weight:400}
   .sob{font-size:10.5px;color:var(--fg);margin-top:4px}
-  .touch{border-radius:4px;position:relative}
-  .touch > .gl{position:absolute;inset:0;width:100%;height:100%;color:var(--plastico)}
-  .touch > .gl path{stroke:none}
-  .touch > .gl circle{fill:color-mix(in srgb, var(--plastico) 40%, transparent)}
-""" + "".join(f'  .touch:has(.todo-terca.on[data-hef-quando="{r}"]) > .gl circle[data-regiao="{r}"]'
+  .touch{border-radius:4px}
+  .unico .contorno{fill:var(--plastico)}
+  .unico .barra-luz{color:var(--panel)}
+  .unico .barra-luz path{fill:currentColor;filter:drop-shadow(0 0 2px currentColor)}
+  .unico .pontos-do-toque circle{fill:color-mix(in srgb, var(--plastico) 40%, transparent)}
+""" + "".join(f'  .desenho:has(.todo-terca.on[data-hef-quando="{r}"]) circle[data-regiao="{r}"]'
                     "{fill:var(--pink);filter:drop-shadow(0 0 3px var(--pink))}\n"
                     for r in PONTOS_DO_TOUCHPAD) + """  .touch .ponto{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--cyan);
                 box-shadow:0 0 8px var(--cyan);transform:translate(-50%,-50%);opacity:0}
   .touch .ponto.on{opacity:1}
-  .barra-luz{height:""" + str(ALTURA_DA_BARRA_DE_LUZ) + """px;position:relative;color:var(--panel)}
-  .barra-luz .gl{position:absolute;inset:0;margin:auto;display:block;height:100%;width:auto;overflow:visible;
-                 filter:drop-shadow(0 0 5px currentColor)}
-  .barra-luz .gl path:first-of-type{fill:color-mix(in srgb, var(--plastico) 70%, transparent)}
   .sticks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .stick-rot{font-size:10.5px;font-weight:600;color:var(--rot-campo);text-align:center;line-height:1.3;
              padding-top:8px;margin-bottom:5px}
@@ -159,7 +182,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .stick .clique .gl circle:first-of-type{stroke:none}
   .stick .clique.on{color:var(--pink);filter:drop-shadow(0 0 6px rgba(255,121,198,.55))}
   .stick:has(> .clique.on){border-color:var(--pink)}
-  .ctl[data-contorno] .touch > .gl,.stick[data-contorno] > .clique:not(.on) > .gl{filter:""" + CONTORNO_DO_GLIFO + """}
+  .ctl[data-contorno] .unico > .desenho > .gl,.stick[data-contorno] > .clique:not(.on) > .gl{filter:""" + CONTORNO_DO_GLIFO + """}
   .stick::before,.stick::after{content:'';position:absolute;
     background:color-mix(in srgb, var(--plastico) 30%, transparent)}
   .stick::before{left:50%;top:6px;bottom:6px;width:1px}
@@ -315,7 +338,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .pausa-da-inclinacao.parada .chip-virtual.on>.sw .p{box-shadow:none}
   .chip-virtual>.sw{white-space:nowrap;height:26px;min-height:26px;line-height:1;font-size:12px;
     padding:0 8px;gap:6px;width:100%;max-width:none;box-sizing:border-box}
-  .moldura.touchp .todo-sw-toque{margin-left:auto;height:17px;border-radius:6px;font-size:10.5px;
+  .moldura.touchp .todo-sw-toque{margin-left:8px;height:17px;border-radius:6px;font-size:10.5px;
     font-family:inherit;cursor:pointer;border:1px solid var(--green);background:rgba(80,250,123,.09);
     color:var(--green);display:inline-flex;align-items:center;justify-content:center;gap:5px;
     padding:0 7px;font-weight:400}
@@ -335,12 +358,11 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .touch .todo-terca:nth-child(1){left:0}
   .touch .todo-terca:nth-child(2){left:33.333%}
   .touch .todo-terca:nth-child(3){left:66.666%}
-  .moldura.touchp:has(.todo-sw-toque.off) .touch > *{opacity:.35}
+  .moldura.touchp:has(.todo-sw-toque.off) :is(.touch > *, .pontos-do-toque){opacity:.35}
   .porque-dica{display:contents}
   .touch .ponto{z-index:2}
   .moldura{padding:5px 10px 7px}
   .card-corpo > div:last-child > .moldura.leituras{padding:5px 10px 7px}
-  .moldura.luz .barra-luz{margin-bottom:2px}
   .moldura > .sticks{column-gap:4px}
   .sensores{align-items:center;gap:10px}
   .sensores .btn{height:34px;border-radius:999px;padding:0 16px;box-sizing:border-box;
@@ -395,7 +417,8 @@ ROTULO_TOUCHPAD_DESLIGADO = "Desligado"
 DICA_DO_TOUCHPAD = "Toque vai ao jogo; sem suporte, move o cursor"
 ROTULO_DO_CALIBRAR = "Calibrar giroscópio"
 DICA_DO_CALIBRAR = "Todos parados numa superfície plana"
-GOVERNA_DO_MODO_AUTOMATICO = (".card-corpo .moldura.touchp, .card-corpo [data-bloco=microfone], "
+GOVERNA_DO_MODO_AUTOMATICO = (".card-corpo .moldura.touchp :is(.todo-sw-toque, .touch, .pontos-do-toque), "
+                              ".card-corpo [data-bloco=microfone], "
                               ".card-corpo [data-bloco=alto-falante]")
 DICA_DO_MODO_AUTOMATICO = "O jogo decide toque e som; o estilo do jogo ajusta"
 
@@ -508,12 +531,20 @@ def _so_o_desenho(svg):
 MIC_SVG = _so_o_desenho(glifo("mic", tam=10))
 ALTO_SVG = _so_o_desenho(glifo("alto-falante", tam=10))
 GLIFO_DO_RETORNO = _so_o_desenho(glifo("mic", tam=12))
-CAIXA_DO_TOUCHPAD = "1.3 7.5 29.6 17"
-GLIFO_DO_TOUCHPAD = pontos_com_regiao(recortado(
-    _so_o_desenho(glifo("touchpad")), CAIXA_DO_TOUCHPAD, "100%", "100%").replace(
-    "<svg ", '<svg preserveAspectRatio="none" ', 1))
-CAIXA_DA_BARRA_DE_LUZ = "0.9 8.1 31 17.9"
-GLIFO_DA_BARRA_DE_LUZ = recortado(_so_o_desenho(glifo("lightbar")), CAIXA_DA_BARRA_DE_LUZ, 62, 36)
+
+
+def glifo_unico(luz: str, jogador: int) -> str:
+    contorno = _CONTORNO.replace("<path ", '<path class="contorno" ', 1)
+    barra = "".join(_LATERAIS)
+    if A_BARRA_ACENDE_O_CONTORNO:
+        contorno, barra = "", contorno + barra
+    pontos = "".join(re.findall(r"<circle\b[^>]*/>", _TOQUE))
+    return (f'<svg class="gl" aria-hidden="true" viewBox="{CAIXA_DO_UNICO}">{contorno}'
+            f'<g class="pontos-do-toque" transform="matrix({ENCAIXE_DOS_PONTOS})">{pontos}</g>'
+            f'<g class="barra-luz" data-campo="luz-cor" data-hef-alvo="cor" style="color:{luz}">{barra}</g>'
+            f'<g class="led-do-jogador"><title>{DICA_LED_JOGADOR}</title>'
+            f'<g class="luzinhas" data-campo="lampadas" data-hef-alvo="html" transform="matrix({LUGAR_DO_LED})">'
+            f"{lampadas_do_jogador(jogador)}</g></g></svg>")
 CAIXA_DO_ANALOGICO = "2 2 28 28"
 GLIFO_DO_CLIQUE = {lado: recortado(_so_o_desenho(glifo(f"stick_{lado}")), CAIXA_DO_ANALOGICO, 100, 100)
                    for lado in ROTULO_DO_CLIQUE}
@@ -640,23 +671,14 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
         <div>
           <div class="moldura touchp">
             <div class="rot rot-linha">Touchpad
+              <span class="de-quem" data-campo="luz-porque" data-hef-alvo="atributo" data-hef-atributo="title" title="{DE_QUEM_E_A_LUZ}"><span data-campo="luz-hex">{luz.upper()}</span></span>
               <button class="sw todo-sw-toque" data-gesto="touchpad" data-campo="touchpad" data-hef-alvo="classe" data-hef-classe="off" data-hef-quando="DESLIGADO" data-dica="{DICA_DO_TOUCHPAD}"><span class="p"></span><span class="t-lig">{ROTULO_TOUCHPAD_LIGADO}</span><span class="t-des">{ROTULO_TOUCHPAD_DESLIGADO}</span></button></div>
-            <div class="touch">
+            <div class="unico"><div class="desenho">
+              {glifo_unico(luz, c["jogador"])}
+              <div class="touch">
               {tercas}
-              {GLIFO_DO_TOUCHPAD}
               <span data-campo="{CAMPOS_DA_POSICAO["touch"]}" data-hef-alvo="posicao"{onde_esta(touch[0], touch[1])}><span class="ponto ponto-1{ponto_on}" data-campo="touch-ponto" data-hef-alvo="classe"></span></span>
-              <span data-campo="{CAMPOS_DA_POSICAO["touch2"]}" data-hef-alvo="posicao"{onde_esta(touch2[0], touch2[1])}><span class="ponto ponto-2{ponto2_on}" data-campo="touch-ponto-2" data-hef-alvo="classe"></span></span></div>
-          </div>
-          <div class="moldura luz" style="margin-top:9px">
-            <div class="rot rot-linha" data-campo="luz-porque" data-hef-alvo="atributo" data-hef-atributo="title" title="{DE_QUEM_E_A_LUZ}">Barra de luz
-              <span class="de-quem" data-campo="luz-hex">{luz.upper()}</span></div>
-            <div class="barra-luz" data-campo="luz-cor" data-hef-alvo="cor"
-              style="color:{luz}">{GLIFO_DA_BARRA_DE_LUZ}</div>
-          </div>
-          <div class="moldura led" style="margin-top:9px" title="{DICA_LED_JOGADOR}">
-            <div class="rot rot-linha">LED do jogador</div>
-            <div class="lampadas" data-campo="lampadas"
-              data-hef-alvo="html">{luzinhas(c["jogador"])}</div>
+              <span data-campo="{CAMPOS_DA_POSICAO["touch2"]}" data-hef-alvo="posicao"{onde_esta(touch2[0], touch2[1])}><span class="ponto ponto-2{ponto2_on}" data-campo="touch-ponto-2" data-hef-alvo="classe"></span></span></div></div></div>
           </div>
         </div>
 

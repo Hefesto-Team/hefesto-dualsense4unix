@@ -468,8 +468,8 @@ CSS_GLIFO = """  .gl{display:inline-block;vertical-align:-6px;flex:0 0 auto}
 
 CSS_LUZINHAS = """  .luzinhas{display:flex;align-items:center}
   .luzinhas .gl{display:block;vertical-align:0;overflow:visible}
-  .luzinhas .gl rect{fill:var(--led-apagado)}
-  .luzinhas .gl rect.on{fill:var(--led-aceso)}
+  .luzinhas rect{fill:var(--led-apagado)}
+  .luzinhas rect.on{fill:var(--led-aceso)}
 """
 
 CSS_DAS_TIRAS_DE_LUZ = """  .aceso{border-radius:8px;background:var(--app-bg);
@@ -512,7 +512,7 @@ CAIXA_DAS_LUZINHAS = "0.5 14.5 31 3"
 LARGURA_DAS_LUZINHAS = 62
 
 
-def luzinhas(jogador: int, extra: str = "", acesas: str | None = None) -> str:
+def _led_aceso(jogador: int, acesas: str | None = None) -> str:
     if acesas is None:
         acesas = "" if jogador == 0 else PADRAO_JOGADOR[jogador]
     x = glifo("led-jogador", tam=LARGURA_DAS_LUZINHAS)
@@ -522,6 +522,15 @@ def luzinhas(jogador: int, extra: str = "", acesas: str | None = None) -> str:
     for n, m in sorted(zip("12345", lampadas, strict=False), key=lambda par: -par[1].start()):
         if n in acesas:
             x = x[:m.start()] + m.group(0).replace("<rect ", '<rect class="on" ', 1) + x[m.end():]
+    return x
+
+
+def lampadas_do_jogador(jogador: int) -> str:
+    return "".join(re.findall(r"<rect\b[^>]*/>", _led_aceso(jogador)))
+
+
+def luzinhas(jogador: int, extra: str = "", acesas: str | None = None) -> str:
+    x = _led_aceso(jogador, acesas)
     altura = round(LARGURA_DAS_LUZINHAS * 3 / 31, 2)
     return (f'<span class="luzinhas{extra}">'
             f"{recortado(x, CAIXA_DAS_LUZINHAS, LARGURA_DAS_LUZINHAS, altura)}</span>")

@@ -775,16 +775,39 @@ def _cartoes(doc: str) -> list[str]:
     return re.split(r'<div class="ctl card[^"]*" data-controle="', doc)[1:]
 
 
-def test_o_cartao_desenha_o_touchpad_a_luz_o_led_e_os_cliques_com_os_glifos_da_casa() -> None:
+def _elementos(trecho: str, tag: str) -> list[str]:
+    return re.findall(rf"<{tag}\b[^>]*/>", trecho)
+
+
+def test_o_touchpad_a_luz_e_o_led_moram_numa_caixa_so_e_num_svg_so_com_os_glifos_da_casa() -> None:
+    from hefesto_dualsense4unix.interface import aba02
+
     doc = _publicado()
     cartoes = _cartoes(doc)
-    assert cartoes and len(cartoes) == doc.count('<div class="touch">')
-    pecas = {"touch": "touchpad", "barra-luz": "lightbar", "luzinhas": "led-jogador"}
+    contorno, *laterais = _desenho_do_glifo("lightbar")
+    assert cartoes and len(laterais) == 2
     for cartao in cartoes:
-        for classe, glifo in pecas.items():
-            trecho = cartao.split(f'class="{classe}', 1)[1].split("</svg>", 1)[0]
-            assert all(d in trecho for d in _desenho_do_glifo(glifo)), (
-                f"a peça {classe!r} não usa o {glifo}.svg da casa")
+        coluna = cartao.split('<div class="card-corpo">', 1)[1].split('<div class="moldura">', 1)[0]
+        assert coluna.count('class="moldura') == 1 and 'class="moldura touchp"' in coluna, (
+            "o touchpad, a barra de luz e o LED do jogador voltaram a ser caixas separadas")
+        assert 'class="moldura luz"' not in cartao and 'class="moldura led"' not in cartao
+        titulo = coluna.split('<div class="rot rot-linha">', 1)[1].split("</div>", 1)[0]
+        assert titulo.startswith("Touchpad") and 'data-campo="luz-hex"' in titulo and 'data-gesto="touchpad"' in titulo
+        desenho = coluna.split('<div class="desenho">', 1)[1]
+        svg = desenho.split("<svg", 1)[1].split("</svg>", 1)[0]
+        assert coluna.count("<svg") == 1, "o desenho do touchpad, da barra e do LED não é um SVG só"
+        barra = svg.split('class="barra-luz"', 1)[1].split("</g>", 1)[0]
+        led = svg.split('class="luzinhas"', 1)[1].split("</g>", 1)[0]
+        pontos = svg.split('class="pontos-do-toque"', 1)[1].split("</g>", 1)[0]
+        assert 'data-campo="luz-cor" data-hef-alvo="cor"' in barra and all(d in barra for d in laterais), (
+            "as laterais da barra de luz saíram do lightbar.svg da casa ou da cor da barra")
+        assert contorno in svg and (contorno in barra) == aba02.A_BARRA_ACENDE_O_CONTORNO, (
+            "o contorno do lightbar.svg não está onde a escolha A_BARRA_ACENDE_O_CONTORNO manda")
+        assert re.findall(r'<circle data-regiao="([a-z]+)"', pontos) == ["esquerda", "meio", "direita"]
+        assert len(_elementos(led, "rect")) == 5 and 'data-campo="lampadas" data-hef-alvo="html"' in led
+        assert not _elementos(barra, "rect") and not _elementos(led, "path"), (
+            "o LED do jogador e a barra de luz se misturaram no desenho")
+        assert svg.index('class="barra-luz"') < svg.index('class="luzinhas"')
         for lado, glifo in (("l", "stick_l"), ("r", "stick_r")):
             rot = a02.ROTULO_DO_CLIQUE[lado]
             marca = (f'data-campo="{rot.lower()}" data-hef-alvo="classe" '
@@ -793,8 +816,9 @@ def test_o_cartao_desenha_o_touchpad_a_luz_o_led_e_os_cliques_com_os_glifos_da_c
             trecho = cartao.split(marca, 1)[1].split("</svg>", 1)[0]
             assert all(d in trecho for d in _desenho_do_glifo(glifo)), f"o {rot} não usa o {glifo}.svg"
         assert 'class="rotl"' not in cartao and "<i class=\"on\"></i>" not in cartao
-        touch = cartao.split('class="touch"', 1)[1].split("</svg>", 1)[0]
-        assert re.findall(r'<circle data-regiao="([a-z]+)"', touch) == ["esquerda", "meio", "direita"]
+
+
+LARGURAS_DA_JANELA = (1280, 1920)
 
 
 @pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")
@@ -802,34 +826,47 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
     from playwright.sync_api import sync_playwright
 
     from hefesto_dualsense4unix.interface import aba02
+    from hefesto_dualsense4unix.interface.monta import PADRAO_JOGADOR, lampadas_do_jogador
 
     ler = """() => {
       const c = document.querySelector('.ctl.card[data-controle="p1"]');
       const cor = el => getComputedStyle(el).fill;
-      const rosa = getComputedStyle(document.documentElement).getPropertyValue('--pink').trim();
+      const caixa = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+      const leds = [...c.querySelectorAll('.luzinhas rect')];
+      const tp = c.querySelector('.moldura.touchp');
+      const s = getComputedStyle(tp);
       return {
-        pontos: [...c.querySelectorAll('.touch circle[data-regiao]')].map(cor),
+        pontos: [...c.querySelectorAll('.desenho circle[data-regiao]')].map(cor),
         l3: c.querySelector('[data-campo="l3"]').classList.contains('on'),
         r3: c.querySelector('[data-campo="r3"]').classList.contains('on'),
         corL3: getComputedStyle(c.querySelector('[data-campo="l3"]')).color,
-        rosa: rosa,
-        barra: ['.barra-luz', '.barra-luz > .gl'].map(s => {
-          const r = c.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom, r.height]; }),
+        laterais: [...c.querySelectorAll('.barra-luz path')].map(cor),
+        contorno: cor(c.querySelector('.desenho path')),
+        leds: leds.map(r => r.classList.contains('on') ? '1' : '0').join(''),
+        led_tinta: leds.map(cor),
+        unico: caixa(c.querySelector('.unico')), desenho: caixa(c.querySelector('.desenho')),
+        largura: tp.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight),
+        rola: document.querySelector('.quadro-corpo').scrollHeight > document.querySelector('.quadro-corpo').clientHeight,
       };
     }"""
+    cor_da_barra = "#f1a33c"
+    pintado = {}
     with sync_playwright() as pw:
         nav = pw.chromium.launch(executable_path=str(CHROME), args=["--no-sandbox"])
-        pg = nav.new_page(viewport={"width": 1600, "height": 900})
-        pg.goto(onde.pagina(PAGINA, publicado=True).as_uri())
-        pg.evaluate(_bootstrap_do_piloto())
-        apagado = {"touch-regiao": "", "l3": a02.ROTULO_DO_CLIQUE["l"], "r3": a02.ROTULO_DO_CLIQUE["r"]}
-        pg.evaluate("p => window.__hef.pintar({colunas: {p1: p}})", apagado)
-        antes = pg.evaluate(ler)
-        pg.evaluate("p => window.__hef.pintar({colunas: {p1: p}})", {
-            "touch-regiao": "meio", "l3": a02.CLICADO % a02.ROTULO_DO_CLIQUE["l"],
-            "r3": a02.ROTULO_DO_CLIQUE["r"]})
-        depois = pg.evaluate(ler)
+        for largura in LARGURAS_DA_JANELA:
+            pg = nav.new_page(viewport={"width": largura, "height": 900})
+            pg.goto(onde.pagina(PAGINA, publicado=True).as_uri())
+            pg.evaluate(_bootstrap_do_piloto())
+            apagado = {"touch-regiao": "", "l3": a02.ROTULO_DO_CLIQUE["l"], "r3": a02.ROTULO_DO_CLIQUE["r"]}
+            pg.evaluate("p => window.__hef.pintar({colunas: {p1: p}})", apagado)
+            antes = pg.evaluate(ler)
+            pg.evaluate("p => window.__hef.pintar({colunas: {p1: p}})", {
+                "touch-regiao": "meio", "l3": a02.CLICADO % a02.ROTULO_DO_CLIQUE["l"],
+                "r3": a02.ROTULO_DO_CLIQUE["r"], "luz-cor": cor_da_barra, "lampadas": lampadas_do_jogador(3)})
+            pintado[largura] = pg.evaluate(ler)
+            pg.close()
         nav.close()
+    depois = pintado[LARGURAS_DA_JANELA[0]]
     assert not antes["l3"] and not antes["r3"] and len(set(antes["pontos"])) == 1, (
         f"uma peça aparece acesa sem ser apertada: {antes}")
     assert depois["l3"] and not depois["r3"], depois
@@ -837,9 +874,25 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
     esq, meio, dire = depois["pontos"]
     assert meio != esq and esq == dire == antes["pontos"][0], (
         f"o dedo no meio não acende só o ponto do meio: {depois['pontos']}")
-    caixa, desenho = antes["barra"]
-    assert round(caixa[2]) == aba02.ALTURA_DA_BARRA_DE_LUZ and caixa[0] <= desenho[0] and desenho[1] <= caixa[1], (
-        f"o glifo da barra de luz cresce o cartão: a caixa {caixa}, o desenho {desenho}")
+    barra = "rgb(241, 163, 60)"
+    assert depois["laterais"] == [barra, barra], f"as laterais não seguem a cor da barra: {depois['laterais']}"
+    assert (depois["contorno"] == barra) == aba02.A_BARRA_ACENDE_O_CONTORNO, (
+        f"o contorno não segue a escolha A_BARRA_ACENDE_O_CONTORNO: {depois['contorno']}")
+    assert depois["leds"] == "".join("1" if n in PADRAO_JOGADOR[3] else "0" for n in "12345"), (
+        f"o LED do jogador não acende o jogador 3 pelo estado vivo: {depois['leds']}")
+    assert barra not in depois["led_tinta"], f"o LED do jogador pinta com a cor da barra: {depois['led_tinta']}"
+    assert len(set(depois["led_tinta"])) == 2, f"o LED aceso e o apagado têm a mesma tinta: {depois['led_tinta']}"
+    for largura, lido in pintado.items():
+        u, d = lido["unico"], lido["desenho"]
+        altura_de_antes = int(lido["largura"] * 9 / 16) + aba02.ALTURA_DA_LUZ_E_DO_LED_DE_ANTES
+        assert u[3] - u[1] >= altura_de_antes - 1 and (
+            largura != max(LARGURAS_DA_JANELA) or u[3] - u[1] <= altura_de_antes + 1), (
+            f"em {largura} px a caixa tem {u[3] - u[1]:.0f} px e as três de antes somavam {altura_de_antes}")
+        assert u[0] - 0.5 <= d[0] and d[2] <= u[2] + 0.5 and u[1] - 0.5 <= d[1] and d[3] <= u[3] + 0.5, (
+            f"em {largura} px o desenho sai da caixa: {d} em {u}")
+        assert abs((d[2] - d[0]) - (u[2] - u[0])) <= 1 or abs((d[3] - d[1]) - (u[3] - u[1])) <= 1, (
+            f"em {largura} px o desenho não cresce até a caixa: {d} em {u}")
+        assert not lido["rola"], f"em {largura} px a aba rola"
 
 
 def test_o_microfone_e_o_alto_falante_usam_os_glifos_da_casa() -> None:

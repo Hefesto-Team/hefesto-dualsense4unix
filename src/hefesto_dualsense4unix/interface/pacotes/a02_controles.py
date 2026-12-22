@@ -35,7 +35,7 @@ from hefesto_dualsense4unix.interface.cartao_do_controle import (
     speaker_do_entry,
     uniq_do_entry,
 )
-from hefesto_dualsense4unix.interface.monta import dono_na_linha, luzinhas
+from hefesto_dualsense4unix.interface.monta import dono_na_linha, lampadas_do_jogador
 from hefesto_dualsense4unix.interface.sensores import (
     ESCALA_ACCEL_G,
     ESCALA_GYRO_GRAUS_S,
@@ -966,7 +966,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
                     "inclinacao-parada": _pausa_da_mira(c),
                 }),
                 "luz-cor": _cor_da_barra(rotulo_da_luz, base_da_luz),
-                "lampadas": luzinhas(int(casa.get("jogador") or 0) or 1),
+                "lampadas": lampadas_do_jogador(int(casa.get("jogador") or 0) or 1),
                 **_so_se_a_pagina_tiver(_quem_joga(nomes, uniq, casa.get("jogador"))),
                 **_so_se_a_pagina_tiver(campos_da_aba(nomes, uniq, casa, via_na_tela)),
                 "peca": "" if nome_na_tela == ultimo_degrau else nome_na_tela,

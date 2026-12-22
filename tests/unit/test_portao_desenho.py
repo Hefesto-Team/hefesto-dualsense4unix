@@ -1327,7 +1327,7 @@ def test_o_controle_branco_que_chega_ao_jogar_ganha_o_contorno_sem_ninguem_pedir
       return JSON.stringify({trocou: f.innerHTML.indexOf(cor) >= 0});
     })(""" + json.dumps(branco) + ")"
     glifos = r"""JSON.stringify(Array.prototype.map.call(
-      document.querySelectorAll('[data-controle="p1"] .touch > .gl, [data-controle="p1"] .stick > .clique > .gl'),
+      document.querySelectorAll('[data-controle="p1"] .unico > .desenho > .gl, [data-controle="p1"] .stick > .clique > .gl'),
       function(g){ return getComputedStyle(g).filter; }))"""
     antes, trocou, depois, filtros = _medir_no_webkit(
         onde.PUBLICADO / "01-jogar.html",
