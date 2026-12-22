@@ -5983,7 +5983,9 @@ _PARA_INT8_DE_HOJE = {
     (-12000, 1.0): 209, (-12000, 1.5): 186, (-12000, 2.0): 163, (-24000, 1.0): 163,
 }
 
-_PARA_INT8_DOBRADO = {(24000, 1.5): 117, (24000, 2.0): 121, (-24000, 1.5): 139, (-24000, 2.0): 135}
+_PARA_INT8_DOBRADO = {(24000, 1.5): 119, (24000, 2.0): 121, (-24000, 1.5): 137, (-24000, 2.0): 135}
+
+O_GANHO_ATE_1_E_O_JOGO_COMO_MANDOU = "D-2112-A-VIBRACAO-DO-RADIO-DOBRA-SO-O-QUE-O-GANHO-PASSOU-DO-TETO"
 
 
 def test_abaixo_do_teto_da_mistura_a_vibracao_do_radio_sai_igual_bit_a_bit() -> None:
@@ -5993,10 +5995,13 @@ def test_abaixo_do_teto_da_mistura_a_vibracao_do_radio_sai_igual_bit_a_bit() -> 
     for fator in (0.5, 1.0, 1.5, 2.0):
         conversor = haptica_bt.ConversorDeHaptica(ganho=fator)
         for valor in range(-32768, 32768, 7):
-            if abs(valor * fator) <= joelho - 1:
-                assert conversor._para_int8(valor) == round(valor * fator * 127 / 32768) & 0xFF
-    acima = [haptica_bt.ConversorDeHaptica(ganho=2.0)._para_int8(v) for v in (15000, 20000, 24000, 32767)]
-    assert acima == sorted(acima) and len(set(acima)) == 4 and max(acima) <= haptica_bt._PICO_INT8
+            if fator <= 1 or abs(valor * fator) <= joelho - 1:
+                assert conversor._para_int8(valor) == round(valor * fator * 127 / 32768) & 0xFF, (
+                    f"{valor} com o fator {fator} ({O_GANHO_ATE_1_E_O_JOGO_COMO_MANDOU})")
+    for fator in (1.5, 2.0):
+        acima = [haptica_bt.ConversorDeHaptica(ganho=fator)._para_int8(v) for v in (15000, 20000, 24000, 32767)]
+        assert acima == sorted(acima) and len(set(acima)) == 4 and max(acima) <= haptica_bt._PICO_INT8
+        assert acima[-1] == haptica_bt._PICO_INT8, f"o fator {fator} não leva o fundo de escala ao topo"
 
 
 def _tocador_do_cabo(

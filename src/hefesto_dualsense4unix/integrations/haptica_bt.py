@@ -60,11 +60,11 @@ _JOELHO_DA_VIBRACAO = round(TETO_DA_MISTURA * _TETO)
 _N = TypeVar("_N", int, float)
 
 
-def _com_joelho(valor: _N, joelho: int = JOELHO) -> _N:
+def _com_joelho(valor: _N, joelho: int = JOELHO, alcance: float = 2) -> _N:
     modulo = -valor if valor < 0 else valor
     if modulo <= joelho:
         return valor
-    razao = (_TETO - joelho) / (2 * _TETO - joelho)
+    razao = (_TETO - joelho) / (alcance * _TETO - joelho)
     dobrado = min(joelho + round((modulo - joelho) * razao), _TETO)
     return -dobrado if valor < 0 else dobrado
 
@@ -141,7 +141,9 @@ class ConversorDeHaptica:
         return bytes(saida)
 
     def _para_int8(self, valor: float) -> int:
-        dobrado = _com_joelho(valor * self.ganho, _JOELHO_DA_VIBRACAO)
+        dobrado = valor * self.ganho
+        if self.ganho > 1:
+            dobrado = _com_joelho(dobrado, _JOELHO_DA_VIBRACAO, self.ganho)
         escalado = round(dobrado * _PICO_INT8 / _PICO_INT16)
         if escalado > _PICO_INT8:
             escalado = _PICO_INT8
