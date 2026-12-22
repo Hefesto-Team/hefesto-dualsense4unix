@@ -692,7 +692,7 @@ def test_o_passo_que_pede_senha_reprova_o_ci_de_quem_chega(tmp_path: Path) -> No
         subprocess.run(["git", *comando], cwd=origem, env=ambiente, check=True, capture_output=True)
     temporario = tmp_path / "runner"
     temporario.mkdir()
-    feito = subprocess.run(["bash", "-c", roteiro], cwd=origem, capture_output=True, text=True, timeout=120,
+    feito = subprocess.run(["bash", "-e", "-c", roteiro], cwd=origem, capture_output=True, text=True, timeout=120,
                            env={**ambiente, "RUNNER_TEMP": str(temporario), "GITHUB_WORKSPACE": str(origem)})
     assert feito.returncode != 0
     assert "um passo pediu senha" in feito.stdout and "apt install nada" in feito.stdout
