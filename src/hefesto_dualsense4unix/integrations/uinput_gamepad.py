@@ -15,7 +15,6 @@ from typing import Any, NamedTuple, Protocol
 from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO, LIMIAR_DO_GATILHO_SOLTO
 from hefesto_dualsense4unix.core.numeros_da_sony import (
     PID_DUALSENSE,
-    PID_DUALSENSE_EDGE,
     PID_NINTENDO_PRO,
     PID_XBOX360,
     VENDOR_MICROSOFT,
@@ -38,10 +37,7 @@ XBOX360_NAME = "Microsoft X-Box 360 pad (Hefesto - Dualsense4Unix virtual)"
 DUALSENSE_VENDOR = VENDOR_SONY
 DUALSENSE_PRODUCT = PID_DUALSENSE
 
-DUALSENSE_EDGE_PRODUCT = PID_DUALSENSE_EDGE
-DUALSENSE_EDGE_NAME = (
-    "Sony Interactive Entertainment DualSense Edge Wireless Controller"
-)
+DUALSENSE_NAME = "Sony Interactive Entertainment DualSense Wireless Controller"
 
 NINTENDO_VENDOR = VENDOR_NINTENDO
 NINTENDO_PROCON_PRODUCT = PID_NINTENDO_PRO
@@ -86,9 +82,9 @@ _MORTO_POR_SEGUIDAS = 2
 
 FLAVORS: dict[str, dict[str, Any]] = {
     "dualsense": {
-        "name": DUALSENSE_EDGE_NAME,
+        "name": DUALSENSE_NAME,
         "vendor": DUALSENSE_VENDOR,
-        "product": DUALSENSE_EDGE_PRODUCT,
+        "product": DUALSENSE_PRODUCT,
     },
     "xbox": {
         "name": XBOX360_NAME,
@@ -1070,8 +1066,7 @@ __all__ = [
     "DEFAULT_FLAVOR",
     "DEVICE_NAME",
     "DEVICE_VERSION",
-    "DUALSENSE_EDGE_NAME",
-    "DUALSENSE_EDGE_PRODUCT",
+    "DUALSENSE_NAME",
     "DUALSENSE_PRODUCT",
     "DUALSENSE_VENDOR",
     "FLAVORS",

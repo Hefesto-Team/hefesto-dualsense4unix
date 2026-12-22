@@ -119,14 +119,12 @@ from hefesto_dualsense4unix.profiles.manager import ligar_o_freestyle
 from hefesto_dualsense4unix.utils import session as session_mod
 from hefesto_dualsense4unix.utils import xdg_paths
 from tests.unit import apoio_o_relogio_do_lancamento_nao_le_o_disco_no_tique as relogio
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import COMUM
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import EDGE
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import EPOCH_A
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import JOGO_A
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import JOGO_B
-from tests.unit import apoio_o_jogo_seguinte_veste_a_propria_roupa as _apoio_o_jogo_seguinte_veste_a_propria_roupa
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import _Mesa as _MesaE12
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import _perfil
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import EPOCH_A
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import JOGO_A
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import JOGO_B
+from tests.unit import apoio_a_mesa_do_jogo_seguinte as _apoio_a_mesa_do_jogo_seguinte
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import _Mesa as _MesaE12
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import _perfil
 import structlog.testing
 from hefesto_dualsense4unix.core.controller import Transport
 from hefesto_dualsense4unix.daemon.subsystems.game_signal import DECISAO_ARME_DO_PROPRIO_JOGO
@@ -134,13 +132,12 @@ from hefesto_dualsense4unix.daemon.subsystems.game_signal import GameSignal
 from hefesto_dualsense4unix.daemon.subsystems.game_signal import appid_da_autoridade
 from hefesto_dualsense4unix.daemon.subsystems.game_signal import classify
 from hefesto_dualsense4unix.daemon.subsystems.game_signal import o_arme_do_proprio_jogo
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import EPOCH_B
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import _arme
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import _linhas
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import _Mesa as _MesaE13
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import _processo
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import _Relogio as _RelogioE13
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import _roupa_do_jogo_novo
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import EPOCH_B
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import _arme
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import _linhas
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import _Mesa as _MesaE13
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import _processo
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import _Relogio as _RelogioE13
 import socket
 from hefesto_dualsense4unix.core import saida_presa
 import fcntl
@@ -4173,7 +4170,7 @@ def test_o_aperto_do_leitor_entra_na_conta_da_demora(monkeypatch: pytest.MonkeyP
     assert len(demoras._esperando) == 1
 
 
-_hermetico = pytest.fixture(name="_hermetico")(_apoio_o_jogo_seguinte_veste_a_propria_roupa._hermetico.__wrapped__)
+_hermetico = pytest.fixture(name="_hermetico")(_apoio_a_mesa_do_jogo_seguinte._hermetico.__wrapped__)
 
 
 casa_do_relogio = relogio.casa
@@ -4277,7 +4274,7 @@ def _perfil_denso(
 
 def _lancar(casa: SimpleNamespace) -> tuple[int, int]:
     do_jogo = casa.pasta / f"steam_app_{JOGO_A}.env"
-    do_jogo.write_text("# roupa: 0ce6 (comum)\nA=1\n", encoding="utf-8")
+    do_jogo.write_text("A=1\n", encoding="utf-8")
     gravado_em = time.time() - 3600
     os.utime(do_jogo, (gravado_em, gravado_em))
     marca = (JOGO_A, int(time.time()))
@@ -4457,19 +4454,18 @@ def test_a_leitura_sem_as_bandeiras_cai_no_caminho_de_sempre(
 @pytest.mark.usefixtures("_hermetico")
 @pytest.mark.usefixtures("_espia_desligada")
 @pytest.mark.parametrize("rota", _ROTAS)
-def test_o_jogo_sem_perfil_veste_a_roupa_gravada_sem_tocar_arquivo(
+def test_o_jogo_sem_perfil_arma_sem_tocar_arquivo(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, rota: str,
 ) -> None:
     loader.save_profile(_perfil(JOGO_B))
     mesa = _MesaE12(monkeypatch, "usb", 1)
     mesa.d.store.set_active_profile(f"jogo_{JOGO_B}")
-    mesa.d._hidraw_broker_client = object()
     marca = _lancar(casa)
 
     assert _medir(mesa, casa, rota, monkeypatch) == []
 
     assert mesa.d._launch_armed_for == marca
-    assert set(mesa.roupas().values()) == {COMUM}
+    assert set(mesa.mascaras().values()) == {"dualsense"}
     assert mesa.d._arranjo_lido_no_arme is None, "a leitura do arme ficou de pé depois dele"
 
 
@@ -4487,7 +4483,6 @@ def test_a_allowlist_arma_sem_tocar_arquivo_e_sem_a_mascara(
     assert _medir(mesa, casa, rota, monkeypatch) == []
 
     assert mesa.d._launch_armed_for == marca
-    assert mesa.d.roupa_do_pad == EDGE
 
 
 @pytest.mark.usefixtures("_hermetico")
@@ -4504,7 +4499,6 @@ def test_o_freestyle_ligado_arma_sem_tocar_arquivo(
     assert _medir(mesa, casa, rota, monkeypatch) == []
 
     assert mesa.d._launch_armed_for == marca
-    assert set(mesa.roupas().values()) == {EDGE}, "o Freestyle veste o Edge"
 
 
 @pytest.mark.usefixtures("_hermetico")
@@ -4518,7 +4512,7 @@ def test_a_autoridade_do_jogo_que_acabou_se_decide_sem_o_proc_no_laco(
 
     _perfil_denso(casa, _MODOS[modo])
     mesa = _MesaE12(monkeypatch, "usb", 0)
-    mesa.abrir_o_jogo(JOGO_B, EPOCH_A, COMUM)
+    mesa.abrir_o_jogo(JOGO_B, EPOCH_A)
     mesa.fechar_o_jogo(10.0)
     monkeypatch.setattr(
         mesa.d, "_gather_game_signal_inputs", Daemon._gather_game_signal_inputs.__get__(mesa.d))
@@ -4560,7 +4554,7 @@ def test_a_autoridade_do_proprio_jogo_fica_sem_o_proc_no_laco(
 
     loader.save_profile(_perfil(JOGO_A))
     mesa = _MesaE12(monkeypatch, "usb", 0)
-    mesa.abrir_o_jogo(JOGO_A, EPOCH_A, COMUM)
+    mesa.abrir_o_jogo(JOGO_A, EPOCH_A)
     monkeypatch.setattr(
         mesa.d, "_gather_game_signal_inputs", Daemon._gather_game_signal_inputs.__get__(mesa.d))
     marca = _lancar(casa)
@@ -4585,7 +4579,6 @@ def test_a_leitura_fora_do_laco_responde_como_a_do_arme_na_hora(
 
     assert leitura is not None
     assert leitura.marker == na_hora.marker == marca
-    assert leitura.roupa == na_hora.roupa == COMUM
     assert leitura.na_allowlist == na_hora.na_allowlist is False
     assert leitura.perfil == na_hora.perfil
     assert leitura.outro_jogo() == na_hora.outro_jogo()
@@ -4615,27 +4608,27 @@ def test_a_varredura_que_levanta_chega_ao_arme_como_levantou(
 def test_a_folha_le_o_arme_uma_vez_por_lancamento_e_nada_sem_lancamento(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    roupas: list[int] = []
+    lidos: list[int] = []
     perfis: list[int] = []
-    gravada, carregar = le.roupa_gravada, le._load_profiles
+    ler, carregar = le._ler_o_arme, le._load_profiles
 
-    def contar_a_roupa(appid: int, *a: Any, **k: Any) -> int:
-        roupas.append(appid)
-        return gravada(appid, *a, **k)
+    def contar_o_arme(daemon: Any, marker: tuple[int, int], *a: Any, **k: Any) -> Any:
+        lidos.append(marker[0])
+        return ler(daemon, marker, *a, **k)
 
     def contar_os_perfis(leitor: Any) -> list[Any]:
         if getattr(leitor, "perfis_lidos", None) is None:
             perfis.append(1)
         return carregar(leitor)
 
-    monkeypatch.setattr(le, "roupa_gravada", contar_a_roupa)
+    monkeypatch.setattr(le, "_ler_o_arme", contar_o_arme)
     monkeypatch.setattr(le, "_load_profiles", contar_os_perfis)
     mesa = _MesaE12(monkeypatch, "usb", 0)
     loader.save_profile(_perfil(JOGO_A))
     perfis.clear()
 
     assert le.a_folha_com_o_arme(mesa.d).perfis is None
-    assert (roupas, perfis) == ([], []), "sem lançamento, nada de perfil na folha"
+    assert (lidos, perfis) == ([], []), "sem lançamento, nada de perfil na folha"
 
     _lancar(casa)
     folha = le.a_folha_com_o_arme(mesa.d)
@@ -4643,16 +4636,16 @@ def test_a_folha_le_o_arme_uma_vez_por_lancamento_e_nada_sem_lancamento(
         repetida = le.a_folha_com_o_arme(mesa.d, folha)
         assert repetida.arme is folha.arme
         folha = repetida
-    assert (roupas, perfis) == ([JOGO_A], [1])
+    assert (lidos, perfis) == ([JOGO_A], [1])
 
     loader.save_profile(_perfil(JOGO_B))
     folha = le.a_folha_com_o_arme(mesa.d, folha)
-    assert (roupas, perfis) == ([JOGO_A, JOGO_A], [1, 1])
+    assert (lidos, perfis) == ([JOGO_A, JOGO_A], [1, 1])
 
     (casa.pasta / "last_run").write_text(
         f"appid={JOGO_B}\nepoch={int(time.time()) + 1}\npid={os.getpid()}\n", encoding="utf-8")
     folha = le.a_folha_com_o_arme(mesa.d, folha)
-    assert roupas == [JOGO_A, JOGO_A, JOGO_B]
+    assert lidos == [JOGO_A, JOGO_A, JOGO_B]
     assert perfis == [1, 1], "o selo é o mesmo: a lista segue a lida"
 
 
@@ -4744,7 +4737,7 @@ def test_o_tique_nao_cai_na_borda_do_arme_com_o_disco_preso(
     marca = (JOGO_A, int(time.time()))
     (casa_do_relogio.base / "last_run").write_text(
         f"appid={marca[0]}\nepoch={marca[1]}\npid={os.getpid()}\n", encoding="utf-8")
-    relogio._dormindo(monkeypatch, "roupa_gravada")
+    relogio._dormindo(monkeypatch, "_ler_o_arme")
     segundos = 3.5
     daemon = relogio._Daemon(segundos)
 
@@ -4763,14 +4756,14 @@ def test_o_disco_preso_no_caderno_nao_segura_a_trava_da_escrita(
     mesa = _MesaE12(monkeypatch, "usb", 0)
     _lancar(casa)
     lendo, soltar = threading.Event(), threading.Event()
-    gravada = le.roupa_gravada
+    ler = le._ler_o_arme
 
-    def presa(*a: Any, **k: Any) -> int:
+    def presa(*a: Any, **k: Any) -> Any:
         lendo.set()
         soltar.wait(3.0)
-        return gravada(*a, **k)
+        return ler(*a, **k)
 
-    monkeypatch.setattr(le, "roupa_gravada", presa)
+    monkeypatch.setattr(le, "_ler_o_arme", presa)
     fio = threading.Thread(target=le.a_folha_com_o_arme, args=(mesa.d,), daemon=True)
     fio.start()
     assert lendo.wait(2.0)
@@ -4862,7 +4855,6 @@ def _o_tique_ve_o_jogo(mesa: _MesaE13, tmp_path: Path, appid: int, *, por: str) 
 def test_o_arme_do_jogo_que_o_tique_ja_viu_mantem_a_autoridade(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, por: str,
 ) -> None:
-    _roupa_do_jogo_novo(monkeypatch, EDGE)
     mesa = _MesaE13(monkeypatch, "bt", 0)
     _o_tique_ve_o_jogo(mesa, tmp_path, JOGO_A, por=por)
     mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
@@ -4876,28 +4868,9 @@ def test_o_arme_do_jogo_que_o_tique_ja_viu_mantem_a_autoridade(
     assert mesa.d.display_authority == "game"
 
 
-@pytest.mark.usefixtures("_hermetico")
-@pytest.mark.parametrize("transporte", ["usb", "bt"])
-def test_o_arme_do_proprio_jogo_veste_a_roupa_com_a_autoridade_dele(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transporte: Transport,
-) -> None:
-    _roupa_do_jogo_novo(monkeypatch, EDGE)
-    mesa = _MesaE13(monkeypatch, transporte, 0)
-    assert mesa.roupas() == {"p1": COMUM}, "premissa: o pad de antes veste a roupa de fora do jogo"
-    _o_tique_ve_o_jogo(mesa, tmp_path, JOGO_A, por="o_marcador")
-    mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
-
-    with structlog.testing.capture_logs() as diario:
-        _arme(mesa, tmp_path)
-
-    assert mesa.roupas() == {"p1": EDGE}, mesa.roupas()
-    assert mesa.d.roupa_do_pad == EDGE
-    assert _linhas(diario, "vpad_recriacao_bloqueada_por_jogo") == []
-    passagem = _linhas(diario, "pad_recriado_com_o_jogo_aberto")
-    assert passagem and passagem[0]["decisao"] == DECISAO, passagem
-    assert _linhas(diario, "game_signal_transition") == []
-    assert mesa.d.display_authority == "game"
-    assert mesa.d._pad_travado_pelo_lancamento == (JOGO_A, EPOCH_B), "a trava nasce depois"
+def _o_perfil_xbox_do(monkeypatch: pytest.MonkeyPatch, appid: int) -> None:
+    perfil = _perfil(appid, flavor="xbox", caminho="xbox")
+    monkeypatch.setattr(le, "_steam_profiles", lambda _d: [(appid, perfil)])
 
 
 @pytest.mark.usefixtures("_hermetico")
@@ -4905,9 +4878,7 @@ def test_o_arme_do_proprio_jogo_veste_a_roupa_com_a_autoridade_dele(
 def test_o_caminho_do_perfil_do_proprio_jogo_nao_e_adiado(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transporte: Transport,
 ) -> None:
-    _roupa_do_jogo_novo(monkeypatch, EDGE)
-    perfil = _perfil(JOGO_A, flavor="xbox", caminho="xbox")
-    monkeypatch.setattr(le, "_steam_profiles", lambda _d: [(JOGO_A, perfil)])
+    _o_perfil_xbox_do(monkeypatch, JOGO_A)
     mesa = _MesaE13(monkeypatch, transporte, 0)
     _o_tique_ve_o_jogo(mesa, tmp_path, JOGO_A, por="o_marcador")
     mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
@@ -4918,34 +4889,21 @@ def test_o_caminho_do_perfil_do_proprio_jogo_nao_e_adiado(
 
     assert resultado is not None and resultado["appid"] == JOGO_A
     assert _linhas(diario, "profile_mode_mascara_adiada_jogo_aberto") == []
+    assert _linhas(diario, "vpad_recriacao_bloqueada_por_jogo") == []
+    passagem = _linhas(diario, "pad_recriado_com_o_jogo_aberto")
+    assert passagem and passagem[0]["decisao"] == DECISAO, passagem
     assert _linhas(diario, "game_signal_transition") == []
+    assert mesa.d.display_authority == "game"
     assert mesa.d._gamepad_device.flavor == "xbox", "o caminho Xbox do perfil não foi vestido"
-
-
-@pytest.mark.usefixtures("_hermetico")
-@pytest.mark.parametrize("transporte", ["usb", "bt"])
-@pytest.mark.parametrize("secundarios", [1, 2, 3], ids=["2j", "3j", "4j"])
-def test_o_arme_do_proprio_jogo_veste_a_roupa_nos_quatro_controles(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transporte: Transport, secundarios: int,
-) -> None:
-    _roupa_do_jogo_novo(monkeypatch, EDGE)
-    mesa = _MesaE13(monkeypatch, transporte, secundarios)
-    _o_tique_ve_o_jogo(mesa, tmp_path, JOGO_A, por="o_marcador")
-    mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
-
-    _arme(mesa, tmp_path)
-
-    assert len(mesa.roupas()) == 1 + secundarios
-    assert set(mesa.roupas().values()) == {EDGE}, mesa.roupas()
+    assert mesa.d._pad_travado_pelo_lancamento == (JOGO_A, EPOCH_B), "a trava nasce depois"
 
 
 @pytest.mark.usefixtures("_hermetico")
 def test_o_arme_de_outro_jogo_segue_encerrando(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _roupa_do_jogo_novo(monkeypatch, EDGE)
     mesa = _MesaE13(monkeypatch, "usb", 0)
-    mesa.abrir_o_jogo(JOGO_A, EPOCH_A, COMUM)
+    mesa.abrir_o_jogo(JOGO_A, EPOCH_A)
     assert appid_da_autoridade(mesa.d) == JOGO_A, "premissa: a autoridade sabe de quem é"
     mesa.fechar_o_jogo(10.0)
     mesa.lancar(tmp_path, JOGO_B, EPOCH_B)
@@ -4956,17 +4914,16 @@ def test_o_arme_de_outro_jogo_segue_encerrando(
     assert [
         (x["de"], x["para"], x["evidencia"]) for x in _linhas(diario, "game_signal_transition")
     ] == [("game", "daemon", "daemon_outro_lancamento")]
-    assert mesa.roupas() == {"p1": EDGE}
 
 
 @pytest.mark.usefixtures("_hermetico")
 @pytest.mark.parametrize("a_autoridade_e_do", ["jogo_a", "jogo_b"])
-def test_a_autoridade_de_outro_jogo_vivo_segue_recusando_a_roupa(
+def test_a_autoridade_de_outro_jogo_vivo_segue_recusando_a_recriacao(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, a_autoridade_e_do: str,
 ) -> None:
-    _roupa_do_jogo_novo(monkeypatch, EDGE)
+    _o_perfil_xbox_do(monkeypatch, JOGO_B)
     mesa = _MesaE13(monkeypatch, "usb", 0)
-    mesa.abrir_o_jogo(JOGO_A, EPOCH_A, COMUM)
+    mesa.abrir_o_jogo(JOGO_A, EPOCH_A)
     _processo(tmp_path, 3131, JOGO_A)
     mesa.varredura = {"appid_de_jogo_vivo": JOGO_A if a_autoridade_e_do == "jogo_a" else JOGO_B}
     assert mesa.tique() == "game"
@@ -4978,8 +4935,7 @@ def test_a_autoridade_de_outro_jogo_vivo_segue_recusando_a_roupa(
     assert mesa.d.display_authority == "game"
     assert _linhas(diario, "game_signal_transition") == []
     assert _linhas(diario, "pad_recriado_com_o_jogo_aberto") == []
-    assert mesa.d.roupa_do_pad == EDGE, "o pedido fica pendente"
-    assert mesa.roupas() == {"p1": COMUM}, "o pad do jogo vivo não é recriado"
+    assert mesa.mascaras() == {"p1": "dualsense"}, "o pad do jogo vivo não é recriado"
 
 
 @pytest.mark.usefixtures("_hermetico")
@@ -4987,7 +4943,7 @@ def test_a_passagem_vale_so_para_o_appid_da_autoridade(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     mesa = _MesaE13(monkeypatch, "usb", 0)
-    mesa.abrir_o_jogo(JOGO_A, EPOCH_A, COMUM)
+    mesa.abrir_o_jogo(JOGO_A, EPOCH_A)
     mesa.d._pad_travado_pelo_lancamento = None
 
     def juiz() -> bool:
@@ -5003,23 +4959,6 @@ def test_a_passagem_vale_so_para_o_appid_da_autoridade(
     assert juiz() is True, "a passagem acaba com o arme"
     with o_arme_do_proprio_jogo(None):
         assert juiz() is True
-
-
-@pytest.mark.usefixtures("_hermetico")
-def test_a_soltura_do_pad_nao_ganha_a_passagem(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _roupa_do_jogo_novo(monkeypatch, EDGE)
-    mesa = _MesaE13(monkeypatch, "usb", 0)
-    _o_tique_ve_o_jogo(mesa, tmp_path, JOGO_A, por="o_marcador")
-    mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
-    _arme(mesa, tmp_path)
-    assert mesa.roupas() == {"p1": EDGE}
-
-    lc._soltar_o_pad_do_lancamento(mesa.d, "regua")
-
-    assert mesa.roupas() == {"p1": EDGE}, (
-        "a roupa de fora do jogo só volta quando a autoridade sai de game")
 
 
 @pytest.mark.usefixtures("_hermetico")
@@ -5082,21 +5021,19 @@ def test_a_tarefa_nascida_no_arme_nao_herda_a_passagem(
 ) -> None:
     import contextvars
 
-    _roupa_do_jogo_novo(monkeypatch, EDGE)
     mesa = _MesaE13(monkeypatch, "usb", 0)
     _o_tique_ve_o_jogo(mesa, tmp_path, JOGO_A, por="o_marcador")
     mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
     contextos: list[contextvars.Context] = []
-    original = gp.vestir_a_roupa
+    original = le._armar_o_jogo
 
-    def _vestir(daemon: Any, roupa: object) -> list[str]:
+    def _armar(*a: Any, **k: Any) -> Any:
         contextos.append(contextvars.copy_context())
-        vestem: list[str] = original(daemon, roupa)
-        return vestem
+        return original(*a, **k)
 
-    monkeypatch.setattr(gp, "vestir_a_roupa", _vestir)
+    monkeypatch.setattr(le, "_armar_o_jogo", _armar)
     _arme(mesa, tmp_path)
-    assert contextos and mesa.roupas() == {"p1": EDGE}, "premissa: o arme vestiu a roupa"
+    assert contextos, "premissa: o arme armou o jogo"
 
     bloqueada = contextos[0].run(
         gp._recriacao_bloqueada_por_jogo, mesa.d, origin="profile", motivo="regua"

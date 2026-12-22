@@ -460,7 +460,7 @@ LISTAS = 10
 DEMORA_S = 0.05
 
 
-ROUPA_DO_DUALSENSE = 0x0CE6
+PRODUTO_DO_PAD = 0x0CE6
 
 
 _OS_QUATRO = tuple(f"aabbcc00000{n}" for n in range(1, 5))
@@ -521,7 +521,7 @@ class _AMesa(FakeController):
 
 def _o_pad(n: int, uniq: str) -> SimpleNamespace:
     return SimpleNamespace(mac=uniq, name=f"Hefesto P{n}", player=n, backend="uhid",
-                           flavor="dualsense", product=ROUPA_DO_DUALSENSE)
+                           flavor="dualsense", product=PRODUTO_DO_PAD)
 
 
 class _Coop:
@@ -562,10 +562,8 @@ async def _o_servico(tmp_path: Path) -> IpcServer:
     daemon._coop_manager = _Coop()
     daemon._gamepad_device = _o_pad(1, _OS_QUATRO[0])
     daemon._central_do_radio = central
-    daemon.roupa_do_pad = ROUPA_DO_DUALSENSE
     daemon._hidraw_broker_client = SimpleNamespace(
         is_available=_SONDA.leitor("broker", True, sysfs))
-    daemon._broker_atende_visto = (time.monotonic() - 60.0, True)
     servidor = IpcServer(
         controller=controle, store=daemon.store,
         profile_manager=ProfileManager(controller=controle, store=daemon.store),
@@ -619,7 +617,6 @@ async def test_cem_perguntas_do_estado_e_dez_listas_nao_leem_nada_no_fio_do_laco
         "kernel": 0, "lugares": 0, "broker": 0,
     }
     assert sonda.aberturas == []
-    assert sonda.leituras.get("broker")
     assert "radio_central" in estado
 
 

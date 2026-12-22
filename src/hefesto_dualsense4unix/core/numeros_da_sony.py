@@ -9,15 +9,9 @@ PID_DUALSENSE_EDGE = 0x0DF2
 PIDS_DUALSENSE = frozenset({PID_DUALSENSE, PID_DUALSENSE_EDGE})
 
 
-ROUPA_EDGE = PID_DUALSENSE_EDGE
+PID_DO_PAD = PID_DUALSENSE
 
-ROUPA_COMUM = PID_DUALSENSE
-
-ROUPAS_DO_PAD = frozenset({ROUPA_EDGE, ROUPA_COMUM})
-
-ROUPA_FORA_DO_JOGO = ROUPA_COMUM
-
-BOTOES2_DA_ROUPA = {ROUPA_EDGE: 0xFF, ROUPA_COMUM: 0x0F}
+BOTOES2_DO_PAD = 0x0F
 
 PAR_DUALSENSE_FISICO = (VENDOR_SONY, PID_DUALSENSE)
 
@@ -69,12 +63,6 @@ PAR_XBOX360_TEXTO = f"{VID_MICROSOFT_TEXTO}:{hex4(PID_XBOX360)}"
 PAR_NINTENDO_PRO_TEXTO = f"{VID_NINTENDO_TEXTO}:{hex4(PID_NINTENDO_PRO)}"
 
 
-def roupa_normalizada(roupa: object) -> int:
-    if isinstance(roupa, int) and not isinstance(roupa, bool) and roupa in ROUPAS_DO_PAD:
-        return roupa
-    return ROUPA_FORA_DO_JOGO
-
-
 ESTADO_DE_CARGA: dict[int, str] = {
     0x0: "descarregando",
     0x1: "carregando",
@@ -85,7 +73,7 @@ ESTADO_DE_CARGA: dict[int, str] = {
 }
 
 __all__ = [
-    "BOTOES2_DA_ROUPA",
+    "BOTOES2_DO_PAD",
     "ESTADO_DE_CARGA",
     "HID_PHYS_DO_PAD",
     "PAR_DUALSENSE_EDGE_TEXTO",
@@ -99,6 +87,7 @@ __all__ = [
     "PIDS_DUALSENSE",
     "PIDS_DUALSENSE_TEXTO",
     "PIDS_DUALSHOCK_4_TEXTO",
+    "PID_DO_PAD",
     "PID_DUALSENSE",
     "PID_DUALSENSE_EDGE",
     "PID_DUALSENSE_EDGE_TEXTO",
@@ -107,10 +96,6 @@ __all__ = [
     "PID_XBOX360",
     "PREFIXO_DO_MAC_DO_PAD",
     "PREFIXO_DO_UNIQ_DO_PAD",
-    "ROUPAS_DO_PAD",
-    "ROUPA_COMUM",
-    "ROUPA_EDGE",
-    "ROUPA_FORA_DO_JOGO",
     "VENDOR_MICROSOFT",
     "VENDOR_NINTENDO",
     "VENDOR_SONY",
@@ -118,5 +103,4 @@ __all__ = [
     "VID_NINTENDO_TEXTO",
     "VID_SONY_TEXTO",
     "hex4",
-    "roupa_normalizada",
 ]

@@ -26,7 +26,6 @@ from hefesto_dualsense4unix.core.ds_output_report import (
     SAIDA_SO_NO_ALTO_FALANTE,
 )
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
-from hefesto_dualsense4unix.core.numeros_da_sony import ROUPA_FORA_DO_JOGO, roupa_normalizada
 from hefesto_dualsense4unix.core.ritmo_do_fio import PISO_DA_VOLTA_S
 from hefesto_dualsense4unix.core.taxa_do_laco import DEFAULT_POLL_HZ, orcamento_do_tique_s
 from hefesto_dualsense4unix.daemon import passos_do_laco as _passos_do_laco
@@ -54,14 +53,12 @@ from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
     andar_os_acionadores,
     depois_do_p1,
     fechar_o_p1_que_nasceu,
-    ler_a_roupa_da_largada_no_boot,
     primary_identity,
     reconciliar_as_mascaras,
     seguir_o_p1_uma_vez,
     sem_o_eixo_do_gesto,
     soltar_o_que_o_controle_segurava,
     trava_da_entrada,
-    vestir_a_roupa,
 )
 from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import uso_geral_vale
 from hefesto_dualsense4unix.daemon.subsystems.poll import (
@@ -225,11 +222,6 @@ def _soltar_o_pad_do_lancamento(daemon: Daemon, motivo: str) -> None:
         daemon._pad_travado_pelo_lancamento = None
     logger.info("pad_do_lancamento_destravado", motivo=motivo,
                 appid=travado[0] if isinstance(travado, tuple) and travado else None)
-    if roupa_normalizada(getattr(daemon, "roupa_do_pad", None)) != ROUPA_FORA_DO_JOGO:
-        try:
-            vestir_a_roupa(daemon, ROUPA_FORA_DO_JOGO)
-        except Exception as exc:
-            logger.warning("roupa_nao_voltou_a_de_fora_do_jogo", motivo=motivo, err=str(exc))
 
 
 def _o_lancamento_da_trava_acabou(daemon: Any, inputs: dict[str, Any]) -> bool:
@@ -698,7 +690,6 @@ class Daemon:
     _vigia_do_sequestro: Any = None
     _launch_armed_for: tuple[int, int] | None = None
     _pad_travado_pelo_lancamento: tuple[int, float] | None = None
-    roupa_do_pad: int | None = None
 
     async def run(self) -> None:
         sd_notify.abrir_a_fase("imports_da_subida")
@@ -802,8 +793,6 @@ class Daemon:
             if perfil_do_boot is not None:
                 logger.info("modo_do_boot_pelo_perfil", perfil=perfil_do_boot,
                             caminho=caminho_do_boot, mascara=mascara_do_boot)
-        with contextlib.suppress(Exception):
-            await asyncio.to_thread(ler_a_roupa_da_largada_no_boot, self)
         self.config.gamepad_caminho = self._caminho_do_boot
         from hefesto_dualsense4unix.utils.session import load_keyboard_preference
         kbd_pref = load_keyboard_preference()

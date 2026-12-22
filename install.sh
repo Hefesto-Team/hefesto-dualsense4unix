@@ -3376,6 +3376,16 @@ else
     warn "assets/hefesto-launch.sh ausente — wrapper de launch da Steam não instalado"
 fi
 
+readonly ROUPA_QUE_SAIU=(
+    "${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/launch_env/roupa_do_arme"
+    "${XDG_CACHE_HOME:-${HOME}/.cache}/hefesto-dualsense4unix/roupa-dos-jogos.json"
+)
+if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+    _faria "apagar a escolha do modelo do pad por jogo, que saiu do produto: ${ROUPA_QUE_SAIU[*]}"
+else
+    rm -f -- "${ROUPA_QUE_SAIU[@]}"
+fi
+
 readonly CAMADAS_SRC="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/camadas_vulkan.py"
 readonly CAMADAS_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-camadas"
 readonly TERCEIRO_SRC="${ROOT_DIR}/src/hefesto_dualsense4unix/utils/arquivo_de_terceiro.py"

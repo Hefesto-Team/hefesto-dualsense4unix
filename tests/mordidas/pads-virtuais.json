@@ -136,15 +136,6 @@
    ]
   },
   {
-   "o_que": "o Rewired se reconhece pelo arquivo",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/a_roupa_do_jogo.py",
-   "de": "_DO_REWIRED = \"rewired_core.dll\"",
-   "para": "_DO_REWIRED = \"outro.dll\"",
-   "antigos": [
-    "tests/unit/test_o_pad_veste_a_identidade_que_o_jogo_obedece.py"
-   ]
-  },
-  {
    "o_que": "a memória dos controles lê o desligado",
    "arquivo": "src/hefesto_dualsense4unix/utils/memoria_dos_controles.py",
    "de": "        \"le-desligado\", \"varlib\", \"le-desligado\",",
@@ -343,15 +334,6 @@
    ]
   },
   {
-   "o_que": "a roupa diz qual biblioteca pede o Edge",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/a_roupa_do_jogo.py",
-   "de": "({', '.join(sorted(sony))}) pede o Edge",
-   "para": "() pede o Edge",
-   "antigos": [
-    "tests/unit/test_o_contrato_do_ficticio07.py"
-   ]
-  },
-  {
    "o_que": "o controle de fora guarda o lugar do P1",
    "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
    "de": "            self._p1_com_o_de_fora = pergunta",
@@ -375,6 +357,76 @@
    "de": "    try:\n        return any((pasta / \"hidraw\").iterdir())\n    except OSError:\n        return False\n",
    "para": "    return False\n",
    "antigos": []
+  },
+  {
+   "o_que": "o pad virtual veste só o DualSense comum, em todo jogador, cabo, rádio e caminho",
+   "arquivo": "src/hefesto_dualsense4unix/core/numeros_da_sony.py",
+   "de": "PID_DO_PAD = PID_DUALSENSE\n",
+   "para": "PID_DO_PAD = PID_DUALSENSE_EDGE\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_entrada_do_controle.py::test_a_autoridade_de_outro_jogo_vivo_segue_recusando_a_roupa",
+    "tests/unit/test_entrada_do_controle.py::test_a_soltura_do_pad_nao_ganha_a_passagem",
+    "tests/unit/test_entrada_do_controle.py::test_o_arme_do_proprio_jogo_veste_a_roupa_com_a_autoridade_dele",
+    "tests/unit/test_entrada_do_controle.py::test_o_arme_do_proprio_jogo_veste_a_roupa_nos_quatro_controles",
+    "tests/unit/test_entrada_do_controle.py::test_o_jogo_sem_perfil_veste_a_roupa_gravada_sem_tocar_arquivo",
+    "tests/unit/test_lancamento_do_jogo.py::test_a_chave_guarda_as_subpastas_que_a_varredura_visitou",
+    "tests/unit/test_lancamento_do_jogo.py::test_a_raiz_que_levanta_e_registrada_com_o_caminho",
+    "tests/unit/test_lancamento_do_jogo.py::test_o_aquecimento_segue_quando_uma_raiz_levanta",
+    "tests/unit/test_lancamento_do_jogo.py::test_o_arquivo_novo_na_subpasta_muda_a_roupa_sem_limpar_o_cache",
+    "tests/unit/test_lancamento_do_jogo.py::test_o_arquivo_que_some_da_subpasta_tambem_invalida",
+    "tests/unit/test_lancamento_do_jogo.py::test_o_jogo_sem_perfil_com_a_roupa_comum_responde_o_comum_com_o_pad_ainda_no_padrao",
+    "tests/unit/test_pads_virtuais.py::test_a_env_do_ficticio07_e_a_de_hoje",
+    "tests/unit/test_pads_virtuais.py::test_a_env_do_freestyle_fica_no_edge",
+    "tests/unit/test_pads_virtuais.py::test_a_env_do_jogo_segue_a_roupa",
+    "tests/unit/test_pads_virtuais.py::test_a_mesa_de_tres_trocando_de_roupa_junta",
+    "tests/unit/test_pads_virtuais.py::test_a_roupa_que_aquece_pede_outra_escrita",
+    "tests/unit/test_pads_virtuais.py::test_a_roupa_sai_em_cache_pela_assinatura",
+    "tests/unit/test_pads_virtuais.py::test_a_soltura_sem_roupa_nao_mexe",
+    "tests/unit/test_pads_virtuais.py::test_com_o_jogo_aberto_a_troca_de_roupa_nao_derruba_pad",
+    "tests/unit/test_pads_virtuais.py::test_fora_do_jogo_todo_pad_veste_o_comum",
+    "tests/unit/test_pads_virtuais.py::test_no_laco_so_o_cache_e_o_fio_aquece",
+    "tests/unit/test_pads_virtuais.py::test_o_arme_com_perfil_veste_antes_do_modo",
+    "tests/unit/test_pads_virtuais.py::test_o_arme_do_proprio_jogo_recria_todos_os_pads_na_ordem",
+    "tests/unit/test_pads_virtuais.py::test_o_arme_que_fica_no_edge",
+    "tests/unit/test_pads_virtuais.py::test_o_arme_veste_e_o_fim_devolve",
+    "tests/unit/test_pads_virtuais.py::test_o_arquivo_do_ficticio07_sai_o_de_hoje",
+    "tests/unit/test_pads_virtuais.py::test_o_boot_com_o_jogo_vivo_nasce_o_p1_na_roupa_da_largada_sem_fd_herdado",
+    "tests/unit/test_pads_virtuais.py::test_o_caminho_e_a_biblioteca_sony_pedem_o_edge",
+    "tests/unit/test_pads_virtuais.py::test_o_edge_so_ganha_sem_o_comum",
+    "tests/unit/test_pads_virtuais.py::test_o_estacionado_da_mesma_roupa_volta_com_o_mesmo_endereco_sem_espera",
+    "tests/unit/test_pads_virtuais.py::test_o_estacionado_de_outra_roupa_desce_antes_de_o_endereco_ser_escolhido",
+    "tests/unit/test_pads_virtuais.py::test_o_ficticio07_veste_o_edge",
+    "tests/unit/test_pads_virtuais.py::test_o_incontrol_so_do_comum_veste_o_0ce6",
+    "tests/unit/test_pads_virtuais.py::test_o_pad_do_ficticio07_e_o_edge_de_hoje",
+    "tests/unit/test_pads_virtuais.py::test_o_pad_do_ficticio07_pede_o_gadget",
+    "tests/unit/test_pads_virtuais.py::test_o_pad_herdado_de_outra_roupa_sai_antes_do_novo_nascer",
+    "tests/unit/test_pads_virtuais.py::test_o_que_o_ficticio07_escreve_chega_ao_controle",
+    "tests/unit/test_pads_virtuais.py::test_o_reinicio_com_o_jogo_vivo_adota_o_herdado_na_roupa_da_largada",
+    "tests/unit/test_pads_virtuais.py::test_o_reinicio_tardio_veste_a_roupa_da_largada_so_com_o_jogo_vivo",
+    "tests/unit/test_pads_virtuais.py::test_o_rewired_e_a_sdl",
+    "tests/unit/test_pads_virtuais.py::test_o_servico_reiniciado_no_meio_do_jogo_veste_a_roupa_da_largada",
+    "tests/unit/test_pads_virtuais.py::test_o_sharedassets0_entra_mesmo_com_muitos_assets"
+   ]
+  },
+  {
+   "o_que": "o broker só monta o gadget do DualSense comum",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "    (PHYS_VENDOR, PHYS_PRODUCT): \"DualSense Wireless Controller\",\n}",
+   "para": "    (PHYS_VENDOR, PHYS_PRODUCT): \"DualSense Wireless Controller\",\n    (PHYS_VENDOR, EDGE_PRODUCT): \"DualSense Edge Wireless Controller\",\n}",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad comum não leva as traseiras nem os Fn do Edge ao jogo",
+   "arquivo": "src/hefesto_dualsense4unix/core/numeros_da_sony.py",
+   "de": "BOTOES2_DO_PAD = 0x0F\n",
+   "para": "BOTOES2_DO_PAD = 0xFF\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_pads_virtuais.py::test_o_pad_do_hefesto_repete_o_byte_do_fisico",
+    "tests/unit/test_pads_virtuais.py::test_o_p1_edge_entrega_as_traseiras_e_os_fn_ao_jogo",
+    "tests/unit/test_pads_virtuais.py::test_o_edge_do_p2_ao_p4_entrega_as_traseiras_e_os_fn_ao_jogo"
+   ]
   }
  ],
  "nao_mordem": [],

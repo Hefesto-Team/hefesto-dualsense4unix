@@ -105,7 +105,7 @@ from hefesto_dualsense4unix.profiles.schema import MatchAny
 from hefesto_dualsense4unix.profiles.schema import Profile
 from hefesto_dualsense4unix.utils import escrita_inteira
 from hefesto_dualsense4unix.utils.xdg_paths import ipc_socket_path
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import _Pad
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import _Pad
 import configparser
 import io
 from structlog.testing import capture_logs
@@ -4294,8 +4294,7 @@ async def test_o_laco_real_nao_para_na_subida_nas_trocas_e_na_parada(
     monkeypatch.setattr(sub_autoswitch, "_ensure_display_env", lambda: None)
     monkeypatch.setattr(
         virtual_pad, "make_virtual_pad",
-        lambda flavor, *, identity=None, roupa=None, caminho=None, **_k: _Pad(
-            flavor, identity, roupa, caminho))
+        lambda flavor, *, identity=None, caminho=None, **_k: _Pad(flavor, identity, caminho))
     monkeypatch.setattr(os, "fsync", _fsync_do_disco_cheio)
     for nome in ("Perfil A", "Perfil B"):
         loader.save_profile(Profile(name=nome, match=MatchAny(type="any")))

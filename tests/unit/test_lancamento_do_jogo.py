@@ -55,7 +55,6 @@ from tests.unit.apoio_a_lista_de_exclusao_tem_um_escritor_por_vez import _espera
 from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
 import logging
-from hefesto_dualsense4unix.integrations import a_roupa_do_jogo as rj
 from hefesto_dualsense4unix.integrations import opcoes_por_jogo as opj
 from hefesto_dualsense4unix.integrations import sentinela_do_wrapper as sdw
 from hefesto_dualsense4unix.integrations import steam_input_ponte as ponte
@@ -63,7 +62,6 @@ from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 from hefesto_dualsense4unix.integrations import vigia_do_jogo_novo as vigia
 import re
 from hefesto_dualsense4unix.daemon import launch_env as le
-from hefesto_dualsense4unix.daemon.subsystems import gamepad
 from hefesto_dualsense4unix.profiles.schema import MatchCriteria
 from hefesto_dualsense4unix.profiles.schema import ProfileModeConfig
 from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import APPID
@@ -135,9 +133,9 @@ from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.utils import xdg_paths
 from tests.unit import test_entrada_do_controle as laco
 from tests.unit import apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme as arme
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import JOGO_A
-from tests.unit import apoio_o_jogo_seguinte_veste_a_propria_roupa as _apoio_o_jogo_seguinte_veste_a_propria_roupa
-from tests.unit.apoio_o_jogo_seguinte_veste_a_propria_roupa import _Mesa as _MesaDoDaemon
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import JOGO_A
+from tests.unit import apoio_a_mesa_do_jogo_seguinte as _apoio_a_mesa_do_jogo_seguinte
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import _Mesa as _MesaDoDaemon
 
 
 EMU = "emu"
@@ -1239,125 +1237,6 @@ def test_as_frases_da_tela_passam_pela_lingua_da_casa() -> None:
     assert "mesa" not in frase.casefold()
 
 
-_PASTA_DO_PERFIL = "Jogo_Data/il2cpp_data/Metadata"
-
-
-_METADATA = f"{_PASTA_DO_PERFIL}/global-metadata.dat"
-
-
-_PERFIL_DO_EDGE = b"PlayStation5EdgeUSBWindowsNativeProfile"
-
-
-_PASSADO_NS = 1_600_000_000 * 1_000_000_000
-
-
-@pytest.fixture
-def _cache_limpo() -> Any:
-    rj._CACHE.clear()
-    yield
-    rj._CACHE.clear()
-
-
-def _jogo_sem_declaracao(raiz: Path) -> Path:
-    pasta = raiz / _PASTA_DO_PERFIL
-    pasta.mkdir(parents=True)
-    (raiz / "Jogo.exe").write_bytes(b"MZ")
-    for p in (pasta, pasta.parent, pasta.parent.parent):
-        os.utime(p, ns=(_PASSADO_NS, _PASSADO_NS))
-    return raiz
-
-
-@pytest.mark.usefixtures("_cache_limpo")
-def test_o_arquivo_novo_na_subpasta_muda_a_roupa_sem_limpar_o_cache(tmp_path: Path) -> None:
-    raiz = _jogo_sem_declaracao(tmp_path / "Jogo")
-
-    antes, _fonte = rj.roupa_do_jogo(raiz)
-    assert antes == "0ce6"
-    assert str(raiz) in rj._CACHE, "a primeira pergunta guardou a leitura"
-
-    (raiz / _METADATA).write_bytes(b"\0" + _PERFIL_DO_EDGE + b"\0")
-
-    depois, fonte = rj.roupa_do_jogo(raiz)
-    assert depois == "0df2", fonte
-    assert fonte == f"{_METADATA} conhece só o DualSense Edge"
-
-
-@pytest.mark.usefixtures("_cache_limpo")
-def test_a_chave_guarda_as_subpastas_que_a_varredura_visitou(tmp_path: Path) -> None:
-    raiz = _jogo_sem_declaracao(tmp_path / "Jogo")
-
-    rj.roupa_do_jogo(raiz)
-
-    chave, _declarado = rj._CACHE[str(raiz)]
-    caminhos = [c for c, _t, _m in chave]
-    assert caminhos[0] == str(raiz)
-    assert caminhos.count(str(raiz)) == 1
-    for pasta in (
-        raiz / "Jogo_Data",
-        raiz / "Jogo_Data" / "il2cpp_data",
-        raiz / _PASTA_DO_PERFIL,
-    ):
-        assert str(pasta) in caminhos, pasta
-    assert str(raiz / "Jogo.exe") in caminhos
-
-
-@pytest.mark.usefixtures("_cache_limpo")
-def test_o_arquivo_que_some_da_subpasta_tambem_invalida(tmp_path: Path) -> None:
-    raiz = _jogo_sem_declaracao(tmp_path / "Jogo")
-    (raiz / _METADATA).write_bytes(b"\0" + _PERFIL_DO_EDGE + b"\0")
-    assert rj.roupa_do_jogo(raiz)[0] == "0df2"
-
-    (raiz / _METADATA).unlink()
-
-    assert rj.roupa_do_jogo(raiz)[0] == "0ce6"
-
-
-@pytest.mark.usefixtures("_cache_limpo")
-def test_o_aquecimento_segue_quando_uma_raiz_levanta(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    raizes = [tmp_path / n for n in ("a", "b", "c")]
-    pedidas: list[Path] = []
-
-    def _roupa(raiz: Path, **_kw: Any) -> tuple[str, str]:
-        pedidas.append(raiz)
-        if raiz.name == "b":
-            raise RuntimeError("jogo com disco ruim")
-        return "0ce6", "x"
-
-    avisos: list[int] = []
-    monkeypatch.setattr(rj, "roupa_do_jogo", _roupa)
-    rj._AQUECENDO.set()
-
-    rj._aquecer(raizes, lambda: avisos.append(1))
-
-    assert pedidas == raizes
-    assert avisos == [1]
-    assert not rj._AQUECENDO.is_set()
-
-
-@pytest.mark.usefixtures("_cache_limpo")
-def test_a_raiz_que_levanta_e_registrada_com_o_caminho(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ruim, boa = tmp_path / "ruim", tmp_path / "boa"
-
-    def _roupa(raiz: Path, **_kw: Any) -> tuple[str, str]:
-        if raiz == ruim:
-            raise RuntimeError("disco")
-        return "0ce6", "x"
-
-    monkeypatch.setattr(rj, "roupa_do_jogo", _roupa)
-    captura = structlog.testing.LogCapture()
-    monkeypatch.setattr(rj, "logger", structlog.wrap_logger(
-        structlog.ReturnLogger(), processors=[captura],
-        wrapper_class=structlog.make_filtering_bound_logger(logging.DEBUG)))
-    rj._aquecer([ruim, boa], None)
-
-    registros = [e for e in captura.entries if e["event"] == "a_roupa_nao_aqueceu"]
-    assert [e["raiz"] for e in registros] == [str(ruim)]
-
-
 NOVO = "2222222"
 
 
@@ -1897,13 +1776,6 @@ def runtime() -> Iterator[Path]:
     shutil.rmtree(base, ignore_errors=True)
 
 
-def _o_pad_fica_no_padrao(monkeypatch: pytest.MonkeyPatch) -> list[int]:
-    pedidas: list[int] = []
-    monkeypatch.setattr(gamepad, "vestir_a_roupa", lambda _d, roupa: pedidas.append(roupa) or [])
-    monkeypatch.setattr(gamepad, "a_roupa_que_o_pad_veste", lambda _d: le.ROUPA_FORA_DO_JOGO)
-    return pedidas
-
-
 def _do_ambiente(texto: str) -> list[str]:
     return [
         linha for linha in texto.splitlines()
@@ -1913,29 +1785,6 @@ def _do_ambiente(texto: str) -> list[str]:
 
 def _da_receita(texto: str) -> list[str]:
     return [linha for linha in texto.splitlines() if linha.startswith("WINEDLL")]
-
-
-def test_o_jogo_sem_perfil_com_a_roupa_comum_responde_o_comum_com_o_pad_ainda_no_padrao(
-    sem_escrevente: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _a_mesa_do_lancamento(tmp_path, monkeypatch, None, em_disco=[], lenta_s=0.0)  # type: ignore[arg-type]
-    monkeypatch.setattr(le, "_steam_profiles", lambda _daemon: [])
-    monkeypatch.setattr(le, "_jogos_do_comum", lambda _foto: {str(APPID): "sdl"})
-    pedidas = _o_pad_fica_no_padrao(monkeypatch)
-    do_jogo = tmp_path / f"steam_app_{APPID}.env"
-    do_jogo.write_text("# roupa: 0ce6 (sdl)\n", encoding="utf-8")
-    antes = time.time() - 60
-    os.utime(do_jogo, (antes, antes))
-    _marker(tmp_path)
-    daemon: Any = _Mesa(flavor="dualsense")
-    bloco = le.o_ambiente_no_status(daemon, {"appid": APPID})
-    assert pedidas == [le.ROUPA_COMUM], f"o arme não pediu a roupa comum: {pedidas}"
-    linhas = bloco["ambiente"]["linhas"]
-    le.materialize_launch_env(daemon)
-    padrao = _do_ambiente((tmp_path / "default.env").read_text(encoding="utf-8"))
-    assert linhas != padrao, "a roupa comum não muda o ambiente: a régua não distingue"
-    assert linhas == _do_ambiente(do_jogo.read_text(encoding="utf-8")), (
-        f"a resposta não é o arquivo do jogo:\n{linhas}\n{do_jogo.read_text(encoding='utf-8')}")
 
 
 def test_o_jogo_sem_perfil_depois_de_um_jogo_em_xbox_nao_traz_o_hidapi_desligado(
@@ -2033,9 +1882,6 @@ _OS_JOGOS = {
 }
 
 
-_DO_COMUM = {"9931101": "sdl", "9931104": "sdl"}
-
-
 _RECEITAS = {
     "9931102": {"WINEDLLOVERRIDES": _NOVA, "WINEDLLPATH": "@hefesto-wine"},
     "9931105": {"WINEDLLOVERRIDES": _VELHA},
@@ -2055,12 +1901,11 @@ def test_para_todo_appid_o_arquivo_e_a_resposta_dizem_as_mesmas_linhas(
     _a_mesa_do_lancamento(tmp_path, monkeypatch, None, em_disco=[], lenta_s=0.0)  # type: ignore[arg-type]
     perfis = [(appid, _perfil(appid, modo)) for appid, modo in _OS_JOGOS.items()]
     monkeypatch.setattr(le, "_steam_profiles", lambda _daemon: perfis)
-    monkeypatch.setattr(le, "_jogos_do_comum", lambda _foto: dict(_DO_COMUM))
     monkeypatch.setattr(
         le, "_receitas_dos_jogos", lambda: {k: dict(v) for k, v in _RECEITAS.items()})
     daemon: Any = _Mesa(flavor=flavor)
     le.materialize_launch_env(daemon)
-    todos = sorted({*_OS_JOGOS, *map(int, _DO_COMUM), *map(int, _RECEITAS), 9931106})
+    todos = sorted({*_OS_JOGOS, *map(int, _RECEITAS), 9931104, 9931106})
     escritos = 0
     for appid in todos:
         arquivo = tmp_path / f"steam_app_{appid}.env"
@@ -2072,8 +1917,8 @@ def test_para_todo_appid_o_arquivo_e_a_resposta_dizem_as_mesmas_linhas(
         resposta = le.ambiente_do_lancamento(daemon, appid)
         assert resposta["linhas"] == _do_ambiente(texto), (appid, resposta, texto)
         assert resposta["receita"] == _da_receita(texto), (appid, resposta, texto)
-    minimo = {"dualsense": 4, "xbox": 3}[flavor]
-    assert escritos >= minimo, f"só {escritos} arquivos de jogo: a régua não cobre os ramos"
+
+    assert escritos >= 3, f"só {escritos} arquivos de jogo: a régua não cobre os ramos"
 
 
 def test_as_copias_da_lista_de_variaveis_seguem_a_fonte():
@@ -6209,7 +6054,7 @@ def test_read_apps_enxerga_o_app_sem_a_linha(tmp_path: Path):
     assert slo.read_launch_options_by_appid(texto) == {"111": slo.WRAPPER_LAUNCH}
 
 
-_hermetico = pytest.fixture(name="_hermetico")(_apoio_o_jogo_seguinte_veste_a_propria_roupa._hermetico.__wrapped__)
+_hermetico = pytest.fixture(name="_hermetico")(_apoio_a_mesa_do_jogo_seguinte._hermetico.__wrapped__)
 
 
 _WRAPPER_L21 = _RAIZ / "assets" / "hefesto-launch.sh"
@@ -6408,7 +6253,7 @@ def test_o_hefesto_launch_da_chave_nasce_com_o_ambiente_do_servico(
         no_ar.parar()
     assert feito.returncode == 0, feito.stderr
     assert arme._fonte(state_home)["fonte"] == "daemon", arme._fonte(state_home)
-    assert feito.stdout.strip() == "IGNORE=0x054c/0x0ce6,0x28de/0x11ff|HIDAPI=|JOGO=", feito.stdout
+    assert feito.stdout.strip() == "IGNORE=0x28de/0x11ff|HIDAPI=|JOGO=", feito.stdout
 
 
 @pytest.fixture

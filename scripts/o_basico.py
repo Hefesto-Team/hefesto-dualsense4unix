@@ -1602,7 +1602,7 @@ def _medir_os_eixos(s: Sessao, estado: Mapping[str, Any], *, rotulo: str | None,
 
 def _esperado_do_pad(backend: str, mascara: str, jogador: int, nomes_uinput: Mapping[str, Any]) -> tuple[str, str] | None:
     if backend == "uhid":
-        return "054c:0df2", f"(Hefesto P{jogador})"
+        return "054c:0ce6", f"(Hefesto P{jogador})"
     for nome, (mascara_do_nome, vendor, product) in nomes_uinput.items():
         if mascara_do_nome == mascara:
             return f"{vendor}:{product}", nome

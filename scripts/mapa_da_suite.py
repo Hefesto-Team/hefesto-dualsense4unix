@@ -77,7 +77,7 @@ SERVICO = (
      r"|contratos_de_fora"),
     ("lancamento-do-jogo", r"atalhos_dos_lancadores|censo_dos_lancadores|reposicao_dos_lancadores"
      r"|sandbox_dos_lancadores|lista_de_exclusao|sentinela_do_wrapper|envs_do_lancamento|ambiente_do_jogo"
-     r"|a_roupa_do_jogo|receitas_de_ambiente|opcoes_por_jogo|jogos_locais|prontuario_dos_jogos"
+     r"|receitas_de_ambiente|opcoes_por_jogo|jogos_locais|prontuario_dos_jogos"
      r"|vigia_do_jogo_novo|launch_env|hefesto-launch|carona_do_wrapper|logger_do_avulso"),
     ("jogo-em-cena", r"window_detect|window_backends|identidade_de_janela|o_que_o_jogo_ve|quem_o_jogo_le"
      r"|tela_do_jogo|telemetria|subsystems\.autoswitch|subsystems/autoswitch|game_signal|profiles\.autoswitch"

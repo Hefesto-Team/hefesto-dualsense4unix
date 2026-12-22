@@ -79,7 +79,7 @@ def _o_coop_de(pads: list[Any]) -> CoopManager:
 def _parar(coop: CoopManager, caminho: str, identidade: str) -> None:
     if caminho == "saida":
         coop._teardown_player(identidade)
-    elif caminho == "troca_de_roupa":
+    elif caminho == "renascer":
         coop._derrubar_para_renascer(identidade)
     else:
         coop.disable()

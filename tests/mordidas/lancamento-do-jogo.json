@@ -10,15 +10,6 @@
    ]
   },
   {
-   "o_que": "o arquivo novo na pasta do jogo muda a roupa sem limpar o cache",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/a_roupa_do_jogo.py",
-   "de": "    if _chave(raiz, [Path(c) for c, _t, _m in chave[1:]]) != chave:\n",
-   "para": "    if False:\n",
-   "antigos": [
-    "tests/unit/test_a_roupa_do_jogo_ve_a_subpasta_e_o_aquecimento_segue.py"
-   ]
-  },
-  {
    "o_que": "o vigia do jogo novo aponta o arquivo da conta pelo especificador da casa",
    "arquivo": "src/hefesto_dualsense4unix/integrations/vigia_do_jogo_novo.py",
    "de": "        return \"%h/\" + caminho.relative_to(base).as_posix().replace(\"%\", \"%%\")\n",

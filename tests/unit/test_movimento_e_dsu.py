@@ -1979,9 +1979,6 @@ async def test_a_tabela_so_vive_com_o_emulador(monkeypatch: pytest.MonkeyPatch) 
     assert daemon._tarefa_dsu is None and daemon._servidor_dsu is None
 
 
-_PRODUTOS = {"dualsense": 0x0CE6, "edge": 0x0DF2}
-
-
 _GIRO_E_ACELEROMETRO = slice(1 + 15, 1 + 15 + 12)
 
 
@@ -2019,7 +2016,7 @@ def _report(
 
 class _Fio:
     def __init__(
-        self, produto: int, calibracao: bytes | None = None, jogador: int = 1, lido: Any = None,
+        self, calibracao: bytes | None = None, jogador: int = 1, lido: Any = None,
     ) -> None:
         self.relogio = _Relogio()
         self._leitura, self._escrita = os.pipe()
@@ -2027,7 +2024,6 @@ class _Fio:
         os.set_blocking(self._escrita, False)
         self.pad = uhid.UhidDualSense(
             player=jogador,
-            product=produto,
             calibration_0x05=calibracao,
             time_fn=self.relogio,
             sleep_fn=lambda _s: None,
@@ -2073,10 +2069,9 @@ def abrir() -> Iterator[type[_Fio]]:
 
     class _Aberto(_Fio):
         def __init__(
-            self, produto: int, calibracao: bytes | None = None, jogador: int = 1,
-            lido: Any = None,
+            self, calibracao: bytes | None = None, jogador: int = 1, lido: Any = None,
         ) -> None:
-            super().__init__(produto, calibracao, jogador, lido)
+            super().__init__(calibracao, jogador, lido)
             abertos.append(self)
 
     yield _Aberto
@@ -2091,12 +2086,11 @@ _GIRO_B = bytes([0x11, 0x81, 0x21, 0x82, 0x31, 0x83, 0x41, 0x84, 0x51, 0x85, 0x6
 
 
 @pytest.mark.parametrize("jogador", [1, 2, 3, 4])
-@pytest.mark.parametrize("produto", sorted(_PRODUTOS))
 @pytest.mark.parametrize("transporte", ["cabo", "radio"])
 def test_o_giro_e_o_acelerometro_do_fisico_chegam_ao_jogo_e_andam(
-    abrir: type[_Fio], produto: str, transporte: str, jogador: int,
+    abrir: type[_Fio], transporte: str, jogador: int,
 ) -> None:
-    fio = abrir(_PRODUTOS[produto], jogador=jogador)
+    fio = abrir(jogador=jogador)
     fio.chega(_report(transporte, 1, bytes(12), 4000))
     fio.o_jogo_leu()
     fio.chega(_report(transporte, 2, _GIRO_A, 5250))
@@ -2116,7 +2110,7 @@ def _o_giro_chegou(lidos: list[bytes]) -> bool:
 def test_sem_jogo_aberto_o_movimento_nao_vai_ao_pad_e_os_botoes_vao(
     abrir: type[_Fio], transporte: str, jogador: int,
 ) -> None:
-    fio = abrir(_PRODUTOS["dualsense"], jogador=jogador)
+    fio = abrir(jogador=jogador)
     fio.jogo = False
     for n in range(1, 201):
         fio.chega(_report(transporte, n, _GIRO_A if n % 2 else _GIRO_B, 4000 + n * 1250))
@@ -2135,7 +2129,7 @@ def test_sem_jogo_aberto_o_movimento_nao_vai_ao_pad_e_os_botoes_vao(
 def test_o_repasse_do_movimento_vira_com_o_jogo_no_primeiro_relato(
     abrir: type[_Fio], transporte: str,
 ) -> None:
-    fio = abrir(_PRODUTOS["dualsense"])
+    fio = abrir()
     fio.jogo = False
     fio.chega(_report(transporte, 1, _GIRO_A, 4000))
     fio.chega(_report(transporte, 2, _GIRO_B, 5250))
@@ -2223,7 +2217,7 @@ def test_com_jogo_aberto_o_movimento_vai_so_ao_pad_que_um_jogo_le(
     nos, jogador, opcoes = _nos_de_mentira(tmp_path, monkeypatch, (1, 2, 3))
     raiz = Path(opcoes["raiz_proc"])
     quem = qsp.QuemSeguraOsPads()
-    fios = {j: abrir(_PRODUTOS["dualsense"], jogador=j, lido=lambda pad: lambda: quem.le_o_movimento(pad)) for j in (1, 2)}
+    fios = {j: abrir(jogador=j, lido=lambda pad: lambda: quem.le_o_movimento(pad)) for j in (1, 2)}
     pads = {f"p{j}": fio.pad for j, fio in fios.items()}
     jogador.update({fio.pad.mac: j for j, fio in fios.items()})
     _segura(raiz, 30, "steam", nos[1, "hidraw"])
@@ -2252,7 +2246,7 @@ def test_com_jogo_aberto_o_movimento_vai_so_ao_pad_que_um_jogo_le(
         fio.chega(_report(transporte, 102, _GIRO_B, 301250))
         assert not _o_giro_chegou(fio.tudo_que_o_jogo_leu())
     assert fios[2].pad.motion_streaming is False
-    volta = abrir(_PRODUTOS["dualsense"], jogador=1, lido=lambda pad: lambda: quem.le_o_movimento(pad))
+    volta = abrir(jogador=1, lido=lambda pad: lambda: quem.le_o_movimento(pad))
     jogador[volta.pad.mac] = 3
     pads["p1"] = volta.pad
     with open(nos[3, no_lido], "rb"):
@@ -2298,7 +2292,7 @@ def test_na_excecao_do_steam_input_a_steam_que_le_o_pad_leva_o_giro_e_nao_segura
     nos, jogador, opcoes = _nos_de_mentira(tmp_path, monkeypatch, (1, 2, 3, 4))
     daemon = SimpleNamespace(_steam_input_excecao=False)
     quem = qsp.leitor_do_dono(daemon)
-    fios = {j: abrir(_PRODUTOS["dualsense"], jogador=j, lido=lambda pad: lambda: quem.le_o_movimento(pad)) for j in (1, 2, 3, 4)}
+    fios = {j: abrir(jogador=j, lido=lambda pad: lambda: quem.le_o_movimento(pad)) for j in (1, 2, 3, 4)}
     pads = {f"p{j}": fio.pad for j, fio in fios.items()}
     jogador.update({fio.pad.mac: j for j, fio in fios.items()})
     for j in fios:
@@ -2428,12 +2422,9 @@ def _daemon_com_o_fisico(calibracao: bytes | None) -> Any:
     return SimpleNamespace(controller=controle)
 
 
-@pytest.mark.parametrize("produto", sorted(_PRODUTOS))
-def test_a_calibracao_que_o_jogo_le_e_a_do_fisico_lida_pelo_daemon(produto: str) -> None:
+def test_a_calibracao_que_o_jogo_le_e_a_do_fisico_lida_pelo_daemon() -> None:
     lida = read_primary_calibration(_daemon_com_o_fisico(_CALIBRACAO_DO_FISICO))
-    pad = uhid.UhidDualSense(
-        player=1, product=_PRODUTOS[produto], blueprint=_blueprint(), calibration_0x05=lida,
-    )
+    pad = uhid.UhidDualSense(player=1, blueprint=_blueprint(), calibration_0x05=lida)
     assert pad._features_com_mac_proprio()[0x05] == _CALIBRACAO_DO_FISICO
 
 

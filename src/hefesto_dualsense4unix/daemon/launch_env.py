@@ -8,7 +8,6 @@ import os
 import threading
 import time
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from concurrent.futures import Future
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -18,11 +17,8 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
     PAR_DUALSENSE_FISICO,
     PAR_NINTENDO_PRO,
     PAR_XBOX360,
-    ROUPA_COMUM,
-    ROUPA_EDGE,
-    ROUPA_FORA_DO_JOGO,
+    PID_DO_PAD,
     VENDOR_SONY,
-    roupa_normalizada,
 )
 from hefesto_dualsense4unix.integrations import ponte_escada, ponte_tentativa
 from hefesto_dualsense4unix.integrations.envs_do_lancamento import ENV_ALLOWLIST
@@ -91,12 +87,11 @@ _IGNORE_VALUE = valor_ignore_devices(
 _DISABLE_HIDRAW_VALUE = valor_disable_hidraw((PAR_DUALSENSE_FISICO,))
 
 
-def _listas_sem_a_roupa(roupa: int) -> tuple[str, str]:
-    par_da_roupa = (VENDOR_SONY, roupa_normalizada(roupa))
-    pares = (PAR_DUALSENSE_FISICO, PAR_STEAM_INPUT_VIRTUAL)
-    ignore = [p for p in pares if p != par_da_roupa]
-    disable = [p for p in (PAR_DUALSENSE_FISICO,) if p != par_da_roupa]
-    return valor_ignore_devices(ignore), valor_disable_hidraw(disable)
+PAR_DO_PAD = (VENDOR_SONY, PID_DO_PAD)
+
+_IGNORE_DO_PAD = valor_ignore_devices(
+    p for p in (PAR_DUALSENSE_FISICO, PAR_STEAM_INPUT_VIRTUAL) if p != PAR_DO_PAD
+)
 
 
 PAR_DA_MASCARA: dict[str, tuple[int, int]] = {
@@ -699,19 +694,6 @@ def _travar_o_pad_que_o_jogo_vai_abrir(daemon: DaemonProtocol, appid: int, epoch
     logger.info("pad_travado_pelo_lancamento", appid=appid, epoch=epoch)
 
 
-def _vestir_para_o_jogo(daemon: Any, appid: int, roupa: int) -> None:
-    if roupa == ROUPA_FORA_DO_JOGO == getattr(daemon, "roupa_do_pad", None):
-        return
-    from hefesto_dualsense4unix.daemon.subsystems.gamepad import vestir_a_roupa
-
-    try:
-        vestem = vestir_a_roupa(daemon, roupa)
-    except Exception as exc:
-        logger.warning("launch_arm_roupa_falhou", appid=appid, err=str(exc))
-        return
-    logger.info("launch_arm_roupa", appid=appid, roupa=f"{roupa:04x}", vestem=vestem)
-
-
 def arm_launch_profile(
     daemon: DaemonProtocol,
     *,
@@ -729,7 +711,6 @@ def arm_launch_profile(
     appid, epoch = marker
     moment = now if now is not None else time.time()
     if (moment - epoch) > LAUNCH_ARM_WINDOW_SEC:
-        _rearmar_a_roupa_do_jogo_vivo(daemon, (appid, epoch), base_dir)
         return None
     armado_antes = getattr(daemon, "_launch_armed_for", None)
     if armado_antes == (appid, epoch):
@@ -737,14 +718,12 @@ def arm_launch_profile(
     if folha is not None and _a_folha_nao_viu_o_arme(armado_antes, epoch):
         return None
     leitura = (
-        _ler_o_arme(daemon, marker, steam_input_appids(), base_dir=base_dir)
+        _ler_o_arme(daemon, marker, steam_input_appids())
         if folha is None else folha.arme
     )
     if leitura is None or leitura.marker != marker:
         return None
     daemon._launch_armed_for = (appid, epoch)
-    _gravar_fora_do_laco(
-        lambda: _guardar_a_roupa_da_largada((appid, epoch), leitura.roupa, base_dir))
     _encerrar_a_autoridade_do_jogo_que_acabou(
         daemon, appid, armado_antes, leitura.outro_jogo)
     _soltar_a_trava_do_lancamento(daemon)
@@ -803,19 +782,6 @@ def _guardar_o_modo_do_arme(daemon: Any, appid: int, mode: Any) -> None:
 def _os_modos_dos_armes(daemon: Any) -> dict[int, Any]:
     modos = getattr(daemon, "_modos_dos_armes", None)
     return dict(modos) if isinstance(modos, dict) else {}
-
-
-def _guardar_a_roupa_do_arme(daemon: Any, appid: int, roupa: int) -> None:
-    roupas = getattr(daemon, "_roupas_dos_armes", None)
-    if not isinstance(roupas, dict):
-        roupas = {}
-        daemon._roupas_dos_armes = roupas
-    roupas[int(appid)] = roupa_normalizada(roupa)
-
-
-def _as_roupas_dos_armes(daemon: Any) -> dict[int, int]:
-    roupas = getattr(daemon, "_roupas_dos_armes", None)
-    return dict(roupas) if isinstance(roupas, dict) else {}
 
 
 @dataclass(frozen=True)
@@ -960,13 +926,9 @@ def _armar_o_jogo(
     _guardar_o_modo_do_arme(daemon, appid, None)
     if o_freestyle_manda(getattr(daemon, "store", None)):
         logger.info("launch_arm_pulado_freestyle_ligado", appid=appid)
-        _guardar_a_roupa_do_arme(daemon, appid, ROUPA_EDGE)
-        _vestir_para_o_jogo(daemon, appid, ROUPA_EDGE)
         return {"appid": appid, "armado": False, "motivo": "freestyle_ligado"}
 
     na_allowlist = leitura.na_allowlist
-    roupa = leitura.roupa
-    _guardar_a_roupa_do_arme(daemon, appid, roupa)
 
     profile = _com_o_modo_que_vale(leitura.perfil, leitura.computador)
     if profile is None:
@@ -976,7 +938,6 @@ def _armar_o_jogo(
             else "launch_arm_sem_perfil",
             appid=appid,
         )
-        _vestir_para_o_jogo(daemon, appid, roupa)
         _travar_o_pad_que_o_jogo_vai_abrir(daemon, appid, epoch)
         return {
             "appid": appid,
@@ -1013,7 +974,6 @@ def _armar_o_jogo(
             supressao=supressao,
             ativacao=ativacao,
         )
-        _vestir_para_o_jogo(daemon, appid, roupa)
         _travar_o_pad_que_o_jogo_vai_abrir(daemon, appid, epoch)
         return {
             "appid": appid,
@@ -1070,7 +1030,6 @@ def _armar_o_jogo(
             profile=getattr(profile, "name", None),
             escada=comeco.motivo,
         )
-        _vestir_para_o_jogo(daemon, appid, roupa)
         _travar_o_pad_que_o_jogo_vai_abrir(daemon, appid, epoch)
         return {
             "appid": appid,
@@ -1103,7 +1062,6 @@ def _armar_o_jogo(
         profile=getattr(profile, "name", None),
         kind=getattr(mode, "kind", None),
     )
-    _vestir_para_o_jogo(daemon, appid, roupa)
     _guardar_o_par_do_computador(daemon, appid, _o_par_vivo(daemon))
     resultado = applier(mode, profile=profile, origin="launch")
     native_pos, enabled_pos, flavor_pos, backends_pos, fisicos_pos = _snapshot(daemon)
@@ -1171,7 +1129,6 @@ def compose_env(
     flavor: str,
     backends: Sequence[str],
     fisicos: int = 0,
-    roupa: int = ROUPA_EDGE,
 ) -> dict[str, str]:
     env: dict[str, str] = {}
     tem_cobertura = cobertura_total(backends=backends, fisicos=fisicos)
@@ -1181,12 +1138,8 @@ def compose_env(
             env["PROTON_DISABLE_HIDRAW"] = _DISABLE_HIDRAW_VALUE
             if tem_cobertura:
                 env["SDL_GAMECONTROLLER_IGNORE_DEVICES"] = _IGNORE_VALUE
-        elif flavor == "dualsense":
-            ignore, disable = _listas_sem_a_roupa(roupa)
-            if disable:
-                env["PROTON_DISABLE_HIDRAW"] = disable
-            if tem_cobertura:
-                env["SDL_GAMECONTROLLER_IGNORE_DEVICES"] = ignore
+        elif flavor == "dualsense" and tem_cobertura:
+            env["SDL_GAMECONTROLLER_IGNORE_DEVICES"] = _IGNORE_DO_PAD
         if not tem_cobertura:
             logger.info(
                 "launch_env_ignore_omitido_sem_cobertura",
@@ -1567,24 +1520,12 @@ class ModoAntecipado:
     motivo: str
     fisicos: int = 0
     pronto_para_troca: bool = False
-    roupa: int = ROUPA_EDGE
 
     def como_estado(self) -> str:
         pronto = " pronto_para_troca=True" if self.pronto_para_troca else ""
-        roupa = f" roupa={self.roupa:04x}" if self.roupa != ROUPA_EDGE else ""
         return (
             f"native={self.native} emulacao={self.emulacao} "
-            f"mascara={self.mascara} backends={list(self.backends) or '[]'}{pronto}{roupa}"
-        )
-
-    @property
-    def veste_roupa(self) -> bool:
-        return (
-            not self.native
-            and (self.emulacao or self.pronto_para_troca)
-            and self.mascara == "dualsense"
-            and bool(self.backends)
-            and all(b == "uhid" for b in self.backends)
+            f"mascara={self.mascara} backends={list(self.backends) or '[]'}{pronto}"
         )
 
 
@@ -1727,11 +1668,10 @@ def env_do_modo(
         flavor=modo.mascara,
         backends=list(modo.backends),
         fisicos=modo.fisicos,
-        roupa=modo.roupa,
     )
     ignore = env.get("SDL_GAMECONTROLLER_IGNORE_DEVICES")
     if ignore and externos:
-        vestido = PAR_DA_MASCARA.get(modo.mascara, (VENDOR_SONY, roupa_normalizada(modo.roupa)))
+        vestido = PAR_DA_MASCARA.get(modo.mascara, PAR_DO_PAD)
         env["SDL_GAMECONTROLLER_IGNORE_DEVICES"] = _com_os_de_fora(ignore, externos, vestido)
     return env
 
@@ -1798,82 +1738,15 @@ def _publicar_divergencias(
         logger.info("mascara_do_perfil_convergiu", appid=appid, motivo=motivo)
 
 
-def _render(env: dict[str, str], estado: str, roupa: tuple[int, str] | None = None) -> str:
+def _render(env: dict[str, str], estado: str) -> str:
     ts = _dt.datetime.now().isoformat(timespec="seconds")
     lines = [
         "# Materializado pelo daemon do Hefesto (DEDUP-04). Não edite:",
         "# é regravado a cada transição de estado do gamepad virtual.",
         f"# estado: {estado} | {ts}",
     ]
-    if roupa is not None:
-        lines.append(f"{_LINHA_DA_ROUPA}{roupa[0]:04x} ({roupa[1]})")
     lines.extend(f"{key}={value}" for key, value in env.items())
     return "\n".join(lines) + "\n"
-
-
-_LINHA_DA_ROUPA = "# roupa: "
-
-
-def roupa_gravada(
-    appid: int, base_dir: Path | None = None, *, lido_ate: float | None = None
-) -> int:
-    caminho = (base_dir or launch_env_dir()) / f"steam_app_{int(appid)}.env"
-    try:
-        if lido_ate is not None and caminho.stat().st_mtime > lido_ate:
-            logger.info("launch_arm_roupa_regravada_depois", appid=appid)
-            return ROUPA_EDGE
-        texto = caminho.read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        return ROUPA_EDGE
-    for linha in texto.splitlines():
-        if linha.startswith(_LINHA_DA_ROUPA):
-            valor = linha[len(_LINHA_DA_ROUPA):].split(" ", 1)[0]
-            try:
-                return roupa_normalizada(int(valor, 16))
-            except ValueError:
-                return ROUPA_EDGE
-        if not linha.startswith("#"):
-            break
-    return ROUPA_EDGE
-
-
-def _jogos_do_comum(foto: _FotoDoLancamento) -> dict[str, str]:
-    if not foto.o_dono_esconde():
-        return {}
-    if foto.comuns is not None:
-        return dict(foto.comuns)
-    return _ler_os_comuns(
-        steam_input_appids(), so_o_cache=_no_laco_do_servico(), ao_aquecer=foto.a_roupa_aqueceu)
-
-
-def _ler_os_comuns(
-    allowlist: Collection[int], *, so_o_cache: bool, ao_aquecer: Callable[[], None]
-) -> dict[str, str]:
-    try:
-        from hefesto_dualsense4unix.integrations.a_roupa_do_jogo import (
-            ROUPA_DO_COMUM,
-            roupas_dos_jogos,
-        )
-
-        roupas = roupas_dos_jogos(
-            steam_input=allowlist, so_o_cache=so_o_cache, ao_aquecer=ao_aquecer)
-    except Exception:
-        logger.debug("roupa_dos_jogos_falhou", exc_info=True)
-        return {}
-    return {a: fonte for a, (roupa, fonte) in roupas.items() if roupa == ROUPA_DO_COMUM}
-
-
-def _no_laco_do_servico() -> bool:
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return False
-    return True
-
-
-def _a_roupa_aqueceu(daemon: Any) -> None:
-    daemon._launch_env_assinatura = None
-    armar_rematerializacao(daemon, motivo="a roupa dos jogos aqueceu")
 
 
 def _write_atomic(path: Path, content: str) -> None:
@@ -1998,24 +1871,17 @@ def _a_parte_de_fora(
     divergencias: list[dict[str, Any]] = []
     freestyle = _o_freestyle_que_manda(leitor)
     receitas = _receitas_dos_jogos()
-    comuns = _OsJogosDoComum(foto)
     perfis: dict[str, Any] = {}
     for appid, do_jogo in _steam_profiles(leitor):
         perfis.setdefault(str(appid), do_jogo)
-    ordem = list(perfis)
-    if freestyle is None and _o_modo_padrao(foto).veste_roupa:
-        ordem += sorted(comuns())
-    ordem += list(receitas)
+    ordem = list(perfis) + list(receitas)
     for chave in ordem:
         name = f"steam_app_{chave}.env"
         if name in desired:
             continue
-        def roupa(chave: str = chave) -> tuple[int, str] | None:
-            return comuns.roupa(chave)
-
         ambiente = o_ambiente_do_jogo(
             foto, chave, do_jogo=perfis.get(chave), freestyle=freestyle,
-            padrao=(default_env, estado), receita=receitas.get(chave, {}), roupa=roupa,
+            padrao=(default_env, estado), receita=receitas.get(chave, {}),
         )
         if ambiente is None:
             continue
@@ -2032,7 +1898,7 @@ def _a_parte_de_fora(
                 }
             )
         _write_atomic(
-            target / name, _render(ambiente.no_arquivo, ambiente.estado, ambiente.roupa))
+            target / name, _render(ambiente.no_arquivo, ambiente.estado))
         desired.add(name)
     devolver(lambda: foto.publicar(divergencias))
     for stale in target.glob("steam_app_*.env"):
@@ -2100,47 +1966,11 @@ def _o_modo_do_jogo(
     )
 
 
-def _o_ambiente_do_comum(foto: _FotoDoLancamento, default_env: dict[str, str]) -> dict[str, str]:
-    do_comum = env_do_modo(
-        replace(_o_modo_padrao(foto), roupa=ROUPA_COMUM), externos=foto.externos
-    )
-    if "SDL_GAMECONTROLLER_IGNORE_DEVICES" not in default_env:
-        do_comum.pop("SDL_GAMECONTROLLER_IGNORE_DEVICES", None)
-    return do_comum
-
-
-class _OsJogosDoComum:
-    def __init__(self, foto: _FotoDoLancamento) -> None:
-        self._foto = foto
-        self._lidos: dict[str, str] | None = None
-
-    def __call__(self) -> dict[str, str]:
-        if self._lidos is None:
-            self._lidos = _jogos_do_comum(self._foto)
-        return self._lidos
-
-    def roupa(self, appid: int | str) -> tuple[int, str] | None:
-        fonte = self().get(str(appid))
-        return (ROUPA_COMUM, fonte) if fonte is not None else None
-
-
-def _a_roupa_do_jogo(
-    foto: _FotoDoLancamento, comuns: _OsJogosDoComum, appid: int | str
-) -> tuple[int, str] | None:
-    do_arme = foto.roupas_do_arme.get(int(appid))
-    if do_arme is None:
-        return comuns.roupa(appid)
-    if do_arme != ROUPA_COMUM:
-        return None
-    return comuns.roupa(appid) or (ROUPA_COMUM, "arme")
-
-
 @dataclass(frozen=True)
 class AmbienteDoJogo:
     env: dict[str, str]
     receita: dict[str, str]
     estado: str
-    roupa: tuple[int, str] | None = None
     modo: ModoAntecipado | None = None
     divergencia: str | None = None
 
@@ -2157,14 +1987,10 @@ def o_ambiente_do_jogo(
     freestyle: Any | None,
     padrao: tuple[dict[str, str], str],
     receita: Mapping[str, str],
-    roupa: Callable[[], tuple[int, str] | None],
 ) -> AmbienteDoJogo | None:
     default_env, estado = padrao
     modo = _o_modo_do_jogo(foto, int(appid), do_jogo, freestyle) if do_jogo is not None else None
     if modo is not None:
-        vestida = roupa() if freestyle is None and modo.veste_roupa else None
-        if vestida is not None:
-            modo = replace(modo, roupa=vestida[0])
         divergencia = divergencia_de_mascara(
             modo, native_vivo=foto.native, emulacao_viva=foto.enabled, flavor_vivo=foto.flavor,
         )
@@ -2174,13 +2000,7 @@ def o_ambiente_do_jogo(
         return AmbienteDoJogo(
             env_do_modo(modo, externos=foto.externos), dict(receita),
             f"{do_perfil} | vivo: {estado}",
-            vestida, modo, divergencia,
-        )
-    vestida = roupa() if freestyle is None and _o_modo_padrao(foto).veste_roupa else None
-    if vestida is not None:
-        return AmbienteDoJogo(
-            _o_ambiente_do_comum(foto, default_env), dict(receita),
-            f"roupa do jogo | vivo: {estado}", vestida,
+            modo, divergencia,
         )
     if receita:
         return AmbienteDoJogo(
@@ -2208,13 +2028,11 @@ def ambiente_do_lancamento(
         except Exception as exc:
             logger.warning("launch_entrega_nao_registrada", appid=appid, err=str(exc))
     padrao = _o_ambiente_padrao(foto)
-    comuns = _OsJogosDoComum(foto)
     ambiente = o_ambiente_do_jogo(
         foto, appid,
         do_jogo=next((p for a, p in _steam_profiles(foto.leitor) if a == appid), None),
         freestyle=_o_freestyle_que_manda(foto.leitor), padrao=padrao,
         receita=(_receitas_dos_jogos() if receitas is None else receitas).get(str(appid), {}),
-        roupa=lambda: _a_roupa_do_jogo(foto, comuns, appid),
     )
     env, estado = padrao if ambiente is None else (ambiente.env, ambiente.estado)
     receita = {} if ambiente is None else ambiente.receita
@@ -2314,13 +2132,11 @@ def _ambiente_do_jogo_pela_chave(
     t0 = time.perf_counter()
     foto = _foto_do_lancamento(daemon, no_fio=folha is not None, com_as_vozes=False, folha=folha)
     padrao = _o_ambiente_padrao(foto)
-    comuns = _OsJogosDoComum(foto)
     ambiente = o_ambiente_do_jogo(
         foto, jogo,
         do_jogo=None,
         freestyle=_o_freestyle_que_manda(foto.leitor), padrao=padrao,
         receita=(_receitas_dos_jogos() if receitas is None else receitas).get(jogo, {}),
-        roupa=lambda: comuns.roupa(jogo),
     )
     env, estado = padrao if ambiente is None else (ambiente.env, ambiente.estado)
     receita = {} if ambiente is None else ambiente.receita
@@ -2404,22 +2220,10 @@ class _FotoDoLancamento:
     publicar: Callable[[list[dict[str, Any]]], None]
     carimbar: Callable[[], None]
     foto_ms: float
-    o_dono_esconde: Callable[[], bool] = lambda: False
-    a_roupa_aqueceu: Callable[[], None] = lambda: None
     modos_do_arme: Mapping[int, Any] = field(default_factory=dict)
-    roupas_do_arme: Mapping[int, int] = field(default_factory=dict)
     modo_do_computador: ModoAntecipado | None = None
     externos: tuple[tuple[int, int], ...] = ()
-    comuns: Mapping[str, str] | None = None
     computador: Any = None
-
-
-def _o_dono_esconde(daemon: Any) -> bool:
-    if getattr(daemon, "_hidraw_broker_client", None) is None:
-        return False
-    from hefesto_dualsense4unix.daemon.subsystems.gamepad import _o_broker_atende
-
-    return _o_broker_atende(daemon)
 
 
 _ORDEM_DAS_FOTOS = itertools.count(1)
@@ -2479,13 +2283,9 @@ def _foto_do_lancamento(
         publicar=publicar,
         carimbar=carimbar,
         foto_ms=(time.perf_counter() - t0) * 1000,
-        o_dono_esconde=lambda: _o_dono_esconde(daemon),
-        a_roupa_aqueceu=lambda: _a_roupa_aqueceu(daemon),
         modos_do_arme=_os_modos_dos_armes(daemon),
-        roupas_do_arme=_as_roupas_dos_armes(daemon),
         modo_do_computador=modo_do_computador(daemon, modo_vivo=modo_vivo, fisicos=fisicos),
         externos=recibo[7],
-        comuns=None if folha is None else folha.comuns,
         computador=None if folha is None else folha.computador,
     )
 
@@ -2661,7 +2461,6 @@ class FolhaDoLancamento:
     selo: SeloDosPerfis
     perfis: tuple[Any, ...] | None = field(default=None, compare=False)
     arme: LeituraDoArme | None = field(default=None, compare=False)
-    comuns: Mapping[str, str] | None = field(default=None, compare=False)
     entrega: EntregaDoAmbiente | None = None
     fonte: tuple[int, str, int] | None = None
     computador: Any = field(default=None, compare=False)
@@ -2674,7 +2473,6 @@ FOLHA_EM_BRANCO = FolhaDoLancamento(None, None, None, None, frozenset(), ())
 class LeituraDoArme:
     marker: tuple[int, int]
     na_allowlist: bool
-    roupa: int
     perfil: Any | None
     ja_lido: tuple[Any, Any] | None
     outro_jogo: Callable[[], tuple[bool, list[int]]]
@@ -2686,16 +2484,15 @@ class LeituraDoArme:
 
 def _ler_o_arme(
     daemon: Any, marker: tuple[int, int], allowlist: Collection[int], *,
-    base_dir: Path | None = None, leitor: Any = None,
+    leitor: Any = None,
 ) -> LeituraDoArme:
     appid = marker[0]
     na_allowlist = appid in allowlist
-    roupa = ROUPA_EDGE if na_allowlist else _a_roupa_da_largada(marker, base_dir)
     fonte = daemon if leitor is None else leitor
     perfil = next((p for a, p in _steam_profiles(fonte) if a == appid), None)
     if leitor is None:
         return LeituraDoArme(
-            marker, na_allowlist, roupa, perfil, None, lambda: _ha_outro_jogo_vivo(daemon, appid))
+            marker, na_allowlist, perfil, None, lambda: _ha_outro_jogo_vivo(daemon, appid))
     from hefesto_dualsense4unix.utils.session import ler_as_bandeiras_do_modo
 
     ja_lido = None if perfil is None else _o_perfil_que_vale(perfil)
@@ -2703,106 +2500,11 @@ def _ler_o_arme(
     if callable(aquecer_a_sessao):
         aquecer_a_sessao()
     return LeituraDoArme(
-        marker, na_allowlist, roupa, perfil, ja_lido,
+        marker, na_allowlist, perfil, ja_lido,
         _a_resposta_do_outro_jogo(daemon, appid),
         (ja_lido[1] if ja_lido is not None else _o_perfil_do_arranjo(daemon),),
         tuple(_load_profiles(leitor)), _o_computador_lido(), ler_as_bandeiras_do_modo(),
     )
-
-
-_ROUPA_DO_ARME = "roupa_do_arme"
-
-
-def _a_roupa_que_o_arme_guardou(marker: tuple[int, int], base_dir: Path | None) -> int | None:
-    campos = _read_kv_int_fields_do_disco((base_dir or launch_env_dir()) / _ROUPA_DO_ARME)
-    if _o_marker_dos_campos(campos) != tuple(marker) or "roupa" not in campos:
-        return None
-    return roupa_normalizada(campos["roupa"])
-
-
-def _a_roupa_da_largada(marker: tuple[int, int], base_dir: Path | None) -> int:
-    guardada = _a_roupa_que_o_arme_guardou(marker, base_dir)
-    if guardada is not None:
-        logger.info("launch_arm_roupa_da_largada", appid=marker[0], roupa=f"{guardada:04x}")
-        return guardada
-    return roupa_gravada(marker[0], base_dir, lido_ate=marker[1])
-
-
-def _guardar_a_roupa_da_largada(
-    marker: tuple[int, int], roupa: int, base_dir: Path | None
-) -> None:
-    if _a_roupa_que_o_arme_guardou(marker, base_dir) == roupa:
-        return
-    pasta = base_dir if base_dir is not None else launch_env_dir(ensure=True)
-    try:
-        _write_atomic(
-            pasta / _ROUPA_DO_ARME, f"appid={marker[0]}\nepoch={marker[1]}\nroupa={roupa}\n")
-    except OSError as exc:
-        logger.warning("launch_arm_roupa_da_largada_nao_guardada", appid=marker[0], err=str(exc))
-
-
-def a_roupa_da_largada_viva(
-    base_dir: Path | None = None,
-) -> tuple[tuple[int, int], int] | None:
-    marker = read_last_run_marker(base_dir)
-    if marker is None:
-        return None
-    guardada = _a_roupa_que_o_arme_guardou(marker, base_dir)
-    if guardada is None:
-        return None
-    from hefesto_dualsense4unix.integrations.steam_launch_options import appids_de_jogo_vivos
-
-    if marker[0] not in appids_de_jogo_vivos():
-        return None
-    return marker, guardada
-
-
-def _rearmar_a_roupa_do_jogo_vivo(
-    daemon: Any, marker: tuple[int, int], base_dir: Path | None
-) -> None:
-    if getattr(daemon, "_launch_armed_for", None) is not None:
-        return
-    conferida = getattr(daemon, "_roupa_da_largada_conferida", None)
-    if not (isinstance(conferida, tuple) and conferida[0] == marker):
-        conferida = (marker, _ler_fora_do_laco(lambda: a_roupa_da_largada_viva(base_dir)))
-        daemon._roupa_da_largada_conferida = conferida
-        if _no_laco_do_servico():
-            return
-    pendente = conferida[1]
-    if pendente is None or not pendente.done():
-        return
-    daemon._roupa_da_largada_conferida = (marker, None)
-    try:
-        viva = pendente.result()
-    except Exception as exc:
-        logger.warning("launch_arm_roupa_do_jogo_vivo_nao_lida", appid=marker[0], err=str(exc))
-        return
-    if viva is None or viva[0] != marker:
-        if getattr(daemon, "_roupa_da_largada_no_boot", None) == marker:
-            _soltar_a_trava_do_lancamento(daemon)
-            _vestir_para_o_jogo(daemon, marker[0], ROUPA_FORA_DO_JOGO)
-        return
-    roupa = viva[1]
-    if roupa == ROUPA_FORA_DO_JOGO:
-        return
-    daemon._launch_armed_for = marker
-    logger.info("launch_arm_roupa_do_jogo_vivo", appid=marker[0], roupa=f"{roupa:04x}")
-    _soltar_a_trava_do_lancamento(daemon)
-    _vestir_para_o_jogo(daemon, marker[0], roupa)
-    _travar_o_pad_que_o_jogo_vai_abrir(daemon, marker[0], marker[1])
-
-
-def _ler_fora_do_laco(ler: Callable[[], Any]) -> Future[Any]:
-    from hefesto_dualsense4unix.profiles.manager import FIO_DO_PERFIL
-
-    if _no_laco_do_servico():
-        return FIO_DO_PERFIL.submit(ler)
-    lida: Future[Any] = Future()
-    try:
-        lida.set_result(ler())
-    except Exception as exc:
-        lida.set_exception(exc)
-    return lida
 
 
 def _o_computador_lido() -> Any:
@@ -2875,8 +2577,8 @@ def a_folha_com_o_arme(
 
 def a_folha_do_pedido(daemon: Any) -> FolhaDoLancamento:
     folha = a_folha_com_o_arme(daemon, com_os_perfis=True)
-    return replace(folha, comuns=_ler_os_comuns(
-        folha.allowlist, so_o_cache=True, ao_aquecer=lambda: _a_roupa_aqueceu(daemon)),
+    return replace(
+        folha,
         computador=folha.arme.computador if folha.arme is not None else _o_computador_lido())
 
 

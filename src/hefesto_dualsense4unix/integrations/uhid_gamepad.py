@@ -12,19 +12,18 @@ import time
 from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.core import system_check
 from hefesto_dualsense4unix.core.ds_output_report import USB_REPORT_ID
 from hefesto_dualsense4unix.core.numeros_da_sony import (
-    BOTOES2_DA_ROUPA,
+    BOTOES2_DO_PAD,
     HID_PHYS_DO_PAD,
+    PID_DO_PAD,
     PID_DUALSENSE,
-    PID_DUALSENSE_EDGE,
     PREFIXO_DO_MAC_DO_PAD,
     VENDOR_SONY,
-    roupa_normalizada,
 )
 from hefesto_dualsense4unix.core.physical_report_reader import (
     BATTERY_STATUS_OFFSET,
@@ -75,7 +74,7 @@ BUS_USB = 0x03
 DUALSENSE_VENDOR = VENDOR_SONY
 DUALSENSE_PRODUCT = PID_DUALSENSE
 
-VPAD_PRODUCT = PID_DUALSENSE_EDGE
+VPAD_PRODUCT = PID_DO_PAD
 
 _FEATURE_SIZES: tuple[tuple[int, int], ...] = (
     (CALIBRATION_FEATURE_ID, CALIBRATION_FEATURE_SIZE),
@@ -419,7 +418,7 @@ def _fala_de_vibracao(body: bytes) -> bool:
 class UhidDualSense:
     player: int = 1
     identity: str | None = None
-    product: int = VPAD_PRODUCT
+    product: ClassVar[int] = VPAD_PRODUCT
     blueprint: dict[str, Any] | None = None
     calibration_0x05: bytes | None = None
     rumble_sink: Callable[[int, int], None] | None = None
@@ -534,7 +533,6 @@ class UhidDualSense:
         identity: str | None = None,
         mic_led_sink: Callable[[int | None], bool | None] | None = None,
         mic_mute_sink: Callable[[bool], bool | None] | None = None,
-        roupa: int | None = None,
     ) -> UhidDualSense | None:
         from hefesto_dualsense4unix.integrations.uinput_gamepad import normalize_flavor
 
@@ -552,7 +550,6 @@ class UhidDualSense:
             session_end_sink=session_end_sink,
             mic_led_sink=mic_led_sink,
             mic_mute_sink=mic_mute_sink,
-            product=roupa_normalizada(roupa),
         )
 
     @property
@@ -1114,7 +1111,7 @@ class UhidDualSense:
             buttons2 |= _TOUCHPAD_BIT
         if self._mic_button:
             buttons2 |= _BUTTONS2_BITS["mic_btn"]
-        buttons2 &= BOTOES2_DA_ROUPA[self.product]
+        buttons2 &= BOTOES2_DO_PAD
         body[_BUTTONS2_OFFSET] = buttons2
         return body
 
@@ -2413,7 +2410,7 @@ class _GadgetsEstacionados:
             return None
         if par is not None and achado.gadget.par != par:
             logger.info("pad_usb_estacionado_desce", gadget=achado.gadget.gadget,
-                        motivo="outra_roupa")
+                        motivo="outro_par")
             _DESCIDA_AO_BROKER.descer(achado.gadget, dono)
             return None
         return achado.gadget

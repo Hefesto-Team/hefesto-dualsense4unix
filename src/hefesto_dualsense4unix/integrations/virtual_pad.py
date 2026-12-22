@@ -227,7 +227,6 @@ def make_virtual_pad(
     caminho: str | None = None,
     mic_led_sink: Callable[[int | None], bool | None] | None = None,
     mic_mute_sink: Callable[[bool], bool | None] | None = None,
-    roupa: int | None = None,
 ) -> VirtualPad | None:
     from hefesto_dualsense4unix.daemon.subsystems.external_mask import mascara_efetiva
     from hefesto_dualsense4unix.integrations.uhid_gamepad import soltar_os_herdados_do_jogador
@@ -251,7 +250,6 @@ def make_virtual_pad(
             calibration_0x05=calibration_0x05,
             mic_led_sink=mic_led_sink,
             mic_mute_sink=mic_mute_sink,
-            roupa=roupa,
         )
         if uhid is not None:
             _o_pad_nasceu(uhid, resolvido, identity)
@@ -310,7 +308,6 @@ def _try_uhid(
     calibration_0x05: bytes | None = None,
     mic_led_sink: Callable[[int | None], bool | None] | None = None,
     mic_mute_sink: Callable[[bool], bool | None] | None = None,
-    roupa: int | None = None,
 ) -> tuple[VirtualPad | None, str | None]:
     from hefesto_dualsense4unix.integrations.uhid_blueprint import canonical_blueprint
     from hefesto_dualsense4unix.integrations.uhid_gamepad import (
@@ -336,7 +333,6 @@ def _try_uhid(
         calibration_0x05=calibration_0x05,
         mic_led_sink=mic_led_sink,
         mic_mute_sink=mic_mute_sink,
-        roupa=roupa,
     )
     if pad is None:  # pragma: no cover
         return None, "uhid_indisponivel"
@@ -489,17 +485,6 @@ def o_aparelho_mudou(vpad: object, caminho: object, mascara: str) -> bool:
     return vestido != mascara_no_jogo(caminho, mascara, sem_canal=sem_canal)
 
 
-def a_roupa_mudou(vpad: object, roupa: object) -> bool:
-    from hefesto_dualsense4unix.core.numeros_da_sony import roupa_normalizada
-
-    if getattr(vpad, "backend", None) != "uhid":
-        return False
-    vestida = getattr(vpad, "product", None)
-    if not isinstance(vestida, int) or isinstance(vestida, bool):
-        return False
-    return vestida != roupa_normalizada(roupa)
-
-
 __all__ = [
     "CAMINHOS",
     "CAMINHO_DUALSENSE",
@@ -516,7 +501,6 @@ __all__ = [
     "FioDeNascimento",
     "PedidoDePad",
     "VirtualPad",
-    "a_roupa_mudou",
     "caminho_do_vpad",
     "caminho_resolvido",
     "make_virtual_pad",

@@ -93,10 +93,6 @@ _MANIFESTO_GDK = "MicrosoftGame.config"
 _PROFUNDIDADE_DA_PASTA = 6
 _TETO_DE_ENTRADAS = 50_000
 _TETO_DE_BIBLIOTECAS = 4
-_ARQUIVOS_DA_ROUPA = frozenset(
-    {"global-metadata.dat", "incontrol.dll", "rewired_core.dll", "sdl2.dll", "sdl3.dll"}
-)
-_TETO_DE_ASSETS = 8
 
 _BLOCO = 1 << 20
 _SOBRA = 4096
@@ -259,18 +255,13 @@ def declaracoes_do_cache(
     return achados
 
 
-def _bibliotecas_e_manifesto(
-    raiz: Path, roupa: list[Path] | None = None, pastas: list[Path] | None = None
-) -> tuple[list[Path], bool]:
+def _bibliotecas_e_manifesto(raiz: Path) -> tuple[list[Path], bool]:
     bibliotecas: list[Path] = []
-    assets: list[Path] = []
     gdk = False
     visitadas = 0
     pilha: list[tuple[Path, int]] = [(raiz, 0)]
     while pilha:
         pasta, fundo = pilha.pop()
-        if pastas is not None and fundo > 0:
-            pastas.append(pasta)
         try:
             with os.scandir(pasta) as entradas:
                 for entrada in entradas:
@@ -291,25 +282,9 @@ def _bibliotecas_e_manifesto(
                         gdk = True
                     elif nome.startswith("libscepad") and len(bibliotecas) < _TETO_DE_BIBLIOTECAS:
                         bibliotecas.append(Path(entrada.path))
-                    elif roupa is None:
-                        continue
-                    elif nome in _ARQUIVOS_DA_ROUPA:
-                        roupa.append(Path(entrada.path))
-                    elif _ordem_do_asset(nome) is not None:
-                        assets.append(Path(entrada.path))
         except OSError as erro:
             logger.debug("ficha_pasta_do_jogo_ilegivel", pasta=str(pasta), err=str(erro))
-    if roupa is not None:
-        assets.sort(key=lambda p: _ordem_do_asset(p.name.lower()) or 0)
-        roupa.extend(assets[:_TETO_DE_ASSETS])
     return bibliotecas, gdk
-
-
-def _ordem_do_asset(nome: str) -> int | None:
-    if nome == "resources.assets":
-        return -1
-    casou = re.fullmatch(r"sharedassets(\d+)\.assets", nome)
-    return int(casou.group(1)) if casou else None
 
 
 def _janelas(arquivo: Path) -> Iterator[tuple[bytes, bool, bool]]:

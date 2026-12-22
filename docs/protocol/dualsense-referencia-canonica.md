@@ -1171,9 +1171,10 @@ A medição completa, com as cinco janelas e as medianas, está em
 
 **O que o SDL declara ao jogo — MEDIDO em 02/11/2026** (a Forja, sobre a SDL3
 3.4.14 que a Steam distribui): DualSense por USB 250 Hz, por Bluetooth 1000 Hz, e
-**Edge por USB 1000 Hz**. O gamepad virtual deste projeto se declara **Edge**
-(`VPAD_PRODUCT = PID_DUALSENSE_EDGE`, o `0x0DF2` do dono, em `integrations/uhid_gamepad.py`), e o jogo vê 1000 Hz
-declarados.
+**Edge por USB 1000 Hz**. Desde 22/12/2026 (D-2212-O-PAD-VIRTUAL-VESTE-SO-O-DUALSENSE-COMUM) o gamepad virtual
+deste projeto se declara só **DualSense comum** (`VPAD_PRODUCT = PID_DO_PAD`, o `0x0CE6`, em
+`integrations/uhid_gamepad.py`), e o jogo vê 250 Hz declarados. Até ali ele vestia o Edge (`0x0DF2`) e o jogo via
+1000 Hz.
 
 **O que o pad virtual entrega — desde 03/11/2026, toda amostra do físico.** Pelo
 cabo, 250 Hz; pelo rádio, o que o rádio trouxer (as janelas acima: de ~38 a ~392 Hz
@@ -1853,7 +1854,7 @@ cinco canais para um.
 | 4 | o bit `0x10` (autorização do volume do fone) existe neste firmware? | com headset no jack, variar `common[4]` com e sem o bit e ouvir | §2 |
 | 5 | a curva do volume do alto-falante **com** o pré-amp ligado | refazer a curva pelo caminho de hoje; a de 01/08 mediu um código que não existe mais | §3 |
 
-O player LED do jogador 4, a taxa do aparelho nos dois transportes e a taxa que a SDL declara ao vpad Edge (1000 Hz,
+O player LED do jogador 4, a taxa do aparelho nos dois transportes e a taxa que a SDL declara ao Edge (1000 Hz,
 contra a SDL3 3.4.14) estão respondidos na §5.
 
 O critério de paridade entre transportes, e o que já está medido em cada um, mora

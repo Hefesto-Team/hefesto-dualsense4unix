@@ -356,7 +356,7 @@ _GE_RX = re.compile(r"GE-Proton(\d+)-(\d+)")
 
 ENV_DA_PILHA_DE_SOM = "PROTON_ENABLE_MHWILDS_USB_AUDIO"
 
-SDL_DO_EDGE = (3, 4)
+SDL_MEDIDO = (3, 4)
 _SDL_RX = re.compile(r"libSDL3\.so\.0\.(\d+)\.(\d+)$")
 
 TROCAS_DO_GE_POR_APPID = {
@@ -632,14 +632,14 @@ def _sonda_sdl_por_versao(amb: Ambiente) -> Resultado:
     if not achados:
         return Resultado(AUSENTE, "nenhuma libSDL3 no sistema nem no runtime da Steam")
     adiante = [
-        f"SDL {v[0]}.{v[1]}.{v[2]} em {onde}" for onde, v in achados if v[:2] > SDL_DO_EDGE
+        f"SDL {v[0]}.{v[1]}.{v[2]} em {onde}" for onde, v in achados if v[:2] > SDL_MEDIDO
     ]
     if adiante:
         return Resultado(
             QUEBROU,
-            "; ".join(adiante) + f": é posterior ao {SDL_DO_EDGE[0]}.{SDL_DO_EDGE[1]}, o último em "
-            "que o Hefesto mediu o 054c:0df2 do controle virtual (Edge, rumble reforçado, "
-            "paddles); confira a vibração e as teclas traseiras num jogo SDL",
+            "; ".join(adiante) + f": é posterior ao {SDL_MEDIDO[0]}.{SDL_MEDIDO[1]}, o último em "
+            "que o Hefesto mediu o 054c:0ce6 do controle virtual; confira a vibração e os "
+            "gatilhos num jogo SDL",
         )
     return Resultado(OK)
 
@@ -781,7 +781,7 @@ CONTRATOS: tuple[Contrato, ...] = (
         id="sdl-por-versao",
         dono="sdl",
         promessa=(
-            "a libSDL3 que o jogo carrega não passa do 3.4, onde o Hefesto mediu o 054c:0df2 "
+            "a libSDL3 que o jogo carrega não passa do 3.4, onde o Hefesto mediu o 054c:0ce6 "
             "do controle virtual"
         ),
         conferir=(

@@ -3960,7 +3960,7 @@ def test_sdl_depois_do_3_4_avisa_onde_achou(casa_p12: _Casa) -> None:
     casa_p12.sdl("steam:steamrt4_platform_4.0.20260928.262390", "5.0")
     tag, mensagem = _linha(casa_p12.amb, "sdl-por-versao")
     assert tag == "[WARN]", mensagem
-    assert "SDL 3.5.0" in mensagem and "054c:0df2" in mensagem and "paddles" in mensagem
+    assert "SDL 3.5.0" in mensagem and "054c:0ce6" in mensagem and "0df2" not in mensagem
 
 
 def test_sdl_do_sistema_depois_do_3_4_tambem_avisa(casa_p12: _Casa) -> None:

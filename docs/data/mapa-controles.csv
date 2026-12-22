@@ -331,6 +331,7 @@ plataforma.vigia_zumbi,sn30,Vigia de zumbi (link de pé e controle mudo),,não,p
 plataforma.vpad,dualsense,Controle virtual que o Hefesto cria,,sim,sim,tests/unit/test_pads_virtuais.py
 plataforma.vpad,pro,Controle virtual que o Hefesto cria,,parcial,parcial,
 plataforma.vpad,sn30,Controle virtual que o Hefesto cria,,parcial,parcial,
+plataforma.vpad.modelo,dualsense,O controle virtual se apresenta a todo jogo como o DualSense comum,,sim,sim,tests/unit/test_pads_virtuais.py
 toque.touchpad,dualsense,Touchpad — os pontos de toque,gamepad/dualsense,sim,sim,tests/unit/test_entrada_do_controle.py
 toque.touchpad,pro,Touchpad — os pontos de toque,,não,não,
 toque.touchpad,sn30,Touchpad — os pontos de toque,,não,não,

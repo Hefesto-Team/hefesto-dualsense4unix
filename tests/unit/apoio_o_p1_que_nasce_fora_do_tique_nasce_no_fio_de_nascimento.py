@@ -11,7 +11,6 @@ import pytest
 
 from hefesto_dualsense4unix.core import physical_report_reader as prr
 from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
-from hefesto_dualsense4unix.core.numeros_da_sony import roupa_normalizada
 from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 from hefesto_dualsense4unix.daemon.subsystems import coop as coop_mod
@@ -36,12 +35,11 @@ _RESPONDEU = "respondeu"
 
 
 class _Pad:
-    def __init__(self, identity: str | None, flavor: Any, caminho: Any, roupa: Any) -> None:
+    def __init__(self, identity: str | None, flavor: Any, caminho: Any) -> None:
         self.identity = identity
         self.flavor = flavor
         self.backend = "uhid"
         self.caminho = caminho
-        self.product = roupa_normalizada(roupa)
         self.entradas: list[float] = []
         self.parado = False
 
@@ -122,7 +120,7 @@ def mesa(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNames
                 estado.ordem.append(_PRAZO)
             if estado.falhar:
                 return None
-        pad = _Pad(identidade, flavor, kwargs.get("caminho"), kwargs.get("roupa"))
+        pad = _Pad(identidade, flavor, kwargs.get("caminho"))
         estado.pads[str(identidade)] = pad
         return pad
 

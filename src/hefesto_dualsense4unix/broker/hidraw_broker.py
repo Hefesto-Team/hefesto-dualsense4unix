@@ -43,8 +43,8 @@ MAX_LINE_BYTES = 4096
 
 PHYS_VENDOR = 0x054C
 PHYS_PRODUCT = 0x0CE6
-VPAD_PRODUCT = 0x0DF2
-PHYS_PRODUCTS = frozenset({PHYS_PRODUCT, VPAD_PRODUCT})
+EDGE_PRODUCT = 0x0DF2
+PHYS_PRODUCTS = frozenset({PHYS_PRODUCT, EDGE_PRODUCT})
 BUS_USB = 0x0003
 BUS_BT = 0x0005
 ACCEPTED_BUSES = frozenset({BUS_USB, BUS_BT})
@@ -1429,7 +1429,6 @@ PAD_USB_DESCRITORES_SHA256 = frozenset(
     {"4f48767516627510521512af13c20a064877465122b7bcc7cac1f3b608d37994"}
 )
 PAD_USB_VESTIDOS: dict[tuple[int, int], str] = {
-    (PHYS_VENDOR, VPAD_PRODUCT): "DualSense Edge Wireless Controller",
     (PHYS_VENDOR, PHYS_PRODUCT): "DualSense Wireless Controller",
 }
 _SERIAL_DO_PAD_RE = re.compile(r"^hefesto-pad-(?:[0-9]{2}-)?[0-9a-f]{12}$")
@@ -1870,7 +1869,7 @@ class _PadNaGraca:
     gadget: str
     porta: Any
     uid: int | None
-    roupa: tuple[Any, ...]
+    feitio: tuple[Any, ...]
     prazo: float
 
 
@@ -2030,7 +2029,7 @@ class BrokerState:
         self._pad_ops = pad_ops if pad_ops is not None else PadUsbOps()
         self.pads_by_conn: dict[int, dict[str, int]] = {}
         self._serial_do_gadget: dict[str, str] = {}
-        self._roupa_do_gadget: dict[str, tuple[Any, ...]] = {}
+        self._feitio_do_gadget: dict[str, tuple[Any, ...]] = {}
         self._pads_na_graca: dict[str, _PadNaGraca] = {}
         self.entregue = False
         self.herdados: set[str] = set()
@@ -2951,8 +2950,8 @@ class BrokerState:
                 or not isinstance(product, int) or isinstance(product, bool) \
                 or (vendor, product) not in PAD_USB_VESTIDOS:
             return ({"ok": False, "cmd": cmd, "error": "reject_bad_product"}, None)
-        roupa = (vendor, product, hashlib.sha256(descritor).hexdigest())
-        herdado = self._herdar_da_graca(conn_id, serial, roupa)
+        feitio = (vendor, product, hashlib.sha256(descritor).hexdigest())
+        herdado = self._herdar_da_graca(conn_id, serial, feitio)
         if herdado is not None:
             return herdado
         if serial in self._serial_do_gadget.values():
@@ -3000,7 +2999,7 @@ class BrokerState:
                     None)
         self.pads_by_conn.setdefault(conn_id, {})[nome] = porta
         self._serial_do_gadget[nome] = serial
-        self._roupa_do_gadget[nome] = (*roupa, uid_do_pad)
+        self._feitio_do_gadget[nome] = (*feitio, uid_do_pad)
         self._log("pad_usb_montado", gadget=nome, udc=udcs[0], porta=porta, conn=conn_id)
         return ({"ok": True, "cmd": cmd, "gadget": nome, "porta": porta, "udc": udcs[0]}, fd)
 
@@ -3011,7 +3010,7 @@ class BrokerState:
             return {"ok": False, "cmd": cmd, "error": "reject_not_held"}
         porta = pads.pop(gadget)
         self._serial_do_gadget.pop(gadget, None)
-        self._roupa_do_gadget.pop(gadget, None)
+        self._feitio_do_gadget.pop(gadget, None)
         try:
             self._pad_ops.desmontar(gadget, porta)
         except OSError as exc:
@@ -3027,7 +3026,7 @@ class BrokerState:
 
     def _desmontar_agora(self, gadget: str, porta: Any, conn_id: int | None) -> None:
         self._serial_do_gadget.pop(gadget, None)
-        self._roupa_do_gadget.pop(gadget, None)
+        self._feitio_do_gadget.pop(gadget, None)
         try:
             self._pad_ops.desmontar(gadget, porta)
         except OSError as exc:
@@ -3039,24 +3038,24 @@ class BrokerState:
         prazo = self._relogio_da_sessao() + GRACA_DO_PAD_USB_S
         for gadget, porta in sorted(self.pads_by_conn.pop(conn_id, {}).items()):
             serial = self._serial_do_gadget.get(gadget)
-            roupa = self._roupa_do_gadget.get(gadget)
-            if serial is None or roupa is None:
+            feitio = self._feitio_do_gadget.get(gadget)
+            if serial is None or feitio is None:
                 self._desmontar_agora(gadget, porta, conn_id)
                 continue
             self._pads_na_graca[serial] = _PadNaGraca(
-                gadget=gadget, porta=porta, uid=roupa[-1], roupa=roupa[:-1], prazo=prazo
+                gadget=gadget, porta=porta, uid=feitio[-1], feitio=feitio[:-1], prazo=prazo
             )
             self._log("pad_usb_na_graca", gadget=gadget, conn=conn_id,
                       segundos=GRACA_DO_PAD_USB_S)
 
     def _herdar_da_graca(
-        self, conn_id: int, serial: str, roupa: tuple[Any, ...]
+        self, conn_id: int, serial: str, feitio: tuple[Any, ...]
     ) -> tuple[dict[str, object], int | None] | None:
         na_graca = self._pads_na_graca.pop(serial, None)
         if na_graca is None:
             return None
         uid = self.uid_autorizado()
-        if na_graca.roupa != roupa or uid is None or uid != na_graca.uid:
+        if na_graca.feitio != feitio or uid is None or uid != na_graca.uid:
             self._desmontar_agora(na_graca.gadget, na_graca.porta, None)
             return None
         try:

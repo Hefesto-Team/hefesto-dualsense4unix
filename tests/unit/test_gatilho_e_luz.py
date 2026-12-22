@@ -2666,12 +2666,11 @@ class _RelogioG7:
         return self.t
 
 
-def _pad_em_sessao(mesa: _MesaG7, player: int, modo: str, caminho: str) -> UhidDualSense:
+def _pad_em_sessao(mesa: _MesaG7, player: int, caminho: str) -> UhidDualSense:
     relogio = _RelogioG7()
     ralos = (gamepad.make_primary_replica_sinks(mesa.daemon)
              if player == 1 else CoopManager(mesa.daemon)._make_player_replica_sinks(MACS_G7[player]))
-    pad = UhidDualSense(player=player, identity=MACS_G7[player], product=PRODUTO[modo],
-                        time_fn=relogio, sleep_fn=lambda _s: None, **ralos)
+    pad = UhidDualSense(player=player, identity=MACS_G7[player], time_fn=relogio, sleep_fn=lambda _s: None, **ralos)
     if caminho == "gadget":
         pad._gadget = _GadgetDoPad(cliente=None, fd=-1, gadget="g", serial=f"hefesto-pad-{player}")
     pad._handle_event(struct.pack("<I", UHID_START))
@@ -2699,15 +2698,14 @@ def _o_jogo_escreve(pad: UhidDualSense, caminho: str, report: bytes) -> None:
 
 @pytest.mark.usefixtures("_sem_os_nos_de_entrada_da_maquina")
 @pytest.mark.parametrize("caminho", ["uhid", "gadget"])
-@pytest.mark.parametrize("modo", ["dualsense", "edge"])
 @pytest.mark.parametrize("aparelho", ["dualsense", "edge"])
 def test_quatro_controles_no_cabo_e_no_radio_seguem_cada_um_com_o_seu(
-    registro_g7: Any, aparelho: str, modo: str, caminho: str
+    registro_g7: Any, aparelho: str, caminho: str
 ) -> None:
     mesa = _MesaG7(registro_g7, JOGADORES_G7, VIA_DA_MESA_MISTURADA, PRODUTO[aparelho])
     mesa.lancar(_perfil_do_diario(JOGADORES_G7))
     mesa.autoridade("game")
-    pads = {n: _pad_em_sessao(mesa, n, modo, caminho) for n in JOGADORES_G7}
+    pads = {n: _pad_em_sessao(mesa, n, caminho) for n in JOGADORES_G7}
     marcas = {n: len(mesa.nos[n].numeros) for n in JOGADORES_G7}
 
     for pad in pads.values():
@@ -2740,7 +2738,7 @@ def test_o_controle_sai_e_volta_com_o_jogo_aberto_e_o_jogo_reabre(registro_g7: A
     assert _o_que_o_controle_mostra(mesa, 2) == (CORES[2], mesa.numero(2))
 
     for _vez in range(2):
-        pad = _pad_em_sessao(mesa, 1, "dualsense", "uhid")
+        pad = _pad_em_sessao(mesa, 1, "uhid")
         _o_jogo_escreve(pad, "uhid", _report_do_jogo(NENHUMA, (0, 0, 0)))
         assert _o_que_o_controle_mostra(mesa, 1) == (CORES[1], mesa.numero(1))
         pad._handle_event(struct.pack("<I", UHID_CLOSE))
@@ -2841,7 +2839,7 @@ def test_a_cor_automatica_do_sdl_e_o_preto_depois_nao_apagam_a_barra(
     mesa.lancar(_perfil_do_diario(JOGADORES_G7, modo_da_luz=modo_da_luz))
     mesa.autoridade("game")
     da_tela = {n: mesa.resolvido(n).led for n in JOGADORES_G7}
-    pads = {n: _pad_em_sessao(mesa, n, "dualsense", caminho) for n in JOGADORES_G7}
+    pads = {n: _pad_em_sessao(mesa, n, caminho) for n in JOGADORES_G7}
 
     import structlog
 
@@ -2871,7 +2869,7 @@ def test_so_o_modo_automatico_deixa_o_jogo_mudar_a_barra(
     mesa = _MesaG7(registro_g7, (1, 2), {1: vias[0], 2: vias[1]})
     mesa.lancar(_perfil_do_diario((1, 2)))
     mesa.autoridade("game")
-    pad = _pad_em_sessao(mesa, 2, "dualsense", "uhid")
+    pad = _pad_em_sessao(mesa, 2, "uhid")
 
     mesa.ctl.set_game_output_for(MACS_G7[1], led=COR_DO_JOGO)
     _o_jogo_pinta(pad, "uhid", COR_DO_JOGO)

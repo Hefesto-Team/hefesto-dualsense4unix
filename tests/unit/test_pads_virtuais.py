@@ -149,11 +149,8 @@ import pathlib
 import datetime as dt
 import hashlib
 import struct
-from hefesto_dualsense4unix.core.numeros_da_sony import ROUPA_EDGE
-from hefesto_dualsense4unix.core.numeros_da_sony import ROUPA_FORA_DO_JOGO
 from hefesto_dualsense4unix.core.numeros_da_sony import VENDOR_SONY
 from hefesto_dualsense4unix.daemon import launch_env as le
-from hefesto_dualsense4unix.integrations import a_roupa_do_jogo as rj
 from hefesto_dualsense4unix.integrations import cura_por_estrada
 from hefesto_dualsense4unix.integrations.uhid_blueprint import canonical_blueprint
 from hefesto_dualsense4unix.profiles.schema import MatchCriteria
@@ -242,11 +239,9 @@ from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import TETO_DO
 from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import _guardar_o_lado_do_jogo
 from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import _tique as _tique_v28
 from tests.unit.apoio_o_ensaio_do_gadget import Mesa
-from hefesto_dualsense4unix.core.numeros_da_sony import ROUPA_COMUM
-from hefesto_dualsense4unix.daemon import lifecycle as lc
-from hefesto_dualsense4unix.integrations.steam_launch_options import IGNORE_SIGNATURE
 from hefesto_dualsense4unix.integrations import o_cabo_em_espera
 from hefesto_dualsense4unix.integrations.uhid_gamepad import DUALSENSE_VENDOR
+from hefesto_dualsense4unix.integrations.uhid_gamepad import VPAD_PRODUCT
 from hefesto_dualsense4unix.integrations.uhid_gamepad import vpad_mac
 from hefesto_dualsense4unix.integrations.uhid_gamepad import vpad_macs_do_aparelho
 from tests.unit.apoio_dois_vpads_nunca_tem_o_mesmo_mac import KernelDoHidPlaystation
@@ -1527,7 +1522,7 @@ def test_o_pro_sentado_sai_da_vista_do_jogo_pelo_ignore(mesa_v2: list[str]) -> N
 
     env = _env("dualsense", mgr.pares_de_fora_escondidos(), fisicos=3)
     assert "0x057e/0x2009" in _ignore(env)
-    assert "0x054c/0x0ce6" in _ignore(env)
+    assert "0x054c/0x0ce6" not in _ignore(env)
     assert "0x057E" not in env.get("PROTON_DISABLE_HIDRAW", "")
 
 
@@ -1726,7 +1721,6 @@ def test_o_default_env_leva_os_pares_da_foto() -> None:
 
     padrao, _estado = le._o_ambiente_padrao(foto)
     assert "0x057e/0x2009" in _ignore(padrao)
-    assert "0x057e/0x2009" in _ignore(le._o_ambiente_do_comum(foto, padrao))
 
 
 @pytest.mark.usefixtures("config_isolado")
@@ -1873,18 +1867,18 @@ class MesaV3:
         sys = raiz / "sys"
         self.sys = sys
         gadget = _usb_device(
-            sys, "devices/platform/vhci_hcd.0/usb3/3-1", serial=SERIAL_DO_PAD
+            sys, "devices/platform/vhci_hcd.0/usb3/3-1", serial=SERIAL_DO_PAD, pid="0ce6"
         )
         self.gadget_usb = gadget
-        self.gadget_hid = gadget / "3-1:1.0" / "0003:054C:0DF2.0010"
+        self.gadget_hid = gadget / "3-1:1.0" / "0003:054C:0CE6.0010"
         _escrever(
             self.gadget_hid / "uevent",
-            _uevent("0003:0000054C:00000DF2", "usb-vhci_hcd.0-1/input0", MAC_DO_PAD),
+            _uevent("0003:0000054C:00000CE6", "usb-vhci_hcd.0-1/input0", MAC_DO_PAD),
         )
-        self.uhid_hid = sys / "devices/virtual/misc/uhid/0003:054C:0DF2.0011"
+        self.uhid_hid = sys / "devices/virtual/misc/uhid/0003:054C:0CE6.0011"
         _escrever(
             self.uhid_hid / "uevent",
-            _uevent("0003:0000054C:00000DF2", "hefesto-vpad-1", MAC_DO_PAD),
+            _uevent("0003:0000054C:00000CE6", "hefesto-vpad-1", MAC_DO_PAD),
         )
         self.bt_hid = sys / "devices/virtual/misc/uhid/0005:054C:0DF2.0012"
         _escrever(
@@ -2146,7 +2140,7 @@ def _descritor() -> bytes:
     return CANONICAL_DESCRIPTOR_USB
 
 
-PAR_DO_PAD = (0x054C, 0x0DF2)
+PAR_DO_PAD = (0x054C, 0x0CE6)
 
 
 def _pedido(serial: str = SERIAL_DO_PAD, descritor: bytes | None = None,
@@ -2873,7 +2867,7 @@ class TestOGetReportEOHidrawDoGadget:
         series = {}
 
         def aparelho(nome: str, usb_device: Path, serial: str) -> None:
-            hid = usb_device / f"{usb_device.name}:1.0" / "0003:054C:0DF2.0001"
+            hid = usb_device / f"{usb_device.name}:1.0" / "0003:054C:0CE6.0001"
             hid.mkdir(parents=True)
             (classe / nome).mkdir()
             (classe / nome / "device").symlink_to(hid)
@@ -2918,7 +2912,7 @@ def _usb_da_mesa(
 @pytest.fixture
 def mesa_do_som(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     sysfs = tmp_path / "sys"
-    _usb_da_mesa(sysfs, "devices/platform/vhci_hcd.0/usb3", "3-1", vid="054c", pid="0df2",
+    _usb_da_mesa(sysfs, "devices/platform/vhci_hcd.0/usb3", "3-1", vid="054c", pid="0ce6",
                 dev="189:257", serial=pad_usb.serial_do_pad("02:fe:00:80:00:01"))
     _usb_da_mesa(sysfs, "devices/pci0000:00/0000:00:14.0/usb1", "1-2", vid="046d",
                 pid="c52b", dev="189:2")
@@ -2972,7 +2966,7 @@ class TestOSomSeAncoraNoGadget:
         assert len(controles) == 1
         c = controles[0]
         assert (c.container_vid, c.container_pid, c.bus, c.dev, c.usec) == (
-            0x054C, 0x0DF2, 3, 2, 1234567,
+            0x054C, 0x0CE6, 3, 2, 1234567,
         )
 
 
@@ -2985,7 +2979,7 @@ def test_o_alto_falante_ancora_o_no_do_aparelho_no_gadget_dele(
     mesa_v3 = h.mesa.__wrapped__(monkeypatch, tmp_path)  # type: ignore[attr-defined]
     monkeypatch.setattr(pad_usb, "_INTERFACE_DO_APARELHO", {})
     _usb_da_mesa(mesa_v3.sysfs, "devices/platform/vhci_hcd.0/usb5", "5-1", vid="054c",
-                 pid="0df2", dev="189:513", serial=pad_usb.serial_do_pad("02:fe:00:80:00:03"))
+                 pid="0ce6", dev="189:513", serial=pad_usb.serial_do_pad("02:fe:00:80:00:03"))
     interface = "/devices/platform/vhci_hcd.0/usb5/5-1/5-1:1.0"
     pad_usb.registrar_gadget(h._P3, interface)
     for uniq, lugar in ((h._P3, 3), (h._P4, 4)):
@@ -2993,7 +2987,7 @@ def test_o_alto_falante_ancora_o_no_do_aparelho_no_gadget_dele(
     mesa_v3.volta(h._Controle(h._P3, "bt", "/dev/hidraw3"), h._Controle(h._P4, "bt", "/dev/hidraw4"))
     assert h._ancora_do_aparelho(mesa_v3.servidor, h._P3) == interface
     assert mesa_v3.servidor.do_nome(eh.nome_do_endpoint(h._P4)) == [], "sem porta, sem endpoint"
-    do_gadget = [c for c in mesa_v3.registro() if c.container_pid == 0x0DF2]
+    do_gadget = [c for c in mesa_v3.registro() if c.bus == 5]
     assert [(c.bus, c.dev) for c in do_gadget] == [(5, 2)]
 
 
@@ -9919,9 +9913,17 @@ _EXE_DO_FICTICIO07 = (
 )
 
 
-ENV_DO_FICTICIO07: dict[str, str] = {
-    "PROTON_DISABLE_HIDRAW": "0x054C/0x0CE6",
-    "SDL_GAMECONTROLLER_IGNORE_DEVICES": "0x054c/0x0ce6,0x28de/0x11ff",
+_EXE_QUE_SO_NOMEIA_O_EDGE = (
+    b"MZ\0" + "DualSense Edge Wireless Controller".encode("utf-16-le")
+    + b"\0\0\x4c\x05\xf2\x0d\0"
+)
+
+
+O_PAD_VESTE_SO_O_COMUM = "plataforma.vpad.modelo: D-2212-O-PAD-VIRTUAL-VESTE-SO-O-DUALSENSE-COMUM"
+
+
+ENV_DO_COMUM: dict[str, str] = {
+    "SDL_GAMECONTROLLER_IGNORE_DEVICES": "0x28de/0x11ff",
     "__GL_SHADER_DISK_CACHE": "1",
     "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP": "1",
     "SDL_GAMECONTROLLER_USE_BUTTON_LABELS": "0",
@@ -9940,60 +9942,80 @@ SHA_DOS_FEATURES = {
 }
 
 
-@pytest.fixture
-def _cache_limpo() -> Any:
-    rj._CACHE.clear()
-    yield
-    rj._CACHE.clear()
+_OS_JOGOS_QUE_PEDIAM_O_EDGE = {"biblioteca-sony": _EXE_DO_FICTICIO07,
+                               "so-nomeia-o-edge": _EXE_QUE_SO_NOMEIA_O_EDGE}
 
 
-def _o_ficticio07(tmp_path: Path) -> Path:
+def _o_jogo(tmp_path: Path, exe: bytes) -> Path:
     raiz = tmp_path / "Ficticio07Adventure"
-    exe = raiz / "GameApp" / "Binaries" / "Win64" / "GameApp-Win64-Shipping.exe"
-    exe.parent.mkdir(parents=True)
-    exe.write_bytes(_EXE_DO_FICTICIO07)
+    arquivo = raiz / "GameApp" / "Binaries" / "Win64" / "GameApp-Win64-Shipping.exe"
+    arquivo.parent.mkdir(parents=True)
+    arquivo.write_bytes(exe)
     return raiz
 
 
-@pytest.mark.usefixtures("_cache_limpo")
-def test_o_ficticio07_veste_o_edge(tmp_path: Path) -> None:
-    raiz = _o_ficticio07(tmp_path)
-
-    assert rj.roupa_do_jogo(raiz) == ("0df2", "a biblioteca Sony (WinDualSense) pede o Edge")
-    assert rj.roupa_do_jogo(raiz, no_steam_input=True)[0] == "0df2"
-    assert rj.roupa_do_jogo(raiz, modo_xbox=True)[0] == "0df2"
+def _o_que_nasceu(evento: bytes) -> tuple[int, int, int, int]:
+    _tamanho, barramento = struct.unpack("<HH", evento[260:264])
+    vendor, produto, versao, _pais = struct.unpack("<IIII", evento[264:280])
+    return vendor, produto, versao, barramento
 
 
-@pytest.mark.usefixtures("_cache_limpo")
+@pytest.mark.parametrize("via", ["cabo", "radio"])
 @pytest.mark.parametrize("jogador", JOGADORES)
-def test_o_pad_do_ficticio07_e_o_edge_de_hoje(jogador: int) -> None:
+def test_nenhum_caminho_do_pad_virtual_nasce_edge(
+    gravador: Gravador, tmp_path: Path, jogador: int, via: str
+) -> None:
+    from hefesto_dualsense4unix.broker import hidraw_broker as broker
+    from hefesto_dualsense4unix.integrations.uinput_gamepad import FLAVORS
+
+    blueprint = canonical_blueprint()
+    identidade = f"{'aa:bb:cc' if via == 'cabo' else '02:fe:00'}:00:00:{jogador:02x}"
+    pelo_molde = uhid_gamepad.UhidDualSense.for_flavor(
+        "dualsense", player=jogador, blueprint=blueprint, identity=identidade)
+    assert pelo_molde is not None
+    assert _o_que_nasceu(pelo_molde._create2_event(blueprint["descriptor"])) == (
+        VENDOR_SONY, 0x0CE6, 0x0100, 0x03), O_PAD_VESTE_SO_O_COMUM
+
+    pad = uhid_gamepad.UhidDualSense(player=jogador, blueprint=blueprint, identity=identidade)
+    try:
+        assert pad.start() is True, f"plataforma.vpad do P{jogador} pelo {via}"
+    finally:
+        pad.stop()
+    assert [(p["vendor"], p["product"]) for p in gravador.pedidos] == [(VENDOR_SONY, 0x0CE6)], (
+        f"{O_PAD_VESTE_SO_O_COMUM}: o gadget do P{jogador} pediu {gravador.pedidos}")
+    criado = Path(uhid_gamepad.UHID_NODE).read_bytes()
+    assert _o_que_nasceu(criado[:280]) == (VENDOR_SONY, 0x0CE6, 0x0100, 0x03), (
+        f"{O_PAD_VESTE_SO_O_COMUM}: o uhid do P{jogador} nasceu fora do comum")
+
+    assert [p for _v, p in broker.PAD_USB_VESTIDOS] == [0x0CE6], O_PAD_VESTE_SO_O_COMUM
+    assert FLAVORS["dualsense"]["product"] == 0x0CE6, O_PAD_VESTE_SO_O_COMUM
+
+
+@pytest.mark.parametrize("jogador", JOGADORES)
+def test_o_pad_virtual_e_o_comum_de_hoje(jogador: int) -> None:
     blueprint = canonical_blueprint()
     pad = uhid_gamepad.UhidDualSense.for_flavor(
         "dualsense", player=jogador, blueprint=blueprint,
-        identity=f"aa:bb:cc:00:00:{jogador:02x}", roupa=ROUPA_EDGE)
+        identity=f"aa:bb:cc:00:00:{jogador:02x}")
     assert pad is not None
     evento = pad._create2_event(blueprint["descriptor"])
     nome = evento[4:132].rstrip(b"\0").decode()
-    tamanho, barramento = struct.unpack("<HH", evento[260:264])
-    vendor, produto, versao, _pais = struct.unpack("<IIII", evento[264:280])
+    tamanho = struct.unpack("<H", evento[260:262])[0]
     descritor = evento[280:280 + tamanho]
 
     assert nome == f"DualSense Wireless Controller (Hefesto P{jogador})"
     assert evento[132:196].rstrip(b"\0") == b"hefesto-vpad"
-    assert (vendor, produto, versao, barramento) == (VENDOR_SONY, 0x0DF2, 0x0100, 0x03)
     assert (tamanho, hashlib.sha256(descritor).hexdigest()) == (289, SHA_DO_DESCRITOR)
     for numero, sha in SHA_DOS_FEATURES.items():
         assert hashlib.sha256(blueprint["features"][numero]).hexdigest() == sha, hex(numero)
 
 
-@pytest.mark.usefixtures("_cache_limpo")
 @pytest.mark.parametrize("vpads", [1, 2, 4])
-def test_a_env_do_ficticio07_e_a_de_hoje(vpads: int) -> None:
+def test_a_env_do_pad_e_a_do_comum(vpads: int) -> None:
     base: dict[str, Any] = {"native_mode": False, "emulation_enabled": True, "flavor": "dualsense",
                             "backends": ["uhid"] * vpads, "fisicos": vpads}
 
-    assert le.compose_env(**base) == ENV_DO_FICTICIO07
-    assert le.compose_env(**base, roupa=ROUPA_EDGE) == ENV_DO_FICTICIO07
+    assert le.compose_env(**base) == ENV_DO_COMUM, O_PAD_VESTE_SO_O_COMUM
 
 
 def _perfil_do_ficticio07() -> Profile:
@@ -10015,14 +10037,15 @@ def _daemon_uhid() -> SimpleNamespace:
     )
 
 
-@pytest.mark.usefixtures("_cache_limpo")
-@pytest.mark.parametrize("dono", [False, True], ids=["sem-o-dono", "com-o-dono"])
-def test_o_arquivo_do_ficticio07_sai_o_de_hoje(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dono: bool
+@pytest.mark.parametrize("jogo", sorted(_OS_JOGOS_QUE_PEDIAM_O_EDGE))
+def test_o_jogo_que_pedia_o_edge_recebe_o_comum(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, jogo: str
 ) -> None:
+    from hefesto_dualsense4unix.integrations import prontuario_dos_jogos
+
     pasta = tmp_path / "launch_env"
     pasta.mkdir()
-    raiz = _o_ficticio07(tmp_path)
+    raiz = _o_jogo(tmp_path, _OS_JOGOS_QUE_PEDIAM_O_EDGE[jogo])
     agora = dt.datetime(2026, 10, 22, 20, 7, 16)
     monkeypatch.setattr(le, "launch_env_dir", lambda ensure=False: pasta)
     monkeypatch.setattr(le, "_ESCREVENTE", None)
@@ -10031,46 +10054,39 @@ def test_o_arquivo_do_ficticio07_sai_o_de_hoje(
     monkeypatch.setattr(le, "_device_ks_nos_lancadores", dict)
     monkeypatch.setattr(le, "steam_input_appids", lambda path=None: set())
     monkeypatch.setattr(le, "_steam_profiles", lambda d: [(FICTICIO07, _perfil_do_ficticio07())])
-    monkeypatch.setattr(le, "_o_dono_esconde", lambda daemon: dono)
     monkeypatch.setattr(cura_por_estrada, "curar_todas_as_estradas", lambda **k: [])
-    monkeypatch.setattr(rj, "roupas_dos_jogos",
-                        lambda home=None, **k: {str(FICTICIO07): rj.roupa_do_jogo(raiz)})
+    monkeypatch.setattr(prontuario_dos_jogos, "jogos_instalados",
+                        lambda home=None, **k: [(str(FICTICIO07), "Ficticio07", raiz)])
 
     le.materialize_launch_env(_daemon_uhid())
 
     texto = (pasta / f"steam_app_{FICTICIO07}.env").read_text(encoding="utf-8")
     valores = dict(
         linha.split("=", 1) for linha in texto.splitlines() if linha and not linha.startswith("#"))
-    assert valores == ENV_DO_FICTICIO07
-    assert "# roupa:" not in texto, "o Edge nunca leva a linha da roupa"
-    assert le.roupa_gravada(FICTICIO07, pasta) == ROUPA_EDGE
+    assert valores == ENV_DO_COMUM, f"{O_PAD_VESTE_SO_O_COMUM}: o jogo {jogo} mudou a env"
+    nomes = sorted(p.name for p in pasta.iterdir())
+    assert nomes == ["default.env", f"steam_app_{FICTICIO07}.env"]
+    for nome in nomes:
+        escrito = (pasta / nome).read_text(encoding="utf-8").lower()
+        assert "0df2" not in escrito, f"{O_PAD_VESTE_SO_O_COMUM}: o jogo {jogo} vestiu o Edge"
 
 
-@pytest.mark.usefixtures("_cache_limpo")
 @pytest.mark.parametrize("jogador", JOGADORES)
-def test_o_pad_do_ficticio07_pede_o_gadget(
-    gravador: Gravador, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-    jogador: int,
-) -> None:
-    quirks = tmp_path / "quirks"
-    quirks.write_text("054c:0ce6:gn\n", encoding="ascii")
-    monkeypatch.setattr(uhid_gamepad, "QUIRK_DO_PAR",
-                        lambda par: pad_usb.o_par_tem_a_quirk_que_atrasa(par, str(quirks)))
+def test_o_pad_pede_o_gadget_do_comum(gravador: Gravador, jogador: int) -> None:
     pad = uhid_gamepad.UhidDualSense(
-        player=jogador, product=ROUPA_EDGE, blueprint=canonical_blueprint(),
+        player=jogador, blueprint=canonical_blueprint(),
         identity=f"aa:bb:cc:00:00:{jogador:02x}")
     try:
         assert pad.start() is True
     finally:
         pad.stop()
 
-    assert [(p["vendor"], p["product"]) for p in gravador.pedidos] == [(VENDOR_SONY, ROUPA_EDGE)]
+    assert [(p["vendor"], p["product"]) for p in gravador.pedidos] == [(VENDOR_SONY, 0x0CE6)]
 
 
-@pytest.mark.usefixtures("_cache_limpo")
-def test_o_que_o_ficticio07_escreve_chega_ao_controle(fake_uhid: _FakeFd) -> None:
+def test_o_que_o_jogo_escreve_chega_ao_controle(fake_uhid: _FakeFd) -> None:
     sinks = _Sinks()
-    pad, relogio = _pad_em_sessao(fake_uhid, product=ROUPA_EDGE, **sinks.kwargs())
+    pad, relogio = _pad_em_sessao(fake_uhid, **sinks.kwargs())
     fake_uhid.reads.append(_output_event(_edge_report(flag0=0x03, weak=0x40, strong=0xC0)))
     fake_uhid.reads.append(_output_event(_edge_report(
         flag0=0x0C, flag1=0x14, trigger_r=_BLOCO_R, trigger_l=_BLOCO_L,
@@ -11563,14 +11579,14 @@ def test_o_dualsense_comum_nao_ganha_traseira(radio: bool) -> None:
 
 @pytest.mark.usefixtures("_so_o_caminho_do_botao")
 @pytest.mark.parametrize("mascara", MASCARAS_V23)
-def test_o_pad_do_hefesto_repete_o_byte_do_fisico(
+def test_o_pad_comum_nao_leva_as_traseiras_nem_os_fn_do_edge(
     mascara: int, fazer_uhid: Callable[[int], tuple[UhidDualSense, list[bytes]]]
 ) -> None:
     pad, reports = fazer_uhid(1)
-    pad.forward_buttons(_nomes(mascara))
-    assert _bits_do_pad(reports) == mascara
+    pad.forward_buttons(_nomes(mascara) | {"ps"})
+    assert reports[-1][10] == 0x01, O_PAD_VESTE_SO_O_COMUM
     pad.forward_buttons(frozenset())
-    assert _bits_do_pad(reports) == 0
+    assert reports[-1][10] == 0
 
 
 def _daemon_do_p1_v23(pad: Any, controle: Any) -> SimpleNamespace:
@@ -11587,7 +11603,7 @@ def _daemon_do_p1_v23(pad: Any, controle: Any) -> SimpleNamespace:
 @pytest.mark.usefixtures("_so_o_caminho_do_botao")
 @pytest.mark.parametrize("radio", [False, True], ids=["cabo", "radio"])
 @pytest.mark.parametrize("mascara", MASCARAS_V23)
-def test_o_p1_edge_entrega_as_traseiras_e_os_fn_ao_jogo(
+def test_o_p1_edge_nao_poe_bit_do_edge_no_pad_comum(
     mascara: int,
     radio: bool,
     fazer_uhid: Callable[[int], tuple[UhidDualSense, list[bytes]]],
@@ -11595,14 +11611,15 @@ def test_o_p1_edge_entrega_as_traseiras_e_os_fn_ao_jogo(
     pad, reports = fazer_uhid(1)
     backend = _backend(_edge(mascara, radio=radio), evdev=False)
     estado = backend.read_state()
+    assert estado.buttons_pressed & frozenset(NOMES.values()) == _nomes(mascara)
     gp.dispatch_gamepad(cast(Any, _daemon_do_p1_v23(pad, backend)), estado, frozenset())
-    assert _bits_do_pad(reports) == mascara
+    assert _bits_do_pad(reports) == 0, O_PAD_VESTE_SO_O_COMUM
 
 
 @pytest.mark.usefixtures("_so_o_caminho_do_botao")
 @pytest.mark.parametrize("radio", [False, True], ids=["cabo", "radio"])
 @pytest.mark.parametrize("mascara", MASCARAS_V23)
-def test_o_edge_do_p2_ao_p4_entrega_as_traseiras_e_os_fn_ao_jogo(
+def test_o_edge_do_p2_ao_p4_nao_poe_bit_do_edge_no_pad_comum(
     mascara: int,
     radio: bool,
     fazer_uhid: Callable[[int], tuple[UhidDualSense, list[bytes]]],
@@ -11628,7 +11645,7 @@ def test_o_edge_do_p2_ao_p4_entrega_as_traseiras_e_os_fn_ao_jogo(
         )
     }
     gerente.forward_all()
-    assert _bits_do_pad(reports) == mascara
+    assert _bits_do_pad(reports) == 0, O_PAD_VESTE_SO_O_COMUM
 
 
 @pytest.mark.usefixtures("_so_o_caminho_do_botao")
@@ -11872,7 +11889,7 @@ def ensaio_v25(
     monkeypatch.setattr(
         ponte_tentativa, "gesto_deixou_de_pe",
         lambda daemon, **campos: escada.de_pe.append(campos))
-    velho = _Pad(None, "dualsense", vp.CAMINHO_DUALSENSE, ROUPA_FORA_DO_JOGO)
+    velho = _Pad(None, "dualsense", vp.CAMINHO_DUALSENSE)
     mesa.daemon._gamepad_device = velho
     mesa.daemon.config.gamepad_emulation_enabled = True
     return SimpleNamespace(m=mesa, diario=diario, luzes=luzes, escada=escada, velho=velho)
@@ -11925,7 +11942,7 @@ def test_o_ps_r3_com_o_fio_que_falha_acusa_com_a_ponte_que_ficou(
 def test_dois_apertos_no_meio_do_voo_andam_dois_degraus(ensaio_v25: SimpleNamespace) -> None:
     b = ensaio_v25
     daemon = b.m.daemon
-    daemon._gamepad_device = _Pad(None, "nintendo", None, ROUPA_FORA_DO_JOGO)
+    daemon._gamepad_device = _Pad(None, "nintendo", None)
     daemon.config.gamepad_flavor = "nintendo"
     daemon.config.gamepad_caminho = None
     gesto = hotkey.build_next_bridge_callback(daemon)
@@ -12058,7 +12075,7 @@ def ensaio_v26(mesa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Simple
     tabelas: list[Any] = []
     monkeypatch.setattr(mesa.daemon, "_devolver_as_tabelas_do_perfil",
                         lambda: tabelas.append(mesa.daemon._gamepad_device))
-    velho = _Pad(None, "dualsense", vp.CAMINHO_DUALSENSE, None)
+    velho = _Pad(None, "dualsense", vp.CAMINHO_DUALSENSE)
     mesa.daemon._gamepad_device = velho
     mesa.daemon.config.gamepad_emulation_enabled = True
     return SimpleNamespace(m=mesa, velho=velho, gravadas=gravadas, tabelas=tabelas)
@@ -13216,502 +13233,6 @@ def test_o_stop_que_espera_nao_espera_o_pedido_que_ja_respondeu(
         _fechar(m, pads)
 
 
-_METADATA = "Jogo_Data/il2cpp_data/Metadata/global-metadata.dat"
-
-
-_INCONTROL = "Jogo_Data/Managed/InControl.dll"
-
-
-_REWIRED = "Jogo_Data/Managed/Rewired_Core.dll"
-
-
-_ASSETS = "Jogo_Data/sharedassets0.assets"
-
-
-_PERFIS_DO_COMUM = b"\0".join([
-    b"InControl.NativeDeviceProfiles",
-    b"PlayStation5USBWindowsNativeProfile",
-    b"PlayStation5BluetoothWindowsNativeProfile",
-    b"PlayStation4WindowsNativeProfile",
-    b"SDLPlayStation5NativeProfile",
-    b"DualSenseMFiNativeProfile",
-])
-
-
-_HORI = b"\0".join([
-    b"HoriEdgeFightingStickWindowsNativeProfile",
-    b"HoriFightingEdgeArcadeStickPlayStation5NativeProfile",
-])
-
-
-_PERFIL_DO_EDGE = b"PlayStation5EdgeUSBWindowsNativeProfile"
-
-
-def _u16(texto: str) -> bytes:
-    return texto.encode("utf-16-le")
-
-
-def _jogo(tmp_path: Path, arquivos: dict[str, bytes]) -> Path:
-    raiz = tmp_path / "Jogo"
-    raiz.mkdir(exist_ok=True)
-    for relativo, conteudo in arquivos.items():
-        caminho = raiz / relativo
-        caminho.parent.mkdir(parents=True, exist_ok=True)
-        caminho.write_bytes(b"\0" + conteudo + b"\0")
-    return raiz
-
-
-@pytest.mark.parametrize("onde", [_METADATA, _INCONTROL])
-def test_o_incontrol_so_do_comum_veste_o_0ce6(tmp_path: Path, onde: str) -> None:
-    raiz = _jogo(tmp_path, {onde: _PERFIS_DO_COMUM + b"\0" + _HORI, "Jogo.exe": b"MZ"})
-
-    roupa, fonte = rj.roupa_do_jogo(raiz)
-
-    assert roupa == rj.ROUPA_DO_COMUM, fonte
-    assert Path(onde).name in fonte, "a fonte nomeia o arquivo que declarou"
-
-
-@pytest.mark.parametrize(
-    ("arquivos", "esperada"),
-    [
-        ({_METADATA: _PERFIL_DO_EDGE}, "0df2"),
-        ({_INCONTROL: b"DualSenseEdgeNativeProfile"}, "0df2"),
-        ({_METADATA: _PERFIS_DO_COMUM + b"\0" + _PERFIL_DO_EDGE}, "0ce6"),
-        ({_METADATA: _PERFIS_DO_COMUM, _INCONTROL: b"DualSenseEdgeNativeProfile"}, "0ce6"),
-        ({_METADATA: _PERFIS_DO_COMUM + b"\0" + _HORI}, "0ce6"),
-        ({_METADATA: _HORI}, "0ce6"),
-        ({"Jogo.exe": b"MZ\x4c\x05\xf2\x0d"}, "0df2"),
-        ({_METADATA: _PERFIS_DO_COMUM, "Jogo.exe": b"MZ\x4c\x05\xf2\x0d"}, "0ce6"),
-        ({"Jogo.exe": b"MZ\x4c\x05\xe6\x0c"}, "0ce6"),
-        ({"Jogo.exe": b"MZ\x4c\x05\xe6\x0c\0\0\x4c\x05\xf2\x0d"}, "0ce6"),
-    ],
-    ids=["so-o-perfil-do-edge", "so-o-edge-no-mono", "perfil-dos-dois", "dois-no-mono",
-         "hori-nao-conta", "so-hori", "so-o-pid-do-edge", "perfil-do-comum-e-pid-do-edge",
-         "pid-do-comum", "os-dois-pids"],
-)
-def test_o_edge_so_ganha_sem_o_comum(
-    tmp_path: Path, arquivos: dict[str, bytes], esperada: str
-) -> None:
-    roupa, fonte = rj.roupa_do_jogo(_jogo(tmp_path, arquivos))
-
-    assert roupa == esperada, fonte
-
-
-@pytest.mark.parametrize(
-    ("arquivos", "esperada"),
-    [
-        ({_REWIRED: _u16("DualSenseDriver"), _ASSETS: b"Sony DualSense"}, "0ce6"),
-        ({_REWIRED: _u16("DualSense Edge"), _ASSETS: b"Sony DualSense"}, "0ce6"),
-        ({_REWIRED: _u16("DualSense Edge"), _ASSETS: b"Sony DualSense Edge"}, "0df2"),
-        ({_REWIRED: b"DualSenseDriver", _ASSETS: b"Sony DualSense Edge"}, "0df2"),
-        ({_REWIRED: b"DualSenseDriver", _ASSETS: b"Sony DualSense Edge\0Sony DualSense"}, "0ce6"),
-        ({_REWIRED: b"DualSenseDriver", _ASSETS: _u16("Sony DualSense Edge")}, "0df2"),
-        ({_REWIRED: b"DualSenseDriver",
-          _ASSETS: _u16("Sony DualSense Edge") + b"\0\0" + _u16("Sony DualSense")}, "0ce6"),
-        ({_ASSETS: b"Sony DualSense"}, "0ce6"),
-        ({"SDL3.dll": b"DualSense Edge\0DualSense"}, "0df2"),
-        ({"SDL3.dll": b"DualSense Edge\0DualSense", _METADATA: _PERFIS_DO_COMUM}, "0ce6"),
-        ({"SDL3.dll": b"DualSense Edge Wireless Controller\0DualSense Wireless Controller"},
-         "0ce6"),
-        ({"SDL2.dll": b"DualSense"}, "0ce6"),
-    ],
-    ids=["rewired-comum", "rewired-dll-edge-assets-comum", "rewired-so-o-edge",
-         "rewired-edge-no-assets", "rewired-assets-com-os-dois", "rewired-assets-utf16-so-o-edge",
-         "rewired-assets-utf16-com-os-dois", "assets-sem-rewired",
-         "sdl3-so-o-edge", "sdl3-edge-e-perfil-do-comum", "sdl3-com-os-dois", "sdl2-sem-edge"],
-)
-def test_o_rewired_e_a_sdl(tmp_path: Path, arquivos: dict[str, bytes], esperada: str) -> None:
-    roupa, fonte = rj.roupa_do_jogo(_jogo(tmp_path, arquivos))
-
-    assert roupa == esperada, fonte
-
-
-@pytest.mark.parametrize(
-    ("arquivos", "extras"),
-    [
-        ({"Jogo_Data/Plugins/libScePad.dll": b"x"}, {}),
-        ({"Jogo_Data/Plugins/libScePad.dll": b"x", _METADATA: _PERFIS_DO_COMUM}, {}),
-        ({_METADATA: _PERFIS_DO_COMUM}, {"opcoes_de_lancamento": f"{IGNORE_SIGNATURE} %command%"}),
-        ({_METADATA: _PERFIS_DO_COMUM}, {"no_steam_input": True}),
-        ({_METADATA: _PERFIS_DO_COMUM}, {"modo_xbox": True}),
-    ],
-    ids=["so-libscepad", "libscepad-ganha-do-incontrol",
-         "launch-option-envenenada", "steam-input", "modo-xbox"],
-)
-def test_o_caminho_e_a_biblioteca_sony_pedem_o_edge(
-    tmp_path: Path, arquivos: dict[str, bytes], extras: dict[str, Any]
-) -> None:
-    roupa, fonte = rj.roupa_do_jogo(_jogo(tmp_path, arquivos), **extras)
-
-    assert roupa == rj.ROUPA_DO_EDGE, fonte
-
-
-@pytest.mark.parametrize("decrescente", [False, True], ids=["crescente", "decrescente"])
-def test_o_sharedassets0_entra_mesmo_com_muitos_assets(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, decrescente: bool
-) -> None:
-    import os
-
-    arquivos = {f"Jogo_Data/sharedassets{n}.assets": b"cena" for n in range(1, 30)}
-    arquivos |= {_REWIRED: b"DualSenseDriver", _ASSETS: b"Sony DualSense"}
-    raiz = _jogo(tmp_path, arquivos)
-    de_verdade = os.scandir
-
-    class _NaOrdem(list[Any]):
-        def __enter__(self) -> _NaOrdem:
-            return self
-
-        def __exit__(self, *_: object) -> None:
-            return None
-
-    def na_ordem(pasta: Any) -> Any:
-        with de_verdade(pasta) as entradas:
-            return _NaOrdem(sorted(entradas, key=lambda e: e.name, reverse=decrescente))
-
-    monkeypatch.setattr(os, "scandir", na_ordem)
-    roupa, fonte = rj.roupa_do_jogo(raiz)
-
-    assert roupa == "0ce6" and "sharedassets0" in fonte, (
-        "o InputManager do Rewired mora no sharedassets0 (nos dois jogos Rewired medidos)")
-
-
-def test_no_laco_so_o_cache_e_o_fio_aquece(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import threading
-
-    from hefesto_dualsense4unix.integrations import prontuario_dos_jogos
-
-    raiz = _jogo(tmp_path, {_METADATA: _PERFIS_DO_COMUM})
-    monkeypatch.setattr(prontuario_dos_jogos, "jogos_instalados", lambda home=None: [
-        ("10", "Jogo", raiz)])
-    monkeypatch.setattr(rj, "_opcoes_de_lancamento", lambda home: {})
-    aqueceu = threading.Event()
-
-    assert rj.roupas_dos_jogos(so_o_cache=True, ao_aquecer=aqueceu.set) == {}, (
-        "o laço do serviço nunca espera o disco")
-    assert aqueceu.wait(10), "o fio da roupa não avisou"
-    assert rj.roupas_dos_jogos(so_o_cache=True)["10"][0] == "0ce6"
-
-
-def test_a_roupa_que_aquece_pede_outra_escrita() -> None:
-    daemon = SimpleNamespace(_launch_env_assinatura=("velha",), _launch_env_sossego_em=None)
-
-    le._a_roupa_aqueceu(daemon)
-
-    assert daemon._launch_env_assinatura is None
-    assert daemon._launch_env_sossego_em is not None
-
-
-def test_a_roupa_sai_em_cache_pela_assinatura(tmp_path: Path) -> None:
-    raiz = _jogo(tmp_path, {_METADATA: _PERFIS_DO_COMUM})
-    assert rj.roupa_do_jogo(raiz)[0] == "0ce6"
-
-    (raiz / _METADATA).write_bytes(_PERFIL_DO_EDGE)
-
-    assert rj.roupa_do_jogo(raiz)[0] == "0df2", "o arquivo mudou e o cache não viu"
-
-
-_COM_PERFIL = 111
-
-
-_SEM_PERFIL = 222
-
-
-_DO_EDGE = 333
-
-
-def _perfil_v29(appid: int) -> Profile:
-    return Profile(
-        name=f"jogo_{appid}",
-        match=MatchCriteria(window_class=[f"steam_app_{appid}"]),
-        priority=80,
-        mode=ProfileModeConfig(kind="gamepad", gamepad_flavor="dualsense"),
-    )
-
-
-@pytest.fixture
-def lancamento(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    pasta = tmp_path / "launch_env"
-    pasta.mkdir()
-    agora = dt.datetime(2026, 10, 22, 12, 0, 0)
-    monkeypatch.setattr(le, "launch_env_dir", lambda ensure=False: pasta)
-    monkeypatch.setattr(le, "_ESCREVENTE", None)
-    monkeypatch.setattr(le, "_dt", SimpleNamespace(datetime=SimpleNamespace(now=lambda: agora)))
-    monkeypatch.setattr(le, "_receitas_dos_jogos", dict)
-    monkeypatch.setattr(le, "_device_ks_nos_lancadores", dict)
-    monkeypatch.setattr(le, "steam_input_appids", lambda path=None: set())
-    monkeypatch.setattr(le, "_steam_profiles", lambda d: [(_COM_PERFIL, _perfil_v29(_COM_PERFIL))])
-    monkeypatch.setattr(cura_por_estrada, "curar_todas_as_estradas", lambda **k: [])
-    monkeypatch.setattr(
-        rj,
-        "roupas_dos_jogos",
-        lambda home=None, **k: {
-            str(_COM_PERFIL): ("0ce6", "global-metadata.dat conhece só o DualSense comum"),
-            str(_SEM_PERFIL): ("0ce6", "InControl.dll conhece só o DualSense comum"),
-            str(_DO_EDGE): ("0df2", "o executável conhece só o DualSense Edge"),
-        },
-    )
-    return pasta
-
-
-def _valores(arquivo: Path) -> str:
-    return "\n".join(
-        linha for linha in arquivo.read_text(encoding="utf-8").splitlines()
-        if not linha.startswith("#")
-    ).lower()
-
-
-def test_a_env_do_jogo_segue_a_roupa(lancamento: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(le, "_o_dono_esconde", lambda daemon: False)
-    le.materialize_launch_env(_daemon_uhid())
-    padrao_de_hoje = (lancamento / "default.env").read_bytes()
-    assert "0x054c/0x0ce6" in _valores(lancamento / f"steam_app_{_COM_PERFIL}.env")
-    assert not (lancamento / f"steam_app_{_SEM_PERFIL}.env").exists(), (
-        "sem o broker, a env sai a de hoje")
-
-    rancoso = lancamento / "steam_app_999.env"
-    rancoso.write_text("X=1\n", encoding="utf-8")
-    monkeypatch.setattr(le, "_o_dono_esconde", lambda daemon: True)
-    le.materialize_launch_env(_daemon_uhid())
-
-    for appid in (_COM_PERFIL, _SEM_PERFIL):
-        arquivo = lancamento / f"steam_app_{appid}.env"
-        assert arquivo.exists(), f"o {appid} do 0ce6 sumiu na limpeza dos rançosos"
-        assert "0x054c/0x0ce6" not in _valores(arquivo), appid
-        assert "sdl_gamecontroller_ignore_devices=0x28de/0x11ff" in _valores(arquivo), appid
-        assert le.roupa_gravada(appid, lancamento) == ROUPA_COMUM, appid
-    assert not (lancamento / f"steam_app_{_DO_EDGE}.env").exists()
-    assert le.roupa_gravada(_DO_EDGE, lancamento) == ROUPA_EDGE
-    assert not rancoso.exists()
-    assert (lancamento / "default.env").read_bytes() == padrao_de_hoje, (
-        "o default.env sai byte a byte o de hoje")
-
-
-def test_a_env_do_freestyle_fica_no_edge(lancamento: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(le, "_o_dono_esconde", lambda daemon: True)
-    monkeypatch.setattr(le, "_o_freestyle_que_manda", lambda leitor: _perfil_v29(0))
-    le.materialize_launch_env(_daemon_uhid())
-
-    assert le.roupa_gravada(_COM_PERFIL, lancamento) == ROUPA_EDGE
-    assert not (lancamento / f"steam_app_{_SEM_PERFIL}.env").exists()
-
-
-class _DaemonDoArme:
-    def __init__(self, roupa: int = ROUPA_EDGE) -> None:
-        self.aplicados: list[Any] = []
-        self.config = SimpleNamespace(gamepad_emulation_enabled=True, gamepad_flavor="dualsense")
-        self._gamepad_device = SimpleNamespace(backend="uhid")
-        self._coop_manager = None
-        self.controller = SimpleNamespace()
-        self.roupa_do_pad = roupa
-        self.vestidas: list[tuple[int, Any, int]] = []
-
-    def is_native_mode(self) -> bool:
-        return False
-
-    def apply_profile_mode(self, mode: Any, *, profile: Any = None, origin: str = "") -> str:
-        self.aplicados.append(mode)
-        return "aplicado"
-
-    def apply_profile_suppression(self, desired: bool, **_k: Any) -> str:
-        return "aplicado"
-
-
-@pytest.fixture
-def arme(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setattr(le, "launch_env_dir", lambda ensure=False: tmp_path)
-    monkeypatch.setattr(le, "steam_input_appids", lambda path=None: set())
-    monkeypatch.setattr(le, "_steam_profiles", lambda d: [])
-
-    def vestir(daemon: Any, roupa: int) -> list[str]:
-        daemon.vestidas.append(
-            (roupa, daemon._pad_travado_pelo_lancamento, len(daemon.aplicados)))
-        daemon.roupa_do_pad = roupa
-        return ["p1"]
-
-    monkeypatch.setattr(gp, "vestir_a_roupa", vestir)
-    return tmp_path
-
-
-def _lancar(pasta: Path, appid: int, *, roupa: int | None, gravada_em: float = 990.0) -> None:
-    import os
-
-    (pasta / "last_run").write_text(f"appid={appid}\nepoch=1000\npid=1\n", encoding="utf-8")
-    if roupa is not None:
-        env = pasta / f"steam_app_{appid}.env"
-        env.write_text(le._render({"X": "1"}, "teste", (roupa, "a fonte")), encoding="utf-8")
-        os.utime(env, (gravada_em, gravada_em))
-
-
-def test_o_arme_veste_e_o_fim_devolve(arme: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _lancar(arme, _SEM_PERFIL, roupa=ROUPA_COMUM)
-    daemon = _DaemonDoArme()
-    resultado = le.arm_launch_profile(daemon, base_dir=arme, now=1001.0)
-    assert resultado is not None and resultado["motivo"] == "sem_perfil"
-    assert daemon.vestidas == [(ROUPA_COMUM, None, 0)], (
-        "o jogo sem perfil veste o 0ce6 ANTES da trava (o MMJ anda sem perfil)")
-    assert daemon._pad_travado_pelo_lancamento == (_SEM_PERFIL, 1000)
-
-    monkeypatch.setattr(lc, "vestir_a_roupa", lambda d, r: d.vestidas.append((r, None, -1)))
-    lc._soltar_o_pad_do_lancamento(daemon, lc.MOTIVO_DA_AUTORIDADE)
-    assert daemon.vestidas[-1] == (ROUPA_COMUM, None, 0), O_PAD_VESTE_O_COMUM
-    assert daemon.roupa_do_pad == ROUPA_FORA_DO_JOGO, O_PAD_VESTE_O_COMUM
-
-
-def test_o_arme_com_perfil_veste_antes_do_modo(arme: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(le, "_steam_profiles", lambda d: [(_COM_PERFIL, _perfil_v29(_COM_PERFIL))])
-    monkeypatch.setattr(le, "materialize_launch_env", lambda d: None)
-    _lancar(arme, _COM_PERFIL, roupa=ROUPA_COMUM)
-    daemon = _DaemonDoArme()
-
-    resultado = le.arm_launch_profile(daemon, base_dir=arme, now=1001.0)
-
-    assert resultado is not None and resultado["armado"] is True
-    assert daemon.vestidas == [(ROUPA_COMUM, None, 0)], "veste antes do modo e da trava"
-    assert daemon._pad_travado_pelo_lancamento == (_COM_PERFIL, 1000)
-
-
-@pytest.mark.parametrize("caso", ["freestyle", "steam-input", "sem-env", "regravada-depois"])
-def test_o_arme_que_fica_no_edge(arme: Path, monkeypatch: pytest.MonkeyPatch, caso: str) -> None:
-    from hefesto_dualsense4unix.profiles import manager
-
-    _lancar(arme, _SEM_PERFIL, roupa=None if caso == "sem-env" else ROUPA_COMUM,
-            gravada_em=1001.5 if caso == "regravada-depois" else 990.0)
-    if caso == "freestyle":
-        monkeypatch.setattr(manager, "o_freestyle_manda", lambda store: True)
-    if caso == "steam-input":
-        monkeypatch.setattr(le, "steam_input_appids", lambda path=None: {_SEM_PERFIL})
-    daemon = _DaemonDoArme(roupa=ROUPA_COMUM)
-
-    le.arm_launch_profile(daemon, base_dir=arme, now=1001.0)
-
-    assert [r for r, _t, _a in daemon.vestidas] == [ROUPA_EDGE], caso
-
-
-A_ROUPA_DA_LARGADA_SOBREVIVE = "D-2012-A-ROUPA-DA-LARGADA-SOBREVIVE-AO-REINICIO"
-O_PAD_VESTE_O_COMUM = "D-3110-O-PAD-VESTE-O-COMUM-POR-PADRAO: fora do jogo, o pad veste o 0ce6"
-
-
-def test_o_servico_reiniciado_no_meio_do_jogo_veste_a_roupa_da_largada(
-    arme: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _lancar(arme, _SEM_PERFIL, roupa=ROUPA_COMUM)
-    antes = _DaemonDoArme()
-    le.arm_launch_profile(antes, base_dir=arme, now=1001.0)
-    assert [r for r, _t, _a in antes.vestidas] == [ROUPA_COMUM]
-
-    os.utime(arme / f"steam_app_{_SEM_PERFIL}.env", (1000.4, 1000.4))
-    depois = _DaemonDoArme()
-    le.arm_launch_profile(depois, base_dir=arme, now=1006.0)
-
-    assert [r for r, _t, _a in depois.vestidas] == [ROUPA_COMUM], A_ROUPA_DA_LARGADA_SOBREVIVE
-    monkeypatch.setattr(gp, "_o_broker_atende", lambda d: True)
-    coop = CoopManager(cast(Any, depois))
-    assert coop._roupa() == ROUPA_COMUM, "o jogador que chega depois veste a roupa da largada"
-
-    outro = _SEM_PERFIL + 1
-    (arme / "last_run").write_text(f"appid={outro}\nepoch=1010\npid=2\n", encoding="utf-8")
-    novo = _DaemonDoArme()
-    le.arm_launch_profile(novo, base_dir=arme, now=1011.0)
-    assert ROUPA_COMUM not in [r for r, _t, _a in novo.vestidas], (
-        "a roupa guardada é só do lançamento que a leu")
-
-
-def _os_jogos_vivos(
-    monkeypatch: pytest.MonkeyPatch, vivos: set[int], fios: list[int] | None = None
-) -> None:
-    from hefesto_dualsense4unix.integrations import steam_launch_options
-
-    def ler(proc: Any = None) -> set[int]:
-        if fios is not None:
-            fios.append(threading.get_ident())
-        return vivos
-
-    monkeypatch.setattr(steam_launch_options, "appids_de_jogo_vivos", ler)
-
-
-@pytest.mark.parametrize(
-    "caso", ["jogo-vivo", "no-laco", "jogo-fechado", "fechou-depois-do-boot", "sem-herdado"])
-def test_o_reinicio_tardio_veste_a_roupa_da_largada_so_com_o_jogo_vivo(
-    arme: Path, monkeypatch: pytest.MonkeyPatch, caso: str
-) -> None:
-    from hefesto_dualsense4unix.profiles.manager import FIO_DO_PERFIL
-
-    _lancar(arme, _SEM_PERFIL, roupa=ROUPA_EDGE)
-    le.arm_launch_profile(_DaemonDoArme(roupa=ROUPA_FORA_DO_JOGO), base_dir=arme, now=1001.0)
-    os.utime(arme / f"steam_app_{_SEM_PERFIL}.env", (1000.4, 1000.4))
-    monkeypatch.setattr(gp, "_o_broker_atende", lambda d: True)
-    herdados = [] if caso == "sem-herdado" else ["hefesto-uhid-0df2-01-02fe00000001"]
-    monkeypatch.setattr(sd_notify, "herdados_com_prefixo", lambda prefixo: herdados)
-    fios: list[int] = []
-    _os_jogos_vivos(monkeypatch, {_SEM_PERFIL}, fios)
-    depois = _DaemonDoArme(roupa=cast(int, None))
-    assert gp.a_roupa_que_o_pad_veste(depois) == ROUPA_FORA_DO_JOGO, (
-        "sem a leitura do boot, o pad nasce na roupa de fora do jogo")
-    assert fios == [], "a roupa do pad não lê o disco a cada nascimento"
-    assert gp.ler_a_roupa_da_largada_no_boot(depois) == ROUPA_EDGE, A_ROUPA_DA_LARGADA_SOBREVIVE
-    assert gp.a_roupa_que_o_pad_veste(depois) == ROUPA_EDGE, (
-        "o P1 do boot com o jogo vivo nasce na roupa da largada, antes do arme")
-    if caso == "jogo-fechado":
-        depois = _DaemonDoArme(roupa=ROUPA_FORA_DO_JOGO)
-    if caso in ("jogo-fechado", "fechou-depois-do-boot"):
-        _os_jogos_vivos(monkeypatch, set())
-    tarde = 1000.0 + 10 * le.LAUNCH_ARM_WINDOW_SEC
-    fios.clear()
-    if caso == "no-laco":
-        submeter = FIO_DO_PERFIL.submit
-
-        def submeter_e_terminar(fn: Any, *a: Any, **kw: Any) -> Any:
-            lida = submeter(fn, *a, **kw)
-            lida.exception(timeout=5)
-            return lida
-
-        monkeypatch.setattr(FIO_DO_PERFIL, "submit", submeter_e_terminar)
-
-    def armar_tarde() -> None:
-        le.arm_launch_profile(depois, base_dir=arme, now=tarde)
-        if caso == "no-laco":
-            assert depois.vestidas == [], "o laço não espera a leitura do disco"
-            FIO_DO_PERFIL.submit(lambda: None).result(timeout=5)
-            assert fios and threading.get_ident() not in fios, "a leitura rodou no laço"
-        le.arm_launch_profile(depois, base_dir=arme, now=tarde + 1.0)
-        le.arm_launch_profile(depois, base_dir=arme, now=tarde + 2.0)
-
-    async def no_laco() -> None:
-        armar_tarde()
-
-    if caso == "no-laco":
-        asyncio.run(no_laco())
-    else:
-        armar_tarde()
-
-    if caso == "jogo-fechado":
-        assert depois.vestidas == [] and getattr(depois, "_pad_travado_pelo_lancamento", None) is None
-        return
-    if caso == "fechou-depois-do-boot":
-        assert [r for r, _t, _a in depois.vestidas] == [ROUPA_FORA_DO_JOGO], (
-            "o jogo fechou entre o boot e o arme: o pad volta à roupa de fora do jogo")
-        return
-    assert depois.vestidas == [(ROUPA_EDGE, None, 0)], A_ROUPA_DA_LARGADA_SOBREVIVE
-    assert depois._pad_travado_pelo_lancamento == (_SEM_PERFIL, 1000)
-    assert CoopManager(cast(Any, depois))._roupa() == ROUPA_EDGE
-    monkeypatch.setattr(lc, "vestir_a_roupa", lambda d, r: d.vestidas.append((r, None, -1)))
-    lc._soltar_o_pad_do_lancamento(depois, lc.MOTIVO_DA_AUTORIDADE)
-    assert depois.vestidas[-1] == (ROUPA_FORA_DO_JOGO, None, -1), O_PAD_VESTE_O_COMUM
-
-
-def test_a_soltura_sem_roupa_nao_mexe(monkeypatch: pytest.MonkeyPatch) -> None:
-    chamadas: list[int] = []
-    monkeypatch.setattr(lc, "vestir_a_roupa", lambda d, r: chamadas.append(r))
-    daemon = SimpleNamespace(
-        _pad_travado_pelo_lancamento=(1, 1.0), roupa_do_pad=ROUPA_FORA_DO_JOGO)
-
-    lc._soltar_o_pad_do_lancamento(daemon, lc.MOTIVO_DO_LANCAMENTO_QUE_CAIU)
-
-    assert chamadas == [] and daemon._pad_travado_pelo_lancamento is None
-
-
 class _UInputComoOPythonEvdev:
     instancias: ClassVar[list[_UInputComoOPythonEvdev]] = []
     abriu_o_proprio_no: ClassVar[int] = 0
@@ -13858,10 +13379,10 @@ def test_o_tique_segue_entregando_ao_fisico(
         pad.stop()
 
 
-ROUPA_EDGE_V31 = 0x0DF2
+PAR_V31 = (DUALSENSE_VENDOR, VPAD_PRODUCT)
 
 
-ROUPA_COMUM_V31 = 0x0CE6
+PAR_DE_ANTES_V31 = (DUALSENSE_VENDOR, 0x0DF2)
 
 
 P1_V31, P2_V31, P3_V31 = "aabbcc000001", "aabbcc000002", "aabbcc000003"
@@ -13917,10 +13438,10 @@ class Mundo:
 
     def plantar(self, mac: str, *, driver: bool = True, na_lista: bool = True) -> None:
         self._n += 1
-        pasta = self.raiz / f"0003:054C:0DF2.{0x40 + self._n:04X}"
+        pasta = self.raiz / f"0003:054C:0CE6.{0x40 + self._n:04X}"
         pasta.mkdir()
         (pasta / "uevent").write_text(
-            "DRIVER=playstation\nHID_ID=0003:0000054C:00000DF2\n"
+            "DRIVER=playstation\nHID_ID=0003:0000054C:00000CE6\n"
             f"HID_NAME=Sony\nHID_UNIQ={mac}\nMODALIAS=hid:b0003\n",
             encoding="utf-8",
         )
@@ -13969,10 +13490,8 @@ class Mundo:
             gadget
         )
 
-    def nascer(self, identidade: str, jogador: int, roupa: int = ROUPA_EDGE_V31) -> Any:
-        return make_virtual_pad(
-            "dualsense", identity=identidade, player=jogador, allow_uhid=True, roupa=roupa
-        )
+    def nascer(self, identidade: str, jogador: int) -> Any:
+        return make_virtual_pad("dualsense", identity=identidade, player=jogador, allow_uhid=True)
 
     def fechar(self) -> None:
         for timer in self._timers:
@@ -14049,14 +13568,14 @@ def test_o_gemeo_que_nao_sai_muda_o_endereco_nao_o_caminho(mundo: Mundo) -> None
     assert levou < PRAZO_S + 1.0
 
 
-def test_o_estacionado_de_outra_roupa_desce_antes_de_o_endereco_ser_escolhido(
+def test_o_estacionado_de_outro_par_desce_antes_de_o_endereco_ser_escolhido(
     mundo: Mundo,
 ) -> None:
     mac = _primeiro(P2_V31, 2)
-    gadget = mundo.gadget(P2_V31, (DUALSENSE_VENDOR, ROUPA_COMUM_V31), mac, 0.1)
+    gadget = mundo.gadget(P2_V31, PAR_DE_ANTES_V31, mac, 0.1)
     mundo.estacionar(P2_V31, gadget)
 
-    pad = mundo.nascer(P2_V31, 2, ROUPA_EDGE_V31)
+    pad = mundo.nascer(P2_V31, 2)
 
     _no_uhid(pad, mundo)
     assert pad.mac == mac, "o pad veste o segundo endereço: não esperou a descida"
@@ -14065,7 +13584,7 @@ def test_o_estacionado_de_outra_roupa_desce_antes_de_o_endereco_ser_escolhido(
     assert mundo.create2[0][0] >= mundo.soltou_em[mac]
 
 
-def test_a_mesa_de_tres_trocando_de_roupa_junta(mundo: Mundo) -> None:
+def test_a_mesa_de_tres_renascendo_junta(mundo: Mundo) -> None:
     identidades = {1: P1_V31, 2: P2_V31, 3: P3_V31}
     saidas = {1: 0.0, 2: 0.063, 3: 0.236}
     comeco = time.monotonic()
@@ -14094,19 +13613,18 @@ def _no_gadget(monkeypatch: pytest.MonkeyPatch) -> None:
 def _pad_na_mao(identidade: str, jogador: int) -> UhidDualSense:
     pad = UhidDualSense.for_flavor(
         "dualsense", player=jogador, blueprint=canonical_blueprint(), identity=identidade,
-        roupa=ROUPA_EDGE_V31,
     )
     assert pad is not None
     return pad
 
 
-def test_o_estacionado_da_mesma_roupa_volta_com_o_mesmo_endereco_sem_espera(
+def test_o_estacionado_do_mesmo_par_volta_com_o_mesmo_endereco_sem_espera(
     mundo: Mundo, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _no_gadget(monkeypatch)
     monkeypatch.setattr(uhid_gamepad, "_O_KERNEL_ESPERA_S", 1.0)
     mac = _primeiro(P2_V31, 2)
-    gadget = mundo.gadget(P2_V31, (DUALSENSE_VENDOR, ROUPA_EDGE_V31), mac, None)
+    gadget = mundo.gadget(P2_V31, PAR_V31, mac, None)
     mundo.estacionar(P2_V31, gadget)
     pad = _pad_na_mao(P2_V31, 2)
 
@@ -14144,7 +13662,7 @@ def test_a_volta_ao_uhid_no_tique_nao_espera(
     monkeypatch.setattr(uhid_gamepad, "_O_KERNEL_ESPERA_S", 1.0)
     monkeypatch.setattr(pad_usb, "anotar_falha_da_porta", lambda _jogador: 1)
     mac = _primeiro(P2_V31, 2)
-    gadget = mundo.gadget(P2_V31, (DUALSENSE_VENDOR, ROUPA_EDGE_V31), mac, None)
+    gadget = mundo.gadget(P2_V31, PAR_V31, mac, None)
     mundo.estacionar(P2_V31, gadget)
     pad = _pad_na_mao(P2_V31, 2)
     assert pad.start() and pad._gadget is gadget
@@ -14234,7 +13752,7 @@ def _pad_do_uhid(relogio: _RelogioV32, caminho: str, jogador: int) -> uhid.UhidD
     os.set_blocking(leitura, False)
     os.set_blocking(escrita, False)
     pad = uhid.UhidDualSense(
-        player=jogador, product=0x0CE6, time_fn=relogio, sleep_fn=lambda _s: None
+        player=jogador, time_fn=relogio, sleep_fn=lambda _s: None
     )
     pad._fd = escrita
     pad._leitura_de_ensaio = leitura  # type: ignore[attr-defined]
@@ -14727,13 +14245,7 @@ def test_o_tique_que_chega_antes_do_restauro_tambem_sobe_o_pad_do_ultimo_jogo(
     assert session._ultimo_jogo_cru() == JOGO, "o disco do último jogo foi regravado"
 
 
-DUALSENSE, EDGE = 0x0CE6, 0x0DF2
-
-
 PEDIDOS = {1: (40, 0), 2: (204, 127), 3: (40, 0), 4: (0, 90)}
-
-
-MODOS = pytest.mark.parametrize("modo", [DUALSENSE, EDGE], ids=["dualsense", "edge"])
 
 
 CAMINHOS = pytest.mark.parametrize("caminho", ["uhid", "gadget"])
@@ -14777,7 +14289,7 @@ def _evento_uhid(report: bytes) -> bytes:
 
 
 class _MesaV34:
-    def __init__(self, caminho: str, modo: int, relogio: _RelogioV34) -> None:
+    def __init__(self, caminho: str, relogio: _RelogioV34) -> None:
         self.caminho = caminho
         self.pads: list[uhid.UhidDualSense] = []
         self.motores: dict[int, list[tuple[int, int]]] = {}
@@ -14785,7 +14297,7 @@ class _MesaV34:
         self._fds: list[int] = []
         for player in (1, 2, 3, 4):
             pad = uhid.UhidDualSense(
-                player=player, identity=f"aa:bb:cc:00:00:0{player}", product=modo,
+                player=player, identity=f"aa:bb:cc:00:00:0{player}",
                 blueprint=canonical_blueprint(), time_fn=relogio, sleep_fn=lambda _s: None,
             )
             motor: list[tuple[int, int]] = []
@@ -14843,8 +14355,8 @@ def mesa_de_v34(monkeypatch: pytest.MonkeyPatch, relogio: _RelogioV34) -> Iterat
     monkeypatch.setattr(uhid, "_vigiar_a_enumeracao", lambda _pad: None)
     mesas: list[_MesaV34] = []
 
-    def montar(caminho: str, modo: int) -> _MesaV34:
-        mesa = _MesaV34(caminho, modo, relogio)
+    def montar(caminho: str) -> _MesaV34:
+        mesa = _MesaV34(caminho, relogio)
         mesas.append(mesa)
         return mesa
 
@@ -14891,13 +14403,12 @@ def proc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _ProcDeMentira:
     return arvore
 
 
-@MODOS
 @CAMINHOS
 def test_o_motor_que_o_jogo_segura_dura_enquanto_o_jogo_le(
     mesa_de_v34: Any, proc: _ProcDeMentira, relogio: _RelogioV34, diario: _DiarioV34,
-    caminho: str, modo: int,
+    caminho: str,
 ) -> None:
-    mesa = mesa_de_v34(caminho, modo)
+    mesa = mesa_de_v34(caminho)
     for pad in mesa.pads:
         proc.jogo(100 + pad.player, [proc.no(pad.player)])
         mesa.o_jogo_vibra(pad, *PEDIDOS[pad.player])
@@ -14916,13 +14427,12 @@ def test_o_motor_que_o_jogo_segura_dura_enquanto_o_jogo_le(
 
 
 @pytest.mark.parametrize("fim", ["fecha_o_no", "zumbi", "parado"])
-@MODOS
 @CAMINHOS
 def test_o_jogo_morto_solta_o_motor_uma_vez_com_o_motivo(
     mesa_de_v34: Any, proc: _ProcDeMentira, relogio: _RelogioV34, diario: _DiarioV34,
-    caminho: str, modo: int, fim: str,
+    caminho: str, fim: str,
 ) -> None:
-    mesa = mesa_de_v34(caminho, modo)
+    mesa = mesa_de_v34(caminho)
     for pad in mesa.pads:
         proc.jogo(100 + pad.player, [proc.no(pad.player)])
         mesa.o_jogo_vibra(pad, *PEDIDOS[pad.player])
@@ -14945,12 +14455,11 @@ def test_o_jogo_morto_solta_o_motor_uma_vez_com_o_motivo(
     assert esperado in soltos[0]["motivo"]
 
 
-@MODOS
 @CAMINHOS
 def test_uma_consulta_sem_leitor_entre_duas_com_leitor_nao_solta(
-    mesa_de_v34: Any, proc: _ProcDeMentira, relogio: _RelogioV34, caminho: str, modo: int,
+    mesa_de_v34: Any, proc: _ProcDeMentira, relogio: _RelogioV34, caminho: str,
 ) -> None:
-    mesa = mesa_de_v34(caminho, modo)
+    mesa = mesa_de_v34(caminho)
     pad = mesa.pads[0]
     proc.jogo(101, [proc.no(1)])
     mesa.o_jogo_vibra(pad, 40, 0)
@@ -14968,7 +14477,7 @@ def test_uma_consulta_sem_leitor_entre_duas_com_leitor_nao_solta(
 def test_o_uhid_close_segue_soltando_na_hora(
     mesa_de_v34: Any, proc: _ProcDeMentira, caminho: str,
 ) -> None:
-    mesa = mesa_de_v34(caminho, DUALSENSE)
+    mesa = mesa_de_v34(caminho)
     for pad in mesa.pads:
         proc.jogo(100 + pad.player, [proc.no(pad.player)])
         mesa.o_jogo_vibra(pad, *PEDIDOS[pad.player])
@@ -14987,7 +14496,7 @@ def test_a_bomba_nao_espera_a_consulta(
         return True, "dublê que dorme"
 
     monkeypatch.setattr(uhid, "CONSULTAR_O_LEITOR", dorme)
-    mesa = mesa_de_v34(caminho, EDGE)
+    mesa = mesa_de_v34(caminho)
     passes: list[float] = []
     try:
         for pad in mesa.pads:
@@ -15073,11 +14582,10 @@ def test_no_modo_xbox_o_pad_uinput_mantem_o_pedido_pelo_tempo_do_jogo() -> None:
 
 
 @pytest.mark.parametrize("duvida", ["nao_sei", "a_consulta_cai"])
-@MODOS
 @CAMINHOS
 def test_o_nao_sei_mantem_o_motor(
     mesa_de_v34: Any, relogio: _RelogioV34, diario: _DiarioV34, monkeypatch: pytest.MonkeyPatch,
-    caminho: str, modo: int, duvida: str,
+    caminho: str, duvida: str,
 ) -> None:
 
     def consulta(_pad: uhid.UhidDualSense) -> tuple[bool | None, str]:
@@ -15086,7 +14594,7 @@ def test_o_nao_sei_mantem_o_motor(
         return None, "a varredura estourou o orçamento"
 
     monkeypatch.setattr(uhid, "CONSULTAR_O_LEITOR", consulta)
-    mesa = mesa_de_v34(caminho, modo)
+    mesa = mesa_de_v34(caminho)
     for pad in mesa.pads:
         mesa.o_jogo_vibra(pad, *PEDIDOS[pad.player])
     for _volta in range(120):
@@ -15116,7 +14624,7 @@ def test_o_event_do_pad_conta_como_leitor(
     monkeypatch.setattr(no_do_vpad, "RAIZ_DEV_INPUT", str(dev_input))
     monkeypatch.setattr(no_do_vpad, "RAIZ_DEV", str(dev))
     pad = uhid.UhidDualSense(
-        player=1, identity="aa:bb:cc:00:00:01", product=EDGE,
+        player=1, identity="aa:bb:cc:00:00:01",
         blueprint=canonical_blueprint(), time_fn=relogio, sleep_fn=lambda _s: None,
     )
     if caminho == "gadget":
@@ -15905,13 +15413,13 @@ class _NoHerdado:
         return f"FDSTOREREMOVE=1\nFDNAME={self.nome}" in self.systemd.avisos
 
 
-def _herdados_de_outra_roupa(
-    systemd: _Systemd, jogadores: tuple[int, ...], roupa: str = "0ce6"
+def _herdados(
+    systemd: _Systemd, jogadores: tuple[int, ...], produto: str
 ) -> dict[int, _NoHerdado]:
     nos = {}
     for n in jogadores:
         mac = uhid.vpad_mac(_aparelho(n), n)
-        nome = sd_notify.nome_no_deposito("hefesto-uhid", roupa, f"{n:02d}", mac.replace(":", ""))
+        nome = sd_notify.nome_no_deposito("hefesto-uhid", produto, f"{n:02d}", mac.replace(":", ""))
         nos[n] = _NoHerdado(systemd, nome, mac)
     systemd.entregar()
     return nos
@@ -15919,12 +15427,12 @@ def _herdados_de_outra_roupa(
 
 @pytest.mark.parametrize("jogador", [1, 2, 3, 4])
 @pytest.mark.parametrize("caminho", ["vhci", "uhid"])
-def test_o_pad_herdado_de_outra_roupa_sai_antes_do_novo_nascer(
+def test_o_pad_herdado_de_outro_par_sai_antes_do_novo_nascer(
     systemd: _Systemd, ensaio: EnsaioDoGadget, no_uhid: _Uhid,
     monkeypatch: pytest.MonkeyPatch, jogador: int, caminho: str,
 ) -> None:
     outro = 1 if jogador != 1 else 2
-    nos = _herdados_de_outra_roupa(systemd, (jogador, outro))
+    nos = _herdados(systemd, (jogador, outro), "0df2")
     velho = nos[jogador]
     monkeypatch.setattr(uhid, "QUIRK_DO_PAR", lambda _par: False)
     monkeypatch.setattr(uhid, "_enderecos_no_kernel", lambda: frozenset(
@@ -15952,7 +15460,7 @@ def test_o_pad_herdado_de_outra_roupa_sai_antes_do_novo_nascer(
     ensaio.enumerado = (f"hidraw{jogador}", _interface(jogador))
     pad = ensaio.pad(player=jogador, identity=_aparelho(jogador))
     pad._sem_gadget = caminho == "uhid"
-    assert pad.product != 0x0CE6, "premissa: o pad novo veste outra roupa que o herdado"
+    assert pad.product == 0x0CE6, "premissa: o pad novo tem outro par que o herdado"
     try:
         assert pad.start() is True
         assert (pad._gadget is not None) == (caminho == "vhci")
@@ -15976,7 +15484,7 @@ def test_o_pad_herdado_sai_antes_do_xbox_do_mesmo_jogador_nascer(
 ) -> None:
     from hefesto_dualsense4unix.integrations.uinput_gamepad import UinputGamepad
 
-    nos = _herdados_de_outra_roupa(systemd, (jogador,))
+    nos = _herdados(systemd, (jogador,), "0ce6")
     no_nascimento: list[tuple[bool, bool, bool]] = []
 
     def criar(self: UinputGamepad, *, with_ff: bool) -> _NoDoUinput | None:
@@ -15998,34 +15506,21 @@ def test_o_pad_herdado_sai_antes_do_xbox_do_mesmo_jogador_nascer(
         nos[jogador].kernel.close()
 
 
-@pytest.mark.parametrize("vivo", [True, False])
 @pytest.mark.parametrize("jogador", [1, 2, 3, 4])
-def test_o_reinicio_com_o_jogo_vivo_adota_o_herdado_na_roupa_da_largada(
-    systemd: _Systemd, ensaio: EnsaioDoGadget, no_uhid: _Uhid, arme: Path,
-    monkeypatch: pytest.MonkeyPatch, jogador: int, vivo: bool,
+def test_o_reinicio_adota_o_herdado_do_mesmo_par(
+    systemd: _Systemd, ensaio: EnsaioDoGadget, no_uhid: _Uhid,
+    monkeypatch: pytest.MonkeyPatch, jogador: int,
 ) -> None:
-    _lancar(arme, _SEM_PERFIL, roupa=ROUPA_EDGE)
-    le.arm_launch_profile(_DaemonDoArme(roupa=ROUPA_FORA_DO_JOGO), base_dir=arme, now=1001.0)
-    _os_jogos_vivos(monkeypatch, {_SEM_PERFIL} if vivo else set())
-    monkeypatch.setattr(gp, "_o_broker_atende", lambda d: True)
-    nos = _herdados_de_outra_roupa(systemd, (jogador,), "0df2")
-    no_boot = SimpleNamespace(roupa_do_pad=None, _native_mode=False)
-    gp.ler_a_roupa_da_largada_no_boot(no_boot)
-    roupa = gp.a_roupa_que_o_pad_veste(no_boot)
-    assert roupa == (ROUPA_EDGE if vivo else ROUPA_FORA_DO_JOGO), A_ROUPA_DA_LARGADA_SOBREVIVE
+    nos = _herdados(systemd, (jogador,), f"{VPAD_PRODUCT:04x}")
     velho = nos[jogador]
     ensaio.enumerado = (f"hidraw{jogador}", _interface(jogador))
-    pad = ensaio.pad(player=jogador, identity=_aparelho(jogador), product=roupa)
+    pad = ensaio.pad(player=jogador, identity=_aparelho(jogador))
     try:
         assert pad.start() is True
-        if vivo:
-            assert velho.vivo() and not velho.removido(), (
-                f"o P{jogador} do boot com o jogo vivo soltou o nó que o jogo segura: "
-                "D-2511-O-DEPOSITO-DOS-NOS-VALE-NA-QUEDA-E-NO-REINICIO-E-SAI-NO-STOP")
-            assert pad.__dict__.get("_no_deposito") == velho.nome
-        else:
-            assert not velho.vivo() and velho.removido(), (
-                f"com o jogo fechado, o herdado do P{jogador} sai antes do novo nascer")
+        assert velho.vivo() and not velho.removido(), (
+            f"o P{jogador} do boot soltou o nó que o jogo segura: "
+            "D-2511-O-DEPOSITO-DOS-NOS-VALE-NA-QUEDA-E-NO-REINICIO-E-SAI-NO-STOP")
+        assert pad.__dict__.get("_no_deposito") == velho.nome
     finally:
         pad.stop()
         uhid.esperar_as_descidas(5.0)
@@ -19314,116 +18809,36 @@ def test_o_porteiro_deixa_passar_quem_o_backend_diz_que_nao_tera_endereco() -> N
         )
 
 
-from hefesto_dualsense4unix.daemon.subsystems.game_signal import o_arme_do_proprio_jogo
-from tests.unit import apoio_o_jogo_seguinte_veste_a_propria_roupa as _roupa
-
-A_ROUPA_ESPERA_O_JOGO = "D-2012-O-PAD-NAO-RENASCE-COM-O-JOGO-ABERTO"
-O_ARME_RECRIA_NA_ORDEM = "D-2310-O-ARME-NAO-ENCERRA-A-AUTORIDADE-DO-PROPRIO-JOGO"
-_OS_JOGADORES = [0, 1, 2, 3]
+from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
+from tests.unit import apoio_a_mesa_do_jogo_seguinte as _seguinte
 
 
 @pytest.fixture
-def casa_da_roupa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    yield from _roupa._hermetico.__wrapped__(tmp_path, monkeypatch)
+def casa_do_jogo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    yield from _seguinte._hermetico.__wrapped__(tmp_path, monkeypatch)
 
 
-def _a_mesa_da_roupa(
+def _a_mesa_do_jogo(
     monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int, modo: str = "dualsense"
 ) -> Any:
-    mesa = _roupa._Mesa(monkeypatch, transporte, secundarios)
+    mesa = _seguinte._Mesa(monkeypatch, transporte, secundarios)
     if modo == "xbox":
-        for pad in _roupa._Nascidos.todos:
+        for pad in _seguinte._Nascidos.todos:
             pad.backend = "uinput"
     return mesa
 
 
 def _o_jogo_aberto(mesa: Any) -> None:
-    mesa.varredura = {"appid_de_jogo_vivo": _roupa.JOGO_A}
+    mesa.varredura = {"appid_de_jogo_vivo": _seguinte.JOGO_A}
     assert mesa.tique() == "game", "premissa: o jogo tem a autoridade"
 
 
-@pytest.mark.usefixtures("casa_da_roupa")
-@pytest.mark.parametrize("modo", ["dualsense", "xbox"])
-@pytest.mark.parametrize("transporte", ["usb", "bt"])
-@pytest.mark.parametrize("secundarios", _OS_JOGADORES)
-def test_com_o_jogo_aberto_a_troca_de_roupa_nao_derruba_pad(
-    monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int, modo: str
-) -> None:
-    mesa = _a_mesa_da_roupa(monkeypatch, transporte, secundarios, modo)
-    antes = mesa.roupas()
-    assert set(antes.values()) == {ROUPA_COMUM}, O_PAD_VESTE_O_COMUM
-    _o_jogo_aberto(mesa)
-
-    with structlog.testing.capture_logs() as diario:
-        vestem = gp.vestir_a_roupa(mesa.d, ROUPA_EDGE)
-        if mesa.mesa is not None:
-            vestem_no_coop = mesa.mesa.vestir_a_roupa()
-            mesa.mesa.sync()
-
-    assert [p for p in _roupa._Nascidos.todos if p.parado] == [], A_ROUPA_ESPERA_O_JOGO
-    assert len(_roupa._Nascidos.todos) == 1 + secundarios, A_ROUPA_ESPERA_O_JOGO
-    assert mesa.roupas() == antes, A_ROUPA_ESPERA_O_JOGO
-    assert _roupa._linhas(diario, "coop_player_roupa_trocada") == [], A_ROUPA_ESPERA_O_JOGO
-    assert _roupa._linhas(diario, "pad_recriado_com_o_jogo_aberto") == []
-    assert mesa.d.roupa_do_pad == ROUPA_EDGE, "o pedido fica guardado para depois do jogo"
-    if modo == "xbox":
-        assert len(vestem) == 1 + secundarios, "no modo Xbox não há roupa a trocar"
-    else:
-        assert vestem == [], "nenhum pad diz que veste a roupa que não veste"
-        if mesa.mesa is not None:
-            assert vestem_no_coop == []
-
-
-@pytest.mark.usefixtures("casa_da_roupa")
-@pytest.mark.parametrize("transporte", ["usb", "bt"])
-@pytest.mark.parametrize("secundarios", _OS_JOGADORES)
-def test_fora_do_jogo_todo_pad_veste_o_comum(
-    monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int
-) -> None:
-    mesa = _a_mesa_da_roupa(monkeypatch, transporte, secundarios)
-    assert set(mesa.roupas().values()) == {ROUPA_COMUM}, O_PAD_VESTE_O_COMUM
-
-    gp.vestir_a_roupa(mesa.d, ROUPA_EDGE)
-    assert set(mesa.roupas().values()) == {ROUPA_EDGE}, "premissa: o jogo vestiu o Edge"
-    mesa.d._pad_travado_pelo_lancamento = (_roupa.JOGO_A, 1.0)
-    lc._soltar_o_pad_do_lancamento(mesa.d, lc.MOTIVO_DA_AUTORIDADE)
-
-    assert mesa.d.roupa_do_pad == ROUPA_COMUM, O_PAD_VESTE_O_COMUM
-    assert set(mesa.roupas().values()) == {ROUPA_COMUM}, O_PAD_VESTE_O_COMUM
-    assert len(mesa.roupas()) == 1 + secundarios, f"plataforma.vpad pelo {transporte}"
-
-
-@pytest.mark.usefixtures("casa_da_roupa")
-@pytest.mark.parametrize("so_o_p2_diferente", [False, True], ids=["todos", "so-o-p2"])
-@pytest.mark.parametrize("transporte", ["usb", "bt"])
-@pytest.mark.parametrize("secundarios", [1, 2, 3])
-def test_o_arme_do_proprio_jogo_recria_todos_os_pads_na_ordem(
-    monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int, so_o_p2_diferente: bool
-) -> None:
-    mesa = _a_mesa_da_roupa(monkeypatch, transporte, secundarios)
-    ordem = [_roupa.MAC_P1, *_roupa.SECUNDARIOS[:secundarios]]
-    if so_o_p2_diferente:
-        mesa.mesa._players[_roupa.SECUNDARIOS[0]].vpad.product = ROUPA_EDGE
-    _o_jogo_aberto(mesa)
-    velhos = list(_roupa._Nascidos.todos)
-
-    with structlog.testing.capture_logs() as diario, o_arme_do_proprio_jogo(_roupa.JOGO_A):
-        gp.vestir_a_roupa(mesa.d, ROUPA_EDGE)
-
-    novos = _roupa._Nascidos.todos[len(velhos):]
-    assert all(p.parado for p in velhos), O_ARME_RECRIA_NA_ORDEM
-    assert [str(p.identity) for p in novos] == ordem, O_ARME_RECRIA_NA_ORDEM
-    assert set(mesa.roupas().values()) == {ROUPA_EDGE}, mesa.roupas()
-    assert len(_roupa._linhas(diario, "coop_pads_recriados_na_ordem")) == 1
-
-
-@pytest.mark.usefixtures("casa_da_roupa")
-@pytest.mark.parametrize("com_o_arme", [False, True], ids=["sem-jogo", "arme-do-proprio-jogo"])
+@pytest.mark.usefixtures("casa_do_jogo")
 @pytest.mark.parametrize("secundarios", [1, 2, 3])
 def test_a_foto_do_lancamento_nunca_conta_o_p1_que_renasce_como_ausente(
-    monkeypatch: pytest.MonkeyPatch, secundarios: int, com_o_arme: bool
+    monkeypatch: pytest.MonkeyPatch, secundarios: int
 ) -> None:
-    mesa = _a_mesa_da_roupa(monkeypatch, "bt", secundarios)
+    mesa = _a_mesa_do_jogo(monkeypatch, "bt", secundarios)
     d = mesa.d
     monkeypatch.setattr(
         d.controller, "describe_controllers",
@@ -19439,19 +18854,14 @@ def test_a_foto_do_lancamento_nunca_conta_o_p1_que_renasce_como_ausente(
         fotos.append((len(backends), fisicos, "SDL_GAMECONTROLLER_IGNORE_DEVICES" in env))
 
     monkeypatch.setattr(le, "materialize_launch_env", foto)
-    if com_o_arme:
-        _o_jogo_aberto(mesa)
-        with o_arme_do_proprio_jogo(_roupa.JOGO_A):
-            gp.vestir_a_roupa(d, ROUPA_EDGE)
-    else:
-        gp.vestir_a_roupa(d, ROUPA_EDGE)
+    _o_jogo_aberto(mesa)
+    velhos = list(_seguinte._Nascidos.todos)
+    _o_handler_do_reconectar(mesa, {PEDIDO_DE_RECONECTAR: True})
 
-    assert set(mesa.roupas().values()) == {ROUPA_EDGE}, "premissa: os pads trocaram de roupa"
-    assert fotos, "premissa: a troca escreveu a env do lançamento"
+    assert all(p.parado for p in velhos), "premissa: todos os pads renasceram"
+    assert fotos, "premissa: o renascer escreveu a env do lançamento"
     assert all(f == (1 + secundarios, 1 + secundarios, True) for f in fotos), fotos
 
-
-from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
 
 O_RECONECTAR_RECRIA_NA_ORDEM = "D-2012-O-RECONECTAR-COM-O-JOGO-ABERTO-RECRIA-OS-PADS-NA-ORDEM"
 
@@ -19460,62 +18870,62 @@ def _o_handler_do_reconectar(mesa: Any, params: dict[str, Any]) -> dict[str, Any
     return asyncio.run(_Handlers(mesa.d)._handle_coop_sync(params))
 
 
-@pytest.mark.usefixtures("casa_da_roupa")
+@pytest.mark.usefixtures("casa_do_jogo")
 @pytest.mark.parametrize("modo", ["dualsense", "xbox"])
 @pytest.mark.parametrize("transporte", ["usb", "bt"])
 @pytest.mark.parametrize("secundarios", [1, 2, 3])
 def test_o_reconectar_com_o_jogo_aberto_recria_os_pads_na_ordem_sem_renumerar(
     monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int, modo: str
 ) -> None:
-    mesa = _a_mesa_da_roupa(monkeypatch, transporte, secundarios, modo)
-    ordem = [_roupa.MAC_P1, *_roupa.SECUNDARIOS[:secundarios]]
+    mesa = _a_mesa_do_jogo(monkeypatch, transporte, secundarios, modo)
+    ordem = [_seguinte.MAC_P1, *_seguinte.SECUNDARIOS[:secundarios]]
     numeros = mesa.mesa.numeros_de_jogador()
     _o_jogo_aberto(mesa)
-    velhos = list(_roupa._Nascidos.todos)
+    velhos = list(_seguinte._Nascidos.todos)
 
     with structlog.testing.capture_logs() as diario:
         resposta = _o_handler_do_reconectar(mesa, {PEDIDO_DE_RECONECTAR: True})
 
-    novos = _roupa._Nascidos.todos[len(velhos):]
+    novos = _seguinte._Nascidos.todos[len(velhos):]
     assert resposta["status"] == "ok"
     assert all(p.parado for p in velhos), O_RECONECTAR_RECRIA_NA_ORDEM
     assert [str(p.identity) for p in novos] == ordem, O_RECONECTAR_RECRIA_NA_ORDEM
     assert mesa.mesa.numeros_de_jogador() == numeros, "o número de cada jogador não muda"
-    assert len(_roupa._linhas(diario, "coop_pads_recriados_na_ordem")) == 1
-    assert len(_roupa._linhas(diario, "pad_recriado_com_o_jogo_aberto")) == 1
+    assert len(_seguinte._linhas(diario, "coop_pads_recriados_na_ordem")) == 1
+    assert len(_seguinte._linhas(diario, "pad_recriado_com_o_jogo_aberto")) == 1
 
 
-@pytest.mark.usefixtures("casa_da_roupa")
+@pytest.mark.usefixtures("casa_do_jogo")
 @pytest.mark.parametrize("com_o_jogo", [False, True], ids=["sem-jogo", "jogo-aberto"])
 @pytest.mark.parametrize("pedido", [{}, {PEDIDO_DE_RECONECTAR: False}], ids=["salvar", "falso"])
 def test_o_coop_sync_sem_o_pedido_nao_para_nenhum_pad(
     monkeypatch: pytest.MonkeyPatch, pedido: dict[str, Any], com_o_jogo: bool
 ) -> None:
-    mesa = _a_mesa_da_roupa(monkeypatch, "bt", 3)
+    mesa = _a_mesa_do_jogo(monkeypatch, "bt", 3)
     if com_o_jogo:
         _o_jogo_aberto(mesa)
     _o_handler_do_reconectar(mesa, pedido)
-    assert [p for p in _roupa._Nascidos.todos if p.parado] == [], O_RECONECTAR_RECRIA_NA_ORDEM
-    assert len(_roupa._Nascidos.todos) == 4
+    assert [p for p in _seguinte._Nascidos.todos if p.parado] == [], O_RECONECTAR_RECRIA_NA_ORDEM
+    assert len(_seguinte._Nascidos.todos) == 4
 
 
-@pytest.mark.usefixtures("casa_da_roupa")
+@pytest.mark.usefixtures("casa_do_jogo")
 def test_o_reconectar_sem_jogo_segue_so_a_reconciliacao(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    mesa = _a_mesa_da_roupa(monkeypatch, "usb", 3)
+    mesa = _a_mesa_do_jogo(monkeypatch, "usb", 3)
     _o_handler_do_reconectar(mesa, {PEDIDO_DE_RECONECTAR: True})
-    assert [p for p in _roupa._Nascidos.todos if p.parado] == [], O_RECONECTAR_RECRIA_NA_ORDEM
+    assert [p for p in _seguinte._Nascidos.todos if p.parado] == [], O_RECONECTAR_RECRIA_NA_ORDEM
 
 
-@pytest.mark.usefixtures("casa_da_roupa")
+@pytest.mark.usefixtures("casa_do_jogo")
 @pytest.mark.parametrize("gadget", [True, False], ids=["cabo-pelo-gadget", "uinput-ou-uhid"])
 @pytest.mark.parametrize("transporte", ["usb", "bt"])
 def test_na_fila_o_pad_seguinte_so_nasce_depois_de_o_anterior_enumerar(
     monkeypatch: pytest.MonkeyPatch, transporte: Any, gadget: bool
 ) -> None:
-    mesa = _a_mesa_da_roupa(monkeypatch, transporte, 3)
-    ordem = [_roupa.MAC_P1, *_roupa.SECUNDARIOS[:3]]
+    mesa = _a_mesa_do_jogo(monkeypatch, transporte, 3)
+    ordem = [_seguinte.MAC_P1, *_seguinte.SECUNDARIOS[:3]]
     fabrica = vp.make_virtual_pad
 
     def _nasce_enumerando(flavor: Any, **kw: Any) -> Any:
@@ -19525,13 +18935,13 @@ def test_na_fila_o_pad_seguinte_so_nasce_depois_de_o_anterior_enumerar(
 
     monkeypatch.setattr(vp, "make_virtual_pad", _nasce_enumerando)
     _o_jogo_aberto(mesa)
-    velhos = len(_roupa._Nascidos.todos)
+    velhos = len(_seguinte._Nascidos.todos)
     fio = vp.FioDeNascimento()
     mesa.d._fio_de_nascimento = fio
     coop = mesa.mesa
 
     def _nascidos() -> list[Any]:
-        return _roupa._Nascidos.todos[velhos:]
+        return _seguinte._Nascidos.todos[velhos:]
 
     def _andar_ate(quantos: int) -> None:
         prazo = time.monotonic() + 5.0
@@ -19593,16 +19003,15 @@ def test_o_reconectar_desce_o_gadget_para_o_jogo_rever_o_pad(
         de_volta.stop()
 
 
-@pytest.mark.usefixtures("casa_da_roupa")
-@pytest.mark.parametrize("pelo", ["reconectar", "arme-do-proprio-jogo"])
+@pytest.mark.usefixtures("casa_do_jogo")
 @pytest.mark.parametrize("transporte", ["usb", "bt"])
 @pytest.mark.parametrize("secundarios", [1, 2, 3])
 def test_a_recriacao_na_ordem_para_cada_pad_sem_estacionar_o_gadget(
-    monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int, pelo: str
+    monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int
 ) -> None:
     from hefesto_dualsense4unix.integrations import uhid_gamepad as ug
 
-    mesa = _a_mesa_da_roupa(monkeypatch, transporte, secundarios)
+    mesa = _a_mesa_do_jogo(monkeypatch, transporte, secundarios)
     paradas: list[tuple[Any, bool]] = []
     real = ug.parar_fora_do_tique
 
@@ -19612,42 +19021,12 @@ def test_a_recriacao_na_ordem_para_cada_pad_sem_estacionar_o_gadget(
 
     monkeypatch.setattr(ug, "parar_fora_do_tique", _espia)
     _o_jogo_aberto(mesa)
-    velhos = list(_roupa._Nascidos.todos)
+    velhos = list(_seguinte._Nascidos.todos)
 
-    if pelo == "reconectar":
-        _o_handler_do_reconectar(mesa, {PEDIDO_DE_RECONECTAR: True})
-    else:
-        with o_arme_do_proprio_jogo(_roupa.JOGO_A):
-            gp.vestir_a_roupa(mesa.d, ROUPA_EDGE)
+    _o_handler_do_reconectar(mesa, {PEDIDO_DE_RECONECTAR: True})
 
     assert all(p.parado for p in velhos), "premissa: todos os pads renasceram"
     assert sorted(id(p) for p, _e in paradas) == sorted(id(p) for p in velhos), (
         f"{O_RECONECTAR_RECRIA_NA_ORDEM}: pad parado fora da parada que desce o gadget")
     assert [e for _p, e in paradas] == [False] * len(velhos), (
         f"{O_RECONECTAR_RECRIA_NA_ORDEM}: pad estacionado, o jogo não o revê na ordem")
-
-
-@pytest.mark.parametrize("jogo_vivo", [True, False], ids=["jogo-vivo", "sem-jogo"])
-def test_o_boot_com_o_jogo_vivo_nasce_o_p1_na_roupa_da_largada_sem_fd_herdado(
-    _lar_do_boot: list[Any], monkeypatch: pytest.MonkeyPatch, jogo_vivo: bool
-) -> None:
-    loader.save_profile(Profile(name=DE_FORA, match=MatchAny()), origem="teste")
-    roupas: list[Any] = []
-    fabrica = vp.make_virtual_pad
-
-    def _anota_a_roupa(flavor: Any, **kw: Any) -> Any:
-        roupas.append(kw.get("roupa"))
-        return fabrica(flavor, **kw)
-
-    monkeypatch.setattr(vp, "make_virtual_pad", _anota_a_roupa)
-    monkeypatch.setattr(sd_notify, "herdados_com_prefixo", lambda prefixo: [])
-    monkeypatch.setattr(gp, "_o_broker_atende", lambda d: True)
-    monkeypatch.setattr(gp, "_o_fisico_esta_exposto", lambda d: False)
-    monkeypatch.setattr(
-        le, "a_roupa_da_largada_viva",
-        lambda base_dir=None: ((_roupa.JOGO_A, 1000), ROUPA_EDGE) if jogo_vivo else None)
-
-    asyncio.run(_o_boot(com_foco=False))
-
-    assert roupas == [ROUPA_EDGE if jogo_vivo else ROUPA_FORA_DO_JOGO], (
-        f"{A_ROUPA_DA_LARGADA_SOBREVIVE}: o P1 do boot nasceu em {roupas}")

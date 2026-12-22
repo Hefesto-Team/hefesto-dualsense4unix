@@ -186,12 +186,6 @@ def test_o_arranjo_nao_carrega_serial_nem_endereco() -> None:
             assert serial.lower() not in uma.arranjo.lower()
 
 
-_DUALSENSE = 0x0CE6
-
-
-_EDGE = 0x0DF2
-
-
 _PERIODO_S = 0.004
 
 
@@ -232,12 +226,12 @@ class _OsDoGadget:
 
 
 class _Peca:
-    def __init__(self, player: int, modo: int, relogio: _Relogio, os_falso: _OsDoGadget) -> None:
+    def __init__(self, player: int, relogio: _Relogio, os_falso: _OsDoGadget) -> None:
         self.player = player
         self.relogio = relogio
         self._leitura, self._escrita = os.pipe()
         pad = uhid.UhidDualSense(
-            player=player, product=modo, time_fn=relogio, sleep_fn=lambda _s: None
+            player=player, time_fn=relogio, sleep_fn=lambda _s: None
         )
         pad._fd = self._escrita
         pad._gadget = uhid._GadgetDoPad(
@@ -299,8 +293,8 @@ def mesa() -> Iterator[list[_Peca]]:
 
 
 def _quatro(mesa: list[_Peca], relogio: _Relogio, os_falso: _OsDoGadget) -> None:
-    for player, modo in ((1, _DUALSENSE), (2, _EDGE), (3, _DUALSENSE), (4, _EDGE)):
-        mesa.append(_Peca(player, modo, relogio, os_falso))
+    for player in (1, 2, 3, 4):
+        mesa.append(_Peca(player, relogio, os_falso))
 
 
 @pytest.mark.parametrize("parado", [1, 2, 3, 4])
@@ -359,7 +353,7 @@ def test_a_rajada_do_radio_que_o_host_leva_sai_inteira(
     mesa: list[_Peca], os_falso: _OsDoGadget, rajada: int
 ) -> None:
     relogio = _Relogio()
-    peca = _Peca(2, _EDGE, relogio, os_falso)
+    peca = _Peca(2, relogio, os_falso)
     mesa.append(peca)
     mandados = [peca.manda() for _ in range(rajada)]
     for _ in range(rajada + 2):
@@ -421,7 +415,7 @@ def test_bt_alta_taxa_mantem_atraso_no_teto_de_oito_ms(
     mesa: list[_Peca], os_falso: _OsDoGadget
 ) -> None:
     relogio = _Relogio()
-    peca = _Peca(1, _DUALSENSE, relogio, os_falso)
+    peca = _Peca(1, relogio, os_falso)
     mesa.append(peca)
     periodo_bt = 1.0 / 740.0
     periodo_usb = 1.0 / 430.0
@@ -455,7 +449,7 @@ def test_cenario_normal_e_cabo_nao_descartam_com_teto_de_oito_ms(
     mesa: list[_Peca], os_falso: _OsDoGadget, taxa_hz: float
 ) -> None:
     relogio = _Relogio()
-    peca = _Peca(1, _DUALSENSE, relogio, os_falso)
+    peca = _Peca(1, relogio, os_falso)
     mesa.append(peca)
     periodo_entrada = 1.0 / taxa_hz
     periodo_usb = 1.0 / 430.0
@@ -484,7 +478,7 @@ def test_cooldown_evita_spam_nos_logs_de_fila_parada_e_escoou(
     mesa: list[_Peca], os_falso: _OsDoGadget
 ) -> None:
     relogio = _Relogio()
-    peca = _Peca(1, _DUALSENSE, relogio, os_falso)
+    peca = _Peca(1, relogio, os_falso)
     mesa.append(peca)
 
     def provocar_ciclo() -> None:

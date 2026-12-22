@@ -6,11 +6,6 @@ from typing import Any, ClassVar
 import pytest
 
 from hefesto_dualsense4unix.core.controller import Transport
-from hefesto_dualsense4unix.core.numeros_da_sony import (
-    ROUPA_COMUM,
-    ROUPA_EDGE,
-    roupa_normalizada,
-)
 from hefesto_dualsense4unix.daemon import launch_env as le
 from hefesto_dualsense4unix.daemon import lifecycle as lc
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
@@ -38,8 +33,6 @@ NOS = {
     SECUNDARIOS[1]: "/dev/input/event9",
     SECUNDARIOS[2]: "/dev/input/event11",
 }
-EDGE = ROUPA_EDGE
-COMUM = ROUPA_COMUM
 
 JOGO_A = 9922360
 JOGO_B = 9932554
@@ -48,12 +41,9 @@ EPOCH_B = 1000
 
 
 class _Pad:
-    def __init__(
-        self, flavor: str | None, identity: str | None, roupa: object, caminho: str | None,
-    ) -> None:
+    def __init__(self, flavor: str | None, identity: str | None, caminho: str | None) -> None:
         self.flavor = flavor or "dualsense"
         self.identity = identity
-        self.product = roupa_normalizada(roupa)
         self.caminho = vp.caminho_resolvido(caminho, self.flavor)
         self.backend = "uhid" if vp.quer_uhid(caminho, self.flavor) else "uinput"
         self.parado = False
@@ -120,10 +110,8 @@ def _hermetico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(xdg_paths, "config_dir", _config_dir)
     monkeypatch.setattr(session_mod, "config_dir", _config_dir)
 
-    def _fabrica(
-        flavor: Any, *, identity: Any = None, roupa: Any = None, caminho: Any = None, **_kw: Any,
-    ) -> _Pad:
-        pad = _Pad(flavor, identity, roupa, caminho)
+    def _fabrica(flavor: Any, *, identity: Any = None, caminho: Any = None, **_kw: Any) -> _Pad:
+        pad = _Pad(flavor, identity, caminho)
         _Nascidos.todos.append(pad)
         return pad
 
@@ -136,7 +124,6 @@ def _hermetico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setenv("HEFESTO_RAIZ_PROC", str(tmp_path / "proc"))
     monkeypatch.setattr(gp, "_set_controller_grab", lambda *_a: None)
     monkeypatch.setattr(gp, "controller_allows_uhid", lambda _d: True)
-    monkeypatch.setattr(gp, "_o_broker_atende", lambda _d: True)
     monkeypatch.setattr("hefesto_dualsense4unix.core.evdev_reader.EvdevReader", _Leitor)
     monkeypatch.setattr(
         "hefesto_dualsense4unix.core.evdev_reader.InputDirWatch.poll", lambda self: True
@@ -199,9 +186,7 @@ class _Mesa:
         )
         return str(self.d.display_authority)
 
-    def abrir_o_jogo(self, appid: int, epoch: float, roupa: int) -> None:
-        gp.vestir_a_roupa(self.d, roupa)
-        assert set(self.roupas().values()) == {roupa}, "premissa: os pads vestem a roupa do jogo"
+    def abrir_o_jogo(self, appid: int, epoch: float) -> None:
         self.varredura = {"appid_de_jogo_vivo": appid}
         assert self.tique() == "game"
         self.d._pad_travado_pelo_lancamento = (appid, epoch)
@@ -217,13 +202,12 @@ class _Mesa:
         )
         _processo(pasta, 4242, appid)
 
-    def roupas(self) -> dict[str, int]:
-        p1 = self.d._gamepad_device
-        todas = {"p1": int(p1.product)}
+    def mascaras(self) -> dict[str, str]:
+        todas = {"p1": str(self.d._gamepad_device.flavor)}
         if self.mesa is not None:
             for chave, jogador in self.mesa._players.items():
                 if jogador.vpad is not None:
-                    todas[chave] = int(jogador.vpad.product)
+                    todas[chave] = str(jogador.vpad.flavor)
         return todas
 
 
@@ -244,10 +228,6 @@ def _perfil(
         priority=80,
         mode=ProfileModeConfig(kind="gamepad", gamepad_flavor=flavor, caminho=caminho),
     )
-
-
-def _roupa_do_jogo_novo(monkeypatch: pytest.MonkeyPatch, roupa: int) -> None:
-    monkeypatch.setattr(le, "roupa_gravada", lambda appid, base_dir=None, lido_ate=None: roupa)
 
 
 def _arme(mesa: _Mesa, pasta: Path, *, depois_s: float = 10.0) -> dict[str, Any] | None:

@@ -127,7 +127,6 @@ def _a_mesa_do_lancamento(
     monkeypatch.setattr(le, "_permite_uhid", lambda _daemon: True)
     monkeypatch.setattr(uhid_gamepad, "uhid_available", lambda: True)
     monkeypatch.setattr(le, "_receitas_dos_jogos", lambda: {})
-    monkeypatch.setattr(le, "_jogos_do_comum", lambda _foto: {})
     monkeypatch.setattr(le, "_device_ks_nos_lancadores", lambda: None)
     monkeypatch.setattr(cura_por_estrada, "curar_todas_as_estradas", lambda: ())
     monkeypatch.setattr(

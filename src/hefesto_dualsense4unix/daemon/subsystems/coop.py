@@ -361,13 +361,12 @@ class CoopManager:
         want.update(externos)
         desired_flavor = self._flavor()
         desired_caminho = self._caminho()
-        desired_roupa = self._roupa() if self._players else None
 
         mascara_espera = origem if force else "coop_tique"
         for mac in list(self._players):
             self._isolar("sync", mac, functools.partial(
                 self._reconciliar_o_jogador, mac, want.get(mac), desired_flavor,
-                desired_caminho, desired_roupa, mascara_espera,
+                desired_caminho, mascara_espera,
             ))
 
         for mac in self._na_ordem_da_carta(want):
@@ -386,14 +385,13 @@ class CoopManager:
 
     def _reconciliar_o_jogador(
         self, mac: str, caminho: str | None, desired_flavor: Any, desired_caminho: Any,
-        desired_roupa: Any, mascara_espera: str | None,
+        mascara_espera: str | None,
     ) -> None:
         from hefesto_dualsense4unix.daemon.subsystems.external_mask import (
             mascara_efetiva,
             vpad_ficou_para_tras,
         )
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import vpad_vivo
-        from hefesto_dualsense4unix.integrations.virtual_pad import a_roupa_mudou
 
         player = self._players[mac]
         if self._segura_ou_espera_no_lugar(player, caminho):
@@ -431,10 +429,6 @@ class CoopManager:
                 new=mascara_efetiva(mac, desired_flavor),
             )
             self._teardown_player(mac)
-        elif proprio is not None and a_roupa_mudou(proprio, desired_roupa):
-            if self._a_mascara_espera_o_jogo(mac, mascara_espera):
-                return
-            self._trocar_a_roupa(mac, mascara_espera or "profile")
 
     def _nos_de_agora(
         self, force: bool, origem: str | None
@@ -554,57 +548,23 @@ class CoopManager:
         from hefesto_dualsense4unix.daemon.subsystems.external_mask import (
             vpad_ficou_para_tras,
         )
-        from hefesto_dualsense4unix.integrations.virtual_pad import a_roupa_mudou
 
         jogadores = list(self._players.items())
         if not jogadores:
             return False
         flavor = self._flavor()
         caminho = self._caminho()
-        roupa = self._roupa()
         return any(
             player.vpad is not None
-            and (
-                vpad_ficou_para_tras(
-                    getattr(player.vpad, "flavor", None),
-                    mac,
-                    flavor,
-                    vpad=player.vpad,
-                    caminho=caminho,
-                )
-                or a_roupa_mudou(player.vpad, roupa)
+            and vpad_ficou_para_tras(
+                getattr(player.vpad, "flavor", None),
+                mac,
+                flavor,
+                vpad=player.vpad,
+                caminho=caminho,
             )
             for mac, player in jogadores
         )
-
-    def _roupa(self) -> int:
-        from hefesto_dualsense4unix.daemon.subsystems.gamepad import a_roupa_que_o_pad_veste
-
-        return a_roupa_que_o_pad_veste(self._daemon)
-
-    def _trocar_a_roupa(self, chave: str, origem: str) -> None:
-        from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
-            _recriacao_bloqueada_por_jogo,
-        )
-
-        jogador = self._players.get(chave)
-        if jogador is None or jogador.vpad is None:
-            return
-        if _recriacao_bloqueada_por_jogo(
-            self._daemon, origin=origem,
-            motivo=f"troca_de_roupa:{self._roupa():04x}:{_rotulo(chave)}",
-        ):
-            return
-        logger.info(
-            "coop_player_roupa_trocada",
-            identity=chave,
-            veste=f"{self._roupa():04x}",
-            **self._numero_e_indice(jogador),
-        )
-        self._derrubar_para_renascer(chave)
-        jogador = self._players.get(chave)
-        if jogador is not None and jogador.vpad is None:
-            self._promote_player(jogador)
 
     def _os_pads_proprios(self) -> list[str]:
         p1 = getattr(self._daemon, "_gamepad_device", None)
@@ -613,28 +573,6 @@ class CoopManager:
             if jogador.vpad is not None and jogador.vpad is not p1
             and not jogador.cedido_ao_primario
         ]
-
-    def os_atrasados_na_roupa(self) -> list[str]:
-        from hefesto_dualsense4unix.integrations.virtual_pad import a_roupa_mudou
-
-        roupa = self._roupa()
-        return self._na_ordem_da_carta(
-            chave for chave in self._os_pads_proprios()
-            if a_roupa_mudou(self._players[chave].vpad, roupa)
-        )
-
-    def os_que_vestem(self, roupa: int) -> list[str]:
-        from hefesto_dualsense4unix.integrations.virtual_pad import a_roupa_mudou
-
-        return [
-            chave for chave, jogador in self._players.items()
-            if jogador.vpad is not None and not a_roupa_mudou(jogador.vpad, roupa)
-        ]
-
-    def vestir_a_roupa(self) -> list[str]:
-        for chave in self.os_atrasados_na_roupa():
-            self._trocar_a_roupa(chave, "profile")
-        return self.os_que_vestem(self._roupa())
 
     def recriar_os_pads_na_ordem(self, *, motivo: str) -> list[str]:
         p1 = getattr(self._daemon, "_gamepad_device", None)
@@ -1078,7 +1016,6 @@ class CoopManager:
             "allow_uhid": controller_allows_uhid(self._daemon),
             "calibration_0x05": calib,
             "caminho": self._caminho(),
-            "roupa": self._roupa(),
             **self._make_player_replica_sinks(player.identity),
         }
 

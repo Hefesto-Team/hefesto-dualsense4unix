@@ -151,7 +151,6 @@ def _pad(daemon: Any, player: int, caminho: str) -> UhidDualSense:
     pad = UhidDualSense(
         player=player,
         identity=MACS[player],
-        product=0x0CE6,
         time_fn=lambda: relogio.t,
         sleep_fn=lambda _s: None,
         **ralos,
