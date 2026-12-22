@@ -1273,3 +1273,40 @@ def test_o_alto_contraste_que_a_sessao_entregou_fica_e_escurece_com_a_casa(tmp_p
     for sem_tema in ("Adwaita", "TemaQueNaoExiste"):
         cosmic = _abrir_na_sessao(tmp_path, "MeuTema", sem_tema)
         assert (cosmic["devolveu"], cosmic["adotado"]) == ("MeuTema", "MeuTema"), (sem_tema, cosmic)
+
+
+def test_a_janela_nasce_com_a_barra_medida_e_dentro_da_area_util_da_tela() -> None:
+    ajustes = Gtk.Settings.get_default()
+    fonte = ajustes.get_property("gtk-font-name")
+    try:
+        ajustes.set_property("gtk-font-name", "Noto Serif 14")
+        barra, _botoes = jn.montar_a_barra("Hefesto", "DualSense4Unix", lambda *_a: None,
+                                           cor=Gtk.CssProvider())
+        medida = jn.tamanho_da_janela(barra, (1920, 1080))
+        janela = Gtk.OffscreenWindow()
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        vista = Gtk.DrawingArea()
+        caixa.pack_start(barra, False, False, 0)
+        caixa.pack_start(vista, True, True, 0)
+        janela.add(caixa)
+        janela.set_default_size(*medida["janela"])
+        janela.show_all()
+        _rodar(0.3)
+        reservada = medida["janela"][1] - medida["vista"][1]
+        assert barra.get_allocated_height() == reservada, (barra.get_allocated_height(), medida)
+        assert medida["vista"] == (vista.get_allocated_width(), vista.get_allocated_height())
+        assert medida["vista"] == jn.VISTA_DO_DESENHO == (1212, 809)
+        pequena = jn.tamanho_da_janela(barra, (1366, 736))
+        assert pequena["janela"] == (1212, 736) and pequena["piso"][1] <= 736, pequena
+        assert pequena["vista"] == (1212, 736 - reservada), pequena
+        assert jn.tamanho_da_janela(barra, (1366, 736), (1500, 900))["janela"] == (1500, 900)
+        janela.destroy()
+    finally:
+        ajustes.set_property("gtk-font-name", fonte)
+
+    class _Monitor:
+        def get_workarea(self) -> Any:
+            return SimpleNamespace(width=1366, height=736)
+
+    tela = SimpleNamespace(get_primary_monitor=_Monitor, get_monitor=lambda _n: None)
+    assert jn.area_util(None, tela) == (1366, 736)

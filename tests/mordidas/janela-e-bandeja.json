@@ -568,6 +568,20 @@
    "de": "        return nome if \"gtk-dark.css\" in de_dentro else ESCURO_DOS_TEMAS_DE_DENTRO.get(\n            nome, TEMA_QUE_OBEDECE_A_VARIANTE)\n",
    "para": "        return nome\n",
    "antigos": []
+  },
+  {
+   "o_que": "a janela reserva a altura medida da barra (a constante de 39 px volta)",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "    altura_da_barra = int(barra.get_preferred_height()[1])\n",
+   "para": "    altura_da_barra = 39\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela padrão não passa da área útil da tela",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "        largura, altura = min(largura, area[0]), min(altura, area[1])\n        piso = (min(piso[0], area[0]), min(piso[1], area[1]))\n",
+   "para": "        pass\n",
+   "antigos": []
   }
  ]
 }

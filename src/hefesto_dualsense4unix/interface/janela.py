@@ -210,8 +210,6 @@ LARGURA_DO_DESENHO, PISO_DA_VISTA = VISTA_DO_DESENHO
 
 ALTURA_DO_DESENHO = PISO_DA_VISTA
 
-ALTURA_DA_BARRA = 39
-
 CSS_DA_BARRA = """
 headerbar {
   min-height: 39px;
@@ -464,10 +462,33 @@ def por_os_botoes_no_lado(barra: Any, botoes: dict[str, Any], lado: str) -> None
     barra.show_all()
 
 
-TAMANHO_NA_TELA = (LARGURA_DO_DESENHO, PISO_DA_VISTA + ALTURA_DA_BARRA)
 TAMANHO_OCULTA = (LARGURA_DO_DESENHO, PISO_DA_VISTA)
-PISO_DA_JANELA = (LARGURA_DO_DESENHO * MENOR_QUE_CEDE // 100,
-                  PISO_DA_VISTA * MENOR_QUE_CEDE // 100 + ALTURA_DA_BARRA)
+
+
+def area_util(janela: Any = None, tela: Any = None) -> tuple[int, int] | None:
+    tela = tela or Gdk.Display.get_default()
+    if tela is None:
+        return None
+    gdk = janela.get_window() if janela is not None else None
+    monitor = (tela.get_monitor_at_window(gdk) if gdk is not None else None) or (
+        tela.get_primary_monitor() or tela.get_monitor(0))
+    if monitor is None:
+        return None
+    area = monitor.get_workarea()
+    return int(area.width), int(area.height)
+
+
+def tamanho_da_janela(barra: Any, area: tuple[int, int] | None,
+                      pedido: tuple[int, int] | None = None) -> dict[str, tuple[int, int]]:
+    altura_da_barra = int(barra.get_preferred_height()[1])
+    largura, altura = pedido or (LARGURA_DO_DESENHO, PISO_DA_VISTA + altura_da_barra)
+    piso = (LARGURA_DO_DESENHO * MENOR_QUE_CEDE // 100,
+            PISO_DA_VISTA * MENOR_QUE_CEDE // 100 + altura_da_barra)
+    if area is not None and pedido is None:
+        largura, altura = min(largura, area[0]), min(altura, area[1])
+        piso = (min(piso[0], area[0]), min(piso[1], area[1]))
+    return {"janela": (largura, altura), "vista": (largura, altura - altura_da_barra),
+            "piso": piso}
 
 SEM_JANELA_NA_TELA = "HEFESTO_SEM_JANELA"
 
@@ -926,14 +947,14 @@ class JanelaDaAba:
             self._vista_pedida = tamanho or TAMANHO_OCULTA
         else:
             self.janela = Gtk.Window(title=f"{titulo} — {subtitulo}" if subtitulo else titulo)
-            self.janela.set_default_size(*(tamanho or TAMANHO_NA_TELA))
-            largura, altura = tamanho or TAMANHO_NA_TELA
-            self._vista_pedida = (largura, altura - ALTURA_DA_BARRA)
-            self.janela.set_size_request(*PISO_DA_JANELA)
             barra, self._botoes_da_barra = montar_a_barra(
                 titulo, subtitulo or "", self._gesto_da_barra, cor=self._cor_da_barra,
                 lado=self._lado,
             )
+            medida = tamanho_da_janela(barra, area_util(), tamanho)
+            self.janela.set_default_size(*medida["janela"])
+            self._vista_pedida = medida["vista"]
+            self.janela.set_size_request(*medida["piso"])
             self._barra = barra
             vestir_a_barra_de_quem_usa(self._barra_de_quem_usa, self.ponte.meu_css,
                                        self.ponte.tema_de_cores)
