@@ -126,7 +126,7 @@ Issues são bem-vindas, inclusive relatos de outras distribuições com a saída
 
 - [Vitória Maria](https://github.com/vitoriamariadb)
 - [André Farias](https://github.com/AndreBFarias)
-- [Haktakai](https://github.com/Haktakai)
+- [Johnathan](https://github.com/Haktakai)
 - [João V. Farias](https://github.com/BeyondMagic)
 
 ## Licença
