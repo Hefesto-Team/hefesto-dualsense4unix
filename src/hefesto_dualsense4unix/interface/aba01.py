@@ -367,7 +367,7 @@ def silhueta(chave: str) -> str:
     for gid in _FORA_DA_SILHUETA:
         if f'<g id="{gid}"' in cru:
             cru = _mapa._sem_o_grupo(cru, gid)
-    cru = re.sub(r"<title\b[^>]*>[^<]*</title>|<desc>[^<]*</desc>|<text\b.*?</text>"
+    cru = re.sub(r'<title\b[^>]*>[^<]*</title>|<desc>[^<]*</desc>|<path class="letra"[^>]*/>'
                  r'|<g class="miolo">.*?</g>', "", cru, flags=re.S)
     cru = re.sub(r'\s(?:id|class|filter|role|aria-labelledby|pointer-events|data-[a-z-]+)="[^"]*"',
                  "", cru)
