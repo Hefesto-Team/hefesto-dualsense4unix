@@ -359,19 +359,43 @@ def test_cada_controle_do_mapa_tem_uma_peca_por_botao(arquivo: str) -> None:
 
 
 def test_o_acionador_acha_a_peca_de_cada_botao_pelo_id() -> None:
-    from hefesto_dualsense4unix.interface.pacotes.a08_conexoes import ENTRADAS_DO_MODELO, O_DPAD_INTEIRO
+    from hefesto_dualsense4unix.interface import aba08
+    from hefesto_dualsense4unix.interface.pacotes.a08_conexoes import (
+        ENTRADAS_DO_MODELO,
+        O_DPAD_INTEIRO,
+        PREFIXO_DA_PECA,
+    )
 
-    arquivos = {"pro": "nintendo-pro.svg", "8bitdo": "8bitdo-sn30-pro.svg"}
-    for modelo, arquivo in arquivos.items():
-        raiz = ET.fromstring((PASTA / arquivo).read_bytes())
+    for modelo in ("pro", "8bitdo"):
+        raiz = ET.fromstring(aba08._desenho_do_modelo(modelo).encode("utf-8"))
         por_id = {el.get("id"): el for el in raiz.iter() if el.get("id")}
         for entrada, _ in ENTRADAS_DO_MODELO[modelo].values():
             alvo = O_DPAD_INTEIRO.get(modelo, entrada) if entrada.startswith("dpad") else entrada
-            assert alvo in por_id, (modelo, alvo)
+            peca = por_id.get(PREFIXO_DA_PECA[modelo] + alvo)
+            assert peca is not None, (modelo, alvo)
+            if alvo == entrada:
+                assert peca.get("data-gesto") == "acionador-botao", (modelo, alvo)
             if (modelo, alvo) in O_8BITDO_SEM_ZL_E_ZR_DESENHADOS:
-                assert not len(por_id[alvo]) > 1, f"{alvo} ganhou desenho: saia da lista"
+                assert not len(peca) > 1, f"{alvo} ganhou desenho: saia da lista"
                 continue
-            assert any("peca" in (f.get("class") or "").split() for f in por_id[alvo]), (modelo, alvo)
+            assert any("peca" in (f.get("class") or "").split() for f in peca), (modelo, alvo)
+
+
+O_ICONE_E_O_DESENHO_REDUZIDO = "D-2112-O-ICONE-DA-LISTA-E-O-DESENHO-REDUZIDO"
+AINDA_SAO_O_MAPA_INTEIRO = {"ext-xbox", "ext-generico"}
+O_ICONE_SAI_REDUZIDO_DO_DESENHO = "O-ICONE-DA-LISTA-DA-CONEXOES-SAI-REDUZIDO-DO-DESENHO-01"
+
+
+def test_o_icone_da_lista_da_conexoes_e_o_desenho_reduzido_sem_id_repetido() -> None:
+    from hefesto_dualsense4unix.interface import aba08
+
+    for ident in aba08.ARTE_DOS_EXTERNOS:
+        simbolo = re.search(rf'<symbol id="{ident}".*?</symbol>', aba08.SPRITE_DOS_EXTERNOS, re.S).group(0)
+        sobra = re.findall(r'\sid="[^"]+"|class="(?:miolo|letra)"', simbolo)[1:]
+        if ident in AINDA_SAO_O_MAPA_INTEIRO:
+            assert sobra, f"{ident} saiu reduzido: saia da lista"
+            continue
+        assert sobra == [], ident
 
 
 def test_o_pacote_do_desenho_sai_sem_filtro_e_o_filtro_volta_na_importacao(tmp_path: Path) -> None:
@@ -390,6 +414,9 @@ def test_o_pacote_do_desenho_sai_sem_filtro_e_o_filtro_volta_na_importacao(tmp_p
         assert len(re.findall(r'\sfilter="url', volta)) == len(re.findall(r'\sfilter="url', original))
 
 
+A_SILHUETA_DO_MODO_TEM_A_COR_DO_TEXTO = "D-2112-A-SILHUETA-DO-MODO-TEM-A-COR-DO-TEXTO"
+
+
 def test_a_silhueta_da_jogar_tem_so_o_traco_na_cor_do_texto() -> None:
     from hefesto_dualsense4unix.interface import aba01
 
@@ -398,7 +425,8 @@ def test_a_silhueta_da_jogar_tem_so_o_traco_na_cor_do_texto() -> None:
         assert "currentColor" in chip, modo.chave
         assert re.findall(r'(?:fill|stroke)="#[0-9a-fA-F]+', chip) == [], modo.chave
         assert re.findall(r"\sid=|filter|<text|<title|opacity=\"0\"", chip) == [], modo.chave
-
+        letras = re.findall(r'<path class="letra"[^>]*\sd="([^"]+)"', (PASTA / modo.silhueta[0]).read_text(encoding="utf-8"))
+        assert [d for d in letras if d in chip] == [], modo.chave
 
 def _trocar_a_cor(token):
     if isinstance(token["$value"], dict):
