@@ -603,7 +603,7 @@ CONTRATO_DE_FORA = ("src/hefesto_dualsense4unix/mods/kit/",)
 LINHAS_DO_CORPO_IGUAL = 4
 FONTE_DO_ROTEIRO = Path(__file__).name
 TETO_DOS_SEM_USO = 71
-TETO_DOS_CORPOS_IGUAIS = 51
+TETO_DOS_CORPOS_IGUAIS = 50
 IDENTIFICADOR = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
