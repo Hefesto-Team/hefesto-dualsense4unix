@@ -4,23 +4,38 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
+import json
 import os
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote
 
 from markdown_it import MarkdownIt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parents[1] / "wiki"))
 from qr_svg import svg_do_qr
 
 RAIZ = Path(__file__).resolve().parents[2]
 PASTAS_DE_IMAGEM = ("docs/usage/assets", "assets/appimage")
+SUFIXOS_DE_IMAGEM = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
+TETO_DA_IMAGEM = 300 * 1024
 REPO = "https://github.com/Hefesto-Team/hefesto-dualsense4unix"
 FUNDING = ".github/FUNDING.yml"
+REPOSITORIO = ".github/repositorio.yml"
+CITACAO = "CITATION.cff"
+GERAR_A_WIKI = "scripts/wiki/gerar.py"
+FOTO_SOCIAL = "docs/usage/assets/aba-01-jogar.png"
+ICONE = "assets/appimage/Hefesto-Dualsense4Unix.png"
+SEM_PAGINA = {"_Sidebar", "_Footer"}
+NO_INDICE = "Leia-me"
 CABECA = """<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -28,8 +43,14 @@ CABECA = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{titulo}</title>
 <meta name="description" content="{descricao}">
+<link rel="canonical" href="{url}">
+<link rel="icon" type="image/png" href="{base}{icone}">
+<meta property="og:type" content="website">
 <meta property="og:title" content="{titulo}">
 <meta property="og:description" content="{descricao}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{site}{foto}">
+<meta name="twitter:card" content="summary_large_image">{google}{dados}
 <style>
 :root {{ --fundo: #fff; --texto: #1f2328; --suave: #59636e; --borda: #d1d9e0; --link: #0969da; --bloco: #f6f8fa; }}
 @media (prefers-color-scheme: dark) {{
@@ -44,6 +65,8 @@ table {{ border-collapse: collapse; width: 100%; }}
 th, td {{ border: 1px solid var(--borda); padding: 6px 10px; vertical-align: top; }}
 pre, code {{ background: var(--bloco); border-radius: 6px; }}
 pre {{ padding: 12px; overflow-x: auto; }}
+td {{ overflow-wrap: anywhere; }}
+@media (max-width: 640px) {{ pre {{ white-space: pre-wrap; overflow-wrap: anywhere; }} }}
 code {{ padding: 2px 5px; }}
 pre code {{ padding: 0; }}
 #apoie {{ margin-top: 40px; padding-top: 8px; border-top: 1px solid var(--borda); }}
@@ -64,7 +87,7 @@ footer {{ border-top: 1px solid var(--borda); color: var(--suave); text-align: c
 <a href="{repo}/releases">Versões</a>
 <a href="{repo}/issues/new/choose">Relatar um problema</a>
 <a href="{repo}/discussions">Discussões</a>
-<a href="{repo}/wiki">Wiki</a>{apoiar}
+<a href="{base}wiki/Home/">Documentação</a>{apoiar}
 </nav>
 <main>
 """
@@ -193,23 +216,154 @@ def titulo_e_descricao(markdown: str) -> tuple[str, str]:
     return titulo, titulo
 
 
-def imagens_citadas(pagina: str) -> list[str]:
-    return [s for s in re.findall(r'src="([^"]+)"', pagina) if not re.match(r"[a-z]+://|//|data:", s)]
+def _de_fora(alvo: str) -> bool:
+    return bool(re.match(r"[a-z][a-z0-9+.-]*:|//|#", alvo))
 
 
-def links_para_o_repositorio(pagina: str) -> str:
-    def troca(m: re.Match[str]) -> str:
-        alvo = m.group(1)
-        if re.match(r"[a-z][a-z0-9+.-]*:|//|#", alvo):
-            return m.group(0)
-        tipo = "tree" if alvo.endswith("/") else "blob"
-        return f'href="{REPO}/{tipo}/main/{alvo.removeprefix("./")}"'
-
-    return re.sub(r'href="([^"]+)"', troca, pagina)
+def campo(texto: str, chave: str) -> str:
+    achado = re.search(rf'^\s*{chave}:\s*"?([^"\n]*)"?\s*$', texto, re.M)
+    return achado.group(1).strip() if achado else ""
 
 
-def links_relativos(pagina: str) -> list[str]:
-    return [h for h in re.findall(r'href="([^"]+)"', pagina) if not re.match(r"[a-z][a-z0-9+.-]*:|//|#", h)]
+def _ler(raiz: Path, caminho: str) -> str:
+    arquivo = raiz / caminho
+    return arquivo.read_text(encoding="utf-8") if arquivo.is_file() else ""
+
+
+def site_do(raiz: Path) -> str:
+    site = campo(_ler(raiz, REPOSITORIO), "site")
+    if not site.startswith("https://"):
+        raise ValueError(f"{REPOSITORIO}: falta o `site` em https")
+    return site.rstrip("/") + "/"
+
+
+def autores(raiz: Path) -> list[dict[str, str]]:
+    texto = _ler(raiz, CITACAO)
+    if not texto:
+        return []
+    import yaml
+
+    return [{"nome": " ".join(filter(None, (a.get("given-names"), a.get("family-names")))) or a.get("name", ""),
+             "perfil": a.get("website", "")} for a in (yaml.safe_load(texto) or {}).get("authors", [])]
+
+
+def dados_do_programa(raiz: Path, site: str) -> dict[str, object]:
+    from gerar import versao
+
+    licenca = re.search(r'^license = "([^"]+)"', _ler(raiz, "pyproject.toml"), re.M)
+    dados: dict[str, object] = {
+        "@context": "https://schema.org", "@type": "SoftwareApplication",
+        "name": titulo_e_descricao(_ler(raiz, "README.md"))[0],
+        "description": campo(_ler(raiz, REPOSITORIO), "descrição"),
+        "operatingSystem": "Linux", "applicationCategory": "UtilitiesApplication",
+        "license": f"https://spdx.org/licenses/{licenca.group(1) if licenca else 'GPL-3.0-or-later'}.html",
+        "codeRepository": REPO, "url": site, "softwareVersion": versao(raiz),
+        "image": site + FOTO_SOCIAL}
+    pessoas = [{"@type": "Person", "name": a["nome"], **({"url": a["perfil"]} if a["perfil"] else {})}
+               for a in autores(raiz)]
+    if pessoas:
+        dados["author"] = pessoas
+    return dados
+
+
+def _md() -> MarkdownIt:
+    from gerar import ancora
+
+    md = MarkdownIt("commonmark", {"html": True}).enable("table")
+
+    def ids(estado) -> None:
+        vistas: dict[str, int] = {}
+        for i, token in enumerate(estado.tokens):
+            if token.type == "heading_open":
+                base = ancora(estado.tokens[i + 1].content)
+                vez = vistas.get(base, 0)
+                vistas[base] = vez + 1
+                token.attrSet("id", base if not vez else f"{base}-{vez}")
+
+    md.core.ruler.push("ids_dos_titulos", ids)
+    return md
+
+
+def gerar_a_wiki(raiz: Path, pasta: Path) -> dict[str, str]:
+    r = subprocess.run([sys.executable, str(raiz / GERAR_A_WIKI), "--saida", str(pasta), "--raiz", str(raiz)],
+                       capture_output=True, text=True, check=False)
+    if r.returncode != 0:
+        raise ValueError(f"a Wiki não se gerou (saída {r.returncode}): {(r.stderr or r.stdout).strip()[-600:]}")
+    return {p.stem: p.read_text(encoding="utf-8") for p in sorted(pasta.glob("*.md")) if p.stem not in SEM_PAGINA}
+
+
+def fonte_da_pagina(corpo: str) -> str:
+    achado = re.match(r"<!-- gerado por scripts/wiki/gerar.py a partir de (\S+);", corpo)
+    return achado.group(1) if achado else ""
+
+
+def caminho_da_pagina(nome: str) -> str:
+    return "" if nome == NO_INDICE else f"wiki/{nome}/"
+
+
+def _trocar_links(pagina: str, troca) -> str:
+    return re.sub(r'\b(href|src)="([^"]*)"', lambda m: f'{m.group(1)}="{troca(m.group(2))}"', pagina)
+
+
+def _imagens(raiz: Path, saida: Path) -> dict[str, str]:
+    por_md5: dict[str, str] = {}
+    for pasta in PASTAS_DE_IMAGEM:
+        for arquivo in sorted((raiz / pasta).glob("*")) if (raiz / pasta).is_dir() else ():
+            if arquivo.is_file() and arquivo.suffix.lower() in SUFIXOS_DE_IMAGEM:
+                destino = saida / pasta / arquivo.name
+                destino.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(arquivo, destino)
+                por_md5.setdefault(hashlib.md5(arquivo.read_bytes()).hexdigest(), f"{pasta}/{arquivo.name}")
+    return por_md5
+
+
+def _cabeca(*, titulo: str, descricao: str, site: str, caminho: str, base: str, apoiar: str, google: str = "",
+            dados: str = "") -> str:
+    e = html.escape
+    return CABECA.format(titulo=e(titulo), descricao=e(descricao, quote=True), url=e(site + caminho, quote=True),
+                         site=site, base=base, icone=ICONE, foto=FOTO_SOCIAL, repo=REPO, apoiar=apoiar,
+                         google=google, dados=dados)
+
+
+def _descricao(raiz: Path, corpo: str, titulo: str) -> str:
+    from gerar import primeira_frase
+
+    fonte = raiz / fonte_da_pagina(corpo)
+    texto = fonte.read_text(encoding="utf-8") if fonte.suffix == ".md" and fonte.is_file() else corpo.partition("\n")[2]
+    itens = re.findall(r"^- \[([^\]]+)\]", texto, re.M)[:6]
+    frase = re.sub(r"[*`]", "", primeira_frase(texto) or f"{titulo}: {', '.join(itens)}.")
+    return frase if len(frase) <= 200 else frase[:197].rsplit(" ", 1)[0] + "…"
+
+
+def links_quebrados(saida: Path) -> list[str]:
+    ids = {p: set(re.findall(r'\b(?:id|name)="([^"]+)"', p.read_text(encoding="utf-8")))
+           for p in saida.rglob("*.html")}
+    ruins = []
+    for pagina in sorted(ids):
+        texto = pagina.read_text(encoding="utf-8")
+        for alvo in re.findall(r'\b(?:href|src)="([^"]*)"', texto):
+            if re.match(r"[a-z][a-z0-9+.-]*:|//", alvo):
+                continue
+            caminho, _, marca = unquote(html.unescape(alvo)).partition("#")
+            destino = (pagina.parent / caminho).resolve() if caminho else pagina
+            if destino.is_dir():
+                destino = destino / "index.html"
+            ok = destino.is_file() and destino.resolve().is_relative_to(saida.resolve()) and (
+                not marca or marca in ids.get(destino, set()))
+            if not ok:
+                ruins.append(f"{pagina.relative_to(saida)}: {alvo}")
+    return ruins
+
+
+def imagens_pesadas(saida: Path) -> list[str]:
+    return [f"{p.relative_to(saida)} ({p.stat().st_size // 1024} KB)" for p in sorted(saida.rglob("*"))
+            if p.is_file() and p.suffix.lower() in SUFIXOS_DE_IMAGEM and p.stat().st_size > TETO_DA_IMAGEM]
+
+
+def _data_do_commit(raiz: Path) -> str:
+    r = subprocess.run(["git", "-C", str(raiz), "log", "-1", "--format=%cs"], capture_output=True, text=True,
+                       check=False)
+    return r.stdout.strip() if r.returncode == 0 else ""
 
 
 def arquivo_do_google(saida: Path, nome: str) -> Path | None:
@@ -221,24 +375,83 @@ def arquivo_do_google(saida: Path, nome: str) -> Path | None:
     return alvo
 
 
+def mapa_do_site(site: str, caminhos: list[str], data: str) -> str:
+    quando = f"<lastmod>{data}</lastmod>" if data else ""
+    linhas = [f"<url><loc>{html.escape(site + c)}</loc>{quando}</url>" for c in caminhos]
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(linhas) + "\n</urlset>\n")
+
+
 def montar(raiz: Path, saida: Path, google: str = "") -> list[str]:
+    site = site_do(raiz)
+    md = _md()
     markdown = (raiz / "README.md").read_text(encoding="utf-8")
-    corpo = MarkdownIt("commonmark", {"html": True}).enable("table").render(markdown)
     titulo, descricao = titulo_e_descricao(markdown)
     formas = apoios(raiz)
-    apoiar = '\n<a href="#apoie">Apoiar</a>' if formas else ""
-    pagina = (CABECA.format(titulo=html.escape(titulo), descricao=html.escape(descricao, quote=True), repo=REPO,
-                            apoiar=apoiar)
-              + links_para_o_repositorio(corpo) + secao_de_apoio(formas) + PE.format(repo=REPO))
     saida.mkdir(parents=True, exist_ok=True)
-    (saida / "index.html").write_text(pagina, encoding="utf-8")
+    por_md5 = _imagens(raiz, saida)
+    with tempfile.TemporaryDirectory(prefix="wiki-") as pasta:
+        wiki = gerar_a_wiki(raiz, Path(pasta) / "wiki")
+        imagens = {f"images/{p.name}": p.read_bytes() for p in (Path(pasta) / "wiki/images").glob("*")}
+    publicadas = {fonte_da_pagina(corpo): nome for nome, corpo in wiki.items() if fonte_da_pagina(corpo)}
+    for nome, dados in sorted(imagens.items()):
+        if hashlib.md5(dados).hexdigest() not in por_md5:
+            (saida / "wiki" / nome).parent.mkdir(parents=True, exist_ok=True)
+            (saida / "wiki" / nome).write_bytes(dados)
+            por_md5[hashlib.md5(dados).hexdigest()] = f"wiki/{nome}"
+    destino_da_imagem = {n: por_md5[hashlib.md5(d).hexdigest()] for n, d in imagens.items()}
+
+    def do_leiame(alvo: str) -> str:
+        if _de_fora(alvo):
+            return alvo
+        caminho, _, marca = alvo.removeprefix("./").partition("#")
+        sufixo = f"#{marca}" if marca else ""
+        if caminho in publicadas:
+            return caminho_da_pagina(publicadas[caminho]) + sufixo
+        if (saida / caminho).is_file() or not caminho:
+            return alvo
+        return f"{REPO}/{'tree' if caminho.endswith('/') else 'blob'}/main/{caminho}{sufixo}"
+
+    def da_wiki(alvo: str) -> str:
+        if _de_fora(alvo):
+            return alvo
+        caminho, _, marca = alvo.partition("#")
+        sufixo = f"#{marca}" if marca else ""
+        if caminho in destino_da_imagem:
+            return "../../" + destino_da_imagem[caminho]
+        if caminho in wiki:
+            return "../../" + caminho_da_pagina(caminho) + sufixo
+        return alvo
+
+    apoiar = '\n<a href="#apoie">Apoiar</a>' if formas else ""
+    verificacao = ""
+    if google.strip() and not google.strip().endswith(".html"):
+        verificacao = f'\n<meta name="google-site-verification" content="{html.escape(google.strip(), quote=True)}">'
+    dados = ('\n<script type="application/ld+json">' + json.dumps(dados_do_programa(raiz, site), ensure_ascii=False)
+             .replace("</", "<\\/") + "</script>")
+    corpo = _trocar_links(md.render(markdown), do_leiame)
+    (saida / "index.html").write_text(
+        _cabeca(titulo=titulo, descricao=descricao, site=site, caminho="", base="", apoiar=apoiar,
+                google=verificacao, dados=dados)
+        + corpo + secao_de_apoio(formas) + PE.format(repo=REPO), encoding="utf-8")
+    caminhos = [""]
+    from gerar import titulo_do
+
+    for nome, texto in sorted(wiki.items()):
+        if nome == NO_INDICE:
+            continue
+        nome_da_pagina = titulo_do(texto, nome)
+        pagina = saida / caminho_da_pagina(nome) / "index.html"
+        pagina.parent.mkdir(parents=True, exist_ok=True)
+        pagina.write_text(
+            _cabeca(titulo=f"{nome_da_pagina} · {titulo}", descricao=_descricao(raiz, texto, nome_da_pagina),
+                    site=site, caminho=caminho_da_pagina(nome), base="../../", apoiar="")
+            + _trocar_links(md.render(texto), da_wiki) + PE.format(repo=REPO), encoding="utf-8")
+        caminhos.append(caminho_da_pagina(nome))
+    (saida / "sitemap.xml").write_text(mapa_do_site(site, caminhos, _data_do_commit(raiz)), encoding="utf-8")
+    (saida / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n", encoding="utf-8")
     arquivo_do_google(saida, google)
-    for pasta in PASTAS_DE_IMAGEM:
-        origem = raiz / pasta
-        if origem.is_dir():
-            shutil.copytree(origem, saida / pasta, dirs_exist_ok=True,
-                            ignore=shutil.ignore_patterns("*.txt", "maximizada"))
-    return [s for s in imagens_citadas(pagina) if not (saida / s).is_file()]
+    return links_quebrados(saida) + [f"imagem acima de {TETO_DA_IMAGEM // 1024} KB: {i}" for i in imagens_pesadas(saida)]
 
 
 def principal(argv: list[str] | None = None) -> int:
@@ -253,8 +466,7 @@ def principal(argv: list[str] | None = None) -> int:
         print(f"montar_pagina: {erro}", file=sys.stderr)
         return 1
     if faltam:
-        print("montar_pagina: o README cita imagem que não está na página: " + ", ".join(faltam),
-              file=sys.stderr)
+        print("montar_pagina: link que não resolve no site:\n  " + "\n  ".join(faltam), file=sys.stderr)
         return 1
     print(f"montar_pagina: {a.saida / 'index.html'}")
     return 0

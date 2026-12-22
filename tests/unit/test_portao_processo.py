@@ -460,7 +460,7 @@ def _anuncios_da_wiki(raiz: Path) -> list[str]:
     if repositorio.is_file() and re.search(r"^  wiki:\n    ligada: true\b", repositorio.read_text(encoding="utf-8"), re.M):
         achados.append(".github/repositorio.yml")
     pagina = raiz / "scripts/github/montar_pagina.py"
-    if pagina.is_file() and "{repo}/wiki" in pagina.read_text(encoding="utf-8"):
+    if pagina.is_file() and "wiki/Home/" in pagina.read_text(encoding="utf-8"):
         achados.append("scripts/github/montar_pagina.py")
     return achados
 
@@ -865,21 +865,64 @@ def test_os_documentos_publicos_citam_o_codigo_pelo_nome_e_a_regra_em_prosa():
     assert _o_que_os_documentos_publicos_citam_sem_valer(RAIZ) == []
 
 
-def test_o_site_leva_o_arquivo_do_google_so_com_nome_valido(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def _montador_do_site():
     pytest.importorskip("markdown_it")
     spec = importlib.util.spec_from_file_location("montar_pagina", RAIZ / "scripts/github/montar_pagina.py")
     mp = importlib.util.module_from_spec(spec)
-    monkeypatch.setitem(sys.modules, "montar_pagina", mp)
+    sys.modules["montar_pagina"] = mp
     spec.loader.exec_module(mp)
+    return mp
+
+
+def _md5_da_pasta(pasta: Path) -> str:
+    import hashlib
+
+    return hashlib.md5(b"".join(p.relative_to(pasta).as_posix().encode() + p.read_bytes()
+                                for p in sorted(pasta.rglob("*")) if p.is_file())).hexdigest()
+
+
+def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de_mentira: None) -> None:
+    """A-WIKI-TAMBEM-SAI-NO-SITE-E-O-BUSCADOR-ACHA-01: toda página da Wiki no site e no sitemap, link que resolve,
+    os mesmos bytes no mesmo commit, as marcas do buscador e da rede social, e nenhuma imagem acima de 300 KB."""
+    mp = _montador_do_site()
     nome = "google0123456789abcdef.html"
-    mp.montar(RAIZ, tmp_path / "com", nome)
-    assert (tmp_path / "com" / nome).read_text(encoding="utf-8") == f"google-site-verification: {nome}"
+    assert mp.montar(RAIZ, tmp_path / "um", nome) == [] and mp.montar(RAIZ, tmp_path / "dois", nome) == []
+    assert _md5_da_pasta(tmp_path / "um") == _md5_da_pasta(tmp_path / "dois")
+    site = tmp_path / "um"
+    assert (site / nome).read_text(encoding="utf-8") == f"google-site-verification: {nome}"
     for ruim in ("", "../google0123456789abcdef.html", "index.html", "google0123456789abcdef.html.js"):
-        saida = tmp_path / f"sem{len(ruim)}"
-        mp.montar(RAIZ, saida, ruim)
-        assert sorted(p.name for p in saida.glob("google*")) == []
-    workflow = (RAIZ / ".github/workflows/paginas.yml").read_text(encoding="utf-8")
-    assert "GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}" in workflow
+        assert mp.arquivo_do_google(tmp_path, ruim) is None
+    endereco = mp.site_do(RAIZ)
+    mapa = (site / "sitemap.xml").read_text(encoding="utf-8")
+    assert f"Sitemap: {endereco}sitemap.xml" in (site / "robots.txt").read_text(encoding="utf-8")
+    wiki = mp.gerar_a_wiki(RAIZ, tmp_path / "wiki")
+    assert len(wiki) > 40 and "Leia-me" in wiki
+    for pagina in wiki:
+        caminho = mp.caminho_da_pagina(pagina)
+        assert f"<loc>{endereco}{caminho}</loc>" in mapa, pagina
+        texto = (site / caminho / "index.html").read_text(encoding="utf-8")
+        assert f'<link rel="canonical" href="{endereco}{caminho}">' in texto, pagina
+        assert re.search(r'<meta name="description" content="[^"*`]{12,}">', texto), pagina
+        assert f'<meta property="og:url" content="{endereco}{caminho}">' in texto, pagina
+    assert mapa.count("<loc>") == len(list(site.rglob("index.html"))) == len(wiki)
+    inicio = (site / "index.html").read_text(encoding="utf-8")
+    import json
+
+    dados = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', inicio).group(1))
+    assert dados["@type"] == "SoftwareApplication" and dados["operatingSystem"] == "Linux"
+    assert dados["softwareVersion"] == re.search(r'^version = "(.+)"', (RAIZ / "pyproject.toml").read_text(
+        encoding="utf-8"), re.M).group(1)
+    for marca in ('og:image" content="', 'twitter:card" content="summary_large_image', 'rel="icon"'):
+        assert marca in inicio, marca
+    assert mp.imagens_pesadas(site) == [] and mp.links_quebrados(site) == []
+    (site / "wiki/Home/index.html").write_text('<a href="../Nenhuma/">x</a>', encoding="utf-8")
+    assert mp.links_quebrados(site) == ["wiki/Home/index.html: ../Nenhuma/"]
+    paginas = (RAIZ / ".github/workflows/paginas.yml").read_text(encoding="utf-8")
+    vigiadas = set(re.findall(r"^ +- (\S+)$", paginas, re.M))
+    wiki_yml = (RAIZ / ".github/workflows/wiki.yml").read_text(encoding="utf-8")
+    assert set(re.findall(r"^ +- (\S+)$", wiki_yml, re.M)) - {".github/workflows/wiki.yml"} <= vigiadas
+    assert "GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}" in paginas
+    assert all(f"{v}: ${{{{ secrets.{v} }}}}" in paginas for v in LISTAS_DE_MENTIRA)
 
 
 def test_a_conta_dos_sem_uso_e_dos_corpos_iguais_e_o_teto_do_portao():
