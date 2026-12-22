@@ -44,6 +44,20 @@
       "antigos": [
         "tests/unit/test_o_cliente_quieto_nao_custa_o_laco.py"
       ]
+    },
+    {
+      "o_que": "o banco do udev abre a libudev com o GIL solto e cai com o ambiente trocando",
+      "arquivo": "src/hefesto_dualsense4unix/core/banco_do_udev.py",
+      "de": "                lib = ctypes.PyDLL(\"libudev.so.1\", use_errno=True)\n",
+      "para": "                lib = ctypes.CDLL(\"libudev.so.1\", use_errno=True)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o hefesto-audio-ks abre a libudev com o GIL solto e cai com o ambiente trocando",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/audio_ks_dualsense.py",
+      "de": "        lib = ctypes.PyDLL(\"libudev.so.1\")\n",
+      "para": "        lib = ctypes.CDLL(\"libudev.so.1\")\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

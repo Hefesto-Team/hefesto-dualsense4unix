@@ -77,7 +77,7 @@ def _usec_do_udev(dev_sysfs: Path) -> int | None:
     import ctypes
 
     try:
-        lib = ctypes.CDLL("libudev.so.1")
+        lib = ctypes.PyDLL("libudev.so.1")
         lib.udev_new.restype = ctypes.c_void_p
         lib.udev_unref.argtypes = [ctypes.c_void_p]
         lib.udev_device_new_from_syspath.restype = ctypes.c_void_p

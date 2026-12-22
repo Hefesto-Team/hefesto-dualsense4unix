@@ -16,7 +16,7 @@ def _biblioteca() -> Any:
     with _TRAVA:
         if _BIBLIOTECA is None:
             try:
-                lib = ctypes.CDLL("libudev.so.1", use_errno=True)
+                lib = ctypes.PyDLL("libudev.so.1", use_errno=True)
                 lib.udev_new.restype = ctypes.c_void_p
                 lib.udev_new.argtypes = []
                 lib.udev_unref.restype = ctypes.c_void_p

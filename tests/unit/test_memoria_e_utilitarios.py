@@ -999,3 +999,63 @@ def test_nenhum_teste_le_json_do_output_que_junta_o_stderr() -> None:
              for caminho in rastreados}
     assert {caminho: linhas for caminho, linhas in lidas.items() if linhas} == {}, (
         "A-SAIDA-DE-MAQUINA-SE-LE-SO-DO-STDOUT-01: o JSON do CliRunner se lê do .stdout")
+
+
+_FILHO_QUE_MARTELA_O_UDEV = """
+import os, resource, sys, threading, time
+from pathlib import Path
+resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+from hefesto_dualsense4unix.core import banco_do_udev as banco
+from hefesto_dualsense4unix.integrations import audio_ks_dualsense as ks
+perguntar = {"banco": lambda c: banco.propriedade_do_syspath(c, "ID_MODEL"),
+             "ks": lambda c: ks._usec_do_udev(Path(c))}[sys.argv[1]]
+assert banco._biblioteca() is not None, "sem a libudev"
+caminhos = [os.path.realpath(f"/sys/class/{classe}/{nome}")
+            for classe in sorted(os.listdir("/sys/class"))[:40]
+            for nome in sorted(os.listdir(f"/sys/class/{classe}"))[:5]]
+fim = time.monotonic() + float(sys.argv[2])
+def martelar():
+    while time.monotonic() < fim:
+        for caminho in caminhos:
+            perguntar(caminho)
+fios = [threading.Thread(target=martelar, daemon=True) for _ in range(4)]
+for fio in fios:
+    fio.start()
+voltas = 0
+while time.monotonic() < fim:
+    for i in range(256):
+        os.environ[f"HEFESTO_FIO_{i}"] = "x" * (400 + (voltas + i) * 8 % 4000)
+    for i in range(256):
+        del os.environ[f"HEFESTO_FIO_{i}"]
+    voltas += 1
+for fio in fios:
+    fio.join()
+print(f"inteiro {len(caminhos)} {voltas}")
+"""
+
+
+@pytest.mark.parametrize("porta", ["banco", "ks"])
+def test_a_libudev_nao_derruba_o_processo_que_troca_o_ambiente(porta: str) -> None:
+    import subprocess
+    import sys
+
+    raiz = Path(__file__).resolve().parents[2]
+    feito = subprocess.run(
+        [sys.executable, "-X", "faulthandler", "-c", _FILHO_QUE_MARTELA_O_UDEV, porta, "3"],
+        capture_output=True, text=True, timeout=60, check=False, cwd=raiz,
+        env={**os.environ, "PYTHONPATH": str(raiz / "src")})
+    assert feito.returncode == 0 and feito.stdout.startswith("inteiro "), (
+        "O-BANCO-DO-UDEV-NAO-DERRUBA-O-PROCESSO-01: a libudev lê o environ com o GIL solto",
+        feito.returncode, feito.stderr[-2000:])
+
+
+def test_toda_porta_da_libudev_segura_o_gil() -> None:
+    import re
+
+    src = Path(__file__).resolve().parents[2] / "src"
+    abertas = {str(arquivo.relative_to(src)): re.findall(r"ctypes\.(\w+)\(\s*[\"']libudev", texto)
+               for arquivo in src.rglob("*.py")
+               if "libudev" in (texto := arquivo.read_text(encoding="utf-8"))}
+    portas = {nome: tipos for nome, tipos in abertas.items() if tipos}
+    assert len(portas) >= 2 and all(set(tipos) == {"PyDLL"} for tipos in portas.values()), (
+        "O-BANCO-DO-UDEV-NAO-DERRUBA-O-PROCESSO-01: a libudev se abre por PyDLL", portas)
