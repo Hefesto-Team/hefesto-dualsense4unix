@@ -1465,11 +1465,6 @@ class Supervisor:
     def estado_de(self, mod_id: str) -> EstadoDaModificacao | None:
         return self._estados.get(mod_id)
 
-    def pid_de(self, mod_id: str) -> int | None:
-        vigiada = self._vigiadas.get(mod_id)
-        processo = vigiada.processo if vigiada else None
-        return processo.pid if processo is not None and processo.returncode is None else None
-
     def _marcar(self, mod_id: str, estado: EstadoDaModificacao) -> None:
         self._estados[mod_id] = estado
         self._gravar_estado()

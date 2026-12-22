@@ -908,6 +908,10 @@ def test_o_sem_uso_acha_a_funcao_sem_chamador_e_poupa_o_que_um_registro_chama(tm
     (tmp_path / "run.sh").write_text("python3 -c 'from um import usada; usada()'\n", encoding="utf-8")
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_um.py").write_text("from um import esquecida\n", encoding="utf-8")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "da-casa.sh").write_text("echo propriedade_esquecida\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("scripts/da-casa.sh\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     medido = enxuto.sem_uso(tmp_path)
     achados = {a[2]: a[4] for a in medido["sem_uso"]}
     assert achados == {"esquecida": "teste", "propriedade_esquecida": "nada"}

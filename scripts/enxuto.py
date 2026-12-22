@@ -660,12 +660,15 @@ def _sobrescreve(nome: str, bases: list[str], classes: dict[str, list[list[str]]
 
 
 def _textos(raiz: Path, onde: tuple[str, ...]) -> list[str]:
+    fora_do_git = {raiz / c for c in git("-C", str(raiz), "ls-files", "-z", "--others", "--ignored", "--exclude-standard",
+                                         "--", *onde, ok=True).decode("utf-8", "surrogateescape").split("\0") if c}
     textos = []
     for parte in onde:
         alvo = raiz / parte
         arquivos = [alvo] if alvo.is_file() else sorted(p for p in alvo.rglob("*") if p.is_file()) if alvo.is_dir() else []
         for arq in arquivos:
-            if "__pycache__" in arq.parts or arq.name == FONTE_DO_ROTEIRO or arq.stat().st_size > 4_000_000:
+            if "__pycache__" in arq.parts or arq.name == FONTE_DO_ROTEIRO or arq in fora_do_git \
+                    or arq.stat().st_size > 4_000_000:
                 continue
             try:
                 textos.append(arq.read_text(encoding="utf-8"))

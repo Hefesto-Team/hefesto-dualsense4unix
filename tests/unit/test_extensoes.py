@@ -369,9 +369,14 @@ def _supervisor_rapido(lar_e1: Lugares, **mais: Any) -> Any:
     return sup
 
 
+def _pid(sup: Any) -> int | None:
+    estado = sup.estado_de("exemplo")
+    return estado.pid if estado is not None else None
+
+
 def _rodando(sup: Any) -> bool:
     estado = sup.estado_de("exemplo")
-    return estado is not None and estado.estado == "rodando" and sup.pid_de("exemplo") is not None
+    return estado is not None and estado.estado == "rodando" and estado.pid is not None
 
 
 def test_o_commit_novo_do_remoto_se_instala_sozinho_e_a_viva_volta(
@@ -384,10 +389,10 @@ def test_o_commit_novo_do_remoto_se_instala_sozinho_e_a_viva_volta(
         await sup.iniciar()
         try:
             await _ate_e1(lambda: _rodando(sup))
-            pid_velho = sup.pid_de("exemplo")
+            pid_velho = _pid(sup)
             novo = _publicar(remoto, "0.2.0")
             await _ate_e1(lambda: ler_registro(lar_e1.registro)["exemplo"].commit == novo)
-            await _ate_e1(lambda: _rodando(sup) and sup.pid_de("exemplo") != pid_velho)
+            await _ate_e1(lambda: _rodando(sup) and _pid(sup) != pid_velho)
             entrada = ler_registro(lar_e1.registro)["exemplo"]
             assert entrada.versao == "0.2.0" and entrada.ligada
             assert entrada.intervalo_da_atualizacao_s == 0.2, "o intervalo da extensão se perdeu"
@@ -432,7 +437,7 @@ def test_a_versao_que_pede_permissao_nova_fica_esperando_o_atualizar(
         await sup.iniciar()
         try:
             await _ate_e1(lambda: _rodando(sup))
-            pid = sup.pid_de("exemplo")
+            pid = _pid(sup)
             velho = ler_registro(lar_e1.registro)["exemplo"].commit
             novo = _publicar(remoto, "0.2.0", permissoes=("ler:estado", "rede:internet"))
             await _ate_e1(lambda: ler_registro(lar_e1.registro)["exemplo"].commit_esperando == novo)
@@ -441,7 +446,7 @@ def test_a_versao_que_pede_permissao_nova_fica_esperando_o_atualizar(
             assert entrada.versao_esperando == "0.2.0" and entrada.ligada
             assert "rede:internet" in entrada.motivo_da_espera
             assert manifesto_instalado("exemplo", lugares=lar_e1).permissoes == ["ler:estado"]
-            assert sup.pid_de("exemplo") == pid, "a extensão viva foi parada sem trocar nada"
+            assert _pid(sup) == pid, "a extensão viva foi parada sem trocar nada"
         finally:
             await sup.parar()
 
@@ -603,10 +608,10 @@ def test_sem_rede_a_extensao_viva_fica_e_o_supervisor_segue(
         await sup.iniciar()
         try:
             await _ate_e1(lambda: _rodando(sup))
-            pid = sup.pid_de("exemplo")
+            pid = _pid(sup)
             await asyncio.sleep(0.6)
             assert sup._laco is not None and not sup._laco.done(), "a vigia caiu sem rede"
-            assert _rodando(sup) and sup.pid_de("exemplo") == pid
+            assert _rodando(sup) and _pid(sup) == pid
             assert ler_registro(lar_e1.registro)["exemplo"] == antes
         finally:
             await sup.parar()
@@ -5057,7 +5062,7 @@ def test_sem_bwrap_a_extensao_fica_recusada_e_nenhum_processo_nasce(
             assert estado is not None and estado.estado == "recusada"
             assert estado.motivo == FALTA_O_BWRAP
             assert ler_estado(lar_e1.estado)["exemplo"]["motivo"] == FALTA_O_BWRAP
-            assert supervisor.pid_de("exemplo") is None
+            assert _pid(supervisor) is None
             assert _relato(lar_e1) is None, "o processo nasceu sem a caixa"
             assert not supervisor.porta.aberta
         finally:
@@ -5084,7 +5089,7 @@ def test_com_a_chave_gravada_abre_sem_caixa_e_ao_tirar_a_chave_para(
             rodar_sem_caixa("exemplo", False, lugares=lar_e1)
             await _ate(lambda: (e := supervisor.estado_de("exemplo")) is not None
                        and e.estado == "recusada")
-            assert supervisor.pid_de("exemplo") is None
+            assert _pid(supervisor) is None
         finally:
             await supervisor.parar()
 
@@ -7355,11 +7360,11 @@ def test_ligada_a_volta_para_a_atual_e_o_servico_reabre_a_guardada_uma_vez(
         await sup.iniciar()
         try:
             await _ate_e21(lambda: _rodando_e21(sup))
-            pid_um = sup.pid_de("exemplo")
+            pid_um = _pid(sup)
             _publicar_com(remoto, "0.2.0", _O_FILHO + "#2\n")
             await asyncio.to_thread(instalador.atualizar, "exemplo", lugares=lar_e1)
-            await _ate_e21(lambda: _rodando_e21(sup) and sup.pid_de("exemplo") != pid_um)
-            pid_dois = sup.pid_de("exemplo")
+            await _ate_e21(lambda: _rodando_e21(sup) and _pid(sup) != pid_um)
+            pid_dois = _pid(sup)
             vivo_na_troca: list[bool] = []
             de_verdade = instalador._devolver_a_guardada
 
@@ -7371,11 +7376,11 @@ def test_ligada_a_volta_para_a_atual_e_o_servico_reabre_a_guardada_uma_vez(
             volta = await asyncio.to_thread(instalador.voltar, "exemplo", lugares=lar_e1)
             assert volta.ligada and volta.versao == "0.1.0" and not volta.em_troca
             assert vivo_na_troca == [False], "o código trocou com o processo de agora vivo"
-            await _ate_e21(lambda: _rodando_e21(sup) and sup.pid_de("exemplo") not in (pid_um, pid_dois))
-            pids = {sup.pid_de("exemplo")}
+            await _ate_e21(lambda: _rodando_e21(sup) and _pid(sup) not in (pid_um, pid_dois))
+            pids = {_pid(sup)}
             for _ in range(30):
                 await asyncio.sleep(0.03)
-                pids.add(sup.pid_de("exemplo"))
+                pids.add(_pid(sup))
             assert len(pids) == 1, f"reabriu mais de uma vez: {pids}"
             assert "#2" not in _codigo(lar_e1)
         finally:

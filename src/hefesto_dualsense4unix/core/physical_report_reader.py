@@ -453,16 +453,11 @@ class PhysicalReportReader:
         self._ultimo_contador: int | None = None
         self._movido_ate: int | None = None
         self._repetidos_na_virada = 0
-        self._lotes = 0
         self._quedas_do_lote = 0
 
     @property
     def no_lote(self) -> bool:
         return self._no_lote
-
-    @property
-    def lotes(self) -> int:
-        return self._lotes
 
     @property
     def quedas_do_lote(self) -> int:
@@ -785,7 +780,6 @@ class PhysicalReportReader:
         with self._entrada:
             if self._fonte is not fonte:
                 return
-            self._lotes += 1
             for data in relatos:
                 if data:
                     self._processar(data, agora, movimento=False, origem=_DO_LOTE)
