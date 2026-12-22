@@ -4112,6 +4112,14 @@ def _sem_a_escrita_do_servico(session: Any, deltas: list[str]) -> list[str]:
 
 
 @pytest.fixture(autouse=True)
+def _as_pecas_gtk_da_tela_nao_atravessam_o_teste() -> Iterator[None]:
+    yield
+    modulo = sys.modules.get("hefesto_dualsense4unix.interface.janela")
+    for provedor in getattr(modulo, "_PECAS_DA_TELA", ()):
+        provedor.load_from_data(b"")
+
+
+@pytest.fixture(autouse=True)
 def _a_aba_perfis_nao_herda_o_ultimo_tique() -> None:
     modulo = sys.modules.get("hefesto_dualsense4unix.interface.pacotes.a10_perfis")
     if modulo is not None:

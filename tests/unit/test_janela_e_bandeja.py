@@ -1256,6 +1256,34 @@ def test_a_lista_da_escolha_e_a_dica_nativa_saem_nas_cores_da_casa_em_todo_tema_
             jn._PECAS_DA_TELA[0].load_from_data(b"")
 
 
+AS_PECAS_DE_UM_TESTE = """
+from hefesto_dualsense4unix.interface import janela as jn
+from gi.repository import Gtk
+
+
+def test_veste_a_tela():
+    jn.vestir_as_pecas_gtk(Gtk.CssProvider(), "")
+    assert "tooltip" in jn._PECAS_DA_TELA[0].to_string()
+
+
+def test_o_seguinte_acha_a_tela_sem_as_pecas_do_anterior():
+    assert [p.to_string().strip() for p in jn._PECAS_DA_TELA] == [""]
+"""
+
+
+def test_as_pecas_gtk_que_um_teste_veste_nao_chegam_ao_seguinte(tmp_path: Path) -> None:
+    import subprocess
+
+    raiz = Path(__file__).resolve().parents[2]
+    (tmp_path / "test_pecas.py").write_text(AS_PECAS_DE_UM_TESTE, encoding="utf-8")
+    ambiente = {k: v for k, v in os.environ.items() if k not in ("PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST")}
+    feito = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "tests.conftest", "-c", os.devnull,
+         "--rootdir", str(tmp_path), str(tmp_path / "test_pecas.py")],
+        cwd=raiz, env=ambiente, capture_output=True, text=True, timeout=240)
+    assert "2 passed" in feito.stdout, feito.stdout[-3000:]
+
+
 _SESSAO_DE_MENTIRA = """
 import json, sys
 import gi
