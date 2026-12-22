@@ -932,6 +932,7 @@ class Daemon:
 
                 _soltar_a_mesa(None)
                 _devolver_o_executor(loop, *executor)
+                _soltar_a_memoria()
                 _sair_se_o_laco_nao_volta(self)
 
     def stop(self) -> None:
@@ -4879,6 +4880,12 @@ def _assentar_a_memoria() -> None:
     gc.freeze()
     if _assentar_depois_da_coleta_cheia not in gc.callbacks:
         gc.callbacks.append(_assentar_depois_da_coleta_cheia)
+
+
+def _soltar_a_memoria() -> None:
+    while _assentar_depois_da_coleta_cheia in gc.callbacks:
+        gc.callbacks.remove(_assentar_depois_da_coleta_cheia)
+    gc.unfreeze()
 
 
 def _dizer_pronto() -> None:

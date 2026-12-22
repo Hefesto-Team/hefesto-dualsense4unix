@@ -928,9 +928,12 @@ async def test_o_shutdown_leva_no_e_ponte_junto(mesa_s3: dict[str, Any]) -> None
     pontes = list(sub._pontes.values())
     no_radio = sum(1 for _, t in mesa_s3["quatro"] if t == "radio")
     assert len(pontes) == no_radio, f"{len(pontes)} ponte(s) para {no_radio} no rádio"
+    assert gc.get_freeze_count() > 0
 
     daemon.stop()
     await run_task
+    assert gc.get_freeze_count() == 0, "o serviço desceu com a memória assentada"
+    assert lc._assentar_depois_da_coleta_cheia not in gc.callbacks
 
     assert getattr(daemon, "_alto_falante_subsystem", None) is None, (
         "o `shutdown()` não chamou `_stop_alto_falante` — ver `connection.py`"
@@ -4910,9 +4913,7 @@ def test_o_servico_pronto_assenta_a_memoria_e_a_coleta_cheia_nao_a_revisita(
         gc.collect(2)
         assert _fora_do_assentado(nascidos_depois) == 0
     finally:
-        while lc._assentar_depois_da_coleta_cheia in gc.callbacks:
-            gc.callbacks.remove(lc._assentar_depois_da_coleta_cheia)
-        gc.unfreeze()
+        lc._soltar_a_memoria()
 
 
 SIMULADO_S = 10.0
