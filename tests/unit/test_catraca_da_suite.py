@@ -489,6 +489,23 @@ def test_o_lote_que_gasta_processamento_e_cortado_e_o_corte_nomeia_o_teste(tmp_p
     assert sorted(p.name for p in tmp_path.glob("lote-1*")) == ["lote-1", "lote-1.log"]
 
 
+def test_a_segunda_volta_acha_o_parametrizado_de_id_com_espaco_e_acento(tmp_path):
+    marca = tmp_path / "ja-rodou"
+    corpo = (
+        "from pathlib import Path\n\nimport pytest\n\n\n"
+        "@pytest.mark.parametrize('n', [1, 2], ids=['o caso com espaço', 'só acento'])\n"
+        "def test_volta(n):\n"
+        f"    marca = Path({str(marca)!r} + str(n))\n"
+        "    if not marca.exists():\n"
+        "        marca.write_text('')\n"
+        "        raise AssertionError('primeira vez')\n"
+    )
+    feito = _lote(tmp_path, corpo)
+    assert feito.returncode == 0, feito.stdout
+    assert feito.stdout.count("INSTÁVEL, passou na segunda vez: ") == 1
+    assert re.search(r"INSTÁVEL, passou na segunda vez: \S*test_do_lote\.py::test_volta$", feito.stdout, re.M)
+
+
 def test_o_corte_leva_o_neto_que_gasta_junto_com_o_pytest(tmp_path):
     pid = tmp_path / "neto.pid"
     corpo = (

@@ -69,7 +69,7 @@ rodar_um() {
     rm -f "$lote.corte" "$lote.marca"
     return 1
   fi
-  grep -oE '^(FAILED|ERROR) [^ ]+' "$lote.log" | cut -d' ' -f2 > "$lote.outra-vez"
+  grep -oE '^(FAILED|ERROR) [^ []+' "$lote.log" | cut -d' ' -f2 | awk '!visto[$0]++' > "$lote.outra-vez"
   if [ "$rc" = 1 ] && [ -s "$lote.outra-vez" ]; then
     pytest_vigiado "$lote.outra-vez" "$lote.segunda.txt" \
       && { rc=0; sed 's/^/INSTÁVEL, passou na segunda vez: /' "$lote.outra-vez"; }
