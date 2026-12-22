@@ -5363,10 +5363,10 @@ def test_o_receptor_que_nao_volta_espera_longa_e_cancela_dizendo_por_que() -> No
         d.andar(t + rsf.ESPERA_LONGA_S, _sem_mapa, False)
         assert d.longa and d.passo == rsf.PASSO_PONHA and d.ativa
         d.andar(t + rsf.ESPERA_DO_GESTO_S, _sem_mapa, False)
-    assert (d.passo, d.chave, d.causa) == ("", "", rsf.CAUSA_NAO_VOLTOU)
-    assert not d.longa
+    assert (d.passo, d.chave, d.causa) == (rsf.PASSO_NADA, CHAVE_DO_DONGLE, rsf.CAUSA_NAO_VOLTOU)
+    assert not d.longa and not d.ativa
     assert _passos(logs) == [(rsf.PASSO_PONHA, rsf.PASSO_PONHA, "espera longa"),
-                             (rsf.PASSO_PONHA, "", "prazo")]
+                             (rsf.PASSO_PONHA, rsf.PASSO_NADA, "prazo")]
     assert logs[-1]["causa"] == rsf.CAUSA_NAO_VOLTOU and logs[-1]["chave"] == CHAVE_DO_DONGLE
 
 
@@ -5378,7 +5378,7 @@ def test_o_receptor_que_nao_sai_cancela_com_a_causa_dele() -> None:
     d.andar(rsf.ESPERA_LONGA_S, _sem_mapa, True)
     assert d.longa and d.passo == rsf.PASSO_TIRE
     d.andar(rsf.ESPERA_DO_GESTO_S, _sem_mapa, True)
-    assert (d.passo, d.causa) == ("", rsf.CAUSA_NAO_SAIU)
+    assert (d.passo, d.causa) == (rsf.PASSO_NADA, rsf.CAUSA_NAO_SAIU)
 
 
 def test_o_botao_cancelar_nao_deixa_causa_e_o_recomeco_limpa_a_espera() -> None:
@@ -5516,7 +5516,9 @@ def test_os_tipos_de_radio_moram_numa_tupla_so() -> None:
     assert ids == ee.TIPOS_DECLARAVEIS_DO_APARELHO
     assert a08._tipos_de_radio() == ({r: t for t, r in respostas}, dict(respostas))
     assert list(a08._tipos_de_radio()[1]) == [
-        "wifi", "teclado", "mouse", "webcam", "caixa_de_som", "outro", "nao_sei"]
+        "wifi", "teclado", "mouse", "controle", "volante", "fone", "caixa_de_som", "microfone",
+        "webcam", "receptor", "celular", "relogio", "balanca", "pulseira", "pessoal", "outro",
+        "nao_sei"]
     literal =get_args(utils_maquina.RadioDeclarado.model_fields["tipo"].annotation)[0]
     assert set(get_args(literal)) == set(ids)
     grade = {guarda for _r, guarda, _g in a08.TIPOS_DA_GRADE}
@@ -5524,7 +5526,7 @@ def test_os_tipos_de_radio_moram_numa_tupla_so() -> None:
     literal_bt = get_args(utils_maquina.AparelhoDeclarado.model_fields["tipo"].annotation)[0]
     assert set(get_args(literal_bt)) == set(utils_maquina.TIPOS_DO_APARELHO)
     raiz = pathlib.Path(__file__).resolve().parents[2] / "src"
-    marcas = ({"wifi", "webcam", "caixa_de_som"}, {r for _t, r in dona if r != "Outro"})
+    marcas = ({"wifi", "webcam", "caixa_de_som"}, {r for _t, r in dona if r != "Outro aparelho"})
     copias = sorted(
         f"{p.relative_to(raiz)}:{no.lineno}"
         for p in raiz.rglob("*.py") if p.name != "maquina.py"
@@ -5532,3 +5534,190 @@ def test_os_tipos_de_radio_moram_numa_tupla_so() -> None:
         if isinstance(no, ast.Tuple | ast.List | ast.Set)
         and any(m <= _textos_da_lista(no) for m in marcas))
     assert copias == []
+
+
+TIPOS_NA_PERGUNTA = ("Wi-Fi", "Teclado", "Mouse", "Controle", "Volante", "Fone", "Caixa de som",
+                     "Microfone", "Webcam", "Receptor 2.4G", "Celular", "Relógio", "Balança",
+                     "Pulseira", "Pessoal", "Outro aparelho", "Não sei")
+GLIFO_NA_PERGUNTA = {"Controle": "ds", "Volante": "volante", "Microfone": "mic",
+                     "Receptor 2.4G": "receptor", "Balança": "balanca", "Pulseira": "pulseira",
+                     "Pessoal": "pessoal", "Outro aparelho": "cubo", "Não sei": "ajuda"}
+
+
+def _botoes_da_grade(html: str) -> list[tuple[str, str, str, str]]:
+    return re.findall(r'<button class="btn" data-gesto="vizinho-o-que-e" data-alvo="E1" '
+                      r'value="([^"]+)"><svg class="i ?([^"]*)" aria-hidden="true">'
+                      r'<use href="#rd-([^"]+)"/></svg><span>([^<]+)</span></button>', html)
+
+
+def test_o_painel_o_que_e_traz_os_dezessete_tipos_na_ordem_com_o_glifo_de_cada_um() -> None:
+    grade = a08_aprovado.grade_do_o_que_e("E1")
+    botoes = _botoes_da_grade(grade)
+    assert [b[0] for b in botoes] == [b[3] for b in botoes] == list(TIPOS_NA_PERGUNTA)
+    glifos = {valor: glifo for valor, _classe, glifo, _rotulo in botoes}
+    assert {k: glifos[k] for k in GLIFO_NA_PERGUNTA} == GLIFO_NA_PERGUNTA
+    assert [c for v, c, _g, _r in botoes if c] == ["ds"] and botoes[3][0] == "Controle"
+    assert len(set(glifos.values())) == len(glifos) - 0
+    pagina = PAGINA_aprovado.read_text(encoding="utf-8")
+    assert grade in pagina
+    assert [g for g in glifos.values() if f'<symbol id="rd-{g}"' not in pagina] == []
+
+
+def test_o_tipo_novo_grava_e_a_declaracao_o_aceita(pac, a08, um_vizinho) -> None:
+    ponte = PonteDeMentira()
+    _clicar(pac, a08, ponte, "Pessoal")
+    _clicar(pac, a08, ponte, "Outro aparelho")
+    _clicar(pac, a08, ponte, "Receptor 2.4G")
+    assert [d["mesa"]["radios"]["3554:fa09"]["tipo"] for d in _declarou(ponte)] == [
+        "pessoal", "outro", "receptor"]
+    for tipo, _rotulo in utils_maquina.TIPOS_DE_RADIO:
+        assert utils_maquina.RadioDeclarado(tipo=tipo).tipo == tipo
+
+
+def test_o_outro_aparelho_usa_o_cubo_e_o_nao_sei_o_ponto_de_interrogacao() -> None:
+    a08 = a08_aprovado
+    assert (a08.glifo_do_tipo("outro"), a08.glifo_do_tipo("nao_sei"), a08.glifo_do_tipo("")) == (
+        "cubo", "ajuda", "ajuda")
+    assert a08.nome_do_tipo("outro") == "Outro aparelho"
+    assert a08.nome_do_grupo({"tipo": "outro"}) == ("Outro aparelho", "do_usuario", "cubo")
+    assert a08.nome_do_grupo({"tipo": "relogio"})[0] == "Relógio"
+    linha = a08._a_faixa_do_aparelho({"enlaces": {}}, "L1", {"id": "aa:bb:cc:00:01:01",
+                                                            "tipo": "outro"})
+    assert linha.nome == "Outro aparelho"
+    assert 'href="#rd-cubo"' in a08._lista_dos_que_perdem([(linha, 5)])
+
+
+def test_o_radio_declarado_controle_ou_receptor_entra_na_regua_sem_quebrar() -> None:
+    a08 = a08_aprovado
+    cena = {"vizinhos": [{"id": "E9", "tipo": "controle"}, {"id": "E8", "tipo": "receptor"}]}
+    linhas = {o.id: (o, rot) for o, rot in a08._os_outros_radios(cena)}
+    assert linhas["E9"][0].tipo == "gamepad" and 'href="#rd-ds"' in linhas["E9"][1]
+    assert linhas["E8"][0].sem_faixa == a08.faixas_do_ar.NAO_DESCOBERTA
+    assert a08._se_descobre({"id": "E8", "tipo": "receptor"})
+
+
+def test_a_barra_dos_canais_diz_quantos_de_79() -> None:
+    a08 = a08_aprovado
+    linha = dataclasses.make_dataclass("L", ["tipo", "nome"])("teclado", "Teclado")
+    lista = a08._lista_dos_que_perdem([(linha, 5), (linha, 1), (linha, 79)])
+    assert re.findall(r'--parte:(\d+)%"><i></i></span>(\d+) de (\d+) canais', lista) == [
+        ("6", "5", "79"), ("4", "1", "79"), ("100", "79", "79")]
+    assert "\u2212" not in lista and a08.CANAIS_DO_BT == 79
+
+
+def _descoberta_em_campos(d: Any) -> dict[str, str]:
+    import unittest.mock
+
+    with unittest.mock.patch.object(a08_aprovado, "_DESCOBERTA", d), \
+            unittest.mock.patch.object(a08_aprovado, "_WIFI_NO_GESTO", {}):
+        return {k: v for k, v in a08_aprovado.campos_da_descoberta({"vizinhos": []}).items()}
+
+
+def test_a_fala_muda_aos_20_s_e_o_prazo_deixa_a_causa_nos_campos() -> None:
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+
+    d = rsf.Descoberta()
+    t = _ate_o_ponha(d)
+    d.andar(t + rsf.ESPERA_LONGA_S - 1, _sem_mapa, False)
+    assert _descoberta_em_campos(d)["descoberta-longa"] == ""
+    d.andar(t + rsf.ESPERA_LONGA_S, _sem_mapa, False)
+    assert _descoberta_em_campos(d)["descoberta-longa"] == "sim"
+    d.andar(t + rsf.ESPERA_DO_GESTO_S, _sem_mapa, False)
+    campos = _descoberta_em_campos(d)
+    assert (campos["descoberta-passo"], campos["descoberta-causa"], campos["descoberta-alvo"],
+            campos["descoberta-fim"], campos["descoberta-longa"]) == (
+        rsf.PASSO_NADA, rsf.CAUSA_NAO_VOLTOU, CHAVE_DO_DONGLE, "", "")
+
+
+LER_A_JANELA_DA_FAIXA = r"""(function(){
+  var cx = document.querySelector('#descobrir-a-faixa .df-cx');
+  var ve = function(e){ return !!e && e.getClientRects().length > 0
+    && getComputedStyle(e).visibility !== 'hidden'; };
+  var lista = function(sel){ return Array.prototype.filter.call(cx.querySelectorAll(sel), ve)
+    .map(function(e){ return e.innerText.trim().replace(/\s*\n+\s*/g, ' | '); }); };
+  return JSON.stringify({aberta: ve(cx), falas: lista('.df-fala'), botoes: lista('.tn-rod .btn')});
+})()"""
+
+
+def _a_janela_em(campos: dict[str, str]) -> str:
+    return f"(function(){{ ({APLICAR})({json.dumps(campos)}); return {LER_A_JANELA_DA_FAIXA}; }})()"
+
+
+def test_a_janela_da_faixa_fala_aos_20_s_e_fica_aberta_no_prazo_com_a_causa() -> None:
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+
+    if not PAGINA_aprovado.exists():
+        pytest.skip("a 08 não foi gerada")
+    d = rsf.Descoberta()
+    t = _ate_o_ponha(d)
+    passos = []
+    for agora in (t + rsf.ESPERA_LONGA_S - 1, t + rsf.ESPERA_LONGA_S, t + rsf.ESPERA_DO_GESTO_S):
+        d.andar(agora, _sem_mapa, False)
+        passos.append(_a_janela_em(_descoberta_em_campos(d)))
+    saiu = rsf.Descoberta()
+    saiu.iniciar(CHAVE_DO_DONGLE, 0.0)
+    saiu.andar(rsf.ESPERA_DO_GESTO_S, _sem_mapa, True)
+    passos.append(_a_janela_em(_descoberta_em_campos(saiu)))
+    antes, longa, nao_voltou, nao_saiu = (
+        json.loads(r) if isinstance(r, str) else r for r in _no_webkit(PAGINA_aprovado, VISTA, passos))
+    assert antes["falas"] == ["Ponha o receptor de volta | Na mesma entrada USB."]
+    assert longa["falas"] == ["Nada chegou ainda | Encaixe até o fim. Qualquer entrada USB serve."]
+    assert antes["botoes"] == longa["botoes"] == ["Cancelar"]
+    assert nao_voltou["aberta"] and nao_saiu["aberta"]
+    assert nao_voltou["falas"] == ["Não chegou nada | Confira o encaixe ou use outra entrada."]
+    assert nao_saiu["falas"] == ["Ele não saiu da USB | Puxe o receptor até o fim."]
+    assert nao_voltou["botoes"] == nao_saiu["botoes"] == ["Tentar de novo", "Pronto"]
+
+
+def test_o_tentar_de_novo_recomeca_mesmo_com_o_receptor_fora(pac, a08, monkeypatch) -> None:
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+
+    d = rsf.Descoberta()
+    t = _ate_o_ponha(d, time.monotonic() - 1000)
+    d.andar(t + rsf.ESPERA_DO_GESTO_S, _sem_mapa, False)
+    visto = {"id": CHAVE_DO_DONGLE, "receptor": True, "tipo": "teclado"}
+    monkeypatch.setattr(a08, "_DESCOBERTA", d)
+    monkeypatch.setattr(a08, "_WIFI_NO_GESTO", {})
+    monkeypatch.setattr(a08, "_VISTO_NO_GESTO", {CHAVE_DO_DONGLE: visto})
+    assert a08._o_receptor_tirado([]) == visto
+    monkeypatch.setattr(a08, "_CENA_NA_TELA", {"vizinhos": [], "descobrindo_ausente": visto})
+    tentar = a08.campos_da_descoberta({"vizinhos": [], "descobrindo_ausente": visto})
+    assert tentar["descoberta-quem"] == "Teclado"
+    fn = pac.gesto_da_pagina(PAGINA, "receptor-descobrir")
+    fn(pac.Contexto(state={}, mesa=[], conectados=[], estados={}),
+       {"alvo": tentar["descoberta-alvo"], "evento": "click"}, PonteDeMentira())
+    assert (d.passo, d.causa, d.chave) == (rsf.PASSO_TIRE, "", CHAVE_DO_DONGLE)
+
+
+ABRIR_O_QUE_E = r"""(function(){
+  document.getElementById('cx8-3').checked = true;
+  document.querySelector('.radio .rotulo.vizinho[data-alvo="E1"]').click();
+  var p = document.getElementById('rd-painel'), c = document.getElementById('rd-painel-corpo');
+  p.scrollIntoView({block: 'nearest'});
+  var m = document.querySelector('.miolo').getBoundingClientRect(), caixa = p.getBoundingClientRect();
+  var bs = Array.prototype.slice.call(p.querySelectorAll('.grade-o-que-e .btn'));
+  var rs = bs.map(function(b){ return b.getBoundingClientRect(); });
+  return JSON.stringify({aberto: p.classList.contains('aberto'), botoes: bs.length,
+    colunas: rs.map(function(r){ return Math.round(r.left); }).filter(function(x, i, a){
+      return a.indexOf(x) === i; }).length,
+    larguras: rs.map(function(r){ return Math.round(r.width); }).filter(function(x, i, a){
+      return a.indexOf(x) === i; }),
+    corpo_pede: c.scrollHeight, corpo_tem: c.clientHeight, painel_pede: p.scrollHeight,
+    painel_tem: p.clientHeight,
+    dentro: rs.every(function(r){ return r.bottom <= caixa.bottom + 0.5 && r.right <= caixa.right + 0.5; }),
+    inteiros: bs.every(function(b){ return b.scrollWidth <= b.clientWidth + 1; }),
+    cabe: caixa.top >= m.top - 1 && caixa.bottom <= m.bottom + 1});
+})()"""
+
+
+@pytest.mark.parametrize("vista", [VISTA, (950, 809)], ids=["1212", "950"])
+def test_a_grade_do_o_que_e_cabe_sem_rolar_em_duas_colunas_iguais(vista) -> None:
+    if not PAGINA_aprovado.exists():
+        pytest.skip("a 08 não foi gerada")
+    lido = _no_webkit(PAGINA_aprovado, vista, [ABRIR_O_QUE_E])[0]
+    lido = json.loads(lido) if isinstance(lido, str) else lido
+    assert lido["aberto"] and lido["botoes"] == len(TIPOS_NA_PERGUNTA)
+    assert lido["colunas"] == 2 and len(lido["larguras"]) == 1
+    assert lido["corpo_pede"] <= lido["corpo_tem"] + 1
+    assert lido["painel_pede"] <= lido["painel_tem"] + 1
+    assert lido["dentro"] and lido["inteiros"] and lido["cabe"], json.dumps(lido)

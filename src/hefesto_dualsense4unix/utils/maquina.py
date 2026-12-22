@@ -128,8 +128,11 @@ _SLUG_DO_PERFIL = re.compile(r"^[a-z0-9_]{1,128}$")
 
 
 TIPOS_DE_RADIO: tuple[tuple[str, str], ...] = (
-    ("teclado", "Teclado"), ("mouse", "Mouse"), ("wifi", "Wi-Fi"), ("webcam", "Webcam"),
-    ("caixa_de_som", "Caixa de som"), ("outro", "Outro"),
+    ("wifi", "Wi-Fi"), ("teclado", "Teclado"), ("mouse", "Mouse"), ("controle", "Controle"),
+    ("volante", "Volante"), ("fone", "Fone"), ("caixa_de_som", "Caixa de som"),
+    ("microfone", "Microfone"), ("webcam", "Webcam"), ("receptor", "Receptor 2.4G"),
+    ("celular", "Celular"), ("relogio", "Relógio"), ("balanca", "Balança"),
+    ("pulseira", "Pulseira"), ("pessoal", "Pessoal"), ("outro", "Outro aparelho"),
 )
 RESPOSTA_NAO_SEI: tuple[str, str] = ("nao_sei", "Não sei")
 
@@ -138,7 +141,12 @@ class RadioDeclarado(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     tipo: (
-        Literal["wifi", "teclado", "mouse", "webcam", "caixa_de_som", "outro"] | None
+        Literal[
+            "wifi", "teclado", "mouse", "controle", "volante", "fone", "caixa_de_som",
+            "microfone", "webcam", "receptor", "celular", "relogio", "balanca", "pulseira",
+            "pessoal", "outro",
+        ]
+        | None
     ) = None
     apelido: str | None = None
     banda: list[int] | None = None

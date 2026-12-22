@@ -26,6 +26,7 @@ from hefesto_dualsense4unix.integrations import bluez_dbus as _bluez_dbus
 from hefesto_dualsense4unix.integrations import censo_das_ondas as _censo_das_ondas
 from hefesto_dualsense4unix.integrations import diario_do_radio as _diario_do_radio
 from hefesto_dualsense4unix.integrations import exame_da_mesa as _exame_da_mesa
+from hefesto_dualsense4unix.integrations import receptor_sem_fio as _receptor_sem_fio
 import datetime as _dt
 from hefesto_dualsense4unix.interface.movimento_da_casa import GIRO_DO_ANALOGICO, svg_em_url
 from hefesto_dualsense4unix.mods import tema as _tema
@@ -1077,6 +1078,10 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .btn{height:auto;padding-top:7px;padding-bottom:7px}
   .radio .btn.so-icone{padding:7px}
   .radio .painel .escolha{height:auto}
+  .radio .painel .escolha.grade-o-que-e{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+                                       gap:7px;align-self:stretch}
+  .radio .grade-o-que-e .btn{width:100%;min-width:0;justify-content:flex-start;gap:8px;
+                             white-space:nowrap}
   .radio .porta{margin-left:0;line-height:normal;font-size:inherit;text-decoration:none;
                 white-space:normal}
   .radio .porta:hover{text-decoration:none}
@@ -1347,6 +1352,9 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .df-cx[data-passo="medindo-com"] .df-fala[data-passo="medindo-com"],
   .df-cx[data-passo="achou"] .df-fala[data-passo="achou"],
   .df-cx[data-passo="nada"] .df-fala[data-passo="nada"]{display:flex}
+  .df-cx[data-passo="ponha"]:has(> .df-espera[data-longa="sim"]) .df-fala[data-passo="ponha"]{display:none}
+  .df-cx[data-passo="ponha"]:has(> .df-espera[data-longa="sim"]) .df-fala[data-passo="espera-longa"]{display:flex}
+  .df-cx[data-passo="nada"]:has(> .df-causa:not([data-causa=""])) .df-fala[data-passo="nada"]{display:none}
   .df-diz{margin:0;font-size:17px;font-weight:600;color:var(--fg);line-height:1.3}
   .df-sub{margin:0;font-size:13px;color:var(--texto-suave);line-height:1.5}
   .df-fim{--vazio:var(--c-vazio);display:flex;flex-direction:column;gap:7px}
@@ -1537,7 +1545,10 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   #acionador:has(.ac-quem option[data-modelo="8bitdo"]:checked) .ac-desenho>.ac-8bitdo{
     display:block}
   #acionador .tn-rod .btn{height:34px}
-""" + f"  :root{{{_RAIZ_DAS_CORES_DOS_TIPOS}}}\n"
+""" + "".join(
+    f'  .df-cx[data-passo="nada"]:has(> .df-causa[data-causa="{causa}"]) '
+    f'.df-fala[data-passo="prazo-{causa}"]{{display:flex}}\n'
+    for causa in _receptor_sem_fio.FALA_DO_PRAZO) + f"  :root{{{_RAIZ_DAS_CORES_DOS_TIPOS}}}\n"
 
 
 CSS_DAS_ONDAS_DE_FORA = """
@@ -1563,6 +1574,10 @@ CSS_DAS_ONDAS_DE_FORA = """
                           align-items:center}
   .radio .onda-detalhe li svg.ds{width:24px;height:16px}
   .radio .onda-detalhe .v{font-family:var(--font-dado);font-size:11.5px;text-align:right}
+  .radio .onda-detalhe .v:has(> .perda){display:inline-flex;align-items:center;gap:6px}
+  .radio .perda{display:inline-block;width:60px;height:6px;border-radius:3px;position:relative;
+                overflow:hidden;background:var(--border-sutil)}
+  .radio .perda i{position:absolute;inset:0 auto 0 0;width:var(--parte);background:var(--orange)}
   .radio .od-quedas{margin:0;font-size:12px;color:var(--orange)}
   .radio .od-banda{margin:0;font-size:12px;color:var(--fg)}
   .radio .od-medir{align-self:flex-start;height:26px;font-size:12px;display:inline-flex;gap:6px;
@@ -1613,6 +1628,16 @@ SIMBOLOS_DAS_FAIXAS = (
     '</symbol>\n'
     '  <symbol id="rd-bluetooth" viewBox="0 0 24 24"><path d="M7 7.5l10 9-5 4.500V3l5 4.5-10 9"/>'
     '</symbol>\n'
+    '  <symbol id="rd-volante" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/>'
+    '<circle cx="12" cy="12" r="2.2"/><path d="M12 14.2v6.4M9.9 11.4 3.5 10M14.1 11.4l6.4-1.4"/>'
+    '</symbol>\n'
+    '  <symbol id="rd-receptor" viewBox="0 0 24 24"><rect x="8" y="10" width="11" height="7" '
+    'rx="2"/><path d="M8 11.5H4v4h4"/><path d="M17 6.5a3.5 3.5 0 0 1 3.5 3.5M17 3.5a6.5 6.5 0 0 1 '
+    '6.5 6.5"/></symbol>\n'
+    '  <symbol id="rd-pessoal" viewBox="0 0 24 24"><path d="M12 4c4.5 0 8 3 8 7.5S16.5 20 12 20 4 17 '
+    '4 12.5 7.5 4 12 4z"/><circle cx="12" cy="12" r="2"/></symbol>\n'
+    '  <symbol id="rd-cubo" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z"/>'
+    '<path d="M4 7.5 12 12l8-4.5M12 12v9"/></symbol>\n'
     + _o_x_do_dualsense())
 
 

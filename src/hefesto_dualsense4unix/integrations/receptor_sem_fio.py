@@ -505,8 +505,9 @@ class Descoberta:
                 else:
                     self.sem = {}
             elif agora >= self.desde + ESPERA_DO_GESTO_S:
-                self.cancelar(agora, CAUSA_DO_PRAZO[self.passo],
-                              "prazo" if presente is not None else "prazo sem leitura")
+                self.causa, self.banda = CAUSA_DO_PRAZO[self.passo], None
+                self._trocar(PASSO_NADA, agora,
+                             "prazo" if presente is not None else "prazo sem leitura")
             elif not self.longa and agora >= self.desde + ESPERA_LONGA_S:
                 self._contar(self.passo, agora, "espera longa")
                 self.longa = True
@@ -543,11 +544,10 @@ class Descoberta:
                     sem=[None if v is None else len(v) for v in self.sem.values()],
                     com=[None if v is None else len(v) for v in self.com.values()])
 
-    def cancelar(self, agora: float | None = None, causa: str = "",
-                 motivo: str = "gesto") -> None:
+    def cancelar(self, agora: float | None = None) -> None:
         if self.chave:
-            self.causa = causa
-            self._contar("", agora, motivo)
+            self.causa = ""
+            self._contar("", agora, "gesto")
         self.chave, self.passo, self.banda, self.longa, self.pendurada = "", "", None, False, ""
 
 
@@ -557,6 +557,11 @@ FRASE_DO_PASSO = {
     PASSO_PONHA: "Ponha o receptor de volta",
     PASSO_MEDINDO_COM: "Use o teclado e o mouse: medindo com ele…",
     PASSO_NADA: "Não achei a faixa dele",
+}
+FALA_DA_ESPERA_LONGA = ("Nada chegou ainda", "Encaixe até o fim. Qualquer entrada USB serve.")
+FALA_DO_PRAZO = {
+    CAUSA_NAO_VOLTOU: ("Não chegou nada", "Confira o encaixe ou use outra entrada."),
+    CAUSA_NAO_SAIU: ("Ele não saiu da USB", "Puxe o receptor até o fim."),
 }
 FALA_DO_PASSO = {
     PASSO_TIRE: ("Tire o receptor da entrada USB",
@@ -578,6 +583,7 @@ FRASE_DA_CAUSA = {
     CAUSA_SEM_MAPA: "Precisa de um aparelho no Bluetooth para medir",
     CAUSA_SALTA: "Salta de canal: passa pela faixa toda",
     CAUSA_SEM_MUDANCA: "O mapa de canais não mudou com ele",
+    **{causa: diz for causa, (diz, _sub) in FALA_DO_PRAZO.items()},
 }
 
 
@@ -602,7 +608,9 @@ __all__ = [
     "ESPERA_ATE_O_MAPA_SOLTAR_S",
     "ESPERA_DO_GESTO_S",
     "ESPERA_LONGA_S",
+    "FALA_DA_ESPERA_LONGA",
     "FALA_DO_PASSO",
+    "FALA_DO_PRAZO",
     "FRASE_DA_CAUSA",
     "FRASE_DO_PASSO",
     "JANELA_S",
