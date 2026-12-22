@@ -26,19 +26,16 @@ INVENTARIO = {
         "integrations/cura_por_estrada.py": "funcional",
         "integrations/lista_de_exclusao.py": "funcional",
         "integrations/quem_o_jogo_le.py": "funcional",
-        "profiles/steam_app.py": "funcional",
         "interface/aba10.py": "desenho",
         "interface/desenho_da_experimental.py": "desenho",
     },
     "azahar": {},
     "itch": {
         "integrations/quem_o_jogo_le.py": "funcional",
-        "profiles/steam_app.py": "funcional",
     },
     "gerenciador-de-tema": {"interface/desenho_da_experimental.py": "desenho"},
     "auto-clique": {"core/acessivel.py": "homonimo"},
     "imersao": {
-        "profiles/o_jogo_que_passa_ao_modo_da_extensao.py": "funcional",
         "interface/desenho_da_experimental.py": "desenho",
         "daemon/subsystems/tato_vivo.py": "homonimo",
         "interface/aba03.py": "homonimo",
@@ -54,8 +51,8 @@ INVENTARIO = {
 
 
 TETO_FUNCIONAL = {
-    "imersao": 1, "lutris": 5, "retroarch": 0, "dolphin": 0, "mgba": 0, "kytyps5": 0,
-    "azahar": 0, "itch": 2, "gerenciador-de-tema": 0, "auto-clique": 0,
+    "imersao": 0, "lutris": 4, "retroarch": 0, "dolphin": 0, "mgba": 0, "kytyps5": 0,
+    "azahar": 0, "itch": 1, "gerenciador-de-tema": 0, "auto-clique": 0,
 }
 
 

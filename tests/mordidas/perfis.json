@@ -393,15 +393,6 @@
       ]
     },
     {
-      "o_que": "a passada ao modo da extensão guarda a cópia de antes",
-      "arquivo": "src/hefesto_dualsense4unix/profiles/o_jogo_que_passa_ao_modo_da_extensao.py",
-      "de": "    copia.write_bytes(caminho.read_bytes())\n",
-      "para": "",
-      "antigos": [
-        "tests/unit/test_o_jogo_que_passa_ao_modo_da_extensao.py"
-      ]
-    },
-    {
       "o_que": "o último jogo lembrado vence a escolha no rodapé e no boot",
       "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
       "de": "    if (ultimo := o_ultimo_jogo()) is not None:\n        return ultimo",

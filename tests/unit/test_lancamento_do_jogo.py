@@ -3376,7 +3376,7 @@ def test_a_lista_fixa_nao_repete_a_janela_que_o_de_fabrica_declara() -> None:
 
     declarado = censo._o_que_o_pacote_declara().janelas_do_programa
     assert {"steam", "heroic"} <= declarado
-    assert not declarado & steam_app.JANELAS_DAS_EXTENSOES_SEM_O_CAMPO
+    assert not declarado & steam_app.JANELAS_DE_LANCADOR_SEM_EXTENSAO
 
 
 def test_o_programa_do_lancador_da_extensao_ligada_nao_conta_como_jogo(ligada: Lugares) -> None:

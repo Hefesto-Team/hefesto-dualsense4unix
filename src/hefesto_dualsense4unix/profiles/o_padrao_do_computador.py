@@ -1129,16 +1129,9 @@ def migrar_uma_vez() -> dict[str, int] | None:
     from pathlib import Path
 
     from hefesto_dualsense4unix.profiles import loader
-    from hefesto_dualsense4unix.profiles.o_jogo_que_passa_ao_modo_da_extensao import (
-        passar_uma_vez,
-    )
     from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
     from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
 
-    try:
-        passar_uma_vez()
-    except Exception as exc:
-        logger.warning("jogo_nao_passou_ao_modo_da_extensao", err=str(exc)[:200])
     try:
         loader.o_point_and_click_solto_vai_ao_jogo()
     except Exception as exc:

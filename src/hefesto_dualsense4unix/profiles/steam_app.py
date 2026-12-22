@@ -7,12 +7,7 @@ _STEAM_APP_WC_RE = re.compile(r"^steam_app_(\d+)$", re.IGNORECASE)
 
 _WC_CLIENTE_STEAM = frozenset({"steam", "steamwebhelper"})
 
-JANELAS_DAS_EXTENSOES_SEM_O_CAMPO = frozenset(
-    {
-        "lutris", "net.lutris.lutris",
-        "itch", "io.itch.itch", "minigalaxy", "rare",
-    }
-)
+JANELAS_DE_LANCADOR_SEM_EXTENSAO = frozenset({"minigalaxy", "rare"})
 
 
 def e_janela_de_lancador(wm_class: str | None) -> bool:
@@ -23,7 +18,7 @@ def e_janela_de_lancador(wm_class: str | None) -> bool:
     )
 
     alvo = wm_class.strip().casefold()
-    return (alvo in JANELAS_DAS_EXTENSOES_SEM_O_CAMPO
+    return (alvo in JANELAS_DE_LANCADOR_SEM_EXTENSAO
             or alvo in o_que_se_declarou().janelas_do_programa)
 
 
@@ -74,7 +69,7 @@ def parece_endereco(texto: str | None) -> bool:
 
 
 __all__ = [
-    "JANELAS_DAS_EXTENSOES_SEM_O_CAMPO",
+    "JANELAS_DE_LANCADOR_SEM_EXTENSAO",
     "e_janela_de_lancador",
     "parece_endereco",
     "steam_appid_de_texto",

@@ -1108,25 +1108,6 @@ def test_o_layout_do_ds4windows_vira_botoes_luz_e_zona_morta_no_perfil() -> None
     assert lop.layout_do_ds4windows(xml(gatilho)).vazio
 
 
-def test_o_jogo_passa_ao_modo_da_extensao_uma_vez_com_a_copia_de_antes() -> None:
-    from hefesto_dualsense4unix.profiles import o_jogo_que_passa_ao_modo_da_extensao as passo
-    from hefesto_dualsense4unix.utils.xdg_paths import mods_codigo_dir
-
-    receita = mods_codigo_dir().joinpath(passo.EXTENSAO, *passo.RECEITA_DO_JOGO)
-    receita.parent.mkdir(parents=True, exist_ok=True)
-    receita.write_text(json.dumps({"formato": 1, "jogo": {"chave": "steam_app_9912410"}}))
-    caminho = loader.save_profile(Profile.model_validate({
-        "name": "Dungeons", "match": {"type": "criteria", "window_class": ["steam_app_9912410"]},
-        "triggers": {"left": {"mode": "Rigid", "params": [5, 200]}, "modo": "personalizado"},
-        "leds": {"lightbar": [1, 2, 3], "modo": "automatico"}}))
-    antes = caminho.read_bytes()
-    assert passo.passar_uma_vez() == {caminho.stem: ["triggers"]}
-    cru = json.loads(caminho.read_text())
-    assert (cru["triggers"]["modo"], cru["leds"]["modo"]) == (passo.MODO_DA_EXTENSAO, "automatico")
-    assert caminho.with_name(caminho.name + passo.SUFIXO_DA_COPIA).read_bytes() == antes
-    assert passo.passar_uma_vez() is None
-
-
 def test_o_rodape_e_o_boot_dao_o_mesmo_perfil_e_o_ultimo_jogo_vence_a_escolha() -> None:
     from hefesto_dualsense4unix.daemon.connection import _o_nome_que_o_boot_restaura
     from hefesto_dualsense4unix.interface.pacotes import rodape
