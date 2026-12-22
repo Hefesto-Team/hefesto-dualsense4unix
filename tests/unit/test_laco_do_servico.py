@@ -8301,3 +8301,199 @@ def test_o_doctor_julga_os_fios_pelos_controles_ligados_que_o_servico_lista(
     assert blocos[-1][1] == ("[INFO]", (
         f"fios do serviço: {len(um_a_mais)} no teto de "
         f"{lc.TETO_DE_FIOS_EM_REPOUSO.para(4)} para até 4 controles"))
+
+
+def _o_systemd_de_mentira(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, relogio: _Relogio,
+                          ao_pronto: Callable[[], None] = lambda: None) -> tuple[Any, list[Any]]:
+    alvo = str(tmp_path / "notify")
+    ouvido = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    ouvido.bind(alvo)
+    ouvido.setblocking(False)
+    monkeypatch.delenv("NOTIFY_SOCKET", raising=False)
+    monkeypatch.setattr(sd_notify, "_guardadas", {"NOTIFY_SOCKET": alvo})
+    monkeypatch.setattr(sd_notify, "_estado", {"parando": False})
+    monkeypatch.setattr(sd_notify, "_fase_aberta", [])
+    monkeypatch.setattr(sd_notify, "_relogio", relogio)
+    real, ditas = sd_notify.notificar, []
+
+    def _notificar(mensagem: str) -> bool:
+        ditas.append((relogio.agora, mensagem))
+        feito = real(mensagem)
+        if mensagem == "READY=1":
+            ao_pronto()
+        return feito
+
+    monkeypatch.setattr(sd_notify, "notificar", _notificar)
+    return ouvido, ditas
+
+
+def _o_prazo_do_systemd(ditas: list[Any], partida_s: float = 30.0) -> float | None:
+    limite = partida_s
+    for quando, mensagem in ditas:
+        if quando > limite:
+            return limite
+        if mensagem.startswith("EXTEND_TIMEOUT_USEC="):
+            limite = max(limite, quando + int(mensagem.split("=", 1)[1]) / 1e6)
+        if mensagem == "READY=1":
+            return None
+    return limite
+
+
+def test_a_partida_com_o_disco_frio_estende_o_prazo_a_cada_fase_e_nao_cai(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import ipc as sub_ipc
+    from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco
+    from hefesto_dualsense4unix.utils import migrate_legacy_paths
+
+    relogio, criados = _Relogio(), []
+    relogio.agora = 0.0
+
+    class _DaemonGuardado(Daemon):
+        def __init__(self, **kw: Any) -> None:
+            super().__init__(**kw)
+            criados.append(self)
+
+    ouvido, ditas = _o_systemd_de_mentira(monkeypatch, tmp_path, relogio, lambda: criados[0].stop())
+
+    def _demora(s: float, feito: Callable[..., Any] = lambda *_a: None) -> Callable[..., Any]:
+        def _lenta(*a: Any) -> Any:
+            relogio.agora += s
+            return feito(*a)
+        return _lenta
+
+    ipc_de_verdade = sub_ipc.start_ipc
+
+    async def _ipc_lento(daemon: Any) -> None:
+        relogio.agora += 6
+        await ipc_de_verdade(daemon)
+
+    def _com_ipc(poll_hz: int | None = None) -> DaemonConfig:
+        config = _config()
+        config.ipc_enabled = True
+        return config
+
+    async def _com_prazo(corrotina: Any) -> None:
+        await asyncio.wait_for(corrotina, timeout=20.0)
+
+    for dono, nome, troca in (
+        (migrate_legacy_paths, "migrate_legacy_paths", _demora(4)),
+        (single_instance, "acquire_or_takeover", lambda _nome: None),
+        (lc, "_importar_o_que_a_subida_usa", _demora(9)),
+        (loader, "o_perfil_de_fora_do_jogo", _demora(11)),
+        (a_acl_do_login, "esperar_a_acl_do_login", _demora(8, lambda *_a: True)),
+        (sub_ipc, "start_ipc", _ipc_lento),
+        (daemon_main, "build_controller", lambda: FakeController(transport="usb")),
+        (daemon_main, "montar_a_configuracao", _com_ipc),
+        (daemon_main, "Daemon", _DaemonGuardado),
+        (daemon_main, "configure_logging", lambda: None),
+        (vigia_do_laco, "vigiado", _com_prazo),
+    ):
+        monkeypatch.setattr(dono, nome, troca)
+    sd_notify.abrir_a_fase("imports")
+    relogio.agora += 12
+    instalado = nome_do_fio._original is not None
+    try:
+        with capture_logs() as linhas:
+            assert daemon_main.run_daemon() == 0
+    finally:
+        if not instalado:
+            nome_do_fio.desinstalar()
+    fases = [(x["nome"], x["ms"]) for x in linhas if x["event"] == "partida_fase"]
+    assert fases == [("imports", 12000), ("a_casa", 4000), ("imports_da_subida", 9000),
+                     ("perfis_e_estado", 11000), ("acl", 8000), ("ipc", 6000)], fases
+    pronto_em = next(q for q, m in ditas if m == "READY=1")
+    assert pronto_em == 50 and _o_prazo_do_systemd(ditas) is None, ditas
+    assert [m for _q, m in ditas if m.startswith("EXTEND")] == [
+        f"EXTEND_TIMEOUT_USEC={int((sd_notify.PRAZOS_DAS_FASES[n] + sd_notify.FOLGA_DA_FASE_S) * 1e6)}"
+        for n, _ms in fases]
+    ouvidas = []
+    with contextlib.suppress(BlockingIOError):
+        while True:
+            ouvidas.append(ouvido.recv(256).decode())
+    ouvido.close()
+    assert ouvidas == [m for _q, m in ditas], ouvidas
+
+
+def test_a_fase_que_trava_estoura_no_prazo_dela_e_nao_antes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    relogio = _Relogio()
+    relogio.agora = 0.0
+    ouvido, ditas = _o_systemd_de_mentira(monkeypatch, tmp_path, relogio)
+    ouvido.close()
+    sd_notify.abrir_a_fase("imports")
+    relogio.agora += 12
+    sd_notify.abrir_a_fase("perfis_e_estado")
+    relogio.agora += 1000
+    ditas.append((relogio.agora, "READY=1"))
+    fase = sd_notify.PRAZOS_DAS_FASES["perfis_e_estado"] + sd_notify.FOLGA_DA_FASE_S
+    assert _o_prazo_do_systemd(ditas) == 12 + fase
+
+
+def test_sem_o_soquete_a_fase_so_mede_e_diz(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _sem_soquete(*_a: Any) -> Any:
+        raise AssertionError("a fase abriu soquete sem NOTIFY_SOCKET")
+
+    relogio = _Relogio()
+    monkeypatch.delenv("NOTIFY_SOCKET", raising=False)
+    monkeypatch.setattr(sd_notify, "_guardadas", {})
+    monkeypatch.setattr(sd_notify, "_fase_aberta", [])
+    monkeypatch.setattr(sd_notify, "_relogio", relogio)
+    monkeypatch.setattr(sd_notify, "socket", SimpleNamespace(
+        socket=_sem_soquete, AF_UNIX=socket.AF_UNIX, SOCK_DGRAM=socket.SOCK_DGRAM))
+    with capture_logs() as linhas, sd_notify.fase("acl"):
+        relogio.agora += 2.5
+    assert [(x["nome"], x["ms"]) for x in linhas if x["event"] == "partida_fase"] == [("acl", 2500)]
+
+
+_A_PRIMEIRA_FASE = """
+import importlib.abc, os, socket, sys
+ouvido = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+ouvido.bind(sys.argv[1])
+ouvido.setblocking(False)
+os.environ["NOTIFY_SOCKET"] = sys.argv[1]
+visto = []
+class _Olho(importlib.abc.MetaPathFinder):
+    def find_spec(self, nome, *_a):
+        if nome == "typer" and not visto:
+            try:
+                visto.append(ouvido.recv(256).decode())
+            except BlockingIOError:
+                visto.append("nada")
+sys.meta_path.insert(0, _Olho())
+import hefesto_dualsense4unix
+antes = set(sys.modules)
+from hefesto_dualsense4unix.utils import sd_notify
+print(sorted(m for m in set(sys.modules) - antes if m.startswith("hefesto")))
+sys.argv = ["hefesto-dualsense4unix", "daemon", "start", "--foreground"]
+import hefesto_dualsense4unix.cli.app
+print(visto, "NOTIFY_SOCKET" in os.environ)
+"""
+
+
+def test_a_primeira_fase_avisa_antes_de_importar_o_typer_e_o_sd_notify_nao_puxa_o_pacote(
+    tmp_path: Path,
+) -> None:
+    fonte = str(Path(hefesto_dualsense4unix.__file__).parents[1])
+    feito = subprocess.run([sys.executable, "-c", _A_PRIMEIRA_FASE, str(tmp_path / "n")],
+                           env={**os.environ, "PYTHONPATH": fonte}, capture_output=True,
+                           text=True, timeout=60, check=True)
+    puxados, visto = feito.stdout.splitlines()
+    assert puxados == "['hefesto_dualsense4unix.utils', 'hefesto_dualsense4unix.utils.sd_notify']"
+    prazo = int((sd_notify.PRAZOS_DAS_FASES["imports"] + sd_notify.FOLGA_DA_FASE_S) * 1e6)
+    assert visto == f"['EXTEND_TIMEOUT_USEC={prazo}'] False", feito.stdout
+
+
+def test_os_prazos_da_partida_tem_uma_fonte_so() -> None:
+    from hefesto_dualsense4unix.app.actions import daemon_actions
+
+    fases = sd_notify.PRAZOS_DAS_FASES
+    soma = sum(prazo + sd_notify.FOLGA_DA_FASE_S for prazo in fases.values())
+    assert soma == sd_notify.PRAZO_DA_PARTIDA_S
+    assert daemon_actions.prazo_do_systemctl(["start"]) == soma + daemon_actions.FOLGA_DO_START_S
+    assert fases["acl"] == a_acl_do_login.PRAZO_DA_ACL_DO_LOGIN_S
+    raiz = Path(hefesto_dualsense4unix.__file__).parent
+    usadas = {nome for arquivo in raiz.rglob("*.py") for nome in re.findall(
+        r"sd_notify\.(?:abrir_a_)?fase\(\"(\w+)\"\)", arquivo.read_text(encoding="utf-8"))}
+    assert usadas == set(fases), usadas

@@ -87,6 +87,7 @@ from hefesto_dualsense4unix.integrations.uinput_mouse import (
     DEFAULT_MOUSE_SPEED,
     DEFAULT_SCROLL_SPEED,
 )
+from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.maquina import MaquinaConfig
 from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
@@ -712,10 +713,12 @@ class Daemon:
         self.bus.bind_loop(loop)
         registrar_o_store_do_processo(self.store)
         self._install_signal_handlers(loop)
-        await asyncio.to_thread(_importar_o_que_a_subida_usa)
+        with sd_notify.fase("imports_da_subida"):
+            await asyncio.to_thread(_importar_o_que_a_subida_usa)
         if self._is_stopping():
             _devolver_o_executor(loop, *executor)
             return
+        sd_notify.abrir_a_fase("perfis_e_estado")
         self._executor = PoolQueDizQuem(max_workers=2, thread_name_prefix="hefesto-hid")
         self._executor_de_fundo = _pool_de_fundo()
         self._external_executor = ThreadPoolExecutor(
@@ -822,7 +825,8 @@ class Daemon:
         from hefesto_dualsense4unix.utils.pedido_ao_servico import dizer_de_quem_foi_a_subida
 
         dizer_de_quem_foi_a_subida(logger)
-        await _a_acl_do_login_antes_do_primeiro_no(self)
+        with sd_notify.fase("acl"):
+            await _a_acl_do_login_antes_do_primeiro_no(self)
         try:
             if self._is_stopping():
                 return
@@ -832,7 +836,8 @@ class Daemon:
             tarefas = _TarefasVigiadas(self)
             self._tasks = tarefas
             tarefas.nascer("poll_loop", self._poll_loop, "laco_morreu")
-            await subir(self)
+            with sd_notify.fase("ipc"):
+                await subir(self)
             if self._is_stopping():
                 return
             if not self.config.ipc_enabled:
@@ -4874,8 +4879,6 @@ def _assentar_a_memoria() -> None:
 
 
 def _dizer_pronto() -> None:
-    from hefesto_dualsense4unix.utils import sd_notify
-
     _assentar_a_memoria()
     if sd_notify.pronto():
         logger.info("servico_pronto_avisado")
@@ -4887,8 +4890,6 @@ async def _dizer_pronto_depois_de(partida: Awaitable[None]) -> None:
 
 
 def _dizer_parando_e_soltar(parada: asyncio.Event) -> None:
-    from hefesto_dualsense4unix.utils import sd_notify
-
     sd_notify.parando()
     parada.set()
 

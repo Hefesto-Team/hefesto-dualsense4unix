@@ -63,6 +63,7 @@ def run_daemon(poll_hz: int | None = None) -> int:
 
     sd_notify.guardar_o_soquete()
     configure_logging()
+    sd_notify.abrir_a_fase("a_casa")
     logger = get_logger(__name__)
 
     from hefesto_dualsense4unix.utils import chave

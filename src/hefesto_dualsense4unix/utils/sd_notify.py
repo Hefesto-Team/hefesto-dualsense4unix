@@ -7,8 +7,21 @@ import re
 import socket
 import struct
 import threading
+import time
+from collections.abc import Iterator
 
-PRAZO_DA_PARTIDA_S = 30.0
+PRAZOS_DAS_FASES: dict[str, float] = {
+    "imports": 15.0,
+    "a_casa": 10.0,
+    "imports_da_subida": 10.0,
+    "perfis_e_estado": 15.0,
+    "acl": 10.0,
+    "ipc": 10.0,
+}
+
+FOLGA_DA_FASE_S = 5.0
+
+PRAZO_DA_PARTIDA_S = sum(prazo + FOLGA_DA_FASE_S for prazo in PRAZOS_DAS_FASES.values())
 
 PRAZO_DOS_HERDADOS_S = 20.0
 
@@ -25,13 +38,19 @@ _no_deposito: set[str] = set()
 _trava = threading.Lock()
 _estado = {"parando": False}
 _FORA_DO_NOME = re.compile(r"[^A-Za-z0-9_.-]")
+_relogio = time.monotonic
+_fase_aberta: list[tuple[str, float]] = []
 
 
-def guardar_o_soquete() -> None:
+def guardar_as_variaveis() -> None:
     for nome in VARIAVEIS_DO_PRINCIPAL:
         valor = os.environ.pop(nome, None)
         if valor:
             _guardadas[nome] = valor
+
+
+def guardar_o_soquete() -> None:
+    guardar_as_variaveis()
     herdados = ler_os_herdados(
         {nome: _guardadas.pop(nome) for nome in ("LISTEN_PID", "LISTEN_FDS", "LISTEN_FDNAMES")
          if nome in _guardadas}
@@ -164,6 +183,34 @@ def vivo() -> bool:
     return notificar("WATCHDOG=1")
 
 
+def abrir_a_fase(nome: str) -> None:
+    prazo = PRAZOS_DAS_FASES[nome] + FOLGA_DA_FASE_S
+    fechar_a_fase()
+    with _trava:
+        _fase_aberta.append((nome, _relogio()))
+    notificar(f"EXTEND_TIMEOUT_USEC={int(prazo * 1_000_000)}")
+
+
+def fechar_a_fase(nome: str | None = None) -> None:
+    with _trava:
+        if not _fase_aberta or nome not in (None, _fase_aberta[0][0]):
+            return
+        aberta, inicio = _fase_aberta.pop()
+    ms = round((_relogio() - inicio) * 1000)
+    from hefesto_dualsense4unix.utils.logging_config import get_logger
+
+    get_logger(__name__).info("partida_fase", nome=aberta, ms=ms)
+
+
+@contextlib.contextmanager
+def fase(nome: str) -> Iterator[None]:
+    abrir_a_fase(nome)
+    try:
+        yield
+    finally:
+        fechar_a_fase(nome)
+
+
 def prazo_do_watchdog() -> float | None:
     pid = _guardadas.get("WATCHDOG_PID") or os.environ.get("WATCHDOG_PID")
     micros = _guardadas.get("WATCHDOG_USEC") or os.environ.get("WATCHDOG_USEC")
@@ -175,11 +222,17 @@ def prazo_do_watchdog() -> float | None:
 
 
 __all__ = [
+    "FOLGA_DA_FASE_S",
+    "PRAZOS_DAS_FASES",
     "PRAZO_DA_PARTIDA_S",
     "PRAZO_DOS_HERDADOS_S",
     "VARIAVEIS_DO_PRINCIPAL",
+    "abrir_a_fase",
     "esta_parando",
+    "fase",
+    "fechar_a_fase",
     "fechar_os_herdados_que_sobraram",
+    "guardar_as_variaveis",
     "guardar_descritor",
     "guardar_o_soquete",
     "ler_os_herdados",

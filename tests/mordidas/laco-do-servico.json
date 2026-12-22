@@ -378,11 +378,39 @@
    "de": "    return sum(1 for c in controles if isinstance(c, dict) and c.get(\"connected\"))\n",
    "para": "    return len(controles)\n",
    "antigos": []
+  },
+  {
+   "o_que": "cada fase da partida estende o prazo do systemd",
+   "arquivo": "src/hefesto_dualsense4unix/utils/sd_notify.py",
+   "de": "    notificar(f\"EXTEND_TIMEOUT_USEC={int(prazo * 1_000_000)}\")\n",
+   "para": "    del prazo\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a primeira fase da partida avisa antes de importar o typer",
+   "arquivo": "src/hefesto_dualsense4unix/cli/app.py",
+   "de": "    sd_notify.abrir_a_fase(\"imports\")\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "os perfis e o estado da subida têm fase própria",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        sd_notify.abrir_a_fase(\"perfis_e_estado\")\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera da tela pelo start segue a soma das fases",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/daemon_actions.py",
+   "de": "        return PRAZO_DA_PARTIDA_S + FOLGA_DO_START_S\n",
+   "para": "        return 30.0 + FOLGA_DO_START_S\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 312500,
-  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras). Ainda em 21/12, as réguas dos fios do serviço em repouso (o teto, o dono de cada fio, o OpenBLAS num fio só, o ambiente limpo, o executor cheio e o doctor) somaram 309 897 letras. Na conferência da mesma noite, o doctor ganhou a régua que conta os controles ligados pela lista do serviço e cai para quatro sem resposta (311 783 letras)."
+  "valor": 317500,
+  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras). Ainda em 21/12, as réguas dos fios do serviço em repouso (o teto, o dono de cada fio, o OpenBLAS num fio só, o ambiente limpo, o executor cheio e o doctor) somaram 309 897 letras. Na conferência da mesma noite, o doctor ganhou a régua que conta os controles ligados pela lista do serviço e cai para quatro sem resposta (311 783 letras). Em 22/12, as réguas da partida com o disco frio (uma fase por etapa da subida, o prazo do systemd de mentira, a primeira fase antes do typer e a fonte só dos prazos) somaram 316 501 letras."
  }
 }

@@ -4,15 +4,25 @@ import os
 import sys
 from collections.abc import Sequence
 
-import typer
+from hefesto_dualsense4unix.utils import sd_notify
+
+
+def _e_a_partida_do_servico(argv: Sequence[str]) -> bool:
+    return [a for a in argv[1:] if not a.startswith("-")][:2] == ["daemon", "start"]
+
+
+if _e_a_partida_do_servico(sys.argv):
+    sd_notify.guardar_as_variaveis()
+    sd_notify.abrir_a_fase("imports")
+
+import typer  # noqa: E402
 
 _NIVEL_DO_TERMINAL = "WARNING"
 _VARIAVEL_DO_NIVEL = "HEFESTO_DUALSENSE4UNIX_LOG_LEVEL"
 
 
 def _nivel_do_diario_do_terminal(argv: Sequence[str]) -> str | None:
-    palavras = [a for a in argv[1:] if not a.startswith("-")]
-    if palavras[:2] == ["daemon", "start"]:
+    if _e_a_partida_do_servico(argv):
         return None
     return os.getenv(_VARIAVEL_DO_NIVEL) or _NIVEL_DO_TERMINAL
 
