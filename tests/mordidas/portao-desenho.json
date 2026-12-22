@@ -7,6 +7,9 @@
       "para": "points=\"16,27 8,16 13,16 13,5 19,5 19,16 24,16\" fill=\"#f8f8f2\"",
       "antigos": [
         "tests/unit/test_nenhum_desenho_tem_copia.py"
+      ],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_nenhum_svg_versionado_tem_copia"
       ]
     },
     {
@@ -16,6 +19,9 @@
       "para": "points=\"16,27 8,16 13,16 13,5 19,5 19,16 24,16\" fill=\"#101010\"",
       "antigos": [
         "tests/unit/test_nenhum_desenho_tem_copia.py"
+      ],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_nenhum_svg_versionado_e_copia_com_outra_cor"
       ]
     },
     {
@@ -23,7 +29,10 @@
       "arquivo": "scripts/pacote_de_design.py",
       "de": "    if any(parte in (\"..\", \".\") for parte in partes) or not partes:",
       "para": "    if not partes:",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_o_caminho_que_sai_do_pacote_e_recusado"
+      ]
     },
     {
       "o_que": "o SVG da tela que leva a composição do cairo, que o Figma perde e pinta de preto, é acusado",
@@ -37,7 +46,10 @@
       "arquivo": "scripts/design_telas.py",
       "de": "    pg.evaluate(PINTAR, carga)",
       "para": "    pg.evaluate(\"() => 0\")",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_a_jogar_do_pacote_sai_acesa_pela_carga_do_produto"
+      ]
     },
     {
       "o_que": "a cor dos donos escrita à mão onde a variável do tema existe é acusada",
@@ -51,28 +63,40 @@
       "arquivo": "src/hefesto_dualsense4unix/interface/moldes/mapa-das-portas.html",
       "de": ".pagina { --texto-suave: var(--texto-do-mapa); --texto-mudo: var(--texto-do-mapa); }",
       "para": ".pagina { --texto-suave: #f8f8f2; --texto-mudo: #f8f8f2; }",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_o_voltar_do_mapa_das_portas_se_le_no_claro_e_o_escuro_segue_branco"
+      ]
     },
     {
       "o_que": "o vazio do espectro do rádio cravado num seletor, que nenhum tema troca, é acusado",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
       "de": ".radio .espectro{--vazio:var(--c-vazio)}",
       "para": ".radio .espectro{--vazio:#1b1c24}",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_o_vazio_do_espectro_le_a_variavel_que_o_tema_troca"
+      ]
     },
     {
       "o_que": "a dica flutuante com a letra do tema sobre o fundo escuro fixo, que some no Claro, é acusada",
       "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
       "de": "border:1px solid var(--border-forte,#44475a);color:#c8ccda;",
       "para": "border:1px solid var(--border-forte,#44475a);color:var(--texto-suave,#c8ccda);",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_a_dica_flutuante_se_le_no_claro_e_no_escuro"
+      ]
     },
     {
       "o_que": "a Jogar dos Primeiros passos que sai do pacote só em PNG, sem o SVG irmão, é acusada",
       "arquivo": "scripts/design_telas.py",
       "de": "    if escala == 1:\n        largura, altura = janela\n        documento",
       "para": "    if escala == 0:\n        largura, altura = janela\n        documento",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_todo_png_de_tela_tem_o_svg_irmao_a_jogar_dos_primeiros_passos_inclusive"
+      ]
     },
     {
       "o_que": "a volta que chama a Jogar dos Primeiros passos de 01-jogar é acusada",
@@ -80,6 +104,106 @@
       "de": "if isinstance(t.get(PENDENTE), dict)]",
       "para": "if False]",
       "antigos": []
+    },
+    {
+      "o_que": "o arquivo devolvido fora do layout do pacote é recusado",
+      "arquivo": "scripts/pacote_de_design.py",
+      "de": "            if not no_layout(relativo):",
+      "para": "            if not relativo:",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_o_arquivo_fora_do_layout_e_recusado"
+      ]
+    },
+    {
+      "o_que": "o item que uma parte põe fora do layout do pacote é recusado",
+      "arquivo": "scripts/pacote_de_design.py",
+      "de": "        if not no_layout(caminho):",
+      "para": "        if not caminho:",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_o_item_que_a_parte_poe_fora_do_layout_e_recusado"
+      ]
+    },
+    {
+      "o_que": "o pacote que nasceria dentro da árvore é recusado",
+      "arquivo": "scripts/pacote_de_design.py",
+      "de": "    if alvo == casa or casa in alvo.parents:",
+      "para": "    if alvo == casa:",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_o_pacote_nao_nasce_dentro_da_arvore"
+      ]
+    },
+    {
+      "o_que": "a volta sem --aplicar não escreve nada",
+      "arquivo": "scripts/pacote_de_design.py",
+      "de": "        if aplicar and mudancas:",
+      "para": "        if mudancas:",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_sem_aplicar_nada_se_escreve"
+      ]
+    },
+    {
+      "o_que": "a recusa de uma parte não deixa nenhuma outra escrever",
+      "arquivo": "scripts/pacote_de_design.py",
+      "de": "        if recusas:",
+      "para": "        if recusas and not aplicar:",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_a_recusa_de_uma_parte_nao_deixa_nenhuma_outra_escrever"
+      ]
+    },
+    {
+      "o_que": "o filtro que o SVG da tela não sabe traduzir é recusado",
+      "arquivo": "scripts/design_telas.py",
+      "de": "    if _ATRIBUTO_DE_FILTRO.search(texto):",
+      "para": "    if not texto:",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_o_filtro_que_o_svg_da_tela_nao_sabe_traduzir_e_recusado"
+      ]
+    },
+    {
+      "o_que": "o desenho sem viewBox sai do contrato e é acusado",
+      "arquivo": "assets/control-svg/generico.svg",
+      "de": "viewBox=\"-0.07 -5.6 108.62 69.06\"",
+      "para": "data-vista=\"-0.07 -5.6 108.62 69.06\"",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_todo_desenho_cumpre_o_contrato"
+      ]
+    },
+    {
+      "o_que": "o botão do mapa sem peça desenhada é acusado",
+      "arquivo": "assets/control-svg/xbox.svg",
+      "de": "<g id=\"share\" class=\"z-centro\" data-entrada=\"share\"><title>Compartilhar</title><path class=\"peca\"",
+      "para": "<g id=\"share\" class=\"z-centro\" data-entrada=\"share\"><title>Compartilhar</title><path class=\"contorno\"",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_cada_controle_do_mapa_tem_uma_peca_por_botao"
+      ]
+    },
+    {
+      "o_que": "a letra que sai do centro da tinta do botão é acusada",
+      "arquivo": "assets/control-svg/Sony-dualsense.svg",
+      "de": "<g id=\"glifo-l1\" transform=\"matrix(0.195302, -0.027448, 0.027448, 0.195302, 28.070433, 25.846367)\">",
+      "para": "<g id=\"glifo-l1\" transform=\"matrix(0.195302, -0.027448, 0.027448, 0.195302, 29.070433, 25.846367)\">",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_a_letra_de_cada_botao_fica_no_centro_da_tinta"
+      ]
+    },
+    {
+      "o_que": "o botão de sistema do Xbox sem ícone é acusado",
+      "arquivo": "assets/control-svg/xbox.svg",
+      "de": "<path class=\"letra\" d=\"M 53.0885 25.6826",
+      "para": "<path class=\"detalhe\" d=\"M 53.0885 25.6826",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_cada_botao_de_sistema_do_xbox_tem_um_icone_no_centro_da_tinta"
+      ]
     }
   ],
   "nao_mordem": []
