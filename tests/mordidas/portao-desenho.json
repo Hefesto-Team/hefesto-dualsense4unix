@@ -66,6 +66,20 @@
       "de": "border:1px solid var(--border-forte,#44475a);color:#c8ccda;",
       "para": "border:1px solid var(--border-forte,#44475a);color:var(--texto-suave,#c8ccda);",
       "antigos": []
+    },
+    {
+      "o_que": "a Jogar dos Primeiros passos que sai do pacote só em PNG, sem o SVG irmão, é acusada",
+      "arquivo": "scripts/design_telas.py",
+      "de": "    if escala == 1:\n        largura, altura = janela\n        documento",
+      "para": "    if escala == 0:\n        largura, altura = janela\n        documento",
+      "antigos": []
+    },
+    {
+      "o_que": "a volta que chama a Jogar dos Primeiros passos de 01-jogar é acusada",
+      "arquivo": "scripts/design_telas.py",
+      "de": "if isinstance(t.get(PENDENTE), dict)]",
+      "para": "if False]",
+      "antigos": []
     }
   ],
   "nao_mordem": []

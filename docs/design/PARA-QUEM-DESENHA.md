@@ -88,8 +88,8 @@ As mesmas telas mudam bastante com o que está ligado. O desenho tem de funciona
 No pacote, cada tela sai com os dados de exemplo do gerador: dois controles ligados, um pelo cabo e outro pelo
 rádio, e o lugar vazio dos outros dois, sem o serviço vivo por trás, e com os Primeiros passos já feitos, acesa como
 na tela em uso. A Jogar com os Primeiros passos por acabar (a faixa no topo e os quadros apagados) sai à parte, em
-`01-jogar-primeiros-passos.png`. Os estados sem controle, um controle e carregando não saem como telas à parte:
-desenhe-os a partir das descrições acima.
+`01-jogar-primeiros-passos.png` e no SVG de mesmo nome. Os estados sem controle, um controle e carregando não saem
+como telas à parte: desenhe-os a partir das descrições acima.
 
 ## 3. As regras de desenho
 
