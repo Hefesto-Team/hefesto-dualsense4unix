@@ -485,10 +485,23 @@ def tamanho_da_janela(barra: Any, area: tuple[int, int] | None,
     piso = (LARGURA_DO_DESENHO * MENOR_QUE_CEDE // 100,
             PISO_DA_VISTA * MENOR_QUE_CEDE // 100 + altura_da_barra)
     if area is not None and pedido is None:
-        largura, altura = min(largura, area[0]), min(altura, area[1])
+        largura, altura = min(largura, area[0]), min(altura, area[1] - altura_da_barra)
         piso = (min(piso[0], area[0]), min(piso[1], area[1]))
-    return {"janela": (largura, altura), "vista": (largura, altura - altura_da_barra),
-            "piso": piso}
+    return {"vista": (largura, altura), "piso": piso}
+
+
+def vestir_a_janela_na_tela(janela: Any, barra: Any, area: tuple[int, int] | None,
+                            pedido: tuple[int, int] | None = None,
+                            de_quem_usa: Any = None) -> dict[str, tuple[int, int]]:
+    if de_quem_usa is not None:
+        Gtk.StyleContext.add_provider_for_screen(
+            barra.get_screen(), de_quem_usa, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+    janela.set_titlebar(barra)
+    medida = tamanho_da_janela(barra, area, pedido)
+    janela.set_default_size(*medida["vista"])
+    janela.set_size_request(*medida["piso"])
+    return medida
+
 
 SEM_JANELA_NA_TELA = "HEFESTO_SEM_JANELA"
 
@@ -951,16 +964,11 @@ class JanelaDaAba:
                 titulo, subtitulo or "", self._gesto_da_barra, cor=self._cor_da_barra,
                 lado=self._lado,
             )
-            medida = tamanho_da_janela(barra, area_util(), tamanho)
-            self.janela.set_default_size(*medida["janela"])
-            self._vista_pedida = medida["vista"]
-            self.janela.set_size_request(*medida["piso"])
             self._barra = barra
             vestir_a_barra_de_quem_usa(self._barra_de_quem_usa, self.ponte.meu_css,
                                        self.ponte.tema_de_cores)
-            Gtk.StyleContext.add_provider_for_screen(
-                barra.get_screen(), self._barra_de_quem_usa, Gtk.STYLE_PROVIDER_PRIORITY_USER)
-            self.janela.set_titlebar(barra)
+            self._vista_pedida = vestir_a_janela_na_tela(
+                self.janela, barra, area_util(), tamanho, self._barra_de_quem_usa)["vista"]
             self.janela.connect("window-state-event", self._a_barra_se_refaz)
             self.janela.connect("window-state-event", self._o_tamanho_mudou)
             self.janela.connect("configure-event", self._o_tamanho_mudou)

@@ -579,8 +579,22 @@
   {
    "o_que": "a janela padrão não passa da área útil da tela",
    "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
-   "de": "        largura, altura = min(largura, area[0]), min(altura, area[1])\n        piso = (min(piso[0], area[0]), min(piso[1], area[1]))\n",
+   "de": "        largura, altura = min(largura, area[0]), min(altura, area[1] - altura_da_barra)\n        piso = (min(piso[0], area[0]), min(piso[1], area[1]))\n",
    "para": "        pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela padrão cabe na área útil com a barra, que o GTK põe por fora do tamanho padrão (a área sem a barra)",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "min(altura, area[1] - altura_da_barra)",
+   "para": "min(altura, area[1])",
+   "antigos": []
+  },
+  {
+   "o_que": "a barra se mede com o CSS de quem usa já aplicado (medida antes do CSS de quem usa)",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "    if de_quem_usa is not None:\n        Gtk.StyleContext.add_provider_for_screen(\n            barra.get_screen(), de_quem_usa, Gtk.STYLE_PROVIDER_PRIORITY_USER)\n    janela.set_titlebar(barra)\n    medida = tamanho_da_janela(barra, area, pedido)\n",
+   "para": "    janela.set_titlebar(barra)\n    medida = tamanho_da_janela(barra, area, pedido)\n    if de_quem_usa is not None:\n        Gtk.StyleContext.add_provider_for_screen(\n            barra.get_screen(), de_quem_usa, Gtk.STYLE_PROVIDER_PRIORITY_USER)\n",
    "antigos": []
   }
  ]

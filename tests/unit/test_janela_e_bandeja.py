@@ -1285,40 +1285,56 @@ def test_o_alto_contraste_que_a_sessao_entregou_fica_e_escurece_com_a_casa(tmp_p
 
 O_TAMANHO_PEDIDO_PASSA_SEM_LIMITE = "D-2112-O-TAMANHO-PEDIDO-POR-QUEM-CHAMA-PASSA-SEM-O-LIMITE-DA-TELA"
 
+A_VISTA_NASCE_COMO_SEMPRE_NASCEU = "D-2112-A-VISTA-NASCE-COM-A-FOLGA-DE-UMA-BARRA-COMO-SEMPRE-NASCEU"
+
+
+def _janela_na_tela(area: tuple[int, int], pedido: tuple[int, int] | None = None,
+                    de_quem_usa: Any = None) -> dict[str, Any]:
+    barra, _botoes = jn.montar_a_barra("Hefesto", "DualSense4Unix", lambda *_a: None,
+                                       cor=Gtk.CssProvider())
+    janela = Gtk.Window()
+    vista = Gtk.DrawingArea()
+    janela.add(vista)
+    medida = jn.vestir_a_janela_na_tela(janela, barra, area, pedido, de_quem_usa)
+    janela.show_all()
+    _rodar(0.4)
+    real = {"pedida": medida["vista"], "piso": medida["piso"], "barra": barra.get_allocated_height(),
+            "vista": (vista.get_allocated_width(), vista.get_allocated_height())}
+    janela.destroy()
+    return real
+
 
 def test_a_janela_nasce_com_a_barra_medida_e_dentro_da_area_util_da_tela() -> None:
     ajustes = Gtk.Settings.get_default()
     fonte = ajustes.get_property("gtk-font-name")
+    de_quem_usa = Gtk.CssProvider()
+    de_quem_usa.load_from_data(b"headerbar { padding-top: 12px; padding-bottom: 12px; }")
+    from gi.repository import Gdk
+
+    tela = Gdk.Screen.get_default()
     try:
-        ajustes.set_property("gtk-font-name", "Noto Serif 14")
-        barra, _botoes = jn.montar_a_barra("Hefesto", "DualSense4Unix", lambda *_a: None,
-                                           cor=Gtk.CssProvider())
-        medida = jn.tamanho_da_janela(barra, (1920, 1080))
-        janela = Gtk.OffscreenWindow()
-        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        vista = Gtk.DrawingArea()
-        caixa.pack_start(barra, False, False, 0)
-        caixa.pack_start(vista, True, True, 0)
-        janela.add(caixa)
-        janela.set_default_size(*medida["janela"])
-        janela.show_all()
-        _rodar(0.3)
-        reservada = medida["janela"][1] - medida["vista"][1]
-        assert barra.get_allocated_height() == reservada, (barra.get_allocated_height(), medida)
-        assert medida["vista"] == (vista.get_allocated_width(), vista.get_allocated_height())
-        assert medida["vista"] == jn.VISTA_DO_DESENHO == (1212, 809)
-        pequena = jn.tamanho_da_janela(barra, (1366, 736))
-        assert pequena["janela"] == (1212, 736) and pequena["piso"][1] <= 736, pequena
-        assert pequena["vista"] == (1212, 736 - reservada), pequena
-        assert jn.tamanho_da_janela(barra, (1366, 736), (1500, 900))["janela"] == (1500, 900), (
-            O_TAMANHO_PEDIDO_PASSA_SEM_LIMITE)
-        janela.destroy()
+        for letra, com_o_css_de_quem_usa in (("Sans 10", False), ("Noto Serif 14", False),
+                                              ("Sans 10", True)):
+            ajustes.set_property("gtk-font-name", letra)
+            meu = de_quem_usa if com_o_css_de_quem_usa else None
+            grande = _janela_na_tela((1920, 1080), None, meu)
+            assert grande["vista"][1] == jn.PISO_DA_VISTA + grande["barra"], (
+                A_VISTA_NASCE_COMO_SEMPRE_NASCEU, letra, grande)
+            assert grande["vista"] == grande["pedida"], (letra, grande)
+            assert jn.tamanho_que_cabe(100, *grande["vista"]) == 100, (letra, grande)
+            pequena = _janela_na_tela((1366, 736), None, meu)
+            assert pequena["barra"] + pequena["vista"][1] == 736, (letra, pequena)
+            assert pequena["vista"] == pequena["pedida"] == (
+                jn.LARGURA_DO_DESENHO, 736 - pequena["barra"]), pequena
+            assert _janela_na_tela((1366, 736), (1500, 900))["vista"] == (1500, 900), (
+                O_TAMANHO_PEDIDO_PASSA_SEM_LIMITE)
     finally:
         ajustes.set_property("gtk-font-name", fonte)
+        Gtk.StyleContext.remove_provider_for_screen(tela, de_quem_usa)
 
     class _Monitor:
         def get_workarea(self) -> Any:
             return SimpleNamespace(width=1366, height=736)
 
-    tela = SimpleNamespace(get_primary_monitor=_Monitor, get_monitor=lambda _n: None)
-    assert jn.area_util(None, tela) == (1366, 736)
+    falsa = SimpleNamespace(get_primary_monitor=_Monitor, get_monitor=lambda _n: None)
+    assert jn.area_util(None, falsa) == (1366, 736)
