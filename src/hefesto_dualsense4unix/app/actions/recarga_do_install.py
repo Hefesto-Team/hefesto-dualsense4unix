@@ -78,22 +78,22 @@ def terminar(pid: int, prazo: float) -> bool:
 
 
 def abrir_a_janela(tela: dict[str, str], aba: str = "", *,
-                   abrir: Callable[..., Any] = fora_do_servico.abrir) -> bool:
+                   abrir: Callable[..., Any] = fora_do_servico.abrir) -> str:
     lancador = shutil.which(bandeja.LANCADOR_DO_PAINEL) or str(
         Path.home() / ".local" / "bin" / bandeja.LANCADOR_DO_PAINEL)
     if not Path(lancador).is_file():
-        return False
+        return "janela: fechada, mas não achei o lançador para reabrir"
     ambiente = {**os.environ, **tela, "HEFESTO_NA_TELA": "1"}
     try:
         abrir([lancador, *(["--abre", aba] if aba else [])], env=ambiente,
               aplicativo=bandeja.LANCADOR_DO_PAINEL)
-    except OSError:
-        return False
-    return True
+    except OSError as erro:
+        return f"janela: fechada, e o lançador não abriu ({erro.strerror or erro})"
+    return "janela: fechada e reaberta"
 
 
 def recarregar(
-    abrir: Callable[[dict[str, str], str], bool] = abrir_a_janela,
+    abrir: Callable[[dict[str, str], str], str] = abrir_a_janela,
     subir_a_bandeja: Callable[[], bool] = bandeja.garantir_a_bandeja,
 ) -> list[str]:
     janelas = janelas_abertas()
@@ -104,8 +104,7 @@ def recarregar(
         if not terminar(pid, si.PRAZO_DO_DESLIGAMENTO_S):
             frases.append(f"janela: não fechou em {si.PRAZO_DO_DESLIGAMENTO_S:.0f} s")
             continue
-        frases.append("janela: fechada e reaberta" if abrir(tela, aba)
-                      else "janela: fechada, mas não achei o lançador para reabrir")
+        frases.append(abrir(tela, aba))
     vivas = bandeja.bandejas_da_sessao()
     if vivas and bandeja.fechar_as_bandejas(vivas, PRAZO_DA_BANDEJA_S):
         frases.append(f"ícone na bandeja: não fechou em {PRAZO_DA_BANDEJA_S:.0f} s")

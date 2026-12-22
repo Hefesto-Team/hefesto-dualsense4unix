@@ -3288,6 +3288,27 @@ if [[ "${FORCE_XWAYLAND}" -eq 1 ]]; then
     printf '      .desktop com GDK_BACKEND=x11 (--force-xwayland)\n'
 fi
 
+por_o_executavel() {
+    local destino="$1" novo="${1}.novo.$$"
+    mkdir -p "${destino%/*}"
+    if [[ $# -ge 2 ]]; then
+        cp -f -- "$2" "${novo}" || { rm -f "${novo}"; return 1; }
+    else
+        cat > "${novo}" || { rm -f "${novo}"; return 1; }
+    fi
+    chmod 755 "${novo}" && mv -f "${novo}" "${destino}"
+}
+
+gravar_o_lancador() {
+    local run
+    run="$(printf '%q' "${ROOT_DIR}/run.sh")"
+    por_o_executavel "${LAUNCHER}" <<LAUNCH
+#!/usr/bin/env bash
+HEFESTO_NA_TELA="\${HEFESTO_NA_TELA:-1}" setsid nohup ${run} --gui "\$@" </dev/null >/dev/null 2>&1 &
+disown 2>/dev/null || true
+LAUNCH
+}
+
 _DESKTOP_FONTE="${ROOT_DIR}/packaging/${APP_ID}.desktop"
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "escrever o atalho ${DESKTOP_TARGET}, que abre ${ROOT_DIR}/run.sh --gui${_ATALHO_ENV[1]:+ com ${_ATALHO_ENV[1]}}"
@@ -3328,13 +3349,7 @@ else
     warn "o autostart do tray não foi escrito (packaging/${APP_ID}-tray.desktop ausente?) — o tray não subirá sozinho"
 fi
 
-mkdir -p "${BIN_DIR}"
-_RUN_DO_LANCADOR="$(printf '%q' "${ROOT_DIR}/run.sh")"
-cat > "${LAUNCHER}" <<LAUNCH
-HEFESTO_NA_TELA="\${HEFESTO_NA_TELA:-1}" setsid nohup ${_RUN_DO_LANCADOR} --gui "\$@" </dev/null >/dev/null 2>&1 &
-disown 2>/dev/null || true
-LAUNCH
-chmod +x "${LAUNCHER}"
+gravar_o_lancador
 fi
 ok
 
@@ -3355,7 +3370,7 @@ readonly LAUNCH_WRAPPER_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/
 if [[ "${DRY_RUN:-0}" -eq 1 && -f "${LAUNCH_WRAPPER_SRC}" ]]; then
     _faria "instalar o wrapper de launch da Steam em ${LAUNCH_WRAPPER_TARGET}"
 elif [[ -f "${LAUNCH_WRAPPER_SRC}" ]]; then
-    install -Dm755 "${LAUNCH_WRAPPER_SRC}" "${LAUNCH_WRAPPER_TARGET}"
+    por_o_executavel "${LAUNCH_WRAPPER_TARGET}" "${LAUNCH_WRAPPER_SRC}"
     mkdir -p "${HOME}/.local/state/hefesto-dualsense4unix/launch_env"
 else
     warn "assets/hefesto-launch.sh ausente — wrapper de launch da Steam não instalado"
@@ -3368,7 +3383,7 @@ readonly TERCEIRO_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/arquiv
 if [[ "${DRY_RUN:-0}" -eq 1 && -f "${CAMADAS_SRC}" ]]; then
     _faria "instalar o curador de camadas Vulkan em ${CAMADAS_TARGET}, com o dono dos arquivos de terceiro ao lado"
 elif [[ -f "${CAMADAS_SRC}" ]]; then
-    install -Dm755 "${CAMADAS_SRC}" "${CAMADAS_TARGET}"
+    por_o_executavel "${CAMADAS_TARGET}" "${CAMADAS_SRC}"
     install -Dm644 "${TERCEIRO_SRC}" "${TERCEIRO_TARGET}"
 else
     warn "camadas_vulkan.py ausente — as sobreposições Vulkan não vão sair no lançamento dos jogos"
@@ -3379,7 +3394,7 @@ readonly AUDIO_KS_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefest
 if [[ "${DRY_RUN:-0}" -eq 1 && -f "${AUDIO_KS_SRC}" ]]; then
     _faria "instalar o curador do device de áudio KS em ${AUDIO_KS_TARGET}"
 elif [[ -f "${AUDIO_KS_SRC}" ]]; then
-    install -Dm755 "${AUDIO_KS_SRC}" "${AUDIO_KS_TARGET}"
+    por_o_executavel "${AUDIO_KS_TARGET}" "${AUDIO_KS_SRC}"
 else
     warn "audio_ks_dualsense.py ausente — a háptica nativa do DualSense não chega aos jogos RE Engine"
 fi
@@ -3391,7 +3406,7 @@ readonly LEITOR_ANTICHEAT_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bi
 if [[ "${DRY_RUN:-0}" -eq 1 && -f "${LEITOR_SRC}" ]]; then
     _faria "instalar o leitor do estado do jogo em ${LEITOR_TARGET}"
 elif [[ -f "${LEITOR_SRC}" && -f "${LEITOR_ANTICHEAT_SRC}" ]]; then
-    install -Dm755 "${LEITOR_SRC}" "${LEITOR_TARGET}"
+    por_o_executavel "${LEITOR_TARGET}" "${LEITOR_SRC}"
     install -Dm644 "${LEITOR_ANTICHEAT_SRC}" "${LEITOR_ANTICHEAT_TARGET}"
 else
     warn "leitor_do_estado.py ou anticheat_conhecido.json ausente — a chave Memória do Modo imersão não lê o jogo"
@@ -3511,7 +3526,6 @@ install_osk_host
 readonly DESINSTALADOR_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-desinstalar"
 
 gravar_o_desinstalador() {
-    mkdir -p "${DESINSTALADOR_TARGET%/*}"
     {
         printf '#!/usr/bin/env bash\n'
         printf 'RAIZ=%q\n' "${ROOT_DIR}"
@@ -3523,8 +3537,7 @@ printf 'A pasta da instalação (%s) não existe mais, e é lá que o desinstala
 printf 'Para desfazer: git clone https://github.com/Hefesto-Team/hefesto-dualsense4unix.git, e ./uninstall.sh de dentro da pasta nova.\n' >&2
 exit 3
 CORPO
-    } > "${DESINSTALADOR_TARGET}"
-    chmod 755 "${DESINSTALADOR_TARGET}"
+    } | por_o_executavel "${DESINSTALADOR_TARGET}"
     ln -sf "${DESINSTALADOR_TARGET}" "${BIN_DIR}/hefesto-desinstalar"
 }
 
@@ -3541,7 +3554,7 @@ if [[ -x "${LAUNCH_WRAPPER_TARGET}" ]]; then
 fi
 
 if [[ -f "${ROOT_DIR}/scripts/hefesto-chave.sh" ]]; then
-    install -m 755 "${ROOT_DIR}/scripts/hefesto-chave.sh" "${BIN_DIR}/hefesto-chave"
+    por_o_executavel "${BIN_DIR}/hefesto-chave" "${ROOT_DIR}/scripts/hefesto-chave.sh"
 fi
 gravar_o_desinstalador
 fi
@@ -3684,8 +3697,8 @@ escrever_a_unit() {
 
 instalar_a_partida() {
     local py
-    install -Dm755 "${ROOT_DIR}/scripts/ping_da_presenca.py" "${PING_TARGET}"
-    install -Dm755 "${ROOT_DIR}/scripts/partida_que_falhou.py" "${PARTIDA_TARGET}"
+    por_o_executavel "${PING_TARGET}" "${ROOT_DIR}/scripts/ping_da_presenca.py"
+    por_o_executavel "${PARTIDA_TARGET}" "${ROOT_DIR}/scripts/partida_que_falhou.py"
     install -Dm644 "${ROOT_DIR}/scripts/lib/saude_da_venv.sh" "${SAUDE_TARGET}"
     py="$(_python_absoluto_do_sistema)"
     mkdir -p "${DAEMON_DROPIN_DIR}"
@@ -3867,7 +3880,7 @@ else
         warn "kernel-watch: arquivos-fonte ausentes — reinstale o repo"
     else
         mkdir -p "${STORM_SCRIPT_DIR}" "${STORM_USER_UNIT_DIR}"
-        install -m755 "${STORM_SCRIPT_SRC}" "${STORM_SCRIPT_TARGET}"
+        por_o_executavel "${STORM_SCRIPT_TARGET}" "${STORM_SCRIPT_SRC}"
         cp -f "${STORM_UNIT_SRC}" "${STORM_UNIT_TARGET}"
         if command -v systemctl >/dev/null 2>&1; then
             systemctl --user daemon-reload >/dev/null 2>&1 || true

@@ -240,10 +240,34 @@ def test_a_janela_da_troca_nasce_na_tela_e_na_aba_pedida(
     monkeypatch.setenv("PATH", str(pasta))
     abertas: list[tuple[list[str], dict[str, str]]] = []
     assert recarga.abrir_a_janela({"WAYLAND_DISPLAY": "w"}, "04-iluminacao.html",
-                                  abrir=lambda argv, env, **_k: abertas.append((argv, env)))
+                                  abrir=lambda argv, env, **_k: abertas.append((argv, env))
+                                  ) == "janela: fechada e reaberta"
     (argv, env), = abertas
     assert argv[1:] == ["--abre", "04-iluminacao.html"]
     assert env["HEFESTO_NA_TELA"] == "1" and env["WAYLAND_DISPLAY"] == "w"
+
+
+def test_o_lancador_que_nao_executa_nao_se_confunde_com_o_ausente(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bandeja = recarga.bandeja
+    lancador = tmp_path / bandeja.LANCADOR_DO_PAINEL
+    lancador.write_text("HEFESTO_NA_TELA=1 true\n")
+    lancador.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    def recusa(*_a: object, **_k: object) -> None:
+        raise OSError(8, "Exec format error")
+
+    frase = recarga.abrir_a_janela({}, "", abrir=recusa)
+    assert frase == "janela: fechada, e o lançador não abriu (Exec format error)"
+    monkeypatch.setenv("PATH", str(tmp_path / "vazio"))
+    monkeypatch.setenv("HOME", str(tmp_path / "lar"))
+    assert "não achei o lançador" in recarga.abrir_a_janela({}, "", abrir=recusa)
+    ditos: list[str] = []
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr(bandeja.console, "print", lambda texto, *_a, **_k: ditos.append(texto))
+    bandeja.abrir_o_painel()
+    assert ditos and "não abriu" in ditos[0]
 
 
 def test_o_install_sem_janela_aberta_diz_e_nao_abre_nenhuma(

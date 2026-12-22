@@ -42,6 +42,10 @@ def abrir_o_painel() -> None:
             f"[yellow]não achei `{LANCADOR_DO_PAINEL}` no PATH[/] — "
             f"o lançador do painel não veio nesta instalação; "
             f"{como_atualizar_esta_instalacao()}.")
+    except OSError as erro:
+        console.print(
+            f"[yellow]o lançador `{LANCADOR_DO_PAINEL}` não abriu ({erro.strerror or erro})[/] — "
+            f"{como_atualizar_esta_instalacao()}.")
 
 
 def mexer_no_servico(verbo: str) -> bool:

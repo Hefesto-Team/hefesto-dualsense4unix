@@ -753,6 +753,103 @@ def _trecho(comeca: str, acaba: str, inclui_o_fim: bool) -> str:
     return "\n".join(linhas[inicio:fim + (1 if inclui_o_fim else 0)])
 
 
+BUILD_DEB = RAIZ / "scripts" / "build_deb.sh"
+LANCA = RAIZ / "assets" / "hefesto-launch.sh"
+_POR = re.compile(r'por_o_executavel "([^"]+)"(?: "([^"]+)")?(?: <<(\w+))?')
+_SOLTO = re.compile(r"^(?!\s*_faria)(?!.*\bsudo\b).*(chmod (\+x|0?755)|install -D?m ?0?755)")
+
+
+def _origem_do_install(texto: str, origem: str) -> Path:
+    nome = re.fullmatch(r"\$\{(\w+)\}", origem)
+    if nome and nome[1] != "LAUNCHER":
+        origem = re.search(rf'readonly {nome[1]}="([^"]+)"', texto)[1]
+    return Path(origem.replace("${ROOT_DIR}", str(RAIZ)))
+
+
+def _rodado_pelo_python(alvo: str) -> bool:
+    lanca = LANCA.read_text(encoding="utf-8")
+    variaveis = re.findall(rf'(\w+)="[^"]*/{re.escape(Path(alvo).name)}"', lanca)
+    return any(re.search(rf'python3 (-I )?"\${v}"', lanca) for v in variaveis)
+
+
+def _executaveis_do_install(texto: str) -> list[tuple[str, str]]:
+    linhas = texto.splitlines()
+    achados: list[tuple[str, str]] = []
+    for i, linha in enumerate(linhas):
+        if "por_o_executavel()" in linha or linha.lstrip().startswith("_faria"):
+            continue
+        casou = _POR.search(linha)
+        if not casou:
+            continue
+        destino, origem, marca = casou.groups()
+        if marca:
+            achados.append((destino, linhas[i + 1]))
+        elif origem:
+            fonte = _origem_do_install(texto, origem)
+            primeira = fonte.read_text(encoding="utf-8").splitlines()[0]
+            alvo = _origem_do_install(texto, destino).name
+            if not primeira.startswith("#!") and fonte.suffix == ".py" and _rodado_pelo_python(alvo):
+                primeira = "#!python3"
+            achados.append((destino, primeira))
+        else:
+            abre = next(j for j in range(i, -1, -1) if linhas[j].strip() == "{")
+            achados.append((destino, re.search(r"printf '([^']*)'", linhas[abre + 1])[1]))
+    return achados
+
+
+def test_todo_executavel_do_install_comeca_com_o_interpretador_e_troca_de_uma_vez() -> None:
+    texto = INSTALL.read_text(encoding="utf-8")
+    achados = _executaveis_do_install(texto)
+    nomes = {Path(d).name for d, _ in achados}
+    assert {"${LAUNCHER}", "${DESINSTALADOR_TARGET}", "${LAUNCH_WRAPPER_TARGET}", "hefesto-chave"} <= nomes
+    assert [d for d, primeira in achados if not primeira.startswith("#!")] == []
+    funcao = _trecho("por_o_executavel() {", "}", True)
+    assert '.novo.$$' in funcao and 'mv -f "${novo}" "${destino}"' in funcao
+    soltos = [linha.strip() for linha in texto.splitlines() if _SOLTO.search(linha)
+              and "${novo}" not in linha]
+    assert soltos == [], "executável escrito direto no caminho final, sem o .novo e o mv"
+
+
+def test_os_lancadores_do_pacote_comecam_com_o_interpretador() -> None:
+    texto = BUILD_DEB.read_text(encoding="utf-8")
+    linhas = texto.splitlines()
+    heredocs = []
+    for i, linha in enumerate(linhas):
+        casou = re.match(r'cat > "([^"]+)" <<(\w+)$', linha)
+        if casou and re.search(rf'chmod 0?755 "{re.escape(casou[1])}"', texto):
+            heredocs.append((casou[1], linhas[i + 1]))
+    assert len(heredocs) >= 2
+    assert [d for d, primeira in heredocs if not primeira.startswith("#!")] == []
+    copiados = [RAIZ / f for f in re.findall(r'install -Dm755 "?([^\s"$]+)(?=["\s])', texto)]
+    assert len(copiados) >= 4
+    assert [f.name for f in copiados if not f.read_text(encoding="utf-8").startswith("#!")] == []
+
+
+def test_o_lancador_gravado_executa_e_abre_a_janela(tmp_path: Path) -> None:
+    raiz = tmp_path / "raiz"
+    raiz.mkdir()
+    chamadas = tmp_path / "chamadas.txt"
+    run = raiz / "run.sh"
+    run.write_text(f'#!/usr/bin/env bash\nprintf "%s\\n" "$*" > "{chamadas}"\n', encoding="utf-8")
+    run.chmod(0o755)
+    lancador = tmp_path / "lar" / ".local" / "bin" / "hefesto-dualsense4unix-gui"
+    roteiro = "\n".join([
+        "set -euo pipefail",
+        f'ROOT_DIR="{raiz}" LAUNCHER="{lancador}"',
+        _trecho("por_o_executavel() {", "}", True),
+        _trecho("gravar_o_lancador() {", "}", True),
+        "gravar_o_lancador",
+    ])
+    subprocess.run(["bash", "-c", roteiro], check=True, timeout=30, capture_output=True, text=True)
+    assert [f.name for f in lancador.parent.iterdir()] == [lancador.name]
+    subprocess.run([str(lancador), "--abre", "x"], check=True, timeout=30,
+                   env={**os.environ, "HOME": str(tmp_path / "lar")})
+    prazo = time.monotonic() + 10
+    while not chamadas.exists() and time.monotonic() < prazo:
+        time.sleep(0.05)
+    assert chamadas.read_text(encoding="utf-8").split() == ["--gui", "--abre", "x"]
+
+
 def _instalar(pasta: Path, ensaio: str, venv: str) -> tuple[str, str]:
     raiz = pasta / "raiz"
     raiz.mkdir(parents=True)

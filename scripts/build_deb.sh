@@ -265,11 +265,13 @@ bash scripts/atalho_do_pacote.sh packaging/hefesto-dualsense4unix.desktop \
     /usr/bin/hefesto-dualsense4unix-gui > /dev/null
 
 cat > "${STAGING}/usr/bin/hefesto-dualsense4unix" <<WRAPPER
+#!/bin/sh
 exec ${FINAL_VENV}/bin/hefesto-dualsense4unix "\$@"
 WRAPPER
 chmod 755 "${STAGING}/usr/bin/hefesto-dualsense4unix"
 
 cat > "${STAGING}/usr/bin/hefesto-dualsense4unix-gui" <<WRAPPER
+#!/bin/sh
 exec ${FINAL_VENV}/bin/hefesto-dualsense4unix-gui "\$@"
 WRAPPER
 chmod 755 "${STAGING}/usr/bin/hefesto-dualsense4unix-gui"
