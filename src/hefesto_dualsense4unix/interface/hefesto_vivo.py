@@ -1239,9 +1239,13 @@ def _pref_escolhido(mesa: list[dict[str, Any]]) -> str:
 
 
 NAO_ACHEI = "NAO ACHEI NA PAGINA"
+ACHEI_ESCONDIDO = "ACHEI ESCONDIDO NA PAGINA"
 
 SELETOR = ("(function(p){const t=window.__hefTocar;const el=t.achar(document,p);"
-           "if(!el) return 'NAO ACHEI NA PAGINA';t.tocar(el,p);return 'achou';})(%s)")
+           "if(!el) return 'NAO ACHEI NA PAGINA';"
+           "const visto=el.getClientRects().length>0"
+           "&&getComputedStyle(el).visibility!=='hidden';"
+           "t.tocar(el,p);return visto?'achou':'ACHEI ESCONDIDO NA PAGINA';})(%s)")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1276,6 +1280,8 @@ def _a_resposta_do_clique(
         return
     if nome in pendentes:
         pendentes.remove(nome)
+    if str(resposta).strip() == ACHEI_ESCONDIDO:
+        print(f"[prova] o alvo «{nome}» está escondido em {pagina}: o clique foi sem ninguém o ver")
     _registrar_o_alvo_sem_elemento(alvos, pagina, nome, resposta)
 
 

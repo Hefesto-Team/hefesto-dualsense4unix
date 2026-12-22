@@ -289,6 +289,13 @@
    ]
   },
   {
+   "o_que": "a prova-clique diz o alvo escondido",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "    if str(resposta).strip() == ACHEI_ESCONDIDO:\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
    "o_que": "a linha que já tem hora não ganha outra",
    "arquivo": "src/hefesto_dualsense4unix/interface/abrir.py",
    "de": "        if linha and not _JA_TEM_HORA.match(linha):",

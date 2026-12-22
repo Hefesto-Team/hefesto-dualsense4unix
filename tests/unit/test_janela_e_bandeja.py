@@ -588,6 +588,16 @@ def test_a_prova_clique_diz_a_forma_do_endereco(pedido: str, forma: str) -> None
     assert hv._forma_do_endereco(pedido) == forma
 
 
+def test_a_prova_clique_diz_o_alvo_escondido(capsys: pytest.CaptureFixture[str]) -> None:
+    alvos: list[hv.AlvoSemElemento] = []
+    pendentes = ["seletor", "salvar"]
+    for nome, resposta in (("seletor", hv.ACHEI_ESCONDIDO), ("salvar", "achou")):
+        hv._a_resposta_do_clique(alvos, pendentes, "01-jogar.html", nome, resposta, None)
+    assert capsys.readouterr().out.splitlines() == [
+        "[prova] o alvo «seletor» está escondido em 01-jogar.html: o clique foi sem ninguém o ver"]
+    assert alvos == [] and pendentes == [] and f"'{hv.ACHEI_ESCONDIDO}'" in hv.SELETOR
+
+
 def test_a_linha_que_ja_tem_hora_nao_ganha_outra() -> None:
     disco = io.BytesIO()
     fila = abrir._FilaDoDiario(disco)
