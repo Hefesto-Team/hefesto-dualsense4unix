@@ -3156,6 +3156,7 @@ class _Relogio:
 class _FluxoFalso:
     def __init__(self) -> None:
         self.r, self.w = os.pipe()
+        self._abertos = {self.r, self.w}
         self.parado = False
 
     @property
@@ -3167,16 +3168,19 @@ class _FluxoFalso:
 
     def parar(self) -> None:
         self.parado = True
-        for fd in (self.r, self.w):
-            with contextlib.suppress(OSError):
-                os.close(fd)
+        self._soltar(self.r)
+        self.fechar_escrita()
 
     def escrever(self, *picos: float) -> None:
         os.write(self.w, b"".join(struct.pack("<f", p) for p in picos))
 
     def fechar_escrita(self) -> None:
-        with contextlib.suppress(OSError):
-            os.close(self.w)
+        self._soltar(self.w)
+
+    def _soltar(self, fd: int) -> None:
+        if fd in self._abertos:
+            self._abertos.discard(fd)
+            os.close(fd)
 
 
 class _Fabrica:

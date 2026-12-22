@@ -394,6 +394,21 @@ def _quantos_fds() -> int:
     return len(os.listdir("/proc/self/fd"))
 
 
+def _alvo_do_fd(fd: str) -> str:
+    with contextlib.suppress(OSError):
+        return os.readlink(f"/proc/self/fd/{fd}")
+    return ""
+
+
+def _presos_em(pasta: Path) -> list[str]:
+    raiz, prazo = f"{pasta.resolve()}/", time.monotonic() + 2
+    while True:
+        presos = [n for n in os.listdir("/proc/self/fd") if _alvo_do_fd(n).startswith(raiz)]
+        if not presos or time.monotonic() > prazo:
+            return presos
+        time.sleep(0.02)
+
+
 async def test_a_saida_da_frente_solta_os_tres_nos(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -760,15 +775,15 @@ def mesa_s3(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
     )
 
     abertos: list[str] = []
-    fds: list[int] = []
+    escritos = tmp_path / "escritos"
+    escritos.mkdir()
 
-    class _No:
-        def __init__(self, caminho: str) -> None:
-            abertos.append(caminho)
-            self.fd = os.open(os.devnull, os.O_WRONLY)
-            fds.append(self.fd)
+    def _abrir(no: str, **_k: Any) -> Any:
+        abertos.append(no)
+        fd = os.open(escritos / str(len(abertos)), os.O_WRONLY | os.O_CREAT)
+        return broker.NoAberto(fd=fd, no=no, porta=broker.PORTA_DIRETA, motivo="", socket="")
 
-    monkeypatch.setattr(broker, "abrir_hidraw", lambda no, **k: _No(no))
+    monkeypatch.setattr(broker, "abrir_hidraw", _abrir)
     verdadeira = af.PonteDeSomPorRadio
 
     def _ponte_seca(**kw: Any) -> Any:
@@ -795,12 +810,8 @@ def mesa_s3(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 
     monkeypatch.setattr(af, "CaixaQueSeparaNoCabo", _CaixaSeparada)
     todo_alto_falante_toca(monkeypatch)
-    try:
-        yield {"mandados": mandados, "abertos": abertos, "caixas": caixas, "quatro": quatro}
-    finally:
-        for fd in fds:
-            with contextlib.suppress(OSError):
-                os.close(fd)
+    yield {"mandados": mandados, "abertos": abertos, "caixas": caixas, "quatro": quatro}
+    assert _presos_em(escritos) == [], "o serviço desceu sem fechar o hidraw que abriu"
 
 
 async def _subir_o_daemon(mesa_s3: dict[str, Any]) -> tuple[Any, list[str]]:
@@ -1275,11 +1286,12 @@ def test_o_vigia_que_sai_fecha_o_proprio_olhar(tmp_path: Path) -> None:
     no.write_text("")
     vigia = VigiaDosNos()
     vigia.mexeram({no.stat().st_ino: str(no)})
-    fd = vigia._fd
-    assert "inotify" in os.readlink(f"/proc/self/fd/{fd}")
+    fdinfo, olhar = Path(f"/proc/self/fdinfo/{vigia._fd}"), f"ino:{no.stat().st_ino:x} "
+    assert olhar in fdinfo.read_text()
     del vigia
     gc.collect()
-    assert not os.path.lexists(f"/proc/self/fd/{fd}")
+    with contextlib.suppress(OSError):
+        assert olhar not in fdinfo.read_text()
 
 
 _TETO_DA_ESPERA_S = 0.5

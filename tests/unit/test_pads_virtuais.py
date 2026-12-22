@@ -3456,10 +3456,10 @@ class _Acionador:
         self.preso = False
 
     def close(self) -> None:
-        self.fechado = True
-        for fd in (self.fd, self._escreve):
-            with contextlib.suppress(OSError):
-                os.close(fd)
+        if not self.fechado:
+            self.fechado = True
+            os.close(self.fd)
+            os.close(self._escreve)
 
 
 def _sys_de_mentira(raiz: Path) -> Path:
@@ -16327,8 +16327,6 @@ def test_o_pad_uinput_volta_no_mesmo_no_e_fica_largado(
         assert depois._device.fd == herdados[nome]
     finally:
         depois.stop()
-        with contextlib.suppress(OSError):
-            os.close(herdados[nome])
 
 
 NOME_DO_GAMEPAD = "Sony Interactive Entertainment DualSense Wireless Controller"

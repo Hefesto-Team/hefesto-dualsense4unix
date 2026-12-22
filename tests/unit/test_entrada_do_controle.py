@@ -16,7 +16,6 @@ from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseControlle
 from hefesto_dualsense4unix.core.evdev_reader import InputDirWatch
 from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.daemon import connection as conn
-import contextlib
 import errno
 import os
 from pathlib import Path
@@ -689,6 +688,7 @@ class _NoDoLeitor:
     def __init__(self, caminho: str) -> None:
         self.path = caminho
         self.r, self.w = os.pipe()
+        self._fds = [self.r, self.w]
         self.fd = self.r
         self.name = "dublê"
 
@@ -700,9 +700,8 @@ class _NoDoLeitor:
         raise OSError(errno.EINVAL, "sem absinfo")
 
     def close(self) -> None:
-        for fd in (self.r, self.w):
-            with contextlib.suppress(OSError):
-                os.close(fd)
+        while self._fds:
+            os.close(self._fds.pop())
 
 
 class _AvisoContado:
@@ -7981,7 +7980,8 @@ def _pagina_de(ocupante: str, report_id: int, tamanho: int) -> bytes:
 
 
 class _Mundo:
-    def __init__(self) -> None:
+    def __init__(self, no: str) -> None:
+        self.no = os.path.realpath(no)
         self.ocupante: dict[str, str] = dict(((no, uniq) for uniq, no in _NOS.items()))
         self._do_fd: dict[int, str] = {}
         self.escritas: list[tuple[str, bytes]] = []
@@ -7995,7 +7995,7 @@ class _Mundo:
     def abrir(self, caminho: str) -> int:
         if self.antes_de_abrir is not None:
             self.antes_de_abrir(caminho)
-        fd = os.open(os.devnull, os.O_RDONLY)
+        fd = os.open(self.no, os.O_RDONLY)
         self._do_fd[fd] = self.ocupante[caminho]
         self.aberturas.append(caminho)
         return fd
@@ -8025,8 +8025,10 @@ class _HandleE21:
 
 
 @pytest.fixture()
-def mundo(monkeypatch: pytest.MonkeyPatch) -> _Mundo:
-    dubl = _Mundo()
+def mundo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _Mundo:
+    no = tmp_path / "no-do-kernel"
+    no.touch()
+    dubl = _Mundo(str(no))
     monkeypatch.setattr(fcntl, "ioctl", dubl.ioctl)
     return dubl
 
@@ -8160,16 +8162,25 @@ def test_sem_endereco_legivel_nenhum_dos_dois_alcanca_o_no(
     assert _calibracao(inst, CABO_1) is None
 
 
+def _alvo_do_fd(fd: str) -> str:
+    try:
+        return os.readlink(f"/proc/self/fd/{fd}")
+    except OSError:
+        return ""
+
+
 def test_o_fd_da_abertura_recusada_nao_vaza(mundo: _Mundo) -> None:
     inst = _mesa_e21(mundo)
     mundo.trocar(RADIO_1)
-    antes = len(os.listdir("/proc/self/fd"))
 
     for _ in range(20):
         inst.desligar_o_controle(_uniq(RADIO_1))
         _calibracao(inst, RADIO_1)
 
-    assert len(os.listdir("/proc/self/fd")) == antes, "o fd do nó recusado ficou aberto"
+    assert mundo.aberturas
+    assert mundo.no not in {_alvo_do_fd(fd) for fd in os.listdir("/proc/self/fd")}, (
+        "o fd do nó recusado ficou aberto"
+    )
 
 
 P1_E22 = "aa:bb:cc:00:00:01"

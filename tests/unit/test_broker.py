@@ -3499,9 +3499,8 @@ class _OpsDePipe(hb.FsAclOps):
         os.write(self.escritas[-1], dado)
 
     def fechar_tudo(self) -> None:
-        for fd in self.escritas:
-            with contextlib.suppress(OSError):
-                os.close(fd)
+        while self.escritas:
+            os.close(self.escritas.pop())
 
 
 class _CenaB8:
@@ -3683,8 +3682,8 @@ def test_o_cliente_prende_e_solta_o_teclado_pelo_socket(cena: Any) -> None:
 
 def test_o_fim_do_fluxo_levanta_oserror_no_cliente(cena: Any) -> None:
     c = cena([f"{CHAVE} {TECLA_A}"])
-    aparelho, relay = c.abrir()
-    relay.fechar()
+    aparelho, _relay = c.abrir()
+    c.estado.soltar_os_retransmissores()
     with pytest.raises(OSError) as erro:
         aparelho.read_one()
     assert erro.value.errno == errno.ENODEV
@@ -3694,7 +3693,7 @@ def test_o_fim_do_fluxo_levanta_oserror_no_cliente(cena: Any) -> None:
 def test_o_aparelho_que_sai_do_nó_encerra_o_fluxo(cena: Any) -> None:
     c = cena([f"{CHAVE} {TECLA_A}"])
     _aparelho, relay = c.abrir()
-    os.close(c.ops.escritas[-1])
+    os.close(c.ops.escritas.pop())
     assert not relay.andar()
 
 

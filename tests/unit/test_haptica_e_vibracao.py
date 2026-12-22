@@ -160,7 +160,6 @@ from tests.unit.apoio_haptica_por_radio_01_a_ponte_troca_de_modo import _Endpoin
 from tests.unit.apoio_haptica_por_radio_01_a_ponte_troca_de_modo import _PonteDeMentira
 from structlog.testing import capture_logs
 from hefesto_dualsense4unix.daemon.subsystems import telemetria_do_jogo as tj_h19
-import contextlib
 from hefesto_dualsense4unix.integrations import alto_falante_bt
 from hefesto_dualsense4unix.integrations import classe_do_rumble as classes
 from hefesto_dualsense4unix.profiles.estilos_de_jogo import ESTILOS
@@ -7607,8 +7606,9 @@ class Cano:
 
     def close(self) -> None:
         self.fim.set()
-        with contextlib.suppress(OSError):
-            os.close(self.escrita)
+        fd, self.escrita = self.escrita, -1
+        if fd >= 0:
+            os.close(fd)
 
     def _ler(self) -> None:
         while not self.fim.is_set():

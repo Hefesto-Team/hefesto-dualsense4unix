@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import types
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -4372,3 +4373,37 @@ def _a_vitrine_nao_busca_na_internet(monkeypatch: pytest.MonkeyPatch) -> None:
         raise OSError("sem rede nos testes")
 
     monkeypatch.setattr(vitrine, "baixar_da_internet", sem_rede)
+
+
+_FECHO_DO_SISTEMA = os.close
+_FECHOS_DO_QUE_NAO_ESTAVA_ABERTO: list[str] = []
+
+
+def _fechar_vigiado(fd: int) -> None:
+    try:
+        _FECHO_DO_SISTEMA(fd)
+    except OSError as erro:
+        if erro.errno == errno.EBADF:
+            pilha = "".join(traceback.format_stack(limit=10)[:-1])
+            _FECHOS_DO_QUE_NAO_ESTAVA_ABERTO.append(
+                f"fd {fd} no fio {threading.current_thread().name}:\n{pilha}"
+            )
+        raise
+
+
+os.close = _fechar_vigiado
+
+
+@pytest.fixture(autouse=True)
+def _ninguem_fecha_o_fd_que_nao_e_seu() -> Iterator[None]:
+    _FECHOS_DO_QUE_NAO_ESTAVA_ABERTO.clear()
+    yield
+    achados = list(_FECHOS_DO_QUE_NAO_ESTAVA_ABERTO)
+    _FECHOS_DO_QUE_NAO_ESTAVA_ABERTO.clear()
+    if achados:
+        pytest.fail(
+            "um os.close fechou um número de fd que já estava fechado: quem fecha o fd que "
+            "entregou a outro dono fecha, na volta seguinte, o arquivo de quem reusou o "
+            "número\n\n" + "\n".join(achados),
+            pytrace=False,
+        )

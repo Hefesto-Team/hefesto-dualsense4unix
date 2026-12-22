@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import contextlib
 import os
 import struct
 import threading
@@ -173,10 +172,8 @@ class Mesa:
         for ponte in list(self.sub._pontes.values()):
             ponte.descer(esperar_s=2.0)
         self.parar.set()
-        for leitura, escrita in self.canos:
-            for fd in (escrita, leitura):
-                with contextlib.suppress(OSError):
-                    os.close(fd)
+        for leitura, _escrita_da_ponte in self.canos:
+            os.close(leitura)
 
 
 @pytest.fixture
