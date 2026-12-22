@@ -443,6 +443,46 @@
    "para": "            _escrever_attr(f\"{g}/idProduct\", \"0x0df2\")\n",
    "antigos": [],
    "sairam": []
+  },
+  {
+   "o_que": "o hidraw do DualSense físico no cabo nasce fechado com o pad no mesmo par",
+   "arquivo": "assets/73-hefesto-ps5-controller.rules",
+   "de": "ATTRS{idProduct}==\"0ce6\", ENV{HEFESTO_PAD_USB}!=\"1\"",
+   "para": "ATTRS{idProduct}==\"0ce7\", ENV{HEFESTO_PAD_USB}!=\"1\"",
+   "antigos": [],
+   "sairam": []
+  },
+  {
+   "o_que": "os nós de entrada do Edge físico pelo rádio nascem fechados com o broker de pé",
+   "arquivo": "assets/72-hefesto-touchpad-motion-uaccess.rules",
+   "de": "KERNELS==\"0005:054C:0CE6.*|0005:054C:0DF2.*\", TEST==\"/run/hefesto-hidraw-broker/broker.sock\"",
+   "para": "KERNELS==\"0005:054C:0CE6.*\", TEST==\"/run/hefesto-hidraw-broker/broker.sock\"",
+   "antigos": [],
+   "sairam": []
+  },
+  {
+   "o_que": "os nós de entrada do gadget do pad ficam abertos ao jogo",
+   "arquivo": "assets/72-hefesto-touchpad-motion-uaccess.rules",
+   "de": "ATTRS{serial}==\"hefesto-pad-*\", ENV{HEFESTO_PAD_USB}=\"1\"",
+   "para": "ATTRS{serial}==\"hefesto-pad-*\", ENV{HEFESTO_PAD_OUTRO}=\"1\"",
+   "antigos": [],
+   "sairam": []
+  },
+  {
+   "o_que": "o ignore do SDL não leva o par do pad junto com o do físico",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "(PAR_DUALSENSE_FISICO, PAR_STEAM_INPUT_VIRTUAL) if p != PAR_DO_PAD\n",
+   "para": "(PAR_DUALSENSE_FISICO, PAR_STEAM_INPUT_VIRTUAL)\n",
+   "antigos": [],
+   "sairam": []
+  },
+  {
+   "o_que": "o broker não esconde o gadget do pad como se fosse o físico",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "            return serial.startswith(PAD_USB_SERIAL_PREFIX)\n",
+   "para": "            return False\n",
+   "antigos": [],
+   "sairam": []
   }
  ],
  "nao_mordem": [],

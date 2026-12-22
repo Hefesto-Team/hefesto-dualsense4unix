@@ -10141,6 +10141,156 @@ def test_o_jogo_que_pedia_o_edge_recebe_o_comum(
         assert "0df2" not in escrito, f"{O_PAD_VESTE_SO_O_COMUM}: o jogo {jogo} vestiu o Edge"
 
 
+O_FISICO_FICA_FORA_DO_JOGO = (
+    "plataforma.vpad.modelo: com o pad e o físico no mesmo 054c:0ce6, o físico some do jogo pelo "
+    "broker e pela regra do nó, nunca pelo par (D-2212-O-PAD-VIRTUAL-VESTE-SO-O-DUALSENSE-COMUM)"
+)
+
+
+_O_FISICO_DA_MESA = {1: ("radio", "0CE6"), 2: ("cabo", "0CE6"), 3: ("radio", "0DF2"), 4: ("cabo", "0DF2")}
+
+
+_O_BROKER_DE_PE = "/run/hefesto-hidraw-broker/broker.sock"
+
+
+_A_MARCA_DO_RENASCE = "/run/hefesto-hidraw-broker/renasce-fechado/$id"
+
+
+_O_ADAPTADOR = "aa:bb:cc:00:00:01"
+
+
+@dataclass
+class _NoNaMesa:
+    quem: str
+    hid: str
+    pai: str
+    uevent: dict[str, str]
+    nos: list[Any]
+
+
+def _os_nos(hid: str, base: str, pais: list[Any], n: int, nome: str) -> list[Any]:
+    from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
+
+    do_hid = [udev.Elo(hid, "hid", "playstation"), *pais]
+    nos = [udev.Aparelho(f"{base}/{hid}/hidraw/hidraw{n}", do_hid)]
+    for k, (sufixo, especie) in enumerate(((" ", "ID_INPUT_JOYSTICK"),
+                                           (" Motion Sensors", "ID_INPUT_ACCELEROMETER"),
+                                           (" Touchpad", "ID_INPUT_TOUCHPAD"))):
+        entrada = udev.Elo(f"input{10 * n + k}", "input", "",
+                           {"id/vendor": "054c", "name": f"{nome}{sufixo}".rstrip()})
+        kernels = [f"event{10 * n + k}", *([f"js{n}"] if k == 0 else [])]
+        nos += [udev.Aparelho(f"{base}/{hid}/input/input{10 * n + k}/{kernel}", [entrada, *do_hid],
+                              env={especie: "1"}, subsistema="input") for kernel in kernels]
+    return nos
+
+
+def _o_fisico_na_mesa(jogador: int, via: str, pid: str, n: int) -> _NoNaMesa:
+    from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
+
+    nome = "DualSense Edge Wireless Controller" if pid == "0DF2" else "DualSense Wireless Controller"
+    controle = f"aa:bb:cc:00:01:{jogador:02x}"
+    quem = f"P{jogador} {nome} pelo {via}"
+    if via == "radio":
+        hid = f"0005:054C:{pid}.{n:04X}"
+        base = "/devices/virtual/misc/uhid"
+        uevent = {"HID_ID": f"0005:0000054C:0000{pid}", "HID_PHYS": _O_ADAPTADOR,
+                  "HID_UNIQ": controle}
+        return _NoNaMesa(quem, hid, f"{base}/{hid}", uevent, _os_nos(hid, base, [], n, nome))
+    hid = f"0003:054C:{pid}.{n:04X}"
+    porta = f"3-{jogador}"
+    base = f"/devices/pci0000:00/0000:00:08.1/0000:0c:00.3/usb3/{porta}/{porta}:1.3"
+    pais = [udev.Elo(f"{porta}:1.3", "usb", "usbhid"),
+            udev.Elo(porta, "usb", "usb", {"idVendor": "054c", "idProduct": pid.lower()}),
+            udev.Elo("usb3", "usb", "usb", {"idVendor": "1d6b", "idProduct": "0003"})]
+    uevent = {"HID_ID": f"0003:0000054C:0000{pid}", "HID_PHYS": f"usb-0000:0c:00.3-{jogador}/input3",
+              "HID_UNIQ": controle}
+    return _NoNaMesa(quem, hid, f"{base}/{hid}", uevent, _os_nos(hid, base, pais, n, nome))
+
+
+def _os_pads_na_mesa(raiz: Path, jogador: int, n: int) -> list[_NoNaMesa]:
+    from hefesto_dualsense4unix.core.numeros_da_sony import HID_PHYS_DO_PAD
+    from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
+
+    mac = uhid_gamepad.vpad_mac(f"aa:bb:cc:00:01:{jogador:02x}", jogador)
+    serial = pad_usb.serial_do_pad(mac)
+    porta = f"9-{jogador}"
+    base = f"/devices/platform/vhci_hcd.0/usb9/{porta}/{porta}:1.0"
+    (raiz / base.strip("/")).parent.mkdir(parents=True, exist_ok=True)
+    (raiz / base.strip("/")).parent.joinpath("serial").write_text(serial + "\n", encoding="utf-8")
+    pais = [udev.Elo(f"{porta}:1.0", "usb", "usbhid"),
+            udev.Elo(porta, "usb", "usb", {"idVendor": "054c", "idProduct": "0ce6", "serial": serial}),
+            udev.Elo("usb9", "usb", "usb", {"idVendor": "1d6b", "idProduct": "0002"}),
+            udev.Elo("vhci_hcd.0", "platform", "vhci_hcd")]
+    nome = "DualSense Wireless Controller"
+    gadget = f"0003:054C:0CE6.{n:04X}"
+    de_reserva = f"0003:054C:0CE6.{n + 1:04X}"
+    return [
+        _NoNaMesa(f"o gadget do P{jogador}", gadget, f"{raiz}{base}/{gadget}",
+                  {"HID_ID": "0003:0000054C:00000CE6", "HID_PHYS": f"usb-vhci_hcd.0-{jogador}/input0",
+                   "HID_UNIQ": ""},
+                  _os_nos(gadget, base, pais, n, nome)),
+        _NoNaMesa(f"o uhid de reserva do P{jogador}", de_reserva,
+                  f"/devices/virtual/misc/uhid/{de_reserva}",
+                  {"HID_ID": "0003:0000054C:00000CE6", "HID_PHYS": HID_PHYS_DO_PAD, "HID_UNIQ": mac},
+                  _os_nos(de_reserva, "/devices/virtual/misc/uhid", [], n + 1,
+                          f"{nome} (Hefesto P{jogador})")),
+    ]
+
+
+@pytest.mark.parametrize("marca", [False, True], ids=["sem-marca", "com-marca"])
+@pytest.mark.parametrize("maquina", ["as-duas", "nenhuma", "arch-so-steam"])
+@pytest.mark.parametrize("ordem", [(1, 2, 3, 4), (4, 3, 2, 1), (3, 1, 4, 2)])
+def test_o_fisico_fica_fora_do_jogo_com_o_pad_no_mesmo_par(
+    tmp_path: Path, ordem: tuple[int, ...], maquina: str, marca: bool
+) -> None:
+    from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
+
+    raiz = udev.montar(tmp_path / "udev", terceiros=udev.TERCEIROS_POR_MAQUINA[maquina])
+    existentes = {_O_BROKER_DE_PE, *([_A_MARCA_DO_RENASCE] if marca else [])}
+    radio = tmp_path / "bluetooth" / "hci0"
+    radio.mkdir(parents=True)
+    (radio / "address").write_text(_O_ADAPTADOR + "\n", encoding="ascii")
+    fisicos: list[_NoNaMesa] = []
+    pads: list[_NoNaMesa] = []
+    for vez, jogador in enumerate((*ordem, ordem[0])):
+        via, pid = _O_FISICO_DA_MESA[jogador]
+        if vez == len(ordem):
+            via = "cabo" if via == "radio" else "radio"
+        fisicos.append(_o_fisico_na_mesa(jogador, via, pid, 3 * vez + 1))
+        pads += _os_pads_na_mesa(tmp_path / "sysfs", jogador, 3 * vez + 2)
+
+    for acao in ("add", "change"):
+        for fisico in fisicos:
+            for no in fisico.nos:
+                no = udev.Aparelho(no.devpath, no.pais, acao=acao, env=dict(no.env),
+                                   subsistema=no.subsistema)
+                fechado, motivo = udev._fechado(udev.rodar(no, raiz, existentes=existentes))
+                assert fechado, f"{O_FISICO_FICA_FORA_DO_JOGO}: {fisico.quem}, {no.kernel}: {motivo}"
+        for pad in pads:
+            for no in pad.nos:
+                no = udev.Aparelho(no.devpath, no.pais, acao=acao, env=dict(no.env),
+                                   subsistema=no.subsistema)
+                aberto = udev.rodar(no, raiz, existentes=existentes)
+                assert aberto.acl_da_sessao, (
+                    f"{pad.quem} ficou fora do jogo em {no.kernel}: {udev._fechado(aberto)[1]}")
+
+    for fisico in fisicos:
+        assert broker._pai_hid_e_dualsense_fisico(
+            fisico.pai, fisico.uevent, sys_class_bluetooth=str(radio.parent)
+        ), f"{O_FISICO_FICA_FORA_DO_JOGO}: o broker não esconderia {fisico.quem}"
+    for pad in pads:
+        assert not broker._pai_hid_e_dualsense_fisico(
+            pad.pai, pad.uevent, sys_class_bluetooth=str(radio.parent)
+        ), f"{O_FISICO_FICA_FORA_DO_JOGO}: o broker esconderia {pad.quem} como se fosse o físico"
+
+    env = le.compose_env(native_mode=False, emulation_enabled=True, flavor="dualsense",
+                         backends=["uhid"] * len(ordem), fisicos=len(ordem))
+    assert env.get("SDL_GAMECONTROLLER_IGNORE_DEVICES") == "0x28de/0x11ff", (
+        f"{O_FISICO_FICA_FORA_DO_JOGO}: o SDL perde o pad junto com o físico, ou vê o da Steam: {env}")
+    assert "PROTON_DISABLE_HIDRAW" not in env, (
+        f"{O_FISICO_FICA_FORA_DO_JOGO}: o Proton perde o hidraw do pad junto com o do físico")
+
+
 @pytest.mark.parametrize("jogador", JOGADORES)
 def test_o_pad_pede_o_gadget_do_comum(gravador: Gravador, jogador: int) -> None:
     pad = uhid_gamepad.UhidDualSense(

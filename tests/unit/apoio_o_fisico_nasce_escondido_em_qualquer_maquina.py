@@ -53,6 +53,7 @@ class Aparelho:
     grupo: str | None = None
     finais: set[str] = field(default_factory=set)
     run: list[tuple[str, str]] = field(default_factory=list)
+    subsistema: str = "hidraw"
 
     @property
     def kernel(self) -> str:
@@ -60,7 +61,7 @@ class Aparelho:
 
     @property
     def corrente(self) -> list[Elo]:
-        return [Elo(self.kernel, "hidraw"), *self.pais]
+        return [Elo(self.kernel, self.subsistema), *self.pais]
 
     @property
     def acl_da_sessao(self) -> bool:
@@ -114,7 +115,7 @@ def _a_linha_casa(ap: Aparelho, termos: list[tuple[str, str, str]], existentes: 
         elif chave == "KERNEL":
             ok = _casa(valor, ap.kernel)
         elif chave == "SUBSYSTEM":
-            ok = _casa(valor, "hidraw")
+            ok = _casa(valor, ap.subsistema)
         elif chave == "DEVPATH":
             ok = _casa(valor, ap.devpath)
         elif chave == "DRIVER":
@@ -183,7 +184,7 @@ def rodar(ap: Aparelho, raiz: Path, *, existentes: set[str] | None = None) -> Ap
     existentes = existentes or set()
     ap.env.setdefault("MAJOR", "237")
     ap.env.setdefault("MINOR", ap.kernel.removeprefix("hidraw") or "0")
-    ap.env.setdefault("SUBSYSTEM", "hidraw")
+    ap.env.setdefault("SUBSYSTEM", ap.subsistema)
     for arquivo in cadeia(raiz):
         pulando_ate: str | None = None
         for _n, linha in _linhas(arquivo):
