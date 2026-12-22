@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+AQUI="${BASH_SOURCE[0]%/*}"
+[[ "$AQUI" == "${BASH_SOURCE[0]}" ]] && AQUI=.
+RAIZ="$(cd "$AQUI/.." && pwd)"
 
 WITH_TRAY=0
 SEM_PERGUNTAR=0
