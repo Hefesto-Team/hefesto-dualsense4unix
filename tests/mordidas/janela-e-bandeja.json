@@ -540,6 +540,20 @@
    "antigos": [
     "tests/unit/test_o_giro_da_espera_nao_tem_fundo.py"
    ]
+  },
+  {
+   "o_que": "a lista da escolha e a dica nativa saem nas cores da casa (sem o provedor de tela)",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "        _PECAS_DA_TELA[0].load_from_data(css[\"tela\"].encode(\"utf-8\"))\n",
+   "para": "        _PECAS_DA_TELA[0].load_from_data(b\"\")\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a lista da escolha e a dica nativa saem nas cores da casa (o provedor de menu e menuitem)",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "    tela = (f\"webkitwebview treeview.view {{ background-color: {fundo}; color: {letra}; }}\\n\"\n            f\"webkitwebview treeview.view:selected {{ background-color: {selecao}; \"\n",
+   "para": "    tela = (f\"menu, .menu {{ background-color: {fundo}; color: {letra}; }}\\n\"\n            f\"menu menuitem:hover {{ background-color: {selecao}; \"\n",
+   "antigos": []
   }
  ]
 }

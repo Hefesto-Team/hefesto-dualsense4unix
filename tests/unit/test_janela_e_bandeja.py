@@ -1147,3 +1147,72 @@ def test_o_piloto_instrumento_nao_sobe_no_lar_nem_no_runtime_da_sessao_de_verdad
     with pytest.raises(SystemExit) as saida:
         hv.main()
     assert (saida.value.code, subiu) == (0, ["solto"]), "o HTML solto caiu na guarda"
+
+
+def _caminho_gtk(*nos: tuple[Any, str, tuple[str, ...]]) -> Any:
+    caminho = Gtk.WidgetPath()
+    for tipo, nome, classes in nos:
+        indice = caminho.append_type(tipo)
+        caminho.iter_set_object_name(indice, nome)
+        for classe in classes:
+            caminho.iter_add_class(indice, classe)
+    return caminho
+
+
+def _fundo_gtk(caminho: Any, estado: Any = None) -> str:
+    estado = Gtk.StateFlags.NORMAL if estado is None else estado
+    contexto = Gtk.StyleContext()
+    contexto.set_path(caminho)
+    contexto.set_state(estado)
+    return str(contexto.get_property("background-color", estado).to_string())
+
+
+def _rgba(valor: str) -> str:
+    from gi.repository import Gdk
+
+    cor = Gdk.RGBA()
+    assert cor.parse(valor), valor
+    return str(cor.to_string())
+
+
+@pytest.fixture
+def temas_gtk() -> Iterator[Any]:
+    ajustes = Gtk.Settings.get_default()
+    antes = (ajustes.get_property("gtk-theme-name"),
+             ajustes.get_property("gtk-application-prefer-dark-theme"))
+    yield ajustes
+    ajustes.set_property("gtk-theme-name", antes[0])
+    ajustes.set_property("gtk-application-prefer-dark-theme", antes[1])
+    for provedor in jn._PECAS_DA_TELA:
+        provedor.load_from_data(b"")
+
+
+def test_a_lista_da_escolha_e_a_dica_nativa_saem_nas_cores_da_casa_em_todo_tema_gtk(
+        temas_gtk: Any) -> None:
+    from gi.repository import WebKit2
+
+    lista = _caminho_gtk((Gtk.Window, "window", ("background", "solid-csd")),
+                         (WebKit2.WebView, "webkitwebview", ()),
+                         (Gtk.Window, "window", ("background",)),
+                         (Gtk.ScrolledWindow, "scrolledwindow", ("frame",)),
+                         (Gtk.TreeView, "treeview", ("view",)))
+    do_dialogo = _caminho_gtk((Gtk.FileChooserDialog, "window", ("background",)),
+                              (Gtk.ScrolledWindow, "scrolledwindow", ("frame",)),
+                              (Gtk.TreeView, "treeview", ("view",)))
+    dica = _caminho_gtk((Gtk.Window, "tooltip", ("background",)))
+    casa = jn._tema_das_mods.tokens_da_casa()
+    claro = ":root{--panel:#f4f4f8;--fg:#1d1e26;--sel-bg:rgba(120,80,200,0.2)}"
+    cenarios = (("Adwaita", True), ("HighContrast", False), ("Adwaita", False))
+    for folha, panel, selecao in (("", casa["--panel"], casa["--sel-bg"]),
+                                  (claro, "#f4f4f8", "rgba(120,80,200,0.2)")):
+        for nome, escuro in cenarios:
+            temas_gtk.set_property("gtk-theme-name", nome)
+            temas_gtk.set_property("gtk-application-prefer-dark-theme", escuro)
+            do_tema = (_fundo_gtk(do_dialogo), _fundo_gtk(dica))
+            css = jn.vestir_as_pecas_gtk(Gtk.CssProvider(), folha)
+            assert css["barra"].startswith(f"headerbar {{ background: {panel}")
+            assert _fundo_gtk(lista) == _rgba(panel), (nome, escuro, folha)
+            assert _fundo_gtk(lista, Gtk.StateFlags.SELECTED) == _rgba(selecao), (nome, escuro)
+            assert _fundo_gtk(do_dialogo) == do_tema[0], "a lista do diálogo de arquivo mudou"
+            assert _fundo_gtk(dica) == _rgba("#1b1c25") != do_tema[1], (nome, escuro)
+            jn._PECAS_DA_TELA[0].load_from_data(b"")

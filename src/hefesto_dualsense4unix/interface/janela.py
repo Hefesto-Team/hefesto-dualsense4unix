@@ -237,21 +237,70 @@ button:active {
 """
 
 
-def css_da_cor_da_barra(folha_do_tema: str) -> str:
+_VAR = re.compile(r"var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)")
+
+_DICA_DA_CASA = re.compile(r"#hef-dica\.da-base\s*\{([^}]*)\}")
+
+
+def _a_dica_da_casa(cores: dict[str, str]) -> dict[str, str]:
+    try:
+        folha = pathlib.Path(__file__).with_name("base-comum.css").read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    achada = _DICA_DA_CASA.search(folha)
+    if achada is None:
+        return {}
+    saida = {}
+    for declaracao in achada.group(1).split(";"):
+        nome, _, valor = declaracao.partition(":")
+        if nome.strip() in ("background", "color", "border"):
+            saida[nome.strip()] = _VAR.sub(
+                lambda m: cores.get(m.group(1)) or (m.group(2) or "").strip(), valor.strip())
+    return saida
+
+
+def css_das_pecas_gtk(folha_do_tema: str) -> dict[str, str]:
     tokens = _tema_das_mods.tokens_da_folha(folha_do_tema) if folha_do_tema else {}
     casa = _tokens_da_casa_ou_nada()
     fundo = tokens.get("--panel") or casa.get("--panel")
     letra = tokens.get("--fg") or casa.get("--fg")
     if not (fundo and letra):
-        return ""
+        return {"barra": "", "tela": ""}
     fora = tokens.get("--texto-mudo") or (
         f"alpha({letra}, 0.6)" if "--fg" in tokens else casa.get("--texto-mudo")) or letra
-    return (f"headerbar {{ background: {fundo}; color: {letra}; }}\n"
-            f"button {{ color: {letra}; }}\n"
-            f"button.titlebutton:backdrop {{ color: {fora}; }}\n")
+    selecao = tokens.get("--sel-bg") or casa.get("--sel-bg") or fundo
+    borda = tokens.get("--border-forte") or casa.get("--border-forte") or letra
+    barra = (f"headerbar {{ background: {fundo}; color: {letra}; }}\n"
+             f"button {{ color: {letra}; }}\n"
+             f"button.titlebutton:backdrop {{ color: {fora}; }}\n")
+    tela = (f"webkitwebview treeview.view {{ background-color: {fundo}; color: {letra}; }}\n"
+            f"webkitwebview treeview.view:selected {{ background-color: {selecao}; "
+            f"color: {letra}; }}\n"
+            f"webkitwebview scrolledwindow.frame {{ background-color: {fundo}; "
+            f"border-color: {borda}; }}\n")
+    dica = _a_dica_da_casa({**casa, **tokens})
+    if dica.get("background") and dica.get("color"):
+        tela += (f"tooltip, tooltip.background {{ background-color: {dica['background']}; "
+                 f"color: {dica['color']}; border: {dica.get('border') or 'none'}; "
+                 "border-radius: 8px; }\n"
+                 f"tooltip * {{ color: {dica['color']}; }}\n")
+    return {"barra": barra, "tela": tela}
 
 
-_VAR = re.compile(r"var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)")
+_PECAS_DA_TELA: list[Any] = []
+
+
+def vestir_as_pecas_gtk(cor_da_barra: Any, folha_do_tema: str) -> dict[str, str]:
+    css = css_das_pecas_gtk(folha_do_tema)
+    cor_da_barra.load_from_data(css["barra"].encode("utf-8"))
+    tela = Gdk.Screen.get_default()
+    if tela is not None:
+        if not _PECAS_DA_TELA:
+            _PECAS_DA_TELA.append(Gtk.CssProvider())
+            Gtk.StyleContext.add_provider_for_screen(
+                tela, _PECAS_DA_TELA[0], Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        _PECAS_DA_TELA[0].load_from_data(css["tela"].encode("utf-8"))
+    return css
 
 
 def _cores_para_a_barra(folha_do_tema: str) -> dict[str, str]:
@@ -844,8 +893,7 @@ class JanelaDaAba:
         if self._vigia_do_tema is not None:
             self._vigiar_as_opcoes_dos_temas()
         self._cor_da_barra = Gtk.CssProvider()
-        self._cor_da_barra.load_from_data(
-            css_da_cor_da_barra(self.ponte.tema_de_cores).encode("utf-8"))
+        vestir_as_pecas_gtk(self._cor_da_barra, self.ponte.tema_de_cores)
         self._barra_de_quem_usa = Gtk.CssProvider()
         self.tamanho_aplicado: int | None = None
         self.tamanho_escolhido = TAMANHO_PADRAO
@@ -1031,7 +1079,7 @@ class JanelaDaAba:
 
     def trocar_o_tema(self, folha_do_tema: str, meu_css: str | None = None) -> None:
         self.ponte.trocar_o_tema(folha_do_tema, meu_css)
-        self._cor_da_barra.load_from_data(css_da_cor_da_barra(folha_do_tema).encode("utf-8"))
+        vestir_as_pecas_gtk(self._cor_da_barra, folha_do_tema)
         vestir_a_barra_de_quem_usa(self._barra_de_quem_usa, self.ponte.meu_css, folha_do_tema)
         escura = pedir_a_variante(folha_do_tema)
         print(f"[janela] tema: {'ligado' if folha_do_tema else 'desligado'}, variante "
