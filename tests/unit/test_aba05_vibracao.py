@@ -522,7 +522,7 @@ def test_o_controle_tem_a_altura_do_da_iluminacao_e_o_nome_fica_sem_a_linha_mode
 
     medir = """(grade) => {
       const g = document.querySelector(grade);
-      const des = [...g.querySelectorAll('.ctrl > .moldura')].map(e => e.getBoundingClientRect().height);
+      const des = [...g.querySelectorAll('.ctrl > .moldura svg')].map(e => e.getBoundingClientRect().height);
       const nomes = [...g.querySelectorAll('.ctrl .nome-do-controle')].map(e => e.innerText.trim());
       const rotulos = [...g.querySelectorAll('.rotulos .sec-rot')].map(e => e.innerText.trim());
       return {des, nomes, rotulos};

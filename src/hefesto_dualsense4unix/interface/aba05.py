@@ -218,7 +218,7 @@ CSS = """  .vib{
   .vib .moldura{
     border:1px solid var(--plastico, var(--border-forte));border-radius:8px;
     background:var(--app-bg);
-    display:flex;align-items:center;justify-content:center;padding:5px;
+    display:flex;align-items:center;justify-content:center;padding:0;
   }
   .vib .moldura .ds-svg{height:100%;width:auto;max-width:100%}
   .rot-ctrl{font-size:11px;color:var(--fg);text-align:center;

@@ -30,6 +30,7 @@ from pacotes.a02_controles import (CAMPOS_DA_POSICAO, MAX_DEDOS,
 
 CONTORNO_DO_GLIFO = " ".join(f"drop-shadow({x} {y} 0 var(--fg,#f8f8f2))"
                              for x, y in (("1px", "0"), ("-1px", "0"), ("0", "1px"), ("0", "-1px")))
+ALTURA_DA_BARRA_DE_LUZ = 20
 CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;height:0;opacity:0;margin:0}
   .quadro-corpo{overflow-y:auto;gap:9px}
   .ctl{display:flex;flex-direction:column;flex:0 0 auto;height:var(--h-acao);
@@ -107,7 +108,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .card-corpo > div:first-child > .moldura.touchp{flex:0 0 auto}
   .card-corpo > div:first-child > .moldura.luz{flex:1 1 0%;min-height:55px}
   .card-corpo > div:first-child > .moldura.led{flex:1 1 0%;min-height:41px}
-  .moldura.luz .barra-luz{flex:1;min-height:36px}
+  .moldura.luz .barra-luz{flex:1;min-height:""" + str(ALTURA_DA_BARRA_DE_LUZ) + """px}
   .lampadas{flex:1;display:flex;align-items:center;justify-content:center}
   .card-corpo > div:last-child > .moldura{display:flex;flex-direction:column}
   .card-corpo > div:last-child > .moldura.leituras{flex:0 0 auto}
@@ -143,8 +144,8 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
                     for r in PONTOS_DO_TOUCHPAD) + """  .touch .ponto{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--cyan);
                 box-shadow:0 0 8px var(--cyan);transform:translate(-50%,-50%);opacity:0}
   .touch .ponto.on{opacity:1}
-  .barra-luz{height:36px;display:flex;align-items:center;justify-content:center;color:var(--panel)}
-  .barra-luz .gl{display:block;height:100%;width:auto;max-height:44px;overflow:visible;
+  .barra-luz{height:""" + str(ALTURA_DA_BARRA_DE_LUZ) + """px;position:relative;color:var(--panel)}
+  .barra-luz .gl{position:absolute;inset:0;margin:auto;display:block;height:100%;width:auto;overflow:visible;
                  filter:drop-shadow(0 0 5px currentColor)}
   .barra-luz .gl path:first-of-type{fill:color-mix(in srgb, var(--plastico) 70%, transparent)}
   .sticks{display:grid;grid-template-columns:1fr 1fr;gap:8px}

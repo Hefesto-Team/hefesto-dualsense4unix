@@ -811,6 +811,8 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
         r3: c.querySelector('[data-campo="r3"]').classList.contains('on'),
         corL3: getComputedStyle(c.querySelector('[data-campo="l3"]')).color,
         rosa: rosa,
+        barra: ['.barra-luz', '.barra-luz > .gl'].map(s => {
+          const r = c.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom, r.height]; }),
       };
     }"""
     with sync_playwright() as pw:
@@ -833,6 +835,9 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
     esq, meio, dire = depois["pontos"]
     assert meio != esq and esq == dire == antes["pontos"][0], (
         f"o dedo no meio não acende só o ponto do meio: {depois['pontos']}")
+    caixa, desenho = antes["barra"]
+    assert round(caixa[2]) == a02.ALTURA_DA_BARRA_DE_LUZ and caixa[0] <= desenho[0] and desenho[1] <= caixa[1], (
+        f"o glifo da barra de luz cresce o cartão: a caixa {caixa}, o desenho {desenho}")
 
 
 def test_o_microfone_e_o_alto_falante_usam_os_glifos_da_casa() -> None:
