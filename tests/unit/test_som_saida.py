@@ -1063,8 +1063,10 @@ class TestOCaboEsperaORadioParaTocarEmPasso:
         finally:
             audio_control.esquecer_os_volumes_dos_controles()
 
-    def test_a_marca_do_radio_do_teste_de_cima_nao_chega_a_este(self) -> None:
-        assert af.espera_do_cabo_em_bytes() == 0, "a marca é do processo: o teste anterior a deixou"
+    @pytest.mark.parametrize("vez", ["primeira", "segunda"])
+    def test_a_marca_do_radio_do_teste_de_cima_nao_chega_a_este(self, vez: str) -> None:
+        assert af.espera_do_cabo_em_bytes() == 0, f"a marca é do processo: o teste anterior a deixou ({vez})"
+        af.marcar_o_radio_junto(True)
 
 
 class _CaixaDeMentira:
