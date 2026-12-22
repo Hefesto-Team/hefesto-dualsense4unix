@@ -361,8 +361,10 @@ def test_cada_controle_do_mapa_tem_uma_peca_por_botao(arquivo: str) -> None:
 
 AS_LETRAS_FICAM_NO_CENTRO = "AS-LETRAS-DOS-BOTOES-FICAM-NO-CENTRO-01"
 FOLGA_DO_CENTRO = 0.25
-LETRAS_DE_CADA_DESENHO = {"xbox.svg": 4, "nintendo-pro.svg": 6, "steam.svg": 6}
-O_DUALSENSE_E_O_EDGE_VEM_DO_RAMO_DOS_GLIFOS = {"Sony-dualsense.svg", "dualsense-edge.svg"}
+AS_LETRAS_DO_DUALSENSE_FICAM_NO_CENTRO = "AS-LETRAS-DO-DUALSENSE-FICAM-NO-CENTRO-01"
+LETRAS_DE_CADA_DESENHO = {"xbox.svg": 4, "nintendo-pro.svg": 6, "steam.svg": 6, "Sony-dualsense.svg": 6,
+                          "dualsense-edge.svg": 6}
+_TRANSFORMACAO = re.compile(r"(\w+)\s*\(([^)]*)\)")
 _PASSO = re.compile(r"[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 
 
@@ -452,40 +454,64 @@ def _caixa_da_tinta(d: str) -> tuple[float, float, float, float]:
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def _letras_nos_botoes(arquivo: Path) -> tuple[list[tuple[str, float]], list[int], int]:
+def _vezes(a: tuple, b: tuple) -> tuple:
+    return (a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3],
+            a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5])
+
+
+def _matriz(texto: str | None) -> tuple:
+    m = (1, 0, 0, 1, 0, 0)
+    for nome, args in _TRANSFORMACAO.findall(texto or ""):
+        v = [float(n) for n in _PASSO.findall(args)]
+        if nome == "rotate":
+            cos, sen = math.cos(math.radians(v[0])), math.sin(math.radians(v[0]))
+            x, y = [*v[1:], 0, 0][:2]
+            passo = (cos, sen, -sen, cos, x - cos * x + sen * y, y - sen * x - cos * y)
+        elif nome == "translate":
+            passo = (1, 0, 0, 1, v[0], [*v, 0][1])
+        elif nome == "scale":
+            passo = (v[0], 0, 0, v[-1], 0, 0)
+        else:
+            assert nome == "matrix", nome
+            passo = tuple(v)
+        m = _vezes(m, passo)
+    return m
+
+
+def _letras_nos_botoes(arquivo: Path) -> tuple[list[tuple[str, float]], list[int]]:
     raiz = ET.fromstring(arquivo.read_bytes())
     pai = {filho: no for no in raiz.iter() for filho in no}
 
-    def solto(el) -> bool:
-        while el is not None:
-            if el.get("transform"):
-                return False
-            el = pai.get(el)
-        return True
+    def no_desenho(el) -> tuple[tuple[float, float], tuple[float, float, float, float]]:
+        m = (1, 0, 0, 1, 0, 0)
+        no = el
+        while no is not None:
+            m = _vezes(_matriz(no.get("transform")), m)
+            no = pai.get(no)
+        x0, y0, x1, y1 = _caixa_da_tinta(el.get("d"))
+        pontos = [(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]) for x, y in
+                  ((x0, y0), (x1, y0), (x0, y1), (x1, y1), ((x0 + x1) / 2, (y0 + y1) / 2))]
+        xs, ys = [p[0] for p in pontos[:4]], [p[1] for p in pontos[:4]]
+        return pontos[4], (min(xs), min(ys), max(xs), max(ys))
 
-    botoes = [(g.get("id"), _caixa_da_tinta(p.get("d"))) for g in raiz.iter(f"{SVG}g") if g.get("data-entrada")
-              for p in g if p.tag == f"{SVG}path" and "peca" in (p.get("class") or "").split() and solto(p)]
-    letras = [p for p in raiz.iter(f"{SVG}path") if p.get("class") == "letra"]
+    botoes = [(g.get("id"), *no_desenho(p)) for g in raiz.iter(f"{SVG}g") if g.get("data-entrada")
+              for p in g if p.tag == f"{SVG}path" and "peca" in (p.get("class") or "").split()]
     medidas, sem_botao = [], []
-    for indice, letra in enumerate(p for p in letras if solto(p)):
-        x0, y0, x1, y1 = _caixa_da_tinta(letra.get("d"))
-        lx, ly = (x0 + x1) / 2, (y0 + y1) / 2
-        dentro = sorted((c[2] - c[0], ident, c) for ident, c in botoes if c[0] <= lx <= c[2] and c[1] <= ly <= c[3])
+    for indice, letra in enumerate(p for p in raiz.iter(f"{SVG}path") if p.get("class") == "letra"):
+        (lx, ly), _ = no_desenho(letra)
+        dentro = sorted((c[2] - c[0], ident, centro) for ident, centro, c in botoes
+                        if c[0] <= lx <= c[2] and c[1] <= ly <= c[3])
         if not dentro:
             sem_botao.append(indice)
             continue
-        _, ident, c = dentro[0]
-        medidas.append((ident, math.hypot(lx - (c[0] + c[2]) / 2, ly - (c[1] + c[3]) / 2)))
-    return medidas, sem_botao, sum(not solto(p) for p in letras)
+        _, ident, (cx, cy) = dentro[0]
+        medidas.append((ident, math.hypot(lx - cx, ly - cy)))
+    return medidas, sem_botao
 
 
 @pytest.mark.parametrize("arquivo", _desenhos(), ids=lambda p: p.name)
 def test_a_letra_de_cada_botao_fica_no_centro_da_tinta(arquivo: Path) -> None:
-    medidas, sem_botao, presas = _letras_nos_botoes(arquivo)
-    if arquivo.name in O_DUALSENSE_E_O_EDGE_VEM_DO_RAMO_DOS_GLIFOS:
-        assert presas, f"{arquivo.name} já tem a letra solta: saia da lista e passe pela régua"
-        return
-    assert presas == 0
+    medidas, sem_botao = _letras_nos_botoes(arquivo)
     assert sem_botao == []
     assert len(medidas) >= LETRAS_DE_CADA_DESENHO.get(arquivo.name, 0)
     assert [(ident, round(desvio, 3)) for ident, desvio in medidas if desvio > FOLGA_DO_CENTRO] == []
