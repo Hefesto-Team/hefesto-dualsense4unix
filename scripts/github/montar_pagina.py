@@ -343,6 +343,7 @@ def _descricao(raiz: Path, corpo: str, titulo: str) -> str:
 
 
 def links_quebrados(saida: Path) -> list[str]:
+    saida = saida.resolve()
     ids = {p: set(re.findall(r'\b(?:id|name)="([^"]+)"', p.read_text(encoding="utf-8")))
            for p in saida.rglob("*.html")}
     ruins = []

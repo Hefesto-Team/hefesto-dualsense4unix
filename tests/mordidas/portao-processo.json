@@ -54,6 +54,14 @@
       "sairam": [
         "tests/unit/test_portao_processo.py::test_o_site_leva_o_arquivo_do_google_so_com_nome_valido"
       ]
+    },
+    {
+      "o_que": "a conferência dos links do site perde a âncora de outra página quando a saída vem por caminho relativo, como no CI",
+      "arquivo": "scripts/github/montar_pagina.py",
+      "de": "    saida = saida.resolve()\n    ids = {",
+      "para": "    ids = {",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": []

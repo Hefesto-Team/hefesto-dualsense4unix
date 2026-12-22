@@ -894,13 +894,16 @@ def _segredo_depois_do_pip(texto: str) -> list[str]:
     return ruins
 
 
-def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de_mentira: None) -> None:
+def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de_mentira: None,
+                                                       monkeypatch: pytest.MonkeyPatch) -> None:
     """A-WIKI-TAMBEM-SAI-NO-SITE-E-O-BUSCADOR-ACHA-01: toda página da Wiki no site e no sitemap, link que resolve,
     os mesmos bytes no mesmo commit, as marcas do buscador e da rede social, e nenhuma imagem acima de 300 KB."""
     mp = _montador_do_site()
     nome = "google0123456789abcdef.html"
     assert mp.montar(RAIZ, tmp_path / "um", nome) == [] and mp.montar(RAIZ, tmp_path / "dois", nome) == []
     assert _md5_da_pasta(tmp_path / "um") == _md5_da_pasta(tmp_path / "dois")
+    monkeypatch.chdir(tmp_path)
+    assert mp.links_quebrados(Path("um")) == []
     site = tmp_path / "um"
     assert (site / nome).read_text(encoding="utf-8") == f"google-site-verification: {nome}"
     for ruim in ("", "../google0123456789abcdef.html", "index.html", "google0123456789abcdef.html.js"):
