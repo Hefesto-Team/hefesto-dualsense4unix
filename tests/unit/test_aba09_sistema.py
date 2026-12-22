@@ -1203,8 +1203,9 @@ def test_atualizar_solta_so_as_marcadas(registro: list[at.Peca],
 @pytest.mark.usefixtures("lar_pergunta")
 def test_marcar_a_em_dia_reinstala_e_vale_ate_o_atualizar(registro: list[at.Peca],
                                                         monkeypatch: pytest.MonkeyPatch) -> None:
-    soltas: list[list[str]] = []
-    monkeypatch.setattr(at, "soltar", lambda ids, **_k: soltas.append(list(ids)) or True)
+    soltas: list[tuple[list[str], list[str]]] = []
+    monkeypatch.setattr(at, "soltar", lambda ids, reinstalar=(), **_k: soltas.append(
+        (list(ids), list(reinstalar))) or True)
     assert tela_pergunta.ids_para_atualizar(gestos.conferencia_vista()) == ["hefesto", "proton", "python"]
     _gesto("peca-da-atualizacao", v="kernel", evento="change")
     assert "kernel" not in at.ler_a_escolha().marcadas
@@ -1217,7 +1218,7 @@ def test_marcar_a_em_dia_reinstala_e_vale_ate_o_atualizar(registro: list[at.Peca
     assert tela_pergunta.ids_para_atualizar(gestos.conferencia_vista()) == ["hefesto", "proton", "python"]
     _gesto("peca-da-atualizacao", v="kernel", evento="change")
     _gesto("atualizacoes-atualizar")
-    assert soltas == [["hefesto", "proton", "python", "kernel"]]
+    assert soltas == [(["hefesto", "proton", "python"], ["kernel"])], "a em dia vai só pedida"
     assert "kernel" not in tela_pergunta.ids_para_atualizar(gestos.conferencia_vista())
 
 

@@ -7,7 +7,7 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
-from hefesto_dualsense4unix.app.actions.atualizador import pagina_oficial
+from hefesto_dualsense4unix.app.actions.atualizador import linhas_do_andamento, pagina_oficial
 from hefesto_dualsense4unix.interface.movimento_da_casa import folha_do_giro
 
 ID_DA_CAIXA = "hef-atualizacoes"
@@ -381,6 +381,11 @@ def ids_para_atualizar(conferencia: dict[str, Any]) -> list[str]:
     return [str(i["id"]) for i in _ordenadas(conferencia.get("pecas") or []) if marcada(i)]
 
 
+def ids_para_reinstalar(conferencia: dict[str, Any]) -> list[str]:
+    return [str(i["id"]) for i in _ordenadas(conferencia.get("pecas") or [])
+            if marcada(i) and e_reinstalacao(i)]
+
+
 def html_da_pergunta(conferencia: dict[str, Any], escolha: dict[str, Any], *,
                      jogo_aberto: bool, nome_do_jogo: str = "", fila_espera: bool = False) -> str:
     n = len(ids_para_atualizar(conferencia))
@@ -507,14 +512,13 @@ def html_da_pergunta_do_reinicio() -> str:
 def html_do_andamento(andamento: dict[str, Any], *, rodando: bool, parando: bool = False,
                       pede_reinicio: str = "", fecha_a_steam: bool = False) -> str:
     parada = not rodando and andamento.get("fase") == "parado"
-    pecas = _ordenadas([p for p in andamento.get("pecas") or [] if isinstance(p, dict)])
+    linhas = linhas_do_andamento(andamento)
+    pecas = [*_ordenadas([p for p in linhas if not p.get("servico")]),
+             *(p for p in linhas if p.get("servico"))]
     total = andamento.get("total") or {}
     feitas, de, pct = int(total.get("feitas", 0)), int(total.get("de", len(pecas))), \
         int(total.get("pct", 0))
     falhas = int(total.get("falhas", 0))
-    reinicio = andamento.get("reinicio") or {}
-    servico = {"id": "hefesto", "nome": "Serviço", "selo": reinicio.get("selo") or "fila",
-               "etapas": reinicio.get("etapas") or {}, "pct": reinicio.get("pct", 0)}
     botoes = [f'<button class="btn" data-gesto="atualizacoes-registro"{_dica(DICA_DO_REGISTRO)}>'
               'Registro</button>']
     empurra = " empurra"
@@ -551,7 +555,7 @@ def html_do_andamento(andamento: dict[str, Any], *, rodando: bool, parando: bool
             f'<span class="n">{feitas} de {de}</span></div>'
             f'<div class="mp-lista">'
             f'{"".join(_linha_do_andamento(p, parada=parada) for p in pecas)}'
-            f'{_linha_do_andamento(servico, parada=parada)}</div>{aviso}</div>'
+            f'</div>{aviso}</div>'
             f'<div class="tn-rod">{"".join(botoes)}</div></div>')
 
 

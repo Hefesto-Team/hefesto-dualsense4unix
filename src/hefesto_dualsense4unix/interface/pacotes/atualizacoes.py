@@ -316,10 +316,12 @@ def agora_nao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-atualizar", grava="instala as peças marcadas e reinicia o serviço")
 def atualizar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    ids = tela.ids_para_atualizar(conferencia_vista())
-    if not ids:
+    vista = conferencia_vista()
+    reinstalar = tela.ids_para_reinstalar(vista)
+    ids = [i for i in tela.ids_para_atualizar(vista) if i not in reinstalar]
+    if not ids and not reinstalar:
         raise ValueError("atualizar: nenhuma peça marcada")
-    if not at.soltar(ids):
+    if not at.soltar(ids, reinstalar=reinstalar):
         raise RuntimeError("atualizar: a fila não abriu (outra já roda)")
     _reinstalar().clear()
     at.mudar_a_escolha(perguntada_em=time.time())
@@ -407,6 +409,12 @@ def abrir_a_pagina(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     raise RuntimeError(f"atualizacoes: a peça {peca!r} não tem página da versão")
 
 
+def _soltar_as(linhas: list[dict[str, Any]]) -> bool:
+    reinstalar = [str(x.get("id")) for x in linhas if x.get("fazer") == at.REINSTALAR]
+    return at.soltar([str(x.get("id")) for x in linhas if str(x.get("id")) not in reinstalar],
+                     reinstalar=reinstalar)
+
+
 @gesto("*", "atualizacoes-parar")
 def parar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     at.pedir_para_parar()
@@ -415,13 +423,14 @@ def parar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-tentar", grava="instala de novo as peças que falharam")
 def tentar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    ids = [str(x.get("id")) for x in at.ler_o_andamento().get("pecas") or []
-           if isinstance(x, dict) and x.get("selo") == at.FALHOU]
+    falhas = [x for x in at.ler_o_andamento().get("pecas") or []
+              if isinstance(x, dict) and x.get("selo") == at.FALHOU]
+    ids = [str(x.get("id")) for x in falhas]
     if not ids:
         raise ValueError("tentar: nenhuma peça falhou")
     if at.em_curso():
         at.pedir_para_tentar(ids)
-    elif not at.soltar(ids):
+    elif not _soltar_as(falhas):
         raise RuntimeError("tentar: a fila não abriu")
     TELA["escondida"] = 0.0
     _repintar()
@@ -473,11 +482,11 @@ def registro_salvar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-continuar", grava="continua a atualização parada")
 def continuar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    ids = [str(x.get("id")) for x in at.ler_o_andamento().get("pecas") or []
-           if isinstance(x, dict) and x.get("selo") not in (at.PRONTA, at.ATUALIZADA)]
-    if not ids:
+    ficaram = [x for x in at.ler_o_andamento().get("pecas") or []
+               if isinstance(x, dict) and x.get("selo") not in at.ACABADAS]
+    if not ficaram:
         raise ValueError("continuar: nada ficou para trás")
-    if not at.soltar(ids):
+    if not _soltar_as(ficaram):
         raise RuntimeError("continuar: a fila não abriu")
     TELA["escondida"] = 0.0
     _repintar()

@@ -3352,10 +3352,10 @@ def _peca_i12(diario: list[str], ident: str, *, de: str = "1.0", para: str = "1.
                    lambda _anterior: None, reinstalacao=reinstalacao)
 
 
-def _rodar_i12(lista: list[at.Peca], ids: list[str]) -> int:
+def _rodar_i12(lista: list[at.Peca], ids: list[str], reinstalar: tuple[str, ...] = ()) -> int:
     at.conferir(rede=True, lista=lista)
-    return at.rodar(ids, lista=lista, jogo_aberto=lambda: False, reiniciar=lambda: True,
-                    reabrir=lambda: True, dormir=lambda _s: None)
+    return at.rodar(ids, reinstalar=reinstalar, lista=lista, jogo_aberto=lambda: False,
+                    reiniciar=lambda: True, reabrir=lambda: True, dormir=lambda _s: None)
 
 
 @pytest.mark.usefixtures("lar_i12")
@@ -3363,7 +3363,7 @@ def _rodar_i12(lista: list[at.Peca], ids: list[str]) -> int:
 def test_a_peca_em_dia_marcada_reinstala_a_versao_de_agora() -> None:
     diario: list[str] = []
     lista = [_peca_i12(diario, "em-dia"), _peca_i12(diario, "nova", para="1.1")]
-    assert _rodar_i12(lista, ["em-dia", "nova"]) == 0
+    assert _rodar_i12(lista, ["nova"], ("em-dia",)) == 0
     assert diario == ["em-dia:baixar-de-novo", "em-dia:reinstalar", "em-dia:reaplicar",
                       "nova:baixar", "nova:instalar", "nova:aplicar"]
     linhas = {p["id"]: p for p in at.ler_o_andamento()["pecas"]}
@@ -3382,7 +3382,7 @@ def test_a_reinstalacao_que_quebra_falha_sem_trocar_a_anterior_e_a_fila_segue() 
     lista = [_peca_i12(diario, "a", falha_em="reinstalar"), _peca_i12(diario, "b")]
     at._gravar_json(at._estado() / at.ARQUIVO_DAS_ANTERIORES,
                     {"a": {"nome": "A", "agora": "1.0", "anterior": "0.9", "dados": {"x": 1}}})
-    assert _rodar_i12(lista, ["a", "b"]) == 1
+    assert _rodar_i12(lista, [], ("a", "b")) == 1
     assert diario == ["a:baixar-de-novo", "a:reinstalar", "b:baixar-de-novo", "b:reinstalar",
                       "b:reaplicar"]
     linha = next(p for p in at.ler_o_andamento()["pecas"] if p["id"] == "a")
@@ -3404,7 +3404,7 @@ def test_a_peca_em_dia_que_nao_se_reinstala_diz_por_que_e_sai_da_fila() -> None:
         False, "a entrega não é a versão de agora")
     assert (itens["sim"]["reinstala"], itens["sim"]["motivo"]) == (True, "")
     assert all("sem_reinstalar" not in item for item in itens.values()), "um nome só: motivo"
-    assert _rodar_i12(lista, ["sem", "fora", "sim"]) == 0
+    assert _rodar_i12(lista, [], ("sem", "fora", "sim")) == 0
     assert diario == ["sim:baixar-de-novo", "sim:reinstalar", "sim:reaplicar"]
     assert [p["id"] for p in at.ler_o_andamento()["pecas"]] == ["sim"]
 
@@ -3419,7 +3419,7 @@ def test_a_tela_le_reinstala_e_motivo_e_o_motor_distingue_pela_conferencia() -> 
     for item in at.conferir(rede=True, lista=lista)["pecas"]:
         assert isinstance(item["reinstala"], bool) and isinstance(item["motivo"], str), item
         assert item["reinstala"] is (item["motivo"] == ""), item
-    assert _rodar_i12(lista, ["fora", "nova", "em-dia"]) == 0
+    assert _rodar_i12(lista, ["nova"], ("fora", "em-dia")) == 0
     assert not escolha.exists(), "a marca de reinstalar só vive na tela"
     assert {p["id"]: p["fazer"] for p in at.ler_o_andamento()["pecas"]} == {
         "em-dia": at.REINSTALAR, "nova": at.SUBIR}
@@ -3458,11 +3458,98 @@ def test_a_peca_a_revisar_marcada_reinstala_a_de_agora_e_nunca_sobe() -> None:
     assert (itens["sim"]["reinstala"], itens["sem"]["reinstala"]) == (True, False)
     assert itens["sem"]["motivo"] == "sem a entrega desta máquina"
     assert perguntas == ["sim", "sem"]
-    assert _rodar_i12(lista, ["sim", "sem"]) == 0
+    assert _rodar_i12(lista, [], ("sim", "sem")) == 0
     assert diario == ["sim:baixar-de-novo", "sim:reinstalar", "sim:reaplicar"]
     linha = at.ler_o_andamento()["pecas"][0]
     assert (linha["id"], linha["fazer"], linha["de"], linha["para"]) == (
         "sim", at.REINSTALAR, "5.88", "5.88")
+
+
+@pytest.mark.usefixtures("lar_i12")
+@pytest.mark.usefixtures("trava_da_rede_i12")
+def test_o_atualizar_leva_so_a_versao_nova_e_a_peca_em_dia_nunca_se_reinstala() -> None:
+    diario: list[str] = []
+    lista = [_peca_i12(diario, "em-dia"), _peca_i12(diario, "nova", para="1.1"),
+             _peca_i12(diario, "a-revisar", para="2.0")]
+    itens = {i["id"]: i for i in at.conferir(rede=True, lista=lista)["pecas"]}
+    assert (itens["em-dia"]["estado"], itens["em-dia"]["reinstala"]) == (at.EM_DIA, True)
+    assert _rodar_i12(lista, ["em-dia", "nova"]) == 0
+    assert diario == ["nova:baixar", "nova:instalar", "nova:aplicar"]
+    assert [(p["id"], p["fazer"]) for p in at.ler_o_andamento()["pecas"]] == [("nova", at.SUBIR)]
+    assert "em-dia: em_dia; o Atualizar não a reinstala" in at.caminho_do_registro().read_text(
+        encoding="utf-8")
+
+
+@pytest.mark.usefixtures("lar_i12")
+@pytest.mark.usefixtures("trava_da_rede_i12")
+def test_o_gesto_de_reinstalar_leva_so_a_peca_pedida_do_botao_ao_motor(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    diario: list[str] = []
+    lista = [_peca_i12(diario, "a"), _peca_i12(diario, "b"), _peca_i12(diario, "nova", para="1.1")]
+    abertos: list[list[str]] = []
+    assert at.soltar(["nova"], reinstalar=["a"], abrir=lambda argv, **_k: abertos.append(argv))
+    assert abertos[0][-4:] == ["--rodar", "nova", "--reinstalar", "a"]
+    recebido: dict[str, Any] = {}
+    with monkeypatch.context() as dentro:
+        dentro.setattr(at, "rodar", lambda ids, **kw: recebido.update(kw, ids=ids) or 0)
+        at.main(abertos[0][abertos[0].index("--rodar"):])
+    assert (recebido["ids"], recebido["reinstalar"]) == (["nova"], ["a"])
+    assert _rodar_i12(lista, [], ("a",)) == 0
+    assert diario == ["a:baixar-de-novo", "a:reinstalar", "a:reaplicar"]
+    assert [(p["id"], p["fazer"]) for p in at.ler_o_andamento()["pecas"]] == [("a", at.REINSTALAR)]
+
+
+@pytest.mark.usefixtures("lar_i12")
+@pytest.mark.usefixtures("trava_da_rede_i12")
+def test_a_peca_preparada_so_conta_e_ganha_o_visto_depois_da_troca() -> None:
+    diario: list[str] = []
+    vistos: list[tuple[str, int, str]] = []
+    base = _peca_i12(diario, "py", para="1.1")
+    depois = _peca_i12(diario, "outra", para="1.1")
+
+    def olhar(passo: at.Passo, dados: dict[str, Any]) -> Any:
+        andamento = at.ler_o_andamento()
+        vistos.append((andamento["pecas"][0]["selo"], andamento["total"]["feitas"],
+                       tela.html_do_andamento(andamento, rodando=True)))
+        return depois.baixar(passo, dados) if depois.baixar else None
+
+    lista = [at.Peca("py", "PY", "dica", "todos", base.versoes, base.baixar, base.instalar,
+                     base.aplicar, base.voltar, reinicia_o_servico=False,
+                     trocar=lambda _d: diario.append("py:trocar")),
+             at.Peca("outra", "OUTRA", "dica", "todos", depois.versoes, olhar, depois.instalar,
+                     depois.aplicar, depois.voltar, reinicia_o_servico=False)]
+    assert _rodar_i12(lista, ["py", "outra"]) == 0
+    assert diario[-1] == "py:trocar"
+    selo, feitas, corpo = vistos[0]
+    assert (selo, feitas) == (at.PREPARADA, 0), "preparada ainda não é feita"
+    assert "ok" not in re.findall(r'class="mp-l ([a-z-]*)"', corpo), "sem visto antes da troca"
+    linha = at.ler_o_andamento()["pecas"][0]
+    assert linha["selo"] == at.PRONTA and at.ler_o_andamento()["total"]["feitas"] == 3
+    parada = {**at.ler_o_andamento(), "fase": at.ANDANDO, "pid": -1}
+    parada["pecas"][0]["selo"] = at.PREPARADA
+    at._gravar_json(at._estado() / at.ARQUIVO_DO_ANDAMENTO, parada)
+    assert at.ler_o_andamento()["pecas"][0]["selo"] == at.FILA, "sem a troca, volta à fila"
+
+
+def test_a_contagem_do_andamento_conta_as_mesmas_linhas_que_a_lista_mostra() -> None:
+    def linha(ident: str, selo: str) -> dict[str, Any]:
+        return {"id": ident, "nome": ident.upper(), "de": "1", "para": "2", "etapas": {},
+                "pct": 100 if selo == at.PRONTA else 0, "selo": selo, "motivo": "",
+                "contagens": []}
+
+    for reinicio in (at.FILA, at.PRONTA, at.ATUALIZADA, at.FALHOU):
+        andamento: dict[str, Any] = {
+            "inicio": 1.0, "fase": at.ANDANDO,
+            "pecas": [linha("gdk", at.PRONTA), linha("python", at.PREPARADA),
+                      linha("kernel", at.FILA), linha("sistema", at.FALHOU)],
+            "reinicio": {"etapas": {}, "pct": 0, "selo": reinicio}}
+        andamento["total"] = at.total(andamento)
+        corpo = tela.html_do_andamento(andamento, rodando=True)
+        mostradas = re.findall(r'<(?:div|label) class="mp-l(?: ([a-z-]*))?"', corpo)
+        assert len(mostradas) == andamento["total"]["de"], (reinicio, mostradas)
+        assert mostradas.count("ok") == andamento["total"]["feitas"], (reinicio, mostradas)
+        assert f'{andamento["total"]["feitas"]} de {len(mostradas)}' in corpo
+        assert andamento["total"]["falhas"] == 1, "a falha do serviço não pede Tentar de novo"
 
 
 def _regra() -> set[tuple[str, ...]]:

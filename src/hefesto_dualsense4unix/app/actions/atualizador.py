@@ -69,12 +69,13 @@ BAIXANDO = "baixando"
 INSTALANDO = "instalando"
 APLICANDO = "aplicando"
 PRONTA = "pronta"
+PREPARADA = "preparada"
 FALHOU = "falhou"
 REINICIANDO = "reiniciando"
 ESPERANDO = "esperando"
 ATUALIZADA = "atualizada"
 ACABADAS = (PRONTA, ATUALIZADA)
-EM_CURSO = (BAIXANDO, INSTALANDO, APLICANDO, ESPERANDO, REINICIANDO)
+EM_CURSO = (BAIXANDO, INSTALANDO, APLICANDO, ESPERANDO, REINICIANDO, PREPARADA)
 O_JOGO_ABERTO = "o jogo aberto"
 SELO_DA_ETAPA = {"baixar": BAIXANDO, "instalar": INSTALANDO, "aplicar": APLICANDO}
 
@@ -522,13 +523,25 @@ def marcar_o_andamento_visto() -> None:
         _gravar_json(_estado() / ARQUIVO_DO_ANDAMENTO, {**andamento, "visto": True})
 
 
+def linhas_do_andamento(andamento: dict[str, Any]) -> list[dict[str, Any]]:
+    pecas = [p for p in andamento.get("pecas") or [] if isinstance(p, dict)]
+    if not pecas:
+        return []
+    reinicio = andamento.get("reinicio")
+    reinicio = reinicio if isinstance(reinicio, dict) else {}
+    return [*pecas, {"id": "hefesto", "nome": "Serviço", "selo": reinicio.get("selo") or FILA,
+                     "etapas": reinicio.get("etapas") or {}, "pct": reinicio.get("pct", 0),
+                     "servico": True}]
+
+
 def total(andamento: dict[str, Any]) -> dict[str, Any]:
-    itens = [p for p in andamento.get("pecas") or [] if isinstance(p, dict)]
+    itens = linhas_do_andamento(andamento)
     if not itens:
         return {"feitas": 0, "de": 0, "pct": 0, "falhas": 0}
     feitas = sum(1 for p in itens if p.get("selo") in ACABADAS)
-    falhas = sum(1 for p in itens if p.get("selo") == FALHOU)
-    pct = sum(float(p.get("pct", 0) or 0) for p in itens) / len(itens)
+    falhas = sum(1 for p in itens if p.get("selo") == FALHOU and not p.get("servico"))
+    pct = sum(100.0 if p.get("selo") in ACABADAS else float(p.get("pct", 0) or 0)
+              for p in itens) / len(itens)
     return {"feitas": feitas, "de": len(itens), "pct": round(pct), "falhas": falhas}
 
 
@@ -992,9 +1005,12 @@ def _rodar_o_servico(andamento: _Andamento, reiniciar: Callable[[], bool],
     andamento.gravar()
 
 
-def _o_que_fazer(peca: Peca, visto: dict[str, Any] | None) -> str:
+def _o_que_fazer(peca: Peca, visto: dict[str, Any] | None, pedida: bool) -> str:
     if not visto or visto.get("estado") not in REINSTALAM:
         return SUBIR
+    if not pedida:
+        _anotar(f"{peca.id}: {visto.get('estado')}; o Atualizar não a reinstala")
+        return ""
     if peca.reinstalacao is None or not visto.get("reinstala"):
         _anotar(f"{peca.id}: não se reinstala ({visto.get('motivo') or '—'})")
         return ""
@@ -1033,6 +1049,7 @@ def _livre(espera: EsperaError) -> bool:
 def rodar(
     ids: Sequence[str],
     *,
+    reinstalar: Sequence[str] = (),
     lista: Sequence[Peca] | None = None,
     jogo_aberto: Callable[[], bool] = _jogo_aberto,
     reiniciar: Callable[[], bool] = _reiniciar_o_servico,
@@ -1066,9 +1083,9 @@ def rodar(
         conferencia = {str(item.get("id")): item
                        for item in ler_a_conferencia().get("pecas") or []
                        if isinstance(item, dict)}
-        pedidas = set(ids)
-        o_que_fazer = {i: _o_que_fazer(registro[i], conferencia.get(i)) for i in registro
-                       if i in pedidas and registro[i].volta == 1}
+        pedidas, reinstalacoes = set(ids) | set(reinstalar), set(reinstalar)
+        o_que_fazer = {i: _o_que_fazer(registro[i], conferencia.get(i), i in reinstalacoes)
+                       for i in registro if i in pedidas and registro[i].volta == 1}
         escolhidas = [registro[i] for i, fazer in o_que_fazer.items() if fazer]
         versoes: dict[str, Versoes] = {}
         for peca in escolhidas:
@@ -1103,6 +1120,8 @@ def rodar(
             linha = andamento.peca(peca.id)
             if peca.trocar is not None and linha.get("selo") == PRONTA \
                     and linha.get("fazer") == SUBIR:
+                linha["selo"] = PREPARADA
+                andamento.gravar()
                 por_trocar[peca.id] = (peca, vez)
             if vez.dados.get("reiniciou") and andamento.peca(peca.id).get("selo") == PRONTA:
                 reiniciadas.update(_prontas(andamento))
@@ -1293,15 +1312,16 @@ def voltar(ident: str, *, lista: Sequence[Peca] | None = None,
 
 
 def soltar(ids: Sequence[str], *, abrir: Callable[..., Any] | None = None,
-           sozinha: bool = False) -> bool:
+           sozinha: bool = False, reinstalar: Sequence[str] = ()) -> bool:
     from hefesto_dualsense4unix.integrations import fora_do_servico
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
 
-    if not ids or (abrir is None and em_curso()):
+    if not (ids or reinstalar) or (abrir is None and em_curso()):
         return False
     try:
         (abrir or fora_do_servico.abrir)(
-            [sys.executable, "-m", MODULO, "--rodar", *(["--sozinha"] if sozinha else []), *ids],
+            [sys.executable, "-m", MODULO, "--rodar", *(["--sozinha"] if sozinha else []), *ids,
+             *(["--reinstalar", *reinstalar] if reinstalar else [])],
             env=ambiente_limpo(os.environ), aplicativo="atualizador", diario=True)
     except OSError:
         return False
@@ -1372,10 +1392,12 @@ def hora_da_pergunta(agora: float | None = None) -> bool:
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:1] == ["--rodar"]:
-        ids = [a for a in args[1:] if a != "--sozinha"]
+        pedido = [a for a in args[1:] if a != "--sozinha"]
+        meio = pedido.index("--reinstalar") if "--reinstalar" in pedido else len(pedido)
+        ids, reinstalar = pedido[:meio], pedido[meio + 1:]
         corte = corte_da_quarentena(time.time()) if "--sozinha" in args[1:] else None
         try:
-            return rodar(ids, corte=corte, maquina=conferir_a_maquina,
+            return rodar(ids, reinstalar=reinstalar, corte=corte, maquina=conferir_a_maquina,
                          inibidor=segurar_o_desligar)
         except Exception as erro:
             _a_fila_caiu(erro)
@@ -1402,7 +1424,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args[:1] == ["--parar"]:
         pedir_para_parar()
         return 0
-    print("uso: --conferir [--sem-rede] | --rodar <peça>... | --voltar <peça> | "
+    print("uso: --conferir [--sem-rede] | --rodar <peça>... [--reinstalar <peça>...] | "
+          "--voltar <peça> | "
           "--canal [publicado|dev] | --parar", file=sys.stderr)
     return 2
 
