@@ -35,3 +35,7 @@ def test_a_recusa_de_um_controle_nao_para_os_outros() -> None:
             return piscaram
 
     assert asyncio.run(cena()) == []
+
+
+def test_a_extensao_so_importa_a_porta_do_hefesto() -> None:
+    assert kit.importacoes_de_dentro(Path(__file__).resolve().parent.parent) == []

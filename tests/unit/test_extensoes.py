@@ -17542,6 +17542,164 @@ class TestOExemploPiscaOsControlesUmPorUm:
         assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
+
+SERVIDOR_DE_FORA = textwrap.dedent("""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+    import hefesto_mod as kit
+
+    COR = [0, 200, 80]
+
+
+    async def principal(ambiente):
+        porta = await kit.abrir_a_porta(ambiente)
+        await porta.pedir("eventos.assinar", {"topicos": ["botoes"]})
+        while True:
+            evento = await porta.eventos.get()
+            if evento.get("method") == "porta.fechou":
+                return
+            dados = evento.get("params", {}).get("dados", {})
+            if dados.get("botao") == "cross" and dados.get("pressed"):
+                await porta.pedir("luz.set", {"uniq": dados["uniq"], "rgb": COR})
+
+
+    raise SystemExit(kit.rodar(principal))
+""")
+
+POR_DENTRO = textwrap.dedent("""
+    import importlib
+    import hefesto_dualsense4unix.core.events
+    from hefesto_dualsense4unix import interface
+    from hefesto_dualsense4unix.mods import kit, porta
+    from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT
+    from hefesto_dualsense4unix.daemon.subsystems.poll import botoes_de_cada_controle
+    from .vizinho import algo
+    importlib.import_module("hefesto_dualsense4unix.profiles.schema")
+    pytest.importorskip("hefesto_dualsense4unix")
+""")
+
+
+def _a_extensao_de_fora(base: Path) -> Path:
+    pasta = base / "hefesto-mod-de-fora"
+    pasta.mkdir(parents=True)
+    shutil.copyfile(ARQUIVO_DO_KIT, pasta / "hefesto_mod.py")
+    (pasta / "servidor.py").write_text(SERVIDOR_DE_FORA, encoding="utf-8")
+    (pasta / "hefesto-mod.json").write_text(json.dumps({
+        "id": "de-fora", "nome": "De fora", "versao": "0.1.0", "api": ">=2,<3",
+        "licenca": "MIT", "tipos": ["processo"],
+        "processo": {"executar": ["python3", "-I", "servidor.py"]},
+        "permissoes": ["ler:botoes", "escrever:luz"]}), encoding="utf-8")
+    return pasta
+
+
+class TestAExtensaoDeForaSoUsaAPorta:
+    def test_a_extensao_feita_so_com_o_kit_acende_a_luz_do_controle_que_apertou(
+            self, lar_e1: Lugares, curto: Path) -> None:
+        pasta = _a_extensao_de_fora(curto / "fora")
+        assert kit.importacoes_de_dentro(pasta) == []
+        instalar(str(pasta), lugares=lar_e1)
+        _base._ligar_vendo("de-fora", lar_e1)
+        escritas: list[Any] = []
+
+        def luzes() -> list[str]:
+            return [p["uniq"] for m, p in escritas if m == "led.set"]
+
+        async def corrida() -> dict[str, list[tuple[str, list[str]]]]:
+            supervisor = _supervisor(lar_e1, escritas=escritas, procurar_bwrap=False,
+                                     prazo_da_apresentacao_s=30.0)
+            fonte = tv.FonteDeFora(tv.Teto())
+            supervisor.porta._arbitro = lambda: fonte
+            await supervisor.iniciar()
+            try:
+                await _ate(lambda: getattr(supervisor.estado_de("de-fora"), "estado", "")
+                           == "rodando" and supervisor.porta.le_os_botoes())
+                porta = supervisor.porta
+                acesas: dict[str, list[tuple[str, list[str]]]] = {}
+                for mesa, transportes in MESAS_E58.items():
+                    controles = _a_mesa(transportes)
+                    jogadores = {c["uniq"]: c["jogador"] for c in controles}
+                    soltos = {c["uniq"]: frozenset[str]() for c in controles}
+                    acesas[mesa] = []
+                    for controle in controles:
+                        antes = len(luzes())
+                        porta.botoes_do_tique(soltos, jogadores.get)
+                        porta.botoes_do_tique({**soltos, controle["uniq"]: frozenset({"cross"})},
+                                              jogadores.get)
+                        await _ate(lambda antes=antes: len(luzes()) > antes, prazo=10.0)
+                        await asyncio.sleep(0.05)
+                        porta.botoes_do_tique(soltos, jogadores.get)
+                        acesas[mesa].append((controle["uniq"], luzes()[antes:]))
+                return acesas
+            finally:
+                await supervisor.parar()
+
+        try:
+            resultado = asyncio.run(corrida())
+        except AssertionError as erro:
+            diario = sup.diario_da_extensao(lar_e1, "de-fora")
+            lido = diario.read_text(errors="replace")[-2000:] if diario.exists() else ""
+            raise AssertionError(f"{erro}; escritas={escritas[-5:]}; diário={lido}") from erro
+        for mesa, acesas in resultado.items():
+            for uniq, novas in acesas:
+                assert novas == [uniq], (mesa, uniq, novas)
+
+    def test_a_regua_do_kit_acha_cada_jeito_de_importar_por_dentro(self, tmp_path: Path) -> None:
+        (tmp_path / "testes").mkdir()
+        (tmp_path / "testes" / "test_x.py").write_text(POR_DENTRO, encoding="utf-8")
+        for escondida in (".venv", "__pycache__"):
+            (tmp_path / escondida).mkdir()
+            (tmp_path / escondida / "y.py").write_text(POR_DENTRO, encoding="utf-8")
+        (tmp_path / "quebrado.py").write_text("def (:\n", encoding="utf-8")
+        assert [str(a) for a in kit.importacoes_de_dentro(tmp_path)] == [
+            "testes/test_x.py:3 hefesto_dualsense4unix.core.events",
+            "testes/test_x.py:4 hefesto_dualsense4unix.interface",
+            "testes/test_x.py:5 hefesto_dualsense4unix.mods.porta",
+            "testes/test_x.py:7 hefesto_dualsense4unix.daemon.subsystems.poll",
+            "testes/test_x.py:9 hefesto_dualsense4unix.profiles.schema",
+            "testes/test_x.py:10 hefesto_dualsense4unix",
+        ]
+        argv = [sys.executable, "-I", str(ARQUIVO_DO_KIT), "fronteira", str(tmp_path)]
+        feito = subprocess.run(argv, capture_output=True, text=True, timeout=30)
+        assert feito.returncode == 1 and feito.stdout.count("importa o Hefesto por dentro") == 6
+        (tmp_path / "testes" / "test_x.py").unlink()
+        feito = subprocess.run(argv, capture_output=True, text=True, timeout=30)
+        assert (feito.returncode, feito.stdout) == (0, "")
+
+    def test_o_validar_recusa_o_codigo_que_importa_por_dentro_e_avisa_no_teste(
+            self, tmp_path: Path) -> None:
+        pasta = _nova(tmp_path)
+        limpo = _rodar("validar", str(pasta))
+        assert limpo.exit_code == 0 and "por dentro" not in limpo.output, limpo.output
+        linha = "from hefesto_dualsense4unix.core.events import EventBus\n"
+        servidor = pasta / "servidor.py"
+        original = servidor.read_text(encoding="utf-8")
+        servidor.write_text(linha + original, encoding="utf-8")
+        recusado = _rodar("validar", str(pasta))
+        assert recusado.exit_code == 1 and "servidor.py:1" in recusado.output, recusado.output
+        servidor.write_text(original, encoding="utf-8")
+        teste = pasta / "testes" / "test_servidor.py"
+        teste.write_text(linha + teste.read_text(encoding="utf-8"), encoding="utf-8")
+        avisado = _rodar("validar", str(pasta))
+        assert avisado.exit_code == 0, avisado.output
+        assert "testes/test_servidor.py:1" in avisado.output and "por dentro" in avisado.output
+
+    @pytest.mark.parametrize("tipo", ["processo", "lancador"])
+    def test_o_teste_do_molde_reprova_a_importacao_por_dentro(
+            self, tmp_path: Path, tipo: str) -> None:
+        pasta = tmp_path / f"hefesto-mod-{tipo}"
+        assert _rodar("novo", "de-fora", "--em", str(pasta), "--tipo", tipo).exit_code == 0
+        teste = next((pasta / "testes").glob("test_*.py"))
+        rodar = [sys.executable, "-I", "-c",
+                 "import runpy, sys; runpy.run_path(sys.argv[1])"
+                 "['test_a_extensao_so_importa_a_porta_do_hefesto']()", str(teste)]
+        assert subprocess.run(rodar, cwd=pasta, capture_output=True, timeout=30).returncode == 0
+        (pasta / "ajuda.py").write_text("import hefesto_dualsense4unix.core\n", encoding="utf-8")
+        assert subprocess.run(rodar, cwd=pasta, capture_output=True, timeout=30).returncode != 0
+
+
 class TestOsLeitoresTemTeto:
     def test_o_arquivo_passa_do_teto_e_o_aviso_diz_em_bytes(self, tmp_path: Path) -> None:
         arquivo = tmp_path / "grande.ini"

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import asyncio
 import contextlib
 import json
@@ -15,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-VERSAO_DO_KIT = 2
+VERSAO_DO_KIT = 3
 API_DA_PORTA = 2
 CODIGO_DO_PEDIDO_INVALIDO = -32003
 GOLPES_POR_PADRAO = 16
@@ -71,6 +72,7 @@ __all__ = [
     "PRAZO_DO_PREPARO_S",
     "VERSAO_DO_KIT",
     "Ambiente",
+    "ImportacaoDeDentro",
     "Leitura",
     "Porta",
     "PortaDeMentira",
@@ -81,6 +83,7 @@ __all__ = [
     "diario",
     "esperar_o_fim",
     "fim_pelo_sinal",
+    "importacoes_de_dentro",
     "ler_as_opcoes",
     "ler_com_teto",
     "lista_do_qsettings",
@@ -556,6 +559,69 @@ class PortaDeMentira:
                 escritor.close()
 
 
+PACOTE_DO_HEFESTO = "hefesto_dualsense4unix"
+A_PORTA_DO_KIT = "hefesto_dualsense4unix.mods.kit"
+_FORA_DA_FRONTEIRA = frozenset({"__pycache__", "venv", "node_modules", "build", "dist"})
+_IMPORTA_PELO_NOME = frozenset({"import_module", "__import__", "importorskip"})
+
+
+@dataclass(frozen=True)
+class ImportacaoDeDentro:
+    arquivo: str
+    linha: int
+    modulo: str
+
+    def __str__(self) -> str:
+        return f"{self.arquivo}:{self.linha} {self.modulo}"
+
+
+def _de_dentro(modulo: str) -> bool:
+    if modulo != PACOTE_DO_HEFESTO and not modulo.startswith(f"{PACOTE_DO_HEFESTO}."):
+        return False
+    return modulo != A_PORTA_DO_KIT and not modulo.startswith(f"{A_PORTA_DO_KIT}.")
+
+
+def _modulos_do_no(no: ast.AST) -> list[str]:
+    if isinstance(no, ast.Import):
+        return [apelido.name for apelido in no.names]
+    if isinstance(no, ast.ImportFrom):
+        if no.level or not no.module:
+            return []
+        if A_PORTA_DO_KIT.startswith(f"{no.module}."):
+            return [f"{no.module}.{apelido.name}" for apelido in no.names]
+        return [no.module]
+    if isinstance(no, ast.Call) and no.args:
+        nome = no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", "")
+        primeiro = no.args[0]
+        if nome in _IMPORTA_PELO_NOME and isinstance(primeiro, ast.Constant) \
+                and isinstance(primeiro.value, str):
+            return [primeiro.value]
+    return []
+
+
+def importacoes_de_dentro(pasta: str | Path) -> list[ImportacaoDeDentro]:
+    raiz = Path(pasta)
+    achadas: list[ImportacaoDeDentro] = []
+    for onde, pastas, arquivos in os.walk(raiz):
+        pastas[:] = sorted(
+            p for p in pastas if not p.startswith(".") and p not in _FORA_DA_FRONTEIRA
+            and not os.path.exists(os.path.join(onde, p, "pyvenv.cfg")))
+        for nome in sorted(arquivos):
+            if not nome.endswith(".py"):
+                continue
+            caminho = Path(onde) / nome
+            try:
+                arvore = ast.parse(caminho.read_bytes(), filename=str(caminho))
+            except (OSError, SyntaxError, ValueError):
+                continue
+            relativo = caminho.relative_to(raiz).as_posix()
+            for no in ast.walk(arvore):
+                linha = getattr(no, "lineno", 0)
+                achadas.extend(ImportacaoDeDentro(relativo, linha, modulo)
+                               for modulo in _modulos_do_no(no) if _de_dentro(modulo))
+    return sorted(achadas, key=lambda a: (a.arquivo, a.linha, a.modulo))
+
+
 def rodar(principal: Callable[[Ambiente], Coroutine[Any, Any, Any]]) -> int:
     try:
         ambiente = ambiente_do_hefesto()
@@ -574,5 +640,10 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["versao"]:
         print(VERSAO_DO_KIT)
         raise SystemExit(0)
-    diario("uso: `python3 hefesto_mod.py versao`")
+    if sys.argv[1:2] == ["fronteira"] and len(sys.argv) <= 3:
+        achadas = importacoes_de_dentro(sys.argv[2] if len(sys.argv) == 3 else ".")
+        for achada in achadas:
+            print(f"importa o Hefesto por dentro: {achada}")
+        raise SystemExit(1 if achadas else 0)
+    diario("uso: `python3 hefesto_mod.py versao` ou `python3 hefesto_mod.py fronteira [pasta]`")
     raise SystemExit(2)

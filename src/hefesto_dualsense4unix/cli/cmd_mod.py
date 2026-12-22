@@ -553,13 +553,38 @@ def _o_kit_da_pasta(pasta: Path) -> int | None:
     return int(achou.group(1)) if achou else 0
 
 
-def os_defeitos_da_pasta(pasta: Path) -> tuple[Any, list[str]]:
+PASTAS_DE_PROVA = frozenset({"testes", "tests", "test", "mockup", "ferramentas"})
+
+
+def _e_de_prova(arquivo: str) -> bool:
+    partes = arquivo.split("/")
+    nome = partes[-1]
+    return bool(PASTAS_DE_PROVA.intersection(partes[:-1])) or nome == "conftest.py" or (
+        nome.startswith("test_") or nome.endswith("_test.py"))
+
+
+def as_importacoes_de_dentro(pasta: Path) -> tuple[list[str], list[str]]:
+    from hefesto_dualsense4unix.mods.kit.hefesto_mod import importacoes_de_dentro
+
+    defeitos: list[str] = []
+    avisos: list[str] = []
+    for achada in importacoes_de_dentro(pasta):
+        if _e_de_prova(achada.arquivo):
+            avisos.append(f"{achada.arquivo}:{achada.linha} importa {achada.modulo} por dentro; "
+                          "o teste e a ferramenta alcançam o Hefesto pela porta.")
+        else:
+            defeitos.append(f"{achada.arquivo}:{achada.linha} importa {achada.modulo}: o código "
+                            "da extensão alcança o Hefesto só pela porta.")
+    return defeitos, avisos
+
+
+def os_defeitos_da_pasta(pasta: Path) -> tuple[Any, list[str], list[str]]:
     from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, _conferir_o_lancador
     from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT
     from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
 
     manifesto = ler_manifesto(pasta)
-    defeitos: list[str] = []
+    defeitos, avisos = as_importacoes_de_dentro(pasta)
     try:
         _conferir_o_lancador(manifesto, pasta)
     except InstalacaoRecusadaError as recusa:
@@ -580,7 +605,7 @@ def os_defeitos_da_pasta(pasta: Path) -> tuple[Any, list[str]]:
         defeitos.append(
             f"o hefesto_mod.py da pasta é o kit {da_pasta} e este Hefesto traz o {do_pacote}: "
             "copie o arquivo de novo.")
-    return manifesto, defeitos
+    return manifesto, defeitos, avisos
 
 
 @app.command("validar")
@@ -595,10 +620,12 @@ def cmd_validar(
     from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, pedidos_do_sim
 
     try:
-        manifesto, defeitos = os_defeitos_da_pasta(pasta)
+        manifesto, defeitos, avisos = os_defeitos_da_pasta(pasta)
     except ManifestoRecusadoError as exc:
         _dizer(exc.frase, "red")
         raise typer.Exit(code=1) from exc
+    for aviso in avisos:
+        _dizer(aviso, "yellow")
     for defeito in defeitos:
         _dizer(defeito, "red")
     if defeitos:

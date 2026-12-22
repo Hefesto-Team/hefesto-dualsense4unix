@@ -26,6 +26,10 @@ Lê o manifesto como o instalador o lê e diz a frase do que está errado: campo
 porta que este Hefesto não fala, arquivo do processo que falta na pasta, `hefesto_mod.py` de uma
 versão mais velha que a deste Hefesto. Nada é instalado.
 
+O Hefesto se alcança só pela porta: o `mod validar` recusa o código da extensão que importa
+`hefesto_dualsense4unix` por dentro (fora do kit) e aponta, com arquivo e linha, a importação nos testes e nas
+ferramentas. O teste do molde roda a mesma régua, `python3 hefesto_mod.py fronteira`, no CI da extensão.
+
 ## 3. Instalar e ligar
 
     hefesto-dualsense4unix mod instalar hefesto-mod-minha-luz
@@ -51,6 +55,7 @@ extensão, a linha mais nova primeiro.
 | `PortaDeMentira` | uma porta de verdade num socket de mentira, com quatro controles (dois no cabo, dois no rádio), que anota cada pedido |
 | `Ambiente`, `SemPortaError` | o que o `ambiente_do_hefesto` devolve (a porta, a ficha, o id, as pastas de dados e de opções); sem a porta e a ficha, ele levanta `SemPortaError` |
 | `xdg` | a pasta de uma variável XDG, com o padrão quando ela falta ou não é absoluta |
+| `importacoes_de_dentro`, `ImportacaoDeDentro` | a régua da fronteira: cada importação de `hefesto_dualsense4unix` fora do kit na pasta, com arquivo e linha (`[]` quando não há) |
 | `API_DA_PORTA`, `VERSAO_DO_KIT` | a versão da porta que o kit fala e a do próprio kit |
 | `recusa_do_gatilho`, `recusa_do_padrao`, `CODIGO_DO_PEDIDO_INVALIDO` | a frase com que a porta recusaria um `gatilho.set` ou um padrão de `haptica.registrar` e `som.registrar` (`None` quando ela aceita), e o código da recusa; a `PortaDeMentira` recusa os mesmos pedidos |
 | `MODOS_DO_GATILHO`, `FIM_DEPOIS_DO_INICIO`, `MODOS_DE_DEPURACAO_DO_GATILHO` | os modos do gatilho com a faixa de cada parâmetro, os modos em que o fim vem depois do início e os modos de depuração que o `Custom` recusa |

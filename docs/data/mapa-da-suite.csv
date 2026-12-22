@@ -12,7 +12,7 @@
 "tests/unit/test_cabo_e_portas.py","cabo-e-portas",6915,335,"cabo-e-portas",16,"aba08-conexoes",5,"area"
 "tests/unit/test_catraca_da_suite.py","catraca-da-suite",1667,79,"catraca-da-suite",23,"janela-e-bandeja",6,"area"
 "tests/unit/test_entrada_do_controle.py","entrada-do-controle",9331,354,"haptica-e-vibracao",15,"entrada-do-controle",13,"area"
-"tests/unit/test_extensoes.py","extensoes",21698,939,"extensoes",19,"mouse-e-teclado",15,"area"
+"tests/unit/test_extensoes.py","extensoes",21856,943,"extensoes",19,"mouse-e-teclado",15,"area"
 "tests/unit/test_gatilho_e_luz.py","gatilho-e-luz",8577,439,"gatilho-e-luz",13,"pads-virtuais",8,"area"
 "tests/unit/test_haptica_e_vibracao.py","haptica-e-vibracao",9043,386,"haptica-e-vibracao",18,"som-saida",8,"area"
 "tests/unit/test_install_e_sistema.py","install-e-sistema",8422,415,"install-e-sistema",17,"janela-e-bandeja",8,"area"

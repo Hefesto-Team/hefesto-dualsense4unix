@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import hefesto_mod as kit  # noqa: E402
 import leitor  # noqa: E402
 
 MANIFESTO = json.loads(
@@ -46,3 +47,7 @@ def test_o_leitor_imprime_o_json_que_o_hefesto_le(tmp_path: Path) -> None:
         [sys.executable, "-I", str(Path(leitor.__file__))], capture_output=True, text=True,
         env={"HOME": str(tmp_path)}, check=True, timeout=30)
     assert len(json.loads(feito.stdout)["jogos"]) == 2
+
+
+def test_a_extensao_so_importa_a_porta_do_hefesto() -> None:
+    assert kit.importacoes_de_dentro(Path(__file__).resolve().parent.parent) == []
