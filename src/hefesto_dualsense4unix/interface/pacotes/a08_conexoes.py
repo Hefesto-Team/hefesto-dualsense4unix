@@ -1661,7 +1661,7 @@ def receptor_descobrir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "receptor-cancelar")
 def receptor_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    _DESCOBERTA.cancelar()
+    _DESCOBERTA.cancelar(time.monotonic())
     _WIFI_NO_GESTO.clear()
 
 
@@ -3520,6 +3520,7 @@ def _a_saude_do_wifi(rede: dict[str, Any], usb3: bool) -> tuple[Any, str, str]:
 
 _DESCOBERTA = receptor_sem_fio.Descoberta()
 RELER_A_PORTA_NO_GESTO_S = 2.0
+TETO_DA_LEITURA_NO_GESTO_S = 10.0
 CONFERENCIAS_S = 1.0
 _VISTO_NO_GESTO: dict[str, dict[str, Any]] = {}
 _GRAVAR_A_BANDA: Callable[[Any], Any] | None = None
@@ -4663,11 +4664,15 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
     para_id, rotulo_do_tipo = _tipos_de_radio()
     receptores = _dicionario(st.get("radio_receptores"))
     if _DESCOBERTA.chave in _WIFI_NO_GESTO:
+        leitura = "wifi"
         na_porta = _o_wifi_esta_ligado(_WIFI_NO_GESTO[_DESCOBERTA.chave][0], redes_lidas)
     else:
+        leitura = "mesa-do-gesto"
         na_porta = (None if mesa is None else
                     any(_chave_do_radio(r) == _DESCOBERTA.chave
                         for r in getattr(mesa, "radios", ()) or ()))
+    if _DESCOBERTA.sem_leitura(leitura, em_fundo.pendurada(leitura, TETO_DA_LEITURA_NO_GESTO_S)):
+        na_porta = None
     _andar_a_descoberta(ar, time.monotonic(), na_porta)
     vizinhos = []
     for r in getattr(mesa, "radios", ()) or ():

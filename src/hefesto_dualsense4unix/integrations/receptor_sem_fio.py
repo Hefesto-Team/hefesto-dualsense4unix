@@ -367,6 +367,7 @@ PASSO_NADA = "nada"
 ESPERA_DA_MEDIDA_S = 25.0
 CANAIS_MINIMOS_DA_BANDA = 3
 ESPERA_DO_GESTO_S = 300.0
+ESPERA_LONGA_S = 20.0
 CANAIS_DA_REGUA = 79
 
 CANAIS_QUE_PROVAM_O_SALTO = 6
@@ -375,6 +376,9 @@ ESPERA_ATE_O_MAPA_SOLTAR_S = 60.0
 CAUSA_SEM_MAPA = "sem-mapa"
 CAUSA_SALTA = "salta"
 CAUSA_SEM_MUDANCA = "sem-mudanca"
+CAUSA_NAO_VOLTOU = "nao-voltou"
+CAUSA_NAO_SAIU = "nao-saiu"
+CAUSA_DO_PRAZO = {PASSO_PONHA: CAUSA_NAO_VOLTOU, PASSO_TIRE: CAUSA_NAO_SAIU}
 
 
 def banda_por_eliminacao(
@@ -449,16 +453,38 @@ class Descoberta:
     guardada: bool = False
     causa: str = ""
     canais: tuple[int, ...] = ()
+    longa: bool = False
+    pendurada: str = ""
     _com_desde: float = 0.0
 
     @property
     def ativa(self) -> bool:
         return bool(self.chave) and self.passo not in ("", PASSO_ACHOU, PASSO_NADA)
 
+    def _contar(self, passo: str, agora: float | None, motivo: str) -> None:
+        logger.info("descoberta_passo", chave=self.chave, de=self.passo, passo=passo,
+                    desde=None if agora is None else round(agora - self.desde, 1),
+                    causa=self.causa, motivo=motivo)
+
+    def _trocar(self, passo: str, agora: float, motivo: str) -> None:
+        self._contar(passo, agora, motivo)
+        self.passo, self.desde, self.longa = passo, agora, False
+
+    def sem_leitura(self, leitura: str, em_voo_s: float | None) -> bool:
+        if em_voo_s is None or not self.ativa:
+            self.pendurada = ""
+            return False
+        if self.pendurada != leitura:
+            self.pendurada = leitura
+            logger.warning("descoberta_leitura_pendurada", chave=self.chave, passo=self.passo,
+                           leitura=leitura, em_voo_s=round(em_voo_s, 1))
+        return True
+
     def iniciar(self, chave: str, agora: float) -> None:
-        self.chave, self.passo, self.desde = chave, PASSO_TIRE, agora
+        self.chave, self.passo, self.desde = chave, "", agora
         self.sem, self.com, self.banda, self.guardada = {}, {}, None, False
         self.causa, self.canais = "", ()
+        self._trocar(PASSO_TIRE, agora, "gesto")
 
     def andar(
         self,
@@ -471,20 +497,25 @@ class Descoberta:
         if self.passo in (PASSO_TIRE, PASSO_PONHA):
             esperado = self.passo == PASSO_PONHA
             if presente is not None and presente == esperado:
-                self.passo = PASSO_MEDINDO_COM if esperado else PASSO_MEDINDO_SEM
-                self.desde = self._com_desde = agora
+                self._trocar(PASSO_MEDINDO_COM if esperado else PASSO_MEDINDO_SEM, agora,
+                             "presença")
+                self._com_desde = agora
                 if esperado:
                     self.com = {}
                 else:
                     self.sem = {}
             elif agora >= self.desde + ESPERA_DO_GESTO_S:
-                self.cancelar()
+                self.cancelar(agora, CAUSA_DO_PRAZO[self.passo],
+                              "prazo" if presente is not None else "prazo sem leitura")
+            elif not self.longa and agora >= self.desde + ESPERA_LONGA_S:
+                self._contar(self.passo, agora, "espera longa")
+                self.longa = True
             return
         if self.passo == PASSO_MEDINDO_SEM and presente is True:
-            self.passo, self.desde = PASSO_TIRE, agora
+            self._trocar(PASSO_TIRE, agora, "presença")
             return
         if self.passo == PASSO_MEDINDO_COM and presente is False:
-            self.passo, self.desde = PASSO_PONHA, agora
+            self._trocar(PASSO_PONHA, agora, "presença")
             return
         if agora < self.desde + ESPERA_DA_MEDIDA_S:
             return
@@ -495,7 +526,7 @@ class Descoberta:
                 self.sem[adaptador] = (None if antes is None or canais is None else tuple(sorted(
                     set(antes) & set(canais))))
             if agora >= self.desde + ESPERA_ATE_O_MAPA_SOLTAR_S:
-                self.passo, self.desde = PASSO_PONHA, agora
+                self._trocar(PASSO_PONHA, agora, "medida")
             return
         for adaptador, canais in lido.items():
             antes = self.com.get(adaptador)
@@ -506,14 +537,18 @@ class Descoberta:
                 and agora < self._com_desde + ESPERA_ATE_O_MAPA_MUDAR_S):
             return
         self.banda, self.causa, self.canais = resposta.banda, resposta.causa, resposta.canais
-        self.passo, self.desde = (PASSO_ACHOU if self.banda else PASSO_NADA), agora
+        self._trocar(PASSO_ACHOU if self.banda else PASSO_NADA, agora, "medida")
         logger.info("faixa_do_receptor_medida", chave=self.chave, banda=self.banda,
                     causa=self.causa or "achou", canais_novos=len(self.canais),
                     sem=[None if v is None else len(v) for v in self.sem.values()],
                     com=[None if v is None else len(v) for v in self.com.values()])
 
-    def cancelar(self) -> None:
-        self.chave, self.passo, self.banda = "", "", None
+    def cancelar(self, agora: float | None = None, causa: str = "",
+                 motivo: str = "gesto") -> None:
+        if self.chave:
+            self.causa = causa
+            self._contar("", agora, motivo)
+        self.chave, self.passo, self.banda, self.longa, self.pendurada = "", "", None, False, ""
 
 
 FRASE_DO_PASSO = {
@@ -556,12 +591,17 @@ __all__ = [
     "BOTAO_DE_COMECAR",
     "BURACOS_QUE_SOFREM",
     "CANAIS_QUE_PROVAM_O_SALTO",
+    "CAUSA_DO_PRAZO",
+    "CAUSA_NAO_SAIU",
+    "CAUSA_NAO_VOLTOU",
     "CAUSA_SALTA",
     "CAUSA_SEM_MAPA",
     "CAUSA_SEM_MUDANCA",
     "ESPECIE",
     "ESPERA_ATE_O_MAPA_MUDAR_S",
     "ESPERA_ATE_O_MAPA_SOLTAR_S",
+    "ESPERA_DO_GESTO_S",
+    "ESPERA_LONGA_S",
     "FALA_DO_PASSO",
     "FRASE_DA_CAUSA",
     "FRASE_DO_PASSO",

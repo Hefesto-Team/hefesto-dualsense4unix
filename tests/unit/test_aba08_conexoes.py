@@ -5328,3 +5328,164 @@ def test_nenhum_dos_sete_e_o_monte_c(pac, a08) -> None:
         if not p.chamadas and nome not in a08.SEM_ECO:
             mentirosos.append(nome)
     assert mentirosos == []
+
+
+CHAVE_DO_DONGLE = "1a86:e429"
+
+
+def _sem_mapa() -> dict[str, tuple[int, ...] | None]:
+    return {}
+
+
+def _ate_o_ponha(d: Any, t0: float = 0.0) -> float:
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+
+    d.iniciar(CHAVE_DO_DONGLE, t0)
+    d.andar(t0 + 1, _sem_mapa, False)
+    d.andar(t0 + 1 + rsf.ESPERA_ATE_O_MAPA_SOLTAR_S, _sem_mapa, False)
+    assert d.passo == rsf.PASSO_PONHA
+    return t0 + 1 + rsf.ESPERA_ATE_O_MAPA_SOLTAR_S
+
+
+def _passos(logs: list[dict[str, Any]]) -> list[tuple[str, str, str]]:
+    return [(e["de"], e["passo"], e["motivo"]) for e in logs if e["event"] == "descoberta_passo"]
+
+
+def test_o_receptor_que_nao_volta_espera_longa_e_cancela_dizendo_por_que() -> None:
+    import structlog
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+
+    d = rsf.Descoberta()
+    t = _ate_o_ponha(d)
+    with structlog.testing.capture_logs() as logs:
+        d.andar(t + rsf.ESPERA_LONGA_S - 1, _sem_mapa, False)
+        assert not d.longa
+        d.andar(t + rsf.ESPERA_LONGA_S, _sem_mapa, False)
+        assert d.longa and d.passo == rsf.PASSO_PONHA and d.ativa
+        d.andar(t + rsf.ESPERA_DO_GESTO_S, _sem_mapa, False)
+    assert (d.passo, d.chave, d.causa) == ("", "", rsf.CAUSA_NAO_VOLTOU)
+    assert not d.longa
+    assert _passos(logs) == [(rsf.PASSO_PONHA, rsf.PASSO_PONHA, "espera longa"),
+                             (rsf.PASSO_PONHA, "", "prazo")]
+    assert logs[-1]["causa"] == rsf.CAUSA_NAO_VOLTOU and logs[-1]["chave"] == CHAVE_DO_DONGLE
+
+
+def test_o_receptor_que_nao_sai_cancela_com_a_causa_dele() -> None:
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+
+    d = rsf.Descoberta()
+    d.iniciar(CHAVE_DO_DONGLE, 0.0)
+    d.andar(rsf.ESPERA_LONGA_S, _sem_mapa, True)
+    assert d.longa and d.passo == rsf.PASSO_TIRE
+    d.andar(rsf.ESPERA_DO_GESTO_S, _sem_mapa, True)
+    assert (d.passo, d.causa) == ("", rsf.CAUSA_NAO_SAIU)
+
+
+def test_o_botao_cancelar_nao_deixa_causa_e_o_recomeco_limpa_a_espera() -> None:
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+
+    d = rsf.Descoberta()
+    t = _ate_o_ponha(d)
+    d.andar(t + rsf.ESPERA_LONGA_S, _sem_mapa, False)
+    d.cancelar(t + 30)
+    assert (d.passo, d.causa, d.longa) == ("", "", False)
+    d.iniciar(CHAVE_DO_DONGLE, 500.0)
+    assert (d.passo, d.causa, d.longa, d.desde) == (rsf.PASSO_TIRE, "", False, 500.0)
+
+
+def test_cada_troca_de_passo_vai_ao_diario_do_comeco_ao_fim() -> None:
+    import structlog
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+
+    d = rsf.Descoberta()
+    with structlog.testing.capture_logs() as logs:
+        t = _ate_o_ponha(d)
+        d.andar(t + 2, _sem_mapa, True)
+        d.andar(t + 2 + rsf.ESPERA_ATE_O_MAPA_MUDAR_S, _sem_mapa, True)
+    assert _passos(logs) == [
+        ("", rsf.PASSO_TIRE, "gesto"),
+        (rsf.PASSO_TIRE, rsf.PASSO_MEDINDO_SEM, "presença"),
+        (rsf.PASSO_MEDINDO_SEM, rsf.PASSO_PONHA, "medida"),
+        (rsf.PASSO_PONHA, rsf.PASSO_MEDINDO_COM, "presença"),
+        (rsf.PASSO_MEDINDO_COM, rsf.PASSO_NADA, "medida"),
+    ]
+    assert all(e["chave"] == CHAVE_DO_DONGLE for e in logs if e["event"] == "descoberta_passo")
+    assert [e["desde"] for e in logs if e["event"] == "descoberta_passo"][1:3] == [
+        1.0, rsf.ESPERA_ATE_O_MAPA_SOLTAR_S]
+
+
+def _no_ponha_na_tela(a08_lista: Any, monkeypatch: pytest.MonkeyPatch, radios: tuple[Any, ...]
+                      ) -> Any:
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+    from hefesto_dualsense4unix.integrations.mesa_de_radio import Mesa
+
+    _montar(a08_lista, monkeypatch)
+    mesa = Mesa(radios=radios)
+    monkeypatch.setattr(a08_lista, "_mesa_do_radio", lambda recarregar=False: mesa)
+    monkeypatch.setattr(a08_lista, "_WIFI_NO_GESTO", {})
+    d = rsf.Descoberta()
+    monkeypatch.setattr(a08_lista, "_DESCOBERTA", d)
+    _ate_o_ponha(d, time.monotonic() - 100)
+    return d
+
+
+def test_o_receptor_que_volta_noutra_porta_anda_para_a_medida(
+    a08_lista: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+    from hefesto_dualsense4unix.integrations.mesa_de_radio import RadioUsb
+
+    outra_porta = RadioUsb(no="/sys/bus/usb/devices/3-2", vid="1a86", pid="e429", busnum=3,
+                           devpath="2")
+    d = _no_ponha_na_tela(a08_lista, monkeypatch, (outra_porta,))
+    _cena(a08_lista, _estado({}))
+    assert d.passo == rsf.PASSO_MEDINDO_COM
+
+
+def test_a_leitura_pendurada_passa_do_teto_e_nao_vale_o_valor_velho(
+    a08_lista: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import structlog
+    from hefesto_dualsense4unix.integrations import receptor_sem_fio as rsf
+    from hefesto_dualsense4unix.integrations.mesa_de_radio import RadioUsb
+    from hefesto_dualsense4unix.interface.pacotes import em_fundo
+
+    velho = RadioUsb(no="/sys/bus/usb/devices/1-4", vid="1a86", pid="e429", busnum=1,
+                     devpath="4")
+    d = _no_ponha_na_tela(a08_lista, monkeypatch, (velho,))
+    monkeypatch.setattr(em_fundo, "_FUNDO_EM_VOO", {"mesa-do-gesto"})
+    monkeypatch.setattr(em_fundo, "_VOO_DESDE", {
+        "mesa-do-gesto": time.monotonic() - a08_lista.TETO_DA_LEITURA_NO_GESTO_S - 1})
+    with structlog.testing.capture_logs() as logs:
+        _cena(a08_lista, _estado({}))
+        _cena(a08_lista, _estado({}))
+    assert d.passo == rsf.PASSO_PONHA
+    pendurada = [e for e in logs if e["event"] == "descoberta_leitura_pendurada"]
+    assert len(pendurada) == 1 and pendurada[0]["leitura"] == "mesa-do-gesto"
+    assert em_fundo.pendurada("mesa-do-gesto", a08_lista.TETO_DA_LEITURA_NO_GESTO_S)
+    em_fundo._VOO_DESDE["mesa-do-gesto"] = time.monotonic()
+    assert em_fundo.pendurada("mesa-do-gesto", a08_lista.TETO_DA_LEITURA_NO_GESTO_S) is None
+    em_fundo._FUNDO_EM_VOO.discard("mesa-do-gesto")
+    _cena(a08_lista, _estado({}))
+    assert d.passo == rsf.PASSO_MEDINDO_COM
+
+
+def test_o_voo_que_pendura_tem_idade_e_some_quando_a_leitura_volta(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.interface.pacotes import em_fundo
+
+    monkeypatch.setattr(em_fundo, "LER_NA_HORA", False)
+    monkeypatch.setattr(em_fundo, "_FUNDO", {})
+    monkeypatch.setattr(em_fundo, "_FUNDO_EM_VOO", set())
+    monkeypatch.setattr(em_fundo, "_VOO_DESDE", {})
+    monkeypatch.setattr(em_fundo, "_GERACAO", {})
+    solta = threading.Event()
+    assert em_fundo.em_fundo("pendura", lambda: solta.wait(5) and "lido", 0.0) is None
+    try:
+        assert _esperar(lambda: em_fundo.pendurada("pendura", 0.0))
+        assert em_fundo.pendurada("pendura", 60.0) is None
+    finally:
+        solta.set()
+    assert _esperar(lambda: "pendura" not in em_fundo._FUNDO_EM_VOO)
+    assert em_fundo.pendurada("pendura", 0.0) is None and not em_fundo._VOO_DESDE

@@ -14,6 +14,7 @@ from . import fios, perfil
 
 _FUNDO: dict[str, tuple[float, Any]] = {}
 _FUNDO_EM_VOO: set[str] = set()
+_VOO_DESDE: dict[str, float] = {}
 _TRAVA_DO_FUNDO = threading.Lock()
 _GERACAO: dict[str, int] = {}
 LER_NA_HORA = False
@@ -27,6 +28,7 @@ def em_fundo(chave: str, ler: Callable[[], Any], validade_s: float) -> Any:
         if (visto is not None and agora - visto[0] < validade_s) or chave in _FUNDO_EM_VOO:
             return None if visto is None else visto[1]
         _FUNDO_EM_VOO.add(chave)
+        _VOO_DESDE[chave] = agora
         geracao = _GERACAO.get(chave, 0)
 
     def trabalhar() -> None:
@@ -38,6 +40,7 @@ def em_fundo(chave: str, ler: Callable[[], Any], validade_s: float) -> Any:
             fresca = _GERACAO.get(chave, 0) == geracao
             _FUNDO[chave] = (time.monotonic() if fresca else VENCIDA, valor)
             _FUNDO_EM_VOO.discard(chave)
+            _VOO_DESDE.pop(chave, None)
 
     if LER_NA_HORA:
         trabalhar()
@@ -53,6 +56,15 @@ def esquecer(*chaves: str) -> None:
             visto = _FUNDO.get(chave)
             if visto is not None:
                 _FUNDO[chave] = (VENCIDA, visto[1])
+
+
+def pendurada(chave: str, teto_s: float) -> float | None:
+    with _TRAVA_DO_FUNDO:
+        desde = _VOO_DESDE.get(chave) if chave in _FUNDO_EM_VOO else None
+    if desde is None:
+        return None
+    em_voo = time.monotonic() - desde
+    return em_voo if em_voo > teto_s else None
 
 
 def lido(chave: str) -> Any:
