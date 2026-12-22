@@ -167,9 +167,9 @@
     },
     {
       "o_que": "o desenho sem viewBox sai do contrato e é acusado",
-      "arquivo": "assets/control-svg/generico.svg",
-      "de": "viewBox=\"-0.07 -5.6 108.62 69.06\"",
-      "para": "data-vista=\"-0.07 -5.6 108.62 69.06\"",
+      "arquivo": "assets/control-svg/steam.svg",
+      "de": "viewBox=\"-6.59 -5.67 224.47 90.81\"",
+      "para": "data-vista=\"-6.59 -5.67 224.47 90.81\"",
       "antigos": [],
       "sairam": [
         "tests/unit/test_portao_desenho.py::test_todo_desenho_cumpre_o_contrato"
