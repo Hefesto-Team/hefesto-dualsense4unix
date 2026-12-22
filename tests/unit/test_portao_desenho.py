@@ -1227,7 +1227,7 @@ def _medir_no_webkit(pagina: Path, passos: list[str], folha_do_tema: str, espera
     return [json.loads(x) for x in lido]
 
 
-def _plasticos_do_csv() -> dict[str, str]:
+def _tons_das_31_cores() -> dict[str, str]:
     import csv
 
     from hefesto_dualsense4unix.integrations import cor_do_plastico
@@ -1238,7 +1238,11 @@ def _plasticos_do_csv() -> dict[str, str]:
             if linha["zona"] == "casca_esq" or linha["id"] not in tons:
                 tons[linha["id"]] = cor_do_plastico.tom_para_a_borda(linha["hex"])
     assert len(tons) == 31, sorted(tons)
-    return {i: c for i, c in tons.items() if c}
+    return tons
+
+
+def _plasticos_do_csv() -> dict[str, str]:
+    return {i: c for i, c in _tons_das_31_cores().items() if c}
 
 
 @pytest.mark.parametrize("tema", ["escuro", "claro"])
@@ -1363,7 +1367,7 @@ def test_a_linha_do_dono_do_tom_de_toda_cor_aparece_nos_dois_temas(tema) -> None
     from hefesto_dualsense4unix.interface import onde
     from hefesto_dualsense4unix.interface.pacotes.a04_iluminacao import tinta_da_linha
 
-    cores = _plasticos_do_csv()
+    cores = _tons_das_31_cores()
     nomes = sorted(cores)
     tintas = {}
     for i, nome in enumerate(nomes):
