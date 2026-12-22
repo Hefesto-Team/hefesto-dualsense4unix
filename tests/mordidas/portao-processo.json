@@ -44,6 +44,16 @@
       "antigos": [
         "tests/unit/test_simbolico_do_painel.py"
       ]
+    },
+    {
+      "o_que": "o site leva o arquivo do buscador com qualquer nome",
+      "arquivo": "scripts/github/montar_pagina.py",
+      "de": "if not re.fullmatch(r\"google[0-9a-f]{8,32}\\.html\", nome):",
+      "para": "if not re.fullmatch(r\".*\\.html\", nome):",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_processo.py::test_o_site_leva_o_arquivo_do_google_so_com_nome_valido"
+      ]
     }
   ],
   "nao_mordem": []
