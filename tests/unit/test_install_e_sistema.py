@@ -608,6 +608,97 @@ def test_todo_modulo_que_chama_tem_a_copia() -> None:
     assert chamam and chamam == sorted(set(chamam) & set(_somas()))
 
 
+BOOTSTRAP = RAIZ / "scripts" / "dev_bootstrap.sh"
+
+
+TEXTO_ENTRE_ASPAS = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*\"""")
+
+
+def _codigo_sem_texto(caminho: Path) -> list[tuple[int, str]]:
+    return [(numero, re.sub(r"(^|\s)#.*", "", TEXTO_ENTRE_ASPAS.sub("", linha)))
+            for numero, linha in enumerate(caminho.read_text(encoding="utf-8").splitlines(), 1)]
+
+
+def test_o_caminho_de_quem_chega_nao_chama_sudo() -> None:
+    chamadas = [f"{caminho.name}:{numero}: {codigo.strip()}"
+                for caminho in (BOOTSTRAP, RAIZ / "run.sh")
+                for numero, codigo in _codigo_sem_texto(caminho) if re.search(r"\bsudo\b", codigo)]
+    assert chamadas == []
+
+
+def _binario(pasta: Path, nome: str, corpo: str) -> None:
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / nome).write_text(f"#!/bin/sh\n{corpo}\n", encoding="utf-8")
+    (pasta / nome).chmod(0o755)
+
+
+def _bootstrap(tmp_path: Path, *argumentos: str) -> subprocess.CompletedProcess[str]:
+    binarios = tmp_path / "bin"
+    livro = tmp_path / "livro-do-sudo"
+    _binario(binarios, "pkg-config", "exit 1")
+    _binario(binarios, "python3", "exit 7")
+    _binario(binarios, "sudo", f'printf "%s\\n" "$*" >> {livro}; exit 1')
+    release = tmp_path / "os-release"
+    release.write_text("ID=ubuntu\nID_LIKE=debian\n", encoding="utf-8")
+    ambiente = {"PATH": f"{binarios}:/usr/bin:/bin", "HOME": str(tmp_path),
+                "HEFESTO_DUALSENSE4UNIX_OS_RELEASE": str(release)}
+    return subprocess.run(["bash", str(BOOTSTRAP), *argumentos], cwd=tmp_path, env=ambiente,
+                          capture_output=True, text=True, timeout=60)
+
+
+def test_sem_perguntar_o_que_falta_no_sistema_para_com_o_comando(tmp_path: Path) -> None:
+    parado = _bootstrap(tmp_path, "--sem-perguntar")
+    assert parado.returncode == 1
+    assert "sudo apt install libhidapi-dev libhidapi-hidraw0 libudev-dev libxi-dev" in parado.stderr
+    assert "[2/4]" not in parado.stdout and not (tmp_path / "livro-do-sudo").exists()
+    segue = _bootstrap(tmp_path)
+    assert "[2/4]" in segue.stdout and segue.returncode == 7
+
+
+def _o_passo_de_quem_chega() -> tuple[dict[str, Any], str]:
+    import yaml
+
+    trabalho = yaml.safe_load((RAIZ / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]["quem-chega"]
+    return trabalho, next(passo["run"] for passo in trabalho["steps"] if "dev_bootstrap.sh" in passo.get("run", ""))
+
+
+def test_o_ci_mede_do_clone_ao_teste_da_area_em_trinta_minutos() -> None:
+    trabalho, roteiro = _o_passo_de_quem_chega()
+    assert trabalho["timeout-minutes"] <= 30
+    for pedaco in ("git clone", "dev_bootstrap.sh --with-tray --sem-perguntar",
+                   "HEFESTO_DUALSENSE4UNIX_DEV_DURATION=20 xvfb-run -a ./run.sh --dev",
+                   "rodar-a-suite.sh tests/unit/test_perfis.py", "-le 1800", "GITHUB_STEP_SUMMARY"):
+        assert pedaco in roteiro
+    assert "HEFESTO_NA_TELA" not in roteiro
+
+
+def test_o_passo_que_pede_senha_reprova_o_ci_de_quem_chega(tmp_path: Path) -> None:
+    _, roteiro = _o_passo_de_quem_chega()
+    ferramentas = tmp_path / "ferramentas"
+    ferramentas.mkdir()
+    for nome in ("bash", "sh", "git", "awk", "find", "grep", "tee", "wc", "cat", "tail", "chmod", "mkdir",
+                 "printf", "sleep", "touch", "env", "dirname", "basename", "sed", "cp", "rm", "ls", "kill"):
+        if achado := shutil.which(nome, path="/usr/bin:/bin"):
+            (ferramentas / nome).symlink_to(achado)
+    assert not (ferramentas / "sudo").exists()
+    origem = tmp_path / "origem"
+    _binario(origem / "scripts", "dev_bootstrap.sh", "sudo apt install nada || true")
+    _binario(origem / "scripts", "rodar-a-suite.sh", "exit 0")
+    _binario(origem, "run.sh", "exit 0")
+    _binario(tmp_path / "pc", "xvfb-run", 'shift; exec "$@"')
+    ambiente = {"PATH": f"{tmp_path / 'pc'}:{ferramentas}", "HOME": str(tmp_path), "GIT_CONFIG_NOSYSTEM": "1"}
+    for comando in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "-c",
+                    "commit.gpgsign=false", "commit", "-q", "-m", "origem"]):
+        subprocess.run(["git", *comando], cwd=origem, env=ambiente, check=True, capture_output=True)
+    temporario = tmp_path / "runner"
+    temporario.mkdir()
+    feito = subprocess.run(["bash", "-c", roteiro], cwd=origem, capture_output=True, text=True, timeout=120,
+                           env={**ambiente, "RUNNER_TEMP": str(temporario), "GITHUB_WORKSPACE": str(origem)})
+    assert feito.returncode != 0
+    assert "um passo pediu senha" in feito.stdout and "apt install nada" in feito.stdout
+    assert (temporario / "sem-senha" / "chamadas").read_text(encoding="utf-8").splitlines() == ["apt install nada"]
+
+
 tomllib = pytest.importorskip("tomllib")
 
 

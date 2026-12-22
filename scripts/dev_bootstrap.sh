@@ -2,9 +2,11 @@
 set -euo pipefail
 
 WITH_TRAY=0
+SEM_PERGUNTAR=0
 for arg in "$@"; do
     case "$arg" in
         --with-tray) WITH_TRAY=1 ;;
+        --sem-perguntar) SEM_PERGUNTAR=1 ;;
         *) echo "aviso: argumento desconhecido ignorado: $arg" ;;
     esac
 done
@@ -59,6 +61,10 @@ if (( ${#FALTAM[@]} )); then
         echo "      faltam bibliotecas; para instalá-las, se quiser: $COMANDO ${FALTAM[*]}"
     else
         echo "      faltam bibliotecas (nomes do Debian), a instalar pelo gerenciador da sua distribuição: ${FALTAM[*]}"
+    fi
+    if [[ "$SEM_PERGUNTAR" == "1" ]]; then
+        echo "erro: com --sem-perguntar, o que falta no sistema para aqui: ${COMANDO:-instale} ${FALTAM[*]}" >&2
+        exit 1
     fi
 fi
 
