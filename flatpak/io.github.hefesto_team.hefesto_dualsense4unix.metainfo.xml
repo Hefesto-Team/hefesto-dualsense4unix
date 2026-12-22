@@ -160,7 +160,7 @@
       <li>Mira Virtual: o giroscópio leva a mira ao analógico direito</li>
       <li>O controle como mouse e teclado, com teclado na tela</li>
       <li>Perfis por jogo, que entram sozinhos quando o jogo abre</li>
-      <li>Janela com dez abas, ícone na bandeja, interface de terminal e linha de comando</li>
+      <li>Janela com nove abas, ícone na bandeja, interface de terminal e linha de comando</li>
     </ul>
     <!-- Descrição EN (para lojas internacionais) -->
     <p xml:lang="en">Hefesto - DualSense4Unix makes the PS5 DualSense controller work in full on Linux:
@@ -174,7 +174,7 @@
       <li xml:lang="en">Virtual Aim: the gyroscope drives the right analog stick</li>
       <li xml:lang="en">The controller as mouse and keyboard, with an on-screen keyboard</li>
       <li xml:lang="en">Per-game profiles that switch on when the game opens</li>
-      <li xml:lang="en">Ten-tab window, tray icon, terminal interface and command line</li>
+      <li xml:lang="en">Nine-tab window, tray icon, terminal interface and command line</li>
     </ul>
   </description>
 
@@ -254,6 +254,7 @@
   </content_rating>
 
   <!-- Suporte (links opcionais) -->
-  <url type="homepage">https://github.com/Hefesto-Team/hefesto-dualsense4unix</url>
+  <url type="homepage">https://hefesto-team.github.io/hefesto-dualsense4unix/</url>
+  <url type="vcs-browser">https://github.com/Hefesto-Team/hefesto-dualsense4unix</url>
   <url type="bugtracker">https://github.com/Hefesto-Team/hefesto-dualsense4unix/issues</url>
 </component>

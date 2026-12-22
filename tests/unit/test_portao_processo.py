@@ -957,6 +957,47 @@ def test_o_readme_e_o_citation_dao_o_mesmo_credito(tmp_path: Path) -> None:
     assert [r.split(":")[0] for r in _o_credito_diverge(tmp_path)] == ["version"]
 
 
+FATOS_DO_INSTALAR = ("--canal dev", "sudoers.d", "DKMS", "Secure Boot", "--dry-run", "hefesto-desinstalar")
+METAINFO = "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.metainfo.xml"
+
+
+def _o_readme_passa_de_um_minuto(raiz: Path) -> list[str]:
+    texto = (raiz / "README.md").read_text(encoding="utf-8")
+    ruins = [f"{len(texto.split())} palavras"] if len(texto.split()) > 700 else []
+    blocos: list[list[str]] = [[]]
+    for linha, prosa in _gerador_da_wiki()._fora_do_codigo(texto):
+        if not prosa and not linha.startswith("```") and len(linha) > 80:
+            ruins.append(f"linha de código com {len(linha)} colunas: {linha[:30]}")
+        if not prosa or not linha.strip() or linha.startswith(("- ", "|", "#", "<")) or re.match(r"\d+\. ", linha):
+            blocos.append([])
+        if prosa and linha.strip() and not linha.startswith(("|", "#", "<")):
+            blocos[-1].append(linha)
+    ruins += [f"parágrafo com {len(' '.join(b).split())} palavras: {b[0][:30]}" for b in blocos
+              if len(" ".join(b).split()) > 50]
+    instalar = (raiz / "docs/usage/instalacao.md").read_text(encoding="utf-8")
+    metainfo = (raiz / METAINFO).read_text(encoding="utf-8")
+    site = re.search(r'^\s*site: "([^"]+)"', (raiz / ".github/repositorio.yml").read_text(encoding="utf-8"), re.M)
+    foto = re.search(r"!\[[^\]]*\]\((docs/usage/assets/[^)]+)\)", texto)
+    return ruins + [f"instalacao.md sem {f}" for f in FATOS_DO_INSTALAR if f not in instalar] + [
+        f"metainfo sem {u}" for u in (f'<url type="homepage">{site.group(1)}</url>',
+                                      '<url type="vcs-browser">https://github.com/Hefesto-Team/hefesto-dualsense4unix<',
+                                      f"/{foto.group(1) if foto else 'a foto do README'}", "nove abas")
+        if u not in metainfo]
+
+
+def test_o_readme_se_le_em_um_minuto(tmp_path: Path) -> None:
+    """O-README-SE-LE-EM-UM-MINUTO-01: até 700 palavras, parágrafo até 50, código até 80 colunas, o que saiu mora
+    no guia de instalação, e o metainfo aponta o site, o repositório e a foto do README."""
+    assert _o_readme_passa_de_um_minuto(RAIZ) == []
+    for caminho in ("README.md", "docs/usage/instalacao.md", METAINFO, ".github/repositorio.yml"):
+        (tmp_path / caminho).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(RAIZ / caminho, tmp_path / caminho)
+    leiame = tmp_path / "README.md"
+    leiame.write_text(leiame.read_text(encoding="utf-8").replace("\n## Usar", "\n" + "longo " * 51 + "\n\n## Usar"),
+                      encoding="utf-8")
+    assert "parágrafo com 51 palavras" in [r.split(":")[0] for r in _o_readme_passa_de_um_minuto(tmp_path)]
+
+
 def test_a_conta_dos_sem_uso_e_dos_corpos_iguais_e_o_teto_do_portao():
     medido = enxuto.sem_uso(RAIZ)
     assert (len(medido["sem_uso"]), len(medido["iguais"])) == (enxuto.TETO_DOS_SEM_USO, enxuto.TETO_DOS_CORPOS_IGUAIS)

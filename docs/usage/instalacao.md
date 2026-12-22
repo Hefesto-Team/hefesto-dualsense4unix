@@ -30,11 +30,14 @@ que é a que as fotos e as páginas descrevem:
 ```bash
 git clone https://github.com/Hefesto-Team/hefesto-dualsense4unix.git
 cd hefesto-dualsense4unix
-git checkout -B dev "$(git for-each-ref --sort=-v:refname --format='%(if)%(contents:signature)%(then)%(refname:strip=2)%(end)' 'refs/tags/v[0-9]*' | grep -m 1 .)"
+git checkout -B dev "$(git for-each-ref --sort=-v:refname \
+  --format='%(if)%(contents:signature)%(then)%(refname:strip=2)%(end)' \
+  'refs/tags/v[0-9]*' | grep -m 1 .)"
 ./install.sh
 ```
 
-Sem o `git checkout`, o clone nasce na ponta do `dev`, com as novidades do dia
+O `git checkout` põe o clone na versão publicada mais nova (a tag assinada de
+número maior). Sem ele, o clone nasce na ponta do `dev`, com as novidades do dia
 ainda sem publicação.
 
 A pasta do clone é o Hefesto instalado: não a apague nem a mova depois do
