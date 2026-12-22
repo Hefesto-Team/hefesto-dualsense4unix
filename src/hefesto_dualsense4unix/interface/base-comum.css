@@ -27,3 +27,10 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
 .menu-hefesto hr{border:0;border-top:1px solid var(--border-sutil,#343746);margin:5px 4px}
 
 svg.ds > use.contorno{stroke:var(--fg,#f8f8f2);stroke-width:2.9}
+[data-contorno]{--hef-ct:0 0 #0000;--hef-cr:0 0 #0000;--hef-cb:0 0 #0000;--hef-cl:0 0 #0000}
+[data-contorno~="t"]{--hef-ct:0 -1px var(--fg,#f8f8f2)}
+[data-contorno~="r"]{--hef-cr:1px 0 var(--fg,#f8f8f2)}
+[data-contorno~="b"]{--hef-cb:0 1px var(--fg,#f8f8f2)}
+[data-contorno~="l"]{--hef-cl:-1px 0 var(--fg,#f8f8f2)}
+[data-contorno]:not(svg,[data-contorno="letra"]){box-shadow:var(--hef-ct),var(--hef-cr),var(--hef-cb),var(--hef-cl)}
+[data-contorno="letra"]{text-shadow:1px 0 var(--fg,#f8f8f2),-1px 0 var(--fg,#f8f8f2),0 1px var(--fg,#f8f8f2),0 -1px var(--fg,#f8f8f2)}

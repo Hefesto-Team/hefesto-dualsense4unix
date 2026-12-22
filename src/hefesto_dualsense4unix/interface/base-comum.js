@@ -278,10 +278,22 @@
 (() => {
   const MINIMO = 2.2;
   const GLIFO = 'svg.ds[style*="color"]';
-  const rgb = c => { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || ''); return m && (m[4] === undefined || +m[4] > 0) ? [+m[1], +m[2], +m[3]] : null; };
+  const cor4 = c => {
+    const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || '') || /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?/.exec(c || '');
+    if (!m) return null;
+    const k = m[0][0] === 'c' ? 255 : 1, a = m[4] === undefined ? 1 : +m[4];
+    return a > 0 ? [+m[1] * k, +m[2] * k, +m[3] * k, a] : null;
+  };
+  const rgb = c => { const x = cor4(c); return x && x.slice(0, 3); };
+  const hexa = v => { const h = /^#([\da-f]{3}|[\da-f]{6})$/i.exec((v || '').trim()); if (!h) return rgb(v); const x = h[1].length === 3 ? h[1].replace(/./g, '$&$&') : h[1]; return [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16)); };
+  const igual = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= 1);
   const luz = c => c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
   const razao = (a, b) => { const x = luz(a), y = luz(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const fundo = el => { for (let e = el.parentElement; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c) return c; } return [255, 255, 255]; };
+  const fundo = el => {
+    const camadas = [];
+    for (let e = el.parentElement; e; e = e.parentElement) { const c = cor4(getComputedStyle(e).backgroundColor); if (c) { camadas.unshift(c); if (c[3] >= 1) break; } }
+    return camadas.reduce((b, c) => b.map((v, i) => c[i] * c[3] + v * (1 - c[3])), [255, 255, 255]);
+  };
   const contornar = el => {
     const cor = rgb(getComputedStyle(el).color), traco = el.querySelector(':scope > use:not(.contorno)');
     if (!cor || !traco) return;
@@ -290,13 +302,38 @@
     else if (!fraco && feito) feito.remove();
     el.toggleAttribute('data-contorno', fraco);
   };
-  let marcado = false;
-  const varrer = () => { marcado = false; document.querySelectorAll(GLIFO).forEach(contornar); };
-  window.__hefContorno = varrer;
+  const LADOS = [['Top', 't'], ['Right', 'r'], ['Bottom', 'b'], ['Left', 'l']];
+  const marcar = (el, lados) => { if (lados) { if (el.getAttribute('data-contorno') !== lados) el.setAttribute('data-contorno', lados); } else if (el.hasAttribute('data-contorno')) el.removeAttribute('data-contorno'); };
+  const bordear = el => {
+    const s = getComputedStyle(el), p = hexa(s.getPropertyValue('--plastico'));
+    if (!p || igual(p, hexa(s.getPropertyValue('--border-forte'))) || razao(p, fundo(el)) >= MINIMO) return marcar(el, '');
+    const lados = LADOS.filter(([n]) => parseFloat(s[`border${n}Width`]) > 0 && s[`border${n}Style`] !== 'none' && igual(rgb(s[`border${n}Color`]), p)).map(l => l[1]);
+    const letra = !lados.length && !el.childElementCount && el.textContent.trim() && igual(rgb(s.color), p);
+    marcar(el, lados.length ? lados.join(' ') : letra ? 'letra' : '');
+  };
+  const ELEMENTOS = '*:not(svg *, svg, script, style)';
+  const raizes = new Set();
+  let marcado = false, glifos = false, tudo = false;
+  const varrer = () => {
+    marcado = false;
+    if (glifos || tudo) document.querySelectorAll(GLIFO).forEach(contornar);
+    const lista = tudo ? [document.body] : [...raizes].filter(r => r.isConnected && !r.closest('svg, script, style'));
+    glifos = tudo = false;
+    raizes.clear();
+    lista.forEach(r => { bordear(r); r.querySelectorAll(ELEMENTOS).forEach(bordear); });
+  };
+  const inteiro = () => { tudo = true; varrer(); };
+  window.__hefContorno = inteiro;
   const pedir = () => { if (!marcado) { marcado = true; setTimeout(varrer, 120); } };
-  varrer();
-  addEventListener('load', varrer);
+  inteiro();
+  addEventListener('load', inteiro);
   const traz = n => n.nodeType === 1 && (n.matches(GLIFO) || !!n.querySelector(GLIFO));
-  new MutationObserver(ms => { if (ms.some(m => m.type === 'childList' ? Array.prototype.some.call(m.addedNodes, traz) : m.target.matches(GLIFO))) pedir(); })
-    .observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['style']});
+  const ler = m => {
+    if (m.target.nodeName === 'STYLE') tudo = true;
+    else if (m.type === 'childList') m.addedNodes.forEach(n => { if (n.nodeType !== 1) return; glifos = glifos || traz(n); raizes.add(n); });
+    else if (m.target.matches(GLIFO)) glifos = true;
+    else raizes.add(m.target);
+  };
+  new MutationObserver(ms => { ms.forEach(ler); if (tudo || glifos || raizes.size) pedir(); })
+    .observe(document.documentElement, {subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class']});
 })();

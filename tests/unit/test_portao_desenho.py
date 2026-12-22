@@ -1071,3 +1071,223 @@ if str(RAIZ / "scripts") not in sys.path:
     sys.path.insert(0, str(RAIZ / "scripts"))
 
 
+
+
+A_BORDA_DO_PLASTICO_APARECE = "A-BORDA-DO-PLASTICO-APARECE-NO-TEMA-CLARO-01"
+TELAS_DO_PLASTICO = {"01-jogar.html": "", "calibrar-sensores.html": "", "mapa-do-controle.html": "",
+                     "05-vibracao.html": "", "06-navegacao.html": "location.hash = '#acessibilidade';"}
+MEDIR_AS_BORDAS = r"""(function(cores){
+  var LADOS = [['Top', 't'], ['Right', 'r'], ['Bottom', 'b'], ['Left', 'l']];
+  var raizes = Array.prototype.filter.call(document.querySelectorAll('body *'), function(e){
+    var p = getComputedStyle(e).getPropertyValue('--plastico').trim();
+    return p && p !== getComputedStyle(e.parentElement).getPropertyValue('--plastico').trim(); });
+  var onde = function(e){ return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + '.' + Array.prototype.join.call(e.classList, '.'); };
+  var camadas = function(e){ var c = []; for(e = e.parentElement; e; e = e.parentElement){ c.push(getComputedStyle(e).backgroundColor); } return c; };
+  var ler = function(){
+    var achados = [];
+    Array.prototype.forEach.call(document.querySelectorAll('body *:not(svg *, svg, script, style)'), function(e){
+      var s = getComputedStyle(e), p = s.getPropertyValue('--plastico').trim();
+      if(!p || !e.getClientRects().length) return;
+      var lados = LADOS.filter(function(l){ return parseFloat(s['border' + l[0] + 'Width']) > 0 && s['border' + l[0] + 'Style'] !== 'none'; })
+        .map(function(l){ return [l[1], s['border' + l[0] + 'Color']]; });
+      var letra = !e.childElementCount && e.textContent.trim() ? s.color : '';
+      if(!lados.length && !letra) return;
+      var dono = e.closest('[data-controle]');
+      achados.push({onde: onde(e), dono: dono ? dono.getAttribute('data-controle') : '', plastico: p,
+        forte: s.getPropertyValue('--border-forte').trim(), lados: lados, letra: letra, fundo: camadas(e),
+        marca: e.getAttribute('data-contorno'), sombra: s.boxShadow, sombra_da_letra: s.textShadow});
+    });
+    return achados;
+  };
+  var pintar = function(cor){
+    document.documentElement.style.setProperty('--plastico', cor);
+    raizes.forEach(function(e){ e.style.setProperty('--plastico', cor); });
+  };
+  if(cores === null) return JSON.stringify({por_cor: {vivo: ler()}, raizes: raizes.length});
+  var por_cor = {};
+  Object.keys(cores).forEach(function(id){ pintar(cores[id]); window.__hefContorno(); por_cor[id] = ler(); });
+  return JSON.stringify({por_cor: por_cor, raizes: raizes.length});
+})"""
+
+
+def _cor_css(css: str) -> tuple[tuple[int, int, int], float] | None:
+    m = (re.match(r"rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)", css)
+         or re.match(r"color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: / ([\d.]+))?\)", css))
+    if not m:
+        return None
+    k = 255 if css.startswith("color") else 1
+    alfa = 1.0 if m.group(4) is None else float(m.group(4))
+    return tuple(round(float(m.group(i)) * k) for i in (1, 2, 3)), alfa
+
+
+def _hex_rgb(v: str) -> tuple[int, int, int]:
+    h = v.strip().lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _fundo_composto(camadas: list[str]) -> tuple[int, int, int]:
+    pilha = []
+    for c in camadas:
+        lida = _cor_css(c)
+        if lida and lida[1] > 0:
+            pilha.append(lida)
+            if lida[1] >= 1:
+                break
+    base = (255.0, 255.0, 255.0)
+    for rgb, alfa in reversed(pilha):
+        base = tuple(rgb[i] * alfa + base[i] * (1 - alfa) for i in range(3))
+    return tuple(round(v) for v in base)
+
+
+def _perto(a, b) -> bool:
+    return all(abs(x - y) <= 1 for x, y in zip(a, b, strict=True))
+
+
+def _cores_da_sombra(sombra: str) -> list[tuple[int, int, int]]:
+    achadas = re.findall(r"rgba?\([^)]*\)|color\(srgb [^)]*\)", sombra or "")
+    return [lida[0] for c in achadas if (lida := _cor_css(c)) and lida[1] > 0]
+
+
+def _o_que_some(achados: list[dict]) -> tuple[list[str], int]:
+    from hefesto_dualsense4unix.integrations.cor_do_plastico import RAZAO_DA_BORDA
+    from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
+
+    somem, contornados = [], 0
+    for a in achados:
+        if not a["plastico"].startswith("#") or a["plastico"].lower() == a["forte"].lower():
+            continue
+        plastico, fundo = _hex_rgb(a["plastico"]), _fundo_composto(a["fundo"])
+        lados = [lado for lado, cor in a["lados"] if (c := _cor_css(cor)) and _perto(c[0], plastico)]
+        letra = bool(a["letra"]) and not lados and (c := _cor_css(a["letra"])) is not None and _perto(c[0], plastico)
+        if not (lados or letra):
+            continue
+        marca = (a["marca"] or "").split()
+        contornados += bool(marca)
+        if razao_contraste(plastico, fundo) >= RAZAO_DA_BORDA:
+            if marca:
+                somem.append(f"{a['onde']} ganhou contorno sem precisar")
+            continue
+        sombra = _cores_da_sombra(a["sombra_da_letra"] if letra else a["sombra"])
+        falta = ["letra"] if letra and marca != ["letra"] else [lado for lado in lados if lado not in marca]
+        if falta or not any(razao_contraste(c, fundo) >= 4.5 for c in sombra):
+            somem.append(f"{a['onde']} {a['plastico']} sobre {fundo}: falta {falta or 'a cor do contorno'}")
+    return somem, contornados
+
+
+@recolhe_a_pagina
+def _medir_no_webkit(pagina: Path, passos: list[str], folha_do_tema: str, espera_ms: int = 600) -> list[dict]:
+    from tests.conftest import exigir_gi_real
+
+    exigir_gi_real("mede a borda do plástico num WebKit")
+    import gi
+
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import GLib, Gtk, WebKit2
+
+    if not Gtk.init_check(None)[0]:
+        pytest.skip("sem sessão gráfica: o WebKit não abre")
+    lido: list[str] = []
+    ucm = WebKit2.UserContentManager()
+    if folha_do_tema:
+        ucm.add_style_sheet(WebKit2.UserStyleSheet(
+            folha_do_tema, WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserStyleLevel.USER, None, None))
+    view = WebKit2.WebView.new_with_user_content_manager(ucm)
+    janela = Gtk.OffscreenWindow()
+    janela.set_default_size(1212, 809)
+    janela.add(view)
+    janela.show_all()
+    fila = list(passos)
+
+    def proximo() -> bool:
+        view.evaluate_javascript(fila.pop(0), -1, None, None, None, respondeu, None)
+        return False
+
+    def respondeu(v, res, _u=None):
+        lido.append(v.evaluate_javascript_finish(res).to_string())
+        if fila:
+            GLib.timeout_add(espera_ms, proximo)
+        else:
+            Gtk.main_quit()
+
+    def carregou(_v, evento):
+        if evento == WebKit2.LoadEvent.FINISHED:
+            GLib.timeout_add(300, proximo)
+
+    view.connect("load-changed", carregou)
+    view.load_uri(pagina.as_uri())
+    guarda = GLib.timeout_add(90000, Gtk.main_quit)
+    try:
+        Gtk.main()
+    finally:
+        GLib.source_remove(guarda)
+        janela.destroy()
+    assert len(lido) == len(passos), f"o WebKit não leu {pagina.name}"
+    return [json.loads(x) for x in lido]
+
+
+def _plasticos_do_csv() -> dict[str, str]:
+    import csv
+
+    from hefesto_dualsense4unix.integrations import cor_do_plastico
+
+    tons: dict[str, str] = {}
+    with open(cor_do_plastico.TABELA_DAS_CORES, encoding="utf-8") as f:
+        for linha in csv.DictReader(f):
+            if linha["zona"] == "casca_esq" or linha["id"] not in tons:
+                tons[linha["id"]] = cor_do_plastico.tom_para_a_borda(linha["hex"])
+    assert len(tons) == 31, sorted(tons)
+    return {i: c for i, c in tons.items() if c}
+
+
+@pytest.mark.parametrize("tema", ["escuro", "claro"])
+@pytest.mark.parametrize("tela", TELAS_DO_PLASTICO)
+def test_a_borda_do_plastico_de_toda_cor_aparece_nos_dois_temas(tela, tema) -> None:
+    from hefesto_dualsense4unix.interface import onde
+
+    cores = _plasticos_do_csv()
+    assert {"white", "astro-bot", "sterling-silver", "starlight-blue", "cosmic-red"} <= set(cores), sorted(cores)
+    folha = _claro_como_o_produto_aplica() if tema == "claro" else ""
+    passo = TELAS_DO_PLASTICO[tela] + MEDIR_AS_BORDAS + f"({json.dumps(cores)})"
+    lido = _medir_no_webkit(onde.PUBLICADO / tela, [passo], folha)[0]
+    assert lido["raizes"] > 0, f"{tela} não pinta `--plastico` em nada: a régua mediria o vazio"
+    somem, brancos = [], 0
+    for cor, achados in lido["por_cor"].items():
+        assert achados, f"{tela} sem nenhuma borda nem letra na cor do plástico {cor}"
+        falta, contornados = _o_que_some(achados)
+        somem += [f"{cor}: {f}" for f in falta]
+        brancos += contornados if cor == "white" else 0
+    assert somem == [], f"a borda do plástico some ({A_BORDA_DO_PLASTICO_APARECE}): {somem[:12]}"
+    if tema == "claro":
+        assert brancos > 0, f"o White não ganhou contorno no Claro em {tela}"
+    else:
+        assert brancos == 0, f"o White ganhou contorno no Escuro em {tela}"
+
+
+def test_o_controle_branco_que_chega_ao_jogar_ganha_o_contorno_sem_ninguem_pedir() -> None:
+    from hefesto_dualsense4unix.interface import onde
+
+    branco = _plasticos_do_csv()["white"]
+    trocar = r"""(function(cor){
+      var f = document.querySelector('style[data-campo="plastico-css"]');
+      f.innerHTML = f.innerHTML.replace(/(data-controle="p1"\]\{--plastico:)[^;]+/, '$1' + cor);
+      return JSON.stringify({trocou: f.innerHTML.indexOf(cor) >= 0});
+    })(""" + json.dumps(branco) + ")"
+    antes, trocou, depois = _medir_no_webkit(
+        onde.PUBLICADO / "01-jogar.html",
+        [MEDIR_AS_BORDAS + "(null)", trocar, MEDIR_AS_BORDAS + "(null)"],
+        _claro_como_o_produto_aplica())
+    assert trocou["trocou"]
+
+    def marcados(lido: dict) -> list[str]:
+        return [a["onde"] for a in lido["por_cor"]["vivo"] if a["marca"] and a["dono"] == "p1"]
+
+    assert marcados(antes) == [], marcados(antes)
+    vazios = [a["onde"] for lido in (antes, depois) for a in lido["por_cor"]["vivo"]
+              if a["marca"] and a["plastico"].lower() == a["forte"].lower()]
+    assert vazios == [], f"o lugar vazio, na borda do tema, ganhou contorno: {vazios}"
+    somem, contornados = _o_que_some(depois["por_cor"]["vivo"])
+    assert somem == [] and contornados >= 4, (somem, marcados(depois))
+    assert any(o.startswith("label.aba-ctl") for o in marcados(depois)), marcados(depois)
+    assert any(o.startswith("div.stick") for o in marcados(depois)), marcados(depois)
+    assert any(o.startswith("span.rotl") for o in marcados(depois)), marcados(depois)
