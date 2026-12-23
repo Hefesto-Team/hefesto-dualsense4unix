@@ -6719,7 +6719,7 @@ def test_a_linha_de_comando_escreve_no_carregador_que_o_plano_pediu(tmp_path):
 
 def _heredoc_do_passo_3e():
     texto = _texto(INSTALL)
-    m = re.search(r"_cmdline_plan=\"\$\(python3 - [^\n]*<<'PYEOF'\n(?P<py>.*?)\nPYEOF\n",
+    m = re.search(r"_cmdline_plan=\"\$\(python3 -I - [^\n]*<<'PYEOF'\n(?P<py>.*?)\nPYEOF\n",
                   texto, re.S)
     assert m is not None
     return m["py"]
@@ -6981,10 +6981,18 @@ FICA_COM_OUTRO_DONO = (".local/state/hefesto-dualsense4unix", ".config/hefesto-d
                        ".config/wireplumber")
 
 
-def _o_lar(casa, *gesto, cache=None):
-    return subprocess.run(["bash", "-c", f'source "{LAR_DO_INSTALL}"; "$@"', "_", *gesto],
+def _o_lar(casa, *gesto, cache=None, cwd=None):
+    return subprocess.run(["bash", "-c", f'source "{LAR_DO_INSTALL}"; "$@"', "_", *gesto], cwd=cwd,
                           env={**os.environ, "HOME": str(casa), "XDG_CACHE_HOME": str(cache or casa / ".cache")},
                           capture_output=True, text=True, check=True).stdout.split()
+
+
+def test_o_python_de_trecho_dos_scripts_nao_le_a_pasta_de_onde_se_roda():
+    nomes = subprocess.run(["git", "ls-files", "*.sh"], cwd=RAIZ, capture_output=True, text=True, check=True).stdout
+    soltos = {f for f in nomes.split() if not f.startswith("tests/")
+              for linha in _texto(RAIZ / f).splitlines()
+              if re.search(r"\bpython3 (-c|-)([ \"']|$)", linha) and "env -C / python3" not in linha}
+    assert soltos == {"scripts/build_appimage.sh", "scripts/build_flatpak.sh"}
 
 
 def test_o_que_o_install_poe_no_lar_esta_no_inventario_do_desinstalar(tmp_path):
@@ -7036,7 +7044,8 @@ def test_o_desinstalar_tira_o_inventario_inteiro_e_so_o_registro_fica(tmp_path):
     assert sorted(str(c.relative_to(lar)) for c in lar.rglob("*") if not c.is_dir()) == ficam
     assert sorted(str(c.relative_to(cache)) for c in cache.rglob("*") if not c.is_dir()) == [
         "de-outro/fica", "hefesto-dualsense4unix/a/VERSOES-ANTERIORES.txt"]
-    assert _o_lar(lar, "os_proton_que_ficam", str(RAIZ)) == [str(lar / compat / "Proton-de-mentira")]
+    (tmp_path / "json.py").write_text("raise SystemExit\n")
+    assert _o_lar(lar, "os_proton_que_ficam", str(RAIZ), cwd=tmp_path) == [str(lar / compat / "Proton-de-mentira")]
     assert _texto(RAIZ / "uninstall.sh").count("tirar_o_lar_do_install") == 2
     assert 'mapfile -t _protons_que_ficam < <(os_proton_que_ficam "${ROOT_DIR}")' in _texto(RAIZ / "uninstall.sh")
     assert 'ICON_SIZES="${TAMANHOS_DO_ICONE[*]}"' in _texto(RAIZ / "install.sh")

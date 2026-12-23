@@ -99,7 +99,7 @@ reiniciar_o_dongle() {
   local ifc="$1" porta no
   porta="$(dirname "$(readlink -f "$SYSFS/class/net/$ifc/device")")"
   no="$DEV/bus/usb/$(printf %03d "$(ler_numero "$porta/busnum")")/$(printf %03d "$(ler_numero "$porta/devnum")")"
-  if python3 - "$no" <<'EOF'
+  if python3 -I - "$no" <<'EOF'
 import fcntl
 import os
 import sys

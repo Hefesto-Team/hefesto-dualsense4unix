@@ -18,7 +18,7 @@ _listar_para_varredura_binaria() {
     fi
 }
 
-MAC_BIN=$(_listar_para_varredura_binaria | python3 -c '
+MAC_BIN=$(_listar_para_varredura_binaria | python3 -I -c '
 import sys
 
 OUIS = ("d84489", "a0fa9c", "e417d8", "e0f6b5",
@@ -91,7 +91,7 @@ if [[ -n "$MAC_BIN" ]]; then
     exit 1
 fi
 
-SERIAL_HITS=$(_listar_para_varredura_binaria | python3 -c '
+SERIAL_HITS=$(_listar_para_varredura_binaria | python3 -I -c '
 import re
 import sys
 

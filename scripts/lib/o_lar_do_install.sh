@@ -42,7 +42,7 @@ o_lar_do_install() {
 }
 
 os_proton_que_ficam() {
-    python3 - "$1" <<'PYEOF' 2>/dev/null || true
+    python3 -I - "$1" <<'PYEOF' 2>/dev/null || true
 import os
 import sys
 

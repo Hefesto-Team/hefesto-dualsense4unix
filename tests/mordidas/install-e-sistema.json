@@ -282,6 +282,13 @@
    "de": "for marca in sorted(pp.default_compat_dir().glob(f\"*/{pp.MANIFEST_BASENAME}\")):\n",
    "para": "for marca in sorted(pp.default_compat_dir().glob(\"*/version\")):\n",
    "antigos": []
+  },
+  {
+   "o_que": "o Python de trecho do desinstalar não lê a pasta de onde se roda",
+   "arquivo": "scripts/lib/o_lar_do_install.sh",
+   "de": "    python3 -I - \"$1\" <<'PYEOF' 2>/dev/null || true\n",
+   "para": "    python3 - \"$1\" <<'PYEOF' 2>/dev/null || true\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -347,7 +354,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 339200,
-  "porque": "os 26 antigos somam 328 947 letras e a junção 333 677: os nomes trocados nas colisões custam o resto. Em 23/12/2026 o par install e desinstalar (o ensaio na caixa contra o inventário e a varrida no lar de mentira) soma 3 475 letras: 338 200. Em 23/12/2026 o cache fora do lugar de costume entra na varrida do lar, e o Proton extraído que fica se diz pelo nome: 339 165."
+  "valor": 339800,
+  "porque": "os 26 antigos somam 328 947 letras e a junção 333 677: os nomes trocados nas colisões custam o resto. Em 23/12/2026 o par install e desinstalar (o ensaio na caixa contra o inventário e a varrida no lar de mentira) soma 3 475 letras: 338 200. Em 23/12/2026 o cache fora do lugar de costume entra na varrida do lar, e o Proton extraído que fica se diz pelo nome: 339 165. Em 23/12/2026 o Python de trecho dos scripts passa a rodar isolado (-I), com a régua que lista os scripts e o módulo plantado na pasta de onde se roda: 339 761."
  }
 }

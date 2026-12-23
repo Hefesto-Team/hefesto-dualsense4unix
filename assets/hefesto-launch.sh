@@ -148,7 +148,7 @@ decide_envs() {
 
     do_daemon="$(
         LD_LIBRARY_PATH= LD_PRELOAD= PYTHONPATH= PYTHONHOME= \
-            python3 - "$sock" "$appid" "$chave" 2>/dev/null <<'PYEOF'
+            python3 -I - "$sock" "$appid" "$chave" 2>/dev/null <<'PYEOF'
 import json
 import os
 import socket

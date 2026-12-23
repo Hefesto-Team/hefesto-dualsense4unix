@@ -48,7 +48,7 @@ if [[ "$WITH_TRAY" == "1" ]]; then
     faltando "pkg-config --exists gobject-introspection-1.0" libgirepository1.0-dev gobject-introspection-devel gobject-introspection
     faltando "pkg-config --exists cairo" libcairo2-dev cairo-devel cairo
     faltando "pkg-config --exists python3" python3-dev python3-devel python
-    faltando "python3 -c 'import gi'" python3-gi python3-gobject python-gobject
+    faltando "python3 -I -c 'import gi'" python3-gi python3-gobject python-gobject
     faltando "command -v Xvfb" xvfb xorg-x11-server-Xvfb xorg-server-xvfb
     faltando "command -v xdotool" xdotool xdotool xdotool
     faltando "command -v convert" imagemagick ImageMagick imagemagick

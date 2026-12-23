@@ -117,7 +117,7 @@ if [[ "$MODE" == "smoke" ]]; then
     echo "[smoke] iniciando daemon com FakeController transport=$TRANSPORT por ${SMOKE_DURATION}s..." | tee "$SMOKE_LOG"
     echo "[smoke] socket IPC isolado: $HEFESTO_DUALSENSE4UNIX_IPC_SOCKET_NAME" | tee -a "$SMOKE_LOG"
     echo "[smoke] log em: $SMOKE_LOG" | tee -a "$SMOKE_LOG"
-    python3 - <<PY 2>&1 | tee -a "$SMOKE_LOG"
+    python3 -I - <<PY 2>&1 | tee -a "$SMOKE_LOG"
 import asyncio
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
 from hefesto_dualsense4unix.daemon.main import build_controller

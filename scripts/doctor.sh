@@ -937,7 +937,7 @@ _prefere_mic_do_dualsense() {
 }
 
 _source_porta_ativa_indisponivel() {
-    python3 -c '
+    python3 -I -c '
 import json, sys
 alvo, arquivo = sys.argv[1], sys.argv[2]
 try:
@@ -1273,7 +1273,7 @@ _source_mute_veredito() {
 }
 
 _dualsense_perfil_status() {
-    python3 -c '
+    python3 -I -c '
 import json, sys
 arquivo = sys.argv[1]
 try:
@@ -1302,7 +1302,7 @@ if card:
 }
 
 _porta_ativa_da_captura_do_dualsense() {
-    python3 -c '
+    python3 -I -c '
 import json, sys
 try:
     nos = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -1383,7 +1383,7 @@ _definicao_da_porta_de_captura() {
 }
 
 _source_tem_porta_ativa() {
-    python3 -c '
+    python3 -I -c '
 import json, sys
 alvo, arquivo = sys.argv[1], sys.argv[2]
 try:
@@ -1692,7 +1692,7 @@ check_sentinela_wrapper() {
         return
     fi
     local resumo
-    resumo="$(python3 "${py}" --censo 2>/dev/null | python3 -c '
+    resumo="$(python3 "${py}" --censo 2>/dev/null | python3 -I -c '
 import json
 import sys
 
@@ -1748,7 +1748,7 @@ check_opcoes_por_jogo() {
         return
     fi
     local resumo
-    resumo="$(python3 "${py}" --conferir 2>/dev/null | HEFESTO_SRC="${ROOT_DIR}/src" python3 -c '
+    resumo="$(python3 "${py}" --conferir 2>/dev/null | HEFESTO_SRC="${ROOT_DIR}/src" python3 -I -c '
 import json
 import os
 import sys
@@ -1787,7 +1787,7 @@ for x in d.get("defeitos") or []:
 check_arvore_canonica_do_wrapper() {
     command -v python3 >/dev/null 2>&1 || return 0
     local saida
-    saida="$(HEFESTO_SRC="${ROOT_DIR}/src" python3 - <<'PY' 2>/dev/null
+    saida="$(HEFESTO_SRC="${ROOT_DIR}/src" python3 -I - <<'PY' 2>/dev/null
 import os
 import re
 import sys
@@ -1936,7 +1936,7 @@ check_dedup_ipc() {
         return
     fi
     local out
-    if ! out="$(python3 - "${sock}" <<'PYEOF' 2>/dev/null
+    if ! out="$(python3 -I - "${sock}" <<'PYEOF' 2>/dev/null
 import json
 import socket
 import sys
@@ -2018,7 +2018,7 @@ check_display_authority() {
         return
     fi
     local out
-    if ! out="$(python3 - "${sock}" <<'PYEOF' 2>/dev/null
+    if ! out="$(python3 -I - "${sock}" <<'PYEOF' 2>/dev/null
 import json
 import socket
 import sys
@@ -2413,7 +2413,7 @@ check_window_detect() {
            && DISPLAY="${eff_display}" timeout 3 xprop -root _NET_ACTIVE_WINDOW >/dev/null 2>&1; then
             xlib_ok=1
             pass "servidor X responde em DISPLAY=${eff_display} (xprop) — backend xlib viável"
-        elif DISPLAY="${eff_display}" timeout 3 python3 -c \
+        elif DISPLAY="${eff_display}" timeout 3 env -C / python3 -c \
              'from Xlib import display; display.Display().close()' >/dev/null 2>&1; then
             xlib_ok=1
             pass "python-xlib conecta em DISPLAY=${eff_display} — backend xlib viável"
@@ -2497,7 +2497,7 @@ _perfis_inalcancaveis() {
     [[ -n "${dir}" ]] || dir="$(profiles_dir_path)"
     [[ -d "${dir}" ]] || return 0
     command -v python3 >/dev/null 2>&1 || return 0
-    python3 - "${dir}" <<'PYEOF' 2>/dev/null
+    python3 -I - "${dir}" <<'PYEOF' 2>/dev/null
 import json
 import sys
 from pathlib import Path
@@ -4205,7 +4205,7 @@ _entradas_devolvidas_pelo_nativo() {
 }
 
 _entradas_expostas_no_broker() {
-    python3 - "$1" <<'PYEOF' 2>/dev/null || true
+    python3 -I - "$1" <<'PYEOF' 2>/dev/null || true
 import json
 import socket
 import sys
@@ -4448,7 +4448,7 @@ check_hidraw_broker() {
         return
     fi
     local ping_out
-    if ! ping_out="$(python3 - <<'PYEOF' 2>/dev/null
+    if ! ping_out="$(python3 -I - <<'PYEOF' 2>/dev/null
 import glob
 import json
 import os
@@ -4622,7 +4622,7 @@ PYEOF
     local sock native_mode=""
     sock="$(runtime_socket)"
     if [[ -S "${sock}" ]]; then
-        native_mode="$(python3 - "${sock}" <<'PYEOF' 2>/dev/null
+        native_mode="$(python3 -I - "${sock}" <<'PYEOF' 2>/dev/null
 import json
 import socket
 import sys
@@ -4655,7 +4655,7 @@ PYEOF
     _veredito_do_hide "${hidden_count}" "${daemon_vivo}" "${native_mode}" "${censo_fisicos}" ${hidden_nodes}
 
     if sudo -n true 2>/dev/null && id nobody >/dev/null 2>&1; then
-        if sudo -n -u nobody python3 - <<'PYEOF' >/dev/null 2>&1
+        if sudo -n -u nobody python3 -I - <<'PYEOF' >/dev/null 2>&1
 import json
 import socket
 import sys
@@ -4716,7 +4716,7 @@ _veredito_de_quem_segura_o_fisico() {
 }
 
 _nascimentos_do_daemon() {
-    python3 - "$1" <<'PYEOF' 2>/dev/null
+    python3 -I - "$1" <<'PYEOF' 2>/dev/null
 import json
 import socket
 import sys
@@ -4926,7 +4926,7 @@ _a_emulacao_do_daemon() {
     local sock; sock="$(runtime_socket)"
     [[ -S "${sock}" ]] || return 0
     command -v python3 >/dev/null 2>&1 || return 0
-    python3 - "${sock}" <<'PYEOF' 2>/dev/null
+    python3 -I - "${sock}" <<'PYEOF' 2>/dev/null
 import json
 import socket
 import sys
@@ -5016,7 +5016,7 @@ check_vpad_motion() {
     [[ -S "${sock}" ]] || return 0
     command -v python3 >/dev/null 2>&1 || return 0
     local out
-    out="$(python3 - "${sock}" <<'PYEOF' 2>/dev/null
+    out="$(python3 -I - "${sock}" <<'PYEOF' 2>/dev/null
 import json
 import socket
 import sys
@@ -5107,7 +5107,7 @@ _rotulo_do_appid() {
         printf 'appid %s' "${appid}"
         return 0
     fi
-    HEFESTO_SRC="${ROOT_DIR}/src" HEFESTO_APPID="${appid}" python3 - <<'PY' 2>/dev/null || printf 'appid %s' "${appid}"
+    HEFESTO_SRC="${ROOT_DIR}/src" HEFESTO_APPID="${appid}" python3 -I - <<'PY' 2>/dev/null || printf 'appid %s' "${appid}"
 import os
 import sys
 

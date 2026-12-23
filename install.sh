@@ -2221,7 +2221,7 @@ if [[ "${SKIP_UDEV}" -eq 0 ]] && command -v python3 >/dev/null 2>&1; then
     if _desempenho_tem_bateria; then _cmdline_bateria=1; fi
     _cmdline_log=/dev/null
     [[ "${DRY_RUN:-0}" -eq 1 ]] || { mkdir -p "${_ESTADO_DO_INSTALL}" 2>/dev/null && _cmdline_log="${_ESTADO_DO_INSTALL}/install-cmdline.log"; }
-    _cmdline_plan="$(python3 - "${ROOT_DIR}" "${_cmdline_bateria}" 2>"${_cmdline_log}" <<'PYEOF'
+    _cmdline_plan="$(python3 -I - "${ROOT_DIR}" "${_cmdline_bateria}" 2>"${_cmdline_log}" <<'PYEOF'
 import os
 import sys
 from pathlib import Path

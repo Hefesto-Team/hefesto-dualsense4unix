@@ -322,7 +322,7 @@ compilar() {
 }
 
 aead_do_kernel_disponivel() {
-    python3 -c 'import socket
+    python3 -I -c 'import socket
 s = socket.socket(socket.AF_ALG, socket.SOCK_SEQPACKET, 0)
 s.bind(("aead", "ccm(aes)"))' >/dev/null 2>&1
 }

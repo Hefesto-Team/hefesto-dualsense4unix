@@ -247,7 +247,7 @@ ponte_pendente() {
         return 2
     fi
     rm -f -- "${queixa}"
-    python3 -c '
+    python3 -I -c '
 import json
 import sys
 

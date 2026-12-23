@@ -1547,7 +1547,7 @@ if [[ -f "${CMDLINE_OWNERS_FILE}" ]]; then
         log "cmdline: sudo indisponível — params NÃO revertidos (registro preservado;"
         log "  re-execute o uninstall com sudo para reverter)"
     else
-        _cmdline_plan="$(python3 - "${ROOT_DIR}" "${_cmdline_backend}" "${_own_autosusp}" "${_own_quirks}" "${_own_anterior}" <<'PYEOF'
+        _cmdline_plan="$(python3 -I - "${ROOT_DIR}" "${_cmdline_backend}" "${_own_autosusp}" "${_own_quirks}" "${_own_anterior}" <<'PYEOF'
 import os
 import sys
 

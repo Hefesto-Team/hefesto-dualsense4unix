@@ -250,7 +250,7 @@ _dkms_carregado_e_da_casa() {
 }
 
 _dkms_arquivo_traz_a_chave() {
-    python3 - "$1" "$2" <<'PYEOF'
+    python3 -I - "$1" "$2" <<'PYEOF'
 import sys
 try:
     chave = open(sys.argv[1], "rb").read()
@@ -683,7 +683,7 @@ dkms_modulo_da_casa() {
 }
 
 _dkms_marca_de_assinatura() {
-    python3 - "$1" <<'PYEOF'
+    python3 -I - "$1" <<'PYEOF'
 import sys
 
 MARCA = b"~Module signature appended~\n"
@@ -721,7 +721,7 @@ dkms_modulo_da_casa_sem_assinatura() {
 }
 
 _dkms_serie_da_chave_publica() {
-    python3 - "$(_dkms_mok_pub)" <<'PYEOF'
+    python3 -I - "$(_dkms_mok_pub)" <<'PYEOF'
 import base64
 import re
 import sys
