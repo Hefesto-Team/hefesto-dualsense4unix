@@ -264,8 +264,8 @@
   {
    "o_que": "o pad parado no tique sai do jogo",
    "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
-   "de": "    _parar_na_casa(pad, adiar=True)\n    _DESCIDA_AO_BROKER.soltar(pad, lambda: _despir_se_parado(pad))",
-   "para": "    _DESCIDA_AO_BROKER.soltar(pad, lambda: _despir_se_parado(pad))",
+   "de": "    try:\n        _parar_na_casa(pad, adiar=True)\n    finally:\n",
+   "para": "    try:\n        pass\n    finally:\n",
    "antigos": [
     "tests/unit/test_o_teste_anterior_nao_deixa_pad_na_mesa_do_seguinte.py"
    ]

@@ -138,8 +138,8 @@
   {
    "o_que": "a voz filtrada vence o cru do mesmo controle",
    "arquivo": "src/hefesto_dualsense4unix/integrations/fontes_de_captura.py",
-   "de": "        for sufixo in (sufixo_da_voz_filtrada, sufixo_do_canal_do_mic):",
-   "para": "        for sufixo in (sufixo_do_canal_do_mic, sufixo_da_voz_filtrada):",
+   "de": "_A_VOZ_ANTES: tuple[Callable[[str], str], ...] = (sufixo_da_voz_filtrada, sufixo_do_canal_do_mic)",
+   "para": "_A_VOZ_ANTES: tuple[Callable[[str], str], ...] = (sufixo_do_canal_do_mic, sufixo_da_voz_filtrada)",
    "antigos": [
     "tests/unit/test_o_microfone_filtrado_sai_onde_a_rota_manda.py"
    ]

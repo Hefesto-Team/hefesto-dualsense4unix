@@ -155,7 +155,7 @@
   },
   {
    "o_que": "a ponte nativa carimbada arma o modo nativo",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
    "de": "    return ProfileModeConfig(kind=\"native\")\n",
    "para": "    return ProfileModeConfig(kind=\"gamepad\")\n",
    "antigos": [

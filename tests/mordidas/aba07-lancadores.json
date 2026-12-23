@@ -21,7 +21,7 @@
     {
       "o_que": "a ação inventada do menu recusa",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
-      "de": "        if acao != \"remover\":\n            raise RuntimeError(\"Essa ação do menu não existe.",
+      "de": "        if acao not in (\"remover\", exp.ACAO_DA_CONFIRMACAO):\n            raise RuntimeError(\"Essa ação do menu não existe.",
       "para": "        if False:\n            raise RuntimeError(\"Essa ação do menu não existe.",
       "antigos": [
         "tests/unit/test_a_aba_lancadores_ganha_as_modificacoes.py"

@@ -57,8 +57,8 @@
   {
    "o_que": "o ensaio rápido roda num lar próprio e a semente dos perfis não cai na casa de quem roda",
    "arquivo": "run.sh",
-   "de": "    export HOME=\"$SMOKE_LAR\" XDG_RUNTIME_DIR=\"$SMOKE_LAR/runtime\"",
-   "para": "    export XDG_RUNTIME_DIR=\"$SMOKE_LAR/runtime\"",
+   "de": "    export HOME=\"$LAR\" XDG_RUNTIME_DIR=\"$LAR/runtime\"",
+   "para": "    export XDG_RUNTIME_DIR=\"$LAR/runtime\"",
    "antigos": []
   },
   {

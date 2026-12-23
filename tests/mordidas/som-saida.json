@@ -84,7 +84,7 @@
   {
    "o_que": "no modo Nativo o fluxo mudo não sobe ponte nem pede vaga, e sobe só a de quem toca",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
-   "de": "            if not som_toca and not leva and not frente_toca:\n                self._descer_ponte_ociosa(uniq)\n",
+   "de": "            if not som_toca and not leva and not frente_toca:\n                if self._a_ponte_calada_fica(uniq):\n                    continue\n                self._descer_ponte_ociosa(uniq)\n",
    "para": "            if False:\n                self._descer_ponte_ociosa(uniq)\n",
    "antigos": [
     "tests/unit/test_o_nativo_nao_toca_no_que_e_do_jogo.py"
