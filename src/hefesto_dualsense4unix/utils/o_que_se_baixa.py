@@ -173,7 +173,7 @@ BAIXADOS: tuple[Baixado, ...] = (
         baixa=("install.sh", 'curl -fsSL --max-time 60 -o "${_peca_tmp}/${arquivo}"'),
         raiz="dados",
         caminho="wine",
-        apaga=("uninstall.sh", 'rm -rf "${PECA_GDK_PASTA}"'),
+        apaga=("scripts/lib/o_lar_do_install.sh", ".local/share/hefesto-dualsense4unix/wine/"),
         prazo="enquanto o produto estiver instalado",
     ),
     Baixado(

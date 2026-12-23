@@ -1207,6 +1207,8 @@ source "${ROOT_DIR}/scripts/lib/camada_de_maquina.sh"
 source "${ROOT_DIR}/scripts/lib/som_da_sessao.sh"
 # shellcheck source=scripts/lib/a_steam_fechada_uma_vez.sh
 source "${ROOT_DIR}/scripts/lib/a_steam_fechada_uma_vez.sh"
+# shellcheck source=scripts/lib/o_lar_do_install.sh
+source "${ROOT_DIR}/scripts/lib/o_lar_do_install.sh"
 
 _ensaio_camada() {
     if _distro_so_leitura; then
@@ -3193,7 +3195,7 @@ flush_initramfs_host
 step "4/11" "atalho de aplicativo e launcher"
 
 ICON_HICOLOR_BASE="${HOME}/.local/share/icons/hicolor"
-ICON_SIZES="16 22 24 32 48 64 96 128 192 256 512"
+ICON_SIZES="${TAMANHOS_DO_ICONE[*]}"
 
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "copiar o ícone para ${ICON_TARGET}"

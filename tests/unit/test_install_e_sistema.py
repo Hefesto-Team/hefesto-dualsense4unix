@@ -33,6 +33,7 @@ from hefesto_dualsense4unix.integrations import (
 from hefesto_dualsense4unix.interface.pacotes import (
     a08_conexoes as a08, a09_sistema, atualizacoes as gestos, em_fundo,
 )
+import fnmatch
 import hashlib
 import re
 import subprocess
@@ -95,6 +96,7 @@ from hefesto_dualsense4unix.daemon.service_install import (
 from hefesto_dualsense4unix.integrations.mesa_de_radio import Mesa
 from hefesto_dualsense4unix.mods.vitrine import PASTA_DA_VITRINE
 import ast
+from tests.conftest import exigir_caixa_do_bwrap
 import errno
 
 
@@ -6892,7 +6894,7 @@ def test_o_cache_fora_do_lugar_de_costume_tambem_nao_vai_para_o_backup(tmp_path)
 INICIO_DO_ESTADO = 'for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do\n    [[ -d "${_estado}" ]] || continue\n'
 
 
-FIM_DO_ESTADO = '\nif [[ -d "${HOME}/.local/share/hefesto-dualsense4unix" ]]'
+FIM_DO_ESTADO = '\ntirar_o_lar_do_install\n'
 
 
 def test_o_catalogo_da_vitrine_sai_sem_ir_ao_backup(tmp_path):
@@ -6967,6 +6969,65 @@ def test_todo_arquivo_que_o_install_escreve_no_estado_tem_quem_o_tire():
     sem_dono = sorted(n for n in nomes if not n.startswith("install-") and n not in uninstall)
     assert sem_dono == []
     assert 'rm -f "${_estado}"/install-*' in uninstall
+
+
+LAR_DO_INSTALL = RAIZ / "scripts/lib/o_lar_do_install.sh"
+SOBRAS_QUE_O_LAR_TIRA = (
+    ".config/systemd/user/hefesto-steam-input-guard.path.d/caminhos.conf",
+    ".config/systemd/user/hefesto-steam-input-guard.service.d/ritmo.conf",
+    ".local/share/hefesto-dualsense4unix/bin/__pycache__/x.pyc",
+    ".cache/hefesto-dualsense4unix/proton/x/y.tar")
+FICA_COM_OUTRO_DONO = (".local/state/hefesto-dualsense4unix", ".config/hefesto-dualsense4unix",
+                       ".config/wireplumber")
+
+
+def _o_lar(casa, *gesto):
+    return subprocess.run(["bash", "-c", f'source "{LAR_DO_INSTALL}"; "$@"', "_", *gesto],
+                          env={**os.environ, "HOME": str(casa)}, capture_output=True, text=True,
+                          check=True).stdout.split()
+
+
+def test_o_que_o_install_poe_no_lar_esta_no_inventario_do_desinstalar(tmp_path):
+    exigir_caixa_do_bwrap()
+    lar, uid = tmp_path / "lar", os.getuid()
+    lar.mkdir()
+    ensaio = subprocess.run(
+        ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs",
+         "/run", "--dir", "/run/systemd/system", "--dir", f"/run/user/{uid}", "--setenv", "XDG_RUNTIME_DIR", f"/run/user/{uid}", "--ro-bind",
+         str(RAIZ), str(RAIZ), "--chdir", str(RAIZ), "--bind", str(lar), str(lar), "--setenv", "HOME", str(lar),
+         *(f for v in ("XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",
+                       "DBUS_SESSION_BUS_ADDRESS", "WAYLAND_DISPLAY", "DISPLAY") for f in ("--unsetenv", v)),
+         "--unshare-pid", "--unshare-net", "--unshare-ipc", "--die-with-parent", "--new-session",
+         "bash", "install.sh", "--dry-run"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        timeout=300, check=False)
+    assert ensaio.returncode == 0, ensaio.stdout[-2000:]
+    inventario = _o_lar(lar, "o_lar_do_install")
+    vistos = set()
+    for linha in ensaio.stdout.splitlines():
+        if "FARIA" not in linha or "apagar" in linha:
+            continue
+        for achado in re.findall(re.escape(str(lar)) + r"/([^\s:()]+)", linha):
+            chave = re.fullmatch(r"(.*)\{([^}]*)\}(.*)", achado.rstrip(",."))
+            vistos.update([chave[1] + meio + chave[3] for meio in chave[2].split(",")] if chave
+                          else [achado.rstrip(",.")])
+    fora = [c for c in sorted(vistos) if not c.startswith(FICA_COM_OUTRO_DONO) and not any(
+        e.startswith(c) if c.endswith("/") else
+        fnmatch.fnmatch(c, e.rstrip("/")) or (e.endswith("/") and c.startswith(e)) for e in inventario)]
+    assert len(vistos) > 30 and fora == []
+
+
+def test_o_desinstalar_tira_o_inventario_inteiro_e_so_o_registro_fica(tmp_path):
+    lar = tmp_path / "lar"
+    ficam = [".cache/hefesto-dualsense4unix/pipewire-backport/VERSOES-ANTERIORES.txt",
+             ".config/systemd/user/de-outro.service", ".local/bin/de-outro"]
+    for relativo in [*_o_lar(lar, "o_lar_do_install"), *SOBRAS_QUE_O_LAR_TIRA, *ficam]:
+        alvo = lar / relativo.replace("*", "x") / ("dentro" if relativo.endswith("/") else "")
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_text("x")
+    _o_lar(lar, "tirar_o_lar_do_install")
+    assert sorted(str(c.relative_to(lar)) for c in lar.rglob("*") if not c.is_dir()) == ficam
+    assert _texto(RAIZ / "uninstall.sh").count("tirar_o_lar_do_install") == 2
+    assert 'ICON_SIZES="${TAMANHOS_DO_ICONE[*]}"' in _texto(RAIZ / "install.sh")
 
 
 MINUTO = 60.0

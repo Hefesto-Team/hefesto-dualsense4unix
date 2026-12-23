@@ -3,12 +3,6 @@
 set -euo pipefail
 
 readonly APP_ID="hefesto-dualsense4unix"
-readonly DESKTOP_TARGET="${HOME}/.local/share/applications/${APP_ID}.desktop"
-readonly AUTOSTART_TARGET="${HOME}/.config/autostart/${APP_ID}-tray.desktop"
-readonly ICON_TARGET="${HOME}/.local/share/icons/hicolor/256x256/apps/${APP_ID}.png"
-readonly LAUNCHER="${HOME}/.local/bin/hefesto-dualsense4unix-gui"
-readonly BIN_SYMLINK="${HOME}/.local/bin/hefesto-dualsense4unix"
-readonly CHAVE_BIN="${HOME}/.local/bin/hefesto-chave"
 readonly HOTPLUG_UNIT_TARGET="${HOME}/.config/systemd/user/hefesto-dualsense4unix-gui-hotplug.service"
 
 readonly APPLET_BIN="/usr/local/bin/hefesto-dualsense4unix-applet"
@@ -130,6 +124,8 @@ source "${ROOT_DIR}/scripts/lib/a_steam_fechada_uma_vez.sh"
 
 # shellcheck source=scripts/lib/o_sudo_dos_filhos.sh
 source "${ROOT_DIR}/scripts/lib/o_sudo_dos_filhos.sh"
+# shellcheck source=scripts/lib/o_lar_do_install.sh
+source "${ROOT_DIR}/scripts/lib/o_lar_do_install.sh"
 
 SUDO_KEEPALIVE_PID=""
 _start_sudo_keepalive() {
@@ -332,11 +328,9 @@ log "parando daemon hefesto-dualsense4unix (se ativo)"
 anotar_o_pedido_ao_servico stop uninstall "o uninstall tira o serviço"
 timeout 5 systemctl --user stop hefesto-dualsense4unix.service >/dev/null 2>&1 || true
 systemctl --user disable hefesto-dualsense4unix.service >/dev/null 2>&1 || true
-rm -f "${HOME}/.config/systemd/user/hefesto-dualsense4unix.service"
 systemctl --user disable --now hefesto-dualsense4unix-presenca.service >/dev/null 2>&1 || true
-rm -f "${HOME}/.config/systemd/user/hefesto-dualsense4unix-presenca.service"
-rm -f "${HOME}/.config/systemd/user/hefesto-dualsense4unix.service.d/10-a-venv-sa.conf"
-rmdir "${HOME}/.config/systemd/user/hefesto-dualsense4unix.service.d" 2>/dev/null || true
+tirar_o_lar_do_install .config/systemd/user/hefesto-dualsense4unix.service \
+    .config/systemd/user/hefesto-dualsense4unix-presenca.service
 systemctl --user daemon-reload >/dev/null 2>&1 || true
 
 _PY_DOS_PROCESSOS_DO_PRODUTO='
@@ -476,26 +470,17 @@ parar_as_modificacoes
 if [[ -f "${HOTPLUG_UNIT_TARGET}" ]]; then
     log "desabilitando hefesto-dualsense4unix-gui-hotplug.service"
     systemctl --user disable hefesto-dualsense4unix-gui-hotplug.service >/dev/null 2>&1 || true
-    log "removendo ${HOTPLUG_UNIT_TARGET}"
-    rm -f "${HOTPLUG_UNIT_TARGET}"
-    systemctl --user daemon-reload >/dev/null 2>&1 || true
 else
     log "ausente: ${HOTPLUG_UNIT_TARGET}"
 fi
 
 readonly STORM_UNIT_TARGET="${HOME}/.config/systemd/user/hefesto-dualsense4unix-storm-watch.service"
-readonly STORM_SCRIPT_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/scripts/storm_watch.sh"
 if [[ -f "${STORM_UNIT_TARGET}" ]]; then
     log "desabilitando hefesto-dualsense4unix-storm-watch.service (kernel-watch)"
     systemctl --user disable --now hefesto-dualsense4unix-storm-watch.service >/dev/null 2>&1 || true
-    log "removendo ${STORM_UNIT_TARGET}"
-    rm -f "${STORM_UNIT_TARGET}"
-    systemctl --user daemon-reload >/dev/null 2>&1 || true
 else
     log "ausente: ${STORM_UNIT_TARGET}"
 fi
-rm -f "${STORM_SCRIPT_TARGET}"
-rmdir "${HOME}/.local/share/hefesto-dualsense4unix/scripts" 2>/dev/null || true
 for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
     if [[ -L "${_estado}/storm.log" ]]; then
         log "removendo symlink de compat storm.log→kernel.log (o kernel.log fica — é seu histórico)"
@@ -505,40 +490,10 @@ done
 
 log "removendo guard do Steam Input (path/timer/service --user)"
 systemctl --user disable --now hefesto-steam-input-guard.path hefesto-steam-input-guard.timer >/dev/null 2>&1 || true
-rm -f "${HOME}/.config/systemd/user/hefesto-steam-input-guard.path" \
-      "${HOME}/.config/systemd/user/hefesto-steam-input-guard.timer" \
-      "${HOME}/.config/systemd/user/hefesto-steam-input-guard.service"
-systemctl --user daemon-reload >/dev/null 2>&1 || true
 
 rm -f "${HOME}/.local/share/applications/fix-dualsense.desktop" 2>/dev/null || true
 if [[ -e /usr/share/applications/fix-dualsense.desktop ]]; then
     sudo rm -f /usr/share/applications/fix-dualsense.desktop 2>/dev/null || true
-fi
-
-for path in "${DESKTOP_TARGET}" "${AUTOSTART_TARGET}" "${ICON_TARGET}" \
-            "${LAUNCHER}" "${BIN_SYMLINK}" "${CHAVE_BIN}"; do
-    if [[ -e "${path}" || -L "${path}" ]]; then
-        log "removendo ${path}"
-        rm -f "${path}"
-    else
-        log "ausente: ${path}"
-    fi
-done
-
-log "removendo icones multi-res hicolor + SVG + pixmap"
-for size in 16 22 24 32 48 64 96 128 192 256 512; do
-    rm -f "${HOME}/.local/share/icons/hicolor/${size}x${size}/apps/${APP_ID}.png"
-done
-rm -f "${HOME}/.local/share/icons/hicolor/scalable/apps/${APP_ID}.svg"
-rm -f "${HOME}/.local/share/icons/hicolor/symbolic/apps/${APP_ID}-symbolic.svg"
-rm -f "${HOME}/.local/share/pixmaps/${APP_ID}.png"
-
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-    gtk-update-icon-cache -q -f "${HOME}/.local/share/icons/hicolor" 2>/dev/null || true
-fi
-
-if command -v update-desktop-database >/dev/null 2>&1; then
-    update-desktop-database -q "${HOME}/.local/share/applications" 2>/dev/null || true
 fi
 
 if [[ -r "${ROOT_DIR}/scripts/install_fonts.sh" ]]; then
@@ -1662,24 +1617,9 @@ find "${ROOT_DIR}" -type f -name "*.pyc" \
     -not -path "*/\.git/*" \
     -delete 2>/dev/null || true
 
-if [[ -d "${HOME}/.local/share/hefesto-dualsense4unix/partida" ]]; then
-    log "removendo o ping da presença e o motivo da partida (~/.local/share/hefesto-dualsense4unix/partida)"
-    rm -rf "${HOME}/.local/share/hefesto-dualsense4unix/partida"
-fi
 for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
     rm -f "${_estado}/partida-que-falhou" "${_estado}/partida-que-falhou.novo"
 done
-
-if [[ -d "${HOME}/.local/share/hefesto-dualsense4unix/glyphs" ]]; then
-    log "removendo glyphs do user"
-    rm -rf "${HOME}/.local/share/hefesto-dualsense4unix/glyphs"
-fi
-
-if [[ -d "${HOME}/.local/share/hefesto-dualsense4unix" ]] \
-   && [[ -z "$(ls -A "${HOME}/.local/share/hefesto-dualsense4unix" 2>/dev/null)" ]]; then
-    log "removendo diretório-pai vazio ~/.local/share/hefesto-dualsense4unix"
-    rmdir "${HOME}/.local/share/hefesto-dualsense4unix" 2>/dev/null || true
-fi
 
 if dpkg -l hefesto-dualsense4unix >/dev/null 2>&1; then
     log "removendo pacote .deb hefesto-dualsense4unix (sudo)"
@@ -1722,16 +1662,6 @@ for appimg_dir in "${HOME}/Aplicativos" "${HOME}/Applications" "${HOME}/Download
             rm -f "$f"
         fi
     done
-done
-
-log "removendo catalogos i18n .mo do user"
-for lang_dir in "${HOME}/.local/share/locale"/*/; do
-    [[ -d "$lang_dir" ]] || continue
-    mo="${lang_dir}LC_MESSAGES/${APP_ID}.mo"
-    if [[ -f "$mo" ]]; then
-        log "  ${mo}"
-        rm -f "$mo"
-    fi
 done
 
 runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hefesto-dualsense4unix"
@@ -1974,16 +1904,6 @@ if [[ -f "${CAMADAS_PY}" ]] && command -v python3 >/dev/null 2>&1; then
 else
     log "camadas_vulkan.py ausente ou sem python3 — pulei a devolução das sobreposições"
 fi
-readonly CAMADAS_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-camadas"
-if [[ -e "${CAMADAS_TARGET}" ]]; then
-    log "removendo curador de camadas ${CAMADAS_TARGET}"
-    rm -f "${CAMADAS_TARGET}"
-fi
-readonly TERCEIRO_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/arquivo_de_terceiro.py"
-if [[ -e "${TERCEIRO_TARGET}" ]]; then
-    log "removendo o dono dos arquivos de terceiro ${TERCEIRO_TARGET}"
-    rm -f "${TERCEIRO_TARGET}"
-fi
 for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
     if [[ -f "${_estado}/camadas-vulkan.json" ]]; then
         log "removendo o registro das sobreposições (${_estado}/camadas-vulkan.json)"
@@ -1998,44 +1918,6 @@ if [[ -f "${AUDIO_KS_PY}" ]] && command -v python3 >/dev/null 2>&1; then
         log "  ERRO: remoção adiada — rode: python3 ${AUDIO_KS_PY} --remover-de-todos"
 else
     log "audio_ks_dualsense.py ausente ou sem python3 — pulei a remoção do device KS"
-fi
-readonly AUDIO_KS_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-audio-ks"
-if [[ -e "${AUDIO_KS_TARGET}" ]]; then
-    log "removendo o curador do device KS ${AUDIO_KS_TARGET}"
-    rm -f "${AUDIO_KS_TARGET}"
-fi
-for _leitor in "${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-leitor-do-estado" \
-               "${HOME}/.local/share/hefesto-dualsense4unix/bin/anticheat_conhecido.json"; do
-    if [[ -e "${_leitor}" ]]; then
-        log "removendo o leitor do estado do jogo ${_leitor}"
-        rm -f "${_leitor}"
-    fi
-done
-
-readonly LAUNCH_WRAPPER="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-launch"
-if [[ -e "${LAUNCH_WRAPPER}" ]]; then
-    log "removendo wrapper de launch ${LAUNCH_WRAPPER}"
-    rm -f "${LAUNCH_WRAPPER}"
-fi
-if [[ -L "${HOME}/.local/bin/hefesto-launch" || -e "${HOME}/.local/bin/hefesto-launch" ]]; then
-    log "removendo symlink ${HOME}/.local/bin/hefesto-launch"
-    rm -f "${HOME}/.local/bin/hefesto-launch"
-fi
-readonly DESINSTALADOR_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-desinstalar"
-if [[ -L "${HOME}/.local/bin/hefesto-desinstalar" ]] \
-   && [[ "$(readlink "${HOME}/.local/bin/hefesto-desinstalar")" == "${DESINSTALADOR_TARGET}" ]]; then
-    log "removendo o link ${HOME}/.local/bin/hefesto-desinstalar"
-    rm -f "${HOME}/.local/bin/hefesto-desinstalar"
-fi
-if [[ -e "${DESINSTALADOR_TARGET}" ]]; then
-    log "removendo o desinstalador ${DESINSTALADOR_TARGET}"
-    rm -f "${DESINSTALADOR_TARGET}"
-fi
-rmdir "${HOME}/.local/share/hefesto-dualsense4unix/bin" 2>/dev/null || true
-readonly PECA_GDK_PASTA="${HOME}/.local/share/hefesto-dualsense4unix/wine"
-if [[ -d "${PECA_GDK_PASTA}" ]]; then
-    log "removendo a peça GDK ${PECA_GDK_PASTA}"
-    rm -rf "${PECA_GDK_PASTA}"
 fi
 for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
     [[ -d "${_estado}/launch_env" ]] || continue
@@ -2187,9 +2069,13 @@ for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
         fi
     fi
 done
-if [[ -d "${HOME}/.local/share/hefesto-dualsense4unix" ]] \
-   && [[ -z "$(ls -A "${HOME}/.local/share/hefesto-dualsense4unix" 2>/dev/null)" ]]; then
-    rmdir "${HOME}/.local/share/hefesto-dualsense4unix" 2>/dev/null || true
+tirar_o_lar_do_install
+systemctl --user daemon-reload >/dev/null 2>&1 || true
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -f "${HOME}/.local/share/icons/hicolor" 2>/dev/null || true
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q "${HOME}/.local/share/applications" 2>/dev/null || true
 fi
 
 printf '\n─────────────────────────────────────────\n'
