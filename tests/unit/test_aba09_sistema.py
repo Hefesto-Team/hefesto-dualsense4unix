@@ -593,7 +593,7 @@ def _doctor(funcao: str, env: dict[str, str]) -> str:
     return feito.stdout
 
 
-@pytest.mark.parametrize(("timeouts", "acusa"), [(10, True), (9, False)])
+@pytest.mark.parametrize("timeouts,acusa", [(10, True), (9, False)])
 def test_o_doctor_acusa_a_morte_do_pro_pelo_radio_so_na_cascata(tmp_path, timeouts, acusa):
     instancia = "0005:057E:2009.0003"
     linhas = [f"nintendo {instancia}: timeout waiting for input report"] * timeouts
@@ -605,7 +605,7 @@ def test_o_doctor_acusa_a_morte_do_pro_pelo_radio_so_na_cascata(tmp_path, timeou
 
     saida = _doctor("check_hid_nintendo_bt_cascade", {"PATH": f"{tmp_path}:/usr/bin:/bin"})
 
-    assert (f"instância {instancia}" in saida) is acusa
+    assert (f"instância {instancia}" in saida) is acusa, "plataforma.diagnostico_morte_radio"
 
 
 @pytest.mark.skipif(shutil.which("dpkg") is None, reason="o doctor confere o BlueZ pelo dpkg")
