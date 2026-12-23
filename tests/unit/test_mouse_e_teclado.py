@@ -136,16 +136,16 @@ from hefesto_dualsense4unix.app.actions import atos_da_bandeja as ab
 from hefesto_dualsense4unix.daemon.subsystems import keyboard
 from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
 from hefesto_dualsense4unix.utils.session import load_big_picture
-from pacotes import a06_navegacao
-from pacotes import a06_navegacao as mod
-import onde
-import pacotes
 
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 
 
 sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
+from pacotes import a06_navegacao
+from pacotes import a06_navegacao as mod
+import onde
+import pacotes
 
 
 class _TecladoDeMentira:
