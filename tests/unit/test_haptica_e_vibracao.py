@@ -2517,6 +2517,9 @@ def test_o_cano_parado_com_o_fim_armado_diz_parado_e_sem_ele_parou_de_ler() -> N
         os.close(escrita)
 
 
+ESPERA_DO_FIO_S = 30
+
+
 def test_a_renovacao_do_rotulo_com_o_tocador_de_pe_nao_recusa(
     relogio: _Relogio, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2536,7 +2539,8 @@ def test_a_renovacao_do_rotulo_com_o_tocador_de_pe_nao_recusa(
         alto._rotulo_velho_desde["m01"] = alto._relogio() - mod.ASSENTO_ASSENTA_S
         with structlog.testing.capture_logs() as linhas:
             alto._renovar_o_rotulo_da_haptica(endpoint)
-            fio.join(3.0)
+            fio.join(ESPERA_DO_FIO_S)
+        assert not fio.is_alive()
         assert [x["motivo"] for x in linhas if x["event"] == "haptica_fina_saiu"] == ["no_renovado"]
         assert not tocador.recusado
     finally:
