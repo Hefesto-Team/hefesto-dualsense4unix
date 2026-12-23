@@ -115,6 +115,13 @@
       "para": "      - name: Os conferidores, sem segredo\n        env:\n          AUTORIA_VEDADOS: ${{ secrets.AUTORIA_VEDADOS }}\n        run: |\n",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "a página do site carrega o gerar da wiki pelo caminho, sem pegar outro gerar já carregado",
+      "arquivo": "scripts/github/montar_pagina.py",
+      "de": "    versao = _gerar().versao\n",
+      "para": "    from gerar import versao\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

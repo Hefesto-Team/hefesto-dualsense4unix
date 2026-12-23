@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import html
+import importlib.util
 import json
 import os
 import re
@@ -247,8 +249,17 @@ def autores(raiz: Path) -> list[dict[str, str]]:
              "perfil": a.get("website", "")} for a in (yaml.safe_load(texto) or {}).get("authors", [])]
 
 
+@functools.cache
+def _gerar():
+    espec = importlib.util.spec_from_file_location("gerar_da_wiki", RAIZ / GERAR_A_WIKI)
+    modulo = importlib.util.module_from_spec(espec)
+    sys.modules[espec.name] = modulo
+    espec.loader.exec_module(modulo)
+    return modulo
+
+
 def dados_do_programa(raiz: Path, site: str) -> dict[str, object]:
-    from gerar import versao
+    versao = _gerar().versao
 
     licenca = re.search(r'^license = "([^"]+)"', _ler(raiz, "pyproject.toml"), re.M)
     dados: dict[str, object] = {
@@ -267,7 +278,7 @@ def dados_do_programa(raiz: Path, site: str) -> dict[str, object]:
 
 
 def _md() -> MarkdownIt:
-    from gerar import ancora
+    ancora = _gerar().ancora
 
     md = MarkdownIt("commonmark", {"html": True}).enable("table")
 
@@ -333,7 +344,7 @@ def _cabeca(*, titulo: str, descricao: str, site: str, caminho: str, base: str, 
 
 
 def _descricao(raiz: Path, corpo: str, titulo: str) -> str:
-    from gerar import primeira_frase
+    primeira_frase = _gerar().primeira_frase
 
     fonte = raiz / fonte_da_pagina(corpo)
     texto = fonte.read_text(encoding="utf-8") if fonte.suffix == ".md" and fonte.is_file() else corpo.partition("\n")[2]
@@ -444,7 +455,7 @@ def montar(raiz: Path, saida: Path, google: str = "", wiki_pronta: Path | None =
                 google=verificacao, dados=dados)
         + corpo + secao_de_apoio(formas) + PE.format(repo=REPO), encoding="utf-8")
     caminhos = [""]
-    from gerar import titulo_do
+    titulo_do = _gerar().titulo_do
 
     for nome, texto in sorted(wiki.items()):
         if nome == NO_INDICE:

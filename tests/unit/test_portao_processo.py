@@ -995,6 +995,7 @@ def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de
                                                        monkeypatch: pytest.MonkeyPatch) -> None:
     """A-WIKI-TAMBEM-SAI-NO-SITE-E-O-BUSCADOR-ACHA-01: toda página da Wiki no site e no sitemap, link que resolve,
     os mesmos bytes no mesmo commit, as marcas do buscador e da rede social, e nenhuma imagem acima de 300 KB."""
+    monkeypatch.setitem(sys.modules, "gerar", type(sys)("gerar"))
     mp = _montador_do_site()
     nome = "google0123456789abcdef.html"
     assert mp.montar(RAIZ, tmp_path / "um", nome) == [] and mp.montar(RAIZ, tmp_path / "dois", nome) == []
