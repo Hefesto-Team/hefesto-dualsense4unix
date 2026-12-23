@@ -4675,17 +4675,20 @@ class _FioDaEntrada:
             cedo = inicio - time.monotonic()
             if cedo > 0:
                 time.sleep(cedo)
+            cpu = time.thread_time()
             _volta_do_aperto(self._daemon)
             self._ultima = time.monotonic()
-            self._dizer_o_atraso(self._ultima - inicio)
+            self._dizer_o_atraso(self._ultima - inicio, time.thread_time() - cpu)
 
-    def _dizer_o_atraso(self, atraso: float) -> None:
+    def _dizer_o_atraso(self, atraso: float, cpu: float) -> None:
         quem = trava_da_entrada(self._daemon).levar_o_preso()
         cedo_demais = self._ultima - self._dito_em < INTERVALO_DO_AVISO_DE_ATRASO_S
         if atraso <= ATRASO_DA_VOLTA_S or cedo_demais:
             return
         self._dito_em = self._ultima
-        logger.warning("entrada_volta_atrasada", ms=round(atraso * 1000, 1), quem=quem or "gil")
+        sozinha = "a_volta" if cpu >= atraso / 2 else "gil"
+        logger.warning("entrada_volta_atrasada", ms=round(atraso * 1000, 1),
+                       cpu_ms=round(cpu * 1000, 1), quem=quem or sozinha)
 
 
 class _OAperto:

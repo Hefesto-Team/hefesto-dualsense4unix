@@ -80,6 +80,9 @@ from tests.unit.apoio_o_aperto_acorda_o_tique import (
 import sys
 import math
 from hefesto_dualsense4unix.daemon.main import VEZ_DO_GIL_S
+import hefesto_dualsense4unix.core.lightbar_reset as reset
+from hefesto_dualsense4unix.utils import maquina as maquina_mod
+from hefesto_dualsense4unix.core import ativacao_de_botao as ab
 from hefesto_dualsense4unix.profiles import loader, schema
 from hefesto_dualsense4unix.utils import session as session_mod, xdg_paths
 from tests.unit import (
@@ -3917,6 +3920,13 @@ def test_a_volta_atrasada_com_a_trava_livre_diz_gil():
     assert linhas[0]["ms"] >= 30
 
 
+
+@_com_o_laco_sem_a_maquina
+def test_a_volta_que_trabalha_sozinha_diz_a_volta_e_nao_gil(monkeypatch):
+    monkeypatch.setattr(lc, "_volta_do_aperto", lambda d, v=lc._volta_do_aperto: (_ocupar(0.04), v(d)))
+    linhas = _os_atrasos_da_volta(lambda _daemon, fio: fio.acordar())
+    assert [(x["quem"], x["cpu_ms"] >= 30) for x in linhas[:1]] == [("a_volta", True)], linhas
+
 def _numa_thread_com_nome(alvo: Callable[[], None], nome: str) -> threading.Thread:
     fio = threading.Thread(target=alvo, name=nome, daemon=True)
     fio.start()
@@ -7594,7 +7604,6 @@ def test_o_escritor_liga_desliga_e_nao_apaga_o_resto_do_controle():
 def test_a_economia_atravessa_o_disco():
     import pwd
 
-    from hefesto_dualsense4unix.utils import maquina as maquina_mod
 
     config_real = Path(pwd.getpwuid(os.getuid()).pw_dir) / ".config"
     assert not maquina_mod.caminho_da_maquina().is_relative_to(config_real)
@@ -7610,7 +7619,6 @@ def test_a_economia_atravessa_o_disco():
 @pytest.mark.asyncio
 async def test_o_daemon_registra_a_declaracao_no_boot_e_solta_ao_parar(monkeypatch):
 
-    from hefesto_dualsense4unix.utils import maquina as maquina_mod
 
     monkeypatch.setattr(
         "hefesto_dualsense4unix.utils.session.load_paused_state", lambda: False
@@ -8606,7 +8614,6 @@ def test_o_giro_feito_analogico_nao_passa_pela_forma(monkeypatch):
 
 def test_o_perfil_seguinte_larga_a_curva_do_anterior(monkeypatch):
     from hefesto_dualsense4unix.profiles import manager as gerente
-    from hefesto_dualsense4unix.profiles.schema import Profile
 
     store = StateStore()
     m = gerente.ProfileManager(controller=SimpleNamespace(), store=store)  # type: ignore[arg-type]
@@ -8636,7 +8643,6 @@ def test_o_perfil_seguinte_larga_a_curva_do_anterior(monkeypatch):
 
 def test_o_computador_vale_por_baixo_e_o_conflito_fica_com_o_jogo():
     from hefesto_dualsense4unix.profiles.o_padrao_do_computador import perfil_que_vale
-    from hefesto_dualsense4unix.profiles.schema import Profile
     from hefesto_dualsense4unix.utils.maquina import ComputadorDeclarado
 
     computador = ComputadorDeclarado.model_validate({
@@ -8663,7 +8669,6 @@ def _lados(saida: dict[str, int]) -> tuple[int, int]:
 
 
 def test_trocar_de_lado_com_o_r1_segurado_no_primeiro_e_no_segundo(monkeypatch):
-    from hefesto_dualsense4unix.core import ativacao_de_botao as ab
     from hefesto_dualsense4unix.profiles.schema import ProfileAtivacaoConfig
 
     store = SimpleNamespace(udp_trigger_thresholds=(0, 0))
@@ -8690,7 +8695,6 @@ def test_trocar_de_lado_com_o_r1_segurado_no_primeiro_e_no_segundo(monkeypatch):
 
 
 def test_o_giro_nao_vira_andar_com_o_gesto(monkeypatch):
-    from hefesto_dualsense4unix.core import ativacao_de_botao as ab
 
     store = SimpleNamespace()
     cv.definir_ativo(store, _curva(mao="direita", trocar_com=["r1"]))
@@ -8958,7 +8962,6 @@ class TestOBroadcastLegitimoContinua:
             assert mesa_e25.cores_de(u) == [(1, 2, 3)]
 
     def test_o_perfil_continua_ignorando_o_seletor(self, mesa_e25):
-        from hefesto_dualsense4unix.core.backend_pydualsense import OutputSpec
 
         dois = mesa_e25.uniqs[1]
         mesa_e25.backend.set_output_target(mesa_e25.indice_de(dois))
@@ -9001,7 +9004,6 @@ class TestAReplicaDoJogoContinuaChegando:
 
 class TestOReleaseLedsAchaOAlvoPeloMac:
     def test_uniq_12_hex_casa_o_handle(self, mesa_e25, monkeypatch):  # type: ignore[no-untyped-def]
-        import hefesto_dualsense4unix.core.lightbar_reset as reset
 
         monkeypatch.setattr(reset, "send_release_leds", lambda handle: True)
         dois = mesa_e25.uniqs[1]
@@ -9016,7 +9018,6 @@ class TestOReleaseLedsAchaOAlvoPeloMac:
     def test_key_no_formato_mac_continua_casando(
         self, mesa_e25, monkeypatch  # type: ignore[no-untyped-def]
     ):
-        import hefesto_dualsense4unix.core.lightbar_reset as reset
 
         monkeypatch.setattr(reset, "send_release_leds", lambda handle: True)
         key = _key_de(mesa_e25.uniqs[1])
@@ -9026,7 +9027,6 @@ class TestOReleaseLedsAchaOAlvoPeloMac:
     def test_mac_de_quem_nao_esta_na_mesa_devolve_vazio(
         self, mesa_e25, monkeypatch  # type: ignore[no-untyped-def]
     ):
-        import hefesto_dualsense4unix.core.lightbar_reset as reset
 
         monkeypatch.setattr(reset, "send_release_leds", lambda handle: True)
         dois = mesa_e25.uniqs[1]

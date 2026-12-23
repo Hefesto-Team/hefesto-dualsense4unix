@@ -294,6 +294,13 @@
    "de": "        cursor = _passo_do_cursor(daemon).vez(time.monotonic(), _o_periodo_do_repouso(daemon))\n",
    "para": "        cursor = True\n",
    "antigos": []
+  },
+  {
+   "o_que": "a volta atrasada pelo próprio trabalho diz gil",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        sozinha = \"a_volta\" if cpu >= atraso / 2 else \"gil\"\n",
+   "para": "        sozinha = \"gil\"\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
