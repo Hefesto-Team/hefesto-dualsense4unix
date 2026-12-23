@@ -87,6 +87,10 @@ fi
 if [ "$#" -eq 0 ] && [ -z "${LISTAR_O_WEBKIT:-}${LISTAR_A_SUITE:-}" ] && bash "$RAIZ/scripts/jogo-aberto.sh"; then
   echo "rodar-a-suite: há jogo aberto; a suíte inteira espera o jogo fechar (com arquivos de teste, roda)" >&2; exit 3
 fi
+VEZ="$RAIZ/docs/process/ferramentas-da-leva/vez-do-pytest.sh"
+if [ "$#" -gt 0 ] && [ -f "$VEZ" ] && [ -z "${VEZ_COM_AS_VAGAS:-}" ] && ! readlink "/proc/$$/fd/9" 2> /dev/null | grep -q '/vaga-[0-9]*$'; then
+  exec bash "$VEZ" bash scripts/rodar-a-suite.sh "$@"
+fi
 RAIZ_DO_TMP="${RAIZ_DO_TMP:-/tmp}"
 find "$RAIZ_DO_TMP" -maxdepth 1 -name 'suite-*' -user "${USER:-$(id -un)}" -mmin +1440 -exec rm -rf --one-file-system {} + 2> /dev/null
 PASTA="$(mktemp -d "$RAIZ_DO_TMP/suite-XXXXXX")" || exit 2
