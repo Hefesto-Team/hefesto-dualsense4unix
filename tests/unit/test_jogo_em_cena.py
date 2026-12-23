@@ -6,110 +6,61 @@ import socket
 import struct
 import threading
 import time
-from pathlib import Path
 import pytest
-from hefesto_dualsense4unix.integrations.window_backends import cosmic_toplevel
-from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
-from hefesto_dualsense4unix.integrations.window_backends.cosmic_toplevel import MOTIVO_NENHUMA_ATIVA
-from hefesto_dualsense4unix.integrations.window_backends.cosmic_toplevel import MOTIVO_SEM_PROTOCOLO
-from hefesto_dualsense4unix.integrations.window_backends.cosmic_toplevel import MOTIVO_SEM_SOQUETE
-from hefesto_dualsense4unix.integrations.window_backends.cosmic_toplevel import CosmicToplevelBackend
 import asyncio
+import fcntl
+import hashlib
+import subprocess
+import sys
+import types
+from pathlib import Path
+from hefesto_dualsense4unix.integrations.window_backends import (cosmic_toplevel,
+    cosmic_toplevel as ct, xlib, wlr_toplevel)
+from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
+from hefesto_dualsense4unix.integrations.window_backends.cosmic_toplevel import (
+    MOTIVO_NENHUMA_ATIVA, MOTIVO_SEM_PROTOCOLO, MOTIVO_SEM_SOQUETE, CosmicToplevelBackend)
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
 from hefesto_dualsense4unix.core import o_dono_do_evento as ode
-from hefesto_dualsense4unix.daemon import caderno_do_tique
+from hefesto_dualsense4unix.daemon import caderno_do_tique, lifecycle, launch_env as le
 from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.daemon.subsystems import autoswitch as sub
-from hefesto_dualsense4unix.integrations.window_backends import cosmic_toplevel as ct
 from hefesto_dualsense4unix.integrations.window_backends.xlib import XlibBackend
-from hefesto_dualsense4unix.profiles import autoswitch as auto
-from hefesto_dualsense4unix.profiles import jogo_desinstalado as jd
-from hefesto_dualsense4unix.profiles import loader
+from hefesto_dualsense4unix.profiles import (autoswitch as auto, jogo_desinstalado as jd, loader,
+    autoswitch as autoswitch_mod)
 from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher
 from hefesto_dualsense4unix.profiles.loader import save_profile
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
-from hefesto_dualsense4unix.profiles.schema import MatchAny
-from hefesto_dualsense4unix.profiles.schema import MatchCriteria
-from hefesto_dualsense4unix.profiles.schema import Profile
+from hefesto_dualsense4unix.profiles.schema import MatchAny, MatchCriteria, Profile
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import session
 from hefesto_dualsense4unix.utils.escrita_inteira import esperar_a_fila
-from hefesto_dualsense4unix.integrations.api_de_entrada import Familia
-from hefesto_dualsense4unix.integrations.api_de_entrada import Veredito
-from hefesto_dualsense4unix.integrations.api_de_entrada import escolher_executavel
-from hefesto_dualsense4unix.integrations.api_de_entrada import examinar
-from hefesto_dualsense4unix.integrations.api_de_entrada import examinar_pasta
-from hefesto_dualsense4unix.integrations.api_de_entrada import ler_imports
-from hefesto_dualsense4unix.integrations.api_de_entrada import parece_infraestrutura
-from unittest.mock import MagicMock
-from hefesto_dualsense4unix.profiles import autoswitch as autoswitch_mod
-from hefesto_dualsense4unix.integrations import window_detect
-import fcntl
-import hashlib
-import subprocess
+from hefesto_dualsense4unix.integrations.api_de_entrada import (Familia, Veredito,
+    escolher_executavel, examinar, examinar_pasta, ler_imports, parece_infraestrutura)
+from unittest.mock import MagicMock, patch
+from hefesto_dualsense4unix.integrations import (window_detect, quem_o_jogo_le, uhid_gamepad,
+    ponte_tentativa as pt, steam_launch_options as slo)
 from hefesto_dualsense4unix.app.actions import troca_no_fim_do_jogo as troca
 from hefesto_dualsense4unix.broker.hidraw_broker import BrokerState
-from hefesto_dualsense4unix.daemon import lifecycle
-from hefesto_dualsense4unix.integrations import quem_o_jogo_le
-from hefesto_dualsense4unix.integrations import uhid_gamepad
-import sys
-from hefesto_dualsense4unix.daemon import launch_env as le
-from hefesto_dualsense4unix.daemon.subsystems.game_signal import GameSignal
-from hefesto_dualsense4unix.daemon.subsystems.game_signal import classify
-from hefesto_dualsense4unix.integrations import ponte_tentativa as pt
-from hefesto_dualsense4unix.integrations import steam_launch_options as slo
-from hefesto_dualsense4unix.integrations.window_detect import ExeDoWine
-import types
-from hefesto_dualsense4unix.integrations.window_backends import xlib
+from hefesto_dualsense4unix.daemon.subsystems.game_signal import GameSignal, classify
+from hefesto_dualsense4unix.integrations.window_detect import (ExeDoWine, detect_window_backend,
+    get_active_window_info)
 from hefesto_dualsense4unix.integrations.window_backends.null import NullBackend
-from hefesto_dualsense4unix.integrations.window_detect import detect_window_backend
-from hefesto_dualsense4unix.integrations.window_detect import get_active_window_info
-from unittest.mock import patch
-from hefesto_dualsense4unix.integrations.window_backends import wlr_toplevel
 from hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel import WlrctlBackend
+from hefesto_dualsense4unix.cli import cmd_doctor
+from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
+from hefesto_dualsense4unix.profiles import manager as gerente
+from hefesto_dualsense4unix.utils import xdg_paths
+import time as _t
 
 
 _FONTE = Path(cosmic_toplevel.__file__)
 
 
-_WL_DISPLAY = 1
-
-
-_GET_REGISTRY = 1
-
-
-_SYNC = 0
-
-
-_BIND = 0
-
-
-_EV_GLOBAL = 0
-
-
-_EV_CALLBACK_DONE = 0
-
-
-_EV_INFO_TOPLEVEL = 0
-
-
-_EV_TOP_TITLE = 2
-
-
-_EV_TOP_APP_ID = 3
-
-
-_EV_TOP_STATE = 8
-
-
-_EV_TOP_CLOSED = 0
-
-
-_ATIVADO = 2
-
-
+_WL_DISPLAY, _GET_REGISTRY, _SYNC, _BIND = 1, 1, 0, 0
+_EV_GLOBAL = _EV_CALLBACK_DONE = _EV_INFO_TOPLEVEL = _EV_TOP_CLOSED = 0
+_EV_TOP_TITLE, _EV_TOP_APP_ID, _EV_TOP_STATE, _ATIVADO = 2, 3, 8, 2
 _PRIMEIRO_ID_DO_SERVIDOR = 0xFF000000
 
 
@@ -152,7 +103,6 @@ class CompositorDeMentira:
         self._fio = threading.Thread(target=self._servir, daemon=True)
         self._fio.start()
 
-
     def abrir_janela(self, app_id: str, titulo: str, *, ativa: bool = False) -> int:
         with self._trava:
             identidade = self._proximo_do_servidor
@@ -170,13 +120,7 @@ class CompositorDeMentira:
             for nome, identidade in self._janelas.items():
                 self._estados[identidade] = (_ATIVADO,) if nome == app_id else ()
                 if self._info:
-                    self._enviar(
-                        _msg(
-                            identidade,
-                            _EV_TOP_STATE,
-                            _vetor_de_estados(*self._estados[identidade]),
-                        )
-                    )
+                    self._enviar(_msg(identidade, _EV_TOP_STATE, _vetor_de_estados(*self._estados[identidade])))
 
     def fechar_janela(self, app_id: str) -> None:
         with self._trava:
@@ -187,9 +131,7 @@ class CompositorDeMentira:
         self._enviar(_msg(self._info, _EV_INFO_TOPLEVEL, struct.pack("<I", identidade)))
         self._enviar(_msg(identidade, _EV_TOP_TITLE, _texto(self._titulos[identidade])))
         self._enviar(_msg(identidade, _EV_TOP_APP_ID, _texto(self._apelidos[identidade])))
-        self._enviar(
-            _msg(identidade, _EV_TOP_STATE, _vetor_de_estados(*self._estados[identidade]))
-        )
+        self._enviar(_msg(identidade, _EV_TOP_STATE, _vetor_de_estados(*self._estados[identidade])))
 
     def parar(self) -> None:
         self._parar.set()
@@ -200,7 +142,6 @@ class CompositorDeMentira:
                 self._cliente.close()
         with contextlib.suppress(OSError):
             os.unlink(self.caminho)
-
 
     def _enviar(self, dados: bytes) -> None:
         if self._cliente is None:
@@ -321,12 +262,7 @@ class TestALeituraViveNoTempo:
                 vistos.append(self._ler(backend, esperado=alvo))
         finally:
             backend.fechar()
-        assert vistos == [
-            "google-chrome",
-            "com.system76.CosmicTerm",
-            "spotify",
-            "google-chrome",
-        ]
+        assert vistos == ["google-chrome", "com.system76.CosmicTerm", "spotify", "google-chrome"]
 
     def test_janela_fechada_sai_da_lista(self, compositor: CompositorDeMentira) -> None:
         compositor.abrir_janela("spotify", "Spotify", ativa=True)
@@ -409,27 +345,17 @@ class _XlibDeMentira:
         return self._info is not None
 
 
-class _WaylandDeMentira:
+class _WaylandDeMentira(_XlibDeMentira):
     backend_name = "cosmic"
 
     def __init__(self, info: WindowInfo | None, motivo: str | None = None) -> None:
-        self._info = info
-        self.last_failure_reason = motivo
-        self.chamadas = 0
-
-    def get_active_window_info(self) -> WindowInfo | None:
-        self.chamadas += 1
-        return self._info
+        super().__init__(info, motivo)
 
 
 class TestOCompostoDoXWayland:
     def test_com_o_x_enxergando_o_wayland_nem_e_perguntado(self) -> None:
-        from hefesto_dualsense4unix.integrations import window_detect
-
         xlib = _XlibDeMentira(
-            WindowInfo(wm_class="steam_app_9967153", pid=42, exe_basename="FICTICIO03.exe"),
-            None,
-        )
+            WindowInfo(wm_class="steam_app_9967153", pid=42, exe_basename="FICTICIO03.exe"), None)
         wayland = _WaylandDeMentira(WindowInfo(wm_class="nao-devia-ser-perguntado"))
         composto = window_detect._XlibComCosmicBackend(xlib, wayland)  # type: ignore[arg-type]
 
@@ -441,12 +367,9 @@ class TestOCompostoDoXWayland:
         assert composto.backend_name == "xlib"
 
     def test_com_o_x_cego_a_leitura_vem_do_compositor(self) -> None:
-        from hefesto_dualsense4unix.integrations import window_detect
-
         xlib = _XlibDeMentira(None, "sem_foco_x")
         wayland = _WaylandDeMentira(
-            WindowInfo(wm_class="google-chrome", app_id="google-chrome", title="DOLLSSIÊ")
-        )
+            WindowInfo(wm_class="google-chrome", app_id="google-chrome", title="DOLLSSIÊ"))
         composto = window_detect._XlibComCosmicBackend(xlib, wayland)  # type: ignore[arg-type]
 
         info = composto.get_active_window_info()
@@ -456,8 +379,6 @@ class TestOCompostoDoXWayland:
         assert composto.last_failure_reason is None
 
     def test_os_dois_calados_preservam_o_motivo_do_x(self) -> None:
-        from hefesto_dualsense4unix.integrations import window_detect
-
         xlib = _XlibDeMentira(None, "sem_conexao_x")
         wayland = _WaylandDeMentira(None, "cosmic_sem_protocolo")
         composto = window_detect._XlibComCosmicBackend(xlib, wayland)  # type: ignore[arg-type]
@@ -466,10 +387,8 @@ class TestOCompostoDoXWayland:
         assert composto.last_failure_reason == "sem_conexao_x"
 
     def test_o_backend_cosmic_esta_declarado_como_cego_ao_processo(self) -> None:
-        from hefesto_dualsense4unix.integrations.window_detect import (
-            BACKENDS_CEGOS_AO_PROCESSO,
-            backend_ve_nome_do_processo,
-        )
+        from hefesto_dualsense4unix.integrations.window_detect import (BACKENDS_CEGOS_AO_PROCESSO,
+            backend_ve_nome_do_processo)
 
         assert CosmicToplevelBackend.backend_name in BACKENDS_CEGOS_AO_PROCESSO
         assert backend_ve_nome_do_processo("cosmic") is False
@@ -480,7 +399,6 @@ class TestADesculpaDoDoctorCaiu:
         doctor = _FONTE.parents[4] / "scripts" / "doctor.sh"
         texto = doctor.read_text(encoding="utf-8")
         assert "Limitação do compositor (COSMIC exigiria" not in texto
-
 
     def test_a_linha_que_o_doctor_le_tem_o_formato_que_ele_espera(
         self, compositor: CompositorDeMentira
@@ -504,18 +422,7 @@ class TestADesculpaDoDoctorCaiu:
 
 
 TETO_S = 0.3
-
-
-"""O aviso acorda em ms; o teto folga para a máquina carregada, longe dos 2 s da sondagem e dos
-30 s da rede."""
-
-
 TETO_DO_AVISO_S = 1.5
-
-
-"""O aviso do disco faz a volta inteira (o fio da troca lê a pasta, a escolha e a biblioteca):
-com 8 laços no mesmo núcleo a volta leva 0,75 s de parede (06/12/2026). Sem o aviso nada lê
-antes dos 30 s da rede, e o relógio mais perto é o dos 2 s da sondagem: o teto fica abaixo dele."""
 
 
 class _Despertar:
@@ -615,7 +522,6 @@ async def test_sem_evento_a_janela_se_le_uma_vez_e_o_aviso_le_na_hora(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("despertar", ["sem-descritor", "nulo-da-subida"])
 async def test_o_backend_sem_aviso_segue_sondando(perfis: Path, despertar: str) -> None:
-    from hefesto_dualsense4unix.integrations.window_backends.null import NullBackend
     from hefesto_dualsense4unix.integrations.window_detect import WindowReaderDiag
 
     assert auto.DEFAULT_POLL_INTERVAL_SEC == 2.0
@@ -716,14 +622,11 @@ def test_a_memoria_do_servico_acorda_pelo_caderno() -> None:
     sw = SimpleNamespace(acordar=lambda: acordou.append(1),
                          jogo_em_cena_reader=lambda: jogo["appid"])
     sub._avisar_a_troca_automatica(daemon, sw)
-    mudancas = [
-        lambda: store.set_active_profile("doom"),
-        lambda: store.set_freestyle_ligado(True),
+    mudancas = [lambda: store.set_active_profile("doom"), lambda: store.set_freestyle_ligado(True),
         lambda: store.set_native_mode_active(True, "manual"),
         lambda: store.mark_manual_profile_lock(time.monotonic() + 60),
         lambda: jogo.__setitem__("appid", 440),
-        lambda: setattr(daemon, "display_authority", "game"),
-    ]
+        lambda: setattr(daemon, "display_authority", "game")]
     for i, mudar in enumerate(mudancas, start=1):
         mudar()
         caderno_do_tique.acordar_quem_espera(daemon)
@@ -816,8 +719,6 @@ async def test_o_dono_que_arma_depois_da_subida_liga_as_pastas(
 
 
 def test_a_subida_liga_o_aviso_do_caderno(monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.profiles import manager as gerente
-
     class _Captura:
         def __init__(self, **kwargs: Any) -> None:
             self.jogo_em_cena_reader = kwargs["jogo_em_cena_reader"]
@@ -893,13 +794,10 @@ def _forjar_pe(
 
     secao = bytearray(40)
     secao[0:8] = b".rdata\0\0"
-    struct.pack_into(
-        "<IIII", secao, 8, len(dados_secao), _BASE_SECAO, len(dados_secao), _OFFSET_CRU
-    )
+    struct.pack_into("<IIII", secao, 8, len(dados_secao), _BASE_SECAO, len(dados_secao),
+        _OFFSET_CRU)
 
-    cabecalho_pe = b"PE\0\0" + struct.pack(
-        "<HHIIIHH", 0x8664, 1, 0, 0, 0, len(optional), 0x22
-    )
+    cabecalho_pe = b"PE\0\0" + struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, len(optional), 0x22)
 
     saida = bytearray(_OFFSET_CRU)
     saida[0:2] = b"MZ"
@@ -913,32 +811,22 @@ def _forjar_pe(
     return bytes(saida) + dados_secao
 
 
+def _jogo_unreal(tmp_path: Path, nome: str, dlls: list[str]) -> Path:
+    alvo = tmp_path / nome / nome / "Binaries" / "Win64"
+    alvo.mkdir(parents=True)
+    exe = alvo / f"{nome}-Win64-Shipping.exe"
+    exe.write_bytes(_forjar_pe(dlls, strings_soltas=["XINPUT1_4.dll", "RegisterRawInputDevices"]))
+    return exe
+
+
 @pytest.fixture
 def jogo_ficticio_b(tmp_path: Path) -> Path:
-    alvo = tmp_path / "JogoFicticioB" / "JogoFicticioB" / "Binaries" / "Win64"
-    alvo.mkdir(parents=True)
-    exe = alvo / "JogoFicticioB-Win64-Shipping.exe"
-    exe.write_bytes(
-        _forjar_pe(
-            ["WINMM.dll", "USER32.dll", "SETUPAPI.dll", "KERNEL32.dll"],
-            strings_soltas=["XINPUT1_4.dll", "RegisterRawInputDevices"],
-        )
-    )
-    return exe
+    return _jogo_unreal(tmp_path, "JogoFicticioB", ["WINMM.dll", "USER32.dll", "SETUPAPI.dll", "KERNEL32.dll"])
 
 
 @pytest.fixture
 def jogo_ficticio_c(tmp_path: Path) -> Path:
-    alvo = tmp_path / "JogoFicticioC" / "JogoFicticioC" / "Binaries" / "Win64"
-    alvo.mkdir(parents=True)
-    exe = alvo / "JogoFicticioC-Win64-Shipping.exe"
-    exe.write_bytes(
-        _forjar_pe(
-            ["WINMM.dll", "USER32.dll", "KERNEL32.dll"],
-            strings_soltas=["XINPUT1_4.dll", "RegisterRawInputDevices"],
-        )
-    )
-    return exe
+    return _jogo_unreal(tmp_path, "JogoFicticioC", ["WINMM.dll", "USER32.dll", "KERNEL32.dll"])
 
 
 @pytest.fixture
@@ -969,11 +857,7 @@ def test_o_quebrado_e_o_que_funciona_sao_indistinguiveis(
 def test_nunca_existe_veredito_so_xinput() -> None:
     assert not hasattr(Veredito, "SO_XINPUT")
     assert {v.value for v in Veredito} == {
-        "usa_recursos_do_dualsense",
-        "entende_dualsense",
-        "indeciso",
-        "sem_evidencia",
-    }
+        "usa_recursos_do_dualsense", "entende_dualsense", "indeciso", "sem_evidencia"}
 
 
 RECURSOS_DO_DUALSENSE_NOVOS = (Familia.SONY_SDK, Familia.STEAM_INPUT_DS, Familia.HAPTICA_POR_AUDIO)
@@ -1100,9 +984,7 @@ def test_candidato_novo_reloga(log_spy: MagicMock, relogio_parado: None) -> None
     assert eventos[1].kwargs["candidate"] == "navegacao"
 
 
-def test_fim_da_supressao_reabre_o_log(
-    log_spy: MagicMock, relogio_parado: None
-) -> None:
+def test_fim_da_supressao_reabre_o_log(log_spy: MagicMock, relogio_parado: None) -> None:
     store = _store_suprimindo()
     sw = _switcher(store)
     sw._activate("jogo", {"wm_class": "Doom"})
@@ -1116,9 +998,7 @@ def test_fim_da_supressao_reabre_o_log(
     assert len(_eventos(log_spy)) == 2
 
 
-def test_estado_por_instancia_nao_global(
-    log_spy: MagicMock, relogio_parado: None
-) -> None:
+def test_estado_por_instancia_nao_global(log_spy: MagicMock, relogio_parado: None) -> None:
     store = _store_suprimindo()
     sw1 = _switcher(store)
     sw2 = _switcher(store)
@@ -1127,43 +1007,25 @@ def test_estado_por_instancia_nao_global(
     assert len(_eventos(log_spy)) == 2
 
 
-async def test_run_reabre_log_com_candidato_estavel_igual_ao_corrente(
-    log_spy: MagicMock,
-) -> None:
+async def test_run_reabre_log_com_candidato_estavel_igual_ao_corrente(log_spy: MagicMock) -> None:
     store = StateStore()
     jogo = SimpleNamespace(name="jogo")
     fallback = SimpleNamespace(name="fallback")
 
-    script = [
-        ("Doom", False),
-        ("firefox", True),
-        ("Doom", False),
-        ("firefox", True),
-    ]
+    script = [("Doom", False), ("firefox", True), ("Doom", False), ("firefox", True)]
     step = {"i": 0}
 
     def reader() -> dict:
-        import time as _t
-
         i = min(step["i"], len(script) - 1)
         window, travado = script[i]
-        store.mark_manual_profile_lock(
-            until=(_t.monotonic() + 60.0) if travado else 0.0
-        )
+        store.mark_manual_profile_lock(until=(_t.monotonic() + 60.0) if travado else 0.0)
         step["i"] += 1
         return {"wm_class": window}
 
     manager = MagicMock()
-    manager.select_for_window.side_effect = lambda info: (
-        jogo if info.get("wm_class") == "Doom" else fallback
-    )
-    sw = AutoSwitcher(
-        manager=manager,
-        window_reader=reader,
-        store=store,
-        poll_interval_sec=0.005,
-        debounce_sec=0.0,
-    )
+    manager.select_for_window.side_effect = lambda info: jogo if info.get("wm_class") == "Doom" else fallback
+    sw = AutoSwitcher(manager=manager, window_reader=reader, store=store, poll_interval_sec=0.005,
+                      debounce_sec=0.0)
     sw.start()
     await asyncio.sleep(0.1)
     sw.stop()
@@ -1178,8 +1040,7 @@ DISPLAY_MORTO = ":9"
 def _reader_xlib_com_conexao_provada_morta(
     monkeypatch: pytest.MonkeyPatch, *, wayland_depois: bool
 ) -> window_detect.WindowReaderDiag:
-    monkeypatch.setenv("DISPLAY", DISPLAY_MORTO)
-    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    _telas(monkeypatch, DISPLAY_MORTO, None)
     reader = window_detect.build_window_reader()
     assert reader.backend_name == "xlib"
     assert isinstance(reader._backend, XlibBackend)
@@ -1193,8 +1054,7 @@ class TestOResgateSoDisparaComProva:
     def test_xlib_recem_nascido_nao_precisa_de_resgate(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv("DISPLAY", DISPLAY_MORTO)
-        monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+        _telas(monkeypatch, DISPLAY_MORTO, None)
         reader = window_detect.build_window_reader()
         monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
 
@@ -1228,8 +1088,7 @@ class TestEmXWaylandOResgateNaoPrecisaExistir:
     def test_a_factory_ja_devolve_o_composto_e_ele_nao_pede_resgate(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv("DISPLAY", DISPLAY_MORTO)
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+        _telas(monkeypatch, DISPLAY_MORTO, "wayland-0")
         reader = window_detect.build_window_reader()
         assert type(reader._backend).__name__ == "_XlibComCosmicBackend"
         reader()
@@ -1240,14 +1099,11 @@ class TestEmXWaylandOResgateNaoPrecisaExistir:
     def test_o_composto_cai_para_o_wayland_quando_o_x_esta_morto(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
 
-        monkeypatch.setenv("DISPLAY", DISPLAY_MORTO)
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+        _telas(monkeypatch, DISPLAY_MORTO, "wayland-0")
         composto = window_detect.detect_window_backend()
         composto._wayland = _CascataDeMentira(  # type: ignore[attr-defined]
-            WindowInfo(wm_class="com.system76.CosmicTerm", app_id="com.system76.CosmicTerm")
-        )
+            WindowInfo(wm_class="com.system76.CosmicTerm", app_id="com.system76.CosmicTerm"))
 
         info = composto.get_active_window_info()
         assert info is not None
@@ -1307,9 +1163,7 @@ class _FakeStore:
     def set_window_detect_backend(self, name: Any, healthy: bool) -> None:
         self.seeds.append((name, healthy))
 
-    def record_window_detect_read(
-        self, name: Any, wm_class: Any, *, reason: Any = None
-    ) -> None:
+    def record_window_detect_read(self, name: Any, wm_class: Any, *, reason: Any = None) -> None:
         self.reads.append((name, wm_class, reason))
 
 
@@ -1317,14 +1171,10 @@ class TestASaudeNaoVoltaAMentirNoResgate:
     def test_resgate_para_xlib_morto_nao_semeia_saudavel(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hefesto_dualsense4unix.daemon.subsystems.autoswitch import (
-            _build_diag_window_reader,
-        )
 
-        monkeypatch.delenv("DISPLAY", raising=False)
-        monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+        _telas(monkeypatch, None, None)
         store = _FakeStore()
-        read = _build_diag_window_reader(store)  # type: ignore[arg-type]
+        read = sub._build_diag_window_reader(store)  # type: ignore[arg-type]
         assert store.seeds == [("null", False)]
 
         monkeypatch.setenv("DISPLAY", DISPLAY_MORTO)
@@ -1333,20 +1183,12 @@ class TestASaudeNaoVoltaAMentirNoResgate:
         assert ("xlib", True) not in store.seeds
         assert store.seeds[-1] == ("xlib", False)
 
-    def test_o_motivo_da_cegueira_chega_ao_store(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        from hefesto_dualsense4unix.daemon.subsystems.autoswitch import (
-            _build_diag_window_reader,
-        )
-        from hefesto_dualsense4unix.integrations.window_backends.xlib import (
-            MOTIVO_SEM_CONEXAO,
-        )
+    def test_o_motivo_da_cegueira_chega_ao_store(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from hefesto_dualsense4unix.integrations.window_backends.xlib import (MOTIVO_SEM_CONEXAO)
 
-        monkeypatch.setenv("DISPLAY", DISPLAY_MORTO)
-        monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+        _telas(monkeypatch, DISPLAY_MORTO, None)
         store = _FakeStore()
-        read = _build_diag_window_reader(store)  # type: ignore[arg-type]
+        read = sub._build_diag_window_reader(store)  # type: ignore[arg-type]
         read()
 
         assert store.seeds[0] == ("xlib", False)
@@ -1411,14 +1253,10 @@ def _install_broker_host(
         "SKIP_UDEV=0",
         "install_broker_host",
     ])
-    ambiente = {
-        **os.environ,
-        "ROOT_DIR": str(RAIZ),
-        "HOME": str(tmp_path / "lar"),
-        "XDG_STATE_HOME": str(_estado_com_a_largada(tmp_path, largada)),
-        "HEFESTO_RAIZ_PROC": str(_proc(tmp_path, jogo=jogo)),
-        "HEFESTO_TROCA_NO_FIM_DO_JOGO": str(pendencia),
-    }
+    ambiente = {**os.environ, "ROOT_DIR": str(RAIZ), "HOME": str(tmp_path / "lar"),
+                "XDG_STATE_HOME": str(_estado_com_a_largada(tmp_path, largada)),
+                "HEFESTO_RAIZ_PROC": str(_proc(tmp_path, jogo=jogo)),
+                "HEFESTO_TROCA_NO_FIM_DO_JOGO": str(pendencia)}
     feito = subprocess.run(["bash", "-c", roteiro], env=ambiente, capture_output=True,
                            text=True, check=False, timeout=60)
     assert feito.returncode == 0
@@ -1435,7 +1273,7 @@ def test_com_jogo_aberto_o_broker_nao_morre_e_a_troca_espera(tmp_path: Path) -> 
 
 def test_com_a_largada_armada_o_install_nao_troca_o_broker(tmp_path: Path) -> None:
     chamadas, pendencia = _install_broker_host(tmp_path, jogo=False, largada=True)
-    assert not [c for c in chamadas if "SIGKILL" in c or "restart" in c], LARGADA_E_JOGO
+    assert not [c for c in chamadas if "SIGKILL" in c or "restart" in c]
     assert pendencia.read_text(encoding="utf-8").split() == ["broker"]
 
 
@@ -1595,6 +1433,11 @@ def test_o_install_ve_o_emulador_que_segura_o_pad(tmp_path: Path) -> None:
 _DA_SESSAO = "0::/user.slice/user-1000.slice/session-c2.scope\n"
 
 
+def _pendente(itens: str) -> None:
+    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
+    troca.arquivo_da_troca().write_text(itens, encoding="utf-8")
+
+
 @pytest.mark.parametrize(
     ("leitor", "sai"),
     [
@@ -1613,8 +1456,7 @@ def test_o_leitor_de_fundo_no_pad_nao_prende_a_troca_adiada(
         monkeypatch.setattr(quem_o_jogo_le, nome, raiz)
     monkeypatch.setattr(quem_o_jogo_le, "RAIZ_RUNTIME", str(tmp_path))
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
-    troca.arquivo_da_troca().write_text("daemon\n", encoding="utf-8")
+    _pendente("daemon\n")
     disparos: list[list[str]] = []
     monkeypatch.setattr(troca, "disparar", lambda itens: disparos.append(list(itens)))
     daemon = type("Daemon", (), {})()
@@ -1653,16 +1495,9 @@ def test_a_vigia_sobe_numa_unidade_propria_so_com_pendencia(tmp_path: Path) -> N
 
 
 def _estado(tmp_path: Path, binario: Path) -> BrokerState:
-    return BrokerState(
-        allowed_uid=os.getuid(),
-        ops=object(),
-        validator=lambda _n: None,
-        dev_root="/dev",
-        log=lambda *_a, **_k: None,
-        sleep_fn=lambda _s: None,
-        binario=str(binario),
-        marca_do_reinicio=str(tmp_path / "run" / "reinicio-sem-abrir"),
-    )
+    return BrokerState(allowed_uid=os.getuid(), ops=object(), validator=lambda _n: None,
+        dev_root="/dev", log=lambda *_a, **_k: None, sleep_fn=lambda _s: None, binario=str(binario),
+        marca_do_reinicio=str(tmp_path / "run" / "reinicio-sem-abrir"))
 
 
 def test_o_broker_com_o_mesmo_binario_nao_troca(tmp_path: Path) -> None:
@@ -1687,8 +1522,7 @@ def test_o_broker_com_binario_novo_sai_sem_abrir_os_nos(tmp_path: Path) -> None:
 
 
 def test_a_troca_colhe_na_ordem_e_ignora_o_estranho() -> None:
-    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
-    troca.arquivo_da_troca().write_text("recarga\nlixo\ndaemon\nbroker\n", encoding="utf-8")
+    _pendente("recarga\nlixo\ndaemon\nbroker\n")
     assert troca.colher_a_troca() == ["broker", "daemon", "recarga"]
     assert not troca.troca_pendente()
 
@@ -1712,12 +1546,9 @@ def test_a_troca_aplica_o_broker_antes_do_daemon() -> None:
 def test_o_jogo_que_abre_depois_da_colheita_fica_com_o_controle() -> None:
     respostas = iter([False, True])
     ordem: list[str] = []
-    feitos = troca.aplicar(
-        ["broker", "daemon", "recarga"],
+    feitos = troca.aplicar(["broker", "daemon", "recarga"],
         pedir_ao_broker=lambda: ordem.append("broker") is None,
-        rodar=lambda cmd: ordem.append(" ".join(cmd)) is None,
-        jogo_aberto=lambda: next(respostas),
-    )
+        rodar=lambda cmd: ordem.append(" ".join(cmd)) is None, jogo_aberto=lambda: next(respostas))
     assert feitos == ordem == ["broker"]
     assert troca.arquivo_da_troca().read_text(encoding="utf-8").split() == ["daemon", "recarga"]
 
@@ -1733,16 +1564,14 @@ def test_a_espera_conta_o_jogo_fechado_de_vez() -> None:
 
 
 def test_a_colheita_e_de_um_so() -> None:
-    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
-    troca.arquivo_da_troca().write_text("daemon\n", encoding="utf-8")
+    _pendente("daemon\n")
     assert troca.colher_a_troca() == ["daemon"]
     assert troca.colher_a_troca() == []
     assert not list(troca.arquivo_da_troca().parent.glob(".*colhida*"))
 
 
 def test_a_vigia_espera_o_jogo_fechar_de_vez_troca_e_sai() -> None:
-    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
-    troca.arquivo_da_troca().write_text("broker\ndaemon\n", encoding="utf-8")
+    _pendente("broker\ndaemon\n")
     agora = [0.0]
     jogo = {0.0: True, 2.0: True, 4.0: False, 6.0: True}
     aplicados: list[list[str]] = []
@@ -1751,13 +1580,9 @@ def test_a_vigia_espera_o_jogo_fechar_de_vez_troca_e_sai() -> None:
         aplicados.append(list(itens))
         return list(itens)
 
-    rc = troca.esperar(
-        jogo_aberto=lambda: jogo.get(agora[0], False),
-        aplicar_os=aplicar_os,
-        relogio=lambda: agora[0],
-        dormir=lambda s: agora.__setitem__(0, agora[0] + s),
-        prazo_s=600.0,
-    )
+    rc = troca.esperar(jogo_aberto=lambda: jogo.get(agora[0], False), aplicar_os=aplicar_os,
+        relogio=lambda: agora[0], dormir=lambda s: agora.__setitem__(0, agora[0] + s),
+        prazo_s=600.0)
     assert rc == 0
     assert aplicados == [["broker", "daemon"]]
     assert agora[0] >= 8.0 + troca.ESPERA_SEM_JOGO_S
@@ -1765,31 +1590,23 @@ def test_a_vigia_espera_o_jogo_fechar_de_vez_troca_e_sai() -> None:
 
 
 def test_a_vigia_sai_no_prazo_e_deixa_a_pendencia() -> None:
-    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
-    troca.arquivo_da_troca().write_text("daemon\n", encoding="utf-8")
+    _pendente("daemon\n")
     agora = [0.0]
-    rc = troca.esperar(
-        jogo_aberto=lambda: True,
-        aplicar_os=lambda itens: pytest.fail("trocou com o jogo aberto"),
-        relogio=lambda: agora[0],
-        dormir=lambda s: agora.__setitem__(0, agora[0] + s),
-        prazo_s=60.0,
-    )
+    rc = troca.esperar(jogo_aberto=lambda: True,
+        aplicar_os=lambda itens: pytest.fail("trocou com o jogo aberto"), relogio=lambda: agora[0],
+        dormir=lambda s: agora.__setitem__(0, agora[0] + s), prazo_s=60.0)
     assert rc == 0
     assert troca.troca_pendente()
 
 
 def test_a_segunda_vigia_sai_sem_tocar_em_nada() -> None:
-    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
-    troca.arquivo_da_troca().write_text("daemon\n", encoding="utf-8")
+    _pendente("daemon\n")
     trava = troca.arquivo_da_troca().with_name(f".{troca.ARQUIVO}.vigia")
     with open(trava, "w") as primeira:
         fcntl.flock(primeira, fcntl.LOCK_EX)
-        rc = troca.esperar(
-            jogo_aberto=lambda: pytest.fail("a segunda vigia perguntou pelo jogo"),
+        rc = troca.esperar(jogo_aberto=lambda: pytest.fail("a segunda vigia perguntou pelo jogo"),
             aplicar_os=lambda itens: pytest.fail("a segunda vigia trocou"),
-            dormir=lambda s: pytest.fail("a segunda vigia esperou"),
-        )
+            dormir=lambda s: pytest.fail("a segunda vigia esperou"))
     assert rc == 0
     assert troca.troca_pendente()
 
@@ -1798,8 +1615,7 @@ def test_a_segunda_vigia_sai_sem_tocar_em_nada() -> None:
 def test_o_daemon_dispara_a_troca_so_com_o_jogo_fechado(
     monkeypatch: pytest.MonkeyPatch, jogo: bool
 ) -> None:
-    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
-    troca.arquivo_da_troca().write_text("broker\ndaemon\n", encoding="utf-8")
+    _pendente("broker\ndaemon\n")
     disparos: list[list[str]] = []
     monkeypatch.setattr(uhid_gamepad, "JOGO_ABERTO", lambda: jogo)
     monkeypatch.setattr(troca, "disparar", lambda itens: disparos.append(list(itens)))
@@ -1818,8 +1634,7 @@ def test_o_daemon_dispara_a_troca_so_com_o_jogo_fechado(
 
 
 def test_o_disparo_que_falha_devolve_a_pendencia(monkeypatch: pytest.MonkeyPatch) -> None:
-    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
-    troca.arquivo_da_troca().write_text("daemon\nrecarga\n", encoding="utf-8")
+    _pendente("daemon\nrecarga\n")
     monkeypatch.setattr(uhid_gamepad, "JOGO_ABERTO", lambda: False)
 
     def falha(itens: Any) -> None:
@@ -1853,8 +1668,7 @@ def test_a_troca_adiada_espera_a_largada_que_arma_depois_do_jogo_fechar(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, largada: str | None
 ) -> None:
     _sem_jogo_no_pad(monkeypatch, tmp_path)
-    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
-    troca.arquivo_da_troca().write_text("broker\ndaemon\n", encoding="utf-8")
+    _pendente("broker\ndaemon\n")
     disparos: list[list[str]] = []
     monkeypatch.setattr(troca, "disparar", lambda itens: disparos.append(list(itens)))
     daemon = type("Daemon", (), {})()
@@ -1876,11 +1690,11 @@ def test_a_troca_adiada_espera_a_largada_que_arma_depois_do_jogo_fechar(
     armar(True)
     for instante in (10.0, 30.0):
         tique(instante)
-    assert disparos == [], LARGADA_E_JOGO
+    assert disparos == []
     armar(False)
     for instante in (31.0, 40.0):
         tique(instante)
-    assert disparos == [], LARGADA_E_JOGO
+    assert disparos == []
     tique(41.0)
     assert disparos == [["broker", "daemon"]]
 
@@ -1889,8 +1703,7 @@ def test_a_vigia_fora_do_servico_espera_a_largada_do_lancador(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     _sem_jogo_no_pad(monkeypatch, tmp_path)
-    troca.arquivo_da_troca().parent.mkdir(parents=True, exist_ok=True)
-    troca.arquivo_da_troca().write_text("daemon\n", encoding="utf-8")
+    _pendente("daemon\n")
     _largada_no_disco(tmp_path)
     agora = [0.0]
     aplicados: list[tuple[float, list[str]]] = []
@@ -1906,7 +1719,7 @@ def test_a_vigia_fora_do_servico_espera_a_largada_do_lancador(
 
     assert troca.esperar(aplicar_os=aplicar_os, relogio=lambda: agora[0], dormir=dormir,
                          prazo_s=120.0) == 0
-    assert aplicados == [(30.0, ["daemon"])], LARGADA_E_JOGO
+    assert aplicados == [(30.0, ["daemon"])]
 
 
 @pytest.mark.parametrize("modulo", ["troca_no_fim_do_jogo", "atualizador", "versao_ao_abrir"])
@@ -1919,7 +1732,7 @@ def test_todo_chamador_que_reinicia_conta_a_largada_armada(
     _sem_jogo_no_pad(monkeypatch, tmp_path)
     assert not pergunta()
     _largada_no_disco(tmp_path)
-    assert pergunta(), LARGADA_E_JOGO
+    assert pergunta()
     _largada_no_disco(tmp_path, acabou=True)
     assert not pergunta()
 
@@ -1959,11 +1772,9 @@ def test_o_install_le_a_largada_como_o_servico(
             (pasta / nome).write_text(texto, encoding="utf-8")
     monkeypatch.setattr(le, "launch_env_dir", lambda ensure=False: pasta)
     roteiro = _funcao(CAMADA.read_text(encoding="utf-8"), "largada_no_disco") + "largada_no_disco\n"
-    no_install = subprocess.run(
-        ["bash", "-c", roteiro], check=False, timeout=30,
-        env={**os.environ, "XDG_STATE_HOME": str(tmp_path / "estado")},
-    ).returncode == 0
-    assert (o_jogo_em_cena_no_disco() is not None, no_install) == (armada, armada), LARGADA_E_JOGO
+    no_install = subprocess.run(["bash", "-c", roteiro], check=False, timeout=30,
+        env={**os.environ, "XDG_STATE_HOME": str(tmp_path / "estado")}).returncode == 0
+    assert (o_jogo_em_cena_no_disco() is not None, no_install) == (armada, armada)
 
 
 _AVALIADOR = (
@@ -2002,9 +1813,7 @@ def _sem_foto_herdada() -> Any:
 def _instalar_proc(monkeypatch: pytest.MonkeyPatch, mapa: dict[str, str]) -> None:
     monkeypatch.setattr(slo, "_cmdline_of", lambda pid: mapa.get(str(pid), ""))
     monkeypatch.setattr(slo.os, "listdir", lambda path: [*mapa, "self"])
-    monkeypatch.setitem(
-        sys.modules, "hefesto_dualsense4unix.daemon.launch_env", _ModuloSemMarker()
-    )
+    monkeypatch.setitem(sys.modules, "hefesto_dualsense4unix.daemon.launch_env", _ModuloSemMarker())
 
 
 @pytest.mark.usefixtures("_sem_foto_herdada")
@@ -2089,9 +1898,7 @@ class _DaemonFalso:
         self.aplicados.append((mode, profile, origin))
         if getattr(mode, "kind", None) == "gamepad":
             self.config.gamepad_flavor = mode.gamepad_flavor
-            self._gamepad_device = SimpleNamespace(
-                backend="uhid", flavor=mode.gamepad_flavor
-            )
+            self._gamepad_device = SimpleNamespace(backend="uhid", flavor=mode.gamepad_flavor)
         return "aplicado"
 
 
@@ -2099,18 +1906,9 @@ def _autoridade_do_tique(monkeypatch: pytest.MonkeyPatch, cmdline: str) -> str:
     with monkeypatch.context() as m:
         _instalar_proc(m, {"100": cmdline})
         appid = slo.steam_game_running_appid()
-    bruto = classify(
-        window_healthy=True,
-        window_class_current=None,
-        window_seen_age=None,
-        profile_rule_match=False,
-        marker=None,
-        marker_pid_alive=False,
-        exit_marker=None,
-        session_open=True,
-        now=float(EPOCH),
-        appid_de_jogo_vivo=appid,
-    )
+    bruto = classify(window_healthy=True, window_class_current=None, window_seen_age=None,
+        profile_rule_match=False, marker=None, marker_pid_alive=False, exit_marker=None,
+        session_open=True, now=float(EPOCH), appid_de_jogo_vivo=appid)
     return GameSignal().evaluate(bruto, session_open=True)
 
 
@@ -2120,15 +1918,10 @@ def _armar(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, autoridade: str) -> 
     monkeypatch.setattr(le, "launch_env_dir", lambda ensure=False: tmp_path)
     monkeypatch.setattr(le, "materialize_launch_env", lambda daemon: None)
     monkeypatch.setattr(le, "steam_input_appids", lambda path=None: set())
-    perfil = Profile(
-        name="jogo-com-install-script",
-        match=MatchCriteria(window_class=[f"steam_app_{APPID}"]),
-        priority=80,
-    )
+    perfil = Profile(name="jogo-com-install-script",
+                     match=MatchCriteria(window_class=[f"steam_app_{APPID}"]), priority=80)
     monkeypatch.setattr(le, "_steam_profiles", lambda d: [(APPID, perfil)])
-    (tmp_path / "last_run").write_text(
-        f"appid={APPID}\nepoch={EPOCH}\npid=1\n", encoding="utf-8"
-    )
+    (tmp_path / "last_run").write_text(f"appid={APPID}\nepoch={EPOCH}\npid=1\n", encoding="utf-8")
     motivos: list[str] = []
     comecar_de_verdade = pt.comecar
 
@@ -2181,9 +1974,7 @@ def _processo(
     pasta.mkdir(parents=True)
     (pasta / "cmdline").write_bytes(b"\0".join(a.encode() for a in argv) + b"\0")
     (pasta / "comm").write_text((comm or "x") + "\n", encoding="utf-8")
-    (pasta / "stat").write_text(
-        f"{pid} ({comm or 'x'}) S {ppid} 0 0 0\n", encoding="utf-8"
-    )
+    (pasta / "stat").write_text(f"{pid} ({comm or 'x'}) S {ppid} 0 0 0\n", encoding="utf-8")
     if exe:
         os.symlink(exe, pasta / "exe")
 
@@ -2198,8 +1989,7 @@ def proc(tmp_path: Path) -> Path:
     raiz.mkdir()
     _processo(raiz, 50, "/usr/bin/python3", "proton", "waitforexitandrun",
               "/jogos/jogo.exe", exe="/usr/bin/python3.12")
-    _processo(raiz, 60, "wineserver", "-p", exe="/opt/ge/files/bin/wineserver",
-              comm="wineserver")
+    _processo(raiz, 60, "wineserver", "-p", exe="/opt/ge/files/bin/wineserver", comm="wineserver")
     _processo(raiz, 70, "Z:\\jogos\\jogo.exe", exe="/opt/ge/files/bin/wine64-preloader",
               comm="jogo.exe", ppid=50)
     return raiz
@@ -2330,6 +2120,10 @@ class _FakeXDisplay:
         return _FakeFocusReply(self._focus)
 
 
+def _exe(monkeypatch: pytest.MonkeyPatch, nome: str = "ficticio07-bin") -> None:
+    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: nome)
+
+
 def _xlib_backend_with(display: _FakeXDisplay) -> xlib.XlibBackend:
     backend = xlib.XlibBackend()
     backend._display = display
@@ -2338,10 +2132,8 @@ def _xlib_backend_with(display: _FakeXDisplay) -> xlib.XlibBackend:
     return backend
 
 
-def test_focus_gate_focus_zero_int_retorna_none(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
+def test_focus_gate_focus_zero_int_retorna_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    _exe(monkeypatch)
     backend = _xlib_backend_with(_FakeXDisplay(focus=0))
     assert backend.get_active_window_info() is None
 
@@ -2349,26 +2141,20 @@ def test_focus_gate_focus_zero_int_retorna_none(
 def test_focus_gate_focus_zero_como_objeto_window_retorna_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
+    _exe(monkeypatch)
     backend = _xlib_backend_with(_FakeXDisplay(focus=_FakeWindowHandle(0)))
     assert backend.get_active_window_info() is None
 
 
-def test_focus_gate_pointer_root_retorna_none(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
+def test_focus_gate_pointer_root_retorna_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    _exe(monkeypatch)
     backend = _xlib_backend_with(_FakeXDisplay(focus=1))
     assert backend.get_active_window_info() is None
 
 
-def test_focus_valido_mantem_comportamento_atual(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
-    backend = _xlib_backend_with(
-        _FakeXDisplay(focus=_FakeWindowHandle(0x1200007))
-    )
+def test_focus_valido_mantem_comportamento_atual(monkeypatch: pytest.MonkeyPatch) -> None:
+    _exe(monkeypatch)
+    backend = _xlib_backend_with(_FakeXDisplay(focus=_FakeWindowHandle(0x1200007)))
     info = backend.get_active_window_info()
     assert info is not None
     assert info.wm_class == "steam_app_9931993"
@@ -2377,16 +2163,10 @@ def test_focus_valido_mantem_comportamento_atual(
     assert info.exe_basename == "ficticio07-bin"
 
 
-def test_focus_gate_loga_uma_vez_por_episodio(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
+def test_focus_gate_loga_uma_vez_por_episodio(monkeypatch: pytest.MonkeyPatch) -> None:
+    _exe(monkeypatch)
     eventos: list[str] = []
-    monkeypatch.setattr(
-        xlib.logger,
-        "info",
-        lambda evt, **kw: eventos.append(evt),
-    )
+    monkeypatch.setattr(xlib.logger, "info", lambda evt, **kw: eventos.append(evt))
 
     backend = _xlib_backend_with(_FakeXDisplay(focus=0))
     for _ in range(4):
@@ -2413,9 +2193,7 @@ class _DisplayMorto:
         self.fechado = True
 
 
-def test_conexao_morta_derruba_o_display_na_primeira_falha(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_conexao_morta_derruba_o_display_na_primeira_falha(monkeypatch: pytest.MonkeyPatch) -> None:
     backend = _xlib_backend_with(_FakeXDisplay(focus=0))
     morto = _DisplayMorto()
     backend._display = morto
@@ -2461,10 +2239,8 @@ def test_leitura_util_zera_o_contador_de_falhas() -> None:
     assert backend._query_failures == 0
 
 
-def test_apos_o_drop_uma_conexao_nova_volta_a_ler(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "ficticio07-bin")
+def test_apos_o_drop_uma_conexao_nova_volta_a_ler(monkeypatch: pytest.MonkeyPatch) -> None:
+    _exe(monkeypatch)
     monkeypatch.setenv("DISPLAY", ":1")
     backend = _xlib_backend_with(_FakeXDisplay(focus=0))
     backend._display = _DisplayMorto()
@@ -2472,19 +2248,13 @@ def test_apos_o_drop_uma_conexao_nova_volta_a_ler(
 
     import Xlib.display as _xdisplay
 
-    monkeypatch.setattr(
-        _xdisplay,
-        "Display",
-        lambda *a, **kw: _FakeXDisplay(focus=_FakeWindowHandle(0x1200007)),
-    )
+    monkeypatch.setattr(_xdisplay, "Display", lambda *a, **kw: _FakeXDisplay(focus=_FakeWindowHandle(0x1200007)))
     info = backend.get_active_window_info()
     assert info is not None
     assert info.wm_class == "steam_app_9931993"
 
 
-def test_reconexao_falhada_respeita_o_backoff(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_reconexao_falhada_respeita_o_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DISPLAY", ":1")
     backend = _xlib_backend_with(_FakeXDisplay(focus=0))
     backend._display = _DisplayMorto()
@@ -2505,14 +2275,10 @@ def test_reconexao_falhada_respeita_o_backoff(
     assert len(tentativas) == 1
 
 
-def test_log_de_reconexao_e_um_por_episodio(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_log_de_reconexao_e_um_por_episodio(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DISPLAY", ":1")
     eventos: list[str] = []
-    monkeypatch.setattr(
-        xlib.logger, "info", lambda evt, **kw: eventos.append(evt)
-    )
+    monkeypatch.setattr(xlib.logger, "info", lambda evt, **kw: eventos.append(evt))
     backend = _xlib_backend_with(_FakeXDisplay(focus=0))
 
     import Xlib.display as _xdisplay
@@ -2603,23 +2369,14 @@ def _backend_arvore(display: _FakeArvoreDisplay) -> xlib.XlibBackend:
     return backend
 
 
-def test_foco_em_filha_sobe_ate_o_top_level(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "mmj-bin")
-    topo = _FakeXWin(
-        0x400001,
-        wm_class=("mmj", "steam_app_9942223"),
-        title="Jogo Fictício 11",
-        pid=4242,
-    )
+def test_foco_em_filha_sobe_ate_o_top_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    _exe(monkeypatch, "mmj-bin")
+    topo = _FakeXWin(0x400001, wm_class=("mmj", "steam_app_9942223"), title="Jogo Fictício 11",
+                     pid=4242)
     frame = _FakeXWin(0x400002, parent=topo)
     filha = _FakeXWin(0x400003, parent=frame)
-    display = _FakeArvoreDisplay(
-        foco=filha.id,
-        janelas={w.id: w for w in (topo, frame, filha)},
-        net_active=topo.id,
-    )
+    display = _FakeArvoreDisplay(foco=filha.id, janelas={w.id: w for w in (topo, frame, filha)},
+        net_active=topo.id)
     topo._parent = display._root
 
     info = _backend_arvore(display).get_active_window_info()
@@ -2631,74 +2388,53 @@ def test_foco_em_filha_sobe_ate_o_top_level(
     assert info.exe_basename == "mmj-bin"
 
 
-def test_desacordo_medido_ao_vivo_retorna_none(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "python3")
-    gui = _FakeXWin(
-        FOCO_MEDIDO, wm_class=("main.py", "Main.py"), title="Hefesto", pid=7
-    )
+def test_desacordo_medido_ao_vivo_retorna_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    _exe(monkeypatch, "python3")
+    gui = _FakeXWin(FOCO_MEDIDO, wm_class=("main.py", "Main.py"), title="Hefesto", pid=7)
     steam = _FakeXWin(NET_ACTIVE_MEDIDO, wm_class=("steam", "steam"), title="Steam")
-    display = _FakeArvoreDisplay(
-        foco=gui.id,
-        janelas={gui.id: gui, steam.id: steam},
-        net_active=steam.id,
-    )
+    display = _FakeArvoreDisplay(foco=gui.id, janelas={gui.id: gui, steam.id: steam},
+        net_active=steam.id)
 
     assert _backend_arvore(display).get_active_window_info() is None
 
 
-def test_foco_sem_top_level_na_arvore_retorna_none(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "x")
+def test_foco_sem_top_level_na_arvore_retorna_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    _exe(monkeypatch, "x")
     orfa = _FakeXWin(0x500001, parent=None)
-    display = _FakeArvoreDisplay(
-        foco=orfa.id, janelas={orfa.id: orfa}, net_active=0x400001
-    )
+    display = _FakeArvoreDisplay(foco=orfa.id, janelas={orfa.id: orfa}, net_active=0x400001)
 
     assert _backend_arvore(display).get_active_window_info() is None
 
 
 def test_net_active_ausente_retorna_none(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "x")
+    _exe(monkeypatch, "x")
     topo = _FakeXWin(0x600001, wm_class=("a", "steam_app_9931993"))
-    display = _FakeArvoreDisplay(
-        foco=topo.id, janelas={topo.id: topo}, net_active=0
-    )
+    display = _FakeArvoreDisplay(foco=topo.id, janelas={topo.id: topo}, net_active=0)
 
     assert _backend_arvore(display).get_active_window_info() is None
 
 
 def test_subida_para_na_raiz(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "x")
+    _exe(monkeypatch, "x")
     filha = _FakeXWin(0x700001)
-    display = _FakeArvoreDisplay(
-        foco=filha.id, janelas={filha.id: filha}, net_active=0x700001
-    )
+    display = _FakeArvoreDisplay(foco=filha.id, janelas={filha.id: filha}, net_active=0x700001)
     filha._parent = display._root
 
     assert _backend_arvore(display).get_active_window_info() is None
 
 
-def test_profundidade_maxima_barra_arvore_patologica(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "x")
+def test_profundidade_maxima_barra_arvore_patologica(monkeypatch: pytest.MonkeyPatch) -> None:
+    _exe(monkeypatch, "x")
     a = _FakeXWin(0x800001)
     b = _FakeXWin(0x800002, parent=a)
     a._parent = b
-    display = _FakeArvoreDisplay(
-        foco=a.id, janelas={a.id: a, b.id: b}, net_active=0x800001
-    )
+    display = _FakeArvoreDisplay(foco=a.id, janelas={a.id: a, b.id: b}, net_active=0x800001)
 
     assert _backend_arvore(display).get_active_window_info() is None
 
 
-def test_log_do_desacordo_uma_vez_por_episodio(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(xlib, "_exe_basename_from_pid", lambda pid: "x")
+def test_log_do_desacordo_uma_vez_por_episodio(monkeypatch: pytest.MonkeyPatch) -> None:
+    _exe(monkeypatch, "x")
     eventos: list[str] = []
     monkeypatch.setattr(xlib.logger, "info", lambda evt, **kw: eventos.append(evt))
 
@@ -2706,9 +2442,7 @@ def test_log_do_desacordo_uma_vez_por_episodio(
     steam = _FakeXWin(NET_ACTIVE_MEDIDO, wm_class=("steam", "steam"))
     janelas = {gui.id: gui, steam.id: steam}
     discorda = _FakeArvoreDisplay(foco=gui.id, janelas=dict(janelas), net_active=steam.id)
-    concorda = _FakeArvoreDisplay(
-        foco=steam.id, janelas=dict(janelas), net_active=steam.id
-    )
+    concorda = _FakeArvoreDisplay(foco=steam.id, janelas=dict(janelas), net_active=steam.id)
 
     backend = _backend_arvore(discorda)
     for _ in range(4):
@@ -2723,53 +2457,48 @@ def test_log_do_desacordo_uma_vez_por_episodio(
 
 class TestDetectWindowBackendX11:
     def test_retorna_xlib_backend(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("DISPLAY", ":0")
-        monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, ":0", None)
         assert isinstance(backend, XlibBackend)
 
     def test_tipo_correto(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("DISPLAY", ":99")
-        monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, ":99", None)
         assert type(backend).__name__ == "XlibBackend"
+
+
+def _telas(monkeypatch: pytest.MonkeyPatch, display: str | None, wayland: str | None) -> None:
+    for nome, valor in (("DISPLAY", display), ("WAYLAND_DISPLAY", wayland)):
+        if valor is None:
+            monkeypatch.delenv(nome, raising=False)
+        else:
+            monkeypatch.setenv(nome, valor)
+
+
+def _detectar(monkeypatch: pytest.MonkeyPatch, display: str | None, wayland: str | None) -> Any:
+    _telas(monkeypatch, display, wayland)
+    return detect_window_backend()
 
 
 class TestDetectWindowBackendWayland:
     def test_retorna_wayland_cascade_backend(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("DISPLAY", raising=False)
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, None, "wayland-0")
         assert type(backend).__name__ == "_WaylandCascadeBackend"
 
     def test_cascade_compoe_cosmic_e_wlrctl(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("DISPLAY", raising=False)
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, None, "wayland-0")
         assert type(backend._cosmic).__name__ == "CosmicToplevelBackend"  # type: ignore[attr-defined]
         assert type(backend._wlrctl).__name__ == "WlrctlBackend"  # type: ignore[attr-defined]
         assert not hasattr(backend, "_portal")
 
     def test_nao_e_xlib(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("DISPLAY", raising=False)
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-1")
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, None, "wayland-1")
         assert not isinstance(backend, XlibBackend)
 
     def test_nao_e_null(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("DISPLAY", raising=False)
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, None, "wayland-0")
         assert not isinstance(backend, NullBackend)
 
     def test_cascade_usa_cosmic_se_respondeu(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from unittest.mock import MagicMock
-
-        from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
-
-        monkeypatch.delenv("DISPLAY", raising=False)
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, None, "wayland-0")
 
         cosmic_info = WindowInfo(wm_class="from_cosmic", app_id="from_cosmic")
         backend._cosmic.get_active_window_info = MagicMock(return_value=cosmic_info)  # type: ignore[attr-defined]
@@ -2780,16 +2509,8 @@ class TestDetectWindowBackendWayland:
         assert info is cosmic_info
         wlrctl_spy.assert_not_called()
 
-    def test_cascade_cai_para_wlrctl_se_cosmic_falha(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        from unittest.mock import MagicMock
-
-        from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
-
-        monkeypatch.delenv("DISPLAY", raising=False)
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
-        backend = detect_window_backend()
+    def test_cascade_cai_para_wlrctl_se_cosmic_falha(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        backend = _detectar(monkeypatch, None, "wayland-0")
 
         wlr_info = WindowInfo(wm_class="from_wlrctl", app_id="from_wlrctl")
         backend._cosmic.get_active_window_info = MagicMock(return_value=None)  # type: ignore[attr-defined]
@@ -2798,14 +2519,8 @@ class TestDetectWindowBackendWayland:
         info = backend.get_active_window_info()
         assert info is wlr_info
 
-    def test_cascade_retorna_none_se_ambos_falham(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        from unittest.mock import MagicMock
-
-        monkeypatch.delenv("DISPLAY", raising=False)
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
-        backend = detect_window_backend()
+    def test_cascade_retorna_none_se_ambos_falham(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        backend = _detectar(monkeypatch, None, "wayland-0")
 
         backend._cosmic.get_active_window_info = MagicMock(return_value=None)  # type: ignore[attr-defined]
         backend._wlrctl.get_active_window_info = MagicMock(return_value=None)  # type: ignore[attr-defined]
@@ -2816,43 +2531,32 @@ class TestDetectWindowBackendWayland:
 
 class TestDetectWindowBackendXWayland:
     def test_retorna_o_composto_em_xwayland(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("DISPLAY", ":0")
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, ":0", "wayland-0")
         assert type(backend).__name__ == "_XlibComCosmicBackend"
 
     def test_o_xlib_continua_sendo_o_de_dentro(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("DISPLAY", ":0")
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, ":0", "wayland-0")
         assert isinstance(backend.xlib, XlibBackend)  # type: ignore[union-attr]
         assert backend.backend_name == "xlib"  # type: ignore[union-attr]
 
     def test_nao_usa_a_cascata_sozinha_em_xwayland(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("DISPLAY", ":1")
-        monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, ":1", "wayland-0")
         assert type(backend).__name__ != "_WaylandCascadeBackend"
 
 
 class TestDetectWindowBackendNenhum:
     def test_retorna_null_backend(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("DISPLAY", raising=False)
-        monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, None, None)
         assert isinstance(backend, NullBackend)
 
     def test_null_retorna_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("DISPLAY", raising=False)
-        monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-        backend = detect_window_backend()
+        backend = _detectar(monkeypatch, None, None)
         assert backend.get_active_window_info() is None
 
     def test_get_active_window_info_legado_sem_display(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.delenv("DISPLAY", raising=False)
-        monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+        _telas(monkeypatch, None, None)
         info = get_active_window_info()
         assert isinstance(info, dict)
         assert info["wm_class"] == "unknown"
@@ -2869,15 +2573,8 @@ class TestNullBackendDireto:
 
 class TestWindowInfoAsDict:
     def test_as_dict_campos_completos(self) -> None:
-        from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
-
-        info = WindowInfo(
-            wm_class="Firefox",
-            pid=1234,
-            app_id="firefox",
-            title="Mozilla Firefox",
-            exe_basename="firefox-bin",
-        )
+        info = WindowInfo(wm_class="Firefox", pid=1234, app_id="firefox", title="Mozilla Firefox",
+                          exe_basename="firefox-bin")
         d = info.as_dict()
         assert d["wm_class"] == "Firefox"
         assert d["wm_name"] == "Mozilla Firefox"
@@ -2885,8 +2582,6 @@ class TestWindowInfoAsDict:
         assert d["exe_basename"] == "firefox-bin"
 
     def test_as_dict_defaults(self) -> None:
-        from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
-
         info = WindowInfo()
         d = info.as_dict()
         assert d["wm_class"] == "unknown"
@@ -2894,8 +2589,7 @@ class TestWindowInfoAsDict:
 
 
 def _sessao_wayland(monkeypatch: pytest.MonkeyPatch, desktop: str) -> None:
-    monkeypatch.delenv("DISPLAY", raising=False)
-    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    _telas(monkeypatch, None, "wayland-0")
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", desktop)
 
 
@@ -2936,7 +2630,6 @@ class TestKdeEmWaylandSemDisplay:
     def test_a_cascata_le_a_janela_do_kwin_quando_cosmic_e_wlrctl_calam(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from unittest.mock import MagicMock
 
         _sessao_wayland(monkeypatch, "KDE")
         backend = detect_window_backend()
@@ -2955,7 +2648,6 @@ class TestKdeEmWaylandSemDisplay:
     def test_o_kwin_mudo_recua_com_teto_em_vez_de_perguntar_a_cada_tique(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
 
         _sessao_wayland(monkeypatch, "KDE")
         ponte = _PonteDeMentira(None)
@@ -2971,7 +2663,6 @@ class TestKdeEmWaylandSemDisplay:
     def test_o_kwin_que_volta_a_responder_zera_o_recuo(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
 
         _sessao_wayland(monkeypatch, "KDE")
         ponte = _PonteDeMentira(None)
@@ -2987,8 +2678,6 @@ class TestKdeEmWaylandSemDisplay:
         assert backend._falhas_seguidas == 0
 
     def test_o_script_e_o_mesmo_no_plasma_5_e_6_e_chama_de_volta_o_nome_unico(self) -> None:
-        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
-
         script = kwin_toplevel.script_da_janela_ativa(":1.77")
 
         assert "workspace.activeWindow" in script and "workspace.activeClient" in script
@@ -2996,18 +2685,12 @@ class TestKdeEmWaylandSemDisplay:
         assert "resourceClass" in script and "caption" in script and "pid" in script
 
     def test_a_resposta_do_kwin_vira_classe_titulo_e_pid(self) -> None:
-        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
-
         assert kwin_toplevel._janela_do_corpo(("firefox", "Mozilla Firefox", 99.0)) == (
             "firefox", "Mozilla Firefox", 99)
         with pytest.raises(OSError):
             kwin_toplevel._janela_do_corpo(("só uma",))
 
-    def test_sem_jeepney_o_kwin_se_desliga_calado(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
-
+    def test_sem_jeepney_o_kwin_se_desliga_calado(self, monkeypatch: pytest.MonkeyPatch) -> None:
         class _SemJeepney:
             def janela_ativa(self, prazo_s: float) -> tuple[str, str, int]:
                 raise ImportError("jeepney")
@@ -3024,8 +2707,6 @@ class TestKdeEmWaylandSemDisplay:
 
 class _KWinNoSoquete:
     def __init__(self, lado: Any, janela: tuple[str, str, int]) -> None:
-        import threading
-
         self._lado = lado
         self._janela = janela
         self._serial = 1000
@@ -3067,21 +2748,20 @@ class _KWinNoSoquete:
                     self._enviar(new_method_return(mensagem, "b", (True,)))
 
 
+def _ponte_do_kwin(monkeypatch: pytest.MonkeyPatch, pasta: Path | None,
+                   janela: tuple[str, str, int] = ("firefox", "Aba", 42)) -> tuple[Any, _KWinNoSoquete]:
+    from jeepney.io.blocking import DBusConnection
+
+    nosso, do_kwin = socket.socketpair()
+    kwin = _KWinNoSoquete(do_kwin, janela)
+    conexao = DBusConnection(nosso)
+    monkeypatch.setattr("jeepney.io.blocking.open_dbus_connection", lambda bus: conexao)
+    return kwin_toplevel.PonteJeepney(onde_escrever=pasta), kwin
+
+
 class TestAPonteDoKWin:
-    def _ponte(
-        self, monkeypatch: pytest.MonkeyPatch, pasta: Path, janela: tuple[str, str, int]
-    ) -> tuple[Any, _KWinNoSoquete]:
-        import socket
-
-        from jeepney.io.blocking import DBusConnection
-
-        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
-
-        nosso, do_kwin = socket.socketpair()
-        kwin = _KWinNoSoquete(do_kwin, janela)
-        conexao = DBusConnection(nosso)
-        monkeypatch.setattr("jeepney.io.blocking.open_dbus_connection", lambda bus: conexao)
-        return kwin_toplevel.PonteJeepney(onde_escrever=pasta), kwin
+    def _ponte(self, monkeypatch: pytest.MonkeyPatch, pasta: Path, janela: tuple[str, str, int]) -> Any:
+        return _ponte_do_kwin(monkeypatch, pasta, janela)
 
     def test_a_chamada_de_volta_que_chega_antes_do_retorno_do_run_nao_se_perde(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -3125,27 +2805,12 @@ class TestAPonteDoKWin:
 
 
 class TestOScriptDoKWinNuncaCaiNoTmp:
-    def _ponte_sem_pasta(
-        self, monkeypatch: pytest.MonkeyPatch, pasta: Path | None
-    ) -> Any:
-        import socket
-
-        from jeepney.io.blocking import DBusConnection
-
-        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
-
-        nosso, do_kwin = socket.socketpair()
-        _KWinNoSoquete(do_kwin, ("firefox", "Aba", 42))
-        conexao = DBusConnection(nosso)
-        monkeypatch.setattr("jeepney.io.blocking.open_dbus_connection", lambda bus: conexao)
-        return kwin_toplevel.PonteJeepney(onde_escrever=pasta)
+    def _ponte_sem_pasta(self, monkeypatch: pytest.MonkeyPatch, pasta: Path | None) -> Any:
+        return _ponte_do_kwin(monkeypatch, pasta)[0]
 
     def test_sem_xdg_runtime_dir_o_script_vai_para_a_pasta_de_execucao_do_produto(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        from types import SimpleNamespace
-
-        from hefesto_dualsense4unix.utils import xdg_paths
 
         execucao = tmp_path / "run" / "hefesto-dualsense4unix"
         monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
@@ -3203,7 +2868,6 @@ class TestGnomeEmWaylandSemDisplay:
     def test_gnome_nao_tem_leitor_e_a_cascata_responde_sem_leitura(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from hefesto_dualsense4unix.integrations import window_detect
 
         _sessao_wayland(monkeypatch, "GNOME")
         backend = detect_window_backend()
@@ -3214,8 +2878,6 @@ class TestGnomeEmWaylandSemDisplay:
         assert backend.last_failure_reason == window_detect.MOTIVO_CASCATA_SEM_LEITURA  # type: ignore[attr-defined]
 
     def test_a_frase_do_limite_diz_que_so_a_janela_xwayland_vale(self) -> None:
-        from hefesto_dualsense4unix.integrations import window_detect
-
         frase = window_detect.sem_leitor_de_janela_nativa(
             {"WAYLAND_DISPLAY": "wayland-0", "XDG_CURRENT_DESKTOP": "GNOME"})
 
@@ -3224,28 +2886,20 @@ class TestGnomeEmWaylandSemDisplay:
 
     @pytest.mark.parametrize("desktop", ["KDE", "COSMIC", "X-Cinnamon:COSMIC"])
     def test_cosmic_e_kde_tem_leitor_e_nao_dizem_limite(self, desktop: str) -> None:
-        from hefesto_dualsense4unix.integrations import window_detect
-
         assert window_detect.sem_leitor_de_janela_nativa(
             {"WAYLAND_DISPLAY": "wayland-0", "XDG_CURRENT_DESKTOP": desktop}) == ""
 
     def test_x11_puro_nao_entra(self) -> None:
-        from hefesto_dualsense4unix.integrations import window_detect
-
         assert window_detect.sem_leitor_de_janela_nativa(
             {"DISPLAY": ":0", "XDG_CURRENT_DESKTOP": "GNOME"}) == ""
 
     def test_wlroots_com_wlrctl_le_e_sem_ele_diz_que_falta(self) -> None:
-        from hefesto_dualsense4unix.integrations import window_detect
-
         env = {"WAYLAND_DISPLAY": "wayland-1", "XDG_CURRENT_DESKTOP": "sway"}
         assert window_detect.sem_leitor_de_janela_nativa(env, tem_wlrctl=True) == ""
         sem = window_detect.sem_leitor_de_janela_nativa(env, tem_wlrctl=False)
         assert "falta o wlrctl" in sem and "XWayland" in sem
 
     def test_o_wlroots_sem_desktop_se_acha_pelo_soquete_do_compositor(self) -> None:
-        from hefesto_dualsense4unix.integrations import window_detect
-
         sem = window_detect.sem_leitor_de_janela_nativa(
             {"WAYLAND_DISPLAY": "wayland-1", "SWAYSOCK": "/run/user/1000/sway.sock"},
             tem_wlrctl=False)
@@ -3254,12 +2908,9 @@ class TestGnomeEmWaylandSemDisplay:
 
 class TestODoctorDizOLimiteDaJanelaNativa:
     def _blocos(self, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, list[tuple[str, str]]]]:
-        from hefesto_dualsense4unix.cli import cmd_doctor
-
         vistos: list[tuple[str, list[tuple[str, str]]]] = []
-        monkeypatch.setattr(
-            cmd_doctor, "_bloco",
-            lambda titulo, linhas, **_k: vistos.append((titulo, list(linhas))))
+        monkeypatch.setattr(cmd_doctor, "_bloco", lambda titulo, linhas,
+            **_k: vistos.append((titulo, list(linhas))))
         assert cmd_doctor._print_bloco_janela_nativa() == 0
         return vistos
 
@@ -3279,65 +2930,52 @@ class TestODoctorDizOLimiteDaJanelaNativa:
         assert self._blocos(monkeypatch) == []
 
     def test_o_bloco_esta_no_roteiro_do_doctor(self) -> None:
-        from pathlib import Path
-
         fonte = (Path(__file__).resolve().parents[2]
                  / "src/hefesto_dualsense4unix/cli/cmd_doctor.py").read_text(encoding="utf-8")
         assert "_print_bloco_janela_nativa()" in fonte.split("def _rodar_o_doctor(")[1]
 
 
-class TestWlrctlBackendInit:
-    def test_bin_ausente_marca_unavailable(self) -> None:
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.shutil.which",
-            return_value=None,
-        ):
-            backend = WlrctlBackend()
-        assert backend._available is False
+_RODAR = "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run"
+_RELOGIO = "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel._agora"
+_QUAL = "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.shutil.which"
 
-    def test_bin_presente_marca_available(self) -> None:
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.shutil.which",
-            return_value="/usr/bin/wlrctl",
-        ):
-            backend = WlrctlBackend()
-        assert backend._available is True
 
-    def test_bin_ausente_get_info_retorna_none_sem_chamar_subprocess(self) -> None:
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.shutil.which",
-            return_value=None,
-        ):
-            backend = WlrctlBackend()
-
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run"
-        ) as mock_run:
-            info = backend.get_active_window_info()
-        assert info is None
-        mock_run.assert_not_called()
+def _ler(**como: Any) -> Any:
+    backend = _make_backend_available()
+    with patch(_RODAR, **como):
+        return backend.get_active_window_info()
 
 
 def _make_backend_available() -> WlrctlBackend:
-    with patch(
-        "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.shutil.which",
-        return_value="/usr/bin/wlrctl",
-    ):
+    with patch(_QUAL, return_value="/usr/bin/wlrctl"):
         return WlrctlBackend()
-
-
-_RODAR = "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run"
-
-
-_RELOGIO = "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel._agora"
 
 
 def _resultado(stdout: str, rc: int = 0, stderr: str = "") -> MagicMock:
     falso = MagicMock(spec=subprocess.CompletedProcess)
-    falso.returncode = rc
-    falso.stdout = stdout
-    falso.stderr = stderr
+    falso.returncode, falso.stdout, falso.stderr = rc, stdout, stderr
     return falso
+
+
+class TestWlrctlBackendInit:
+    def test_bin_ausente_marca_unavailable(self) -> None:
+        with patch(_QUAL, return_value=None):
+            backend = WlrctlBackend()
+        assert backend._available is False
+
+    def test_bin_presente_marca_available(self) -> None:
+        with patch(_QUAL, return_value="/usr/bin/wlrctl"):
+            backend = WlrctlBackend()
+        assert backend._available is True
+
+    def test_bin_ausente_get_info_retorna_none_sem_chamar_subprocess(self) -> None:
+        with patch(_QUAL, return_value=None):
+            backend = WlrctlBackend()
+
+        with patch(_RODAR) as mock_run:
+            info = backend.get_active_window_info()
+        assert info is None
+        mock_run.assert_not_called()
 
 
 class TestWlrctlBackendParsing:
@@ -3350,10 +2988,7 @@ class TestWlrctlBackendParsing:
         assert rodar.call_args.args[0] == ["wlrctl", "toplevel", "list", "state:active"]
 
     def test_caminho_feliz_retorna_window_info(self) -> None:
-        backend = _make_backend_available()
-
-        with patch(_RODAR, return_value=_resultado("firefox: Mozilla Firefox\n")):
-            info = backend.get_active_window_info()
+        info = _ler(return_value=_resultado("firefox: Mozilla Firefox\n"))
 
         assert isinstance(info, WindowInfo)
         assert info.wm_class == "firefox"
@@ -3363,28 +2998,19 @@ class TestWlrctlBackendParsing:
         assert info.exe_basename == ""
 
     def test_o_titulo_pode_ter_dois_pontos_dentro(self) -> None:
-        backend = _make_backend_available()
-
-        with patch(_RODAR, return_value=_resultado("org.kde.dolphin: Início: /home/x\n")):
-            info = backend.get_active_window_info()
+        info = _ler(return_value=_resultado("org.kde.dolphin: Início: /home/x\n"))
 
         assert info is not None
         assert info.app_id == "org.kde.dolphin"
         assert info.title == "Início: /home/x"
 
     def test_so_a_primeira_linha_vale(self) -> None:
-        backend = _make_backend_available()
-
-        with patch(_RODAR, return_value=_resultado("steam: Steam\nkitty: kitty\n")):
-            info = backend.get_active_window_info()
+        info = _ler(return_value=_resultado("steam: Steam\nkitty: kitty\n"))
 
         assert info is not None and info.app_id == "steam"
 
     def test_o_json_de_antes_nao_e_a_saida_da_ferramenta(self) -> None:
-        backend = _make_backend_available()
-
-        with patch(_RODAR, return_value=_resultado('[{"app_id": "firefox", "title": "X"}]')):
-            info = backend.get_active_window_info()
+        info = _ler(return_value=_resultado('[{"app_id": "firefox", "title": "X"}]'))
 
         assert info is None or info.app_id != "firefox"
 
@@ -3398,10 +3024,7 @@ class TestWlrctlBackendParsing:
         assert rodar.call_count == 2
 
     def test_sem_app_id_o_wm_class_e_unknown(self) -> None:
-        backend = _make_backend_available()
-
-        with patch(_RODAR, return_value=_resultado(": Sem nome\n")):
-            info = backend.get_active_window_info()
+        info = _ler(return_value=_resultado(": Sem nome\n"))
 
         assert info is not None
         assert info.wm_class == "unknown"
@@ -3471,68 +3094,37 @@ class TestWlrctlRecuaQuandoFalha:
 
 class TestWlrctlBackendErrosSubprocess:
     def test_timeout_retorna_none(self) -> None:
-        backend = _make_backend_available()
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            side_effect=subprocess.TimeoutExpired(cmd="wlrctl", timeout=1.0),
-        ):
-            info = backend.get_active_window_info()
+        info = _ler(side_effect=subprocess.TimeoutExpired(cmd="wlrctl", timeout=1.0))
         assert info is None
 
     def test_file_not_found_marca_indisponivel(self) -> None:
         backend = _make_backend_available()
         assert backend._available is True
 
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            side_effect=FileNotFoundError,
-        ):
+        with patch(_RODAR, side_effect=FileNotFoundError):
             info = backend.get_active_window_info()
 
         assert info is None
         assert backend._available is False
 
     def test_returncode_nao_zero_retorna_none(self) -> None:
-        backend = _make_backend_available()
-
-        fake_result = MagicMock(spec=subprocess.CompletedProcess)
-        fake_result.returncode = 2
-        fake_result.stdout = ""
-        fake_result.stderr = "wlrctl: cannot connect to compositor"
-
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            return_value=fake_result,
-        ):
-            info = backend.get_active_window_info()
+        info = _ler(return_value=_resultado("", 2, "wlrctl: cannot connect to compositor"))
         assert info is None
 
     def test_oserror_retorna_none(self) -> None:
-        backend = _make_backend_available()
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            side_effect=OSError("dummy"),
-        ):
-            info = backend.get_active_window_info()
+        info = _ler(side_effect=OSError("dummy"))
         assert info is None
 
 
 class TestWlrctlProtocoloNaoSuportado:
     def _fake_result(self, rc: int) -> MagicMock:
-        fake = MagicMock(spec=subprocess.CompletedProcess)
-        fake.returncode = rc
-        fake.stdout = ""
-        fake.stderr = "Foreign Toplevel Management interface not found!"
-        return fake
+        return _resultado("", rc, "Foreign Toplevel Management interface not found!")
 
     @pytest.mark.parametrize("rc", [0, 1])
     def test_interface_not_found_marca_indisponivel(self, rc: int) -> None:
         backend = _make_backend_available()
 
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            return_value=self._fake_result(rc),
-        ):
+        with patch(_RODAR, return_value=self._fake_result(rc)):
             info = backend.get_active_window_info()
 
         assert info is None
@@ -3542,10 +3134,7 @@ class TestWlrctlProtocoloNaoSuportado:
     def test_apos_deteccao_nao_chama_mais_subprocess(self) -> None:
         backend = _make_backend_available()
 
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            return_value=self._fake_result(0),
-        ) as mock_run:
+        with patch(_RODAR, return_value=self._fake_result(0)) as mock_run:
             backend.get_active_window_info()
             backend.get_active_window_info()
             backend.get_active_window_info()
@@ -3555,15 +3144,7 @@ class TestWlrctlProtocoloNaoSuportado:
     def test_stderr_generico_nao_marca_protocolo(self) -> None:
         backend = _make_backend_available()
 
-        fake = MagicMock(spec=subprocess.CompletedProcess)
-        fake.returncode = 2
-        fake.stdout = ""
-        fake.stderr = "wlrctl: cannot connect to compositor"
-
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            return_value=fake,
-        ):
+        with patch(_RODAR, return_value=_resultado("", 2, "wlrctl: cannot connect to compositor")):
             info = backend.get_active_window_info()
 
         assert info is None
@@ -3571,10 +3152,7 @@ class TestWlrctlProtocoloNaoSuportado:
         assert backend.protocol_unsupported is False
 
     def test_bin_ausente_nao_e_protocolo_nao_suportado(self) -> None:
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.shutil.which",
-            return_value=None,
-        ):
+        with patch(_QUAL, return_value=None):
             backend = WlrctlBackend()
         assert backend.available is False
         assert backend.protocol_unsupported is False
@@ -3590,10 +3168,7 @@ class TestWlrctlProtocoloNaoSuportado:
     ],
 )
 def test_parametrizado_app_id_variantes(saida: str, expected_wm_class: str) -> None:
-    backend = _make_backend_available()
-
-    with patch(_RODAR, return_value=_resultado(saida)):
-        info = backend.get_active_window_info()
+    info = _ler(return_value=_resultado(saida))
 
     assert info is not None
     assert info.wm_class == expected_wm_class
