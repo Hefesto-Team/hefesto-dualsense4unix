@@ -770,7 +770,7 @@ def test_a_sequencia_sai_na_ordem_e_o_botao_que_dispara_nao_chega_ao_jogo(jogado
     saida = _tocar(store, f"aabbcc00000{jogador}")
     ordem = [n for n in ("cross", "circle", "r1") if any(n in b for b in saida)]
     primeiro = {n: next(i for i, b in enumerate(saida) if n in b) for n in ordem}
-    assert ordem == ["cross", "circle", "r1"] and primeiro["cross"] < primeiro["circle"] < primeiro["r1"]
+    assert ordem == ["cross", "circle", "r1"] and primeiro["cross"] < primeiro["circle"] < primeiro["r1"], "entrada.sequencia"
     assert all("l1" not in b for b in saida)
 
 
