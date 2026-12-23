@@ -83,6 +83,38 @@
       "de": "\n\ndef escolher_a_janela_ao_entrar(",
       "para": "\n\ndef _abre_sem_dono(rodar=subprocess.run):\n    return rodar\n\n\ndef escolher_a_janela_ao_entrar(",
       "antigos": []
+    },
+    {
+      "o_que": "o portão sem-uso acha a definição que ninguém chama",
+      "arquivo": "scripts/enxuto.py",
+      "de": "        if conta.get(nome, 0) > quantas[nome] or (nome.startswith(\"__\") and nome.endswith(\"__\")):\n",
+      "para": "        if conta.get(nome, 0) >= quantas[nome] or (nome.startswith(\"__\") and nome.endswith(\"__\")):\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o portão sem-uso não conta o chamador que mora em arquivo ignorado pelo git",
+      "arquivo": "scripts/enxuto.py",
+      "de": "arq.name == FONTE_DO_ROTEIRO or arq in fora_do_git \\\n",
+      "para": "arq.name == FONTE_DO_ROTEIRO \\\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o portão sem-uso acha os corpos iguais",
+      "arquivo": "scripts/enxuto.py",
+      "de": "    grupos = [sorted(g) for g in iguais.values() if len(g) > 1]\n",
+      "para": "    grupos = [sorted(g) for g in iguais.values() if len(g) > 2]\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "no CI, o segredo não chega a passo que roda depois do pip",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "      - name: Os conferidores, sem segredo\n        run: |\n",
+      "para": "      - name: Os conferidores, sem segredo\n        env:\n          AUTORIA_VEDADOS: ${{ secrets.AUTORIA_VEDADOS }}\n        run: |\n",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],

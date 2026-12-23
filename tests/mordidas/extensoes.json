@@ -643,6 +643,34 @@
    "de": "        if fonte.cala_pelo_modo(_origem(sessao), \"corpo\", uniq):\n            raise RecusaError(",
    "para": "        if fonte.cala_pelo_modo(_origem(sessao), \"gatilho\", uniq):\n            raise RecusaError(",
    "antigos": []
+  },
+  {
+   "o_que": "a régua do kit acha a importação do núcleo por dentro",
+   "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
+   "de": "    return modulo != A_PORTA_DO_KIT and not modulo.startswith(f\"{A_PORTA_DO_KIT}.\")\n",
+   "para": "    return False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o mod validar reprova o código da extensão que importa o núcleo por dentro",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+   "de": "    defeitos, avisos = as_importacoes_de_dentro(pasta)\n",
+   "para": "    defeitos, avisos = [], []\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o teste do molde da extensão nova reprova a importação por dentro",
+   "arquivo": "src/hefesto_dualsense4unix/mods/kit/molde/testes/test_servidor.py.molde",
+   "de": "    assert kit.importacoes_de_dentro(Path(__file__).resolve().parent.parent) == []\n",
+   "para": "    assert kit.importacoes_de_dentro(Path(__file__).resolve().parent.parent) is not None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a extensão de fora, feita só com o kit, recebe o botão do controle que apertou e acende a luz dele",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "                    carga = {\"button\": botao, \"botao\": botao, \"pressed\": apertado,\n                             \"uniq\": uniq, \"jogador\": jogador}\n",
+   "para": "                    carga = {\"button\": botao, \"botao\": botao, \"pressed\": apertado,\n                             \"uniq\": next(iter(apertados), uniq), \"jogador\": jogador}\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
