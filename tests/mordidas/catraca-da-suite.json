@@ -16,6 +16,9 @@
    "para": "    try:\n",
    "antigos": [
     "tests/unit/test_a_suite_nao_espera_a_acl_do_login.py"
+   ],
+   "sairam": [
+    "tests/unit/test_catraca_da_suite.py::test_o_run_da_suite_nao_pergunta_ao_logind"
    ]
   },
   {
@@ -94,5 +97,9 @@
    "arquivo": "tests/unit/test_o_smoke_nao_toca_a_casa_de_quem_roda.py",
    "porque": "o antigo herdava da suíte a HEFESTO_DUALSENSE4UNIX_SKIP_PRESET_SEED, o ensaio não escrevia nada e a mordida do HOME passava; o novo tira essa chave e morde"
   }
- ]
+ ],
+ "teto_de_letras": {
+  "valor": 62516,
+  "porque": "23/12/2026: o teto trava no piso medido, 62 516 letras; desde o teto padrão de 60 000, sob o qual a área nasceu em f5fbedfa8a com 55 testes e 39 075 letras, entraram 29 testes e saíram 3, cada um com o nome em sairam da mordida que morde no lugar dele, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele"
+ }
 }
