@@ -12270,6 +12270,24 @@ def test_o_gesto_do_modo_grava_fora_do_fio_do_laco(modo, _lar_v27, monkeypatch):
     assert session.load_gamepad_caminho_com_origem() == (modo, session.ORIGEM_DO_GESTO_FORA_DO_JOGO)
 
 
+@pytest.mark.parametrize("modo", ["dualsense", "xbox"])
+@pytest.mark.parametrize("espera", [True, False])
+def test_o_pad_que_espera_o_login_nao_avisa_falha(modo, espera, _lar_v27, monkeypatch):
+    from hefesto_dualsense4unix.integrations import uinput_gamepad as ug
+
+    _dublar_a_borda(monkeypatch, [])
+    monkeypatch.setattr(vp, "make_virtual_pad", lambda *_a, **_k: None)
+    monkeypatch.setattr(coop_mod, "numero_do_nome_do_primario", lambda d, fallback=1: 1)
+    monkeypatch.setattr(ug, "o_no_espera_o_login", lambda nome: espera, raising=False)
+
+    with structlog.testing.capture_logs() as diario:
+        assert gp.start_gamepad_emulation_desfecho(
+            _Daemon(), modo, origin="profile", caminho=modo) == gp.EMU_FALHOU
+    falha = [(r["log_level"], r.get("causa")) for r in diario
+             if r["event"] in ("gamepad_emulation_start_failed", "gamepad_emulation_espera_o_login")]
+    assert falha == ([("info", "uinput_espera_o_login")] if espera else [("warning", None)])
+
+
 @pytest.fixture
 def _lar_v27(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> Any:
     for var, sub in (("XDG_CONFIG_HOME", "config"), ("XDG_STATE_HOME", "state")):

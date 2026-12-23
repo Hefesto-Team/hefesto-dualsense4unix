@@ -1401,6 +1401,13 @@ def instalar_o_p1(
     return contexto.desfecho
 
 
+def _o_uinput_espera_o_login(key: str) -> bool:
+    from hefesto_dualsense4unix.integrations import uinput_gamepad
+
+    espera = getattr(uinput_gamepad, "o_no_espera_o_login", None)
+    return callable(espera) and bool(espera(key))
+
+
 def _instalar_o_p1(
     daemon: DaemonProtocol, device: VirtualPad | None, contexto: OP1QueNasce, ms: float | None
 ) -> str:
@@ -1415,7 +1422,12 @@ def _instalar_o_p1(
     caminho, caminho_pedido = contexto.caminho, contexto.caminho_pedido
     mascara_do_p1, identity = contexto.mascara_do_p1, contexto.identity
     if device is None:
-        logger.warning("gamepad_emulation_start_failed", flavor=key)
+        if _o_uinput_espera_o_login(key):
+            logger.info(
+                "gamepad_emulation_espera_o_login", flavor=key, causa="uinput_espera_o_login"
+            )
+        else:
+            logger.warning("gamepad_emulation_start_failed", flavor=key)
         _materialize_launch_env(daemon)
         return EMU_FALHOU
 
