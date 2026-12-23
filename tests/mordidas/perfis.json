@@ -448,6 +448,13 @@
         "tests/unit/test_haptica_e_vibracao.py::test_a_chegada_vale_em_todo_estilo_menos_o_nativo_e_o_personalizado",
         "tests/unit/test_haptica_e_vibracao.py::test_no_retro_e_no_nativo_o_mesmo_estalo_nao_toca_nada"
       ]
+    },
+    {
+      "o_que": "o Salvar sem escolher nada apaga o Point and click do perfil",
+      "arquivo": "src/hefesto_dualsense4unix/app/draft_config.py",
+      "de": "    \"mouse\": (\"point_and_click\",),\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [

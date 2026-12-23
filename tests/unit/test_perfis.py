@@ -129,6 +129,26 @@ def test_a_forca_da_vibracao_por_controle_nao_apaga_o_efeito_escolhido(politica:
         assert limpo.model_dump(exclude_unset=True) == escolhas
 
 
+SECOES_CHEIAS: dict[str, dict[str, Any]] = {
+    "mouse": {"enabled": True, "speed": 3, "scroll_speed": 2, "point_and_click": "molde:visual_novel"},
+    "mic": {"button_toggles_system": False, "volume": 40, "muted": True, "gain": 30},
+    "speaker": {"volume": 90, "muted": True, "rota": 2, "fonte": "sfx", "volume_padrao": True},
+    "rumble": {"passthrough": False, "policy": "custom", "custom_mult": 0.7, "modo": "personalizado"},
+}
+
+
+@pytest.mark.parametrize("secao", SECOES_CHEIAS)
+def test_o_salvar_sem_escolher_nada_devolve_a_secao_inteira(secao: str) -> None:
+    from hefesto_dualsense4unix.app.draft_config import DraftConfig
+
+    prof = Profile.model_validate({"name": "E", "match": {"type": "any"}, **SECOES_CHEIAS})
+    antes = getattr(prof, secao)
+    assert set(SECOES_CHEIAS[secao]) == set(type(antes).model_fields)
+    assert getattr(DraftConfig.from_profile(prof).to_profile("E"), secao) == antes
+    sem = Profile.model_validate({"name": "E", "match": {"type": "any"}})
+    assert DraftConfig.from_profile(sem).to_profile("E").mouse is None
+
+
 def test_o_coop_local_de_fabrica_ganha_o_match_novo_uma_vez_e_o_editado_fica(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

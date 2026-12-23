@@ -212,6 +212,7 @@ CAMPOS_QUE_O_RASCUNHO_SO_DEVOLVE = (
 CAMPOS_DA_SECAO_QUE_O_RASCUNHO_SO_DEVOLVE: dict[str, tuple[str, ...]] = {
     "triggers": ("modo", "intensidade"),
     "leds": ("lightbar_para_o_numero", "modo", "efeito"),
+    "mouse": ("point_and_click",),
 }
 
 
@@ -336,7 +337,7 @@ class DraftConfig(BaseModel):
                 secao: {
                     campo: getattr(getattr(profile, secao), campo)
                     for campo in campos
-                    if getattr(getattr(profile, secao), campo, None) is not None
+                    if getattr(getattr(profile, secao, None), campo, None) is not None
                 }
                 for secao, campos in CAMPOS_DA_SECAO_QUE_O_RASCUNHO_SO_DEVOLVE.items()
             },
@@ -450,7 +451,8 @@ class DraftConfig(BaseModel):
         )
         payload = profile.model_dump(mode="python")
         for secao, campos in self.source_secoes_so_devolve.items():
-            payload[secao].update(campos)
+            if campos:
+                payload[secao].update(campos)
         payload["controllers"] = profile.controllers
         return Profile.model_validate(payload)
 
