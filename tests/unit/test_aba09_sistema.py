@@ -5,33 +5,45 @@ import re
 import sys
 from typing import Any
 import pytest
-from tests.unit import servico_de_mentira
+from tests.unit import apoio_o_mapa_das_conexoes_cabe_na_aba as vizinha, servico_de_mentira
 import mmap
 import shutil
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
-from hefesto_dualsense4unix.integrations import curas_da_casa as cc
-from hefesto_dualsense4unix.integrations import exame_da_mesa
-from hefesto_dualsense4unix.integrations import storm_doctor
+from hefesto_dualsense4unix.integrations import (
+    camadas_vulkan as cv, cura_por_estrada as cpe, curas_da_casa as cc, exame_da_mesa,
+    prontuario_dos_jogos, proton_pin, reposicao_dos_lancadores as rl, steam_launch_options as slo,
+    storm_doctor, storm_doctor as exame_do_dono,
+)
 from tests.unit.dkms_de_mentira import ko_do_dkms
 import json
 import threading
-from hefesto_dualsense4unix.integrations import storm_doctor as exame_do_dono
-from hefesto_dualsense4unix.interface import sistema as tela
-from hefesto_dualsense4unix.interface.pacotes import Contexto
-from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09_todo
-from hefesto_dualsense4unix.app.actions import ambiente_na_tela
-from hefesto_dualsense4unix.interface import sistema as aba_sistema
+from hefesto_dualsense4unix.interface import (
+    aba09, atualizacoes as tela_pergunta, pacotes, sistema as aba_sistema, sistema as tela,
+)
+from hefesto_dualsense4unix.interface.pacotes import (
+    a09_sistema, a09_sistema as a09_todo, atualizacoes as gestos, Contexto,
+)
+from hefesto_dualsense4unix.app.actions import (
+    ambiente_na_tela, atualizador as at, daemon_actions as da, footer_actions,
+    pecas_do_atualizador as pa,
+)
 import time
-from hefesto_dualsense4unix.app.actions import atualizador as at
-from hefesto_dualsense4unix.interface import atualizacoes as tela_pergunta
-from hefesto_dualsense4unix.interface import pacotes
-from hefesto_dualsense4unix.interface.pacotes import atualizacoes as gestos
 import contextlib
 import html
 import io
 import os
+from hefesto_dualsense4unix.app.actions.config.secao_orcamento import (
+    PERFIL_BATERIA_LONGA, TETO_POR_PERFIL,
+)
+from hefesto_dualsense4unix.core import system_check
+from hefesto_dualsense4unix.interface.movimento_da_casa import DA_CASA, folha_do_giro, svg_em_url
+from hefesto_dualsense4unix.profiles import schema
+from hefesto_dualsense4unix.profiles.loader import save_profile
+from hefesto_dualsense4unix.utils import area_de_transferencia
+from hefesto_dualsense4unix.utils.maquina import gravar_maquina
+from types import SimpleNamespace
 
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
@@ -90,19 +102,13 @@ DO_STATUS = ("hefesto-estado", "hefesto-troca-de-perfil")
 def a09(monkeypatch):
     from pacotes import a09_sistema as mod
 
-    from hefesto_dualsense4unix.app.actions.config.secao_orcamento import (
-        PERFIL_BATERIA_LONGA,
-        TETO_POR_PERFIL,
-    )
-    from hefesto_dualsense4unix.utils.maquina import gravar_maquina
 
     gravar_maquina({"orcamento": {"teto": TETO_POR_PERFIL[PERFIL_BATERIA_LONGA]}})
 
     servico_de_mentira.instalar(JanelaDeMentira())
     monkeypatch.setattr(mod, "_autostart", lambda: "enabled")
-    from hefesto_dualsense4unix.integrations import reposicao_dos_lancadores as rl
 
-    reposicoes: list[None] = []
+    reposicoes = []
 
     def _repor_de_mentira() -> rl.Recibo:
         reposicoes.append(None)
@@ -184,9 +190,7 @@ def test_o_exame_ganha_o_vigia_do_steam_input(a09, ctx, monkeypatch):
 
 
 def test_o_prontuario_de_sete_segundos_nunca_roda_no_tique(a09, monkeypatch):
-    from hefesto_dualsense4unix.integrations import prontuario_dos_jogos
-
-    chamou: list[dict] = []
+    chamou = []
 
     def _censo(*args, **kw):
         chamou.append(kw)
@@ -346,24 +350,17 @@ MARCA_PORTAL = "hefesto-cosmic-protocols-92/client-toolkit/src/screencopy/dispat
 
 class Lar:
     def __init__(self, base: Path) -> None:
-        self.base = base
-        self.sys_module = base / "sys" / "module"
-        self.dkms = base / "dkms"
-        self.assets = base / "assets"
-        self.cache = base / "cache"
-        self.apt = base / "apt"
+        self.base, self.sys_module, self.dkms = base, base / "sys" / "module", base / "dkms"
+        self.assets, self.cache, self.apt = base / "assets", base / "cache", base / "apt"
         self.apt.mkdir()
         (self.apt / cc.PREF_DO_PORTAL).write_text("Package: xdg-desktop-portal-cosmic\n")
-        (self.assets / "bluez-backport").mkdir(parents=True)
-        (self.assets / "bluez-backport" / "BASELINE").write_text(
-            f"MARCA_hefesto-0002={MARCA_BZ}\n")
-        (self.assets / "pipewire-backport").mkdir()
-        (self.assets / "pipewire-backport" / "BASELINE").write_text("PW_VERSAO_UPSTREAM=1.6.11\n")
-        (self.assets / "portal-cosmic-backport").mkdir()
         self.portal = base / "xdg-desktop-portal-cosmic"
-        (self.assets / "portal-cosmic-backport" / "BASELINE").write_text(
-            f"PORTAL_PACOTE=xdg-desktop-portal-cosmic\nPORTAL_EXEC={self.portal}\n"
-            f"SUFIXO=+0~hefesto1\nMARCA_cosmic-protocols-92={MARCA_PORTAL}\n")
+        for pasta, texto in (
+                ("bluez", f"MARCA_hefesto-0002={MARCA_BZ}\n"), ("pipewire", "PW_VERSAO_UPSTREAM=1.6.11\n"),
+                ("portal-cosmic", f"PORTAL_PACOTE=xdg-desktop-portal-cosmic\nPORTAL_EXEC={self.portal}\n"
+                                  f"SUFIXO=+0~hefesto1\nMARCA_cosmic-protocols-92={MARCA_PORTAL}\n")):
+            (self.assets / f"{pasta}-backport").mkdir(parents=True)
+            (self.assets / f"{pasta}-backport" / "BASELINE").write_text(texto)
         self.bluetoothd = base / "bluetoothd"
         self.bluetoothd.write_bytes(b"\x7fELF ... " + MARCA_BZ.encode() + b" ...")
         self.portal.write_bytes(b"\x7fELF ... " + MARCA_PORTAL.encode() + b" ...")
@@ -371,8 +368,7 @@ class Lar:
                      "libpipewire-0.3-modules": "1.6.11-0~hefesto24.04.1",
                      "xdg-desktop-portal-cosmic": "1.11.0~1792525517~24.04~f448ddf+0~hefesto1",
                      "cosmic-comp": "1.0.0"}
-        self.modinfo: dict[str, tuple[str, str]] = {}
-        self.carregados: dict[str, str] = {}
+        self.modinfo = {}
         for pacote, nome, _rotulo in cc.MODULOS:
             (self.dkms / pacote / "1.0.0").mkdir(parents=True)
             (self.dkms / pacote / "1.0.0" / f"fonte-{KERNEL}.txt").write_text("cache\nok\n")
@@ -406,7 +402,7 @@ class Lar:
 
 
 @pytest.fixture
-def lar(tmp_path: Path) -> Lar:
+def lar(tmp_path):
     return Lar(tmp_path)
 
 
@@ -414,7 +410,7 @@ def _estados(lar: Lar) -> dict[str, str]:
     return {c.id: c.estado for c in cc.curas(lar.maquina())}
 
 
-def test_as_quatro_de_pe_dao_verde(lar: Lar) -> None:
+def test_as_quatro_de_pe_dao_verde(lar):
     assert _estados(lar) == {"dkms": cc.VALE, "bluetooth": cc.VALE, "som": cc.VALE,
                              "portal": cc.VALE}
     total = cc.resumo(cc.curas(lar.maquina()))
@@ -422,7 +418,7 @@ def test_as_quatro_de_pe_dao_verde(lar: Lar) -> None:
     assert storm_doctor.check_curas_da_casa(cc.curas(lar.maquina()))[0] == storm_doctor.OK
 
 
-def test_o_kernel_novo_sem_fonte_derruba_o_modulo(lar: Lar) -> None:
+def test_o_kernel_novo_sem_fonte_derruba_o_modulo(lar):
     (lar.dkms / "hefesto-hid-nintendo" / "1.0.0" / f"fonte-{KERNEL}.txt").write_text(
         "sem-fonte\no kernel não traz o fonte\n")
     cura = cc.modulos_da_casa(lar.maquina())
@@ -432,7 +428,7 @@ def test_o_kernel_novo_sem_fonte_derruba_o_modulo(lar: Lar) -> None:
     assert cura.dica == cc.RODE_O_INSTALADOR
 
 
-def test_o_modulo_de_fabrica_e_o_reinicio_pendente(lar: Lar) -> None:
+def test_o_modulo_de_fabrica_e_o_reinicio_pendente(lar):
     lar.modinfo["rtw88_usb"] = (f"/lib/modules/{KERNEL}/kernel/drivers/rtw88_usb.ko.zst", "X")
     fabrica = cc.modulos_da_casa(lar.maquina()).frase
     assert fabrica == f"O driver do Wi-Fi USB é o de fábrica no kernel {KERNEL}"
@@ -444,14 +440,13 @@ def test_o_modulo_de_fabrica_e_o_reinicio_pendente(lar: Lar) -> None:
                                        cc.REINICIE)
 
 
-def test_o_bluez_da_distro_derruba_o_bluetooth(lar: Lar) -> None:
+def test_o_bluez_da_distro_derruba_o_bluetooth(lar):
     lar.bluetoothd.write_bytes(b"\x7fELF bluez da distro")
     cura = cc.bluetooth(lar.maquina())
     assert cura.estado == cc.CAIU and "sem as correções do Hefesto" in cura.frase
 
 
-def test_a_marca_se_acha_lendo_em_fatias_e_nunca_pelo_mapa(
-        lar: Lar, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_marca_se_acha_lendo_em_fatias_e_nunca_pelo_mapa(lar, monkeypatch):
     def recusar(*_a: object, **_k: object) -> None:
         raise AssertionError("varrer pelo mapa segura a trava do interpretador enquanto o disco lê")
 
@@ -468,14 +463,14 @@ def test_a_marca_se_acha_lendo_em_fatias_e_nunca_pelo_mapa(
     assert cc.bluetooth(lar.maquina()).estado == cc.NAO_SE_APLICA
 
 
-def test_o_pipewire_da_distro_so_cai_se_for_mais_velho(lar: Lar) -> None:
+def test_o_pipewire_da_distro_so_cai_se_for_mais_velho(lar):
     lar.dpkg["libpipewire-0.3-modules"] = "1.6.8-1pop1~1787688714~24.04~fdff050"
     assert cc.som(lar.maquina()).estado == cc.CAIU
     lar.dpkg["libpipewire-0.3-modules"] = "1.6.12-1pop1"
     assert cc.som(lar.maquina()).estado == cc.VALE
 
 
-def test_o_portal_sem_a_marca_cai_e_o_que_ja_cura_de_cima_vale(lar: Lar) -> None:
+def test_o_portal_sem_a_marca_cai_e_o_que_ja_cura_de_cima_vale(lar):
     lar.portal.write_bytes(b"\x7fELF portal do pop")
     lar.dpkg["xdg-desktop-portal-cosmic"] = "1.12.0~1794000000~24.04~aaaaaaa"
     assert cc.portal(lar.maquina()).estado == cc.CAIU
@@ -485,7 +480,7 @@ def test_o_portal_sem_a_marca_cai_e_o_que_ja_cura_de_cima_vale(lar: Lar) -> None
     assert cc.portal(lar.maquina()).estado == cc.VALE
 
 
-def test_o_portal_de_cima_que_o_ajudante_instalou_vale_pela_lista_legivel(lar: Lar) -> None:
+def test_o_portal_de_cima_que_o_ajudante_instalou_vale_pela_lista_legivel(lar):
     lar.portal.write_bytes(b"\x7fELF portal do pop")
     lar.dpkg["xdg-desktop-portal-cosmic"] = "1.12.0~1794000000~24.04~aaaaaaa"
     assert cc.portal(lar.maquina()).estado == cc.CAIU
@@ -496,7 +491,7 @@ def test_o_portal_de_cima_que_o_ajudante_instalou_vale_pela_lista_legivel(lar: L
     assert cc.portal(cc.Maquina(**{**maquina.__dict__, "legivel": legivel})).estado == cc.VALE
 
 
-def test_o_portal_da_distro_sem_o_com_tela_nao_se_aplica_e_nao_vira_aviso(lar: Lar) -> None:
+def test_o_portal_da_distro_sem_o_com_tela_nao_se_aplica_e_nao_vira_aviso(lar):
     lar.portal.write_bytes(b"\x7fELF portal do pop")
     lar.dpkg["xdg-desktop-portal-cosmic"] = "1.12.0~1794000000~24.04~aaaaaaa"
     assert cc.portal(lar.maquina()).dica == "Rode o instalador do Hefesto de novo, com --com-tela."
@@ -505,7 +500,7 @@ def test_o_portal_da_distro_sem_o_com_tela_nao_se_aplica_e_nao_vira_aviso(lar: L
     assert cc.linhas_de_aviso(cc.curas(lar.maquina())) == []
 
 
-def test_outra_distro_nao_se_aplica_nunca_vermelho(lar: Lar, tmp_path: Path) -> None:
+def test_outra_distro_nao_se_aplica_nunca_vermelho(lar, tmp_path):
     vazio = tmp_path / "vazio"
     vazio.mkdir()
     outra = cc.Maquina(sys_module=vazio, dkms=vazio, assets=lar.assets, cache=vazio,
@@ -515,7 +510,7 @@ def test_outra_distro_nao_se_aplica_nunca_vermelho(lar: Lar, tmp_path: Path) -> 
     assert storm_doctor.check_curas_da_casa(cc.curas(outra))[0] == storm_doctor.INFO
 
 
-def test_a_que_caiu_vira_o_aviso_do_exame_e_do_boot(lar: Lar) -> None:
+def test_a_que_caiu_vira_o_aviso_do_exame_e_do_boot(lar):
     lar.bluetoothd.write_bytes(b"sem marca")
     lar.dpkg["libpipewire-0.3-modules"] = "1.6.8-1pop1"
     respostas = cc.curas(lar.maquina())
@@ -530,7 +525,7 @@ def test_a_que_caiu_vira_o_aviso_do_exame_e_do_boot(lar: Lar) -> None:
     assert relatorio[6] == (tag, frase)
 
 
-def test_o_suporte_ao_controle_diz_quando_o_driver_e_o_de_fabrica(lar: Lar) -> None:
+def test_o_suporte_ao_controle_diz_quando_o_driver_e_o_de_fabrica(lar):
     modulos = lar.base / "modules"
     modulos.write_text("hid_playstation 61440 0 - Live 0x0000000000000000\n")
     certo = exame_da_mesa.suporte_ao_controle(modulos=modulos, maquina=lar.maquina())
@@ -543,11 +538,11 @@ def test_o_suporte_ao_controle_diz_quando_o_driver_e_o_de_fabrica(lar: Lar) -> N
     assert fabrica.cura == cc.RODE_O_INSTALADOR
 
 
-def test_a_notificacao_sai_uma_vez_por_kernel(lar: Lar, tmp_path: Path) -> None:
+def test_a_notificacao_sai_uma_vez_por_kernel(lar, tmp_path):
     lar.bluetoothd.write_bytes(b"sem marca")
     respostas = cc.curas(lar.maquina())
     estado = tmp_path / "estado" / cc.ARQUIVO_DO_AVISO
-    ditas: list[tuple[str, str]] = []
+    ditas = []
 
     def notificar(titulo: str, corpo: str) -> bool:
         ditas.append((titulo, corpo))
@@ -565,7 +560,7 @@ def test_a_notificacao_sai_uma_vez_por_kernel(lar: Lar, tmp_path: Path) -> None:
     assert ditas[0][1].startswith("O Bluetooth voltou ao da distribuição")
 
 
-def test_a_notificacao_recusada_fica_para_depois(lar: Lar, tmp_path: Path) -> None:
+def test_a_notificacao_recusada_fica_para_depois(lar, tmp_path):
     lar.bluetoothd.write_bytes(b"sem marca")
     estado = tmp_path / cc.ARQUIVO_DO_AVISO
     feito = cc.avisar_uma_vez_por_kernel(cc.curas(lar.maquina()), maquina=lar.maquina(),
@@ -575,20 +570,16 @@ def test_a_notificacao_recusada_fica_para_depois(lar: Lar, tmp_path: Path) -> No
                                         estado=estado, notificar=lambda _t, _c: True) is True
 
 
-def test_o_boot_tenta_de_novo_quando_a_sessao_ainda_nao_subiu(
-        monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.core import system_check
+def test_o_boot_tenta_de_novo_quando_a_sessao_ainda_nao_subiu(monkeypatch):
 
     respostas = iter([False, False, True])
     monkeypatch.setattr(cc, "avisar_uma_vez_por_kernel", lambda: next(respostas))
-    dormidas: list[float] = []
+    dormidas = []
     system_check.avisar_da_infra_no_boot(dormir=dormidas.append)
     assert dormidas == [system_check.ESPERA_DO_AVISO_DAS_CURAS_S] * 2
 
 
-def test_a_suite_le_um_lar_vazio_e_o_boot_nao_avisa() -> None:
-    from hefesto_dualsense4unix.core import system_check
-
+def test_a_suite_le_um_lar_vazio_e_o_boot_nao_avisa():
     assert {c.estado for c in cc.curas_de_agora()} == {cc.NAO_SE_APLICA}
     assert not any("Hefesto" in aviso and "distribuição" in aviso
                    for aviso in system_check.system_warnings())
@@ -603,9 +594,7 @@ def _doctor(funcao: str, env: dict[str, str]) -> str:
 
 
 @pytest.mark.parametrize(("timeouts", "acusa"), [(10, True), (9, False)])
-def test_o_doctor_acusa_a_morte_do_pro_pelo_radio_so_na_cascata(
-    tmp_path: Path, timeouts: int, acusa: bool
-) -> None:
+def test_o_doctor_acusa_a_morte_do_pro_pelo_radio_so_na_cascata(tmp_path, timeouts, acusa):
     instancia = "0005:057E:2009.0003"
     linhas = [f"nintendo {instancia}: timeout waiting for input report"] * timeouts
     linhas.append(f"nintendo {instancia}: joycon_enforce_subcmd_rate: exceeded max attempts")
@@ -616,14 +605,12 @@ def test_o_doctor_acusa_a_morte_do_pro_pelo_radio_so_na_cascata(
 
     saida = _doctor("check_hid_nintendo_bt_cascade", {"PATH": f"{tmp_path}:/usr/bin:/bin"})
 
-    assert (f"instância {instancia}" in saida) is acusa, (
-        f"plataforma.diagnostico_morte_radio: {saida!r}"
-    )
+    assert (f"instância {instancia}" in saida) is acusa
 
 
 @pytest.mark.skipif(shutil.which("dpkg") is None, reason="o doctor confere o BlueZ pelo dpkg")
 @pytest.mark.parametrize("com_a_marca", [True, False])
-def test_o_doctor_e_o_dono_respondem_igual_no_bluez(lar: Lar, com_a_marca: bool) -> None:
+def test_o_doctor_e_o_dono_respondem_igual_no_bluez(lar, com_a_marca):
     if not com_a_marca:
         lar.bluetoothd.write_bytes(b"sem marca")
     saida = _doctor("check_bluez_curas_do_backport", {
@@ -635,8 +622,7 @@ def test_o_doctor_e_o_dono_respondem_igual_no_bluez(lar: Lar, com_a_marca: bool)
 
 @pytest.mark.parametrize(("estado", "cai"), [("cache", False), ("fabrica", False),
                                              ("sem-fonte", True)])
-def test_o_doctor_e_o_dono_respondem_igual_no_fonte_do_dkms(lar: Lar, estado: str,
-                                                           cai: bool) -> None:
+def test_o_doctor_e_o_dono_respondem_igual_no_fonte_do_dkms(lar, estado, cai):
     (lar.dkms / "hefesto-hid-nintendo" / "1.0.0" / f"fonte-{KERNEL}.txt").write_text(
         f"{estado}\no kernel não traz o fonte\n")
     saida = _doctor(f"_dkms_veredito hefesto-hid-nintendo 1.0.0 {KERNEL}",
@@ -645,7 +631,7 @@ def test_o_doctor_e_o_dono_respondem_igual_no_fonte_do_dkms(lar: Lar, estado: st
     assert (cc.modulos_da_casa(lar.maquina()).estado == cc.CAIU) == cai
 
 
-def test_o_reinicio_se_pede_por_cada_um_dos_quatro_sinais(lar: Lar, tmp_path: Path) -> None:
+def test_o_reinicio_se_pede_por_cada_um_dos_quatro_sinais(lar, tmp_path):
     raiz = tmp_path / "raiz"
     (raiz / "lib/modules" / KERNEL).mkdir(parents=True)
     (raiz / "proc").mkdir()
@@ -705,7 +691,7 @@ def _do_exame(saida: dict[str, Any]) -> dict[str, Any]:
     return {"linhas": saida["linhas"][len(a09_todo.LINHAS_DO_STATUS):]}
 
 
-def test_o_exame_so_mostra_os_quatro_temas() -> None:
+def test_o_exame_so_mostra_os_quatro_temas():
     estado = _estado()
     saida = _do_exame(a09_todo._so_o_que_a_tela_mostra(_exame_completo(), _status(estado), estado))
     assert _textos(saida) == [
@@ -721,7 +707,7 @@ def test_o_exame_so_mostra_os_quatro_temas() -> None:
     assert "Steam Input desligado" in html_
 
 
-def test_o_aviso_fica_laranja_no_tema_e_fora_dele() -> None:
+def test_o_aviso_fica_laranja_no_tema_e_fora_dele():
     estado = _estado()
     exame = _exame_completo(p3=("aviso", "Steam Input ligado para 2 jogos"),
                             p4=("aviso", "o ajuste de áudio do hefesto não está instalado"),
@@ -737,7 +723,7 @@ def test_o_aviso_fica_laranja_no_tema_e_fora_dele() -> None:
     assert 'class="selo falha"' not in html_
 
 
-def test_o_audio_que_nao_esta_bem_diz_a_frase_e_nao_o_rotulo_do_ok() -> None:
+def test_o_audio_que_nao_esta_bem_diz_a_frase_e_nao_o_rotulo_do_ok():
     estado = _estado()
     exame = _exame_completo(p1=("aviso", "áudio ausente em 1 dos 2 controles no cabo"))
     saida = a09_todo._so_o_que_a_tela_mostra(exame, _status(estado), estado)
@@ -746,7 +732,7 @@ def test_o_audio_que_nao_esta_bem_diz_a_frase_e_nao_o_rotulo_do_ok() -> None:
     assert "Áudio roteado" not in json.dumps(saida, ensure_ascii=False)
 
 
-def test_exame_incompleto_mostra_o_que_nao_esta_bem_sem_adivinhar_a_posicao() -> None:
+def test_exame_incompleto_mostra_o_que_nao_esta_bem_sem_adivinhar_a_posicao():
     estado = _estado()
     exame = {"linhas": [_linha("ok", "alguma coisa"), _linha("aviso", "algo falhou"),
                         _linha("nt", "uma nota")], "vazio": ""}
@@ -758,7 +744,7 @@ def test_exame_incompleto_mostra_o_que_nao_esta_bem_sem_adivinhar_a_posicao() ->
     assert saida["linhas"][3]["dica"] == "uma nota"
 
 
-def test_exame_que_nao_respondeu_diz_isso_numa_linha_de_nota() -> None:
+def test_exame_que_nao_respondeu_diz_isso_numa_linha_de_nota():
     estado = _estado()
     exame = {"linhas": [],
              "vazio": "O exame não respondeu — não dá para dizer o que esta máquina tem."}
@@ -769,7 +755,7 @@ def test_exame_que_nao_respondeu_diz_isso_numa_linha_de_nota() -> None:
         assert "O exame não respondeu" in linha["dica"]
 
 
-def test_as_posicoes_do_exame_sao_as_do_dono(tmp_path: pathlib.Path) -> None:
+def test_as_posicoes_do_exame_sao_as_do_dono(tmp_path):
     pasta = tmp_path / "vazio"
     pasta.mkdir()
     relatorio = exame_do_dono.storm_report(
@@ -791,19 +777,19 @@ def test_as_posicoes_do_exame_sao_as_do_dono(tmp_path: pathlib.Path) -> None:
     ({"controllers": []}, "nt", "Gamepads virtuais: sem leitura do serviço"),
     (None, "nt", "Gamepads virtuais: sem leitura do serviço"),
 ])
-def test_a_linha_do_gamepad_virtual(estado: Any, cls: str, texto: str) -> None:
+def test_a_linha_do_gamepad_virtual(estado, cls, texto):
     linha = a09_todo.linha_do_gamepad_por_jogador(estado)
     assert (linha["cls"], linha["txt"]) == (cls, texto)
 
 
 @pytest.mark.parametrize("estado", [
     _estado(0, 0), _estado(0, 0, native=True), _estado(0, 0, emulacao=False)])
-def test_sem_controle_a_linha_do_gamepad_diz_nenhum_controle(estado: Any) -> None:
+def test_sem_controle_a_linha_do_gamepad_diz_nenhum_controle(estado):
     linha = a09_todo.linha_do_gamepad_por_jogador(estado)
     assert (linha["cls"], linha["txt"]) == ("nt", "Nenhum controle ligado")
 
 
-def test_linha_do_status_e_do_exame_falam_pela_dica_curta() -> None:
+def test_linha_do_status_e_do_exame_falam_pela_dica_curta():
     saida = a09_todo.linha_do_status({"id": "hefesto-estado", "selo": "LIGADO", "cls": "ok", "g": "✓",
                                  "txt": "Serviço", "dica": "Roda por trás."})
     assert 'data-dica="Serviço. Roda por trás."' in saida
@@ -811,7 +797,7 @@ def test_linha_do_status_e_do_exame_falam_pela_dica_curta() -> None:
 
 
 @pytest.fixture
-def casa(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> pathlib.Path:
+def casa(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
     monkeypatch.setattr(a09_todo._vigia, "_recarregar_o_systemd", lambda: True)
@@ -827,7 +813,7 @@ def _ctx(estado: dict[str, Any] | None = None) -> Contexto:
 
 
 def test_o_pacote_pinta_duas_linhas_de_status_quatro_de_exame_e_os_dois_campos_novos(
-        monkeypatch: pytest.MonkeyPatch, casa: pathlib.Path) -> None:
+        monkeypatch, casa):
     ctx = _ctx()
     achados = [("[OK]", "cura do travamento do USB ativa"),
                ("[OK]", "áudio presente nos 2 controles no cabo"),
@@ -866,8 +852,7 @@ def _mesa_de(quantos: int) -> list[dict[str, Any]]:
 
 
 @pytest.mark.parametrize("quantos", [1, 2, 4])
-def test_o_tique_da_09_com_controles_na_mesa_nao_escreve_a_fita(
-        monkeypatch: pytest.MonkeyPatch, casa: pathlib.Path, quantos: int) -> None:
+def test_o_tique_da_09_com_controles_na_mesa_nao_escreve_a_fita(monkeypatch, casa, quantos):
     mesa = _mesa_de(quantos)
     estado = _estado(controles=quantos)
     leitura = tela.Leitura(status="online_systemd", autostart="enabled", state=estado,
@@ -883,10 +868,9 @@ def test_o_tique_da_09_com_controles_na_mesa_nao_escreve_a_fita(
     assert "fita-chips" not in fora
 
 
-def test_o_interruptor_alterna_e_o_duplo_clique_reaplica(
-        monkeypatch: pytest.MonkeyPatch, casa: pathlib.Path) -> None:
+def test_o_interruptor_alterna_e_o_duplo_clique_reaplica(monkeypatch, casa):
     clique = [100_000.0]
-    reaplicou: list[str] = []
+    reaplicou = []
     monkeypatch.setattr(a09_todo, "_reaplicar_as_correcoes",
                         lambda: reaplicou.append("sim") or "Reaplicado.")
     arquivo = a09_todo._vigia.caminho_do_interruptor()
@@ -915,14 +899,13 @@ def test_o_interruptor_alterna_e_o_duplo_clique_reaplica(
     assert reaplicou == ["sim"]
 
 
-def test_o_duplo_clique_nao_espera_o_systemd_do_primeiro(
-        monkeypatch: pytest.MonkeyPatch, casa: pathlib.Path) -> None:
+def test_o_duplo_clique_nao_espera_o_systemd_do_primeiro(monkeypatch, casa):
     clique = [100_000.0]
-    reaplicou: list[str] = []
+    reaplicou = []
     monkeypatch.setattr(a09_todo, "_reaplicar_as_correcoes",
                         lambda: reaplicou.append("sim") or "Reaplicado.")
     solta = threading.Event()
-    vistos: list[bool] = []
+    vistos = []
 
     def garantir_lento() -> str:
         solta.wait(5)
@@ -949,12 +932,9 @@ def test_o_duplo_clique_nao_espera_o_systemd_do_primeiro(
     assert vistos == [True, True]
 
 
-def test_reaplicar_roda_o_doctor_os_lancadores_o_vulkan_e_o_proton(
-        monkeypatch: pytest.MonkeyPatch, casa: pathlib.Path) -> None:
-    from hefesto_dualsense4unix.integrations import camadas_vulkan as cv
-    from hefesto_dualsense4unix.integrations import cura_por_estrada as cpe
+def test_reaplicar_roda_o_doctor_os_lancadores_o_vulkan_e_o_proton(monkeypatch, casa):
 
-    chamou: list[str] = []
+    chamou = []
     monkeypatch.setattr(a09_todo._daemon, "medir_jogos_com_steam_input", lambda: [])
     monkeypatch.setattr(a09_todo, "_rodar_os_consertos",
                         lambda jogos: chamou.append("consertos") or {"ran": 1, "missing": 0,
@@ -969,7 +949,7 @@ def test_reaplicar_roda_o_doctor_os_lancadores_o_vulkan_e_o_proton(
     assert recibo
 
 
-def test_o_tamanho_so_aceita_os_tres_da_lista(casa: pathlib.Path) -> None:
+def test_o_tamanho_so_aceita_os_tres_da_lista(casa):
     assert a09_todo.tamanho_da_interface() == 100
     for v in (125, 150, 100):
         a09_todo.tamanho_da_interface_gesto(_ctx(), {"v": str(v)}, None)
@@ -995,8 +975,7 @@ class _Ponte:
         return str(self.destino) if self.destino else None
 
 
-def test_salvar_o_registro_grava_o_painel_mascarado(
-        monkeypatch: pytest.MonkeyPatch, casa: pathlib.Path) -> None:
+def test_salvar_o_registro_grava_o_painel_mascarado(monkeypatch, casa):
     mac = "aa:bb:cc:12:34:44"
     estado = _estado()
     estado["controllers"][0]["uniq"] = mac
@@ -1014,7 +993,7 @@ def test_salvar_o_registro_grava_o_painel_mascarado(
     assert ponte.pedidos[0][1].endswith("hefesto-registro.txt")
 
 
-def test_salvar_o_registro_cancelado_nao_grava_nada(casa: pathlib.Path) -> None:
+def test_salvar_o_registro_cancelado_nao_grava_nada(casa):
     a09_todo._para_o_painel("algum texto")
     try:
         a09_todo.salvar_registro(_ctx(), {}, _Ponte(None))
@@ -1040,8 +1019,6 @@ MEDIR = r"""
 
 
 def _na_tela(tamanho: tuple[int, int]) -> dict[str, Any]:
-    from tests.unit import apoio_o_mapa_das_conexoes_cabe_na_aba as vizinha
-
     anterior = vizinha.NO_ENSAIO
     vizinha.NO_ENSAIO = True
     try:
@@ -1053,7 +1030,7 @@ def _na_tela(tamanho: tuple[int, int]) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("tamanho", [(1212, 700), (1212, 809)])
-def test_o_registro_cabe_em_1212x700(tamanho: tuple[int, int]) -> None:
+def test_o_registro_cabe_em_1212x700(tamanho):
     lido = _na_tela(tamanho)
     assert lido["linhas"] == 7
     assert lido["ajudas"] == 0
@@ -1066,19 +1043,22 @@ PALAVRA = "Hefesto"
 
 
 class TestOQueFicaComOHefesto:
-    def test_quem_enxerga_a_janela_e_o_programa(self) -> None:
+    def test_quem_enxerga_a_janela_e_o_programa(self):
         vendo = ambiente_na_tela.descrever_display_grafico(
             {"window_detect_backend": "cosmic", "window_detect_seeing": True}
         )
         assert PALAVRA in vendo
 
-    def test_a_dica_sem_fonte_do_ambiente_fala_do_programa(self) -> None:
+    def test_a_dica_sem_fonte_do_ambiente_fala_do_programa(self):
         dica = aba_sistema.linha_do_ambiente(None).dica
         assert PALAVRA in dica
 
 
+_pergunta = pytest.mark.usefixtures("lar_pergunta")
+
+
 @pytest.fixture
-def lar_pergunta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def lar_pergunta(tmp_path, monkeypatch):
     casa = tmp_path / "casa"
     for var, sub in (("XDG_CONFIG_HOME", ".config"), ("XDG_STATE_HOME", ".local/state"),
                      ("XDG_CACHE_HOME", ".cache"), ("XDG_DATA_HOME", ".local/share"),
@@ -1109,7 +1089,7 @@ LISTA = [_peca("hefesto", grupo="hefesto"), _peca("proton"), _peca("python"),
 
 
 @pytest.fixture
-def registro(monkeypatch: pytest.MonkeyPatch) -> list[at.Peca]:
+def registro(monkeypatch):
     monkeypatch.setattr(at, "pecas", lambda: list(LISTA))
     at.conferir(rede=True, lista=LISTA)
     return LISTA
@@ -1131,9 +1111,8 @@ def _gesto(nome: str, **o: Any) -> Any:
     return pacotes.GESTOS[("*", nome)](_ctx_pergunta(), o, None)
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_o_mapa_agrupa_o_que_ha_para_baixar_e_so_a_nova_e_marcavel_inteira(
-        registro: list[at.Peca]) -> None:
+@_pergunta
+def test_o_mapa_agrupa_o_que_ha_para_baixar_e_so_a_nova_e_marcavel_inteira(registro):
     at.mudar_a_escolha(peca="python", marcada=False)
     corpo = tela_pergunta.html_da_pergunta(gestos.conferencia_vista(), {"sozinho": False, "dias": 7},
                                   jogo_aberto=False)
@@ -1153,8 +1132,8 @@ def test_o_mapa_agrupa_o_que_ha_para_baixar_e_so_a_nova_e_marcavel_inteira(
     assert gestos.tela.ids_para_atualizar(gestos.conferencia_vista()) == ["hefesto", "proton"]
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_com_jogo_aberto_a_pergunta_espera(registro: list[at.Peca]) -> None:
+@_pergunta
+def test_com_jogo_aberto_a_pergunta_espera(registro):
     corpo = tela_pergunta.html_da_pergunta(gestos.conferencia_vista(), {"sozinho": True, "dias": 7},
                                   jogo_aberto=True)
     assert 'class="pendente"' in corpo
@@ -1162,8 +1141,8 @@ def test_com_jogo_aberto_a_pergunta_espera(registro: list[at.Peca]) -> None:
     assert 'tn-cx mapa auto"' in corpo and "cadeado" not in corpo
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_a_marca_age_so_na_troca_e_guarda_a_escolha(registro: list[at.Peca]) -> None:
+@_pergunta
+def test_a_marca_age_so_na_troca_e_guarda_a_escolha(registro):
     _gesto("peca-da-atualizacao", v="proton", evento="click")
     assert at.ler_a_escolha().marcadas.get("proton") is None
     _gesto("peca-da-atualizacao", v="proton", evento="change")
@@ -1176,8 +1155,8 @@ def test_a_marca_age_so_na_troca_e_guarda_a_escolha(registro: list[at.Peca]) -> 
     assert gestos.tela.ids_para_atualizar(gestos.conferencia_vista()) == ["hefesto"]
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_o_sozinho_e_o_prazo_ficam_guardados(registro: list[at.Peca]) -> None:
+@_pergunta
+def test_o_sozinho_e_o_prazo_ficam_guardados(registro):
     _gesto("atualizar-sozinho")
     assert at.ler_a_escolha().sozinho is True
     _gesto("prazo-da-atualizacao", v="1")
@@ -1187,10 +1166,9 @@ def test_o_sozinho_e_o_prazo_ficam_guardados(registro: list[at.Peca]) -> None:
     assert at.ler_a_escolha().dias == at.DIAS_MINIMO
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_atualizar_solta_so_as_marcadas(registro: list[at.Peca],
-                                        monkeypatch: pytest.MonkeyPatch) -> None:
-    soltas: list[list[str]] = []
+@_pergunta
+def test_atualizar_solta_so_as_marcadas(registro, monkeypatch):
+    soltas = []
     monkeypatch.setattr(at, "soltar", lambda ids, **_k: soltas.append(list(ids)) or True)
     at.mudar_a_escolha(peca="proton", marcada=False)
     gestos.TELA["vista"] = "pergunta"
@@ -1200,37 +1178,40 @@ def test_atualizar_solta_so_as_marcadas(registro: list[at.Peca],
     assert at.ler_a_escolha().perguntada_em > 0
 
 
-@pytest.mark.usefixtures("lar_pergunta")
+@_pergunta
 def test_so_o_botao_reinstalar_poe_a_peca_em_dia_na_fila_e_apertar_de_novo_tira(
-        registro: list[at.Peca], monkeypatch: pytest.MonkeyPatch) -> None:
-    soltas: list[tuple[list[str], list[str]]] = []
+        registro, monkeypatch):
+    soltas = []
     monkeypatch.setattr(at, "soltar", lambda ids, reinstalar=(), **_k: soltas.append(
         (list(ids), list(reinstalar))) or True)
-    assert tela_pergunta.ids_para_atualizar(gestos.conferencia_vista()) == ["hefesto", "proton", "python"]
+    tres = ["hefesto", "proton", "python"]
+    assert tela_pergunta.ids_para_atualizar(gestos.conferencia_vista()) == tres
     for _ in range(2):
         with pytest.raises(ValueError):
             _gesto("peca-da-atualizacao", v="kernel", evento="change")
     assert "kernel" not in at.ler_a_escolha().marcadas
-    assert tela_pergunta.ids_para_atualizar(gestos.conferencia_vista()) == \
-        ["hefesto", "proton", "python"], "a caixa da peça em dia não põe a peça na fila"
-    _gesto(tela_pergunta.GESTO_DA_REINSTALACAO, v="kernel", evento="click")
+    assert tela_pergunta.ids_para_atualizar(gestos.conferencia_vista()) == tres
+    def re_kernel():
+        _gesto(tela_pergunta.GESTO_DA_REINSTALACAO, v="kernel", evento="click")
+
+    re_kernel()
     vista = gestos.conferencia_vista()
-    assert tela_pergunta.ids_para_atualizar(vista) == ["hefesto", "proton", "python", "kernel"]
+    assert tela_pergunta.ids_para_atualizar(vista) == [*tres, "kernel"]
     corpo = tela_pergunta.html_da_pergunta(vista, {"sozinho": False, "dias": 7}, jogo_aberto=False)
     assert 'Atualizar tudo <span class="n">4</span>' in corpo
     assert re.search(r'<button class="mp-re vai" data-gesto="reinstalar-a-peca" data-v="kernel"'
                      r'[^>]*aria-pressed="true"[^>]*>✓ Reinstalar</button>', corpo)
     assert 'class="mp-m" checked data-gesto="peca-da-atualizacao" data-v="kernel"' not in corpo
-    _gesto(tela_pergunta.GESTO_DA_REINSTALACAO, v="kernel", evento="click")
+    re_kernel()
     vista = gestos.conferencia_vista()
-    assert tela_pergunta.ids_para_atualizar(vista) == ["hefesto", "proton", "python"]
+    assert tela_pergunta.ids_para_atualizar(vista) == tres
     assert re.search(r'<button class="mp-re" [^>]*aria-pressed="false"[^>]*>Reinstalar</button>',
                      tela_pergunta.html_do_mapa(vista))
     with pytest.raises(ValueError):
         _gesto(tela_pergunta.GESTO_DA_REINSTALACAO, v="python", evento="click")
-    _gesto(tela_pergunta.GESTO_DA_REINSTALACAO, v="kernel", evento="click")
+    re_kernel()
     _gesto("atualizacoes-atualizar")
-    assert soltas == [(["hefesto", "proton", "python"], ["kernel"])], "a em dia vai só pedida"
+    assert soltas == [(tres, ["kernel"])]
     assert "kernel" not in tela_pergunta.ids_para_atualizar(gestos.conferencia_vista())
 
 
@@ -1246,8 +1227,8 @@ def _andamento(selo: str, motivo: str = "") -> dict[str, Any]:
         "reinicio": {"etapas": {}, "pct": 0, "selo": "fila"}}
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_a_falha_diz_o_porque_na_dica_e_oferece_tentar_de_novo() -> None:
+@_pergunta
+def test_a_falha_diz_o_porque_na_dica_e_oferece_tentar_de_novo():
     corpo = tela_pergunta.html_do_andamento(_andamento("falhou", "o apt não instalou"), rodando=True)
     assert '<span class="mp-s falhou" data-dica="Falhou: o apt não instalou">!</span>' in corpo
     assert ">o apt não instalou<" not in corpo
@@ -1265,9 +1246,8 @@ def _tique(ponte: _PonteDaPergunta, pagina: str) -> None:
     gestos.pintar(ponte, pagina, None, em_fundo=False)
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_a_caixa_repinta_so_quando_muda(registro: list[at.Peca],
-                                        monkeypatch: pytest.MonkeyPatch) -> None:
+@_pergunta
+def test_a_caixa_repinta_so_quando_muda(registro, monkeypatch):
     monkeypatch.setattr(at, "hora_da_pergunta", lambda _agora=None: False)
     ponte = _PonteDaPergunta()
     _tique(ponte, "01-jogar.html")
@@ -1284,8 +1264,8 @@ def test_a_caixa_repinta_so_quando_muda(registro: list[at.Peca],
     assert len(ponte.scripts) == 3 and '"", "hef-atualizacoes"' in ponte.scripts[2]
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_a_leitura_velha_nao_reabre_a_caixa_fechada(registro: list[at.Peca]) -> None:
+@_pergunta
+def test_a_leitura_velha_nao_reabre_a_caixa_fechada(registro):
     ponte = _PonteDaPergunta()
     gestos.TELA["vista"] = "pergunta"
     gestos.pintar(ponte, "01-jogar.html", None, em_fundo=False)
@@ -1296,9 +1276,8 @@ def test_a_leitura_velha_nao_reabre_a_caixa_fechada(registro: list[at.Peca]) -> 
     assert all("Atualizar tudo" not in s for s in ponte.scripts)
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_o_andamento_aparece_em_qualquer_aba_e_o_fim_fechado_nao_volta(
-        registro: list[at.Peca], monkeypatch: pytest.MonkeyPatch) -> None:
+@_pergunta
+def test_o_andamento_aparece_em_qualquer_aba_e_o_fim_fechado_nao_volta(registro, monkeypatch):
     andamento = _andamento("pronta")
     andamento["inicio"] = 1000.0
     at._gravar_json(at._estado() / at.ARQUIVO_DO_ANDAMENTO, andamento)
@@ -1309,8 +1288,8 @@ def test_o_andamento_aparece_em_qualquer_aba_e_o_fim_fechado_nao_volta(
     assert gestos.conteudo(None, agora=1020.0) == ""
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_o_fim_vale_uma_hora_a_contar_do_fim_e_nao_do_inicio(registro: list[at.Peca]) -> None:
+@_pergunta
+def test_o_fim_vale_uma_hora_a_contar_do_fim_e_nao_do_inicio(registro):
     andamento = _andamento("falhou", "o apt não instalou")
     andamento.update({"inicio": 1000.0, "fim_em": 1000.0 + 6 * 3600, "fase": at.PARADO})
     at._gravar_json(at._estado() / at.ARQUIVO_DO_ANDAMENTO, andamento)
@@ -1320,11 +1299,10 @@ def test_o_fim_vale_uma_hora_a_contar_do_fim_e_nao_do_inicio(registro: list[at.P
     assert gestos.conteudo(None, agora=1000.0 + 2 * 86400) == ""
 
 
-@pytest.mark.usefixtures("lar_pergunta")
+@_pergunta
 @pytest.mark.parametrize("motivo", ["a Steam está aberta", "trabalho em voo", "jogo aberto",
                                     "install em curso"])
-def test_com_a_fila_esperando_o_mapa_abre_e_o_atualizar_se_apaga(
-        registro: list[at.Peca], motivo: str) -> None:
+def test_com_a_fila_esperando_o_mapa_abre_e_o_atualizar_se_apaga(registro, motivo):
     andamento = _andamento("esperando", motivo)
     andamento.update({"inicio": 1000.0, "fase": at.ESPERA})
     at._gravar_json(at._estado() / at.ARQUIVO_DO_ANDAMENTO, andamento)
@@ -1346,11 +1324,10 @@ def test_com_a_fila_esperando_o_mapa_abre_e_o_atualizar_se_apaga(
         os.close(trava)
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_tentar_de_novo_com_a_fila_viva_vira_pedido_e_sem_fila_abre_outra(
-        registro: list[at.Peca], monkeypatch: pytest.MonkeyPatch) -> None:
+@_pergunta
+def test_tentar_de_novo_com_a_fila_viva_vira_pedido_e_sem_fila_abre_outra(registro, monkeypatch):
     at._gravar_json(at._estado() / at.ARQUIVO_DO_ANDAMENTO, _andamento("falhou", "x"))
-    soltas: list[list[str]] = []
+    soltas = []
     monkeypatch.setattr(at, "soltar", lambda ids, **_k: soltas.append(list(ids)) or False)
     with pytest.raises(RuntimeError, match="não abriu"):
         _gesto("atualizacoes-tentar")
@@ -1366,17 +1343,16 @@ def test_tentar_de_novo_com_a_fila_viva_vira_pedido_e_sem_fila_abre_outra(
     assert soltas == [["kernel"]] and at._pedido_de_tentar() == ["kernel"]
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_a_pergunta_nasce_sozinha_uma_vez_quando_o_prazo_vence(
-        registro: list[at.Peca], monkeypatch: pytest.MonkeyPatch) -> None:
+@_pergunta
+def test_a_pergunta_nasce_sozinha_uma_vez_quando_o_prazo_vence(registro, monkeypatch):
     monkeypatch.setattr(at, "hora_da_pergunta", lambda _agora=None: True)
     assert "Agora não" in gestos.conteudo(None)
     _gesto("atualizacoes-agora-nao")
     assert gestos.conteudo(None) == ""
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_o_andamento_ausente_ou_meio_escrito_e_sem_andamento(registro: list[at.Peca]) -> None:
+@_pergunta
+def test_o_andamento_ausente_ou_meio_escrito_e_sem_andamento(registro):
     arquivo = at._estado() / at.ARQUIVO_DO_ANDAMENTO
     for estragado in ('{"pecas": [{"id": "ker', '{"pecas": "x", "inicio": 5}',
                       '{"pecas": [{"id": "k"}], "inicio": "ontem"}', "[]"):
@@ -1386,10 +1362,8 @@ def test_o_andamento_ausente_ou_meio_escrito_e_sem_andamento(registro: list[at.P
     assert gestos.conteudo(None, agora=10.0) == ""
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_o_hefesto_tem_voltar_a_anterior_e_so_o_oferece_no_canal_publicado() -> None:
-    from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
-
+@_pergunta
+def test_o_hefesto_tem_voltar_a_anterior_e_so_o_oferece_no_canal_publicado():
     hefesto = next(p for p in pa.registro() if p.id == "hefesto")
     assert hefesto.voltar is not None and hefesto.anterior is not None
     anteriores = {"hefesto": {"nome": "Hefesto", "agora": "0.9.5.2", "anterior": "0.9.5.1"},
@@ -1399,14 +1373,12 @@ def test_o_hefesto_tem_voltar_a_anterior_e_so_o_oferece_no_canal_publicado() -> 
     assert 'data-v="kernel"' in corpo and 'data-v="hefesto"' in corpo
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_o_portal_e_a_gdk_sobem_pelo_motor_na_volta_2(monkeypatch: pytest.MonkeyPatch,
-                                                      tmp_path: Path) -> None:
-    from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
+@_pergunta
+def test_o_portal_e_a_gdk_sobem_pelo_motor_na_volta_2(monkeypatch, tmp_path):
 
     ajudante = tmp_path / "atualizador-raiz"
     ajudante.write_text("")
-    pedidos: list[list[str]] = []
+    pedidos = []
 
     def comando(argv: list[str], **_k: Any) -> tuple[int, str]:
         pedidos.append(list(argv))
@@ -1431,11 +1403,8 @@ def test_o_portal_e_a_gdk_sobem_pelo_motor_na_volta_2(monkeypatch: pytest.Monkey
     assert tela_pergunta.ORDEM_NA_TELA.index("gdk") < tela_pergunta.ORDEM_NA_TELA.index("python")
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_a_aba_sistema_tem_a_secao_e_o_reler_atalhos() -> None:
-    from hefesto_dualsense4unix.interface import aba09
-    from hefesto_dualsense4unix.interface.pacotes import a09_sistema
-
+@_pergunta
+def test_a_aba_sistema_tem_a_secao_e_o_reler_atalhos():
     assert aba09.ROTULO_ATUALIZAR == "Reler atalhos"
     for campo in (a09_sistema.CAMPO_DO_SOZINHO, a09_sistema.CAMPO_DO_PRAZO,
                   a09_sistema.CAMPO_DAS_NOVAS):
@@ -1447,8 +1416,8 @@ def test_a_aba_sistema_tem_a_secao_e_o_reler_atalhos() -> None:
     assert campos[a09_sistema.CAMPO_DAS_NOVAS] == ""
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_no_cartao_a_versao_e_curta_e_a_inteira_vai_a_dica() -> None:
+@_pergunta
+def test_no_cartao_a_versao_e_curta_e_a_inteira_vai_a_dica():
     conferencia = {"pecas": [
         {"id": "nvidia", "nome": "Driver Nvidia", "estado": "nova", "de": "595.104.02",
          "para": "595.110.07", "marcada": True, "volta": 1, "dica": "nvidia-driver-595"},
@@ -1470,12 +1439,9 @@ def test_no_cartao_a_versao_e_curta_e_a_inteira_vai_a_dica() -> None:
            "max-height:calc(100vh-32px)}" in caixa
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_o_jogo_aberto_diz_o_nome_que_a_steam_ja_sabe(registro: list[at.Peca],
-                                                     monkeypatch: pytest.MonkeyPatch) -> None:
-    from types import SimpleNamespace
+@_pergunta
+def test_o_jogo_aberto_diz_o_nome_que_a_steam_ja_sabe(registro, monkeypatch):
 
-    from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     monkeypatch.setattr(slo, "nome_do_appid", lambda appid, home=None:
                         "Jogo um" if appid == "4242" else None)
@@ -1491,13 +1457,9 @@ def test_o_jogo_aberto_diz_o_nome_que_a_steam_ja_sabe(registro: list[at.Peca],
         assert '<div class="pendente"><span>Jogo aberto</span><span>· espera</span></div>' in html
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_o_jogo_de_fora_da_steam_diz_o_nome_do_perfil_de_jogo_que_entrou(
-        registro: list[at.Peca], monkeypatch: pytest.MonkeyPatch) -> None:
-    from types import SimpleNamespace
+@_pergunta
+def test_o_jogo_de_fora_da_steam_diz_o_nome_do_perfil_de_jogo_que_entrou(registro, monkeypatch):
 
-    from hefesto_dualsense4unix.profiles import schema
-    from hefesto_dualsense4unix.profiles.loader import save_profile
 
     monkeypatch.setattr(schema, "_CLASSES_DE_JOGO_CONHECIDAS",
                         frozenset({"heroic-jogo-de-mentira"}))
@@ -1528,8 +1490,8 @@ def test_o_jogo_de_fora_da_steam_diz_o_nome_do_perfil_de_jogo_que_entrou(
             '<div class="pendente"><span>Jogo aberto</span><span>· espera</span></div>')
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_a_linha_que_reinstala_diz_reinstalar_e_a_que_sobe_diz_de_para() -> None:
+@_pergunta
+def test_a_linha_que_reinstala_diz_reinstalar_e_a_que_sobe_diz_de_para():
     sobe = {**_andamento("fila")["pecas"][0], "fazer": "subir"}
     refaz = {**sobe, "fazer": "reinstalar", "de": "11-12", "para": "11-12"}
     assert "→" in tela_pergunta._linha_do_andamento(sobe) and "mp-chip" not in \
@@ -1548,8 +1510,8 @@ def _linha_da_fila(ident: str, selo: str, fazer: str = at.SUBIR) -> dict[str, An
             "selo": selo, "motivo": "", "contagens": []}
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_a_fila_lista_na_ordem_da_fila_conta_as_linhas_e_a_preparada_fica_sem_visto() -> None:
+@_pergunta
+def test_a_fila_lista_na_ordem_da_fila_conta_as_linhas_e_a_preparada_fica_sem_visto():
     andamento = {"inicio": 1.0, "fase": at.ANDANDO, "pecas": [
         _linha_da_fila("python", at.PREPARADA), _linha_da_fila("kernel", at.PRONTA, at.REINSTALAR),
         _linha_da_fila("dkms", at.INSTALANDO), _linha_da_fila("sistema", at.FILA),
@@ -1567,28 +1529,25 @@ def test_a_fila_lista_na_ordem_da_fila_conta_as_linhas_e_a_preparada_fica_sem_vi
     assert re.findall(r'class="mp-l ([a-z-]*)"', corpo).count("ok") == 1
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_a_fila_parada_diz_parada_oferece_continuar_e_o_x_fecha(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+@_pergunta
+def test_a_fila_parada_diz_parada_oferece_continuar_e_o_x_fecha(monkeypatch):
     parada = {**_andamento("fila"), "fase": at.PARADO}
     corpo = tela_pergunta.html_do_andamento(parada, rodando=False)
     assert tela_pergunta.PARADA in corpo and tela_pergunta.NA_FILA not in corpo
     assert 'data-gesto="atualizacoes-continuar"' in corpo and 'data-dica="Fechar"' in corpo
     parando = tela_pergunta.html_do_andamento(_andamento("aplicando"), rodando=True, parando=True)
     assert tela_pergunta.PARANDO in parando and "disabled" in parando
-    soltas: list[tuple[list[str], list[str]]] = []
+    soltas = []
     monkeypatch.setattr(at, "soltar", lambda ids, reinstalar=(), **_k: soltas.append(
         (list(ids), list(reinstalar))) or True)
     parada["pecas"][1]["fazer"] = at.REINSTALAR
     at._gravar_json(at._estado() / at.ARQUIVO_DO_ANDAMENTO, parada)
     _gesto("atualizacoes-continuar")
-    assert soltas == [(["kernel"], ["proton"])], "a reinstalação pedida segue pedida"
+    assert soltas == [(["kernel"], ["proton"])]
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_so_a_espera_que_a_steam_segura_oferece_fechar_e_continuar(registro: list[at.Peca]) -> None:
-    import os
-
+@_pergunta
+def test_so_a_espera_que_a_steam_segura_oferece_fechar_e_continuar(registro):
     botao = 'data-gesto="atualizacoes-fechar-a-steam"'
     da_steam = {**_andamento("esperando", "a Steam está aberta"), "inicio": 1000.0,
                 "fase": at.ESPERA, "espera": {"peca": "kernel", "motivo": "a Steam está aberta"}}
@@ -1609,8 +1568,8 @@ def test_so_a_espera_que_a_steam_segura_oferece_fechar_e_continuar(registro: lis
     assert (at._runtime() / at.PEDIDO_DE_FECHAR_A_STEAM).exists()
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_o_fim_que_pede_reinicio_oferece_reiniciar_agora_ou_depois() -> None:
+@_pergunta
+def test_o_fim_que_pede_reinicio_oferece_reiniciar_agora_ou_depois():
     botao = 'data-gesto="atualizacoes-reiniciar-o-computador"'
     fim = {**_andamento("pronta"), "fase": at.FIM}
     assert botao not in tela_pergunta.html_do_andamento(fim, rodando=False)
@@ -1625,17 +1584,15 @@ def test_o_fim_que_pede_reinicio_oferece_reiniciar_agora_ou_depois() -> None:
         fim, rodando=True, pede_reinicio="O sistema pede o reinício")
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_o_registro_abre_na_caixa_com_copiar_e_salvar(lar_pergunta: Path,
-                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+@_pergunta
+def test_o_registro_abre_na_caixa_com_copiar_e_salvar(lar_pergunta, monkeypatch):
     at.caminho_do_registro().write_text("primeira <fila>\n", encoding="utf-8")
     at._gravar_json(at._estado() / at.ARQUIVO_DO_ANDAMENTO,
                     {**_andamento("pronta"), "fase": at.FIM, "fim_em": time.time()})
     _gesto("atualizacoes-registro")
     corpo = gestos.conteudo(None)
     assert "primeira &lt;fila&gt;" in corpo and "Copiar" in corpo and "Salvar" in corpo
-    copiado: list[str] = []
-    from hefesto_dualsense4unix.utils import area_de_transferencia
+    copiado = []
 
     monkeypatch.setattr(area_de_transferencia, "por",
                         lambda texto: copiado.append(texto) or True)
@@ -1649,8 +1606,8 @@ def test_o_registro_abre_na_caixa_com_copiar_e_salvar(lar_pergunta: Path,
     assert gestos.conteudo(None) == ""
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_cada_fila_comeca_um_registro_novo_e_guarda_o_anterior() -> None:
+@_pergunta
+def test_cada_fila_comeca_um_registro_novo_e_guarda_o_anterior():
     at.caminho_do_registro().write_text("da fila velha\n", encoding="utf-8")
     at.rodar([], lista=[], jogo_aberto=lambda: False, reiniciar=lambda: True,
              reabrir=lambda: True, dormir=lambda _s: None)
@@ -1660,14 +1617,8 @@ def test_cada_fila_comeca_um_registro_novo_e_guarda_o_anterior() -> None:
     assert anterior.read_text(encoding="utf-8") == "da fila velha\n"
 
 
-@pytest.mark.usefixtures("lar_pergunta")
-def test_a_janela_nao_tem_vermelho_e_o_aplicando_gira_com_o_giratorio_da_casa() -> None:
-    from hefesto_dualsense4unix.interface.movimento_da_casa import (
-        DA_CASA,
-        folha_do_giro,
-        svg_em_url,
-    )
-
+@_pergunta
+def test_a_janela_nao_tem_vermelho_e_o_aplicando_gira_com_o_giratorio_da_casa():
     assert "var(--red)" not in tela_pergunta.CSS and "vermelh" not in tela_pergunta.CSS
     corpos = [tela_pergunta.html_do_andamento(_andamento(selo), rodando=rodando,
                                      pede_reinicio="A atualização trocou o kernel")
@@ -1773,8 +1724,6 @@ def ctx_botao():
 
 @pytest.fixture
 def pin(monkeypatch, tmp_path):
-    from hefesto_dualsense4unix.integrations import proton_pin
-
     conf = tmp_path / "proton-pin.conf"
     conf.write_text("# conf de prova\n", encoding="utf-8")
     estado: dict[str, Any] = {"steam": False, "conf": lambda: conf, "travou": [],
@@ -1794,8 +1743,6 @@ def pin(monkeypatch, tmp_path):
 
 @pytest.fixture
 def armaveis(a09_botao, pin, monkeypatch, tmp_path):
-    from hefesto_dualsense4unix.app.actions import footer_actions
-
     asset = tmp_path / "personalizado.json"
     asset.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(footer_actions, "_meu_perfil_asset", lambda: asset)
@@ -1832,9 +1779,7 @@ def _vencer(mod: Any) -> None:
 
 
 def test_o_painel_em_repouso_nao_pede_o_diario(monkeypatch):
-    from hefesto_dualsense4unix.app.actions import daemon_actions as da
-
-    pedidos: list[list[str]] = []
+    pedidos = []
 
     class R:
         stdout = "● unidade"
@@ -1909,9 +1854,6 @@ def test_a_recusa_de_outro_botao_tira_a_pergunta_no_tique(a09_botao, ctx_botao, 
 
 @pytest.fixture
 def so_o_proton(a09_botao, monkeypatch):
-    from hefesto_dualsense4unix.integrations import camadas_vulkan as cv
-    from hefesto_dualsense4unix.integrations import cura_por_estrada as cpe
-
     monkeypatch.setattr(a09_botao._daemon, "medir_jogos_com_steam_input", lambda: [])
     monkeypatch.setattr(a09_botao, "_rodar_os_consertos", lambda jogos: {
         "ran": 0, "missing": 0, "steam_input": None, "steam_input_jogos": jogos})
@@ -1967,9 +1909,7 @@ def test_o_proton_sem_o_conf_recusa_em_vez_de_rebentar(so_o_proton, pin, tmp_pat
 
 
 def test_os_consertos_so_rodam_o_vigia_da_steam(a09_botao, monkeypatch):
-    import subprocess
-
-    rodou: list[list[str]] = []
+    rodou = []
 
     class Proc:
         returncode = 0
@@ -2105,7 +2045,7 @@ def _acesas(trilha: list[dict]) -> list[dict]:
 
 
 @pytest.fixture(scope="module")
-def na_tela(tmp_path_factory) -> dict:
+def na_tela(tmp_path_factory):
     gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
     gi.require_version("Gtk", "3.0")
     gi.require_version("WebKit2", "4.1")
@@ -2132,19 +2072,16 @@ def na_tela(tmp_path_factory) -> dict:
     asset = berco / "personalizado.json"
     asset.write_text("{}", encoding="utf-8")
     steam = {"aberta": False, "janela": "nao_fechou"}
-    travou: list[object] = []
-    fechou: list[object] = []
-    guardou: list[bool] = []
-    reaplicou: list[str] = []
+    travou, fechou, guardou, reaplicou = [], [], [], []
     leitura = a9._tela.Leitura(
         status="online_systemd", autostart=True, state={"paused": False},
         achados=None, deteccao=None, ambiente=None, perfil=None)
 
-    def janela_da_steam(fn: object, *_a: object, **_k: object) -> tuple[str, None]:
+    def janela_da_steam(fn, *_a, **_k):
         fechou.append(fn)
         return (steam["janela"], None)
 
-    dubles: dict[tuple[Any, str], Any] = {
+    dubles = {
         (proton_pin, "default_pin_conf_path"): lambda: conf,
         (proton_pin, "pino_instalado_nesta_maquina"): lambda: True,
         (proton_pin, "steam_running"): lambda: steam["aberta"],
@@ -2183,8 +2120,8 @@ def na_tela(tmp_path_factory) -> dict:
         sem_cravado=False, sem_selo=False,
     )
     piloto = hv.Piloto(args)
-    faltou: dict[str, str] = {}
-    fora: dict[str, Any] = {"faltou": faltou, "travou": travou, "fechou": fechou,
+    faltou = {}
+    fora = {"faltou": faltou, "travou": travou, "fechou": fechou,
                             "guardou": guardou, "reaplicou": reaplicou,
                             "clique_de_novo": a9.CLIQUE_DE_NOVO}
     diario = io.StringIO()
@@ -2192,8 +2129,7 @@ def na_tela(tmp_path_factory) -> dict:
     passos = list(ROTEIRO)
     fotos = os.environ.get("SISTEMA_BOTOES_FOTOS", "")
 
-    def js(valor: object) -> str:
-        return json.dumps(valor)
+    js = json.dumps
 
     def esperar(marco: str, pergunta: str, achar, depois, o_que: str) -> None:
         comeco = _time.monotonic()
@@ -2258,19 +2194,17 @@ def na_tela(tmp_path_factory) -> dict:
         else:
             vence(alvo)
 
+    def pousou_e_passou(lido):
+        trilha = lido.get("trilha")
+        if not isinstance(trilha, list):
+            return None
+        pouso = _pousou(trilha)
+        if pouso is None or lido["agora"] - pouso["t"] < hv.MS_DA_PISCADA + 300:
+            return None
+        return {"pouso": pouso, "trilha": trilha}
+
     def recusa(gesto_: str, recibo: bool = False) -> None:
         marco = f"{'recibo' if recibo else 'recusa'}:{gesto_}"
-
-        def assentou_a_recusa(lido: dict) -> dict | None:
-            trilha = lido.get("trilha")
-            if not isinstance(trilha, list):
-                return None
-            pouso = _pousou(trilha)
-            if pouso is None:
-                return None
-            if lido["agora"] - pouso["t"] < hv.MS_DA_PISCADA + 300:
-                return None
-            return {"pouso": pouso, "trilha": trilha}
 
         def ler_a_tela() -> None:
             desfecho = list(piloto.desfechos.get(f"{PAGINA_botao}:{gesto_}", ()))
@@ -2287,7 +2221,7 @@ def na_tela(tmp_path_factory) -> dict:
 
         def agora_clica() -> None:
             clicar(gesto_, marco)
-            esperar(marco, LER_A_TRILHA % js(marco), assentou_a_recusa, ler_a_tela,
+            esperar(marco, LER_A_TRILHA % js(marco), pousou_e_passou, ler_a_tela,
                     f"o {gesto_} pousar e a piscada passar")
 
         if a9._armado_agora() == gesto_:
@@ -2298,15 +2232,6 @@ def na_tela(tmp_path_factory) -> dict:
             agora_clica()
 
     def arma(gesto_: str, marco: str) -> None:
-        def pousou_e_passou(lido: dict) -> dict | None:
-            trilha = lido.get("trilha")
-            if not isinstance(trilha, list):
-                return None
-            pouso = _pousou(trilha)
-            if pouso is None or lido["agora"] - pouso["t"] < hv.MS_DA_PISCADA + 300:
-                return None
-            return {"pouso": pouso, "trilha": trilha}
-
         def ler_o_painel() -> None:
             fora[f"{marco}:desfecho"] = list(
                 piloto.desfechos.get(f"{PAGINA_botao}:{gesto_}", ()))
@@ -2381,7 +2306,7 @@ def _marco(medido: dict, marco: str) -> Any:
 
 
 @pytest.mark.parametrize("gesto_", RECUSAS)
-def test_na_tela_a_recusa_veste_o_botao_e_nao_escreve(na_tela: dict, gesto_: str) -> None:
+def test_na_tela_a_recusa_veste_o_botao_e_nao_escreve(na_tela, gesto_):
     marco = f"recusa:{gesto_}"
     assert na_tela.get(f"{marco}:clique") == "cliquei"
     desfecho = _marco(na_tela, f"{marco}:desfecho")
@@ -2398,14 +2323,14 @@ def test_na_tela_a_recusa_veste_o_botao_e_nao_escreve(na_tela: dict, gesto_: str
                for linha in str(na_tela["diario"]).splitlines())
 
 
-def test_na_tela_nenhum_clique_fixou_o_proton_nem_fechou_a_steam(na_tela: dict) -> None:
+def test_na_tela_nenhum_clique_fixou_o_proton_nem_fechou_a_steam(na_tela):
     _marco(na_tela, "rearma:restaurar-de-fabrica")
     _marco(na_tela, "duplo:correcoes-automaticas:painel")
     assert na_tela["travou"] == []
     assert na_tela["fechou"] == []
 
 
-def test_na_tela_o_duplo_clique_das_correcoes_reaplica_e_deixa_o_recibo(na_tela: dict) -> None:
+def test_na_tela_o_duplo_clique_das_correcoes_reaplica_e_deixa_o_recibo(na_tela):
     marco = "duplo:correcoes-automaticas"
     assert na_tela.get(f"{marco}:clique") == "cliquei duas vezes"
     painel = str(_marco(na_tela, f"{marco}:painel")["painel"])
@@ -2416,7 +2341,7 @@ def test_na_tela_o_duplo_clique_das_correcoes_reaplica_e_deixa_o_recibo(na_tela:
 
 @pytest.mark.parametrize("marco", [f"arma:{g}" for g in ARMAM]
                          + ["rearma:restaurar-de-fabrica"])
-def test_na_tela_o_clique_que_arma_nao_pisca_e_pergunta(na_tela: dict, marco: str) -> None:
+def test_na_tela_o_clique_que_arma_nao_pisca_e_pergunta(na_tela, marco):
     gesto_ = marco.split(":", 1)[1]
     assert na_tela.get(f"{marco}:clique") == "cliquei"
     assert _marco(na_tela, f"{marco}:desfecho") == ["aplicou", ""]
@@ -2429,7 +2354,7 @@ def test_na_tela_o_clique_que_arma_nao_pisca_e_pergunta(na_tela: dict, marco: st
         assert _sem_quebra(_title_publicado(gesto_)) in _sem_quebra(painel)
 
 
-def test_na_tela_a_pergunta_vencida_sai_no_tique(na_tela: dict) -> None:
+def test_na_tela_a_pergunta_vencida_sai_no_tique(na_tela):
     lido = _marco(na_tela, "vence:restaurar-de-fabrica")
     assert lido["painel"] == REPOUSO
 
@@ -2437,31 +2362,24 @@ def test_na_tela_a_pergunta_vencida_sai_no_tique(na_tela: dict) -> None:
 O_SELETOR_ESPERA_SEM_PRAZO = "D-2012-O-SELETOR-DE-ARQUIVO-ESPERA-A-ESCOLHA-SEM-PRAZO"
 
 
-def test_o_seletor_de_arquivo_abre_no_fio_da_janela(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_seletor_de_arquivo_abre_no_fio_da_janela(monkeypatch):
     pytest.importorskip("gi", reason="o piloto importa o GTK")
     import types
 
     import hefesto_vivo as hv
 
     principal = threading.main_thread()
-    fios: list[tuple[str, threading.Thread]] = []
+    fios = []
+
+    def anota(nome, volta=None):
+        return lambda *_a, **_k: fios.append((nome, threading.current_thread())) or volta
 
     class DialogoDeMentira:
-        def __init__(self, **_: Any) -> None:
-            fios.append(("criou", threading.current_thread()))
+        __init__, add_buttons, destroy = anota("criou"), anota("botoes"), anota("destroy")
+        run = anota("run", hv.Gtk.ResponseType.ACCEPT)
 
-        def add_buttons(self, *_: Any) -> None:
-            fios.append(("botoes", threading.current_thread()))
-
-        def run(self) -> Any:
-            fios.append(("run", threading.current_thread()))
-            return hv.Gtk.ResponseType.ACCEPT
-
-        def get_filename(self) -> str:
+        def get_filename(self):
             return "/lar/receita.json"
-
-        def destroy(self) -> None:
-            fios.append(("destroy", threading.current_thread()))
 
     monkeypatch.setattr(hv, "Gtk", types.SimpleNamespace(
         FileChooserDialog=DialogoDeMentira, FileChooserAction=hv.Gtk.FileChooserAction,
@@ -2470,13 +2388,17 @@ def test_o_seletor_de_arquivo_abre_no_fio_da_janela(monkeypatch: pytest.MonkeyPa
     piloto.args = types.SimpleNamespace(oculta=False)
     piloto.tela = types.SimpleNamespace(janela=None)
 
-    respostas: list[str | None] = []
-    trabalho = threading.Thread(target=lambda: respostas.append(
-        piloto._escolher_arquivo("Escolha a receita")), daemon=True)
-    trabalho.start()
-    trabalho.join(timeout=0.5)
+    respostas = []
+
+    def escolher(espera):
+        fio = threading.Thread(target=lambda: respostas.append(
+            piloto._escolher_arquivo("Escolha a receita")), daemon=True)
+        fio.start()
+        fio.join(timeout=espera)
+        return fio
+
+    trabalho = escolher(0.5)
     esperou = trabalho.is_alive() and respostas == [] and fios == []
-    antes = [(nome, fio.name) for nome, fio in fios]
     contexto = hv.GLib.MainContext.default()
     prazo = time.monotonic() + 5
     while trabalho.is_alive() and time.monotonic() < prazo:
@@ -2488,10 +2410,10 @@ def test_o_seletor_de_arquivo_abre_no_fio_da_janela(monkeypatch: pytest.MonkeyPa
             break
         contexto.iteration(False)
 
-    assert esperou, (O_SELETOR_ESPERA_SEM_PRAZO, antes)
+    assert esperou
     assert respostas == ["/lar/receita.json"]
     assert [nome for nome, _ in fios] == ["criou", "botoes", "run", "destroy"]
-    assert all(fio is principal for _, fio in fios), [(n, f.name) for n, f in fios]
+    assert all(fio is principal for _, fio in fios)
 
     fios.clear()
     assert piloto._salvar_arquivo("Onde guardar o perfil") == "/lar/receita.json"
@@ -2500,8 +2422,5 @@ def test_o_seletor_de_arquivo_abre_no_fio_da_janela(monkeypatch: pytest.MonkeyPa
     fios.clear()
     piloto.args.oculta = True
     respostas.clear()
-    trabalho = threading.Thread(target=lambda: respostas.append(
-        piloto._escolher_arquivo("Escolha a receita")), daemon=True)
-    trabalho.start()
-    trabalho.join(timeout=5)
+    escolher(5)
     assert respostas == [None] and fios == []
