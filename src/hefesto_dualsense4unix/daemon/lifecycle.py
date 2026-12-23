@@ -632,6 +632,7 @@ class Daemon:
     _foco_da_supressao_lido_em: float = field(default=float("-inf"))
     _toque_do_computador: bool = False
     _cursor_do_desktop: Any = None
+    _cursor_do_toque: Any = None
     _cursores_esperam_o_login: set[str] = field(default_factory=set)
     _maos_do_tique: Any = None
     _retrato_da_navegacao: Any = None
