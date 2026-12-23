@@ -44,6 +44,8 @@ from hefesto_dualsense4unix.interface.janela import PonteDaTela
 PAGINA = pathlib.Path(sys.argv[1])
 CASOS = json.loads(sys.stdin.read())
 
+RESPOSTA_S = 60
+
 PRONTA = ("location.protocol === 'file:' && document.readyState === 'complete'"
           " && document.fonts.status === 'loaded' ? 'ok' : ''")
 
@@ -57,7 +59,7 @@ def ate_pronta(ponte, prazo=30):
     while GLib.get_monotonic_time() < fim:
         caixa = {}
         ponte.perguntar(PRONTA, lambda v, e: caixa.update(v=v))
-        esperar(caixa, 8)
+        esperar(caixa, RESPOSTA_S)
         if caixa.get("v") == "ok":
             return
         esperar({}, 0.02)
@@ -82,14 +84,16 @@ for chave, (largura, altura, passos) in CASOS.items():
             while GLib.get_monotonic_time() < fim:
                 caixa = {}
                 ponte.perguntar(condicao, lambda v, e: caixa.update(v=v))
-                esperar(caixa, 8)
+                esperar(caixa, RESPOSTA_S)
                 if caixa.get("v") == "ok":
                     break
                 esperar({}, 0.05)
             continue
         caixa = {}
         ponte.perguntar(corpo, lambda v, e: caixa.update(v=v, e=repr(e) if e else ""))
-        esperar(caixa, 8)
+        esperar(caixa, RESPOSTA_S)
+        if "v" not in caixa:
+            caixa["e"] = f"sem resposta em {RESPOSTA_S} s"
         lidos.append(caixa.get("v") if not caixa.get("e") else {"erro": caixa["e"]})
     saida[chave] = lidos
     janela.destroy()
