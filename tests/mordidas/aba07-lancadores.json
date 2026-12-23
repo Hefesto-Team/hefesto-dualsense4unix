@@ -57,7 +57,7 @@
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 64100,
-    "porque": "os três antigos somavam 68 102 letras em 77 testes; juntos, sem os recados dos assert, sem os imports repetidos e sem a busca repetida do módulo, ficam em 64019 com 95 testes, e o arquivo ainda guarda os ajudantes que vinte arquivos das extensões importam; descer mais pede tirar teste que nenhum outro morde no lugar"
+    "valor": 69383,
+    "porque": "23/12/2026: o teto trava no piso medido, 69 383 letras (c9e1d78195); desde o teto de 64 100, medido em 09bd0774db com 77 testes, entraram 10 testes e nenhum saiu, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele"
   }
 }
