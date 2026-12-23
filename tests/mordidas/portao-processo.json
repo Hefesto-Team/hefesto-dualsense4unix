@@ -76,11 +76,18 @@
       "de": "o_que,arquivo,dono\n",
       "para": "o_que,arquivo,dono\nfio,src/hefesto_dualsense4unix/app/tray.py,AppTray.saiu\n",
       "antigos": []
+    },
+    {
+      "o_que": "uma função nova recebe o subprocess.run como valor padrão e abre processo sem chamá-lo ali",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/janela_ao_entrar.py",
+      "de": "\n\ndef escolher_a_janela_ao_entrar(",
+      "para": "\n\ndef _abre_sem_dono(rodar=subprocess.run):\n    return rodar\n\n\ndef escolher_a_janela_ao_entrar(",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 62200,
-    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151."
+    "valor": 62400,
+    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306."
   }
 }

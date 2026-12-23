@@ -86,10 +86,13 @@ fio,src/hefesto_dualsense4unix/profiles/manager.py,PedidosEmFioProprio.pedir
 fio,src/hefesto_dualsense4unix/utils/escrita_inteira.py,_Durabilidade.pedir
 fio,src/hefesto_dualsense4unix/utils/escrita_inteira.py,_Gravador.agendar
 fio,src/hefesto_dualsense4unix/utils/logging_config.py,RegistroDoServico.abrir
+fio,src/hefesto_dualsense4unix/utils/nome_do_fio.py,desinstalar
+fio,src/hefesto_dualsense4unix/utils/nome_do_fio.py,instalar
 fio,src/hefesto_dualsense4unix/utils/pedido_ao_servico.py,dizer_de_quem_foi_a_subida
 fio,src/hefesto_dualsense4unix/utils/pedido_ao_servico.py,dizer_quem_pediu_a_parada
 fio,src/hefesto_dualsense4unix/utils/texto_do_sysfs.py,LidoForaDoLaco.valor
 processo,src/hefesto_dualsense4unix/app/actions/atos_da_bandeja.py,abrir_o_painel
+processo,src/hefesto_dualsense4unix/app/actions/janela_ao_entrar.py,escolher_a_janela_ao_entrar
 processo,src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py,_comando
 processo,src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py,_dpkg_maior
 processo,src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py,_metas_do_kernel
@@ -107,6 +110,9 @@ processo,src/hefesto_dualsense4unix/daemon/service_install.py,ServiceInstaller._
 processo,src/hefesto_dualsense4unix/daemon/service_install.py,_systemctl_de_usuario_disponivel
 processo,src/hefesto_dualsense4unix/daemon/subsystems/autoswitch.py,_ensure_display_env
 processo,src/hefesto_dualsense4unix/daemon/subsystems/eventos_do_perfil.py,rodar_o_comando
+processo,src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py,_a_acao_da_maquina
+processo,src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py,_abrir_o_ato_da_bandeja
+processo,src/hefesto_dualsense4unix/daemon/subsystems/keyboard.py,_OSKController._abrir
 processo,src/hefesto_dualsense4unix/daemon/subsystems/keyboard.py,_comando_do_ambiente
 processo,src/hefesto_dualsense4unix/integrations/audio_control.py,_rodar_pelo_recuo
 processo,src/hefesto_dualsense4unix/integrations/audio_ks_dualsense.py,_pactl
@@ -123,6 +129,8 @@ processo,src/hefesto_dualsense4unix/integrations/curas_da_casa.py,_rodar
 processo,src/hefesto_dualsense4unix/integrations/filho_de_som.py,_Lancador._abrir
 processo,src/hefesto_dualsense4unix/integrations/fora_do_servico.py,_executar_de_verdade
 processo,src/hefesto_dualsense4unix/integrations/fora_do_servico.py,_executar_esperando._run
+processo,src/hefesto_dualsense4unix/integrations/fora_do_servico.py,abrir
+processo,src/hefesto_dualsense4unix/integrations/fora_do_servico.py,rodar_e_esperar
 processo,src/hefesto_dualsense4unix/integrations/gesto_de_pareamento.py,_abrir_de_verdade
 processo,src/hefesto_dualsense4unix/integrations/gesto_de_pareamento.py,_correr_de_verdade
 processo,src/hefesto_dualsense4unix/integrations/kernel_cmdline.py,_rodar
@@ -133,8 +141,10 @@ processo,src/hefesto_dualsense4unix/integrations/porta_do_som.py,abrir_a_escuta_
 processo,src/hefesto_dualsense4unix/integrations/porta_do_som.py,rodar_o_comando_do_som
 processo,src/hefesto_dualsense4unix/integrations/queda_do_wifi.py,ler_as_quedas
 processo,src/hefesto_dualsense4unix/integrations/reposicao_dos_lancadores.py,_rodar
+processo,src/hefesto_dualsense4unix/integrations/reposicao_dos_lancadores.py,abrir
 processo,src/hefesto_dualsense4unix/integrations/retrato_do_som.py,ler_o_pw_dump
 processo,src/hefesto_dualsense4unix/integrations/sinal_da_barra.py,_linhas_do_diario
+processo,src/hefesto_dualsense4unix/integrations/steam_launch_options.py,reopen_steam
 processo,src/hefesto_dualsense4unix/integrations/steam_launch_options.py,stop_steam
 processo,src/hefesto_dualsense4unix/integrations/vigia_do_jogo_novo.py,_recarregar_o_systemd
 processo,src/hefesto_dualsense4unix/integrations/window_backends/wlr_toplevel.py,WlrctlBackend.get_active_window_info
@@ -155,6 +165,7 @@ processo,src/hefesto_dualsense4unix/mods/supervisor.py,bwrap_aceita_o_tamanho
 processo,src/hefesto_dualsense4unix/mods/supervisor.py,bwrap_fecha_o_userns
 processo,src/hefesto_dualsense4unix/mods/supervisor.py,mudar_por_dentro_da_caixa
 processo,src/hefesto_dualsense4unix/mods/supervisor.py,sondar_o_pasta
+processo,src/hefesto_dualsense4unix/utils/maquina.py,autorizar_o_acionador
 processo,src/hefesto_dualsense4unix/utils/memoria_dos_controles.py,Bluetooth._systemctl
 processo,src/hefesto_dualsense4unix/utils/memoria_dos_controles.py,Sistema._systemctl_do_usuario
 processo,src/hefesto_dualsense4unix/utils/memoria_dos_controles.py,Sistema.rodar_parte_do_root

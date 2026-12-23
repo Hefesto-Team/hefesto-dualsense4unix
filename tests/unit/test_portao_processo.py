@@ -380,15 +380,17 @@ _PORTAS_DO_SYSTEMCTL = {"systemctl_do_usuario", "invoke_systemctl"}
 def _o_que_faz(no: ast.AST, nomes: dict[str, str]) -> str:
     if isinstance(no, ast.Constant):
         return "systemctl" if isinstance(no.value, str) and no.value.rsplit("/", 1)[-1] == "systemctl" else ""
-    if not isinstance(no, ast.Call):
+    if isinstance(no, ast.Call):
+        func = no.func
+        return "systemctl" if (func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")) in (
+            _PORTAS_DO_SYSTEMCTL) else ""
+    partes = []
+    while isinstance(no, ast.Attribute):
+        partes.insert(0, no.attr)
+        no = no.value
+    if not isinstance(no, ast.Name):
         return ""
-    func, partes = no.func, []
-    if (func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")) in _PORTAS_DO_SYSTEMCTL:
-        return "systemctl"
-    while isinstance(func, ast.Attribute):
-        partes.insert(0, func.attr)
-        func = func.value
-    modulo, _, nome = ".".join([nomes.get(getattr(func, "id", ""), "?"), *partes]).rpartition(".")
+    modulo, _, nome = ".".join([nomes.get(no.id, "?"), *partes]).rpartition(".")
     return ("fio" if modulo == "threading" else "processo") if nome in _O_QUE_ABRE.get(modulo, ()) else ""
 
 
@@ -408,6 +410,8 @@ def _quem_abre() -> set[tuple[str, str, str]]:
         while pilha:
             no, dono = pilha.pop()
             for filho in ast.iter_child_nodes(no):
+                if filho in (getattr(no, "annotation", None), getattr(no, "returns", None)):
+                    continue
                 if o_que := _o_que_faz(filho, nomes):
                     achados.add((o_que, relativo, dono or "<módulo>"))
                 nome = getattr(filho, "name", "") if isinstance(
