@@ -125,6 +125,14 @@
       "para": "        escrever_inteiro(config_dir() / _COOP_OPTOUT_MIGRATION_MARKER, \"1\\n\")\n",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "o fsync do que o laço adia vai ao fio da durabilidade",
+      "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+      "de": "partial(_cumprir, caminho, levantar=False, no_disco_depois=True))\n",
+      "para": "partial(_cumprir, caminho, levantar=False))\n",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],

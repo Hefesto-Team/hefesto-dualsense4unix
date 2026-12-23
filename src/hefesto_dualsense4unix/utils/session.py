@@ -81,7 +81,7 @@ def _prometer(caminho: Path, texto: str | None) -> None:
         _O_QUE_VAI_AO_DISCO[str(caminho)] = (next(_GERACOES), texto)
 
 
-def _cumprir(caminho: Path, *, levantar: bool) -> None:
+def _cumprir(caminho: Path, *, levantar: bool, no_disco_depois: bool | None = None) -> None:
     with _TRAVA_DO_QUE_VAI:
         trava = _TRAVAS_DA_GRAVACAO.setdefault(str(caminho), threading.Lock())
     with trava:
@@ -93,7 +93,7 @@ def _cumprir(caminho: Path, *, levantar: bool) -> None:
             if prometido[1] is None:
                 caminho.unlink(missing_ok=True)
             else:
-                escrever_inteiro(caminho, prometido[1])
+                escrever_inteiro(caminho, prometido[1], no_disco_depois=no_disco_depois)
         except Exception as exc:
             if levantar:
                 raise
@@ -122,7 +122,8 @@ def _escrever_no_caminho(caminho: Path, texto: str | None) -> None:
     if not os.access(caminho.parent, os.W_OK):
         raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(caminho.parent))
     _prometer(caminho, texto)
-    gravar_sem_parar_o_laco(f"sessao:{caminho}", partial(_cumprir, caminho, levantar=False))
+    gravar_sem_parar_o_laco(
+        f"sessao:{caminho}", partial(_cumprir, caminho, levantar=False, no_disco_depois=True))
 
 
 def _ler_a_bandeira(nome: str) -> str | None:

@@ -1066,11 +1066,12 @@ class _DiscoPreso(SimpleNamespace):
     solto: threading.Event
     no_laco: list[str]
     gravados: list[str]
+    fsync_fora: list[str]
 
 
 @pytest.fixture
 def disco_preso(monkeypatch: pytest.MonkeyPatch) -> _DiscoPreso:
-    preso = _DiscoPreso(solto=threading.Event(), no_laco=[], gravados=[])
+    preso = _DiscoPreso(solto=threading.Event(), no_laco=[], gravados=[], fsync_fora=[])
     real, apagar = os, Path.unlink
 
     def no_disco(nome: str) -> None:
@@ -1088,7 +1089,13 @@ def disco_preso(monkeypatch: pytest.MonkeyPatch) -> _DiscoPreso:
             no_disco(caminho.name)
         apagar(caminho, missing_ok=missing_ok)
 
-    monkeypatch.setattr(escrita_inteira, "os", SimpleNamespace(**{**vars(real), "replace": trocar}))
+    def firmar(fd: int) -> None:
+        if threading.current_thread().name != escrita_inteira.FIO_DA_DURABILIDADE:
+            preso.fsync_fora.append(threading.current_thread().name)
+        real.fsync(fd)
+
+    monkeypatch.setattr(escrita_inteira, "os", SimpleNamespace(
+        **{**vars(real), "replace": trocar, "fsync": firmar}))
     monkeypatch.setattr(Path, "unlink", tirar)
     monkeypatch.setattr(escrita_inteira, "_ESCRITAS_NO_FIO_DO_LACO", set(), raising=False)
     return preso
@@ -1140,6 +1147,7 @@ def test_a_troca_de_modo_nao_espera_o_disco_no_fio_do_laco(
     assert escrita_inteira.esperar_a_fila(10.0), "o desligar do serviço espera a última gravação"
     assert _o_que_se_le() == O_QUE_A_TROCA_DEIXA
     assert not escrita_inteira._ESCRITAS_NO_FIO_DO_LACO
+    assert disco_preso.fsync_fora == [], "o fsync da troca vai ao fio da durabilidade"
 
 
 def test_a_ultima_troca_vence_e_a_falha_adiada_vai_ao_diario(
@@ -1196,6 +1204,7 @@ def test_a_escolha_do_perfil_nao_espera_o_disco_no_fio_do_laco(
     assert (casa_das_mascaras / "session.json").read_text(encoding="utf-8") == "{}"
     assert not (casa_das_mascaras / "active_profile.txt").exists()
     assert {".marca", ".coop_optout_migrated"} <= {a.name for a in casa_das_mascaras.iterdir()}
+    assert disco_preso.fsync_fora == [], "o fsync da escolha vai ao fio da durabilidade"
 
 
 def test_quem_ainda_escreve_no_fio_do_laco_vai_ao_diario(
