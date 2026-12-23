@@ -226,13 +226,6 @@
    ]
   },
   {
-   "o_que": "cada controle anuncia o jogo do processo que segura o pad virtual dele",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/autoswitch.py",
-   "de": "            proprio = None if self._jogo_de is None else self._jogo_de(controle.uniq)\n",
-   "para": "            proprio = None\n",
-   "antigos": []
-  },
-  {
    "o_que": "a pergunta guardada lê a fonte do retrato, não o carimbo do perfil no disco",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
    "de": "        fontes = self._fontes_em_cache[0] if _so_o_guardado() else self._fontes_do_perfil()\n",
@@ -415,7 +408,12 @@
    "antigos": []
   }
  ],
- "nao_mordem": [],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_laco_do_servico.py::test_cada_controle_anuncia_o_jogo_que_segura_o_pad_dele",
+   "porque": "o jogo de cada controle pelo processo que segura o pad dele saiu do produto em 9f05aaecbe: o serviço volta a conhecer um jogo por vez"
+  }
+ ],
  "teto_de_letras": {
   "valor": 317500,
   "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras). Ainda em 21/12, as réguas dos fios do serviço em repouso (o teto, o dono de cada fio, o OpenBLAS num fio só, o ambiente limpo, o executor cheio e o doctor) somaram 309 897 letras. Na conferência da mesma noite, o doctor ganhou a régua que conta os controles ligados pela lista do serviço e cai para quatro sem resposta (311 783 letras). Em 22/12, as réguas da partida com o disco frio (uma fase por etapa da subida, o prazo do systemd de mentira, a primeira fase antes do typer e a fonte só dos prazos) somaram 316 501 letras. Na conferência do mesmo dia, os imports do topo do run passaram a contar na fase dos imports da subida (316 890 letras)."

@@ -129,7 +129,10 @@
       "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
       "de": "barra = \"\".join(_LATERAIS)",
       "para": "barra = \"\"",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_aba02_controles.py::test_o_cartao_desenha_o_touchpad_a_luz_o_led_e_os_cliques_com_os_glifos_da_casa"
+      ]
     },
     {
       "o_que": "o contorno da barra que acende ao contrário da escolha A_BARRA_ACENDE_O_CONTORNO é acusado",

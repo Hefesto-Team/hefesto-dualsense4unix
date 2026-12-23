@@ -454,6 +454,14 @@
     {
       "arquivo": "tests/unit/test_o_jogo_que_passa_ao_modo_da_extensao.py",
       "porque": "a passada única das seções do perfil do jogo ao modo da extensão (a cópia, a marca e o passo do computador que a chamava) saiu do núcleo com o_jogo_que_passa_ao_modo_da_extensao.py em c41753ba50, por já ter sido feita"
+    },
+    {
+      "arquivo": "tests/unit/test_perfis.py::test_o_jogo_passa_ao_modo_da_extensao_uma_vez_com_a_copia_de_antes",
+      "porque": "a passagem do jogo ao modo da extensão, com a cópia de antes, saiu do produto em c41753ba50"
+    },
+    {
+      "arquivo": "tests/unit/test_perfis.py::test_o_modo_escolhido_no_computador_vence_o_do_jogo_e_o_freestyle_vence_os_dois",
+      "porque": "a precedência se inverteu em 7dde333fb3 (D-2112-CADA-JOGO-ABRE-NO-SEU-MODO): o modo salvo no jogo vence o do computador, e a mordida «o modo salvo no jogo vence o do computador» morde o teste novo"
     }
   ],
   "teto_de_letras": {

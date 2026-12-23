@@ -235,7 +235,68 @@
    ]
   }
  ],
- "nao_mordem": [],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_adiciona_so_o_autosuspend",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_a_partida_e_o_sysfs_perdem_so_a_entrada_do_hefesto",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_dois_tokens_cada_um_perde_o_nosso",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_nenhum_usbcore_quirks_com_atraso_por_pedido_no_produto",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_o_carregador_que_nao_abre_nao_cala_e_o_sysfs_sai",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_o_doctor_acusa_a_entrada_e_nunca_a_ausencia",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_o_install_tira_sozinho_e_o_ensaio_so_diz",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_o_plano_da_partida_nunca_poe_o_quirk",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_o_token_so_do_hefesto_sai_inteiro_e_o_sysfs_fica_vazio",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_o_token_so_nosso_sai_inteiro",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_o_uninstall_tira_sempre_e_o_ensaio_so_diz",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_sem_carregador_conhecido_o_install_e_o_doctor_mandam_tirar_a_mao",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_sem_nada_nosso_nao_toca",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_simulacao_nao_cria_usbcore_quirks",
+   "porque": "a retirada do usbcore.quirks pelo Hefesto se desfez em c511c9b9a0: o quirk volta à linha do boot e ao sysfs"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_o_quirk_ganha_o_edge_no_mesmo_token",
+   "porque": "o Edge saiu do quirk em c86ba808c6: o token do usbcore.quirks é só o do DualSense"
+  }
+ ],
  "teto_de_letras": {
   "valor": 335000,
   "porque": "os 26 antigos somam 328 947 letras e a junção 333 677: os nomes trocados nas colisões custam o resto."

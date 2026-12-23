@@ -136,12 +136,18 @@
    ]
   },
   {
-   "o_que": "o pactl tem teto de arquivos que o chamam, e o teto acompanha a queda",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
-   "de": "BANDA_6_GHZ = \"6 GHz\"\n",
-   "para": "BANDA_6_GHZ = \"6 GHz\"\n_PACTL = \"pactl\"\n",
+   "o_que": "fora da lista fechada ninguém abre o pactl: a escuta do som vai pela porta do som",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvinte_do_som.py",
+   "de": "    proc = await porta_do_som.abrir_a_escuta_do_som()\n",
+   "para": "    proc = await asyncio.create_subprocess_exec(\"pactl\", \"subscribe\")\n",
    "antigos": [
     "tests/unit/test_o_pactl_tem_teto_de_arquivos.py"
+   ],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_ninguem_novo_abre_o_pactl_por_conta_propria",
+    "tests/unit/test_som_saida.py::test_o_pactl_nao_ganha_arquivo_novo",
+    "tests/unit/test_som_saida.py::test_o_teto_acompanha_a_queda",
+    "tests/unit/test_som_saida.py::test_o_teto_dos_que_abrem_acompanha_a_queda"
    ]
   },
   {

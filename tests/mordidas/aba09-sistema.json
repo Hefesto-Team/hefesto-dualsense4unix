@@ -53,6 +53,26 @@
       "antigos": [
         "tests/unit/test_cada_botao_da_aba_sistema_faz_o_que_diz.py"
       ]
+    },
+    {
+      "o_que": "apertar Reinstalar de novo tira a peça em dia da fila",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/atualizacoes.py",
+      "de": "    _reinstalar().symmetric_difference_update({ident})\n",
+      "para": "    _reinstalar().add(ident)\n",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_aba09_sistema.py::test_marcar_a_em_dia_reinstala_e_vale_ate_o_atualizar"
+      ]
+    },
+    {
+      "o_que": "a linha que reinstala diz Reinstalar e não a seta de versão",
+      "arquivo": "src/hefesto_dualsense4unix/interface/atualizacoes.py",
+      "de": "    elif refaz:\n        escrito = ROTULO_DA_REINSTALADA if classe == \"ok\" else ROTULO_DE_REINSTALAR\n",
+      "para": "",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_aba09_sistema.py::test_a_linha_que_reinstala_tem_glifo_proprio_e_a_que_sobe_diz_de_para"
+      ]
     }
   ],
   "nao_mordem": [],

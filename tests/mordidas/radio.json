@@ -280,7 +280,12 @@
    ]
   }
  ],
- "nao_mordem": [],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_radio.py::test_a_ponte_do_som_calada_fica_de_pe_no_prazo_e_cede_a_quem_espera_vaga",
+   "porque": "o prazo da ponte calada (PONTE_CALADA_FICA_S) saiu em 6f40714652: a ponte que levou som fica de pé calada enquanto o controle está ligado"
+  }
+ ],
  "teto_de_letras": {
   "valor": 448000,
   "porque": "os 31 antigos somam 446 331 letras e a junção 446 552: os nomes trocados nas colisões custam o resto."

@@ -307,7 +307,12 @@
    "antigos": []
   }
  ],
- "nao_mordem": [],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_o_volume_da_haptica_do_cabo_tem_teto.py",
+   "porque": "o teto de 100% do nó da háptica do cabo saiu do produto em 082b71f66a: o fator do cabo vai até 126%"
+  }
+ ],
  "teto_de_letras": {
   "valor": 339000,
   "porque": "os 27 antigos somam 335 982 letras e a junção 337 534: os nomes trocados nas colisões custam o resto."

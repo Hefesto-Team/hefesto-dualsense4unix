@@ -67,6 +67,26 @@
    "de": "        if daemon.store.counter(\"poll.tick\") or task.done():\n            break\n",
    "para": "        break\n",
    "antigos": []
+  },
+  {
+   "o_que": "o lote que passa do teto de processamento é cortado e diz o corte",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "    if [ \"$cpu\" -ge \"$teto\" ]; then echo \"pelo teto de $teto s de processamento\" > \"$corte\"\n",
+   "para": "    if false; then echo \"pelo teto de $teto s de processamento\" > \"$corte\"\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_catraca_da_suite.py::test_o_lote_cortado_pelo_teto_diz_o_corte_e_quantos_reprovaram"
+   ]
+  },
+  {
+   "o_que": "o relógio do lote vem de quem chama",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "  relogio=\"${HEFESTO_RELOGIO_DO_LOTE_S:-$((teto * 4))}\"\n",
+   "para": "  relogio=$((teto * 4))\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_catraca_da_suite.py::test_o_teto_do_lote_vem_de_quem_chama_e_o_lote_que_cabe_diz_o_nome"
+   ]
   }
  ],
  "nao_mordem": [

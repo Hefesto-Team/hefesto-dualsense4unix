@@ -58,6 +58,17 @@
       "de": "        lib = ctypes.PyDLL(\"libudev.so.1\")\n",
       "para": "        lib = ctypes.CDLL(\"libudev.so.1\")\n",
       "antigos": []
+    },
+    {
+      "o_que": "a janela do diário esquecida entre os testes não escreve depois",
+      "arquivo": "tests/conftest.py",
+      "de": "        agregado._janelas.clear()\n        agregado._ultimas.clear()\n",
+      "para": "        agregado._ultimas.clear()\n",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_memoria_e_utilitarios.py::test_a_janela_do_diario_abre_no_teste_que_loga",
+        "tests/unit/test_memoria_e_utilitarios.py::test_a_janela_do_teste_anterior_nao_escreve_neste"
+      ]
     }
   ],
   "nao_mordem": [],

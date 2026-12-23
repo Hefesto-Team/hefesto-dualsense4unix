@@ -134,7 +134,16 @@
    ]
   }
  ],
- "nao_mordem": [],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_broker.py::test_o_esconder_de_novo_na_graca_nao_reabre_o_no_renascido",
+   "porque": "a graça de relógio da marca solta saiu em 7d22966dcc: o nó renascido segue fechado até o serviço soltar (a conexão cai ou o restore do velho)"
+  },
+  {
+   "arquivo": "tests/unit/test_broker.py::test_o_no_que_renasceu_com_outro_numero_volta_ao_modo_depois_da_graca",
+   "porque": "a graça de relógio da marca solta saiu em 7d22966dcc: o nó renascido segue fechado até o serviço soltar (a conexão cai ou o restore do velho)"
+  }
+ ],
  "teto_de_letras": {
   "valor": 229000,
   "porque": "os 15 antigos somam 228 960 letras; a junção só tirou o que se repetia e a exigência do GTK da exposição do físico, que não carrega o GTK"

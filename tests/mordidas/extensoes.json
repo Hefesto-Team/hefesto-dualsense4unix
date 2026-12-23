@@ -649,6 +649,10 @@
   {
    "arquivo": "tests/unit/test_plugin_api.py",
    "porque": "o plugin de antes (plugin_api, o carregador da pasta, o contexto, o PluginsSubsystem com o tique e o vigia dos lentos) saiu do serviço em 5aae8d27c9; a extensão pela porta é o caminho"
+  },
+  {
+   "arquivo": "tests/unit/test_extensoes.py::test_com_um_jogo_no_para_o_botao_grava_so_no_jogo",
+   "porque": "o seletor «Para» da janela da extensão saiu em 520c93372c: o jogo vem do perfil ativo, e test_com_o_perfil_de_um_jogo_o_botao_grava_so_no_jogo cobre a gravação só no jogo"
   }
  ],
  "teto_de_letras": {
