@@ -102,6 +102,11 @@ def _cumprir(caminho: Path, *, levantar: bool) -> None:
                     _O_QUE_VAI_AO_DISCO.pop(str(caminho), None)
 
 
+def _entregar_a_bandeira(caminho: Path, texto: str | None) -> None:
+    _prometer(caminho, texto)
+    _cumprir(caminho, levantar=False)
+
+
 def _escrever_no_disco(nome: str, texto: str | None) -> None:
     pasta = config_dir(ensure=True)
     caminho = pasta / nome
@@ -126,9 +131,7 @@ def _escrever_a_bandeira(nome: str, texto: str | None) -> None:
         _escrever_no_disco(nome, texto)
         return
     lidas.textos[nome] = texto
-    caminho = config_dir() / nome
-    _prometer(caminho, texto)
-    lidas.entregar(partial(_cumprir, caminho, levantar=False))
+    lidas.entregar(partial(_entregar_a_bandeira, config_dir() / nome, texto))
 
 
 def ler_as_bandeiras_do_modo() -> dict[str, str | None]:
