@@ -220,7 +220,7 @@
    "o_que": "a fonte do rádio casa pelo endereço do controle",
    "arquivo": "src/hefesto_dualsense4unix/integrations/fontes_de_captura.py",
    "de": "            if fonte.lower().startswith(\"bluez\") and alvo in so_hex(fonte):\n                return fonte\n",
-   "para": "",
+   "para": "            if False:\n                return fonte\n",
    "antigos": [
     "tests/unit/test_mic_monitor.py"
    ]
