@@ -645,7 +645,12 @@
    "antigos": []
   }
  ],
- "nao_mordem": [],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_plugin_api.py",
+   "porque": "o plugin de antes (plugin_api, o carregador da pasta, o contexto, o PluginsSubsystem com o tique e o vigia dos lentos) saiu do serviço em 5aae8d27c9; a extensão pela porta é o caminho"
+  }
+ ],
  "teto_de_letras": {
   "valor": 893000,
   "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia."

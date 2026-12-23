@@ -242,6 +242,15 @@
    "antigos": [
     "tests/unit/test_o_registro_do_prefixo_perde_o_som_que_nao_existe_mais.py"
    ]
+  },
+  {
+   "o_que": "o mudo do pactl se lê pelo fim da linha",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/porta_do_som.py",
+   "de": "    if texto.endswith(\"yes\"):\n        return True\n",
+   "para": "    if texto.endswith(\"yes\"):\n        return False\n",
+   "antigos": [
+    "tests/unit/test_mic_monitor.py"
+   ]
   }
  ],
  "nao_mordem": [],

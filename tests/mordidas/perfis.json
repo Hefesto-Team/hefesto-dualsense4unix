@@ -450,7 +450,12 @@
       ]
     }
   ],
-  "nao_mordem": [],
+  "nao_mordem": [
+    {
+      "arquivo": "tests/unit/test_o_jogo_que_passa_ao_modo_da_extensao.py",
+      "porque": "a passada única das seções do perfil do jogo ao modo da extensão (a cópia, a marca e o passo do computador que a chamava) saiu do núcleo com o_jogo_que_passa_ao_modo_da_extensao.py em c41753ba50, por já ter sido feita"
+    }
+  ],
   "teto_de_letras": {
     "valor": 60000,
     "porque": ""

@@ -197,9 +197,41 @@
    "antigos": [
     "tests/unit/test_vigia_do_mudo_01_o_leitor_que_ficava_mudo_para_sempre.py"
    ]
+  },
+  {
+   "o_que": "o monitor da saída do controle nunca entra nas fontes de captura",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/fontes_de_captura.py",
+   "de": "        if alvo.endswith(\".monitor\"):\n            continue\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_mic_monitor.py"
+   ]
+  },
+  {
+   "o_que": "a fonte sem identidade só vai ao controle quando ele é o único com som",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/fontes_de_captura.py",
+   "de": "    if len(fontes) == 1 and len(uniqs_com_audio) == 1 and uniqs_com_audio[0] == uniq:",
+   "para": "    if len(fontes) == 1:",
+   "antigos": [
+    "tests/unit/test_mic_monitor.py"
+   ]
+  },
+  {
+   "o_que": "a fonte do rádio casa pelo endereço do controle",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/fontes_de_captura.py",
+   "de": "            if fonte.lower().startswith(\"bluez\") and alvo in so_hex(fonte):\n                return fonte\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_mic_monitor.py"
+   ]
   }
  ],
- "nao_mordem": [],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_mic_monitor.py",
+   "porque": "o medidor de nível do microfone (o RMS do PCM, a escala em dB, a captura pelo parec e o MicMonitor que a aba ligava) saiu do produto em c7e9500139; o que o arquivo guardava e ficou (a descoberta das fontes, a escolha da fonte de cada controle, o mudo) morde nas mordidas que o citam em antigos, aqui e em som-saida"
+  }
+ ],
  "teto_de_letras": {
   "valor": 348000,
   "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto."

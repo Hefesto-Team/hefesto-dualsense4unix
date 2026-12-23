@@ -3054,7 +3054,7 @@ def test_o_numero_que_o_jogo_escreve_so_vai_ao_diario(
     assert trocas == [], f"o número do jogo trocou o da tela: {trocas}"
     assert reg.numeros == antes
     eventos = [r["event"] for r in registros]
-    assert "o_numero_que_o_jogo_escreveu" in eventos
+    assert eventos.count("o_numero_que_o_jogo_escreveu") == len(escrito), "a mesma marca se diz uma vez"
     assert "o_numero_do_jogo_adotado" not in eventos
 
 

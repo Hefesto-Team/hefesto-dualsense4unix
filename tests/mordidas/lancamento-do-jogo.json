@@ -181,7 +181,12 @@
    ]
   }
  ],
- "nao_mordem": [],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_a_roupa_do_jogo_ve_a_subpasta_e_o_aquecimento_segue.py",
+   "porque": "a chave do cache da roupa pelas subpastas e o aquecimento das raízes saíram do produto com a_roupa_do_jogo.py em 0a27601b6a; os nomes que ele levou ao test_lancamento_do_jogo estão em sairam da mordida do PID_DO_PAD em pads-virtuais"
+  }
+ ],
  "teto_de_letras": {
   "valor": 277000,
   "porque": "os 21 antigos somam 267 805 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste"

@@ -242,9 +242,23 @@
    "antigos": [
     "tests/unit/test_os_efeitos_de_luz_dos_perifericos_rgb.py"
    ]
+  },
+  {
+   "o_que": "o número que o jogo escreve vai ao diário uma vez por marca",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        if marcas is None or marcas.get(target_uniq) == (jogo, hefesto):\n            return\n",
+   "para": "        if marcas is None:\n            return\n",
+   "antigos": [
+    "tests/unit/test_o_numero_que_o_jogo_nao_deixa_adotar_se_diz_uma_vez.py"
+   ]
   }
  ],
- "nao_mordem": [],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_o_numero_que_o_jogo_nao_deixa_adotar_se_diz_uma_vez.py",
+   "porque": "o co-op que adotava o número que o jogo acende, a recusa o_numero_do_jogo_nao_trocou e a adoção o_numero_do_jogo_adotado saíram do produto em 5443949b24; a linha que ficou no diário, dita uma vez por marca, morde na mordida que o cita em antigos"
+  }
+ ],
  "teto_de_letras": {
   "valor": 329000,
   "porque": "os 27 antigos somam 327 611 letras e a junção 327 134: a junção tirou o que se repetia."

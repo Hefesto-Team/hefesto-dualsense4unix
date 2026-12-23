@@ -485,7 +485,16 @@
    "sairam": []
   }
  ],
- "nao_mordem": [],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_o_contrato_do_ficticio07.py",
+   "porque": "o contrato do jogo que vestia o Edge (a roupa 0df2 pela biblioteca Sony, o pad, a env, o arquivo e o gadget do Edge) saiu do produto em 0a27601b6a, que deixou o pad virtual só no DualSense comum; os nomes que ele levou ao test_pads_virtuais estão em sairam da mordida do PID_DO_PAD"
+  },
+  {
+   "arquivo": "tests/unit/test_o_pad_veste_a_identidade_que_o_jogo_obedece.py",
+   "porque": "a roupa do pad pela leitura da pasta do jogo (o InControl, o Rewired, o sharedassets0, o cache e o aquecimento, a env e o arme que vestiam o Edge) saiu do produto com a_roupa_do_jogo.py em 0a27601b6a; os nomes que ele levou ao test_pads_virtuais estão em sairam da mordida do PID_DO_PAD"
+  }
+ ],
  "teto_de_letras": {
   "valor": 701000,
   "porque": "os 41 antigos somam 699 911 letras e a junção 698 419: a junção tirou o que se repetia."

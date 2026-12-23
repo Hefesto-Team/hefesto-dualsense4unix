@@ -3822,6 +3822,17 @@ def test_no_sem_identidade_continua_no_um_para_um(sem_identidade: str) -> None:
     assert escolher_fonte([sem_identidade], DELE, [DELE]) == sem_identidade
 
 
+def test_o_no_sem_identidade_com_dois_controles_de_som_nao_se_chuta() -> None:
+    assert escolher_fonte([CABO], DELE, [DELE, VIZINHO]) is None
+    assert escolher_fonte([CABO], DELE, [VIZINHO]) is None
+
+
+def test_o_monitor_da_saida_do_controle_nunca_e_fonte() -> None:
+    monitor = CABO.replace("alsa_input.", "alsa_output.") + ".monitor"
+    saida = f"12\t{monitor}\tPipeWire\ts16le\tIDLE\n13\t{CABO}\tPipeWire\ts16le\tSUSPENDED\n"
+    assert fontes_dualsense(saida) == [CABO]
+
+
 def test_o_casamento_usb_nao_entrega_no_com_nome_alheio() -> None:
     usb = CasamentoUSB(por_uniq={DELE: "1-2"}, por_no={CANAL_DO_VIZINHO: "1-2"})
     assert escolher_fonte([CANAL_DO_VIZINHO], DELE, [DELE, VIZINHO], usb) is None
