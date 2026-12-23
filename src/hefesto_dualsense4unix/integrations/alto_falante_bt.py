@@ -1344,12 +1344,14 @@ class BombaDeSomPeloRadio:
         so_com_sinal: bool = False,
         ganho_da_haptica: float | Callable[[], float] = 1.0,
         separador_do_som: Any = None,
+        uniq: str = "",
     ) -> None:
         if common is not None and len(common) != COMMON_LEN:
             raise ValueError(
                 f"o `common` tem de ter {COMMON_LEN} B medidos, veio com {len(common)}"
             )
         self.fonte = fonte
+        self.uniq = uniq
         self.escritor = escritor
         self.tag_audio = tag_audio
         self.seco = bool(seco) or escritor is None
@@ -1542,10 +1544,11 @@ class BombaDeSomPeloRadio:
         perdidos = int((piso - restante) / INTERVALO_DE_ENVIO_035 + 1e-6)
         self._escritor_do_relatorio.com_microfone = self.quer_o_microfone()
         silencio = bytes(self.bytes_de_pcm_por_report)
+        repostos = 0
         for _ in range(min(calados, max(0, perdidos))):
             quadro = self._codificar(silencio)
             if quadro is None:
-                return
+                break
             self._a_repor.append(
                 self._escritor_do_relatorio.relatorio_do_quadro(
                     quadro_de_som=quadro, common=self.common, tag_som=self.tag_audio
@@ -1553,6 +1556,10 @@ class BombaDeSomPeloRadio:
             )
             self._contar_no_controle()
             self.contagem.quadros_repostos += 1
+            repostos += 1
+        if repostos:
+            logger.info("som_radio_pausa_reposta", uniq=self.uniq, quadros=repostos,
+                calados=calados, folga_ms=round(piso * 1000, 1))
 
     def _o_estado_do_quadro(self, bloco: bytes | None) -> bytes | None:
         if bloco is not None:
@@ -2803,6 +2810,7 @@ class PonteDeSomPorRadio:
             relogio=self._relogio,
             ganho_da_haptica=self.ganho_da_haptica,
             separador_do_som=separador_da_caixa(TAXA_DA_FONTE_DO_SOM, self.so_efeitos),
+            uniq=self.uniq,
         )
         self._thread = threading.Thread(
             target=self._laco,

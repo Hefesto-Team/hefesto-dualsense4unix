@@ -379,10 +379,7 @@ class TestOGravadorNaoCaiNaFontePadrao:
 
 
 def _tom(amplitude: float, segundos: float, taxa: int = 48000) -> bytes:
-    return b"".join(
-        struct.pack("<ff", *(2 * [amplitude * math.sin(2 * math.pi * 440 * i / taxa)]))
-        for i in range(int(taxa * segundos))
-    )
+    return b"".join(struct.pack("<ff", *(2 * [amplitude * math.sin(2 * math.pi * 440 * i / taxa)])) for i in range(int(taxa * segundos)))
 
 
 def _fonte_de_bytes(dados: bytes) -> Any:
@@ -501,9 +498,7 @@ def _flutuante(amostras: list[float], canais: int) -> bytes:
     return array("f", (v for v in amostras for _c in range(canais))).tobytes()
 
 
-def _tom_que_cala(
-    blocos: list[tuple[float, int]], *, taxa: int = af.TAXA_DA_FONTE_DO_SOM, borda: int = 64,
-) -> list[float]:
+def _tom_que_cala(blocos: list[tuple[float, int]], *, taxa: int = af.TAXA_DA_FONTE_DO_SOM, borda: int = 64) -> list[float]:
     amostras: list[float] = []
     fase = 0
     for amplitude, quadros in blocos:
@@ -527,9 +522,7 @@ class _CodificadorQueGrava:
         return quadro
 
 
-def _medir_a_ponte(
-    som: list[float], *, ponte: _PonteDeMentira, frente: list[float] | None = None,
-) -> dict[str, float]:
+def _medir_a_ponte(som: list[float], *, ponte: _PonteDeMentira, frente: list[float] | None = None) -> dict[str, float]:
     fonte_crua = _fonte_de_bytes(_flutuante(som, af.CANAIS_DO_ENCODER))
     limitada = af.fonte_limitada(fonte_crua, taxa=af.TAXA_DA_FONTE_DO_SOM)
 
@@ -544,7 +537,7 @@ def _medir_a_ponte(
     codificador = _CodificadorQueGrava()
     bomba = af.BombaDeSomPeloRadio(fonte=fonte, fonte_haptica=fonte_haptica,
         escritor=lambda r: len(r), seco=False, so_com_sinal=True, codificador=codificador,
-        relogio=ponte.relogio)
+        relogio=ponte.relogio, uniq=P1_S3)
     fila, visto, fila_max, filas = 0.0, 0.0, 0.0, []
     while (report := bomba.um_report()) is not None:
         if report and report[0] >= af.MENOR_DEGRAU_DO_SOM and bomba.escrever(report):
@@ -646,6 +639,15 @@ class TestOSomDoRadioViveNoTempo:
         repostos = {nome: _medida_do_caso(nome)["repostos"] for nome in CASOS_DO_SOM_PELO_RADIO}
         assert sum(repostos.values()) == 0
 
+    def test_a_pausa_curta_com_o_gravador_atrasado_repoe_so_a_folga_vista_e_diz_quanto(self) -> None:
+        with capture_logs() as registros:
+            medida = _medir_a_ponte(_tom_que_cala(_pausas_reais()), ponte=_PonteDeMentira(atraso_max_s=0.02))
+        pausas = [r for r in registros if r["event"] == "som_radio_pausa_reposta"]
+        assert pausas and sum(r["quadros"] for r in pausas) == medida["repostos"] and medida["saltos"] == 0
+        assert all(r["uniq"] == P1_S3 and r["quadros"] * af.INTERVALO_DE_ENVIO_035 <= r["folga_ms"] / 1000 + 1e-4
+                   for r in pausas)
+        assert medida["fila_no_fim"] <= medida["fila_no_comeco"] + 1
+
 
 class TestORitmoImpedeAInundacao:
     def test_cada_quadro_tem_prazo_e_o_prazo_nao_deriva(self) -> None:
@@ -728,9 +730,7 @@ def _escrito(saida: int) -> int:
     return os.fstat(saida).st_size
 
 
-def _fora_do_laco(
-    monkeypatch: pytest.MonkeyPatch, bloco: bytes, sobra_ms: int, rajada: int, quantos: int = 200
-) -> int:
+def _fora_do_laco(monkeypatch: pytest.MonkeyPatch, bloco: bytes, sobra_ms: int, rajada: int, quantos: int = 200) -> int:
     escrita = _saida_do_laco()
     lidos = {"n": 0}
 
@@ -996,9 +996,7 @@ class TestOPipeWireSemOpcaoRawNaoMorreNaPartida:
         comandos = [
             (af.argv_do_gravador("hefesto_som_0000ab", achar=achar), True),
             (
-                af.argv_do_tocador_da_caixa(
-                    "placa", "hefesto-caixa", achar=achar, serial_de=lambda _s: 77
-                ),
+                af.argv_do_tocador_da_caixa("placa", "hefesto-caixa", achar=achar, serial_de=lambda _s: 77),
                 False,
             ),
             (tj.argv_do_ouvido(fluxo, pipewire=True, achar=achar), True),
@@ -1123,9 +1121,7 @@ def test_release_nao_se_mistura_com_fonte(sub: AltoFalanteSubsystem) -> None:
         _pedir(h, uniq=P1_S3, release=True, fonte=FONTE_MIX)
 
 
-def test_a_escolha_viva_vence_o_perfil(
-    sub: AltoFalanteSubsystem, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_escolha_viva_vence_o_perfil(sub: AltoFalanteSubsystem, monkeypatch: pytest.MonkeyPatch) -> None:
     chave = P1_S3.replace(":", "")
     monkeypatch.setattr(sub, "_fontes_do_perfil", lambda: {chave: FONTE_SFX})
     assert sub.fonte_escolhida(P1_S3) == FONTE_SFX
@@ -1136,9 +1132,7 @@ def test_a_escolha_viva_vence_o_perfil(
     assert sub.fonte_escolhida(P1_S3) == FONTE_MIX
 
 
-def test_sem_escolha_viva_o_perfil_continua_mandando(
-    sub: AltoFalanteSubsystem, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_sem_escolha_viva_o_perfil_continua_mandando(sub: AltoFalanteSubsystem, monkeypatch: pytest.MonkeyPatch) -> None:
     chave = P2_S3.replace(":", "")
     monkeypatch.setattr(sub, "_fontes_do_perfil", lambda: {chave: FONTE_MIX})
 
@@ -1187,9 +1181,7 @@ def test_o_byte_recusado_tambem_nao_leva_a_fonte(sub: AltoFalanteSubsystem) -> N
     assert sub.fonte_escolhida(P1_S3) == FONTE_MIX
 
 
-def test_um_valor_de_fonte_recusado_para_antes_de_tocar_o_aparelho(
-    sub: AltoFalanteSubsystem,
-) -> None:
+def test_um_valor_de_fonte_recusado_para_antes_de_tocar_o_aparelho(sub: AltoFalanteSubsystem) -> None:
     h = _Handlers(sub)
 
     with pytest.raises(ValueError, match="'fonte' precisa ser"):
@@ -1314,9 +1306,7 @@ def test_o_portao_do_cabo_diz_o_controle_dono() -> None:
 
 
 @pytest.mark.parametrize("quantos", [1, 2, 3, 4])
-def test_o_ganho_do_radio_e_dito_por_controle_na_borda(
-    monkeypatch: pytest.MonkeyPatch, quantos: int
-) -> None:
+def test_o_ganho_do_radio_e_dito_por_controle_na_borda(monkeypatch: pytest.MonkeyPatch, quantos: int) -> None:
     uniqs = [f"aabbcc0000{n:02x}" for n in range(1, quantos + 1)]
     pcts = dict(zip(uniqs, (40, 80, 120, 150), strict=False))
     monkeypatch.setattr(mod.GANHO, "pct_que_vale", lambda u: pcts.get(u, 100))
@@ -1332,9 +1322,7 @@ def test_o_ganho_do_radio_e_dito_por_controle_na_borda(
     assert ditos == [*primeiro, (uniqs[-1], 10)]
 
 
-def test_o_ganho_do_radio_volta_a_ser_dito_quando_o_controle_reentra(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_ganho_do_radio_volta_a_ser_dito_quando_o_controle_reentra(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mod.GANHO, "pct_que_vale", lambda _u: 70)
     sub = mod.AltoFalanteSubsystem()
     um = "aabbcc000001"
@@ -1346,9 +1334,7 @@ def test_o_ganho_do_radio_volta_a_ser_dito_quando_o_controle_reentra(
 
 
 @pytest.mark.parametrize("quantos", [1, 2, 3, 4])
-def test_a_volta_do_radio_diz_o_ganho_de_cada_controle(
-    mesa: h._Mesa, monkeypatch: pytest.MonkeyPatch, quantos: int
-) -> None:
+def test_a_volta_do_radio_diz_o_ganho_de_cada_controle(mesa: h._Mesa, monkeypatch: pytest.MonkeyPatch, quantos: int) -> None:
     radio = (h._P1, h._P2, h._P3, h._P4)[:quantos]
     pcts = dict(zip(radio, (40, 80, 120, 150), strict=False))
     monkeypatch.setattr(mod.GANHO, "pct_que_vale", lambda u: pcts.get(u, 100))
@@ -1455,9 +1441,7 @@ def test_criar_a_familia_nao_varre_e_o_primeiro_contato_varre_uma_vez(tmp_path: 
 
 
 @_SEM_FAMILIA
-def test_o_laco_so_nasce_depois_da_varredura(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_laco_so_nasce_depois_da_varredura(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     raiz, _sinais, _ = _sem_maquina(tmp_path)
     _fingir_processo(raiz, P + 2, _laco(FAMILIA), 1)
     eventos: list[str] = []
@@ -1471,9 +1455,7 @@ def test_o_laco_so_nasce_depois_da_varredura(
 
 
 @_SEM_FAMILIA
-def test_o_fio_que_chega_durante_a_varredura_aguarda_o_fim_para_lancar(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_fio_que_chega_durante_a_varredura_aguarda_o_fim_para_lancar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     raiz, _sinais, _ = _sem_maquina(tmp_path)
     _fingir_processo(raiz, P + 5, _laco(FAMILIA, "p1"), 1)
     eventos: list[str] = []
@@ -1545,9 +1527,7 @@ class _Processo:
 
 
 @_SEM_FAMILIA
-def test_quatro_controles_o_cabo_no_meio_nao_varre_de_novo_nem_derruba_o_alheio(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_quatro_controles_o_cabo_no_meio_nao_varre_de_novo_nem_derruba_o_alheio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     raiz, sinais, matar = _sem_maquina(tmp_path)
     _fingir_processo(raiz, P + 4, _laco(FAMILIA, "velho"), 1)
     nascidos: dict[str, list[_Processo]] = {}
@@ -1582,10 +1562,7 @@ def test_quatro_controles_o_cabo_no_meio_nao_varre_de_novo_nem_derruba_o_alheio(
     assert sinais == [(P + 4, signal.SIGTERM)]
 
 
-def _lacos_que_anotam(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> tuple[list[list[str]], Path]:
-
+def _lacos_que_anotam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[list[list[str]], Path]:
     raiz, _sinais, _ = _sem_maquina(tmp_path)
     lancados: list[list[str]] = []
 
@@ -1610,10 +1587,7 @@ _CONTROLES_DA_TV = (P1_S3, P2_S3, "02:fe:00:00:00:03", "02:fe:00:00:00:04")
 
 
 @_SEM_FAMILIA
-def test_o_som_do_controle_na_tv_captura_a_saida_dele_e_nao_a_fonte_padrao(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-
+def test_o_som_do_controle_na_tv_captura_a_saida_dele_e_nao_a_fonte_padrao(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     lancados, haptica = _tres_lacos(tmp_path, monkeypatch)
 
     for uniq in _CONTROLES_DA_TV:
@@ -1642,10 +1616,7 @@ def test_o_som_do_controle_na_tv_captura_a_saida_dele_e_nao_a_fonte_padrao(
 
 
 @_SEM_FAMILIA
-def test_os_tres_lacos_de_p1_a_p4_esperam_a_fonte_deles_e_nunca_caem_na_padrao(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-
+def test_os_tres_lacos_de_p1_a_p4_esperam_a_fonte_deles_e_nunca_caem_na_padrao(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     lancados, haptica = _tres_lacos(tmp_path, monkeypatch)
 
     for n, uniq in enumerate(_CONTROLES_DA_TV):
@@ -2412,9 +2383,7 @@ def test_no_nativo_a_ponte_sobe_quando_o_jogo_toca_e_so_a_de_quem_toca(sala: Mes
     sala.esperar_o_fio(MESA[2], som=True, haptica=False)
 
 
-def test_no_nativo_quem_tem_ponte_nao_tem_ouvido_e_o_fluxo_fechado_solta_o_ouvido(
-    sala: Mesa,
-) -> None:
+def test_no_nativo_quem_tem_ponte_nao_tem_ouvido_e_o_fluxo_fechado_solta_o_ouvido(sala: Mesa) -> None:
     sala.sub._daemon = _daemon_real(nativo=True)
     sala.abrir_a_sala(MESA[0], MESA[1])
     _voltas(sala, 2)
@@ -2458,9 +2427,7 @@ def _ate_subir(sala: Mesa, uniq: str) -> None:
 
 
 @pytest.mark.parametrize("ordem", ORDENS, ids=["P1", "P3-P1", "P4-P2-P1", "P2-P4-P1-P3"])
-def test_fora_do_nativo_o_fluxo_que_abre_e_fecha_mudo_nao_faz_a_ponte_subir_e_cair_em_laco(
-    sala: Mesa, ordem: tuple[int, ...]
-) -> None:
+def test_fora_do_nativo_o_fluxo_que_abre_e_fecha_mudo_nao_faz_a_ponte_subir_e_cair_em_laco(sala: Mesa, ordem: tuple[int, ...]) -> None:
     sala.sub._daemon = _daemon_real(nativo=False)
     quem = [MESA[i] for i in ordem]
     for _ in range(5):
@@ -2488,9 +2455,7 @@ def test_fora_do_nativo_o_fluxo_que_abre_e_fecha_mudo_nao_faz_a_ponte_subir_e_ca
 
 @pytest.mark.parametrize("nativo", [False, True], ids=["fora-do-nativo", "nativo"])
 @pytest.mark.parametrize("ordem", ORDENS[1:], ids=["P3-P1", "P4-P2-P1", "P2-P4-P1-P3"])
-def test_o_tocador_do_proprio_hefesto_vivo_sem_sinal_no_no_nao_sobe_a_ponte_e_com_sinal_sobe(
-    sala: Mesa, ordem: tuple[int, ...], nativo: bool
-) -> None:
+def test_o_tocador_do_proprio_hefesto_vivo_sem_sinal_no_no_nao_sobe_a_ponte_e_com_sinal_sobe(sala: Mesa, ordem: tuple[int, ...], nativo: bool) -> None:
     sala.sub._daemon = _daemon_real(nativo=False)
     quem = [MESA[i] for i in ordem]
     sala.abrir_a_sala(*quem)
@@ -2517,10 +2482,7 @@ def test_o_tocador_do_proprio_hefesto_vivo_sem_sinal_no_no_nao_sobe_a_ponte_e_co
     assert sorted(sala.sub._pontes) == [alvo]
 
 
-def test_a_ponte_derrubada_no_meio_da_leitura_diz_que_desceu_e_a_fonte_seca_diz_que_secou(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-
+def test_a_ponte_derrubada_no_meio_da_leitura_diz_que_desceu_e_a_fonte_seca_diz_que_secou(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(af, "a_ponte_do_radio_pode_subir", lambda: (True, ""))
 
     def _saida(derrubar: bool) -> str:
@@ -2543,7 +2505,7 @@ def test_a_ponte_derrubada_no_meio_da_leitura_diz_que_desceu_e_a_fonte_seca_diz_
             ponte._thread.join(timeout=5.0)
         os.close(leitura)
         saidas = [r for r in registros if r.get("event") == "som_radio_ponte_saiu"]
-        assert len(saidas) == 1
+        assert len(saidas) == 1 and ponte._bomba.uniq == MESA[0]
         assert ponte.levou_algo() is False
         return str(saidas[0]["por_que"])
 
@@ -2632,10 +2594,7 @@ def test_o_ouvido_do_no_pede_o_monitor_com_os_canais_do_no(monkeypatch: pytest.M
         ("som", af.CANAIS_DO_ENCODER, "ouvido-som"), ("placa", af.CANAIS_DA_HAPTICA, "placa")]
 
 
-def test_o_ouvido_sem_fonte_espera_o_recuo_antes_de_abrir_outro_gravador(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-
+def test_o_ouvido_sem_fonte_espera_o_recuo_antes_de_abrir_outro_gravador(monkeypatch: pytest.MonkeyPatch) -> None:
 
     pedidos: list[str] = []
 
@@ -3038,9 +2997,7 @@ def _id_do_no(servidor_s13: ServidorComFluxos, uniq: str = _UNIQ_P1) -> str:
 
 
 @_MESA_S13
-def test_o_controle_sai_e_volta_pelo_radio_e_o_no_e_o_mesmo(
-    servidor_s13: ServidorComFluxos,
-) -> None:
+def test_o_controle_sai_e_volta_pelo_radio_e_o_no_e_o_mesmo(servidor_s13: ServidorComFluxos) -> None:
     ger = _gerenciador_s13(_cabo(_UNIQ_P1))
     nome = af.nome_do_sink(_UNIQ_P1)
     id_x = _id_do_no(servidor_s13)
@@ -3062,9 +3019,7 @@ def test_o_controle_sai_e_volta_pelo_radio_e_o_no_e_o_mesmo(
 
 
 @_MESA_S13
-def test_o_controle_sai_e_volta_pelo_cabo_e_a_rota_volta_no_mesmo_no(
-    servidor_s13: ServidorComFluxos,
-) -> None:
+def test_o_controle_sai_e_volta_pelo_cabo_e_a_rota_volta_no_mesmo_no(servidor_s13: ServidorComFluxos) -> None:
     ger = _gerenciador_s13(_cabo(_UNIQ_P1))
     nome = af.nome_do_sink(_UNIQ_P1)
     id_x = _id_do_no(servidor_s13)
@@ -3094,9 +3049,7 @@ def test_o_no_ausente_diz_que_nao_tem_para_onde_ir(servidor_s13: ServidorComFlux
 
 
 @_MESA_S13
-def test_o_mix_do_pc_tambem_desce_com_o_controle_e_o_no_fica(
-    servidor_s13: ServidorComFluxos,
-) -> None:
+def test_o_mix_do_pc_tambem_desce_com_o_controle_e_o_no_fica(servidor_s13: ServidorComFluxos) -> None:
     ger = _gerenciador_s13(fonte=af.FONTE_MIX)
     ger.reconciliar([_cabo(_UNIQ_P1)])
     nome = af.nome_do_sink(_UNIQ_P1)
@@ -3114,9 +3067,7 @@ def test_o_mix_do_pc_tambem_desce_com_o_controle_e_o_no_fica(
 
 
 @_MESA_S13
-def test_os_quatro_de_pe_um_sai_e_volta_e_os_outros_tres_ficam_intactos(
-    servidor_s13: ServidorComFluxos,
-) -> None:
+def test_os_quatro_de_pe_um_sai_e_volta_e_os_outros_tres_ficam_intactos(servidor_s13: ServidorComFluxos) -> None:
     ger = _gerenciador_s13()
     todos = [_UNIQ_P1, _UNIQ_P2, _UNIQ_P3, _UNIQ_P4]
     ger.reconciliar([_cabo(_UNIQ_P1), _cabo(_UNIQ_P2), _radio(_UNIQ_P3), _radio(_UNIQ_P4)])
@@ -3159,9 +3110,7 @@ def test_so_o_parar_derruba_o_no_ausente(servidor_s13: ServidorComFluxos) -> Non
 
 
 @_MESA_S13
-def test_no_que_o_servidor_perdeu_com_o_controle_fora_nao_volta_sozinho(
-    servidor_s13: ServidorComFluxos,
-) -> None:
+def test_no_que_o_servidor_perdeu_com_o_controle_fora_nao_volta_sozinho(servidor_s13: ServidorComFluxos) -> None:
     ger = _gerenciador_s13(_cabo(_UNIQ_P1))
     servidor_s13.modulos.pop(_id_do_no(servidor_s13))
     ger.reconciliar([])
@@ -3186,9 +3135,7 @@ def test_a_volta_sem_controle_nao_escreve_nada_no_servidor(servidor_s13: Servido
 
 
 @_MESA_S13
-def test_o_controle_cai_do_radio_e_volta_pelo_radio_no_mesmo_no(
-    servidor_s13: ServidorComFluxos,
-) -> None:
+def test_o_controle_cai_do_radio_e_volta_pelo_radio_no_mesmo_no(servidor_s13: ServidorComFluxos) -> None:
     ger = _gerenciador_s13(fonte=af.FONTE_MIX)
     ger.reconciliar([_radio(_UNIQ_P3)])
     nome = af.nome_do_sink(_UNIQ_P3)
@@ -3209,9 +3156,7 @@ def test_o_controle_cai_do_radio_e_volta_pelo_radio_no_mesmo_no(
 
 
 @_MESA_S13
-def test_com_a_porta_fechada_no_meio_da_volta_o_ausente_nao_se_mexe(
-    servidor_s13: ServidorComFluxos, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_com_a_porta_fechada_no_meio_da_volta_o_ausente_nao_se_mexe(servidor_s13: ServidorComFluxos, monkeypatch: pytest.MonkeyPatch) -> None:
     ger = _gerenciador_s13(_cabo(_UNIQ_P1))
     nome = af.nome_do_sink(_UNIQ_P1)
     lendo = ServidorComFluxos.__call__
@@ -3301,10 +3246,7 @@ class _Ensaio:
             montar_argv=lambda f: ["pw-record", f"--target={f.serial}"],
             abrir=self._abrir,
             derrubar=lambda proc, **_k: self.derrubados.append(proc),
-            conferir_o_alvo=lambda rotulo: af.origem_do_gravador(
-                rotulo, ler_o_grafo=lambda: self.grafo),
-            relogio=lambda: 10.0,
-        )
+            conferir_o_alvo=lambda rotulo: af.origem_do_gravador(rotulo, ler_o_grafo=lambda: self.grafo), relogio=lambda: 10.0)
 
     def _achar(self) -> tj.FluxoDoJogo | tj.SemFluxo:
         fluxos = ps.ler_fluxos("sink-inputs", lambda _argv: self.pactl)
@@ -3474,9 +3416,7 @@ def _pw_dump(monkeypatch: pytest.MonkeyPatch, saida: str) -> None:
 
 
 @pytest.mark.parametrize("nome", NOMES)
-def test_a_conferencia_por_nome_da_casa_le_o_nome_inteiro_do_grafo(
-    nome: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_conferencia_por_nome_da_casa_le_o_nome_inteiro_do_grafo(nome: str, monkeypatch: pytest.MonkeyPatch) -> None:
     captura = hc.no_de_captura("x")
     objetos = json.loads(_grafo(nome, origem_do_ouvido=None))
     objetos += [_no_s14(60, 600, "hefesto_haptica_x", "Audio/Sink"),
@@ -3559,9 +3499,7 @@ def test_a_mesa_mista_o_estalo_cala_so_no_no_onde_o_jogo_toca(nome: str, assento
 
 @pytest.mark.parametrize(("formato", "canais"),
     [("float32le 4ch 48000Hz", 4), ("s16le 2ch 48000Hz", 2), ("", None)])
-def test_os_canais_do_fluxo_saem_do_formato_ou_da_propriedade(
-    formato: str, canais: int | None,
-) -> None:
+def test_os_canais_do_fluxo_saem_do_formato_ou_da_propriedade(formato: str, canais: int | None) -> None:
     assert eh.canais_do_fluxo(SimpleNamespace(formato=formato, propriedades={})) == canais
     pela_propriedade = SimpleNamespace(formato="", propriedades={"audio.channels": "4"})
     assert eh.canais_do_fluxo(pela_propriedade) == 4
@@ -3569,9 +3507,7 @@ def test_os_canais_do_fluxo_saem_do_formato_ou_da_propriedade(
 
 @pytest.mark.parametrize("assento", ASSENTOS)
 @pytest.mark.parametrize("canais", [2, 4, 6])
-def test_a_mesa_mista_so_o_fluxo_de_quatro_canais_marca_a_haptica_do_jogo_no_assento_dele(
-    canais: int, assento: int,
-) -> None:
+def test_a_mesa_mista_so_o_fluxo_de_quatro_canais_marca_a_haptica_do_jogo_no_assento_dele(canais: int, assento: int) -> None:
     endpoints = [eh.nome_da_marca(marca) for _a, marca, _t in MESA_S14]
     curtos = "".join(
         f"{70 + i}\t{n}\tPipeWire\ts16le 4ch 48000Hz\tRUNNING\n" for i, n in enumerate(endpoints))
@@ -3605,9 +3541,7 @@ def test_a_mesa_mista_o_endpoint_ve_o_jogo_so_no_do_assento(nome: str, assento: 
 
 @pytest.mark.parametrize("assento", ASSENTOS)
 @pytest.mark.parametrize("nome", NOMES)
-def test_a_mesa_mista_cada_gravador_confere_o_proprio_no_com_o_jogo_no_grafo(
-    nome: str, assento: int, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_mesa_mista_cada_gravador_confere_o_proprio_no_com_o_jogo_no_grafo(nome: str, assento: int, monkeypatch: pytest.MonkeyPatch) -> None:
     objetos = json.loads(_grafo(nome, origem_do_ouvido=171))
     rotulos: list[tuple[str, str]] = []
     for i, (_a, marca, transporte) in enumerate(MESA_S14):
@@ -3964,9 +3898,7 @@ def test_o_no_nao_some_quando_a_rota_nao_resolve(monkeypatch: pytest.MonkeyPatch
 
 
 @_S15
-def test_o_no_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(
-    monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_no_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(monkeypatch: pytest.MonkeyPatch) -> None:
     ger, antes = _ger_s15(monkeypatch)
 
     _mesa_s15(monkeypatch, sink=_sink_que_recusa({(_P3_S15, _alto(1)), (_P1_S15, _alto(3))}))
@@ -3981,9 +3913,7 @@ def test_o_no_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(
 
 
 @_CANAL_LIMPO
-def test_o_canal_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(
-    monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_canal_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(monkeypatch: pytest.MonkeyPatch) -> None:
     _abrir(_P3_S15, _mic(1))
 
     class _RecusaONomeNovo(_SourceEspia):
@@ -4053,9 +3983,7 @@ def test_a_ponte_solta_a_referencia_quando_o_canal_some(monkeypatch: pytest.Monk
 
 
 @_CANAL_LIMPO
-def test_a_ponte_fica_com_o_canal_que_voltou_com_o_rotulo_velho(
-    monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_ponte_fica_com_o_canal_que_voltou_com_o_rotulo_velho(monkeypatch: pytest.MonkeyPatch) -> None:
     ponte = _ponte_com_canal_proprio(_P1_S15, _mic(3))
     velha = ponte._source
 
@@ -4111,7 +4039,6 @@ def _uma_volta_do_laco(sub: Any, monkeypatch: pytest.MonkeyPatch, supervisor: An
 
 @_CANAL_LIMPO
 def test_o_laco_do_daemon_renomeia_os_canais_velhos(monkeypatch: pytest.MonkeyPatch) -> None:
-
     sub = bt_mic.BtMicSubsystem(registro=bt_mic.RegistroDePedidosDeCanal())
     sub._gerenciador = _GerenciadorSemPonte()
     sub._backend = _BackendDeMesa(_P3_S15)
@@ -4485,16 +4412,11 @@ UNIQ_CABO = "aa:bb:cc:00:00:ab"
 UNIQ_RADIO = "aa:bb:cc:00:00:f0"
 
 
-FONTES_CURTAS = (
-    f"700\t{FONTE_DO_CABO}\tPipeWire\ts16le 1ch 48000Hz\tRUNNING\n"
-    f"701\t{FONTE_DO_RADIO}\tPipeWire\ts16le 1ch 48000Hz\tRUNNING\n"
-)
+FONTES_CURTAS = (f"700\t{FONTE_DO_CABO}\tPipeWire\ts16le 1ch 48000Hz\tRUNNING\n" f"701\t{FONTE_DO_RADIO}\tPipeWire\ts16le 1ch 48000Hz\tRUNNING\n")
 
 
 @pytest.mark.parametrize(("no_cabo", "no_radio"), [(NOMES_S16[0], NOMES_S16[3]), (NOMES_S16[2], NOMES_S16[4])])
-def test_quem_ouve_o_microfone_nomeia_o_jogo_inteiro(
-    no_cabo: str, no_radio: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_quem_ouve_o_microfone_nomeia_o_jogo_inteiro(no_cabo: str, no_radio: str, monkeypatch: pytest.MonkeyPatch) -> None:
     capturas = [_fluxo_s16(171, 719, 700, no_cabo, tipo="source"),
         _fluxo_s16(179, 739, 701, no_radio, tipo="source")]
     respostas = {"--format=json list source-outputs": (0, json.dumps(capturas)),
@@ -4655,9 +4577,7 @@ class _EscutaDeMentira:
         return SimpleNamespace(stdout=None)
 
 
-def test_a_escuta_da_porta_espera_o_recuo_do_pactl(
-    recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_escuta_da_porta_espera_o_recuo_do_pactl(recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch) -> None:
     escuta = _EscutaDeMentira()
     monkeypatch.setattr(ps.asyncio, "create_subprocess_exec", escuta)
     _estoura_pela_porta()
@@ -4921,9 +4841,7 @@ _MESAS = [(RADIO_S18,) * 4, (CABO_S18, RADIO_S18, CABO_S18, RADIO_S18), (CABO_S1
 
 @pytest.mark.parametrize("transportes", _MESAS, ids=["radio", "misturada", "cabo"])
 @pytest.mark.parametrize("dono", P_S18, ids=["p1", "p2", "p3", "p4"])
-def test_o_padrao_volta_ao_hdmi_depois_dos_controles_sairem_e_voltarem(
-    monkeypatch: pytest.MonkeyPatch, transportes: tuple[str, ...], dono: str,
-) -> None:
+def test_o_padrao_volta_ao_hdmi_depois_dos_controles_sairem_e_voltarem(monkeypatch: pytest.MonkeyPatch, transportes: tuple[str, ...], dono: str) -> None:
     mesa = _MesaS18(monkeypatch, transportes)
     mesa.lista()
     mesa.volta()
@@ -4955,9 +4873,7 @@ def test_o_padrao_volta_ao_hdmi_depois_dos_controles_sairem_e_voltarem(
 
 
 @pytest.mark.parametrize("dono", P_S18, ids=["p1", "p2", "p3", "p4"])
-def test_sem_memoria_a_devolucao_vai_a_porta_ligada_e_nao_a_primeira_da_lista(
-    monkeypatch: pytest.MonkeyPatch, dono: str,
-) -> None:
+def test_sem_memoria_a_devolucao_vai_a_porta_ligada_e_nao_a_primeira_da_lista(monkeypatch: pytest.MonkeyPatch, dono: str) -> None:
     mesa = _MesaS18(monkeypatch, (RADIO_S18,) * 4)
     mesa.servidor.padrao = nome_do_sink(dono)
     mesa.lista()
@@ -5019,16 +4935,10 @@ NO_MORTO = "hefesto_som_0000ab"
 NO_VIVO = "hefesto_som_0000cd"
 
 
-MONITOR_MORTO = (
-    "alsa_output.usb-Sony_Interactive_Entertainment_"
-    "DualSense_Wireless_Controller_HEFESTO0000ab-00.HiFi__Speaker__sink.monitor"
-)
+MONITOR_MORTO = ("alsa_output.usb-Sony_Interactive_Entertainment_" "DualSense_Wireless_Controller_HEFESTO0000ab-00.HiFi__Speaker__sink.monitor")
 
 
-NO_DO_CABO = (
-    "alsa_output.usb-Sony_Interactive_Entertainment_"
-    "DualSense_Wireless_Controller-00.analog-surround-40"
-)
+NO_DO_CABO = ("alsa_output.usb-Sony_Interactive_Entertainment_" "DualSense_Wireless_Controller-00.analog-surround-40")
 
 
 NO_DA_PLACA = "alsa_output.pci-0000_0c_00.4.iec958-stereo"
@@ -5052,26 +4962,16 @@ def _endpoint(fluxo: str, guid: str, estado: int, nome: str, *, carimbo: int = 1
 
 
 def _sistema(*blocos: str) -> str:
-    return (
-        "WINE REGISTRY Version 2\n;; All keys relative to \\\\Machine\n\n#arch=win64\n\n"
-        + "\n".join(blocos)
-    )
+    return ("WINE REGISTRY Version 2\n;; All keys relative to \\\\Machine\n\n#arch=win64\n\n" + "\n".join(blocos))
 
 
 def _ks_velho() -> str:
     inst = "USB\\\\VID_054C&PID_0CE6\\\\HEFESTOKS&003&028&0"
-    return (
-        f"[System\\\\ControlSet001\\\\Enum\\\\{inst}] 1789000000\n"
-        '"Class"="USB"\n'
-        '"ContainerId"="{0ce6054c-0003-001c-0000-000000000000}"\n'
-    )
+    return (f"[System\\\\ControlSet001\\\\Enum\\\\{inst}] 1789000000\n" '"Class"="USB"\n' '"ContainerId"="{0ce6054c-0003-001c-0000-000000000000}"\n')
 
 
 def _fora() -> str:
-    return (
-        f"[Software\\\\Fabricante\\\\Dispositivos\\\\{FORA}] 1780000000\n"
-        '"DeviceState"=dword:00000004\n'
-    )
+    return (f"[Software\\\\Fabricante\\\\Dispositivos\\\\{FORA}] 1780000000\n" '"DeviceState"=dword:00000004\n')
 
 
 SISTEMA = _sistema(_endpoint("Render", AUSENTE_1, 4, "Alto-falante antigo"),
@@ -5724,9 +5624,7 @@ class _MesaS20:
 _NO_CONTROLE = tv.Receita(som_no_controle=True)
 
 
-def test_com_um_controle_o_recorte_vai_ao_alto_falante_dele(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_com_um_controle_o_recorte_vai_ao_alto_falante_dele(monkeypatch: pytest.MonkeyPatch) -> None:
     mesa = _MesaS20(monkeypatch, (P1_S20,), _NO_CONTROLE)
     recorte = mesa.estalo()
     assert mesa.alto_falante.estalos == [(P1_S20, recorte)]
@@ -5747,9 +5645,7 @@ def test_com_quatro_o_recorte_vai_so_a_quem_atirou(monkeypatch: pytest.MonkeyPat
     assert [u for u, _r in mesa.alto_falante.estalos] == [P2_S20, P4]
 
 
-def test_o_jogo_que_manda_audio_ao_controle_gera_zero_estalo(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_jogo_que_manda_audio_ao_controle_gera_zero_estalo(monkeypatch: pytest.MonkeyPatch) -> None:
     mesa = _MesaS20(monkeypatch, (P1_S20,), _NO_CONTROLE)
     mesa.pads[P1_S20].visto_ha_s = {"audio_do_jogo": 0.1}
     mesa.estalo()
@@ -5771,9 +5667,7 @@ def test_nasce_desligado_sem_a_receita_nada_toca_nem_ouve(monkeypatch: pytest.Mo
     assert tv.Receita().som_no_controle is False
 
 
-def test_o_lado_do_som_sem_o_som_no_controle_nao_toca_o_recorte(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_lado_do_som_sem_o_som_no_controle_nao_toca_o_recorte(monkeypatch: pytest.MonkeyPatch) -> None:
     mesa = _MesaS20(monkeypatch, (P1_S20,), tv.Receita(lado_do_som=True))
     mesa.estalo()
     assert mesa.alto_falante.estalos == []
@@ -5954,9 +5848,7 @@ def test_as_leituras_da_rota_esperam_o_servidor(recuo: _RelogioS21) -> None:
     assert pactl.chamadas == []
 
 
-def test_o_rodar_do_som_anota_o_prazo_e_a_resposta(
-    recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_rodar_do_som_anota_o_prazo_e_a_resposta(recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch) -> None:
     respostas: list[Any] = [subprocess.TimeoutExpired(["pactl"], 5.0)]
 
     def _run(argv: list[str], **_kw: Any) -> Any:
@@ -5991,9 +5883,7 @@ def test_prazo_estourado_no_microfone_cala_o_som_no_ciclo_seguinte(recuo: _Relog
     assert som.chamadas == []
 
 
-def test_prazo_estourado_no_volume_cala_o_microfone_e_o_som(
-    recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_prazo_estourado_no_volume_cala_o_microfone_e_o_som(recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(subprocess, "run", _RunDoServidorMudo(espera_s=0.0))
     assert ac.volume_da_captura(fonte=CANAL_DELE) is None
     mic, som = _Pactl(), _Pactl()
@@ -6003,9 +5893,7 @@ def test_prazo_estourado_no_volume_cala_o_microfone_e_o_som(
     assert som.chamadas == []
 
 
-def test_em_recuo_a_fonte_do_uniq_volta_na_hora(
-    recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_em_recuo_a_fonte_do_uniq_volta_na_hora(recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch) -> None:
     run = _mudo_em_recuo(monkeypatch)
     ac.fonte_de_captura_do_uniq(DELE)
     comeco = time.monotonic()
@@ -6018,11 +5906,7 @@ def test_em_recuo_a_fonte_do_uniq_volta_na_hora(
 _PERGUNTAS_DO_VOLUME: list[tuple[str, Callable[[], object], object]] = [
     ("fonte_de_captura_do_uniq", lambda: ac.fonte_de_captura_do_uniq(DELE), None),
     ("fonte_de_captura_do_controle", ac.fonte_de_captura_do_controle, None),
-    (
-        "definir_volume_da_captura",
-        lambda: ac.definir_volume_da_captura(50, fonte=CANAL_DELE),
-        False,
-    ),
+    ("definir_volume_da_captura", lambda: ac.definir_volume_da_captura(50, fonte=CANAL_DELE), False),
     ("volume_da_captura", lambda: ac.volume_da_captura(fonte=CANAL_DELE), None),
 ]
 
@@ -6037,9 +5921,7 @@ def test_em_recuo_toda_pergunta_do_volume_devolve_o_nao_sei_sem_perguntar(recuo:
     assert run.chamadas == []
 
 
-def test_em_recuo_a_pergunta_segurada_nao_vira_aviso(
-    recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_em_recuo_a_pergunta_segurada_nao_vira_aviso(recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch) -> None:
     avisos: list[str] = []
     depuracoes: list[str] = []
 
@@ -6059,9 +5941,7 @@ def test_em_recuo_a_pergunta_segurada_nao_vira_aviso(
     assert depuracoes == ["audio_fonte_do_controle_falhou"]
 
 
-def test_vencido_o_recuo_so_a_resposta_de_verdade_zera(
-    recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_vencido_o_recuo_so_a_resposta_de_verdade_zera(recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch) -> None:
     respostas: list[subprocess.CompletedProcess[str]] = []
 
     def _run(_argv: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
@@ -6078,9 +5958,7 @@ def test_vencido_o_recuo_so_a_resposta_de_verdade_zera(
     assert bt.PACTL.espera_s == 0.0
 
 
-def test_a_source_sem_runner_nao_carrega_modulo_no_servidor_de_verdade(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
-) -> None:
+def test_a_source_sem_runner_nao_carrega_modulo_no_servidor_de_verdade(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
     chegaram: list[list[str]] = []
 
     def _run(argv: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
@@ -6119,9 +5997,7 @@ def _linhas(diario: list[dict[str, Any]], evento: str) -> list[dict[str, Any]]:
     return [linha for linha in diario if linha["event"] == evento]
 
 
-def test_o_pactl_mudo_diz_quem_chamou_quanto_esperou_e_o_voltou_quanto_durou(
-    recuo: _RelogioS21, som_sem_retrato: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_pactl_mudo_diz_quem_chamou_quanto_esperou_e_o_voltou_quanto_durou(recuo: _RelogioS21, som_sem_retrato: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     pedidos = som_sem_retrato
     def _demora_e_estoura(argv: list[str], **opcoes: Any) -> Any:
         pedidos.append((list(argv), opcoes))
@@ -6158,9 +6034,7 @@ def test_o_pactl_mudo_diz_quem_chamou_quanto_esperou_e_o_voltou_quanto_durou(
     assert voltou["recusou"] == 2
 
 
-def test_o_estouro_conta_quantos_comandos_esperavam_junto(
-    recuo: _RelogioS21, som_de_mentira: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_estouro_conta_quantos_comandos_esperavam_junto(recuo: _RelogioS21, som_de_mentira: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     solta = threading.Event()
 
     def _run(argv: list[str], **opcoes: Any) -> Any:
@@ -6214,10 +6088,7 @@ def test_o_silencio_conta_do_primeiro_estouro_e_o_seguinte_nasce_limpo(recuo: _R
          ac.SUBPROCESS_TIMEOUT_SEC),
     ],
 )
-def test_a_leitura_do_retrato_e_o_volume_passam_pela_porta(
-    recuo: _RelogioS21, som_de_mentira: Any, monkeypatch: pytest.MonkeyPatch,
-    quem: str, pedir: Callable[[], object], prazo: float,
-) -> None:
+def test_a_leitura_do_retrato_e_o_volume_passam_pela_porta(recuo: _RelogioS21, som_de_mentira: Any, monkeypatch: pytest.MonkeyPatch, quem: str, pedir: Callable[[], object], prazo: float) -> None:
     vistos: list[tuple[int, float]] = []
     _sem_retrato(monkeypatch)
 
@@ -6536,9 +6407,7 @@ def test_a_lista_lida_em_fatias_e_a_mesma_do_json_inteiro(texto: str) -> None:
 
 
 @_SEM_LEMBRANCA
-def test_ler_a_lista_solta_a_trava_do_interpretador_a_cada_objeto(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_ler_a_lista_solta_a_trava_do_interpretador_a_cada_objeto(monkeypatch: pytest.MonkeyPatch) -> None:
     dormidas: list[float] = []
     monkeypatch.setattr(ps.time, "sleep", dormidas.append)
     ps.ceder_a_trava_do_interpretador()
@@ -6697,10 +6566,7 @@ ANALOGICA = "alsa_output.pci-0000_0b_00.4.analog-stereo"
 USB = "alsa_output.usb-fone_de_mentira-00.analog-stereo"
 
 
-PLACA_DO_CONTROLE_S23 = (
-    "alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00"
-    ".analog-surround-40"
-)
+PLACA_DO_CONTROLE_S23 = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00" ".analog-surround-40")
 
 
 MODULO_DO_NO, MODULO_DO_MIX, MODULO_MORTO = "536870917", "536870918", "536870911"
@@ -6896,9 +6762,7 @@ class _GerenciadorS23:
         self.nos = {P1_S3: _No()}
 
 
-def test_o_vigia_acusa_na_segunda_leitura_uma_vez_e_nunca_desfaz(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_vigia_acusa_na_segunda_leitura_uma_vez_e_nunca_desfaz(monkeypatch: pytest.MonkeyPatch) -> None:
     g, _no = _a_mesa()
     escritas: list[list[str]] = []
     monkeypatch.setattr(af, "_rodar", _anotador(escritas))
@@ -7061,10 +6925,7 @@ NO_CABO_O_NO_NAO_VIRA_PADRAO = "D-0609-O-NO-DE-SOM-VIVE-COM-O-CONTROLE"
 A_SAIDA_SEM_PORTA_LIGADA_FICA_DE_FORA = "D-2012-A-SAIDA-SEM-PORTA-LIGADA-NAO-RECEBE-O-PADRAO"
 
 
-CONTROLE_CRU = (
-    "alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00"
-    ".HiFi__Speaker__sink"
-)
+CONTROLE_CRU = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00" ".HiFi__Speaker__sink")
 
 
 def _controle_renomeado() -> str:
@@ -7120,9 +6981,7 @@ def test_o_controle_escolhido_antes_na_pilha_fica_no_padrao() -> None:
 
 
 @pytest.mark.parametrize("controle", [CONTROLE_CRU, "renomeado"])
-def test_a_volta_tira_o_controle_eleito_sozinho_do_padrao(
-    monkeypatch: pytest.MonkeyPatch, controle: str,
-) -> None:
+def test_a_volta_tira_o_controle_eleito_sozinho_do_padrao(monkeypatch: pytest.MonkeyPatch, controle: str) -> None:
     assert O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA
 
     controle = _controle_renomeado() if controle == "renomeado" else controle
@@ -7148,10 +7007,7 @@ def test_a_volta_tira_o_controle_eleito_sozinho_do_padrao(
     assert sub._store.contas.get("som.grafo.padrao_devolvido") == 1
 
 
-def test_sem_o_retrato_vivo_a_volta_nao_pergunta_ao_servidor(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-
+def test_sem_o_retrato_vivo_a_volta_nao_pergunta_ao_servidor(monkeypatch: pytest.MonkeyPatch) -> None:
     perguntas: list[list[str]] = []
     monkeypatch.setattr(af, "_rodar", _anotador(perguntas))
     monkeypatch.setattr(af, "rodar_pactl", _anotador(perguntas))
@@ -7587,10 +7443,7 @@ class TestDocumentoDoProtocolo:
         assert "devolve o CONTROLE, não o valor" in texto
 
 
-SINK_CONTROLE = (
-    "alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_"
-    "Controller-00.analog-surround-40"
-)
+SINK_CONTROLE = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_" "Controller-00.analog-surround-40")
 
 
 SINK_HDMI = "alsa_output.pci-0000_0a_00.1.hdmi-stereo"
@@ -7697,21 +7550,13 @@ def test_argv_do_tocador_recusa_sink_vazio() -> None:
 @pytest.mark.parametrize(
     ("kwargs", "motivo_esperado", "porque"),
     [
-        (
-            {"sink": ""},
-            MOTIVO_SEM_SINK,
-            "sem sink do controle não há onde tocar",
-        ),
+        ({"sink": ""}, MOTIVO_SEM_SINK, "sem sink do controle não há onde tocar"),
         (
             {"saida_muda": True},
             MOTIVO_SAIDA_MUDA,
             "com a camada 1 muda o som não sairia e quem usa leria silêncio",
         ),
-        (
-            {"achar": lambda _n: None},
-            MOTIVO_SEM_TOCADOR,
-            "sem paplay nem pw-play na máquina",
-        ),
+        ({"achar": lambda _n: None}, MOTIVO_SEM_TOCADOR, "sem paplay nem pw-play na máquina"),
         (
             {"tocador": _Tocador(codigo=1)},
             MOTIVO_FALHOU,
@@ -7719,9 +7564,7 @@ def test_argv_do_tocador_recusa_sink_vazio() -> None:
         ),
     ],
 )
-def test_quando_nao_da_para_tocar_a_interface_recebe_o_motivo(
-    kwargs: dict[str, Any], motivo_esperado: str, porque: str
-) -> None:
+def test_quando_nao_da_para_tocar_a_interface_recebe_o_motivo(kwargs: dict[str, Any], motivo_esperado: str, porque: str) -> None:
     resultado = _tocar_s25(**kwargs)
 
     assert not resultado.tocou
@@ -7887,9 +7730,7 @@ def subsystem_de_pe(monkeypatch: pytest.MonkeyPatch) -> Any:
     asyncio.run(sub.stop())
 
 
-def test_o_start_fia_a_fonte_no_gerenciador_que_ele_constroi(
-    ensaio: Pactl, subsystem_de_pe: Any
-) -> None:
+def test_o_start_fia_a_fonte_no_gerenciador_que_ele_constroi(ensaio: Pactl, subsystem_de_pe: Any) -> None:
     sub = subsystem_de_pe(escrever_perfil({P1: af.FONTE_MIX}))
     ger = sub._gerenciador
 
@@ -7898,9 +7739,7 @@ def test_o_start_fia_a_fonte_no_gerenciador_que_ele_constroi(
     assert ger._fonte_por_controle(P1) == af.FONTE_MIX
 
 
-def test_o_gerenciador_injetado_continua_vencendo(
-    ensaio: Pactl, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_gerenciador_injetado_continua_vencendo(ensaio: Pactl, monkeypatch: pytest.MonkeyPatch) -> None:
     meu = mod.GerenciadorDeNosDeSom()
     sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: [], gerenciador=meu)
     _calar_o_laco(sub, monkeypatch)
@@ -7911,9 +7750,7 @@ def test_o_gerenciador_injetado_continua_vencendo(
         asyncio.run(sub.stop())
 
 
-def test_a_escolha_viva_chega_ao_no_sem_passar_pelo_perfil(
-    ensaio: Pactl, placa_do_p1: None, subsystem_de_pe: Any
-) -> None:
+def test_a_escolha_viva_chega_ao_no_sem_passar_pelo_perfil(ensaio: Pactl, placa_do_p1: None, subsystem_de_pe: Any) -> None:
     sub = subsystem_de_pe(None)
     ger = sub._gerenciador
 
@@ -7930,9 +7767,7 @@ def test_a_escolha_viva_chega_ao_no_sem_passar_pelo_perfil(
     assert ger.nos[P1].module_id == id_do_no
 
 
-def test_a_escolha_viva_vence_o_perfil_no_no_e_nao_so_no_cache(
-    ensaio: Pactl, placa_do_p1: None, subsystem_de_pe: Any
-) -> None:
+def test_a_escolha_viva_vence_o_perfil_no_no_e_nao_so_no_cache(ensaio: Pactl, placa_do_p1: None, subsystem_de_pe: Any) -> None:
     sub = subsystem_de_pe(escrever_perfil({P1: af.FONTE_SFX}))
     ger = sub._gerenciador
 
@@ -7946,9 +7781,7 @@ def test_a_escolha_viva_vence_o_perfil_no_no_e_nao_so_no_cache(
     assert (f"{HDMI}.monitor", no.nome) in ensaio.loopbacks
 
 
-def test_o_perfil_continua_mandando_em_quem_nao_clicou(
-    ensaio: Pactl, placa_do_p1: None, subsystem_de_pe: Any
-) -> None:
+def test_o_perfil_continua_mandando_em_quem_nao_clicou(ensaio: Pactl, placa_do_p1: None, subsystem_de_pe: Any) -> None:
     nome = escrever_perfil({P1: af.FONTE_SFX})
     sub = subsystem_de_pe(nome)
     ger = sub._gerenciador
@@ -7972,9 +7805,7 @@ def test_a_escolha_viva_e_de_um_controle_so(ensaio: Pactl, subsystem_de_pe: Any)
     assert ger._fonte_por_controle(P2) == af.FONTE_PADRAO
 
 
-def test_um_nome_que_o_no_nao_sabe_tratar_nao_entra_no_fio(
-    ensaio: Pactl, subsystem_de_pe: Any
-) -> None:
+def test_um_nome_que_o_no_nao_sabe_tratar_nao_entra_no_fio(ensaio: Pactl, subsystem_de_pe: Any) -> None:
     sub = subsystem_de_pe(None)
 
     assert sub.escolher_a_fonte(P1, "hdmi") is False
@@ -8087,9 +7918,7 @@ async def _morte(monkeypatch: pytest.MonkeyPatch, eleitor: Any, herdeiro: str | 
         (_UM_MICROFONE_DE_VERDADE, "nenhum", _UM_MICROFONE_DE_VERDADE),
     ],
 )
-def test_a_classificacao_da_fonte_padrao(
-    bruto: str | None, buraco: str, eleito: str | None
-) -> None:
+def test_a_classificacao_da_fonte_padrao(bruto: str | None, buraco: str, eleito: str | None) -> None:
     veredicto = bt_mic.a_heranca_do_no_morto(bruto, morreram=frozenset())
     assert veredicto.buraco == buraco
     if eleito is not None:
@@ -8107,9 +7936,7 @@ def test_nao_sei_nunca_conta_como_buraco() -> None:
     assert bt_mic.a_heranca_do_no_morto(None, morreram=frozenset()).aberto is False
 
 
-async def test_o_ciclo_nascer_e_morrer_devolve_a_fonte_padrao(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_o_ciclo_nascer_e_morrer_devolve_a_fonte_padrao(monkeypatch: pytest.MonkeyPatch) -> None:
     eleitor = _eleitor()
     de_pe = [_NO_DO_CONTROLE]
     bruto: list[str | None] = [_NO_DO_CONTROLE]
@@ -8143,9 +7970,7 @@ async def test_a_recusa_do_eleitor_nomeia_o_no_que_ficou(monkeypatch: pytest.Mon
     assert denuncias[0]["morreram"] == [_NO_DO_CONTROLE]
 
 
-async def test_o_padrao_que_ja_e_microfone_de_verdade_nao_e_tocado(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_o_padrao_que_ja_e_microfone_de_verdade_nao_e_tocado(monkeypatch: pytest.MonkeyPatch) -> None:
     eleitor = _eleitor()
     await _morte(monkeypatch, eleitor, _UM_MICROFONE_DE_VERDADE)
     assert eleitor.chamadas == []

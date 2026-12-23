@@ -148,6 +148,7 @@ EVENTOS_AGREGADOS: dict[str, tuple[str, ...]] = {
     "haptica_fina_de_pe": ("controle",),
     "som_radio_sem_ponte": ("uniq",),
     "som_radio_ponte_saiu": ("uniq",),
+    "som_radio_pausa_reposta": ("uniq",),
     "som_ponte_ganha_a_haptica": (),
     "som_ponte_solta_a_haptica": (),
     "backend_hotplug_reconcile": ("trigger",),
@@ -176,6 +177,7 @@ CAMPOS_SOMADOS_NO_AGREGADO: dict[str, tuple[str, ...]] = {
         "quadros_de_som", "repostos", "calados", "cedidos", "escritas_aceitas",
         "hapticos_no_fio", "leituras", "segundos_de_pe",
     ),
+    "som_radio_pausa_reposta": ("quadros",),
 }
 TETO_DAS_MEDIDAS = 4096
 JANELA_DO_AGREGADO_S = 60.0

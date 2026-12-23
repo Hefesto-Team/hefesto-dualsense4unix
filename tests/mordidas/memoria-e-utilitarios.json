@@ -133,6 +133,13 @@
       "para": "partial(_cumprir, caminho, levantar=False))\n",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "o agregado soma os quadros da pausa reposta",
+      "arquivo": "src/hefesto_dualsense4unix/utils/logging_config.py",
+      "de": "    \"som_radio_pausa_reposta\": (\"quadros\",),\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

@@ -269,6 +269,27 @@
    "antigos": [
     "tests/unit/test_mic_monitor.py"
    ]
+  },
+  {
+   "o_que": "a pausa reposta diz quantos quadros e a folga",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "        if repostos:\n            logger.info(\"som_radio_pausa_reposta\"",
+   "para": "        if False:\n            logger.info(\"som_radio_pausa_reposta\"",
+   "antigos": []
+  },
+  {
+   "o_que": "a ponte dá o uniq à bomba",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "            uniq=self.uniq,\n        )\n        self._thread = threading.Thread(",
+   "para": "        )\n        self._thread = threading.Thread(",
+   "antigos": []
+  },
+  {
+   "o_que": "a pausa repõe só a folga que o relógio viu",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "        for _ in range(min(calados, max(0, perdidos))):",
+   "para": "        for _ in range(calados if perdidos > 0 else 0):",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
