@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ast
+import csv
 import re
 from pathlib import Path
 import pytest
@@ -364,6 +366,67 @@ def test_nenhum_modulo_novo_abre_processo_por_conta_propria():
 def test_nenhum_modulo_novo_grava_com_write_text():
     achados = sorted(nome for nome, texto in _textos().items() if ".write_text(" in texto)
     assert len(achados) == TETO_DOS_QUE_GRAVAM_SOLTO, f"{len(achados)}: o teto é catraca, iguale-o"
+
+
+CATRACA_DOS_PROCESSOS = RAIZ / "docs" / "data" / "catraca-dos-processos.csv"
+_O_QUE_ABRE = {"subprocess": {"run", "Popen", "check_output", "call", "check_call", "getoutput", "getstatusoutput"},
+               "os": {"system", "popen", "execv", "execve", "execvp", "execvpe", "execl", "execlp", "spawnv",
+                      "spawnvp", "posix_spawn", "posix_spawnp"},
+               "asyncio": {"create_subprocess_exec", "create_subprocess_shell"}, "threading": {"Thread"}}
+_O_QUE_ABRE["asyncio.subprocess"] = _O_QUE_ABRE["asyncio"]
+_PORTAS_DO_SYSTEMCTL = {"systemctl_do_usuario", "invoke_systemctl"}
+
+
+def _o_que_faz(no: ast.AST, nomes: dict[str, str]) -> str:
+    if isinstance(no, ast.Constant):
+        return "systemctl" if isinstance(no.value, str) and no.value.rsplit("/", 1)[-1] == "systemctl" else ""
+    if not isinstance(no, ast.Call):
+        return ""
+    func, partes = no.func, []
+    if (func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")) in _PORTAS_DO_SYSTEMCTL:
+        return "systemctl"
+    while isinstance(func, ast.Attribute):
+        partes.insert(0, func.attr)
+        func = func.value
+    modulo, _, nome = ".".join([nomes.get(getattr(func, "id", ""), "?"), *partes]).rpartition(".")
+    return ("fio" if modulo == "threading" else "processo") if nome in _O_QUE_ABRE.get(modulo, ()) else ""
+
+
+def _quem_abre() -> set[tuple[str, str, str]]:
+    achados = set()
+    for arquivo in sorted(RAIZ_grandes.rglob("*.py")):
+        arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+        nomes = {}
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.Import):
+                nomes.update({n.asname or n.name.split(".")[0]: n.name if n.asname else n.name.split(".")[0]
+                              for n in no.names})
+            elif isinstance(no, ast.ImportFrom) and no.module:
+                nomes.update({n.asname or n.name: f"{no.module}.{n.name}" for n in no.names})
+        relativo = str(arquivo.relative_to(RAIZ))
+        pilha: list[tuple[ast.AST, str]] = [(arvore, "")]
+        while pilha:
+            no, dono = pilha.pop()
+            for filho in ast.iter_child_nodes(no):
+                if o_que := _o_que_faz(filho, nomes):
+                    achados.add((o_que, relativo, dono or "<módulo>"))
+                nome = getattr(filho, "name", "") if isinstance(
+                    filho, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else ""
+                pilha.append((filho, f"{dono}.{nome}" if dono and nome else nome or dono))
+    return achados
+
+
+def _a_catraca() -> set[tuple[str, str, str]]:
+    with CATRACA_DOS_PROCESSOS.open(encoding="utf-8", newline="") as arquivo:
+        return {(linha["o_que"], linha["arquivo"], linha["dono"]) for linha in csv.DictReader(arquivo)}
+
+
+def test_processo_systemctl_e_fio_novos_so_nascem_com_dono_na_catraca():
+    assert sorted(_quem_abre() - _a_catraca()) == []
+
+
+def test_a_catraca_dos_processos_so_desce():
+    assert sorted(_a_catraca() - _quem_abre()) == []
 
 
 SIMBOLICO = RAIZ / "assets" / "simbolico" / "hefesto-dualsense4unix-symbolic.svg"
