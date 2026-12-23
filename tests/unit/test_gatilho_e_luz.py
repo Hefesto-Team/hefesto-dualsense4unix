@@ -464,7 +464,7 @@ def _cor_no_disco(caminho) -> list | None:
 
 def test_clicar_num_tom_grava_a_cor_no_override_do_usuario(pac, a04):
     caminho = _semear("regua", campos={"lightbar_brightness": 0.49})
-    assert _cor_no_disco(caminho) is None, "o semeado tem de nascer SEM cor"
+    assert _cor_no_disco(caminho) is None
 
     a04.cor(_ctx(pac), {"uniq": UNIQ, "hex": "FF8000",
                         "tipo": "button", "evento": "click"}, PonteDeMentira())
@@ -511,13 +511,12 @@ def test_o_trilho_de_brilho_nao_grava_cor(pac, a04):
 
 def _rgb_que_saiu(ponte: PonteDeMentira) -> tuple:
     nome, args, _kwargs = ponte.chamadas[-1]
-    assert nome == "led_set_detalhado", ponte.chamadas
+    assert nome == "led_set_detalhado"
     return tuple(args[0])
 
 
 def test_o_trilho_manda_a_cor_do_disco_e_nao_a_luz_acesa(pac, a04):
-    _semear("regua", campos={"lightbar": list(FORA_DA_GUIA),
-                             "lightbar_brightness": 0.5})
+    _semear("regua", campos={"lightbar": list(FORA_DA_GUIA), "lightbar_brightness": 0.5})
     ponte = PonteDeMentira()
     a04.brilho(_ctx(pac, aceso={"lightbar_rgb": [20, 40, 90]}),
                {"uniq": UNIQ, "valor": "70", "tipo": "input", "evento": "change"},
@@ -528,8 +527,7 @@ def test_o_trilho_manda_a_cor_do_disco_e_nao_a_luz_acesa(pac, a04):
 
 
 def test_arrastar_dez_vezes_nao_escurece_a_cor(pac, a04):
-    _semear("regua", campos={"lightbar": list(FORA_DA_GUIA),
-                             "lightbar_brightness": 0.5})
+    _semear("regua", campos={"lightbar": list(FORA_DA_GUIA), "lightbar_brightness": 0.5})
     aceso = [20, 40, 90]
     for _ in range(10):
         ponte = PonteDeMentira()
@@ -540,7 +538,7 @@ def test_arrastar_dez_vezes_nao_escurece_a_cor(pac, a04):
         aceso = [max(0, min(255, int(c * 0.5))) for c in saiu]
 
     assert saiu == FORA_DA_GUIA
-    assert aceso == [20, 40, 90], "a barra escureceu de volta em volta"
+    assert aceso == [20, 40, 90]
 
 
 def test_a_cor_guardada_le_o_cru_e_devolve_none_quando_nao_ha(a04):
@@ -617,10 +615,7 @@ def _quando_sobe(brilhos: list[float], piso: float) -> list[float]:
 def _curva(base: str, ritmo: int, semente: int = 0, segundos: float = 24.0):
     efeito = _efeito(base, ritmo)
     n = int(segundos / PASSO_S)
-    return [
-        _brilho(fx.cor_no_instante(efeito, i * PASSO_S, 0, semente))
-        for i in range(n)
-    ]
+    return [_brilho(fx.cor_no_instante(efeito, i * PASSO_S, 0, semente)) for i in range(n)]
 
 
 def test_a_lista_tem_as_tres_novas_e_o_motor_sabe_desenhar_cada_uma() -> None:
@@ -629,7 +624,7 @@ def test_a_lista_tem_as_tres_novas_e_o_motor_sabe_desenhar_cada_uma() -> None:
     for base in BASES_DA_LUZ:
         texto = f"{base};FF0000;4" if base != "arco-iris" else f"{base};;4"
         efeito = ler_o_efeito_da_luz(texto)
-        assert efeito is not None, f"{base}: o perfil tem de aceitar a base"
+        assert efeito is not None
         cor = fx.cor_no_instante(efeito, 1.234)
         assert len(cor) == 3 and all(0 <= c <= 255 for c in cor)
 
@@ -638,7 +633,7 @@ def test_a_lista_tem_as_tres_novas_e_o_motor_sabe_desenhar_cada_uma() -> None:
 @pytest.mark.parametrize("ritmo", RITMOS)
 def test_nenhum_efeito_passa_de_tres_subidas_por_segundo(base: str, ritmo: int) -> None:
     subidas = _subidas(_quando_sobe(_curva(base, ritmo), PISO[base]))
-    assert subidas <= 3, f"{base} no ritmo {ritmo}: {subidas} subidas em 1 s"
+    assert subidas <= 3
 
 
 @pytest.mark.parametrize("base", sorted(PISO))
@@ -646,7 +641,7 @@ def test_todo_efeito_tem_piso_e_nunca_apaga_a_barra(base: str) -> None:
     for ritmo in RITMOS:
         curva = _curva(base, ritmo, segundos=12.0)
         piso = PISO[base]
-        assert min(curva) >= piso - 0.01, f"{base} no ritmo {ritmo}: {min(curva)}"
+        assert min(curva) >= piso - 0.01
         assert max(curva) > 0.95 or base == "chama"
 
 
@@ -674,7 +669,7 @@ def test_o_piscar_tem_borda_suave_de_150_ms() -> None:
             if subindo is not None and curva[i - 1] < noventa <= curva[i]:
                 durou.append(i * PASSO_S - subindo)
                 subindo = None
-        assert durou and min(durou) >= 0.10, f"ritmo {ritmo}: a subida levou {min(durou or [0])}"
+        assert durou and min(durou) >= 0.10
 
 
 @pytest.mark.parametrize("ritmo", RITMOS)
@@ -691,7 +686,7 @@ def test_o_piscar_troca_de_cor_so_com_a_luz_no_piso() -> None:
     for antes, depois in pairwise(vistas):
         if (antes[0] > 0) != (depois[0] > 0) and max(antes + depois) > 0.16 * 255:
             pytest.fail(f"a cor trocou no alto: {antes} -> {depois}")
-    assert {c[0] > 0 for c in vistas} == {True, False}, "as duas cores aparecem"
+    assert {c[0] > 0 for c in vistas} == {True, False}
 
 
 @pytest.mark.parametrize("ritmo", RITMOS)
@@ -703,7 +698,7 @@ def test_as_quatro_cores_do_arco_iris_no_mesmo_instante_ficam_a_mais_de_90(ritmo
         pior = min(
             estilos_de_jogo._distancia(a, b) for k, a in enumerate(quatro) for b in quatro[k + 1:]
         )
-        assert pior >= estilos_de_jogo.DISTANCIA_MINIMA, f"t={t}: {quatro}"
+        assert pior >= estilos_de_jogo.DISTANCIA_MINIMA
 
 
 def test_a_volta_do_arco_iris_dura_ao_menos_8_s_em_todo_ritmo() -> None:
@@ -717,7 +712,7 @@ def test_o_arco_iris_defasa_um_quarto_de_volta_por_controle() -> None:
     for posicao in range(1, 4):
         a = fx.cor_no_instante(efeito, 0.0, posicao)
         b = fx.cor_no_instante(efeito, posicao * volta / 4, 0)
-        assert all(abs(x - y) <= 1 for x, y in zip(a, b, strict=True)), (posicao, a, b)
+        assert all(abs(x - y) <= 1 for x, y in zip(a, b, strict=True))
 
 
 def test_a_chama_com_a_mesma_semente_da_a_mesma_curva() -> None:
@@ -725,7 +720,7 @@ def test_a_chama_com_a_mesma_semente_da_a_mesma_curva() -> None:
     b = _curva("chama", 6, semente=1234, segundos=12.0)
     c = _curva("chama", 6, semente=999, segundos=12.0)
     assert a == b
-    assert a != c, "outra semente passeia por outro caminho"
+    assert a != c
 
 
 def test_a_chama_fica_entre_06_e_10_e_muda_no_maximo_uma_vez_por_segundo() -> None:
@@ -745,9 +740,7 @@ def test_a_mare_anda_ate_30_graus_e_volta_ao_fim_do_periodo() -> None:
 @pytest.mark.parametrize("chave", sorted(set(estilos_de_jogo.POR_CHAVE) - estilos_de_jogo.SEM_COR))
 def test_a_mare_nao_aproxima_dois_controles_alem_da_distancia_minima(chave: str) -> None:
     base = estilos_de_jogo.as_quatro(chave)
-    piso = min(
-        estilos_de_jogo._distancia(a, b) for i, a in enumerate(base) for b in base[i + 1:]
-    )
+    piso = min(estilos_de_jogo._distancia(a, b) for i, a in enumerate(base) for b in base[i + 1:])
     chao = min(estilos_de_jogo.DISTANCIA_MINIMA, piso)
     amplitude = fx.amplitude_da_mare(base)
     for i in range(0, 161):
@@ -758,7 +751,7 @@ def test_a_mare_nao_aproxima_dois_controles_alem_da_distancia_minima(chave: str)
         pior = min(
             estilos_de_jogo._distancia(a, b) for k, a in enumerate(agora) for b in agora[k + 1:]
         )
-        assert pior >= chao - 3, f"{chave} t={t}: {pior} < {chao}"
+        assert pior >= chao - 3
 
 
 def test_a_mare_inteira_aproximaria_os_controles_de_algum_estilo() -> None:
@@ -814,7 +807,7 @@ def test_o_plano_encurta_a_mare_de_quem_se_aproximaria_dos_outros() -> None:
     )
     assert len(plano) == 4
     assert all(p.amplitude < 1.0 for p in plano.values())
-    assert len({p.amplitude for p in plano.values()}) == 1, "os quatro andam o mesmo ângulo"
+    assert len({p.amplitude for p in plano.values()}) == 1
 
 
 def _tocar(
@@ -856,7 +849,7 @@ def _quando_sobe_em_quadros(escritos: list[tuple[float, RGB]]) -> list[float]:
 
 def test_o_motor_anima_o_piscar_do_ritmo_10_com_tres_subidas_por_segundo() -> None:
     _saltos, subidas = _saltos_e_subidas(_tocar("piscar;FF0000;10", 6.0))
-    assert subidas == 3, "o piscar do ritmo 10 sobe 3 vezes por segundo, o teto WCAG"
+    assert subidas == 3
 
 
 def test_o_arco_iris_do_motor_mostra_uma_cor_por_controle() -> None:
@@ -889,7 +882,7 @@ def test_quem_entra_depois_segue_o_relogio_da_mesa(base: str, atraso: float) -> 
             fx.cor_no_instante(efeito, atraso, dele.posicao, dele.semente, dele.amplitude),
             dele.brilho,
         )
-        assert quadros[uniq] == esperado, (uniq, quadros[uniq], esperado)
+        assert quadros[uniq] == esperado
 
 
 sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
@@ -933,7 +926,7 @@ def test_ao_som_esta_fora_das_oito_que_se_criam_e_o_perfil_a_le() -> None:
     assert BASES_DO_SOM_DA_LUZ == ("ao-som",)
     assert "ao-som" in TODAS_AS_BASES_DA_LUZ
     assert ler_o_efeito_da_luz("ao-som;FF8000;5") == EfeitoDaLuz("ao-som", ((255, 128, 0),), 5)
-    assert ler_o_efeito_da_luz("ao-som;;5") is None, "os graves levam a cor escolhida"
+    assert ler_o_efeito_da_luz("ao-som;;5") is None
     assert fx.cor_no_instante(EfeitoDaLuz("ao-som", (LARANJA,), 5), 3.0) == LARANJA
 
 
@@ -942,11 +935,11 @@ def test_um_som_em_pulsos_da_brilho_que_sobe_e_desce_e_nunca_preto() -> None:
     pulsos = ([1.0] * 30 + [0.0] * 60) * 3
     quadros = _tocar_g4(estado, pulsos)
     brilho = [max(q) / 255 for q in quadros]
-    assert max(brilho) > 0.95, "o pulso leva a barra à cor cheia"
-    assert min(brilho) < 0.4, "e entre pulsos a barra volta para perto do piso"
-    assert min(brilho) >= fx.PISO_DO_ACENDE - 0.01, "mas nunca preta"
+    assert max(brilho) > 0.95
+    assert min(brilho) < 0.4
+    assert min(brilho) >= fx.PISO_DO_ACENDE - 0.01
     assert all(q != (0, 0, 0) for q in quadros)
-    assert len(_subidas_g4(brilho)) == 3, "uma subida por pulso"
+    assert len(_subidas_g4(brilho)) == 3
 
 
 def test_o_brilho_sobe_depressa_e_desce_devagar() -> None:
@@ -956,8 +949,8 @@ def test_o_brilho_sobe_depressa_e_desce_devagar() -> None:
     descendo = [max(q) / 255 for q in [estado.andar(fx.Entrada(som=(0.0, 0.0)), (40 + i) * PASSO_S_G4)
                                        for i in range(120)]]
     desce = next(i for i, b in enumerate(descendo) if b <= 0.4) * PASSO_S_G4
-    assert sobe < 0.3, sobe
-    assert desce > 2 * sobe, (sobe, desce)
+    assert sobe < 0.3
+    assert desce > 2 * sobe
 
 
 def test_a_cauda_encurta_com_o_ritmo() -> None:
@@ -971,8 +964,8 @@ def test_os_graves_deixam_a_cor_escolhida_e_os_agudos_a_puxam_para_o_branco() ->
     cor_g = _tocar_g4(graves, cheio, agudos=0.0)[-1]
     cor_a = _tocar_g4(agudos, cheio, agudos=1.0)[-1]
     assert cor_g == LARANJA
-    assert cor_a[2] > 120 and cor_a[1] > cor_g[1], "os agudos esbranquiçam"
-    assert cor_a != (255, 255, 255), "mas a barra não vira só branca"
+    assert cor_a[2] > 120 and cor_a[1] > cor_g[1]
+    assert cor_a != (255, 255, 255)
 
 
 def test_a_cor_dos_agudos_nao_pisca_a_cada_pancada() -> None:
@@ -980,7 +973,7 @@ def test_a_cor_dos_agudos_nao_pisca_a_cada_pancada() -> None:
     entradas = [(1.0, 1.0 if (i // 7) % 2 else 0.0) for i in range(240)]
     quadros = [estado.andar(fx.Entrada(som=e), i * PASSO_S_G4) for i, e in enumerate(entradas)]
     saltos = [abs(a[2] - b[2]) for a, b in pairwise(quadros)]
-    assert max(saltos) < 25, max(saltos)
+    assert max(saltos) < 25
 
 
 @pytest.mark.parametrize(("ligados", "desligados"), [(3, 9), (2, 4), (4, 4)])
@@ -989,8 +982,8 @@ def test_batida_rapida_nao_passa_de_tres_subidas_por_segundo(ligados: int, desli
     batida = ([1.0] * ligados + [0.0] * desligados) * 40
     brilho = [max(q) / 255 for q in _tocar_g4(estado, batida)]
     sobe = _subidas_g4(brilho)
-    assert sobe, "ainda acompanha a batida (não congela)"
-    assert _mais_em_um_segundo(sobe) <= 3, sobe
+    assert sobe
+    assert _mais_em_um_segundo(sobe) <= 3
 
 
 def test_o_teto_de_tres_subidas_vale_mesmo_se_a_suavizacao_do_nivel_ficar_instantanea(
@@ -1001,12 +994,12 @@ def test_o_teto_de_tres_subidas_vale_mesmo_se_a_suavizacao_do_nivel_ficar_instan
     com_teto = fx.AoSom(LARANJA, 10)
     brilho = [max(q) / 255 for q in _tocar_g4(com_teto, batida)]
     assert _mais_em_um_segundo(_subidas_g4(brilho)) <= 3
-    assert max(brilho) - min(brilho) > 0.1, "e ainda acompanha"
+    assert max(brilho) - min(brilho) > 0.1
     solto = fx.AoSom(LARANJA, 10)
     monkeypatch.setattr(solto, "_brilho", SimpleNamespace(
         andar=lambda curso, _agora: fx.brilho_do_acende(curso)))
     sem_teto = [max(q) / 255 for q in _tocar_g4(solto, batida)]
-    assert _mais_em_um_segundo(_subidas_g4(sem_teto)) > 3, "a régua enxerga a batida sem o teto"
+    assert _mais_em_um_segundo(_subidas_g4(sem_teto)) > 3
 
 
 def test_sem_leitura_a_luz_desce_ao_piso_e_nao_apaga() -> None:
@@ -1021,7 +1014,7 @@ def test_cada_controle_tem_o_estado_dele() -> None:
     a, b = fx.AoSom(LARANJA, 5), fx.AoSom((0, 128, 255), 5)
     _tocar_g4(a, [1.0] * 40)
     quieto = _tocar_g4(b, [0.0] * 40)[-1]
-    assert max(quieto) / 255 < 0.3, "o som que fez o A subir não acende o B parado"
+    assert max(quieto) / 255 < 0.3
 
 
 def _pcm(frequencia: float, amplitude: float, segundos: float, fase: float = 0.0) -> bytes:
@@ -1041,8 +1034,8 @@ def test_um_grave_e_um_agudo_se_separam_pelos_agudos() -> None:
     agudo = som.Medidor().alimentar(_pcm(3500.0, 0.5, 0.5))
     medio = som.Medidor().alimentar(_pcm(700.0, 0.5, 0.5))
     assert grave is not None and agudo is not None and medio is not None
-    assert grave[1] < 0.1, grave
-    assert agudo[1] > 0.5, agudo
+    assert grave[1] < 0.1
+    assert agudo[1] > 0.5
     assert medio[1] < agudo[1]
 
 
@@ -1051,7 +1044,7 @@ def test_o_volume_da_maquina_nao_muda_o_nivel() -> None:
     n_alto = alto.alimentar(_pcm(300.0, 0.8, 1.0))
     n_baixo = baixo.alimentar(_pcm(300.0, 0.08, 1.0))
     assert n_alto is not None and n_baixo is not None
-    assert n_alto[0] == pytest.approx(n_baixo[0], abs=0.1), (n_alto, n_baixo)
+    assert n_alto[0] == pytest.approx(n_baixo[0], abs=0.1)
     assert n_baixo[0] > 0.8
 
 
@@ -1061,7 +1054,7 @@ def test_um_pulso_forte_depois_de_um_fraco_sobe_o_nivel() -> None:
     fraco = analise.alimentar(_pcm(300.0, 0.1, 0.2))
     forte = analise.alimentar(_pcm(300.0, 0.6, 0.2))
     assert fraco is not None and forte is not None
-    assert forte[0] > fraco[0] + 0.5, (fraco, forte)
+    assert forte[0] > fraco[0] + 0.5
 
 
 def test_bytes_em_pedacos_dao_a_mesma_medida_do_bloco_inteiro() -> None:
@@ -1144,12 +1137,12 @@ def test_a_leitura_abre_so_o_monitor_entrega_a_medida_e_fecha_o_fluxo() -> None:
     leitura.abrir()
     leitura.abrir()
     assert _esperar(lambda: leitura.nivel() is not None)
-    assert abertas == [som.FONTE_DO_MONITOR], "uma abertura, só do monitor"
+    assert abertas == [som.FONTE_DO_MONITOR]
     medida = leitura.nivel()
     assert medida is not None and medida[0] > 0.5
     leitura.fechar()
     leitura.fechar()
-    assert fluxo.parou.is_set(), "fechar termina o parec"
+    assert fluxo.parou.is_set()
     assert leitura.nivel() is None and not leitura.aberto
 
 
@@ -1202,8 +1195,7 @@ def _plano(texto: str, uniqs: list[str] | None = None) -> dict[str, luz.PlanoDoC
 
 def _laco(fonte: _SomDeMentira) -> tuple[luz.LuzAnimada, dict[str, list[RGB]]]:
     saiu: dict[str, list[RGB]] = {}
-    laco = luz.LuzAnimada(lambda u, c: saiu.setdefault(u, []).append(c), lambda u: None,
-                          som=fonte)
+    laco = luz.LuzAnimada(lambda u, c: saiu.setdefault(u, []).append(c), lambda u: None, som=fonte)
     return laco, saiu
 
 
@@ -1211,14 +1203,14 @@ def test_o_laco_abre_o_som_quando_um_controle_entra_e_fecha_quando_o_ultimo_sai(
     fonte = _SomDeMentira()
     laco, _ = _laco(fonte)
     laco.tique(100.0, _plano("respirar;FF8000;5"))
-    assert (fonte.abriu, fonte.fechou) == (0, 0), "outro efeito não abre o som"
+    assert (fonte.abriu, fonte.fechou) == (0, 0)
     for i in range(5):
         laco.tique(101.0 + i / 30, _plano("ao-som;FF8000;5", JOGADORES[:2]))
-    assert (fonte.abriu, fonte.fechou) == (1, 0), "dois controles no efeito, uma abertura"
+    assert (fonte.abriu, fonte.fechou) == (1, 0)
     laco.tique(102.0, _plano("ao-som;FF8000;5", JOGADORES[1:2]))
-    assert (fonte.abriu, fonte.fechou) == (1, 0), "enquanto um ainda toca, segue aberto"
+    assert (fonte.abriu, fonte.fechou) == (1, 0)
     laco.tique(103.0, _plano("respirar;FF8000;5"))
-    assert (fonte.abriu, fonte.fechou) == (1, 1), "o último saiu: fecha"
+    assert (fonte.abriu, fonte.fechou) == (1, 1)
     laco.tique(104.0, _plano("respirar;FF8000;5"))
     assert (fonte.abriu, fonte.fechou) == (1, 1)
 
@@ -1227,7 +1219,7 @@ def test_parar_tudo_e_controle_calado_fecham_o_som() -> None:
     fonte = _SomDeMentira()
     laco, _ = _laco(fonte)
     laco.tique(100.0, _plano("ao-som;FF8000;5"), calados=frozenset(JOGADORES[:1]))
-    assert fonte.abriu == 0, "quem está calado não toca, então o som não abre"
+    assert fonte.abriu == 0
     laco.tique(101.0, _plano("ao-som;FF8000;5"))
     assert fonte.abriu == 1
     laco.parar_tudo()
@@ -1252,7 +1244,7 @@ def test_o_laco_pinta_pelo_som_e_a_falha_do_som_nao_derruba() -> None:
             raise RuntimeError("sem servidor de som")
 
     quebrado, _ = _laco(_Quebrada())
-    assert quebrado.tique(100.0, plano) == 1, "a luz sai mesmo sem som"
+    assert quebrado.tique(100.0, plano) == 1
 
 
 def test_dois_controles_pintam_cada_um_na_sua_cor_com_o_mesmo_som() -> None:
@@ -1274,7 +1266,7 @@ def test_o_daemon_sobe_o_laco_com_a_leitura_de_producao() -> None:
 
     laco = asyncio.run(subir())
     assert isinstance(laco._som, som.EnergiaDoSom)
-    assert not laco._som.aberto, "sem controle no efeito, o som nem abre"
+    assert not laco._som.aberto
 
 
 def _ctx_g4(n: int = 1) -> Any:
@@ -1295,7 +1287,7 @@ def _gesto(nome: str) -> Any:
     import pacotes
 
     gesto = pacotes.gesto_da_pagina("04-iluminacao.html", nome)
-    assert gesto is not None, nome
+    assert gesto is not None
     return gesto
 
 
@@ -1308,7 +1300,7 @@ def test_escolher_ao_som_grava_o_texto_com_a_cor_do_controle_e_a_lista_o_reconhe
     cor = a04.pacote(_ctx_g4(n))["colunas"][uniq]["hex"].lstrip("#").upper()
     _gesto("efeito-da-luz")(_ctx_g4(n), {"uniq": uniq, "valor": "base:ao-som"}, None)
     guardado = o_computador().controles[uniq.replace(":", "")].leds.efeito
-    assert guardado == f"ao-som;{cor};5", guardado
+    assert guardado == f"ao-som;{cor};5"
     coluna = a04.pacote(_ctx_g4(n))["colunas"][uniq]
     assert coluna[a04.CAMPO_DO_EFEITO] == "base:ao-som"
     assert coluna[a04.CAMPO_DA_DICA_DO_EFEITO] == a04.DICA_DA_BASE["ao-som"]
@@ -1344,8 +1336,8 @@ def test_as_quatro_bases_de_ambiente_estao_no_perfil_e_as_de_dado_puro_nao_levam
     assert ler_o_efeito_da_luz("cor-da-bateria;;5") == EfeitoDaLuz("cor-da-bateria", (), 5)
     assert ler_o_efeito_da_luz("cor-da-temperatura;;5") == EfeitoDaLuz("cor-da-temperatura", (), 5)
     assert {"cor-da-bateria", "cor-da-temperatura"} <= set(BASES_SEM_COR_DA_LUZ)
-    assert not {"aurora", "estrelas"} & set(BASES_SEM_COR_DA_LUZ), "essas duas levam a cor"
-    assert ler_o_efeito_da_luz("aurora;;5") is None, "sem cor a Aurora não tem de onde partir"
+    assert not {"aurora", "estrelas"} & set(BASES_SEM_COR_DA_LUZ)
+    assert ler_o_efeito_da_luz("aurora;;5") is None
 
 
 def test_sem_o_dado_vivo_cada_base_cai_numa_cor_que_nao_e_preta() -> None:
@@ -1353,23 +1345,23 @@ def test_sem_o_dado_vivo_cada_base_cai_numa_cor_que_nao_e_preta() -> None:
                   "cor-da-temperatura;;5"):
         efeito = ler_o_efeito_da_luz(texto)
         assert efeito is not None
-        assert max(fx.cor_no_instante(efeito, 3.0)) > 0, texto
+        assert max(fx.cor_no_instante(efeito, 3.0)) > 0
 
 
 def test_a_aurora_com_uma_cor_vai_aos_vizinhos_do_usuario_e_volta() -> None:
     efeito = EfeitoDaLuz("aurora", (LARANJA,), 5)
     assert fx.cores_da_aurora(efeito.cores)[0] == LARANJA
-    assert len(set(fx.cores_da_aurora(efeito.cores))) == 3, "a cor e os dois vizinhos"
+    assert len(set(fx.cores_da_aurora(efeito.cores))) == 3
     periodo = fx.periodo_da_aurora_s(5)
     cores = {fx.cor_da_aurora(efeito, periodo * i / 24) for i in range(24)}
-    assert len(cores) > 12, "passa por muitas cores intermediárias"
-    assert fx.cor_da_aurora(efeito, 0.0) == fx.cor_da_aurora(efeito, periodo), "fecha o ciclo"
+    assert len(cores) > 12
+    assert fx.cor_da_aurora(efeito, 0.0) == fx.cor_da_aurora(efeito, periodo)
 
 
 def test_a_aurora_passa_pelas_cores_escolhidas_ate_tres_em_ordem() -> None:
     vermelho, verde, azul, branco = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
     efeito = EfeitoDaLuz("aurora", (vermelho, verde, azul, branco), 5)
-    assert fx.cores_da_aurora(efeito.cores) == (vermelho, verde, azul), "a quarta não entra"
+    assert fx.cores_da_aurora(efeito.cores) == (vermelho, verde, azul)
     periodo = fx.periodo_da_aurora_s(5)
     assert fx.cor_da_aurora(efeito, 0.0) == vermelho
     assert fx.cor_da_aurora(efeito, periodo / 3) == verde
@@ -1389,7 +1381,7 @@ def test_a_aurora_nunca_e_preta_e_nunca_pisca(ritmo: int) -> None:
     quadros = [fx.cor_da_aurora(efeito, i * PASSO_S_G5) for i in range(int(2 * periodo / PASSO_S_G5))]
     assert all(max(q) > 0 for q in quadros)
     saltos = [max(abs(a[k] - b[k]) for k in range(3)) for a, b in pairwise(quadros)]
-    assert max(saltos) <= 12, "a cor anda em linha reta, sem salto"
+    assert max(saltos) <= 12
 
 
 def test_a_aurora_nunca_e_preta_nem_com_a_cor_escolhida_preta() -> None:
@@ -1400,8 +1392,8 @@ def test_a_aurora_nunca_e_preta_nem_com_a_cor_escolhida_preta() -> None:
 def test_cada_controle_anda_um_oitavo_de_ciclo_atras_do_anterior() -> None:
     efeito = EfeitoDaLuz("aurora", ((255, 0, 0), (0, 0, 255)), 5)
     quatro = [fx.cor_no_instante(efeito, 10.0, posicao=p) for p in range(4)]
-    assert len(set(quatro)) == 4, quatro
-    assert "aurora" in fx.BASES_DO_RELOGIO_COMUM, "a mesa conta pelo mesmo relógio"
+    assert len(set(quatro)) == 4
+    assert "aurora" in fx.BASES_DO_RELOGIO_COMUM
 
 
 def test_a_escala_da_bateria_e_verde_cheia_amarela_na_metade_e_vermelha_no_fim() -> None:
@@ -1410,27 +1402,26 @@ def test_a_escala_da_bateria_e_verde_cheia_amarela_na_metade_e_vermelha_no_fim()
     assert fx.cor_da_carga(10) == (255, 0, 0)
     assert fx.cor_da_carga(3) == (255, 0, 0)
     matizes = [fx.matiz_da_carga(p) for p in range(0, 101, 5)]
-    assert matizes == sorted(matizes), "mais carga nunca é mais vermelho"
+    assert matizes == sorted(matizes)
     meio = fx.cor_da_carga(30)
-    assert 0 < meio[1] < 255 and meio[0] == 255, "entre o vermelho e o amarelo anda em linha reta"
+    assert 0 < meio[1] < 255 and meio[0] == 255
 
 
 def test_a_cor_da_bateria_segue_a_carga_do_proprio_controle() -> None:
     cheio, quase_no_fim = fx.CorDaBateria(), fx.CorDaBateria()
     assert cheio.andar(fx.Entrada(carga=(100, "descarregando")), 1.0) == (0, 255, 0)
     assert quase_no_fim.andar(fx.Entrada(carga=(8, "descarregando")), 1.0) == (255, 0, 0)
-    assert cheio.andar(fx.Entrada(carga=(100, "descarregando")), 2.0) == (0, 255, 0), \
-        "a carga do outro não mexe nesta"
+    assert cheio.andar(fx.Entrada(carga=(100, "descarregando")), 2.0) == (0, 255, 0)
 
 
 def test_sem_carga_lida_fica_no_neutro_e_uma_leitura_que_falha_segura_a_ultima() -> None:
     estado = fx.CorDaBateria()
     assert estado.sem_leitura
     assert estado.andar(fx.Entrada(), 0.0) == fx.COR_SEM_LEITURA
-    assert max(fx.COR_SEM_LEITURA) > 0, "o neutro não é preto"
+    assert max(fx.COR_SEM_LEITURA) > 0
     estado.andar(fx.Entrada(carga=(60, "descarregando")), 1.0)
     antes = estado.andar(fx.Entrada(), 2.0)
-    assert antes == estado.andar(fx.Entrada(carga=(None, None)), 3.0), "segura a última"
+    assert antes == estado.andar(fx.Entrada(carga=(None, None)), 3.0)
     assert not estado.sem_leitura and antes != fx.COR_SEM_LEITURA
 
 
@@ -1438,14 +1429,14 @@ def test_carregando_a_bateria_respira_devagar_sem_apagar_e_sem_passar_de_tres_po
     estado = fx.CorDaBateria()
     quadros = [estado.andar(fx.Entrada(carga=(70, "carregando")), i * PASSO_S_G5) for i in range(900)]
     brilho = [max(q) / 255 for q in quadros]
-    assert min(brilho) >= fx.PISO_DO_ACENDE - 0.01, "nunca preta"
-    assert max(brilho) - min(brilho) > 0.5, "e a respiração se vê"
+    assert min(brilho) >= fx.PISO_DO_ACENDE - 0.01
+    assert max(brilho) - min(brilho) > 0.5
     subidas = sum(1 for a, b in pairwise(brilho) if a < 0.6 <= b)
-    assert subidas / 30 <= 3, "no máximo três por segundo"
+    assert subidas / 30 <= 3
     parada = fx.CorDaBateria()
     fixas = {parada.andar(fx.Entrada(carga=(70, "descarregando")), i * PASSO_S_G5)
              for i in range(60)}
-    assert len(fixas) == 1, "descarregando a cor fica parada"
+    assert len(fixas) == 1
 
 
 def test_a_escala_do_calor_vai_do_azul_ao_vermelho() -> None:
@@ -1453,7 +1444,7 @@ def test_a_escala_do_calor_vai_do_azul_ao_vermelho() -> None:
     assert fx.cor_do_calor(1.0) == (255, 0, 0)
     assert fx.cor_do_calor(-3.0) == (0, 0, 255) and fx.cor_do_calor(9.0) == (255, 0, 0)
     vermelho = [fx.cor_do_calor(c / 10)[0] for c in range(11)]
-    assert vermelho == sorted(vermelho), "mais calor nunca é mais azul"
+    assert vermelho == sorted(vermelho)
 
 
 def test_o_calor_chega_alisado_e_a_cor_nunca_salta() -> None:
@@ -1461,8 +1452,8 @@ def test_o_calor_chega_alisado_e_a_cor_nunca_salta() -> None:
     estado.andar(fx.Entrada(calor=0.0), 0.0)
     quadros = [estado.andar(fx.Entrada(calor=1.0), (i + 1) * PASSO_S_G5) for i in range(150)]
     saltos = [max(abs(a[k] - b[k]) for k in range(3)) for a, b in pairwise(quadros)]
-    assert max(saltos) < 40, max(saltos)
-    assert quadros[0] != (255, 0, 0) and quadros[-1][0] > 200, "anda para o calor novo"
+    assert max(saltos) < 40
+    assert quadros[0] != (255, 0, 0) and quadros[-1][0] > 200
     assert all(max(q) > 0 for q in quadros)
 
 
@@ -1472,7 +1463,7 @@ def test_sem_sensor_a_temperatura_nao_inventa_um_numero() -> None:
     assert estado.andar(fx.Entrada(), 0.0) == fx.COR_SEM_LEITURA
     estado.andar(fx.Entrada(calor=0.5), 1.0)
     assert not estado.sem_leitura
-    assert estado.andar(fx.Entrada(), 2.0) != fx.COR_SEM_LEITURA, "a que falha segura a última"
+    assert estado.andar(fx.Entrada(), 2.0) != fx.COR_SEM_LEITURA
 
 
 def _hwmon(raiz: pathlib.Path, pasta: str, chip: str, **temps: dict[str, int]) -> None:
@@ -1491,7 +1482,7 @@ def test_descobre_o_processador_e_a_placa_de_video_pelo_nome_do_chip(
     _hwmon(tmp_path, "hwmon2", "nvme", temp1={"input": 80000, "crit": 84000})
     _hwmon(tmp_path, "hwmon3", "acpitz", temp1={"input": 80000, "crit": 99000})
     achados = calor.descobrir(tmp_path)
-    assert {s.chip for s in achados} == {"k10temp", "amdgpu"}, "disco e ACPI não entram"
+    assert {s.chip for s in achados} == {"k10temp", "amdgpu"}
 
 
 def test_o_limite_vem_do_proprio_sensor_e_muda_de_maquina_para_maquina(
@@ -1511,7 +1502,7 @@ def test_sem_crit_vale_o_max_e_sem_nenhum_dos_dois_o_sensor_e_ignorado(
     _hwmon(tmp_path, "hwmon0", "coretemp", temp1={"input": 60000, "max": 100000},
            temp2={"input": 60000})
     achados = calor.descobrir(tmp_path)
-    assert [s.limite_c for s in achados] == [100.0], "o sensor sem limite não adivinha um"
+    assert [s.limite_c for s in achados] == [100.0]
     assert calor.calor_da_maquina(tmp_path / "nao-existe") is None
 
 
@@ -1524,8 +1515,7 @@ def test_o_ryzen_que_nao_declara_limite_usa_o_tctl_maximo_documentado_do_chip(
     assert calor.calor_da_maquina(tmp_path) == pytest.approx(
         (73.625 - calor.FRIO_C) / (95.0 - calor.FRIO_C))
     _hwmon(tmp_path, "hwmon3", "zenpower", temp1={"input": 60000, "crit": 85000})
-    assert {s.limite_c for s in calor.descobrir(tmp_path) if s.chip == "zenpower"} == {85.0}, (
-        "o limite declarado vence o documentado")
+    assert {s.limite_c for s in calor.descobrir(tmp_path) if s.chip == "zenpower"} == {85.0}
 
 
 def test_o_leitor_do_calor_redescobre_quando_o_sensor_some(tmp_path: pathlib.Path) -> None:
@@ -1559,7 +1549,7 @@ def test_o_leitor_do_calor_guarda_a_leitura_por_dois_segundos(tmp_path: pathlib.
     primeiro = leitor.calor()
     (tmp_path / "hwmon0" / "temp1_input").write_text("90000\n")
     relogio[0] += 1.0
-    assert leitor.calor() == primeiro, "ainda vale a leitura guardada"
+    assert leitor.calor() == primeiro
     relogio[0] += calor.VALIDADE_S
     assert leitor.calor() != primeiro and leitor.calor() is not None
 
@@ -1575,7 +1565,7 @@ def test_nenhuma_luzinha_acende_mais_de_tres_vezes_por_segundo(ritmo: int) -> No
     for lampada in range(5):
         acesa = [bool(q.luzinhas and q.luzinhas[lampada]) for q in quadros]
         subidas = [i * PASSO_S_G5 for i, (a, b) in enumerate(pairwise(acesa)) if b and not a]
-        assert subidas, f"a luzinha {lampada} cintila"
+        assert subidas
         for i, inicio in enumerate(subidas):
             assert sum(1 for t in subidas[i:] if t - inicio < 1.0 - 1e-6) <= 3
 
@@ -1584,7 +1574,7 @@ def test_uma_cintilada_acende_de_uma_a_tres_luzinhas_e_o_numero_volta_entre_o_us
     quadros = _estrelas(5)
     cintiladas = [q.luzinhas for q in quadros if q.luzinhas is not None]
     assert cintiladas and all(1 <= sum(c) <= 3 for c in cintiladas)
-    assert any(q.luzinhas is None for q in quadros), "entre uma e outra volta o número do jogador"
+    assert any(q.luzinhas is None for q in quadros)
     fases = [q.luzinhas is None for q in quadros]
     assert any(a != b for a, b in pairwise(fases))
 
@@ -1599,9 +1589,9 @@ def test_a_barra_das_estrelas_fica_baixa_nunca_preta_e_anda_sem_salto() -> None:
     quadros = _estrelas(5)
     barra = [q.cor for q in quadros]
     assert all(max(c) > 0 for c in barra)
-    assert max(max(c) for c in barra) < 200, "a barra acompanha baixinho, a estrela é a luzinha"
+    assert max(max(c) for c in barra) < 200
     saltos = [max(abs(a[k] - b[k]) for k in range(3)) for a, b in pairwise(barra)]
-    assert max(saltos) <= 20, max(saltos)
+    assert max(saltos) <= 20
 
 
 def test_o_ritmo_das_estrelas_estica_os_tempos() -> None:
@@ -1659,7 +1649,7 @@ def test_as_estrelas_saem_num_quadro_so_com_a_barra_e_as_luzinhas() -> None:
     plano = _plano("estrelas;FF8000;5", JOGADORES[:2])
     for i in range(300):
         laco.tique(100.0 + i * PASSO_S_G5, plano)
-    assert quadros and not barra, "o quadro único leva tudo; a barra avulsa não é chamada"
+    assert quadros and not barra
     assert {u for u, _, _ in quadros} == set(JOGADORES[:2])
     assert any(lz is not None for _, _, lz in quadros)
     assert any(lz is None for _, _, lz in quadros)
@@ -1671,7 +1661,7 @@ def test_o_quadro_das_estrelas_so_sai_quando_muda() -> None:
     plano = _plano("estrelas;FF8000;1")
     laco.tique(100.0, plano)
     laco.tique(100.0 + PASSO_S_G5, plano)
-    assert len(quadros) == 1, "dois tiques iguais, um quadro"
+    assert len(quadros) == 1
 
 
 def test_sair_das_estrelas_no_meio_da_cintilada_devolve_o_numero_do_jogador() -> None:
@@ -1681,13 +1671,13 @@ def test_sair_das_estrelas_no_meio_da_cintilada_devolve_o_numero_do_jogador() ->
     while not (quadros and quadros[-1][2] is not None):
         agora += PASSO_S_G5
         laco.tique(agora, estrelas)
-        assert agora < 130.0, "as Estrelas nunca cintilaram"
+        assert agora < 130.0
     quadros.clear()
     aurora = _plano("aurora;FF8000;5")
     for i in range(1, 4):
         laco.tique(agora + i * 2.0, aurora)
-    assert [lz for _, _, lz in quadros] == [None], "o número volta uma vez, junto com a barra"
-    assert barra, "depois do número, a Aurora segue pela barra"
+    assert [lz for _, _, lz in quadros] == [None]
+    assert barra
 
 
 def test_a_aurora_pinta_so_a_barra_pelo_escritor_de_sempre() -> None:
@@ -1726,7 +1716,7 @@ def test_o_leitor_de_producao_le_a_carga_de_cada_controle_pelo_endereco_dele() -
     ]))
     assert leitor(JOGADORES[0], "cor-da-bateria").carga == (90, "descarregando")
     assert leitor(JOGADORES[1], "cor-da-bateria").carga == (7, "carregando")
-    assert leitor(JOGADORES[2], "cor-da-bateria").carga is None, "controle que não veio: sem carga"
+    assert leitor(JOGADORES[2], "cor-da-bateria").carga is None
 
 
 def test_o_leitor_de_producao_le_o_calor_do_hwmon(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1821,7 +1811,7 @@ def test_o_quadro_das_estrelas_leva_barra_e_luzinhas_juntas_no_cabo_e_no_radio(i
     assert nos[mac.upper()].numeros[-1] == luzes
     if indice >= 2:
         quadros = [r for r in handles[indice].escritos if r[0] == 0x31]
-        assert len(quadros) == 1, "dois reports custariam quatro fatias de rádio"
+        assert len(quadros) == 1
         cor, bits = _no_0x31(quadros[0])
         assert cor == (10, 20, 30) and bits & 0b00101 == 0b00101 and bits & 0b11010 == 0
 
@@ -1903,7 +1893,7 @@ def test_trocar_a_cor_leva_a_aurora_e_as_estrelas_junto_mas_nao_a_bateria() -> N
                            ("cor-da-bateria", "cor-da-bateria;;5")):
         _gesto("efeito-da-luz")(_ctx_g5(), {"uniq": JOGADORES[0], "valor": f"base:{base}"}, None)
         a04.cor(_ctx_g5(), {"uniq": JOGADORES[0], "hex": "FF8000"}, _Ponte())
-        assert o_computador().controles["aabbcc000001"].leds.efeito == esperado, base
+        assert o_computador().controles["aabbcc000001"].leds.efeito == esperado
 
 
 INTERFACE = RAIZ / "src" / "hefesto_dualsense4unix" / "interface"
@@ -2036,7 +2026,7 @@ def test_o_tom_de_uma_peca_nao_depende_do_brilho_de_outra(nome: str) -> None:
 def test_a_repetida_e_o_global_cedem_pelo_tom() -> None:
     saida = cores_sem_colisao(_pecas(MESA_SEM_PALETA, False))
     for uniq in (UNIQS[1], UNIQS[2]):
-        assert not lc._mesmo_tom(saida[uniq], saida[UNIQS[0]]), saida
+        assert not lc._mesmo_tom(saida[uniq], saida[UNIQS[0]])
 
 
 def _provider(ranks: dict[str, int]) -> Any:
@@ -2078,14 +2068,12 @@ def _fosseis_da_tela(escolhas: tuple[Escolha, ...]) -> frozenset[str]:
     from pacotes import Contexto
     from pacotes import a04_iluminacao as a04
 
-    conectados = [{"uniq": e.uniq, "player_slot": e.numero, "connected": True}
-                  for e in escolhas]
+    conectados = [{"uniq": e.uniq, "player_slot": e.numero, "connected": True} for e in escolhas]
     controllers: dict[str, Any] = {}
     for e in escolhas:
         if e.cor is None:
             continue
-        leds: dict[str, Any] = {"lightbar": list(e.cor),
-                                "lightbar_brightness": e.brilho}
+        leds: dict[str, Any] = {"lightbar": list(e.cor), "lightbar_brightness": e.brilho}
         if isinstance(e.procedencia, int):
             leds["lightbar_para_o_numero"] = e.procedencia
         controllers[a04.chave_do_override(e.uniq)] = {"leds": leds}
@@ -2112,8 +2100,7 @@ def test_a_tela_e_o_daemon_dizem_o_mesmo_fossil(nome: str) -> None:
 
 def test_o_legado_da_cor_de_outro_numero_e_fossil_em_todo_brilho() -> None:
     for brilho in (0.99, 1.0):
-        variada = tuple(replace(e, brilho=brilho) if e.numero == 4 else e
-                        for e in MESA_DAS_0124)
+        variada = tuple(replace(e, brilho=brilho) if e.numero == 4 else e for e in MESA_DAS_0124)
         assert UNIQS[2] in _fosseis_do_daemon(variada)
 
 
@@ -2144,8 +2131,7 @@ def registro(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     def leitor(uniq: str) -> Any:
         perguntas.append(uniq)
         if uniq in (BRANCO_ID, BRANCO_ID_2):
-            return cp.IdentidadeDeFabrica(serial="DUBLE00##########",
-                                          cor=cp.cor_do_nome("White"))
+            return cp.IdentidadeDeFabrica(serial="DUBLE00##########", cor=cp.cor_do_nome("White"))
         return cp.IdentidadeDeFabrica(serial="DUBLE01##########", cor=None)
 
     monkeypatch.setattr(cp, "ler_identidade_pelo_cabo", leitor)
@@ -2218,14 +2204,14 @@ def test_o_degrau_4_da_tela_diz_o_mesmo_que_o_provider(registro: Any) -> None:
         })
     ctx = Contexto(state={}, mesa=[], conectados=conectados, estados={})
     for c in conectados:
-        assert a04._a_cor_de_agora(ctx, None, c) == provider(c["uniq"]).led, c
+        assert a04._a_cor_de_agora(ctx, None, c) == provider(c["uniq"]).led
 
 
 def _tom(nome: str) -> RGB:
     from hefesto_dualsense4unix.integrations.cor_do_plastico import tom_da_luz_do_nome
 
     tom = tom_da_luz_do_nome(nome)
-    assert tom is not None, nome
+    assert tom is not None
     return tom
 
 
@@ -2270,12 +2256,12 @@ def test_a_escolha_ao_lado_de_um_plastico_vizinho_fica(plastico: str, escolha: R
         else:
             mesa.append(_automatica(uniq, n, None))
     saida = cores_sem_colisao(mesa)
-    assert saida[UNIQS[quem_escolhe - 1]] == escolha, saida
-    assert not lc._mesmo_tom(saida[UNIQS[k - 1]], escolha), saida
+    assert saida[UNIQS[quem_escolhe - 1]] == escolha
+    assert not lc._mesmo_tom(saida[UNIQS[k - 1]], escolha)
     luzes = list(saida.values())
     for i, a in enumerate(luzes):
         for b in luzes[i + 1:]:
-            assert not lc._mesmo_tom(a, b), saida
+            assert not lc._mesmo_tom(a, b)
 
 
 def test_na_mesa_das_0230_cada_plastico_acende_a_luz_da_prova() -> None:
@@ -2288,12 +2274,12 @@ def test_na_mesa_das_0230_cada_plastico_acende_a_luz_da_prova() -> None:
         _escolhida(UNIQS[3], 4, VERDE_AGUA, "Galactic Purple", 0.99),
     ]
     saida = cores_sem_colisao(mesa)
-    assert saida == {
+    assert (saida == {
         UNIQS[0]: VERMELHO,
         UNIQS[1]: _na_escala(AMARELO, 0.08),
         UNIQS[2]: LARANJA,
         UNIQS[3]: _na_escala(VERDE_AGUA, 0.99),
-    }, saida
+    })
 
 
 def test_o_tique_de_presenca_pergunta_o_plastico_sem_state_full(registro: Any) -> None:
@@ -2353,12 +2339,12 @@ def test_todo_passo_do_trilho_acende_uma_cor_que_se_ve(tom: RGB) -> None:
     anterior: RGB | None = None
     for pct in range(1, 101):
         luz = _na_escala(tom, pct / 100)
-        assert max(luz) >= _piso_do_dono(), (pct, luz)
+        assert max(luz) >= _piso_do_dono()
         if anterior is not None:
-            assert all(a <= b for a, b in zip(anterior, luz, strict=True)), (pct, anterior, luz)
-            assert luz != anterior, f"o passo de {pct - 1}% a {pct}% não muda a luz {luz}"
+            assert all(a <= b for a, b in zip(anterior, luz, strict=True))
+            assert luz != anterior
         anterior = luz
-    assert _na_escala(tom, 0.0) == (0, 0, 0), "o 0% (o «Desligar») apaga"
+    assert _na_escala(tom, 0.0) == (0, 0, 0)
 
 
 @pytest.mark.parametrize("tom", _tons_da_regua(), ids=lambda t: "#{:02X}{:02X}{:02X}".format(*t))
@@ -2609,7 +2595,7 @@ def test_o_numero_que_o_jogo_escreve_nao_vence_o_da_tela_e_o_zero_depois_nao_o_a
     marca = len(mesa.nos[1].numeros)
 
     mesa.o_jogo_acende(player_led_pattern(2))
-    assert mesa.resolvido().player_leds == player_led_pattern(1), "o jogo venceu o número da tela"
+    assert mesa.resolvido().player_leds == player_led_pattern(1)
     mesa.o_jogo_acende(NENHUMA)
     mesa.ctl.reassert_resolved_outputs()
 
@@ -2713,15 +2699,15 @@ def test_quatro_controles_no_cabo_e_no_radio_seguem_cada_um_com_o_seu(
     mesa.ctl.reassert_resolved_outputs()
 
     for n in JOGADORES_G7:
-        assert _o_que_o_controle_mostra(mesa, n) == (CORES[n], mesa.numero(n)), n
-        assert NENHUMA not in mesa.nos[n].numeros[marcas[n]:], n
+        assert _o_que_o_controle_mostra(mesa, n) == (CORES[n], mesa.numero(n))
+        assert NENHUMA not in mesa.nos[n].numeros[marcas[n]:]
         if VIA_DA_MESA_MISTURADA[n] == "radio":
-            assert mesa.handles[n]._quadro_da_luz[1] == mesa.numero(n), n
+            assert mesa.handles[n]._quadro_da_luz[1] == mesa.numero(n)
     assert len({mesa.numero(n) for n in JOGADORES_G7}) == 4
     for pad in pads.values():
         pad._handle_event(struct.pack("<I", UHID_CLOSE))
     for n in JOGADORES_G7:
-        assert _o_que_o_controle_mostra(mesa, n) == (CORES[n], mesa.numero(n)), n
+        assert _o_que_o_controle_mostra(mesa, n) == (CORES[n], mesa.numero(n))
 
 
 @pytest.mark.usefixtures("_sem_os_nos_de_entrada_da_maquina")
@@ -2763,7 +2749,7 @@ def test_o_controle_de_fora_nao_recebe_o_numero_do_jogo(
     gamepad.apply_game_player_leds(daemon, player_led_pattern(2), target_uniq=MACS_G7[2])
     gamepad.apply_game_player_leds(daemon, NENHUMA, target_uniq=MACS_G7[2])
 
-    assert escritos == [], "luz.replica_output_jogo: o número do jogo acendeu o controle de fora"
+    assert escritos == [], "luz.replica_output_jogo"
 
 
 def _a_autoridade_cruza_a_borda(mesa: _MesaG7, para: str) -> None:
@@ -2793,17 +2779,17 @@ def test_a_barra_preta_do_jogo_que_saiu_nao_vence_no_jogo_seguinte(
         mesa.ctl.set_game_output_for(MACS_G7[n], led=COR_DO_JOGO)
         mesa.ctl.set_game_output_for(MACS_G7[n], led=(0, 0, 0))
         mesa.o_jogo_acende(NENHUMA, n)
-        assert mesa.resolvido(n).led == (0, 0, 0), n
+        assert mesa.resolvido(n).led == (0, 0, 0)
 
     _a_autoridade_cruza_a_borda(mesa, "daemon")
     _a_autoridade_cruza_a_borda(mesa, "game")
     mesa.lancar(_perfil_do_diario((1, 2), modo_da_luz=AUTOMATICO))
 
     for n in (1, 2):
-        assert _o_que_o_controle_mostra(mesa, n) == (da_tela[n], mesa.numero(n)), n
-        assert mesa.nos[n].cores[-1] == da_tela[n], n
-        assert UNIQS_G7[n] not in mesa.ctl._game_output_by_uniq, n
-        assert UNIQS_G7[n] not in mesa.ctl._jogo_provou_a_luz, n
+        assert _o_que_o_controle_mostra(mesa, n) == (da_tela[n], mesa.numero(n))
+        assert mesa.nos[n].cores[-1] == da_tela[n]
+        assert UNIQS_G7[n] not in mesa.ctl._game_output_by_uniq
+        assert UNIQS_G7[n] not in mesa.ctl._jogo_provou_a_luz
     mesa.ctl.set_game_output_for(MACS_G7[1], led=(0, 0, 0))
     assert mesa.resolvido(1).led == da_tela[1]
 
@@ -2852,13 +2838,13 @@ def test_a_cor_automatica_do_sdl_e_o_preto_depois_nao_apagam_a_barra(
     esperado = "cor_automatica_do_sdl" if modo_da_luz == AUTOMATICO else "a_tela_manda_na_luz"
     chegou = {(x["uniq"], x["cor"]): x["veredito"] for x in linhas if x["event"] == "luz_de_fora"}
     for n in JOGADORES_G7:
-        assert chegou[(UNIQS_G7[n], PALETA_DO_SDL[n - 1])] == esperado, n
-        assert (UNIQS_G7[n], (0, 0, 0)) in chegou, n
+        assert chegou[(UNIQS_G7[n], PALETA_DO_SDL[n - 1])] == esperado
+        assert (UNIQS_G7[n], (0, 0, 0)) in chegou
     for n in JOGADORES_G7:
-        assert da_tela[n] not in (None, (0, 0, 0)), n
-        assert mesa.resolvido(n).led == da_tela[n], n
-        assert mesa.nos[n].cores[-1] == da_tela[n], n
-        assert UNIQS_G7[n] not in mesa.ctl._jogo_provou_a_luz, n
+        assert da_tela[n] not in (None, (0, 0, 0))
+        assert mesa.resolvido(n).led == da_tela[n]
+        assert mesa.nos[n].cores[-1] == da_tela[n]
+        assert UNIQS_G7[n] not in mesa.ctl._jogo_provou_a_luz
 
 
 @pytest.mark.usefixtures("_sem_os_nos_de_entrada_da_maquina")
@@ -2874,22 +2860,22 @@ def test_so_o_modo_automatico_deixa_o_jogo_mudar_a_barra(
     mesa.ctl.set_game_output_for(MACS_G7[1], led=COR_DO_JOGO)
     _o_jogo_pinta(pad, "uhid", COR_DO_JOGO)
     for n in (1, 2):
-        assert mesa.resolvido(n).led == CORES[n], n
-        assert mesa.nos[n].cores[-1] == CORES[n], n
+        assert mesa.resolvido(n).led == CORES[n]
+        assert mesa.nos[n].cores[-1] == CORES[n]
 
     mesa.lancar(_perfil_do_diario((1, 2), modo_da_luz=AUTOMATICO))
     outra = (0, 0, 200)
     mesa.ctl.set_game_output_for(MACS_G7[1], led=outra)
     _o_jogo_pinta(pad, "uhid", outra)
     for n in (1, 2):
-        assert mesa.resolvido(n).led == outra, n
+        assert mesa.resolvido(n).led == outra
     _o_jogo_pinta(pad, "uhid", (0, 0, 0))
     assert mesa.resolvido(2).led == (0, 0, 0)
 
     mesa.lancar(_perfil_do_diario((1, 2)))
     for n in (1, 2):
-        assert mesa.resolvido(n).led == CORES[n], n
-        assert mesa.nos[n].cores[-1] == CORES[n], n
+        assert mesa.resolvido(n).led == CORES[n]
+        assert mesa.nos[n].cores[-1] == CORES[n]
 
 
 @pytest.mark.usefixtures("_sem_os_nos_de_entrada_da_maquina")
@@ -2972,12 +2958,12 @@ def test_sem_modo_escrito_a_cor_de_um_controle_e_o_personalizado_que_a_tela_most
     mesa.autoridade("game")
     for n in (1, 2):
         mesa.ctl.set_game_output_for(MACS_G7[n], led=COR_DO_JOGO)
-        assert mesa.resolvido(n).led == CORES[n], n
+        assert mesa.resolvido(n).led == CORES[n]
 
     mesa.lancar(sem_cor)
     for n in (1, 2):
         mesa.ctl.set_game_output_for(MACS_G7[n], led=COR_DO_JOGO)
-        assert mesa.resolvido(n).led == COR_DO_JOGO, n
+        assert mesa.resolvido(n).led == COR_DO_JOGO
 
 
 @pytest.mark.usefixtures("_sem_os_nos_de_entrada_da_maquina")
@@ -2987,7 +2973,7 @@ def test_com_a_autoridade_desconhecida_nada_de_fora_pinta_e_o_jogo_que_abre_reap
     import threading
 
     cor_de_fora = (0, 120, 200)
-    for reinicio in range(3):
+    for _ in range(3):
         mesa = _MesaG7(registro_g7, JOGADORES_G7, VIA_DA_MESA_MISTURADA)
         mesa.lancar(_perfil_do_diario(JOGADORES_G7, modo_da_luz=AUTOMATICO))
         mesa.autoridade("unknown")
@@ -2998,15 +2984,15 @@ def test_com_a_autoridade_desconhecida_nada_de_fora_pinta_e_o_jogo_que_abre_reap
             mesa.ctl.set_game_output_for(MACS_G7[n], led=cor_de_fora)
         mesa.ctl.reassert_resolved_outputs()
         for n in JOGADORES_G7:
-            assert da_tela[n] not in (None, cor_de_fora), (reinicio, n)
-            assert mesa.resolvido(n).led == da_tela[n], (reinicio, n)
-            assert mesa.nos[n].cores[-1] == da_tela[n], (reinicio, n)
-            assert UNIQS_G7[n] not in mesa.ctl._jogo_provou_a_luz, (reinicio, n)
+            assert da_tela[n] not in (None, cor_de_fora)
+            assert mesa.resolvido(n).led == da_tela[n]
+            assert mesa.nos[n].cores[-1] == da_tela[n]
+            assert UNIQS_G7[n] not in mesa.ctl._jogo_provou_a_luz
 
     mesa.ctl._jogo_por_alvo = {UNIQS_G7[n]: (500, "Jogo.exe") for n in JOGADORES_G7}
     _a_autoridade_cruza_a_borda(mesa, "game")
     for n in JOGADORES_G7:
-        assert mesa.resolvido(n).led == cor_de_fora, n
+        assert mesa.resolvido(n).led == cor_de_fora
 
 
 @pytest.mark.usefixtures("_sem_os_nos_de_entrada_da_maquina")
@@ -3019,12 +3005,8 @@ def test_o_numero_que_o_jogo_escreve_so_vai_ao_diario(
     import structlog
 
     from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
-    from tests.unit.apoio_o_numero_do_jogo_vira_o_do_hefesto import (
-        _daemon as _daemon_do_coop,
-    )
-    from tests.unit.apoio_o_numero_do_jogo_vira_o_do_hefesto import (
-        _Registro as _RegistroDoCoop,
-    )
+    from tests.unit.apoio_o_numero_do_jogo_vira_o_do_hefesto import (_daemon as _daemon_do_coop)
+    from tests.unit.apoio_o_numero_do_jogo_vira_o_do_hefesto import (_Registro as _RegistroDoCoop)
 
     trocas: list[tuple[Any, ...]] = []
 
@@ -3051,10 +3033,10 @@ def test_o_numero_que_o_jogo_escreve_so_vai_ao_diario(
                 gamepad.apply_game_player_leds(daemon, player_led_pattern(numero), target_uniq=mac)
             gerente.sync(force=True)
 
-    assert trocas == [], f"o número do jogo trocou o da tela: {trocas}"
+    assert trocas == []
     assert reg.numeros == antes
     eventos = [r["event"] for r in registros]
-    assert eventos.count("o_numero_que_o_jogo_escreveu") == len(escrito), "a mesma marca se diz uma vez"
+    assert eventos.count("o_numero_que_o_jogo_escreveu") == len(escrito)
     assert "o_numero_do_jogo_adotado" not in eventos
 
 
@@ -3065,7 +3047,7 @@ def test_so_o_pedido_da_tela_troca_o_numero_no_servico() -> None:
         str(f.relative_to(servico)) for f in servico.rglob("*.py")
         if "_set_number_locked" in f.read_text(encoding="utf-8")
     )
-    assert quem_troca == ["ipc_handlers.py"], quem_troca
+    assert quem_troca == ["ipc_handlers.py"]
 
 
 P1 = "aa:bb:cc:00:00:31"
@@ -3083,12 +3065,7 @@ P4 = "aa:bb:cc:00:00:34"
 QUATRO = (P1, P2, P3, P4)
 
 
-CORES_G8 = {
-    P1: (0, 0, 160),
-    P2: (160, 0, 0),
-    P3: (0, 160, 0),
-    P4: (160, 0, 160),
-}
+CORES_G8 = {P1: (0, 0, 160), P2: (160, 0, 0), P3: (0, 160, 0), P4: (160, 0, 160)}
 
 
 _PULSA = tv.Receita(reacao_ao_tiro="pulsa")
@@ -3214,7 +3191,7 @@ def test_a_rajada_de_20_por_segundo_funde_num_brilho_continuo() -> None:
     tiros = [round(0.1 + i * 0.05, 3) for i in range(40)]
     _tiros(_motor(backend), backend, tiros, fim=3.0)
     subidas = _subidas_g8(backend)
-    assert len(subidas) == 1, subidas
+    assert len(subidas) == 1
     assert backend.sessoes == [P1]
 
 
@@ -3223,8 +3200,8 @@ def test_tiros_espacados_nao_passam_de_3_subidas_por_segundo() -> None:
     tiros = [round(0.1 + i * 0.3, 3) for i in range(10)]
     _tiros(_motor(backend), backend, tiros, fim=4.0)
     subidas = _subidas_g8(backend)
-    assert _no_maximo_tres_por_segundo(subidas), subidas
-    assert len(subidas) >= 6, "o teto engoliu mais do que três por segundo"
+    assert _no_maximo_tres_por_segundo(subidas)
+    assert len(subidas) >= 6
 
 
 def test_o_jogo_que_manda_a_barra_gera_zero_escrita() -> None:
@@ -3293,7 +3270,7 @@ def test_o_jogo_que_toma_a_barra_no_meio_do_pulso_fica_com_o_usuario() -> None:
         )
 
     motor.tique(0.5, tomou, _PULSA)
-    assert backend.sessoes == [], "a volta apagou a cor que o jogo acabou de pintar"
+    assert backend.sessoes == []
     assert len(backend.pintadas) == 1
 
 
@@ -3308,7 +3285,7 @@ def test_a_sessao_so_volta_quando_o_motor_solta_o_ultimo_canal() -> None:
     assert encerradas == [P1]
     sessao.tomar(P2, tv.CANAL_LUZ)
     sessao.largar(P2, tv.CANAL_LUZ)
-    assert encerradas == [P1], "o canal que o jogo tomou não encerra a sessão dele"
+    assert encerradas == [P1]
 
 
 def test_a_luz_que_volta_com_o_gatilho_ainda_seguro_repinta_a_cor_do_perfil() -> None:
@@ -3330,7 +3307,7 @@ def test_a_luz_que_volta_com_o_gatilho_ainda_seguro_repinta_a_cor_do_perfil() ->
     _tiros(tv.TatoVivo([luz]), backend, [0.1], fim=0.6)
     assert [cor for _t, _u, cor in backend.pintadas] == [(0, 0, 255), (0, 0, 160)]
     assert encerradas == []
-    assert sessao.segura(P1) == frozenset({tv.CANAL_GATILHO}), "a luz repintada prendeu a sessão"
+    assert sessao.segura(P1) == frozenset({tv.CANAL_GATILHO})
     assert sessao.soltar(P1, tv.CANAL_GATILHO) is True
     assert encerradas == [P1]
 
@@ -3466,7 +3443,7 @@ def _pedir(pasta: pathlib.Path, permissoes: list[str], metodo: str,
 
 def _da_tabela(nome: str) -> dict[str, Any]:
     cor = cp.cor_do_nome(nome) or cp.cor_do_codigo_por_id(nome)
-    assert cor is not None and cor.tom, nome
+    assert cor is not None and cor.tom
     return {"luz": list(cp.tom_da_luz(cor) or ()), "tom": cp.tom_para_a_borda(cor.tom)}
 
 
@@ -3476,9 +3453,9 @@ def test_a_lista_traz_a_luz_e_o_tom_do_plastico_de_cada_controle(curto) -> None:
     por_jogador = {c["jogador"]: c for c in controles}
     for jogador, nome in ((1, "Cosmic Red"), (2, "white")):
         esperado = _da_tabela(nome)
-        assert {k: por_jogador[jogador].get(k) for k in esperado} == esperado, jogador
+        assert {k: por_jogador[jogador].get(k) for k in esperado} == esperado
     assert por_jogador[1]["transporte"] == "usb" and por_jogador[2]["transporte"] == "bt"
-    assert "luz" not in por_jogador[3] and "tom" not in por_jogador[3], "plástico desconhecido"
+    assert "luz" not in por_jogador[3] and "tom" not in por_jogador[3]
     assert {c["modelo"] for c in controles} == {MODELO_DO_CONTROLE}
 
 
@@ -3534,13 +3511,13 @@ def test_o_topico_luz_sai_quando_a_cor_muda_e_quem_assina_recebe_a_de_agora(curt
         return evento["params"]["nome"], dados["jogador"], dados["rgb"]
 
     ditos, segurado, de_agora, depois = asyncio.run(corrida())
-    assert [par(d) for d in ditos] == [
+    assert ([par(d) for d in ditos] == [
         (NOME_DA_LUZ, 1, list(vermelho)), (NOME_DA_LUZ, 2, list(azul)),
-        (NOME_DA_LUZ, 2, list(verde))], "a cor que não muda não sai, e a desconhecida não sai"
-    assert segurado is None, "o teto de 30 por segundo segura a troca até a leitura seguinte"
-    assert sorted(par(d) for d in de_agora) == [
-        (NOME_DA_LUZ, 1, list(vermelho)), (NOME_DA_LUZ, 2, list(azul))], "a de agora na assinatura"
-    assert par(depois) == (NOME_DA_LUZ, 2, list(azul)), "o que o teto segurou sai depois"
+        (NOME_DA_LUZ, 2, list(verde))])
+    assert segurado is None
+    assert (sorted(par(d) for d in de_agora) == [
+        (NOME_DA_LUZ, 1, list(vermelho)), (NOME_DA_LUZ, 2, list(azul))])
+    assert par(depois) == (NOME_DA_LUZ, 2, list(azul))
 
 
 class _PortaQueAnota(Porta):
@@ -3583,14 +3560,14 @@ def test_o_tique_le_a_luz_de_cada_controle_pela_fonte_do_estado_completo(tmp_pat
         topicos_de_todo_controle_no_servico(daemon, None, frozenset(), frozenset())
     finally:
         loop.close()
-    assert porta.lidas, "o tique não leu a luz"
+    assert porta.lidas
     lida = porta.lidas[-1]
     publicado: list[dict[str, Any]] = [{"uniq": P1_G9}, {"uniq": P2_G9}]
     servidor._enrich_controllers_per_controller(publicado, None)
     assert {u: list(rgb) for u, (_j, rgb) in lida.items()} == {
         e["uniq"]: e["lightbar_rgb"] for e in publicado}
     assert lida[P1_G9][0] == 1 and lida[P2_G9][0] == 2
-    assert list(lida[P1_G9][1]) != list(lida[P2_G9][1]), "cada controle com a cor dele"
+    assert list(lida[P1_G9][1]) != list(lida[P2_G9][1])
 
 
 class _MesaDaPrevia(_Mesa):
@@ -3635,23 +3612,23 @@ def test_a_previa_toca_o_padrao_do_estilo_no_gatilho_e_volta_ao_perfil(
     mac = P[0]
     mesa = _MesaDaPrevia(monkeypatch, estilo, {mac: transporte}, modo)
     resposta = mesa.provar(mac)
-    assert resposta["status"] == "ok", resposta
+    assert resposta["status"] == "ok"
     ritmo = [lado for lado in (tv.LADO_ESQUERDO, tv.LADO_DIREITO) if mesa.ritmo_no_lado(mac, lado)]
     padrao = resposta["padrao"]
     lados = pv.lados_do_padrao(padrao, estilo, ritmo)  # type: ignore[arg-type]
     assert list(lados) == resposta["lados"]
-    assert lados, "a prévia não tem onde tocar"
+    assert lados
     mesa.correr(0.0, 3.0)
-    assert all(visto[0] == (0, 0) for visto in mesa.vistos[mac]), "o corpo vibrou"
-    assert not mesa.rumble, "a prévia foi aos motores"
+    assert all(visto[0] == (0, 0) for visto in mesa.vistos[mac])
+    assert not mesa.rumble
     for lado in (tv.LADO_ESQUERDO, tv.LADO_DIREITO):
         indice = 1 if lado == tv.LADO_ESQUERDO else 2
         perfil = mesa.perfil[mac][indice]
         vistos = mesa.lado_no_fio(mac, lado)
         if lado in lados:
-            assert _sem_repetir(vistos) == [*_passos(estilo), perfil], lado
+            assert _sem_repetir(vistos) == [*_passos(estilo), perfil]
         else:
-            assert not _vibrou(vistos), f"a prévia tocou no {lado}, fora do estilo"
+            assert not _vibrou(vistos)
     assert not mesa.motor.pendentes
     assert not mesa.motor.prova_no_ar(10.0)
 
@@ -3668,9 +3645,9 @@ def test_a_previa_de_um_controle_so_toca_nele(
     mesa.correr(0.0, 2.0)
     for n, mac in enumerate(P):
         if n == quem:
-            assert _vibrou(mesa.lado_no_fio(mac, tv.LADO_ESQUERDO)), mac
+            assert _vibrou(mesa.lado_no_fio(mac, tv.LADO_ESQUERDO))
         else:
-            assert set(mesa.vistos[mac]) == {mesa.perfil[mac]}, mac
+            assert set(mesa.vistos[mac]) == {mesa.perfil[mac]}
     assert not mesa.rumble
 
 
@@ -3688,7 +3665,7 @@ def test_a_previa_cede_ao_jogo_ao_nativo_e_ao_radio_sem_cota(
             mesa.motor.radio_cede = lambda _u: True
         mesa.provar(mac)
         mesa.correr(0.0, 2.0)
-        assert set(mesa.vistos[mac]) == {mesa.perfil[mac]}, como
+        assert set(mesa.vistos[mac]) == {mesa.perfil[mac]}
 
 
 def test_o_controle_sem_gatilho_e_o_estilo_sem_padrao_nao_tocam(
@@ -3756,7 +3733,7 @@ def _pacote(
 
 def _ler(dados: bytes) -> tc.EstadoDaCorrida:
     estado = tc.ler_o_pacote(dados)
-    assert estado is not None, len(dados)
+    assert estado is not None
     return estado
 
 
@@ -3783,11 +3760,10 @@ def test_o_formato_curto_nao_tem_pedais_e_o_tamanho_estranho_nao_vira_estado() -
     curto = tc.ler_o_pacote(_pacote("sled", vel_z=9.0))
     assert curto is not None and curto.formato == "sled"
     assert curto.acelerador is None and curto.marcha is None and not curto.tem_pedais
-    assert curto.velocidade_do_carro == pytest.approx(9.0), "no curto, o módulo do vetor"
+    assert curto.velocidade_do_carro == pytest.approx(9.0)
     assert tc.ler_o_pacote(bytes(300)) is None
     assert tc.ler_o_pacote(b"") is None
-    assert tj.pedido_da_corrida(_ler(_pacote("sled", vel_z=20.0, razao=-1.4))
-                                ) == tj.SEM_PEDIDO
+    assert tj.pedido_da_corrida(_ler(_pacote("sled", vel_z=20.0, razao=-1.4))) == tj.SEM_PEDIDO
 
 
 def test_o_montador_do_ensaio_bate_com_o_documento() -> None:
@@ -3821,12 +3797,12 @@ def test_a_patinacao_sob_acelerador_vibra_o_r2_mais_forte_quanto_mais_patina() -
         return tj.pedido_da_corrida(_ler(_pacote(
             velocidade=15.0, giro=60.0, acelerador=acelerador, combinada=combinada))).r2
 
-    assert r2(0.9) is None, "com aderência, nada"
+    assert r2(0.9) is None
     leve, forte = r2(1.2), r2(2.5)
     assert leve is not None and forte is not None
     assert leve[0] == forte[0] == tj.EFEITO_PATINACAO
     assert leve[1] < forte[1] <= 8
-    assert r2(2.5, acelerador=20) is None, "sem acelerador não é patinação"
+    assert r2(2.5, acelerador=20) is None
 
 
 def test_a_zebra_toca_de_leve_e_a_patinacao_vence_a_zebra() -> None:
@@ -3846,8 +3822,7 @@ def test_a_troca_de_marcha_da_um_toque_e_a_batida_um_impacto_que_vence_a_marcha(
     batida = leitor.ver(_ler(_pacote(velocidade=20.0, marcha=4, aceleracao=-45.0)), 0.2)
     assert batida is not None and batida.forma == formas.IMPACTO
     assert batida.energia == pytest.approx(45.0 / tj.BATIDA_CHEIA_M_S2)
-    assert leitor.ver(_ler(_pacote(velocidade=20.0, marcha=4, aceleracao=-45.0)),
-                      0.3) is None
+    assert leitor.ver(_ler(_pacote(velocidade=20.0, marcha=4, aceleracao=-45.0)), 0.3) is None
     assert leitor.ver(_ler(_pacote(velocidade=0.0, marcha=1)), 1.0) is None
 
 
@@ -3872,7 +3847,7 @@ def test_a_porta_so_abre_no_localhost_e_so_com_a_corrida_ou_a_simulacao() -> Non
         assert tel.contadores["pacotes"] == 1 and tel.contadores["ignorados"] == 1
         assert tel.pedido(0.02).l2 is not None
         tel.andar(0.03, "acao")
-        assert not tel.aberta and tel.ultimo is None, "o estilo saiu: a porta fecha"
+        assert not tel.aberta and tel.ultimo is None
     finally:
         tel.fechar()
 
@@ -3883,7 +3858,7 @@ def test_sem_pacote_ha_meio_segundo_a_corrida_cala() -> None:
     assert tel.pedido(1.4).l2 is not None
     assert tel.pedido(1.6) == tj.SEM_PEDIDO
     tel.alimentar(_travando(corrida=False), 2.0)
-    assert tel.pedido(2.0) == tj.SEM_PEDIDO, "no menu (IsRaceOn 0), nada"
+    assert tel.pedido(2.0) == tj.SEM_PEDIDO
 
 
 def _subidas_g11(cores: list[tuple[int, int, int]]) -> list[int]:
@@ -3906,7 +3881,7 @@ def test_a_luz_nao_passa_de_tres_subidas_por_segundo_com_a_rotacao_no_corte() ->
     subidas = [instantes[i] for i in _subidas_g11(cores)]
     for inicio in subidas:
         assert sum(1 for t in subidas if inicio <= t < inicio + 1.0) <= tv.TETO_DA_LUZ_POR_S
-    assert tj.CORES_DA_ROTACAO[-1] in cores, "no corte, a cor do corte aparece"
+    assert tj.CORES_DA_ROTACAO[-1] in cores
 
 
 def test_a_arrancada_ate_o_corte_sobe_tres_degraus_no_primeiro_segundo() -> None:
@@ -3920,8 +3895,8 @@ def test_a_arrancada_ate_o_corte_sobe_tres_degraus_no_primeiro_segundo() -> None
         assert cor is not None
         cores.append(cor)
     no_primeiro = [i for i in _subidas_g11(cores) if i < 60]
-    assert len(no_primeiro) == tv.TETO_DA_LUZ_POR_S, "quatro degraus, só três subidas no segundo"
-    assert cores[-1] == tj.CORES_DA_ROTACAO[-1], "no segundo seguinte, a cor do corte chega"
+    assert len(no_primeiro) == tv.TETO_DA_LUZ_POR_S
+    assert cores[-1] == tj.CORES_DA_ROTACAO[-1]
 
 
 def test_a_luz_da_rotacao_vai_do_verde_ao_vermelho_e_some_sem_corrida() -> None:
@@ -3930,7 +3905,7 @@ def test_a_luz_da_rotacao_vai_do_verde_ao_vermelho_e_some_sem_corrida() -> None:
     assert tel.cor_da_rotacao(0.0) == tj.CORES_DA_ROTACAO[0]
     tel.alimentar(_pacote(rpm=8000.0), 1.0)
     assert tel.cor_da_rotacao(1.0) == tj.CORES_DA_ROTACAO[-1]
-    assert tel.cor_da_rotacao(2.0) is None, "sem pacote há meio segundo, a barra volta"
+    assert tel.cor_da_rotacao(2.0) is None
 
 
 def test_a_barra_de_cada_controle_ganha_a_cor_da_rotacao_no_brilho_do_perfil(
@@ -4080,8 +4055,8 @@ def test_os_quatro_controles_sentem_o_abs_e_a_volta_devolve_o_perfil(
     mesa = _mesa_g11(monkeypatch, backend=modo)
     mesa.rodar(1.0, _travando())
     for uniq in QUATRO_G11:
-        assert mesa.backend.de(uniq, "left") == [_ABS], uniq
-        assert mesa.backend.de(uniq, "right") == [], "o R2 fica no perfil"
+        assert mesa.backend.de(uniq, "left") == [_ABS]
+        assert mesa.backend.de(uniq, "right") == []
     mesa.rodar(0.2, _travando(razao=-0.5))
     assert sorted(mesa.backend.sessoes) == sorted(QUATRO_G11)
 
@@ -4122,9 +4097,9 @@ def test_o_abs_do_jogo_vence_o_momento_do_freio_e_o_momento_volta_depois(
     momento = tv._bloco_do_efeito(vibration(2, 3, 15))
     assert mesa.backend.de(P1_G11, "left") == [momento]
     mesa.rodar(0.5, _travando())
-    assert mesa.backend.de(P1_G11, "left") == [momento, _ABS], "o ABS do jogo vence o do estilo"
+    assert mesa.backend.de(P1_G11, "left") == [momento, _ABS]
     mesa.rodar(0.5, _pacote(velocidade=20.0, freio=255))
-    assert mesa.backend.de(P1_G11, "left")[-1] == momento, "a roda agarrou: o momento volta"
+    assert mesa.backend.de(P1_G11, "left")[-1] == momento
     assert P1_G11 not in mesa.backend.sessoes
     assert sorted(mesa.backend.sessoes) == sorted(QUATRO_G11[1:])
 
@@ -4146,7 +4121,7 @@ def test_o_toque_que_o_motor_nao_levou_a_tempo_caduca_e_nao_sai_em_rajada() -> N
     while agora < 2.0:
         agora += TIQUE
         tel.alimentar(_pacote(velocidade=20.0, marcha=3), agora)
-    assert tel.tirar_os_toques(agora) == [], "a troca de marcha de dois segundos atrás não toca"
+    assert tel.tirar_os_toques(agora) == []
     tel.alimentar(_pacote(velocidade=20.0, marcha=4), agora)
     assert [t.tipo for t in tel.tirar_os_toques(agora)] == ["marcha"]
 
@@ -4162,8 +4137,8 @@ def test_na_bateria_longa_o_momento_nao_cede_o_lado_a_corrida_que_nao_escreve(
     assert mesa.backend.de(P1_G11, "left") == [momento]
     economia.add(P1_G11)
     mesa.rodar(0.5, _travando())
-    assert _ABS not in mesa.backend.de(P1_G11, "left"), "na Bateria longa a corrida não escreve"
-    assert P1_G11 in mesa.backend.sessoes, "o momento devolve o lado, não o larga vibrando"
+    assert _ABS not in mesa.backend.de(P1_G11, "left")
+    assert P1_G11 in mesa.backend.sessoes
 
 
 CHAVES = tuple(f"AA:BB:CC:00:00:0{n}" for n in range(1, 5))
@@ -4327,9 +4302,7 @@ def _quanto_a_volta_leva(
     mesa.volta_do_laco()
     proximo_tique, proxima_fatia = t0 + fase_do_tique, t0 + fase_da_fatia
     while relogio.agora < t0 + 2 * ESPERA_MAIS_LONGA_S:
-        assert not _repetidos(mesa), (
-            f"P{quem + 1} voltou e um número aparece em duas lâmpadas: {_repetidos(mesa)}"
-        )
+        assert not _repetidos(mesa)
         handle = mesa.controle._handles[chave]
         if handle.numero_mostrado() == certo:
             return relogio.agora - t0
@@ -4360,12 +4333,8 @@ def test_a_volta_mostra_o_numero_no_mesmo_prazo_em_todo_transporte(
     prazos = [
         _quanto_a_volta_leva(relogio, quem, saida, volta, tique, fatia) for tique, fatia in FASES
     ]
-    assert None not in prazos, (
-        f"P{quem + 1} voltou por {volta} e nunca mostrou o próprio número: {prazos}"
-    )
-    assert max(p for p in prazos if p is not None) <= PRAZO_S, (
-        f"P{quem + 1} voltou por {volta} e o número passou do prazo de {PRAZO_S} s: {prazos}"
-    )
+    assert None not in prazos
+    assert max(p for p in prazos if p is not None) <= PRAZO_S
 
 
 @pytest.mark.parametrize("volta", ["USB", "BT"], ids=["cabo", "radio"])
@@ -4400,9 +4369,7 @@ def test_quem_volta_na_abertura_nao_solta_o_lugar_guardado_de_outro(
     mesa.tique_da_identidade()
 
     guardados = mesa.registro.guardados()
-    assert CHAVES[1].replace(":", "").lower() in guardados, (
-        f"a volta do P3 pela abertura soltou o lugar guardado do P2: {guardados}"
-    )
+    assert CHAVES[1].replace(":", "").lower() in guardados
 
 
 UNIQ_A = "aabbcc000001"
@@ -4431,7 +4398,7 @@ def test_a_classe_led_nao_ve_o_escritor_cru(tmp_path: Path) -> None:
     assert (indicador / "multi_intensity").read_text().strip() == "0 255 0"
 
     assert node.set_rgb(0, 255, 0, verify=True) is True
-    assert node.get_rgb() == (0, 255, 0), "a classe LED segue com a nossa cor"
+    assert node.get_rgb() == (0, 255, 0)
 
 
 def _sonda(mapa: Mapping[str, list[int]]) -> Callable[..., dict[str, list[int]]]:
@@ -4474,7 +4441,7 @@ def test_a_steam_aberta_o_dia_inteiro_e_borda_uma_vez_so() -> None:
 
     for t in (102.0, 103.0, 104.0):
         _v, novos = sentinela.sondar([NO_A], t)
-        assert novos == (), "Steam aberta em regime não pode armar de novo"
+        assert novos == ()
 
 
 def test_a_validade_evita_a_rajada_de_pgrep() -> None:
@@ -4484,7 +4451,7 @@ def test_a_validade_evita_a_rajada_de_pgrep() -> None:
     sentinela.sondar([NO_A], 100.0)
     for t in (100.1, 100.5, 101.0, 104.9):
         sentinela.sondar([NO_A], t)
-    assert sonda.chamadas == 1, "sondou dentro da validade"  # type: ignore[attr-defined]
+    assert sonda.chamadas == 1  # type: ignore[attr-defined]
 
     sentinela.sondar([NO_A], 105.1)
     assert sonda.chamadas == 2  # type: ignore[attr-defined]
@@ -4502,7 +4469,7 @@ def test_a_sonda_que_falha_preserva_a_foto() -> None:
     sentinela._sonda = explode  # type: ignore[assignment]
 
     veredito, novos = sentinela.sondar([NO_A], 101.0)
-    assert veredito.segurado(NO_A) is True, "apagou a foto por causa da falha"
+    assert veredito.segurado(NO_A) is True
     assert novos == ()
 
 
@@ -4611,7 +4578,7 @@ async def _laco_g13(
     )
     await _until(lambda: daemon.controller.connect_calls >= 1)
     gatilho = registro_de_gatilhos_de(daemon).obter("lightbar")  # type: ignore[arg-type]
-    assert gatilho is not None, "o laço não registrou o gatilho da lightbar"
+    assert gatilho is not None
     gatilho._atraso_s = ATRASO_CURTO
     return task
 
@@ -4632,7 +4599,7 @@ async def test_a_mordida_comando_nosso_com_a_steam_segurando_repinta_no_silencio
             await asyncio.sleep(ATRASO_CURTO / 3)
         await _until(lambda: ctrl.repinturas >= 1)
         await asyncio.sleep(ATRASO_CURTO * 4)
-        assert ctrl.repinturas == 1, "repintou mais de uma vez pela mesma rajada"
+        assert ctrl.repinturas == 1
     finally:
         daemon.stop()
         await task
@@ -4672,7 +4639,7 @@ async def test_em_modo_nativo_nao_sonda_nem_repinta(
         ctrl.pintou()
         await asyncio.sleep(ATRASO_CURTO * 6)
         assert ctrl.repinturas == 0
-        assert sonda.chamadas == 0, "sondou /proc em Modo Nativo"  # type: ignore[attr-defined]
+        assert sonda.chamadas == 0  # type: ignore[attr-defined]
     finally:
         daemon.stop()
         await task
@@ -4690,12 +4657,12 @@ async def test_a_steam_subindo_repinta_sem_ninguem_mexer_em_nada(
     task = await _laco_g13(daemon, watch, sentinela)
     try:
         await asyncio.sleep(ATRASO_CURTO * 4)
-        assert ctrl.repinturas == 0, "repintou com a mesa limpa"
+        assert ctrl.repinturas == 0
         sentinela._sonda = _sonda({NO_A: [4242]})  # type: ignore[assignment]
         watch.trip()
         await _until(lambda: ctrl.repinturas >= 1)
         await asyncio.sleep(ATRASO_CURTO * 4)
-        assert ctrl.repinturas == 1, "a Steam aberta em regime virou martelo"
+        assert ctrl.repinturas == 1
     finally:
         daemon.stop()
         await task
@@ -4738,12 +4705,10 @@ def test_o_campo_da_disputa_sai_da_foto_e_nunca_de_um_dible() -> None:
         sondado_em=1.0, por_no={NO_A: (os.getpid(),)}
     )
     assert handler._lightbar_disputada(UNIQ_A, nos) is True
-    assert handler._lightbar_disputada(UNIQ_B, nos) is False, "respingou no vizinho"
+    assert handler._lightbar_disputada(UNIQ_B, nos) is False
     assert handler._lightbar_disputada(None, nos) is False
 
-    daemon._sentinela_de_escritor_cru._veredito = Veredito(
-        sondado_em=1.0, por_no={NO_A: (4242,)}
-    )
+    daemon._sentinela_de_escritor_cru._veredito = Veredito(sondado_em=1.0, por_no={NO_A: (4242,)})
     with mock.patch.object(_escritor_cru, "processo_vivo", lambda _p: False):
         assert handler._lightbar_disputada(UNIQ_A, nos) is False
 
@@ -4781,42 +4746,22 @@ class TestWritePlayerNumber:
     def test_acende_n_a_esquerda_apaga_o_resto(self, tmp_path: Path) -> None:
         _mk_player_nodes(tmp_path, _INST)
         assert external_leds.write_player_number(_INST, 3, leds_root=str(tmp_path)) is True
-        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == [
-            "1",
-            "1",
-            "1",
-            "0",
-        ]
+        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == ["1", "1", "1", "0"]
 
     def test_player_1(self, tmp_path: Path) -> None:
         _mk_player_nodes(tmp_path, _INST)
         external_leds.write_player_number(_INST, 1, leds_root=str(tmp_path))
-        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == [
-            "1",
-            "0",
-            "0",
-            "0",
-        ]
+        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == ["1", "0", "0", "0"]
 
     def test_player_4_todos_acesos(self, tmp_path: Path) -> None:
         _mk_player_nodes(tmp_path, _INST)
         external_leds.write_player_number(_INST, 4, leds_root=str(tmp_path))
-        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == [
-            "1",
-            "1",
-            "1",
-            "1",
-        ]
+        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == ["1", "1", "1", "1"]
 
     def test_slot_5_acende_so_o_azul(self, tmp_path: Path) -> None:
         _mk_player_nodes(tmp_path, _INST)
         external_leds.write_player_number(_INST, 5, leds_root=str(tmp_path))
-        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == [
-            "0",
-            "0",
-            "0",
-            "0",
-        ]
+        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == ["0", "0", "0", "0"]
         assert _read(tmp_path, _INST, "blue", 5) == "1"
 
     def test_slot_7_nao_pode_ser_igual_ao_4(self, tmp_path: Path) -> None:
@@ -4849,22 +4794,12 @@ class TestWritePlayerNumber:
     def test_sem_o_azul_capa_em_4_por_limite_fisico(self, tmp_path: Path) -> None:
         _mk_player_nodes(tmp_path, _INST, blue5=False)
         external_leds.write_player_number(_INST, 7, leds_root=str(tmp_path))
-        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == [
-            "1",
-            "1",
-            "1",
-            "1",
-        ]
+        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == ["1", "1", "1", "1"]
 
     def test_capa_abaixo_de_1(self, tmp_path: Path) -> None:
         _mk_player_nodes(tmp_path, _INST)
         external_leds.write_player_number(_INST, 0, leds_root=str(tmp_path))
-        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == [
-            "1",
-            "0",
-            "0",
-            "0",
-        ]
+        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == ["1", "0", "0", "0"]
 
     def test_slot_ate_4_apaga_o_5_azul(self, tmp_path: Path) -> None:
         _mk_player_nodes(tmp_path, _INST, blue5=True)
@@ -4872,21 +4807,12 @@ class TestWritePlayerNumber:
         assert _read(tmp_path, _INST, "blue", 5) == "0"
 
     def test_sem_nos_e_best_effort(self, tmp_path: Path) -> None:
-        assert (
-            external_leds.write_player_number(_INST, 2, leds_root=str(tmp_path)) is False
-        )
+        assert (external_leds.write_player_number(_INST, 2, leds_root=str(tmp_path)) is False)
 
     def test_sem_o_5_azul_ainda_escreve_os_verdes(self, tmp_path: Path) -> None:
         _mk_player_nodes(tmp_path, _INST, blue5=False)
-        assert (
-            external_leds.write_player_number(_INST, 2, leds_root=str(tmp_path)) is True
-        )
-        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == [
-            "1",
-            "1",
-            "0",
-            "0",
-        ]
+        assert (external_leds.write_player_number(_INST, 2, leds_root=str(tmp_path)) is True)
+        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == ["1", "1", "0", "0"]
 
 
 class TestReadPlayerPattern:
@@ -4897,16 +4823,11 @@ class TestReadPlayerPattern:
         _mk_player_nodes(tmp_path, _INST)
         for slot in range(1, 10):
             self._escreve(tmp_path, slot)
-            assert (
-                external_leds.read_player_pattern(_INST, leds_root=str(tmp_path))
-                == slot
-            ), f"slot {slot} não sobreviveu ao round-trip"
+            assert (external_leds.read_player_pattern(_INST, leds_root=str(tmp_path)) == slot)
 
     def test_tudo_apagado_e_zero(self, tmp_path: Path) -> None:
         _mk_player_nodes(tmp_path, _INST)
-        (tmp_path / f"{_INST}:blue:player-5" / "brightness").write_text(
-            "0", encoding="ascii"
-        )
+        (tmp_path / f"{_INST}:blue:player-5" / "brightness").write_text("0", encoding="ascii")
         assert external_leds.read_player_pattern(_INST, leds_root=str(tmp_path)) == 0
 
     def test_buraco_nos_verdes_e_estrangeiro(self, tmp_path: Path) -> None:
@@ -4966,10 +4887,7 @@ def _read_lb(root: Path, prefix: str, ch: str) -> str:
 class TestWriteLightbarSlot:
     def test_slot_3_pinta_verde(self, tmp_path: Path) -> None:
         _mk_lightbar_nodes(tmp_path, "input111")
-        assert (
-            external_leds.write_lightbar_slot("input111", 3, leds_root=str(tmp_path))
-            is True
-        )
+        assert (external_leds.write_lightbar_slot("input111", 3, leds_root=str(tmp_path)) is True)
         assert _read_lb(tmp_path, "input111", "red") == "0"
         assert _read_lb(tmp_path, "input111", "green") == "255"
         assert _read_lb(tmp_path, "input111", "blue") == "0"
@@ -4983,10 +4901,7 @@ class TestWriteLightbarSlot:
         assert _read_lb(tmp_path, "input111", "green") == "0"
 
     def test_sem_nos_best_effort(self, tmp_path: Path) -> None:
-        assert (
-            external_leds.write_lightbar_slot("input111", 3, leds_root=str(tmp_path))
-            is False
-        )
+        assert (external_leds.write_lightbar_slot("input111", 3, leds_root=str(tmp_path)) is False)
 
 
 class TestResolveExternalLeds:
@@ -5035,12 +4950,7 @@ class TestApplyPlayerNumber:
             )
             is True
         )
-        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == [
-            "1",
-            "1",
-            "1",
-            "0",
-        ]
+        assert [_read(tmp_path, _INST, "green", i) for i in range(1, 5)] == ["1", "1", "1", "0"]
 
     def test_despacha_ds4_lightbar(self, tmp_path: Path, monkeypatch) -> None:
         _mk_lightbar_nodes(tmp_path, "input111")
@@ -5056,9 +4966,7 @@ class TestApplyPlayerNumber:
         assert _read_lb(tmp_path, "input111", "green") == "255"
 
     def test_sem_modo_e_noop(self, monkeypatch) -> None:
-        monkeypatch.setattr(
-            external_leds, "resolve_external_leds", lambda h, r=None: (None, None)
-        )
+        monkeypatch.setattr(external_leds, "resolve_external_leds", lambda h, r=None: (None, None))
         assert external_leds.apply_player_number("/dev/hidraw9", 3) is False
 
 
@@ -5164,9 +5072,7 @@ def _sync(
     *,
     ds_slots: dict[str, int] | None = None,
 ) -> ExternalLedSync:
-    monkeypatch.setattr(
-        er_mod, "discover_external_gamepads", lambda: [dict(e) for e in inventario]
-    )
+    monkeypatch.setattr(er_mod, "discover_external_gamepads", lambda: [dict(e) for e in inventario])
     daemon = SimpleNamespace(
         identity_registry=SimpleNamespace(snapshot=lambda: dict(ds_slots or {}))
     )
@@ -5252,10 +5158,7 @@ class TestCalarALuzAteAEntregaExistir:
         self, monkeypatch: pytest.MonkeyPatch, sysfs_de_led: Path
     ) -> None:
         antes = _retrato(sysfs_de_led)
-        assert antes[f"{INST_PRO}:green:player-2/brightness"] == "1", (
-            "a montagem do sysfs falso tem de começar com a barra ACESA, "
-            "senão o teste não distingue 'não escrever' de 'apagar'"
-        )
+        assert antes[f"{INST_PRO}:green:player-2/brightness"] == "1"
 
         sync = _sync(monkeypatch, _mesa_g15())
         for i in range(3):
@@ -5278,9 +5181,7 @@ class TestCalarALuzAteAEntregaExistir:
         self, monkeypatch: pytest.MonkeyPatch, escritas_de_led: list[tuple[str, int]]
     ) -> None:
         imu: list[str] = []
-        monkeypatch.setattr(
-            leds_mod, "enable_imu", lambda dev, **kw: (imu.append(dev), True)[1]
-        )
+        monkeypatch.setattr(leds_mod, "enable_imu", lambda dev, **kw: (imu.append(dev), True)[1])
         monkeypatch.setattr(ei_mod, "NINTENDO_REAL_OUI", "aabbcc")
         sync = _sync(
             monkeypatch,
@@ -5290,15 +5191,15 @@ class TestCalarALuzAteAEntregaExistir:
         sync.tick(now=0.0)
 
         assert escritas_de_led == []
-        assert imu == ["/dev/hidraw7"], "calar a luz não pode calar a IMU"
+        assert imu == ["/dev/hidraw7"]
 
 
 @pytest.mark.usefixtures("_hermetico")
 class TestACapacidadeNaoFoiEnterrada:
     def test_as_funcoes_que_acendem_continuam_exportadas(self) -> None:
         for nome in ("write_player_number", "write_lightbar_slot", "apply_player_number"):
-            assert callable(getattr(leds_mod, nome, None)), f"{nome} sumiu do módulo"
-            assert nome in leds_mod.__all__, f"{nome} saiu do __all__"
+            assert callable(getattr(leds_mod, nome, None))
+            assert nome in leds_mod.__all__
 
     def test_write_player_number_continua_acendendo_o_padrao_do_r25(
         self, tmp_path: Path
@@ -5430,9 +5331,7 @@ class TestALuzDoControleDeForaSegueONumero:
         sync.tick(now=10.0 + ei_mod.LED_MIN_INTERVAL_SEC)
 
         assert sync._registry.peek(MAC_PRO) == 2, "combinacao.slot_jogador.estabilidade"
-        assert leds_mod.read_player_pattern(INST_PRO) == 2, (
-            f"luz.led_jogador.escrita_hefesto: com autoridade {autoridade} no {barramento} a luz ficou "
-            f"no número velho ({A_LUZ_DO_SENTADO_SEGUE_O_NUMERO})")
+        assert leds_mod.read_player_pattern(INST_PRO) == 2, "luz.led_jogador.escrita_hefesto"
 
     @pytest.mark.parametrize("barramento", BARRAMENTOS)
     @pytest.mark.parametrize("autoridade", AUTORIDADES)
@@ -5445,8 +5344,7 @@ class TestALuzDoControleDeForaSegueONumero:
         sync.tick(now=10.0 + ei_mod.LED_MIN_INTERVAL_SEC)
 
         esperado = 3 if autoridade == "daemon" else 1
-        assert leds_mod.read_player_pattern(INST_PRO) == esperado, (
-            f"luz.led_jogador.escrita_hefesto: com {autoridade} o padrão de fora devia dar {esperado}")
+        assert leds_mod.read_player_pattern(INST_PRO) == esperado, "luz.led_jogador.escrita_hefesto"
 
     @pytest.mark.parametrize("autoridade", AUTORIDADES)
     def test_o_pro_nativo_segue_calado_quando_o_numero_muda(
@@ -5461,7 +5359,7 @@ class TestALuzDoControleDeForaSegueONumero:
         sync.tick(now=10.0 + ei_mod.LED_MIN_INTERVAL_SEC)
 
         assert sync._registry.peek(MAC_PRO) == 2
-        assert _retrato(sysfs_de_led) == antes, "luz.led_jogador.escrita_hefesto: o nativo foi escrito"
+        assert _retrato(sysfs_de_led) == antes, "luz.led_jogador.escrita_hefesto"
         assert [ev for ev, _ in espiao.eventos if ev == "external_led_written"] == []
 
 
@@ -5527,9 +5425,7 @@ def test_o_led_com_uniq_escreve_so_no_handle_daquele_controle(mesa_de_quatro: An
     for mac, handle in mesa_de_quatro._handles.items():
         comum = handle._build_common(rumble_asserted=False)
         se_esperava = mac == _B
-        assert bool(
-            comum[1] & rep.VALID_FLAG1_MIC_MUTE_LED_CONTROL_ENABLE
-        ) is se_esperava, f"o controle {mac} não devia ter mudado"
+        assert (bool(comum[1] & rep.VALID_FLAG1_MIC_MUTE_LED_CONTROL_ENABLE) is se_esperava)
         assert comum[8] == (1 if se_esperava else 0)
 
 
@@ -5539,10 +5435,8 @@ def test_o_led_com_uniq_nao_apaga_o_estado_dos_outros_tres(mesa_de_quatro: Any) 
     assert mesa_de_quatro._desired_by_uniq[_B].mic_led is True
     for mac in (_A, _C, _D):
         override = mesa_de_quatro._desired_by_uniq.get(mac)
-        assert override is not None, f"o override de {mac} sumiu inteiro"
-        assert (
-            override.mic_led is False
-        ), f"o override de {mac} foi zerado por uma escrita que não era dele"
+        assert override is not None
+        assert override.mic_led is False
 
 
 def test_o_led_sem_uniq_continua_valendo_para_o_alvo(mesa_de_quatro: Any) -> None:
@@ -5561,10 +5455,8 @@ def test_apply_output_defaults_com_mic_led_acende_o_byte(mesa_de_quatro: Any) ->
 
     for handle in mesa_de_quatro._handles.values():
         comum = handle._build_common(rumble_asserted=False)
-        assert comum[1] & rep.VALID_FLAG1_MIC_MUTE_LED_CONTROL_ENABLE, (
-            "o bit de autorização tem de sair LIGADO"
-        )
-        assert comum[8] == 1, "e o byte tem de sair com o valor"
+        assert comum[1] & rep.VALID_FLAG1_MIC_MUTE_LED_CONTROL_ENABLE
+        assert comum[8] == 1
 
 
 def test_devolver_a_posse_limpa_o_bit_e_o_byte(mesa_de_quatro: Any) -> None:
@@ -5578,9 +5470,7 @@ def test_devolver_a_posse_limpa_o_bit_e_o_byte(mesa_de_quatro: Any) -> None:
     assert comum[8] == 0
 
     outras = mesa_de_quatro._handles[_A]._build_common(rumble_asserted=False)
-    assert outras[1] & rep.VALID_FLAG1_LIGHTBAR_CONTROL_ENABLE, (
-        "a lightbar continua nossa — a devolução é do byte do LED do mic, só"
-    )
+    assert outras[1] & rep.VALID_FLAG1_LIGHTBAR_CONTROL_ENABLE
 
 
 def test_a_borda_muda_o_report_montado(mesa_de_quatro: Any) -> None:
@@ -5592,9 +5482,7 @@ def test_a_borda_muda_o_report_montado(mesa_de_quatro: Any) -> None:
     mesa_de_quatro.set_mic_led(False, uniq=_A)
     segundo = bytes(handle._build_common(rumble_asserted=False))
 
-    assert segundo != primeiro, (
-        "report idêntico não é escrito — o LED ficaria com o que o kernel pôs"
-    )
+    assert segundo != primeiro
     assert primeiro[8] == 1
     assert segundo[8] == 0
 
@@ -5615,7 +5503,7 @@ def _blocos(ajustes: Any) -> dict[bytes, set[str]]:
     por_bloco: dict[bytes, set[str]] = defaultdict(set)
     for imersao, modo, _o_estilo, aj in ajustes:
         spec = get_spec(modo)
-        assert spec is not None, modo
+        assert spec is not None
         pos = preset_to_positional_params(spec, aj)
         por_bloco[bloco_do_efeito(build_from_name(modo, list(pos)))].add(imersao.chave)
     return por_bloco
@@ -5634,9 +5522,7 @@ def _repetidas(ajustes: Any) -> list[str]:
 
 def test_nenhuma_imersao_repete_a_outra_nem_e_o_off() -> None:
     repetidas = _repetidas(imersoes.todos_os_ajustes())
-    assert not repetidas, (
-        "efeito que não é diferente sai da lista: ponha a chave dele no IGUAL_A, apontando para o "
-        "mais próximo\n  " + "\n  ".join(repetidas))
+    assert not repetidas
 
 
 def test_a_regua_aponta_o_par_quando_duas_imersoes_tem_os_mesmos_ajustes() -> None:
@@ -5644,13 +5530,13 @@ def test_a_regua_aponta_o_par_quando_duas_imersoes_tem_os_mesmos_ajustes() -> No
     primeiro, outro = itens[0], next(i for i in itens if i[0].chave != itens[0][0].chave)
     copia = (outro[0], primeiro[1], primeiro[2], primeiro[3])
     repetidas = _repetidas([*itens, copia])
-    assert any(primeiro[0].chave in r and outro[0].chave in r for r in repetidas), repetidas
+    assert any(primeiro[0].chave in r and outro[0].chave in r for r in repetidas)
 
 
 def test_o_que_saiu_da_lista_aponta_para_quem_ficou() -> None:
     for saiu, ficou in imersoes.IGUAL_A.items():
-        assert saiu in imersoes.POR_CHAVE and ficou in imersoes.POR_CHAVE, (saiu, ficou)
-        assert ficou not in imersoes.IGUAL_A, f"{ficou!r} também saiu da lista"
+        assert saiu in imersoes.POR_CHAVE and ficou in imersoes.POR_CHAVE
+        assert ficou not in imersoes.IGUAL_A
 
 
 CORES_G17 = ((255, 0, 0), (0, 0, 255))
@@ -5674,7 +5560,7 @@ def _sequencia(base: str, entrada: Any, semente: int = 7) -> tuple[Any, ...]:
     from hefesto_dualsense4unix.profiles.schema import EfeitoDaLuz
 
     estado = luz_g17.estado_da_mao(EfeitoDaLuz(base, CORES_G17, 5), semente=semente)
-    assert estado is not None, f"a base {base!r} de dado vivo não tem estado"
+    assert estado is not None
     quadros = []
     for k in range(200):
         agora = k / 30
@@ -5692,17 +5578,17 @@ def sequencias() -> dict[str, tuple[Any, ...]]:
 def test_cada_luz_de_dado_vivo_muda_com_o_dado_e_nao_e_a_parada(
         sequencias: dict[str, tuple[Any, ...]]) -> None:
     for base, seq in sequencias.items():
-        assert len(set(seq)) > 1, f"a luz {base!r} fica num quadro só com o dado mudando"
+        assert len(set(seq)) > 1
         sem_o_dado = (_sequencia(base, _com_o_dado, semente=8) if base in O_DADO_E_A_SEMENTE
                       else _sequencia(base, lambda _k: luz_g17.Entrada()))
-        assert seq != sem_o_dado, f"a luz {base!r} não muda com o dado"
+        assert seq != sem_o_dado
 
 
 def test_nenhuma_luz_de_dado_vivo_repete_a_outra(sequencias: dict[str, tuple[Any, ...]]) -> None:
     bases = list(sequencias)
     iguais = [(a, b) for i, a in enumerate(bases) for b in bases[i + 1:]
               if sequencias[a] == sequencias[b]]
-    assert not iguais, f"bases de luz que dão a mesma sequência: {iguais}"
+    assert not iguais
 
 
 def _grupos(lista: str) -> dict[str, set[str]]:
@@ -5718,7 +5604,7 @@ def test_todo_efeito_da_lista_esta_no_grupo_do_rotulo_dele() -> None:
 
     for grupo, chaves in _grupos(html_das_opcoes_de_imersao()).items():
         for chave in chaves:
-            assert imersoes.familia_da_pagina(imersoes.POR_CHAVE[chave]) == grupo, (chave, grupo)
+            assert imersoes.familia_da_pagina(imersoes.POR_CHAVE[chave]) == grupo
 
 
 class _Ponte:
@@ -5806,25 +5692,23 @@ def test_do_estilo_manda_a_receita_e_apaga_a_escolha_daquele_lado(a03: Any, disc
     _clicar(a03.DO_ESTILO, "e", ponte)
 
     receita = a03._receita_do_lado("fps", "left")
-    assert ponte.enviados == [("left", receita["mode"], receita["params"])], (
-        f"o gatilho não recebeu a receita do estilo: {ponte.enviados}")
-    assert len(gravados) == 1, "a escolha do controle não saiu do perfil"
+    assert ponte.enviados == [("left", receita["mode"], receita["params"])]
+    assert len(gravados) == 1
     seus = estado[PERFIL].controllers[CHAVE].triggers
-    assert "left" not in seus.model_fields_set, "o L2 daquele controle continua escolhido"
-    assert seus.right.mode == DO_USUARIO["mode"], "o «Do estilo» do L2 apagou o R2"
-    assert a03._do_rascunho(UNIQ, "left") is None, "a sessão segura o efeito de antes"
+    assert "left" not in seus.model_fields_set
+    assert seus.right.mode == DO_USUARIO["mode"]
+    assert a03._do_rascunho(UNIQ, "left") is None
 
 
 def test_os_dois_lados_no_estilo_tiram_o_gatilho_do_controle(a03: Any, disco: Any) -> None:
     estado, _ = disco
     _clicar(a03.DO_ESTILO, "e", _Ponte())
     _clicar(a03.DO_ESTILO, "d", _Ponte())
-    assert CHAVE not in (estado[PERFIL].controllers or {}), (
-        "o controle sem nada escrito continua no perfil")
+    assert CHAVE not in (estado[PERFIL].controllers or {})
 
 
 def test_o_pacote_pinta_do_estilo_so_no_lado_sem_escolha(a03: Any, disco: Any) -> None:
-    assert _pintado(a03, "e") != a03.DO_ESTILO, "o L2 escolhido pintou «Do estilo»"
+    assert _pintado(a03, "e") != a03.DO_ESTILO
     _clicar(a03.DO_ESTILO, "e", _Ponte())
     assert _pintado(a03, "e") == a03.DO_ESTILO
     assert _pintado(a03, "d") != a03.DO_ESTILO
@@ -5926,10 +5810,7 @@ def test_o_extrator_le_o_nibble_alto_de_cada_lado(
 
 @pytest.mark.parametrize("monta", [_usb, _bt], ids=["cabo", "radio"])
 def test_o_nibble_baixo_nao_entra_na_conta(monta: Callable[..., bytes]) -> None:
-    assert extract_estado_do_gatilho(monta(l2=0, r2=1, baixo_l2=0xF, baixo_r2=0x7)) == (
-        0,
-        1,
-    )
+    assert extract_estado_do_gatilho(monta(l2=0, r2=1, baixo_l2=0xF, baixo_r2=0x7)) == (0, 1)
 
 
 def test_o_lado_esquerdo_e_o_direito_nao_se_trocam() -> None:
@@ -6291,21 +6172,17 @@ def test_quem_espera_trinta_tiques_nao_repete_o_aviso_do_led(
     monkeypatch: pytest.MonkeyPatch, mesa: str, nos: dict[str, str], esperam: tuple[str, ...]
 ) -> None:
     m = _MesaG19(monkeypatch, nos)
-    assert all(m.mgr._players[mac].vpad is not None for mac in esperam), mesa
-    assert {mac for mac, _ in m.escritas} >= set(esperam), "a mesa nasceu sem LED"
+    assert all(m.mgr._players[mac].vpad is not None for mac in esperam)
+    assert {mac for mac, _ in m.escritas} >= set(esperam)
     m.escritas.clear()
     with structlog.testing.capture_logs() as registros:
         m.sai(*esperam)
         m.tiques(TIQUES)
-    assert all(m.mgr._players[mac].a_espera for mac in esperam), mesa
+    assert all(m.mgr._players[mac].a_espera for mac in esperam)
     avisos = _avisos(registros)
     for mac in esperam:
-        assert avisos.count(mac) == 0, (
-            f"{mesa}: {avisos.count(mac)} avisos de LED de {mac} em {TIQUES} tiques de espera; "
-            f"o lugar que espera não tem lâmpada a acender, e a espera já se diz no diário"
-        )
-    assert not [mac for mac, _ in m.escritas if mac in esperam], (
-        f"{mesa}: o lugar que espera recebeu escrita de LED sem ter lâmpada")
+        assert avisos.count(mac) == 0
+    assert not [mac for mac, _ in m.escritas if mac in esperam]
 
 
 def test_quem_volta_ao_lugar_acende_o_numero_dele(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -6317,7 +6194,7 @@ def test_quem_volta_ao_lugar_acende_o_numero_dele(monkeypatch: pytest.MonkeyPatc
         m.volta(P2_G19, "/dev/input/event40")
     assert not m.mgr._players[P2_G19].a_espera
     numero = m.mgr.numeros_de_jogador()[P2_G19]
-    assert (P2_G19, tuple(player_led_pattern(numero))) in m.escritas, m.escritas
+    assert (P2_G19, tuple(player_led_pattern(numero))) in m.escritas
     assert not _avisos(registros)
 
 
@@ -6330,7 +6207,7 @@ def test_na_troca_de_transporte_o_aviso_sai_uma_vez(monkeypatch: pytest.MonkeyPa
         m.mudou[0] = True
         m.mgr.sync()
         m.tiques(TIQUES)
-    assert _avisos(registros).count(P2_G19) == 1, _avisos(registros)
+    assert _avisos(registros).count(P2_G19) == 1
     with structlog.testing.capture_logs() as registros:
         m.nos[P2_G19] = "/dev/input/event50"
         m.leds.add(P2_G19)
@@ -6340,8 +6217,7 @@ def test_na_troca_de_transporte_o_aviso_sai_uma_vez(monkeypatch: pytest.MonkeyPa
         m.leds.discard(P2_G19)
         m.mudou[0] = True
         m.mgr.sync()
-    assert _avisos(registros).count(P2_G19) == 1, (
-        "o nó que voltou e sumiu de novo é outra borda, e o aviso tem de sair outra vez")
+    assert _avisos(registros).count(P2_G19) == 1
 
 
 def _a_lampada_do_registro(m: _MesaG19) -> None:
@@ -6375,7 +6251,7 @@ def test_a_ordem_segue_enquanto_alguem_espera_no_lugar(
     m.sai(*esperam)
     feitos = _planos(monkeypatch)
     m.mgr._ordenar(None)
-    assert feitos == [[]], f"{mesa}: a ordem não foi planejada com quem espera ({feitos})"
+    assert feitos == [[]]
 
 
 def test_o_vpad_de_quem_espera_nunca_e_recriado_pela_ordem(
@@ -6388,7 +6264,7 @@ def test_o_vpad_de_quem_espera_nunca_e_recriado_pela_ordem(
     m.registro.slots[P4_G19] = 1
     feitos = _planos(monkeypatch)
     m.mgr._ordenar(None)
-    assert feitos and all(P2_G19 not in recriar for recriar in feitos), feitos
+    assert feitos and all(P2_G19 not in recriar for recriar in feitos)
     assert m.mgr._players[P2_G19].vpad is vpad and m.mgr._players[P2_G19].a_espera
 
 
@@ -6405,7 +6281,7 @@ def test_sem_o_jogo_na_autoridade_a_ordem_nao_recria_quem_espera(
     m.daemon.display_authority = "unknown"
     feitos = _planos(monkeypatch)
     m.mgr._ordenar(None)
-    assert all(P2_G19 not in recriar for recriar in feitos), feitos
+    assert all(P2_G19 not in recriar for recriar in feitos)
     assert m.mgr._players[P2_G19].vpad is vpad and m.mgr._players[P2_G19].a_espera
 
 
@@ -6788,7 +6664,7 @@ POSICOES = range(4)
 
 def _efeito_g21(texto: str) -> EfeitoDaLuz:
     efeito = ler_o_efeito_da_luz(texto)
-    assert efeito is not None, texto
+    assert efeito is not None
     return efeito
 
 
@@ -6819,12 +6695,12 @@ def _quando_a_luzinha_sobe(vistos: list[Luzinhas], led: int) -> list[float]:
 def test_as_quatro_bases_novas_entram_so_na_lista() -> None:
     assert BASES_DOS_PERIFERICOS_DA_LUZ == ("ondulacao", "vaivem", "enche", "respira-em-cores")
     assert set(BASES_DOS_PERIFERICOS_DA_LUZ) <= set(TODAS_AS_BASES_DA_LUZ)
-    assert not set(BASES_DOS_PERIFERICOS_DA_LUZ) & set(BASES_DA_LUZ), "«Criar efeitos» não muda"
+    assert not set(BASES_DOS_PERIFERICOS_DA_LUZ) & set(BASES_DA_LUZ)
     assert len(set(TODAS_AS_BASES_DA_LUZ)) == len(TODAS_AS_BASES_DA_LUZ)
     assert {"ondulacao", "vaivem", "enche"} <= fx.BASES_COM_LUZINHAS
     assert "respira-em-cores" not in fx.BASES_COM_LUZINHAS
     assert "ondulacao" in fx.BASES_DE_DADO_VIVO
-    assert not {"vaivem", "enche", "respira-em-cores"} & fx.BASES_DE_DADO_VIVO, "função do tempo"
+    assert not {"vaivem", "enche", "respira-em-cores"} & fx.BASES_DE_DADO_VIVO
     assert "respira-em-cores" in fx.BASES_DO_RELOGIO_COMUM
     assert "respira-em-cores" in BASES_SEM_COR_DA_LUZ
 
@@ -6836,7 +6712,7 @@ def test_o_texto_de_cada_uma_passa_na_leitura_do_perfil(texto: str) -> None:
 
 
 def test_a_que_nao_tem_cor_exige_cor_e_a_sem_cor_nasce_sem() -> None:
-    assert ler_o_efeito_da_luz("vaivem;;5") is None, "o Vaivém tem a cor do controle"
+    assert ler_o_efeito_da_luz("vaivem;;5") is None
     assert ler_o_efeito_da_luz("respira-em-cores;;2") is not None
 
 
@@ -6857,7 +6733,7 @@ def test_nenhuma_luzinha_sobe_mais_de_tres_vezes_por_segundo_contando_o_numero(
     vistos = _o_que_as_luzinhas_mostram(_efeito_g21(f"{base};FF0000;{ritmo}"), NUMEROS[jogador])
     for led in range(5):
         subidas = _quando_a_luzinha_sobe(vistos, led)
-        assert _subidas_num_segundo(subidas) <= 3, f"P{jogador + 1}, ritmo {ritmo}, luzinha {led}"
+        assert _subidas_num_segundo(subidas) <= 3
 
 
 @pytest.mark.parametrize(("base", "piso"), [
@@ -6873,8 +6749,8 @@ def test_nenhuma_barra_sobe_mais_de_tres_vezes_por_segundo(
     brilhos = [_brilho(fx.cor_no_instante(efeito, i * PASSO_S_G21, posicao))
                for i in range(int(SEGUNDOS / PASSO_S_G21))]
     subidas = _quando_a_barra_sobe(brilhos, piso)
-    assert subidas, f"{base}, ritmo {ritmo}: a barra nunca subiu em 10 s"
-    assert _subidas_num_segundo(subidas) <= 3, f"{base}, ritmo {ritmo}, lugar {posicao}"
+    assert subidas
+    assert _subidas_num_segundo(subidas) <= 3
 
 
 @pytest.mark.parametrize(("base", "piso"), [
@@ -6887,7 +6763,7 @@ def test_a_barra_nunca_fica_abaixo_do_piso(base: str, piso: float, ritmo: int) -
     for posicao in POSICOES:
         for i in range(int(SEGUNDOS / PASSO_S_G21)):
             brilho = _brilho(fx.cor_no_instante(efeito, i * PASSO_S_G21, posicao))
-            assert brilho >= piso - 1 / 255, f"{base}, ritmo {ritmo}, t={i * PASSO_S_G21:.2f}: {brilho}"
+            assert brilho >= piso - 1 / 255
 
 
 @pytest.mark.parametrize("ritmo", RITMOS)
@@ -6910,11 +6786,11 @@ def test_o_vaivem_vai_da_luzinha_0_a_4_e_volta_e_o_numero_volta_entre_as_idas(ri
             if acesa:
                 primeira[led] = t if primeira[led] is None else primeira[led]
                 ultima[led] = t
-    assert no_numero > 0, "o número volta entre uma ida e volta e a seguinte"
+    assert no_numero > 0
     idas = [t for t in primeira if t is not None]
     voltas = [t for t in ultima if t is not None]
-    assert len(idas) == 5 and idas == sorted(idas), f"a ida acende da 0 à 4: {idas}"
-    assert voltas == sorted(voltas, reverse=True), f"a volta apaga da 4 à 0: {voltas}"
+    assert len(idas) == 5 and idas == sorted(idas)
+    assert voltas == sorted(voltas, reverse=True)
 
 
 @pytest.mark.parametrize("ritmo", RITMOS)
@@ -6926,31 +6802,31 @@ def test_o_enche_acende_uma_por_passo_fica_cheio_e_devolve_o_numero(ritmo: int) 
         (True, False, False, False, False), (True, True, False, False, False),
         (True, True, True, False, False), (True, True, True, True, False),
         (True, True, True, True, True), (True, True, True, True, True), None]
-    assert fx.PASSOS_DO_ENCHE * passo >= 2.8 - 1e-9, "o ciclo mais curto é de 2,8 s"
+    assert fx.PASSOS_DO_ENCHE * passo >= 2.8 - 1e-9
     meio_do_cheio = fx.brilho_do_enche(5.5 * passo, passo)
-    assert meio_do_cheio == pytest.approx(1.0), "as cinco acesas: a barra cheia"
+    assert meio_do_cheio == pytest.approx(1.0)
     assert fx.brilho_do_enche(6.99 * passo, passo) == pytest.approx(fx.PISO_DA_ONDA, abs=0.02)
     degraus = {round(fx.brilho_do_enche(i * passo / 50, passo) * 16, 9) for i in range(350)}
-    assert all(d == int(d) or d == pytest.approx(fx.PISO_DA_ONDA * 16) for d in degraus), degraus
+    assert all(d == int(d) or d == pytest.approx(fx.PISO_DA_ONDA * 16) for d in degraus)
 
 
 def test_o_anel_parte_do_lado_do_botao_e_o_quarto_aperto_nao_ondula() -> None:
     anel = fx.Ondulacao(VERMELHO, 5)
     contagem: dict[str, int] = {}
-    assert anel.quadro(fx.Entrada(apertos={}), 0.0).luzinhas is None, "o primeiro tique só aprende"
+    assert anel.quadro(fx.Entrada(apertos={}), 0.0).luzinhas is None
 
     def apertar(nome: str, agora: float) -> Luzinhas | None:
         contagem[nome] = contagem.get(nome, 0) + 1
         return anel.quadro(fx.Entrada(apertos=dict(contagem)), agora).luzinhas
 
     assert fx.passo_da_ondulacao_s(5) == pytest.approx(0.11)
-    assert apertar("cross", 1.0) == (False, False, False, False, True), "o ✕ parte da 4"
-    assert apertar("dpad_left", 1.15) == (True, False, False, False, False), "a seta parte da 0"
-    assert apertar("ps", 1.30) == (False, False, True, False, False), "o PS parte do meio"
-    assert apertar("cross", 1.45) == (False, True, True, True, False), "o quarto não ondula"
-    assert apertar("cross", 1.60) == (True, True, True, True, True), "nem o quinto"
-    assert apertar("square", 1.75) is None, "nem o sexto: o anel do PS fechou e o número voltou"
-    assert apertar("cross", 2.05) == (False, False, False, False, True), "passou 1 s: ondula"
+    assert apertar("cross", 1.0) == (False, False, False, False, True)
+    assert apertar("dpad_left", 1.15) == (True, False, False, False, False)
+    assert apertar("ps", 1.30) == (False, False, True, False, False)
+    assert apertar("cross", 1.45) == (False, True, True, True, False)
+    assert apertar("cross", 1.60) == (True, True, True, True, True)
+    assert apertar("square", 1.75) is None
+    assert apertar("cross", 2.05) == (False, False, False, False, True)
 
 
 @pytest.mark.parametrize(("nome", "origem"), [
@@ -6969,9 +6845,9 @@ def test_as_acesas_ficam_ate_as_cinco_e_entao_volta_o_numero(
     ate_o_numero = vistos[:vistos.index(None)]
     for antes, depois in pairwise(ate_o_numero):
         assert antes is not None and depois is not None
-        assert all(d or not a for a, d in zip(antes, depois, strict=True)), "a acesa fica"
-    assert ate_o_numero[-1] == (True, True, True, True, True), "as cinco antes do número"
-    assert all(v is None for v in vistos[vistos.index(None):]), "o número fica"
+        assert all(d or not a for a, d in zip(antes, depois, strict=True))
+    assert ate_o_numero[-1] == (True, True, True, True, True)
+    assert all(v is None for v in vistos[vistos.index(None):])
 
 
 def _ondulacao_com_apertos(ritmo: int, nome: str, numero: Luzinhas
@@ -6997,7 +6873,7 @@ def test_a_ondulacao_nunca_sobe_uma_luzinha_mais_de_tres_vezes_por_segundo(
     vistos, brilhos = _ondulacao_com_apertos(ritmo, nome, NUMEROS[jogador])
     for led in range(5):
         subidas = _quando_a_luzinha_sobe(vistos, led)
-        assert _subidas_num_segundo(subidas) <= 3, f"P{jogador + 1}, ritmo {ritmo}, luzinha {led}"
+        assert _subidas_num_segundo(subidas) <= 3
     if nome == "dpad_left":
         assert _subidas_num_segundo(_quando_a_barra_sobe(brilhos, fx.PISO_DO_REAGE)) <= 3
         assert min(brilhos) >= fx.PISO_DO_REAGE - 1 / 255
@@ -7028,9 +6904,9 @@ def test_a_cor_do_respira_em_cores_so_troca_no_piso(ritmo: int, posicao: int) ->
             trocas += 1
             for quando in (t - PASSO_S_G21, t):
                 brilho = _brilho(fx.cor_no_instante(efeito, quando, posicao))
-                assert brilho <= fx.PISO_DO_RESPIRAR + 0.05, f"a cor trocou no alto: {brilho}"
+                assert brilho <= fx.PISO_DO_RESPIRAR + 0.05
             distancia = abs((matiz - antes + 0.5) % 1.0 - 0.5)
-            assert distancia >= 0.35, "a cor seguinte fica longe da anterior"
+            assert distancia >= 0.35
         antes = matiz
     assert trocas >= 1
 
@@ -7042,7 +6918,7 @@ def test_os_quatro_lugares_nunca_respiram_na_mesma_cor(ritmo: int) -> None:
         for a in range(4):
             for b in range(a + 1, 4):
                 distancia = abs((matizes[a] - matizes[b] + 0.5) % 1.0 - 0.5)
-                assert distancia >= 0.2, f"ritmo {ritmo}: lugares {a} e {b} na mesma cor"
+                assert distancia >= 0.2
 
 
 def test_o_respira_em_cores_pinta_o_matiz_que_diz() -> None:
@@ -7083,13 +6959,13 @@ def test_o_laco_leva_as_tres_pelo_quadro_unico_sem_repetir_e_no_teto(base: str) 
         if i % 40 == 1:
             contagem["cross"] += 1
         laco.tique(100.0 + i / 120, plano)
-    assert quadros and not barra, "o quadro único leva barra e luzinhas; a barra avulsa não sai"
+    assert quadros and not barra
     for uniq in JOGADORES:
         dele = [(c, lz) for u, c, lz in quadros if u == uniq]
-        assert len(dele) <= luz.QUADROS_POR_SEGUNDO_MAXIMO * segundos + 1, uniq
-        assert all(a != b for a, b in pairwise(dele)), "quadro igual não sai"
-        assert any(lz is None for _, lz in dele), f"{uniq}: o número nunca voltou"
-        assert any(lz is not None for _, lz in dele), f"{uniq}: as luzinhas nunca andaram"
+        assert len(dele) <= luz.QUADROS_POR_SEGUNDO_MAXIMO * segundos + 1
+        assert all(a != b for a, b in pairwise(dele))
+        assert any(lz is None for _, lz in dele)
+        assert any(lz is not None for _, lz in dele)
 
 
 def test_o_respira_em_cores_conta_no_relogio_comum_e_nao_toca_as_luzinhas() -> None:
@@ -7107,13 +6983,13 @@ def test_o_respira_em_cores_conta_no_relogio_comum_e_nao_toca_as_luzinhas() -> N
         entraram = JOGADORES[: 1 + min(3, i // 37)]
         plano = {u: luz.PlanoDoControle(efeito, 1.0, JOGADORES.index(u), 1) for u in entraram}
         laco.tique(agora[0], plano)
-    assert not quadros, "o Respira em cores é só a barra"
+    assert not quadros
     assert set(ultimas) == set(JOGADORES)
     for posicao, uniq in enumerate(JOGADORES):
         (r, g, b), quando = ultimas[uniq]
         matiz = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[0]
         esperado = fx.matiz_do_respira_em_cores(quando - 100.0, 10, posicao)
-        assert abs((matiz - esperado + 0.5) % 1.0 - 0.5) < 0.01, f"{uniq} saiu do relógio comum"
+        assert abs((matiz - esperado + 0.5) % 1.0 - 0.5) < 0.01
 
 
 GRUPO_DE = {"ondulacao": "Que reage", "vaivem": "Que se move", "enche": "Que se move",
@@ -7138,8 +7014,8 @@ def test_a_aba_tem_rotulo_ritmo_dica_e_grupo_de_cada_uma() -> None:
         token = a04.token_da_base(base)
         assert a04.rotulo_da_opcao(token) == ROTULO_DE[base]
         assert a04.dica_do_efeito(token) == DICA_DE[base]
-        assert base in grupos[GRUPO_DE[base]], base
-        assert sum(base in nomes for nomes in grupos.values()) == 1, base
+        assert base in grupos[GRUPO_DE[base]]
+        assert sum(base in nomes for nomes in grupos.values()) == 1
     assert a04.RITMO_DA_BASE["respira-em-cores"] == a04.RITMO_DA_BASE["respirar"] == 2
     assert {a04.RITMO_DA_BASE[b] for b in ("ondulacao", "vaivem", "enche")} == {5}
 
@@ -7159,8 +7035,7 @@ def test_o_gerador_da_aba_monta_e_confere_sem_exigir_vermelho(tmp_path: pathlib.
         import onde
         from monta import monta
 
-        monta("04-iluminacao", "Iluminação", aba04.MIOLO,
-              aba04.CSS + aba04.CSS_DAS_MEDIDAS)
+        monta("04-iluminacao", "Iluminação", aba04.MIOLO, aba04.CSS + aba04.CSS_DAS_MEDIDAS)
         doc = onde.pagina("04-iluminacao.html").read_text()
         aba04._conferir(doc)
     finally:
@@ -7346,8 +7221,8 @@ def test_a_tela_e_o_motor_reconhecem_a_imersao_pela_mesma_regra() -> None:
         spec = get_spec(modo)
         assert spec is not None
         params = [ajustes.get(p.name, p.default) for p in spec.params]
-        assert ei.imersao_dos_numeros(modo, params) == (imersao, estilo), (imersao.chave, modo)
-    assert ei.imersao_dos_numeros("Machine", [2, 9, 4, 40]) is None, "o padrão não é imersão"
+        assert ei.imersao_dos_numeros(modo, params) == (imersao, estilo)
+    assert ei.imersao_dos_numeros("Machine", [2, 9, 4, 40]) is None
     assert ei.imersao_dos_numeros("Machine", [0, 9, 4, 40])[0].chave == "rajada-que-sobe-sozinha"
     assert ei.imersao_dos_numeros("Nenhum", [1]) is None
 
@@ -7361,10 +7236,10 @@ def test_o_pino_escreve_o_feedback_ao_apertar_e_volta_em_500_ms(
     mesa.rodar(1.0)
     assert [b for _t, b in mesa.backend.de(P1)] == [_bloco("Resistance", start=5, force=8)]
     assert mesa.backend.de(P1)[0][0] == pytest.approx(apertou)
-    assert mesa.backend.de(P1, "left") == [], "o lado esquerdo não tem imersão"
+    assert mesa.backend.de(P1, "left") == []
     [(voltou, quem)] = mesa.backend.sessoes
     assert quem == P1
-    assert 0.5 <= voltou - apertou <= 0.5 + FOLGA, "a volta ao estático é aos 500 ms"
+    assert 0.5 <= voltou - apertou <= 0.5 + FOLGA
 
 
 def test_a_rajada_sobe_um_degrau_por_escrita_e_so_no_modo_que_tem_o_momento(
@@ -7378,10 +7253,10 @@ def test_a_rajada_sobe_um_degrau_por_escrita_e_so_no_modo_que_tem_o_momento(
     assert [b for _t, b in escritas] == [
         _bloco("Machine", start=0, end=9, strength=f, frequency=40) for f in (5, 6, 7)]
     for i, (t, _b) in enumerate(escritas):
-        assert 0.5 * (i + 1) <= t - apertou <= 0.5 * (i + 1) + FOLGA, (i, t - apertou)
+        assert 0.5 * (i + 1) <= t - apertou <= 0.5 * (i + 1) + FOLGA
     mesa.soltar(P1)
     mesa.rodar(0.1)
-    assert [u for _t, u in mesa.backend.sessoes] == [P1], "soltar devolve o estático"
+    assert [u for _t, u in mesa.backend.sessoes] == [P1]
 
     outra = _mesa_g22(monkeypatch, _perfil_g22(triggers={"right": RAJADA_VIBRATION}))
     outra.apertar(P1)
@@ -7395,7 +7270,7 @@ def test_o_cano_baixa_a_frequencia_aos_3_s(monkeypatch: pytest.MonkeyPatch) -> N
     apertou = mesa.t
     mesa.apertar(P1)
     mesa.rodar(2.95)
-    assert mesa.backend.blocos == [], "antes dos 3 s o cano não muda"
+    assert mesa.backend.blocos == []
     mesa.rodar(0.5)
     [(t, bloco)] = mesa.backend.de(P1)
     assert bloco == _bloco("Machine", start=0, end=9, strength=6, frequency=8)
@@ -7415,7 +7290,7 @@ def test_soltar_devolve_o_estatico_e_o_lado_que_volta_sozinho_volta_a_mao(
     mesa.soltar(P1)
     mesa.rodar(0.5)
     [(voltou, _u)] = mesa.backend.sessoes
-    assert soltou <= voltou <= soltou + FOLGA, "soltar antes do prazo devolve na hora"
+    assert soltou <= voltou <= soltou + FOLGA
 
     dois = _mesa_g22(monkeypatch, _perfil_g22(triggers={"left": PINO, "right": PINO}))
     dois.apertar(P1, "direito")
@@ -7436,7 +7311,7 @@ def test_o_jogo_que_escreve_o_gatilho_cala_o_momento(monkeypatch: pytest.MonkeyP
     pad.visto_ha_s = {"trigger": 0.0}
     mesa.apertar(P1)
     mesa.rodar(1.0)
-    assert mesa.backend.blocos == [], "o jogo escreve o gatilho: o momento se cala"
+    assert mesa.backend.blocos == []
 
     meio = _mesa_g22(monkeypatch, _perfil_g22(triggers={"right": RAJADA_MACHINE}))
     meio.apertar(P1)
@@ -7446,7 +7321,7 @@ def test_o_jogo_que_escreve_o_gatilho_cala_o_momento(monkeypatch: pytest.MonkeyP
     meio.daemon._gamepad_device.visto_ha_s = {"trigger": 0.0}
     meio.rodar(1.0)
     assert len(meio.backend.blocos) == antes
-    assert meio.backend.sessoes == [], "o motor não devolve o que agora é do jogo"
+    assert meio.backend.sessoes == []
     assert meio.motor.contadores["soltos_ao_jogo"] == 1
 
 
@@ -7495,7 +7370,7 @@ def test_a_batida_que_sai_entre_duas_batidas_devolve_a_sessao(
     assert sorted(u for _t, u in mesa.backend.sessoes) == [P1, P2]
     escritos = len(mesa.backend.blocos)
     mesa.rodar(2.0)
-    assert len(mesa.backend.blocos) == escritos, "sem a imersão, nenhuma batida mais"
+    assert len(mesa.backend.blocos) == escritos
 
 
 def test_o_jogo_que_toma_o_gatilho_entre_duas_batidas_fica_com_a_sessao(
@@ -7506,9 +7381,9 @@ def test_o_jogo_que_toma_o_gatilho_entre_duas_batidas_fica_com_a_sessao(
     mesa.rodar(1.0)
     mesa.daemon._gamepad_device.visto_ha_s = {"trigger": 0.0}
     mesa.rodar(0.1)
-    assert mesa.motor.contadores["soltos_ao_jogo"] == 1, "o momento larga a sessão ao jogo"
+    assert mesa.motor.contadores["soltos_ao_jogo"] == 1
     mesa.motor.parar(mesa.t)
-    assert P1 not in [u for _t, u in mesa.backend.sessoes], "o motor não devolve o que é do jogo"
+    assert P1 not in [u for _t, u in mesa.backend.sessoes]
 
 
 def test_a_corda_comeca_leve_no_aperto_e_pesa_a_cada_meio_segundo(
@@ -7524,7 +7399,7 @@ def test_a_corda_comeca_leve_no_aperto_e_pesa_a_cada_meio_segundo(
     assert [b for _t, b in escritas] == [
         _bloco("Bow", start=0, end=8, force=f, snap=6) for f in forcas]
     for i, (t, _b) in enumerate(escritas):
-        assert 0.5 * i <= t - apertou <= 0.5 * i + FOLGA, (i, t - apertou)
+        assert 0.5 * i <= t - apertou <= 0.5 * i + FOLGA
 
 
 def test_o_teto_segura_uma_rampa_rapida(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -7533,8 +7408,7 @@ def test_o_teto_segura_uma_rampa_rapida(monkeypatch: pytest.MonkeyPatch) -> None
     degraus = tuple(
         ei.Momento("segurando", k * 20, "Bow", {"force": 1 + k % 8, "snap": k // 8})
         for k in range(1, 31))
-    rapida = tv.PlanoDoGatilho(
-        corda, "Bow", "", ei.ajustes_da_imersao(corda, "Bow") or {}, degraus)
+    rapida = tv.PlanoDoGatilho(corda, "Bow", "", ei.ajustes_da_imersao(corda, "Bow") or {}, degraus)
     monkeypatch.setattr(tv, "momentos_ativos", lambda _d: tv.MapaDosMomentos({"direito": rapida}))
     mesa.rodar(1.0)
     mesa.apertar(P1)
@@ -7552,10 +7426,10 @@ def test_o_automatico_toca_a_batida_entre_duas_sessoes(monkeypatch: pytest.Monke
     batida = _bloco("Weapon", start=2, end=6, force=255)
     off = _bloco("Off")
     for disco in ("left", "right"):
-        assert [b for _t, b in mesa.backend.de(P1, disco)][:4] == [batida, off] * 2, disco
-    assert mesa.backend.sessoes == [], "a sessão fica entre as batidas"
+        assert [b for _t, b in mesa.backend.de(P1, disco)][:4] == [batida, off] * 2
+    assert mesa.backend.sessoes == []
     mesa.motor.parar(mesa.t)
-    assert sorted(u for _t, u in mesa.backend.sessoes) == [P1, P2], "parado, devolve as duas"
+    assert sorted(u for _t, u in mesa.backend.sessoes) == [P1, P2]
 
 
 def test_o_automatico_da_corrida_vibra_o_freio_depois_de_800_ms(
@@ -7698,16 +7572,10 @@ class _Espiao:
         monkeypatch.setattr(sysfs_leds.SysfsLedNode, "_write", staticmethod(espiar))
 
     def da_barra(self, key: str) -> list[str]:
-        return [
-            d for p, arq, d in self.escritas
-            if p == PREFIXO[key] and arq == "multi_intensity"
-        ]
+        return [d for p, arq, d in self.escritas if p == PREFIXO[key] and arq == "multi_intensity"]
 
     def do_numero(self, key: str) -> list[str]:
-        return [
-            d for p, arq, d in self.escritas
-            if p == PREFIXO[key] and arq == "brightness"
-        ]
+        return [d for p, arq, d in self.escritas if p == PREFIXO[key] and arq == "brightness"]
 
 
 @pytest.fixture
@@ -7761,9 +7629,9 @@ def test_o_primeiro_tique_pinta_os_quatro(mesa: Any) -> None:
     inst, handles, _espiao, raiz = mesa
     _connect(inst)
     for key in TODOS:
-        assert _no_do(raiz, key).read_text() == _texto(COR[key]), key
+        assert _no_do(raiz, key).read_text() == _texto(COR[key])
     for key in DO_RADIO:
-        assert handles[key].de(0x31), f"o rádio de {key} não recebeu o 0x31"
+        assert handles[key].de(0x31)
 
 
 def test_o_segundo_tique_sem_mudanca_nao_escreve_nada(mesa: Any) -> None:
@@ -7771,14 +7639,11 @@ def test_o_segundo_tique_sem_mudanca_nao_escreve_nada(mesa: Any) -> None:
     _connect(inst)
     _limpar(handles, espiao)
     _connect(inst)
-    assert espiao.escritas == [], (
-        "o tique de 30 s reescreveu a classe LED sem a cor ter mudado: cada escrita é um "
-        f"output report do kernel (escritas: {espiao.escritas})"
-    )
+    assert espiao.escritas == []
     for key in DO_CABO:
-        assert handles[key].de(0x02) == [], f"o brilho do cabo saiu de novo em {key}"
+        assert handles[key].de(0x02) == []
     for key in DO_RADIO:
-        assert handles[key].de(0x31) == [], f"o 0x31 saiu de novo em {key}"
+        assert handles[key].de(0x31) == []
 
 
 def test_o_no_segue_o_mesmo_objeto_entre_os_tiques(mesa: Any) -> None:
@@ -7787,7 +7652,7 @@ def test_o_no_segue_o_mesmo_objeto_entre_os_tiques(mesa: Any) -> None:
     antes = dict(inst._sysfs)
     _connect(inst)
     for key in TODOS:
-        assert inst._sysfs[key] is antes[key], f"o nó de {key} nasceu de novo no tique"
+        assert inst._sysfs[key] is antes[key]
 
 
 def test_o_kernel_que_perdeu_a_cor_do_radio_ganha_a_cor_de_volta(mesa: Any) -> None:
@@ -7797,16 +7662,13 @@ def test_o_kernel_que_perdeu_a_cor_do_radio_ganha_a_cor_de_volta(mesa: Any) -> N
     _limpar(handles, espiao)
     _no_do(raiz, COSMIC).write_text(AZUL_DO_KERNEL)
     _connect(inst)
-    assert espiao.da_barra(COSMIC) == [_texto(COR[COSMIC])], (
-        "a barra ficou no azul do kernel: a divergência lida não fez o nó esquecer "
-        f"(escritas: {espiao.escritas})"
-    )
-    assert len(handles[COSMIC].de(0x31)) == 1, "o rádio não repintou pelo 0x31"
+    assert espiao.da_barra(COSMIC) == [_texto(COR[COSMIC])]
+    assert len(handles[COSMIC].de(0x31)) == 1
     for key in TODOS:
         if key == COSMIC:
             continue
-        assert espiao.da_barra(key) == [], f"{key} foi repintado sem ter perdido nada"
-        assert handles[key].reports == [], f"{key} recebeu report sem ter perdido nada"
+        assert espiao.da_barra(key) == []
+        assert handles[key].reports == []
 
 
 def test_o_kernel_que_perdeu_a_cor_do_cabo_ganha_a_cor_de_volta(mesa: Any) -> None:
@@ -7828,7 +7690,7 @@ def test_no_modo_nativo_a_divergencia_repinta_pelo_no_sem_report_cru(mesa: Any) 
     _connect(inst)
     assert espiao.da_barra(GALACTIC) == [_texto(COR[GALACTIC])]
     for key in TODOS:
-        assert handles[key].reports == [], f"report cru saiu sob o mudo em {key}"
+        assert handles[key].reports == []
 
 
 def test_com_o_cache_quente_o_vigia_escreve_barra_e_numero_nos_quatro(mesa: Any) -> None:
@@ -7840,11 +7702,11 @@ def test_com_o_cache_quente_o_vigia_escreve_barra_e_numero_nos_quatro(mesa: Any)
     resultado = inst.reafirmar_barra_e_numero([u for u in uniqs if u])
     assert set(resultado) == set(TODOS)
     for key in DO_CABO:
-        assert espiao.da_barra(key) == [_texto(COR[key])], key
-        assert len(espiao.do_numero(key)) >= 5, f"o número de {key} não foi reescrito"
-        assert len(handles[key].de(0x02)) == 1, f"o brilho do cabo não saiu em {key}"
+        assert espiao.da_barra(key) == [_texto(COR[key])]
+        assert len(espiao.do_numero(key)) >= 5
+        assert len(handles[key].de(0x02)) == 1
     for key in DO_RADIO:
-        assert len(handles[key].de(0x31)) == 1, key
+        assert len(handles[key].de(0x31)) == 1
 
 
 def test_o_brilho_do_cabo_sai_quando_o_degrau_muda(mesa: Any) -> None:
@@ -7854,7 +7716,7 @@ def test_o_brilho_do_cabo_sai_quando_o_degrau_muda(mesa: Any) -> None:
     inst._desired_default = _DesiredOutput(player_led_brightness=2)
     _connect(inst)
     for key in DO_CABO:
-        assert len(handles[key].de(0x02)) == 1, f"o degrau novo não chegou a {key}"
+        assert len(handles[key].de(0x02)) == 1
 
 
 def test_o_handle_novo_ganha_no_novo_e_repinta(mesa: Any) -> None:
@@ -7892,12 +7754,12 @@ def test_o_numero_tem_memoria_e_o_invalidate_esquece(tmp_path: Path) -> None:
     assert no.set_players(bits)
     assert len(escritas) == 5
     assert no.set_players(bits)
-    assert len(escritas) == 5, "o número igual ao último foi reescrito"
+    assert len(escritas) == 5
     assert no.set_players((False,) * 5)
     assert len(escritas) == 10
     no.invalidate_cache()
     assert no.set_players((False,) * 5)
-    assert len(escritas) == 15, "o invalidate_cache não fez o número escrever de novo"
+    assert len(escritas) == 15
 
 
 @pytest.mark.parametrize("key", [WHITE, COSMIC])
@@ -7923,13 +7785,11 @@ def test_o_quadro_do_efeito_que_nos_pintamos_nao_conta_como_luz_perdida(
     inst._esquecer_a_luz_que_o_kernel_perdeu = contar  # type: ignore[method-assign]
     _limpar(handles, espiao)
     _connect(inst)
-    assert (key, True) not in esqueceu, (
-        "o quadro do efeito, escrito por nós, virou «lightbar_perdida_repintada» no tique"
-    )
-    assert espiao.do_numero(key) == [], f"o número de {key} saiu de novo sem ter sido perdido"
+    assert (key, True) not in esqueceu
+    assert espiao.do_numero(key) == []
     if key in DO_CABO:
-        assert handles[key].de(0x02) == [], f"o brilho do cabo saiu de novo em {key}"
-    assert espiao.da_barra(key) == [_texto(COR[key])], "a barra não voltou à cor resolvida"
+        assert handles[key].de(0x02) == []
+    assert espiao.da_barra(key) == [_texto(COR[key])]
 
 
 @pytest.mark.parametrize("key", [WHITE, COSMIC], ids=["cabo", "rádio"])
@@ -7971,11 +7831,9 @@ def test_as_luzinhas_do_pro_ficam_graváveis_pela_regra_nos_dois_transportes(
     ]
     for lampada in lampadas:
         casam = [linha for padrao, linha in do_pro if fnmatch.fnmatchcase(lampada, padrao)]
-        assert len(casam) == 1, f"luz.led_jogador.udev: {lampada} sem regra"
-        assert 'RUN+="/bin/chmod 0666 /sys/class/leds/%k/brightness"' in casam[0], (
-            "luz.led_jogador.udev"
-        )
-    assert "uaccess" not in regras, "luz.led_jogador.udev: a escrita não depende da sessão"
+        assert len(casam) == 1, "luz.led_jogador.udev"
+        assert 'RUN+="/bin/chmod 0666 /sys/class/leds/%k/brightness"' in casam[0], "luz.led_jogador.udev"
+    assert "uaccess" not in regras, "luz.led_jogador.udev"
 
 
 PAGINA = "04-iluminacao.html"
@@ -8015,13 +7873,12 @@ def _o_mais_perto_pelo_oraculo(luz: tuple[int, int, int]) -> str:
 def test_a_tabela_tem_plastico_fora_da_guia() -> None:
     guia = set(_a04().tons_da_guia())
     fora = [n for n, luz in _os_plasticos_com_luz() if luz not in guia]
-    assert len(fora) >= 5, fora
+    assert len(fora) >= 5
 
 
 def test_toda_luz_de_plastico_tem_casa_na_guia() -> None:
-    sem_casa = [(n, luz) for n, luz in _os_plasticos_com_luz()
-                if _a04().a_casa_da_cor(luz) is None]
-    assert not sem_casa, f"plásticos sem casa: {sem_casa}"
+    sem_casa = [(n, luz) for n, luz in _os_plasticos_com_luz() if _a04().a_casa_da_cor(luz) is None]
+    assert not sem_casa
 
 
 def test_a_casa_e_o_tom_mais_perto() -> None:
@@ -8030,7 +7887,7 @@ def test_a_casa_e_o_tom_mais_perto() -> None:
         achada = _a04().a_casa_da_cor(a_luz)
         if achada != _o_mais_perto_pelo_oraculo(a_luz):
             erradas.append((nome, a_luz, achada))
-    assert not erradas, erradas
+    assert not erradas
 
 
 @pytest.mark.parametrize(("plastico", "casa"), [
@@ -8238,7 +8095,7 @@ class TestBuildFromNameAninhado:
         nested = [[0], [0], [5], [5], [5], [8], [8], [8], [8], [8]]
         effect = build_from_name("MultiPositionVibration", nested)
         assert effect.mode == TriggerMode.VIBRATION
-        assert effect.forces[6] == 40, "o aninhado não guarda frequência: sai o padrão da tela"
+        assert effect.forces[6] == 40
 
     def test_o_padrao_do_aninhado_e_o_da_tela(self) -> None:
         spec = get_spec("MultiPositionVibration")
@@ -8333,15 +8190,8 @@ def test_a_sensacao_que_o_usuario_aprovou_nao_muda_um_byte(nome: str) -> None:
     esperado_modo, esperado_forces = SENSACAO_APROVADA[nome]
     efeito = _efeito_com_os_padroes(nome, pela_fabrica=nome in FABRICAS_DE_01_08)
 
-    assert int(efeito.mode) == esperado_modo, (
-        f"{nome}: o modo mudou de 0x{esperado_modo:02X} para "
-        f"0x{int(efeito.mode):02X} — a sensação aprovada mudou junto"
-    )
-    assert tuple(int(f) for f in efeito.forces) == esperado_forces, (
-        f"{nome}: os parâmetros mudaram. Estes bytes são o que a mão "
-        "aprovou em 01/08 — se a refatoração precisa mudá-los, é a "
-        "refatoração que está errada"
-    )
+    assert int(efeito.mode) == esperado_modo
+    assert tuple(int(f) for f in efeito.forces) == esperado_forces
 
 
 BLOCOS_DE_08_10: dict[str, tuple[int, tuple[int, ...]]] = {
@@ -8355,8 +8205,8 @@ BLOCOS_DE_08_10: dict[str, tuple[int, tuple[int, ...]]] = {
 def test_o_disparo_e_os_pulsos_mandam_o_modo_que_o_controle_le(nome: str) -> None:
     esperado_modo, esperado_forces = BLOCOS_DE_08_10[nome]
     efeito = _efeito_com_os_padroes(nome)
-    assert int(efeito.mode) == esperado_modo, nome
-    assert tuple(int(f) for f in efeito.forces) == esperado_forces, nome
+    assert int(efeito.mode) == esperado_modo
+    assert tuple(int(f) for f in efeito.forces) == esperado_forces
 
 
 def test_a_enum_carrega_os_nomes_da_sony_sobre_os_mesmos_valores() -> None:
@@ -8404,11 +8254,8 @@ def test_os_sete_mortos_deixam_de_mandar_off_ou_lixo(nome: str) -> None:
     efeito = _efeito_com_os_padroes(nome)
     modo = int(efeito.mode)
 
-    assert modo != 0x05, f"{nome} continua mandando OFF"
-    assert modo == MODO_ESPERADO_DOS_MORTOS[nome], (
-        f"{nome} manda 0x{modo:02X}, esperado "
-        f"0x{MODO_ESPERADO_DOS_MORTOS[nome]:02X}"
-    )
+    assert modo != 0x05
+    assert modo == MODO_ESPERADO_DOS_MORTOS[nome]
 
 
 @pytest.mark.parametrize("nome", sorted(MODO_ESPERADO_DOS_MORTOS))
@@ -8416,11 +8263,7 @@ def test_os_modos_oficiais_recebem_bitmask_de_zonas_nao_vazio(nome: str) -> None
     efeito = _efeito_com_os_padroes(nome)
     zonas = int(efeito.forces[0]) | (int(efeito.forces[1]) << 8)
 
-    assert zonas != 0, (
-        f"{nome}: o bitmask de zonas ativas saiu ZERADO. Com o modo oficial e "
-        "nenhuma zona ativa, o firmware não faz nada — que é exatamente o que "
-        "se sentiu"
-    )
+    assert zonas != 0
 
 
 def test_a_forca_e_codificada_como_forca_menos_um_em_tres_bits() -> None:
@@ -8435,15 +8278,15 @@ def test_a_forca_e_codificada_como_forca_menos_um_em_tres_bits() -> None:
         | (int(efeito.forces[5]) << 24)
     )
 
-    assert zonas == 0b1, "só a posição 0 está ativa"
-    assert forcas & 0x07 == 7, "força 8 vira 7 nos três bits (8 - 1)"
+    assert zonas == 0b1
+    assert forcas & 0x07 == 7
 
     efeito_min = multi_position_feedback([1] + [0] * 9)
     zonas_min = int(efeito_min.forces[0]) | (int(efeito_min.forces[1]) << 8)
     forcas_min = int(efeito_min.forces[2])
 
-    assert zonas_min == 0b1, "a zona continua ATIVA com força 1"
-    assert forcas_min & 0x07 == 0, "força 1 vira 0 (1 - 1)"
+    assert zonas_min == 0b1
+    assert forcas_min & 0x07 == 0
 
 
 def test_a_frequencia_da_vibracao_vai_para_o_byte_9() -> None:
@@ -8452,10 +8295,7 @@ def test_a_frequencia_da_vibracao_vai_para_o_byte_9() -> None:
     efeito = multi_position_vibration(97, [4] + [0] * 9)
 
     assert int(efeito.mode) == 0x26
-    assert int(efeito.forces[6]) == 97, (
-        "a frequência do Vibration oficial mora no byte 9 do bloco, que é "
-        "`forces[6]` — e é o único slot que chega lá"
-    )
+    assert int(efeito.forces[6]) == 97
 
 
 @pytest.mark.parametrize("nome", sorted(_SPEC_POR_NOME))
@@ -8477,23 +8317,16 @@ def test_o_raw_recusa_quando_o_daemon_esta_vivo(monkeypatch, capsys) -> None:
         lambda *_a, **_k: Desfecho(ATENDEU, {"connected": True}),
     )
     tocou_o_hardware: list[object] = []
-    monkeypatch.setattr(
-        cmd_test, "_apply_on_hardware", lambda acao: tocou_o_hardware.append(acao)
-    )
+    monkeypatch.setattr(cmd_test, "_apply_on_hardware", lambda acao: tocou_o_hardware.append(acao))
 
     with pytest.raises(typer.Exit) as saida:
-        cmd_test.cmd_trigger(
-            side="right", mode="38", params="1,2,3,4,5,6,7", raw=True
-        )
+        cmd_test.cmd_trigger(side="right", mode="38", params="1,2,3,4,5,6,7", raw=True)
 
     assert saida.value.exit_code == 1
-    assert tocou_o_hardware == [], (
-        "o --raw NÃO pode chegar ao hardware com o daemon vivo — é a disputa "
-        "pelo hidraw que invalida toda medição feita assim"
-    )
+    assert tocou_o_hardware == []
     impresso = capsys.readouterr().out
     assert "recusado" in impresso
-    assert "hidraw" in impresso, "a recusa tem de dizer POR QUÊ"
+    assert "hidraw" in impresso
 
 
 def test_o_raw_funciona_com_o_daemon_parado(monkeypatch) -> None:
@@ -8504,13 +8337,11 @@ def test_o_raw_funciona_com_o_daemon_parado(monkeypatch) -> None:
         lambda *_a, **_k: Desfecho(PARADO),
     )
     aplicados: list[object] = []
-    monkeypatch.setattr(
-        cmd_test, "_apply_on_hardware", lambda acao: aplicados.append(acao)
-    )
+    monkeypatch.setattr(cmd_test, "_apply_on_hardware", lambda acao: aplicados.append(acao))
 
     cmd_test.cmd_trigger(side="right", mode="38", params="1,2,3,4,5,6,7", raw=True)
 
-    assert len(aplicados) == 1, "com o daemon parado o --raw chega ao hardware"
+    assert len(aplicados) == 1
 
 
 def test_a_metralhadora_antiga_de_seis_valores_continua_abrindo() -> None:
@@ -8563,13 +8394,7 @@ class TestOsDezenoveModosEntramEVoltam:
 
         antes = build_from_name(spec.name, params_disco)
         depois = build_from_name(relido.triggers.left.mode, relido.triggers.left.params)
-        assert antes == depois, (
-            f"{spec.name}: o efeito do gatilho mudou no ciclo — "
-            f"antes={antes!r} depois={depois!r}"
-        )
+        assert antes == depois
 
     def test_a_lista_tem_dezenove_hoje(self) -> None:
-        assert (len(PRESETS), len(PRESETS_ANTIGOS)) == (11, 8), (
-            f"trigger_specs tem {len(PRESETS)} modos na tela e {len(PRESETS_ANTIGOS)} chaves "
-            "antigas — a sprint dos acionamentos fixou 11 e 8"
-        )
+        assert (len(PRESETS), len(PRESETS_ANTIGOS)) == (11, 8)
