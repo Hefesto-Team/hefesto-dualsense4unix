@@ -59,6 +59,9 @@ from tests.unit.apoio_o_fixar_proton_desinstala_as_que_sobram import steam as _c
 import subprocess
 from hefesto_dualsense4unix.integrations import contratos_de_fora as cf
 from tests.conftest import exigir_gi_real
+from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
+from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
+import argparse
 
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -1024,15 +1027,15 @@ def test_o_proton_sobe_troca_os_jogos_apaga_a_velha_na_mesma_passada_e_ela_volta
     linha = at.ler_o_andamento()["pecas"][0]
     assert linha["selo"] == at.PRONTA and linha["etapas"] == dict.fromkeys(at.ETAPAS, "feito")
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
-    assert set(mapa.values()) == {NOVA}, "a referência de todo jogo vai para a nova"
-    assert sorted(p.name for p in steam["compat"].iterdir()) == [NOVA], "a velha sai da Steam"
-    assert _tarballs(steam["cache"]) == [NOVA], "no cache fica só a nova; a anterior sai junto"
+    assert set(mapa.values()) == {NOVA}
+    assert sorted(p.name for p in steam["compat"].iterdir()) == [NOVA]
+    assert _tarballs(steam["cache"]) == [NOVA]
     assert at.ler_as_anteriores()["proton"]["anterior"] == "11-7"
     assert at.voltar("proton", lista=lista) == ""
     assert pedidos == [pp._load_conf(None)["url"]]
     assert sorted(p.name for p in steam["compat"].iterdir()) == [VELHA]
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
-    assert set(mapa.values()) == {VELHA}, "a volta troca a referência de volta"
+    assert set(mapa.values()) == {VELHA}
 
 
 @pytest.mark.usefixtures("lar_p2")
@@ -1049,7 +1052,7 @@ def test_o_proton_que_nao_sobe_nao_apaga_nada(steam: dict[str, Any],
     assert sorted(p.name for p in steam["compat"].iterdir()) == [VELHA]
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
     assert set(mapa.values()) == {VELHA}
-    assert VELHA in _tarballs(steam["cache"]), "a velha só sai depois que a nova subiu"
+    assert VELHA in _tarballs(steam["cache"])
 
 
 @pytest.mark.usefixtures("lar_p2")
@@ -1078,12 +1081,12 @@ def test_o_vigia_tambem_apaga_a_anterior_na_mesma_passada_e_o_voltar_a_baixa(
     monkeypatch.setattr(pp, "_steam_gate", lambda: "steam_aberta")
     assert at.voltar("proton", lista=lista) == "a Steam está aberta"
     monkeypatch.setattr(pp, "_steam_gate", lambda: None)
-    assert sorted(p.name for p in compat.iterdir()) == [NOVA], "a Steam aberta não mexe em nada"
+    assert sorted(p.name for p in compat.iterdir()) == [NOVA]
     assert at.voltar("proton", lista=lista) == ""
     assert sorted(p.name for p in compat.iterdir()) == [VELHA]
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
-    assert set(mapa.values()) == {VELHA}, "algum jogo ficou sem a pasta do Proton dele"
-    assert "proton" not in at.anteriores_a_mostrar(lista), "a anterior volta uma vez só"
+    assert set(mapa.values()) == {VELHA}
+    assert "proton" not in at.anteriores_a_mostrar(lista)
 
 
 def _subir_a_nova(steam: dict[str, Any]) -> None:
@@ -1109,7 +1112,7 @@ def test_a_anterior_sai_do_cache_logo_e_ainda_volta_pela_rede(
     registro = pp._ler_registro(cache)
     assert registro.get("anterior_url") == pp._load_conf(None)["url"]
     pp.apagar_as_sobras()
-    assert _tarballs(cache) == [NOVA], "o pacote da anterior ficou no cache"
+    assert _tarballs(cache) == [NOVA]
     lista = _so_o_proton()
     assert at.anteriores_a_mostrar(lista)["proton"]["anterior"] == "11-7"
     assert at.voltar("proton", lista=lista) == ""
@@ -1221,7 +1224,7 @@ def test_a_extracao_viva_nao_e_sobra_e_o_apagar_espera_a_trava(
     viva = compat / f".{NOVA}.hefesto-extract-{os.getpid()}"
     (viva / NOVA).mkdir(parents=True)
     pp.apagar_as_sobras()
-    assert viva.is_dir(), "a pasta da extração em curso saiu como sobra"
+    assert viva.is_dir()
     shutil.rmtree(viva)
     soma = pp.sha256_of_file
     durante: list[bool] = []
@@ -1239,7 +1242,7 @@ def test_a_extracao_viva_nao_e_sobra_e_o_apagar_espera_a_trava(
     monkeypatch.setattr(pp, "sha256_of_file", no_meio_da_extracao)
     pp._extract_verified_tarball(cache / f"{VELHA}.tar.gz", VELHA, compat)
     fios[0].join(10)
-    assert durante == [True], "o apagar das sobras correu no meio da extração"
+    assert durante == [True]
     assert pp.pinned_proton_installed(VELHA, compat)
 
 
@@ -1247,7 +1250,6 @@ def test_a_extracao_viva_nao_e_sobra_e_o_apagar_espera_a_trava(
 @pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_versao_que_reprova_na_ficha_nao_se_extrai_de_novo(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
     cache, compat = steam["cache"], steam["compat"]
     assert pp.baixar_a_ultima_do_ge(cache, forcar=True, baixar=lambda url, destino:
@@ -1266,14 +1268,13 @@ def test_a_versao_que_reprova_na_ficha_nao_se_extrai_de_novo(
     assert "sem a string do contrato" in pa.versoes_do_proton(True).revisar
     monkeypatch.setattr(qp, "contrato_da_ficha", lambda: "outro contrato")
     pp.instalar_a_ultima_do_cache(conf, compat_dir=compat, cache_dir=cache)
-    assert extraidas == [NOVA, NOVA], "o contrato novo não conferiu de novo"
+    assert extraidas == [NOVA, NOVA]
 
 
 @pytest.mark.usefixtures("lar_p2")
 @pytest.mark.usefixtures("trava_da_rede_p2")
 def test_o_vigia_com_jogo_aberto_nao_baixa(steam: dict[str, Any],
                                           monkeypatch: pytest.MonkeyPatch) -> None:
-    import argparse
 
     baixadas: list[object] = []
     monkeypatch.setattr(pp, "baixar_a_ultima_do_ge", lambda *a, **k: baixadas.append(a))
@@ -1303,10 +1304,10 @@ def test_o_umu_troca_o_link_apaga_as_velhas_e_o_pacote_baixado(lar_p2: Path) -> 
         dados.update(pa._instalar_o_umu(at.Passo(), dados))
         pa._aplicar_o_umu(at.Passo(), dados)
     casa = lar_p2 / ".local" / "bin" / "umu-run"
-    assert "1.4.4" in str(casa.resolve()), "a referência vai para a nova"
+    assert "1.4.4" in str(casa.resolve())
     assert sorted(p.name for p in pa._pasta_do_umu().iterdir()) == ["1.4.3", "1.4.4", "atual"]
-    assert sorted(p.name for p in pasta_do_cache.iterdir()) == [
-        "umu-launcher-1.4.4-zipapp.tar"], "o pacote baixado das versões que saíram sai junto"
+    assert (sorted(p.name for p in pasta_do_cache.iterdir()) == [
+        "umu-launcher-1.4.4-zipapp.tar"])
 
 
 def _peca_do_python(feito: list[str]) -> at.Peca:
@@ -1337,7 +1338,7 @@ def test_a_peca_sem_numero_de_versao_tambem_volta_pela_tela() -> None:
 def test_o_comando_que_trava_calado_respeita_o_teto() -> None:
     inicio = time.monotonic()
     rc, ultima = pa._comando(["sleep", "8"], teto_s=0.5)
-    assert time.monotonic() - inicio < 5, "o teto vale também para o comando que não escreve"
+    assert time.monotonic() - inicio < 5
     assert rc == 124, (rc, ultima)
 
 
@@ -1362,9 +1363,9 @@ def test_o_teto_solta_a_fila_mesmo_com_o_grupo_fora_do_alcance(
         for pid in pids:
             with contextlib.suppress(OSError):
                 os.kill(pid, signal.SIGKILL)
-    assert time.monotonic() - inicio < 20, "o teto vale também para o comando que não se mata"
+    assert time.monotonic() - inicio < 20
     assert rc == 124, (rc, ultima)
-    assert pids, "a linha do comando chegou antes do teto"
+    assert pids
 
 
 def _peca(ident: str, feito: list[str], *, espera: list[bool] | None = None,
@@ -1407,10 +1408,10 @@ def test_o_clique_no_atualizar_termina_cada_peca_num_dos_tres_estados(
     monkeypatch.setattr(at, "soltar", soltar)
     gestos.TELA.update({"vista": "pergunta", "reinstalar": set()})
     gestos.atualizar(None, {}, None)  # type: ignore[arg-type]
-    assert vistas and "Esperando: há trabalho em voo" in vistas[0], "a espera aparece na tela"
+    assert vistas and "Esperando: há trabalho em voo" in vistas[0]
     fim = tela.html_do_andamento(at.ler_o_andamento(), rodando=False)
-    assert feito == ["a", "b"], "a que esperava subiu sozinha quando a condição sumiu"
-    assert fim.count('class="mp-l ok"') == 3, "a, b e o serviço: «Atualizado»"
+    assert feito == ["a", "b"]
+    assert fim.count('class="mp-l ok"') == 3
     assert "Falhou: sem rede" in fim
     assert 'data-gesto="atualizacoes-tentar"' in fim
 
@@ -1426,12 +1427,11 @@ def _marcar_a_nova(steam: dict[str, Any], *, lista: list[dict[str, Any]]) -> Non
 @pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_versao_que_o_autor_marca_nao_sobe_e_a_instalada_volta_a_anterior(
         steam: dict[str, Any], capsys: pytest.CaptureFixture[str]) -> None:
-    import argparse
 
     cache, compat = steam["cache"], steam["compat"]
     _marcar_a_nova(steam, lista=[])
     assert pp.baixar_a_ultima_do_ge(cache, forcar=True).estado == "marcada"
-    assert _tarballs(cache) == [MAIS_VELHA, VELHA], "a marcada não se baixa"
+    assert _tarballs(cache) == [MAIS_VELHA, VELHA]
     assert NOVA in pp.marcadas_no_registro(pp._ler_registro(cache))
 
     pp._gravar_registro(cache, {**pp._ler_registro(cache), "marcadas_pelo_autor": []})
@@ -1446,7 +1446,7 @@ def test_a_versao_que_o_autor_marca_nao_sobe_e_a_instalada_volta_a_anterior(
     assert f"atualizar: voltou {VELHA}" in dito, dito
     assert sorted(p.name for p in compat.iterdir()) == [VELHA]
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
-    assert set(mapa.values()) == {VELHA}, "algum jogo ficou na versão marcada"
+    assert set(mapa.values()) == {VELHA}
     assert pp.instalar_a_ultima_do_cache(pp._load_conf(None), compat_dir=compat,
                                          cache_dir=cache).estado in ("segurada", "marcada")
 
@@ -1465,10 +1465,10 @@ def test_a_escolha_feita_na_steam_depois_do_pino_fica_e_volta_com_o_pino_mais_no
 
     pp.lock_proton_for_all_games(conf=pp._load_conf(None), todos=True)
     mapa = pp.extract_compat_tool_mapping(vdf.read_text(encoding="utf-8"))
-    assert mapa["10"] == "proton_hotfix", "o vigia atropelou a escolha feita na Steam"
+    assert mapa["10"] == "proton_hotfix"
     assert mapa["20"] == NOVA
     assert pp.ler_jogos_fora_do_pino() == ["10"]
-    assert pp.devolver_os_que_o_pino_alcancou(NOVA) == [], "o mesmo pino não devolve"
+    assert pp.devolver_os_que_o_pino_alcancou(NOVA) == []
 
     assert pp.devolver_os_que_o_pino_alcancou("GE-Proton11-13-x86_64") == ["10"]
     assert pp.ler_jogos_fora_do_pino() == []
@@ -1517,7 +1517,6 @@ def _preso_na_marcada_sem_anterior(steam: dict[str, Any], tmp_path: Path, *,
 def test_preso_na_marcada_sem_anterior_o_atualizar_vai_para_a_mais_nova_sem_marca(
         steam: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch) -> None:
-    import argparse
 
     cache, compat = steam["cache"], steam["compat"]
     _preso_na_marcada_sem_anterior(steam, tmp_path)
@@ -1528,10 +1527,10 @@ def test_preso_na_marcada_sem_anterior_o_atualizar_vai_para_a_mais_nova_sem_marc
     assert pp._cmd_atualizar(args) == 0
     dito = capsys.readouterr().out
     assert f"atualizar: voltou {MEIO}" in dito, dito
-    assert sorted(p.name for p in compat.iterdir()) == [MEIO], "a marcada ficou na Steam"
+    assert sorted(p.name for p in compat.iterdir()) == [MEIO]
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
-    assert set(mapa.values()) == {MEIO}, "algum jogo ficou na versão marcada"
-    assert _tarballs(cache) == [MEIO], "o pacote da marcada ficou no cache"
+    assert set(mapa.values()) == {MEIO}
+    assert _tarballs(cache) == [MEIO]
 
 
 @pytest.mark.usefixtures("lar_p2")
@@ -1542,7 +1541,7 @@ def test_preso_na_marcada_sem_anterior_o_botao_da_tela_sai_dela(
     _preso_na_marcada_sem_anterior(steam, tmp_path)
     versoes = pa.versoes_do_proton(True)
     assert (versoes.instalada, versoes.publicada) == ("11-12", "11-10")
-    assert versoes.tem_nova(), "a tela não oferece sair da marcada"
+    assert versoes.tem_nova()
     assert _rodar(_so_o_proton(), ["proton"]) == 0, at.ler_o_andamento()
     assert sorted(p.name for p in compat.iterdir()) == [MEIO]
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
@@ -1566,7 +1565,6 @@ def test_o_pre_lancamento_nao_sobe(steam: dict[str, Any], tmp_path: Path) -> Non
 @pytest.mark.usefixtures("trava_da_rede_p2")
 def test_sem_como_rodar_a_ficha_a_nova_nao_sobe_nem_fica_na_steam(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
     cache, compat = steam["cache"], steam["compat"]
     assert pp.baixar_a_ultima_do_ge(cache, forcar=True, baixar=lambda url, destino:
@@ -1578,7 +1576,7 @@ def test_sem_como_rodar_a_ficha_a_nova_nao_sobe_nem_fica_na_steam(
     monkeypatch.setattr(qp, "ficha", sem_ficha)
     feito = pp.instalar_a_ultima_do_cache(pp._load_conf(None), compat_dir=compat, cache_dir=cache)
     assert feito.estado != "instalada", feito
-    assert sorted(p.name for p in compat.iterdir()) == [VELHA], "a nova sem ficha ficou na Steam"
+    assert sorted(p.name for p in compat.iterdir()) == [VELHA]
 
 
 @pytest.mark.usefixtures("lar_p2")
@@ -1592,8 +1590,7 @@ def test_a_velha_que_um_jogo_fora_do_pino_usa_fica_e_o_pacote_dela_sai(
     pp.lock_proton_for_all_games(conf=pp._load_conf(None), todos=True)
     assert pp.extract_compat_tool_mapping(vdf.read_text(encoding="utf-8"))["10"] == VELHA
     pp.apagar_as_sobras()
-    assert sorted(p.name for p in compat.iterdir()) == [NOVA, VELHA], \
-        "a pasta que um jogo fora do pino usa saiu"
+    assert sorted(p.name for p in compat.iterdir()) == [NOVA, VELHA]
     assert _tarballs(cache) == [NOVA]
 
 
@@ -1609,8 +1606,7 @@ def test_a_velha_em_uso_agora_fica(steam: dict[str, Any]) -> None:
                              str(compat / VELHA / "proton")])
     try:
         pp.apagar_as_sobras()
-        assert sorted(p.name for p in compat.iterdir()) == [NOVA, VELHA], \
-            "a pasta em uso saiu"
+        assert sorted(p.name for p in compat.iterdir()) == [NOVA, VELHA]
     finally:
         vivo.kill()
         vivo.wait()
@@ -1623,7 +1619,6 @@ def test_a_velha_em_uso_agora_fica(steam: dict[str, Any]) -> None:
 @pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_nova_reprovada_na_ficha_sai_do_cache_e_nao_se_baixa_de_novo(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
     cache, compat = steam["cache"], steam["compat"]
     baixados: list[str] = []
@@ -1639,11 +1634,11 @@ def test_a_nova_reprovada_na_ficha_sai_do_cache_e_nao_se_baixa_de_novo(
     assert pp.instalar_a_ultima_do_cache(conf, compat_dir=compat, cache_dir=cache).estado \
         == "reprovou"
     pp.apagar_as_sobras()
-    assert NOVA not in _tarballs(cache), "o pacote da reprovada ficou no cache"
+    assert NOVA not in _tarballs(cache)
     for forcar in (True, False):
         feito = pp.baixar_a_ultima_do_ge(cache, forcar=forcar, baixar=baixar)
         assert feito.estado == "reprovou" and "sem a string" in feito.detalhe, feito
-    assert baixados == [URL_DO_TAR], "a reprovada se baixou de novo"
+    assert baixados == [URL_DO_TAR]
     assert pp.instalar_a_ultima_do_cache(conf, compat_dir=compat, cache_dir=cache).estado \
         != "instalada"
     assert sorted(p.name for p in compat.iterdir()) == [VELHA]
@@ -1654,9 +1649,7 @@ def test_a_nova_reprovada_na_ficha_sai_do_cache_e_nao_se_baixa_de_novo(
 def test_a_sem_marca_reprovada_na_ficha_nao_se_extrai_a_cada_passada_e_a_marcada_segue(
         steam: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch) -> None:
-    import argparse
 
-    from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
     cache, compat = steam["cache"], steam["compat"]
     _preso_na_marcada_sem_anterior(steam, tmp_path)
@@ -1674,11 +1667,11 @@ def test_a_sem_marca_reprovada_na_ficha_nao_se_extrai_a_cada_passada_e_a_marcada
         assert pp._cmd_atualizar(args) == 0
     dito = capsys.readouterr().out
     assert "sem a string do contrato" in dito, dito
-    assert extraidas == [MEIO], "a reprovada se extraiu de novo a cada passada"
-    assert sorted(p.name for p in compat.iterdir()) == [NOVA], "o PC ficou sem Proton"
+    assert extraidas == [MEIO]
+    assert sorted(p.name for p in compat.iterdir()) == [NOVA]
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
     assert set(mapa.values()) == {NOVA}
-    assert MEIO not in _tarballs(cache), "o pacote da reprovada ficou no cache"
+    assert MEIO not in _tarballs(cache)
 
 
 @pytest.mark.usefixtures("lar_p2")
@@ -1687,7 +1680,6 @@ def test_a_sem_marca_reprovada_na_ficha_nao_se_extrai_a_cada_passada_e_a_marcada
 def test_preso_na_marcada_sem_anterior_e_de_cache_vazio_baixa_a_sem_marca_e_troca(
         steam: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         caminho: str) -> None:
-    import argparse
 
     cache, compat = steam["cache"], steam["compat"]
     _preso_na_marcada_sem_anterior(steam, tmp_path)
@@ -1703,9 +1695,9 @@ def test_preso_na_marcada_sem_anterior_e_de_cache_vazio_baixa_a_sem_marca_e_troc
         args = argparse.Namespace(conf=None, cache_dir=cache, compat_dir=compat, offline=False)
         assert pp._cmd_atualizar(args) == 0
     else:
-        assert pa.versoes_do_proton(True).tem_nova(), "a tela não oferece sair da marcada"
+        assert pa.versoes_do_proton(True).tem_nova()
         assert _rodar(_so_o_proton(), ["proton"]) == 0, at.ler_o_andamento()
-    assert sorted(p.name for p in compat.iterdir()) == [MEIO], "ficou preso na marcada"
+    assert sorted(p.name for p in compat.iterdir()) == [MEIO]
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
     assert set(mapa.values()) == {MEIO}
     assert _tarballs(cache) == [MEIO]
@@ -1713,10 +1705,9 @@ def test_preso_na_marcada_sem_anterior_e_de_cache_vazio_baixa_a_sem_marca_e_troc
 
 def test_a_volta_das_camadas_apaga_a_escolha_e_a_steam_volta_a_decidir(tmp_path: Path) -> None:
     cv.gravar_camadas_da_steam_fora(True, config_home=tmp_path)
-    assert cv.camadas_da_steam_fora(tmp_path), "a escolha não ficou gravada"
+    assert cv.camadas_da_steam_fora(tmp_path)
     cv.gravar_camadas_da_steam_fora(False, config_home=tmp_path)
-    assert not cv.camadas_da_steam_fora(tmp_path), (
-        "a volta das camadas não desfez a escolha: o caminho de volta quebrou")
+    assert not cv.camadas_da_steam_fora(tmp_path)
     assert not cv.caminho_da_escolha(tmp_path).exists()
 
 
@@ -2304,7 +2295,7 @@ def test_a_garrafa_pelo_proton_vai_ao_pino_na_runners_da_casa(
     feito = _apontar(lar_p8, conf)
 
     assert _runner(arquivo) == PINO
-    assert pp.pinned_proton_installed(PINO, runners), "o pino não chegou à runners/ da casa"
+    assert pp.pinned_proton_installed(PINO, runners)
     assert arquivo.read_text(encoding="utf-8") == antes.replace(f"Runner: {VELHO}",
                                                                f"Runner: {PINO}")
     assert feito.reescritas == 1 and feito.fora == ()
@@ -2328,8 +2319,7 @@ def test_a_garrafa_pelo_wine_fica_e_e_dita_sem_extrair_o_pino(
     assert feito.reescritas == 0
     assert feito.fora == (censo.ForaDoPino("bottles", "Do-Sistema", censo.PORQUE_PELO_WINE),
                           censo.ForaDoPino("bottles", "Um Programa", censo.PORQUE_PELO_WINE))
-    assert not pp.pinned_proton_installed(PINO, runners), (
-        "a casa só com garrafa do Wine ganhou o Proton inteiro no disco")
+    assert not pp.pinned_proton_installed(PINO, runners)
 
 
 @pytest.mark.usefixtures("trava_da_rede")
@@ -2435,7 +2425,7 @@ def test_o_runner_entre_aspas_e_o_runner_que_saiu_do_disco(
     feito = _apontar(lar_p8, conf)
 
     assert _runner(aspas) == PINO and _runner(sumiu) == PINO
-    assert wine_ge.read_bytes() == antes, "o Wine-GE que saiu do disco virou Proton"
+    assert wine_ge.read_bytes() == antes
     assert feito.reescritas == 2
     assert feito.fora == (censo.ForaDoPino("bottles", "Quebrada", censo.PORQUE_ILEGIVEL),
                           censo.ForaDoPino("bottles", "Wine-GE", censo.PORQUE_PELO_WINE))
@@ -2539,7 +2529,7 @@ def test_outro_lancador_de_fabrica_se_fixa_pela_mesma_porta_sem_o_nucleo_saber_o
     assert feito == censo.FixadoNoLancador(
         1, (censo.ForaDoPino("frascos", "Programa", censo.PORQUE_PELO_WINE),))
     assert pp.quem_usa_o_proton(lar_p8) == ("Frascos",)
-    assert _runner(do_bottles) == VELHO, "o núcleo fixou o Bottles sem a extensão de fábrica dele"
+    assert _runner(do_bottles) == VELHO
 
 
 @pytest.mark.usefixtures("trava_da_rede")
@@ -2581,8 +2571,7 @@ def test_o_atalho_do_umu_avulso_e_dito_e_o_de_outro_programa_nao(
     assert feito.fora == (censo.ForaDoPino("umu", "Corrida", censo.PORQUE_UMU_AVULSO),
                           censo.ForaDoPino("umu", "Pelo-Caminho", censo.PORQUE_UMU_AVULSO))
     assert "umu" in pp.quem_usa_o_proton(lar_p8)
-    assert censo.atalhos_do_umu_avulso() == ("Corrida", "Pelo-Caminho", "De-Fora"), (
-        "sem o lar, as pastas do XDG da máquina contam, e o atalho escondido do usuário vence")
+    assert censo.atalhos_do_umu_avulso() == ("Corrida", "Pelo-Caminho", "De-Fora")
 
 
 @pytest.mark.usefixtures("trava_da_rede")
@@ -2596,9 +2585,6 @@ def test_sem_bottles_nem_umu_nada_muda(lar_p8: Path, conf: dict[str, str]) -> No
 @pytest.mark.usefixtures("trava_da_rede")
 def test_o_bottles_e_o_umu_sem_cartao_aparecem_na_linha_outros(
         lar_p8: Path, conf: dict[str, str]) -> None:
-    from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
-    from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
-    from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 
     _pino_na(_steam_de_verdade(lar_p8))
     casa = lar_p8 / NATIVO_P7
@@ -2619,16 +2605,13 @@ def test_o_bottles_e_o_umu_sem_cartao_aparecem_na_linha_outros(
     assert 'data-lancador="outros"' in linha and ">2 fora do Proton fixado<" in linha
     assert f"Minha garrafa (Bottles): {censo.PORQUE_PELO_WINE}" in linha
     assert f"Jogo (umu-run): {censo.PORQUE_UMU_AVULSO}" in linha
-    assert "btn" not in linha and "data-gesto" not in linha, "a linha «Outros» não tem botões"
-    assert 'tabindex="0"' in linha, "sem botões, a dica só se alcança pelo teclado se o selo foca"
-    assert linha in na_aba, "a aba não pinta a linha «Outros» que a fila monta"
+    assert "btn" not in linha and "data-gesto" not in linha
+    assert 'tabindex="0"' in linha
+    assert linha in na_aba
 
 
 @pytest.mark.usefixtures("trava_da_rede")
 def test_sem_nada_de_fora_nao_ha_linha_outros_e_o_exemplo_e_o_que_o_produto_pinta() -> None:
-    from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
-    from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
-    from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 
     cartoes = desenho.cartoes(None)
     assert desenho.os_outros(None, cartoes) is None
@@ -2641,7 +2624,6 @@ def test_sem_nada_de_fora_nao_ha_linha_outros_e_o_exemplo_e_o_que_o_produto_pint
 
 @pytest.mark.usefixtures("trava_da_rede")
 def test_quem_virou_extensao_sem_te_la_entra_em_outros_pelo_nome_da_fila() -> None:
-    from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
 
     lida = desenho.Leitura(
         do_disco=desenho.DoDisco(fora_do_pino=(("lutris", (("", censo.PORQUE_SEM_A_EXTENSAO),)),)),
@@ -2650,7 +2632,7 @@ def test_quem_virou_extensao_sem_te_la_entra_em_outros_pelo_nome_da_fila() -> No
 
     assert outros is not None
     assert f"Lutris: {censo.PORQUE_SEM_A_EXTENSAO}" in outros.fora_do_pino
-    assert "lutris:" not in outros.fora_do_pino, "a dica não mostra a chave crua do lançador"
+    assert "lutris:" not in outros.fora_do_pino
 
 
 NATIVO_P8 = ".config/heroic"
@@ -2762,8 +2744,7 @@ def test_o_heroic_nativo_vai_ao_pino_mesmo_com_o_proton_proprio(
     assert _ferramenta(jogo, "abc")["bin"] == f"{pino}/proton"
     assert _ferramenta(jogo, "abc")["name"] == f"Proton - {PINO}"
     padrao = json.loads((heroic / "config.json").read_text(encoding="utf-8"))
-    assert padrao["defaultSettings"]["wineVersion"]["bin"] == f"{pino}/proton", (
-        "o jogo instalado depois nasce do padrão, e o padrão ficou no Wine")
+    assert padrao["defaultSettings"]["wineVersion"]["bin"] == f"{pino}/proton"
     assert feito.reescritas == 2 and feito.fora == ()
     assert list(heroic.glob("**/*.bak.hefesto-proton-*"))
 
@@ -2790,7 +2771,7 @@ def test_sem_steam_o_heroic_recebe_o_pino_do_cache(lar_p8: Path, conf: dict[str,
     jogo = _jogo_do_heroic(heroic, "abc", _proton("/outro/lugar"))
     _apontar(lar_p8, conf)
     assert _ferramenta(jogo, "abc")["bin"] == f"{heroic}/tools/proton/{PINO}/proton"
-    assert not (lar_p8 / ".steam").exists(), "a casa da Steam nasceu sem a Steam"
+    assert not (lar_p8 / ".steam").exists()
 
 
 @pytest.mark.usefixtures("trava_da_rede")
@@ -2809,8 +2790,7 @@ def test_o_ge_mais_novo_da_casa_do_heroic_que_passa_na_ficha_e_o_pino_da_casa(
     assert fica.read_bytes() == antes
     assert _ferramenta(sobe, "sobe")["bin"] == f"{novo}/proton"
     assert feito.reescritas == 1 and feito.fora == ()
-    assert not pp.pinned_proton_installed(PINO, casa / "tools" / "proton"), (
-        "a casa com um GE que passa extraiu o do cache")
+    assert not pp.pinned_proton_installed(PINO, casa / "tools" / "proton")
     assert _apontar(lar_p8, conf).reescritas == 0
 
 
@@ -3032,8 +3012,6 @@ def test_o_cartao_diz_quantos_jogos_ficaram_fora_e_por_que() -> None:
 
 @pytest.mark.usefixtures("trava_da_rede")
 def test_a_linha_do_lancador_na_aba_mostra_o_que_ficou_fora() -> None:
-    from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
-    from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 
     fora = (("w", censo.PORQUE_PELO_WINE),)
     lida = desenho.Leitura(onde_estao=(("heroic", "/casa/.config/heroic"),),
@@ -3043,13 +3021,12 @@ def test_a_linha_do_lancador_na_aba_mostra_o_que_ficou_fora() -> None:
     assert censo.PORQUE_PELO_WINE in linhas["heroic"]
     assert "Proton fixado" not in linhas["steam"]
     exemplo = next(f for f in exp.LANCADORES if f.chave == "lutris")
-    assert exemplo.fora_do_pino == desenho.fora_do_pino_html(
-        (("Corrida de Inverno", censo.PORQUE_PELO_WINE),)), "o desenho não é o que o produto pinta"
+    assert (exemplo.fora_do_pino == desenho.fora_do_pino_html(
+        (("Corrida de Inverno", censo.PORQUE_PELO_WINE),)))
 
 
 @pytest.mark.usefixtures("trava_da_rede")
 def test_a_aba_agrupa_o_que_ficou_fora_por_cartao(monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 
     medida = censo.FixadoNoLancador(0, (
         censo.ForaDoPino("heroic", "w", censo.PORQUE_PELO_WINE),
@@ -3065,7 +3042,7 @@ def test_a_aba_agrupa_o_que_ficou_fora_por_cartao(monkeypatch: pytest.MonkeyPatc
     assert a07._fora_do_pino() == (
         ("heroic", (("w", censo.PORQUE_PELO_WINE), ("abc", censo.PORQUE_AINDA_NAO))),
         ("lutris", (("", censo.PORQUE_SEM_FIXADOR),)))
-    assert pedidos == [False], "a pintura escreveu no disco"
+    assert pedidos == [False]
 
 
 VDF = (
@@ -3274,7 +3251,7 @@ def test_o_doctor_diz_o_precache_desligado_fora_do_hefesto(doctor_do_precache):
         f"[WARN] desligado fora do Hefesto em {vdf}: a Steam recompila os shaders a cada abertura "
         "do jogo; religa-se nas configurações da Steam, em Pré-cache de shaders"], saida
     assert rc == 1
-    assert vdf.read_text(encoding="utf-8") == VDF % (LINHA % "1"), "o doctor religou"
+    assert vdf.read_text(encoding="utf-8") == VDF % (LINHA % "1")
 
 
 def test_o_doctor_diz_que_o_precache_do_hefesto_volta_com_a_steam_fechada(doctor_do_precache):
@@ -4126,7 +4103,7 @@ class TestModuloRealExpoeOSimbolo:
 
         pp_real = importlib.import_module(_PP_MODNAME)
         lock_fn = getattr(pp_real, "lock_proton_for_all_games", None)
-        assert lock_fn is not None, "o botão da GUI chama exatamente este nome"
+        assert lock_fn is not None
         assert callable(lock_fn)
 
 
@@ -4714,14 +4691,9 @@ def test_o_lock_nao_atropela_o_proton_que_o_usuario_escolheu() -> None:
         "o Proton — foi assim que o FICTICIO04 perdeu o microfone em 14/08"
     )
     assert changes["9949958"]["previous_name"] == "proton_11"
-    assert '"name"\t\t"proton_11"' in texto, (
-        "a linha do Proton DO USUÁRIO foi reescrita no config.vdf: o produto atropelou "
-        "uma escolha deliberada, que é exatamente o defeito de 14/08"
-    )
+    assert '"name"\t\t"proton_11"' in texto
     corpo = texto.split('"9949958"', 1)[1].split("}", 1)[0]
-    assert "GE-Proton10-34" not in corpo, (
-        "o Proton do produto entrou no bloco do jogo do usuário"
-    )
+    assert "GE-Proton10-34" not in corpo
 
 
 def test_quem_nao_tinha_escolha_continua_ganhando_o_proton_validado() -> None:
@@ -4730,10 +4702,7 @@ def test_quem_nao_tinha_escolha_continua_ganhando_o_proton_validado() -> None:
         tool_name="GE-Proton10-34",
         appids=["9949958", "9917022"],
     )
-    assert changes["9917022"]["action"] == "added", (
-        "jogo que não tinha escolha nenhuma deixou de receber o Proton validado — "
-        "a cura foi longe demais"
-    )
+    assert changes["9917022"]["action"] == "added"
     assert changes["9949958"]["action"] == "preservado"
 
 
@@ -4751,9 +4720,7 @@ def test_a_contagem_nao_chama_de_travado_o_que_foi_preservado() -> None:
         1 for c in changes.values()
         if isinstance(c, dict) and c.get("action") == "preservado"
     )
-    assert (locked, preservados) == (2, 1), (
-        "a contagem somaria 3 travados numa leva em que 1 foi respeitado"
-    )
+    assert (locked, preservados) == (2, 1)
 
 
 ROTA_DO_PROTON_NO_CONTRATO = (
