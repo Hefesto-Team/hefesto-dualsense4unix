@@ -148,27 +148,27 @@ def ordem(
     )
 
 
-def test_a_dispensa_cala_a_ordem_no_arranjo_que_o_usuario_viu() -> None:
+def test_a_dispensa_cala_a_ordem_no_arranjo_que_o_usuario_viu():
     uma = ordem(arranjo="4-1.1.2|3-1.1.4")
     dispensadas = {uma.chave: uma.arranjo}
     assert ordens.ordens_novas([uma], dispensadas) == ()
     assert ordens.ordens_caladas([uma], dispensadas) == (uma,)
 
 
-def test_a_dispensa_volta_quando_o_arranjo_muda() -> None:
+def test_a_dispensa_volta_quando_o_arranjo_muda():
     dispensadas = {"radio_largo_no_mesmo_hub": "4-1.1.2|3-1.1.4"}
     depois = ordem(arranjo="4-1.1.2|3-1.2")
     assert ordens.ordens_novas([depois], dispensadas) == (depois,)
     assert ordens.ordens_caladas([depois], dispensadas) == ()
 
 
-def test_a_dispensa_de_uma_regra_nao_cala_outra() -> None:
+def test_a_dispensa_de_uma_regra_nao_cala_outra():
     dispensadas = {"radio_largo_no_mesmo_hub": "x"}
     outra = ordem(chave="teclado_so_no_hub", arranjo="x")
     assert ordens.ordens_novas([outra], dispensadas) == (outra,)
 
 
-def test_a_ordem_calada_continua_contada() -> None:
+def test_a_ordem_calada_continua_contada():
     uma = ordem(arranjo="a")
     outra = ordem(chave="teclado_so_no_hub", arranjo="b")
     dispensadas = {"radio_largo_no_mesmo_hub": "a"}
@@ -177,7 +177,7 @@ def test_a_ordem_calada_continua_contada() -> None:
     assert len(novas) + len(caladas) == 2
 
 
-def test_o_arranjo_nao_carrega_serial_nem_endereco() -> None:
+def test_o_arranjo_nao_carrega_serial_nem_endereco():
     from tests.unit import ensaio_das_ordens as ensaio
 
     leitura = ordens.Leitura(censo=ensaio.censo(), entradas=ensaio.entradas())
@@ -262,7 +262,7 @@ class _Peca:
     def _entregar(self, report: bytes) -> bytes:
         self.n += 1
         self.nascido[report] = self.relogio.agora
-        assert uhid._enviar_pelo_gadget(self.pad, report), "o report novo foi recusado"
+        assert uhid._enviar_pelo_gadget(self.pad, report)
         return report
 
     def host_le(self) -> None:
@@ -313,8 +313,8 @@ def _quatro(mesa: list[_Peca], relogio: _Relogio, os_falso: _OsDoGadget) -> None
 @pytest.mark.parametrize("parado", [1, 2, 3, 4])
 @pytest.mark.parametrize("parada_s", [0.3, 2.0, 6.0])
 def test_o_host_parado_de_um_jogador_nao_enche_a_fila_alem_da_idade(
-    mesa: list[_Peca], os_falso: _OsDoGadget, parado: int, parada_s: float
-) -> None:
+    mesa, os_falso, parado, parada_s
+):
     relogio = _Relogio()
     _quatro(mesa, relogio, os_falso)
     teto = uhid._GADGET_FILA_IDADE_S
@@ -336,9 +336,9 @@ def test_o_host_parado_de_um_jogador_nao_enche_a_fila_alem_da_idade(
                     peca.host_le()
             relogio.agora += 0.001
         quieto = mesa[parado - 1]
-        assert pico_da_idade <= teto + 1e-9, f"a fila guardou {pico_da_idade:.3f} s de estado"
+        assert pico_da_idade <= teto + 1e-9
         assert len(quieto.gadget.fila) <= int(teto / _PERIODO_S) + 1
-        assert quieto.gadget.fila[-1][1] == ultimo, "o report de agora não está na fila"
+        assert quieto.gadget.fila[-1][1] == ultimo
         for peca in mesa:
             if peca.player != parado:
                 assert peca.gadget.descartados == 0
@@ -350,9 +350,9 @@ def test_o_host_parado_de_um_jogador_nao_enche_a_fila_alem_da_idade(
     lidos_na_volta = quieto.endpoint.no_jogo[1:]
     assert all(
         quieto.nascido[r] >= fim - teto - _PERIODO_S for r in lidos_na_volta
-    ), "o jogo leu estado mais velho que o teto na volta do host"
+    )
     numeros = [_numero(r) for r in lidos_na_volta]
-    assert numeros == sorted(numeros), "a fila saiu fora da ordem"
+    assert numeros == sorted(numeros)
     eventos = [r for r in registros if r.get("player") == parado]
     assert [r["event"] for r in eventos].count("pad_usb_fila_parada") == (
         1 if parada_s > teto else 0
@@ -362,9 +362,7 @@ def test_o_host_parado_de_um_jogador_nao_enche_a_fila_alem_da_idade(
 
 
 @pytest.mark.parametrize("rajada", [2, 5, 12, 25])
-def test_a_rajada_do_radio_que_o_host_leva_sai_inteira(
-    mesa: list[_Peca], os_falso: _OsDoGadget, rajada: int
-) -> None:
+def test_a_rajada_do_radio_que_o_host_leva_sai_inteira(mesa, os_falso, rajada):
     relogio = _Relogio()
     peca = _Peca(2, relogio, os_falso)
     mesa.append(peca)
@@ -377,9 +375,7 @@ def test_a_rajada_do_radio_que_o_host_leva_sai_inteira(
     assert peca.gadget.maior_fundura == rajada - 1
 
 
-def test_o_state_full_mostra_a_fundura_e_a_idade_de_cada_jogador(
-    mesa: list[_Peca], os_falso: _OsDoGadget
-) -> None:
+def test_o_state_full_mostra_a_fundura_e_a_idade_de_cada_jogador(mesa, os_falso):
     relogio = _Relogio()
     _quatro(mesa, relogio, os_falso)
     for _ in range(100):
@@ -409,9 +405,7 @@ class _Handlers(IpcHandlersMixin):
 
 
 @pytest.mark.asyncio
-async def test_o_bloco_chega_ao_state_full_do_servico(
-    mesa: list[_Peca], os_falso: _OsDoGadget
-) -> None:
+async def test_o_bloco_chega_ao_state_full_do_servico(mesa, os_falso):
     relogio = _Relogio()
     _quatro(mesa, relogio, os_falso)
     for peca in mesa:
@@ -424,9 +418,7 @@ async def test_o_bloco_chega_ao_state_full_do_servico(
     assert all(f["fundura"] == 1 for f in filas)
 
 
-def test_bt_alta_taxa_mantem_atraso_no_teto_de_oito_ms(
-    mesa: list[_Peca], os_falso: _OsDoGadget
-) -> None:
+def test_bt_alta_taxa_mantem_atraso_no_teto_de_oito_ms(mesa, os_falso):
     relogio = _Relogio()
     peca = _Peca(1, relogio, os_falso)
     mesa.append(peca)
@@ -458,9 +450,7 @@ def test_bt_alta_taxa_mantem_atraso_no_teto_de_oito_ms(
 
 
 @pytest.mark.parametrize("taxa_hz", [250.0, 400.0])
-def test_cenario_normal_e_cabo_nao_descartam_com_teto_de_oito_ms(
-    mesa: list[_Peca], os_falso: _OsDoGadget, taxa_hz: float
-) -> None:
+def test_cenario_normal_e_cabo_nao_descartam_com_teto_de_oito_ms(mesa, os_falso, taxa_hz):
     relogio = _Relogio()
     peca = _Peca(1, relogio, os_falso)
     mesa.append(peca)
@@ -487,9 +477,7 @@ def test_cenario_normal_e_cabo_nao_descartam_com_teto_de_oito_ms(
     assert len(peca.gadget.fila) == 0
 
 
-def test_cooldown_evita_spam_nos_logs_de_fila_parada_e_escoou(
-    mesa: list[_Peca], os_falso: _OsDoGadget
-) -> None:
+def test_cooldown_evita_spam_nos_logs_de_fila_parada_e_escoou(mesa, os_falso):
     relogio = _Relogio()
     peca = _Peca(1, relogio, os_falso)
     mesa.append(peca)
@@ -548,9 +536,7 @@ def _sem_repetir(valores: list[int]) -> list[int]:
 
 
 @pytest.mark.parametrize("host_hz", [1000.0, 430.0, 300.0])
-def test_o_radio_no_ritmo_medido_nao_descarta_entrada_em_jogador_nenhum(
-    mesa: list[_Peca], os_falso: _OsDoGadget, host_hz: float
-) -> None:
+def test_o_radio_no_ritmo_medido_nao_descarta_entrada_em_jogador_nenhum(mesa, os_falso, host_hz):
     relogio = _Relogio()
     _quatro(mesa, relogio, os_falso)
     inicio, fim = relogio.agora, relogio.agora + 2.0
@@ -578,28 +564,22 @@ def test_o_radio_no_ritmo_medido_nao_descarta_entrada_em_jogador_nenhum(
             for lido in peca.endpoint.no_jogo[antes:]:
                 pior_idade[player] = max(pior_idade[player], momento - peca.nascido[lido])
     taxa = len(mandados[1]) / 2.0
-    assert 611.0 <= taxa <= 800.0, f"o dublê saiu do ritmo medido do rádio: {taxa:.0f}/s"
+    assert 611.0 <= taxa <= 800.0
     for peca in mesa:
         enviados, lidos = mandados[peca.player], peca.endpoint.no_jogo
-        assert peca.gadget.descartados == 0, (
-            f"P{peca.player} perdeu {peca.gadget.descartados} relatórios com o host a {host_hz:.0f} Hz"
-        )
-        assert lidos[-1] == enviados[-1], "o estado de agora não chegou ao jogo"
-        assert _sem_repetir([r[8] for r in lidos]) == _sem_repetir([r[8] for r in enviados]), (
-            "um toque de botão não chegou ao jogo"
-        )
+        assert peca.gadget.descartados == 0
+        assert lidos[-1] == enviados[-1]
+        assert _sem_repetir([r[8] for r in lidos]) == _sem_repetir([r[8] for r in enviados])
         numeros = [int.from_bytes(r[1:7], "little") for r in lidos]
-        assert numeros == sorted(numeros), "a fila saiu fora da ordem"
+        assert numeros == sorted(numeros)
         assert pior_idade[peca.player] <= 3.0 / host_hz + 1e-9
         if host_hz >= 1.0 / _RADIO_PASSO_S:
-            assert lidos == enviados, "o host que leva tudo não recebeu toda amostra"
+            assert lidos == enviados
             assert peca.gadget.substituidos == 0
     assert not [r for r in registros if r["event"] == "pad_usb_fila_parada"]
 
 
-def test_o_diario_diz_por_minuto_quantos_sairam_da_fila(
-    mesa: list[_Peca], os_falso: _OsDoGadget, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_diario_diz_por_minuto_quantos_sairam_da_fila(mesa, os_falso, monkeypatch):
     monkeypatch.setattr(uhid, "_GADGET_LOG_FILA_S", 1.0)
     relogio = _Relogio()
     lenta, parada = _Peca(1, relogio, os_falso), _Peca(2, relogio, os_falso)
@@ -628,7 +608,7 @@ def test_o_diario_diz_por_minuto_quantos_sairam_da_fila(
 
 
 @pytest.mark.parametrize("estranho", [b"\x05\x01\x02", b"\x01", b"\xa2" + bytes(47)])
-def test_o_relatorio_de_saida_com_id_estranho_conta_no_gadget(estranho: bytes) -> None:
+def test_o_relatorio_de_saida_com_id_estranho_conta_no_gadget(estranho):
     import select
 
     leitura, escrita = os.pipe()
@@ -734,7 +714,7 @@ _USB_POR_SINK = {
 }
 
 
-def test_cada_placa_vai_para_o_seu_controle_e_nao_para_o_vizinho() -> None:
+def test_cada_placa_vai_para_o_seu_controle_e_nao_para_o_vizinho():
     usb = _casamento(_USB_POR_UNIQ, _USB_POR_SINK)
     sinks = sinks_dualsense(_SINKS_CURTO)
     todos = [_CABO_A, _CABO_B, _RADIO_A, _RADIO_B]
@@ -745,14 +725,14 @@ def test_cada_placa_vai_para_o_seu_controle_e_nao_para_o_vizinho() -> None:
     assert escolher_sink(sinks, _RADIO_B, todos, usb) is None
 
 
-def test_sem_o_casamento_por_usb_os_quatro_ficam_sem_placa() -> None:
+def test_sem_o_casamento_por_usb_os_quatro_ficam_sem_placa():
     sinks = sinks_dualsense(_SINKS_CURTO)
     todos = [_CABO_A, _CABO_B, _RADIO_A, _RADIO_B]
     for uniq in todos:
         assert escolher_sink(sinks, uniq, todos, None) is None
 
 
-def test_o_nome_nao_serve_de_prova_o_par_e_cruzado() -> None:
+def test_o_nome_nao_serve_de_prova_o_par_e_cruzado():
     usb = _casamento(_USB_POR_UNIQ, _USB_POR_SINK)
     sinks = sinks_dualsense(_SINKS_CURTO)
     todos = [_CABO_A, _CABO_B]
@@ -760,20 +740,20 @@ def test_o_nome_nao_serve_de_prova_o_par_e_cruzado() -> None:
     assert escolher_sink(sinks, _CABO_B, todos, usb) != _SINK_A
 
 
-def test_um_controle_no_radio_sozinho_nao_herda_a_placa_de_outro_aparelho() -> None:
+def test_um_controle_no_radio_sozinho_nao_herda_a_placa_de_outro_aparelho():
     usb = _casamento({_RADIO_A: ""}, {_SINK_A: _USB_DO_CABO_A})
     assert escolher_sink([_SINK_A], _RADIO_A, [_RADIO_A], usb) is None
     no_cabo = _casamento({_RADIO_A: _USB_DO_CABO_A}, {_SINK_A: _USB_DO_CABO_A})
     assert escolher_sink([_SINK_A], _RADIO_A, [_RADIO_A], no_cabo) == _SINK_A
 
 
-def test_no_virtual_nao_veta_a_ponte_de_mic_por_bluetooth_continua_valendo() -> None:
+def test_no_virtual_nao_veta_a_ponte_de_mic_por_bluetooth_continua_valendo():
     ponte = "hefesto_dualsense_bt_0000d8"
     usb = _casamento({_RADIO_A: ""}, {ponte: ""})
     assert escolher_fonte([ponte], _RADIO_A, [_RADIO_A], usb) == ponte
 
 
-def test_a_mesma_resposta_com_um_dois_e_quatro_controles() -> None:
+def test_a_mesma_resposta_com_um_dois_e_quatro_controles():
     usb = _casamento(_USB_POR_UNIQ, _USB_POR_SINK)
     sinks = sinks_dualsense(_SINKS_CURTO)
     for mesa in ([_CABO_A], [_CABO_A, _RADIO_A], [_CABO_A, _CABO_B, _RADIO_A, _RADIO_B]):
@@ -792,7 +772,7 @@ def _existe(caminho: str) -> bool:
     return caminho in _FALSO_SYSFS
 
 
-def test_a_subida_para_no_dispositivo_e_nao_na_interface_nem_no_barramento() -> None:
+def test_a_subida_para_no_dispositivo_e_nao_na_interface_nem_no_barramento():
     hid = f"{_USB_DO_CABO_A}/3-2:1.3/0003:054C:0CE6.0022"
     som = f"{_USB_DO_CABO_A}/3-2:1.0/sound/card3"
     achado_hid = dispositivo_usb_pai(hid, existe=_existe, real=lambda c: c)
@@ -805,7 +785,7 @@ def test_a_subida_para_no_dispositivo_e_nao_na_interface_nem_no_barramento() -> 
     assert outro != achado_som
 
 
-def test_o_radio_nao_tem_dispositivo_usb_e_isso_e_uma_resposta() -> None:
+def test_o_radio_nao_tem_dispositivo_usb_e_isso_e_uma_resposta():
     virtual = "/sys/devices/virtual/misc/uhid/0005:054C:0CE6.0020"
     assert dispositivo_usb_pai(virtual, existe=_existe, real=lambda c: c) == ""
 
@@ -816,7 +796,7 @@ def _servidor_de_som(argv: list[str]) -> str | None:
     return None
 
 
-def test_a_porta_acha_o_sysfs_de_cada_no() -> None:
+def test_a_porta_acha_o_sysfs_de_cada_no():
     mapa = porta_do_som.sysfs_por_no("sinks", _servidor_de_som)
     assert mapa is not None
     assert mapa[_SINK_A].endswith("/3-2/3-2:1.0/sound/card3")
@@ -824,7 +804,7 @@ def test_a_porta_acha_o_sysfs_de_cada_no() -> None:
     assert "alsa_output.pci-0000_0c_00.4.iec958-stereo" in mapa
 
 
-def test_a_porta_atravessa_o_servidor_ate_o_dispositivo_usb() -> None:
+def test_a_porta_atravessa_o_servidor_ate_o_dispositivo_usb():
     mapa = porta_do_som.sysfs_por_no("sinks", _servidor_de_som)
     assert mapa is not None
     por_no = usb_pai_por_no(mapa, existe=_existe, real=lambda c: c)
@@ -833,7 +813,7 @@ def test_a_porta_atravessa_o_servidor_ate_o_dispositivo_usb() -> None:
     assert por_no["alsa_output.pci-0000_0c_00.4.iec958-stereo"] == ""
 
 
-def test_o_uniq_do_kernel_leva_ao_dispositivo_usb_sem_olhar_ordem() -> None:
+def test_o_uniq_do_kernel_leva_ao_dispositivo_usb_sem_olhar_ordem():
     uevents = {
         "/sys/class/hidraw/hidraw10/device/uevent": (
             f"HID_NAME=DualSense Wireless Controller\nHID_UNIQ={_CABO_B.upper()}\n"
@@ -897,7 +877,7 @@ def _servidor_do_ensaio(
     return _runner
 
 
-def test_o_selo_da_saida_muda_acende_no_card_certo(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_selo_da_saida_muda_acende_no_card_certo(monkeypatch):
     runner = _servidor_do_ensaio(monkeypatch)
     assert afb.sink_do_controle(_CABO_A, _MESA, runner=runner) == _SINK_A
     assert afb.sink_do_controle(_CABO_B, _MESA, runner=runner) == _SINK_B
@@ -906,22 +886,18 @@ def test_o_selo_da_saida_muda_acende_no_card_certo(monkeypatch: pytest.MonkeyPat
     assert afb.saida_muda_do_controle(_RADIO_A, _MESA, runner=runner) is None
 
 
-def test_o_dono_so_pergunta_o_sysfs_pela_porta_do_json(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_dono_so_pergunta_o_sysfs_pela_porta_do_json(monkeypatch):
     registro: list[list[str]] = []
     runner = _servidor_do_ensaio(monkeypatch, registro)
 
     assert afb.sink_do_controle(_CABO_A, _MESA, runner=runner) == _SINK_A
 
     longas = [a for a in registro if a[:2] == ["pactl", "list"] and "short" not in a]
-    assert longas == [], longas
+    assert longas == []
     assert any(pj.e_lista_json(a, "sinks") for a in registro)
 
 
-def test_sem_a_porta_do_json_o_casamento_vale_none_e_nao_chuta(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_sem_a_porta_do_json_o_casamento_vale_none_e_nao_chuta(monkeypatch):
     runner = _servidor_do_ensaio(monkeypatch, com_json=False)
 
     assert porta_do_som.sysfs_por_no("sinks", runner) is None
@@ -988,9 +964,7 @@ def _repasse(m: Any, pads: list[Any], trava: Any) -> float:
 
 
 @pytest.mark.parametrize("queda", QUEDAS)
-def test_o_fio_da_entrada_repassa_o_p3_enquanto_o_p2_desce(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, queda: str
-) -> None:
+def test_o_fio_da_entrada_repassa_o_p3_enquanto_o_p2_desce(monkeypatch, tmp_path, queda):
     m = _mesa(monkeypatch, tmp_path)
     _o_fio_do_p2_sai_devagar(m, monkeypatch)
     diario = _Diario(m.ug.logger)
@@ -1031,26 +1005,22 @@ def test_o_fio_da_entrada_repassa_o_p3_enquanto_o_p2_desce(
         fio.start()
         tiques = [_repasse(m, pads, trava)]
         fio.join(5.0)
-        assert do_p3, "o fio da entrada não repassou o P3"
-        assert do_p3[0] < UM_TIQUE_S, (
-            f"o repasse do P3 esperou {do_p3[0] * 1000:.1f} ms pela queda do P2"
-        )
+        assert do_p3
+        assert do_p3[0] < UM_TIQUE_S
 
         fim = time.monotonic() + 2.0
         while p2._gadget is not None and time.monotonic() < fim:
             tiques.append(_repasse(m, pads, trava))
             time.sleep(0.01)
-        assert p2._gadget is None and p2.is_active(), "o P2 não voltou ao uhid em 2 s"
-        assert max(tiques) < UM_TIQUE_S, (
-            f"um tique do repasse levou {max(tiques) * 1000:.1f} ms com o P2 descendo"
-        )
-        assert p2.send_report(m.ug._report_neutro(p2)), "o P2 não repassa no device novo"
-        assert not escritos_no_velho, "report do P2 foi ao fd do gadget que caiu"
+        assert p2._gadget is None and p2.is_active()
+        assert max(tiques) < UM_TIQUE_S
+        assert p2.send_report(m.ug._report_neutro(p2))
+        assert not escritos_no_velho
         assert len(gadget_velho.fila) <= 1
 
         aviso = "pad_usb_desceu_ao_uhid"
         campos = diario.campos(aviso)
-        assert len(campos) == 1, diario.linhas
+        assert len(campos) == 1
         assert campos[0]["motivo"] == queda and campos[0]["player"] == 2
         assert campos[0]["ms"] < UM_TIQUE_S * 1000
         assert m.ug.CONTAGEM["queda_lenta"] == 0
@@ -1060,9 +1030,7 @@ def test_o_fio_da_entrada_repassa_o_p3_enquanto_o_p2_desce(
         _fechar(m, pads)
 
 
-def test_a_descida_lenta_conta_e_diz_quanto_durou(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_a_descida_lenta_conta_e_diz_quanto_durou(monkeypatch, tmp_path):
     m = _mesa(monkeypatch, tmp_path)
     diario = _Diario(m.ug.logger)
     monkeypatch.setattr(m.ug, "logger", diario)
@@ -1215,25 +1183,25 @@ def test_a_fixture_reproduz_o_ensaio_medido():
 )
 def test_placa_sem_tabela_8_nao_inventa_gabinete(texto, apelido):
     censo = censo_deste_ensaio(dmidecode=texto)
-    assert censo["faces"] == [], f"{apelido}: inventou face"
-    assert censo["de_onde_sei"] == cg.NAO_RESPONDEU, apelido
-    assert censo["firmware"]["tabela_8_respondeu"] is False, apelido
-    assert censo["firmware"]["conectores"] == [], apelido
+    assert censo["faces"] == []
+    assert censo["de_onde_sei"] == cg.NAO_RESPONDEU
+    assert censo["firmware"]["tabela_8_respondeu"] is False
+    assert censo["firmware"]["conectores"] == []
     assert censo["firmware"]["conectores_usb"] == {
         "valor": None,
         "de_onde_sei": cg.NAO_RESPONDEU,
-    }, apelido
-    assert censo["contagens"]["divergem"] is False, apelido
-    assert censo["contagens"][ng.PERGUNTA_PENDENTE] is True, apelido
+    }
+    assert censo["contagens"]["divergem"] is False
+    assert censo["contagens"][ng.PERGUNTA_PENDENTE] is True
 
 
 def test_zero_conectores_nao_e_a_mesma_coisa_que_nao_perguntei():
     censo = censo_deste_ensaio(dmidecode=TABELA_8_SO_DE_GABARITO)
-    for caminho, fato in _todos_os_fatos(censo):
+    for _, fato in _todos_os_fatos(censo):
         if fato["valor"] is None:
-            assert fato["de_onde_sei"] == cg.NAO_RESPONDEU, caminho
+            assert fato["de_onde_sei"] == cg.NAO_RESPONDEU
         else:
-            assert fato["de_onde_sei"] != cg.NAO_RESPONDEU, caminho
+            assert fato["de_onde_sei"] != cg.NAO_RESPONDEU
 
 
 def test_faces_nascem_vazias_mesmo_com_a_bios_falante():
@@ -1347,9 +1315,9 @@ def test_arquivo_ausente_ou_quebrado_nao_derruba_o_install(tmp_path):
 
 def test_o_que_o_firmware_disse_vem_com_selo():
     fatos = _todos_os_fatos(censo_deste_ensaio())
-    assert len(fatos) >= 15, "a varredura não achou os campos — a régua quebrou"
-    for caminho, fato in fatos:
-        assert fato["de_onde_sei"] in cg.SELOS, f"{caminho}: selo desconhecido"
+    assert len(fatos) >= 15
+    for _, fato in fatos:
+        assert fato["de_onde_sei"] in cg.SELOS
     censo = censo_deste_ensaio()
     assert censo["kernel"]["soquetes"]["de_onde_sei"] == cg.LIDO_DO_KERNEL
     assert censo["firmware"]["conectores_usb"]["de_onde_sei"] == cg.LIDO_DO_FIRMWARE
@@ -1384,7 +1352,7 @@ def test_o_gabinete_gravado_com_os_nomes_antigos_se_le_e_se_regrava(tmp_path):
     assert {face["de_onde_sei"] for face in lido["faces"]} == {cg.DECLARADO_PELO_USUARIO}
     no_disco = arquivo.read_text(encoding="utf-8")
     for antigo in (*ng.CHAVES_DO_GABINETE, *ng.VALORES_DO_GABINETE):
-        assert antigo not in no_disco, f"o disco ainda guarda {antigo!r}"
+        assert antigo not in no_disco
     assert json.loads(no_disco) == lido
     assert cg.ler_do_disco(str(arquivo)) == lido
 
@@ -1541,17 +1509,14 @@ def test_a_maquina_de_verdade_responde_sem_root():
         pytest.skip("sem /sys/bus/usb nesta máquina — a ausência é resposta")
     assert kernel["buracos"]["valor"] <= kernel["soquetes"]["valor"]
     assert kernel["buracos_de_encaixe"]["valor"] <= kernel["buracos"]["valor"]
-    assert kernel["reguas_concordam"] is not False, (
-        "contar nós e ler maxchild discordaram nesta máquina — "
-        f"{kernel['soquetes']['valor']} contra {kernel['maxchild']['valor']}"
-    )
+    assert kernel["reguas_concordam"] is not False
 
 
 def _todos_os_fatos(no, caminho=""):
     achados = []
     if isinstance(no, dict):
         if "valor" in no:
-            assert "de_onde_sei" in no, f"{caminho}: valor sem de_onde_sei"
+            assert "de_onde_sei" in no
             return [(caminho, no)]
         for chave, filho in no.items():
             achados += _todos_os_fatos(filho, f"{caminho}.{chave}" if caminho else str(chave))
@@ -1626,10 +1591,10 @@ def disco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return alvo
 
 
-def test_o_pendrive_ensinado_na_2_e_lido_na_2(disco: Path) -> None:
+def test_o_pendrive_ensinado_na_2_e_lido_na_2(disco):
     com_ele = _censo(_aparelho(_PENDRIVE))
     antes = _arranjo(com_ele)
-    assert _pendente(antes), "o pendrive de fora do mapa não aparece pendente"
+    assert _pendente(antes)
     def amarras() -> dict[str, str | None]:
         return {numero: porta.lugar for numero, porta in carregar_maquina().mapa.portas.items()}
 
@@ -1637,19 +1602,18 @@ def test_o_pendrive_ensinado_na_2_e_lido_na_2(disco: Path) -> None:
     documento = carregar_maquina()
     assert ee.ensinar_a_entrada("2", _PENDRIVE, lidas=_lidas(documento)).gravou
     porta = carregar_maquina().mapa.portas["2"]
-    assert porta.nos == ["usb1-port3", "usb2-port3"], porta.nos
-    assert porta.caminho == "1-3", "o caminho que a entrada já tinha mudou"
-    assert amarras() == antes_das_amarras, "o ensinar mexeu no lugar, que é do Mapear"
+    assert porta.nos == ["usb1-port3", "usb2-port3"]
+    assert porta.caminho == "1-3"
+    assert amarras() == antes_das_amarras
 
     depois = _arranjo(com_ele)
-    assert not _pendente(depois), "ensinado, o pendrive continua fora do mapa"
+    assert not _pendente(depois)
     assert _usb(depois, "2") == (3, mapa_das_portas.USB_PELO_APARELHO)
     sem_ele = _arranjo(_censo())
-    assert _usb(sem_ele, "2") == (3, mapa_das_portas.USB_PELA_PLACA), (
-        "sem o pendrive, a 2 é azul pela placa: o hub do usb2 é 10000M")
+    assert _usb(sem_ele, "2") == (3, mapa_das_portas.USB_PELA_PLACA)
 
 
-def test_a_entrada_sem_caminho_ganha_o_do_lado_20() -> None:
+def test_a_entrada_sem_caminho_ganha_o_do_lado_20():
     from dataclasses import replace
 
     from hefesto_dualsense4unix.integrations.lugar_declarado import Recibo
@@ -1674,10 +1638,9 @@ def test_a_entrada_sem_caminho_ganha_o_do_lado_20() -> None:
     assert ee.ensinar_a_entrada("16", _PENDRIVE, maquina=documento, lidas=lidas,
                                 gravar=gravar).gravou
     campos = gravado[-1]["mapa"]["portas"]["16"]
-    assert sorted(campos["nos"]) == ["usb1-port9", "usb2-port3"], "o peer não veio junto"
-    assert "caminho" not in campos, "o caminho foi ao disco"
-    assert PortaDeclarada(nos=campos["nos"]).caminho == "1-9", (
-        "sem caminho, a entrada ganha o do lado 2.0")
+    assert sorted(campos["nos"]) == ["usb1-port9", "usb2-port3"]
+    assert "caminho" not in campos
+    assert PortaDeclarada(nos=campos["nos"]).caminho == "1-9"
 
 
 @pytest.mark.parametrize(
@@ -1690,16 +1653,14 @@ def test_a_entrada_sem_caminho_ganha_o_do_lado_20() -> None:
         ("2", _PENDRIVE, {"usb1-port3": "1-3"}, ee.RECUSA_A_ENTRADA_OCUPADA),
     ],
 )
-def test_as_recusas_dizem_a_frase_do_dono(
-    disco: Path, numero: str, caminho: str, plugados: dict[str, str], frase: str
-) -> None:
+def test_as_recusas_dizem_a_frase_do_dono(disco, numero, caminho, plugados, frase):
     antes = disco.read_bytes()
     with pytest.raises(ValueError, match=frase):
         ee.ensinar_a_entrada(numero, caminho, lidas=_lidas(carregar_maquina(), **plugados))
-    assert disco.read_bytes() == antes, "uma recusa escreveu no disco de quem usa"
+    assert disco.read_bytes() == antes
 
 
-def test_ligacoes_demais_recusa(disco: Path) -> None:
+def test_ligacoes_demais_recusa(disco):
     dado = _a_maquina_do_usuario()
     dado["mapa"]["portas"]["2"]["nos"] = ["usb1-port3", "usb1-port7", "usb1-port8",
                                           "usb1-port9"]
@@ -1709,18 +1670,18 @@ def test_ligacoes_demais_recusa(disco: Path) -> None:
                              gravar=lambda _d: pytest.fail("gravou além do teto"))
 
 
-def test_o_gesto_grava_e_devolve_o_arranjo_relido(disco: Path) -> None:
+def test_o_gesto_grava_e_devolve_o_arranjo_relido(disco):
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("importa `interface.pacotes`, que carrega o GTK")
     from hefesto_dualsense4unix.interface import pacotes
 
     dono = pacotes.gesto_da_pagina(arranjo_desta_maquina.PAGINA, "entrada-ensinar")
-    assert dono is not None, "o ensinar não tem dono"
+    assert dono is not None
     volta = dono(None, {"entrada": "2", "caminho": _PENDRIVE}, None)
     assert "usb2-port3" in carregar_maquina().mapa.portas["2"].nos
     relido = volta[arranjo_desta_maquina.CHAVE_DEPOIS_DE_GRAVAR]
-    assert not _pendente(relido), "o arranjo relido ainda mostra o pendrive fora do mapa"
+    assert not _pendente(relido)
     with pytest.raises(ValueError):
         dono(None, {"entrada": "2"}, None)
 
@@ -1747,7 +1708,7 @@ def _entregar(censo: Censo) -> str:
     return arranjo_desta_maquina.js_da_entrega(_arranjo(censo))
 
 
-def test_o_clique_no_plugue_ensina_pelo_disco(disco: Path) -> None:
+def test_o_clique_no_plugue_ensina_pelo_disco(disco):
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("importa `interface.pacotes`, que carrega o GTK")
@@ -1768,32 +1729,25 @@ def test_o_clique_no_plugue_ensina_pelo_disco(disco: Path) -> None:
         _LER,
     ])
     solto, segurado, depois_do_clique = (json.loads(respostas[i]) for i in (1, 3, 5))
-    assert "fora do mapa" in solto["painel"].lower(), solto["painel"]
-    assert pendrive not in solto["alocados"], solto["alocados"]
-    assert not any(v.startswith("entrada-ensinar") for v in solto["plugs"].values()), (
-        "sem nada na mão, um plugue já leva o gesto de ensinar")
-    assert segurado["segurando"] == pendrive, "o chip do pendrive não foi para a mão"
-    assert segurado["plugs"]["2"] == f"entrada-ensinar|{_PENDRIVE}", segurado["plugs"]
-    assert (segurado["plugs"]["3"], segurado["plugs"]["9"]) == ("|", "|"), (
-        "a entrada ocupada (o hub na 3) ou de outra região (9, no hub) acende: "
-        f"{segurado['plugs']}")
+    assert "fora do mapa" in solto["painel"].lower()
+    assert pendrive not in solto["alocados"]
+    assert not any(v.startswith("entrada-ensinar") for v in solto["plugs"].values())
+    assert segurado["segurando"] == pendrive
+    assert segurado["plugs"]["2"] == f"entrada-ensinar|{_PENDRIVE}"
+    assert (segurado["plugs"]["3"], segurado["plugs"]["9"]) == ("|", "|")
     assert depois_do_clique["segurando"] == pendrive and (
-        pendrive not in depois_do_clique["alocados"]), (
-        "a página ensinou na memória antes de o disco responder")
+        pendrive not in depois_do_clique["alocados"])
 
     pedidos = [m for m in mensagens if m.get("gesto") == "entrada-ensinar"]
-    assert [(m.get("entrada"), m.get("caminho")) for m in pedidos] == [("2", _PENDRIVE)], (
-        f"o clique no plugue não chegou ao piloto: {mensagens}")
+    assert [(m.get("entrada"), m.get("caminho")) for m in pedidos] == [("2", _PENDRIVE)]
     dono = pacotes.gesto_da_pagina(pedidos[0]["pagina"], "entrada-ensinar")
     assert dono is not None
     dono(None, pedidos[0], None)
 
     respostas, _ = _na_pagina([_entregar(com_ele), _LER])
     relida = json.loads(respostas[1])
-    assert "fora do mapa" not in relida["painel"].lower(), (
-        "relida do disco, a página mostra o pendrive fora do mapa de novo: "
-        + relida["painel"])
-    assert relida["alocados"].get(pendrive) == "2", relida["alocados"]
+    assert "fora do mapa" not in relida["painel"].lower()
+    assert relida["alocados"].get(pendrive) == "2"
 
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -1938,9 +1892,7 @@ class Gabinete:
         return f"{bus}-{hub}-port{degrau}" if hub else f"usb{bus}-port{devpath}"
 
 
-    def plugar(
-        self, bus: int, devpath: str, aparelho: tuple[Any, ...], *, portas: int = 0
-    ) -> str:
+    def plugar(self, bus: int, devpath: str, aparelho: tuple[Any, ...], *, portas: int = 0) -> str:
         vid, pid, classe = aparelho
         nome = f"{bus}-{devpath}"
         pai = (
@@ -1999,7 +1951,7 @@ def _laco(gabinete: Gabinete, **extra: Any) -> ee.LacoDaEntrada:
 @pytest.fixture()
 def disco_c7(tmp_path: Path) -> Path:
     alvo = caminho_da_maquina()
-    assert alvo.is_relative_to(tmp_path), f"o maquina.json da régua não está desviado: {alvo}"
+    assert alvo.is_relative_to(tmp_path)
     return alvo
 
 
@@ -2024,7 +1976,7 @@ def _texto(fragmento: str) -> str:
 
 def _as_tres_telas() -> dict[str, str]:
     telas = dict(_TELA.findall(PAGINA.read_text(encoding="utf-8")))
-    assert len(telas) == 3, f"a página não tem mais as três telas da âncora: {sorted(telas)}"
+    assert len(telas) == 3
     return telas
 
 
@@ -2057,13 +2009,11 @@ def mesa_c7(tmp_path: Path) -> Gabinete:
     return gabinete
 
 
-def test_a_fase_sentada_pergunta_o_que_esta_plugado_e_o_hub_leva_o_que_pende(
-    mesa_c7: Gabinete, disco_c7: Path
-) -> None:
+def test_a_fase_sentada_pergunta_o_que_esta_plugado_e_o_hub_leva_o_que_pende(mesa_c7, disco_c7):
     laco = _laco(mesa_c7)
     foto = laco.comecar()
     assert foto["estado"] == ee.SENTADA and foto["tela"] == ee.TELAS[ee.SENTADA]
-    assert (foto["passo"], foto["total"]) == (1, 3), foto
+    assert (foto["passo"], foto["total"]) == (1, 3)
     pergunta = foto["pergunta"]
     assert (pergunta["especie"], pergunta["caminho"]) == ("Teclado", "1-3")
 
@@ -2072,10 +2022,10 @@ def test_a_fase_sentada_pergunta_o_que_esta_plugado_e_o_hub_leva_o_que_pende(
     assert (foto["passo"], foto["total"]) == (2, 3)
     pergunta = foto["pergunta"]
     assert pergunta["caminho"] == "3-4" and pergunta["e_hub"] is True
-    assert pergunta["pendentes"] == ["3-4.1"], "o mouse do hub virou pergunta própria"
+    assert pergunta["pendentes"] == ["3-4.1"]
 
     gravacao = laco.responder(ee.FACE_HUB)
-    assert gravacao.gravou and len(gravacao.entradas) == 2, gravacao
+    assert gravacao.gravou and len(gravacao.entradas) == 2
     documento = carregar_maquina()
     hub, mouse = gravacao.entradas
     assert documento.mapa.portas[hub].caminho == "3-4"
@@ -2091,11 +2041,11 @@ def test_a_fase_sentada_pergunta_o_que_esta_plugado_e_o_hub_leva_o_que_pende(
     laco.responder(ee.FACE_ATRAS)
     foto = laco.estado()
     assert foto["estado"] == ee.FIM and foto["tela"] == ee.TELAS[ee.FIM]
-    assert (foto["passo"], foto["total"]) == (None, None), "no fim o contador some"
+    assert (foto["passo"], foto["total"]) == (None, None)
     assert foto["feitas"] == 4
 
 
-def test_quem_ja_tem_lugar_para_tudo_abre_direto_no_fim(mesa_c7: Gabinete, disco_c7: Path) -> None:
+def test_quem_ja_tem_lugar_para_tudo_abre_direto_no_fim(mesa_c7, disco_c7):
     laco = _laco(mesa_c7)
     laco.comecar()
     while laco.estado()["estado"] == ee.SENTADA:
@@ -2103,27 +2053,23 @@ def test_quem_ja_tem_lugar_para_tudo_abre_direto_no_fim(mesa_c7: Gabinete, disco
     assert _laco(mesa_c7).comecar()["estado"] == ee.FIM
 
 
-def test_nao_sei_onde_fica_pula_sem_gravar_e_sem_perguntar_de_novo(
-    mesa_c7: Gabinete, disco_c7: Path
-) -> None:
+def test_nao_sei_onde_fica_pula_sem_gravar_e_sem_perguntar_de_novo(mesa_c7, disco_c7):
     laco = _laco(mesa_c7)
     laco.comecar()
     foto = laco.pular()
     assert (foto["passo"], foto["total"]) == (2, 3)
-    assert laco.olhar()["pergunta"]["caminho"] == "3-4", "o pulado voltou como pergunta"
-    assert not disco_c7.exists(), "pular gravou"
+    assert laco.olhar()["pergunta"]["caminho"] == "3-4"
+    assert not disco_c7.exists()
 
 
-def test_a_pergunta_da_vez_nao_muda_quando_chega_aparelho_e_o_que_sai_sai(
-    mesa_c7: Gabinete, disco_c7: Path
-) -> None:
+def test_a_pergunta_da_vez_nao_muda_quando_chega_aparelho_e_o_que_sai_sai(mesa_c7, disco_c7):
     laco = _laco(mesa_c7)
     laco.comecar()
     mesa_c7.plugar(1, "1", DUALSENSE)
     foto = laco.olhar()
     assert foto["pergunta"]["caminho"] == "1-3" and foto["total"] == 4
     mesa_c7.tirar("3-5")
-    assert laco.olhar()["total"] == 3, "a câmera saiu e continuou na conta"
+    assert laco.olhar()["total"] == 3
     mesa_c7.tirar("1-3")
     with pytest.raises(RuntimeError):
         laco.responder(ee.FACE_FRENTE)
@@ -2131,10 +2077,10 @@ def test_a_pergunta_da_vez_nao_muda_quando_chega_aparelho_e_o_que_sai_sai(
     assert not disco_c7.exists()
 
 
-def test_o_atalho_do_cartao_poe_a_pergunta_dele_primeiro(mesa_c7: Gabinete, disco_c7: Path) -> None:
+def test_o_atalho_do_cartao_poe_a_pergunta_dele_primeiro(mesa_c7, disco_c7):
     laco = _laco(mesa_c7)
     foto = laco.comecar(_lugar(PCI_B, "4.1"))
-    assert foto["pergunta"]["caminho"] == "3-4", foto["pergunta"]
+    assert foto["pergunta"]["caminho"] == "3-4"
 
 
 @pytest.fixture()
@@ -2148,23 +2094,21 @@ def vazia(tmp_path: Path) -> Gabinete:
 
 def _em_pe(gabinete: Gabinete, **extra: Any) -> ee.LacoDaEntrada:
     laco = _laco(gabinete, **extra)
-    assert laco.comecar()["estado"] == ee.FIM, "sem aparelho, a janela abre no fim"
+    assert laco.comecar()["estado"] == ee.FIM
     foto = laco.levantar()
-    assert foto["estado"] == ee.EM_PE, foto
+    assert foto["estado"] == ee.EM_PE
     return laco
 
 
-def test_a_fase_em_pe_conta_as_vazias_e_grava_atras_do_gabinete(
-    vazia: Gabinete, disco_c7: Path
-) -> None:
+def test_a_fase_em_pe_conta_as_vazias_e_grava_atras_do_gabinete(vazia, disco_c7):
     laco = _em_pe(vazia)
     foto = laco.estado()
     assert foto["tela"] == ee.TELAS[ee.EM_PE] and foto["face"] == ee.FACE_ATRAS
-    assert (foto["passo"], foto["total"]) == (1, 12), foto
+    assert (foto["passo"], foto["total"]) == (1, 12)
 
     ds = vazia.plugar(1, "2", DUALSENSE)
     foto = laco.olhar()
-    assert (foto["passo"], foto["total"]) == (2, 12), "o total andou para trás"
+    assert (foto["passo"], foto["total"]) == (2, 12)
     ultima = foto[ULTIMA]
     assert ultima["gravou"] and ultima["face"] == ee.FACE_ATRAS
     documento = carregar_maquina()
@@ -2174,12 +2118,10 @@ def test_a_fase_em_pe_conta_as_vazias_e_grava_atras_do_gabinete(
     assert [f.nome for f in documento.mapa.faces] == [ee.FACE_ATRAS]
 
     vazia.tirar(ds)
-    assert laco.olhar()["total"] == 12, "a entrada aprendida voltou para a conta ao sair o cabo"
+    assert laco.olhar()["total"] == 12
 
 
-def test_a_entrada_aprendida_de_pe_e_conhecida_pelo_lugar_noutro_boot(
-    tmp_path: Path, disco_c7: Path
-) -> None:
+def test_a_entrada_aprendida_de_pe_e_conhecida_pelo_lugar_noutro_boot(tmp_path, disco_c7):
     boot = Gabinete(tmp_path / "boot1", BOOT_1)
     laco = _em_pe(boot)
     boot.plugar(1, "2", DUALSENSE)
@@ -2190,36 +2132,34 @@ def test_a_entrada_aprendida_de_pe_e_conhecida_pelo_lugar_noutro_boot(
     novo = _em_pe(depois)
     assert novo.estado()["total"] == 11
     depois.plugar(3, "2", DUALSENSE)
-    assert novo.olhar()[ULTIMA] is None, "a entrada aprendida foi aprendida de novo"
+    assert novo.olhar()[ULTIMA] is None
     depois.tirar("3-2")
     novo.olhar()
     depois.plugar(1, "2", DUALSENSE)
     foto = novo.olhar()
-    assert foto[ULTIMA] is not None and foto[ULTIMA]["gravou"], "a vaga do B sumiu da conta"
+    assert foto[ULTIMA] is not None and foto[ULTIMA]["gravou"]
     assert foto[ULTIMA]["lugar"] == _lugar(PCI_B, "2")
 
 
-def test_nao_alcanco_tira_da_conta_de_vez(vazia: Gabinete, disco_c7: Path) -> None:
+def test_nao_alcanco_tira_da_conta_de_vez(vazia, disco_c7):
     laco = _em_pe(vazia)
     foto = laco.nao_alcanco()
-    assert (foto["passo"], foto["total"]) == (1, 11), foto
+    assert (foto["passo"], foto["total"]) == (1, 11)
     fora = carregar_maquina().mapa.fora
-    assert _lugar(PCI_B, "5") in fora, "saiu da conta um buraco de fora primeiro"
+    assert _lugar(PCI_B, "5") in fora
 
     amanha = _em_pe(vazia)
-    assert amanha.estado()["total"] == 11, "o Hefesto voltou a perguntar"
+    assert amanha.estado()["total"] == 11
 
     vazia.plugar(3, "5", DUALSENSE)
     foto = amanha.olhar()
-    assert foto[ULTIMA]["gravou"], foto
+    assert foto[ULTIMA]["gravou"]
     documento = carregar_maquina()
     assert _lugar(PCI_B, "5") not in documento.mapa.fora
     assert maquina.entrada_do_lugar(documento, _lugar(PCI_B, "5")) == foto[ULTIMA]["entrada"]
 
 
-def test_o_buraco_usb3_da_raiz_que_numera_diferente_tem_o_lugar_do_lado_20(
-    tmp_path: Path, disco_c7: Path
-) -> None:
+def test_o_buraco_usb3_da_raiz_que_numera_diferente_tem_o_lugar_do_lado_20(tmp_path, disco_c7):
     deslocada = Gabinete(
         tmp_path / "sys",
         BOOT_1,
@@ -2230,29 +2170,27 @@ def test_o_buraco_usb3_da_raiz_que_numera_diferente_tem_o_lugar_do_lado_20(
     total = laco.estado()["total"]
     ds = deslocada.plugar(1, "4", DUALSENSE)
     foto = laco.olhar()
-    assert foto[ULTIMA]["gravou"] and foto[ULTIMA]["lugar"] == _lugar(PCI_A_C7, "4"), foto
+    assert foto[ULTIMA]["gravou"] and foto[ULTIMA]["lugar"] == _lugar(PCI_A_C7, "4")
     deslocada.tirar(ds)
-    assert laco.olhar()["total"] == total, "a entrada aprendida voltou para a conta"
+    assert laco.olhar()["total"] == total
 
     foto = laco.nao_alcanco()
     assert foto[ULTIMA]["gravou"], foto[ULTIMA]
     assert _lugar(PCI_A_C7, "3") in carregar_maquina().mapa.fora
-    assert _em_pe(deslocada).estado()["total"] == total - 2, "o Hefesto voltou a perguntar"
+    assert _em_pe(deslocada).estado()["total"] == total - 2
 
 
-def test_o_contador_em_pe_e_refeito_pela_leitura_de_agora(vazia: Gabinete, disco_c7: Path) -> None:
+def test_o_contador_em_pe_e_refeito_pela_leitura_de_agora(vazia, disco_c7):
     laco = _em_pe(vazia)
     teclado = vazia.plugar(1, "5", TECLADO)
     assert laco.olhar()["total"] == 11
     vazia.tirar(teclado)
     assert laco.olhar()["total"] == 12
-    assert laco.pular()["total"] == 11, "«Não sei onde fica» em pé tira a vaga desta vez"
-    assert not disco_c7.exists(), "pular em pé gravou"
+    assert laco.pular()["total"] == 11
+    assert not disco_c7.exists()
 
 
-def test_o_tique_que_nao_leu_nao_anda_o_laco(
-    mesa_c7: Gabinete, tmp_path: Path, disco_c7: Path
-) -> None:
+def test_o_tique_que_nao_leu_nao_anda_o_laco(mesa_c7, tmp_path, disco_c7):
     cego = {"cego": False}
 
     def ler() -> Censo:
@@ -2262,11 +2200,11 @@ def test_o_tique_que_nao_leu_nao_anda_o_laco(
     antes = laco.comecar()
     cego["cego"] = True
     depois = laco.olhar()
-    assert depois["estado"] == ee.SENTADA, "um tique cego pulou para o fim"
+    assert depois["estado"] == ee.SENTADA
     assert depois["pergunta"] == antes["pergunta"]
     with pytest.raises(RuntimeError):
         laco.responder(ee.FACE_FRENTE)
-    assert laco.estado()["pergunta"] == antes["pergunta"], "a pergunta da vez sumiu"
+    assert laco.estado()["pergunta"] == antes["pergunta"]
     assert not disco_c7.exists()
 
     vazia = Gabinete(tmp_path / "vazia", BOOT_1)
@@ -2287,15 +2225,15 @@ def test_o_tique_que_nao_leu_nao_anda_o_laco(
     vazia.tirar(ds)
     foto = em_pe.olhar()
     sem_nos["sem"] = True
-    assert em_pe.olhar()["estado"] == ee.EM_PE, "um tique sem nós pulou para o fim"
+    assert em_pe.olhar()["estado"] == ee.EM_PE
     sem_nos["sem"] = False
     cego["cego"] = True
-    assert em_pe.olhar()["total"] == foto["total"], "um tique cego devolveu a aprendida à conta"
+    assert em_pe.olhar()["total"] == foto["total"]
     cego["cego"] = False
     assert em_pe.olhar()["total"] == foto["total"]
 
 
-def test_ja_chega_por_hoje_fecha_em_qualquer_fase(mesa_c7: Gabinete, disco_c7: Path) -> None:
+def test_ja_chega_por_hoje_fecha_em_qualquer_fase(mesa_c7, disco_c7):
     laco = _laco(mesa_c7)
     for fase in (ee.SENTADA, ee.FIM, ee.EM_PE):
         laco.comecar()
@@ -2327,9 +2265,7 @@ def _clicar_c7(laco: ee.LacoDaEntrada, rotulo: str) -> Any:
     return getattr(laco, gesto)(*argumentos)
 
 
-def test_as_tres_telas_clicadas_cada_botao_chega_ao_motor(
-    tmp_path: Path, disco_c7: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_as_tres_telas_clicadas_cada_botao_chega_ao_motor(tmp_path, disco_c7, monkeypatch):
     radio = rm.RadioDeMentira()
     vivo = bd.DonoVivo(radio, lugares=lambda: {})
     assert vivo.ligar()
@@ -2352,13 +2288,13 @@ def test_as_tres_telas_clicadas_cada_botao_chega_ao_motor(
         resposta = _clicar_c7(laco, rotulo)
         depois = laco.estado()
         if rotulo in ee.FACES:
-            assert resposta.gravou and depois["feitas"] == antes[2] + 1, rotulo
+            assert resposta.gravou and depois["feitas"] == antes[2] + 1
             laco.parar()
             disco_c7.unlink()
         elif GESTO_DO_BOTAO[rotulo][0] == "pular":
-            assert depois["passo"] == antes[0] + 1, rotulo
+            assert depois["passo"] == antes[0] + 1
         else:
-            assert depois["estado"] == ee.PARADO, rotulo
+            assert depois["estado"] == ee.PARADO
 
     fim = _botoes(telas[ee.TELAS[ee.FIM]])
     for rotulo in fim:
@@ -2370,7 +2306,7 @@ def test_as_tres_telas_clicadas_cada_botao_chega_ao_motor(
         esperado = ee.EM_PE if rotulo == "Vou mostrar agora" else ee.PARADO
         if GESTO_DO_BOTAO[rotulo][0] == "pular":
             esperado = ee.FIM
-        assert laco.estado()["estado"] == esperado, rotulo
+        assert laco.estado()["estado"] == esperado
 
     em_pe = _botoes(telas[ee.TELAS[ee.EM_PE]])
     for rotulo in em_pe:
@@ -2382,28 +2318,26 @@ def test_as_tres_telas_clicadas_cada_botao_chega_ao_motor(
         _clicar_c7(laco, rotulo)
         depois = laco.estado()
         if GESTO_DO_BOTAO[rotulo][0] in ("nao_alcanco", "pular"):
-            assert depois["total"] == foto["total"] - 1 and depois["passo"] == foto["passo"], rotulo
+            assert depois["total"] == foto["total"] - 1 and depois["passo"] == foto["passo"]
         else:
-            assert depois["estado"] == ee.PARADO, rotulo
+            assert depois["estado"] == ee.PARADO
 
-    assert radio.escritas[escritas:] == [], "a cerimônia escreveu no BlueZ"
-    assert radio.chamadas[chamadas:] == [], "a cerimônia chamou o BlueZ"
+    assert radio.escritas[escritas:] == []
+    assert radio.chamadas[chamadas:] == []
 
 
-def test_so_o_dualsense_marca_uma_porta(vazia: Gabinete, disco_c7: Path) -> None:
+def test_so_o_dualsense_marca_uma_porta(vazia, disco_c7):
     laco = _em_pe(vazia)
     dongle = vazia.plugar(1, "2", DONGLE_BT)
     foto = laco.olhar()
-    assert foto[ULTIMA] is None and not disco_c7.exists(), "o dongle marcou uma porta"
+    assert foto[ULTIMA] is None and not disco_c7.exists()
     vazia.tirar(dongle)
     laco.olhar()
     vazia.plugar(1, "2", DUALSENSE)
-    assert laco.olhar()[ULTIMA]["gravou"], "o DualSense não marcou"
+    assert laco.olhar()[ULTIMA]["gravou"]
 
 
-def test_a_re_enumeracao_do_dongle_nao_vira_a_porta_que_o_usuario_plugou(
-    tmp_path: Path, disco_c7: Path
-) -> None:
+def test_a_re_enumeracao_do_dongle_nao_vira_a_porta_que_o_usuario_plugou(tmp_path, disco_c7):
     gabinete = Gabinete(tmp_path / "sys", BOOT_1)
     dongle = gabinete.plugar(3, "1", DONGLE_BT)
     laco = _laco(gabinete)
@@ -2434,23 +2368,23 @@ def _documento_de_antes(caminho_no_mapa: str, testemunha: str | None) -> Maquina
     )
 
 
-def test_a_amarra_confere_o_id_path_inteiro_e_nao_so_o_devpath() -> None:
+def test_a_amarra_confere_o_id_path_inteiro_e_nao_so_o_devpath():
     lugar = _lugar(PCI_B, "4")
     movido = _documento_de_antes("1-4", testemunha="3-4")
     assert maquina.entrada_do_lugar(movido, lugar) is None
     sem_testemunha = _documento_de_antes("1-4", testemunha=None)
-    assert maquina.entrada_do_lugar(sem_testemunha, lugar) is None, "sem testemunha, «não sei»"
+    assert maquina.entrada_do_lugar(sem_testemunha, lugar) is None
 
     intacto = _documento_de_antes("3-4", testemunha="3-4")
     assert maquina.entrada_do_lugar(intacto, lugar) == "1"
     porta = intacto.mapa.portas["1"]
     assert maquina.caminho_da_porta(porta, BOOT_1) == "3-4"
-    assert maquina.caminho_da_porta(porta, BOOT_2) == "1-4", "no boot 2 o B é o barramento 1"
+    assert maquina.caminho_da_porta(porta, BOOT_2) == "1-4"
 
 
 def test_o_motor_grava_a_testemunha_e_o_nome_sobrevive_ao_boot_que_troca_os_barramentos(
-    tmp_path: Path, disco_c7: Path
-) -> None:
+    tmp_path, disco_c7
+):
     boot = Gabinete(tmp_path / "boot1", BOOT_1)
     boot.plugar(3, "4", DUALSENSE)
     laco = _laco(boot)
@@ -2462,12 +2396,12 @@ def test_o_motor_grava_a_testemunha_e_o_nome_sobrevive_ao_boot_que_troca_os_barr
     depois.plugar(1, "4", DUALSENSE)
     novo = _laco(depois)
     foto = novo.comecar()
-    assert foto["estado"] == ee.FIM, "a porta mapeada voltou a ser pergunta"
+    assert foto["estado"] == ee.FIM
     assert ee.nome_do_lugar(_lugar(PCI_B, "4"), controladores=BOOT_2) == f"Entrada {numero}"
     assert ee.nome_do_lugar(_lugar(PCI_A_C7, "4"), controladores=BOOT_2) is None
 
 
-def test_a_grafia_do_lugar_responde_sem_pydantic_na_chamada() -> None:
+def test_a_grafia_do_lugar_responde_sem_pydantic_na_chamada():
     codigo = (
         "import sys\n"
         "sys.modules['pydantic'] = None\n"
@@ -2488,19 +2422,19 @@ def test_a_grafia_do_lugar_responde_sem_pydantic_na_chamada() -> None:
         timeout=60,
         check=False,
     )
-    assert feito.returncode == 0, feito.stderr[-1200:]
+    assert feito.returncode == 0
     assert feito.stdout.split() == [
         f"pci-{PCI_B}-usb-0:4.1.4",
         f"pci-{PCI_A_C7}-usb-0:1",
         "False",
-    ], feito.stdout
+    ]
 
 
-def test_dar_nome_ao_adaptador_so_grava_o_nome_no_maquina_json(disco_c7: Path) -> None:
+def test_dar_nome_ao_adaptador_so_grava_o_nome_no_maquina_json(disco_c7):
     assert list(ee.dar_nome_ao_adaptador.__kwdefaults__ or {}) == ["gravar"]
 
 
-def test_o_nome_do_adaptador_mora_no_endereco_e_nao_toca_a_entrada(disco_c7: Path) -> None:
+def test_o_nome_do_adaptador_mora_no_endereco_e_nao_toca_a_entrada(disco_c7):
     lugar = _lugar(PCI_A_C7, "3")
     maquina.gravar_maquina({"mapa": {"portas": {"15": {"lugar": lugar, "nome": "Sofá"}}}})
     feito = ee.dar_nome_ao_adaptador("AA:BB:CC:00:00:01", " Meio ")
@@ -2622,27 +2556,27 @@ exit 0
         }
 
 
-def test_o_nome_do_adaptador_chega_ao_alias_pelo_script(tmp_path: Path) -> None:
+def test_o_nome_do_adaptador_chega_ao_alias_pelo_script(tmp_path):
     banca = Ensaio(
         tmp_path, alias={"hci0": "Sala", "hci1": "Quarto"}, adaptadores={"hci0": "Sofá"}
     )
     feito = banca.rodar()
-    assert feito.returncode == 0, feito.stderr[-800:]
-    assert banca.aliases_escritos() == {"hci0": "Sofá"}, banca.aliases_escritos()
+    assert feito.returncode == 0
+    assert banca.aliases_escritos() == {"hci0": "Sofá"}
 
 
-def test_o_nome_da_entrada_nao_chega_ao_adaptador(tmp_path: Path) -> None:
+def test_o_nome_da_entrada_nao_chega_ao_adaptador(tmp_path):
     banca = Ensaio(
         tmp_path,
         alias={"hci0": "Sala", "hci1": "Quarto"},
         lugares={ID_PATH["hci0"]: {"entrada": "15", "nome": "15"}},
     )
     feito = banca.rodar()
-    assert feito.returncode == 0, feito.stderr[-800:]
-    assert banca.aliases_escritos() == {}, banca.aliases_escritos()
+    assert feito.returncode == 0
+    assert banca.aliases_escritos() == {}
 
 
-def test_o_nome_do_lugar_leva_o_prefixo_onde_a_linhagem_mora(tmp_path: Path) -> None:
+def test_o_nome_do_lugar_leva_o_prefixo_onde_a_linhagem_mora(tmp_path):
     banca = Ensaio(
         tmp_path,
         alias={"hci0": "Sala", "hci1": "Quarto"},
@@ -2655,7 +2589,7 @@ def test_o_nome_do_lugar_leva_o_prefixo_onde_a_linhagem_mora(tmp_path: Path) -> 
     assert banca.aliases_escritos() == {"hci1": "Nintendo Quarto novo"}
 
 
-def test_o_script_nao_reescreve_o_nome_que_ja_esta_la(tmp_path: Path) -> None:
+def test_o_script_nao_reescreve_o_nome_que_ja_esta_la(tmp_path):
     banca = Ensaio(
         tmp_path,
         alias={"hci0": "Sofá", "hci1": "Quarto"},
@@ -2665,9 +2599,9 @@ def test_o_script_nao_reescreve_o_nome_que_ja_esta_la(tmp_path: Path) -> None:
     assert banca.aliases_escritos() == {}
 
 
-def test_sob_sudo_o_gancho_do_maquina_json_morre(tmp_path: Path) -> None:
+def test_sob_sudo_o_gancho_do_maquina_json_morre(tmp_path):
     prologo, marca, _ = SCRIPT.read_text(encoding="utf-8").partition("\nSYS_BLUETOOTH=")
-    assert marca and "SUDO_UID" in prologo, "o prólogo do script mudou de forma"
+    assert marca and "SUDO_UID" in prologo
     sonda = prologo + '\nprintf "%s" "${HEFESTO_MAQUINA_JSON-morto}"\n'
     ambiente = {
         "PATH": "/usr/bin:/bin",
@@ -2683,23 +2617,23 @@ def test_sob_sudo_o_gancho_do_maquina_json_morre(tmp_path: Path) -> None:
             check=False,
             env={**ambiente, **extra},
         )
-        assert feito.returncode == 0, feito.stderr[-800:]
+        assert feito.returncode == 0
         return feito.stdout
 
-    assert rodar(SUDO_UID="1000") == "morto", "o gancho do maquina.json sobreviveu ao sudo"
+    assert rodar(SUDO_UID="1000") == "morto"
     assert rodar(SUDO_USER="fulano") == "morto"
     assert rodar() == str(tmp_path / "maquina.json")
 
 
-def test_sob_a_suite_o_script_nao_le_o_maquina_json_do_usuario(tmp_path: Path) -> None:
+def test_sob_a_suite_o_script_nao_le_o_maquina_json_do_usuario(tmp_path):
     banca = Ensaio(
         tmp_path,
         alias={"hci0": "Sala", "hci1": "Quarto"},
         adaptadores={"hci0": "Sofá"},
     )
     feito = banca.rodar(HEFESTO_MAQUINA_JSON=None)
-    assert feito.returncode == 0, feito.stderr[-800:]
-    assert not banca.getent.exists(), "o script procurou a casa de alguém sob a suíte"
+    assert feito.returncode == 0
+    assert not banca.getent.exists()
     assert banca.aliases_escritos() == {}
 
 
@@ -2728,16 +2662,14 @@ def _porta(raiz: Path, nome: str, controle: str) -> None:
     (no / "idVendor").write_text("054c\n", encoding="utf-8")
 
 
-def test_energia_do_radio_fica_certa_com_o_autosuspend_desligado(
-    tmp_path: Path,
-) -> None:
+def test_energia_do_radio_fica_certa_com_o_autosuspend_desligado(tmp_path):
     item = energia_do_radio(**_ensaio_do_radio(tmp_path, "N", com_conf=True))
 
     assert item.estado == ESTADO_CERTO
     assert item.cura is None
 
 
-def test_energia_do_radio_pede_atencao_sem_a_regra_no_lugar(tmp_path: Path) -> None:
+def test_energia_do_radio_pede_atencao_sem_a_regra_no_lugar(tmp_path):
     item = energia_do_radio(**_ensaio_do_radio(tmp_path, "Y", com_conf=False))
 
     assert item.estado == ESTADO_ATENCAO
@@ -2745,22 +2677,20 @@ def test_energia_do_radio_pede_atencao_sem_a_regra_no_lugar(tmp_path: Path) -> N
     assert "sudo" not in (item.cura + item.porque).lower()
 
 
-def test_energia_do_radio_avisa_que_a_regra_so_vale_no_proximo_encaixe(
-    tmp_path: Path,
-) -> None:
+def test_energia_do_radio_avisa_que_a_regra_so_vale_no_proximo_encaixe(tmp_path):
     item = energia_do_radio(**_ensaio_do_radio(tmp_path, "Y", com_conf=True))
 
     assert item.estado == ESTADO_ATENCAO
     assert "encaixe" in (item.cura or "")
 
 
-def test_energia_do_radio_nao_sabe_sem_adaptador_ligado(tmp_path: Path) -> None:
+def test_energia_do_radio_nao_sabe_sem_adaptador_ligado(tmp_path):
     item = energia_do_radio(**_ensaio_do_radio(tmp_path, None, com_conf=True))
 
     assert item.estado == ESTADO_NAO_SEI
 
 
-def test_energia_das_portas_fica_certa_com_todas_em_on(tmp_path: Path) -> None:
+def test_energia_das_portas_fica_certa_com_todas_em_on(tmp_path):
     _porta(tmp_path, "1-1", "on")
     _porta(tmp_path, "1-2", "on")
 
@@ -2770,7 +2700,7 @@ def test_energia_das_portas_fica_certa_com_todas_em_on(tmp_path: Path) -> None:
     assert "2" in item.porque
 
 
-def test_energia_das_portas_pede_atencao_com_uma_em_auto(tmp_path: Path) -> None:
+def test_energia_das_portas_pede_atencao_com_uma_em_auto(tmp_path):
     _porta(tmp_path, "1-1", "on")
     _porta(tmp_path, "1-2", "auto")
 
@@ -2781,13 +2711,13 @@ def test_energia_das_portas_pede_atencao_com_uma_em_auto(tmp_path: Path) -> None
     assert "1-2" not in item.porque
 
 
-def test_energia_das_portas_nao_sabe_sem_porta_legivel(tmp_path: Path) -> None:
+def test_energia_das_portas_nao_sabe_sem_porta_legivel(tmp_path):
     item = energia_das_portas(raiz=tmp_path / "nao-existe")
 
     assert item.estado == ESTADO_NAO_SEI
 
 
-def test_energia_das_portas_ignora_interface_usb(tmp_path: Path) -> None:
+def test_energia_das_portas_ignora_interface_usb(tmp_path):
     _porta(tmp_path, "1-1", "on")
     interface = tmp_path / "1-1:1.0" / "power"
     interface.mkdir(parents=True)
@@ -2799,7 +2729,7 @@ def test_energia_das_portas_ignora_interface_usb(tmp_path: Path) -> None:
     assert "1 portas" in item.porque or "das 1" in item.porque
 
 
-def test_suporte_ao_controle_le_o_modulo_carregado(tmp_path: Path) -> None:
+def test_suporte_ao_controle_le_o_modulo_carregado(tmp_path):
     modulos = tmp_path / "modules"
     modulos.write_text(
         "hid_sony 40960 0 - Live 0x0000\nhid_playstation 45056 0 - Live 0x0000\n",
@@ -2813,9 +2743,7 @@ def test_suporte_ao_controle_le_o_modulo_carregado(tmp_path: Path) -> None:
     assert item.estado == ESTADO_CERTO
 
 
-def test_suporte_ao_controle_aceita_o_kernel_com_o_driver_embutido(
-    tmp_path: Path,
-) -> None:
+def test_suporte_ao_controle_aceita_o_kernel_com_o_driver_embutido(tmp_path):
     embutido = tmp_path / "hid_playstation"
     embutido.mkdir()
 
@@ -2826,7 +2754,7 @@ def test_suporte_ao_controle_aceita_o_kernel_com_o_driver_embutido(
     assert item.estado == ESTADO_CERTO
 
 
-def test_suporte_ao_controle_nao_confunde_prefixo(tmp_path: Path) -> None:
+def test_suporte_ao_controle_nao_confunde_prefixo(tmp_path):
     modulos = tmp_path / "modules"
     modulos.write_text("hid_playstation_falso 4096 0 - Live 0x0\n", encoding="utf-8")
 
@@ -2837,9 +2765,7 @@ def test_suporte_ao_controle_nao_confunde_prefixo(tmp_path: Path) -> None:
     assert item.estado == ESTADO_ATENCAO
 
 
-def _busctl_de_mentira(
-    respostas: dict[str, str | None],
-) -> tuple[list[Sequence[str]], object]:
+def _busctl_de_mentira(respostas: dict[str, str | None]) -> tuple[list[Sequence[str]], object]:
     chamadas: list[Sequence[str]] = []
 
     def _rodar(argumentos: Sequence[str]) -> str | None:
@@ -2853,14 +2779,14 @@ def _busctl_de_mentira(
     return chamadas, _rodar
 
 
-def test_pareamentos_nao_sabe_sem_a_ferramenta_e_nunca_reprova() -> None:
+def test_pareamentos_nao_sabe_sem_a_ferramenta_e_nunca_reprova():
     item = pareamentos(executar=lambda _argumentos: None)
 
     assert item.estado == ESTADO_NAO_SEI
     assert item.estado != ESTADO_PROBLEMA
 
 
-def test_pareamentos_sem_nenhum_dispositivo_nao_tem_meio_salvo() -> None:
+def test_pareamentos_sem_nenhum_dispositivo_nao_tem_meio_salvo():
     _chamadas, rodar = _busctl_de_mentira({"tree": "/\n/org\n/org/bluez\n"})
 
     item = pareamentos(executar=rodar)
@@ -2868,7 +2794,7 @@ def test_pareamentos_sem_nenhum_dispositivo_nao_tem_meio_salvo() -> None:
     assert item.estado == ESTADO_CERTO
 
 
-def test_pareamentos_acha_o_pela_metade_e_nao_mostra_o_endereco() -> None:
+def test_pareamentos_acha_o_pela_metade_e_nao_mostra_o_endereco():
     caminho = "/org/bluez/hci0/dev_" + MAC_DE_MENTIRA.replace(":", "_")
     _chamadas, rodar = _busctl_de_mentira(
         {"tree": f"/\n/org/bluez\n{caminho}\n", "Paired": "b true", "Bonded": "b false"}
@@ -2883,7 +2809,7 @@ def test_pareamentos_acha_o_pela_metade_e_nao_mostra_o_endereco() -> None:
     assert "sudo" not in texto.lower()
 
 
-def test_pareamentos_inteiro_fica_certo() -> None:
+def test_pareamentos_inteiro_fica_certo():
     caminho = "/org/bluez/hci0/dev_" + MAC_DE_MENTIRA.replace(":", "_")
     _chamadas, rodar = _busctl_de_mentira(
         {"tree": f"/\n{caminho}\n", "Paired": "b true", "Bonded": "b true"}
@@ -2894,7 +2820,7 @@ def test_pareamentos_inteiro_fica_certo() -> None:
     assert item.estado == ESTADO_CERTO
 
 
-def test_pareamentos_ignora_os_filhos_do_dispositivo_na_arvore() -> None:
+def test_pareamentos_ignora_os_filhos_do_dispositivo_na_arvore():
     caminho = "/org/bluez/hci0/dev_" + MAC_DE_MENTIRA.replace(":", "_")
     _chamadas, rodar = _busctl_de_mentira(
         {
@@ -2910,7 +2836,7 @@ def test_pareamentos_ignora_os_filhos_do_dispositivo_na_arvore() -> None:
     assert "1 pareamento" in item.porque or "dos 1" in item.porque
 
 
-def test_pareamentos_nao_sabe_quando_o_bluez_nao_tem_bonded() -> None:
+def test_pareamentos_nao_sabe_quando_o_bluez_nao_tem_bonded():
     caminho = "/org/bluez/hci0/dev_" + MAC_DE_MENTIRA.replace(":", "_")
     _chamadas, rodar = _busctl_de_mentira(
         {"tree": f"/\n{caminho}\n", "Paired": "b true", "Bonded": None}
@@ -2921,7 +2847,7 @@ def test_pareamentos_nao_sabe_quando_o_bluez_nao_tem_bonded() -> None:
     assert item.estado == ESTADO_NAO_SEI
 
 
-def test_vizinhanca_nao_sabe_quando_a_leitura_da_mesa_falha() -> None:
+def test_vizinhanca_nao_sabe_quando_a_leitura_da_mesa_falha():
     def _quebrada() -> Sequence[object]:
         raise OSError("sysfs fora do ar")
 
@@ -2930,20 +2856,20 @@ def test_vizinhanca_nao_sabe_quando_a_leitura_da_mesa_falha() -> None:
     assert item.estado == ESTADO_NAO_SEI
 
 
-def test_vizinhanca_apertada_e_laranja_e_nao_vermelha() -> None:
+def test_vizinhanca_apertada_e_laranja_e_nao_vermelha():
     item = vizinhanca_das_portas(leitura=lambda: [("a", "b"), ("c", "d")])
 
     assert item.estado == ESTADO_ATENCAO
     assert "2 par" in item.porque
 
 
-def test_vizinhanca_livre_fica_certa() -> None:
+def test_vizinhanca_livre_fica_certa():
     item = vizinhanca_das_portas(leitura=list)
 
     assert item.estado == ESTADO_CERTO
 
 
-def test_vizinhanca_apertada_pede_a_declaracao_quando_a_mesa_esta_vazia() -> None:
+def test_vizinhanca_apertada_pede_a_declaracao_quando_a_mesa_esta_vazia():
     vazio = vizinhanca_das_portas(leitura=lambda: [("a", "b")])
     declarado = vizinhanca_das_portas(
         leitura=lambda: [("a", "b")], altura_da_antena="abaixo"
@@ -2954,7 +2880,7 @@ def test_vizinhanca_apertada_pede_a_declaracao_quando_a_mesa_esta_vazia() -> Non
     assert declarado.cura is not None and "declare" not in declarado.cura
 
 
-def test_exame_repassa_a_declaracao_da_mesa_para_a_vizinhanca(tmp_path: Path) -> None:
+def test_exame_repassa_a_declaracao_da_mesa_para_a_vizinhanca(tmp_path):
     itens = exame(
         leitura_da_vizinhanca=lambda: [("a", "b")],
         altura_da_antena=None,
@@ -2974,11 +2900,11 @@ def _itens(*estados: str) -> list[Item]:
     ]
 
 
-def test_veredito_verde_so_com_tudo_certo() -> None:
+def test_veredito_verde_so_com_tudo_certo():
     assert veredito(_itens(ESTADO_CERTO, ESTADO_CERTO)) == ESTADO_CERTO
 
 
-def test_um_unico_problema_derruba_o_selo_verde() -> None:
+def test_um_unico_problema_derruba_o_selo_verde():
     verdes = _itens(*[ESTADO_CERTO] * 5)
     assert veredito(verdes) == ESTADO_CERTO
 
@@ -2986,26 +2912,26 @@ def test_um_unico_problema_derruba_o_selo_verde() -> None:
     assert veredito(com_um_problema) == ESTADO_PROBLEMA
 
 
-def test_uma_atencao_impede_o_verde() -> None:
+def test_uma_atencao_impede_o_verde():
     assert veredito(_itens(ESTADO_CERTO, ESTADO_ATENCAO)) == ESTADO_ATENCAO
 
 
-def test_um_nao_sei_tambem_impede_o_verde() -> None:
+def test_um_nao_sei_tambem_impede_o_verde():
     assert veredito(_itens(ESTADO_CERTO, ESTADO_NAO_SEI)) == ESTADO_NAO_SEI
 
 
-def test_problema_vence_atencao_e_nao_sei() -> None:
+def test_problema_vence_atencao_e_nao_sei():
     assert (
         veredito(_itens(ESTADO_NAO_SEI, ESTADO_ATENCAO, ESTADO_PROBLEMA))
         == ESTADO_PROBLEMA
     )
 
 
-def test_exame_vazio_nao_e_verde() -> None:
+def test_exame_vazio_nao_e_verde():
     assert veredito([]) == ESTADO_NAO_SEI
 
 
-def test_o_exame_devolve_as_cinco_linhas_na_ordem_da_tela(tmp_path: Path) -> None:
+def test_o_exame_devolve_as_cinco_linhas_na_ordem_da_tela(tmp_path):
     itens = exame(
         **_radio_e_portas(tmp_path),
         executar_busctl=lambda _a: None,
@@ -3021,7 +2947,7 @@ def test_o_exame_devolve_as_cinco_linhas_na_ordem_da_tela(tmp_path: Path) -> Non
     ]
 
 
-def test_o_censo_carrega_o_veredito_e_sobrevive_ao_json(tmp_path: Path) -> None:
+def test_o_censo_carrega_o_veredito_e_sobrevive_ao_json(tmp_path):
     import json
 
     itens = exame(
@@ -3053,9 +2979,7 @@ def _radio_e_portas(tmp_path: Path) -> dict:
     }
 
 
-def test_com_as_raizes_injetadas_nada_do_sistema_real_e_lido(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_com_as_raizes_injetadas_nada_do_sistema_real_e_lido(tmp_path, monkeypatch):
     abertos: list[str] = []
     original_texto = Path.read_text
     original_lista = Path.iterdir
@@ -3093,10 +3017,10 @@ def test_com_as_raizes_injetadas_nada_do_sistema_real_e_lido(
     intrusos = [
         c for c in abertos if c.startswith(("/sys", "/etc", "/proc", "/var/lib"))
     ]
-    assert not intrusos, f"o exame leu a máquina real: {intrusos}"
+    assert not intrusos
 
 
-def test_o_caminho_vira_numero_e_o_numero_vira_caminho() -> None:
+def test_o_caminho_vira_numero_e_o_numero_vira_caminho():
     mapa = mapa_do_usuario()
 
     assert porta_de(mapa, "3-1.1.4") == "15a"
@@ -3107,29 +3031,23 @@ def test_o_caminho_vira_numero_e_o_numero_vira_caminho() -> None:
     assert filhas_de(mapa, "15") == ("15a",)
 
 
-def test_caminho_que_o_usuario_nao_declarou_devolve_nada() -> None:
+def test_caminho_que_o_usuario_nao_declarou_devolve_nada():
     mapa = mapa_do_usuario()
 
     assert porta_de(mapa, "9-9") is None
-    assert porta_de(mapa, "") is None, "caminho vazio casou com alguma entrada"
+    assert porta_de(mapa, "") is None
     assert caminho_de(mapa, "42") is None
-    assert porta_de(MapaDaMesa(), "3-1.1.4") is None, (
-        "quem nunca desenhou a mesa recebeu um número mesmo assim"
-    )
+    assert porta_de(MapaDaMesa(), "3-1.1.4") is None
 
 
-def test_as_entradas_vazias_sao_as_que_o_usuario_pode_usar() -> None:
+def test_as_entradas_vazias_sao_as_que_o_usuario_pode_usar():
     livres = portas_livres(mapa_do_usuario(), ensaio_de_agora().censo())
 
-    assert livres == ("3", "5", "6", "8", "10", "11", "12", "14"), (
-        f"a lista de entradas livres mudou: {livres}"
-    )
-    assert "15" not in livres, (
-        "a entrada que hospeda a extensão foi anunciada como livre"
-    )
+    assert livres == ("3", "5", "6", "8", "10", "11", "12", "14")
+    assert "15" not in livres
 
 
-def test_as_duas_entradas_da_frente_sao_vizinhas_e_o_sysfs_nao_sabe() -> None:
+def test_as_duas_entradas_da_frente_sao_vizinhas_e_o_sysfs_nao_sabe():
     from hefesto_dualsense4unix.integrations.mesa_de_radio import (
         vizinhancas_apertadas,
     )
@@ -3139,16 +3057,11 @@ def test_as_duas_entradas_da_frente_sao_vizinhas_e_o_sysfs_nao_sabe() -> None:
 
     pares = vizinhas_de_verdade(mapa_do_usuario(), ensaio.censo())
 
-    assert pares == (("1", "2"), ), (
-        f"a vizinhança pelo desenho de quem usa mudou: {pares}"
-    )
-    assert vizinhancas_apertadas([*mesa.adaptadores, *mesa.radios]) == [], (
-        "a vizinhança pelo sysfs passou a ver o par da frente; se isso mudou, "
-        "a razão de ser da vizinhança pelo mapa mudou junto e tem de ser remedida"
-    )
+    assert pares == (("1", "2"), )
+    assert vizinhancas_apertadas([*mesa.adaptadores, *mesa.radios]) == []
 
 
-def test_a_entrada_por_extensao_nao_e_vizinha_da_fileira() -> None:
+def test_a_entrada_por_extensao_nao_e_vizinha_da_fileira():
     mapa = MapaDaMesa.model_validate(
         {
             "faces": [{"nome": "Hub", "portas": ["13", "14", "15"]}],
@@ -3161,10 +3074,7 @@ def test_a_entrada_por_extensao_nao_e_vizinha_da_fileira() -> None:
 
     pares = vizinhas_de_verdade(mapa, ensaio_de_agora().censo())
 
-    assert pares == (), (
-        "o dongle na ponta da extensão virou vizinho de quem ficou na fileira: "
-        f"{pares}. O produto pinta de laranja um par que está a três metros"
-    )
+    assert pares == ()
 
 
 HOJE = datetime.date(2026, 9, 20)
@@ -3183,57 +3093,57 @@ def _no_c10(raiz: Path, porta: str, *, vid: str, pid: str, nome: str, classe: st
     (no / "bDeviceClass").write_text(classe + "\n", encoding="utf-8")
 
 
-def test_o_no_simples_e_a_propria_porta() -> None:
+def test_o_no_simples_e_a_propria_porta():
     assert porta_do_evento("usb 3-4.1.3: device descriptor read/all, error -71") == (
         "3-4.1.3"
     )
 
 
-def test_a_interface_vira_o_aparelho() -> None:
+def test_a_interface_vira_o_aparelho():
     assert porta_do_evento("usbhid 3-4.1.3:1.3: can't add hid device: -71") == "3-4.1.3"
 
 
-def test_o_driver_nao_precisa_ser_o_usbhid() -> None:
+def test_o_driver_nao_precisa_ser_o_usbhid():
     assert porta_do_evento(
         "uvcvideo 1-6:1.0: UVC non compliance: permanently disabling control "
         "980900 (Brightness), due to error -71"
     ) == "1-6"
 
 
-def test_a_porta_do_hub_raiz_vira_o_no() -> None:
+def test_a_porta_do_hub_raiz_vira_o_no():
     assert porta_do_evento("usb usb3-port4: unable to enumerate USB device") == "3-4"
 
 
-def test_a_porta_do_hub_vira_a_porta_do_aparelho() -> None:
+def test_a_porta_do_hub_vira_a_porta_do_aparelho():
     assert porta_do_evento("usb 3-1.1-port3: unable to enumerate USB device") == (
         "3-1.1.3"
     )
 
 
-def test_o_que_o_parser_nao_conhece_devolve_vazio() -> None:
+def test_o_que_o_parser_nao_conhece_devolve_vazio():
     assert porta_do_evento("alguma coisa completamente diferente aconteceu") == ""
     assert porta_do_evento("") == ""
 
 
-def test_a_cadeia_sobe_degrau_por_degrau() -> None:
+def test_a_cadeia_sobe_degrau_por_degrau():
     assert cadeia_da_porta("3-4.1.3") == ("3-4", "3-4.1", "3-4.1.3")
 
 
-def test_a_porta_de_raiz_nao_tem_hub_no_caminho() -> None:
+def test_a_porta_de_raiz_nao_tem_hub_no_caminho():
     assert cadeia_da_porta("1-4") == ("1-4",)
 
 
-def test_a_cadeia_recusa_o_que_nao_e_porta() -> None:
+def test_a_cadeia_recusa_o_que_nao_e_porta():
     assert cadeia_da_porta("") == ()
     assert cadeia_da_porta("usb3-port4") == ()
     assert cadeia_da_porta("0000:00:14.0") == ()
 
 
-def test_a_cadeia_nao_le_o_sys() -> None:
+def test_a_cadeia_nao_le_o_sys():
     assert cadeia_da_porta("9-9.9.9") == ("9-9", "9-9.9", "9-9.9.9")
 
 
-def test_o_aparelho_sai_do_sys_injetado(tmp_path: Path) -> None:
+def test_o_aparelho_sai_do_sys_injetado(tmp_path):
     _no_c10(tmp_path, "3-4.1.3", vid="054c", pid="0ce6", nome="DualSense", classe="00")
     aparelho = aparelho_da_porta("3-4.1.3", raiz_usb=tmp_path)
     assert aparelho.presente is True
@@ -3242,19 +3152,19 @@ def test_o_aparelho_sai_do_sys_injetado(tmp_path: Path) -> None:
     assert "DualSense (054c:0ce6)" in aparelho.identidade
 
 
-def test_o_hub_se_declara_hub(tmp_path: Path) -> None:
+def test_o_hub_se_declara_hub(tmp_path):
     _no_c10(tmp_path, "3-4", vid="05e3", pid="0610", nome="USB2.1 Hub", classe="09")
     assert aparelho_da_porta("3-4", raiz_usb=tmp_path).e_hub is True
 
 
-def test_a_porta_vazia_nao_vira_aparelho_nenhum(tmp_path: Path) -> None:
+def test_a_porta_vazia_nao_vira_aparelho_nenhum(tmp_path):
     aparelho = aparelho_da_porta("3-1.1", raiz_usb=tmp_path)
     assert aparelho.presente is False
     assert aparelho.vid == ""
     assert "não guarda quem já esteve aqui" in aparelho.identidade
 
 
-def test_a_porta_ilegivel_nao_e_chamada_de_vazia(tmp_path: Path) -> None:
+def test_a_porta_ilegivel_nao_e_chamada_de_vazia(tmp_path):
     (tmp_path / "3-4").mkdir(parents=True)
     aparelho = aparelho_da_porta("3-4", raiz_usb=tmp_path)
     assert aparelho.presente is True
@@ -3271,7 +3181,7 @@ def _ensaio(tmp_path: Path) -> Path:
     return raiz
 
 
-def test_o_laudo_diz_a_porta_e_o_aparelho(tmp_path: Path) -> None:
+def test_o_laudo_diz_a_porta_e_o_aparelho(tmp_path):
     laudo = storm_por_porta(
         linhas=[
             _linha("2026-09-16", "usbhid 3-4.1.3:1.3: can't add hid device: -71"),
@@ -3294,7 +3204,7 @@ def test_o_laudo_diz_a_porta_e_o_aparelho(tmp_path: Path) -> None:
     assert "atrás de 2 hubs" in porta.porque
 
 
-def test_a_frase_diz_que_a_leitura_do_aparelho_e_de_agora(tmp_path: Path) -> None:
+def test_a_frase_diz_que_a_leitura_do_aparelho_e_de_agora(tmp_path):
     laudo = storm_por_porta(
         linhas=[_linha("2026-09-16", "usb 3-4.1.3: can't read configurations, error -71")],
         dias=7,
@@ -3304,7 +3214,7 @@ def test_a_frase_diz_que_a_leitura_do_aparelho_e_de_agora(tmp_path: Path) -> Non
     assert "ali AGORA:" in laudo.portas[0].porque
 
 
-def test_a_janela_corta_o_que_e_velho(tmp_path: Path) -> None:
+def test_a_janela_corta_o_que_e_velho(tmp_path):
     laudo = storm_por_porta(
         linhas=[
             _linha("2026-08-21", "usb 3-4.4: device descriptor read/64, error -71"),
@@ -3318,7 +3228,7 @@ def test_a_janela_corta_o_que_e_velho(tmp_path: Path) -> None:
     assert laudo.total == 1
 
 
-def test_o_que_nao_e_usb71_nao_entra(tmp_path: Path) -> None:
+def test_o_que_nao_e_usb71_nao_entra(tmp_path):
     laudo = storm_por_porta(
         linhas=[
             "2026-09-16T12:00:00-03:00 [JOYCON] usb 3-4.4: joycon_enforce_subcmd_rate",
@@ -3332,7 +3242,7 @@ def test_o_que_nao_e_usb71_nao_entra(tmp_path: Path) -> None:
     assert laudo.sem_endereco == 0
 
 
-def test_o_que_nao_se_enderecou_e_contado(tmp_path: Path) -> None:
+def test_o_que_nao_se_enderecou_e_contado(tmp_path):
     laudo = storm_por_porta(
         linhas=[
             _linha("2026-09-16", "usb 3-4.1.3: can't read configurations, error -71"),
@@ -3344,10 +3254,10 @@ def test_o_que_nao_se_enderecou_e_contado(tmp_path: Path) -> None:
         raiz_usb=_ensaio(tmp_path),
     )
     assert laudo.sem_endereco == 2
-    assert laudo.total == 3, "o total tem de fechar com o que o doctor conta"
+    assert laudo.total == 3
 
 
-def test_a_porta_de_raiz_diz_que_nao_ha_hub_no_caminho(tmp_path: Path) -> None:
+def test_a_porta_de_raiz_diz_que_nao_ha_hub_no_caminho(tmp_path):
     laudo = storm_por_porta(
         linhas=[_linha("2026-09-16", "usb 1-4: device descriptor read/all, error -71")],
         dias=7,
@@ -3361,7 +3271,7 @@ def test_a_porta_de_raiz_diz_que_nao_ha_hub_no_caminho(tmp_path: Path) -> None:
     assert "TP-Link BT (2357:0604)" in porta.porque
 
 
-def test_a_frase_diz_o_dia_antes_do_mes(tmp_path: Path) -> None:
+def test_a_frase_diz_o_dia_antes_do_mes(tmp_path):
     laudo = storm_por_porta(
         linhas=[_linha("2026-09-07", "usb 1-4: device descriptor read/all, error -71")],
         dias=15,
@@ -3371,7 +3281,7 @@ def test_a_frase_diz_o_dia_antes_do_mes(tmp_path: Path) -> None:
     assert "o último em 07/09" in laudo.portas[0].porque
 
 
-def test_um_evento_so_nao_vira_eventos(tmp_path: Path) -> None:
+def test_um_evento_so_nao_vira_eventos(tmp_path):
     ensaio = _ensaio(tmp_path)
     uma = storm_por_porta(
         linhas=[_linha("2026-09-16", "usb 1-4: device descriptor read/all, error -71")],
@@ -3392,7 +3302,7 @@ def test_um_evento_so_nao_vira_eventos(tmp_path: Path) -> None:
     assert "2 eventos," in duas.portas[0].porque
 
 
-def test_o_ultimo_e_o_mais_recente_e_nao_a_ultima_linha(tmp_path: Path) -> None:
+def test_o_ultimo_e_o_mais_recente_e_nao_a_ultima_linha(tmp_path):
     laudo = storm_por_porta(
         linhas=[
             _linha("2026-09-17", "usb 1-4: device descriptor read/all, error -71"),
@@ -3406,7 +3316,7 @@ def test_o_ultimo_e_o_mais_recente_e_nao_a_ultima_linha(tmp_path: Path) -> None:
     assert "o último em 17/09" in laudo.portas[0].porque
 
 
-def test_o_hub_em_comum_e_nomeado(tmp_path: Path) -> None:
+def test_o_hub_em_comum_e_nomeado(tmp_path):
     laudo = storm_por_porta(
         linhas=[
             _linha("2026-09-16", "usbhid 3-4.1.3:1.3: can't add hid device: -71"),
@@ -3421,7 +3331,7 @@ def test_o_hub_em_comum_e_nomeado(tmp_path: Path) -> None:
     assert "USB2.1 Hub (05e3:0610)" in laudo.hubs_em_comum[0].porque
 
 
-def test_o_hub_em_comum_precisa_de_duas_portas(tmp_path: Path) -> None:
+def test_o_hub_em_comum_precisa_de_duas_portas(tmp_path):
     laudo = storm_por_porta(
         linhas=[_linha("2026-09-16", "usbhid 3-4.1.3:1.3: can't add hid device: -71")],
         dias=7,
@@ -3431,7 +3341,7 @@ def test_o_hub_em_comum_precisa_de_duas_portas(tmp_path: Path) -> None:
     assert laudo.hubs_em_comum == ()
 
 
-def test_as_portas_saem_da_mais_ruidosa_para_a_menos(tmp_path: Path) -> None:
+def test_as_portas_saem_da_mais_ruidosa_para_a_menos(tmp_path):
     laudo = storm_por_porta(
         linhas=[
             _linha("2026-09-16", "usb 3-4.4: device descriptor read/64, error -71"),
@@ -3445,7 +3355,7 @@ def test_as_portas_saem_da_mais_ruidosa_para_a_menos(tmp_path: Path) -> None:
     assert [p.porta for p in laudo.portas] == ["3-4.1.3", "3-4.4"]
 
 
-def test_o_empate_se_desfaz_pelo_nome_da_porta(tmp_path: Path) -> None:
+def test_o_empate_se_desfaz_pelo_nome_da_porta(tmp_path):
     laudo = storm_por_porta(
         linhas=[
             _linha("2026-09-16", "usb 3-4.4: device descriptor read/64, error -71"),
@@ -3458,19 +3368,19 @@ def test_o_empate_se_desfaz_pelo_nome_da_porta(tmp_path: Path) -> None:
     assert [p.porta for p in laudo.portas] == ["3-4.1.3", "3-4.4"]
 
 
-def test_sem_log_o_laudo_diz_por_que_nao_mediu() -> None:
+def test_sem_log_o_laudo_diz_por_que_nao_mediu():
     laudo = storm_por_porta(log=None, dias=7, hoje=HOJE)
     assert laudo.portas == ()
-    assert laudo.porque_nao, "um laudo vazio calado mente por omissão"
+    assert laudo.porque_nao
 
 
-def test_log_ilegivel_tambem_diz_por_que(tmp_path: Path) -> None:
+def test_log_ilegivel_tambem_diz_por_que(tmp_path):
     laudo = storm_por_porta(log=tmp_path / "nao-existe.log", dias=7, hoje=HOJE)
     assert laudo.portas == ()
     assert "não deu para ler" in laudo.porque_nao
 
 
-def test_o_laudo_sobrevive_ao_json(tmp_path: Path) -> None:
+def test_o_laudo_sobrevive_ao_json(tmp_path):
     import json
 
     laudo = storm_por_porta(
@@ -3485,7 +3395,7 @@ def test_o_laudo_sobrevive_ao_json(tmp_path: Path) -> None:
     assert "DualSense" in forma["portas"][0]["porque"]
 
 
-def test_o_kernel_log_vem_antes_do_storm_log(tmp_path: Path) -> None:
+def test_o_kernel_log_vem_antes_do_storm_log(tmp_path):
     estado = tmp_path / ".local/state/hefesto-dualsense4unix"
     estado.mkdir(parents=True)
     (estado / "storm.log").write_text("", encoding="utf-8")
@@ -3494,7 +3404,7 @@ def test_o_kernel_log_vem_antes_do_storm_log(tmp_path: Path) -> None:
     assert log_do_kernel_watch(tmp_path).name == "kernel.log"
 
 
-def test_sem_nenhum_dos_dois_o_caminho_e_none(tmp_path: Path) -> None:
+def test_sem_nenhum_dos_dois_o_caminho_e_none(tmp_path):
     assert log_do_kernel_watch(tmp_path) is None
 
 
@@ -3510,11 +3420,11 @@ def test_sem_nenhum_dos_dois_o_caminho_e_none(tmp_path: Path) -> None:
         ("usb 3-4: device not accepting address 12, error -71", "3-4"),
     ],
 )
-def test_as_formas_do_kernel_log_desta_casa(mensagem: str, porta: str) -> None:
+def test_as_formas_do_kernel_log_desta_casa(mensagem, porta):
     assert porta_do_evento(mensagem) == porta
 
 
-def test_o_modulo_nao_chama_o_storm_no_exame(tmp_path: Path) -> None:
+def test_o_modulo_nao_chama_o_storm_no_exame(tmp_path):
     itens = exame_mod.exame(
         parametro_do_radio=tmp_path / "enable_autosuspend",
         conf_do_radio=tmp_path / "conf",
@@ -3568,26 +3478,26 @@ AS_QUATRO = {
 
 
 @pytest.mark.parametrize("esperada", list(AS_QUATRO))
-def test_cada_situacao_produz_o_seu_cabecalho(esperada: str) -> None:
+def test_cada_situacao_produz_o_seu_cabecalho(esperada):
     topo = ordens.cabecalho(**AS_QUATRO[esperada])  # type: ignore[arg-type]
     assert topo.chave == esperada
 
 
-def test_as_quatro_frases_sao_distintas_duas_a_duas() -> None:
+def test_as_quatro_frases_sao_distintas_duas_a_duas():
     frases = [
         ordens.cabecalho(**campos).texto  # type: ignore[arg-type]
         for campos in AS_QUATRO.values()
     ]
-    assert len(set(frases)) == 4, f"duas frases colidiram: {frases}"
+    assert len(set(frases)) == 4
 
 
-def test_o_nao_sei_nunca_e_verde() -> None:
+def test_o_nao_sei_nunca_e_verde():
     topo = ordens.cabecalho(**AS_QUATRO[ordens.TOPO_ALGUMA_NAO_SOUBE])  # type: ignore[arg-type]
     assert topo.estado == "nao_sei"
     assert topo.estado != "certo"
 
 
-def test_o_sem_resposta_passa_a_frente_da_dispensa() -> None:
+def test_o_sem_resposta_passa_a_frente_da_dispensa():
     topo = ordens.cabecalho(
         ordens=[], conferidas=5, sem_resposta=1, dispensadas=1
     )
@@ -3595,7 +3505,7 @@ def test_o_sem_resposta_passa_a_frente_da_dispensa() -> None:
     assert topo.estado == "nao_sei"
 
 
-def test_a_ordem_passa_a_frente_de_tudo() -> None:
+def test_a_ordem_passa_a_frente_de_tudo():
     topo = ordens.cabecalho(
         ordens=[uma_ordem()], conferidas=5, sem_resposta=3, dispensadas=2
     )
@@ -3603,20 +3513,20 @@ def test_a_ordem_passa_a_frente_de_tudo() -> None:
     assert topo.estado == "atencao"
 
 
-def test_o_estado_bom_diz_quanta_coisa_conferiu() -> None:
+def test_o_estado_bom_diz_quanta_coisa_conferiu():
     topo = ordens.cabecalho(**AS_QUATRO[ordens.TOPO_NADA_A_MUDAR])  # type: ignore[arg-type]
     assert "5" in topo.texto
-    assert topo.botao, "o estado bom precisa abrir a lista do que foi conferido"
+    assert topo.botao
     assert "está tudo certo" not in topo.texto.lower()
 
 
-def test_o_estado_bom_com_dispensa_conta_a_decisao_do_usuario() -> None:
+def test_o_estado_bom_com_dispensa_conta_a_decisao_do_usuario():
     topo = ordens.cabecalho(**AS_QUATRO[ordens.TOPO_NADA_NOVO])  # type: ignore[arg-type]
     assert "1" in topo.texto
     assert topo.botao
 
 
-def test_o_cabecalho_de_ordens_conta_quantas() -> None:
+def test_o_cabecalho_de_ordens_conta_quantas():
     topo = ordens.cabecalho(
         ordens=[uma_ordem("a"), uma_ordem("b")],
         conferidas=5,
@@ -3627,7 +3537,7 @@ def test_o_cabecalho_de_ordens_conta_quantas() -> None:
     assert "recomendadas" in topo.texto
 
 
-def test_o_singular_e_o_plural_concordam() -> None:
+def test_o_singular_e_o_plural_concordam():
     uma = ordens.cabecalho(
         ordens=[uma_ordem()], conferidas=1, sem_resposta=0, dispensadas=0
     )
@@ -3642,7 +3552,7 @@ def test_o_singular_e_o_plural_concordam() -> None:
     assert "2 mudanças recomendadas" in duas.texto
 
 
-def test_o_estado_de_cada_cabecalho_e_o_vocabulario_do_exame() -> None:
+def test_o_estado_de_cada_cabecalho_e_o_vocabulario_do_exame():
     for campos in AS_QUATRO.values():
         topo = ordens.cabecalho(**campos)  # type: ignore[arg-type]
         assert topo.estado in {"certo", "atencao", "nao_sei"}
@@ -3752,7 +3662,7 @@ def _ler(nos: list[Aparelho], mesa: list[dict[str, Any]],
 
 
 class TestOControleNoCaboLevaACorDoPlastico:
-    def test_dois_iguais_no_cabo_saem_com_dois_nomes_e_duas_cores(self) -> None:
+    def test_dois_iguais_no_cabo_saem_com_dois_nomes_e_duas_cores(self):
         achados = _ler([_controle(NO_VERMELHO), _controle(NO_AZUL)], [VERMELHO, AZUL])
         vermelho, azul = achados[NO_VERMELHO], achados[NO_AZUL]
         assert vermelho["tipo"] == "Cosmic Red"
@@ -3762,7 +3672,7 @@ class TestOControleNoCaboLevaACorDoPlastico:
         assert vermelho["nome"] == azul["nome"] == "DualSense"
         assert vermelho["controle"] is True
 
-    def test_o_casamento_e_pela_posse_do_no_e_nao_pela_ordem(self) -> None:
+    def test_o_casamento_e_pela_posse_do_no_e_nao_pela_ordem(self):
         nos = [_controle(NO_VERMELHO), _controle(NO_AZUL)]
         direto = _ler(nos, [VERMELHO, AZUL])
         invertido = _ler(list(reversed(nos)), [AZUL, VERMELHO])
@@ -3774,7 +3684,7 @@ class TestOControleNoCaboLevaACorDoPlastico:
         assert achados[NO_VERMELHO]["tipo"] == "Starlight Blue"
 
     @pytest.mark.parametrize("quantos", [1, 2, 3, 4])
-    def test_de_um_a_quatro_no_cabo_cada_um_tem_o_seu(self, quantos: int) -> None:
+    def test_de_um_a_quatro_no_cabo_cada_um_tem_o_seu(self, quantos):
         slugs = [("cosmic-red", "Cosmic Red"), ("starlight-blue", "Starlight Blue"),
                  ("nova-pink", "Nova Pink"), ("galactic-purple", "Galactic Purple")]
         nos = [f"9-{i + 1}" for i in range(quantos)]
@@ -3784,29 +3694,29 @@ class TestOControleNoCaboLevaACorDoPlastico:
         achados = _ler([_controle(no) for no in nos], mesa, lugares)
         assert [achados[no]["tipo"] for no in nos] == [n for _s, n in slugs[:quantos]]
 
-    def test_sem_o_servico_dizer_quem_esta_no_no_o_censo_fica_como_leu(self) -> None:
+    def test_sem_o_servico_dizer_quem_esta_no_no_o_censo_fica_como_leu(self):
         achados = _ler([_controle(NO_VERMELHO)], [], {})
         assert achados[NO_VERMELHO]["tipo"] == "Controle"
         assert "controle" not in achados[NO_VERMELHO]
 
-    def test_controle_da_mesa_que_nao_esta_no_no_nao_empresta_o_nome(self) -> None:
+    def test_controle_da_mesa_que_nao_esta_no_no_nao_empresta_o_nome(self):
         achados = _ler([_controle(NO_VERMELHO)], [AZUL], {UNIQ_AZUL: NO_AZUL})
         assert achados[NO_VERMELHO]["tipo"] == "Controle"
 
-    def test_aparelho_de_outra_marca_no_no_do_controle_nao_e_renomeado(self) -> None:
+    def test_aparelho_de_outra_marca_no_no_do_controle_nao_e_renomeado(self):
         estranho = _no_c12(NO_VERMELHO, "Teclado", "Teclado de prova", ("03", "01", "01"),
                        vid="1234", pid="5678")
         achados = _ler([estranho], [VERMELHO])
         assert achados[NO_VERMELHO]["tipo"] == "Teclado"
         assert "controle" not in achados[NO_VERMELHO]
 
-    def test_cor_sem_leitura_diz_o_modelo_e_nao_inventa_a_tinta(self) -> None:
+    def test_cor_sem_leitura_diz_o_modelo_e_nao_inventa_a_tinta(self):
         sem_cor = _item(UNIQ_VERMELHO, "", "DualSense", "usb")
         achados = _ler([_controle(NO_VERMELHO)], [sem_cor], {UNIQ_VERMELHO: NO_VERMELHO})
         assert achados[NO_VERMELHO]["tipo"] == "DualSense"
         assert achados[NO_VERMELHO]["cor"] == dados_do_mapa.COR_SEM_CLASSE
 
-    def test_a_mesa_que_levanta_nao_derruba_a_leitura(self) -> None:
+    def test_a_mesa_que_levanta_nao_derruba_a_leitura(self):
         def estoura() -> list[dict[str, Any]]:
             raise RuntimeError("a mesa não respondeu")
 
@@ -3819,7 +3729,7 @@ class TestOControleNoCaboLevaACorDoPlastico:
 
 
 class TestOAdaptadorDeRadioListaOsControles:
-    def test_o_adaptador_lista_so_os_que_carrega_pela_cor(self) -> None:
+    def test_o_adaptador_lista_so_os_que_carrega_pela_cor(self):
         nos = [_radio(NO_RADIO_A), _radio(NO_RADIO_B)]
         lugares = {UNIQ_BRANCO: NO_RADIO_A, UNIQ_ROXO: NO_RADIO_A}
         achados = _ler(nos, [BRANCO, ROXO], lugares)
@@ -3827,27 +3737,27 @@ class TestOAdaptadorDeRadioListaOsControles:
         assert achados[NO_RADIO_A]["tipo"] == "Bluetooth"
         assert achados[NO_RADIO_B]["nome"] == "Adaptador de prova"
 
-    def test_dois_adaptadores_dois_controles_cada_um_no_seu(self) -> None:
+    def test_dois_adaptadores_dois_controles_cada_um_no_seu(self):
         nos = [_radio(NO_RADIO_A), _radio(NO_RADIO_B)]
         lugares = {UNIQ_BRANCO: NO_RADIO_A, UNIQ_ROXO: NO_RADIO_B}
         achados = _ler(nos, [BRANCO, ROXO], lugares)
         assert achados[NO_RADIO_A]["nome"] == "White"
         assert achados[NO_RADIO_B]["nome"] == "Galactic Purple"
 
-    def test_mesa_mista_cabo_e_radio_ao_mesmo_tempo(self) -> None:
+    def test_mesa_mista_cabo_e_radio_ao_mesmo_tempo(self):
         nos = [_controle(NO_VERMELHO), _controle(NO_AZUL), _radio(NO_RADIO_A)]
         achados = _ler(nos, [VERMELHO, AZUL, BRANCO, ROXO])
         assert achados[NO_VERMELHO]["tipo"] == "Cosmic Red"
         assert achados[NO_AZUL]["tipo"] == "Starlight Blue"
         assert achados[NO_RADIO_A]["nome"] == "White · Galactic Purple"
 
-    def test_adaptador_sem_controle_na_mesa_fica_como_o_censo_leu(self) -> None:
+    def test_adaptador_sem_controle_na_mesa_fica_como_o_censo_leu(self):
         achados = _ler([_radio(NO_RADIO_A)], [], {})
         assert achados[NO_RADIO_A]["nome"] == "Adaptador de prova"
 
 
 class TestNenhumEnderecoSai:
-    def test_nem_o_uniq_nem_o_endereco_chegam_a_pagina(self) -> None:
+    def test_nem_o_uniq_nem_o_endereco_chegam_a_pagina(self):
         nos = [_controle(NO_VERMELHO), _controle(NO_AZUL), _radio(NO_RADIO_A)]
         veio = arranjo_desta_maquina.arranjo(
             carregar=lambda: _documento([a.nome_do_kernel for a in nos]),
@@ -3882,39 +3792,37 @@ class TestOLugarDosControles:
         fontes.update(mudanca)
         return mapa_das_portas.lugar_dos_controles(uniqs, **fontes)
 
-    def test_o_cabo_responde_pelo_no_usb_e_o_radio_pelo_no_do_adaptador(self) -> None:
+    def test_o_cabo_responde_pelo_no_usb_e_o_radio_pelo_no_do_adaptador(self):
         achados = self._lugar([UNIQ_VERMELHO, UNIQ_BRANCO, UNIQ_ROXO])
         assert achados == {UNIQ_VERMELHO: NO_VERMELHO, UNIQ_BRANCO: NO_RADIO_A,
                            UNIQ_ROXO: NO_RADIO_A}
 
-    def test_o_adaptador_sem_hci_conhecido_nao_chuta_o_primeiro(self) -> None:
+    def test_o_adaptador_sem_hci_conhecido_nao_chuta_o_primeiro(self):
         achados = self._lugar([UNIQ_BRANCO], enderecos=lambda: {"hci1": ENDERECO_DO_RADIO_B})
         assert achados == {}
 
-    def test_sem_o_endereco_do_kernel_ninguem_do_radio_e_casado(self) -> None:
+    def test_sem_o_endereco_do_kernel_ninguem_do_radio_e_casado(self):
         achados = self._lugar([UNIQ_BRANCO], enderecos=lambda: None)
         assert achados == {}
 
-    def test_o_endereco_casa_sem_olhar_caixa_nem_separador(self) -> None:
+    def test_o_endereco_casa_sem_olhar_caixa_nem_separador(self):
         achados = self._lugar([UNIQ_BRANCO],
                               enderecos=lambda: {"hci0": "AA-BB-CC-00-00-A1"})
         assert achados == {UNIQ_BRANCO: NO_RADIO_A}
 
-    def test_uniq_vazio_nao_entra(self) -> None:
+    def test_uniq_vazio_nao_entra(self):
         assert self._lugar([""]) == {}
 
 
 class TestAPaginaEOsCaminhosQueLeemAMesa:
 
-    def test_o_gesto_de_reexaminar_e_de_gravar_levam_a_mesa_do_contexto(self) -> None:
+    def test_o_gesto_de_reexaminar_e_de_gravar_levam_a_mesa_do_contexto(self):
         ctx = SimpleNamespace(mesa=[VERMELHO])
         fontes = a12_mapa_das_portas._a_mesa_de(ctx)  # type: ignore[arg-type]
         assert fontes["os_controles"]() == [VERMELHO]
         assert a12_mapa_das_portas._a_mesa_de(None)["os_controles"]() == []
 
-    def test_o_examinar_e_o_gravar_chegam_ao_arranjo_com_a_mesa(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_o_examinar_e_o_gravar_chegam_ao_arranjo_com_a_mesa(self, monkeypatch):
         vistas: list[tuple[str, list[dict[str, Any]]]] = []
 
         def _guarda(nome: str) -> Any:
@@ -3960,29 +3868,25 @@ class TestOPilotoLevaAMesaAoMapa:
                             raising=False)
         return piloto
 
-    def test_a_entrega_leva_a_mesa_de_agora(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_a_entrega_leva_a_mesa_de_agora(self, monkeypatch):
         piloto = self._piloto(monkeypatch)
         piloto._mesa_de_agora = [VERMELHO, AZUL]
         piloto._entregar_o_arranjo()
         assert piloto.lidas == [[VERMELHO, AZUL]]
         assert piloto.entregues == [{"mesa": [VERMELHO, AZUL]}]
 
-    def test_o_mapa_aberto_antes_da_mesa_recebe_o_arranjo_quando_a_mesa_chega(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_o_mapa_aberto_antes_da_mesa_recebe_o_arranjo_quando_a_mesa_chega(self, monkeypatch):
         piloto = self._piloto(monkeypatch)
         piloto._entregar_o_arranjo()
         piloto._a_mesa_chegou_ao_mapa()
-        assert piloto.lidas == [[]], "sem mesa ainda, nada se entrega de novo"
+        assert piloto.lidas == [[]]
         piloto._mesa_de_agora = [VERMELHO, BRANCO]
         piloto._a_mesa_chegou_ao_mapa()
         piloto._a_mesa_chegou_ao_mapa()
         assert piloto.lidas == [[], [VERMELHO, BRANCO]]
         assert piloto.entregues[-1] == {"mesa": [VERMELHO, BRANCO]}
 
-    def test_fora_do_mapa_a_mesa_que_chega_nao_entrega_nada(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_fora_do_mapa_a_mesa_que_chega_nao_entrega_nada(self, monkeypatch):
         piloto = self._piloto(monkeypatch)
         piloto._entregar_o_arranjo()
         piloto.pagina = "08-conexoes.html"
@@ -3990,9 +3894,7 @@ class TestOPilotoLevaAMesaAoMapa:
         piloto._a_mesa_chegou_ao_mapa()
         assert piloto.lidas == [[]]
 
-    def test_a_leitura_velha_que_chega_depois_nao_entra(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_a_leitura_velha_que_chega_depois_nao_entra(self, monkeypatch):
         piloto = self._piloto(monkeypatch, segurar=True)
         piloto._entregar_o_arranjo()
         piloto._mesa_de_agora = [ROXO]
@@ -4102,15 +4004,13 @@ def _de_outra_placa(casa: Path) -> list[str]:
     return sorted(p.name for p in casa.iterdir() if ".de-outra-placa" in p.name)
 
 
-def test_a_suite_nao_le_a_placa_da_maquina_que_a_roda() -> None:
+def test_a_suite_nao_le_a_placa_da_maquina_que_a_roda():
     assert os.environ[maquina.RAIZ_DO_SYS_ENV].startswith("/dev/null/")
     assert maquina.placa_daqui() is None
     assert maquina.familias_dos_controladores_usb() is None
 
 
-def test_o_mapa_da_placa_a_lido_na_placa_b_sai_inteiro_para_o_lado(
-    casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_mapa_da_placa_a_lido_na_placa_b_sai_inteiro_para_o_lado(casa, tmp_path, monkeypatch):
     _gravar(casa, _documento_c13(CONTROLADOR_VIVO, placa=_placa("Fabricante A", "Placa A")))
     _nesta_placa(tmp_path, monkeypatch)
 
@@ -4134,9 +4034,7 @@ def test_o_mapa_da_placa_a_lido_na_placa_b_sai_inteiro_para_o_lado(
     assert "aabbcc0000fe" in disco["controles"]
 
 
-def test_a_segunda_leitura_nao_regrava(
-    casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_segunda_leitura_nao_regrava(casa, tmp_path, monkeypatch):
     arquivo = _gravar(casa, _documento_c13(CONTROLADOR_VIVO, placa=_placa("Fabricante A", "Placa A")))
     _nesta_placa(tmp_path, monkeypatch)
     maquina.carregar_maquina()
@@ -4150,8 +4048,8 @@ def test_a_segunda_leitura_nao_regrava(
 
 
 def test_o_documento_sem_placa_com_um_controlador_daqui_ganha_a_placa_e_fica(
-    casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    casa, tmp_path, monkeypatch
+):
     _gravar(casa, _documento_c13(CONTROLADOR_VIVO, PONTE_PCI))
     _nesta_placa(tmp_path, monkeypatch)
 
@@ -4167,8 +4065,8 @@ def test_o_documento_sem_placa_com_um_controlador_daqui_ganha_a_placa_e_fica(
 
 
 def test_o_documento_sem_placa_cujo_mapa_nao_cai_em_controlador_usb_daqui_sai(
-    casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    casa, tmp_path, monkeypatch
+):
     _gravar(casa, _documento_c13(PONTE_PCI, CONTROLADOR_QUE_NAO_EXISTE))
     _nesta_placa(tmp_path, monkeypatch)
 
@@ -4195,13 +4093,13 @@ def test_o_documento_sem_placa_cujo_mapa_nao_cai_em_controlador_usb_daqui_sai(
     ids=["sem-dmi", "sem-modelo", "gabarito-do-firmware", "sem-pci"],
 )
 def test_a_placa_ou_o_pci_que_nao_se_leem_nao_carimbam_nem_esvaziam(
-    casa: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    fabricante: str | None,
-    modelo: str | None,
-    pci: dict[str, str],
-) -> None:
+    casa,
+    tmp_path,
+    monkeypatch,
+    fabricante,
+    modelo,
+    pci,
+):
     for documento in (
         _documento_c13(PONTE_PCI, CONTROLADOR_QUE_NAO_EXISTE),
         _documento_c13(PONTE_PCI, placa=_placa("Fabricante A", "Placa A")),
@@ -4227,9 +4125,7 @@ def test_a_placa_ou_o_pci_que_nao_se_leem_nao_carimbam_nem_esvaziam(
         assert _de_outra_placa(casa) == []
 
 
-def test_a_primeira_gravacao_do_mapa_carimba_a_placa(
-    casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_primeira_gravacao_do_mapa_carimba_a_placa(casa, tmp_path, monkeypatch):
     _nesta_placa(tmp_path, monkeypatch)
     assert maquina.gravar_maquina({"controles": {"aabbcc0000fe": {"nome": "Azul"}}})
     assert "placa" not in _no_disco(casa)
@@ -4243,8 +4139,8 @@ def test_a_primeira_gravacao_do_mapa_carimba_a_placa(
 
 
 def test_a_gravacao_sobre_o_documento_de_outra_placa_tira_o_de_la_antes_de_fundir(
-    casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    casa, tmp_path, monkeypatch
+):
     _gravar(casa, _documento_c13(CONTROLADOR_VIVO, placa=_placa("Fabricante A", "Placa A")))
     _nesta_placa(tmp_path, monkeypatch)
 
@@ -4258,9 +4154,7 @@ def test_a_gravacao_sobre_o_documento_de_outra_placa_tira_o_de_la_antes_de_fundi
     assert _de_outra_placa(casa) == ["maquina.json.de-outra-placa"]
 
 
-def test_o_de_outra_placa_nunca_se_sobrescreve(
-    casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_de_outra_placa_nunca_se_sobrescreve(casa, tmp_path, monkeypatch):
     _nesta_placa(tmp_path, monkeypatch)
     _gravar(casa, _documento_c13(CONTROLADOR_VIVO, placa=_placa("Fabricante A", "Placa A")))
     maquina.carregar_maquina()
@@ -4274,9 +4168,7 @@ def test_o_de_outra_placa_nunca_se_sobrescreve(
     assert segundo["placa"] == _placa("Fabricante C", "Placa C")
 
 
-def test_a_placa_nao_sobe_a_versao_e_o_schema_a_ignora(
-    casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_placa_nao_sobe_a_versao_e_o_schema_a_ignora(casa, tmp_path, monkeypatch):
     _gravar(casa, _documento_c13(CONTROLADOR_VIVO))
     _nesta_placa(tmp_path, monkeypatch)
     maquina.carregar_maquina()
@@ -4287,9 +4179,7 @@ def test_a_placa_nao_sobe_a_versao_e_o_schema_a_ignora(
     assert maquina.MaquinaConfig.model_validate(maquina._so_o_que_o_schema_conhece(disco))
 
 
-def test_a_leitura_que_nao_regrava_nao_multiplica_o_de_outra_placa(
-    casa: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_leitura_que_nao_regrava_nao_multiplica_o_de_outra_placa(casa, tmp_path, monkeypatch):
     _gravar(casa, _documento_c13(CONTROLADOR_VIVO, placa=_placa("Fabricante A", "Placa A")))
     _nesta_placa(tmp_path, monkeypatch)
 
@@ -4305,9 +4195,7 @@ def test_a_leitura_que_nao_regrava_nao_multiplica_o_de_outra_placa(
     assert _no_disco(casa)["placa"] == _placa("Fabricante A", "Placa A")
 
 
-def test_sem_o_desvio_a_placa_se_le_pela_raiz_do_dono_do_usuario(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_sem_o_desvio_a_placa_se_le_pela_raiz_do_dono_do_usuario(tmp_path, monkeypatch):
     from hefesto_dualsense4unix.integrations import censo_do_gabinete
 
     raiz = _sys_de_mentira(tmp_path / "sys-do-dono", fabricante="Fabricante D", modelo="Placa D",
@@ -4405,44 +4293,38 @@ def _hora(carimbo: float) -> str:
     return _dt.datetime.fromtimestamp(carimbo).astimezone().strftime("%H:%M")
 
 
-def test_o_hub_de_dois_lados_e_um_chip_de_sete_entradas(sys_usb: SysDeMentira) -> None:
+def test_o_hub_de_dois_lados_e_um_chip_de_sete_entradas(sys_usb):
     dado = _arranjo_c14(sys_usb)
     hubs = [a for a in dado["aparelhos"] if a["classe"] == "hub"]
-    assert len(hubs) == 4, "o /sys de mentira enumera quatro nós para o hub de plástico"
+    assert len(hubs) == 4
 
     chips = [a for a in hubs if "hubFisico" in a]
-    assert [a["hubFisico"] for a in chips] == ["Hub USB 3 · 7 entradas"], (
-        f"o hub tem de ser UM chip com as sete entradas: {[a.get('hubFisico') for a in hubs]}")
+    assert [a["hubFisico"] for a in chips] == ["Hub USB 3 · 7 entradas"]
     (chip,) = chips
     resto = [a for a in hubs if a is not chip]
-    assert all(a.get("parteDe") == chip["id"] for a in resto), (
-        "os outros três nós são partes do mesmo hub, e a página não os desenha")
+    assert all(a.get("parteDe") == chip["id"] for a in resto)
 
     pendem = [a for a in dado["aparelhos"] if a["classe"] != "hub"]
     assert len(pendem) == 4
-    assert all(a.get("dentroDe") == chip["id"] for a in pendem), (
-        "todo aparelho de baixo pende do hub físico, não de um dos nós internos")
+    assert all(a.get("dentroDe") == chip["id"] for a in pendem)
 
 
-def test_o_hub_so_com_o_lado_20_diz_usb_2(sys_usb: SysDeMentira) -> None:
+def test_o_hub_so_com_o_lado_20_diz_usb_2(sys_usb):
     for lado in ("4-1.1", "4-1"):
         sys_usb.tirar(lado)
     (chip,) = [a for a in _arranjo_c14(sys_usb)["aparelhos"] if "hubFisico" in a]
-    assert chip["hubFisico"].startswith("Hub USB 2 · "), chip["hubFisico"]
+    assert chip["hubFisico"].startswith("Hub USB 2 · ")
 
 
-def test_a_marca_do_enlace_so_no_aparelho_que_publica_superspeed(sys_usb: SysDeMentira) -> None:
+def test_a_marca_do_enlace_so_no_aparelho_que_publica_superspeed(sys_usb):
     dado = _arranjo_c14(sys_usb)
     com_enlace = {a["modelo"]: a["enlace"] for a in dado["aparelhos"] if "enlace" in a}
-    assert com_enlace == {"f0e2:0811": "480 Mb/s · Sabe 5 Gb/s"}, (
-        "só o Wi-Fi sabe 5 Gb/s e negociou 480 Mb/s; o receptor e o Bluetooth a 12 Mb/s "
-        f"não publicam SuperSpeed: {com_enlace}")
+    assert com_enlace == {"f0e2:0811": "480 Mb/s · Sabe 5 Gb/s"}
 
     sys_usb.nos[WIFI].pop("bos")
     sys_usb.montar()
     sem_bos = _arranjo_c14(sys_usb)
-    assert not [a for a in sem_bos["aparelhos"] if "enlace" in a], (
-        "sem o BOS não se sabe que ele sabe 5 Gb/s: sem marca")
+    assert not [a for a in sem_bos["aparelhos"] if "enlace" in a]
 
 
 @pytest.mark.parametrize(
@@ -4454,29 +4336,25 @@ def test_a_marca_do_enlace_so_no_aparelho_que_publica_superspeed(sys_usb: SysDeM
         ("2.4G Tri-Mode Keyboard", False),
     ],
 )
-def test_o_aparelho_no_cabo_que_diz_os_modos_que_tem_nao_e_receptor(
-    sys_usb: SysDeMentira, produto: str, e_receptor: bool
-) -> None:
+def test_o_aparelho_no_cabo_que_diz_os_modos_que_tem_nao_e_receptor(sys_usb, produto, e_receptor):
     sys_usb.nos[RECEPTOR]["attrs"]["product"] = produto
     sys_usb.montar()
     (aparelho,) = [
         a for a in ler_o_barramento(**sys_usb.fontes()).aparelhos if a.nome_do_kernel == RECEPTOR
     ]
-    assert aparelho.receptor is e_receptor, (
-        f"«{produto}» com teclado e mouse de arranque a 12 Mb/s: quem diz os modos que tem é o "
-        "próprio aparelho ligado pelo cabo, e no cabo ele não é onda")
+    assert aparelho.receptor is e_receptor
 
 
-def test_o_apelido_do_usuario_vence_o_nome_da_maquina(sys_usb: SysDeMentira) -> None:
+def test_o_apelido_do_usuario_vence_o_nome_da_maquina(sys_usb):
     documento = _documento_c14(**{"f0e2:0811": RadioDeclarado(apelido="Minha antena")})
     (wifi,) = _por_modelo(_arranjo_c14(sys_usb, documento=documento))["f0e2:0811"]
     assert wifi["nomeDeclarado"] == "Minha antena"
-    assert wifi["nome"] == "Placa de rede sem fio", "o nome da máquina segue na linha de baixo"
+    assert wifi["nome"] == "Placa de rede sem fio"
 
 
-def test_o_nome_da_base_so_entra_quando_o_descritor_calou(sys_usb: SysDeMentira) -> None:
+def test_o_nome_da_base_so_entra_quando_o_descritor_calou(sys_usb):
     (antes,) = _por_modelo(_arranjo_c14(sys_usb))["f0e4:0b70"]
-    assert antes["nome"] == "Adaptador de rádio", "o descritor fala: vale o descritor"
+    assert antes["nome"] == "Adaptador de rádio"
 
     sys_usb.nos[ADAPTADOR]["attrs"].pop("product")
     sys_usb.dados["base"][ADAPTADOR]["ID_MODEL_FROM_DATABASE"] = "Adaptador da Base"
@@ -4512,8 +4390,7 @@ def _uma_noite(sys_usb: SysDeMentira, tmp_path: Path, relogio: Relogio) -> Path:
     return tmp_path / "estado" / du.NOME_DO_DIARIO
 
 
-def test_o_registro_tem_as_seis_formas_de_evento_a_mais_nova_em_cima(
-        sys_usb: SysDeMentira, tmp_path: Path, relogio: Relogio) -> None:
+def test_o_registro_tem_as_seis_formas_de_evento_a_mais_nova_em_cima(sys_usb, tmp_path, relogio):
     arquivo = _uma_noite(sys_usb, tmp_path, relogio)
     dado = _arranjo_c14(sys_usb, diario=du.ler(arquivo), agora=BASE_DO_RELOGIO + 100)
 
@@ -4525,25 +4402,22 @@ def test_o_registro_tem_as_seis_formas_de_evento_a_mais_nova_em_cima(
         ("Voltou", "Wi-Fi", f"Entrada {ENTRADA_DO_WIFI}"),
         ("Saiu", "Wi-Fi", f"Entrada {ENTRADA_DO_WIFI}"),
         ("Não apareceu", "Bluetooth", "—"),
-    ], [(linha["evento"], linha["tipo"]) for linha in linhas]
+    ]
     assert {linha["tom"] for linha in linhas} == {"", "sai", "lento", "sumiu"}
     assert linhas[0]["hora"] == _hora(BASE_DO_RELOGIO + 90)
     assert linhas[0]["nome"] == "Adaptador de rádio"
     assert dado["registro"]["ouvindo"] == "Ouvindo desde " + _hora(BASE_DO_RELOGIO)
-    assert all("serial" not in linha for linha in linhas) and "no" not in linhas[0], (
-        "nenhum endereço nem caminho vai à tela")
+    assert all("serial" not in linha for linha in linhas) and "no" not in linhas[0]
 
 
-def test_o_apelido_vence_tambem_no_registro(
-        sys_usb: SysDeMentira, tmp_path: Path, relogio: Relogio) -> None:
+def test_o_apelido_vence_tambem_no_registro(sys_usb, tmp_path, relogio):
     arquivo = _uma_noite(sys_usb, tmp_path, relogio)
     documento = _documento_c14(**{"f0e2:0811": RadioDeclarado(apelido="Minha antena")})
     linhas = _arranjo_c14(sys_usb, documento=documento, diario=du.ler(arquivo))["registro"]["linhas"]
     assert {linha["nome"] for linha in linhas if linha["tipo"] == "Wi-Fi"} == {"Minha antena"}
 
 
-def test_a_entrada_com_nome_aparece_com_o_nome_do_usuario_no_registro(
-        sys_usb: SysDeMentira, tmp_path: Path, relogio: Relogio) -> None:
+def test_a_entrada_com_nome_aparece_com_o_nome_do_usuario_no_registro(sys_usb, tmp_path, relogio):
     arquivo = _uma_noite(sys_usb, tmp_path, relogio)
     documento = _documento_c14()
     documento.mapa.portas[ENTRADA_DO_WIFI] = PortaDeclarada.model_validate(
@@ -4552,8 +4426,7 @@ def test_a_entrada_com_nome_aparece_com_o_nome_do_usuario_no_registro(
     assert {linha["onde"] for linha in linhas if linha["tipo"] == "Wi-Fi"} == {"Atrás da TV"}
 
 
-def test_quem_nao_apareceu_fica_esmaecido_ate_entrar(
-        sys_usb: SysDeMentira, tmp_path: Path, relogio: Relogio) -> None:
+def test_quem_nao_apareceu_fica_esmaecido_ate_entrar(sys_usb, tmp_path, relogio):
     arquivo = _uma_noite(sys_usb, tmp_path, relogio)
     todo = du.ler(arquivo)
     ate_o_aviso = [e for e in todo if e["o_que"] != du.ENTROU]
@@ -4561,17 +4434,15 @@ def test_quem_nao_apareceu_fica_esmaecido_ate_entrar(
     sys_usb.tirar(ADAPTADOR)
     assert _arranjo_c14(sys_usb, diario=ate_o_aviso)["sumiram"] == [
         {"tipo": "Bluetooth", "nome": "Adaptador de rádio", "cor": "var(--purple,#bd93f9)"}]
-    assert _arranjo_c14(sys_usb, diario=ate_o_aviso, boot="boot-c")["sumiram"] == [], (
-        "o aviso é do início daquele boot: noutro boot ele não vale")
+    assert _arranjo_c14(sys_usb, diario=ate_o_aviso, boot="boot-c")["sumiram"] == []
     sem_boot = [{**e, "boot_id": ""} for e in ate_o_aviso]
-    assert _arranjo_c14(sys_usb, diario=sem_boot, boot="")["sumiram"] == [], (
-        "sem saber o boot não se afirma que algo não apareceu")
+    assert _arranjo_c14(sys_usb, diario=sem_boot, boot="")["sumiram"] == []
 
     sys_usb.por(ADAPTADOR, carregar()["nos"][ADAPTADOR])
-    assert _arranjo_c14(sys_usb, diario=todo)["sumiram"] == [], "quem entrou depois não sumiu"
+    assert _arranjo_c14(sys_usb, diario=todo)["sumiram"] == []
 
 
-def test_o_diario_vazio_nao_inventa_linha(sys_usb: SysDeMentira, tmp_path: Path) -> None:
+def test_o_diario_vazio_nao_inventa_linha(sys_usb, tmp_path):
     sem_nada = _arranjo_c14(sys_usb, diario=[])
     assert sem_nada["registro"] == {"ouvindo": "Ainda sem registro", "linhas": []}
     assert sem_nada["sumiram"] == []
@@ -4583,7 +4454,7 @@ def test_o_diario_vazio_nao_inventa_linha(sys_usb: SysDeMentira, tmp_path: Path)
         "ouvindo": "Ouvindo desde " + _hora(BASE_DO_RELOGIO), "linhas": []}
 
 
-def test_depois_de_parar_o_registro_diz_desde_quando_nao_ouve(sys_usb: SysDeMentira) -> None:
+def test_depois_de_parar_o_registro_diz_desde_quando_nao_ouve(sys_usb):
     diario = [
         {"carimbo": BASE_DO_RELOGIO, "quem": du.QUEM, "o_que": du.COMECOU_A_OUVIR},
         {"carimbo": BASE_DO_RELOGIO + 60, "quem": du.QUEM, "o_que": du.PAROU_DE_OUVIR},
@@ -4592,17 +4463,16 @@ def test_depois_de_parar_o_registro_diz_desde_quando_nao_ouve(sys_usb: SysDeMent
         "Sem ouvir desde " + _hora(BASE_DO_RELOGIO + 60))
 
 
-def test_o_registro_leva_no_maximo_trinta_linhas(sys_usb: SysDeMentira) -> None:
+def test_o_registro_leva_no_maximo_trinta_linhas(sys_usb):
     diario = [{"carimbo": BASE_DO_RELOGIO + i, "quem": du.QUEM, "o_que": du.ENTROU,
                "tipo": "Wi-Fi", "vid": "f0e2", "pid": "0811", "no": WIFI, "produto": "Antena"}
               for i in range(45)]
     linhas = _arranjo_c14(sys_usb, diario=diario)["registro"]["linhas"]
     assert len(linhas) == arranjo_desta_maquina.LIMITE_DO_REGISTRO == 30
-    assert linhas[0]["hora"] == _hora(BASE_DO_RELOGIO + 44), "a mais nova vem primeiro"
+    assert linhas[0]["hora"] == _hora(BASE_DO_RELOGIO + 44)
 
 
-def test_o_hub_que_sai_e_uma_linha_so(
-        sys_usb: SysDeMentira, tmp_path: Path, relogio: Relogio) -> None:
+def test_o_hub_que_sai_e_uma_linha_so(sys_usb, tmp_path, relogio):
     ouvido = _ouvido(sys_usb, tmp_path, relogio, "boot-a")
     ouvido.comecar(com_netlink=True)
     relogio.t = 5.0
@@ -4611,29 +4481,29 @@ def test_o_hub_que_sai_e_uma_linha_so(
 
     saidas = [e for e in du.ler(tmp_path / "estado" / du.NOME_DO_DIARIO)
               if e["o_que"] == du.SAIU and e["tipo"] == "Hub"]
-    assert len(saidas) == 2, "o kernel enumerou dois nós do mesmo hub de plástico"
+    assert len(saidas) == 2
     linhas = _arranjo_c14(
         sys_usb, diario=du.ler(tmp_path / "estado" / du.NOME_DO_DIARIO),
         boot="boot-a")["registro"]["linhas"]
     assert [(linha["evento"], linha["tipo"]) for linha in linhas] == [("Saiu", "Hub")]
 
 
-def test_a_pagina_do_ensaio_tem_a_cadeia_e_a_quarta_aba() -> None:
+def test_a_pagina_do_ensaio_tem_a_cadeia_e_a_quarta_aba():
     texto = pagina_do_mapa.pagina()
     assert 'data-vista="registro"' in texto and 'id="registro"' in texto
-    assert "Conectado agora</h3>" not in texto, "a lista é a cadeia"
+    assert "Conectado agora</h3>" not in texto
     assert ">A cadeia</h3>" in texto
     assert 'id="registro-copiar"' in texto and ">Copiar</button>" in texto
     assert pagina_do_mapa.DICA_DO_ENLACE in texto
     assert "Pode ser a entrada, o hub, o cabo, o extensor ou o próprio aparelho." in texto
 
 
-def test_a_cadeia_e_o_registro_entraram_na_copia_do_produto() -> None:
+def test_a_cadeia_e_o_registro_entraram_na_copia_do_produto():
     servida = (onde.PUBLICADO / "mapa-das-portas.html").read_text(encoding="utf-8")
     for texto in (pagina_do_mapa.pagina(), servida):
         assert 'data-vista="registro"' in texto and 'id="registro"' in texto
         assert ">A cadeia</h3>" in texto
-        assert "Conectado agora</h3>" not in texto, "a lista é a cadeia"
+        assert "Conectado agora</h3>" not in texto
 
 
 def _a_cadeia_e_o_registro() -> str:
@@ -4642,14 +4512,13 @@ def _a_cadeia_e_o_registro() -> str:
     return pagina[inicio:pagina.index("  function pintar() {", inicio)]
 
 
-def test_o_que_a_pagina_le_do_registro_e_o_que_o_produtor_manda(sys_usb: SysDeMentira) -> None:
+def test_o_que_a_pagina_le_do_registro_e_o_que_o_produtor_manda(sys_usb):
     dado = _arranjo_c14(sys_usb)
     for chave in ("sumiram", "registro"):
         assert f"fonte.{chave}" in _a_cadeia_e_o_registro()
         assert chave in dado
     for campo in ("hubFisico", "parteDe", "dentroDe", "enlace"):
-        assert f"a.{campo}" in _a_cadeia_e_o_registro(), (
-            f"o produtor manda `{campo}` e a página não o lê")
+        assert f"a.{campo}" in _a_cadeia_e_o_registro()
 
 
 O_QUE_SE_VE = r"""
@@ -4687,7 +4556,7 @@ def _o_mapa_na_tela(passos: list[str]) -> list[Any]:
         vizinha.NO_ENSAIO = anterior
 
 
-def test_o_mapa_sem_entrada_mapeada_convida_a_mapear() -> None:
+def test_o_mapa_sem_entrada_mapeada_convida_a_mapear():
     frases = dados_do_mapa.FRASES_SEM_LEITURA
     sem_mapa = arranjo_desta_maquina.js_sem_leitura(dados_do_mapa.SEM_MAPA)
     sem_leitura = arranjo_desta_maquina.js_sem_leitura(dados_do_mapa.SEM_LEITURA)
@@ -4697,23 +4566,21 @@ def test_o_mapa_sem_entrada_mapeada_convida_a_mapear() -> None:
         sem_leitura, O_QUE_SE_VE,
     ])
     vazio, cheio, ilegivel = lido[1], lido[3], lido[5]
-    assert vazio["convite"] and not vazio["abas"], f"o mapa vazio ainda mostra as abas: {vazio}"
-    assert not (vazio["painel"] or vazio["palco"] or vazio["legenda"]), vazio
-    assert vazio["quando"] == "", f"a frase antiga ficou no cabeçalho: {vazio['quando']!r}"
+    assert vazio["convite"] and not vazio["abas"]
+    assert not (vazio["painel"] or vazio["palco"] or vazio["legenda"])
+    assert vazio["quando"] == ""
     assert vazio["frase"] == frases[dados_do_mapa.SEM_MAPA]
     assert vazio["botao"] == dados_do_mapa.MAPEAR_ENTRADAS
     assert vazio["destino"] == "08-conexoes.html#mapear-portas"
     assert vazio["faces"] == [["Frente", 2], ["Atrás", 6], ["Hub", 4]]
-    assert vazio["tracejado"], "a entrada do convite é contorno tracejado, não entrada lida"
-    assert vazio["cabe"] and not vazio["rola"], f"o convite não cabe na página: {vazio}"
-    assert cheio["abas"] and cheio["palco"] and not cheio["convite"], (
-        f"com o mapa lido, o convite sai e as abas voltam: {cheio}")
-    assert not ilegivel["convite"] and ilegivel["abas"], (
-        f"sem leitura da máquina não há o que mapear: {ilegivel}")
+    assert vazio["tracejado"]
+    assert vazio["cabe"] and not vazio["rola"]
+    assert cheio["abas"] and cheio["palco"] and not cheio["convite"]
+    assert not ilegivel["convite"] and ilegivel["abas"]
     assert ilegivel["quando"] == frases[dados_do_mapa.SEM_LEITURA]
 
 
-def test_o_botao_do_convite_chega_a_um_mapear_que_ja_comecou() -> None:
+def test_o_botao_do_convite_chega_a_um_mapear_que_ja_comecou():
     from tests.unit import apoio_o_mapa_das_conexoes_cabe_na_aba as apoio
 
     ler = """(function(){
@@ -4733,28 +4600,28 @@ def test_o_botao_do_convite_chega_a_um_mapear_que_ja_comecou() -> None:
         )
     finally:
         apoio.NO_ENSAIO = antes
-    assert chegada["ancora"] == "#mapear-portas" and chegada["aberto"], chegada
-    assert chegada["ouvindo"], "a ponte de gestos não instalou no ensaio"
-    assert chegada["comecou"], "a página chegou com a âncora e o gesto de começar se perdeu"
-    assert not chegada["parou"], chegada
-    assert saida["parou"], "fechar o diálogo não mandou parar"
+    assert chegada["ancora"] == "#mapear-portas" and chegada["aberto"]
+    assert chegada["ouvindo"]
+    assert chegada["comecou"]
+    assert not chegada["parou"]
+    assert saida["parou"]
 
 
-def test_o_convite_do_mapa_tem_uma_fonte_so() -> None:
+def test_o_convite_do_mapa_tem_uma_fonte_so():
     molde = pagina_do_mapa.MOLDE.read_text(encoding="utf-8")
     for texto in (*dados_do_mapa.FRASES_SEM_LEITURA.values(), dados_do_mapa.NADA_A_SUGERIR,
                   dados_do_mapa.MAPEAR_ENTRADAS):
-        assert texto not in molde, f"«{texto}» escrito à mão no molde: a fonte é o dados_do_mapa"
+        assert texto not in molde
         assert texto in pagina_do_mapa.pagina()
 
 
-def test_o_mapa_nao_pinta_de_vermelho() -> None:
+def test_o_mapa_nao_pinta_de_vermelho():
     molde = pagina_do_mapa.MOLDE.read_text(encoding="utf-8").lower().replace(" ", "")
     mandado = json.dumps([dados_do_mapa.CENSO_DE_EXEMPLO, dados_do_mapa.CORES_POR_CLASSE,
                           dados_do_mapa.COR_POR_TIPO_DECLARADO, dados_do_mapa.COR_SEM_CLASSE]).lower()
     for vermelho in ("#ff5555", "255,85,85", "var(--red)", "#f55"):
-        assert vermelho not in molde, f"o molde do mapa pinta de vermelho: {vermelho}"
-        assert vermelho not in mandado, f"o que o mapa recebe traz vermelho: {vermelho}"
+        assert vermelho not in molde
+        assert vermelho not in mandado
     assert "--color-alerta:var(--orange,#ffb86c);" in molde and "--color-lacuna:var(--yellow,#f1fa8c);" in molde
     assert dados_do_mapa.CORES_POR_CLASSE["wifi"] == "var(--pink,#ff79c6)"
 
@@ -4795,7 +4662,7 @@ VIRAR_A_CHAVE = ("(function(){ document.querySelector('#edita [data-extensor]').
                  " return 'virou'; })()")
 
 
-def test_a_entrada_com_extensor_mostra_a_marca_no_mapa() -> None:
+def test_a_entrada_com_extensor_mostra_a_marca_no_mapa():
     censo = json.loads(json.dumps(dados_do_mapa.CENSO_DE_EXEMPLO))
     hub = next(f for f in censo["faces"] if any(p["n"] == "13" for p in f["portas"]))
     next(p for p in hub["portas"] if p["n"] == "13").update(
@@ -4808,23 +4675,17 @@ def test_a_entrada_com_extensor_mostra_a_marca_no_mapa() -> None:
     ])
     antes, ligada, desligada, lida = lido[0], lido[3], lido[5], lido[7]
     nada = {"cabo": False, "entre": False, "linha": ""}
-    assert antes["m13"] == nada and antes["m14"] == nada, (
-        f"a entrada sem extensor saiu com a marca: {antes}")
-    assert antes["filha"] == nada, (
-        f"a entrada-filha já diz o cabo na linha de cima e ganhou a marca de novo: {antes}")
-    assert ligada["chave"], f"o balão da entrada 14 não trouxe a chave do extensor: {ligada}"
+    assert antes["m13"] == nada and antes["m14"] == nada
+    assert antes["filha"] == nada
+    assert ligada["chave"]
     com = {"cabo": True, "entre": True, "linha": "↳ " + ligada["chave"]}
-    assert ligada["m14"] == com, (
-        f"a chave do extensor ligada não pôs o cabo tracejado e a linha na entrada: {ligada}")
-    assert not ligada["larga"], f"o cabo tracejado alargou o mapa: {ligada}"
-    assert ligada["alto"] - desligada["alto"] <= ligada["linha"] + 1, (
-        f"a marca custou mais que a linha dela na altura do mapa: {ligada} e {desligada}")
-    assert desligada["m14"] == nada, f"a chave desligada deixou a marca: {desligada}"
-    assert lida["m13"] == com and lida["m14"] == nada, (
-        f"a entrada que a máquina diz estar no extensor não mostra a marca: {lida}")
-    assert not lida["larga"], f"o cabo tracejado alargou o mapa: {lida}"
-    assert lida["alto"] - antes["alto"] <= lida["linha"] + 1, (
-        f"a marca custou mais que a linha dela na altura do mapa: {lida} e {antes}")
+    assert ligada["m14"] == com
+    assert not ligada["larga"]
+    assert ligada["alto"] - desligada["alto"] <= ligada["linha"] + 1
+    assert desligada["m14"] == nada
+    assert lida["m13"] == com and lida["m14"] == nada
+    assert not lida["larga"]
+    assert lida["alto"] - antes["alto"] <= lida["linha"] + 1
 
 
 PCI = "0000:0a:00.0"
@@ -4833,7 +4694,7 @@ PCI = "0000:0a:00.0"
 @pytest.fixture()
 def disco_c15(tmp_path: pathlib.Path) -> pathlib.Path:
     alvo = caminho_da_maquina()
-    assert alvo.is_relative_to(tmp_path), f"o maquina.json da régua não está desviado: {alvo}"
+    assert alvo.is_relative_to(tmp_path)
     return alvo
 
 
@@ -4857,28 +4718,28 @@ def _tres_numeradas(disco_c15: pathlib.Path) -> list[dict[str, Any]]:
     return [p.como_dicionario() for p in mapa.portas]
 
 
-def test_cada_entrada_mapeada_e_uma_casa_com_o_numero_e_a_dica(disco_c15: pathlib.Path) -> None:
+def test_cada_entrada_mapeada_e_uma_casa_com_o_numero_e_a_dica(disco_c15):
     portas = _tres_numeradas(disco_c15)
-    assert sum(1 for p in portas if p.get("numero")) == 3, "o disco sintético não foi lido"
+    assert sum(1 for p in portas if p.get("numero")) == 3
     lista = pac.html_das_entradas_mapeadas(portas)
     casas = [casa for casa in lista.split("</li>") if casa]
     assert casas == [
         f'<li data-dica="Frente de cima · Entrada 1 · {ee.FACE_FRENTE}">1',
         f'<li data-dica="Entrada 2 · {ee.FACE_FRENTE}">2',
         f'<li data-dica="Entrada 3 · {ee.FACE_ATRAS}">3',
-    ], lista
+    ]
     aspas = pac.html_das_entradas_mapeadas(
         [{"nome": 'A "de cima" <b>', "numero": "4", "lugar_no_gabinete": ee.FACE_HUB}])
     assert aspas == (f'<li data-dica="A &quot;de cima&quot; &lt;b&gt; · Entrada 4 · {ee.FACE_HUB}">'
-                     "4</li>"), "o nome escrito pelo usuário não vira marcação"
+                     "4</li>")
     assert "Nenhuma ainda." not in lista
     assert pac.html_das_entradas_mapeadas([]) == '<li class="vazio">Nenhuma ainda.</li>'
     assert pac.html_das_entradas_mapeadas(
         [{"nome": None, "numero": None, "rotulo": "Entrada 1-4"}]
-    ) == '<li class="vazio">Nenhuma ainda.</li>', "a porta sem número ainda não é mapeada"
+    ) == '<li class="vazio">Nenhuma ainda.</li>'
 
 
-def test_a_conta_e_a_da_lista_e_nao_a_da_sessao(disco_c15: pathlib.Path) -> None:
+def test_a_conta_e_a_da_lista_e_nao_a_da_sessao(disco_c15):
     portas = _tres_numeradas(disco_c15)
     campos = pac.campos_do_mapear({"estado": "esperando", "portas": portas, "feitas": 0})
     assert campos["mapear-conta"] == "3 entradas mapeadas."
@@ -4886,7 +4747,7 @@ def test_a_conta_e_a_da_lista_e_nao_a_da_sessao(disco_c15: pathlib.Path) -> None
         {"estado": "esperando", "portas": portas[:1], "feitas": 5}
     )["mapear-conta"] == "1 entrada mapeada."
     vazio = pac.campos_do_mapear({"estado": "esperando", "portas": [], "feitas": 0})
-    assert vazio["mapear-conta"] == "", "sem nenhuma, a lista já diz «Nenhuma ainda.»"
+    assert vazio["mapear-conta"] == ""
     assert "nenhuma" not in vazio["mapear-conta"].lower()
 
 
@@ -4895,12 +4756,12 @@ def test_a_conta_e_a_da_lista_e_nao_a_da_sessao(disco_c15: pathlib.Path) -> None
     {"rotulo": "Entrada 1", "usb": "3.0", "hub": "", "storm": 3},
     {"rotulo": "Entrada 2", "hub": "", "storm": 1, "lugar_no_gabinete": ee.FACE_FRENTE},
 ], ids=["hub-zero-quedas", "direto-tres-quedas", "uma-queda"])
-def test_cada_valor_medido_comeca_com_maiuscula(porta: dict[str, Any]) -> None:
+def test_cada_valor_medido_comeca_com_maiuscula(porta):
     fatos = pac.html_da_porta_medida(porta)
     valores = [v.split("</dd>")[0] for v in fatos.split("<dd>")[1:]]
-    assert valores, fatos
+    assert valores
     for valor in valores:
-        assert valor[0].isupper() or valor[0].isdigit(), f"{valor!r} começa minúsculo"
+        assert valor[0].isupper() or valor[0].isdigit()
     if porta.get("hub"):
         assert "<dd>Num hub (USB2.1 Hub)</dd>" in fatos
         assert "<dd>Nenhuma em 7 dias</dd>" in fatos
@@ -4918,41 +4779,39 @@ def _salvar_vazio(fluxo: ee.MapearAsPortas, monkeypatch: pytest.MonkeyPatch) -> 
     pac.mapear_gravar(None, {"forma": {"nome": "", "lugar": ""}}, None)
 
 
-def test_o_salvar_vazio_numera_a_porta_sem_numero(
-    tmp_path: pathlib.Path, disco_c15: pathlib.Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_salvar_vazio_numera_a_porta_sem_numero(tmp_path, disco_c15, monkeypatch):
     _escrever(disco_c15, [{"nome": ee.FACE_FRENTE, "portas": ["1"]}],
               {"1": {"lugar": lugar_de(PCI_A_C7, "1"), "nos": ["usb1-port1"], "nome": "Frente"}})
     gabinete = Gabinete(tmp_path / "sys", BOOT_1)
     fluxo = _fluxo(gabinete)
     fluxo.comecar()
     gabinete.plugar(1, "5", DUALSENSE)
-    assert fluxo.olhar()["porta"]["numero"] is None, "a porta da vez tinha de nascer sem número"
+    assert fluxo.olhar()["porta"]["numero"] is None
 
     _salvar_vazio(fluxo, monkeypatch)
 
     documento = carregar_maquina()
-    assert set(documento.mapa.portas) == {"1", "2"}, "o menor número livre é o 2"
+    assert set(documento.mapa.portas) == {"1", "2"}
     nova = documento.mapa.portas["2"]
     assert nova.lugar == lugar_de(PCI_A_C7, "5") and nova.nome is None
-    assert all("2" not in face.portas for face in documento.mapa.faces), "nasce fora de toda face"
-    assert documento.mapa.portas["1"].nome == "Frente", "a outra entrada não muda"
+    assert all("2" not in face.portas for face in documento.mapa.faces)
+    assert documento.mapa.portas["1"].nome == "Frente"
     conta = pac.campos_do_mapear(fluxo.estado())["mapear-conta"]
-    assert conta == "2 entradas mapeadas.", conta
+    assert conta == "2 entradas mapeadas."
 
     antes = disco_c15.read_bytes()
     _salvar_vazio(fluxo, monkeypatch)
-    assert disco_c15.read_bytes() == antes, "o Salvar vazio na entrada sem face escreveu no disco"
+    assert disco_c15.read_bytes() == antes
     gravacao = fluxo.estado()[ee._CHAVE_DA_ULTIMA]
-    assert gravacao is not None, "o dono não guardou a resposta do gesto"
-    assert (gravacao["gravou"], gravacao["motivo"]) == (False, ""), gravacao
+    assert gravacao is not None
+    assert (gravacao["gravou"], gravacao["motivo"]) == (False, "")
 
 
 @pytest.mark.parametrize("nome", [None, "Frente de cima"], ids=["sem-nome", "com-nome"])
 def test_o_salvar_vazio_na_numerada_nao_muda_o_que_o_usuario_disse(
-    tmp_path: pathlib.Path, disco_c15: pathlib.Path, monkeypatch: pytest.MonkeyPatch,
-    nome: str | None,
-) -> None:
+    tmp_path, disco_c15, monkeypatch,
+    nome,
+):
     entrada: dict[str, Any] = {"lugar": lugar_de(PCI_A_C7, "5"), "nos": ["usb1-port5"]}
     if nome:
         entrada["nome"] = nome
@@ -4967,10 +4826,10 @@ def test_o_salvar_vazio_na_numerada_nao_muda_o_que_o_usuario_disse(
     _salvar_vazio(fluxo, monkeypatch)
 
     depois = json.loads(disco_c15.read_text(encoding="utf-8"))["mapa"]
-    assert depois["portas"]["1"].get("nome") == nome, "o Salvar vazio mexeu no nome da porta"
+    assert depois["portas"]["1"].get("nome") == nome
     assert [(f["nome"], f["portas"]) for f in depois["faces"]] == [
-        (f["nome"], f["portas"]) for f in antes["faces"]], "o Salvar vazio mexeu na face"
-    assert set(depois["portas"]) == {"1"}, "o Salvar vazio criou outra entrada"
+        (f["nome"], f["portas"]) for f in antes["faces"]]
+    assert set(depois["portas"]) == {"1"}
     assert depois["portas"]["1"]["lugar"] == antes["portas"]["1"]["lugar"]
 
 
@@ -5071,33 +4930,28 @@ def no_webkit() -> dict[str, Any]:
     finally:
         GLib.source_remove(guarda)
         janela.destroy()
-    assert saiu, "o WebKit não respondeu em 30 s"
-    assert not saiu[0].startswith("ERRO"), saiu[0]
+    assert saiu
+    assert not saiu[0].startswith("ERRO")
     return dict(json.loads(saiu[0]))
 
 
-def test_as_casas_cabem_sem_rolar_e_nao_empurram_o_dialogo(no_webkit: dict[str, Any]) -> None:
-    assert "falta" not in no_webkit, f"o desenho não tem onde pintar {no_webkit.get('falta')}"
+def test_as_casas_cabem_sem_rolar_e_nao_empurram_o_dialogo(no_webkit):
+    assert "falta" not in no_webkit
     uma = no_webkit["porta-1"]
-    assert uma["visivel"] != "none", "o «Mapear Entradas» não abriu pela âncora"
+    assert uma["visivel"] != "none"
     for nome, medida in no_webkit.items():
         quantas = int(nome.rsplit("-", 1)[1])
-        assert medida["quantas"] == quantas, f"{nome}: {medida['quantas']} casas pintadas"
-        assert medida["rolagem"] not in ("auto", "scroll"), f"{nome}: a grade voltou a rolar"
-        assert medida["casas_cheia"] <= medida["casas_alt"] + 1, (
-            f"{nome}: {medida['casas_cheia']} px de casas em {medida['casas_alt']} px")
-        assert medida["colunas"] == COLUNAS[quantas], f"{nome}: {medida['colunas']} colunas"
-        assert medida["linhas"] <= 5, f"{nome}: {medida['linhas']} linhas de casas"
-        assert medida["cortadas"] == 0, f"{nome}: {medida['cortadas']} números cortados"
-        assert medida["casas_fim"] <= medida["conta_fim"] <= medida["rodape"], (
-            f"{nome}: as casas acabam em {medida['casas_fim']:.0f}, a conta em "
-            f"{medida['conta_fim']:.0f} e o rodapé começa em {medida['rodape']:.0f}")
-        assert medida["cx"] <= 400, f"{nome}: o diálogo tem {medida['cx']:.0f} px"
+        assert medida["quantas"] == quantas
+        assert medida["rolagem"] not in ("auto", "scroll")
+        assert medida["casas_cheia"] <= medida["casas_alt"] + 1
+        assert medida["colunas"] == COLUNAS[quantas]
+        assert medida["linhas"] <= 5
+        assert medida["cortadas"] == 0
+        assert medida["casas_fim"] <= medida["conta_fim"] <= medida["rodape"]
+        assert medida["cx"] <= 400
         if nome.startswith("porta-"):
-            assert abs(medida["cx"] - uma["cx"]) < 2, (
-                f"{nome} empurrou o diálogo: {uma['cx']:.0f} px com uma, {medida['cx']:.0f} agora")
-            assert abs(medida["dir"] - medida["esq"]) < 2, (
-                f"{nome}: a direita acaba em {medida['dir']:.0f} e a esquerda em {medida['esq']:.0f}")
+            assert abs(medida["cx"] - uma["cx"]) < 2
+            assert abs(medida["dir"] - medida["esq"]) < 2
 
 
 PORTA_A = "3-1.1.1"
@@ -5131,7 +4985,7 @@ def _uevent(acao: str, porta: str, produto: str = "54c/ce6/100") -> bytes:
 async def _ate(condicao: Any, prazo: float, se_faltar: str) -> None:
     fim = asyncio.get_running_loop().time() + prazo
     while not condicao():
-        assert asyncio.get_running_loop().time() < fim, se_faltar
+        assert asyncio.get_running_loop().time() < fim
         await asyncio.sleep(0.01)
 
 
@@ -5156,7 +5010,7 @@ def _que_cai_uma_vez(monkeypatch: pytest.MonkeyPatch, falha: int) -> list[OSErro
 
 
 def test_o_netlink_que_caiu_se_reabre_e_o_add_da_sony_acorda_a_volta(
-        sys_usb: SysDeMentira, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        sys_usb, tmp_path, monkeypatch):
     acordou: list[str] = []
     monkeypatch.setattr(
         connection, "acordar_a_volta", lambda _daemon, pelo="": acordou.append(pelo))
@@ -5183,9 +5037,9 @@ def test_o_netlink_que_caiu_se_reabre_e_o_add_da_sony_acorda_a_volta(
             recuo_inicial=0.05, recuo_maximo=0.2))
         await _ate(lambda: len(chamadas) >= 3 or laco.done(), 3.0,
                    "o netlink que caiu nunca foi reaberto")
-        assert not laco.done(), "a queda do socket matou o ouvido"
-        assert len(chamadas) >= 3, "o netlink que caiu nunca foi reaberto"
-        assert chamadas[2] - chamadas[1] >= 0.1, "a segunda abertura espera o recuo dobrado"
+        assert not laco.done()
+        assert len(chamadas) >= 3
+        assert chamadas[2] - chamadas[1] >= 0.1
         kernel_2.send(_uevent("add", PORTA_A))
         await _ate(lambda: relogio_da_conexao.portas == [PORTA_A], 3.0,
                    "o add da Sony depois da reabertura não chegou ao relógio")
@@ -5202,10 +5056,10 @@ def test_o_netlink_que_caiu_se_reabre_e_o_add_da_sony_acorda_a_volta(
         for ponta in (kernel_1, kernel_2, primeiro, segundo):
             ponta.close()
     assert len(chamadas) == 3
-    assert acordou.count("netlink") >= 3, "cada add e o remove tocam o sino da volta"
+    assert acordou.count("netlink") >= 3
 
 
-def test_o_recuo_dobra_ate_o_teto(sys_usb: SysDeMentira, tmp_path: Path) -> None:
+def test_o_recuo_dobra_ate_o_teto(sys_usb, tmp_path):
     chamadas: list[float] = []
     ao_fim, kernel = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
     ao_fim.setblocking(False)
@@ -5232,15 +5086,14 @@ def test_o_recuo_dobra_ate_o_teto(sys_usb: SysDeMentira, tmp_path: Path) -> None
     finally:
         kernel.close()
     intervalos = [b - a for a, b in itertools.pairwise(chamadas)]
-    assert intervalos[0] >= 0.1, intervalos
-    assert intervalos[1] >= 0.2, "o recuo dobra a cada abertura que falha"
-    assert intervalos[2] >= 0.4, intervalos
-    assert 0.4 <= intervalos[3] < 0.7, "o recuo para no teto"
-    assert 0.4 <= intervalos[4] < 0.7, "o recuo segue no teto"
+    assert intervalos[0] >= 0.1
+    assert intervalos[1] >= 0.2
+    assert intervalos[2] >= 0.4
+    assert 0.4 <= intervalos[3] < 0.7
+    assert 0.4 <= intervalos[4] < 0.7
 
 
-def test_o_comecar_com_o_censo_que_falha_nao_mata_o_ouvido(
-        tmp_path: Path, sys_usb: SysDeMentira) -> None:
+def test_o_comecar_com_o_censo_que_falha_nao_mata_o_ouvido(tmp_path, sys_usb):
     leituras: list[int] = []
 
     def censo() -> Censo:
@@ -5258,7 +5111,7 @@ def test_o_comecar_com_o_censo_que_falha_nao_mata_o_ouvido(
             daemon, ouvido, abrir=lambda: None, intervalo=0.01, recuo_inicial=5.0))
         await _ate(lambda: len(leituras) >= 3 or laco.done(), 3.0,
                    "o ouvido não releu o censo depois do começo")
-        assert not laco.done(), "a releitura que falhou no começo matou o ouvido"
+        assert not laco.done()
         daemon.parar = True
         await asyncio.wait_for(laco, 3.0)
 
@@ -5289,7 +5142,7 @@ DUALSENSE_DE_OUTRA_MARCA = ("1234", "0ce6", ("03", "00", "00"))
 @pytest.fixture()
 def disco_c17(tmp_path: Path) -> Path:
     alvo = caminho_da_maquina()
-    assert alvo.is_relative_to(tmp_path), f"o maquina.json da régua não está desviado: {alvo}"
+    assert alvo.is_relative_to(tmp_path)
     return alvo
 
 
@@ -5323,7 +5176,7 @@ def _fluxo_c17(mesa_c17: Gabinete, relogio: RelogioC17 | None = None) -> ee.Mape
     "controle", [DUALSENSE, EDGE, DUALSHOCK_4_ANTIGO, DUALSHOCK_4_NOVO],
     ids=["dualsense", "edge", "dualshock4-v1", "dualshock4-v2"],
 )
-def test_todo_controle_da_sony_marca_a_entrada(mesa_c17: Gabinete, disco_c17: Path, controle) -> None:
+def test_todo_controle_da_sony_marca_a_entrada(mesa_c17, disco_c17, controle):
     fluxo = _fluxo_c17(mesa_c17)
     assert fluxo.comecar()["estado"] == ee.ESPERANDO
     nome = mesa_c17.plugar(1, "2", controle)
@@ -5338,7 +5191,7 @@ def test_todo_controle_da_sony_marca_a_entrada(mesa_c17: Gabinete, disco_c17: Pa
     [ADAPTADOR_SEM_FIO_DO_DUALSHOCK_4, OUTRO_APARELHO_DA_SONY, DUALSENSE_DE_OUTRA_MARCA],
     ids=["adaptador-do-dualshock4", "outro-aparelho-da-sony", "outra-marca"],
 )
-def test_outro_aparelho_nunca_marca_a_entrada(mesa_c17: Gabinete, disco_c17: Path, aparelho) -> None:
+def test_outro_aparelho_nunca_marca_a_entrada(mesa_c17, disco_c17, aparelho):
     fluxo = _fluxo_c17(mesa_c17)
     fluxo.comecar()
     mesa_c17.plugar(1, "2", aparelho)
@@ -5347,13 +5200,13 @@ def test_outro_aparelho_nunca_marca_a_entrada(mesa_c17: Gabinete, disco_c17: Pat
     assert foto["porta"] is None
 
 
-def test_o_aparelho_diz_se_e_controle_da_sony() -> None:
+def test_o_aparelho_diz_se_e_controle_da_sony():
     assert Aparelho(no="a", nome_do_kernel="1-1", vid="054C", pid="0DF2").e_controle_da_sony
     assert not Aparelho(no="a", nome_do_kernel="1-1", vid="054c", pid="0ba0").e_controle_da_sony
     assert not Aparelho(no="a", nome_do_kernel="1-1", vid="057e", pid="2009").e_controle_da_sony
 
 
-def test_o_aviso_chega_com_meio_minuto_sem_controle_novo(mesa_c17: Gabinete, disco_c17: Path) -> None:
+def test_o_aviso_chega_com_meio_minuto_sem_controle_novo(mesa_c17, disco_c17):
     relogio = RelogioC17()
     fluxo = _fluxo_c17(mesa_c17, relogio)
     fluxo.comecar()
@@ -5365,9 +5218,7 @@ def test_o_aviso_chega_com_meio_minuto_sem_controle_novo(mesa_c17: Gabinete, dis
     assert fluxo.olhar()["calada"] is True
 
 
-def test_o_controle_que_chega_apaga_o_aviso_e_a_contagem_recomeca_na_proxima(
-    mesa_c17: Gabinete, disco_c17: Path
-) -> None:
+def test_o_controle_que_chega_apaga_o_aviso_e_a_contagem_recomeca_na_proxima(mesa_c17, disco_c17):
     relogio = RelogioC17()
     fluxo = _fluxo_c17(mesa_c17, relogio)
     fluxo.comecar()
@@ -5377,7 +5228,7 @@ def test_o_controle_que_chega_apaga_o_aviso_e_a_contagem_recomeca_na_proxima(
     foto = fluxo.olhar()
     assert foto["estado"] == ee.NA_PORTA and foto["calada"] is False
     relogio.passa(120)
-    assert fluxo.olhar()["calada"] is False, "com a entrada na mão, ninguém espera controle novo"
+    assert fluxo.olhar()["calada"] is False
     assert fluxo.gravar(nome="Frente", lugar=ee.LUGAR_FRENTE).gravou
     fluxo.esperar_de_novo()
     foto = fluxo.foto_sem_esperar()
@@ -5387,7 +5238,7 @@ def test_o_controle_que_chega_apaga_o_aviso_e_a_contagem_recomeca_na_proxima(
     assert fluxo.foto_sem_esperar()["calada"] is True
 
 
-def test_tentar_de_novo_recomeca_o_meio_minuto(mesa_c17: Gabinete, disco_c17: Path) -> None:
+def test_tentar_de_novo_recomeca_o_meio_minuto(mesa_c17, disco_c17):
     relogio = RelogioC17()
     fluxo = _fluxo_c17(mesa_c17, relogio)
     fluxo.comecar()
@@ -5399,7 +5250,7 @@ def test_tentar_de_novo_recomeca_o_meio_minuto(mesa_c17: Gabinete, disco_c17: Pa
     assert fluxo.foto_sem_esperar()["calada"] is False
 
 
-def test_parado_nao_ha_aviso(mesa_c17: Gabinete, disco_c17: Path) -> None:
+def test_parado_nao_ha_aviso(mesa_c17, disco_c17):
     relogio = RelogioC17()
     fluxo = _fluxo_c17(mesa_c17, relogio)
     fluxo.comecar()
@@ -5408,13 +5259,11 @@ def test_parado_nao_ha_aviso(mesa_c17: Gabinete, disco_c17: Path) -> None:
     assert fluxo.foto_sem_esperar()["calada"] is False
 
 
-def test_a_entrada_sem_resposta_guarda_nome_e_face_sem_endereco(
-    mesa_c17: Gabinete, disco_c17: Path
-) -> None:
+def test_a_entrada_sem_resposta_guarda_nome_e_face_sem_endereco(mesa_c17, disco_c17):
     fluxo = _fluxo_c17(mesa_c17)
     fluxo.comecar()
     gravacao = fluxo.anotar_sem_resposta(nome="Lateral, a do leitor", lugar=ee.LUGAR_LATERAL)
-    assert gravacao.gravou, gravacao
+    assert gravacao.gravou
     assert gravacao.lugar == ""
     bruto = json.loads(disco_c17.read_text(encoding="utf-8"))
     porta = bruto["mapa"]["portas"][gravacao.entrada]
@@ -5428,7 +5277,7 @@ def test_a_entrada_sem_resposta_guarda_nome_e_face_sem_endereco(
     assert fluxo.foto_sem_esperar()["estado"] == ee.ESPERANDO
 
 
-def test_o_mapa_diz_quem_ficou_sem_resposta(mesa_c17: Gabinete, disco_c17: Path) -> None:
+def test_o_mapa_diz_quem_ficou_sem_resposta(mesa_c17, disco_c17):
     fluxo = _fluxo_c17(mesa_c17)
     fluxo.comecar()
     gravacao = fluxo.anotar_sem_resposta(nome="Lateral", lugar=ee.LUGAR_LATERAL)
@@ -5442,7 +5291,7 @@ def test_o_mapa_diz_quem_ficou_sem_resposta(mesa_c17: Gabinete, disco_c17: Path)
     assert porta.como_dicionario()["sem_resposta"] is True
 
 
-def test_anotar_o_mesmo_nome_de_novo_e_a_mesma_entrada(mesa_c17: Gabinete, disco_c17: Path) -> None:
+def test_anotar_o_mesmo_nome_de_novo_e_a_mesma_entrada(mesa_c17, disco_c17):
     fluxo = _fluxo_c17(mesa_c17)
     fluxo.comecar()
     primeira = fluxo.anotar_sem_resposta(nome="Lateral", lugar=ee.LUGAR_LATERAL)
@@ -5454,16 +5303,14 @@ def test_anotar_o_mesmo_nome_de_novo_e_a_mesma_entrada(mesa_c17: Gabinete, disco
     assert faces == {ee.LUGAR_TOPO: [primeira.entrada]}
 
 
-def test_a_primeira_medida_de_verdade_adota_o_numero_e_apaga_o_sinal(
-    mesa_c17: Gabinete, disco_c17: Path
-) -> None:
+def test_a_primeira_medida_de_verdade_adota_o_numero_e_apaga_o_sinal(mesa_c17, disco_c17):
     fluxo = _fluxo_c17(mesa_c17)
     fluxo.comecar()
     anotada = fluxo.anotar_sem_resposta(nome="Lateral", lugar=ee.LUGAR_LATERAL)
     mesa_c17.plugar(1, "3", EDGE)
     assert fluxo.olhar()["estado"] == ee.NA_PORTA
     gravacao = fluxo.gravar(nome="Lateral", lugar=ee.LUGAR_LATERAL)
-    assert gravacao.gravou, gravacao
+    assert gravacao.gravou
     assert gravacao.entrada == anotada.entrada
     porta = carregar_maquina().mapa.portas[anotada.entrada]
     assert porta.sem_resposta is None
@@ -5473,9 +5320,7 @@ def test_a_primeira_medida_de_verdade_adota_o_numero_e_apaga_o_sinal(
     assert len(carregar_maquina().mapa.portas) == 1
 
 
-def test_uma_entrada_medida_com_outro_nome_nao_adota_a_sem_resposta(
-    mesa_c17: Gabinete, disco_c17: Path
-) -> None:
+def test_uma_entrada_medida_com_outro_nome_nao_adota_a_sem_resposta(mesa_c17, disco_c17):
     fluxo = _fluxo_c17(mesa_c17)
     fluxo.comecar()
     anotada = fluxo.anotar_sem_resposta(nome="Lateral", lugar=ee.LUGAR_LATERAL)
@@ -5486,7 +5331,7 @@ def test_uma_entrada_medida_com_outro_nome_nao_adota_a_sem_resposta(
     assert carregar_maquina().mapa.portas[anotada.entrada].sem_resposta is True
 
 
-def test_o_arquivo_gravado_antes_do_campo_continua_valendo(disco_c17: Path) -> None:
+def test_o_arquivo_gravado_antes_do_campo_continua_valendo(disco_c17):
     disco_c17.write_text(
         json.dumps(
             {
@@ -5503,7 +5348,7 @@ def test_o_arquivo_gravado_antes_do_campo_continua_valendo(disco_c17: Path) -> N
     assert porta.nome == "Frente" and porta.sem_resposta is None
 
 
-def test_o_veredito_serve_so_com_a_entrada_direta_e_sem_quedas() -> None:
+def test_o_veredito_serve_so_com_a_entrada_direta_e_sem_quedas():
     serve = julgar_o_controle_no_cabo(em_hub=False, quedas=0)
     assert (serve.v, serve.texto) == ("serve", "Serve")
     assert julgar_o_controle_no_cabo(em_hub=False, quedas=None).v == "serve"
@@ -5606,29 +5451,27 @@ def _resets(diario: Path) -> list[dict[str, Any]]:
     return [e for e in du.ler(diario) if e["o_que"] == du.RESETOU]
 
 
-def test_o_vigia_leva_o_reset_ao_diario_com_porta_hubs_e_controladora(
-        sys_usb: SysDeMentira, tmp_path: Path) -> None:
+def test_o_vigia_leva_o_reset_ao_diario_com_porta_hubs_e_controladora(sys_usb, tmp_path):
     sys_usb.por(ATRAS_DO_HUB, _controle_c18("1.1.1", "3-1.1", 40, serial=True))
     diario = tmp_path / "estado" / du.NOME_DO_DIARIO
     saida = _o_vigia([_linha_do_diario_do_sistema(ATRAS_DO_HUB)], sys_usb, diario, tmp_path)
-    assert saida.returncode == 0, saida.stderr
-    assert "[USB-RESET]" in saida.stdout, saida.stdout
+    assert saida.returncode == 0
+    assert "[USB-RESET]" in saida.stdout
     assert f"usb {ATRAS_DO_HUB}: reset high-speed" in saida.stdout
-    assert f" · lugar pci-{CONTROLADORA}-usb-0:1.1.1" in saida.stdout, saida.stdout
+    assert f" · lugar pci-{CONTROLADORA}-usb-0:1.1.1" in saida.stdout
     resets = _resets(diario)
-    assert len(resets) == 1, "o reset não chegou ao usb-diario"
+    assert len(resets) == 1
     [linha] = resets
     assert linha["no"] == ATRAS_DO_HUB
     assert (linha["vid"], linha["pid"]) == ("054c", "0ce6")
     assert linha["velocidade"] == "high-speed"
-    assert linha["hubs"] == ["3-1"], "o hub de plástico, com a cascata interna contada uma vez"
+    assert linha["hubs"] == ["3-1"]
     assert linha["controladora"] == CONTROLADORA
     assert linha["carimbo"] == du.carimbo_do_kernel(HORA_DO_KERNEL)
-    assert SERIAL_FORJADO not in diario.read_text(encoding="utf-8"), "o serial nunca entra"
+    assert SERIAL_FORJADO not in diario.read_text(encoding="utf-8")
 
 
-def test_o_vigia_sem_o_python_do_produto_diz_que_o_reset_nao_entrou(
-        sys_usb: SysDeMentira, tmp_path: Path) -> None:
+def test_o_vigia_sem_o_python_do_produto_diz_que_o_reset_nao_entrou(sys_usb, tmp_path):
     diario = tmp_path / "estado" / du.NOME_DO_DIARIO
     ambiente = dict(
         os.environ, HEFESTO_KERNELWATCH_PYTHON="", HEFESTO_KERNELWATCH_SUDO="/nao/existe/sudo",
@@ -5641,7 +5484,7 @@ def test_o_vigia_sem_o_python_do_produto_diz_que_o_reset_nao_entrou(
         ["bash", str(VIGIA), "--test-anotar", str(tmp_path / "trava")],
         input=classificado.stdout, capture_output=True, text=True, env=ambiente, timeout=60)
     assert "[USB-RESET]" in saida.stdout
-    assert "o reset não entrou no usb-diario" in saida.stdout, saida.stdout
+    assert "o reset não entrou no usb-diario" in saida.stdout
     assert not diario.exists()
 
 
@@ -5649,7 +5492,7 @@ def test_o_vigia_sem_o_python_do_produto_diz_que_o_reset_nao_entrou(
     "velocidade",
     ["high-speed", "full-speed", "low-speed", "SuperSpeed", "SuperSpeed Plus Gen 2x1"],
 )
-def test_o_reset_em_qualquer_velocidade_se_le(velocidade: str) -> None:
+def test_o_reset_em_qualquer_velocidade_se_le(velocidade):
     lido = du.ler_o_reset(_linha_do_kernel("3-4.4", velocidade, devnum=7))
     assert lido is not None
     assert (lido.no, lido.velocidade, lido.devnum, lido.host) == (
@@ -5662,12 +5505,11 @@ def test_o_reset_em_qualquer_velocidade_se_le(velocidade: str) -> None:
     "usbhid 3-4.4:1.3: can't add hid device: -71",
     "Bluetooth: hci0: command tx timeout",
 ])
-def test_o_que_nao_e_reset_nao_se_le(mensagem: str) -> None:
+def test_o_que_nao_e_reset_nao_se_le(mensagem):
     assert du.ler_o_reset(mensagem) is None
 
 
-def test_a_mesma_linha_do_kernel_nao_entra_duas_vezes(
-        sys_usb: SysDeMentira, tmp_path: Path) -> None:
+def test_a_mesma_linha_do_kernel_nao_entra_duas_vezes(sys_usb, tmp_path):
     diario = tmp_path / "estado" / du.NOME_DO_DIARIO
     censo = ler_o_barramento(**sys_usb.fontes())
     mensagem = _linha_do_kernel(NO_COMPUTADOR)
@@ -5678,20 +5520,19 @@ def test_a_mesma_linha_do_kernel_nao_entra_duas_vezes(
     assert len(_resets(diario)) == 2
 
 
-def test_a_hora_do_kernel_que_nao_se_le_nao_perde_o_reset_calada(tmp_path: Path) -> None:
+def test_a_hora_do_kernel_que_nao_se_le_nao_perde_o_reset_calada(tmp_path):
     diario = tmp_path / du.NOME_DO_DIARIO
     rc = du.main([
         "reset", "--quando", "ontem de tarde", "--mensagem", _linha_do_kernel(NO_COMPUTADOR),
         "--diario", str(diario), "--raiz-usb", str(tmp_path / "sem-sys")])
-    assert rc not in (0, 3), "a hora ilegível perdeu o reset sem o vigia dizer"
+    assert rc not in (0, 3)
     assert not diario.exists()
     assert du.main([
         "reset", "--quando", "ontem de tarde", "--mensagem", "usb 3-2: new high-speed USB device",
         "--diario", str(diario)]) == 3
 
 
-def test_porta_do_computador_leva_hubs_vazio_e_aparelho_ausente_leva_so_a_porta(
-        sys_usb: SysDeMentira, tmp_path: Path) -> None:
+def test_porta_do_computador_leva_hubs_vazio_e_aparelho_ausente_leva_so_a_porta(sys_usb, tmp_path):
     sys_usb.por(NO_COMPUTADOR, _controle_c18("2", "usb3", 41))
     diario = tmp_path / "estado" / du.NOME_DO_DIARIO
     kw: dict[str, Any] = {"caminho": diario, "boot_id": "boot-a"}
@@ -5703,7 +5544,7 @@ def test_porta_do_computador_leva_hubs_vazio_e_aparelho_ausente_leva_so_a_porta(
     no_computador, ausente = _resets(diario)
     assert no_computador["hubs"] == [] and no_computador["controladora"] == CONTROLADORA
     assert (ausente["vid"], ausente["tipo"]) == ("", "")
-    assert ausente["hubs"] == ["3-1"], "sem o aparelho, vale o primeiro ancestral no censo"
+    assert ausente["hubs"] == ["3-1"]
     assert ausente["controladora"] == CONTROLADORA
 
 
@@ -5721,8 +5562,7 @@ def _voltas(tmp_path: Path) -> dict[str, str]:
     }
 
 
-def test_a_volta_leva_o_motivo_reset_usb_so_na_porta_que_resetou(
-        sys_usb: SysDeMentira, tmp_path: Path) -> None:
+def test_a_volta_leva_o_motivo_reset_usb_so_na_porta_que_resetou(sys_usb, tmp_path):
     sys_usb.por(ATRAS_DO_HUB, _controle_c18("1.1.1", "3-1.1", 40))
     sys_usb.por(NO_COMPUTADOR, _controle_c18("2", "usb3", 41))
     relogio = RelogioC18(1_795_000_000.0)
@@ -5740,8 +5580,7 @@ def test_a_volta_leva_o_motivo_reset_usb_so_na_porta_que_resetou(
     assert _voltas(tmp_path) == {ATRAS_DO_HUB: du.MOTIVO_RESET_USB, NO_COMPUTADOR: ""}
 
 
-def test_o_cabo_tirado_e_o_reset_velho_nao_dao_motivo(
-        sys_usb: SysDeMentira, tmp_path: Path) -> None:
+def test_o_cabo_tirado_e_o_reset_velho_nao_dao_motivo(sys_usb, tmp_path):
     sys_usb.por(ATRAS_DO_HUB, _controle_c18("1.1.1", "3-1.1", 40))
     sys_usb.por(NO_COMPUTADOR, _controle_c18("2", "usb3", 41))
     relogio = RelogioC18(1_795_000_000.0)
@@ -5763,8 +5602,7 @@ def test_o_cabo_tirado_e_o_reset_velho_nao_dao_motivo(
     assert _voltas(tmp_path) == {ATRAS_DO_HUB: "", NO_COMPUTADOR: ""}
 
 
-def test_a_volta_que_some_do_barramento_depois_do_reset_leva_o_motivo(
-        sys_usb: SysDeMentira, tmp_path: Path) -> None:
+def test_a_volta_que_some_do_barramento_depois_do_reset_leva_o_motivo(sys_usb, tmp_path):
     sys_usb.por(ATRAS_DO_HUB, _controle_c18("1.1.1", "3-1.1", 40))
     sys_usb.por(NO_COMPUTADOR, _controle_c18("2", "usb3", 41))
     relogio = RelogioC18(1_795_000_000.0)
@@ -5798,7 +5636,7 @@ def _entrada(porta: str, dias_atras: float, *, hubs: list[str], tipo: str = "Con
     }
 
 
-def test_o_doctor_conta_por_porta_na_janela() -> None:
+def test_o_doctor_conta_por_porta_na_janela():
     agora = 1_795_000_000.0
     entradas = [
         _entrada(ATRAS_DO_HUB, 1, hubs=["3-1.1", "3-1"]),
@@ -5812,11 +5650,11 @@ def test_o_doctor_conta_por_porta_na_janela() -> None:
         f"pci-{CONTROLADORA}-usb-0:1.1.1": 2,
         f"pci-{CONTROLADORA}-usb-0:2": 1,
         "pci-0000:bb:00.0-usb-0:1.1.1": 1,
-    }, "o reset de nove dias fica fora; a mesma porta em outra controladora é outra porta"
+    }
     assert contagem[0].quantos == 2
 
 
-def test_o_hub_so_e_o_suspeito_sem_reset_em_porta_do_computador() -> None:
+def test_o_hub_so_e_o_suspeito_sem_reset_em_porta_do_computador():
     atras = [_entrada(ATRAS_DO_HUB, 1, hubs=["3-1.1", "3-1"]),
              _entrada(OUTRO_ATRAS_DO_HUB, 2, hubs=["3-1.1", "3-1"])]
     marcas = [m for m, _ in sd.laudo_dos_resets(sd.contar_os_resets(atras, agora=1_795_000_000.0))]
@@ -5832,7 +5670,7 @@ def test_o_hub_so_e_o_suspeito_sem_reset_em_porta_do_computador() -> None:
 
 
 def test_o_cenario_de_quatro_controles_o_reset_conta_na_porta_em_que_o_controle_esta(
-        sys_usb: SysDeMentira, tmp_path: Path) -> None:
+        sys_usb, tmp_path):
     sys_usb.por("3-1.1.5", _adaptador("1.1.5", 45))
     sys_usb.por("3-1.1.6", _adaptador("1.1.6", 46))
     diario = tmp_path / "estado" / du.NOME_DO_DIARIO
@@ -5898,7 +5736,7 @@ def _doctor(diario: Path | None) -> str:
     return r.stdout + r.stderr
 
 
-def test_o_doctor_diz_a_porta_a_contagem_e_o_hub(tmp_path: Path) -> None:
+def test_o_doctor_diz_a_porta_a_contagem_e_o_hub(tmp_path):
     diario = tmp_path / du.NOME_DO_DIARIO
     agora = time.time()
     for porta, dias in ((ATRAS_DO_HUB, 1), (ATRAS_DO_HUB, 2), (OUTRO_ATRAS_DO_HUB, 3)):
@@ -5908,15 +5746,14 @@ def test_o_doctor_diz_a_porta_a_contagem_e_o_hub(tmp_path: Path) -> None:
              "controladora": CONTROLADORA},
             boot_id="boot-a", caminho=diario, agora=agora - dias * 86400)
     saida = _doctor(diario)
-    assert "WARN 3 reset(s) de aparelho USB nos últimos 7 dias, em 2 porta(s)" in saida, saida
-    assert f"INFO   porta {ATRAS_DO_HUB}, atrás do hub 3-1.1 (Controle): 2 vez(es)" in saida, saida
-    assert "WARN todos os resets foram em portas atrás de hub (3-1.1)" in saida, saida
-    assert "nenhum em porta do computador: a queda acompanha o hub" in saida, saida
-    assert "ligue o aparelho direto numa porta do computador" in saida, (
-        "o reset atrás do hub pode ser do adaptador de rádio, não só do controle")
+    assert "WARN 3 reset(s) de aparelho USB nos últimos 7 dias, em 2 porta(s)" in saida
+    assert f"INFO   porta {ATRAS_DO_HUB}, atrás do hub 3-1.1 (Controle): 2 vez(es)" in saida
+    assert "WARN todos os resets foram em portas atrás de hub (3-1.1)" in saida
+    assert "nenhum em porta do computador: a queda acompanha o hub" in saida
+    assert "ligue o aparelho direto numa porta do computador" in saida
 
 
-def test_o_doctor_sem_diario_nao_inventa_contagem(tmp_path: Path) -> None:
+def test_o_doctor_sem_diario_nao_inventa_contagem(tmp_path):
     assert _doctor(None).strip() == ""
     diario = tmp_path / du.NOME_DO_DIARIO
     du.registrar(du.COMECOU_A_OUVIR, {"como": "netlink"}, boot_id="b", caminho=diario)
@@ -5936,7 +5773,7 @@ def chaves(catalogo: tuple[ordens.Ordem, ...]) -> tuple[str, ...]:
     return tuple(ordem.chave for ordem in catalogo)
 
 
-def test_o_catalogo_dispara_exatamente_o_que_foi_medido() -> None:
+def test_o_catalogo_dispara_exatamente_o_que_foi_medido():
     achadas = chaves(ordens.catalogo(leitura()))
     assert achadas == (
         ordens.R1_RADIO_LARGO_NO_MESMO_HUB,
@@ -5945,30 +5782,27 @@ def test_o_catalogo_dispara_exatamente_o_que_foi_medido() -> None:
     )
 
 
-def test_uma_regra_produz_no_maximo_uma_ordem() -> None:
+def test_uma_regra_produz_no_maximo_uma_ordem():
     achadas = chaves(ordens.catalogo(leitura()))
     assert len(achadas) == len(set(achadas))
 
 
-def test_r1_ve_atraves_do_busnum() -> None:
+def test_r1_ve_atraves_do_busnum():
     ordem = ordens.radio_largo_no_mesmo_hub(leitura())
     assert ordem is not None
     assert "4-1.1.2" in ordem.arranjo
     assert "3-1.1.4" in ordem.arranjo
 
 
-def test_r1_ve_o_hub_cujos_dois_lados_tem_numeros_diferentes() -> None:
+def test_r1_ve_o_hub_cujos_dois_lados_tem_numeros_diferentes():
     censo, entradas = ensaio.ensaio_do_hub_em_numeros_diferentes()
     ordem = ordens.radio_largo_no_mesmo_hub(
         ordens.Leitura(censo=censo, entradas=entradas)
     )
-    assert ordem is not None, (
-        "R1 ficou cega num hub cujos dois lados têm números diferentes — "
-        "a régua voltou a casar os lados por número em vez de pelo `peer`"
-    )
+    assert ordem is not None
 
 
-def test_r1_cala_quando_o_peer_nao_costura_nada() -> None:
+def test_r1_cala_quando_o_peer_nao_costura_nada():
     sem_peer = tuple(
         no_de_entrada
         for no_de_entrada in ensaio.entradas()
@@ -5977,7 +5811,7 @@ def test_r1_cala_quando_o_peer_nao_costura_nada() -> None:
     assert ordens.radio_largo_no_mesmo_hub(leitura(entradas=sem_peer)) is None
 
 
-def test_r1_nao_chuta_wifi() -> None:
+def test_r1_nao_chuta_wifi():
     ordem = ordens.radio_largo_no_mesmo_hub(leitura())
     assert ordem is not None
     todo_o_texto = " ".join(
@@ -5989,7 +5823,7 @@ def test_r1_nao_chuta_wifi() -> None:
     assert ordens.SEM_NOME.lower() in todo_o_texto
 
 
-def test_r1_chama_pelo_nome_que_o_usuario_declarou() -> None:
+def test_r1_chama_pelo_nome_que_o_usuario_declarou():
     ordem = ordens.radio_largo_no_mesmo_hub(
         leitura(nomes_declarados={"2357:012d": "o adaptador de rede"})
     )
@@ -5997,7 +5831,7 @@ def test_r1_chama_pelo_nome_que_o_usuario_declarou() -> None:
     assert "o adaptador de rede" in ordem.acao
 
 
-def test_r2_nao_acusa_a_webcam() -> None:
+def test_r2_nao_acusa_a_webcam():
     webcam = ensaio.aparelho(
         "3-3", pai="usb3", busnum=3, devpath="3", pci=ensaio.PCI_DO_HUB,
         classe="0e", subclasse="01", protocolo="00", vid="046d", pid="082d",
@@ -6013,7 +5847,7 @@ def test_r2_nao_acusa_a_webcam() -> None:
     assert ordem is None
 
 
-def test_r2_acusa_quando_os_dois_lados_irradiam() -> None:
+def test_r2_acusa_quando_os_dois_lados_irradiam():
     ordem = ordens.dois_radios_colados(
         leitura(
             vizinhas=(("7", "8"),),
@@ -6024,11 +5858,11 @@ def test_r2_acusa_quando_os_dois_lados_irradiam() -> None:
     assert ordem.chave == ordens.R2_DOIS_RADIOS_COLADOS
 
 
-def test_r2_cala_sem_o_desenho_do_usuario() -> None:
+def test_r2_cala_sem_o_desenho_do_usuario():
     assert ordens.dois_radios_colados(leitura(vizinhas=())) is None
 
 
-def test_r3_nao_acusa_dongle_de_dongle() -> None:
+def test_r3_nao_acusa_dongle_de_dongle():
     ordem = ordens.dongle_atras_de_hub(leitura())
     assert ordem is not None
     texto = " ".join(linha.texto for linha in ordem.linhas).lower()
@@ -6037,7 +5871,7 @@ def test_r3_nao_acusa_dongle_de_dongle() -> None:
     assert "hub" in texto
 
 
-def test_r3_diz_uma_frase_de_portugues_inteira() -> None:
+def test_r3_diz_uma_frase_de_portugues_inteira():
     for quantos, esperada in (
         (3, "2 de 3 adaptadores BT passam por um hub."),
         (1, "1 de 1 adaptador BT passa por um hub."),
@@ -6048,26 +5882,20 @@ def test_r3_diz_uma_frase_de_portugues_inteira() -> None:
                              "adaptadores BT passam")
             + " por um hub."
         )
-        assert frase == esperada, (
-            f"a frase do R3 saiu {frase!r} e devia ser {esperada!r}. O verbo "
-            f"mora num lugar só — o `_plural` conjuga e o sufixo começa na "
-            f"preposição. Foi assim que «chegam passam» chegou à tela.")
+        assert frase == esperada
 
 
-def test_r3_nao_tem_verbo_dobrado_na_frase_que_vai_para_a_tela() -> None:
+def test_r3_nao_tem_verbo_dobrado_na_frase_que_vai_para_a_tela():
     ordem = ordens.dongle_atras_de_hub(leitura())
     assert ordem is not None
     texto = " ".join(linha.texto for linha in ordem.linhas)
     for a in ("chega", "chegam"):
         for b in ("passa", "passam"):
-            assert f"{a} {b}" not in texto, (
-                f"a frase do R3 tem «{a} {b}» — dois verbos colados, que é o "
-                f"defeito lido na tela em 19/09: {texto!r}")
-    assert "passa" in texto or "passam" in texto, (
-        f"a frase do R3 perdeu o verbo inteiro: {texto!r}")
+            assert f"{a} {b}" not in texto
+    assert "passa" in texto or "passam" in texto
 
 
-def test_r3_calada_sem_buraco_livre() -> None:
+def test_r3_calada_sem_buraco_livre():
     ordem = ordens.dongle_atras_de_hub(
         leitura(entradas=ensaio.entradas(sem=ensaio.NOS_LIVRES))
     )
@@ -6078,7 +5906,7 @@ def test_r3_calada_sem_buraco_livre() -> None:
     assert ordens.SEM_DESTINO in ordem.ganho_esperado.texto
 
 
-def test_r3_nao_oferece_destino_dentro_do_proprio_hub() -> None:
+def test_r3_nao_oferece_destino_dentro_do_proprio_hub():
     ordem = ordens.dongle_atras_de_hub(
         leitura(entradas=ensaio.entradas(sem=ensaio.NOS_LIVRES))
     )
@@ -6087,7 +5915,7 @@ def test_r3_nao_oferece_destino_dentro_do_proprio_hub() -> None:
     assert ordem.acao == ""
 
 
-def test_r3_cala_para_o_adaptador_na_ponta_do_extensor(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_r3_cala_para_o_adaptador_na_ponta_do_extensor(monkeypatch):
     from hefesto_dualsense4unix.app.actions.config import secao_exame
     from hefesto_dualsense4unix.integrations import (
         bateria_do_computador,
@@ -6109,17 +5937,13 @@ def test_r3_cala_para_o_adaptador_na_ponta_do_extensor(monkeypatch: pytest.Monke
         return "" if ordem is None else ordem.arranjo
 
     sem_extensor = acusados()
-    assert "3-1.2" in sem_extensor and "3-1.1.4" in sem_extensor, (
-        f"sem extensor, os dois adaptadores atrás do hub seguem acusados: {sem_extensor!r}")
+    assert "3-1.2" in sem_extensor and "3-1.1.4" in sem_extensor
     so_o_interno = acusados(externo=True)
-    assert "3-1.1.4" in so_o_interno and "3-1.2" not in so_o_interno, (
-        "o mapa chama de boa a entrada na ponta do extensor e a faixa mandou tirar o "
-        f"adaptador dela: {so_o_interno!r}")
-    assert acusados(externo=True, interno=True) == "", (
-        "com todo adaptador na ponta de um extensor, a ordem do hub se cala")
+    assert "3-1.1.4" in so_o_interno and "3-1.2" not in so_o_interno
+    assert acusados(externo=True, interno=True) == ""
 
 
-def test_r4_cala_com_teclado_direto() -> None:
+def test_r4_cala_com_teclado_direto():
     direto = ensaio.aparelho(
         "1-1", pai="usb1", busnum=1, devpath="1", pci=ensaio.PCI_DA_PLACA,
         classe="03", subclasse="01", protocolo="01", vid="04d9", pid="0169",
@@ -6129,19 +5953,19 @@ def test_r4_cala_com_teclado_direto() -> None:
     ) is None
 
 
-def test_r4_nao_promete_radio() -> None:
+def test_r4_nao_promete_radio():
     ordem = ordens.teclado_so_no_hub(leitura())
     assert ordem is not None
     assert "não muda o rádio" in ordem.ganho_esperado.texto
 
 
-def test_r4_cala_sem_teclado_nenhum() -> None:
+def test_r4_cala_sem_teclado_nenhum():
     assert ordens.teclado_so_no_hub(
         leitura(censo=ensaio.censo(sem=("3-1.4",)))
     ) is None
 
 
-def test_r5_r6_calam_neste_ensaio() -> None:
+def test_r5_r6_calam_neste_ensaio():
     assert ordens.dongle_dorme(leitura()) is None
     assert ordens.entrada_reclamou_de_corrente(leitura()) is None
 
@@ -6158,9 +5982,7 @@ def test_r5_r6_calam_neste_ensaio() -> None:
         ),
     ],
 )
-def test_r5_r6_falam_quando_o_numero_muda(
-    regra: object, campo: str, valor: object, chave: str
-) -> None:
+def test_r5_r6_falam_quando_o_numero_muda(regra, campo, valor, chave):
     doente = ensaio.aparelho(
         "3-1.1.4", pai="3-1.1", busnum=3, devpath="1.1.4",
         pci=ensaio.PCI_DO_HUB, atras_de_hub=True, classe="e0", subclasse="01",
@@ -6176,7 +5998,7 @@ def test_r5_r6_falam_quando_o_numero_muda(
     assert ordem.chave == chave
 
 
-def test_nenhuma_ordem_publica_serial() -> None:
+def test_nenhuma_ordem_publica_serial():
     seriais = set(ensaio.SERIAIS.values())
     for ordem in ordens.catalogo(leitura()):
         texto = " ".join([ordem.acao, ordem.arranjo] + [
@@ -6186,7 +6008,7 @@ def test_nenhuma_ordem_publica_serial() -> None:
             assert serial.lower() not in texto.lower()
 
 
-def test_nenhuma_ordem_cita_milimetro_nem_altura() -> None:
+def test_nenhuma_ordem_cita_milimetro_nem_altura():
     proibidas = ("mm", "milímetro", "centímetro", "altura da antena", "visada")
     for ordem in ordens.catalogo(leitura()):
         texto = " ".join(
@@ -6196,7 +6018,7 @@ def test_nenhuma_ordem_cita_milimetro_nem_altura() -> None:
             assert palavra not in texto
 
 
-def test_toda_fonte_que_a_ordem_cita_existe_no_repositorio() -> None:
+def test_toda_fonte_que_a_ordem_cita_existe_no_repositorio():
     raiz = Path(__file__).resolve().parents[2]
     modulo = ast.parse(Path(ordens.__file__).read_text(encoding="utf-8"))
     escritas = {
@@ -6208,36 +6030,34 @@ def test_toda_fonte_que_a_ordem_cita_existe_no_repositorio() -> None:
         and isinstance(chave.value, ast.Constant)
         and chave.value.value
     }
-    assert escritas, "nenhuma fonte escrita nas ordens: a régua ficou sem o que conferir"
+    assert escritas
     sumidas = sorted(fonte for fonte in escritas if not (raiz / fonte).is_file())
-    assert not sumidas, f"a ordem aponta para fonte que não existe no repositório: {sumidas}"
+    assert not sumidas
     de_terceiro = [
         linha
         for ordem in ordens.catalogo(leitura())
         for linha in ordem.linhas
         if linha.selo == ordens.ESPECIFICACAO_DE_TERCEIRO
     ]
-    assert de_terceiro, "o ensaio deixou de emitir ordem com o selo de terceiro"
+    assert de_terceiro
     for linha in de_terceiro:
-        assert linha.fonte in escritas, (
-            f"a linha «{linha.texto}» tem o selo de terceiro e não diz de onde tirou"
-        )
+        assert linha.fonte in escritas
 
 
-def test_nao_medi_e_nao_declarado_sao_frases_diferentes() -> None:
+def test_nao_medi_e_nao_declarado_sao_frases_diferentes():
     assert ordens.NAO_MEDI != ordens.NAO_DECLARADO
     assert ordens.NAO_MEDI not in ordens.NAO_DECLARADO
     assert ordens.NAO_DECLARADO not in ordens.NAO_MEDI
 
 
-def test_sem_desenho_a_acao_diz_o_que_falta_para_apontar() -> None:
+def test_sem_desenho_a_acao_diz_o_que_falta_para_apontar():
     ordem = ordens.radio_largo_no_mesmo_hub(leitura())
     assert ordem is not None
     assert ordens.NAO_DECLARADO in ordem.acao
     assert "há 4 livres" in ordem.acao
 
 
-def test_com_desenho_a_acao_aponta_o_numero_do_usuario() -> None:
+def test_com_desenho_a_acao_aponta_o_numero_do_usuario():
     ordem = ordens.radio_largo_no_mesmo_hub(
         leitura(entradas_livres_declaradas=("4",))
     )
@@ -6247,13 +6067,13 @@ def test_com_desenho_a_acao_aponta_o_numero_do_usuario() -> None:
     assert ordens.NAO_DECLARADO not in ordem.acao
 
 
-def test_a_terceira_linha_existe_sempre() -> None:
+def test_a_terceira_linha_existe_sempre():
     for ordem in ordens.catalogo(leitura()):
         assert ordem.ganho_esperado.texto.strip()
         assert len(ordem.linhas) == 3
 
 
-def test_o_destino_e_uma_entrada_livre_de_outra_controladora() -> None:
+def test_o_destino_e_uma_entrada_livre_de_outra_controladora():
     ordem = ordens.dongle_atras_de_hub(leitura(
         entradas_livres_declaradas=("9", "2"),
         ocupante_da_entrada={"9": "3-1.1.3", "2": "1-2"},
@@ -6263,7 +6083,7 @@ def test_o_destino_e_uma_entrada_livre_de_outra_controladora() -> None:
     assert ordem.acao.endswith("para a Entrada 2")
 
 
-def test_duas_ordens_nao_mandam_para_a_mesma_entrada() -> None:
+def test_duas_ordens_nao_mandam_para_a_mesma_entrada():
     catalogo = ordens.catalogo(leitura(
         entradas_livres_declaradas=("1", "2"),
         ocupante_da_entrada={"1": "1-1", "2": "1-2"},
@@ -6271,7 +6091,7 @@ def test_duas_ordens_nao_mandam_para_a_mesma_entrada() -> None:
     assert [ordem.destino for ordem in catalogo if ordem.destino] == ["1", "2"]
 
 
-def test_com_desenho_e_sem_numero_que_sirva_a_acao_nao_cobra_o_desenho() -> None:
+def test_com_desenho_e_sem_numero_que_sirva_a_acao_nao_cobra_o_desenho():
     ordem = ordens.dongle_atras_de_hub(leitura(
         entradas_livres_declaradas=("9",),
         ocupante_da_entrada={"9": "3-1.1.3"},
@@ -6308,30 +6128,30 @@ def _lido(disco_c20: Path) -> dict[str, Any]:
     return json.loads(disco_c20.read_text(encoding="utf-8"))
 
 
-def test_trocar_7_com_8_leva_o_buraco_e_deixa_o_nome(disco_c20: Path) -> None:
+def test_trocar_7_com_8_leva_o_buraco_e_deixa_o_nome(disco_c20):
     antes = carregar_maquina()
     assert ee.trocar_as_entradas("7", "8").gravou
     depois = carregar_maquina()
     sete, oito = depois.mapa.portas["7"], depois.mapa.portas["8"]
     a7, a8 = antes.mapa.portas["7"], antes.mapa.portas["8"]
-    assert (sete.lugar, oito.lugar) == (_L8, _L7), "o lugar não foi"
-    assert (sete.nos, oito.nos) == (a8.nos, a7.nos), "os nós não foram com o lugar"
+    assert (sete.lugar, oito.lugar) == (_L8, _L7)
+    assert (sete.nos, oito.nos) == (a8.nos, a7.nos)
     assert (sete.caminho, oito.caminho) == (a8.caminho, a7.caminho)
-    assert (sete.usb, oito.usb) == (3, 2), "a velocidade não foi com o buraco"
-    assert (sete.extensor, oito.extensor) == (True, None), "o extensor não foi com o buraco"
+    assert (sete.usb, oito.usb) == (3, 2)
+    assert (sete.extensor, oito.extensor) == (True, None)
     assert (sete.liga, oito.liga) == (None, None)
-    assert (sete.nome, oito.nome) == ("Sete", "Oito"), "o nome saiu da posição"
+    assert (sete.nome, oito.nome) == ("Sete", "Oito")
     assert "8a" not in depois.mapa.portas and depois.mapa.portas["7a"].filha_de == "7"
-    assert depois.mapa.portas["7a"].nome == "Ponta do cabo", "a ponta não foi inteira"
-    assert depois.mapa.faces == antes.mapa.faces, "as faces mudaram"
+    assert depois.mapa.portas["7a"].nome == "Ponta do cabo"
+    assert depois.mapa.faces == antes.mapa.faces
 
-    assert depois.mapa.fora == [_L8], "o «Não alcanço» é do lugar e ficou"
+    assert depois.mapa.fora == [_L8]
     assert (entrada_do_lugar(depois, _L7), entrada_do_lugar(depois, _L8)) == ("8", "7")
     for lugar in (lugar_de(PCI_A, "4"), lugar_de(PCI_A, "3")):
         assert entrada_do_lugar(depois, lugar) == entrada_do_lugar(antes, lugar)
 
 
-def test_trocar_de_novo_desfaz(disco_c20: Path) -> None:
+def test_trocar_de_novo_desfaz(disco_c20):
     assert ee.declarar_a_velocidade("9", 3).gravou
     antes = _lido(disco_c20)
     assert ee.trocar_as_entradas("7", "8").gravou
@@ -6340,7 +6160,7 @@ def test_trocar_de_novo_desfaz(disco_c20: Path) -> None:
     assert _lido(disco_c20) == antes
 
 
-def test_o_hub_declarado_vai_com_o_buraco(disco_c20: Path) -> None:
+def test_o_hub_declarado_vai_com_o_buraco(disco_c20):
     documento = _lido(disco_c20)
     faces = documento["mapa"]["faces"]
     faces[2]["nome"] = ee.FACE_DO_HUB_DECLARADO.format(numero="3")
@@ -6362,15 +6182,15 @@ def test_o_hub_declarado_vai_com_o_buraco(disco_c20: Path) -> None:
     ("7", "8a", ee.RECUSA_FORA_DO_MAPA),
     ("7", "5.1", ee.RECUSA_FORA_DO_MAPA),
 ])
-def test_as_recusas_dizem_a_frase_do_dono_c20(disco_c20: Path, um: str, outro: str, frase: str) -> None:
+def test_as_recusas_dizem_a_frase_do_dono_c20(disco_c20, um, outro, frase):
     guardado = disco_c20.read_bytes()
     with pytest.raises(ValueError) as erro:
         ee.trocar_as_entradas(um, outro)
     assert str(erro.value) == frase
-    assert disco_c20.read_bytes() == guardado, "a recusa escreveu no disco"
+    assert disco_c20.read_bytes() == guardado
 
 
-def test_nenhuma_das_duas_mapeada_recusa(disco_c20: Path) -> None:
+def test_nenhuma_das_duas_mapeada_recusa(disco_c20):
     documento = _lido(disco_c20)
     documento["mapa"]["faces"][0]["portas"] += ["16", "17"]
     assert declarar_a_maquina(documento).gravou
@@ -6381,7 +6201,7 @@ def test_nenhuma_das_duas_mapeada_recusa(disco_c20: Path) -> None:
     assert disco_c20.read_bytes() == guardado
 
 
-def test_o_nome_que_morava_no_lugar_nao_anda_com_o_buraco(tmp_path: Path) -> None:
+def test_o_nome_que_morava_no_lugar_nao_anda_com_o_buraco(tmp_path):
     gravar_o_arquivo_de_antes(tmp_path, _a_maquina_do_usuario())
     assert ee.trocar_as_entradas("1", "2").gravou
     depois = carregar_maquina()
@@ -6390,7 +6210,7 @@ def test_o_nome_que_morava_no_lugar_nao_anda_com_o_buraco(tmp_path: Path) -> Non
     assert depois.mapa.portas["1"].caminho == "1-3"
 
 
-def test_a_troca_sobrevive_ao_examinar_e_a_um_mapear_de_novo(disco_c20: Path) -> None:
+def test_a_troca_sobrevive_ao_examinar_e_a_um_mapear_de_novo(disco_c20):
     from hefesto_dualsense4unix.integrations.censo_do_barramento import Censo
     from hefesto_dualsense4unix.interface import arranjo_desta_maquina
     from tests.unit.apoio_o_nome_da_entrada_e_da_posicao import PCI_B
@@ -6412,7 +6232,7 @@ def test_a_troca_sobrevive_ao_examinar_e_a_um_mapear_de_novo(disco_c20: Path) ->
         maquina=trocado,
         controladores=controladores,
     )
-    assert feita.gravou and feita.entrada == "8", "o Mapear devolveu o cabo à 7"
+    assert feita.gravou and feita.entrada == "8"
     depois = carregar_maquina()
     assert (depois.mapa.portas["7"].caminho, depois.mapa.portas["8"].caminho) == ("1-6", "1-5")
     assert (depois.mapa.portas["7"].nome, depois.mapa.portas["8"].nome) == ("Sete", "Oito")
@@ -6479,7 +6299,7 @@ class Mesa:
             pedido = pad._pedido_ao_broker
             if pedido is None:
                 return
-            assert pedido.esperar(TRAVA_S), "o pedido ao broker não voltou"
+            assert pedido.esperar(TRAVA_S)
             pad.pump_ff()
 
 
@@ -6489,7 +6309,7 @@ def mesa_c21(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Mesa:
 
 
 class TestAFalhaDeUmNaoViraAFalhaDeTodos:
-    def test_o_p3_que_nao_enumera_volta_ao_uhid_e_o_p4_nasce_em_usb(self, mesa_c21: Mesa) -> None:
+    def test_o_p3_que_nao_enumera_volta_ao_uhid_e_o_p4_nasce_em_usb(self, mesa_c21):
         p3 = mesa_c21.pad(3, IDENTIDADE_P3)
         p4 = mesa_c21.pad(4, IDENTIDADE_P4)
         try:
@@ -6498,7 +6318,7 @@ class TestAFalhaDeUmNaoViraAFalhaDeTodos:
             assert pad_usb.porque_sem_porta(IDENTIDADE_P3) == "nao_enumerou"
 
             assert p4.start()
-            assert p4._gadget is not None, "o P4 caiu no uhid pela falha do P3"
+            assert p4._gadget is not None
             mesa_c21.enumerados[mesa_c21.serial(p4)] = ("hidraw9", INTERFACE_DO_GADGET)
             assert mesa_c21.ate(lambda: p4.is_bound)
             assert mesa_c21.eventos("pad_usb_sem_contrato_fica_o_uhid") == 0
@@ -6507,7 +6327,7 @@ class TestAFalhaDeUmNaoViraAFalhaDeTodos:
             p3.stop()
             p4.stop()
 
-    def test_sem_jogo_o_p3_tenta_de_novo_uma_vez_e_com_jogo_espera(self, mesa_c21: Mesa) -> None:
+    def test_sem_jogo_o_p3_tenta_de_novo_uma_vez_e_com_jogo_espera(self, mesa_c21):
         p3 = mesa_c21.pad(3, IDENTIDADE_P3)
         try:
             assert p3.start()
@@ -6517,7 +6337,7 @@ class TestAFalhaDeUmNaoViraAFalhaDeTodos:
             for _ in range(3):
                 mesa_c21.relogio[0] += 10.0
                 p3.pump_ff()
-            assert len(mesa_c21.b.pedidos) == 1, "com o jogo aberto o pad não troca de pele"
+            assert len(mesa_c21.b.pedidos) == 1
             mesa_c21.b.jogo_aberto = False
             mesa_c21.relogio[0] += 10.0
             mesa_c21.tentar(p3)
@@ -6528,7 +6348,7 @@ class TestAFalhaDeUmNaoViraAFalhaDeTodos:
         finally:
             p3.stop()
 
-    def test_duas_falhas_seguidas_tiram_so_a_porta_do_p3(self, mesa_c21: Mesa) -> None:
+    def test_duas_falhas_seguidas_tiram_so_a_porta_do_p3(self, mesa_c21):
         p3 = mesa_c21.pad(3, IDENTIDADE_P3)
         try:
             assert p3.start()
@@ -6543,7 +6363,7 @@ class TestAFalhaDeUmNaoViraAFalhaDeTodos:
             for _ in range(3):
                 mesa_c21.relogio[0] += 10.0
                 p3.pump_ff()
-            assert len(mesa_c21.b.pedidos) == 2, "a porta fora não volta ao rodízio"
+            assert len(mesa_c21.b.pedidos) == 2
         finally:
             p3.stop()
         p3 = mesa_c21.pad(3, IDENTIDADE_P3)
@@ -6551,14 +6371,14 @@ class TestAFalhaDeUmNaoViraAFalhaDeTodos:
         try:
             assert p3.start() and p3._gadget is None
             assert pad_usb.porque_sem_porta(IDENTIDADE_P3) == "porta_fora"
-            assert mesa_c21.eventos("pad_usb_porta_fora") == 2, "o P3 novo fica no uhid calado"
+            assert mesa_c21.eventos("pad_usb_porta_fora") == 2
             assert p4.start() and p4._gadget is not None
             assert len(mesa_c21.b.pedidos) == 3
         finally:
             p3.stop()
             p4.stop()
 
-    def test_o_p3_novo_do_lancamento_seguinte_tenta_o_gadget(self, mesa_c21: Mesa) -> None:
+    def test_o_p3_novo_do_lancamento_seguinte_tenta_o_gadget(self, mesa_c21):
         p3 = mesa_c21.pad(3, IDENTIDADE_P3)
         try:
             assert p3.start()
@@ -6578,9 +6398,7 @@ class TestAFalhaDeUmNaoViraAFalhaDeTodos:
 
 
 class TestALeituraQueFalhaPerguntaEDorme:
-    def test_vinte_enomem_dao_uma_linha_e_o_fio_dorme(
-        self, mesa_c21: Mesa, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_vinte_enomem_dao_uma_linha_e_o_fio_dorme(self, mesa_c21, monkeypatch):
         mesa_c21.enumerados["*"] = ("hidraw9", INTERFACE_DO_GADGET)
         monkeypatch.setattr(mesa_c21.ug, "HIDRAW_DO_GADGET", lambda _s: mesa_c21.enumerados["*"])
         monkeypatch.setattr(mesa_c21.ug, "_GADGET_VIGIA_S", 0.05)
@@ -6607,14 +6425,12 @@ class TestALeituraQueFalhaPerguntaEDorme:
         finally:
             monkeypatch.setattr(os, "read", ler)
             p1.stop()
-        assert mesa_c21.eventos("pad_usb_leitura_falhou") == 1, mesa_c21.espiao.eventos
+        assert mesa_c21.eventos("pad_usb_leitura_falhou") == 1
         intervalos = [b - a for a, b in itertools.pairwise(tentativas)]
-        assert min(intervalos) >= 0.04, intervalos
+        assert min(intervalos) >= 0.04
         assert p1._gadget_caiu is False
 
-    def test_a_rajada_que_nao_acaba_se_diz_durante_e_nao_so_no_fim(
-        self, mesa_c21: Mesa, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_a_rajada_que_nao_acaba_se_diz_durante_e_nao_so_no_fim(self, mesa_c21, monkeypatch):
         monkeypatch.setattr(
             mesa_c21.ug, "HIDRAW_DO_GADGET", lambda _s: ("hidraw9", INTERFACE_DO_GADGET)
         )
@@ -6638,19 +6454,19 @@ class TestALeituraQueFalhaPerguntaEDorme:
             mesa_c21.b.jogo.send(bytes([0x02]) + bytes(47))
             assert mesa_c21.ate(
                 lambda: mesa_c21.eventos("pad_usb_leitura_falhou") >= 2
-            ), "a rajada sem fim não se disse antes do stop"
+            )
         finally:
             monkeypatch.setattr(os, "read", ler)
             p1.stop()
         assert p1._gadget_caiu is False
-        assert mesa_c21.eventos("vpad_parou") == 1, "o doctor não sabe que o pad saiu"
+        assert mesa_c21.eventos("vpad_parou") == 1
 
     @pytest.mark.parametrize(
         ("erro", "linhas"), [(errno.ENOMEM, 0), (errno.EIO, 1)], ids=["enomem", "eio"]
     )
     def test_a_leitura_que_falha_com_o_gadget_sumido_derruba_o_pad(
-        self, mesa_c21: Mesa, monkeypatch: pytest.MonkeyPatch, erro: int, linhas: int
-    ) -> None:
+        self, mesa_c21, monkeypatch, erro, linhas
+    ):
         achado: dict[str, tuple[str, str]] = {"*": ("hidraw9", INTERFACE_DO_GADGET)}
         monkeypatch.setattr(mesa_c21.ug, "HIDRAW_DO_GADGET", lambda _s: achado.get("*"))
         monkeypatch.setattr(mesa_c21.ug, "_GADGET_VIGIA_S", 0.02)
@@ -6676,7 +6492,7 @@ class TestALeituraQueFalhaPerguntaEDorme:
             monkeypatch.setattr(os, "read", ler)
             p1.stop()
         assert mesa_c21.eventos("pad_usb_caiu_fica_o_uhid") == 1
-        assert mesa_c21.eventos("pad_usb_leitura_falhou") == linhas, mesa_c21.espiao.eventos
+        assert mesa_c21.eventos("pad_usb_leitura_falhou") == linhas
 
 
 def _linha_c21(evento: str, campos: str = "", nivel: str = "info") -> str:
@@ -6690,7 +6506,7 @@ SUBIDA = _linha_c21("daemon_starting", "paused=False poll_hz=60")
 
 
 class TestQuemFicouNoUhid:
-    def test_o_diario_diz_cada_jogador_e_o_porque(self) -> None:
+    def test_o_diario_diz_cada_jogador_e_o_porque(self):
         linhas = [
             _linha_c21("pad_usb_nao_enumerou_fica_o_uhid", "player=4 prazo_s=15.0", "warning"),
             SUBIDA,
@@ -6704,7 +6520,7 @@ class TestQuemFicouNoUhid:
             2: "caiu", 3: "nao_enumerou", 4: "porta_fora",
         }
 
-    def test_o_que_enumerou_depois_sai_da_lista(self) -> None:
+    def test_o_que_enumerou_depois_sai_da_lista(self):
         linhas = [
             SUBIDA,
             _linha_c21("pad_usb_nao_enumerou_fica_o_uhid", "player=3 prazo_s=15.0", "warning"),
@@ -6712,7 +6528,7 @@ class TestQuemFicouNoUhid:
         ]
         assert pad_usb.quem_ficou_no_uhid(linhas) == {}
 
-    def test_o_pad_que_parou_sai_da_conta_e_a_porta_fora_volta_com_o_novo(self) -> None:
+    def test_o_pad_que_parou_sai_da_conta_e_a_porta_fora_volta_com_o_novo(self):
         linhas = [
             SUBIDA,
             _linha_c21("pad_usb_nao_enumerou_fica_o_uhid", "player=3 prazo_s=15.0", "warning"),
@@ -6730,7 +6546,7 @@ class TestQuemFicouNoUhid:
             3: "porta_fora", 4: "nao_enumerou",
         }
 
-    def test_sem_contrato_vale_para_quem_nasce_depois(self) -> None:
+    def test_sem_contrato_vale_para_quem_nasce_depois(self):
         linhas = [
             SUBIDA,
             _linha_c21("pad_usb_sem_contrato_fica_o_uhid", "contratos=['usbip_vudc']", "warning"),
@@ -6739,7 +6555,7 @@ class TestQuemFicouNoUhid:
         ]
         assert pad_usb.quem_ficou_no_uhid(linhas) == {1: "sem_contrato", 2: "sem_contrato"}
 
-    def test_sem_a_subida_do_daemon_e_nao_sei(self) -> None:
+    def test_sem_a_subida_do_daemon_e_nao_sei(self):
         assert pad_usb.quem_ficou_no_uhid([]) is None
         assert pad_usb.quem_ficou_no_uhid(
             [_linha_c21("pad_usb_nao_enumerou_fica_o_uhid", "player=3", "warning")]
@@ -6766,7 +6582,7 @@ def _doctor_c21(lar: Path, diario: list[str]) -> str:
         capture_output=True, text=True, timeout=60, check=False,
         env={"PATH": f"{binario}:/usr/bin:/bin", "XDG_RUNTIME_DIR": str(lar), "HOME": str(lar)},
     )
-    assert res.returncode == 0, res.stderr
+    assert res.returncode == 0
     return res.stdout
 
 
@@ -6778,41 +6594,41 @@ def lar(tmp_path: Path) -> Path:
 
 
 class TestODoctorLeOQueODaemonViu:
-    def test_o_p3_no_uhid_aparece_com_o_porque_e_o_efeito(self, lar: Path) -> None:
+    def test_o_p3_no_uhid_aparece_com_o_porque_e_o_efeito(self, lar):
         saida = _doctor_c21(lar, [
             SUBIDA,
             _linha_c21("pad_usb_enumerou", "gadget=hefesto-pad-0 hidraw=hidraw8 player=1"),
             _linha_c21("pad_usb_nao_enumerou_fica_o_uhid", "player=3 prazo_s=15.0", "warning"),
         ])
-        assert "[WARN]" in saida and "jogador 3" in saida, saida
-        assert "não enumerou" in saida and "varre o áudio" in saida, saida
-        assert "jogador 1" not in saida, saida
+        assert "[WARN]" in saida and "jogador 3" in saida
+        assert "não enumerou" in saida and "varre o áudio" in saida
+        assert "jogador 1" not in saida
 
-    def test_o_diario_vazio_e_nao_sei(self, lar: Path) -> None:
+    def test_o_diario_vazio_e_nao_sei(self, lar):
         saida = _doctor_c21(lar, [])
-        assert "não sei" in saida, saida
-        assert "[ OK ]" not in saida and "[WARN]" not in saida, saida
+        assert "não sei" in saida
+        assert "[ OK ]" not in saida and "[WARN]" not in saida
 
-    def test_todos_em_usb_e_ok(self, lar: Path) -> None:
+    def test_todos_em_usb_e_ok(self, lar):
         saida = _doctor_c21(lar, [
             SUBIDA,
             _linha_c21("pad_usb_enumerou", "gadget=hefesto-pad-0 hidraw=hidraw8 player=1"),
         ])
-        assert "[ OK ]" in saida and "[WARN]" not in saida, saida
+        assert "[ OK ]" in saida and "[WARN]" not in saida
 
-    def test_o_pad_que_parou_nao_fica_no_uhid_do_doctor(self, lar: Path) -> None:
+    def test_o_pad_que_parou_nao_fica_no_uhid_do_doctor(self, lar):
         saida = _doctor_c21(lar, [
             SUBIDA,
             _linha_c21("pad_usb_nao_enumerou_fica_o_uhid", "player=3 prazo_s=15.0", "warning"),
             _linha_c21("vpad_parou", "player=3"),
         ])
-        assert "[ OK ]" in saida and "[WARN]" not in saida, saida
+        assert "[ OK ]" in saida and "[WARN]" not in saida
 
 
 class TestAMemoriaDoPadUsbNaoAtravessaOTeste:
     antes: ClassVar[dict[str, Any]] = {}
 
-    def test_1_um_teste_suja_toda_memoria_do_modulo(self, tmp_path: Path) -> None:
+    def test_1_um_teste_suja_toda_memoria_do_modulo(self, tmp_path):
         memoria = {
             nome: valor for nome, valor in vars(pad_usb).items()
             if nome[:1] == "_" and nome[1:2].isupper()
@@ -6833,7 +6649,7 @@ class TestAMemoriaDoPadUsbNaoAtravessaOTeste:
                 setattr(pad_usb, nome, ("sujo",))
         assert pad_usb.marca_do_f_hid_medida() is False
 
-    def test_2_o_teste_seguinte_ve_o_modulo_de_fabrica(self) -> None:
+    def test_2_o_teste_seguinte_ve_o_modulo_de_fabrica(self):
         assert type(self).antes
         sujos = [nome for nome, valor in type(self).antes.items() if getattr(pad_usb, nome) != valor]
         assert sujos == []
@@ -6858,56 +6674,53 @@ def _nos_dos_furos(gabinete: Gabinete) -> list[tuple[str, ...]]:
     return [furo.nos for furo in furos(gabinete.entradas())]
 
 
-def test_as_duas_metades_da_usb_c_em_controladores_diferentes_sao_uma_entrada(
-    tmp_path: Path,
-) -> None:
+def test_as_duas_metades_da_usb_c_em_controladores_diferentes_sao_uma_entrada(tmp_path):
     from hefesto_dualsense4unix.integrations.entradas_do_gabinete import furos
 
     gabinete = Gabinete(tmp_path, {1: PCI_DO_TYPEC_480, 4: PCI_DO_TYPEC_RAPIDO})
     _ligar_ao_conector(gabinete, "usb1-port1", "port0")
     _ligar_ao_conector(gabinete, "usb4-port2", "port0")
     lidas = {e.no: e for e in gabinete.entradas()}
-    assert lidas["usb1-port1"].conector == "port0", lidas["usb1-port1"]
-    assert lidas["usb1-port2"].conector == "", "porta sem `connector` ganhou conector"
-    assert not lidas["usb1-port1"].par and not lidas["usb4-port2"].par, "a régua pôs `peer`"
+    assert lidas["usb1-port1"].conector == "port0"
+    assert lidas["usb1-port2"].conector == ""
+    assert not lidas["usb1-port1"].par and not lidas["usb4-port2"].par
     usb_c = [f for f in furos(gabinete.entradas()) if "usb1-port1" in f.nos]
-    assert [f.nos for f in usb_c] == [("usb1-port1", "usb4-port2")], (
-        f"a USB-C ficou partida: {_nos_dos_furos(gabinete)}")
-    assert usb_c[0].rapido is True, "a USB-C inteira tem a metade de 5000 e saiu lenta"
+    assert [f.nos for f in usb_c] == [("usb1-port1", "usb4-port2")]
+    assert usb_c[0].rapido is True
     nos = [no for furo in _nos_dos_furos(gabinete) for no in furo]
-    assert len(nos) == len(set(nos)) == PORTAS_DO_RAIZ_20 + PORTAS_DO_RAIZ_3X, nos
+    assert len(nos) == len(set(nos)) == PORTAS_DO_RAIZ_20 + PORTAS_DO_RAIZ_3X
 
 
-def test_o_conector_junta_de_forma_transitiva_com_o_peer(tmp_path: Path) -> None:
+def test_o_conector_junta_de_forma_transitiva_com_o_peer(tmp_path):
     gabinete = Gabinete(tmp_path, {1: PCI_DO_TYPEC_480, 2: PCI_DO_TYPEC_480,
                                    4: PCI_DO_TYPEC_RAPIDO})
     _ligar_ao_conector(gabinete, "usb2-port1", "port0")
     _ligar_ao_conector(gabinete, "usb4-port3", "port0")
     furos_lidos = _nos_dos_furos(gabinete)
-    assert ("usb1-port1", "usb2-port1", "usb4-port3") in furos_lidos, furos_lidos
+    assert ("usb1-port1", "usb2-port1", "usb4-port3") in furos_lidos
     nos = [no for furo in furos_lidos for no in furo]
-    assert len(nos) == len(set(nos)), f"um nó saiu em duas entradas: {furos_lidos}"
+    assert len(nos) == len(set(nos))
 
 
-def test_conectores_diferentes_sao_entradas_diferentes(tmp_path: Path) -> None:
+def test_conectores_diferentes_sao_entradas_diferentes(tmp_path):
     gabinete = Gabinete(tmp_path, {1: PCI_DO_TYPEC_480, 4: PCI_DO_TYPEC_RAPIDO})
     _ligar_ao_conector(gabinete, "usb1-port1", "port0")
     _ligar_ao_conector(gabinete, "usb4-port2", "port1")
     furos_lidos = _nos_dos_furos(gabinete)
-    assert ("usb1-port1",) in furos_lidos and ("usb4-port2",) in furos_lidos, furos_lidos
+    assert ("usb1-port1",) in furos_lidos and ("usb4-port2",) in furos_lidos
 
 
-def test_o_conector_de_forma_estranha_nao_junta(tmp_path: Path) -> None:
+def test_o_conector_de_forma_estranha_nao_junta(tmp_path):
     gabinete = Gabinete(tmp_path, {1: PCI_DO_TYPEC_480, 4: PCI_DO_TYPEC_RAPIDO})
     _ligar_ao_conector(gabinete, "usb1-port1", "outra-coisa")
     _ligar_ao_conector(gabinete, "usb4-port2", "outra-coisa")
     lidas = {e.no: e for e in gabinete.entradas()}
-    assert lidas["usb1-port1"].conector == "", lidas["usb1-port1"]
+    assert lidas["usb1-port1"].conector == ""
     furos_lidos = _nos_dos_furos(gabinete)
-    assert ("usb1-port1",) in furos_lidos and ("usb4-port2",) in furos_lidos, furos_lidos
+    assert ("usb1-port1",) in furos_lidos and ("usb4-port2",) in furos_lidos
 
 
-def test_sem_conector_os_furos_sao_os_do_peer_sozinho(tmp_path: Path) -> None:
+def test_sem_conector_os_furos_sao_os_do_peer_sozinho(tmp_path):
     gabinete = Gabinete(tmp_path, {1: PCI_DO_TYPEC_480, 2: PCI_DO_TYPEC_480,
                                    4: PCI_DO_TYPEC_RAPIDO})
     pares = [(f"usb1-port{n}", f"usb2-port{n}") for n in range(1, PORTAS_DO_RAIZ_3X + 1)]
@@ -6921,9 +6734,7 @@ def test_sem_conector_os_furos_sao_os_do_peer_sozinho(tmp_path: Path) -> None:
     (4, ("0781", "5583", ("08", "06", "50"))),
     (1, DUALSENSE),
 ])
-def test_o_aparelho_numa_metade_ensina_a_usb_c_inteira(
-    tmp_path: Path, bus: int, aparelho: tuple[Any, ...]
-) -> None:
+def test_o_aparelho_numa_metade_ensina_a_usb_c_inteira(tmp_path, bus, aparelho):
     from hefesto_dualsense4unix.integrations.entradas_do_gabinete import entrada_de
     from hefesto_dualsense4unix.integrations.lugar_declarado import Recibo
 
@@ -6934,7 +6745,7 @@ def test_o_aparelho_numa_metade_ensina_a_usb_c_inteira(
     caminho = gabinete.plugar(bus, devpath, aparelho)
     lidas = gabinete.entradas()
     furo = entrada_de(caminho, lidas, raiz_usb=str(gabinete.lista))
-    assert furo is not None and furo.nos == ("usb1-port1", "usb4-port2"), furo
+    assert furo is not None and furo.nos == ("usb1-port1", "usb4-port2")
     documento = MaquinaConfig(mapa=MapaDaMesa(
         faces=[FaceDeclarada(nome="Direita", portas=["4"])], portas={}))
     gravado: list[dict[str, Any]] = []
@@ -6945,7 +6756,7 @@ def test_o_aparelho_numa_metade_ensina_a_usb_c_inteira(
 
     assert ee.ensinar_a_entrada("4", caminho, maquina=documento, lidas=lidas,
                                 gravar=gravar).gravou
-    assert gravado[-1]["mapa"]["portas"]["4"]["nos"] == ["usb1-port1", "usb4-port2"], gravado
+    assert gravado[-1]["mapa"]["portas"]["4"]["nos"] == ["usb1-port1", "usb4-port2"]
 
 
 def _usb_c_do_notebook(tmp_path: Path) -> Gabinete:
@@ -6962,9 +6773,7 @@ LUGAR_DA_METADE_480 = lugar_de(PCI_DO_TYPEC_480, "2")
     (3, "2", DUALSENSE),
     (2, "1", ("0781", "5583", ("08", "06", "50"))),
 ])
-def test_a_usb_c_gravada_pela_metade_de_480_segue_uma_entrada_so(
-    tmp_path: Path, bus: int, devpath: str, aparelho: tuple[Any, ...]
-) -> None:
+def test_a_usb_c_gravada_pela_metade_de_480_segue_uma_entrada_so(tmp_path, bus, devpath, aparelho):
     gabinete = _usb_c_do_notebook(tmp_path)
     caminho = gabinete.plugar(bus, devpath, aparelho)
     documento = MaquinaConfig(mapa=MapaDaMesa(
@@ -6974,36 +6783,34 @@ def test_a_usb_c_gravada_pela_metade_de_480_segue_uma_entrada_so(
     mapa = ee.ler_o_mapa(maquina=documento, censo=gabinete.ler(),
                          entradas=gabinete.entradas(), storm={}, adaptadores=())
     com_o_aparelho = [(p.chave, p.nos) for p in mapa.portas if p.aparelho == caminho]
-    assert com_o_aparelho == [("4", ("usb2-port1", "usb3-port2"))], com_o_aparelho
+    assert com_o_aparelho == [("4", ("usb2-port1", "usb3-port2"))]
 
 
-def test_a_usb_c_medida_em_pe_pelo_controle_nao_volta_para_a_conta(
-    tmp_path: Path, disco_c7: Path
-) -> None:
+def test_a_usb_c_medida_em_pe_pelo_controle_nao_volta_para_a_conta(tmp_path, disco_c7):
     gabinete = _usb_c_do_notebook(tmp_path / "sys")
     laco = _em_pe(gabinete)
     total = laco.estado()["total"]
     ds = gabinete.plugar(3, "2", DUALSENSE)
     foto = laco.olhar()
-    assert foto[ULTIMA]["gravou"] and foto[ULTIMA]["lugar"] == LUGAR_DA_METADE_480, foto
+    assert foto[ULTIMA]["gravou"] and foto[ULTIMA]["lugar"] == LUGAR_DA_METADE_480
     gravada = carregar_maquina().mapa.portas[foto[ULTIMA]["entrada"]]
-    assert gravada.nos == ["usb2-port1", "usb3-port2"], gravada
+    assert gravada.nos == ["usb2-port1", "usb3-port2"]
     gabinete.tirar(ds)
-    assert laco.olhar()["total"] == total, "a USB-C medida voltou para a conta"
+    assert laco.olhar()["total"] == total
 
 
-def test_a_usb_c_fora_de_alcance_pela_metade_de_480_traz_as_duas(tmp_path: Path) -> None:
+def test_a_usb_c_fora_de_alcance_pela_metade_de_480_traz_as_duas(tmp_path):
     gabinete = _usb_c_do_notebook(tmp_path)
     documento = MaquinaConfig(mapa=MapaDaMesa(fora=[LUGAR_DA_METADE_480]))
     mapa = ee.ler_o_mapa(maquina=documento, censo=gabinete.ler(),
                          entradas=gabinete.entradas(), storm={}, adaptadores=())
     porta = mapa.porta(LUGAR_DA_METADE_480)
-    assert porta is not None and porta.fora, mapa.portas
-    assert porta.nos == ("usb2-port1", "usb3-port2"), porta
+    assert porta is not None and porta.fora
+    assert porta.nos == ("usb2-port1", "usb3-port2")
 
 
 @pytest.mark.parametrize("vendor", ["057e", "2dc8"], ids=["pro", "sn30"])
-def test_o_cabo_do_pro_e_do_clone_nunca_dorme_pela_regra_do_udev(vendor: str) -> None:
+def test_o_cabo_do_pro_e_do_clone_nunca_dorme_pela_regra_do_udev(vendor):
     regras = (RAIZ / "assets" / "81-hefesto-usb-power.rules").read_text(encoding="utf-8")
     linha = next(
         (r for r in regras.splitlines() if f'ATTR{{idVendor}}=="{vendor}"' in r), ""
@@ -7019,7 +6826,7 @@ def test_o_cabo_do_pro_e_do_clone_nunca_dorme_pela_regra_do_udev(vendor: str) ->
     }, f"plataforma.udev_autosuspend: {escritas}"
 
 
-def test_o_controle_orfao_e_religado_no_rádio_e_no_cabo(tmp_path: Path) -> None:
+def test_o_controle_orfao_e_religado_no_rádio_e_no_cabo(tmp_path):
     hid, hid_drv = tmp_path / "hid", tmp_path / "hid_drivers"
     usb, usb_drv = tmp_path / "usb", tmp_path / "usb_drivers"
     radio, pro = "0005:054C:0CE6.0007", "0005:057E:2009.0008"
