@@ -24,6 +24,7 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
     PID_DUALSENSE,
     PREFIXO_DO_MAC_DO_PAD,
     VENDOR_SONY,
+    VERSAO_HID_DO_DUALSENSE,
 )
 from hefesto_dualsense4unix.core.physical_report_reader import (
     BATTERY_STATUS_OFFSET,
@@ -885,7 +886,8 @@ class UhidDualSense:
         event += VPAD_HID_PHYS.encode("ascii").ljust(64, b"\0")[:64]
         event += self.mac.encode("ascii").ljust(64, b"\0")[:64]
         event += struct.pack("<HH", len(descriptor), BUS_USB)
-        event += struct.pack("<IIII", DUALSENSE_VENDOR, self.product, 0x0100, 0)
+        event += struct.pack(
+            "<IIII", DUALSENSE_VENDOR, self.product, VERSAO_HID_DO_DUALSENSE, 0)
         event += descriptor.ljust(HID_MAX_DESCRIPTOR_SIZE, b"\0")[:HID_MAX_DESCRIPTOR_SIZE]
         return event
 
@@ -2506,10 +2508,11 @@ def _avisar_o_f_hid_sem_marca() -> None:
     if _F_HID_SEM_MARCA_AVISADO:
         return
     _F_HID_SEM_MARCA_AVISADO.append(True)
+    faltam = pad_usb.marcas_do_f_hid_que_faltaram() or ()
     logger.warning(
         "pad_usb_f_hid_de_fabrica",
-        faltam=list(pad_usb.marcas_do_f_hid_que_faltaram() or ()),
-        efeito="o jogo no Proton espera 5 s por pedido de feature",
+        faltam=list(faltam),
+        efeito="; ".join(pad_usb.EFEITO_SEM_A_MARCA[marca] for marca in faltam),
         cura=f"{como_atualizar_esta_instalacao()} (o hefesto-usb-f-hid pelo DKMS)",
     )
 

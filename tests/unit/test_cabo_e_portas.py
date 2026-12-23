@@ -6625,6 +6625,42 @@ class TestODoctorLeOQueODaemonViu:
         assert "[ OK ]" in saida and "[WARN]" not in saida
 
 
+def test_as_marcas_do_f_hid_sao_as_do_fonte_e_as_do_install():
+    import hashlib
+
+    pasta = RAIZ / "assets/dkms/usb-f-hid"
+    fonte = (pasta / "f_hid.c").read_bytes()
+    lib = (RAIZ / "scripts/dkms_lib.sh").read_text(encoding="utf-8")
+    base = (pasta / "patch/BASELINE").read_text(encoding="utf-8")
+    do_install = re.search(r"^DKMS_MARCAS_DO_USB_F_HID=\((.*)\)$", lib, re.M)
+    assert do_install is not None
+    assert (tuple(do_install[1].split()) == pad_usb.MARCAS_DO_F_HID
+            == tuple(re.findall(r"^module_param\((\w+), bool, 0444\);$", fonte.decode(), re.M)))
+    assert f"SHA256_PATCHED_C={hashlib.sha256(fonte).hexdigest()}\n" in base
+    assert re.findall(r"^PATCH=(.+)$", base, re.M) == sorted(
+        x.name for x in (pasta / "patch").glob("*.patch"))
+
+
+def test_o_modulo_sem_a_versao_nova_se_diz_no_doctor_e_no_diario(tmp_path, monkeypatch):
+    marcas = tmp_path / "usb_f_hid" / "parameters"
+    marcas.mkdir(parents=True)
+    for marca in ("get_report_sized", "get_report_refuses"):
+        (marcas / marca).write_text("Y\n")
+    saida = subprocess.run(
+        ["bash", "-c", f'set --; source "{DOCTOR}"; check_hefesto_usb_f_hid_dkms'],
+        capture_output=True, text=True, timeout=60, check=True,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "HEFESTO_SYS_MODULE": str(tmp_path)},
+    ).stdout
+    assert "sem a marca hid_version_0111" in saida and "botões trocados" in saida
+    assert pad_usb.medir_a_marca_do_f_hid(str(marcas)) is False
+    ditos: list[dict[str, Any]] = []
+    monkeypatch.setattr(uhid, "_F_HID_SEM_MARCA_AVISADO", [])
+    monkeypatch.setattr(uhid.logger, "warning", lambda _e, **c: ditos.append(c))
+    uhid._avisar_o_f_hid_sem_marca()
+    assert ditos[0]["faltam"] == ["hid_version_0111"]
+    assert ditos[0]["efeito"] == "o jogo que lê pelo SDL sem o hidraw troca os botões"
+
+
 class TestAMemoriaDoPadUsbNaoAtravessaOTeste:
     antes: ClassVar[dict[str, Any]] = {}
 

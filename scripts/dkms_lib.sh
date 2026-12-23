@@ -782,7 +782,7 @@ dkms_modulo_da_casa_de_outra_chave() {
     [[ "${_do_modulo}" != "${_da_chave}" ]]
 }
 
-DKMS_MARCAS_DO_USB_F_HID=(get_report_sized get_report_refuses)
+DKMS_MARCAS_DO_USB_F_HID=(get_report_sized get_report_refuses hid_version_0111)
 
 dkms_usb_f_hid_marcas_que_faltam() {
     local _pasta="${1:-/sys/module}/usb_f_hid/parameters" _marca _valor _faltam=()

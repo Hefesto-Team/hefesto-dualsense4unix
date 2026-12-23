@@ -5809,8 +5809,11 @@ check_hefesto_usb_f_hid_dkms() {
         return
     fi
     local efeito="a função HID dos pads USB virtuais é a de fábrica: o jogo no Proton espera 5 s por pedido de feature e perde os controles"
-    [[ " ${faltam} " == *" get_report_sized "* ]] \
-        || efeito="a função HID dos pads USB virtuais é uma do Hefesto mais velha, sem a marca ${faltam}: o pedido de feature que o pad virtual recusa volta zeros, e o jogo os lê como dado"
+    if [[ "${faltam}" == "hid_version_0111" ]]; then
+        efeito="a função HID dos pads USB virtuais é uma do Hefesto mais velha, sem a marca ${faltam}: o jogo que lê o controle pelo SDL sem o hidraw recebe os botões trocados"
+    elif [[ " ${faltam} " != *" get_report_sized "* ]]; then
+        efeito="a função HID dos pads USB virtuais é uma do Hefesto mais velha, sem a marca ${faltam// / e }: o pedido de feature que o pad virtual recusa volta zeros, e o jogo os lê como dado"
+    fi
     if [[ "${staged}" -eq 1 ]]; then
         fail "${efeito} — a do Hefesto já está instalada para este kernel e não foi trocada: $(conselho_de_instalacao) (ele solta os pads e troca), ou reinicie o computador"
     elif [[ -n "${pulo}" ]]; then

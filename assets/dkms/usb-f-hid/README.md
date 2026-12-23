@@ -65,11 +65,32 @@ reprovar a enumeração. O Hefesto grava a recusa com
 `pad_usb.recusar_get_report` (o relatório de tamanho zero); pelo uhid, o mesmo
 id volta com `err=EPIPE`, que o kernel entrega ao `hidraw` como `EIO`.
 
-**As marcas:** `get_report_sized` (o `0001`) e `get_report_refuses` (o
-`0002`), as duas 0444 e sempre Y, em `/sys/module/usb_f_hid/parameters/`. Nada
-mais no sysfs separa este módulo do de fábrica, e a segunda é a versão que o
+## A versão do descritor, medida em 23/12/2026 (`patch/0003`)
+
+O `f_hid.c` de fábrica diz `bcdHID` 1.01. O `usbhid` copia o número para a
+versão do aparelho, o `hid-playstation` liga o bit de cima, e o pad sai como
+`054c:0ce6` versão `0x8101`. O SDL escolhe o mapa dos botões por barramento,
+fabricante, produto e versão; sem a versão na tabela, ele pega a primeira
+entrada do mesmo par, que é a do driver genérico. O DualSense no cabo diz 1.11
+e sai como `0x8111`, que a tabela tem.
+
+Quatro pads numa máquina virtual, dez comandos em cada um (quatro botões e seis
+eixos), lidos por um programa SDL com o hidraw desligado:
+
+| módulo | versão no sysfs | SDL 2.30.0 | SDL 3.2.30 |
+| --- | --- | --- | --- |
+| com o `0002` | `8101` | 2 certos de 40 | 2 certos de 40 |
+| com o `0003` | `8111` | 40 de 40 | 40 de 40 |
+
+O pad pelo uhid tinha o mesmo defeito com `0x8100`; a cura dele é a
+`VERSAO_HID_DO_DUALSENSE`, em `core/numeros_da_sony.py`, o mesmo número.
+
+**As marcas:** `get_report_sized` (o `0001`), `get_report_refuses` (o `0002`)
+e `hid_version_0111` (o `0003`), as três 0444 e sempre Y, em
+`/sys/module/usb_f_hid/parameters/`. Nada
+mais no sysfs separa este módulo do de fábrica, e a última é a versão que o
 daemon e o doctor podem ler: a `PACKAGE_VERSION` fica em 1.0.0 (o motivo está
-no `dkms.conf`). O daemon só chama de curado o módulo com as duas: o
+no `dkms.conf`). O daemon só chama de curado o módulo com todas: o
 `daemon.state_full` diz `gamepad_emulation.get_report_sized` (todas as marcas
 no ar) e `gamepad_emulation.f_hid_marcas_que_faltam`, e o doctor reprova
 nomeando a marca que falta (`check_hefesto_usb_f_hid_dkms`). A lista das
@@ -94,8 +115,8 @@ troca o módulo carregado quando falta a ele uma das marcas e o curado está em
 - com gadget alheio: não troca, e o módulo curado vale no próximo boot;
 - com todas as marcas: não toca. Rodar o install duas vezes dá o mesmo estado.
 
-Com o `0001` carregado (só a `get_report_sized`), o módulo com o `0002` entra
-na mesma troca, sem reiniciar.
+Com um módulo do Hefesto mais velho carregado (sem a última marca), o novo
+entra na mesma troca, sem reiniciar.
 
 A troca mora na função do host e nunca no `scripts/dkms_lib.sh`, cujo
 contrato proíbe `modprobe` e `rmmod`.
@@ -103,12 +124,13 @@ contrato proíbe `modprobe` e `rmmod`.
 ## Proveniência
 
 - `f_hid.c` = **o de fábrica do stable v7.1.5** + a série `PATCH=` do
-  `patch/BASELINE`, na ordem (`0001` e `0002`).
+  `patch/BASELINE`, na ordem (`0001`, `0002` e `0003`).
   `u_hid.h` = o de fábrica, sem modificação (o `linux-headers` não o traz).
   Invariante verificável:
 
   ```bash
   cp f_hid.c /tmp/prova.c
+  patch -R -p5 /tmp/prova.c < patch/0003-*.patch
   patch -R -p5 /tmp/prova.c < patch/0002-*.patch
   patch -R -p5 /tmp/prova.c < patch/0001-*.patch
   sha256sum /tmp/prova.c   # == SHA256_VANILLA_C de patch/BASELINE

@@ -527,6 +527,20 @@
    "de": "            if o_no_espera_o_login(self.name):\n                return False\n            logger.warning(\"cursor_do_toque_create_failed\"",
    "para": "            if False:\n                return False\n            logger.warning(\"cursor_do_toque_create_failed\"",
    "antigos": []
+  },
+  {
+   "o_que": "o pad pelo uhid diz a versão que o SDL conhece, e o jogo sem o hidraw não troca os botões",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "\"<IIII\", DUALSENSE_VENDOR, self.product, VERSAO_HID_DO_DUALSENSE, 0)",
+   "para": "\"<IIII\", DUALSENSE_VENDOR, self.product, 0x0100, 0)",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad pelo cabo virtual diz a versão que o SDL conhece, no descritor do nosso usb_f_hid",
+   "arquivo": "assets/dkms/usb-f-hid/f_hid.c",
+   "de": "cpu_to_le16(0x0111),",
+   "para": "cpu_to_le16(0x0101),",
+   "antigos": []
   }
  ],
  "nao_mordem": [

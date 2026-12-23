@@ -9610,7 +9610,7 @@ def test_nenhum_caminho_do_pad_virtual_nasce_edge(gravador, tmp_path, jogador, v
         "dualsense", player=jogador, blueprint=blueprint, identity=identidade)
     assert pelo_molde is not None
     assert _o_que_nasceu(pelo_molde._create2_event(blueprint["descriptor"])) == (
-        VENDOR_SONY, 0x0CE6, 0x0100, 0x03), O_PAD_VESTE_SO_O_COMUM
+        VENDOR_SONY, 0x0CE6, 0x0111, 0x03), O_PAD_VESTE_SO_O_COMUM
 
     pad = uhid_gamepad.UhidDualSense(player=jogador, blueprint=blueprint, identity=identidade)
     try:
@@ -9620,7 +9620,7 @@ def test_nenhum_caminho_do_pad_virtual_nasce_edge(gravador, tmp_path, jogador, v
     assert [(p["vendor"], p["product"]) for p in gravador.pedidos] == [(VENDOR_SONY, 0x0CE6)], (
         f"{O_PAD_VESTE_SO_O_COMUM}: o gadget do P{jogador} pediu {gravador.pedidos}")
     criado = Path(uhid_gamepad.UHID_NODE).read_bytes()
-    assert _o_que_nasceu(criado[:280]) == (VENDOR_SONY, 0x0CE6, 0x0100, 0x03), (
+    assert _o_que_nasceu(criado[:280]) == (VENDOR_SONY, 0x0CE6, 0x0111, 0x03), (
         f"{O_PAD_VESTE_SO_O_COMUM}: o uhid do P{jogador} nasceu fora do comum")
 
     assert [p for _v, p in broker.PAD_USB_VESTIDOS] == [0x0CE6], O_PAD_VESTE_SO_O_COMUM
@@ -9655,6 +9655,58 @@ def _o_gadget_que_o_broker_monta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     return {str(Path(c).relative_to(g)): v for c, v in escritos.items()}
 
 
+_PELO_HIDRAW = "a:b1,b:b2,x:b0,y:b3,rightx:a2,righty:a5,lefttrigger:a3,righttrigger:a4"
+_PELO_DRIVER = "a:b0,b:b1,x:b3,y:b2,rightx:a3,righty:a4,lefttrigger:a2,righttrigger:a5"
+_DE_FABRICA = "a:b0,b:b1,x:b2,y:b3,rightx:a3,righty:a4,lefttrigger:a2,righttrigger:a5"
+_A_TABELA_DO_SDL = (
+    ("030000004c050000e60c000000000000", _PELO_HIDRAW),
+    ("030000004c050000e60c000000010000", _PELO_HIDRAW),
+    ("030000004c050000e60c000011010000", _PELO_HIDRAW),
+    ("030000004c050000e60c000011810000", _PELO_DRIVER),
+    ("030000005e0400008e02000000000000", _DE_FABRICA),
+    ("030000005e0400008e02000003000000", _DE_FABRICA),
+)
+
+
+def _o_mapa_que_o_sdl_escolhe(barramento: int, vendor: int, produto: int, versao: int) -> str:
+    guid = struct.pack("<8H", barramento, 0, vendor, 0, produto, 0, versao, 0).hex()
+    do_par = [(g, m) for g, m in _A_TABELA_DO_SDL if g[:24] == guid[:24]]
+    return next((m for g, m in do_par if g == guid), do_par[0][1])
+
+
+def _a_versao_do_descritor_do_gadget() -> int:
+    fonte = (ROOT / "assets/dkms/usb-f-hid/f_hid.c").read_text(encoding="utf-8")
+    achados = re.findall(r"\.bcdHID\s*= cpu_to_le16\((0x[0-9a-f]+)\)", fonte)
+    assert len(achados) == 1
+    return int(achados[0], 16)
+
+
+@pytest.mark.parametrize("via", ["cabo", "radio"])
+@pytest.mark.parametrize("jogador", JOGADORES)
+def test_o_sdl_sem_o_hidraw_acha_o_mapa_certo_do_nosso_pad(jogador, via):
+    blueprint = canonical_blueprint()
+    identidade = f"{'aa:bb:cc' if via == 'cabo' else '02:fe:00'}:00:00:{jogador:02x}"
+    pad = uhid_gamepad.UhidDualSense(player=jogador, blueprint=blueprint, identity=identidade)
+    vendor, produto, versao, barramento = _o_que_nasceu(
+        pad._create2_event(blueprint["descriptor"]))
+    pelo_gadget = _a_versao_do_descritor_do_gadget()
+    for caminho, dita in (("uhid", versao), ("cabo virtual", pelo_gadget)):
+        assert _o_mapa_que_o_sdl_escolhe(
+            barramento, vendor, produto, dita | 0x8000) == _PELO_DRIVER, (
+            f"P{jogador} pelo {via}, {caminho}: a versão {dita:#06x} troca os botões no SDL")
+    for sem_entrada in (0x0100, 0x0101):
+        assert _o_mapa_que_o_sdl_escolhe(
+            barramento, vendor, produto, sem_entrada | 0x8000) == _PELO_HIDRAW
+
+
+def test_a_mascara_xbox_diz_a_versao_que_o_sdl_conhece():
+    from hefesto_dualsense4unix.integrations import uinput_gamepad
+
+    assert _o_mapa_que_o_sdl_escolhe(
+        0x03, XBOX360_VENDOR, XBOX360_PRODUCT, uinput_gamepad.DEVICE_VERSION) == _DE_FABRICA
+    assert uinput_gamepad.DEVICE_VERSION == 0x0003
+
+
 @pytest.mark.parametrize("ordem", [(1, 2, 3, 4), (4, 3, 2, 1), (3, 1, 4, 2)])
 def test_o_dualsense_pelo_radio_chega_ao_jogo_como_o_comum_no_cabo(
     gravador, tmp_path, monkeypatch,
@@ -9683,7 +9735,7 @@ def test_o_dualsense_pelo_radio_chega_ao_jogo_como_o_comum_no_cabo(
     for jogador in ordem:
         via = _A_MESA_MISTURADA[jogador]
         for nasceu in vistos[jogador]:
-            assert nasceu == (VENDOR_SONY, 0x0CE6, 0x0100, uhid_gamepad.BUS_USB), (
+            assert nasceu == (VENDOR_SONY, 0x0CE6, 0x0111, uhid_gamepad.BUS_USB), (
                 f"{O_PAD_VESTE_SO_O_COMUM}: o uhid do P{jogador} pelo {via} chegou como {nasceu}")
         for gadget in gadgets[jogador]:
             assert (gadget["idVendor"], gadget["idProduct"]) == ("0x054c", "0x0ce6"), (

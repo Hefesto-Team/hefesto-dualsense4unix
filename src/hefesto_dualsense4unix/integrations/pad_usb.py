@@ -36,7 +36,13 @@ CONTRATO_DO_IOCTL = "GADGET_HID_WRITE_GET_REPORT"
 
 PARAMETROS_DO_F_HID = "/sys/module/usb_f_hid/parameters"
 
-MARCAS_DO_F_HID = ("get_report_sized", "get_report_refuses")
+EFEITO_SEM_A_MARCA = {
+    "get_report_sized": "o jogo no Proton espera 5 s por pedido de feature",
+    "get_report_refuses": "o pedido de feature que o pad recusa volta zeros",
+    "hid_version_0111": "o jogo que lê pelo SDL sem o hidraw troca os botões",
+}
+
+MARCAS_DO_F_HID = tuple(EFEITO_SEM_A_MARCA)
 
 BUS_USB = 0x0003
 BUS_BT = 0x0005
@@ -587,6 +593,7 @@ def contrato_que_falta(
 
 __all__ = [
     "CONTRATO_DO_IOCTL",
+    "EFEITO_SEM_A_MARCA",
     "FALHAS_ATE_A_PORTA_SAIR",
     "GADGET_HID_READ_GET_REPORT_ID",
     "GADGET_HID_WRITE_GET_REPORT",

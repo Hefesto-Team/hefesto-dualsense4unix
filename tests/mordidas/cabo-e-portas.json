@@ -209,6 +209,27 @@
    "de": "    if gadget.descartados_no_minuto or gadget.substituidos_no_minuto:\n",
    "para": "    if False:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o install troca o usb_f_hid que não tem a versão nova do descritor",
+   "arquivo": "scripts/dkms_lib.sh",
+   "de": "(get_report_sized get_report_refuses hid_version_0111)",
+   "para": "(get_report_sized get_report_refuses)",
+   "antigos": []
+  },
+  {
+   "o_que": "o diário diz o efeito da marca que falta, não o da outra",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        efeito=\"; \".join(pad_usb.EFEITO_SEM_A_MARCA[marca] for marca in faltam),\n",
+   "para": "        efeito=pad_usb.EFEITO_SEM_A_MARCA[\"get_report_sized\"],\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o doctor diz que o módulo sem a versão nova troca os botões",
+   "arquivo": "scripts/doctor.sh",
+   "de": "    if [[ \"${faltam}\" == \"hid_version_0111\" ]]; then\n",
+   "para": "    if false; then\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

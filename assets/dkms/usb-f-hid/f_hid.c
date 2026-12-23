@@ -56,6 +56,18 @@ module_param(get_report_refuses, bool, 0444);
 MODULE_PARM_DESC(get_report_refuses,
 		 "GET_REPORT for a report id stored with zero length, or left unanswered, stalls instead of returning zeros (always Y)");
 
+/*
+ * Read-only mark for the HID descriptor release: 1.11, the current HID
+ * specification and what the devices a gadget stands for report, instead of
+ * 1.01. The host input layer publishes it as the version of the device, and
+ * userspace picks a controller mapping by it. The descriptor never reads the
+ * parameter.
+ */
+static bool hid_version_0111 = true;
+module_param(hid_version_0111, bool, 0444);
+MODULE_PARM_DESC(hid_version_0111,
+		 "The HID descriptor reports bcdHID 1.11 instead of 1.01 (always Y)");
+
 static int major, minors;
 
 static const struct class hidg_class = {
@@ -172,7 +184,7 @@ static struct usb_interface_descriptor hidg_interface_desc = {
 static struct hid_descriptor hidg_desc = {
 	.bLength			= sizeof hidg_desc,
 	.bDescriptorType		= HID_DT_HID,
-	.bcdHID				= cpu_to_le16(0x0101),
+	.bcdHID				= cpu_to_le16(0x0111),
 	.bCountryCode			= 0x00,
 	.bNumDescriptors		= 0x1,
 	/*.rpt_desc.bDescriptorType	= DYNAMIC */
