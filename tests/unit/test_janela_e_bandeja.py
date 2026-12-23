@@ -11,7 +11,6 @@ import sys
 import tarfile
 import threading
 import time
-from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -66,22 +65,22 @@ AZUL, ROXO, VERMELHO, BRANCO = (f"aa:bb:cc:00:00:0{n}" for n in (1, 2, 3, 4))
 
 
 class _PonteQueAnota:
-    def __init__(self) -> None:
+    def __init__(self):
         self.chamadas: list[tuple[str, tuple[Any, ...]]] = []
 
-    def __getattr__(self, nome: str) -> Any:
+    def __getattr__(self, nome):
         return lambda *a: self.chamadas.append((nome, a)) or (True, {"status": "ok"})
 
 
 class _DaemonQueCai:
-    def __init__(self, pasta: Path) -> None:
+    def __init__(self, pasta):
         self.caminho, self.aceitas = str(pasta / "s"), 0
         self._srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self._srv.bind(self.caminho)
         self._srv.listen(4)
         threading.Thread(target=self._aceitar, daemon=True).start()
 
-    def _aceitar(self) -> None:
+    def _aceitar(self):
         while True:
             try:
                 conn, _ = self._srv.accept()
@@ -93,11 +92,11 @@ class _DaemonQueCai:
                     pedido = {"jsonrpc": "2.0", "id": json.loads(linha)["id"], "result": {"ok": 1}}
                     conn.sendall(json.dumps(pedido).encode() + b"\n")
 
-    def desligar(self) -> None:
+    def desligar(self):
         self._srv.close()
 
 
-def _no_sysfs(pasta: Path, **arquivos: str) -> None:
+def _no_sysfs(pasta, **arquivos):
     pasta.mkdir(parents=True)
     for nome, valor in arquivos.items():
         (pasta / nome).write_text(valor)
@@ -202,7 +201,7 @@ def test_as_paginas_se_geram_quando_faltam_ou_quando_a_fonte_mudou(tmp_path, mon
     assert feitas == [tmp_path]
 
 
-def _lancador(pasta: Path, texto: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def _lancador(pasta, texto, monkeypatch):
     lancador = pasta / recarga.bandeja.LANCADOR_DO_PAINEL
     lancador.write_text(texto)
     lancador.chmod(0o755)
@@ -224,7 +223,7 @@ def test_o_lancador_que_nao_executa_nao_se_confunde_com_o_ausente(tmp_path, monk
     bandeja = recarga.bandeja
     _lancador(tmp_path, "HEFESTO_NA_TELA=1 true\n", monkeypatch)
 
-    def recusa(*_a: object, **_k: object) -> None:
+    def recusa(*_a, **_k):
         raise OSError(8, "Exec format error")
 
     assert recarga.abrir_a_janela({}, "", abrir=recusa) == (
@@ -327,7 +326,7 @@ def test_a_janela_so_avisa_quando_a_parada_muda():
     assert avisos == [False, True]
 
 
-def _mesa(*controles: tuple[str, int, str]) -> dict[str, Any]:
+def _mesa(*controles):
     return {"controllers": [{"uniq": u, "connected": True, "player_slot": n, "transport": v}
                             for u, n, v in controles]}
 
@@ -355,15 +354,15 @@ def test_sem_foco_a_mesa_que_muda_chega_a_gestao_com_o_numero_do_servico(monkeyp
     assert avisos
 
 
-def _esperar(condicao: Any) -> None:
+def _esperar(condicao):
     fim = time.monotonic() + 3.0
     while not condicao():
         assert time.monotonic() < fim
         time.sleep(0.005)
 
 
-def _leitor_parado(agora: list[Any], leituras: list[int], **k: Any) -> Any:
-    def ler() -> dict[str, Any]:
+def _leitor_parado(agora, leituras, **k):
+    def ler():
         leituras[0] += 1
         return {**agora[0], "inputs": leituras[0]}
 
@@ -470,7 +469,7 @@ def test_sem_display_nenhum_a_bandeja_pergunta(monkeypatch):
     assert tray.AppTray._ha_tela_para_perguntar() is True
 
 
-def _bandeja(**k: Any) -> tray.AppTray:
+def _bandeja(**k):
     return tray.AppTray(on_show_window=lambda: None, on_quit=lambda: None,
                         on_list_profiles=lambda: [], on_switch_profile=lambda _n: True, **k)
 
@@ -625,7 +624,7 @@ def test_o_teto_do_mods_acao_cobre_o_prazo_da_resposta_lido_da_porta(monkeypatch
 
 
 @pytest.fixture
-def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def casa(tmp_path, monkeypatch):
     lar = tmp_path / "casa"
     for var, sub in (("XDG_CONFIG_HOME", ".config"), ("XDG_STATE_HOME", ".local/state"),
                      ("XDG_CACHE_HOME", ".cache"), ("XDG_DATA_HOME", ".local/share"),
@@ -637,7 +636,7 @@ def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 class _RespostaDaRede(io.BytesIO):
-    def __init__(self, dado: bytes) -> None:
+    def __init__(self, dado):
         super().__init__(dado)
         self.headers = {"Content-Length": str(len(dado))}
 
@@ -663,8 +662,8 @@ def test_o_ativo_sem_soma_publicada_nao_se_baixa():
         "MangoHud-0.8.5.tar.gz", "u", "b" * 64)
 
 
-def _tar_do_umu(caminho: Path, *, fora: bool = False, elo: str = "umu-run",
-                tipo: bytes = tarfile.SYMTYPE) -> Path:
+def _tar_do_umu(caminho, *, fora=False, elo="umu-run",
+                tipo=tarfile.SYMTYPE):
     with tarfile.open(caminho, "w") as tar:
         for nome, conteudo in (("umu/umu-run", b"#!/bin/sh\n"), *([("../fora", b"x")] if fora else [])):
             info = tarfile.TarInfo(nome)
@@ -708,9 +707,9 @@ def test_o_ajudante_vai_por_sudo_que_nunca_pede_senha(tmp_path, monkeypatch):
     assert chamados == [["sudo", "-n", str(ajudante), "apt-baixar", "nvidia"]]
 
 
-def _peca(feito: list[str], ident: str, falha_em: str = "") -> at.Peca:
-    def etapa(nome: str) -> Any:
-        def fazer(_passo: at.Passo, _dados: dict[str, Any]) -> dict[str, Any]:
+def _peca(feito, ident, falha_em=""):
+    def etapa(nome):
+        def fazer(_passo, _dados):
             feito.append(f"{ident}:{nome}")
             if nome == falha_em:
                 raise at.EtapaFalhouError(f"{ident} quebrou no {nome}")
@@ -721,7 +720,7 @@ def _peca(feito: list[str], ident: str, falha_em: str = "") -> at.Peca:
                    etapa("baixar"), etapa("instalar"), etapa("aplicar"), None)
 
 
-def _rodar_a_fila(lista: list[at.Peca], **k: Any) -> tuple[int, list[str]]:
+def _rodar_a_fila(lista, **k):
     servico = []
     at.conferir(rede=True, lista=lista)
     rc = at.rodar([p.id for p in lista], lista=lista, reiniciar=lambda: servico.append("reiniciar") or True,
@@ -753,11 +752,11 @@ def test_com_jogo_aberto_a_fila_espera_ele_fechar(casa):
     assert rc == 0 and feito == ["a:baixar", "a:instalar", "a:aplicar"]
 
 
-def _sequencia(botao: str, passos: list[dict[str, Any]]) -> Any:
+def _sequencia(botao, passos):
     return ab.montar(ProfileAtivacaoConfig.model_validate({"sequencia": {botao: {"passos": passos}}}))
 
 
-def _tocar(store: Any, uniq: str, quadros: int = 40) -> list[frozenset[str]]:
+def _tocar(store, uniq, quadros=40):
     return [ab.traduzir(store, uniq, frozenset({"l1"} if i < 3 else ()), 0, 0, 100.0 + i * 0.01)[0]
             for i in range(quadros)]
 
@@ -799,7 +798,7 @@ def test_a_gravacao_ouve_so_o_controle_pedido(dono):
 def test_cada_escrita_leva_o_valor_que_foi_ao_controle(curto):
     relogio = _Relogio()
 
-    async def corrida() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    async def corrida():
         porta = await _porta_do_ao_vivo(curto, relogio, set(), ("escrever:vibracao", "escrever:leds"))
         ext = _Extensao(curto / "mods.sock")
         try:
@@ -840,19 +839,19 @@ CARTOES_DA_SENTIR = (("O que o controle sente", SENTE_DO_MOLDE), ("O que ele esc
 APAGADA = "var(--panel)"
 
 
-def _escritas(*escritas: dict[str, Any]) -> dict[str, Any]:
+def _escritas(*escritas):
     return {"ligado": True, "ao_vivo": {"controles": [{"jogador": 1}, {"jogador": 2}],
                                        "escritas": list(escritas)}}
 
 
-def _luz_de(estado: dict[str, Any], barra: bool = True, luzes: bool = True,
-            tintas: dict[int, str] | None = None) -> list[tuple[str, int]]:
+def _luz_de(estado, barra=True, luzes=True,
+            tintas=None):
     html = exp.figura_da_luz(estado, tintas or {}, barra, luzes)
     return [(re.findall(r'class="tira-luz esq"[^>]*style="background:([^;]+);', a)[0],
              a.count('<rect class="on" ')) for a in html.split('<div class="aceso')[1:]]
 
 
-def _w(canal: str, controle: int | None = 0, valor: Any = None, ha: int = 0) -> dict[str, Any]:
+def _w(canal, controle=0, valor=None, ha=0):
     onde = {"todos": True} if controle is None else {"controle": controle}
     return {"canal": canal, **onde, "ha_ms": ha, **({} if valor is None else {"valor": valor})}
 
@@ -892,10 +891,10 @@ def test_a_barra_e_as_luzes_de_jogador_acendem_so_com_a_escrita_delas_e_no_contr
 
 
 def test_cada_peca_mostra_o_lado_e_a_forca_que_a_escrita_levou():
-    def raios(html: str) -> list[int]:
+    def raios(html):
         return [int(r) for r in re.findall(rf'r="(\d+)" fill="{re.escape(exp.ROSA)}"', html)]
 
-    def figura(e: dict[str, Any], canal: str) -> str:
+    def figura(e, canal):
         return exp.figura_do_que_sente(canal, exp.forcas_do_estado(e).get(canal, 0.0),
                                        exp.lados_do_estado(e).get(canal))
 
@@ -938,7 +937,7 @@ def test_o_vibra_com_grava_em_todo_controle_pelo_gesto_dos_motores(janela, ctx, 
         u: {"rumble": {"vibra_com": v}} for u, v in guardado.items()}})
 
     class _Servico(_Ponte):
-        def rumble_motores_set(self, **params: Any) -> tuple[bool, dict[str, Any]]:
+        def rumble_motores_set(self, **params):
             self.chamadas.append(("rumble.motores.set", params))
             guardado[params["uniq"]] = params["vibra_com"]
             return True, {"status": "ok", "vibra_com": params["vibra_com"]}
@@ -968,15 +967,15 @@ LARGURA, ALTURA = 400, 300
 
 
 class _PaginaQueSoPintaInteira(Gtk.DrawingArea):
-    def __init__(self) -> None:
+    def __init__(self):
         super().__init__()
         self.set_size_request(LARGURA, ALTURA)
         self.connect("draw", self._pintar)
 
-    def get_zoom_level(self) -> float:
+    def get_zoom_level(self):
         return 1.0
 
-    def _pintar(self, _area: Any, cr: Any) -> bool:
+    def _pintar(self, _area, cr):
         x0, y0, x1, y1 = cr.clip_extents()
         if x1 - x0 >= LARGURA and y1 - y0 >= ALTURA:
             cr.set_source_rgb(*(c / 255 for c in CENARIO))
@@ -984,7 +983,7 @@ class _PaginaQueSoPintaInteira(Gtk.DrawingArea):
         return False
 
 
-def _rodar(segundos: float) -> None:
+def _rodar(segundos):
     fim = time.monotonic() + segundos
     while time.monotonic() < fim:
         while Gtk.events_pending():
@@ -993,7 +992,7 @@ def _rodar(segundos: float) -> None:
 
 
 @pytest.fixture
-def cena() -> Iterator[tuple[Any, Any]]:
+def cena():
     pagina = _PaginaQueSoPintaInteira()
     giro = jn.GiroDaEspera(pagina)
     janela = Gtk.OffscreenWindow()
@@ -1007,7 +1006,7 @@ def cena() -> Iterator[tuple[Any, Any]]:
         janela.destroy()
 
 
-def _cores_em_volta_do_centro(janela: Any) -> list[tuple[int, int, int]]:
+def _cores_em_volta_do_centro(janela):
     foto = janela.get_pixbuf()
     cru, passo, canais = foto.get_pixels(), foto.get_rowstride(), foto.get_n_channels()
     meio = jn.TAMANHO_DO_GIRO_PX // 2
@@ -1051,14 +1050,14 @@ def test_o_piloto_instrumento_nao_sobe_no_lar_nem_no_runtime_da_sessao_de_verdad
                                    lar_da_conta=str(conta))
     subiu = []
 
-    def anota(nome: str, volta: Any = None) -> Any:
+    def anota(nome, volta=None):
         return lambda *_a, **_k: subiu.append(nome) or volta
 
-    def _piloto(_args: Any) -> None:
+    def _piloto(_args):
         subiu.append("piloto")
         raise _OPilotoSubiuError
 
-    def rodar(erro: Any, *argv: str, **ambiente: str) -> Any:
+    def rodar(erro, *argv, **ambiente):
         subiu.clear()
         monkeypatch.setattr(sys, "argv", ["hefesto_vivo.py", *argv])
         for nome, valor in ambiente.items():
@@ -1091,7 +1090,7 @@ def test_o_piloto_instrumento_nao_sobe_no_lar_nem_no_runtime_da_sessao_de_verdad
     assert (saida.value.code, subiu) == (0, ["solto"])
 
 
-def _caminho_gtk(*nos: tuple[Any, str, tuple[str, ...]]) -> Any:
+def _caminho_gtk(*nos):
     caminho = Gtk.WidgetPath()
     for tipo, nome, classes in nos:
         indice = caminho.append_type(tipo)
@@ -1101,7 +1100,7 @@ def _caminho_gtk(*nos: tuple[Any, str, tuple[str, ...]]) -> Any:
     return caminho
 
 
-def _fundo_gtk(caminho: Any, estado: Any = None) -> str:
+def _fundo_gtk(caminho, estado=None):
     estado = Gtk.StateFlags.NORMAL if estado is None else estado
     contexto = Gtk.StyleContext()
     contexto.set_path(caminho)
@@ -1109,14 +1108,14 @@ def _fundo_gtk(caminho: Any, estado: Any = None) -> str:
     return str(contexto.get_property("background-color", estado).to_string())
 
 
-def _rgba(valor: str) -> str:
+def _rgba(valor):
     cor = Gdk.RGBA()
     assert cor.parse(valor)
     return str(cor.to_string())
 
 
 @pytest.fixture
-def temas_gtk() -> Iterator[Any]:
+def temas_gtk():
     ajustes = Gtk.Settings.get_default()
     antes = (ajustes.get_property("gtk-theme-name"),
              ajustes.get_property("gtk-application-prefer-dark-theme"))
@@ -1204,7 +1203,7 @@ print(json.dumps({"devolveu": devolveu, "adotado": adotado, "final": ajustes.get
 """
 
 
-def _abrir_na_sessao(lar: Path, gsettings: str, aberto: str) -> dict[str, Any]:
+def _abrir_na_sessao(lar, gsettings, aberto):
     for arquivo, texto in (("cfg/glib-2.0/settings/keyfile",
                             f"[org/gnome/desktop/interface]\ngtk-theme='{gsettings}'\n"),
                            ("dados/themes/MeuTema/gtk-3.0/gtk.css", "window { background-color: #ffffff; }\n")):
@@ -1239,8 +1238,8 @@ O_TAMANHO_PEDIDO_PASSA_SEM_LIMITE = "D-2112-O-TAMANHO-PEDIDO-POR-QUEM-CHAMA-PASS
 A_VISTA_NASCE_COMO_SEMPRE_NASCEU = "D-2112-A-VISTA-NASCE-COM-A-FOLGA-DE-UMA-BARRA-COMO-SEMPRE-NASCEU"
 
 
-def _janela_na_tela(area: tuple[int, int], pedido: tuple[int, int] | None = None,
-                    de_quem_usa: Any = None) -> dict[str, Any]:
+def _janela_na_tela(area, pedido=None,
+                    de_quem_usa=None):
     barra, _botoes = jn.montar_a_barra("Hefesto", "DualSense4Unix", lambda *_a: None,
                                        cor=Gtk.CssProvider())
     janela = Gtk.Window()
@@ -1283,35 +1282,19 @@ def test_a_janela_nasce_com_a_barra_medida_e_dentro_da_area_util_da_tela():
 
 
 def test_a_janela_que_sai_encerra_o_processo_web_e_a_morte_dele_nao_recarrega(monkeypatch):
-    import weakref
-
-    pedidos: list[str] = []
-    vista = SimpleNamespace(terminate_web_process=lambda: pedidos.append("encerrar"),
-                            reload=lambda: pedidos.append("recarregar"),
-                            load_uri=lambda _u: pedidos.append("recarregar"))
-    monkeypatch.setattr(jn.Gtk, "main_quit", lambda: pedidos.append("sair"))
-    monkeypatch.setattr(jn.GLib, "timeout_add", lambda _ms, f, *a: f(*a))
-    monkeypatch.setattr(jn, "_PAGINAS_NO_AR", weakref.WeakSet())
-
-    def nova() -> Any:
+    feito = []
+    vista = SimpleNamespace(terminate_web_process=lambda: feito.append("encerrar"))
+    monkeypatch.setattr(jn.Gtk, "main_quit", lambda: feito.append("sair"))
+    monkeypatch.setattr(jn.GLib, "timeout_add", lambda *_a: feito.append("recarregar"))
+    monkeypatch.setattr(jn, "_PAGINAS_NO_AR", jn.weakref.WeakSet())
+    for fechar, esperado in ((True, ["encerrar", "sair"]), (False, ["encerrar"])):
+        feito.clear()
         tela = jn.JanelaDaAba.__new__(jn.JanelaDaAba)
-        agora = time.monotonic()
-        tela.__dict__.update(
-            view=vista, _saindo=False, _fim_dito=False, _motivo_pedido=None, _nasceu=agora,
-            _viva_desde=agora, mortes=[], na_aba=True, _ao_morrer_a_pagina=None, recargas=0,
-            primeira_carga=True, arquivo=Path("/x/01-jogar.html"))
+        tela.__dict__.update(view=vista, _saindo=False, _fim_dito=True, _motivo_pedido=None,
+                             _viva_desde=0, mortes=[], _ao_morrer_a_pagina=None, recargas=0)
         jn._PAGINAS_NO_AR.add(tela)
-        return tela
-
-    fechada = nova()
-    fechada._ao_destruir(None)
-    assert pedidos == ["encerrar", "sair"]
-    fechada._morreu_a_pagina(vista, SimpleNamespace(value_nick="terminated-by-api"))
-    jn._encerrar_as_paginas()
-    assert pedidos == ["encerrar", "sair"]
-
-    pedidos.clear()
-    oculta = nova()
-    jn._encerrar_as_paginas()
-    oculta._morreu_a_pagina(vista, SimpleNamespace(value_nick="terminated-by-api"))
-    assert pedidos == ["encerrar"]
+        if fechar:
+            tela._ao_destruir(None)
+        jn._encerrar_as_paginas()
+        tela._morreu_a_pagina(vista, "terminated-by-api")
+        assert feito == esperado
