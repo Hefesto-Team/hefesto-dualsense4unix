@@ -276,7 +276,10 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
    "de": "                      if decidir(a.canal, estado) or _vence_o_modo(a, evento.uniq, estado)]",
    "para": "                      if decidir(a.canal, estado)]",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_haptica_e_vibracao.py::test_no_nativo_o_padrao_dos_motores_da_extensao_toca_so_onde_os_gatilhos_sao_dela"
+   ]
   },
   {
    "o_que": "no Nativo, o padrão da extensão não volta ao jogo no meio",
