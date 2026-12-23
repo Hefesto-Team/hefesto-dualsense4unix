@@ -233,6 +233,20 @@
    "antigos": [
     "tests/unit/test_service_install.py"
    ]
+  },
+  {
+   "o_que": "a venv nasce aberta aos pacotes de Python do sistema",
+   "arquivo": "scripts/lib/saude_da_venv.sh",
+   "de": "\"${python}\" -m venv ${copias[@]+\"${copias[@]}\"} \"${venv}\" || return 1",
+   "para": "\"${python}\" -m venv --system-site-packages ${copias[@]+\"${copias[@]}\"} \"${venv}\" || return 1",
+   "antigos": []
+  },
+  {
+   "o_que": "o executável do install se copia por cima em vez de trocar de uma vez",
+   "arquivo": "install.sh",
+   "de": "    chmod 755 \"${novo}\" && mv -f \"${novo}\" \"${destino}\"\n",
+   "para": "    chmod 755 \"${novo}\" && cp -f \"${novo}\" \"${destino}\" && rm -f \"${novo}\"\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
