@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import atexit
 import json
 import math
 import pathlib
@@ -8,6 +9,7 @@ import secrets
 import signal
 import sys
 import time
+import weakref
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -870,6 +872,17 @@ class GiroDaEspera:
         return False
 
 
+_PAGINAS_NO_AR: weakref.WeakSet[JanelaDaAba] = weakref.WeakSet()
+
+
+def _encerrar_as_paginas() -> None:
+    for tela in list(_PAGINAS_NO_AR):
+        tela.encerrar_a_pagina()
+
+
+atexit.register(_encerrar_as_paginas)
+
+
 class JanelaDaAba:
     def __init__(
         self,
@@ -906,6 +919,7 @@ class JanelaDaAba:
         self._viva_desde = time.monotonic()
         self._nasceu = time.monotonic()
         self._fim_dito = False
+        self._saindo = False
         self._motivo_pedido: str | None = None
         self._sinal_recebido = False
         self.mudancas_de_tamanho = 0
@@ -942,6 +956,7 @@ class JanelaDaAba:
         self.view.connect("size-allocate", self._a_vista_mudou)
         self.view.connect("web-process-terminated", self._morreu_a_pagina)
         self.view.connect("decide-policy", self._decidir_a_politica)
+        _PAGINAS_NO_AR.add(self)
 
         if not oculta and janela_proibida_na_tela():
             print(
@@ -1149,7 +1164,14 @@ class JanelaDaAba:
             self._motivo_pedido
             or "destroy sem pedido da própria janela (Alt+F4, compositor ou sistema)"
         )
+        self.encerrar_a_pagina()
         Gtk.main_quit()
+
+    def encerrar_a_pagina(self) -> None:
+        if self._saindo:
+            return
+        self._saindo = True
+        self.view.terminate_web_process()
 
     def fechar_por_sinal(self, sinais: tuple[signal.Signals, ...] = SINAIS_DE_FIM) -> list[int]:
         return [
@@ -1288,6 +1310,8 @@ class JanelaDaAba:
         return decidir_a_politica(decisao, tipo, self.arquivo.parent)
 
     def _morreu_a_pagina(self, _view: Any, motivo: Any) -> None:
+        if self._saindo:
+            return
         nome = getattr(motivo, "value_nick", None) or str(motivo)
         self.mortes.append(str(nome))
         self.na_aba = False

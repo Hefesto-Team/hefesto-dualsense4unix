@@ -1280,3 +1280,38 @@ def test_a_janela_nasce_com_a_barra_medida_e_dentro_da_area_util_da_tela():
     monitor = SimpleNamespace(get_workarea=lambda: SimpleNamespace(width=1366, height=736))
     falsa = SimpleNamespace(get_primary_monitor=lambda: monitor, get_monitor=lambda _n: None)
     assert jn.area_util(None, falsa) == (1366, 736)
+
+
+def test_a_janela_que_sai_encerra_o_processo_web_e_a_morte_dele_nao_recarrega(monkeypatch):
+    import weakref
+
+    pedidos: list[str] = []
+    vista = SimpleNamespace(terminate_web_process=lambda: pedidos.append("encerrar"),
+                            reload=lambda: pedidos.append("recarregar"),
+                            load_uri=lambda _u: pedidos.append("recarregar"))
+    monkeypatch.setattr(jn.Gtk, "main_quit", lambda: pedidos.append("sair"))
+    monkeypatch.setattr(jn.GLib, "timeout_add", lambda _ms, f, *a: f(*a))
+    monkeypatch.setattr(jn, "_PAGINAS_NO_AR", weakref.WeakSet())
+
+    def nova() -> Any:
+        tela = jn.JanelaDaAba.__new__(jn.JanelaDaAba)
+        agora = time.monotonic()
+        tela.__dict__.update(
+            view=vista, _saindo=False, _fim_dito=False, _motivo_pedido=None, _nasceu=agora,
+            _viva_desde=agora, mortes=[], na_aba=True, _ao_morrer_a_pagina=None, recargas=0,
+            primeira_carga=True, arquivo=Path("/x/01-jogar.html"))
+        jn._PAGINAS_NO_AR.add(tela)
+        return tela
+
+    fechada = nova()
+    fechada._ao_destruir(None)
+    assert pedidos == ["encerrar", "sair"]
+    fechada._morreu_a_pagina(vista, SimpleNamespace(value_nick="terminated-by-api"))
+    jn._encerrar_as_paginas()
+    assert pedidos == ["encerrar", "sair"]
+
+    pedidos.clear()
+    oculta = nova()
+    jn._encerrar_as_paginas()
+    oculta._morreu_a_pagina(vista, SimpleNamespace(value_nick="terminated-by-api"))
+    assert pedidos == ["encerrar"]

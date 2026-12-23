@@ -603,6 +603,34 @@
    "de": "    if de_quem_usa is not None:\n        Gtk.StyleContext.add_provider_for_screen(\n            barra.get_screen(), de_quem_usa, Gtk.STYLE_PROVIDER_PRIORITY_USER)\n    janela.set_titlebar(barra)\n    medida = tamanho_da_janela(barra, area, pedido)\n",
    "para": "    janela.set_titlebar(barra)\n    medida = tamanho_da_janela(barra, area, pedido)\n    if de_quem_usa is not None:\n        Gtk.StyleContext.add_provider_for_screen(\n            barra.get_screen(), de_quem_usa, Gtk.STYLE_PROVIDER_PRIORITY_USER)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a janela que sai encerra o processo web antes de sair",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "        self._saindo = True\n        self.view.terminate_web_process()\n",
+   "para": "        self._saindo = True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela fechada encerra a página antes do fim do laço",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "        self.encerrar_a_pagina()\n        Gtk.main_quit()\n",
+   "para": "        Gtk.main_quit()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a morte pedida na saída não recarrega a página",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "        if self._saindo:\n            return\n        nome = getattr",
+   "para": "        nome = getattr",
+   "antigos": []
+  },
+  {
+   "o_que": "a saída do processo encerra toda página no ar",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "        tela.encerrar_a_pagina()\n",
+   "para": "        pass\n",
+   "antigos": []
   }
  ]
 }
