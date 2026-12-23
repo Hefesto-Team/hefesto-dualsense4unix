@@ -18463,3 +18463,45 @@ def test_a_recriacao_na_ordem_para_cada_pad_sem_estacionar_o_gadget(
         f"{O_RECONECTAR_RECRIA_NA_ORDEM}: pad parado fora da parada que desce o gadget")
     assert [e for _p, e in paradas] == [False] * len(velhos), (
         f"{O_RECONECTAR_RECRIA_NA_ORDEM}: pad estacionado, o jogo não o revê na ordem")
+
+
+@pytest.mark.parametrize("flavor", ["xbox", "dualsense", "nintendo"])
+def test_o_uinput_sem_acl_antes_do_login_espera_e_nasce_quando_a_acl_chega(
+    monkeypatch, tmp_path, flavor
+):
+    import evdev
+
+    from hefesto_dualsense4unix.integrations import a_acl_do_login
+    from hefesto_dualsense4unix.integrations import uinput_gamepad as ug
+
+    no = tmp_path / "uinput"
+    no.write_bytes(b"")
+    no.chmod(0o400)
+    estado = ["lingering"]
+    criados: list[str] = []
+
+    def _uinput(*_a: Any, name: str, **_k: Any) -> Any:
+        if not os.access(no, os.W_OK):
+            raise evdev.UInputError(f'"{no}" cannot be opened for writing')
+        criados.append(name)
+        return SimpleNamespace(fd=-1, close=lambda: None)
+
+    monkeypatch.setattr(ug, "fake_mode_enabled", lambda: False)
+    monkeypatch.setattr(ug, "NO_DO_UINPUT", str(no))
+    monkeypatch.setattr(evdev, "UInput", _uinput)
+    monkeypatch.setattr(a_acl_do_login, "_estado_da_conta", lambda _uid: estado[0])
+    pad = ug.UinputGamepad.for_flavor(flavor)
+
+    with structlog.testing.capture_logs() as diario:
+        assert pad.start() is False
+        estado[0] = "active"
+        assert pad.start() is False
+        no.chmod(0o600)
+        assert pad.start() is True
+    eventos = [linha["event"] for linha in diario]
+
+    assert eventos[:3] == [
+        "uinput_espera_o_login", "uinput_device_create_failed", "uinput_device_create_failed"]
+    assert diario[0]["estado"] == "lingering" and diario[0]["no"] == str(no)
+    assert eventos[-1] == "uinput_device_created" and criados == [pad.name]
+    pad.stop()

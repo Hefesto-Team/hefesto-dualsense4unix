@@ -483,6 +483,13 @@
    "para": "            return False\n",
    "antigos": [],
    "sairam": []
+  },
+  {
+   "o_que": "o uinput sem a permissão antes do login espera em vez de falhar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
+   "de": "            if estado is not None:\n                logger.info(\"uinput_espera_o_login\"",
+   "para": "            if False:\n                logger.info(\"uinput_espera_o_login\"",
+   "antigos": []
   }
  ],
  "nao_mordem": [
