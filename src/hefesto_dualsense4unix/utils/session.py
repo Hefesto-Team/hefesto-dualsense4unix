@@ -65,7 +65,10 @@ _GERACOES = itertools.count(1)
 
 
 def _texto_no_disco(nome: str) -> str | None:
-    caminho = config_dir() / nome
+    return _texto_do_caminho(config_dir() / nome)
+
+
+def _texto_do_caminho(caminho: Path) -> str | None:
     with _TRAVA_DO_QUE_VAI:
         prometido = _O_QUE_VAI_AO_DISCO.get(str(caminho))
     if prometido is not None:
@@ -108,14 +111,16 @@ def _entregar_a_bandeira(caminho: Path, texto: str | None) -> None:
 
 
 def _escrever_no_disco(nome: str, texto: str | None) -> None:
-    pasta = config_dir(ensure=True)
-    caminho = pasta / nome
+    _escrever_no_caminho(config_dir(ensure=True) / nome, texto)
+
+
+def _escrever_no_caminho(caminho: Path, texto: str | None) -> None:
     if not no_fio_do_laco():
         _prometer(caminho, texto)
         _cumprir(caminho, levantar=True)
         return
-    if not os.access(pasta, os.W_OK):
-        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(pasta))
+    if not os.access(caminho.parent, os.W_OK):
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(caminho.parent))
     _prometer(caminho, texto)
     gravar_sem_parar_o_laco(f"sessao:{caminho}", partial(_cumprir, caminho, levantar=False))
 
@@ -178,16 +183,16 @@ def _session_path() -> Path:
 
 def save_last_profile(name: str) -> bool:
     with _gravando("session_save_failed", last_profile=name) as gravacao:
-        path = _session_path()
-        escrever_inteiro(path, json.dumps({_PROFILE_KEY: name}, ensure_ascii=False))
+        _escrever_no_caminho(_session_path(), json.dumps({_PROFILE_KEY: name}, ensure_ascii=False))
         logger.debug("session_saved", last_profile=name)
     return gravacao.gravou
 
 
 def load_last_profile() -> str | None:
-    path = _session_path()
     try:
-        raw = path.read_text(encoding="utf-8")
+        raw = _texto_do_caminho(_session_path())
+        if raw is None:
+            return None
         data = json.loads(raw)
         name = data.get(_PROFILE_KEY)
         if isinstance(name, str) and name.strip():
@@ -204,8 +209,7 @@ def save_active_marker(name: str) -> bool:
     from hefesto_dualsense4unix.utils.xdg_paths import config_dir as _config_dir
 
     with _gravando("active_marker_write_failed", profile=name) as gravacao:
-        marker = _config_dir(ensure=True) / _ACTIVE_MARKER_FILE
-        escrever_inteiro(marker, name + "\n")
+        _escrever_no_caminho(_config_dir(ensure=True) / _ACTIVE_MARKER_FILE, name + "\n")
         logger.debug("active_marker_saved", profile=name)
     return gravacao.gravou
 
@@ -214,10 +218,7 @@ def read_active_marker() -> str | None:
     from hefesto_dualsense4unix.utils.xdg_paths import config_dir as _config_dir
 
     try:
-        marker = _config_dir() / _ACTIVE_MARKER_FILE
-        if not marker.exists():
-            return None
-        content = marker.read_text(encoding="utf-8").strip()
+        content = (_texto_do_caminho(_config_dir() / _ACTIVE_MARKER_FILE) or "").strip()
         return content or None
     except Exception:
         return None
@@ -262,7 +263,7 @@ def _apagar_o_espelho() -> None:
     from hefesto_dualsense4unix.utils.xdg_paths import config_dir as _config_dir
 
     with contextlib.suppress(Exception):
-        (_config_dir() / _ACTIVE_MARKER_FILE).unlink(missing_ok=True)
+        _escrever_no_caminho(_config_dir() / _ACTIVE_MARKER_FILE, None)
 
 
 def espelhar_a_escolha() -> None:
@@ -476,9 +477,8 @@ def esquecer_a_escolha(nome: str | None = None) -> None:
         return
     if nome is not None and not mesmo_slug(atual, nome) and atual != nome:
         return
-    path = _session_path()
     try:
-        escrever_inteiro(path, b"{}")
+        _escrever_no_caminho(_session_path(), "{}")
         logger.info("a_escolha_do_usuario_esquecida", nome=atual)
     except Exception as exc:
         logger.debug("session_save_failed", err=str(exc))
@@ -566,11 +566,7 @@ _FLAG_DO_CADEADO_ANTIGO = "autoswitch_locked.flag"
 
 def save_freestyle_ligado(ligado: bool) -> bool:
     with _gravando("freestyle_ligado_nao_salvou", ligado=ligado) as gravacao:
-        flag = config_dir(ensure=True) / _FREESTYLE_LIGADO_FLAG_FILE
-        if ligado:
-            escrever_inteiro(flag, "1\n")
-        else:
-            flag.unlink(missing_ok=True)
+        _escrever_no_disco(_FREESTYLE_LIGADO_FLAG_FILE, "1\n" if ligado else None)
         logger.debug("freestyle_ligado_salvo", ligado=ligado)
     return gravacao.gravou
 
@@ -580,8 +576,8 @@ def _o_cadeado_antigo_vira_freestyle(base: Path) -> None:
     if not antigo.exists():
         return
     novo = base / _FREESTYLE_LIGADO_FLAG_FILE
-    if not novo.exists():
-        escrever_inteiro(novo, "1\n")
+    if _texto_do_caminho(novo) is None:
+        _escrever_no_caminho(novo, "1\n")
     antigo.unlink(missing_ok=True)
     logger.info("cadeado_antigo_virou_freestyle_ligado")
 
@@ -591,7 +587,7 @@ def load_freestyle_ligado() -> bool:
         base = config_dir()
         with contextlib.suppress(OSError):
             _o_cadeado_antigo_vira_freestyle(base)
-        return (base / _FREESTYLE_LIGADO_FLAG_FILE).exists()
+        return _texto_do_caminho(base / _FREESTYLE_LIGADO_FLAG_FILE) is not None
     except Exception:
         return False
 
@@ -953,10 +949,9 @@ MARCA_DA_MASCARA_DEVOLVIDA = ".mascara_xbox_do_vazamento_devolvida"
 
 def migracao_ainda_nao_feita(marca: str) -> bool:
     try:
-        alvo = config_dir(ensure=True) / marca
-        if alvo.exists():
+        if _texto_no_disco(marca) is not None:
             return False
-        escrever_inteiro(alvo, "1\n")
+        _escrever_no_disco(marca, "1\n")
         return True
     except Exception as exc:
         logger.debug("migracao_marca_falhou", marca=marca, err=str(exc))
@@ -965,14 +960,11 @@ def migracao_ainda_nao_feita(marca: str) -> bool:
 
 def migrate_coop_optout() -> bool:
     try:
-        cfg = config_dir(ensure=True)
-        marker = cfg / _COOP_OPTOUT_MIGRATION_MARKER
-        if marker.exists():
+        if _texto_no_disco(_COOP_OPTOUT_MIGRATION_MARKER) is not None:
             return False
-        flag = cfg / _COOP_DISABLED_FLAG_FILE
-        migrou = flag.exists()
-        flag.unlink(missing_ok=True)
-        escrever_inteiro(marker, "1\n")
+        migrou = _texto_no_disco(_COOP_DISABLED_FLAG_FILE) is not None
+        _escrever_no_disco(_COOP_DISABLED_FLAG_FILE, None)
+        _escrever_no_disco(_COOP_OPTOUT_MIGRATION_MARKER, "1\n")
         if migrou:
             logger.info("coop_optout_migrado", motivo="o checkbox saiu da UI (LEIGO-01)")
         return migrou

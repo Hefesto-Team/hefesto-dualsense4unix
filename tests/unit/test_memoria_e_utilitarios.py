@@ -1084,7 +1084,7 @@ def disco_preso(monkeypatch: pytest.MonkeyPatch) -> _DiscoPreso:
         real.replace(origem, destino)
 
     def tirar(caminho: Path, missing_ok: bool = False) -> None:
-        if caminho.name.endswith(".flag"):
+        if caminho.name.endswith((".flag", ".txt", ".json")):
             no_disco(caminho.name)
         apagar(caminho, missing_ok=missing_ok)
 
@@ -1169,6 +1169,33 @@ def test_a_ultima_troca_vence_e_a_falha_adiada_vai_ao_diario(
         assert escrita_inteira.esperar_a_fila(10.0)
     assert session_mod.load_gamepad_preference() == (True, "xbox"), "a recusa adiada não mente"
     assert any(r["event"] == "bandeira_nao_gravada" and r["log_level"] == "warning" for r in diario)
+
+
+def test_a_escolha_do_perfil_nao_espera_o_disco_no_fio_do_laco(
+    casa_das_mascaras: Path, disco_preso: _DiscoPreso
+) -> None:
+    async def escolher() -> tuple[Any, ...]:
+        gravou = [session_mod.save_freestyle_ligado(True), session_mod.save_last_profile("Perfil A"),
+                  session_mod.save_active_marker("Perfil A")]
+        lido = (session_mod.load_freestyle_ligado(), session_mod.load_last_profile(),
+                session_mod.read_active_marker())
+        migrou = [session_mod.migracao_ainda_nao_feita(".marca"), session_mod.migracao_ainda_nao_feita(".marca"),
+                  session_mod.migrate_coop_optout(), session_mod.migrate_coop_optout()]
+        session_mod.save_freestyle_ligado(False)
+        session_mod.esquecer_a_escolha()
+        return gravou, lido, migrou, (session_mod.load_last_profile(), session_mod.read_active_marker())
+
+    gravou, lido, migrou, esquecido = asyncio.run(escolher())
+    assert disco_preso.no_laco == [], (
+        "A-TROCA-DE-MODO-NAO-GRAVA-NO-DISCO-DENTRO-DO-LACO-01: a escolha do perfil esperou o disco",
+        disco_preso.no_laco)
+    assert gravou == [True] * 3 and lido == (True, "Perfil A", "Perfil A")
+    assert migrou == [True, False, False, False] and esquecido == (None, None)
+    disco_preso.solto.set()
+    assert escrita_inteira.esperar_a_fila(10.0)
+    assert (casa_das_mascaras / "session.json").read_text(encoding="utf-8") == "{}"
+    assert not (casa_das_mascaras / "active_profile.txt").exists()
+    assert {".marca", ".coop_optout_migrated"} <= {a.name for a in casa_das_mascaras.iterdir()}
 
 
 def test_quem_ainda_escreve_no_fio_do_laco_vai_ao_diario(

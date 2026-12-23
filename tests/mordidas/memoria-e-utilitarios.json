@@ -93,6 +93,38 @@
       "para": "    if False:\n        _dizer_a_escrita_no_laco",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "a escolha do perfil no laço grava fora do fio do laço",
+      "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+      "de": "        _escrever_no_caminho(_session_path(), json.dumps({_PROFILE_KEY: name}, ensure_ascii=False))\n",
+      "para": "        escrever_inteiro(_session_path(), json.dumps({_PROFILE_KEY: name}, ensure_ascii=False))\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o Freestyle ligado no laço grava fora do fio do laço",
+      "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+      "de": "        _escrever_no_disco(_FREESTYLE_LIGADO_FLAG_FILE, \"1\\n\" if ligado else None)\n",
+      "para": "        escrever_inteiro(config_dir(ensure=True) / _FREESTYLE_LIGADO_FLAG_FILE, \"1\\n\")\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o espelho da escolha some fora do fio do laço",
+      "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+      "de": "        _escrever_no_caminho(_config_dir() / _ACTIVE_MARKER_FILE, None)\n",
+      "para": "        (_config_dir() / _ACTIVE_MARKER_FILE).unlink(missing_ok=True)\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a marca da migração do co-op grava fora do fio do laço",
+      "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+      "de": "        _escrever_no_disco(_COOP_OPTOUT_MIGRATION_MARKER, \"1\\n\")\n",
+      "para": "        escrever_inteiro(config_dir() / _COOP_OPTOUT_MIGRATION_MARKER, \"1\\n\")\n",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],
