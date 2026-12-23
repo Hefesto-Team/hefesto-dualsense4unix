@@ -1,17 +1,19 @@
 from __future__ import annotations
 
-import asyncio
 import contextlib
+import errno
 import json
 import os
 import re
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any, Final, Literal, NamedTuple
 
-from filelock import FileLock, Timeout
+from filelock import FileLock
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -40,7 +42,11 @@ from hefesto_dualsense4unix.profiles.schema import (
     TriggersConfig,
 )
 from hefesto_dualsense4unix.profiles.slug import slugify
-from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
+from hefesto_dualsense4unix.utils.escrita_inteira import (
+    escrever_inteiro,
+    gravar_sem_parar_o_laco,
+    no_fio_do_laco,
+)
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.lugar import (
     FORMA_DO_CAMINHO,
@@ -1457,18 +1463,9 @@ def _o_caminho_vira_no(numero: str, porta: dict[str, Any]) -> None:
     porta.pop("caminho")
 
 
-def _trava_entre_processos(*, esperar: bool = True) -> contextlib.AbstractContextManager[object]:
+def _trava_entre_processos() -> FileLock:
     caminho = caminho_da_maquina()
-    trava = FileLock(str(caminho.with_name(caminho.name + ".lock")))
-    return trava.acquire(blocking=esperar)
-
-
-def _no_laco_asyncio() -> bool:
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return False
-    return True
+    return FileLock(str(caminho.with_name(caminho.name + ".lock")))
 
 
 def caminho_da_maquina() -> Path:
@@ -1568,74 +1565,163 @@ def gravar_maquina_com_descartes(
     declaracao: Mapping[str, Any], *, substituir: Sequence[str] = ()
 ) -> ResultadoDaGravacao:
     MaquinaConfig.model_validate(dict(declaracao))
+    mudanca = _Mudanca(_copia_funda(declaracao), tuple(substituir))
+    if no_fio_do_laco():
+        return _prometer_a_mudanca(mudanca)
     with _trava_entre_processos(), MAQUINA_FILE_LOCK:
+        _cumprir_as_mudancas_sob_a_trava()
+        return _gravar_a_mudanca_sob_a_trava(mudanca)
+
+
+class _Mudanca(NamedTuple):
+    declaracao: dict[str, Any]
+    substituir: tuple[str, ...]
+
+
+@dataclass
+class _MaquinaPrometida:
+    documento: dict[str, Any]
+    mudancas: list[_Mudanca]
+
+
+_TRAVA_DO_PROMETIDO = threading.Lock()
+_O_QUE_VAI_AO_DISCO: dict[str, _MaquinaPrometida] = {}
+
+
+def _prometer_a_mudanca(mudanca: _Mudanca) -> ResultadoDaGravacao:
+    caminho = caminho_da_maquina()
+    if not os.access(caminho.parent, os.W_OK):
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(caminho.parent))
+    try:
+        bruto = _o_documento_que_se_pode_mudar()
+    except _DocumentoIlegivelError:
+        bruto = {}
+    if bruto is None:
+        return ResultadoDaGravacao(False, ())
+    conta = _a_conta_da_mudanca(bruto, mudanca)
+    with _TRAVA_DO_PROMETIDO:
+        prometida = _O_QUE_VAI_AO_DISCO.get(str(caminho))
+        if prometida is None:
+            _O_QUE_VAI_AO_DISCO[str(caminho)] = _MaquinaPrometida(conta.documento, [mudanca])
+        else:
+            prometida.documento = conta.documento
+            prometida.mudancas.append(mudanca)
+    gravar_sem_parar_o_laco(f"maquina:{caminho}", _cumprir_as_mudancas)
+    return ResultadoDaGravacao(True, conta.descartados)
+
+
+def _cumprir_as_mudancas() -> None:
+    with _trava_entre_processos(), MAQUINA_FILE_LOCK:
+        _cumprir_as_mudancas_sob_a_trava()
+
+
+def _cumprir_as_mudancas_sob_a_trava() -> None:
+    chave = str(caminho_da_maquina())
+    while True:
+        with _TRAVA_DO_PROMETIDO:
+            prometida = _O_QUE_VAI_AO_DISCO.get(chave)
+            if prometida is None:
+                return
+            if not prometida.mudancas:
+                del _O_QUE_VAI_AO_DISCO[chave]
+                return
+            mudanca = prometida.mudancas.pop(0)
         try:
-            bruto = _ler_o_documento_ou_levantar() or {}
-        except _DocumentoIlegivelError as exc:
-            _guardar_o_ilegivel(exc.caminho)
-            bruto = {}
-        except OSError as exc:
+            _gravar_a_mudanca_sob_a_trava(mudanca)
+        except Exception as exc:
             logger.warning(
-                "maquina_save_recusado_arquivo_nao_lido",
-                caminho=str(caminho_da_maquina()),
-                err=str(exc)[:200],
-            )
-            return ResultadoDaGravacao(False, ())
-        if bruto and bruto.get(VERSION_FIELD) != MAQUINA_SCHEMA_VERSION:
-            logger.warning(
-                "maquina_save_recusado_schema_desconhecido",
-                versao_arquivo=bruto.get(VERSION_FIELD),
-            )
-            return ResultadoDaGravacao(False, ())
-        if bruto:
-            migrado = migrar_o_documento(bruto)
-            if migrado != bruto:
-                _guardar_a_copia_de_antes_da_migracao()
-                bruto = migrado
-        placa = placa_daqui()
-        bruto, de_outra_placa = conferir_a_placa(bruto, placa)
-        if de_outra_placa is not None:
-            try:
-                _guardar_o_de_outra_placa(de_outra_placa)
-            except OSError as exc:
-                logger.warning("maquina_save_recusado_de_outra_placa", err=str(exc)[:200])
-                return ResultadoDaGravacao(False, ())
-        bruto, guardas = devolver_a_guarda_da_renumeracao(bruto, placa)
-        descartados: tuple[str, ...] = ()
-        try:
-            atual = MaquinaConfig.model_validate(_so_o_que_o_schema_conhece(bruto))
-        except ValidationError as exc:
-            _guardar_os_bytes_recusados()
-            atual, descartados = _o_que_ainda_vale(bruto)
-            logger.warning(
-                "maquina_documento_em_disco_invalido",
-                err=str(exc),
-                descartados=list(descartados),
-            )
-        base = atual.model_dump(mode="json", exclude=_SEM_OS_CALCULADOS)
-        for campo in substituir:
-            base.pop(campo, None)
-        fundido = MaquinaConfig.model_validate(fundir_declaracao(base, declaracao))
-        documento = {
-            campo: valor
-            for campo, valor in bruto.items()
-            if campo not in MaquinaConfig.model_fields
-        }
-        documento.update(
-            _podar(fundido.model_dump(mode="json", exclude=_SEM_OS_CALCULADOS))
+                "maquina_nao_gravada", campos=sorted(mudanca.declaracao), err=str(exc)[:200])
+
+
+def _o_documento_que_se_pode_mudar(*, do_disco: bool = False) -> dict[str, Any] | None:
+    try:
+        bruto = (_ler_do_disco_ou_levantar() if do_disco else _ler_o_documento_ou_levantar()) or {}
+    except OSError as exc:
+        logger.warning(
+            "maquina_save_recusado_arquivo_nao_lido",
+            caminho=str(caminho_da_maquina()),
+            err=str(exc)[:200],
         )
-        documento[VERSION_FIELD] = MAQUINA_SCHEMA_VERSION
-        if (
-            placa is not None
-            and PLACA_FIELD not in documento
-            and not _secoes_deste_computador(bruto)
-            and _secoes_deste_computador(documento)
-        ):
-            documento[PLACA_FIELD] = _copia_funda(placa)
-        _escrever(documento)
-        _marcar_as_guardas(guardas)
-        logger.debug("maquina_gravada", campos=sorted(declaracao))
-    return ResultadoDaGravacao(True, descartados)
+        return None
+    if bruto and bruto.get(VERSION_FIELD) != MAQUINA_SCHEMA_VERSION:
+        logger.warning(
+            "maquina_save_recusado_schema_desconhecido",
+            versao_arquivo=bruto.get(VERSION_FIELD),
+        )
+        return None
+    return bruto
+
+
+class _Conta(NamedTuple):
+    documento: dict[str, Any]
+    descartados: tuple[str, ...]
+    migrou: bool
+    de_outra_placa: dict[str, Any] | None
+    guardas: GuardasDaRenumeracao
+    recusa: ValidationError | None
+
+
+def _a_conta_da_mudanca(bruto: dict[str, Any], mudanca: _Mudanca) -> _Conta:
+    migrado = migrar_o_documento(bruto) if bruto else bruto
+    placa = placa_daqui()
+    conferido, de_outra_placa = conferir_a_placa(migrado, placa)
+    conferido, guardas = devolver_a_guarda_da_renumeracao(conferido, placa)
+    descartados: tuple[str, ...] = ()
+    recusa: ValidationError | None = None
+    try:
+        atual = MaquinaConfig.model_validate(_so_o_que_o_schema_conhece(conferido))
+    except ValidationError as exc:
+        recusa = exc
+        atual, descartados = _o_que_ainda_vale(conferido)
+    base = atual.model_dump(mode="json", exclude=_SEM_OS_CALCULADOS)
+    for campo in mudanca.substituir:
+        base.pop(campo, None)
+    fundido = MaquinaConfig.model_validate(fundir_declaracao(base, mudanca.declaracao))
+    documento = {
+        campo: valor
+        for campo, valor in conferido.items()
+        if campo not in MaquinaConfig.model_fields
+    }
+    documento.update(_podar(fundido.model_dump(mode="json", exclude=_SEM_OS_CALCULADOS)))
+    documento[VERSION_FIELD] = MAQUINA_SCHEMA_VERSION
+    if (
+        placa is not None
+        and PLACA_FIELD not in documento
+        and not _secoes_deste_computador(conferido)
+        and _secoes_deste_computador(documento)
+    ):
+        documento[PLACA_FIELD] = _copia_funda(placa)
+    return _Conta(documento, descartados, migrado != bruto, de_outra_placa, guardas, recusa)
+
+
+def _gravar_a_mudanca_sob_a_trava(mudanca: _Mudanca) -> ResultadoDaGravacao:
+    try:
+        bruto = _o_documento_que_se_pode_mudar(do_disco=True)
+    except _DocumentoIlegivelError as exc:
+        _guardar_o_ilegivel(exc.caminho)
+        bruto = {}
+    if bruto is None:
+        return ResultadoDaGravacao(False, ())
+    conta = _a_conta_da_mudanca(bruto, mudanca)
+    if conta.migrou:
+        _guardar_a_copia_de_antes_da_migracao()
+    if conta.de_outra_placa is not None:
+        try:
+            _guardar_o_de_outra_placa(conta.de_outra_placa)
+        except OSError as exc:
+            logger.warning("maquina_save_recusado_de_outra_placa", err=str(exc)[:200])
+            return ResultadoDaGravacao(False, ())
+    if conta.recusa is not None:
+        _guardar_os_bytes_recusados()
+        logger.warning(
+            "maquina_documento_em_disco_invalido",
+            err=str(conta.recusa),
+            descartados=list(conta.descartados),
+        )
+    _escrever(conta.documento)
+    _marcar_as_guardas(conta.guardas)
+    logger.debug("maquina_gravada", campos=sorted(mudanca.declaracao))
+    return ResultadoDaGravacao(True, conta.descartados)
 
 
 def chave_do_controle(endereco: object) -> str | None:
@@ -1928,8 +2014,13 @@ def _migrar_no_disco(bruto: dict[str, Any]) -> dict[str, Any]:
     migrado, guardas = devolver_a_guarda_da_renumeracao(migrado, placa)
     if migrado == bruto and not guardas.aposentadas:
         return bruto
+    if no_fio_do_laco():
+        gravar_sem_parar_o_laco(
+            f"maquina-migrada:{caminho_da_maquina()}", partial(_levar_a_migracao, bruto))
+        return migrado
     try:
-        with _trava_entre_processos(esperar=not _no_laco_asyncio()), MAQUINA_FILE_LOCK:
+        with _trava_entre_processos(), MAQUINA_FILE_LOCK:
+            _cumprir_as_mudancas_sob_a_trava()
             agora = _ler_documento()
             if agora is None or agora.get(VERSION_FIELD) != MAQUINA_SCHEMA_VERSION:
                 return migrado
@@ -1944,11 +2035,13 @@ def _migrar_no_disco(bruto: dict[str, Any]) -> dict[str, Any]:
                     _guardar_o_de_outra_placa(de_outra_placa)
                 _escrever(migrado)
             _marcar_as_guardas(guardas)
-    except Timeout:
-        logger.debug("maquina_migracao_espera_a_trava_de_outro")
     except Exception as exc:
         logger.warning("maquina_migracao_nao_gravou", err=str(exc)[:200])
     return migrado
+
+
+def _levar_a_migracao(bruto: dict[str, Any]) -> None:
+    _migrar_no_disco(bruto)
 
 
 def _raiz_do_sys() -> str:
@@ -2304,6 +2397,14 @@ _ILEGIVEIS_AVISADOS: dict[str, tuple[int, int]] = {}
 
 
 def _ler_o_documento_ou_levantar() -> dict[str, Any] | None:
+    with _TRAVA_DO_PROMETIDO:
+        prometida = _O_QUE_VAI_AO_DISCO.get(str(caminho_da_maquina()))
+        if prometida is not None:
+            return dict(_copia_funda(prometida.documento))
+    return _ler_do_disco_ou_levantar()
+
+
+def _ler_do_disco_ou_levantar() -> dict[str, Any] | None:
     caminho = caminho_da_maquina()
     try:
         with caminho.open(encoding="utf-8") as fh:

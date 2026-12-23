@@ -3,17 +3,18 @@ from __future__ import annotations
 import asyncio
 import calendar
 import contextlib
+import copy
+import errno
 import hashlib
 import json
 import os
 import re
-import shutil
 import sys
 import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextvars import ContextVar
+from contextvars import Context, ContextVar, copy_context
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
@@ -43,7 +44,12 @@ from hefesto_dualsense4unix.profiles.steam_app import (
     e_janela_do_cliente_steam,
     steam_appid_from_wm_class,
 )
-from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro, gesto_de_agora
+from hefesto_dualsense4unix.utils.escrita_inteira import (
+    escrever_inteiro,
+    gesto_de_agora,
+    gravar_sem_parar_o_laco,
+    no_fio_do_laco,
+)
 from hefesto_dualsense4unix.utils.leitura_pela_assinatura import LeituraPelaAssinatura
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.repo_files import bases_de_instalacao
@@ -256,7 +262,7 @@ def seed_default_presets(
                 if not semeado:
                     new_entries.append(fname)
                 continue
-            shutil.copyfile(src, dest)
+            escrever_inteiro(dest, src.read_bytes())
             if not semeado:
                 new_entries.append(fname)
             copied.append(fname)
@@ -1291,9 +1297,13 @@ def todo_perfil_no_formato_da_aba_jogar(dest_dir: Path | None = None) -> list[st
 
 
 def _o_freestyle_renasce_se_faltar() -> None:
+    if not (profiles_dir() / ARQUIVO_DO_PADRAO).is_file():
+        gravar_sem_parar_o_laco("freestyle-que-falta", _semear_o_freestyle)
+
+
+def _semear_o_freestyle() -> None:
     try:
-        if not (profiles_dir() / ARQUIVO_DO_PADRAO).is_file():
-            seed_default_presets()
+        seed_default_presets()
     except Exception as exc:
         logger.warning("freestyle_nao_renasceu", err=str(exc), err_type=type(exc).__name__)
 
@@ -2293,7 +2303,92 @@ def _guardar_a_base(path: Path, assinatura: _Assinatura, cru: dict[str, Any]) ->
     _BASES_LIDAS.por_arquivo[os.path.realpath(path)] = (assinatura, cru)
 
 
+_SEM_ASSINATURA: _Assinatura = (0, 0, 0)
+
+
+@dataclass
+class _PerfilPrometido:
+    perfil: Profile
+    origem: str | None
+    enxuto: bool
+    cru: dict[str, Any]
+    base: tuple[_Assinatura, dict[str, Any]] | None
+    contexto: Context
+
+
+_TRAVA_DO_PROMETIDO = threading.Lock()
+_PERFIS_PROMETIDOS: dict[str, _PerfilPrometido] = {}
+
+
+def _prometer_o_perfil(path: Path, profile: Profile, origem: str | None, enxuto: bool) -> None:
+    if not os.access(path.parent, os.W_OK):
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path.parent))
+    payload = _payload_do_perfil_de_jogo(profile) if enxuto else _payload_do_perfil(profile)
+    cru = json.loads(_bytes_do_payload(payload))
+    lida = _BASES_LIDAS.por_arquivo.get(os.path.realpath(path))
+    with _TRAVA_DO_PROMETIDO:
+        antes = _PERFIS_PROMETIDOS.get(str(path))
+        _PERFIS_PROMETIDOS[str(path)] = _PerfilPrometido(
+            profile.model_copy(deep=True), origem, enxuto, cru,
+            lida if antes is None else antes.base, copy_context())
+    _guardar_a_base(path, _SEM_ASSINATURA, cru)
+    gravar_sem_parar_o_laco(f"perfil:{path}", partial(_cumprir_o_perfil, path))
+
+
+def _por_a_base(real: str, base: tuple[_Assinatura, dict[str, Any]] | None) -> None:
+    if base is None:
+        _BASES_LIDAS.por_arquivo.pop(real, None)
+    else:
+        _BASES_LIDAS.por_arquivo[real] = base
+
+
+def _cumprir_o_perfil(path: Path) -> None:
+    if str(path) not in _PERFIS_PROMETIDOS:
+        return
+    with _trava_do_perfil(path):
+        prometido = _PERFIS_PROMETIDOS.get(str(path))
+        if prometido is None:
+            return
+        real = os.path.realpath(path)
+        daqui = _BASES_LIDAS.por_arquivo.get(real)
+        _por_a_base(real, prometido.base)
+        gravou = False
+        try:
+            prometido.contexto.run(
+                _gravar_o_perfil, path, prometido.perfil, prometido.origem, prometido.enxuto)
+            gravou = True
+        except Exception as exc:
+            _LISTA_PELA_FICHA[0] = None
+            logger.warning("perfil_nao_gravado", arquivo=path.name, err=str(exc))
+        finally:
+            _por_a_base(real, daqui)
+            with _TRAVA_DO_PROMETIDO:
+                atual = _PERFIS_PROMETIDOS.get(str(path))
+                if atual is prometido:
+                    del _PERFIS_PROMETIDOS[str(path)]
+                elif atual is not None and gravou:
+                    atual.base = (_SEM_ASSINATURA, prometido.cru)
+
+
+def _cru_prometido(path: Path) -> dict[str, Any] | None:
+    prometido = _PERFIS_PROMETIDOS.get(str(path))
+    return None if prometido is None else copy.deepcopy(prometido.cru)
+
+
+def _existe_o_perfil(path: Path) -> bool:
+    return str(path) in _PERFIS_PROMETIDOS or path.exists()
+
+
+def _arquivos_dos_perfis(pasta: Path) -> list[Path]:
+    prometidos = {Path(chave) for chave in tuple(_PERFIS_PROMETIDOS)}
+    return sorted({*pasta.glob("*.json"), *(p for p in prometidos if p.parent == pasta)})
+
+
 def _ler_o_cru(path: Path) -> dict[str, Any]:
+    prometido = _cru_prometido(path)
+    if prometido is not None:
+        _guardar_a_base(path, _SEM_ASSINATURA, prometido)
+        return copy.deepcopy(prometido)
     with path.open("rb") as arquivo:
         assinatura = _assinatura(os.fstat(arquivo.fileno()))
         cru = json.loads(arquivo.read().decode("utf-8"))
@@ -2489,7 +2584,7 @@ def mudar_o_perfil(
     _maybe_seed_presets()
     _talvez_semear_jogos()
     alvo = _arquivo_para_carregar(nome)
-    with _trava_do_perfil(alvo):
+    with contextlib.nullcontext() if no_fio_do_laco() else _trava_do_perfil(alvo):
         perfil = perfil_do_cru(_ler_o_cru(alvo))
         novo, extra = mudar(perfil)
         if novo is None:
@@ -2499,11 +2594,7 @@ def mudar_o_perfil(
 
 
 def _trava_da_leitura(path: Path) -> contextlib.AbstractContextManager[object]:
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return FileLock(str(_lock_path(path)))
-    return contextlib.nullcontext()
+    return contextlib.nullcontext() if no_fio_do_laco() else FileLock(str(_lock_path(path)))
 
 
 def arquivo_do_perfil(identifier: str, directory: Path | None = None) -> Path | None:
@@ -2512,7 +2603,7 @@ def arquivo_do_perfil(identifier: str, directory: Path | None = None) -> Path | 
     direct = pasta / f"{identifier}.json"
     if not direct.resolve().is_relative_to(pasta.resolve()):
         raise ValueError("identifier de perfil escapa do diretório de perfis")
-    if direct.exists():
+    if _existe_o_perfil(direct):
         return direct
 
     try:
@@ -2521,10 +2612,10 @@ def arquivo_do_perfil(identifier: str, directory: Path | None = None) -> Path | 
         return None
 
     slugged = pasta / f"{slug}.json"
-    if slugged.exists():
+    if _existe_o_perfil(slugged):
         return slugged
 
-    for path in sorted(pasta.glob("*.json")):
+    for path in _arquivos_dos_perfis(pasta):
         try:
             profile = _read_profile(path)
         except _PROFILE_DECODE_ERRORS as exc:
@@ -2567,16 +2658,23 @@ def perfil_em_disco(identifier: str, *, copiar: bool = False) -> Profile | None:
         alvo = profiles_dir(ensure=True) / f"{slugify(identifier)}.json"
     except ValueError:
         return None
-    if not alvo.exists():
+    if not _existe_o_perfil(alvo):
         return None
     try:
         if _ode.armado() or _LEITURA_LIGADA_PELO_PROCESSO:
-            return _PERFIS_PELA_ASSINATURA.ler(
-                alvo, trava=partial(_trava_da_leitura, alvo), copiar=copiar)
+            return _ler_pela_assinatura(alvo, copiar=copiar)
         return _read_profile(alvo)
     except _PROFILE_DECODE_ERRORS as exc:
         _avisa_perfil_invalido(alvo, exc)
         return None
+
+
+def _ler_pela_assinatura(path: Path, *, copiar: bool) -> Profile:
+    prometido = _cru_prometido(path)
+    if prometido is not None:
+        return perfil_do_cru(prometido)
+    return _PERFIS_PELA_ASSINATURA.ler(
+        path, trava=partial(_trava_da_leitura, path), copiar=copiar)
 
 
 def _decodificar_o_perfil(path: Path) -> Profile:
@@ -2628,7 +2726,7 @@ def perfis_para_consulta() -> list[Profile]:
     _maybe_seed_presets()
     _talvez_semear_jogos()
     pasta = str(profiles_dir(ensure=True))
-    ficha = _a_ficha_da_pasta_dos_perfis(pasta)
+    ficha = None if _PERFIS_PROMETIDOS else _a_ficha_da_pasta_dos_perfis(pasta)
     guardada = _LISTA_PELA_FICHA[0]
     if ficha is not None and guardada is not None and guardada[0] == (pasta, ficha):
         return list(guardada[1])
@@ -2663,15 +2761,14 @@ def _ler_todos_os_perfis(*, copiar: bool) -> list[Profile]:
     profiles: list[Profile] = []
     pela_assinatura = _ode.armado() or _LEITURA_LIGADA_PELO_PROCESSO
     vistos: list[str] = []
-    for path in sorted(directory.glob("*.json")):
+    for path in _arquivos_dos_perfis(directory):
         try:
             if pela_assinatura:
                 vistos.append(str(path))
-                profiles.append(_PERFIS_PELA_ASSINATURA.ler(
-                    path, trava=partial(_trava_da_leitura, path), copiar=copiar))
+                profiles.append(_ler_pela_assinatura(path, copiar=copiar))
                 continue
             with _trava_da_leitura(path):
-                raw = json.loads(path.read_text(encoding="utf-8"))
+                raw = _cru_prometido(path) or json.loads(path.read_text(encoding="utf-8"))
             profiles.append(perfil_do_cru(raw))
         except _PROFILE_DECODE_ERRORS as exc:
             _avisa_perfil_invalido(path, exc)
@@ -2978,6 +3075,15 @@ def save_profile(
     profile: Profile, *, origem: str | None = None, enxuto: bool = False
 ) -> Path:
     path = _profile_path(profile)
+    if no_fio_do_laco():
+        _prometer_o_perfil(path, profile, origem, enxuto)
+        return path
+    _cumprir_o_perfil(path)
+    _gravar_o_perfil(path, profile, origem, enxuto)
+    return path
+
+
+def _gravar_o_perfil(path: Path, profile: Profile, origem: str | None, enxuto: bool) -> None:
     with _trava_do_perfil(path):
         anterior = _bytes_se_existe(path)
         profile = _sobre_o_que_esta_no_disco(path, profile, anterior, enxuto=enxuto)
@@ -2995,7 +3101,6 @@ def save_profile(
         _atomic_write_json(path, payload)
         _guardar_a_base(path, _assinatura(os.stat(path)), json.loads(novos))
     _registrar_gravacao(profile, path, anterior, backup, origem, novos, igual=igual)
-    return path
 
 
 def _registrar_gravacao(
@@ -3058,6 +3163,7 @@ def restaurar_do_historico(
         ) from exc
 
     alvo = profiles_dir(ensure=True) / f"{slug}.json"
+    _cumprir_o_perfil(alvo)
     with FileLock(str(_lock_path(alvo))):
         atual = _bytes_se_existe(alvo)
         if atual is not None:
@@ -3083,6 +3189,7 @@ def delete_profile(identifier: str) -> Path:
     candidate = arquivo_do_perfil(identifier, pasta)
     if candidate is None or candidate.parent != pasta:
         raise FileNotFoundError(f"perfil não encontrado: {identifier}")
+    _cumprir_o_perfil(candidate)
     nome = candidate.stem
     with contextlib.suppress(*_PROFILE_DECODE_ERRORS, PerfilDeVersaoMaisNovaError, OSError):
         nome = _read_profile(candidate).name

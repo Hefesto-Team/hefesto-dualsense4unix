@@ -140,6 +140,70 @@
       "de": "    \"som_radio_pausa_reposta\": (\"quadros\",),\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "o perfil gravado no laço vai ao gravador, e não ao disco",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "    if no_fio_do_laco():\n        _prometer_o_perfil(",
+      "para": "    if False:\n        _prometer_o_perfil(",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "quem lê o perfil no laço vê a gravação prometida",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "    return None if prometido is None else copy.deepcopy(prometido.cru)\n",
+      "para": "    return None\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a promessa seguinte herda a base da que espera",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "            lida if antes is None else antes.base, copy_context())\n",
+      "para": "            lida, copy_context())\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a recusa do disco ao perfil adiado vai ao diário",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "            logger.warning(\"perfil_nao_gravado\", arquivo=path.name, err=str(exc))\n",
+      "para": "            del exc\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a declaração da máquina gravada no laço vai ao gravador",
+      "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+      "de": "    if no_fio_do_laco():\n        return _prometer_a_mudanca(mudanca)\n",
+      "para": "    if False:\n        return _prometer_a_mudanca(mudanca)\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a migração da declaração no boot vai ao gravador",
+      "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+      "de": "    if no_fio_do_laco():\n        gravar_sem_parar_o_laco(\n            f\"maquina-migrada",
+      "para": "    if False:\n        gravar_sem_parar_o_laco(\n            f\"maquina-migrada",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "quem lê a declaração no laço vê a gravação prometida",
+      "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+      "de": "        if prometida is not None:\n            return dict(",
+      "para": "        if False:\n            return dict(",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o Freestyle que falta renasce pelo gravador, e não no laço",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        gravar_sem_parar_o_laco(\"freestyle-que-falta\", _semear_o_freestyle)\n",
+      "para": "        _semear_o_freestyle()\n",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],

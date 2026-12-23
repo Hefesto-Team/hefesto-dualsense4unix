@@ -2058,6 +2058,23 @@ def _o_dono_do_bluez_de_verdade_nao_atravessa() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def _o_laco_do_servico_nao_grava_no_disco(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    from hefesto_dualsense4unix.utils import escrita_inteira
+
+    dizer, achadas = escrita_inteira._dizer_a_escrita_no_laco, []
+
+    def olhar(alvo: str, quadro: types.FrameType) -> None:
+        if "/hefesto_dualsense4unix/" in quadro.f_code.co_filename:
+            achadas.append(f"{alvo} por {Path(quadro.f_code.co_filename).name}:{quadro.f_lineno}")
+        dizer(alvo, quadro)
+
+    monkeypatch.setattr(escrita_inteira, "_dizer_a_escrita_no_laco", olhar)
+    yield
+    if achadas:
+        pytest.fail(f"escrita no disco no fio do laço do serviço: {achadas}", pytrace=False)
+
+
+@pytest.fixture(autouse=True)
 def _nenhum_registro_de_identidade_atravessa() -> Iterator[None]:
     _descartar_registro_de_identidade()
     yield

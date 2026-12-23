@@ -23,6 +23,8 @@ from hefesto_dualsense4unix.integrations import curas_da_casa as curas
 from hefesto_dualsense4unix.integrations import dualsense_bt_audio as bt
 from hefesto_dualsense4unix.integrations import tela_do_jogo
 from hefesto_dualsense4unix.integrations import vigia_do_jogo_novo as vigia
+from hefesto_dualsense4unix.profiles import loader
+from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.utils import escrita_inteira, maquina, xdg_paths
 from hefesto_dualsense4unix.utils import logging_config as lc
 from hefesto_dualsense4unix.utils import o_que_se_baixa as tabela
@@ -1207,6 +1209,136 @@ def test_a_escolha_do_perfil_nao_espera_o_disco_no_fio_do_laco(
     assert not (casa_das_mascaras / "active_profile.txt").exists()
     assert {".marca", ".coop_optout_migrated"} <= {a.name for a in casa_das_mascaras.iterdir()}
     assert disco_preso.fsync_fora == [], "o fsync da escolha vai ao fio da durabilidade"
+
+
+@pytest.fixture
+def pasta_dos_perfis(casa_das_mascaras: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    pasta = casa_das_mascaras / "profiles"
+    pasta.mkdir(parents=True)
+    monkeypatch.setattr(loader, "profiles_dir", lambda ensure=False: pasta)
+    monkeypatch.setattr(loader, "_maybe_seed_presets", lambda: None)
+    monkeypatch.setattr(loader, "_talvez_semear_jogos", lambda: None)
+    return pasta
+
+
+def _perfil(prioridade: int, nome: str = "Perfil A") -> Profile:
+    return Profile(name=nome, match=MatchAny(), priority=prioridade)
+
+
+def test_o_perfil_gravado_no_laco_nao_espera_o_disco(
+    pasta_dos_perfis: Path, disco_preso: _DiscoPreso
+) -> None:
+    arquivo = pasta_dos_perfis / "perfil_a.json"
+    loader.save_profile(_perfil(1))
+    disco_preso.gravados.clear()
+
+    async def gravar() -> tuple[Any, ...]:
+        loader.save_profile(_perfil(2))
+        loader.save_profile(_perfil(5, "Perfil B"))
+        lido = loader.load_profile("Perfil A")
+        loader.mudar_o_perfil("Perfil A", lambda p: (p.model_copy(update={"priority": p.priority + 1}), None))
+        return lido.priority, [(p.name, p.priority) for p in loader.load_all_profiles()], arquivo.read_text()
+
+    lido, todos, no_disco = asyncio.run(gravar())
+    assert disco_preso.no_laco == [], "o laço esperou o disco para gravar o perfil"
+    assert lido == 2 and todos == [("Perfil A", 3), ("Perfil B", 5)], "quem lê vê a troca antes do disco"
+    assert json.loads(no_disco)["priority"] == 1
+    disco_preso.solto.set()
+    assert escrita_inteira.esperar_a_fila(10.0), "o desligar do serviço espera a última gravação"
+    assert not loader._PERFIS_PROMETIDOS
+    assert [p.priority for p in loader.load_all_profiles()] == [3, 5], "a última gravação fica no disco"
+    assert disco_preso.fsync_fora == []
+
+
+def test_o_perfil_que_o_laco_adia_nao_pisa_quem_gravou_no_meio(
+    pasta_dos_perfis: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    arquivo = pasta_dos_perfis / "perfil_a.json"
+    loader.save_profile(_perfil(1))
+
+    async def gravar(prioridade: int) -> None:
+        perfil = loader.load_profile("Perfil A")
+        loader.save_profile(perfil.model_copy(update={"priority": prioridade}))
+
+    with loader._trava_do_perfil(arquivo):
+        asyncio.run(gravar(7))
+        arquivo.write_text(json.dumps({**json.loads(arquivo.read_text()), "teclado_emulado": True}))
+    assert escrita_inteira.esperar_a_fila(10.0)
+    lido = loader.load_profile("Perfil A")
+    assert (lido.priority, lido.teclado_emulado) == (7, True)
+
+    async def duas_seguidas() -> None:
+        await gravar(8)
+        loader.mudar_o_perfil("Perfil A", lambda p: (p.model_copy(update={"teclado_emulado": False}), None))
+
+    with loader._trava_do_perfil(arquivo):
+        asyncio.run(duas_seguidas())
+    assert escrita_inteira.esperar_a_fila(10.0)
+    lido = loader.load_profile("Perfil A")
+    assert (lido.priority, lido.teclado_emulado) == (8, False)
+
+    def recusa(*_a: Any, **_k: Any) -> None:
+        raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr(loader, "escrever_inteiro", recusa)
+    with structlog.testing.capture_logs() as diario:
+        asyncio.run(gravar(9))
+        assert escrita_inteira.esperar_a_fila(10.0)
+    assert loader.load_profile("Perfil A").priority == 8, "a recusa adiada não mente"
+    assert [r["arquivo"] for r in diario if r["event"] == "perfil_nao_gravado"] == ["perfil_a.json"]
+
+
+def test_o_freestyle_que_falta_renasce_fora_do_fio_do_laco(
+    pasta_dos_perfis: Path, disco_preso: _DiscoPreso
+) -> None:
+    async def faltar() -> None:
+        loader._o_freestyle_renasce_se_faltar()
+
+    asyncio.run(faltar())
+    assert disco_preso.no_laco == [], "o laço esperou o disco para o Freestyle renascer"
+    disco_preso.solto.set()
+    assert escrita_inteira.esperar_a_fila(10.0)
+    assert (pasta_dos_perfis / loader.ARQUIVO_DO_PADRAO).is_file()
+
+
+def test_a_declaracao_da_maquina_no_laco_nao_espera_o_disco(
+    casa_das_mascaras: Path, disco_preso: _DiscoPreso, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    arquivo = maquina.caminho_da_maquina()
+    velho = {maquina.VERSION_FIELD: maquina.MAQUINA_SCHEMA_VERSION, "luz": {}, "perfil_por_jogo": {"steam": True}}
+    arquivo.write_text(json.dumps(velho))
+    chaves = [maquina.chave_do_controle(mac) for mac in MACS[:2]]
+
+    async def declarar() -> tuple[dict[str, bool], dict[str, str], str]:
+        escolha = maquina.carregar_maquina().perfil_por_jogo
+        for nome in ("Azul", "Verde"):
+            assert maquina.gravar_o_nome_do_controle(MACS[0], nome)
+        assert maquina.gravar_o_nome_do_controle(MACS[1], "Rosa")
+        return escolha, maquina.nomes_dos_controles(maquina.carregar_maquina()), arquivo.read_text()
+
+    escolha, nomes, no_disco = asyncio.run(declarar())
+    assert disco_preso.no_laco == [], "o laço esperou o disco para gravar a declaração da máquina"
+    assert escolha == {"steam": True} and nomes == dict(zip(chaves, ("Verde", "Rosa"), strict=True))
+    assert json.loads(no_disco) == velho
+    disco_preso.solto.set()
+    assert escrita_inteira.esperar_a_fila(10.0)
+    assert not maquina._O_QUE_VAI_AO_DISCO
+    gravado = json.loads(arquivo.read_text())
+    assert "luz" not in gravado and maquina.nomes_dos_controles(maquina.carregar_maquina()) == nomes
+
+    def recusa(*_a: Any, **_k: Any) -> None:
+        raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr(maquina, "escrever_inteiro", recusa)
+
+    async def recusada() -> bool:
+        return maquina.gravar_o_nome_do_controle(MACS[0], "Preto")
+
+    with structlog.testing.capture_logs() as diario:
+        assert asyncio.run(recusada())
+        assert escrita_inteira.esperar_a_fila(10.0)
+    assert maquina.nomes_dos_controles(maquina.carregar_maquina()) == nomes
+    assert any(r["event"] == "maquina_nao_gravada" for r in diario)
 
 
 def test_quem_ainda_escreve_no_fio_do_laco_vai_ao_diario(
