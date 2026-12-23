@@ -548,9 +548,9 @@ async def test_a_janela_do_jogo_troca_o_perfil_no_aviso_mais_o_debounce(perfis: 
     await asyncio.sleep(0.2)
     janela["wm_class"] = "Doom"
     despertar.avisar()
-    gasto = await _ate(lambda: sw._current_profile == "doom", 2.0)
+    gasto = await _ate(lambda: sw._current_profile == "doom", 2 * TETO_DO_AVISO_S)
     await _parar(sw)
-    assert sw._current_profile == "doom" and gasto < 0.3 + TETO_S
+    assert sw._current_profile == "doom" and gasto < 0.3 + TETO_DO_AVISO_S
 
 
 def test_o_debounce_de_saida_vira_o_prazo_da_espera(perfis: Path) -> None:
