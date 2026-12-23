@@ -269,6 +269,10 @@ class UinputMouseDevice:
             logger.info("uinput_mouse_created", name=self.name)
             return True
         except Exception as exc:
+            from hefesto_dualsense4unix.integrations.uinput_gamepad import o_no_espera_o_login
+
+            if o_no_espera_o_login(self.name):
+                return False
             logger.warning("uinput_mouse_create_failed", err=str(exc))
             return False
 

@@ -18465,43 +18465,54 @@ def test_a_recriacao_na_ordem_para_cada_pad_sem_estacionar_o_gadget(
         f"{O_RECONECTAR_RECRIA_NA_ORDEM}: pad estacionado, o jogo não o revê na ordem")
 
 
-@pytest.mark.parametrize("flavor", ["xbox", "dualsense", "nintendo"])
+@pytest.mark.parametrize("qual", ["xbox", "dualsense", "nintendo", "mouse", "teclado"])
 def test_o_uinput_sem_acl_antes_do_login_espera_e_nasce_quando_a_acl_chega(
-    monkeypatch, tmp_path, flavor
+    monkeypatch, tmp_path, qual
 ):
     import evdev
 
-    from hefesto_dualsense4unix.integrations import a_acl_do_login
+    from hefesto_dualsense4unix.integrations import a_acl_do_login, uinput_keyboard, uinput_mouse
     from hefesto_dualsense4unix.integrations import uinput_gamepad as ug
 
     no = tmp_path / "uinput"
     no.write_bytes(b"")
     no.chmod(0o400)
     estado = ["lingering"]
-    criados: list[str] = []
+    criados = []
 
-    def _uinput(*_a: Any, name: str, **_k: Any) -> Any:
+    def _uinput(*_a, name, **_k):
         if not os.access(no, os.W_OK):
             raise evdev.UInputError(f'"{no}" cannot be opened for writing')
         criados.append(name)
-        return SimpleNamespace(fd=-1, close=lambda: None)
+        return SimpleNamespace(fd=-1, close=lambda: None, destroy=lambda: None,
+                               emit=lambda *_a, **_k: None, syn=lambda: None)
 
-    monkeypatch.setattr(ug, "fake_mode_enabled", lambda: False)
+    python_uinput = types.ModuleType("uinput")
+    python_uinput.__getattr__ = lambda nome: nome
+    python_uinput.Device = _uinput
+    monkeypatch.setitem(sys.modules, "uinput", python_uinput)
+    for modulo in (ug, uinput_mouse, uinput_keyboard):
+        monkeypatch.setattr(modulo, "fake_mode_enabled", lambda: False)
     monkeypatch.setattr(ug, "NO_DO_UINPUT", str(no))
     monkeypatch.setattr(evdev, "UInput", _uinput)
     monkeypatch.setattr(a_acl_do_login, "_estado_da_conta", lambda _uid: estado[0])
-    pad = ug.UinputGamepad.for_flavor(flavor)
+    falhas, nasceu, no_virtual = {
+        "mouse": (["uinput_mouse_create_failed"], "uinput_mouse_created",
+                  uinput_mouse.UinputMouseDevice()),
+        "teclado": (["uinput_keyboard_create_failed"], "keyboard_emulator_opened",
+                    uinput_keyboard.UinputKeyboardDevice()),
+    }.get(qual) or (["uinput_device_create_failed"] * 2, "uinput_device_created",
+                    ug.UinputGamepad.for_flavor(qual))
 
     with structlog.testing.capture_logs() as diario:
-        assert pad.start() is False
+        assert no_virtual.start() is False
         estado[0] = "active"
-        assert pad.start() is False
+        assert no_virtual.start() is False
         no.chmod(0o600)
-        assert pad.start() is True
+        assert no_virtual.start() is True
     eventos = [linha["event"] for linha in diario]
 
-    assert eventos[:3] == [
-        "uinput_espera_o_login", "uinput_device_create_failed", "uinput_device_create_failed"]
+    assert eventos[:1 + len(falhas)] == ["uinput_espera_o_login", *falhas]
     assert diario[0]["estado"] == "lingering" and diario[0]["no"] == str(no)
-    assert eventos[-1] == "uinput_device_created" and criados == [pad.name]
-    pad.stop()
+    assert eventos[-1] == nasceu and criados == [no_virtual.name]
+    no_virtual.stop()

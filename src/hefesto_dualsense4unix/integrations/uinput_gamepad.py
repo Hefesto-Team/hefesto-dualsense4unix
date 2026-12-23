@@ -128,13 +128,16 @@ def _uinput_herdado(fd: int, nome: str) -> Any | None:
     return device
 
 
-def _o_no_espera_o_login() -> str | None:
+def o_no_espera_o_login(nome: str) -> bool:
     from hefesto_dualsense4unix.integrations.a_acl_do_login import _estado_da_conta
 
     if not os.path.exists(NO_DO_UINPUT) or os.access(NO_DO_UINPUT, os.W_OK):
-        return None
+        return False
     estado = _estado_da_conta(os.getuid())
-    return None if estado in (None, "active") else estado
+    if estado in (None, "active"):
+        return False
+    logger.info("uinput_espera_o_login", no=NO_DO_UINPUT, estado=estado, name=nome)
+    return True
 
 
 def _fechar_o_no(device: Any, no_deposito: str | None) -> None:
@@ -614,10 +617,7 @@ class UinputGamepad:
                 max_effects=MAX_FF_EFFECTS if with_ff else 0,
             )
         except Exception as exc:
-            estado = _o_no_espera_o_login()
-            if estado is not None:
-                logger.info("uinput_espera_o_login", no=NO_DO_UINPUT, estado=estado,
-                            name=self.name)
+            if o_no_espera_o_login(self.name):
                 return _ESPERA_O_LOGIN
             logger.warning("uinput_device_create_failed", err=str(exc), ff=with_ff)
             return None

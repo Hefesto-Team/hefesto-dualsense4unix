@@ -485,10 +485,24 @@
    "sairam": []
   },
   {
-   "o_que": "o uinput sem a permissão antes do login espera em vez de falhar",
+   "o_que": "o uinput sem a permissão antes do login espera em vez de falhar, no pad, no mouse e no teclado",
    "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
-   "de": "            if estado is not None:\n                logger.info(\"uinput_espera_o_login\"",
-   "para": "            if False:\n                logger.info(\"uinput_espera_o_login\"",
+   "de": "    if estado in (None, \"active\"):\n        return False\n    logger.info(\"uinput_espera_o_login\"",
+   "para": "    if True:\n        return False\n    logger.info(\"uinput_espera_o_login\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o mouse sem a permissão antes do login acusa falha em vez de esperar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_mouse.py",
+   "de": "            if o_no_espera_o_login(self.name):\n                return False\n            logger.warning(\"uinput_mouse_create_failed\"",
+   "para": "            if False:\n                return False\n            logger.warning(\"uinput_mouse_create_failed\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o teclado sem a permissão antes do login acusa falha em vez de esperar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_keyboard.py",
+   "de": "            if o_no_espera_o_login(self.name):\n                return False\n            logger.warning(\"uinput_keyboard_create_failed\"",
+   "para": "            if False:\n                return False\n            logger.warning(\"uinput_keyboard_create_failed\"",
    "antigos": []
   }
  ],

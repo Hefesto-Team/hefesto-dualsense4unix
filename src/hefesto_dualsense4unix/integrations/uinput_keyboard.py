@@ -114,6 +114,10 @@ class UinputKeyboardDevice:
             logger.info("keyboard_emulator_opened", name=self.name)
             return True
         except Exception as exc:
+            from hefesto_dualsense4unix.integrations.uinput_gamepad import o_no_espera_o_login
+
+            if o_no_espera_o_login(self.name):
+                return False
             logger.warning("uinput_keyboard_create_failed", err=str(exc))
             return False
 
