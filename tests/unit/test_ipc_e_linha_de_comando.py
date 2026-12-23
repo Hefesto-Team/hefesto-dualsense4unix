@@ -1,89 +1,72 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
 import pytest
-from typer.testing import CliRunner
-from hefesto_dualsense4unix.cli.app import app
-from hefesto_dualsense4unix.profiles import loader as loader_module
 import contextlib
 import socket
 import tempfile
 import threading
-from collections.abc import Iterator
-from hefesto_dualsense4unix.app import ipc_bridge
-from hefesto_dualsense4unix.cli import cmd_profile
-from hefesto_dualsense4unix.cli import cmd_tray
-from hefesto_dualsense4unix.cli import ipc_client as ipc_client_mod
 import asyncio
 import sys
 import time
+import io
+import os
+import types
+import structlog
+import logging
+import subprocess
+import typer
+from pathlib import Path
+from typing import Any, ClassVar
+from typer.testing import CliRunner
+from hefesto_dualsense4unix.cli.app import app
+from hefesto_dualsense4unix.profiles import loader as loader_module
+from collections.abc import Iterator, AsyncIterator, Mapping
+from hefesto_dualsense4unix.app import ipc_bridge, ipc_bridge as bridge
+from hefesto_dualsense4unix.cli import (
+    cmd_profile, cmd_tray, ipc_client as ipc_client_mod, chamada_ao_servico, cmd_native, cmd_coop,
+    cmd_mic, ipc_client,
+)
 from types import SimpleNamespace
-from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
-from hefesto_dualsense4unix.daemon.lifecycle import Daemon
-from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
-from hefesto_dualsense4unix.integrations import bluez_dbus as bd
+from hefesto_dualsense4unix.daemon.ipc_server import (
+    IpcServer, CODE_INVALID_REQUEST, MAX_PAYLOAD_BYTES, CODE_INVALID_PARAMS,
+)
+from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
+from hefesto_dualsense4unix.integrations import bluez_dbus as bd, leitor_do_estado as leitor
 from hefesto_dualsense4unix.integrations.central_do_radio import CentralDoRadio
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.testing import FakeController
-from tests.unit import bluez_de_mentira as bm
-import io
-import os
+from tests.unit import (
+    bluez_de_mentira as bm, apoio_a_marca_da_cor_nao_some as marca,
+    apoio_as_modificacoes_rodam_fora_do_daemon as _base,
+)
 from rich.console import Console
 from structlog.testing import capture_logs
 from hefesto_dualsense4unix.app.actions import daemon_actions
-from hefesto_dualsense4unix.cli import chamada_ao_servico
-from hefesto_dualsense4unix.cli import cmd_native
-from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
-from hefesto_dualsense4unix.daemon.ipc_handlers import diz_se_guardou
+from hefesto_dualsense4unix.daemon.ipc_handlers import (
+    IpcHandlersMixin, diz_se_guardou, CAMADA_DA_EXTENSAO,
+)
 from hefesto_dualsense4unix.daemon.state_store import StateStore
-from hefesto_dualsense4unix.utils import session
-from hefesto_dualsense4unix.utils import xdg_paths
-from hefesto_dualsense4unix.cli.ipc_client import IpcError
-import types
-from typing import ClassVar
-from unittest.mock import MagicMock
-from unittest.mock import patch
-from hefesto_dualsense4unix.cli import cmd_coop
-from tests.unit import apoio_a_marca_da_cor_nao_some as marca
-from pydualsense.pydualsense import DSAudio
-from pydualsense.pydualsense import DSLight
-from pydualsense.pydualsense import DSTrigger
+from hefesto_dualsense4unix.utils import session, xdg_paths
+from hefesto_dualsense4unix.cli.ipc_client import IpcError, IpcClient
+from unittest.mock import MagicMock, patch
+from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
 from hefesto_dualsense4unix.core import backend_pydualsense as bp
-from hefesto_dualsense4unix.core.controller import OutputSpec
-from hefesto_dualsense4unix.daemon import lifecycle as lc
-from hefesto_dualsense4unix.daemon.ipc_handlers import CAMADA_DA_EXTENSAO
+from hefesto_dualsense4unix.core.controller import OutputSpec, ControllerState
+from hefesto_dualsense4unix.daemon import lifecycle as lc, ipc_handlers, ipc_server
 from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
-from hefesto_dualsense4unix.daemon.udp_server import RateLimiter
-from hefesto_dualsense4unix.daemon.udp_server import UdpHandler
-from collections.abc import AsyncIterator
-import structlog
-from hefesto_dualsense4unix.daemon.ipc_server import CODE_INVALID_REQUEST
-from hefesto_dualsense4unix.daemon.ipc_server import MAX_PAYLOAD_BYTES
-import logging
-from hefesto_dualsense4unix.integrations import leitor_do_estado as leitor
-from tests.unit.test_extensoes import VALOR
-from tests.unit.test_extensoes import filho  # noqa: F401
-from collections.abc import Mapping
-from hefesto_dualsense4unix.cli.ipc_client import IpcClient
-from hefesto_dualsense4unix.core.controller import ControllerState
+from hefesto_dualsense4unix.daemon.udp_server import RateLimiter, UdpHandler
+from tests.unit.test_extensoes import VALOR, filho  # noqa: F401
 from hefesto_dualsense4unix.core.events import EventBus
-from hefesto_dualsense4unix.daemon import ipc_handlers
-from hefesto_dualsense4unix.daemon import ipc_server
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.mods.porta import Porta
-from tests.unit import apoio_as_modificacoes_rodam_fora_do_daemon as _base
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
-from hefesto_dualsense4unix.cli import cmd_mic
-import subprocess
 from contextlib import asynccontextmanager
-import typer
-from hefesto_dualsense4unix.cli import ipc_client
-from hefesto_dualsense4unix.daemon.ipc_server import CODE_INVALID_PARAMS
-from hefesto_dualsense4unix.tui.widgets import BatteryMeter
-from hefesto_dualsense4unix.tui.widgets import StickPreview
-from hefesto_dualsense4unix.tui.widgets import TriggerBar
+from hefesto_dualsense4unix.tui.widgets import BatteryMeter, StickPreview, TriggerBar
+from hefesto_dualsense4unix.core import backend_pydualsense
+from hefesto_dualsense4unix.utils import escrita_inteira
+import hefesto_dualsense4unix.app.ipc_bridge as bridge
+import re
 
 
 runner = CliRunner()
@@ -100,7 +83,6 @@ def pasta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         return alvo
 
     monkeypatch.setattr(loader_module, "profiles_dir", _profiles_dir)
-    from hefesto_dualsense4unix.utils import session, xdg_paths
 
     cfg = tmp_path / "config"
     cfg.mkdir()
@@ -124,7 +106,6 @@ def ipc(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
         chamadas.append((method, dict(params or {})))
         return {"active_profile": (params or {}).get("name")}
 
-    import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     monkeypatch.setattr(bridge, "_run_call", _run_call)
     return chamadas
@@ -213,7 +194,6 @@ def test_o_create_por_cima_do_perfil_de_mesmo_nome_pede_force(pasta: Path) -> No
 def test_o_save_do_perfil_de_mesmo_nome_segue_atualizando(
         pasta: Path, ipc: list[tuple[str, dict[str, Any]]]) -> None:
     _original(pasta)
-    from hefesto_dualsense4unix.utils import xdg_paths
 
     (xdg_paths.config_dir(ensure=True) / "active_profile.txt").write_text(
         "Corrida\n", encoding="utf-8")
@@ -234,8 +214,10 @@ ESTADO = {"connected": True, "transport": "usb", "active_profile": "p", "battery
 
 
 class _Servidor:
-    def __init__(self, caminho: Path, modo: str) -> None:
-        self.modo = modo
+    def __init__(self, caminho: Path, modo: str = "", estado: dict[str, Any] | None = None) -> None:
+        self.modo, self.estado = modo, estado
+        self.conexoes = 0
+        self.pedidos: list[str] = []
         self._parar = threading.Event()
         self._abertas: list[socket.socket] = []
         self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -268,6 +250,7 @@ class _Servidor:
                 continue
             except OSError:
                 return
+            self.conexoes += 1
             threading.Thread(target=self._atender, args=(conexao,), daemon=True).start()
 
     def parar(self) -> None:
@@ -295,7 +278,6 @@ class _Backend:
         return False
 
     def read_state(self) -> Any:
-        from types import SimpleNamespace
 
         return SimpleNamespace(connected=False, transport="usb", battery_pct=0)
 
@@ -305,7 +287,6 @@ class _Backend:
 
 @pytest.fixture
 def cena(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
-    from hefesto_dualsense4unix.core import backend_pydualsense
     from hefesto_dualsense4unix.profiles.loader import save_profile
     from hefesto_dualsense4unix.profiles.schema import MatchManual, Profile
 
@@ -916,7 +897,6 @@ def mock_ipc(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             return resp(method, params)
         return resp
 
-    import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     monkeypatch.setattr(bridge, "_run_call", fake_run_call)
     return registry
@@ -926,17 +906,11 @@ def test_target_numero_mapeia_para_indice_zero_based(mock_ipc: dict[str, Any]) -
     mock_ipc["response"] = {"status": "ok", "target_index": 1}
     result = runner.invoke(app, ["controller", "target", "2"])
     assert result.exit_code == 0
-    assert mock_ipc["calls"] == [
-        ("daemon.state_full", {}),
-        ("controller.target.set", {"index": 1}),
-    ]
+    assert mock_ipc["calls"] == [("daemon.state_full", {}), ("controller.target.set", {"index": 1})]
     assert "Controle 2" in result.output
 
 
-def test_target_mapeia_slot_para_indice_quando_divergem(
-    mock_ipc: dict[str, Any],
-) -> None:
-
+def test_target_mapeia_slot_para_indice_quando_divergem(mock_ipc: dict[str, Any]) -> None:
     def responder(method: str, params: dict[str, Any] | None) -> Any:
         if method == "daemon.state_full":
             return {
@@ -959,9 +933,7 @@ def test_target_slot_nao_conectado_erro_claro(mock_ipc: dict[str, Any]) -> None:
     def responder(method: str, params: dict[str, Any] | None) -> Any:
         if method == "daemon.state_full":
             return {
-                "controllers": [
-                    {"index": 0, "connected": True, "player_slot": 2},
-                ],
+                "controllers": [{"index": 0, "connected": True, "player_slot": 2}],
                 "output_target_index": None,
             }
         return {"status": "ok", "target_index": 0}
@@ -1012,13 +984,7 @@ def test_list_mostra_controles_e_alvo(mock_ipc: dict[str, Any]) -> None:
 def test_list_rotula_pelo_slot_quando_presente(mock_ipc: dict[str, Any]) -> None:
     mock_ipc["response"] = {
         "controllers": [
-            {
-                "index": 0,
-                "connected": True,
-                "transport": "bt",
-                "is_primary": True,
-                "player_slot": 2,
-            },
+            {"index": 0, "connected": True, "transport": "bt", "is_primary": True, "player_slot": 2},
             {"index": 1, "connected": True, "transport": "usb", "player_slot": 1},
         ],
         "output_target_index": 0,
@@ -1062,10 +1028,10 @@ def test_o_inventario_lista_o_pro_pelo_cabo_e_pelo_radio(mock_ipc: dict[str, Any
     assert result.exit_code == 0
     assert mock_ipc["calls"][-1] == ("controller.list", {"external": True})
     linhas = [linha.strip() for linha in result.output.splitlines() if "057e:2009" in linha]
-    assert linhas == [
+    assert (linhas == [
         "Pro Controller — 057e:2009 — USB — driver nintendo",
         "Pro Controller — 057e:2009 — BLUETOOTH — driver nintendo",
-    ], f"plataforma.inventario: {result.output}"
+    ]), "plataforma.inventario"
 
 
 def test_mouse_on_sem_parametros(mock_ipc: dict[str, Any]) -> None:
@@ -1081,11 +1047,7 @@ def test_mouse_on_com_parametros(mock_ipc: dict[str, Any]) -> None:
     result = runner.invoke(app, ["mouse", "on", "--speed", "8", "--scroll-speed", "2"])
     assert result.exit_code == 0
     assert mock_ipc["calls"] == [
-        (
-            "mouse.emulation.set",
-            {"enabled": True, "speed": 8, "scroll_speed": 2, "origin": "manual"},
-        )
-    ]
+        ("mouse.emulation.set", {"enabled": True, "speed": 8, "scroll_speed": 2, "origin": "manual"})]
 
 
 def test_mouse_on_daemon_nao_habilitou(mock_ipc: dict[str, Any]) -> None:
@@ -1179,10 +1141,16 @@ def _make_fake_glib_module() -> types.ModuleType:
     return mod
 
 
+@contextlib.contextmanager
+def _chamada(**como: Any) -> Iterator[None]:
+    with patch("hefesto_dualsense4unix.app.ipc_bridge._run_call", **como), patch.dict(
+            "sys.modules", {"gi.repository": _make_fake_glib_module()}):
+        yield
+
+
 @pytest.fixture
 def _reset_glib_and_executor():
     _FakeGLib.reset()
-    import hefesto_dualsense4unix.app.ipc_bridge as bridge
     bridge._EXECUTOR = None
     yield
     if bridge._EXECUTOR is not None:
@@ -1192,7 +1160,6 @@ def _reset_glib_and_executor():
 
 @pytest.mark.usefixtures("_reset_glib_and_executor")
 def test_call_async_nao_bloqueia():
-    import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     bloqueio = threading.Event()
 
@@ -1202,10 +1169,7 @@ def test_call_async_nao_bloqueia():
 
     on_success = MagicMock(return_value=False)
 
-    with (
-        patch("hefesto_dualsense4unix.app.ipc_bridge._run_call", side_effect=_run_call_lento),
-        patch.dict("sys.modules", {"gi.repository": _make_fake_glib_module()}),
-    ):
+    with _chamada(side_effect=_run_call_lento):
         inicio = time.monotonic()
         bridge.call_async("daemon.state_full", None, on_success=on_success)
         duracao = time.monotonic() - inicio
@@ -1217,7 +1181,6 @@ def test_call_async_nao_bloqueia():
 
 @pytest.mark.usefixtures("_reset_glib_and_executor")
 def test_call_async_callback_sucesso():
-    import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     resultado_esperado = {"connected": True, "transport": "USB"}
     recebido: list = []
@@ -1226,10 +1189,7 @@ def test_call_async_callback_sucesso():
         recebido.append(val)
         return False
 
-    with (
-        patch("hefesto_dualsense4unix.app.ipc_bridge._run_call", return_value=resultado_esperado),
-        patch.dict("sys.modules", {"gi.repository": _make_fake_glib_module()}),
-    ):
+    with _chamada(return_value=resultado_esperado):
         bridge.call_async("daemon.state_full", None, on_success=on_success)
         if bridge._EXECUTOR:
             bridge._EXECUTOR.shutdown(wait=True)
@@ -1239,8 +1199,6 @@ def test_call_async_callback_sucesso():
 
 @pytest.mark.usefixtures("_reset_glib_and_executor")
 def test_call_async_callback_falha_ipc_error():
-    import hefesto_dualsense4unix.app.ipc_bridge as bridge
-    from hefesto_dualsense4unix.cli.ipc_client import IpcError
 
     erros: list = []
 
@@ -1254,16 +1212,8 @@ def test_call_async_callback_falha_ipc_error():
 
     excecao_esperada = IpcError(-1, "conexão timeout")
 
-    with (
-        patch("hefesto_dualsense4unix.app.ipc_bridge._run_call", side_effect=excecao_esperada),
-        patch.dict("sys.modules", {"gi.repository": _make_fake_glib_module()}),
-    ):
-        bridge.call_async(
-            "daemon.state_full",
-            None,
-            on_success=on_success,
-            on_failure=on_failure,
-        )
+    with _chamada(side_effect=excecao_esperada):
+        bridge.call_async("daemon.state_full", None, on_success=on_success, on_failure=on_failure)
         if bridge._EXECUTOR:
             bridge._EXECUTOR.shutdown(wait=True)
 
@@ -1273,7 +1223,6 @@ def test_call_async_callback_falha_ipc_error():
 
 @pytest.mark.usefixtures("_reset_glib_and_executor")
 def test_call_async_callback_falha_file_not_found():
-    import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     erros: list = []
 
@@ -1281,19 +1230,8 @@ def test_call_async_callback_falha_file_not_found():
         erros.append(exc)
         return False
 
-    with (
-        patch(
-            "hefesto_dualsense4unix.app.ipc_bridge._run_call",
-            side_effect=FileNotFoundError("socket não encontrado"),
-        ),
-        patch.dict("sys.modules", {"gi.repository": _make_fake_glib_module()}),
-    ):
-        bridge.call_async(
-            "daemon.state_full",
-            None,
-            on_success=lambda _: False,
-            on_failure=on_failure,
-        )
+    with _chamada(side_effect=FileNotFoundError("socket não encontrado")):
+        bridge.call_async("daemon.state_full", None, on_success=lambda _: False, on_failure=on_failure)
         if bridge._EXECUTOR:
             bridge._EXECUTOR.shutdown(wait=True)
 
@@ -1303,8 +1241,6 @@ def test_call_async_callback_falha_file_not_found():
 
 @pytest.mark.usefixtures("_reset_glib_and_executor")
 def test_call_async_timeout_honrado():
-    import hefesto_dualsense4unix.app.ipc_bridge as bridge
-    from hefesto_dualsense4unix.cli.ipc_client import IpcError
 
     falhas: list = []
 
@@ -1312,21 +1248,10 @@ def test_call_async_timeout_honrado():
         falhas.append(exc)
         return False
 
-    with (
-        patch(
-            "hefesto_dualsense4unix.app.ipc_bridge._run_call",
-            side_effect=IpcError(-1, "conexão timeout"),
-        ),
-        patch.dict("sys.modules", {"gi.repository": _make_fake_glib_module()}),
-    ):
+    with _chamada(side_effect=IpcError(-1, "conexão timeout")):
         inicio = time.monotonic()
-        bridge.call_async(
-            "daemon.state_full",
-            None,
-            on_success=lambda _: False,
-            on_failure=on_failure,
-            timeout_s=0.05,
-        )
+        bridge.call_async("daemon.state_full", None, on_success=lambda _: False, on_failure=on_failure,
+                          timeout_s=0.05)
         if bridge._EXECUTOR:
             bridge._EXECUTOR.shutdown(wait=True)
         duracao = time.monotonic() - inicio
@@ -1337,7 +1262,6 @@ def test_call_async_timeout_honrado():
 
 @pytest.mark.usefixtures("_reset_glib_and_executor")
 def test_run_in_thread_entrega_resultado():
-    import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     recebido: list = []
 
@@ -1354,7 +1278,6 @@ def test_run_in_thread_entrega_resultado():
 
 @pytest.mark.usefixtures("_reset_glib_and_executor")
 def test_run_in_thread_on_failure_em_excecao():
-    import hefesto_dualsense4unix.app.ipc_bridge as bridge
 
     erros: list = []
 
@@ -1425,9 +1348,7 @@ class TestABocaDeVerdade:
         self, monkeypatch: pytest.MonkeyPatch, coop: dict[str, Any]
     ) -> str:
         buffer = io.StringIO()
-        monkeypatch.setattr(
-            cmd_coop, "console", Console(file=buffer, width=200, no_color=True)
-        )
+        monkeypatch.setattr(cmd_coop, "console", Console(file=buffer, width=200, no_color=True))
 
         def fake_run_call(
             method: str,
@@ -1437,9 +1358,7 @@ class TestABocaDeVerdade:
             assert method == "daemon.state_full"
             return {"coop": coop}
 
-        monkeypatch.setattr(
-            "hefesto_dualsense4unix.app.ipc_bridge._run_call", fake_run_call
-        )
+        monkeypatch.setattr("hefesto_dualsense4unix.app.ipc_bridge._run_call", fake_run_call)
         resultado = runner.invoke(app, ["coop", "status"])
         assert resultado.exit_code == 0
         return buffer.getvalue()
@@ -1447,9 +1366,7 @@ class TestABocaDeVerdade:
     def test_status_imprime_as_duas_linhas(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        saida = self._rodar(
-            monkeypatch, {"enabled": True, "players": 1, "externals": 2}
-        )
+        saida = self._rodar(monkeypatch, {"enabled": True, "players": 1, "externals": 2})
         assert "jogadores pelo Hefesto: 1" in saida
         assert "controles conectados: 3, sendo 2 externos" in saida
 
@@ -1498,7 +1415,6 @@ def mesa(tmp_path):
 
 def _rodar_o_gesto(mesa: Any, metodo: str, params: dict[str, Any],
                    monkeypatch: pytest.MonkeyPatch) -> tuple[float, int, Any, int]:
-    from hefesto_dualsense4unix.utils import escrita_inteira
 
     escrita_inteira.esperar_a_fila(10.0)
     chamadas = {"fsync": 0, "replace": 0}
@@ -1541,7 +1457,6 @@ def _desfecho(corpo: Any) -> str:
 def test_o_gesto_que_grava_tem_o_prazo_de_quem_grava(
     mesa: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from hefesto_dualsense4unix.app import ipc_bridge
 
     linhas, curtos, gravaram = [], [], set()
     for metodo, params in GESTOS:
@@ -1586,7 +1501,6 @@ DEMORA_DO_LACO_S = 1.2
 
 
 def test_todo_metodo_do_registro_tem_o_prazo_da_sua_classe(mesa: Any) -> None:
-    from hefesto_dualsense4unix.app import ipc_bridge
 
     registro = set(mesa.server._handlers)
     proprios = set(ipc_bridge.TETOS) | {ipc_bridge.METODO_QUE_ESPERA_A_EXTENSAO}
@@ -1613,8 +1527,6 @@ def test_todo_metodo_do_registro_tem_o_prazo_da_sua_classe(mesa: Any) -> None:
 def test_o_gesto_sem_disco_nao_e_recusado_quando_o_servico_demora(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from hefesto_dualsense4unix.app import ipc_bridge
-    from hefesto_dualsense4unix.cli import ipc_client
     from tests.unit.apoio_o_prazo_de_cada_metodo_tem_um_dono import _ServicoLento
 
     caminho = tmp_path / "s"
@@ -1644,8 +1556,6 @@ def test_no_laco_da_tela_o_gesto_tem_o_prazo_curto_e_sai_mudo(
 ) -> None:
     from gi.repository import GLib
 
-    from hefesto_dualsense4unix.app import ipc_bridge
-    from hefesto_dualsense4unix.cli import ipc_client
     from tests.unit.apoio_o_prazo_de_cada_metodo_tem_um_dono import _ServicoLento
 
     caminho = tmp_path / "s"
@@ -1951,8 +1861,7 @@ async def test_a_cor_do_jogador_e_a_do_servico_sem_a_camada_da_extensao(mesa_i10
         {"rgb": [255, 0, 0], "uniq": MACS[0], "camada": CAMADA_DA_EXTENSAO}
     )
     assert ctl.resolved_led_for(MACS[0]) == (255, 0, 0)
-    assert ctl.resolved_led_for(MACS[0], camadas=False) == (9, 9, 200), (
-        A_COR_DO_JOGADOR_NAO_LE_A_EXTENSAO)
+    assert ctl.resolved_led_for(MACS[0], camadas=False) == (9, 9, 200)
     entradas = [{"uniq": u, "connected": True} for u in MACS[:2]]
     handlers._enrich_controllers_per_controller(entradas, None, entradas=False)
     assert entradas[0]["lightbar_rgb"] == [255, 0, 0]
@@ -2095,8 +2004,7 @@ async def test_o_rgbupdate_e_o_playerled_sem_endereco_do_udp_nao_param_o_laco(me
 
     def _mandar(tipo: str, parametros: list[int]) -> None:
         instrucao = {"type": tipo, "parameters": parametros}
-        udp.handle_datagram(
-            json.dumps({"instructions": [instrucao]}).encode(), ("127.0.0.1", 9))
+        udp.handle_datagram(json.dumps({"instructions": [instrucao]}).encode(), ("127.0.0.1", 9))
 
     async def mandar(fim: float) -> None:
         i = 0
@@ -2452,9 +2360,7 @@ async def test_par_ilegivel_vale_desconhecido_e_nao_atrasa(
         for _ in range(2):
             async with IpcClient.connect(servidor_i13.socket_path) as cliente:
                 inicio = time.perf_counter()
-                resposta = await cliente.call(
-                    "rumble.set", {"weak": 0, "strong": 0, "uniq": CABO}
-                )
+                resposta = await cliente.call("rumble.set", {"weak": 0, "strong": 0, "uniq": CABO})
                 assert time.perf_counter() - inicio < 1.0
             assert resposta["status"] in {"ok", "recusado"}
     nomes = [e["chamador"] for e in _linhas_de_vibracao(diario)]
@@ -2518,8 +2424,6 @@ def test_o_nome_do_interpretador_e_o_script_ou_o_modulo(
 
 
 def test_o_par_do_soquete_ilegivel_vale_none_sem_levantar() -> None:
-    import socket
-    from types import SimpleNamespace
 
     sem_soquete = SimpleNamespace(get_extra_info=lambda _chave: None)
     assert ipc_server._o_par_do_soquete(sem_soquete) is None
@@ -2544,7 +2448,6 @@ def sem_socket(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_so_o_socket_ausente_ou_recusado_diz_que_o_servico_parou(
     monkeypatch: pytest.MonkeyPatch, erro: OSError, comando: list[str]
 ) -> None:
-    from hefesto_dualsense4unix.app import ipc_bridge
 
     def _falha(*_a: object, **_k: object) -> None:
         raise erro
@@ -2595,19 +2498,8 @@ def _estado(n: int, l2: int = 0) -> dict[str, Any]:
     }
 
 
-class _Servico:
-    def __init__(self, caminho: Path, estado: dict[str, Any]) -> None:
-        self.estado = estado
-        self.conexoes = 0
-        self.pedidos: list[str] = []
-        self._parar = threading.Event()
-        self._abertas: list[socket.socket] = []
-        self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._sock.bind(str(caminho))
-        self._sock.listen(8)
-        self._sock.settimeout(0.1)
-        self._fio = threading.Thread(target=self._servir, daemon=True)
-        self._fio.start()
+class _Servico(_Servidor):
+    estado: dict[str, Any]
 
     def _atender(self, conexao: socket.socket) -> None:
         self._abertas.append(conexao)
@@ -2627,25 +2519,6 @@ class _Servico:
             with contextlib.suppress(OSError):
                 conexao.sendall(json.dumps(resposta).encode() + b"\n")
 
-    def _servir(self) -> None:
-        while not self._parar.is_set():
-            try:
-                conexao, _ = self._sock.accept()
-            except TimeoutError:
-                continue
-            except OSError:
-                return
-            self.conexoes += 1
-            threading.Thread(target=self._atender, args=(conexao,), daemon=True).start()
-
-    def parar(self) -> None:
-        self._parar.set()
-        self._fio.join(timeout=2.0)
-        for c in self._abertas:
-            with contextlib.suppress(OSError):
-                c.close()
-        self._sock.close()
-
 
 @pytest.fixture
 def servico(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
@@ -2655,7 +2528,7 @@ def servico(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     subidos: list[_Servico] = []
 
     def subir(n: int, l2: int = 0) -> _Servico:
-        subidos.append(_Servico(caminho, _estado(n, l2)))
+        subidos.append(_Servico(caminho, estado=_estado(n, l2)))
         return subidos[-1]
 
     try:
@@ -2682,9 +2555,7 @@ def test_o_status_mostra_uma_linha_por_controle(servico: Any, n: int) -> None:
     for i in range(n):
         assert NOMES[i] in texto.output
         assert f"{90 - 20 * i}%" in texto.output
-    assert texto.output.count("USB") == min(n, 2) and texto.output.count("BT") == max(n - 2, 0), (
-        "plataforma.inventario: cada controle diz o próprio transporte"
-    )
+    assert texto.output.count("USB") == min(n, 2) and texto.output.count("BT") == max(n - 2, 0), "plataforma.inventario"
 
 
 @pytest.mark.parametrize("n", [1, 4])
@@ -2738,7 +2609,6 @@ async def test_a_interface_de_terminal_mantem_uma_conexao_e_mostra_os_valores_vi
     servico: Any,
 ) -> None:
     from hefesto_dualsense4unix.tui.app import HefestoApp
-    from hefesto_dualsense4unix.tui.widgets import TriggerBar
 
     quatro = servico(4, l2=200)
 
@@ -2966,9 +2836,7 @@ def test_reconectar_manda_os_dois_passos_para_toda_mesa(daemon: Any, mesa: str) 
     falso = daemon({"coop.sync": {"ok": True}, "identity.renumber": {"ok": True}})
     assert cmd_tray._reconectar_os_controles() is True
     assert [m for m, _ in falso.chamadas] == ["coop.sync", "identity.renumber"]
-    assert falso.chamadas[0][1] == {PEDIDO_DE_RECONECTAR: True}, (
-        "D-2012-O-RECONECTAR-COM-O-JOGO-ABERTO-RECRIA-OS-PADS-NA-ORDEM"
-    )
+    assert falso.chamadas[0][1] == {PEDIDO_DE_RECONECTAR: True}
     daemon(erro=FileNotFoundError("sem socket"))
     assert cmd_tray._reconectar_os_controles() is False
 
@@ -3094,11 +2962,7 @@ def test_a_bandeja_sem_hospedeiro_diz_e_o_processo_fica(
     assert "StatusNotifierWatcher" in capsys.readouterr().out
 
 
-TRIGGER_MESA_VAZIA: dict[str, Any] = {
-    "status": "ok",
-    "aplicado_em": [],
-    "guardado_em": [],
-}
+TRIGGER_MESA_VAZIA: dict[str, Any] = {"status": "ok", "aplicado_em": [], "guardado_em": []}
 
 
 TRIGGER_UM_APLICOU_UM_GUARDOU: dict[str, Any] = {
@@ -3108,11 +2972,7 @@ TRIGGER_UM_APLICOU_UM_GUARDOU: dict[str, Any] = {
 }
 
 
-LED_MESA_VAZIA: dict[str, Any] = {
-    "status": "ok",
-    "aplicado_em": [],
-    "guardado_em": [],
-}
+LED_MESA_VAZIA: dict[str, Any] = {"status": "ok", "aplicado_em": [], "guardado_em": []}
 
 
 PLAYER_LEDS_GUARDADO: dict[str, Any] = {
@@ -3123,11 +2983,7 @@ PLAYER_LEDS_GUARDADO: dict[str, Any] = {
 }
 
 
-MIC_VOLUME_SEM_FONTE: dict[str, Any] = {
-    "status": "sem_fonte",
-    "fonte": None,
-    "volume": None,
-}
+MIC_VOLUME_SEM_FONTE: dict[str, Any] = {"status": "sem_fonte", "fonte": None, "volume": None}
 
 
 MIC_VOLUME_ROTA_GLOBAL: dict[str, Any] = {
@@ -3189,9 +3045,7 @@ class TestGatilhoEntregaOsDestinos:
     def test_mesa_vazia_chega_como_zero_destinos(self, daemon_diz) -> None:  # type: ignore[no-untyped-def]
         daemon_diz(TRIGGER_MESA_VAZIA)
 
-        ok, motivo, corpo = ipc_bridge.trigger_set_detalhado(
-            "left", "SimpleRigid", [5]
-        )
+        ok, motivo, corpo = ipc_bridge.trigger_set_detalhado("left", "SimpleRigid", [5])
 
         assert ok is True
         assert motivo is None
@@ -3252,11 +3106,7 @@ class TestGatilhoEntregaOsDestinos:
     def test_daemon_offline_nao_inventa_corpo(self, daemon_diz) -> None:  # type: ignore[no-untyped-def]
         daemon_diz(FileNotFoundError("socket ausente"))
 
-        assert ipc_bridge.trigger_set_detalhado("left", "Rigid", [2, 8]) == (
-            False,
-            None,
-            None,
-        )
+        assert ipc_bridge.trigger_set_detalhado("left", "Rigid", [2, 8]) == (False, None, None)
 
     def test_reset_entrega_os_mesmos_destinos(self, daemon_diz) -> None:  # type: ignore[no-untyped-def]
         espiao = daemon_diz(TRIGGER_UM_APLICOU_UM_GUARDOU)
@@ -3284,10 +3134,7 @@ class TestLightbarEntregaOsDestinos:
 
         assert corpo == LED_MESA_VAZIA
         assert ipc_bridge.destinos_da_aplicacao(corpo) == ([], [])
-        assert espiao.chamadas[0] == (
-            "led.set",
-            {"rgb": [255, 0, 0], "brightness": 0.5},
-        )
+        assert espiao.chamadas[0] == ("led.set", {"rgb": [255, 0, 0], "brightness": 0.5})
 
     def test_player_leds_detalhado_traz_bits_e_destinos(self, daemon_diz) -> None:  # type: ignore[no-untyped-def]
         daemon_diz(PLAYER_LEDS_GUARDADO)
@@ -3355,10 +3202,7 @@ class TestMicrofoneEntregaAResposta:
         corpo = ipc_bridge.speaker_set_detalhado(volume=80, uniq="e8:47:3a:00:00:f6")
 
         assert corpo == SPEAKER_SEM_CONTROLE
-        assert espiao.chamadas[0] == (
-            "speaker.set",
-            {"volume": 80, "uniq": "e8:47:3a:00:00:f6"},
-        )
+        assert espiao.chamadas[0] == ("speaker.set", {"volume": 80, "uniq": "e8:47:3a:00:00:f6"})
 
     def test_speaker_detalhado_mantem_a_guarda_do_release(self, daemon_diz) -> None:  # type: ignore[no-untyped-def]
         espiao = daemon_diz(SPEAKER_SEM_CONTROLE)
@@ -3375,10 +3219,7 @@ class TestOsInvolucrosDeHojeNaoMudaram:
         assert ipc_bridge.trigger_set_checked("left", "Rigid", [2, 8]) == (True, None)
 
         daemon_diz(IpcError(CODE_INVALID_PARAMS, "Fim <= Início"))
-        assert ipc_bridge.trigger_set_checked("left", "Rigid", [8, 2]) == (
-            False,
-            "Fim <= Início",
-        )
+        assert ipc_bridge.trigger_set_checked("left", "Rigid", [8, 2]) == (False, "Fim <= Início")
 
     def test_trigger_set_checked_ignora_a_frase_do_corpo(self, daemon_diz) -> None:  # type: ignore[no-untyped-def]
         daemon_diz(TRIGGER_RECUSADO)
@@ -3540,12 +3381,7 @@ class TestBatteryMeter:
             0x25AE,
             0x25AF,
         ]
-        assert [ord(c) for c in BatteryMeter._icon_for_level(5)] == [
-            0x25AF,
-            0x25AF,
-            0x25AF,
-            0x25AF,
-        ]
+        assert [ord(c) for c in BatteryMeter._icon_for_level(5)] == [0x25AF, 0x25AF, 0x25AF, 0x25AF]
 
     def test_icone_sempre_tem_quatro_celulas(self):
         for nivel in range(-10, 111):
@@ -3652,7 +3488,6 @@ def _as_folhas_da_linha_de_comando() -> set[str]:
 
 
 def _os_caminhos_do_resumo(pagina: str) -> set[str]:
-    import re
 
     resumo = pagina.split("\n## Resumo\n", 1)[1].split("\n## ", 1)[0]
     caminhos: set[str] = set()
@@ -3677,17 +3512,10 @@ def test_o_resumo_da_linha_de_comando_traz_cada_comando_que_existe():
     )
     folhas = _as_folhas_da_linha_de_comando()
     resumo = _os_caminhos_do_resumo(pagina)
-    instrumento = {
-        f for f in folhas if f.split()[0] in INSTRUMENTOS_DA_LINHA_DE_COMANDO
-    }
+    instrumento = {f for f in folhas if f.split()[0] in INSTRUMENTOS_DA_LINHA_DE_COMANDO}
     assert {"basico", "coop off", "led", "mod novo"} <= folhas
-    assert not (folhas - instrumento) - resumo, (
-        "comando que a linha de comando tem e o Resumo do docs/usage/cli.md não traz: "
-        f"{sorted((folhas - instrumento) - resumo)}"
-    )
-    assert not resumo - folhas, (
-        f"o Resumo do docs/usage/cli.md traz comando que não existe: {sorted(resumo - folhas)}"
-    )
+    assert not (folhas - instrumento) - resumo
+    assert not resumo - folhas
     assert not instrumento & resumo
     for nome in INSTRUMENTOS_DA_LINHA_DE_COMANDO:
-        assert f"`{nome}`" in pagina, f"o instrumento {nome} sumiu da página"
+        assert f"`{nome}`" in pagina
