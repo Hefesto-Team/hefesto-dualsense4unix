@@ -520,6 +520,13 @@
    "de": "            if o_no_espera_o_login(self.name):\n                return False\n            logger.warning(\"uinput_keyboard_create_failed\"",
    "para": "            if False:\n                return False\n            logger.warning(\"uinput_keyboard_create_failed\"",
    "antigos": []
+  },
+  {
+   "o_que": "o cursor do toque sem a permissão antes do login acusa falha em vez de esperar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_mouse.py",
+   "de": "            if o_no_espera_o_login(self.name):\n                return False\n            logger.warning(\"cursor_do_toque_create_failed\"",
+   "para": "            if False:\n                return False\n            logger.warning(\"cursor_do_toque_create_failed\"",
+   "antigos": []
   }
  ],
  "nao_mordem": [

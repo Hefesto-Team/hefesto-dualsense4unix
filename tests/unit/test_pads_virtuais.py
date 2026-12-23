@@ -18511,7 +18511,7 @@ def test_a_recriacao_na_ordem_para_cada_pad_sem_estacionar_o_gadget(
         f"{O_RECONECTAR_RECRIA_NA_ORDEM}: pad estacionado, o jogo não o revê na ordem")
 
 
-@pytest.mark.parametrize("qual", ["xbox", "dualsense", "nintendo", "mouse", "teclado"])
+@pytest.mark.parametrize("qual", ["xbox", "dualsense", "nintendo", "mouse", "teclado", "toque"])
 def test_o_uinput_sem_acl_antes_do_login_espera_e_nasce_quando_a_acl_chega(
     monkeypatch, tmp_path, qual
 ):
@@ -18547,6 +18547,8 @@ def test_o_uinput_sem_acl_antes_do_login_espera_e_nasce_quando_a_acl_chega(
                   uinput_mouse.UinputMouseDevice()),
         "teclado": (["uinput_keyboard_create_failed"], "keyboard_emulator_opened",
                     uinput_keyboard.UinputKeyboardDevice()),
+        "toque": (["cursor_do_toque_create_failed"], "cursor_do_toque_criado",
+                  uinput_mouse.CursorDoToque()),
     }.get(qual) or (["uinput_device_create_failed"] * 2, "uinput_device_created",
                     ug.UinputGamepad.for_flavor(qual))
 

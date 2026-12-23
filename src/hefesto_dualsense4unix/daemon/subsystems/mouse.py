@@ -147,7 +147,7 @@ def o_cursor_do_toque(daemon: Any, atributo: str) -> Any:
     cursor = getattr(daemon, atributo, None)
     if cursor is not None:
         return cursor or None
-    from hefesto_dualsense4unix.integrations import uinput_gamepad
+    from hefesto_dualsense4unix.integrations.uinput_gamepad import o_no_espera_o_login
     from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque
 
     novo: Any = CursorDoToque()
@@ -157,8 +157,7 @@ def o_cursor_do_toque(daemon: Any, atributo: str) -> Any:
         logger.warning("cursor_do_desktop_falhou", err=str(exc))
         nasceu = False
     setattr(daemon, atributo, novo if nasceu else False)
-    sinal = getattr(uinput_gamepad, "o_no_espera_o_login", None)
-    if not nasceu and callable(sinal) and sinal(novo.name):
+    if not nasceu and o_no_espera_o_login(novo.name):
         esperam = getattr(daemon, "_cursores_esperam_o_login", None)
         if not isinstance(esperam, set):
             esperam = set()

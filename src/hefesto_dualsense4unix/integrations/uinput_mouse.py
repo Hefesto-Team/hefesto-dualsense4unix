@@ -722,6 +722,10 @@ class CursorDoToque:
             self._device = _o_no(uinput, [uinput.REL_X, uinput.REL_Y, uinput.BTN_LEFT], self.name)
             self._uinput_mod = uinput
         except Exception as exc:
+            from hefesto_dualsense4unix.integrations.uinput_gamepad import o_no_espera_o_login
+
+            if o_no_espera_o_login(self.name):
+                return False
             logger.warning("cursor_do_toque_create_failed", err=str(exc))
             return False
         logger.info("cursor_do_toque_criado", name=self.name)
