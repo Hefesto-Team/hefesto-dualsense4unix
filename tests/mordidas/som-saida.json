@@ -290,6 +290,34 @@
    "de": "        for _ in range(min(calados, max(0, perdidos))):",
    "para": "        for _ in range(calados if perdidos > 0 else 0):",
    "antigos": []
+  },
+  {
+   "o_que": "o nó do produto que renasce acima de 100 % desce a 100 % ao nascer",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/porta_do_som.py",
+   "de": "        if not volumes or max(volumes) <= TETO_DO_NASCIMENTO:\n            return False\n",
+   "para": "        return False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó interno do som nasce sem memória do volume e do destino",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "    \"node.dont-reconnect=true\",\n    \"node.dont-fallback=true\",\n    *SEM_MEMORIA,\n)\n",
+   "para": "    \"node.dont-reconnect=true\",\n    \"node.dont-fallback=true\",\n)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a linha do pactl mudo diz o fio que esperou",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "no_ar=no_ar, fio=fio, espera_s=espera)",
+   "para": "no_ar=no_ar, espera_s=espera)",
+   "antigos": []
+  },
+  {
+   "o_que": "com som tocando o rádio não repõe silêncio: a reposição nunca passa da folga vista",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "        perdidos = int((piso - restante) / INTERVALO_DE_ENVIO_035 + 1e-6)\n",
+   "para": "        perdidos = calados\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
