@@ -280,6 +280,20 @@
    "de": "        if atraso <= ATRASO_DA_VOLTA_S or cedo_demais:\n",
    "para": "        if True:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o mouse e o teclado voltam ao tique do laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "    if a_entrega_acordou(daemon):\n        return\n    entregar_a_navegacao(daemon, state, emu_buttons, gatilhos, retrato, passos)\n",
+   "para": "    entregar_a_navegacao(daemon, state, emu_buttons, gatilhos, retrato, passos)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cursor anda a cada volta do fio, sem a cadência",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        cursor = _passo_do_cursor(daemon).vez(time.monotonic(), _o_periodo_do_repouso(daemon))\n",
+   "para": "        cursor = True\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

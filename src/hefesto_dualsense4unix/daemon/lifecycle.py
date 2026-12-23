@@ -632,6 +632,7 @@ class Daemon:
     _toque_do_computador: bool = False
     _cursor_do_desktop: Any = None
     _maos_do_tique: Any = None
+    _retrato_da_navegacao: Any = None
     _toque_fora_desde: float | None = None
     _foco_do_toque_lido_em: float = field(default=float("-inf"))
     _emu_manual_ts: float = field(default=float("-inf"))
@@ -3429,7 +3430,8 @@ class Daemon:
                     soltar_os_virtuais_do_desktop,
                 )
 
-                soltar_os_virtuais_do_desktop(self)
+                with trava_da_entrada(self):
+                    soltar_os_virtuais_do_desktop(self)
             alimentou_o_desktop = agora
 
         def esquecer_a_leitura_publicada() -> None:
@@ -3490,6 +3492,7 @@ class Daemon:
                     get_coop_manager(self).forward_all()
                 fechar_o_p1_que_nasceu(self)
             if not self.controller.is_connected():
+                _largar_a_navegacao(self)
                 if was_connected:
                     esquecer_a_leitura_publicada()
                     soltar_o_que_o_controle_segurava(self)
@@ -3507,6 +3510,7 @@ class Daemon:
             try:
                 state = await self._run_tick_blocking(self.controller.read_state)
             except Exception as exc:
+                _largar_a_navegacao(self)
                 if passos.falhou("leitura", exc):
                     registrar_queda_da_bateria(self, "poll_read_failed", tick_started)
                     if was_connected:
@@ -3573,6 +3577,7 @@ class Daemon:
             buttons_pressed, state = com_os_acionadores_nas_maos(self, buttons_pressed, state)
             input_ready = grace_passed and not self._paused and not self._native_mode
             if not input_ready:
+                _largar_a_navegacao(self)
                 if self._native_mode and grace_passed and not self._paused:
                     from hefesto_dualsense4unix.daemon.subsystems.poll import (
                         observar_os_atalhos,
@@ -3628,26 +3633,7 @@ class Daemon:
                         break
                 continue
 
-            emu_buttons = buttons_pressed
-            emu_l2, emu_r2 = state.l2_raw, state.r2_raw
-            if self._hotkey_manager is not None:
-                blocked = self._hotkey_manager.combo_buttons_active(
-                    buttons_pressed,
-                    de=primary_identity(self),
-                    gatilhos=(state.l2_raw, state.r2_raw),
-                )
-                if blocked:
-                    emu_buttons = buttons_pressed - blocked
-                emu_l2, emu_r2 = sem_o_eixo_do_gesto(
-                    self, primary_identity(self), buttons_pressed,
-                    (state.l2_raw, state.r2_raw), emu_l2, emu_r2,
-                )
-            navegacao = getattr(self, "_navegacao_interna", None)
-            if navegacao is not None:
-                emu_buttons = navegacao.calar_o_alt_tab(
-                    emu_buttons, mouse_ligado=self.config.mouse_emulation_enabled
-                )
-
+            emu_buttons, emu_l2, emu_r2 = _as_maos_do_primario(self, buttons_pressed, state)
             with passos.isolado("foco_da_supressao"):
                 self.seguir_o_foco_na_supressao()
             from hefesto_dualsense4unix.core.acessivel import ACESSIVEL
@@ -3664,6 +3650,7 @@ class Daemon:
             emu_buttons = botoes_com_os_gatilhos(emu_buttons, emu_l2, emu_r2)
             alimentar_o_desktop(emu_active and not gamepad_dispatched)
             if gamepad_dispatched:
+                _largar_a_navegacao(self)
                 from hefesto_dualsense4unix.daemon.subsystems.mouse import (
                     dispatch_touchpad_no_desktop,
                     soltar_o_touchpad_do_desktop,
@@ -3689,64 +3676,11 @@ class Daemon:
 
                     soltar_o_touchpad_do_desktop(self, destruir=True)
             if not gamepad_dispatched:
-                with passos.isolado("big_picture"):
-                    if com_o_acessivel:
-                        levar_o_big_picture(self, None, frozenset())
-                    else:
-                        emu_buttons = levar_o_big_picture(self, None, emu_buttons)[0]
-                maos = None
-                if emu_active:
-                    from hefesto_dualsense4unix.daemon.subsystems.mouse import (
-                        maos_do_computador,
-                    )
+                from hefesto_dualsense4unix.daemon.subsystems.mouse import RetratoDaNavegacao
 
-                    with passos.isolado("maos_do_tique"):
-                        maos = maos_do_computador(self, state, emu_buttons, (emu_l2, emu_r2))
-                self._maos_do_tique = maos
-                from hefesto_dualsense4unix.daemon.subsystems.mouse import (
-                    clique_escolhido_no_desktop,
-                )
+                retrato = RetratoDaNavegacao(emu_active, com_o_acessivel)
+                _navegar_no_tique(self, state, emu_buttons, (emu_l2, emu_r2), retrato, passos)
 
-                with passos.isolado("clique_escolhido"):
-                    clique_escolhido_no_desktop(self, maos)
-                if self._mouse_device is not None and emu_active:
-                    with passos.isolado("mouse"):
-                        self._dispatch_mouse_emulation(state, emu_buttons)
-                        _dizer_as_demoras(_o_primario_da_demora(self).__eq__)
-                else:
-                    from hefesto_dualsense4unix.daemon.subsystems.mouse import (
-                        discard_touchpad_motion,
-                        soltar_o_cursor,
-                        soltar_o_mouse,
-                    )
-
-                    if emu_active:
-                        soltar_o_mouse(self)
-                    else:
-                        soltar_o_cursor(self)
-                    if self._touchpad_reader is not None:
-                        discard_touchpad_motion(self)
-
-                if emu_active:
-                    from hefesto_dualsense4unix.daemon.subsystems.mouse import (
-                        teclas_do_analogico_no_desktop,
-                    )
-
-                    teclas_do_analogico_no_desktop(self, state, maos)
-
-                if self._keyboard_device is not None:
-                    with passos.isolado("teclado"):
-                        no_teclado = botoes_para_o_teclado(self, emu_buttons, maos)
-                        if com_o_acessivel:
-                            self._prime_keyboard_emulation(no_teclado)
-                        elif not emu_active:
-                            self._dispatch_so_a_saida_do_modo_jogo(no_teclado)
-                        elif self._teclado_so_no_jogo:
-                            self._prime_keyboard_emulation(no_teclado)
-                        else:
-                            self._dispatch_keyboard_emulation(no_teclado)
-
-            self._maos_do_tique = None
             despachar_no_jogo(
                 self, state, emu_buttons, no_jogo=gamepad_dispatched, gatilhos=(emu_l2, emu_r2))
 
@@ -4726,6 +4660,10 @@ class _FioDaEntrada:
             prazo = math.inf
             if agora < self._repouso_ate:
                 prazo = self._ultima + _o_periodo_do_repouso(self._daemon)
+                if getattr(self._daemon, "_retrato_da_navegacao", None) is not None:
+                    passo = _passo_do_cursor(self._daemon).proximo
+                    if passo > self._ultima:
+                        prazo = min(prazo, passo)
             if self._acordado.wait(min(ESPERA_DO_FIO_DA_ENTRADA_S, max(0.0, prazo - agora))):
                 self._acordado.clear()
                 pedido = self._acordado_em
@@ -4787,16 +4725,14 @@ def _o_primario_agora(daemon: Any, estado: Any) -> tuple[Any, frozenset[str]]:
     if leitor is None or not leitor.is_available():
         return estado, daemon._evdev_buttons_once()
     snap = leitor.snapshot()
-    fresco = replace(
-        estado,
-        l2_raw=snap.l2_raw,
-        r2_raw=snap.r2_raw,
-        raw_lx=snap.lx,
-        raw_ly=snap.ly,
-        raw_rx=snap.rx,
-        raw_ry=snap.ry,
-    )
+    fresco = replace(estado, **{
+        campo: getattr(snap, de, getattr(estado, campo)) for campo, de in _O_QUE_O_LEITOR_DA})
     return fresco, frozenset(snap.buttons_pressed)
+
+
+_O_QUE_O_LEITOR_DA: Final = (
+    ("l2_raw", "l2_raw"), ("r2_raw", "r2_raw"), ("raw_lx", "lx"), ("raw_ly", "ly"),
+    ("raw_rx", "rx"), ("raw_ry", "ry"))
 
 
 def _dizer_as_demoras(so: Callable[[str], bool] | None = None) -> None:
@@ -4835,9 +4771,98 @@ def _volta_do_aperto(daemon: Any) -> None:
             estado, botoes = _o_primario_agora(daemon, estado)
             dispatch_gamepad(daemon, estado, botoes, manter=False)
             _dizer_as_demoras()
+        elif _navegar_no_fio(daemon, estado):
+            _dizer_as_demoras()
         else:
             primario = _o_primario_da_demora(daemon)
             _dizer_as_demoras(lambda c: c != primario)
+
+
+def _as_maos_do_primario(
+    daemon: Any, botoes: frozenset[str], estado: Any,
+) -> tuple[frozenset[str], int, int]:
+    emu, l2, r2 = botoes, estado.l2_raw, estado.r2_raw
+    gerente = getattr(daemon, "_hotkey_manager", None)
+    if gerente is not None:
+        quem = primary_identity(daemon)
+        bloqueados = gerente.combo_buttons_active(botoes, de=quem, gatilhos=(l2, r2))
+        if bloqueados:
+            emu = botoes - bloqueados
+        l2, r2 = sem_o_eixo_do_gesto(daemon, quem, botoes, (l2, r2), l2, r2)
+    navegacao = getattr(daemon, "_navegacao_interna", None)
+    if navegacao is not None:
+        emu = navegacao.calar_o_alt_tab(emu, mouse_ligado=daemon.config.mouse_emulation_enabled)
+    return emu, l2, r2
+
+
+class _PassoDoCursor:
+    __slots__ = ("proximo",)
+
+    def __init__(self) -> None:
+        self.proximo = -math.inf
+
+    def vez(self, agora: float, periodo: float) -> bool:
+        if agora < self.proximo - periodo / 8:
+            return False
+        self.proximo = max(self.proximo + periodo, agora + periodo / 2)
+        return True
+
+
+def _passo_do_cursor(daemon: Any) -> _PassoDoCursor:
+    passo = getattr(daemon, "_passo_do_cursor", None)
+    if not isinstance(passo, _PassoDoCursor):
+        passo = _PassoDoCursor()
+        daemon._passo_do_cursor = passo
+    return passo
+
+
+def _largar_a_navegacao(daemon: Any) -> None:
+    if getattr(daemon, "_retrato_da_navegacao", None) is None:
+        return
+    with trava_da_entrada(daemon):
+        daemon._retrato_da_navegacao = None
+
+
+def _navegar_no_tique(
+    daemon: Any, state: Any, emu_buttons: frozenset[str], gatilhos: tuple[int, int],
+    retrato: Any, passos: Any,
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import a_entrega_acordou
+    from hefesto_dualsense4unix.daemon.subsystems.mouse import entregar_a_navegacao
+
+    with trava_da_entrada(daemon):
+        daemon._retrato_da_navegacao = retrato
+    if a_entrega_acordou(daemon):
+        return
+    entregar_a_navegacao(daemon, state, emu_buttons, gatilhos, retrato, passos)
+    if daemon._mouse_device is not None and retrato.ativa:
+        _dizer_as_demoras(_o_primario_da_demora(daemon).__eq__)
+
+
+def _navegar_no_fio(daemon: Any, estado: Any) -> bool:
+    from hefesto_dualsense4unix.daemon.subsystems.mouse import (
+        botoes_com_os_gatilhos,
+        entregar_a_navegacao,
+    )
+    from hefesto_dualsense4unix.daemon.subsystems.poll import com_os_acionadores_nas_maos
+
+    if getattr(daemon, "_retrato_da_navegacao", None) is None or estado is None:
+        return False
+    if not daemon.controller.is_connected():
+        return False
+    with trava_da_entrada(daemon):
+        retrato = daemon._retrato_da_navegacao
+        if retrato is None:
+            return False
+        estado, botoes = _o_primario_agora(daemon, estado)
+        botoes, estado = com_os_acionadores_nas_maos(daemon, botoes, estado)
+        emu, l2, r2 = _as_maos_do_primario(daemon, botoes, estado)
+        emu = botoes_com_os_gatilhos(emu, l2, r2)
+        cursor = _passo_do_cursor(daemon).vez(time.monotonic(), _o_periodo_do_repouso(daemon))
+        entregar_a_navegacao(
+            daemon, estado, emu, (l2, r2), retrato, passos_do_daemon(daemon, "entrada"),
+            cursor=cursor)
+    return True
 
 
 def _o_pad_do_jogo_volta_no_boot(daemon: Any, perfil_do_boot: str | None) -> bool:

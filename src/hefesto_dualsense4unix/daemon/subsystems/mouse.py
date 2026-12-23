@@ -929,6 +929,59 @@ def botoes_para_o_teclado(
     return frozenset(botoes_do_p1) | botoes_dos_outros_controles(daemon)
 
 
+class RetratoDaNavegacao(NamedTuple):
+    ativa: bool
+    acessivel: bool
+
+
+def entregar_a_navegacao(
+    daemon: Any, state: Any, emu_buttons: frozenset[str], gatilhos: tuple[int, int],
+    retrato: RetratoDaNavegacao, passos: Any, *, cursor: bool = True,
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems.big_picture import levar_o_big_picture
+
+    with passos.isolado("big_picture"):
+        if retrato.acessivel:
+            levar_o_big_picture(daemon, None, frozenset())
+        else:
+            emu_buttons = levar_o_big_picture(daemon, None, emu_buttons)[0]
+    maos = None
+    if retrato.ativa:
+        with passos.isolado("maos_do_tique"):
+            maos = maos_do_computador(daemon, state, emu_buttons, gatilhos)
+    daemon._maos_do_tique = maos
+    try:
+        if cursor:
+            with passos.isolado("clique_escolhido"):
+                clique_escolhido_no_desktop(daemon, maos)
+        if daemon._mouse_device is not None and retrato.ativa:
+            if cursor:
+                with passos.isolado("mouse"):
+                    daemon._dispatch_mouse_emulation(state, emu_buttons)
+        else:
+            if retrato.ativa:
+                soltar_o_mouse(daemon)
+            else:
+                soltar_o_cursor(daemon)
+            if daemon._touchpad_reader is not None:
+                discard_touchpad_motion(daemon)
+        if retrato.ativa:
+            teclas_do_analogico_no_desktop(daemon, state, maos)
+        if daemon._keyboard_device is not None:
+            with passos.isolado("teclado"):
+                no_teclado = botoes_para_o_teclado(daemon, emu_buttons, maos)
+                if retrato.acessivel:
+                    daemon._prime_keyboard_emulation(no_teclado)
+                elif not retrato.ativa:
+                    daemon._dispatch_so_a_saida_do_modo_jogo(no_teclado)
+                elif daemon._teclado_so_no_jogo:
+                    daemon._prime_keyboard_emulation(no_teclado)
+                else:
+                    daemon._dispatch_keyboard_emulation(no_teclado)
+    finally:
+        daemon._maos_do_tique = None
+
+
 def despachar_no_jogo(
     daemon: Any,
     state: Any,

@@ -50,7 +50,6 @@ from tests.unit.test_haptica_e_vibracao import _MesaH9 as _Mesa
 import ast
 import types
 import hidapi
-import structlog
 from hefesto_dualsense4unix.daemon.battery_journal import (
     FAIXAS, INTERVALO_ANCORA_S, INTERVALO_SONDA_S, JANELA_DEDUP_QUEDA_S, PREFIXO_NO_KERNEL,
     SEM_ENDERECO, DiarioDaBateria, faixa_de, ler_no_do_kernel, mascarar_endereco,
@@ -76,10 +75,11 @@ import itertools
 from evdev import ecodes
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
 from tests.unit.apoio_o_aperto_acorda_o_tique import (
-    _apertar, _Evento, _gerente, _leitor, _LacoForaDaMesa, _numa_thread,
+    _apertar, _Evento, _gerente, _leitor, _LacoForaDaMesa, _numa_thread, _Pad,
 )
 import sys
 import math
+from hefesto_dualsense4unix.daemon.main import VEZ_DO_GIL_S
 from hefesto_dualsense4unix.profiles import loader, schema
 from hefesto_dualsense4unix.utils import session as session_mod, xdg_paths
 from tests.unit import (
@@ -91,7 +91,6 @@ from tests.unit.apoio_a_mesa_do_jogo_seguinte import (
     EPOCH_A, JOGO_A, JOGO_B, _Mesa as _MesaE12, _perfil, EPOCH_B, _arme, _linhas,
     _Mesa as _MesaE13, _processo, _Relogio as _RelogioE13,
 )
-import structlog.testing
 from hefesto_dualsense4unix.daemon.subsystems.game_signal import (
     DECISAO_ARME_DO_PROPRIO_JOGO, GameSignal, appid_da_autoridade, classify,
     o_arme_do_proprio_jogo,
@@ -428,7 +427,6 @@ class Mesa:
             del self.nos[caminho]
 
     def abrir(self, caminho: Any, **_kw: Any) -> Any:
-        from evdev import ecodes
 
         self.aberturas.append(str(caminho))
         nome, uniq, bus = self.nos[str(caminho)]
@@ -822,7 +820,6 @@ def registro() -> Any:
 
 
 def _hub(descobrir: Callable[[], dict[str, Any]]) -> Any:
-    from hefesto_dualsense4unix.daemon.sensor_hub import SensorHub
 
     class _Leitor:
         grab_state = "off"
@@ -958,9 +955,6 @@ class _Passivo:
 async def test_o_aperto_de_cada_controle_chega_no_nativo_e_fora_dele(
     curto, monkeypatch, mesa, nativo,
 ):
-    from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
-    from hefesto_dualsense4unix.daemon.state_store import StateStore
-    from hefesto_dualsense4unix.testing import FakeController
 
     vias = MESAS[mesa]
     outros = UNIQS[1:len(vias)]
@@ -2088,7 +2082,7 @@ class TestCadencia:
         uniq = _uniq_realista()
         _no_do_kernel(tmp_path, uniq, "95", "Discharging")
         diario = self._diario(tmp_path)
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             escritas = diario.observar([_descreve(uniq, 90)], 1000.0)
         assert escritas == 1
         assert registros[0]["event"] == "bateria_amostra"
@@ -2103,7 +2097,7 @@ class TestCadencia:
         diario = self._diario(tmp_path)
         diario.observar([_descreve(uniq, 90)], 1000.0)
         _no_do_kernel(tmp_path, uniq, "5", "Discharging")
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             escritas = diario.observar([_descreve(uniq, 5)], 1000.0 + 1.0)
         assert escritas == 0 and registros == []
 
@@ -2112,7 +2106,7 @@ class TestCadencia:
         _no_do_kernel(tmp_path, uniq, "95", "Discharging")
         diario = self._diario(tmp_path)
         diario.observar([_descreve(uniq, 90)], 1000.0)
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             escritas = diario.observar(
                 [_descreve(uniq, 90)], 1000.0 + INTERVALO_SONDA_S
             )
@@ -2124,7 +2118,7 @@ class TestCadencia:
         diario = self._diario(tmp_path)
         diario.observar([_descreve(uniq, 15)], 1000.0)
         _no_do_kernel(tmp_path, uniq, "5", "Discharging")
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             diario.observar([_descreve(uniq, 5)], 1000.0 + INTERVALO_SONDA_S)
         assert registros[0]["motivo"] == "faixa"
         assert registros[0]["borda"] == "queda"
@@ -2136,7 +2130,7 @@ class TestCadencia:
         diario = self._diario(tmp_path)
         diario.observar([_descreve(uniq, 5)], 1000.0)
         _no_do_kernel(tmp_path, uniq, "15", "Charging")
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             diario.observar([_descreve(uniq, 15)], 1000.0 + INTERVALO_SONDA_S)
         assert registros[0]["motivo"] == "faixa"
         assert registros[0]["borda"] == "subida"
@@ -2147,7 +2141,7 @@ class TestCadencia:
         diario = self._diario(tmp_path)
         diario.observar([_descreve(uniq, 5)], 1000.0)
         _no_do_kernel(tmp_path, uniq, "5", "Charging")
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             diario.observar([_descreve(uniq, 5)], 1000.0 + INTERVALO_SONDA_S)
         assert registros[0]["motivo"] == "status"
         assert registros[0]["borda"] == "subida"
@@ -2160,7 +2154,7 @@ class TestCadencia:
         agora = 1000.0
         diario.observar([_descreve(uniq, 95)], agora)
         vistos: list[dict[str, Any]] = []
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             passos = int(INTERVALO_ANCORA_S / INTERVALO_SONDA_S) + 1
             for i in range(1, passos + 1):
                 diario.observar([_descreve(uniq, 95)], agora + i * INTERVALO_SONDA_S)
@@ -2174,7 +2168,7 @@ class TestCadencia:
         agora = 1000.0
         sondas = int(16 * 3600 / INTERVALO_SONDA_S)
         degraus = [100, *range(95, 0, -10), 0]
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             for i in range(sondas):
                 pct = degraus[min(i * len(degraus) // sondas, len(degraus) - 1)]
                 _no_do_kernel(tmp_path, uniq, str(pct), "Discharging")
@@ -2185,19 +2179,19 @@ class TestCadencia:
 
     def test_sem_uniq_nao_escreve_linha_orfa(self, tmp_path):
         diario = self._diario(tmp_path)
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             escritas = diario.observar([_descreve(None, 50)], 1000.0)  # type: ignore[arg-type]
         assert escritas == 0 and registros == []
 
     def test_sem_nenhuma_regua_nao_afirma_nada(self, tmp_path):
         diario = self._diario(tmp_path)
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             escritas = diario.observar([_descreve(_uniq_realista(), None)], 1000.0)
         assert escritas == 0 and registros == []
 
     def test_sem_no_do_kernel_a_regua_e_o_handle(self, tmp_path):
         diario = self._diario(tmp_path)
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             diario.observar([_descreve(_uniq_realista(), 42)], 1000.0)
         assert registros[0]["fonte"] == "handle"
         assert registros[0]["pct_kernel"] is None
@@ -2213,7 +2207,7 @@ class TestQueda:
         (no / "capacity").unlink()
         (no / "status").unlink()
         no.rmdir()
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             escritas = diario.registrar_queda("probe_offline", 1042.0)
         assert escritas == 1
         assert registros[0]["event"] == "bateria_na_queda"
@@ -2228,14 +2222,14 @@ class TestQueda:
         diario = DiarioDaBateria(raiz=tmp_path)
         diario.observar([_descreve(uniq, 15)], 1000.0)
         _no_do_kernel(tmp_path, uniq, "5", "Discharging")
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             diario.registrar_queda("probe_offline", 1029.0)
         assert registros[0]["pct_kernel"] == 5
         assert registros[0]["idade_s"] == 0.0
 
     def test_queda_sem_leitura_nenhuma_nao_fica_calada(self, tmp_path):
         diario = DiarioDaBateria(raiz=tmp_path)
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             escritas = diario.registrar_queda("probe_offline", 1000.0)
         assert escritas == 1
         assert registros[0]["event"] == "bateria_na_queda"
@@ -2250,13 +2244,13 @@ class TestQueda:
         (no / "capacity").unlink()
         (no / "status").unlink()
         no.rmdir()
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             diario.registrar_queda("poll_read_failed", 1010.0)
             diario.registrar_queda("probe_offline", 1012.0)
         quedas = [r for r in registros if r["event"] == "bateria_na_queda"]
         assert len(quedas) == 1
         assert quedas[0]["pct_kernel"] == 5
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             diario.registrar_queda("probe_offline", 1010.0 + JANELA_DEDUP_QUEDA_S + 1)
         assert len(registros) == 1
         assert registros[0]["pct_kernel"] is None
@@ -2268,7 +2262,7 @@ class TestQueda:
         _no_do_kernel(tmp_path, outro, "85", "Discharging")
         diario = DiarioDaBateria(raiz=tmp_path)
         diario.observar([_descreve(um, 35), _descreve(outro, 85)], 1000.0)
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             diario.observar([_descreve(outro, 85)], 1000.0 + INTERVALO_SONDA_S)
         quedas = [r for r in registros if r["event"] == "bateria_na_queda"]
         assert len(quedas) == 1
@@ -2276,7 +2270,6 @@ class TestQueda:
         assert quedas[0]["controle"] == mascarar_endereco(um)
 
     def test_contadores_do_store(self, tmp_path):
-        from hefesto_dualsense4unix.daemon.state_store import StateStore
 
         uniq = _uniq_realista()
         _no_do_kernel(tmp_path, uniq, "5", "Discharging")
@@ -2294,7 +2287,7 @@ class TestEnderecoNaoVaza:
         uniq = _uniq_realista()
         _no_do_kernel(tmp_path, uniq, "5", "Discharging")
         diario = DiarioDaBateria(raiz=tmp_path)
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             diario.observar([_descreve(uniq, 5)], 1000.0)
         texto = _texto_de_registros(registros)
         assert _macs_sem_mascara(texto) == []
@@ -2306,7 +2299,7 @@ class TestEnderecoNaoVaza:
         _no_do_kernel(tmp_path, uniq, "5", "Discharging")
         diario = DiarioDaBateria(raiz=tmp_path)
         diario.observar([_descreve(uniq, 5)], 1000.0)
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             diario.registrar_queda("probe_offline", 1030.0)
         texto = _texto_de_registros(registros)
         assert _macs_sem_mascara(texto) == []
@@ -2315,8 +2308,6 @@ class TestEnderecoNaoVaza:
 
 class TestFiacao:
     def test_o_daemon_sonda_a_bateria(self, tmp_path):
-        from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
-        from hefesto_dualsense4unix.testing.fake_controller import FakeController
 
         uniq = _uniq_realista()
         _no_do_kernel(tmp_path, uniq, "5", "Discharging")
@@ -2324,7 +2315,7 @@ class TestFiacao:
         fc.describe_controllers = lambda: [_descreve(uniq, 5)]  # type: ignore[method-assign]
         daemon = Daemon(controller=fc, config=DaemonConfig())
         daemon._diario_bateria = DiarioDaBateria(raiz=tmp_path, store=daemon.store)
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             daemon._amostrar_bateria(1000.0)
         amostras = [r for r in registros if r["event"] == "bateria_amostra"]
         assert len(amostras) == 1
@@ -2332,9 +2323,6 @@ class TestFiacao:
 
     @pytest.mark.asyncio
     async def test_o_poll_loop_chama_a_sonda(self, monkeypatch):
-        from hefesto_dualsense4unix.core.controller import ControllerState
-        from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
-        from hefesto_dualsense4unix.testing.fake_controller import FakeController
 
         chamadas: list[float] = []
         monkeypatch.setattr(
@@ -2370,9 +2358,6 @@ class TestFiacao:
 
     @pytest.mark.asyncio
     async def test_erro_de_leitura_tambem_registra_a_carga(self, tmp_path):
-        from hefesto_dualsense4unix.core.controller import ControllerState
-        from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
-        from hefesto_dualsense4unix.testing.fake_controller import FakeController
 
         uniq = _uniq_realista()
         _no_do_kernel(tmp_path, uniq, "5", "Discharging")
@@ -2413,7 +2398,7 @@ class TestFiacao:
         daemon._diario_bateria = DiarioDaBateria(raiz=tmp_path, store=daemon.store)
         daemon._diario_bateria.observar([_descreve(uniq, 5)], 0.0)
 
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             run_task = asyncio.create_task(daemon.run())
             for _ in range(1000):
                 await asyncio.sleep(0.01)
@@ -2427,7 +2412,6 @@ class TestFiacao:
         assert quedas[0]["pct_kernel"] == 5
 
     def test_backend_sem_describe_nao_derruba_o_poll_loop(self, tmp_path):
-        from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 
         daemon = Daemon(controller=SimpleNamespace())  # type: ignore[arg-type]
         daemon._amostrar_bateria(1000.0)
@@ -2470,7 +2454,7 @@ class TestFiacao:
         daemon._run_blocking = _run_blocking
         watch = SimpleNamespace(poll=lambda: False)
 
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             asyncio.run(connection.reconnect_loop(daemon, input_watch=watch))
 
         quedas = [r for r in registros if r["event"] == "bateria_na_queda"]
@@ -2657,7 +2641,6 @@ class TestOQueARotaClassicaSeRecusaAAfirmar:
 
     @pytest.mark.asyncio
     async def test_backend_que_nao_sabe_onde_o_seletor_esta_nao_afirma(self, tmp_path):
-        from hefesto_dualsense4unix.testing import FakeController
 
         class _SabeQuemMasNaoOndeMira(FakeController):
             def describe_controllers(self) -> list[dict[str, object]]:
@@ -3108,7 +3091,6 @@ TIQUES = 4
 async def _o_que_o_laco_entrega(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, modo: str, via: str, pela_tecla: bool,
 ) -> dict[str, Any]:
-    from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
 
     monkeypatch.setattr("hefesto_dualsense4unix.daemon.lifecycle.INPUT_GRACE_SEC", 0.0)
     monkeypatch.setattr("hefesto_dualsense4unix.daemon.lifecycle._a_fabrica_do_supervisor",
@@ -3184,7 +3166,7 @@ async def _o_que_o_laco_entrega(
         if pela_tecla:
             _apertar_os_dois(aparelho)
         else:
-            leitor.botoes = SEGURADOS
+            leitor.botoes, leitor.l2 = SEGURADOS, 255
             controle._states, controle._idx = [ControllerState(
                 battery_pct=80, l2_raw=255, r2_raw=0, connected=True,
                 transport=cast(Any, via))], 0
@@ -3555,7 +3537,6 @@ class _PadDaMesaDeQuatro:
 
 
 def _a_mesa_de_quatro(roupa: str, quantos: int) -> dict[str, Any]:
-    from hefesto_dualsense4unix.daemon.main import VEZ_DO_GIL_S
 
     leitores = {n: _leitor(n) for n in range(1, quantos + 1)}
     lento, laco = threading.Event(), {}
@@ -3639,6 +3620,132 @@ def test_a_mesa_de_quatro_nao_para_junto_quando_o_laco_para(roupa, quantos):
         if len(juntos) == quantos:
             atrasos.setdefault("juntos", []).append(f"os {quantos} acima de 16 ms na mesma parada")
     assert not atrasos
+
+
+
+O_CURSOR_SEGUE_NO_FIO_DA_ENTREGA = "O-PEDIDO-DA-TELA-NAO-PARA-OS-QUATRO-CONTROLES-02"
+
+
+class _ControleDaNavegacao(FakeController):
+    def read_state(self) -> ControllerState:
+        snap = self._evdev.snapshot()
+        return ControllerState(80, snap.l2_raw, snap.r2_raw, True, self._transport, 0, snap.lx,
+                               snap.ly, snap.rx, snap.ry)
+
+
+class _NoDaNavegacao:
+    def __init__(self, laco: dict[str, int]) -> None:
+        self.bindings: dict[str, Any] = {}
+        self._laco, self.do_laco, self.passos, self.teclas = laco, 0, [], []
+
+    def dispatch(self, botoes: Any = frozenset(), **kw: Any) -> None:
+        self.do_laco += threading.get_ident() == self._laco.get("fio")
+        if "maos" not in kw:
+            self.teclas.append((time.monotonic(), "cross" in botoes))
+        elif any(tuple(m) != (128,) * 4 for m in kw["maos"]):
+            self.passos.append(time.monotonic())
+
+    def chegada(self, desde: float, apertado: bool) -> float:
+        return next((em - desde for em, a in self.teclas if em >= desde and a == apertado), math.inf)
+
+    def __getattr__(self, _nome: str) -> Any:
+        return lambda *_a, **_k: None
+
+
+def _a_navegacao_com_o_laco_parado(
+    monkeypatch: pytest.MonkeyPatch, aparelhos: str, quantos: int, *,
+    duracao: float = DURACAO_DA_MESA_S, parar: bool = True,
+) -> dict[str, Any]:
+
+    monkeypatch.setattr(lc, "INPUT_GRACE_SEC", 0.0)
+    monkeypatch.setattr(lc, "_a_fabrica_do_supervisor", lambda: lambda daemon: None)
+    monkeypatch.setattr(Daemon, "_garantir_sensor_hub", lambda self: None)
+    leitores = {n: _leitor(n) for n in range(1, quantos + 1)}
+    navega, laco, apertos = leitores[3 if quantos == 4 else 1], {}, []
+    mouse_, teclado = _NoDaNavegacao(laco), _NoDaNavegacao(laco)
+    controle = _ControleDaNavegacao(transport="usb" if quantos == 1 else "bt")
+    controle._evdev = leitores[1]  # type: ignore[attr-defined]
+    daemon = Daemon(controller=controle, config=DaemonConfig(
+        poll_hz=60, ipc_enabled=False, udp_enabled=False, autoswitch_enabled=False))
+    fim = threading.Event()
+
+    def mexer() -> None:
+        while not fim.is_set():
+            if parar:
+                apertos.append((time.monotonic(), not (apertos and apertos[-1][1])))
+                _apertar(navega, ecodes.BTN_SOUTH, int(apertos[-1][1]))
+            else:
+                _mexer(navega, ly=118 + 20 * (len(apertos) % 2))
+                apertos.append((0.0, False))
+            time.sleep(0.040 if parar else 0.004)
+
+    async def cenario() -> float:
+        laco["fio"] = threading.get_ident()
+        rodando = asyncio.create_task(daemon.run())
+        while daemon.store.counter("poll.tick") < 2:
+            await asyncio.sleep(0.005)
+        if quantos == 4:
+            daemon._coop_manager = _gerente(dict(list(leitores.items())[1:]), {n: _Pad() for n in (2, 3, 4)})
+            daemon._coop_manager._daemon = daemon
+        daemon._gamepad_device, daemon._native_mode, daemon._emulation_suppressed = None, False, False
+        daemon.config.mouse_emulation_enabled = aparelhos != "teclado"
+        daemon._mouse_device = mouse_ if aparelhos != "teclado" else None
+        daemon._keyboard_device = teclado if aparelhos != "mouse" else None
+        _mexer(navega, lx=255)
+        await asyncio.sleep(0.2)
+        inicio = time.monotonic()
+        fio, parada = _numa_thread(mexer), inicio + 0.25
+        while time.monotonic() - inicio < duracao:
+            if parar and time.monotonic() >= parada:
+                _ocupar(PARADA_DO_LACO_S)
+                parada += 2.0
+            _ocupar(CUSTO_DO_STATE_FULL_S if parar else 0)
+            await asyncio.sleep(0.020 - CUSTO_DO_STATE_FULL_S)
+        fim.set()
+        fio.join()
+        await asyncio.sleep(0.1)
+        daemon.stop()
+        await rodando
+        return inicio
+
+    antes = sys.getswitchinterval()
+    sys.setswitchinterval(VEZ_DO_GIL_S)
+    try:
+        inicio = asyncio.run(cenario())
+    finally:
+        sys.setswitchinterval(antes)
+    passos = [t for t in mouse_.passos if inicio <= t <= inicio + duracao]
+    return {"passos": passos, "teclado": teclado, "do_laco": mouse_.do_laco + teclado.do_laco,
+            "apertos": [x for x in apertos if x[0] <= inicio + duracao - 0.05]}
+
+
+@_com_o_laco_sem_a_maquina
+@pytest.mark.parametrize("quantos", [1, 4])
+@pytest.mark.parametrize("aparelhos", ["mouse", "teclado", "os_dois"])
+def test_o_cursor_e_as_teclas_nao_param_quando_o_laco_para(monkeypatch, aparelhos, quantos):
+    mesa = _a_navegacao_com_o_laco_parado(monkeypatch, aparelhos, quantos)
+    piores, medidas = [f"{mesa['do_laco']} escritas no fio do laço"] * bool(mesa["do_laco"]), []
+    if aparelhos != "teclado":
+        vaos = sorted(b - a for a, b in itertools.pairwise(mesa["passos"]))
+        medidas.append(f"{len(vaos) + 1} passos, o maior vão {vaos[-1] * 1000:.1f} ms, "
+                       f"{sum(v > 0.020 for v in vaos)} acima de 20 ms")
+        piores += [f"o cursor parou {vaos[-1] * 1000:.0f} ms"] * (
+            vaos[-1] > PERIODO_DA_MESA_S + FOLGA_DO_PC_S)
+    if aparelhos != "mouse":
+        chegadas = [mesa["teclado"].chegada(em, a) for em, a in mesa["apertos"]]
+        medidas.append(f"{len(chegadas)} apertos, o pior em {max(chegadas) * 1000:.1f} ms, "
+                       f"{sum(c > ATRASO_MAXIMO_DA_ENTREGA_S for c in chegadas)} acima de 16 ms")
+        piores += [f"tecla em {c * 1000:.0f} ms" for c in chegadas if c > FOLGA_DO_PC_S]
+    assert not piores, f"{piores} {medidas} ({O_CURSOR_SEGUE_NO_FIO_DA_ENTREGA})"
+
+
+@_com_o_laco_sem_a_maquina
+@pytest.mark.parametrize("com_o_fio", [True, False])
+def test_o_cursor_anda_um_passo_por_cadencia_com_o_fio_e_o_tique_vivos(monkeypatch, com_o_fio):
+    if not com_o_fio:
+        monkeypatch.setattr(lc._FioDaEntrada, "_correr", lambda self: None)
+    passos = _a_navegacao_com_o_laco_parado(monkeypatch, "mouse", 1, duracao=1.0, parar=False)["passos"]
+    assert 0.85 * 60 <= len(passos) <= 1.1 * 60, f"{len(passos)} passos do cursor em 1 s"
 
 
 @_com_o_laco_sem_a_maquina
@@ -4100,7 +4207,6 @@ def _lancar(casa: SimpleNamespace) -> tuple[int, int]:
 
 
 def _servidor(mesa: _MesaE12, casa: SimpleNamespace) -> Any:
-    from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
 
     servidor = IpcServer(
         controller=mesa.d.controller, store=mesa.d.store,
@@ -4310,7 +4416,6 @@ def test_o_freestyle_ligado_arma_sem_tocar_arquivo(casa, monkeypatch, rota):
 def test_a_autoridade_do_jogo_que_acabou_se_decide_sem_o_proc_no_laco(
     casa, monkeypatch, rota, modo,
 ):
-    from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 
     _perfil_denso(casa, _MODOS[modo])
     mesa = _MesaE12(monkeypatch, "usb", 0)
@@ -4348,7 +4453,6 @@ def test_o_status_do_wrapper_sem_lancamento_dele_nao_toca_arquivo(casa, monkeypa
 @_com_espia_desligada
 @pytest.mark.parametrize("rota", _ROTAS)
 def test_a_autoridade_do_proprio_jogo_fica_sem_o_proc_no_laco(casa, monkeypatch, rota):
-    from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 
     loader.save_profile(_perfil(JOGO_A))
     mesa = _MesaE12(monkeypatch, "usb", 0)
@@ -4633,7 +4737,7 @@ def test_o_arme_do_jogo_que_o_tique_ja_viu_mantem_a_autoridade(tmp_path, monkeyp
     _o_tique_ve_o_jogo(mesa, tmp_path, JOGO_A, por=por)
     mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
 
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         resultado = _arme(mesa, tmp_path)
 
     assert resultado is not None and resultado["appid"] == JOGO_A
@@ -4656,7 +4760,7 @@ def test_o_caminho_do_perfil_do_proprio_jogo_nao_e_adiado(tmp_path, monkeypatch,
     mesa.lancar(tmp_path, JOGO_A, EPOCH_B)
     assert mesa.d._gamepad_device.flavor == "dualsense"
 
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         resultado = _arme(mesa, tmp_path)
 
     assert resultado is not None and resultado["appid"] == JOGO_A
@@ -4678,7 +4782,7 @@ def test_o_arme_de_outro_jogo_segue_encerrando(tmp_path, monkeypatch):
     mesa.fechar_o_jogo(10.0)
     mesa.lancar(tmp_path, JOGO_B, EPOCH_B)
 
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         _arme(mesa, tmp_path)
 
     assert [
@@ -4699,7 +4803,7 @@ def test_a_autoridade_de_outro_jogo_vivo_segue_recusando_a_recriacao(
     assert mesa.tique() == "game"
     mesa.lancar(tmp_path, JOGO_B, EPOCH_B)
 
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         _arme(mesa, tmp_path)
 
     assert mesa.d.display_authority == "game"
@@ -4775,7 +4879,6 @@ def test_o_tique_do_daemon_passa_o_appid_da_evidencia_a_casca(tmp_path, monkeypa
 
 @_com_hermetico
 def test_o_daemon_sem_o_sinal_nao_tem_autoridade_de_ninguem():
-    from types import SimpleNamespace
 
     assert appid_da_autoridade(SimpleNamespace(_game_signal=None)) is None
     assert appid_da_autoridade(SimpleNamespace()) is None
@@ -5336,7 +5439,6 @@ class _HandleE15:
 
 
 def _backend_e15() -> PyDualSenseController:
-    from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
     reader = EvdevReader(device_path=None)
     reader._device_path = None
@@ -7018,7 +7120,6 @@ class _Evdev:
         return self.vivo
 
     def snapshot(self) -> Any:
-        from hefesto_dualsense4unix.core.evdev_reader import EvdevSnapshot
 
         return EvdevSnapshot(buttons_pressed=frozenset({"cross"}))
 
@@ -7247,7 +7348,6 @@ def test_toda_peca_da_tabela_tem_ponto_de_aplicacao_ou_razao():
 
 
 def _mesa_de_quatro(transporte_do_alvo: str, alvo: int) -> tuple[Any, list[_FakeHandle]]:
-    from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseController
 
     inst = PyDualSenseController(evdev_reader=_null_evdev())
     transportes = ["USB", "BT", "USB", "BT"]
@@ -7273,9 +7373,7 @@ def _perfil_e20(controllers: dict[str, ControllerOverrides] | None = None) -> Pr
 def _o_que_cada_um_recebe(
     inst: Any, handles: list[_FakeHandle], perfil: Profile
 ) -> list[tuple[Any, ...]]:
-    from types import SimpleNamespace
 
-    from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
     from hefesto_dualsense4unix.daemon.subsystems.rumble import escrever_com_a_forca
 
     ProfileManager(controller=inst).apply(perfil)
@@ -7494,9 +7592,7 @@ def test_o_escritor_liga_desliga_e_nao_apaga_o_resto_do_controle():
 
 @_com_mesa_sem_registro
 def test_a_economia_atravessa_o_disco():
-    import os
     import pwd
-    from pathlib import Path
 
     from hefesto_dualsense4unix.utils import maquina as maquina_mod
 
@@ -7513,13 +7609,7 @@ def test_a_economia_atravessa_o_disco():
 
 @pytest.mark.asyncio
 async def test_o_daemon_registra_a_declaracao_no_boot_e_solta_ao_parar(monkeypatch):
-    import asyncio
 
-    from hefesto_dualsense4unix.core.controller import ControllerState
-    from hefesto_dualsense4unix.core.events import EventBus
-    from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
-    from hefesto_dualsense4unix.daemon.state_store import StateStore
-    from hefesto_dualsense4unix.testing import FakeController
     from hefesto_dualsense4unix.utils import maquina as maquina_mod
 
     monkeypatch.setattr(
@@ -7559,10 +7649,6 @@ async def test_o_daemon_registra_a_declaracao_no_boot_e_solta_ao_parar(monkeypat
 
 @_com_mesa_sem_registro
 def test_o_daemon_reaplica_o_perfil_so_quando_a_economia_muda(monkeypatch):
-    from hefesto_dualsense4unix.core.events import EventBus
-    from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
-    from hefesto_dualsense4unix.daemon.state_store import StateStore
-    from hefesto_dualsense4unix.testing import FakeController
 
     daemon = Daemon(
         controller=FakeController(transport="usb", states=[]),
@@ -7678,7 +7764,6 @@ def mundo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _Mundo:
 
 
 def _mesa_e21(mundo: _Mundo, ordem: tuple[str, ...] = (CABO_1, CABO_2, RADIO_1, RADIO_2)) -> Any:
-    from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
     reader = EvdevReader(device_path=None)
     reader._device_path = None
@@ -7753,7 +7838,7 @@ def test_o_diario_diz_o_motivo_da_recusa(mundo):
     mundo.trocar(RADIO_1)
     mundo.trocar(CABO_1)
 
-    with structlog.testing.capture_logs() as registros:
+    with capture_logs() as registros:
         inst.desligar_o_controle(_uniq(RADIO_1))
         _calibracao(inst, CABO_1)
 
@@ -8366,7 +8451,6 @@ def _estado(lx: int = 128, ly: int = 128, rx: int = 128, ry: int = 128, l2: int 
 
 
 def _o_primeiro(monkeypatch: pytest.MonkeyPatch, store: Any, **extra: Any) -> Any:
-    from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
 
     monkeypatch.setattr(gp, "_reconciliar_launch", lambda d: None)
     monkeypatch.setattr(gp, "_avisar_troca_de_modo", lambda d: None)
@@ -8400,7 +8484,6 @@ def test_o_primeiro_recebe_a_troca_e_o_gatilho(monkeypatch):
 
 
 def _o_segundo(store: Any, snap: Any) -> tuple[Any, _Device]:
-    from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager, _SecondaryPlayer
 
     daemon = SimpleNamespace(
         store=store, controller=SimpleNamespace(), identity_registry=None,
@@ -8454,7 +8537,6 @@ class _HubE24:
 
 
 def _com_o_giro(monkeypatch: pytest.MonkeyPatch, store: Any, destino: str) -> Any:
-    from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
 
     monkeypatch.setattr(REGISTRO, "estado", lambda _u: SimpleNamespace(
         giroscopio=True, acelerometro=False))
@@ -8523,7 +8605,6 @@ def test_o_giro_feito_analogico_nao_passa_pela_forma(monkeypatch):
 
 
 def test_o_perfil_seguinte_larga_a_curva_do_anterior(monkeypatch):
-    from hefesto_dualsense4unix.daemon.state_store import StateStore
     from hefesto_dualsense4unix.profiles import manager as gerente
     from hefesto_dualsense4unix.profiles.schema import Profile
 
