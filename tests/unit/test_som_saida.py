@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import errno
-from typing import Any
 import pytest
-from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 import fcntl
 import itertools
 import math
@@ -12,175 +10,106 @@ import struct
 import threading
 import time
 import asyncio
-from types import SimpleNamespace
-from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
-from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
-from hefesto_dualsense4unix.integrations.alto_falante_bt import FONTE_MIX
-from hefesto_dualsense4unix.integrations.alto_falante_bt import FONTE_PADRAO
-from hefesto_dualsense4unix.integrations.alto_falante_bt import FONTE_SFX
-from hefesto_dualsense4unix.app import audio_saida
-from hefesto_dualsense4unix.app.audio_saida import BYTE_SONS_DO_JOGO
-from hefesto_dualsense4unix.app.audio_saida import BYTE_TODO_O_SOM_DO_PC
-from hefesto_dualsense4unix.app.audio_saida import MOTIVO_ROTA_SO_NO_BYTE
-from hefesto_dualsense4unix.app.audio_saida import RotaDasDuasCamadas
-from hefesto_dualsense4unix.app.audio_saida import botao_da_rota_aceso
-from hefesto_dualsense4unix.app.audio_saida import recado_da_rota
-import structlog
-from hefesto_dualsense4unix.daemon.subsystems import alto_falante as mod
-from tests.unit import apoio_a_haptica_chega_a_quem_entra_depois as h
-from tests.unit.apoio_a_haptica_chega_a_quem_entra_depois import mesa  # noqa: F401
-from tests.unit.apoio_o_ganho_da_haptica_tem_dono import BRANCO
-from tests.unit.apoio_o_ganho_da_haptica_tem_dono import PRETO
-from tests.unit.apoio_o_ganho_da_haptica_tem_dono import _CaboDeMentira
-from tests.unit.apoio_o_ganho_da_haptica_tem_dono import _dono
-from tests.unit.apoio_o_mudo_do_microfone_sobrevive_a_reconexao import KEY_1
-from tests.unit.apoio_o_mudo_do_microfone_sobrevive_a_reconexao import KEY_2
-from tests.unit.apoio_o_mudo_do_microfone_sobrevive_a_reconexao import _ctl_com
-from tests.unit.apoio_o_mudo_do_microfone_sobrevive_a_reconexao import _handle_recem_nascido
+from structlog.testing import capture_logs
 import json
 import signal
 import subprocess
 import sys
-from pathlib import Path
-from hefesto_dualsense4unix.integrations import laco_de_audio
-from hefesto_dualsense4unix.integrations.laco_de_audio import Lacos
-from hefesto_dualsense4unix.integrations import audio_control as ac
-from hefesto_dualsense4unix.profiles.schema import ProfileMicConfig
-from hefesto_dualsense4unix.core.ds_output_report import BT_CRC_SEED
-from hefesto_dualsense4unix.core.ds_output_report import BT_TAG
-from hefesto_dualsense4unix.core.ds_output_report import COMMON_LEN
-from hefesto_dualsense4unix.core.ds_output_report import bt_crc32
-from hefesto_dualsense4unix.core.ds_output_report import build_bt_report
 import ast
-from hefesto_dualsense4unix.integrations import filho_de_som
-from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
 import contextlib
-from typing import cast
-from hefesto_dualsense4unix.core.events import EventBus
-from hefesto_dualsense4unix.daemon.subsystems import SUBSYSTEM_REGISTRY
-from hefesto_dualsense4unix.daemon.subsystems import som_do_sistema as mod_s10
-from hefesto_dualsense4unix.integrations import alto_falante_bt
-from hefesto_dualsense4unix.integrations.nivel_do_microfone import NivelDoMicrofone
-from hefesto_dualsense4unix.integrations.nivel_do_microfone import argv_do_medidor
-from hefesto_dualsense4unix.core import escritor_cru as ec
-from hefesto_dualsense4unix.daemon import connection as conn
-from tests.unit.apoio_a_haptica_por_audio_e_o_alto_falante_chegam_ao_radio import FORJA
-from tests.unit.apoio_a_haptica_por_audio_e_o_alto_falante_chegam_ao_radio import MESA
-from tests.unit.apoio_a_haptica_por_audio_e_o_alto_falante_chegam_ao_radio import MOTOR
-from tests.unit.apoio_a_haptica_por_audio_e_o_alto_falante_chegam_ao_radio import VOZ
-from tests.unit.apoio_a_haptica_por_audio_e_o_alto_falante_chegam_ao_radio import Mesa
-from tests.unit.apoio_a_haptica_por_audio_e_o_alto_falante_chegam_ao_radio import no_do
-from tests.unit.apoio_steam_no_fisico_01_o_sequestro_se_corrige_em_um_segundo import JOGO
-from tests.unit.apoio_steam_no_fisico_01_o_sequestro_se_corrige_em_um_segundo import _Controle
-from tests.unit.apoio_steam_no_fisico_01_o_sequestro_se_corrige_em_um_segundo import _daemon
-from tests.unit.apoio_steam_no_fisico_01_o_sequestro_se_corrige_em_um_segundo import _Mesa
-from hefesto_dualsense4unix.integrations import alto_falante_bt as som
-from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
-from tests.unit import porta_de_mentira as porta
-from hefesto_dualsense4unix.daemon.subsystems.alto_falante import ControleNaLista
-from hefesto_dualsense4unix.daemon.subsystems.alto_falante import GerenciadorDeNosDeSom
-from hefesto_dualsense4unix.integrations import dualsense_bt_audio as mic
-from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import _HDMI
-from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import _SINK_P1
-from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import _SINK_P2
-from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import _UNIQ_NUNCA_VISTO
-from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import _UNIQ_P1
-from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import _UNIQ_P2
-from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import _UNIQ_P3
-from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import _UNIQ_P4
-from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import _USB_P1
-from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import _USB_P2
-from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import ServidorDeSomDeMentira
-from hefesto_dualsense4unix.integrations import alto_falante_bt as afb
-from hefesto_dualsense4unix.integrations import audio_ks_dualsense as ks
-from hefesto_dualsense4unix.integrations import haptica_do_cabo as hc
-from hefesto_dualsense4unix.integrations import porta_do_som as ps
-from hefesto_dualsense4unix.integrations import quem_ouve_o_microfone as qom
-from hefesto_dualsense4unix.integrations import transiente_do_jogo as tj
-from hefesto_dualsense4unix.integrations import canal_do_microfone as canal
-from hefesto_dualsense4unix.daemon.subsystems import ouvinte_do_som as mod_ouvinte
-from collections.abc import Callable
-from collections.abc import Sequence
-from hefesto_dualsense4unix.integrations import retrato_do_som as rs
-from tests.unit import pactl_json_de_mentira as pj
 import inspect
 import re
-from hefesto_dualsense4unix.daemon.subsystems import bt_mic
-from hefesto_dualsense4unix.daemon.subsystems import hotkey
-from hefesto_dualsense4unix.integrations import dualsense_bt_audio
-from hefesto_dualsense4unix.integrations import eleicao_de_microfone
-from hefesto_dualsense4unix.integrations import porta_do_som
-from hefesto_dualsense4unix.integrations import retrato_do_som
-from hefesto_dualsense4unix.integrations import teste_do_microfone
-from hefesto_dualsense4unix.app.audio_saida import RotaDeSaida
-from hefesto_dualsense4unix.app.audio_saida import saidas_de_volta
-from hefesto_dualsense4unix.daemon.subsystems import alto_falante as af_s18
-from hefesto_dualsense4unix.integrations.alto_falante_bt import nome_do_sink
 import uuid
 import random
-from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
-from hefesto_dualsense4unix.integrations import dualsense_bt_audio as bt
-from hefesto_dualsense4unix.integrations import porta_do_som as pds
-from hefesto_dualsense4unix.cli import cmd_doctor
-from hefesto_dualsense4unix.daemon.subsystems import alto_falante as af_s23
-from unittest.mock import MagicMock
 import typer
+from typing import Any, cast
+from hefesto_dualsense4unix.integrations import (alto_falante_bt as af, laco_de_audio,
+    audio_control as ac, filho_de_som, endpoint_de_haptica as eh, audio_ks_dualsense as ks,
+    haptica_do_cabo as hc, porta_do_som as ps, quem_ouve_o_microfone as qom,
+    transiente_do_jogo as tj, canal_do_microfone as canal, retrato_do_som as rs,
+    eleicao_de_microfone, teste_do_microfone, dualsense_bt_audio as bt, fontes_de_captura,
+    energia_do_som, microfone_filtrado, monitor_do_microfone, som_do_controle_na_tv, usb_pai)
+from types import MappingProxyType, SimpleNamespace
+from array import array
+from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+from hefesto_dualsense4unix.daemon.subsystems.alto_falante import (AltoFalanteSubsystem,
+    ControleNaLista, GerenciadorDeNosDeSom)
+from hefesto_dualsense4unix.integrations.alto_falante_bt import (FONTE_MIX, FONTE_PADRAO, FONTE_SFX,
+    nome_do_sink)
+from hefesto_dualsense4unix.app import audio_saida, ipc_bridge
+from hefesto_dualsense4unix.app.audio_saida import (BYTE_SONS_DO_JOGO, BYTE_TODO_O_SOM_DO_PC,
+    MOTIVO_ROTA_SO_NO_BYTE, RotaDasDuasCamadas, botao_da_rota_aceso, recado_da_rota, RotaDeSaida,
+    saidas_de_volta, MOTIVO_DESLIGADO, MOTIVO_FALHOU, MOTIVO_OCUPADO, MOTIVO_SAIDA_MUDA,
+    MOTIVO_SEM_ARQUIVO, MOTIVO_SEM_SINK, MOTIVO_SEM_TOCADOR, MOTIVO_TOCOU, RECADOS, argv_do_tocador,
+    arquivo_de_confirmacao, som_ligado, tocar_confirmacao)
+from hefesto_dualsense4unix.daemon.subsystems import (alto_falante as mod, SUBSYSTEM_REGISTRY,
+    som_do_sistema as mod_s10, ouvinte_do_som as mod_ouvinte, bt_mic, hotkey, tato_vivo as tv)
+from tests.unit import (apoio_a_haptica_chega_a_quem_entra_depois as h, porta_de_mentira as porta,
+    pactl_json_de_mentira as pj)
+from tests.unit.apoio_a_haptica_chega_a_quem_entra_depois import mesa  # noqa: F401
+from tests.unit.apoio_o_ganho_da_haptica_tem_dono import BRANCO, PRETO, _CaboDeMentira, _dono
+from tests.unit.apoio_o_mudo_do_microfone_sobrevive_a_reconexao import (KEY_1, KEY_2, _ctl_com,
+    _handle_recem_nascido)
+from pathlib import Path
+from hefesto_dualsense4unix.integrations.laco_de_audio import Lacos
+from hefesto_dualsense4unix.profiles.schema import ProfileMicConfig, MatchAny, Profile
+from hefesto_dualsense4unix.core.ds_output_report import (BT_CRC_SEED, BT_TAG, COMMON_LEN, bt_crc32,
+    build_bt_report)
+from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
+from hefesto_dualsense4unix.core.events import EventBus
+from hefesto_dualsense4unix.integrations.nivel_do_microfone import NivelDoMicrofone, argv_do_medidor
+from hefesto_dualsense4unix.core import escritor_cru as ec, ds_output_report as rep
+from hefesto_dualsense4unix.daemon import connection as conn
+from tests.unit.apoio_a_haptica_por_audio_e_o_alto_falante_chegam_ao_radio import (FORJA, MESA,
+    MOTOR, VOZ, Mesa, no_do)
+from tests.unit.apoio_steam_no_fisico_01_o_sequestro_se_corrige_em_um_segundo import (JOGO,
+    _Controle, _daemon, _Mesa)
+from tests.unit.apoio_o_alto_falante_virtual_esconde_o_transporte import (_HDMI, _SINK_P1, _SINK_P2,
+    _UNIQ_NUNCA_VISTO, _UNIQ_P1, _UNIQ_P2, _UNIQ_P3, _UNIQ_P4, _USB_P1, _USB_P2,
+    ServidorDeSomDeMentira)
+from collections.abc import Callable, Sequence
+from hefesto_dualsense4unix.cli import cmd_doctor, cmd_speaker, ipc_client
+from unittest.mock import MagicMock, patch
 from hefesto_dualsense4unix.cli.ipc_client import IpcClient
-from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
 from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.profiles import loader as loader_module
 from hefesto_dualsense4unix.profiles.loader import save_profile
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
-from hefesto_dualsense4unix.profiles.schema import MatchAny
-from hefesto_dualsense4unix.profiles.schema import Profile
 from hefesto_dualsense4unix.testing import FakeController
-from unittest.mock import patch
-from hefesto_dualsense4unix.app.audio_saida import MOTIVO_DESLIGADO
-from hefesto_dualsense4unix.app.audio_saida import MOTIVO_FALHOU
-from hefesto_dualsense4unix.app.audio_saida import MOTIVO_OCUPADO
-from hefesto_dualsense4unix.app.audio_saida import MOTIVO_SAIDA_MUDA
-from hefesto_dualsense4unix.app.audio_saida import MOTIVO_SEM_ARQUIVO
-from hefesto_dualsense4unix.app.audio_saida import MOTIVO_SEM_SINK
-from hefesto_dualsense4unix.app.audio_saida import MOTIVO_SEM_TOCADOR
-from hefesto_dualsense4unix.app.audio_saida import MOTIVO_TOCOU
-from hefesto_dualsense4unix.app.audio_saida import RECADOS
-from hefesto_dualsense4unix.app.audio_saida import argv_do_tocador
-from hefesto_dualsense4unix.app.audio_saida import arquivo_de_confirmacao
-from hefesto_dualsense4unix.app.audio_saida import som_ligado
-from hefesto_dualsense4unix.app.audio_saida import tocar_confirmacao
-from hefesto_dualsense4unix.integrations import fontes_de_captura
-from tests.unit.ensaio_do_som_junto import HDMI
-from tests.unit.ensaio_do_som_junto import P1
-from tests.unit.ensaio_do_som_junto import P2
-from tests.unit.ensaio_do_som_junto import SINK_P1
-from tests.unit.ensaio_do_som_junto import Pactl
-from tests.unit.ensaio_do_som_junto import Store
-from tests.unit.ensaio_do_som_junto import cabo
-from tests.unit.ensaio_do_som_junto import o_usuario_clica
-from tests.unit.ensaio_do_som_junto import escrever_perfil
-from hefesto_dualsense4unix.daemon.subsystems import bt_mic as supervisor
+from tests.unit.ensaio_do_som_junto import (HDMI, P1, P2, SINK_P1, Pactl, Store, cabo,
+    o_usuario_clica, escrever_perfil)
+import zlib
 
 
-def _bomba(escritor: Any) -> Any:
-    return af.BombaDeSomPeloRadio(
-        fonte=lambda n: b"\x00" * n,
-        escritor=escritor,
-        seco=False,
-        common=af.common_de_audio(),
-    )
+P1_S3, P2_S3 = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
+_SEM_FAMILIA = pytest.mark.usefixtures("_sem_familia_de_teste")
+_CAIXA_PARADA = pytest.mark.usefixtures("a_caixa_nao_sobe")
+_MESA_S13 = pytest.mark.usefixtures("a_caixa_nao_sobe_s13", "usb_do_ensaio")
+_SEM_PACTL = pytest.mark.usefixtures("sem_pactl")
+_CANAL_LIMPO = pytest.mark.usefixtures("sem_pactl", "canal_limpo", "numerador")
+_S15 = pytest.mark.usefixtures("sem_pactl", "numerador")
+_SEM_LEMBRANCA = pytest.mark.usefixtures("_sem_lembranca")
+
+
+def _bomba(escritor: Any, **como: Any) -> Any:
+    return af.BombaDeSomPeloRadio(fonte=lambda n: b"\x00" * n, escritor=escritor, seco=False,
+        common=af.common_de_audio(), **como)
+
+
+_QUADRO = b"\x35" + b"\x00" * 333
 
 
 class _EscritorQueEnche:
-    def __init__(self, folga: int, *, erro: int = errno.EAGAIN) -> None:
-        self.folga = folga
+    def __init__(self, folga: int = 0, *, erro: int = errno.EAGAIN, cheia: Any = None) -> None:
+        self.cheia = cheia or (lambda n: n > folga)
         self.erro = erro
-        self.tentativas = 0
+        self.n = 0
 
     def __call__(self, report: bytes) -> int:
-        self.tentativas += 1
-        if self.tentativas > self.folga:
-            raise OSError(self.erro, "Resource temporarily unavailable")
+        self.n += 1
+        if self.cheia(self.n):
+            raise OSError(self.erro, "cheia")
         return len(report)
 
 
@@ -188,74 +117,45 @@ def test_a_fila_cheia_cede_o_quadro_e_a_ponte_segue() -> None:
     kernel = _EscritorQueEnche(folga=2)
     bomba = _bomba(kernel)
 
-    assert bomba.escrever(b"\x35" + b"\x00" * 333) is True
-    assert bomba.escrever(b"\x35" + b"\x00" * 333) is True
-    assert bomba.escrever(b"\x35" + b"\x00" * 333) is True, (
-        "a fila cheia derrubou a ponte"
-    )
+    assert bomba.escrever(_QUADRO) is True
+    assert bomba.escrever(_QUADRO) is True
+    assert bomba.escrever(_QUADRO) is True
     assert bomba.contagem.quadros_cedidos_por_fila_cheia == 1
-    assert bomba.contagem.escritas_recusadas == 0, (
-        "o quadro cedido foi contado como recusa — são perguntas diferentes"
-    )
+    assert bomba.contagem.escritas_recusadas == 0
     assert bomba.contagem.escritas_aceitas_pelo_kernel == 2
 
 
-@pytest.mark.parametrize(
-    "errno_do_kernel", [errno.EAGAIN, errno.EWOULDBLOCK, errno.ENOBUFS]
-)
+@pytest.mark.parametrize("errno_do_kernel", [errno.EAGAIN, errno.EWOULDBLOCK, errno.ENOBUFS])
 def test_os_tres_errnos_da_fila_cheia_cedem(errno_do_kernel: int) -> None:
-    bomba = _bomba(_EscritorQueEnche(folga=0, erro=errno_do_kernel))
-    assert bomba.escrever(b"\x35" + b"\x00" * 333) is True
+    bomba = _bomba(_EscritorQueEnche(erro=errno_do_kernel))
+    assert bomba.escrever(_QUADRO) is True
     assert bomba.contagem.quadros_cedidos_por_fila_cheia == 1
 
 
 @pytest.mark.parametrize("errno_do_kernel", [errno.ENODEV, errno.EIO, errno.ENXIO])
 def test_o_aparelho_que_sumiu_derruba_a_ponte(errno_do_kernel: int) -> None:
-    bomba = _bomba(_EscritorQueEnche(folga=0, erro=errno_do_kernel))
-    assert bomba.escrever(b"\x35" + b"\x00" * 333) is False
+    bomba = _bomba(_EscritorQueEnche(erro=errno_do_kernel))
+    assert bomba.escrever(_QUADRO) is False
     assert bomba.contagem.escritas_recusadas == 1
     assert bomba.contagem.quadros_cedidos_por_fila_cheia == 0
 
 
 def test_o_aviso_sai_na_borda_e_nao_por_quadro(monkeypatch: pytest.MonkeyPatch) -> None:
     ditos: list[str] = []
-    monkeypatch.setattr(
-        af.logger, "info", lambda evento, **_k: ditos.append(str(evento))
-    )
-
-    class _AbreEFecha:
-        def __init__(self) -> None:
-            self.n = 0
-
-        def __call__(self, report: bytes) -> int:
-            self.n += 1
-            if 3 <= self.n <= 42:
-                raise OSError(errno.EAGAIN, "cheia")
-            return len(report)
-
-    bomba = _bomba(_AbreEFecha())
+    monkeypatch.setattr(af.logger, "info", lambda evento, **_k: ditos.append(str(evento)))
+    bomba = _bomba(_EscritorQueEnche(cheia=lambda n: 3 <= n <= 42))
     for _ in range(50):
-        assert bomba.escrever(b"\x35" + b"\x00" * 333) is True
+        assert bomba.escrever(_QUADRO) is True
 
-    assert ditos.count("som_radio_cedendo_a_fila_cheia") == 1, ditos
-    assert ditos.count("som_radio_voltou_a_caber") == 1, ditos
+    assert ditos.count("som_radio_cedendo_a_fila_cheia") == 1
+    assert ditos.count("som_radio_voltou_a_caber") == 1
     assert bomba.contagem.quadros_cedidos_por_fila_cheia == 40
 
 
 def test_a_fila_que_enche_de_novo_avisa_de_novo() -> None:
-    class _DuasVezes:
-        def __init__(self) -> None:
-            self.n = 0
-
-        def __call__(self, report: bytes) -> int:
-            self.n += 1
-            if self.n in (2, 6):
-                raise OSError(errno.EAGAIN, "cheia")
-            return len(report)
-
-    bomba = _bomba(_DuasVezes())
+    bomba = _bomba(_EscritorQueEnche(cheia=lambda n: n in (2, 6)))
     for _ in range(8):
-        bomba.escrever(b"\x35" + b"\x00" * 333)
+        bomba.escrever(_QUADRO)
     assert bomba.contagem.quadros_cedidos_por_fila_cheia == 2
     assert bomba._cedendo is False
 
@@ -272,8 +172,8 @@ def test_o_laco_da_bomba_atravessa_o_afogamento() -> None:
         tiques[0] += 0.01
 
     contagem = bomba.rodar(segundos=0.2, agora=_relogio, dormir=_dormir)
-    assert contagem.reports_montados >= 15, contagem
-    assert contagem.quadros_cedidos_por_fila_cheia >= 10, contagem
+    assert contagem.reports_montados >= 15
+    assert contagem.quadros_cedidos_por_fila_cheia >= 10
     assert contagem.escritas_recusadas == 0
 
 
@@ -285,52 +185,27 @@ class _Relogio:
         return self.agora
 
 
-def _bomba_com_relogio(escritor: Any, relogio: _Relogio) -> Any:
-    return af.BombaDeSomPeloRadio(
-        fonte=lambda n: b"\x00" * n,
-        escritor=escritor,
-        seco=False,
-        common=af.common_de_audio(),
-        relogio=relogio,
-    )
-
-
 def test_o_escritor_que_so_devolve_eagain_derruba_a_ponte_em_dois_segundos() -> None:
     relogio = _Relogio()
-    bomba = _bomba_com_relogio(_EscritorQueEnche(folga=0), relogio)
+    bomba = _bomba(_EscritorQueEnche(), relogio=relogio)
     inicio = relogio.agora
     caiu_em: float | None = None
     for _ in range(1000):
-        if not bomba.escrever(b"\x35" + b"\x00" * 333):
+        if not bomba.escrever(_QUADRO):
             caiu_em = relogio.agora - inicio
             break
         relogio.agora += 512 / 48000
-    assert caiu_em is not None, "a bomba cedeu 10 s seguidos sem derrubar a ponte"
-    assert af.TETO_DE_CEDER_S < caiu_em <= af.TETO_DE_CEDER_S + 0.02, caiu_em
+    assert caiu_em is not None
+    assert af.TETO_DE_CEDER_S < caiu_em <= af.TETO_DE_CEDER_S + 0.02
     assert bomba.fila_parada is True
-    assert bomba.contagem.escritas_recusadas == 0, (
-        "a fila parada foi contada como o aparelho sumindo — são perguntas diferentes"
-    )
+    assert bomba.contagem.escritas_recusadas == 0
 
 
 def test_uma_escrita_aceita_no_meio_zera_o_relogio_do_teto() -> None:
     relogio = _Relogio()
-
-    class _EngasgaEVolta:
-        def __init__(self) -> None:
-            self.n = 0
-
-        def __call__(self, report: bytes) -> int:
-            self.n += 1
-            if self.n % 142 == 0:
-                return len(report)
-            raise OSError(errno.EAGAIN, "cheia")
-
-    bomba = _bomba_com_relogio(_EngasgaEVolta(), relogio)
+    bomba = _bomba(_EscritorQueEnche(cheia=lambda n: n % 142 != 0), relogio=relogio)
     for _ in range(600):
-        assert bomba.escrever(b"\x35" + b"\x00" * 333) is True, (
-            "a ponte caiu com escritas aceitas no meio"
-        )
+        assert bomba.escrever(_QUADRO) is True
         relogio.agora += 512 / 48000
     assert bomba.fila_parada is False
     assert bomba.contagem.escritas_aceitas_pelo_kernel == 4
@@ -342,13 +217,6 @@ def _pcm(quantos: int) -> bytes:
         valor = int(12000 * math.sin(2 * math.pi * 440 * i / af.TAXA_DO_ENCODER))
         amostras.extend((valor, valor))
     return struct.pack(f"<{len(amostras)}h", *amostras)
-
-
-def _fonte_infinita() -> Any:
-    def _ler(quantos: int) -> bytes:
-        return _pcm(quantos)
-
-    return _ler
 
 
 def _relogio(passo: float = 0.01) -> Any:
@@ -366,13 +234,13 @@ _TAMANHO_DO_SOM = af.TAMANHO_DO_DEGRAU[0x35]
 
 class TestOContadorDaVoltaEhOQueOFirmwareExige:
     def test_o_nibble_gira_e_da_a_volta(self) -> None:
-        bomba = af.BombaDeSomPeloRadio(fonte=_fonte_infinita())
+        bomba = af.BombaDeSomPeloRadio(fonte=_pcm)
         vistos = [(bomba.um_report() or b"\x00\x00")[1] >> 4 for _ in range(20)]
         assert vistos[: af.VOLTA_DA_SEQUENCIA] == list(range(af.VOLTA_DA_SEQUENCIA))
         assert vistos[af.VOLTA_DA_SEQUENCIA :] == [0, 1, 2, 3]
 
     def test_o_crc_acompanha_a_sequencia(self) -> None:
-        bomba = af.BombaDeSomPeloRadio(fonte=_fonte_infinita())
+        bomba = af.BombaDeSomPeloRadio(fonte=_pcm)
         primeiro = bomba.um_report() or b""
         segundo = bomba.um_report() or b""
         assert primeiro[-4:] != segundo[-4:]
@@ -390,7 +258,7 @@ class TestALeituraCurtaEhContadaNuncaEngolida:
         assert report is not None and len(report) == _TAMANHO_DO_SOM
         assert bomba.contagem.pcm_curto == 1
         assert bomba.contagem.pcm_lido == 1000
-        assert bomba.um_report() is None, "fonte seca tem de parar o laço, não travar"
+        assert bomba.um_report() is None
 
 
 class TestSecoNaoEscreveUmByte:
@@ -398,17 +266,13 @@ class TestSecoNaoEscreveUmByte:
         def _bomba_atomica(_dados: bytes) -> int:
             raise AssertionError("o modo seco escreveu no aparelho")
 
-        bomba = af.BombaDeSomPeloRadio(
-            fonte=_fonte_infinita(), escritor=_bomba_atomica, seco=True
-        )
+        bomba = af.BombaDeSomPeloRadio(fonte=_pcm, escritor=_bomba_atomica, seco=True)
         bomba.rodar(segundos=0.05, agora=_relogio())
         assert bomba.contagem.escritas_aceitas_pelo_kernel == 0
-        assert bomba.contagem.reports_montados > 0, "seca a bomba ainda faz a conta inteira"
+        assert bomba.contagem.reports_montados > 0
 
     def test_molhado_sem_escritor_continua_seco(self) -> None:
-        bomba = af.BombaDeSomPeloRadio(
-            fonte=_fonte_infinita(), escritor=None, seco=False
-        )
+        bomba = af.BombaDeSomPeloRadio(fonte=_pcm, escritor=None, seco=False)
         assert bomba.seco is True
         bomba.rodar(segundos=0.05, agora=_relogio())
         assert bomba.contagem.escritas_aceitas_pelo_kernel == 0
@@ -424,9 +288,7 @@ class TestAEscritaRecusadaEhContadaNaoEhCrash:
                 raise OSError(22, "Invalid argument")
             return len(dados)
 
-        bomba = af.BombaDeSomPeloRadio(
-            fonte=_fonte_infinita(), escritor=_escritor, seco=False
-        )
+        bomba = af.BombaDeSomPeloRadio(fonte=_pcm, escritor=_escritor, seco=False)
         contagem = bomba.rodar(segundos=1.0, agora=_relogio())
         assert contagem.escritas_aceitas_pelo_kernel == 2
         assert contagem.escritas_recusadas == 1
@@ -477,6 +339,16 @@ class TestAFonteLeAteCompletar:
             os.close(leitura)
 
 
+def _usr_bin(nome: str) -> str:
+    return f"/usr/bin/{nome}"
+
+
+def _gravador_achado(monkeypatch: pytest.MonkeyPatch, pipewire: bool) -> None:
+    monkeypatch.setattr(af.shutil, "which", _usr_bin)
+    monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda: pipewire)
+    monkeypatch.setattr(af, "serial_do_no", lambda _no: 41)
+
+
 class TestOGravadorNaoCaiNaFontePadrao:
     def test_fonte_vazia_nao_gera_comando(self) -> None:
         assert af.argv_do_gravador("") == []
@@ -486,25 +358,20 @@ class TestOGravadorNaoCaiNaFontePadrao:
         if not argv:
             pytest.skip("nem pw-record nem parec nesta máquina")
         assert any("hefesto_som_0000ab" in a for a in argv)
-        assert all(" " not in a or a.startswith("--") for a in argv), (
-            "nada de shell=True: o nome vai inteiro, num argumento só"
-        )
+        assert all(" " not in a or a.startswith("--") for a in argv)
 
 
     @pytest.mark.parametrize("pipewire", [True, False])
-    def test_o_gravador_da_ponte_nunca_troca_a_fonte_que_sumiu_pela_saida_padrao(
-        self, monkeypatch: pytest.MonkeyPatch, pipewire: bool
-    ) -> None:
-        monkeypatch.setattr(af.shutil, "which", lambda nome: f"/usr/bin/{nome}")
-        monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda: pipewire)
-        monkeypatch.setattr(af, "serial_do_no", lambda _no: 41)
+    def test_o_gravador_da_ponte_nunca_troca_a_fonte_que_sumiu_pela_saida_padrao(self,
+            monkeypatch: pytest.MonkeyPatch, pipewire: bool) -> None:
+        _gravador_achado(monkeypatch, pipewire)
         pedidos: list[list[str]] = []
 
         def _lancar(argv: list[str]) -> None:
             pedidos.append(argv)
             raise OSError("o ensaio só quer o pedido")
 
-        af.fonte_do_monitor_do_no("hefesto_som_0000ab", uniq="aa:bb:cc:00:00:01", abrir=_lancar)
+        af.fonte_do_monitor_do_no("hefesto_som_0000ab", uniq=P1_S3, abrir=_lancar)
         [argv] = pedidos
         assert argv[0] == ("pw-record" if pipewire else "parec")
         pedido = " ".join(argv).replace("--property=", "").split()
@@ -548,10 +415,10 @@ class TestOVolumeAcimaDeCemNaoCortaNoTeto:
         assert len(saiu) == len(entrou)
         firme = slice(2 * 960, None)
         no_teto = sum(1 for v in saiu[firme] if abs(v) >= 32767)
-        assert no_teto < len(saiu[firme]) // 100, no_teto
+        assert no_teto < len(saiu[firme]) // 100
         produto = sum(a * b for a, b in zip(entrou[firme], saiu[firme], strict=True))
         norma = math.sqrt(sum(a * a for a in entrou[firme]) * sum(b * b for b in saiu[firme]))
-        assert produto / norma > 0.999, produto / norma
+        assert produto / norma > 0.999
         assert max(abs(v) for v in saiu[firme]) > 30000
 
     def test_dentro_da_faixa_o_som_sai_como_veio(self) -> None:
@@ -568,9 +435,9 @@ class TestOVolumeAcimaDeCemNaoCortaNoTeto:
         assert O_SOM_DO_RADIO_SAI_LIMPO
         _entrou, ambos = _tocar(_tom(0.5, 0.1) + _tom(2.7, 0.1))
         saiu = ambos[::2]
-        corridas = sum(1 for a, b in itertools.pairwise(saiu)
-                       if abs(a) >= 32767 and abs(b) >= 32767)
-        assert corridas == 0, f"o limitador deixou o pico passar e cortou {corridas} vezes no teto"
+        corridas = sum(
+            1 for a, b in itertools.pairwise(saiu) if abs(a) >= 32767 and abs(b) >= 32767)
+        assert corridas == 0
 
     def test_fonte_seca_e_leitura_quebrada_nao_levantam(self) -> None:
         assert af.fonte_limitada(_fonte_de_bytes(b""), taxa=48000)(1920) == b""
@@ -582,9 +449,7 @@ class TestOVolumeAcimaDeCemNaoCortaNoTeto:
             0, 32767, -32767, 8192)
 
     def test_a_fonte_do_no_ja_vem_limitada(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(af.shutil, "which", lambda nome: f"/usr/bin/{nome}")
-        monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda: True)
-        monkeypatch.setattr(af, "serial_do_no", lambda _no: 41)
+        _gravador_achado(monkeypatch, True)
         monkeypatch.setattr(af, "conferir_o_alvo_do_gravador", lambda _rotulo: "hefesto_som_0000ab")
         leitura, escrita = os.pipe()
         os.write(escrita, _tom(2.7, 0.05))
@@ -594,15 +459,15 @@ class TestOVolumeAcimaDeCemNaoCortaNoTeto:
             stdout = os.fdopen(leitura, "rb", buffering=0)
 
         try:
-            fonte, _proc, motivo = af.fonte_do_monitor_do_no(
-                "hefesto_som_0000ab", uniq="aa:bb:cc:00:00:01", abrir=lambda _argv: _Gravador())
-            assert fonte is not None, motivo
+            fonte, _proc, _ = af.fonte_do_monitor_do_no("hefesto_som_0000ab",
+                uniq=P1_S3, abrir=lambda _argv: _Gravador())
+            assert fonte is not None
             pcm = fonte(1920)
         finally:
             _Gravador.stdout.close()
         assert len(pcm) == 1920
-        assert pcm == af.fonte_limitada(
-            _fonte_de_bytes(_tom(2.7, 0.05)), taxa=af.taxa_da_fonte("som"))(1920)
+        assert pcm == af.fonte_limitada(_fonte_de_bytes(_tom(2.7, 0.05)),
+            taxa=af.taxa_da_fonte("som"))(1920)
 
 
 O_SOM_DO_RADIO_SAI_LIMPO = "D-2012-O-SOM-DO-RADIO-REPOE-SO-A-FOLGA-QUE-O-RELOGIO-VIU-E-NUNCA-PASSA-DO-TETO"
@@ -612,10 +477,7 @@ RAJADA_DO_GRAVADOR = 4
 
 
 class _PonteDeMentira:
-
     def __init__(self, *, rajada: int = RAJADA_DO_GRAVADOR, atraso_max_s: float = 0.0, semente: int = 7) -> None:
-        import random
-
         self.t = 0.0
         self._sorte = random.Random(semente)
         self._rajada, self._atraso_max_s = rajada, atraso_max_s
@@ -636,8 +498,6 @@ class _PonteDeMentira:
 
 
 def _flutuante(amostras: list[float], canais: int) -> bytes:
-    from array import array
-
     return array("f", (v for v in amostras for _c in range(canais))).tobytes()
 
 
@@ -656,7 +516,6 @@ def _tom_que_cala(
 
 
 class _CodificadorQueGrava:
-
     def __init__(self) -> None:
         self._real = af.CodificadorOpus()
         self.quadros: list[bytes] = []
@@ -671,8 +530,6 @@ class _CodificadorQueGrava:
 def _medir_a_ponte(
     som: list[float], *, ponte: _PonteDeMentira, frente: list[float] | None = None,
 ) -> dict[str, float]:
-    from hefesto_dualsense4unix.integrations.dualsense_bt_audio import DecodadorOpus
-
     fonte_crua = _fonte_de_bytes(_flutuante(som, af.CANAIS_DO_ENCODER))
     limitada = af.fonte_limitada(fonte_crua, taxa=af.TAXA_DA_FONTE_DO_SOM)
 
@@ -682,15 +539,12 @@ def _medir_a_ponte(
 
     fonte_haptica = None
     if frente is not None:
-        from array import array
-
         quatro = array("f", (x for v in frente for x in (v, v, 0.0, 0.0))).tobytes()
         fonte_haptica = af.fonte_limitada(_fonte_de_bytes(quatro), taxa=48000, canais=4)
     codificador = _CodificadorQueGrava()
-    bomba = af.BombaDeSomPeloRadio(
-        fonte=fonte, fonte_haptica=fonte_haptica, escritor=lambda r: len(r), seco=False,
-        so_com_sinal=True, codificador=codificador, relogio=ponte.relogio,
-    )
+    bomba = af.BombaDeSomPeloRadio(fonte=fonte, fonte_haptica=fonte_haptica,
+        escritor=lambda r: len(r), seco=False, so_com_sinal=True, codificador=codificador,
+        relogio=ponte.relogio)
     fila, visto, fila_max, filas = 0.0, 0.0, 0.0, []
     while (report := bomba.um_report()) is not None:
         if report and report[0] >= af.MENOR_DEGRAU_DO_SOM and bomba.escrever(report):
@@ -698,7 +552,7 @@ def _medir_a_ponte(
             visto = ponte.t
             fila_max = max(fila_max, fila)
             filas.append((ponte.t, fila))
-    decodificador = DecodadorOpus(taxa_hz=af.TAXA_DO_ENCODER, canais=af.CANAIS_DO_ENCODER)
+    decodificador = bt.DecodadorOpus(taxa_hz=af.TAXA_DO_ENCODER, canais=af.CANAIS_DO_ENCODER)
     saida: list[int] = []
     for quadro in codificador.quadros:
         pcm = decodificador.decodificar(quadro) or b""
@@ -709,17 +563,11 @@ def _medir_a_ponte(
     saltos = sum(1 for a, b in itertools.pairwise(saida) if abs(b - a) > limiar)
     fim = [f for t, f in filas if t >= ponte.t - 5.0]
     comeco = [f for t, f in filas if t <= 5.0]
-    return {
-        "repostos": bomba.contagem.quadros_repostos,
-        "calados": bomba.contagem.reports_calados,
-        "saltos": saltos,
-        "no_teto": sum(1 for v in saida if abs(v) >= 32767),
-        "pico": max((abs(v) for v in saida), default=0),
-        "fila_max": round(fila_max, 2),
+    return {"repostos": bomba.contagem.quadros_repostos, "calados": bomba.contagem.reports_calados,
+        "saltos": saltos, "no_teto": sum(1 for v in saida if abs(v) >= 32767),
+        "pico": max((abs(v) for v in saida), default=0), "fila_max": round(fila_max, 2),
         "fila_no_comeco": round(max(comeco, default=0.0), 2),
-        "fila_no_fim": round(max(fim, default=0.0), 2),
-        "segundos": round(ponte.t, 1),
-    }
+        "fila_no_fim": round(max(fim, default=0.0), 2), "segundos": round(ponte.t, 1)}
 
 
 QUADROS_EM_60_S = round(60 / af.INTERVALO_DE_ENVIO_035)
@@ -762,8 +610,8 @@ _MEDIDAS_DO_SOM_PELO_RADIO: dict[str, dict[str, float]] = {}
 def _medida_do_caso(nome: str) -> dict[str, float]:
     if nome not in _MEDIDAS_DO_SOM_PELO_RADIO:
         som, ponte, frente = CASOS_DO_SOM_PELO_RADIO[nome]
-        _MEDIDAS_DO_SOM_PELO_RADIO[nome] = _medir_a_ponte(
-            som(), ponte=_PonteDeMentira(**ponte), frente=frente() if frente else None)
+        _MEDIDAS_DO_SOM_PELO_RADIO[nome] = _medir_a_ponte(som(), ponte=_PonteDeMentira(**ponte),
+            frente=frente() if frente else None)
     return _MEDIDAS_DO_SOM_PELO_RADIO[nome]
 
 
@@ -771,36 +619,32 @@ class TestOSomDoRadioViveNoTempo:
     def test_o_tom_continuo_com_o_gravador_atrasado_sai_sem_salto_nem_silencio_reposto(self) -> None:
         assert O_SOM_DO_RADIO_SAI_LIMPO
         medida = _medida_do_caso("tom contínuo, gravador atrasado até 30 ms")
-        assert medida["segundos"] >= 59.0, medida
-        assert medida["repostos"] == 0 and medida["saltos"] == 0, medida
-        assert medida["fila_no_fim"] <= medida["fila_no_comeco"] + 1, medida
+        assert medida["segundos"] >= 59.0
+        assert medida["repostos"] == 0 and medida["saltos"] == 0
+        assert medida["fila_no_fim"] <= medida["fila_no_comeco"] + 1
 
     def test_as_pausas_de_verdade_nao_fazem_o_atraso_crescer(self) -> None:
         assert O_SOM_DO_RADIO_SAI_LIMPO
         medida = _medida_do_caso("pausas de verdade")
-        assert medida["segundos"] >= 59.0, medida
-        assert medida["fila_no_fim"] <= medida["fila_no_comeco"] + 1, (
-            f"o silêncio reposto a cada pausa acumulou atraso no controle: {medida}")
-        assert medida["fila_max"] <= RAJADA_DO_GRAVADOR + 1, medida
+        assert medida["segundos"] >= 59.0
+        assert medida["fila_no_fim"] <= medida["fila_no_comeco"] + 1
+        assert medida["fila_max"] <= RAJADA_DO_GRAVADOR + 1
 
     @pytest.mark.parametrize("caso", ["0 dBFS", "1,6"])
     def test_em_zero_dbfs_e_acima_nada_satura_no_controle(self, caso: str) -> None:
         assert O_SOM_DO_RADIO_SAI_LIMPO
         medida = _medida_do_caso(caso)
-        assert medida["no_teto"] == 0 and medida["pico"] < PICO_DECODIFICADO_COM_FOLGA, (
-            f"o som chegou ao controle cortado no teto: {medida}")
+        assert medida["no_teto"] == 0 and medida["pico"] < PICO_DECODIFICADO_COM_FOLGA
 
     def test_o_som_somado_a_frente_do_jogo_nao_passa_do_teto(self) -> None:
         assert O_SOM_DO_RADIO_SAI_LIMPO
         medida = _medida_do_caso("frente do jogo somada")
-        assert medida["no_teto"] == 0 and medida["pico"] < PICO_DECODIFICADO_COM_FOLGA, (
-            f"a soma do som com a frente do jogo chegou ao controle cortada: {medida}")
+        assert medida["no_teto"] == 0 and medida["pico"] < PICO_DECODIFICADO_COM_FOLGA
 
     def test_com_som_tocando_nenhum_caso_repoe_silencio(self) -> None:
         assert O_SOM_DO_RADIO_SAI_LIMPO
         repostos = {nome: _medida_do_caso(nome)["repostos"] for nome in CASOS_DO_SOM_PELO_RADIO}
-        com_reposto = {nome: n for nome, n in repostos.items() if n}
-        assert sum(repostos.values()) == 0, f"silêncio reposto com som tocando: {com_reposto}"
+        assert sum(repostos.values()) == 0
 
 
 class TestORitmoImpedeAInundacao:
@@ -819,12 +663,10 @@ class TestORitmoImpedeAInundacao:
             agora["t"] += 0.004
             return b"x"
 
-        ler = af.fonte_com_ritmo(
-            _fonte, ms_por_report=10, agora=_agora, dormir=_dormir
-        )
+        ler = af.fonte_com_ritmo(_fonte, ms_por_report=10, agora=_agora, dormir=_dormir)
         for _ in range(5):
             ler(1)
-        assert sonos == [0.006, 0.006, 0.006, 0.006], sonos
+        assert sonos == [0.006, 0.006, 0.006, 0.006]
 
     def test_quadro_atrasado_nao_dorme(self) -> None:
         agora = {"t": 0.0}
@@ -834,24 +676,20 @@ class TestORitmoImpedeAInundacao:
             agora["t"] += 0.050
             return b"x"
 
-        ler = af.fonte_com_ritmo(
-            _fonte,
-            ms_por_report=10,
-            agora=lambda: agora["t"],
-            dormir=sonos.append,
-        )
+        ler = af.fonte_com_ritmo(_fonte, ms_por_report=10, agora=lambda: agora["t"],
+            dormir=sonos.append)
         for _ in range(3):
             ler(1)
-        assert sonos == [], "quadro atrasado não pode dormir"
+        assert sonos == []
 
 
 class TestABombaNaoEscolheOArranjo:
     def test_a_bomba_nao_aceita_arranjo_e_escreve_o_que_cabe(self) -> None:
         with pytest.raises(TypeError):
             af.BombaDeSomPeloRadio(  # type: ignore[call-arg]
-                arranjo=af.ARRANJO_DS5DONGLE, fonte=_fonte_infinita()
+                arranjo=af.ARRANJO_DS5DONGLE, fonte=_pcm
             )
-        report = af.BombaDeSomPeloRadio(fonte=_fonte_infinita()).um_report() or b""
+        report = af.BombaDeSomPeloRadio(fonte=_pcm).um_report() or b""
         assert report[:1] == bytes((0x35,))
         assert len(report) == _TAMANHO_DO_SOM
 
@@ -867,9 +705,7 @@ _BLOCO_DA_CAIXA = af.BYTES_POR_LEITURA_DA_CAIXA
 _SOM_DA_CAIXA = struct.pack("<2h", 9000, -9000) * (_BLOCO_DA_CAIXA // 4)
 
 
-class _SeparadorQuePassa:
-    def processar(self, pcm: bytes) -> bytes:
-        return pcm
+_SEPARADOR_QUE_PASSA = SimpleNamespace(processar=lambda pcm: pcm)
 
 
 @pytest.fixture
@@ -909,10 +745,10 @@ def _fora_do_laco(
         return firme + _BLOCO_DA_CAIXA * (antes % rajada)
 
     monkeypatch.setattr(af, "som_esperando_no_cano", _esperando)
-    caixa = af.CaixaQueSeparaNoCabo(
-        uniq="aa:bb:cc:00:00:01", no="no", sink="placa", espera=lambda: 0)
+    caixa = af.CaixaQueSeparaNoCabo(uniq=P1_S3, no="no", sink="placa",
+        espera=lambda: 0)
     try:
-        caixa._laco(_fonte, escrita, _SeparadorQuePassa(), threading.Event())
+        caixa._laco(_fonte, escrita, _SEPARADOR_QUE_PASSA, threading.Event())
         return (quantos * _BLOCO_DA_CAIXA - _escrito(escrita)) * 10 // _BLOCO_DA_CAIXA
     finally:
         os.close(escrita)
@@ -920,24 +756,19 @@ def _fora_do_laco(
 
 @pytest.mark.usefixtures("_o_kernel_recusa_o_cano_maior")
 class TestACaixaDoCaboTocaInteiraENaHora:
-    def test_o_tocador_da_caixa_e_o_que_guarda_folga_no_servidor(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_o_tocador_da_caixa_e_o_que_guarda_folga_no_servidor(self,
+            monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda *_a, **_k: True)
-        os_dois = af.argv_do_tocador_da_caixa(
-            "placa", "rotulo", achar=lambda nome: f"/usr/bin/{nome}", serial_de=lambda _s: 7
-        )
-        assert os_dois[0] == "pacat", "o `pw-cat` lê o cano na hora do ciclo e toca buraco"
+        os_dois = af.argv_do_tocador_da_caixa("placa", "rotulo",
+            achar=_usr_bin, serial_de=lambda _s: 7)
+        assert os_dois[0] == "pacat"
         assert "--device=placa" in os_dois
         assert f"--latency-msec={af.LATENCIA_DO_TOCADOR_DA_CAIXA_MS}" in os_dois
         for recuo in af.RECUO_PROIBIDO_DA_CAIXA:
             assert f"--property={recuo}" in os_dois
-        so_o_outro = af.argv_do_tocador_da_caixa(
-            "placa",
-            "rotulo",
+        so_o_outro = af.argv_do_tocador_da_caixa("placa", "rotulo",
             achar=lambda nome: None if nome == "pacat" else f"/usr/bin/{nome}",
-            serial_de=lambda _s: 7,
-        )
+            serial_de=lambda _s: 7)
         assert so_o_outro[:1] == ["pw-cat"] and "--target=7" in so_o_outro
         assert af.argv_do_tocador_da_caixa("placa", "rotulo", achar=lambda _n: None) == []
 
@@ -958,14 +789,9 @@ class TestACaixaDoCaboTocaInteiraENaHora:
             "nem a rajada de 170 ms",
         ],
     )
-    def test_a_sobra_firme_no_cano_do_tocador_sai_e_o_resto_toca(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        bloco: bytes,
-        sobra_ms: int,
-        rajada: int,
-        fora_ms: int,
-    ) -> None:
+    def test_a_sobra_firme_no_cano_do_tocador_sai_e_o_resto_toca(self,
+            monkeypatch: pytest.MonkeyPatch, bloco: bytes, sobra_ms: int, rajada: int,
+            fora_ms: int) -> None:
         af.marcar_o_radio_junto(True)
         assert _fora_do_laco(monkeypatch, bloco, sobra_ms, rajada) == fora_ms
 
@@ -988,9 +814,9 @@ def _blocos_numerados(quantos: int) -> list[bytes]:
 def _o_que_o_laco_escreve(blocos: list[bytes], espera: Any) -> bytes:
     escrita = _saida_do_laco()
     fila = iter(blocos)
-    caixa = af.CaixaQueSeparaNoCabo(uniq="aa:bb:cc:00:00:01", no="no", sink="placa", espera=espera)
+    caixa = af.CaixaQueSeparaNoCabo(uniq=P1_S3, no="no", sink="placa", espera=espera)
     try:
-        caixa._laco(lambda _q: next(fila, b""), escrita, _SeparadorQuePassa(), threading.Event())
+        caixa._laco(lambda _q: next(fila, b""), escrita, _SEPARADOR_QUE_PASSA, threading.Event())
         return os.pread(escrita, _escrito(escrita), 0)
     finally:
         os.close(escrita)
@@ -1007,10 +833,10 @@ class TestOCaboEsperaORadioParaTocarEmPasso:
         af.marcar_o_radio_junto(True)
         atraso = af.ATRASO_DO_CABO_COM_RADIO_MS // 10
         assert af.espera_do_cabo_em_bytes() == atraso * _BLOCO_DA_CAIXA
-        assert 100 <= af.ATRASO_DO_CABO_COM_RADIO_MS <= 180, "medido: o rádio chega 134 a 148 ms depois"
+        assert 100 <= af.ATRASO_DO_CABO_COM_RADIO_MS <= 180
         blocos = _blocos_numerados(40)
         saiu = _o_que_o_laco_escreve(blocos, af.espera_do_cabo_em_bytes)
-        assert saiu == b"".join(blocos[: 40 - atraso]), "o som sai inteiro, na ordem, só mais tarde"
+        assert saiu == b"".join(blocos[: 40 - atraso])
 
     def test_o_radio_que_chega_e_sai_no_meio_do_som_muda_a_espera(self) -> None:
         espera = af.EsperaDoCabo()
@@ -1019,19 +845,15 @@ class TestOCaboEsperaORadioParaTocarEmPasso:
         saiu = [espera.passar(b, 0) for b in blocos[:5]]
         assert saiu == blocos[:5]
         saiu = [espera.passar(b, alvo) for b in blocos[5:30]]
-        assert saiu[:14] == [b""] * 14, "enquanto a espera enche, o cabo cala"
-        assert saiu[14:] == blocos[5:16], "depois toca o mesmo som, 140 ms atrás"
+        assert saiu[:14] == [b""] * 14
+        assert saiu[14:] == blocos[5:16]
         saiu = [espera.passar(b, 0) for b in blocos[30:35]]
-        assert saiu == blocos[30:35], "sem rádio, o cabo volta à hora, sem tocar o guardado de uma vez"
+        assert saiu == blocos[30:35]
 
     def test_o_servico_marca_o_radio_pelo_que_esta_ligado(self) -> None:
-        from types import SimpleNamespace
-
-        from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
-
         som = AltoFalanteSubsystem.__new__(AltoFalanteSubsystem)
-        cabo = SimpleNamespace(uniq="aa:bb:cc:00:00:01", transporte="usb")
-        radio = SimpleNamespace(uniq="aa:bb:cc:00:00:02", transporte="bt")
+        cabo = SimpleNamespace(uniq=P1_S3, transporte="usb")
+        radio = SimpleNamespace(uniq=P2_S3, transporte="bt")
         som._marcar_os_do_radio([cabo, radio])
         assert af.espera_do_cabo_em_bytes() > 0
         som._marcar_os_do_radio([cabo])
@@ -1042,30 +864,25 @@ class TestOCaboEsperaORadioParaTocarEmPasso:
         assert af.espera_do_cabo_em_bytes() == 0
 
     def test_o_radio_com_o_alto_falante_em_zero_nao_atrasa_o_cabo(self) -> None:
-        from types import SimpleNamespace
-
-        from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
-        from hefesto_dualsense4unix.integrations import audio_control
-
         som = AltoFalanteSubsystem.__new__(AltoFalanteSubsystem)
-        mudo = SimpleNamespace(uniq="aa:bb:cc:00:00:02", transporte="bt")
+        mudo = SimpleNamespace(uniq=P2_S3, transporte="bt")
         outro = SimpleNamespace(uniq="aa:bb:cc:00:00:03", transporte="bt")
-        audio_control.esquecer_os_volumes_dos_controles()
+        ac.esquecer_os_volumes_dos_controles()
         try:
-            audio_control.guardar_o_volume_do_controle(mudo.uniq, 0)
+            ac.guardar_o_volume_do_controle(mudo.uniq, 0)
             som._marcar_os_do_radio([mudo])
-            assert af.espera_do_cabo_em_bytes() == 0, "rádio calado na tela não segura o cabo"
+            assert af.espera_do_cabo_em_bytes() == 0
             som._marcar_os_do_radio([mudo, outro])
-            assert af.espera_do_cabo_em_bytes() > 0, "sem volume guardado vale o do jogo: toca"
-            audio_control.guardar_o_volume_do_controle(mudo.uniq, 40)
+            assert af.espera_do_cabo_em_bytes() > 0
+            ac.guardar_o_volume_do_controle(mudo.uniq, 40)
             som._marcar_os_do_radio([mudo])
             assert af.espera_do_cabo_em_bytes() > 0
         finally:
-            audio_control.esquecer_os_volumes_dos_controles()
+            ac.esquecer_os_volumes_dos_controles()
 
     @pytest.mark.parametrize("vez", ["primeira", "segunda"])
     def test_a_marca_do_radio_do_teste_de_cima_nao_chega_a_este(self, vez: str) -> None:
-        assert af.espera_do_cabo_em_bytes() == 0, f"a marca é do processo: o teste anterior a deixou ({vez})"
+        assert af.espera_do_cabo_em_bytes() == 0
         af.marcar_o_radio_junto(True)
 
 
@@ -1075,13 +892,19 @@ class _CaixaDeMentira:
         self.feitas: list[Any] = []
 
     def __call__(self, **pedido: Any) -> Any:
-        from types import SimpleNamespace
-
-        caixa = SimpleNamespace(
-            **pedido, motivo="", viva=lambda: self.sobe, subir=lambda: self.sobe, descer=lambda: None
-        )
+        caixa = SimpleNamespace(**pedido, motivo="", viva=lambda: self.sobe,
+            subir=lambda: self.sobe, descer=lambda: None)
         self.feitas.append(caixa)
         return caixa
+
+
+def _no_da_caixa(so_efeitos: bool | None, *, sobe: bool = True,
+        uniq: str = P1_S3) -> tuple[Any, Any, Any]:
+    rota = (af.RotaDoNo(True, por_onde=af.POR_RADIO) if so_efeitos is None else
+        af.RotaDoNo(True, sink="placa", por_onde=af.POR_CABO, so_efeitos=so_efeitos))
+    fabrica = _CaixaDeMentira(sobe=sobe)
+    no = af.SinkVirtualPipeWire(uniq=uniq, runner=lambda _a: "", rota=rota, caixa=fabrica)
+    return no, rota, fabrica
 
 
 def _fio_direto(no: Any, rota: Any) -> bool:
@@ -1092,44 +915,32 @@ def _fio_direto(no: Any, rota: Any) -> bool:
 class TestOSomDoPcInteiroNoCaboPassaPelaCaixa:
     @pytest.mark.parametrize("so_efeitos", [False, True], ids=["o PC inteiro", "só os efeitos"])
     def test_com_a_caixa_de_pe_nao_sobe_fio_direto_do_no_a_placa(self, so_efeitos: bool) -> None:
-        rota = af.RotaDoNo(True, sink="placa", por_onde=af.POR_CABO, so_efeitos=so_efeitos)
-        fabrica = _CaixaDeMentira(sobe=True)
-        no = af.SinkVirtualPipeWire(uniq="aa:bb:cc:00:00:01", runner=lambda _a: "", rota=rota, caixa=fabrica)
+        no, rota, fabrica = _no_da_caixa(so_efeitos)
         efetiva = no._casar_a_caixa(rota)
         assert len(fabrica.feitas) == 1 and fabrica.feitas[0].sink == "placa"
-        assert not _fio_direto(no, efetiva), "o fio direto passa fora do limitador e da espera"
+        assert not _fio_direto(no, efetiva)
         assert fabrica.feitas[0].so_efeitos() is so_efeitos
 
     def test_trocar_o_modo_nao_derruba_a_caixa_e_o_separador_segue_a_rota(self) -> None:
         from dataclasses import replace
 
-        rota = af.RotaDoNo(True, sink="placa", por_onde=af.POR_CABO, so_efeitos=True)
-        fabrica = _CaixaDeMentira(sobe=True)
-        no = af.SinkVirtualPipeWire(uniq="aa:bb:cc:00:00:01", runner=lambda _a: "", rota=rota, caixa=fabrica)
+        no, rota, fabrica = _no_da_caixa(True)
         no._casar_a_caixa(rota)
         inteiro = replace(rota, so_efeitos=False)
         no.rota = inteiro
         efetiva = no._casar_a_caixa(inteiro)
-        assert len(fabrica.feitas) == 1, "a caixa é a mesma nos dois modos"
+        assert len(fabrica.feitas) == 1
         assert fabrica.feitas[0].so_efeitos() is False
         assert not _fio_direto(no, efetiva)
 
     def test_a_caixa_que_nao_sobe_devolve_o_fio_direto(self) -> None:
-        rota = af.RotaDoNo(True, sink="placa", por_onde=af.POR_CABO, so_efeitos=False)
-        no = af.SinkVirtualPipeWire(
-            uniq="aa:bb:cc:00:00:01", runner=lambda _a: "", rota=rota, caixa=_CaixaDeMentira(sobe=False)
-        )
-        assert _fio_direto(no, no._casar_a_caixa(rota)), "sem a caixa, o som ainda chega à placa"
-        assert _fio_direto(no, no._casar_a_caixa(rota)), "e segue chegando enquanto dura a recusa"
+        no, rota, _ = _no_da_caixa(False, sobe=False)
+        assert _fio_direto(no, no._casar_a_caixa(rota))
+        assert _fio_direto(no, no._casar_a_caixa(rota))
 
     def test_o_radio_nao_ganha_caixa(self) -> None:
-        rota = af.RotaDoNo(True, por_onde=af.POR_RADIO)
-        fabrica = _CaixaDeMentira(sobe=True)
-        no = af.SinkVirtualPipeWire(uniq="aa:bb:cc:00:00:02", runner=lambda _a: "", rota=rota, caixa=fabrica)
+        no, rota, fabrica = _no_da_caixa(None, uniq=P2_S3)
         assert no._casar_a_caixa(rota) == rota and not fabrica.feitas
-
-
-P1_S3 = "aa:bb:cc:00:00:01"
 
 
 def _instalar_pipewire_falso(pasta: Any, *, aceita_raw: bool) -> Any:
@@ -1173,13 +984,8 @@ def _instalar_pipewire_falso(pasta: Any, *, aceita_raw: bool) -> Any:
 
 class TestOPipeWireSemOpcaoRawNaoMorreNaPartida:
     @pytest.mark.parametrize("aceita_raw", [False, True], ids=["pipewire-1.0", "pipewire-1.2+"])
-    def test_gravadores_e_tocadores_funcionam_com_e_sem_raw(
-        self, tmp_path: Any, monkeypatch: pytest.MonkeyPatch, aceita_raw: bool
-    ) -> None:
-        from hefesto_dualsense4unix.integrations import (
-            endpoint_de_haptica as eh,
-            transiente_do_jogo as tj,
-        )
+    def test_gravadores_e_tocadores_funcionam_com_e_sem_raw(self, tmp_path: Any,
+            monkeypatch: pytest.MonkeyPatch, aceita_raw: bool) -> None:
 
         achar, executar = _instalar_pipewire_falso(tmp_path, aceita_raw=aceita_raw)
         monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda *_a, **_k: True)
@@ -1200,36 +1006,31 @@ class TestOPipeWireSemOpcaoRawNaoMorreNaPartida:
             (eh.argv_do_tocador("placa", "hefesto-haptica", achar=achar), False),
         ]
         for argv, grava in comandos:
-            assert argv and argv[0] in ("pw-record", "pw-cat"), argv
+            assert argv and argv[0] in ("pw-record", "pw-cat")
             assert ("--raw" in argv) is aceita_raw
             feito = executar(argv, b"" if grava else b"\x00" * 64)
-            assert feito.returncode == 0, feito.stderr.decode("utf-8", "replace")
+            assert feito.returncode == 0
             if grava:
                 assert len(feito.stdout) == 8
 
-    def test_o_binario_responde_uma_vez_por_versao(
-        self, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        from hefesto_dualsense4unix.integrations import porta_do_som
+    def test_o_binario_responde_uma_vez_por_versao(self, tmp_path: Any,
+            monkeypatch: pytest.MonkeyPatch) -> None:
 
         achar, _executar = _instalar_pipewire_falso(tmp_path, aceita_raw=False)
         perguntas: list[list[str]] = []
-        rodar = porta_do_som.subprocess.run
+        rodar = ps.subprocess.run
 
         def _contar(argv: list[str], *a: Any, **k: Any) -> Any:
             perguntas.append(list(argv))
             return rodar(argv, *a, **k)
 
-        monkeypatch.setattr(porta_do_som.subprocess, "run", _contar)
-        assert [porta_do_som.aceita_raw_no_pipewire("pw-cat", achar) for _ in range(3)] == [False] * 3
+        monkeypatch.setattr(ps.subprocess, "run", _contar)
+        assert [ps.aceita_raw_no_pipewire("pw-cat", achar) for _ in range(3)] == [False] * 3
         assert len(perguntas) == 1 and perguntas[0][1:] == ["--help"]
         _achar, _ = _instalar_pipewire_falso(tmp_path, aceita_raw=True)
         os.utime(tmp_path / "pw-cat", ns=(1, 1))
-        assert porta_do_som.aceita_raw_no_pipewire("pw-cat", achar) is True
-        assert len(perguntas) == 2, "o PipeWire atualizado se pergunta de novo"
-
-
-P2_S3 = "aa:bb:cc:00:00:02"
+        assert ps.aceita_raw_no_pipewire("pw-cat", achar) is True
+        assert len(perguntas) == 2
 
 
 class _Backend:
@@ -1292,8 +1093,7 @@ def test_um_pedido_so_de_fonte_nao_toma_a_posse(sub: AltoFalanteSubsystem) -> No
     h = _Handlers(sub)
     _pedir(h, uniq=P1_S3, fonte=FONTE_MIX)
 
-    assert h.controller.escritas == [], (
-        f"a fonte escreveu no aparelho: {h.controller.escritas}")
+    assert h.controller.escritas == []
 
 
 def test_a_fonte_viaja_junto_do_volume(sub: AltoFalanteSubsystem) -> None:
@@ -1305,9 +1105,7 @@ def test_a_fonte_viaja_junto_do_volume(sub: AltoFalanteSubsystem) -> None:
 
 
 @pytest.mark.parametrize("valor", ["hdmi", "", "MIX", 2, True, None.__class__])
-def test_valor_que_o_no_nao_sabe_tratar_nao_passa(
-    sub: AltoFalanteSubsystem, valor: Any
-) -> None:
+def test_valor_que_o_no_nao_sabe_tratar_nao_passa(sub: AltoFalanteSubsystem, valor: Any) -> None:
     h = _Handlers(sub)
     with pytest.raises(ValueError, match="'fonte' precisa ser"):
         _pedir(h, uniq=P1_S3, fonte=valor)
@@ -1362,26 +1160,18 @@ class _SemVolumeConhecido(_Backend):
         return None
 
 
-def test_a_recusa_da_posse_nao_leva_a_escolha_da_camada_1_junto(
-    sub: AltoFalanteSubsystem,
-) -> None:
+def test_a_recusa_da_posse_nao_leva_a_escolha_da_camada_1_junto(sub: AltoFalanteSubsystem) -> None:
     h = _Handlers(sub)
     h.controller = _SemVolumeConhecido()  # type: ignore[assignment]
 
     with pytest.raises(ValueError, match="sem volume conhecido"):
         _pedir(h, uniq=P1_S3, fonte=FONTE_MIX, muted=True)
 
-    assert sub.fonte_escolhida(P1_S3) == FONTE_MIX, (
-        "a recusa da posse do volume levou a escolha da camada 1 junto")
-    assert h.controller.escritas == [], (
-        f"o pedido recusado escreveu no aparelho assim mesmo: "
-        f"{h.controller.escritas}")
+    assert sub.fonte_escolhida(P1_S3) == FONTE_MIX
+    assert h.controller.escritas == []
 
 
-def test_o_byte_recusado_tambem_nao_leva_a_fonte(
-    sub: AltoFalanteSubsystem,
-) -> None:
-
+def test_o_byte_recusado_tambem_nao_leva_a_fonte(sub: AltoFalanteSubsystem) -> None:
     class _Recusa(_Backend):
         def set_speaker_volume(self, volume: Any, **k: Any) -> bool:
             self.escritas.append({"volume": volume, **k})
@@ -1392,9 +1182,8 @@ def test_o_byte_recusado_tambem_nao_leva_a_fonte(
 
     corpo = _pedir(h, uniq=P1_S3, fonte=FONTE_MIX, volume=102, rota=3)
 
-    assert corpo["status"] == "sem_controle", "a cena não reproduz a recusa"
-    assert corpo["fonte"] == FONTE_MIX, (
-        f"a resposta escondeu a camada 1 que ficou valendo: {corpo}")
+    assert corpo["status"] == "sem_controle"
+    assert corpo["fonte"] == FONTE_MIX
     assert sub.fonte_escolhida(P1_S3) == FONTE_MIX
 
 
@@ -1406,9 +1195,7 @@ def test_um_valor_de_fonte_recusado_para_antes_de_tocar_o_aparelho(
     with pytest.raises(ValueError, match="'fonte' precisa ser"):
         _pedir(h, uniq=P1_S3, fonte="hdmi", volume=102)
 
-    assert h.controller.escritas == [], (
-        f"o volume foi aplicado sob um pedido que o handler recusou: "
-        f"{h.controller.escritas}")
+    assert h.controller.escritas == []
 
 
 PLACA_DO_CONTROLE = "alsa_output.usb-Sony_DualSense-00.analog-surround-40"
@@ -1418,9 +1205,7 @@ A_TV = "alsa_output.pci-0000_0a_00.1.hdmi-stereo"
 
 
 def test_as_duas_camadas_concordando_acendem_todo_o_som_do_pc() -> None:
-    assert botao_da_rota_aceso(
-        BYTE_TODO_O_SOM_DO_PC, PLACA_DO_CONTROLE, PLACA_DO_CONTROLE
-    ) == "pc"
+    assert botao_da_rota_aceso(BYTE_TODO_O_SOM_DO_PC, PLACA_DO_CONTROLE, PLACA_DO_CONTROLE) == "pc"
 
 
 def test_o_byte_sozinho_nao_acende_todo_o_som_do_pc() -> None:
@@ -1458,11 +1243,8 @@ def test_o_sink_no_controle_com_o_byte_do_jogo_nao_e_desacordo() -> None:
 
 
 def test_a_leitura_junta_as_duas_camadas_num_objeto_so() -> None:
-    lida = RotaDasDuasCamadas(
-        byte=BYTE_TODO_O_SOM_DO_PC,
-        sink_do_controle=PLACA_DO_CONTROLE,
-        sink_padrao=PLACA_DO_CONTROLE,
-    )
+    lida = RotaDasDuasCamadas(byte=BYTE_TODO_O_SOM_DO_PC, sink_do_controle=PLACA_DO_CONTROLE,
+        sink_padrao=PLACA_DO_CONTROLE)
     assert lida.botao_aceso == "pc"
     assert lida.no_controle is True
     assert lida.concordam is True
@@ -1470,11 +1252,8 @@ def test_a_leitura_junta_as_duas_camadas_num_objeto_so() -> None:
 
 
 def test_o_objeto_denuncia_o_desacordo() -> None:
-    lida = RotaDasDuasCamadas(
-        byte=BYTE_TODO_O_SOM_DO_PC,
-        sink_do_controle=PLACA_DO_CONTROLE,
-        sink_padrao=A_TV,
-    )
+    lida = RotaDasDuasCamadas(byte=BYTE_TODO_O_SOM_DO_PC, sink_do_controle=PLACA_DO_CONTROLE,
+        sink_padrao=A_TV)
     assert lida.botao_aceso == ""
     assert lida.no_controle is False
     assert lida.concordam is False
@@ -1490,12 +1269,9 @@ def test_a_leitura_de_verdade_nao_rele_o_byte(monkeypatch: pytest.MonkeyPatch) -
             return A_TV
         return ""
 
-    monkeypatch.setattr(
-        audio_saida, "sink_do_controle", lambda *a, **k: PLACA_DO_CONTROLE
-    )
-    lida = audio_saida.ler_as_duas_camadas(
-        "aa:bb:cc:00:00:01", BYTE_TODO_O_SOM_DO_PC, runner=runner
-    )
+    monkeypatch.setattr(audio_saida, "sink_do_controle", lambda *a, **k: PLACA_DO_CONTROLE)
+    lida = audio_saida.ler_as_duas_camadas(P1_S3, BYTE_TODO_O_SOM_DO_PC,
+        runner=runner)
     assert lida.byte == BYTE_TODO_O_SOM_DO_PC
     assert lida.sink_padrao == A_TV
     assert lida.botao_aceso == ""
@@ -1509,7 +1285,7 @@ def _eventos(diario: list[dict], nome: str) -> list[dict]:
 def test_a_borda_do_haptics_select_diz_o_controle_uma_vez() -> None:
     ctl = _ctl_com(_handle_recem_nascido(radio=True))
     ctl._handles[KEY_2] = _handle_recem_nascido(radio=False)
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         for _ in range(3):
             ctl.set_haptica_de_audio_for(KEY_1, True)
         ctl.set_haptica_de_audio_for(KEY_2, True)
@@ -1522,7 +1298,7 @@ def test_a_borda_do_haptics_select_diz_o_controle_uma_vez() -> None:
 def test_o_volume_do_alto_falante_diz_o_controle_que_o_recebeu() -> None:
     ctl = _ctl_com(_handle_recem_nascido(radio=True))
     ctl._handles[KEY_2] = _handle_recem_nascido(radio=False)
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         ctl.set_speaker_volume(80)
         ctl.set_speaker_volume(40, uniq=ctl._key_to_uniq(KEY_2))
     ditos = [(r["uniq"], r["volume"]) for r in _eventos(diario, "speaker_volume_set")]
@@ -1531,7 +1307,7 @@ def test_o_volume_do_alto_falante_diz_o_controle_que_o_recebeu() -> None:
 
 def test_o_portao_do_cabo_diz_o_controle_dono() -> None:
     cabo = _CaboDeMentira()
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         cabo.volta(_dono(branco=25, preto=75), [BRANCO, PRETO])
     ditos = {r["uniq"]: r["motores"] for r in _eventos(diario, "haptica_do_cabo_portao")}
     assert ditos == {BRANCO: "0.5000", PRETO: "1.5000"}
@@ -1547,7 +1323,7 @@ def test_o_ganho_do_radio_e_dito_por_controle_na_borda(
     sub = mod.AltoFalanteSubsystem()
     vivos = {u: f"/dev/hidraw{i}" for i, u in enumerate(uniqs)}
     primeiro = [(u, pcts[u]) for u in uniqs]
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         for _ in range(3):
             sub._dizer_o_ganho_do_radio(vivos)
         pcts[uniqs[-1]] = 10
@@ -1562,7 +1338,7 @@ def test_o_ganho_do_radio_volta_a_ser_dito_quando_o_controle_reentra(
     monkeypatch.setattr(mod.GANHO, "pct_que_vale", lambda _u: 70)
     sub = mod.AltoFalanteSubsystem()
     um = "aabbcc000001"
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         sub._dizer_o_ganho_do_radio({um: "/dev/hidraw1"})
         sub._dizer_o_ganho_do_radio({})
         sub._dizer_o_ganho_do_radio({um: "/dev/hidraw1"})
@@ -1577,7 +1353,7 @@ def test_a_volta_do_radio_diz_o_ganho_de_cada_controle(
     pcts = dict(zip(radio, (40, 80, 120, 150), strict=False))
     monkeypatch.setattr(mod.GANHO, "pct_que_vale", lambda u: pcts.get(u, 100))
     controles = [h._Controle(u, "bt", f"/dev/hidraw{n + 1}") for n, u in enumerate(radio)]
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         mesa.volta(*controles)
         mesa.volta(*controles)
     ditos = [(r["uniq"], r["pct"]) for r in _eventos(diario, "som_radio_ganho_da_haptica")]
@@ -1645,46 +1421,40 @@ def _sem_maquina(tmp_path: Path) -> tuple[Path, list[tuple[int, int]], Any]:
     return raiz, sinais, lambda pid, sinal: sinais.append((pid, sinal))
 
 
-@pytest.mark.usefixtures("_sem_familia_de_teste")
+@_SEM_FAMILIA
 def test_importar_os_tres_modulos_de_som_nao_varre_nem_manda_sinal(tmp_path: Path) -> None:
     proc_vazio = tmp_path / "proc-vazio"
     proc_vazio.mkdir()
     casa = tmp_path / "casa"
     casa.mkdir()
-    ambiente = {
-        **os.environ,
-        "PYTHONPATH": str(RAIZ / "src"),
-        "HOME": str(casa),
-        "XDG_STATE_HOME": str(casa / "state"),
-        "XDG_CONFIG_HOME": str(casa / "config"),
-    }
+    ambiente = {**os.environ, "PYTHONPATH": str(RAIZ / "src"), "HOME": str(casa),
+        "XDG_STATE_HOME": str(casa / "state"), "XDG_CONFIG_HOME": str(casa / "config")}
 
-    feito = subprocess.run(
-        [sys.executable, "-c", _FILHO, str(proc_vazio)],
-        env=ambiente, timeout=120, check=False, capture_output=True)
+    feito = subprocess.run([sys.executable, "-c", _FILHO, str(proc_vazio)], env=ambiente,
+        timeout=120, check=False, capture_output=True)
 
-    assert feito.returncode == 0, feito.stderr.decode()[-600:]
+    assert feito.returncode == 0
     relato = json.loads(feito.stdout.decode().strip().splitlines()[-1])
-    assert len(relato["familias"]) >= 3, "os três módulos não criaram a família: a régua não mede"
-    assert relato["varreduras"] == 0, "importar um módulo de som varreu processo"
+    assert len(relato["familias"]) >= 3
+    assert relato["varreduras"] == 0
     assert relato["sinais"] == []
 
 
-@pytest.mark.usefixtures("_sem_familia_de_teste")
+@_SEM_FAMILIA
 def test_criar_a_familia_nao_varre_e_o_primeiro_contato_varre_uma_vez(tmp_path: Path) -> None:
     raiz, sinais, matar = _sem_maquina(tmp_path)
     _fingir_processo(raiz, P + 1, _laco(FAMILIA), 1)
 
     lacos = Lacos(FAMILIA, raiz=raiz, matar=matar)
-    assert sinais == [], "criar a família varreu"
+    assert sinais == []
 
     lacos.ligados()
     lacos.esta_ligado("a1")
     lacos.ligados()
-    assert sinais == [(P + 1, signal.SIGTERM)], "o primeiro contato varre uma vez, não a cada um"
+    assert sinais == [(P + 1, signal.SIGTERM)]
 
 
-@pytest.mark.usefixtures("_sem_familia_de_teste")
+@_SEM_FAMILIA
 def test_o_laco_so_nasce_depois_da_varredura(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1692,13 +1462,7 @@ def test_o_laco_so_nasce_depois_da_varredura(
     _fingir_processo(raiz, P + 2, _laco(FAMILIA), 1)
     eventos: list[str] = []
 
-    class _Lancador:
-        def lancar(self, argv: Any) -> Any:
-            eventos.append("lancou")
-            return _Processo()
-
-    monkeypatch.setattr(laco_de_audio, "_LANCADOR", _Lancador())
-    monkeypatch.setattr(laco_de_audio.shutil, "which", lambda _n: "/usr/bin/pw-loopback")
+    _lancar_com(monkeypatch, lambda _argv: (eventos.append("lancou"), _Processo())[1])
     lacos = Lacos(FAMILIA, raiz=raiz, matar=lambda pid, sinal: eventos.append("varreu"))
 
     assert lacos.ligar("a1", captura="mic")
@@ -1706,7 +1470,7 @@ def test_o_laco_so_nasce_depois_da_varredura(
     assert eventos == ["varreu", "lancou"]
 
 
-@pytest.mark.usefixtures("_sem_familia_de_teste")
+@_SEM_FAMILIA
 def test_o_fio_que_chega_durante_a_varredura_aguarda_o_fim_para_lancar(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1721,13 +1485,7 @@ def test_o_fio_que_chega_durante_a_varredura_aguarda_o_fim_para_lancar(
         solta.wait(5.0)
         eventos.append("varreu")
 
-    class _Lancador:
-        def lancar(self, argv: Any) -> Any:
-            eventos.append("lancou")
-            return _Processo()
-
-    monkeypatch.setattr(laco_de_audio, "_LANCADOR", _Lancador())
-    monkeypatch.setattr(laco_de_audio.shutil, "which", lambda _n: "/usr/bin/pw-loopback")
+    _lancar_com(monkeypatch, lambda _argv: (eventos.append("lancou"), _Processo())[1])
     lacos = Lacos(FAMILIA, raiz=raiz, matar=_matar_devagar)
     primeiro = threading.Thread(target=lacos.ligados)
     primeiro.start()
@@ -1739,10 +1497,10 @@ def test_o_fio_que_chega_durante_a_varredura_aguarda_o_fim_para_lancar(
     primeiro.join(5.0)
     segundo.join(5.0)
 
-    assert eventos == ["varreu", "lancou"], "o segundo fio lançou antes de a varredura acabar"
+    assert eventos == ["varreu", "lancou"]
 
 
-@pytest.mark.usefixtures("_sem_familia_de_teste")
+@_SEM_FAMILIA
 def test_recolher_orfaos_e_a_entrada_explicita(tmp_path: Path) -> None:
     raiz, sinais, matar = _sem_maquina(tmp_path)
     _fingir_processo(raiz, P + 3, _laco(FAMILIA), 1)
@@ -1753,7 +1511,7 @@ def test_recolher_orfaos_e_a_entrada_explicita(tmp_path: Path) -> None:
     assert sinais == [(P + 3, signal.SIGTERM)]
 
 
-@pytest.mark.usefixtures("_sem_familia_de_teste")
+@_SEM_FAMILIA
 def test_a_suite_roda_a_varredura_de_producao_numa_raiz_vazia_e_sem_matar() -> None:
     assert Path("/proc") != laco_de_audio._PROC
     assert list(laco_de_audio._PROC.iterdir()) == []
@@ -1762,9 +1520,19 @@ def test_a_suite_roda_a_varredura_de_producao_numa_raiz_vazia_e_sem_matar() -> N
         laco_de_audio._MATAR(1, signal.SIGTERM)
 
 
+def _lancar_com(monkeypatch: pytest.MonkeyPatch, lancar: Callable[[Any], Any]) -> None:
+    monkeypatch.setattr(laco_de_audio, "_LANCADOR", SimpleNamespace(lancar=lancar))
+    monkeypatch.setattr(laco_de_audio.shutil, "which", lambda _n: "/usr/bin/pw-loopback")
+
+
 class _Processo:
+    pid = 9
+
     def __init__(self) -> None:
         self.vivo = True
+
+    def terminate(self) -> None:
+        self.vivo = False
 
     def poll(self) -> int | None:
         return None if self.vivo else 0
@@ -1776,7 +1544,7 @@ class _Processo:
         return 0
 
 
-@pytest.mark.usefixtures("_sem_familia_de_teste")
+@_SEM_FAMILIA
 def test_quatro_controles_o_cabo_no_meio_nao_varre_de_novo_nem_derruba_o_alheio(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1784,15 +1552,12 @@ def test_quatro_controles_o_cabo_no_meio_nao_varre_de_novo_nem_derruba_o_alheio(
     _fingir_processo(raiz, P + 4, _laco(FAMILIA, "velho"), 1)
     nascidos: dict[str, list[_Processo]] = {}
 
-    class _Lancador:
-        def lancar(self, argv: Any) -> Any:
-            chave = argv[argv.index("--name") + 1].removeprefix(f"hefesto-{FAMILIA}-")
-            novo = _Processo()
-            nascidos.setdefault(chave, []).append(novo)
-            return novo
+    def _lancar(argv: Any) -> Any:
+        chave = argv[argv.index("--name") + 1].removeprefix(f"hefesto-{FAMILIA}-")
+        nascidos.setdefault(chave, []).append(novo := _Processo())
+        return novo
 
-    monkeypatch.setattr(laco_de_audio, "_LANCADOR", _Lancador())
-    monkeypatch.setattr(laco_de_audio.shutil, "which", lambda _n: "/usr/bin/pw-loopback")
+    _lancar_com(monkeypatch, _lancar)
     lacos = Lacos(FAMILIA, raiz=raiz, matar=matar)
     controles = ("p1", "p2", "p3", "p4")
     adaptador = {"p1": "a", "p2": "a", "p3": "b", "p4": "c"}
@@ -1808,54 +1573,48 @@ def test_quatro_controles_o_cabo_no_meio_nao_varre_de_novo_nem_derruba_o_alheio(
 
     assert lacos.ligados() == controles
     for chave in ("p1", "p3", "p4"):
-        assert nascidos[chave] == [antes[chave]], f"{chave} foi religado pela troca do vizinho"
+        assert nascidos[chave] == [antes[chave]]
         assert antes[chave].vivo
     assert len(nascidos["p2"]) == 3 and not nascidos["p2"][0].vivo
     assert nascidos["p2"][-1].vivo
     assert lacos.destino_de("p2") == "sink-radio"
     assert [d for d in map(lacos.destino_de, controles)] == ["sink-radio"] * 4
-    assert sinais == [(P + 4, signal.SIGTERM)], "a varredura correu mais de uma vez"
+    assert sinais == [(P + 4, signal.SIGTERM)]
 
 
 def _lacos_que_anotam(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[list[list[str]], Path]:
-    from hefesto_dualsense4unix.integrations import dualsense_bt_audio
 
     raiz, _sinais, _ = _sem_maquina(tmp_path)
     lancados: list[list[str]] = []
 
-    class _Lancador:
-        def lancar(self, argv: Any) -> Any:
-            lancados.append(list(argv))
-            return _Processo()
-
-    monkeypatch.setattr(laco_de_audio, "_LANCADOR", _Lancador())
-    monkeypatch.setattr(laco_de_audio.shutil, "which", lambda _n: "/usr/bin/pw-loopback")
-    monkeypatch.setattr(dualsense_bt_audio, "_CHAVE_DA_MARCA", b"chave-de-ensaio" * 2)
+    _lancar_com(monkeypatch, lambda argv: (lancados.append(list(argv)), _Processo())[1])
+    monkeypatch.setattr(bt, "_CHAVE_DA_MARCA", b"chave-de-ensaio" * 2)
     return lancados, raiz
+
+
+def _tres_lacos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[list[list[str]], Any]:
+    lancados, raiz = _lacos_que_anotam(tmp_path, monkeypatch)
+    monkeypatch.setattr(som_do_controle_na_tv, "_LACOS", Lacos("tv-de-ensaio", raiz=raiz))
+    monkeypatch.setattr(monitor_do_microfone, "_LACOS", Lacos("mic-de-ensaio", raiz=raiz))
+    haptica = hc.HapticaDoCabo(Lacos("haptica-de-ensaio", raiz=raiz), ler_o_fluxo=lambda _no: None)
+    return lancados, haptica
 
 
 def _depois_de(argv: list[str], opcao: str) -> str | None:
     return argv[argv.index(opcao) + 1] if opcao in argv else None
 
 
-_CONTROLES_DA_TV = ("aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "02:fe:00:00:00:03", "02:fe:00:00:00:04")
+_CONTROLES_DA_TV = (P1_S3, P2_S3, "02:fe:00:00:00:03", "02:fe:00:00:00:04")
 
 
-@pytest.mark.usefixtures("_sem_familia_de_teste")
+@_SEM_FAMILIA
 def test_o_som_do_controle_na_tv_captura_a_saida_dele_e_nao_a_fonte_padrao(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from hefesto_dualsense4unix.integrations import (
-        haptica_do_cabo,
-        monitor_do_microfone,
-        som_do_controle_na_tv,
-    )
 
-    lancados, raiz = _lacos_que_anotam(tmp_path, monkeypatch)
-    monkeypatch.setattr(som_do_controle_na_tv, "_LACOS", Lacos("tv-de-ensaio", raiz=raiz))
-    monkeypatch.setattr(monitor_do_microfone, "_LACOS", Lacos("mic-de-ensaio", raiz=raiz))
+    lancados, haptica = _tres_lacos(tmp_path, monkeypatch)
 
     for uniq in _CONTROLES_DA_TV:
         assert som_do_controle_na_tv.ligar(uniq, destino="saida-da-tv")
@@ -1863,59 +1622,44 @@ def test_o_som_do_controle_na_tv_captura_a_saida_dele_e_nao_a_fonte_padrao(
     assert len(da_tv) == 4
     for uniq, argv in zip(_CONTROLES_DA_TV, da_tv, strict=True):
         assert _depois_de(argv, "--capture") == af.nome_do_sink(uniq)
-        assert not any(".monitor" in a for a in argv), "«.monitor» não casa nó: cai na fonte padrão"
+        assert not any(".monitor" in a for a in argv)
         assert "stream.capture.sink = true" in (_depois_de(argv, "--capture-props") or "")
-    from hefesto_dualsense4unix.integrations.dualsense_bt_audio import marca_do_aparelho
-
-    assert som_do_controle_na_tv._LACOS.seguir(marca_do_aparelho(_CONTROLES_DA_TV[2]), "outra-tv")
+    assert som_do_controle_na_tv._LACOS.seguir(bt.marca_do_aparelho(_CONTROLES_DA_TV[2]), "outra-tv")
     religado = lancados[-1]
     assert _depois_de(religado, "--playback") == "outra-tv"
     assert _depois_de(religado, "--capture") == af.nome_do_sink(_CONTROLES_DA_TV[2])
-    assert "stream.capture.sink = true" in (_depois_de(religado, "--capture-props") or ""), (
-        "o laço da TV que segue a saída nova esqueceu o monitor e cai na fonte padrão")
+    assert "stream.capture.sink = true" in (_depois_de(religado, "--capture-props") or "")
     assert som_do_controle_na_tv.desligar_todos() == 4
 
     del lancados[:]
     assert monitor_do_microfone.ligar(_CONTROLES_DA_TV[0], "hefesto_mic_ENSAIO")
-    haptica = haptica_do_cabo.HapticaDoCabo(
-        Lacos("haptica-de-ensaio", raiz=raiz), ler_o_fluxo=lambda _no: None)
-    haptica.casar({"MARCA": haptica_do_cabo.RotaDoCabo("captura-do-cabo", "destino-do-cabo")})
+    haptica.casar({"MARCA": hc.RotaDoCabo("captura-do-cabo", "destino-do-cabo")})
     assert len(lancados) == 2
     for argv in lancados:
-        assert "stream.capture.sink" not in " ".join(argv), "só o laço da TV ouve o monitor"
+        assert "stream.capture.sink" not in " ".join(argv)
     haptica.parar()
     monitor_do_microfone.desligar_todos()
 
 
-@pytest.mark.usefixtures("_sem_familia_de_teste")
+@_SEM_FAMILIA
 def test_os_tres_lacos_de_p1_a_p4_esperam_a_fonte_deles_e_nunca_caem_na_padrao(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from hefesto_dualsense4unix.integrations import (
-        haptica_do_cabo,
-        monitor_do_microfone,
-        som_do_controle_na_tv,
-    )
 
-    lancados, raiz = _lacos_que_anotam(tmp_path, monkeypatch)
-    monkeypatch.setattr(som_do_controle_na_tv, "_LACOS", Lacos("tv-de-ensaio", raiz=raiz))
-    monkeypatch.setattr(monitor_do_microfone, "_LACOS", Lacos("mic-de-ensaio", raiz=raiz))
-    haptica = haptica_do_cabo.HapticaDoCabo(
-        Lacos("haptica-de-ensaio", raiz=raiz), ler_o_fluxo=lambda _no: None)
+    lancados, haptica = _tres_lacos(tmp_path, monkeypatch)
 
     for n, uniq in enumerate(_CONTROLES_DA_TV):
         assert som_do_controle_na_tv.ligar(uniq, destino="saida-da-tv")
         assert monitor_do_microfone.ligar(uniq, f"hefesto_mic_ENSAIO{n}")
-    haptica.casar({f"MARCA{n}": haptica_do_cabo.RotaDoCabo(f"{700 + n}", f"{800 + n}")
-                   for n in range(4)})
+    haptica.casar({f"MARCA{n}": hc.RotaDoCabo(f"{700 + n}", f"{800 + n}") for n in range(4)})
 
     familias = [a[a.index("--name") + 1].split("-de-ensaio-")[0] for a in lancados]
     assert sorted(familias) == sorted(["hefesto-tv", "hefesto-mic", "hefesto-haptica"] * 4)
     for argv in lancados:
         propriedades = _depois_de(argv, "--capture-props") or ""
-        assert "node.dont-fallback = true" in propriedades, f"sem a trava, cai na padrão: {argv}"
-        assert "node.linger = true" in propriedades, f"sem esperar, morre com a fonte: {argv}"
-        assert argv.count("--capture-props") == 1, "duas listas de propriedades: vale a última"
+        assert "node.dont-fallback = true" in propriedades
+        assert "node.linger = true" in propriedades
+        assert argv.count("--capture-props") == 1
         da_tv = (_depois_de(argv, "--name") or "").startswith("hefesto-tv-")
         assert ("stream.capture.sink = true" in propriedades) is da_tv
     haptica.parar()
@@ -1980,9 +1724,7 @@ class TestAchaAFonteNosDoisTransportes:
     def test_cada_marca_da_lista_e_necessaria(self, rodado: _Rodado) -> None:
         for marca in ac._MARCAS_DA_FONTE_DO_CONTROLE:
             outras = [m for m in ac._MARCAS_DA_FONTE_DO_CONTROLE if m != marca]
-            assert not any(o in marca for o in outras), (
-                f"a marca {marca!r} é coberta por outra da lista — redundante"
-            )
+            assert not any(o in marca for o in outras)
 
     def test_no_cabo_acha_o_source_alsa_do_controle(self, rodado: _Rodado) -> None:
         rodado.saidas["pactl list"] = _SOURCES_COM_CABO
@@ -1990,14 +1732,12 @@ class TestAchaAFonteNosDoisTransportes:
         assert achado is not None
         assert "DualSense_Wireless_Controller" in achado
 
-    def test_o_monitor_do_alto_falante_nao_e_o_microfone(
-        self, rodado: _Rodado
-    ) -> None:
+    def test_o_monitor_do_alto_falante_nao_e_o_microfone(self, rodado: _Rodado) -> None:
         rodado.saidas["pactl list"] = _SOURCES_COM_CABO_REAL
         achado = ac.fonte_de_captura_do_controle()
         assert achado is not None
-        assert ".monitor" not in achado, "pegou o eco da saída, não o microfone"
-        assert achado.startswith("alsa_input."), achado
+        assert ".monitor" not in achado
+        assert achado.startswith("alsa_input.")
 
     def test_no_radio_acha_o_source_da_ponte(self, rodado: _Rodado) -> None:
         rodado.saidas["pactl list"] = _SOURCES_COM_PONTE_BT
@@ -2011,25 +1751,21 @@ class TestAchaAFonteNosDoisTransportes:
 class TestDefinirVolume:
     def test_sem_fonte_nao_manda_nada_e_devolve_false(self, rodado: _Rodado) -> None:
         rodado.saidas["pactl list"] = _SOURCES_SEM_CONTROLE
-        assert ac.definir_volume_da_captura(
-            60, fonte=ac.fonte_de_captura_do_controle()) is False
+        assert ac.definir_volume_da_captura(60, fonte=ac.fonte_de_captura_do_controle()) is False
         assert not [c for c in rodado.chamadas if "set-source-volume" in c]
 
     def test_com_fonte_manda_o_por_cento_na_fonte_certa(self, rodado: _Rodado) -> None:
         rodado.saidas["pactl list"] = _SOURCES_COM_PONTE_BT
-        assert ac.definir_volume_da_captura(
-            70, fonte=ac.fonte_de_captura_do_controle()) is True
+        assert ac.definir_volume_da_captura(70, fonte=ac.fonte_de_captura_do_controle()) is True
         (cmd,) = [c for c in rodado.chamadas if "set-source-volume" in c]
         assert cmd[2] == "hefesto_dualsense_bt_aabbcc"
         assert cmd[3] == "70%"
 
     @pytest.mark.parametrize(("pedido", "esperado"), [(-5, "0%"), (150, "100%")])
-    def test_o_valor_e_grampeado_em_0_100(
-        self, rodado: _Rodado, pedido: int, esperado: str
-    ) -> None:
+    def test_o_valor_e_grampeado_em_0_100(self, rodado: _Rodado, pedido: int,
+            esperado: str) -> None:
         rodado.saidas["pactl list"] = _SOURCES_COM_PONTE_BT
-        ac.definir_volume_da_captura(
-            pedido, fonte=ac.fonte_de_captura_do_controle())
+        ac.definir_volume_da_captura(pedido, fonte=ac.fonte_de_captura_do_controle())
         (cmd,) = [c for c in rodado.chamadas if "set-source-volume" in c]
         assert cmd[3] == esperado
 
@@ -2046,11 +1782,8 @@ class TestDefinirVolume:
 class TestLerOVolume:
     def test_le_o_por_cento_da_saida(self, rodado: _Rodado) -> None:
         rodado.saidas["pactl list"] = _SOURCES_COM_PONTE_BT
-        rodado.saidas["pactl get-source-volume"] = (
-            "Volume: mono: 32768 /  50% / -18,06 dB\n"
-        )
-        assert ac.volume_da_captura(
-            fonte=ac.fonte_de_captura_do_controle()) == 50
+        rodado.saidas["pactl get-source-volume"] = ("Volume: mono: 32768 /  50% / -18,06 dB\n")
+        assert ac.volume_da_captura(fonte=ac.fonte_de_captura_do_controle()) == 50
 
 
 class TestOPerfilLembra:
@@ -2077,25 +1810,19 @@ class TestOMicChegaAoRascunho:
         assert DraftConfig().to_profile("intocado").mic is None
 
 
-_ROTAS_DE_ATIVACAO: tuple[str, ...] = (
-    "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+_ROTAS_DE_ATIVACAO: tuple[str, ...] = ("src/hefesto_dualsense4unix/daemon/lifecycle.py",
     "src/hefesto_dualsense4unix/daemon/connection.py",
     "src/hefesto_dualsense4unix/daemon/subsystems/ipc.py",
     "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
-    "src/hefesto_dualsense4unix/daemon/subsystems/autoswitch.py",
-)
+    "src/hefesto_dualsense4unix/daemon/subsystems/autoswitch.py")
 
 
-_SEM_MIC_HOJE: dict[str, tuple[int, str]] = {
-}
+_SEM_MIC_HOJE: dict[str, tuple[int, str]] = {}
 
 
 class TestOApplierDoMicEstaFiado:
     def _fonte(self, caminho: str) -> str:
-        from pathlib import Path
-
-        raiz = Path(__file__).resolve().parents[2]
-        return (raiz / caminho).read_text(encoding="utf-8")
+        return (RAIZ / caminho).read_text(encoding="utf-8")
 
     def test_toda_rota_com_speaker_applier_tambem_tem_o_do_mic(self) -> None:
         faltando: list[str] = []
@@ -2106,25 +1833,15 @@ class TestOApplierDoMicEstaFiado:
             folga = _SEM_MIC_HOJE.get(caminho, (0, ""))[0]
             if n_mic < n_speaker - folga:
                 faltando.append(f"{caminho} ({n_mic} de {n_speaker - folga})")
-        assert not faltando, (
-            "rotas de ativação que injetam o applier do alto-falante e NÃO o "
-            f"do microfone: {faltando}. O perfil guarda o microfone e ninguém "
-            "o aplica por esse caminho — a classe de defeito 'a casa sabe e o "
-            "produto não faz'."
-        )
+        assert not faltando
 
     def test_a_lacuna_conhecida_nao_envelhece_calada(self) -> None:
         for caminho, (folga, razao) in _SEM_MIC_HOJE.items():
-            assert len(razao) > 120, f"a razão de {caminho} é curta demais"
+            assert len(razao) > 120
             fonte = self._fonte(caminho)
             n_speaker = fonte.count("speaker_applier=")
             n_mic = fonte.count("mic_applier=")
-            assert n_speaker - n_mic == folga, (
-                f"{caminho} declara {folga} injeção(ões) sem o `mic_applier` e "
-                f"tem {n_speaker - n_mic}. Se a lacuna foi fechada, apague a "
-                "entrada de _SEM_MIC_HOJE; se cresceu, alguém injetou o "
-                "alto-falante numa rota nova e esqueceu o microfone."
-            )
+            assert n_speaker - n_mic == folga
 
 
 COMMON = build_bt_report(bytes(range(COMMON_LEN)))[3 : 3 + COMMON_LEN]
@@ -2133,41 +1850,33 @@ COMMON = build_bt_report(bytes(range(COMMON_LEN)))[3 : 3 + COMMON_LEN]
 QUADROS = [b"\xaa" * af.BYTES_POR_QUADRO_OPUS, b"\xbb" * af.BYTES_POR_QUADRO_OPUS]
 
 
+def _pkt() -> Any:
+    return af.montar_com_o_common_preservado(QUADROS, COMMON)
+
+
 def test_o_terceiro_corpo_traz_o_byte_dois_que_o_ensaio_mediu() -> None:
-    pkt = af.montar_com_o_common_preservado(QUADROS, COMMON)
-    assert pkt[2] == BT_TAG == 0x10, (
-        f"o terceiro corpo saiu com [2]=0x{pkt[2]:02x}; o único valor que esta "
-        "ensaio viu o firmware aceitar é 0x10, e os dois arranjos já escrevem "
-        "0x91 ali — sem variar este byte, a passada é a sétima repetição"
-    )
+    pkt = _pkt()
+    assert pkt[2] == BT_TAG == 0x10
 
 
 def test_os_dois_arranjos_continuam_escrevendo_noventa_e_um_ali() -> None:
     pacotes = {a.nome: a.montar(QUADROS) for a in af.ARRANJOS}
     assert set(pacotes) == {"ds5dongle", "senshi"}
-    for nome, pkt in pacotes.items():
-        assert pkt[2] == 0x91, (
-            f"o arranjo {nome} deixou de escrever 0x91 em [2]; o *sem* do par "
-            f"com/sem sumiu: 0x{pkt[2]:02x}"
-        )
+    for pkt in pacotes.values():
+        assert pkt[2] == 0x91
 
 
 def test_o_common_de_quarenta_e_sete_bytes_sobrevive_em_tres_a_quarenta_e_nove() -> None:
-    pkt = af.montar_com_o_common_preservado(QUADROS, COMMON)
+    pkt = _pkt()
     vindo = bytes(pkt[af.OFFSET_DO_COMMON : af.OFFSET_DO_COMMON + COMMON_LEN])
-    assert vindo == COMMON, (
-        "o `common` não chegou intacto em [3..49] — o envelope que o ensaio"
-        f"mediu foi desmontado: {vindo[:8].hex()} != {COMMON[:8].hex()}"
-    )
+    assert vindo == COMMON
 
 
 def test_o_common_e_o_mesmo_que_o_produto_ja_manda_no_trinta_e_um() -> None:
     trinta_e_um = build_bt_report(bytes(range(COMMON_LEN)))
     assert trinta_e_um[2] == BT_TAG
     pkt = af.montar_com_o_common_preservado(QUADROS, trinta_e_um[3 : 3 + COMMON_LEN])
-    assert bytes(pkt[3:50]) == bytes(trinta_e_um[3:50]), (
-        "o corpo do 0x39 não carrega o MESMO common do 0x31 do produto"
-    )
+    assert bytes(pkt[3:50]) == bytes(trinta_e_um[3:50])
 
 
 def test_um_common_de_tamanho_errado_e_recusado() -> None:
@@ -2176,7 +1885,7 @@ def test_um_common_de_tamanho_errado_e_recusado() -> None:
 
 
 def test_o_opus_comeca_logo_depois_do_common() -> None:
-    pkt = af.montar_com_o_common_preservado(QUADROS, COMMON)
+    pkt = _pkt()
     assert af.OFFSET_APOS_O_COMMON == 50
     assert pkt[50] == af.tag_tlv(af.BLOCO_SPEAKER, duplo=True)
     assert pkt[51] == af.BYTES_POR_QUADRO_OPUS
@@ -2189,31 +1898,27 @@ def test_o_orcamento_do_degrau_e_respeitado_e_nao_estimado() -> None:
     cabem = [b"\x01" * af.BYTES_POR_QUADRO_OPUS] * 2
     assert len(af.montar_com_o_common_preservado(cabem, COMMON)) == 547
     with pytest.raises(ValueError, match="não cabem"):
-        af.montar_com_o_common_preservado(
-            [b"\x01" * af.BYTES_POR_QUADRO_OPUS] * 3, COMMON
-        )
+        af.montar_com_o_common_preservado([b"\x01" * af.BYTES_POR_QUADRO_OPUS] * 3, COMMON)
 
 
 def test_o_crc_e_o_do_produto_e_fecha_sobre_o_corpo_inteiro() -> None:
-    import zlib
-
     assert zlib.crc32(b"\xa2") == 0xEADA2D49
-    pkt = af.montar_com_o_common_preservado(QUADROS, COMMON)
+    pkt = _pkt()
     esperado = bt_crc32(pkt[:-4], seed=BT_CRC_SEED).to_bytes(4, "little")
-    assert bytes(pkt[-4:]) == esperado, "o CRC do terceiro corpo não fecha"
+    assert bytes(pkt[-4:]) == esperado
 
 
 @pytest.mark.parametrize("tag", [0x13, 0x16])
 def test_a_tag_do_bloco_continua_escolhivel(tag: int) -> None:
     pkt = af.montar_com_o_common_preservado(QUADROS, COMMON, tag_audio=tag)
-    assert pkt[2] == BT_TAG, "variar a tag não pode mexer no byte [2]"
+    assert pkt[2] == BT_TAG
     assert pkt[af.OFFSET_APOS_O_COMMON] == af.tag_tlv(tag, duplo=True)
 
 
 def test_a_sequencia_rotaciona_no_nibble_alto() -> None:
     for seq in (0, 1, 15, 16, 17):
         pkt = af.montar_com_o_common_preservado(QUADROS, COMMON, seq=seq)
-        assert pkt[1] == (seq & 0x0F) << 4, f"seq={seq} saiu como 0x{pkt[1]:02x}"
+        assert pkt[1] == (seq & 0x0F) << 4
 
 
 _COMMON_NO_0X36 = slice(13, 13 + COMMON_LEN)
@@ -2221,11 +1926,8 @@ _COMMON_NO_0X36 = slice(13, 13 + COMMON_LEN)
 
 def _bomba_s8(common: bytes | None) -> af.BombaDeSomPeloRadio:
     quadro = b"\xcc" * af.BYTES_POR_QUADRO_OPUS
-    return af.BombaDeSomPeloRadio(
-        fonte=lambda n: b"\x00" * n,
-        codificador=type("Enc", (), {"codificar": lambda self, pcm: quadro})(),
-        common=common,
-    )
+    return af.BombaDeSomPeloRadio(fonte=lambda n: b"\x00" * n,
+        codificador=type("Enc", (), {"codificar": lambda self, pcm: quadro})(), common=common)
 
 
 def test_o_corpo_que_a_bomba_monta_leva_o_common_do_produto() -> None:
@@ -2233,47 +1935,32 @@ def test_o_corpo_que_a_bomba_monta_leva_o_common_do_produto() -> None:
     report = _bomba_s8(envelope).um_report()
     assert report is not None
     do_produto = bytes(build_bt_report(envelope)[3 : 3 + COMMON_LEN])
-    assert report[11] == af.tag_tlv(BT_TAG), "o bloco 0x10 não está em [11]"
-    assert bytes(report[_COMMON_NO_0X36]) == do_produto, (
-        "o corpo que a BOMBA monta não leva o mesmo `common` que o 0x31 do "
-        f"produto: {bytes(report[13:25]).hex()} != {do_produto[:12].hex()}"
-    )
+    assert report[11] == af.tag_tlv(BT_TAG)
+    assert bytes(report[_COMMON_NO_0X36]) == do_produto
 
 
 def test_a_bomba_sem_estado_nao_manda_o_0x10_no_quadro_so_de_som() -> None:
-    from hefesto_dualsense4unix.integrations.dualsense_bt_audio import BLOCO_SPEAKER
-
     report = _bomba_s8(None).um_report()
     assert report is not None
-    assert report[11] == af.tag_tlv(BLOCO_SPEAKER), "o 0x10 neutro foi no quadro só de som"
+    assert report[11] == af.tag_tlv(bt.BLOCO_SPEAKER)
 
 
 def test_o_envelope_do_ensaio_pede_os_tres_campos_que_o_mapa_nomeia() -> None:
-    from hefesto_dualsense4unix.core import ds_output_report as rep
-
     envelope = af.common_de_audio()
     assert len(envelope) == COMMON_LEN
-    assert envelope[0] & rep.VALID_FLAG0_SPEAKER_VOLUME, "o volume não foi autorizado"
-    assert envelope[0] & rep.VALID_FLAG0_AUDIO_PATH, "a rota não foi autorizada"
-    assert envelope[1] & rep.VALID_FLAG1_AUDIO_CONTROL2_ENABLE, "o pré-amp não foi"
+    assert envelope[0] & rep.VALID_FLAG0_SPEAKER_VOLUME
+    assert envelope[0] & rep.VALID_FLAG0_AUDIO_PATH
+    assert envelope[1] & rep.VALID_FLAG1_AUDIO_CONTROL2_ENABLE
     assert envelope[rep.COMMON_SPEAKER_VOLUME] == af.VOLUME_QUE_O_USUARIO_OUVIU
-    rota = (
-        envelope[rep.COMMON_AUDIO_PATH] & rep.OUTPUT_PATH_SEL_MASK
-    ) >> rep.OUTPUT_PATH_SEL_SHIFT
+    rota = (envelope[rep.COMMON_AUDIO_PATH] & rep.OUTPUT_PATH_SEL_MASK) >> rep.OUTPUT_PATH_SEL_SHIFT
     assert rota == rep.SAIDA_SO_NO_ALTO_FALANTE
     assert envelope[rep.COMMON_AUDIO_CONTROL2] & rep.SP_PREAMP_GAIN_MASK == (
-        rep.SP_PREAMP_GAIN_PADRAO
-    )
+        rep.SP_PREAMP_GAIN_PADRAO)
 
 
 def test_o_envelope_nao_apaga_o_caminho_do_microfone() -> None:
-    from hefesto_dualsense4unix.core import ds_output_report as rep
-
     envelope = af.common_de_audio()
-    assert envelope[rep.COMMON_AUDIO_PATH] & rep.AUDIO_CONTROL_FORCE_INTERNAL_MIC, (
-        "o `common[7]` foi escrito com base zero e apagou o caminho do "
-        f"microfone: 0x{envelope[rep.COMMON_AUDIO_PATH]:02x}"
-    )
+    assert envelope[rep.COMMON_AUDIO_PATH] & rep.AUDIO_CONTROL_FORCE_INTERNAL_MIC
 
 
 def test_os_arranjos_externos_continuam_sem_common() -> None:
@@ -2284,11 +1971,8 @@ def test_os_arranjos_externos_continuam_sem_common() -> None:
 FONTE = RAIZ / "src" / "hefesto_dualsense4unix"
 
 
-PREEXEC_PERMITIDO = {
-    "integrations/filho_de_som.py",
-    "mods/supervisor.py",
-    "utils/tela_de_mentira.py",
-}
+PREEXEC_PERMITIDO = {"integrations/filho_de_som.py", "mods/supervisor.py",
+    "utils/tela_de_mentira.py"}
 
 
 def _vivo(pid: int) -> bool:
@@ -2301,15 +1985,14 @@ def _vivo(pid: int) -> bool:
 
 def test_o_filho_lancado_de_um_fio_curto_sobrevive_ao_fim_do_fio() -> None:
     caixa: list[subprocess.Popen[bytes]] = []
-    fio = threading.Thread(
-        target=lambda: caixa.append(lancar_filho(["sleep", "30"])),
+    fio = threading.Thread(target=lambda: caixa.append(lancar_filho(["sleep", "30"])),
         name="hefesto-mudo-dos-canais")
     fio.start()
     fio.join(5.0)
     filho = caixa[0]
     try:
         time.sleep(0.4)
-        assert filho.poll() is None, f"o filho morreu com o fio: código {filho.returncode}"
+        assert filho.poll() is None
     finally:
         filho.kill()
         filho.wait(5.0)
@@ -2325,13 +2008,13 @@ def test_o_filho_ainda_morre_com_o_processo_do_servico(tmp_path: Path) -> None:
         "f.start(); f.join()\n"
         "print(caixa[0].pid, flush=True)\n"
     )
-    saida = subprocess.run([sys.executable, "-c", roteiro], capture_output=True,
-                           text=True, timeout=30, check=True)
+    saida = subprocess.run([sys.executable, "-c", roteiro], capture_output=True, text=True,
+        timeout=30, check=True)
     pid = int(saida.stdout.strip())
     prazo = time.monotonic() + 5.0
     while _vivo(pid) and time.monotonic() < prazo:
         time.sleep(0.05)
-    assert not _vivo(pid), "o filho sobreviveu ao serviço que o lançou"
+    assert not _vivo(pid)
 
 
 def test_so_o_filho_de_som_arma_o_preexec_dos_filhos() -> None:
@@ -2344,20 +2027,20 @@ def test_so_o_filho_de_som_arma_o_preexec_dos_filhos() -> None:
         for no in ast.walk(arvore):
             if isinstance(no, ast.keyword) and no.arg == "preexec_fn":
                 fora.append(f"{relativo}:{no.value.lineno}")
-    assert not fora, f"lance o filho por filho_de_som.lancar_filho: {fora}"
+    assert not fora
 
 
 def _o_nascimento(monkeypatch: pytest.MonkeyPatch) -> tuple[list[str], dict[str, Any]]:
     visto: list[tuple[list[str], dict[str, Any]]] = []
-    monkeypatch.setattr(
-        filho_de_som.subprocess, "Popen", lambda argv, **kw: visto.append((list(argv), kw)))
+    monkeypatch.setattr(filho_de_som.subprocess, "Popen",
+        lambda argv, **kw: visto.append((list(argv), kw)))
     filho_de_som._Lancador._abrir(["sleep", "30"], {"stdout": subprocess.DEVNULL})
     return visto[0]
 
 
 def test_o_filho_nasce_sem_copiar_a_memoria_do_servico(monkeypatch: pytest.MonkeyPatch) -> None:
     argv, kw = _o_nascimento(monkeypatch)
-    assert "preexec_fn" not in kw, "com `preexec_fn` o Python cria o filho por `fork`"
+    assert "preexec_fn" not in kw
     assert argv[1:3] == ["--pdeathsig", "KILL"]
     assert argv[5:7] == [filho_de_som._CONFERE_O_PAI, str(os.getpid())]
     assert Path(argv[7]).name == "sleep" and argv[8:] == ["30"]
@@ -2398,7 +2081,6 @@ RADIO = "hefesto_som_aabbcc0000ff"
 
 
 class _Fluxo:
-
     def __init__(self, fonte: str) -> None:
         self.fonte = fonte
         self._r, self.w = os.pipe()
@@ -2425,7 +2107,6 @@ class _Fluxo:
 
 
 class _Cena:
-
     def __init__(self, saida: str | None = HDMI_S10) -> None:
         self.saida = saida
         self.relogio = 100.0
@@ -2442,8 +2123,8 @@ class _Cena:
             publicar(topico, carga)
 
         self.bus.publish = _espiar  # type: ignore[method-assign,assignment]
-        self.som = mod_s10.SomDoSistema(
-            self.bus, novo_medidor=self._novo, runner=self._runner, agora=lambda: self.relogio)
+        self.som = mod_s10.SomDoSistema(self.bus, novo_medidor=self._novo, runner=self._runner,
+            agora=lambda: self.relogio)
 
     def _abrir(self, fonte: str, uniq: str) -> _Fluxo:
         assert uniq == mod_s10.CHAVE
@@ -2473,7 +2154,7 @@ class _Cena:
 
     def aberto(self) -> _Fluxo:
         vivos = [f for f in self.fluxos if not f.parado]
-        assert len(vivos) == 1, [f.fonte for f in self.fluxos]
+        assert len(vivos) == 1
         return vivos[0]
 
 
@@ -2611,15 +2292,15 @@ def test_a_chave_sistema_nao_vira_marca_de_aparelho() -> None:
     (HDMI_S10, 0, "dualsense"), (HDMI_S10, 4, "xbox"), (CABO, 1, "xbox"),
     (CABO, 4, "dualsense"), (RADIO, 0, "mouse"), (RADIO, 4, "xbox"),
 ])
-def test_os_quatro_juntos_o_nivel_e_um_so_por_computador(
-        saida: str, controles: int, modo: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_os_quatro_juntos_o_nivel_e_um_so_por_computador(saida: str, controles: int, modo: str,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     chamados: list[Any] = []
 
     def _laco(*a: Any, **_k: Any) -> bool:
         chamados.append(a)
         return True
 
-    monkeypatch.setattr(alto_falante_bt, "o_mix_fecha_laco", _laco)
+    monkeypatch.setattr(af, "o_mix_fecha_laco", _laco)
     uniqs = [f"aa:bb:cc:00:00:f{n}" for n in range(controles)]
     daemon = _Daemon(uniqs, modo)
     b = _Cena(saida=saida)
@@ -2646,7 +2327,6 @@ def test_os_quatro_juntos_o_nivel_e_um_so_por_computador(
 
 
 class _Daemon:
-
     def __init__(self, uniqs: list[str], modo: str) -> None:
         self.controller = type("C", (), {"uniqs": uniqs, "modo": modo})()
         self.bus: Any = None
@@ -2670,7 +2350,6 @@ UNIQS = tuple(f"aabbcc00003{i}" for i in range(1, 5))
 
 def _daemon_real(*, nativo: bool) -> Any:
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
-    from hefesto_dualsense4unix.testing import FakeController
 
     daemon = Daemon(controller=FakeController(), config=DaemonConfig())
     daemon._native_mode = nativo
@@ -2683,10 +2362,8 @@ class _Governador:
         self.pedidos: list[tuple[str, str]] = []
 
     def pedir_vaga(self, uniq: str, tipo: str) -> Any:
-        from hefesto_dualsense4unix.daemon.subsystems.governador_do_radio import (
-            MOTIVO_CHEIO,
-            Recusa,
-        )
+        from hefesto_dualsense4unix.daemon.subsystems.governador_do_radio import (MOTIVO_CHEIO,
+            Recusa)
 
         self.pedidos.append((uniq, tipo))
         return Recusa(uniq, "", tipo, MOTIVO_CHEIO)
@@ -2715,11 +2392,9 @@ def test_no_nativo_o_fluxo_mudo_nao_sobe_ponte_nem_pede_vaga(sala: Mesa, n: int)
     sala.sub.governador = governador
     sala.abrir_a_sala(*quem)
     _voltas(sala)
-    assert governador.pedidos == [], (
-        f"no Nativo o fluxo mudo pediu vaga ao rádio: {governador.pedidos}"
-    )
-    assert sala.sub._pontes == {}, f"subiu ponte sem som do jogo: {sorted(sala.sub._pontes)}"
-    assert sala.canos == [], "abriu o hidraw sem som do jogo"
+    assert governador.pedidos == []
+    assert sala.sub._pontes == {}
+    assert sala.canos == []
 
 
 def test_no_nativo_a_ponte_sobe_quando_o_jogo_toca_e_so_a_de_quem_toca(sala: Mesa) -> None:
@@ -2744,7 +2419,7 @@ def test_no_nativo_quem_tem_ponte_nao_tem_ouvido_e_o_fluxo_fechado_solta_o_ouvid
     sala.abrir_a_sala(MESA[0], MESA[1])
     _voltas(sala, 2)
     ouvidos = dict(sala.sub._ouvidos_do_radio)
-    assert ouvidos, "no Nativo, o fluxo mudo não ganhou ouvido: a ponte nunca subiria"
+    assert ouvidos
     assert all(o.vivo for o in ouvidos.values())
     sala.fonte(no_do(MESA[0])).quadro = MOTOR
     sala.esperar(no_do(MESA[0]), True)
@@ -2754,14 +2429,12 @@ def test_no_nativo_quem_tem_ponte_nao_tem_ouvido_e_o_fluxo_fechado_solta_o_ouvid
             break
         time.sleep(0.05)
     assert MESA[0] in sala.sub._pontes
-    assert not [n for n, o in sala.sub._ouvidos_do_radio.items() if o.uniq == MESA[0]], (
-        "a ponte subiu e o ouvido do mesmo controle ficou de pé na mesma volta"
-    )
+    assert not [n for n, o in sala.sub._ouvidos_do_radio.items() if o.uniq == MESA[0]]
     sala.servidor.calar(FORJA)
     _voltas(sala, 2)
     assert dict(sala.sub._ouvidos_do_radio) == {}
     for ouvido in ouvidos.values():
-        assert not ouvido.vivo, "o ouvido do fluxo que fechou ficou de pé"
+        assert not ouvido.vivo
 
 
 def test_fora_do_nativo_a_ponte_segue_subindo_pelo_fluxo(sala: Mesa) -> None:
@@ -2795,27 +2468,22 @@ def test_fora_do_nativo_o_fluxo_que_abre_e_fecha_mudo_nao_faz_a_ponte_subir_e_ca
         _voltas(sala, 1)
         sala.servidor.calar(FORJA)
         _voltas(sala, 1)
-    assert len(sala.canos) == len(quem), (
-        f"o fluxo mudo que abre e fecha subiu a ponte {len(sala.canos)} vezes "
-        f"para {len(quem)} controles: o laço de sobe e cai"
-    )
+    assert len(sala.canos) == len(quem)
     sala.abrir_a_sala(*quem)
     _voltas(sala, 1)
-    assert sala.sub._pontes == {}, "a ponte que caiu vazia subiu de novo sem sinal"
+    assert sala.sub._pontes == {}
     alvo = quem[-1]
     sala.fonte(af.nome_do_sink(alvo)).quadro = VOZ
     sala.esperar(af.nome_do_sink(alvo), True)
     _ate_subir(sala, alvo)
     sala.esperar_o_fio(alvo, som=True, haptica=False)
-    assert sorted(sala.sub._pontes) == [alvo], "subiu ponte de quem não tem sinal"
+    assert sorted(sala.sub._pontes) == [alvo]
     sala.fonte(af.nome_do_sink(alvo)).quadro = None
     sala.servidor.calar(FORJA)
     _voltas(sala, 1)
     sala.abrir_a_sala(*quem)
     _voltas(sala, 1)
-    assert sorted(sala.sub._pontes) == [alvo], (
-        "a ponte que levou som voltou a esperar sinal: o fluxo do jogo deixou de subi-la"
-    )
+    assert sorted(sala.sub._pontes) == [alvo]
 
 
 @pytest.mark.parametrize("nativo", [False, True], ids=["fora-do-nativo", "nativo"])
@@ -2823,8 +2491,6 @@ def test_fora_do_nativo_o_fluxo_que_abre_e_fecha_mudo_nao_faz_a_ponte_subir_e_ca
 def test_o_tocador_do_proprio_hefesto_vivo_sem_sinal_no_no_nao_sobe_a_ponte_e_com_sinal_sobe(
     sala: Mesa, ordem: tuple[int, ...], nativo: bool
 ) -> None:
-    from types import MappingProxyType, SimpleNamespace
-
     sala.sub._daemon = _daemon_real(nativo=False)
     quem = [MESA[i] for i in ordem]
     sala.abrir_a_sala(*quem)
@@ -2840,9 +2506,7 @@ def test_o_tocador_do_proprio_hefesto_vivo_sem_sinal_no_no_nao_sobe_a_ponte_e_co
     for _ in range(3):
         sala.abrir_a_sala(*quem)
         _voltas(sala, 1)
-        assert sala.sub._pontes == {}, (
-            "o tocador do próprio Hefesto vivo, sem sinal no nó, subiu a ponte: o laço de sobe e cai"
-        )
+        assert sala.sub._pontes == {}
         sala.servidor.calar(FORJA)
         _voltas(sala, 1)
     sala.abrir_a_sala(*quem)
@@ -2850,13 +2514,12 @@ def test_o_tocador_do_proprio_hefesto_vivo_sem_sinal_no_no_nao_sobe_a_ponte_e_co
     sala.fonte(no_do(alvo)).quadro = MOTOR
     sala.esperar(no_do(alvo), True)
     _ate_subir(sala, alvo)
-    assert sorted(sala.sub._pontes) == [alvo], "subiu ponte de quem não tem sinal"
+    assert sorted(sala.sub._pontes) == [alvo]
 
 
 def test_a_ponte_derrubada_no_meio_da_leitura_diz_que_desceu_e_a_fonte_seca_diz_que_secou(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import os
 
     monkeypatch.setattr(af, "a_ponte_do_radio_pode_subir", lambda: (True, ""))
 
@@ -2873,15 +2536,14 @@ def test_a_ponte_derrubada_no_meio_da_leitura_diz_que_desceu_e_a_fonte_seca_diz_
             return b""
 
         leitura, escrita = os.pipe()
-        ponte = af.PonteDeSomPorRadio(
-            uniq=MESA[0], abrir_hidraw=lambda: escrita, fonte_de_pcm=_fonte,
-        )
-        with structlog.testing.capture_logs() as registros:
+        ponte = af.PonteDeSomPorRadio(uniq=MESA[0], abrir_hidraw=lambda: escrita,
+            fonte_de_pcm=_fonte)
+        with capture_logs() as registros:
             assert ponte.subir()
             ponte._thread.join(timeout=5.0)
         os.close(leitura)
         saidas = [r for r in registros if r.get("event") == "som_radio_ponte_saiu"]
-        assert len(saidas) == 1, registros
+        assert len(saidas) == 1
         assert ponte.levou_algo() is False
         return str(saidas[0]["por_que"])
 
@@ -2891,7 +2553,7 @@ def test_a_ponte_derrubada_no_meio_da_leitura_diz_que_desceu_e_a_fonte_seca_diz_
 
 def _vigiar(daemon: Any, *agoras: float) -> list[dict[str, Any]]:
     async def _roteiro() -> list[dict[str, Any]]:
-        with structlog.testing.capture_logs() as registros:
+        with capture_logs() as registros:
             for agora in agoras:
                 await conn.vigiar_o_sequestro(daemon, agora=agora)
         return registros
@@ -2908,10 +2570,10 @@ def test_no_nativo_a_barra_do_jogo_nao_e_reescrita(n: int) -> None:
     controle = _Controle(dict(zip(UNIQS[:n], NOS[:n], strict=True)))
     daemon = _daemon(controle, mesa, nativo=True)
     registros = _vigiar(daemon, *(0.5 * i for i in range(30)))
-    assert controle.reescritos == [], f"reescreveu a barra contra o jogo: {controle.reescritos}"
+    assert controle.reescritos == []
     eventos = {r["event"] for r in registros}
     assert not eventos & {"sequestro_reescrito", "sequestro_segue"}
-    assert mesa.sondas == 0, "no Nativo a vigia varreu o /proc atrás de quem é o dono"
+    assert mesa.sondas == 0
     assert ec.PASSO_DA_VIGIA_S < conn.RECONNECT_HOTPLUG_POLL_INTERVAL_SEC
     assert conn.vigia_do_sequestro_de(daemon).vigilante is False
 
@@ -2926,14 +2588,14 @@ def test_ao_entrar_no_nativo_a_reescrita_para_na_hora_e_volta_ao_sair() -> None:
     daemon.is_native_mode = lambda: nativo[0]
     _vigiar(daemon, 0.0, 1.0)
     fora = len(controle.reescritos)
-    assert fora >= 1, "o contraste: fora do Nativo a vigia defende a barra"
+    assert fora >= 1
     nativo[0] = True
     registros = _vigiar(daemon, 2.0, 3.0, 4.0, 5.0)
     assert len(controle.reescritos) == fora
     assert "sequestro_encerrado" in {r["event"] for r in registros}
     nativo[0] = False
     _vigiar(daemon, 6.0, 7.0)
-    assert len(controle.reescritos) > fora, "fora do Nativo de novo, a vigia não voltou"
+    assert len(controle.reescritos) > fora
 
 
 def test_no_nativo_quem_espera_a_vaga_com_som_segue_com_o_mesmo_ouvido(sala: Mesa) -> None:
@@ -2949,19 +2611,13 @@ def test_no_nativo_quem_espera_a_vaga_com_som_segue_com_o_mesmo_ouvido(sala: Mes
     fim = time.monotonic() + 2.0
     while time.monotonic() < fim:
         _voltas(sala, 1)
-        assert sala.sub._ouvidos_do_radio.get(no_do(MESA[0])) is ouvido, (
-            "o ouvido de quem espera a vaga desceu antes de a ponte subir"
-        )
+        assert sala.sub._ouvidos_do_radio.get(no_do(MESA[0])) is ouvido
     assert ouvido.vivo
-    assert [u for u, _ in governador.pedidos] and {u for u, _ in governador.pedidos} == {MESA[0]}, (
-        "com o som do jogo, a vaga não foi pedida"
-    )
+    assert [u for u, _ in governador.pedidos] and {u for u, _ in governador.pedidos} == {MESA[0]}
     assert sala.sub._pontes == {}
 
 
-def test_o_ouvido_do_no_pede_o_monitor_com_os_canais_do_no(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_ouvido_do_no_pede_o_monitor_com_os_canais_do_no(monkeypatch: pytest.MonkeyPatch) -> None:
     pedidos: list[dict[str, Any]] = []
 
     def _monitor(no: str, **kw: Any) -> tuple[Any, Any, str]:
@@ -2969,22 +2625,17 @@ def test_o_ouvido_do_no_pede_o_monitor_com_os_canais_do_no(
         return None, None, "dublê"
 
     monkeypatch.setattr(af, "fonte_do_monitor_do_no", _monitor)
-    assert not af.OuvidoDoNo(
-        no="som", uniq=UNIQS[0], canais=af.CANAIS_DO_ENCODER, papel="ouvido-som"
-    ).subir()
+    assert not af.OuvidoDoNo(no="som", uniq=UNIQS[0], canais=af.CANAIS_DO_ENCODER,
+        papel="ouvido-som").subir()
     assert not af.OuvidoDaPlaca(placa="placa", uniq=UNIQS[0]).subir()
     assert [(p["no"], p["canais"], p["papel"]) for p in pedidos] == [
-        ("som", af.CANAIS_DO_ENCODER, "ouvido-som"),
-        ("placa", af.CANAIS_DA_HAPTICA, "placa"),
-    ]
+        ("som", af.CANAIS_DO_ENCODER, "ouvido-som"), ("placa", af.CANAIS_DA_HAPTICA, "placa")]
 
 
 def test_o_ouvido_sem_fonte_espera_o_recuo_antes_de_abrir_outro_gravador(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from types import SimpleNamespace
 
-    from hefesto_dualsense4unix.daemon.subsystems import alto_falante as sub_af
 
     pedidos: list[str] = []
 
@@ -2994,19 +2645,19 @@ def test_o_ouvido_sem_fonte_espera_o_recuo_antes_de_abrir_outro_gravador(
 
     relogio = {"agora": 100.0}
     monkeypatch.setattr(af, "fonte_do_monitor_do_no", _monitor)
-    monkeypatch.setattr(sub_af, "time", SimpleNamespace(monotonic=lambda: relogio["agora"]))
-    saida = sub_af.AltoFalanteSubsystem()
-    escutar = {f"no-{i}": (uniq, af.CANAIS_DO_ENCODER, "ouvido-som")
-               for i, uniq in enumerate(UNIQS[:4])}
+    monkeypatch.setattr(mod, "time", SimpleNamespace(monotonic=lambda: relogio["agora"]))
+    saida = mod.AltoFalanteSubsystem()
+    escutar = {
+        f"no-{i}": (uniq, af.CANAIS_DO_ENCODER, "ouvido-som") for i, uniq in enumerate(UNIQS[:4])}
 
     for passo in range(5):
         relogio["agora"] = 100.0 + passo * 0.5
         saida._casar_os_ouvidos_do_radio(escutar)
-    assert sorted(pedidos) == sorted(escutar), f"o ouvido sem fonte insistiu: {pedidos}"
+    assert sorted(pedidos) == sorted(escutar)
 
-    relogio["agora"] = 100.0 + sub_af.RECUO_DO_OUVIDO_SEM_FONTE_S
+    relogio["agora"] = 100.0 + mod.RECUO_DO_OUVIDO_SEM_FONTE_S
     saida._casar_os_ouvidos_do_radio(escutar)
-    assert len(pedidos) == 8, "vencido o recuo, cada nó tenta de novo"
+    assert len(pedidos) == 8
 
     outro = dict(escutar)
     outro["no-0"] = (UNIQS[1], af.CANAIS_DO_ENCODER, "ouvido-som")
@@ -3064,11 +2715,8 @@ class _Servidor:
         return f"{self._proximo}\n"
 
     def sinks_do_som(self) -> list[str]:
-        return sorted(
-            a.split("sink_name=")[1].split()[0]
-            for m, a in self.modulos.values()
-            if m == "module-null-sink" and "sink_name=hefesto_som_" in a
-        )
+        return sorted(a.split("sink_name=")[1].split()[0] for m,
+            a in self.modulos.values() if m == "module-null-sink" and "sink_name=hefesto_som_" in a)
 
     def loopbacks(self) -> list[str]:
         return sorted(a for m, a in self.modulos.values() if m == "module-loopback")
@@ -3077,10 +2725,8 @@ class _Servidor:
         return sum(1 for m, a in self.modulos.values() if "hefesto" not in a.lower())
 
     def do_hefesto(self) -> list[str]:
-        return sorted(
-            i for i, (m, a) in self.modulos.items()
-            if "hefesto_som_" in a or "HEFESTO" in a
-        )
+        return sorted(i for i,
+            (m, a) in self.modulos.items() if "hefesto_som_" in a or "HEFESTO" in a)
 
     def id_do_sink(self, nome: str) -> str:
         (achado,) = [
@@ -3095,32 +2741,40 @@ class _Servidor:
 
 @pytest.fixture
 def a_caixa_nao_sobe(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(som.CaixaQueSeparaNoCabo, "subir", lambda _caixa: False)
+    monkeypatch.setattr(af.CaixaQueSeparaNoCabo, "subir", lambda _caixa: False)
+
+
+@pytest.fixture
+def ger(servidor: _Servidor) -> Any:
+    return _gerenciador(servidor, mesa=True)
 
 
 @pytest.fixture
 def servidor(monkeypatch: pytest.MonkeyPatch) -> _Servidor:
     srv = _Servidor()
-    monkeypatch.setattr(som, "_o_servidor_atende", lambda *_a, **_k: True)
-    monkeypatch.setattr(som, "rodar_pactl", srv)
+    monkeypatch.setattr(af, "_o_servidor_atende", lambda *_a, **_k: True)
+    monkeypatch.setattr(af, "rodar_pactl", srv)
     monkeypatch.setattr(eh, "rodar_pactl", srv)
     return srv
 
 
-def _rota(uniq: str) -> som.RotaDoNo:
+def _rota(uniq: str) -> af.RotaDoNo:
     if _TRANSPORTE.get(uniq, "usb") == "usb":
-        return som.RotaDoNo(tem_rota=True, sink=f"alsa_output.placa-{uniq[-1]}",
-                            por_onde="cabo", fonte=som.FONTE_PADRAO)
-    return som.RotaDoNo(tem_rota=True, sink="", por_onde="radio", fonte=som.FONTE_MIX,
-                        monitor_do_mix="alsa_output.pci-0000_0c_00.4.analog-stereo.monitor")
+        return af.RotaDoNo(tem_rota=True, sink=f"alsa_output.placa-{uniq[-1]}", por_onde="cabo",
+            fonte=af.FONTE_PADRAO)
+    return af.RotaDoNo(tem_rota=True, sink="", por_onde="radio", fonte=af.FONTE_MIX,
+        monitor_do_mix="alsa_output.pci-0000_0c_00.4.analog-stereo.monitor")
 
 
-def _no(servidor: _Servidor, uniq: str) -> som.SinkVirtualPipeWire:
-    return som.SinkVirtualPipeWire(uniq=uniq, runner=servidor, rota=_rota(uniq))
+def _no(servidor: _Servidor, uniq: str) -> af.SinkVirtualPipeWire:
+    return af.SinkVirtualPipeWire(uniq=uniq, runner=servidor, rota=_rota(uniq))
 
 
-def _gerenciador(servidor: _Servidor) -> mod.GerenciadorDeNosDeSom:
-    return mod.GerenciadorDeNosDeSom(fabrica=lambda uniq: _no(servidor, uniq), runner=servidor)
+def _gerenciador(servidor: _Servidor, *, mesa: bool = False) -> mod.GerenciadorDeNosDeSom:
+    ger = mod.GerenciadorDeNosDeSom(fabrica=lambda uniq: _no(servidor, uniq), runner=servidor)
+    if mesa:
+        ger.reconciliar(_mesa())
+    return ger
 
 
 def _mesa() -> list[Any]:
@@ -3128,40 +2782,34 @@ def _mesa() -> list[Any]:
 
 
 def _nomes(*uniqs: str) -> list[str]:
-    return sorted(som.nome_do_sink(u) for u in uniqs)
+    return sorted(af.nome_do_sink(u) for u in uniqs)
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
+@_CAIXA_PARADA
 def test_o_no_que_sumiu_por_fora_sobe_de_novo_no_iniciar(servidor: _Servidor) -> None:
     no = _no(servidor, _P1)
     assert no.iniciar()
     velho = no.module_id
     servidor.por_fora(servidor.id_do_sink(no.nome))
-    assert no.iniciar(), "o nó não subiu de novo"
-    assert no.module_id != velho, "o nó seguiu com o id de um módulo que o servidor não tem"
-    assert servidor.sinks_do_som() == _nomes(_P1), "o servidor ficou sem o nó ou com dois"
-    assert len(servidor.loopbacks()) == 1, "a rota velha ficou, ou a nova não subiu"
+    assert no.iniciar()
+    assert no.module_id != velho
+    assert servidor.sinks_do_som() == _nomes(_P1)
+    assert len(servidor.loopbacks()) == 1
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
-def test_a_volta_do_daemon_ergue_os_quatro_que_foram_tirados_por_fora(
-    servidor: _Servidor,
-) -> None:
-    ger = _gerenciador(servidor)
-    ger.reconciliar(_mesa())
+@_CAIXA_PARADA
+def test_a_volta_do_daemon_ergue_os_quatro_que_foram_tirados_por_fora(servidor: _Servidor, ger: Any) -> None:
     assert servidor.sinks_do_som() == _nomes(*_MESA)
     for uniq in (_P1, _P3):
-        servidor.por_fora(servidor.id_do_sink(som.nome_do_sink(uniq)))
+        servidor.por_fora(servidor.id_do_sink(af.nome_do_sink(uniq)))
     ger.reconciliar(_mesa())
-    assert servidor.sinks_do_som() == _nomes(*_MESA), "o nó tirado por fora nunca voltou"
+    assert servidor.sinks_do_som() == _nomes(*_MESA)
     assert sorted(ger.nos) == sorted(_MESA)
-    assert len(servidor.loopbacks()) == 4, "uma rota ficou de fora, ou sobrou uma velha"
+    assert len(servidor.loopbacks()) == 4
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
-def test_servidor_que_nao_responde_nao_derruba_nenhum_no(servidor: _Servidor) -> None:
-    ger = _gerenciador(servidor)
-    ger.reconciliar(_mesa())
+@_CAIXA_PARADA
+def test_servidor_que_nao_responde_nao_derruba_nenhum_no(servidor: _Servidor, ger: Any) -> None:
     antes = sorted(servidor.modulos)
     servidor.mudo = True
     servidor.pedidos.clear()
@@ -3172,10 +2820,8 @@ def test_servidor_que_nao_responde_nao_derruba_nenhum_no(servidor: _Servidor) ->
     assert sorted(servidor.modulos) == antes
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
-def test_resposta_sem_nenhum_modulo_tambem_e_nao_sei(servidor: _Servidor) -> None:
-    ger = _gerenciador(servidor)
-    ger.reconciliar(_mesa())
+@_CAIXA_PARADA
+def test_resposta_sem_nenhum_modulo_tambem_e_nao_sei(servidor: _Servidor, ger: Any) -> None:
     antes = sorted(servidor.modulos)
     ger_runner = ger._runner
 
@@ -3184,11 +2830,11 @@ def test_resposta_sem_nenhum_modulo_tambem_e_nao_sei(servidor: _Servidor) -> Non
 
     ger._runner = calado
     ger.reconciliar(_mesa())
-    assert sorted(servidor.modulos) == antes, "a lista vazia derrubou ou recriou nós"
+    assert sorted(servidor.modulos) == antes
     ger._runner = ger_runner
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
+@_CAIXA_PARADA
 def test_o_endpoint_da_haptica_que_sumiu_por_fora_sobe_de_novo(servidor: _Servidor) -> None:
     ancora = eh.ancora_da_interface(porta.dar_porta(_P1, 1))
     assert ancora is not None
@@ -3198,13 +2844,13 @@ def test_o_endpoint_da_haptica_que_sumiu_por_fora_sobe_de_novo(servidor: _Servid
     assert endpoint.no_ar() is True
     servidor.por_fora(velho or "")
     assert endpoint.no_ar() is False
-    assert endpoint.iniciar(), "o endpoint não subiu de novo"
+    assert endpoint.iniciar()
     assert endpoint.module_id != velho
     de_pe = eh.endpoints_de_pe(servidor)
-    assert [len(v) for v in de_pe.values()] == [1], f"endpoint duplicado ou ausente: {de_pe}"
+    assert [len(v) for v in de_pe.values()] == [1]
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
+@_CAIXA_PARADA
 def test_o_endpoint_com_o_servidor_mudo_segue_de_pe(servidor: _Servidor) -> None:
     ancora = eh.ancora_da_interface(porta.dar_porta(_P1, 1))
     assert ancora is not None
@@ -3212,13 +2858,11 @@ def test_o_endpoint_com_o_servidor_mudo_segue_de_pe(servidor: _Servidor) -> None
     assert endpoint.iniciar()
     servidor.mudo = True
     assert endpoint.no_ar() is None
-    assert endpoint.iniciar(), "«não sei» virou «caiu»"
+    assert endpoint.iniciar()
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
-def test_o_start_derruba_o_que_o_daemon_anterior_deixou_e_nao_duplica(
-    servidor: _Servidor,
-) -> None:
+@_CAIXA_PARADA
+def test_o_start_derruba_o_que_o_daemon_anterior_deixou_e_nao_duplica(servidor: _Servidor) -> None:
     velho = mod.GerenciadorDeNosDeSom(fabrica=lambda u: _no(servidor, u), runner=servidor)
     velho.reconciliar([*_mesa(), _ControleS12(_QUINTO)])
     assert len(servidor.sinks_do_som()) == 5
@@ -3227,16 +2871,13 @@ def test_o_start_derruba_o_que_o_daemon_anterior_deixou_e_nao_duplica(
     novo = _gerenciador(servidor)
     novo.reconciliar(_mesa())
 
-    assert servidor.sinks_do_som() == _nomes(*_MESA), (
-        f"nó duplicado ou nó de controle que saiu: {servidor.sinks_do_som()}")
-    assert len(servidor.loopbacks()) == 4, "rota duplicada, ou rota do quinto ficou"
-    assert not (antes & set(servidor.modulos)), "um módulo do daemon velho foi adotado às cegas"
+    assert servidor.sinks_do_som() == _nomes(*_MESA)
+    assert len(servidor.loopbacks()) == 4
+    assert not (antes & set(servidor.modulos))
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
-def test_o_no_novo_nao_carrega_ao_lado_do_que_o_daemon_velho_deixou(
-    servidor: _Servidor,
-) -> None:
+@_CAIXA_PARADA
+def test_o_no_novo_nao_carrega_ao_lado_do_que_o_daemon_velho_deixou(servidor: _Servidor) -> None:
     primeiro = _no(servidor, _P2)
     assert primeiro.iniciar()
     segundo = _no(servidor, _P2)
@@ -3245,7 +2886,7 @@ def test_o_no_novo_nao_carrega_ao_lado_do_que_o_daemon_velho_deixou(
     assert len(servidor.loopbacks()) == 1
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
+@_CAIXA_PARADA
 def test_o_endpoint_do_daemon_anterior_e_adotado_e_nao_duplicado(servidor: _Servidor) -> None:
     ancora = eh.ancora_da_interface(porta.dar_porta(_P2, 2))
     assert ancora is not None
@@ -3255,10 +2896,8 @@ def test_o_endpoint_do_daemon_anterior_e_adotado_e_nao_duplicado(servidor: _Serv
     assert [len(v) for v in eh.endpoints_de_pe(servidor).values()] == [1]
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
-def test_o_stop_deixa_o_servidor_sem_no_de_som_nem_rota(servidor: _Servidor) -> None:
-    ger = _gerenciador(servidor)
-    ger.reconciliar(_mesa())
+@_CAIXA_PARADA
+def test_o_stop_deixa_o_servidor_sem_no_de_som_nem_rota(servidor: _Servidor, ger: Any) -> None:
     assert servidor.sinks_do_som() and servidor.loopbacks()
     ger.parar()
     assert servidor.sinks_do_som() == []
@@ -3266,33 +2905,26 @@ def test_o_stop_deixa_o_servidor_sem_no_de_som_nem_rota(servidor: _Servidor) -> 
     assert servidor.do_hefesto() == []
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
-def test_o_stop_confere_e_derruba_o_que_o_primeiro_unload_nao_levou(
-    servidor: _Servidor,
-) -> None:
-    ger = _gerenciador(servidor)
-    ger.reconciliar(_mesa())
-    servidor.teimoso.update({servidor.id_do_sink(som.nome_do_sink(u)) for u in _MESA[:2]})
-    servidor.teimoso.update(
-        i for i, (m, a) in servidor.modulos.items() if m == "module-loopback")
+@_CAIXA_PARADA
+def test_o_stop_confere_e_derruba_o_que_o_primeiro_unload_nao_levou(servidor: _Servidor, ger: Any) -> None:
+    servidor.teimoso.update({servidor.id_do_sink(af.nome_do_sink(u)) for u in _MESA[:2]})
+    servidor.teimoso.update(i for i, (m, a) in servidor.modulos.items() if m == "module-loopback")
     ger.parar()
-    assert servidor.do_hefesto() == [], f"sobrou módulo depois do stop: {servidor.do_hefesto()}"
+    assert servidor.do_hefesto() == []
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
+@_CAIXA_PARADA
 def test_o_parar_do_no_confere_que_o_modulo_saiu(servidor: _Servidor) -> None:
     no = _no(servidor, _P3)
     assert no.iniciar()
     servidor.teimoso.add(servidor.id_do_sink(no.nome))
     servidor.teimoso.update(i for i, (m, _a) in servidor.modulos.items() if m == "module-loopback")
     no.parar()
-    assert servidor.do_hefesto() == [], f"o nó ficou no servidor: {servidor.do_hefesto()}"
+    assert servidor.do_hefesto() == []
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
-def test_o_stop_derruba_o_no_que_so_o_servidor_conhece(servidor: _Servidor) -> None:
-    ger = _gerenciador(servidor)
-    ger.reconciliar(_mesa())
+@_CAIXA_PARADA
+def test_o_stop_derruba_o_no_que_so_o_servidor_conhece(servidor: _Servidor, ger: Any) -> None:
     por_estourar = ger.nos[_P1]
 
     def estoura() -> None:
@@ -3300,18 +2932,17 @@ def test_o_stop_derruba_o_no_que_so_o_servidor_conhece(servidor: _Servidor) -> N
 
     por_estourar.parar = estoura  # type: ignore[method-assign]
     ger.parar()
-    assert servidor.sinks_do_som() == [], "o nó que estourou no parar() ficou no servidor"
+    assert servidor.sinks_do_som() == []
     assert servidor.loopbacks() == []
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe")
+@_CAIXA_PARADA
 def test_o_stop_nao_toca_modulo_de_outro_dono(servidor: _Servidor) -> None:
     servidor.carregar("module-null-sink", "sink_name=sink_de_outra_gente format=s16le")
     servidor.carregar("module-loopback", "source=outra.monitor sink=outra_saida")
-    ger = _gerenciador(servidor)
-    ger.reconciliar(_mesa())
+    ger = _gerenciador(servidor, mesa=True)
     ger.parar()
-    assert servidor.dos_outros() == 3, "o stop derrubou módulo que não é do Hefesto"
+    assert servidor.dos_outros() == 3
 
 
 class ServidorComFluxos(ServidorDeSomDeMentira):
@@ -3337,10 +2968,8 @@ class ServidorComFluxos(ServidorDeSomDeMentira):
             return super().__call__(argv)
         if argv[:4] == ["pactl", "list", "short", "modules"]:
             linhas = ["1\tmodule-native-protocol-unix\t"]
-            linhas += [
-                f"{ident}\t{args[0]}\t{' '.join(args[1:])}"
-                for ident, args in self.modulos.items()
-            ]
+            linhas += [f"{ident}\t{args[0]}\t{' '.join(args[1:])}" for ident,
+                args in self.modulos.items()]
             return "\n".join(linhas) + "\n"
         if argv[:2] == ["pactl", "set-default-sink"]:
             self.trocas_do_padrao.append(argv)
@@ -3354,9 +2983,7 @@ class ServidorComFluxos(ServidorDeSomDeMentira):
         return self.fluxos[jogo]
 
     def laco_para(self, no: str) -> list[tuple[str, str]]:
-        return [
-            (s, d) for s, d in self.lacos() if s == f"{no}.monitor" or d == no
-        ]
+        return [(s, d) for s, d in self.lacos() if s == f"{no}.monitor" or d == no]
 
 
 _ASSENTO = {_UNIQ_P1: 1, _UNIQ_P2: 2, _UNIQ_P3: 3, _UNIQ_P4: 4}
@@ -3371,27 +2998,17 @@ def a_caixa_nao_sobe_s13(monkeypatch: pytest.MonkeyPatch) -> None:
 def servidor_s13(monkeypatch: pytest.MonkeyPatch) -> ServidorComFluxos:
     falso = ServidorComFluxos()
     monkeypatch.setattr(af, "_rodar", falso)
-    anterior = mic.registrar_numerador_de_assento(lambda u: _ASSENTO.get(u))
+    anterior = bt.registrar_numerador_de_assento(lambda u: _ASSENTO.get(u))
     yield falso
-    mic.registrar_numerador_de_assento(anterior)
+    bt.registrar_numerador_de_assento(anterior)
 
 
 @pytest.fixture
 def usb_do_ensaio(monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.integrations import usb_pai
-
-    monkeypatch.setattr(
-        usb_pai,
-        "usb_pai_por_uniq",
-        lambda uniqs, **_: {
-            u: {_UNIQ_P1: _USB_P1, _UNIQ_P2: _USB_P2}.get(u, "") for u in uniqs
-        },
-    )
-    monkeypatch.setattr(
-        usb_pai,
-        "usb_pai_por_no",
-        lambda mapa, **_: {_SINK_P1: _USB_P1, _SINK_P2: _USB_P2},
-    )
+    monkeypatch.setattr(usb_pai, "usb_pai_por_uniq", lambda uniqs,
+        **_: {u: {_UNIQ_P1: _USB_P1, _UNIQ_P2: _USB_P2}.get(u, "") for u in uniqs})
+    monkeypatch.setattr(usb_pai, "usb_pai_por_no", lambda mapa,
+        **_: {_SINK_P1: _USB_P1, _SINK_P2: _USB_P2})
 
 
 def _cabo(uniq: str) -> ControleNaLista:
@@ -3406,54 +3023,51 @@ def _ponte_de_pe(_uniq: str) -> Any:
     return lambda: True
 
 
-def _gerenciador_s13(fonte: str = af.FONTE_SFX) -> GerenciadorDeNosDeSom:
-    return GerenciadorDeNosDeSom(
-        ponte_do_radio_por_controle=_ponte_de_pe,
-        fonte_por_controle=lambda _u: fonte,
-    )
+def _gerenciador_s13(*controles: Any, fonte: str = af.FONTE_SFX) -> GerenciadorDeNosDeSom:
+    ger = GerenciadorDeNosDeSom(ponte_do_radio_por_controle=_ponte_de_pe,
+        fonte_por_controle=lambda _u: fonte)
+    if controles:
+        ger.reconciliar(list(controles))
+    return ger
 
 
-def _id_do_no(servidor_s13: ServidorComFluxos, uniq: str) -> str:
+def _id_do_no(servidor_s13: ServidorComFluxos, uniq: str = _UNIQ_P1) -> str:
     achados = [i for i, n in servidor_s13.nos().items() if n == af.nome_do_sink(uniq)]
-    assert len(achados) == 1, f"esperava um nó de {uniq}, o servidor tem {servidor_s13.nos()}"
+    assert len(achados) == 1
     return achados[0]
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe_s13")
-@pytest.mark.usefixtures("usb_do_ensaio")
+@_MESA_S13
 def test_o_controle_sai_e_volta_pelo_radio_e_o_no_e_o_mesmo(
     servidor_s13: ServidorComFluxos,
 ) -> None:
-    ger = _gerenciador_s13()
-    ger.reconciliar([_cabo(_UNIQ_P1)])
+    ger = _gerenciador_s13(_cabo(_UNIQ_P1))
     nome = af.nome_do_sink(_UNIQ_P1)
-    id_x = _id_do_no(servidor_s13, _UNIQ_P1)
+    id_x = _id_do_no(servidor_s13)
     servidor_s13.abrir_o_jogo("jogo", nome)
     assert servidor_s13.laco_para(nome) == [(f"{nome}.monitor", _SINK_P1)]
 
     ger.reconciliar([])
-    assert _id_do_no(servidor_s13, _UNIQ_P1) == id_x
-    assert servidor_s13.no_do("jogo") == nome, "o fluxo do jogo foi movido para a saída padrão"
-    assert servidor_s13.laco_para(nome) == [], "o nó ausente segue ligado a uma placa que saiu"
+    assert _id_do_no(servidor_s13) == id_x
+    assert servidor_s13.no_do("jogo") == nome
+    assert servidor_s13.laco_para(nome) == []
 
     ger.reconciliar([_radio(_UNIQ_P1)])
-    assert _id_do_no(servidor_s13, _UNIQ_P1) == id_x
+    assert _id_do_no(servidor_s13) == id_x
     assert servidor_s13.no_do("jogo") == nome
     rota = ger.nos[_UNIQ_P1].rota
     assert rota.tem_rota and rota.por_onde == af.POR_RADIO
-    assert servidor_s13.trocas_do_padrao == [], "entrar e sair mexeu na saída padrão do sistema"
+    assert servidor_s13.trocas_do_padrao == []
     assert servidor_s13.padrao == _HDMI
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe_s13")
-@pytest.mark.usefixtures("usb_do_ensaio")
+@_MESA_S13
 def test_o_controle_sai_e_volta_pelo_cabo_e_a_rota_volta_no_mesmo_no(
     servidor_s13: ServidorComFluxos,
 ) -> None:
-    ger = _gerenciador_s13()
-    ger.reconciliar([_cabo(_UNIQ_P1)])
+    ger = _gerenciador_s13(_cabo(_UNIQ_P1))
     nome = af.nome_do_sink(_UNIQ_P1)
-    id_x = _id_do_no(servidor_s13, _UNIQ_P1)
+    id_x = _id_do_no(servidor_s13)
     servidor_s13.abrir_o_jogo("jogo", nome)
 
     ger.reconciliar([])
@@ -3461,17 +3075,15 @@ def test_o_controle_sai_e_volta_pelo_cabo_e_a_rota_volta_no_mesmo_no(
     assert servidor_s13.laco_para(nome) == []
     ger.reconciliar([_cabo(_UNIQ_P1)])
 
-    assert _id_do_no(servidor_s13, _UNIQ_P1) == id_x
+    assert _id_do_no(servidor_s13) == id_x
     assert servidor_s13.no_do("jogo") == nome
     assert servidor_s13.laco_para(nome) == [(f"{nome}.monitor", _SINK_P1)]
     assert servidor_s13.trocas_do_padrao == []
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe_s13")
-@pytest.mark.usefixtures("usb_do_ensaio")
+@_MESA_S13
 def test_o_no_ausente_diz_que_nao_tem_para_onde_ir(servidor_s13: ServidorComFluxos) -> None:
-    ger = _gerenciador_s13()
-    ger.reconciliar([_cabo(_UNIQ_P1), _radio(_UNIQ_P2)])
+    ger = _gerenciador_s13(_cabo(_UNIQ_P1), _radio(_UNIQ_P2))
     ger.reconciliar([])
 
     no_cabo, no_radio = ger.nos[_UNIQ_P1], ger.nos[_UNIQ_P2]
@@ -3481,29 +3093,27 @@ def test_o_no_ausente_diz_que_nao_tem_para_onde_ir(servidor_s13: ServidorComFlux
     assert no_radio.rota.motivo in (af.MOTIVO_NO_SEM_PONTE_NO_RADIO, af.MOTIVO_NO_SEM_SABER_MONTAR)
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe_s13")
-@pytest.mark.usefixtures("usb_do_ensaio")
+@_MESA_S13
 def test_o_mix_do_pc_tambem_desce_com_o_controle_e_o_no_fica(
     servidor_s13: ServidorComFluxos,
 ) -> None:
-    ger = _gerenciador_s13(af.FONTE_MIX)
+    ger = _gerenciador_s13(fonte=af.FONTE_MIX)
     ger.reconciliar([_cabo(_UNIQ_P1)])
     nome = af.nome_do_sink(_UNIQ_P1)
-    id_x = _id_do_no(servidor_s13, _UNIQ_P1)
+    id_x = _id_do_no(servidor_s13)
     assert (f"{_HDMI}.monitor", nome) in servidor_s13.laco_para(nome)
 
     ger.reconciliar([])
     assert servidor_s13.laco_para(nome) == []
-    assert _id_do_no(servidor_s13, _UNIQ_P1) == id_x
+    assert _id_do_no(servidor_s13) == id_x
 
     ger.reconciliar([_cabo(_UNIQ_P1)])
-    assert _id_do_no(servidor_s13, _UNIQ_P1) == id_x
+    assert _id_do_no(servidor_s13) == id_x
     assert (f"{_HDMI}.monitor", nome) in servidor_s13.laco_para(nome)
     assert servidor_s13.trocas_do_padrao == []
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe_s13")
-@pytest.mark.usefixtures("usb_do_ensaio")
+@_MESA_S13
 def test_os_quatro_de_pe_um_sai_e_volta_e_os_outros_tres_ficam_intactos(
     servidor_s13: ServidorComFluxos,
 ) -> None:
@@ -3525,22 +3135,18 @@ def test_os_quatro_de_pe_um_sai_e_volta_e_os_outros_tres_ficam_intactos(
     assert {u: servidor_s13.laco_para(af.nome_do_sink(u)) for u in todos} == lacos_antes
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe_s13")
-@pytest.mark.usefixtures("usb_do_ensaio")
+@_MESA_S13
 def test_controle_que_nunca_entrou_nao_ganha_no(servidor_s13: ServidorComFluxos) -> None:
-    ger = _gerenciador_s13()
-    ger.reconciliar([_cabo(_UNIQ_P1)])
+    ger = _gerenciador_s13(_cabo(_UNIQ_P1))
     ger.reconciliar([])
     ger.reconciliar([_cabo(_UNIQ_P1)])
     assert set(servidor_s13.nos().values()) == {af.nome_do_sink(_UNIQ_P1)}
     assert _UNIQ_NUNCA_VISTO not in ger.nos
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe_s13")
-@pytest.mark.usefixtures("usb_do_ensaio")
+@_MESA_S13
 def test_so_o_parar_derruba_o_no_ausente(servidor_s13: ServidorComFluxos) -> None:
-    ger = _gerenciador_s13()
-    ger.reconciliar([_cabo(_UNIQ_P1), _radio(_UNIQ_P2)])
+    ger = _gerenciador_s13(_cabo(_UNIQ_P1), _radio(_UNIQ_P2))
     ger.reconciliar([_radio(_UNIQ_P2)])
     assert len(servidor_s13.nos()) == 2
 
@@ -3552,14 +3158,12 @@ def test_so_o_parar_derruba_o_no_ausente(servidor_s13: ServidorComFluxos) -> Non
     assert ger.nos == {}
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe_s13")
-@pytest.mark.usefixtures("usb_do_ensaio")
+@_MESA_S13
 def test_no_que_o_servidor_perdeu_com_o_controle_fora_nao_volta_sozinho(
     servidor_s13: ServidorComFluxos,
 ) -> None:
-    ger = _gerenciador_s13()
-    ger.reconciliar([_cabo(_UNIQ_P1)])
-    servidor_s13.modulos.pop(_id_do_no(servidor_s13, _UNIQ_P1))
+    ger = _gerenciador_s13(_cabo(_UNIQ_P1))
+    servidor_s13.modulos.pop(_id_do_no(servidor_s13))
     ger.reconciliar([])
     assert ger.nos == {}
     ger.reconciliar([_cabo(_UNIQ_P1)])
@@ -3567,13 +3171,9 @@ def test_no_que_o_servidor_perdeu_com_o_controle_fora_nao_volta_sozinho(
     assert _UNIQ_P1 in ger.nos
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe_s13")
-@pytest.mark.usefixtures("usb_do_ensaio")
-def test_a_volta_sem_controle_nao_escreve_nada_no_servidor(
-    servidor_s13: ServidorComFluxos,
-) -> None:
-    ger = _gerenciador_s13()
-    ger.reconciliar([_cabo(_UNIQ_P1)])
+@_MESA_S13
+def test_a_volta_sem_controle_nao_escreve_nada_no_servidor(servidor_s13: ServidorComFluxos) -> None:
+    ger = _gerenciador_s13(_cabo(_UNIQ_P1))
     ger.reconciliar([])
     servidor_s13.chamadas.clear()
 
@@ -3582,15 +3182,14 @@ def test_a_volta_sem_controle_nao_escreve_nada_no_servidor(
 
     escritas = [c for c in servidor_s13.chamadas if c[1] in ("load-module", "unload-module")]
     assert escritas == []
-    assert servidor_s13.chamadas, "a volta nem perguntou ao servidor: a régua não mede nada"
+    assert servidor_s13.chamadas
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe_s13")
-@pytest.mark.usefixtures("usb_do_ensaio")
+@_MESA_S13
 def test_o_controle_cai_do_radio_e_volta_pelo_radio_no_mesmo_no(
     servidor_s13: ServidorComFluxos,
 ) -> None:
-    ger = _gerenciador_s13(af.FONTE_MIX)
+    ger = _gerenciador_s13(fonte=af.FONTE_MIX)
     ger.reconciliar([_radio(_UNIQ_P3)])
     nome = af.nome_do_sink(_UNIQ_P3)
     id_x = _id_do_no(servidor_s13, _UNIQ_P3)
@@ -3609,13 +3208,11 @@ def test_o_controle_cai_do_radio_e_volta_pelo_radio_no_mesmo_no(
     assert servidor_s13.trocas_do_padrao == []
 
 
-@pytest.mark.usefixtures("a_caixa_nao_sobe_s13")
-@pytest.mark.usefixtures("usb_do_ensaio")
+@_MESA_S13
 def test_com_a_porta_fechada_no_meio_da_volta_o_ausente_nao_se_mexe(
     servidor_s13: ServidorComFluxos, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ger = _gerenciador_s13()
-    ger.reconciliar([_cabo(_UNIQ_P1)])
+    ger = _gerenciador_s13(_cabo(_UNIQ_P1))
     nome = af.nome_do_sink(_UNIQ_P1)
     lendo = ServidorComFluxos.__call__
 
@@ -3632,12 +3229,7 @@ def test_com_a_porta_fechada_no_meio_da_volta_o_ausente_nao_se_mexe(
     assert servidor_s13.laco_para(nome) == [(f"{nome}.monitor", _SINK_P1)]
 
 
-NOMES = (
-    "Jogo Fictício 07",
-    "Ratchet & Clank® Rift Apart",
-    "Pokémon Lendas: Arceus",
-    "ゼルダの伝説",
-)
+NOMES = ("Jogo Fictício 07", "Ratchet & Clank® Rift Apart", "Pokémon Lendas: Arceus", "ゼルダの伝説")
 
 
 PID_DO_JOGO = 66255
@@ -3672,19 +3264,16 @@ def _pactl_do_jogo(nome: str, *, extra: tuple[dict[str, Any], ...] = ()) -> str:
 
 def _no_s14(ident: int, serial: int, nome: str, classe: str = "Stream/Output/Audio") -> dict[str, Any]:
     return {"id": ident, "type": "PipeWire:Interface:Node",
-            "info": {"props": {"node.name": nome, "object.serial": serial,
-                               "media.class": classe}}}
+        "info": {"props": {"node.name": nome, "object.serial": serial, "media.class": classe}}}
 
 
 def _link(saida: int, entrada: int) -> dict[str, Any]:
     return {"id": 5000 + saida, "type": "PipeWire:Interface:Link",
-            "info": {"output-node-id": saida, "input-node-id": entrada, "props": {}}}
+        "info": {"output-node-id": saida, "input-node-id": entrada, "props": {}}}
 
 
 def _grafo(nome_do_jogo: str, *, origem_do_ouvido: int | None = 171) -> str:
-    objetos: list[dict[str, Any]] = [
-        _no_s14(i, s, nome_do_jogo) for i, s, _k in FLUXOS_DO_JOGO
-    ]
+    objetos: list[dict[str, Any]] = [_no_s14(i, s, nome_do_jogo) for i, s, _k in FLUXOS_DO_JOGO]
     objetos.append(_no_s14(47, 77, "alsa_input.usb-Sony_DualSense-00.mic", "Audio/Source"))
     objetos.append(_no_s14(ID_DO_OUVIDO, 2001, tj.ROTULO_DO_OUVIDO, "Stream/Input/Audio"))
     if origem_do_ouvido is not None:
@@ -3712,7 +3301,7 @@ class _Ensaio:
             montar_argv=lambda f: ["pw-record", f"--target={f.serial}"],
             abrir=self._abrir,
             derrubar=lambda proc, **_k: self.derrubados.append(proc),
-            conferir_o_alvo=lambda rotulo: afb.origem_do_gravador(
+            conferir_o_alvo=lambda rotulo: af.origem_do_gravador(
                 rotulo, ler_o_grafo=lambda: self.grafo),
             relogio=lambda: 10.0,
         )
@@ -3734,10 +3323,8 @@ class _Ensaio:
 def test_o_ouvido_liga_uma_vez_e_fica_no_jogo_de_nome_perdido(nome: str) -> None:
     ensaio = _Ensaio(nome)
     ensaio.voltas(12)
-    assert ensaio.abertos == [["pw-record", "--target=719"]], ensaio.abertos
-    assert ensaio.ouvido.contadores["alvo_errado"] == 0, (
-        "o ouvido calou o gravador que se ligou ao fluxo certo do jogo"
-    )
+    assert ensaio.abertos == [["pw-record", "--target=719"]]
+    assert ensaio.ouvido.contadores["alvo_errado"] == 0
     assert ensaio.derrubados == []
     assert ensaio.ouvido._conferido
 
@@ -3765,19 +3352,19 @@ def test_sem_ligacao_no_grafo_e_nao_sei_e_nao_derruba() -> None:
 
 
 def _fluxo(nome: str = "", *, serial: int | None = 719, ident: int | None = 171,
-           perdido: bool = True) -> tj.FluxoDoJogo:
+        perdido: bool = True) -> tj.FluxoDoJogo:
     return tj.FluxoDoJogo(78, serial, nome, PID_DO_JOGO, ident=ident, nome_perdido=perdido)
 
 
 def test_o_serial_decide_antes_do_nome() -> None:
-    certo = afb.OrigemDoGravador(171, 719, "Jogo Fictício 07")
+    certo = af.OrigemDoGravador(171, 719, "Jogo Fictício 07")
     assert tj.e_o_fluxo_pedido(certo, _fluxo()) is True
-    assert tj.e_o_fluxo_pedido(afb.OrigemDoGravador(179, 739, certo.nome), _fluxo()) is False
+    assert tj.e_o_fluxo_pedido(af.OrigemDoGravador(179, 739, certo.nome), _fluxo()) is False
 
 
 def test_sem_serial_o_id_do_grafo_decide() -> None:
-    assert tj.e_o_fluxo_pedido(afb.OrigemDoGravador(171, None, ""), _fluxo()) is True
-    assert tj.e_o_fluxo_pedido(afb.OrigemDoGravador(179, None, ""), _fluxo()) is False
+    assert tj.e_o_fluxo_pedido(af.OrigemDoGravador(171, None, ""), _fluxo()) is True
+    assert tj.e_o_fluxo_pedido(af.OrigemDoGravador(179, None, ""), _fluxo()) is False
 
 
 def test_o_nome_perdido_nunca_decide() -> None:
@@ -3826,9 +3413,7 @@ def test_o_no_de_nome_perdido_nao_casa_com_o_pedido_vazio() -> None:
 
     nos = ps.ler_nos("sinks", ler)
     assert nos is not None and nos[0].nome == "" and nos[0].perdeu("node.name")
-    assert ps.volumes_do_no("sinks", "", ler) is None, (
-        "um nó cujo nome o pactl perdeu respondeu por um pedido sem nome"
-    )
+    assert ps.volumes_do_no("sinks", "", ler) is None
     assert ps.volumes_do_no("sinks", "hefesto_som_x", ler) == [50]
     assert set(ps.sysfs_por_no("sinks", ler) or {}) == {"hefesto_som_x"}
 
@@ -3841,7 +3426,7 @@ def test_o_fluxo_do_jogo_de_nome_perdido_e_achado_e_o_nosso_fica_fora(nome: str)
     assert isinstance(achado, tj.FluxoDoJogo) and achado.serial in (719, 739, 794)
     assert achado.nome == "" and achado.nome_perdido and achado.ident is not None
     sem_jogo = tj.procurar_o_fluxo_do_jogo(fluxos[3:], {PID_DO_JOGO})
-    assert isinstance(sem_jogo, tj.SemFluxo), "o nosso nó virou o jogo"
+    assert isinstance(sem_jogo, tj.SemFluxo)
 
 
 @pytest.mark.parametrize("nome", NOMES)
@@ -3884,9 +3469,8 @@ def test_o_jogo_de_nome_perdido_que_ouve_o_microfone_nao_e_nosso(nome: str) -> N
 
 
 def _pw_dump(monkeypatch: pytest.MonkeyPatch, saida: str) -> None:
-    monkeypatch.setattr(
-        "hefesto_dualsense4unix.integrations.retrato_do_som.ler_o_pw_dump", lambda: saida
-    )
+    monkeypatch.setattr("hefesto_dualsense4unix.integrations.retrato_do_som.ler_o_pw_dump",
+        lambda: saida)
 
 
 @pytest.mark.parametrize("nome", NOMES)
@@ -3896,15 +3480,15 @@ def test_a_conferencia_por_nome_da_casa_le_o_nome_inteiro_do_grafo(
     captura = hc.no_de_captura("x")
     objetos = json.loads(_grafo(nome, origem_do_ouvido=None))
     objetos += [_no_s14(60, 600, "hefesto_haptica_x", "Audio/Sink"),
-                _no_s14(61, 601, captura, "Stream/Input/Audio"), _link(60, 61)]
+        _no_s14(61, 601, captura, "Stream/Input/Audio"), _link(60, 61)]
     _pw_dump(monkeypatch, json.dumps(objetos))
-    assert afb.conferir_o_alvo_do_gravador(captura) == "hefesto_haptica_x"
-    origem = afb.origem_do_gravador(captura)
-    assert origem == afb.OrigemDoGravador(60, 600, "hefesto_haptica_x")
+    assert af.conferir_o_alvo_do_gravador(captura) == "hefesto_haptica_x"
+    origem = af.origem_do_gravador(captura)
+    assert origem == af.OrigemDoGravador(60, 600, "hefesto_haptica_x")
 
     objetos[-1] = _link(171, 61)
     _pw_dump(monkeypatch, json.dumps(objetos))
-    assert afb.conferir_o_alvo_do_gravador(captura) == nome, "o grafo perdeu o nome com ™"
+    assert af.conferir_o_alvo_do_gravador(captura) == nome
 
     class _Lacos:
         def __init__(self) -> None:
@@ -3916,40 +3500,36 @@ def test_a_conferencia_por_nome_da_casa_le_o_nome_inteiro_do_grafo(
     lacos = _Lacos()
     cabo = hc.HapticaDoCabo(lacos)
     rota = hc.RotaDoCabo(captura="600", destino="76", origem="hefesto_haptica_x")
-    assert cabo._conferir("x", rota) is False, "o laço ligado ao jogo não caiu"
+    assert cabo._conferir("x", rota) is False
     assert lacos.desligados == ["x"]
 
 
 def test_o_grafo_traz_o_serial_e_o_id_da_origem() -> None:
     grafo = json.loads(_grafo(NOMES[3]))
-    esperada = afb.OrigemDoGravador(171, 719, NOMES[3])
-    assert afb.origem_no_grafo(grafo, tj.ROTULO_DO_OUVIDO) == esperada
-    assert afb.origem_no_grafo(grafo, "outro-rotulo") is None
-    assert afb.origem_no_grafo({"objeto": "solto"}, tj.ROTULO_DO_OUVIDO) is None
-    ilegivel = afb.origem_do_gravador(tj.ROTULO_DO_OUVIDO, ler_o_grafo=lambda: "não é json")
+    esperada = af.OrigemDoGravador(171, 719, NOMES[3])
+    assert af.origem_no_grafo(grafo, tj.ROTULO_DO_OUVIDO) == esperada
+    assert af.origem_no_grafo(grafo, "outro-rotulo") is None
+    assert af.origem_no_grafo({"objeto": "solto"}, tj.ROTULO_DO_OUVIDO) is None
+    ilegivel = af.origem_do_gravador(tj.ROTULO_DO_OUVIDO, ler_o_grafo=lambda: "não é json")
     assert ilegivel is None
 
 
 def test_o_ouvido_do_produto_pede_a_identidade_ao_grafo(monkeypatch: pytest.MonkeyPatch) -> None:
     _pw_dump(monkeypatch, _grafo(NOMES[0]))
     origem = tj.conferir_o_alvo_do_ouvido(tj.ROTULO_DO_OUVIDO)
-    assert origem == afb.OrigemDoGravador(171, 719, NOMES[0])
+    assert origem == af.OrigemDoGravador(171, 719, NOMES[0])
     assert tj.OuvidoDoJogo(lambda: False)._conferir_o_alvo is tj.conferir_o_alvo_do_ouvido
 
 
-MESA_S14 = (
-    ("P1", "APARELHOGHJKMN", "cabo"),
-    ("P2", "APARELHOPQRSTU", "radio"),
-    ("P3", "APARELHOVWXYZG", "cabo"),
-    ("P4", "APARELHOHJKMNP", "radio"),
-)
+MESA_S14 = (("P1", "APARELHOGHJKMN", "cabo"), ("P2", "APARELHOPQRSTU", "radio"),
+    ("P3", "APARELHOVWXYZG", "cabo"), ("P4", "APARELHOHJKMNP", "radio"))
 
 
 ASSENTOS = tuple(range(len(MESA_S14)))
 
 
 def _som(marca: str) -> str:
-    return f"{afb.PREFIXO_SINK_DO_SOM}{marca}"
+    return f"{af.PREFIXO_SINK_DO_SOM}{marca}"
 
 
 def _sinks_da_mesa() -> str:
@@ -3961,8 +3541,8 @@ def _sinks_da_mesa() -> str:
 
 
 def _jogo_no_assento(nome: str, assento: int) -> str:
-    fluxos = [_sink_input(i, s, 70 + assento, nome=nome, pid=PID_DO_JOGO)
-              for i, s, _k in FLUXOS_DO_JOGO]
+    fluxos = [
+        _sink_input(i, s, 70 + assento, nome=nome, pid=PID_DO_JOGO) for i, s, _k in FLUXOS_DO_JOGO]
     return json.dumps(fluxos)
 
 
@@ -3972,14 +3552,13 @@ def test_a_mesa_mista_o_estalo_cala_so_no_no_onde_o_jogo_toca(nome: str, assento
     nos = ps.nos_do_texto(_sinks_da_mesa())
     fluxos = ps.fluxos_do_texto(_jogo_no_assento(nome, assento))
     vistos = [
-        tj.outro_fluxo_no_no(nos, fluxos, _som(marca), tj.rotulo_do_estalo(_som(marca)))
-        for _a, marca, _t in MESA_S14
-    ]
-    assert vistos == [i == assento for i in ASSENTOS], (MESA_S14[assento], vistos)
+        tj.outro_fluxo_no_no(nos, fluxos, _som(marca), tj.rotulo_do_estalo(_som(marca))) for _a,
+        marca, _t in MESA_S14]
+    assert vistos == [i == assento for i in ASSENTOS]
 
 
-@pytest.mark.parametrize(("formato", "canais"), [
-    ("float32le 4ch 48000Hz", 4), ("s16le 2ch 48000Hz", 2), ("", None)])
+@pytest.mark.parametrize(("formato", "canais"),
+    [("float32le 4ch 48000Hz", 4), ("s16le 2ch 48000Hz", 2), ("", None)])
 def test_os_canais_do_fluxo_saem_do_formato_ou_da_propriedade(
     formato: str, canais: int | None,
 ) -> None:
@@ -3994,8 +3573,8 @@ def test_a_mesa_mista_so_o_fluxo_de_quatro_canais_marca_a_haptica_do_jogo_no_ass
     canais: int, assento: int,
 ) -> None:
     endpoints = [eh.nome_da_marca(marca) for _a, marca, _t in MESA_S14]
-    curtos = "".join(f"{70 + i}\t{n}\tPipeWire\ts16le 4ch 48000Hz\tRUNNING\n"
-                     for i, n in enumerate(endpoints))
+    curtos = "".join(
+        f"{70 + i}\t{n}\tPipeWire\ts16le 4ch 48000Hz\tRUNNING\n" for i, n in enumerate(endpoints))
     fluxos = json.loads(_jogo_no_assento("Celeste", assento))
     for fluxo in fluxos:
         fluxo["sample_specification"] = f"float32le {canais}ch 48000Hz"
@@ -4013,8 +3592,8 @@ def test_a_mesa_mista_so_o_fluxo_de_quatro_canais_marca_a_haptica_do_jogo_no_ass
 @pytest.mark.parametrize("nome", NOMES)
 def test_a_mesa_mista_o_endpoint_ve_o_jogo_so_no_do_assento(nome: str, assento: int) -> None:
     endpoints = [eh.nome_da_marca(marca) for _a, marca, _t in MESA_S14]
-    curtos = "".join(f"{70 + i}\t{n}\tPipeWire\ts16le 4ch 48000Hz\tRUNNING\n"
-                     for i, n in enumerate(endpoints))
+    curtos = "".join(
+        f"{70 + i}\t{n}\tPipeWire\ts16le 4ch 48000Hz\tRUNNING\n" for i, n in enumerate(endpoints))
     texto = _jogo_no_assento(nome, assento)
 
     def runner(argv: list[str]) -> str | None:
@@ -4033,17 +3612,17 @@ def test_a_mesa_mista_cada_gravador_confere_o_proprio_no_com_o_jogo_no_grafo(
     rotulos: list[tuple[str, str]] = []
     for i, (_a, marca, transporte) in enumerate(MESA_S14):
         no = _som(marca) if transporte == "radio" else eh.nome_da_marca(marca)
-        rotulo = (f"hefesto-ponte-{marca}-som" if transporte == "radio"
-                  else hc.no_de_captura(marca))
+        rotulo = (
+            f"hefesto-ponte-{marca}-som" if transporte == "radio" else hc.no_de_captura(marca))
         objetos += [_no_s14(60 + i, 600 + i, no, "Audio/Sink"),
-                    _no_s14(80 + i, 800 + i, rotulo, "Stream/Input/Audio"), _link(60 + i, 80 + i)]
+            _no_s14(80 + i, 800 + i, rotulo, "Stream/Input/Audio"), _link(60 + i, 80 + i)]
         rotulos.append((rotulo, no))
     objetos += [_link(i, 60 + assento) for i, _s, _k in FLUXOS_DO_JOGO]
     _pw_dump(monkeypatch, json.dumps(objetos))
     for rotulo, no in rotulos:
-        assert afb.conferir_o_alvo_do_gravador(rotulo) == no, rotulo
+        assert af.conferir_o_alvo_do_gravador(rotulo) == no
     origem = tj.conferir_o_alvo_do_ouvido(tj.ROTULO_DO_OUVIDO)
-    assert origem == afb.OrigemDoGravador(171, 719, nome)
+    assert origem == af.OrigemDoGravador(171, 719, nome)
     fluxo = tj.FluxoDoJogo(719, 719, "", PID_DO_JOGO, ident=171, nome_perdido=True)
     assert tj.e_o_fluxo_pedido(origem, fluxo) is True
 
@@ -4058,6 +3637,14 @@ def test_a_mesa_mista_o_ouvido_fica_no_jogo_de_qualquer_assento(assento: int) ->
 
 
 _SONY = " (DualSense Wireless Controller)"
+
+
+def _mic(n: object = "") -> str:
+    return f"Microfone do Controle {n}".rstrip() + _SONY
+
+
+def _alto(n: object) -> str:
+    return f"Alto-falante do Controle {n}" + _SONY
 
 
 _P2_S15 = "aabbcc000001"
@@ -4078,63 +3665,51 @@ _ASSENTOS_DE_AGORA = {_P2_S15: 2, _P4_S15: 4, _P3_S15: 3, _P1_S15: 1}
 _ASSENTOS_DO_NOME = {_P2_S15: 2, _P4_S15: 4, _P3_S15: 1, _P1_S15: 3}
 
 
+_NUMERADOR: dict[str, int] = {}
+
+
 @pytest.fixture
 def numerador() -> Any:
-    assentos = dict(_ASSENTOS_DE_AGORA)
-    anterior = mic.registrar_numerador_de_assento(lambda u: assentos.get(u))
+    _NUMERADOR.clear()
+    _NUMERADOR.update(_ASSENTOS_DE_AGORA)
+    anterior = bt.registrar_numerador_de_assento(_NUMERADOR.get)
     try:
-        yield assentos
+        yield _NUMERADOR
     finally:
-        mic.registrar_numerador_de_assento(anterior)
+        bt.registrar_numerador_de_assento(anterior)
 
 
-@pytest.mark.usefixtures("sem_pactl")
+@_SEM_PACTL
 def test_o_numero_sai_do_rotulo_nas_duas_familias() -> None:
-    assert mic.numero_do_rotulo("Alto-falante do Controle 3") == 3
-    assert mic.numero_do_rotulo("Microfone do Controle 1") == 1
-    assert mic.numero_do_rotulo("Alto-falante do Controle") is None
-    assert mic.numero_do_rotulo("") is None
-    assert mic.numero_do_rotulo("Microfone do Controle 0") is None
-    assert mic.numero_do_rotulo(f"Microfone do Controle {chr(0x0661)}") is None
+    assert bt.numero_do_rotulo("Alto-falante do Controle 3") == 3
+    assert bt.numero_do_rotulo("Microfone do Controle 1") == 1
+    assert bt.numero_do_rotulo("Alto-falante do Controle") is None
+    assert bt.numero_do_rotulo("") is None
+    assert bt.numero_do_rotulo("Microfone do Controle 0") is None
+    assert bt.numero_do_rotulo(f"Microfone do Controle {chr(0x0661)}") is None
 
 
-@pytest.mark.usefixtures("sem_pactl")
+@_SEM_PACTL
 def test_perder_o_numero_nunca_conta_como_envelhecer() -> None:
-    assert not mic.rotulo_envelheceu(
-        "Alto-falante do Controle 3" + _SONY, "Alto-falante do Controle" + _SONY
-    )
-    assert mic.rotulo_envelheceu(
-        "Microfone do Controle" + _SONY, "Microfone do Controle 2" + _SONY
-    )
+    assert not bt.rotulo_envelheceu(_alto(3), "Alto-falante do Controle" + _SONY)
+    assert bt.rotulo_envelheceu(_mic(), _mic(2))
 
 
-@pytest.mark.usefixtures("sem_pactl")
+@_SEM_PACTL
 def test_a_troca_entre_dois_rotulos_e_envelhecimento() -> None:
-    assert mic.rotulo_envelheceu(
-        "Alto-falante do Controle 1" + _SONY, "Alto-falante do Controle 3" + _SONY
-    )
-    assert mic.rotulo_envelheceu(
-        "Alto-falante do Controle 3" + _SONY, "Alto-falante do Controle 1" + _SONY
-    )
-    assert not mic.rotulo_envelheceu(
-        "Alto-falante do Controle 2" + _SONY, "Alto-falante do Controle 2" + _SONY
-    )
+    assert bt.rotulo_envelheceu(_alto(1), _alto(3))
+    assert bt.rotulo_envelheceu(_alto(3), _alto(1))
+    assert not bt.rotulo_envelheceu(_alto(2), _alto(2))
 
 
-@pytest.mark.usefixtures("sem_pactl")
+@_SEM_PACTL
 def test_a_regua_fraca_da_verde_sobre_a_troca() -> None:
-    no_ar = {
-        uniq: f"Alto-falante do Controle {n}" + _SONY
-        for uniq, n in _ASSENTOS_DO_NOME.items()
-    }
-    assert all(mic.numero_do_rotulo(r) is not None for r in no_ar.values())
-    assert sorted(mic.numero_do_rotulo(r) or 0 for r in no_ar.values()) == [1, 2, 3, 4]
+    no_ar = {uniq: _alto(n) for uniq, n in _ASSENTOS_DO_NOME.items()}
+    assert all(bt.numero_do_rotulo(r) is not None for r in no_ar.values())
+    assert sorted(bt.numero_do_rotulo(r) or 0 for r in no_ar.values()) == [1, 2, 3, 4]
 
-    de_agora = {
-        uniq: f"Alto-falante do Controle {n}" + _SONY
-        for uniq, n in _ASSENTOS_DE_AGORA.items()
-    }
-    velhos = [u for u in no_ar if mic.rotulo_envelheceu(no_ar[u], de_agora[u])]
+    de_agora = _ROTULOS_DE_AGORA
+    velhos = [u for u in no_ar if bt.rotulo_envelheceu(no_ar[u], de_agora[u])]
     assert sorted(velhos) == sorted([_P3_S15, _P1_S15])
 
 
@@ -4158,62 +3733,51 @@ class _SinkEspiao:
         return "IDLE"
 
 
-def _mesa_s15(
-    monkeypatch: pytest.MonkeyPatch,
-    sink: Any = _SinkEspiao,
-    *,
-    rota: Any = None,
-) -> None:
-    monkeypatch.setattr(som, "SinkVirtualPipeWire", sink)
-    monkeypatch.setattr(
-        som,
-        "rota_do_no",
-        rota or (lambda u, t, mesa, **kw: som.RotaDoNo(True, sink=f"alsa_output.{u}")),
-    )
+def _mesa_s15(monkeypatch: pytest.MonkeyPatch, sink: Any = _SinkEspiao, *,
+        rota: Any = None) -> None:
+    monkeypatch.setattr(af, "SinkVirtualPipeWire", sink)
+    monkeypatch.setattr(af, "rota_do_no",
+        rota or (lambda u, t, mesa, **kw: af.RotaDoNo(True, sink=f"alsa_output.{u}")))
+
+
+def _ger_s15(monkeypatch: pytest.MonkeyPatch, **como: Any) -> tuple[Any, dict[str, Any]]:
+    _mesa_s15(monkeypatch, **como)
+    ger = GerenciadorDeNosDeSom()
+    ger.reconciliar(_controles())
+    return ger, dict(ger.nos)
 
 
 def _controles() -> list[ControleNaLista]:
-    return [
-        ControleNaLista(uniq, f"/dev/hidraw{i}", "bt")
-        for i, uniq in enumerate(_ASSENTOS_DE_AGORA)
-    ]
+    return [ControleNaLista(uniq, f"/dev/hidraw{i}", "bt") for i,
+        uniq in enumerate(_ASSENTOS_DE_AGORA)]
+
+
+_ROTULOS_DE_AGORA = {uniq: _alto(n) for uniq, n in _ASSENTOS_DE_AGORA.items()}
+
+
+def _troca(ger: GerenciadorDeNosDeSom) -> None:
+    _NUMERADOR[_P3_S15], _NUMERADOR[_P1_S15] = 1, 3
+    ger.reconciliar(_controles())
 
 
 def _rotulos(ger: GerenciadorDeNosDeSom) -> dict[str, Any]:
     return {uniq: no.descricao for uniq, no in ger.nos.items()}
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_no_nasce_dizendo_o_assento(
-    monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
-) -> None:
-    _mesa_s15(monkeypatch)
-    ger = GerenciadorDeNosDeSom()
-    ger.reconciliar(_controles())
-    assert _rotulos(ger) == {
-        uniq: f"Alto-falante do Controle {n}" + _SONY
-        for uniq, n in _ASSENTOS_DE_AGORA.items()
-    }
+@_S15
+def test_o_no_nasce_dizendo_o_assento(monkeypatch: pytest.MonkeyPatch) -> None:
+    ger, _ = _ger_s15(monkeypatch)
+    assert _rotulos(ger) == _ROTULOS_DE_AGORA
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_a_renumeracao_chega_ao_rotulo_do_no_vivo(
-    monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
-) -> None:
-    _mesa_s15(monkeypatch)
-    ger = GerenciadorDeNosDeSom()
-    ger.reconciliar(_controles())
-    antes = dict(ger.nos)
+@_S15
+def test_a_renumeracao_chega_ao_rotulo_do_no_vivo(monkeypatch: pytest.MonkeyPatch) -> None:
+    ger, antes = _ger_s15(monkeypatch)
 
-    numerador[_P3_S15], numerador[_P1_S15] = 1, 3
-    ger.reconciliar(_controles())
+    _troca(ger)
 
-    assert _rotulos(ger) == {
-        _P2_S15: "Alto-falante do Controle 2" + _SONY,
-        _P4_S15: "Alto-falante do Controle 4" + _SONY,
-        _P3_S15: "Alto-falante do Controle 1" + _SONY,
-        _P1_S15: "Alto-falante do Controle 3" + _SONY,
-    }
+    assert _rotulos(ger) == {_P2_S15: _alto(2), _P4_S15: _alto(4), _P3_S15: _alto(1),
+        _P1_S15: _alto(3)}
     assert ger.nos[_P2_S15] is antes[_P2_S15]
     assert ger.nos[_P4_S15] is antes[_P4_S15]
     assert ger.nos[_P3_S15] is not antes[_P3_S15]
@@ -4221,79 +3785,39 @@ def test_a_renumeracao_chega_ao_rotulo_do_no_vivo(
     assert antes[_P1_S15].parado is True
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_rotulo_igual_nao_encosta_no_no(
-    monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
-) -> None:
-    _mesa_s15(monkeypatch)
-    ger = GerenciadorDeNosDeSom()
-    ger.reconciliar(_controles())
-    antes = dict(ger.nos)
+@_S15
+def test_rotulo_igual_nao_encosta_no_no(monkeypatch: pytest.MonkeyPatch) -> None:
+    ger, antes = _ger_s15(monkeypatch)
     for _ in range(3):
         ger.reconciliar(_controles())
     assert all(ger.nos[u] is antes[u] for u in antes)
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_no_que_esta_tocando_espera_o_silencio(
-    monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
-) -> None:
-
-    class _Tocando(_SinkEspiao):
-        def estado(self) -> str | None:
-            return "RUNNING"
-
-    _mesa_s15(monkeypatch, sink=_Tocando)
-    ger = GerenciadorDeNosDeSom()
-    ger.reconciliar(_controles())
-    antes = dict(ger.nos)
-    numerador[_P3_S15], numerador[_P1_S15] = 1, 3
-    ger.reconciliar(_controles())
+@_S15
+@pytest.mark.parametrize("estado", ["RUNNING", None], ids=["tocando", "nao-sei"])
+def test_o_no_que_esta_tocando_espera_o_silencio(monkeypatch: pytest.MonkeyPatch,
+        estado: str | None) -> None:
+    ger, antes = _ger_s15(monkeypatch, sink=type("_T", (_SinkEspiao,), {"estado": lambda _s: estado}))
+    _troca(ger)
     assert ger.nos[_P3_S15] is antes[_P3_S15]
     assert ger.nos[_P1_S15] is antes[_P1_S15]
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_nao_sei_se_esta_tocando_vale_como_tocando(
-    monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
-) -> None:
-
-    class _Mudo(_SinkEspiao):
-        def estado(self) -> str | None:
-            return None
-
-    _mesa_s15(monkeypatch, sink=_Mudo)
-    ger = GerenciadorDeNosDeSom()
-    ger.reconciliar(_controles())
-    antes = dict(ger.nos)
-    numerador[_P3_S15], numerador[_P1_S15] = 1, 3
-    ger.reconciliar(_controles())
-    assert ger.nos[_P3_S15] is antes[_P3_S15]
-
-
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_numerador_calado_nao_derruba_nada(
-    monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
-) -> None:
-    _mesa_s15(monkeypatch)
-    ger = GerenciadorDeNosDeSom()
-    ger.reconciliar(_controles())
-    antes = dict(ger.nos)
-    numerador.clear()
+@_S15
+def test_o_numerador_calado_nao_derruba_nada(monkeypatch: pytest.MonkeyPatch) -> None:
+    ger, antes = _ger_s15(monkeypatch)
+    _NUMERADOR.clear()
     ger.reconciliar(_controles())
     assert all(ger.nos[u] is antes[u] for u in antes)
-    assert _rotulos(ger) == {
-        uniq: f"Alto-falante do Controle {n}" + _SONY
-        for uniq, n in _ASSENTOS_DE_AGORA.items()
-    }
+    assert _rotulos(ger) == _ROTULOS_DE_AGORA
 
 
 class _SourceEspia:
     def __init__(self, *, nome: str, descricao: str) -> None:
         self.nome = nome
         self.descricao = descricao
-        self.taxa_hz = mic.MIC_TAXA_HZ
-        self.canais = mic.MIC_CANAIS
+        self.taxa_hz = bt.MIC_TAXA_HZ
+        self.canais = bt.MIC_CANAIS
         self.parada = False
 
     def iniciar(self) -> bool:
@@ -4325,44 +3849,32 @@ def _abrir(uniq: str, descricao: str, fonte: str | None = None) -> Any:
     return canal.abrir(uniq, descricao, fonte=fonte)
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_canal_do_microfone_renasce_com_o_assento_de_agora(
-    canal_limpo: None, numerador: dict[str, int]
-) -> None:
-    _abrir(_P2_S15, "Microfone do Controle" + _SONY)
-    _abrir(_P4_S15, "Microfone do Controle 2" + _SONY)
-    _abrir(_P3_S15, "Microfone do Controle 1" + _SONY)
-    _abrir(_P1_S15, "Microfone do Controle 3" + _SONY)
+@_CANAL_LIMPO
+def test_o_canal_do_microfone_renasce_com_o_assento_de_agora() -> None:
+    _abrir(_P2_S15, _mic())
+    _abrir(_P4_S15, _mic(2))
+    _abrir(_P3_S15, _mic(1))
+    _abrir(_P1_S15, _mic(3))
 
     novos = {
-        uniq: canal.renomear(uniq, mic.descricao_do_microfone(uniq))
-        for uniq in _ASSENTOS_DE_AGORA
-    }
+        uniq: canal.renomear(uniq, bt.descricao_do_microfone(uniq)) for uniq in _ASSENTOS_DE_AGORA}
 
-    assert {u: s.descricao for u, s in canal._DE_PE.items()} == {
-        _P2_S15: "Microfone do Controle 2" + _SONY,
-        _P4_S15: "Microfone do Controle 4" + _SONY,
-        _P3_S15: "Microfone do Controle 3" + _SONY,
-        _P1_S15: "Microfone do Controle 1" + _SONY,
-    }
+    assert {u: s.descricao for u, s in canal._DE_PE.items()} == {_P2_S15: _mic(2), _P4_S15: _mic(4),
+        _P3_S15: _mic(3), _P1_S15: _mic(1)}
     assert all(novo is not None for novo in novos.values())
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_canal_certo_nao_e_republicado(
-    canal_limpo: None, numerador: dict[str, int]
-) -> None:
-    antes = _abrir(_P2_S15, "Microfone do Controle 2" + _SONY)
-    assert canal.renomear(_P2_S15, mic.descricao_do_microfone(_P2_S15)) is antes
+@_CANAL_LIMPO
+def test_o_canal_certo_nao_e_republicado() -> None:
+    antes = _abrir(_P2_S15, _mic(2))
+    assert canal.renomear(_P2_S15, bt.descricao_do_microfone(_P2_S15)) is antes
     assert canal._DE_PE[_P2_S15] is antes
     assert antes.parada is False
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_a_fonte_do_cabo_volta_com_o_canal(
-    canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _abrir(_P3_S15, "Microfone do Controle 1" + _SONY, fonte="alsa_input.usb-DualSense")
+@_CANAL_LIMPO
+def test_a_fonte_do_cabo_volta_com_o_canal(monkeypatch: pytest.MonkeyPatch) -> None:
+    _abrir(_P3_S15, _mic(1), fonte="alsa_input.usb-DualSense")
     assert _P3_S15 not in canal._ALIMENTANDO
 
     argvs: list[list[str]] = []
@@ -4372,14 +3884,14 @@ def test_a_fonte_do_cabo_volta_com_o_canal(
         return None
 
     monkeypatch.setattr(canal, "_lancar_processo", _espiar)
-    canal.renomear(_P3_S15, mic.descricao_do_microfone(_P3_S15))
+    canal.renomear(_P3_S15, bt.descricao_do_microfone(_P3_S15))
     assert canal._FONTE_PEDIDA[_P3_S15] == "alsa_input.usb-DualSense"
     assert any("--device=alsa_input.usb-DualSense" in argv for argv in argvs)
 
 
 class _PonteFalsa:
     def __init__(self, uniq: str) -> None:
-        self.no = mic.NoDualSenseBT(caminho="/dev/hidraw9", uniq=uniq, produto=0x0CE6)
+        self.no = bt.NoDualSenseBT(caminho="/dev/hidraw9", uniq=uniq, produto=0x0CE6)
         self.chamada = 0
 
     @property
@@ -4391,47 +3903,41 @@ class _PonteFalsa:
         return True
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_supervisor_delega_o_canal_do_radio_a_ponte(
-    canal_limpo: None, numerador: dict[str, int]
-) -> None:
-    from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
-
+@_CANAL_LIMPO
+def test_o_supervisor_delega_o_canal_do_radio_a_ponte() -> None:
     class _GerenciadorFalso:
         def __init__(self, ponte: _PonteFalsa) -> None:
             self.pontes = {"/dev/hidraw9": ponte}
 
     do_radio = _PonteFalsa(_P1_S15)
-    sub = BtMicSubsystem()
+    sub = bt_mic.BtMicSubsystem()
     sub._gerenciador = _GerenciadorFalso(do_radio)
-    _abrir(_P3_S15, "Microfone do Controle 1" + _SONY)
+    _abrir(_P3_S15, _mic(1))
     sub._canais_do_cabo[_P3_S15] = canal.nome_do_canal(_P3_S15)
-    da_ponte = _abrir(_P1_S15, "Microfone do Controle 3" + _SONY)
+    da_ponte = _abrir(_P1_S15, _mic(3))
 
     renomeados = sub._renomear_os_canais_velhos()
 
     assert do_radio.chamada == 1
     assert _P3_S15 in renomeados
-    assert canal._DE_PE[_P3_S15].descricao == "Microfone do Controle 3" + _SONY
+    assert canal._DE_PE[_P3_S15].descricao == _mic(3)
     assert canal.canal_de_pe(_P1_S15) is da_ponte
-    assert da_ponte.descricao == "Microfone do Controle 3" + _SONY
+    assert da_ponte.descricao == _mic(3)
     assert da_ponte.parada is False
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_a_ponte_so_renomeia_o_canal_que_o_usuario_abriu(
-    canal_limpo: None, numerador: dict[str, int]
-) -> None:
-    do_outro = _abrir(_P1_S15, "Microfone do Controle 3" + _SONY)
-    no = mic.NoDualSenseBT(caminho="/dev/hidraw9", uniq=_P1_S15, produto=0x0CE6)
-    ponte = mic.PonteMicBluetooth(no)
-    ponte._source = ponte._abrir_o_canal_por_controle("Microfone do Controle 3" + _SONY)
+@_CANAL_LIMPO
+def test_a_ponte_so_renomeia_o_canal_que_o_usuario_abriu() -> None:
+    do_outro = _abrir(_P1_S15, _mic(3))
+    no = bt.NoDualSenseBT(caminho="/dev/hidraw9", uniq=_P1_S15, produto=0x0CE6)
+    ponte = bt.PonteMicBluetooth(no)
+    ponte._source = ponte._abrir_o_canal_por_controle(_mic(3))
     assert ponte._source is do_outro
     assert ponte.uniq_do_canal_proprio == ""
 
     assert ponte.renomear_a_source() is False
     assert canal.canal_de_pe(_P1_S15) is do_outro
-    assert do_outro.descricao == "Microfone do Controle 3" + _SONY
+    assert do_outro.descricao == _mic(3)
     assert do_outro.parada is False
 
 
@@ -4443,108 +3949,79 @@ def _sink_que_recusa(pares: set[tuple[str, Any]]) -> Any:
     return _Recusa
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_no_nao_some_quando_a_rota_nao_resolve(
-    monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
-) -> None:
-    _mesa_s15(monkeypatch)
-    ger = GerenciadorDeNosDeSom()
-    ger.reconciliar(_controles())
-    antes = dict(ger.nos)
+@_S15
+def test_o_no_nao_some_quando_a_rota_nao_resolve(monkeypatch: pytest.MonkeyPatch) -> None:
+    ger, antes = _ger_s15(monkeypatch)
 
-    _mesa_s15(
-        monkeypatch,
-        rota=lambda u, t, mesa, **kw: som.RotaDoNo(False, motivo="sem placa"),
-    )
-    numerador[_P3_S15], numerador[_P1_S15] = 1, 3
-    ger.reconciliar(_controles())
+    _mesa_s15(monkeypatch, rota=lambda u, t, mesa, **kw: af.RotaDoNo(False, motivo="sem placa"))
+    _troca(ger)
 
-    assert set(ger.nos) == set(_ASSENTOS_DE_AGORA), (
-        "um nó SUMIU da mesa de quem usa para trocar de nome"
-    )
+    assert set(ger.nos) == set(_ASSENTOS_DE_AGORA)
     assert all(ger.nos[u] is antes[u] for u in antes)
     assert all(not no.parado for no in antes.values())
-    assert _rotulos(ger)[_P3_S15] == "Alto-falante do Controle 3" + _SONY
-    assert _rotulos(ger)[_P1_S15] == "Alto-falante do Controle 1" + _SONY
+    assert _rotulos(ger)[_P3_S15] == _alto(3)
+    assert _rotulos(ger)[_P1_S15] == _alto(1)
 
 
-@pytest.mark.usefixtures("sem_pactl")
+@_S15
 def test_o_no_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(
-    monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
+    monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _mesa_s15(monkeypatch)
-    ger = GerenciadorDeNosDeSom()
-    ger.reconciliar(_controles())
-    antes = dict(ger.nos)
+    ger, antes = _ger_s15(monkeypatch)
 
-    _mesa_s15(
-        monkeypatch,
-        sink=_sink_que_recusa(
-            {
-                (_P3_S15, "Alto-falante do Controle 1" + _SONY),
-                (_P1_S15, "Alto-falante do Controle 3" + _SONY),
-            }
-        ),
-    )
-    numerador[_P3_S15], numerador[_P1_S15] = 1, 3
-    ger.reconciliar(_controles())
+    _mesa_s15(monkeypatch, sink=_sink_que_recusa({(_P3_S15, _alto(1)), (_P1_S15, _alto(3))}))
+    _troca(ger)
 
-    assert set(ger.nos) == set(_ASSENTOS_DE_AGORA), (
-        "um nó SUMIU da mesa de quem usa para trocar de nome"
-    )
+    assert set(ger.nos) == set(_ASSENTOS_DE_AGORA)
     assert ger.nos[_P3_S15] is not antes[_P3_S15]
     assert antes[_P3_S15].parado is True
-    assert _rotulos(ger)[_P3_S15] == "Alto-falante do Controle 3" + _SONY
-    assert _rotulos(ger)[_P1_S15] == "Alto-falante do Controle 1" + _SONY
+    assert _rotulos(ger)[_P3_S15] == _alto(3)
+    assert _rotulos(ger)[_P1_S15] == _alto(1)
     assert ger.nos[_P2_S15] is antes[_P2_S15]
 
 
-@pytest.mark.usefixtures("sem_pactl")
+@_CANAL_LIMPO
 def test_o_canal_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(
-    canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _abrir(_P3_S15, "Microfone do Controle 1" + _SONY)
+    _abrir(_P3_S15, _mic(1))
 
     class _RecusaONomeNovo(_SourceEspia):
         def iniciar(self) -> bool:
-            return self.descricao != "Microfone do Controle 3" + _SONY
+            return self.descricao != _mic(3)
 
     monkeypatch.setattr(canal, "SourceVirtualPipeWire", _RecusaONomeNovo)
-    de_pe = canal.renomear(_P3_S15, mic.descricao_do_microfone(_P3_S15))
+    de_pe = canal.renomear(_P3_S15, bt.descricao_do_microfone(_P3_S15))
 
-    assert de_pe is not None, "o microfone de quem usa SUMIU para trocar de nome"
-    assert de_pe.descricao == "Microfone do Controle 1" + _SONY
+    assert de_pe is not None
+    assert de_pe.descricao == _mic(1)
     assert canal.canal_de_pe(_P3_S15) is de_pe
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_canal_que_nem_a_volta_ergue_devolve_none(
-    canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    velha = _abrir(_P3_S15, "Microfone do Controle 1" + _SONY)
+@_CANAL_LIMPO
+def test_o_canal_que_nem_a_volta_ergue_devolve_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    velha = _abrir(_P3_S15, _mic(1))
 
     class _NuncaSobe(_SourceEspia):
         def iniciar(self) -> bool:
             return False
 
     monkeypatch.setattr(canal, "SourceVirtualPipeWire", _NuncaSobe)
-    assert canal.renomear(_P3_S15, mic.descricao_do_microfone(_P3_S15)) is None
+    assert canal.renomear(_P3_S15, bt.descricao_do_microfone(_P3_S15)) is None
     assert canal.canal_de_pe(_P3_S15) is None
     assert velha.parada is True
 
 
 def _ponte_com_canal_proprio(uniq: str, descricao: str) -> Any:
-    no = mic.NoDualSenseBT(caminho="/dev/hidraw9", uniq=uniq, produto=0x0CE6)
-    ponte = mic.PonteMicBluetooth(no)
+    no = bt.NoDualSenseBT(caminho="/dev/hidraw9", uniq=uniq, produto=0x0CE6)
+    ponte = bt.PonteMicBluetooth(no)
     ponte._source = ponte._abrir_o_canal_por_controle(descricao)
     return ponte
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_a_ponte_troca_a_referencia_para_o_canal_que_renasceu(
-    canal_limpo: None, numerador: dict[str, int]
-) -> None:
-    ponte = _ponte_com_canal_proprio(_P1_S15, "Microfone do Controle 3" + _SONY)
+@_CANAL_LIMPO
+def test_a_ponte_troca_a_referencia_para_o_canal_que_renasceu() -> None:
+    ponte = _ponte_com_canal_proprio(_P1_S15, _mic(3))
     velha = ponte._source
     assert velha is not None
     assert ponte.uniq_do_canal_proprio == _P1_S15
@@ -4554,16 +4031,14 @@ def test_a_ponte_troca_a_referencia_para_o_canal_que_renasceu(
     novo = canal.canal_de_pe(_P1_S15)
     assert novo is not None
     assert novo is not velha
-    assert novo.descricao == "Microfone do Controle 1" + _SONY
+    assert novo.descricao == _mic(1)
     assert velha.parada is True
     assert ponte._source is novo
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_a_ponte_solta_a_referencia_quando_o_canal_some(
-    canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ponte = _ponte_com_canal_proprio(_P1_S15, "Microfone do Controle 3" + _SONY)
+@_CANAL_LIMPO
+def test_a_ponte_solta_a_referencia_quando_o_canal_some(monkeypatch: pytest.MonkeyPatch) -> None:
+    ponte = _ponte_com_canal_proprio(_P1_S15, _mic(3))
     velha = ponte._source
 
     class _NuncaSobe(_SourceEspia):
@@ -4577,22 +4052,22 @@ def test_a_ponte_solta_a_referencia_quando_o_canal_some(
     assert velha.parada is True
 
 
-@pytest.mark.usefixtures("sem_pactl")
+@_CANAL_LIMPO
 def test_a_ponte_fica_com_o_canal_que_voltou_com_o_rotulo_velho(
-    canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ponte = _ponte_com_canal_proprio(_P1_S15, "Microfone do Controle 3" + _SONY)
+    ponte = _ponte_com_canal_proprio(_P1_S15, _mic(3))
     velha = ponte._source
 
     class _RecusaONomeNovo(_SourceEspia):
         def iniciar(self) -> bool:
-            return self.descricao != "Microfone do Controle 1" + _SONY
+            return self.descricao != _mic(1)
 
     monkeypatch.setattr(canal, "SourceVirtualPipeWire", _RecusaONomeNovo)
     assert ponte.renomear_a_source() is False
     assert ponte._source is not None
     assert ponte._source is not velha
-    assert ponte._source.descricao == "Microfone do Controle 3" + _SONY
+    assert ponte._source.descricao == _mic(3)
     assert ponte._source is canal.canal_de_pe(_P1_S15)
 
 
@@ -4619,9 +4094,7 @@ class _GerenciadorSemPonte:
         return None
 
 
-def _uma_volta_do_laco(
-    sub: Any, monkeypatch: pytest.MonkeyPatch, supervisor: Any
-) -> list[str]:
+def _uma_volta_do_laco(sub: Any, monkeypatch: pytest.MonkeyPatch, supervisor: Any) -> list[str]:
     engolidas: list[str] = []
     debug_de_verdade = supervisor.logger.debug
 
@@ -4636,55 +4109,44 @@ def _uma_volta_do_laco(
     return engolidas
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_laco_do_daemon_renomeia_os_canais_velhos(
-    canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from hefesto_dualsense4unix.daemon.subsystems import bt_mic as supervisor
+@_CANAL_LIMPO
+def test_o_laco_do_daemon_renomeia_os_canais_velhos(monkeypatch: pytest.MonkeyPatch) -> None:
 
-    sub = supervisor.BtMicSubsystem(registro=supervisor.RegistroDePedidosDeCanal())
+    sub = bt_mic.BtMicSubsystem(registro=bt_mic.RegistroDePedidosDeCanal())
     sub._gerenciador = _GerenciadorSemPonte()
     sub._backend = _BackendDeMesa(_P3_S15)
-    monkeypatch.setattr(mic, "nos_dualsense_bluetooth", lambda: [])
+    monkeypatch.setattr(bt, "nos_dualsense_bluetooth", lambda: [])
     assert sub._registro.pedir(_P3_S15) is True
 
-    _abrir(_P3_S15, "Microfone do Controle 1" + _SONY)
+    _abrir(_P3_S15, _mic(1))
     sub._canais_do_cabo[_P3_S15] = canal.nome_do_canal(_P3_S15)
 
-    engolidas = _uma_volta_do_laco(sub, monkeypatch, supervisor)
+    engolidas = _uma_volta_do_laco(sub, monkeypatch, bt_mic)
 
-    assert engolidas == [], f"o laço engoliu uma exceção: {engolidas}"
+    assert engolidas == []
     de_pe = canal.canal_de_pe(_P3_S15)
     assert de_pe is not None
-    assert de_pe.descricao == "Microfone do Controle 3" + _SONY
+    assert de_pe.descricao == _mic(3)
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_canal_sem_dono_ainda_tem_quem_o_renomeie(
-    canal_limpo: None, numerador: dict[str, int]
-) -> None:
-    from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
-
-    sub = BtMicSubsystem()
+@_CANAL_LIMPO
+def test_o_canal_sem_dono_ainda_tem_quem_o_renomeie() -> None:
+    sub = bt_mic.BtMicSubsystem()
     sub._gerenciador = _GerenciadorSemPonte()
-    _abrir(_P2_S15, "Microfone do Controle" + _SONY)
+    _abrir(_P2_S15, _mic())
     assert sub._canais_do_cabo == {}
 
     assert sub._renomear_os_canais_velhos() == [_P2_S15]
     de_pe = canal.canal_de_pe(_P2_S15)
     assert de_pe is not None
-    assert de_pe.descricao == "Microfone do Controle 2" + _SONY
+    assert de_pe.descricao == _mic(2)
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_supervisor_solta_o_canal_do_cabo_que_sumiu(
-    canal_limpo: None, numerador: dict[str, int], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
-
-    sub = BtMicSubsystem()
+@_CANAL_LIMPO
+def test_o_supervisor_solta_o_canal_do_cabo_que_sumiu(monkeypatch: pytest.MonkeyPatch) -> None:
+    sub = bt_mic.BtMicSubsystem()
     sub._gerenciador = _GerenciadorSemPonte()
-    _abrir(_P3_S15, "Microfone do Controle 1" + _SONY)
+    _abrir(_P3_S15, _mic(1))
     sub._canais_do_cabo[_P3_S15] = canal.nome_do_canal(_P3_S15)
 
     class _NuncaSobe(_SourceEspia):
@@ -4697,38 +4159,26 @@ def test_o_supervisor_solta_o_canal_do_cabo_que_sumiu(
     assert _P3_S15 not in sub._canais_do_cabo
 
 
-@pytest.mark.usefixtures("sem_pactl")
-def test_o_alto_falante_espera_o_aparelho_inteiro_calar(
-    monkeypatch: pytest.MonkeyPatch, numerador: dict[str, int]
-) -> None:
+@_S15
+def test_o_alto_falante_espera_o_aparelho_inteiro_calar(monkeypatch: pytest.MonkeyPatch) -> None:
     _mesa_s15(monkeypatch)
     ger = GerenciadorDeNosDeSom(em_uso_por_controle=lambda uniq: uniq == _P3_S15)
     ger.reconciliar(_controles())
     antes = dict(ger.nos)
-    numerador[_P3_S15], numerador[_P1_S15] = 1, 3
-    ger.reconciliar(_controles())
-    assert ger.nos[_P3_S15] is antes[_P3_S15], "a vibração do aparelho tocava e o alto-falante renasceu"
+    _troca(ger)
+    assert ger.nos[_P3_S15] is antes[_P3_S15]
     assert ger.nos[_P1_S15] is not antes[_P1_S15]
 
 
 NULO = ps.NULO_DO_PACTL
 
 
-NOMES_S16 = (
-    "Jogo Fictício 07",
-    "Ratchet & Clank® Rift Apart",
-    "Pokémon Lendas: Arceus",
-    "ゼルダの伝説",
-    "Café 🎮 Party",
-)
+NOMES_S16 = ("Jogo Fictício 07", "Ratchet & Clank® Rift Apart", "Pokémon Lendas: Arceus", "ゼルダの伝説",
+    "Café 🎮 Party")
 
 
-MESA_MISTA = (
-    (171, 719, 76, NOMES_S16[0]),
-    (179, 739, 77, NOMES_S16[1]),
-    (184, 794, 78, NOMES_S16[2]),
-    (207, 846, 79, NOMES_S16[3]),
-)
+MESA_MISTA = ((171, 719, 76, NOMES_S16[0]), (179, 739, 77, NOMES_S16[1]),
+    (184, 794, 78, NOMES_S16[2]), (207, 846, 79, NOMES_S16[3]))
 
 
 def _perdido(texto: str) -> str:
@@ -4785,21 +4235,18 @@ def _mesa_mista() -> tuple[str, _Grafo]:
 def test_ler_fluxos_devolve_o_nome_inteiro_pelo_grafo(nome: str) -> None:
     pactl = json.dumps([_fluxo_s16(171, 719, 76, nome)])
     grafo = _Grafo(_grafo_de(_no_do_grafo(171, 719, nome)))
-    fluxos = ps.ler_fluxos("sink-inputs", _leitor({"--format=json list sink-inputs": pactl}),
-                           grafo)
+    fluxos = ps.ler_fluxos("sink-inputs", _leitor({"--format=json list sink-inputs": pactl}), grafo)
     assert fluxos is not None
     (fluxo,) = fluxos
     assert fluxo.propriedades["node.name"] == nome
     assert fluxo.propriedades["application.name"] == nome
-    assert fluxo.perdidos == frozenset({"module-stream-restore.id"}), (
-        "o que o grafo não tem segue perdido, e só ele")
+    assert fluxo.perdidos == frozenset({"module-stream-restore.id"})
     assert grafo.lidas == 1
 
 
 def test_a_mesa_mista_le_o_grafo_uma_vez_e_cada_fluxo_ganha_o_proprio_nome() -> None:
     pactl, grafo = _mesa_mista()
-    fluxos = ps.ler_fluxos("sink-inputs", _leitor({"--format=json list sink-inputs": pactl}),
-                           grafo)
+    fluxos = ps.ler_fluxos("sink-inputs", _leitor({"--format=json list sink-inputs": pactl}), grafo)
     assert fluxos is not None
     assert [(f.alvo, f.propriedades["node.name"]) for f in fluxos] == [
         (str(a), n) for _i, _s, a, n in MESA_MISTA]
@@ -4810,7 +4257,7 @@ def test_a_mesa_mista_le_o_grafo_uma_vez_e_cada_fluxo_ganha_o_proprio_nome() -> 
 def test_sem_o_grafo_o_nome_fica_vazio_e_perdido(grafo: str | None) -> None:
     pactl = json.dumps([_fluxo_s16(171, 719, 76, NOMES_S16[0])])
     fluxos = ps.ler_fluxos("sink-inputs", _leitor({"--format=json list sink-inputs": pactl}),
-                           _Grafo(grafo))
+        _Grafo(grafo))
     assert fluxos is not None
     (fluxo,) = fluxos
     assert fluxo.propriedades["node.name"] == ""
@@ -4830,22 +4277,21 @@ def test_ler_nos_devolve_o_nome_e_a_descricao_inteiros() -> None:
     assert no.perdidos == frozenset({"device.description"})
 
 
-@pytest.mark.parametrize("nome_da_saida", ["alsa_output.pci-0000_0b_00.4.iec958-stereo",
-                                           "alsa_output.Fone do João™"])
+@pytest.mark.parametrize("nome_da_saida",
+    ["alsa_output.pci-0000_0b_00.4.iec958-stereo", "alsa_output.Fone do João™"])
 def test_o_monitor_da_saida_nao_ganha_o_nome_nem_a_descricao_do_usuario(nome_da_saida: str) -> None:
     descricao = "Starship/Matisse HD Audio Controller Estéreo digital (IEC958)"
     perfil = "Estéreo digital (IEC958)"
     props = {"node.name": _perdido(nome_da_saida), "object.id": "61", "object.serial": "74",
-             "device.class": "monitor", "device.profile.description": NULO}
+        "device.class": "monitor", "device.profile.description": NULO}
     monitor = pj.no(74, _perdido(f"{nome_da_saida}.monitor"), descricao=NULO, props=props)
     saida = pj.no(74, _perdido(nome_da_saida), descricao=NULO,
-                  props={**props, "device.class": "sound"})
+        props={**props, "device.class": "sound"})
     grafo = _Grafo(_grafo_de(_no_do_grafo(61, 74, nome_da_saida, **{
         "node.description": descricao, "device.profile.description": perfil,
         "device.class": "sound"})))
     (no_monitor,) = ps.nos_do_texto(ps.completar_o_json(pj.texto(monitor), grafo) or "")
-    assert no_monitor.nome == (nome_da_saida + ".monitor" if nome_da_saida.isascii() else ""), (
-        "o nome do monitor é dele, e o perdido segue perdido")
+    assert no_monitor.nome == (nome_da_saida + ".monitor" if nome_da_saida.isascii() else "")
     assert no_monitor.descricao != descricao and no_monitor.descricao_nula
     assert no_monitor.propriedades["device.profile.description"] == perfil
     (no_saida,) = ps.nos_do_texto(ps.completar_o_json(pj.texto(saida), grafo) or "")
@@ -4856,7 +4302,7 @@ def test_sem_nada_perdido_o_grafo_nao_e_lido() -> None:
     pactl = json.dumps([_fluxo_s16(171, 719, 76, "Celeste")])
     grafo = _Grafo(_grafo_de())
     texto = ps.completar_o_json(pactl, grafo)
-    assert texto is pactl, "o texto inteiro volta o mesmo, sem cópia"
+    assert texto is pactl
     assert grafo.lidas == 0
 
 
@@ -4865,28 +4311,27 @@ def test_o_completar_e_idempotente_e_nao_pede_o_grafo_de_novo() -> None:
     uma = ps.completar_o_json(pactl, grafo)
     duas = ps.completar_o_json(uma, grafo)
     assert duas == uma
-    assert grafo.lidas == 1, "o que o grafo não tem (o module-stream-restore.id) não o pede de novo"
+    assert grafo.lidas == 1
 
 
 def test_a_identidade_decide_e_o_nome_do_vizinho_nao_entra() -> None:
     sumiu = _fluxo_s16(171, 719, 76, NOMES_S16[0])
     outro = _fluxo_s16(179, 739, 77, NOMES_S16[1])
-    grafo = _Grafo(_grafo_de(_no_do_grafo(900, 9000, NOMES_S16[0]),
-                             _no_do_grafo(179, 739, NOMES_S16[1])))
+    grafo = _Grafo(
+        _grafo_de(_no_do_grafo(900, 9000, NOMES_S16[0]), _no_do_grafo(179, 739, NOMES_S16[1])))
     fluxos = ps.fluxos_do_texto(ps.completar_o_json(json.dumps([sumiu, outro]), grafo) or "")
     assert [f.propriedades["node.name"] for f in fluxos] == ["", NOMES_S16[1]]
 
-    inteiro = pj.texto(pj.no(5, "alsa_output.hdmi", descricao=NULO,
-                             props={"object.serial": "5"}))
-    trocado = _Grafo(_grafo_de(_no_do_grafo(1, 5, "alsa_output.outro",
-                                            **{"node.description": "Outro"})))
+    inteiro = pj.texto(pj.no(5, "alsa_output.hdmi", descricao=NULO, props={"object.serial": "5"}))
+    trocado = _Grafo(
+        _grafo_de(_no_do_grafo(1, 5, "alsa_output.outro", **{"node.description": "Outro"})))
     (no,) = ps.nos_do_texto(ps.completar_o_json(inteiro, trocado) or "")
-    assert no.descricao_nula, "o serial casou, o nome inteiro não: não é o mesmo nó"
+    assert no.descricao_nula
 
 
 def test_nome_vazio_nunca_casa_com_o_no_sem_nome_do_grafo() -> None:
     sem_identidade = {"index": 4, "name": NULO, "description": NULO,
-                      "properties": {"node.name": NULO}}
+        "properties": {"node.name": NULO}}
     grafo = _Grafo(json.dumps([
         {"id": 7, "type": "PipeWire:Interface:Node",
          "info": {"props": {"node.name": "", "node.description": "Vizinho"}}}]))
@@ -4902,25 +4347,21 @@ def test_com_o_nome_inteiro_o_alvo_errado_de_verdade_ainda_cala_o_ouvido() -> No
     fluxos_crus[1]["corked"] = True
     grafo = _Grafo(_grafo_de(_no_do_grafo(171, 719, nome), _no_do_grafo(179, 739, nome)))
     fluxos = ps.ler_fluxos("sink-inputs",
-                           _leitor({"--format=json list sink-inputs": json.dumps(fluxos_crus)}),
-                           grafo)
+        _leitor({"--format=json list sink-inputs": json.dumps(fluxos_crus)}), grafo)
     assert fluxos is not None
     jogo = tj.procurar_o_fluxo_do_jogo(fluxos, [4242])
     assert isinstance(jogo, tj.FluxoDoJogo)
     assert (jogo.serial, jogo.nome, jogo.nome_perdido) == (719, nome, False)
-    assert tj.e_o_fluxo_pedido(afb.OrigemDoGravador(179, 739, nome), jogo) is False
-    assert tj.e_o_fluxo_pedido(afb.OrigemDoGravador(171, 719, nome), jogo) is True
-    assert tj.e_o_fluxo_pedido(afb.OrigemDoGravador(500, None, "Outro jogo"), jogo) is False
+    assert tj.e_o_fluxo_pedido(af.OrigemDoGravador(179, 739, nome), jogo) is False
+    assert tj.e_o_fluxo_pedido(af.OrigemDoGravador(171, 719, nome), jogo) is True
+    assert tj.e_o_fluxo_pedido(af.OrigemDoGravador(500, None, "Outro jogo"), jogo) is False
 
 
 def _retrato(sinks: str, *, info: str, pw_dump: str = "",
-             lidas: list[tuple[str, ...]] | None = None) -> rs.RetratoDoSom:
-    respostas = {
-        tuple(pj.argv_json("sinks")): sinks,
+        lidas: list[tuple[str, ...]] | None = None) -> rs.RetratoDoSom:
+    respostas = {tuple(pj.argv_json("sinks")): sinks,
         **{tuple(pj.argv_json(t)): "[]" for t in ("sources", "sink-inputs", "source-outputs")},
-        ("pactl", "info"): info,
-        ("pw-dump",): pw_dump,
-    }
+        ("pactl", "info"): info, ("pw-dump",): pw_dump,}
 
     def ler(argv: Sequence[str]) -> str:
         if lidas is not None:
@@ -4936,7 +4377,7 @@ def _retrato(sinks: str, *, info: str, pw_dump: str = "",
 @pytest.mark.parametrize("alvo", ["@DEFAULT_SINK@", "@DEFAULT_MONITOR@"])
 def test_o_padrao_sem_default_sink_nao_casa_com_o_no_de_nome_perdido(alvo: str) -> None:
     sinks = pj.texto(pj.no(76, NULO, porcentos=[40, 40], props={"node.name": NULO}),
-                     pj.no(77, "alsa_output.hdmi", porcentos=[100, 100]))
+        pj.no(77, "alsa_output.hdmi", porcentos=[100, 100]))
     retrato = _retrato(sinks, info="Server Name: PulseAudio (on PipeWire 1.0.5)\n")
     assert retrato.responder(["pactl", "get-sink-volume", alvo]) is rs.NAO_SEI
 
@@ -4947,9 +4388,7 @@ def test_o_retrato_guarda_o_json_completo_e_le_o_grafo_uma_vez_por_releitura() -
                            props={"node.name": NULO, "object.serial": "76"}))
     lidas: list[tuple[str, ...]] = []
     retrato = _retrato(sinks, info=f"Default Sink: {nome}\n",
-                       pw_dump=_grafo_de(_no_do_grafo(40, 76, nome,
-                                                      **{"node.description": "Jogo"})),
-                       lidas=lidas)
+        pw_dump=_grafo_de(_no_do_grafo(40, 76, nome, **{"node.description": "Jogo"})), lidas=lidas)
     assert retrato.descricoes() == {nome: "Jogo"}
     assert retrato.responder(["pactl", "get-sink-volume", "@DEFAULT_SINK@"]) == (
         "Volume: front-left: 26214 / 40% / -23.88 dB,   front-right: 26214 / 40% / -23.88 dB\n")
@@ -4958,7 +4397,7 @@ def test_o_retrato_guarda_o_json_completo_e_le_o_grafo_uma_vez_por_releitura() -
     grafo = _Grafo(None)
     nos = ps.ler_nos("sinks", lambda _argv: texto, grafo)
     assert nos is not None and nos[0].nome == nome
-    assert grafo.lidas == 0, "quem pergunta ao retrato não lê o grafo de novo"
+    assert grafo.lidas == 0
     assert lidas.count(("pw-dump",)) == 1
 
 
@@ -4980,8 +4419,8 @@ class _ServidorPreso:
             return "{}"
         return "Server Name: PulseAudio\n" if tuple(argv) == ("pactl", "info") else "[]"
 
-    def perguntam_juntos(self, retrato: rs.RetratoDoSom, no_meio: Callable[[], None] | None = None,
-                         ) -> tuple[int, list[object]]:
+    def perguntam_juntos(self, retrato: rs.RetratoDoSom,
+            no_meio: Callable[[], None] | None = None) -> tuple[int, list[object]]:
         antes, respostas = self.lidas, []
         self.lendo.clear()
         self.solta.clear()
@@ -5018,19 +4457,19 @@ def test_o_retrato_le_uma_vez_por_mudanca_e_nao_uma_por_fio(monkeypatch: pytest.
 
     retrato.escreveu(escrita)
     lidas, respostas = servidor.perguntam_juntos(retrato)
-    assert lidas == 1, "seis fios com o tipo pendente pedem UMA leitura ao servidor"
-    assert len(analises) == 1, "e o texto lido é analisado uma vez"
+    assert lidas == 1
+    assert len(analises) == 1
     assert respostas[0] is not None and all(r == respostas[0] for r in respostas)
 
     retrato.escreveu(escrita)
     lidas, respostas = servidor.perguntam_juntos(retrato, lambda: retrato.escreveu(escrita))
-    assert lidas == 2, "a escrita que chega no meio da leitura custa mais uma leitura, e só uma"
+    assert lidas == 2
     assert all(r == respostas[0] for r in respostas) and respostas[0] is not None
 
     servidor.sinks = None
     retrato.escreveu(escrita)
     lidas, respostas = servidor.perguntam_juntos(retrato)
-    assert lidas == 1, "quem esperava não repete em fila a leitura que acabou de falhar"
+    assert lidas == 1
     assert respostas == [None] * 6
 
 
@@ -5057,11 +4496,9 @@ def test_quem_ouve_o_microfone_nomeia_o_jogo_inteiro(
     no_cabo: str, no_radio: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     capturas = [_fluxo_s16(171, 719, 700, no_cabo, tipo="source"),
-                _fluxo_s16(179, 739, 701, no_radio, tipo="source")]
-    respostas = {
-        "--format=json list source-outputs": (0, json.dumps(capturas)),
-        "list sources short": (0, FONTES_CURTAS),
-    }
+        _fluxo_s16(179, 739, 701, no_radio, tipo="source")]
+    respostas = {"--format=json list source-outputs": (0, json.dumps(capturas)),
+        "list sources short": (0, FONTES_CURTAS)}
     monkeypatch.setattr(qom, "_rodar", lambda argv: respostas.get(" ".join(argv[1:]), (127, "")))
     monkeypatch.setattr(qom, "casamento_usb_agora", lambda uniqs: None)
     grafo = _Grafo(_grafo_de(_no_do_grafo(171, 719, no_cabo), _no_do_grafo(179, 739, no_radio)))
@@ -5072,11 +4509,10 @@ def test_quem_ouve_o_microfone_nomeia_o_jogo_inteiro(
     assert grafo.lidas == 1
 
     (stream, _) = qom.streams_de_captura(json.dumps(capturas))
-    assert stream.nome_do_cliente == "audio stream #719", (
-        "o texto cru, sem a porta, segue sem o nome: o leitor é que completa")
+    assert stream.nome_do_cliente == "audio stream #719"
 
 
-RAIZ_S17 = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
+RAIZ_S17 = RAIZ / "src" / "hefesto_dualsense4unix"
 
 
 A_CATRACA_DO_PACTL_E_A_PORTA = "D-2112-A-CATRACA-DO-PACTL-CONTA-A-FUNCAO-QUE-ABRE-O-PROCESSO-E-A-LISTA-FECHADA-DIZ-O-MOTIVO"
@@ -5165,8 +4601,8 @@ def _quem_abre_o_processo(raiz: Path) -> set[tuple[str, str]]:
             for filho in ast.iter_child_nodes(no):
                 if isinstance(filho, ast.Call) and _abre_o_processo(filho, apelidos) and not _de_outro_programa(filho):
                     achados.add((relativo, dono or "<módulo>"))
-                nome = filho.name if isinstance(
-                    filho, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else ""
+                nome = filho.name if isinstance(filho,
+                    (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else ""
                 pilha.append((filho, f"{dono}.{nome}" if dono and nome else nome or dono))
     return achados
 
@@ -5174,12 +4610,12 @@ def _quem_abre_o_processo(raiz: Path) -> set[tuple[str, str]]:
 def test_fora_da_lista_fechada_ninguem_abre_o_pactl():
     assert A_CATRACA_DO_PACTL_E_A_PORTA
     fora = _quem_abre_o_processo(RAIZ_S17) - set(OS_QUE_ABREM_COM_MOTIVO)
-    assert sorted(fora) == [], "abre processo num arquivo que cita o pactl: passe pela porta do som"
+    assert sorted(fora) == []
 
 
 def test_a_lista_fechada_nao_guarda_sobra():
     sobra = set(OS_QUE_ABREM_COM_MOTIVO) - _quem_abre_o_processo(RAIZ_S17)
-    assert sorted(sobra) == [], "a função deixou de abrir processo: tire o par da lista"
+    assert sorted(sobra) == []
     assert all(OS_QUE_ABREM_COM_MOTIVO.values())
 
 
@@ -5198,9 +4634,8 @@ _ARVORE_DE_MENTIRA_DA_CATRACA = {
 def test_a_catraca_ve_o_asyncio_e_o_apelido_e_deixa_o_outro_programa(tmp_path: Path) -> None:
     for nome, texto in _ARVORE_DE_MENTIRA_DA_CATRACA.items():
         (tmp_path / nome).write_text(texto, encoding="utf-8")
-    assert _quem_abre_o_processo(tmp_path) == {
-        ("escuta.py", "escutar"), ("apelido.py", "rodar"), ("solto.py", "Dono.abrir"),
-        ("caminho.py", "rodar"), ("frase.py", "rodar")}
+    assert _quem_abre_o_processo(tmp_path) == {("escuta.py", "escutar"), ("apelido.py", "rodar"),
+        ("solto.py", "Dono.abrir"), ("caminho.py", "rodar"), ("frase.py", "rodar")}
 
 
 def test_o_canal_do_microfone_escreve_pela_porta(som_de_mentira):
@@ -5208,7 +4643,7 @@ def test_o_canal_do_microfone_escreve_pela_porta(som_de_mentira):
     pedido = ["pactl", "set-source-mute", "hefesto_mic_00005c", "1"]
     assert canal._rodar_pactl(pedido) is True
     assert pedidos[0][0] == pedido and pedidos[0][1]["timeout"] == canal._TIMEOUT_PACTL_S
-    assert escritas == [pedido], "a escrita do canal não avisou o retrato pela porta"
+    assert escritas == [pedido]
 
 
 class _EscutaDeMentira:
@@ -5224,17 +4659,25 @@ def test_a_escuta_da_porta_espera_o_recuo_do_pactl(
     recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     escuta = _EscutaDeMentira()
-    monkeypatch.setattr(porta_do_som.asyncio, "create_subprocess_exec", escuta)
+    monkeypatch.setattr(ps.asyncio, "create_subprocess_exec", escuta)
     _estoura_pela_porta()
-    assert asyncio.run(porta_do_som.abrir_a_escuta_do_som()) is None
+    assert asyncio.run(ps.abrir_a_escuta_do_som()) is None
     assert asyncio.run(mod_ouvinte._uma_volta(SimpleNamespace())) is False
-    assert escuta.aberturas == [], "a escuta abriu o pactl no tempo do recuo"
+    assert escuta.aberturas == []
     recuo.agora += bt.RECUO_PISO_S
-    assert asyncio.run(porta_do_som.abrir_a_escuta_do_som()) is not None
+    assert asyncio.run(ps.abrir_a_escuta_do_som()) is not None
     ((argv, opcoes),) = escuta.aberturas
     assert argv == ("pactl", "subscribe")
     assert opcoes["env"]["LC_ALL"] == "C" and opcoes["env"]["LANG"] == "C"
     assert opcoes["stdout"] is asyncio.subprocess.PIPE
+
+
+def _sem_retrato(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rs, "responder", lambda _argv: None)
+
+
+def _estoura(argv, **_opcoes):
+    raise subprocess.TimeoutExpired(argv, 1.0)
 
 
 @pytest.fixture
@@ -5246,15 +4689,21 @@ def som_de_mentira(monkeypatch):
         pedidos.append((list(argv), opcoes))
         return subprocess.CompletedProcess(argv, 0, stdout="fonte_a\n", stderr="")
 
-    monkeypatch.setattr(porta_do_som.shutil, "which", lambda nome: f"/usr/bin/{nome}")
-    monkeypatch.setattr(porta_do_som.subprocess, "run", rodar)
-    monkeypatch.setattr(retrato_do_som, "escreveu", lambda argv: escritas.append(list(argv)))
+    monkeypatch.setattr(ps.shutil, "which", _usr_bin)
+    monkeypatch.setattr(ps.subprocess, "run", rodar)
+    monkeypatch.setattr(rs, "escreveu", lambda argv: escritas.append(list(argv)))
     return pedidos, escritas
+
+
+@pytest.fixture
+def som_sem_retrato(som_de_mentira, monkeypatch):
+    _sem_retrato(monkeypatch)
+    return som_de_mentira[0]
 
 
 def test_a_porta_roda_com_o_prazo_de_quem_chama_e_a_lingua_fixa(som_de_mentira):
     pedidos, escritas = som_de_mentira
-    feito = porta_do_som.rodar_o_comando_do_som(["pactl", "get-default-source"], prazo=3.5)
+    feito = ps.rodar_o_comando_do_som(["pactl", "get-default-source"], prazo=3.5)
     assert feito is not None and feito.stdout == "fonte_a\n"
     argv, opcoes = pedidos[0]
     assert argv == ["pactl", "get-default-source"]
@@ -5265,48 +4714,33 @@ def test_a_porta_roda_com_o_prazo_de_quem_chama_e_a_lingua_fixa(som_de_mentira):
 
 def test_sem_o_programa_a_porta_nao_roda_nem_avisa(som_de_mentira, monkeypatch):
     pedidos, escritas = som_de_mentira
-    monkeypatch.setattr(porta_do_som.shutil, "which", lambda _nome: None)
-    assert porta_do_som.rodar_o_comando_do_som(["pactl", "info"], prazo=1.0) is None
+    monkeypatch.setattr(ps.shutil, "which", lambda _nome: None)
+    assert ps.rodar_o_comando_do_som(["pactl", "info"], prazo=1.0) is None
     assert pedidos == [] and escritas == []
 
 
 def test_o_estouro_sobe_para_quem_chama_e_o_retrato_e_avisado(som_de_mentira, monkeypatch):
     _pedidos, escritas = som_de_mentira
 
-    def estoura(argv, **_opcoes):
-        raise subprocess.TimeoutExpired(argv, 1.0)
-
-    monkeypatch.setattr(porta_do_som.subprocess, "run", estoura)
+    monkeypatch.setattr(ps.subprocess, "run", _estoura)
     with pytest.raises(subprocess.TimeoutExpired):
-        porta_do_som.rodar_o_comando_do_som(["pactl", "set-default-source", "x"], prazo=1.0)
+        ps.rodar_o_comando_do_som(["pactl", "set-default-source", "x"], prazo=1.0)
     assert escritas == [["pactl", "set-default-source", "x"]]
 
 
-def test_a_eleicao_roda_pela_porta_com_o_prazo_dela(som_de_mentira, monkeypatch):
-    pedidos, _escritas = som_de_mentira
-    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+def test_a_eleicao_roda_pela_porta_com_o_prazo_dela(som_sem_retrato, monkeypatch):
+    pedidos = som_sem_retrato
     assert eleicao_de_microfone._rodar(["pactl", "get-default-source"]) == (0, "fonte_a")
     assert pedidos[0][1]["timeout"] == eleicao_de_microfone._TIMEOUT_S
 
 
-def test_o_estouro_na_eleicao_vira_127(som_de_mentira, monkeypatch):
-    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
-
-    def estoura(argv, **_opcoes):
-        raise subprocess.TimeoutExpired(argv, 1.0)
-
-    monkeypatch.setattr(porta_do_som.subprocess, "run", estoura)
+def test_o_estouro_na_eleicao_vira_127(som_sem_retrato, monkeypatch):
+    monkeypatch.setattr(ps.subprocess, "run", _estoura)
     assert eleicao_de_microfone._rodar(["pactl", "info"]) == (127, "")
 
 
-@pytest.mark.parametrize(
-    ("modulo", "funcao"),
-    [
-        (alto_falante_bt, "_rodar"),
-        (dualsense_bt_audio, "_rodar"),
-        (audio_saida, "rodar_leitura"),
-    ],
-)
+@pytest.mark.parametrize(("modulo", "funcao"),
+    [(af, "_rodar"), (bt, "_rodar"), (audio_saida, "rodar_leitura")])
 def test_o_rodador_nao_abre_processo_por_conta_propria(modulo, funcao):
     fonte = _fonte_da_funcao(modulo, funcao)
     assert "rodar_o_comando_do_som" in fonte
@@ -5320,96 +4754,81 @@ def _fonte_da_funcao(modulo, funcao: str) -> str:
     return texto[inicio:fim]
 
 
-def test_a_leitura_da_tela_devolve_a_saida_e_o_vazio_no_erro(som_de_mentira, monkeypatch):
-    pedidos, _escritas = som_de_mentira
-    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+def test_a_leitura_da_tela_devolve_a_saida_e_o_vazio_no_erro(som_sem_retrato, monkeypatch):
+    pedidos = som_sem_retrato
     assert audio_saida.rodar_leitura(["pactl", "get-default-sink"]) == "fonte_a\n"
     assert pedidos[0][1]["timeout"] == audio_saida._TIMEOUT_LEITURA_S
 
-    def estoura(argv, **_opcoes):
-        raise subprocess.TimeoutExpired(argv, 1.0)
-
-    monkeypatch.setattr(porta_do_som.subprocess, "run", estoura)
+    monkeypatch.setattr(ps.subprocess, "run", _estoura)
     assert audio_saida.rodar_leitura(["pactl", "get-default-sink"]) == ""
 
 
-@pytest.mark.parametrize("modulo", [alto_falante_bt, dualsense_bt_audio])
-def test_o_rodador_cala_no_erro_e_marca_o_recuo_no_estouro(modulo, som_de_mentira, monkeypatch):
-    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
-    monkeypatch.setattr(dualsense_bt_audio, "PACTL", dualsense_bt_audio.RecuoDoPactl())
+@pytest.mark.parametrize("modulo", [af, bt])
+def test_o_rodador_cala_no_erro_e_marca_o_recuo_no_estouro(modulo, som_sem_retrato, monkeypatch):
+    monkeypatch.setattr(bt, "PACTL", bt.RecuoDoPactl())
     pergunta = ["pactl", "list", "sinks", "short"]
     assert modulo._rodar(pergunta) == "fonte_a\n"
 
     def recusa(argv, **_opcoes):
         return subprocess.CompletedProcess(argv, 1, stdout="resto", stderr="recusado")
 
-    monkeypatch.setattr(porta_do_som.subprocess, "run", recusa)
+    monkeypatch.setattr(ps.subprocess, "run", recusa)
     assert modulo._rodar(pergunta) is None
-    assert dualsense_bt_audio.pactl_mudo() is False, "a recusa não é estouro"
+    assert bt.pactl_mudo() is False
 
-    def estoura(argv, **_opcoes):
-        raise subprocess.TimeoutExpired(argv, 1.0)
-
-    monkeypatch.setattr(porta_do_som.subprocess, "run", estoura)
+    monkeypatch.setattr(ps.subprocess, "run", _estoura)
     assert modulo._rodar(pergunta) is None
-    assert dualsense_bt_audio.pactl_mudo() is True, "o estouro não marcou o recuo"
+    assert bt.pactl_mudo() is True
 
-    monkeypatch.setattr(porta_do_som.shutil, "which", lambda _nome: None)
-    monkeypatch.setattr(dualsense_bt_audio, "PACTL", dualsense_bt_audio.RecuoDoPactl())
+    monkeypatch.setattr(ps.shutil, "which", lambda _nome: None)
+    monkeypatch.setattr(bt, "PACTL", bt.RecuoDoPactl())
     assert modulo._rodar(pergunta) is None
-    assert dualsense_bt_audio.pactl_mudo() is False
+    assert bt.pactl_mudo() is False
 
 
-def test_a_fonte_padrao_do_servico_roda_pela_porta(som_de_mentira, monkeypatch):
-    pedidos, _escritas = som_de_mentira
-    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+def test_a_fonte_padrao_do_servico_roda_pela_porta(som_sem_retrato, monkeypatch):
+    pedidos = som_sem_retrato
     assert bt_mic.fonte_padrao_crua() == "fonte_a"
     argv, opcoes = pedidos[0]
     assert argv == ["pactl", "get-default-source"]
     assert opcoes["timeout"] == bt_mic._TIMEOUT_DO_PACTL_S
 
 
-def test_a_fonte_padrao_sem_resposta_e_none(som_de_mentira, monkeypatch):
-    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
-
+def test_a_fonte_padrao_sem_resposta_e_none(som_sem_retrato, monkeypatch):
     def recusa(argv, **_opcoes):
         return subprocess.CompletedProcess(argv, 1, stdout="", stderr="")
 
-    monkeypatch.setattr(porta_do_som.subprocess, "run", recusa)
+    monkeypatch.setattr(ps.subprocess, "run", recusa)
     assert bt_mic.fonte_padrao_crua() is None
 
 
-def test_o_mudo_do_canal_roda_pela_porta_com_dois_segundos(som_de_mentira, monkeypatch):
-    pedidos, _escritas = som_de_mentira
-    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
-
+def test_o_mudo_do_canal_roda_pela_porta_com_dois_segundos(som_sem_retrato, monkeypatch):
+    pedidos = som_sem_retrato
     def mudo(argv, **opcoes):
         pedidos.append((list(argv), opcoes))
         return subprocess.CompletedProcess(argv, 0, stdout="Mute: yes\n", stderr="")
 
-    monkeypatch.setattr(porta_do_som.subprocess, "run", mudo)
+    monkeypatch.setattr(ps.subprocess, "run", mudo)
     assert hotkey._fonte_esta_muda("fonte_a") is True
     argv, opcoes = pedidos[0]
     assert argv == ["pactl", "get-source-mute", "fonte_a"]
     assert opcoes["timeout"] == 2.0
 
 
-def test_o_mudo_sem_o_programa_e_none(som_de_mentira, monkeypatch):
-    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
-    monkeypatch.setattr(porta_do_som.shutil, "which", lambda _nome: None)
+def test_o_mudo_sem_o_programa_e_none(som_sem_retrato, monkeypatch):
+    monkeypatch.setattr(ps.shutil, "which", lambda _nome: None)
     assert hotkey._fonte_esta_muda("fonte_a") is None
 
 
-def test_o_teste_do_microfone_le_as_fontes_pela_porta(som_de_mentira, monkeypatch):
-    pedidos, _escritas = som_de_mentira
-    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+def test_o_teste_do_microfone_le_as_fontes_pela_porta(som_sem_retrato, monkeypatch):
+    pedidos = som_sem_retrato
     teste_do_microfone.fonte_do_controle("aabbcc000001")
     argv, opcoes = pedidos[0]
     assert argv == ["pactl", "list", "short", "sources"]
     assert opcoes["timeout"] == 5
 
 
-P_S18 = ("aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03", "aa:bb:cc:00:00:04")
+P_S18 = (P1_S3, P2_S3, "aa:bb:cc:00:00:03", "aa:bb:cc:00:00:04")
 
 
 SPDIF = "alsa_output.pci-0000_0b_00.4.iec958-stereo"
@@ -5421,10 +4840,8 @@ HDMI_S18 = "alsa_output.pci-0000_09_00.1.hdmi-stereo"
 RADIO_S18, CABO_S18 = "bt", "usb"
 
 
-_PORTAS = {
-    SPDIF: ("iec958-stereo-output", "availability unknown", 736),
-    HDMI_S18: ("hdmi-output-0", "available", 696),
-}
+_PORTAS = {SPDIF: ("iec958-stereo-output", "availability unknown", 736),
+    HDMI_S18: ("hdmi-output-0", "available", 696)}
 
 
 class _ServidorS18:
@@ -5437,20 +4854,17 @@ class _ServidorS18:
         fora: list[dict[str, Any]] = []
         for i, nome in enumerate(self.sinks):
             porta, disponivel, prioridade = _PORTAS.get(nome, (None, "", 10))
-            fora.append({
-                "index": i, "name": nome, "state": "SUSPENDED",
-                "properties": {"priority.session": str(prioridade)},
-                "active_port": porta,
-                "ports": [{"name": porta, "availability": disponivel}] if porta else [],
-            })
+            fora.append({"index": i, "name": nome, "state": "SUSPENDED",
+                         "properties": {"priority.session": str(prioridade)}, "active_port": porta,
+                         "ports": [{"name": porta, "availability": disponivel}] if porta else []})
         return json.dumps(fora)
 
     def __call__(self, argv: list[str]) -> str:
         if argv[:2] == ["pactl", "get-default-sink"]:
             return self.padrao + "\n"
         if argv[:4] == ["pactl", "list", "sinks", "short"]:
-            return "".join(f"{i}\t{n}\tPipeWire\ts16le\tSUSPENDED\n"
-                           for i, n in enumerate(self.sinks))
+            return "".join(
+                f"{i}\t{n}\tPipeWire\ts16le\tSUSPENDED\n" for i, n in enumerate(self.sinks))
         if argv == ["pactl", "--format=json", "list", "sinks"]:
             return self._json()
         if argv[:2] == ["pactl", "set-default-sink"]:
@@ -5471,23 +4885,22 @@ class _Gerenciador:
 
 class _MesaS18:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, transportes: tuple[str, ...],
-                 memoria: str = "") -> None:
+            memoria: str = "") -> None:
         self.servidor = _ServidorS18()
         self.memoria = memoria
-        self.rota = RotaDeSaida(
-            runner=self.servidor, ler_memoria=lambda: self.memoria,
+        self.rota = RotaDeSaida(runner=self.servidor, ler_memoria=lambda: self.memoria,
             gravar_memoria=lambda sink: setattr(self, "memoria", sink))
         self.transportes = dict(zip(P_S18, transportes, strict=True))
-        self.na_lista: list[af_s18.ControleNaLista] = []
-        self.sub = af_s18.AltoFalanteSubsystem(
-            fonte_de_controles=lambda: self.na_lista, rota_de_saida=self.rota)
+        self.na_lista: list[mod.ControleNaLista] = []
+        self.sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: self.na_lista,
+            rota_de_saida=self.rota)
         self.gerenciador = _Gerenciador()
         for nome in ("_anotar_o_que_a_volta_viu", "_anotar_as_placas", "_anotar_o_pc_inteiro",
-                     "_casar_as_pontes"):
+                "_casar_as_pontes"):
             monkeypatch.setattr(self.sub, nome, lambda *_a: None)
 
     def lista(self, *fora: str) -> None:
-        self.na_lista = [af_s18.ControleNaLista(u, f"/dev/hidraw{i}", t)
+        self.na_lista = [mod.ControleNaLista(u, f"/dev/hidraw{i}", t)
                          for i, (u, t) in enumerate(self.transportes.items()) if u not in fora]
         self.sub._pontes = {c.uniq: object() for c in self.na_lista if c.transporte == RADIO_S18}
         self.sub._nos_que_tocam = set(self.sub._pontes)
@@ -5498,10 +4911,9 @@ class _MesaS18:
 
     def clicar(self, uniq: str, pc_inteiro: bool) -> audio_saida.DesfechoDaRota:
         if pc_inteiro:
-            return audio_saida.mandar_o_som_do_pc(
-                uniq, P_S18, rota=self.rota, runner=self.servidor)
-        return audio_saida.devolver_o_som_do_pc(
-            de=uniq, uniqs_na_mesa=P_S18, rota=self.rota, runner=self.servidor)
+            return audio_saida.mandar_o_som_do_pc(uniq, P_S18, rota=self.rota, runner=self.servidor)
+        return audio_saida.devolver_o_som_do_pc(de=uniq, uniqs_na_mesa=P_S18, rota=self.rota,
+            runner=self.servidor)
 
 
 _MESAS = [(RADIO_S18,) * 4, (CABO_S18, RADIO_S18, CABO_S18, RADIO_S18), (CABO_S18,) * 4]
@@ -5521,14 +4933,14 @@ def test_o_padrao_volta_ao_hdmi_depois_dos_controles_sairem_e_voltarem(
     mesa.servidor.sinks.remove(HDMI_S18)
     mesa.lista(dono)
     mesa.volta(2)
-    assert mesa.servidor.padrao == SPDIF, "o nó sem controle ficou com o som do PC"
-    assert mesa.memoria == HDMI_S18, "a devolução provisória apagou a saída de antes"
+    assert mesa.servidor.padrao == SPDIF
+    assert mesa.memoria == HDMI_S18
 
     mesa.servidor.sinks.append(HDMI_S18)
     mesa.lista()
     mesa.volta()
-    assert mesa.servidor.padrao == nome_do_sink(dono), "o controle voltou e o som não"
-    assert mesa.memoria == HDMI_S18, "a reposição gravou a saída provisória como a de antes"
+    assert mesa.servidor.padrao == nome_do_sink(dono)
+    assert mesa.memoria == HDMI_S18
 
     outros = [u for u in P_S18 if u != dono]
     mesa.lista(*outros)
@@ -5538,9 +4950,8 @@ def test_o_padrao_volta_ao_hdmi_depois_dos_controles_sairem_e_voltarem(
     assert mesa.servidor.padrao == nome_do_sink(dono)
 
     desfecho = mesa.clicar(dono, pc_inteiro=False)
-    assert desfecho.ok, desfecho.motivo
-    assert mesa.servidor.padrao == HDMI_S18, (
-        f"o «Padrão» deixou a saída em {mesa.servidor.padrao!r}, não na de antes")
+    assert desfecho.ok
+    assert mesa.servidor.padrao == HDMI_S18
 
 
 @pytest.mark.parametrize("dono", P_S18, ids=["p1", "p2", "p3", "p4"])
@@ -5553,15 +4964,14 @@ def test_sem_memoria_a_devolucao_vai_a_porta_ligada_e_nao_a_primeira_da_lista(
     mesa.volta()
     mesa.lista(dono)
     mesa.volta(2)
-    assert mesa.servidor.padrao == HDMI_S18, (
-        f"a devolução foi a {mesa.servidor.padrao!r}, a primeira da lista")
+    assert mesa.servidor.padrao == HDMI_S18
     assert mesa.memoria == ""
     mesa.lista()
     mesa.volta()
     assert mesa.servidor.padrao == nome_do_sink(dono)
-    assert mesa.memoria == "", "a reposição gravou a saída medida como a de antes"
+    assert mesa.memoria == ""
     assert mesa.clicar(dono, pc_inteiro=False).ok
-    assert mesa.servidor.padrao == HDMI_S18, "o «Padrão» sem memória prendeu ou chutou a saída"
+    assert mesa.servidor.padrao == HDMI_S18
 
 
 def test_a_medida_nunca_escolhe_a_porta_desligada_e_diz_o_criterio() -> None:
@@ -5664,18 +5074,14 @@ def _fora() -> str:
     )
 
 
-SISTEMA = _sistema(
-    _endpoint("Render", AUSENTE_1, 4, "Alto-falante antigo"),
+SISTEMA = _sistema(_endpoint("Render", AUSENTE_1, 4, "Alto-falante antigo"),
     _endpoint("Render", AUSENTE_2, 4, "HDMI que saiu"),
     _endpoint("Capture", AUSENTE_3, 4, "Microfone que saiu"),
     _endpoint("Render", DUALSENSE_VIVO, 1, "DualSense Wireless Controller"),
     _endpoint("Render", PLACA, 1, "Áudio interno Estéreo"),
     _endpoint("Render", CASA_MORTO, 1, "Alto-falante do Controle 2"),
     _endpoint("Capture", CASA_MORTO_CAPTURA, 1, "Monitor do controle que saiu"),
-    _endpoint("Render", CASA_VIVO, 1, "Alto-falante do Controle 1"),
-    _fora(),
-    _ks_velho(),
-)
+    _endpoint("Render", CASA_VIVO, 1, "Alto-falante do Controle 1"), _fora(), _ks_velho())
 
 
 def _hex_do_guid(guid: str) -> str:
@@ -5719,47 +5125,37 @@ def _prefixo(tmp_path: Path, sistema: str = SISTEMA, usuario: str | None = None)
     compat = tmp_path / "compatdata" / "9931993"
     (compat / "pfx").mkdir(parents=True)
     (compat / "pfx" / "system.reg").write_text(sistema, encoding="utf-8")
-    (compat / "pfx" / "user.reg").write_text(
-        _usuario() if usuario is None else usuario, encoding="utf-8")
+    (compat / "pfx" / "user.reg").write_text(_usuario() if usuario is None else usuario,
+        encoding="utf-8")
     return compat
+
+
+_PODA = ks.podar_o_som(SISTEMA, _usuario(), VIVOS)
 
 
 class TestAPodaTiraSoOQueNaoExisteMais:
     def test_os_ausentes_e_os_nos_mortos_da_casa_saem_com_o_mapa(self) -> None:
-        poda = ks.podar_o_som(SISTEMA, _usuario(), VIVOS)
+        poda = _PODA
         for guid in (AUSENTE_1, AUSENTE_2, AUSENTE_3, CASA_MORTO, CASA_MORTO_CAPTURA):
-            assert _com_guid(poda.sistema, guid) == [], guid
+            assert _com_guid(poda.sistema, guid) == []
         assert poda.usuario is not None
         assert NO_MORTO not in poda.usuario and MONITOR_MORTO not in poda.usuario
         assert poda.podados == 5
 
     def test_os_vivos_a_placa_e_os_blocos_do_ks_ficam_byte_a_byte(self) -> None:
-        poda = ks.podar_o_som(SISTEMA, _usuario(), VIVOS)
-        for bloco in (
-            _endpoint("Render", DUALSENSE_VIVO, 1, "DualSense Wireless Controller"),
-            _endpoint("Render", PLACA, 1, "Áudio interno Estéreo"),
-            _endpoint("Render", CASA_VIVO, 1, "Alto-falante do Controle 1"),
-            _ks_velho(),
-        ):
+        poda = _PODA
+        for bloco in (_endpoint("Render", DUALSENSE_VIVO, 1, "DualSense Wireless Controller"),
+                _endpoint("Render", PLACA, 1, "Áudio interno Estéreo"),
+                _endpoint("Render", CASA_VIVO, 1, "Alto-falante do Controle 1"), _ks_velho()):
             assert bloco in poda.sistema
         assert poda.usuario is not None
         for fica in (_mapa(0, NO_DA_PLACA, PLACA), _mapa(0, NO_DO_CABO, DUALSENSE_VIVO),
-                     _mapa(0, NO_VIVO, CASA_VIVO)):
+                _mapa(0, NO_VIVO, CASA_VIVO)):
             assert fica in poda.usuario
 
     def test_a_chave_fora_do_som_com_devicestate_4_fica(self) -> None:
-        poda = ks.podar_o_som(SISTEMA, _usuario(), VIVOS)
+        poda = _PODA
         assert _fora() in poda.sistema
-
-    def test_o_no_vivo_da_casa_fica(self) -> None:
-        poda = ks.podar_o_som(SISTEMA, _usuario(), VIVOS)
-        assert _com_guid(poda.sistema, CASA_VIVO)
-        assert poda.usuario is not None and NO_VIVO in poda.usuario
-
-    def test_os_nos_mortos_se_acham_pelo_mapa_do_user_reg(self) -> None:
-        poda = ks.podar_o_som(SISTEMA, _usuario(), VIVOS)
-        assert _com_guid(poda.sistema, CASA_MORTO) == []
-        assert _com_guid(poda.sistema, CASA_MORTO_CAPTURA) == []
 
     def test_o_servidor_calado_poda_so_os_ausentes(self) -> None:
         poda = ks.podar_o_som(SISTEMA, _usuario(), None)
@@ -5768,7 +5164,7 @@ class TestAPodaTiraSoOQueNaoExisteMais:
         assert poda.usuario == _usuario()
 
     def test_o_padrao_que_aponta_para_um_podado_sai_e_o_do_vivo_fica(self) -> None:
-        poda = ks.podar_o_som(SISTEMA, _usuario(), VIVOS)
+        poda = _PODA
         assert poda.usuario is not None
         assert '"DefaultOutput"' not in poda.usuario
         assert f'"DefaultInput"="{{0.0.1.00000000}}.{DUALSENSE_VIVO.lower()}"' in poda.usuario
@@ -5780,26 +5176,31 @@ class TestAPodaTiraSoOQueNaoExisteMais:
         assert (poda.sistema, poda.usuario, poda.podados) == (sistema, usuario, 0)
 
 
+def _aplicar(compat: Path, carimbo: int = 1, **como: Any) -> Any:
+    return ks.aplicar(compat, controles=[], proc=compat.parent.parent / "proc", carimbo=carimbo,
+        **({"podar": True, "vivos": VIVOS} | como))
+
+
+def _reg(compat: Path, nome: str) -> str:
+    return (compat / "pfx" / nome).read_text(encoding="utf-8")
+
+
 class TestOCuradorPodaComAsMesmasTravas:
     def test_o_lancamento_poda_os_dois_registros_com_backup(self, tmp_path: Path) -> None:
         compat = _prefixo(tmp_path)
-        r = ks.aplicar(compat, controles=[], proc=tmp_path / "proc", carimbo=1,
-                       podar=True, vivos=VIVOS)
+        r = _aplicar(compat)
         assert (r.escreveu, r.podados) == (True, 5)
-        pfx = compat / "pfx"
-        assert (pfx / "system.reg.bak.hefesto-audio-ks").read_text(encoding="utf-8") == SISTEMA
-        assert (pfx / "user.reg.bak.hefesto-audio-ks").read_text(encoding="utf-8") == _usuario()
-        usuario = (pfx / "user.reg").read_text(encoding="utf-8")
+        assert _reg(compat, "system.reg.bak.hefesto-audio-ks") == SISTEMA
+        assert _reg(compat, "user.reg.bak.hefesto-audio-ks") == _usuario()
+        usuario = _reg(compat, "user.reg")
         assert NO_MORTO not in usuario and NO_VIVO in usuario
-        sistema = (pfx / "system.reg").read_text(encoding="utf-8")
+        sistema = _reg(compat, "system.reg")
         assert _com_guid(sistema, AUSENTE_1) == [] and _com_guid(sistema, CASA_VIVO)
 
     def test_o_segundo_lancamento_nao_tem_o_que_podar(self, tmp_path: Path) -> None:
         compat = _prefixo(tmp_path)
-        ks.aplicar(compat, controles=[], proc=tmp_path / "proc", carimbo=1,
-                   podar=True, vivos=VIVOS)
-        r = ks.aplicar(compat, controles=[], proc=tmp_path / "proc", carimbo=2,
-                       podar=True, vivos=VIVOS)
+        _aplicar(compat)
+        r = _aplicar(compat, 2)
         assert (r.escreveu, r.podados) == (False, 0)
 
     def test_com_o_wineserver_vivo_nada_se_escreve(self, tmp_path: Path) -> None:
@@ -5808,24 +5209,21 @@ class TestOCuradorPodaComAsMesmasTravas:
         proc.mkdir(parents=True)
         (proc / "comm").write_text("wineserver\n")
         (proc / "environ").write_bytes(f"WINEPREFIX={compat / 'pfx'}\0".encode())
-        r = ks.aplicar(compat, controles=[], proc=tmp_path / "proc", carimbo=1,
-                       podar=True, vivos=VIVOS)
+        r = _aplicar(compat)
         assert (r.motivo, r.escreveu, r.podados) == ("ocupado", False, 0)
-        assert (compat / "pfx" / "system.reg").read_text(encoding="utf-8") == SISTEMA
-        assert (compat / "pfx" / "user.reg").read_text(encoding="utf-8") == _usuario()
+        assert _reg(compat, "system.reg") == SISTEMA
+        assert _reg(compat, "user.reg") == _usuario()
         assert not list((compat / "pfx").glob("*.bak.hefesto-audio-ks"))
 
     def test_sem_podar_o_registro_do_som_fica_como_estava(self, tmp_path: Path) -> None:
         compat = _prefixo(tmp_path)
         r = ks.aplicar(compat, controles=[], proc=tmp_path / "proc", carimbo=1)
         assert r.podados == 0
-        sistema = (compat / "pfx" / "system.reg").read_text(encoding="utf-8")
-        assert _com_guid(sistema, AUSENTE_1)
-        assert (compat / "pfx" / "user.reg").read_text(encoding="utf-8") == _usuario()
+        assert _com_guid(_reg(compat, "system.reg"), AUSENTE_1)
+        assert _reg(compat, "user.reg") == _usuario()
 
-    def test_a_cli_do_lancamento_poda_e_diz_a_contagem(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_a_cli_do_lancamento_poda_e_diz_a_contagem(self, tmp_path: Path,
+            monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
         compat = _prefixo(tmp_path)
         monkeypatch.setattr(ks, "controles_do_registro", lambda *a, **k: [])
         monkeypatch.setattr(ks, "nos_vivos", lambda *a, **k: set(VIVOS))
@@ -5834,10 +5232,8 @@ class TestOCuradorPodaComAsMesmasTravas:
         assert "podados=5" in capsys.readouterr().out
 
     def test_a_lista_dos_vivos_le_sinks_e_sources(self) -> None:
-        respostas = {
-            "sinks": f'[{{"index": 1, "name": "{NO_VIVO}"}}]',
-            "sources": f'[{{"index": 2, "name": "{NO_VIVO}.monitor"}}]',
-        }
+        respostas = {"sinks": f'[{{"index": 1, "name": "{NO_VIVO}"}}]',
+            "sources": f'[{{"index": 2, "name": "{NO_VIVO}.monitor"}}]'}
         assert ks.nos_vivos(lambda argv: respostas[argv[-1]]) == {NO_VIVO, NO_VIVO + ".monitor"}
         assert ks.nos_vivos(lambda argv: None) is None
 
@@ -5849,17 +5245,14 @@ class TestOData4VelhoNaoMandaNoControleNovo:
         g += (28).to_bytes(2, "little") + d4
         blob = ",".join(f"{b:02x}" for b in bytes.fromhex("4800efbe01000000") + g)
         chave = f"{_RAIZ}\\\\Render\\\\{DUALSENSE_VIVO}\\\\Properties"
-        return (
-            f"[{chave}] 1\n"
-            f'"{{8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c}},2"=hex:{blob}\n'
-        )
+        return (f"[{chave}] 1\n" f'"{{8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c}},2"=hex:{blob}\n')
 
     def test_a_entrada_velha_do_mesmo_par_nao_e_colhida(self) -> None:
         novo = ks.Controle(pid=0x0CE6, bus=3, dev=28, usec=222)
         texto = _sistema(self._com_container((111).to_bytes(8, "little")))
         assert ks.data4_do_dono(texto, novo) == []
-        assert ks.variantes_de_data4(novo, ks.data4_do_dono(texto, novo)) == [
-            bytes(8), (222).to_bytes(8, "little")]
+        assert ks.variantes_de_data4(novo, ks.data4_do_dono(texto, novo)) == [bytes(8),
+            (222).to_bytes(8, "little")]
 
     def test_a_entrada_do_proprio_controle_continua_mandando(self) -> None:
         novo = ks.Controle(pid=0x0CE6, bus=3, dev=28, usec=222)
@@ -5896,10 +5289,7 @@ BYTES_POR_SEGUNDO = TAXA * tj.CANAIS * 2
 
 def _som_s20(segundos: float, nivel: float = 0.02, semente: int = 5) -> list[list[float]]:
     sorteio = random.Random(semente)
-    return [
-        [sorteio.gauss(0, nivel), sorteio.gauss(0, nivel)]
-        for _ in range(int(segundos * TAXA))
-    ]
+    return [[sorteio.gauss(0, nivel), sorteio.gauss(0, nivel)] for _ in range(int(segundos * TAXA))]
 
 
 def _estalo(quadros: list[list[float]], em_s: float, dura_s: float, forca: float = 0.7) -> None:
@@ -6005,14 +5395,9 @@ def _nenhum_processo(*_a: Any, **_k: Any) -> Any:
 
 
 def _tocador(servidor: _ServidorS20, relogio: _RelogioS20 | None = None) -> tj.TocadorDoEstalo:
-    tocador = tj.TocadorDoEstalo(
-        "hefesto_som_APARELHOTESTE",
-        o_jogo_toca=servidor,
-        argv_de=lambda _s, _r: [],
-        lancar=_nenhum_processo,
-        conferir=lambda _r: None,
-        relogio=relogio or _RelogioS20(),
-    )
+    tocador = tj.TocadorDoEstalo("hefesto_som_APARELHOTESTE", o_jogo_toca=servidor,
+        argv_de=lambda _s, _r: [], lancar=_nenhum_processo, conferir=lambda _r: None,
+        relogio=relogio or _RelogioS20())
     tocador.parar()
     return tocador
 
@@ -6036,9 +5421,8 @@ def test_com_o_jogo_tocando_no_no_o_estalo_cala(resposta: bool | None) -> None:
     tocador = _tocador(_ServidorS20(resposta))
     tocador.tocar(_um_recorte(dura_s=0.02))
     assert _drenar(tocador) == bytes(12 * tj.BYTES_DO_BLOCO)
-    assert tocador.contadores == {
-        "pedidos": 1, "tocados": 0, "calados_pelo_jogo": 1, "atrasados": 0,
-    }
+    assert tocador.contadores == {"pedidos": 1, "tocados": 0, "calados_pelo_jogo": 1,
+        "atrasados": 0}
 
 
 def test_o_recorte_que_nao_fecha_no_prazo_nao_toca() -> None:
@@ -6131,41 +5515,30 @@ def _esperar(condicao: Any, prazo_s: float = 3.0) -> bool:
 def test_o_tocador_de_pe_entrega_o_estalo_ao_no_e_sai_depois_da_folga() -> None:
     lancar = _Lancador()
     sink = "hefesto_som_APARELHOTESTE"
-    tocador = tj.TocadorDoEstalo(
-        sink,
-        o_jogo_toca=_ServidorS20(False),
-        argv_de=lambda s, r: ["tocador-de-mentira", s, r],
-        lancar=lancar,
-        conferir=lambda _r: sink,
-        folga_s=0.3,
-    )
+    tocador = tj.TocadorDoEstalo(sink, o_jogo_toca=_ServidorS20(False), argv_de=lambda s,
+        r: ["tocador-de-mentira", s, r], lancar=lancar, conferir=lambda _r: sink, folga_s=0.3)
     recorte = _um_recorte(dura_s=0.4)
     try:
         tocador.tocar(recorte)
         assert _esperar(lambda: lancar.procs and recorte.pcm in bytes(lancar.procs[0].recebido))
         assert lancar.argvs == [["tocador-de-mentira", sink, tj.rotulo_do_estalo(sink)]]
-        assert _esperar(lambda: tocador._proc is None), "sem tiro, o tocador sai depois da folga"
+        assert _esperar(lambda: tocador._proc is None)
     finally:
         tocador.parar()
 
 
 def test_o_tocador_ligado_a_outro_no_morre_e_fica_recusado() -> None:
     lancar = _Lancador()
-    tocador = tj.TocadorDoEstalo(
-        "hefesto_som_APARELHOTESTE",
-        o_jogo_toca=_ServidorS20(False),
-        argv_de=lambda s, r: ["tocador-de-mentira"],
-        lancar=lancar,
-        conferir=lambda _r: "a_caixa_da_sala",
-        folga_s=5.0,
-    )
+    tocador = tj.TocadorDoEstalo("hefesto_som_APARELHOTESTE", o_jogo_toca=_ServidorS20(False),
+        argv_de=lambda s, r: ["tocador-de-mentira"], lancar=lancar,
+        conferir=lambda _r: "a_caixa_da_sala", folga_s=5.0)
     try:
         tocador.tocar(_um_recorte(dura_s=0.02))
         assert _esperar(lambda: tocador.recusado)
         assert _esperar(lambda: tocador._proc is None)
         tocador.tocar(_um_recorte(dura_s=0.02))
         time.sleep(0.2)
-        assert len(lancar.procs) == 1, "recusado, o tocador não sobe de novo"
+        assert len(lancar.procs) == 1
     finally:
         tocador.parar()
 
@@ -6179,8 +5552,8 @@ def test_o_comando_mira_o_no_do_controle_e_nunca_cai_na_saida_padrao() -> None:
     pw = tj.argv_do_estalo(sink, rotulo, serial=77, achar=_so("pw-cat", "pacat"))
     assert pw[0] == "pw-cat" and "--target=77" in pw and "--channels=2" in pw
     propriedades = pw[pw.index("-P") + 1]
-    for p in ("node.dont-fallback=true", "node.dont-reconnect=true",
-              f"node.name={rotulo}", "state.restore-target=false"):
+    for p in ("node.dont-fallback=true", "node.dont-reconnect=true", f"node.name={rotulo}",
+            "state.restore-target=false"):
         assert p in propriedades
     pa = tj.argv_do_estalo(sink, rotulo, serial=None, achar=_so("pw-cat", "pacat"))
     assert pa[0] == "pacat" and f"--device={sink}" in pa
@@ -6302,12 +5675,10 @@ class _AltoFalante:
 
 
 class _MesaS20:
-    def __init__(
-        self, monkeypatch: pytest.MonkeyPatch, jogadores: tuple[str, ...], receita: tv.Receita
-    ) -> None:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, jogadores: tuple[str, ...],
+            receita: tv.Receita) -> None:
         monkeypatch.setattr(tv, "receita_ativa", lambda _d: receita)
-        monkeypatch.setattr(
-            tv, "escolhas_ativas",
+        monkeypatch.setattr(tv, "escolhas_ativas",
             lambda _d: {u.replace(":", "").lower(): "do_estilo" for u in jogadores})
         self.leitores = {uniq: _Leitor() for uniq in jogadores[1:]}
         self.pads = {uniq: _Pad() for uniq in jogadores}
@@ -6345,9 +5716,7 @@ class _MesaS20:
 
     def estalo(self, atraso_s: float = 0.08) -> tj.Recorte:
         recorte = tj.Recorte(self.agora + atraso_s)
-        self.ouvido.estalos.append(
-            tj.Transiente(self.agora + atraso_s, "centro", 0.8, recorte)
-        )
+        self.ouvido.estalos.append(tj.Transiente(self.agora + atraso_s, "centro", 0.8, recorte))
         self.tique(atraso_s)
         return recorte
 
@@ -6361,14 +5730,14 @@ def test_com_um_controle_o_recorte_vai_ao_alto_falante_dele(
     mesa = _MesaS20(monkeypatch, (P1_S20,), _NO_CONTROLE)
     recorte = mesa.estalo()
     assert mesa.alto_falante.estalos == [(P1_S20, recorte)]
-    assert mesa.ouvido.comecou >= 1, "a receita do som no controle sobe o ouvido"
-    assert mesa.alto_falante.toques == [], "sem o lado do som, o estalo não vira toque"
+    assert mesa.ouvido.comecou >= 1
+    assert mesa.alto_falante.toques == []
 
 
 def test_com_quatro_o_recorte_vai_so_a_quem_atirou(monkeypatch: pytest.MonkeyPatch) -> None:
     mesa = _MesaS20(monkeypatch, QUATRO, _NO_CONTROLE)
     mesa.estalo()
-    assert mesa.alto_falante.estalos == [], "sem disparo o estalo não tem dono"
+    assert mesa.alto_falante.estalos == []
     for uniq in (P2_S20, P4):
         mesa.gatilho(uniq, 255)
         mesa.tique()
@@ -6394,9 +5763,7 @@ def test_no_modo_nativo_o_recorte_nao_toca(monkeypatch: pytest.MonkeyPatch) -> N
     assert mesa.alto_falante.estalos == []
 
 
-def test_nasce_desligado_sem_a_receita_nada_toca_nem_ouve(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_nasce_desligado_sem_a_receita_nada_toca_nem_ouve(monkeypatch: pytest.MonkeyPatch) -> None:
     mesa = _MesaS20(monkeypatch, (P1_S20,), tv.Receita(vibracao_por_tiro=True))
     mesa.estalo()
     assert mesa.alto_falante.estalos == []
@@ -6415,11 +5782,8 @@ def test_o_lado_do_som_sem_o_som_no_controle_nao_toca_o_recorte(
 
 def test_o_ouvido_recorta_so_quando_a_receita_pede_o_som_no_controle() -> None:
     pedido = {"recortar": False}
-    ouvido = tj.OuvidoDoJogo(
-        lambda: True,
-        achar_o_fluxo=lambda: None,
-        recortar=lambda: pedido["recortar"],
-    )
+    ouvido = tj.OuvidoDoJogo(lambda: True, achar_o_fluxo=lambda: None,
+        recortar=lambda: pedido["recortar"])
     ouvido.uma_volta()
     assert ouvido.detector.recortar is False
     pedido["recortar"] = True
@@ -6450,14 +5814,28 @@ def recuo(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> _RelogioS21:
     return relogio
 
 
+def _sobe_o_som(runner: Any) -> bool:
+    return af.SinkVirtualPipeWire(uniq=DELE, runner=runner).iniciar()
+
+
+def _sobe_o_mic(runner: Any) -> bool:
+    return bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=runner).iniciar()
+
+
+def _mudo_em_recuo(monkeypatch: pytest.MonkeyPatch) -> Any:
+    run = _RunDoServidorMudo(espera_s=1.0)
+    monkeypatch.setattr(subprocess, "run", run)
+    _estoura_pela_porta()
+    return run
+
+
 def _estoura_pela_porta(argv: list[str] | None = None, prazo: float = 5.0) -> None:
     def _estoura(pedido: list[str], **opcoes: Any) -> Any:
         raise subprocess.TimeoutExpired(pedido, opcoes["timeout"])
 
-    with patch.object(porta_do_som.subprocess, "run", _estoura), patch.object(
-        porta_do_som.shutil, "which", lambda nome: f"/usr/bin/{nome}"
-    ), contextlib.suppress(subprocess.TimeoutExpired):
-        porta_do_som.rodar_o_comando_do_som(argv or ["pactl", "info"], prazo=prazo)
+    with patch.object(ps.subprocess, "run", _estoura), patch.object(ps.shutil, "which",
+            _usr_bin), contextlib.suppress(subprocess.TimeoutExpired):
+        ps.rodar_o_comando_do_som(argv or ["pactl", "info"], prazo=prazo)
 
 
 def _nunca(_argv: list[str]) -> bool:
@@ -6504,19 +5882,17 @@ def _resposta(stdout: str, rc: int = 0) -> subprocess.CompletedProcess[str]:
     return subprocess.CompletedProcess(["pactl"], rc, stdout=stdout, stderr="")
 
 
-def test_dois_ciclos_com_o_load_module_estourando_fazem_um_load_module(
-    recuo: _RelogioS21,
-) -> None:
+def test_dois_ciclos_com_o_load_module_estourando_fazem_um_load_module(recuo: _RelogioS21) -> None:
     pactl = _Pactl(trava=_sempre)
-    assert af.SinkVirtualPipeWire(uniq=DELE, runner=pactl).iniciar() is False
+    assert _sobe_o_som(pactl) is False
     assert bt.pactl_mudo() is True
     recuo.agora += 1.0
-    assert af.SinkVirtualPipeWire(uniq=DELE, runner=pactl).iniciar() is False
-    assert pactl.verbos() == ["list"], pactl.verbos()
+    assert _sobe_o_som(pactl) is False
+    assert pactl.verbos() == ["list"]
 
     recuo.agora += 10.0
-    assert af.SinkVirtualPipeWire(uniq=DELE, runner=pactl).iniciar() is False
-    assert pactl.verbos() == ["list", "info"], pactl.verbos()
+    assert _sobe_o_som(pactl) is False
+    assert pactl.verbos() == ["list", "info"]
     assert "load-module" not in pactl.verbos()
     assert bt.PACTL.espera_s == 10.0
 
@@ -6525,8 +5901,8 @@ def test_vencido_o_recuo_a_sondagem_vem_antes_do_load(recuo: _RelogioS21) -> Non
     pactl = _Pactl(trava=_sempre)
     _estoura_pela_porta()
     recuo.agora += bt.RECUO_PISO_S
-    assert af.SinkVirtualPipeWire(uniq=DELE, runner=pactl).iniciar() is False
-    assert pactl.verbos() == ["info"], "o load-module saiu sem a sondagem responder"
+    assert _sobe_o_som(pactl) is False
+    assert pactl.verbos() == ["info"]
     assert bt.PACTL.espera_s == 10.0
 
     recuo.agora += 10.0
@@ -6539,39 +5915,32 @@ def test_vencido_o_recuo_a_sondagem_vem_antes_do_load(recuo: _RelogioS21) -> Non
 
 def test_sem_recuo_nenhum_o_load_module_sai_sem_sondagem(recuo: _RelogioS21) -> None:
     pactl = _Pactl()
-    assert af.SinkVirtualPipeWire(uniq=DELE, runner=pactl).iniciar() is True
+    assert _sobe_o_som(pactl) is True
     assert pactl.verbos() == ["list", "load-module", "--format=json"]
 
 
-def test_estado_com_o_servidor_mudo_responde_nao_sei_sem_perguntar(
-    recuo: _RelogioS21,
-) -> None:
+def test_estado_com_o_servidor_mudo_responde_nao_sei_sem_perguntar(recuo: _RelogioS21) -> None:
     pactl = _Pactl()
     no = af.SinkVirtualPipeWire(uniq=DELE, runner=pactl)
     no._module_id = "77"
     _estoura_pela_porta()
     assert no.estado() is None
-    assert pactl.chamadas == [], "o estado perguntou ao servidor em recuo"
+    assert pactl.chamadas == []
     recuo.agora += bt.RECUO_PISO_S
     no.estado()
     assert pactl.verbos() == ["list"]
 
 
 def test_o_primeiro_prazo_da_rota_para_a_rota_inteira(recuo: _RelogioS21) -> None:
-    rota = af.RotaDoNo(
-        True,
-        sink="alsa_output.usb-duble",
-        por_onde=af.POR_CABO,
-        fonte=af.FONTE_MIX,
-        monitor_do_mix="alsa_output.pci-duble.monitor",
-    )
+    rota = af.RotaDoNo(True, sink="alsa_output.usb-duble", por_onde=af.POR_CABO, fonte=af.FONTE_MIX,
+        monitor_do_mix="alsa_output.pci-duble.monitor")
     assert len(af.argv_das_rotas(af.nome_do_sink(DELE), rota)) == 2
     pactl = _Pactl(trava=_so_o("module-loopback"))
     sem_caixa = SimpleNamespace(subir=lambda: False, descer=lambda: None, motivo="dublê")
     no = af.SinkVirtualPipeWire(uniq=DELE, runner=pactl, rota=rota, caixa=lambda **_p: sem_caixa)
     assert no.iniciar() is True
     loopbacks = [argv for argv in pactl.chamadas if "module-loopback" in argv]
-    assert len(loopbacks) == 1, "o segundo loopback foi para a fila do servidor mudo"
+    assert len(loopbacks) == 1
     assert bt.pactl_mudo() is True
 
 
@@ -6579,10 +5948,10 @@ def test_as_leituras_da_rota_esperam_o_servidor(recuo: _RelogioS21) -> None:
     pactl = _Pactl()
     _estoura_pela_porta()
     assert af.sink_do_controle(DELE, [DELE], runner=pactl) == ""
-    assert af.monitor_da_saida_padrao(runner=pactl) is None, "recuo é «não sei», não «sem mix»"
+    assert af.monitor_da_saida_padrao(runner=pactl) is None
     rota = af.rota_do_no(DELE, af.TRANSPORTE_CABO, (DELE,), fonte=af.FONTE_MIX, runner=pactl)
     assert rota.tem_rota is False
-    assert pactl.chamadas == [], "a rota perguntou ao servidor em recuo"
+    assert pactl.chamadas == []
 
 
 def test_o_rodar_do_som_anota_o_prazo_e_a_resposta(
@@ -6598,7 +5967,7 @@ def test_o_rodar_do_som_anota_o_prazo_e_a_resposta(
 
     monkeypatch.setattr(subprocess, "run", _run)
     assert af.rodar_pactl(["pactl", "list", "sinks", "short"]) is None
-    assert bt.pactl_mudo() is True, "o prazo estourado no `_rodar` do som não entrou no recuo"
+    assert bt.pactl_mudo() is True
 
     recuo.agora += bt.RECUO_PISO_S
     respostas.append(_resposta("1\thefesto_som_00005c\n"))
@@ -6606,26 +5975,20 @@ def test_o_rodar_do_som_anota_o_prazo_e_a_resposta(
     assert bt.PACTL.espera_s == 0.0
 
 
-def test_prazo_estourado_no_som_cala_o_microfone_no_ciclo_seguinte(
-    recuo: _RelogioS21,
-) -> None:
+def test_prazo_estourado_no_som_cala_o_microfone_no_ciclo_seguinte(recuo: _RelogioS21) -> None:
     som = _Pactl(trava=_so_o("load-module"))
-    assert af.SinkVirtualPipeWire(uniq=DELE, runner=som).iniciar() is False
+    assert _sobe_o_som(som) is False
     mic = _Pactl()
-    source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=mic)
-    assert source.iniciar() is False
-    assert mic.chamadas == [], "o microfone perguntou ao servidor que o som acabou de ver mudo"
+    assert _sobe_o_mic(mic) is False
+    assert mic.chamadas == []
 
 
-def test_prazo_estourado_no_microfone_cala_o_som_no_ciclo_seguinte(
-    recuo: _RelogioS21,
-) -> None:
+def test_prazo_estourado_no_microfone_cala_o_som_no_ciclo_seguinte(recuo: _RelogioS21) -> None:
     mic = _Pactl(trava=_so_o("modules"))
-    source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=mic)
-    assert source.iniciar() is False
+    assert _sobe_o_mic(mic) is False
     som = _Pactl()
-    assert af.SinkVirtualPipeWire(uniq=DELE, runner=som).iniciar() is False
-    assert som.chamadas == [], "o som perguntou ao servidor que o microfone acabou de ver mudo"
+    assert _sobe_o_som(som) is False
+    assert som.chamadas == []
 
 
 def test_prazo_estourado_no_volume_cala_o_microfone_e_o_som(
@@ -6634,25 +5997,22 @@ def test_prazo_estourado_no_volume_cala_o_microfone_e_o_som(
     monkeypatch.setattr(subprocess, "run", _RunDoServidorMudo(espera_s=0.0))
     assert ac.volume_da_captura(fonte=CANAL_DELE) is None
     mic, som = _Pactl(), _Pactl()
-    source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=mic)
-    assert source.iniciar() is False
-    assert af.SinkVirtualPipeWire(uniq=DELE, runner=som).iniciar() is False
-    assert mic.chamadas == [], "o microfone perguntou ao servidor que o volume viu mudo"
-    assert som.chamadas == [], "o som perguntou ao servidor que o volume viu mudo"
+    assert _sobe_o_mic(mic) is False
+    assert _sobe_o_som(som) is False
+    assert mic.chamadas == []
+    assert som.chamadas == []
 
 
 def test_em_recuo_a_fonte_do_uniq_volta_na_hora(
     recuo: _RelogioS21, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    run = _RunDoServidorMudo(espera_s=1.0)
-    monkeypatch.setattr(subprocess, "run", run)
-    _estoura_pela_porta()
+    run = _mudo_em_recuo(monkeypatch)
     ac.fonte_de_captura_do_uniq(DELE)
     comeco = time.monotonic()
     assert ac.fonte_de_captura_do_uniq(DELE) is None
     gasto = time.monotonic() - comeco
-    assert gasto < 0.3, f"a fonte do uniq esperou {gasto:.2f} s pelo servidor em recuo"
-    assert run.chamadas == [], "a fonte do uniq perguntou ao servidor em recuo"
+    assert gasto < 0.3
+    assert run.chamadas == []
 
 
 _PERGUNTAS_DO_VOLUME: list[tuple[str, Callable[[], object], object]] = [
@@ -6667,23 +6027,14 @@ _PERGUNTAS_DO_VOLUME: list[tuple[str, Callable[[], object], object]] = [
 ]
 
 
-@pytest.mark.parametrize(
-    ("nome", "pergunta", "nao_sei"),
-    _PERGUNTAS_DO_VOLUME,
-    ids=[nome for nome, _p, _n in _PERGUNTAS_DO_VOLUME],
-)
-def test_em_recuo_toda_pergunta_do_volume_devolve_o_nao_sei_sem_perguntar(
-    recuo: _RelogioS21,
-    monkeypatch: pytest.MonkeyPatch,
-    nome: str,
-    pergunta: Callable[[], object],
-    nao_sei: object,
-) -> None:
-    run = _RunDoServidorMudo(espera_s=1.0)
-    monkeypatch.setattr(subprocess, "run", run)
-    _estoura_pela_porta()
+@pytest.mark.parametrize(("nome", "pergunta", "nao_sei"), _PERGUNTAS_DO_VOLUME,
+    ids=[nome for nome, _p, _n in _PERGUNTAS_DO_VOLUME])
+def test_em_recuo_toda_pergunta_do_volume_devolve_o_nao_sei_sem_perguntar(recuo: _RelogioS21,
+        monkeypatch: pytest.MonkeyPatch, nome: str, pergunta: Callable[[], object],
+        nao_sei: object) -> None:
+    run = _mudo_em_recuo(monkeypatch)
     assert pergunta() is nao_sei
-    assert run.chamadas == [], f"{nome} perguntou ao servidor em recuo"
+    assert run.chamadas == []
 
 
 def test_em_recuo_a_pergunta_segurada_nao_vira_aviso(
@@ -6704,7 +6055,7 @@ def test_em_recuo_a_pergunta_segurada_nao_vira_aviso(
     assert ac.fonte_de_captura_do_controle() is None
     assert avisos == ["audio_fonte_do_controle_falhou"]
     assert ac.fonte_de_captura_do_controle() is None
-    assert avisos == ["audio_fonte_do_controle_falhou"], "a pergunta segurada virou aviso"
+    assert avisos == ["audio_fonte_do_controle_falhou"]
     assert depuracoes == ["audio_fonte_do_controle_falhou"]
 
 
@@ -6721,7 +6072,7 @@ def test_vencido_o_recuo_so_a_resposta_de_verdade_zera(
     recuo.agora += bt.RECUO_PISO_S
     respostas.append(_resposta("", rc=1))
     assert ac.volume_da_captura(fonte=CANAL_DELE) is None
-    assert bt.PACTL.espera_s == bt.RECUO_PISO_S, "rc≠0 zerou o recuo sem o servidor responder"
+    assert bt.PACTL.espera_s == bt.RECUO_PISO_S
     respostas.append(_resposta("Volume: front-left: 32768 /  50% / -18,06 dB"))
     assert ac.volume_da_captura(fonte=CANAL_DELE) == 50
     assert bt.PACTL.espera_s == 0.0
@@ -6746,9 +6097,9 @@ def test_a_source_sem_runner_nao_carrega_modulo_no_servidor_de_verdade(
     descarregou = bt.descarregar_modulo("536870999")
 
     escritas = [argv for argv in chegaram if "load-module" in argv or "unload-module" in argv]
-    assert escritas == [], f"a suíte carregou ou descarregou módulo no servidor: {escritas}"
+    assert escritas == []
     assert descarregou is False
-    assert ["pactl", "list", "modules", "short"] in chegaram, "a guarda comeu a LEITURA"
+    assert ["pactl", "list", "modules", "short"] in chegaram
 
 
 def test_o_recuo_do_processo_fica_sujo_dentro_de_um_teste() -> None:
@@ -6757,7 +6108,7 @@ def test_o_recuo_do_processo_fica_sujo_dentro_de_um_teste() -> None:
 
 
 def test_e_o_teste_seguinte_nasce_com_o_recuo_zerado() -> None:
-    assert bt.PACTL.espera_s == 0.0, "o recuo sujo do teste anterior chegou a este"
+    assert bt.PACTL.espera_s == 0.0
     assert bt.pactl_mudo() is False
 
 
@@ -6769,38 +6120,36 @@ def _linhas(diario: list[dict[str, Any]], evento: str) -> list[dict[str, Any]]:
 
 
 def test_o_pactl_mudo_diz_quem_chamou_quanto_esperou_e_o_voltou_quanto_durou(
-    recuo: _RelogioS21, som_de_mentira: Any, monkeypatch: pytest.MonkeyPatch
+    recuo: _RelogioS21, som_sem_retrato: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    pedidos, _escritas = som_de_mentira
-    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
-
+    pedidos = som_sem_retrato
     def _demora_e_estoura(argv: list[str], **opcoes: Any) -> Any:
         pedidos.append((list(argv), opcoes))
         time.sleep(0.05)
         raise subprocess.TimeoutExpired(argv, opcoes["timeout"])
 
-    monkeypatch.setattr(porta_do_som.subprocess, "run", _demora_e_estoura)
+    monkeypatch.setattr(ps.subprocess, "run", _demora_e_estoura)
     pedido = ["pactl", "set-sink-volume", "hefesto_som_00005c", "50%"]
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         fio = threading.Thread(target=af.rodar_pactl, args=(pedido,), name="som-radio-de-mentira")
         fio.start()
         fio.join(5)
         assert rs.ler_do_servidor(["pactl", "info"]) is None
         assert ac.volume_da_captura(fonte="hefesto_mic_00005c") is None
-        assert len(pedidos) == 1, "o pedido no tempo do recuo abriu o processo"
+        assert len(pedidos) == 1
         recuo.agora += bt.RECUO_PISO_S + 2.0
 
         def _responde(argv: list[str], **opcoes: Any) -> Any:
             pedidos.append((list(argv), opcoes))
             return subprocess.CompletedProcess(argv, 0, stdout="Server Name: x\n", stderr="")
 
-        monkeypatch.setattr(porta_do_som.subprocess, "run", _responde)
+        monkeypatch.setattr(ps.subprocess, "run", _responde)
         assert rs.ler_do_servidor(["pactl", "info"]) == "Server Name: x\n"
     (mudo,) = _linhas(diario, "pactl_mudo")
     assert O_PACTL_MUDO_DIZ_O_VERBO_E_NUNCA_O_NO
-    assert mudo["comando"] == "set-sink-volume", "o nó, com a marca do aparelho, foi ao diário"
+    assert mudo["comando"] == "set-sink-volume"
     assert mudo["prazo_s"] == af._TIMEOUT_PACTL_S
-    assert 0.05 <= mudo["esperou_s"] < mudo["prazo_s"], "o esperou_s não é o medido"
+    assert 0.05 <= mudo["esperou_s"] < mudo["prazo_s"]
     assert mudo["no_ar"] == 1
     assert mudo["fio"] == "som-radio-de-mentira"
     assert mudo["espera_s"] == bt.RECUO_PISO_S
@@ -6820,26 +6169,25 @@ def test_o_estouro_conta_quantos_comandos_esperavam_junto(
         solta.wait(5)
         return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
 
-    monkeypatch.setattr(porta_do_som.subprocess, "run", _run)
-    lista = threading.Thread(
-        target=porta_do_som.rodar_o_comando_do_som,
+    monkeypatch.setattr(ps.subprocess, "run", _run)
+    lista = threading.Thread(target=ps.rodar_o_comando_do_som,
         args=(["pactl", "list", "sinks", "short"],), kwargs={"prazo": 5.0}, name="lista-de-mentira")
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         lista.start()
         prazo = time.monotonic() + 5
-        while porta_do_som.comandos_no_ar() < 1 and time.monotonic() < prazo:
+        while ps.comandos_no_ar() < 1 and time.monotonic() < prazo:
             time.sleep(0.005)
         with pytest.raises(subprocess.TimeoutExpired):
-            porta_do_som.rodar_o_comando_do_som(["pactl", "info"], prazo=1.0)
+            ps.rodar_o_comando_do_som(["pactl", "info"], prazo=1.0)
         solta.set()
         lista.join(5)
     (mudo,) = _linhas(diario, "pactl_mudo")
     assert (mudo["comando"], mudo["no_ar"], mudo["prazo_s"]) == ("info", 2, 1.0)
-    assert porta_do_som.comandos_no_ar() == 0
+    assert ps.comandos_no_ar() == 0
 
 
 def test_o_silencio_conta_do_primeiro_estouro_e_o_seguinte_nasce_limpo(recuo: _RelogioS21) -> None:
-    with structlog.testing.capture_logs() as diario:
+    with capture_logs() as diario:
         _estoura_pela_porta()
         assert bt.pactl_mudo() is True
         recuo.agora += bt.RECUO_PISO_S
@@ -6853,8 +6201,8 @@ def test_o_silencio_conta_do_primeiro_estouro_e_o_seguinte_nasce_limpo(recuo: _R
     primeiro, segundo = _linhas(diario, "pactl_voltou")
     assert (primeiro["mudo_por_s"], primeiro["recusou"]) == (bt.RECUO_PISO_S + 3.0, 2)
     assert (segundo["mudo_por_s"], segundo["recusou"]) == (1.0, 0)
-    assert [linha["espera_s"] for linha in _linhas(diario, "pactl_mudo")] == [
-        bt.RECUO_PISO_S, 2 * bt.RECUO_PISO_S, bt.RECUO_PISO_S]
+    assert [linha["espera_s"] for linha in _linhas(diario, "pactl_mudo")] == [bt.RECUO_PISO_S,
+        2 * bt.RECUO_PISO_S, bt.RECUO_PISO_S]
 
 
 @pytest.mark.parametrize(
@@ -6871,16 +6219,16 @@ def test_a_leitura_do_retrato_e_o_volume_passam_pela_porta(
     quem: str, pedir: Callable[[], object], prazo: float,
 ) -> None:
     vistos: list[tuple[int, float]] = []
-    monkeypatch.setattr(retrato_do_som, "responder", lambda _argv: None)
+    _sem_retrato(monkeypatch)
 
     def _estoura(argv: list[str], **opcoes: Any) -> Any:
-        vistos.append((porta_do_som.comandos_no_ar(), opcoes["timeout"]))
+        vistos.append((ps.comandos_no_ar(), opcoes["timeout"]))
         raise subprocess.TimeoutExpired(argv, opcoes["timeout"])
 
-    monkeypatch.setattr(porta_do_som.subprocess, "run", _estoura)
-    with structlog.testing.capture_logs() as diario:
+    monkeypatch.setattr(ps.subprocess, "run", _estoura)
+    with capture_logs() as diario:
         assert pedir() is None
-    assert vistos == [(1, prazo)], f"{quem} abriu o pactl por fora da porta"
+    assert vistos == [(1, prazo)]
     (mudo,) = _linhas(diario, "pactl_mudo")
     assert mudo["prazo_s"] == prazo and mudo["fio"] == threading.current_thread().name
 
@@ -6890,7 +6238,7 @@ def test_so_a_porta_anota_o_prazo_vencido_e_sempre_com_os_campos() -> None:
         str(arquivo.relative_to(RAIZ_S17))
         for arquivo in RAIZ_S17.rglob("*.py")
         if re.search(r"\.estourou\(", arquivo.read_text(encoding="utf-8")))
-    assert anotam == ["integrations/porta_do_som.py"], anotam
+    assert anotam == ["integrations/porta_do_som.py"]
     assinatura = inspect.signature(bt.RecuoDoPactl.estourou)
     obrigatorios = {
         nome for nome, p in assinatura.parameters.items()
@@ -6914,7 +6262,7 @@ def test_so_a_porta_anota_o_prazo_vencido_e_sempre_com_os_campos() -> None:
 )
 def test_o_comando_do_diario_nunca_leva_o_nome_do_no(argv: list[str], comando: str) -> None:
     assert O_PACTL_MUDO_DIZ_O_VERBO_E_NUNCA_O_NO
-    assert porta_do_som.comando_do_som(argv) == comando
+    assert ps.comando_do_som(argv) == comando
 
 
 SRC = RAIZ / "src" / "hefesto_dualsense4unix"
@@ -6977,7 +6325,6 @@ O_NO_NASCE_NO_MAXIMO_A_CEM = "D-2112-OS-NOS-INTERNOS-NASCEM-SEM-MEMORIA-E-O-DE-Q
 
 
 class _ServidorQueRepoe:
-
     def __init__(self, pct: int, *, tipo: str = "sinks", canais: int = 2) -> None:
         self.pct, self.tipo, self.canais, self.nome = pct, tipo, canais, ""
         self.chamadas: list[list[str]] = []
@@ -6989,7 +6336,7 @@ class _ServidorQueRepoe:
             return "536870912\n"
         if list(argv) == list(_json(self.tipo)) and self.nome:
             canal = {"value": round(65536 * self.pct / 100), "value_percent": f"{self.pct}%",
-                     "db": "0.00 dB"}
+                "db": "0.00 dB"}
             return json.dumps([{"index": 70, "name": self.nome, "properties": {},
                                 "volume": {f"c{n}": dict(canal) for n in range(self.canais)}}])
         return ""
@@ -6999,25 +6346,7 @@ class _ServidorQueRepoe:
                                                        ["pactl", "set-source-volume"])]
 
 
-class _FilhoQueFica:
-    pid = 9
-
-    def poll(self) -> int | None:
-        return None
-
-    def terminate(self) -> None:
-        return None
-
-    def kill(self) -> None:
-        return None
-
-    def wait(self, timeout: float | None = None) -> int:
-        return 0
-
-
 def _os_internos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
-    from hefesto_dualsense4unix.integrations import energia_do_som, microfone_filtrado
-
     lancados, raiz = _lacos_que_anotam(tmp_path, monkeypatch)
     assert Lacos("nascimento-de-ensaio", raiz=raiz).ligar("x1", captura="mic", destino="tv")
     (laco,) = lancados
@@ -7048,8 +6377,6 @@ def _os_internos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, s
 
 
 def _os_de_quem_usa() -> dict[str, str]:
-    from hefesto_dualsense4unix.integrations import microfone_filtrado
-
     filtro = microfone_filtrado.conf_do_filtro(canal.nome_do_canal(DELE), "Microfone")
     return {
         "alto-falante": af.propriedades_do_sink("Alto-falante", DELE),
@@ -7059,40 +6386,36 @@ def _os_de_quem_usa() -> dict[str, str]:
     }
 
 
-@pytest.mark.usefixtures("_sem_familia_de_teste")
+@_SEM_FAMILIA
 class TestNenhumNoDoProdutoRenasceAcimaDeCem:
-    def test_os_internos_nascem_sem_memoria_e_os_de_quem_usa_guardam_a_dele(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_os_internos_nascem_sem_memoria_e_os_de_quem_usa_guardam_a_dele(self, tmp_path: Path,
+            monkeypatch: pytest.MonkeyPatch) -> None:
         assert O_NO_NASCE_NO_MAXIMO_A_CEM
         internos = _os_internos(tmp_path, monkeypatch)
         sem_a_marca = [n for n, texto in internos.items()
                        if not texto or not all(m in texto for m in bt.SEM_MEMORIA)]
-        assert not sem_a_marca, f"nasce com o volume de outro dia: {sem_a_marca}"
-        com_a_marca = [n for n, texto in _os_de_quem_usa().items()
-                       if any(m in texto for m in bt.SEM_MEMORIA)]
-        assert not com_a_marca, f"perde a escolha de quem usa a cada religar: {com_a_marca}"
+        assert not sem_a_marca
+        com_a_marca = [
+            n for n, texto in _os_de_quem_usa().items() if any(m in texto for m in bt.SEM_MEMORIA)]
+        assert not com_a_marca
 
-    def test_o_alto_falante_que_renasce_acima_de_cem_desce_a_cem_uma_vez(
-        self, recuo: _RelogioS21
-    ) -> None:
+    def test_o_alto_falante_que_renasce_acima_de_cem_desce_a_cem_uma_vez(self,
+            recuo: _RelogioS21) -> None:
         assert O_NO_NASCE_NO_MAXIMO_A_CEM
         servidor = _ServidorQueRepoe(150)
-        with structlog.testing.capture_logs() as diario:
-            assert af.SinkVirtualPipeWire(uniq=DELE, runner=servidor).iniciar()
+        with capture_logs() as diario:
+            assert _sobe_o_som(servidor)
         nome = af.nome_do_sink(DELE)
         assert servidor.volumes_pedidos() == [["pactl", "set-sink-volume", nome, "100%", "100%"]]
         (linha,) = [d for d in diario if d["event"] == "som_no_nasceu_acima_de_cem"]
         assert linha["no"] == nome and linha["volumes"] == [150, 150] and DELE not in str(linha)
 
-    def test_a_fonte_e_a_voz_que_renascem_acima_de_cem_descem_a_cem(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        from hefesto_dualsense4unix.integrations import microfone_filtrado
+    def test_a_fonte_e_a_voz_que_renascem_acima_de_cem_descem_a_cem(self, tmp_path: Path,
+            monkeypatch: pytest.MonkeyPatch) -> None:
 
         assert O_NO_NASCE_NO_MAXIMO_A_CEM
         monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-        monkeypatch.setattr(bt.shutil, "which", lambda n: f"/usr/bin/{n}")
+        monkeypatch.setattr(bt.shutil, "which", _usr_bin)
         monkeypatch.setattr(bt, "_orfaos_se_o_pactl_responde", lambda _f: [])
         monkeypatch.setattr(bt, "_ESPERA_PELA_FIFO_S", 0.0)
         monkeypatch.setattr(bt.SourceVirtualPipeWire, "_abrir_fifo", lambda self: True)
@@ -7100,14 +6423,14 @@ class TestNenhumNoDoProdutoRenasceAcimaDeCem:
         servidor = _ServidorQueRepoe(150, tipo="sources", canais=1)
         servidor.nome = nome
         fonte = bt.SourceVirtualPipeWire(nome=nome, descricao="Microfone", runner=servidor,
-                                         lancar=lambda _a: _FilhoQueFica())
+            lancar=lambda _a: _Processo())
         try:
             assert fonte.iniciar()
         finally:
             fonte.parar()
         assert servidor.volumes_pedidos() == [["pactl", "set-source-volume", nome, "100%"]]
         voz = _ServidorQueRepoe(150, tipo="sources", canais=1)
-        voz.nome = microfone_filtrado.abrir(DELE, nome, "Microfone", lancar=lambda _a: _FilhoQueFica())
+        voz.nome = microfone_filtrado.abrir(DELE, nome, "Microfone", lancar=lambda _a: _Processo())
         try:
             for _ in range(2):
                 microfone_filtrado.voz_no_ar(DELE, lambda _v: True, ligada=lambda _c: True, ler=voz)
@@ -7115,82 +6438,78 @@ class TestNenhumNoDoProdutoRenasceAcimaDeCem:
             microfone_filtrado.fechar(DELE, de_vez=True)
         assert voz.volumes_pedidos() == [["pactl", "set-source-volume", voz.nome, "100%"]]
 
-    def test_o_que_nasce_abaixo_de_cem_e_o_que_muda_com_o_no_vivo_ficam(
-        self, recuo: _RelogioS21
-    ) -> None:
+    def test_o_que_nasce_abaixo_de_cem_e_o_que_muda_com_o_no_vivo_ficam(self,
+            recuo: _RelogioS21) -> None:
         assert O_NO_NASCE_NO_MAXIMO_A_CEM
         quarenta = _ServidorQueRepoe(40)
-        assert af.SinkVirtualPipeWire(uniq=DELE, runner=quarenta).iniciar()
-        assert quarenta.volumes_pedidos() == [], "a escolha abaixo de 100 % foi apagada"
+        assert _sobe_o_som(quarenta)
+        assert quarenta.volumes_pedidos() == []
         vivo = _ServidorQueRepoe(100)
         no = af.SinkVirtualPipeWire(uniq=DELE, runner=vivo)
         assert no.iniciar()
         vivo.pct = 120
         no.no_ar()
         no.estado()
-        assert vivo.volumes_pedidos() == [], "o volume posto com o nó vivo foi baixado"
+        assert vivo.volumes_pedidos() == []
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_o_no_vem_por_campo_nomeado_e_a_ordem_dos_campos_nao_conta() -> None:
     texto = json.dumps([dict(reversed(list(o.items()))) for o in SINKS])
     ler = _servidor({_json("sinks"): texto})
-    hdmi, hap = pds.ler_nos("sinks", ler) or ()
+    hdmi, hap = ps.ler_nos("sinks", ler) or ()
     assert (hdmi.indice, hdmi.nome, hdmi.estado) == (51, "alsa_output.pci-0000_01_00.1.hdmi-stereo",
-                                                     "SUSPENDED")
+        "SUSPENDED")
     assert hdmi.porcentos == [100, 50]
     assert hdmi.mudo is False and hap.mudo is True
     assert hap.formato == "float32le 4ch 48000Hz" and hap.balanco == "balance 0.10"
     assert ler.chamadas == [_json("sinks")]
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_o_acento_que_o_pactl_nao_escreve_vira_vazio_e_a_descricao_recua() -> None:
-    (hdmi, hap) = pds.ler_nos("sinks", _servidor({_json("sinks"): json.dumps(SINKS)})) or ()
+    (hdmi, hap) = ps.ler_nos("sinks", _servidor({_json("sinks"): json.dumps(SINKS)})) or ()
     assert hdmi.descricao == "Navi HDMI"
     assert hap.descricao == "Háptica"
     assert "(null)" not in "".join(n.descricao for n in (hdmi, hap))
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_sem_a_porta_do_json_a_resposta_e_nao_sei_e_nunca_o_texto_longo() -> None:
     longo = "Sink #51\n\tState: SUSPENDED\n\tName: alsa_output.x\n"
     for resposta in (None, "", longo, "pactl: opção desconhecida '--format=json'", "{}"):
         ler = _servidor({_json("sinks"): resposta, _json("sources"): resposta})
-        assert pds.ler_nos("sinks", ler) is None
-        assert pds.sysfs_por_no("sources", ler) is None
-        assert pds.placa_de_cada_fonte(ler) is None
-        assert pds.volumes_do_no("sinks", "x", ler) is None
+        assert ps.ler_nos("sinks", ler) is None
+        assert ps.sysfs_por_no("sources", ler) is None
+        assert ps.placa_de_cada_fonte(ler) is None
+        assert ps.volumes_do_no("sinks", "x", ler) is None
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_lista_vazia_e_resposta_e_nao_e_nao_sei() -> None:
     ler = _servidor({_json("sinks"): "[]"})
-    assert pds.ler_nos("sinks", ler) == ()
+    assert ps.ler_nos("sinks", ler) == ()
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_o_sysfs_e_a_placa_saem_de_propriedade_e_o_no_virtual_entra_vazio() -> None:
     ler = _servidor({_json("sources"): json.dumps(SOURCES)})
-    assert pds.sysfs_por_no("sources", ler) == {
-        "alsa_input.usb-Sony.mono": "/devices/usb1/1-2",
-        "hefesto_mic_0000a1": "",
-        "so.monitor": "",
-    }
-    assert pds.placa_de_cada_fonte(ler) == {"alsa_input.usb-Sony.mono": "3"}
+    assert ps.sysfs_por_no("sources", ler) == {"alsa_input.usb-Sony.mono": "/devices/usb1/1-2",
+        "hefesto_mic_0000a1": "", "so.monitor": ""}
+    assert ps.placa_de_cada_fonte(ler) == {"alsa_input.usb-Sony.mono": "3"}
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_o_volume_de_um_no_pelo_nome() -> None:
     ler = _servidor({_json("sinks"): json.dumps(SINKS)})
-    assert pds.volumes_do_no("sinks", "alsa_output.pci-0000_01_00.1.hdmi-stereo", ler) == [100, 50]
-    assert pds.volumes_do_no("sinks", "nao-existe", ler) is None
+    assert ps.volumes_do_no("sinks", "alsa_output.pci-0000_01_00.1.hdmi-stereo", ler) == [100, 50]
+    assert ps.volumes_do_no("sinks", "nao-existe", ler) is None
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_o_fluxo_diz_para_onde_vai_e_quem_o_abriu() -> None:
     ler = _servidor({_json("sink-inputs"): json.dumps(FLUXOS)})
-    jogo, solto = pds.ler_fluxos("sink-inputs", ler) or ()
+    jogo, solto = ps.ler_fluxos("sink-inputs", ler) or ()
     assert (jogo.indice, jogo.alvo, jogo.cliente) == (901, "52", "77")
     assert jogo.carrega("Jogo") and not jogo.carrega("Outro") and not jogo.carrega("")
     assert solto.alvo == "51" and solto.cliente == ""
@@ -7204,52 +6523,49 @@ def _pelo_json_inteiro(texto: str) -> list[dict[str, Any]] | None:
     return [o for o in bruto if isinstance(o, dict)] if isinstance(bruto, list) else None
 
 
-TEXTOS = (
-    json.dumps(SINKS + SOURCES + FLUXOS), json.dumps(SINKS, indent=2), "[]", " [ ] \n", "\n[{\"a\": 1}]\n",
-    '[{"a": 1}, 7, "x", null, [1], {"b": {"c": [1, 2]}}]', '[{"a": 1},]', '[{"a": 1} {"b": 2}]', '[{"a": 1}',
-    '[{"a": 1}] sobra', '[,{"a": 1}]', '{"a": 1}', '"texto"', "7", "[", "]", "nada",
-)
+TEXTOS = (json.dumps(SINKS + SOURCES + FLUXOS), json.dumps(SINKS, indent=2), "[]", " [ ] \n",
+    "\n[{\"a\": 1}]\n", '[{"a": 1}, 7, "x", null, [1], {"b": {"c": [1, 2]}}]', '[{"a": 1},]',
+    '[{"a": 1} {"b": 2}]', '[{"a": 1}', '[{"a": 1}] sobra', '[,{"a": 1}]', '{"a": 1}', '"texto"',
+    "7", "[", "]", "nada",)
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 @pytest.mark.parametrize("texto", TEXTOS)
 def test_a_lista_lida_em_fatias_e_a_mesma_do_json_inteiro(texto: str) -> None:
-    assert pds.lista_do_json(texto) == _pelo_json_inteiro(texto)
+    assert ps.lista_do_json(texto) == _pelo_json_inteiro(texto)
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_ler_a_lista_solta_a_trava_do_interpretador_a_cada_objeto(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dormidas: list[float] = []
-    monkeypatch.setattr(pds.time, "sleep", dormidas.append)
-    pds.ceder_a_trava_do_interpretador()
-    assert dormidas == [0], "ceder a trava deixou de ser a espera de zero segundo, que a solta"
+    monkeypatch.setattr(ps.time, "sleep", dormidas.append)
+    ps.ceder_a_trava_do_interpretador()
+    assert dormidas == [0]
     soltas: list[int] = []
     inteiras: list[int] = []
     de_verdade = json.loads
-    monkeypatch.setattr(pds, "ceder_a_trava_do_interpretador", lambda: soltas.append(1))
-    monkeypatch.setattr(
-        pds.json, "loads", lambda texto, **k: inteiras.append(len(texto)) or de_verdade(texto, **k))
+    monkeypatch.setattr(ps, "ceder_a_trava_do_interpretador", lambda: soltas.append(1))
+    monkeypatch.setattr(ps.json, "loads",
+        lambda texto, **k: inteiras.append(len(texto)) or de_verdade(texto, **k))
     grafo = [{"id": n, "info": {"props": {"node.name": f"no-{n}"}}} for n in range(300)]
-    assert pds.lista_do_json(json.dumps(grafo)) == grafo
-    assert len(soltas) == len(grafo), (
-        "o grafo de som foi lido sem soltar a trava entre os objetos: enquanto ele é lido, o relatório "
-        "do controle não anda")
-    assert inteiras == [], "a lista foi lida numa chamada só, que segura a trava do começo ao fim"
+    assert ps.lista_do_json(json.dumps(grafo)) == grafo
+    assert len(soltas) == len(grafo)
+    assert inteiras == []
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_o_tipo_errado_e_erro_de_quem_chama() -> None:
     ler = _servidor({})
     with pytest.raises(ValueError):
-        pds.ler_nos("sink-inputs", ler)
+        ps.ler_nos("sink-inputs", ler)
     with pytest.raises(ValueError):
-        pds.ler_fluxos("sinks", ler)
+        ps.ler_fluxos("sinks", ler)
     assert ler.chamadas == []
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 @pytest.mark.parametrize(("argv", "json_pedido"), [
     (["pactl", "--format=json", "list", "sinks"], True),
     (["pactl", "-f", "json", "list", "sinks"], True),
@@ -7257,26 +6573,26 @@ def test_o_tipo_errado_e_erro_de_quem_chama() -> None:
     (["pactl", "list", "sinks"], False),
     (["pactl", "list", "sinks", "short"], False),
 ])
-def test_o_pedido_de_json_se_reconhece_em_todas_as_grafias(
-        argv: list[str], json_pedido: bool) -> None:
-    resto, pedido = pds.sem_o_formato(argv)
+def test_o_pedido_de_json_se_reconhece_em_todas_as_grafias(argv: list[str],
+        json_pedido: bool) -> None:
+    resto, pedido = ps.sem_o_formato(argv)
     assert pedido is json_pedido
     assert resto == ["pactl", "list", "sinks", *(["short"] if "short" in argv else [])]
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_o_curto_e_o_json_dao_os_mesmos_nos_na_parte_que_o_curto_conhece() -> None:
-    json_nos = pds.nos_do_texto(json.dumps(SINKS))
+    json_nos = ps.nos_do_texto(json.dumps(SINKS))
     curto = "\n".join(
         f"{n.indice}\t{n.nome}\t{n.driver}\t{n.formato}\t{n.estado}" for n in json_nos)
-    curtos = pds.nos_do_texto(curto)
+    curtos = ps.nos_do_texto(curto)
     assert [(n.indice, n.nome, n.estado) for n in curtos] == [
         (n.indice, n.nome, n.estado) for n in json_nos]
 
 
 def _esquecer() -> None:
-    with pds._TRAVA_DOS_DIRETORIOS:
-        pds._DIRETORIOS_ACHADOS = None
+    with ps._TRAVA_DOS_DIRETORIOS:
+        ps._DIRETORIOS_ACHADOS = None
 
 
 @pytest.fixture
@@ -7286,7 +6602,7 @@ def _sem_lembranca() -> Any:
     _esquecer()
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_o_ambiente_manda_e_o_pkg_config_completa(tmp_path: Path) -> None:
     mais = tmp_path / "mais"
     mais.mkdir()
@@ -7296,12 +6612,12 @@ def test_o_ambiente_manda_e_o_pkg_config_completa(tmp_path: Path) -> None:
         perguntas.append(argv)
         return "/usr/lib/x/pipewire-0.3\n"
 
-    achados = pds.diretorios_de_modulos(perguntar, {pds.AMBIENTE_DO_DIRETORIO: str(mais)})
+    achados = ps.diretorios_de_modulos(perguntar, {ps.AMBIENTE_DO_DIRETORIO: str(mais)})
     assert achados == [str(mais), "/usr/lib/x/pipewire-0.3"]
     assert perguntas == [["pkg-config", "--variable=moduledir", "libpipewire-0.3"]]
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_sem_pkg_config_a_pasta_vem_do_ldconfig_e_da_versao_instalada() -> None:
     saida = (
         "\t12 libs found in cache `/etc/ld.so.cache'\n"
@@ -7311,34 +6627,34 @@ def test_sem_pkg_config_a_pasta_vem_do_ldconfig_e_da_versao_instalada() -> None:
     def perguntar(argv: list[str]) -> str | None:
         return saida if argv[0] == "ldconfig" else None
 
-    assert pds.diretorios_de_modulos(perguntar, {}) == ["/usr/lib/x86_64-linux-gnu/pipewire-0.3"]
+    assert ps.diretorios_de_modulos(perguntar, {}) == ["/usr/lib/x86_64-linux-gnu/pipewire-0.3"]
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_sem_nenhuma_pista_a_lista_e_vazia_e_nada_e_inventado() -> None:
-    assert pds.diretorios_de_modulos(lambda _a: None, {}) == []
-    assert pds.tem_modulo("libpipewire-module-pipe-tunnel.so", []) is False
+    assert ps.diretorios_de_modulos(lambda _a: None, {}) == []
+    assert ps.tem_modulo("libpipewire-module-pipe-tunnel.so", []) is False
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_tem_modulo_olha_o_arquivo_na_pasta_dada(tmp_path: Path) -> None:
     (tmp_path / "libpipewire-module-pipe-tunnel.so").write_bytes(b"")
-    assert pds.tem_modulo("libpipewire-module-pipe-tunnel.so", [str(tmp_path)]) is True
-    assert pds.tem_modulo("libpipewire-module-outro.so", [str(tmp_path)]) is False
+    assert ps.tem_modulo("libpipewire-module-pipe-tunnel.so", [str(tmp_path)]) is True
+    assert ps.tem_modulo("libpipewire-module-outro.so", [str(tmp_path)]) is False
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_o_produto_lembra_a_pasta_e_a_regua_esquece(monkeypatch: pytest.MonkeyPatch,
-                                                     tmp_path: Path) -> None:
-    monkeypatch.setenv(pds.AMBIENTE_DO_DIRETORIO, str(tmp_path))
-    assert pds.diretorios_de_modulos()[0] == str(tmp_path)
-    monkeypatch.delenv(pds.AMBIENTE_DO_DIRETORIO)
-    assert pds.diretorios_de_modulos()[0] == str(tmp_path), "o produto perguntou duas vezes"
+        tmp_path: Path) -> None:
+    monkeypatch.setenv(ps.AMBIENTE_DO_DIRETORIO, str(tmp_path))
+    assert ps.diretorios_de_modulos()[0] == str(tmp_path)
+    monkeypatch.delenv(ps.AMBIENTE_DO_DIRETORIO)
+    assert ps.diretorios_de_modulos()[0] == str(tmp_path)
     _esquecer()
-    assert str(tmp_path) not in pds.diretorios_de_modulos()
+    assert str(tmp_path) not in ps.diretorios_de_modulos()
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_o_pactl_de_mentira_com_os_rotulos_trocados_da_o_mesmo(tmp_path: Path) -> None:
     texto = json.dumps([dict(reversed(list(o.items()))) for o in SINKS])
     (tmp_path / "sinks.json").write_text(texto, encoding="utf-8")
@@ -7350,23 +6666,22 @@ def test_o_pactl_de_mentira_com_os_rotulos_trocados_da_o_mesmo(tmp_path: Path) -
     script.chmod(0o755)
 
     def ler(argv: list[str]) -> str | None:
-        proc = subprocess.run([str(script), *argv[1:]], capture_output=True, text=True,
-                              timeout=5, check=False)
+        proc = subprocess.run([str(script), *argv[1:]], capture_output=True, text=True, timeout=5,
+            check=False)
         return proc.stdout if proc.returncode == 0 else None
 
-    hdmi, hap = pds.ler_nos("sinks", ler) or ()
+    hdmi, hap = ps.ler_nos("sinks", ler) or ()
     assert hdmi.nome.endswith("hdmi-stereo") and hap.nome == "hefesto_hap_0000a1"
-    assert pds.ler_nos("sources", ler) is None, "servidor que recusou virou lista vazia"
+    assert ps.ler_nos("sources", ler) is None
 
 
-@pytest.mark.usefixtures("_sem_lembranca")
+@_SEM_LEMBRANCA
 def test_o_curador_do_device_ks_roda_sozinho_e_le_o_json(tmp_path: Path) -> None:
     copia = tmp_path / "hefesto-audio-ks"
     copia.write_bytes((SRC / "integrations" / "audio_ks_dualsense.py").read_bytes())
-    proc = subprocess.run(
-        ["python3", "-I", str(copia), "--help"], capture_output=True, text=True,
+    proc = subprocess.run(["python3", "-I", str(copia), "--help"], capture_output=True, text=True,
         timeout=20, check=False, cwd=tmp_path)
-    assert proc.returncode == 0, proc.stderr
+    assert proc.returncode == 0
     assert "Traceback" not in proc.stderr
 
 
@@ -7392,7 +6707,6 @@ MODULO_DO_NO, MODULO_DO_MIX, MODULO_MORTO = "536870917", "536870918", "536870911
 
 
 class Grafo:
-
     def __init__(self) -> None:
         self.objetos: list[dict[str, Any]] = []
         self._proximo = 40
@@ -7407,8 +6721,8 @@ class Grafo:
         return ident
 
     def saida(self, nome: str, prioridade: int, **props: Any) -> int:
-        return self.no(nome, **{"media.class": "Audio/Sink", "priority.session": prioridade,
-                                **props})
+        return self.no(nome,
+            **{"media.class": "Audio/Sink", "priority.session": prioridade, **props})
 
     def aparelho(self, rotas: list[tuple[int, str]]) -> int:
         ident = self._proximo
@@ -7446,8 +6760,7 @@ class Grafo:
         default = next(o for o in self.objetos if o["type"] == "PipeWire:Interface:Metadata")
         default["metadata"] += [
             {"subject": fluxo, "key": "target.node", "type": "Spa:Id", "value": no},
-            {"subject": fluxo, "key": "target.object", "type": "Spa:Id", "value": no + 9},
-        ]
+            {"subject": fluxo, "key": "target.object", "type": "Spa:Id", "value": no + 9}]
 
     def texto(self) -> str:
         return json.dumps(self.objetos)
@@ -7460,10 +6773,10 @@ def _a_mesa() -> tuple[Grafo, int]:
     mix = g.no("output.loopback-1-13", **{"media.class": "Stream/Output/Audio",
                                           "pulse.module.id": int(MODULO_DO_MIX),
                                           "target.object": NO})
-    jogo = g.no("jogo_de_mentira", **{"media.class": "Stream/Output/Audio",
-                                      "application.name": "Jogo", "target.object": NO})
-    aviso = g.no("aviso_do_sistema", **{"media.class": "Stream/Output/Audio",
-                                   "application.name": "Notificações"})
+    jogo = g.no("jogo_de_mentira",
+        **{"media.class": "Stream/Output/Audio", "application.name": "Jogo", "target.object": NO})
+    aviso = g.no("aviso_do_sistema",
+        **{"media.class": "Stream/Output/Audio", "application.name": "Notificações"})
     for de in (mix, jogo, aviso):
         g.liga(de, no)
     g.padrao(HDMI_S23, HDMI_S23)
@@ -7471,7 +6784,6 @@ def _a_mesa() -> tuple[Grafo, int]:
 
 
 def _anotador(lista: list[list[str]], resposta: str = "") -> Any:
-
     def anotar(argv: list[str]) -> str:
         lista.append(list(argv))
         return resposta
@@ -7484,14 +6796,13 @@ PEDIDOS = {MODULO_DO_NO: "o nó", MODULO_DO_MIX: "a rota do mix"}
 
 def test_toda_ligacao_ate_o_no_tem_dono_e_a_que_seguiu_o_padrao_sobra() -> None:
     g, _no = _a_mesa()
-    veredito = som.julgar_o_grafo(g.texto(), PEDIDOS)
+    veredito = af.julgar_o_grafo(g.texto(), PEDIDOS)
     assert veredito is not None
     donos = {lig.de: lig.dono for lig in veredito.ligacoes}
-    assert len(veredito.ligacoes) == 3, "o estéreo contou duas vezes a mesma ligação"
+    assert len(veredito.ligacoes) == 3
     assert donos["output.loopback-1-13"] == "a rota do mix"
     assert donos["jogo_de_mentira"] == "pedido por Jogo"
-    assert [s.de for s in veredito.sobras] == ["aviso_do_sistema"], (
-        "a notificação chegou ao controle sem ninguém ter pedido e o vigia não acusou")
+    assert [s.de for s in veredito.sobras] == ["aviso_do_sistema"]
 
 
 def _fluxo_s23(g: Grafo, nome: str) -> int:
@@ -7505,21 +6816,19 @@ def test_com_o_controle_escolhido_o_fluxo_que_segue_o_padrao_tem_dono() -> None:
     for nome in ("navegador", "jogo_sem_alvo"):
         g.liga(_fluxo_s23(g, nome), no)
     g.padrao(NO, NO)
-    veredito = som.julgar_o_grafo(g.texto(), {})
+    veredito = af.julgar_o_grafo(g.texto(), {})
     assert veredito is not None and len(veredito.ligacoes) == 2
-    assert veredito.sobras == (), (
-        "com «Tudo no controle» escolhido, todo fluxo que segue o padrão virou sobra")
-    assert {lig.dono for lig in veredito.ligacoes} == {som.DONO_DO_PADRAO_ESCOLHIDO}
+    assert veredito.sobras == ()
+    assert {lig.dono for lig in veredito.ligacoes} == {af.DONO_DO_PADRAO_ESCOLHIDO}
 
 
 def test_o_fluxo_que_segue_o_no_eleito_sozinho_segue_sobra() -> None:
     g = _eleito_pelo_historico()
     no = next(o["id"] for o in g.objetos if o["info"].get("props", {}).get("node.name") == NO)
     g.liga(_fluxo_s23(g, "navegador"), no)
-    veredito = som.julgar_o_grafo(g.texto(), {})
+    veredito = af.julgar_o_grafo(g.texto(), {})
     assert veredito is not None
-    assert [s.de for s in veredito.sobras] == ["navegador"], (
-        "o fluxo que caiu no nó pela eleição do WirePlumber ganhou dono de escolha")
+    assert [s.de for s in veredito.sobras] == ["navegador"]
 
 
 def test_o_fluxo_movido_a_mao_para_o_no_tem_dono() -> None:
@@ -7527,11 +6836,10 @@ def test_o_fluxo_movido_a_mao_para_o_no_tem_dono() -> None:
     movido = _fluxo_s23(g, "movido_a_mao")
     g.liga(movido, no)
     g.mover(movido, no)
-    veredito = som.julgar_o_grafo(g.texto(), PEDIDOS)
+    veredito = af.julgar_o_grafo(g.texto(), PEDIDOS)
     assert veredito is not None
     donos = {lig.de: lig.dono for lig in veredito.ligacoes}
-    assert donos["movido_a_mao"] == "pedido por movido_a_mao", (
-        "o fluxo que quem usa mandou ao controle (o alvo no metadado) virou sobra")
+    assert donos["movido_a_mao"] == "pedido por movido_a_mao"
     assert [s.de for s in veredito.sobras] == ["aviso_do_sistema"]
 
 
@@ -7541,36 +6849,32 @@ def test_o_laco_de_um_modulo_que_ninguem_guarda_e_sobra_mesmo_apontando_para_ca(
                                            "pulse.module.id": int(MODULO_MORTO),
                                            "target.object": NO})
     g.liga(morto, no)
-    veredito = som.julgar_o_grafo(g.texto(), PEDIDOS)
+    veredito = af.julgar_o_grafo(g.texto(), PEDIDOS)
     assert veredito is not None
-    assert "output.loopback-9-1" in {s.de for s in veredito.sobras}, (
-        "o laço de um serviço que morreu ganhou dono só porque aponta para o nó")
+    assert "output.loopback-9-1" in {s.de for s in veredito.sobras}
 
 
 def test_a_escuta_que_o_produto_abre_tem_dono_e_a_sobra_na_saida_segue() -> None:
     g, _no = _a_mesa()
     hdmi = next(o["id"] for o in g.objetos if o["info"].get("props", {}).get("node.name") == HDMI_S23)
-    referencia = g.no("hefesto-voz-referencia-aabbcc", **{
-        "media.class": "Stream/Input/Audio", "stream.capture.sink": True})
+    referencia = g.no("hefesto-voz-referencia-aabbcc",
+        **{"media.class": "Stream/Input/Audio", "stream.capture.sink": True})
     g.liga(hdmi, referencia)
     ponte = g.no("hefesto-ponte-aabbcc-haptica", **{
         "media.class": "Stream/Input/Audio", "application.name": "pw-record",
         "target.object": 7})
     g.liga(g.saida(PLACA_DO_CONTROLE_S23, 5), ponte)
-    veredito = som.julgar_o_grafo(g.texto(), PEDIDOS)
+    veredito = af.julgar_o_grafo(g.texto(), PEDIDOS)
     assert veredito is not None
     donos = {lig.ate: lig.dono for lig in veredito.ligacoes}
-    assert donos["hefesto-voz-referencia-aabbcc"] == "o Hefesto (hefesto-voz-referencia-aabbcc)", (
-        "a referência do filtro de voz segue a saída padrão de propósito e virou sobra")
-    assert donos["hefesto-ponte-aabbcc-haptica"] == "o Hefesto (hefesto-ponte-aabbcc-haptica)", (
-        "a ponte da háptica, com o alvo de um nó que renasceu, virou sobra")
-    assert [s.de for s in veredito.sobras] == ["aviso_do_sistema"], (
-        "a notificação que caiu na saída do produto tem de seguir acusada")
+    assert donos["hefesto-voz-referencia-aabbcc"] == "o Hefesto (hefesto-voz-referencia-aabbcc)"
+    assert donos["hefesto-ponte-aabbcc-haptica"] == "o Hefesto (hefesto-ponte-aabbcc-haptica)"
+    assert [s.de for s in veredito.sobras] == ["aviso_do_sistema"]
 
 
 def test_sem_o_grafo_o_vigia_diz_nao_sei() -> None:
-    assert som.julgar_o_grafo(None, PEDIDOS) is None
-    assert som.julgar_o_grafo("pw-dump: erro", PEDIDOS) is None
+    assert af.julgar_o_grafo(None, PEDIDOS) is None
+    assert af.julgar_o_grafo("pw-dump: erro", PEDIDOS) is None
 
 
 class _Store:
@@ -7582,7 +6886,6 @@ class _Store:
 
 
 class _No:
-
     nome = NO
     module_id = MODULO_DO_NO
     _rotas = (MODULO_DO_MIX,)
@@ -7590,7 +6893,7 @@ class _No:
 
 class _GerenciadorS23:
     def __init__(self) -> None:
-        self.nos = {"aa:bb:cc:00:00:01": _No()}
+        self.nos = {P1_S3: _No()}
 
 
 def test_o_vigia_acusa_na_segunda_leitura_uma_vez_e_nunca_desfaz(
@@ -7598,19 +6901,18 @@ def test_o_vigia_acusa_na_segunda_leitura_uma_vez_e_nunca_desfaz(
 ) -> None:
     g, _no = _a_mesa()
     escritas: list[list[str]] = []
-    monkeypatch.setattr(som, "_rodar", _anotador(escritas))
-    sub = af_s23.AltoFalanteSubsystem()
+    monkeypatch.setattr(af, "_rodar", _anotador(escritas))
+    sub = mod.AltoFalanteSubsystem()
     sub._ler_o_grafo_injetado = g.texto
     sub._gerenciador = _GerenciadorS23()
     sub._store = _Store()
     sub.vigiar_o_grafo()
-    assert sub._store.contas.get("som.grafo.sobras", 0) == 0, (
-        "acusou na primeira leitura: o módulo que a volta acabou de carregar viraria sobra")
+    assert sub._store.contas.get("som.grafo.sobras", 0) == 0
     sub.vigiar_o_grafo()
     sub.vigiar_o_grafo()
-    assert sub._store.contas.get("som.grafo.sobras") == 1, "a sobra se acusa uma vez, vista duas"
+    assert sub._store.contas.get("som.grafo.sobras") == 1
     assert [s.de for s in sub.ultimo_veredito.sobras] == ["aviso_do_sistema"]
-    assert escritas == [], f"o vigia mexeu no servidor de som: {escritas}"
+    assert escritas == []
 
 
 def _leitor_s23(lidas: list[str], g: Grafo) -> Any:
@@ -7622,19 +6924,16 @@ def _leitor_s23(lidas: list[str], g: Grafo) -> Any:
 
 
 def test_o_vigia_le_o_grafo_pelo_dono_unico(monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.integrations import retrato_do_som
-
     g, _no = _a_mesa()
     lidas: list[str] = []
-    monkeypatch.setattr(retrato_do_som, "ler_o_pw_dump", _leitor_s23(lidas, g))
-    sub = af_s23.AltoFalanteSubsystem()
+    monkeypatch.setattr(rs, "ler_o_pw_dump", _leitor_s23(lidas, g))
+    sub = mod.AltoFalanteSubsystem()
     sub._gerenciador = _GerenciadorS23()
     assert sub.vigiar_o_grafo() is not None
     assert lidas == ["x"]
 
 
 class _Parada:
-
     def __init__(self, voltas: int) -> None:
         self.voltas = voltas
 
@@ -7644,12 +6943,10 @@ class _Parada:
 
 
 def test_o_vigia_le_o_grafo_parado_ao_menos_a_cada_teto(monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.integrations import retrato_do_som
-
     relogio = [0.0]
 
     def monotonic() -> float:
-        relogio[0] += af_s23.VIGIA_DO_GRAFO_S
+        relogio[0] += mod.VIGIA_DO_GRAFO_S
         return relogio[0]
 
     class _Retrato:
@@ -7662,17 +6959,15 @@ def test_o_vigia_le_o_grafo_parado_ao_menos_a_cada_teto(monkeypatch: pytest.Monk
     g.saida(NO, 10)
     g.padrao(HDMI_S23, HDMI_S23)
     lidas: list[str] = []
-    monkeypatch.setattr(retrato_do_som, "RETRATO", _Retrato())
-    monkeypatch.setattr(af_s23, "time", SimpleNamespace(monotonic=monotonic))
-    sub = af_s23.AltoFalanteSubsystem(fonte_de_controles=list)
+    monkeypatch.setattr(rs, "RETRATO", _Retrato())
+    monkeypatch.setattr(mod, "time", SimpleNamespace(monotonic=monotonic))
+    sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
     sub._ler_o_grafo_injetado = _leitor_s23(lidas, g)
     sub._gerenciador = _GerenciadorS23()
-    monkeypatch.setattr(sub, "_parar", _Parada(int(3 * af_s23.TETO_DO_VIGIA_S / af_s23.VIGIA_DO_GRAFO_S)))
+    monkeypatch.setattr(sub, "_parar", _Parada(int(3 * mod.TETO_DO_VIGIA_S / mod.VIGIA_DO_GRAFO_S)))
     sub._vigiar_em_laco()
-    assert len(lidas) >= 3, (
-        f"com o retrato parado o vigia leu o grafo {len(lidas)} vez(es) em três tetos: a ligação "
-        "feita por fora não se veria nunca")
-    assert len(lidas) <= 4, f"o vigia leu o grafo parado a cada intervalo ({len(lidas)} vezes)"
+    assert len(lidas) >= 3
+    assert len(lidas) <= 4
 
 
 def _eleito_pelo_historico() -> Grafo:
@@ -7689,23 +6984,21 @@ HISTORICO = [HDMI_S23, NO, ANALOGICA]
 
 
 def test_o_no_que_o_wireplumber_elegeu_sozinho_sai_para_a_escolhida_antes() -> None:
-    veredito = som.julgar_o_grafo(_eleito_pelo_historico().texto(), {})
+    veredito = af.julgar_o_grafo(_eleito_pelo_historico().texto(), {})
     assert veredito is not None and veredito.padrao_eleito_sozinho
     escritas: list[list[str]] = []
-    destino = som.tirar_o_hefesto_do_padrao(
-        veredito, HISTORICO, [PLACA_DO_CONTROLE_S23], runner=_anotador(escritas))
-    assert destino == ANALOGICA, (
-        "a saída escolhida antes (no histórico) perdeu para a de maior prioridade")
-    assert escritas == [som.argv_do_padrao_efetivo(ANALOGICA)]
+    destino = af.tirar_o_hefesto_do_padrao(veredito, HISTORICO, [PLACA_DO_CONTROLE_S23],
+        runner=_anotador(escritas))
+    assert destino == ANALOGICA
+    assert escritas == [af.argv_do_padrao_efetivo(ANALOGICA)]
     plano = " ".join(escritas[0])
-    assert "default.audio.sink" in plano and "configured" not in plano, (
-        "escreveu a escolha de quem usa: o HDMI não voltaria sozinho")
+    assert "default.audio.sink" in plano and "configured" not in plano
 
 
 def test_sem_historico_vale_a_prioridade_fora_do_hefesto_e_do_controle() -> None:
-    veredito = som.julgar_o_grafo(_eleito_pelo_historico().texto(), {})
+    veredito = af.julgar_o_grafo(_eleito_pelo_historico().texto(), {})
     assert veredito is not None
-    assert som.padrao_sem_o_hefesto(veredito, [], [PLACA_DO_CONTROLE_S23]) == USB
+    assert af.padrao_sem_o_hefesto(veredito, [], [PLACA_DO_CONTROLE_S23]) == USB
 
 
 def test_a_escolha_explicita_do_controle_vale() -> None:
@@ -7713,12 +7006,11 @@ def test_a_escolha_explicita_do_controle_vale() -> None:
     g.saida(NO, 10)
     g.saida(HDMI_S23, 1000)
     g.padrao(NO, NO)
-    veredito = som.julgar_o_grafo(g.texto(), {})
+    veredito = af.julgar_o_grafo(g.texto(), {})
     assert veredito is not None and not veredito.padrao_eleito_sozinho
     escritas: list[list[str]] = []
-    assert som.tirar_o_hefesto_do_padrao(
-        veredito, [NO, HDMI_S23], runner=_anotador(escritas)) == ""
-    assert escritas == [], "o «Tudo no controle» escolhido foi desfeito"
+    assert af.tirar_o_hefesto_do_padrao(veredito, [NO, HDMI_S23], runner=_anotador(escritas)) == ""
+    assert escritas == []
 
 
 def test_a_volta_tira_o_no_eleito_sozinho_do_padrao(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -7733,15 +7025,14 @@ def test_a_volta_tira_o_no_eleito_sozinho_do_padrao(monkeypatch: pytest.MonkeyPa
             return "".join(f"{i}\t{n}\tPipeWire\ts16le\tIDLE\n" for i, n in enumerate(nomes))
         return None
 
-    from hefesto_dualsense4unix.integrations import retrato_do_som
 
-    monkeypatch.setattr(retrato_do_som, "responder", retrato_vivo)
-    monkeypatch.setattr(som, "_rodar", _anotador(escritas))
-    monkeypatch.setattr(som, "historico_das_saidas", lambda: list(HISTORICO))
-    sub = af_s23.AltoFalanteSubsystem(fonte_de_controles=list)
+    monkeypatch.setattr(rs, "responder", retrato_vivo)
+    monkeypatch.setattr(af, "_rodar", _anotador(escritas))
+    monkeypatch.setattr(af, "historico_das_saidas", lambda: list(HISTORICO))
+    sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
     sub._ler_o_grafo_injetado = g.texto
     for nome in ("_anotar_o_que_a_volta_viu", "_anotar_as_placas", "_anotar_o_pc_inteiro",
-                 "_casar_as_pontes", "_cuidar_da_saida_padrao"):
+            "_casar_as_pontes", "_cuidar_da_saida_padrao"):
         monkeypatch.setattr(sub, nome, lambda *_a: None)
 
     class _G:
@@ -7752,8 +7043,7 @@ def test_a_volta_tira_o_no_eleito_sozinho_do_padrao(monkeypatch: pytest.MonkeyPa
             return None
 
     sub._reconciliar(_G())
-    assert escritas == [som.argv_do_padrao_efetivo(ANALOGICA)], (
-        f"a volta deixou o nó do Hefesto na saída padrão que ninguém escolheu: {escritas}")
+    assert escritas == [af.argv_do_padrao_efetivo(ANALOGICA)]
 
 
 ALTO_FALANTE_DO_NOTEBOOK = "alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Speaker__sink"
@@ -7778,9 +7068,7 @@ CONTROLE_CRU = (
 
 
 def _controle_renomeado() -> str:
-    from hefesto_dualsense4unix.integrations.endpoint_de_haptica import MOLDE_DO_NOME
-
-    return MOLDE_DO_NOME.format(marca="aabbcc")
+    return eh.MOLDE_DO_NOME.format(marca="aabbcc")
 
 
 def _notebook_com_o_controle_eleito(controle: str, fone: str | None = None) -> Grafo:
@@ -7799,39 +7087,36 @@ def _notebook_com_o_controle_eleito(controle: str, fone: str | None = None) -> G
 def test_o_controle_eleito_sem_escolha_devolve_o_padrao_ao_computador(controle: str) -> None:
     assert O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA and NO_CABO_O_NO_NAO_VIRA_PADRAO
     controle = _controle_renomeado() if controle == "renomeado" else controle
-    veredito = som.julgar_o_grafo(_notebook_com_o_controle_eleito(controle).texto(), {})
-    assert veredito is not None and veredito.padrao_eleito_sozinho, (
-        "o servidor de som elegeu o controle com a escolhida fora e o guarda não viu")
+    veredito = af.julgar_o_grafo(_notebook_com_o_controle_eleito(controle).texto(), {})
+    assert veredito is not None and veredito.padrao_eleito_sozinho
     escritas: list[list[str]] = []
-    destino = som.tirar_o_hefesto_do_padrao(
-        veredito, [FONE_DO_NOTEBOOK], [CONTROLE_CRU], runner=_anotador(escritas))
-    assert destino == ALTO_FALANTE_DO_NOTEBOOK, (
-        f"a saída padrão ficou no controle ({destino!r}) em vez do alto-falante do computador")
-    assert escritas == [som.argv_do_padrao_efetivo(ALTO_FALANTE_DO_NOTEBOOK)]
+    destino = af.tirar_o_hefesto_do_padrao(veredito, [FONE_DO_NOTEBOOK], [CONTROLE_CRU],
+        runner=_anotador(escritas))
+    assert destino == ALTO_FALANTE_DO_NOTEBOOK
+    assert escritas == [af.argv_do_padrao_efetivo(ALTO_FALANTE_DO_NOTEBOOK)]
 
 
 def test_a_escolhida_sem_porta_ligada_conta_como_fora() -> None:
     assert A_SAIDA_SEM_PORTA_LIGADA_FICA_DE_FORA
-    veredito = som.julgar_o_grafo(
-        _notebook_com_o_controle_eleito(CONTROLE_CRU, fone="no").texto(), {})
+    veredito = af.julgar_o_grafo(_notebook_com_o_controle_eleito(CONTROLE_CRU, fone="no").texto(),
+        {})
     assert veredito is not None and veredito.padrao_eleito_sozinho
-    assert som.padrao_sem_o_hefesto(veredito, [FONE_DO_NOTEBOOK]) == ALTO_FALANTE_DO_NOTEBOOK, (
-        "o guarda mandou o som para o fone que não está ligado")
-    ligado = som.julgar_o_grafo(
-        _notebook_com_o_controle_eleito(CONTROLE_CRU, fone="yes").texto(), {})
+    assert af.padrao_sem_o_hefesto(veredito, [FONE_DO_NOTEBOOK]) == ALTO_FALANTE_DO_NOTEBOOK
+    ligado = af.julgar_o_grafo(_notebook_com_o_controle_eleito(CONTROLE_CRU, fone="yes").texto(),
+        {})
     assert ligado is not None
-    assert som.padrao_sem_o_hefesto(ligado, [FONE_DO_NOTEBOOK]) == FONE_DO_NOTEBOOK
+    assert af.padrao_sem_o_hefesto(ligado, [FONE_DO_NOTEBOOK]) == FONE_DO_NOTEBOOK
 
 
 def test_o_controle_escolhido_antes_na_pilha_fica_no_padrao() -> None:
     assert O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA
-    veredito = som.julgar_o_grafo(_notebook_com_o_controle_eleito(CONTROLE_CRU).texto(), {})
+    veredito = af.julgar_o_grafo(_notebook_com_o_controle_eleito(CONTROLE_CRU).texto(), {})
     assert veredito is not None
     escritas: list[list[str]] = []
-    assert som.tirar_o_hefesto_do_padrao(
-        veredito, [FONE_DO_NOTEBOOK, CONTROLE_CRU, ALTO_FALANTE_DO_NOTEBOOK],
-        [CONTROLE_CRU], runner=_anotador(escritas)) == ""
-    assert escritas == [], "o controle que a pessoa escolheu antes foi tirado da saída padrão"
+    assert af.tirar_o_hefesto_do_padrao(veredito,
+        [FONE_DO_NOTEBOOK, CONTROLE_CRU, ALTO_FALANTE_DO_NOTEBOOK], [CONTROLE_CRU],
+        runner=_anotador(escritas)) == ""
+    assert escritas == []
 
 
 @pytest.mark.parametrize("controle", [CONTROLE_CRU, "renomeado"])
@@ -7839,7 +7124,6 @@ def test_a_volta_tira_o_controle_eleito_sozinho_do_padrao(
     monkeypatch: pytest.MonkeyPatch, controle: str,
 ) -> None:
     assert O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA
-    from hefesto_dualsense4unix.integrations import retrato_do_som
 
     controle = _controle_renomeado() if controle == "renomeado" else controle
     g = _notebook_com_o_controle_eleito(controle)
@@ -7853,53 +7137,46 @@ def test_a_volta_tira_o_controle_eleito_sozinho_do_padrao(
             return "".join(f"{i}\t{n}\tPipeWire\ts16le\tRUNNING\n" for i, n in enumerate(nomes))
         return None
 
-    monkeypatch.setattr(retrato_do_som, "responder", retrato_vivo)
-    monkeypatch.setattr(som, "_rodar", _anotador(escritas))
-    monkeypatch.setattr(som, "historico_das_saidas", lambda: [FONE_DO_NOTEBOOK])
-    sub = af_s23.AltoFalanteSubsystem(fonte_de_controles=list)
+    monkeypatch.setattr(rs, "responder", retrato_vivo)
+    monkeypatch.setattr(af, "_rodar", _anotador(escritas))
+    monkeypatch.setattr(af, "historico_das_saidas", lambda: [FONE_DO_NOTEBOOK])
+    sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
     sub._ler_o_grafo_injetado = g.texto
     sub._store = _Store()
     sub._o_no_do_hefesto_nao_fica_padrao(None)
-    assert escritas == [som.argv_do_padrao_efetivo(ALTO_FALANTE_DO_NOTEBOOK)], (
-        f"a volta deixou o controle na saída padrão que ninguém escolheu: {escritas}")
+    assert escritas == [af.argv_do_padrao_efetivo(ALTO_FALANTE_DO_NOTEBOOK)]
     assert sub._store.contas.get("som.grafo.padrao_devolvido") == 1
 
 
 def test_sem_o_retrato_vivo_a_volta_nao_pergunta_ao_servidor(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from hefesto_dualsense4unix.integrations import retrato_do_som
 
     perguntas: list[list[str]] = []
-    monkeypatch.setattr(som, "_rodar", _anotador(perguntas))
-    monkeypatch.setattr(som, "rodar_pactl", _anotador(perguntas))
-    sub = af_s23.AltoFalanteSubsystem(fonte_de_controles=list)
+    monkeypatch.setattr(af, "_rodar", _anotador(perguntas))
+    monkeypatch.setattr(af, "rodar_pactl", _anotador(perguntas))
+    sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
     sub._ler_o_grafo_injetado = _eleito_pelo_historico().texto
-    for resposta in (None, retrato_do_som.NAO_SEI):
-        monkeypatch.setattr(retrato_do_som, "responder", lambda _argv, r=resposta: r)
+    for resposta in (None, rs.NAO_SEI):
+        monkeypatch.setattr(rs, "responder", lambda _argv, r=resposta: r)
         sub._o_no_do_hefesto_nao_fica_padrao(None)
-    assert perguntas == [], f"a volta perguntou ao servidor sem o retrato vivo: {perguntas}"
+    assert perguntas == []
 
 
 def test_o_historico_se_le_da_escolhida_ao_mais_velho() -> None:
-    guardado = {
-        "default.configured.audio.sink": HDMI_S23,
-        "default.configured.audio.sink.0": NO,
-        "default.configured.audio.sink.1": ANALOGICA,
-    }
-    assert som.historico_das_saidas(guardado.get) == HISTORICO
+    guardado = {"default.configured.audio.sink": HDMI_S23, "default.configured.audio.sink.0": NO,
+        "default.configured.audio.sink.1": ANALOGICA}
+    assert af.historico_das_saidas(guardado.get) == HISTORICO
 
 
 def test_o_doctor_diz_a_sobra_o_padrao_eleito_e_o_padrao_anterior() -> None:
     g, _no = _a_mesa()
-    modulos = [
-        (MODULO_DO_NO, "module-null-sink", f"sink_name={NO} format=s16le"),
-        (MODULO_DO_MIX, "module-loopback", f"source={HDMI_S23}.monitor sink={NO}"),
-    ]
+    modulos = [(MODULO_DO_NO, "module-null-sink", f"sink_name={NO} format=s16le"),
+        (MODULO_DO_MIX, "module-loopback", f"source={HDMI_S23}.monitor sink={NO}")]
     linhas = cmd_doctor._linhas_do_grafo_do_som(g.texto(), modulos, [HDMI_S23, NO])
     avisos = [m for t, m in linhas if t == "[WARN]"]
     assert avisos == [f"som: aviso_do_sistema toca em {NO} sem ninguém ter pedido"]
-    assert any(t == "[INFO]" and NO in m for t, m in linhas), "o padrão anterior não se disse"
+    assert any(t == "[INFO]" and NO in m for t, m in linhas)
     eleito = cmd_doctor._linhas_do_grafo_do_som(_eleito_pelo_historico().texto(), [], [])
     assert any(t == "[WARN]" and "sem ninguém a ter escolhido" in m for t, m in eleito)
     assert cmd_doctor._linhas_do_grafo_do_som(None, None, []) == []
@@ -7927,7 +7204,7 @@ def _handle_real() -> Any:
     h.leftMotor = 0
     h.rightMotor = 0
     h._suppress_leds = False
-    h._volumes_audio = [None, None, None, None]
+    h._volumes_audio = [None] * 4
     h._mic_mute_desejado = None
     h._raw_trigger_left = None
     h._raw_trigger_right = None
@@ -7936,7 +7213,7 @@ def _handle_real() -> Any:
     return h
 
 
-def _backend_com_dois() -> tuple[Any, Any, Any]:
+def _backend_com_dois(volume: int = 0) -> tuple[Any, Any, Any]:
     from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseController
     from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
@@ -7946,12 +7223,14 @@ def _backend_com_dois() -> tuple[Any, Any, Any]:
     h1, h2 = _handle_real(), _handle_real()
     inst._handles = {"AA:BB:CC:00:00:01": h1, "AA:BB:CC:00:00:02": h2}
     inst._primary_key = "AA:BB:CC:00:00:01"
+    if volume:
+        inst.set_speaker_volume(volume, uniq=MAC1)
     return inst, h1, h2
 
 
 class TestBackendDevolveAPosse:
     def test_release_zera_os_bits_de_audio_do_report(self) -> None:
-        inst, h1, _h2 = _backend_com_dois()
+        inst, h1, _ = _backend_com_dois()
         assert inst.set_speaker_volume(180, uniq=MAC1) is True
         common = h1._build_common(rumble_asserted=False)
         assert common[0] & rep.VALID_FLAG0_SPEAKER_VOLUME
@@ -7964,71 +7243,64 @@ class TestBackendDevolveAPosse:
         assert list(common[4:8]) == [0, 0, 0, 0]
 
     def test_release_apaga_a_preferencia(self) -> None:
-        inst, h1, _h2 = _backend_com_dois()
-        inst.set_speaker_volume(180, uniq=MAC1)
+        inst, h1, _ = _backend_com_dois(180)
         assert h1._speaker_volume_pref == 180
         inst.release_speaker_volume(uniq=MAC1)
         assert h1._speaker_volume_pref is None
-        assert h1._volumes_audio == [None, None, None, None]
+        assert h1._volumes_audio == [None] * 4
 
     def test_muted_false_depois_do_release_nao_reabre_a_posse(self) -> None:
-        inst, h1, _h2 = _backend_com_dois()
-        inst.set_speaker_volume(180, uniq=MAC1)
+        inst, h1, _ = _backend_com_dois(180)
         inst.release_speaker_volume(uniq=MAC1)
 
         assert inst.set_speaker_volume(muted=False, uniq=MAC1) is False
-        assert h1._volumes_audio == [None, None, None, None]
+        assert h1._volumes_audio == [None] * 4
         assert inst.speaker_state_for(MAC1) is None
         common = h1._build_common(rumble_asserted=False)
         assert common[0] & rep.VALID_FLAG0_AUDIO_MASK == 0
 
     def test_mudo_como_primeira_escrita_e_recusado(self) -> None:
-        inst, h1, _h2 = _backend_com_dois()
+        inst, h1, _ = _backend_com_dois()
         assert inst.set_speaker_volume(muted=True, uniq=MAC1) is False
         assert inst.set_speaker_volume(muted=False, uniq=MAC1) is False
-        assert h1._volumes_audio == [None, None, None, None]
+        assert h1._volumes_audio == [None] * 4
         assert getattr(h1, "_speaker_volume_pref", None) is None
         assert inst.speaker_state_for(MAC1) is None
 
     def test_com_volume_conhecido_o_par_mudo_desmudo_funciona(self) -> None:
-        inst, _h1, _h2 = _backend_com_dois()
-        inst.set_speaker_volume(180, uniq=MAC1)
+        inst, *_ = _backend_com_dois(180)
         assert inst.set_speaker_volume(muted=True, uniq=MAC1) is True
         assert inst.speaker_state_for(MAC1) == {"volume": 180, "muted": True}
         assert inst.set_speaker_volume(muted=False, uniq=MAC1) is True
         assert inst.speaker_state_for(MAC1) == {"volume": 180, "muted": False}
 
     def test_release_so_solta_o_controle_do_uniq(self) -> None:
-        inst, h1, h2 = _backend_com_dois()
-        inst.set_speaker_volume(180, uniq=MAC1)
+        inst, h1, h2 = _backend_com_dois(180)
         inst.set_speaker_volume(90, uniq=MAC2)
         inst.release_speaker_volume(uniq=MAC1)
-        assert h1._volumes_audio == [None, None, None, None]
+        assert h1._volumes_audio == [None] * 4
         assert h2._volumes_audio[1] == 90
         assert inst.speaker_state_for(MAC2) == {"volume": 90, "muted": False}
 
     def test_release_sem_uniq_vai_no_primario(self) -> None:
-        inst, h1, h2 = _backend_com_dois()
-        inst.set_speaker_volume(180, uniq=MAC1)
+        inst, h1, h2 = _backend_com_dois(180)
         inst.set_speaker_volume(90, uniq=MAC2)
         assert inst.release_speaker_volume() is True
-        assert h1._volumes_audio == [None, None, None, None]
+        assert h1._volumes_audio == [None] * 4
         assert h2._volumes_audio[1] == 90
 
     def test_release_de_controle_inexistente_devolve_false(self) -> None:
-        inst, _h1, _h2 = _backend_com_dois()
+        inst, *_ = _backend_com_dois()
         assert inst.release_speaker_volume(uniq="aabbcc0000ff") is False
 
     def test_release_e_idempotente(self) -> None:
-        inst, _h1, _h2 = _backend_com_dois()
-        inst.set_speaker_volume(180, uniq=MAC1)
+        inst, *_ = _backend_com_dois(180)
         assert inst.release_speaker_volume(uniq=MAC1) is True
         assert inst.release_speaker_volume(uniq=MAC1) is True
         assert inst.speaker_state_for(MAC1) is None
 
     def test_handle_que_estoura_nao_vira_sucesso(self) -> None:
-        inst, h1, _h2 = _backend_com_dois()
-        inst.set_speaker_volume(180, uniq=MAC1)
+        inst, h1, _ = _backend_com_dois(180)
 
         def _explode() -> None:
             raise OSError("controle sumiu no meio da devolução")
@@ -8044,13 +7316,8 @@ class _ControllerComSpeaker(FakeController):
         self.pedidos: list[tuple[str, Any, Any, Any]] = []
         self.aceita = True
 
-    def set_speaker_volume(
-        self,
-        volume: int | None = None,
-        *,
-        muted: bool | None = None,
-        uniq: str | None = None,
-    ) -> bool:
+    def set_speaker_volume(self, volume: int | None = None, *, muted: bool | None = None,
+            uniq: str | None = None) -> bool:
         self.pedidos.append(("set", volume, muted, uniq))
         if not self.aceita:
             return False
@@ -8092,22 +7359,16 @@ async def daemon_vivo(tmp_path: Path, isolated_profiles_dir: Path) -> Any:
     daemon_mock._last_state = None
     daemon_mock._bt_mic_subsystem = None
     daemon_mock._hotkey_manager = None
-    daemon_mock.config = MagicMock(
-        mouse_emulation_enabled=False, mouse_speed=6, mouse_scroll_speed=1,
-        rumble_policy="balanceado", rumble_policy_custom_mult=0.7,
-        mic_button_toggles_system=True, bt_mic_enabled=False,
-    )
+    daemon_mock.config = MagicMock(mouse_emulation_enabled=False, mouse_speed=6,
+        mouse_scroll_speed=1, rumble_policy="balanceado", rumble_policy_custom_mult=0.7,
+        mic_button_toggles_system=True, bt_mic_enabled=False)
 
     socket_path = tmp_path / "hefesto-dualsense4unix.sock"
-    server = IpcServer(
-        controller=fc, store=store, profile_manager=manager,
-        socket_path=socket_path, daemon=daemon_mock,
-    )
+    server = IpcServer(controller=fc, store=store, profile_manager=manager, socket_path=socket_path,
+        daemon=daemon_mock)
     await server.start()
     try:
-        yield SimpleNamespace(
-            socket=socket_path, fc=fc, store=store, server=server
-        )
+        yield SimpleNamespace(socket=socket_path, fc=fc, store=store, server=server)
     finally:
         await server.stop()
 
@@ -8115,6 +7376,16 @@ async def daemon_vivo(tmp_path: Path, isolated_profiles_dir: Path) -> Any:
 async def _chamar(socket_path: Path, metodo: str, params: Any = None) -> Any:
     async with IpcClient.connect(socket_path, timeout=PRAZO_DA_SUITE_S) as client:
         return await client.call(metodo, params or {}, timeout=PRAZO_DA_SUITE_S)
+
+
+async def _spk(env: Any, **params: Any) -> Any:
+    return await _chamar(env.socket, "speaker.set", params)
+
+
+async def _cli(*args: Any) -> int:
+    with pytest.raises(typer.Exit) as exc:
+        await asyncio.to_thread(cmd_speaker.speaker_cmd, *args)
+    return int(exc.value.exit_code)
 
 
 def _entrada(payload: dict[str, Any], uniq: str) -> dict[str, Any]:
@@ -8125,157 +7396,100 @@ def _entrada(payload: dict[str, Any], uniq: str) -> dict[str, Any]:
 
 
 class TestReleaseNoProtocolo:
-    @pytest.mark.asyncio
-    async def test_a_chamada_do_teste_nao_usa_o_prazo_do_produto(
-        self, daemon_vivo: Any, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        from hefesto_dualsense4unix.cli import ipc_client
+    async def test_a_chamada_do_teste_nao_usa_o_prazo_do_produto(self, daemon_vivo: Any,
+            monkeypatch: pytest.MonkeyPatch) -> None:
 
         monkeypatch.setattr(ipc_client, "_prazo_do_metodo", lambda _m: 1e-6)
         monkeypatch.setattr(ipc_client, "_CONNECT_TIMEOUT_S", 1e-6)
         assert "controllers" in await _chamar(daemon_vivo.socket, "daemon.state_full")
 
-    @pytest.mark.asyncio
-    async def test_a_chave_speaker_some_do_estado(self, daemon_vivo: Any) -> None:
-        env = daemon_vivo
-        await _chamar(env.socket, "speaker.set", {"volume": 180, "uniq": MAC1})
+    async def test_a_chave_speaker_some_do_estado(self, env: Any) -> None:
+        await _spk(env, volume=180, uniq=MAC1)
         payload = await _chamar(env.socket, "daemon.state_full")
         assert _entrada(payload, MAC1)["speaker"]["volume"] == 180
 
-        res = await _chamar(env.socket, "speaker.set", {"release": True, "uniq": MAC1})
+        res = await _spk(env, release=True, uniq=MAC1)
         assert res["status"] == "ok"
         assert res["speaker"] is None
         payload = await _chamar(env.socket, "daemon.state_full")
         assert "speaker" not in _entrada(payload, MAC1)
         assert "speaker" not in (_entrada(payload, MAC1).get("inputs") or {})
 
-    @pytest.mark.asyncio
-    async def test_release_chega_ao_metodo_do_servico(self, daemon_vivo: Any) -> None:
-        env = daemon_vivo
-        await _chamar(env.socket, "speaker.set", {"release": True, "uniq": MAC2})
+    async def test_release_chega_ao_metodo_do_servico(self, env: Any) -> None:
+        await _spk(env, release=True, uniq=MAC2)
         assert env.fc.pedidos == [("release", None, None, MAC2)]
 
-    @pytest.mark.asyncio
-    async def test_muted_false_depois_do_release_e_recusado_com_o_caminho(
-        self, daemon_vivo: Any
-    ) -> None:
-        env = daemon_vivo
-        await _chamar(env.socket, "speaker.set", {"volume": 180, "uniq": MAC1})
-        await _chamar(env.socket, "speaker.set", {"release": True, "uniq": MAC1})
+    async def test_muted_false_depois_do_release_e_recusado_com_o_caminho(self,
+            env: Any) -> None:
+        await _spk(env, volume=180, uniq=MAC1)
+        await _spk(env, release=True, uniq=MAC1)
         env.fc.pedidos.clear()
 
         with pytest.raises(RuntimeError, match="sem volume conhecido"):
-            await _chamar(env.socket, "speaker.set", {"muted": False, "uniq": MAC1})
+            await _spk(env, muted=False, uniq=MAC1)
 
         assert env.fc.pedidos == []
         payload = await _chamar(env.socket, "daemon.state_full")
         assert "speaker" not in _entrada(payload, MAC1)
 
-    @pytest.mark.asyncio
-    async def test_mudo_antes_de_qualquer_volume_e_recusado(
-        self, daemon_vivo: Any
-    ) -> None:
-        env = daemon_vivo
-        with pytest.raises(RuntimeError, match="sem volume conhecido"):
-            await _chamar(env.socket, "speaker.set", {"muted": True, "uniq": MAC1})
-        assert env.fc.pedidos == []
+    @pytest.mark.parametrize(("pedido", "motivo"), [
+        ({"muted": True, "uniq": MAC1}, "sem volume conhecido"),
+        ({"release": True, "volume": 100}, "não combina"),
+        ({"release": True, "muted": True}, "não combina"),
+        ({"release": "sim"}, "'release' precisa ser boolean")],
+        ids=["mudo-sem-volume", "release-com-volume", "release-com-mudo", "release-de-tipo-errado"])
+    async def test_mudo_antes_de_qualquer_volume_e_recusado(self, daemon_vivo: Any,
+            pedido: dict[str, Any], motivo: str) -> None:
+        with pytest.raises(RuntimeError, match=motivo):
+            await _spk(daemon_vivo, **pedido)
+        assert daemon_vivo.fc.pedidos == []
 
-    @pytest.mark.asyncio
-    async def test_release_com_volume_e_erro_de_validacao(
-        self, daemon_vivo: Any
-    ) -> None:
-        env = daemon_vivo
-        with pytest.raises(RuntimeError, match="não combina"):
-            await _chamar(
-                env.socket, "speaker.set", {"release": True, "volume": 100}
-            )
-        with pytest.raises(RuntimeError, match="não combina"):
-            await _chamar(
-                env.socket, "speaker.set", {"release": True, "muted": True}
-            )
-        assert env.fc.pedidos == []
-
-    @pytest.mark.asyncio
-    async def test_release_false_nao_devolve_nada(self, daemon_vivo: Any) -> None:
-        env = daemon_vivo
-        res = await _chamar(
-            env.socket, "speaker.set", {"release": False, "volume": 90, "uniq": MAC1}
-        )
+    async def test_release_false_nao_devolve_nada(self, env: Any) -> None:
+        res = await _spk(env, release=False, volume=90, uniq=MAC1)
         assert res["status"] == "ok"
         assert res["speaker"] == {"volume": 90, "muted": False}
         assert env.fc.pedidos == [("set", 90, None, MAC1)]
 
-    @pytest.mark.asyncio
-    async def test_release_de_tipo_errado_e_recusado(self, daemon_vivo: Any) -> None:
-        env = daemon_vivo
-        with pytest.raises(RuntimeError, match="'release' precisa ser boolean"):
-            await _chamar(env.socket, "speaker.set", {"release": "sim"})
-        assert env.fc.pedidos == []
-
-    @pytest.mark.asyncio
-    async def test_backend_sem_o_metodo_recusa_com_motivo(
-        self, daemon_vivo: Any
-    ) -> None:
-        env = daemon_vivo
+    async def test_backend_sem_o_metodo_recusa_com_motivo(self, env: Any) -> None:
         env.fc.release_speaker_volume = None  # type: ignore[assignment]
         with pytest.raises(RuntimeError, match="backend sem suporte a devolução"):
-            await _chamar(env.socket, "speaker.set", {"release": True})
+            await _spk(env, release=True)
 
-    @pytest.mark.asyncio
-    async def test_sem_controle_responde_sem_controle(self, daemon_vivo: Any) -> None:
-        env = daemon_vivo
+    async def test_sem_controle_responde_sem_controle(self, env: Any) -> None:
         env.fc.aceita = False
-        res = await _chamar(env.socket, "speaker.set", {"release": True})
+        res = await _spk(env, release=True)
         assert res["status"] == "sem_controle"
 
 
 class TestPonteDaJanela:
-    def test_release_manda_a_chave_e_o_uniq(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        from hefesto_dualsense4unix.app import ipc_bridge
-
+    def test_release_manda_a_chave_e_o_uniq(self, monkeypatch: pytest.MonkeyPatch) -> None:
         vistos: list[tuple[str, dict[str, Any]]] = []
-        monkeypatch.setattr(
-            ipc_bridge,
-            "_safe_call",
-            lambda metodo, params, **_teto: (vistos.append((metodo, params)),
-                                             (True, {"status": "ok"}))[1],
-        )
+        monkeypatch.setattr(ipc_bridge, "_safe_call", lambda metodo, params,
+            **_teto: (vistos.append((metodo, params)), (True, {"status": "ok"}))[1])
         assert ipc_bridge.speaker_set(uniq=MAC1, release=True) is True
         assert vistos == [("speaker.set", {"release": True, "uniq": MAC1})]
 
-    def test_volume_continua_indo_explicito(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        from hefesto_dualsense4unix.app import ipc_bridge
-
+    def test_volume_continua_indo_explicito(self, monkeypatch: pytest.MonkeyPatch) -> None:
         vistos: list[dict[str, Any]] = []
-        monkeypatch.setattr(
-            ipc_bridge,
-            "_safe_call",
-            lambda metodo, params, **_teto: (vistos.append(params),
-                                            (True, {"status": "ok"}))[1],
-        )
+        monkeypatch.setattr(ipc_bridge, "_safe_call", lambda metodo, params,
+            **_teto: (vistos.append(params), (True, {"status": "ok"}))[1])
         ipc_bridge.speaker_set(volume=180, muted=False, uniq=MAC2)
         assert vistos == [{"volume": 180, "muted": False, "uniq": MAC2}]
 
     def test_release_com_volume_e_erro_de_programacao(self) -> None:
-        from hefesto_dualsense4unix.app import ipc_bridge
-
         with pytest.raises(ValueError, match="não combina"):
             ipc_bridge.speaker_set(volume=100, release=True)
 
 
 @pytest.fixture
-def cli_no_socket(
-    daemon_vivo: Any, monkeypatch: pytest.MonkeyPatch
-) -> Any:
+def env(daemon_vivo: Any) -> Any:
+    return daemon_vivo
+
+
+@pytest.fixture
+def cli(daemon_vivo: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     env = daemon_vivo
-    monkeypatch.setattr(
-        "hefesto_dualsense4unix.cli.ipc_client.ipc_socket_path",
-        lambda: env.socket,
-    )
+    monkeypatch.setattr("hefesto_dualsense4unix.cli.ipc_client.ipc_socket_path", lambda: env.socket)
     env.chamadas = []
     original = env.server._handlers["speaker.set"]
 
@@ -8288,105 +7502,55 @@ def cli_no_socket(
 
 
 class TestCliSpeaker:
-    @pytest.mark.asyncio
-    async def test_release_chega_ao_daemon_e_solta_a_posse(
-        self, cli_no_socket: Any
-    ) -> None:
-        from hefesto_dualsense4unix.cli import cmd_speaker
+    async def test_release_chega_ao_daemon_e_solta_a_posse(self, cli: Any) -> None:
+        await _spk(cli, volume=180, uniq=MAC1)
 
-        env = cli_no_socket
-        await _chamar(env.socket, "speaker.set", {"volume": 180, "uniq": MAC1})
+        assert await _cli("release", None, MAC1) == 0
+        assert cli.fc.pedidos[-1] == ("release", None, None, MAC1)
 
-        with pytest.raises(typer.Exit) as exc:
-            await asyncio.to_thread(cmd_speaker.speaker_cmd, "release", None, MAC1)
-        assert exc.value.exit_code == 0
-        assert env.fc.pedidos[-1] == ("release", None, None, MAC1)
-
-        payload = await _chamar(env.socket, "daemon.state_full")
+        payload = await _chamar(cli.socket, "daemon.state_full")
         assert "speaker" not in _entrada(payload, MAC1)
 
-    @pytest.mark.asyncio
-    async def test_volume_em_porcentagem_vira_0_255(self, cli_no_socket: Any) -> None:
-        from hefesto_dualsense4unix.cli import cmd_speaker
+    async def test_volume_em_porcentagem_vira_0_255(self, cli: Any) -> None:
         from hefesto_dualsense4unix.core.speaker_scale import volume_do_percentual
 
         esperado = volume_do_percentual(60)
-        assert esperado < 153, (
-            "a régua voltou a ser linear: 60 % mandaria 153, que está acima da "
-            "saturação medida e soaria igual a 100 %"
-        )
+        assert esperado < 153
 
-        env = cli_no_socket
-        with pytest.raises(typer.Exit) as exc:
-            await asyncio.to_thread(cmd_speaker.speaker_cmd, "volume", 60, MAC1)
-        assert exc.value.exit_code == 0
-        assert env.fc.pedidos == [("set", esperado, None, MAC1)]
+        assert await _cli("volume", 60, MAC1) == 0
+        assert cli.fc.pedidos == [("set", esperado, None, MAC1)]
 
-    @pytest.mark.asyncio
-    async def test_volume_fora_da_faixa_nem_sai_do_terminal(
-        self, cli_no_socket: Any
-    ) -> None:
-        from hefesto_dualsense4unix.cli import cmd_speaker
+    @pytest.mark.parametrize(("acao", "pct", "saida"), [("volume", 140, 2), ("status", None, 0)])
+    async def test_volume_fora_da_faixa_nem_sai_do_terminal(self, cli: Any, acao: str,
+            pct: int | None, saida: int) -> None:
+        assert await _cli(acao, pct, None) == saida
+        assert cli.chamadas == []
 
-        env = cli_no_socket
-        with pytest.raises(typer.Exit) as exc:
-            await asyncio.to_thread(cmd_speaker.speaker_cmd, "volume", 140, None)
-        assert exc.value.exit_code == 2
-        assert env.chamadas == []
+    async def test_mute_sem_volume_conhecido_e_recusado_sem_ir_ao_fio(self,
+            cli: Any) -> None:
 
-    @pytest.mark.asyncio
-    async def test_mute_sem_volume_conhecido_e_recusado_sem_ir_ao_fio(
-        self, cli_no_socket: Any
-    ) -> None:
-        from hefesto_dualsense4unix.cli import cmd_speaker
+        assert await _cli("mute", None, MAC1) == 1
+        assert cli.chamadas == []
+        assert cli.fc.pedidos == []
 
-        env = cli_no_socket
-        with pytest.raises(typer.Exit) as exc:
-            await asyncio.to_thread(cmd_speaker.speaker_cmd, "mute", None, MAC1)
-        assert exc.value.exit_code == 1
-        assert env.chamadas == []
-        assert env.fc.pedidos == []
+    async def test_mute_com_volume_conhecido_passa(self, cli: Any) -> None:
+        await _spk(cli, volume=180, uniq=MAC1)
+        cli.fc.pedidos.clear()
 
-    @pytest.mark.asyncio
-    async def test_mute_com_volume_conhecido_passa(self, cli_no_socket: Any) -> None:
-        from hefesto_dualsense4unix.cli import cmd_speaker
-
-        env = cli_no_socket
-        await _chamar(env.socket, "speaker.set", {"volume": 180, "uniq": MAC1})
-        env.fc.pedidos.clear()
-
-        with pytest.raises(typer.Exit) as exc:
-            await asyncio.to_thread(cmd_speaker.speaker_cmd, "mute", None, MAC1)
-        assert exc.value.exit_code == 0
-        assert env.fc.pedidos == [("set", None, True, MAC1)]
-        assert env.fc.real.speaker_state_for(MAC1) == {"volume": 180, "muted": True}
-
-    @pytest.mark.asyncio
-    async def test_status_nao_escreve_nada(self, cli_no_socket: Any) -> None:
-        from hefesto_dualsense4unix.cli import cmd_speaker
-
-        env = cli_no_socket
-        with pytest.raises(typer.Exit) as exc:
-            await asyncio.to_thread(cmd_speaker.speaker_cmd, "status", None, None)
-        assert exc.value.exit_code == 0
-        assert env.chamadas == []
+        assert await _cli("mute", None, MAC1) == 0
+        assert cli.fc.pedidos == [("set", None, True, MAC1)]
+        assert cli.fc.real.speaker_state_for(MAC1) == {"volume": 180, "muted": True}
 
     def test_acao_invalida_sai_com_2(self) -> None:
-        from hefesto_dualsense4unix.cli import cmd_speaker
-
         with pytest.raises(typer.Exit) as exc:
             cmd_speaker.speaker_cmd("desligar")
         assert exc.value.exit_code == 2
 
-    def test_daemon_offline_sai_com_erro(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        from hefesto_dualsense4unix.cli import cmd_speaker
+    def test_daemon_offline_sai_com_erro(self, tmp_path: Path,
+            monkeypatch: pytest.MonkeyPatch) -> None:
 
-        monkeypatch.setattr(
-            "hefesto_dualsense4unix.cli.ipc_client.ipc_socket_path",
-            lambda: tmp_path / "nao-existe.sock",
-        )
+        monkeypatch.setattr("hefesto_dualsense4unix.cli.ipc_client.ipc_socket_path",
+            lambda: tmp_path / "nao-existe.sock")
         with pytest.raises(typer.Exit) as exc:
             cmd_speaker.speaker_cmd("release")
         assert exc.value.exit_code == 3
@@ -8403,10 +7567,7 @@ class TestCliSpeaker:
 
 class TestDocumentoDoProtocolo:
     def _texto(self) -> str:
-        raiz = Path(__file__).resolve().parents[2]
-        bruto = (raiz / "docs" / "protocol" / "ipc-unix-socket.md").read_text(
-            encoding="utf-8"
-        )
+        bruto = (RAIZ / "docs" / "protocol" / "ipc-unix-socket.md").read_text(encoding="utf-8")
         return " ".join(bruto.split())
 
     def test_a_tabela_por_byte_e_por_bit_esta_publicada(self) -> None:
@@ -8490,12 +7651,8 @@ ARQUIVO_DE_SOM = "/usr/share/sounds/freedesktop/stereo/audio-volume-change.oga"
 
 
 def _tocar_s25(**kwargs: Any) -> Any:
-    base: dict[str, Any] = {
-        "runner": _PactlS25(),
-        "tocador": _Tocador(),
-        "achar": lambda nome: f"/usr/bin/{nome}",
-        "ligado": True,
-    }
+    base: dict[str, Any] = {"runner": _PactlS25(), "tocador": _Tocador(),
+        "achar": _usr_bin, "ligado": True}
     base.update(kwargs)
     sink = base.pop("sink", SINK_CONTROLE)
     arquivo = base.pop("arquivo", ARQUIVO_DE_SOM)
@@ -8507,11 +7664,8 @@ def test_o_som_sai_no_sink_do_controle_explicitamente() -> None:
     tocador = _Tocador()
     resultado = _tocar_s25(tocador=tocador)
 
-    assert resultado.tocou, resultado.motivo
-    assert tocador.sinks_usados == [SINK_CONTROLE], (
-        "o som tem de sair no sink do CONTROLE, passado explicitamente ao "
-        f"tocador — recebido {tocador.sinks_usados}"
-    )
+    assert resultado.tocou
+    assert tocador.sinks_usados == [SINK_CONTROLE]
     assert SINK_HDMI not in " ".join(tocador.argvs[0])
 
 
@@ -8521,11 +7675,7 @@ def test_sink_fora_da_lista_viva_nao_toca_e_avisa() -> None:
 
     assert not resultado.tocou
     assert resultado.motivo == MOTIVO_SEM_SINK
-    assert tocador.argvs == [], (
-        "o tocador NÃO pode ser chamado com um sink fora da lista viva: os "
-        "dois tocadores aceitam nome inexistente, saem com zero e tocam no "
-        "sink PADRÃO"
-    )
+    assert tocador.argvs == []
 
 
 def test_sem_sink_atribuivel_recusa_de_saida_e_sem_tocar_em_nada() -> None:
@@ -8536,15 +7686,12 @@ def test_sem_sink_atribuivel_recusa_de_saida_e_sem_tocar_em_nada() -> None:
     assert not resultado.tocou
     assert resultado.motivo == MOTIVO_SEM_SINK
     assert tocador.argvs == []
-    assert pactl.chamadas == [], (
-        "sem sink a recusa é de saída: não se gasta subprocess para descobrir "
-        "o que já se sabe"
-    )
+    assert pactl.chamadas == []
 
 
 def test_argv_do_tocador_recusa_sink_vazio() -> None:
-    assert argv_do_tocador("", "/tmp/s.oga", achar=lambda n: f"/usr/bin/{n}") == []
-    assert argv_do_tocador(SINK_CONTROLE, "", achar=lambda n: f"/usr/bin/{n}") == []
+    assert argv_do_tocador("", "/tmp/s.oga", achar=_usr_bin) == []
+    assert argv_do_tocador(SINK_CONTROLE, "", achar=_usr_bin) == []
 
 
 @pytest.mark.parametrize(
@@ -8577,26 +7724,18 @@ def test_quando_nao_da_para_tocar_a_interface_recebe_o_motivo(
 ) -> None:
     resultado = _tocar_s25(**kwargs)
 
-    assert not resultado.tocou, porque
-    assert resultado.motivo == motivo_esperado, porque
-    assert resultado.recado, (
-        f"o motivo {motivo_esperado!r} tem de trazer um recado para a tela: "
-        "errar calado é a falha que esta leva não pode ter"
-    )
+    assert not resultado.tocou
+    assert resultado.motivo == motivo_esperado
+    assert resultado.recado
 
 
 def test_sem_arquivo_de_som_recusa_com_recado() -> None:
     monkey_raizes = ("/lugar/que/nao/existe",)
     assert arquivo_de_confirmacao(raizes=monkey_raizes) == ""
 
-    resultado = tocar_confirmacao(
-        SINK_CONTROLE,
-        ligado=True,
-        runner=_PactlS25(),
-        tocador=_Tocador(),
-        achar=lambda n: f"/usr/bin/{n}",
-    )
-    assert RECADOS[MOTIVO_SEM_ARQUIVO], "o motivo sem_arquivo tem de ter recado"
+    resultado = tocar_confirmacao(SINK_CONTROLE, ligado=True, runner=_PactlS25(),
+        tocador=_Tocador(), achar=_usr_bin)
+    assert RECADOS[MOTIVO_SEM_ARQUIVO]
     assert resultado.motivo in (MOTIVO_TOCOU, MOTIVO_SEM_ARQUIVO)
 
 
@@ -8607,13 +7746,13 @@ def test_os_dois_silencios_de_proposito_nao_viram_recado() -> None:
 
 
 def test_a_chave_de_desligar_existe_e_e_respeitada() -> None:
-    assert som_ligado(carregar=dict) is True, "ligada por padrão"
+    assert som_ligado(carregar=dict) is True
     assert som_ligado(carregar=lambda: {audio_saida.CHAVE_PREF_SOM: False}) is False
 
     tocador = _Tocador()
     resultado = _tocar_s25(ligado=False, tocador=tocador)
     assert resultado.motivo == MOTIVO_DESLIGADO
-    assert tocador.argvs == [], "desligado quer dizer NENHUM processo de áudio"
+    assert tocador.argvs == []
 
 
 def test_um_som_por_vez_e_nao_um_por_pixel() -> None:
@@ -8630,10 +7769,7 @@ def test_um_som_por_vez_e_nao_um_por_pixel() -> None:
     primeiro = _tocar_s25(tocador=_tocador_reentrante)
 
     assert primeiro.tocou
-    assert len(chamadas) == 1, (
-        f"um som por gesto, não um por pixel: {len(chamadas)} processos de "
-        "áudio abertos ao mesmo tempo"
-    )
+    assert len(chamadas) == 1
 
 
 def test_a_trava_solta_depois_de_tocar() -> None:
@@ -8644,24 +7780,15 @@ def test_a_trava_solta_depois_de_tocar() -> None:
 
 
 def test_o_som_escolhido_e_curto_e_tem_caminho_de_fallback() -> None:
-    tamanhos = {
-        "/app/share/sounds/freedesktop/stereo/audio-volume-change.oga": 5596,
-        "/usr/share/sounds/freedesktop/stereo/bell.oga": 8495,
-    }
+    tamanhos = {"/app/share/sounds/freedesktop/stereo/audio-volume-change.oga": 5596,
+        "/usr/share/sounds/freedesktop/stereo/bell.oga": 8495}
     escolhido = arquivo_de_confirmacao(tamanho=lambda c: tamanhos.get(c, 0))
-    assert escolhido.endswith("audio-volume-change.oga"), (
-        "o candidato manda mais que a raiz: o som semanticamente certo vence "
-        f"o primeiro que aparecer — escolhido {escolhido}"
-    )
+    assert escolhido.endswith("audio-volume-change.oga")
 
     so_bell = {"/usr/share/sounds/freedesktop/stereo/bell.oga": 8495}
-    assert arquivo_de_confirmacao(tamanho=lambda c: so_bell.get(c, 0)).endswith(
-        "bell.oga"
-    )
+    assert arquivo_de_confirmacao(tamanho=lambda c: so_bell.get(c, 0)).endswith("bell.oga")
     so_alsa = {"/usr/share/sounds/alsa/Front_Center.wav": 100000}
-    assert arquivo_de_confirmacao(tamanho=lambda c: so_alsa.get(c, 0)).endswith(
-        "Front_Center.wav"
-    )
+    assert arquivo_de_confirmacao(tamanho=lambda c: so_alsa.get(c, 0)).endswith("Front_Center.wav")
     assert arquivo_de_confirmacao(tamanho=lambda _c: 0) == ""
 
 
@@ -8671,11 +7798,8 @@ def test_arquivo_existente_e_vazio_nao_conta_como_som() -> None:
 
 
 def _rota_s25(pactl: _PactlS25, memoria: dict[str, str]) -> RotaDeSaida:
-    return RotaDeSaida(
-        runner=pactl,
-        ler_memoria=lambda: memoria.get("anterior", ""),
-        gravar_memoria=lambda v: memoria.__setitem__("anterior", v),
-    )
+    return RotaDeSaida(runner=pactl, ler_memoria=lambda: memoria.get("anterior", ""),
+        gravar_memoria=lambda v: memoria.__setitem__("anterior", v))
 
 
 def test_mandar_para_o_controle_guarda_o_sink_anterior_antes_de_trocar() -> None:
@@ -8685,10 +7809,7 @@ def test_mandar_para_o_controle_guarda_o_sink_anterior_antes_de_trocar() -> None
 
     assert rota.mandar_para_o_controle(SINK_CONTROLE) is True
     assert pactl.padrao == SINK_CONTROLE
-    assert memoria["anterior"] == SINK_HDMI, (
-        "o sink anterior tem de estar guardado ANTES da troca — sem ele não "
-        "há desfazer"
-    )
+    assert memoria["anterior"] == SINK_HDMI
 
 
 def test_voltar_ao_anterior_devolve_o_sink_do_usuario_e_esquece_a_memoria() -> None:
@@ -8699,7 +7820,7 @@ def test_voltar_ao_anterior_devolve_o_sink_do_usuario_e_esquece_a_memoria() -> N
     rota.mandar_para_o_controle(SINK_CONTROLE)
     assert rota.voltar_ao_anterior() is True
 
-    assert pactl.padrao == SINK_HDMI, "a saída do usuário voltou para onde estava"
+    assert pactl.padrao == SINK_HDMI
     assert memoria.get("anterior", "") == ""
 
 
@@ -8709,7 +7830,7 @@ def test_a_volta_confere_que_o_sink_guardado_ainda_existe() -> None:
     rota = _rota_s25(pactl, memoria)
 
     assert rota.voltar_ao_anterior() is False
-    assert pactl.escritas == [], "nada de escrever um sink que não existe"
+    assert pactl.escritas == []
     assert pactl.padrao == SINK_CONTROLE
 
 
@@ -8748,11 +7869,8 @@ def ensaio(monkeypatch: pytest.MonkeyPatch) -> Pactl:
 
 @pytest.fixture()
 def placa_do_p1(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        fontes_de_captura,
-        "escolher_sink",
-        lambda sinks, uniq, conhecidos, usb: SINK_P1 if uniq == P1 else "",
-    )
+    monkeypatch.setattr(fontes_de_captura, "escolher_sink", lambda sinks, uniq, conhecidos,
+        usb: SINK_P1 if uniq == P1 else "")
 
 
 @pytest.fixture()
@@ -8775,20 +7893,16 @@ def test_o_start_fia_a_fonte_no_gerenciador_que_ele_constroi(
     sub = subsystem_de_pe(escrever_perfil({P1: af.FONTE_MIX}))
     ger = sub._gerenciador
 
-    assert ger is not None, "o `start` não construiu gerenciador nenhum"
-    assert ger._fonte_por_controle is not None, (
-        "o gerenciador do `start` nasceu sem quem lhe diga a fonte — todo nó "
-        "vive no padrão e o clique do usuário não chega ao som")
-    assert ger._fonte_por_controle(P1) == af.FONTE_MIX, (
-        "o fio existe mas não fala com o dono da escolha")
+    assert ger is not None
+    assert ger._fonte_por_controle is not None
+    assert ger._fonte_por_controle(P1) == af.FONTE_MIX
 
 
 def test_o_gerenciador_injetado_continua_vencendo(
     ensaio: Pactl, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     meu = mod.GerenciadorDeNosDeSom()
-    sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: [],
-                                   gerenciador=meu)
+    sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: [], gerenciador=meu)
     _calar_o_laco(sub, monkeypatch)
     try:
         asyncio.run(sub.start(SimpleNamespace(controller=None, store=Store(None))))
@@ -8806,21 +7920,14 @@ def test_a_escolha_viva_chega_ao_no_sem_passar_pelo_perfil(
     ger.reconciliar([cabo(P1)])
     no = ger.nos[P1]
     id_do_no = no.module_id
-    assert (f"{HDMI}.monitor", no.nome) not in ensaio.loopbacks, (
-        "o nó nasceu com o som da máquina dentro sem ninguém ter escolhido — "
-        "`FONTE_PADRAO` é `sfx` por decisão de 08/09")
+    assert (f"{HDMI}.monitor", no.nome) not in ensaio.loopbacks
 
     assert sub.escolher_a_fonte(P1, af.FONTE_MIX) is True
     ger.reconciliar([cabo(P1)])
 
-    assert (f"{HDMI}.monitor", no.nome) in ensaio.loopbacks, (
-        f"o `speaker.set {{fonte}}` não chegou ao nó vivo — de pé: "
-        f"{ensaio.loopbacks}")
-    assert (f"{no.nome}.monitor", SINK_P1) in ensaio.loopbacks, (
-        "a saída para o alto-falante do controle caiu junto com a chegada do mix")
-    assert ger.nos[P1].module_id == id_do_no, (
-        "o nó RENASCEU — `D-0809-O-NO-DE-SOM-POR-CONTROLE-VIVE-SEMPRE`: o jogo "
-        "escolheu este id e ele não pode trocar debaixo dele")
+    assert (f"{HDMI}.monitor", no.nome) in ensaio.loopbacks
+    assert (f"{no.nome}.monitor", SINK_P1) in ensaio.loopbacks
+    assert ger.nos[P1].module_id == id_do_no
 
 
 def test_a_escolha_viva_vence_o_perfil_no_no_e_nao_so_no_cache(
@@ -8836,8 +7943,7 @@ def test_a_escolha_viva_vence_o_perfil_no_no_e_nao_so_no_cache(
     sub.escolher_a_fonte(P1, af.FONTE_MIX)
     ger.reconciliar([cabo(P1)])
 
-    assert (f"{HDMI}.monitor", no.nome) in ensaio.loopbacks, (
-        f"o perfil venceu o clique de agora: {ensaio.loopbacks}")
+    assert (f"{HDMI}.monitor", no.nome) in ensaio.loopbacks
 
 
 def test_o_perfil_continua_mandando_em_quem_nao_clicou(
@@ -8853,13 +7959,10 @@ def test_o_perfil_continua_mandando_em_quem_nao_clicou(
     o_usuario_clica(P1, af.FONTE_MIX, nome)
     ger.reconciliar([cabo(P1)])
 
-    assert (f"{HDMI}.monitor", no.nome) in ensaio.loopbacks, (
-        f"a escolha gravada no perfil parou de chegar ao nó: {ensaio.loopbacks}")
+    assert (f"{HDMI}.monitor", no.nome) in ensaio.loopbacks
 
 
-def test_a_escolha_viva_e_de_um_controle_so(
-    ensaio: Pactl, subsystem_de_pe: Any
-) -> None:
+def test_a_escolha_viva_e_de_um_controle_so(ensaio: Pactl, subsystem_de_pe: Any) -> None:
     sub = subsystem_de_pe(None)
     ger = sub._gerenciador
 
@@ -8922,22 +8025,14 @@ class _BackendVazio:
         return []
 
 
-def _supervisor_com(
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    eleitor: Any,
-    de_pe: list[str],
-    bruto: list[str | None],
-) -> Any:
-    sub = supervisor.BtMicSubsystem(registro=supervisor.RegistroDePedidosDeCanal())
+def _supervisor_com(monkeypatch: pytest.MonkeyPatch, *, eleitor: Any, de_pe: list[str],
+        bruto: list[str | None]) -> Any:
+    sub = bt_mic.BtMicSubsystem(registro=bt_mic.RegistroDePedidosDeCanal())
     sub._gerenciador = _GerenciadorSemPonte()
     sub._backend = _BackendVazio()
     sub._daemon = _DaemonComEleitor(eleitor)
     monkeypatch.setattr(sub, "_nomes_de_pe", lambda: frozenset(de_pe))
-    monkeypatch.setattr(
-        supervisor, "fonte_padrao_crua", lambda ler=None: bruto[0], raising=True
-    )
-    from hefesto_dualsense4unix.integrations import dualsense_bt_audio as bt
+    monkeypatch.setattr(bt_mic, "fonte_padrao_crua", lambda ler=None: bruto[0], raising=True)
 
     monkeypatch.setattr(bt, "nos_dualsense_bluetooth", lambda: [])
     return sub
@@ -8959,20 +8054,23 @@ async def _porta_do_no(sub: Any) -> Any:
 
 
 async def _uma_volta_do_laco_s27(sub: Any, monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    engolidas: list[str] = []
-    debug_de_verdade = supervisor.logger.debug
-
-    def _espiar(evento: str, **campos: Any) -> Any:
-        if evento == "bt_mic_reconciliacao_falhou":
-            engolidas.append(str(campos))
-        return debug_de_verdade(evento, **campos)
-
-    monkeypatch.setattr(supervisor.logger, "debug", _espiar)
-    monkeypatch.setattr(sub, "_dormir", lambda gerenciador: True)
     sub._laco = asyncio.get_running_loop()
-    await asyncio.to_thread(sub._loop)
+    engolidas = await asyncio.to_thread(_uma_volta_do_laco, sub, monkeypatch, bt_mic)
     await _drenar_s27(sub)
     return engolidas
+
+
+def _eleitor() -> _EleitorDeMentira:
+    return _EleitorDeMentira(ok=True, alvo=_UM_MICROFONE_DE_VERDADE)
+
+
+async def _morte(monkeypatch: pytest.MonkeyPatch, eleitor: Any, herdeiro: str | None) -> Any:
+    de_pe, bruto = [_NO_DO_CONTROLE], [_NO_DO_CONTROLE]
+    sub = _supervisor_com(monkeypatch, eleitor=eleitor, de_pe=de_pe, bruto=bruto)
+    await _porta_do_no(sub)
+    de_pe.clear()
+    bruto[0] = herdeiro
+    return await _porta_do_no(sub)
 
 
 @pytest.mark.parametrize(
@@ -8992,86 +8090,52 @@ async def _uma_volta_do_laco_s27(sub: Any, monkeypatch: pytest.MonkeyPatch) -> l
 def test_a_classificacao_da_fonte_padrao(
     bruto: str | None, buraco: str, eleito: str | None
 ) -> None:
-    veredicto = supervisor.a_heranca_do_no_morto(bruto, morreram=frozenset())
+    veredicto = bt_mic.a_heranca_do_no_morto(bruto, morreram=frozenset())
     assert veredicto.buraco == buraco
     if eleito is not None:
         assert veredicto.eleito == eleito
 
 
 def test_o_no_morto_ainda_pedido_e_fantasma() -> None:
-    veredicto = supervisor.a_heranca_do_no_morto(
-        _NO_DO_CONTROLE, morreram=frozenset({_NO_DO_CONTROLE})
-    )
+    veredicto = bt_mic.a_heranca_do_no_morto(_NO_DO_CONTROLE, morreram=frozenset({_NO_DO_CONTROLE}))
     assert veredicto.buraco == "fantasma"
     assert veredicto.eleito == _NO_DO_CONTROLE
     assert veredicto.aberto is True
 
 
 def test_nao_sei_nunca_conta_como_buraco() -> None:
-    assert supervisor.a_heranca_do_no_morto(None, morreram=frozenset()).aberto is False
+    assert bt_mic.a_heranca_do_no_morto(None, morreram=frozenset()).aberto is False
 
 
-@pytest.mark.asyncio
 async def test_o_ciclo_nascer_e_morrer_devolve_a_fonte_padrao(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    eleitor = _EleitorDeMentira(ok=True, alvo=_UM_MICROFONE_DE_VERDADE)
+    eleitor = _eleitor()
     de_pe = [_NO_DO_CONTROLE]
     bruto: list[str | None] = [_NO_DO_CONTROLE]
     sub = _supervisor_com(monkeypatch, eleitor=eleitor, de_pe=de_pe, bruto=bruto)
 
     assert await _uma_volta_do_laco_s27(sub, monkeypatch) == []
-    assert eleitor.chamadas == [], "a volta com o nó DE PÉ não devolve nada"
+    assert eleitor.chamadas == []
 
     de_pe.clear()
     bruto[0] = _O_MONITOR_QUE_HERDA
 
     assert await _uma_volta_do_laco_s27(sub, monkeypatch) == []
-    assert len(eleitor.chamadas) == 1, (
-        "o nó morreu com um MONITOR eleito e ninguém devolveu a fonte padrão"
-    )
+    assert len(eleitor.chamadas) == 1
 
 
-@pytest.mark.asyncio
-async def test_a_devolucao_passa_pelo_eleitor_da_sessao(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sentinela = _EleitorDeMentira(ok=True, alvo=_UM_MICROFONE_DE_VERDADE)
-    de_pe = [_NO_DO_CONTROLE]
-    bruto: list[str | None] = [_NO_DO_CONTROLE]
-    sub = _supervisor_com(monkeypatch, eleitor=sentinela, de_pe=de_pe, bruto=bruto)
-
-    await _porta_do_no(sub)
-    de_pe.clear()
-    bruto[0] = _O_MONITOR_QUE_HERDA
-    await _porta_do_no(sub)
-
+async def test_a_devolucao_passa_pelo_eleitor_da_sessao(monkeypatch: pytest.MonkeyPatch) -> None:
+    sentinela = _eleitor()
+    await _morte(monkeypatch, sentinela, _O_MONITOR_QUE_HERDA)
     assert len(sentinela.chamadas) == 1
-    assert sentinela.chamadas[0] == (([], []), {}), (
-        "o alvo NÃO se digita aqui: a porta entrega só quem está no ar (ninguém, "
-        "nesta mesa vazia) e quem está na mesa; quem escolhe é o eleitor, e é "
-        "por isso que nenhum caminho nosso pode terminar num monitor"
-    )
+    assert sentinela.chamadas[0] == (([], []), {})
 
 
-@pytest.mark.asyncio
-async def test_a_recusa_do_eleitor_nomeia_o_no_que_ficou(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_a_recusa_do_eleitor_nomeia_o_no_que_ficou(monkeypatch: pytest.MonkeyPatch) -> None:
     avisos: list[tuple[str, dict[str, Any]]] = []
-    monkeypatch.setattr(
-        supervisor.logger, "warning", lambda ev, **c: avisos.append((ev, c))
-    )
-    eleitor = _EleitorDeMentira(ok=False)
-    de_pe = [_NO_DO_CONTROLE]
-    bruto: list[str | None] = [_NO_DO_CONTROLE]
-    sub = _supervisor_com(monkeypatch, eleitor=eleitor, de_pe=de_pe, bruto=bruto)
-
-    await _porta_do_no(sub)
-    de_pe.clear()
-    bruto[0] = _O_MONITOR_QUE_HERDA
-    await _porta_do_no(sub)
-
+    monkeypatch.setattr(bt_mic.logger, "warning", lambda ev, **c: avisos.append((ev, c)))
+    await _morte(monkeypatch, _EleitorDeMentira(ok=False), _O_MONITOR_QUE_HERDA)
     denuncias = [c for ev, c in avisos if ev == "bt_mic_heranca_do_no_morto"]
     assert len(denuncias) == 1
     assert denuncias[0]["eleito"] == _O_MONITOR_QUE_HERDA
@@ -9079,51 +8143,26 @@ async def test_a_recusa_do_eleitor_nomeia_o_no_que_ficou(
     assert denuncias[0]["morreram"] == [_NO_DO_CONTROLE]
 
 
-@pytest.mark.asyncio
 async def test_o_padrao_que_ja_e_microfone_de_verdade_nao_e_tocado(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    eleitor = _EleitorDeMentira(ok=True, alvo=_UM_MICROFONE_DE_VERDADE)
-    de_pe = [_NO_DO_CONTROLE]
-    bruto: list[str | None] = [_NO_DO_CONTROLE]
-    sub = _supervisor_com(monkeypatch, eleitor=eleitor, de_pe=de_pe, bruto=bruto)
-
-    await _porta_do_no(sub)
-    de_pe.clear()
-    bruto[0] = _UM_MICROFONE_DE_VERDADE
-    await _porta_do_no(sub)
-
+    eleitor = _eleitor()
+    await _morte(monkeypatch, eleitor, _UM_MICROFONE_DE_VERDADE)
     assert eleitor.chamadas == []
 
 
-@pytest.mark.asyncio
-async def test_o_gatilho_e_a_morte_e_nunca_a_presenca(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    eleitor = _EleitorDeMentira(ok=True, alvo=_UM_MICROFONE_DE_VERDADE)
-    sub = _supervisor_com(
-        monkeypatch,
-        eleitor=eleitor,
-        de_pe=[_NO_DO_CONTROLE],
-        bruto=[_O_MONITOR_QUE_HERDA],
-    )
+async def test_o_gatilho_e_a_morte_e_nunca_a_presenca(monkeypatch: pytest.MonkeyPatch) -> None:
+    eleitor = _eleitor()
+    sub = _supervisor_com(monkeypatch, eleitor=eleitor, de_pe=[_NO_DO_CONTROLE],
+        bruto=[_O_MONITOR_QUE_HERDA])
 
     assert await _porta_do_no(sub) is None
     assert eleitor.chamadas == []
 
 
-@pytest.mark.asyncio
 async def test_o_pactl_mudo_nao_dispara_devolucao(monkeypatch: pytest.MonkeyPatch) -> None:
-    eleitor = _EleitorDeMentira(ok=True, alvo=_UM_MICROFONE_DE_VERDADE)
-    de_pe = [_NO_DO_CONTROLE]
-    bruto: list[str | None] = [_NO_DO_CONTROLE]
-    sub = _supervisor_com(monkeypatch, eleitor=eleitor, de_pe=de_pe, bruto=bruto)
-
-    await _porta_do_no(sub)
-    de_pe.clear()
-    bruto[0] = None
-    veredicto = await _porta_do_no(sub)
-
+    eleitor = _eleitor()
+    veredicto = await _morte(monkeypatch, eleitor, None)
     assert veredicto is not None
     assert veredicto.buraco == "nao_sei"
     assert eleitor.chamadas == []
@@ -9133,7 +8172,7 @@ def test_o_leitor_da_fonte_padrao_nunca_levanta() -> None:
     def _explode() -> str:
         raise RuntimeError("o servidor de som não atendeu")
 
-    assert supervisor.fonte_padrao_crua(_explode) is None
+    assert bt_mic.fonte_padrao_crua(_explode) is None
 
 
 def test_o_uniq_da_fixture_nao_vem_de_endereco_real() -> None:

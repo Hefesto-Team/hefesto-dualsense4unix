@@ -124,6 +124,9 @@
    "para": "    return str(no_ar or \"\") != de_agora\n",
    "antigos": [
     "tests/unit/test_o_nome_do_som_renomeia_junto.py"
+   ],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_nao_sei_se_esta_tocando_vale_como_tocando"
    ]
   },
   {
@@ -202,6 +205,11 @@
    "para": "            alvo._speaker_volume_pref = None\n",
    "antigos": [
     "tests/unit/test_som_02_devolucao_da_posse.py"
+   ],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_release_com_volume_e_erro_de_validacao",
+    "tests/unit/test_som_saida.py::test_release_de_tipo_errado_e_recusado",
+    "tests/unit/test_som_saida.py::test_status_nao_escreve_nada"
    ]
   },
   {
@@ -247,6 +255,10 @@
    "para": "        if False:\n",
    "antigos": [
     "tests/unit/test_o_registro_do_prefixo_perde_o_som_que_nao_existe_mais.py"
+   ],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_o_no_vivo_da_casa_fica",
+    "tests/unit/test_som_saida.py::test_os_nos_mortos_se_acham_pelo_mapa_do_user_reg"
    ]
   },
   {
