@@ -146,6 +146,12 @@ from hefesto_dualsense4unix.integrations import storm_doctor
 from unittest.mock import MagicMock
 from hefesto_dualsense4unix.core import evdev_reader as er_mod
 from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
+from hefesto_dualsense4unix.daemon.lifecycle import Daemon
+from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
+from hefesto_dualsense4unix.integrations import plano_de_radio as plano
+from hefesto_dualsense4unix.interface.pacotes import Contexto
+from hefesto_dualsense4unix.interface.pacotes import em_fundo
+from hefesto_dualsense4unix.testing import FakeController
 
 
 ADAPTADOR_A = "aa:bb:cc:00:00:01"
@@ -770,8 +776,7 @@ def test_o_cartao_vem_primeiro_com_o_ponto_que_pulsa_e_o_parear(nomes: tuple[str
     primeiro = cartoes[0]
     assert 'class="cd-pulso"' in primeiro and "Roxo quer conectar" in primeiro
     assert "Perto da Entrada 4" in primeiro
-    assert 'class="cd-info"' not in primeiro and "cd-porque" not in primeiro, (
-        "o cartão do pedido ganhou o ⓘ: o desenho aprovado é título, onde e «Parear»")
+    assert 'class="cd-info"' not in primeiro and "cd-porque" not in primeiro
     botao = re.search(r'<button class="btn cd-botao"[^>]*>Parear</button>', primeiro)
     assert botao, primeiro
     assert 'data-gesto="parear-o-pedido"' in botao.group(0)
@@ -969,7 +974,7 @@ def test_o_acl_tx_preso_faz_a_bomba_ceder_em_ate_250_ms() -> None:
     _uma_janela(bomba, relogio, dado, tx_por_quadro=0)
     governador.tique()
     decidiu_em = relogio.agora - inicio
-    assert vaga.cedendo is True, "250 ms de escrita sem acl_tx e o governador não cedeu"
+    assert vaga.cedendo is True
     assert decidiu_em <= gov.PERIODO_S + QUADRO_S, decidiu_em
 
     escritas_antes = bomba.contagem.escritas_aceitas_pelo_kernel
@@ -1130,13 +1135,13 @@ def test_nao_sei_nao_anda_o_relogio_do_teto() -> None:
         vaga.contar_escrita()
     relogio.agora += gov.PERIODO_S
     governador.tique()
-    assert vaga.cedendo is True, "24 escritas sem nada no ar e o governador não cedeu"
+    assert vaga.cedendo is True
 
     medidor.sabe = False
     for _ in range(16):
         relogio.agora += gov.PERIODO_S
         governador.tique()
-    assert vaga.derrubar is False, "o «não sei» derrubou as pontes como se fosse parada"
+    assert vaga.derrubar is False
     assert registro.de(gov.FILA_PARADA) == []
     assert vaga.cedendo is True, "o «não sei» mudou a decisão sem medida"
 
@@ -1165,7 +1170,7 @@ def test_o_adaptador_que_nao_escoa_cai_no_teto_e_espera_para_religar() -> None:
         if False in saidas:
             caiu = True
             break
-    assert caiu, "o governador cedeu cinco segundos sem derrubar a ponte"
+    assert caiu
     assert bomba.fila_parada is True
     [parada] = registro.de(gov.FILA_PARADA)
     assert (parada["adaptador"], parada["familia"]) == (ADAPTADOR_A_A3, "2")
@@ -1415,9 +1420,6 @@ class _SubsystemComGovernador:
 
 @pytest.mark.asyncio
 async def test_o_state_full_le_a_amostra_do_governador() -> None:
-    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
-    from hefesto_dualsense4unix.daemon.lifecycle import Daemon
-    from hefesto_dualsense4unix.testing import FakeController
 
     daemon = Daemon(controller=FakeController(transport="bt"))
     daemon.controller.describe_controllers = lambda: []  # type: ignore[attr-defined]
@@ -1440,7 +1442,7 @@ async def test_o_state_full_le_a_amostra_do_governador() -> None:
     assert handlers._medidor_de_ar is None, "o state_full nasceu com um medidor próprio"
     a = payload["radio_ar"][ADAPTADOR_A_A3]
     assert (a["entrada_por_s"], a["saida_por_s"]) == (640.0, 190.0)
-    assert a["n_max"] == 2, "o orçamento de ar refez a conta em vez de ler o teto do governador"
+    assert a["n_max"] == 2
     assert payload["radio_governador"] == {ADAPTADOR_A_A3: {"cedendo": True}}
 
 
@@ -1522,9 +1524,7 @@ def test_a_terceira_espera_a_resposta_sem_gravador_e_sem_derrubar_o_no(som: Any)
     sub, gravadores = som
     sub._casar_as_pontes([_Controle(u) for u in (CONTROLE_1_A3, CONTROLE_2_A3, CONTROLE_3)])
     assert sorted(sub._pontes) == [CONTROLE_1_A3, CONTROLE_2_A3]
-    assert af.nome_do_sink(CONTROLE_3) not in gravadores, (
-        "o gravador da terceira subiu para esperar uma resposta"
-    )
+    assert af.nome_do_sink(CONTROLE_3) not in gravadores
     assert CONTROLE_3 not in sub._ponte_recusada, "a pergunta virou recusa e apagaria o nó"
     assert sub._esperando_vaga == frozenset({(CONTROLE_3, "som")})
 
@@ -1578,8 +1578,7 @@ def test_a_ponte_do_som_calada_fica_de_pe_na_pausa_e_cede_a_quem_espera_vaga(
     tocando[0] = False
     agora[0] += 1
     sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
-    assert sub._pontes.get(CONTROLE_1_A3) is ponte, (
-        "a ponte desceu na primeira pausa e o próximo som chega mudo")
+    assert sub._pontes.get(CONTROLE_1_A3) is ponte
     assert not sub.por_que_sem_ponte(CONTROLE_1_A3)
     sub._esperando_vaga = frozenset({(CONTROLE_2_A3, "som")})
     sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
@@ -1592,7 +1591,7 @@ def test_a_ponte_do_som_calada_fica_de_pe_na_pausa_e_cede_a_quem_espera_vaga(
     tocando[0] = False
     agora[0] += 1
     sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
-    assert CONTROLE_1_A3 not in sub._pontes, "a ponte do fluxo mudo ficou de pé sem ter levado som"
+    assert CONTROLE_1_A3 not in sub._pontes
 
 
 CONTROLE_4_A3 = "aa:bb:cc:00:00:04"
@@ -1640,14 +1639,11 @@ def test_a_ponte_que_terminou_sozinha_sai_e_a_sob_demanda_religa(som: Any) -> No
     primeira.terminou_sozinha = lambda: True  # type: ignore[method-assign]
     primeira.vaga.soltar(af.MOTIVO_FILA_PARADA)
     sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
-    assert sub._pontes[CONTROLE_1_A3] is not primeira, (
-        "a ponte morta ficou no lugar e a ponte sob demanda não religou"
-    )
+    assert sub._pontes[CONTROLE_1_A3] is not primeira
 
 
 @pytest.mark.asyncio
 async def test_o_ipc_ligar_aqui_responde_pelo_governador() -> None:
-    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 
     relogio, registro = _Relogio(), _Diario()
     onde = {CONTROLE_1_A3: ADAPTADOR_A_A3, CONTROLE_2_A3: ADAPTADOR_A_A3, CONTROLE_3: ADAPTADOR_A_A3}
@@ -1668,7 +1664,7 @@ async def test_o_ipc_ligar_aqui_responde_pelo_governador() -> None:
     resposta = await handlers._handle_radio_ponte_ligar_aqui({"uniq": CONTROLE_3})
     assert resposta == {"status": "ok", "uniq": CONTROLE_3}
     vaga = governador.pedir_vaga(CONTROLE_3, "som")
-    assert isinstance(vaga, gov.Vaga), "a resposta «Ligar aqui» veio e a ponte seguiu recusada"
+    assert isinstance(vaga, gov.Vaga)
     assert vaga.alem_do_limite is True and vaga.por_escolha_do_usuario is True
 
     with pytest.raises(ValueError):
@@ -1739,9 +1735,7 @@ def test_sem_fonte_o_subsystem_devolve_a_vaga(som: Any, monkeypatch: pytest.Monk
     sub._casar_as_pontes([_Controle(CONTROLE_1_A3), _Controle(CONTROLE_3)])
     assert sorted(sub._pontes) == [CONTROLE_1_A3]
     sub._casar_as_pontes([_Controle(CONTROLE_1_A3), _Controle(CONTROLE_2_A3)])
-    assert sorted(sub._pontes) == [CONTROLE_1_A3, CONTROLE_2_A3], (
-        "a vaga do controle sem fonte ficou presa e o segundo ouviu «cheio»"
-    )
+    assert sorted(sub._pontes) == [CONTROLE_1_A3, CONTROLE_2_A3]
     assert sub._esperando_vaga == frozenset()
 
 
@@ -1784,8 +1778,7 @@ def test_com_o_degrau_desligado_quem_nao_cabe_cede_inteiro() -> None:
     assert radio_da_mesa.DEGRAU_DO_MEIO_LIGADO is False
     _vagas, vistas = _tres_pontes_num_adaptador_que_escoa_duas(_TIPOS)
     assert any(c for janela in vistas for c, _d in janela.values()), "ninguém cedeu"
-    assert not any(d for janela in vistas for _c, d in janela.values()), (
-        "uma ponte ficou no degrau com o interruptor desligado")
+    assert not any(d for janela in vistas for _c, d in janela.values())
 
 
 def test_com_o_degrau_ligado_a_vibracao_cede_a_taxa_antes_do_corte(
@@ -1832,7 +1825,6 @@ _CONTROLES_DO_B = tuple(f"aa:bb:cc:00:00:{i:02x}" for i in range(0x21, 0x25))
 
 
 def _linhas_da_amostra(nome: str) -> list[dict[str, Any]]:
-    import json
 
     texto = (_AMOSTRAS_C4 / nome).read_text(encoding="utf-8")
     return [json.loads(linha) for linha in texto.splitlines() if linha.strip()]
@@ -2247,10 +2239,7 @@ class _Som:
 
 
 def _handlers(monkeypatch: object) -> tuple[object, object]:
-    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
-    from hefesto_dualsense4unix.daemon.lifecycle import Daemon
     from hefesto_dualsense4unix.integrations import radio_da_mesa
-    from hefesto_dualsense4unix.testing import FakeController
 
     daemon = Daemon(controller=FakeController(transport="bt"))
     daemon.controller.describe_controllers = lambda: [  # type: ignore[attr-defined]
@@ -2293,8 +2282,8 @@ async def test_o_state_full_publica_as_quatro_chaves_do_ar_por_controle(
         395.0, None, "haptica")
     assert (cabo["adaptador"], cabo["hz_movimento"], cabo["hz_voz"], cabo["ponte_do_radio"]) == (
         None, 250.0, None, None), "o cabo não tem adaptador, voz nem ponte de rádio"
-    assert (um["ponte_porque"], dois["ponte_porque"], cabo["ponte_porque"]) == (
-        SEM_PONTE, None, None), "o porquê da ponte só vai do controle de rádio sem ponte"
+    assert ((um["ponte_porque"], dois["ponte_porque"], cabo["ponte_porque"]) == (
+        SEM_PONTE, None, None))
 
 
 @pytest.mark.asyncio
@@ -2326,7 +2315,6 @@ class _Medidor:
 async def test_o_state_full_publica_o_orcamento_de_ar_por_adaptador(
     monkeypatch: object,
 ) -> None:
-    import time
 
     from hefesto_dualsense4unix.integrations.ar_do_adaptador import ArDoAdaptador
 
@@ -2360,7 +2348,6 @@ def test_controle_desconectado_nao_pede_hz_a_ninguem(monkeypatch: object) -> Non
 
 
 def test_o_adaptador_do_controle_e_relido_depois_do_prazo(monkeypatch: object) -> None:
-    import time
 
     _daemon, handlers = _handlers(monkeypatch)
     velho = "aa:bb:cc:00:00:0b"
@@ -2369,15 +2356,13 @@ def test_o_adaptador_do_controle_e_relido_depois_do_prazo(monkeypatch: object) -
     assert handlers._adaptadores_do_radio([UNIQ_1]) == {UNIQ_1: velho}  # type: ignore[attr-defined]
     vencido = time.monotonic() - handlers._ADAPTADOR_TTL_S - 0.1  # type: ignore[attr-defined]
     handlers._adaptadores_em_cache = (vencido, alvo, {UNIQ_1: velho})  # type: ignore[attr-defined]
-    assert handlers._adaptadores_do_radio([UNIQ_1]) == {UNIQ_1: ADAPTADOR_A_A4}, (  # type: ignore[attr-defined]
-        "o cache velho sobreviveu ao prazo: a tela mostraria o adaptador antigo")
+    assert handlers._adaptadores_do_radio([UNIQ_1]) == {UNIQ_1: ADAPTADOR_A_A4}
 
 
 def test_o_afh_e_perguntado_numa_thread_e_so_de_tempos_em_tempos(
     monkeypatch: object,
 ) -> None:
     import threading
-    import time
 
     from hefesto_dualsense4unix.integrations import ar_do_adaptador as ar_mod
 
@@ -2424,7 +2409,6 @@ class _PonteDoMic:
 
 
 def test_a_voz_e_a_taxa_de_quadros_de_audio_da_ponte_do_microfone() -> None:
-    from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
 
     ponte = _PonteDoMic("AA:BB:CC:00:00:01")
     sub = BtMicSubsystem(gerenciador=SimpleNamespace(pontes={"/dev/hidraw9": ponte}))
@@ -2444,7 +2428,6 @@ def test_a_voz_e_a_taxa_de_quadros_de_audio_da_ponte_do_microfone() -> None:
 
 
 def test_a_ponte_do_microfone_que_recomecou_e_nao_sei_e_nunca_taxa_negativa() -> None:
-    from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
 
     ponte = _PonteDoMic("AA:BB:CC:00:00:01")
     sub = BtMicSubsystem(gerenciador=SimpleNamespace(pontes={"/dev/hidraw9": ponte}))
@@ -2461,7 +2444,6 @@ def test_a_ponte_do_microfone_que_recomecou_e_nao_sei_e_nunca_taxa_negativa() ->
 
 
 def test_sem_ponte_do_microfone_a_voz_e_nao_sei() -> None:
-    from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
 
     sub = BtMicSubsystem(gerenciador=SimpleNamespace(pontes={}))
     sub._gerenciador = sub._gerenciador_injetado
@@ -3238,7 +3220,6 @@ def test_as_receitas_do_atualizador_levam_o_enxugo():
 
 def test_a_receita_copiada_pelo_atualizador_leva_o_enxugo(tmp_path):
     import importlib.util
-    import sys
 
     spec = importlib.util.spec_from_file_location(
         "receita_nova_da_obra", RAIZ / "scripts" / "hefesto_receita_nova.py")
@@ -3510,9 +3491,7 @@ class TestONascimentoVemDoUdev:
         assert nascimentos is not None
         assert nascimentos["0029"].sujo is True
         assert nascimentos["0029"].escritor == (600105,)
-        assert "--user" in visto[0] and "-b" in visto[0], (
-            "o log do daemon é lido do boot de agora: o monotônico só vale dentro dele"
-        )
+        assert "--user" in visto[0] and "-b" in visto[0]
 
     def test_diario_ilegivel_nao_diz_limpo(self, monkeypatch) -> None:
         monkeypatch.setattr(sb, "_linhas_do_diario", lambda *_a: None)
@@ -3667,10 +3646,7 @@ class TestOCasamentoPorJanela:
         ]
         casados = sb.casar_escritores(nascimentos, deteccoes)
         sujos = {chave for chave, nasc in casados.items() if nasc.sujo}
-        assert sujos == {"0028", "0029", "002a", "002b"}, (
-            "as duas instâncias reconectadas às 19:51 têm de sair LIMPAS — "
-            "foram as duas que acenderam e obedeceram ao ciano."
-        )
+        assert sujos == {"0028", "0029", "002a", "002b"}
 
 
 TECLADO = "aa:bb:cc:00:00:e1"
@@ -3691,7 +3667,6 @@ def a08_a10(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 class PonteDeTudo:
     def __init__(self, central: cr.CentralDoRadio) -> None:
-        from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 
         class _Daemon(IpcHandlersMixin):
             pass
@@ -3729,7 +3704,6 @@ class Casa(Ensaio):
         return {"controllers": controles, "radio_central": self.central.publicar(controles)}
 
     def janela_nova(self) -> Any:
-        from hefesto_dualsense4unix.interface.pacotes import em_fundo
         from hefesto_dualsense4unix.interface import pacotes
 
         nome = self.a08.__name__
@@ -3819,8 +3793,7 @@ def test_o_conectar_anonimo_que_acaba_sem_ninguem_nao_vira_linha(
         cena = casa.cena()
         assert nao_conectou(cena) == [], "a busca sem ninguém virou linha"
         assert not [lug["id"] for lug in cena["lugares"] if lug.get("nao_conectou")]
-        assert set(cena["fechados"]) == escolha and a08_a10.o_lugar_aberto(cena) == aberto, (
-            "a busca sem ninguém mexeu na caixa que o usuário abriu ou fechou")
+        assert set(cena["fechados"]) == escolha and a08_a10.o_lugar_aberto(cena) == aberto
     finally:
         casa.fechar()
 
@@ -3891,7 +3864,7 @@ def test_o_x_dispensado_nao_volta_numa_janela_nova(
         moldes = casa.tique()["radio-moldes"]
         x = re.search(r'data-gesto="dispensar-linha" data-alvo="([^"]+)" '
                       r'data-lugar="([^"]+)"', moldes)
-        assert x is not None, "o menu da linha «Não conectou» não tem o «Tirar esta linha»"
+        assert x is not None
         assert casa.gesto("dispensar-linha", alvo=x.group(1), lugar=x.group(2)) == {
             "armou": True}
         assert nao_conectou(casa.cena()) == []
@@ -4308,7 +4281,6 @@ def test_as_contraprovas_da_lapide_de_fora(
 def test_o_dono_da_janela_nunca_grava_lapide(
     diario_a10: Path, a08_a10: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from hefesto_dualsense4unix.interface.pacotes import em_fundo
     mundo, relogio = os_quatro_no_ar(), rm.Relogio()
     dono = bd.DonoVivo(mundo)
     assert dono.ligar()
@@ -4317,7 +4289,6 @@ def test_o_dono_da_janela_nunca_grava_lapide(
     monkeypatch.setattr(a08_a10, "_ordem_gravada",
                         lambda: [id_da_tela(e) for e in (SALA, QUARTO, VARANDA)])
     monkeypatch.setattr(a08_a10, "_ler_os_zumbis", lambda: {})
-    from hefesto_dualsense4unix.interface.pacotes import Contexto
 
     ctx = Contexto(state={"controllers": [], "radio_central": {}}, conectados=[], mesa=[])
     try:
@@ -4467,7 +4438,7 @@ def test_fechar_antes_do_fim_cancela_uma_vez_e_apaga_o_relogio(
     janela = _janela_do_dono(dono, 30)
 
     janela.fechar()
-    assert relogios[0].cancelado, "o relógio ficou de pé para cancelar a busca outra vez"
+    assert relogios[0].cancelado
     relogios[0].disparar()
     janela.fechar()
 
@@ -7193,7 +7164,7 @@ def test_o_relogio_do_vigia_atravessa_minutos() -> None:
         momento += 10.0
         vigia.observar(momento, [], {SAO, ZUMBI}, CONHECIDOS)
         momento += 10.0
-    assert ponte.pedidos == [], "oscilar por quatro minutos virou zumbi por acumulação"
+    assert ponte.pedidos == []
 
     vigia.observar(momento, [LINK_ZUMBI], {SAO}, CONHECIDOS)
     veredito = vigia.observar(momento + 21.0, [LINK_ZUMBI], {SAO}, CONHECIDOS)
@@ -7210,10 +7181,7 @@ def test_a_cura_tem_teto_por_controle() -> None:
     assert not segundo.derrubados
     assert [z.controle for z in segundo.segurados_pelo_teto] == [ZUMBI]
     assert len(ponte.pedidos) == 1
-    assert any("reparea" in linha or "repareá" in linha for linha in segundo.diario), (
-        "o teto segurou a cura e não disse o gesto que resta — recusa sem gesto "
-        "é exatamente o que a sprint proíbe"
-    )
+    assert any("reparea" in linha or "repareá" in linha for linha in segundo.diario)
 
     terceiro = vigia.observar(100.0 + 601.0, [LINK_ZUMBI], {SAO}, CONHECIDOS)
     assert terceiro.derrubados
@@ -7375,7 +7343,6 @@ class _PonteDoServico:
 
 @pytest.fixture()
 def a08_a18(monkeypatch: pytest.MonkeyPatch) -> Any:
-    from hefesto_dualsense4unix.interface.pacotes import em_fundo
     from hefesto_dualsense4unix.integrations.bluez_dbus import AdaptadorDoBluez
     from hefesto_dualsense4unix.integrations.mesa_de_radio import Mesa
     from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
@@ -7399,8 +7366,6 @@ def a08_a18(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def _cena_da_aba(a08_a18: Any) -> dict[str, Any]:
-    from hefesto_dualsense4unix.interface.pacotes import em_fundo
-    from hefesto_dualsense4unix.interface.pacotes import Contexto
 
     em_fundo._FUNDO.clear()
     estado = {"controllers": [], "radio_central": {"movimentos": [], "proposta": None}}
@@ -7465,9 +7430,7 @@ def test_o_zumbi_derrubado_nao_ganha_linha(a08_a18: Any) -> None:
 
 
 def test_a_volta_velha_do_vigia_nao_vale(a08_a18: Any) -> None:
-    import json
     import subprocess
-    import sys
 
     from hefesto_dualsense4unix.daemon.subsystems.conexoes import caminho_do_diario
 
@@ -7490,7 +7453,6 @@ def test_o_zumbi_de_adaptador_fora_da_tela_nao_aparece(a08_a18: Any) -> None:
 
 
 def test_o_x_tira_a_linha_ate_o_episodio_acabar(a08_a18: Any) -> None:
-    from hefesto_dualsense4unix.interface.pacotes import Contexto
 
     ponte = PonteDeMentira(impede=["a ponte privilegiada não está instalada"])
     _volta(ponte, [LINK_ZUMBI])
@@ -7506,7 +7468,6 @@ def test_o_x_tira_a_linha_ate_o_episodio_acabar(a08_a18: Any) -> None:
 
 
 def test_tentar_de_novo_abre_o_conectar_no_adaptador_do_preso(a08_a18: Any) -> None:
-    from hefesto_dualsense4unix.interface.pacotes import Contexto
 
     _volta(PonteDeMentira(impede=["a ponte privilegiada não está instalada"]), [LINK_ZUMBI])
     _cena_da_aba(a08_a18)
@@ -7676,10 +7637,7 @@ def test_o_candidato_chega_antes_de_a_janela_fechar(barramento_a19: Path) -> Non
             time.sleep(0.05)
         ainda_varrendo = varrendo.exists()
         assert janela.candidatos(), "nenhum candidato chegou em 5 s"
-        assert ainda_varrendo, (
-            "o candidato só chegou com a varredura JÁ FECHADA — o BlueZ pode "
-            "ter recolhido o objeto, e o `parear` não teria o que alcançar"
-        )
+        assert ainda_varrendo
         assert janela.aberta
 
 
@@ -7842,9 +7800,7 @@ def test_a_ponte_que_desceu_nao_gasta_o_ligar_aqui_enquanto_ele_fica_no_adaptado
 
     relogio.agora += 1.0
     de_novo = governador.pedir_vaga(CONTROLE_3, "haptica")
-    assert isinstance(de_novo, gov.Vaga), (
-        "a ponte desceu e subiu de novo, com ele no mesmo adaptador, e perguntou de novo"
-    )
+    assert isinstance(de_novo, gov.Vaga)
     assert de_novo.alem_do_limite is True and de_novo.por_escolha_do_usuario is True
     assert governador.publicar()[ADAPTADOR_A_A20]["pedidos"] == []
 
@@ -7873,9 +7829,9 @@ def test_a_marca_alem_do_limite_sai_de_quem_voltou_a_caber() -> None:
     }
 
     vagas[CONTROLE_1_A20].soltar("a fonte do som secou")
-    assert _alem(governador, ADAPTADOR_A_A20) == {
+    assert (_alem(governador, ADAPTADOR_A_A20) == {
         CONTROLE_2_A20: False, CONTROLE_3: False, CONTROLE_4: True,
-    }, "três pontes com limite 2: só a que chegou por último segue além"
+    })
 
     vagas[CONTROLE_2_A20].soltar("a fonte do som secou")
     publicado = governador.publicar()[ADAPTADOR_A_A20]
@@ -7897,9 +7853,7 @@ def test_a_vaga_esquecida_tambem_devolve_a_marca() -> None:
     relogio.agora += gov.PRAZO_PARA_SUBIR_S + 1.0
     publicado = governador.publicar()[ADAPTADOR_A_A20]
     assert len(publicado["pontes"]) == publicado["n_max"] == 2
-    assert _alem(governador, ADAPTADOR_A_A20) == {CONTROLE_2_A20: False, CONTROLE_3: False}, (
-        "a vaga esquecida saiu e a tela diria «além do limite» com 2 de 2"
-    )
+    assert _alem(governador, ADAPTADOR_A_A20) == {CONTROLE_2_A20: False, CONTROLE_3: False}
 
 
 def _a_tentativa_que_cai(governador: gov.GovernadorDoRadio) -> gov.Vaga | None:
@@ -7928,9 +7882,7 @@ def test_um_2b_longo_espera_cada_vez_mais_e_o_diario_diz_a_espera() -> None:
     assert set(intervalos[5:]) == {60}, f"a espera passou do teto: {intervalos}"
 
     paradas = registro.de(gov.FILA_PARADA)
-    assert [p["depois"]["espera_s"] for p in paradas] == [5.0, 10.0, 20.0, 40.0, 60.0], (
-        "o diário tem de dizer a ESPERA, uma linha por degrau"
-    )
+    assert [p["depois"]["espera_s"] for p in paradas] == [5.0, 10.0, 20.0, 40.0, 60.0]
     assert len(registro.de(diario_a20.PONTE_SUBIU)) == 1, "cada tentativa virou um PONTE_SUBIU"
     assert len(registro.de(diario_a20.PONTE_DESCEU)) == 1, "cada tentativa virou um PONTE_DESCEU"
     assert len(registro.entradas) == 7, (
@@ -7995,7 +7947,7 @@ def test_a_janela_medida_que_poe_no_ar_acaba_a_espera() -> None:
         governador.tique()
         if vaga.derrubar:
             break
-    assert vaga.derrubar is True, "o adaptador parado pelo governador não caiu no teto"
+    assert vaga.derrubar is True
     vaga.soltar(af.MOTIVO_FILA_PARADA)
     [parada] = registro.de(gov.FILA_PARADA)
     assert parada["depois"]["espera_s"] == gov.ESPERA_DA_FILA_PARADA_S
@@ -8013,9 +7965,7 @@ def test_a_janela_medida_que_poe_no_ar_acaba_a_espera() -> None:
     [andou] = registro.de(gov.FILA_ANDOU)
     assert andou["depois"]["tentativas"] == 1
     assert tentativa._calada is False
-    assert tentativa.escritas < gov.ESCRITAS_QUE_PROVAM_QUE_A_FILA_ANDA, (
-        "a régua mediu a prova do kernel, e não a da janela"
-    )
+    assert tentativa.escritas < gov.ESCRITAS_QUE_PROVAM_QUE_A_FILA_ANDA
 
 
 def _o_2b_pelo_governador(
@@ -8172,9 +8122,7 @@ def test_o_nome_da_porta_pergunta_aos_donos(monkeypatch: pytest.MonkeyPatch) -> 
         ADAPTADOR_A_A20: ar.ArDoAdaptador(hci=3, endereco=ADAPTADOR_A_A20),
         ADAPTADOR_B_A20: ar.ArDoAdaptador(hci=5, endereco=ADAPTADOR_B_A20),
     }
-    assert gov.nome_da_porta(ADAPTADOR_A_A20, amostra=amostra) == "Entrada 4.1.4", (
-        "a porta que quem usa não mapeou não se chama como o desenho aprovado mostra"
-    )
+    assert gov.nome_da_porta(ADAPTADOR_A_A20, amostra=amostra) == "Entrada 4.1.4"
     assert gov.nome_da_porta(ADAPTADOR_B_A20, amostra=amostra) == "", "o embutido ganhou entrada"
     assert gov.nome_da_porta("aa:bb:cc:00:00:ee", amostra=amostra) == ""
 
@@ -8182,9 +8130,7 @@ def test_o_nome_da_porta_pergunta_aos_donos(monkeypatch: pytest.MonkeyPatch) -> 
         mapa=maquina.MapaDaMesa(portas={"9": maquina.PortaDeclarada(caminho="3-4.1.4")})
     )
     monkeypatch.setattr(ee, "carregar_maquina", lambda: declarada)
-    assert gov.nome_da_porta(ADAPTADOR_A_A20, amostra=amostra) == "Entrada 9", (
-        "quem usa declarou a entrada 9 e a frase inventou outro nome"
-    )
+    assert gov.nome_da_porta(ADAPTADOR_A_A20, amostra=amostra) == "Entrada 9"
     assert gov.nome_da_porta(ADAPTADOR_A_A20.upper(), amostra=amostra) == "Entrada 9"
 
     com_nome = maquina.MaquinaConfig(
@@ -8396,7 +8342,7 @@ def test_o_fio_vive_so_enquanto_alguem_pergunta(
         assert agendados == [60.0]
         agora[0] = 30.0
         h._os_receptores_publicam()
-        assert agendados == [60.0], "cada pergunta agendou um prazo novo, em vez de renovar"
+        assert agendados == [60.0]
         agora[0] = 61.0
         h._o_prazo_dos_receptores_venceu()
         assert monitor.vivo and agendados == [60.0, 29.0], "o prazo renovado não se rearmou"
@@ -8513,8 +8459,7 @@ def test_o_censo_so_se_refaz_quando_o_dono_diz_que_mudou(
     onde[OUTRA] = (MOUSE,)
     dono.subir()
     m.passo(0.0)
-    assert {pipes.leitor(TECLADO_A21), pipes.leitor(NOVO)} <= set(pipes.fechados), (
-        "o receptor que saiu e o nó que trocou de porta seguem abertos")
+    assert {pipes.leitor(TECLADO_A21), pipes.leitor(NOVO)} <= set(pipes.fechados)
     assert set(m.publicar()) == {OUTRA} and m.publicar()[OUTRA]["lendo"]
     m.passo(0.0)
     assert len(censos) == 3
@@ -9556,8 +9501,7 @@ def test_quando_chega_o_segundo_a_referencia_do_primeiro_recomeca(tela_limpa: li
     tela_limpa[0] += 1.0
     campos = a08.campos_da_secao(_cena_a25({"a": {"hz_mov": 300.0, "sinal": -30},
                                         "b": {"hz_mov": 300.0, "sinal": -30}}), segurar=True)
-    assert campos["hz-nivel"] == [rm_a25.NIVEL_LISO, rm_a25.NIVEL_LISO], (
-        "o 650 de quando ele estava sozinho não vale com dois no adaptador")
+    assert campos["hz-nivel"] == [rm_a25.NIVEL_LISO, rm_a25.NIVEL_LISO]
 
 
 def test_o_controle_que_muda_de_adaptador_recomeca_a_referencia(tela_limpa: list[float]) -> None:
@@ -9593,8 +9537,7 @@ def test_o_mergulho_de_um_segundo_fica_na_tela_com_a_frase_dele(tela_limpa: list
     assert (nivel, dica) == (rm_a25.NIVEL_ENGASGA, a08.FRASE_DA_CAUSA[rm_a25.CAUSA_LONGE])
     tela_limpa[0] += 1.0
     nivel, dica = _nivel_e_dica(_cena_a25({"a": {"hz_mov": 280.0, "sinal": -30}}))
-    assert (nivel, dica) == (rm_a25.NIVEL_ENGASGA, a08.FRASE_DA_CAUSA[rm_a25.CAUSA_LONGE]), (
-        "melhorou depois de um segundo: a cor tem de segurar, e a frase com a cor")
+    assert (nivel, dica) == (rm_a25.NIVEL_ENGASGA, a08.FRASE_DA_CAUSA[rm_a25.CAUSA_LONGE])
     tela_limpa[0] += rm_a25.SEGURA_O_NIVEL_S
     assert _nivel_e_dica(_cena_a25({"a": {"hz_mov": 280.0, "sinal": -30}}))[0] == rm_a25.NIVEL_LISO
 
@@ -9724,13 +9667,11 @@ def test_o_controle_longe_pausa_o_som_e_a_vibracao_e_o_vizinho_segue() -> None:
 
 
 def gov_pausada() -> str:
-    from hefesto_dualsense4unix.daemon.subsystems import governador_do_radio as gov
 
     return gov.PAUSADA_PELO_SINAL
 
 
 def test_o_controle_volta_depois_de_duas_leituras_boas_e_o_diario_so_marca_as_bordas() -> None:
-    from hefesto_dualsense4unix.daemon.subsystems import governador_do_radio as gov
 
     mesa = _Controles()
     mesa.sinal[12] = -60
@@ -9890,7 +9831,6 @@ def _controle_a25(uniq: str, sinal: int | None, ponte: str | None = "som") -> rm
 
 
 def _plano(endereco: str, controles: tuple[rm_a25.ControleNoAr, ...], n_max: int = 2) -> Any:
-    from hefesto_dualsense4unix.integrations import plano_de_radio as plano
 
     return plano.PlanoDoAdaptador(
         endereco=endereco, apelido="Sala" if endereco == SALA_A25 else "Quarto",
@@ -9902,7 +9842,6 @@ def _mesa_a25(a: tuple[rm_a25.ControleNoAr, ...], b: tuple[rm_a25.ControleNoAr, 
 
 
 def _ordem(planos: Any, ouvidos: Any = None) -> Any:
-    from hefesto_dualsense4unix.integrations import plano_de_radio as plano
 
     return plano.ordem_de_redistribuicao(planos, ouvidos=ouvidos)
 
@@ -9978,9 +9917,7 @@ def test_na_sobra_de_pontes_o_fraco_que_o_outro_ouve_melhor_sai_no_lugar_do_ulti
 
 
 def test_a_central_monta_o_que_cada_adaptador_ouve_do_dono_vivo_sem_perguntar() -> None:
-    from types import SimpleNamespace
 
-    from hefesto_dualsense4unix.integrations import central_do_radio as cr
     from tests.unit.test_radio import _adaptadores, _objeto
 
     ctrl = "aa:bb:cc:00:00:01"
@@ -9999,9 +9936,7 @@ def test_a_central_monta_o_que_cada_adaptador_ouve_do_dono_vivo_sem_perguntar() 
 
 
 def test_o_equilibrar_da_central_propoe_pelo_sinal_que_o_dono_ouviu() -> None:
-    from types import SimpleNamespace
 
-    from hefesto_dualsense4unix.integrations import central_do_radio as cr
     from tests.unit.test_radio import _adaptadores, _objeto
 
     ctrl = "aa:bb:cc:00:00:01"
@@ -10020,7 +9955,6 @@ def test_o_equilibrar_da_central_propoe_pelo_sinal_que_o_dono_ouviu() -> None:
 
 
 def test_o_sinal_que_o_state_full_publica_chega_ao_equilibrar_sem_dubles_no_meio() -> None:
-    from hefesto_dualsense4unix.integrations import plano_de_radio as plano
 
     def entrada(uniq: str, adaptador: str, sinal: int | None, slot: int) -> dict[str, Any]:
         return {"uniq": uniq, "transport": "bt", "connected": True, "adaptador": adaptador,
@@ -10150,8 +10084,7 @@ def test_2b_a_entrada_que_ja_era_baixa_sem_ponte_nao_marca_vaga_alem_do_limite()
     assert publicado["medida"]["hz_por_controle"] == 100.0, publicado
     assert publicado["medida"]["teto_corrigido"] is None, publicado
     assert publicado["n_max"] == rm_a26.PONTES_POR_ADAPTADOR_MEDIDO
-    assert not [v.uniq for v in vagas if v.alem_do_limite], (
-        "a ponte pagou por uma entrada que já era baixa sem ela")
+    assert not [v.uniq for v in vagas if v.alem_do_limite]
 
 
 def test_3_a_previsao_conta_so_os_controles() -> None:
@@ -10329,8 +10262,7 @@ class _Teto:
 def test_9_a_entrada_baixa_com_e_sem_ponte_nao_baixa_o_teto(controles: int) -> None:
     teto = _Teto(controles)
     assert teto.ver(BAIXA, 0) is None
-    assert teto.ver(BAIXA, controles, janelas=JANELAS) is None, (
-        "o teto desceu por uma entrada que já era baixa sem ponte nenhuma")
+    assert teto.ver(BAIXA, controles, janelas=JANELAS) is None
 
 
 @pytest.mark.parametrize("controles", [1, 2, 3, 4])
@@ -10340,8 +10272,7 @@ def test_10_a_ponte_que_tira_a_entrada_baixa_o_teto_e_a_entrada_que_volta_o_mant
     teto = _Teto(controles)
     assert teto.ver(BOA, 0) is None
     assert teto.ver(BAIXA, controles) == controles - 1
-    assert teto.ver(BOA, 0, janelas=JANELAS) == controles - 1, (
-        "a entrada voltou ao tirar as pontes e a correção caiu mesmo assim")
+    assert teto.ver(BOA, 0, janelas=JANELAS) == controles - 1
 
 
 @pytest.mark.parametrize("controles", [1, 2, 3, 4])
@@ -10350,13 +10281,10 @@ def test_11_a_correcao_que_a_entrada_sem_ponte_desmente_cai_e_nao_volta(controle
     assert teto.ver(BOA, 0) is None
     assert teto.ver(BAIXA, controles) == controles - 1
     assert teto.ver(BAIXA, 0, janelas=PARA_CORRIGIR - 1) == controles - 1
-    assert teto.ver(BAIXA, 0, janelas=1) is None, (
-        "sem ponte nenhuma a entrada seguiu baixa, e o teto ficou corrigido")
-    assert teto.ver(BAIXA, controles, janelas=JANELAS) is None, (
-        "as pontes voltaram e o teto desceu de novo pela mesma entrada baixa")
+    assert teto.ver(BAIXA, 0, janelas=1) is None
+    assert teto.ver(BAIXA, controles, janelas=JANELAS) is None
     assert teto.ver(BOA, controles) is None
-    assert teto.ver(BAIXA, controles) == controles - 1, (
-        "a entrada ficou boa com as pontes de pé e a queda seguinte não corrigiu")
+    assert teto.ver(BAIXA, controles) == controles - 1
 
 
 VOLTAS = 12
@@ -10915,7 +10843,7 @@ def test_o_2b_de_22_09_vira_uma_borda_e_resumos(tmp_path: Path) -> None:
     )
     assert any(" segue +" in linha for linha in linhas)
     assert " repetiu +" in linhas[-1]
-    assert _somar(saida) == 8100, "a borda e os resumos têm de somar o que o kernel disse"
+    assert _somar(saida) == 8100
 
 
 def test_dois_controles_sao_duas_bordas() -> None:
@@ -11051,7 +10979,7 @@ def test_o_log_de_antes_das_familias_tambem_conta(tmp_path: Path) -> None:
     ]
     historico = storm_doctor.classificar_o_historico(velho)
     assert historico["3"].ocorrencias == 32
-    assert historico["3"].rajadas == 3, "o laço contínuo é UMA rajada; 18:29 e a linha sem código são outras"
+    assert historico["3"].rajadas == 3
     assert historico["2"].rajadas == 1
     assert set(historico) == {"2", "3"}, "o Opcode failed não é de família nenhuma"
 
@@ -11218,10 +11146,7 @@ class TestOCicloCompleto:
         finally:
             reader.stop()
 
-        assert ensaio["abertos"].count(str(_NO_ANTES)) == quantos_antes, (
-            "o reader reabriu o nó VELHO enquanto o controle estava fora — "
-            "o kernel já pode ter dado esse número a outro aparelho"
-        )
+        assert ensaio["abertos"].count(str(_NO_ANTES)) == quantos_antes
 
     def test_sumico_prolongado_nao_derruba_a_thread(
         self, ensaio: dict[str, Any], monkeypatch: pytest.MonkeyPatch
@@ -11240,7 +11165,7 @@ class TestOCicloCompleto:
             )
         finally:
             reader.stop()
-        assert voltou, "a thread do leitor não sobreviveu ao sumiço prolongado"
+        assert voltou
 
 
 def _esperar_a31(condicao: Any, limite_s: float) -> bool:
