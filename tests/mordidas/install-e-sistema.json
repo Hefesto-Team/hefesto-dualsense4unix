@@ -238,7 +238,7 @@
    "o_que": "a venv nasce aberta aos pacotes de Python do sistema",
    "arquivo": "scripts/lib/saude_da_venv.sh",
    "de": "\"${python}\" -m venv ${copias[@]+\"${copias[@]}\"} \"${venv}\" || return 1",
-   "para": "\"${python}\" -m venv --system-site-packages ${copias[@]+\"${copias[@]}\"} \"${venv}\" || return 1",
+   "para": "\"${python}\" -m venv ${copias[@]+\"${copias[@]}\"} \"${venv}\" || return 1\n    sed -i 's/^include-system-site-packages = false/include-system-site-packages = true/' \"${venv}/pyvenv.cfg\"",
    "antigos": []
   },
   {
