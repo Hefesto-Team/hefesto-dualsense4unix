@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import threading
 import time
 from collections.abc import Callable, Iterator, Iterable
@@ -23,6 +24,7 @@ from hefesto_dualsense4unix.core.evdev_reader import (
 )
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.daemon import connection as conn, lifecycle as lc, launch_env as le
+from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco as vdl
 import errno
 import os
 from pathlib import Path
@@ -3863,10 +3865,16 @@ def _os_atrasos_da_volta(cena: Callable[[Any, lc._FioDaEntrada], None]) -> list[
     daemon = _daemon_do_primario(_leitor(1), _PadDoJogoE11())
 
     async def cenario() -> None:
-        fio = lc._FioDaEntrada(asyncio.get_running_loop(), daemon)
-        await asyncio.sleep(0.03)
-        cena(daemon, fio)
-        await asyncio.sleep(0.15)
+        vigia = vdl.VigiaDoLaco(limite_s=1e9, passo_s=0.01, avisar=lambda *_a, **_k: None,
+                               saida=io.StringIO())
+        vigia.ligar()
+        try:
+            fio = lc._OAperto(asyncio.get_running_loop(), daemon).fio
+            await asyncio.sleep(0.03)
+            cena(daemon, fio)
+            await asyncio.sleep(0.15)
+        finally:
+            vigia.desligar()
 
     with capture_logs() as linhas:
         asyncio.run(cenario())
@@ -3900,32 +3908,36 @@ def test_a_volta_atrasada_diz_a_funcao_que_prendeu_a_trava():
     assert len(linhas) == 1
 
 
+def _a_volta_espera_aqui() -> None:
+    time.sleep(0.08)
+
+
+class _OProcessadorAndaComORelogio:
+    thread_time = staticmethod(time.monotonic)
+
+    def __getattr__(self, nome: str) -> Any:
+        return getattr(time, nome)
+
+
+def _a_primeira_volta_atrasada(monkeypatch: pytest.MonkeyPatch, trabalha: bool) -> list[Any]:
+    if trabalha:
+        monkeypatch.setattr(lc, "time", _OProcessadorAndaComORelogio())
+    monkeypatch.setattr(lc, "_volta_do_aperto", lambda d, v=lc._volta_do_aperto: (_a_volta_espera_aqui(), v(d)))
+    linhas = _os_atrasos_da_volta(lambda _daemon, fio: fio.acordar())
+    return [(x["quem"], x["ms"] >= 60, x["cpu_ms"] >= 60, x["onde"].split(":")[::2]) for x in linhas[:1]]
+
+
+_ONDE_A_VOLTA_ESPERA = ["test_entrada_do_controle.py", "_a_volta_espera_aqui"]
+
+
 @_com_o_laco_sem_a_maquina
-def test_a_volta_atrasada_com_a_trava_livre_diz_gil():
-    lista = [(i * 2654435761) % 1000003 / 7.0 for i in range(100_000)]
-    antes = time.perf_counter()
-    sorted(lista)
-    while time.perf_counter() - antes < 0.040 and len(lista) < 8_000_000:
-        lista = lista * 2
-        antes = time.perf_counter()
-        sorted(lista)
-
-    def segurar_o_gil(_daemon: Any, fio: lc._FioDaEntrada) -> None:
-        fio.acordar()
-        sorted(lista)
-
-    linhas = _os_atrasos_da_volta(segurar_o_gil)
-    assert linhas
-    assert linhas[0]["quem"] == "gil"
-    assert linhas[0]["ms"] >= 30
-
+def test_a_volta_atrasada_com_a_trava_livre_diz_gil(monkeypatch):
+    assert _a_primeira_volta_atrasada(monkeypatch, False) == [("gil", True, False, _ONDE_A_VOLTA_ESPERA)]
 
 
 @_com_o_laco_sem_a_maquina
 def test_a_volta_que_trabalha_sozinha_diz_a_volta_e_nao_gil(monkeypatch):
-    monkeypatch.setattr(lc, "_volta_do_aperto", lambda d, v=lc._volta_do_aperto: (_ocupar(0.04), v(d)))
-    linhas = _os_atrasos_da_volta(lambda _daemon, fio: fio.acordar())
-    assert [(x["quem"], x["cpu_ms"] >= 30) for x in linhas[:1]] == [("a_volta", True)], linhas
+    assert _a_primeira_volta_atrasada(monkeypatch, True) == [("a_volta", True, True, _ONDE_A_VOLTA_ESPERA)]
 
 def _numa_thread_com_nome(alvo: Callable[[], None], nome: str) -> threading.Thread:
     fio = threading.Thread(target=alvo, name=nome, daemon=True)

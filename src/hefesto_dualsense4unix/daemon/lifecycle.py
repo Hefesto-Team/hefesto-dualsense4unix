@@ -11,6 +11,7 @@ import math
 import os
 import pkgutil
 import signal
+import sys
 import threading
 import time
 from collections.abc import Awaitable, Callable, Coroutine
@@ -4659,8 +4660,8 @@ def _o_periodo_do_repouso(daemon: Any) -> float:
 
 class _FioDaEntrada:
     __slots__ = (
-        "_acordado", "_acordado_em", "_daemon", "_dito_em", "_fio", "_laco", "_repouso_ate",
-        "_ultima")
+        "_acordado", "_acordado_em", "_daemon", "_dito_em", "_em_volta", "_fio", "_laco",
+        "_onde", "_repouso_ate", "_ultima")
 
     def __init__(self, laco: asyncio.AbstractEventLoop, daemon: Any) -> None:
         self._laco = laco
@@ -4668,6 +4669,8 @@ class _FioDaEntrada:
         self._acordado = threading.Event()
         self._acordado_em = self._ultima = time.monotonic()
         self._dito_em = self._repouso_ate = -math.inf
+        self._em_volta: float | None = None
+        self._onde: tuple[float, str] | None = None
         self._fio = threading.Thread(
             target=self._correr, name="hefesto-entrada", daemon=True)
         self._fio.start()
@@ -4685,6 +4688,17 @@ class _FioDaEntrada:
 
     def vivo(self) -> bool:
         return self._fio.is_alive()
+
+    def olhar(self) -> None:
+        desde = self._em_volta
+        if self._acordado.is_set():
+            desde = self._acordado_em if desde is None else desde
+        if desde is None or self._onde is not None or time.monotonic() - desde <= ATRASO_DA_VOLTA_S:
+            return
+        quadro = sys._current_frames().get(self._fio.ident or -1)
+        if quadro is not None:
+            nome = Path(quadro.f_code.co_filename).name
+            self._onde = (desde, f"{nome}:{quadro.f_lineno}:{quadro.f_code.co_name}")
 
     def _de_pe(self) -> bool:
         if self._laco.is_closed():
@@ -4709,16 +4723,18 @@ class _FioDaEntrada:
                 pedido = prazo
             else:
                 continue
-            inicio = max(pedido, self._ultima + INTERVALO_MINIMO_DA_VOLTA_S)
+            self._em_volta = inicio = max(pedido, self._ultima + INTERVALO_MINIMO_DA_VOLTA_S)
             cedo = inicio - time.monotonic()
             if cedo > 0:
                 time.sleep(cedo)
             cpu = time.thread_time()
             _volta_do_aperto(self._daemon)
-            self._ultima = time.monotonic()
-            self._dizer_o_atraso(self._ultima - inicio, time.thread_time() - cpu)
+            self._ultima, self._em_volta = time.monotonic(), None
+            onde, self._onde = self._onde, None
+            self._dizer_o_atraso(self._ultima - inicio, time.thread_time() - cpu,
+                                 onde[1] if onde and onde[0] in (pedido, inicio) else "")
 
-    def _dizer_o_atraso(self, atraso: float, cpu: float) -> None:
+    def _dizer_o_atraso(self, atraso: float, cpu: float, onde: str = "") -> None:
         quem = trava_da_entrada(self._daemon).levar_o_preso()
         cedo_demais = self._ultima - self._dito_em < INTERVALO_DO_AVISO_DE_ATRASO_S
         if atraso <= ATRASO_DA_VOLTA_S or cedo_demais:
@@ -4726,7 +4742,7 @@ class _FioDaEntrada:
         self._dito_em = self._ultima
         sozinha = "a_volta" if cpu >= atraso / 2 else "gil"
         logger.warning("entrada_volta_atrasada", ms=round(atraso * 1000, 1),
-                       cpu_ms=round(cpu * 1000, 1), quem=quem or sozinha)
+                       cpu_ms=round(cpu * 1000, 1), quem=quem or sozinha, onde=onde)
 
 
 class _OAperto:
@@ -4738,6 +4754,9 @@ class _OAperto:
         self.laco = laco
         self.previsto: float | None = None
         self.fio = _FioDaEntrada(laco, daemon)
+        vigia = vigia_ativo()
+        if vigia is not None:
+            vigia.olhar_tambem("entrada", self.fio.olhar)
         definir_o_despertador(
             self.fio.acordar, lambda uniq: _o_movimento_vai_ao_stick(daemon, uniq))
 

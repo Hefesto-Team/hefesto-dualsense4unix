@@ -301,11 +301,18 @@
    "de": "        sozinha = \"a_volta\" if cpu >= atraso / 2 else \"gil\"\n",
    "para": "        sozinha = \"gil\"\n",
    "antigos": []
+  },
+  {
+   "o_que": "o vigia não amostra o quadro do fio da entrada e a volta atrasada sai sem o onde",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "            vigia.olhar_tambem(\"entrada\", self.fio.olhar)\n",
+   "para": "            pass\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 328000,
-  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto."
+  "valor": 328500,
+  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras)."
  }
 }

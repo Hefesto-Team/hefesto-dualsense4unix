@@ -278,6 +278,7 @@ class VigiaDoLaco:
         self._conta: dict[str, int] = {}
         self._conta_em = float("-inf")
         self._dita = (float("inf"), float("-inf"))
+        self._olhos: dict[str, Callable[[], None]] = {}
 
 
     def _abrir_as_pilhas(self) -> None:
@@ -463,6 +464,8 @@ class VigiaDoLaco:
         while not self._parar.wait(self.passo_s / 2):
             try:
                 self.olhar()
+                for olho in tuple(self._olhos.values()):
+                    olho()
                 self._dizer_as_voltas()
                 self._dizer_o_pool()
                 agora = self._relogio()
@@ -471,6 +474,9 @@ class VigiaDoLaco:
             except Exception:
                 logger.warning("vigia_do_laco_levantou", exc_info=True)
 
+
+    def olhar_tambem(self, nome: str, olho: Callable[[], None]) -> None:
+        self._olhos[nome] = olho
 
     def _bater_o_watchdog(self) -> None:
         while not self._parar.wait(self.passo_s / 2):
