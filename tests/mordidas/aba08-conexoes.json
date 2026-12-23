@@ -129,7 +129,7 @@
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 212000,
-    "porque": "os catorze arquivos antigos da aba somavam 223 184 letras e cada cena de tela (sala do rádio, gabinete, mapear, diagnóstico) segue com a prova que tinha; a junção tira o repetido e não some com cena"
+    "valor": 225700,
+    "porque": "23/12/2026: o teto trava no piso medido, 225 700 letras (2aa600fc59); desde o teto de 212 000, medido em 66f3da1bc8 com 250 testes, entraram 23 testes e nenhum saiu, e o enxugo não achou mais nenhum duplicado: os quatro gêmeos que sobram, cerca de 400 letras, não têm mordida que os cubra"
   }
 }
