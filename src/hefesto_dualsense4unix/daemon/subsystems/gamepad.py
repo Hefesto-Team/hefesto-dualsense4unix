@@ -1402,10 +1402,9 @@ def instalar_o_p1(
 
 
 def _o_uinput_espera_o_login(key: str) -> bool:
-    from hefesto_dualsense4unix.integrations import uinput_gamepad
+    from hefesto_dualsense4unix.integrations.uinput_gamepad import o_no_espera_o_login
 
-    espera = getattr(uinput_gamepad, "o_no_espera_o_login", None)
-    return callable(espera) and bool(espera(key))
+    return o_no_espera_o_login(key)
 
 
 def _instalar_o_p1(

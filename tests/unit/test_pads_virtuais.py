@@ -12278,7 +12278,7 @@ def test_o_pad_que_espera_o_login_nao_avisa_falha(modo, espera, _lar_v27, monkey
     _dublar_a_borda(monkeypatch, [])
     monkeypatch.setattr(vp, "make_virtual_pad", lambda *_a, **_k: None)
     monkeypatch.setattr(coop_mod, "numero_do_nome_do_primario", lambda d, fallback=1: 1)
-    monkeypatch.setattr(ug, "o_no_espera_o_login", lambda nome: espera, raising=False)
+    monkeypatch.setattr(ug, "o_no_espera_o_login", lambda nome: espera)
 
     with structlog.testing.capture_logs() as diario:
         assert gp.start_gamepad_emulation_desfecho(
