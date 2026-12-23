@@ -632,6 +632,7 @@ class Daemon:
     _foco_da_supressao_lido_em: float = field(default=float("-inf"))
     _toque_do_computador: bool = False
     _cursor_do_desktop: Any = None
+    _cursores_esperam_o_login: set[str] = field(default_factory=set)
     _maos_do_tique: Any = None
     _retrato_da_navegacao: Any = None
     _toque_fora_desde: float | None = None
@@ -3804,17 +3805,9 @@ class Daemon:
         return garantir()
 
     def _garantir_cursor_do_toque(self) -> Any:
-        cursor = getattr(self, "_cursor_do_toque", None)
-        if cursor is not None:
-            return cursor or None
-        from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque
+        from hefesto_dualsense4unix.daemon.subsystems.mouse import o_cursor_do_toque
 
-        novo = CursorDoToque()
-        if not novo.start():
-            self._cursor_do_toque: Any = False
-            return None
-        self._cursor_do_toque = novo
-        return novo
+        return o_cursor_do_toque(self, "_cursor_do_toque")
 
     async def _start_ouvido_do_usb(self) -> None:
         from hefesto_dualsense4unix.daemon.subsystems.ouvido_do_usb import start_ouvido_do_usb
@@ -5173,8 +5166,15 @@ async def _os_nos_virtuais_quando_a_acl_chegar(daemon: Any) -> None:
             logger.warning("acl_do_login_passo_falhou", passo=passo.nome, err=str(exc))
             continue
         subidos.append(passo.nome)
-    from hefesto_dualsense4unix.daemon.subsystems.mouse import trocar_a_tabela_no_jogo
+    from hefesto_dualsense4unix.daemon.subsystems.mouse import (
+        reerguer_os_cursores_do_toque,
+        trocar_a_tabela_no_jogo,
+    )
 
+    try:
+        subidos += reerguer_os_cursores_do_toque(daemon)
+    except Exception as exc:
+        logger.warning("acl_do_login_cursor_nao_voltou", err=str(exc))
     try:
         trocar_a_tabela_no_jogo(daemon, daemon._perfil_do_arranjo())
     except Exception as exc:

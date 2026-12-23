@@ -668,6 +668,42 @@ async def test_a_saida_fecha_os_pares_privados_e_a_volta_refaz_a_tabela_do_perfi
         await _soltar(daemon)
 
 
+class _CursorDoNoDeMentira:
+    name, no = "cursor-de-mentira", Path("/nenhum")
+
+    def start(self) -> bool:
+        return os.access(self.no, os.W_OK)
+
+    def __getattr__(self, _nome: str) -> Any:
+        return lambda *_a, **_k: None
+
+
+async def test_o_cursor_do_toque_que_esperou_o_login_volta_com_a_acl(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.integrations import uinput_gamepad, uinput_mouse
+
+    mesa = _Mesa(tmp_path, monkeypatch)
+    mesa.modo(_SEM_ACL)
+    monkeypatch.setattr(a_acl_do_login, "PRAZO_DA_ACL_DO_LOGIN_S", 0.05)
+    monkeypatch.setattr(_CursorDoNoDeMentira, "no", mesa.nos[0])
+    monkeypatch.setattr(uinput_mouse, "CursorDoToque", _CursorDoNoDeMentira)
+    monkeypatch.setattr(uinput_gamepad, "o_no_espera_o_login", lambda _n: not _CursorDoNoDeMentira().start(),
+                        raising=False)
+    daemon = mesa.daemon
+    assert daemon._garantir_cursor_do_toque() is None and mouse._cursor_do_desktop(daemon) is None
+    await lifecycle._a_acl_do_login_antes_do_primeiro_no(daemon)
+    try:
+        with capture_logs() as linhas:
+            mesa.modo(0o600)
+            assert await _ate(lambda: all(isinstance(getattr(daemon, a), _CursorDoNoDeMentira)
+                                          for a in mouse.CURSORES_DO_TOQUE)), "o cursor do toque morreu no login"
+        chegou = [x["passos"] for x in linhas if x["event"] == "acl_do_login_chegou_depois"]
+        assert chegou and {"cursor_do_desktop", "cursor_do_toque"} <= set(chegou[0]), linhas
+    finally:
+        await _soltar(daemon)
+
+
 async def test_o_mouse_que_volta_sem_o_teclado_leva_a_tabela_do_perfil(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

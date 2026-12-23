@@ -140,19 +140,50 @@ def dispatch_mouse(daemon: DaemonProtocol, state: Any, buttons_pressed: frozense
 PECA_DO_DESKTOP = "desktop"
 
 
-def _cursor_do_desktop(daemon: Any) -> Any:
-    cursor = getattr(daemon, "_cursor_do_desktop", None)
+CURSORES_DO_TOQUE = ("_cursor_do_desktop", "_cursor_do_toque")
+
+
+def o_cursor_do_toque(daemon: Any, atributo: str) -> Any:
+    cursor = getattr(daemon, atributo, None)
     if cursor is not None:
         return cursor or None
-    try:
-        from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque
+    from hefesto_dualsense4unix.integrations import uinput_gamepad
+    from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque
 
-        novo = CursorDoToque()
-        daemon._cursor_do_desktop = novo if novo.start() else False
+    novo: Any = CursorDoToque()
+    try:
+        nasceu = novo.start()
     except Exception as exc:
         logger.warning("cursor_do_desktop_falhou", err=str(exc))
-        daemon._cursor_do_desktop = False
-    return daemon._cursor_do_desktop or None
+        nasceu = False
+    setattr(daemon, atributo, novo if nasceu else False)
+    sinal = getattr(uinput_gamepad, "o_no_espera_o_login", None)
+    if not nasceu and callable(sinal) and sinal(novo.name):
+        esperam = getattr(daemon, "_cursores_esperam_o_login", None)
+        if not isinstance(esperam, set):
+            esperam = set()
+            daemon._cursores_esperam_o_login = esperam
+        esperam.add(atributo)
+    return getattr(daemon, atributo) or None
+
+
+def reerguer_os_cursores_do_toque(daemon: Any) -> list[str]:
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import trava_da_entrada
+
+    esperam = getattr(daemon, "_cursores_esperam_o_login", None) or set()
+    subidos: list[str] = []
+    with trava_da_entrada(daemon):
+        for atributo in [a for a in CURSORES_DO_TOQUE if a in esperam]:
+            esperam.discard(atributo)
+            if getattr(daemon, atributo, None) is False:
+                setattr(daemon, atributo, None)
+            if o_cursor_do_toque(daemon, atributo) is not None:
+                subidos.append(atributo.lstrip("_"))
+    return subidos
+
+
+def _cursor_do_desktop(daemon: Any) -> Any:
+    return o_cursor_do_toque(daemon, "_cursor_do_desktop")
 
 
 def dispatch_touchpad_no_desktop(daemon: Any) -> None:
