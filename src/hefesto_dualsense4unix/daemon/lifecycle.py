@@ -4284,6 +4284,8 @@ FIOS_FIXOS_DO_SERVICO: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("hefesto-vigia-d",), "o vigia do laço"),
     FiosDeUmDono(("registro-do-ser",), "o registro do serviço"),
     FiosDeUmDono(("nivel_do_microf",), "o nível do microfone"),
+    FiosDeUmDono(("tato-ouvido-do-",), "o ouvido do jogo do tato vivo"),
+    FiosDeUmDono(("mods-diario-",), "o diário do mod que roda"),
     FiosDeUmDono(("gmain", "gdbus", "pool-spawner"), "o GLib do D-Bus", 3),
 )
 
@@ -4296,6 +4298,34 @@ FIOS_DE_CADA_CONTROLE: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("som-caixa-", "som-radio-"), "o alto-falante do controle"),
     FiosDeUmDono(("hefesto-btmic-",), "o microfone do controle pelo rádio"),
     FiosDeUmDono(("canal-do-mic-",), "o canal do microfone do controle"),
+)
+
+FIOS_DE_PASSAGEM: tuple[FiosDeUmDono, ...] = (
+    FiosDeUmDono(("hefesto-autor-d", "hefesto-ds-init", "hefesto-ds-abri"),
+                 "a abertura e a escrita do controle", 0),
+    FiosDeUmDono(("radio-afh", "identidade-", "fabrica-"),
+                 "os pedidos ao rádio e à identidade do controle", 0),
+    FiosDeUmDono(("aviso-da-infra",), "o aviso da infraestrutura", 0),
+    FiosDeUmDono(("hefesto-mudo-do",), "o mudo dos canais do microfone pelo rádio", 0),
+    FiosDeUmDono(("hefesto-nos-do-",), "a descoberta dos nós do coop", 0),
+    FiosDeUmDono(("hefesto-acionad",), "os acionadores do pad", 0),
+    FiosDeUmDono(("hefesto-governa", "radio-sinal", "receptores-2-4g"),
+                 "o governador e o sinal do rádio", 0),
+    FiosDeUmDono(("hefesto-metrics",), "as métricas", 0),
+    FiosDeUmDono(("hefesto-ouvido-", "hefesto-volume-", "energia_do_som", "hefesto-ondas-d"),
+                 "o som do controle", 0),
+    FiosDeUmDono(("hefesto-o-decla", "hefesto-semeadu"),
+                 "o censo dos lançadores e a semeadura dos perfis", 0),
+    FiosDeUmDono(("trava-da-lista",), "a cura por estrada", 0),
+    FiosDeUmDono(("hefesto-busca-d",), "a busca de controle para parear", 0),
+    FiosDeUmDono(("tato-ouvido-lei",), "o leitor do ouvido do jogo", 0),
+    FiosDeUmDono(("hefesto-leitor-",), "o leitor do pad virtual", 0),
+    FiosDeUmDono(("hefesto-touchpa",), "o toque do controle", 0),
+    FiosDeUmDono(("mods-preparo-", "hefesto-atalhos", "vitrine-busca"),
+                 "o preparo, os atalhos e a vitrine dos mods", 0),
+    FiosDeUmDono(("durabilidade-do", "gravador-do-est"), "a gravação do estado em disco", 0),
+    FiosDeUmDono(("quem-pediu-a-pa", "de-quem-foi-a-s"), "quem pediu a parada e a subida", 0),
+    FiosDeUmDono(("hefesto-lido-fo",), "a leitura do sysfs fora do laço", 0),
 )
 
 
@@ -4319,11 +4349,18 @@ TETO_DE_FIOS_EM_REPOUSO = TetoDeFios(
 def dono_do_fio(nome: str) -> FiosDeUmDono | None:
     achados = [
         (len(prefixo), fios)
-        for fios in (*FIOS_FIXOS_DO_SERVICO, *FIOS_DE_CADA_CONTROLE)
+        for fios in (*FIOS_FIXOS_DO_SERVICO, *FIOS_DE_CADA_CONTROLE, *FIOS_DE_PASSAGEM)
         for prefixo in fios.prefixos
         if nome.startswith(prefixo)
     ]
     return max(achados, key=lambda a: a[0])[1] if achados else None
+
+
+
+def fios_sem_dono(fios: dict[int, str], pid: int) -> list[str]:
+    principal = fios.get(pid)
+    return sorted({nome.rstrip("0123456789") for tid, nome in fios.items()
+                   if tid != pid and nome != principal and dono_do_fio(nome) is None})
 
 
 CONTROLES_SEM_RESPOSTA = 4
@@ -4983,6 +5020,7 @@ __all__ = [
     "BATTERY_MIN_INTERVAL_SEC",
     "DEFAULT_POLL_HZ",
     "FIOS_DE_CADA_CONTROLE",
+    "FIOS_DE_PASSAGEM",
     "FIOS_FIXOS_DO_SERVICO",
     "RUMBLE_POLICY_MULT",
     "TETO_DE_FIOS_EM_REPOUSO",
@@ -4994,6 +5032,7 @@ __all__ = [
     "FiosDeUmDono",
     "TetoDeFios",
     "dono_do_fio",
+    "fios_sem_dono",
     "linha_do_teto_de_fios",
     "os_fios_que_cresceram",
 ]

@@ -983,7 +983,6 @@ async def test_quem_nao_tem_ponte_nao_ganha_no_mudo(
 async def test_o_mix_de_um_nao_vira_o_mix_do_vizinho(
     mesa_s3: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import json
 
     from hefesto_dualsense4unix.profiles.loader import profiles_dir
 
@@ -6109,7 +6108,6 @@ class TestONegativoDeProc:
     def test_outra_janela_em_foco_invalida_o_negativo(
         self, proc_de_mentira: _ProcDeMentira
     ) -> None:
-        from unittest.mock import MagicMock
 
         from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher
 
@@ -6213,7 +6211,6 @@ class _VoltaDeMentira:
         ate: float,
         agenda: dict[float, Any] | None = None,
     ) -> None:
-        import hefesto_dualsense4unix.daemon.connection as cx
         from hefesto_dualsense4unix.integrations import hidraw_broker_client
 
         self.daemon = daemon
@@ -6300,7 +6297,6 @@ class TestAVoltaPeloEvento:
     def test_no_teto_a_volta_roda(
         self, mesa_do_rádio: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        import hefesto_dualsense4unix.daemon.connection as cx
 
         _entradas, dev = mesa_do_rádio
         daemon = _DaemonDoRepouso(_ControleDoRepouso(dev))
@@ -6311,7 +6307,6 @@ class TestAVoltaPeloEvento:
     def test_um_no_que_nasce_acorda_a_volta_na_fatia_seguinte(
         self, mesa_do_rádio: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        import hefesto_dualsense4unix.daemon.connection as cx
 
         entradas, dev = mesa_do_rádio
         daemon = _DaemonDoRepouso(_ControleDoRepouso(dev))
@@ -6373,7 +6368,6 @@ class TestAVoltaPeloEvento:
     def test_o_barramento_hid_que_muda_roda_a_volta(
         self, mesa_do_rádio: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        import hefesto_dualsense4unix.daemon.connection as cx
 
         _entradas, dev = mesa_do_rádio
         daemon = _DaemonDoRepouso(_ControleDoRepouso(dev))
@@ -7248,7 +7242,6 @@ def a09() -> Any:
 
 def _montar(a09: Any, monkeypatch: pytest.MonkeyPatch, sai_depois: float | None,
             *, unit: bool = True, ativo: str = "inactive") -> _Mundo:
-    import os
 
     from hefesto_dualsense4unix.daemon import service_install
 
@@ -7476,7 +7469,7 @@ def test_o_doctor_diz_o_custo_de_cada_fio_pelo_nome(dono_instalado: None) -> Non
     assert linhas[0][0] == "[INFO]"
     assert " fios em " in linhas[0][1]
     assert any(m.startswith("fio fio-que-gira: ") and "acordadas/s" in m for _t, m in linhas[1:])
-    assert all(tag == "[INFO]" for tag, _m in linhas)
+    assert all(tag == "[INFO]" for tag, m in linhas if not m.startswith("fios sem dono"))
 
 
 def test_o_doctor_sem_servico_de_pe_so_informa() -> None:
@@ -7486,7 +7479,6 @@ def test_o_doctor_sem_servico_de_pe_so_informa() -> None:
 
 
 def test_o_doctor_em_json_leva_o_bloco_dos_fios(monkeypatch: pytest.MonkeyPatch) -> None:
-    from typer.testing import CliRunner
 
     from hefesto_dualsense4unix.cli.app import app
 
@@ -7810,7 +7802,6 @@ _DO_PRODUTO = f"{os.sep}hefesto_dualsense4unix{os.sep}"
 
 @contextlib.contextmanager
 def _o_disco_no_laco() -> Iterator[list[str]]:
-    import builtins
     import traceback
 
     laco = threading.get_ident()
@@ -8123,6 +8114,31 @@ def test_os_fios_do_servico_em_repouso_tem_dono_e_cabem_no_teto_fixo(
     assert any(n.startswith("hefesto-laco") for n in novos), sorted(novos)
 
 
+def test_todo_fio_com_nome_na_arvore_do_servico_tem_dono_na_tabela() -> None:
+    raiz, cegos, sem_dono = Path(lc.__file__).parents[1], {}, set()
+    for arquivo in sorted(raiz.rglob("*.py")):
+        if arquivo.relative_to(raiz).parts[0] in ("app", "interface", "broker"):
+            continue
+        arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+        textos = {a.targets[0].id: a.value.value for a in ast.walk(arvore) if isinstance(a, ast.Assign)
+                  and isinstance(a.targets[0], ast.Name) and isinstance(a.value, ast.Constant)}
+        for no in ast.walk(arvore):
+            if not (isinstance(no, ast.Call) and ast.unparse(no.func) in ("threading.Thread", "Thread")):
+                continue
+            nome = next((k.value for k in no.keywords if k.arg == "name"), None)
+            nome = nome.args[0] if isinstance(nome, ast.Call) and nome.args else nome
+            nome = nome.values[0] if isinstance(nome, ast.JoinedStr) and nome.values else nome
+            nome = ast.Constant(textos.get(getattr(nome, "attr", getattr(nome, "id", None)))) if (
+                isinstance(nome, (ast.Name, ast.Attribute))) else nome
+            texto = getattr(nome, "value", None)
+            if not isinstance(texto, str) or texto.rstrip("-") in ("", "hefesto"):
+                cegos[arquivo.name] = cegos.get(arquivo.name, 0) + 1
+            elif lc.dono_do_fio(nome_do_fio.nome_curto(texto).decode("utf-8")) is None:
+                sem_dono.add(f"{arquivo.name}:{no.lineno} {texto}")
+    assert not sem_dono, sorted(sem_dono)
+    assert cegos == {"backend_pydualsense.py": 2, "endpoint_de_haptica.py": 3, "entrada_a_entrada.py": 1,
+                     "evdev_reader.py": 1, "fora_do_servico.py": 1, "manager.py": 1, "transiente_do_jogo.py": 2}, cegos
+
 def test_cada_controle_soma_os_mesmos_fios_em_todo_modo_e_transporte() -> None:
     def _dono(nome: str) -> Any:
         return lc.dono_do_fio(nome_do_fio.nome_curto(nome).decode("utf-8"))
@@ -8251,6 +8267,7 @@ def test_o_doctor_avisa_os_fios_acima_do_teto_e_nomeia_os_que_cresceram(
     marca, texto = _linha(com_o_blas, 2)
     assert marca == "[WARN]", texto
     assert "sem nome (15)" in texto and "sem dono asyncio_ (20)" in texto, texto
+    assert cmd_doctor._linhas_dos_fios(pid, 1.0)[2] == ("[WARN]", "fios sem dono na tabela: asyncio_")
     um_a_mais = [*no_teto, nome_do_fio.CustoDoFio(pid + 999_999, "hefesto-report-", 0.0, 0.0)]
     marca, texto = _linha(um_a_mais, 2)
     assert marca == "[WARN]" and "hefesto-report- (3 de 2)" in texto, texto

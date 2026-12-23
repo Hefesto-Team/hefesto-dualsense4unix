@@ -683,7 +683,7 @@ def _quantos_controles() -> int | None:
 
 def _linhas_dos_fios(pid: int | None, janela_s: float = JANELA_DOS_FIOS_S,
                      controles: int | None = None) -> list[tuple[str, str]]:
-    from hefesto_dualsense4unix.daemon.lifecycle import linha_do_teto_de_fios
+    from hefesto_dualsense4unix.daemon.lifecycle import fios_sem_dono, linha_do_teto_de_fios
     from hefesto_dualsense4unix.utils.nome_do_fio import custo_dos_fios
 
     if pid is None:
@@ -698,7 +698,9 @@ def _linhas_dos_fios(pid: int | None, janela_s: float = JANELA_DOS_FIOS_S,
         f"{len(custos)} fios em {formata_pt_br(janela_s)} s: "
         f"{formata_pt_br(round(nucleo * 100, 1))}% de um núcleo, "
         f"{round(acordadas)} acordadas/s"
-    )), linha_do_teto_de_fios({c.tid: c.nome for c in custos}, pid, controles)]
+    )), linha_do_teto_de_fios(fios := {c.tid: c.nome for c in custos}, pid, controles)]
+    if sem_dono := fios_sem_dono(fios, pid):
+        linhas.append(("[WARN]", f"fios sem dono na tabela: {', '.join(sem_dono)}"))
     linhas.extend(
         ("[INFO]", (
             f"fio {c.nome}: {formata_pt_br(round(c.nucleo * 100, 1))}% de um núcleo, "
