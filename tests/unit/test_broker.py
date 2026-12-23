@@ -3,75 +3,57 @@ from __future__ import annotations
 import array
 import errno
 import os
-from functools import partial
-from pathlib import Path
-from typing import Any
 import pytest
-from hefesto_dualsense4unix.integrations import cor_do_plastico as produto
-from hefesto_dualsense4unix.integrations.cor_do_plastico import PedidoRecusadoError
-from hefesto_dualsense4unix.integrations.cor_do_plastico import conferir_pedido
-from hefesto_dualsense4unix.integrations.cor_do_plastico import ler_pelo_cabo
-from hefesto_dualsense4unix.integrations.cor_do_plastico import montar_pedido
-from hefesto_dualsense4unix.integrations.hidraw_broker_client import PORTA_BROKER
-from hefesto_dualsense4unix.integrations.hidraw_broker_client import PORTA_DIRETA
-from hefesto_dualsense4unix.integrations.hidraw_broker_client import NoAberto
-from hefesto_dualsense4unix.integrations.hidraw_broker_client import PortaFechadaError
-from hefesto_dualsense4unix.integrations.hidraw_broker_client import abrir_hidraw
 import json
 import stat
-from hefesto_dualsense4unix.broker import hidraw_broker as hb
 import contextlib
 import struct
 import time
-from hefesto_dualsense4unix.core import evdev_reader as er
 import shutil
 import subprocess
-from dataclasses import dataclass
-from hefesto_dualsense4unix.broker.hidraw_broker import BrokerState
-from hefesto_dualsense4unix.broker.hidraw_broker import FsAclOps
-from hefesto_dualsense4unix.broker.hidraw_broker import StaleNodeError
-from hefesto_dualsense4unix.broker.hidraw_broker import decode_acl_user_uids
-from hefesto_dualsense4unix.broker.hidraw_broker import encode_access_acl
-from hefesto_dualsense4unix.broker.hidraw_broker import fechar_todo_fisico
-from hefesto_dualsense4unix.broker.hidraw_broker import reinicio_sem_abrir_pedido
-from hefesto_dualsense4unix.broker.hidraw_broker import restore_all_physical
-from hefesto_dualsense4unix.broker.hidraw_broker import validate_physical_input_node
 import fcntl
 import socket
 import threading
-from collections.abc import Callable
-from hefesto_dualsense4unix.broker.hidraw_broker import Broker
-from hefesto_dualsense4unix.integrations import hidraw_broker_client as hbc
-from hefesto_dualsense4unix.utils.espera import prontos_para_ler
-from hefesto_dualsense4unix.broker.hidraw_broker import MAX_LINE_BYTES
-from hefesto_dualsense4unix.broker.hidraw_broker import peer_credentials
 import tempfile
-from collections.abc import Iterator
-from hefesto_dualsense4unix.integrations import hidraw_broker_client as cliente_mod
-from hefesto_dualsense4unix.integrations.hidraw_broker_client import HidrawBrokerClient
-from tests.unit.apoio_o_broker_serve_quem_esta_na_frente import LogindFalso
 import re
-from types import SimpleNamespace
-from hefesto_dualsense4unix.utils import maquina
-from tests.unit import test_install_e_sistema as leitura
-from hefesto_dualsense4unix.broker.hidraw_broker import VPAD_PHYS_PREFIX
-from hefesto_dualsense4unix.broker.hidraw_broker import validate_external_node
 import shlex
 import sys
-from hefesto_dualsense4unix.utils import identidade
-from tests.unit import apoio_o_broker_esquece_o_controle_que_saiu as _mesa_de_mentira
-from tests.unit.apoio_desligar_o_hefesto_devolve_o_controle_ao_linux import OS_SEIS
-from tests.unit.apoio_desligar_o_hefesto_devolve_o_controle_ao_linux import Relogio
-from tests.unit.apoio_desligar_o_hefesto_devolve_o_controle_ao_linux import _aberto_para_a_sessao
-from tests.unit.apoio_desligar_o_hefesto_devolve_o_controle_ao_linux import _fechado
-from tests.unit.apoio_desligar_o_hefesto_devolve_o_controle_ao_linux import _tudo_do_aparelho
-from tests.unit.apoio_o_broker_esquece_o_controle_que_saiu import UID
-from tests.unit.apoio_o_broker_esquece_o_controle_que_saiu import Mesa
-from tests.unit.apoio_o_broker_esquece_o_controle_que_saiu import _retrato
-from hefesto_dualsense4unix.core import backend_pydualsense as backend
-from hefesto_dualsense4unix.integrations import hidraw_broker_client as cli
-from types import ModuleType
 import structlog.testing
+from functools import partial
+from pathlib import Path
+from typing import Any
+from hefesto_dualsense4unix.integrations import (
+    cor_do_plastico as produto, hidraw_broker_client as hbc, hidraw_broker_client as cliente_mod,
+    hidraw_broker_client as cli,
+)
+from hefesto_dualsense4unix.integrations.cor_do_plastico import (
+    PedidoRecusadoError, conferir_pedido, ler_pelo_cabo, montar_pedido,
+)
+from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
+    PORTA_BROKER, PORTA_DIRETA, NoAberto, PortaFechadaError, abrir_hidraw, HidrawBrokerClient,
+)
+from hefesto_dualsense4unix.broker import hidraw_broker as hb
+from hefesto_dualsense4unix.core import evdev_reader as er, backend_pydualsense as backend
+from dataclasses import dataclass
+from hefesto_dualsense4unix.broker.hidraw_broker import (
+    BrokerState, FsAclOps, StaleNodeError, decode_acl_user_uids, encode_access_acl,
+    fechar_todo_fisico, reinicio_sem_abrir_pedido, restore_all_physical,
+    validate_physical_input_node, Broker, MAX_LINE_BYTES, peer_credentials, VPAD_PHYS_PREFIX,
+    validate_external_node,
+)
+from collections.abc import Callable, Iterator
+from hefesto_dualsense4unix.utils.espera import prontos_para_ler
+from tests.unit.apoio_o_broker_serve_quem_esta_na_frente import LogindFalso
+from types import SimpleNamespace, ModuleType
+from hefesto_dualsense4unix.utils import maquina, identidade
+from tests.unit import (
+    test_install_e_sistema as leitura,
+    apoio_o_broker_esquece_o_controle_que_saiu as _mesa_de_mentira,
+)
+from tests.unit.apoio_desligar_o_hefesto_devolve_o_controle_ao_linux import (
+    OS_SEIS, Relogio, _aberto_para_a_sessao, _fechado, _tudo_do_aparelho,
+)
+from tests.unit.apoio_o_broker_esquece_o_controle_que_saiu import UID, Mesa, _retrato
 
 
 SERIAL_FORJADO = "ZZ9Y02Q0000000000"
@@ -146,9 +128,7 @@ def porta_do_broker(arquivo: Path) -> tuple[Any, BrokerDeMentira, AparelhoDeMent
     abrir = partial(abrir_hidraw, cliente=broker)
 
     def perguntar(caminho: str, pedido: bytes) -> bytes | None:
-        return produto._perguntar_ao_hidraw(
-            caminho, pedido, abrir=abrir, ioctl=aparelho
-        )
+        return produto._perguntar_ao_hidraw(caminho, pedido, abrir=abrir, ioctl=aparelho)
 
     return perguntar, broker, aparelho
 
@@ -170,17 +150,11 @@ def test_mordida_1_com_o_no_escondido_a_cor_chega_pela_porta_do_broker(
 
     cor = ler_pelo_cabo(UNIQ, **sysfs_de_mentira(), perguntar=perguntar)
 
-    assert cor is not None, (
-        "a cor voltou None com o broker de pé — é o 'Não sei' do card. "
-        "A porta é `abrir_hidraw` (integrations/hidraw_broker_client.py:400), "
-        "a mesma que o ensaio usa (scripts/ensaios/comum.py:346)."
-    )
+    assert cor is not None
     assert cor.codigo == "02"
     assert cor.nome == "Cosmic Red"
-    assert broker.pedidos == ["/dev/hidraw9"], (
-        "o produto tem de PEDIR o nó ao broker — ele pediu " + repr(broker.pedidos)
-    )
-    assert len(aparelho.escritas) == 1, "um SET_FEATURE, nem zero nem dois"
+    assert broker.pedidos == ["/dev/hidraw9"]
+    assert len(aparelho.escritas) == 1
 
 
 @pytest.mark.parametrize(
@@ -199,9 +173,7 @@ def test_a_cor_do_plastico_volta_do_aparelho_nos_dois_transportes(
 
     assert cor is not None and cor.nome == "Cosmic Red", "identidade.cor_do_aparelho"
     assert len(aparelho.escritas) == 1
-    assert any(aparelho.escritas[0][-4:]) is assinado, (
-        "identidade.cor_do_aparelho: só o pedido do rádio leva a assinatura"
-    )
+    assert any(aparelho.escritas[0][-4:]) is assinado, "identidade.cor_do_aparelho"
 
 
 def test_mordida_1_sem_broker_a_porta_direta_continua_servindo(
@@ -237,11 +209,7 @@ def test_mordida_1_sem_broker_a_porta_direta_continua_servindo(
         mp.setattr(os, "open", abrir_espiao)
         cor = ler_pelo_cabo(UNIQ, **sysfs_de_mentira(), perguntar=perguntar)
 
-    assert cor is not None and cor.nome == "Cosmic Red", (
-        "sem broker a leitura tem de cair para o open() direto — a queda é a "
-        "que `abrir_hidraw` já implementa, e a queda não pode ser trocada por uma "
-        "exigência de broker."
-    )
+    assert cor is not None and cor.nome == "Cosmic Red"
 
 
 def test_mordida_1_as_duas_portas_fechadas_viram_nao_sei_e_nunca_levantam() -> None:
@@ -257,7 +225,7 @@ def test_mordida_1_as_duas_portas_fechadas_viram_nao_sei_e_nunca_levantam() -> N
         return produto._perguntar_ao_hidraw(caminho, pedido, abrir=abrir_que_fecha)
 
     cor = ler_pelo_cabo(UNIQ, **sysfs_de_mentira(), perguntar=perguntar)
-    assert cor is None, "porta fechada é 'Não sei', não exceção na cara de quem usa"
+    assert cor is None
 
 
 def test_mordida_2_o_ioctl_usa_o_descritor_que_veio_do_broker(tmp_path: Path) -> None:
@@ -267,12 +235,9 @@ def test_mordida_2_o_ioctl_usa_o_descritor_que_veio_do_broker(tmp_path: Path) ->
 
     ler_pelo_cabo(UNIQ, **sysfs_de_mentira(), perguntar=perguntar)
 
-    assert broker.servidos, "o broker não chegou a servir fd nenhum"
-    assert aparelho.fds_vistos, "o ioctl não rodou"
-    assert set(aparelho.fds_vistos) <= set(broker.servidos), (
-        "o ioctl saiu num descritor que o broker não serviu: "
-        f"vistos={aparelho.fds_vistos} servidos={broker.servidos}"
-    )
+    assert broker.servidos
+    assert aparelho.fds_vistos
+    assert set(aparelho.fds_vistos) <= set(broker.servidos)
 
 
 def test_mordida_2_o_descritor_do_broker_e_fechado_ao_fim(tmp_path: Path) -> None:
@@ -290,11 +255,8 @@ def test_mordida_2_o_descritor_do_broker_e_fechado_ao_fim(tmp_path: Path) -> Non
         mp.setattr(os, "close", close_espiao)
         ler_pelo_cabo(UNIQ, **sysfs_de_mentira(), perguntar=perguntar)
 
-    assert broker.servidos, "o broker não chegou a servir fd nenhum"
-    assert set(broker.servidos) <= set(fechados), (
-        "descritor servido pelo broker e NÃO fechado: "
-        f"{set(broker.servidos) - set(fechados)}"
-    )
+    assert broker.servidos
+    assert set(broker.servidos) <= set(fechados)
 
 
 def test_mordida_3_o_par_que_reseta_nao_chega_nem_a_pedir_fd(tmp_path: Path) -> None:
@@ -315,11 +277,8 @@ def test_mordida_3_o_par_que_reseta_nao_chega_nem_a_pedir_fd(tmp_path: Path) -> 
             ioctl=aparelho,
         )
 
-    assert broker.pedidos == [], (
-        "a trava mordeu DEPOIS de abrir a porta — a trava tem de morder antes: "
-        f"o broker chegou a ser consultado {broker.pedidos}"
-    )
-    assert aparelho.escritas == [], "nenhum byte pode ter saído"
+    assert broker.pedidos == []
+    assert aparelho.escritas == []
 
 
 def test_mordida_3_a_recusa_da_trava_ainda_vira_nao_sei_na_tela() -> None:
@@ -938,7 +897,7 @@ def test_o_no_que_renasceu_com_outro_numero_segue_fechado_ate_o_servico_soltar(
         assert cena.marcadas() == [m.aparelhos[2]]
     esperado = 0o600 if fechado else 0o660
     for no in (novo, m.dev_input / "event1"):
-        assert stat.S_IMODE(no.stat().st_mode) == esperado, no
+        assert stat.S_IMODE(no.stat().st_mode) == esperado
 
 
 def test_o_aparelho_podado_que_saiu_de_vez_leva_a_marca(tmp_path: Path) -> None:
@@ -1181,7 +1140,7 @@ class TestADescobertaAchaOFisicoFechado:
         mapa = er.discover_dualsense_touchpad_evdevs()
         assert list(mapa.values()) == [Path(dev_input[NO_TOUCHPAD])]
         assert broker.pedidos == []
-        assert recusa.tentativas == [], "a descoberta tentou abrir um nó"
+        assert recusa.tentativas == []
 
     def test_o_gamepad_fechado_entra_na_descoberta(
         self, mesa: Any, dev_input: dict[str, str], monkeypatch: pytest.MonkeyPatch
@@ -1197,7 +1156,7 @@ class TestADescobertaAchaOFisicoFechado:
         assert [g.evdev_path for g in achados] == [dev_input[NO_GAMEPAD]]
         assert [g.identidade for g in achados] == ["e8473a000027"]
         assert broker.pedidos == []
-        assert recusa.tentativas == [], "a descoberta tentou abrir um nó"
+        assert recusa.tentativas == []
 
     def test_o_gamepad_de_endereco_ilegivel_segue_pelo_broker(
         self, mesa: Any, dev_input: dict[str, str], monkeypatch: pytest.MonkeyPatch,
@@ -1234,7 +1193,7 @@ class TestADescobertaAchaOFisicoFechado:
             "e8473a000007": Path(dev_input[NO_TOUCHPAD]),
             "e8473a000031": Path(str(arquivo)),
         }
-        assert broker.pedidos == [], "a descoberta pediu ao broker o nó de outro controle"
+        assert broker.pedidos == []
 
     def test_sem_broker_o_no_fechado_fica_de_fora(
         self, mesa: Any, dev_input: dict[str, str], monkeypatch: pytest.MonkeyPatch,
@@ -1257,7 +1216,7 @@ class TestOCartaoDoTouchpadNaoFicaCego:
             prazo = time.monotonic() + 3.0
             while NO_TOUCHPAD not in broker.escritas and time.monotonic() < prazo:
                 time.sleep(0.02)
-            assert NO_TOUCHPAD in broker.escritas, "o leitor nunca pediu o fd ao broker"
+            assert NO_TOUCHPAD in broker.escritas
             os.write(
                 broker.escritas[NO_TOUCHPAD],
                 _evento(ecodes.EV_ABS, ecodes.ABS_X, 1500)
@@ -1315,9 +1274,7 @@ class TestONativoPedeOsQuatro:
         ]
 
     def test_o_payload_so_leva_o_campo_quando_e_verdade(self) -> None:
-        from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
-            HidrawBrokerClient,
-        )
+        from hefesto_dualsense4unix.integrations.hidraw_broker_client import (HidrawBrokerClient)
 
         enviados: list[dict[str, Any]] = []
 
@@ -1442,9 +1399,9 @@ class TestARegraFechaOsNosDeEntrada:
             kernels += dela
             assert 'MODE:="0600", OWNER:="root", GROUP:="root", TAG-="uaccess"' in marca
             do_cabo = all(k.startswith("0003:") for k in dela)
-            assert do_cabo or all(k.startswith("0005:") for k in dela), marca
+            assert do_cabo or all(k.startswith("0005:") for k in dela)
             for termo in ('DEVPATH!="/devices/virtual/*"', 'ENV{HEFESTO_PAD_USB}!="1"'):
-                assert (termo in marca) == do_cabo, marca
+                assert (termo in marca) == do_cabo
         assert sorted(kernels) == sorted(
             f"{bus}:054C:{produto}.*" for bus in ("0003", "0005") for produto in ("0CE6", "0DF2")
         )
@@ -1477,9 +1434,8 @@ class TestARegraFechaOsNosDeEntrada:
                 "radio-uhid": no("/devices/virtual/misc/uhid", "0005:054C:0CE6.0008"),
                 "radio-uhid-edge": no("/devices/virtual/misc/uhid", "0005:054C:0DF2.0009"),
             }
-        for nome, ap in reais().items():
-            fechado, motivo = udev._fechado(udev.rodar(ap, raiz, existentes={marca}))
-            assert fechado, f"{nome}: {motivo}"
+        for ap in reais().values():
+            assert udev._fechado(udev.rodar(ap, raiz, existentes={marca}))[0]
         virtuais = {
             "uhid": no("/devices/virtual/misc/uhid", "0003:054C:0CE6.000A"),
             "vhci": udev.Aparelho(
@@ -1489,11 +1445,11 @@ class TestARegraFechaOsNosDeEntrada:
                  udev.Elo("9-1", "usb", "usb", {"idVendor": "054c", "idProduct": "0ce6",
                                                 "serial": "hefesto-pad-1"})]),
         }
-        for nome, ap in virtuais.items():
-            assert not udev._fechado(udev.rodar(ap, raiz, existentes={marca}))[0], nome
+        for ap in virtuais.values():
+            assert not udev._fechado(udev.rodar(ap, raiz, existentes={marca}))[0]
         if aberta:
-            for nome, ap in reais().items():
-                assert not udev._fechado(udev.rodar(ap, raiz))[0], nome
+            for ap in reais().values():
+                assert not udev._fechado(udev.rodar(ap, raiz))[0]
 
     def test_quem_le_a_regra_fechada_nao_conta_a_linha_da_marca(self) -> None:
         for leitor in (DOCTOR, RAIZ / "uninstall.sh", TRANSFORMA):
@@ -1503,7 +1459,7 @@ class TestARegraFechaOsNosDeEntrada:
                     continue
                 if """'TAG-="uaccess"'""" in ln or """'MODE:="0600"'""" in ln:
                     janela = "\n".join(linhas[max(0, i - 2):i + 1])
-                    assert "/renasce-fechado/" in janela, f"{leitor.name}:{i + 1}: {ln}"
+                    assert "/renasce-fechado/" in janela
 
     @pytest.mark.parametrize("regra", [REGRA_72, REGRA_73], ids=["72", "73"])
     def test_a_variante_aberta_sai_do_mesmo_script_e_guarda_a_linha_da_marca(
@@ -1511,7 +1467,7 @@ class TestARegraFechaOsNosDeEntrada:
     ) -> None:
         destino = tmp_path / "aberta.rules"
         r = self._abrir(regra, destino)
-        assert r.returncode == 0, r.stderr
+        assert r.returncode == 0
         aberta = _linhas_de_codigo(destino)
         fechadas = [ln for ln in aberta if 'TAG-="uaccess"' in ln]
         assert fechadas == [ln for ln in _linhas_de_codigo(regra) if TESTE_DA_MARCA in ln]
@@ -1520,14 +1476,14 @@ class TestARegraFechaOsNosDeEntrada:
         do_fisico += [ln for ln in aberta if 'idProduct}=="0ce6"' in ln]
         assert len(do_fisico) == 2
         for ln in do_fisico:
-            assert 'MODE="0660"' in ln and 'TAG+="uaccess"' in ln, ln
+            assert 'MODE="0660"' in ln and 'TAG+="uaccess"' in ln
         doctor = subprocess.run(
             ["bash", "-c", f'source <(sed -n "/^_regra_do_no_e_a_aberta()/,/^}}/p" "{DOCTOR}")'
              ' && _regra_do_no_e_a_aberta "$1" && ! _regra_do_no_e_a_aberta "$2"',
              "-", str(destino), str(regra)],
             capture_output=True, text=True, check=False,
         )
-        assert doctor.returncode == 0, doctor.stderr
+        assert doctor.returncode == 0
 
     def test_o_roteiro_recusa_a_linha_fechada_sem_a_marca(self, tmp_path: Path) -> None:
         origem = tmp_path / "73.rules"
@@ -1550,7 +1506,7 @@ class TestARegraFechaOsNosDeEntrada:
                            capture_output=True, text=True, check=False)
         if "Unknown command verb" in r.stderr or "unrecognized" in r.stderr:
             pytest.skip("udevadm sem o verify")
-        assert r.returncode == 0, r.stdout + r.stderr
+        assert r.returncode == 0
 
 
 @dataclass
@@ -1695,9 +1651,9 @@ class TestOsNosDeEntradaDoAparelho:
             "event27", "event28", "event29", "event30", "js1",
         ]
         for nome in ("event27", "event28", "event29", "event30", "js1"):
-            assert _modo(mesa.dev_input / nome) == 0o600, nome
-            assert _acl_do(mesa.dev_input / nome) == set(), nome
-        assert _modo(mesa.dev_input / "js2") == 0o660, "o js do movimento é da regra 80"
+            assert _modo(mesa.dev_input / nome) == 0o600
+            assert _acl_do(mesa.dev_input / nome) == set()
+        assert _modo(mesa.dev_input / "js2") == 0o660
         assert ops.entradas_abertas("hidraw5") == []
 
         assert ops.fechar_entradas("hidraw5") == ([], [])
@@ -2005,7 +1961,7 @@ class TestOOpenServeOEvdevDoFisico:
             resposta, fd = st.handle_line(
                 1, UID_B4, json.dumps({"cmd": "open", "node": torto}).encode()
             )
-            assert fd is None and resposta["ok"] is False, torto
+            assert fd is None and resposta["ok"] is False
 
 
 def _lista(tmp_path: Path, *bases: str) -> Path:
@@ -2441,9 +2397,7 @@ class TestOpenFdAnomalias:
             servidor.close()
 
     def test_timeout_devolve_none_e_a_lease_fica(self, sock_path: str) -> None:
-        servidor = _ServidorRoteirizado(
-            sock_path, {"ping": _responde_ping, "open": None}
-        )
+        servidor = _ServidorRoteirizado(sock_path, {"ping": _responde_ping, "open": None})
         cliente = hbc.HidrawBrokerClient(sock_path, timeout_s=0.2)
         try:
             assert cliente.ping() is True
@@ -2497,9 +2451,7 @@ class TestOpenFdAnomalias:
         def _lixo(conn: socket.socket, _req: dict[str, Any]) -> None:
             packed = struct.pack("i", escrita)
             lixo = b"isto nao e json\n"
-            conn.sendmsg(
-                [lixo], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, packed)]
-            )
+            conn.sendmsg([lixo], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, packed)])
             os.close(escrita)
 
         servidor = _ServidorRoteirizado(sock_path, {"open": _lixo})
@@ -3152,7 +3104,7 @@ def test_cem_pedidos_em_dez_segundos_viram_poucas_conexoes_e_uma_linha(
         cliente.close()
         escuta.close()
     assert not any(respostas)
-    assert 1 <= len(conexoes) <= 5, f"{len(conexoes)} conexões para 100 pedidos"
+    assert 1 <= len(conexoes) <= 5
     recusas = _linhas_de(eventos, "peer_rejected")
     assert len(recusas) == 1 and recusas[0]["motivo"] == "nao_e_quem_esta_na_frente"
 
@@ -3200,7 +3152,7 @@ def test_o_cliente_recua_cinco_segundos_depois_da_recusa(pasta_curta: Path) -> N
         assert cliente.ping() is False
         relogio[0] += cliente_mod.RECUO_DA_RECUSA_S - 0.1
         assert cliente.ping() is False
-        assert len(chegaram) == 1, "dentro do recuo o cliente não bate de novo"
+        assert len(chegaram) == 1
         relogio[0] += 0.2
         assert cliente.ping() is False
         assert len(chegaram) == 2
@@ -3239,7 +3191,7 @@ def test_a_recusa_que_chega_depois_do_prazo_tambem_liga_o_recuo(pasta_curta: Pat
             assert cliente.ping() is False
             assert cliente.abrir_no("/dev/hidraw0")[0] is None
             relogio[0] += 0.4
-        assert _conexoes_na_fila(escuta) == 0, "a recusa atrasada liga o recuo"
+        assert _conexoes_na_fila(escuta) == 0
     finally:
         cliente.close()
         escuta.close()
@@ -3288,7 +3240,7 @@ def test_a_recusa_dita_antes_do_envio_tambem_liga_o_recuo(
         cliente.close()
         escuta.close()
     assert not any(respostas)
-    assert len(conexoes) == 1, f"{len(conexoes)} conexões para 40 pedidos em 4 s de recuo"
+    assert len(conexoes) == 1
 
 
 def test_o_envio_que_falha_com_o_broker_vivo_ouve_a_fila_sem_esperar_o_prazo(
@@ -3314,8 +3266,8 @@ def test_o_envio_que_falha_com_o_broker_vivo_ouve_a_fila_sem_esperar_o_prazo(
         monkeypatch.undo()
         cliente.close()
         escuta.close()
-    assert gasto < 1.5, f"{gasto:.1f} s para ouvir uma fila vazia"
-    assert prazo_que_ficou == 2.0, "o socket que fica segue com o prazo do pedido"
+    assert gasto < 1.5
+    assert prazo_que_ficou == 2.0
 
 
 def test_o_logind_que_demora_nao_prende_o_laco_nem_derruba_a_lease(logind: LogindFalso) -> None:
@@ -3330,7 +3282,7 @@ def test_o_logind_que_demora_nao_prende_o_laco_nem_derruba_a_lease(logind: Login
     antes = time.monotonic()
     segunda = banca.cliente(O_USUARIO)
     gasto = time.monotonic() - antes
-    assert gasto < 0.8, f"o laço esperou {gasto:.2f} s pelo logind"
+    assert gasto < 0.8
     assert [c["peer_uid"] for c in _linhas_de(eventos, "peer_accepted")] == [O_USUARIO, O_USUARIO]
     assert not _linhas_de(eventos, "peer_rejected")
     assert not _linhas_de(eventos, "peer_solto")
@@ -3373,8 +3325,8 @@ def test_sem_descritor_o_accept_sai_do_seletor_e_o_laco_nao_gira(pasta_curta: Pa
     for _ in range(200):
         broker.step(timeout=0)
         agora[0] += 0.01
-    assert escuta.chamadas <= 3, f"{escuta.chamadas} voltas em 2 s"
-    assert escuta.chamadas >= 2, "a escuta não voltou ao seletor depois da pausa"
+    assert escuta.chamadas <= 3
+    assert escuta.chamadas >= 2
     assert _linhas_de(eventos, "accept_sem_descritor")
     esperando.close()
     escuta.close()
@@ -3398,7 +3350,7 @@ def test_conexao_muda_nao_segura_a_entrega_do_fisico_e_cai_no_prazo(
     muda = banca.cliente(O_USUARIO)
     agora[0] += 5.0 + 1.0
     banca.broker.tique_da_entrega()
-    assert estado.entregue, "a conexão que só chegou e calou segurou a graça"
+    assert estado.entregue
     agora[0] += hb.PRAZO_DA_CONEXAO_MUDA_S
     banca.broker.tique_da_entrega()
     assert [c["motivo"] for c in _linhas_de(eventos, "peer_solto")] == ["sem_pedido_no_prazo"]
@@ -3453,12 +3405,12 @@ def test_o_timeout_de_uma_resposta_nao_fecha_a_lease(pasta_curta: Path) -> None:
     try:
         assert cliente.ping() is False
         time.sleep(0.6)
-        assert cliente.ping() is True, "a resposta atrasada tem de ser descartada, não lida"
+        assert cliente.ping() is True
     finally:
         cliente.close()
         thread.join(timeout=5)
         escuta.close()
-    assert len(conexoes) == 1, "o timeout de uma resposta fechou a conexão, que é a lease"
+    assert len(conexoes) == 1
 
 
 CHAVE = leitura.CHAVE
@@ -3527,7 +3479,7 @@ class _CenaB8:
 
     def abrir(self, *, aprender: bool = False) -> tuple[maquina.AparelhoRetransmitido, Any]:
         resposta, fd = self.pedir(aprender=aprender)
-        assert resposta["ok"] and fd is not None, resposta
+        assert resposta["ok"] and fd is not None
         (_rid, relay), = self.estado.retransmissores_novos()
         return maquina.AparelhoRetransmitido(socket.socket(fileno=fd), self.no), relay
 
@@ -3594,7 +3546,7 @@ def test_o_pedido_nao_manda_fd_de_evdev_e_o_laco_real_alimenta_o_fluxo(
     assert _lido(aparelho) == [(EV_KEY, TECLA_A, 1), (EV_SYN, SYN_REPORT, 0)]
     aparelho.close()
     broker.step(1.0)
-    assert c.estado.retransmissor(1) is None, "o fim do socket do cliente tem de fechar o nó"
+    assert c.estado.retransmissor(1) is None
     c.estado.soltar_os_retransmissores()
 
 
@@ -3631,13 +3583,13 @@ def test_o_fluxo_de_uso_nao_aprende_nem_com_o_bilhete_de_pe(cena: Any) -> None:
 def test_aprender_sem_o_bilhete_de_pe_e_recusado(cena: Any, linha: str) -> None:
     c = cena([linha])
     resposta, fd = c.pedir(aprender=True)
-    assert fd is None and resposta["error"] == "reject_nao_autorizado", resposta
+    assert fd is None and resposta["error"] == "reject_nao_autorizado"
 
 
 def test_so_o_bilhete_sem_teclas_nao_serve_o_uso_normal(cena: Any) -> None:
     c = cena([f"{CHAVE} aprende={int(time.time()) + 60}"])
     resposta, fd = c.pedir()
-    assert fd is None and resposta["error"] == "reject_nao_autorizado", resposta
+    assert fd is None and resposta["error"] == "reject_nao_autorizado"
 
 
 def test_o_syn_dropped_e_resolvido_no_broker_e_o_cliente_nunca_o_ve(cena: Any) -> None:
@@ -3713,7 +3665,7 @@ def test_o_socket_de_outro_tipo_recusado_fica_aberto_para_quem_chamou_fechar() -
         with pytest.raises(OSError) as erro:
             maquina._aparelho_retransmitido(fd, "/dev/input/event3")
         assert erro.value.errno == errno.EPROTOTYPE
-        assert stat.S_ISSOCK(os.fstat(fd).st_mode), "a recusa fechou o fd que é de quem chamou"
+        assert stat.S_ISSOCK(os.fstat(fd).st_mode)
     finally:
         with contextlib.suppress(OSError):
             os.close(fd)
@@ -3738,7 +3690,7 @@ def test_a_troca_de_usuario_fecha_o_fluxo_da_conta_que_ficou_atras(cena: Any) ->
     try:
         c.estado.allowed_uid = None
         broker._soltar_quem_ficou_atras(leitura.UID + 1)
-        assert c.estado.retransmissor(1) is None, "o fluxo da conta que ficou atrás seguiu vivo"
+        assert c.estado.retransmissor(1) is None
         with pytest.raises(OSError):
             aparelho.read_one()
     finally:
@@ -3756,7 +3708,7 @@ def test_o_tique_da_troca_fecha_o_fluxo_mesmo_sem_conexao_nenhuma(
         assert not broker._peer_uids and c.estado.retransmissor(1) is not None
         monkeypatch.setattr(broker, "_ficou_atras", lambda uid, *_a: uid == leitura.UID)
         broker._soltar_na_troca()
-        assert c.estado.retransmissor(1) is None, "o fluxo sem conexão escapou do tique da troca"
+        assert c.estado.retransmissor(1) is None
     finally:
         aparelho.close()
 
@@ -3784,8 +3736,7 @@ def test_o_cliente_que_recebe_o_fd_errado_o_fecha_e_diz_a_frase_do_aparelho(
     leitura_, escrita = os.pipe()
     os.close(escrita)
     with pytest.raises(maquina.AparelhoNaoAbreError):
-        maquina.abrir_o_aparelho_de_entrada(
-            "event3", pedir_ao_broker=lambda _n, _c: (leitura_, ""))
+        maquina.abrir_o_aparelho_de_entrada("event3", pedir_ao_broker=lambda _n, _c: (leitura_, ""))
     with pytest.raises(OSError):
         os.fstat(leitura_)
 
@@ -3913,7 +3864,7 @@ def test_o_uninstall_preserva_a_lista_sem_purge_config(keep: int, apaga: bool) -
         f"KEEP_CONFIG={keep}\n{_trecho_do_uninstall()}")
     feito = subprocess.run(["bash", "-c", roteiro], capture_output=True, text=True, check=False,
                            timeout=30)
-    assert feito.returncode == 0, feito.stderr
+    assert feito.returncode == 0
     assert ("rm -rf /var/lib/hefesto-dualsense4unix/acionadores" in feito.stdout) is apaga
     assert not re.search(r"^\s*sudo rm -rf /var/lib/hefesto-dualsense4unix/acionadores",
                          (RAIZ / "uninstall.sh").read_text(encoding="utf-8").replace(
@@ -4060,7 +4011,7 @@ def test_o_que_nao_e_controle_de_fora_e_recusado(
     tmp_path: Path, motivo: str, kwargs: dict[str, Any]
 ) -> None:
     no, raizes = _arvore(tmp_path, **kwargs)
-    assert _valida(no, raizes) is None, motivo
+    assert _valida(no, raizes) is None
 
 
 class _Disco:
@@ -4402,7 +4353,7 @@ def test_o_reinicio_pedido_nao_abre_o_no_ate_o_hide_do_daemon_novo(
     aberto = _pede_b10(novo, 7, {"cmd": "open", "node": NO})
     assert aberto["ok"] is True and aberto["state"] == "fechado"
     assert _pede_b10(novo, 7, {"cmd": "hide", "node": NO})["state"] == "hidden"
-    assert disco.aberturas == [], "o nó abriu entre a morte do broker velho e o hide do novo"
+    assert disco.aberturas == []
     assert NO in disco.fechados
 
 
@@ -4568,16 +4519,16 @@ def test_o_ping_da_presenca_entrega_os_seis_depois_da_graca(
 ) -> None:
     de_fora = _retrato_de_fora(ensaio.mesa)
     assert ensaio.ping(pasta, "--ping") == 0
-    assert "peer_accepted" in ensaio.eventos, "o --ping não chegou ao broker"
+    assert "peer_accepted" in ensaio.eventos
     ensaio.tique(GRACA - 1)
     assert ensaio.st.entregue is False
     assert _os_seis_fechados(ensaio.mesa)
     ensaio.tique(1.0)
     assert ensaio.st.entregue is True
-    for base, tipo in OS_SEIS:
+    for base, _ in OS_SEIS:
         for no in _tudo_do_aparelho(ensaio.mesa, base):
-            assert _aberto_para_a_sessao(no), f"{tipo} {no.name} não voltou à sessão"
-    assert _retrato_de_fora(ensaio.mesa) == de_fora, "a entrega tocou o pad ou o externo"
+            assert _aberto_para_a_sessao(no)
+    assert _retrato_de_fora(ensaio.mesa) == de_fora
 
 
 def test_com_o_hefesto_de_pe_o_ping_nao_entrega(ensaio: Ensaio, pasta: Path) -> None:
@@ -4633,13 +4584,13 @@ def test_a_condicao_da_presenca(tmp_path: Path, habilitado: bool, falhou: bool,
            "ESTADO_FALHOU": str(int(falhou))}
     saida = subprocess.run(shlex.split(condicao), env=env, capture_output=True, timeout=30,
                            check=False)
-    assert (saida.returncode == 0) is roda, (condicao, saida)
+    assert (saida.returncode == 0) is roda
     perguntas = log.read_text(encoding="utf-8").splitlines()
-    assert perguntas, "a condição não perguntou ao systemctl"
+    assert perguntas
     unit_daemon = identidade.atual().unit_daemon
     for pergunta in perguntas:
-        assert pergunta.split()[-1] == unit_daemon, pergunta
-        assert "--user" in pergunta.split(), pergunta
+        assert pergunta.split()[-1] == unit_daemon
+        assert "--user" in pergunta.split()
 
 
 def test_o_ping_nao_retoma_o_esconderijo() -> None:
@@ -4769,7 +4720,7 @@ def test_o_install_poe_o_ping_pelo_python_do_sistema_e_habilita(
     saida = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30,
                            check=False, env={"PATH": f"{falsos}:/usr/bin:/bin",
                                              "HOME": str(tmp_path / "casa")})
-    assert saida.returncode == 0, saida.stderr
+    assert saida.returncode == 0
     unit = destino / PRESENCA
     chamadas = log.read_text(encoding="utf-8") if log.exists() else ""
     if pular:
@@ -4779,8 +4730,8 @@ def test_o_install_poe_o_ping_pelo_python_do_sistema_e_habilita(
     assert "__PYTHON__" not in texto
     ping = tmp_path / "casa/.local/share/hefesto-dualsense4unix/partida/ping_da_presenca.py"
     (execucao,) = [x for x in texto.splitlines() if x.startswith("ExecStart=")]
-    assert execucao.startswith("ExecStart=-/"), execucao
-    assert execucao.endswith(f" -I {ping}"), execucao
+    assert execucao.startswith("ExecStart=-/")
+    assert execucao.endswith(f" -I {ping}")
     assert "/opt/venv-de-mentira" not in texto
     assert ping.is_file() and os.access(ping, os.X_OK)
     assert f"--user enable --now {PRESENCA}" in chamadas
@@ -4924,13 +4875,11 @@ class TestOFisicoAbrePeloFdDoBroker:
             handle = abrir(ctl, no)
             fs.soltar_as_pontas()
             try:
-                assert handle is not None, "o handle não abriu pelo fd do broker"
-                assert fs.atos_de_acl() == [], (
-                    f"o nó do /dev ganhou permissão de usuário: {fs.atos_de_acl()}"
-                )
+                assert handle is not None
+                assert fs.atos_de_acl() == []
                 assert fs.atos == [("open_node", no)]
                 assert estado.expostos == {}
-                assert caminho_proibido == [], "o handle abriu o nó por caminho"
+                assert caminho_proibido == []
                 assert handle.input_report_length == tamanho
                 saida = aparelho.recv(512)
                 assert len(saida) == tamanho and saida[0] == id_da_saida
@@ -4938,7 +4887,7 @@ class TestOFisicoAbrePeloFdDoBroker:
                 if handle is not None:
                     backend._fechar_os_handles_juntos([handle])
             while (resto := aparelho.recv(512)) != b"":
-                assert resto[0] == id_da_saida, "o fd do handle ficou aberto depois do close"
+                assert resto[0] == id_da_saida
 
     def test_os_quatro_controles_abrem_sem_acl_cabo_e_radio(
         self, tmp_path: Path, caminho_proibido: list[bytes]
@@ -5016,7 +4965,7 @@ class TestOFisicoAbrePeloFdDoBroker:
                 abrir(ctl, no)
             fs.soltar_as_pontas()
             assert falha.value is not None
-            assert aparelho.recv(512) == b"", "o fd do broker vazou com o init que falhou"
+            assert aparelho.recv(512) == b""
             assert fs.atos_de_acl() == []
             assert caminho_proibido == []
 
@@ -5605,9 +5554,7 @@ def _montar_b14(raiz: Path) -> MesaB14:
                 entrada.chmod(0o600)
     vpad = raiz / "sys" / "devices" / "virtual" / "misc" / "uhid" / "0003:054C:0DF2.0004"
     vpad.mkdir(parents=True)
-    (vpad / "uevent").write_text(
-        "HID_ID=0003:0000054C:00000DF2\nHID_NAME=x\n", encoding="ascii"
-    )
+    (vpad / "uevent").write_text("HID_ID=0003:0000054C:00000DF2\nHID_NAME=x\n", encoding="ascii")
     (mesa_b14.sys_hidraw / "hidraw4").mkdir()
     (mesa_b14.sys_hidraw / "hidraw4" / "dev").write_text("0:0\n", encoding="ascii")
     (mesa_b14.sys_hidraw / "hidraw4" / "device").symlink_to(vpad)
@@ -5683,9 +5630,9 @@ class TestAConexaoDoNativoQueMorre:
     def test_a_validacao_e_a_de_producao_nos_dois_transportes(self, mesa_b14: MesaB14) -> None:
         st = _estado_b14(mesa_b14, [])
         for no in mesa_b14.nos:
-            assert _pede(st, NATIVO, {"cmd": "expose", "node": no, "entradas": True})["ok"], no
-            assert _aberto_para_o_usuario(no), no
-            assert all(_aberto_para_o_usuario(e) for e in mesa_b14.entradas(no.rsplit("/", 1)[-1])), no
+            assert _pede(st, NATIVO, {"cmd": "expose", "node": no, "entradas": True})["ok"]
+            assert _aberto_para_o_usuario(no)
+            assert all(_aberto_para_o_usuario(e) for e in mesa_b14.entradas(no.rsplit("/", 1)[-1]))
         assert _pede(st, NATIVO, {"cmd": "expose", "node": mesa_b14.no("hidraw4")})[
             "error"
         ] == "reject_not_physical_dualsense"
@@ -5697,16 +5644,16 @@ class TestAConexaoDoNativoQueMorre:
             _pede(st, NATIVO, {"cmd": "expose", "node": no, "entradas": True})
         for no in mesa_b14.nos:
             resposta = _pede(st, OUTRA_B14, {"cmd": "hide", "node": no})
-            assert resposta["state"] == "exposed", no
-            assert _aberto_para_o_usuario(no), no
+            assert resposta["state"] == "exposed"
+            assert _aberto_para_o_usuario(no)
         assert sum(1 for e, _ in diario if e == "hide_adiado_por_exposicao") == 4
 
         st.on_conn_closed(NATIVO)
 
-        for base, transporte, *_ in CONTROLES:
-            assert _fechado_b14(mesa_b14.no(base)), f"{base} ({transporte}) ficou à mostra"
+        for base, *_ in CONTROLES:
+            assert _fechado_b14(mesa_b14.no(base))
             for entrada in mesa_b14.entradas(base):
-                assert _fechado_b14(entrada), f"{entrada} ({transporte})"
+                assert _fechado_b14(entrada)
         assert sum(1 for e, _ in diario if e == "hide_adiado_cumprido") == 4
         status = _pede(st, OUTRA_B14, {"cmd": "status"})
         assert status["hidden"] == sorted(mesa_b14.nos)
@@ -5782,7 +5729,7 @@ class TestACuraNaoFechaDemais:
         _pede(st, NATIVO, {"cmd": "expose", "node": no, "entradas": True})
         assert _aberto_para_o_usuario(no)
         st.on_conn_closed(NATIVO)
-        assert _fechado_b14(no), "o órfão que o Nativo expôs ficou à mostra"
+        assert _fechado_b14(no)
         assert all(_fechado_b14(e) for e in mesa_b14.entradas("hidraw5"))
         assert not any(e == "hide_adiado_cumprido" for e, _ in diario)
 
@@ -5849,9 +5796,9 @@ class TestPontaAPonta:
         outra = HidrawBrokerClient(caminho)
         try:
             for no in mesa_b14.nos:
-                assert nativo.expor(no, entradas=True), no
+                assert nativo.expor(no, entradas=True)
             for no in mesa_b14.nos:
-                assert outra.hide(no), no
+                assert outra.hide(no)
             assert all(_aberto_para_o_usuario(no) for no in mesa_b14.nos)
 
             nativo.close()
@@ -5859,9 +5806,7 @@ class TestPontaAPonta:
             todos = [Path(no) for no in mesa_b14.nos] + [
                 e for base, *_ in CONTROLES for e in mesa_b14.entradas(base)
             ]
-            assert _espera_b14(lambda: all(_fechado_b14(n) for n in todos)), [
-                str(n) for n in todos if not _fechado_b14(n)
-            ]
+            assert _espera_b14(lambda: all(_fechado_b14(n) for n in todos))
             status = outra.status()
             assert status is not None
             assert status["hidden"] == sorted(mesa_b14.nos)
@@ -5884,15 +5829,15 @@ class TestPontaAPonta:
                 assert outra.hide(no)
             assert _aberto_para_o_usuario(no)
             eventos = [r["event"] for r in adiado]
-            assert "hidraw_broker_hidden" not in eventos, eventos
-            assert "hidraw_broker_hide_adiado" in eventos, eventos
+            assert "hidraw_broker_hidden" not in eventos
+            assert "hidraw_broker_hide_adiado" in eventos
 
             nativo.close()
             assert _espera_b14(lambda: _fechado_b14(no))
             with structlog.testing.capture_logs() as depois:
                 assert outra.hide(no)
             info = [r["event"] for r in depois if r.get("log_level") == "info"]
-            assert "hidraw_broker_hidden" in info, depois
+            assert "hidraw_broker_hidden" in info
         finally:
             nativo.close()
             outra.close()
@@ -5932,6 +5877,4 @@ class TestExposicaoDoFisico:
         assert estado == {"/dev/hidraw0": True, "/dev/hidraw1": False}
 
     def test_sysfs_ilegivel_devolve_vazio(self, tmp_path: Any) -> None:
-        assert hb.physical_nodes_exposure(
-            1000, sys_class_hidraw=str(tmp_path / "nao-existe")
-        ) == {}
+        assert hb.physical_nodes_exposure(1000, sys_class_hidraw=str(tmp_path / "nao-existe")) == {}
