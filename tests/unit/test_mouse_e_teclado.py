@@ -132,6 +132,14 @@ from hefesto_dualsense4unix.app.actions.input_actions import frase_do_teclado_na
 from tests.unit.apoio_a_06_o_perfil_lembra_do_mouse_e_do_teclado import PonteDeMentira
 from tests.unit.apoio_a_06_o_perfil_lembra_do_mouse_e_do_teclado import _ctx
 from tests.unit.apoio_a_06_o_perfil_lembra_do_mouse_e_do_teclado import _semear
+from hefesto_dualsense4unix.app.actions import atos_da_bandeja as ab
+from hefesto_dualsense4unix.daemon.subsystems import keyboard
+from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
+from hefesto_dualsense4unix.utils.session import load_big_picture
+from pacotes import a06_navegacao
+from pacotes import a06_navegacao as mod
+import onde
+import pacotes
 
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
@@ -236,7 +244,7 @@ def test_a_supressao_do_usuario_cala_o_sempre_com_o_jogo_aberto() -> None:
         _emulation_suppressed=True, _suppress_from_profile=False,
         _dispatch_keyboard_emulation=lambda botoes: chamadas.append(frozenset(botoes)))
     sub_mouse.despachar_no_jogo(daemon, None, frozenset({"cross"}), no_jogo=True)
-    assert chamadas == [], "o teclado digitou com a emulação suspensa pelo clique"
+    assert chamadas == []
 
     daemon._emulation_suppressed = False
     sub_mouse.despachar_no_jogo(daemon, None, frozenset({"cross"}), no_jogo=True)
@@ -257,7 +265,6 @@ def test_o_campo_chega_ao_daemon_na_ativacao_do_perfil() -> None:
 
 
 def test_o_perfil_de_ontem_nao_ganha_o_campo_e_le_o_mesmo_estado() -> None:
-    from pacotes import a06_navegacao as mod
 
     ontem = Profile.model_validate({"name": "ontem", "match": {"type": "any"},
                                     "teclado_emulado": True})
@@ -293,14 +300,12 @@ class _Ponte:
 
 @pytest.fixture
 def ativo() -> Any:
-    import pacotes
 
     loader.save_profile(Profile(name="regua", match=MatchManual()), origem="regua")
     return pacotes.Contexto(state={"active_profile": "regua"})
 
 
 def test_o_gesto_sempre_liga_o_teclado_e_grava_so_o_sempre(ativo: Any) -> None:
-    from pacotes import a06_navegacao as mod
 
     ponte = _Ponte()
     mod.teclado(ativo, {"valor": mod.TECLADO_SEMPRE}, ponte)
@@ -312,7 +317,6 @@ def test_o_gesto_sempre_liga_o_teclado_e_grava_so_o_sempre(ativo: Any) -> None:
 
 
 def test_voltar_ao_so_fora_apaga_o_sempre(ativo: Any) -> None:
-    from pacotes import a06_navegacao as mod
 
     mod.teclado(ativo, {"valor": mod.TECLADO_SEMPRE}, _Ponte())
     mod.teclado(ativo, {"valor": mod.TECLADO_SO_FORA}, _Ponte())
@@ -328,7 +332,6 @@ def test_voltar_ao_so_fora_apaga_o_sempre(ativo: Any) -> None:
 
 def test_a_lista_do_desenho_traz_a_quarta_palavra() -> None:
     import aba06
-    from pacotes import a06_navegacao as mod
 
     assert mod.TECLADO_SEMPRE in aba06.OPCOES_TECLADO
     assert len(aba06.OPCOES_TECLADO) == 4
@@ -613,7 +616,6 @@ def test_o_aplicar_o_toque_entrega_o_ajuste_ao_cursor(
 
 
 def test_o_botao_do_cursor_nao_vira_tecla(monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.daemon.subsystems import keyboard
 
     store = SimpleNamespace()
     uinput_mouse.definir_ajuste_ativo(
@@ -626,8 +628,7 @@ def test_o_botao_do_cursor_nao_vira_tecla(monkeypatch: pytest.MonkeyPatch) -> No
     assert recebidos == [frozenset({"cross"})], recebidos
     daemon._mouse_device = None
     keyboard.dispatch_keyboard(daemon, frozenset({"l1", "square", "cross"}))  # type: ignore[arg-type]
-    assert recebidos[-1] == frozenset({"l1", "square", "cross"}), (
-        "sem o mouse virtual ninguém prende o botão ao cursor")
+    assert recebidos[-1] == frozenset({"l1", "square", "cross"})
 
 
 JOGO = "steam_app_9902455"
@@ -1911,8 +1912,7 @@ class _MesaK5:
         prazo = time.monotonic() + 10.0
         while self.daemon._reconnect_task is None and time.monotonic() < prazo:
             await asyncio.sleep(0.005)
-        assert self.daemon._reconnect_task is not None, (
-            "o run() não chegou ao fim da subida: o perfil reposto mudaria o mouse no meio")
+        assert self.daemon._reconnect_task is not None
         await self.passam_tiques(3)
         self.uinput.saiu.clear()
         return self
@@ -2065,8 +2065,7 @@ async def test_6_sem_mouse_teclado_nem_tabela_que_os_leia_os_outros_entregam(
 @pytest.mark.usefixtures("_o_daemon_de_cada_caso_sai_com_ele")
 def test_5_a_leitura_unica_passa_pelo_gancho_antes_do_modo_do_botao() -> None:
     fonte = inspect.getsource(sub_mouse._maos_dos_outros)
-    assert "levar_o_big_picture" in fonte or "_ao_big_picture" in fonte, (
-        "os outros controles chegam ao mouse sem passar pelo Big Picture")
+    assert "levar_o_big_picture" in fonte or "_ao_big_picture" in fonte
 
 
 @pytest.mark.asyncio
@@ -2172,7 +2171,6 @@ def _interna(relogio: _RelogioK6, *, ligada: bool = True, foco: bool = True) -> 
 def _pacotes() -> Any:
     if str(INTERFACE) not in sys.path:
         sys.path.insert(0, str(INTERFACE))
-    import pacotes
 
     pacotes._carregar_tudo()
     return pacotes
@@ -2373,7 +2371,7 @@ def test_15_de_p1_a_p4_qualquer_um_pode_ser_o_dono(quem: str) -> None:
 def test_16_quem_navega_o_pc_com_o_mouse_anda_a_aba_mas_o_cursor_dele_nao_toma_a_vez() -> None:
     j = _Janela(P1, P2)
     atos = j.tique(inputs={P1: INCLINADO}, sem=frozenset({P1}))
-    assert atos == [], "o analógico de quem move o mouse do PC não é navegação da janela"
+    assert atos == []
     atos = j.tique(apertos={P2: {"baixo": 1}}, inputs={P1: INCLINADO}, sem=frozenset({P1}))
     assert _de(atos) == {P2}, atos
 
@@ -2413,8 +2411,7 @@ def test_20_o_gesto_e_o_mesmo_em_todas_as_dez_abas() -> None:
                   for g in (pac.gesto_da_pagina(aba, "travar-navegacao") for aba in DEZ)}
     assert len(atendentes) == 1 and None not in atendentes, atendentes
     assert ("*", "travar-navegacao") in pac.GESTOS
-    assert not any(p != "*" and g == "travar-navegacao" for p, g in pac.GESTOS), (
-        "o botão tem um escritor só: um segundo gesto por aba seria uma segunda flag")
+    assert not any(p != "*" and g == "travar-navegacao" for p, g in pac.GESTOS)
 
 
 def test_21_sem_o_bloco_do_daemon_o_gesto_recusa_em_vez_de_chutar() -> None:
@@ -2687,11 +2684,11 @@ def test_uma_leitura_da_mesa_monta_a_tabela_de_cores_uma_vez(
     with ctl._io_lock, ctl.uma_mesa_de_cores():
         juntas = [ctl._merged_desired_for_key(k).led for k in MACS]
         juntas += [ctl._merged_desired_for_key(k).led for k in MACS]
-    assert juntas == soltas * 2, "a tabela de uma vez deu cor diferente da montada a cada chave"
+    assert juntas == soltas * 2
     assert len(feitas) <= 2, f"a mesa de quatro montou a tabela {len(feitas)} vezes numa leitura"
     feitas.clear()
     ctl.reassert_resolved_outputs()
-    assert len(feitas) <= 2, "repintar as quatro luzes voltou a montar a tabela por controle"
+    assert len(feitas) <= 2
 
 
 def _feito(valor: Any) -> Future[Any]:
@@ -2734,8 +2731,7 @@ def test_a_tabela_da_vez_morre_no_fim_e_nao_vaza_para_outro_fio(
     assert ctl._mesa_da_vez is None
     ctl.set_auto_output_provider(_provider({f"aabbcc00000{n}": 5 - n for n in (1, 2, 3, 4)}))
     with ctl._io_lock:
-        assert ctl._merged_desired_for_key(MACS[0]).led == player_slot_color(4), (
-            "a cor trocada depois da leitura não chegou: a tabela velha ficou")
+        assert ctl._merged_desired_for_key(MACS[0]).led == player_slot_color(4)
 
 
 def test_o_pedido_inteiro_da_janela_le_a_mesa_numa_vez_so() -> None:
@@ -2751,7 +2747,7 @@ def test_o_pedido_inteiro_da_janela_le_a_mesa_numa_vez_so() -> None:
         controller=object(),
         _enriquecer_e_medir_o_ar_com_uma_mesa=lambda *a, **k: dentro.append("ok"))
     ipc_handlers.IpcHandlersMixin._enriquecer_e_medir_o_ar(sem_mesa, {}, [], None)  # type: ignore[arg-type]
-    assert dentro[-1] == "ok", "controle sem a tabela de uma vez deixou de ser enriquecido"
+    assert dentro[-1] == "ok"
 
 
 @pytest.fixture
@@ -2857,8 +2853,7 @@ def test_a_tabela_dos_gestos_so_se_refaz_quando_a_maquina_ou_o_foco_mudam(
     sem_foco = hotkey._os_combos_da_maquina(d)
     foco["vivo"] = True
     com_foco = hotkey._os_combos_da_maquina(d)
-    assert set(com_foco) - set(sem_foco) == {"ps_triangle"}, (
-        "a janela na frente não devolveu a trava da navegação ao gesto")
+    assert set(com_foco) - set(sem_foco) == {"ps_triangle"}
 
 
 def hotkey_nav() -> Any:
@@ -2890,7 +2885,7 @@ def test_o_gerente_dos_atalhos_nao_refaz_os_combos_a_cada_relato() -> None:
     mgr.config.next_profile = ("ps", "cross")
     assert mgr._combos_configurados()["next"] == frozenset({"ps", "cross"}), (
         "o combo trocado na configuração ficou velho")
-    assert len(lidos) > 60, "o gerente deixou de perguntar à máquina a cada relato"
+    assert len(lidos) > 60
 
 
 APPID = 4242
@@ -3143,10 +3138,7 @@ class TestONativoNaoSePerdeEleMudaDeLugar:
             armados.append((comeco.motivo, comeco.armar))
 
         assert all(motivo == pt.COMECO_PERFIL_MANDA for motivo, _ in armados)
-        assert all(armar is None for _, armar in armados), (
-            "o ramo `perfil manda` passou a armar — o buraco foi fechado. "
-            "Apague este teste e atualize o cabeçalho de `ponte_tentativa`."
-        )
+        assert all(armar is None for _, armar in armados)
 
     @pytest.mark.asyncio
     async def test_a_ponte_de_pe_e_guardada_para_o_lancamento_seguinte(self) -> None:
@@ -3245,9 +3237,7 @@ def mesa(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 
 def test_o_preset_de_fabrica_do_l3_e_o_alternador() -> None:
-    assert DEFAULT_BUTTON_BINDINGS["l3"] == (TOKEN_TOGGLE_OSK,), (
-        "o L3 saiu do alternador. Se voltou a ser `__OPEN_OSK__`, o teclado na "
-        "tela deixa de ter saída no mesmo dedo que o abriu.")
+    assert DEFAULT_BUTTON_BINDINGS["l3"] == (TOKEN_TOGGLE_OSK,)
 
 
 def test_o_segundo_toque_fecha(mesa: dict[str, Any]) -> None:
@@ -3260,8 +3250,7 @@ def test_o_segundo_toque_fecha(mesa: dict[str, Any]) -> None:
     assert len(mesa["abertos"]) == 1, (
         "o segundo aperto ABRIU DE NOVO em vez de fechar — é o defeito clássico "
         f"do alternador que só sabe ir: {mesa['abertos']!r}")
-    assert mesa["processos"][0].terminado is True, (
-        "o segundo aperto não terminou o teclado na tela que o primeiro abriu")
+    assert mesa["processos"][0].terminado is True
     assert mesa["ctrl"].aberto() is False
 
 
@@ -3281,9 +3270,7 @@ def test_o_release_nao_fecha_o_que_o_press_acabou_de_abrir(
     mesa["dev"].dispatch(frozenset({"l3"}))
     mesa["dev"].dispatch(frozenset())
     assert mesa["ctrl"].esperar_os_toques(5.0)
-    assert mesa["processos"][0].terminado is False, (
-        "o release fechou o teclado na tela — o L3 abriria e fecharia no mesmo "
-        "aperto, e quem usa veria a janela piscar")
+    assert mesa["processos"][0].terminado is False
     assert mesa["ctrl"].aberto() is True
 
 
@@ -4024,7 +4011,6 @@ def test_a_saida_de_emergencia_cala_o_motor_e_o_gesto_de_novo_o_devolve(
 
 def _trocar_o_modo(servico: Any, troca: str) -> None:
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
-    from hefesto_dualsense4unix.daemon.subsystems import keyboard
 
     if troca == "ps-r3":
         assert hotkey._aplicar_ponte(servico, hotkey.PONTE_MOUSE_TECLADO)
@@ -4073,7 +4059,6 @@ def test_a_troca_de_modo_nao_devolve_o_motor_que_o_gesto_calou(
 def test_o_controle_da_tela_suspende_e_devolve_o_motor(
     cena: _Cena, monkeypatch: pytest.MonkeyPatch, perfil: bool,
 ) -> None:
-    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 
     servico = cena.servico
     _supressao_de_verdade(servico, monkeypatch, perfil=perfil)
@@ -4131,7 +4116,7 @@ def test_o_pedido_novo_solta_o_que_o_mapa_anterior_segurava(cena: _Cena) -> None
     assert cena.apertados() == {"KEY_SPACE", "BTN_LEFT"}, "trocar o ritmo soltou o que valia"
     assert cena.servico._motor_acessivel._mouse.mouse_speed == 12
     cena.pedir(mao="esquerda", botoes={"cross": "KEY_SPACE"}, auto_clique=AUTO)
-    assert cena.apertados() == set(), "a troca de mão deixou tecla do mapa anterior apertada"
+    assert cena.apertados() == set()
     assert cena.uinput.de_pe == 2, "o pedido novo recriou o par do motor"
     cena.limpar()
     cena.tique(frozenset({"cross"}), r2_raw=255)
@@ -4162,7 +4147,7 @@ def test_o_controle_que_sai_e_volta_noutra_porta_nasce_calado_e_clica(cena: _Cen
     try:
         assert gamepad.o_pad_da_peca_muda_repousa(novo, None) is True
         _pads._segura(novo)
-        assert _em_repouso(novo), "o pad que nasceu com o modo ligado não nasceu em repouso"
+        assert _em_repouso(novo)
     finally:
         _pads._fechar_v32(novo)
     cena.outros[TRES] = (frozenset({"cross"}), 0, 0)
@@ -4317,7 +4302,7 @@ def test_o_acorde_e_o_toque_trocam_o_cursor_pela_rolagem(cena: _Cena, lado: str)
     cena.limpar()
     for _ in range(20):
         _apertar_k11(cena, lado, {"r1"}, 255, **eixo)
-    assert _rolou(cena) == (False, True), "com a rolagem alternada o acorde não devolveu o cursor"
+    assert _rolou(cena) == (False, True)
     for _ in range(3):
         _apertar_k11(cena, lado, set())
     cena.limpar()
@@ -4797,7 +4782,6 @@ def test_o_motor_le_da_fonte_unica_no_tique_seguinte(cena: _Cena, campo: str) ->
 
 
 def _o_bloco(cena: _Cena) -> dict[str, Any]:
-    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 
     entradas: list[dict[str, Any]] = [{"uniq": UM_K11}, {"uniq": DOIS}]
     falso = types.SimpleNamespace(store=cena.servico.store, daemon=cena.servico)
@@ -4958,8 +4942,7 @@ def test_2_so_com_a_steam_na_frente() -> None:
     sem_janela = _daemon_k12(hotkey.PONTE_DUALSENSE, classe=None)
     assert bp.rotear(sem_janela, None, sozinho) == (sozinho, frozenset())
     jogo = _daemon_k12(hotkey.PONTE_DUALSENSE, classe="steam_app_1234")
-    assert bp.rotear(jogo, None, sozinho) == (sozinho, frozenset()), (
-        "dentro de um jogo da Steam o Big Picture não está na frente")
+    assert bp.rotear(jogo, None, sozinho) == (sozinho, frozenset())
     assert teclado.entregas == []
     for classe in ("steam", "steamwebhelper"):
         d = _daemon_k12(hotkey.PONTE_DUALSENSE, classe=classe)
@@ -5051,8 +5034,7 @@ def test_5_sem_uinput_o_hefesto_nao_rouba_botao_nenhum() -> None:
     bp, _, _ = _dono(teclado=_Teclado(abre=False))
     d = _daemon_k12(hotkey.PONTE_DUALSENSE)
     botoes = frozenset({"dpad_up", "cross"})
-    assert bp.rotear(d, None, botoes) == (botoes, frozenset()), (
-        "sem teclado para entregar, o botão sumiu do pad e não foi a lugar nenhum")
+    assert bp.rotear(d, None, botoes) == (botoes, frozenset())
     assert bp._falhou is True
 
 
@@ -5071,7 +5053,6 @@ def test_6_o_bloco_diz_ligado_agindo_e_quem_le() -> None:
 
 @pytest.mark.usefixtures("_o_modo_vivo_e_o_do_duble")
 def test_7_a_escolha_e_guardada_e_nasce_desligada() -> None:
-    from hefesto_dualsense4unix.utils.session import load_big_picture
 
     assert load_big_picture() is False, "sem arquivo, o Modo Big Picture nasce desligado"
     assert dono.BigPicture.da_sessao().ligado is False
@@ -5090,7 +5071,6 @@ def test_7_o_daemon_define_e_devolve_o_bloco() -> None:
     bloco = d.definir_o_big_picture(True)
     assert bloco["ligado"] is True and set(bloco) == {"ligado", "agindo", "quem_le", "na_steam"}
     assert d.config.mouse_emulation_enabled == antes, "ligar o Big Picture mexeu no mouse"
-    from hefesto_dualsense4unix.utils.session import load_big_picture
 
     assert load_big_picture() is True
     assert d.definir_o_big_picture(False)["ligado"] is False
@@ -5109,7 +5089,6 @@ class _PonteQueAnota:
 @pytest.mark.usefixtures("_o_modo_vivo_e_o_do_duble")
 def test_8_a_pilula_steam_liga_e_desliga_o_big_picture_pelo_daemon() -> None:
     from hefesto_dualsense4unix.interface import pacotes
-    from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
 
     def com(ligado: bool) -> Any:
         return pacotes.Contexto(state={"navegacao": {"big_picture": {"ligado": ligado}}},
@@ -5135,7 +5114,6 @@ def test_8_a_pilula_steam_liga_e_desliga_o_big_picture_pelo_daemon() -> None:
 
 @pytest.mark.usefixtures("_o_modo_vivo_e_o_do_duble")
 def test_8_a_pilula_steam_acesa_vem_da_bandeira_do_daemon() -> None:
-    from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
 
     def com(bp: bool) -> dict:
         return {"navegacao": {"tipo": "interna", "big_picture": {"ligado": bp}}}
@@ -5147,7 +5125,6 @@ def test_8_a_pilula_steam_acesa_vem_da_bandeira_do_daemon() -> None:
 
 @pytest.mark.usefixtures("_o_modo_vivo_e_o_do_duble")
 def test_8_a_tela_pinta_o_que_o_daemon_diz_e_nao_afirma_sem_ele() -> None:
-    from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
 
     ligado = {"navegacao": {"interna_ligada": False, "tipo": "interna", "foco": False,
                             "big_picture": {"ligado": True, "agindo": False,
@@ -5162,7 +5139,6 @@ def test_8_a_tela_pinta_o_que_o_daemon_diz_e_nao_afirma_sem_ele() -> None:
 
 @pytest.mark.usefixtures("_o_modo_vivo_e_o_do_duble")
 def test_8_o_big_picture_esta_no_metodo_e_na_prova_da_aba() -> None:
-    from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
 
     assert "navegacao.big_picture.set" in a06.METODOS
     provas = [p for p in a06.PROVAS if p["gesto"] == "na-steam"]
@@ -5172,7 +5148,6 @@ def test_8_o_big_picture_esta_no_metodo_e_na_prova_da_aba() -> None:
 
 @pytest.mark.usefixtures("_o_modo_vivo_e_o_do_duble")
 def test_9_o_state_full_traz_o_bloco_dentro_do_navegacao() -> None:
-    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 
     d = Daemon(controller=FakeController(transport="bt"), config=DaemonConfig())
     d.definir_a_navegacao_interna(ligada=False)
@@ -5649,9 +5624,7 @@ def _gerente_k14(**campos: Any) -> ProfileManager:
 
 
 def test_o_ps_entrou_na_lista_do_produto_no_lugar_do_aparelho():
-    assert acoes.BOTAO_PS in acoes.BOTOES, (
-        "o `ps` saiu da lista do produto: a decisão da 06-Q3 é que ele "
-        "ganha a mesma lista das outras 21 linhas.")
+    assert acoes.BOTAO_PS in acoes.BOTOES
     assert len(acoes.BOTOES) == 22, (
         f"a lista tem {len(acoes.BOTOES)} linhas e devia ter 22 — as 21 de "
         f"sempre mais o PS.")
@@ -5683,17 +5656,12 @@ def test_o_ps_nao_cai_na_terceira_sacola():
             f"com {escolhas!r} o PS foi listado como sem dono — ele TEM dono, "
             f"e o dono é o callback do `ps_solo`.")
         assert "ps" not in do_mouse
-        assert "ps" not in do_teclado, (
-            "o PS entrou na sacola do teclado: o device de teclado emitiria a "
-            "tecla no `dispatch()` também, e o toque digitaria duas vezes no "
-            "dia em que o latch do combo deixar o PS passar.")
+        assert "ps" not in do_teclado
 
 
 def test_as_outras_vinte_e_uma_linhas_continuam_como_eram():
     _m, _t, sem_dono = acoes.resolver({"cross": acoes.TOKEN_WASD})
-    assert "cross" in sem_dono, (
-        "a ação de analógico escolhida para o X deixou de ir para a terceira sacola: "
-        "a saída do PS vazou para os outros vinte e um.")
+    assert "cross" in sem_dono
     _m, _t, sem_dono = acoes.resolver({"cross": acoes.TOKEN_PROGRAMA})
     assert "cross" not in sem_dono
     assert "cross" in acoes.botoes_calados({"cross": acoes.TOKEN_PROGRAMA})
@@ -5736,9 +5704,7 @@ def test_o_empurrao_do_ps_nao_espera_device_de_mouse():
     gerente.apply_button_actions(
         _perfil(button_actions={"ps": "KEY_F11"}), relatorio=relatorio)
     assert relatorio["button_actions"] == "ignorado_sem_device"
-    assert recebidos == ["KEY_F11"], (
-        "o mouse virtual estava de pé? Não — e mesmo assim o PS tinha de "
-        "receber a escolha, porque quem o atende é o `ps_solo`.")
+    assert recebidos == ["KEY_F11"]
 
 
 def test_o_canal_quebrado_nao_derruba_a_ativacao():
@@ -5757,8 +5723,7 @@ def test_o_canal_do_ps_chega_pela_fabrica_do_gerente():
         daemon, controller=SimpleNamespace(), store=SimpleNamespace())
     assert gerente.ps_action_sink is not None
     gerente.ps_action_sink("KEY_F11")
-    assert hotkey.acao_do_ps_do_perfil(daemon) == "KEY_F11", (
-        "a fábrica entregou um canal que não chega ao subsistema de hotkey.")
+    assert hotkey.acao_do_ps_do_perfil(daemon) == "KEY_F11"
 
 
 def test_o_ps_digita_de_verdade_pelo_teclado_virtual(steam):
@@ -5791,9 +5756,7 @@ def test_o_perfil_vence_a_maquina_calada(steam):
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
     assert gesto.esperar(5.0)
-    assert dev.emitidos == [("KEY_F11", 1), ("KEY_F11", 0)], (
-        "a máquina calada calou o perfil: a escolha de quem usa na linha do PS não "
-        "chegou ao teclado.")
+    assert dev.emitidos == [("KEY_F11", 1), ("KEY_F11", 0)]
     assert steam == [], "e a máquina em `none` continua sem abrir a Steam."
 
 
@@ -5831,7 +5794,7 @@ def test_a_escolha_sem_atendente_nao_digita_e_nao_cala_a_maquina(steam):
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
     assert gesto.esperar(5.0)
-    assert dev.emitidos == [], "`__PROGRAMA__` não é tecla e não pode ir ao device."
+    assert dev.emitidos == []
     assert steam == ["steam"], "e o degrau da máquina continua de pé."
 
 
@@ -5869,9 +5832,7 @@ def test_o_combo_continua_ganhando_do_solo(steam):
     mgr.observe([], now=0.20)
     assert gesto.esperar(5.0)
     assert trocou == ["next"], "o combo PS+↑ tinha de trocar de perfil."
-    assert dev.emitidos == [], (
-        "o PS+↑ DIGITOU: o combo passou a digitar a tecla do PS além de trocar "
-        "de perfil.")
+    assert dev.emitidos == []
     assert steam == []
 
 
@@ -6441,7 +6402,7 @@ def test_o_install_nao_instala_nada_no_gnome_nem_no_kde(
     tmp_path: Path, ambiente: str, ferramenta: str
 ) -> None:
     gravado, chamadas = _roda_o_dono(tmp_path, ambiente, (ferramenta,))
-    assert chamadas == "", "o install chamou o gerenciador de pacotes onde o teclado é do ambiente"
+    assert chamadas == ""
     assert gravado["resultado"] == "do-ambiente"
     assert gravado["ambiente"] == ambiente
     assert gravado["binario"] == ferramenta
@@ -6756,7 +6717,7 @@ def test_o_dispatch_mouse_nao_atende_mais_as_teclas_do_analogico(
     daemon = types.SimpleNamespace(
         _mouse_device=_MouseDoDesktop(), _touchpad_reader=None, store=None)
     sub_mouse.dispatch_mouse(daemon, _estado(), frozenset())
-    assert not chamadas, "o dispatch_mouse voltou a atender as teclas do analógico"
+    assert not chamadas
 
 
 def test_parar_a_emulacao_de_mouse_nao_solta_a_tecla_do_analogico(
@@ -6859,7 +6820,6 @@ def _apertar_k18(mgr: HotkeyManager, botoes: tuple[str, ...], *, de: str | None 
 
 
 def _listas_do_ensaio() -> dict[str, list[str]]:
-    import onde
 
     doc = onde.pagina(PAGINA, publicado=False).read_text(encoding="utf-8")
     fora: dict[str, list[str]] = {}
@@ -6951,7 +6911,6 @@ def test_o_de_fabrica_e_o_ato_de_antes(atendentes: dict[str, list[Any]]) -> None
 
 class _PonteDoDaemon:
     def __init__(self, daemon: Any, *, arquivo: str | None = None) -> None:
-        from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 
         class _Servidor(IpcHandlersMixin):
             pass
@@ -6973,7 +6932,6 @@ class _PonteDoDaemon:
 
 
 def _clicar(ponte: Any, gesto: str, rotulo: str) -> Any:
-    import pacotes
 
     pacotes._carregar_tudo()
     fn = pacotes.gesto_da_pagina(PAGINA, "acao-do-gesto")
@@ -7167,14 +7125,12 @@ def test_a_maquina_so_aceita_a_forma_certa() -> None:
             mq.MaquinaConfig.model_validate(ruim)
     assert mq.gravar_maquina({"gestos": {"ps": {"faz": "script", "script": "/a/b.sh"}}})
     assert mq.gravar_maquina({"gestos": {"ps": {"faz": "nada"}}})
-    assert mq.carregar_maquina().gestos["ps"].script is None, (
-        "trocar o script por outro ato deixou o caminho velho guardado")
+    assert mq.carregar_maquina().gestos["ps"].script is None
     assert mq.gravar_maquina({"gestos": {"ps": None}})
     assert "ps" not in mq.carregar_maquina().gestos
 
 
 def test_a_bandeja_e_o_controle_chamam_o_mesmo_ato(atendentes: dict[str, list[Any]]) -> None:
-    from hefesto_dualsense4unix.app.actions import atos_da_bandeja as ab
     from hefesto_dualsense4unix.cli import cmd_tray
 
     assert cmd_tray._abrir_o_painel is ab.abrir_o_painel
@@ -7192,7 +7148,6 @@ def test_a_bandeja_e_o_controle_chamam_o_mesmo_ato(atendentes: dict[str, list[An
 
 
 def test_o_main_da_bandeja_e_o_ato_do_usuario(monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.app.actions import atos_da_bandeja as ab
 
     feitos: list[str] = []
     monkeypatch.setattr(ab, "mexer_no_servico", lambda v: feitos.append(v) or True)
@@ -7203,14 +7158,12 @@ def test_o_main_da_bandeja_e_o_ato_do_usuario(monkeypatch: pytest.MonkeyPatch) -
 
 
 def _pintar() -> dict[str, Any]:
-    from pacotes import a06_navegacao
 
     a06_navegacao._A_MAQUINA = None
     return a06_navegacao._o_que_os_gestos_fazem()
 
 
 def _o_ps_pintado() -> str:
-    from pacotes import a06_navegacao
 
     a06_navegacao._A_MAQUINA = None
     return a06_navegacao._o_que_o_ps_faz({}, "— Sem tecla —")
@@ -7229,8 +7182,7 @@ def test_a_tela_pinta_o_que_a_maquina_diz(tmp_path: pathlib.Path) -> None:
     assert pintado["script-ps_cima"] == "limpa.sh" and pintado["faz-ps_cima"] == "limpa.sh"
     assert pintado["script-ps"] == "Escolher um script…"
     chaves = list(pintado)
-    assert chaves.index("script-ps_cima") < chaves.index("faz-ps_cima"), (
-        "a opção do script tem de ganhar o nome ANTES de a lista pedir por ele")
+    assert chaves.index("script-ps_cima") < chaves.index("faz-ps_cima")
 
 
 def test_a_escolha_sobrevive_a_reabrir_a_aba(atendentes: dict[str, list[Any]]) -> None:
@@ -7241,7 +7193,6 @@ def test_a_escolha_sobrevive_a_reabrir_a_aba(atendentes: dict[str, list[Any]]) -
 
 
 def test_o_ensaio_tem_os_enderecos_da_pintura() -> None:
-    import onde
 
     doc = onde.pagina(PAGINA, publicado=False).read_text(encoding="utf-8")
     for g in ag.TODOS_OS_GESTOS:
@@ -7340,19 +7291,13 @@ SEM_TECLADO = {"enabled": True, "osk_disponivel": False}
 
 
 def test_so_quem_nao_tem_recebe_a_frase() -> None:
-    assert frase_do_teclado_na_tela(None) == "", (
-        "a janela passou a afirmar sobre uma máquina que ninguém olhou")
+    assert frase_do_teclado_na_tela(None) == ""
     assert frase_do_teclado_na_tela(True) == "", "mandou instalar o que já está instalado"
     frase = frase_do_teclado_na_tela(False)
     assert "não há teclado na tela instalado" in frase
-    assert "escrever texto com o controle exige mapear as letras uma a uma" in frase, (
-        "a frase avisa da falta e não diz a CONSEQUÊNCIA certa: sem ele, escrever texto exige "
-        "mapear as letras uma a uma")
-    assert "não há como escrever" not in frase, (
-        "a frase velha afirma demais: dá para mapear as letras uma a uma")
-    assert frase.index("wvkbd-mobintl") < frase.index("onboard"), (
-        "o onboard digita por XTEST e não alcança cliente Wayland nativo: recomendá-lo "
-        "primeiro faz o teclado ABRIR e não DIGITAR, que é pior que não abrir")
+    assert "escrever texto com o controle exige mapear as letras uma a uma" in frase
+    assert "não há como escrever" not in frase
+    assert frase.index("wvkbd-mobintl") < frase.index("onboard")
 
 
 def test_o_modulo_das_acoes_puras_nao_carrega_o_gtk() -> None:
@@ -7366,7 +7311,6 @@ def test_o_modulo_das_acoes_puras_nao_carrega_o_gtk() -> None:
 
 @pytest.fixture
 def linha_e_pacotes():
-    import pacotes
 
     pacotes._carregar_tudo()
     fn = pacotes.gesto_da_pagina("06-navegacao.html", "linha-de-botao")
