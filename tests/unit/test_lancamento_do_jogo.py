@@ -3,139 +3,94 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import pathlib
 from pathlib import Path
-from types import SimpleNamespace
+from types import SimpleNamespace, ModuleType
 from typing import Any
 import pytest
-from hefesto_dualsense4unix.core.events import EventBus
-from hefesto_dualsense4unix.core.events import EventTopic
-from hefesto_dualsense4unix.daemon import launch_env
+from hefesto_dualsense4unix.core.events import EventBus, EventTopic
+from hefesto_dualsense4unix.daemon import launch_env, launch_env as le
 from hefesto_dualsense4unix.daemon.subsystems import identidade_do_jogo as ij
 from hefesto_dualsense4unix.daemon.subsystems.autoswitch import AnunciadorDoJogo
-from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-from hefesto_dualsense4unix.integrations import jogos_locais
-from hefesto_dualsense4unix.mods import instalador
-from hefesto_dualsense4unix.mods import opcoes
-from hefesto_dualsense4unix.mods.instalador import Lugares
-from hefesto_dualsense4unix.mods.instalador import instalar
-from hefesto_dualsense4unix.mods.manifesto import CHAVE_DE_JOGO
-from hefesto_dualsense4unix.mods.manifesto import Manifesto
-from hefesto_dualsense4unix.mods.manifesto import chave_do_jogo
-from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
-from hefesto_dualsense4unix.mods.manifesto import loja_da_chave
-from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim
-from hefesto_dualsense4unix.profiles.loader import regra_do_jogo
-from hefesto_dualsense4unix.profiles.loader import save_profile
-from hefesto_dualsense4unix.profiles.schema import Profile
+from hefesto_dualsense4unix.integrations import (
+    censo_dos_lancadores as censo, jogos_locais, audio_ks_dualsense as ks, camadas_vulkan as cv,
+    cura_por_estrada as cpe, lista_de_exclusao as lx, opcoes_por_jogo as opj,
+    sentinela_do_wrapper as sdw, steam_input_ponte as ponte, steam_launch_options as slo,
+    vigia_do_jogo_novo as vigia, fora_do_servico, ficha_declarada as fd, quem_o_jogo_le,
+    prontuario_dos_jogos as pdj, receitas_de_ambiente as rda, reposicao_dos_lancadores as rl,
+    proton_pin as pp, proton_pin, sentinela_do_wrapper as sw, ponte_escada as pe,
+    leitor_do_estado as leitor,
+)
+from hefesto_dualsense4unix.mods import instalador, opcoes, porta as porta_mod
+from hefesto_dualsense4unix.mods.instalador import Lugares, instalar
+from hefesto_dualsense4unix.mods.manifesto import (
+    CHAVE_DE_JOGO, Manifesto, chave_do_jogo, ler_manifesto, loja_da_chave, pedidos_do_sim,
+)
+from hefesto_dualsense4unix.profiles.loader import regra_do_jogo, save_profile
+from hefesto_dualsense4unix.profiles.schema import (
+    Profile, MatchCriteria, ProfileModeConfig, PonteConfirmada,
+)
 from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import curto  # noqa: F401
-from tests.unit.apoio_o_jogo_sem_appid_tambem_esta_em_cena import MESAS
-from tests.unit.apoio_o_jogo_sem_appid_tambem_esta_em_cena import _servico
+from tests.unit.apoio_o_jogo_sem_appid_tambem_esta_em_cena import MESAS, _servico
 import hashlib
 import sqlite3
 import structlog
 import yaml
-from hefesto_dualsense4unix.integrations import audio_ks_dualsense as ks
-from hefesto_dualsense4unix.integrations import camadas_vulkan as cv
-from hefesto_dualsense4unix.integrations import cura_por_estrada as cpe
-from hefesto_dualsense4unix.integrations import lista_de_exclusao as lx
-from tests.unit.apoio_a_cura_do_engasgo_alcanca_todos_os_prefixos import EPIC
-from tests.unit.apoio_a_cura_do_engasgo_alcanca_todos_os_prefixos import _registro as _registro_com_camadas
+from tests.unit.apoio_a_cura_do_engasgo_alcanca_todos_os_prefixos import (
+    EPIC, _registro as _registro_com_camadas,
+)
 from tests.unit.apoio_o_censo_responde_como_o_lancador_responde import plantar_o_registro
-from tests.unit import a_exclusao_de_antes as antiga
+from tests.unit import (
+    a_exclusao_de_antes as antiga, test_entrada_do_controle as laco,
+    apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme as arme,
+    apoio_a_mesa_do_jogo_seguinte as _apoio_a_mesa_do_jogo_seguinte,
+)
 import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
-from tests.unit.apoio_a_lista_de_exclusao_tem_um_escritor_por_vez import _PONTE
-from tests.unit.apoio_a_lista_de_exclusao_tem_um_escritor_por_vez import _SEGURA_A_TRAVA
-from tests.unit.apoio_a_lista_de_exclusao_tem_um_escritor_por_vez import _ambiente
-from tests.unit.apoio_a_lista_de_exclusao_tem_um_escritor_por_vez import _esperar_o_arquivo
-from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
-from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
+from collections.abc import Iterator, Sequence
+from tests.unit.apoio_a_lista_de_exclusao_tem_um_escritor_por_vez import (
+    _PONTE, _SEGURA_A_TRAVA, _ambiente, _esperar_o_arquivo,
+)
+from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07, a09_sistema as a09
 import logging
-from hefesto_dualsense4unix.integrations import opcoes_por_jogo as opj
-from hefesto_dualsense4unix.integrations import sentinela_do_wrapper as sdw
-from hefesto_dualsense4unix.integrations import steam_input_ponte as ponte
-from hefesto_dualsense4unix.integrations import steam_launch_options as slo
-from hefesto_dualsense4unix.integrations import vigia_do_jogo_novo as vigia
 import re
-from hefesto_dualsense4unix.daemon import launch_env as le
-from hefesto_dualsense4unix.profiles.schema import MatchCriteria
-from hefesto_dualsense4unix.profiles.schema import ProfileModeConfig
-from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import APPID
-from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import LENTA_S
-from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import TETO_S
-from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import _a_mesa_do_lancamento
-from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import _env_dir
-from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import _marker
-from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import _Mesa
-from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import _runtime
-from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import _ServidorNoFio
-from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import _sock
+from tests.unit.apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme import (
+    APPID, LENTA_S, TETO_S, _a_mesa_do_lancamento, _env_dir, _marker, _Mesa, _runtime,
+    _ServidorNoFio, _sock,
+)
 import socket
 import tempfile
 import threading
-from collections.abc import Sequence
-from hefesto_dualsense4unix.integrations import fora_do_servico
 from hefesto_dualsense4unix.integrations.steam_launch_options import WRAPPER_HOME_RELPATH
-from hefesto_dualsense4unix.mods import porta as porta_mod
-from tests.unit.test_extensoes import JOGO_E32 as JOGO_DO_HOOKSHOT
-from tests.unit.test_extensoes import _entrar_e32 as _entrar
-from tests.unit.test_extensoes import _porta_e32 as _porta
+from tests.unit.test_extensoes import (
+    JOGO_E32 as JOGO_DO_HOOKSHOT, _entrar_e32 as _entrar, _porta_e32 as _porta,
+)
 from tests.unit.test_extensoes import lancador  # noqa: F401
 import struct
 import hefesto_dualsense4unix as _pacote
-from hefesto_dualsense4unix.integrations import ficha_declarada as fd
-from hefesto_dualsense4unix.integrations.prontuario_dos_jogos import _tabela
-from hefesto_dualsense4unix.integrations.prontuario_dos_jogos import levantar_censo
+from hefesto_dualsense4unix.integrations.prontuario_dos_jogos import _tabela, levantar_censo
 import importlib
-from types import ModuleType
 from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
 from tests.conftest import exigir_caixa_do_bwrap
-from hefesto_dualsense4unix.integrations import quem_o_jogo_le
 from hefesto_dualsense4unix.profiles.steam_app import e_janela_de_lancador
 import dataclasses
-from hefesto_dualsense4unix.integrations import prontuario_dos_jogos as pdj
-from hefesto_dualsense4unix.integrations import receitas_de_ambiente as rda
-from hefesto_dualsense4unix.integrations import reposicao_dos_lancadores as rl
 import stat
-from hefesto_dualsense4unix.integrations import proton_pin as pp
-from hefesto_dualsense4unix.utils import arquivo_de_terceiro as dono
+from hefesto_dualsense4unix.utils import arquivo_de_terceiro as dono, session, xdg_paths
 from tests.unit.test_proton_e_video import conf  # noqa: F401
 from tests.unit.test_proton_e_video import lar_p8  # noqa: F401
-from tests.unit.apoio_o_pino_chega_a_qualquer_computador import _jogo
-from tests.unit.apoio_o_pino_chega_a_qualquer_computador import _pino_na
-from tests.unit.apoio_o_pino_chega_a_qualquer_computador import _steam_de_verdade
-from hefesto_dualsense4unix.daemon.lifecycle import ORIGEM_EXCLUSAO
-from hefesto_dualsense4unix.daemon.lifecycle import Daemon
-from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
+from tests.unit.apoio_o_pino_chega_a_qualquer_computador import _jogo, _pino_na, _steam_de_verdade
+from hefesto_dualsense4unix.daemon.lifecycle import ORIGEM_EXCLUSAO, Daemon, DaemonConfig
 from hefesto_dualsense4unix.daemon.state_store import StateStore
-from hefesto_dualsense4unix.integrations import proton_pin
-from hefesto_dualsense4unix.integrations import sentinela_do_wrapper as sw
-from hefesto_dualsense4unix.profiles import loader as loader_module
+from hefesto_dualsense4unix.profiles import loader as loader_module, loader
 from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.testing import FakeController
-from hefesto_dualsense4unix.utils import session
-from tests.unit.apoio_hefesto_launch_wrapper import _PROBE
-from tests.unit.apoio_hefesto_launch_wrapper import _FakeDaemon
-from tests.unit.apoio_hefesto_launch_wrapper import _path_sem_game_mode
-from tests.unit.apoio_hefesto_launch_wrapper import _socket_path
-from tests.unit.apoio_hefesto_launch_wrapper import _write_env_file
-from tests.unit.test_proton_e_video import PIN_NAME
-from tests.unit.test_proton_e_video import _config_vdf_p14 as _config_vdf
-from hefesto_dualsense4unix.integrations import ponte_escada as pe
-from hefesto_dualsense4unix.profiles.schema import PonteConfirmada
-from hefesto_dualsense4unix.integrations import leitor_do_estado as leitor
-from hefesto_dualsense4unix.profiles import loader
-from hefesto_dualsense4unix.utils import xdg_paths
-from tests.unit import test_entrada_do_controle as laco
-from tests.unit import apoio_o_jogo_so_nasce_com_o_ambiente_do_proprio_arme as arme
-from tests.unit.apoio_a_mesa_do_jogo_seguinte import JOGO_A
-from tests.unit import apoio_a_mesa_do_jogo_seguinte as _apoio_a_mesa_do_jogo_seguinte
-from tests.unit.apoio_a_mesa_do_jogo_seguinte import _Mesa as _MesaDoDaemon
+from tests.unit.apoio_hefesto_launch_wrapper import (
+    _PROBE, _FakeDaemon, _path_sem_game_mode, _socket_path, _write_env_file,
+)
+from tests.unit.test_proton_e_video import PIN_NAME, _config_vdf_p14 as _config_vdf
+from tests.unit.apoio_a_mesa_do_jogo_seguinte import JOGO_A, _Mesa as _MesaDoDaemon
 
 
 EMU = "emu"
@@ -202,7 +157,7 @@ def casa(curto: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def _o_perfil_de(nome: str) -> str:
     jogo = next(j for j in jogos_locais.jogos_de_janela_prontos() if j.nome == nome)
     regra = regra_do_jogo(jogo)
-    assert regra is not None, "premissa: o jogo do emulador com título tem regra própria"
+    assert regra is not None
     save_profile(Profile(name=nome, match=regra, priority=80))
     return nome
 
@@ -211,25 +166,24 @@ def _ultimo(fila: Any) -> dict[str, Any]:
     vistos = []
     while not fila.empty():
         vistos.append(fila.get_nowait())
-    assert vistos, "o anunciador não disse nada"
+    assert vistos
     return dict(vistos[-1])
 
 
-def test_a_chave_tem_as_duas_formas_e_um_dono_so() -> None:
+def test_a_chave_tem_as_duas_formas_e_um_dono_so():
     assert CHAVE_DE_JOGO.match("steam_app_9900010")
     assert chave_do_jogo(EMU, "SLUS-20946") == OKAMI and CHAVE_DE_JOGO.match(OKAMI)
-    assert chave_do_jogo(EMU, "lutris:12") == "", "a forma é a do hefesto-launch"
+    assert chave_do_jogo(EMU, "lutris:12") == ""
     assert launch_env.e_jogo_de_fora(OKAMI) and not launch_env.e_jogo_de_fora("steam_app_9")
     assert (loja_da_chave("steam_app_9900010"), loja_da_chave(OKAMI)) == ("steam", EMU)
     for torta in ("../x", "jogo:Emu:x", "jogo:emu:", "jogo:emu: x", "jogo:emu:x\n", "steam_app_"):
-        assert not CHAVE_DE_JOGO.match(torta), torta
-        assert loja_da_chave(torta) is None, torta
+        assert not CHAVE_DE_JOGO.match(torta)
+        assert loja_da_chave(torta) is None
     assert chave_do_jogo("Emu Grande", "x") == ""
 
 
 @pytest.mark.parametrize("mesa", sorted(MESAS))
-def test_o_perfil_trocou_traz_a_chave_do_jogo_do_emulador_nos_quatro(
-        casa: Path, mesa: str) -> None:
+def test_o_perfil_trocou_traz_a_chave_do_jogo_do_emulador_nos_quatro(casa, mesa):
     nome = _o_perfil_de("Okami")
     d = _servico(MESAS[mesa], "game", None)
     bus = EventBus()
@@ -246,8 +200,7 @@ def test_o_perfil_trocou_traz_a_chave_do_jogo_do_emulador_nos_quatro(
     assert [c["jogo"] for c in _ultimo(fila2)["controles"]] == [OKAMI] * 4
 
 
-def test_o_jogo_identidade_traz_a_chave_e_a_loja_da_extensao(
-        casa: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_jogo_identidade_traz_a_chave_e_a_loja_da_extensao(casa, monkeypatch):
     nome = _o_perfil_de("Shadow of the Colossus")
     d = _servico(MESAS["2 e 2"], "game", None)
     d.store.set_active_profile(nome)
@@ -263,7 +216,7 @@ def test_o_jogo_identidade_traz_a_chave_e_a_loja_da_extensao(
     assert carga["loja"] == EMU and carga["buildid"] is None
 
 
-def test_a_identidade_da_chave_da_extensao_com_o_executavel_da_janela() -> None:
+def test_a_identidade_da_chave_da_extensao_com_o_executavel_da_janela():
     carga = ij.identidade(None, jogo=OKAMI, executavel="/opt/pcsx2/pcsx2-qt")
     assert carga == {"chave": OKAMI, "executavel": "pcsx2-qt", "buildid": None, "loja": EMU,
                      "emulador": "pcsx2"}
@@ -281,7 +234,7 @@ def _manifesto_com_forca() -> Manifesto:
                     "padrao": [OKAMI]}]})  # (noqa-acento)
 
 
-def test_o_valor_por_jogo_do_emulador_chega_a_copia_das_opcoes(tmp_path: pathlib.Path) -> None:
+def test_o_valor_por_jogo_do_emulador_chega_a_copia_das_opcoes(tmp_path):
     lugares = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
                       registro=tmp_path / "config" / "mods.json",
                       estado=tmp_path / "run" / "mods-estado.json")
@@ -297,7 +250,7 @@ def test_o_valor_por_jogo_do_emulador_chega_a_copia_das_opcoes(tmp_path: pathlib
 
 
 @pytest.mark.parametrize("mesa", sorted(MESAS))
-def test_o_jogo_da_steam_segue_como_hoje(mesa: str, tmp_path: pathlib.Path) -> None:
+def test_o_jogo_da_steam_segue_como_hoje(mesa, tmp_path):
     d = _servico(MESAS[mesa], "game", 9900010)
     bus = EventBus()
     fila = bus.subscribe(EventTopic.PERFIL_TROCOU)
@@ -309,8 +262,7 @@ def test_o_jogo_da_steam_segue_como_hoje(mesa: str, tmp_path: pathlib.Path) -> N
     assert (carga["chave"], carga["loja"]) == ("steam_app_9900010", "steam")
 
 
-def test_a_janela_da_extensao_fria_lista_o_jogo_do_emulador_com_perfil(
-        casa: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_janela_da_extensao_fria_lista_o_jogo_do_emulador_com_perfil(casa, monkeypatch):
     from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 
     nome = _o_perfil_de("Okami")
@@ -334,8 +286,7 @@ def _dito_com(d: Any, perfil: str, jogo_de: Any = None) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("mesa", sorted(MESAS))
-def test_o_jogo_sem_appid_se_nomeia_pela_janela_que_a_extensao_declarou(
-        casa: Path, monkeypatch: pytest.MonkeyPatch, mesa: str) -> None:
+def test_o_jogo_sem_appid_se_nomeia_pela_janela_que_a_extensao_declarou(casa, monkeypatch, mesa):
     caderno = [*jogos_locais.jogos_de_janela_prontos(), jogos_locais.JogoLocal(
         appid="", nome="Zelda", fonte="hookshot", lancador="Hookshot", chave="hookshot",
         jogo=HOOKSHOT)]
@@ -367,7 +318,7 @@ def _porta_com(jogos: dict[str, list[dict[str, Any]]], vivas: tuple[str, ...]) -
 
 
 def test_o_jogo_que_a_extensao_entregou_pelo_lancador_jogos_se_nomeia_pela_janela(
-        casa: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        casa, monkeypatch):
     jogos = {"hookshot": [{"chave": "hookshot-ocarina-of-time", "nome": "Zelda",
                            "abrir": ["hefesto-hookshot"], "janela": "hookshot"}]}
     assert _porta_com(jogos, ("hookshot",)).jogo_da_janela("HookShot") == HOOKSHOT
@@ -397,8 +348,7 @@ def _identidade_de(d: Any, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("fonte", ["caderno", "porta"])
-def test_o_perfil_trocou_e_o_jogo_identidade_dizem_o_mesmo_jogo_da_janela(
-        casa: Path, monkeypatch: pytest.MonkeyPatch, fonte: str) -> None:
+def test_o_perfil_trocou_e_o_jogo_identidade_dizem_o_mesmo_jogo_da_janela(casa, monkeypatch, fonte):
     caderno = [jogos_locais.JogoLocal(appid="", nome="Zelda", fonte="hookshot",
                                       lancador="Hookshot", chave="hookshot", jogo=HOOKSHOT)]
     jogos = {"hookshot": [{"chave": "hookshot-ocarina-of-time", "nome": "Zelda",
@@ -419,8 +369,7 @@ def test_o_perfil_trocou_e_o_jogo_identidade_dizem_o_mesmo_jogo_da_janela(
 
 
 @pytest.mark.parametrize("mesa", sorted(MESAS))
-def test_a_janela_do_jogo_que_so_a_extensao_declara_entra_em_cena(
-        monkeypatch: pytest.MonkeyPatch, mesa: str) -> None:
+def test_a_janela_do_jogo_que_so_a_extensao_declara_entra_em_cena(monkeypatch, mesa):
     from hefesto_dualsense4unix.daemon.subsystems import tato_vivo
 
     monkeypatch.setattr(jogos_locais, "jogos_de_janela_prontos", lambda: [])
@@ -575,7 +524,7 @@ def _carona(lar: Path) -> tuple[str, ...]:
 def _env_do_yml(alvo: Path) -> dict[str, object]:
     dado = yaml.safe_load(alvo.read_text())
     env = (dado.get("system") or {}).get("env") or {}
-    assert isinstance(env, dict), dado
+    assert isinstance(env, dict)
     return env
 
 
@@ -586,7 +535,7 @@ def _nossas_na_caixa(lar: Path) -> dict[str, str]:
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_o_jogo_do_lutris_sai_pela_camada_dele(_lar: Path) -> None:
+def test_o_jogo_do_lutris_sai_pela_camada_dele(_lar):
     yml = _lutris_flatpak(_lar)
     assert "lutris" in _carona(_lar)
     assert len(_nossas_na_caixa(_lar)) == 9
@@ -596,26 +545,26 @@ def test_o_jogo_do_lutris_sai_pela_camada_dele(_lar: Path) -> None:
         assert chave in env, (
             f"Recettear (Lutris Flatpak, excluído) herda da caixa {chave}="
             f"{_PONTE[chave]}: o `.yml` dele não cobre a caixa ({env})")
-    assert len(_nossas_na_caixa(_lar)) == 9, "a caixa é de todos os jogos, e foi tocada"
-    assert env.get("MANGOHUD") == "1", "o que é de quem usa no `.yml` ficou"
+    assert len(_nossas_na_caixa(_lar)) == 9
+    assert env.get("MANGOHUD") == "1"
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_a_carona_mantem_o_yml_do_excluido(_lar: Path) -> None:
+def test_a_carona_mantem_o_yml_do_excluido(_lar):
     yml = _lutris_flatpak(_lar)
     antes = yml.read_text()
     assert antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar) == "adicionado"
-    assert yml.read_text() == antes, "sem o nosso na caixa, não há o que cobrir"
+    assert yml.read_text() == antes
     _carona(_lar)
     assert "SDL_GAMECONTROLLER_IGNORE_DEVICES" in _env_do_yml(yml)
     assert lx.tirar(_JANELA, lar=_lar) == "removido"
-    assert yml.read_text() == antes, "a volta exata, com o registro que a carona anotou"
+    assert yml.read_text() == antes
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_o_valor_de_cada_chave_e_o_nao_veio_do_leitor(_lar: Path) -> None:
+def test_o_valor_de_cada_chave_e_o_nao_veio_do_leitor(_lar):
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
     antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar)
@@ -625,14 +574,14 @@ def test_o_valor_de_cada_chave_e_o_nao_veio_do_leitor(_lar: Path) -> None:
         f"o `.yml` cobre {sorted(nossas)}; o leitor de cada uma da caixa "
         f"pede {sorted(_NAO_VEIO_DO_LEITOR)}")
     for chave, valor in nossas.items():
-        assert valor is not None, f"{chave}: valor nulo — o Lutris pula a chave e vale a caixa"
-        assert valor == _NAO_VEIO_DO_LEITOR[chave], (chave, valor)
+        assert valor is not None
+        assert valor == _NAO_VEIO_DO_LEITOR[chave]
     assert not _SEM_MEDIDA & set(env), f"o par da NVIDIA entrou sem medida: {env}"
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_com_um_antes_do_usuario_na_caixa_o_yml_leva_o_do_usuario(_lar: Path) -> None:
+def test_com_um_antes_do_usuario_na_caixa_o_yml_leva_o_do_usuario(_lar):
     yml = _lutris_flatpak(_lar)
     caixa = _caixa(_lar)
     caixa.parent.mkdir(parents=True, exist_ok=True)
@@ -641,25 +590,25 @@ def test_com_um_antes_do_usuario_na_caixa_o_yml_leva_o_do_usuario(_lar: Path) ->
     assert _nossas_na_caixa(_lar)["__GL_SHADER_DISK_CACHE"] == "1"
     antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar)
     env = _env_do_yml(yml)
-    assert env.get("__GL_SHADER_DISK_CACHE") == "0", env
-    assert "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP" not in env, env
+    assert env.get("__GL_SHADER_DISK_CACHE") == "0"
+    assert "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP" not in env
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_tirar_devolve_o_yml_byte_a_byte(_lar: Path) -> None:
+def test_tirar_devolve_o_yml_byte_a_byte(_lar):
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
     md5 = _md5(yml)
     antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar)
     assert _md5(yml) != md5
     assert lx.tirar(_JANELA, lar=_lar) == "removido"
-    assert _md5(yml) == md5, yml.read_text()
+    assert _md5(yml) == md5
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_com_uma_linha_do_usuario_no_meio_so_os_nossos_saem(_lar: Path) -> None:
+def test_com_uma_linha_do_usuario_no_meio_so_os_nossos_saem(_lar):
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
     antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar)
@@ -669,7 +618,7 @@ def test_com_uma_linha_do_usuario_no_meio_so_os_nossos_saem(_lar: Path) -> None:
     yml.write_text(yaml.safe_dump(dado, default_flow_style=False))
     assert lx.tirar(_JANELA, lar=_lar) == "removido"
     depois = yaml.safe_load(yml.read_text())
-    assert depois["system"]["env"] == {"MANGOHUD": "1", "DXVK_HUD": "fps"}, depois
+    assert depois["system"]["env"] == {"MANGOHUD": "1", "DXVK_HUD": "fps"}
     assert depois["game"]["args"] == "-windowed"
 
 
@@ -707,8 +656,7 @@ def _janela(i: int) -> str:
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
 @pytest.mark.parametrize("como", ["pela-copia", "pelo-installed-games"])
-def test_o_prefixo_dividido_fica_com_o_device_ks(
-        _lar: Path, monkeypatch: pytest.MonkeyPatch, como: str) -> None:
+def test_o_prefixo_dividido_fica_com_o_device_ks(_lar, monkeypatch, como):
     from hefesto_dualsense4unix.daemon import launch_env
 
     dividido = _prefixo(_lar / "Games/Heroic/Prefixes/Dividido")
@@ -719,20 +667,17 @@ def test_o_prefixo_dividido_fica_com_o_device_ks(
     monkeypatch.setattr(ks, "controles_do_registro",
                         lambda *x, **k: [ks.Controle(pid=0x0CE6, bus=1, dev=7, usec=42)])
     assert antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar) == "adicionado"
-    assert lx.prefixos_excluidos() == frozenset(), (
-        "A e B moram no mesmo prefixo e só A foi excluído: B perderia a háptica")
+    assert lx.prefixos_excluidos() == frozenset()
     assert launch_env._device_ks_nos_lancadores()["prefixos"] == 1
-    assert "HEFESTOKS" in (dividido / "pfx" / "system.reg").read_text(), (
-        "a carona do KS pulou o prefixo de B, que não foi excluído")
+    assert "HEFESTOKS" in (dividido / "pfx" / "system.reg").read_text()
     assert antiga.adicionar(_janela(1), lancador="heroic", nome="B", lar=_lar) == "adicionado"
-    assert lx.prefixos_excluidos() == frozenset({dividido.resolve()}), (
-        "com A e B excluídos, o prefixo sai")
+    assert lx.prefixos_excluidos() == frozenset({dividido.resolve()})
     assert launch_env._device_ks_nos_lancadores()["prefixos"] == 0
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_o_prefixo_de_um_jogo_so_continua_saindo(_lar: Path) -> None:
+def test_o_prefixo_de_um_jogo_so_continua_saindo(_lar):
     so_dele = _prefixo(_lar / "Games/Heroic/Prefixes/A")
     _heroic(_lar, {"A": {"winePrefix": str(so_dele)}}, moradores={so_dele: ["A"]})
     antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar)
@@ -741,14 +686,14 @@ def test_o_prefixo_de_um_jogo_so_continua_saindo(_lar: Path) -> None:
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_o_prefixo_global_tem_por_morador_quem_nao_tem_o_seu(_lar: Path) -> None:
+def test_o_prefixo_global_tem_por_morador_quem_nao_tem_o_seu(_lar):
     global_ = _prefixo(_lar / "Games/Heroic/Prefixes/default")
     casa = _heroic(_lar, {"A": {"winePrefix": str(global_)}, "C": {}})
     dado = json.loads((casa / "config.json").read_text())
     dado["defaultSettings"]["winePrefix"] = str(global_)
     (casa / "config.json").write_text(json.dumps(dado))
     antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar)
-    assert lx.prefixos_excluidos() == frozenset(), "C mora no prefixo global e não foi excluído"
+    assert lx.prefixos_excluidos() == frozenset()
 
 
 def _dividido_com_b_fora_do_disco(lar: Path, *, extra: tuple[str, ...] = ()) -> tuple[Path, Path]:
@@ -779,41 +724,37 @@ def _o_ks_no(prefixo: Path, monkeypatch: pytest.MonkeyPatch) -> bool:
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_o_morador_que_saiu_do_disco_nao_divide_o_prefixo(
-        _lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_morador_que_saiu_do_disco_nao_divide_o_prefixo(_lar, monkeypatch):
     dividido, _ = _dividido_com_b_fora_do_disco(_lar)
     assert antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar) == "adicionado"
-    assert lx.prefixos_excluidos() == frozenset({dividido.resolve()}), (
-        "B saiu do disco e o prefixo seguiu dividido: A, excluído, fica com o KS")
-    assert not _o_ks_no(dividido, monkeypatch), "a carona do KS escreveu no prefixo de A"
+    assert lx.prefixos_excluidos() == frozenset({dividido.resolve()})
+    assert not _o_ks_no(dividido, monkeypatch)
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_o_desinstalado_que_volta_divide_de_novo(
-        _lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_desinstalado_que_volta_divide_de_novo(_lar, monkeypatch):
     dividido, casa = _dividido_com_b_fora_do_disco(_lar)
     antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar)
     assert lx.prefixos_excluidos() == frozenset({dividido.resolve()})
     plantar_o_registro(casa, ["B"])
-    assert lx.prefixos_excluidos() == frozenset(), "B voltou ao disco e o prefixo seguiu fora"
-    assert _o_ks_no(dividido, monkeypatch), "B voltou ao disco sem o device KS"
+    assert lx.prefixos_excluidos() == frozenset()
+    assert _o_ks_no(dividido, monkeypatch)
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_quem_o_censo_nao_conhece_continua_morando(_lar: Path) -> None:
+def test_quem_o_censo_nao_conhece_continua_morando(_lar):
     dividido, _ = _dividido_com_b_fora_do_disco(_lar, extra=("sideload-a-mao",))
     antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar)
-    assert lx.prefixos_excluidos() == frozenset(), (
-        "o jogo que o censo não conhece deixou de morar no prefixo")
+    assert lx.prefixos_excluidos() == frozenset()
     assert lx._moradores(dividido.resolve(), _lar / ".var/app/com.heroicgameslauncher.hgl"
                          "/config/heroic") == {"A", "sideload-a-mao"}
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_sem_o_censo_nada_sai_e_o_diario_diz(_lar: Path) -> None:
+def test_sem_o_censo_nada_sai_e_o_diario_diz(_lar):
     _, casa = _dividido_com_b_fora_do_disco(_lar)
     (casa / "store_cache" / "gog_library.json").write_text(json.dumps({"games": "torto"}))
     lx._DIVIDIDOS_DITOS.clear()
@@ -821,37 +762,33 @@ def test_sem_o_censo_nada_sai_e_o_diario_diz(_lar: Path) -> None:
     with structlog.testing.capture_logs() as diario:
         assert lx.prefixos_excluidos() == frozenset()
     linhas = [x for x in diario if x.get("event") == "exclusao_prefixo_dividido"]
-    assert linhas and linhas[0].get("sem_censo") == 1, diario
+    assert linhas and linhas[0].get("sem_censo") == 1
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_a_loja_sem_conta_nao_desliga_o_censo(
-        _lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_loja_sem_conta_nao_desliga_o_censo(_lar, monkeypatch):
     dividido, casa = _dividido_com_b_fora_do_disco(_lar)
     (casa / "store_cache" / "nile_library.json").write_text("{}")
-    assert censo._heroic(casa).erros == [], "a loja sem conta virou erro do censo"
+    assert censo._heroic(casa).erros == []
     assert antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar) == "adicionado"
-    assert lx.prefixos_excluidos() == frozenset({dividido.resolve()}), (
-        "com a Amazon sem conta, B (fora do disco) seguiu morando no prefixo de A")
-    assert not _o_ks_no(dividido, monkeypatch), "a carona do KS escreveu no prefixo de A"
+    assert lx.prefixos_excluidos() == frozenset({dividido.resolve()})
+    assert not _o_ks_no(dividido, monkeypatch)
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_com_o_censo_torto_o_prefixo_global_segue_somando_quem_esta_instalado(
-        _lar: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_com_o_censo_torto_o_prefixo_global_segue_somando_quem_esta_instalado(_lar, monkeypatch):
     global_ = _prefixo(_lar / "Games/Heroic/Prefixes/default")
     casa = _heroic(_lar, {"A": {"winePrefix": str(global_)}, "C": {}})
     dado = json.loads((casa / "config.json").read_text())
     dado["defaultSettings"]["winePrefix"] = str(global_)
     (casa / "config.json").write_text(json.dumps(dado))
     (casa / "store_cache" / "gog_library.json").write_text(json.dumps({"games": "torto"}))
-    assert censo._heroic(casa).erros, "a régua precisa do censo com erro"
+    assert censo._heroic(casa).erros
     assert antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar) == "adicionado"
-    assert lx.prefixos_excluidos() == frozenset(), (
-        "C, instalado e sem cópia, deixou de morar no prefixo global")
-    assert _o_ks_no(global_, monkeypatch), "C, que não foi excluído, perdeu o device KS"
+    assert lx.prefixos_excluidos() == frozenset()
+    assert _o_ks_no(global_, monkeypatch)
 
 
 def _epic_ligada(raiz: Path) -> bool:
@@ -861,8 +798,7 @@ def _epic_ligada(raiz: Path) -> bool:
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_a_cura_dos_prefixos_compara_o_prefixo_pelo_caminho(
-        _lar: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_cura_dos_prefixos_compara_o_prefixo_pelo_caminho(_lar, tmp_path, monkeypatch):
     _flatpak(_lar, "com.heroicgameslauncher.hgl")
     comandos = tmp_path / "bin"
     comandos.mkdir()
@@ -878,21 +814,20 @@ def test_a_cura_dos_prefixos_compara_o_prefixo_pelo_caminho(
     antiga.adicionar(_janela(0), lancador="heroic", nome="A", lar=_lar)
     assert _epic_ligada(um) and _epic_ligada(outro)
     cv.curar_todos(_lar, excluir=sorted(str(p) for p in lx.prefixos_excluidos()))
-    assert _epic_ligada(um), "a cura desligou a camada do jogo excluído"
-    assert not _epic_ligada(outro), (
-        "a cura pulou o prefixo de C, de outra casa, só porque a pasta tem o mesmo nome")
+    assert _epic_ligada(um)
+    assert not _epic_ligada(outro)
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_o_lutris_nativo_fica_como_esta(_lar: Path) -> None:
+def test_o_lutris_nativo_fica_como_esta(_lar):
     _flatpak(_lar, _LUTRIS)
     _carona(_lar)
     assert len(_nossas_na_caixa(_lar)) == 9
     yml = _lutris_nativo(_lar)
     md5 = _md5(yml)
     assert antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar) == "adicionado"
-    assert _md5(yml) == md5, yml.read_text()
+    assert _md5(yml) == md5
 
 
 def _lutris_com_a_configuracao_a_parte(casa_config: Path, casa_dados: Path) -> Path:
@@ -907,8 +842,7 @@ def _lutris_com_a_configuracao_a_parte(casa_config: Path, casa_dados: Path) -> P
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_com_a_configuracao_a_parte_a_exclusao_acha_o_yml_pelo_banco_dos_dados(
-        _lar: Path) -> None:
+def test_com_a_configuracao_a_parte_a_exclusao_acha_o_yml_pelo_banco_dos_dados(_lar):
     _flatpak(_lar, _LUTRIS)
     raiz = _lar / ".var/app" / _LUTRIS
     yml = _lutris_com_a_configuracao_a_parte(raiz / "config/lutris", raiz / "data/lutris")
@@ -958,22 +892,22 @@ def _o_xalia_do(yml: Path) -> dict[str, object]:
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_o_jogo_pelo_proton_ganha_o_par(_lar: Path) -> None:
+def test_o_jogo_pelo_proton_ganha_o_par(_lar):
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
     with structlog.testing.capture_logs() as diario:
         assert antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear",
                                 lar=_lar) == "adicionado"
-    assert _o_xalia_do(yml) == {_XALIA: "1", _SO_SUPORTADAS: "1"}, yml.read_text()
+    assert _o_xalia_do(yml) == {_XALIA: "1", _SO_SUPORTADAS: "1"}
     linhas = [x for x in diario if x.get("event") == "camada_do_lutris_xalia"]
-    assert linhas and linhas[0]["par"] == 1 and linhas[0]["jogo"] == yml.stem, diario
+    assert linhas and linhas[0]["par"] == 1 and linhas[0]["jogo"] == yml.stem
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_o_par_e_o_padrao_do_script_do_proton(_lar: Path) -> None:
+def test_o_par_e_o_padrao_do_script_do_proton(_lar):
     padrao = _padrao_do_script()
-    assert padrao == {_XALIA: "1", _SO_SUPORTADAS: "1"}, padrao
+    assert padrao == {_XALIA: "1", _SO_SUPORTADAS: "1"}
     assert _padrao_do_script(frozenset({"noxalia"})) == {_XALIA: "0"}
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
@@ -983,19 +917,19 @@ def test_o_par_e_o_padrao_do_script_do_proton(_lar: Path) -> None:
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_o_jogo_pelo_wine_fica_com_o_da_caixa(_lar: Path) -> None:
+def test_o_jogo_pelo_wine_fica_com_o_da_caixa(_lar):
     yml = _lutris_flatpak_pelo_wine(_lar)
     assert not cpe._pelo_proton_do_yml(yml, _lar)
     _carona(_lar)
     antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar)
     env = _env_do_yml(yml)
-    assert "SDL_GAMECONTROLLER_IGNORE_DEVICES" in env, "a exclusão não cobriu a caixa"
-    assert _o_xalia_do(yml) == {}, yml.read_text()
+    assert "SDL_GAMECONTROLLER_IGNORE_DEVICES" in env
+    assert _o_xalia_do(yml) == {}
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_o_par_segue_o_wine_do_jogo(_lar: Path) -> None:
+def test_o_par_segue_o_wine_do_jogo(_lar):
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
     antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar)
@@ -1008,7 +942,7 @@ def test_o_par_segue_o_wine_do_jogo(_lar: Path) -> None:
 
     trocar("wine-ge-8-26-x86_64")
     _carona(_lar)
-    assert _o_xalia_do(yml) == {}, f"o par ficou no jogo pelo Wine:\n{yml.read_text()}"
+    assert _o_xalia_do(yml) == {}
     assert "SDL_GAMECONTROLLER_IGNORE_DEVICES" in _env_do_yml(yml)
     trocar("ge-proton")
     _carona(_lar)
@@ -1019,7 +953,7 @@ def test_o_par_segue_o_wine_do_jogo(_lar: Path) -> None:
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
-def test_tirar_da_lista_tira_as_duas(_lar: Path) -> None:
+def test_tirar_da_lista_tira_as_duas(_lar):
     yml = _lutris_flatpak(_lar)
     _carona(_lar)
     antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar)
@@ -1027,13 +961,13 @@ def test_tirar_da_lista_tira_as_duas(_lar: Path) -> None:
     dado["system"]["env"]["DXVK_HUD"] = "fps"
     yml.write_text(yaml.safe_dump(dado, default_flow_style=False))
     assert lx.tirar(_JANELA, lar=_lar) == "removido"
-    assert _env_do_yml(yml) == {"MANGOHUD": "1", "DXVK_HUD": "fps"}, yml.read_text()
+    assert _env_do_yml(yml) == {"MANGOHUD": "1", "DXVK_HUD": "fps"}
 
 
 @pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
 @pytest.mark.usefixtures("_lar")
 @pytest.mark.parametrize("onde", ["no-yml", "na-caixa"])
-def test_o_xalia_que_o_usuario_pos_manda(_lar: Path, onde: str) -> None:
+def test_o_xalia_que_o_usuario_pos_manda(_lar, onde):
     if onde == "no-yml":
         yml = _lutris_flatpak(_lar, yml=_YML_DO_JOGO.replace(
             "    MANGOHUD: '1'\n", "    MANGOHUD: '1'\n    PROTON_USE_XALIA: '1'\n"))
@@ -1045,7 +979,7 @@ def test_o_xalia_que_o_usuario_pos_manda(_lar: Path, onde: str) -> None:
     antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar)
     _carona(_lar)
     esperado = {_XALIA: "1"} if onde == "no-yml" else {}
-    assert _o_xalia_do(yml) == esperado, yml.read_text()
+    assert _o_xalia_do(yml) == esperado
     if onde == "na-caixa":
         assert _nossas_na_caixa(_lar) and f"{_XALIA}=1" in _caixa(_lar).read_text()
 
@@ -1131,9 +1065,7 @@ def _o_duplo_clique() -> None:
 
 
 @pytest.mark.usefixtures("_lar_l3")
-def test_o_duplo_clique_espera_a_trava_e_diz_heroic(
-        tmp_path: Path, _lar_l3: Path, monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str]) -> None:
+def test_o_duplo_clique_espera_a_trava_e_diz_heroic(tmp_path, _lar_l3, monkeypatch, capsys):
     monkeypatch.setattr(cpe, "ESPERA_DO_SERVICO_S", 0.3)
     _so_as_estradas(monkeypatch)
     outro = _prender(tmp_path, _lar_l3, segundos=1.5)
@@ -1144,33 +1076,30 @@ def test_o_duplo_clique_espera_a_trava_e_diz_heroic(
     finally:
         outro.communicate(timeout=30)
     recibo = capsys.readouterr().err
-    assert "O ambiente do Hefesto está em: Heroic." in recibo, (
-        f"a janela desistiu no prazo do serviço (esperou {gasto:.1f} s):\n{recibo}")
-    assert gasto > 1.0, f"a janela não esperou a trava ({gasto:.2f} s)"
+    assert "O ambiente do Hefesto está em: Heroic." in recibo
+    assert gasto > 1.0
     assert "Nenhum outro lançador recebeu" not in recibo
 
 
 @pytest.mark.usefixtures("_lar_l3")
 def test_o_duplo_clique_com_a_trava_presa_alem_do_prazo_nao_diz_que_nao_havia_lancador(
-        _lar_l3: Path, _trava_presa: subprocess.Popen[str], monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str]) -> None:
+        _lar_l3, _trava_presa, monkeypatch,
+        capsys):
     monkeypatch.setattr(cpe, "ESPERA_DA_JANELA_S", 0.4)
     _so_as_estradas(monkeypatch)
     with structlog.testing.capture_logs() as diario:
         _o_duplo_clique()
     recibo = capsys.readouterr().err
-    assert cpe.FRASE_DA_TRAVA_QUE_NAO_VEIO in recibo, recibo
-    assert "Nenhum outro lançador recebeu" not in recibo, recibo
+    assert cpe.FRASE_DA_TRAVA_QUE_NAO_VEIO in recibo
+    assert "Nenhum outro lançador recebeu" not in recibo
     assert "Heroic" not in recibo
-    assert "{\"defaultSettings\": {}}" in (_lar_l3 / ".config/heroic/config.json").read_text(), (
-        "a carona escreveu sem a trava")
+    assert "{\"defaultSettings\": {}}" in (_lar_l3 / ".config/heroic/config.json").read_text()
     esperou = [x for x in diario if x.get("event") == "carona_esperou_a_janela"]
-    assert [x.get("quem") for x in esperou] == [cpe.QUEM_JANELA], esperou
+    assert [x.get("quem") for x in esperou] == [cpe.QUEM_JANELA]
 
 
 @pytest.mark.usefixtures("_lar_l3")
-def test_a_carona_sem_a_trava_diz_que_o_usuario_nao_veio(
-        _lar_l3: Path, _trava_presa: subprocess.Popen[str]) -> None:
+def test_a_carona_sem_a_trava_diz_que_o_usuario_nao_veio(_lar_l3, _trava_presa):
     escritos = cpe.curar_todas_as_estradas(espera=0.4)
     assert escritos == ()
     assert escritos.sem_a_trava is True
@@ -1180,7 +1109,7 @@ def test_a_carona_sem_a_trava_diz_que_o_usuario_nao_veio(
 
 
 @pytest.mark.usefixtures("_lar_l3")
-def test_a_carona_sem_lancador_nao_diz_que_a_trava_nao_veio(_lar_l3: Path) -> None:
+def test_a_carona_sem_lancador_nao_diz_que_a_trava_nao_veio(_lar_l3):
     shutil.rmtree(_lar_l3 / ".config/heroic")
     escritos = cpe.curar_todas_as_estradas()
     assert escritos == ()
@@ -1189,7 +1118,7 @@ def test_a_carona_sem_lancador_nao_diz_que_a_trava_nao_veio(_lar_l3: Path) -> No
 
 
 @pytest.mark.usefixtures("_lar_l3")
-def test_a_carona_com_a_trava_escreve_e_diz_onde(_lar_l3: Path) -> None:
+def test_a_carona_com_a_trava_escreve_e_diz_onde(_lar_l3):
     escritos = cpe.curar_todas_as_estradas()
     assert list(escritos) == ["heroic"]
     assert escritos.sem_a_trava is False
@@ -1197,43 +1126,38 @@ def test_a_carona_com_a_trava_escreve_e_diz_onde(_lar_l3: Path) -> None:
 
 
 @pytest.mark.usefixtures("_lar_l3")
-def test_o_servico_le_a_carona_como_sequencia(
-        _lar_l3: Path, _trava_presa: subprocess.Popen[str]) -> None:
+def test_o_servico_le_a_carona_como_sequencia(_lar_l3, _trava_presa):
     assert isinstance(cpe.curar_todas_as_estradas(espera=0.2), tuple)
     assert list(cpe.curar_todas_as_estradas()) == []
 
 
 @pytest.mark.usefixtures("_lar_l3")
-def test_o_servico_com_a_trava_livre_devolve_a_lista_de_antes(
-        _lar_l3: Path) -> None:
+def test_o_servico_com_a_trava_livre_devolve_a_lista_de_antes(_lar_l3):
     assert list(cpe.curar_todas_as_estradas()) == ["heroic"]
 
 
 @pytest.mark.usefixtures("_lar_l3")
-def test_o_servico_segue_com_o_prazo_dele_e_o_diario_diz_quem(
-        _lar_l3: Path, _trava_presa: subprocess.Popen[str]) -> None:
+def test_o_servico_segue_com_o_prazo_dele_e_o_diario_diz_quem(_lar_l3, _trava_presa):
     antes = time.monotonic()
     with structlog.testing.capture_logs() as diario:
         cpe.curar_todas_as_estradas()
     assert time.monotonic() - antes < cpe.ESPERA_DO_SERVICO_S + 1.0
     esperou = [x for x in diario if x.get("event") == "carona_esperou_a_janela"]
     assert [(x.get("quem"), x.get("espera_s")) for x in esperou] == [
-        (cpe.QUEM_SERVICO, cpe.ESPERA_DO_SERVICO_S)], esperou
+        (cpe.QUEM_SERVICO, cpe.ESPERA_DO_SERVICO_S)]
 
 
 @pytest.mark.usefixtures("_lar_l3")
-def test_o_anotar_sem_a_trava_diz_ocupada(
-        tmp_path: Path, _lar_l3: Path, _trava_presa: subprocess.Popen[str],
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_anotar_sem_a_trava_diz_ocupada(tmp_path, _lar_l3, _trava_presa, monkeypatch):
     monkeypatch.setattr(cpe, "ESPERA_DA_JANELA_S", 0.3)
     yml = cpe.YmlDoJogo(str(tmp_path / "g.yml"), "x", "0")
     assert lx.anotar_os_ymls([yml]) == "ocupada"
 
 
 @pytest.mark.usefixtures("_lar_l3")
-def test_as_frases_da_tela_passam_pela_lingua_da_casa() -> None:
+def test_as_frases_da_tela_passam_pela_lingua_da_casa():
     frase = cpe.FRASE_DA_TRAVA_QUE_NAO_VEIO
-    assert frase[0].isupper() and frase.endswith("."), frase
+    assert frase[0].isupper() and frase.endswith(".")
     assert "mesa" not in frase.casefold()
 
 
@@ -1330,7 +1254,7 @@ def casa_l5(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Casa:
     return c
 
 
-def test_o_dropin_vigia_o_arquivo_da_conta_e_nunca_o_steamapps(casa_l5: _Casa) -> None:
+def test_o_dropin_vigia_o_arquivo_da_conta_e_nunca_o_steamapps(casa_l5):
     chamadas: list[int] = []
     assert vigia.garantir(casa_l5.home, config_home=casa_l5.config,
                           recarregar=lambda: chamadas.append(1) or True) == vigia.ESCRITO
@@ -1344,7 +1268,7 @@ def test_o_dropin_vigia_o_arquivo_da_conta_e_nunca_o_steamapps(casa_l5: _Casa) -
     assert "StartLimitBurst" in ritmo
 
 
-def test_o_dropin_so_se_reescreve_quando_muda_e_so_entao_recarrega(casa_l5: _Casa) -> None:
+def test_o_dropin_so_se_reescreve_quando_muda_e_so_entao_recarrega(casa_l5):
     chamadas: list[int] = []
 
     def recarrega() -> bool:
@@ -1361,25 +1285,25 @@ def test_o_dropin_so_se_reescreve_quando_muda_e_so_entao_recarrega(casa_l5: _Cas
     assert chamadas == [1, 1]
 
 
-def test_sem_o_guarda_instalado_o_vigia_nao_escreve_nada(casa_l5: _Casa) -> None:
+def test_sem_o_guarda_instalado_o_vigia_nao_escreve_nada(casa_l5):
     (casa_l5.unidades / "hefesto-steam-input-guard.path").unlink()
     assert vigia.garantir(casa_l5.home, config_home=casa_l5.config) == vigia.SEM_UNIDADE
     assert not (casa_l5.unidades / "hefesto-steam-input-guard.path.d").exists()
 
 
-def test_o_interruptor_e_ligado_por_padrao_e_uma_palavra_de_recusa_o_desliga(casa_l5: _Casa) -> None:
+def test_o_interruptor_e_ligado_por_padrao_e_uma_palavra_de_recusa_o_desliga(casa_l5):
     assert vigia.interruptor_ligado(casa_l5.config)
     arquivo = vigia.caminho_do_interruptor(casa_l5.config)
     arquivo.parent.mkdir(parents=True, exist_ok=True)
     for palavra in ("nao", "não", "0", "off", "desligado"):
         arquivo.write_text(f"# comentário\n{palavra}\n", encoding="utf-8")
-        assert not vigia.interruptor_ligado(casa_l5.config), palavra
+        assert not vigia.interruptor_ligado(casa_l5.config)
     for palavra in ("sim", "1", "ligado", ""):
         arquivo.write_text(f"{palavra}\n", encoding="utf-8")
-        assert vigia.interruptor_ligado(casa_l5.config), palavra
+        assert vigia.interruptor_ligado(casa_l5.config)
 
 
-def test_desligado_o_vigia_nao_escreve_nada_e_nenhum_jogo_novo_e_anunciado(casa_l5: _Casa) -> None:
+def test_desligado_o_vigia_nao_escreve_nada_e_nenhum_jogo_novo_e_anunciado(casa_l5):
     casa_l5.instala_o_jogo_novo()
     casa_l5.desliga()
     assert vigia.garantir(casa_l5.home, config_home=casa_l5.config) == vigia.DESLIGADO
@@ -1387,7 +1311,7 @@ def test_desligado_o_vigia_nao_escreve_nada_e_nenhum_jogo_novo_e_anunciado(casa_
     assert vigia.jogos_novos_a_receber(casa_l5.home, config_home=casa_l5.config) == []
 
 
-def test_desligar_depois_de_ligado_tira_os_dois_dropins_e_recarrega(casa_l5: _Casa) -> None:
+def test_desligar_depois_de_ligado_tira_os_dois_dropins_e_recarrega(casa_l5):
     chamadas: list[int] = []
 
     def recarrega() -> bool:
@@ -1407,15 +1331,13 @@ def test_desligar_depois_de_ligado_tira_os_dois_dropins_e_recarrega(casa_l5: _Ca
     assert chamadas == [1, 1]
 
 
-def test_o_appid_do_jogo_novo_vem_do_appmanifest_e_a_ferramenta_da_steam_fica_de_fora(
-    casa_l5: _Casa,
-) -> None:
+def test_o_appid_do_jogo_novo_vem_do_appmanifest_e_a_ferramenta_da_steam_fica_de_fora(casa_l5):
     casa_l5.instala_o_jogo_novo()
     _manifesto(casa_l5.steam / "steamapps", "3333333", "Proton 9.0")
     assert sorted(vigia.jogos_novos_a_receber(casa_l5.home, config_home=casa_l5.config)) == [VELHO, NOVO]
 
 
-def test_o_jogo_instalado_sem_bloco_ganha_o_bloco_na_arvore_canonica_e_so_no_usuario() -> None:
+def test_o_jogo_instalado_sem_bloco_ganha_o_bloco_na_arvore_canonica_e_so_no_usuario():
     novo, criados = slo.garantir_blocos_no_texto(_vdf(), [NOVO, VELHO, "abc"])
     assert criados == [NOVO]
     assert set(slo.read_apps_by_appid(novo)) == {VELHO, NOVO}
@@ -1424,13 +1346,13 @@ def test_o_jogo_instalado_sem_bloco_ganha_o_bloco_na_arvore_canonica_e_so_no_usu
     assert slo.garantir_blocos_no_texto(novo, [NOVO]) == (novo, [])
 
 
-def test_arvore_canonica_ausente_ou_duplicada_nao_cria_bloco() -> None:
+def test_arvore_canonica_ausente_ou_duplicada_nao_cria_bloco():
     assert slo.garantir_blocos_no_texto('"x"\n{\n}\n', [NOVO])[1] == []
     duas = _vdf() + _vdf()
     assert slo.garantir_blocos_no_texto(duas, [NOVO]) == (duas, [])
 
 
-def test_o_wrapper_chega_ao_jogo_novo_so_com_o_appmanifest() -> None:
+def test_o_wrapper_chega_ao_jogo_novo_so_com_o_appmanifest():
     sem, aplicados, _ = slo.apply_wrapper_vdf_text(_vdf())
     assert NOVO not in aplicados and NOVO not in slo.read_apps_by_appid(sem)
     novo, aplicados, _ = slo.apply_wrapper_vdf_text(_vdf(), instalados=[NOVO])
@@ -1441,7 +1363,7 @@ def test_o_wrapper_chega_ao_jogo_novo_so_com_o_appmanifest() -> None:
     assert NOVO not in slo.read_apps_by_appid(sem_bloco) and NOVO not in aplicados
 
 
-def test_a_ponte_liga_o_steam_input_do_jogo_novo_e_antes_recusava_como_desconhecido() -> None:
+def test_a_ponte_liga_o_steam_input_do_jogo_novo_e_antes_recusava_como_desconhecido():
     _, ligados, pulados = ponte.ligar_no_texto(_vdf(), [NOVO])
     assert ligados == [] and pulados == [(NOVO, ponte.JOGO_DESCONHECIDO)]
     novo, ligados, pulados = ponte.ligar_no_texto(_vdf(), [NOVO], [NOVO])
@@ -1449,20 +1371,18 @@ def test_a_ponte_liga_o_steam_input_do_jogo_novo_e_antes_recusava_como_desconhec
     assert ponte.conferir_escrita(_vdf(), novo, ligados) is None
 
 
-def test_a_tabela_chega_ao_jogo_novo_com_a_steam_fechada_e_a_releitura_confere(
-    casa_l5: _Casa,
-) -> None:
+def test_a_tabela_chega_ao_jogo_novo_com_a_steam_fechada_e_a_releitura_confere(casa_l5):
     casa_l5.instala_o_jogo_novo()
     opj.gravar({NOVO: OPCOES}, config_home=casa_l5.config)
     relato = opj.aplicar(casa_l5.home, config_home=casa_l5.config, estado_home=casa_l5.home / "estado")
-    assert relato["status"] == opj.APLICADO, relato
+    assert relato["status"] == opj.APLICADO
     linha = slo.read_launch_options_by_appid(casa_l5.texto())[NOVO]
     assert slo.WRAPPER_PREFIX in linha and "DXVK_ASYNC=1" in linha
     assert opj.conferir(
         casa_l5.home, config_home=casa_l5.config, estado_home=casa_l5.home / "estado")["defeitos"] == []
 
 
-def test_desligado_a_tabela_nao_cria_bloco_e_o_arquivo_fica_byte_a_byte(casa_l5: _Casa) -> None:
+def test_desligado_a_tabela_nao_cria_bloco_e_o_arquivo_fica_byte_a_byte(casa_l5):
     casa_l5.instala_o_jogo_novo()
     casa_l5.desliga()
     opj.gravar({NOVO: OPCOES}, config_home=casa_l5.config)
@@ -1472,7 +1392,7 @@ def test_desligado_a_tabela_nao_cria_bloco_e_o_arquivo_fica_byte_a_byte(casa_l5:
     assert any(p["reason"] == "jogo_nao_esta_neste_vdf" for p in relato["pulados"])
 
 
-def test_o_reparo_poe_o_wrapper_no_jogo_novo(casa_l5: _Casa) -> None:
+def test_o_reparo_poe_o_wrapper_no_jogo_novo(casa_l5):
     casa_l5.instala_o_jogo_novo()
     status, _, resultado = sdw.reparar_ou_adiar(casa_l5.home, registro=casa_l5.home / "visto.json")
     assert status == sdw.REPARO_FEITO and resultado is not None
@@ -1480,7 +1400,7 @@ def test_o_reparo_poe_o_wrapper_no_jogo_novo(casa_l5: _Casa) -> None:
     assert slo.WRAPPER_PREFIX in (slo.read_apps_by_appid(casa_l5.texto())[NOVO] or "")
 
 
-def test_desligado_o_reparo_nao_toca_o_arquivo(casa_l5: _Casa) -> None:
+def test_desligado_o_reparo_nao_toca_o_arquivo(casa_l5):
     casa_l5.instala_o_jogo_novo()
     casa_l5.desliga()
     antes = casa_l5.texto()
@@ -1488,7 +1408,7 @@ def test_desligado_o_reparo_nao_toca_o_arquivo(casa_l5: _Casa) -> None:
     assert status == sdw.REPARO_NADA and casa_l5.texto() == antes
 
 
-def test_a_ponte_de_ponta_a_ponta_liga_o_jogo_da_lista_que_a_steam_nao_abriu(casa_l5: _Casa) -> None:
+def test_a_ponte_de_ponta_a_ponta_liga_o_jogo_da_lista_que_a_steam_nao_abriu(casa_l5):
     casa_l5.instala_o_jogo_novo()
     status, _, detalhe = ponte.garantir_ponte(
         casa_l5.home, allowlist=[NOVO], config_home=casa_l5.config)
@@ -1498,9 +1418,7 @@ def test_a_ponte_de_ponta_a_ponta_liga_o_jogo_da_lista_que_a_steam_nao_abriu(cas
     assert viva is not None and viva.chaves[NOVO][0].strip() == ponte.LIGADO
 
 
-def test_o_guarda_acorda_o_vigia_primeiro_em_toda_passada_do_reparo(
-    casa_l5: _Casa, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_o_guarda_acorda_o_vigia_primeiro_em_toda_passada_do_reparo(casa_l5, capsys):
     assert sdw.main(["--reparar"]) == 0
     assert "vigia do jogo novo: escrito" in capsys.readouterr().out
     assert f"userdata/{CONTA}/config/localconfig.vdf" in casa_l5.dropin()
@@ -1587,19 +1505,19 @@ def _carona_l6(tmp_path: Path, amb: Path) -> tuple[str, ...]:
 
 
 @pytest.mark.usefixtures("_lar_l6")
-def test_a_carona_leva_o_ambiente_a_copia_do_jogo(tmp_path: Path) -> None:
+def test_a_carona_leva_o_ambiente_a_copia_do_jogo(tmp_path):
     copia = _heroic_l6()
     _carona_l6(tmp_path, _ponte(tmp_path))
     pares = _pares(copia)
     for chave, valor in (_MHWILDS, _SONY, _ACELEROMETRO, _IGNORE, _HIDRAW):
-        assert pares.get(chave) == valor, (chave, pares)
+        assert pares.get(chave) == valor
     assert pares["__GL_SHADER_DISK_CACHE"] == "0", (
         "o cache de shader é escolha do usuário PARA AQUELE JOGO, e a carona o trocou")
     assert pares["MANGOHUD"] == "1"
 
 
 @pytest.mark.usefixtures("_lar_l6")
-def test_no_modo_nativo_o_ignore_sai_da_copia(tmp_path: Path) -> None:
+def test_no_modo_nativo_o_ignore_sai_da_copia(tmp_path):
     copia = _heroic_l6()
     _carona_l6(tmp_path, _ponte(tmp_path))
     assert _IGNORE[0] in _pares(copia)
@@ -1608,7 +1526,7 @@ def test_no_modo_nativo_o_ignore_sai_da_copia(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("_lar_l6")
-def test_o_jogo_sem_lista_propria_segue_a_global(tmp_path: Path) -> None:
+def test_o_jogo_sem_lista_propria_segue_a_global(tmp_path):
     copia = _heroic_l6(copia=None)
     copia.parent.mkdir(parents=True)
     copia.write_text(json.dumps({_APP: {}, "version": "v0", "explicit": True}))
@@ -1617,18 +1535,18 @@ def test_o_jogo_sem_lista_propria_segue_a_global(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("_lar_l6")
-def test_o_uninstall_tira_da_copia_o_que_a_carona_pos(tmp_path: Path) -> None:
+def test_o_uninstall_tira_da_copia_o_que_a_carona_pos(tmp_path):
     copia = _heroic_l6()
     amb = _ponte(tmp_path)
     _carona_l6(tmp_path, amb)
     cpe.desfazer_as_estradas([amb], Path.home())
     pares = _pares(copia)
-    assert not {_MHWILDS[0], _SONY[0], _ACELEROMETRO[0], _IGNORE[0]} & set(pares), pares
+    assert not {_MHWILDS[0], _SONY[0], _ACELEROMETRO[0], _IGNORE[0]} & set(pares)
     assert pares.get("MANGOHUD") == "1"
 
 
 @pytest.mark.usefixtures("_lar_l6")
-def test_a_copia_do_excluido_nem_e_reescrita(tmp_path: Path) -> None:
+def test_a_copia_do_excluido_nem_e_reescrita(tmp_path):
     copia = _heroic_l6()
     amb = _ponte(tmp_path)
     assert antiga.adicionar(_CHAVE, lancador="heroic", nome="Guardiões") == "adicionado"
@@ -1638,11 +1556,11 @@ def test_a_copia_do_excluido_nem_e_reescrita(tmp_path: Path) -> None:
     marcado = copia.stat().st_mtime_ns
     _carona_l6(tmp_path, amb)
     assert copia.read_text() == texto
-    assert copia.stat().st_mtime_ns == marcado, "a cópia do jogo excluído foi regravada"
+    assert copia.stat().st_mtime_ns == marcado
 
 
 @pytest.mark.usefixtures("_lar_l6")
-def test_onde_falta_mede_a_copia_e_nao_so_a_global(tmp_path: Path) -> None:
+def test_onde_falta_mede_a_copia_e_nao_so_a_global(tmp_path):
     _heroic_l6()
     amb = _ponte(tmp_path)
     (Path.home() / ".var/app/com.heroicgameslauncher.hgl/config/heroic/config.json").write_text(
@@ -1658,7 +1576,7 @@ def test_onde_falta_mede_a_copia_e_nao_so_a_global(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("_lar_l6")
-def test_o_excluido_nao_conta_como_falta(tmp_path: Path) -> None:
+def test_o_excluido_nao_conta_como_falta(tmp_path):
     _heroic_l6()
     amb = _ponte(tmp_path)
     _carona_l6(tmp_path, amb)
@@ -1669,8 +1587,7 @@ def test_o_excluido_nao_conta_como_falta(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("_lar_l6")
-def test_onde_falta_mede_a_caixa_do_emulador(tmp_path: Path,
-                                            monkeypatch: pytest.MonkeyPatch) -> None:
+def test_onde_falta_mede_a_caixa_do_emulador(tmp_path, monkeypatch):
     from tests.unit.as_caixas_das_extensoes import ligar
 
     ligar(monkeypatch)
@@ -1693,11 +1610,11 @@ def test_onde_falta_mede_a_caixa_do_emulador(tmp_path: Path,
     override.write_text("[Environment]\n")
     antiga.adicionar("emulador:retroarch", lancador="retroarch", nome="RetroArch — todos os jogos",
                      janelas=("org.libretro.RetroArch", "retroarch", "com.libretro.RetroArch"))
-    assert falta() == (), "a caixa excluída contou como falta"
+    assert falta() == ()
 
 
 @pytest.mark.usefixtures("_lar_l6")
-def test_sem_a_ponte_nao_ha_o_que_cobrar(tmp_path: Path) -> None:
+def test_sem_a_ponte_nao_ha_o_que_cobrar(tmp_path):
     copia = _heroic_l6(copia=None)
     copia.parent.parent.joinpath("config.json").write_text("{ torto")
     assert cpe.onde_falta_o_ambiente("heroic", ("com.heroicgameslauncher.hgl",),
@@ -1706,7 +1623,7 @@ def test_sem_a_ponte_nao_ha_o_que_cobrar(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("_lar_l6")
-def test_o_cartao_diz_onde_o_ambiente_falta() -> None:
+def test_o_cartao_diz_onde_o_ambiente_falta():
     from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
 
     heroic = next(x for x in desenho.SEM_FONTE if x.chave == "heroic")
@@ -1726,8 +1643,7 @@ def test_o_cartao_diz_onde_o_ambiente_falta() -> None:
 
 
 @pytest.mark.usefixtures("_lar_l6")
-def test_a_vigia_pergunta_ao_dono_da_estrada(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_vigia_pergunta_ao_dono_da_estrada(tmp_path, monkeypatch):
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("importa `interface.pacotes`, que carrega o GTK")
@@ -1788,8 +1704,8 @@ def _da_receita(texto: str) -> list[str]:
 
 
 def test_o_jogo_sem_perfil_depois_de_um_jogo_em_xbox_nao_traz_o_hidapi_desligado(
-    sem_escrevente: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    sem_escrevente, tmp_path, monkeypatch
+):
     _a_mesa_do_lancamento(
         tmp_path, monkeypatch,
         _perfil(APPID, ProfileModeConfig(kind="gamepad", gamepad_flavor="xbox")),
@@ -1798,13 +1714,13 @@ def test_o_jogo_sem_perfil_depois_de_um_jogo_em_xbox_nao_traz_o_hidapi_desligado
     _marker(tmp_path)
     le.o_ambiente_no_status(daemon, {"appid": APPID})
     daemon.o_fio_entrega()
-    assert daemon._gamepad_device.flavor == "xbox", "premissa: o jogo anterior vestiu o Xbox"
+    assert daemon._gamepad_device.flavor == "xbox"
     outro = APPID + 1
     (tmp_path / "last_run").write_text(
         f"appid={outro}\nepoch={int(time.time()) + 1}\npid=1\n", encoding="utf-8")
     linhas = le.o_ambiente_no_status(daemon, {"appid": outro})["ambiente"]["linhas"]
-    assert linhas, "o jogo sem perfil ficou sem ambiente"
-    assert "SDL_JOYSTICK_HIDAPI=0" not in linhas, f"o jogo sem perfil herdou o Xbox: {linhas}"
+    assert linhas
+    assert "SDL_JOYSTICK_HIDAPI=0" not in linhas
 
 
 def _a_peca(lar: Path) -> None:
@@ -1841,8 +1757,8 @@ def _o_wrapper(runtime: Path, state_home: Path) -> tuple[subprocess.CompletedPro
 
 
 def test_a_receita_nova_chega_ao_jogo_pela_resposta_com_o_arquivo_velho_em_disco(
-    sem_escrevente: None, runtime: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    sem_escrevente, runtime, tmp_path, monkeypatch
+):
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
     from hefesto_dualsense4unix.daemon.state_store import StateStore
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
@@ -1868,11 +1784,11 @@ def test_a_receita_nova_chega_ao_jogo_pela_resposta_com_o_arquivo_velho_em_disco
         feito, gasto = _o_wrapper(runtime, state_home)
     finally:
         no_ar.parar()
-    assert feito.returncode == 0, feito.stderr
+    assert feito.returncode == 0
     dll, _, pasta = feito.stdout.partition("|")
-    assert dll == _NOVA, f"o jogo recebeu a receita do arquivo velho: {feito.stdout}"
-    assert pasta.endswith("/hefesto-dualsense4unix/wine"), feito.stdout
-    assert gasto < TETO_S, f"o lançamento esperou {gasto:.2f} s"
+    assert dll == _NOVA
+    assert pasta.endswith("/hefesto-dualsense4unix/wine")
+    assert gasto < TETO_S
 
 
 _OS_JOGOS = {
@@ -1896,8 +1812,8 @@ def _perfil(appid: int, mode: ProfileModeConfig | None) -> Profile:
 
 @pytest.mark.parametrize("flavor", ["dualsense", "xbox"])
 def test_para_todo_appid_o_arquivo_e_a_resposta_dizem_as_mesmas_linhas(
-    flavor: str, sem_escrevente: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    flavor, sem_escrevente, tmp_path, monkeypatch
+):
     _a_mesa_do_lancamento(tmp_path, monkeypatch, None, em_disco=[], lenta_s=0.0)  # type: ignore[arg-type]
     perfis = [(appid, _perfil(appid, modo)) for appid, modo in _OS_JOGOS.items()]
     monkeypatch.setattr(le, "_steam_profiles", lambda _daemon: perfis)
@@ -1915,10 +1831,10 @@ def test_para_todo_appid_o_arquivo_e_a_resposta_dizem_as_mesmas_linhas(
             escritos += 1
         texto = arquivo.read_text(encoding="utf-8")
         resposta = le.ambiente_do_lancamento(daemon, appid)
-        assert resposta["linhas"] == _do_ambiente(texto), (appid, resposta, texto)
-        assert resposta["receita"] == _da_receita(texto), (appid, resposta, texto)
+        assert resposta["linhas"] == _do_ambiente(texto)
+        assert resposta["receita"] == _da_receita(texto)
 
-    assert escritos >= 3, f"só {escritos} arquivos de jogo: a régua não cobre os ramos"
+    assert escritos >= 3
 
 
 def test_as_copias_da_lista_de_variaveis_seguem_a_fonte():
@@ -2037,9 +1953,7 @@ def _avisos(espiao: _Espiao) -> list[dict[str, Any]]:
     return [kw for nome, kw in espiao.eventos if nome == "launch_env_mudou_depois_do_exec"]
 
 
-def test_as_17h33_o_servico_reiniciado_nao_acusa_o_que_o_jogo_nao_recebeu(
-    lar_l8: Path, espiao: _Espiao
-) -> None:
+def test_as_17h33_o_servico_reiniciado_nao_acusa_o_que_o_jogo_nao_recebeu(lar_l8, espiao):
     _jogo_aberto(lar_l8)
     antigo = _daemon(vpads=1, fisicos=3)
     le.materialize_launch_env(antigo)
@@ -2053,12 +1967,12 @@ def test_as_17h33_o_servico_reiniciado_nao_acusa_o_que_o_jogo_nao_recebeu(
     _mesa_de(novo, vpads=1, fisicos=2)
     _sossegar(novo)
 
-    assert _avisos(espiao) == [], "o aviso saiu sobre um recibo de antes de os controles voltarem"
+    assert _avisos(espiao) == []
 
 
 def test_as_17h29_a_entrega_sem_cobertura_nao_passa_calada_pela_materializacao_do_meio(
-    lar_l8: Path, espiao: _Espiao
-) -> None:
+    lar_l8, espiao
+):
     _jogo_aberto(lar_l8)
     mesa = _daemon(vpads=1, fisicos=3)
     le.materialize_launch_env(mesa)
@@ -2078,8 +1992,8 @@ def test_as_17h29_a_entrega_sem_cobertura_nao_passa_calada_pela_materializacao_d
     "fonte_velha", [None, "arquivo"], ids=["sem fonte", "fonte do jogo de antes"]
 )
 def test_as_17h29_com_a_fonte_chegando_depois_do_sossego_o_aviso_ainda_sai(
-    lar_l8: Path, espiao: _Espiao, fonte_velha: str | None
-) -> None:
+    lar_l8, espiao, fonte_velha
+):
     epoch = _jogo_aberto(lar_l8, fonte=None)
     if fonte_velha is not None:
         (lar_l8 / "fonte_do_ambiente").write_text(
@@ -2095,7 +2009,7 @@ def test_as_17h29_com_a_fonte_chegando_depois_do_sossego_o_aviso_ainda_sai(
     _sossegar(mesa)
     assert _avisos(espiao) == []
     prazo = mesa._launch_env_sossego_em
-    assert prazo is not None, "o sossego desistiu antes de o wrapper dizer de onde veio a env"
+    assert prazo is not None
 
     _jogo_aberto(lar_l8, epoch=epoch)
     le.rematerializar_se_sossegou(mesa, agora=prazo)
@@ -2105,7 +2019,7 @@ def test_as_17h29_com_a_fonte_chegando_depois_do_sossego_o_aviso_ainda_sai(
     assert (avisos[0]["cobertura_entregue"], avisos[0]["cobertura_agora"]) == (False, True)
 
 
-def test_sem_fonte_no_prazo_o_sossego_para_de_perguntar(lar_l8: Path, espiao: _Espiao) -> None:
+def test_sem_fonte_no_prazo_o_sossego_para_de_perguntar(lar_l8, espiao):
     _jogo_aberto(lar_l8, fonte=None)
     mesa = _daemon(vpads=1, fisicos=3)
     le.ambiente_do_lancamento(mesa, APPID_L8)
@@ -2121,9 +2035,7 @@ def test_sem_fonte_no_prazo_o_sossego_para_de_perguntar(lar_l8: Path, espiao: _E
 
 
 @pytest.mark.parametrize("reiniciado", [False, True], ids=["mesmo processo", "serviço reiniciado"])
-def test_a_entrega_coberta_que_perde_a_cobertura_com_o_jogo_vivo_avisa(
-    lar_l8: Path, espiao: _Espiao, reiniciado: bool
-) -> None:
+def test_a_entrega_coberta_que_perde_a_cobertura_com_o_jogo_vivo_avisa(lar_l8, espiao, reiniciado):
     _jogo_aberto(lar_l8)
     mesa = _daemon(vpads=3, fisicos=3)
     le.materialize_launch_env(mesa)
@@ -2143,9 +2055,7 @@ def test_a_entrega_coberta_que_perde_a_cobertura_com_o_jogo_vivo_avisa(
     assert avisos[0]["fisicos"] == 4
 
 
-def test_o_aviso_sai_uma_vez_por_mudanca_e_a_volta_ao_acordo_rearma(
-    lar_l8: Path, espiao: _Espiao
-) -> None:
+def test_o_aviso_sai_uma_vez_por_mudanca_e_a_volta_ao_acordo_rearma(lar_l8, espiao):
     _jogo_aberto(lar_l8)
     mesa = _daemon(vpads=3, fisicos=3)
     le.materialize_launch_env(mesa)
@@ -2167,7 +2077,7 @@ def test_o_aviso_sai_uma_vez_por_mudanca_e_a_volta_ao_acordo_rearma(
     "caso", ["sem_registro", "epoch_de_outro_lancamento", "fonte_arquivo", "fonte_nenhuma",
              "sem_fonte"],
 )
-def test_sem_registro_da_sessao_nao_ha_aviso(lar_l8: Path, espiao: _Espiao, caso: str) -> None:
+def test_sem_registro_da_sessao_nao_ha_aviso(lar_l8, espiao, caso):
     epoch = _jogo_aberto(lar_l8)
     mesa = _daemon(vpads=3, fisicos=3)
     le.materialize_launch_env(mesa)
@@ -2191,7 +2101,7 @@ def test_sem_registro_da_sessao_nao_ha_aviso(lar_l8: Path, espiao: _Espiao, caso
 
 
 @pytest.mark.parametrize("lado", ["entrega", "mesa"])
-def test_fisicos_zero_em_um_dos_lados_e_nao_sei(lar_l8: Path, espiao: _Espiao, lado: str) -> None:
+def test_fisicos_zero_em_um_dos_lados_e_nao_sei(lar_l8, espiao, lado):
     _jogo_aberto(lar_l8)
     if lado == "entrega":
         mesa = _daemon(vpads=1, fisicos=0)
@@ -2207,9 +2117,7 @@ def test_fisicos_zero_em_um_dos_lados_e_nao_sei(lar_l8: Path, espiao: _Espiao, l
     assert _avisos(espiao) == []
 
 
-def test_co_op_desligado_com_dois_fisicos_e_um_vpad_nao_avisa_nada(
-    lar_l8: Path, espiao: _Espiao
-) -> None:
+def test_co_op_desligado_com_dois_fisicos_e_um_vpad_nao_avisa_nada(lar_l8, espiao):
     _jogo_aberto(lar_l8)
     mesa = _daemon(vpads=1, fisicos=2, coop=False)
     le.materialize_launch_env(mesa)
@@ -2224,8 +2132,8 @@ def test_co_op_desligado_com_dois_fisicos_e_um_vpad_nao_avisa_nada(
 @pytest.mark.parametrize("flavor", ["dualsense", "xbox", "nintendo"])
 @pytest.mark.parametrize("fisicos", [2, 3, MAX_FISICOS])
 def test_vale_para_toda_mascara_e_para_dois_tres_e_quatro_controles_no_cabo_e_no_radio(
-    lar_l8: Path, espiao: _Espiao, flavor: str, fisicos: int
-) -> None:
+    lar_l8, espiao, flavor, fisicos
+):
     _jogo_aberto(lar_l8)
     mesa = _daemon(vpads=1, fisicos=fisicos, flavor=flavor)
     le.materialize_launch_env(mesa)
@@ -2241,7 +2149,7 @@ def test_vale_para_toda_mascara_e_para_dois_tres_e_quatro_controles_no_cabo_e_no
     assert (avisos[0]["cobertura_entregue"], avisos[0]["cobertura_agora"]) == (False, True)
 
 
-def test_a_entrega_vai_ao_arquivo_e_volta_igual(lar_l8: Path, espiao: _Espiao) -> None:
+def test_a_entrega_vai_ao_arquivo_e_volta_igual(lar_l8, espiao):
     epoch = _jogo_aberto(lar_l8)
     mesa = _daemon(vpads=2, fisicos=3)
 
@@ -2251,7 +2159,7 @@ def test_a_entrega_vai_ao_arquivo_e_volta_igual(lar_l8: Path, espiao: _Espiao) -
     assert le.read_a_fonte(lar_l8) == (APPID_L8, "daemon", epoch)
 
 
-def test_a_entrega_de_outro_jogo_nao_vira_registro(lar_l8: Path, espiao: _Espiao) -> None:
+def test_a_entrega_de_outro_jogo_nao_vira_registro(lar_l8, espiao):
     _jogo_aberto(lar_l8)
     mesa = _daemon(vpads=1, fisicos=3)
 
@@ -2339,31 +2247,30 @@ def _lancar(casa_l9: SimpleNamespace, extra: dict[str, str]) -> str:
     feito = subprocess.run(
         ["sh", str(_WRAPPER_L9), "sh", "-c", _SONDA], env={**casa_l9.env, **extra},
         capture_output=True, text=True, timeout=15, check=False)
-    assert feito.returncode == 0, feito.stderr
+    assert feito.returncode == 0
     return feito.stdout.strip()
 
 
-def test_a_identidade_tem_uma_forma_so() -> None:
+def test_a_identidade_tem_uma_forma_so():
     assert le.jogo_de_fora("azahar", "zelda-oot.3ds") == JOGO
     for mod_id, chave in (("Azahar", "x"), ("azahar", "a/b"), ("azahar", "../x"),
                           ("azahar", "a:b"), ("azahar", ".oculto"), ("azahar", "a\nb"),
                           ("azahar", "x" * 121), ("a" * 33, "x"), ("azahar", "")):
-        assert le.jogo_de_fora(mod_id, chave) is None, (mod_id, chave)
+        assert le.jogo_de_fora(mod_id, chave) is None
 
 
-def test_o_jogo_da_extensao_pede_o_ambiente_da_chave_e_nasce_com_o_do_modo(
-        casa_l9: SimpleNamespace) -> None:
+def test_o_jogo_da_extensao_pede_o_ambiente_da_chave_e_nasce_com_o_do_modo(casa_l9):
     saida = _lancar(casa_l9, {"HEFESTO_JOGO": JOGO})
     assert casa_l9.servico.pedidos[0] == {"jogo": JOGO}
-    assert saida == "IGNORE=0x054c/0x0ce6|HIDAPI=|JOGO=", "a identidade passou adiante, ao jogo"
+    assert saida == "IGNORE=0x054c/0x0ce6|HIDAPI=|JOGO="
 
 
-def test_o_arquivo_da_chave_vence_o_padrao(casa_l9: SimpleNamespace) -> None:
+def test_o_arquivo_da_chave_vence_o_padrao(casa_l9):
     (casa_l9.pasta / f"{JOGO}.env").write_text("SDL_JOYSTICK_HIDAPI=0\n", encoding="utf-8")
     assert _lancar(casa_l9, {"HEFESTO_JOGO": JOGO}) == "IGNORE=|HIDAPI=0|JOGO="
 
 
-def test_sem_nenhuma_das_duas_sai_como_hoje(casa_l9: SimpleNamespace) -> None:
+def test_sem_nenhuma_das_duas_sai_como_hoje(casa_l9):
     assert _lancar(casa_l9, {}) == "IGNORE=|HIDAPI=|JOGO="
     assert casa_l9.servico.pedidos == []
 
@@ -2373,17 +2280,17 @@ def test_sem_nenhuma_das_duas_sai_como_hoje(casa_l9: SimpleNamespace) -> None:
     "jogo:azahar:.oculto", "jogo:azahar:", "jogo::x", "steam_app_1", "jogo:azahar:a b",
     "jogo:" + "a" * 33 + ":x", "jogo:azahar:" + "x" * 121,
 ])
-def test_a_identidade_torta_nao_pede_nada(casa_l9: SimpleNamespace, torta: str) -> None:
+def test_a_identidade_torta_nao_pede_nada(casa_l9, torta):
     assert _lancar(casa_l9, {"HEFESTO_JOGO": torta}).startswith("IGNORE=|HIDAPI=|")
     assert casa_l9.servico.pedidos == []
 
 
-def test_a_steam_vence_a_identidade_da_extensao(casa_l9: SimpleNamespace) -> None:
+def test_a_steam_vence_a_identidade_da_extensao(casa_l9):
     _lancar(casa_l9, {"SteamAppId": "42", "HEFESTO_JOGO": JOGO})
     assert casa_l9.servico.pedidos[0] == {"appid": 42}
 
 
-def test_a_lista_de_exclusao_e_a_memoria_leem_a_mesma_chave(casa_l9: SimpleNamespace) -> None:
+def test_a_lista_de_exclusao_e_a_memoria_leem_a_mesma_chave(casa_l9):
     config = Path(casa_l9.env["XDG_CONFIG_HOME"]) / "hefesto-dualsense4unix"
     config.mkdir(parents=True)
     (config / "lista_de_exclusao.json").write_text(
@@ -2392,8 +2299,7 @@ def test_a_lista_de_exclusao_e_a_memoria_leem_a_mesma_chave(casa_l9: SimpleNames
     assert casa_l9.servico.pedidos == []
 
 
-def test_o_lancador_abrir_entrega_a_chave_ao_hefesto_launch(
-        casa_l9: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_lancador_abrir_entrega_a_chave_ao_hefesto_launch(casa_l9, monkeypatch):
     casa_de_mentira = Path(casa_l9.env["HOME"])
     wrapper = casa_de_mentira / WRAPPER_HOME_RELPATH
     wrapper.parent.mkdir(parents=True)
@@ -2419,10 +2325,10 @@ def test_o_lancador_abrir_entrega_a_chave_ao_hefesto_launch(
     assert saidas == ["IGNORE=0x054c/0x0ce6|HIDAPI=|JOGO="]
     casa_l9.servico.pedidos.clear()
     porta_mod.abrir_pelo_lancador("azahar", ["true"], "a/b")
-    assert casa_l9.servico.pedidos == [], "a chave torta abriu com a identidade velha do serviço"
+    assert casa_l9.servico.pedidos == []
 
 
-def test_a_porta_entrega_a_chave_do_jogo_ao_abridor(lancador: str) -> None:
+def test_a_porta_entrega_a_chave_do_jogo_ao_abridor(lancador):
     pedidos: list[tuple[str, list[str], str]] = []
 
     def abridor(mod_id: str, argv: Sequence[str], chave: str = "") -> str:
@@ -2541,7 +2447,7 @@ _PID_0DF2 = b"\xf2\x0d"
 
 
 class TestAsCategoriasDizemOVeredito:
-    def test_os_tres_vereditos_saem_certos_com_a_fonte(self, tmp_path: Path) -> None:
+    def test_os_tres_vereditos_saem_certos_com_a_fonte(self, tmp_path):
         raiz = _steam_de_mentira(tmp_path, {})
         achadas = fd.declaracoes_do_cache(
             raiz / "appcache" / "appinfo.vdf",
@@ -2562,13 +2468,13 @@ class TestAsCategoriasDizemOVeredito:
         assert fichas[_SEM_NADA].veredito == fd.NAO_SEI
         assert fichas[_SEM_NADA].fontes == ()
 
-    def test_o_layout_do_dualsense_sozinho_ja_preve_a_traducao(self, tmp_path: Path) -> None:
+    def test_o_layout_do_dualsense_sozinho_ja_preve_a_traducao(self, tmp_path):
         decl = fd.DeclaracaoDaSteam(layouts=("controller_ps5",))
         assert fd.montar_ficha("1", decl).veredito == fd.PREVE_TRADUCAO
         outro = fd.DeclaracaoDaSteam(layouts=("controller_neptune", "controller_ps4"))
         assert fd.montar_ficha("1", outro).veredito == fd.NAO_SEI
 
-    def test_a_declaracao_le_o_que_o_desenvolvedor_registrou(self, tmp_path: Path) -> None:
+    def test_a_declaracao_le_o_que_o_desenvolvedor_registrou(self, tmp_path):
         raiz = _steam_de_mentira(tmp_path, {})
         achadas = fd.declaracoes_do_cache(
             raiz / "appcache" / "appinfo.vdf", [_TRADUCAO, _DUALSENSE]
@@ -2579,9 +2485,7 @@ class TestAsCategoriasDizemOVeredito:
         assert achadas[_TRADUCAO].layouts == ("controller_neptune", "controller_ps5")
         assert not achadas[_TRADUCAO].questionario_respondido
 
-    def test_cache_ilegivel_nao_inventa_declaracao(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_cache_ilegivel_nao_inventa_declaracao(self, tmp_path, monkeypatch):
         quebrado = tmp_path / "appinfo"
         quebrado.write_bytes(b"\x00" * 40)
         assert fd.declaracoes_do_cache(quebrado, ["1"]) is None
@@ -2597,7 +2501,7 @@ class TestAsCategoriasDizemOVeredito:
 
 
 class TestOBinarioDiz:
-    def test_a_biblioteca_sony_no_executavel_basta_sem_a_steam(self, tmp_path: Path) -> None:
+    def test_a_biblioteca_sony_no_executavel_basta_sem_a_steam(self, tmp_path):
         pasta = tmp_path / "jogo"
         pasta.mkdir()
         (pasta / "Jogo.exe").write_bytes(b"MZ" + b"\0" * 64 + b"WinDualShock" + b"\0" * 64)
@@ -2607,13 +2511,13 @@ class TestOBinarioDiz:
         assert ficha.veredito == fd.ENTENDE_DUALSENSE
         assert "WinDualShock" in ficha.fontes[0]
 
-    def test_a_grafia_em_utf16_tambem_conta(self, tmp_path: Path) -> None:
+    def test_a_grafia_em_utf16_tambem_conta(self, tmp_path):
         pasta = tmp_path / "jogo"
         pasta.mkdir()
         (pasta / "Jogo.exe").write_bytes(b"MZ" + "libscepad.dll".encode("utf-16-le") + b"\0" * 8)
         assert fd.examinar_o_binario(pasta).sony == ("libScePad",)
 
-    def test_a_dll_da_sony_ao_lado_do_executavel_conta(self, tmp_path: Path) -> None:
+    def test_a_dll_da_sony_ao_lado_do_executavel_conta(self, tmp_path):
         pasta = tmp_path / "jogo"
         (pasta / "retail").mkdir(parents=True)
         (pasta / "Jogo.exe").write_bytes(b"MZ" + b"\0" * 64)
@@ -2622,7 +2526,7 @@ class TestOBinarioDiz:
         assert "libScePad" in sinais.sony
         assert fd.montar_ficha("1", None, sinais).veredito == fd.ENTENDE_DUALSENSE
 
-    def test_o_xinput_sozinho_nao_entende_nada(self, tmp_path: Path) -> None:
+    def test_o_xinput_sozinho_nao_entende_nada(self, tmp_path):
         pasta = tmp_path / "jogo"
         pasta.mkdir()
         (pasta / "Jogo.exe").write_bytes(b"MZ" + b"XINPUT1_4.dll" + b"\0" * 64)
@@ -2630,7 +2534,7 @@ class TestOBinarioDiz:
         assert sinais.sony == ()
         assert fd.montar_ficha("1", None, sinais).veredito == fd.NAO_SEI
 
-    def test_nenhum_par_de_modelos_gera_aviso(self, tmp_path: Path) -> None:
+    def test_nenhum_par_de_modelos_gera_aviso(self, tmp_path):
         so_ce6 = tmp_path / "a"
         so_ce6.mkdir()
         (so_ce6 / "A.exe").write_bytes(b"MZ" + b"\0" * 9 + _VID + _PID_0CE6 + b"\0" * 20)
@@ -2650,13 +2554,13 @@ class TestOBinarioDiz:
         assert b.binario.pids == ("0ce6", "0df2") and b.avisos == ()
         assert c.binario.pids == ("0df2",) and c.avisos == ()
 
-    def test_o_vid_longe_do_pid_nao_conta(self, tmp_path: Path) -> None:
+    def test_o_vid_longe_do_pid_nao_conta(self, tmp_path):
         pasta = tmp_path / "jogo"
         pasta.mkdir()
         (pasta / "Jogo.exe").write_bytes(b"MZ" + _VID + b"\0" * 64 + _PID_0CE6)
         assert fd.examinar_o_binario(pasta).pids == ()
 
-    def test_o_manifesto_gdk_entra_na_ficha(self, tmp_path: Path) -> None:
+    def test_o_manifesto_gdk_entra_na_ficha(self, tmp_path):
         pasta = tmp_path / "jogo"
         pasta.mkdir()
         (pasta / "Jogo.exe").write_bytes(b"MZ")
@@ -2681,7 +2585,7 @@ class TestOProntuarioMostraAFicha:
         )
         return levantar_censo(casa, allowlist=[], pontes={})
 
-    def test_cada_jogo_ganha_a_ficha_com_a_fonte(self, tmp_path: Path) -> None:
+    def test_cada_jogo_ganha_a_ficha_com_a_fonte(self, tmp_path):
         por_appid = {j.appid: j for j in self._censo(tmp_path).jogos}
         vereditos = {a: j.declarado.veredito for a, j in por_appid.items() if j.declarado}
         assert vereditos == {
@@ -2694,13 +2598,13 @@ class TestOProntuarioMostraAFicha:
         assert saida["declarado"]["veredito"] == fd.ENTENDE_DUALSENSE
         assert saida["declarado"]["pids"] == ["0CE6"]
 
-    def test_a_ficha_nao_mexe_no_veredito_de_impedimento(self, tmp_path: Path) -> None:
+    def test_a_ficha_nao_mexe_no_veredito_de_impedimento(self, tmp_path):
         for jogo in self._censo(tmp_path).jogos:
             sem_ficha = type(jogo)(**{**jogo.__dict__, "declarado": None})
             assert jogo.veredito == sem_ficha.veredito
             assert [e.chave for e in jogo.estorvos] == [e.chave for e in sem_ficha.estorvos]
 
-    def test_a_varredura_rapida_le_a_steam_e_nao_o_binario(self, tmp_path: Path) -> None:
+    def test_a_varredura_rapida_le_a_steam_e_nao_o_binario(self, tmp_path):
         casa = tmp_path / "casa"
         casa.mkdir()
         _steam_de_mentira(casa, {_SO_SUPORTE: {"Jogo.exe": b"MZ" + b"WinDualShock"}})
@@ -2709,7 +2613,7 @@ class TestOProntuarioMostraAFicha:
         assert not jogo.declarado.binario.examinado
         assert jogo.declarado.veredito == fd.SO_XBOX_DECLARADO
 
-    def test_a_tabela_mostra_a_ficha_sem_aviso_de_modelo(self, tmp_path: Path) -> None:
+    def test_a_tabela_mostra_a_ficha_sem_aviso_de_modelo(self, tmp_path):
         texto = _tabela(self._censo(tmp_path))
         assert "declara" in texto.splitlines()[0]
         assert "O que cada jogo declara sobre controle:" in texto
@@ -2721,9 +2625,7 @@ class TestACapaDaSteam:
     def _ficha(self, **campos: object) -> fd.FichaDeclarada:
         return fd.montar_ficha("1", fd.DeclaracaoDaSteam(**campos))  # type: ignore[arg-type]
 
-    def test_sem_dualsense_declarado_e_com_o_steam_input_desligado_a_capa_se_explica(
-        self,
-    ) -> None:
+    def test_sem_dualsense_declarado_e_com_o_steam_input_desligado_a_capa_se_explica(self):
         ficha = self._ficha(
             categorias=frozenset({18}), controller_support="partial", questionario_respondido=True
         )
@@ -2733,7 +2635,7 @@ class TestACapaDaSteam:
         assert "não declarou DualSense" in texto
         assert "desligado pelo Hefesto" in texto
 
-    def test_o_binario_sony_entra_na_explicacao(self) -> None:
+    def test_o_binario_sony_entra_na_explicacao(self):
         ficha = fd.montar_ficha(
             "1",
             fd.DeclaracaoDaSteam(
@@ -2745,24 +2647,24 @@ class TestACapaDaSteam:
         texto = fd.explicar_a_capa(ficha, steam_input_ligado=False, ps_support_global="0")
         assert texto is not None and "biblioteca Sony" in texto
 
-    def test_jogo_que_declara_o_dualsense_nao_tem_o_que_explicar(self) -> None:
+    def test_jogo_que_declara_o_dualsense_nao_tem_o_que_explicar(self):
         ficha = self._ficha(
             categorias=frozenset({28, 57}), controller_support="full", questionario_respondido=True
         )
         assert fd.explicar_a_capa(ficha, steam_input_ligado=False, ps_support_global="0") is None
 
-    def test_steam_input_ligado_tambem_nao(self) -> None:
+    def test_steam_input_ligado_tambem_nao(self):
         ficha = self._ficha(
             categorias=frozenset({28}), controller_support="full", questionario_respondido=True
         )
         assert fd.explicar_a_capa(ficha, steam_input_ligado=True, ps_support_global="0") is None
 
-    def test_sem_questionario_a_capa_diz_desconhecido(self) -> None:
+    def test_sem_questionario_a_capa_diz_desconhecido(self):
         ficha = self._ficha(categorias=frozenset({28}), controller_support="full")
         texto = fd.explicar_a_capa(ficha, steam_input_ligado=False, ps_support_global="0")
         assert texto is not None and "Unknown Controller Support" in texto
 
-    def test_o_desligado_so_e_do_hefesto_quando_o_global_e_zero(self) -> None:
+    def test_o_desligado_so_e_do_hefesto_quando_o_global_e_zero(self):
         ficha = self._ficha(
             categorias=frozenset({28}), controller_support="full", questionario_respondido=True
         )
@@ -2771,7 +2673,7 @@ class TestACapaDaSteam:
 
 
 class TestAFichaNuncaTrocaAMascara:
-    def test_a_mascara_efetiva_nao_importa_a_ficha(self) -> None:
+    def test_a_mascara_efetiva_nao_importa_a_ficha(self):
         raiz = Path(_pacote.__file__).resolve().parents[1]
         codigo = (
             "import sys\n"
@@ -2788,7 +2690,7 @@ class TestAFichaNuncaTrocaAMascara:
             text=True,
             check=False,
         )
-        assert rodou.returncode == 0, rodou.stdout + rodou.stderr
+        assert rodou.returncode == 0
         fonte = (raiz / "hefesto_dualsense4unix/daemon/subsystems/external_mask.py").read_text(
             encoding="utf-8"
         )
@@ -2875,9 +2777,7 @@ def _so_as_modificacoes(a07_l11: ModuleType, monkeypatch: pytest.MonkeyPatch) ->
 
 
 @pytest.mark.usefixtures("_a_vigia_so_le_quando_a_regua_pede")
-def test_a_modificacao_ligada_vira_cartao_pelo_mesmo_procurador(
-    a07_l11: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
-) -> None:
+def test_a_modificacao_ligada_vira_cartao_pelo_mesmo_procurador(a07_l11, monkeypatch, tmp_path):
     exigir_caixa_do_bwrap()
     lg = _plantar(tmp_path)
     _no_xdg(monkeypatch, lg)
@@ -2885,10 +2785,9 @@ def test_a_modificacao_ligada_vira_cartao_pelo_mesmo_procurador(
     emulador = _emulador_no_path(monkeypatch, tmp_path)
 
     declarados = a07_l11._declarados()
-    assert [x.chave for x in declarados] == ["kytyps5"], (
-        f"a modificação ligada não chegou ao procurador: {declarados}")
+    assert [x.chave for x in declarados] == ["kytyps5"]
     onde = dict(a07_l11._onde_estao_os_lancadores(declarados))
-    assert onde["kytyps5"] == str(emulador), onde
+    assert onde["kytyps5"] == str(emulador)
 
     do_disco = desenho.medir_no_disco(tuple(onde.items()), declarados)
     lida = desenho.Leitura(declarados=declarados, onde_estao=tuple(onde.items()),
@@ -2896,31 +2795,25 @@ def test_a_modificacao_ligada_vira_cartao_pelo_mesmo_procurador(
     cartoes = {c.chave: c for c in desenho.cartoes(lida)}
     kyty = cartoes["kytyps5"]
     assert kyty.nome == "KytyPS5" and kyty.presente and kyty.selo == "localizado"
-    assert kyty.jogos == "2 jogos na biblioteca · 2 instalados", kyty.jogos
+    assert kyty.jogos == "2 jogos na biblioteca · 2 instalados"
     html = desenho.acoes_html(kyty)
-    assert desenho.REMOVER_ROTULO not in html, (
-        "o cartão da modificação ganhou o «Tirar daqui»: sair é desligá-la")
-    assert "odifica" not in kyty.nome + kyty.diz, (
-        "o cartão leva marca de modificação, e a escolha de 09/10 diz que não")
+    assert desenho.REMOVER_ROTULO not in html
+    assert "odifica" not in kyty.nome + kyty.diz
 
 
 @pytest.mark.usefixtures("_a_vigia_so_le_quando_a_regua_pede")
-def test_desligada_ou_sem_a_permissao_o_cartao_some(
-    a07_l11: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
-) -> None:
+def test_desligada_ou_sem_a_permissao_o_cartao_some(a07_l11, monkeypatch, tmp_path):
     _so_as_modificacoes(a07_l11, monkeypatch)
     for caso, kwargs in (("desligada", {"ligada": False}),
                          ("sem a permissão aceita", {"aceitas": ()})):
         lg = _plantar(tmp_path / caso.replace(" ", "-"), **kwargs)
         _no_xdg(monkeypatch, lg)
-        assert a07_l11._declarados() == (), f"{caso}: o cartão continuou"
+        assert a07_l11._declarados() == ()
         assert "kytyps5" not in [x.chave for x in desenho.procurados(a07_l11._declarados())]
 
 
 @pytest.mark.usefixtures("_a_vigia_so_le_quando_a_regua_pede")
-def test_bloco_torto_deixa_so_aquela_de_fora(
-    a07_l11: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
-) -> None:
+def test_bloco_torto_deixa_so_aquela_de_fora(a07_l11, monkeypatch, tmp_path):
     _so_as_modificacoes(a07_l11, monkeypatch)
     for bloco in (_bloco(cor="azul"), _bloco(comandos=[], atalhos=[]),
                   _bloco(titulo_do_jogo="(PPSA"),
@@ -2928,13 +2821,13 @@ def test_bloco_torto_deixa_so_aquela_de_fora(
                   _bloco(leitor={"executar": ["ler.py"], "prazo_s": 60})):
         lg = _plantar(tmp_path / str(abs(hash(json.dumps(bloco)))), bloco=bloco)
         _no_xdg(monkeypatch, lg)
-        assert a07_l11._declarados() == (), f"o bloco torto virou cartão: {bloco}"
+        assert a07_l11._declarados() == ()
     assert [x.chave for x in desenho.procurados(())] == [
-        x.chave for x in desenho.EMBUTIDOS], "sem modificação, a lista mudou"
+        x.chave for x in desenho.EMBUTIDOS]
 
 
 @pytest.mark.usefixtures("_a_vigia_so_le_quando_a_regua_pede")
-def test_a_modificacao_com_a_chave_de_fabrica_ensina_sem_dar_o_tirar() -> None:
+def test_a_modificacao_com_a_chave_de_fabrica_ensina_sem_dar_o_tirar():
     leitor = censo.LeitorPorProcesso("heroic", "Heroic", ("ler.py",), Path("/x"))
     ensino = desenho.SemCenso("heroic", "Outro nome", ("meu-heroic",), (),
                               janelas=("outra.janela",), leitor=leitor,
@@ -2948,20 +2841,16 @@ def test_a_modificacao_com_a_chave_de_fabrica_ensina_sem_dar_o_tirar() -> None:
 
 
 @pytest.mark.usefixtures("_a_vigia_so_le_quando_a_regua_pede")
-def test_as_janelas_medidas_sao_a_fabrica_mais_as_da_modificacao(
-    a07_l11: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
-) -> None:
+def test_as_janelas_medidas_sao_a_fabrica_mais_as_da_modificacao(a07_l11, monkeypatch, tmp_path):
     lg = _plantar(tmp_path, leitor="print('[]')\n")
     _no_xdg(monkeypatch, lg)
     _so_as_modificacoes(a07_l11, monkeypatch)
     a07_l11._ESCOLHA.limpar()
     a07_l11._ESCOLHA.modo = desenho.CRIAR_PERFIL
     jogos, janelas, emulador = a07_l11._jogos_para_escolher("kytyps5", "KytyPS5", None)
-    assert emulador and jogos[0].chave == "emulador:kytyps5", (
-        "sem jogo com o ID no título, o KytyPS5 fica na linha «todos os jogos», "
-        "que casa por janela")
+    assert emulador and jogos[0].chave == "emulador:kytyps5"
     assert "kyty_emulator" in janelas["emulador:kytyps5"]
-    assert not hasattr(a07_l11, "_JANELAS_MEDIDAS"), "o dicionário cravado voltou"
+    assert not hasattr(a07_l11, "_JANELAS_MEDIDAS")
 
 
 def _leitor(
@@ -2982,20 +2871,18 @@ def _leitor(
     ("import sys\nsys.exit(3)\n", "código 3"),
     ("import sys\nsys.stdout.write('[' + ' ' * (2 << 20) + ']')\n", "cabe"),
 ])
-def test_o_leitor_torto_nao_derruba_o_censo(tmp_path: Path, corpo: str, motivo: str) -> None:
+def test_o_leitor_torto_nao_derruba_o_censo(tmp_path, corpo, motivo):
     leitor = _leitor(tmp_path, corpo, prazo=0.8)
     antes = time.monotonic()
     biblioteca = censo.ler_por_processo(leitor, bwrap=False)
-    assert time.monotonic() - antes < 4.0, "o prazo não segurou o leitor"
-    assert biblioteca.estado == censo.ILEGIVEL, biblioteca
-    assert motivo in biblioteca.erros[0], biblioteca.erros
+    assert time.monotonic() - antes < 4.0
+    assert biblioteca.estado == censo.ILEGIVEL
+    assert motivo in biblioteca.erros[0]
     assert biblioteca.resumo.startswith("A biblioteca está aqui e não pôde ser lida")
 
 
 @pytest.mark.usefixtures("_a_vigia_so_le_quando_a_regua_pede")
-def test_o_leitor_que_passa_do_prazo_nao_derruba_o_cartao(
-    a07_l11: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
-) -> None:
+def test_o_leitor_que_passa_do_prazo_nao_derruba_o_cartao(a07_l11, monkeypatch, tmp_path):
     exigir_caixa_do_bwrap()
     lg = _plantar(tmp_path, bloco=_bloco(leitor={"executar": ["python3", "ler.py"],
                                                   "prazo_s": 0.5}),
@@ -3006,11 +2893,11 @@ def test_o_leitor_que_passa_do_prazo_nao_derruba_o_cartao(
     declarados = a07_l11._declarados()
     onde = a07_l11._onde_estao_os_lancadores(declarados)
     do_disco = desenho.medir_no_disco(onde, declarados)
-    assert "passou de 0.5 s" in do_disco.resumo("kytyps5"), do_disco.resumos
+    assert "passou de 0.5 s" in do_disco.resumo("kytyps5")
 
 
 @pytest.mark.usefixtures("_a_vigia_so_le_quando_a_regua_pede")
-def test_a_linha_torta_sai_sozinha_e_o_titulo_fora_da_forma_tambem(tmp_path: Path) -> None:
+def test_a_linha_torta_sai_sozinha_e_o_titulo_fora_da_forma_tambem(tmp_path):
     corpo = (
         "import json\nprint(json.dumps([\n"
         " {'chave': 'PPSA21567', 'nome': 'Astro Bot', 'titulo_do_jogo': 'PPSA21567'},\n"
@@ -3026,9 +2913,7 @@ def test_a_linha_torta_sai_sozinha_e_o_titulo_fora_da_forma_tambem(tmp_path: Pat
 
 
 @pytest.mark.usefixtures("_a_vigia_so_le_quando_a_regua_pede")
-def test_na_caixa_o_leitor_le_a_casa_e_nao_escreve_nem_ve_a_sessao(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_na_caixa_o_leitor_le_a_casa_e_nao_escreve_nem_ve_a_sessao(tmp_path, monkeypatch):
     exigir_caixa_do_bwrap()
     bwrap = shutil.which("bwrap")
     assert bwrap is not None
@@ -3058,7 +2943,7 @@ def test_na_caixa_o_leitor_le_a_casa_e_nao_escreve_nem_ve_a_sessao(
             "                  {'chave': 'D', 'nome': 'rede-' + rede}]))\n")
         leitor = _leitor(tmp_path, corpo)
         biblioteca = censo.ler_por_processo(leitor, bwrap=bwrap)
-        assert biblioteca.estado == censo.LIDO, biblioteca.erros
+        assert biblioteca.estado == censo.LIDO
         assert {j.chave: j.nome for j in biblioteca.jogos} == {
             "A": "leu-sim", "B": "escreveu-não", "C": "ve-a-sessao-não", "D": "rede-só-lo"}
         assert not (casa / "escrito").exists()
@@ -3067,9 +2952,7 @@ def test_na_caixa_o_leitor_le_a_casa_e_nao_escreve_nem_ve_a_sessao(
 
 
 @pytest.mark.usefixtures("_a_vigia_so_le_quando_a_regua_pede")
-def test_o_perfil_do_jogo_casa_pelo_id_no_titulo(
-    a07_l11: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
-) -> None:
+def test_o_perfil_do_jogo_casa_pelo_id_no_titulo(a07_l11, monkeypatch, tmp_path):
 
     exigir_caixa_do_bwrap()
 
@@ -3090,7 +2973,7 @@ def test_o_perfil_do_jogo_casa_pelo_id_no_titulo(
 
     a07_l11._abrir_a_escolha(desenho.CRIAR_PERFIL, "kytyps5", None)
     assert [j.chave for j in a07_l11._ESCOLHA.jogos] == [
-        "emulador:kytyps5", "PPSA21567", "PPSA01325"], "os jogos e, junto, o «todos os jogos»"
+        "emulador:kytyps5", "PPSA21567", "PPSA01325"]
 
     class _Ctx:
         state: dict[str, object] | None = None
@@ -3103,9 +2986,9 @@ def test_o_perfil_do_jogo_casa_pelo_id_no_titulo(
     assert not regra.matches({"wm_class": "firefox", "wm_name": "PPSA21567 - busca"})
     for titulo in ("KytyPS5 | PPSA21567 | Astro Bot | 58 fps",
                    "PPSA21567 - 61 fps"):
-        assert regra.matches({"wm_class": "kyty_emulator", "wm_name": titulo}), titulo
+        assert regra.matches({"wm_class": "kyty_emulator", "wm_name": titulo})
     for titulo in ("KytyPS5 | PPSA215670 | 60 fps", "KytyPS5 | PPSA01325 | 60 fps"):
-        assert not regra.matches({"wm_class": "kyty_emulator", "wm_name": titulo}), titulo
+        assert not regra.matches({"wm_class": "kyty_emulator", "wm_name": titulo})
     assert re.search(regra.window_title_regex or "", "xPPSA21567") is None
 
 
@@ -3137,27 +3020,26 @@ def ligada(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
     return lg
 
 
-def test_a_janela_do_programa_da_extensao_nunca_ativa_perfil(ligada: Lugares) -> None:
+def test_a_janela_do_programa_da_extensao_nunca_ativa_perfil(ligada):
     assert e_janela_de_lancador("org.mentira.Lancador")
     assert e_janela_de_lancador("ORG.MENTIRA.LANCADOR")
     assert not e_janela_de_lancador("emu-de-mentira")
 
 
-def test_o_processo_da_extensao_vira_emulador_no_jogo_identidade(ligada: Lugares) -> None:
+def test_o_processo_da_extensao_vira_emulador_no_jogo_identidade(ligada):
     assert ij.emulador_de(["/opt/mentira/emu-de-mentira"]) == "mentira"
     carga = ij.identidade(None, jogo="jogo:mentira:rom-1", executavel="/opt/emu-de-mentira")
     assert (carga["emulador"], carga["loja"]) == ("mentira", "mentira")
 
 
-def test_a_assinatura_da_extensao_marca_o_jogo(ligada: Lugares, tmp_path: Path) -> None:
+def test_a_assinatura_da_extensao_marca_o_jogo(ligada, tmp_path):
     proc = tmp_path / "proc"
     (proc / "77").mkdir(parents=True)
     (proc / "77" / "environ").write_bytes(b"HOME=/x\0MENTIRA_GAME_ID=9\0")
     assert quem_o_jogo_le._assinatura_de_jogo(str(proc), 77) == "MENTIRA_GAME_ID"
 
 
-def test_a_extensao_desligada_nao_ensina_nada(tmp_path: Path,
-                                             monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_extensao_desligada_nao_ensina_nada(tmp_path, monkeypatch):
     lg = _plantar_l12(tmp_path, BLOCO, ligada=False)
     monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lg))
     assert not e_janela_de_lancador("org.mentira.Lancador")
@@ -3167,12 +3049,12 @@ def test_a_extensao_desligada_nao_ensina_nada(tmp_path: Path,
 @pytest.mark.parametrize(("campo", "valor"), [
     ("janelas_do_programa", "steam"), ("processos", [1]), ("assinatura", "A=B"),
     ("assinatura", ["X"]), ("processos", [f"p{i}" for i in range(17)])])
-def test_o_campo_torto_recusa_o_bloco(tmp_path: Path, campo: str, valor: Any) -> None:
+def test_o_campo_torto_recusa_o_bloco(tmp_path, campo, valor):
     with pytest.raises(ValueError, match=campo):
         censo.lancador_da_modificacao("mentira", {**BLOCO, campo: valor}, tmp_path)
 
 
-def test_os_de_fabrica_declaram_a_janela_do_programa() -> None:
+def test_os_de_fabrica_declaram_a_janela_do_programa():
     declarado = censo.o_que_os_lancadores_declaram(Lugares(
         codigo=Path("/nao/existe"), dados=Path("/nao/existe"),  # (noqa-acento)
         registro=Path("/nao/existe/mods.json"), estado=Path("/nao/existe/e.json")))
@@ -3181,28 +3063,27 @@ def test_os_de_fabrica_declaram_a_janela_do_programa() -> None:
             } <= declarado.janelas_do_programa
 
 
-def test_o_lancador_sem_cartao_mora_so_na_pasta_de_fabrica() -> None:
+def test_o_lancador_sem_cartao_mora_so_na_pasta_de_fabrica():
     pacote = RAIZ / "src" / "hefesto_dualsense4unix"
     nomes = {f.bloco.chave for f in censo.SEM_CARTAO}
     assert "bottles" in nomes
     achados = [f"{arquivo.relative_to(pacote)}: {nome}" for arquivo in sorted(pacote.rglob("*.py"))
                if not arquivo.is_relative_to(censo.PASTA_DE_FABRICA)
                for nome in nomes if nome in arquivo.read_text(encoding="utf-8").casefold()]
-    assert not achados, "o nome do lançador voltou ao núcleo"
+    assert not achados
 
 
 @pytest.mark.parametrize(("argv", "funcao"), [
     (["/usr/bin/bottles"], "lançador"), (["python3", "/app/bin/bottles"], "lançador"),
     (["/usr/bin/bottles-cli", "run"], "lançador"), (["/opt/jogo/frasco"], None)])
-def test_o_programa_do_lancador_de_fabrica_nao_conta_como_jogo(
-        argv: list[str], funcao: str | None) -> None:
+def test_o_programa_do_lancador_de_fabrica_nao_conta_como_jogo(argv, funcao):
     from hefesto_dualsense4unix.integrations import jogos_locais
 
     assert quem_o_jogo_le._funcao(Path(argv[0]).name, " ".join(argv)) == funcao
     assert jogos_locais._e_atalho_para_outro_programa(" ".join(argv)) is (funcao is not None)
 
 
-def test_sem_a_pasta_de_fabrica_o_censo_segue_importavel(tmp_path: Path) -> None:
+def test_sem_a_pasta_de_fabrica_o_censo_segue_importavel(tmp_path):
     import os
     import subprocess
     import sys
@@ -3213,10 +3094,10 @@ def test_sem_a_pasta_de_fabrica_o_censo_segue_importavel(tmp_path: Path) -> None
         [sys.executable, "-c", "from hefesto_dualsense4unix.integrations import "
          "censo_dos_lancadores as c; print(sorted(c._DO_PACOTE.janelas_do_programa))"],
         env=ambiente, capture_output=True, text=True, timeout=60, check=False)
-    assert (feito.returncode, feito.stdout.strip()) == (0, "[]"), feito.stderr[-2000:]
+    assert (feito.returncode, feito.stdout.strip()) == (0, "[]")
 
 
-def test_a_lista_fixa_nao_repete_a_janela_que_o_de_fabrica_declara() -> None:
+def test_a_lista_fixa_nao_repete_a_janela_que_o_de_fabrica_declara():
     from hefesto_dualsense4unix.profiles import steam_app
 
     declarado = censo._o_que_o_pacote_declara().janelas_do_programa
@@ -3224,22 +3105,21 @@ def test_a_lista_fixa_nao_repete_a_janela_que_o_de_fabrica_declara() -> None:
     assert not declarado & steam_app.JANELAS_DE_LANCADOR_SEM_EXTENSAO
 
 
-def test_o_programa_do_lancador_da_extensao_ligada_nao_conta_como_jogo(ligada: Lugares) -> None:
+def test_o_programa_do_lancador_da_extensao_ligada_nao_conta_como_jogo(ligada):
     assert quem_o_jogo_le._funcao(
         "org.mentira.Lancador", "/usr/bin/org.mentira.Lancador") == "lançador"
     assert quem_o_jogo_le._funcao("python3", "python3 /opt/ORG.MENTIRA.LANCADOR") == "lançador"
     assert quem_o_jogo_le._funcao("jogo-de-mentira", "/opt/jogo-de-mentira") is None
 
 
-def test_o_programa_da_extensao_desligada_segue_sem_funcao(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_programa_da_extensao_desligada_segue_sem_funcao(tmp_path, monkeypatch):
     lg = _plantar_l12(tmp_path, BLOCO, ligada=False)
     monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lg))
     assert quem_o_jogo_le._funcao(
         "org.mentira.Lancador", "/usr/bin/org.mentira.Lancador") is None
 
 
-def test_o_modulo_solto_segue_decidindo_sem_o_pacote(tmp_path: Path) -> None:
+def test_o_modulo_solto_segue_decidindo_sem_o_pacote(tmp_path):
     import subprocess
     import sys
 
@@ -3252,7 +3132,7 @@ def test_o_modulo_solto_segue_decidindo_sem_o_pacote(tmp_path: Path) -> None:
         "print(m._funcao('heroic', '/usr/bin/heroic'), m._funcao('x', '/opt/x'))")
     feito = subprocess.run([sys.executable, "-I", "-c", roteiro, str(arquivo)],
                            capture_output=True, text=True, timeout=60, check=False, cwd=tmp_path)
-    assert (feito.returncode, feito.stdout.strip()) == (0, "lançador None"), feito.stderr[-2000:]
+    assert (feito.returncode, feito.stdout.strip()) == (0, "lançador None")
 
 
 _FONTE_C = _RAIZ / "assets" / "gdk-runtime" / "xgameruntime.c"
@@ -3284,7 +3164,7 @@ def _jogo_l13(biblioteca: Path, appid: str, *, sinal: str | None = "MicrosoftGam
 def casa_l13(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     lar = tmp_path / "casa"
     (lar / ".local" / "share" / "Steam" / "steamapps").mkdir(parents=True)
-    assert not str(lar).startswith("/home/"), "o lar de mentira caiu numa casa de verdade"
+    assert not str(lar).startswith("/home/")
     monkeypatch.setenv("HOME", str(lar))
     monkeypatch.delenv("WINE_HOST_HOME", raising=False)
     pino = tmp_path / "pino.txt"
@@ -3321,28 +3201,28 @@ def _por_o_ajudante(casa_l13: Path) -> Path:
     return alvo
 
 
-def test_o_jogo_gdk_com_a_peca_e_sem_o_ajudante_ganha_o_estorvo_sem_conta(casa_l13: Path) -> None:
+def test_o_jogo_gdk_com_a_peca_e_sem_o_ajudante_ganha_o_estorvo_sem_conta(casa_l13):
     _jogo_l13(_biblioteca(casa_l13), "800001")
     ficha = _ficha("800001")
     assert pdj.SEM_CONTA in _chaves(ficha)
     estorvo = next(e for e in ficha.estorvos if e.chave == pdj.SEM_CONTA)
     assert ficha.sem_conta is True
     assert not estorvo.automatica
-    assert pdj.FALTA_A_PECA not in _chaves(ficha), "a peça está no lugar: nada falta"
+    assert pdj.FALTA_A_PECA not in _chaves(ficha)
 
 
-def test_o_texto_diz_o_que_acontece_e_a_saida_com_o_caminho_do_codigo(casa_l13: Path) -> None:
+def test_o_texto_diz_o_que_acontece_e_a_saida_com_o_caminho_do_codigo(casa_l13):
     _jogo_l13(_biblioteca(casa_l13), "800002")
     estorvo = next(e for e in _ficha("800002").estorvos if e.chave == pdj.SEM_CONTA)
     onde = "/".join((*rda.PASTA_DO_AJUDANTE, rda.NOME_DO_AJUDANTE))
     for pedaco in ("sem conta", "amigos", "online", "só neste computador", "tokens.txt"):
-        assert pedaco in estorvo.o_que, pedaco
-    assert onde in estorvo.o_que, "o texto cita o caminho que a peça procura"
+        assert pedaco in estorvo.o_que
+    assert onde in estorvo.o_que
     assert "ajudante de login" in estorvo.a_cura and "não instala" in estorvo.a_cura
     assert "jogar local não precisa" in estorvo.a_cura
 
 
-def test_com_o_ajudante_no_lugar_o_estorvo_some(casa_l13: Path) -> None:
+def test_com_o_ajudante_no_lugar_o_estorvo_some(casa_l13):
     _jogo_l13(_biblioteca(casa_l13), "800003")
     assert pdj.SEM_CONTA in _chaves(_ficha("800003"))
     _por_o_ajudante(casa_l13)
@@ -3350,25 +3230,25 @@ def test_com_o_ajudante_no_lugar_o_estorvo_some(casa_l13: Path) -> None:
     assert pdj.SEM_CONTA not in _chaves(ficha) and ficha.sem_conta is False
 
 
-def test_jogo_que_nao_e_gdk_nunca_ganha_o_estorvo(casa_l13: Path) -> None:
+def test_jogo_que_nao_e_gdk_nunca_ganha_o_estorvo(casa_l13):
     _jogo_l13(_biblioteca(casa_l13), "800004", sinal=None)
     assert pdj.SEM_CONTA not in _chaves(_ficha("800004"))
 
 
-def test_a_peca_faltando_diz_so_a_peca_e_nao_diz_sem_conta(casa_l13: Path) -> None:
+def test_a_peca_faltando_diz_so_a_peca_e_nao_diz_sem_conta(casa_l13):
     (rda.pasta_da_peca(casa_l13) / "x86_64-windows" / _DLL).unlink()
     _jogo_l13(_biblioteca(casa_l13), "800005")
     chaves = _chaves(_ficha("800005"))
     assert pdj.FALTA_A_PECA in chaves and pdj.SEM_CONTA not in chaves
 
 
-def test_a_peca_fora_do_pino_tambem_nao_conta(casa_l13: Path) -> None:
+def test_a_peca_fora_do_pino_tambem_nao_conta(casa_l13):
     (rda.pasta_da_peca(casa_l13) / "x86_64-windows" / _DLL).write_bytes(b"MZ outra DLL")
     _jogo_l13(_biblioteca(casa_l13), "800006")
     assert pdj.SEM_CONTA not in _chaves(_ficha("800006"))
 
 
-def test_o_kit_do_pareado_nao_recebe_a_peca_e_nao_ganha_o_estorvo(casa_l13: Path) -> None:
+def test_o_kit_do_pareado_nao_recebe_a_peca_e_nao_ganha_o_estorvo(casa_l13):
     raiz = _jogo_l13(_biblioteca(casa_l13), "800007", sinal=None)
     dll = raiz / "Jogo_Data" / "Plugins" / "x86_64" / "ExemploBleDll.dll"
     dll.parent.mkdir(parents=True)
@@ -3376,22 +3256,22 @@ def test_o_kit_do_pareado_nao_recebe_a_peca_e_nao_ganha_o_estorvo(casa_l13: Path
     assert pdj.SEM_CONTA not in _chaves(_ficha("800007"))
 
 
-def test_a_varredura_rapida_nao_examina_e_nao_diz(casa_l13: Path) -> None:
+def test_a_varredura_rapida_nao_examina_e_nao_diz(casa_l13):
     _jogo_l13(_biblioteca(casa_l13), "800008")
     assert pdj.SEM_CONTA not in _chaves(_ficha("800008", examinar=False))
 
 
-def test_sem_conta_e_aviso_e_o_jogo_que_abre_nao_e_impedido(casa_l13: Path) -> None:
+def test_sem_conta_e_aviso_e_o_jogo_que_abre_nao_e_impedido(casa_l13):
     _jogo_l13(_biblioteca(casa_l13), "800009")
     ficha = _com_o_wrapper(_ficha("800009"))
     assert _chaves(ficha) == [pdj.SEM_CONTA]
     assert ficha.impedimentos == [] and [e.chave for e in ficha.avisos] == [pdj.SEM_CONTA]
     assert not ficha.estorvos[0].impede
-    assert ficha.veredito == pdj.SEM_IMPEDIMENTO, "o jogo abre e joga: sem conta não o impede"
+    assert ficha.veredito == pdj.SEM_IMPEDIMENTO
     assert pdj.Censo(jogos=[ficha]).impedidos == []
 
 
-def test_o_aviso_vai_no_json_com_a_natureza_e_sem_mudar_o_veredito(casa_l13: Path) -> None:
+def test_o_aviso_vai_no_json_com_a_natureza_e_sem_mudar_o_veredito(casa_l13):
     _jogo_l13(_biblioteca(casa_l13), "9916000")
     dado = _com_o_wrapper(_ficha("9916000")).como_dicionario()
     assert dado["sem_conta"] is True
@@ -3400,15 +3280,15 @@ def test_o_aviso_vai_no_json_com_a_natureza_e_sem_mudar_o_veredito(casa_l13: Pat
     assert estorvo["chave"] == pdj.SEM_CONTA and estorvo["impede"] is False  # type: ignore[index]
 
 
-def test_o_aviso_aparece_na_tabela_ao_lado_do_jogo_que_nao_e_impedido(casa_l13: Path) -> None:
+def test_o_aviso_aparece_na_tabela_ao_lado_do_jogo_que_nao_e_impedido(casa_l13):
     _jogo_l13(_biblioteca(casa_l13), "800011")
     ficha = _com_o_wrapper(_ficha("800011"))
     tabela = pdj._tabela(pdj.Censo(jogos=[ficha]))
-    assert "aviso, não impede o jogo:" in tabela and "sem conta" in tabela, tabela
+    assert "aviso, não impede o jogo:" in tabela and "sem conta" in tabela
     assert pdj.IMPEDIDO not in tabela
 
 
-def test_o_que_impede_continua_impedindo_e_o_aviso_vai_junto(casa_l13: Path) -> None:
+def test_o_que_impede_continua_impedindo_e_o_aviso_vai_junto(casa_l13):
     _jogo_l13(_biblioteca(casa_l13), "800012")
     ficha = _ficha("800012")
     assert ficha.veredito == pdj.IMPEDIDO
@@ -3417,7 +3297,7 @@ def test_o_que_impede_continua_impedindo_e_o_aviso_vai_junto(casa_l13: Path) -> 
     assert pdj.Censo(jogos=[ficha]).curaveis_sozinho == [ficha]
 
 
-def test_a_peca_faltando_continua_impedindo(casa_l13: Path) -> None:
+def test_a_peca_faltando_continua_impedindo(casa_l13):
     (rda.pasta_da_peca(casa_l13) / "x86_64-windows" / _DLL).unlink()
     _jogo_l13(_biblioteca(casa_l13), "800013")
     ficha = _com_o_wrapper(_ficha("800013"))
@@ -3425,18 +3305,16 @@ def test_a_peca_faltando_continua_impedindo(casa_l13: Path) -> None:
     assert ficha.veredito == pdj.IMPEDIDO
 
 
-def test_a_cura_nao_conta_o_aviso_como_reparo_manual(
-    casa_l13: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_cura_nao_conta_o_aviso_como_reparo_manual(casa_l13, monkeypatch):
     _jogo_l13(_biblioteca(casa_l13), "800014")
     ficha = _ficha("800014")
     monkeypatch.setitem(pdj._CURAS, pdj.SEM_WRAPPER, lambda _home, *, dry_run: ("ok", ["800014"]))
     cura = pdj.curar_o_que_e_automatico(censo=pdj.Censo(jogos=[ficha]), dry_run=True)
-    assert cura.manuais == [], "o aviso sem conta virou «só reparo manual»"
+    assert cura.manuais == []
     assert cura.status == pdj.CURA_FEITA
 
 
-def test_todo_estorvo_tem_a_natureza_e_so_o_sem_conta_nao_impede() -> None:
+def test_todo_estorvo_tem_a_natureza_e_so_o_sem_conta_nao_impede():
     assert all(len(v) == 4 for v in pdj._ESTORVOS.values())
     avisos = [chave for chave in pdj._ESTORVOS if not pdj.Estorvo(chave).impede]
     assert avisos == [pdj.SEM_CONTA]
@@ -3452,7 +3330,7 @@ def _formatos_do_c() -> dict[str, str]:
     )
     sem_home = re.search(r'snprintf\(homebuf, sizeof homebuf, "([^"]+)", user\)', corpo)
     ultimo = re.findall(r'user = "([^"]+)";', corpo)
-    assert pasta and ajudante and sem_home and ultimo, "o fonte C mudou: releia compat_paths"
+    assert pasta and ajudante and sem_home and ultimo
     return {
         "pasta": pasta.group(1),
         "ajudante": ajudante.group(1),
@@ -3462,16 +3340,16 @@ def _formatos_do_c() -> dict[str, str]:
     }
 
 
-def test_o_caminho_do_python_e_o_que_o_fonte_c_monta() -> None:
+def test_o_caminho_do_python_e_o_que_o_fonte_c_monta():
     c = _formatos_do_c()
     casa_l13 = "/casa/de/mentira"
     no_c = c["ajudante"] % (c["pasta"] % casa_l13)
     assert str(rda.caminho_do_ajudante_de_login(Path(casa_l13))) == no_c
 
 
-def test_a_escada_da_casa_e_a_do_fonte_c(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_escada_da_casa_e_a_do_fonte_c(monkeypatch):
     c = _formatos_do_c()
-    assert c["ambiente"] == "HOME,WINE_HOST_HOME,USER,LOGNAME", "a escada do C mudou"
+    assert c["ambiente"] == "HOME,WINE_HOST_HOME,USER,LOGNAME"
     sem_home = c["sem_home"]
     for nome in ("HOME", "WINE_HOST_HOME", "USER", "LOGNAME"):
         monkeypatch.delenv(nome, raising=False)
@@ -3530,7 +3408,7 @@ def lar_l14(tmp_path: Path) -> Path:
         falso = mudos / nome
         falso.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
         falso.chmod(0o755)
-    assert not str(casa).startswith("/home/"), "o lar de mentira caiu numa casa de verdade"
+    assert not str(casa).startswith("/home/")
     return tmp_path
 
 
@@ -3563,7 +3441,7 @@ def _lancar_l14(lar_l14: Path, **extra: str) -> dict[str, str]:
         ["sh", str(LANCADOR), "/usr/bin/env"],
         env=ambiente, capture_output=True, text=True, timeout=60, check=False,
     )
-    assert saida.returncode == 0, saida.stderr
+    assert saida.returncode == 0
     visto: dict[str, str] = {}
     for linha in saida.stdout.splitlines():
         chave, _, valor = linha.partition("=")
@@ -3575,7 +3453,7 @@ def _as_da_steam(visto: dict[str, str]) -> set[str]:
     return {f"{k}={v}" for k, v in visto.items() if k.startswith("DISABLE_VK_LAYER_VALVE_")}
 
 
-def test_com_o_botao_ligado_o_jogo_recebe_so_a_sobreposicao(lar_l14: Path) -> None:
+def test_com_o_botao_ligado_o_jogo_recebe_so_a_sobreposicao(lar_l14):
     cv.gravar_camadas_da_steam_fora(True, config_home=_config(lar_l14))
     visto = _lancar_l14(lar_l14, SteamAppId="9931993")
     assert _as_da_steam(visto) == set(cv.AMBIENTE_SEM_AS_CAMADAS_DA_STEAM), (
@@ -3583,14 +3461,14 @@ def test_com_o_botao_ligado_o_jogo_recebe_so_a_sobreposicao(lar_l14: Path) -> No
         f"{sorted(_as_da_steam(visto))}")
 
 
-def test_com_o_botao_desligado_a_steam_decide(lar_l14: Path) -> None:
+def test_com_o_botao_desligado_a_steam_decide(lar_l14):
     cv.gravar_camadas_da_steam_fora(False, config_home=_config(lar_l14))
     visto = _lancar_l14(lar_l14, SteamAppId="9931993")
     assert _as_da_steam(visto) == set()
     assert visto.get("ENABLE_VK_LAYER_VALVE_steam_overlay_1") == "1"
 
 
-def test_o_arquivo_adulterado_nao_exporta_outra_coisa(lar_l14: Path) -> None:
+def test_o_arquivo_adulterado_nao_exporta_outra_coisa(lar_l14):
     arquivo = cv.caminho_da_escolha(_config(lar_l14))
     arquivo.parent.mkdir(parents=True)
     arquivo.write_text(
@@ -3598,8 +3476,7 @@ def test_o_arquivo_adulterado_nao_exporta_outra_coisa(lar_l14: Path) -> None:
         "DISABLE_VK_LAYER_VALVE_steam_overlay_1=0\n", encoding="utf-8")
     visto = _lancar_l14(lar_l14, SteamAppId="9931993")
     assert "LD_PRELOAD" not in visto
-    assert _as_da_steam(visto) == set(), (
-        "um arquivo adulterado entregou ao jogo o que a pílula não diz")
+    assert _as_da_steam(visto) == set()
     assert cv.camadas_da_steam_fora(_config(lar_l14)) is False
 
 
@@ -3620,8 +3497,7 @@ _GRAVADOR_DO_ARQUIVO_ANTIGO = "DISABLE_VK_LAYER_VALVE_steam_fossilize_1=1"
     f"{_GRAVADOR_DO_ARQUIVO_ANTIGO}\n",
 ], ids=["exato", "sem-quebra-no-fim", "espaco-no-fim", "espaco-no-comeco", "crlf",
         "byte-torto", "so-a-sobreposicao", "so-o-gravador"])
-def test_a_pilula_e_o_lancador_leem_o_mesmo_arquivo_do_mesmo_jeito(
-        lar_l14: Path, escrito: str | bytes) -> None:
+def test_a_pilula_e_o_lancador_leem_o_mesmo_arquivo_do_mesmo_jeito(lar_l14, escrito):
     arquivo = cv.caminho_da_escolha(_config(lar_l14))
     arquivo.parent.mkdir(parents=True)
     if isinstance(escrito, bytes):
@@ -3630,13 +3506,10 @@ def test_a_pilula_e_o_lancador_leem_o_mesmo_arquivo_do_mesmo_jeito(
         arquivo.write_bytes(escrito.encode("utf-8"))
     o_jogo_recebeu = _as_da_steam(_lancar_l14(lar_l14, SteamAppId="9931993")) == set(
         cv.AMBIENTE_SEM_AS_CAMADAS_DA_STEAM)
-    assert cv.camadas_da_steam_fora(_config(lar_l14)) is o_jogo_recebeu, (
-        f"a pílula diz {'acesa' if not o_jogo_recebeu else 'apagada'} e o jogo "
-        f"{'recebeu' if o_jogo_recebeu else 'não recebeu'} a sobreposição: {escrito!r}")
+    assert cv.camadas_da_steam_fora(_config(lar_l14)) is o_jogo_recebeu
 
 
-def test_o_jogo_da_lista_de_exclusao_abre_sem_nada(
-        lar_l14: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_jogo_da_lista_de_exclusao_abre_sem_nada(lar_l14, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(_config(lar_l14)))
     cv.gravar_camadas_da_steam_fora(True, config_home=_config(lar_l14))
     assert antiga.adicionar("steam_app_9931993", lancador="steam", nome="Wo Long") == "adicionado"
@@ -3658,7 +3531,7 @@ def _prefixo_e_jogo(lar_l14: Path, *, com_carregador: bool) -> tuple[Path, Path,
     return prefixo, jogo, texto
 
 
-def test_o_registro_nao_se_mexe_sem_o_carregador_da_khronos(lar_l14: Path) -> None:
+def test_o_registro_nao_se_mexe_sem_o_carregador_da_khronos(lar_l14):
     _instalar_o_curador(lar_l14)
     cv.gravar_camadas_da_steam_fora(True, config_home=_config(lar_l14))
     prefixo, jogo, antes = _prefixo_e_jogo(lar_l14, com_carregador=False)
@@ -3669,7 +3542,7 @@ def test_o_registro_nao_se_mexe_sem_o_carregador_da_khronos(lar_l14: Path) -> No
     assert not list(registro.parent.glob("system.reg.bak.hefesto-camadas-*"))
 
 
-def test_o_registro_se_mexe_no_jogo_que_traz_o_carregador(lar_l14: Path) -> None:
+def test_o_registro_se_mexe_no_jogo_que_traz_o_carregador(lar_l14):
     _instalar_o_curador(lar_l14)
     cv.gravar_camadas_da_steam_fora(True, config_home=_config(lar_l14))
     prefixo, jogo, _ = _prefixo_e_jogo(lar_l14, com_carregador=True)
@@ -3677,10 +3550,10 @@ def test_o_registro_se_mexe_no_jogo_que_traz_o_carregador(lar_l14: Path) -> None
             STEAM_COMPAT_INSTALL_PATH=str(jogo))
     texto = (prefixo / "pfx" / "system.reg").read_text(encoding="utf-8")
     assert 'EOSOverlayVkLayer-Win64.json"=dword:00000001' in texto
-    assert DRIVER in texto, "o driver do Wine não pode sair da posição de ligado"
+    assert DRIVER in texto
 
 
-def test_religado_depois_de_devolver_o_gancho_volta_a_tirar(lar_l14: Path) -> None:
+def test_religado_depois_de_devolver_o_gancho_volta_a_tirar(lar_l14):
     _instalar_o_curador(lar_l14)
     prefixo, jogo, _ = _prefixo_e_jogo(lar_l14, com_carregador=True)
     marca = cv.chave_de_estado(r"Software\Khronos\Vulkan\ImplicitLayers", EPIC_L14)
@@ -3693,12 +3566,10 @@ def test_religado_depois_de_devolver_o_gancho_volta_a_tirar(lar_l14: Path) -> No
     _lancar_l14(lar_l14, SteamAppId="9931993", STEAM_COMPAT_DATA_PATH=str(prefixo),
             STEAM_COMPAT_INSTALL_PATH=str(jogo))
     texto = (prefixo / "pfx" / "system.reg").read_text(encoding="utf-8")
-    assert 'EOSOverlayVkLayer-Win64.json"=dword:00000001' in texto, (
-        "a pílula está acesa e o `manter` de antes segurou a camada no jogo "
-        "que a lê")
+    assert 'EOSOverlayVkLayer-Win64.json"=dword:00000001' in texto
 
 
-def test_com_o_botao_desligado_o_registro_nao_se_mexe(lar_l14: Path) -> None:
+def test_com_o_botao_desligado_o_registro_nao_se_mexe(lar_l14):
     _instalar_o_curador(lar_l14)
     prefixo, jogo, antes = _prefixo_e_jogo(lar_l14, com_carregador=True)
     _lancar_l14(lar_l14, SteamAppId="9931993", STEAM_COMPAT_DATA_PATH=str(prefixo),
@@ -3706,7 +3577,7 @@ def test_com_o_botao_desligado_o_registro_nao_se_mexe(lar_l14: Path) -> None:
     assert (prefixo / "pfx" / "system.reg").read_text(encoding="utf-8") == antes
 
 
-def test_ligar_e_desligar_pelo_dono(tmp_path: Path) -> None:
+def test_ligar_e_desligar_pelo_dono(tmp_path):
     config = tmp_path / "config"
     assert cv.camadas_da_steam_fora(config) is False
     cv.gravar_camadas_da_steam_fora(True, config_home=config)
@@ -3717,7 +3588,7 @@ def test_ligar_e_desligar_pelo_dono(tmp_path: Path) -> None:
     cv.gravar_camadas_da_steam_fora(False, config_home=config)
 
 
-def test_a_busca_do_carregador(tmp_path: Path) -> None:
+def test_a_busca_do_carregador(tmp_path):
     jogo = tmp_path / "jogo"
     fundo = jogo / "a" / "b" / "c"
     fundo.mkdir(parents=True)
@@ -3735,7 +3606,7 @@ def test_a_busca_do_carregador(tmp_path: Path) -> None:
     assert cv.traz_o_carregador_da_khronos(tmp_path / "nao-existe") is False
 
 
-def test_o_prefixo_sem_a_pasta_do_jogo_nao_mexe(tmp_path: Path) -> None:
+def test_o_prefixo_sem_a_pasta_do_jogo_nao_mexe(tmp_path):
     prefixo = tmp_path / "compatdata" / "222"
     (prefixo / "pfx").mkdir(parents=True)
     antes = _registro()
@@ -3771,7 +3642,7 @@ def _sem_jogo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_ninguem_pergunta_por_pgrep_dash_f(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_ninguem_pergunta_por_pgrep_dash_f(monkeypatch):
     vistos: list[list[str]] = []
 
     def _espiao(args: list[str], **_k: Any) -> _Saida:
@@ -3790,8 +3661,7 @@ def test_ninguem_pergunta_por_pgrep_dash_f(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_o_flatpak_e_lido_por_instancia_e_nao_por_texto(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_flatpak_e_lido_por_instancia_e_nao_por_texto(monkeypatch):
     saida = ("com.heroicgameslauncher.hgl\t4242\n"
              "net.lutris.Lutris\t99\n"
              "io.github.outro.Coisa\t7\n")
@@ -3804,8 +3674,7 @@ def test_o_flatpak_e_lido_por_instancia_e_nao_por_texto(
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_o_proprio_processo_nunca_entra_na_lista(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_proprio_processo_nunca_entra_na_lista(monkeypatch):
     import os
 
     monkeypatch.setattr(rl, "_rodar", lambda *_a, **_k: _Saida(f"{os.getpid()}\n"))
@@ -3815,7 +3684,7 @@ def test_o_proprio_processo_nunca_entra_na_lista(
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_a_leitura_prende_o_idioma(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_leitura_prende_o_idioma(monkeypatch):
     ambientes: list[dict[str, str]] = []
 
     def _espiao(*_a: Any, **kwargs: Any) -> _Saida:
@@ -3829,7 +3698,7 @@ def test_a_leitura_prende_o_idioma(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_com_jogo_aberto_nada_e_fechado(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_com_jogo_aberto_nada_e_fechado(monkeypatch):
     monkeypatch.setattr(rl, "jogo_aberto", lambda: True)
     monkeypatch.setattr(rl, "abertos", lambda: list(rl.LANCADORES))
     monkeypatch.setattr(rl, "fechar", lambda _x: pytest.fail(
@@ -3842,8 +3711,7 @@ def test_com_jogo_aberto_nada_e_fechado(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_a_pergunta_do_jogo_invalida_a_foto_antes(
-        monkeypatch: pytest.MonkeyPatch, request: Any) -> None:
+def test_a_pergunta_do_jogo_invalida_a_foto_antes(monkeypatch, request):
     request.getfixturevalue("monkeypatch").undo()
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
@@ -3859,8 +3727,7 @@ def test_a_pergunta_do_jogo_invalida_a_foto_antes(
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_fecha_todos_antes_de_reabrir_qualquer_um(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fecha_todos_antes_de_reabrir_qualquer_um(monkeypatch):
     ordem: list[str] = []
     dois = [rl.LANCADORES[0], rl.LANCADORES[1]]
     monkeypatch.setattr(rl, "abertos", lambda: dois)
@@ -3876,7 +3743,7 @@ def test_fecha_todos_antes_de_reabrir_qualquer_um(
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_quem_nao_fecha_nao_e_reaberto(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_quem_nao_fecha_nao_e_reaberto(monkeypatch):
     monkeypatch.setattr(rl, "abertos", lambda: list(rl.LANCADORES))
     monkeypatch.setattr(rl, "fechar", lambda x: x.chave != "heroic")
     abertos_de_novo: list[str] = []
@@ -3890,8 +3757,7 @@ def test_quem_nao_fecha_nao_e_reaberto(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_sem_lancador_aberto_nao_se_faz_nada(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sem_lancador_aberto_nao_se_faz_nada(monkeypatch):
     monkeypatch.setattr(rl, "abertos", list)
     monkeypatch.setattr(rl, "fechar", lambda _x: pytest.fail("não havia o que fechar"))
 
@@ -3902,7 +3768,7 @@ def test_sem_lancador_aberto_nao_se_faz_nada(
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_a_steam_fecha_pelo_dono_do_usuario(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_steam_fecha_pelo_dono_do_usuario(monkeypatch):
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     chamou: list[str] = []
@@ -3915,7 +3781,7 @@ def test_a_steam_fecha_pelo_dono_do_usuario(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_a_steam_abre_pelo_dono_do_usuario(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_steam_abre_pelo_dono_do_usuario(monkeypatch):
     from hefesto_dualsense4unix.integrations import steam_launcher
 
     chamou: list[str] = []
@@ -3927,8 +3793,7 @@ def test_a_steam_abre_pelo_dono_do_usuario(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_o_lancador_abre_com_ambiente_limpo(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_lancador_abre_com_ambiente_limpo(monkeypatch):
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import (
         VARIAVEIS_DO_INTERPRETADOR,
     )
@@ -3945,15 +3810,13 @@ def test_o_lancador_abre_com_ambiente_limpo(
     monkeypatch.setattr(rl.shutil, "which", lambda _n: "/usr/bin/flatpak")
 
     assert rl.abrir(rl.LANCADORES[1]) is True
-    assert vistos, "o lançador não foi aberto"
+    assert vistos
     for nome in VARIAVEIS_DO_INTERPRETADOR:
-        assert nome not in vistos[0], (
-            f"{nome} atravessou para o lançador — e daí para todo jogo dele")
+        assert nome not in vistos[0]
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_o_reiniciar_da_aba_repoe_depois_do_restart(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_reiniciar_da_aba_repoe_depois_do_restart(monkeypatch):
     from hefesto_dualsense4unix.interface.pacotes import a09_sistema
 
     passos: list[str] = []
@@ -3968,8 +3831,7 @@ def test_o_reiniciar_da_aba_repoe_depois_do_restart(
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_a_reposicao_que_falha_nao_derruba_o_reiniciar(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_reposicao_que_falha_nao_derruba_o_reiniciar(monkeypatch):
     from hefesto_dualsense4unix.interface.pacotes import a09_sistema
 
     monkeypatch.setattr(a09_sistema, "_trava", lambda *_a: "")
@@ -3984,8 +3846,7 @@ def test_a_reposicao_que_falha_nao_derruba_o_reiniciar(
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_a_trava_continua_vindo_antes_de_tudo(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_trava_continua_vindo_antes_de_tudo(monkeypatch):
     from hefesto_dualsense4unix.interface.pacotes import a09_sistema
 
     monkeypatch.setattr(a09_sistema, "_trava",
@@ -4000,8 +3861,7 @@ def test_a_trava_continua_vindo_antes_de_tudo(
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_o_reiniciar_do_tray_repoe_tambem(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_reiniciar_do_tray_repoe_tambem(monkeypatch):
     from hefesto_dualsense4unix.cli import cmd_tray
 
     class _Janela:
@@ -4019,8 +3879,7 @@ def test_o_reiniciar_do_tray_repoe_tambem(
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_parar_o_servico_nao_mexe_no_lancador(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_parar_o_servico_nao_mexe_no_lancador(monkeypatch):
     from hefesto_dualsense4unix.cli import cmd_tray
 
     class _Janela:
@@ -4037,7 +3896,7 @@ def test_parar_o_servico_nao_mexe_no_lancador(
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_a_frase_diz_o_que_aconteceu() -> None:
+def test_a_frase_diz_o_que_aconteceu():
     frase = rl.frase_do_recibo(rl.Recibo(
         estavam_abertos=("Steam", "Heroic"),
         repostos=("Steam",),
@@ -4070,9 +3929,7 @@ _AJUDANTES = [
 
 @pytest.mark.usefixtures("_sem_jogo")
 @pytest.mark.parametrize("jogo", [True, False])
-def test_o_heroic_com_jogo_debaixo_nao_e_fechado(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any, jogo: bool
-) -> None:
+def test_o_heroic_com_jogo_debaixo_nao_e_fechado(monkeypatch, tmp_path, jogo):
     filhos = [*_AJUDANTES, *([("Jogo.x86_64", "/jogos/Jogo.x86_64", "")] if jogo else [])]
     _arvore_do_heroic(tmp_path / "proc", filhos)
     monkeypatch.setattr(rl, "RAIZ_PROC", str(tmp_path / "proc"))
@@ -4095,9 +3952,7 @@ def test_o_heroic_com_jogo_debaixo_nao_e_fechado(
 
 
 @pytest.mark.usefixtures("_sem_jogo")
-def test_o_jogo_do_heroic_sem_a_steam_e_jogo_aberto(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
-) -> None:
+def test_o_jogo_do_heroic_sem_a_steam_e_jogo_aberto(monkeypatch, tmp_path):
     from hefesto_dualsense4unix.integrations import quem_o_jogo_le as qjl
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
@@ -4154,7 +4009,7 @@ def _vdf_de_mentira(tmp_path: Path) -> Path:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_a_tabela_vai_e_volta_do_disco(tmp_path: Path) -> None:
+def test_a_tabela_vai_e_volta_do_disco(tmp_path):
     caminho = _tabela_l16(tmp_path, **{APPID_L16: OPCOES_L16})
     assert caminho.name == "opcoes_por_jogo.txt"
     assert opj.ler(tmp_path) == {APPID_L16: OPCOES_L16}
@@ -4162,7 +4017,7 @@ def test_a_tabela_vai_e_volta_do_disco(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_a_linha_torta_nao_derruba_as_outras() -> None:
+def test_a_linha_torta_nao_derruba_as_outras():
     texto = (
         "# comentário\n"
         "\n"
@@ -4176,7 +4031,7 @@ def test_a_linha_torta_nao_derruba_as_outras() -> None:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_definir_e_tirar_mexem_num_jogo_so(tmp_path: Path) -> None:
+def test_definir_e_tirar_mexem_num_jogo_so(tmp_path):
     opj.definir(APPID_L16, OPCOES_L16, config_home=tmp_path)
     opj.definir("990000023", "MANGOHUD=1 %command%", config_home=tmp_path)
     assert opj.tirar(APPID_L16, config_home=tmp_path) is True
@@ -4187,7 +4042,7 @@ def test_definir_e_tirar_mexem_num_jogo_so(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_a_linha_final_e_o_atalho_na_frente() -> None:
+def test_a_linha_final_e_o_atalho_na_frente():
     linha = opj.linha_desejada(OPCOES_L16, com_atalho=True)
     assert linha.startswith(slo.WRAPPER_PREFIX)
     assert linha.endswith(OPCOES_L16)
@@ -4195,18 +4050,17 @@ def test_a_linha_final_e_o_atalho_na_frente() -> None:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_o_jogo_que_o_usuario_tirou_do_atalho_nao_o_recebe_de_volta(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_jogo_que_o_usuario_tirou_do_atalho_nao_o_recebe_de_volta(tmp_path, monkeypatch):
     monkeypatch.setattr(opj, "ler_jogos_sem_wrapper", lambda: [APPID_L16])
     vdf = _vdf_de_mentira(tmp_path)
     _tabela_l16(tmp_path, **{APPID_L16: OPCOES_L16})
     opj.aplicar(vdfs=[vdf], config_home=tmp_path)
     lido = slo.read_launch_options_by_appid(vdf.read_text(encoding="utf-8"))
-    assert lido[APPID_L16] == OPCOES_L16, lido
+    assert lido[APPID_L16] == OPCOES_L16
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_a_linha_entra_na_arvore_canonica_e_so_no_usuario(tmp_path: Path) -> None:
+def test_a_linha_entra_na_arvore_canonica_e_so_no_usuario(tmp_path):
     vdf = _vdf_de_mentira(tmp_path)
     _tabela_l16(tmp_path, **{APPID_L16: OPCOES_L16})
     relato = opj.aplicar(vdfs=[vdf], config_home=tmp_path)
@@ -4216,12 +4070,12 @@ def test_a_linha_entra_na_arvore_canonica_e_so_no_usuario(tmp_path: Path) -> Non
     assert texto.count('"LaunchOptions"') == 1
     assert (slo.read_launch_options_by_appid(texto)[APPID_L16]
             == opj.linha_desejada(OPCOES_L16, com_atalho=True))
-    assert '"UseSteamControllerConfig"\t\t"2"' in texto, "o bloco da Steam mudou"
-    assert list(vdf.parent.glob("*.bak.hefesto-opcoes-*")), "escreveu sem backup"
+    assert '"UseSteamControllerConfig"\t\t"2"' in texto
+    assert list(vdf.parent.glob("*.bak.hefesto-opcoes-*"))
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_o_jogo_sem_a_linha_ganha_a_linha(tmp_path: Path) -> None:
+def test_o_jogo_sem_a_linha_ganha_a_linha(tmp_path):
     vdf = _vdf_de_mentira(tmp_path)
     _tabela_l16(tmp_path, **{"990000022": "MANGOHUD=1 %command%"})
     opj.aplicar(vdfs=[vdf], config_home=tmp_path)
@@ -4231,7 +4085,7 @@ def test_o_jogo_sem_a_linha_ganha_a_linha(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_aplicar_de_novo_nao_escreve_nada(tmp_path: Path) -> None:
+def test_aplicar_de_novo_nao_escreve_nada(tmp_path):
     vdf = _vdf_de_mentira(tmp_path)
     _tabela_l16(tmp_path, **{APPID_L16: OPCOES_L16})
     opj.aplicar(vdfs=[vdf], config_home=tmp_path)
@@ -4245,7 +4099,7 @@ def test_aplicar_de_novo_nao_escreve_nada(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_a_tabela_vazia_nao_toca_no_vdf(tmp_path: Path) -> None:
+def test_a_tabela_vazia_nao_toca_no_vdf(tmp_path):
     vdf = _vdf_de_mentira(tmp_path)
     antes = vdf.read_text(encoding="utf-8")
     assert opj.aplicar(vdfs=[vdf], config_home=tmp_path)["status"] == opj.NADA
@@ -4260,9 +4114,7 @@ def test_a_tabela_vazia_nao_toca_no_vdf(tmp_path: Path) -> None:
         ("Steam aberta", "steam_running", opj.ADIADO_STEAM),
     ],
 )
-def test_com_a_steam_viva_ele_adia_sem_escrever(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, qual: str,
-        dublê: str, status: str) -> None:
+def test_com_a_steam_viva_ele_adia_sem_escrever(tmp_path, monkeypatch, qual, dublê, status):
     monkeypatch.setattr(opj, dublê, lambda: True)
     vdf = _vdf_de_mentira(tmp_path)
     antes = vdf.read_text(encoding="utf-8")
@@ -4275,7 +4127,7 @@ def test_com_a_steam_viva_ele_adia_sem_escrever(
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_o_dry_run_diz_o_que_faria_e_nao_faz(tmp_path: Path) -> None:
+def test_o_dry_run_diz_o_que_faria_e_nao_faz(tmp_path):
     vdf = _vdf_de_mentira(tmp_path)
     antes = vdf.read_text(encoding="utf-8")
     _tabela_l16(tmp_path, **{APPID_L16: OPCOES_L16})
@@ -4285,8 +4137,7 @@ def test_o_dry_run_diz_o_que_faria_e_nao_faz(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_o_cli_lista_define_e_tira(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                                   capsys: pytest.CaptureFixture[str]) -> None:
+def test_o_cli_lista_define_e_tira(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     assert opj.main(["--definir", APPID_L16, OPCOES_L16]) == 0
     assert opj.main(["--listar"]) == 0
@@ -4321,7 +4172,7 @@ def _vdf_com_bloco_filho(appid: str = APPID_L16) -> str:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_a_opcao_entra_na_linha_do_jogo_e_nao_no_bloco_filho(tmp_path: Path) -> None:
+def test_a_opcao_entra_na_linha_do_jogo_e_nao_no_bloco_filho(tmp_path):
     vdf = tmp_path / "userdata" / "1" / "config" / "localconfig.vdf"
     vdf.parent.mkdir(parents=True)
     vdf.write_text(_vdf_com_bloco_filho(), encoding="utf-8")
@@ -4331,13 +4182,13 @@ def test_a_opcao_entra_na_linha_do_jogo_e_nao_no_bloco_filho(tmp_path: Path) -> 
     texto = vdf.read_text(encoding="utf-8")
     lido = slo.read_launch_options_by_appid(texto)
 
-    assert relato["status"] == opj.APLICADO, relato
-    assert lido[APPID_L16] == opj.linha_desejada(OPCOES_L16, com_atalho=True), lido
+    assert relato["status"] == opj.APLICADO
+    assert lido[APPID_L16] == opj.linha_desejada(OPCOES_L16, com_atalho=True)
     assert lido["990000022"] == opj.linha_desejada("MANGOHUD=1 %command%", com_atalho=True)
     assert opj.opcoes_lidas_do_jogo(texto, APPID_L16) == [_valor_escapado(OPCOES_L16)]
     assert opj.opcoes_lidas_do_jogo(texto, "990000022") == [
         _valor_escapado("MANGOHUD=1 %command%")]
-    assert texto.count('"LaunchOptions"') == 2, texto
+    assert texto.count('"LaunchOptions"') == 2
 
 
 def _valor_escapado(opcoes: str) -> str:
@@ -4345,8 +4196,7 @@ def _valor_escapado(opcoes: str) -> str:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_a_linha_perdida_no_bloco_filho_pela_versao_velha_e_alinhada(
-        tmp_path: Path) -> None:
+def test_a_linha_perdida_no_bloco_filho_pela_versao_velha_e_alinhada(tmp_path):
     sujo = _vdf_com_bloco_filho().replace(
         '\t\t\t\t\t\t\t"last_sync_state"\t\t"synchronized"\n',
         '\t\t\t\t\t\t\t"last_sync_state"\t\t"synchronized"\n'
@@ -4359,9 +4209,9 @@ def test_a_linha_perdida_no_bloco_filho_pela_versao_velha_e_alinhada(
 
     relato = opj.aplicar(vdfs=[vdf], config_home=tmp_path)
 
-    assert relato["status"] == opj.APLICADO, relato
+    assert relato["status"] == opj.APLICADO
     todas = opj.opcoes_lidas_do_jogo(vdf.read_text(encoding="utf-8"), APPID_L16)
-    assert todas == [_valor_escapado(OPCOES_L16)] * 2, todas
+    assert todas == [_valor_escapado(OPCOES_L16)] * 2
 
 
 def _duas_contas(home: Path, com_marca: bool) -> tuple[Path, Path]:
@@ -4388,14 +4238,14 @@ def _duas_contas(home: Path, com_marca: bool) -> tuple[Path, Path]:
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
 @pytest.mark.parametrize("com_marca", [True, False], ids=["MostRecent", "Timestamp"])
-def test_so_a_conta_logada_recebe_a_linha(tmp_path: Path, com_marca: bool) -> None:
+def test_so_a_conta_logada_recebe_a_linha(tmp_path, com_marca):
     velha, logada = _duas_contas(tmp_path, com_marca)
     antes_da_velha = velha.read_text(encoding="utf-8")
     _tabela_l16(tmp_path, **{APPID_L16: OPCOES_L16})
 
     relato = opj.aplicar(home=tmp_path, config_home=tmp_path)
 
-    assert relato["status"] == opj.APLICADO, relato
+    assert relato["status"] == opj.APLICADO
     assert opj.linha_desejada(OPCOES_L16, com_atalho=True) in slo.read_launch_options_by_appid(
         logada.read_text(encoding="utf-8"))[APPID_L16]
     assert velha.read_text(encoding="utf-8") == antes_da_velha
@@ -4405,7 +4255,7 @@ def test_so_a_conta_logada_recebe_a_linha(tmp_path: Path, com_marca: bool) -> No
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_sem_resposta_do_loginusers_duas_contas_nao_se_adivinha(tmp_path: Path) -> None:
+def test_sem_resposta_do_loginusers_duas_contas_nao_se_adivinha(tmp_path):
     velha, logada = _duas_contas(tmp_path, com_marca=False)
     (tmp_path / ".steam" / "steam" / "config" / "loginusers.vdf").unlink()
     antes = [velha.read_text(encoding="utf-8"), logada.read_text(encoding="utf-8")]
@@ -4414,16 +4264,14 @@ def test_sem_resposta_do_loginusers_duas_contas_nao_se_adivinha(tmp_path: Path) 
     relato = opj.aplicar(home=tmp_path, config_home=tmp_path)
 
     assert [velha.read_text(encoding="utf-8"), logada.read_text(encoding="utf-8")] == antes
-    assert relato["status"] == opj.ERRO, relato
+    assert relato["status"] == opj.ERRO
     assert sorted(e["reason"].split(":")[0] for e in relato["erros"]) == [
         "conta_logada_desconhecida"] * 2
     assert opj._imprimir(relato) == 1
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_vdf_que_a_steam_regravou_depois_da_escrita_nao_e_aplicado(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str]) -> None:
+def test_vdf_que_a_steam_regravou_depois_da_escrita_nao_e_aplicado(tmp_path, monkeypatch, capsys):
     vdf = _vdf_de_mentira(tmp_path)
     antes = vdf.read_text(encoding="utf-8")
     _tabela_l16(tmp_path, **{APPID_L16: OPCOES_L16})
@@ -4439,7 +4287,7 @@ def test_vdf_que_a_steam_regravou_depois_da_escrita_nao_e_aplicado(
     relato = opj.aplicar(vdfs=[vdf], config_home=tmp_path)
     monkeypatch.undo()
 
-    assert relato["status"] == opj.DESFEITO == "desfeito_pela_steam", relato
+    assert relato["status"] == opj.DESFEITO == "desfeito_pela_steam"
     assert relato["aplicados"] == []
     assert [d["appid"] for d in relato["desfeitos"]] == [APPID_L16]
     assert "LaunchOptions" in relato["desfeitos"][0]["reason"]
@@ -4452,9 +4300,7 @@ def test_vdf_que_a_steam_regravou_depois_da_escrita_nao_e_aplicado(
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
 @pytest.mark.parametrize("sobra", [{}, {"990000022": "MANGOHUD=1 %command%"}], ids=["sozinho", "com_outro"])
 @pytest.mark.parametrize("sem_atalho", [False, True], ids=["com_atalho", "sem_atalho"])
-def test_o_jogo_tirado_da_tabela_volta_a_linha_de_antes(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sobra: dict[str, str],
-        sem_atalho: bool) -> None:
+def test_o_jogo_tirado_da_tabela_volta_a_linha_de_antes(tmp_path, monkeypatch, sobra, sem_atalho):
     if sem_atalho:
         monkeypatch.setattr(opj, "ler_jogos_sem_wrapper", lambda: [APPID_L16])
     estado = tmp_path / "estado"
@@ -4467,8 +4313,8 @@ def test_o_jogo_tirado_da_tabela_volta_a_linha_de_antes(
     relato = opj.aplicar(vdfs=[vdf], config_home=tmp_path, estado_home=estado)
 
     lido = slo.read_launch_options_by_appid(vdf.read_text(encoding="utf-8"))[APPID_L16]
-    assert relato["status"] == opj.APLICADO, relato
-    assert lido == opj.linha_desejada("%command%", com_atalho=not sem_atalho), lido
+    assert relato["status"] == opj.APLICADO
+    assert lido == opj.linha_desejada("%command%", com_atalho=not sem_atalho)
     assert APPID_L16 not in opj.ler_registro(estado)
     antes = vdf.read_text(encoding="utf-8")
     assert opj.aplicar(vdfs=[vdf], config_home=tmp_path, estado_home=estado)["status"] == opj.NADA
@@ -4501,8 +4347,7 @@ def _sobras(*_a: object, **_k: object) -> tuple[list[object], dict[str, str]]:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_a_escrita_que_levanta_no_meio_deixa_o_vdf_inteiro(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_escrita_que_levanta_no_meio_deixa_o_vdf_inteiro(tmp_path, monkeypatch):
     vdf = _vdf_de_mentira(tmp_path)
     _tabela_l16(tmp_path, **{APPID_L16: OPCOES_L16})
     antes = vdf.read_bytes()
@@ -4517,16 +4362,14 @@ def test_a_escrita_que_levanta_no_meio_deixa_o_vdf_inteiro(
     monkeypatch.setattr(Path, "replace", _cai_na_troca)
     relato = opj.aplicar(vdfs=[vdf], config_home=tmp_path)
 
-    assert relato["status"] == opj.ERRO, relato
+    assert relato["status"] == opj.ERRO
     assert vdf.read_bytes() == antes
     assert _restos(vdf.parent) == []
     assert _copias(vdf, "hefesto-opcoes") == []
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_a_tabela_com_byte_invalido_recusa_o_definir_e_fica_igual(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_tabela_com_byte_invalido_recusa_o_definir_e_fica_igual(tmp_path, monkeypatch, capsys):
     tabela = opj.tabela_path(tmp_path)
     tabela.parent.mkdir(parents=True)
     torta = f"{APPID_L16}\t{OPCOES_L16}\n".encode() + b"990000023\tX=\xff %command%\n"
@@ -4546,7 +4389,7 @@ def test_a_tabela_com_byte_invalido_recusa_o_definir_e_fica_igual(
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_o_definir_e_o_tirar_guardam_os_comentarios_e_as_outras_linhas(tmp_path: Path) -> None:
+def test_o_definir_e_o_tirar_guardam_os_comentarios_e_as_outras_linhas(tmp_path):
     tabela = opj.tabela_path(tmp_path)
     tabela.parent.mkdir(parents=True)
     tabela.write_text(TABELA, encoding="utf-8")
@@ -4572,8 +4415,7 @@ def _vdf_ilegivel(raiz: Path) -> tuple[Path, Path, bytes]:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_o_config_vdf_ilegivel_da_motivo_no_unlock_e_no_gesto_de_um_jogo(
-        lar_p8: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_config_vdf_ilegivel_da_motivo_no_unlock_e_no_gesto_de_um_jogo(lar_p8, monkeypatch):
     config, estado, torto = _vdf_ilegivel(_steam_de_verdade(lar_p8))
 
     todos = pp.unlock_games_from_pinned_proton(config_vdf=config, state_path=estado)
@@ -4582,7 +4424,7 @@ def test_o_config_vdf_ilegivel_da_motivo_no_unlock_e_no_gesto_de_um_jogo(
 
     for resultado in (todos, um):
         assert resultado["status"] == "erro"
-        assert "UTF-8" in str(resultado["reason"]), resultado
+        assert "UTF-8" in str(resultado["reason"])
     assert de_fora == []
     assert config.read_bytes() == torto
     assert pp.main(["--unlock", "--config-vdf", str(config), "--state", str(estado)]) == 1
@@ -4591,8 +4433,8 @@ def test_o_config_vdf_ilegivel_da_motivo_no_unlock_e_no_gesto_de_um_jogo(
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
 def test_o_manter_com_o_config_vdf_ilegivel_diz_o_motivo_e_segue_para_as_sobras(
-        lar_p8: Path, conf: dict[str, str], tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+        lar_p8, conf, tmp_path,
+        monkeypatch, capsys):
     raiz = _steam_de_verdade(lar_p8)
     _pino_na(raiz)
     _jogo(raiz, "123")
@@ -4612,7 +4454,7 @@ def test_o_manter_com_o_config_vdf_ilegivel_diz_o_motivo_e_segue_para_as_sobras(
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_vinte_escritas_deixam_a_primeira_e_as_cinco_mais_novas(tmp_path: Path) -> None:
+def test_vinte_escritas_deixam_a_primeira_e_as_cinco_mais_novas(tmp_path):
     vdf = tmp_path / "localconfig.vdf"
     vdf.write_text("v 0\n", encoding="utf-8")
     for n in range(1, 21):
@@ -4626,7 +4468,7 @@ def test_vinte_escritas_deixam_a_primeira_e_as_cinco_mais_novas(tmp_path: Path) 
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_a_poda_conta_por_familia_exata_e_nao_por_prefixo(tmp_path: Path) -> None:
+def test_a_poda_conta_por_familia_exata_e_nao_por_prefixo(tmp_path):
     vdf = tmp_path / "localconfig.vdf"
     vdf.write_text("v\n", encoding="utf-8")
     for n in range(1, 9):
@@ -4644,7 +4486,7 @@ def test_a_poda_conta_por_familia_exata_e_nao_por_prefixo(tmp_path: Path) -> Non
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_o_install_poda_o_acumulado_numa_passada(lar_p8: Path) -> None:
+def test_o_install_poda_o_acumulado_numa_passada(lar_p8):
     raiz = _steam_de_verdade(lar_p8)
     local = raiz / "userdata" / "1" / "config" / "localconfig.vdf"
     local.parent.mkdir(parents=True)
@@ -4664,7 +4506,7 @@ def test_o_install_poda_o_acumulado_numa_passada(lar_p8: Path) -> None:
 
 
 @pytest.mark.usefixtures("_a_steam_esta_fechada")
-def test_a_troca_guarda_o_modo_e_a_leitura_diz_ausente_ou_motivo(tmp_path: Path) -> None:
+def test_a_troca_guarda_o_modo_e_a_leitura_diz_ausente_ou_motivo(tmp_path):
     alvo = tmp_path / "config.vdf"
     alvo.write_text("a\r\nb\n", encoding="utf-8")
     alvo.chmod(0o640)
@@ -4709,14 +4551,14 @@ def _nas_listas(appid: str) -> dict[str, bool]:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_a_regua_nao_escreve_na_config_do_usuario(_config_de_mentira: Path) -> None:
+def test_a_regua_nao_escreve_na_config_do_usuario(_config_de_mentira):
     for caminho in (slo.steam_input_allowlist_path(), proton_pin.fora_do_pino_path(),
                     slo.sem_wrapper_path(), lx.caminho(), Path.home()):
-        assert _config_de_mentira in caminho.parents, caminho
+        assert _config_de_mentira in caminho.parents
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_a_exclusao_nunca_toca_na_lista_do_steam_input() -> None:
+def test_a_exclusao_nunca_toca_na_lista_do_steam_input():
     slo.add_appid_to_steam_input_allowlist("9967153", nota="manual")
     assert not hasattr(lx, "migrar_a_lista_velha"), (
         "a migração da lista do Steam Input voltou — a migração desligaria a vibração "
@@ -4731,7 +4573,7 @@ def test_a_exclusao_nunca_toca_na_lista_do_steam_input() -> None:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_tirar_sai_das_duas() -> None:
+def test_tirar_sai_das_duas():
     antiga.adicionar(_CHAVE, lancador="steam", nome="Guardiões")
     assert lx.tirar(_CHAVE) == "removido"
     assert _nas_listas(_APPID) == {"entrada": False, "pino": False, "atalho": False}
@@ -4739,14 +4581,13 @@ def test_tirar_sai_das_duas() -> None:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_tirar_nao_apaga_a_escolha_anterior_do_usuario() -> None:
+def test_tirar_nao_apaga_a_escolha_anterior_do_usuario():
     assert slo.marcar_jogo_sem_wrapper(_APPID, nota="manual") == "adicionado"
     antiga.adicionar(_CHAVE, lancador="steam", nome="Guardiões")
     (entrada,) = lx.ler()
     assert "atalho" not in entrada.escritas
     lx.tirar(_CHAVE)
-    assert _nas_listas(_APPID)["atalho"] is True, (
-        "o «Tirar» apagou uma escolha que quem usa tinha feito antes da exclusão")
+    assert _nas_listas(_APPID)["atalho"] is True
     assert _nas_listas(_APPID)["pino"] is False
 
 
@@ -4762,51 +4603,49 @@ def _pinar(tmp_path: Path, jogos: list[str]) -> tuple[Path, Path]:
     estado = tmp_path / "estado" / "proton-pin-lock.json"
     r = proton_pin.lock_games_to_pinned_proton(
         tool_name=PIN_NAME, appids=jogos, config_vdf=vdf, state_path=estado)
-    assert r["status"] == "locked", r
+    assert r["status"] == "locked"
     return vdf, estado
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_destravar_um_jogo_devolve_so_ele(tmp_path: Path, _steam_fechada: None) -> None:
+def test_destravar_um_jogo_devolve_so_ele(tmp_path, _steam_fechada):
     vdf, estado = _pinar(tmp_path, ["9931993", "9939437"])
     r = proton_pin.destravar_um_jogo("9931993", config_vdf=vdf, state_path=estado)
-    assert r["status"] == "destravado" and r["reverted"] == 1, r
+    assert r["status"] == "destravado" and r["reverted"] == 1
     mapa = proton_pin.extract_compat_tool_mapping(vdf.read_text(encoding="utf-8"))
-    assert "9931993" not in mapa, "o jogo excluído continua pinado"
+    assert "9931993" not in mapa
     assert mapa.get("9939437") == PIN_NAME, "o OUTRO jogo perdeu o pino"
     registro = json.loads(estado.read_text(encoding="utf-8"))
     assert "9931993" not in registro["changes"]
-    assert "9939437" in registro["changes"], "o registro do outro jogo sumiu"
+    assert "9939437" in registro["changes"]
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_destravar_nao_desfaz_o_proton_que_o_usuario_trocou(
-        tmp_path: Path, _steam_fechada: None) -> None:
+def test_destravar_nao_desfaz_o_proton_que_o_usuario_trocou(tmp_path, _steam_fechada):
     vdf, estado = _pinar(tmp_path, ["9931993"])
     texto = vdf.read_text(encoding="utf-8")
     vdf.write_text(texto.replace(f'"{PIN_NAME}"', '"proton_9"', 2), encoding="utf-8")
     trocado = proton_pin.extract_compat_tool_mapping(vdf.read_text(encoding="utf-8"))
     assert trocado.get("9931993") == "proton_9"
     r = proton_pin.destravar_um_jogo("9931993", config_vdf=vdf, state_path=estado)
-    assert r["status"] == "destravado" and r["reverted"] == 0, r
+    assert r["status"] == "destravado" and r["reverted"] == 0
     assert proton_pin.extract_compat_tool_mapping(
         vdf.read_text(encoding="utf-8")).get("9931993") == "proton_9"
     assert "9931993" not in json.loads(estado.read_text(encoding="utf-8"))["changes"]
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_destravar_com_a_steam_aberta_nao_toca_em_nada(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _steam_fechada: None) -> None:
+def test_destravar_com_a_steam_aberta_nao_toca_em_nada(tmp_path, monkeypatch, _steam_fechada):
     vdf, estado = _pinar(tmp_path, ["9931993"])
     antes = vdf.read_text(encoding="utf-8"), estado.read_text(encoding="utf-8")
     monkeypatch.setattr(proton_pin, "steam_running", lambda: True)
     r = proton_pin.destravar_um_jogo("9931993", config_vdf=vdf, state_path=estado)
-    assert r["status"] == "recusado", r
+    assert r["status"] == "recusado"
     assert (vdf.read_text(encoding="utf-8"), estado.read_text(encoding="utf-8")) == antes
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_destravar_o_que_nao_e_nosso_e_noop(tmp_path: Path, _steam_fechada: None) -> None:
+def test_destravar_o_que_nao_e_nosso_e_noop(tmp_path, _steam_fechada):
     vdf, estado = _pinar(tmp_path, ["9931993"])
     antes = vdf.read_text(encoding="utf-8")
     r = proton_pin.destravar_um_jogo("424242", config_vdf=vdf, state_path=estado)
@@ -4834,31 +4673,29 @@ def _biblioteca_l18(tmp_path: Path) -> Path:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_tirar_o_atalho_tira_so_o_jogo_pedido(
-        tmp_path: Path, _steam_fechada_no_atalho: None) -> None:
+def test_tirar_o_atalho_tira_so_o_jogo_pedido(tmp_path, _steam_fechada_no_atalho):
     vdf = _biblioteca_l18(tmp_path)
     r = slo.tirar_o_atalho_dos_jogos(["9931993"], vdfs=[vdf])
     apps = slo.read_apps_by_appid(vdf.read_text(encoding="utf-8"))
-    assert [i["appid"] for i in r["removed"]] == ["9931993"], r
-    assert apps["9931993"] == _DO_USUARIO, "a linha do usuário não sobreviveu"
+    assert [i["appid"] for i in r["removed"]] == ["9931993"]
+    assert apps["9931993"] == _DO_USUARIO
     assert slo.WRAPPER_PREFIX in (apps["9939437"] or ""), "o OUTRO jogo perdeu o atalho"
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
 def test_tirar_o_atalho_com_a_steam_aberta_nao_toca(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-        _steam_fechada_no_atalho: None) -> None:
+        tmp_path, monkeypatch,
+        _steam_fechada_no_atalho):
     vdf = _biblioteca_l18(tmp_path)
     antes = vdf.read_text(encoding="utf-8")
     monkeypatch.setattr(slo, "steam_running", lambda: True)
     r = slo.tirar_o_atalho_dos_jogos(["9931993"], vdfs=[vdf])
-    assert [e["reason"] for e in r["errors"]] == ["steam_aberta"], r
+    assert [e["reason"] for e in r["errors"]] == ["steam_aberta"]
     assert vdf.read_text(encoding="utf-8") == antes
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_o_vigia_tira_o_atalho_de_quem_esta_na_lista(
-        tmp_path: Path, _steam_fechada_no_atalho: None) -> None:
+def test_o_vigia_tira_o_atalho_de_quem_esta_na_lista(tmp_path, _steam_fechada_no_atalho):
     vdf = _biblioteca_l18(tmp_path)
     assert slo.marcar_jogo_sem_wrapper("9931993") == "adicionado"
     status, censo, resultado = sw.reparar_ou_adiar(
@@ -4872,8 +4709,7 @@ def test_o_vigia_tira_o_atalho_de_quem_esta_na_lista(
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_o_vigia_nao_repoe_o_atalho_de_quem_esta_na_lista(
-        tmp_path: Path, _steam_fechada_no_atalho: None) -> None:
+def test_o_vigia_nao_repoe_o_atalho_de_quem_esta_na_lista(tmp_path, _steam_fechada_no_atalho):
     vdf = tmp_path / "localconfig.vdf"
     vdf.write_text(_vdf_l20({"9931993": _DO_USUARIO}), encoding="utf-8")
     slo.marcar_jogo_sem_wrapper("9931993")
@@ -4927,33 +4763,30 @@ def _lancar_l18(runtime: Path, casa: Path, appid: str, *, com_config: bool = Tru
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_o_jogo_excluido_abre_sem_nada_do_hefesto(
-        tmp_path: Path, _runtime_com_daemon: Path) -> None:
+def test_o_jogo_excluido_abre_sem_nada_do_hefesto(tmp_path, _runtime_com_daemon):
     assert antiga.adicionar("steam_app_9931993", lancador="steam", nome="Wo Long") == "adicionado"
     fora, marca_fora = _lancar_l18(_runtime_com_daemon, tmp_path, "9931993")
-    assert fora.returncode == 0, fora.stderr
-    assert "HIDAPI=|" in fora.stdout, fora.stdout
-    assert not marca_fora.exists(), "o marcador de lançamento do Hefesto foi gravado"
+    assert fora.returncode == 0
+    assert "HIDAPI=|" in fora.stdout
+    assert not marca_fora.exists()
 
     dentro, marca_dentro = _lancar_l18(_runtime_com_daemon, tmp_path, "9939437")
-    assert "HIDAPI=0|" in dentro.stdout, "o controle: sem a lista, as envs chegam"
+    assert "HIDAPI=0|" in dentro.stdout
     assert marca_dentro.exists()
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_steam_app_1_nao_casa_steam_app_15(
-        tmp_path: Path, _runtime_com_daemon: Path) -> None:
+def test_steam_app_1_nao_casa_steam_app_15(tmp_path, _runtime_com_daemon):
     antiga.adicionar("steam_app_9931993", lancador="steam", nome="Wo Long")
     r, _ = _lancar_l18(_runtime_com_daemon, tmp_path, "993199")
-    assert "HIDAPI=0|" in r.stdout, r.stdout
+    assert "HIDAPI=0|" in r.stdout
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_sem_home_o_jogo_abre_do_mesmo_jeito(
-        tmp_path: Path, _runtime_com_daemon: Path) -> None:
+def test_sem_home_o_jogo_abre_do_mesmo_jeito(tmp_path, _runtime_com_daemon):
     r, _ = _lancar_l18(_runtime_com_daemon, tmp_path, "9931993", com_config=False)
-    assert r.returncode == 0, r.stderr
-    assert "IGNORE=" in r.stdout, r.stdout
+    assert r.returncode == 0
+    assert "IGNORE=" in r.stdout
 
 
 @pytest.fixture
@@ -4979,17 +4812,17 @@ def _nossos_blocos_ks(raiz: Path) -> list[str]:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_o_botao_vulkan_pula_o_jogo_excluido(_prefixo_curado: Path) -> None:
+def test_o_botao_vulkan_pula_o_jogo_excluido(_prefixo_curado):
     cv.aplicar_no_prefixo(cv.prefixo_de_jogo(_prefixo_curado, appid="9931993"), religar=True,
                           pela_exclusao=True)
     cv.curar_todos(excluir=["9931993"])
     assert _epic_ligada(_prefixo_curado)
     cv.curar_todos()
-    assert not _epic_ligada(_prefixo_curado), "o controle: sem o excluir, o botão cura"
+    assert not _epic_ligada(_prefixo_curado)
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_os_appids_da_lista_sao_so_os_de_steam() -> None:
+def test_os_appids_da_lista_sao_so_os_de_steam():
     antiga.adicionar("steam_app_9931993", lancador="steam", nome="Wo Long")
     antiga.adicionar("retroarch", lancador="emulador", nome="RetroArch")
     assert lx.appids() == ["9931993"]
@@ -5020,20 +4853,18 @@ def _daemon_l18(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Daemon:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_a_janela_excluida_liga_o_modo_nativo(
-        _daemon_l18: Daemon, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_janela_excluida_liga_o_modo_nativo(_daemon_l18, monkeypatch):
     nativo = _NativoCapturado(_daemon_l18, monkeypatch)
     _daemon_l18.aplicar_a_exclusao(chave=_JANELA_L18)
     _daemon_l18.aplicar_a_exclusao(chave=_JANELA_L18)
-    assert nativo.chamadas == [(True, ORIGEM_EXCLUSAO)], "um pedido por episódio"
+    assert nativo.chamadas == [(True, ORIGEM_EXCLUSAO)]
     _daemon_l18.reverter_a_exclusao()
     assert nativo.chamadas[-1] == (False, ORIGEM_EXCLUSAO)
     assert _daemon_l18._exclusao_viva is None
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_o_modo_nativo_do_usuario_nao_e_desligado_pela_exclusao(
-        _daemon_l18: Daemon, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_modo_nativo_do_usuario_nao_e_desligado_pela_exclusao(_daemon_l18, monkeypatch):
     nativo = _NativoCapturado(_daemon_l18, monkeypatch)
     _daemon_l18._native_mode = True
     _daemon_l18.aplicar_a_exclusao(chave=_JANELA_L18)
@@ -5043,8 +4874,7 @@ def test_o_modo_nativo_do_usuario_nao_e_desligado_pela_exclusao(
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_a_posse_da_exclusao_atravessa_o_reinicio(
-        _daemon_l18: Daemon, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_posse_da_exclusao_atravessa_o_reinicio(_daemon_l18, monkeypatch):
     _NativoCapturado(_daemon_l18, monkeypatch)
     _daemon_l18.aplicar_a_exclusao(chave=_JANELA_L18)
 
@@ -5094,8 +4924,7 @@ def _o_autoswitch(espiao: _EspiaoDaExclusao) -> AutoSwitcher:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_a_janela_excluida_nao_pede_perfil_nem_modo_jogo(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_janela_excluida_nao_pede_perfil_nem_modo_jogo(tmp_path, monkeypatch):
     monkeypatch.setattr(loader_module, "profiles_dir", lambda ensure=False: tmp_path)
     antiga.adicionar(_JANELA_L18, lancador="steam", nome="Wo Long")
     espiao = _EspiaoDaExclusao()
@@ -5111,7 +4940,7 @@ def test_a_janela_excluida_nao_pede_perfil_nem_modo_jogo(
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_fora_da_lista_nada_muda(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fora_da_lista_nada_muda(tmp_path, monkeypatch):
     monkeypatch.setattr(loader_module, "profiles_dir", lambda ensure=False: tmp_path)
     espiao = _EspiaoDaExclusao()
     sw = _o_autoswitch(espiao)
@@ -5121,7 +4950,7 @@ def test_fora_da_lista_nada_muda(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_a_subida_liga_os_tres_fios(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_subida_liga_os_tres_fios(monkeypatch):
     from hefesto_dualsense4unix.daemon.subsystems import autoswitch as sub
     from hefesto_dualsense4unix.profiles import autoswitch as perfis
     from hefesto_dualsense4unix.profiles import manager as gerente
@@ -5180,7 +5009,7 @@ def _o_dia_do_reparo(desenho) -> object:
 
 @pytest.mark.usefixtures("_config_de_mentira")
 @pytest.mark.parametrize("dia", ["bom", "reparo"])
-def test_os_cartoes_localizados_tem_a_mesma_fileira(_aba07, dia: str) -> None:
+def test_os_cartoes_localizados_tem_a_mesma_fileira(_aba07, dia):
     desenho, _a07 = _aba07
     lida = _o_dia_bom(desenho) if dia == "bom" else _o_dia_do_reparo(desenho)
     cartoes = desenho.cartoes(lida)
@@ -5188,15 +5017,15 @@ def test_os_cartoes_localizados_tem_a_mesma_fileira(_aba07, dia: str) -> None:
     for lanc in cartoes:
         esperado = [a.rotulo for a in desenho.fileira_comum(lanc.chave)]
         rotulos = [a.rotulo for a in lanc.acoes]
-        assert rotulos[:len(esperado)] == esperado, (lanc.chave, rotulos)
+        assert rotulos[:len(esperado)] == esperado
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_nenhum_botao_do_cartao_nasce_sem_gesto(_aba07) -> None:
+def test_nenhum_botao_do_cartao_nasce_sem_gesto(_aba07):
     desenho, _a07 = _aba07
     for lanc in desenho.cartoes(_o_dia_bom(desenho)):
         mortos = [a.rotulo for a in lanc.acoes if not a.gesto]
-        assert not mortos, (lanc.chave, mortos)
+        assert not mortos
 
 
 def _retroarch_da_extensao(monkeypatch: pytest.MonkeyPatch, a07) -> None:
@@ -5207,7 +5036,7 @@ def _retroarch_da_extensao(monkeypatch: pytest.MonkeyPatch, a07) -> None:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_o_emulador_nao_promete_exclusao_por_rom(_aba07, monkeypatch) -> None:
+def test_o_emulador_nao_promete_exclusao_por_rom(_aba07, monkeypatch):
     _desenho, a07 = _aba07
     _retroarch_da_extensao(monkeypatch, a07)
     jogos, janelas, emulador = a07._jogos_para_escolher("retroarch", "RetroArch", None)
@@ -5217,7 +5046,7 @@ def test_o_emulador_nao_promete_exclusao_por_rom(_aba07, monkeypatch) -> None:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_a_exclusao_do_emulador_casa_pela_janela_medida(_aba07, monkeypatch) -> None:
+def test_a_exclusao_do_emulador_casa_pela_janela_medida(_aba07, monkeypatch):
     _desenho, a07 = _aba07
     _retroarch_da_extensao(monkeypatch, a07)
     jogos, janelas, _ = a07._jogos_para_escolher("retroarch", "RetroArch", None)
@@ -5241,8 +5070,7 @@ def _escolher(monkeypatch: pytest.MonkeyPatch, a07, modo: str) -> None:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_criar_perfil_passa_pelo_gravador_da_aba_perfis(
-        _aba07, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_criar_perfil_passa_pelo_gravador_da_aba_perfis(_aba07, monkeypatch):
     from hefesto_dualsense4unix.interface.pacotes import a10_perfis
 
     desenho, a07 = _aba07
@@ -5296,16 +5124,16 @@ def _heroic_de_mentira(*, com_copia: bool) -> tuple[Path, Path]:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_o_jogo_sem_copia_ganha_a_lista_propria_e_a_volta_a_apaga() -> None:
+def test_o_jogo_sem_copia_ganha_a_lista_propria_e_a_volta_a_apaga():
     _casa, copia = _heroic_de_mentira(com_copia=False)
     assert antiga.adicionar(_CHAVE, lancador="heroic", nome="Guardiões") == "adicionado"
     assert _chaves_do_jogo(copia) == ["MANGOHUD"]
     assert lx.tirar(_CHAVE) == "removido"
-    assert not copia.exists(), "a cópia que nasceu da exclusão ficou depois do «Tirar»"
+    assert not copia.exists()
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_tirar_devolve_a_copia_byte_a_byte() -> None:
+def test_tirar_devolve_a_copia_byte_a_byte():
     _casa, copia = _heroic_de_mentira(com_copia=True)
     antes = json.loads(copia.read_text(encoding="utf-8"))
     antiga.adicionar(_CHAVE, lancador="heroic", nome="Guardiões")
@@ -5314,7 +5142,7 @@ def test_tirar_devolve_a_copia_byte_a_byte() -> None:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_a_volta_nao_passa_por_cima_do_que_o_usuario_mudou() -> None:
+def test_a_volta_nao_passa_por_cima_do_que_o_usuario_mudou():
     _casa, copia = _heroic_de_mentira(com_copia=True)
     antiga.adicionar(_CHAVE, lancador="heroic", nome="Guardiões")
     raiz = json.loads(copia.read_text(encoding="utf-8"))
@@ -5327,7 +5155,7 @@ def test_a_volta_nao_passa_por_cima_do_que_o_usuario_mudou() -> None:
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_a_carona_mantem_a_copia_do_excluido_limpa(tmp_path: Path) -> None:
+def test_a_carona_mantem_a_copia_do_excluido_limpa(tmp_path):
     casa, copia = _heroic_de_mentira(com_copia=True)
     antiga.adicionar(_CHAVE, lancador="heroic", nome="Guardiões")
     raiz = json.loads(copia.read_text(encoding="utf-8"))
@@ -5341,8 +5169,7 @@ def test_a_carona_mantem_a_copia_do_excluido_limpa(tmp_path: Path) -> None:
     assert _chaves_do_jogo(copia) == ["MANGOHUD"]
     globais = [e["key"] for e in json.loads((casa / "config.json").read_text(
         encoding="utf-8"))["defaultSettings"]["enviromentOptions"]]
-    assert "SDL_GAMECONTROLLER_IGNORE_DEVICES" in globais, (
-        "o controle: a lista global dos outros jogos continua com o Hefesto")
+    assert "SDL_GAMECONTROLLER_IGNORE_DEVICES" in globais
 
 
 def _caixa_do_retroarch(tmp_path: Path) -> Path:
@@ -5362,8 +5189,7 @@ _JANELAS_DO_RETROARCH = ("org.libretro.RetroArch", "retroarch", "com.libretro.Re
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_a_carona_nao_repoe_o_ambiente_na_caixa_excluida(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_carona_nao_repoe_o_ambiente_na_caixa_excluida(tmp_path, monkeypatch):
     from tests.unit.as_caixas_das_extensoes import ligar
 
     ligar(monkeypatch)
@@ -5374,13 +5200,11 @@ def test_a_carona_nao_repoe_o_ambiente_na_caixa_excluida(
     assert "retroarch" not in escritos
     assert "IGNORE" not in (override.read_text() if override.exists() else "")
     assert lx.tirar("emulador:retroarch") == "removido"
-    assert "SDL_GAMECONTROLLER_IGNORE_DEVICES=0x054c/0x0ce6" in override.read_text(), (
-        "fora da lista, a caixa não recebeu o ambiente de volta")
+    assert "SDL_GAMECONTROLLER_IGNORE_DEVICES=0x054c/0x0ce6" in override.read_text()
 
 
 @pytest.mark.usefixtures("_config_de_mentira")
-def test_o_device_ks_nao_volta_ao_prefixo_do_jogo_excluido(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_device_ks_nao_volta_ao_prefixo_do_jogo_excluido(monkeypatch):
     from hefesto_dualsense4unix.daemon import launch_env
 
     _heroic_de_mentira(com_copia=True)
@@ -5394,8 +5218,7 @@ def test_o_device_ks_nao_volta_ao_prefixo_do_jogo_excluido(
     assert launch_env._device_ks_nos_lancadores()["prefixos"] == 0
     assert "HEFESTOKS" not in (prefixo / "pfx" / "system.reg").read_text(encoding="utf-8")
     lx.tirar(_CHAVE)
-    assert launch_env._device_ks_nos_lancadores()["escritos"] == 1, (
-        "o controle: fora da lista, o prefixo volta a receber o device")
+    assert launch_env._device_ks_nos_lancadores()["escritos"] == 1
 
 
 APPID_L19 = 9931993
@@ -5408,9 +5231,7 @@ def _marker_l19(tmp_path: Path, *, appid: int = APPID_L19, epoch: int = 1000) ->
     return tmp_path
 
 
-def _perfil_l19(
-    mode: ProfileModeConfig | None, *, ponte: PonteConfirmada | None = None
-) -> Profile:
+def _perfil_l19(mode: ProfileModeConfig | None, *, ponte: PonteConfirmada | None = None) -> Profile:
     return Profile(
         name="ficticio07",
         match=MatchCriteria(window_class=[f"steam_app_{APPID_L19}"]),
@@ -5451,9 +5272,7 @@ def env_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 class TestOCarimboPreencheOSilencioDoPerfil:
-    def test_perfil_sem_modo_arma_a_ponte_carimbada(
-        self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_perfil_sem_modo_arma_a_ponte_carimbada(self, env_dir, monkeypatch):
         _marker_l19(env_dir)
         perfil = _perfil_l19(
             None, ponte=PonteConfirmada(kind="gamepad", gamepad_flavor="xbox")
@@ -5470,11 +5289,9 @@ class TestOCarimboPreencheOSilencioDoPerfil:
         assert len(daemon.aplicados) == 1
         mode, _perfil_arg, origem = daemon.aplicados[0]
         assert mode.kind == "gamepad" and mode.gamepad_flavor == "xbox"
-        assert origem == "launch", "o arming do carimbo não fura o lock (R-03)"
+        assert origem == "launch"
 
-    def test_ponte_nativa_carimbada_arma_o_modo_nativo(
-        self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_ponte_nativa_carimbada_arma_o_modo_nativo(self, env_dir, monkeypatch):
         _marker_l19(env_dir)
         perfil = _perfil_l19(None, ponte=PonteConfirmada(kind="native"))
         monkeypatch.setattr(le, "_steam_profiles", lambda d: [(APPID_L19, perfil)])
@@ -5484,9 +5301,7 @@ class TestOCarimboPreencheOSilencioDoPerfil:
 
         assert daemon.aplicados[0][0].kind == "native"
 
-    def test_sem_carimbo_e_sem_modo_a_escada_arma_o_primeiro_degrau(
-        self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_sem_carimbo_e_sem_modo_a_escada_arma_o_primeiro_degrau(self, env_dir, monkeypatch):
         _marker_l19(env_dir)
         monkeypatch.setattr(le, "_steam_profiles", lambda d: [(APPID_L19, _perfil_l19(None))])
         daemon = _DaemonFalso(flavor="xbox")
@@ -5496,17 +5311,15 @@ class TestOCarimboPreencheOSilencioDoPerfil:
         assert resultado is not None
         assert resultado["armado"] is True
         assert resultado["ponte_da_escada"] is True
-        assert resultado["ponte"] == "gamepad/dualsense", "o primeiro degrau"
-        assert resultado["ponte_confirmada"] is None, "o lançamento não carimba"
+        assert resultado["ponte"] == "gamepad/dualsense"
+        assert resultado["ponte_confirmada"] is None
         mode, _perfil_arg, origem = daemon.aplicados[0]
         assert mode.kind == "gamepad" and mode.gamepad_flavor == "dualsense"
-        assert origem == "launch", "a escada não fura o lock manual (R-03)"
+        assert origem == "launch"
 
 
 class TestOPerfilManda:
-    def test_carimbo_discordando_nao_troca_a_mascara_do_usuario(
-        self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_carimbo_discordando_nao_troca_a_mascara_do_usuario(self, env_dir, monkeypatch):
         _marker_l19(env_dir)
         perfil = _perfil_l19(
             ProfileModeConfig(kind="gamepad", gamepad_flavor="dualsense"),
@@ -5525,9 +5338,7 @@ class TestOPerfilManda:
 
 
 class TestRelatarNaoEConfirmar:
-    def test_o_lancamento_relata_a_ponte_entregue_sem_carimbar(
-        self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_o_lancamento_relata_a_ponte_entregue_sem_carimbar(self, env_dir, monkeypatch):
         _marker_l19(env_dir)
         perfil = _perfil_l19(ProfileModeConfig(kind="gamepad", gamepad_flavor="dualsense"))
         monkeypatch.setattr(le, "_steam_profiles", lambda d: [(APPID_L19, perfil)])
@@ -5538,18 +5349,13 @@ class TestRelatarNaoEConfirmar:
 
         assert resultado is not None
         assert resultado["ponte"] == "gamepad/dualsense"
-        assert resultado["ponte_confirmada"] is None, (
-            "gravar 'funciona' sobre algo que ninguém confirmou é a mentira "
-            "que o balde `sem_impedimento_conhecido` existe para não contar"
-        )
-        assert perfil.ponte is None, "o arming NÃO carimba: quem carimba é o gesto"
+        assert resultado["ponte_confirmada"] is None
+        assert perfil.ponte is None
         assert (
             pe.proximo_degrau(ponte_atual=pe.ESCADA[0].ponte) is pe.ESCADA[1]
         )
 
-    def test_mascara_recusada_pelo_gate_nao_vira_ponte_entregue(
-        self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_mascara_recusada_pelo_gate_nao_vira_ponte_entregue(self, env_dir, monkeypatch):
         _marker_l19(env_dir)
         perfil = _perfil_l19(ProfileModeConfig(kind="gamepad", gamepad_flavor="dualsense"))
         monkeypatch.setattr(le, "_steam_profiles", lambda d: [(APPID_L19, perfil)])
@@ -5568,9 +5374,7 @@ class TestRelatarNaoEConfirmar:
         assert resultado is not None and resultado["convergiu"] is False
         assert resultado["ponte"] is None
 
-    def test_o_appid_da_allowlist_nao_relata_ponte_pela_mascara(
-        self, env_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_o_appid_da_allowlist_nao_relata_ponte_pela_mascara(self, env_dir, monkeypatch):
         _marker_l19(env_dir)
         monkeypatch.setattr(le, "steam_input_appids", lambda path=None: {APPID_L19})
         perfil = _perfil_l19(ProfileModeConfig(kind="gamepad", gamepad_flavor="dualsense"))
@@ -5662,7 +5466,7 @@ def sem_nome_de_jogo(monkeypatch):
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_censo_separa_o_que_perdeu_do_que_nunca_teve(tmp_path: Path, steam_fechada):
+def test_censo_separa_o_que_perdeu_do_que_nunca_teve(tmp_path, steam_fechada):
     vdf = _escrever(
         tmp_path,
         {
@@ -5684,7 +5488,7 @@ def test_censo_separa_o_que_perdeu_do_que_nunca_teve(tmp_path: Path, steam_fecha
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_censo_nao_escreve_no_vdf_nem_com_a_steam_aberta(tmp_path: Path, monkeypatch):
+def test_censo_nao_escreve_no_vdf_nem_com_a_steam_aberta(tmp_path, monkeypatch):
     for mod in (sw, slo):
         monkeypatch.setattr(mod, "steam_running", lambda: True)
         monkeypatch.setattr(mod, "steam_game_running", lambda: True)
@@ -5701,7 +5505,7 @@ def test_censo_nao_escreve_no_vdf_nem_com_a_steam_aberta(tmp_path: Path, monkeyp
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_vdf_pego_no_meio_da_regravacao_nao_vira_alarme(tmp_path: Path, steam_fechada):
+def test_vdf_pego_no_meio_da_regravacao_nao_vira_alarme(tmp_path, steam_fechada):
     vdf = tmp_path / "localconfig.vdf"
     vdf.write_text('"UserLocalConfigStore"\n{\n}\n', encoding="utf-8")
 
@@ -5714,7 +5518,7 @@ def test_vdf_pego_no_meio_da_regravacao_nao_vira_alarme(tmp_path: Path, steam_fe
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_a_lista_estendida_a_mao_entra_no_reparo(tmp_path: Path, steam_fechada):
+def test_a_lista_estendida_a_mao_entra_no_reparo(tmp_path, steam_fechada):
     vdf = _escrever(tmp_path, {"999": LINHA_ESTENDIDA})
 
     censo = sw.censo_do_wrapper(vdfs=[vdf], registro=_registro_l20(tmp_path, []))
@@ -5728,9 +5532,7 @@ def test_a_lista_estendida_a_mao_entra_no_reparo(tmp_path: Path, steam_fechada):
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_o_que_a_subtracao_nao_alcanca_continua_intocavel(
-    tmp_path: Path, steam_fechada
-):
+def test_o_que_a_subtracao_nao_alcanca_continua_intocavel(tmp_path, steam_fechada):
     vdf = _escrever(tmp_path, {"999": LINHA_FORA_DO_ALCANCE})
 
     censo = sw.censo_do_wrapper(vdfs=[vdf], registro=_registro_l20(tmp_path, []))
@@ -5742,24 +5544,22 @@ def test_o_que_a_subtracao_nao_alcanca_continua_intocavel(
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_o_reparo_da_lista_estendida_preserva_o_device_do_usuario(
-    tmp_path: Path, steam_fechada
-):
+def test_o_reparo_da_lista_estendida_preserva_o_device_do_usuario(tmp_path, steam_fechada):
     vdf = _escrever(tmp_path, {"999": LINHA_ESTENDIDA})
 
     status, _censo, _res = sw.reparar_ou_adiar(vdfs=[vdf],
                                                registro=_registro_l20(tmp_path, []))
 
-    assert status == sw.REPARO_FEITO, status
+    assert status == sw.REPARO_FEITO
     depois = slo.read_launch_options_by_appid(vdf.read_text(encoding="utf-8"))["999"]
     assert depois.startswith(slo.WRAPPER_PREFIX + " ")
-    assert "0x057e/0x2009" in depois, "o device que O USUÁRIO escondeu foi jogado fora"
+    assert "0x057e/0x2009" in depois
     assert "0x054c/0x0ce6" not in depois
 
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_o_aviso_nomeia_o_jogo_e_o_sintoma(tmp_path: Path, steam_fechada):
+def test_o_aviso_nomeia_o_jogo_e_o_sintoma(tmp_path, steam_fechada):
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
     censo = sw.censo_do_wrapper(vdfs=[vdf], registro=_registro_l20(tmp_path, [FICTICIO03]))
 
@@ -5773,9 +5573,7 @@ def test_o_aviso_nomeia_o_jogo_e_o_sintoma(tmp_path: Path, steam_fechada):
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_com_a_steam_aberta_o_aviso_pede_para_fechar_e_explica(
-    tmp_path: Path, monkeypatch
-):
+def test_com_a_steam_aberta_o_aviso_pede_para_fechar_e_explica(tmp_path, monkeypatch):
     monkeypatch.setattr(sw, "steam_running", lambda: True)
     monkeypatch.setattr(sw, "steam_game_running", lambda: False)
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
@@ -5789,7 +5587,7 @@ def test_com_a_steam_aberta_o_aviso_pede_para_fechar_e_explica(
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_sem_faltante_nao_ha_frase(tmp_path: Path, steam_fechada):
+def test_sem_faltante_nao_ha_frase(tmp_path, steam_fechada):
     vdf = _escrever(tmp_path, {"111": slo.WRAPPER_LAUNCH})
 
     assert sw.frase_do_aviso(sw.censo_do_wrapper(vdfs=[vdf], registro=tmp_path / "r.json")) == ""
@@ -5797,7 +5595,7 @@ def test_sem_faltante_nao_ha_frase(tmp_path: Path, steam_fechada):
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_o_reparo_repoe_o_wrapper_preservando_o_vkd3d(tmp_path: Path, steam_fechada):
+def test_o_reparo_repoe_o_wrapper_preservando_o_vkd3d(tmp_path, steam_fechada):
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03, "111": slo.WRAPPER_LAUNCH})
     registro = _registro_l20(tmp_path, [FICTICIO03, "111"])
 
@@ -5816,7 +5614,7 @@ def test_o_reparo_repoe_o_wrapper_preservando_o_vkd3d(tmp_path: Path, steam_fech
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_o_reparo_e_idempotente(tmp_path: Path, steam_fechada):
+def test_o_reparo_e_idempotente(tmp_path, steam_fechada):
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
     registro = _registro_l20(tmp_path, [FICTICIO03])
 
@@ -5832,7 +5630,7 @@ def test_o_reparo_e_idempotente(tmp_path: Path, steam_fechada):
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_ha_backup_antes_de_escrever(tmp_path: Path, steam_fechada):
+def test_ha_backup_antes_de_escrever(tmp_path, steam_fechada):
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
     antes = vdf.read_text(encoding="utf-8")
 
@@ -5845,7 +5643,7 @@ def test_ha_backup_antes_de_escrever(tmp_path: Path, steam_fechada):
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_com_jogo_aberto_adia_antes_de_olhar_a_steam(tmp_path: Path, monkeypatch):
+def test_com_jogo_aberto_adia_antes_de_olhar_a_steam(tmp_path, monkeypatch):
     monkeypatch.setattr(sw, "steam_running", lambda: True)
     monkeypatch.setattr(sw, "steam_game_running", lambda: True)
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
@@ -5863,7 +5661,7 @@ def test_com_jogo_aberto_adia_antes_de_olhar_a_steam(tmp_path: Path, monkeypatch
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_com_a_steam_aberta_adia_sem_tocar_no_vdf(tmp_path: Path, monkeypatch):
+def test_com_a_steam_aberta_adia_sem_tocar_no_vdf(tmp_path, monkeypatch):
     monkeypatch.setattr(sw, "steam_running", lambda: True)
     monkeypatch.setattr(sw, "steam_game_running", lambda: False)
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
@@ -5880,7 +5678,7 @@ def test_com_a_steam_aberta_adia_sem_tocar_no_vdf(tmp_path: Path, monkeypatch):
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_adiado_hoje_reparado_quando_o_usuario_fechar(tmp_path: Path, monkeypatch):
+def test_adiado_hoje_reparado_quando_o_usuario_fechar(tmp_path, monkeypatch):
     aberta = {"steam": True}
     for mod in (sw, slo):
         monkeypatch.setattr(mod, "steam_running", lambda: aberta["steam"])
@@ -5896,7 +5694,7 @@ def test_adiado_hoje_reparado_quando_o_usuario_fechar(tmp_path: Path, monkeypatc
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_jogo_recusado_pelo_usuario_nao_avisa_nem_repara(tmp_path: Path, steam_fechada):
+def test_jogo_recusado_pelo_usuario_nao_avisa_nem_repara(tmp_path, steam_fechada):
     lista = tmp_path / "jogos_sem_wrapper.txt"
     assert slo.marcar_jogo_sem_wrapper(FICTICIO03, path=lista) == "adicionado"
     assert slo.ler_jogos_sem_wrapper(lista) == [FICTICIO03]
@@ -5921,7 +5719,7 @@ def test_jogo_recusado_pelo_usuario_nao_avisa_nem_repara(tmp_path: Path, steam_f
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_a_recusa_do_usuario_sobrevive_ao_install(tmp_path: Path, steam_fechada, capsys):
+def test_a_recusa_do_usuario_sobrevive_ao_install(tmp_path, steam_fechada, capsys):
     lista = tmp_path / "jogos_sem_wrapper.txt"
     slo.marcar_jogo_sem_wrapper(FICTICIO03, path=lista)
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03, "111": None})
@@ -5937,7 +5735,7 @@ def test_a_recusa_do_usuario_sobrevive_ao_install(tmp_path: Path, steam_fechada,
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_o_censo_anota_quem_tem_o_wrapper_hoje(tmp_path: Path, steam_fechada):
+def test_o_censo_anota_quem_tem_o_wrapper_hoje(tmp_path, steam_fechada):
     registro = tmp_path / "wrapper-visto.json"
     vdf = _escrever(tmp_path, {"111": slo.WRAPPER_LAUNCH})
 
@@ -5951,7 +5749,7 @@ def test_o_censo_anota_quem_tem_o_wrapper_hoje(tmp_path: Path, steam_fechada):
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_registro_corrompido_nao_inventa_regressao(tmp_path: Path, steam_fechada):
+def test_registro_corrompido_nao_inventa_regressao(tmp_path, steam_fechada):
     registro = tmp_path / "wrapper-visto.json"
     registro.write_text("{ não é json", encoding="utf-8")
     vdf = _escrever(tmp_path, {FICTICIO03: LINHA_FICTICIO03})
@@ -5963,7 +5761,7 @@ def test_registro_corrompido_nao_inventa_regressao(tmp_path: Path, steam_fechada
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_roda_avulso_com_o_python3_do_sistema(tmp_path: Path):
+def test_roda_avulso_com_o_python3_do_sistema(tmp_path):
     import subprocess
     import sys
 
@@ -5987,7 +5785,7 @@ def test_roda_avulso_com_o_python3_do_sistema(tmp_path: Path):
         timeout=60,
     )
 
-    assert proc.returncode == 0, proc.stderr
+    assert proc.returncode == 0
     assert "ModuleNotFoundError" not in proc.stderr
     assert FICTICIO03 in proc.stdout
 
@@ -6007,21 +5805,19 @@ def _avulsos_do_instalador() -> list[str]:
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_o_instalador_ainda_roda_os_avulsos_da_regua() -> None:
+def test_o_instalador_ainda_roda_os_avulsos_da_regua():
     avulsos = _avulsos_do_instalador()
     assert {
         "src/hefesto_dualsense4unix/integrations/proton_pin.py",
         "src/hefesto_dualsense4unix/integrations/sentinela_do_wrapper.py",
         "src/hefesto_dualsense4unix/integrations/camadas_vulkan.py",
-    } <= set(avulsos), avulsos
+    } <= set(avulsos)
 
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
 @pytest.mark.parametrize("avulso", _avulsos_do_instalador())
-def test_todo_avulso_do_instalador_carrega_so_com_a_biblioteca_padrao(
-    avulso: str, tmp_path: Path
-) -> None:
+def test_todo_avulso_do_instalador_carrega_so_com_a_biblioteca_padrao(avulso, tmp_path):
     import subprocess
     import sys
 
@@ -6041,13 +5837,13 @@ def test_todo_avulso_do_instalador_carrega_so_com_a_biblioteca_padrao(
         timeout=60,
     )
 
-    assert "Traceback" not in proc.stderr, proc.stderr
-    assert proc.returncode in (0, 2), proc.stderr
+    assert "Traceback" not in proc.stderr
+    assert proc.returncode in (0, 2)
 
 
 @pytest.mark.usefixtures("optout_isolado")
 @pytest.mark.usefixtures("sem_nome_de_jogo")
-def test_read_apps_enxerga_o_app_sem_a_linha(tmp_path: Path):
+def test_read_apps_enxerga_o_app_sem_a_linha(tmp_path):
     texto = _vdf_l20({"111": slo.WRAPPER_LAUNCH, "222": None})
 
     assert slo.read_apps_by_appid(texto) == {"111": slo.WRAPPER_LAUNCH, "222": None}
@@ -6094,27 +5890,25 @@ def _do_ambiente_l21(texto: str) -> list[str]:
 @pytest.mark.usefixtures("_hermetico")
 @pytest.mark.parametrize("modo", ["dualsense", "xbox"])
 def test_o_status_com_a_chave_responde_o_padrao_da_foto_sem_armar(
-    sem_escrevente: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, modo: str,
-) -> None:
+    sem_escrevente, tmp_path, monkeypatch, modo,
+):
     arme._a_mesa_do_lancamento(tmp_path, monkeypatch, arme._perfil(None), em_disco=[], lenta_s=0.0)
     arme._marker(tmp_path)
     daemon: Any = arme._Mesa(flavor=modo)
     bloco = le.o_ambiente_no_status(daemon, {"jogo": JOGO_L21})
-    assert bloco, "o status com a chave não respondeu o ambiente"
+    assert bloco
     ambiente = bloco["ambiente"]
     assert ambiente["jogo"] == JOGO_L21 and ambiente["receita"] == []
     laco._MATERIALIZAR(daemon)
     padrao = _do_ambiente_l21((tmp_path / "default.env").read_text(encoding="utf-8"))
-    assert padrao, "premissa: o padrão tem linhas"
-    assert ambiente["linhas"] == padrao, f"{ambiente['linhas']} != {padrao}"
-    assert daemon.aplicados == [], "o status da chave armou o jogo da Steam do marcador"
-    assert getattr(daemon, "_launch_env_entregue", None) is None, "registrou a entrega da Steam"
+    assert padrao
+    assert ambiente["linhas"] == padrao
+    assert daemon.aplicados == []
+    assert getattr(daemon, "_launch_env_entregue", None) is None
 
 
 @pytest.mark.usefixtures("_hermetico")
-def test_a_steam_vence_a_chave_no_status(
-    sem_escrevente: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_steam_vence_a_chave_no_status(sem_escrevente, tmp_path, monkeypatch):
     arme._a_mesa_do_lancamento(tmp_path, monkeypatch, arme._perfil(None), em_disco=[], lenta_s=0.0)
     daemon: Any = arme._Mesa(flavor="dualsense")
     bloco = le.o_ambiente_no_status(daemon, {"appid": arme.APPID, "jogo": "torta"})
@@ -6123,7 +5917,7 @@ def test_a_steam_vence_a_chave_no_status(
 
 @pytest.mark.usefixtures("_hermetico")
 @pytest.mark.parametrize("torta", _TORTAS, ids=repr)
-def test_a_chave_fora_da_forma_e_o_erro_do_appid_invalido(torta: Any) -> None:
+def test_a_chave_fora_da_forma_e_o_erro_do_appid_invalido(torta):
     with pytest.raises(ValueError, match="appid"):
         le.o_ambiente_no_status(_UM_DAEMON, {"appid": 0})
     with pytest.raises(ValueError, match="jogo"):
@@ -6131,7 +5925,7 @@ def test_a_chave_fora_da_forma_e_o_erro_do_appid_invalido(torta: Any) -> None:
 
 
 @pytest.mark.usefixtures("_hermetico")
-def test_sem_pedido_ou_sem_daemon_o_status_segue_sem_o_bloco() -> None:
+def test_sem_pedido_ou_sem_daemon_o_status_segue_sem_o_bloco():
     assert le.o_ambiente_no_status(_UM_DAEMON, {}) == {}
     assert le.o_ambiente_no_status(None, {"jogo": JOGO_L21}) == {}
 
@@ -6153,9 +5947,7 @@ def casa_do_laco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNames
 
 @pytest.mark.usefixtures("_hermetico")
 @pytest.mark.parametrize("pedido", [{"jogo": JOGO_L21}, {"appid": JOGO_A}], ids=["jogo", "appid"])
-def test_o_status_da_chave_nao_le_o_disco_no_laco(
-    casa_do_laco: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, pedido: dict[str, Any],
-) -> None:
+def test_o_status_da_chave_nao_le_o_disco_no_laco(casa_do_laco, monkeypatch, pedido):
     fios: list[int] = []
 
     def receitas() -> dict[str, dict[str, str]]:
@@ -6196,9 +5988,9 @@ def test_o_status_da_chave_nao_le_o_disco_no_laco(
     monkeypatch.setattr(os, "stat", laco._ESPIA.stat)
     vistos, bloco, do_laco = asyncio.run(corrida())
     monkeypatch.setattr(os, "stat", laco._STAT)
-    assert bloco.get("ambiente", {}).get("linhas"), f"o status não respondeu o ambiente: {bloco}"
-    assert vistos == [], f"o status leu o disco no fio do laço: {vistos}"
-    assert fios and do_laco not in fios, "as receitas não foram lidas fora do laço"
+    assert bloco.get("ambiente", {}).get("linhas")
+    assert vistos == []
+    assert fios and do_laco not in fios
 
 
 def _o_wrapper_da_chave(
@@ -6229,8 +6021,8 @@ def _o_wrapper_da_chave(
 
 @pytest.mark.usefixtures("_hermetico")
 def test_o_hefesto_launch_da_chave_nasce_com_o_ambiente_do_servico(
-    sem_escrevente: None, runtime_l21: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
+    sem_escrevente, runtime_l21, tmp_path, monkeypatch,
+):
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
     from hefesto_dualsense4unix.daemon.state_store import StateStore
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
@@ -6251,9 +6043,9 @@ def test_o_hefesto_launch_da_chave_nasce_com_o_ambiente_do_servico(
         feito = _o_wrapper_da_chave(runtime_l21, state_home, ["sh", "-c", _SONDA_L21])
     finally:
         no_ar.parar()
-    assert feito.returncode == 0, feito.stderr
-    assert arme._fonte(state_home)["fonte"] == "daemon", arme._fonte(state_home)
-    assert feito.stdout.strip() == "IGNORE=0x28de/0x11ff|HIDAPI=|JOGO=", feito.stdout
+    assert feito.returncode == 0
+    assert arme._fonte(state_home)["fonte"] == "daemon"
+    assert feito.stdout.strip() == "IGNORE=0x28de/0x11ff|HIDAPI=|JOGO="
 
 
 @pytest.fixture
@@ -6264,8 +6056,7 @@ def servico(runtime_l21: Path) -> Iterator[_Servico]:
 
 
 @pytest.mark.usefixtures("_hermetico")
-def test_o_servico_sem_ambiente_volta_a_fonte_ao_arquivo(
-    servico: _Servico, runtime_l21: Path, tmp_path: Path) -> None:
+def test_o_servico_sem_ambiente_volta_a_fonte_ao_arquivo(servico, runtime_l21, tmp_path):
     state_home = tmp_path / "state"
     (arme._env_dir(state_home) / "default.env").write_text("SDL_JOYSTICK_HIDAPI=0\n",
                                                            encoding="utf-8")
@@ -6277,19 +6068,18 @@ def test_o_servico_sem_ambiente_volta_a_fonte_ao_arquivo(
 
 @pytest.mark.usefixtures("_hermetico")
 def test_a_chave_nao_chega_ao_comando_nem_ao_hefesto_launch_seguinte(
-    servico: _Servico, runtime_l21: Path, tmp_path: Path) -> None:
+    servico, runtime_l21, tmp_path):
     segundo = f'sh {_WRAPPER_L21} sh -c \'printf "SEGUNDO=%s\\n" "${{HEFESTO_JOGO:-}}"\''
     comando = ["sh", "-c", f'printf "PRIMEIRO=%s\\n" "${{HEFESTO_JOGO:-}}"; {segundo}']
     feito = _o_wrapper_da_chave(runtime_l21, tmp_path / "state", comando)
-    assert feito.returncode == 0, feito.stderr
-    assert feito.stdout.split() == ["PRIMEIRO=", "SEGUNDO="], feito.stdout
-    assert servico.pedidos == [{"jogo": JOGO_L21}], (
-        f"o hefesto-launch de dentro pediu com a chave herdada: {servico.pedidos}")
+    assert feito.returncode == 0
+    assert feito.stdout.split() == ["PRIMEIRO=", "SEGUNDO="]
+    assert servico.pedidos == [{"jogo": JOGO_L21}]
 
 
 @pytest.mark.usefixtures("_hermetico")
 def test_so_o_leitor_do_estado_recebe_a_chave_e_sem_a_pasta_abre_direto(
-    servico: _Servico, runtime_l21: Path, tmp_path: Path) -> None:
+    servico, runtime_l21, tmp_path):
     lar = runtime_l21 / "lar"
     bin_ = lar / ".local" / "share" / "hefesto-dualsense4unix" / "bin"
     bin_.mkdir(parents=True)
@@ -6299,14 +6089,13 @@ def test_so_o_leitor_do_estado_recebe_a_chave_e_sem_a_pasta_abre_direto(
     (config / leitor.ARQUIVO_DAS_CHAVES).write_text(
         json.dumps({JOGO_L21: {"ligada": True, "anticheat": ""}}), encoding="utf-8")
     feito = _o_wrapper_da_chave(runtime_l21, tmp_path / "state", ["sh", "-c", _SONDA_L21])
-    assert feito.returncode == 0, feito.stderr
-    assert f"leitor_sem_pasta_do_jogo: {JOGO_L21}" in feito.stderr, (
-        f"o leitor não recebeu a chave: {feito.stderr!r}")
-    assert feito.stdout.strip().endswith("|JOGO="), feito.stdout
+    assert feito.returncode == 0
+    assert f"leitor_sem_pasta_do_jogo: {JOGO_L21}" in feito.stderr
+    assert feito.stdout.strip().endswith("|JOGO=")
 
 
 @pytest.mark.usefixtures("_hermetico")
-def test_o_leitor_conhece_a_chave_e_a_steam_vence() -> None:
+def test_o_leitor_conhece_a_chave_e_a_steam_vence():
     assert leitor.jogo_do_ambiente({"HEFESTO_JOGO": JOGO_L21}) == JOGO_L21
     assert leitor.jogo_do_ambiente({"HEFESTO_JOGO": JOGO_L21, "SteamAppId": "42"}) == "steam_app_42"
     assert leitor.jogo_do_ambiente({"HEFESTO_JOGO": JOGO_L21, "SteamAppId": "0"}) == JOGO_L21
@@ -6349,23 +6138,18 @@ def pai(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 
 
 @pytest.mark.usefixtures("_hermetico")
-def test_a_chave_ligada_sem_a_pasta_abre_direto_e_diz_por_que(
-    pai: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_a_chave_ligada_sem_a_pasta_abre_direto_e_diz_por_que(pai, monkeypatch, caplog):
     pai.ligar(JOGO_L21)
     monkeypatch.setenv("HEFESTO_JOGO", JOGO_L21)
     with caplog.at_level(logging.WARNING, logger=leitor.logger.name), pytest.raises(_ExecError):
         leitor._ser_pai(["jogo"])
     assert "leitor_sem_pasta_do_jogo" in caplog.text
-    assert "HEFESTO_JOGO" not in pai.vistos[-1], "a variável chegou ao jogo"
+    assert "HEFESTO_JOGO" not in pai.vistos[-1]
 
 
 @pytest.mark.usefixtures("_hermetico")
 @pytest.mark.parametrize("existe", [True, False], ids=["pasta-que-existe", "pasta-que-nao-existe"])
-def test_a_pasta_da_steam_nao_e_a_do_jogo_de_fora(
-    pai: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture, existe: bool,
-) -> None:
+def test_a_pasta_da_steam_nao_e_a_do_jogo_de_fora(pai, tmp_path, monkeypatch, caplog, existe):
     pasta = tmp_path / "jogo"
     if existe:
         pasta.mkdir()
@@ -6379,9 +6163,7 @@ def test_a_pasta_da_steam_nao_e_a_do_jogo_de_fora(
 
 
 @pytest.mark.usefixtures("_hermetico")
-def test_a_steam_com_a_pasta_segue_de_pai_sem_a_variavel(
-    pai: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_steam_com_a_pasta_segue_de_pai_sem_a_variavel(pai, tmp_path, monkeypatch):
     pasta = tmp_path / "jogo"
     pasta.mkdir()
     pai.ligar("steam_app_42")
@@ -6394,9 +6176,7 @@ def test_a_steam_com_a_pasta_segue_de_pai_sem_a_variavel(
 
 
 @pytest.mark.usefixtures("_hermetico")
-def test_o_jogo_da_steam_tambem_nasce_sem_a_variavel(
-    pai: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_jogo_da_steam_tambem_nasce_sem_a_variavel(pai, monkeypatch):
     monkeypatch.setenv("SteamAppId", "42")
     monkeypatch.setenv("HEFESTO_JOGO", JOGO_L21)
     with pytest.raises(_ExecError):
@@ -6442,8 +6222,7 @@ class _Relogio:
         return mudancas
 
 
-def _abrir_o_jogo(caminho: Path, mesa: edr.Mesa = _CABO_DUALSENSE,
-                  chegou: bool = True) -> _Relogio:
+def _abrir_o_jogo(caminho: Path, mesa: edr.Mesa = _CABO_DUALSENSE, chegou: bool = True) -> _Relogio:
     relogio = _Relogio(edr.EscadaDeRotas(caminho, lambda _a, _r: chegou), mesa)
     assert relogio.tique() is None
     return relogio
@@ -6453,7 +6232,7 @@ def _degrau(caminho: Path, transporte: str = edr.CABO) -> edr.Degrau:
     return edr.degrau_de(edr.ler_a_escada(caminho), APPID_DA_ESCADA, transporte)
 
 
-def test_dez_minutos_de_vibracao_sem_gatilho_sobem_um_degrau_por_abertura(tmp_path: Path) -> None:
+def test_dez_minutos_de_vibracao_sem_gatilho_sobem_um_degrau_por_abertura(tmp_path):
     caminho = tmp_path / "escada.json"
     jogo = _abrir_o_jogo(caminho)
     assert jogo.jogar(edr.USO_PARA_SUBIR_S - 60) == []
@@ -6466,14 +6245,14 @@ def test_dez_minutos_de_vibracao_sem_gatilho_sobem_um_degrau_por_abertura(tmp_pa
     assert _degrau(caminho).rota.nome == "R0"
 
 
-def test_sem_aperto_ou_sem_vibracao_a_escada_nao_sobe(tmp_path: Path) -> None:
+def test_sem_aperto_ou_sem_vibracao_a_escada_nao_sobe(tmp_path):
     caminho = tmp_path / "escada.json"
     assert _abrir_o_jogo(caminho).jogar(edr.USO_PARA_SUBIR_S * 2, aperta=False) == []
     assert _abrir_o_jogo(caminho).jogar(edr.USO_PARA_SUBIR_S * 2, vibra=False) == []
     assert not caminho.exists()
 
 
-def test_o_gatilho_do_jogo_para_a_escada_e_grava_o_degrau(tmp_path: Path) -> None:
+def test_o_gatilho_do_jogo_para_a_escada_e_grava_o_degrau(tmp_path):
     caminho = tmp_path / "escada.json"
     edr.gravar_a_escada({str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(1)}}, caminho)
     jogo = _abrir_o_jogo(caminho)
@@ -6487,7 +6266,7 @@ def test_o_gatilho_do_jogo_para_a_escada_e_grava_o_degrau(tmp_path: Path) -> Non
         "dualsense_nativo"] == edr.NATIVO_CONFIRMADO
 
 
-def test_a_haptica_do_jogo_tambem_confirma_a_rota(tmp_path: Path) -> None:
+def test_a_haptica_do_jogo_tambem_confirma_a_rota(tmp_path):
     caminho = tmp_path / "escada.json"
     jogo = _abrir_o_jogo(caminho)
     jogo.agora += 30.0
@@ -6495,7 +6274,7 @@ def test_a_haptica_do_jogo_tambem_confirma_a_rota(tmp_path: Path) -> None:
     assert _degrau(caminho).prova == edr.PROVA_HAPTICA
 
 
-def test_cabo_radio_e_mesa_mista_tem_degraus_separados(tmp_path: Path) -> None:
+def test_cabo_radio_e_mesa_mista_tem_degraus_separados(tmp_path):
     caminho = tmp_path / "escada.json"
     assert _abrir_o_jogo(caminho).jogar(edr.USO_PARA_SUBIR_S + 60) == [edr.SUBINDO]
     radio = edr.Mesa(edr.RADIO, frozenset({edr.MODO_DUALSENSE}))
@@ -6512,7 +6291,7 @@ def test_cabo_radio_e_mesa_mista_tem_degraus_separados(tmp_path: Path) -> None:
     assert _degrau(caminho, edr.RADIO).rota.nome == "R0"
 
 
-def test_a_escada_gasta_volta_ao_r0_com_sem_rota(tmp_path: Path) -> None:
+def test_a_escada_gasta_volta_ao_r0_com_sem_rota(tmp_path):
     caminho = tmp_path / "escada.json"
     mesa = _CABO_DUALSENSE
     vistos = []
@@ -6527,7 +6306,7 @@ def test_a_escada_gasta_volta_ao_r0_com_sem_rota(tmp_path: Path) -> None:
     assert _abrir_o_jogo(caminho, mesa).jogar(edr.USO_PARA_SUBIR_S * 2) == []
 
 
-def test_a_escada_nao_troca_o_modo_e_no_xbox_fica_parada(tmp_path: Path) -> None:
+def test_a_escada_nao_troca_o_modo_e_no_xbox_fica_parada(tmp_path):
     caminho = tmp_path / "escada.json"
     xbox = edr.Mesa(edr.CABO, frozenset({"xbox"}))
     assert _abrir_o_jogo(caminho, xbox).jogar(edr.USO_PARA_SUBIR_S * 2) == []
@@ -6542,8 +6321,7 @@ def test_a_escada_nao_troca_o_modo_e_no_xbox_fica_parada(tmp_path: Path) -> None
 
 
 @pytest.mark.parametrize("modo", [edr.MODO_NATIVO, edr.MODO_STEAM_INPUT])
-def test_no_nativo_e_no_steam_input_a_escada_nao_sobe_e_a_haptica_ainda_confirma(
-        tmp_path: Path, modo: str) -> None:
+def test_no_nativo_e_no_steam_input_a_escada_nao_sobe_e_a_haptica_ainda_confirma(tmp_path, modo):
     caminho = tmp_path / "escada.json"
     mesa = edr.Mesa(edr.CABO, frozenset({modo}))
     assert _abrir_o_jogo(caminho, mesa).jogar(edr.USO_PARA_SUBIR_S * 3) == [], SO_SOBE_ONDE_VE
@@ -6554,7 +6332,7 @@ def test_no_nativo_e_no_steam_input_a_escada_nao_sobe_e_a_haptica_ainda_confirma
     assert (_degrau(caminho).rota.nome, _degrau(caminho).prova) == ("R0", edr.PROVA_HAPTICA)
 
 
-def test_a_rota_que_nao_chegou_ao_jogo_nao_sobe_nem_se_confirma(tmp_path: Path) -> None:
+def test_a_rota_que_nao_chegou_ao_jogo_nao_sobe_nem_se_confirma(tmp_path):
     caminho = tmp_path / "escada.json"
     edr.gravar_a_escada({str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(1)}}, caminho)
     assert _abrir_o_jogo(caminho, chegou=False).jogar(edr.USO_PARA_SUBIR_S * 2) == []
@@ -6562,10 +6340,10 @@ def test_a_rota_que_nao_chegou_ao_jogo_nao_sobe_nem_se_confirma(tmp_path: Path) 
     jogo = _abrir_o_jogo(caminho, chegou=False)
     jogo.agora += 30.0
     assert jogo.tique(gatilho_aceso=True) == edr.CONFIRMADA
-    assert _degrau(caminho).rota.nome == "R0", "o gatilho veio sem a rota: vale o R0"
+    assert _degrau(caminho).rota.nome == "R0"
 
 
-def test_a_rota_chegou_le_o_ambiente_do_processo_do_jogo(tmp_path: Path) -> None:
+def test_a_rota_chegou_le_o_ambiente_do_processo_do_jogo(tmp_path):
     rota = edr.ROTAS[1]
     (tmp_path / "77").mkdir()
     (tmp_path / "77" / "environ").write_bytes(
@@ -6577,8 +6355,7 @@ def test_a_rota_chegou_le_o_ambiente_do_processo_do_jogo(tmp_path: Path) -> None
     assert not ij.rota_chegou(APPID_DA_ESCADA, edr.ROTAS[4], tmp_path)
 
 
-def test_a_leitura_da_mesa_conta_os_apertos_e_ve_o_gatilho_aceso(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_leitura_da_mesa_conta_os_apertos_e_ve_o_gatilho_aceso(monkeypatch):
     bus = EventBus()
     controle = SimpleNamespace(uniq="02:fe:00:00:00:01", modo=edr.MODO_DUALSENSE)
     falante = SimpleNamespace(o_jogo_manda_a_haptica=lambda _uniq: False)
@@ -6598,8 +6375,7 @@ def test_a_leitura_da_mesa_conta_os_apertos_e_ve_o_gatilho_aceso(
     assert ij.leitura_da_mesa(daemon, APPID_DA_ESCADA).haptica_viva
 
 
-def test_o_ambiente_dos_jogos_leva_a_rota_do_degrau(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_ambiente_dos_jogos_leva_a_rota_do_degrau(tmp_path, monkeypatch):
     edr.gravar_a_escada({str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(4)}})
     monkeypatch.setattr(edr, "_MESA", [_CABO_DUALSENSE])
     monkeypatch.setattr(pdj, "jogos_instalados", lambda _home=None: [
@@ -6611,17 +6387,17 @@ def test_o_ambiente_dos_jogos_leva_a_rota_do_degrau(
     assert rda.ambientes_dos_jogos(tmp_path) == {}
 
 
-def test_a_receita_so_aceita_0_ou_1_nas_variaveis_da_rota() -> None:
+def test_a_receita_so_aceita_0_ou_1_nas_variaveis_da_rota():
     for nome in VARIAVEIS_DA_ROTA:
         assert rda.valor_valido(nome, "1") and rda.valor_valido(nome, "0")
         for torto in ("2", "", "1;x", "sim", "1 "):
-            assert not rda.valor_valido(nome, torto), (nome, torto)
+            assert not rda.valor_valido(nome, torto)
     assert not rda.valor_valido("PROTON_STEAMINPUT_XINPUT_FALLBACK", "1")
     assert set(VARIAVEIS_DA_ROTA) <= rda.VARIAVEIS_DO_WRAPPER
     assert not set(VARIAVEIS_DA_ROTA) & set(le.ENV_ALLOWLIST), PELA_RECEITA
 
 
-def test_duas_receitas_da_mesma_rota_nao_se_somam_como_as_dlls(tmp_path: Path) -> None:
+def test_duas_receitas_da_mesma_rota_nao_se_somam_como_as_dlls(tmp_path):
     (tmp_path / "sinal.txt").write_text("x")
     tabela = (
         rda.Receita("rota-a", ("sinal.txt",), "PROTON_SONY_WINDOWS_DEVICE_NAMES", "1", rda.PECA_E_O_SINAL),
@@ -6641,7 +6417,7 @@ def _funcoes_da_rota() -> str:
     return "".join(p.group(0) for p in pedacos if p)
 
 
-def test_o_lancador_passa_so_0_ou_1_e_o_que_vem_de_fora_manda(tmp_path: Path) -> None:
+def test_o_lancador_passa_so_0_ou_1_e_o_que_vem_de_fora_manda(tmp_path):
     mudos = tmp_path / "mudos"
     mudos.mkdir()
     (mudos / "logger").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {tmp_path}/log\n")
@@ -6659,7 +6435,7 @@ def test_o_lancador_passa_so_0_ou_1_e_o_que_vem_de_fora_manda(tmp_path: Path) ->
     assert "PROTON_SONY_HIDRAW_XINPUT já vem de quem lançou" in log
 
 
-def test_a_lista_da_rota_no_lancador_segue_a_fonte() -> None:
+def test_a_lista_da_rota_no_lancador_segue_a_fonte():
     texto = _funcoes_da_rota()
     do_jogo = re.findall(r"^\s+([A-Z0-9_]+)=\*\) ;;$", texto, re.M)
     de_fora = re.findall(r"^\s+([A-Z0-9_]+)\) \[ -n \"\$\{(\1)\+x\}\" \] ;;$", texto, re.M)
@@ -6668,8 +6444,7 @@ def test_a_lista_da_rota_no_lancador_segue_a_fonte() -> None:
     assert {v for r in edr.ROTAS for v, _ in r.variaveis} <= set(VARIAVEIS_DA_ROTA)
 
 
-def test_a_identidade_do_jogo_diz_o_dualsense_nativo_so_quando_a_escada_sabe(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_identidade_do_jogo_diz_o_dualsense_nativo_so_quando_a_escada_sabe(tmp_path, monkeypatch):
     assert "dualsense_nativo" not in ij.identidade(APPID_DA_ESCADA, raiz_proc=tmp_path, pastas=[])
     edr.gravar_a_escada({str(APPID_DA_ESCADA): {
         edr.CABO: edr.Degrau(1), edr.RADIO: edr.Degrau(0, edr.SEM_ROTA)}})
@@ -6708,7 +6483,7 @@ def _servir_o_ambiente(caminho: Path, receita: list[str], parar: threading.Event
     sock.close()
 
 
-def test_o_jogo_nasce_com_a_rota_que_o_servico_manda(tmp_path: Path) -> None:
+def test_o_jogo_nasce_com_a_rota_que_o_servico_manda(tmp_path):
     runtime = tmp_path / "rt"
     (runtime / "hefesto-dualsense4unix").mkdir(parents=True)
     mudos = tmp_path / "mudos"
@@ -6737,12 +6512,11 @@ def test_o_jogo_nasce_com_a_rota_que_o_servico_manda(tmp_path: Path) -> None:
     finally:
         parar.set()
         fio.join(timeout=2)
-    assert feito.returncode == 0, feito.stderr
+    assert feito.returncode == 0
     assert feito.stdout == "1|ausente"
 
 
-def test_a_volta_da_identidade_confirma_a_rota_e_publica_de_novo(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_volta_da_identidade_confirma_a_rota_e_publica_de_novo(monkeypatch):
     bus = EventBus()
     fila = bus.subscribe(EventTopic.JOGO_IDENTIDADE)
     controle = SimpleNamespace(uniq="02:fe:00:00:00:01", modo=edr.MODO_DUALSENSE)
@@ -6768,8 +6542,7 @@ CHAVE_POR_JOGO = "D-2012-A-CHAVE-DA-TRILHA-A-VALE-PARA-O-JOGO-INTEIRO"
 SO_TIRA_A_AJUDA = "D-2012-DESLIGAR-A-TRILHA-A-SO-TIRA-A-AJUDA"
 
 
-def test_a_chave_desligada_tira_a_rota_do_lancamento_em_todo_transporte(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_chave_desligada_tira_a_rota_do_lancamento_em_todo_transporte(tmp_path, monkeypatch):
     appid = str(APPID_DA_ESCADA)
     edr.gravar_a_escada({appid: {t: edr.Degrau(1) for t in (edr.CABO, edr.RADIO, edr.MISTO)}})
     monkeypatch.setattr(edr, "_MESA", [_CABO_DUALSENSE])
@@ -6800,7 +6573,7 @@ def test_a_chave_desligada_tira_a_rota_do_lancamento_em_todo_transporte(
     assert rda.ambientes_dos_jogos(tmp_path)[appid] == com_a_rota
 
 
-def test_a_chave_desligada_para_a_escada_e_religada_volta_ao_degrau(tmp_path: Path) -> None:
+def test_a_chave_desligada_para_a_escada_e_religada_volta_ao_degrau(tmp_path):
     caminho = tmp_path / "escada.json"
     edr.gravar_a_escada({str(APPID_DA_ESCADA): {edr.CABO: edr.Degrau(1)}}, caminho)
     edr.gravar_a_chave(APPID_DA_ESCADA, False, caminho)
@@ -6821,14 +6594,13 @@ def test_a_chave_desligada_para_a_escada_e_religada_volta_ao_degrau(tmp_path: Pa
     assert abertura is not None and abertura.degrau.rota.nome == "R1", SO_TIRA_A_AJUDA
     assert jogo.jogar(edr.USO_PARA_SUBIR_S - 60) == []
     edr.gravar_a_chave(APPID_DA_ESCADA, False, caminho)
-    assert jogo.jogar(120) == [edr.CHAVE_TROCADA], "a chave desligada no meio larga a abertura"
+    assert jogo.jogar(120) == [edr.CHAVE_TROCADA]
     assert jogo.escada.abertura is None
     assert jogo.jogar(edr.USO_PARA_SUBIR_S * 2) == []
     assert _degrau(caminho) == edr.Degrau(1)
 
 
-def test_a_identidade_diz_desligado_com_e_sem_degrau(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_identidade_diz_desligado_com_e_sem_degrau(tmp_path, monkeypatch):
     edr.gravar_a_chave(APPID_DA_ESCADA, False)
     carga = ij.identidade(APPID_DA_ESCADA, raiz_proc=tmp_path, pastas=[])
     assert (carga["dualsense_nativo"], carga["rota_do_proton"]) == (edr.NATIVO_DESLIGADO, [])
@@ -6847,8 +6619,7 @@ def test_a_identidade_diz_desligado_com_e_sem_degrau(
         "dualsense_nativo"] == edr.NATIVO_CONFIRMADO, SO_TIRA_A_AJUDA
 
 
-def test_trocar_a_chave_do_jogo_em_cena_publica_a_identidade_de_novo(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_trocar_a_chave_do_jogo_em_cena_publica_a_identidade_de_novo(monkeypatch):
     bus = EventBus()
     fila = bus.subscribe(EventTopic.JOGO_IDENTIDADE)
     controle = SimpleNamespace(uniq="02:fe:00:00:00:01", modo=edr.MODO_DUALSENSE)
