@@ -1787,7 +1787,13 @@ if [[ -f "${PROTON_PIN_PY}" ]] && command -v python3 >/dev/null 2>&1; then
     elif [[ "${_pp_rc}" -ne 0 ]]; then
         log "  ERRO: unlock falhou (rc=${_pp_rc}) — rode: python3 ${PROTON_PIN_PY} --unlock"
     fi
-    log "  o Proton extraído (compatibilitytools.d) FICA — é dado do usuário"
+    mapfile -t _protons_que_ficam < <(os_proton_que_ficam "${ROOT_DIR}")
+    for _proton in "${_protons_que_ficam[@]}"; do
+        log "  o Proton ${_proton##*/} FICA em ${_proton}: um jogo pode usá-lo, e tirá-lo quebraria o jogo"
+    done
+    if [[ "${#_protons_que_ficam[@]}" -eq 0 ]]; then
+        log "  o Proton extraído (compatibilitytools.d) FICA — é dado do usuário"
+    fi
 else
     log "proton_pin.py ausente ou sem python3 — pulei o destravamento do Proton pinado"
 fi

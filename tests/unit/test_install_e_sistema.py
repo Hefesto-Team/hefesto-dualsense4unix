@@ -6981,10 +6981,10 @@ FICA_COM_OUTRO_DONO = (".local/state/hefesto-dualsense4unix", ".config/hefesto-d
                        ".config/wireplumber")
 
 
-def _o_lar(casa, *gesto):
+def _o_lar(casa, *gesto, cache=None):
     return subprocess.run(["bash", "-c", f'source "{LAR_DO_INSTALL}"; "$@"', "_", *gesto],
-                          env={**os.environ, "HOME": str(casa)}, capture_output=True, text=True,
-                          check=True).stdout.split()
+                          env={**os.environ, "HOME": str(casa), "XDG_CACHE_HOME": str(cache or casa / ".cache")},
+                          capture_output=True, text=True, check=True).stdout.split()
 
 
 def test_o_que_o_install_poe_no_lar_esta_no_inventario_do_desinstalar(tmp_path):
@@ -7018,15 +7018,27 @@ def test_o_que_o_install_poe_no_lar_esta_no_inventario_do_desinstalar(tmp_path):
 
 def test_o_desinstalar_tira_o_inventario_inteiro_e_so_o_registro_fica(tmp_path):
     lar = tmp_path / "lar"
+    compat = ".steam/steam/compatibilitytools.d/"
     ficam = [".cache/hefesto-dualsense4unix/pipewire-backport/VERSOES-ANTERIORES.txt",
-             ".config/systemd/user/de-outro.service", ".local/bin/de-outro"]
+             ".config/systemd/user/de-outro.service", ".local/bin/de-outro",
+             f"{compat}Proton-de-mentira/.hefesto-proton-pin.json", f"{compat}de-outro/version"]
+    (lar / ".steam/steam/steamapps").mkdir(parents=True)
     for relativo in [*_o_lar(lar, "o_lar_do_install"), *SOBRAS_QUE_O_LAR_TIRA, *ficam]:
         alvo = lar / relativo.replace("*", "x") / ("dentro" if relativo.endswith("/") else "")
         alvo.parent.mkdir(parents=True, exist_ok=True)
         alvo.write_text("x")
-    _o_lar(lar, "tirar_o_lar_do_install")
+    cache = tmp_path / "cache-do-xdg"
+    for relativo in ("hefesto-dualsense4unix/proton/x.tar", "hefesto-dualsense4unix/a/VERSOES-ANTERIORES.txt",
+                     "de-outro/fica"):
+        (cache / relativo).parent.mkdir(parents=True, exist_ok=True)
+        (cache / relativo).write_text("x")
+    _o_lar(lar, "tirar_o_lar_do_install", cache=cache)
     assert sorted(str(c.relative_to(lar)) for c in lar.rglob("*") if not c.is_dir()) == ficam
+    assert sorted(str(c.relative_to(cache)) for c in cache.rglob("*") if not c.is_dir()) == [
+        "de-outro/fica", "hefesto-dualsense4unix/a/VERSOES-ANTERIORES.txt"]
+    assert _o_lar(lar, "os_proton_que_ficam", str(RAIZ)) == [str(lar / compat / "Proton-de-mentira")]
     assert _texto(RAIZ / "uninstall.sh").count("tirar_o_lar_do_install") == 2
+    assert 'mapfile -t _protons_que_ficam < <(os_proton_que_ficam "${ROOT_DIR}")' in _texto(RAIZ / "uninstall.sh")
     assert 'ICON_SIZES="${TAMANHOS_DO_ICONE[*]}"' in _texto(RAIZ / "install.sh")
 
 

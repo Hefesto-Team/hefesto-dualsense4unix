@@ -41,6 +41,19 @@ o_lar_do_install() {
     done
 }
 
+os_proton_que_ficam() {
+    python3 - "$1" <<'PYEOF' 2>/dev/null || true
+import os
+import sys
+
+sys.path.insert(0, os.path.join(sys.argv[1], "src"))
+from hefesto_dualsense4unix.integrations import proton_pin as pp
+
+for marca in sorted(pp.default_compat_dir().glob(f"*/{pp.MANIFEST_BASENAME}")):
+    print(marca.parent)
+PYEOF
+}
+
 _tirar_a_pasta_do_lar() {
     find "$1" -depth ! -type d ! -name "${REGISTRO_QUE_FICA}" -delete 2>/dev/null || true
     find "$1" -depth -type d -empty -delete 2>/dev/null || true
@@ -56,6 +69,10 @@ tirar_o_lar_do_install() {
         done
         if (( ! pedido )); then continue; fi
         mapfile -t achados < <(compgen -G "${HOME}/${relativo%/}" || true)
+        if [[ "${relativo}" == .cache/* && -n "${XDG_CACHE_HOME:-}" && "${XDG_CACHE_HOME%/}" != "${HOME}/.cache" ]]; then
+            relativo="${relativo%/}"
+            mapfile -t -O "${#achados[@]}" achados < <(compgen -G "${XDG_CACHE_HOME%/}/${relativo#.cache/}" || true)
+        fi
         for alvo in "${achados[@]}"; do
             if declare -F log >/dev/null; then log "removendo ${alvo}"; fi
             if [[ -d "${alvo}" && ! -L "${alvo}" ]]; then

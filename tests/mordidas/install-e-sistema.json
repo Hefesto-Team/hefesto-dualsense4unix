@@ -247,6 +247,41 @@
    "de": "    chmod 755 \"${novo}\" && mv -f \"${novo}\" \"${destino}\"\n",
    "para": "    chmod 755 \"${novo}\" && cp -f \"${novo}\" \"${destino}\" && rm -f \"${novo}\"\n",
    "antigos": []
+  },
+  {
+   "o_que": "o inventário do desinstalar esquece o drop-in do vigia do vdf",
+   "arquivo": "scripts/lib/o_lar_do_install.sh",
+   "de": "        .config/systemd/user/hefesto-steam-input-guard.path.d/ \\\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o desinstalar deixa de varrer o inventário no fim",
+   "arquivo": "uninstall.sh",
+   "de": "\ntirar_o_lar_do_install\nsystemctl --user daemon-reload",
+   "para": "\nsystemctl --user daemon-reload",
+   "antigos": []
+  },
+  {
+   "o_que": "o cache fora do lugar de costume fica depois do desinstalar",
+   "arquivo": "scripts/lib/o_lar_do_install.sh",
+   "de": "        if [[ \"${relativo}\" == .cache/* && -n \"${XDG_CACHE_HOME:-}\" && \"${XDG_CACHE_HOME%/}\" != \"${HOME}/.cache\" ]]; then\n",
+   "para": "        if false; then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o desinstalar deixa de dizer qual Proton extraído fica",
+   "arquivo": "uninstall.sh",
+   "de": "    mapfile -t _protons_que_ficam < <(os_proton_que_ficam \"${ROOT_DIR}\")\n",
+   "para": "    _protons_que_ficam=()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a lista do Proton que fica cita pasta que o Hefesto não extraiu",
+   "arquivo": "scripts/lib/o_lar_do_install.sh",
+   "de": "for marca in sorted(pp.default_compat_dir().glob(f\"*/{pp.MANIFEST_BASENAME}\")):\n",
+   "para": "for marca in sorted(pp.default_compat_dir().glob(\"*/version\")):\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -312,7 +347,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 338500,
-  "porque": "os 26 antigos somam 328 947 letras e a junção 333 677: os nomes trocados nas colisões custam o resto. Em 23/12/2026 o par install e desinstalar (o ensaio na caixa contra o inventário e a varrida no lar de mentira) soma 3 475 letras: 338 200."
+  "valor": 339200,
+  "porque": "os 26 antigos somam 328 947 letras e a junção 333 677: os nomes trocados nas colisões custam o resto. Em 23/12/2026 o par install e desinstalar (o ensaio na caixa contra o inventário e a varrida no lar de mentira) soma 3 475 letras: 338 200. Em 23/12/2026 o cache fora do lugar de costume entra na varrida do lar, e o Proton extraído que fica se diz pelo nome: 339 165."
  }
 }
