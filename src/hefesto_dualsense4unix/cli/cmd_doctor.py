@@ -692,15 +692,13 @@ def _linhas_dos_fios(pid: int | None, janela_s: float = JANELA_DOS_FIOS_S,
         custos = custo_dos_fios(pid, janela_s)
     except OSError as exc:
         return [("[INFO]", f"fios do serviço: não deu para ler /proc/{pid}/task ({exc.strerror})")]
-    nucleo = sum(c.nucleo for c in custos)
-    acordadas = sum(c.acordadas_s for c in custos)
+    nucleo, acordadas = sum(c.nucleo for c in custos), sum(c.acordadas_s for c in custos)
     linhas = [("[INFO]", (
         f"{len(custos)} fios em {formata_pt_br(janela_s)} s: "
         f"{formata_pt_br(round(nucleo * 100, 1))}% de um núcleo, "
         f"{round(acordadas)} acordadas/s"
-    )), linha_do_teto_de_fios(fios := {c.tid: c.nome for c in custos}, pid, controles)]
-    if sem_dono := fios_sem_dono(fios, pid):
-        linhas.append(("[WARN]", f"fios sem dono na tabela: {', '.join(sem_dono)}"))
+    )), linha_do_teto_de_fios(fios := {c.tid: c.nome for c in custos}, pid, controles),
+        *fios_sem_dono(fios, pid)]
     linhas.extend(
         ("[INFO]", (
             f"fio {c.nome}: {formata_pt_br(round(c.nucleo * 100, 1))}% de um núcleo, "

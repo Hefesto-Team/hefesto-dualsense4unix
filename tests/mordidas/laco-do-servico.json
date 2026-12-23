@@ -416,9 +416,9 @@
   },
   {
    "o_que": "o doctor cala o fio sem dono no serviço",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_doctor.py",
-   "de": "        linhas.append((\"[WARN]\", f\"fios sem dono na tabela: {', '.join(sem_dono)}\"))\n",
-   "para": "        pass\n",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "    return [(\"[WARN]\", f\"fios sem dono na tabela: {', '.join(nomes)}\")] if nomes else []\n",
+   "para": "    return []\n",
    "antigos": []
   }
  ],

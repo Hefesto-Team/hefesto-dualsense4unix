@@ -4357,10 +4357,11 @@ def dono_do_fio(nome: str) -> FiosDeUmDono | None:
 
 
 
-def fios_sem_dono(fios: dict[int, str], pid: int) -> list[str]:
+def fios_sem_dono(fios: dict[int, str], pid: int) -> list[tuple[str, str]]:
     principal = fios.get(pid)
-    return sorted({nome.rstrip("0123456789") for tid, nome in fios.items()
-                   if tid != pid and nome != principal and dono_do_fio(nome) is None})
+    nomes = sorted({nome.rstrip("0123456789") for tid, nome in fios.items()
+                    if tid != pid and nome != principal and dono_do_fio(nome) is None})
+    return [("[WARN]", f"fios sem dono na tabela: {', '.join(nomes)}")] if nomes else []
 
 
 CONTROLES_SEM_RESPOSTA = 4
