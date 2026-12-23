@@ -218,9 +218,7 @@ class _PipeWire:
         monkeypatch.setattr(ele, "SETTLE_PASSO_S", 0.0)
         monkeypatch.setattr(ele, "ESPERA_DO_CANAL_PASSOS", 1)
         monkeypatch.setattr(ele, "ESPERA_DO_CANAL_PASSO_S", 0.0)
-        monkeypatch.setattr(
-            audio_control, "fonte_de_captura_do_uniq", self._fonte_do_uniq
-        )
+        monkeypatch.setattr(audio_control, "fonte_de_captura_do_uniq", self._fonte_do_uniq)
         monkeypatch.setattr(audio_control, "volume_da_captura", lambda **_k: 100)
         monkeypatch.setattr(hotkey, "_fonte_esta_muda", lambda _fonte: False)
 
@@ -269,9 +267,7 @@ class _Backend:
         self.escritas_de_luz: list[tuple[str, bool]] = []
 
     def describe_controllers(self) -> list[dict[str, Any]]:
-        return [
-            {"uniq": u, "connected": True, "transport": t} for u, t in MESA_DO_USUARIO
-        ]
+        return [{"uniq": u, "connected": True, "transport": t} for u, t in MESA_DO_USUARIO]
 
     def audio_status_for(self, uniq: str | None = None) -> dict[str, Any]:
         return {"mic_mudo": self.mudo.get(_n(uniq or ""))}
@@ -384,15 +380,10 @@ def test_liga_um_liga_outro_e_os_dois_ficam_no_ar(mesa: Any) -> None:
     assert _apertar(mesa, P1, ligado=True).feito
     assert _apertar(mesa, P4, ligado=True).feito
 
-    assert mesa.registro.no_ar() == {_n(P1): True, _n(P4): True}, (
-        "ligar o segundo microfone tirou o primeiro do ar: "
-        f"{mesa.registro.no_ar()}"
-    )
-    assert mesa.backend.leds == {_n(P1): True, _n(P4): True}, (
-        f"a luz de quem continua no ar apagou: {mesa.backend.leds}"
-    )
+    assert mesa.registro.no_ar() == {_n(P1): True, _n(P4): True}
+    assert mesa.backend.leds == {_n(P1): True, _n(P4): True}
     assert _eleito(mesa) == P4
-    assert mesa.pipewire.ativo == _canal(P4), "o padrão é o último que quem usa ligou"
+    assert mesa.pipewire.ativo == _canal(P4)
 
 
 @pytest.mark.usefixtures("_ninguem_roda_processo")
@@ -400,7 +391,7 @@ def test_os_quatro_da_mesa_do_usuario_no_ar_e_cada_ponte_de_radio_recebe_o_sim(
     mesa: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     for uniq, _ in MESA_DO_USUARIO:
-        assert _apertar(mesa, uniq, ligado=True).feito, uniq
+        assert _apertar(mesa, uniq, ligado=True).feito
 
     assert mesa.registro.no_ar() == {_n(u): True for u, _ in MESA_DO_USUARIO}
     assert mesa.backend.leds == {_n(u): True for u, _ in MESA_DO_USUARIO}
@@ -418,12 +409,8 @@ def test_os_quatro_da_mesa_do_usuario_no_ar_e_cada_ponte_de_radio_recebe_o_sim(
     pontes = mesa.sub._gerenciador.pontes
     assert sorted(p.no.uniq for p in pontes.values()) == sorted(u for u, _ in radio)
     for ponte in pontes.values():
-        assert ponte.ditos[-1:] == [True], (
-            f"a ponte de {ponte.no.uniq} não recebeu o pedido de quem usa: {ponte.ditos}"
-        )
-    assert mesa.registro.no_ar() == {_n(u): True for u, _ in MESA_DO_USUARIO}, (
-        "a varredura apagou a palavra de quem está no cabo"
-    )
+        assert ponte.ditos[-1:] == [True]
+    assert mesa.registro.no_ar() == {_n(u): True for u, _ in MESA_DO_USUARIO}
 
 
 @pytest.mark.usefixtures("_ninguem_roda_processo")
@@ -432,12 +419,9 @@ def test_desligar_o_padrao_passa_o_padrao_ao_ultimo_que_continua_no_ar(mesa: Any
         assert _apertar(mesa, uniq, ligado=True).feito
     ato = _apertar(mesa, P3, ligado=False)
 
-    assert ato.feito, ato.motivo
+    assert ato.feito
     assert _eleito(mesa) == P2
-    assert mesa.pipewire.ativo == _canal(P2), (
-        f"o padrão tinha de passar ao último ligado que continua no ar: "
-        f"{mesa.pipewire.ativo}"
-    )
+    assert mesa.pipewire.ativo == _canal(P2)
     assert mesa.registro.no_ar() == {_n(P1): True, _n(P2): True, _n(P3): False}
     assert mesa.backend.leds == {_n(P1): True, _n(P2): True, _n(P3): False}
 
@@ -450,8 +434,8 @@ def test_desligar_quem_nao_e_o_padrao_tira_so_ele_do_ar(mesa: Any) -> None:
 
     ato = _apertar(mesa, P1, ligado=False)
 
-    assert ato.feito, ato.motivo
-    assert mesa.pipewire.escritas == escritas, "tirar A do ar mexeu no padrão"
+    assert ato.feito
+    assert mesa.pipewire.escritas == escritas
     assert _eleito(mesa) == P4
     assert mesa.registro.no_ar() == {_n(P1): False, _n(P4): True}
     assert mesa.backend.leds == {_n(P1): False, _n(P4): True}
@@ -491,7 +475,7 @@ def test_perder_o_padrao_para_um_terceiro_nao_tira_do_ar(mesa: Any) -> None:
 
     assert ato.feito is False
     assert _eleito(mesa) is None
-    assert mesa.registro.no_ar() == {_n(P1): True}, mesa.registro.no_ar()
+    assert mesa.registro.no_ar() == {_n(P1): True}
     assert mesa.backend.leds == {_n(P1): True, _n(P4): False}
     assert hotkey._no_ar_da_sessao(mesa.daemon).todos() == [P1]
 
@@ -501,7 +485,7 @@ def test_o_mesmo_controle_em_duas_grafias_e_um_controle_so(mesa: Any) -> None:
     _apertar(mesa, P1, ligado=True)
     ato = _apertar(mesa, _n(P1), ligado=False)
 
-    assert ato.feito, ato.motivo
+    assert ato.feito
     assert _eleito(mesa) is None
     assert mesa.pipewire.ativo == PLACA
     assert hotkey._no_ar_da_sessao(mesa.daemon).todos() == []
@@ -516,17 +500,14 @@ def test_a_ponte_de_um_cai_a_luz_dele_apaga_e_o_outro_nao_e_tocado(mesa: Any) ->
     del mesa.pipewire.publicados[_n(P1)]
 
     _voltas_do_canal(mesa, 1)
-    assert hotkey._no_ar_da_sessao(mesa.daemon).todos() == [P1, P4], (
-        "uma leitura sem canal tirou A do ar — a reconexão de rádio derrubaria "
-        "o microfone de quem usa"
-    )
+    assert hotkey._no_ar_da_sessao(mesa.daemon).todos() == [P1, P4]
 
     _voltas_do_canal(mesa, 1)
     assert hotkey._no_ar_da_sessao(mesa.daemon).todos() == [P4]
-    assert mesa.backend.leds[_n(P1)] is False, "a luz de quem saiu do ar não apagou"
-    assert _n(P1) not in mesa.registro.no_ar(), "o microfone saiu do ar e a palavra ficou"
+    assert mesa.backend.leds[_n(P1)] is False
+    assert _n(P1) not in mesa.registro.no_ar()
     depois = mesa.backend.escritas_de_luz[luzes_antes:]
-    assert [e for e in depois if e[0] == _n(P4)] == [], f"a luz de B foi tocada: {depois}"
+    assert [e for e in depois if e[0] == _n(P4)] == []
     assert mesa.registro.no_ar() == {_n(P4): True}
     assert _eleito(mesa) == P4
 
@@ -539,19 +520,16 @@ def test_quem_nasce_antes_do_canal_nao_sai_do_ar_esperando_por_ele(mesa: Any) ->
 
     assert asyncio.run(hotkey.nascer_no_ar(mesa.daemon, P4)) is True
     _voltas_do_canal(mesa, 3)
-    assert hotkey._no_ar_da_sessao(mesa.daemon).todos() == [P1, P4], (
-        "o controle saiu do ar esperando o próprio canal subir")
+    assert hotkey._no_ar_da_sessao(mesa.daemon).todos() == [P1, P4]
     assert mesa.registro.no_ar() == {_n(P1): True, _n(P4): True}
 
     mesa.pipewire.publicados[_n(P4)] = _canal(P4)
     _voltas_do_canal(mesa, 1)
-    assert hotkey._CANAL_POR_UNIQ[P4].get("canal_ativo") is True, (
-        "o canal subiu e o selo do controle continua sem dizer ATIVO")
+    assert hotkey._CANAL_POR_UNIQ[P4].get("canal_ativo") is True
 
     del mesa.pipewire.publicados[_n(P4)]
     _voltas_do_canal(mesa, 2)
-    assert hotkey._no_ar_da_sessao(mesa.daemon).todos() == [P1], (
-        "o canal visto sumiu e o controle ficou no ar para sempre")
+    assert hotkey._no_ar_da_sessao(mesa.daemon).todos() == [P1]
 
 
 @pytest.mark.usefixtures("_ninguem_roda_processo")
@@ -596,7 +574,7 @@ def test_a_aba_controles_mostra_cada_microfone_no_ar(mesa: Any) -> None:
         handlers._merge_audio(entrada, uniq)
         selos[uniq] = a02.selo_composto(entrada["audio"])
 
-    assert selos == {P1: ativo, P2: mudo, P4: ativo}, selos
+    assert selos == {P1: ativo, P2: mudo, P4: ativo}
 
 
 UM = "aabbcc0000f1"
@@ -704,12 +682,7 @@ def _mesa_de_mentira(
     monkeypatch.setattr(elm, "fontes_de_captura_agora", lambda: fontes_dualsense(_short(nos)))
 
 
-NOS_DOS_DOIS = {
-    700: CANAL_UM,
-    701: CANAL_OUTRO,
-    710: PLACA_UM,
-    711: PLACA_OUTRO,
-}
+NOS_DOS_DOIS = {700: CANAL_UM, 701: CANAL_OUTRO, 710: PLACA_UM, 711: PLACA_OUTRO}
 
 
 def test_o_gravador_na_placa_do_a_acende_o_a_e_so_o_a(
@@ -805,7 +778,7 @@ def test_o_laco_inteiro_pisca_o_a_pelo_gravador_da_placa(
     ultima = {uniq: valor for uniq, valor in escritas}
     assert ultima[UM] == luz.PISCANDO
     assert ultima[OUTRO] == luz.ACESA
-    assert luz.quem_ouve_este_mic(UM), "o gravador da placa não chegou à tela"
+    assert luz.quem_ouve_este_mic(UM)
     assert luz.quem_ouve_este_mic(OUTRO) == []
 
 
@@ -1092,7 +1065,7 @@ def _rodar_os_passos_da_tela(tmp_path: Path, com_tela: int) -> str:
     )
     r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=15,
                        env={"PATH": f"{falsos}:/usr/bin:/bin"}, check=False)
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 0
     return r.stdout
 
 
@@ -1121,8 +1094,7 @@ def _fonte_do_som() -> tuple[tv.FonteDeFora, list[Any]]:
 @pytest.mark.parametrize("dura_s", [0.01, 0.049, 5.01, 60, "1", True])
 def test_o_dura_s_fora_da_faixa_recusa(dura_s: Any) -> None:
     fonte, tocados = _fonte_do_som()
-    fonte.registrar_som(EXT, "susto", tv.padrao_de(
-        {"golpes": [[0, 300, 60, 1.0]]}))
+    fonte.registrar_som(EXT, "susto", tv.padrao_de({"golpes": [[0, 300, 60, 1.0]]}))
 
     async def roteiro(_porta: Porta, _bus: EventBus, clientes: list[_Cliente]) -> Any:
         return await _pedir(clientes[0], "som.tocar",
@@ -1170,7 +1142,7 @@ def test_o_dura_s_corta_o_recorte_do_jogo_em_qualquer_controle(uniq: str) -> Non
             "uniq": uniq, "som": "recorte", "volume": 1.0, "t": 2.0, "dura_s": 0.25})
 
     resposta = _som_pela_porta(fonte, roteiro)
-    assert resposta["result"]["status"] == "ok", resposta
+    assert resposta["result"]["status"] == "ok"
     assert len(tocados) == 1 and tocados[0].pronto
     assert tocados[0].duracao_s == pytest.approx(0.25, abs=1e-3)
     assert tocados[0].pcm[-4:] == b"\x00\x00\x00\x00"
@@ -1354,8 +1326,7 @@ def test_pedido_de_mic_nunca_usa_o_report_id_do_kernel() -> None:
 
 def test_extrai_71_bytes_de_opus_do_report_de_audio() -> None:
     quadro = bytes(range(bt.MIC_OPUS_LEN))
-    assert bt.frame_opus_do_report(_report_de_audio(quadro)) == quadro, (
-        "audio.microfone: no rádio, a voz chega comprimida no relato do controle")
+    assert bt.frame_opus_do_report(_report_de_audio(quadro)) == quadro, "audio.microfone"
 
 
 def test_janela_do_opus_encaixa_exatamente_antes_do_crc() -> None:
@@ -1407,9 +1378,7 @@ def test_descobre_so_dualsense_em_bluetooth(tmp_path) -> None:  # type: ignore[n
         "DRIVER=playstation\nHID_ID=0005:0000054C:00000CE6\n"
         "HID_PHYS=aa:bb:cc:00:00:c4\nHID_UNIQ=aa:bb:cc:00:00:f0\n",
     )
-    _sysfs_falso(
-        tmp_path, "hidraw1", "HID_ID=0003:0000054C:00000CE6\nHID_UNIQ=aa:bb:cc:dd:ee:ff\n"
-    )
+    _sysfs_falso(tmp_path, "hidraw1", "HID_ID=0003:0000054C:00000CE6\nHID_UNIQ=aa:bb:cc:dd:ee:ff\n")
     _sysfs_falso(tmp_path, "hidraw2", "HID_ID=0005:0000057E:00002009\nHID_UNIQ=1\n")
 
     achados = bt.nos_dualsense_bluetooth(str(tmp_path))
@@ -1445,9 +1414,7 @@ def test_nome_curto_sem_uniq_cai_no_no() -> None:
 class _ParDeSockets:
 
     def __init__(self) -> None:
-        self.nosso, self.controle = socket.socketpair(
-            socket.AF_UNIX, socket.SOCK_SEQPACKET
-        )
+        self.nosso, self.controle = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         self.escritos: list[bytes] = []
         self._parar = threading.Event()
         self._thread = threading.Thread(target=self._coletar, daemon=True)
@@ -1496,15 +1463,13 @@ def _esperar_m3(cond, prazo: float = 2.0) -> bool:  # type: ignore[no-untyped-de
 def test_ponte_decodifica_e_publica_o_audio(par) -> None:  # type: ignore[no-untyped-def]
     dec, src = _DecodadorFalso(), _SourceFalsa()
     no = bt.NoDualSenseBT(caminho="/dev/hidrawX", uniq="aa:bb:cc:00:00:f0", produto=0x0CE6)
-    ponte = bt.PonteMicBluetooth(
-        no, opener=par.opener, decodificador=dec, source=src
-    )
+    ponte = bt.PonteMicBluetooth(no, opener=par.opener, decodificador=dec, source=src)
     assert ponte.iniciar()
     try:
         quadro = bytes(range(bt.MIC_OPUS_LEN))
         for i in range(3):
             par.emitir(_report_de_audio(quadro, seq=i))
-        assert _esperar_m3(lambda: len(src.pcm) >= 3), "o PCM não chegou na source"
+        assert _esperar_m3(lambda: len(src.pcm) >= 3)
         assert dec.quadros == [quadro] * 3
         assert len(src.pcm[0]) == bt.MIC_BYTES_POR_QUADRO
         assert ponte.estatistica().quadros_audio == 3
@@ -1612,9 +1577,7 @@ def test_ponte_nao_sobe_sem_hidraw() -> None:
 
     src = _SourceFalsa()
     no = bt.NoDualSenseBT(caminho="/dev/hidrawX", uniq="aa:bb:cc:dd:ee:ff", produto=0x0CE6)
-    ponte = bt.PonteMicBluetooth(
-        no, opener=_sem_fd, decodificador=_DecodadorFalso(), source=src
-    )
+    ponte = bt.PonteMicBluetooth(no, opener=_sem_fd, decodificador=_DecodadorFalso(), source=src)
     assert ponte.iniciar() is False
     assert src.iniciada is False
 
@@ -1632,9 +1595,7 @@ def test_parar_e_idempotente(par) -> None:  # type: ignore[no-untyped-def]
 def test_descartes_vem_da_source_e_nao_sao_somados(par) -> None:  # type: ignore[no-untyped-def]
     src = _SourceFalsa(aceita=False)
     no = bt.NoDualSenseBT(caminho="/dev/hidrawX", uniq="aa:bb:cc:dd:ee:ff", produto=0x0CE6)
-    ponte = bt.PonteMicBluetooth(
-        no, opener=par.opener, decodificador=_DecodadorFalso(), source=src
-    )
+    ponte = bt.PonteMicBluetooth(no, opener=par.opener, decodificador=_DecodadorFalso(), source=src)
     assert ponte.iniciar()
     try:
         for i in range(2):
@@ -1688,9 +1649,7 @@ def _ponte_com(par: _ParDeSockets, src: _SourceFalsa, final: str) -> bt.PonteMic
     no = bt.NoDualSenseBT(
         caminho=f"/dev/hidraw{final}", uniq=f"aa:bb:cc:00:00:{final}", produto=0x0CE6
     )
-    return bt.PonteMicBluetooth(
-        no, opener=par.opener, decodificador=_DecodadorFalso(), source=src
-    )
+    return bt.PonteMicBluetooth(no, opener=par.opener, decodificador=_DecodadorFalso(), source=src)
 
 
 def _pedidos_de_ligar(par: _ParDeSockets) -> int:
@@ -1950,7 +1909,7 @@ def test_a_fonte_virtual_nao_carrega_modulo_no_servidor(tmp_path, monkeypatch) -
     monkeypatch.setattr(bt.SourceVirtualPipeWire, "_abrir_fifo", lambda self: True)
     fonte = bt.SourceVirtualPipeWire(nome="hefesto_mic_teste", descricao="Teste", runner=runner, lancar=lancar)
     assert fonte.iniciar()
-    assert not any("load-module" in a for a in pedidos), pedidos
+    assert not any("load-module" in a for a in pedidos)
     assert lancados and lancados[0][:2] == ["pipewire", "-c"]
     with open(lancados[0][2], encoding="utf-8") as arquivo:
         conf = arquivo.read()
@@ -1992,7 +1951,7 @@ _MODULOS_COM_ORFAO = (
 def test_o_modulo_antigo_com_o_mesmo_nome_e_derrubado_antes_do_filho(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     src, runner, lancar = _fonte(monkeypatch, tmp_path, "hefesto_mic_0000f0", _MODULOS_COM_ORFAO)
     assert src.iniciar() is True
-    assert ["pactl", "unload-module", "536870919"] in runner.chamadas, "o órfão ficou de pé"
+    assert ["pactl", "unload-module", "536870919"] in runner.chamadas
     assert ["pactl", "unload-module", "536870920"] not in runner.chamadas
     assert ["pactl", "unload-module", "536870912"] not in runner.chamadas
     assert len(lancar.lancados) == 1
@@ -2031,7 +1990,7 @@ def test_o_filho_que_morre_renasce_com_espera_que_dobra(monkeypatch, tmp_path) -
     for _ in range(6):
         assert src.renascer() is True
         lancar.filhos[-1].terminado = True
-        assert src.renascer() is False, "renasceu sem esperar"
+        assert src.renascer() is False
         esperas.append(src._proxima - relogio[0])
         relogio[0] = src._proxima
     assert esperas == [5.0, 10.0, 20.0, 40.0, 60.0, 60.0]
@@ -2055,8 +2014,7 @@ def test_o_filho_que_morre_sozinho_fica_no_diario_uma_vez_com_o_codigo(monkeypat
         assert src.no_ar() is False
         assert src.no_ar() is False
     mortes = [linha for linha in linhas if linha["event"] == "bt_mic_filho_morreu"]
-    assert [(m["rc"], m["viveu_s"], m["log_level"]) for m in mortes] == [(0, 2.5, "warning")], (
-        "o filho que morre sozinho sumia calado do diário")
+    assert [(m["rc"], m["viveu_s"], m["log_level"]) for m in mortes] == [(0, 2.5, "warning")]
     src.parar()
 
 
@@ -2081,11 +2039,11 @@ def test_o_filho_de_verdade_que_cai_antes_do_piso_e_colhido_e_renasce(monkeypatc
     estado = Path(f"/proc/{pid}/stat")
     prazo = time.monotonic() + 5
     while estado.exists() and estado.read_text().rsplit(")", 1)[1].split()[0] != "Z":
-        assert time.monotonic() < prazo, "o filho não saiu"
+        assert time.monotonic() < prazo
         time.sleep(0.01)
     with capture_logs() as linhas:
-        assert src.no_ar() is False, "o filho morto antes do piso de 5 s ficava como nó que ainda vai chegar"
-    assert not estado.exists(), "o filho morto ficou zumbi"
+        assert src.no_ar() is False
+    assert not estado.exists()
     assert [(m["rc"], m["log_level"]) for m in linhas if m["event"] == "bt_mic_filho_morreu"] == [(7, "warning")]
     assert src.renascer() is True
     assert len(filhos) == 2 and src._processo is filhos[1]
@@ -2099,12 +2057,12 @@ def test_o_no_que_ainda_nao_apareceu_e_a_espera_nao_contam_como_sumico(monkeypat
     src, _runner, lancar = _fonte(monkeypatch, tmp_path)
     monkeypatch.setattr(src, "runner", lambda argv: "")
     assert src.iniciar() is True
-    assert src.no_ar() is None, "o filho acabou de nascer e o nó ainda não chegou à lista: não é sumiço"
+    assert src.no_ar() is None
     relogio[0] += bt.RECUO_PISO_S
-    assert src.no_ar() is False, "o filho vivo sem nó depois da carência é sumiço"
+    assert src.no_ar() is False
     assert src.renascer() is True
     lancar.filhos[-1].terminado = True
-    assert src.no_ar() is None, "dentro da espera o canal não é desmontado de novo"
+    assert src.no_ar() is None
     assert len(lancar.lancados) == 2
     relogio[0] = src._proxima
     assert src.no_ar() is False
@@ -2155,8 +2113,8 @@ def test_o_orfao_que_sai_devagar_nao_apaga_a_fifo_do_filho_novo(monkeypatch, tmp
     src, _runner, lancar = _fonte(monkeypatch, tmp_path)
     fifo, sinais, passos = _orfao_que_sai_devagar(monkeypatch, src, lancar)
     assert src.iniciar() is True
-    assert passos == ["órfão saiu", "filho"], "o filho novo nasceu antes de o órfão sair"
-    assert fifo.exists(), "o órfão, ao sair, apagou a FIFO que o filho novo já usa"
+    assert passos == ["órfão saiu", "filho"]
+    assert fifo.exists()
     assert sinais == [(777, bt.signal.SIGTERM)]
     src.parar()
 
@@ -2168,7 +2126,7 @@ def test_o_orfao_que_nao_ouve_o_term_leva_o_kill_antes_do_filho_novo(monkeypatch
     assert src.iniciar() is True
     assert sinais == [(777, bt.signal.SIGTERM), (777, bt.signal.SIGKILL)]
     assert passos == ["órfão saiu", "filho"]
-    assert fifo.exists(), "a FIFO velha que o KILL deixa não impede a nova"
+    assert fifo.exists()
     src.parar()
 
 
@@ -2197,7 +2155,7 @@ def test_a_fifo_que_ainda_nao_tem_leitor_espera_o_filho_abrir(monkeypatch, tmp_p
 
     monkeypatch.setattr(bt.time, "sleep", o_filho_abre_a_leitura)
     try:
-        assert src.iniciar() is True, "a FIFO criada e ainda sem leitor derrubou o filho que estava subindo"
+        assert src.iniciar() is True
         assert src.escrever(b"\0\0") is True
     finally:
         src.parar()
@@ -2319,9 +2277,7 @@ def test_gerenciador_derruba_a_ponte_do_controle_que_sumiu() -> None:
 
 
 def test_gerenciador_nao_guarda_ponte_que_nao_subiu() -> None:
-    g = bt.GerenciadorMicBluetooth(
-        fabrica=lambda no: _PonteFalsa(no, sobe=False)
-    )
+    g = bt.GerenciadorMicBluetooth(fabrica=lambda no: _PonteFalsa(no, sobe=False))
     g.reconciliar([_no("/dev/hidraw6")])
     assert g.pontes == {}
 
@@ -2360,10 +2316,7 @@ def test_diagnostico_sem_libopus_diz_o_que_instalar() -> None:
         broker=True,
     )
     assert d.pronto is False
-    gestos = {
-        storm_doctor.gesto_de_instalar(chave)
-        for chave in storm_doctor.PACOTE_POR_FORMATO
-    }
+    gestos = {storm_doctor.gesto_de_instalar(chave) for chave in storm_doctor.PACOTE_POR_FORMATO}
     assert any(any(gesto in linha for gesto in gestos) for linha in d.impedimentos)
 
 
@@ -2419,9 +2372,7 @@ def test_o_microfone_do_controle_nasce_no_ar_e_a_recusa_o_cala() -> None:
     assert [n.uniq for n in subsystem.alvos([_No()])] == ["aabbcc000001"]
 
     calado = BtMicSubsystem(registro=RegistroDePedidosDeCanal())
-    calado._config = _ConfigFalsa(
-        bt_mic_recusados=lambda: frozenset({"aabbcc000001"})
-    )
+    calado._config = _ConfigFalsa(bt_mic_recusados=lambda: frozenset({"aabbcc000001"}))
     assert calado.alvos([_No()]) == []
 
 
@@ -2446,14 +2397,10 @@ def test_o_por_controle_vale_pelo_lado_da_recusa() -> None:
 
     todos = BtMicSubsystem(registro=RegistroDePedidosDeCanal())
     todos._config = _ConfigFalsa(bt_mic_recusados=frozenset)
-    assert sorted(n.uniq for n in todos.alvos(nos)) == [
-        "aabbcc000001", "aabbcc000002",
-    ]
+    assert sorted(n.uniq for n in todos.alvos(nos)) == ["aabbcc000001", "aabbcc000002"]
 
     um = BtMicSubsystem(registro=RegistroDePedidosDeCanal())
-    um._config = _ConfigFalsa(
-        bt_mic_recusados=lambda: frozenset({"aabbcc000002"})
-    )
+    um._config = _ConfigFalsa(bt_mic_recusados=lambda: frozenset({"aabbcc000002"}))
     assert [no.uniq for no in um.alvos(nos)] == ["aabbcc000001"]
 
 
@@ -2584,9 +2531,7 @@ class _Pactl:
                 return (0, self.ativo)
             if argv[1] == "set-default-source":
                 self.escritas.append(argv[2])
-                self.ativo = (
-                    self.ativo_depois if self.ativo_depois is not None else argv[2]
-                )
+                self.ativo = (self.ativo_depois if self.ativo_depois is not None else argv[2])
                 return (0, "")
             return (0, "")
         if argv[:1] == ["bash"]:
@@ -2618,8 +2563,8 @@ def test_escrita_aceita_com_ativo_diferente_e_fracasso(pactl: Any) -> None:
 
     r = eleitor._eleger_nome(_ALVO)
 
-    assert pactl.escritas == [_ALVO], "a escrita ACONTECEU"
-    assert r.ok is False, "e mesmo assim não é sucesso"
+    assert pactl.escritas == [_ALVO]
+    assert r.ok is False
     assert r.ativo == _OUTRO
     assert "reelegeu" in r.motivo
 
@@ -2656,7 +2601,7 @@ def test_sem_o_script_a_eleicao_recusa_em_vez_de_inventar_criterio(
     r = eleitor._eleger_nome(_ALVO)
 
     assert r.ok is False
-    assert pactl.escritas == [], "nada foi escrito no áudio de quem usa"
+    assert pactl.escritas == []
     assert "segundo critério" in r.motivo
 
 
@@ -2678,7 +2623,7 @@ def test_flag_que_o_script_do_disco_nao_conhece_nao_e_chamada(
     assert elm.fonte_se_sustenta(_ALVO) is None
     with pytest.raises(elm.ConsultaIndisponivelError):
         elm.outra_captura_elegivel()
-    assert chamadas == [], "o script velho não pode ser chamado nem uma vez"
+    assert chamadas == []
 
 
 @pytest.mark.usefixtures("sem_espera")
@@ -2718,11 +2663,7 @@ def test_a_primeira_eleicao_guarda_o_microfone_de_antes(pactl: Any) -> None:
     pactl.ativo = _OUTRO
     eleitor = elm.EleitorDeMicrofone()
 
-    eleitor.eleger_por_uniq(
-        "aabbcc000001",
-        fontes=[_ALVO],
-        uniqs_com_audio=["aabbcc000001"],
-    )
+    eleitor.eleger_por_uniq("aabbcc000001", fontes=[_ALVO], uniqs_com_audio=["aabbcc000001"])
 
     assert eleitor.anterior == _OUTRO
 
@@ -2736,17 +2677,15 @@ def test_a_memoria_e_gravada_uma_vez_por_sessao(pactl: Any) -> None:
     assert eleitor.anterior == _OUTRO
 
     eleitor._eleger_nome(_ALVO)
-    assert eleitor.anterior == _OUTRO, "a segunda eleição não pode reescrever a memória"
+    assert eleitor.anterior == _OUTRO
 
 
 @pytest.mark.usefixtures("sem_espera")
 def test_a_eleicao_conferida_registra_quem_esta_com_o_microfone(pactl: Any) -> None:
     eleitor = elm.EleitorDeMicrofone()
-    assert eleitor.eleito is None, "ninguém elegeu ainda"
+    assert eleitor.eleito is None
 
-    r = eleitor.eleger_por_uniq(
-        "aabbcc000011", fontes=[_ALVO], uniqs_com_audio=["aabbcc000011"]
-    )
+    r = eleitor.eleger_por_uniq("aabbcc000011", fontes=[_ALVO], uniqs_com_audio=["aabbcc000011"])
 
     assert r.ok is True
     assert eleitor.eleito == "aabbcc000011"
@@ -2757,44 +2696,33 @@ def test_a_eleicao_que_o_wireplumber_desfez_nao_registra_dono(pactl: Any) -> Non
     pactl.ativo_depois = _OUTRO
     eleitor = elm.EleitorDeMicrofone()
 
-    r = eleitor.eleger_por_uniq(
-        "aabbcc000011", fontes=[_ALVO], uniqs_com_audio=["aabbcc000011"]
-    )
+    r = eleitor.eleger_por_uniq("aabbcc000011", fontes=[_ALVO], uniqs_com_audio=["aabbcc000011"])
 
     assert r.ok is False
-    assert eleitor.eleito is None, "a escrita aconteceu, a posse não"
+    assert eleitor.eleito is None
 
 
 @pytest.mark.usefixtures("sem_espera")
 def test_a_devolucao_solta_a_posse_so_quando_o_usuario_foi_conferida(pactl: Any) -> None:
     eleitor = elm.EleitorDeMicrofone()
-    eleitor.eleger_por_uniq(
-        "aabbcc000011", fontes=[_ALVO], uniqs_com_audio=["aabbcc000011"]
-    )
+    eleitor.eleger_por_uniq("aabbcc000011", fontes=[_ALVO], uniqs_com_audio=["aabbcc000011"])
     assert eleitor.eleito == "aabbcc000011"
 
     assert eleitor.devolver_o_microfone().ok is True
-    assert eleitor.eleito is None, "a volta foi CONFERIDA: a posse cai"
+    assert eleitor.eleito is None
 
-    eleitor.eleger_por_uniq(
-        "aabbcc000011", fontes=[_ALVO], uniqs_com_audio=["aabbcc000011"]
-    )
+    eleitor.eleger_por_uniq("aabbcc000011", fontes=[_ALVO], uniqs_com_audio=["aabbcc000011"])
     assert eleitor.eleito == "aabbcc000011"
     pactl.sustenta = False
     escritas = list(pactl.escritas)
 
     assert eleitor.devolver_o_microfone().ok is False
-    assert eleitor.eleito == "aabbcc000011", (
-        "a volta sozinha, sem destino, não sabe se foi um ato de calar: a "
-        "posse fica de pé"
-    )
+    assert eleitor.eleito == "aabbcc000011"
 
     calou = eleitor.passar_o_padrao([], ["aabbcc000011"], "aabbcc000011")
-    assert calou.ok is True and calou.motivo == "", (
-        "o ato de calar do eleito sem destino está FEITO: sem frase no cartão"
-    )
-    assert eleitor.eleito is None, "o ato de calar sem destino solta a posse"
-    assert pactl.escritas == escritas, "e nada foi escrito"
+    assert calou.ok is True and calou.motivo == ""
+    assert eleitor.eleito is None
+    assert pactl.escritas == escritas
 
 
 def _no_m6(uniq: str, caminho: str) -> NoDualSenseBT:
@@ -2805,10 +2733,8 @@ def test_dois_controles_com_o_rabo_igual_nao_podem_gerar_o_mesmo_nome() -> None:
     a = _no_m6("aa:bb:cc:00:00:01", "/dev/hidraw3")
     b = _no_m6("02:fe:00:00:00:01", "/dev/hidraw4")
 
-    assert a.uniq != b.uniq, "são dois controles diferentes"
-    assert a.nome_curto != b.nome_curto, (
-        "mesmo nome de source e mesmo fifo — a segunda ponte apaga a primeira"
-    )
+    assert a.uniq != b.uniq
+    assert a.nome_curto != b.nome_curto
 
 
 P2_M7 = "aabbcc000002"
@@ -2866,12 +2792,8 @@ class TestARegua:
         assert byte_do_volume_do_microfone(100) == rep.TETO_MIC_VOLUME
 
     def test_zero_e_zero_e_um_por_cento_nao_e_silencio(self) -> None:
-        assert byte_do_volume_do_microfone(0) == 0, (
-            "0 % tem de ser ZERO no registrador — é o único valor que o resto "
-            "do sistema reconhece como desligado")
-        assert byte_do_volume_do_microfone(1) >= 1, (
-            "1 % caiu em byte 0: a ponta de baixo do curso não faz nada, e a "
-            "tela promete o que o aparelho não entrega")
+        assert byte_do_volume_do_microfone(0) == 0
+        assert byte_do_volume_do_microfone(1) >= 1
 
     def test_a_conta_nunca_desce_quando_a_porcentagem_sobe(self) -> None:
         bytes_ = [byte_do_volume_do_microfone(p) for p in range(101)]
@@ -2892,11 +2814,8 @@ class TestOByteSaiNoFioComPosse:
         assert inst.set_microphone_volume(100, uniq=P2_M7) is True
 
         common = h2._build_common(rumble_asserted=False)
-        assert common[rep.COMMON_MIC_VOLUME] == rep.TETO_MIC_VOLUME, (
-            f"o `common[6]` saiu {common[rep.COMMON_MIC_VOLUME]}, não o teto")
-        assert common[0] & rep.VALID_FLAG0_MIC_VOLUME, (
-            "o bit 0x40 do flag0 não subiu: o byte vai no fio e o firmware o "
-            "descarta — mandar sem posse é não mandar")
+        assert common[rep.COMMON_MIC_VOLUME] == rep.TETO_MIC_VOLUME
+        assert common[0] & rep.VALID_FLAG0_MIC_VOLUME
 
     def test_escrever_o_microfone_nao_mexe_na_vizinhanca(self) -> None:
         inst, h2, _h3 = _backend_com_dois()
@@ -2908,8 +2827,7 @@ class TestOByteSaiNoFioComPosse:
             | rep.VALID_FLAG0_SPEAKER_VOLUME
             | rep.VALID_FLAG0_AUDIO_PATH
         )
-        assert common[0] & outros == 0, (
-            "o gesto do microfone tomou a posse de byte que não é dele")
+        assert common[0] & outros == 0
         assert common[rep.COMMON_HEADPHONE_VOLUME] == 0
         assert common[rep.COMMON_SPEAKER_VOLUME] == 0
         assert common[rep.COMMON_AUDIO_PATH] == 0
@@ -2922,9 +2840,7 @@ class TestOByteSaiNoFioComPosse:
         assert inst.set_microphone_volume(0, uniq=P2_M7) is True
         depois = h2._build_common(rumble_asserted=False)
         assert depois[rep.COMMON_MIC_VOLUME] == 0
-        assert depois[0] & rep.VALID_FLAG0_MIC_VOLUME, (
-            "0 % não tomou a posse: o firmware continua dono e o mudo por "
-            "volume não vale nada")
+        assert depois[0] & rep.VALID_FLAG0_MIC_VOLUME
 
     def test_sem_handle_para_o_uniq_ninguem_diz_que_aplicou(self) -> None:
         inst, _h2, _h3 = _backend_com_dois()
@@ -2953,10 +2869,8 @@ class TestADevolucaoNaoGastaOCampoVizinho:
 
         assert inst.release_speaker_volume(uniq=P2_M7) is True
         common = h2._build_common(rumble_asserted=False)
-        assert common[rep.COMMON_MIC_VOLUME] == rep.TETO_MIC_VOLUME, (
-            "o `Devolver` do alto-falante levou o ganho do microfone junto")
-        assert common[0] & rep.VALID_FLAG0_MIC_VOLUME, (
-            "a posse do `common[6]` caiu com a do alto-falante")
+        assert common[rep.COMMON_MIC_VOLUME] == rep.TETO_MIC_VOLUME
+        assert common[0] & rep.VALID_FLAG0_MIC_VOLUME
         assert common[0] & rep.VALID_FLAG0_SPEAKER_VOLUME == 0
         assert common[rep.COMMON_SPEAKER_VOLUME] == 0
 
@@ -2969,8 +2883,7 @@ class TestADevolucaoNaoGastaOCampoVizinho:
         common = h2._build_common(rumble_asserted=False)
         assert common[0] & rep.VALID_FLAG0_MIC_VOLUME == 0
         assert common[rep.COMMON_MIC_VOLUME] == 0
-        assert common[rep.COMMON_SPEAKER_VOLUME] == 180, (
-            "a devolução do microfone gastou o volume do alto-falante")
+        assert common[rep.COMMON_SPEAKER_VOLUME] == 180
 
     def test_a_devolucao_inteira_continua_devolvendo_os_quatro(self) -> None:
         inst, h2, _h3 = _backend_com_dois()
@@ -3022,9 +2935,7 @@ async def test_o_gesto_do_usuario_chega_ao_aparelho_no_controle_certo(
 
     assert res["status"] == "ok"
     assert res["aparelho"] is True
-    assert aparelho.escritas == [(70, P3_M7)], (
-        "o segundo degrau não saiu, ou saiu para o controle errado: "
-        f"{aparelho.escritas}")
+    assert aparelho.escritas == [(70, P3_M7)]
 
 
 @pytest.mark.asyncio
@@ -3035,8 +2946,7 @@ async def test_sem_fonte_ninguem_escreve_nem_no_aparelho(
     from hefesto_dualsense4unix.daemon.state_store import StateStore
     from hefesto_dualsense4unix.integrations import audio_control
 
-    monkeypatch.setattr(audio_control, "fonte_de_captura_do_uniq",
-                        lambda _uniq, **_kw: None)
+    monkeypatch.setattr(audio_control, "fonte_de_captura_do_uniq", lambda _uniq, **_kw: None)
 
     aparelho = _Aparelho()
     aparelho.describe_controllers = lambda: [  # type: ignore[attr-defined]
@@ -3051,8 +2961,7 @@ async def test_sem_fonte_ninguem_escreve_nem_no_aparelho(
     res = await _Host()._handle_mic_volume_set({"volume": 70, "uniq": P2_M7})
 
     assert res["status"] == "sem_fonte"
-    assert aparelho.escritas == [], (
-        f"escreveu no aparelho com o deslizante cinza: {aparelho.escritas}")
+    assert aparelho.escritas == []
 
 
 def test_o_perfil_do_usuario_tambem_chega_ao_aparelho(
@@ -3062,8 +2971,7 @@ def test_o_perfil_do_usuario_tambem_chega_ao_aparelho(
     from hefesto_dualsense4unix.integrations import audio_control
     from hefesto_dualsense4unix.profiles.manager import PEDIDOS_DO_VOLUME_DO_MIC
 
-    monkeypatch.setattr(
-        audio_control, "definir_volume_da_captura", lambda _v, *, fonte: True)
+    monkeypatch.setattr(audio_control, "definir_volume_da_captura", lambda _v, *, fonte: True)
     monkeypatch.setattr(
         audio_control, "fonte_de_captura_do_uniq",
         lambda uniq: {P2_M7: FONTE_P2, P3_M7: FONTE_P3}.get(uniq))
@@ -3075,9 +2983,7 @@ def test_o_perfil_do_usuario_tambem_chega_ao_aparelho(
     daemon.apply_profile_mic(volume=42, uniq=P3_M7, origin="teste")
     assert PEDIDOS_DO_VOLUME_DO_MIC.esperar(5.0)
 
-    assert aparelho.escritas == [(42, P3_M7)], (
-        "o perfil aplicou só o degrau da fonte do sistema: "
-        f"{aparelho.escritas}")
+    assert aparelho.escritas == [(42, P3_M7)]
 
 
 def test_o_volume_por_peca_atravessa_o_salvar_e_volta() -> None:
@@ -3102,9 +3008,7 @@ def test_o_volume_por_peca_atravessa_o_salvar_e_volta() -> None:
 
     assert de_volta.controllers is not None
     assert de_volta.controllers[P2_M7].mic is not None
-    assert de_volta.controllers[P2_M7].mic.volume == 0, (
-        "o 0 % do P2 não voltou do disco — e `0` é justamente o valor que um "
-        "`if volume:` descarta como se fosse ausência")
+    assert de_volta.controllers[P2_M7].mic.volume == 0
     assert de_volta.controllers[P3_M7].mic is not None
     assert de_volta.controllers[P3_M7].mic.volume == 100
     assert byte_do_volume_do_microfone(
@@ -3249,13 +3153,10 @@ def test_a_histerese_nao_pisca_entre_as_silabas() -> None:
         estados.append(hist.aplicar(pico, relogio.t))
         relogio.anda(PASSO_S)
 
-    assert estados[0] is False, "a sala quieta do começo não pode acender"
-    assert True in estados, "a fala tem de acender a luz"
-    assert estados[-1] is False, "o silêncio longo no fim tem de apagar"
-    assert _transicoes(estados) == 2, (
-        "a luz piscou no meio da fala: "
-        f"{_transicoes(estados)} transições numa frase só"
-    )
+    assert estados[0] is False
+    assert True in estados
+    assert estados[-1] is False
+    assert _transicoes(estados) == 2
 
 
 def test_a_histerese_ignora_o_piso_de_silencio_medido() -> None:
@@ -3265,9 +3166,7 @@ def test_a_histerese_ignora_o_piso_de_silencio_medido() -> None:
         estado = hist.aplicar(PISO_MEDIDO_P99, relogio.t)
         relogio.anda(PASSO_S)
     assert estado is False
-    assert PISO_MEDIDO_P99 < LIMIAR_SAI, (
-        "o p99 do piso medido sustenta a luz acesa: a luz nunca apagaria"
-    )
+    assert PISO_MEDIDO_P99 < LIMIAR_SAI
 
 
 def test_a_sala_vazia_do_usuario_nao_acende_a_luz_nenhuma_vez() -> None:
@@ -3286,23 +3185,16 @@ def test_a_sala_vazia_do_usuario_nao_acende_a_luz_nenhuma_vez() -> None:
                 acendeu += 1
             anterior = bool(estado)
 
-    assert acendeu == 0, (
-        f"a luz acendeu {acendeu} vez(es) numa sala onde ninguém falou — "
-        "os impulsos do piso medido passaram pela régua"
-    )
+    assert acendeu == 0
 
 
 def test_o_maior_pico_da_sala_vazia_sozinho_nao_acende() -> None:
-    assert PISO_MEDIDO_P100 > LIMIAR_ENTRA, (
-        "o piso medido mudou: refaça a medição antes de mexer no limiar"
-    )
+    assert PISO_MEDIDO_P100 > LIMIAR_ENTRA
     relogio = _Relogio()
     hist = Histerese()
     hist.aplicar(PISO_MEDIDO_P50, relogio.t)
     relogio.anda(PASSO_S)
-    assert hist.aplicar(PISO_MEDIDO_P100, relogio.t) is False, (
-        "um impulso de 40 ms acendeu a luz"
-    )
+    assert hist.aplicar(PISO_MEDIDO_P100, relogio.t) is False
 
 
 def test_o_degrau_de_duracao_pede_amostras_seguidas_e_nao_soltas() -> None:
@@ -3315,7 +3207,7 @@ def test_o_degrau_de_duracao_pede_amostras_seguidas_e_nao_soltas() -> None:
         relogio.anda(PASSO_S)
         estado = soltas.aplicar(PISO_MEDIDO_P50, relogio.t)
         relogio.anda(PASSO_S)
-    assert estado is False, "picos altos SOLTOS acenderam a luz"
+    assert estado is False
 
     relogio = _Relogio()
     seguidas = Histerese()
@@ -3323,7 +3215,7 @@ def test_o_degrau_de_duracao_pede_amostras_seguidas_e_nao_soltas() -> None:
     for _ in range(int(ENTRA_S / PASSO_S) + 1):
         estado = seguidas.aplicar(alto, relogio.t)
         relogio.anda(PASSO_S)
-    assert estado is True, "picos altos SEGUIDOS não acenderam a luz"
+    assert estado is True
 
 
 def test_a_histerese_tem_dois_degraus_e_o_de_baixo_e_mais_baixo() -> None:
@@ -3335,7 +3227,7 @@ def test_a_histerese_tem_dois_degraus_e_o_de_baixo_e_mais_baixo() -> None:
     for _ in range(50):
         estado = apagada.aplicar(meio, relogio.t)
         relogio.anda(PASSO_S)
-    assert estado is False, "o degrau do meio não pode ACENDER a luz"
+    assert estado is False
 
     relogio = _Relogio()
     acesa = Histerese()
@@ -3343,7 +3235,7 @@ def test_a_histerese_tem_dois_degraus_e_o_de_baixo_e_mais_baixo() -> None:
     for _ in range(50):
         estado = acesa.aplicar(meio, relogio.t)
         relogio.anda(PASSO_S)
-    assert estado is True, "o degrau do meio tem de SUSTENTAR a luz acesa"
+    assert estado is True
 
 
 def test_a_histerese_apaga_quando_o_silencio_passa_de_segura_s() -> None:
@@ -3352,7 +3244,7 @@ def test_a_histerese_apaga_quando_o_silencio_passa_de_segura_s() -> None:
     assert _acender(hist, relogio) is True
 
     relogio.anda(SEGURA_S * 0.5)
-    assert hist.aplicar(PISO_MEDIDO_P50, relogio.t) is True, "apagou cedo demais"
+    assert hist.aplicar(PISO_MEDIDO_P50, relogio.t) is True
 
     relogio.anda(SEGURA_S * 0.6)
     assert hist.aplicar(PISO_MEDIDO_P50, relogio.t) is False
@@ -3399,10 +3291,7 @@ def test_a_peca_a_nao_exclui_quem_esta_mesmo_ouvindo() -> None:
         "application.process.binary": "chrome",
         "media.name": "Playback Stream",
     }
-    parec_de_estranho = {
-        "application.name": "parec",
-        "application.process.binary": "pacat",
-    }
+    parec_de_estranho = {"application.name": "parec", "application.process.binary": "pacat"}
     assert e_stream_do_medidor(chrome) is False
     assert e_stream_do_medidor(parec_de_estranho) is False
     assert e_stream_do_medidor({}) is False
@@ -3489,10 +3378,7 @@ def test_o_parec_nasce_com_cano_na_saida_e_isso_e_a_trava_de_morte(
     monkeypatch.setattr(mod.subprocess, "Popen", _popen_espiao)
     mod.abrir_fluxo("alsa_input.exemplo", "aabbcc0000ab")
 
-    assert vistos["stdout"] is sp.PIPE, (
-        "o `parec` nasceu SEM cano na saída: quando o daemon morrer ele fica "
-        "órfão com o microfone de quem usa aberto"
-    )
+    assert vistos["stdout"] is sp.PIPE
     assert "start_new_session" not in vistos or not vistos["start_new_session"]
 
 
@@ -3533,14 +3419,8 @@ def test_o_cano_mata_o_filho_e_o_devnull_o_deixa_vazar() -> None:
             if proc.poll() is None:  # pragma: no cover
                 proc.kill()
 
-    assert _sobreviveu("cano") is False, (
-        "o filho com CANO sobreviveu ao pai: a trava de morte de `abrir_fluxo` "
-        "não vale mais nesta máquina"
-    )
-    assert _sobreviveu("devnull") is True, (
-        "o filho com /dev/null morreu sozinho — se isto passou a valer, o "
-        "vazamento de 00h36 deixou de ser possível e o desenho pode simplificar"
-    )
+    assert _sobreviveu("cano") is False
+    assert _sobreviveu("devnull") is True
 
 
 def _medidor(fabrica: _Fabrica, relogio: _Relogio) -> NivelDoMicrofone:
@@ -3552,7 +3432,7 @@ def test_o_medidor_le_float32_de_um_descritor_de_verdade() -> None:
     with _medidor(fabrica, relogio) as medidor:
         medidor.seguir({"aaa": "alsa_input.exemplo"})
         medidor.bombear(timeout_s=0.0)
-        assert medidor.captando() == {"aaa": None}, "antes da amostra, não sei"
+        assert medidor.captando() == {"aaa": None}
 
         _alimentar(medidor, relogio, {0: 0.30}, fabrica)
         assert medidor.captando() == {"aaa": True}
@@ -3571,7 +3451,7 @@ def test_sem_canal_a_resposta_e_nao_sei_e_nunca_falso() -> None:
         medidor.bombear(timeout_s=0.0)
         assert medidor.captando() == {"radio": None}
         assert medidor.captando_em("radio") is None
-        assert fabrica.pedidos == [], "abriu processo para quem não tem canal"
+        assert fabrica.pedidos == []
 
 
 def test_quem_nao_e_seguido_responde_nao_sei() -> None:
@@ -3667,9 +3547,7 @@ def test_o_fluxo_que_emudece_e_fechado_e_solta_o_microfone_do_usuario() -> None:
 
         relogio.anda(MUDEZ_S + 0.5)
         medidor.bombear(timeout_s=0.0)
-        assert fabrica.abertos[0].parado, (
-            "o `parec` mudo ficou de pé com o microfone de quem usa aberto"
-        )
+        assert fabrica.abertos[0].parado
         assert medidor.captando() == {"aaa": None}
 
 
@@ -3685,9 +3563,7 @@ def test_o_fluxo_recolhido_por_mudez_nao_reabre_em_rajada() -> None:
         for _ in range(20):
             relogio.anda(PASSO_S)
             medidor.bombear(timeout_s=0.0)
-        assert len(fabrica.abertos) == 1, (
-            f"reabriu {len(fabrica.abertos)} vezes em 0,8 s"
-        )
+        assert len(fabrica.abertos) == 1
 
 
 def test_sem_parec_na_maquina_a_resposta_e_nao_sei_sem_rajada() -> None:
@@ -3705,7 +3581,7 @@ def test_sem_parec_na_maquina_a_resposta_e_nao_sei_sem_rajada() -> None:
             medidor.bombear(timeout_s=0.0)
             relogio.anda(PASSO_S)
         assert medidor.captando() == {"aaa": None}
-        assert len(tentativas) == 1, f"tentou {len(tentativas)} vezes em 0,8 s"
+        assert len(tentativas) == 1
     finally:
         medidor.parar()
 
@@ -3718,18 +3594,8 @@ def test_quatro_canais_ao_mesmo_tempo_sao_quatro_respostas() -> None:
         medidor.bombear(timeout_s=0.0)
         assert len(fabrica.abertos) == 4
 
-        _alimentar(
-            medidor,
-            relogio,
-            {0: 0.40, 2: 0.45, 1: PISO_MEDIDO_P50},
-            fabrica,
-        )
-        assert medidor.captando() == {
-            "aaa": True,
-            "bbb": False,
-            "ccc": True,
-            "ddd": None,
-        }
+        _alimentar(medidor, relogio, {0: 0.40, 2: 0.45, 1: PISO_MEDIDO_P50}, fabrica)
+        assert medidor.captando() == {"aaa": True, "bbb": False, "ccc": True, "ddd": None}
 
 
 def test_parar_e_idempotente_e_fecha_tudo() -> None:
@@ -3764,7 +3630,7 @@ def test_os_numeros_medidos_estao_na_faixa_que_a_medicao_deixou(
         "ENTRA_S": (0.08, 0.24),
     }
     baixo, alto = faixas[nome]
-    assert baixo <= valor <= alto, f"{nome}={valor} saiu da faixa medida"
+    assert baixo <= valor <= alto
 
 
 DELE = "e8:47:3a:00:00:5c"
@@ -3803,9 +3669,7 @@ def _hex(uniq: str) -> str:
 
 @pytest.mark.parametrize("alheio", [CANAL_DO_VIZINHO, PONTE_DO_VIZINHO, BLUEZ_DO_VIZINHO])
 def test_o_no_do_vizinho_sozinho_na_lista_nao_e_dele(alheio: str) -> None:
-    assert escolher_fonte([alheio], DELE, [DELE]) is None, (
-        f"o um-para-um entregou {alheio} ao controle errado"
-    )
+    assert escolher_fonte([alheio], DELE, [DELE]) is None
     assert escolher_fonte([alheio], DELE, [DELE], CasamentoUSB()) is None
 
 
@@ -3870,7 +3734,7 @@ def test_a_eleicao_pede_o_canal_dele_em_vez_de_eleger_o_do_vizinho(
     finally:
         elm.registrar_pedidor_de_canal(anterior)
 
-    assert pedidos == [DELE], "o canal dele nunca foi pedido: o do vizinho respondeu antes"
+    assert pedidos == [DELE]
     assert escolher_fonte(fontes, DELE, [DELE], usb) == CANAL_DELE
 
 
@@ -3920,7 +3784,7 @@ def test_o_orfao_sem_pedido_e_sem_escritor_cai_na_segunda_varredura() -> None:
     varredor = servidor.varredor()
 
     assert varredor.varrer(querem=NINGUEM, de_pe=NINGUEM) == []
-    assert servidor.descarregados == [], "caiu na primeira varredura, sem a segunda prova"
+    assert servidor.descarregados == []
     assert varredor.varrer(querem=NINGUEM, de_pe=NINGUEM) == [CANAL_DO_VIZINHO]
     assert servidor.descarregados == ["536870930"]
 
@@ -3949,7 +3813,7 @@ def test_canal_com_escritor_fica_mesmo_sem_pedido() -> None:
     varredor = servidor.varredor()
     for _ in range(3):
         varredor.varrer(querem=NINGUEM, de_pe=NINGUEM)
-    assert servidor.descarregados == [], "derrubou um canal que alguém estava enchendo"
+    assert servidor.descarregados == []
 
 
 def test_nao_sei_nunca_derruba() -> None:
@@ -3981,7 +3845,7 @@ def test_com_o_servidor_mudo_nao_se_varre() -> None:
     varredor = servidor.varredor()
     for _ in range(3):
         varredor.varrer(querem=NINGUEM, de_pe=NINGUEM)
-    assert servidor.listagens == 0, "varreu um servidor que não está atendendo"
+    assert servidor.listagens == 0
     assert servidor.descarregados == []
 
 
@@ -4026,9 +3890,7 @@ def test_o_laco_do_supervisor_derruba_o_orfao(monkeypatch: pytest.MonkeyPatch) -
     sub._gerenciador = _GerenciadorDeMentiraM9()
     _uma_volta(sub, monkeypatch)
     _uma_volta(sub, monkeypatch)
-    assert servidor.descarregados == ["536870939"], (
-        "o laço do supervisor não varre: o canal do controle que saiu fica para sempre"
-    )
+    assert servidor.descarregados == ["536870939"]
 
 
 def test_o_laco_nao_derruba_o_canal_de_quem_pediu(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -4198,8 +4060,8 @@ def test_a_sondagem_que_estoura_o_prazo_nao_se_repete_no_ciclo_seguinte(recuo: A
     antes = len(pactl.chamadas)
     seguinte = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl, lancar=lancar)
     assert seguinte.iniciar() is False
-    assert len(pactl.chamadas) == antes, "o ciclo seguinte perguntou ao servidor mudo"
-    assert lancar.lancados == [], "o filho subiu com o servidor mudo"
+    assert len(pactl.chamadas) == antes
+    assert lancar.lancados == []
 
 
 def test_vencido_o_recuo_a_sondagem_vem_antes_do_load(recuo: Any) -> None:
@@ -4211,7 +4073,7 @@ def test_vencido_o_recuo_a_sondagem_vem_antes_do_load(recuo: Any) -> None:
     source = bt.SourceVirtualPipeWire(nome=CANAL_DELE, descricao="Teste", runner=pactl, lancar=lancar)
     assert source.iniciar() is False
     assert pactl.verbos() == ["list"]
-    assert lancar.lancados == [], "o filho subiu sem a sondagem responder"
+    assert lancar.lancados == []
     assert bt.PACTL.espera_s == 10.0
 
     recuo.agora += 10.0
@@ -4270,7 +4132,7 @@ def test_o_supervisor_nao_repete_a_sondagem_no_ciclo_seguinte(
         gerenciador.parar()
         for uniq in list(canal.de_pe()):
             canal.fechar(uniq)
-    assert pactl.chamadas.count(["pactl", "list", "modules", "short"]) == 1, pactl.verbos()
+    assert pactl.chamadas.count(["pactl", "list", "modules", "short"]) == 1
     assert lancar.lancados == []
 
 
@@ -4282,7 +4144,7 @@ def test_o_canal_do_cabo_espera_o_servidor_voltar(
     sub = bt_mic.BtMicSubsystem(registro=bt_mic.RegistroDePedidosDeCanal())
     _estoura_pela_porta()
     sub._abrir_os_canais_do_cabo([_hex(DELE)])
-    assert perguntas == [], "o supervisor perguntou ao servidor mudo pelo canal do cabo"
+    assert perguntas == []
     recuo.agora += bt.RECUO_PISO_S
     sub._abrir_os_canais_do_cabo([_hex(DELE)])
     assert perguntas == ["fontes"]
@@ -4294,9 +4156,7 @@ def test_o_no_velho_de_quem_esta_pedido_cai_como_sobra() -> None:
     varredor = servidor.varredor()
     querem = frozenset({_hex(DELE)})
     assert varredor.varrer(querem=querem, de_pe=NINGUEM) == []
-    assert varredor.varrer(querem=querem, de_pe=NINGUEM) == [CANAL_VELHO_DELE], (
-        "o nó de nome velho do controle pedido não caiu: ele fica ao lado do canal novo"
-    )
+    assert varredor.varrer(querem=querem, de_pe=NINGUEM) == [CANAL_VELHO_DELE]
 
 
 def test_com_o_no_velho_e_o_novo_a_eleicao_fica_com_o_novo() -> None:
@@ -4384,23 +4244,21 @@ def test_o_nome_carrega_a_identidade_do_controle() -> None:
 @pytest.mark.usefixtures("_mesa_limpa")
 @pytest.mark.usefixtures("_sem_processos_de_mentira")
 def test_dois_controles_nao_dividem_o_nome() -> None:
-    assert canal.nome_do_canal(P1_M10) != canal.nome_do_canal(P2_M10), (
-        "dois controles na mesa geraram o MESMO nome de source — o segundo "
-        "sobrescreveria o primeiro em silêncio")
+    assert canal.nome_do_canal(P1_M10) != canal.nome_do_canal(P2_M10)
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
 @pytest.mark.usefixtures("_sem_processos_de_mentira")
 def test_o_separador_do_endereco_nao_muda_o_nome() -> None:
     nomes = {canal.nome_do_canal(f) for f in (P1_M10, P1_M10.upper(), P1_M10.replace(":", "-"))}
-    assert len(nomes) == 1, nomes
+    assert len(nomes) == 1
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
 @pytest.mark.usefixtures("_sem_processos_de_mentira")
 def test_sem_endereco_nao_ha_canal() -> None:
     for lixo in ("sem-identidade", "", "abc", "DualSense Wireless Controller"):
-        assert canal.nome_do_canal(lixo) == "", lixo
+        assert canal.nome_do_canal(lixo) == ""
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -4409,9 +4267,7 @@ def test_o_caminho_de_volta_reconhece_so_o_nosso() -> None:
     assert sufixo_do_canal_do_mic(canal.nome_do_canal(P1_M10)) == canal_bt.marca_do_aparelho(P1_M10)
     assert sufixo_do_canal_do_mic(f"{PREFIXO_SOURCE_PONTE_BT}000001") == ""
     assert sufixo_do_canal_do_mic("alsa_input.usb-Sony_DualSense-00") == ""
-    assert not hasattr(canal, "sufixo_do_canal"), (
-        "o caminho de volta voltou a ter DOIS donos — é assim que esta casa "
-        "fabrica divergência silenciosa")
+    assert not hasattr(canal, "sufixo_do_canal")
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -4435,9 +4291,9 @@ def test_a_prioridade_vem_do_dono_e_nao_de_um_literal() -> None:
 @pytest.mark.usefixtures("_sem_processos_de_mentira")
 def test_as_propriedades_ficam_no_espaco_de_nome_do_hefesto() -> None:
     props = canal.propriedades_do_canal(P1_M10)
-    assert props, "o nó subiria sem marca nenhuma do Hefesto"
-    assert all(k.startswith(PREFIXO_PROPRIEDADE_HEFESTO) for k in props), props
-    assert f"{PREFIXO_PROPRIEDADE_HEFESTO}uniq" not in props, "o endereço não vai ao grafo"
+    assert props
+    assert all(k.startswith(PREFIXO_PROPRIEDADE_HEFESTO) for k in props)
+    assert f"{PREFIXO_PROPRIEDADE_HEFESTO}uniq" not in props
     assert [f"{k}={v}" for k, v in props.items() if k.endswith("controle")] == list(
         campo_do_controle(P1_M10)
     )
@@ -4449,7 +4305,7 @@ def test_pedir_duas_vezes_sobe_um_no_so() -> None:
     a = canal.abrir(P1_M10, "Microfone do P1", fabrica=SourceDeMentira)
     b = canal.abrir(P1_M10, "Microfone do P1", fabrica=SourceDeMentira)
     assert a is not None and a is b
-    assert len(SourceDeMentira.vivas) == 1, SourceDeMentira.vivas
+    assert len(SourceDeMentira.vivas) == 1
     assert canal.de_pe() == {P1_M10: canal.nome_do_canal(P1_M10)}
 
 
@@ -4470,7 +4326,7 @@ def test_fechar_derruba_so_o_pedido() -> None:
     canal.abrir(P1_M10, "P1", fabrica=SourceDeMentira)
     canal.abrir(P2_M10, "P2", fabrica=SourceDeMentira)
     assert canal.fechar(P1_M10) is True
-    assert canal.fechar(P1_M10) is False, "fechar o que não está de pé disse que fechou"
+    assert canal.fechar(P1_M10) is False
     assert list(canal.de_pe()) == [P2_M10]
 
 
@@ -4496,7 +4352,7 @@ def test_o_gesto_do_usuario_nunca_vira_traceback() -> None:
 @pytest.mark.usefixtures("_sem_processos_de_mentira")
 def test_sem_identidade_nao_sobe_no_nenhum() -> None:
     assert canal.abrir("sem-identidade", "?", fabrica=SourceDeMentira) is None
-    assert SourceDeMentira.vivas == [], "subiu um nó sem nome de controle"
+    assert SourceDeMentira.vivas == []
 
 
 class ProcessoDeMentira:
@@ -4557,11 +4413,9 @@ def test_o_cabo_entra_no_no_pela_porta_publica_do_mecanismo() -> None:
         if source.recebido:
             break
         time.sleep(0.005)
-    assert bytes(source.recebido) == b"\x01\x02" * 64, "o cabo não entrou no nó"
+    assert bytes(source.recebido) == b"\x01\x02" * 64
     assert len(ProcessoDeMentira.lancados) == 1
-    assert f"--device={CABO_1}" in ProcessoDeMentira.lancados[0], (
-        "o leitor que encheu o nó não leu o nó ALSA do cabo deste controle"
-    )
+    assert f"--device={CABO_1}" in ProcessoDeMentira.lancados[0]
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -4579,10 +4433,8 @@ def test_o_leitor_pergunta_o_formato_ao_no_e_nao_a_uma_constante() -> None:
 def test_o_leitor_pede_latencia_curta_e_o_numero_e_medido() -> None:
     argv = canal.argv_do_alimentador(P1_M10, CABO_1, taxa_hz=48000, canais=1)
     pedidos = [a for a in argv if a.startswith("--latency-msec=")]
-    assert pedidos, f"o leitor voltou a aceitar o fragmento de 4 s do parec: {argv}"
-    assert 0 < int(pedidos[0].split("=")[1]) <= 85, (
-        "a latência pedida passou do fifo de 8 KiB (~85 ms mono) — o fragmento "
-        "deixa de caber e a mangueira estoura no leitor")
+    assert pedidos
+    assert 0 < int(pedidos[0].split("=")[1]) <= 85
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -4590,13 +4442,11 @@ def test_o_leitor_pede_latencia_curta_e_o_numero_e_medido() -> None:
 def test_o_leitor_leva_as_propriedades_uma_por_argv() -> None:
     argv = canal.argv_do_alimentador(P1_M10, CABO_1, taxa_hz=48000, canais=1)
     props = [a for a in argv if a.startswith("--property=")]
-    assert len(canal.propriedades_do_canal(P1_M10)) >= 2, argv
-    assert len(props) == len(canal.propriedades_do_canal(P1_M10)) + len(
-        canal.PROPRIEDADES_DE_NAO_CAIR) + len(canal.SEM_MEMORIA), argv
+    assert len(canal.propriedades_do_canal(P1_M10)) >= 2
+    assert (len(props) == len(canal.propriedades_do_canal(P1_M10)) + len(
+        canal.PROPRIEDADES_DE_NAO_CAIR) + len(canal.SEM_MEMORIA))
     for pedaco in argv:
-        assert " " not in pedaco, (
-            f"um argv com espaço dentro: {pedaco!r} — é assim que o "
-            "source_properties perde metade das propriedades")
+        assert " " not in pedaco
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -4609,13 +4459,9 @@ def test_fechar_mata_o_leitor_antes_de_derrubar_o_no() -> None:
         vivos.append(processo)
         return processo
 
-    source = canal.abrir(
-        P1_M10, "P1", fonte=CABO_1, fabrica=SourceQueGuardaOPcm, lancar=lancar
-    )
+    source = canal.abrir(P1_M10, "P1", fonte=CABO_1, fabrica=SourceQueGuardaOPcm, lancar=lancar)
     assert canal.fechar(P1_M10) is True
-    assert vivos and vivos[0].terminou + vivos[0].matou >= 1, (
-        "o canal fechou e o leitor do cabo continuou vivo"
-    )
+    assert vivos and vivos[0].terminou + vivos[0].matou >= 1
     assert source is not None and source.parou == 1
     assert canal.de_pe() == {}
 
@@ -4626,12 +4472,10 @@ def test_o_leitor_que_nao_lanca_nao_derruba_o_canal() -> None:
     def nao_lanca(_argv: list[str]) -> object:
         raise OSError("parec não está instalado")
 
-    source = canal.abrir(
-        P1_M10, "P1", fonte=CABO_1, fabrica=SourceQueGuardaOPcm, lancar=nao_lanca
-    )
+    source = canal.abrir(P1_M10, "P1", fonte=CABO_1, fabrica=SourceQueGuardaOPcm, lancar=nao_lanca)
     assert source is not None
     assert canal.de_pe() == {P1_M10: canal.nome_do_canal(P1_M10)}
-    assert bytes(source.recebido) == b"", "entrou áudio num canal sem leitor"
+    assert bytes(source.recebido) == b""
 
 
 def _fifo_com_livre(caminho: str, livre: int) -> tuple[int, int]:
@@ -4678,29 +4522,20 @@ def test_o_pedaco_acompanha_o_formato_do_no_e_nunca_desalinha_a_amostra() -> Non
     quadro = canal_bt.MIC_BYTES_POR_AMOSTRA
     for taxa, canais in ((48000, 1), (48000, 2), (16000, 1), (44100, 2)):
         pedaco = canal.pedaco_do_bombeador(taxa_hz=taxa, canais=canais)
-        assert pedaco % (quadro * canais) == 0, (taxa, canais, pedaco)
+        assert pedaco % (quadro * canais) == 0
         ms = pedaco / (taxa * canais * quadro) * 1000
         alvo = canal_bt.MIC_AMOSTRAS_POR_QUADRO / canal_bt.MIC_TAXA_HZ * 1000
-        assert abs(ms - alvo) < 1.0, (taxa, canais, ms, alvo)
+        assert abs(ms - alvo) < 1.0
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
 @pytest.mark.usefixtures("_sem_processos_de_mentira")
 def test_um_descarte_no_cabo_nao_custa_mais_voz_que_um_no_radio(tmp_path) -> None:
-    pedaco = canal.pedaco_do_bombeador(
-        taxa_hz=canal_bt.MIC_TAXA_HZ, canais=canal_bt.MIC_CANAIS
-    )
+    pedaco = canal.pedaco_do_bombeador(taxa_hz=canal_bt.MIC_TAXA_HZ, canais=canal_bt.MIC_CANAIS)
     livre = canal_bt._FIFO_BYTES // 4
-    entrou, perdido = _quanto_entra(
-        str(tmp_path / "cabo.fifo"), pedaco=pedaco, livre=livre
-    )
-    assert entrou > 0, (
-        f"com {livre} B livres no fifo, um pedaço de {pedaco} B não entregou "
-        "UM BYTE de voz — o cabo descarta o que caberia")
-    assert perdido <= canal_bt.MIC_BYTES_POR_QUADRO, (
-        f"um descarte no CABO levou {perdido} B de voz, e no rádio leva "
-        f"{canal_bt.MIC_BYTES_POR_QUADRO} B — é a assimetria que a frase "
-        "«ficar limpo igual o do mic no bt» aponta")
+    entrou, perdido = _quanto_entra(str(tmp_path / "cabo.fifo"), pedaco=pedaco, livre=livre)
+    assert entrou > 0
+    assert perdido <= canal_bt.MIC_BYTES_POR_QUADRO
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -4713,15 +4548,12 @@ def test_o_bombeador_le_o_pedaco_do_no_e_nao_de_um_literal() -> None:
     alim.parar()
 
     esperado = canal.pedaco_do_bombeador(taxa_hz=no.taxa_hz, canais=no.canais)
-    assert alim._pedaco == esperado, (
-        "o `_Alimentador` não releu o formato do nó — um literal voltou ao laço")
-    assert esperado != canal.pedaco_do_bombeador(
+    assert alim._pedaco == esperado
+    assert (esperado != canal.pedaco_do_bombeador(
         taxa_hz=canal_bt.MIC_TAXA_HZ, canais=canal_bt.MIC_CANAIS
-    ), "o nó estéreo e o mono deram o mesmo pedaço: o número parou de acompanhar"
-    assert "--channels=2" in ProcessoDeMentira.lancados[-1], (
-        "o `parec` e o laço deixaram de falar do MESMO formato")
-    assert f"--device={CABO_1}" in ProcessoDeMentira.lancados[-1], (
-        "audio.microfone: no cabo, a captação lê a fonte do próprio controle")
+    ))
+    assert "--channels=2" in ProcessoDeMentira.lancados[-1]
+    assert f"--device={CABO_1}" in ProcessoDeMentira.lancados[-1], "audio.microfone"
 
 
 def _bloco_m10(indice: int, fonte: int, props: dict[str, str]) -> str:
@@ -4735,13 +4567,12 @@ def test_o_alimentador_nao_conta_como_ouvinte() -> None:
     so_o_espaco["application.name"] = "gravador-qualquer"
     completo = dict(canal.propriedades_do_canal(P1_M10))
     completo["application.name"] = canal.NOME_DO_CLIENTE_ALIMENTADOR
-    casos = (("só o espaço de nome", so_o_espaco), ("o alimentador inteiro", completo))
-    for rotulo, props in casos:
+    for props in (so_o_espaco, completo):
         ouvindo, pausados = ouvintes_por_fonte(
             _bloco_m10(1, 600, props), _pactl(CABO_1), raiz_proc="/proc/nao-existe"
         )
-        assert ouvindo == {}, f"o Hefesto virou ouvinte de si mesmo ({rotulo}): {ouvindo}"
-        assert pausados == {}, rotulo
+        assert ouvindo == {}
+        assert pausados == {}
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -4771,9 +4602,7 @@ def test_o_app_do_usuario_no_canal_novo_continua_contando_como_ouvinte(tmp_path)
         corked=False,
         props={"application.name": "OBS Studio", "application.process.id": "4242"},
     )
-    assert e_stream_do_hefesto(stream, tmp_path) is False, (
-        "o Hefesto confundiu o app de quem usa consigo mesmo, porque o nome do NÓ tem "
-        "a palavra hefesto dentro — a luz do microfone nunca acenderia")
+    assert e_stream_do_hefesto(stream, tmp_path) is False
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -4832,9 +4661,7 @@ def test_a_regra_0_cobre_os_quatro_chamadores_de_uma_vez() -> None:
 def test_o_canal_nasce_mudo_e_o_produto_desmuta() -> None:
     source = canal.abrir(P1_M10, "P1", fabrica=SourceQueGuardaOPcm, lancar=ProcessoDeMentira)
     assert source is not None
-    assert ["pactl", "set-source-mute", canal.nome_do_canal(P1_M10), "0"] in PACTL_PEDIDO, (
-        "o canal subiu com o mudo de fábrica: ele entrega 192 KB de ZEROS, e o "
-        "sintoma se lê como 'a ponte não está entregando áudio'")
+    assert ["pactl", "set-source-mute", canal.nome_do_canal(P1_M10), "0"] in PACTL_PEDIDO
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -4870,8 +4697,8 @@ MIC_DO_PC = "alsa_input.pci-0000_75_00.6.analog-stereo"
 @pytest.mark.usefixtures("_sem_processos_de_mentira")
 def test_o_leitor_nunca_cai_em_outra_fonte() -> None:
     argv = canal.argv_do_alimentador(P1_M10, CABO_1, taxa_hz=48000, canais=1)
-    assert "--property=node.dont-fallback=true" in argv, argv
-    assert "--property=node.dont-reconnect=true" in argv, argv
+    assert "--property=node.dont-fallback=true" in argv
+    assert "--property=node.dont-reconnect=true" in argv
 
 
 class ParecDeVerdade:
@@ -4983,14 +4810,13 @@ def test_a_placa_que_troca_de_perfil_leva_o_canal_a_fonte_nova_do_controle(placa
     placa.trocar_de_perfil()
     _esperar_a_morte(*ParecDeVerdade.vivos)
     canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
-    assert len(_vivos_de(HIFI_1)) == 1, [p.argv for p in ParecDeVerdade.vivos]
-    assert len(_vivos_de(HIFI_2)) == 1, [p.argv for p in ParecDeVerdade.vivos]
+    assert len(_vivos_de(HIFI_1)) == 1
+    assert len(_vivos_de(HIFI_2)) == 1
     fontes = [p.fonte for p in ParecDeVerdade.vivos]
     assert MIC_DO_PC not in fontes
-    assert fontes.count(CABO_1) == 1 and fontes.count(CABO_2) == 1, (
-        "o canal relançou o leitor pelo nome que sumiu")
+    assert fontes.count(CABO_1) == 1 and fontes.count(CABO_2) == 1
     canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
-    assert len(ParecDeVerdade.vivos) == 4, "a volta seguinte relançou um leitor vivo"
+    assert len(ParecDeVerdade.vivos) == 4
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -5029,7 +4855,7 @@ def test_a_placa_sumida_sem_outra_se_diz_uma_vez_e_nao_a_cada_volta(placa, caplo
         canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
     ditas = [r.__dict__.get("eleita") for r in caplog.records
              if r.getMessage() == "canal_do_mic_fonte_sumiu_do_servidor"]
-    assert ditas == ["", HIFI_1], ditas
+    assert ditas == ["", HIFI_1]
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -5040,7 +4866,7 @@ def test_a_palavra_que_abre_depois_da_troca_le_a_fonte_nova(placa, monkeypatch) 
     assert ParecDeVerdade.vivos == []
     placa.trocar_de_perfil()
     canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
-    assert ParecDeVerdade.vivos == [], "o microfone desligado abriu a captura do cabo"
+    assert ParecDeVerdade.vivos == []
     canal._alimentador_segue_a_palavra(P1_M10, False, lancar=ParecDeVerdade)
     assert [p.fonte for p in ParecDeVerdade.vivos] == [HIFI_1]
 
@@ -5065,7 +4891,7 @@ def test_renomear_depois_da_troca_le_a_fonte_nova(placa) -> None:
     placa.fontes = [HIFI_2]
     canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
     assert MIC_DO_PC not in [p.fonte for p in ParecDeVerdade.vivos]
-    assert len(_vivos_de(HIFI_2)) == 0, "o P1 leu a placa do P2"
+    assert len(_vivos_de(HIFI_2)) == 0
 
 
 @pytest.mark.usefixtures("_mesa_limpa")
@@ -5142,11 +4968,8 @@ def test_o_pedido_do_aperto_e_o_contrario_da_posse_em_voo(transporte: str, jogad
 
     seq, pedido, em_voo = _borda(backend, uniq)
     assert seq == 1
-    assert pedido is False, (
-        "o 🎙 calou, o bit ainda não confirmou, e o aperto pediu o contrário do "
-        "bit velho — o MESMO que o 🎙: calar de novo"
-    )
-    assert em_voo is True, "a escrita estava em voo e o ato não ficou sabendo"
+    assert pedido is False
+    assert em_voo is True
 
 
 @_TRANSPORTES
@@ -5162,7 +4985,7 @@ def test_o_pedido_com_a_posse_ja_confirmada_e_o_de_sempre(transporte: str, jogad
 
     _seq, pedido, em_voo = _borda(backend, uniq)
     assert pedido is False
-    assert em_voo is False, "bit e posse concordam: não há escrita em voo"
+    assert em_voo is False
 
 
 @_TRANSPORTES
@@ -5192,7 +5015,7 @@ def test_onde_o_jogo_e_dono_do_hidraw_a_referencia_e_o_bit(transporte: str) -> N
     _apertar_m11(h, transporte, bit=LIVRE)
 
     _seq, pedido, em_voo = _borda(backend, uniq)
-    assert pedido is True, "a posse que não vai ao fio decidiu o que o dedo pediu"
+    assert pedido is True
     assert em_voo is False
 
 
@@ -5373,17 +5196,12 @@ def test_o_aperto_dentro_da_escrita_e_depois_do_usuario_dao_o_mesmo_ato(
     aparelho = asyncio.run(_corrida(mundo, aperto_em_s=aperto_em_s))
 
     no_ar = mundo.registro.no_ar()
-    assert no_ar.get(_n(P3)) is True, f"o aperto não pôs o P3 de volta no ar: {no_ar}"
-    assert no_ar.get(_n(P2)) is True, f"o P2 saiu do ar com a corrida do P3: {no_ar}"
+    assert no_ar.get(_n(P3)) is True
+    assert no_ar.get(_n(P2)) is True
     recusas = [r for r in mundo.recados if not r["ok"] or r["motivo"]]
-    assert recusas == [], f"o aperto deixou frase em cartão: {recusas}"
-    assert aparelho.bit is False, (
-        "o dedo pediu LIGAR e o firmware terminou mudo: quem escreveu por último "
-        "foi o toggle do kernel, não o pedido"
-    )
-    assert mundo.handles[_n(P3)]._mic_mute_desejado is None, (
-        "a posse do mudo não voltou ao kernel depois do ato"
-    )
+    assert recusas == []
+    assert aparelho.bit is False
+    assert mundo.handles[_n(P3)]._mic_mute_desejado is None
 
 
 _NOMES_DO_ECO = ("_ECO_DO_ATO", "ECO_DO_ATO_S", "_marcar_eco_do_ato", "_borda_e_eco_do_ato")
@@ -5392,9 +5210,9 @@ _NOMES_DO_ECO = ("_ECO_DO_ATO", "ECO_DO_ATO_S", "_marcar_eco_do_ato", "_borda_e_
 def test_o_laco_do_botao_nao_carrega_o_eco() -> None:
     nomes = set(hotkey.mic_button_loop.__code__.co_names)
     achados = [n for n in _NOMES_DO_ECO if n in nomes]
-    assert achados == [], f"o laço do botão ainda consulta o eco: {achados}"
+    assert achados == []
     ainda = [n for n in _NOMES_DO_ECO if hasattr(hotkey, n)]
-    assert ainda == [], f"o eco segue definido em hotkey: {ainda}"
+    assert ainda == []
     assert "ECO_DO_ATO_S" not in hotkey.__all__
 
 
@@ -5426,11 +5244,7 @@ def test_a_confirmacao_do_ato_velho_nao_devolve_a_posse_do_ato_novo(
 ) -> None:
     monkeypatch.setattr(hotkey, "PASSO_DA_CONFIRMACAO_S", 0.001)
     controle = _ControleQueMudouDeDono(posse)
-    daemon = SimpleNamespace(
-        controller=controle,
-        _is_stopping=lambda: False,
-        _tasks=[],
-    )
+    daemon = SimpleNamespace(controller=controle, _is_stopping=lambda: False, _tasks=[])
 
     async def _run_blocking(fn: Any, *args: Any) -> Any:
         return fn(*args)
@@ -5441,20 +5255,13 @@ def test_a_confirmacao_do_ato_velho_nao_devolve_a_posse_do_ato_novo(
 
     asyncio.run(hotkey._confirmar_e_devolver(daemon, P3, True))  # type: ignore[arg-type]
 
-    assert controle.escritas == [], (
-        "a confirmação do ato velho devolveu a posse que o ato novo tinha tomado: "
-        f"o pedido novo não vai ao fio ({controle.escritas})"
-    )
-    assert recados == [], "o ato superado deixou recado de represamento"
+    assert controle.escritas == []
+    assert recados == []
 
 
 def test_a_confirmacao_do_proprio_ato_devolve_a_posse() -> None:
     controle = _ControleQueMudouDeDono(True)
-    daemon = SimpleNamespace(
-        controller=controle,
-        _is_stopping=lambda: False,
-        _tasks=[],
-    )
+    daemon = SimpleNamespace(controller=controle, _is_stopping=lambda: False, _tasks=[])
 
     async def _run_blocking(fn: Any, *args: Any) -> Any:
         return fn(*args)
@@ -5506,9 +5313,7 @@ def test_o_ganho_do_microfone_vai_a_placa_do_cabo_pelo_amixer(
     monkeypatch.setattr(gm.audio_saida, "rodar_leitura", amixer)
 
     assert gm.definir("aa:bb:cc:00:00:01", 62, ["aa:bb:cc:00:00:01"]) == (62, -3.0)
-    assert ["amixer", "-c", "3", "sset", "Headset,0", "62%"] in pedidos, (
-        f"audio.microfone.ganho: {pedidos}"
-    )
+    assert ["amixer", "-c", "3", "sset", "Headset,0", "62%"] in pedidos, "audio.microfone.ganho"
 
 
 class TestOGanhoViajaNoPerfil:
@@ -5518,10 +5323,7 @@ class TestOGanhoViajaNoPerfil:
         return Profile(name="regua-do-ganho", match=MatchManual())
 
     def test_o_campo_existe_nos_dois_niveis(self):
-        from hefesto_dualsense4unix.profiles.schema import (
-            ControllerMicOverride,
-            ProfileMicConfig,
-        )
+        from hefesto_dualsense4unix.profiles.schema import (ControllerMicOverride, ProfileMicConfig)
 
         assert "gain" in ProfileMicConfig.model_fields
         assert "gain" in ControllerMicOverride.model_fields
@@ -5532,11 +5334,10 @@ class TestOGanhoViajaNoPerfil:
         prof = self._perfil_vazio()
         d = DraftConfig.from_profile(prof)
         uniq = "aa:bb:cc:00:00:01"
-        d2 = d.with_controller_mic(
-            uniq, d.effective_mic_for(uniq).model_copy(update={"gain": 62}))
+        d2 = d.with_controller_mic(uniq, d.effective_mic_for(uniq).model_copy(update={"gain": 62}))
         p2 = d2.to_profile(prof.name, priority=prof.priority)
         guardado = [v.mic.gain for v in (p2.controllers or {}).values()]
-        assert guardado == [62], f"o ganho não chegou ao disco: {p2.controllers}"
+        assert guardado == [62]
 
     def test_o_salvar_nao_destroi_o_ganho(self):
         from hefesto_dualsense4unix.app.draft_config import DraftConfig
@@ -5549,11 +5350,9 @@ class TestOGanhoViajaNoPerfil:
         ).to_profile(prof.name, priority=prof.priority)
         chave = next(iter(p2.controllers))
         d3 = DraftConfig.from_profile(p2)
-        assert d3.effective_mic_for(chave).gain == 62, (
-            "o ganho não chegou ao card — o override guarda e a tela não lê")
+        assert d3.effective_mic_for(chave).gain == 62
         p3 = d3.to_profile(prof.name, priority=p2.priority)
-        assert p3.controllers[chave].mic.gain == 62, (
-            "o Salvar destruiu o ganho que a aba tinha gravado")
+        assert p3.controllers[chave].mic.gain == 62
 
     def test_a_ativacao_do_perfil_escreve_o_ganho_na_placa(self):
         from hefesto_dualsense4unix.profiles import manager as mgr
@@ -5667,20 +5466,16 @@ def test_a_regua_sabe_dizer_quem_ja_tem_ponte():
         {"bt_mic": {"enabled": True, "running": True, "uniqs": [UNIQ_A]}}
     )
     assert situacao == cmd_mic._DAEMON_RESPONDE
-    assert uniqs == frozenset({"e8473a000011"}), "o uniq chega normalizado"
+    assert uniqs == frozenset({"e8473a000011"})
 
 
 def test_a_regua_sabe_dizer_ninguem():
-    uniqs, situacao = cmd_mic._ler_bloco_bt_mic(
-        {"bt_mic": {"enabled": False, "running": False}}
-    )
+    uniqs, situacao = cmd_mic._ler_bloco_bt_mic({"bt_mic": {"enabled": False, "running": False}})
     assert (uniqs, situacao) == (frozenset(), cmd_mic._DAEMON_RESPONDE)
 
 
 def test_a_regua_sabe_dizer_nao_sei():
-    assert cmd_mic._ler_bloco_bt_mic({"bt_mic": {"running": True}})[1] == (
-        cmd_mic._DAEMON_VELHO
-    )
+    assert cmd_mic._ler_bloco_bt_mic({"bt_mic": {"running": True}})[1] == (cmd_mic._DAEMON_VELHO)
     assert cmd_mic._ler_bloco_bt_mic({})[1] == cmd_mic._DAEMON_VELHO
 
 
@@ -5702,9 +5497,9 @@ def test_recusa_quando_o_daemon_nao_diz_de_quem_sao_as_pontes(monkeypatch, capsy
     )
     rc = cmd_mic._mic_bt(status_apenas=False)
     saida = capsys.readouterr().out
-    assert rc == 1, "não sei quem segura o nó -> não subo"
-    assert gerenciador.alvos == [], "nenhuma ponte foi tentada"
-    assert "0x32" in saida and "daemon restart" in saida, "o quê, por quê e o que fazer"
+    assert rc == 1
+    assert gerenciador.alvos == []
+    assert "0x32" in saida and "daemon restart" in saida
 
 
 def test_recusa_quando_todo_controle_ja_tem_ponte_do_daemon(monkeypatch, capsys):
@@ -5715,10 +5510,10 @@ def test_recusa_quando_todo_controle_ja_tem_ponte_do_daemon(monkeypatch, capsys)
     )
     rc = cmd_mic._mic_bt(status_apenas=False)
     saida = capsys.readouterr().out
-    assert rc == 0, "não é erro da usuária: está tudo ligado, só não por nós"
+    assert rc == 0
     assert gerenciador.alvos == []
     corrida = " ".join(saida.split())
-    assert "botão do próprio controle" in corrida, "diz o gesto que cala"
+    assert "botão do próprio controle" in corrida
     assert "quem subiu é quem derruba" in corrida
 
 
@@ -5733,9 +5528,9 @@ def test_sobe_so_no_controle_que_o_daemon_nao_segura(
     rc = cmd_mic._mic_bt(status_apenas=False)
     saida = capsys.readouterr().out
     assert rc == 0
-    assert gerenciador.alvos == [[UNIQ_B]], "o A é do daemon; só o B é nosso"
-    assert UNIQ_A in saida and "pulo" in saida, "a tela diz quem ficou de fora"
-    assert gerenciador.parou, "o `finally` desliga o que subimos"
+    assert gerenciador.alvos == [[UNIQ_B]]
+    assert UNIQ_A in saida and "pulo" in saida
+    assert gerenciador.parou
 
 
 def test_sem_daemon_o_caminho_a_mao_continua_livre(
@@ -5748,7 +5543,7 @@ def test_sem_daemon_o_caminho_a_mao_continua_livre(
     )
     rc = cmd_mic._mic_bt(status_apenas=False)
     assert rc == 0
-    assert gerenciador.alvos == [[UNIQ_A, UNIQ_B]], "os dois, como sempre foi"
+    assert gerenciador.alvos == [[UNIQ_A, UNIQ_B]]
     assert "pontes do daemon ... nenhuma" in capsys.readouterr().out
 
 
@@ -5760,7 +5555,7 @@ def test_bt_status_mostra_quem_ja_segura_e_nao_mexe_em_nada(monkeypatch, capsys)
     )
     rc = cmd_mic._mic_bt(status_apenas=True)
     assert rc == 0
-    assert gerenciador.alvos == [], "`bt-status` diagnostica, nunca sobe"
+    assert gerenciador.alvos == []
     assert "e8473a000011" in capsys.readouterr().out
 
 
@@ -5878,10 +5673,10 @@ def mundo_m14(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[_Mund
 def test_o_cabo_calado_publica_a_fonte_sem_abrir_a_captura(mundo_m14: _Mundo) -> None:
     mundo_m14.palavras[P_M14[0]] = False
     canal = mundo_m14.abrir(P_M14[0])
-    assert canal is not None and canal.no_ar() is True, "a fonte virtual sumiu da lista"
+    assert canal is not None and canal.no_ar() is True
     assert canal_do_microfone.de_pe() == {P_M14[0]: canal.nome}
-    assert mundo_m14.vivos() == [], "o microfone desligado abriu a captura do controle"
-    assert mundo_m14.mudos[-1][-2:] == [canal.nome, "1"], "o nó não nasceu calado"
+    assert mundo_m14.vivos() == []
+    assert mundo_m14.mudos[-1][-2:] == [canal.nome, "1"]
 
 
 def test_o_cabo_ligado_ou_sem_palavra_nasce_lendo_o_aparelho(mundo_m14: _Mundo) -> None:
@@ -5895,13 +5690,13 @@ def test_ligar_ergue_o_alimentador_e_desligar_o_derruba(mundo_m14: _Mundo) -> No
     mundo_m14.palavras[P_M14[0]] = False
     mundo_m14.abrir(P_M14[0])
     canal_do_microfone.escrever_o_mudo(P_M14[0], False, rodar=mundo_m14.rodar, lancar=mundo_m14.lancar)
-    assert len(mundo_m14.vivos(P_M14[0])) == 1, "ligar o microfone não ergueu o alimentador"
-    assert mundo_m14.vivos(P_M14[0])[0].argv[1] == f"--device={CABO_M14}", "o alimentador leu outra fonte"
+    assert len(mundo_m14.vivos(P_M14[0])) == 1
+    assert mundo_m14.vivos(P_M14[0])[0].argv[1] == f"--device={CABO_M14}"
     canal_do_microfone.escrever_o_mudo(P_M14[0], False, rodar=mundo_m14.rodar, lancar=mundo_m14.lancar)
-    assert len(mundo_m14.alimentadores) == 1, "o gesto repetido abriu um segundo parec"
+    assert len(mundo_m14.alimentadores) == 1
     canal_do_microfone.escrever_o_mudo(P_M14[0], True, rodar=mundo_m14.rodar, lancar=mundo_m14.lancar)
-    assert mundo_m14.vivos(P_M14[0]) == [], "desligar o microfone deixou a captura aberta"
-    assert canal_do_microfone.canal_de_pe(P_M14[0]) is not None, "desligar derrubou a fonte virtual"
+    assert mundo_m14.vivos(P_M14[0]) == []
+    assert canal_do_microfone.canal_de_pe(P_M14[0]) is not None
 
 
 def test_o_mudo_ja_escrito_nao_esconde_o_alimentador_fora_da_palavra(mundo_m14: _Mundo) -> None:
@@ -5909,7 +5704,7 @@ def test_o_mudo_ja_escrito_nao_esconde_o_alimentador_fora_da_palavra(mundo_m14: 
     mundo_m14.abrir(P_M14[0])
     canal_do_microfone._MUDO_ESCRITO[P_M14[0]] = True
     canal_do_microfone.escrever_o_mudo(P_M14[0], True, rodar=mundo_m14.rodar, lancar=mundo_m14.lancar)
-    assert mundo_m14.vivos(P_M14[0]) == [], "o mudo repetido deixou o parec de pé"
+    assert mundo_m14.vivos(P_M14[0]) == []
 
 
 def test_a_volta_do_servidor_de_som_respeita_o_microfone_desligado(mundo_m14: _Mundo) -> None:
@@ -5922,9 +5717,9 @@ def test_a_volta_do_servidor_de_som_respeita_o_microfone_desligado(mundo_m14: _M
     mundo_m14.servidor.reiniciar()
     voltaram = canal_do_microfone.reerguer_o_que_sumiu(
         lancar=mundo_m14.lancar, rodar=mundo_m14.rodar, filtrar=lambda argv: _Processo(argv))
-    assert sorted(voltaram) == sorted(P_M14[:2]), "um canal ficou fora da volta"
-    assert mundo_m14.vivos(P_M14[0]) == [], "a volta do servidor reabriu a captura do microfone desligado"
-    assert len(mundo_m14.vivos(P_M14[1])) == 1, "a volta do servidor perdeu o microfone ligado"
+    assert sorted(voltaram) == sorted(P_M14[:2])
+    assert mundo_m14.vivos(P_M14[0]) == []
+    assert len(mundo_m14.vivos(P_M14[1])) == 1
 
 
 def test_o_renomear_e_a_volta_do_controle_respeitam_a_palavra(mundo_m14: _Mundo) -> None:
@@ -5934,10 +5729,10 @@ def test_o_renomear_e_a_volta_do_controle_respeitam_a_palavra(mundo_m14: _Mundo)
         P_M14[0], "Microfone do Controle 2", lancar=mundo_m14.lancar, rodar=mundo_m14.rodar,
         fabrica=lambda **kw: SourceVirtualPipeWire(
             runner=mundo_m14.servidor, lancar=mundo_m14.servidor.lancar, **kw))
-    assert novo is not None and mundo_m14.vivos() == [], "o renomear reabriu a captura"
+    assert novo is not None and mundo_m14.vivos() == []
     canal_do_microfone.fechar(P_M14[0])
     mundo_m14.abrir(P_M14[0])
-    assert mundo_m14.vivos() == [], "o controle que voltou reabriu a captura"
+    assert mundo_m14.vivos() == []
 
 
 def test_o_canal_do_radio_nao_ganha_alimentador_pela_palavra(mundo_m14: _Mundo) -> None:
@@ -5953,9 +5748,9 @@ def test_os_quatro_na_mesa_misturada_cada_um_pela_propria_palavra(mundo_m14: _Mu
         mundo_m14.abrir(uniq, fonte=fonte)
     assert [len(mundo_m14.vivos(u)) for u in P_M14] == [0, 1, 0, 0]
     canal_do_microfone.escrever_o_mudo(P_M14[3], False, rodar=mundo_m14.rodar, lancar=mundo_m14.lancar)
-    assert mundo_m14.vivos(P_M14[3])[0].argv[1] == f"--device={EDGE}", "o Edge não ergueu o próprio parec"
+    assert mundo_m14.vivos(P_M14[3])[0].argv[1] == f"--device={EDGE}"
     canal_do_microfone.escrever_o_mudo(P_M14[1], True, rodar=mundo_m14.rodar, lancar=mundo_m14.lancar)
-    assert [len(mundo_m14.vivos(u)) for u in P_M14] == [0, 0, 0, 1], "o gesto de um controle mexeu em outro"
+    assert [len(mundo_m14.vivos(u)) for u in P_M14] == [0, 0, 0, 1]
 
 
 def test_o_gesto_pela_porta_da_palavra_ergue_e_derruba_na_hora(mundo_m14: _Mundo) -> None:
@@ -5970,12 +5765,12 @@ def test_o_gesto_pela_porta_da_palavra_ergue_e_derruba_na_hora(mundo_m14: _Mundo
         inicio = time.perf_counter()
         assert eleicao_de_microfone.dizer_no_ar(P_M14[0], True) is True
         ligar_ms = (time.perf_counter() - inicio) * 1000
-        assert len(mundo_m14.vivos(P_M14[0])) == 1, "o botão de ligar não ergueu o alimentador"
+        assert len(mundo_m14.vivos(P_M14[0])) == 1
         inicio = time.perf_counter()
         eleicao_de_microfone.dizer_no_ar(P_M14[0], False)
         desligar_ms = (time.perf_counter() - inicio) * 1000
-        assert mundo_m14.vivos(P_M14[0]) == [], "o botão de desligar deixou a captura aberta"
-        assert ligar_ms < 250 and desligar_ms < 250, (ligar_ms, desligar_ms)
+        assert mundo_m14.vivos(P_M14[0]) == []
+        assert ligar_ms < 250 and desligar_ms < 250
     finally:
         eleicao_de_microfone.registrar_dizedor_do_no_ar(*anteriores)
 
@@ -5999,8 +5794,7 @@ def test_o_filho_sai_antes_do_descritor(monkeypatch):
     alvo._fifo = None
     alvo.nome = "de_mentira"
     alvo.runner = lambda comando: None
-    monkeypatch.setattr(
-        dba, "_derrubar_o_filho", lambda *a: ordem.append("filho") or None)
+    monkeypatch.setattr(dba, "_derrubar_o_filho", lambda *a: ordem.append("filho") or None)
     fechar = os.close
     monkeypatch.setattr(dba.os, "close", lambda fd: (ordem.append("descritor"), fechar(fd)))
     with contextlib.suppress(AttributeError):
@@ -6076,8 +5870,7 @@ def filtros(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
 
 
 def _abrir(uniq: str, descricao: str = "Microfone do Controle 1") -> Any:
-    return canal_do_microfone.abrir(
-        uniq, descricao, fabrica=_Source, rodar=lambda _argv: True)
+    return canal_do_microfone.abrir(uniq, descricao, fabrica=_Source, rodar=lambda _argv: True)
 
 
 def _conf(proc: _ProcessoM16) -> str:
@@ -6178,10 +5971,9 @@ def test_a_luz_do_mic_mede_o_cru_sem_a_barra_e_a_voz_com_a_barra_de_p1_a_p4(
 
     sem_a_barra = {u: _cru(u) for u in MESA}
     com_a_barra = {u: _voz(u) for u in MESA}
-    assert medidor.seguidos[0] == sem_a_barra, "a luz acorda o filtro de voz para saber se há voz"
-    assert medidor.seguidos[-1] == com_a_barra, "com a barra aberta, o nível mudou de nó"
-    assert perguntas_do_jogo and all(p == com_a_barra for p in perguntas_do_jogo), (
-        "«o jogo lê?» pergunta pela voz, que é o que o jogo lê")
+    assert medidor.seguidos[0] == sem_a_barra
+    assert medidor.seguidos[-1] == com_a_barra
+    assert perguntas_do_jogo and all(p == com_a_barra for p in perguntas_do_jogo)
 
 
 class TestOFiltroDoPipeWire:
@@ -6194,9 +5986,7 @@ class TestOFiltroDoPipeWire:
         assert "monitor.mode = true" in conf
         assert f'target.object = "{cru}"' in conf
         assert "node.dont-fallback = true" in conf
-        assert "node.dont-reconnect" not in conf, (
-            "a entrada com dont-reconnect não se religa ao cru que nasce depois da entrada nem "
-            "depois de o WirePlumber reiniciar: a voz limpa sai em silêncio digital")
+        assert "node.dont-reconnect" not in conf
         assert f'node.name = "{_voz(MESA[0])}"' in conf
         assert "media.class = Audio/Source" in conf
         assert f"priority.session = {PRIORIDADE_SESSAO_DA_PONTE + 1}" in conf
@@ -6398,8 +6188,7 @@ def gesto(monkeypatch: pytest.MonkeyPatch, lacos: list[_ProcessoM16]):
                         lambda uniq, _m: {MESA[0]: SINK_P1, MESA[1]: SINK_P2}.get(uniq, ""))
     monkeypatch.setattr(a02_controles.teste_do_microfone, "fonte_do_controle",
                         lambda uniq, **_k: _voz(uniq))
-    monkeypatch.setattr(a02_controles.fios, "soltar",
-                        lambda _nome, alvo, *args: alvo(*args))
+    monkeypatch.setattr(a02_controles.fios, "soltar", lambda _nome, alvo, *args: alvo(*args))
     a02_controles._CAMADA_1.clear()
     a02_controles._ROTA_DO_RETORNO.clear()
     yield a02_controles, estado
@@ -6466,7 +6255,7 @@ class TestORetornoSemMemoriaVaiASaidaMedida:
             {SINK_SPDIF: ("availability unknown", 736), SINK_TV: ("available", 696)})
         ctx = _Ctx([_entrada(u, "pc" if u == dono else "jogo") for u in MESA])
         a02.mic_retorno(ctx, {"uniq": uniq}, None)
-        assert _tocando_em(lacos[-1]) == SINK_TV, "o retorno foi à primeira saída da lista"
+        assert _tocando_em(lacos[-1]) == SINK_TV
 
 
 SAIDA_DE_CADA_UM = {MESA[0]: SINK_P1, MESA[1]: SINK_P2, MESA[2]: SINK_TV, MESA[3]: SINK_TV}
@@ -6565,8 +6354,7 @@ def servidor(monkeypatch: pytest.MonkeyPatch):
     def montar(ativa: str, gravada: str | None, fontes: list[str]) -> _ServidorM16:
         falso = _ServidorM16(ativa, gravada, fontes)
         monkeypatch.setattr(el, "_rodar", falso.rodar)
-        monkeypatch.setattr(system_check, "fonte_configurada_do_wireplumber",
-                            lambda: falso.gravada)
+        monkeypatch.setattr(system_check, "fonte_configurada_do_wireplumber", lambda: falso.gravada)
         return falso
 
     return montar
@@ -6927,13 +6715,13 @@ class TestAVozLimpaSeReligaAoCanalCru:
         uniq = MESA[quem]
         _abrir_o_canal(uniq)
         wireplumber.cru_aparece(_cru(uniq))
-        assert wireplumber.leram_o_pc == [], "a voz limpa leu o microfone do computador"
+        assert wireplumber.leram_o_pc == []
         monkeypatch.setattr(microfone_filtrado, "_CARENCIA_DO_LINK_S", 0.0)
         canal_do_microfone.reerguer_o_que_sumiu()
         assert len(wireplumber.lancados) == 2
-        assert wireplumber.ligada(uniq), "o filtro morto ao nascer não voltou"
+        assert wireplumber.ligada(uniq)
         canal_do_microfone.reerguer_o_que_sumiu()
-        assert len(wireplumber.lancados) == 2, "a voz religada foi refeita de novo"
+        assert len(wireplumber.lancados) == 2
 
     @pytest.mark.parametrize("quem", range(4))
     def test_a_entrada_sem_o_cru_derruba_e_sobe_o_filtro(
@@ -6945,11 +6733,11 @@ class TestAVozLimpaSeReligaAoCanalCru:
             _abrir_o_canal(uniq)
         wireplumber.falhar_o_link(MESA[quem])
         canal_do_microfone.reerguer_o_que_sumiu()
-        assert len(wireplumber.lancados) == 5, "a voz muda ficou de pé, ou a volta mexeu em outra"
+        assert len(wireplumber.lancados) == 5
         assert wireplumber.lancados[quem].codigo is not None
         assert wireplumber.ligada(MESA[quem])
         canal_do_microfone.reerguer_o_que_sumiu()
-        assert len(wireplumber.lancados) == 5, "a voz religada foi refeita de novo"
+        assert len(wireplumber.lancados) == 5
 
     def test_a_voz_que_nunca_se_liga_se_refaz_com_espera_que_dobra(
         self, wireplumber, monkeypatch: pytest.MonkeyPatch
@@ -6966,7 +6754,7 @@ class TestAVozLimpaSeReligaAoCanalCru:
         assert len(wireplumber.lancados) == 2
         time.sleep(carencia * 0.5)
         canal_do_microfone.reerguer_o_que_sumiu()
-        assert len(wireplumber.lancados) == 2, "o filtro seguinte não esperou a carência dobrada"
+        assert len(wireplumber.lancados) == 2
         time.sleep(carencia * 1.7)
         canal_do_microfone.reerguer_o_que_sumiu()
         assert len(wireplumber.lancados) == 3
@@ -6976,10 +6764,10 @@ class TestAVozLimpaSeReligaAoCanalCru:
         assert len(wireplumber.lancados) == 4 and wireplumber.ligada(uniq)
         time.sleep(carencia * 4.2)
         canal_do_microfone.reerguer_o_que_sumiu()
-        assert microfone_filtrado._QUEDAS_SEGUIDAS == {}, "a voz ligada não zerou a conta"
+        assert microfone_filtrado._QUEDAS_SEGUIDAS == {}
         microfone_filtrado._QUEDAS_SEGUIDAS[uniq] = 5
         canal_do_microfone.fechar(uniq)
-        assert microfone_filtrado._QUEDAS_SEGUIDAS == {}, "o canal fechado guardou a conta"
+        assert microfone_filtrado._QUEDAS_SEGUIDAS == {}
 
     def test_o_filtro_que_morre_ao_nascer_tambem_espera_a_carencia_dobrada(
         self, wireplumber, monkeypatch: pytest.MonkeyPatch
@@ -6998,12 +6786,12 @@ class TestAVozLimpaSeReligaAoCanalCru:
         wireplumber.cru_aparece(_cru(uniq))
         _abrir_o_canal(uniq)
         canal_do_microfone.reerguer_o_que_sumiu()
-        assert len(wireplumber.lancados) == 1, "o morto ao nascer voltou sem a carência"
+        assert len(wireplumber.lancados) == 1
         time.sleep(carencia * 1.2)
         canal_do_microfone.reerguer_o_que_sumiu()
         time.sleep(carencia * 0.5)
         canal_do_microfone.reerguer_o_que_sumiu()
-        assert len(wireplumber.lancados) == 2, "o segundo morto não esperou a carência dobrada"
+        assert len(wireplumber.lancados) == 2
         monkeypatch.setattr(microfone_filtrado, "_lancar_processo", lancar)
         time.sleep(carencia * 1.7)
         canal_do_microfone.reerguer_o_que_sumiu()
@@ -7011,7 +6799,7 @@ class TestAVozLimpaSeReligaAoCanalCru:
         assert microfone_filtrado.voz_no_ar(uniq, lambda _n: True, lambda _c: True) is True
         wireplumber.lancados[-1].codigo = 1
         canal_do_microfone.reerguer_o_que_sumiu()
-        assert len(wireplumber.lancados) == 4, "o filtro que já teve voz e morreu esperou"
+        assert len(wireplumber.lancados) == 4
 
     def test_com_o_link_a_volta_nao_mexe(self, wireplumber, monkeypatch) -> None:
         monkeypatch.setattr(microfone_filtrado, "_CARENCIA_DO_LINK_S", 0.0)
@@ -7027,7 +6815,7 @@ class TestAVozLimpaSeReligaAoCanalCru:
         wireplumber.atraso = True
         _abrir_o_canal(MESA[0])
         canal_do_microfone.reerguer_o_que_sumiu()
-        assert len(wireplumber.lancados) == 1, "a voz recém-nascida foi refeita antes do link"
+        assert len(wireplumber.lancados) == 1
 
     def test_a_entrada_ligada_a_outra_fonte_nao_esta_ligada_ao_cru(self) -> None:
         from hefesto_dualsense4unix.integrations.porta_do_som import fluxos_do_texto, nos_do_texto
@@ -7113,8 +6901,8 @@ def test_o_alvo_nao_apaga_o_que_a_nossa_configuracao_ja_sabia(
 
 def test_o_escopo_nomeia_as_outras_duas_superficies_do_mesmo_nome() -> None:
     escopo = Mixin.ESCOPO_DO_MICROFONE_DESTA_ABA
-    assert "perfil" in escopo, escopo
-    assert "Bluetooth" in escopo, escopo
+    assert "perfil" in escopo
+    assert "Bluetooth" in escopo
 
 
 def test_a_regua_do_alvo_le_o_arquivo_e_nao_um_veredito_cravado(
@@ -7212,9 +7000,7 @@ def mesa_m18(monkeypatch: pytest.MonkeyPatch) -> Iterator[_MesaM18]:
 
     monkeypatch.setattr(hotkey, "agendar_o_nascimento_do_microfone", _anotar_o_pedido)
     monkeypatch.setattr(elm, "outra_captura_elegivel", lambda: m.outro_microfone)
-    monkeypatch.setattr(
-        "hefesto_dualsense4unix.utils.session.load_paused_state", lambda: False
-    )
+    monkeypatch.setattr("hefesto_dualsense4unix.utils.session.load_paused_state", lambda: False)
     anterior_pedidor = elm.registrar_pedidor_de_canal(m.subsystem.pedir_canal)
     anteriores_palavra = elm.registrar_dizedor_do_no_ar(
         m.subsystem.no_ar, m.subsystem.esquecer_a_palavra, m.subsystem.palavra_no_ar
@@ -7240,7 +7026,7 @@ async def _subir_e_esperar_a_partida(
                 break
             await asyncio.sleep(0.01)
         faltam = [u for u in uniqs if u not in mesa_m18.pedidos]
-        assert not faltam, f"a partida não pediu o nascimento de {len(faltam)} controle(s)"
+        assert not faltam
         for _ in range(50):
             em_voo = [t for t in hotkey._NASCIMENTOS_EM_VOO if not t.done()]
             if not em_voo:
@@ -7256,17 +7042,10 @@ async def _subir_e_esperar_a_partida(
 async def test_o_controle_plugado_na_partida_nasce_no_ar(mesa_m18: _MesaM18) -> None:
     daemon = await _subir_e_esperar_a_partida(mesa_m18, _config())
 
-    assert hotkey._no_ar_da_sessao(daemon).esta(P1_M18), (
-        "o controle que já estava plugado quando o daemon subiu não nasceu no "
-        "ar — é o microfone MUDO depois do restart do `install.sh`"
-    )
-    assert mesa_m18.registro.no_ar().get(P1_M18) is True, (
-        "a palavra não foi dita na partida — o `0x32` sai desligado"
-    )
-    assert P1_M18 in mesa_m18.registro.abertos(), "o canal do controle não foi pedido"
-    assert mesa_m18.eleitor.chamadas == [], (
-        f"a partida escreveu o microfone padrão sem aperto de botão: {mesa_m18.eleitor.chamadas}"
-    )
+    assert hotkey._no_ar_da_sessao(daemon).esta(P1_M18)
+    assert mesa_m18.registro.no_ar().get(P1_M18) is True
+    assert P1_M18 in mesa_m18.registro.abertos()
+    assert mesa_m18.eleitor.chamadas == []
     assert mesa_m18.eleitor.eleito is None
 
 
@@ -7278,14 +7057,9 @@ async def test_a_partida_nao_toma_o_microfone_de_quem_tem_headset(
 
     daemon = await _subir_e_esperar_a_partida(mesa_m18, _config())
 
-    assert mesa_m18.eleitor.chamadas == [], (
-        "a partida do daemon elegeu o controle numa máquina com headset: "
-        f"{mesa_m18.eleitor.chamadas}"
-    )
+    assert mesa_m18.eleitor.chamadas == []
     assert mesa_m18.eleitor.eleito is None
-    assert hotkey._no_ar_da_sessao(daemon).esta(P1_M18), (
-        "não tomar o padrão custou o AR — o microfone tem de nascer ligado"
-    )
+    assert hotkey._no_ar_da_sessao(daemon).esta(P1_M18)
 
 
 @pytest.mark.asyncio
@@ -7295,8 +7069,8 @@ async def test_a_recusa_do_usuario_vale_na_partida(mesa_m18: _MesaM18) -> None:
     )
 
     assert not hotkey._no_ar_da_sessao(daemon).esta(P1_M18)
-    assert mesa_m18.registro.no_ar() == {P1_M18: False}, "a palavra dita a quem foi calado é «calado»"
-    assert mesa_m18.registro.abertos() == frozenset(), "o canal foi pedido mesmo assim"
+    assert mesa_m18.registro.no_ar() == {P1_M18: False}
+    assert mesa_m18.registro.abertos() == frozenset()
     assert mesa_m18.eleitor.chamadas == []
 
 
@@ -7313,19 +7087,13 @@ async def test_a_partida_nao_passa_por_cima_do_controle_que_o_usuario_escolheu(
         encoding="utf-8",
     )
 
-    monkeypatch.setattr(
-        Daemon, "aplicar_gamepad_para_multiplos_controles", lambda self: None
-    )
+    monkeypatch.setattr(Daemon, "aplicar_gamepad_para_multiplos_controles", lambda self: None)
     daemon = await _subir_e_esperar_a_partida(mesa_m18, _config(), (P1_M18, P2_M18))
 
-    assert mesa_m18.eleitor.chamadas == [], (
-        f"a partida reescreveu a escolha que já estava gravada: {mesa_m18.eleitor.chamadas}"
-    )
-    assert mesa_m18.eleitor.eleito == P2_M18, "o eleitor não adotou a escolha gravada do controle"
+    assert mesa_m18.eleitor.chamadas == []
+    assert mesa_m18.eleitor.eleito == P2_M18
     no_ar = hotkey._no_ar_da_sessao(daemon)
-    assert no_ar.esta(P1_M18) and no_ar.esta(P2_M18), (
-        "respeitar a escolha de quem usa custou o AR de um dos dois"
-    )
+    assert no_ar.esta(P1_M18) and no_ar.esta(P2_M18)
 
 
 MESA_DE_QUATRO = ("aabbcc0000b1", "aabbcc0000b2", "aabbcc0000b3", "aabbcc0000b4")
@@ -7352,16 +7120,14 @@ async def test_a_partida_com_o_connect_lento_nasce_cada_controle_no_ar(
         return bool(await nascer(daemon, uniq))
 
     monkeypatch.setattr(hotkey, "nascer_no_ar", _nascer_devagar)
-    monkeypatch.setattr(
-        Daemon, "aplicar_gamepad_para_multiplos_controles", lambda self: None
-    )
+    monkeypatch.setattr(Daemon, "aplicar_gamepad_para_multiplos_controles", lambda self: None)
     uniqs = MESA_DE_QUATRO[:quantos]
     daemon = await _subir_e_esperar_a_partida(mesa_m18, _config(), uniqs)
 
     no_ar = hotkey._no_ar_da_sessao(daemon)
     fora = [u for u in uniqs if not no_ar.esta(u)]
-    assert not fora, f"com o connect lento, {len(fora)} de {quantos} controle(s) não nasceram no ar"
-    assert mesa_m18.eleitor.chamadas == [], mesa_m18.eleitor.chamadas
+    assert not fora
+    assert mesa_m18.eleitor.chamadas == []
 
 
 @pytest.mark.asyncio
@@ -7379,7 +7145,7 @@ async def test_a_partida_nao_adota_o_microfone_do_computador_como_do_controle(
     daemon = await _subir_e_esperar_a_partida(mesa_m18, _config())
 
     assert mesa_m18.eleitor.chamadas == []
-    assert mesa_m18.eleitor.eleito is None, "o microfone do computador foi tomado pelo do controle"
+    assert mesa_m18.eleitor.eleito is None
     assert hotkey._no_ar_da_sessao(daemon).esta(P1_M18)
 
 
@@ -7505,9 +7271,7 @@ def _handle() -> Any:
 class _AparelhoM19:
     def __init__(self, uniqs: tuple[str, ...], transportes: tuple[str, ...] = ()) -> None:
         self.uniqs = list(uniqs)
-        self.transporte = dict(
-            zip(uniqs, transportes or ("usb",) * len(uniqs), strict=True)
-        )
+        self.transporte = dict(zip(uniqs, transportes or ("usb",) * len(uniqs), strict=True))
         self.handles = {u: _handle() for u in uniqs}
         self.firmware = dict.fromkeys(uniqs, False)
         self.luzes: list[tuple[str, int | None]] = []
@@ -7662,7 +7426,7 @@ async def _ate(cond: Callable[[], bool], segundos: float = 3.0) -> None:
         if cond():
             return
         await asyncio.sleep(0.002)
-    assert cond(), "a condição não chegou no prazo"
+    assert cond()
 
 
 @contextlib.asynccontextmanager
@@ -7713,14 +7477,10 @@ class TestALuzDoJogoVaiAoPlastico:
                     await _ate(lambda v=valor: luz.luz_do_mic_do_jogo(P2_M19) == v)  # type: ignore[misc]
                     await _ate(lambda v=valor: aparelho.luzes_de(P2_M19)[-1] == v)  # type: ignore[misc]
                     common = aparelho.common(P2_M19)
-                    assert common[1] & _FLAG1_LUZ, "o report não autoriza a luz"
-                    assert common[_BYTE_LUZ] == valor, (
-                        f"no {transporte}, o report do P2 não leva a luz {valor} do jogo"
-                    )
+                    assert common[1] & _FLAG1_LUZ
+                    assert common[_BYTE_LUZ] == valor
                     assert luz.estado_da_luz_do_mic(P2_M19) == luz.ACESA
-                assert aparelho.luzes_de(P1_M19) == [luz.ACESA], (
-                    f"a luz que o jogo pediu ao P2 chegou ao P1: {aparelho.luzes_de(P1_M19)}"
-                )
+                assert aparelho.luzes_de(P1_M19) == [luz.ACESA]
                 assert luz.luz_do_mic_do_jogo(P1_M19) is None
         finally:
             pad.stop()
@@ -7734,9 +7494,7 @@ def espioes(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
         maquina, "gravar_o_mudo_do_microfone",
         lambda *a, **k: anotados["disco"].append(a) or True,
     )
-    monkeypatch.setattr(
-        recado_do_microfone, "anotar", lambda *a, **k: anotados["recado"].append(k)
-    )
+    monkeypatch.setattr(recado_do_microfone, "anotar", lambda *a, **k: anotados["recado"].append(k))
     return anotados
 
 
@@ -7759,24 +7517,20 @@ class TestOMudoDoJogo:
                 assert aparelho.firmware[P3_M19] is True
                 (quem, common), = aparelho.commons_do_mudo
                 assert quem == P3_M19
-                assert common[1] & _FLAG1_MUDO and common[_BYTE_MUDO] & _BIT_MUDO, (
-                    f"no {transporte}, o report do P3 não leva o mudo do jogo"
-                )
-                assert palavra.ditos == [(P3_M19, False)], "calar não disse «não» ao rádio"
+                assert common[1] & _FLAG1_MUDO and common[_BYTE_MUDO] & _BIT_MUDO
+                assert palavra.ditos == [(P3_M19, False)]
 
                 _mandar(pad, relogio, _saida(mudo=False))
                 await _ate(lambda: aparelho.mudos_de(P3_M19) == [True, None, False, None])
                 assert aparelho.firmware[P3_M19] is False
-                assert palavra.esquecidos == [P3_M19], "abrir não esqueceu o «não» de pé"
-                assert (P3_M19, True) not in palavra.ditos, (
-                    "abrir o microfone pôs no ar pelo rádio: isso é de quem ouve"
-                )
+                assert palavra.esquecidos == [P3_M19]
+                assert (P3_M19, True) not in palavra.ditos
         finally:
             pad.stop()
         assert aparelho.mudos_de(P1_M19) == []
-        assert daemon._eleitor_de_microfone.toques == [], "o pedido do jogo tocou o eleitor"
-        assert espioes["disco"] == [], "o pedido do jogo foi ao disco"
-        assert espioes["recado"] == [], "o pedido do jogo escreveu recado"
+        assert daemon._eleitor_de_microfone.toques == []
+        assert espioes["disco"] == []
+        assert espioes["recado"] == []
 
     async def test_abrir_nao_mexe_na_palavra_do_usuario_no_ar(
         self, uhid: _UhidPorFd, palavra: _Palavra, espioes: dict[str, list[Any]]
@@ -7837,16 +7591,14 @@ class TestOEcoDoDriver:
         _mandar(pad, relogio, _eco_do_driver(True), passo=0.005)
         assert ralos.chamadas == []
         assert pad.mic_eco_do_driver == 1
-        assert pad.output_count == antes, "o eco puro contou como escrita de jogo"
+        assert pad.output_count == antes
 
     def test_o_mesmo_report_sem_borda_e_o_jogo(
         self, pad_e_ralos: tuple[UhidDualSense, _Ralos, _RelogioM19]
     ) -> None:
         pad, ralos, relogio = pad_e_ralos
         _mandar(pad, relogio, _eco_do_driver(True))
-        assert ralos.do_microfone() == [("luz", 1), ("mudo", True)], (
-            "o jogo que fala a língua da Sony (o 0x03 inteiro) foi jogado fora"
-        )
+        assert ralos.do_microfone() == [("luz", 1), ("mudo", True)]
         assert pad.mic_eco_do_driver == 0
 
     def test_a_janela_vencida_e_o_jogo(
@@ -7865,10 +7617,8 @@ class TestOEcoDoDriver:
         pad.forward_mic_button(True)
         _mandar(pad, relogio, _eco_do_driver(True), passo=0.005)
         _mandar(pad, relogio, _eco_do_driver(True), passo=0.02)
-        assert pad.mic_eco_do_driver == 1, "a janela é uma por aperto"
-        assert ralos.do_microfone() == [("luz", 1), ("mudo", True)], (
-            "a resposta do jogo ao aperto sumiu como se fosse eco"
-        )
+        assert pad.mic_eco_do_driver == 1
+        assert ralos.do_microfone() == [("luz", 1), ("mudo", True)]
 
     def test_o_eco_com_a_barra_entrega_so_a_barra(
         self, pad_e_ralos: tuple[UhidDualSense, _Ralos, _RelogioM19]
@@ -7891,7 +7641,7 @@ class TestOEcoDoDriver:
         pad._bound_at = relogio() - 10.0
         pad.forward_buttons(frozenset({"cross"}))
         _mandar(pad, relogio, _eco_do_driver(True), passo=0.005)
-        assert pad.mic_eco_do_driver == 2, "a reentrega depois do START não abriu janela"
+        assert pad.mic_eco_do_driver == 2
         assert ralos.do_microfone() == []
 
     def test_o_eco_que_chega_antes_de_o_write_voltar_e_eco(
@@ -7919,9 +7669,7 @@ class TestOEcoDoDriver:
             fio.join(timeout=5.0)
             assert not fio.is_alive()
         pad.pump_ff()
-        assert ralos.do_microfone() == [], (
-            "o eco que chegou antes de o write voltar foi entregue como pedido do jogo"
-        )
+        assert ralos.do_microfone() == []
         assert pad.mic_eco_do_driver == 1
 
     def test_o_report_que_nao_saiu_nao_abre_janela(
@@ -8024,16 +7772,14 @@ class TestOBotaoFisicoSempreVale:
                     await _quadros(300)
                     await _ate(lambda: len(_atos(registros)) == 1)
                     await _drenar(0.4)
-                assert _atos(registros)[0]["ligado"] is False, "o aperto não calou"
-                assert kernel.mudo_no_firmware(P1_M19) is True, (
-                    "o jogo que só reafirma o «aberto» desfez o mudo que quem usa pediu"
-                )
+                assert _atos(registros)[0]["ligado"] is False
+                assert kernel.mudo_no_firmware(P1_M19) is True
                 assert luz.luz_do_mic_do_jogo(P1_M19) is None
                 assert luz.estado_da_luz_do_mic(P1_M19) == luz.APAGADA
                 assert kernel.luzes_de(P1_M19)[-1] == luz.APAGADA
-                assert [sorted(e) for e in _eventos(espiao)] == [
+                assert ([sorted(e) for e in _eventos(espiao)] == [
                     ["em", "luz", "uniq"], ["em", "mudo", "uniq"]
-                ], "os reportes repetidos chegaram aos ralos"
+                ])
                 _mandar(pad, relogio, _saida(luz=1, mudo=False))
                 await _ate(lambda: kernel.luzes_de(P1_M19)[-1:] == [1])
                 assert luz.luz_do_mic_do_jogo(P1_M19) == 1
@@ -8084,13 +7830,11 @@ class TestOBotaoFisicoSempreVale:
                     kernel.soltar_a_borda(P1_M19)
                     await _ate(lambda: len(_atos(registros)) == 1)
                     await _drenar(0.5)
-                assert _atos(registros)[0]["ligado"] is False, "o ato não adotou a resposta"
+                assert _atos(registros)[0]["ligado"] is False
                 assert any(r.get("event") == "mic_ato_segue_o_jogo" for r in registros)
-                assert kernel.mudo_no_firmware(P1_M19) is True, (
-                    "a luz do jogo diz calado e o microfone ficou aberto"
-                )
-                assert kernel.luzes_de(P1_M19)[-1] == 1, "a luz da resposta do jogo caiu"
-                assert casa.mudo_no_dono(P1_M19) is True, "o disco não guardou o sentido do aperto"
+                assert kernel.mudo_no_firmware(P1_M19) is True
+                assert kernel.luzes_de(P1_M19)[-1] == 1
+                assert casa.mudo_no_dono(P1_M19) is True
         finally:
             pad.stop()
 
@@ -8110,7 +7854,7 @@ class TestOBotaoFisicoSempreVale:
                 await _ate(lambda: kernel.mudo_no_firmware(P1_M19) is True)
                 await _ate(lambda: kernel.luzes_de(P1_M19)[-1:] == [1])
                 await _drenar(0.3)
-                assert kernel.mudo_no_firmware(P1_M19) is True, "o estado final não é o do jogo"
+                assert kernel.mudo_no_firmware(P1_M19) is True
         finally:
             pad.stop()
 
@@ -8133,19 +7877,15 @@ class TestOBotaoFisicoSempreVale:
                     kernel.soltar_a_borda(P1_M19)
                     await _ate(lambda: len(_atos(registros)) == 1)
                     await _drenar(0.4)
-                assert _atos(registros)[0]["ligado"] is True, (
-                    "o pedido mais velho que o aperto decidiu o sentido dele"
-                )
-                assert luz.luz_do_mic_do_jogo(P1_M19) is None, "o pedido velho ficou com a luz"
+                assert _atos(registros)[0]["ligado"] is True
+                assert luz.luz_do_mic_do_jogo(P1_M19) is None
                 assert kernel.luzes_de(P1_M19)[-1] == luz.ACESA
                 assert kernel.mudo_no_firmware(P1_M19) is False
                 daemon.bus.publish(
                     str(EventTopic.MIC_DO_JOGO), {"uniq": P1_M19, "mudo": True, "em": velho}
                 )
                 await _drenar(0.3)
-                assert kernel.mudo_no_firmware(P1_M19) is False, (
-                    "um pedido do jogo mais velho que o aperto desfez o aperto"
-                )
+                assert kernel.mudo_no_firmware(P1_M19) is False
         finally:
             pad.stop()
 
@@ -8162,7 +7902,7 @@ async def test_o_clique_da_tela_derruba_o_pedido_do_jogo(
         )
         await _ate(lambda: kernel.luzes_de(P1_M19)[-1:] == [2])
         await hotkey.ligar_o_microfone(daemon, _com_dois_pontos(P1_M19), ligado=True)
-        assert luz.luz_do_mic_do_jogo(P1_M19) is None, "o clique de quem usa não derrubou o pedido"
+        assert luz.luz_do_mic_do_jogo(P1_M19) is None
         await _ate(lambda: kernel.luzes_de(P1_M19)[-1] == luz.ACESA)
 
 
@@ -8192,27 +7932,19 @@ async def test_a_luz_que_a_extensao_pede_e_camada_do_laco_e_ao_soltar_volta_o_de
         escritas = len(aparelho.luzes_de(P2_M19))
         assert (await pedir(True))["status"] == "ok"
         assert luz.luz_do_mic_de_fora(P2_M19) == luz.ACESA
-        assert len(aparelho.luzes_de(P2_M19)) == escritas, (
-            "o pedido da extensão escreveu direto no controle, por fora do laço da luz"
-        )
+        assert len(aparelho.luzes_de(P2_M19)) == escritas
         await _ate(lambda: aparelho.luzes_de(P2_M19)[-1] == luz.ACESA)
         assert aparelho.common(P2_M19)[_BYTE_LUZ] == luz.ACESA
         daemon.bus.publish(EventTopic.BATTERY_CHANGE, {"uniq": P2_M19})
         await asyncio.sleep(0.05)
         assert luz.estado_da_luz_do_mic(P2_M19) == luz.APAGADA
-        assert aparelho.luzes_de(P2_M19)[-1] == luz.ACESA, (
-            f"no {transporte}, o serviço pisou a luz que a extensão segurava"
-        )
+        assert aparelho.luzes_de(P2_M19)[-1] == luz.ACESA
         await pedir(None)
         await _ate(lambda: aparelho.luzes_de(P2_M19)[-1] == luz.APAGADA)
-        assert None not in aparelho.luzes_de(P2_M19), (
-            "ao soltar, a luz foi devolvida ao controle em vez de o laço repintar o decidido"
-        )
+        assert None not in aparelho.luzes_de(P2_M19)
         assert aparelho.handles[P2_M19]._mic_led_desejado == luz.APAGADA
         assert luz.luz_do_mic_de_fora(P2_M19) is None
-        assert aparelho.luzes_de(P1_M19) == [luz.ACESA], (
-            f"o pedido da extensão ao P2 chegou ao P1: {aparelho.luzes_de(P1_M19)}"
-        )
+        assert aparelho.luzes_de(P1_M19) == [luz.ACESA]
 
 
 @pytest.mark.parametrize("transporte", ["usb", "bt"])
@@ -8226,23 +7958,19 @@ async def test_a_extensao_nao_apaga_a_luz_com_o_microfone_aberto(transporte: str
         assert (await pedir(False))["status"] == luz.RECUSA_DO_MICROFONE_ABERTO
         assert luz.luz_do_mic_de_fora(P2_M19) is None
         await asyncio.sleep(0.05)
-        assert aparelho.luzes_de(P2_M19) == [luz.ACESA], (
-            f"no {transporte}, a extensão apagou a luz com o microfone aberto"
-        )
+        assert aparelho.luzes_de(P2_M19) == [luz.ACESA]
 
         aparelho.set_microphone_mute(True, uniq=P2_M19)
         await _ate(lambda: aparelho.luzes_de(P2_M19)[-1] == luz.APAGADA)
         assert (await pedir(True))["status"] == "ok"
         await _ate(lambda: aparelho.luzes_de(P2_M19)[-1] == luz.ACESA)
-        assert (await pedir(False))["status"] == "ok", "com o microfone mudo, apagar vale"
+        assert (await pedir(False))["status"] == "ok"
         await _ate(lambda: aparelho.luzes_de(P2_M19)[-1] == luz.APAGADA)
         assert luz.luz_do_mic_de_fora(P2_M19) == luz.APAGADA
 
         aparelho.set_microphone_mute(False, uniq=P2_M19)
         await _ate(lambda: aparelho.luzes_de(P2_M19)[-1] == luz.ACESA)
-        assert luz.luz_do_mic_de_fora(P2_M19) is None, (
-            "o microfone abriu e o «apagada» da extensão seguiu de pé no laço"
-        )
+        assert luz.luz_do_mic_de_fora(P2_M19) is None
         assert aparelho.luzes_de(P1_M19) == [luz.ACESA]
 
 
@@ -8288,13 +8016,11 @@ async def test_a_luz_da_extensao_que_vence_o_prazo_volta_ao_decidido_e_a_recusa_
         await _ate(lambda: aparelho.luzes_de(P2_M19)[-1] == luz.ACESA)
         fonte.andar(20.3)
         await asyncio.sleep(0.02)
-        assert aparelho.luzes_de(P2_M19)[-1] == luz.ACESA, "a luz caiu antes do prazo"
+        assert aparelho.luzes_de(P2_M19)[-1] == luz.ACESA
         fonte.andar(20.7)
         await _ate(lambda: aparelho.luzes_de(P2_M19)[-1] == luz.APAGADA)
         assert levados[-1] == {"uniq": alvo, "aceso": None, "de_fora": True}
-        assert None not in aparelho.luzes_de(P2_M19), (
-            "ao vencer, a luz foi devolvida ao controle em vez de o laço repintar o decidido"
-        )
+        assert None not in aparelho.luzes_de(P2_M19)
         assert luz.luz_do_mic_de_fora(P2_M19) is None
         assert aparelho.handles[P2_M19]._mic_led_desejado == luz.APAGADA
 
@@ -8318,13 +8044,13 @@ class TestOJogoSolta:
                 await _ate(lambda: aparelho.mudos_de(P1_M19) == [True, None])
                 pad._handle_event(struct.pack("<I", _UHID_CLOSE))
                 eventos = _eventos(espiao)
-                assert [k for e in eventos for k in ("luz", "mudo", "solta") if k in e] == [
+                assert ([k for e in eventos for k in ("luz", "mudo", "solta") if k in e] == [
                     "luz", "mudo", "solta"
-                ], f"o fim da sessão não soltou a luz: {eventos}"
+                ])
                 await _ate(lambda: aparelho.luzes_de(P1_M19)[-1] == luz.APAGADA)
                 assert luz.luz_do_mic_do_jogo(P1_M19) is None
-                assert aparelho.firmware[P1_M19] is True, "o fim da sessão mexeu no mudo"
-                assert fins == [], "a sessão que só falou do microfone repintou o perfil"
+                assert aparelho.firmware[P1_M19] is True
+                assert fins == []
         finally:
             pad.stop()
 
@@ -8385,7 +8111,7 @@ class TestOEnderecoDoPedido:
                 await _ate(lambda: aparelho.common(P2_M19)[_BYTE_LUZ] == 2)
                 assert aparelho.luzes_de(P2_M19)[-1] == 2
                 assert luz.luz_do_mic_do_jogo(P2_M19) == 2
-                assert pad.mic_led_do_jogo == 1, "o dedup do pad reenviou o mesmo pedido"
+                assert pad.mic_led_do_jogo == 1
         finally:
             pad.stop()
 
@@ -8400,9 +8126,9 @@ class TestOEnderecoDoPedido:
                    relogio)
         try:
             _mandar(pad, relogio, _saida(luz=1, mudo=True))
-            assert _eventos(espiao) == [], "o pedido de um jogador sem MAC foi difundido"
+            assert _eventos(espiao) == []
             assert pad.mic_led_do_jogo == 0 and pad.mic_mudo_do_jogo == 0
-            assert pad.mic_do_jogo_retido == 0, "o descartado sem endereço contou como retido"
+            assert pad.mic_do_jogo_retido == 0
         finally:
             pad.stop()
 
@@ -8440,18 +8166,14 @@ async def test_quatro_jogadores_trinta_segundos(uhid: _UhidPorFd, palavra: _Pala
                     mudo_de[u] = mudo
                     await _ate(lambda u=u, m=mudo: aparelho.firmware[u] is m)  # type: ignore[misc]
                 for outro in OS_QUATRO:
-                    assert luz.luz_do_mic_do_jogo(outro) == luz_de[outro], (
-                        f"t={t:.1f}s: o pedido do P{dono + 1} chegou ao {outro}"
-                    )
-                    assert aparelho.firmware[outro] is mudo_de[outro], (
-                        f"t={t:.1f}s: o mudo do P{dono + 1} chegou ao {outro}"
-                    )
+                    assert luz.luz_do_mic_do_jogo(outro) == luz_de[outro]
+                    assert aparelho.firmware[outro] is mudo_de[outro]
                 t += 1.5
                 passo += 1
             await _ate(lambda: all(aparelho.microphone_mute_for(u) is None for u in OS_QUATRO))
             for p in pads:
                 p.pump_ff()
-                assert p._replica_pending == {}, "ficou pedido preso no pad"
+                assert p._replica_pending == {}
     finally:
         for p in pads:
             p.stop()
@@ -8478,7 +8200,7 @@ class TestSemJogoORetido:
                 assert (pad.mic_led_do_jogo, pad.mic_mudo_do_jogo) == (1, 1)
                 assert pad.mic_do_jogo_retido == 0
             else:
-                assert eventos == [], "sem jogo, o pedido do cliente chegou aos donos"
+                assert eventos == []
                 assert pad.mic_do_jogo_retido == 2
                 assert (pad.mic_led_do_jogo, pad.mic_mudo_do_jogo) == (0, 0)
                 assert ralos["mic_led_sink"](2) is False
@@ -8621,9 +8343,7 @@ class TestOStateFull:
             "mic_eco_do_driver": 0, "mic_do_jogo_retido": 0,
         }
         (controle,) = resultado["controllers"]
-        assert "luz_do_mic_do_jogo" not in controle["audio"], (
-            "sem pedido do jogo de pé, a chave apareceu no controle"
-        )
+        assert "luz_do_mic_do_jogo" not in controle["audio"]
 
 
 VOLUMES = (49, 32, 39, 97)
@@ -8767,15 +8487,13 @@ class TestOCanalRenasceEOVolumeVolta:
         mundo_m20.som.morre(_voz(a), fantasma=True)
         mundo_m20.som.morre(_cru(a))
         mundo_m20.renomear(a, "Microfone do Controle 3")
-        assert _aguardar(lambda: any(e[0] == "recusada" for e in mundo_m20.som.escritas)), (
-            "o pedido não tentou o nó que a lista ainda trazia")
+        assert _aguardar(lambda: any(e[0] == "recusada" for e in mundo_m20.som.escritas))
         mundo_m20.som.nasce(_cru(a), _voz(a))
         assert audio_control.esperar_os_avisos(5.0)
 
-        assert mundo_m20.som.nos[_voz(a)] == VOLUMES[0], FRASE
-        assert mundo_m20.som.nos[_voz(b)] == VOLUMES[1], "o volume do outro controle mudou"
-        assert len(mundo_m20.som.escritas_em(_voz(b))) == escritas_no_outro, (
-            "o canal de um renasceu e o outro foi reescrito")
+        assert mundo_m20.som.nos[_voz(a)] == VOLUMES[0]
+        assert mundo_m20.som.nos[_voz(b)] == VOLUMES[1]
+        assert len(mundo_m20.som.escritas_em(_voz(b))) == escritas_no_outro
 
     def test_a_escrita_recusada_nao_desiste_e_vale_no_no_que_nasce(self, mundo_m20: _MundoM20) -> None:
         a = MESA[2]
@@ -8786,7 +8504,7 @@ class TestOCanalRenasceEOVolumeVolta:
         assert _aguardar(lambda: any(e[0] == "recusada" for e in mundo_m20.som.escritas))
         mundo_m20.som.nasce(_voz(a))
         assert audio_control.esperar_os_avisos(5.0)
-        assert mundo_m20.som.nos[_voz(a)] == VOLUMES[2], FRASE
+        assert mundo_m20.som.nos[_voz(a)] == VOLUMES[2]
 
     def test_o_valor_da_tela_volta_no_no_novo(
         self, mundo_m20: _MundoM20, monkeypatch: pytest.MonkeyPatch
@@ -8815,8 +8533,7 @@ class TestOCanalRenasceEOVolumeVolta:
         mundo_m20.renomear(a, "Microfone do Controle 2")
         mundo_m20.som.nasce(_cru(a), _voz(a))
         assert audio_control.esperar_os_avisos(5.0)
-        assert mundo_m20.som.nos[_voz(a)] == 21, (
-            "o nó novo voltou ao valor do perfil, e o último pedido foi o da tela")
+        assert mundo_m20.som.nos[_voz(a)] == 21
 
     def test_o_pedido_da_tela_sem_fonte_fica_guardado(self, mundo_m20: _MundoM20) -> None:
         import asyncio
@@ -8835,7 +8552,7 @@ class TestOCanalRenasceEOVolumeVolta:
         resposta = asyncio.run(_Host()._handle_mic_volume_set({"volume": 64, "uniq": a}))
         assert resposta["status"] == "sem_fonte"
         mundo_m20.sobe_a_mesa((a,))
-        assert mundo_m20.som.nos[_voz(a)] == 64, "o gesto da tela sem nó não esperou o nó nascer"
+        assert mundo_m20.som.nos[_voz(a)] == 64
 
 
 class TestAAtivacaoChegaAntesDoNo:
@@ -8843,11 +8560,11 @@ class TestAAtivacaoChegaAntesDoNo:
     def test_o_no_que_nasce_leva_o_volume_pedido(self, mundo_m20: _MundoM20, cabo: bool) -> None:
         a = MESA[1]
         mundo_m20.perfil(a, VOLUMES[1])
-        assert mundo_m20.som.escritas == [], "escreveu num nó que não existia"
+        assert mundo_m20.som.escritas == []
         mundo_m20.abrir(a, cabo=cabo)
         mundo_m20.som.nasce(_cru(a), _voz(a))
         assert audio_control.esperar_os_avisos(5.0)
-        assert mundo_m20.som.nos[_voz(a)] == VOLUMES[1], FRASE
+        assert mundo_m20.som.nos[_voz(a)] == VOLUMES[1]
 
     def test_sem_a_voz_o_cru_e_o_no_do_controle(
         self, mundo_m20: _MundoM20, monkeypatch: pytest.MonkeyPatch
@@ -8858,7 +8575,7 @@ class TestAAtivacaoChegaAntesDoNo:
         mundo_m20.abrir(a)
         mundo_m20.som.nasce(_cru(a))
         assert audio_control.esperar_os_avisos(5.0)
-        assert mundo_m20.som.nos[_cru(a)] == VOLUMES[2], FRASE
+        assert mundo_m20.som.nos[_cru(a)] == VOLUMES[2]
 
     @pytest.mark.parametrize("cabo", [True, False], ids=["cabo", "radio"])
     def test_sem_volume_pedido_a_voz_nasce_no_volume_da_crua(
@@ -8877,23 +8594,22 @@ class TestAAtivacaoChegaAntesDoNo:
             mundo_m20.abrir(a, cabo=cabo)
             nasce_herdando()
             assert audio_control.esperar_os_avisos(5.0)
-            assert som.nos[_voz(a)] == VOLUMES[3], (
-                f"{A_VOZ_NASCE_NO_VOLUME_DA_CRUA}: a voz ficou no volume que herdou")
+            assert som.nos[_voz(a)] == VOLUMES[3]
 
             som.nos[_voz(a)] = 55
             escritas = list(som.escritas)
             assert audio_control.esperar_os_avisos(1.0)
-            assert som.escritas == escritas, "o volume posto pelo sistema foi reescrito"
+            assert som.escritas == escritas
 
             som.morre(_voz(a))
             som.morre(_cru(a))
             mundo_m20.renomear(a, "Microfone do Controle 3")
             nasce_herdando()
             assert audio_control.esperar_os_avisos(5.0)
-            assert som.nos[_voz(a)] == VOLUMES[3], "a voz que renasceu perdeu o volume"
+            assert som.nos[_voz(a)] == VOLUMES[3]
 
             mundo_m20.perfil(a, VOLUMES[0])
-            assert som.nos[_voz(a)] == VOLUMES[0], "o pedido de volume não chegou à voz"
+            assert som.nos[_voz(a)] == VOLUMES[0]
         assert som.nos[_cru(a)] == VOLUMES[3] and som.nos[CABO_M20] == VOLUMES[1]
         assert {no for _ok, no, _pct in som.escritas} == {_voz(a)}
         nascimentos = [linha for linha in linhas
@@ -8921,8 +8637,7 @@ class TestAAtivacaoChegaAntesDoNo:
         som.nos[_voz(a)] = VOLUMES[1]
         assert audio_control.esperar_os_avisos(5.0)
         assert disparou
-        assert som.nos[_voz(a)] == VOLUMES[0], (
-            f"{A_VOZ_NASCE_NO_VOLUME_DA_CRUA}: o nascimento apagou o pedido que chegou no meio")
+        assert som.nos[_voz(a)] == VOLUMES[0]
 
 
 class TestOsQuatroNosDePe:
@@ -8934,8 +8649,7 @@ class TestOsQuatroNosDePe:
             mundo_m20.som.nos[_voz(uniq)] = VOLUMES[1 + i % 2]
         assert audio_control.esperar_os_avisos(5.0)
         for uniq in MESA:
-            assert mundo_m20.som.nos[_voz(uniq)] == cruas[uniq], (
-                f"{A_VOZ_NASCE_NO_VOLUME_DA_CRUA}: a voz de {_voz(uniq)} não nasceu no da sua crua")
+            assert mundo_m20.som.nos[_voz(uniq)] == cruas[uniq]
             assert mundo_m20.som.escritas_em(_voz(uniq)) == [cruas[uniq]]
         assert {uniq: mundo_m20.som.nos[_cru(uniq)] for uniq in MESA} == cruas
 
@@ -8945,8 +8659,7 @@ class TestOsQuatroNosDePe:
             mundo_m20.perfil(uniq, volume)
         for uniq, volume in zip(MESA, VOLUMES, strict=True):
             assert mundo_m20.som.nos[_voz(uniq)] == volume
-            assert mundo_m20.som.escritas_em(_voz(uniq)) == [NASCENCA, volume], (
-                A_VOZ_NASCE_NO_VOLUME_DA_CRUA)
+            assert mundo_m20.som.escritas_em(_voz(uniq)) == [NASCENCA, volume]
         assert not [n for n in mundo_m20.som.nos if n.startswith("hefesto_mic_voz_")
                     and n not in {_voz(u) for u in MESA}]
 
@@ -8962,7 +8675,7 @@ class TestOsQuatroNosDePe:
             mundo_m20.som.nasce(_cru(MESA[i]), _voz(MESA[i]))
         assert audio_control.esperar_os_avisos(8.0)
         for uniq, volume in zip(MESA, VOLUMES, strict=True):
-            assert mundo_m20.som.nos[_voz(uniq)] == volume, FRASE
+            assert mundo_m20.som.nos[_voz(uniq)] == volume
 
 
 class TestOFioDoAvisoNaoSobra:
@@ -8976,8 +8689,7 @@ class TestOFioDoAvisoNaoSobra:
         fio = audio_control.avisar_no_de_pe(a, _voz(a))
         assert fio is not None and fio.is_alive()
         audio_control.esquecer_os_volumes_dos_controles()
-        assert audio_control.esperar_os_avisos(1.0), (
-            "o fio que espera o nó sobrou depois de esquecer e chama o pactl do caso seguinte")
+        assert audio_control.esperar_os_avisos(1.0)
 
     def test_o_aviso_novo_do_mesmo_controle_aposenta_o_anterior_na_hora(
         self, mundo_m20: _MundoM20, monkeypatch: pytest.MonkeyPatch
@@ -8989,7 +8701,7 @@ class TestOFioDoAvisoNaoSobra:
         novo = audio_control.avisar_no_de_pe(a, _voz(a))
         assert velho is not None and novo is not None
         velho.join(1.0)
-        assert not velho.is_alive(), "o aviso velho seguiu esperando ao lado do novo"
+        assert not velho.is_alive()
         audio_control.esquecer_os_volumes_dos_controles()
 
 
@@ -9048,18 +8760,15 @@ class TestOPedidoQueChegaNoNoQueAcabouDeSair:
         avisos = [linha["event"] for linha in linhas if linha["log_level"] == "warning"]
         desfechos = [linha["desfecho"] for linha in linhas
                      if linha["event"] == "mic_volume_desfecho"]
-        assert desfechos == ["sem_fonte"], (
-            "o pedido no nó que acabou de sair virou recusa, e o nó ainda não existe")
-        assert avisos == [], f"o nó que ainda não existe virou aviso: {avisos}"
+        assert desfechos == ["sem_fonte"]
+        assert avisos == []
         mundo_m20.abrir(a, cabo=cabo)
         mundo_m20.som.nasce(_cru(a), _voz(a))
         assert audio_control.esperar_os_avisos(5.0)
-        assert mundo_m20.som.nos[_voz(a)] == VOLUMES[3], FRASE
+        assert mundo_m20.som.nos[_voz(a)] == VOLUMES[3]
 
 
-_ECODES = SimpleNamespace(
-    ABS_X=0x00, ABS_Y=0x01, ABS_Z=0x02, ABS_RX=0x03, ABS_RY=0x04, ABS_RZ=0x05
-)
+_ECODES = SimpleNamespace(ABS_X=0x00, ABS_Y=0x01, ABS_Z=0x02, ABS_RX=0x03, ABS_RY=0x04, ABS_RZ=0x05)
 
 
 _FAIXA_STICK = EixoAbsoluto(minimo=0, maximo=255, flat=0, fuzz=0, resolucao=0)
@@ -9110,10 +8819,7 @@ class TestAReguaM22:
         reader = _reader_publicando(lx=129)
         dev = _DevFalso({_ECODES.ABS_X: 40})
         divergencia = reader._o_kernel_discorda(dev, _ECODES)
-        assert divergencia == {"lx": (129, 40)}, (
-            "o vigia não viu o kernel andar enquanto o leitor publicava o "
-            "valor semeado no open — é o defeito de 16-17/08 inteiro"
-        )
+        assert divergencia == {"lx": (129, 40)}
 
     def test_absinfo_ilegivel_e_nao_sei_e_nao_discorda(self) -> None:
         reader = _reader_publicando(lx=129)
@@ -9155,10 +8861,7 @@ class TestOLaco:
         self._sempre_em_timeout(reader, monkeypatch)
         dev = _DevFalso({_ECODES.ABS_X: 40})
 
-        assert reader._read_until_signaled(dev, _ECODES) == "mudo", (
-            "o laço não saiu com o fd vivo e o kernel discordando — o leitor "
-            "ficaria mudo até o próximo restart do daemon"
-        )
+        assert reader._read_until_signaled(dev, _ECODES) == "mudo"
 
     def test_controle_parado_na_mesa_nao_e_mudo(
         self, monkeypatch: pytest.MonkeyPatch
@@ -9168,10 +8871,8 @@ class TestOLaco:
         dev = _DevFalso({_ECODES.ABS_X: 127, _ECODES.ABS_Y: 126})
 
         assert reader._read_until_signaled(dev, _ECODES) == "stop"
-        assert contas["voltas"] > 400, "o laço saiu cedo demais para ter vigiado"
-        assert dev.consultas > 0, (
-            "o vigia nunca perguntou ao kernel — o teste não provou nada"
-        )
+        assert contas["voltas"] > 400
+        assert dev.consultas > 0
 
     def test_uma_conferencia_so_nao_basta(
         self, monkeypatch: pytest.MonkeyPatch
@@ -9193,7 +8894,7 @@ class TestOLaco:
 
         dev = _DevQueSeCorrige()
         assert reader._read_until_signaled(dev, _ECODES) == "stop"
-        assert dev.conferencias >= 2, "o vigia não chegou à segunda conferência"
+        assert dev.conferencias >= 2
         assert contas["voltas"] > 400
 
 
