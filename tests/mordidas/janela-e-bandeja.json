@@ -631,6 +631,13 @@
    "de": "        tela.encerrar_a_pagina()\n",
    "para": "        pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "a janela que nasce entra nas páginas que a saída encerra",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "        _PAGINAS_NO_AR.add(self)\n",
+   "para": "        pass\n",
+   "antigos": []
   }
  ]
 }

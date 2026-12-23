@@ -1298,3 +1298,4 @@ def test_a_janela_que_sai_encerra_o_processo_web_e_a_morte_dele_nao_recarrega(mo
         jn._encerrar_as_paginas()
         tela._morreu_a_pagina(vista, "terminated-by-api")
         assert feito == esperado
+    assert "        _PAGINAS_NO_AR.add(self)\n" in Path(jn.__file__).read_text()
