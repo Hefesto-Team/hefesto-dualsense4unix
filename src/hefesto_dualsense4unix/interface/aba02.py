@@ -158,7 +158,9 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .moldura{border:1px solid var(--border-forte);border-radius:6px;background:var(--app-bg);padding:3px 9px}
   .rot{font-size:11.5px;font-weight:600;color:var(--rot-campo);margin-bottom:5px}
   .rot-linha{display:flex;align-items:center}
-  .de-quem{margin-left:auto;font-size:10.5px;color:var(--fg)}
+  .moldura.touchp{position:relative}
+  .cor-da-luz{position:absolute;left:0;right:0;bottom:6px;margin:0}
+  .de-quem{font-size:10.5px;color:var(--fg)}
   .rot .mudo{color:var(--fg);font-weight:400}
   .sob{font-size:10.5px;color:var(--fg);margin-top:4px}
   .touch{border-radius:4px}
@@ -338,7 +340,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .pausa-da-inclinacao.parada .chip-virtual.on>.sw .p{box-shadow:none}
   .chip-virtual>.sw{white-space:nowrap;height:26px;min-height:26px;line-height:1;font-size:12px;
     padding:0 8px;gap:6px;width:100%;max-width:none;box-sizing:border-box}
-  .moldura.touchp .todo-sw-toque{margin-left:8px;height:17px;border-radius:6px;font-size:10.5px;
+  .moldura.touchp .todo-sw-toque{margin-left:auto;height:17px;border-radius:6px;font-size:10.5px;
     font-family:inherit;cursor:pointer;border:1px solid var(--green);background:rgba(80,250,123,.09);
     color:var(--green);display:inline-flex;align-items:center;justify-content:center;gap:5px;
     padding:0 7px;font-weight:400}
@@ -671,7 +673,6 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
         <div>
           <div class="moldura touchp">
             <div class="rot rot-linha">Touchpad
-              <span class="de-quem" data-campo="luz-porque" data-hef-alvo="atributo" data-hef-atributo="title" title="{DE_QUEM_E_A_LUZ}"><span data-campo="luz-hex">{luz.upper()}</span></span>
               <button class="sw todo-sw-toque" data-gesto="touchpad" data-campo="touchpad" data-hef-alvo="classe" data-hef-classe="off" data-hef-quando="DESLIGADO" data-dica="{DICA_DO_TOUCHPAD}"><span class="p"></span><span class="t-lig">{ROTULO_TOUCHPAD_LIGADO}</span><span class="t-des">{ROTULO_TOUCHPAD_DESLIGADO}</span></button></div>
             <div class="unico"><div class="desenho">
               {glifo_unico(luz, c["jogador"])}
@@ -679,6 +680,7 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
               {tercas}
               <span data-campo="{CAMPOS_DA_POSICAO["touch"]}" data-hef-alvo="posicao"{onde_esta(touch[0], touch[1])}><span class="ponto ponto-1{ponto_on}" data-campo="touch-ponto" data-hef-alvo="classe"></span></span>
               <span data-campo="{CAMPOS_DA_POSICAO["touch2"]}" data-hef-alvo="posicao"{onde_esta(touch2[0], touch2[1])}><span class="ponto ponto-2{ponto2_on}" data-campo="touch-ponto-2" data-hef-alvo="classe"></span></span></div></div></div>
+            <div class="xy cor-da-luz"><span class="de-quem" data-campo="luz-porque" data-hef-alvo="atributo" data-hef-atributo="title" title="{DE_QUEM_E_A_LUZ}"><span data-campo="luz-hex">{luz.upper()}</span></span></div>
           </div>
         </div>
 

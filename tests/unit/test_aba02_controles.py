@@ -792,7 +792,9 @@ def test_o_touchpad_a_luz_e_o_led_moram_numa_caixa_so_e_num_svg_so_com_os_glifos
             "o touchpad, a barra de luz e o LED do jogador voltaram a ser caixas separadas")
         assert 'class="moldura luz"' not in cartao and 'class="moldura led"' not in cartao
         titulo = coluna.split('<div class="rot rot-linha">', 1)[1].split("</div>", 1)[0]
-        assert titulo.startswith("Touchpad") and 'data-campo="luz-hex"' in titulo and 'data-gesto="touchpad"' in titulo
+        assert titulo.startswith("Touchpad") and 'data-gesto="touchpad"' in titulo
+        assert 'data-campo="luz-hex"' not in titulo and coluna.count('data-campo="luz-hex"') == 1, (
+            "o código da cor voltou à linha do título e empurra o botão do touchpad para fora do cartão")
         desenho = coluna.split('<div class="desenho">', 1)[1]
         svg = desenho.split("<svg", 1)[1].split("</svg>", 1)[0]
         assert coluna.count("<svg") == 1, "o desenho do touchpad, da barra e do LED não é um SVG só"
@@ -818,7 +820,7 @@ def test_o_touchpad_a_luz_e_o_led_moram_numa_caixa_so_e_num_svg_so_com_os_glifos
         assert 'class="rotl"' not in cartao and "<i class=\"on\"></i>" not in cartao
 
 
-LARGURAS_DA_JANELA = (1280, 1920)
+LARGURAS_DA_JANELA = (1212, 1280, 1920)
 
 
 @pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")
@@ -835,7 +837,12 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
       const leds = [...c.querySelectorAll('.luzinhas rect')];
       const tp = c.querySelector('.moldura.touchp');
       const s = getComputedStyle(tp);
+      const botao = tp.querySelector('.todo-sw-toque');
+      const estava = botao.classList.contains('off');
+      const botoes = [false, true].map(off => { botao.classList.toggle('off', off); return caixa(botao); });
+      botao.classList.toggle('off', estava);
       return {
+        cartao: caixa(tp), botoes, codigo: caixa(tp.querySelector('[data-campo="luz-hex"]')),
         pontos: [...c.querySelectorAll('.desenho circle[data-regiao]')].map(cor),
         l3: c.querySelector('[data-campo="l3"]').classList.contains('on'),
         r3: c.querySelector('[data-campo="r3"]').classList.contains('on'),
@@ -893,6 +900,12 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
         assert abs((d[2] - d[0]) - (u[2] - u[0])) <= 1 or abs((d[3] - d[1]) - (u[3] - u[1])) <= 1, (
             f"em {largura} px o desenho não cresce até a caixa: {d} em {u}")
         assert not lido["rola"], f"em {largura} px a aba rola"
+        c, cor = lido["cartao"], lido["codigo"]
+        for estado, b in zip(("Ligado", "Desligado"), lido["botoes"], strict=True):
+            assert c[0] <= b[0] and b[2] <= c[2] and c[1] <= b[1] and b[3] <= d[1], (
+                f"em {largura} px o botão do touchpad em {estado} sai do cartão: {b} em {c}")
+        assert c[0] <= cor[0] and cor[2] <= c[2] and d[3] <= cor[1] and cor[3] <= c[3], (
+            f"em {largura} px o código da cor cobre o desenho ou sai do cartão: {cor}, desenho {d}, cartão {c}")
 
 
 @pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")

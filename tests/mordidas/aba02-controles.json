@@ -189,6 +189,13 @@
       "de": "ALTURA_DO_CARD = 267\n",
       "para": "ALTURA_DO_CARD = 304\n",
       "antigos": []
+    },
+    {
+      "o_que": "o botão do touchpad que sai do cartão da Jogar é acusado na largura do desenho",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": ".moldura.touchp .todo-sw-toque{margin-left:auto;",
+      "para": ".moldura.touchp .todo-sw-toque{margin-left:77px;",
+      "antigos": []
     }
   ],
   "nao_mordem": []
