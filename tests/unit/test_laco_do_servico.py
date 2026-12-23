@@ -143,6 +143,17 @@ from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 from hefesto_dualsense4unix.core.evdev_reader import EvdevSnapshot
 from hefesto_dualsense4unix.core.evdev_reader import normalizar_eixo
 from hefesto_dualsense4unix.core.evdev_reader import posicoes_de_eixo
+from hefesto_dualsense4unix.core import evdev_reader as er
+from hefesto_dualsense4unix.daemon.connection import reconnect_loop
+from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco
+from hefesto_dualsense4unix.integrations import alto_falante_bt as af
+from hefesto_dualsense4unix.integrations import ambiente_do_jogo as pacote
+from hefesto_dualsense4unix.integrations import radio_da_mesa as rm
+from hefesto_dualsense4unix.integrations import steam_launch_options as slo
+from hefesto_dualsense4unix.integrations import steam_launcher as _sl
+from hefesto_dualsense4unix.profiles.loader import load_all_profiles
+from hefesto_dualsense4unix.utils import migrate_legacy_paths
+from hefesto_dualsense4unix.utils import xdg_paths
 
 
 so_sem_root = pytest.mark.skipif(
@@ -169,7 +180,6 @@ def test_a_pasta_ilegivel_nao_vira_desligado_de_proposito(pasta_sem_leitura: Pat
 
 
 def _roda_o_main(monkeypatch: pytest.MonkeyPatch) -> int:
-    from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco
     from hefesto_dualsense4unix.utils import migrate_legacy_paths, single_instance
 
     monkeypatch.setattr(migrate_legacy_paths, "migrate_legacy_paths", lambda: None)
@@ -187,7 +197,6 @@ def _roda_o_main(monkeypatch: pytest.MonkeyPatch) -> int:
 def test_o_main_sai_com_1_e_a_frase_de_permissao(
     monkeypatch: pytest.MonkeyPatch, pasta_sem_leitura: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from hefesto_dualsense4unix.utils import xdg_paths
 
     monkeypatch.setattr(xdg_paths, "config_dir", lambda ensure=False: pasta_sem_leitura)
     assert _roda_o_main(monkeypatch) == 1
@@ -200,7 +209,6 @@ def test_o_main_sai_com_1_e_a_frase_de_permissao(
 def test_a_chave_de_verdade_continua_com_rc_0(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from hefesto_dualsense4unix.utils import xdg_paths
 
     alvo = chave.caminho_da_chave(tmp_path)
     alvo.write_text("desligado em 2026-10-09 por hefesto-chave\n", encoding="utf-8")
@@ -747,7 +755,6 @@ def _config() -> DaemonConfig:
 @pytest.fixture(params=list(MISTURAS.values()), ids=list(MISTURAS))
 def mesa_s3(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
          request: pytest.FixtureRequest) -> Iterator[dict[str, Any]]:
-    from hefesto_dualsense4unix.integrations import alto_falante_bt as af
     from hefesto_dualsense4unix.integrations import dualsense_bt_audio as entrada
     from hefesto_dualsense4unix.integrations import hidraw_broker_client as broker
 
@@ -950,7 +957,6 @@ async def test_o_shutdown_leva_no_e_ponte_junto(mesa_s3: dict[str, Any]) -> None
 async def test_quem_nao_tem_ponte_nao_ganha_no_mudo(
     mesa_s3: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 
     monkeypatch.setattr(
         af, "fonte_do_monitor_do_no",
@@ -979,7 +985,6 @@ async def test_o_mix_de_um_nao_vira_o_mix_do_vizinho(
 ) -> None:
     import json
 
-    from hefesto_dualsense4unix.integrations import alto_falante_bt as af
     from hefesto_dualsense4unix.profiles.loader import profiles_dir
 
     p1 = mesa_s3["quatro"][0][0]
@@ -1543,7 +1548,6 @@ def runtime_isolado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     berco = tmp_path / "runtime"
     berco.mkdir()
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(berco))
-    from hefesto_dualsense4unix.utils import xdg_paths
 
     importlib.reload(xdg_paths)
     importlib.reload(single_instance)
@@ -2276,7 +2280,6 @@ async def test_tick_que_termina_a_tempo_zera_o_contador_de_timeouts() -> None:
 async def test_poll_loop_de_verdade_sobrevive_ao_tick_de_externos_pendurado(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from hefesto_dualsense4unix.core.controller import ControllerState
 
     monkeypatch.setattr(lifecycle_mod, "EXTERNAL_TICK_TIMEOUT_SEC", 0.3)
     gate = threading.Event()
@@ -2349,7 +2352,6 @@ async def test_pool_do_tick_de_externos_e_isolado_do_pool_do_poll_loop() -> None
 async def test_dois_timeouts_consecutivos_do_tick_nao_penduram_read_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from hefesto_dualsense4unix.core.controller import ControllerState
 
     monkeypatch.setattr(lifecycle_mod, "EXTERNAL_TICK_TIMEOUT_SEC", 0.1)
     gate = threading.Event()
@@ -2449,7 +2451,6 @@ class _FakeDaemon:
 
 @pytest.fixture
 def config_isolado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    from hefesto_dualsense4unix.utils import xdg_paths
 
     def fake_config_dir(ensure: bool = False) -> Path:
         if ensure:
@@ -2717,7 +2718,6 @@ def _make_ipc(daemon: Daemon | None = None) -> IpcServer:
 
 
 def test_reload_config_none_nao_abre_steam(monkeypatch):
-    from hefesto_dualsense4unix.integrations import steam_launcher as _sl
 
     chamadas: list[str] = []
     monkeypatch.setattr(_sl, "open_or_focus_steam", lambda **_kw: chamadas.append("steam") or True)
@@ -2740,7 +2740,6 @@ def test_reload_config_none_nao_abre_steam(monkeypatch):
 
 
 def test_reload_config_steam_chama_launcher(monkeypatch):
-    from hefesto_dualsense4unix.integrations import steam_launcher as _sl
 
     chamadas: list[str] = []
     monkeypatch.setattr(_sl, "open_or_focus_steam", lambda **_kw: chamadas.append("steam") or True)
@@ -4885,7 +4884,6 @@ def test_o_doctor_nao_diz_ok_com_o_tique_velho() -> None:
 
 
 def _fora_do_assentado(objetos: list[Any]) -> int:
-    import gc
 
     soltos = {id(objeto) for objeto in gc.get_objects()}
     return sum(id(objeto) in soltos for objeto in objetos)
@@ -4894,7 +4892,6 @@ def _fora_do_assentado(objetos: list[Any]) -> int:
 def test_o_servico_pronto_assenta_a_memoria_e_a_coleta_cheia_nao_a_revisita(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import gc
 
     from hefesto_dualsense4unix.utils import sd_notify
 
@@ -5080,7 +5077,6 @@ def test_a_espera_de_verdade_acorda_pelo_sinal_da_mesa_e_pela_parada() -> None:
 def test_a_volta_da_reconexao_de_verdade_acende_o_sinal_da_mesa() -> None:
     from tests.unit.apoio_daemon_connect_grace import _config, _state
 
-    from hefesto_dualsense4unix.testing import FakeController
 
     async def _ensaio() -> bool:
         daemon = lc.Daemon(controller=FakeController(transport="usb", states=[_state()]),
@@ -5421,7 +5417,6 @@ class _ControleQueContaOArme:
 
 class _DaemonDeEnsaio:
     def __init__(self, controller: Any) -> None:
-        from hefesto_dualsense4unix.core.events import EventBus
 
         self.controller = controller
         self.bus = EventBus()
@@ -5450,7 +5445,6 @@ class _DaemonDeEnsaio:
 
 
 async def _rodar_uma_volta(daemon: _DaemonDeEnsaio, *, watch: Any = None) -> None:
-    from hefesto_dualsense4unix.daemon.connection import reconnect_loop
 
     daemon._stop_event = asyncio.Event()
     await asyncio.wait_for(reconnect_loop(daemon, input_watch=watch), timeout=5.0)  # type: ignore[arg-type]
@@ -5492,7 +5486,6 @@ def _mesa_do_hidraw(sysfs: Path, dev: Path) -> None:
 
 class TestOAdaptadorPelaGeracaoDoHidraw:
     def test_sessenta_perguntas_leem_os_doze_uevent_uma_vez(self, tmp_path: Path) -> None:
-        from hefesto_dualsense4unix.integrations import radio_da_mesa as rm
 
         sysfs = tmp_path / "sys"
         dev = tmp_path / "dev"
@@ -5532,7 +5525,6 @@ class TestOAdaptadorPelaGeracaoDoHidraw:
             rm._esquecer_o_mapa()
 
     def test_com_ler_injetado_e_sem_dono_le_como_hoje(self, tmp_path: Path) -> None:
-        from hefesto_dualsense4unix.integrations import radio_da_mesa as rm
 
         while ode.armado():
             ode.desarmar()
@@ -5553,7 +5545,6 @@ class TestOAdaptadorPelaGeracaoDoHidraw:
     def test_a_raiz_de_mentira_da_suite_nao_herda_o_mapa(
         self, raizes: tuple[Path, Path], tmp_path: Path
     ) -> None:
-        from hefesto_dualsense4unix.integrations import radio_da_mesa as rm
 
         sysfs = tmp_path / "sys"
         _entradas, dev = raizes
@@ -5564,7 +5555,6 @@ class TestOAdaptadorPelaGeracaoDoHidraw:
         assert len(_sob(conta, sysfs, "open")) == 60
 
     def test_o_listar_que_levanta_so_roda_quando_o_mapa_perde(self, tmp_path: Path) -> None:
-        from hefesto_dualsense4unix.integrations import radio_da_mesa as rm
 
         sysfs = tmp_path / "sys"
         dev = tmp_path / "dev"
@@ -5677,7 +5667,6 @@ def mesa_de_entrada(
     pytest.importorskip("evdev")
     if os.geteuid() == 0:  # pragma: no cover
         pytest.skip("como root todo nó abre")
-    from hefesto_dualsense4unix.core import evdev_reader as er
 
     entradas, _nos = raizes
     mesa = _MesaDeEntrada(tmp_path, entradas)
@@ -5696,7 +5685,6 @@ class TestADescobertaPelaGeracao:
     def test_trinta_chamadas_pelas_tres_portas_uma_volta_por_chave(
         self, mesa_de_entrada: _MesaDeEntrada
     ) -> None:
-        from hefesto_dualsense4unix.core import evdev_reader as er
 
         mesa_de_entrada.externo("event9401", "aa:bb:cc:00:02:01")
         with contando() as conta:
@@ -5717,7 +5705,6 @@ class TestADescobertaPelaGeracao:
     def test_um_no_que_nasce_descobre_de_novo_e_acha(
         self, mesa_de_entrada: _MesaDeEntrada
     ) -> None:
-        from hefesto_dualsense4unix.core import evdev_reader as er
 
         assert len(er.discover_dualsense_evdevs()) == 4
         mesa_de_entrada.dualsense("event9305", "aa:bb:cc:00:00:05", 0x05)
@@ -5726,7 +5713,6 @@ class TestADescobertaPelaGeracao:
     def test_um_no_que_ganha_permissao_sem_nascer_e_achado(
         self, mesa_de_entrada: _MesaDeEntrada
     ) -> None:
-        from hefesto_dualsense4unix.core import evdev_reader as er
 
         caminho = mesa_de_entrada.externo("event9402", "aa:bb:cc:00:02:02", modo=0o000)
         assert er.discover_external_gamepads() == []
@@ -5736,7 +5722,6 @@ class TestADescobertaPelaGeracao:
     def test_o_externo_que_falhou_ao_abrir_volta_na_chamada_seguinte(
         self, mesa_de_entrada: _MesaDeEntrada
     ) -> None:
-        from hefesto_dualsense4unix.core import evdev_reader as er
 
         caminho = mesa_de_entrada.externo("event9403", "aa:bb:cc:00:02:03")
         mesa_de_entrada.falhar_uma_vez.add(caminho)
@@ -5748,7 +5733,6 @@ class TestADescobertaPelaGeracao:
     def test_quem_muda_o_inventario_nao_muda_o_seguinte(
         self, mesa_de_entrada: _MesaDeEntrada
     ) -> None:
-        from hefesto_dualsense4unix.core import evdev_reader as er
 
         mesa_de_entrada.externo("event9404", "aa:bb:cc:00:02:04")
         primeira = er.discover_external_gamepads()
@@ -5768,7 +5752,6 @@ class TestADescobertaPelaGeracao:
     def test_o_broker_que_volta_poe_o_fisico_fechado_na_volta(
         self, mesa_de_entrada: _MesaDeEntrada, tmp_path: Path
     ) -> None:
-        from hefesto_dualsense4unix.core import evdev_reader as er
 
         socket_do_broker = tmp_path / "broker.sock"
         socket_do_broker.unlink()
@@ -5781,7 +5764,6 @@ class TestADescobertaPelaGeracao:
     def test_desarmado_cada_chamada_descobre_como_hoje(
         self, mesa_de_entrada: _MesaDeEntrada
     ) -> None:
-        from hefesto_dualsense4unix.core import evdev_reader as er
 
         while ode.armado():
             ode.desarmar()
@@ -5791,7 +5773,6 @@ class TestADescobertaPelaGeracao:
 
 
 def _envelhecer(caminho: Path, segundos: float = 100.0) -> None:
-    import time
 
     quando = time.time() - segundos
     os.utime(caminho, (quando, quando))
@@ -5940,7 +5921,6 @@ def _aberturas_por_trava(pasta: Path) -> int:
 
 class TestOsArquivosDaCasa:
     def test_dez_cargas_sem_mudanca_leem_os_perfis_uma_vez(self, perfis: Path) -> None:
-        from hefesto_dualsense4unix.profiles.loader import load_all_profiles
 
         with contando() as conta:
             cargas = [load_all_profiles() for _ in range(10)]
@@ -5969,7 +5949,6 @@ class TestOsArquivosDaCasa:
         assert _classes(depois["perfil07"]) == ["jogo77"]
 
     def test_quem_muda_o_perfil_devolvido_nao_muda_a_carga_seguinte(self, perfis: Path) -> None:
-        from hefesto_dualsense4unix.profiles.loader import load_all_profiles
 
         primeira = load_all_profiles()
         _classes(primeira[0]).append("intrusa")
@@ -5978,7 +5957,6 @@ class TestOsArquivosDaCasa:
         assert _classes(load_all_profiles()[0]) == ["jogo00"]
 
     def test_desarmado_cada_carga_le_tudo_como_hoje(self, perfis: Path) -> None:
-        from hefesto_dualsense4unix.profiles.loader import load_all_profiles
 
         while ode.armado():
             ode.desarmar()
@@ -6002,7 +5980,6 @@ class TestOsArquivosDaCasa:
     def test_o_marcador_do_lancamento_pela_assinatura(
         self, raizes: tuple[Path, Path], tmp_path: Path
     ) -> None:
-        from hefesto_dualsense4unix.daemon import launch_env
 
         launch_env._MARCADORES_PELA_ASSINATURA.esquecer()
         marcador = tmp_path / "last_run"
@@ -6025,8 +6002,6 @@ _REAPER = (
 
 class _ProcDeMentira:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        from hefesto_dualsense4unix.daemon import launch_env
-        from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
         self.mapa: dict[str, str] = {"100": "cosmic-comp", "101": "pipewire"}
         self.varreduras = 0
@@ -6058,7 +6033,6 @@ class _ProcDeMentira:
 def proc_de_mentira(
     raizes: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> Iterator[_ProcDeMentira]:
-    from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     proc = _ProcDeMentira(monkeypatch, tmp_path)
     yield proc
@@ -6069,14 +6043,12 @@ _RELOGIO_DA_FOTO: list[float] = [0.0]
 
 
 def _exibir(agora: float) -> int | None:
-    from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     _RELOGIO_DA_FOTO[0] = agora
     return slo.steam_game_running_appid()
 
 
 def _recusar(agora: float) -> bool:
-    from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     _RELOGIO_DA_FOTO[0] = agora
     return slo.steam_game_running()
@@ -6107,7 +6079,6 @@ class TestONegativoDeProc:
         assert proc_de_mentira.varreduras == 2
 
     def test_invalidar_varre(self, proc_de_mentira: _ProcDeMentira) -> None:
-        from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
         _exibir(0.0)
         slo.invalidar_varredura_de_proc()
@@ -6173,7 +6144,6 @@ class _BrokerDeMentira:
         self.hides: list[str] = []
 
     def hide(self, no: str) -> None:
-        import time
 
         time.sleep(0.02)
         os.chmod(no, 0o000)
@@ -6203,7 +6173,6 @@ class _ControleDoRepouso:
 
 class _DaemonDoRepouso:
     def __init__(self, controller: _ControleDoRepouso, *, nativo: bool = False) -> None:
-        from hefesto_dualsense4unix.core.events import EventBus
 
         self.controller = controller
         self.bus = EventBus()
@@ -6297,7 +6266,6 @@ class _VoltaDeMentira:
         monkeypatch.setattr(hidraw_broker_client, "broker_executor_for", lambda _d: None)
 
     def rodar(self) -> None:
-        from hefesto_dualsense4unix.daemon.connection import reconnect_loop
 
         async def _rodar() -> None:
             self.daemon._stop_event = asyncio.Event()
@@ -6378,7 +6346,6 @@ class TestAVoltaPeloEvento:
         daemon = _DaemonDoRepouso(_ControleDoRepouso(dev))
 
         def devolver_a_acl() -> None:
-            import time
 
             time.sleep(0.02)
             os.chmod(dev / "hidraw2", 0o000)
@@ -6706,7 +6673,6 @@ async def test_o_state_full_da_bandeja_nao_varre_a_cada_pergunta(
 ) -> None:
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
     from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager, _SecondaryPlayer
-    from hefesto_dualsense4unix.testing import FakeController
     from hefesto_dualsense4unix.utils import session
 
     monkeypatch.setattr(session, "config_dir", lambda ensure=False: tmp_path)
@@ -7285,7 +7251,6 @@ def _montar(a09: Any, monkeypatch: pytest.MonkeyPatch, sai_depois: float | None,
     import os
 
     from hefesto_dualsense4unix.daemon import service_install
-    from hefesto_dualsense4unix.utils import single_instance
 
     relogio, janela = _RelogioS22(), _Janela(ativo)
     mundo = _Mundo(relogio, janela, sai_depois)
@@ -7380,7 +7345,6 @@ def test_o_parar_do_servico_do_sistema_segue_pelo_systemctl(
 
 def test_o_processo_que_nao_e_do_hefesto_nao_recebe_o_pedido_de_saida(
         a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.utils import single_instance
 
     mundo = _montar(a09, monkeypatch, SAIDA_DEPOIS_DE_S)
     monkeypatch.setattr(single_instance, "_is_hefesto_dualsense4unix_process", lambda _p: False)
@@ -7902,7 +7866,6 @@ def _o_servico_com_o_som(
     mesa: str, modo: str,
 ) -> tuple[IpcServer, Any]:
     from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
-    from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     transportes = _MESA_DO_SOM[mesa]
@@ -8095,8 +8058,6 @@ def _fios_do_processo() -> dict[int, str]:
 def _os_fios_novos_do_servico_em_repouso(
     monkeypatch: pytest.MonkeyPatch, mesa_s3: dict[str, Any],
 ) -> list[str]:
-    from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco
-    from hefesto_dualsense4unix.utils import migrate_legacy_paths
 
     criados: list[Daemon] = []
 
@@ -8189,7 +8150,6 @@ print(len(os.listdir("/proc/self/task")))
 
 
 def _ambiente_sem_o_fio_do_calculo() -> dict[str, str]:
-    from hefesto_dualsense4unix.integrations import ambiente_do_jogo as pacote
 
     fora = (*pacote.FIOS_DO_CALCULO, pacote.MARCA_DOS_FIOS_DO_CALCULO)
     return {k: v for k, v in os.environ.items() if k not in fora}
@@ -8213,7 +8173,6 @@ def test_o_pacote_poe_o_calculo_num_fio_so_em_qualquer_numero_de_nucleos() -> No
 def test_o_filho_do_ambiente_limpo_nao_herda_o_fio_que_o_pacote_pos(
     de_quem_chamou: str | None,
 ) -> None:
-    from hefesto_dualsense4unix.integrations import ambiente_do_jogo as pacote
 
     chamador = _ambiente_sem_o_fio_do_calculo()
     if de_quem_chamou is not None:
@@ -8384,8 +8343,6 @@ def test_a_partida_com_o_disco_frio_estende_o_prazo_a_cada_fase_e_nao_cai(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
     from hefesto_dualsense4unix.daemon.subsystems import ipc as sub_ipc
-    from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco
-    from hefesto_dualsense4unix.utils import migrate_legacy_paths
 
     relogio, criados = _Relogio(), []
     relogio.agora = 0.0
