@@ -4,62 +4,64 @@ import asyncio
 import json
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, cast, ClassVar
 import pytest
-from hefesto_dualsense4unix.mods import instalador
-from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError
-from hefesto_dualsense4unix.mods.instalador import Lugares
-from hefesto_dualsense4unix.mods.instalador import atualizar
-from hefesto_dualsense4unix.mods.instalador import commit_novo
-from hefesto_dualsense4unix.mods.instalador import gravar_registro
-from hefesto_dualsense4unix.mods.instalador import instalar
-from hefesto_dualsense4unix.mods.instalador import ler_registro
-from hefesto_dualsense4unix.mods.instalador import ligar
-from hefesto_dualsense4unix.mods.instalador import manifesto_instalado
-from hefesto_dualsense4unix.mods.instalador import perguntar_ao_remoto
-from hefesto_dualsense4unix.mods.manifesto import alcances_do_sim
-from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim
-from tests.unit import apoio_as_modificacoes_rodam_fora_do_daemon as _base
-from hefesto_dualsense4unix.mods.instalador import conferir_remocao
-from hefesto_dualsense4unix.mods.instalador import remover
+from hefesto_dualsense4unix.mods import (
+    instalador, opcoes, importados, meu_css, tema as tm, supervisor as sup,
+    de_fabrica_por_endereco as fabrica, porta as porta_mod, manifesto as mf, porta as pt, tema,
+    retrato_do_tema as rt, porta as modulo_da_porta, minisign, vitrine, porta,
+    porta as porta_das_extensoes, porta as modulo,
+)
+from hefesto_dualsense4unix.mods.instalador import (
+    InstalacaoRecusadaError, Lugares, atualizar, commit_novo, gravar_registro, instalar,
+    ler_registro, ligar, manifesto_instalado, perguntar_ao_remoto, conferir_remocao, remover,
+    DIARIO_DO_PREPARO, ler_estado, rodar_sem_caixa, _ESTADOS_VIVOS, Entrada, frase_do_preparo,
+    ler_o_diario_da_extensao, anotar_o_gesto,
+)
+from hefesto_dualsense4unix.mods.manifesto import (
+    alcances_do_sim, pedidos_do_sim, ManifestoRecusadoError, ler_manifesto, Manifesto,
+    TOPICOS_DE_LEITURA, permissao_valida, ALCANCE_DOS_ATALHOS, o_que_a_permissao_deixa,
+    aparelhos_do_sim, passa_pela_porta, FRASE_DO_ESTADO_SEM_APARELHO, gestos_das_extensoes,
+    API_DAS_MODIFICACOES, estilos_pedidos, modos_pedidos, FUNCOES_POR_PEDIDO, NOME_DA_FUNCAO,
+    TOPICOS_DE_PUBLICACAO, forma_valida, CORES_DA_EXTENSAO, ICONES_DA_EXTENSAO,
+)
+from tests.unit import (
+    apoio_as_modificacoes_rodam_fora_do_daemon as _base,
+    apoio_o_gatilho_toca_o_tipo_no_lado_dele as mesa_mod,
+    apoio_o_servico_em_repouso_espera_quem_consome as repouso_mod, bluez_de_mentira as bm,
+    test_aba07_lancadores as base,
+)
 import os
 import time
-from hefesto_dualsense4unix.mods.instalador import DIARIO_DO_PREPARO
-from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError
-from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
 import copy
 import pathlib
-from types import SimpleNamespace
-from collections.abc import Callable
-from hefesto_dualsense4unix.core.events import EventBus
-from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
-from hefesto_dualsense4unix.mods.manifesto import Manifesto
-from tests.unit.test_aba07_lancadores import _a07
-from tests.unit.test_aba07_lancadores import _fonte
-from tests.unit.test_aba07_lancadores import _instalar
+from types import SimpleNamespace, MappingProxyType
+from collections.abc import Callable, Awaitable
+from hefesto_dualsense4unix.core.events import EventBus, TOPICOS_DE_ESTADO, EventTopic
+from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin, CAMADA_DA_EXTENSAO
+from tests.unit.test_aba07_lancadores import _a07, _fonte, _instalar, _Ponte
 from tests.unit.test_aba07_lancadores import ctx  # noqa: F401
 from tests.unit.test_aba07_lancadores import lar  # noqa: F401
 from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import GESTO  # noqa: F401
-from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import _entrar
-from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import _porta
+from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (
+    _entrar, _porta, P1, P2, _porta_do_ao_vivo, _Relogio, _Extensao,
+)
 from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
 from hefesto_dualsense4unix.interface.desenho_da_experimental import janela_pintada
 import re
-from hefesto_dualsense4unix.core import acessivel
-from hefesto_dualsense4unix.core import acoes_de_botao as ab
-from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
-from hefesto_dualsense4unix.mods import opcoes
-from tests.unit.apoio_a_janela_da_extensao import ESTADO
-from tests.unit.apoio_a_janela_da_extensao import _o_pacote
-from tests.unit.apoio_a_janela_da_extensao import APARELHOS
-from tests.unit.apoio_a_janela_da_extensao import VIVO
-from tests.unit.apoio_a_janela_da_extensao import LIVRE
-from tests.unit.apoio_a_janela_da_extensao import _manifesto_e4
-from tests.unit.apoio_a_janela_da_extensao import _pecas
-from tests.unit.apoio_a_janela_da_extensao import _servico
-from tests.unit.apoio_a_janela_da_extensao import _PonteE4
+from hefesto_dualsense4unix.core import (
+    acessivel, acoes_de_botao as ab, roteador_de_movimento as roteador, backend_pydualsense as bp,
+    trigger_effects as te, acoes_do_gesto as ag, o_dono_do_evento as ode,
+    ativacao_de_botao as ab_e48,
+)
+from hefesto_dualsense4unix.interface import (
+    desenho_da_experimental as exp, pacotes, controle_vivo as cv, monta, onde,
+)
+from tests.unit.apoio_a_janela_da_extensao import (
+    ESTADO, _o_pacote, APARELHOS, VIVO, LIVRE, _manifesto_e4, _pecas, _servico, _PonteE4, _Cliente,
+    _pela_porta,
+)
 from tests.unit.apoio_a_janela_da_extensao import janela  # noqa: F401
-from tests.unit.apoio_a_janela_da_extensao import _Cliente
 from tests.unit.apoio_a_linha_sem_aparelho_fica_a_direita_do_parear import no_webkit
 from tests.unit.apoio_a_linha_sem_aparelho_fica_a_direita_do_parear import pagina_fresca  # noqa: F401
 import contextlib
@@ -69,249 +71,139 @@ import random
 import socket
 import struct
 import tempfile
-from hefesto_dualsense4unix.core.events import TOPICOS_DE_ESTADO
-from hefesto_dualsense4unix.core.events import EventTopic
-from hefesto_dualsense4unix.daemon.subsystems import identidade_do_jogo as ij
-from hefesto_dualsense4unix.daemon.subsystems import luz_do_mic as lm
-from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
-from hefesto_dualsense4unix.integrations import nivel_do_microfone as nm
-from hefesto_dualsense4unix.integrations import transiente_do_jogo as tj
-from hefesto_dualsense4unix.mods.manifesto import TOPICOS_DE_LEITURA
-from hefesto_dualsense4unix.mods.manifesto import permissao_valida
-from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO
-from hefesto_dualsense4unix.mods.porta import Apelidos
-from hefesto_dualsense4unix.mods.porta import Porta
-from collections.abc import Iterator
-from dataclasses import dataclass
-from dataclasses import field
+from hefesto_dualsense4unix.daemon.subsystems import (
+    identidade_do_jogo as ij, luz_do_mic as lm, tato_vivo as tv, vibracao_do_jogo as vj, tato_vivo,
+    hotkey, gamepad, luz_animada as luz, gamepad as gp, ouvido_do_usb, poll, mouse,
+    autoswitch as sub,
+)
+from hefesto_dualsense4unix.integrations import (
+    nivel_do_microfone as nm, transiente_do_jogo as tj, atalhos_dos_lancadores as atalhos,
+    censo_dos_lancadores as censo, prontuario_dos_jogos, leitor_do_estado as leitor,
+    tela_do_jogo as tj_e40, curas_da_casa as cc, storm_doctor as sd, hotkey_daemon, jogos_locais,
+    fora_do_servico, escada_de_rotas, radio_da_mesa, storm_doctor, classe_do_rumble as classes,
+)
+from hefesto_dualsense4unix.mods.porta import (
+    CODE_SEM_PERMISSAO, Apelidos, Porta, CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA,
+    estado_dos_acessorios, CODE_SEM_PONTE, CODE_TETO_CHEIO, EscritorDoServico, CODE_NAO_ESCREVEU,
+    EVENTO_DO_GESTO, _Credencial, CONEXOES_POR_FICHA, JANELA_DAS_RECUSAS_S,
+    TETO_DE_PEDIDOS_POR_SEGUNDO, CODE_INVALID_PARAMS as CODE_INVALID_PARAMS_E40,
+    APARELHOS_POR_SEGUNDO, o_jogo_escreve_no_servico, controles_no_servico,
+    estado_vazio_dos_acessorios, RecusaError, botoes_de_todo_controle_no_servico,
+    _estilo_do_catalogo, _Conexao, METODOS_DA_PORTA,
+)
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
-from hefesto_dualsense4unix.core.led_control import player_bitmask
+from hefesto_dualsense4unix.core.led_control import player_bitmask, cor_forte, player_slot_color
 from hefesto_dualsense4unix.daemon.protocolo_do_ipc import CODE_INVALID_PARAMS
 from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import dizer_a_vibracao
-from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import DEGRAU_DO_MEDIDOR
-from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import Ligacoes
-from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import VoltaDosAcessorios
-from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import lampadas_do_nivel
-from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import volta_de_producao
-from hefesto_dualsense4unix.mods.porta import CODE_O_JOGO_ESCREVE
-from hefesto_dualsense4unix.mods.porta import _FRASE_DO_MODO_QUE_CALA
-from hefesto_dualsense4unix.daemon.lifecycle import MODO_STEAM_INPUT
-from hefesto_dualsense4unix.mods.porta import estado_dos_acessorios
+from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import (
+    DEGRAU_DO_MEDIDOR, Ligacoes, VoltaDosAcessorios, lampadas_do_nivel, volta_de_producao,
+)
+from hefesto_dualsense4unix.daemon.lifecycle import MODO_STEAM_INPUT, DaemonConfig, MODO_NAVEGACAO
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
-from tests.unit.estilo_trazido_de_mentira import CHAVE
-from tests.unit.estilo_trazido_de_mentira import trazido
-from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores as atalhos
-from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-from hefesto_dualsense4unix.mods.manifesto import ALCANCE_DOS_ATALHOS
-from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa
+from tests.unit.estilo_trazido_de_mentira import (
+    CHAVE, trazido, DECLARADO, trazidos, ROTULO, esquecer,
+)
 import zlib
-from hefesto_dualsense4unix.mods import importados
-from hefesto_dualsense4unix.mods import meu_css
-from hefesto_dualsense4unix.mods import tema as tm
-from hefesto_dualsense4unix.core.trigger_effects import bloco_do_efeito
-from hefesto_dualsense4unix.core.trigger_effects import build_from_name
-from hefesto_dualsense4unix.mods.porta import CODE_SEM_PONTE
-from hefesto_dualsense4unix.mods.porta import CODE_TETO_CHEIO
-from hefesto_dualsense4unix.mods.porta import EscritorDoServico
+from hefesto_dualsense4unix.core.trigger_effects import bloco_do_efeito, build_from_name
 import itertools
 import subprocess
 import sys
-from hefesto_dualsense4unix.mods import supervisor as sup
-from hefesto_dualsense4unix.mods.supervisor import Supervisor
-from hefesto_dualsense4unix.utils import xdg_paths
+from hefesto_dualsense4unix.mods.supervisor import (
+    Supervisor, FALTA_O_BWRAP, _Vigiada, DIARIO_DA_MODIFICACAO,
+)
+from hefesto_dualsense4unix.utils import (
+    xdg_paths, maquina as mq, memoria_dos_controles as mc, session,
+)
 import tests.conftest as cf
-from tests.conftest import exigir_caixa_com_rede
-from tests.conftest import exigir_caixa_do_bwrap
+from tests.conftest import exigir_caixa_com_rede, exigir_caixa_do_bwrap, exigir_gi_real
 from typer.testing import CliRunner
-from hefesto_dualsense4unix.cli import cmd_mod
-from hefesto_dualsense4unix.mods.instalador import ler_estado
-from hefesto_dualsense4unix.mods.instalador import rodar_sem_caixa
-from hefesto_dualsense4unix.mods.supervisor import FALTA_O_BWRAP
-from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import _ate
-from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import _instalar_e_ligar
-from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import _pasta_do_mod
-from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import _relato
-from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import _supervisor
-from hefesto_dualsense4unix.mods.manifesto import aparelhos_do_sim
+from hefesto_dualsense4unix.cli import cmd_mod, cmd_doctor, cmd_mod as cm
+from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import (
+    _ate, _instalar_e_ligar, _pasta_do_mod, _relato, _supervisor, _manifesto,
+)
 from pydantic import ValidationError
 from hefesto_dualsense4unix.core.roteador_de_movimento import PESO_DA_MIRA
-from hefesto_dualsense4unix.daemon import ipc_rumble_policy as politica
-from hefesto_dualsense4unix.mods import de_fabrica_por_endereco as fabrica
+from hefesto_dualsense4unix.daemon import (
+    ipc_rumble_policy as politica, ganho_da_haptica, ipc_handlers,
+)
 from functools import partial
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
-from hefesto_dualsense4unix.daemon.ipc_handlers import CAMADA_DA_EXTENSAO
-from hefesto_dualsense4unix.daemon.subsystems import vibracao_do_jogo as vj
-from hefesto_dualsense4unix.mods import porta as porta_mod
-from hefesto_dualsense4unix.mods.porta import CODE_NAO_ESCREVEU
-from hefesto_dualsense4unix.profiles.schema import MODO_AUTOMATICO
-from hefesto_dualsense4unix.profiles.schema import MODO_PERSONALIZADO
-from hefesto_dualsense4unix.profiles.schema import MatchAny
-from hefesto_dualsense4unix.profiles.schema import Profile
-from hefesto_dualsense4unix.mods.instalador import _ESTADOS_VIVOS
-from hefesto_dualsense4unix.mods.manifesto import passa_pela_porta
-from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import _manifesto
+from hefesto_dualsense4unix.profiles.schema import (
+    MODO_AUTOMATICO, MODO_PERSONALIZADO, MatchAny, Profile, MatchCriteria,
+    PREFIXO_DO_MODO_DA_EXTENSAO, LedsConfig, extensao_do_modo, modo_que_vale, perfil_no_modo,
+    RumbleConfig, TriggersConfig,
+)
 from hefesto_dualsense4unix.cli.cmd_mod import app
 import ast
-from hefesto_dualsense4unix.interface import pacotes
-from hefesto_dualsense4unix.mods import manifesto as mf
-from hefesto_dualsense4unix.mods import porta as pt
-from tests.unit.apoio_os_acessorios_seguem_os_jogos_escolhidos import _daemon
-from tests.unit.apoio_os_acessorios_seguem_os_jogos_escolhidos import _store
-from tests.unit.apoio_os_acessorios_seguem_os_jogos_escolhidos import _tudo
-from tests.unit.apoio_a_porta_lista_os_controles import LER_CONEXAO
-from tests.unit.apoio_a_porta_lista_os_controles import UM
-from tests.unit.apoio_a_porta_lista_os_controles import _pedir_a_lista
-from tests.unit.apoio_a_porta_lista_os_controles import apelido
-from tests.unit.apoio_a_opcao_da_extensao_tem_dica_e_unidade import ARRANJO
-from tests.unit.apoio_a_opcao_da_extensao_tem_dica_e_unidade import AUTO
-from tests.unit.apoio_a_opcao_da_extensao_tem_dica_e_unidade import DA_JANELA
-from tests.unit.apoio_a_opcao_da_extensao_tem_dica_e_unidade import PAR
-from tests.unit.apoio_a_opcao_da_extensao_tem_dica_e_unidade import _faixa
+from tests.unit.apoio_os_acessorios_seguem_os_jogos_escolhidos import _daemon, _store, _tudo
+from tests.unit.apoio_a_porta_lista_os_controles import LER_CONEXAO, UM, _pedir_a_lista, apelido
+from tests.unit.apoio_a_opcao_da_extensao_tem_dica_e_unidade import (
+    ARRANJO, AUTO, DA_JANELA, PAR, _faixa,
+)
 import types
-from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import P1
-from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import P2
-from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import _porta_do_ao_vivo
-from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import _Relogio
-from hefesto_dualsense4unix.interface import controle_vivo as cv
-from hefesto_dualsense4unix.mods.manifesto import FRASE_DO_ESTADO_SEM_APARELHO
-from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import _Extensao
-from hefesto_dualsense4unix.mods import tema
-from hefesto_dualsense4unix.mods import retrato_do_tema as rt
 import inspect
 import stat
 import textwrap
-from collections.abc import Sequence
-from hefesto_dualsense4unix.core import roteador_de_movimento as roteador
-from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
-from hefesto_dualsense4unix.daemon.lifecycle import MODO_NAVEGACAO
-from hefesto_dualsense4unix.daemon.subsystems import tato_vivo
-from hefesto_dualsense4unix.integrations import prontuario_dos_jogos
-from hefesto_dualsense4unix.integrations.leitor_do_estado import ChavesDaMemoria
-from hefesto_dualsense4unix.integrations.leitor_do_estado import arquivo_das_chaves
+from hefesto_dualsense4unix.integrations.leitor_do_estado import ChavesDaMemoria, arquivo_das_chaves
 from hefesto_dualsense4unix.daemon.sensor_hub import SensorHub
-from tests.unit.apoio_a_porta_entrega_as_entradas_de_cada_controle import _drenar
-from tests.unit.apoio_a_porta_entrega_as_entradas_de_cada_controle import _Extensao as _ExtensaoE33
-from tests.unit.apoio_a_porta_entrega_as_entradas_de_cada_controle import _Relogio as _RelogioE33
-from tests.unit.apoio_o_movimento_chega_as_extensoes import MESAS
-from tests.unit.apoio_o_movimento_chega_as_extensoes import P2 as P2_E33
-from tests.unit.apoio_o_movimento_chega_as_extensoes import UNIQS
-from tests.unit.apoio_o_movimento_chega_as_extensoes import _hub_que_descobre
-from tests.unit.apoio_o_movimento_chega_as_extensoes import _Mesa
-from tests.unit.apoio_o_movimento_chega_as_extensoes import _porta as _porta_e33
-from collections.abc import Awaitable
+from tests.unit.apoio_a_porta_entrega_as_entradas_de_cada_controle import (
+    _drenar, _Extensao as _ExtensaoE33, _Relogio as _RelogioE33, _Extensao as _ExtensaoE39,
+    _Relogio as _RelogioE39,
+)
+from tests.unit.apoio_o_movimento_chega_as_extensoes import (
+    MESAS, P2 as P2_E33, UNIQS, _hub_que_descobre, _Mesa, _porta as _porta_e33,
+)
 from unittest.mock import MagicMock
 from pydualsense.enums import ConnectionType
-from pydualsense.pydualsense import DSAudio
-from pydualsense.pydualsense import DSLight
-from pydualsense.pydualsense import DSTrigger
-from hefesto_dualsense4unix.core import backend_pydualsense as bp
-from hefesto_dualsense4unix.core import trigger_effects as te
+from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
 from hefesto_dualsense4unix.core.controller import OutputSpec
 from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
 from hefesto_dualsense4unix.daemon.state_store import StateStore
-from hefesto_dualsense4unix.core import acoes_do_gesto as ag
-from hefesto_dualsense4unix.daemon.subsystems import hotkey
-from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
-from hefesto_dualsense4unix.mods.manifesto import gestos_das_extensoes
-from hefesto_dualsense4unix.mods.porta import EVENTO_DO_GESTO
-from hefesto_dualsense4unix.utils import maquina as mq
-from tests.unit.test_mouse_e_teclado import CONTROLES
-from tests.unit.test_mouse_e_teclado import _daemon_k18 as _daemon_e35
-from hefesto_dualsense4unix.integrations import leitor_do_estado as leitor
+from hefesto_dualsense4unix.interface.pacotes import (
+    a06_navegacao as a06, Contexto, a06_navegacao, a10_perfis, a13_mapa_do_controle as a13,
+    a07_lancadores, a09_sistema as a09,
+)
+from tests.unit.test_mouse_e_teclado import CONTROLES, _daemon_k18 as _daemon_e35
 from hefesto_dualsense4unix.integrations.receitas_de_ambiente import override_do_carregador
-from array import array
-from types import MappingProxyType
-from typing import cast
-from hefesto_dualsense4unix.daemon import ganho_da_haptica
-from hefesto_dualsense4unix.mods.porta import _Credencial
-from tests.unit import apoio_o_gatilho_toca_o_tipo_no_lado_dele as mesa_mod
-from tests.unit import apoio_o_servico_em_repouso_espera_quem_consome as repouso_mod
-from tests.unit.apoio_a_janela_da_extensao import _pela_porta
-from hefesto_dualsense4unix.mods import porta as modulo_da_porta
-from hefesto_dualsense4unix.mods.porta import CONEXOES_POR_FICHA
-from hefesto_dualsense4unix.mods.porta import JANELA_DAS_RECUSAS_S
-from hefesto_dualsense4unix.mods.porta import TETO_DE_PEDIDOS_POR_SEGUNDO
-from tests.unit.apoio_a_porta_entrega_as_entradas_de_cada_controle import _Extensao as _ExtensaoE39
-from tests.unit.apoio_a_porta_entrega_as_entradas_de_cada_controle import _Relogio as _RelogioE39
-from hefesto_dualsense4unix.integrations import tela_do_jogo as tj_e40
-from hefesto_dualsense4unix.mods.porta import CODE_INVALID_PARAMS as CODE_INVALID_PARAMS_E40
-from hefesto_dualsense4unix.integrations import curas_da_casa as cc
-from hefesto_dualsense4unix.integrations import storm_doctor as sd
 import hefesto_dualsense4unix
-from hefesto_dualsense4unix.mods.manifesto import API_DAS_MODIFICACOES
 import base64
 import hashlib
-from hefesto_dualsense4unix.mods import minisign
-from hefesto_dualsense4unix.mods import vitrine
 from hefesto_dualsense4unix.mods.minisign import AssinaturaRecusadaError
-from hefesto_dualsense4unix.mods.porta import APARELHOS_POR_SEGUNDO
 import selectors
-from typing import ClassVar
-from hefesto_dualsense4unix.core import o_dono_do_evento as ode
-from hefesto_dualsense4unix.core import ativacao_de_botao as ab_e48
-from hefesto_dualsense4unix.daemon.subsystems import gamepad
-from hefesto_dualsense4unix.daemon.subsystems.hotkey import start_hotkey_manager
-from hefesto_dualsense4unix.integrations import hotkey_daemon
-from hefesto_dualsense4unix.mods.instalador import Entrada
-from dataclasses import replace
-from hefesto_dualsense4unix.mods import porta
-from tests.unit import bluez_de_mentira as bm
-from tests.conftest import exigir_gi_real
-from hefesto_dualsense4unix.mods.instalador import frase_do_preparo
-from hefesto_dualsense4unix.mods.instalador import ler_o_diario_da_extensao
-from tests.unit.test_aba07_lancadores import _Ponte
-from hefesto_dualsense4unix.cli import cmd_doctor
-from hefesto_dualsense4unix.cli import cmd_mod as cm
-from tests.unit import test_aba07_lancadores as base
-from tests.unit.estilo_trazido_de_mentira import DECLARADO
-from tests.unit.estilo_trazido_de_mentira import trazidos
-from hefesto_dualsense4unix.interface.pacotes import Contexto
-from hefesto_dualsense4unix.interface.pacotes import a06_navegacao
-from hefesto_dualsense4unix.interface.pacotes import a10_perfis
-from hefesto_dualsense4unix.interface.pacotes import a13_mapa_do_controle as a13
-from hefesto_dualsense4unix.mods.manifesto import estilos_pedidos
-from hefesto_dualsense4unix.profiles import estilos_de_jogo
-from hefesto_dualsense4unix.profiles import loader
-from hefesto_dualsense4unix.profiles.schema import MatchCriteria
-from tests.unit.estilo_trazido_de_mentira import ROTULO
-from tests.unit.estilo_trazido_de_mentira import esquecer
+from hefesto_dualsense4unix.daemon.subsystems.hotkey import (
+    start_hotkey_manager, dizer_o_gesto_dos_acessorios, gestos_dos_acessorios_valem,
+)
+from hefesto_dualsense4unix.profiles import estilos_de_jogo, loader
 import importlib.util
 import signal
-from types import ModuleType
 from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT
-from hefesto_dualsense4unix.daemon.subsystems import luz_animada as luz
-from hefesto_dualsense4unix.mods.manifesto import modos_pedidos
-from hefesto_dualsense4unix.profiles.schema import PREFIXO_DO_MODO_DA_EXTENSAO
-from hefesto_dualsense4unix.profiles.schema import LedsConfig
-from hefesto_dualsense4unix.profiles.schema import extensao_do_modo
-from hefesto_dualsense4unix.profiles.schema import modo_que_vale
-from hefesto_dualsense4unix.profiles.schema import perfil_no_modo
-from hefesto_dualsense4unix.interface import monta
-from hefesto_dualsense4unix.profiles.loader import load_profile
-from hefesto_dualsense4unix.profiles.loader import save_profile
-from hefesto_dualsense4unix.profiles.schema import RumbleConfig
-from hefesto_dualsense4unix.profiles.schema import TriggersConfig
-from hefesto_dualsense4unix.mods.manifesto import FUNCOES_POR_PEDIDO
-from hefesto_dualsense4unix.mods.manifesto import NOME_DA_FUNCAO
-from hefesto_dualsense4unix.mods.manifesto import TOPICOS_DE_PUBLICACAO
+from hefesto_dualsense4unix.profiles.loader import load_profile, save_profile
 from html.parser import HTMLParser
-from hefesto_dualsense4unix.mods import porta as porta_das_extensoes
 from tests.unit.apoio_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import ENDERECO  # noqa: F401
 from tests.unit.apoio_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import MOD  # noqa: F401
 from tests.unit.apoio_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import VISTAS  # noqa: F401
 from tests.unit.apoio_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import pagina_fresca as pagina_fresca_e63  # noqa: F401
 from tests.unit.apoio_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import pecas_do_pareado  # noqa: F401
 from evdev import ecodes
-from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
-from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
-from hefesto_dualsense4unix.daemon.subsystems.coop import _SecondaryPlayer
-from hefesto_dualsense4unix.daemon.subsystems.hotkey import dizer_o_gesto_dos_acessorios
-from hefesto_dualsense4unix.daemon.subsystems.hotkey import gestos_dos_acessorios_valem
+from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager, _SecondaryPlayer
 from hefesto_dualsense4unix.daemon.subsystems.poll import observar_os_atalhos
 from hefesto_dualsense4unix.integrations.gestos_dos_acessorios import Opcoes
 from hefesto_dualsense4unix.integrations.hotkey_daemon import HotkeyManager
 from hefesto_dualsense4unix.integrations.uinput_gamepad import UinputGamepad
-from hefesto_dualsense4unix.mods.supervisor import _Vigiada
+from hefesto_dualsense4unix.app.actions.pecas_do_atualizador import REPO_DO_PRODUTO
+from hefesto_dualsense4unix.cli.app import app as raiz
+from hefesto_dualsense4unix.daemon.main import montar_a_configuracao
+from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
+from hefesto_dualsense4unix.daemon.subsystems.autoswitch import AnunciadorDoJogo
+from hefesto_dualsense4unix.daemon.subsystems.rumble import fixar_par
+from hefesto_dualsense4unix.integrations.steam_launch_options import WRAPPER_HOME_RELPATH
+from hefesto_dualsense4unix.profiles.manager import _controllers_to_specs
+from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
+from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
+import hefesto_dualsense4unix.app.ipc_bridge as ponte
+import structlog
+import threading
 
 
 _ate_e1, _chave, _git, _supervisor_e1 = _base._ate, _base._chave, _base._git, _base._supervisor
@@ -323,8 +215,7 @@ lar_e1 = _base.lar
 _O_FILHO = "import time\nwhile True:\n    time.sleep(1)\n"
 
 
-def _manifesto_e1(versao: str = "0.1.0", permissoes: tuple[str, ...] = ("ler:estado",),
-               **mais: Any) -> str:
+def _manifesto_e1(versao="0.1.0", permissoes=("ler:estado",), **mais):
     return json.dumps({
         "id": "exemplo", "nome": "Exemplo", "versao": versao,
         "api": ">=1,<3", "licenca": "MIT", "tipos": ["processo"],
@@ -334,7 +225,7 @@ def _manifesto_e1(versao: str = "0.1.0", permissoes: tuple[str, ...] = ("ler:est
     })
 
 
-def _publicar(origem: Path, versao: str, **mais: Any) -> str:
+def _publicar(origem, versao, **mais):
     (origem / "hefesto-mod.json").write_text(_manifesto_e1(versao, **mais), encoding="utf-8")
     _git(origem, "add", ".")
     _git(origem, "commit", "-q", "-m", f"a {versao}")
@@ -342,7 +233,7 @@ def _publicar(origem: Path, versao: str, **mais: Any) -> str:
 
 
 @pytest.fixture
-def remoto(curto: Path, lar_e1: Lugares) -> Path:
+def remoto(curto, lar_e1):
     origem = curto / "remoto" / "hefesto-mod-exemplo"
     origem.mkdir(parents=True)
     (origem / "mod.py").write_text(_O_FILHO, encoding="utf-8")
@@ -351,7 +242,7 @@ def remoto(curto: Path, lar_e1: Lugares) -> Path:
     return origem
 
 
-def _instalar_ligada(lar_e1: Lugares, origem: Path, **ajuste: Any) -> None:
+def _instalar_ligada(lar_e1, origem, **ajuste):
     instalar(f"file://{origem}", lugares=lar_e1)
     ligar("exemplo", permissoes_vistas=manifesto_instalado("exemplo", lugares=lar_e1).permissoes,
           lugares=lar_e1)
@@ -361,7 +252,7 @@ def _instalar_ligada(lar_e1: Lugares, origem: Path, **ajuste: Any) -> None:
     gravar_registro(lar_e1.registro, registro)
 
 
-def _supervisor_rapido(lar_e1: Lugares, **mais: Any) -> Any:
+def _supervisor_rapido(lar_e1, **mais):
     mais.setdefault("jogo_aberto", lambda: False)
     sup = _supervisor_e1(lar_e1, procurar_bwrap=False, intervalo_s=0.05, **mais)
     sup.piso_da_atualizacao_s = 0.0
@@ -369,22 +260,20 @@ def _supervisor_rapido(lar_e1: Lugares, **mais: Any) -> Any:
     return sup
 
 
-def _pid(sup: Any) -> int | None:
+def _pid(sup):
     estado = sup.estado_de("exemplo")
     return estado.pid if estado is not None else None
 
 
-def _rodando(sup: Any) -> bool:
+def _rodando(sup):
     estado = sup.estado_de("exemplo")
     return estado is not None and estado.estado == "rodando" and estado.pid is not None
 
 
-def test_o_commit_novo_do_remoto_se_instala_sozinho_e_a_viva_volta(
-    lar_e1: Lugares, remoto: Path
-) -> None:
+def test_o_commit_novo_do_remoto_se_instala_sozinho_e_a_viva_volta(lar_e1, remoto):
     _instalar_ligada(lar_e1, remoto, intervalo_da_atualizacao_s=0.2)
 
-    async def corrida() -> None:
+    async def corrida():
         sup = _supervisor_rapido(lar_e1)
         await sup.iniciar()
         try:
@@ -395,7 +284,7 @@ def test_o_commit_novo_do_remoto_se_instala_sozinho_e_a_viva_volta(
             await _ate_e1(lambda: _rodando(sup) and _pid(sup) != pid_velho)
             entrada = ler_registro(lar_e1.registro)["exemplo"]
             assert entrada.versao == "0.2.0" and entrada.ligada
-            assert entrada.intervalo_da_atualizacao_s == 0.2, "o intervalo da extensão se perdeu"
+            assert entrada.intervalo_da_atualizacao_s == 0.2
             assert entrada.versao_esperando == ""
             assert manifesto_instalado("exemplo", lugares=lar_e1).versao == "0.2.0"
         finally:
@@ -404,15 +293,13 @@ def test_o_commit_novo_do_remoto_se_instala_sozinho_e_a_viva_volta(
     asyncio.run(corrida())
 
 
-def test_a_chave_desligada_no_registro_nao_pergunta_ao_git(
-    lar_e1: Lugares, remoto: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_chave_desligada_no_registro_nao_pergunta_ao_git(lar_e1, remoto, monkeypatch):
     _instalar_ligada(lar_e1, remoto, atualiza_sozinha=False, intervalo_da_atualizacao_s=0.0)
-    perguntas: list[str] = []
+    perguntas = []
     monkeypatch.setattr(instalador, "perguntar_ao_remoto",
                         lambda e, r: perguntas.append(e) or instalador.RespostaDoRemoto(None))
 
-    async def corrida() -> None:
+    async def corrida():
         sup = _supervisor_rapido(lar_e1)
         await sup.iniciar()
         try:
@@ -427,12 +314,10 @@ def test_a_chave_desligada_no_registro_nao_pergunta_ao_git(
     asyncio.run(corrida())
 
 
-def test_a_versao_que_pede_permissao_nova_fica_esperando_o_atualizar(
-    lar_e1: Lugares, remoto: Path
-) -> None:
+def test_a_versao_que_pede_permissao_nova_fica_esperando_o_atualizar(lar_e1, remoto):
     _instalar_ligada(lar_e1, remoto, intervalo_da_atualizacao_s=0.1)
 
-    async def corrida() -> None:
+    async def corrida():
         sup = _supervisor_rapido(lar_e1)
         await sup.iniciar()
         try:
@@ -446,7 +331,7 @@ def test_a_versao_que_pede_permissao_nova_fica_esperando_o_atualizar(
             assert entrada.versao_esperando == "0.2.0" and entrada.ligada
             assert "rede:internet" in entrada.motivo_da_espera
             assert manifesto_instalado("exemplo", lugares=lar_e1).permissoes == ["ler:estado"]
-            assert _pid(sup) == pid, "a extensão viva foi parada sem trocar nada"
+            assert _pid(sup) == pid
         finally:
             await sup.parar()
 
@@ -458,8 +343,7 @@ def test_a_versao_que_pede_permissao_nova_fica_esperando_o_atualizar(
     assert entrada.versao == "0.2.0" and not entrada.ligada and entrada.versao_esperando == ""
 
 
-def _alcance(comandos: list[str], da_casa: int, para_a_casa: int, fixador: list[str],
-             fonte: str) -> dict[str, Any]:
+def _alcance(comandos, da_casa, para_a_casa, fixador, fonte):
     return {
         "tipos": ["processo", "lancador"],
         "permissoes": ["ler:estado", "lancador", "rede:local"],
@@ -482,8 +366,8 @@ _DE_ANTES = (["lutris"], 12345, 40000, ["python3", "fixar.py"], ".local/share/lu
     ({}, ""),
 ])
 def test_o_que_alarga_o_alcance_espera_o_atualizar_e_so_a_versao_passa(
-    lar_e1: Lugares, remoto: Path, mudanca: dict[int, Any], frase: str
-) -> None:
+    lar_e1, remoto, mudanca, frase
+):
     (remoto / "fixar.py").write_text("", encoding="utf-8")
     (remoto / "outro.py").write_text("", encoding="utf-8")
     antes = _alcance(*_DE_ANTES)
@@ -511,9 +395,7 @@ def test_o_que_alarga_o_alcance_espera_o_atualizar_e_so_a_versao_passa(
     assert entrada.alcances_aceitos == alcances_do_sim(novo)
 
 
-def test_a_ligada_antes_dos_alcances_se_atualiza_sozinha_sem_pedir_o_sim(
-    lar_e1: Lugares, remoto: Path
-) -> None:
+def test_a_ligada_antes_dos_alcances_se_atualiza_sozinha_sem_pedir_o_sim(lar_e1, remoto):
     (remoto / "fixar.py").write_text("", encoding="utf-8")
     _publicar(remoto, "0.1.0", **_alcance(*_DE_ANTES))
     instalar(f"file://{remoto}", lugares=lar_e1)
@@ -530,15 +412,13 @@ def test_a_ligada_antes_dos_alcances_se_atualiza_sozinha_sem_pedir_o_sim(
     assert entrada.alcances_aceitos == alcances_do_sim(manifesto_instalado("exemplo", lugares=lar_e1))
 
 
-def test_a_tag_oficial_que_deixa_de_conferir_com_a_chave_fica_esperando(
-    lar_e1: Lugares, curto: Path, remoto: Path
-) -> None:
+def test_a_tag_oficial_que_deixa_de_conferir_com_a_chave_fica_esperando(lar_e1, curto, remoto):
     if shutil.which("ssh-keygen") is None:
         pytest.skip("sem ssh-keygen")
     privada, chave_do_time = _chave(curto, "chave-do-time")
     outra, _linha = _chave(curto, "chave-de-outro")
 
-    def assinar(com: Path) -> None:
+    def assinar(com):
         _git(remoto, "-c", "gpg.format=ssh", "-c", f"user.signingkey={com}",
              "tag", "-f", "-s", "v1", "-m", "assinada")
 
@@ -560,9 +440,7 @@ def test_a_tag_oficial_que_deixa_de_conferir_com_a_chave_fica_esperando(
     assert feito.trocou and feito.entrada.origem == "oficial" and feito.entrada.versao == "0.2.0"
 
 
-def test_a_origem_local_nunca_se_atualiza_sozinha(
-    lar_e1: Lugares, curto: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_origem_local_nunca_se_atualiza_sozinha(lar_e1, curto, monkeypatch):
     pasta = curto / "pasta-do-mod"
     pasta.mkdir()
     (pasta / "mod.py").write_text(_O_FILHO, encoding="utf-8")
@@ -572,7 +450,7 @@ def test_a_origem_local_nunca_se_atualiza_sozinha(
     registro["exemplo"].intervalo_da_atualizacao_s = 0.0
     gravar_registro(lar_e1.registro, registro)
 
-    def nunca(*_a: Any) -> None:
+    def nunca(*_a):
         raise AssertionError("a origem local perguntou ao git")
 
     monkeypatch.setattr(instalador, "perguntar_ao_remoto", nunca)
@@ -581,20 +459,18 @@ def test_a_origem_local_nunca_se_atualiza_sozinha(
         atualizar("exemplo", lugares=lar_e1, sozinha=True)
     sup = _supervisor_rapido(lar_e1)
 
-    async def uma_volta() -> None:
+    async def uma_volta():
         await sup.reconciliar()
         assert "exemplo" in sup._registro_lido
         sup._talvez_atualizar()
         aberta = sup._atualizando is not None
         await sup.parar()
-        assert not aberta, "a origem local abriu uma conferência"
+        assert not aberta
 
     asyncio.run(uma_volta())
 
 
-def test_sem_rede_a_extensao_viva_fica_e_o_supervisor_segue(
-    lar_e1: Lugares, remoto: Path
-) -> None:
+def test_sem_rede_a_extensao_viva_fica_e_o_supervisor_segue(lar_e1, remoto):
     _instalar_ligada(lar_e1, remoto, intervalo_da_atualizacao_s=0.1)
     shutil.rmtree(remoto)
     entrada = ler_registro(lar_e1.registro)["exemplo"]
@@ -602,7 +478,7 @@ def test_sem_rede_a_extensao_viva_fica_e_o_supervisor_segue(
     with pytest.raises(InstalacaoRecusadaError, match="não respondeu"):
         commit_novo(entrada)
 
-    async def corrida() -> None:
+    async def corrida():
         sup = _supervisor_rapido(lar_e1)
         antes = ler_registro(lar_e1.registro)["exemplo"]
         await sup.iniciar()
@@ -610,7 +486,7 @@ def test_sem_rede_a_extensao_viva_fica_e_o_supervisor_segue(
             await _ate_e1(lambda: _rodando(sup))
             pid = _pid(sup)
             await asyncio.sleep(0.6)
-            assert sup._laco is not None and not sup._laco.done(), "a vigia caiu sem rede"
+            assert sup._laco is not None and not sup._laco.done()
             assert _rodando(sup) and _pid(sup) == pid
             assert ler_registro(lar_e1.registro)["exemplo"] == antes
         finally:
@@ -619,9 +495,8 @@ def test_sem_rede_a_extensao_viva_fica_e_o_supervisor_segue(
     asyncio.run(corrida())
 
 
-def test_a_linha_da_extensao_diz_a_versao_que_espera_o_atualizar() -> None:
+def test_a_linha_da_extensao_diz_a_versao_que_espera_o_atualizar():
     from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
-    from hefesto_dualsense4unix.mods.instalador import Entrada
 
     entrada = Entrada(id="exemplo", nome="Exemplo", versao="0.1.0", origem="comunidade",
                       endereco="file:///nada", versao_esperando="0.2.0",
@@ -633,9 +508,8 @@ def test_a_linha_da_extensao_diz_a_versao_que_espera_o_atualizar() -> None:
     assert a07._extensao_de(a07._Instalada(entrada=entrada, manifesto=None)).versao == "0.1.0"
 
 
-def test_o_intervalo_de_fabrica_e_de_seis_horas_e_o_piso_de_um_minuto() -> None:
+def test_o_intervalo_de_fabrica_e_de_seis_horas_e_o_piso_de_um_minuto():
     from hefesto_dualsense4unix.mods import supervisor
-    from hefesto_dualsense4unix.mods.instalador import Entrada
 
     entrada = Entrada(id="exemplo", nome="Exemplo", versao="0.1.0", origem="comunidade",
                       endereco="file:///nada")
@@ -644,12 +518,10 @@ def test_o_intervalo_de_fabrica_e_de_seis_horas_e_o_piso_de_um_minuto() -> None:
     assert supervisor.ESPERA_DEPOIS_DA_FALHA_S == 600.0
 
 
-def test_o_git_que_nao_roda_e_recusa_com_o_motivo(
-    lar_e1: Lugares, remoto: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_git_que_nao_roda_e_recusa_com_o_motivo(lar_e1, remoto, monkeypatch):
     _instalar_ligada(lar_e1, remoto)
 
-    def sem_git(*_a: Any, **_k: Any) -> None:
+    def sem_git(*_a, **_k):
         raise FileNotFoundError("git")
 
     monkeypatch.setattr(instalador.subprocess, "run", sem_git)
@@ -659,11 +531,11 @@ def test_o_git_que_nao_roda_e_recusa_com_o_motivo(
         commit_novo(ler_registro(lar_e1.registro)["exemplo"])
 
 
-def test_o_registro_ilegivel_nao_abre_conferencia(lar_e1: Lugares, remoto: Path) -> None:
+def test_o_registro_ilegivel_nao_abre_conferencia(lar_e1, remoto):
     _instalar_ligada(lar_e1, remoto, intervalo_da_atualizacao_s=0.0)
     sup = _supervisor_rapido(lar_e1)
 
-    async def uma_volta() -> None:
+    async def uma_volta():
         await sup.reconciliar()
         lar_e1.registro.write_text("{ torto", encoding="utf-8")
         lar_e1.registro.with_name(lar_e1.registro.name + instalador.SUFIXO_DA_COPIA).unlink(
@@ -672,7 +544,7 @@ def test_o_registro_ilegivel_nao_abre_conferencia(lar_e1: Lugares, remoto: Path)
         sup._talvez_atualizar()
         aberta = sup._atualizando is not None
         await sup.parar()
-        assert not aberta, "o registro torto abriu uma conferência"
+        assert not aberta
 
     asyncio.run(uma_volta())
 
@@ -700,30 +572,28 @@ _ESTAVEL_UMA_VEZ = (
 _ESPERAS_CURTAS = (0.0, 0.0, 0.0)
 
 
-def _publicar_com(origem: Path, versao: str, corpo: str) -> str:
+def _publicar_com(origem, versao, corpo):
     (origem / "mod.py").write_text(corpo, encoding="utf-8")
     return _publicar_e2(origem, versao)
 
 
-def test_com_jogo_aberto_a_atualizacao_sozinha_espera_e_sem_jogo_abre(
-    lar_e1: Lugares, remoto: Path
-) -> None:
+def test_com_jogo_aberto_a_atualizacao_sozinha_espera_e_sem_jogo_abre(lar_e1, remoto):
     _instalar_ligada_e2(lar_e1, remoto, intervalo_da_atualizacao_s=0.0)
     com_jogo = [True]
     sup = _supervisor_rapido(lar_e1, jogo_aberto=lambda: com_jogo[0])
 
-    async def corrida() -> None:
+    async def corrida():
         await sup.reconciliar()
         try:
             await _ate_e2(lambda: _rodando_e2(sup))
             _publicar_e2(remoto, "0.2.0")
             sup._talvez_atualizar()
             assert sup._atualizando is not None
-            assert await sup._atualizando is False, "a atualização trocou com jogo aberto"
+            assert await sup._atualizando is False
             assert ler_registro(lar_e1.registro)["exemplo"].versao == "0.1.0"
             com_jogo[0] = False
             sup._talvez_atualizar()
-            assert sup._atualizando is not None, "sem jogo, a atualização não abriu"
+            assert sup._atualizando is not None
             assert await sup._atualizando is True
             assert ler_registro(lar_e1.registro)["exemplo"].versao == "0.2.0"
         finally:
@@ -732,17 +602,17 @@ def test_com_jogo_aberto_a_atualizacao_sozinha_espera_e_sem_jogo_abre(
     asyncio.run(corrida())
 
 
-def test_so_a_extensao_com_processo_espera_o_jogo(lar_e1: Lugares, remoto: Path) -> None:
+def test_so_a_extensao_com_processo_espera_o_jogo(lar_e1, remoto):
     _instalar_ligada_e2(lar_e1, remoto, ligada=False, intervalo_da_atualizacao_s=0.0)
     sup = _supervisor_rapido(lar_e1, jogo_aberto=lambda: True)
 
-    async def corrida() -> None:
+    async def corrida():
         await sup.reconciliar()
         try:
             _publicar_e2(remoto, "0.2.0")
             sup._talvez_atualizar()
             assert sup._atualizando is not None
-            assert await sup._atualizando is True, "a extensão sem processo esperou o jogo"
+            assert await sup._atualizando is True
             assert ler_registro(lar_e1.registro)["exemplo"].versao == "0.2.0"
         finally:
             await sup.parar()
@@ -750,14 +620,12 @@ def test_so_a_extensao_com_processo_espera_o_jogo(lar_e1: Lugares, remoto: Path)
     asyncio.run(corrida())
 
 
-def test_a_versao_nova_que_cai_ao_abrir_volta_para_a_anterior(
-    lar_e1: Lugares, remoto: Path
-) -> None:
+def test_a_versao_nova_que_cai_ao_abrir_volta_para_a_anterior(lar_e1, remoto):
     _instalar_ligada_e2(lar_e1, remoto, intervalo_da_atualizacao_s=0.2)
     antiga = ler_registro(lar_e1.registro)["exemplo"].commit
     sup = _supervisor_rapido(lar_e1, esperas=_ESPERAS_CURTAS, jogo_aberto=lambda: False)
 
-    async def corrida() -> None:
+    async def corrida():
         await sup.iniciar()
         try:
             await _ate_e2(lambda: _rodando_e2(sup))
@@ -773,7 +641,7 @@ def test_a_versao_nova_que_cai_ao_abrir_volta_para_a_anterior(
             assert manifesto_instalado("exemplo", lugares=lar_e1).versao == "0.1.0"
             assert "sys.exit" not in (lar_e1.codigo / "exemplo" / "mod.py").read_text("utf-8")
             assert not (lar_e1.codigo / ".exemplo.anterior").exists()
-            assert commit_novo(entrada) is None, "o commit que caiu voltou a ser oferecido"
+            assert commit_novo(entrada) is None
             await asyncio.sleep(0.6)
             assert ler_registro(lar_e1.registro)["exemplo"].versao == "0.1.0"
         finally:
@@ -782,14 +650,12 @@ def test_a_versao_nova_que_cai_ao_abrir_volta_para_a_anterior(
     asyncio.run(corrida())
 
 
-def test_a_versao_que_ficou_estavel_nao_volta_quando_cai_depois(
-    lar_e1: Lugares, remoto: Path
-) -> None:
+def test_a_versao_que_ficou_estavel_nao_volta_quando_cai_depois(lar_e1, remoto):
     _instalar_ligada_e2(lar_e1, remoto, intervalo_da_atualizacao_s=0.2)
     sup = _supervisor_rapido(
         lar_e1, esperas=_ESPERAS_CURTAS, estavel_s=0.4, jogo_aberto=lambda: False)
 
-    async def corrida() -> None:
+    async def corrida():
         await sup.iniciar()
         try:
             await _ate_e2(lambda: _rodando_e2(sup))
@@ -816,9 +682,7 @@ _ACEITE_DA_NOVA = {
 }
 
 
-def _atualizar_e_dar_o_sim_a_nova(
-    lar_e1: Lugares, remoto: Path
-) -> tuple[dict[str, object], str]:
+def _atualizar_e_dar_o_sim_a_nova(lar_e1, remoto):
     _instalar_ligada_e2(lar_e1, remoto, ligada=False)
     antes = ler_registro(lar_e1.registro)["exemplo"].model_dump()
     nova = _publicar_e2(remoto, "0.2.0")
@@ -830,9 +694,7 @@ def _atualizar_e_dar_o_sim_a_nova(
     return {campo: antes[campo] for campo in _ACEITE_DA_NOVA}, nova
 
 
-def test_a_volta_devolve_o_aceite_que_valia_na_versao_guardada(
-    lar_e1: Lugares, remoto: Path
-) -> None:
+def test_a_volta_devolve_o_aceite_que_valia_na_versao_guardada(lar_e1, remoto):
     de_antes, nova = _atualizar_e_dar_o_sim_a_nova(lar_e1, remoto)
     assert de_antes != _ACEITE_DA_NOVA
     devolvida = instalador.voltar_para_a_anterior(lar_e1, "exemplo", nova)
@@ -842,7 +704,7 @@ def test_a_volta_devolve_o_aceite_que_valia_na_versao_guardada(
     assert gravada.aceite_anterior is None
 
 
-def test_a_versao_provada_guarda_o_aceite_de_antes(lar_e1: Lugares, remoto: Path) -> None:
+def test_a_versao_provada_guarda_o_aceite_de_antes(lar_e1, remoto):
     _de_antes, nova = _atualizar_e_dar_o_sim_a_nova(lar_e1, remoto)
     assert ler_registro(lar_e1.registro)["exemplo"].aceite_anterior is not None
     instalador.dar_por_provada(lar_e1, "exemplo", nova)
@@ -851,7 +713,7 @@ def test_a_versao_provada_guarda_o_aceite_de_antes(lar_e1: Lugares, remoto: Path
     assert {campo: getattr(gravada, campo) for campo in _ACEITE_DA_NOVA} == _ACEITE_DA_NOVA
 
 
-def test_a_guarda_e_uma_so_e_sai_com_a_remocao(lar_e1: Lugares, remoto: Path) -> None:
+def test_a_guarda_e_uma_so_e_sai_com_a_remocao(lar_e1, remoto):
     _instalar_ligada_e2(lar_e1, remoto, ligada=False)
     primeira = ler_registro(lar_e1.registro)["exemplo"].commit
     segunda = _publicar_e2(remoto, "0.2.0")
@@ -886,7 +748,7 @@ _PREPARAR = ["sh", "prepara.sh"]
 
 
 @pytest.fixture
-def lar_e3(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
+def lar_e3(tmp_path, monkeypatch):
     casa, execucao = tmp_path / "casa", tmp_path / "run"
     for pasta in (casa, execucao):
         pasta.mkdir(mode=0o700)
@@ -898,14 +760,14 @@ def lar_e3(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
     monkeypatch.setenv("SEGREDO_DA_SESSAO", "nao-vaza")
     lugares = Lugares.do_xdg()
     for caminho in (lugares.codigo, lugares.dados, lugares.registro, lugares.estado):
-        assert str(caminho).startswith(str(tmp_path)), caminho
+        assert str(caminho).startswith(str(tmp_path))
     return lugares
 
 
-def _fonte_e3(base: Path, versao: str = "0.1.0", modo: str = "fica", **mais: Any) -> Path:
+def _fonte_e3(base, versao="0.1.0", modo="fica", **mais):
     pasta = base / "fonte-exemplo"
     pasta.mkdir(parents=True, exist_ok=True)
-    corpo: dict[str, Any] = {
+    corpo = {
         "id": "exemplo", "nome": "Exemplo", "versao": versao,
         "api": ">=1,<3", "licenca": "MIT", "tipos": ["processo"],
         "processo": {"executar": ["python3", "mod.py"]},
@@ -921,15 +783,15 @@ def _fonte_e3(base: Path, versao: str = "0.1.0", modo: str = "fica", **mais: Any
     return pasta
 
 
-def _preparado(lar_e3: Lugares) -> Path:
+def _preparado(lar_e3):
     return lar_e3.dados / "exemplo" / "preparado"
 
 
-def _entrada(lar_e3: Lugares) -> instalador.Entrada:
+def _entrada(lar_e3):
     return ler_registro(lar_e3.registro)["exemplo"]
 
 
-def _ligar(lar_e3: Lugares, aviso: str = "") -> instalador.Entrada:
+def _ligar(lar_e3, aviso=""):
     vistas = manifesto_instalado("exemplo", lugares=lar_e3).permissoes
     return ligar("exemplo", permissoes_vistas=vistas, aviso_visto=aviso, lugares=lar_e3)
 
@@ -940,28 +802,26 @@ def _ligar(lar_e3: Lugares, aviso: str = "") -> instalador.Entrada:
     (["../fora.sh"], "fora da pasta"),
     (["  "], "começa vazio"),
 ])
-def test_o_preparar_fora_da_pasta_e_recusado(
-    tmp_path: Path, preparar: list[str], pedaco: str
-) -> None:
+def test_o_preparar_fora_da_pasta_e_recusado(tmp_path, preparar, pedaco):
     with pytest.raises(ManifestoRecusadoError, match=pedaco):
         ler_manifesto(_fonte_e3(tmp_path, preparar=preparar))
 
 
-def test_o_manifesto_sem_preparar_segue_valendo(tmp_path: Path) -> None:
+def test_o_manifesto_sem_preparar_segue_valendo(tmp_path):
     assert ler_manifesto(_fonte_e3(tmp_path, preparar=None)).preparar is None
 
 
-def test_o_preparo_roda_fora_da_caixa_como_quem_usa(lar_e3: Lugares, tmp_path: Path) -> None:
+def test_o_preparo_roda_fora_da_caixa_como_quem_usa(lar_e3, tmp_path):
     instalar(str(_fonte_e3(tmp_path)), lugares=lar_e3)
     feito = _ligar(lar_e3)
 
     casa, pasta = _preparado(lar_e3).read_text(encoding="utf-8").splitlines()
-    assert casa == os.environ["HOME"], "o preparo roda na casa de quem usa, não na caixa"
-    assert Path(pasta) == lar_e3.codigo / "exemplo", "a pasta de trabalho é a do código"
+    assert casa == os.environ["HOME"]
+    assert Path(pasta) == lar_e3.codigo / "exemplo"
     ambiente = (lar_e3.dados / "exemplo" / "ambiente").read_text(encoding="utf-8")
     assert f"HEFESTO_MOD_DADOS={lar_e3.dados / 'exemplo'}" in ambiente.splitlines()
     assert "HEFESTO_MOD_ID=exemplo" in ambiente.splitlines()
-    assert "SEGREDO_DA_SESSAO" not in ambiente, "o preparo não herda a sessão inteira"
+    assert "SEGREDO_DA_SESSAO" not in ambiente
     diario = lar_e3.pasta_do_diario("exemplo") / DIARIO_DO_PREPARO
     assert "preparando" in diario.read_text(encoding="utf-8")
     entrada = _entrada(lar_e3)
@@ -969,18 +829,16 @@ def test_o_preparo_roda_fora_da_caixa_como_quem_usa(lar_e3: Lugares, tmp_path: P
     assert entrada.preparo_aceito == _PREPARAR and entrada.motivo_do_preparo == ""
 
 
-def test_a_primeira_instalacao_deixa_o_preparo_para_o_ligar(lar_e3: Lugares, tmp_path: Path) -> None:
+def test_a_primeira_instalacao_deixa_o_preparo_para_o_ligar(lar_e3, tmp_path):
     instalar(str(_fonte_e3(tmp_path)), lugares=lar_e3)
-    assert not _preparado(lar_e3).exists(), "o preparo rodou na instalação, antes do «sim»"
+    assert not _preparado(lar_e3).exists()
     entrada = _entrada(lar_e3)
     assert not entrada.ligada and entrada.preparada_em == "" and entrada.preparo_aceito == []
     instalar(str(_fonte_e3(tmp_path, versao="1.1.0")), lugares=lar_e3)
-    assert not _preparado(lar_e3).exists(), "atualizar a desligada rodou o preparo antes do «sim»"
+    assert not _preparado(lar_e3).exists()
 
 
-def test_atualizar_para_a_versao_nova_roda_o_preparo_de_novo(
-    lar_e3: Lugares, tmp_path: Path
-) -> None:
+def test_atualizar_para_a_versao_nova_roda_o_preparo_de_novo(lar_e3, tmp_path):
     fonte = _fonte_e3(tmp_path)
     instalar(str(fonte), lugares=lar_e3)
     _ligar(lar_e3)
@@ -989,16 +847,14 @@ def test_atualizar_para_a_versao_nova_roda_o_preparo_de_novo(
     _fonte_e3(tmp_path, versao="0.2.0")
     feito = atualizar("exemplo", lugares=lar_e3)
 
-    assert _preparado(lar_e3).is_file(), "atualizar não rodou o preparo"
+    assert _preparado(lar_e3).is_file()
     entrada = _entrada(lar_e3)
     assert feito.entrada.versao == entrada.versao == "0.2.0"
-    assert entrada.ligada, "a que seguia ligada volta ligada depois do preparo"
+    assert entrada.ligada
     assert entrada.preparada_em == entrada.instalada_em
 
 
-def test_o_preparo_que_falha_deixa_a_extensao_desligada_com_o_motivo(
-    lar_e3: Lugares, tmp_path: Path
-) -> None:
+def test_o_preparo_que_falha_deixa_a_extensao_desligada_com_o_motivo(lar_e3, tmp_path):
     fonte = _fonte_e3(tmp_path)
     instalar(str(fonte), lugares=lar_e3)
     _ligar(lar_e3)
@@ -1009,8 +865,8 @@ def test_o_preparo_que_falha_deixa_a_extensao_desligada_com_o_motivo(
 
     assert "ficou desligada" in recusa.value.frase
     entrada = _entrada(lar_e3)
-    assert entrada.versao == "0.2.0", "a extensão fica instalada"
-    assert not entrada.ligada, "a extensão nunca liga sem o que precisa"
+    assert entrada.versao == "0.2.0"
+    assert not entrada.ligada
     assert "código 3" in entrada.motivo_do_preparo and entrada.preparada_em == ""
 
     with pytest.raises(InstalacaoRecusadaError, match="faltou a rede"):
@@ -1022,9 +878,7 @@ def test_o_preparo_que_falha_deixa_a_extensao_desligada_com_o_motivo(
     assert entrada.ligada and entrada.motivo_do_preparo == "" and _preparado(lar_e3).is_file()
 
 
-def test_o_preparo_novo_numa_atualizacao_sozinha_espera_o_atualizar(
-    lar_e3: Lugares, tmp_path: Path
-) -> None:
+def test_o_preparo_novo_numa_atualizacao_sozinha_espera_o_atualizar(lar_e3, tmp_path):
     fonte = _fonte_e3(tmp_path, preparar=None)
     instalar(str(fonte), lugares=lar_e3)
     _ligar(lar_e3)
@@ -1037,7 +891,7 @@ def test_o_preparo_novo_numa_atualizacao_sozinha_espera_o_atualizar(
     assert entrada.versao == "0.1.0" and entrada.ligada
     assert entrada.versao_esperando == "0.2.0"
     assert entrada.motivo_da_espera == "A versão 0.2.0 traz um preparo novo."
-    assert not _preparado(lar_e3).exists(), "o preparo novo rodou sem o «sim»"
+    assert not _preparado(lar_e3).exists()
 
     atualizar("exemplo", lugares=lar_e3)
     entrada = _entrada(lar_e3)
@@ -1049,13 +903,11 @@ def test_o_preparo_novo_numa_atualizacao_sozinha_espera_o_atualizar(
     assert not _preparado(lar_e3).exists() and _entrada(lar_e3).versao_esperando == "0.3.0"
 
 
-def test_o_preparo_espera_o_aviso_e_as_permissoes_e_roda_no_ligar(
-    lar_e3: Lugares, tmp_path: Path
-) -> None:
+def test_o_preparo_espera_o_aviso_e_as_permissoes_e_roda_no_ligar(lar_e3, tmp_path):
     aviso = "Conteúdo de teste."
     instalar(str(_fonte_e3(tmp_path, aviso=aviso, permissoes=["ler:estado"])), lugares=lar_e3)
 
-    assert not _preparado(lar_e3).exists(), "o preparo rodou antes do «sim»"
+    assert not _preparado(lar_e3).exists()
     assert not _entrada(lar_e3).ligada and _entrada(lar_e3).preparada_em == ""
 
     _ligar(lar_e3, aviso=aviso)
@@ -1064,9 +916,7 @@ def test_o_preparo_espera_o_aviso_e_as_permissoes_e_roda_no_ligar(
     assert entrada.preparada_em == entrada.instalada_em
 
 
-def test_o_preparo_que_passa_do_prazo_e_parado_pelo_pid(
-    lar_e3: Lugares, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_preparo_que_passa_do_prazo_e_parado_pelo_pid(lar_e3, tmp_path, monkeypatch):
     monkeypatch.setattr(instalador, "PRAZO_DO_PREPARO_S", 0.5)
     instalar(str(_fonte_e3(tmp_path, modo="demora")), lugares=lar_e3)
     with pytest.raises(InstalacaoRecusadaError, match="passou de"):
@@ -1076,11 +926,11 @@ def test_o_preparo_que_passa_do_prazo_e_parado_pelo_pid(
     fim = time.monotonic() + 5.0
     while time.monotonic() < fim and Path(f"/proc/{pid}").exists():
         time.sleep(instalador.CADENCIA_DA_ESPERA_S)
-    assert not Path(f"/proc/{pid}").exists(), "o preparo passou do prazo e ficou vivo"
+    assert not Path(f"/proc/{pid}").exists()
     assert not _entrada(lar_e3).ligada
 
 
-def test_o_manifesto_com_as_tres_pecas_valida() -> None:
+def test_o_manifesto_com_as_tres_pecas_valida():
     m = Manifesto.model_validate(_manifesto_e4(**_pecas()))
     assert [a.id for a in m.acoes] == ["parear"]
     assert m.aparelhos_acoes is not None and m.aparelhos_acoes.grupo == "Aparelhos"
@@ -1104,25 +954,24 @@ def test_o_manifesto_com_as_tres_pecas_valida() -> None:
     (lambda d: d["acoes"][0].update(icone="foguete"),
      "acoes.0.icone"),
 ])
-def test_o_manifesto_torto_e_recusado_com_a_frase(
-        tmp_path: pathlib.Path, mexer: Any, frase: str) -> None:
+def test_o_manifesto_torto_e_recusado_com_a_frase(tmp_path, mexer, frase):
     bruto = _manifesto_e4(**_pecas())
     mexer(bruto)
     (tmp_path / "hefesto-mod.json").write_text(json.dumps(bruto), encoding="utf-8")
     with pytest.raises(ManifestoRecusadoError) as recusa:
         ler_manifesto(tmp_path)
-    assert frase in recusa.value.frase, recusa.value.frase
+    assert frase in recusa.value.frase
 
 
-def test_a_acao_chega_so_a_extensao_do_usuario(curto: pathlib.Path) -> None:
-    async def corrida() -> None:
+def test_a_acao_chega_so_a_extensao_do_usuario(curto):
+    async def corrida():
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         b = await _entrar(curto, "ficha-b", {"ligado": True})
         try:
             assert porta.acao("acessorios", "parear") is True
             chegou = await asyncio.to_thread(a.esperar_evento, 2.0)
-            assert chegou is not None, "a extensão dona não recebeu a ação"
+            assert chegou is not None
             assert chegou["params"]["nome"] == "extensao.acao"
             assert chegou["params"]["dados"] == {"mod": "acessorios",
                                                  "acao": "parear",
@@ -1132,7 +981,7 @@ def test_a_acao_chega_so_a_extensao_do_usuario(curto: pathlib.Path) -> None:
             assert chave is not None and chave["params"]["dados"]["alvo"] == "ap-2"
             assert chave["params"]["dados"]["valor"] is False
             vazou = await asyncio.to_thread(b.esperar_evento, 0.4)
-            assert vazou is None, f"a outra extensão recebeu a ação: {vazou}"
+            assert vazou is None
             assert porta.acao("ninguem", "parear") is False
         finally:
             a.fechar()
@@ -1142,27 +991,27 @@ def test_a_acao_chega_so_a_extensao_do_usuario(curto: pathlib.Path) -> None:
     asyncio.run(corrida())
 
 
-def _instalada(lugares: Any, **extra: Any) -> None:
+def _instalada(lugares, **extra):
     pasta = lugares.codigo / "toque"
     pasta.mkdir(parents=True)
     (pasta / "hefesto-mod.json").write_text(json.dumps(_manifesto_e4(**extra)), encoding="utf-8")
 
 
-def test_o_ipc_da_acao_so_leva_o_que_o_manifesto_declara(lar: Any) -> None:
+def test_o_ipc_da_acao_so_leva_o_que_o_manifesto_declara(lar):
     _instalada(lar, **_pecas())
-    enviadas: list[tuple[Any, ...]] = []
+    enviadas = []
 
-    def acao(mod: str, acao: str, *, alvo: str | None = None, valor: bool | None = None) -> bool:
+    def acao(mod, acao, *, alvo=None, valor=None):
         enviadas.append((mod, acao, alvo, valor))
         return True
 
     sup = SimpleNamespace(lugares=lar, porta=SimpleNamespace(acao=acao))
     servico = _servico(sup)
 
-    def pedir(**params: Any) -> Any:
+    def pedir(**params):
         return asyncio.run(IpcHandlersMixin._handle_mods_acao(servico, {"mod": "toque", **params}))
 
-    def arrastar(**params: Any) -> Any:
+    def arrastar(**params):
         return asyncio.run(IpcHandlersMixin._handle_mods_livre(servico, {"mod": "toque", **params}))
 
     assert pedir(acao="parear") == {"enviada": True}
@@ -1176,10 +1025,10 @@ def test_o_ipc_da_acao_so_leva_o_que_o_manifesto_declara(lar: Any) -> None:
         pedir(acao="parear", alvo="ap-1")
     with pytest.raises(ValueError, match="alvo"):
         pedir(acao="testar", alvo="x" * 41)
-    assert len(enviadas) == 3, "um pedido recusado chegou à porta"
-    arrastou: list[tuple[Any, ...]] = []
+    assert len(enviadas) == 3
+    arrastou = []
 
-    def livre(mod: str, i: str, v: float, *, soltou: bool) -> bool:
+    def livre(mod, i, v, *, soltou):
         arrastou.append((mod, i, v, soltou))
         return True
 
@@ -1195,55 +1044,49 @@ def test_o_ipc_da_acao_so_leva_o_que_o_manifesto_declara(lar: Any) -> None:
     assert sem == {"enviada": False}
 
 
-def _data_v_do_testar(html: str, alvo: str) -> str:
-    import re
-
+def _data_v_do_testar(html, alvo):
     cartao = re.search(rf'data-alvo="{alvo}".*?(?=data-alvo="|$)', html, re.S)
-    assert cartao, f"o aparelho {alvo} não tem cartão nem linha"
+    assert cartao
     botao = re.search(r'data-gesto="acao-da-modificacao" data-v="([^"]+:testar[^"]*)"',
                       cartao.group(0))
-    assert botao, f"o aparelho {alvo} não tem o botão Testar"
+    assert botao
     return botao.group(1)
 
 
 @pytest.mark.parametrize("onde", ["aba", "coluna"])
 @pytest.mark.parametrize("n", [1, 2, 3, 4])
-def test_quatro_aparelhos_viram_quatro_linhas_e_o_testar_leva_o_alvo(
-        janela: Any, ctx: Any, onde: str, n: int) -> None:
+def test_quatro_aparelhos_viram_quatro_linhas_e_o_testar_leva_o_alvo(janela, ctx, onde, n):
     a07, instalar, abrir = janela
     instalar(**_pecas(grupo="Aparelhos" if onde == "aba" else None))
     ponte = _PonteE4(VIVO)
     carga = abrir(ponte)
     html = janela_pintada(carga["blocos"])
     if onde == "aba":
-        assert html.count(" data-alvo=") == 4, "quatro aparelhos com id, quatro cartões"
-        assert html.count('<div class="mj-ap fora"') == 1, "o desligado fica apagado"
-        assert "#mod-aparelhos" in carga["blocos"], "o tique não repinta a lista"
+        assert html.count(" data-alvo=") == 4
+        assert html.count('<div class="mj-ap fora"') == 1
+        assert "#mod-aparelhos" in carga["blocos"]
     else:
         coluna = carga["blocos"]["#mod-agora"]
-        assert coluna.count('class="ap mj-ap-linha') == 4, "quatro aparelhos, quatro linhas"
-        assert f'data-dica="Aparelho {n}"' in coluna, "o nome cortado na coluna se lê na dica"
+        assert coluna.count('class="ap mj-ap-linha') == 4
+        assert f'data-dica="Aparelho {n}"' in coluna
         html = coluna
-    assert html.count('role="switch"') == 4, "cada aparelho tem a chave"
+    assert html.count('role="switch"') == 4
     data_v = _data_v_do_testar(html, f"ap-{n}")
     a07.acao_da_modificacao(ctx, {"v": data_v}, ponte)
     feitas = [p for m, p in ponte.chamadas if m == "mods.acao"]
-    assert feitas == [
-        {"mod": "toque", "acao": "testar", "alvo": f"ap-{n}"}], feitas
+    assert feitas == [{"mod": "toque", "acao": "testar", "alvo": f"ap-{n}"}]
 
 
-def test_a_chave_do_aparelho_pede_o_contrario_e_o_botao_diz_em_curso(janela: Any, ctx: Any) -> None:
-    import re
-
+def test_a_chave_do_aparelho_pede_o_contrario_e_o_botao_diz_em_curso(janela, ctx):
     a07, instalar, abrir = janela
     instalar(**_pecas())
     ponte = _PonteE4(VIVO)
     html = abrir(ponte)["blocos"]["#mod-janela"]
 
-    def clique_da_chave(alvo: str) -> dict[str, str]:
+    def clique_da_chave(alvo):
         chave = re.search(rf'role="switch"[^>]*data-v="toque:ligar:{alvo}" data-ligado="(\d)"',
                           html)
-        assert chave, f"a chave do {alvo} não foi desenhada"
+        assert chave
         return {"v": f"toque:ligar:{alvo}", "ligado": chave.group(1)}
 
     a07.acao_da_modificacao(ctx, clique_da_chave("ap-4"), ponte)
@@ -1254,17 +1097,16 @@ def test_a_chave_do_aparelho_pede_o_contrario_e_o_botao_diz_em_curso(janela: Any
     assert "alvo" not in feitas[2] and "valor" not in feitas[2]
     a07._AGORA.ler("toque", ponte)
     blocos = a07._com_os_aparelhos({"blocos": {}})["blocos"]
-    assert "Em curso" in blocos["#mod-acoes-0"], "o «Parear» não diz que espera a extensão"
-    assert blocos["#mod-aparelhos"].count("em-curso") == 2, "as duas chaves clicadas esperam"
+    assert "Em curso" in blocos["#mod-acoes-0"]
+    assert blocos["#mod-aparelhos"].count("em-curso") == 2
     ponte.estado["serie"] = 2
     a07._AGORA.ler("toque", ponte)
     blocos = a07._com_os_aparelhos({"blocos": {}})["blocos"]
-    assert "Em curso" not in blocos["#mod-acoes-0"], "o estado novo não tirou o «Em curso»"
+    assert "Em curso" not in blocos["#mod-acoes-0"]
     assert "em-curso" not in blocos["#mod-aparelhos"]
 
 
-def test_o_em_curso_sai_no_teto_mesmo_sem_a_serie_subir(
-        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_em_curso_sai_no_teto_mesmo_sem_a_serie_subir(janela, ctx, monkeypatch):
     a07, instalar, abrir = janela
     instalar(**_pecas())
     ponte = _PonteE4(VIVO)
@@ -1276,11 +1118,10 @@ def test_o_em_curso_sai_no_teto_mesmo_sem_a_serie_subir(
     relogio[0] += a07.TETO_DO_EM_CURSO_S - 0.5
     assert "Em curso" in a07._com_os_aparelhos({"blocos": {}})["blocos"]["#mod-acoes-0"]
     relogio[0] += 1.0
-    assert "Em curso" not in a07._com_os_aparelhos({"blocos": {}})["blocos"]["#mod-acoes-0"], (
-        "sem a série subir, o «Em curso» passou do teto")
+    assert "Em curso" not in a07._com_os_aparelhos({"blocos": {}})["blocos"]["#mod-acoes-0"]
 
 
-def test_a_acao_da_extensao_parada_recusa_dizendo(janela: Any, ctx: Any) -> None:
+def test_a_acao_da_extensao_parada_recusa_dizendo(janela, ctx):
     a07, instalar, abrir = janela
     instalar(**_pecas())
     ponte = _PonteE4(VIVO, rodando=False)
@@ -1289,9 +1130,8 @@ def test_a_acao_da_extensao_parada_recusa_dizendo(janela: Any, ctx: Any) -> None
         a07.acao_da_modificacao(ctx, {"v": "toque:parear"}, ponte)
 
 
-def test_arrastar_um_segundo_sai_em_no_maximo_vinte_e_o_ultimo_e_o_soltar(
-        curto: pathlib.Path) -> None:
-    async def corrida() -> list[dict[str, Any]]:
+def test_arrastar_um_segundo_sai_em_no_maximo_vinte_e_o_ultimo_e_o_soltar(curto):
+    async def corrida():
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         b = await _entrar(curto, "ficha-b", {"ligado": True})
@@ -1304,7 +1144,7 @@ def test_arrastar_um_segundo_sai_em_no_maximo_vinte_e_o_ultimo_e_o_soltar(
             while (evento := await asyncio.to_thread(a.esperar_evento, 0.2)) is not None:
                 chegaram.append(evento["params"])
             vazou = await asyncio.to_thread(b.esperar_evento, 0.2)
-            assert vazou is None, f"a outra extensão recebeu o arrastar: {vazou}"
+            assert vazou is None
             return chegaram
         finally:
             a.fechar()
@@ -1313,23 +1153,23 @@ def test_arrastar_um_segundo_sai_em_no_maximo_vinte_e_o_ultimo_e_o_soltar(
 
     chegaram = asyncio.run(corrida())
     assert {c["nome"] for c in chegaram} == {"extensao.livre"}
-    assert 5 <= len(chegaram) <= 20, f"{len(chegaram)} eventos num segundo de arrastar"
+    assert 5 <= len(chegaram) <= 20
     ultimo = chegaram[-1]["dados"]
     assert ultimo == {"mod": "acessorios", "id": "ao-vivo", "valor": 1.0, "soltou": True}
     assert not any(c["dados"]["soltou"] for c in chegaram[:-1])
 
 
-def test_o_arrastar_fora_de_ordem_cai_e_o_soltar_sempre_sai(janela: Any, ctx: Any) -> None:
+def test_o_arrastar_fora_de_ordem_cai_e_o_soltar_sempre_sai(janela, ctx):
     a07, instalar, abrir = janela
     instalar(**_pecas())
     ponte = _PonteE4(VIVO)
     abrir(ponte)
 
-    def mover(valor: int, vivo: int, carimbo: float) -> None:
+    def mover(valor, vivo, carimbo):
         resposta = a07.mover_o_livre_da_modificacao(
             ctx, {"v": "toque:ao-vivo", "valor": str(valor), "vivo": str(vivo),
                   "carimbo": str(carimbo), "evento": "input"}, ponte)
-        assert resposta == {}, "o gesto vivo pintou"
+        assert resposta == {}
 
     mover(30, 5, 100.0)
     mover(10, 4, 99.0)
@@ -1339,10 +1179,10 @@ def test_o_arrastar_fora_de_ordem_cai_e_o_soltar_sempre_sai(janela: Any, ctx: An
     assert a07.soltar_o_livre_da_modificacao(
         ctx, {"v": "toque:ao-vivo", "valor": "40", "evento": "click"}, ponte) is None
     feitas = [(p["valor"], p["soltou"]) for m, p in ponte.chamadas if m == "mods.livre"]
-    assert feitas == [(0.3, False), (0.4, True)], feitas
+    assert feitas == [(0.3, False), (0.4, True)]
 
 
-def _gravar(a07: Any, ctx: Any, ponte: _PonteE4, mod_id: str = "toque") -> dict[str, Any]:
+def _gravar(a07, ctx, ponte, mod_id="toque"):
     a07.gravar_o_livre_da_modificacao(ctx, {"v": f"{mod_id}:ao-vivo"}, ponte)
     for n, valor in enumerate((20, 80, 50)):
         a07.mover_o_livre_da_modificacao(
@@ -1351,10 +1191,8 @@ def _gravar(a07: Any, ctx: Any, ponte: _PonteE4, mod_id: str = "toque") -> dict[
     return dict(a07.gravar_o_livre_da_modificacao(ctx, {"v": f"{mod_id}:ao-vivo"}, ponte))
 
 
-def test_a_forma_gravada_entra_nos_botoes_da_mesma_extensao_e_nao_na_outra(
-        janela: Any, ctx: Any, lar: Any) -> None:
+def test_a_forma_gravada_entra_nos_botoes_da_mesma_extensao_e_nao_na_outra(janela, ctx, lar):
     from hefesto_dualsense4unix.mods import opcoes
-    from hefesto_dualsense4unix.mods.instalador import manifesto_instalado
 
     a07, instalar, abrir = janela
     instalar(**_pecas())
@@ -1364,25 +1202,23 @@ def test_a_forma_gravada_entra_nos_botoes_da_mesma_extensao_e_nao_na_outra(
     carga = _gravar(a07, ctx, ponte)
     assert "«Meu 1» gravada" in carga["recado"]
     html = janela_pintada(carga["blocos"])
-    assert "<option>Meu 1</option>" in html, "a forma gravada não entrou na escolha do botão"
-    assert 'data-v="toque:ao-vivo:Meu 1"' in html, "a forma gravada não tem o «x» de esquecer"
+    assert "<option>Meu 1</option>" in html
+    assert 'data-v="toque:ao-vivo:Meu 1"' in html
     a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:toques:circle", "valor": "Meu 1", "evento": "change"}, ponte)
-    toque: Any = opcoes.ler(manifesto_instalado("toque", lugares=lar), lar)
+    toque = opcoes.ler(manifesto_instalado("toque", lugares=lar), lar)
     assert toque["toques"]["circle"] == "Meu 1"
     assert set(toque["ao-vivo"]) == {"Meu 1"} and len(toque["ao-vivo"]["Meu 1"]) <= 16
 
     outra = abrir(ponte, "outra")["blocos"]["#mod-janela"]
-    assert "Meu 1" not in outra, "a forma de uma extensão apareceu na janela da outra"
+    assert "Meu 1" not in outra
     with pytest.raises(RuntimeError, match="forma declarada"):
         a07.guardar_opcao_da_modificacao(
             ctx, {"v": "outra:toques:circle", "valor": "Meu 1", "evento": "change"}, ponte)
 
 
-def test_esquecer_a_forma_devolve_o_botao_ao_padrao(
-        janela: Any, ctx: Any, lar: Any) -> None:
+def test_esquecer_a_forma_devolve_o_botao_ao_padrao(janela, ctx, lar):
     from hefesto_dualsense4unix.mods import opcoes
-    from hefesto_dualsense4unix.mods.instalador import manifesto_instalado
 
     a07, instalar, abrir = janela
     instalar(**_pecas())
@@ -1393,18 +1229,16 @@ def test_esquecer_a_forma_devolve_o_botao_ao_padrao(
         ctx, {"v": "toque:toques:cross", "valor": "Meu 1", "evento": "change"}, ponte)
     carga = a07.esquecer_a_forma_do_livre(ctx, {"v": "toque:ao-vivo:Meu 1"}, ponte)
     assert "Meu 1" not in janela_pintada(carga["blocos"]).replace("«Meu 1»", "")
-    valores: Any = opcoes.ler(manifesto_instalado("toque", lugares=lar), lar)
+    valores = opcoes.ler(manifesto_instalado("toque", lugares=lar), lar)
     assert valores["ao-vivo"] == {} and valores["toques"]["cross"] == "Pulso"
 
 
-def _lugares_de(tmp_path: pathlib.Path) -> Any:
-    from hefesto_dualsense4unix.mods.instalador import Lugares
-
+def _lugares_de(tmp_path):
     return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",
                    registro=tmp_path / "registro.json", estado=tmp_path / "estado.json")
 
 
-def _guardar_a_mao(lugares: Any, mod_id: str, valores: dict[str, Any]) -> None:
+def _guardar_a_mao(lugares, mod_id, valores):
     from hefesto_dualsense4unix.mods import opcoes
 
     destino = opcoes.caminho(mod_id, lugares)
@@ -1412,8 +1246,7 @@ def _guardar_a_mao(lugares: Any, mod_id: str, valores: dict[str, Any]) -> None:
     destino.write_text(json.dumps(valores), encoding="utf-8")
 
 
-def test_o_botao_editado_a_mao_com_forma_que_nao_e_texto_cai_no_padrao_sem_levantar(
-        tmp_path: pathlib.Path) -> None:
+def test_o_botao_editado_a_mao_com_forma_que_nao_e_texto_cai_no_padrao_sem_levantar(tmp_path):
     from hefesto_dualsense4unix.mods import opcoes
 
     manifesto = Manifesto.model_validate(_manifesto_e4(**_pecas()))
@@ -1421,11 +1254,10 @@ def test_o_botao_editado_a_mao_com_forma_que_nao_e_texto_cai_no_padrao_sem_levan
     for torta in (["Pulso"], {"Pulso": 1}):
         _guardar_a_mao(lugares, "toque", {"toques": {"cross": torta, "circle": "Sem toque"}})
         valores = opcoes.ler(manifesto, lugares)
-        assert valores["toques"] == {"cross": "Pulso", "circle": "Sem toque"}, valores
+        assert valores["toques"] == {"cross": "Pulso", "circle": "Sem toque"}
 
 
-def test_a_extensao_que_substitui_herda_o_botao_com_a_forma_gravada(
-        tmp_path: pathlib.Path) -> None:
+def test_a_extensao_que_substitui_herda_o_botao_com_a_forma_gravada(tmp_path):
     from hefesto_dualsense4unix.mods import opcoes
 
     manifesto = Manifesto.model_validate(_manifesto_e4(**_pecas()))
@@ -1433,33 +1265,31 @@ def test_a_extensao_que_substitui_herda_o_botao_com_a_forma_gravada(
     _guardar_a_mao(lugares, "velha", {"ao-vivo": {"Meu 1": [[0.5, 1.0]]},
                                       "toques": {"cross": "Meu 1", "circle": "Sem toque"}})
     herdadas = opcoes.herdar(manifesto, ["velha"], lugares)
-    assert herdadas.get("toques") == {"cross": "Meu 1", "circle": "Sem toque"}, herdadas
-    valores: Any = opcoes.ler(manifesto, lugares)
+    assert herdadas.get("toques") == {"cross": "Meu 1", "circle": "Sem toque"}
+    valores = opcoes.ler(manifesto, lugares)
     assert valores["toques"]["cross"] == "Meu 1" and set(valores["ao-vivo"]) == {"Meu 1"}
 
 
-def test_o_gravar_aceso_continua_gravar_e_se_diz_apertado(janela: Any, ctx: Any) -> None:
-    import re
-
+def test_o_gravar_aceso_continua_gravar_e_se_diz_apertado(janela, ctx):
     a07, instalar, abrir = janela
     instalar(**_pecas())
     ponte = _PonteE4(VIVO)
     abrir(ponte)
 
-    def botao(carga: dict[str, Any]) -> str:
+    def botao(carga):
         achado = re.search(r'<button class="([^"]*)" data-gesto="gravar-o-livre-da-modificacao"'
                            r'[^>]*>(.*?)</button>', janela_pintada(carga["blocos"]), re.S)
-        assert achado, "a faixa não tem o «Gravar»"
+        assert achado
         return achado.group(0)
 
     aceso = botao(a07.gravar_o_livre_da_modificacao(ctx, {"v": "toque:ao-vivo"}, ponte))
-    assert 'aria-pressed="true"' in aceso and "mj-gravar on" in aceso, aceso
-    assert aceso.endswith("Gravar</button>"), f"o botão aceso trocou o rótulo: {aceso}"
+    assert 'aria-pressed="true"' in aceso and "mj-gravar on" in aceso
+    assert aceso.endswith("Gravar</button>")
     apagado = botao(a07.gravar_o_livre_da_modificacao(ctx, {"v": "toque:ao-vivo"}, ponte))
-    assert 'aria-pressed="false"' in apagado and "mj-gravar on" not in apagado, apagado
+    assert 'aria-pressed="false"' in apagado and "mj-gravar on" not in apagado
 
 
-def test_gravar_sem_arrastar_nao_cria_forma(janela: Any, ctx: Any) -> None:
+def test_gravar_sem_arrastar_nao_cria_forma(janela, ctx):
     a07, instalar, abrir = janela
     instalar(**_pecas())
     ponte = _PonteE4(VIVO)
@@ -1470,22 +1300,18 @@ def test_gravar_sem_arrastar_nao_cria_forma(janela: Any, ctx: Any) -> None:
     assert "<option>Meu 1</option>" not in janela_pintada(carga["blocos"])
 
 
-def test_os_passos_da_gravacao_cabem_na_forma() -> None:
-    from hefesto_dualsense4unix.mods.manifesto import forma_valida
-
+def test_os_passos_da_gravacao_cabem_na_forma():
     a07 = _o_pacote()
     amostras = [(0.0, 0.0)] + [(t / 10, (t % 7) / 6) for t in range(1, 2000)] + [(200.0, 0.5)]
     passos = a07.passos_da_gravacao(amostras)
     assert 1 <= len(passos) <= 16 and forma_valida("Meu 1", passos)
-    assert sum(s for _f, s in passos) == pytest.approx(160.0, abs=0.2), "o teto é 160 s"
+    assert sum(s for _f, s in passos) == pytest.approx(160.0, abs=0.2)
     curta = a07.passos_da_gravacao([(0.0, 0.0), (0.5, 1.0), (1.0, 1.0)])
     assert curta == [[0.0, 0.5], [1.0, 0.5]]
     assert a07.passos_da_gravacao([(0.0, 0.3), (2.0, 0.3)]) == []
 
 
-def test_os_gestos_e_os_metodos_estao_declarados() -> None:
-    import sys
-
+def test_os_gestos_e_os_metodos_estao_declarados():
     a07 = _o_pacote()
     assert {"mods.acao", "mods.livre"} <= a07.METODOS
     novos = ("acao-da-modificacao", "mover-o-livre-da-modificacao",
@@ -1493,12 +1319,10 @@ def test_os_gestos_e_os_metodos_estao_declarados() -> None:
              "esquecer-a-forma-do-livre")
     assert set(novos) <= set(a07.SEM_ECO)
     sys.path.insert(0, str(pathlib.Path(a07.__file__).parent))
-    from hefesto_dualsense4unix.interface import pacotes
 
     pacotes._carregar_tudo()
     assert all(("07-lancadores.html", g) in pacotes.GESTOS for g in novos)
-    assert ("07-lancadores.html", "mover-o-livre-da-modificacao") not in pacotes.GESTOS_QUE_MEXEM, (
-        "o gesto vivo declarou gravação: a quarta porta o recusaria")
+    assert ("07-lancadores.html", "mover-o-livre-da-modificacao") not in pacotes.GESTOS_QUE_MEXEM
 
 
 MOD_E5 = "toque"
@@ -1554,7 +1378,7 @@ EXTRA = {"mao": "mao", "abas": ["Mão", "Botões"], "chave": "ligada",  # (noqa-
          "agora": ["controle", "linhas"]}
 
 
-def _bruto(**mais: Any) -> dict[str, Any]:
+def _bruto(**mais):
     return {"id": MOD_E5, "nome": "Toque", "versao": "1.0.0", "api": ">=2,<3",  # (noqa-acento)
             "licenca": "MIT", "tipos": ["processo"],
             "processo": {"executar": ["python3", "x.py"]},
@@ -1562,15 +1386,15 @@ def _bruto(**mais: Any) -> dict[str, Any]:
             "opcoes": copy.deepcopy(OPCOES), **EXTRA, **mais}  # (noqa-acento)
 
 
-def _manifesto_e5() -> Manifesto:
+def _manifesto_e5():
     return Manifesto.model_validate(_bruto())
 
 
-def _opcao(bruto: dict[str, Any], ident: str) -> dict[str, Any]:
+def _opcao(bruto, ident):
     return next(o for o in bruto["opcoes"] if o["id"] == ident)  # (noqa-acento)
 
 
-def test_o_rascunho_com_as_pecas_passa_e_o_valor_guardado_e_o_token() -> None:
+def test_o_rascunho_com_as_pecas_passa_e_o_valor_guardado_e_o_token():
     m = _manifesto_e5()
     botoes = next(o for o in m.opcoes if o.id == "botoes")
     assert botoes.escolhas_dos_conjuntos == ("Clicker", "Visual novel", "Livre")
@@ -1581,7 +1405,7 @@ def test_o_rascunho_com_as_pecas_passa_e_o_valor_guardado_e_o_token() -> None:
     assert set(opcoes.padrao_de(outro)["Clicker"].values()) == {"__NADA__"}  # type: ignore[index]
 
 
-def _torto(como: str) -> dict[str, Any]:
+def _torto(como):
     bruto = _bruto()
     botoes = _opcao(bruto, "botoes")
     if como == "botao":
@@ -1610,15 +1434,13 @@ def _torto(como: str) -> dict[str, Any]:
     ("botao", "botoes"), ("token", "botoes"), ("da_chave", "botoes_do_outro_lado"),
     ("mao", "mao"), ("chips", "conjunto"), ("conjunto", "botoes"),  # (noqa-acento)
     ("tecla_sem_outra", "botoes")])
-def test_cada_forma_torta_recusa_com_o_id(como: str, ident: str) -> None:
-    from pydantic import ValidationError
-
+def test_cada_forma_torta_recusa_com_o_id(como, ident):
     with pytest.raises(ValidationError) as recusa:
         Manifesto.model_validate(_torto(como))
-    assert ident in str(recusa.value), str(recusa.value)
+    assert ident in str(recusa.value)
 
 
-def test_a_lista_de_cada_linha_e_a_lista_fechada_do_motor_nos_grupos_da_casa() -> None:
+def test_a_lista_de_cada_linha_e_a_lista_fechada_do_motor_nos_grupos_da_casa():
     grupos = acessivel.acoes_da_grade(DA_EXTENSAO)
     tokens = {t for _g, lista in grupos for t in lista}
     assert tokens == (set(acessivel.ACOES) - acessivel.DO_MOTOR) | set(DA_EXTENSAO)
@@ -1630,7 +1452,7 @@ def test_a_lista_de_cada_linha_e_a_lista_fechada_do_motor_nos_grupos_da_casa() -
     assert acessivel.rotulo_da_acao("KEY_SPACE") == ab.ACOES["KEY_SPACE"][1]
 
 
-def _abrir(janela: Any, ponte: _PonteE4 | None = None, **mais: Any) -> tuple[Any, _PonteE4, str]:
+def _abrir(janela, ponte=None, **mais):
     a07, instalar, abrir = janela
     instalar(MOD_E5, opcoes=copy.deepcopy(OPCOES), **EXTRA, **mais)
     ponte = ponte or _PonteE4({})
@@ -1638,28 +1460,25 @@ def _abrir(janela: Any, ponte: _PonteE4 | None = None, **mais: Any) -> tuple[Any
     return a07, ponte, exp.janela_pintada(abrir(ponte)["blocos"])
 
 
-def _pintura(a07: Any, ctx: Any) -> str:
+def _pintura(a07, ctx):
     return exp.janela_pintada(a07._a_pintura_agora(ctx)["blocos"])
 
 
-def _no_disco(lar: Any, jogo: str | None = None) -> dict[str, Any]:
-    from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
-
+def _no_disco(lar, jogo=None):
     return opcoes.ler(ler_manifesto(lar.codigo / MOD_E5, exigir_api=False), lar, jogo)
 
 
-def _linha(html: str, opcao: str, botao: str) -> str:
+def _linha(html, opcao, botao):
     achado = re.search(rf'<div class="tql" id="mod-op-{opcao}-{botao}".*?</div>', html, re.S)
-    assert achado, f"sem a linha {opcao}-{botao}"
+    assert achado
     return achado.group(0)
 
 
-def test_a_grade_tem_uma_linha_por_botao_com_o_glifo_e_a_lista_da_casa(
-        janela: Any, ctx: Any) -> None:
+def test_a_grade_tem_uma_linha_por_botao_com_o_glifo_e_a_lista_da_casa(janela, ctx):
     _a07, _ponte, html = _abrir(janela)
     linhas = re.findall(r'<div class="tql" id="mod-op-botoes-([a-z_0-9]+)"', html)
-    assert linhas == ["triangle", "circle", "cross", "square", "r1", "r2", "r3", "options",
-                      "touchpad"], "as três terças do touchpad viram uma linha"
+    assert (linhas == ["triangle", "circle", "cross", "square", "r1", "r2", "r3", "options",
+                      "touchpad"])
     cruz = _linha(html, "botoes", "cross")
     assert '<use href="#bt-cross"/>' in cruz
     for grupo in (ab.GRUPO_MOUSE, ab.GRUPO_TECLADO, ab.GRUPO_COMANDO):
@@ -1671,23 +1490,20 @@ def test_a_grade_tem_uma_linha_por_botao_com_o_glifo_e_a_lista_da_casa(
     assert '<use href="#en-touchpad"/>' in _linha(html, "botoes", "touchpad")
 
 
-def test_as_duas_grades_lado_a_lado_com_os_titulos_e_a_chave_do_outro_lado(
-        janela: Any, ctx: Any) -> None:
+def test_as_duas_grades_lado_a_lado_com_os_titulos_e_a_chave_do_outro_lado(janela, ctx):
     a07, ponte, html = _abrir(janela)
     lados = re.search(r'<div class="mj-lados">(.*?)</div></div></div></div>', html, re.S)
     assert lados and html.count('<div class="mj-lados">') == 1
     assert re.search(r'id="mod-op-botoes".*?<span class="pc-sub">Mão direita</span>', html, re.S)
     assert re.search(r'id="mod-op-botoes_do_outro_lado".*?<span class="pc-sub">Outro lado</span>'
                      r'.*?data-v="toque:outro_lado"', html, re.S)
-    assert 'id="mod-op-outro_lado"' not in html, "a chave sai da lista e vira a do título"
-    assert re.search(r'class="tq-lista mj-grade mj-da-chave apagada" aria-label="Outro lado"',
-                     html)
+    assert 'id="mod-op-outro_lado"' not in html
+    assert re.search(r'class="tq-lista mj-grade mj-da-chave apagada" aria-label="Outro lado"', html)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:outro_lado", "ligado": "1"}, ponte)
     assert 'mj-grade mj-da-chave" aria-label="Outro lado"' in _pintura(a07, ctx)
 
 
-def test_na_mao_esquerda_o_titulo_e_os_glifos_sao_o_espelho(
-        janela: Any, ctx: Any, lar: Any) -> None:
+def test_na_mao_esquerda_o_titulo_e_os_glifos_sao_o_espelho(janela, ctx, lar):
     a07, ponte, html = _abrir(janela)
     assert '<use href="#bt-triangle"/>' in _linha(html, "botoes", "triangle")
     assert re.search(r'Rolagem com</span><svg class="mj-gl"[^>]*><use href="#bt-r1"/></svg>'
@@ -1700,11 +1516,10 @@ def test_na_mao_esquerda_o_titulo_e_os_glifos_sao_o_espelho(
     assert '<use href="#bt-triangle"/>' in _linha(html, "botoes_do_outro_lado", "dpad_up")
     assert re.search(r'Rolagem com</span><svg class="mj-gl"[^>]*><use href="#bt-l1"/></svg>'
                      r'<i class="mj-mais">\+</i><svg class="mj-gl"[^>]*><use href="#bt-l2"/>', html)
-    assert _no_disco(lar)["botoes"]["Clicker"]["triangle"] == "KEY_SPACE", "o valor não muda"
+    assert _no_disco(lar)["botoes"]["Clicker"]["triangle"] == "KEY_SPACE"
 
 
-def test_escolher_uma_acao_grava_o_token_e_o_touchpad_grava_nas_tres(
-        janela: Any, ctx: Any, lar: Any) -> None:
+def test_escolher_uma_acao_grava_o_token_e_o_touchpad_grava_nas_tres(janela, ctx, lar):
     a07, ponte, _html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "change",
                                            "valor": ab.ACOES["KEY_ENTER"][1]}, ponte)
@@ -1718,8 +1533,7 @@ def test_escolher_uma_acao_grava_o_token_e_o_touchpad_grava_nas_tres(
                                                "valor": "Abrir a Steam"}, ponte)
 
 
-def test_outra_tecla_espera_grava_f2_e_recusa_a_tecla_que_nao_se_emite(
-        janela: Any, ctx: Any, lar: Any) -> None:
+def test_outra_tecla_espera_grava_f2_e_recusa_a_tecla_que_nao_se_emite(janela, ctx, lar):
     a07, ponte, _html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:triangle", "evento": "change",
                                            "valor": exp.OUTRA_TECLA}, ponte)
@@ -1731,7 +1545,7 @@ def test_outra_tecla_espera_grava_f2_e_recusa_a_tecla_que_nao_se_emite(
     assert _no_disco(lar)["botoes"]["Clicker"]["triangle"] == "KEY_F2"
     html = _pintura(a07, ctx)
     assert "<option selected>F2</option>" in _linha(html, "botoes", "triangle")
-    assert "<option>F2</option>" in _linha(html, "botoes", "cross"), "a gravada entra na lista"
+    assert "<option>F2</option>" in _linha(html, "botoes", "cross")
 
     a07.gravar_tecla_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "click"}, ponte)
     with pytest.raises(RuntimeError, match="não emite"):
@@ -1740,11 +1554,10 @@ def test_outra_tecla_espera_grava_f2_e_recusa_a_tecla_que_nao_se_emite(
     assert _no_disco(lar)["botoes"]["Clicker"]["cross"] == "BTN_LEFT"
     a07.gravar_tecla_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "click"}, ponte)
     a07.gravar_tecla_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "click"}, ponte)
-    assert 'data-espera="tecla"' not in _pintura(a07, ctx), "o clique de novo desiste"
+    assert 'data-espera="tecla"' not in _pintura(a07, ctx)
 
 
-def test_o_conjunto_mudado_leva_o_ponto_e_o_volta_ao_de_fabrica(
-        janela: Any, ctx: Any, lar: Any) -> None:
+def test_o_conjunto_mudado_leva_o_ponto_e_o_volta_ao_de_fabrica(janela, ctx, lar):
     a07, ponte, html = _abrir(janela)
     assert "mudado" not in html and "conjunto-de-fabrica" not in html
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:r1", "evento": "change",
@@ -1757,7 +1570,7 @@ def test_o_conjunto_mudado_leva_o_ponto_e_o_volta_ao_de_fabrica(
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:conjunto:Livre", "evento": "click",
                                            "tipo": "button"}, ponte)
     assert _no_disco(lar)["conjunto"] == "Livre"
-    assert "conjunto-de-fabrica" not in _pintura(a07, ctx), "o ↺ é do conjunto aceso"
+    assert "conjunto-de-fabrica" not in _pintura(a07, ctx)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:conjunto:Clicker", "evento": "click",
                                            "tipo": "button"}, ponte)
     a07.conjunto_de_fabrica(ctx, {"v": "toque:conjunto:Clicker"}, ponte)
@@ -1765,15 +1578,13 @@ def test_o_conjunto_mudado_leva_o_ponto_e_o_volta_ao_de_fabrica(
     assert "mudado" not in _pintura(a07, ctx)
 
 
-def test_com_o_perfil_de_um_jogo_o_botao_grava_so_no_jogo(
-        janela: Any, ctx: Any, lar: Any) -> None:
-    save_profile(Profile(name="Jogo um", match=MatchCriteria(window_class=[JOGO])),
-                 origem="régua")
+def test_com_o_perfil_de_um_jogo_o_botao_grava_so_no_jogo(janela, ctx, lar):
+    save_profile(Profile(name="Jogo um", match=MatchCriteria(window_class=[JOGO])), origem="régua")
     ctx.state["active_profile"] = "Jogo um"
     a07, ponte, _html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "change",
                                            "valor": "Esc"}, ponte)
-    assert _no_disco(lar)["botoes"]["Clicker"]["cross"] == "BTN_LEFT", "o padrão fica"
+    assert _no_disco(lar)["botoes"]["Clicker"]["cross"] == "BTN_LEFT"
     assert _no_disco(lar, JOGO)["botoes"]["Clicker"]["cross"] == "KEY_ESC"
     html = _pintura(a07, ctx)
     assert re.search(r'id="mod-op-conjunto".*?class="lanc-selo comunidade".*?'
@@ -1823,7 +1634,7 @@ VISTAS_E5 = ((1212, 809), (940, 809))
 
 
 def test_no_webkit_as_grades_lado_a_lado_a_altura_e_a_tecla_que_nao_fecha_a_janela(
-        janela: Any, ctx: Any, pagina_fresca: pathlib.Path) -> None:
+        janela, ctx, pagina_fresca):
     from hefesto_dualsense4unix.interface import hefesto_vivo
 
     a07, ponte, html = _abrir(janela)
@@ -1833,7 +1644,7 @@ def test_no_webkit_as_grades_lado_a_lado_a_altura_e_a_tecla_que_nao_fecha_a_jane
     casos = {}
     for w, h in VISTAS_E5:
         for nome, pedaco in (("grade", html), ("espera", esperando)):
-            passos: list[list[Any]] = [
+            passos = [
                 ["js", hefesto_vivo.BOOTSTRAP],
                 ["js", _ABRIR % (json.dumps("#modificacao"), json.dumps(pedaco),  # (noqa-acento)
                                  json.dumps("Botões"))],
@@ -1853,7 +1664,7 @@ def test_no_webkit_as_grades_lado_a_lado_a_altura_e_a_tecla_que_nao_fecha_a_jane
             teclas = json.loads(r[3])
             fechou = ("o Esc fechou a janela", caso, teclas)
             assert teclas["hash"] == "#modificacao", fechou  # (noqa-acento)
-            assert teclas["mudou"][0] == [exp.GESTO_DA_TECLA, "toque:botoes:triangle", "F2"], teclas
+            assert teclas["mudou"][0] == [exp.GESTO_DA_TECLA, "toque:botoes:triangle", "F2"]
 
 
 TAXA = tj.TAXA
@@ -1865,15 +1676,13 @@ P1_E6 = "aa:bb:cc:00:00:61"
 P2_E6 = "aa:bb:cc:00:00:62"
 
 
-def _fundo(segundos: float, semente: int, nivel: float = 0.01) -> list[list[float]]:
+def _fundo(segundos, semente, nivel=0.01):
     sorteio = random.Random(semente)
     quantos = int(segundos * TAXA)
     return [[sorteio.gauss(0, nivel), sorteio.gauss(0, nivel)] for _ in range(quantos)]
 
 
-def _grave(
-    quadros: list[list[float]], em_s: float, ganhos: tuple[float, float], fase: float
-) -> None:
+def _grave(quadros, em_s, ganhos, fase):
     inicio = int(em_s * TAXA)
     for k in range(int(0.03 * TAXA)):
         queda = math.exp(-k / (0.012 * TAXA))
@@ -1882,9 +1691,7 @@ def _grave(
         quadros[inicio + k][1] += amostra * ganhos[1]
 
 
-def _agudo(
-    quadros: list[list[float]], em_s: float, ganhos: tuple[float, float], semente: int
-) -> None:
+def _agudo(quadros, em_s, ganhos, semente):
     sorteio = random.Random(semente)
     inicio = int(em_s * TAXA)
     anterior = 0.0
@@ -1896,20 +1703,20 @@ def _agudo(
         quadros[inicio + k][1] += amostra * ganhos[1]
 
 
-def _pcm(quadros: list[list[float]]) -> bytes:
+def _pcm(quadros):
     planos = [max(-32767, min(32767, int(v * 32767))) for q in quadros for v in q]
     return struct.pack(f"<{len(planos)}h", *planos)
 
 
 class _Gravador:
-    def __init__(self, pcm: bytes) -> None:
+    def __init__(self, pcm):
         self.stdout = io.BytesIO(pcm)
 
-    def poll(self) -> int | None:
+    def poll(self):
         return None
 
 
-def _ouvido(pcm: bytes, publicados: list[dict[str, Any]], assinado: bool) -> tj.OuvidoDoJogo:
+def _ouvido(pcm, publicados, assinado):
     return tj.OuvidoDoJogo(
         lambda: True,
         achar_o_fluxo=lambda: tj.FluxoDoJogo(4, 504, "jogo", 200),
@@ -1923,14 +1730,14 @@ def _ouvido(pcm: bytes, publicados: list[dict[str, Any]], assinado: bool) -> tj.
     )
 
 
-def _ouvir_tudo(ouvido: tj.OuvidoDoJogo) -> None:
+def _ouvir_tudo(ouvido):
     ouvido.uma_volta()
     leitor = ouvido._leitor
     assert leitor is not None
     leitor.join(timeout=10.0)
 
 
-def _bandas(pcm: bytes) -> list[float]:
+def _bandas(pcm):
     detector = tj.DetectorDeTransiente(imprimir=True)
     for i in range(0, len(pcm), tj.BYTES_POR_JANELA * 4):
         detector.ouvir(pcm[i:i + tj.BYTES_POR_JANELA * 4], i / (4 * TAXA))
@@ -1938,16 +1745,16 @@ def _bandas(pcm: bytes) -> list[float]:
     return bandas
 
 
-def _distancia(a: list[float], b: list[float]) -> float:
+def _distancia(a, b):
     return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b, strict=True)) / len(a))
 
 
-def test_o_estalo_a_esquerda_chega_com_lado_negativo_e_24_bandas() -> None:
+def test_o_estalo_a_esquerda_chega_com_lado_negativo_e_24_bandas():
     quadros = _fundo(0.6, semente=3)
     _grave(quadros, 0.3, (1.0, 0.1), 0.0)
-    publicados: list[dict[str, Any]] = []
+    publicados = []
     _ouvir_tudo(_ouvido(_pcm(quadros), publicados, assinado=True))
-    assert len(publicados) == 1, publicados
+    assert len(publicados) == 1
     [carga] = publicados
     assert set(carga) == {"t", "evento", "lado", "energia", "canais", "bandas"}
     assert carga["evento"] == "estalo" and carga["canais"] == 2
@@ -1958,25 +1765,25 @@ def test_o_estalo_a_esquerda_chega_com_lado_negativo_e_24_bandas() -> None:
     json.dumps(carga)
 
 
-def test_o_estalo_a_direita_chega_com_lado_positivo() -> None:
+def test_o_estalo_a_direita_chega_com_lado_positivo():
     quadros = _fundo(0.6, semente=4)
     _agudo(quadros, 0.3, (0.1, 1.0), 5)
-    publicados: list[dict[str, Any]] = []
+    publicados = []
     _ouvir_tudo(_ouvido(_pcm(quadros), publicados, assinado=True))
     assert [c["lado"] > 0.5 for c in publicados] == [True]
 
 
-def test_sem_assinante_nenhum_estalo_sai_e_nada_se_imprime() -> None:
+def test_sem_assinante_nenhum_estalo_sai_e_nada_se_imprime():
     quadros = _fundo(0.6, semente=3)
     _grave(quadros, 0.3, (1.0, 0.1), 0.0)
-    publicados: list[dict[str, Any]] = []
+    publicados = []
     ouvido = _ouvido(_pcm(quadros), publicados, assinado=False)
     _ouvir_tudo(ouvido)
     assert publicados == []
     assert not ouvido.detector.imprimir
 
 
-def test_timbres_diferentes_dao_bandas_distantes_e_o_mesmo_timbre_bandas_proximas() -> None:
+def test_timbres_diferentes_dao_bandas_distantes_e_o_mesmo_timbre_bandas_proximas():
     graves = []
     for semente, fase in ((11, 0.0), (12, 1.3)):
         quadros = _fundo(0.5, semente=semente)
@@ -1991,38 +1798,36 @@ def test_timbres_diferentes_dao_bandas_distantes_e_o_mesmo_timbre_bandas_proxima
     assert sum(graves[0][:6]) > sum(agudo[:6]) and sum(agudo[-6:]) > sum(graves[0][-6:])
 
 
-def test_a_impressao_cabe_no_estalo() -> None:
-    import time
-
+def test_a_impressao_cabe_no_estalo():
     sorteio = random.Random(1)
     mono = [sorteio.uniform(-1, 1) for _ in range(tj.PONTOS_DA_IMPRESSAO)]
     inicio = time.process_time()
     for _ in range(20):
         tj.bandas_log_mel(mono)
     por_estalo = (time.process_time() - inicio) / 20
-    assert por_estalo < 0.02, f"{por_estalo * 1000:.1f} ms por estalo"
+    assert por_estalo < 0.02
 
 
 class _Ouvido:
-    def __init__(self) -> None:
+    def __init__(self):
         self.comecos = 0
         self.fila: list[tj.Transiente] = [tj.Transiente(1.0, "esquerdo", 0.5)]
 
-    def comecar(self) -> None:
+    def comecar(self):
         self.comecos += 1
 
-    def tirar(self) -> list[tj.Transiente]:
+    def tirar(self):
         achados, self.fila = self.fila, []
         return achados
 
 
-def _daemon_e6(bus: EventBus) -> Any:
+def _daemon_e6(bus):
     return SimpleNamespace(
         bus=bus, display_authority="game", store=SimpleNamespace(active_profile=None),
         controller=None)
 
 
-def test_com_o_tato_vivo_sem_pedir_o_som_o_assinante_sozinho_acorda_o_ouvido() -> None:
+def test_com_o_tato_vivo_sem_pedir_o_som_o_assinante_sozinho_acorda_o_ouvido():
     bus = EventBus()
     motor = tv.TatoVivo([])
     ouvido = _Ouvido()
@@ -2033,12 +1838,12 @@ def test_com_o_tato_vivo_sem_pedir_o_som_o_assinante_sozinho_acorda_o_ouvido() -
     fila = bus.subscribe(EventTopic.JOGO_SOM)
     passo(101.0)
     assert passo.ouvido_quer() and ouvido.comecos == 1
-    assert ouvido.fila == [], "o estalo que só a porta quer não fica preso na fila do tato"
+    assert ouvido.fila == []
     bus.unsubscribe(EventTopic.JOGO_SOM, fila)
     assert not passo.ouvido_quer()
 
 
-def test_sem_jogo_o_assinante_nao_acorda_o_ouvido() -> None:
+def test_sem_jogo_o_assinante_nao_acorda_o_ouvido():
     bus = EventBus()
     daemon = _daemon_e6(bus)
     daemon.display_authority = "daemon"
@@ -2050,7 +1855,7 @@ def test_sem_jogo_o_assinante_nao_acorda_o_ouvido() -> None:
     assert not passo.ouvido_quer()
 
 
-def test_o_pcm_que_so_a_porta_quer_nao_mexe_na_cena_do_tato() -> None:
+def test_o_pcm_que_so_a_porta_quer_nao_mexe_na_cena_do_tato():
     bus = EventBus()
     motor = tv.TatoVivo([])
     passo = tv.Passo(_daemon_e6(bus), motor)
@@ -2060,7 +1865,7 @@ def test_o_pcm_que_so_a_porta_quer_nao_mexe_na_cena_do_tato() -> None:
     assert vars(motor.cena) == antes
 
 
-def test_os_tres_topicos_pedem_permissao_e_a_identidade_e_estado() -> None:
+def test_os_tres_topicos_pedem_permissao_e_a_identidade_e_estado():
     for topico in ("jogo.som", "microfone.nivel", "jogo.identidade"):
         assert topico in TOPICOS_DE_LEITURA
         assert permissao_valida(f"ler:{topico}")
@@ -2068,15 +1873,15 @@ def test_os_tres_topicos_pedem_permissao_e_a_identidade_e_estado() -> None:
     assert EventTopic.JOGO_SOM not in TOPICOS_DE_ESTADO
 
 
-def test_a_extensao_de_mentira_assina_os_tres_e_sem_permissao_e_recusada() -> None:
+def test_a_extensao_de_mentira_assina_os_tres_e_sem_permissao_e_recusada():
     topicos = ["jogo.som", "microfone.nivel", "jogo.identidade"]
 
-    async def corrida() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pj") as pasta:
             caminho = Path(pasta) / "mods.sock"
             bus = EventBus()
 
-            async def escritor(_m: str, _p: dict[str, Any]) -> Any:
+            async def escritor(_m, _p):
                 return {"status": "ok"}
 
             porta = Porta(caminho, bus, escritor=escritor,
@@ -2095,8 +1900,7 @@ def test_a_extensao_de_mentira_assina_os_tres_e_sem_permissao_e_recusada() -> No
                     for t in topicos
                 ]
                 assert bus.subscriber_count(EventTopic.MICROFONE_NIVEL) == 0
-                aceito = await asyncio.to_thread(
-                    com.pedir, "eventos.assinar", {"topicos": topicos})
+                aceito = await asyncio.to_thread(com.pedir, "eventos.assinar", {"topicos": topicos})
                 assert aceito["result"] == {"assinados": topicos}
                 assert bus.subscriber_count(EventTopic.JOGO_SOM) == 1
                 assert bus.subscriber_count(EventTopic.MICROFONE_NIVEL) == 1
@@ -2126,17 +1930,17 @@ def test_a_extensao_de_mentira_assina_os_tres_e_sem_permissao_e_recusada() -> No
     assert "pid" not in por_nome["jogo.identidade"]["dados"]
 
 
-def test_sem_assinante_o_microfone_do_radio_nao_abre_e_com_ele_abre() -> None:
+def test_sem_assinante_o_microfone_do_radio_nao_abre_e_com_ele_abre():
     mesa = [P1_E6, P2_E6]
     transportes = {P1_E6: "bt", P2_E6: "usb"}
-    mudos: dict[str, bool | None] = {P1_E6: False, P2_E6: True}
+    mudos = {P1_E6: False, P2_E6: True}
     assert lm._a_medir(mesa, {}, transportes, mudos) == []
     assert lm._a_medir(mesa, {}, transportes, mudos, assinado=True) == [P1_E6]
     mudos[P1_E6] = True
     assert lm._a_medir(mesa, {}, transportes, mudos, assinado=True) == []
 
 
-def test_o_nivel_de_cada_controle_sai_pelo_uniq_e_o_mudo_e_zero() -> None:
+def test_o_nivel_de_cada_controle_sai_pelo_uniq_e_o_mudo_e_zero():
     cargas = lm.niveis_do_microfone(
         [P1_E6, P2_E6], {P1_E6: 0.42, P2_E6: 0.9}, {P1_E6: False, P2_E6: True}, {P1_E6: True}, 5.0)
     assert cargas == [
@@ -2146,20 +1950,20 @@ def test_o_nivel_de_cada_controle_sai_pelo_uniq_e_o_mudo_e_zero() -> None:
 
 
 class _Fluxo:
-    def __init__(self, picos: list[float]) -> None:
+    def __init__(self, picos):
         self._r, escrita = os.pipe()
         os.write(escrita, b"".join(struct.pack("<f", p) for p in picos))
         os.close(escrita)
         self.fd = self._r
 
-    def fechar(self) -> None:
+    def fechar(self):
         os.close(self._r)
 
 
-def test_o_medidor_guarda_o_pico_e_zera_a_cada_pergunta() -> None:
-    fluxos: list[_Fluxo] = []
+def test_o_medidor_guarda_o_pico_e_zera_a_cada_pergunta():
+    fluxos = []
 
-    def abrir(_uniq: str, _fonte: str) -> Any:
+    def abrir(_uniq, _fonte):
         fluxo = _Fluxo([0.1, -0.7, 0.2, float("nan")])
         fluxos.append(fluxo)
         return SimpleNamespace(fd=fluxo.fd, vivo=lambda: True, parar=fluxo.fechar)
@@ -2178,7 +1982,7 @@ def test_o_medidor_guarda_o_pico_e_zera_a_cada_pergunta() -> None:
                 fluxo.fechar()
 
 
-def test_o_jogo_le_a_fonte_pelo_pid_da_captura() -> None:
+def test_o_jogo_le_a_fonte_pelo_pid_da_captura():
     saida = json.dumps([
         {"index": 1, "source": 7, "corked": False,
          "properties": {"application.process.id": "4242", "application.name": "jogo"}},
@@ -2191,7 +1995,7 @@ def test_o_jogo_le_a_fonte_pelo_pid_da_captura() -> None:
     assert nm.fontes_que_o_jogo_le(saida, nomes, {4242}) == frozenset({"fonte_p1"})
 
 
-def _processo(raiz: Path, pid: int, argv: list[str], ambiente: dict[str, str]) -> None:
+def _processo(raiz, pid, argv, ambiente):
     pasta = raiz / str(pid)
     pasta.mkdir(parents=True)
     (pasta / "cmdline").write_bytes(b"\0".join(a.encode() for a in argv) + b"\0")
@@ -2199,7 +2003,7 @@ def _processo(raiz: Path, pid: int, argv: list[str], ambiente: dict[str, str]) -
         b"\0".join(f"{k}={v}".encode() for k, v in ambiente.items()) + b"\0")
 
 
-def test_a_identidade_tem_chave_executavel_e_buildid_sem_pid(tmp_path: Path) -> None:
+def test_a_identidade_tem_chave_executavel_e_buildid_sem_pid(tmp_path):
     proc = tmp_path / "proc"
     steamapps = tmp_path / "steamapps"
     steamapps.mkdir()
@@ -2217,7 +2021,7 @@ def test_a_identidade_tem_chave_executavel_e_buildid_sem_pid(tmp_path: Path) -> 
     assert fora["chave"] is None and fora["executavel"] is None
 
 
-def test_o_emulador_se_reconhece_pelo_executavel(tmp_path: Path) -> None:
+def test_o_emulador_se_reconhece_pelo_executavel(tmp_path):
     proc = tmp_path / "proc"
     _processo(
         proc, 20, ["/opt/pcsx2/pcsx2-qt", "-batch", "x.iso"], {"STEAM_COMPAT_APP_ID": "9900020"})
@@ -2230,8 +2034,7 @@ PROCESSOS_DAS_EXTENSOES_DA_CASA = {
     "mgba": ("mgba-qt", "mgba")}
 
 
-def _extensao_que_declara(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                          processos: list[str]) -> None:
+def _extensao_que_declara(tmp_path, monkeypatch, processos):
     lg = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
                  registro=tmp_path / "config" / "mods.json",
                  estado=tmp_path / "run" / "mods-estado.json")
@@ -2249,23 +2052,20 @@ def _extensao_que_declara(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lg))
 
 
-def test_a_tabela_do_nucleo_nao_repete_o_processo_que_uma_extensao_da_casa_declara() -> None:
+def test_a_tabela_do_nucleo_nao_repete_o_processo_que_uma_extensao_da_casa_declara():
     declarados = {p for processos in PROCESSOS_DAS_EXTENSOES_DA_CASA.values() for p in processos}
     assert not set(ij.EMULADORES) & declarados, sorted(set(ij.EMULADORES) & declarados)
     assert ij.emulador_de(["mgba-qt"]) is None
     assert ij.emulador_de(["/usr/bin/pcsx2"]) == "pcsx2"
 
 
-def test_o_emulador_com_extensao_vem_do_manifesto_dela(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_emulador_com_extensao_vem_do_manifesto_dela(tmp_path, monkeypatch):
     _extensao_que_declara(tmp_path, monkeypatch, ["mgba-qt"])
     assert ij.emulador_de(["/usr/bin/mgba-qt"]) == "emu-de-mentira"
     assert ij.emulador_de(["pcsx2"]) == "pcsx2"
 
 
-def test_o_ambiente_do_flatpak_nao_nomeia_lancador_de_extensao() -> None:
-    from hefesto_dualsense4unix.utils import memoria_dos_controles as mc
-
+def test_o_ambiente_do_flatpak_nao_nomeia_lancador_de_extensao():
     lugar = next(lg for lg in mc.INVENTARIO if lg.chave == "flatpak-ambiente")
     nomes = ("lutris", "retroarch", "dolphin", "mgba", "azahar", "heroic", "bottles", "itch")
     assert not [n for n in nomes if n in lugar.guarda.lower()], (
@@ -2273,8 +2073,8 @@ def test_o_ambiente_do_flatpak_nao_nomeia_lancador_de_extensao() -> None:
     assert lugar.guarda == "o [Environment] que o Hefesto põe no Flatpak de cada lançador"
 
 
-def test_a_identidade_so_se_republica_quando_muda() -> None:
-    publicadas: list[dict[str, Any]] = []
+def test_a_identidade_so_se_republica_quando_muda():
+    publicadas = []
     quem = ij.Identificador(publicadas.append)
     carga = {"chave": "steam_app_1", "executavel": "a.exe", "buildid": "1", "loja": "steam",
              "emulador": None}
@@ -2302,7 +2102,7 @@ VERMELHO = [122, 0, 16]
 
 
 @pytest.fixture
-def _o_estilo_do_pulso() -> Iterator[None]:
+def _o_estilo_do_pulso():
     with trazido():
         yield
 
@@ -2319,7 +2119,7 @@ class Mesa:
     numero: tuple[bool, ...] = ORIGINAL
     estilo: str | None = CHAVE
 
-    def ligacoes(self) -> Ligacoes:
+    def ligacoes(self):
         return Ligacoes(
             motores=lambda uniq, fraco, forte: self.motores.append(
                 (self.agora, uniq, fraco, forte)),
@@ -2333,65 +2133,65 @@ class Mesa:
         )
 
 
-def _andar(volta: VoltaDosAcessorios, mesa: Mesa, ate: float, passo: float = 0.005) -> None:
+def _andar(volta, mesa, ate, passo=0.005):
     while mesa.agora < ate:
         mesa.agora = round(mesa.agora + passo, 6)
         volta.tique(mesa.agora)
 
 
-def _estado(nivel: int = 0, **ajustes: Any) -> dict[str, Any]:
+def _estado(nivel=0, **ajustes):
     return {"ligado": True, "nivel": nivel, "aparelhos": ["Um"], "ajustes": ajustes}
 
 
-def _gesto(uniq: str, gesto: str, valor: float = 1) -> dict[str, Any]:
+def _gesto(uniq, gesto, valor=1):
     return {"uniq": uniq, "jogador": 1, "gesto": gesto, "valor": valor}
 
 
-def _volta(**ajustes: Any) -> tuple[VoltaDosAcessorios, Mesa]:
+def _volta(**ajustes):
     mesa = Mesa()
     volta = VoltaDosAcessorios(mesa.ligacoes())
     volta.ao_estado(_estado(0, **ajustes), mesa.agora)
     return volta, mesa
 
 
-def _com_o_pulso(sem_pisca: bool = False, nivel: int = 3) -> tuple[VoltaDosAcessorios, Mesa]:
+def _com_o_pulso(sem_pisca=False, nivel=3):
     volta, mesa = _volta(pulso_da_barra=True, **({"sem_pisca": True} if sem_pisca else {}))
     volta.ao_estado(_estado(nivel, pulso_da_barra=True, sem_pisca=sem_pisca), mesa.agora)
     return volta, mesa
 
 
-def _brilhos(mesa: Mesa, uniq: str = P1_E7) -> list[tuple[float, int]]:
+def _brilhos(mesa, uniq=P1_E7):
     return [(t, max(rgb)) for t, u, rgb in mesa.barra if u == uniq]
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
 @pytest.mark.parametrize(
     ("nivel", "lampadas"), [(0, 0), (1, 1), (2, 1), (3, 2), (7, 4), (9, 5), (10, 5)])
-def test_as_lampadas_sao_o_nivel_dividido_por_dois_para_cima(nivel: int, lampadas: int) -> None:
+def test_as_lampadas_sao_o_nivel_dividido_por_dois_para_cima(nivel, lampadas):
     assert lampadas_do_nivel(nivel) == lampadas
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_nivel_7_acende_quatro_lampadas_sem_esmaecer_e_volta_em_2_s() -> None:
+def test_o_nivel_7_acende_quatro_lampadas_sem_esmaecer_e_volta_em_2_s():
     volta, mesa = _volta()
     volta.ao_estado(_estado(7), mesa.agora)
     inicio = mesa.agora
     volta.ao_gesto(_gesto(P1_E7, "sobe"), inicio)
     uniq, acesas, degrau = mesa.luzinhas[-1]
     assert (uniq, acesas) == (P1_E7, (True, True, True, True, False))
-    assert degrau == DEGRAU_DO_MEDIDOR == 0, "o brilho forte"
-    assert player_bitmask(acesas) < 0x20, "o bit de esmaecer (0x20) nunca é escrito"  # type: ignore[arg-type]
+    assert degrau == DEGRAU_DO_MEDIDOR == 0
+    assert player_bitmask(acesas) < 0x20  # type: ignore[arg-type]
     _andar(volta, mesa, inicio + 1.9)
-    assert mesa.luzinhas[-1][1] == (True, True, True, True, False), "antes de 2 s segue no nível"
+    assert mesa.luzinhas[-1][1] == (True, True, True, True, False)
     _andar(volta, mesa, inicio + 2.05)
-    assert mesa.luzinhas[-1] == (P1_E7, ORIGINAL, 1), "volta ao número do jogador e ao brilho de antes"
+    assert mesa.luzinhas[-1] == (P1_E7, ORIGINAL, 1)
     escritas = len(mesa.luzinhas)
     _andar(volta, mesa, inicio + 4.0)
-    assert len(mesa.luzinhas) == escritas, "e não escreve mais nada"
+    assert len(mesa.luzinhas) == escritas
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_medidor_segue_o_nivel_que_chega_depois_do_gesto() -> None:
+def test_o_medidor_segue_o_nivel_que_chega_depois_do_gesto():
     volta, mesa = _volta()
     volta.ao_estado(_estado(2), mesa.agora)
     volta.ao_gesto(_gesto(P1_E7, "sobe"), mesa.agora)
@@ -2402,7 +2202,7 @@ def test_o_medidor_segue_o_nivel_que_chega_depois_do_gesto() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_para_apaga_as_luzinhas() -> None:
+def test_o_para_apaga_as_luzinhas():
     volta, mesa = _volta()
     volta.ao_estado(_estado(6), mesa.agora)
     volta.ao_gesto(_gesto(P1_E7, "para"), mesa.agora)
@@ -2410,30 +2210,30 @@ def test_o_para_apaga_as_luzinhas() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_na_camada_acessivel_o_medidor_fica_enquanto_o_usuario_vale() -> None:
+def test_na_camada_acessivel_o_medidor_fica_enquanto_o_usuario_vale():
     volta, mesa = _volta()
     volta.ao_estado(_estado(4), mesa.agora)
     inicio = mesa.agora
     volta.ao_gesto(_gesto(P1_E7, "camada", 1), inicio)
     _andar(volta, mesa, inicio + 10.0)
-    assert mesa.luzinhas[-1][1] == (True, True, False, False, False), "10 s depois ainda no medidor"
+    assert mesa.luzinhas[-1][1] == (True, True, False, False, False)
     volta.ao_gesto(_gesto(P1_E7, "camada", 0), mesa.agora)
     _andar(volta, mesa, mesa.agora + 2.05)
-    assert mesa.luzinhas[-1] == (P1_E7, ORIGINAL, 1), "desligada a camada, volta ao número"
+    assert mesa.luzinhas[-1] == (P1_E7, ORIGINAL, 1)
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_medidor_que_fecha_devolve_o_numero_de_agora_e_nao_o_da_abertura() -> None:
+def test_o_medidor_que_fecha_devolve_o_numero_de_agora_e_nao_o_da_abertura():
     volta, mesa = _volta()
     volta.ao_estado(_estado(4), mesa.agora)
     volta.ao_gesto(_gesto(P1_E7, "sobe"), mesa.agora)
     mesa.numero = (False, True, False, True, False)
     _andar(volta, mesa, mesa.agora + 2.1)
-    assert mesa.luzinhas[-1] == (P1_E7, mesa.numero, 1), "voltou o número lido na abertura"
+    assert mesa.luzinhas[-1] == (P1_E7, mesa.numero, 1)
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_medidor_so_mexe_nas_luzinhas_do_controle_do_gesto() -> None:
+def test_o_medidor_so_mexe_nas_luzinhas_do_controle_do_gesto():
     volta, mesa = _volta()
     volta.ao_estado(_estado(5), mesa.agora)
     volta.ao_gesto(_gesto(P2_E7, "sobe"), mesa.agora)
@@ -2441,19 +2241,19 @@ def test_o_medidor_so_mexe_nas_luzinhas_do_controle_do_gesto() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_sobe_toca_o_motor_direito_fino_e_o_desce_o_esquerdo_grosso() -> None:
+def test_o_sobe_toca_o_motor_direito_fino_e_o_desce_o_esquerdo_grosso():
     volta, mesa = _volta()
     volta.ao_estado(_estado(5), mesa.agora)
     volta.ao_gesto(_gesto(P1_E7, "sobe"), mesa.agora)
-    assert mesa.motores[0][1:] == (P1_E7, 200, 0), "fraco (direito) 200, forte (esquerdo) 0"
+    assert mesa.motores[0][1:] == (P1_E7, 200, 0)
     _andar(volta, mesa, mesa.agora + 0.2)
-    assert mesa.motores[-1][2:] == (0, 0), "e termina em zero"
+    assert mesa.motores[-1][2:] == (0, 0)
     volta.ao_gesto(_gesto(P1_E7, "desce"), mesa.agora)
     assert mesa.motores[-1][1:] == (P1_E7, 0, 220)
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_para_toca_dois_toques_longos_nos_dois_motores() -> None:
+def test_o_para_toca_dois_toques_longos_nos_dois_motores():
     volta, mesa = _volta()
     volta.ao_estado(_estado(8), mesa.agora)
     inicio = mesa.agora
@@ -2462,41 +2262,41 @@ def test_o_para_toca_dois_toques_longos_nos_dois_motores() -> None:
     pares = [(round(t - inicio, 2), f, s) for t, _, f, s in mesa.motores]
     assert [(f, s) for _, f, s in pares] == [(255, 255), (0, 0), (255, 255), (0, 0)]
     cheios = [t for t, f, _ in pares if f == 255]
-    assert cheios[0] <= 0.01 and 0.25 <= cheios[1] <= 0.28, "dois toques, o segundo depois do vazio"
+    assert cheios[0] <= 0.01 and 0.25 <= cheios[1] <= 0.28
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_no_nivel_10_o_sobe_toca_duas_vezes() -> None:
+def test_no_nivel_10_o_sobe_toca_duas_vezes():
     volta, mesa = _volta()
     volta.ao_estado(_estado(10), mesa.agora)
     volta.ao_gesto(_gesto(P1_E7, "sobe"), mesa.agora)
     _andar(volta, mesa, mesa.agora + 0.3, passo=0.002)
-    assert [m[2] for m in mesa.motores].count(200) == 2, "o teto: toque duplo"
+    assert [m[2] for m in mesa.motores].count(200) == 2
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_trinta_gestos_em_um_segundo_nao_passam_de_doze_toques() -> None:
+def test_trinta_gestos_em_um_segundo_nao_passam_de_doze_toques():
     volta, mesa = _volta()
     volta.ao_estado(_estado(5), mesa.agora)
     for i in range(30):
         volta.ao_gesto(_gesto(P1_E7, "sobe"), mesa.agora)
         _andar(volta, mesa, 1000.0 + (i + 1) / 30.0, passo=0.004)
     toques = [m for m in mesa.motores if m[2] == 200]
-    assert 10 <= len(toques) <= 12, f"{len(toques)} toques"
+    assert 10 <= len(toques) <= 12
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_sem_o_toque_de_confirmacao_o_motor_nao_toca_e_as_luzinhas_sim() -> None:
+def test_sem_o_toque_de_confirmacao_o_motor_nao_toca_e_as_luzinhas_sim():
     volta, mesa = _volta(toque_de_confirmacao=False)
     volta.ao_estado(_estado(4, toque_de_confirmacao=False), mesa.agora)
     volta.ao_gesto(_gesto(P1_E7, "sobe"), mesa.agora)
     _andar(volta, mesa, mesa.agora + 0.3)
     assert mesa.motores == []
-    assert mesa.luzinhas, "as luzinhas seguem"
+    assert mesa.luzinhas
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_gesto_que_nao_e_de_nivel_nao_toca() -> None:
+def test_o_gesto_que_nao_e_de_nivel_nao_toca():
     volta, mesa = _volta()
     volta.ao_estado(_estado(4), mesa.agora)
     for gesto in ("perfil_seguinte", "perfil_anterior", "nivel_ao_vivo", "surto"):
@@ -2505,24 +2305,24 @@ def test_o_gesto_que_nao_e_de_nivel_nao_toca() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_fim_do_toque_sempre_escreve_o_zero_e_o_motor_nunca_fica_preso() -> None:
+def test_o_fim_do_toque_sempre_escreve_o_zero_e_o_motor_nunca_fica_preso():
     volta, mesa = _volta()
     volta.ao_estado(_estado(4), mesa.agora)
     volta.ao_gesto(_gesto(P1_E7, "para"), mesa.agora)
     _andar(volta, mesa, mesa.agora + 0.6)
-    assert mesa.motores[-1][2:] == (0, 0), "o fim do toque é o zero, haja jogo ou não"
+    assert mesa.motores[-1][2:] == (0, 0)
 
 
 class _ControleQueVibra:
-    def __init__(self) -> None:
+    def __init__(self):
         self.escritos: list[tuple[str, int, int]] = []
 
-    def set_rumble_for(self, uniq: str, fraco: int, forte: int) -> bool:
+    def set_rumble_for(self, uniq, fraco, forte):
         self.escritos.append((uniq, fraco, forte))
         return True
 
 
-def _producao_com_o_jogo(motores: tuple[int, int] | None) -> tuple[Any, _ControleQueVibra]:
+def _producao_com_o_jogo(motores):
     controle = _ControleQueVibra()
     daemon = SimpleNamespace(controller=controle, bus=None)
     dizer_a_vibracao(daemon, "AA:BB:CC:00:00:01", (100, 50), (100, 50), agora=1.0, motores=motores)
@@ -2530,23 +2330,16 @@ def _producao_com_o_jogo(motores: tuple[int, int] | None) -> tuple[Any, _Control
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_em_producao_o_toque_soma_ao_jogo_e_o_zero_devolve_o_par_dele() -> None:
+def test_em_producao_o_toque_soma_ao_jogo_e_o_zero_devolve_o_par_dele():
     volta, controle = _producao_com_o_jogo(None)
     volta._l.motores(P1_E7, 200, 0)
     volta._l.motores(P1_E7, 0, 0)
-    assert controle.escritos == [(P1_E7, 255, 50), (P1_E7, 100, 50)], (
-        "soma por 40 ms ao que o jogo pede, nunca o cala"
-    )
+    assert controle.escritos == [(P1_E7, 255, 50), (P1_E7, 100, 50)]
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
 @pytest.mark.parametrize("dono", ["AA:BB:CC:00:00:01", None], ids=["do-controle", "da-mesa"])
-def test_com_o_par_fixado_pela_tela_o_toque_soma_a_ele_e_o_zero_o_devolve(
-    dono: str | None,
-) -> None:
-    from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
-    from hefesto_dualsense4unix.daemon.subsystems.rumble import fixar_par
-
+def test_com_o_par_fixado_pela_tela_o_toque_soma_a_ele_e_o_zero_o_devolve(dono):
     controle = _ControleQueVibra()
     daemon = SimpleNamespace(controller=controle, bus=None, config=DaemonConfig())
     fixar_par(daemon.config, dono, 60, 30, None, so_este=dono is not None)
@@ -2554,65 +2347,56 @@ def test_com_o_par_fixado_pela_tela_o_toque_soma_a_ele_e_o_zero_o_devolve(
     volta = volta_de_producao(daemon)
     volta._l.motores(P1_E7, 200, 0)
     volta._l.motores(P1_E7, 0, 0)
-    assert controle.escritos == [(P1_E7, 255, 30), (P1_E7, 60, 30)], "o zero devolveu o par do jogo"
+    assert controle.escritos == [(P1_E7, 255, 30), (P1_E7, 60, 30)]
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_com_a_haptica_por_audio_o_jogo_nao_esta_nos_motores_e_o_zero_e_zero() -> None:
+def test_com_a_haptica_por_audio_o_jogo_nao_esta_nos_motores_e_o_zero_e_zero():
     volta, controle = _producao_com_o_jogo((0, 0))
     volta._l.motores(P1_E7, 200, 0)
     volta._l.motores(P1_E7, 0, 0)
-    assert controle.escritos == [(P1_E7, 200, 0), (P1_E7, 0, 0)], "o zero não cala a háptica fina"
+    assert controle.escritos == [(P1_E7, 200, 0), (P1_E7, 0, 0)]
 
 
 class _ControleQueNumera:
-    def __init__(self) -> None:
+    def __init__(self):
         self.pintadas: list[tuple[str, tuple[bool, ...], int]] = []
         self.lembradas: list[Any] = []
 
-    def resolved_player_leds_for(
-        self, uniq: str, *, incluir_coop: bool = False
-    ) -> tuple[bool, ...]:
+    def resolved_player_leds_for(self, uniq, *, incluir_coop=False):
         return COOP if incluir_coop else ORIGINAL
 
-    def brilho_das_luzes_para(self, uniq: str) -> int:
+    def brilho_das_luzes_para(self, uniq):
         return 2
 
-    def pintar_as_luzinhas_sem_lembrar(
-        self, uniq: str, bits: tuple[bool, ...], degrau: int
-    ) -> bool:
+    def pintar_as_luzinhas_sem_lembrar(self, uniq, bits, degrau):
         self.pintadas.append((uniq, bits, degrau))
         return True
 
-    def apply_output_for(self, uniq: str, spec: Any) -> bool:
+    def apply_output_for(self, uniq, spec):
         self.lembradas.append((uniq, spec))
         return True
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_em_producao_as_luzinhas_do_medidor_nao_entram_no_desejado() -> None:
+def test_em_producao_as_luzinhas_do_medidor_nao_entram_no_desejado():
     controle = _ControleQueNumera()
     volta = volta_de_producao(SimpleNamespace(controller=controle, bus=None))
     acesas = (True, True, False, False, False)
     volta._l.luzinhas(P1_E7, acesas, DEGRAU_DO_MEDIDOR)
-    assert controle.lembradas == [], "o medidor gravou o número na camada usuária"
+    assert controle.lembradas == []
     assert controle.pintadas == [(P1_E7, acesas, DEGRAU_DO_MEDIDOR)]
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_em_producao_o_medidor_le_o_numero_com_o_co_op() -> None:
+def test_em_producao_o_medidor_le_o_numero_com_o_co_op():
     controle = _ControleQueNumera()
     volta = volta_de_producao(SimpleNamespace(controller=controle, bus=None))
-    assert volta._l.ler_luzinhas(P1_E7) == (COOP, 2), "o número que volta é o que o controle mostra"
+    assert volta._l.ler_luzinhas(P1_E7) == (COOP, 2)
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_no_backend_as_luzinhas_sem_lembrar_chegam_ao_no_e_o_desejado_fica_vazio() -> None:
-    from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
-
-    from hefesto_dualsense4unix.core import backend_pydualsense as bp
-    from hefesto_dualsense4unix.core.controller import OutputSpec
-
+def test_no_backend_as_luzinhas_sem_lembrar_chegam_ao_no_e_o_desejado_fica_vazio():
     mac = "AA:BB:CC:00:00:01"
     acesas = (True, True, True, False, False)
     no = SimpleNamespace(players=[], indicator_dir="/sys/class/leds/x")
@@ -2627,16 +2411,16 @@ def test_no_backend_as_luzinhas_sem_lembrar_chegam_ao_no_e_o_desejado_fica_vazio
     ctl._sysfs = {mac: no}
     ctl.set_coop_outputs({mac: OutputSpec(player_leds=COOP)}, escrever=False)
     assert ctl.resolved_player_leds_for(mac, incluir_coop=True) == COOP
-    assert ctl.resolved_player_leds_for(mac) != COOP, "sem o pedido, a leitura segue sem o co-op"
+    assert ctl.resolved_player_leds_for(mac) != COOP
 
     assert ctl.pintar_as_luzinhas_sem_lembrar(mac, acesas, DEGRAU_DO_MEDIDOR) is True
-    assert no.players == [acesas], "o quadro do medidor não chegou ao nó"
-    assert not ctl._desired_by_uniq, "o medidor ficou no desejado"
+    assert no.players == [acesas]
+    assert not ctl._desired_by_uniq
     assert ctl.resolved_player_leds_for(mac, incluir_coop=True) == COOP
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_no_modo_nativo_nada_se_escreve() -> None:
+def test_no_modo_nativo_nada_se_escreve():
     volta, mesa = _volta(pulso_da_barra=True)
     volta.ao_estado(_estado(4, pulso_da_barra=True), mesa.agora)
     mesa.pode = False
@@ -2648,7 +2432,7 @@ def test_no_modo_nativo_nada_se_escreve() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_periodo_de_02_s_sai_como_1_s_e_nunca_passa_de_um_ciclo_por_segundo() -> None:
+def test_o_periodo_de_02_s_sai_como_1_s_e_nunca_passa_de_um_ciclo_por_segundo():
     volta, mesa = _com_o_pulso()
     resposta = volta.pulsar(P1_E7, {"cor": VERMELHO, "periodo_s": 0.2}, mesa.agora)
     assert resposta["aplicado"] is True and resposta["periodo_s"] == 1.0
@@ -2660,38 +2444,38 @@ def test_o_periodo_de_02_s_sai_como_1_s_e_nunca_passa_de_um_ciclo_por_segundo() 
         1 for (_, antes), (_, depois) in pairwise(brilhos)
         if antes < teto / 2 <= depois
     )
-    assert 2 <= cruzamentos <= 3, f"três segundos, no máximo três ciclos ({cruzamentos})"
+    assert 2 <= cruzamentos <= 3
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_periodo_de_9_s_sai_como_4_s() -> None:
+def test_o_periodo_de_9_s_sai_como_4_s():
     volta, mesa = _com_o_pulso()
     assert volta.pulsar(P1_E7, {"cor": VERMELHO, "periodo_s": 9}, mesa.agora)["periodo_s"] == 4.0
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_pulso_sai_em_curva_a_partir_do_vale_e_com_no_maximo_15_escritas_por_segundo() -> None:
+def test_o_pulso_sai_em_curva_a_partir_do_vale_e_com_no_maximo_15_escritas_por_segundo():
     volta, mesa = _com_o_pulso()
     volta.pulsar(P1_E7, {"cor": [200, 0, 0], "fundo": 0.2, "periodo_s": 2}, mesa.agora)
     inicio = mesa.agora
     _andar(volta, mesa, inicio + 2.0, passo=0.002)
     brilhos = [b for _, b in _brilhos(mesa)]
-    assert brilhos[0] == 40, "começa no vale: 20 % do brilho"
-    assert max(brilhos) == 200 and brilhos.index(200) > 3, "sobe em curva ao pico e não pula"
+    assert brilhos[0] == 40
+    assert max(brilhos) == 200 and brilhos.index(200) > 3
     por_segundo = [t for t, _ in _brilhos(mesa) if t <= inicio + 1.0]
-    assert len(por_segundo) <= 16, f"{len(por_segundo)} escritas no primeiro segundo"
+    assert len(por_segundo) <= 16
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_quadro_igual_ao_anterior_nao_sai() -> None:
+def test_o_quadro_igual_ao_anterior_nao_sai():
     volta, mesa = _com_o_pulso(sem_pisca=True, nivel=10)
     volta.pulsar(P1_E7, {"cor": [200, 100, 50], "periodo_s": 2}, mesa.agora)
     _andar(volta, mesa, mesa.agora + 3.0)
-    assert len(mesa.barra) == 1, "o brilho está no teto: um quadro só"
+    assert len(mesa.barra) == 1
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_sem_o_estilo_do_pulso_nada_se_escreve() -> None:
+def test_sem_o_estilo_do_pulso_nada_se_escreve():
     volta, mesa = _com_o_pulso()
     mesa.estilo = "visual_novel"
     resposta = volta.pulsar(P1_E7, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora)
@@ -2701,7 +2485,7 @@ def test_sem_o_estilo_do_pulso_nada_se_escreve() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_com_a_opcao_desligada_nada_se_escreve() -> None:
+def test_com_a_opcao_desligada_nada_se_escreve():
     volta, mesa = _volta()
     volta.ao_estado(_estado(3), mesa.agora)
     resposta = volta.pulsar(P1_E7, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora)
@@ -2710,7 +2494,7 @@ def test_com_a_opcao_desligada_nada_se_escreve() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_jogo_que_pinta_a_barra_vence_e_o_pulso_em_curso_solta() -> None:
+def test_o_jogo_que_pinta_a_barra_vence_e_o_pulso_em_curso_solta():
     volta, mesa = _com_o_pulso()
     mesa.pinta = True
     assert volta.pulsar(P1_E7, {"cor": VERMELHO}, mesa.agora) == {
@@ -2726,7 +2510,7 @@ def test_o_jogo_que_pinta_a_barra_vence_e_o_pulso_em_curso_solta() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_estilo_que_cai_com_o_perfil_solta_o_pulso() -> None:
+def test_o_estilo_que_cai_com_o_perfil_solta_o_pulso():
     volta, mesa = _com_o_pulso()
     volta.pulsar(P1_E7, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora)
     mesa.estilo = None
@@ -2735,7 +2519,7 @@ def test_o_estilo_que_cai_com_o_perfil_solta_o_pulso() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_pulso_de_um_controle_nao_mexe_na_barra_do_outro() -> None:
+def test_o_pulso_de_um_controle_nao_mexe_na_barra_do_outro():
     volta, mesa = _com_o_pulso()
     volta.pulsar(P2_E7, {"cor": [0, 0, 255], "periodo_s": 2}, mesa.agora)
     _andar(volta, mesa, mesa.agora + 1.0)
@@ -2747,43 +2531,43 @@ def test_o_pulso_de_um_controle_nao_mexe_na_barra_do_outro() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_ligado_falso_solta_o_pulso_o_medidor_e_o_toque() -> None:
+def test_o_ligado_falso_solta_o_pulso_o_medidor_e_o_toque():
     volta, mesa = _com_o_pulso()
     volta.pulsar(P1_E7, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora)
     volta.ao_gesto(_gesto(P1_E7, "para"), mesa.agora)
     _andar(volta, mesa, mesa.agora + 0.05)
     volta.ao_estado({"ligado": False, "nivel": 0, "aparelhos": [], "ajustes": {}}, mesa.agora)
     assert volta.segurando_a_barra() == frozenset() and mesa.soltas == [P1_E7]
-    assert mesa.luzinhas[-1] == (P1_E7, ORIGINAL, 1), "as luzinhas voltam ao número"
-    assert mesa.motores[-1][2:] == (0, 0), "e o toque no meio zera os motores"
+    assert mesa.luzinhas[-1] == (P1_E7, ORIGINAL, 1)
+    assert mesa.motores[-1][2:] == (0, 0)
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_sem_pisca_o_brilho_so_acompanha_o_nivel_e_devagar() -> None:
+def test_sem_pisca_o_brilho_so_acompanha_o_nivel_e_devagar():
     volta, mesa = _com_o_pulso(sem_pisca=True, nivel=1)
     volta.pulsar(P1_E7, {"cor": [200, 100, 50]}, mesa.agora)
-    assert mesa.barra[0][2] == (20, 10, 5), "nível 1 = 10 % da cor"
+    assert mesa.barra[0][2] == (20, 10, 5)
     volta.ao_estado(_estado(10, pulso_da_barra=True, sem_pisca=True), mesa.agora)
     _andar(volta, mesa, mesa.agora + 0.1)
-    assert max(mesa.barra[-1][2]) < 100, "devagar: 0,1 s depois ainda está longe do teto"
+    assert max(mesa.barra[-1][2]) < 100
     _andar(volta, mesa, mesa.agora + 3.0)
-    assert mesa.barra[-1][2] == (200, 100, 50), "nível 10 = o brilho todo da cor"
+    assert mesa.barra[-1][2] == (200, 100, 50)
     sequencia = [max(rgb) for _, _, rgb in mesa.barra]
-    assert sequencia == sorted(sequencia), "sobe sem piscar"
+    assert sequencia == sorted(sequencia)
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_a_cor_que_esquenta_mistura_pela_nivel() -> None:
+def test_a_cor_que_esquenta_mistura_pela_nivel():
     volta, mesa = _com_o_pulso(sem_pisca=True, nivel=10)
     volta.pulsar(P1_E7, {"cor": [0, 0, 200], "cor_quente": [200, 0, 0]}, mesa.agora)
-    assert mesa.barra[0][2] == (200, 0, 0), "no 10, a cor quente inteira"
+    assert mesa.barra[0][2] == (200, 0, 0)
     volta, mesa = _com_o_pulso(sem_pisca=True, nivel=1)
     volta.pulsar(P1_E7, {"cor": [0, 0, 200], "cor_quente": [200, 0, 0]}, mesa.agora)
-    assert mesa.barra[0][2] == (0, 0, 20), "no 1, a cor fria a 10 %"
+    assert mesa.barra[0][2] == (0, 0, 20)
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_parar_solta_a_barra() -> None:
+def test_o_parar_solta_a_barra():
     volta, mesa = _com_o_pulso()
     volta.pulsar(P1_E7, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora)
     assert volta.pulsar(P1_E7, {"parar": True}, mesa.agora) == {"aplicado": True, "motivo": "solto"}
@@ -2792,19 +2576,19 @@ def test_o_parar_solta_a_barra() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_passo_anda_a_volta_mesmo_sem_receita_e_sem_jogo() -> None:
+def test_o_passo_anda_a_volta_mesmo_sem_receita_e_sem_jogo():
     volta, mesa = _volta()
     motor = tv.TatoVivo()
     motor.volta = volta
     volta.ao_estado(_estado(4), mesa.agora)
     volta.ao_gesto(_gesto(P1_E7, "sobe"), mesa.agora)
     tv.Passo(SimpleNamespace(), motor)(mesa.agora + 2.5)
-    assert mesa.luzinhas[-1] == (P1_E7, ORIGINAL, 1), "o tique do passo devolveu as luzinhas"
-    assert motor.ligado is False, "e a receita seguiu desligada"
+    assert mesa.luzinhas[-1] == (P1_E7, ORIGINAL, 1)
+    assert motor.ligado is False
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_efeito_do_perfil_espera_pela_barra_que_o_pulso_segura() -> None:
+def test_o_efeito_do_perfil_espera_pela_barra_que_o_pulso_segura():
     volta, mesa = _com_o_pulso()
     motor = tv.TatoVivo()
     motor.volta = volta
@@ -2814,8 +2598,8 @@ def test_o_efeito_do_perfil_espera_pela_barra_que_o_pulso_segura() -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_a_fila_traz_os_gestos_antes_do_estado_que_vem_depois() -> None:
-    async def corrida() -> None:
+def test_a_fila_traz_os_gestos_antes_do_estado_que_vem_depois():
+    async def corrida():
         bus = EventBus()
         gestos = bus.subscribe(EventTopic.ACESSORIOS_GESTO)
         estados = bus.subscribe(EventTopic.ACESSORIOS_ESTADO)
@@ -2824,15 +2608,15 @@ def test_a_fila_traz_os_gestos_antes_do_estado_que_vem_depois() -> None:
         bus.publish(EventTopic.ACESSORIOS_GESTO, _gesto(P1_E7, "sobe"))
         bus.publish(EventTopic.ACESSORIOS_ESTADO, _estado(9))
         volta.drenar(gestos, estados, mesa.agora)
-        assert mesa.luzinhas[-1][1] == (True, True, True, True, True), "o estado de 9 chegou"
+        assert mesa.luzinhas[-1][1] == (True, True, True, True, True)
         _andar(volta, mesa, mesa.agora + 0.3, passo=0.002)
-        assert [m[2] for m in mesa.motores].count(200) == 2, "o 10 valia quando o gesto chegou"
+        assert [m[2] for m in mesa.motores].count(200) == 2
 
     asyncio.run(corrida())
 
 
 @pytest.fixture
-def curto_e7() -> Iterator[Path]:
+def curto_e7():
     base = "/var/tmp" if os.access("/var/tmp", os.W_OK) else None
     pasta = Path(tempfile.mkdtemp(prefix="hv", dir=base))
     try:
@@ -2841,35 +2625,8 @@ def curto_e7() -> Iterator[Path]:
         shutil.rmtree(pasta, ignore_errors=True)
 
 
-class _ClienteE7:
-    def __init__(self, caminho: Path) -> None:
-        import json
-
-        self._json = json
-        self.sock = socket.socket(socket.AF_UNIX)
-        self.sock.connect(str(caminho))
-        self.arquivo = self.sock.makefile("rb")
-        self.proximo = 0
-
-    def pedir(self, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
-        self.proximo += 1
-        linha = {"jsonrpc": "2.0", "id": self.proximo, "method": metodo, "params": params}
-        self.sock.sendall(self._json.dumps(linha).encode() + b"\n")
-        while True:
-            resposta: dict[str, Any] = self._json.loads(self.arquivo.readline())
-            if resposta.get("id") == self.proximo:
-                return resposta
-
-    def fechar(self) -> None:
-        self.arquivo.close()
-        self.sock.close()
-
-
-async def _porta_e7(
-    curto_e7: Path, permissoes: list[str], volta: VoltaDosAcessorios, mesa: Mesa,
-    o_jogo_escreve: Any = lambda uniq, canal: False,
-) -> Porta:
-    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+async def _porta_e7(curto_e7, permissoes, volta, mesa, o_jogo_escreve=lambda uniq, canal: False):
+    async def escritor(metodo, pedido):
         return {"status": "ok"}
 
     porta = Porta(
@@ -2883,8 +2640,8 @@ async def _porta_e7(
     return porta
 
 
-async def _pedir(curto_e7: Path, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
-    cliente = _ClienteE7(curto_e7 / "mods.sock")
+async def _pedir(curto_e7, metodo, params):
+    cliente = _ClienteE10(curto_e7 / "mods.sock")
     try:
         await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha"})
         return await asyncio.to_thread(cliente.pedir, metodo, params)
@@ -2893,8 +2650,8 @@ async def _pedir(curto_e7: Path, metodo: str, params: dict[str, Any]) -> dict[st
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_sem_a_permissao_a_porta_recusa_com_o_nome_do_usuario(curto_e7: Path) -> None:
-    async def corrida() -> None:
+def test_sem_a_permissao_a_porta_recusa_com_o_nome_do_usuario(curto_e7):
+    async def corrida():
         volta, mesa = _com_o_pulso()
         porta = await _porta_e7(curto_e7, ["ler:acessorios.gesto"], volta, mesa)
         resposta = await _pedir(curto_e7, "luz.pulso", {"uniq": P1_E7, "cor": VERMELHO})
@@ -2907,8 +2664,8 @@ def test_sem_a_permissao_a_porta_recusa_com_o_nome_do_usuario(curto_e7: Path) ->
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_com_a_permissao_a_porta_aplica_e_o_periodo_curto_sai_como_1_s(curto_e7: Path) -> None:
-    async def corrida() -> None:
+def test_com_a_permissao_a_porta_aplica_e_o_periodo_curto_sai_como_1_s(curto_e7):
+    async def corrida():
         volta, mesa = _com_o_pulso()
         porta = await _porta_e7(curto_e7, ["pedir:luz.pulso"], volta, mesa)
         resposta = await _pedir(
@@ -2922,8 +2679,8 @@ def test_com_a_permissao_a_porta_aplica_e_o_periodo_curto_sai_como_1_s(curto_e7:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_jogo_que_pinta_a_barra_faz_a_porta_recusar(curto_e7: Path) -> None:
-    async def corrida() -> None:
+def test_o_jogo_que_pinta_a_barra_faz_a_porta_recusar(curto_e7):
+    async def corrida():
         volta, mesa = _com_o_pulso()
         porta = await _porta_e7(
             curto_e7, ["pedir:luz.pulso"], volta, mesa, lambda uniq, canal: canal == "luz")
@@ -2936,8 +2693,8 @@ def test_o_jogo_que_pinta_a_barra_faz_a_porta_recusar(curto_e7: Path) -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_pedido_do_pulso_sem_uniq_ou_com_cor_ruim_e_recusado(curto_e7: Path) -> None:
-    async def corrida() -> None:
+def test_o_pedido_do_pulso_sem_uniq_ou_com_cor_ruim_e_recusado(curto_e7):
+    async def corrida():
         volta, mesa = _com_o_pulso()
         porta = await _porta_e7(curto_e7, ["pedir:luz.pulso"], volta, mesa)
         for params in (
@@ -2956,8 +2713,8 @@ def test_o_pedido_do_pulso_sem_uniq_ou_com_cor_ruim_e_recusado(curto_e7: Path) -
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_o_parar_pela_porta_solta_a_barra_do_controle(curto_e7: Path) -> None:
-    async def corrida() -> None:
+def test_o_parar_pela_porta_solta_a_barra_do_controle(curto_e7):
+    async def corrida():
         volta, mesa = _com_o_pulso()
         porta = await _porta_e7(curto_e7, ["pedir:luz.pulso"], volta, mesa)
         await _pedir(curto_e7, "luz.pulso", {"uniq": P1_E7, "cor": VERMELHO})
@@ -2970,7 +2727,7 @@ def test_o_parar_pela_porta_solta_a_barra_do_controle(curto_e7: Path) -> None:
 
 
 @pytest.mark.usefixtures("_o_estilo_do_pulso")
-def test_a_permissao_nova_e_conhecida_e_as_opcoes_do_pulso_passam_pelo_estado() -> None:
+def test_a_permissao_nova_e_conhecida_e_as_opcoes_do_pulso_passam_pelo_estado():
     assert permissao_valida("pedir:luz.pulso")
     estado = estado_dos_acessorios("aparelhos", {
         "ligado": True, "nivel": 3, "aparelhos": ["Um"],
@@ -2988,7 +2745,7 @@ print((lar / "jogos.json").read_text())
 
 
 @pytest.fixture
-def casa(curto: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def casa(curto, monkeypatch):
     lar = curto / "casa"
     lar.mkdir()
     for nome, valor in (("HOME", lar), ("XDG_CONFIG_HOME", lar / ".config"),
@@ -3016,7 +2773,7 @@ def casa(curto: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         encoding="utf-8")
     real = censo.ler_por_processo
 
-    def _sem_caixa(leitor: Any, **k: Any) -> Any:
+    def _sem_caixa(leitor, **k):
         return real(leitor, **{**k, "bwrap": False})
 
     monkeypatch.setattr(censo, "ler_por_processo", _sem_caixa)
@@ -3024,20 +2781,20 @@ def casa(curto: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return lar
 
 
-def _jogo(chave: str, nome: str = "", **resto: Any) -> dict[str, Any]:
+def _jogo(chave, nome="", **resto):
     return {"chave": chave, "nome": nome or chave.title(), "abrir": ["emu", chave],
             "janela": f"emu.{chave}", **resto}
 
 
-def _biblioteca(casa: Path, *jogos: dict[str, Any]) -> None:
+def _biblioteca(casa, *jogos):
     (casa / "jogos.json").write_text(json.dumps(list(jogos)), encoding="utf-8")
 
 
-def _extensao(casa: Path, *, com_o_campo: bool = True) -> None:
+def _extensao(casa, *, com_o_campo=True):
     fonte = casa.parent / "fonte-emu"
     fonte.mkdir()
     (fonte / "leitor.py").write_text(LEITOR, encoding="utf-8")
-    bloco: dict[str, Any] = {"rotulo": "Emu", "atalhos": ["emu"], "comandos": ["emu"],
+    bloco = {"rotulo": "Emu", "atalhos": ["emu"], "comandos": ["emu"],
                              "leitor": {"executar": ["python3", "leitor.py"]}}
     if com_o_campo:
         bloco["atalhos_dos_jogos"] = True
@@ -3048,22 +2805,22 @@ def _extensao(casa: Path, *, com_o_campo: bool = True) -> None:
     instalar(str(fonte), lugares=None)
 
 
-def _ligar_e8() -> None:
+def _ligar_e8():
     lg = instalador.Lugares.do_xdg()
     manifesto = ler_manifesto(lg.codigo / "emu")
     instalador.ligar("emu", permissoes_vistas=pedidos_do_sim(manifesto), lugares=lg)
 
 
-def _reler() -> None:
+def _reler():
     censo.leitura_das_chaves_de_janela()
 
 
-def _atalho(casa: Path, chave: str) -> Path:
+def _atalho(casa, chave):
     return casa / ".local/share/applications" / atalhos.nome_do_arquivo("emu", chave)
 
 
-def _campos(arquivo: Path) -> dict[str, str]:
-    campos: dict[str, str] = {}
+def _campos(arquivo):
+    campos = {}
     for linha in arquivo.read_text(encoding="utf-8").split("\n"):
         chave, igual, valor = linha.partition("=")
         if igual:
@@ -3071,12 +2828,12 @@ def _campos(arquivo: Path) -> dict[str, str]:
     return campos
 
 
-def _os_dele(casa: Path) -> list[str]:
+def _os_dele(casa):
     pasta = casa / ".local/share/applications"
     return sorted(p.name for p in pasta.glob("hefesto-emu-*.desktop"))
 
 
-def test_o_jogo_que_entra_ganha_o_atalho_na_releitura_sem_ligar(casa: Path) -> None:
+def test_o_jogo_que_entra_ganha_o_atalho_na_releitura_sem_ligar(casa):
     _extensao(casa)
     _ligar_e8()
     assert _os_dele(casa) == []
@@ -3093,14 +2850,14 @@ def test_o_jogo_que_entra_ganha_o_atalho_na_releitura_sem_ligar(casa: Path) -> N
     assert campos["Type"] == "Application"
 
 
-def test_o_jogo_que_ja_esta_na_lista_ganha_o_atalho_no_ligar(casa: Path) -> None:
+def test_o_jogo_que_ja_esta_na_lista_ganha_o_atalho_no_ligar(casa):
     _extensao(casa)
     _biblioteca(casa, _jogo("zelda"))
     _ligar_e8()
     assert _os_dele(casa) == [atalhos.nome_do_arquivo("emu", "zelda")]
 
 
-def test_o_jogo_que_sai_da_lista_ou_se_desinstala_perde_o_atalho(casa: Path) -> None:
+def test_o_jogo_que_sai_da_lista_ou_se_desinstala_perde_o_atalho(casa):
     _extensao(casa)
     _ligar_e8()
     _biblioteca(casa, _jogo("a"), _jogo("b"), _jogo("c"))
@@ -3111,7 +2868,7 @@ def test_o_jogo_que_sai_da_lista_ou_se_desinstala_perde_o_atalho(casa: Path) -> 
     assert _os_dele(casa) == [atalhos.nome_do_arquivo("emu", "a")]
 
 
-def test_o_nome_novo_do_jogo_reescreve_o_atalho_que_e_dele(casa: Path) -> None:
+def test_o_nome_novo_do_jogo_reescreve_o_atalho_que_e_dele(casa):
     _extensao(casa)
     _ligar_e8()
     _biblioteca(casa, _jogo("a", "Antigo"))
@@ -3121,7 +2878,7 @@ def test_o_nome_novo_do_jogo_reescreve_o_atalho_que_e_dele(casa: Path) -> None:
     assert _campos(_atalho(casa, "a"))["Name"] == "Novo"
 
 
-def test_o_atalho_editado_fica_e_deixa_de_ser_dele(casa: Path) -> None:
+def test_o_atalho_editado_fica_e_deixa_de_ser_dele(casa):
     _extensao(casa)
     _ligar_e8()
     _biblioteca(casa, _jogo("a", "Antigo"))
@@ -3139,7 +2896,7 @@ def test_o_atalho_editado_fica_e_deixa_de_ser_dele(casa: Path) -> None:
     assert alvo.read_text(encoding="utf-8") == editado
 
 
-def test_o_atalho_apagado_nao_volta_enquanto_o_jogo_esta_na_lista(casa: Path) -> None:
+def test_o_atalho_apagado_nao_volta_enquanto_o_jogo_esta_na_lista(casa):
     _extensao(casa)
     _ligar_e8()
     _biblioteca(casa, _jogo("a"))
@@ -3155,7 +2912,7 @@ def test_o_atalho_apagado_nao_volta_enquanto_o_jogo_esta_na_lista(casa: Path) ->
     assert _os_dele(casa) == [atalhos.nome_do_arquivo("emu", "a")]
 
 
-def test_o_arquivo_alheio_de_mesmo_nome_nunca_e_tocado(casa: Path) -> None:
+def test_o_arquivo_alheio_de_mesmo_nome_nunca_e_tocado(casa):
     _extensao(casa)
     _ligar_e8()
     alvo = _atalho(casa, "a")
@@ -3168,7 +2925,7 @@ def test_o_arquivo_alheio_de_mesmo_nome_nunca_e_tocado(casa: Path) -> None:
     assert alvo.read_text(encoding="utf-8") == "[Desktop Entry]\nName=Meu\n"
 
 
-def test_o_link_de_mesmo_nome_nao_e_seguido(casa: Path) -> None:
+def test_o_link_de_mesmo_nome_nao_e_seguido(casa):
     _extensao(casa)
     _ligar_e8()
     alheio = casa / "alheio.txt"
@@ -3180,7 +2937,7 @@ def test_o_link_de_mesmo_nome_nao_e_seguido(casa: Path) -> None:
     assert _atalho(casa, "a").is_symlink()
 
 
-def test_a_leitura_torta_nao_apaga_nada(casa: Path) -> None:
+def test_a_leitura_torta_nao_apaga_nada(casa):
     _extensao(casa)
     _ligar_e8()
     _biblioteca(casa, _jogo("a"), _jogo("b"))
@@ -3190,7 +2947,7 @@ def test_a_leitura_torta_nao_apaga_nada(casa: Path) -> None:
     assert len(_os_dele(casa)) == 2
 
 
-def test_a_linha_que_nao_serviu_nao_tira_o_atalho_do_jogo_que_faltou(casa: Path) -> None:
+def test_a_linha_que_nao_serviu_nao_tira_o_atalho_do_jogo_que_faltou(casa):
     _extensao(casa)
     _ligar_e8()
     _biblioteca(casa, _jogo("a"), _jogo("b"))
@@ -3200,7 +2957,7 @@ def test_a_linha_que_nao_serviu_nao_tira_o_atalho_do_jogo_que_faltou(casa: Path)
     assert len(_os_dele(casa)) == 2
 
 
-def test_desligar_e_remover_levam_so_os_atalhos_que_sao_dele(casa: Path) -> None:
+def test_desligar_e_remover_levam_so_os_atalhos_que_sao_dele(casa):
     _extensao(casa)
     _biblioteca(casa, _jogo("a"), _jogo("b"))
     _ligar_e8()
@@ -3218,13 +2975,13 @@ def test_desligar_e_remover_levam_so_os_atalhos_que_sao_dele(casa: Path) -> None
     assert _os_dele(casa) == []
 
 
-def test_o_remover_leva_os_atalhos_da_extensao_ja_desligada(casa: Path) -> None:
+def test_o_remover_leva_os_atalhos_da_extensao_ja_desligada(casa):
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar_e8()
     lg = instalador.Lugares.do_xdg()
 
-    def _desliga(registro: dict[str, Any]) -> None:
+    def _desliga(registro):
         registro["emu"].ligada = False
 
     instalador.mudar_o_registro(lg, _desliga)
@@ -3233,7 +2990,7 @@ def test_o_remover_leva_os_atalhos_da_extensao_ja_desligada(casa: Path) -> None:
     assert _os_dele(casa) == []
 
 
-def test_a_extensao_sem_o_campo_nao_escreve_nada(casa: Path) -> None:
+def test_a_extensao_sem_o_campo_nao_escreve_nada(casa):
     _extensao(casa, com_o_campo=False)
     _biblioteca(casa, _jogo("a"))
     _ligar_e8()
@@ -3242,7 +2999,7 @@ def test_a_extensao_sem_o_campo_nao_escreve_nada(casa: Path) -> None:
     assert not instalador.Lugares.do_xdg().registro.with_name(atalhos.NOME_DO_REGISTRO).exists()
 
 
-def test_o_jogo_cujo_comando_nao_e_da_extensao_nao_ganha_atalho(casa: Path) -> None:
+def test_o_jogo_cujo_comando_nao_e_da_extensao_nao_ganha_atalho(casa):
     _extensao(casa)
     _ligar_e8()
     _biblioteca(casa, _jogo("a", abrir=["outro", "a"]), _jogo("b", abrir=["emu", "b", "--x"]),
@@ -3252,7 +3009,7 @@ def test_o_jogo_cujo_comando_nao_e_da_extensao_nao_ganha_atalho(casa: Path) -> N
     assert _os_dele(casa) == [atalhos.nome_do_arquivo("emu", "d")]
 
 
-def test_o_nome_com_separador_de_linha_escondido_fica_numa_linha_so(casa: Path) -> None:
+def test_o_nome_com_separador_de_linha_escondido_fica_numa_linha_so(casa):
     _extensao(casa)
     _ligar_e8()
     _biblioteca(casa, _jogo("a", "Jogo\u2028Categories=Game;Emulator;\nExec=/bin/sh\x01\x1b[0m"))
@@ -3260,15 +3017,13 @@ def test_o_nome_com_separador_de_linha_escondido_fica_numa_linha_so(casa: Path) 
     texto = _atalho(casa, "a").read_text(encoding="utf-8")
     linhas = texto.split("\n")
     assert [x for x in linhas if x.startswith("Categories=")] == ["Categories=Game;"]
-    assert [x for x in linhas if x.startswith("Exec=")] == [
-        f"Exec={casa.parent / 'bin' / 'emu'} a"]
+    assert [x for x in linhas if x.startswith("Exec=")] == [f"Exec={casa.parent / 'bin' / 'emu'} a"]
     assert _campos(_atalho(casa, "a"))["Name"].startswith("Jogo Categories=Game;Emulator;")
     assert all(c.isprintable() or c == "\n" for c in texto)
 
 
 @pytest.mark.parametrize("estado", [censo.NUNCA_ABERTO, censo.ILEGIVEL, censo.SEM_BIBLIOTECA])
-def test_a_biblioteca_que_nao_foi_lida_nao_mexe_em_nada_nem_sem_erro_dito(
-        casa: Path, estado: str) -> None:
+def test_a_biblioteca_que_nao_foi_lida_nao_mexe_em_nada_nem_sem_erro_dito(casa, estado):
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar_e8()
@@ -3277,7 +3032,7 @@ def test_a_biblioteca_que_nao_foi_lida_nao_mexe_em_nada_nem_sem_erro_dito(
     assert len(_os_dele(casa)) == 1
 
 
-def test_o_remover_leva_os_atalhos_de_quem_ja_saiu_do_registro(casa: Path) -> None:
+def test_o_remover_leva_os_atalhos_de_quem_ja_saiu_do_registro(casa):
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar_e8()
@@ -3288,9 +3043,9 @@ def test_o_remover_leva_os_atalhos_de_quem_ja_saiu_do_registro(casa: Path) -> No
     assert _os_dele(casa) == []
 
 
-def _desfazer_o_exec(valor: str) -> list[str]:
+def _desfazer_o_exec(valor):
     texto = valor.replace("\\\\", "\0")
-    termos: list[str] = []
+    termos = []
     atual, dentro, tem = "", False, False
     i = 0
     while i < len(texto):
@@ -3314,14 +3069,13 @@ def _desfazer_o_exec(valor: str) -> list[str]:
 
 @pytest.mark.parametrize("termo", ["/usr/bin/emu", "/opt/o jogo/emu", "/opt/(x)/emu", 'a"b',
                                    "a$b", "a`b", "50%", "a\\b"])
-def test_o_exec_cerca_e_escapa_cada_termo(termo: str) -> None:
+def test_o_exec_cerca_e_escapa_cada_termo(termo):
     linha = " ".join([atalhos._termo_do_exec(termo), atalhos._termo_do_exec("id")])
     assert _desfazer_o_exec(linha) == [termo, "id"]
 
 
-def test_o_campo_so_vale_booleano_com_leitor_e_comandos() -> None:
-    base: dict[str, Any] = {"rotulo": "Emu", "comandos": ["emu"],
-                            "leitor": {"executar": ["python3", "leitor.py"]}}
+def test_o_campo_so_vale_booleano_com_leitor_e_comandos():
+    base = {"rotulo": "Emu", "comandos": ["emu"], "leitor": {"executar": ["python3", "leitor.py"]}}
     pasta = Path("/x")
     assert censo.lancador_da_modificacao(
         "emu", {**base, "atalhos_dos_jogos": True}, pasta).atalhos_dos_jogos
@@ -3337,7 +3091,7 @@ def test_o_campo_so_vale_booleano_com_leitor_e_comandos() -> None:
         censo.lancador_da_modificacao("emu", {**sem_comandos, "atalhos_dos_jogos": True}, pasta)
 
 
-def test_o_campo_entra_no_sim_como_linha_de_alcance(casa: Path) -> None:
+def test_o_campo_entra_no_sim_como_linha_de_alcance(casa):
     _extensao(casa)
     lg = instalador.Lugares.do_xdg()
     com = ler_manifesto(lg.codigo / "emu")
@@ -3350,7 +3104,7 @@ def test_o_campo_entra_no_sim_como_linha_de_alcance(casa: Path) -> None:
     assert ALCANCE_DOS_ATALHOS not in alcances_do_sim(ler_manifesto(lg.codigo / "emu"))
 
 
-def test_a_linha_do_leitor_traz_o_abrir_opcional() -> None:
+def test_a_linha_do_leitor_traz_o_abrir_opcional():
     bom = censo._jogo_do_leitor(_jogo("a"), "")
     assert bom is not None and bom.abrir == ("emu", "a")
     for ruim in ("emu a", [], [1], ["emu", ""], ["emu\n"], ["x"] * 65):
@@ -3359,9 +3113,7 @@ def test_a_linha_do_leitor_traz_o_abrir_opcional() -> None:
     assert censo._jogo_do_leitor({"chave": "a", "nome": "A"}, "").abrir == ()  # type: ignore[union-attr]
 
 
-def test_o_atalho_que_o_hefesto_pos_nao_vira_jogo_de_fora_dos_lancadores(casa: Path) -> None:
-    from hefesto_dualsense4unix.integrations import jogos_locais
-
+def test_o_atalho_que_o_hefesto_pos_nao_vira_jogo_de_fora_dos_lancadores(casa):
     _extensao(casa)
     _ligar_e8()
     _biblioteca(casa, _jogo("a"), _jogo("sem", janela=""))
@@ -3373,7 +3125,7 @@ def test_o_atalho_que_o_hefesto_pos_nao_vira_jogo_de_fora_dos_lancadores(casa: P
     assert "emu.a" not in chaves
 
 
-def test_o_atalho_que_o_hefesto_pos_nao_atesta_o_proprio_comando(casa: Path) -> None:
+def test_o_atalho_que_o_hefesto_pos_nao_atesta_o_proprio_comando(casa):
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar_e8()
@@ -3385,14 +3137,13 @@ def test_o_atalho_que_o_hefesto_pos_nao_atesta_o_proprio_comando(casa: Path) -> 
     assert real not in censo.executaveis_dos_atalhos_de_jogo(os.environ["PATH"])
 
 
-def test_a_extensao_desligada_por_fora_do_desligar_perde_os_atalhos_na_releitura(
-        casa: Path) -> None:
+def test_a_extensao_desligada_por_fora_do_desligar_perde_os_atalhos_na_releitura(casa):
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar_e8()
     assert len(_os_dele(casa)) == 1
 
-    def _desliga(registro: dict[str, Any]) -> Any:
+    def _desliga(registro):
         registro["emu"].ligada = False
         return registro["emu"]
 
@@ -3401,7 +3152,7 @@ def test_a_extensao_desligada_por_fora_do_desligar_perde_os_atalhos_na_releitura
     assert _os_dele(casa) == []
 
 
-def test_o_manifesto_que_perde_o_campo_leva_os_atalhos_na_releitura(casa: Path) -> None:
+def test_o_manifesto_que_perde_o_campo_leva_os_atalhos_na_releitura(casa):
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar_e8()
@@ -3414,7 +3165,7 @@ def test_o_manifesto_que_perde_o_campo_leva_os_atalhos_na_releitura(casa: Path) 
     assert _os_dele(casa) == []
 
 
-def test_o_registro_das_extensoes_ilegivel_nao_leva_atalho_nenhum(casa: Path) -> None:
+def test_o_registro_das_extensoes_ilegivel_nao_leva_atalho_nenhum(casa):
     _extensao(casa)
     _biblioteca(casa, _jogo("a"))
     _ligar_e8()
@@ -3425,9 +3176,7 @@ def test_o_registro_das_extensoes_ilegivel_nao_leva_atalho_nenhum(casa: Path) ->
     assert len(_os_dele(casa)) == 1
 
 
-def _hefesto_launch(casa: Path) -> Path:
-    from hefesto_dualsense4unix.integrations.steam_launch_options import WRAPPER_HOME_RELPATH
-
+def _hefesto_launch(casa):
     alvo = casa / WRAPPER_HOME_RELPATH
     alvo.parent.mkdir(parents=True, exist_ok=True)
     alvo.write_text("#!/bin/sh\nexec \"$@\"\n", encoding="utf-8")
@@ -3435,10 +3184,7 @@ def _hefesto_launch(casa: Path) -> Path:
     return alvo
 
 
-def test_o_atalho_abre_pelo_hefesto_launch_com_a_mesma_linha_da_porta(
-        casa: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-
-    from hefesto_dualsense4unix.integrations import fora_do_servico
+def test_o_atalho_abre_pelo_hefesto_launch_com_a_mesma_linha_da_porta(casa, monkeypatch):
     from hefesto_dualsense4unix.mods import porta
 
     lancador = _hefesto_launch(casa)
@@ -3450,9 +3196,9 @@ def test_o_atalho_abre_pelo_hefesto_launch_com_a_mesma_linha_da_porta(
     exec_ = _campos(_atalho(casa, "zelda"))["Exec"]
     assert exec_ == f"env HEFESTO_JOGO=jogo:emu:zelda {lancador} {emu} zelda"
 
-    abertas: list[tuple[list[str], str | None]] = []
+    abertas = []
 
-    def abrir(linha: Sequence[str], *, env: dict[str, str], **_kw: Any) -> Any:
+    def abrir(linha, *, env, **_kw):
         abertas.append((list(linha), env.get("HEFESTO_JOGO")))
         return type("Aberto", (), {"caminho": "x"})()
 
@@ -3463,7 +3209,7 @@ def test_o_atalho_abre_pelo_hefesto_launch_com_a_mesma_linha_da_porta(
     assert abertas == [(termos[2:], termos[1].partition("=")[2])]
 
 
-def test_a_chave_fora_da_forma_abre_pelo_hefesto_launch_sem_a_identidade(casa: Path) -> None:
+def test_a_chave_fora_da_forma_abre_pelo_hefesto_launch_sem_a_identidade(casa):
     lancador = str(_hefesto_launch(casa))
     assert atalhos.linha_do_atalho("emu", "a/b", ["/x/emu", "a"]) == [lancador, "/x/emu", "a"]
     assert atalhos.linha_do_atalho("Emu", "a", ["/x/emu", "a"]) == [lancador, "/x/emu", "a"]
@@ -3471,12 +3217,12 @@ def test_a_chave_fora_da_forma_abre_pelo_hefesto_launch_sem_a_identidade(casa: P
         "env", "HEFESTO_JOGO=jogo:emu:a", lancador, "/x/emu", "a"]
 
 
-def test_o_hefesto_launch_sem_execucao_deixa_o_exec_de_sempre(casa: Path) -> None:
+def test_o_hefesto_launch_sem_execucao_deixa_o_exec_de_sempre(casa):
     _hefesto_launch(casa).chmod(0o644)
     assert atalhos.linha_do_atalho("emu", "a", ["/x/emu", "a"]) == ["/x/emu", "a"]
 
 
-def test_o_atalho_dele_se_regrava_pelo_hefesto_launch_e_o_solto_fica(casa: Path) -> None:
+def test_o_atalho_dele_se_regrava_pelo_hefesto_launch_e_o_solto_fica(casa):
     _extensao(casa)
     _ligar_e8()
     _biblioteca(casa, _jogo("a"), _jogo("b"))
@@ -3490,10 +3236,7 @@ def test_o_atalho_dele_se_regrava_pelo_hefesto_launch_e_o_solto_fica(casa: Path)
     assert solto.read_text(encoding="utf-8") == editado
 
 
-def test_o_env_e_o_hefesto_launch_do_atalho_nao_viram_lancador_conhecido(casa: Path) -> None:
-    import shutil
-
-    from hefesto_dualsense4unix.integrations import jogos_locais
+def test_o_env_e_o_hefesto_launch_do_atalho_nao_viram_lancador_conhecido(casa):
     from hefesto_dualsense4unix.mods import porta
 
     lancador = _hefesto_launch(casa)
@@ -3558,13 +3301,13 @@ BLOCO = {"folhas_por_escolha": {"Claro": "tema.css"}, "cor_pela_opcao": "tema",
 NOVA, ANTIGA = "tema-novo", "tema-velho"
 
 
-def _manifesto_e9(mod_id: str = NOVA, **mais: Any) -> dict[str, Any]:
+def _manifesto_e9(mod_id=NOVA, **mais):
     return {"id": mod_id, "nome": f"Extensão {mod_id}", "versao": "2.0.0",
             "api": ">=2,<3", "licenca": "MIT", "tipos": ["tema"],
             "permissoes": ["tema"], "tema": BLOCO, "opcoes": OPCOES_E9, **mais}
 
 
-def _pasta(raiz: Path, manifesto: dict[str, Any]) -> Path:
+def _pasta(raiz, manifesto):
     pasta = raiz / "fontes" / f"{manifesto['id']}-{manifesto['versao']}"
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "tema.css").write_text(CLARO, encoding="utf-8")
@@ -3572,7 +3315,7 @@ def _pasta(raiz: Path, manifesto: dict[str, Any]) -> Path:
     return pasta
 
 
-def _ligada(lg: Lugares, pasta: Path) -> Manifesto:
+def _ligada(lg, pasta):
     resultado = instalador.instalar(str(pasta), lugares=lg)
     instalador.ligar(resultado.entrada.id, permissoes_vistas=resultado.manifesto.permissoes,
                      lugares=lg)
@@ -3580,18 +3323,18 @@ def _ligada(lg: Lugares, pasta: Path) -> Manifesto:
 
 
 @pytest.fixture
-def lg(tmp_path: Path) -> Lugares:
+def lg(tmp_path):
     return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",
                    registro=tmp_path / "mods.json", estado=tmp_path / "estado.json")
 
 
 @pytest.fixture
-def nova(lg: Lugares, tmp_path: Path) -> Manifesto:
+def nova(lg, tmp_path):
     return _ligada(lg, _pasta(tmp_path, _manifesto_e9()))
 
 
-def _png(largura: int = 64, altura: int = 64) -> bytes:
-    def pedaco(tipo: bytes, dados: bytes) -> bytes:
+def _png(largura=64, altura=64):
+    def pedaco(tipo, dados):
         return (struct.pack(">I", len(dados)) + tipo + dados
                 + struct.pack(">I", zlib.crc32(tipo + dados) & 0xFFFFFFFF))
     cabeca = struct.pack(">IIBBBBB", largura, altura, 8, 2, 0, 0, 0)
@@ -3600,7 +3343,7 @@ def _png(largura: int = 64, altura: int = 64) -> bytes:
             + pedaco(b"IDAT", zlib.compress(linhas)) + pedaco(b"IEND", b""))
 
 
-def _arquivo(tmp_path: Path, nome: str, dados: bytes | str) -> Path:
+def _arquivo(tmp_path, nome, dados):
     alvo = tmp_path / "escolhidos" / nome
     alvo.parent.mkdir(parents=True, exist_ok=True)
     if isinstance(dados, str):
@@ -3610,16 +3353,16 @@ def _arquivo(tmp_path: Path, nome: str, dados: bytes | str) -> Path:
     return alvo
 
 
-def test_a_escolha_da_cor_escolhe_a_folha(lg: Lugares, nova: Manifesto) -> None:
-    assert tm.tema_da_casa(lg).folha == "", "Escuro é o da casa: nenhuma folha"
+def test_a_escolha_da_cor_escolhe_a_folha(lg, nova):
+    assert tm.tema_da_casa(lg).folha == ""
     opcoes.guardar(nova, "tema", "Claro", lg)
     casa = tm.tema_da_casa(lg)
     assert "--app-bg:#eef0f5" in casa.folha and casa.de == NOVA and not casa.recusa
     opcoes.guardar(nova, "tema", "Importado", lg)
-    assert tm.tema_da_casa(lg).folha == "", "Importado sem arquivo deixa a cor da casa"
+    assert tm.tema_da_casa(lg).folha == ""
 
 
-def test_o_lado_vem_da_escolha_e_do_sistema_e_vazio(lg: Lugares, nova: Manifesto) -> None:
+def test_o_lado_vem_da_escolha_e_do_sistema_e_vazio(lg, nova):
     assert tm.tema_da_casa(lg).botoes == ""
     opcoes.guardar(nova, "botoes", "Esquerda", lg)
     assert tm.tema_da_casa(lg).botoes == "esquerda"
@@ -3627,8 +3370,7 @@ def test_o_lado_vem_da_escolha_e_do_sistema_e_vazio(lg: Lugares, nova: Manifesto
     assert tm.tema_da_casa(lg).botoes == "direita"
 
 
-def test_o_tema_importado_passa_pela_regua_e_pinta(lg: Lugares, nova: Manifesto,
-                                                    tmp_path: Path) -> None:
+def test_o_tema_importado_passa_pela_regua_e_pinta(lg, nova, tmp_path):
     nome = importados.importar(nova, "tema_importado", _arquivo(tmp_path, "meu.css", OUTRO), lg)
     assert nome == "meu.css"
     assert opcoes.ler(nova, lg)["tema_importado"] == "meu.css"
@@ -3646,16 +3388,14 @@ def test_o_tema_importado_passa_pela_regua_e_pinta(lg: Lugares, nova: Manifesto,
     (".quadro{display:none}", ":root"),
     ("x" * (17 * 1024), "16 KB"),
 ])
-def test_o_tema_importado_que_nao_serve_nao_entra(lg: Lugares, nova: Manifesto, tmp_path: Path,
-                                                   texto: str, trecho: str) -> None:
+def test_o_tema_importado_que_nao_serve_nao_entra(lg, nova, tmp_path, texto, trecho):
     with pytest.raises(InstalacaoRecusadaError, match=trecho):
         importados.importar(nova, "tema_importado", _arquivo(tmp_path, "t.css", texto), lg)
     assert not importados.caminho(NOVA, "tema_importado", lg).exists()
     assert opcoes.ler(nova, lg)["tema_importado"] == ""
 
 
-def test_a_copia_do_tema_trocada_a_mao_nao_liga(lg: Lugares, nova: Manifesto,
-                                                 tmp_path: Path) -> None:
+def test_a_copia_do_tema_trocada_a_mao_nao_liga(lg, nova, tmp_path):
     importados.importar(nova, "tema_importado", _arquivo(tmp_path, "t.css", OUTRO), lg)
     opcoes.guardar(nova, "tema", "Importado", lg)
     importados.caminho(NOVA, "tema_importado", lg).write_text(
@@ -3664,8 +3404,7 @@ def test_a_copia_do_tema_trocada_a_mao_nao_liga(lg: Lugares, nova: Manifesto,
     assert casa.folha == "" and "ilegível" in casa.recusa
 
 
-def test_a_logo_importada_vira_a_folha_da_logo(lg: Lugares, nova: Manifesto,
-                                               tmp_path: Path) -> None:
+def test_a_logo_importada_vira_a_folha_da_logo(lg, nova, tmp_path):
     importados.importar(nova, "logo", _arquivo(tmp_path, "logo.png", _png()), lg)
     casa = tm.tema_da_casa(lg)
     assert '.logo{background-image:url("data:image/png;base64,' in casa.css
@@ -3681,23 +3420,20 @@ def test_a_logo_importada_vira_a_folha_da_logo(lg: Lugares, nova: Manifesto,
     ("logo.png", _png(8, 8), "8 por 8"),
     ("logo.png", _png() + b"\x00" * (300 * 1024), "256 KB"),
 ])
-def test_a_logo_que_nao_e_imagem_nao_entra(lg: Lugares, nova: Manifesto, tmp_path: Path,
-                                           nome: str, dados: bytes, trecho: str) -> None:
+def test_a_logo_que_nao_e_imagem_nao_entra(lg, nova, tmp_path, nome, dados, trecho):
     with pytest.raises(InstalacaoRecusadaError, match=trecho):
         importados.importar(nova, "logo", _arquivo(tmp_path, nome, dados), lg)
     assert tm.tema_da_casa(lg).css == ""
 
 
-def test_a_copia_da_logo_trocada_a_mao_nao_pinta(lg: Lugares, nova: Manifesto,
-                                                 tmp_path: Path) -> None:
+def test_a_copia_da_logo_trocada_a_mao_nao_pinta(lg, nova, tmp_path):
     importados.importar(nova, "logo", _arquivo(tmp_path, "logo.png", _png()), lg)
     importados.caminho(NOVA, "logo", lg).write_bytes(b'<svg onload="x()"/>')
     assert tm.tema_da_casa(lg).css == ""
 
 
 @pytest.mark.parametrize("estraga", ["pasta", "grande"])
-def test_a_copia_que_nao_se_le_nao_pinta_nem_derruba(lg: Lugares, nova: Manifesto,
-                                                     tmp_path: Path, estraga: str) -> None:
+def test_a_copia_que_nao_se_le_nao_pinta_nem_derruba(lg, nova, tmp_path, estraga):
     importados.importar(nova, "logo", _arquivo(tmp_path, "logo.png", _png()), lg)
     copia = importados.caminho(NOVA, "logo", lg)
     copia.unlink()
@@ -3709,8 +3445,7 @@ def test_a_copia_que_nao_se_le_nao_pinta_nem_derruba(lg: Lugares, nova: Manifest
     assert tm.tema_da_casa(lg).css == ""
 
 
-def test_o_meu_css_importado_vai_para_o_meu_css_e_liga(lg: Lugares, nova: Manifesto,
-                                                       tmp_path: Path) -> None:
+def test_o_meu_css_importado_vai_para_o_meu_css_e_liga(lg, nova, tmp_path):
     importados.importar(nova, "meu_css", _arquivo(tmp_path, "a.css", ".quadro{gap:2px}"), lg)
     assert meu_css.caminho(NOVA, lg).read_text(encoding="utf-8") == ".quadro{gap:2px}"
     assert opcoes.ler(nova, lg)["meu_css"] is True
@@ -3720,9 +3455,9 @@ def test_o_meu_css_importado_vai_para_o_meu_css_e_liga(lg: Lugares, nova: Manife
     assert meu_css.caminho(NOVA, lg).read_text(encoding="utf-8") == ".quadro{gap:2px}"
 
 
-def test_o_destaque_troca_o_verde_no_escuro_e_no_claro(lg: Lugares, nova: Manifesto) -> None:
+def test_o_destaque_troca_o_verde_no_escuro_e_no_claro(lg, nova):
     opcoes.guardar(nova, "cor_de_destaque", "#8be9fd", lg)
-    assert tm.tema_da_casa(lg).folha == "", "o destaque desligado não pinta"
+    assert tm.tema_da_casa(lg).folha == ""
     opcoes.guardar(nova, "destaque", True, lg)
     assert tm.tema_da_casa(lg).folha == ":root{--green:#8be9fd !important;}"
     opcoes.guardar(nova, "tema", "Claro", lg)
@@ -3731,7 +3466,7 @@ def test_o_destaque_troca_o_verde_no_escuro_e_no_claro(lg: Lugares, nova: Manife
     assert "--green:#005f73" in casa.folha and "--app-bg:#eef0f5" in casa.folha
 
 
-def test_o_destaque_ilegivel_nao_liga_e_o_tema_fica(lg: Lugares, nova: Manifesto) -> None:
+def test_o_destaque_ilegivel_nao_liga_e_o_tema_fica(lg, nova):
     opcoes.guardar(nova, "tema", "Claro", lg)
     opcoes.guardar(nova, "destaque", True, lg)
     opcoes.guardar(nova, "cor_de_destaque", "#f0f0f0", lg)
@@ -3740,7 +3475,7 @@ def test_o_destaque_ilegivel_nao_liga_e_o_tema_fica(lg: Lugares, nova: Manifesto
     assert "ilegível" in casa.recusa_do_destaque and not casa.recusa
 
 
-def _antiga(lg: Lugares, tmp_path: Path) -> Manifesto:
+def _antiga(lg, tmp_path):
     manifesto = _manifesto_e9(ANTIGA, versao="1.2.0", tema={
         "arquivo": "tema.css", "botoes": "esquerda", "cor_pela_opcao": "cores_claras",
         "botoes_pela_opcao": "botoes_a_esquerda"}, opcoes=[
@@ -3753,23 +3488,23 @@ def _antiga(lg: Lugares, tmp_path: Path) -> Manifesto:
     return _ligada(lg, _pasta(tmp_path, manifesto))
 
 
-def _substituir(lg: Lugares, tmp_path: Path) -> Manifesto:
+def _substituir(lg, tmp_path):
     instalador.instalar(str(_pasta(tmp_path, _manifesto_e9(substitui=[ANTIGA]))), lugares=lg)
     return instalador.manifesto_instalado(NOVA, lugares=lg)
 
 
-def test_a_antiga_ligada_passa_o_que_se_via(lg: Lugares, tmp_path: Path) -> None:
+def test_a_antiga_ligada_passa_o_que_se_via(lg, tmp_path):
     antiga = _antiga(lg, tmp_path)
     opcoes.guardar(antiga, "meu_css", True, lg)
     nova = _substituir(lg, tmp_path)
     valores = opcoes.ler(nova, lg)
-    assert valores["tema"] == "Claro", "cores_claras no padrão (true) era o que se via"
+    assert valores["tema"] == "Claro"
     assert valores["botoes"] == "Esquerda"
     assert valores["meu_css"] is True
     assert ANTIGA not in instalador.ler_registro(lg.registro)
 
 
-def test_a_antiga_desligada_nao_passa_o_que_guardava(lg: Lugares, tmp_path: Path) -> None:
+def test_a_antiga_desligada_nao_passa_o_que_guardava(lg, tmp_path):
     antiga = _antiga(lg, tmp_path)
     opcoes.guardar(antiga, "cores_claras", True, lg)
     instalador.desligar(ANTIGA, lugares=lg)
@@ -3777,13 +3512,13 @@ def test_a_antiga_desligada_nao_passa_o_que_guardava(lg: Lugares, tmp_path: Path
     assert valores["tema"] == "Escuro" and valores["botoes"] == "Do sistema"
 
 
-def test_o_que_o_mapa_nao_traduz_fica_no_padrao(lg: Lugares, tmp_path: Path) -> None:
+def test_o_que_o_mapa_nao_traduz_fica_no_padrao(lg, tmp_path):
     antiga = _antiga(lg, tmp_path)
     opcoes.guardar(antiga, "botoes_a_esquerda", False, lg)
     assert opcoes.ler(_substituir(lg, tmp_path), lg)["botoes"] == "Do sistema"
 
 
-def test_o_meu_css_da_antiga_vai_para_a_nova(lg: Lugares, tmp_path: Path) -> None:
+def test_o_meu_css_da_antiga_vai_para_a_nova(lg, tmp_path):
     _antiga(lg, tmp_path)
     meu_css.caminho(ANTIGA, lg).parent.mkdir(parents=True, exist_ok=True)
     meu_css.caminho(ANTIGA, lg).write_text(".a{gap:1px}", encoding="utf-8")
@@ -3804,12 +3539,12 @@ def test_o_meu_css_da_antiga_vai_para_a_nova(lg: Lugares, tmp_path: Path) -> Non
     ({"tipos": ["processo"], "processo": {"executar": ["true"]}, "tema": None,
       "opcoes": [OPCOES_E9[5]]}, "só uma extensão de tema importa"),
 ])
-def test_a_regua_do_manifesto_confere_cada_vinculo(mexe: dict[str, Any], trecho: str) -> None:
+def test_a_regua_do_manifesto_confere_cada_vinculo(mexe, trecho):
     with pytest.raises(ValueError, match=trecho):
         Manifesto.model_validate({**_manifesto_e9(), **mexe})
 
 
-def test_o_nome_importado_e_so_texto_curto(nova: Manifesto, lg: Lugares) -> None:
+def test_o_nome_importado_e_so_texto_curto(nova, lg):
     opcao = next(o for o in nova.opcoes if o.id == "logo")
     assert opcoes.validar(opcao, "  a.png ") == "a.png"
     for ruim in ("x" * 61, "a\nb", 3):
@@ -3837,37 +3572,31 @@ PULSO = {"golpes": [[0, 80, 60, 1.0], [180, 80, 60, 0.7]], "repete": True}
 
 
 class _RelogioE10:
-    def __init__(self, passo: float = 0.0) -> None:
+    def __init__(self, passo=0.0):
         self.agora = 0.0
         self.passo = passo
 
-    def __call__(self) -> float:
+    def __call__(self):
         valor = self.agora
         self.agora += self.passo
         return valor
 
 
 class _Jogo:
-    def __init__(self) -> None:
+    def __init__(self):
         self.forcas: dict[tuple[str, str, str], float] = {}
 
-    def __call__(self, uniq: str, canal: str, vaga: str) -> float:
+    def __call__(self, uniq, canal, vaga):
         return self.forcas.get((uniq, canal, vaga), 0.0)
 
 
-def _anotar(lista: list[Any], valor: Any) -> bool:
+def _anotar(lista, valor):
     lista.append(valor)
     return True
 
 
-def _fonte_e10(
-    *,
-    modo: str | None = tv.MODO_DUALSENSE,
-    jogo: _Jogo | None = None,
-    relogio: Callable[[], float] | None = None,
-    radio_cede: bool = False,
-) -> tuple[tv.FonteDeFora, dict[str, list[Any]]]:
-    anotado: dict[str, list[Any]] = {"haptica": [], "motores": [], "som": []}
+def _fonte_e10(*, modo=tv.MODO_DUALSENSE, jogo=None, relogio=None, radio_cede=False):
+    anotado = {"haptica": [], "motores": [], "som": []}
     fonte = tv.FonteDeFora(
         tv.Teto(),
         modo_de=lambda _u: modo,
@@ -3882,22 +3611,22 @@ def _fonte_e10(
 
 
 class _ClienteE10:
-    def __init__(self, caminho: Path) -> None:
+    def __init__(self, caminho):
         self.sock = socket.socket(socket.AF_UNIX)
         self.sock.connect(str(caminho))
         self.arquivo = self.sock.makefile("rb")
         self.proximo = 0
 
-    def pedir(self, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
+    def pedir(self, metodo, params):
         self.proximo += 1
         linha = {"jsonrpc": "2.0", "id": self.proximo, "method": metodo, "params": params}
         self.sock.sendall(json.dumps(linha).encode() + b"\n")
         while True:
-            resposta: dict[str, Any] = json.loads(self.arquivo.readline())
+            resposta = json.loads(self.arquivo.readline())
             if resposta.get("id") == self.proximo:
                 return resposta
 
-    def fechar(self) -> None:
+    def fechar(self):
         self.arquivo.close()
         self.sock.close()
 
@@ -3905,17 +3634,14 @@ class _ClienteE10:
 Roteiro = Callable[[Callable[..., Any], Porta], Any]
 
 
-def _pela_porta_e10(
-    fonte: tv.FonteDeFora | None, roteiro: Roteiro, *, quem: str = "ext",
-    permissoes: list[str] | None = None,
-) -> tuple[Any, list[tuple[str, dict[str, Any]]]]:
-    escritas: list[tuple[str, dict[str, Any]]] = []
+def _pela_porta_e10(fonte, roteiro, *, quem="ext", permissoes=None):
+    escritas = []
 
-    async def corrida() -> Any:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pt") as pasta:
             caminho = Path(pasta) / "mods.sock"
 
-            async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+            async def escritor(metodo, pedido):
                 escritas.append((metodo, pedido))
                 return {"status": "ok"}
 
@@ -3931,7 +3657,7 @@ def _pela_porta_e10(
             try:
                 await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha"})
 
-                async def pedir(metodo: str, params: dict[str, Any]) -> dict[str, Any]:
+                async def pedir(metodo, params):
                     return await asyncio.to_thread(cliente.pedir, metodo, params)
 
                 return await roteiro(pedir, porta)
@@ -3942,10 +3668,10 @@ def _pela_porta_e10(
     return asyncio.run(corrida()), escritas
 
 
-def test_cem_vibracoes_num_segundo_escrevem_no_maximo_o_teto_e_o_resto_e_recusado() -> None:
+def test_cem_vibracoes_num_segundo_escrevem_no_maximo_o_teto_e_o_resto_e_recusado():
     fonte, _ = _fonte_e10(relogio=_RelogioE10(passo=0.0099))
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> list[dict[str, Any]]:
+    async def roteiro(pedir, _porta):
         return [await pedir("vibracao.set", {"uniq": P1_E10, "fraco": 10 + i, "forte": 20 + i})
                 for i in range(100)]
 
@@ -3958,7 +3684,7 @@ def test_cem_vibracoes_num_segundo_escrevem_no_maximo_o_teto_e_o_resto_e_recusad
     assert all("result" in r for r in respostas[: tv.TETO_POR_CONTROLE])
 
 
-def test_a_extensao_e_o_tato_vivo_dividem_o_mesmo_teto() -> None:
+def test_a_extensao_e_o_tato_vivo_dividem_o_mesmo_teto():
     motor = tv.TatoVivo()
     for _ in range(tv.TETO_POR_CONTROLE - 1):
         motor.teto.gastar(P1_E10, 0.0)
@@ -3967,13 +3693,13 @@ def test_a_extensao_e_o_tato_vivo_dividem_o_mesmo_teto() -> None:
     assert motor.de_fora.pedir(EXT_A, "luz", P1_E10, {"centro": 0.6}, 0.2).motivo == "teto"
 
 
-def test_o_mais_forte_vence_no_motor_e_o_lado_que_a_extensao_nao_venceu_fica_com_o_jogo() -> None:
+def test_o_mais_forte_vence_no_motor_e_o_lado_que_a_extensao_nao_venceu_fica_com_o_jogo():
     jogo = _Jogo()
     jogo.forcas[(P1_E10, "vibracao", "esquerdo")] = 200 / 255
     jogo.forcas[(P1_E10, "vibracao", "direito")] = 50 / 255
     fonte, _ = _fonte_e10(jogo=jogo)
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> list[dict[str, Any]]:
+    async def roteiro(pedir, _porta):
         return [
             await pedir("vibracao.set", {"uniq": P1_E10, "fraco": 0, "forte": 120}),
             await pedir("vibracao.set", {"uniq": P1_E10, "fraco": 0, "forte": 230}),
@@ -3986,13 +3712,13 @@ def test_o_mais_forte_vence_no_motor_e_o_lado_que_a_extensao_nao_venceu_fica_com
     assert escritas == [("rumble.set", {"uniq": P1_E10, "weak": 50, "strong": 230, **DA_EXT})]
 
 
-def test_o_gatilho_de_forca_6_vence_o_de_forca_3_e_o_empate_fica_com_o_que_vale() -> None:
+def test_o_gatilho_de_forca_6_vence_o_de_forca_3_e_o_empate_fica_com_o_que_vale():
     jogo = _Jogo()
     jogo.forcas[(P1_E10, "gatilho", "direito")] = 3 / 8
     fonte, _ = _fonte_e10(jogo=jogo)
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> list[dict[str, Any]]:
-        def gatilho(forca: int) -> dict[str, Any]:
+    async def roteiro(pedir, _porta):
+        def gatilho(forca):
             return {"uniq": P1_E10, "lado": "direito", "modo": "Feedback", "params": [0, forca]}
 
         return [await pedir("gatilho.set", gatilho(3)), await pedir("gatilho.set", gatilho(6)),
@@ -4011,11 +3737,11 @@ def test_o_gatilho_de_forca_6_vence_o_de_forca_3_e_o_empate_fica_com_o_que_vale(
     ("Vibration", [0, 6, 0], 0),
     ("Off", [], 0),
 ])
-def test_a_forca_do_bloco_le_o_modo_oficial(nome: str, params: list[int], forca: int) -> None:
+def test_a_forca_do_bloco_le_o_modo_oficial(nome, params, forca):
     assert tv.forca_do_bloco(bloco_do_efeito(build_from_name(nome, params))) == forca
 
 
-def test_na_luz_o_brilho_igual_vai_ao_pedido_mais_recente_e_o_mais_fraco_ouve_quem_vence() -> None:
+def test_na_luz_o_brilho_igual_vai_ao_pedido_mais_recente_e_o_mais_fraco_ouve_quem_vence():
     fonte, _ = _fonte_e10()
     a = fonte.pedir(EXT_A, "luz", P1_E10, {"centro": tv.brilho_da_luz([200, 0, 0])}, 0.0)
     b = fonte.pedir(EXT_B, "luz", P1_E10, {"centro": tv.brilho_da_luz([0, 0, 190])}, 0.1)
@@ -4024,7 +3750,7 @@ def test_na_luz_o_brilho_igual_vai_ao_pedido_mais_recente_e_o_mais_fraco_ouve_qu
     assert not c.vale and c.vence == EXT_A
 
 
-def test_sem_jogo_a_luz_e_a_haptica_saem_e_no_modo_nativo_a_vibracao_recusa() -> None:
+def test_sem_jogo_a_luz_e_a_haptica_saem_e_no_modo_nativo_a_vibracao_recusa():
     fonte, anotado = _fonte_e10(modo=tv.MODO_DUALSENSE)
     fonte.registrar(EXT_A, "pulso", tv.padrao_de(PULSO))
     assert fonte.pedir(EXT_A, "luz", P1_E10, {"centro": 0.4}, 0.0).vale
@@ -4032,7 +3758,7 @@ def test_sem_jogo_a_luz_e_a_haptica_saem_e_no_modo_nativo_a_vibracao_recusa() ->
     assert anotado["haptica"]
     nativo, _ = _fonte_e10(modo=tv.MODO_NATIVO)
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> list[dict[str, Any]]:
+    async def roteiro(pedir, _porta):
         return [await pedir("vibracao.set", {"uniq": P1_E10, "fraco": 10, "forte": 10})]
 
     respostas, escritas = _pela_porta_e10(nativo, roteiro)
@@ -4046,14 +3772,12 @@ CORPO_INTEIRO = {"uniq": P1_E10, "ate_ms": 500, "som_no_corpo": 0.5,
                  "gatilhos": {"tipo": "tranco", "forca": 0.5}}
 
 
-def _no_modo_que_cala(
-    modo: str, escreve: set[str], dela: frozenset[str] = frozenset(),
-) -> dict[str, Any]:
+def _no_modo_que_cala(modo, escreve, dela=frozenset()):
     fonte, anotado = _fonte_e10(modo=modo)
     fonte.jogo_escreve = lambda _u, canal: canal in escreve
     fonte.secao_e_dela = lambda _o, canal, _u: tv.SECAO_DO_CANAL[canal] in dela
 
-    async def roteiro(pedir: Callable[..., Any], porta: Porta) -> dict[str, Any]:
+    async def roteiro(pedir, porta):
         await pedir("haptica.registrar", {"id": "pulso", **PULSO})
         await pedir("som.registrar", {"id": "susto", "golpes": [[0, 120, 90, 0.9]]})
         livres = [await pedir("luz.set", {"uniq": P1_E10, "rgb": [255, 0, 0]}),
@@ -4076,14 +3800,14 @@ def _no_modo_que_cala(
             "haptica": anotado["haptica"]}
 
 
-def _recusa_do_modo(resposta: dict[str, Any]) -> tuple[int, str, str] | None:
+def _recusa_do_modo(resposta):
     erro = resposta.get("error")
     if not erro:
         return None
     return erro["code"], erro["data"].get("canal"), erro["data"].get("modo")
 
 
-def test_no_nativo_a_pilula_da_extensao_vence_e_a_secao_em_automatico_segue_o_jogo() -> None:
+def test_no_nativo_a_pilula_da_extensao_vence_e_a_secao_em_automatico_segue_o_jogo():
     dela = _no_modo_que_cala(tv.MODO_NATIVO, {"luz", "leds", "som"}, SECOES_DA_PILULA)
     respostas = dela["livres"] + dela["do_jogo"] + dela["corpo"]
     assert [_recusa_do_modo(r) for r in respostas] == [None] * 8, (
@@ -4122,7 +3846,7 @@ def test_no_nativo_a_pilula_da_extensao_vence_e_a_secao_em_automatico_segue_o_jo
     assert "`CANAIS_QUE_O_NATIVO_DEIXA`" in CONTRATO_DA_PORTA.read_text(encoding="utf-8")
 
 
-def test_no_steam_input_a_extensao_segue_calada_porque_a_steam_pinta_a_barra() -> None:
+def test_no_steam_input_a_extensao_segue_calada_porque_a_steam_pinta_a_barra():
     steam = _no_modo_que_cala(MODO_STEAM_INPUT, set(), SECOES_DA_PILULA)
     assert [_recusa_do_modo(r) for r in steam["livres"] + steam["do_jogo"]] == [
         (CODE_O_JOGO_ESCREVE, canal, MODO_STEAM_INPUT)
@@ -4132,7 +3856,7 @@ def test_no_steam_input_a_extensao_segue_calada_porque_a_steam_pinta_a_barra() -
     assert steam["escritas"] == [] and steam["contadas"] is None
 
 
-def test_na_mesa_misturada_cada_controle_cede_pelo_seu_modo_e_pelo_seu_jogo() -> None:
+def test_na_mesa_misturada_cada_controle_cede_pelo_seu_modo_e_pelo_seu_jogo():
     p1, p2, p3, p4 = P1_E10, "aa:bb:cc:00:00:72", "aa:bb:cc:00:00:73", "aa:bb:cc:00:00:74"
     modos = {p1: tv.MODO_NATIVO, p2: tv.MODO_NATIVO, p3: tv.MODO_DUALSENSE, p4: MODO_STEAM_INPUT}
     fonte, _ = _fonte_e10()
@@ -4146,7 +3870,7 @@ def test_na_mesa_misturada_cada_controle_cede_pelo_seu_modo_e_pelo_seu_jogo() ->
     assert [v.vale for v in vibra] == [False, True]
 
 
-def test_na_mesa_misturada_no_nativo_vence_so_a_pilula_daquele_controle() -> None:
+def test_na_mesa_misturada_no_nativo_vence_so_a_pilula_daquele_controle():
     p1, p2 = P1_E10, "aa:bb:cc:00:00:72"
     fonte, _ = _fonte_e10(modo=tv.MODO_NATIVO)
     fonte.secao_e_dela = lambda origem, _c, u: u == p1 and origem == EXT_A
@@ -4162,13 +3886,11 @@ def test_na_mesa_misturada_no_nativo_vence_so_a_pilula_daquele_controle() -> Non
     assert fonte.cala_pelo_modo(EXT_A, "haptica", p1) == MODO_STEAM_INPUT
 
 
-def test_a_porta_calada_deixa_uma_linha_ao_comecar_mudar_e_acabar_fora_da_barrada() -> None:
-    import structlog
-
+def test_a_porta_calada_deixa_uma_linha_ao_comecar_mudar_e_acabar_fora_da_barrada():
     fonte, _ = _fonte_e10(modo=tv.MODO_NATIVO)
     gatilho = {"uniq": P1_E10, "lado": "direito", "modo": "Rigid", "params": [2, 200]}
 
-    async def roteiro(pedir: Callable[..., Any], porta: Porta) -> dict[str, Any]:
+    async def roteiro(pedir, porta):
         porta._controles = lambda: [{"uniq": P1_E10, "cor": "Cosmic Red"}]
         pelo_modo = [await pedir("gatilho.set", gatilho) for _ in range(50)]
         fonte.modo_de = lambda _u: tv.MODO_DUALSENSE
@@ -4183,38 +3905,32 @@ def test_a_porta_calada_deixa_uma_linha_ao_comecar_mudar_e_acabar_fora_da_barrad
         saida, _ = _pela_porta_e10(fonte, roteiro)
     linhas = [(d["mod"], d["cor"], d["canal"], d["motivo"], d["estado"])
               for d in diario if d["event"] == "mods_porta_calada"]
-    assert linhas == [("ext", "Cosmic Red", "gatilho", "modo=nativo", "começou"),
+    assert (linhas == [("ext", "Cosmic Red", "gatilho", "modo=nativo", "começou"),
                       ("ext", "Cosmic Red", "gatilho", "secao=gatilhos", "mudou"),
-                      ("ext", "Cosmic Red", "gatilho", "secao=gatilhos", "acabou")], linhas
+                      ("ext", "Cosmic Red", "gatilho", "secao=gatilhos", "acabou")])
     assert {r["error"]["data"]["motivo"] for r in saida["secao"]} == {"secao"}
     assert all("error" in r for r in saida["modo"]) and not any("error" in r for r in saida["aberta"])
-    assert saida["contadas"] is None, "a porta calada fica fora da conta do «Barrada»"
+    assert saida["contadas"] is None
 
 
-def test_mil_recusas_ao_acaso_ficam_no_teto_e_a_conexao_que_fecha_leva_as_suas() -> None:
-    import random
-
-    import structlog
-
-    from hefesto_dualsense4unix.mods import porta as modulo
-
+def test_mil_recusas_ao_acaso_ficam_no_teto_e_a_conexao_que_fecha_leva_as_suas():
     sorte = random.Random(9912345)
     fonte, _ = _fonte_e10(modo=tv.MODO_NATIVO)
     mesa = [{"uniq": f"aa:bb:cc:00:{i // 256:02x}:{i % 256:02x}", "cor": "Cosmic Red"}
             for i in range(200)]
     conhecidas = {modulo.chave_de_sensor(c["uniq"]) for c in mesa}
 
-    def ao_acaso(conhecido: bool) -> dict[str, Any]:
+    def ao_acaso(conhecido):
         uniq = (sorte.choice(mesa)["uniq"] if conhecido
                 else ":".join(f"{sorte.randrange(256):02x}" for _ in range(6)))
         return {"uniq": uniq, "canal": str(sorte.random()), "lado": "direito", "modo": "Rigid",
                 "params": [2, 200], "fraco": 10, "forte": 10}
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pt") as pasta:
             caminho = Path(pasta) / "mods.sock"
 
-            async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+            async def escritor(metodo, pedido):
                 return {"status": "ok"}
 
             porta = Porta(caminho, EventBus(), escritor=escritor,
@@ -4244,20 +3960,14 @@ def test_mil_recusas_ao_acaso_ficam_no_teto_e_a_conexao_que_fecha_leva_as_suas()
         saida = asyncio.run(corrida())
     cheia = saida["cheia"]
     linhas = [d["estado"] for d in diario if d["event"] == "mods_porta_calada"]
-    assert len(cheia) <= modulo.PORTAS_CALADAS_POR_EXTENSAO, len(cheia)
-    assert {u for _m, u, _c in cheia} <= conhecidas | {modulo.UNIQ_FORA_DA_MESA}, (
-        "o uniq que nenhum controle tem cai num balde só")
+    assert len(cheia) <= modulo.PORTAS_CALADAS_POR_EXTENSAO
+    assert {u for _m, u, _c in cheia} <= conhecidas | {modulo.UNIQ_FORA_DA_MESA}
     assert {c for _m, _u, c in cheia} <= {"gatilho", "vibracao"}
     assert linhas.count("começou") == len(cheia) and linhas.count("acabou") == len(cheia)
-    assert saida["depois"] == {}, "a conexão que fecha leva as portas caladas dela"
+    assert saida["depois"] == {}
 
 
-def test_em_producao_o_jogo_escreve_le_a_luz_as_luzes_e_o_som_do_jogo() -> None:
-    from types import MappingProxyType, SimpleNamespace
-
-    from hefesto_dualsense4unix.daemon.subsystems.alto_falante import AltoFalanteSubsystem
-    from hefesto_dualsense4unix.mods.porta import o_jogo_escreve_no_servico
-
+def test_em_producao_o_jogo_escreve_le_a_luz_as_luzes_e_o_som_do_jogo():
     p2 = "aa:bb:cc:00:00:72"
     falante = AltoFalanteSubsystem()
     falante._aparelho_de = MappingProxyType({P1_E10.upper(): "placa-1", p2.upper(): "placa-2"})
@@ -4273,14 +3983,13 @@ def test_em_producao_o_jogo_escreve_le_a_luz_as_luzes_e_o_som_do_jogo() -> None:
     saida.led = (0, 0, 0)
     saida.player_leds = (True, False, False, False, False)
     falante._aparelhos_com_jogo = frozenset({"placa-1"})
-    assert [escreve(P1_E10, c) for c in ("luz", "leds", "som")] == [True, True, True], (
-        "a barra que o jogo pinta de preto é do jogo")
+    assert [escreve(P1_E10, c) for c in ("luz", "leds", "som")] == [True, True, True]
     assert [escreve(p2, c) for c in ("luz", "leds", "som")] == [False, False, False]
     na_porta = o_jogo_escreve_no_servico(daemon)
     assert [na_porta(u, "luz") for u in (P1_E10, p2)] == [escreve(u, "luz") for u in (P1_E10, p2)]
 
 
-def test_o_padrao_com_bpm_gasta_uma_vaga_do_teto_e_toca_ate_o_prazo() -> None:
+def test_o_padrao_com_bpm_gasta_uma_vaga_do_teto_e_toca_ate_o_prazo():
     fonte, anotado = _fonte_e10()
     fonte.registrar(EXT_A, "pulso", tv.padrao_de(PULSO))
     assert fonte.tocar(EXT_A, P1_E10, "esquerdo", "pulso", 1.0, 140.0, 0.0, 2.0).vale
@@ -4293,10 +4002,10 @@ def test_o_padrao_com_bpm_gasta_uma_vaga_do_teto_e_toca_ate_o_prazo() -> None:
     assert P1_E10 not in {u for u, _l in fonte.toques}
 
 
-def test_no_radio_sem_ponte_o_padrao_vai_ao_motor_e_o_som_recusa() -> None:
+def test_no_radio_sem_ponte_o_padrao_vai_ao_motor_e_o_som_recusa():
     fonte, anotado = _fonte_e10(radio_cede=True)
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> list[dict[str, Any]]:
+    async def roteiro(pedir, _porta):
         await pedir("haptica.registrar", {"id": "pulso", **PULSO})
         await pedir("som.registrar", {"id": "batida", "golpes": [[0, 120, 90, 0.9]]})
         return [
@@ -4312,19 +4021,19 @@ def test_no_radio_sem_ponte_o_padrao_vai_ao_motor_e_o_som_recusa() -> None:
     assert any(forte > 0 for _u, _fraco, forte in anotado["motores"])
 
 
-def test_o_pedido_com_prazo_que_perde_fica_vivo_e_sai_quando_volta_a_ser_o_mais_forte() -> None:
+def test_o_pedido_com_prazo_que_perde_fica_vivo_e_sai_quando_volta_a_ser_o_mais_forte():
     jogo = _Jogo()
     jogo.forcas[(P1_E10, "vibracao", "esquerdo")] = 200 / 255
     fonte, _ = _fonte_e10(jogo=jogo)
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> dict[str, Any]:
+    async def roteiro(pedir, _porta):
         coberto = await pedir("vibracao.set", {"uniq": P1_E10, "fraco": 0, "forte": 120,
                                                "ate_ms": 1000})
         jogo.forcas.clear()
         fonte.andar(0.5)
         await asyncio.sleep(0)
         await asyncio.sleep(0)
-        resposta: dict[str, Any] = coberto
+        resposta = coberto
         return resposta
 
     coberto, escritas = _pela_porta_e10(fonte, roteiro)
@@ -4333,11 +4042,11 @@ def test_o_pedido_com_prazo_que_perde_fica_vivo_e_sai_quando_volta_a_ser_o_mais_
                         ("rumble.set", {"uniq": P1_E10, "weak": 0, "strong": 0, **DA_EXT})]
 
 
-def test_as_luzes_de_jogador_acendem_pela_mascara_e_o_numero_volta_no_fim_do_prazo() -> None:
+def test_as_luzes_de_jogador_acendem_pela_mascara_e_o_numero_volta_no_fim_do_prazo():
     fonte, _ = _fonte_e10()
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> dict[str, Any]:
-        resposta: dict[str, Any] = await pedir(
+    async def roteiro(pedir, _porta):
+        resposta = await pedir(
             "leds.set", {"uniq": P1_E10, "mascara": 0b00011, "ate_ms": 600, "inicio_ms": 5})
         fonte.andar(0.3)
         fonte.andar(0.7)
@@ -4353,11 +4062,11 @@ def test_as_luzes_de_jogador_acendem_pela_mascara_e_o_numero_volta_no_fim_do_pra
     ]
 
 
-def test_a_luz_do_microfone_acende_por_controle_e_volta_ao_servico_no_fim_do_prazo() -> None:
+def test_a_luz_do_microfone_acende_por_controle_e_volta_ao_servico_no_fim_do_prazo():
     assert permissao_valida("escrever:luz_do_mic")
     fonte, _ = _fonte_e10()
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> list[dict[str, Any]]:
+    async def roteiro(pedir, _porta):
         respostas = [
             await pedir("luz_do_mic.set", {"uniq": P1_E10, "aceso": True, "ate_ms": 600}),
             await pedir("luz_do_mic.set", {"uniq": P1_E10, "aceso": "sim"}),
@@ -4376,7 +4085,7 @@ def test_a_luz_do_microfone_acende_por_controle_e_volta_ao_servico_no_fim_do_pra
 
     calado, _ = _fonte_e10(modo=tv.MODO_NATIVO)
 
-    async def no_nativo(pedir: Callable[..., Any], _porta: Porta) -> list[dict[str, Any]]:
+    async def no_nativo(pedir, _porta):
         return [await pedir("luz_do_mic.set", {"uniq": P1_E10, "aceso": False})]
 
     recusas, nada = _pela_porta_e10(calado, no_nativo)
@@ -4385,7 +4094,7 @@ def test_a_luz_do_microfone_acende_por_controle_e_volta_ao_servico_no_fim_do_pra
     assert sem_permissao[0]["error"]["code"] == CODE_SEM_PERMISSAO and nada == []
 
 
-def test_o_recorte_do_estalo_do_jogo_volta_ao_alto_falante_pelo_t() -> None:
+def test_o_recorte_do_estalo_do_jogo_volta_ao_alto_falante_pelo_t():
     fonte, anotado = _fonte_e10()
     recorte = tj.recorte_pronto(b"\x01\x00" * 960, 4.0)
     fonte.guardar_o_estalo(tj.Transiente(4.0, tj.LADO_CENTRO, 0.5, recorte=recorte))
@@ -4395,11 +4104,11 @@ def test_o_recorte_do_estalo_do_jogo_volta_ao_alto_falante_pelo_t() -> None:
         fonte.som(EXT_A, P1_E10, tv.SOM_DO_RECORTE, 0.7, 5.0, t=9.0)
 
 
-def test_os_canais_novos_pedem_permissao_propria() -> None:
+def test_os_canais_novos_pedem_permissao_propria():
     for permissao in ("escrever:haptica", "escrever:som", "escrever:leds"):
         assert permissao_valida(permissao)
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> list[dict[str, Any]]:
+    async def roteiro(pedir, _porta):
         return [await pedir("haptica.registrar", {"id": "pulso", **PULSO}),
                 await pedir("leds.set", {"uniq": P1_E10, "mascara": 1, "ate_ms": 100})]
 
@@ -4407,7 +4116,7 @@ def test_os_canais_novos_pedem_permissao_propria() -> None:
     assert [r["error"]["code"] for r in respostas] == [CODE_SEM_PERMISSAO] * 2
 
 
-def test_o_escritor_do_servico_entrega_a_fonte_de_fora_do_motor_vivo() -> None:
+def test_o_escritor_do_servico_entrega_a_fonte_de_fora_do_motor_vivo():
     class _Daemon:
         pass
 
@@ -4420,20 +4129,20 @@ def test_o_escritor_do_servico_entrega_a_fonte_de_fora_do_motor_vivo() -> None:
 
 
 @pytest.mark.parametrize("tocando", [True, False])
-def test_no_cabo_com_a_haptica_tocando_o_motor_da_extensao_vira_pcm(tocando: bool) -> None:
-    levados: list[Any] = []
-    motores: list[Any] = []
+def test_no_cabo_com_a_haptica_tocando_o_motor_da_extensao_vira_pcm(tocando):
+    levados = []
+    motores = []
 
     class _Falante:
-        def a_vibracao_vai_pelo_audio_em(self, uniq: str) -> bool:
+        def a_vibracao_vai_pelo_audio_em(self, uniq):
             return tocando
 
-        def levar_o_rumble(self, uniq: str, fraco: int, forte: int) -> bool:
+        def levar_o_rumble(self, uniq, fraco, forte):
             levados.append((uniq, fraco, forte))
             return tocando
 
     class _Controle:
-        def set_rumble_for(self, uniq: str, fraco: int, forte: int) -> bool:
+        def set_rumble_for(self, uniq, fraco, forte):
             motores.append((uniq, fraco, forte))
             return True
 
@@ -4459,22 +4168,21 @@ VERMELHO_E11 = {"ligado": True, "ao_vivo": {"controles": [
 MAO = ["triangle", "circle", "cross", "square", "r1", "r2", "r3", "options", "touchpad"]
 
 
-def _escolher(a07: Any, ctx: Any, ponte: _PonteE4, v: str) -> str:
+def _escolher(a07, ctx, ponte, v):
     return exp.janela_pintada(a07.escolher_o_botao(ctx, {"v": f"toque:{v}"}, ponte)["blocos"])
 
 
-def _etiquetas(html: str, opcao: str) -> dict[str, str]:
+def _etiquetas(html, opcao):
     return dict(re.findall(rf'data-v="toque:{opcao}:([a-z_0-9]+)" data-dica="[^"]*">'
                            r'<svg[^>]*>.*?</svg><span>([^<]*)</span>', html, re.S))
 
 
-def _na_lista(html: str, opcao: str, botao: str) -> str:
+def _na_lista(html, opcao, botao):
     achado = re.search(r"<option selected>([^<]*)</option>", _linha(html, opcao, botao))
     return achado.group(1) if achado else ""
 
 
-def test_a_troca_de_vista_mostra_o_controle_e_as_duas_dizem_o_guardado(
-        janela: Any, ctx: Any, lar: Any) -> None:
+def test_a_troca_de_vista_mostra_o_controle_e_as_duas_dizem_o_guardado(janela, ctx, lar):
     a07, ponte, html = _abrir(janela, _PonteE4(VERMELHO_E11), agora_em="coluna")
     assert re.search(r'class="on" aria-pressed="true" data-gesto="escolher-o-botao" '
                      r'data-v="toque:lista">Lista</button>', html)
@@ -4482,9 +4190,9 @@ def test_a_troca_de_vista_mostra_o_controle_e_as_duas_dizem_o_guardado(
     controle = _escolher(a07, ctx, ponte, "controle")
     assert 'class="mj-vc"' in controle and 'class="mj-lados"' not in controle
     pinturas = re.findall(r'<div class="cv-lugar"(?: data-cv="botoes")? style="([^"]+)"', controle)
-    assert len(pinturas) == 2 and pinturas[0] == pinturas[1], "o plástico do controle do desenho"
+    assert len(pinturas) == 2 and pinturas[0] == pinturas[1]
     etiquetas = _etiquetas(controle, "botoes")
-    assert list(etiquetas) == MAO, etiquetas
+    assert list(etiquetas) == MAO
     assert etiquetas == {b: _na_lista(html, "botoes", b) for b in MAO}
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:square", "evento": "click",
                                            "tipo": "button", "valor": "Espaço"}, ponte)
@@ -4494,8 +4202,7 @@ def test_a_troca_de_vista_mostra_o_controle_e_as_duas_dizem_o_guardado(
     assert 'class="mj-lados"' in lista and _na_lista(lista, "botoes", "square") == "Espaço"
 
 
-def test_a_etiqueta_escolhe_o_botao_acende_o_anel_e_a_acao_grava_nele(
-        janela: Any, ctx: Any, lar: Any) -> None:
+def test_a_etiqueta_escolhe_o_botao_acende_o_anel_e_a_acao_grava_nele(janela, ctx, lar):
     a07, ponte, _html = _abrir(janela)
     antes = (lar.dados / "toque").exists() and sorted((lar.dados / "toque").rglob("*"))
     html = _escolher(a07, ctx, ponte, "botoes:square")
@@ -4504,42 +4211,40 @@ def test_a_etiqueta_escolhe_o_botao_acende_o_anel_e_a_acao_grava_nele(
     assert re.search(r'class="mj-etq on" aria-pressed="true" data-gesto="escolher-o-botao" '
                      r'data-v="toque:botoes:square"', html)
     acoes = re.search(r'<div class="mj-vc-acoes".*?</div>', html, re.S)
-    assert acoes, "sem as ações do botão escolhido"
+    assert acoes
     espaco = re.search(r'data-v="([^"]+)" value="Espaço">Espaço</button>', acoes.group(0))
     assert espaco and espaco.group(1) == "toque:botoes:square", acoes.group(0)[:300]
-    assert acoes.group(0).count(exp.OUTRA_TECLA) == 2, "«Outra tecla…» no fim, uma vez"
+    assert acoes.group(0).count(exp.OUTRA_TECLA) == 2
     for grupo in ("Mouse", "Função do teclado", "Executar Comando"):
-        assert f'<span class="mj-vc-grupo">{grupo}</span>' in acoes.group(0), grupo
+        assert f'<span class="mj-vc-grupo">{grupo}</span>' in acoes.group(0)
     a07.guardar_opcao_da_modificacao(ctx, {"v": espaco.group(1), "evento": "click",
                                            "tipo": "button", "valor": "Espaço"}, ponte)
     clicker = _no_disco(lar)["botoes"]["Clicker"]
     assert clicker["square"] == "KEY_SPACE" and clicker["cross"] == "BTN_LEFT"
     html = _pintura(a07, ctx)
-    assert 'data-anel="square"' in html, "o botão escolhido fica depois de gravar"
+    assert 'data-anel="square"' in html
     lista = _escolher(a07, ctx, ponte, "lista")
     assert _na_lista(lista, "botoes", "square") == "Espaço"
 
 
-def test_na_mao_esquerda_as_etiquetas_da_mao_vao_a_esquerda_com_as_setas(
-        janela: Any, ctx: Any) -> None:
+def test_na_mao_esquerda_as_etiquetas_da_mao_vao_a_esquerda_com_as_setas(janela, ctx):
     a07, ponte, _html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:mao", "valor": "Esquerda",  # (noqa-acento)
                                            "evento": "change"}, ponte)
     html = _escolher(a07, ctx, ponte, "controle")
     colunas = re.findall(r'<div class="mj-vc-col" id="mod-op-([a-z_]+)"', html)
-    assert colunas == ["botoes", "botoes_do_outro_lado"], colunas
+    assert colunas == ["botoes", "botoes_do_outro_lado"]
     esquerda = html.split('<div class="mj-vc-meio">', 1)[0]
     assert '<use href="#bt-dpad_up"/>' in esquerda and "Mão esquerda" in esquerda
     direita = _abrir(janela)[2] and _escolher(a07, ctx, ponte, "controle")
     assert direita
 
 
-def test_o_outro_lado_fica_esmaecido_ate_a_chave_dele_ligar(
-        janela: Any, ctx: Any) -> None:
+def test_o_outro_lado_fica_esmaecido_ate_a_chave_dele_ligar(janela, ctx):
     a07, ponte, _html = _abrir(janela)
     html = _escolher(a07, ctx, ponte, "controle")
     esmaecidas = re.search(r'data-esmaecidas="([^"]*)"', html.split('data-cv="botoes"', 1)[1])
-    assert esmaecidas and "dpad_up" in esmaecidas.group(1).split(), esmaecidas
+    assert esmaecidas and "dpad_up" in esmaecidas.group(1).split()
     assert 'class="mj-vc-etqs mj-da-chave apagada" role="group" aria-label="Outro lado"' in html
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:outro_lado", "ligado": "1"}, ponte)
     html = _pintura(a07, ctx)
@@ -4563,8 +4268,7 @@ _MEDIR_E11 = """(function(){
 })()"""
 
 
-def test_no_webkit_o_anel_as_etiquetas_de_24_e_a_janela_sem_rolar(
-        janela: Any, ctx: Any, pagina_fresca: pathlib.Path) -> None:
+def test_no_webkit_o_anel_as_etiquetas_de_24_e_a_janela_sem_rolar(janela, ctx, pagina_fresca):
     from hefesto_dualsense4unix.interface import hefesto_vivo
 
     a07, ponte, _html = _abrir(janela, _PonteE4(VERMELHO_E11), agora_em="coluna")
@@ -4596,8 +4300,8 @@ def test_no_webkit_o_anel_as_etiquetas_de_24_e_a_janela_sem_rolar(
 _PASTA_DE_MENTIRA = "/usr/bin/pasta"
 
 
-def _manifesto_e12(permissoes: list[str], portas: dict[str, Any] | None = None) -> Manifesto:
-    bruto: dict[str, Any] = {
+def _manifesto_e12(permissoes, portas=None):
+    bruto = {
         "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "m.py"]},
         "permissoes": permissoes,
@@ -4607,15 +4311,14 @@ def _manifesto_e12(permissoes: list[str], portas: dict[str, Any] | None = None) 
     return Manifesto.model_validate(bruto)
 
 
-def _pareado(pareado: int = 12345, ponte: tuple[int, ...] = (20010, 30010)) -> Manifesto:
+def _pareado(pareado=12345, ponte=(20010, 30010)):
     return _manifesto_e12(["rede:internet"], {
         "da_casa": [{"porta": pareado, "nome": "o servidor de aparelhos desta máquina"}],
         "para_a_casa": [{"porta": p, "nome": "a ponte que os jogos usam"} for p in ponte],
     })
 
 
-def _caixa(base: Path, manifesto: Manifesto, comando: list[str], *, pasta: str | None,
-           ocupada: Any = None) -> list[str]:
+def _caixa(base, manifesto, comando, *, pasta, ocupada=None):
     fonte, dados, casa = base / "fonte", base / "dados", base / "casa"
     for pasta_ in (fonte, dados, casa):
         pasta_.mkdir(exist_ok=True)
@@ -4627,12 +4330,12 @@ def _caixa(base: Path, manifesto: Manifesto, comando: list[str], *, pasta: str |
                                 ocupada=ocupada or (lambda _porta, _udp: False))
 
 
-def _valores(argv: list[str], opcao: str) -> list[str]:
+def _valores(argv, opcao):
     fim = argv.index("--")
     return [argv[i + 1] for i in range(fim) if argv[i] == opcao]
 
 
-def test_com_o_pasta_a_linha_abre_so_as_portas_declaradas(curto: Path) -> None:
+def test_com_o_pasta_a_linha_abre_so_as_portas_declaradas(curto):
     argv = _caixa(curto, _pareado(), ["true"], pasta=_PASTA_DE_MENTIRA)
     assert argv[0] == _PASTA_DE_MENTIRA
     assert _valores(argv, "-T") == ["12345"]
@@ -4644,13 +4347,13 @@ def test_com_o_pasta_a_linha_abre_so_as_portas_declaradas(curto: Path) -> None:
     assert caixa[1:6] == ["--unshare-user", "--uid", str(os.getuid()), "--gid", str(os.getgid())]
 
 
-def test_sem_portas_o_pasta_nao_abre_porta_nenhuma(curto: Path) -> None:
+def test_sem_portas_o_pasta_nao_abre_porta_nenhuma(curto):
     argv = _caixa(curto, _manifesto_e12(["rede:local"]), ["true"], pasta=_PASTA_DE_MENTIRA)
     for opcao in ("-t", "-u", "-T", "-U"):
-        assert _valores(argv, opcao) == ["none"], opcao
+        assert _valores(argv, opcao) == ["none"]
 
 
-def test_o_udp_declarado_vai_so_pelo_udp(curto: Path) -> None:
+def test_o_udp_declarado_vai_so_pelo_udp(curto):
     manifesto = _manifesto_e12(["rede:local"], {
         "da_casa": [{"porta": 6969, "nome": "o protocolo UDP dos mods", "udp": True}],
         "para_a_casa": [{"porta": 26760, "nome": "o DSU", "udp": True},
@@ -4662,7 +4365,7 @@ def test_o_udp_declarado_vai_so_pelo_udp(curto: Path) -> None:
     assert _valores(argv, "-t") == ["127.0.0.1/26760"]
 
 
-def test_a_ponte_ocupada_na_casa_fica_de_fora_e_a_extensao_abre(curto: Path) -> None:
+def test_a_ponte_ocupada_na_casa_fica_de_fora_e_a_extensao_abre(curto):
     argv = _caixa(curto, _pareado(), ["true"], pasta=_PASTA_DE_MENTIRA,
                   ocupada=lambda porta, udp: porta == 20010)
     assert _valores(argv, "-t") == ["127.0.0.1/30010"]
@@ -4671,7 +4374,7 @@ def test_a_ponte_ocupada_na_casa_fica_de_fora_e_a_extensao_abre(curto: Path) -> 
     assert _valores(argv, "-t") == ["none"] and _valores(argv, "-T") == ["12345"]
 
 
-def test_ocupada_na_casa_ve_quem_escuta_no_loopback() -> None:
+def test_ocupada_na_casa_ve_quem_escuta_no_loopback():
     with socket.socket() as tcp, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
         tcp.bind(("127.0.0.1", 0))
         tcp.listen(1)
@@ -4682,7 +4385,7 @@ def test_ocupada_na_casa_ve_quem_escuta_no_loopback() -> None:
     assert not sup.ocupada_na_casa(livre, False)
 
 
-def test_sem_o_pasta_ou_sem_rede_a_linha_e_a_de_antes(curto: Path) -> None:
+def test_sem_o_pasta_ou_sem_rede_a_linha_e_a_de_antes(curto):
     casa = _caixa(curto, _pareado(), ["true"], pasta=None)
     assert casa[0].endswith("bwrap") and "--unshare-net" not in casa
     assert "--uid" not in casa and "--gid" not in casa
@@ -4704,19 +4407,19 @@ def test_sem_o_pasta_ou_sem_rede_a_linha_e_a_de_antes(curto: Path) -> None:
     ({"da_casa": [{"porta": 1000 + n, "nome": "x"} for n in range(9)]}, "da_casa"),
     ({"todas": True}, "todas"),
 ])
-def test_a_forma_das_portas_e_conferida(portas: dict[str, Any], motivo: str) -> None:
+def test_a_forma_das_portas_e_conferida(portas, motivo):
     with pytest.raises(ValueError, match=motivo):
         _manifesto_e12(["rede:local"], portas)
 
 
-def test_portas_sem_rede_se_recusam() -> None:
+def test_portas_sem_rede_se_recusam():
     with pytest.raises(ValueError, match="portas pede rede"):
         _manifesto_e12(["rede:nenhuma"], {"da_casa": [{"porta": 12345, "nome": "x"}]})
     with pytest.raises(ValueError, match="portas pede rede"):
         _manifesto_e12([], {"da_casa": [{"porta": 12345, "nome": "x"}]})
 
 
-def test_o_sim_lista_as_portas_pelo_nome(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_sim_lista_as_portas_pelo_nome(monkeypatch):
     monkeypatch.setattr(sup, "rede_propria_da_caixa", lambda: _PASTA_DE_MENTIRA)
     monkeypatch.setattr(sup, "o_pasta_entrega_a_ponte", lambda _pasta: True)
     frase = sup.frase_da_rede(_pareado())
@@ -4733,7 +4436,7 @@ def test_o_sim_lista_as_portas_pelo_nome(monkeypatch: pytest.MonkeyPatch) -> Non
     assert sup.frase_da_rede(_pareado()) == sup.A_REDE_INCLUI_A_MAQUINA
 
 
-def test_a_caixa_com_rede_so_pula_sem_novos_privilegios(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_caixa_com_rede_so_pula_sem_novos_privilegios(monkeypatch):
     monkeypatch.setattr(cf, "_por_que_o_pasta_nao_abre_a_caixa_com_rede", lambda _p: "uid map")
     monkeypatch.setattr(cf, "_sem_novos_privilegios", lambda: False)
     try:
@@ -4745,7 +4448,7 @@ def test_a_caixa_com_rede_so_pula_sem_novos_privilegios(monkeypatch: pytest.Monk
         exigir_caixa_com_rede("/usr/bin/pasta")
 
 
-def _o_pasta() -> str:
+def _o_pasta():
     exigir_caixa_do_bwrap()
     pasta = os.environ.get("HEFESTO_PASTA") or shutil.which("pasta")
     if not pasta:
@@ -4754,7 +4457,7 @@ def _o_pasta() -> str:
     return pasta
 
 
-def _porta_livre(tipo: int = socket.SOCK_STREAM) -> int:
+def _porta_livre(tipo=socket.SOCK_STREAM):
     with socket.socket(socket.AF_INET, tipo) as s:
         s.bind(("127.0.0.1", 0))
         return int(s.getsockname()[1])
@@ -4785,7 +4488,7 @@ u.sendto(b"da-caixa", ("127.0.0.1", udp))
 """
 
 
-def test_com_o_pasta_real_a_caixa_alcanca_so_a_porta_declarada(curto: Path) -> None:
+def test_com_o_pasta_real_a_caixa_alcanca_so_a_porta_declarada(curto):
     pasta = _o_pasta()
     servicos = [socket.socket() for _ in range(2)]
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -4806,11 +4509,11 @@ def test_com_o_pasta_real_a_caixa_alcanca_so_a_porta_declarada(curto: Path) -> N
         feito = subprocess.run(argv, capture_output=True, text=True, timeout=60, check=False)
         assert feito.returncode == 0, feito.stderr
         visto = dict(linha.split(" ", 1) for linha in feito.stdout.splitlines())
-        assert visto["uid"] == str(os.getuid()), "o barramento do sistema recusa o uid 0"
-        assert visto["declarada"] == "atende", visto
-        assert visto["outra"] == "ConnectionRefusedError", visto
-        assert visto["abstrato"] == "ConnectionRefusedError", visto
-        assert visto["gateway"] != "atende", visto
+        assert visto["uid"] == str(os.getuid())
+        assert visto["declarada"] == "atende"
+        assert visto["outra"] == "ConnectionRefusedError"
+        assert visto["abstrato"] == "ConnectionRefusedError"
+        assert visto["gateway"] != "atende"
         with pytest.raises(TimeoutError):
             chegou, _de = udp.recvfrom(32)
             pytest.fail(f"o UDP da caixa chegou ao loopback da casa: {chegou!r}")
@@ -4839,12 +4542,12 @@ except OSError as exc:
 _SEM_ENDERECO = re.compile(r"\b[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}\b")
 
 
-def _o_pasta_falando(argv: list[str]) -> list[str]:
+def _o_pasta_falando(argv):
     fim = argv.index("--")
     return [("--debug" if i < fim and arg == "--quiet" else arg) for i, arg in enumerate(argv)]
 
 
-def _o_que_o_pasta_disse(pasta: str, filho: subprocess.Popen[str]) -> str:
+def _o_que_o_pasta_disse(pasta, filho):
     if filho.poll() is None:
         filho.kill()
     _, erros = filho.communicate(timeout=10)
@@ -4854,7 +4557,7 @@ def _o_que_o_pasta_disse(pasta: str, filho: subprocess.Popen[str]) -> str:
             f"{_SEM_ENDERECO.sub('xx:xx:xx:xx:xx:xx', erros)[-6000:]}")
 
 
-def test_com_o_pasta_real_o_jogo_da_casa_alcanca_a_ponte_declarada(curto: Path) -> None:
+def test_com_o_pasta_real_o_jogo_da_casa_alcanca_a_ponte_declarada(curto):
     pasta = _o_pasta()
     if not sup.sondar_o_pasta(pasta):
         pytest.skip("este pasta não entrega o -t: a sonda do supervisor tira a ponte dele")
@@ -4888,7 +4591,7 @@ def test_com_o_pasta_real_o_jogo_da_casa_alcanca_a_ponte_declarada(curto: Path) 
             filho.wait()
 
 
-def test_com_o_pasta_real_a_ponte_nao_se_abre_para_a_rede_da_casa(curto: Path) -> None:
+def test_com_o_pasta_real_a_ponte_nao_se_abre_para_a_rede_da_casa(curto):
     pasta = _o_pasta()
     ponte = _porta_livre()
     filho = subprocess.Popen(
@@ -4955,13 +4658,12 @@ while True:
 """
 
 
-def _pasta_que_nao_entrega(curto: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def _pasta_que_nao_entrega(curto, monkeypatch):
     exigir_caixa_do_bwrap()
     pasta = curto / "pasta"
     pasta.write_text(f"#!{sys.executable}\n{_PASTA_QUE_NAO_ENTREGA}", encoding="utf-8")
     pasta.chmod(0o755)
-    feito = subprocess.run([str(pasta), "--", "true"], capture_output=True, timeout=30,
-                           check=False)
+    feito = subprocess.run([str(pasta), "--", "true"], capture_output=True, timeout=30, check=False)
     (curto / "chamadas").unlink(missing_ok=True)
     if feito.returncode != 0:
         pytest.skip("sem espaço de usuário próprio, o pasta de mentira não sobe a caixa")
@@ -4970,7 +4672,7 @@ def _pasta_que_nao_entrega(curto: Path, monkeypatch: pytest.MonkeyPatch) -> Path
     return pasta
 
 
-def _instalar_a_ponte(lar_e1: Lugares, curto: Path, ponte: int, modo: str = "atende") -> Path:
+def _instalar_a_ponte(lar_e1, curto, ponte, modo="atende"):
     fonte = curto / "fonte-da-ponte"
     fonte.mkdir()
     bruto = {
@@ -4989,8 +4691,8 @@ def _instalar_a_ponte(lar_e1: Lugares, curto: Path, ponte: int, modo: str = "ate
     return sup.diario_da_extensao(lar_e1, "ponte")
 
 
-def _supervisor_com_caixa(lar_e1: Lugares) -> Supervisor:
-    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+def _supervisor_com_caixa(lar_e1):
+    async def escritor(metodo, pedido):
         return {"status": "ok"}
 
     return Supervisor(EventBus(), escritor=escritor, o_jogo_escreve=lambda uniq, canal: False,
@@ -4998,7 +4700,7 @@ def _supervisor_com_caixa(lar_e1: Lugares) -> Supervisor:
                       bwrap=shutil.which("bwrap"), prazo_da_apresentacao_s=None)
 
 
-def _a_ponte_atende(ponte: int) -> bool:
+def _a_ponte_atende(ponte):
     try:
         with socket.create_connection(("127.0.0.1", ponte), timeout=1) as jogo:
             jogo.settimeout(2)
@@ -5007,7 +4709,7 @@ def _a_ponte_atende(ponte: int) -> bool:
         return False
 
 
-async def _ate_e12(condicao: Any, prazo: float = 30.0) -> None:
+async def _ate_e12(condicao, prazo=30.0):
     fim = time.monotonic() + prazo
     while not await asyncio.to_thread(condicao):
         if time.monotonic() > fim:
@@ -5015,33 +4717,33 @@ async def _ate_e12(condicao: Any, prazo: float = 30.0) -> None:
         await asyncio.sleep(0.1)
 
 
-def _texto(caminho: Path) -> str:
+def _texto(caminho):
     try:
         return caminho.read_text(encoding="utf-8")
     except OSError:
         return ""
 
 
-def _roda_pelo(supervisor: Supervisor, programa: str) -> bool:
+def _roda_pelo(supervisor, programa):
     pid = getattr(supervisor.estado_de("ponte"), "pid", None)
     linha = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[:2] if pid else []
     return programa.encode() in linha
 
 
-def _rodando_sem_queda(supervisor: Supervisor) -> None:
+def _rodando_sem_queda(supervisor):
     estado = supervisor.estado_de("ponte")
-    assert estado is not None and estado.estado == "rodando", estado
-    assert estado.quedas == 0, estado
+    assert estado is not None and estado.estado == "rodando"
+    assert estado.quedas == 0
 
 
 def test_a_sonda_diz_que_o_pasta_nao_entrega_e_a_caixa_abre_sem_pasta_ja_na_abertura(
-    lar_e1: Lugares, curto: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    lar_e1, curto, monkeypatch
+):
     pasta = _pasta_que_nao_entrega(curto, monkeypatch)
     ponte = _porta_livre()
     _instalar_a_ponte(lar_e1, curto, ponte)
 
-    async def corrida() -> None:
+    async def corrida():
         supervisor = _supervisor_com_caixa(lar_e1)
         await supervisor.iniciar()
         try:
@@ -5056,14 +4758,14 @@ def test_a_sonda_diz_que_o_pasta_nao_entrega_e_a_caixa_abre_sem_pasta_ja_na_aber
 
 
 def test_com_o_pasta_que_entrega_a_extensao_que_larga_a_ponte_segue_no_pasta(
-    lar_e1: Lugares, curto: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    lar_e1, curto, monkeypatch
+):
     pasta = _pasta_que_nao_entrega(curto, monkeypatch)
     monkeypatch.setattr(sup, "o_pasta_entrega_a_ponte", lambda _pasta: True, raising=False)
     ponte = _porta_livre()
     diario = _instalar_a_ponte(lar_e1, curto, ponte, "larga")
 
-    async def corrida() -> None:
+    async def corrida():
         supervisor = _supervisor_com_caixa(lar_e1)
         await supervisor.iniciar()
         try:
@@ -5080,16 +4782,14 @@ def test_com_o_pasta_que_entrega_a_extensao_que_larga_a_ponte_segue_no_pasta(
     asyncio.run(corrida())
 
 
-def test_a_ponte_calada_vai_ao_diario_e_a_extensao_segue_na_caixa(
-    lar_e1: Lugares, curto: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_ponte_calada_vai_ao_diario_e_a_extensao_segue_na_caixa(lar_e1, curto, monkeypatch):
     pasta = _pasta_que_nao_entrega(curto, monkeypatch)
     monkeypatch.setattr(sup, "o_pasta_entrega_a_ponte", lambda _pasta: True)
     monkeypatch.setattr(sup, "PRAZO_PARA_A_PONTE_OUVIR_S", 1.0)
     ponte = _porta_livre()
     diario = _instalar_a_ponte(lar_e1, curto, ponte, "calada")
 
-    async def corrida() -> None:
+    async def corrida():
         supervisor = _supervisor_com_caixa(lar_e1)
         await supervisor.iniciar()
         try:
@@ -5103,9 +4803,7 @@ def test_a_ponte_calada_vai_ao_diario_e_a_extensao_segue_na_caixa(
     asyncio.run(corrida())
 
 
-def test_a_sonda_roda_uma_vez_por_binario(
-    lar_e1: Lugares, curto: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_sonda_roda_uma_vez_por_binario(lar_e1, curto, monkeypatch):
     pasta = _pasta_que_nao_entrega(curto, monkeypatch)
     guardado = xdg_paths.state_dir() / sup.SONDA_DO_PASTA
     assert sup.o_pasta_entrega_a_ponte(str(pasta)) is False
@@ -5123,9 +4821,7 @@ def test_a_sonda_roda_uma_vez_por_binario(
     assert _texto(curto / "chamadas").splitlines() == ["sonda", "sonda"]
 
 
-def test_a_ponte_ocupada_na_casa_nao_conta_como_ponte_que_nao_atende(
-    lar_e1: Lugares, curto: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_ponte_ocupada_na_casa_nao_conta_como_ponte_que_nao_atende(lar_e1, curto, monkeypatch):
     pasta = _pasta_que_nao_entrega(curto, monkeypatch)
     monkeypatch.setattr(sup, "o_pasta_entrega_a_ponte", lambda _pasta: True)
     monkeypatch.setattr(sup, "PRAZO_PARA_A_PONTE_OUVIR_S", 1.0)
@@ -5135,7 +4831,7 @@ def test_a_ponte_ocupada_na_casa_nao_conta_como_ponte_que_nao_atende(
     ponte = int(outro.getsockname()[1])
     diario = _instalar_a_ponte(lar_e1, curto, ponte, "calada")
 
-    async def corrida() -> None:
+    async def corrida():
         supervisor = _supervisor_com_caixa(lar_e1)
         await supervisor.iniciar()
         try:
@@ -5152,16 +4848,14 @@ def test_a_ponte_ocupada_na_casa_nao_conta_como_ponte_que_nao_atende(
     asyncio.run(corrida())
 
 
-def test_com_o_pasta_real_a_ponte_fica_onde_a_sonda_do_supervisor_diz(
-    lar_e1: Lugares, curto: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_com_o_pasta_real_a_ponte_fica_onde_a_sonda_do_supervisor_diz(lar_e1, curto, monkeypatch):
     pasta = _o_pasta()
     monkeypatch.setattr(sup, "rede_propria_da_caixa", lambda: pasta)
     monkeypatch.setattr(sup, "_SONDAS", {})
     ponte = _porta_livre()
     _instalar_a_ponte(lar_e1, curto, ponte)
 
-    async def corrida() -> None:
+    async def corrida():
         supervisor = _supervisor_com_caixa(lar_e1)
         await supervisor.iniciar()
         try:
@@ -5184,12 +4878,10 @@ RAIZ = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash") or "/bin/bash"
 
 
-def test_sem_bwrap_a_extensao_fica_recusada_e_nenhum_processo_nasce(
-    lar_e1: Lugares, curto: Path
-) -> None:
+def test_sem_bwrap_a_extensao_fica_recusada_e_nenhum_processo_nasce(lar_e1, curto):
     _instalar_e_ligar(lar_e1, curto, "fica")
 
-    async def corrida() -> None:
+    async def corrida():
         supervisor = _supervisor(lar_e1, bwrap=None, procurar_bwrap=False)
         rodar_sem_caixa("exemplo", False, lugares=lar_e1)
         await supervisor.iniciar()
@@ -5200,7 +4892,7 @@ def test_sem_bwrap_a_extensao_fica_recusada_e_nenhum_processo_nasce(
             assert estado.motivo == FALTA_O_BWRAP
             assert ler_estado(lar_e1.estado)["exemplo"]["motivo"] == FALTA_O_BWRAP
             assert _pid(supervisor) is None
-            assert _relato(lar_e1) is None, "o processo nasceu sem a caixa"
+            assert _relato(lar_e1) is None
             assert not supervisor.porta.aberta
         finally:
             await supervisor.parar()
@@ -5208,14 +4900,12 @@ def test_sem_bwrap_a_extensao_fica_recusada_e_nenhum_processo_nasce(
     asyncio.run(corrida())
 
 
-def test_com_a_chave_gravada_abre_sem_caixa_e_ao_tirar_a_chave_para(
-    lar_e1: Lugares, curto: Path
-) -> None:
+def test_com_a_chave_gravada_abre_sem_caixa_e_ao_tirar_a_chave_para(lar_e1, curto):
     _instalar_e_ligar(lar_e1, curto, "fica")
     rodar_sem_caixa("exemplo", True, lugares=lar_e1)
     assert ler_registro(lar_e1.registro)["exemplo"].sem_caixa
 
-    async def corrida() -> None:
+    async def corrida():
         supervisor = _supervisor(lar_e1, bwrap=None, procurar_bwrap=False, intervalo_s=0.05)
         await supervisor.iniciar()
         try:
@@ -5233,7 +4923,7 @@ def test_com_a_chave_gravada_abre_sem_caixa_e_ao_tirar_a_chave_para(
     asyncio.run(corrida())
 
 
-def test_a_chave_sobrevive_a_reinstalacao(lar_e1: Lugares, curto: Path) -> None:
+def test_a_chave_sobrevive_a_reinstalacao(lar_e1, curto):
     pasta = _pasta_do_mod(curto / "fontes")
     instalar(str(pasta), lugares=lar_e1)
     rodar_sem_caixa("exemplo", True, lugares=lar_e1)
@@ -5241,7 +4931,7 @@ def test_a_chave_sobrevive_a_reinstalacao(lar_e1: Lugares, curto: Path) -> None:
     assert ler_registro(lar_e1.registro)["exemplo"].sem_caixa
 
 
-def _leitor(tmp_path: Path, **mais: object) -> censo.LeitorPorProcesso:
+def _leitor(tmp_path, **mais):
     pasta = tmp_path / "leitor"
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "ler.py").write_text(
@@ -5251,7 +4941,7 @@ def _leitor(tmp_path: Path, **mais: object) -> censo.LeitorPorProcesso:
                                    5.0, **mais)  # type: ignore[arg-type]
 
 
-def _fixador(tmp_path: Path, **mais: object) -> censo.FixadorPorProcesso:
+def _fixador(tmp_path, **mais):
     pasta = tmp_path / "fixador"
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "fixar.py").write_text(
@@ -5261,27 +4951,27 @@ def _fixador(tmp_path: Path, **mais: object) -> censo.FixadorPorProcesso:
 
 
 @pytest.fixture
-def sem_bwrap(monkeypatch: pytest.MonkeyPatch) -> None:
+def sem_bwrap(monkeypatch):
     real = shutil.which
 
-    def which(nome: str, *args: object, **kwargs: object) -> str | None:
+    def which(nome, *args, **kwargs):
         return None if nome == "bwrap" else real(nome, *args, **kwargs)  # type: ignore[arg-type]
 
     monkeypatch.setattr(censo.shutil, "which", which)
 
 
 @pytest.mark.usefixtures("sem_bwrap")
-def test_o_leitor_sem_bwrap_nao_abre_sem_a_chave(tmp_path: Path) -> None:
+def test_o_leitor_sem_bwrap_nao_abre_sem_a_chave(tmp_path):
     lida = censo.ler_por_processo(_leitor(tmp_path))
     assert lida.estado == censo.ILEGIVEL
     assert lida.erros == [censo.FALTA_O_BWRAP_NO_LEITOR]
     com_a_chave = censo.ler_por_processo(_leitor(tmp_path, sem_caixa=True))
-    assert com_a_chave.estado == censo.LIDO, com_a_chave
+    assert com_a_chave.estado == censo.LIDO
     assert [j.chave for j in com_a_chave.jogos] == ["j1"]
 
 
 @pytest.mark.usefixtures("sem_bwrap")
-def test_o_fixador_sem_bwrap_nao_abre_sem_a_chave(tmp_path: Path) -> None:
+def test_o_fixador_sem_bwrap_nao_abre_sem_a_chave(tmp_path):
     feito = censo.fixar_por_processo(_fixador(tmp_path), nome="p", pino_dir=None,
                                      tarball=None, lar=tmp_path)
     assert feito.reescritas == 0
@@ -5291,7 +4981,7 @@ def test_o_fixador_sem_bwrap_nao_abre_sem_a_chave(tmp_path: Path) -> None:
     assert com_a_chave.reescritas == 2 and com_a_chave.fora == ()
 
 
-def _manifesto_de_lancador() -> dict[str, object]:
+def _manifesto_de_lancador():
     return {
         "id": "emu", "nome": "Emu", "versao": "0.1.0", "api": ">=1,<3",
         "licenca": "MIT", "tipos": ["lancador"], "permissoes": ["lancador"],
@@ -5300,10 +4990,7 @@ def _manifesto_de_lancador() -> dict[str, object]:
     }
 
 
-def test_a_chave_do_registro_chega_ao_leitor_do_censo(lar_e1: Lugares, curto: Path) -> None:
-    from hefesto_dualsense4unix.mods.instalador import ligar, manifesto_instalado
-    from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim
-
+def test_a_chave_do_registro_chega_ao_leitor_do_censo(lar_e1, curto):
     pasta = curto / "fonte-emu"
     pasta.mkdir()
     (pasta / "hefesto-mod.json").write_text(json.dumps(_manifesto_de_lancador()))
@@ -5318,26 +5005,24 @@ def test_a_chave_do_registro_chega_ao_leitor_do_censo(lar_e1: Lugares, curto: Pa
     assert [e.bloco.leitor.sem_caixa for e in depois if e.bloco.leitor] == [True]
 
 
-def _funcao_do_shell(arquivo: Path, nome: str) -> str:
-    import re
-
+def _funcao_do_shell(arquivo, nome):
     texto = arquivo.read_text(encoding="utf-8")
     inicio = re.search(rf"^{re.escape(nome)}\(\) \{{\n", texto, re.MULTILINE)
-    assert inicio is not None, f"{nome}() sumiu de {arquivo.name}"
+    assert inicio is not None
     fim = re.search(r"^\}\n", texto[inicio.end():], re.MULTILINE)
     assert fim is not None
     return texto[inicio.start():inicio.end() + fim.end()]
 
 
 @pytest.mark.parametrize("familia", ["apt", "dnf", "pacman"])
-def test_o_install_da_nome_ao_bubblewrap_nas_tres_familias(familia: str) -> None:
+def test_o_install_da_nome_ao_bubblewrap_nas_tres_familias(familia):
     corpo = _funcao_do_shell(RAIZ / "install.sh", "_pkg_nome")
     saida = subprocess.run([BASH, "-c", f"{corpo}\n_pkg_nome bubblewrap {familia}"],
                            capture_output=True, text=True, check=True).stdout.strip()
     assert saida == "bubblewrap"
 
 
-def test_o_doctor_avisa_quando_falta_o_bwrap(tmp_path: Path) -> None:
+def test_o_doctor_avisa_quando_falta_o_bwrap(tmp_path):
     corpo = _funcao_do_shell(RAIZ / "scripts/doctor.sh", "check_caixa_das_extensoes")
     magro = tmp_path / "bin"
     magro.mkdir()
@@ -5346,21 +5031,20 @@ def test_o_doctor_avisa_quando_falta_o_bwrap(tmp_path: Path) -> None:
                f"{corpo}\ncheck_caixa_das_extensoes\n")
     saida = subprocess.run([BASH, "-c", roteiro], capture_output=True, text=True,
                            check=True, env={"PATH": str(magro)}).stdout
-    assert saida.startswith("WARN bwrap AUSENTE"), saida
+    assert saida.startswith("WARN bwrap AUSENTE")
     (magro / "bwrap").symlink_to("/bin/true")
     saida = subprocess.run([BASH, "-c", roteiro], capture_output=True, text=True,
                            check=True, env={"PATH": str(magro)}).stdout
-    assert saida.startswith("OK bwrap presente"), saida
+    assert saida.startswith("OK bwrap presente")
 
 
-def test_o_doctor_roda_a_conferencia_da_caixa() -> None:
+def test_o_doctor_roda_a_conferencia_da_caixa():
     texto = (RAIZ / "scripts/doctor.sh").read_text(encoding="utf-8")
     assert "\n    check_caixa_das_extensoes\n" in texto
 
 
 @pytest.mark.parametrize("chave", [False, True])
-def test_o_ligar_sem_bwrap_diz_o_que_a_chave_gravada_faz(
-        lar_e1: Lugares, curto: Path, monkeypatch: pytest.MonkeyPatch, chave: bool) -> None:
+def test_o_ligar_sem_bwrap_diz_o_que_a_chave_gravada_faz(lar_e1, curto, monkeypatch, chave):
     instalar(str(_pasta_do_mod(curto / "fontes", "fica")), lugares=lar_e1)
     rodar_sem_caixa("exemplo", chave, lugares=lar_e1)
     original = shutil.which
@@ -5369,7 +5053,7 @@ def test_o_ligar_sem_bwrap_diz_o_que_a_chave_gravada_faz(
     saida = CliRunner().invoke(cmd_mod.app, ["ligar", "exemplo"], input="n\n").output
     roda = "Sem o bwrap, a extensão roda sem caixa e pode mais do que estas permissões."
     nao_abre = "Sem o bwrap, a extensão não abre: instale o bubblewrap."
-    assert (roda in saida, nao_abre in saida) == (chave, not chave), saida
+    assert (roda in saida, nao_abre in saida) == (chave, not chave)
 
 
 pytestmark = pytest.mark.skipif(
@@ -5417,7 +5101,7 @@ _E429 = {"classe": "hidraw", "vid": "1a86", "pid": "e429", "nome": "o adaptador"
 _DA_FABRICANTE = bytes.fromhex("06a0ff0901a1010901150026ff00750895408102c0")
 
 
-def _manifesto_e14(*permissoes: str, aparelhos: tuple[dict[str, object], ...] = ()) -> Manifesto:
+def _manifesto_e14(*permissoes, aparelhos=()):
     return Manifesto.model_validate({
         "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "m.py"]},
@@ -5425,14 +5109,14 @@ def _manifesto_e14(*permissoes: str, aparelhos: tuple[dict[str, object], ...] = 
     })
 
 
-def _do_computador(bluetooth: bool) -> tuple[list[str], bool]:
+def _do_computador(bluetooth):
     classe = Path("/sys/class/bluetooth")
     hci = sorted(p.name for p in classe.iterdir() if ":" not in p.name) if classe.is_dir() else []
     radio = any(p.name.startswith("0005:") for p in Path("/sys/bus/hid/devices").glob("*"))
     return (hci, radio) if bluetooth else ([], False)
 
 
-def _de_dentro(base: Path, manifesto: Manifesto) -> dict[str, object]:
+def _de_dentro(base, manifesto):
     fonte, dados, casa = base / "fonte", base / "dados", base / "casa"
     for pasta in (fonte, dados, casa):
         pasta.mkdir(exist_ok=True)
@@ -5443,14 +5127,13 @@ def _de_dentro(base: Path, manifesto: Manifesto) -> dict[str, object]:
         codigo=fonte, dados=dados, porta=porta, manifesto=manifesto, casa=casa, execucao=())
     feito = subprocess.run(argv, capture_output=True, text=True, timeout=60, check=False)
     assert feito.returncode == 0, feito.stderr[-400:]
-    visto: dict[str, object] = json.loads(feito.stdout)
+    visto = json.loads(feito.stdout)
     return visto
 
 
 @pytest.mark.parametrize("pedidas", [
     ("rede:nenhuma",), ("rede:internet",), ("aparelhos", "bluetooth", "rede:internet")])
-def test_a_sonda_pela_linha_do_produto_nao_acha_nada_da_maquina(
-        curto: Path, pedidas: tuple[str, ...]) -> None:
+def test_a_sonda_pela_linha_do_produto_nao_acha_nada_da_maquina(curto, pedidas):
     exigir_caixa_do_bwrap()
     hci, hid = _do_computador("bluetooth" in pedidas)
     visto = _de_dentro(curto, _manifesto_e14(*pedidas))
@@ -5458,7 +5141,7 @@ def test_a_sonda_pela_linha_do_produto_nao_acha_nada_da_maquina(
                      "var_lib": False, "var_log": False, "hci": hci, "hid": hid, "python": True}
 
 
-def test_a_raiz_que_e_link_entra_so_quando_o_alvo_tambem_entra(tmp_path: Path) -> None:
+def test_a_raiz_que_e_link_entra_so_quando_o_alvo_tambem_entra(tmp_path):
     (tmp_path / "usr" / "bin").mkdir(parents=True)
     (tmp_path / "home" / "outro").mkdir(parents=True)
     (tmp_path / "bin").symlink_to("usr/bin")
@@ -5469,18 +5152,17 @@ def test_a_raiz_que_e_link_entra_so_quando_o_alvo_tambem_entra(tmp_path: Path) -
         "--symlink", "usr/bin", str(tmp_path / "bin")]
 
 
-def test_o_executavel_do_opt_leva_a_pasta_dele(tmp_path: Path,
-                                              monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_executavel_do_opt_leva_a_pasta_dele(tmp_path, monkeypatch):
     programa = tmp_path / "opt" / "app" / "bin" / "app"
     programa.parent.mkdir(parents=True)
     programa.touch()
     monkeypatch.setattr(sup, "PASTA_DOS_PROGRAMAS", str(tmp_path / "opt"))
-    argv: list[str] = []
+    argv = []
     assert sup._executavel_a_vista([str(programa)], ("/usr",), argv) == [str(programa)]
     assert argv == ["--ro-bind", str(tmp_path / "opt" / "app"), str(tmp_path / "opt" / "app")]
 
 
-def test_do_sys_volta_so_o_aparelho_do_no() -> None:
+def test_do_sys_volta_so_o_aparelho_do_no():
     real = "/sys/devices/virtual/mem/null"
     if not Path(real).is_dir():
         pytest.skip("sem o /sys do /dev/null")
@@ -5489,7 +5171,7 @@ def test_do_sys_volta_so_o_aparelho_do_no() -> None:
         "--symlink", real, "/sys/class/mem/null"]
 
 
-def test_o_pela_porta_entra_so_no_sys(curto: Path) -> None:
+def test_o_pela_porta_entra_so_no_sys(curto):
     real = os.path.realpath("/sys/dev/char/5:0")
     if not real.startswith("/sys/devices/"):
         pytest.skip("sem o /sys do /dev/tty")
@@ -5503,8 +5185,7 @@ def test_o_pela_porta_entra_so_no_sys(curto: Path) -> None:
     assert ["--symlink", real, "/sys/dev/char/5:0"] in [argv[i:i + 3] for i in range(len(argv))]
 
 
-def _usb(hub: Path, nome: str, hid: str, hidraw: str,
-         ids: tuple[str, str] = ("1a86", "e429"), uniq: str = "forjado") -> Path:
+def _usb(hub, nome, hid, hidraw, ids=("1a86", "e429"), uniq="forjado"):
     pasta = hub / nome
     no = pasta / f"{nome}:1.0" / hid / "hidraw" / hidraw
     no.mkdir(parents=True)
@@ -5531,7 +5212,7 @@ print(json.dumps({'antes': antes, 'depois': ver()}))
 """
 
 
-def test_o_aparelho_usb_vem_pelo_hub_vivo_com_os_vizinhos_cobertos(curto: Path) -> None:
+def test_o_aparelho_usb_vem_pelo_hub_vivo_com_os_vizinhos_cobertos(curto):
     exigir_caixa_do_bwrap()
     hub = curto / "sys" / "devices" / "usb3" / "3-1"
     real = _usb(hub, "3-1.4", "0003:1A86:E429.0001", "hidraw7")
@@ -5554,8 +5235,7 @@ def test_o_aparelho_usb_vem_pelo_hub_vivo_com_os_vizinhos_cobertos(curto: Path) 
     assert visto["depois"] == {"idVendor": True, "hidraw": ["hidraw9"], "vizinho": False}
 
 
-def _vigia(manifesto: Manifesto, sys_: Path, monkeypatch: pytest.MonkeyPatch
-           ) -> tuple[sup.Supervisor, list[str]]:
+def _vigia(manifesto, sys_, monkeypatch):
     real = sup.pastas_pela_porta
     monkeypatch.setattr(sup, "pastas_pela_porta", lambda m, a, *_: real(m, a, sys_))
     monkeypatch.setattr(sup, "aparelhos_que_casam", lambda *_: ())
@@ -5563,7 +5243,7 @@ def _vigia(manifesto: Manifesto, sys_: Path, monkeypatch: pytest.MonkeyPatch
     class Processo:
         returncode = None
 
-    reabertas: list[str] = []
+    reabertas = []
     aceitos = tuple(aparelhos_do_sim(manifesto))
     supervisor = sup.Supervisor.__new__(sup.Supervisor)
     supervisor.bwrap = "/usr/bin/bwrap"
@@ -5573,7 +5253,7 @@ def _vigia(manifesto: Manifesto, sys_: Path, monkeypatch: pytest.MonkeyPatch
     vigiada = sup._Vigiada("exemplo", processo=Processo(),  # type: ignore[arg-type]
                            manifesto=manifesto, aceitos=aceitos)
 
-    async def comecar(_entrada: object) -> None:
+    async def comecar(_entrada):
         reabertas.append("exemplo")
         vigiada.pela_porta = frozenset(sup.pastas_pela_porta(manifesto, aceitos).values())
         vigiada.aparelho_novo = False
@@ -5584,7 +5264,7 @@ def _vigia(manifesto: Manifesto, sys_: Path, monkeypatch: pytest.MonkeyPatch
     return supervisor, reabertas
 
 
-def _ligar_e14(sys_: Path, hid: str, hidraw: str, *, de_novo: bool = False) -> None:
+def _ligar_e14(sys_, hid, hidraw, *, de_novo=False):
     hub = sys_ / "devices" / "usb3" / "3-1"
     if de_novo:
         shutil.rmtree(hub / "3-1.4")
@@ -5594,14 +5274,13 @@ def _ligar_e14(sys_: Path, hid: str, hidraw: str, *, de_novo: bool = False) -> N
     (sys_ / "class" / "hidraw" / hidraw).symlink_to(no)
 
 
-def test_o_pela_porta_reabre_so_quando_o_aparelho_nao_estava_no_sys_da_caixa(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_pela_porta_reabre_so_quando_o_aparelho_nao_estava_no_sys_da_caixa(tmp_path, monkeypatch):
     sys_ = tmp_path / "sys"
     (sys_ / "class" / "hidraw").mkdir(parents=True)
     manifesto = _manifesto_e14("aparelhos", aparelhos=(_E429,))
     supervisor, reabertas = _vigia(manifesto, sys_, monkeypatch)
 
-    async def voltas(n: int) -> None:
+    async def voltas(n):
         for _ in range(n):
             await supervisor._conferir_os_aparelhos()
 
@@ -5611,17 +5290,17 @@ def test_o_pela_porta_reabre_so_quando_o_aparelho_nao_estava_no_sys_da_caixa(
     assert sup.pastas_pela_porta(manifesto, aparelhos_do_sim(manifesto), sys_) == {
         "/dev/hidraw7": os.path.realpath(sys_ / "devices" / "usb3" / "3-1" / "3-1.4")}
     asyncio.run(voltas(3))
-    assert reabertas == ["exemplo"], "o adaptador ligado depois da abertura entra no /sys"
+    assert reabertas == ["exemplo"]
     for numero in range(8, 12):
         _ligar_e14(sys_, f"0003:1A86:E429.{numero:04d}", f"hidraw{numero}", de_novo=True)
         asyncio.run(voltas(3))
-    assert reabertas == ["exemplo"], "o que volta do RESET; na mesma porta não reabre a caixa"
+    assert reabertas == ["exemplo"]
 
 
 _O_CONTROLE = ("054c", "0ce6")
 
 
-def _irmao(hub: Path, nome: str, hid: str, bus: Path) -> None:
+def _irmao(hub, nome, hid, bus):
     hub.mkdir(parents=True, exist_ok=True)
     ao_lado = hub.parent / f"ao-lado-{nome}"
     _usb(ao_lado, nome, hid, "hidraw0", ids=_O_CONTROLE, uniq="02:fe:00:00:00:01")
@@ -5664,9 +5343,7 @@ for linha in sys.stdin:
 """
 
 
-def _caixa_no_hub(hub: Path, e429: Path, retrato: sup.RetratoDosHubs,
-                  hid: dict[str, str], *, fecha: bool = True,
-                  por_fora: bool = False) -> subprocess.Popen[str]:
+def _caixa_no_hub(hub, e429, retrato, hid, *, fecha=True, por_fora=False):
     real = next(e429.glob("*/*/hidraw/*"))
     bwrap = shutil.which("bwrap") or "bwrap"
     fechada = ["--unshare-user", "--disable-userns"] if fecha and sup.bwrap_fecha_o_userns(
@@ -5684,24 +5361,24 @@ def _caixa_no_hub(hub: Path, e429: Path, retrato: sup.RetratoDosHubs,
     return caixa
 
 
-def _ver(caixa: subprocess.Popen[str], pedido: str = "") -> dict[str, Any]:
+def _ver(caixa, pedido=""):
     assert caixa.stdin is not None and caixa.stdout is not None
     caixa.stdin.write(pedido + "\n")
     caixa.stdin.flush()
     linha = caixa.stdout.readline()
     assert linha, caixa.stderr.read()[-400:] if caixa.stderr else ""
-    visto: dict[str, Any] = json.loads(linha)
+    visto = json.loads(linha)
     return visto
 
 
-def test_o_irmao_que_o_hub_vivo_mostra_entra_na_vigia(curto: Path) -> None:
+def test_o_irmao_que_o_hub_vivo_mostra_entra_na_vigia(curto):
     exigir_caixa_do_bwrap()
     hub = curto / "sys" / "devices" / "usb3" / "3-1"
     bus = curto / "bus-hid"
     bus.mkdir()
     _irmao(hub, "3-1.2", "0003:054C:0CE6.0002", bus)
     _usb(hub, "3-1.4", "0003:1A86:E429.0001", "hidraw7")
-    retrato: sup.RetratoDosHubs = {}
+    retrato = {}
     with _caixa_no_hub(hub, hub / "3-1.4", retrato, {}) as caixa:
         _irmao(hub, "3-1.3", "0003:054C:0CE6.0003", bus)
         _irmao(hub, "3-1.2", "0003:054C:0CE6.0004", bus)
@@ -5714,13 +5391,12 @@ def test_o_irmao_que_o_hub_vivo_mostra_entra_na_vigia(curto: Path) -> None:
         for numero in range(8, 12):
             shutil.rmtree(hub / "3-1.4")
             _usb(hub, "3-1.4", f"0003:1A86:E429.{numero:04d}", f"hidraw{numero}")
-            assert sup.irmaos_a_vista(retrato) == ({}, []), "o RESET; na mesma porta não entra"
+            assert sup.irmaos_a_vista(retrato) == ({}, [])
             assert _ver(caixa)["hidraw"] == [f"hidraw{numero}"]
         caixa.communicate("", timeout=60)
 
 
-def test_o_vizinho_que_saiu_do_hub_sai_do_retrato(
-        curto: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_vizinho_que_saiu_do_hub_sai_do_retrato(curto, monkeypatch):
     hub = curto / "sys" / "devices" / "usb3" / "3-1"
     bus = curto / "bus-hid"
     bus.mkdir()
@@ -5728,7 +5404,7 @@ def test_o_vizinho_que_saiu_do_hub_sai_do_retrato(
     _irmao(hub, "3-1.1", "0003:054C:0CE6.0010", bus)
     vizinho, declarado = str(hub / "3-1.1"), str(hub / "3-1.4")
     numero = os.stat(vizinho).st_ino
-    retrato: sup.RetratoDosHubs = {declarado: ("1a86", "e429"), vizinho: numero}
+    retrato = {declarado: ("1a86", "e429"), vizinho: numero}
     assert sup.irmaos_a_vista(retrato) == ({}, [])
     shutil.rmtree(vizinho)
     shutil.rmtree(declarado)
@@ -5738,16 +5414,14 @@ def test_o_vizinho_que_saiu_do_hub_sai_do_retrato(
     de_verdade = sup._aparelhos_do_hub
     monkeypatch.setattr(sup, "_aparelhos_do_hub", lambda h: {
         filho: numero if filho == vizinho else inode for filho, inode in de_verdade(h).items()})
-    assert sup.irmaos_a_vista(retrato) == ({vizinho: numero}, []), (
-        "o vizinho de antes saiu: o que entra na mesma porta com o mesmo número é outro, e o "
-        "declarado que voltou segue aceito")
+    assert sup.irmaos_a_vista(retrato) == ({vizinho: numero}, [])
 
 
 _DA_MAQUINA = ("0003:046D:C52B.0001", "0018:04F3:3125.0002", "0005:054C:0CE6.0003",
                "0003:1A86:E429.0004")
 
 
-def test_a_pasta_do_hid_leva_so_o_radio_e_o_declarado(tmp_path: Path) -> None:
+def test_a_pasta_do_hid_leva_so_o_radio_e_o_declarado(tmp_path):
     devices = tmp_path / "bus" / "hid" / "devices"
     devices.mkdir(parents=True)
     for nome in _DA_MAQUINA:
@@ -5765,8 +5439,7 @@ def test_a_pasta_do_hid_leva_so_o_radio_e_o_declarado(tmp_path: Path) -> None:
 
 
 class _Vigia:
-    def __init__(self, curto: Path, cascata: str, monkeypatch: pytest.MonkeyPatch,
-                 *, fecha: bool = True, por_fora: bool = False) -> None:
+    def __init__(self, curto, cascata, monkeypatch, *, fecha=True, por_fora=False):
         exigir_caixa_do_bwrap()
         self.fecha, self.por_fora = fecha, por_fora
         self.sys_ = curto / "sys"
@@ -5792,7 +5465,7 @@ class _Vigia:
         self.vigiada = sup._Vigiada("exemplo", manifesto=self.manifesto, aceitos=aceitos)
         self.supervisor._vigiadas = {"exemplo": self.vigiada}
 
-        async def comecar(_entrada: object) -> None:
+        async def comecar(_entrada):
             self.reabertas.append("exemplo")
             self.abrir()
 
@@ -5800,7 +5473,7 @@ class _Vigia:
         self.caixa: subprocess.Popen[str] | None = None
         self.abrir()
 
-    def ligar(self, numero: int) -> None:
+    def ligar(self, numero):
         ao_lado = self.hub.parent / "ao-lado-do-adaptador"
         _usb(ao_lado, self.e429.name, f"0003:1A86:E429.{numero:04d}", f"hidraw{numero}")
         if self.e429.exists():
@@ -5815,7 +5488,7 @@ class _Vigia:
         (self.sys_ / "class" / "hidraw" / f"hidraw{numero}").symlink_to(no)
         (self.bus / f"0003:1A86:E429.{numero:04d}").symlink_to(no.parents[1])
 
-    def abrir(self) -> None:
+    def abrir(self):
         self.fechar()
         if not self.e429.exists():
             self.vigiada.processo = None
@@ -5828,13 +5501,13 @@ class _Vigia:
                                    fecha=self.fecha, por_fora=self.por_fora)
         self.vigiada.processo = self.caixa  # type: ignore[assignment]
 
-    def fechar(self) -> None:
+    def fechar(self):
         if self.caixa is not None:
             self.caixa.kill()
             self.caixa.communicate(timeout=60)
             self.caixa = None
 
-    def volta(self, pedido: str = "") -> dict[str, Any]:
+    def volta(self, pedido=""):
         asyncio.run(self.supervisor._conferir_os_aparelhos())
         assert self.caixa is not None
         return _ver(self.caixa, pedido)
@@ -5842,8 +5515,7 @@ class _Vigia:
 
 @pytest.mark.parametrize(("cascata", "por_fora"), [
     ("3-1", False), ("3-1/3-1.1", False), ("3-1", True)])
-def test_a_vigia_cobre_o_irmao_por_dentro_sem_reabrir(
-        curto: Path, monkeypatch: pytest.MonkeyPatch, cascata: str, por_fora: bool) -> None:
+def test_a_vigia_cobre_o_irmao_por_dentro_sem_reabrir(curto, monkeypatch, cascata, por_fora):
     vigia = _Vigia(curto, cascata, monkeypatch, por_fora=por_fora)
     nome = vigia.hub.name
     try:
@@ -5863,23 +5535,22 @@ def test_a_vigia_cobre_o_irmao_por_dentro_sem_reabrir(
             visto = vigia.volta()
             assert (visto["vizinhos"], visto["uniq"], visto["hidraw"]) == ([], 0, ["hidraw11"])
         assert visto["hid"] == ["0003:1A86:E429.0011", f"0005:054C:0CE6.0013-{nome}.2"]
-        assert vigia.reabertas == [], "cobrir por dentro não reabre a caixa"
+        assert vigia.reabertas == []
     finally:
         vigia.fechar()
 
 
 class _Diario:
-    def __init__(self) -> None:
+    def __init__(self):
         self.linhas: list[tuple[str, dict[str, Any]]] = []
 
-    def __getattr__(self, _nivel: str) -> Any:
+    def __getattr__(self, _nivel):
         return lambda evento, **campos: self.linhas.append((evento, campos))
 
 
 @pytest.mark.parametrize(("como", "motivo"), [
     ("fugir", "escape"), ("hub", "hub_saiu"), ("falha", "cobertura_falhou")])
-def test_a_caixa_reabre_quando_a_cobertura_nao_vale_e_diz_por_que(
-        curto: Path, monkeypatch: pytest.MonkeyPatch, como: str, motivo: str) -> None:
+def test_a_caixa_reabre_quando_a_cobertura_nao_vale_e_diz_por_que(curto, monkeypatch, como, motivo):
     vigia = _Vigia(curto, "3-1", monkeypatch, fecha=como != "fugir")
     diario = _Diario()
     monkeypatch.setattr(sup, "logger", diario)
@@ -5896,7 +5567,7 @@ def test_a_caixa_reabre_quando_a_cobertura_nao_vale_e_diz_por_que(
             asyncio.run(vigia.supervisor._conferir_os_aparelhos())
         else:
             visto = vigia.volta()
-            assert (visto["vizinhos"], visto["uniq"]) == ([], 0), visto
+            assert (visto["vizinhos"], visto["uniq"]) == ([], 0)
         assert vigia.reabertas == ["exemplo"], como
         assert ("mods_caixa_reabre", {"mod": "exemplo", "motivo": motivo}) in diario.linhas
     finally:
@@ -5913,7 +5584,7 @@ except OSError as exc:
 """
 
 
-def test_a_caixa_nasce_sem_poder_abrir_espaco_de_usuario(curto: Path) -> None:
+def test_a_caixa_nasce_sem_poder_abrir_espaco_de_usuario(curto):
     exigir_caixa_do_bwrap()
     bwrap = shutil.which("bwrap") or "bwrap"
     if not sup.bwrap_fecha_o_userns(bwrap):
@@ -5933,20 +5604,18 @@ def test_a_caixa_nasce_sem_poder_abrir_espaco_de_usuario(curto: Path) -> None:
         assert "--disable-userns" in argv[:argv.index("--")]
 
 
-def test_o_uevent_do_aparelho_usb_acorda_a_vigia_na_hora(monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.daemon.subsystems import ouvido_do_usb
-
+def test_o_uevent_do_aparelho_usb_acorda_a_vigia_na_hora(monkeypatch):
     de_fora, do_kernel = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
     monkeypatch.setattr(ouvido_do_usb, "abrir_o_netlink", lambda: do_kernel)
     supervisor = sup.Supervisor.__new__(sup.Supervisor)
-    acordou: list[str] = []
+    acordou = []
 
-    async def conferir() -> None:
+    async def conferir():
         acordou.append("vigia")
 
     supervisor._conferir_os_aparelhos = conferir  # type: ignore[method-assign]
 
-    async def rodar() -> None:
+    async def rodar():
         ouvido = asyncio.create_task(supervisor._ouvir_o_barramento())
         de_fora.send(b"add@/devices/usb3/3-1/3-1:1.0\0ACTION=add\0SUBSYSTEM=usb\0"
                      b"DEVTYPE=usb_interface\0")
@@ -5997,16 +5666,16 @@ ESTADO_VIVO: dict[str, Any] = {"ligado": True, "serie": 1, "conexoes": [
 ]}
 
 
-def _pecas_e15(**troca: Any) -> dict[str, Any]:
+def _pecas_e15(**troca):
     return {"opcoes": copy.deepcopy(OPCOES_E15), "agora": [CX], "chave": "ligada",
             CX: copy.deepcopy(LIGAS), **troca}
 
 
-def _declarado(**troca: Any) -> dict[str, Any]:
+def _declarado(**troca):
     return _manifesto_e4(**_pecas_e15(**troca))
 
 
-def test_o_manifesto_aceita_o_conexoes() -> None:
+def test_o_manifesto_aceita_o_conexoes():
     m = Manifesto.model_validate(_declarado())
     assert {c: (x.liga, x.escolha) for c, x in m.conexoes.items()} == {
         "celular": ("usar_o_celular", None), "bluetooth": ("usar_o_radio", "radio")}
@@ -6022,12 +5691,12 @@ def test_o_manifesto_aceita_o_conexoes() -> None:
      "escolhe 'volume', que não é uma opção escolha"),
 ], ids=["sem-o-pedaco", "id-fora-da-forma", "liga-que-nao-existe", "liga-de-outro-tipo",
         "liga-a-chave", "escolha-de-outro-tipo"])
-def test_o_manifesto_recusa(troca: dict[str, Any], frase: str) -> None:
+def test_o_manifesto_recusa(troca, frase):
     with pytest.raises(ValidationError, match=re.escape(frase)):
         Manifesto.model_validate(_declarado(**troca))
 
 
-def test_o_estado_leva_as_escolhas_da_conexao_e_recusa_a_escolha_de_fora() -> None:
+def test_o_estado_leva_as_escolhas_da_conexao_e_recusa_a_escolha_de_fora():
     from hefesto_dualsense4unix.mods import porta
 
     linha = porta._conexao_do_estado(ESTADO_VIVO["conexoes"][1])
@@ -6039,78 +5708,72 @@ def test_o_estado_leva_as_escolhas_da_conexao_e_recusa_a_escolha_de_fora() -> No
         porta._conexao_do_estado(fora)
 
 
-def _linhas(html: str) -> dict[str, str]:
+def _linhas(html):
     return {v: c for c, v in re.findall(
         r'<div class="(cx-linha[^"]*)"[^>]*data-gesto="guardar-opcao-da-modificacao" '
         r'data-v="toque:([^"]+)"', html)}
 
 
-def _escolhas(html: str) -> dict[str, bool]:
+def _escolhas(html):
     return {v: "marcada" in c for c, v in re.findall(
         r'<button class="(cx-escolha[^"]*)" value="([^"]+)"', html)}
 
 
-def _clicar(a07: Any, ctx: Any, ponte: _PonteE4, opcao: str, **mais: Any) -> str:
+def _clicar(a07, ctx, ponte, opcao, **mais):
     carga = a07.guardar_opcao_da_modificacao(
         ctx, {"v": f"toque:{opcao}", "evento": "click", "tipo": "div", **mais}, ponte)
     return janela_pintada(carga["blocos"]) if carga else ""
 
 
-def test_a_coluna_se_chama_conexao_e_cada_linha_declarada_tem_o_gesto(
-        janela: Any, ctx: Any) -> None:
+def test_a_coluna_se_chama_conexao_e_cada_linha_declarada_tem_o_gesto(janela, ctx):
     _a07, instalar, abrir = janela
     instalar(**_pecas_e15())
     html = janela_pintada(abrir(_PonteE4(ESTADO_VIVO))["blocos"])
-    assert '<span class="pc-sub">Conexão</span>' in html, "a coluna não se chama Conexão"
-    assert _linhas(html) == {"usar_o_celular": "cx-linha cx-liga",
-                             "usar_o_radio": "cx-linha cx-liga marcada"}, (
-        "cada linha declarada leva o gesto da própria opção, e só a ligada fica marcada")
-    assert "Game Mode" in html and 'data-v="toque:jogo"' not in html, (
-        "a linha que o manifesto não declara segue só mostrando")
+    assert '<span class="pc-sub">Conexão</span>' in html
+    assert (_linhas(html) == {"usar_o_celular": "cx-linha cx-liga",
+                             "usar_o_radio": "cx-linha cx-liga marcada"})
+    assert "Game Mode" in html and 'data-v="toque:jogo"' not in html
     assert _escolhas(html) == {AUTO_E15: True, "Pendrive preto": False, "Pendrive azul": False}
 
 
-def test_o_clique_na_linha_grava_a_opcao_declarada(janela: Any, ctx: Any, lar: Any) -> None:
+def test_o_clique_na_linha_grava_a_opcao_declarada(janela, ctx, lar):
     from hefesto_dualsense4unix.mods import opcoes
-    from hefesto_dualsense4unix.mods.instalador import manifesto_instalado
 
     a07, instalar, abrir = janela
     instalar(**_pecas_e15())
     ponte = _PonteE4(ESTADO_VIVO)
     abrir(ponte)
     depois = _clicar(a07, ctx, ponte, "usar_o_celular")
-    assert _linhas(depois)["usar_o_celular"].endswith("marcada"), "o clique não marcou a linha"
+    assert _linhas(depois)["usar_o_celular"].endswith("marcada")
     _clicar(a07, ctx, ponte, "usar_o_radio")
-    guardados: Any = opcoes.ler(manifesto_instalado("toque", lugares=lar), lar)
+    guardados = opcoes.ler(manifesto_instalado("toque", lugares=lar), lar)
     assert guardados["usar_o_celular"] is True and guardados["usar_o_radio"] is False
     a07._MEXIDA.limpar()
     reaberta = janela_pintada(abrir(ponte)["blocos"])
     assert _linhas(reaberta) == {"usar_o_celular": "cx-linha cx-liga marcada",
                                  "usar_o_radio": "cx-linha cx-liga"}
-    assert not _escolhas(reaberta), "a conexão desligada não oferece os adaptadores"
+    assert not _escolhas(reaberta)
 
 
-def test_o_adaptador_se_escolhe_pelo_nome_no_clique(janela: Any, ctx: Any, lar: Any) -> None:
+def test_o_adaptador_se_escolhe_pelo_nome_no_clique(janela, ctx, lar):
     from hefesto_dualsense4unix.mods import opcoes
-    from hefesto_dualsense4unix.mods.instalador import manifesto_instalado
 
     a07, instalar, abrir = janela
     instalar(**_pecas_e15())
     ponte = _PonteE4(ESTADO_VIVO)
     abrir(ponte)
-    assert _clicar(a07, ctx, ponte, "radio", tipo="select") == "", (
-        "o clique na caixa da escolha não grava: só o change da caixa")
+    assert _clicar(a07, ctx, ponte, "radio", tipo="select") == ""
     html = _clicar(a07, ctx, ponte, "radio", tipo="button", valor="Pendrive azul")
     assert _escolhas(html) == {AUTO_E15: False, "Pendrive preto": False, "Pendrive azul": True}
     m = manifesto_instalado("toque", lugares=lar)
-    assert opcoes.ler(m, lar)["radio"] == "Pendrive azul", "o nome escolhido não ficou gravado"
+    assert opcoes.ler(m, lar)["radio"] == "Pendrive azul"
     caixa = re.search(r'<select[^>]*data-v="toque:radio".*?</select>', html, re.S)
-    assert caixa, "a aba Ligação perdeu a caixa do adaptador"
-    assert re.findall(r"<option[^>]*>([^<]+)</option>", caixa.group(0)) == [
-        AUTO_E15, "Pendrive preto", "Pendrive azul"], "a caixa não oferece os nomes da coluna"
+    assert caixa
+    assert (re.findall(r"<option[^>]*>([^<]+)</option>", caixa.group(0)) == [
+        AUTO_E15, "Pendrive preto", "Pendrive azul"])
 
 
-def test_o_nome_de_conexao_vale_so_na_escolha_declarada() -> None:
+def test_o_nome_de_conexao_vale_so_na_escolha_declarada():
     from hefesto_dualsense4unix.mods import opcoes
 
     m = Manifesto.model_validate(_declarado())
@@ -6134,15 +5797,15 @@ PERMISSOES = ["escrever:haptica", "escrever:corpo", "escrever:vibracao", "escrev
 
 
 class _RelogioE16:
-    def __init__(self) -> None:
+    def __init__(self):
         self.t = 10.0
 
-    def __call__(self) -> float:
+    def __call__(self):
         return self.t
 
 
 @pytest.fixture
-def _limpo(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def _limpo(monkeypatch):
     monkeypatch.setattr(tv, "_MODO_DA_ABA_DITO", {
         u: {"uniq": u, "jogador": i, "secoes": {"controles": tv.PREFIXO_DA_EXTENSAO + EXT}}
         for i, u in enumerate(MESA, 1)})
@@ -6155,7 +5818,7 @@ def _limpo(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     PESO_DA_MIRA.religar_de(EXT)
 
 
-def _retrato(porta: Porta, fonte: tv.FonteDeFora, uniq: str, gestos: Any) -> dict[str, Any]:
+def _retrato(porta, fonte, uniq, gestos):
     publicados = []
     while not gestos.empty():
         publicados.append(gestos.get_nowait().get("ligado"))
@@ -6170,20 +5833,20 @@ def _retrato(porta: Porta, fonte: tv.FonteDeFora, uniq: str, gestos: Any) -> dic
     }
 
 
-async def _esperar(condicao: Any, segundos: float = 3.0) -> None:
+async def _esperar(condicao, segundos=3.0):
     prazo = asyncio.get_running_loop().time() + segundos
     while not condicao() and asyncio.get_running_loop().time() < prazo:
         await asyncio.sleep(0.02)
 
 
-def _corrida(uniq: str) -> dict[str, Any]:
-    async def corrida() -> dict[str, Any]:
+def _corrida(uniq):
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="cu") as pasta:
             caminho = Path(pasta) / "m.sock"
             fonte = tv.FonteDeFora(tv.Teto(), modo_de=lambda _u: tv.MODO_XBOX,
                                    relogio=_RelogioE16())
 
-            async def escritor(_m: str, _p: dict[str, Any]) -> Any:
+            async def escritor(_m, _p):
                 return {"status": "ok"}
 
             bus = EventBus()
@@ -6195,11 +5858,11 @@ def _corrida(uniq: str) -> dict[str, Any]:
             await porta.iniciar()
             porta.registrar("ficha", EXT, os.getpid(), PERMISSOES)
             a, b = _Cliente(caminho), _Cliente(caminho)
-            r: dict[str, Any] = {}
+            r = {}
             try:
                 for cliente in (a, b):
                     ola = await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha"})
-                    assert "result" in ola, ola
+                    assert "result" in ola
                 pedidos = [
                     await asyncio.to_thread(a.pedir, "haptica.registrar", {"id": "pulso", **PULSO}),
                     await asyncio.to_thread(a.pedir, "corpo.ligar", {
@@ -6211,7 +5874,7 @@ def _corrida(uniq: str) -> dict[str, Any]:
                     await asyncio.to_thread(b.pedir, "acessorios.estado", {"ligado": True}),
                     await asyncio.to_thread(b.pedir, "eventos.assinar", {"topicos": ["bateria"]}),
                 ]
-                assert all("result" in p for p in pedidos), pedidos
+                assert all("result" in p for p in pedidos)
                 r["antes"] = _retrato(porta, fonte, uniq, gestos)
                 b.fechar()
                 await _esperar(lambda: len(porta._conexoes) == 1)
@@ -6233,23 +5896,23 @@ def _corrida(uniq: str) -> dict[str, Any]:
 
 @pytest.mark.usefixtures("_limpo")
 @pytest.mark.parametrize("uniq", MESA)
-def test_a_conexao_auxiliar_que_fecha_nao_leva_o_que_a_extensao_pediu(uniq: str) -> None:
+def test_a_conexao_auxiliar_que_fecha_nao_leva_o_que_a_extensao_pediu(uniq):
     r = _corrida(uniq)
     assert r["antes"] == {"gestos": [True], "registrado": True, "corpo": True, "escala": 0.5,
                           "mira_desligada": True, "estado": True, "assinantes": 1}
-    assert r["b_fechou"]["registrado"], "o padrão registrado saiu com a conexão auxiliar"
-    assert r["b_fechou"]["corpo"], "o Som no corpo saiu com a conexão auxiliar"
-    assert r["b_fechou"]["escala"] == 0.5, "a escala da vibração voltou a 1"
-    assert r["b_fechou"]["mira_desligada"], "o giro desligado voltou a mexer a mira"
-    assert r["b_fechou"]["estado"], "o estado guardado virou o vazio com a extensão de pé"
-    assert r["b_fechou"]["gestos"] == [], "os gestos do PS voltaram com a extensão de pé"
-    assert r["b_fechou"]["assinantes"] == 0, "a assinatura da conexão que saiu ficou"
-    assert "result" in r["tocar"], r["tocar"]
+    assert r["b_fechou"]["registrado"]
+    assert r["b_fechou"]["corpo"]
+    assert r["b_fechou"]["escala"] == 0.5
+    assert r["b_fechou"]["mira_desligada"]
+    assert r["b_fechou"]["estado"]
+    assert r["b_fechou"]["gestos"] == []
+    assert r["b_fechou"]["assinantes"] == 0
+    assert "result" in r["tocar"]
 
 
 @pytest.mark.usefixtures("_limpo")
 @pytest.mark.parametrize("uniq", MESA[:1])
-def test_a_ultima_conexao_que_fecha_leva_tudo(uniq: str) -> None:
+def test_a_ultima_conexao_que_fecha_leva_tudo(uniq):
     r = _corrida(uniq)
     assert r["a_fechou"]["gestos"] == [False]
     assert r["a_fechou"]["registrado"] is False
@@ -6262,7 +5925,7 @@ def test_a_ultima_conexao_que_fecha_leva_tudo(uniq: str) -> None:
 NOVA_E17, ANTIGA_E17 = "pintura-nova", "pintura-velha"
 
 
-def _git_e17(raiz: Path, *args: str) -> None:
+def _git_e17(raiz, *args):
     ambiente = {
         "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@exemplo.invalid",
         "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@exemplo.invalid",
@@ -6271,10 +5934,10 @@ def _git_e17(raiz: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=raiz, env=ambiente, check=True, capture_output=True)
 
 
-def _repo(raiz: Path, mod_id: str, **extra: Any) -> str:
+def _repo(raiz, mod_id, **extra):
     pasta = raiz / "repos" / mod_id
     pasta.mkdir(parents=True)
-    manifesto: dict[str, Any] = {
+    manifesto = {
         "id": mod_id, "nome": mod_id.replace("-", " ").capitalize(),
         "versao": "1.0.0",
         "api": ">=2,<3", "licenca": "MIT", "tipos": ["tema"], "tema": {},
@@ -6288,7 +5951,7 @@ def _repo(raiz: Path, mod_id: str, **extra: Any) -> str:
     return f"file://{pasta}"
 
 
-def _lista(raiz: Path, *itens: dict[str, Any]) -> Path:
+def _lista(raiz, *itens):
     arquivo = raiz / "lista.json"
     corpo = {"formato": 1, "extensoes": list(itens)}
     arquivo.write_text(json.dumps(corpo), encoding="utf-8")
@@ -6296,7 +5959,7 @@ def _lista(raiz: Path, *itens: dict[str, Any]) -> Path:
 
 
 @pytest.fixture
-def lg_e17(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
+def lg_e17(tmp_path, monkeypatch):
     lugares = Lugares(codigo=tmp_path / "codigo",
                       dados=tmp_path / "dados",
                       registro=tmp_path / "config" / "mods.json",
@@ -6305,7 +5968,7 @@ def lg_e17(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
     return lugares
 
 
-def test_a_lista_do_pacote_se_le_e_aponta_para_o_time() -> None:
+def test_a_lista_do_pacote_se_le_e_aponta_para_o_time():
     lista = fabrica.ler()
     assert lista
     for item in lista:
@@ -6313,7 +5976,7 @@ def test_a_lista_do_pacote_se_le_e_aponta_para_o_time() -> None:
         assert item.endereco not in item.enderecos_antigos
 
 
-def test_a_que_falta_chega_instalada_e_ligada(lg_e17: Lugares, tmp_path: Path) -> None:
+def test_a_que_falta_chega_instalada_e_ligada(lg_e17, tmp_path):
     endereco = _repo(tmp_path, NOVA_E17)
     feitos = fabrica.trazer(lugares=lg_e17, arquivo=_lista(tmp_path, {"id": NOVA_E17,
                                                                   "endereco": endereco}))
@@ -6322,7 +5985,7 @@ def test_a_que_falta_chega_instalada_e_ligada(lg_e17: Lugares, tmp_path: Path) -
     assert entrada.ligada and entrada.endereco == endereco and entrada.origem != "local"
 
 
-def test_a_que_quem_usa_desligou_fica_desligada(lg_e17: Lugares, tmp_path: Path) -> None:
+def test_a_que_quem_usa_desligou_fica_desligada(lg_e17, tmp_path):
     lista = _lista(tmp_path, {"id": NOVA_E17, "endereco": _repo(tmp_path, NOVA_E17)})
     fabrica.trazer(lugares=lg_e17, arquivo=lista)
     instalador.desligar(NOVA_E17, lugares=lg_e17)
@@ -6330,7 +5993,7 @@ def test_a_que_quem_usa_desligou_fica_desligada(lg_e17: Lugares, tmp_path: Path)
     assert not ler_registro(lg_e17.registro)[NOVA_E17].ligada
 
 
-def test_o_endereco_antigo_passa_a_ser_o_novo(lg_e17: Lugares, tmp_path: Path) -> None:
+def test_o_endereco_antigo_passa_a_ser_o_novo(lg_e17, tmp_path):
     endereco = _repo(tmp_path, NOVA_E17)
     antigo = "https://github.com/Hefesto-Team/pintura-de-antes"
     fabrica.trazer(lugares=lg_e17, arquivo=_lista(tmp_path, {"id": NOVA_E17, "endereco": endereco}))
@@ -6344,7 +6007,7 @@ def test_o_endereco_antigo_passa_a_ser_o_novo(lg_e17: Lugares, tmp_path: Path) -
     assert [f.o_que for f in fabrica.trazer(lugares=lg_e17, arquivo=lista)] == ["ja_estava"]
 
 
-def test_a_que_veio_de_uma_pasta_fica_como_esta(lg_e17: Lugares, tmp_path: Path) -> None:
+def test_a_que_veio_de_uma_pasta_fica_como_esta(lg_e17, tmp_path):
     pasta = Path(_repo(tmp_path, NOVA_E17).removeprefix("file://"))
     instalador.instalar(str(pasta), lugares=lg_e17)
     lista = _lista(tmp_path, {"id": NOVA_E17, "endereco": "https://exemplo.invalid/x",
@@ -6353,7 +6016,7 @@ def test_a_que_veio_de_uma_pasta_fica_como_esta(lg_e17: Lugares, tmp_path: Path)
     assert ler_registro(lg_e17.registro)[NOVA_E17].endereco == str(pasta.resolve())
 
 
-def test_o_aviso_nunca_se_aceita_por_quem_usa(lg_e17: Lugares, tmp_path: Path) -> None:
+def test_o_aviso_nunca_se_aceita_por_quem_usa(lg_e17, tmp_path):
     endereco = _repo(tmp_path, NOVA_E17, aviso="Troca as cores.")
     feitos = fabrica.trazer(lugares=lg_e17, arquivo=_lista(tmp_path, {"id": NOVA_E17,
                                                                   "endereco": endereco}))
@@ -6361,7 +6024,7 @@ def test_o_aviso_nunca_se_aceita_por_quem_usa(lg_e17: Lugares, tmp_path: Path) -
     assert not ler_registro(lg_e17.registro)[NOVA_E17].ligada
 
 
-def test_a_que_substitui_manda_a_antiga_embora(lg_e17: Lugares, tmp_path: Path) -> None:
+def test_a_que_substitui_manda_a_antiga_embora(lg_e17, tmp_path):
     antiga = instalador.instalar(_repo(tmp_path, ANTIGA_E17), lugares=lg_e17)
     instalador.ligar(ANTIGA_E17, permissoes_vistas=antiga.manifesto.permissoes, lugares=lg_e17)
     endereco = _repo(tmp_path, NOVA_E17, substitui=[ANTIGA_E17])
@@ -6372,7 +6035,7 @@ def test_a_que_substitui_manda_a_antiga_embora(lg_e17: Lugares, tmp_path: Path) 
     assert [f.o_que for f in feitos] == ["ligada"]
 
 
-def test_a_que_quem_usa_removeu_nao_volta(lg_e17: Lugares, tmp_path: Path) -> None:
+def test_a_que_quem_usa_removeu_nao_volta(lg_e17, tmp_path):
     lista = _lista(tmp_path, {"id": NOVA_E17, "endereco": _repo(tmp_path, NOVA_E17)})
     fabrica.trazer(lugares=lg_e17, arquivo=lista)
     instalador.remover(NOVA_E17, lugares=lg_e17)
@@ -6381,7 +6044,7 @@ def test_a_que_quem_usa_removeu_nao_volta(lg_e17: Lugares, tmp_path: Path) -> No
     assert NOVA_E17 not in ler_registro(lg_e17.registro)
 
 
-def test_a_que_nao_chegou_tenta_de_novo_no_install(lg_e17: Lugares, tmp_path: Path) -> None:
+def test_a_que_nao_chegou_tenta_de_novo_no_install(lg_e17, tmp_path):
     endereco = f"file://{tmp_path}/repos/{NOVA_E17}"
     lista = _lista(tmp_path, {"id": NOVA_E17, "endereco": endereco})
     assert [f.o_que for f in fabrica.trazer(lugares=lg_e17, arquivo=lista)] == ["recusada"]
@@ -6389,8 +6052,7 @@ def test_a_que_nao_chegou_tenta_de_novo_no_install(lg_e17: Lugares, tmp_path: Pa
     assert [f.o_que for f in fabrica.trazer(lugares=lg_e17, arquivo=lista)] == ["ligada"]
 
 
-def test_a_que_falha_nao_segura_as_outras_e_a_cli_sai_com_erro(
-        lg_e17: Lugares, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_que_falha_nao_segura_as_outras_e_a_cli_sai_com_erro(lg_e17, tmp_path, monkeypatch):
     lista = _lista(tmp_path, {"id": ANTIGA_E17, "endereco": f"file://{tmp_path}/nao-existe"},
                    {"id": NOVA_E17, "endereco": _repo(tmp_path, NOVA_E17)})
     monkeypatch.setattr(fabrica, "ARQUIVO", lista)
@@ -6408,9 +6070,8 @@ ANTIGA_E18 = "ponte-velha"
 NOVA_E18 = "ponte-unica"
 
 
-def _opcao_e18(opcao_id: str, tipo: str, valor: Any, **mais: Any) -> dict[str, Any]:
-    return {"id": opcao_id, "rotulo": opcao_id, "tipo": tipo,
-            "padrao": valor, **mais}
+def _opcao_e18(opcao_id, tipo, valor, **mais):
+    return {"id": opcao_id, "rotulo": opcao_id, "tipo": tipo, "padrao": valor, **mais}
 
 
 OPCOES_DA_ANTIGA = [
@@ -6427,19 +6088,19 @@ OPCOES_DA_NOVA = [
 ]
 
 
-def _lugares(raiz: Path) -> Lugares:
+def _lugares(raiz):
     return Lugares(codigo=raiz / "codigo", dados=raiz / "dados",
                    registro=raiz / "mods.json", estado=raiz / "estado.json")
 
 
-def _pasta_e18(raiz: Path, mod_id: str, *, versao: str = "1.0.0",
-           permissoes: tuple[str, ...] = ("ler:estado",),
-           opcoes_: list[dict[str, Any]] | None = None,
-           substitui: tuple[str, ...] = (), leva_dados: tuple[str, ...] = ()) -> Path:
+def _pasta_e18(raiz, mod_id, *, versao="1.0.0",
+           permissoes=("ler:estado",),
+           opcoes_=None,
+           substitui=(), leva_dados=()):
     pasta = raiz / "fontes" / mod_id
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "mod.py").write_text("import time\nwhile True:\n    time.sleep(1)\n", encoding="utf-8")
-    manifesto: dict[str, Any] = {
+    manifesto = {
         "id": mod_id, "nome": f"Extensão {mod_id}", "versao": versao,
         "api": ">=2,<3", "licenca": "MIT", "tipos": ["processo"],
         "processo": {"executar": ["python3", "mod.py"]},
@@ -6454,60 +6115,60 @@ def _pasta_e18(raiz: Path, mod_id: str, *, versao: str = "1.0.0",
     return pasta
 
 
-def _instalar_ligada_e18(lg_e18: Lugares, pasta: Path) -> None:
+def _instalar_ligada_e18(lg_e18, pasta):
     resultado = instalador.instalar(str(pasta), lugares=lg_e18)
     instalador.ligar(resultado.entrada.id, permissoes_vistas=resultado.manifesto.permissoes,
                      lugares=lg_e18)
 
 
-def _escolher_e18(lg_e18: Lugares, mod_id: str, **valores: Any) -> None:
+def _escolher_e18(lg_e18, mod_id, **valores):
     manifesto = instalador.manifesto_instalado(mod_id, lugares=lg_e18)
     for opcao_id, valor in valores.items():
         opcoes.guardar(manifesto, opcao_id, valor, lg_e18)
 
 
-def _guardado(lg_e18: Lugares, mod_id: str) -> dict[str, Any]:
+def _guardado(lg_e18, mod_id):
     arquivo = opcoes.caminho(mod_id, lg_e18)
     return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
 
 
 @pytest.fixture
-def lg_e18(tmp_path: Path) -> Lugares:
+def lg_e18(tmp_path):
     return _lugares(tmp_path)
 
 
 @pytest.fixture
-def antiga_com_escolhas(lg_e18: Lugares, tmp_path: Path) -> None:
+def antiga_com_escolhas(lg_e18, tmp_path):
     _instalar_ligada_e18(lg_e18, _pasta_e18(tmp_path, ANTIGA_E18, opcoes_=OPCOES_DA_ANTIGA))
     _escolher_e18(lg_e18, ANTIGA_E18, porta=21000, modo="b", so_na_antiga=True)
 
 
-def _nova_que_ja_estava(lg_e18: Lugares, tmp_path: Path, *, ligada: bool) -> None:
+def _nova_que_ja_estava(lg_e18, tmp_path, *, ligada):
     _instalar_ligada_e18(lg_e18, _pasta_e18(tmp_path, NOVA_E18, opcoes_=OPCOES_DA_NOVA))
     if not ligada:
         instalador.desligar(NOVA_E18, lugares=lg_e18)
 
 
-def _publicar_a_nova(tmp_path: Path, **mais: Any) -> Path:
+def _publicar_a_nova(tmp_path, **mais):
     mais.setdefault("opcoes_", OPCOES_DA_NOVA)
     return _pasta_e18(tmp_path, NOVA_E18, versao="2.0.0", substitui=(ANTIGA_E18,), **mais)
 
 
 def test_a_escolha_que_a_nova_aceita_passa_e_a_que_nao_aceita_fica_no_padrao(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+        lg_e18, tmp_path, antiga_com_escolhas):
     _nova_que_ja_estava(lg_e18, tmp_path, ligada=False)
     instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg_e18)
     nova = instalador.manifesto_instalado(NOVA_E18, lugares=lg_e18)
     valores = opcoes.ler(nova, lg_e18)
-    assert valores["porta"] == 21000, "a escolha de id igual e valor aceito passa"
-    assert valores["modo"] == "a", "«b» não é escolha da nova: cai no padrão da nova"
-    assert valores["so_na_nova"] is True, "a opção que só a nova tem fica no padrão"
-    assert "so_na_antiga" not in _guardado(lg_e18, NOVA_E18), "o id que a nova não tem não passa"
-    assert "modo" not in _guardado(lg_e18, NOVA_E18), "o valor recusado nem entra no arquivo"
+    assert valores["porta"] == 21000
+    assert valores["modo"] == "a"
+    assert valores["so_na_nova"] is True
+    assert "so_na_antiga" not in _guardado(lg_e18, NOVA_E18)
+    assert "modo" not in _guardado(lg_e18, NOVA_E18)
 
 
 def test_a_escolha_que_o_usuario_ja_fez_na_nova_vale_mais_que_a_da_antiga(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+        lg_e18, tmp_path, antiga_com_escolhas):
     _nova_que_ja_estava(lg_e18, tmp_path, ligada=False)
     _escolher_e18(lg_e18, NOVA_E18, porta=22000)
     instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg_e18)
@@ -6516,27 +6177,25 @@ def test_a_escolha_que_o_usuario_ja_fez_na_nova_vale_mais_que_a_da_antiga(
 
 
 def test_o_padrao_gravado_na_nova_nao_tapa_a_escolha_da_antiga(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+        lg_e18, tmp_path, antiga_com_escolhas):
     _nova_que_ja_estava(lg_e18, tmp_path, ligada=False)
     _escolher_e18(lg_e18, NOVA_E18, modo="c")
-    assert _guardado(lg_e18, NOVA_E18)["porta"] == 20010, "o guardar materializa o padrão"
+    assert _guardado(lg_e18, NOVA_E18)["porta"] == 20010
     instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg_e18)
     nova = instalador.manifesto_instalado(NOVA_E18, lugares=lg_e18)
     valores = opcoes.ler(nova, lg_e18)
-    assert valores["porta"] == 21000, "a escolha da antiga vence o padrão gravado"
-    assert valores["modo"] == "c", "a escolha feita na nova continua valendo mais"
+    assert valores["porta"] == 21000
+    assert valores["modo"] == "c"
 
 
-def test_a_instalacao_nova_sem_a_antiga_instalada_segue_sem_erro(lg_e18: Lugares,
-                                                                   tmp_path: Path) -> None:
+def test_a_instalacao_nova_sem_a_antiga_instalada_segue_sem_erro(lg_e18, tmp_path):
     resultado = instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg_e18)
     assert resultado.entrada.id == NOVA_E18
     assert resultado.substituidas == []
     assert _guardado(lg_e18, NOVA_E18) == {}
 
 
-def test_a_antiga_sai_com_codigo_dados_e_registro(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+def test_a_antiga_sai_com_codigo_dados_e_registro(lg_e18, tmp_path, antiga_com_escolhas):
     assert (lg_e18.codigo / ANTIGA_E18).is_dir() and (lg_e18.dados / ANTIGA_E18).is_dir()
     resultado = instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg_e18)
     assert resultado.substituidas == [ANTIGA_E18]
@@ -6548,29 +6207,27 @@ def test_a_antiga_sai_com_codigo_dados_e_registro(
 
 
 def test_a_antiga_que_nao_para_segura_a_troca_inteira(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None,
-        monkeypatch: pytest.MonkeyPatch) -> None:
+        lg_e18, tmp_path, antiga_com_escolhas,
+        monkeypatch):
     original = instalador.esperar_parar
     monkeypatch.setattr(instalador, "esperar_parar",
                         lambda mod_id, **k: False if mod_id == ANTIGA_E18 else original(mod_id, **k))
     with pytest.raises(InstalacaoRecusadaError, match=f"«Extensão {ANTIGA_E18}», .* não parou"):
         instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg_e18)
     registro = instalador.ler_registro(lg_e18.registro)
-    assert registro[ANTIGA_E18].ligada, "a antiga volta a seguir ligada"
+    assert registro[ANTIGA_E18].ligada
     assert NOVA_E18 not in registro
     assert (lg_e18.codigo / ANTIGA_E18).is_dir()
 
 
-def test_a_antiga_ligada_liga_a_nova_que_ja_tinha_o_sim(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+def test_a_antiga_ligada_liga_a_nova_que_ja_tinha_o_sim(lg_e18, tmp_path, antiga_com_escolhas):
     _nova_que_ja_estava(lg_e18, tmp_path, ligada=False)
     resultado = instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg_e18)
     assert resultado.entrada.ligada
     assert instalador.ler_registro(lg_e18.registro)[NOVA_E18].ligada
 
 
-def test_a_antiga_desligada_nao_liga_a_nova(lg_e18: Lugares, tmp_path: Path,
-                                            antiga_com_escolhas: None) -> None:
+def test_a_antiga_desligada_nao_liga_a_nova(lg_e18, tmp_path, antiga_com_escolhas):
     instalador.desligar(ANTIGA_E18, lugares=lg_e18)
     _nova_que_ja_estava(lg_e18, tmp_path, ligada=False)
     instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg_e18)
@@ -6578,60 +6235,57 @@ def test_a_antiga_desligada_nao_liga_a_nova(lg_e18: Lugares, tmp_path: Path,
 
 
 def test_a_antiga_desligada_nao_desliga_a_nova_que_o_usuario_ja_usava(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+        lg_e18, tmp_path, antiga_com_escolhas):
     instalador.desligar(ANTIGA_E18, lugares=lg_e18)
     _nova_que_ja_estava(lg_e18, tmp_path, ligada=True)
     instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg_e18)
     assert instalador.ler_registro(lg_e18.registro)[NOVA_E18].ligada
 
 
-def test_a_permissao_nova_continua_pedindo_o_sim(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+def test_a_permissao_nova_continua_pedindo_o_sim(lg_e18, tmp_path, antiga_com_escolhas):
     _nova_que_ja_estava(lg_e18, tmp_path, ligada=False)
     resultado = instalador.instalar(
         str(_publicar_a_nova(tmp_path, permissoes=("ler:estado", "ler:botoes"))), lugares=lg_e18)
     nova = instalador.ler_registro(lg_e18.registro)[NOVA_E18]
     assert resultado.permissoes_novas == ["ler:botoes"]
-    assert nova.permissoes_aceitas == ["ler:estado"], "as da antiga não se somam"
-    assert not nova.ligada, "ligar a que pede permissão nova é do «sim» de quem usa"
+    assert nova.permissoes_aceitas == ["ler:estado"]
+    assert not nova.ligada
     nova_manifesto = instalador.manifesto_instalado(NOVA_E18, lugares=lg_e18)
-    assert opcoes.ler(nova_manifesto, lg_e18)["porta"] == 21000, "mas as escolhas passam"
+    assert opcoes.ler(nova_manifesto, lg_e18)["porta"] == 21000
     assert ANTIGA_E18 not in instalador.ler_registro(lg_e18.registro)
 
 
 def test_a_atualizacao_sozinha_nao_leva_embora_a_extensao_de_ninguem(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+        lg_e18, tmp_path, antiga_com_escolhas):
     _nova_que_ja_estava(lg_e18, tmp_path, ligada=False)
     resultado = instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg_e18, sozinha=True)
     assert resultado.trocou is False
     assert (lg_e18.codigo / ANTIGA_E18).is_dir()
     nova = instalador.ler_registro(lg_e18.registro)[NOVA_E18]
     assert nova.versao_esperando == "2.0.0"
-    assert nova.motivo_da_espera == f"A versão 2.0.0 toma o lugar de «Extensão {ANTIGA_E18}».", (
-        nova.motivo_da_espera)
+    assert nova.motivo_da_espera == f"A versão 2.0.0 toma o lugar de «Extensão {ANTIGA_E18}»."
 
 
 def test_a_atualizacao_sozinha_que_traz_outro_id_espera_o_atualizar_na_linha_da_antiga(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+        lg_e18, tmp_path, antiga_com_escolhas):
     _dados_da_antiga(lg_e18)
     resultado = instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)),
                                     lugares=lg_e18, sozinha=True)
     registro = instalador.ler_registro(lg_e18.registro)
     assert resultado.trocou is False
     assert NOVA_E18 not in registro and not (lg_e18.codigo / NOVA_E18).exists()
-    assert not (lg_e18.dados / NOVA_E18).exists(), "nada se levou"
+    assert not (lg_e18.dados / NOVA_E18).exists()
     antiga = registro[ANTIGA_E18]
     assert antiga.ligada and (lg_e18.dados / ANTIGA_E18 / "tetos.json").is_file()
     assert antiga.versao_esperando == "2.0.0"
-    assert antiga.motivo_da_espera == f"A versão 2.0.0 toma o lugar de «Extensão {ANTIGA_E18}».", (
-        antiga.motivo_da_espera)
+    assert antiga.motivo_da_espera == f"A versão 2.0.0 toma o lugar de «Extensão {ANTIGA_E18}»."
     instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)), lugares=lg_e18)
     registro = instalador.ler_registro(lg_e18.registro)
     assert ANTIGA_E18 not in registro and NOVA_E18 in registro
     assert (lg_e18.dados / NOVA_E18 / "tetos.json").is_file()
 
 
-def _dados_da_antiga(lg_e18: Lugares) -> None:
+def _dados_da_antiga(lg_e18):
     pasta = lg_e18.dados / ANTIGA_E18
     (pasta / "cert").mkdir(parents=True)
     (pasta / "engine").mkdir()
@@ -6647,7 +6301,7 @@ DECLARADOS = ("tetos.json", "cert", "engine", "link.json", "ausente.json")
 
 
 def test_os_dados_que_a_nova_declara_passam_e_o_que_nao_e_declarado_fica_para_tras(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+        lg_e18, tmp_path, antiga_com_escolhas):
     _dados_da_antiga(lg_e18)
     instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)), lugares=lg_e18)
     nova = lg_e18.dados / NOVA_E18
@@ -6656,38 +6310,37 @@ def test_os_dados_que_a_nova_declara_passam_e_o_que_nao_e_declarado_fica_para_tr
     assert (nova / "engine" / "programa").stat().st_mode & 0o777 == 0o700
     assert (nova / "tetos.json").stat().st_mode & 0o777 == 0o600
     assert (nova / "cert").stat().st_mode & 0o777 == 0o700
-    assert not (nova / "so-da-antiga.json").exists(), "o que a nova não declara não passa"
-    assert not os.path.lexists(nova / "link.json"), "o link não se leva nem se segue"
+    assert not (nova / "so-da-antiga.json").exists()
+    assert not os.path.lexists(nova / "link.json")
     assert not os.path.lexists(nova / "ausente.json")
     assert sorted(p.name for p in nova.iterdir() if p.name.startswith(".")) == []
-    assert not (lg_e18.dados / ANTIGA_E18).exists(), "a antiga sai com a pasta da antiga"
+    assert not (lg_e18.dados / ANTIGA_E18).exists()
     assert opcoes.ler(instalador.manifesto_instalado(NOVA_E18, lugares=lg_e18), lg_e18)["porta"] == 21000
 
 
 def test_o_arquivo_que_a_nova_ja_tem_vale_mais_que_o_da_antiga(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+        lg_e18, tmp_path, antiga_com_escolhas):
     _dados_da_antiga(lg_e18)
     (lg_e18.dados / NOVA_E18).mkdir(parents=True)
     (lg_e18.dados / NOVA_E18 / "tetos.json").write_text('{"b": 0.1}', encoding="utf-8")
     instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)), lugares=lg_e18)
     assert (lg_e18.dados / NOVA_E18 / "tetos.json").read_text(encoding="utf-8") == '{"b": 0.1}'
-    assert (lg_e18.dados / NOVA_E18 / "cert" / "chave.pem").is_file(), "o que faltava passa"
+    assert (lg_e18.dados / NOVA_E18 / "cert" / "chave.pem").is_file()
 
 
-def test_a_nova_sem_leva_dados_nao_leva_nada(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+def test_a_nova_sem_leva_dados_nao_leva_nada(lg_e18, tmp_path, antiga_com_escolhas):
     _dados_da_antiga(lg_e18)
     instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg_e18)
     assert not (lg_e18.dados / NOVA_E18 / "tetos.json").exists()
 
 
 def test_a_falha_ao_levar_os_dados_desfaz_e_segura_a_troca(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None,
-        monkeypatch: pytest.MonkeyPatch) -> None:
+        lg_e18, tmp_path, antiga_com_escolhas,
+        monkeypatch):
     _dados_da_antiga(lg_e18)
     original = instalador._copiar_sem_seguir
 
-    def _falha_na_segunda(origem: Path, destino: Path) -> None:
+    def _falha_na_segunda(origem, destino):
         if destino.name == "cert":
             raise OSError(28, "sem espaço")
         original(origem, destino)
@@ -6695,18 +6348,18 @@ def test_a_falha_ao_levar_os_dados_desfaz_e_segura_a_troca(
     monkeypatch.setattr(instalador, "_copiar_sem_seguir", _falha_na_segunda)
     with pytest.raises(InstalacaoRecusadaError, match="não passaram: sem espaço"):
         instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)), lugares=lg_e18)
-    assert not (lg_e18.dados / NOVA_E18 / "tetos.json").exists(), "o que já tinha passado sai"
+    assert not (lg_e18.dados / NOVA_E18 / "tetos.json").exists()
     assert (lg_e18.dados / ANTIGA_E18 / "tetos.json").is_file()
     assert (lg_e18.codigo / ANTIGA_E18).is_dir()
     assert ANTIGA_E18 in instalador.ler_registro(lg_e18.registro)
     assert NOVA_E18 not in instalador.ler_registro(lg_e18.registro)
-    assert instalador.ler_registro(lg_e18.registro)[ANTIGA_E18].ligada, "a antiga volta a seguir ligada"
-    assert not (lg_e18.codigo / NOVA_E18).exists(), "o código da nova não fica sem a linha no registro"
+    assert instalador.ler_registro(lg_e18.registro)[ANTIGA_E18].ligada
+    assert not (lg_e18.codigo / NOVA_E18).exists()
 
 
 def test_o_arquivo_grande_demais_nao_passa_calado(
-        lg_e18: Lugares, tmp_path: Path, antiga_com_escolhas: None,
-        monkeypatch: pytest.MonkeyPatch) -> None:
+        lg_e18, tmp_path, antiga_com_escolhas,
+        monkeypatch):
     _dados_da_antiga(lg_e18)
     monkeypatch.setattr(instalador, "TETO_DE_UM_ARQUIVO_LEVADO", 4)
     with pytest.raises(InstalacaoRecusadaError, match="grande demais"):
@@ -6715,13 +6368,13 @@ def test_o_arquivo_grande_demais_nao_passa_calado(
     assert (lg_e18.dados / ANTIGA_E18 / "tetos.json").is_file()
 
 
-def _manifesto_e18(**mais: Any) -> dict[str, Any]:
+def _manifesto_e18(**mais):
     base = {"id": NOVA_E18, "nome": "Nova", "versao": "2.0.0", "api": ">=2,<3",
             "licenca": "MIT", "tipos": ["tema"], "permissoes": ["tema"]}
     return {**base, **mais}
 
 
-def test_a_regua_aceita_uma_lista_de_ids() -> None:
+def test_a_regua_aceita_uma_lista_de_ids():
     assert Manifesto.model_validate(_manifesto_e18(substitui=[ANTIGA_E18, "outra-velha"])).substitui == [
         ANTIGA_E18, "outra-velha"]
     assert Manifesto.model_validate(_manifesto_e18()).substitui == []
@@ -6737,7 +6390,7 @@ def test_a_regua_aceita_uma_lista_de_ids() -> None:
     (ANTIGA_E18, "list"),
     ([3], "str"),
 ])
-def test_a_regua_recusa_o_que_nao_e_substituir(substitui: Any, motivo: str) -> None:
+def test_a_regua_recusa_o_que_nao_e_substituir(substitui, motivo):
     with pytest.raises(ValueError, match=motivo):
         Manifesto.model_validate(_manifesto_e18(substitui=substitui))
 
@@ -6752,12 +6405,12 @@ def test_a_regua_recusa_o_que_nao_e_substituir(substitui: Any, motivo: str) -> N
     ([f"d{n}.json" for n in range(17)], "at most 16"),
     ("tetos.json", "list"),
 ])
-def test_a_regua_recusa_o_que_nao_e_nome_de_dados(leva: Any, motivo: str) -> None:
+def test_a_regua_recusa_o_que_nao_e_nome_de_dados(leva, motivo):
     with pytest.raises(ValueError, match=motivo):
         Manifesto.model_validate(_manifesto_e18(leva_dados=leva))
 
 
-def test_a_regua_aceita_nomes_de_dados() -> None:
+def test_a_regua_aceita_nomes_de_dados():
     assert Manifesto.model_validate(_manifesto_e18(leva_dados=["tetos.json", "cert"])).leva_dados == [
         "tetos.json", "cert"]
     assert Manifesto.model_validate(_manifesto_e18()).leva_dados == []
@@ -6829,7 +6482,7 @@ NAO_ESCREVEM = frozenset({
 })
 
 
-def _perfil(modo: str, gatilhos_por_controle: dict[str, str] | None = None) -> Profile:
+def _perfil(modo, gatilhos_por_controle=None):
     controles = {u: {"triggers": {"modo": m}} for u, m in (gatilhos_por_controle or {}).items()}
     return Profile.model_validate({
         "name": PERFIL, "match": MatchAny(), "controles_modo": modo, "triggers": {"modo": modo},
@@ -6837,7 +6490,7 @@ def _perfil(modo: str, gatilhos_por_controle: dict[str, str] | None = None) -> P
 
 
 class _MesaE19:
-    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def __init__(self, monkeypatch):
         self.escritas: list[tuple[str, dict[str, Any]]] = []
         self.tocou: list[tuple[str, str]] = []
         self.bus = EventBus()
@@ -6858,34 +6511,34 @@ class _MesaE19:
                             lambda _d: [SimpleNamespace(uniq=u) for u in (P1_E19, P2_E19, P3, P4)])
         monkeypatch.setattr(vj, "_jogador_de", lambda _d, u: (P1_E19, P2_E19, P3, P4).index(u) + 1)
 
-    def _vivas(self) -> frozenset[str]:
+    def _vivas(self):
         return (self.porta.vivas() if self.porta is not None else frozenset()) | {"outra"}
 
-    def _tocar(self, uniq: str, onde: str) -> bool:
+    def _tocar(self, uniq, onde):
         self.tocou.append((uniq, onde))
         return True
 
-    def ler(self, perfil: Profile) -> None:
+    def ler(self, perfil):
         tv._VISTA_LIDA = (PERFIL, perfil)
         tv.publicar_o_modo_da_aba(self.daemon, self._vivas())
 
-    def recebeu(self, uniq: str) -> bool:
+    def recebeu(self, uniq):
         return (any(p.get("uniq") == uniq for _m, p in self.escritas)
                 or any(u == uniq for u, _o in self.tocou)
                 or self.fonte.corpo.de(uniq) is not None
                 or norm_mac(uniq) in self.fonte.alto_falante.valendo())
 
 
-def _pela_porta_e19(mesa: _MesaE19, roteiro: Roteiro) -> Any:
-    async def corrida() -> Any:
+def _pela_porta_e19(mesa, roteiro):
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pp") as pasta:
             caminho = Path(pasta) / "mods.sock"
 
-            async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+            async def escritor(metodo, pedido):
                 mesa.escritas.append((metodo, pedido))
                 return {"status": "ok"}
 
-            def pulsador(uniq: str, pedido: dict[str, Any]) -> dict[str, Any]:
+            def pulsador(uniq, pedido):
                 mesa.escritas.append(("luz.pulso", {"uniq": uniq, **pedido}))
                 return {"aplicado": True}
 
@@ -6900,7 +6553,7 @@ def _pela_porta_e19(mesa: _MesaE19, roteiro: Roteiro) -> Any:
             try:
                 await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha"})
 
-                async def pedir(metodo: str, params: dict[str, Any]) -> dict[str, Any]:
+                async def pedir(metodo, params):
                     return await asyncio.to_thread(cliente.pedir, metodo, params)
 
                 await pedir("haptica.registrar", {"id": "pulso", **PULSO})
@@ -6913,34 +6566,32 @@ def _pela_porta_e19(mesa: _MesaE19, roteiro: Roteiro) -> Any:
     return asyncio.run(corrida())
 
 
-def _um(mesa: _MesaE19, perfil: Profile, metodo: str) -> tuple[dict[str, Any], bool]:
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> tuple[dict[str, Any], bool]:
+def _um(mesa, perfil, metodo):
+    async def roteiro(pedir, _porta):
         mesa.ler(perfil)
-        resposta: dict[str, Any] = await pedir(metodo, {"uniq": P1_E19, **ESCREVEM[metodo][1]})
+        resposta = await pedir(metodo, {"uniq": P1_E19, **ESCREVEM[metodo][1]})
         return resposta, mesa.recebeu(P1_E19)
 
-    feito: tuple[dict[str, Any], bool] = _pela_porta_e19(mesa, roteiro)
+    feito = _pela_porta_e19(mesa, roteiro)
     return feito
 
 
-def test_todo_metodo_que_escreve_no_controle_tem_secao_e_metodo_novo_sem_ela_reprova() -> None:
+def test_todo_metodo_que_escreve_no_controle_tem_secao_e_metodo_novo_sem_ela_reprova():
     ditos = set(porta_mod.METODOS_DA_PORTA)
-    assert ditos == set(ESCREVEM) | NAO_ESCREVEM, (
-        "método novo na porta: diga em ESCREVEM a seção que o cala, ou em NAO_ESCREVEM")
+    assert ditos == set(ESCREVEM) | NAO_ESCREVEM
     canais = {c for c, _s, _t in porta_mod._ESCRITAS.values()} | set(porta_mod._DE_FORA.values())
     canais |= {c for c, _p in ESCREVEM.values()}
-    assert canais <= set(tv.SECAO_DO_CANAL), canais - set(tv.SECAO_DO_CANAL)
+    assert canais <= set(tv.SECAO_DO_CANAL)
     assert set(tv.SECAO_DO_CANAL.values()) <= set(tv.SECOES_DO_MODO)
     assert tv.SECAO_DO_CANAL["leds"] == "luz" and tv.SECAO_DO_CANAL["som"] == "controles"
 
 
 @pytest.mark.parametrize("pilula", [MODO_AUTOMATICO, MODO_PERSONALIZADO, OUTRA])
 @pytest.mark.parametrize("metodo", sorted(ESCREVEM))
-def test_com_a_pilula_que_nao_e_dela_a_extensao_nao_escreve(
-        monkeypatch: pytest.MonkeyPatch, metodo: str, pilula: str) -> None:
+def test_com_a_pilula_que_nao_e_dela_a_extensao_nao_escreve(monkeypatch, metodo, pilula):
     mesa = _MesaE19(monkeypatch)
     resposta, recebeu = _um(mesa, _perfil(pilula), metodo)
-    assert resposta.get("error", {}).get("code") == CODE_NAO_ESCREVEU, resposta
+    assert resposta.get("error", {}).get("code") == CODE_NAO_ESCREVEU
     assert "modo da extensão" in resposta["error"]["message"]
     assert not recebeu, (mesa.escritas, mesa.tocou)
     if metodo not in PELO_MODO_DITO:
@@ -6952,29 +6603,28 @@ def test_com_a_pilula_que_nao_e_dela_a_extensao_nao_escreve(
 @pytest.mark.parametrize("pilula", [MODO_AUTOMATICO, MODO_PERSONALIZADO, OUTRA])
 @pytest.mark.parametrize("metodo", sorted(SOLTAM))
 def test_com_a_pilula_que_nao_e_dela_nem_o_pedido_de_soltar_chega_ao_controle(
-        monkeypatch: pytest.MonkeyPatch, metodo: str, pilula: str) -> None:
+        monkeypatch, metodo, pilula):
     mesa = _MesaE19(monkeypatch)
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> dict[str, Any]:
+    async def roteiro(pedir, _porta):
         mesa.ler(_perfil(pilula))
-        resposta: dict[str, Any] = await pedir(metodo, {"uniq": P1_E19, **SOLTAM[metodo]})
+        resposta = await pedir(metodo, {"uniq": P1_E19, **SOLTAM[metodo]})
         return resposta
 
     resposta = _pela_porta_e19(mesa, roteiro)
-    assert resposta.get("error", {}).get("code") == CODE_NAO_ESCREVEU, resposta
+    assert resposta.get("error", {}).get("code") == CODE_NAO_ESCREVEU
     assert not mesa.escritas and not mesa.tocou, (mesa.escritas, mesa.tocou)
 
 
 @pytest.mark.parametrize("metodo", sorted(set(ESCREVEM) - PELO_MODO_DITO))
-def test_com_a_pilula_dela_o_mesmo_pedido_passa(
-        monkeypatch: pytest.MonkeyPatch, metodo: str) -> None:
+def test_com_a_pilula_dela_o_mesmo_pedido_passa(monkeypatch, metodo):
     mesa = _MesaE19(monkeypatch)
     resposta, recebeu = _um(mesa, _perfil(DELA), metodo)
-    assert "result" in resposta, resposta
+    assert "result" in resposta
     assert recebeu, metodo
 
 
-def test_sem_vista_lida_a_extensao_se_cala() -> None:
+def test_sem_vista_lida_a_extensao_se_cala():
     daemon = SimpleNamespace(store=SimpleNamespace(active_profile=PERFIL))
     assert tv.a_secao_cala_a_extensao(DELA, "luz", P1_E19, daemon=daemon)
     assert not tv.a_secao_cala_a_extensao(tv.ORIGEM_DO_JOGO, "luz", P1_E19, daemon=daemon)
@@ -6982,12 +6632,11 @@ def test_sem_vista_lida_a_extensao_se_cala() -> None:
         tv.a_secao_cala_a_extensao(DELA, "canal_novo", P1_E19, daemon=daemon)
 
 
-def test_quatro_controles_no_cabo_e_no_radio_so_o_p2_com_gatilhos_dela_recebe(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_quatro_controles_no_cabo_e_no_radio_so_o_p2_com_gatilhos_dela_recebe(monkeypatch):
     mesa = _MesaE19(monkeypatch)
     perfil = _perfil(MODO_AUTOMATICO, {P2_E19: DELA})
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> dict[str, Any]:
+    async def roteiro(pedir, _porta):
         mesa.ler(perfil)
         params = ESCREVEM["gatilho.set"][1]
         return {u: await pedir("gatilho.set", {"uniq": u, **params}) for u in (P1_E19, P2_E19, P3, P4)}
@@ -6998,11 +6647,10 @@ def test_quatro_controles_no_cabo_e_no_radio_so_o_p2_com_gatilhos_dela_recebe(
     assert tv.modos_da_aba_ditos()[1]["secoes"]["gatilhos"] == DELA
 
 
-def test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz(monkeypatch):
     mesa = _MesaE19(monkeypatch)
 
-    async def roteiro(pedir: Callable[..., Any], porta: Porta) -> tuple[Any, ...]:
+    async def roteiro(pedir, porta):
         mesa.ler(_perfil(DELA))
         corpo = await pedir("corpo.ligar", {"uniq": P1_E19, **ESCREVEM["corpo.ligar"][1]})
         luz = await pedir("luz.set", {"uniq": P1_E19, **ESCREVEM["luz.set"][1]})
@@ -7017,11 +6665,10 @@ def test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz(
     corpo, luz, antes, depois = _pela_porta_e19(mesa, roteiro)
     assert "result" in corpo and "result" in luz
     assert antes is not None and depois is None
-    assert ("led.set", {"uniq": P1_E19, "camada": CAMADA_DA_EXTENSAO, "soltar": True}) in mesa.escritas, (
-        mesa.escritas)
+    assert ("led.set", {"uniq": P1_E19, "camada": CAMADA_DA_EXTENSAO, "soltar": True}) in mesa.escritas
 
 
-def _releitura_do_tato_vivo(mesa: _MesaE19, monkeypatch: pytest.MonkeyPatch) -> None:
+def _releitura_do_tato_vivo(mesa, monkeypatch):
     for nome in ("receita_ativa", "escolhas_ativas", "escolhas_de_imersao_ativas",
                  "vibracao_do_gatilho_ativa", "armas_do_gatilho_ativas"):
         monkeypatch.setattr(tv, nome, lambda _d: SimpleNamespace(momentos_da_imersao=False))
@@ -7034,10 +6681,10 @@ def _releitura_do_tato_vivo(mesa: _MesaE19, monkeypatch: pytest.MonkeyPatch) -> 
 
 @pytest.mark.parametrize(("depois", "para"), [(MODO_AUTOMATICO, True), (DELA, False)])
 def test_a_releitura_do_tato_vivo_para_o_pulso_e_solta_o_corpo_de_quem_perdeu_a_pilula(
-        monkeypatch: pytest.MonkeyPatch, depois: str, para: bool) -> None:
+        monkeypatch, depois, para):
     mesa = _MesaE19(monkeypatch)
 
-    async def roteiro(pedir: Callable[..., Any], _porta: Porta) -> tuple[Any, ...]:
+    async def roteiro(pedir, _porta):
         mesa.ler(_perfil(DELA))
         pulso = await pedir("luz.pulso", {"uniq": P1_E19, **ESCREVEM["luz.pulso"][1]})
         corpo = await pedir("corpo.ligar", {"uniq": P2_E19, **ESCREVEM["corpo.ligar"][1]})
@@ -7048,7 +6695,7 @@ def test_a_releitura_do_tato_vivo_para_o_pulso_e_solta_o_corpo_de_quem_perdeu_a_
 
     pulso, corpo, corpo_depois = _pela_porta_e19(mesa, roteiro)
     assert "result" in pulso and "result" in corpo
-    assert (("luz.pulso", {"uniq": P1_E19, "parar": True}) in mesa.escritas) is para, mesa.escritas
+    assert (("luz.pulso", {"uniq": P1_E19, "parar": True}) in mesa.escritas) is para
     assert (corpo_depois is None) is para
     assert tv.modos_da_aba_ditos()[0]["secoes"]["luz"] == depois
 
@@ -7056,7 +6703,7 @@ def test_a_releitura_do_tato_vivo_para_o_pulso_e_solta_o_corpo_de_quem_perdeu_a_
 A_SECAO_NAO_ENTREGUE_NAO_BARRA = "D-2012-A-RECUSA-DA-SECAO-NAO-ENTREGUE-NAO-CONTA-NA-BARRADA"
 
 
-def _linha_do_cartao(porta: Porta) -> Any:
+def _linha_do_cartao(porta):
     conta = porta.recusas_de(MOD_E19)
     if conta is None:
         return None
@@ -7067,12 +6714,12 @@ def _linha_do_cartao(porta: Porta) -> Any:
 
 @pytest.mark.parametrize("modo", [tv.MODO_DUALSENSE, tv.MODO_XBOX, MODO_NAVEGACAO])
 def test_pedir_a_secao_nao_entregue_nao_barra_e_o_pedido_sem_permissao_segue_barrando(
-        monkeypatch: pytest.MonkeyPatch, modo: str) -> None:
+        monkeypatch, modo):
     mesa = _MesaE19(monkeypatch)
     mesa.fonte.modo_de = lambda _u: modo
     vezes = porta_mod.PISO_DAS_RECUSAS + 10
 
-    async def roteiro(pedir: Callable[..., Any], porta: Porta) -> dict[str, Any]:
+    async def roteiro(pedir, porta):
         mesa.ler(_perfil(MODO_AUTOMATICO, {P2_E19: DELA}))
         pedidos = [(m, u) for m in sorted(set(ESCREVEM) - {"gatilho.set"})
                    for u in (P1_E19, P2_E19, P3, P4)]
@@ -7085,48 +6732,42 @@ def test_pedir_a_secao_nao_entregue_nao_barra_e_o_pedido_sem_permissao_segue_bar
                 "abuso": _linha_do_cartao(porta), "abusos": abusos}
 
     r = _pela_porta_e19(mesa, roteiro)
-    assert all(p.get("error", {}).get("code") == CODE_NAO_ESCREVEU for p in r["recusadas"]), (
-        "a seção não entregue segue recusada: a tela é soberana")
-    assert "result" in r["gatilho"], r["gatilho"]
-    assert {p["uniq"] for _m, p in mesa.escritas} == {P2_E19}, mesa.escritas
-    assert r["secao"] is None, (
-        f"{A_SECAO_NAO_ENTREGUE_NAO_BARRA}: {len(r['recusadas'])} pedidos à seção que a pessoa não "
-        f"entregou deixaram o cartão «Barrada» ({r['secao']})")
+    assert all(p.get("error", {}).get("code") == CODE_NAO_ESCREVEU for p in r["recusadas"])
+    assert "result" in r["gatilho"]
+    assert {p["uniq"] for _m, p in mesa.escritas} == {P2_E19}
+    assert r["secao"] is None
     assert all(p.get("error", {}).get("code") == CODE_SEM_PERMISSAO for p in r["abusos"]), (
         r["abusos"][0])
-    assert r["abuso"] is not None and r["abuso"].total == vezes, (
-        f"o pedido sem permissão é o abuso que a «Barrada» conta, e só ele ({r['abuso']})")
+    assert r["abuso"] is not None and r["abuso"].total == vezes
 
 
 class _Processo:
-    def __init__(self) -> None:
+    def __init__(self):
         self.pid = os.getpid()
         self.returncode: int | None = None
         self._fim = asyncio.Event()
         self.sinais: list[int] = []
 
-    async def wait(self) -> int:
+    async def wait(self):
         await self._fim.wait()
         assert self.returncode is not None
         return self.returncode
 
-    def morrer(self, codigo: int = 1) -> None:
+    def morrer(self, codigo=1):
         self.returncode = codigo
         self._fim.set()
 
 
-def _supervisor_com_o_duble(lar_e1: Lugares, mp: pytest.MonkeyPatch, **mais: Any) -> tuple[
-        sup.Supervisor, list[_Processo], list[str]]:
+def _supervisor_com_o_duble(lar_e1, mp, **mais):
     supervisor = _supervisor(lar_e1, procurar_bwrap=False, esperas=(0.0, 0.0, 0.0), **mais)
-    processos: list[_Processo] = []
-    fichas: list[str] = []
+    processos = []
+    fichas = []
 
-    async def abrir(vigiada: sup._Vigiada, manifesto: Manifesto, diario: Path) -> _Processo:
+    async def abrir(vigiada, manifesto, diario):
         processo = _Processo()
         vigiada.ficha = f"ficha-{len(processos)}"
         vigiada.processo = processo  # type: ignore[assignment]
-        supervisor.porta.registrar(vigiada.ficha, manifesto.id, processo.pid,
-                                   manifesto.permissoes)
+        supervisor.porta.registrar(vigiada.ficha, manifesto.id, processo.pid, manifesto.permissoes)
         processos.append(processo)
         fichas.append(vigiada.ficha)
         return processo
@@ -7135,44 +6776,41 @@ def _supervisor_com_o_duble(lar_e1: Lugares, mp: pytest.MonkeyPatch, **mais: Any
     return supervisor, processos, fichas
 
 
-def _apresentar(supervisor: sup.Supervisor, ficha: str) -> None:
+def _apresentar(supervisor, ficha):
     supervisor.porta._apresentar({"ficha": ficha}, (os.getpid(), os.getuid(), os.getgid()))
 
 
-def _estado_e20(supervisor: sup.Supervisor) -> str:
+def _estado_e20(supervisor):
     atual = supervisor.estado_de("exemplo")
     return atual.estado if atual is not None else ""
 
 
-def _manifesto_de(**mais: Any) -> Manifesto:
+def _manifesto_de(**mais):
     return Manifesto.model_validate(_manifesto(**mais))
 
 
-async def _cuidar(supervisor: sup.Supervisor, manifesto: Manifesto) -> tuple[
-        sup._Vigiada, asyncio.Task[None]]:
+async def _cuidar(supervisor, manifesto):
     vigiada = sup._Vigiada(manifesto.id)
     supervisor._vigiadas[manifesto.id] = vigiada
     return vigiada, asyncio.create_task(supervisor._cuidar(vigiada, manifesto))
 
 
-async def _parar(vigiada: sup._Vigiada, tarefa: asyncio.Task[None],
-                 processos: list[_Processo]) -> None:
+async def _parar(vigiada, tarefa, processos):
     vigiada.quer_parar.set()
     for processo in processos:
         processo.morrer(0)
     await asyncio.wait_for(tarefa, 5)
 
 
-def test_o_prazo_de_fabrica_e_de_20_segundos() -> None:
+def test_o_prazo_de_fabrica_e_de_20_segundos():
     assert sup.PRAZO_DA_APRESENTACAO_S == 20.0
 
 
-def test_antes_de_se_apresentar_a_chave_diz_ligando_com_o_pid(
-        lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_antes_de_se_apresentar_a_chave_diz_ligando_com_o_pid(lar_e1, monkeypatch):
     supervisor, processos, _ = _supervisor_com_o_duble(
         lar_e1, monkeypatch, prazo_da_apresentacao_s=30.0)
 
-    async def corrida() -> None:
+    async def corrida():
         vigiada, tarefa = await _cuidar(supervisor, _manifesto_de())
         await _ate(lambda: bool(processos) and _estado_e20(supervisor) == "ligando")
         assert supervisor.estado_de("exemplo").pid == processos[0].pid  # type: ignore[union-attr]
@@ -7183,15 +6821,14 @@ def test_antes_de_se_apresentar_a_chave_diz_ligando_com_o_pid(
     asyncio.run(corrida())
 
 
-def test_o_processo_que_nao_se_apresentou_fica_sem_resposta_com_o_motivo(
-        lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_processo_que_nao_se_apresentou_fica_sem_resposta_com_o_motivo(lar_e1, monkeypatch):
     supervisor, processos, _ = _supervisor_com_o_duble(
         lar_e1, monkeypatch, prazo_da_apresentacao_s=0.1)
     diario = sup.diario_da_extensao(lar_e1, "exemplo")
     diario.parent.mkdir(parents=True, exist_ok=True)
     diario.write_bytes(b"10:00:01 abrindo\n10:00:02 esperando o soquete do aparelho\n")
 
-    async def corrida() -> None:
+    async def corrida():
         vigiada, tarefa = await _cuidar(supervisor, _manifesto_de())
         await _ate(lambda: _estado_e20(supervisor) == "sem_resposta")
         linha = supervisor.estado_de("exemplo")
@@ -7205,12 +6842,11 @@ def test_o_processo_que_nao_se_apresentou_fica_sem_resposta_com_o_motivo(
     asyncio.run(corrida())
 
 
-def test_sem_a_ultima_linha_o_motivo_nao_promete_uma(
-        lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sem_a_ultima_linha_o_motivo_nao_promete_uma(lar_e1, monkeypatch):
     supervisor, processos, _ = _supervisor_com_o_duble(
         lar_e1, monkeypatch, prazo_da_apresentacao_s=0.05)
 
-    async def corrida() -> None:
+    async def corrida():
         vigiada, tarefa = await _cuidar(supervisor, _manifesto_de())
         await _ate(lambda: _estado_e20(supervisor) == "sem_resposta")
         linha = supervisor.estado_de("exemplo")
@@ -7222,11 +6858,11 @@ def test_sem_a_ultima_linha_o_motivo_nao_promete_uma(
     asyncio.run(corrida())
 
 
-def test_o_que_diz_mod_ola_fica_rodando(lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_que_diz_mod_ola_fica_rodando(lar_e1, monkeypatch):
     supervisor, processos, fichas = _supervisor_com_o_duble(
         lar_e1, monkeypatch, prazo_da_apresentacao_s=0.15)
 
-    async def corrida() -> None:
+    async def corrida():
         vigiada, tarefa = await _cuidar(supervisor, _manifesto_de())
         await _ate(lambda: bool(fichas) and _estado_e20(supervisor) == "ligando")
         assert not supervisor.porta.apresentou(fichas[0])
@@ -7238,12 +6874,11 @@ def test_o_que_diz_mod_ola_fica_rodando(lar_e1: Lugares, monkeypatch: pytest.Mon
     asyncio.run(corrida())
 
 
-def test_a_que_se_apresenta_depois_do_prazo_sai_do_amarelo(
-        lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_que_se_apresenta_depois_do_prazo_sai_do_amarelo(lar_e1, monkeypatch):
     supervisor, processos, fichas = _supervisor_com_o_duble(
         lar_e1, monkeypatch, prazo_da_apresentacao_s=0.05)
 
-    async def corrida() -> None:
+    async def corrida():
         vigiada, tarefa = await _cuidar(supervisor, _manifesto_de())
         await _ate(lambda: _estado_e20(supervisor) == "sem_resposta")
         _apresentar(supervisor, fichas[0])
@@ -7253,12 +6888,11 @@ def test_a_que_se_apresenta_depois_do_prazo_sai_do_amarelo(
     asyncio.run(corrida())
 
 
-def test_a_ficha_de_outra_execucao_nao_acende_a_desta(
-        lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_ficha_de_outra_execucao_nao_acende_a_desta(lar_e1, monkeypatch):
     supervisor, processos, fichas = _supervisor_com_o_duble(
         lar_e1, monkeypatch, prazo_da_apresentacao_s=30.0)
 
-    async def corrida() -> None:
+    async def corrida():
         vigiada, tarefa = await _cuidar(supervisor, _manifesto_de())
         await _ate(lambda: len(fichas) == 1 and _estado_e20(supervisor) == "ligando")
         _apresentar(supervisor, fichas[0])
@@ -7277,15 +6911,13 @@ def test_a_ficha_de_outra_execucao_nao_acende_a_desta(
 @pytest.mark.parametrize(
     "permissoes",
     [["bluetooth"], ["rede:local"], ["tema", "jogos"]])
-def test_a_extensao_sem_porta_por_desenho_fica_rodando_sem_esperar(
-        lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch, permissoes: list[str],
-) -> None:
+def test_a_extensao_sem_porta_por_desenho_fica_rodando_sem_esperar(lar_e1, monkeypatch, permissoes):
     manifesto = _manifesto_de(permissoes=permissoes)
     assert not passa_pela_porta(manifesto)
     supervisor, processos, _ = _supervisor_com_o_duble(
         lar_e1, monkeypatch, prazo_da_apresentacao_s=30.0)
 
-    async def corrida() -> None:
+    async def corrida():
         vigiada, tarefa = await _cuidar(supervisor, manifesto)
         await _ate(lambda: _estado_e20(supervisor) == "rodando")
         await _parar(vigiada, tarefa, processos)
@@ -7293,7 +6925,7 @@ def test_a_extensao_sem_porta_por_desenho_fica_rodando_sem_esperar(
     asyncio.run(corrida())
 
 
-def test_so_a_permissao_que_passa_pela_porta_faz_esperar() -> None:
+def test_so_a_permissao_que_passa_pela_porta_faz_esperar():
     assert passa_pela_porta(_manifesto_de(permissoes=["ler:estado"]))
     assert passa_pela_porta(_manifesto_de(permissoes=["bluetooth", "escrever:luz"]))
     assert passa_pela_porta(_manifesto_de(permissoes=["lancador"]))
@@ -7301,7 +6933,7 @@ def test_so_a_permissao_que_passa_pela_porta_faz_esperar() -> None:
     assert not passa_pela_porta(_manifesto_de(permissoes=[]))
 
 
-def test_a_chave_amarela_diz_nao_respondeu_com_o_motivo_e_a_ultima_linha() -> None:
+def test_a_chave_amarela_diz_nao_respondeu_com_o_motivo_e_a_ultima_linha():
     ext = exp.Extensao(
         "exemplo", "Minha extensão", "Uma extensão com opções em três grupos",
         "#modificacao",
@@ -7317,13 +6949,11 @@ def test_a_chave_amarela_diz_nao_respondeu_com_o_motivo_e_a_ultima_linha() -> No
     assert 'class="nj-tog ligado amarelo"' in ligando
 
 
-def test_quem_espera_o_parar_enxerga_o_processo_sem_resposta() -> None:
+def test_quem_espera_o_parar_enxerga_o_processo_sem_resposta():
     assert "sem_resposta" in _ESTADOS_VIVOS
 
 
-def test_o_mods_listar_diz_o_estado_novo_com_o_motivo() -> None:
-    from types import SimpleNamespace
-
+def test_o_mods_listar_diz_o_estado_novo_com_o_motivo():
     from hefesto_dualsense4unix.cli.cmd_mod import situacao_da_extensao
 
     entrada = SimpleNamespace(ligada=True, id="exemplo")
@@ -7332,11 +6962,10 @@ def test_o_mods_listar_diz_o_estado_novo_com_o_motivo() -> None:
     assert "não se apresentou" in situacao.frase and "parado?" not in situacao.frase
 
 
-def test_o_filho_de_verdade_que_diz_mod_ola_pelo_soquete_fica_rodando(
-        lar_e1: Lugares, curto: Path) -> None:
+def test_o_filho_de_verdade_que_diz_mod_ola_pelo_soquete_fica_rodando(lar_e1, curto):
     _instalar_e_ligar(lar_e1, curto, "fica")
 
-    async def corrida() -> None:
+    async def corrida():
         supervisor = _supervisor(lar_e1, procurar_bwrap=False, prazo_da_apresentacao_s=30.0)
         await supervisor.iniciar()
         try:
@@ -7350,11 +6979,10 @@ def test_o_filho_de_verdade_que_diz_mod_ola_pelo_soquete_fica_rodando(
     asyncio.run(corrida())
 
 
-def test_o_filho_de_verdade_que_nunca_diz_mod_ola_fica_sem_resposta_e_vivo(
-        lar_e1: Lugares, curto: Path) -> None:
+def test_o_filho_de_verdade_que_nunca_diz_mod_ola_fica_sem_resposta_e_vivo(lar_e1, curto):
     _instalar_e_ligar(lar_e1, curto, "teimoso")
 
-    async def corrida() -> None:
+    async def corrida():
         supervisor = _supervisor(lar_e1, procurar_bwrap=False, prazo_da_apresentacao_s=0.3,
                                  prazo_para_parar_s=0.5)
         await supervisor.iniciar()
@@ -7378,12 +7006,11 @@ _ate_e21, _instalar_ligada_e21 = _ate_e2, _instalar_ligada_e2
 _publicar_e21, _rodando_e21 = _publicar_e2, _rodando_e2
 
 
-def _codigo(lar_e1: Lugares) -> str:
+def _codigo(lar_e1):
     return (lar_e1.codigo / "exemplo" / "mod.py").read_text("utf-8")
 
 
-def test_atualizar_e_voltar_devolve_codigo_versao_aceite_e_opcoes(
-        lar_e1: Lugares, remoto: Path) -> None:
+def test_atualizar_e_voltar_devolve_codigo_versao_aceite_e_opcoes(lar_e1, remoto):
     _instalar_ligada_e21(lar_e1, remoto, ligada=False)
     de_antes = ler_registro(lar_e1.registro)["exemplo"]
     codigo_de_antes = _codigo(lar_e1)
@@ -7404,14 +7031,14 @@ def test_atualizar_e_voltar_devolve_codigo_versao_aceite_e_opcoes(
     assert _codigo(lar_e1) == codigo_de_antes
     assert manifesto_instalado("exemplo", lugares=lar_e1).versao == "0.1.0"
     gravada = ler_registro(lar_e1.registro)["exemplo"]
-    assert {c: getattr(gravada, c) for c in _ACEITE_DA_NOVA} == {
-        c: getattr(de_antes, c) for c in _ACEITE_DA_NOVA}, "a permissão nova ficou"
+    assert ({c: getattr(gravada, c) for c in _ACEITE_DA_NOVA} == {
+        c: getattr(de_antes, c) for c in _ACEITE_DA_NOVA})
     assert json.loads(guardada.read_text("utf-8")) == {"ligado": True}
     assert not (lar_e1.codigo / ".exemplo.anterior").exists()
     assert gravada.versao_esperando == "0.2.0" and not gravada.em_prova
 
 
-def test_voltar_de_novo_nao_ha_e_nada_muda(lar_e1: Lugares, remoto: Path) -> None:
+def test_voltar_de_novo_nao_ha_e_nada_muda(lar_e1, remoto):
     _instalar_ligada_e21(lar_e1, remoto, ligada=False)
     _publicar_e21(remoto, "0.2.0")
     instalador.atualizar("exemplo", lugares=lar_e1)
@@ -7426,8 +7053,7 @@ def test_voltar_de_novo_nao_ha_e_nada_muda(lar_e1: Lugares, remoto: Path) -> Non
     assert (lar_e1.registro.read_bytes(), _codigo(lar_e1)) == antes
 
 
-def test_a_extensao_sem_atualizacao_ou_fora_do_registro_recusa_com_frase(
-        lar_e1: Lugares, remoto: Path) -> None:
+def test_a_extensao_sem_atualizacao_ou_fora_do_registro_recusa_com_frase(lar_e1, remoto):
     _instalar_ligada_e21(lar_e1, remoto, ligada=False)
     for alvo, frase in (("exemplo", "não tem versão de antes"), ("outra", "não está instalada")):
         try:
@@ -7438,8 +7064,7 @@ def test_a_extensao_sem_atualizacao_ou_fora_do_registro_recusa_com_frase(
             raise AssertionError(alvo)
 
 
-def test_a_versao_provada_guarda_o_aceite_e_a_volta_o_devolve(
-        lar_e1: Lugares, remoto: Path) -> None:
+def test_a_versao_provada_guarda_o_aceite_e_a_volta_o_devolve(lar_e1, remoto):
     de_antes, nova = _atualizar_e_dar_o_sim_a_nova(lar_e1, remoto)
     instalador.dar_por_provada(lar_e1, "exemplo", nova)
     provada = ler_registro(lar_e1.registro)["exemplo"]
@@ -7450,8 +7075,7 @@ def test_a_versao_provada_guarda_o_aceite_e_a_volta_o_devolve(
     assert gravada.aceite_anterior is None
 
 
-def test_sem_o_aceite_guardado_a_volta_so_mantem_o_que_a_de_antes_pedia(
-        lar_e1: Lugares, remoto: Path) -> None:
+def test_sem_o_aceite_guardado_a_volta_so_mantem_o_que_a_de_antes_pedia(lar_e1, remoto):
     _instalar_ligada_e21(lar_e1, remoto, ligada=False)
     _publicar_e21(remoto, "0.2.0")
     instalador.atualizar("exemplo", lugares=lar_e1)
@@ -7463,8 +7087,7 @@ def test_sem_o_aceite_guardado_a_volta_so_mantem_o_que_a_de_antes_pedia(
     assert ler_registro(lar_e1.registro)["exemplo"].permissoes_aceitas == ["ler:estado"]
 
 
-def test_a_atualizacao_sozinha_nao_desfaz_a_volta(
-        lar_e1: Lugares, remoto: Path, monkeypatch) -> None:
+def test_a_atualizacao_sozinha_nao_desfaz_a_volta(lar_e1, remoto, monkeypatch):
     _instalar_ligada_e21(lar_e1, remoto, ligada=False)
     nova = _publicar_e21(remoto, "0.2.0")
     instalador.atualizar("exemplo", lugares=lar_e1)
@@ -7475,7 +7098,7 @@ def test_a_atualizacao_sozinha_nao_desfaz_a_volta(
     assert commit_novo(ler_registro(lar_e1.registro)["exemplo"], lugares=lar_e1) is None
 
 
-def test_a_volta_nao_mexe_na_linha_de_outra_extensao(lar_e1: Lugares, remoto: Path) -> None:
+def test_a_volta_nao_mexe_na_linha_de_outra_extensao(lar_e1, remoto):
     _instalar_ligada_e21(lar_e1, remoto, ligada=False)
     registro = ler_registro(lar_e1.registro)
     vizinha = registro["exemplo"].model_copy(update={"id": "vizinha", "nome": "Vizinha"})
@@ -7489,10 +7112,10 @@ def test_a_volta_nao_mexe_na_linha_de_outra_extensao(lar_e1: Lugares, remoto: Pa
 
 
 def test_ligada_a_volta_para_a_atual_e_o_servico_reabre_a_guardada_uma_vez(
-        lar_e1: Lugares, remoto: Path, monkeypatch) -> None:
+        lar_e1, remoto, monkeypatch):
     _instalar_ligada_e21(lar_e1, remoto, atualiza_sozinha=False)
 
-    async def corrida() -> None:
+    async def corrida():
         sup = _supervisor_rapido(lar_e1)
         await sup.iniciar()
         try:
@@ -7502,23 +7125,23 @@ def test_ligada_a_volta_para_a_atual_e_o_servico_reabre_a_guardada_uma_vez(
             await asyncio.to_thread(instalador.atualizar, "exemplo", lugares=lar_e1)
             await _ate_e21(lambda: _rodando_e21(sup) and _pid(sup) != pid_um)
             pid_dois = _pid(sup)
-            vivo_na_troca: list[bool] = []
+            vivo_na_troca = []
             de_verdade = instalador._devolver_a_guardada
 
-            def espia(*args, **kwargs) -> None:
+            def espia(*args, **kwargs):
                 vivo_na_troca.append(instalador._pid_vivo(pid_dois))
                 de_verdade(*args, **kwargs)
 
             monkeypatch.setattr(instalador, "_devolver_a_guardada", espia)
             volta = await asyncio.to_thread(instalador.voltar, "exemplo", lugares=lar_e1)
             assert volta.ligada and volta.versao == "0.1.0" and not volta.em_troca
-            assert vivo_na_troca == [False], "o código trocou com o processo de agora vivo"
+            assert vivo_na_troca == [False]
             await _ate_e21(lambda: _rodando_e21(sup) and _pid(sup) not in (pid_um, pid_dois))
             pids = {_pid(sup)}
             for _ in range(30):
                 await asyncio.sleep(0.03)
                 pids.add(_pid(sup))
-            assert len(pids) == 1, f"reabriu mais de uma vez: {pids}"
+            assert len(pids) == 1
             assert "#2" not in _codigo(lar_e1)
         finally:
             await sup.parar()
@@ -7526,8 +7149,7 @@ def test_ligada_a_volta_para_a_atual_e_o_servico_reabre_a_guardada_uma_vez(
     asyncio.run(corrida())
 
 
-def test_o_comando_mod_voltar_diz_a_frase_e_recusa_sem_guarda(
-        lar_e1: Lugares, remoto: Path) -> None:
+def test_o_comando_mod_voltar_diz_a_frase_e_recusa_sem_guarda(lar_e1, remoto):
     _instalar_ligada_e21(lar_e1, remoto, ligada=False)
     sem = CliRunner().invoke(app, ["voltar", "exemplo"])
     assert sem.exit_code == 1 and "não tem versão de antes" in sem.output
@@ -7539,8 +7161,7 @@ def test_o_comando_mod_voltar_diz_a_frase_e_recusa_sem_guarda(
     assert ler_registro(lar_e1.registro)["exemplo"].versao == "0.1.0"
 
 
-def test_a_volta_da_que_espera_o_sim_devolve_a_de_antes_ligada(
-        lar_e1: Lugares, remoto: Path) -> None:
+def test_a_volta_da_que_espera_o_sim_devolve_a_de_antes_ligada(lar_e1, remoto):
     _instalar_ligada_e21(lar_e1, remoto)
     _publicar_e21(remoto, "0.2.0", permissoes=("ler:estado", "rede:internet"))
     feito = instalador.atualizar("exemplo", lugares=lar_e1)
@@ -7552,11 +7173,10 @@ def test_a_volta_da_que_espera_o_sim_devolve_a_de_antes_ligada(
 
     gravada = ler_registro(lar_e1.registro)["exemplo"]
     assert gravada.versao == "0.1.0" and gravada.permissoes_aceitas == ["ler:estado"]
-    assert gravada.ligada and not gravada.espera_o_sim, "a de antes esperou o sim que já tinha"
+    assert gravada.ligada and not gravada.espera_o_sim
 
 
-def test_a_volta_da_que_espera_o_sim_sem_o_aceite_guardado_segue_esperando(
-        lar_e1: Lugares, remoto: Path) -> None:
+def test_a_volta_da_que_espera_o_sim_sem_o_aceite_guardado_segue_esperando(lar_e1, remoto):
     _instalar_ligada_e21(lar_e1, remoto)
     _publicar_e21(remoto, "0.2.0", permissoes=("ler:estado", "rede:internet"))
     instalador.atualizar("exemplo", lugares=lar_e1)
@@ -7572,11 +7192,11 @@ def test_a_volta_da_que_espera_o_sim_sem_o_aceite_guardado_segue_esperando(
 
 
 def test_a_volta_anota_o_gesto_antes_de_marcar_a_troca_e_recusa_se_a_atual_nao_para(
-        lar_e1: Lugares, remoto: Path, monkeypatch) -> None:
+        lar_e1, remoto, monkeypatch):
     _instalar_ligada_e21(lar_e1, remoto)
     _publicar_e21(remoto, "0.2.0")
     instalador.atualizar("exemplo", lugares=lar_e1)
-    gravacoes: list[str] = []
+    gravacoes = []
     de_verdade = instalador.mudar_o_registro
 
     def espia(*args, **kwargs):
@@ -7592,8 +7212,7 @@ def test_a_volta_anota_o_gesto_antes_de_marcar_a_troca_e_recusa_se_a_atual_nao_p
         assert "não parou" in str(exc)
     else:
         raise AssertionError("voltou com a versão de agora viva")
-    assert gravacoes and all(
-        "[gesto] mod voltar exemplo por=comando" in g for g in gravacoes), gravacoes
+    assert (gravacoes and all("[gesto] mod voltar exemplo por=comando" in g for g in gravacoes))
     gravada = ler_registro(lar_e1.registro)["exemplo"]
     assert gravada.versao == "0.2.0" and gravada.ligada and not gravada.em_troca
     assert (lar_e1.codigo / ".exemplo.anterior").is_dir()
@@ -7605,7 +7224,7 @@ PAGINA = {"arquivo": "estudio/pagina.html", "rotulo": "Estúdio", "altura_max": 
 HTML_DA_EXTENSAO = "<!doctype html><p>estúdio</p>"
 
 
-def _pasta_com_a_pagina(raiz: pathlib.Path, **pagina: Any) -> pathlib.Path:
+def _pasta_com_a_pagina(raiz, **pagina):
     pasta = raiz / "toque"
     (pasta / "estudio").mkdir(parents=True)
     (pasta / "estudio" / "pagina.html").write_text(HTML_DA_EXTENSAO, encoding="utf-8")
@@ -7616,7 +7235,7 @@ def _pasta_com_a_pagina(raiz: pathlib.Path, **pagina: Any) -> pathlib.Path:
     return pasta
 
 
-def test_o_manifesto_aceita_a_pagina_dentro_da_pasta(tmp_path: pathlib.Path) -> None:
+def test_o_manifesto_aceita_a_pagina_dentro_da_pasta(tmp_path):
     m = mf.ler_manifesto(_pasta_com_a_pagina(tmp_path))
     assert m.pagina == mf.Pagina(**PAGINA)
 
@@ -7626,15 +7245,14 @@ def test_o_manifesto_aceita_a_pagina_dentro_da_pasta(tmp_path: pathlib.Path) -> 
     ("/etc/fora.html", "fora da pasta"),
     ("estudio/pagina.js", "arquivo .html"),
 ])
-def test_o_manifesto_recusa_a_pagina_fora_da_pasta_ou_que_nao_e_html(
-        tmp_path: pathlib.Path, arquivo: str, frase: str) -> None:
+def test_o_manifesto_recusa_a_pagina_fora_da_pasta_ou_que_nao_e_html(tmp_path, arquivo, frase):
     pasta = _pasta_com_a_pagina(tmp_path, arquivo=arquivo)
     with pytest.raises(mf.ManifestoRecusadoError, match=frase):
         mf.ler_manifesto(pasta)
 
 
 def test_o_manifesto_recusa_o_link_que_sai_da_pasta_e_o_que_nao_e_utf8_e_a_falta_e_so_da_pagina(
-        tmp_path: pathlib.Path) -> None:
+        tmp_path):
     pasta = _pasta_com_a_pagina(tmp_path)
     fora = tmp_path / "fora.html"
     fora.write_text("<p>fora</p>", encoding="utf-8")
@@ -7651,9 +7269,9 @@ def test_o_manifesto_recusa_o_link_que_sai_da_pasta_e_o_que_nao_e_utf8_e_a_falta
         mf.ler_manifesto(pasta)
 
 
-def test_a_area_da_pagina_e_isolada_e_sem_rede() -> None:
+def test_a_area_da_pagina_e_isolada_e_sem_rede():
     html = exp.pagina_html("toque", exp.PaginaDaJanela(HTML_DA_EXTENSAO, "Estúdio", 240))
-    assert 'sandbox="allow-scripts"' in html, "o iframe perdeu o sandbox"
+    assert 'sandbox="allow-scripts"' in html
     assert "allow-same-origin" not in html and "allow-top-navigation" not in html
     assert 'id="mod-pagina"' in html and "height:240px" in html
     documento = exp.documento_da_pagina(HTML_DA_EXTENSAO)
@@ -7663,18 +7281,17 @@ def test_a_area_da_pagina_e_isolada_e_sem_rede() -> None:
     assert documento.endswith("<p>estúdio</p>")
 
 
-def test_a_janela_mostra_a_pagina_abaixo_das_opcoes_e_sem_o_vazio() -> None:
+def test_a_janela_mostra_a_pagina_abaixo_das_opcoes_e_sem_o_vazio():
     pagina = exp.PaginaDaJanela(HTML_DA_EXTENSAO, "Estúdio", 240)
     so_a_pagina = exp.modificacao_miolo_html("Toque", [], mod="toque", pagina=pagina)
     assert 'id="mod-pagina"' in so_a_pagina and exp.VAZIO_DA_JANELA not in so_a_pagina
     sem = exp.modificacao_miolo_html("Toque", [], mod="toque")
     assert exp.VAZIO_DA_JANELA in sem and "mod-pagina" not in sem
     raiz, pedacos = exp.pedacos_da_janela(so_a_pagina)
-    assert "mod-pagina" in pedacos and "mj-pagina-quadro" not in raiz, (
-        "o iframe ficou fora do pedaço próprio: todo tique o recarregaria")
+    assert "mod-pagina" in pedacos and "mj-pagina-quadro" not in raiz
 
 
-def test_os_tetos_da_janela_sao_os_da_porta() -> None:
+def test_os_tetos_da_janela_sao_os_da_porta():
     assert exp.TETO_DA_MENSAGEM_DA_PAGINA == pt.TETO_DA_MENSAGEM == 64_000
     assert exp.MENSAGENS_DA_PAGINA_POR_SEGUNDO == pt.MENSAGENS_POR_SEGUNDO == 30
     assert exp.PRAZO_DA_PAGINA_MS / 1000 > pt.PRAZO_DA_RESPOSTA_S
@@ -7682,8 +7299,8 @@ def test_os_tetos_da_janela_sao_os_da_porta() -> None:
     assert "<style" in exp.telas() and exp.SCRIPT_DA_PAGINA in exp.telas()
 
 
-def test_a_mensagem_vai_so_a_dona_e_a_resposta_volta(curto: pathlib.Path) -> None:
-    async def corrida() -> tuple[dict[str, Any], dict[str, Any], Any, Any]:
+def test_a_mensagem_vai_so_a_dona_e_a_resposta_volta(curto):
+    async def corrida():
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         b = await _entrar(curto, "ficha-b", {"ligado": True})
@@ -7706,14 +7323,14 @@ def test_a_mensagem_vai_so_a_dona_e_a_resposta_volta(curto: pathlib.Path) -> Non
 
     dados, volta, alheia, (certa, vazou) = asyncio.run(corrida())
     assert dados["mod"] == "acessorios" and dados["dados"] == {"pergunta": "oi"}
-    assert alheia["error"]["code"] == pt.CODE_INVALID_PARAMS, "outra extensão respondeu"
+    assert alheia["error"]["code"] == pt.CODE_INVALID_PARAMS
     assert certa["result"] == {"entregue": True}
     assert volta == {"enviada": True, "respondeu": True, "resposta": {"eco": "oi"}}
-    assert vazou is None, f"a outra extensão recebeu a mensagem: {vazou}"
+    assert vazou is None
 
 
-def test_sem_resposta_a_tempo_a_mensagem_volta_sem_resposta(curto: pathlib.Path) -> None:
-    async def corrida() -> tuple[dict[str, Any], dict[str, Any]]:
+def test_sem_resposta_a_tempo_a_mensagem_volta_sem_resposta(curto):
+    async def corrida():
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         try:
@@ -7729,14 +7346,14 @@ def test_sem_resposta_a_tempo_a_mensagem_volta_sem_resposta(curto: pathlib.Path)
     assert fora == {"enviada": False, "respondeu": False, "resposta": None}
 
 
-def _pega_so_o_embutido(tipo: ast.expr | None) -> bool:
+def _pega_so_o_embutido(tipo):
     nomes = tipo.elts if isinstance(tipo, ast.Tuple) else [tipo]
     embutido = any(isinstance(no, ast.Name) and no.id == "TimeoutError" for no in nomes)
     return embutido and not any(
         isinstance(no, ast.Attribute) and no.attr == "TimeoutError" for no in nomes)
 
 
-def _prazos_que_o_3_10_deixa_escapar(arvore: ast.AST) -> list[int]:
+def _prazos_que_o_3_10_deixa_escapar(arvore):
     return [
         tratador.lineno
         for tentativa in ast.walk(arvore) if isinstance(tentativa, ast.Try)
@@ -7750,13 +7367,13 @@ def _prazos_que_o_3_10_deixa_escapar(arvore: ast.AST) -> list[int]:
 @pytest.mark.parametrize(("tratador", "escapa"), [
     ("TimeoutError", True), ("(TimeoutError, OSError)", True),
     ("(TimeoutError, asyncio.TimeoutError)", False), ("asyncio.TimeoutError", False)])
-def test_a_regua_do_prazo_le_a_tupla(tratador: str, escapa: bool) -> None:
+def test_a_regua_do_prazo_le_a_tupla(tratador, escapa):
     fonte = f"try:\n    asyncio.wait_for(x, 1)\nexcept {tratador}:\n    pass\n"
     assert bool(_prazos_que_o_3_10_deixa_escapar(ast.parse(fonte))) is escapa
 
 
-def test_acima_de_64_kb_e_de_30_por_segundo_recusa(curto: pathlib.Path) -> None:
-    async def corrida() -> tuple[str, str, int]:
+def test_acima_de_64_kb_e_de_30_por_segundo_recusa(curto):
+    async def corrida():
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         agora = [100.0]
@@ -7784,11 +7401,11 @@ def test_acima_de_64_kb_e_de_30_por_segundo_recusa(curto: pathlib.Path) -> None:
     assert "30 mensagens por segundo" in ritmo and passaram == pt.MENSAGENS_POR_SEGUNDO
 
 
-def test_o_ipc_so_leva_a_mensagem_de_quem_declara_pagina(lar: Any) -> None:
+def test_o_ipc_so_leva_a_mensagem_de_quem_declara_pagina(lar):
     _instalada(lar)
-    levadas: list[tuple[str, Any]] = []
+    levadas = []
 
-    async def mensagem(mod: str, dados: Any) -> dict[str, Any]:
+    async def mensagem(mod, dados):
         levadas.append((mod, dados))
         if dados == "grande":
             raise pt.RecusaError(pt.CODE_INVALID_PARAMS, "a mensagem da página passa de 64 KB")
@@ -7796,7 +7413,7 @@ def test_o_ipc_so_leva_a_mensagem_de_quem_declara_pagina(lar: Any) -> None:
 
     servico = _servico(SimpleNamespace(lugares=lar, porta=SimpleNamespace(mensagem=mensagem)))
 
-    def mandar(dados: Any) -> Any:
+    def mandar(dados):
         return asyncio.run(IpcHandlersMixin._handle_mods_mensagem(
             servico, {"mod": "toque", "dados": dados}))
 
@@ -7816,29 +7433,28 @@ def test_o_ipc_so_leva_a_mensagem_de_quem_declara_pagina(lar: Any) -> None:
 
 
 class _PonteDaPagina:
-    def __init__(self, corpo: Any) -> None:
+    def __init__(self, corpo):
         self.corpo = corpo
         self.chamadas: list[tuple[str, dict[str, Any]]] = []
 
-    def resultado(self, metodo: str, timeout: float | None = None, **params: Any) -> Any:
+    def resultado(self, metodo, timeout=None, **params):
         self.chamadas.append((metodo, {"timeout": timeout, **params}))
         if isinstance(self.corpo, Exception):
             raise self.corpo
         return self.corpo
 
 
-def _a07_e22() -> Any:
+def _a07_e22():
     acao = pacotes.gesto_da_pagina("07-lancadores.html", exp.GESTO_DA_PAGINA)
-    assert acao is not None, "o gesto da página não tem dono"
-    import sys
+    assert acao is not None
 
     return sys.modules[acao.__module__]
 
 
-def test_o_gesto_leva_a_mensagem_e_devolve_a_resposta_pelo_campo(ctx: Any) -> None:
+def test_o_gesto_leva_a_mensagem_e_devolve_a_resposta_pelo_campo(ctx):
     a07 = _a07_e22()
 
-    def pedir(corpo: Any, valor: str = '{"n": 7, "dados": {"oi": 1}}') -> Any:
+    def pedir(corpo, valor='{"n": 7, "dados": {"oi": 1}}'):
         ponte = _PonteDaPagina(corpo)
         volta = a07.mensagem_da_pagina_da_modificacao(ctx, {"v": "toque", "valor": valor}, ponte)
         return ponte, volta
@@ -7859,8 +7475,7 @@ def test_o_gesto_leva_a_mensagem_e_devolve_a_resposta_pelo_campo(ctx: Any) -> No
     assert exp.GESTO_DA_PAGINA in a07.SEM_ECO and "mods.mensagem" in a07.METODOS
 
 
-def test_o_teto_mede_a_linha_do_servico_e_nao_o_json_compacto(
-        ctx: Any, curto: pathlib.Path) -> None:
+def test_o_teto_mede_a_linha_do_servico_e_nao_o_json_compacto(ctx, curto):
     a07 = _a07_e22()
     densa = [0] * 30_000
     assert len(json.dumps(densa, separators=(",", ":"))) <= pt.TETO_DA_MENSAGEM
@@ -7868,7 +7483,7 @@ def test_o_teto_mede_a_linha_do_servico_e_nao_o_json_compacto(
                         "params": {"mod": "toque", "dados": densa}}, ensure_ascii=False)
     assert len(linha.encode("utf-8")) > pt.MAX_PAYLOAD_BYTES
 
-    async def na_porta(dados: Any) -> str:
+    async def na_porta(dados):
         porta = await _porta(curto, EventBus())
         try:
             with pytest.raises(pt.RecusaError) as recusa:
@@ -7881,7 +7496,7 @@ def test_o_teto_mede_a_linha_do_servico_e_nao_o_json_compacto(
     ponte = _PonteDaPagina({"enviada": True, "respondeu": True, "resposta": 1})
     volta = a07.mensagem_da_pagina_da_modificacao(
         ctx, {"v": "toque", "valor": json.dumps({"n": 3, "dados": densa})}, ponte)
-    assert ponte.chamadas == [], "a mensagem larga demais foi ao serviço"
+    assert ponte.chamadas == []
     assert json.loads(volta["mesa"][exp.CAMPO_DA_RESPOSTA]) == {
         "n": 3, "ok": False, "dados": None, "erro": "A mensagem passa de 64 KB."}
     no_limite = "x" * (pt.TETO_DA_MENSAGEM - 2)
@@ -7890,14 +7505,12 @@ def test_o_teto_mede_a_linha_do_servico_e_nao_o_json_compacto(
     assert [c[1]["dados"] for c in ponte.chamadas] == [no_limite]
 
 
-def test_a_janela_le_a_pagina_da_pasta_instalada(
-        tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_janela_le_a_pagina_da_pasta_instalada(tmp_path, monkeypatch):
     a07 = _a07_e22()
     pasta = _pasta_com_a_pagina(tmp_path)
     monkeypatch.setattr(a07, "_lugares", lambda: SimpleNamespace(codigo=tmp_path))
     m = mf.ler_manifesto(pasta)
-    assert a07._pagina_da_janela(m, "toque") == exp.PaginaDaJanela(HTML_DA_EXTENSAO, "Estúdio",
-                                                                   240)
+    assert a07._pagina_da_janela(m, "toque") == exp.PaginaDaJanela(HTML_DA_EXTENSAO, "Estúdio", 240)
     (pasta / "estudio" / "pagina.html").unlink()
     recusada = a07._pagina_da_janela(m, "toque")
     assert recusada is not None and "não está na pasta" in recusada.recusa
@@ -7921,7 +7534,7 @@ PAGINA_DE_PROVA = """<script>
 
 
 @pytest.fixture(scope="module")
-def no_webkit_e22() -> dict[str, Any]:
+def no_webkit_e22():
     gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
     gi.require_version("Gtk", "3.0")
     gi.require_version("WebKit2", "4.1")
@@ -7933,8 +7546,8 @@ def no_webkit_e22() -> dict[str, Any]:
     pagina = (f"<html><head><style>:root{{--cyan:#8be9fd}}body{{background:#282a36}}</style>"
               f"</head><body><div id=\"mod-janela\">{area}</div>"
               f"<script>{exp.SCRIPT_DA_PAGINA}</script></body></html>")
-    gestos: list[dict[str, Any]] = []
-    fim: list[Any] = []
+    gestos = []
+    fim = []
     janela = Gtk.OffscreenWindow()
     view = WebKit2.WebView()
     janela.add(view)
@@ -7942,7 +7555,7 @@ def no_webkit_e22() -> dict[str, Any]:
     gerente = view.get_user_content_manager()
     gerente.register_script_message_handler("hefesto")
 
-    def recebeu(_g: Any, resultado: Any) -> None:
+    def recebeu(_g, resultado):
         o = json.loads(resultado.get_js_value().to_string())
         gestos.append(o)
         pedido = json.loads(o["valor"])
@@ -7963,28 +7576,27 @@ def no_webkit_e22() -> dict[str, Any]:
     finally:
         GLib.source_remove(guarda)
         janela.destroy()
-    assert fim, f"a página não terminou em 20 s; gestos: {gestos}"
+    assert fim
     return {"fim": fim[0], "gestos": gestos}
 
 
 @pytest.mark.skipif(not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"),
                     reason="sem sessão gráfica: o WebKit não abre")
-def test_no_webkit_a_pagina_nao_alcanca_o_hefesto_nem_a_rede(no_webkit_e22: dict[str, Any]) -> None:
+def test_no_webkit_a_pagina_nao_alcanca_o_hefesto_nem_a_rede(no_webkit_e22):
     fim = no_webkit_e22["fim"]
-    assert fim["dom"] is False, "a página alcançou o DOM do Hefesto: o sandbox caiu"
-    assert fim["rede"] is False, "o fetch de dentro da página passou: a CSP caiu"
+    assert fim["dom"] is False
+    assert fim["rede"] is False
 
 
 @pytest.mark.skipif(not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"),
                     reason="sem sessão gráfica: o WebKit não abre")
-def test_no_webkit_a_mensagem_vai_e_volta_e_acima_de_64_kb_recusa(
-        no_webkit_e22: dict[str, Any]) -> None:
+def test_no_webkit_a_mensagem_vai_e_volta_e_acima_de_64_kb_recusa(no_webkit_e22):
     fim, gestos = no_webkit_e22["fim"], no_webkit_e22["gestos"]
-    assert fim["eco"] == {"eco": {"oi": "página"}}, fim["eco"]
-    assert fim["grande"] == "A mensagem passa de 64 KB.", fim["grande"]
-    assert fim["cor"] == "#8be9fd" and fim["tema"] == "escuro", "as cores da casa não chegaram"
+    assert fim["eco"] == {"eco": {"oi": "página"}}
+    assert fim["grande"] == "A mensagem passa de 64 KB."
+    assert fim["cor"] == "#8be9fd" and fim["tema"] == "escuro"
     assert all(g["gesto"] == exp.GESTO_DA_PAGINA and g["v"] == "toque" for g in gestos)
-    assert len(gestos) == 2, f"a mensagem grande saiu da janela: {len(gestos)} gestos"
+    assert len(gestos) == 2
 
 
 PAGINA_QUE_FORJA = """<script>
@@ -8003,7 +7615,7 @@ CASA_DEPOIS_DO_LIXO = """setTimeout(function(){
 
 @pytest.mark.skipif(not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"),
                     reason="sem sessão gráfica: o WebKit não abre")
-def test_no_webkit_a_pagina_nao_forja_gesto_pela_ponte_da_casa() -> None:
+def test_no_webkit_a_pagina_nao_forja_gesto_pela_ponte_da_casa():
     gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
     gi.require_version("Gtk", "3.0")
     gi.require_version("WebKit2", "4.1")
@@ -8013,8 +7625,8 @@ def test_no_webkit_a_pagina_nao_forja_gesto_pela_ponte_da_casa() -> None:
 
     if not Gtk.init_check(None)[0]:
         pytest.skip("sem sessão gráfica: o WebKit não abre")
-    recebidos: list[dict[str, Any]] = []
-    recusas: list[str] = []
+    recebidos = []
+    recusas = []
     ponte = jn.PonteDaTela(ao_receber=recebidos.append,
                            ao_recusar=lambda motivo, bruto: recusas.append(bruto),
                            folha=None, tema_de_cores=None, meu_css="")
@@ -8032,30 +7644,27 @@ def test_no_webkit_a_pagina_nao_forja_gesto_pela_ponte_da_casa() -> None:
     finally:
         GLib.source_remove(guarda)
         janela.destroy()
-    assert sorted(str(r.get("v")) for r in recebidos) == ["casa", "toque"], (
-        f"a página forjou gesto, ou a casa perdeu o selo depois do coletor: {recebidos}")
+    assert sorted(str(r.get("v")) for r in recebidos) == ["casa", "toque"]
     assert next(r for r in recebidos if r.get("v") == "toque")["gesto"] == exp.GESTO_DA_PAGINA
-    assert any("forjado" in r for r in recusas), recusas
+    assert any("forjado" in r for r in recusas)
 
 
-def test_no_arranjo_c_a_pagina_e_a_ultima_aba_e_nao_rouba_altura() -> None:
+def test_no_arranjo_c_a_pagina_e_a_ultima_aba_e_nao_rouba_altura():
     pagina = exp.PaginaDaJanela(HTML_DA_EXTENSAO, "Estúdio", 240)
 
-    def janela(aba: str = "") -> str:
+    def janela(aba=""):
         return exp.modificacao_miolo_html(
             "Toque", exp.OPCOES_DO_DESENHO_DAS_PECAS, mod="toque", agora=exp.AGORA_DO_DESENHO,
             acoes=exp.ACOES_DO_DESENHO, aba=aba, pagina=pagina)
 
     html = janela()
     rotulos = re.findall(r'<label for="mj-aba-(\d+)">([^<]*)', html)
-    assert rotulos and rotulos[-1][1] == "Estúdio", f"a página não virou a última aba: {rotulos}"
+    assert rotulos and rotulos[-1][1] == "Estúdio"
     ultima = rotulos[-1][0]
     tela = html.split(f'id="mod-tela-{ultima}"', 1)[1]
-    assert tela.index('id="mod-pagina"') < tela.index("</iframe>"), (
-        "a página ficou fora da própria aba: a janela cresce e as outras abas rolam")
+    assert tela.index('id="mod-pagina"') < tela.index("</iframe>")
     assert html.count('id="mod-pagina"') == 1
-    assert f'id="mj-aba-{ultima}" checked' in janela("Estúdio"), (
-        "a aba da página aberta volta à primeira ao redesenhar")
+    assert f'id="mj-aba-{ultima}" checked' in janela("Estúdio")
 
 
 DOIS = "aa:bb:cc:00:00:02"
@@ -8075,8 +7684,8 @@ PULSO_E23 = {"id": "efeito-pulso", "rotulo": "Pulso", "tipo": "ligado",
          "padrao": True, "aparece_com": {"@presente": "pulso"}}
 
 
-def test_a_lista_leva_a_cor_quando_se_sabe(curto: pathlib.Path) -> None:
-    def controles() -> list[dict[str, Any]]:
+def test_a_lista_leva_a_cor_quando_se_sabe(curto):
+    def controles():
         return [{"uniq": UM, "jogador": 1, "cor": "Starlight Blue"},
                 {"uniq": DOIS, "jogador": 2, "cor": ""}]
 
@@ -8085,12 +7694,10 @@ def test_a_lista_leva_a_cor_quando_se_sabe(curto: pathlib.Path) -> None:
         {"uniq": apelido(UM), "jogador": 1, "cor": "Starlight Blue", "luz": [0, 172, 255],
          "tom": "#7eb8d4", "modelo": "dualsense", "transporte": None},
         {"uniq": apelido(DOIS), "jogador": 2, "modelo": "dualsense", "transporte": None}]
-    assert lista == esperada, "a cor não chegou, ou a vazia virou nome"
+    assert lista == esperada
 
 
-def test_o_servico_da_o_nome_declarado_e_senao_o_de_fabrica() -> None:
-    from hefesto_dualsense4unix.mods.porta import controles_no_servico
-
+def test_o_servico_da_o_nome_declarado_e_senao_o_de_fabrica():
     fabrica = {UM: SimpleNamespace(cor=SimpleNamespace(nome="Cosmic Red")),
                DOIS: SimpleNamespace(cor=SimpleNamespace(nome="Cosmic Red"))}
     descricao = [{"connected": True, "uniq": UM}, {"connected": True, "uniq": DOIS},
@@ -8106,15 +7713,12 @@ def test_o_servico_da_o_nome_declarado_e_senao_o_de_fabrica() -> None:
 A_LUZ_DO_DANO_NASCE_NO_JOGADOR = "D-2112-A-LUZ-DO-DANO-NASCE-NA-COR-DO-JOGADOR-MAIS-FORTE"
 
 
-def test_a_lista_leva_a_luz_forte_do_jogador_de_p1_a_p4_pela_cor_resolvida() -> None:
-    from hefesto_dualsense4unix.core.led_control import cor_forte, player_slot_color
-    from hefesto_dualsense4unix.mods.porta import controles_no_servico
-
+def test_a_lista_leva_a_luz_forte_do_jogador_de_p1_a_p4_pela_cor_resolvida():
     tres, quatro, cinco = "aa:bb:cc:00:00:03", "aa:bb:cc:00:00:04", "aa:bb:cc:00:00:05"
     numeros = {UM: 4, DOIS: 1, tres: 2, quatro: 3}
     lidas = {UM: (0, 0, 77), DOIS: None, tres: (0, 0, 0)}
 
-    def resolved_led_for(uniq: str, *, camadas: bool = True) -> Any:
+    def resolved_led_for(uniq, *, camadas=True):
         if camadas or uniq == quatro:
             raise RuntimeError("caiu")
         return lidas.get(uniq)
@@ -8133,8 +7737,8 @@ def test_a_lista_leva_a_luz_forte_do_jogador_de_p1_a_p4_pela_cor_resolvida() -> 
     assert cor_forte((77, 77, 255)) == (77, 77, 255) and cor_forte((40, 40, 40)) == (255, 255, 255)
 
 
-def test_a_lista_da_porta_passa_a_luz_forte_so_na_forma_de_cor(curto: pathlib.Path) -> None:
-    def controles() -> list[dict[str, Any]]:
+def test_a_lista_da_porta_passa_a_luz_forte_so_na_forma_de_cor(curto):
+    def controles():
         return [{"uniq": UM, "jogador": 1, "luz_forte_do_jogador": "#4D4DFF"},
                 {"uniq": DOIS, "jogador": 2, "luz_forte_do_jogador": "vermelho"}]
 
@@ -8143,8 +7747,7 @@ def test_a_lista_da_porta_passa_a_luz_forte_so_na_forma_de_cor(curto: pathlib.Pa
         A_LUZ_DO_DANO_NASCE_NO_JOGADOR)
 
 
-def test_o_perfil_trocou_leva_a_memoria_e_muda_com_a_chave() -> None:
-    from hefesto_dualsense4unix.daemon.subsystems.autoswitch import AnunciadorDoJogo
+def test_o_perfil_trocou_leva_a_memoria_e_muda_com_a_chave():
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (
         ChavesDaMemoria,
         arquivo_das_chaves,
@@ -8160,16 +7763,14 @@ def test_o_perfil_trocou_leva_a_memoria_e_muda_com_a_chave() -> None:
     anunciador.ver()
     primeiro, segundo = _tudo(fila)
     assert (primeiro["jogo"], primeiro["memoria"]) == (JOGO_E23, False)
-    assert segundo["memoria"] is True, "ligar a chave não republicou o perfil.trocou"
+    assert segundo["memoria"] is True
     daemon.appid_em_cena = None
     anunciador.ver()
     (fora,) = _tudo(fila)
     assert (fora["jogo"], fora["memoria"]) == (None, False)
 
 
-def test_a_porta_diz_o_jogo_em_cena_a_janela(curto: pathlib.Path) -> None:
-    from hefesto_dualsense4unix.mods.porta import Porta, estado_vazio_dos_acessorios
-
+def test_a_porta_diz_o_jogo_em_cena_a_janela(curto):
     bus = EventBus()
     porta = Porta(curto / "mods.sock", bus, escritor=None, o_jogo_escreve=lambda u, c: False,
                   uniq_do_posto=lambda: UM, apelidos=ApelidosQueLembram())
@@ -8178,7 +7779,7 @@ def test_a_porta_diz_o_jogo_em_cena_a_janela(curto: pathlib.Path) -> None:
     assert porta.agora_de("x")["jogo"] == JOGO_E23
 
 
-def test_as_linhas_cortam_no_teto() -> None:
+def test_as_linhas_cortam_no_teto():
     from hefesto_dualsense4unix.mods.porta import (
         LINHAS_DO_AGORA,
         RecusaError,
@@ -8189,21 +7790,21 @@ def test_as_linhas_cortam_no_teto() -> None:
     estado = estado_dos_acessorios("m", {"linhas": linhas, "presentes": ["pulso"] * 2})
     assert len(estado["linhas"]) == LINHAS_DO_AGORA == 6
     assert estado["presentes"] == ["pulso"]
-    assert "linhas" not in estado_dos_acessorios("m", {}), "a linha que ninguém mandou apareceu"
+    assert "linhas" not in estado_dos_acessorios("m", {})
     with pytest.raises(RecusaError, match="rótulo de uma linha"):
         estado_dos_acessorios("m", {"linhas": [{"rotulo": "x" * 21, "valor": "y"}]})
 
 
-def test_o_pedaco_linhas_pinta_o_que_a_extensao_publicou() -> None:
+def test_o_pedaco_linhas_pinta_o_que_a_extensao_publicou():
     estado = {"ligado": True, "linhas": [{"rotulo": "Último", "valor": "coração, 92 bpm"},
                                          {"rotulo": "Sentem", "valor": "<b>Cosmic Red</b>"}]}
     html = exp.agora_html(["nivel", "linhas"], estado)
     assert re.findall(r'<span class="ja-rot">([^<]*)</span>', html)[-2:] == ["Último", "Sentem"]
     assert re.findall(r'<span class="ja-par-valor">([^<]*)</span>', html)[0] == "coração, 92 bpm"
     for regra in (".ja-linhas {", ".ja-par {", ".ja-par > span {"):
-        assert regra in exp.CSS, f"o pedaço linhas perdeu a regra {regra!r}"
+        assert regra in exp.CSS
     assert "text-overflow:ellipsis" in exp.CSS.split(".ja-par > span {")[1].split("}")[0]
-    assert "&lt;b&gt;Cosmic Red" in html, "o valor de terceiro não foi escapado"
+    assert "&lt;b&gt;Cosmic Red" in html
     parada = exp.agora_html(["nivel", "linhas"], {**estado, "ligado": False})
     assert "Último" not in parada and exp.SEM_VALOR in parada
     faixa = exp.agora_html(["linhas"], estado)
@@ -8213,7 +7814,7 @@ def test_o_pedaco_linhas_pinta_o_que_a_extensao_publicou() -> None:
     assert Manifesto.model_validate(_manifesto_e4(agora=["linhas"])).agora == ["linhas"]
 
 
-def test_o_manifesto_confere_o_presente_e_a_memoria() -> None:
+def test_o_manifesto_confere_o_presente_e_a_memoria():
     m = Manifesto.model_validate(_manifesto_e4(opcoes=[PULSO_E23]))
     assert m.opcoes[0].aparece_com == {"@presente": "pulso"}
     for ruim, frase in ((1, "valendo 1"), ([], "valendo []"), ("x" * 41, "até 40 letras")):
@@ -8231,30 +7832,28 @@ def test_o_manifesto_confere_o_presente_e_a_memoria() -> None:
 
 
 @pytest.fixture
-def janela_e23(lar: Any, ctx: Any, tmp_path: pathlib.Path,
-           monkeypatch: pytest.MonkeyPatch) -> Any:
+def janela_e23(lar, ctx, tmp_path, monkeypatch):
     a07 = _a07()
     a07._MEXIDA.limpar()
     monkeypatch.setattr(a07, "_AGORA", a07._Agora())
     monkeypatch.setattr(a07, "_VIVA", a07._Viva())
     monkeypatch.setattr(a07, "_anticheat_de", lambda jogo: "")
-    _instalar(ctx, _fonte(tmp_path, permissoes=(ESTADO, MEMORIA),
-                               opcoes=[CHAVE_E23, PULSO_E23]))
+    _instalar(ctx, _fonte(tmp_path, permissoes=(ESTADO, MEMORIA), opcoes=[CHAVE_E23, PULSO_E23]))
 
-    def abrir(ponte: _PonteE4) -> str:
+    def abrir(ponte):
         return str(a07.configurar_modificacao(ctx, {"v": "toque"}, ponte)["blocos"]["#mod-janela"])
 
     yield a07, abrir
     a07._MEXIDA.limpar()
 
 
-def _chave_da_memoria(html: str) -> tuple[str, str] | None:
+def _chave_da_memoria(html):
     achado = re.search(r'<span class="([^"]*)" data-gesto="memoria-do-jogo-da-modificacao"'
                        r'[^>]*>.*?<span class="txt">([^<]*)</span>', html)
     return (achado.group(1), achado.group(2)) if achado else None
 
 
-def _ligada_e23() -> bool:
+def _ligada_e23():
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (
         ChavesDaMemoria,
         arquivo_das_chaves,
@@ -8266,12 +7865,12 @@ def _ligada_e23() -> bool:
 TRILHAS_E23 = "D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A"
 
 
-def _perfil_e23(ctx: Any, classe: str = JOGO_E23, nome: str = "Jogo E23") -> None:
+def _perfil_e23(ctx, classe=JOGO_E23, nome="Jogo E23"):
     save_profile(Profile(name=nome, match=MatchCriteria(window_class=[classe])), origem="régua")
     ctx.state["active_profile"] = nome
 
 
-def test_a_memoria_liga_e_desliga_o_jogo_do_perfil_em_uso(janela_e23: Any, ctx: Any) -> None:
+def test_a_memoria_liga_e_desliga_o_jogo_do_perfil_em_uso(janela_e23, ctx):
     a07, abrir = janela_e23
     ponte = _PonteE4({"ligado": True, "jogo": JOGO_E23})
     assert _chave_da_memoria(abrir(ponte)) is None, (
@@ -8283,11 +7882,10 @@ def test_a_memoria_liga_e_desliga_o_jogo_do_perfil_em_uso(janela_e23: Any, ctx: 
     assert _ligada_e23() and _chave_da_memoria(exp.janela_pintada(carga["blocos"])) == (
         "nj-tog ligado", "Ligado")
     a07.memoria_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
-    assert not _ligada_e23(), "o segundo clique não desligou"
+    assert not _ligada_e23()
 
 
-def test_com_anticheat_o_primeiro_clique_mostra_o_aviso(janela_e23: Any, ctx: Any,
-                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_com_anticheat_o_primeiro_clique_mostra_o_aviso(janela_e23, ctx, monkeypatch):
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (
         ChavesDaMemoria,
         arquivo_das_chaves,
@@ -8301,7 +7899,7 @@ def test_com_anticheat_o_primeiro_clique_mostra_o_aviso(janela_e23: Any, ctx: An
     armada = a07.memoria_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
     html = exp.janela_pintada(armada["blocos"])
     assert _chave_da_memoria(html) == ("nj-tog pede", exp.ROTULO_DO_SIM) and not _ligada_e23()
-    assert "EasyAntiCheat" in html, "o aviso não foi à dica"
+    assert "EasyAntiCheat" in html
     a07.memoria_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
     assert ChavesDaMemoria(arquivo_das_chaves()).liberada(JOGO_E23, "EasyAntiCheat")
 
@@ -8315,8 +7913,7 @@ NATIVO_E23 = {"id": "nativo", "rotulo": "Jogo", "tipo": "nativo"}
 IDENTIDADE_E23 = "ler:jogo.identidade"
 
 
-def test_a_memoria_grava_a_chave_do_jogo_do_perfil_e_nao_a_do_jogo_em_cena(
-        janela_e23: Any, ctx: Any) -> None:
+def test_a_memoria_grava_a_chave_do_jogo_do_perfil_e_nao_a_do_jogo_em_cena(janela_e23, ctx):
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (
         ChavesDaMemoria,
         arquivo_das_chaves,
@@ -8334,12 +7931,11 @@ def test_a_memoria_grava_a_chave_do_jogo_do_perfil_e_nao_a_do_jogo_em_cena(
     abrir(ponte)
     with pytest.raises(RuntimeError, match=re.escape(a07.SEM_JOGO_NA_JANELA)):
         a07.memoria_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
-    assert _ligada_e23(), "a recusa sem jogo mexeu na chave"
+    assert _ligada_e23()
 
 
-def test_o_manifesto_confere_a_chave_do_jogo_nativo(lar: Any, tmp_path: pathlib.Path) -> None:
+def test_o_manifesto_confere_a_chave_do_jogo_nativo(lar, tmp_path):
     from hefesto_dualsense4unix.mods import opcoes
-    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError
 
     certo = Manifesto.model_validate(_manifesto_e4(opcoes=[NATIVO_E23],
                                                    permissoes=[ESTADO, IDENTIDADE_E23]))
@@ -8356,8 +7952,7 @@ def test_o_manifesto_confere_a_chave_do_jogo_nativo(lar: Any, tmp_path: pathlib.
 
 
 @pytest.fixture
-def janela_do_nativo(lar: Any, ctx: Any, tmp_path: pathlib.Path,
-                     monkeypatch: pytest.MonkeyPatch) -> Any:
+def janela_do_nativo(lar, ctx, tmp_path, monkeypatch):
     a07 = _a07()
     a07._MEXIDA.limpar()
     monkeypatch.setattr(a07, "_AGORA", a07._Agora())
@@ -8365,7 +7960,7 @@ def janela_do_nativo(lar: Any, ctx: Any, tmp_path: pathlib.Path,
     _instalar(ctx, _fonte(tmp_path, permissoes=(ESTADO, IDENTIDADE_E23, MEMORIA),
                           opcoes=[NATIVO_E23, CHAVE_E23, PULSO_E23]))
 
-    def abrir(ponte: _PonteE4) -> str:
+    def abrir(ponte):
         return str(a07.configurar_modificacao(ctx, {"v": "toque"}, ponte)["blocos"]["#mod-janela"])
 
     yield a07, abrir
@@ -8373,9 +7968,7 @@ def janela_do_nativo(lar: Any, ctx: Any, tmp_path: pathlib.Path,
 
 
 def test_a_chave_do_nativo_troca_a_do_jogo_do_perfil_e_o_segundo_clique_devolve(
-        janela_do_nativo: Any, ctx: Any) -> None:
-    from hefesto_dualsense4unix.integrations import escada_de_rotas
-
+        janela_do_nativo, ctx):
     a07, abrir = janela_do_nativo
     _perfil_e23(ctx)
     ponte = _PonteE4({"ligado": True, "jogo": OUTRO_E23})
@@ -8384,13 +7977,11 @@ def test_a_chave_do_nativo_troca_a_do_jogo_do_perfil_e_o_segundo_clique_devolve(
     assert escada_de_rotas.jogos_desligados() == {"9900001"}, (
         TRILHAS_E23, "a chave do jogo nativo não desligou o jogo da janela")
     a07.nativo_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
-    assert escada_de_rotas.trilha_ligada("9900001"), "o segundo clique não devolveu a chave"
+    assert escada_de_rotas.trilha_ligada("9900001")
 
 
 def test_a_chave_do_nativo_sem_appid_ou_sem_jogo_recusa_sem_gravar(
-        janela_do_nativo: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.integrations import escada_de_rotas
-
+        janela_do_nativo, ctx, monkeypatch):
     a07, abrir = janela_do_nativo
     ponte = _PonteE4({"ligado": True})
     _perfil_e23(ctx, "firefox", "Navegação")
@@ -8401,12 +7992,10 @@ def test_a_chave_do_nativo_sem_appid_ou_sem_jogo_recusa_sem_gravar(
     abrir(ponte)
     with pytest.raises(RuntimeError, match=re.escape("Este jogo não abre pela Steam.")):
         a07.nativo_do_jogo_da_modificacao(ctx, {"v": "toque"}, ponte)
-    assert not escada_de_rotas.caminho_das_chaves().exists(), "a recusa gravou o registro"
+    assert not escada_de_rotas.caminho_das_chaves().exists()
 
 
-def test_as_trilhas_do_estado_chegam_a_janela_e_a_forma_torta_recusa(curto: pathlib.Path) -> None:
-    from hefesto_dualsense4unix.mods.porta import RecusaError, estado_dos_acessorios
-
+def test_as_trilhas_do_estado_chegam_a_janela_e_a_forma_torta_recusa(curto):
     trilhas = {"jogo": "em_espera", "memoria": "desligada", "universal": "agindo"}
     for torta in ({"jogo": "talvez", "memoria": "desligada", "universal": "agindo"},
                   {"jogo": "agindo"}, ["agindo"],
@@ -8415,7 +8004,7 @@ def test_as_trilhas_do_estado_chegam_a_janela_e_a_forma_torta_recusa(curto: path
             estado_dos_acessorios("m", {"ligado": True, "trilhas": torta})
     assert "trilhas" not in estado_dos_acessorios("m", {"ligado": True})
 
-    async def corrida() -> None:
+    async def corrida():
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True, "trilhas": trilhas})
         try:
@@ -8423,7 +8012,7 @@ def test_as_trilhas_do_estado_chegam_a_janela_e_a_forma_torta_recusa(curto: path
                 "D-2012-O-QUE-AGE-EM-TRES-SELOS", "as trilhas não chegaram à janela")
             torto = await asyncio.to_thread(
                 a.pedir, "acessorios.estado", {"ligado": True, "trilhas": {"jogo": "talvez"}})
-            assert "as trilhas" in torto["error"]["message"], torto
+            assert "as trilhas" in torto["error"]["message"]
             assert porta.agora_de("acessorios")["trilhas"] == trilhas
         finally:
             a.fechar()
@@ -8447,8 +8036,7 @@ TRILHAS_DE_ESPERA = {"jogo": "em_espera", "memoria": "desligada", "universal": "
 
 
 @pytest.fixture
-def janela_dos_selos(lar: Any, ctx: Any, tmp_path: pathlib.Path,
-                     monkeypatch: pytest.MonkeyPatch) -> Any:
+def janela_dos_selos(lar, ctx, tmp_path, monkeypatch):
     a07 = _a07()
     a07._MEXIDA.limpar()
     monkeypatch.setattr(a07, "_AGORA", a07._Agora())
@@ -8459,27 +8047,26 @@ def janela_dos_selos(lar: Any, ctx: Any, tmp_path: pathlib.Path,
                           extra={"agora": ["linhas"]}))
     _perfil_e23(ctx)
 
-    def abrir(ponte: _PonteE4) -> str:
+    def abrir(ponte):
         return str(a07.configurar_modificacao(ctx, {"v": "toque"}, ponte)["blocos"]["#mod-janela"])
 
     yield a07, abrir
     a07._MEXIDA.limpar()
 
 
-def _selos(html: str) -> list[tuple[str, str, str, str]]:
+def _selos(html):
     return [(t, classe, gesto, diz) for classe, t, gesto, diz in re.findall(
         r'class="modo-auto mj-selo([^"]*)"[^>]*?data-trilha="(\w+)"'
         r'(?: data-gesto="([^"]+)")?[^>]*>.*?<span class="mj-selo-diz">([^<]*)</span>', html)]
 
 
-def _faixa_dos_selos(html: str) -> str:
+def _faixa_dos_selos(html):
     achado = re.search(r'<div class="mj-selos" id="mod-selos">(.*?)</div>\s*<div class="ja-corpo',
                        html, re.S)
     return achado.group(1) if achado else ""
 
 
-def test_os_tres_selos_dizem_o_que_age_com_as_chaves_e_a_intensidade(
-        janela_dos_selos: Any) -> None:
+def test_os_tres_selos_dizem_o_que_age_com_as_chaves_e_a_intensidade(janela_dos_selos):
     _, abrir = janela_dos_selos
     estado = {"ligado": True, "jogo": JOGO_E23, "trilhas": dict(TRILHAS_DE_ESPERA),
               "situacao": {"estado": "tocando", "frase": "Tocando o ajuste do jogo"},
@@ -8502,8 +8089,7 @@ def test_os_tres_selos_dizem_o_que_age_com_as_chaves_e_a_intensidade(
         TRILHAS_E23, "a faixa com trilhas repete a situação e os pares")
 
 
-def test_trocar_as_trilhas_redesenha_os_selos_da_janela_aberta(
-        janela_dos_selos: Any, ctx: Any) -> None:
+def test_trocar_as_trilhas_redesenha_os_selos_da_janela_aberta(janela_dos_selos, ctx):
     a07, abrir = janela_dos_selos
     ponte = _PonteE4({"ligado": True, "jogo": JOGO_E23, "trilhas": dict(TRILHAS_DE_ESPERA)})
     abrir(ponte)
@@ -8514,19 +8100,18 @@ def test_trocar_as_trilhas_redesenha_os_selos_da_janela_aberta(
         SELOS_E23, "as trilhas novas não redesenharam a janela, ou o núcleo escolheu uma", selos)
 
 
-def test_fora_de_cena_nenhum_selo_age_e_cada_chave_diz_o_guardado(
-        janela_dos_selos: Any) -> None:
+def test_fora_de_cena_nenhum_selo_age_e_cada_chave_diz_o_guardado(janela_dos_selos):
     _, abrir = janela_dos_selos
     agindo = {"jogo": "agindo", "memoria": "agindo", "universal": "agindo"}
     selos = _selos(abrir(_PonteE4({"ligado": True, "jogo": OUTRO_E23, "trilhas": agindo})))
     assert [s[3] for s in selos] == ["Em espera", "Desligada", "Em espera"], (
         SELOS_E23, "o selo de outro jogo disse o que age no jogo em cena", selos)
-    assert not any("agindo" in s[1] for s in selos), selos
+    assert not any("agindo" in s[1] for s in selos)
     parada = _selos(abrir(_PonteE4({"ligado": False})))
-    assert [s[3] for s in parada] == ["Em espera", "Desligada", "Em espera"], parada
+    assert [s[3] for s in parada] == ["Em espera", "Desligada", "Em espera"]
 
 
-def test_calado_o_selo_aceso_espera_com_a_frase_na_dica(janela_dos_selos: Any) -> None:
+def test_calado_o_selo_aceso_espera_com_a_frase_na_dica(janela_dos_selos):
     _, abrir = janela_dos_selos
     html = abrir(_PonteE4({"ligado": True, "jogo": JOGO_E23, "trilhas": dict(TRILHAS_DE_ESPERA),
                            "situacao": {"estado": "calado", "frase": "O jogo vibra sozinho"}}))
@@ -8541,7 +8126,7 @@ GENERO_E23 = "D-2112-O-SELO-DIZ-DESLIGADO-NO-GENERO-DELE-E-TODO-JOGO-ESPERA"
 
 
 def test_o_selo_diz_desligado_no_genero_dele_e_na_janela_de_todo_jogo_o_jogo_espera(
-        janela_dos_selos: Any, ctx: Any) -> None:
+        janela_dos_selos, ctx):
     a07, abrir = janela_dos_selos
     ponte = _PonteE4({"ligado": False})
     abrir(ponte)
@@ -8559,7 +8144,7 @@ def test_o_selo_diz_desligado_no_genero_dele_e_na_janela_de_todo_jogo_o_jogo_esp
         GENERO_E23, "na janela de todo jogo o selo Jogo negou a chave que nasce ligada", todo)
 
 
-def test_o_manifesto_aceita_uma_opcao_no_topo_e_so_deslizante() -> None:
+def test_o_manifesto_aceita_uma_opcao_no_topo_e_so_deslizante():
     perm = [ESTADO]
     certo = Manifesto.model_validate(_manifesto_e4(opcoes=[FORCA_E23], permissoes=perm))
     assert certo.opcoes[0].lugar == "topo"
@@ -8569,28 +8154,27 @@ def test_o_manifesto_aceita_uma_opcao_no_topo_e_so_deslizante() -> None:
             Manifesto.model_validate(_manifesto_e4(opcoes=opcoes_, permissoes=perm))
 
 
-def _linhas_das_opcoes(html: str) -> set[str]:
+def _linhas_das_opcoes(html):
     return set(re.findall(r'data-gesto="guardar-opcao-da-modificacao" data-v="toque:([^":]+)',
                           html))
 
 
-def test_a_linha_do_presente_some_e_volta(janela_e23: Any, ctx: Any) -> None:
+def test_a_linha_do_presente_some_e_volta(janela_e23, ctx):
     a07, abrir = janela_e23
     ponte = _PonteE4({"ligado": True, "presentes": ["pulso"]})
     assert "efeito-pulso" in _linhas_das_opcoes(abrir(ponte))
     ponte.estado["presentes"] = ["tiro"]
     a07._AGORA.ler("toque", ponte)
     sem = exp.janela_pintada(a07._a_pintura_agora(ctx)["blocos"])
-    assert "efeito-pulso" not in _linhas_das_opcoes(sem), "a receita sem o efeito o mostrou"
+    assert "efeito-pulso" not in _linhas_das_opcoes(sem)
     ponte.estado["presentes"] = ["pulso", "tiro"]
     a07._AGORA.ler("toque", ponte)
     assert "efeito-pulso" in _linhas_das_opcoes(
         exp.janela_pintada(a07._a_pintura_agora(ctx)["blocos"]))
 
 
-def test_a_memoria_nao_se_grava_no_arquivo_das_opcoes(janela_e23: Any, lar: Any) -> None:
+def test_a_memoria_nao_se_grava_no_arquivo_das_opcoes(janela_e23, lar):
     from hefesto_dualsense4unix.mods import opcoes
-    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, manifesto_instalado
 
     manifesto = manifesto_instalado("toque", lugares=lar)
     opcoes.guardar(manifesto, "efeito-pulso", False, lar)
@@ -8599,17 +8183,16 @@ def test_a_memoria_nao_se_grava_no_arquivo_das_opcoes(janela_e23: Any, lar: Any)
         opcoes.guardar(manifesto, "memoria", True, lar)
 
 
-def test_o_tique_com_a_janela_aberta_nao_rele_as_instaladas(janela_e23: Any, ctx: Any,
-                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_tique_com_a_janela_aberta_nao_rele_as_instaladas(janela_e23, ctx, monkeypatch):
     a07, abrir = janela_e23
     abrir(_PonteE4({"ligado": True, "presentes": ["pulso"]}))
-    lidas: list[int] = []
+    lidas = []
     ler = a07._ler_as_instaladas
     monkeypatch.setattr(a07, "_ler_as_instaladas", lambda: lidas.append(1) or ler())
     monkeypatch.setattr(a07, "TTL_DO_REGISTRO_S", 3600.0)
     for _ in range(5):
         a07._a_pintura_agora(ctx)
-    assert len(lidas) <= 1, f"o tique releu as instaladas {len(lidas)} vezes com a janela aberta"
+    assert len(lidas) <= 1
 
 
 RITMOS = {"Suave": {"cps_inicio": 2, "cps_teto": 8, "tempo_ate_o_teto": 5, "curso_ate_o_teto": 7},
@@ -8628,14 +8211,14 @@ CURSO = _faixa("curso_ate_o_teto", "Curso", (1, 10, 1, 5), degraus=10,
                aparece_com={"acelera": "Pela força"})
 
 
-def _opcoes() -> list[dict[str, Any]]:
+def _opcoes():
     lista = copy.deepcopy(PAR)
     lista[3]["aparece_com"] = {"acelera": "Pelo tempo"}
     return [*copy.deepcopy(DA_JANELA), lista[0], copy.deepcopy(CURVA), *lista[1:],
             copy.deepcopy(CURSO)]
 
 
-def _manifesto_e24(lista: list[dict[str, Any]] | None = None) -> Manifesto:
+def _manifesto_e24(lista=None):
     return Manifesto.model_validate({
         "id": AUTO, "nome": "Auto-clique", "versao": "1.0.0", "api": ">=2,<3",  # (noqa-acento)
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "x.py"]},
@@ -8643,13 +8226,13 @@ def _manifesto_e24(lista: list[dict[str, Any]] | None = None) -> Manifesto:
         "opcoes": lista if lista is not None else _opcoes(), **ARRANJO})  # (noqa-acento)
 
 
-def test_a_curva_do_rascunho_passa_com_os_ritmos() -> None:
+def test_a_curva_do_rascunho_passa_com_os_ritmos():
     curva = next(o for o in _manifesto_e24().opcoes if o.id == "ritmo")
     assert list(curva.ritmos) == ["Suave", "Médio", "Rápido"]
     assert curva.ritmos["Médio"]["cps_teto"] == 15
 
 
-def _torta(como: str) -> list[dict[str, Any]]:
+def _torta(como):
     lista = _opcoes()
     curva = next(o for o in lista if o["id"] == "ritmo")
     if como == "fora-da-faixa":
@@ -8670,13 +8253,13 @@ def _torta(como: str) -> list[dict[str, Any]]:
 @pytest.mark.parametrize(("como", "frase"), [
     ("fora-da-faixa", "fora da faixa"), ("teto-escolha", "'acelera' não é um deslizante"),
     ("cruza", "cruza o par"), ("sem-o-par", "não são um par"), ("eixo", "não é uma escolha")])
-def test_a_curva_torta_recusa_com_o_id(como: str, frase: str) -> None:
+def test_a_curva_torta_recusa_com_o_id(como, frase):
     with pytest.raises(ValidationError, match="ritmo") as recusa:
         _manifesto_e24(_torta(como))
-    assert frase in str(recusa.value), str(recusa.value)
+    assert frase in str(recusa.value)
 
 
-def _abrir_e24(janela: Any, estado: dict[str, Any] | None = None) -> tuple[Any, _PonteE4, str]:
+def _abrir_e24(janela, estado=None):
     a07, instalar, abrir = janela
     instalar(mod_id=AUTO, opcoes=_opcoes(), **ARRANJO)
     a07._MEXIDA.limpar()
@@ -8685,30 +8268,29 @@ def _abrir_e24(janela: Any, estado: dict[str, Any] | None = None) -> tuple[Any, 
     return a07, ponte, exp.janela_pintada(abrir(ponte, mod_id=AUTO)["blocos"])
 
 
-def _pega(html: str, papel: str) -> tuple[float, float]:
+def _pega(html, papel):
     achado = re.search(rf'class="mj-pega" data-papel="{papel}"[^>]*style="left:([\d.]+)%;'
                        r'top:([\d.]+)%"', html)
-    assert achado, f"sem a pega {papel}"
+    assert achado
     return float(achado.group(1)), float(achado.group(2))
 
 
-def _aceso(html: str) -> list[str]:
+def _aceso(html):
     return re.findall(rf'class="on" aria-pressed="true" data-gesto="{exp.GESTO_DA_OPCAO}" '
                       rf'data-v="{AUTO}:ritmo:([^"]+)"', html)
 
 
-def test_o_desenho_poe_as_pegas_nos_valores_e_substitui_os_deslizantes(
-        janela: Any, ctx: Any) -> None:
+def test_o_desenho_poe_as_pegas_nos_valores_e_substitui_os_deslizantes(janela, ctx):
     a07, ponte, html = _abrir_e24(janela)
     assert _pega(html, "inicio") == (0, round(100 - 4 / 30 * 100, 2))
     assert _pega(html, "teto") == (30, 50)
     assert ">15 /s · 3 s</span>" in html and ">4 /s</span>" in html
     for movido in ("cps_inicio", "cps_teto", "tempo_ate_o_teto"):
-        assert f'id="mod-op-{movido}"' not in html, movido
-        assert f'data-v="{AUTO}:{movido}" aria-label' in html, "a pega grava pelo deslizante"
-    assert re.findall(r'class="mj-pega" data-papel="\w+" ([^ ]+) ', html) == [
-        'aria-hidden="true"'] * 2, "o leitor de tela acha só as entradas que o teclado mexe"
-    assert 'id="mod-op-acelera"' in html, "o eixo segue como linha"
+        assert f'id="mod-op-{movido}"' not in html
+        assert f'data-v="{AUTO}:{movido}" aria-label' in html
+    assert (re.findall(r'class="mj-pega" data-papel="\w+" ([^ ]+) ', html) == [
+        'aria-hidden="true"'] * 2)
+    assert 'id="mod-op-acelera"' in html
     assert ">Tempo</span>" in html and ">2,5 s</span>" in html
     assert _aceso(html) == ["Médio"]
     a07.guardar_opcao_da_modificacao(ctx, {"v": f"{AUTO}:acelera", "valor": "Pela força",
@@ -8720,17 +8302,14 @@ def test_o_desenho_poe_as_pegas_nos_valores_e_substitui_os_deslizantes(
     assert ">15 /s · 5/10</span>" in forca
 
 
-def test_o_alto_do_desenho_e_o_maximo_que_o_estado_publica(janela: Any) -> None:
+def test_o_alto_do_desenho_e_o_maximo_que_o_estado_publica(janela):
     _a07, _ponte, html = _abrir_e24(janela, {"maximos": {"cps_teto": 20}})
     assert re.search(r'<div class="mj-cv-ty">.*?<span style="bottom:100.00%">20</span>', html)
     assert _pega(html, "teto") == (30, 25)
     assert 'data-papel="teto" min="1" max="20"' in html
 
 
-def test_o_ritmo_grava_os_numeros_dele_e_o_chip_aceso_segue_os_valores(
-        janela: Any, ctx: Any, lar: Any) -> None:
-    from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
-
+def test_o_ritmo_grava_os_numeros_dele_e_o_chip_aceso_segue_os_valores(janela, ctx, lar):
     a07, ponte, _html = _abrir_e24(janela)
     m = ler_manifesto(lar.codigo / AUTO, exigir_api=False)
     a07.guardar_opcao_da_modificacao(ctx, {"v": f"{AUTO}:ritmo:Rápido", "evento": "click",
@@ -8741,13 +8320,13 @@ def test_o_ritmo_grava_os_numeros_dele_e_o_chip_aceso_segue_os_valores(
     a07.guardar_opcao_da_modificacao(ctx, {"v": f"{AUTO}:ritmo:Suave", "evento": "click",
                                            "tipo": "button"}, ponte)
     agora = opcoes.ler(m, lar)
-    assert [agora[k] for k in RITMOS["Suave"]] == [2, 8, 5, 7], "o par não mexe no ritmo"
+    assert [agora[k] for k in RITMOS["Suave"]] == [2, 8, 5, 7]
     a07.guardar_opcao_da_modificacao(ctx, {"v": f"{AUTO}:ritmo:Médio", "evento": "click",
                                            "tipo": "button"}, ponte)
     assert _aceso(_pintura(a07, ctx)) == ["Médio"]
     for v, valor in ((f"{AUTO}:cps_teto", "20"), (f"{AUTO}:tempo_ate_o_teto", "4")):
         a07.guardar_opcao_da_modificacao(ctx, {"v": v, "valor": valor, "evento": "change"}, ponte)
-    assert _aceso(_pintura(a07, ctx)) == [], "depois do arrasto nenhum ritmo fica aceso"
+    assert _aceso(_pintura(a07, ctx)) == []
 
 
 _ARRASTAR = """(function(){
@@ -8781,7 +8360,7 @@ _ARRASTAR = """(function(){
 
 
 def test_no_webkit_arrastar_a_pega_do_teto_grava_o_teto_e_o_tempo_sem_rolar(
-        janela: Any, ctx: Any, pagina_fresca: pathlib.Path) -> None:
+        janela, ctx, pagina_fresca):
     from hefesto_dualsense4unix.interface import hefesto_vivo
 
     _a07, _ponte, html = _abrir_e24(janela)
@@ -8795,10 +8374,10 @@ def test_no_webkit_arrastar_a_pega_do_teto_grava_o_teto_e_o_tempo_sem_rolar(
     for caso, r in lidos.items():
         assert r[1] == "ok", (caso, r[1])
         medida = json.loads(r[2])
-        assert medida["mudou"] == [[exp.GESTO_DA_OPCAO, f"{AUTO}:cps_teto", "24"],
-                                   [exp.GESTO_DA_OPCAO, f"{AUTO}:tempo_ate_o_teto", "6"]], medida
-        assert medida["acesos"] == 0 and medida["numero"] == "24 /s · 6 s", medida
-        assert medida["foco"] == [[True, False], [False, True]], "o foco do teclado acende a pega"
+        assert (medida["mudou"] == [[exp.GESTO_DA_OPCAO, f"{AUTO}:cps_teto", "24"],
+                                   [exp.GESTO_DA_OPCAO, f"{AUTO}:tempo_ate_o_teto", "6"]])
+        assert medida["acesos"] == 0 and medida["numero"] == "24 /s · 6 s"
+        assert medida["foco"] == [[True, False], [False, True]]
         assert medida["altura"] <= 717 and not medida["rola"], (caso, medida)
         assert medida["rola_a_tela"] is False, (caso, medida)
 
@@ -8829,21 +8408,17 @@ CENSO = ((UM_E25, "Padaria sem fim"), (DOIS_E25, "Cartas ao mar"), (TRES, "Fazen
          (SEM_PERFIL, "Mina de cristal"))
 
 
-def _na_porta(curto: pathlib.Path, monkeypatch: pytest.MonkeyPatch,
-              marcar: bool) -> tuple[dict[str, Any], dict[str, Any], int]:
-    from hefesto_dualsense4unix.daemon.subsystems import poll
-    from hefesto_dualsense4unix.mods.porta import botoes_de_todo_controle_no_servico
+def _na_porta(curto, monkeypatch, marcar):
+    lidas = []
 
-    lidas: list[int] = []
-
-    def de_cada_controle(_daemon: Any, _leitor: Any) -> dict[str, frozenset[str]]:
+    def de_cada_controle(_daemon, _leitor):
         lidas.append(1)
         return {P1: frozenset({"r2"}), P2: frozenset({"create", "r3_direcao"})}
 
     monkeypatch.setattr(poll, "botoes_de_cada_controle", de_cada_controle)
     relogio = _Relogio()
 
-    async def corrida() -> tuple[dict[str, Any], dict[str, Any]]:
+    async def corrida():
         porta = await _porta_do_ao_vivo(curto, relogio, set())
         try:
             servico = types.SimpleNamespace(
@@ -8862,17 +8437,15 @@ def _na_porta(curto: pathlib.Path, monkeypatch: pytest.MonkeyPatch,
     return lido, depois, len(lidas)
 
 
-def test_com_a_janela_pedindo_o_agora_o_tique_le_os_botoes_de_cada_controle(
-        curto: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_com_a_janela_pedindo_o_agora_o_tique_le_os_botoes_de_cada_controle(curto, monkeypatch):
     lido, depois, lidas = _na_porta(curto, monkeypatch, marcar=True)
     assert [c.get("apertados") for c in lido["controles"]] == [["r2"], ["create"]]
-    assert lidas == 1, "passado o prazo da janela, o tique não lê mais"
+    assert lidas == 1
     assert [c.get("apertados") for c in depois["controles"]] == [None, None]
     assert P1 not in json.dumps(lido) and P2 not in json.dumps(lido)
 
 
-def test_sem_janela_e_sem_assinante_o_tique_nao_le_os_botoes(
-        curto: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sem_janela_e_sem_assinante_o_tique_nao_le_os_botoes(curto, monkeypatch):
     lido, _depois, lidas = _na_porta(curto, monkeypatch, marcar=False)
     assert lidas == 0 and all("apertados" not in c for c in lido["controles"])
 
@@ -8883,9 +8456,7 @@ def test_sem_janela_e_sem_assinante_o_tique_nao_le_os_botoes(
     ("padrao", {"botoes": ["cross"], "gesto": "Duplo"}),  # (noqa-acento)
     ("gestos", ["Aperto longo", "Duplo"]),
 ])
-def test_o_atalho_torto_recusa_com_o_id(campo: str, torto: Any) -> None:
-    from pydantic import ValidationError
-
+def test_o_atalho_torto_recusa_com_o_id(campo, torto):
     bruto = _bruto()
     bruto["opcoes"] = [*bruto["opcoes"], {**ATALHO, campo: torto}]  # (noqa-acento)
     with pytest.raises(ValidationError, match="atalho"):
@@ -8893,7 +8464,7 @@ def test_o_atalho_torto_recusa_com_o_id(campo: str, torto: Any) -> None:
     assert Manifesto.model_validate({**_bruto(), "opcoes": TODAS_E25})  # (noqa-acento)
 
 
-def _abrir_e25(janela: Any, estado: dict[str, Any] | None = None) -> tuple[Any, _PonteE4]:
+def _abrir_e25(janela, estado=None):
     a07, instalar, abrir = janela
     instalar(MOD_E25, opcoes=copy.deepcopy(TODAS_E25), **MAIS)
     ponte = _PonteE4(estado or {})
@@ -8901,26 +8472,25 @@ def _abrir_e25(janela: Any, estado: dict[str, Any] | None = None) -> tuple[Any, 
     return a07, ponte
 
 
-def _vivo(*apertados: list[str]) -> dict[str, Any]:
+def _vivo(*apertados):
     return {"ao_vivo": {"controles": [{"jogador": n + 1, "cor": "", "apertados": a}
                                       for n, a in enumerate(apertados)], "escritas": []}}
 
 
-def _linha_do_atalho(html: str) -> str:
+def _linha_do_atalho(html):
     achado = re.search(r'<div class="ky-linha[^"]*" id="mod-op-atalho".*?</select>|'
                        r'<div class="ky-linha[^"]*" id="mod-op-atalho".*?</button>', html, re.S)
-    assert achado, "sem a linha do atalho"
+    assert achado
     return achado.group(0)
 
 
-def test_o_atalho_grava_o_create_do_p2_e_recusa_o_que_a_grade_usa(
-        janela: Any, ctx: Any, lar: Any) -> None:
+def test_o_atalho_grava_o_create_do_p2_e_recusa_o_que_a_grade_usa(janela, ctx, lar):
     a07, ponte = _abrir_e25(janela)
     linha = _linha_do_atalho(_pintura(a07, ctx))
-    assert '<use href="#bt-ps"/>' in linha and "mj-fixo" in linha, "o PS só aceita o longo"
+    assert '<use href="#bt-ps"/>' in linha and "mj-fixo" in linha
     a07.gravar_atalho_da_modificacao(ctx, {"v": "toque:atalho"}, ponte)
     assert exp.APERTE_UM_BOTAO in _linha_do_atalho(_pintura(a07, ctx))
-    assert a07._o_atalho_no_tique(_vivo([], [])) is False, "nada desceu, segue esperando"
+    assert a07._o_atalho_no_tique(_vivo([], [])) is False
     assert a07._o_atalho_no_tique(_vivo([], ["create"])) is True
     assert _no_disco(lar)["atalho"] == {"botoes": ["create"], "gesto": "Aperto longo"}
     linha = _linha_do_atalho(_pintura(a07, ctx))
@@ -8932,21 +8502,19 @@ def test_o_atalho_grava_o_create_do_p2_e_recusa_o_que_a_grade_usa(
     assert _no_disco(lar)["atalho"] == {"botoes": ["create"], "gesto": "Aperto curto"}
     a07.gravar_atalho_da_modificacao(ctx, {"v": "toque:atalho"}, ponte)
     a07._o_atalho_no_tique(_vivo([], ["ps"]))
-    assert _no_disco(lar)["atalho"] == {"botoes": ["ps"], "gesto": "Aperto longo"}, (
-        "o PS só grava o longo")
+    assert _no_disco(lar)["atalho"] == {"botoes": ["ps"], "gesto": "Aperto longo"}
 
     a07.gravar_atalho_da_modificacao(ctx, {"v": "toque:atalho"}, ponte)
     a07._o_atalho_no_tique(_vivo(["cross"]))
-    assert _no_disco(lar)["atalho"]["botoes"] == ["ps"], "o xis tem ação na grade"
+    assert _no_disco(lar)["atalho"]["botoes"] == ["ps"]
     assert "Botão esquerdo" in a07._MEXIDA.recusa_do_importar.get("atalho", "")
 
     a07.gravar_atalho_da_modificacao(ctx, {"v": "toque:atalho"}, ponte)
     a07.gravar_atalho_da_modificacao(ctx, {"v": "toque:atalho"}, ponte)
-    assert exp.APERTE_UM_BOTAO not in _pintura(a07, ctx), "o clique de novo desiste"
+    assert exp.APERTE_UM_BOTAO not in _pintura(a07, ctx)
 
 
-def test_no_modo_nativo_a_linha_do_atalho_se_apaga_e_diz_por_que(
-        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_no_modo_nativo_a_linha_do_atalho_se_apaga_e_diz_por_que(janela, ctx, monkeypatch):
     a07, ponte = _abrir_e25(janela)
     monkeypatch.setattr(a07._MEXIDA, "modo", "nativo")
     a07._montar_a_janela_da_extensao(MOD_E25)
@@ -8958,14 +8526,13 @@ def test_no_modo_nativo_a_linha_do_atalho_se_apaga_e_diz_por_que(
 
 
 def test_o_modo_nativo_que_chega_com_a_janela_aberta_apaga_a_linha_no_tique(
-        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+        janela, ctx, lar, monkeypatch):
     a07, ponte = _abrir_e25(janela)
     monkeypatch.setattr(a07._MEXIDA, "modo", "dualsense")
     a07._montar_a_janela_da_extensao(MOD_E25)
     a07._MEXIDA.modo = "nativo"
     a07._redesenhar_se_mudou(a07.REGISTRO.ler())
-    assert re.search(r'class="ky-linha mj-sem-efeito" id="mod-op-atalho"', _pintura(a07, ctx)), (
-        "o tique apaga a linha sem gesto")
+    assert re.search(r'class="ky-linha mj-sem-efeito" id="mod-op-atalho"', _pintura(a07, ctx))
     a07._MEXIDA.modo = "dualsense"
     a07._redesenhar_se_mudou(a07.REGISTRO.ler())
     assert "No Modo Nativo não há atalhos" not in _pintura(a07, ctx)
@@ -8973,13 +8540,13 @@ def test_o_modo_nativo_que_chega_com_a_janela_aberta_apaga_a_linha_no_tique(
     a07.gravar_atalho_da_modificacao(ctx, {"v": "toque:atalho"}, ponte)
     assert exp.APERTE_UM_BOTAO in _pintura(a07, ctx)
     a07._MEXIDA.modo = "nativo"
-    assert a07._o_atalho_no_tique(_vivo(["create"])) is True, "no Nativo, a espera desiste"
-    assert _no_disco(lar)["atalho"]["botoes"] == ["ps"], "e nada se grava"
+    assert a07._o_atalho_no_tique(_vivo(["create"])) is True
+    assert _no_disco(lar)["atalho"]["botoes"] == ["ps"]
     a07._montar_a_janela_da_extensao(MOD_E25)
     assert exp.APERTE_UM_BOTAO not in _pintura(a07, ctx)
 
 
-def _com_jogos(a07: Any, monkeypatch: pytest.MonkeyPatch, n: int = 0) -> None:
+def _com_jogos(a07, monkeypatch, n=0):
     perfis = ((UM_E25, "Padaria sem fim"), (DOIS_E25, "Cartas ao mar"), (TRES, "Fazenda de bolso"))
     mais = tuple((f"steam_app_{100 + k}", f"Jogo {k:02d}") for k in range(n))
     monkeypatch.setattr(a07, "_jogos_com_perfil", lambda: perfis)
@@ -8987,7 +8554,7 @@ def _com_jogos(a07: Any, monkeypatch: pytest.MonkeyPatch, n: int = 0) -> None:
 
 
 def test_a_lista_mostra_so_os_marcados_com_o_aberto_o_conjunto_e_a_busca(
-        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+        janela, ctx, lar, monkeypatch):
     a07 = janela[0]
     _com_jogos(a07, monkeypatch)
     a07, ponte = _abrir_e25(janela, {"jogo": UM_E25})
@@ -9005,18 +8572,18 @@ def test_a_lista_mostra_so_os_marcados_com_o_aberto_o_conjunto_e_a_busca(
                                            "tipo": "button"}, ponte)
     html = _pintura(a07, ctx)
     jogos = re.findall(r'<div class="mj-jogo[^"]*" id="mod-op-jogos-(steam_app_\d+)"', html)
-    assert jogos == [UM_E25, DOIS_E25, SEM_PERFIL], "só os três marcados, e o sem perfil entra"
+    assert jogos == [UM_E25, DOIS_E25, SEM_PERFIL]
     assert re.search(rf'id="mod-op-jogos-{UM_E25}".*?<span class="mj-aberto">'
                      rf'{exp.PALAVRA_DO_ABERTO}</span>', html, re.S)
-    assert re.search(rf'<div class="mj-jogo mj-da-janela" id="mod-op-jogos-{DOIS_E25}">.*?'
-                     r'<span class="mj-valor">Livre</span>', html, re.S), "o jogo do perfil se marca"
+    assert (re.search(rf'<div class="mj-jogo mj-da-janela" id="mod-op-jogos-{DOIS_E25}">.*?'
+                     r'<span class="mj-valor">Livre</span>', html, re.S))
     assert re.search(rf'<div class="mj-jogo" id="mod-op-jogos-{UM_E25}">.*?'
                      r'<span class="mj-valor">Clicker</span>', html, re.S)
     assert "mj-vai" not in html and 'data-gesto="opcao-por-jogo"' not in html, (
         "D-2012-O-VALOR-DE-CADA-JOGO-FICA-NA-LISTA-SEM-BOTAO")
     a07.guardar_opcao_da_modificacao(ctx, {"v": f"toque:jogos:{DOIS_E25}", "evento": "change"},
                                      ponte)
-    assert _no_disco(lar)["jogos"] == [UM_E25, SEM_PERFIL], "desmarcar tira o jogo"
+    assert _no_disco(lar)["jogos"] == [UM_E25, SEM_PERFIL]
     with pytest.raises(RuntimeError, match="não está nos lançadores"):
         a07.acrescentar_jogo(ctx, {"v": "toque:jogos", "valor": "Nenhum", "evento": "change"},
                              ponte)
@@ -9036,10 +8603,9 @@ _MEDIR_E25 = """(function(){
 
 
 def test_no_webkit_trinta_jogos_cabem_sem_rolar_e_mais_rolam_por_dentro(
-        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch,
-        pagina_fresca: pathlib.Path) -> None:
+        janela, ctx, lar, monkeypatch,
+        pagina_fresca):
     from hefesto_dualsense4unix.interface import hefesto_vivo
-    from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
 
     a07 = janela[0]
     _com_jogos(a07, monkeypatch, 40)
@@ -9071,19 +8637,14 @@ MONTAGEM_E25 = "D-2112-A-RELEITURA-DE-FUNDO-DO-CADERNO-NAO-CONTA-NA-MONTAGEM"
 
 @pytest.mark.parametrize(("com_a_lista", "leituras"), [(True, 1), (False, 0)])
 def test_a_montagem_le_os_jogos_dos_lancadores_uma_vez_e_so_com_a_lista(
-        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,
-        com_a_lista: bool, leituras: int) -> None:
-    import threading
-
-    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-    from hefesto_dualsense4unix.integrations import jogos_locais
-
+        janela, ctx, monkeypatch,
+        com_a_lista, leituras):
     a07, instalar, abrir = janela
     opcoes_ = [{**o, "padrao": [UM_E25, SEM_PERFIL]} if o["tipo"] == "jogos" else o  # (noqa-acento)
                for o in copy.deepcopy(TODAS_E25) if com_a_lista or o["tipo"] != "jogos"]
     instalar(MOD_E25, opcoes=opcoes_, **{**MAIS, "abas": ["Mão", "Botões"]})
     abrir(_PonteE4({}))
-    de_quem: list[bool] = []
+    de_quem = []
     monkeypatch.setattr(censo, "_ler_as_chaves_de_janela",
                         lambda onde: de_quem.append(threading.current_thread() is principal)
                         or ([], True))
@@ -9129,16 +8690,14 @@ MAIS_E26 = {**EXTRA, "abas": ["Mão", "Botões", "Gatilho"], "agora_em": "coluna
 LINHAS = [{"rotulo": "Cliques", "valor": "12 /s"}, {"rotulo": "Analógico", "valor": "Rolagem"}]
 
 
-def _vivo_e26(*apertados: list[str], calada: str = "") -> dict[str, Any]:
+def _vivo_e26(*apertados, calada=""):
     ao = {"controles": [{"jogador": n + 1, "cor": "", "apertados": a}
                         for n, a in enumerate(apertados)], "escritas": []}
     return {"ligado": True, "linhas": LINHAS, "ao_vivo": {**ao, **({"calada": calada}
                                                                    if calada else {})}}
 
 
-def test_o_manifesto_aceita_o_lugar_do_agora_e_o_alvo_e_recusa_o_torto() -> None:
-    from pydantic import ValidationError
-
+def test_o_manifesto_aceita_o_lugar_do_agora_e_o_alvo_e_recusa_o_torto():
     bruto = {**_bruto(), "opcoes": TODAS_E26, "agora_em": "coluna"}  # (noqa-acento)
     assert Manifesto.model_validate(bruto).opcao_do_alvo is not None
     for torto in ({**bruto, "agora_em": "lado"},
@@ -9149,36 +8708,35 @@ def test_o_manifesto_aceita_o_lugar_do_agora_e_o_alvo_e_recusa_o_torto() -> None
             Manifesto.model_validate(torto)
 
 
-def _janela_do_desenho(agora_em: str | None, estado: dict[str, Any] | None = None) -> str:
+def _janela_do_desenho(agora_em, estado=None):
     return exp.modificacao_miolo_html(
         "Toque", [exp.OpcaoDaJanela(mod=MOD_E26, id="x", rotulo="X", tipo="ligado", valor=True)],
         mod=MOD_E26, agora=("controle", "linhas"), estado=estado or _vivo_e26([]), agora_em=agora_em)
 
 
-def test_com_agora_em_coluna_a_janela_tem_a_coluna_com_o_controle_e_as_linhas() -> None:
+def test_com_agora_em_coluna_a_janela_tem_a_coluna_com_o_controle_e_as_linhas():
     html = _janela_do_desenho("coluna")
     coluna = re.search(r'<div class="ja-agora" id="mod-agora">(.*?)</div>\s*<div class="ja-opcoes"',
                        html, re.S)
-    assert coluna and 'class="cv-controle"' in coluna.group(1), "a coluna com o controle vivo"
+    assert coluna and 'class="cv-controle"' in coluna.group(1)
     assert "12 /s" in coluna.group(1) and "ja-faixa-estado" not in html
-    assert "ja-faixa-estado" in _janela_do_desenho(None), "sem o campo, a extensão segue na faixa"
+    assert "ja-faixa-estado" in _janela_do_desenho(None)
     assert "ja-faixa-estado" in _janela_do_desenho("faixa")
 
 
-def test_a_mao_esquerda_acende_so_o_l2_do_p2_e_esmaece_o_lado_direito() -> None:
+def test_a_mao_esquerda_acende_so_o_l2_do_p2_e_esmaece_o_lado_direito():
     vivo = cv.vivo_de(_vivo_e26(["r2"], ["l2"]), 1, (), "esquerda")
     lugar = cv.lugar_html(vivo)
-    assert 'data-apertados="l2"' in lugar, "só o l2 do P2, o controle do desenho"
+    assert 'data-apertados="l2"' in lugar
     outras = set(re.search(r'data-esmaecidas="([^"]*)"', lugar).group(1).split())
     assert {"r2", "r1", "cross", "triangle", "options", "stick_r"} <= outras
     assert not outras & {"l2", "l1", "dpad_up", "share", "stick_l", "ps", "touchpad"}
     assert 'data-apertados=""' in cv.lugar_html(cv.vivo_de(_vivo_e26(["r2"], []), 1, (), "esquerda"))
-    assert "data-mao" not in cv.lugar_html(cv.vivo_de(_vivo_e26(["r2"], ["l2"]), 1)), (
-        "sem a mão, o controle vivo segue como hoje")
+    assert "data-mao" not in cv.lugar_html(cv.vivo_de(_vivo_e26(["r2"], ["l2"]), 1))
 
 
-async def _porta_que_cala(pasta: pathlib.Path, modos: dict[str, str]) -> Porta:
-    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+async def _porta_que_cala(pasta, modos):
+    async def escritor(metodo, pedido):
         return {"status": "ok"}
 
     fonte = types.SimpleNamespace(
@@ -9196,18 +8754,17 @@ async def _porta_que_cala(pasta: pathlib.Path, modos: dict[str, str]) -> Porta:
     return porta
 
 
-def test_a_recusa_pelo_modo_nativo_diz_o_modo_no_canto_ate_um_controle_falar(
-        curto: pathlib.Path) -> None:
+def test_a_recusa_pelo_modo_nativo_diz_o_modo_no_canto_ate_um_controle_falar(curto):
     modos = {P1: "nativo", P2: "nativo"}
 
-    async def corrida() -> tuple[dict[str, Any], dict[str, Any]]:
+    async def corrida():
         porta = await _porta_que_cala(curto, modos)
         ext = _Extensao(curto / "mods.sock")
         try:
             await asyncio.to_thread(ext.pedir, "mod.ola", {"ficha": "ficha"})
             recusa = await asyncio.to_thread(ext.pedir, "corpo.ligar", {
                 "uniq": P1, "ate_ms": 500, "som_no_corpo": 0.5})
-            assert recusa["error"]["code"] == -32011, recusa
+            assert recusa["error"]["code"] == -32011
             calado = porta.ao_vivo_de("exemplo")
             modos[P2] = "dualsense"
             return calado, porta.ao_vivo_de("exemplo")
@@ -9221,7 +8778,7 @@ def test_a_recusa_pelo_modo_nativo_diz_o_modo_no_canto_ate_um_controle_falar(
     estado = {"ligado": True, "linhas": LINHAS, "ao_vivo": calado}
     canto = exp.agora_html(("controle", "linhas"), estado, agora_em="coluna")
     assert '<span class="ja-srv est est-laranja"><i></i>Modo Nativo</span>' in canto
-    assert "12 /s" not in canto, "calada, as linhas ficam com o traço"
+    assert "12 /s" not in canto
     estado["ao_vivo"] = falando
     assert '<span class="ja-srv">Ligada</span>' in exp.agora_html(("controle", "linhas"), estado,
                                                                   agora_em="coluna")
@@ -9230,7 +8787,7 @@ def test_a_recusa_pelo_modo_nativo_diz_o_modo_no_canto_ate_um_controle_falar(
     assert ">Steam Input</span>" in steam
 
 
-def test_a_aba_ligada_que_le_cego_fica_apagada_sem_a_faixa_ligar() -> None:
+def test_a_aba_ligada_que_le_cego_fica_apagada_sem_a_faixa_ligar():
     gatilho = exp.OpcaoDaJanela(mod=MOD_E26, id="gatilho", rotulo="Gatilho", tipo="ligado",
                                 valor=True, grupo="Gatilho", desligada="Desligado")
     batida = exp.OpcaoDaJanela(mod=MOD_E26, id="batida", rotulo="Batida", tipo="ligado",
@@ -9248,10 +8805,7 @@ def test_a_aba_ligada_que_le_cego_fica_apagada_sem_a_faixa_ligar() -> None:
     assert 'class="mj-bolinha on"' in html and 'class="mj-da-chave"' in html
 
 
-def test_a_frase_do_estado_e_a_dica_da_chave_sao_as_da_extensao(
-        lar: Any, ctx: Any, capsys: pytest.CaptureFixture[str],
-        monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.cli import cmd_mod
+def test_a_frase_do_estado_e_a_dica_da_chave_sao_as_da_extensao(lar, ctx, capsys, monkeypatch):
     from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
     from hefesto_dualsense4unix.mods import instalador, supervisor
 
@@ -9278,7 +8832,7 @@ def test_a_frase_do_estado_e_a_dica_da_chave_sao_as_da_extensao(
     assert f'data-dica="{exp.DICA_DA_CHAVE_DESLIGADA}"' in exp.chave_da_extensao_html(MOD_E26, False)
 
 
-def _abrir_e26(janela: Any, estado: dict[str, Any]) -> tuple[Any, _PonteE4]:
+def _abrir_e26(janela, estado):
     a07, instalar, abrir = janela
     instalar(MOD_E26, opcoes=copy.deepcopy(TODAS_E26), **MAIS_E26)
     ponte = _PonteE4(estado)
@@ -9286,8 +8840,7 @@ def _abrir_e26(janela: Any, estado: dict[str, Any]) -> tuple[Any, _PonteE4]:
     return a07, ponte
 
 
-def test_a_janela_do_auto_clique_tem_a_coluna_a_mao_a_dica_e_a_faixa(
-        janela: Any, ctx: Any) -> None:
+def test_a_janela_do_auto_clique_tem_a_coluna_a_mao_a_dica_e_a_faixa(janela, ctx):
     a07, _ponte = _abrir_e26(janela, _vivo_e26(["r2"], ["l2"]))
     html = _pintura(a07, ctx)
     assert '<div class="ja-agora" id="mod-agora">' in html
@@ -9295,12 +8848,12 @@ def test_a_janela_do_auto_clique_tem_a_coluna_a_mao_a_dica_e_a_faixa(
     assert 'data-dica="Liga o clique pelo controle"' in html
     faixa = re.search(r'<div class="mj-faixa mj-ao-vivo" data-alvo="ao_vivo" data-teto="12" '
                       r'data-topo="30">.*?</div>\s*</div>', html, re.S)
-    assert faixa, "a faixa «Ao vivo» com o teto do «Chega a»"
+    assert faixa
     assert 'data-gesto="clicar-no-alvo" data-v="toque:ao_vivo"' in faixa.group(0)
     assert 'data-gesto="zerar-o-alvo" data-v="toque:ao_vivo"' in faixa.group(0)
     assert a07.clicar_no_alvo(ctx, {"v": "toque:ao_vivo"}, _ponte) is None
     assert a07.zerar_o_alvo(ctx, {"v": "toque:ao_vivo"}, _ponte) is None
-    assert _ponte.chamadas == [], "o alvo é da tela: não pede nada ao serviço"
+    assert _ponte.chamadas == []
 
 
 _ABRIR_E26 = """(function(endereco, h){
@@ -9344,11 +8897,9 @@ _LER = """(function(){
 })()"""
 
 
-def test_no_webkit_o_alvo_conta_sobe_a_trilha_e_o_tique_nao_zera(
-        janela: Any, ctx: Any, lar: Any, pagina_fresca: pathlib.Path) -> None:
+def test_no_webkit_o_alvo_conta_sobe_a_trilha_e_o_tique_nao_zera(janela, ctx, lar, pagina_fresca):
     from hefesto_dualsense4unix.interface import hefesto_vivo
     from hefesto_dualsense4unix.mods import opcoes
-    from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
 
     a07, _ponte = _abrir_e26(janela, _vivo_e26(["r2"], ["l2"]))
     antes = _pintura(a07, ctx)
@@ -9378,7 +8929,7 @@ def test_no_webkit_o_alvo_conta_sobe_a_trilha_e_o_tique_nao_zera(
         assert r[7] == "0", (caso, "o «Zerar» volta a 0", r[7])
 
 
-def test_o_alvo_e_a_busca_dos_jogos_tem_classe_que_nenhuma_outra_peca_usa() -> None:
+def test_o_alvo_e_a_busca_dos_jogos_tem_classe_que_nenhuma_outra_peca_usa():
     fonte = pathlib.Path(exp.__file__).read_text(encoding="utf-8")
     faixa = exp.faixa_do_alvo_html(
         exp.OpcaoDaJanela(mod=MOD_E26, id="ao_vivo", rotulo="Ao vivo", tipo="alvo", valor=None),
@@ -9391,22 +8942,22 @@ def test_o_alvo_e_a_busca_dos_jogos_tem_classe_que_nenhuma_outra_peca_usa() -> N
     proprias = (set(alvo.group(1).split()) | set(busca.group(1).split())) - {"cj-busca"}
     for classe in sorted(proprias):
         vezes = len(re.findall(rf"(?<![\w-]){re.escape(classe)}(?![\w-])", fonte))
-        assert vezes == 1, f"a classe {classe} aparece {vezes} vezes no desenho da janela"
-        assert re.search(rf"#mod-janela \.{re.escape(classe)}\b", exp.CSS), classe
+        assert vezes == 1
+        assert re.search(rf"#mod-janela \.{re.escape(classe)}\b", exp.CSS)
 
 
 INTERFACE = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix" / "interface"
 
 
-def _linha_e27(o: exp.OpcaoDaJanela) -> str:
+def _linha_e27(o):
     return exp._linha_da_opcao(o)
 
 
-def _sem_tags(html: str) -> str:
+def _sem_tags(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
 
 
-def test_o_importar_sem_arquivo_e_o_icone_da_pasta_so() -> None:
+def test_o_importar_sem_arquivo_e_o_icone_da_pasta_so():
     html = _linha_e27(exp.OpcaoDaJanela("m", "logo", "Logo", "importar", ""))
     assert f'data-gesto="{exp.GESTO_DE_IMPORTAR}" data-v="m:logo"' in html
     assert f'data-dica="{exp.ROTULO_DE_IMPORTAR}"' in html
@@ -9414,34 +8965,24 @@ def test_o_importar_sem_arquivo_e_o_icone_da_pasta_so() -> None:
     assert _sem_tags(html) == "Logo"
 
 
-def test_com_arquivo_o_nome_aparece_e_trocar_e_tirar_sao_icones() -> None:
+def test_com_arquivo_o_nome_aparece_e_trocar_e_tirar_sao_icones():
     html = _linha_e27(exp.OpcaoDaJanela("m", "logo", "Logo", "importar", "minha-logo.png"))
     assert _sem_tags(html) == "Logo minha-logo.png", (RECEITA_E63, "o nome não está na linha")
     assert (f'data-gesto="{exp.GESTO_DE_TIRAR}" data-v="m:logo" aria-label="{exp.ROTULO_DE_TIRAR}" '
             f'data-dica="{exp.ROTULO_DE_TIRAR}"') in html
     assert f'data-dica="{exp.ROTULO_DE_TROCAR}"' in html
-    assert exp.ROTULO_DE_FORA_DE_USO not in html, "sem em_uso_com, nunca há selo"
+    assert exp.ROTULO_DE_FORA_DE_USO not in html
 
 
-def test_o_css_ganha_o_importar_ao_lado_do_editar() -> None:
+def test_o_css_ganha_o_importar_ao_lado_do_editar():
     html = _linha_e27(exp.OpcaoDaJanela("m", "meu_css", "Meu CSS", "css", False))
     assert f'data-gesto="{exp.GESTO_DE_IMPORTAR}" data-v="m:meu_css"' in html
     assert html.index(exp.GESTO_DE_IMPORTAR) < html.index(exp.GESTO_DO_CSS)
 
 
 @pytest.fixture
-def lg_e27(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
-    lugares = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",
-                      registro=tmp_path / "config" / "mods.json",
-                      estado=tmp_path / "run" / "mods-estado.json")
-    monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lugares))
-    return lugares
-
-
-@pytest.fixture
-def a07(lg_e27: Lugares, monkeypatch: pytest.MonkeyPatch) -> Any:
+def a07(lg_e17, monkeypatch):
     sys.path.insert(0, str(INTERFACE))
-    from hefesto_dualsense4unix.interface.pacotes import a07_lancadores
 
     monkeypatch.setattr(a07_lancadores.VIGIA, "_disparar", lambda: None)
     a07_lancadores.REGISTRO.esquecer()
@@ -9452,7 +8993,7 @@ def a07(lg_e27: Lugares, monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 @pytest.fixture
-def ctx_e27() -> Any:
+def ctx_e27():
     sys.path.insert(0, str(INTERFACE))
     import pacotes
 
@@ -9460,61 +9001,57 @@ def ctx_e27() -> Any:
 
 
 class _PonteE27:
-    def __init__(self, escolhido: Path | None) -> None:
+    def __init__(self, escolhido):
         self.escolhido = escolhido
         self.pedidos: list[tuple[str, str]] = []
 
-    def escolher_arquivo(self, titulo: str, padrao: str = "*", **_: Any) -> str | None:
+    def escolher_arquivo(self, titulo, padrao="*", **_):
         self.pedidos.append((titulo, padrao))
         return str(self.escolhido) if self.escolhido else None
 
 
-def test_o_gesto_importa_o_escolhido_e_cancelar_nao_fala(a07: Any, ctx_e27: Any, lg_e27: Lugares,
-                                                          tmp_path: Path) -> None:
-    manifesto = _ligada(lg_e27, _pasta(tmp_path, _manifesto_e9()))
+def test_o_gesto_importa_o_escolhido_e_cancelar_nao_fala(a07, ctx_e27, lg_e17, tmp_path):
+    manifesto = _ligada(lg_e17, _pasta(tmp_path, _manifesto_e9()))
     logo = _arquivo(tmp_path, "minha-logo.png", _png())
     assert a07.importar_na_modificacao(ctx_e27, {"v": f"{NOVA}:logo"}, _PonteE27(None)) is None
-    assert opcoes.ler(manifesto, lg_e27)["logo"] == ""
+    assert opcoes.ler(manifesto, lg_e17)["logo"] == ""
     ponte = _PonteE27(logo)
     resposta = a07.importar_na_modificacao(ctx_e27, {"v": f"{NOVA}:logo"}, ponte)
     assert resposta["recado"] == "Importado: minha-logo.png."
     assert ponte.pedidos == [("Escolha a logo para importar", "*")]
-    assert importados.caminho(NOVA, "logo", lg_e27).read_bytes() == logo.read_bytes()
+    assert importados.caminho(NOVA, "logo", lg_e17).read_bytes() == logo.read_bytes()
     assert 'data-dica="minha-logo.png"' in a07._MEXIDA.html_mod
     a07.tirar_da_modificacao(ctx_e27, {"v": f"{NOVA}:logo"}, ponte)
-    assert not importados.caminho(NOVA, "logo", lg_e27).exists()
-    assert opcoes.ler(manifesto, lg_e27)["logo"] == ""
+    assert not importados.caminho(NOVA, "logo", lg_e17).exists()
+    assert opcoes.ler(manifesto, lg_e17)["logo"] == ""
 
 
-def test_o_arquivo_recusado_vira_a_frase_e_nada_se_grava(a07: Any, ctx_e27: Any, lg_e27: Lugares,
-                                                         tmp_path: Path) -> None:
-    manifesto = _ligada(lg_e27, _pasta(tmp_path, _manifesto_e9()))
+def test_o_arquivo_recusado_vira_a_frase_e_nada_se_grava(a07, ctx_e27, lg_e17, tmp_path):
+    manifesto = _ligada(lg_e17, _pasta(tmp_path, _manifesto_e9()))
     falsa = _arquivo(tmp_path, "logo.png", b"<svg onload=alert(1)>")
     with pytest.raises(RuntimeError, match="PNG, JPEG ou WebP"):
         a07.importar_na_modificacao(ctx_e27, {"v": f"{NOVA}:logo"}, _PonteE27(falsa))
-    assert opcoes.ler(manifesto, lg_e27)["logo"] == ""
+    assert opcoes.ler(manifesto, lg_e17)["logo"] == ""
     with pytest.raises(RuntimeError, match="não importa"):
         a07.importar_na_modificacao(ctx_e27, {"v": f"{NOVA}:botoes"}, _PonteE27(falsa))
 
 
-def test_o_destaque_ilegivel_aparece_na_linha_dele(a07: Any, lg_e27: Lugares,
-                                                   tmp_path: Path) -> None:
-    manifesto = _ligada(lg_e27, _pasta(tmp_path, _manifesto_e9()))
-    opcoes.guardar(manifesto, "destaque", True, lg_e27)
-    opcoes.guardar(manifesto, "cor_de_destaque", "#1e1f29", lg_e27)
+def test_o_destaque_ilegivel_aparece_na_linha_dele(a07, lg_e17, tmp_path):
+    manifesto = _ligada(lg_e17, _pasta(tmp_path, _manifesto_e9()))
+    opcoes.guardar(manifesto, "destaque", True, lg_e17)
+    opcoes.guardar(manifesto, "cor_de_destaque", "#1e1f29", lg_e17)
     a07._montar_a_janela_da_extensao(NOVA)
     secao = re.search(r'id="mod-op-cor_de_destaque".*?(?=class="tm-sec"|class="mj-faixa)',
                       a07._MEXIDA.html_mod, re.S)
     assert secao and 'class="tm-recusa"' in secao.group(0)
     assert re.search(r'data-dica="[^"]*ilegível[^"]*">Ilegível<', secao.group(0))
-    opcoes.guardar(manifesto, "cor_de_destaque", "#50fa7b", lg_e27)
+    opcoes.guardar(manifesto, "cor_de_destaque", "#50fa7b", lg_e17)
     a07._montar_a_janela_da_extensao(NOVA)
     assert "tm-recusa" not in a07._MEXIDA.html_mod
 
 
-def test_a_janela_do_tema_vai_em_abas_como_a_do_pareado(a07: Any, lg_e27: Lugares,
-                                                        tmp_path: Path) -> None:
-    _ligada(lg_e27, _pasta(tmp_path, _manifesto_e9()))
+def test_a_janela_do_tema_vai_em_abas_como_a_do_pareado(a07, lg_e17, tmp_path):
+    _ligada(lg_e17, _pasta(tmp_path, _manifesto_e9()))
     a07._montar_a_janela_da_extensao(NOVA)
     html = a07._MEXIDA.html_mod
     assert 'class="ac-card mj-abas" style="--n:4"' in html and "ky-grade" not in html
@@ -9528,10 +9065,9 @@ def test_a_janela_do_tema_vai_em_abas_como_a_do_pareado(a07: Any, lg_e27: Lugare
     assert f'data-gesto="exportar-o-tema-da-modificacao" data-v="{NOVA}"' in html
 
 
-def test_a_coluna_diz_o_tema_em_uso_e_de_onde_ele_vem(a07: Any, lg_e27: Lugares,
-                                                       tmp_path: Path) -> None:
-    manifesto = _ligada(lg_e27, _pasta(tmp_path, _manifesto_e9()))
-    opcoes.guardar(manifesto, "tema", "Claro", lg_e27)
+def test_a_coluna_diz_o_tema_em_uso_e_de_onde_ele_vem(a07, lg_e17, tmp_path):
+    manifesto = _ligada(lg_e17, _pasta(tmp_path, _manifesto_e9()))
+    opcoes.guardar(manifesto, "tema", "Claro", lg_e17)
     a07._montar_a_janela_da_extensao(NOVA)
     agora = re.search(r'id="mod-agora".*?(?=class="ja-opcoes")', a07._MEXIDA.html_mod, re.S)
     assert agora and ">De fábrica<" in agora.group(0) and ">Claro<" in agora.group(0)
@@ -9541,41 +9077,40 @@ def test_a_coluna_diz_o_tema_em_uso_e_de_onde_ele_vem(a07: Any, lg_e27: Lugares,
 
 
 def test_importar_o_tema_o_escolhe_e_o_exportado_volta_pelo_importar(
-        a07: Any, ctx_e27: Any, lg_e27: Lugares, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    manifesto = _ligada(lg_e27, _pasta(tmp_path, _manifesto_e9()))
+        a07, ctx_e27, lg_e17, tmp_path, monkeypatch):
+    manifesto = _ligada(lg_e17, _pasta(tmp_path, _manifesto_e9()))
     meu = _arquivo(tmp_path, "meu.css", CLARO.replace("#eef0f5", "#e9ecf3"))
     a07.importar_na_modificacao(ctx_e27, {"v": f"{NOVA}:tema_importado"}, _PonteE27(meu))
-    assert opcoes.ler(manifesto, lg_e27)["tema"] == "Importado"
-    retrato = rt.retratar(manifesto, lg_e27)
+    assert opcoes.ler(manifesto, lg_e17)["tema"] == "Importado"
+    retrato = rt.retratar(manifesto, lg_e17)
     assert retrato is not None and retrato.carta is not None
     assert retrato.carta.origem == rt.IMPORTADO and retrato.cores["--app-bg"] == "#e9ecf3"
     destino = tmp_path / "exportado.css"
     monkeypatch.setattr(a07, "_retrato_do_tema", lambda m: retrato)
 
     class _Salvar(_PonteE27):
-        def salvar_arquivo(self, titulo: str, sugestao: str = "", **_: Any) -> str:
+        def salvar_arquivo(self, titulo, sugestao="", **_):
             return str(destino)
 
     resposta = a07.exportar_o_tema_da_modificacao(ctx_e27, {"v": NOVA}, _Salvar(None))
     assert resposta["recado"] == "Exportado: exportado.css."
     texto = destino.read_text(encoding="utf-8")
     assert tema.validar(texto).tokens["--app-bg"] == "#e9ecf3"
-    opcoes.guardar(manifesto, "tema", "Escuro", lg_e27)
+    opcoes.guardar(manifesto, "tema", "Escuro", lg_e17)
     a07.importar_na_modificacao(ctx_e27, {"v": f"{NOVA}:tema_importado"}, _PonteE27(destino))
-    assert opcoes.ler(manifesto, lg_e27)["tema"] == "Importado"
+    assert opcoes.ler(manifesto, lg_e17)["tema"] == "Importado"
 
 
-def test_escolher_a_cor_do_destaque_o_liga(a07: Any, ctx_e27: Any, lg_e27: Lugares,
-                                          tmp_path: Path) -> None:
-    manifesto = _ligada(lg_e27, _pasta(tmp_path, _manifesto_e9()))
-    assert opcoes.ler(manifesto, lg_e27)["destaque"] is False
+def test_escolher_a_cor_do_destaque_o_liga(a07, ctx_e27, lg_e17, tmp_path):
+    manifesto = _ligada(lg_e17, _pasta(tmp_path, _manifesto_e9()))
+    assert opcoes.ler(manifesto, lg_e17)["destaque"] is False
     a07.guardar_opcao_da_modificacao(
         ctx_e27, {"v": f"{NOVA}:cor_de_destaque", "valor": "#ff79c6", "evento": "change"}, None)
-    valores = opcoes.ler(manifesto, lg_e27)
+    valores = opcoes.ler(manifesto, lg_e17)
     assert valores["cor_de_destaque"] == "#ff79c6" and valores["destaque"] is True
 
 
-def test_a_extensao_que_nao_e_tema_segue_nos_cartoes() -> None:
+def test_a_extensao_que_nao_e_tema_segue_nos_cartoes():
     opcoes = [exp.OpcaoDaJanela("m", "a", "A", "ligado", False, grupo="Um"),
               exp.OpcaoDaJanela("m", "b", "B", "ligado", False, grupo="Dois")]
     assert "mj-abas" not in exp.modificacao_miolo_html("M", opcoes, mod="m")
@@ -9591,7 +9126,7 @@ ID = "tema-de-colchete"
 
 
 @pytest.fixture
-def lar_e28(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
+def lar_e28(tmp_path, monkeypatch):
     casa = tmp_path / "casa"
     for nome, valor in (("HOME", casa), ("XDG_CONFIG_HOME", casa / "c"),
                         ("XDG_DATA_HOME", casa / "d"), ("XDG_STATE_HOME", casa / "s"),
@@ -9601,7 +9136,7 @@ def lar_e28(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
     return Lugares.do_xdg()
 
 
-def _fonte_e28(raiz: Path, nome: str = NOME, **mais: Any) -> Path:
+def _fonte_e28(raiz, nome=NOME, **mais):
     corpo = {"id": ID, "nome": nome, "versao": "1.0.0", "api": ">=2,<3",
              "licenca": "MIT", "tipos": ["tema"], "permissoes": ["tema"],
              "tema": {"botoes": "esquerda"}, "descricao": "Muda um detalhe.",
@@ -9613,24 +9148,23 @@ def _fonte_e28(raiz: Path, nome: str = NOME, **mais: Any) -> Path:
     return pasta
 
 
-def _rodar(*args: str) -> Any:
+def _rodar(*args):
     return CliRunner().invoke(app, list(args))
 
 
-def _sem_traceback(resultado: Any) -> None:
+def _sem_traceback(resultado):
     assert resultado.exception is None or isinstance(resultado.exception, SystemExit), (
         resultado.output, repr(resultado.exception))
 
 
-def test_o_nome_com_colchete_instala_e_sai_com_o_nome_literal(
-        lar_e28: Lugares, tmp_path: Path) -> None:
+def test_o_nome_com_colchete_instala_e_sai_com_o_nome_literal(lar_e28, tmp_path):
     resultado = _rodar("instalar", str(_fonte_e28(tmp_path)))
     _sem_traceback(resultado)
     assert resultado.exit_code == 0, resultado.output
     assert f"«{NOME}» 1.0.0 instalada" in resultado.output
 
 
-def test_cada_comando_do_ciclo_diz_o_nome_literal(lar_e28: Lugares, tmp_path: Path) -> None:
+def test_cada_comando_do_ciclo_diz_o_nome_literal(lar_e28, tmp_path):
     assert _rodar("instalar", str(_fonte_e28(tmp_path))).exit_code == 0
     for args, esperado in (
         (("permissoes", ID), f"«{NOME}» pede:"),
@@ -9645,7 +9179,7 @@ def test_cada_comando_do_ciclo_diz_o_nome_literal(lar_e28: Lugares, tmp_path: Pa
         assert esperado in resultado.output.replace("\n", " "), (args, resultado.output)
 
 
-def test_o_aviso_de_terceiro_com_marcacao_sai_literal(lar_e28: Lugares, tmp_path: Path) -> None:
+def test_o_aviso_de_terceiro_com_marcacao_sai_literal(lar_e28, tmp_path):
     fonte = _fonte_e28(tmp_path, aviso="Cuidado [bold red]com isto[/bold red] e [/b].")
     resultado = _rodar("instalar", str(fonte), "--sim")
     _sem_traceback(resultado)
@@ -9653,7 +9187,7 @@ def test_o_aviso_de_terceiro_com_marcacao_sai_literal(lar_e28: Lugares, tmp_path
     assert "Cuidado [bold red]com isto[/bold red] e [/b]." in resultado.output.replace("\n", " ")
 
 
-def test_o_nome_com_emoji_de_dois_pontos_sai_literal(lar_e28: Lugares, tmp_path: Path) -> None:
+def test_o_nome_com_emoji_de_dois_pontos_sai_literal(lar_e28, tmp_path):
     resultado = _rodar("instalar", str(_fonte_e28(tmp_path, nome="Tema :smile: pronto")))
     assert resultado.exit_code == 0 and "Tema :smile: pronto" in resultado.output
 
@@ -9662,16 +9196,14 @@ def test_o_nome_com_emoji_de_dois_pontos_sai_literal(lar_e28: Lugares, tmp_path:
     "onde", ["nome", "descricao", "aviso", "rotulo", "preparar"])
 @pytest.mark.parametrize(
     "controle", ["\x1bc", "\x1bM", "a\nb", "a" + chr(0x2028) + "b", "a\x07b"])
-def test_o_manifesto_recusa_caractere_de_controle(
-        tmp_path: Path, onde: str, controle: str) -> None:
+def test_o_manifesto_recusa_caractere_de_controle(tmp_path, onde, controle):
     texto = f"Tema {controle}"
-    mais: dict[str, Any] = {}
+    mais = {}
     nome = NOME
     if onde == "nome":
         nome = texto
     elif onde == "rotulo":
-        mais["opcoes"] = [
-            {"id": "x", "rotulo": texto, "tipo": "ligado", "padrao": False}]
+        mais["opcoes"] = [{"id": "x", "rotulo": texto, "tipo": "ligado", "padrao": False}]
     elif onde == "preparar":
         mais.update(tipos=["tema", "processo"], processo={"executar": ["sh", "x.sh"]},
                     preparar=["sh", f"p{controle}.sh"])
@@ -9680,25 +9212,23 @@ def test_o_manifesto_recusa_caractere_de_controle(
     pasta = _fonte_e28(tmp_path, nome, **mais)
     with pytest.raises(ManifestoRecusadoError) as recusa:
         ler_manifesto(pasta)
-    assert "controle" in recusa.value.frase, recusa.value.frase
+    assert "controle" in recusa.value.frase
 
 
-def test_a_frase_da_recusa_do_controle_aparece_na_linha_de_comando(
-        lar_e28: Lugares, tmp_path: Path) -> None:
+def test_a_frase_da_recusa_do_controle_aparece_na_linha_de_comando(lar_e28, tmp_path):
     resultado = _rodar("instalar", str(_fonte_e28(tmp_path, nome="Tema \x1bc")))
     assert resultado.exit_code == 1, resultado.output
     assert "controle" in resultado.output and "\x1b" not in resultado.output
 
 
-def test_a_pasta_sem_manifesto_recusa_antes_de_copiar(
-        lar_e28: Lugares, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_pasta_sem_manifesto_recusa_antes_de_copiar(lar_e28, tmp_path, monkeypatch):
     pasta = tmp_path / "vazia"
     pasta.mkdir()
     (pasta / "grande.bin").write_bytes(b"0" * 5_000_000)
-    copias: list[Any] = []
+    copias = []
     real = shutil.copytree
 
-    def contar(*a: Any, **k: Any) -> Any:
+    def contar(*a, **k):
         copias.append(a)
         return real(*a, **k)
 
@@ -9706,7 +9236,7 @@ def test_a_pasta_sem_manifesto_recusa_antes_de_copiar(
     with pytest.raises(InstalacaoRecusadaError) as recusa:
         instalador.instalar(str(pasta), lugares=lar_e28)
     assert "hefesto-mod.json" in recusa.value.frase
-    assert copias == [], "a pasta foi copiada antes de a recusa"
+    assert copias == []
     resultado = _rodar("instalar", str(pasta))
     assert resultado.exit_code == 1 and "hefesto-mod.json" in resultado.output
     _sem_traceback(resultado)
@@ -9714,8 +9244,7 @@ def test_a_pasta_sem_manifesto_recusa_antes_de_copiar(
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="o root lê arquivo de modo 000")
-def test_a_pasta_com_arquivo_sem_leitura_recusa_com_frase_e_sem_sobra(
-        lar_e28: Lugares, tmp_path: Path) -> None:
+def test_a_pasta_com_arquivo_sem_leitura_recusa_com_frase_e_sem_sobra(lar_e28, tmp_path):
     fonte = _fonte_e28(tmp_path)
     fechado = fonte / "segredo [b].txt"
     fechado.write_text("x", encoding="utf-8")
@@ -9728,13 +9257,12 @@ def test_a_pasta_com_arquivo_sem_leitura_recusa_com_frase_e_sem_sobra(
     finally:
         fechado.chmod(0o600)
     _sem_traceback(resultado)
-    assert resultado.exit_code == 1 and "segredo [b].txt" in resultado.output, resultado.output
-    assert not list(lar_e28.codigo.glob(".baixando-*")), "a cópia pela metade ficou"
+    assert resultado.exit_code == 1 and "segredo [b].txt" in resultado.output
+    assert not list(lar_e28.codigo.glob(".baixando-*"))
     assert instalador.ler_registro(lar_e28.registro) == {}
 
 
-def test_a_linha_do_diario_de_terceiro_no_listar_sai_literal(
-        lar_e28: Lugares, tmp_path: Path) -> None:
+def test_a_linha_do_diario_de_terceiro_no_listar_sai_literal(lar_e28, tmp_path):
     assert _rodar("instalar", str(_fonte_e28(tmp_path))).exit_code == 0
     lar_e28.estado.parent.mkdir(parents=True, exist_ok=True)
     lar_e28.estado.write_text(json.dumps({"mods": {ID: {
@@ -9747,17 +9275,16 @@ def test_a_linha_do_diario_de_terceiro_no_listar_sai_literal(
     assert "\x1b" not in resultado.output
 
 
-def test_o_nome_de_um_registro_antigo_com_controle_sai_sem_o_controle(
-        lar_e28: Lugares, tmp_path: Path) -> None:
+def test_o_nome_de_um_registro_antigo_com_controle_sai_sem_o_controle(lar_e28, tmp_path):
     assert _rodar("instalar", str(_fonte_e28(tmp_path))).exit_code == 0
 
-    def _sujar(registro: dict[str, Any]) -> None:
+    def _sujar(registro):
         registro[ID].nome = "Velho \x1bc [/b]"
 
     instalador.mudar_o_registro(lar_e28, _sujar)
     resultado = _rodar("desligar", ID)
     _sem_traceback(resultado)
-    assert resultado.exit_code == 0 and "\x1b" not in resultado.output, resultado.output
+    assert resultado.exit_code == 0 and "\x1b" not in resultado.output
     assert "Velho" in resultado.output and "[/b]" in resultado.output
 
 
@@ -9768,8 +9295,7 @@ FORCA = {"id": "forca", "rotulo": "Força", "tipo": "deslizante", "minimo": 0,
          "maximo": 100, "passo": 1, "padrao": 33, "degraus": 20, "grupo": "Luz"}
 
 
-AVISO = {"id": "avisar", "rotulo": "Avisar", "tipo": "ligado", "padrao": False,
-         "grupo": "Luz"}
+AVISO = {"id": "avisar", "rotulo": "Avisar", "tipo": "ligado", "padrao": False, "grupo": "Luz"}
 
 
 CHAVE_E29 = {"id": "ligada", "rotulo": "Ligada", "tipo": "ligado", "padrao": True}
@@ -9781,7 +9307,7 @@ JOGOS_E29 = {"id": "jogos", "rotulo": "Jogos", "tipo": "jogos", "padrao": []}
 OPCOES_E29 = [FORCA, AVISO, CHAVE_E29, JOGOS_E29]
 
 
-def _manifesto_e29(**extra: Any) -> Manifesto:
+def _manifesto_e29(**extra):
     bruto = {"id": "forca-mod", "nome": "Força", "api": ">=2,<3", "licenca": "MIT",
              "versao": "1.0.0",
              "tipos": ["processo"], "chave": "ligada",
@@ -9792,13 +9318,13 @@ def _manifesto_e29(**extra: Any) -> Manifesto:
 
 
 @pytest.fixture
-def lugares(tmp_path: pathlib.Path) -> Lugares:
+def lugares(tmp_path):
     return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",
                    registro=tmp_path / "config" / "mods.json",
                    estado=tmp_path / "run" / "mods-estado.json")
 
 
-def test_o_padrao_vale_fora_do_jogo_e_o_valor_do_jogo_vale_nele(lugares: Lugares) -> None:
+def test_o_padrao_vale_fora_do_jogo_e_o_valor_do_jogo_vale_nele(lugares):
     m = _manifesto_e29()
     opcoes.guardar(m, "forca", 50, lugares)
     opcoes.guardar(m, "forca", 80, lugares, jogo=UM_E29)
@@ -9808,7 +9334,7 @@ def test_o_padrao_vale_fora_do_jogo_e_o_valor_do_jogo_vale_nele(lugares: Lugares
     assert opcoes.ler(m, lugares, None)["forca"] == 50
 
 
-def test_guardar_por_jogo_nao_toca_o_padrao_e_cada_jogo_tem_o_seu(lugares: Lugares) -> None:
+def test_guardar_por_jogo_nao_toca_o_padrao_e_cada_jogo_tem_o_seu(lugares):
     m = _manifesto_e29()
     opcoes.guardar(m, "forca", 50, lugares)
     antes = opcoes.caminho("forca-mod", lugares).read_bytes()
@@ -9819,7 +9345,7 @@ def test_guardar_por_jogo_nao_toca_o_padrao_e_cada_jogo_tem_o_seu(lugares: Lugar
     assert opcoes.do_jogo(m, UM_E29, lugares) == {"forca": 10}
 
 
-def test_o_ao_padrao_tira_so_o_valor_do_jogo(lugares: Lugares) -> None:
+def test_o_ao_padrao_tira_so_o_valor_do_jogo(lugares):
     m = _manifesto_e29()
     opcoes.guardar(m, "forca", 10, lugares, jogo=UM_E29)
     opcoes.guardar(m, "avisar", True, lugares, jogo=UM_E29)
@@ -9833,14 +9359,13 @@ def test_o_ao_padrao_tira_so_o_valor_do_jogo(lugares: Lugares) -> None:
 
 
 @pytest.mark.parametrize("opcao_id", ["ligada", "jogos", "inexistente"])
-def test_a_chave_a_lista_de_jogos_e_a_opcao_que_nao_existe_nao_valem_por_jogo(
-        lugares: Lugares, opcao_id: str) -> None:
+def test_a_chave_a_lista_de_jogos_e_a_opcao_que_nao_existe_nao_valem_por_jogo(lugares, opcao_id):
     with pytest.raises(InstalacaoRecusadaError):
         opcoes.guardar(_manifesto_e29(), opcao_id, True, lugares, jogo=UM_E29)
     assert not opcoes.caminho_por_jogo("forca-mod", lugares).exists()
 
 
-def test_a_chave_de_jogo_torta_e_o_valor_fora_da_faixa_sao_recusados(lugares: Lugares) -> None:
+def test_a_chave_de_jogo_torta_e_o_valor_fora_da_faixa_sao_recusados(lugares):
     m = _manifesto_e29()
     with pytest.raises(InstalacaoRecusadaError):
         opcoes.guardar(m, "forca", 10, lugares, jogo="../x")
@@ -9849,8 +9374,7 @@ def test_a_chave_de_jogo_torta_e_o_valor_fora_da_faixa_sao_recusados(lugares: Lu
     assert opcoes.do_jogo(m, UM_E29, lugares) == {}
 
 
-def test_o_valor_do_jogo_editado_a_mao_que_o_manifesto_recusa_cai_no_padrao(
-        lugares: Lugares) -> None:
+def test_o_valor_do_jogo_editado_a_mao_que_o_manifesto_recusa_cai_no_padrao(lugares):
     m = _manifesto_e29()
     alvo = opcoes.caminho_por_jogo("forca-mod", lugares)
     alvo.parent.mkdir(parents=True)
@@ -9859,17 +9383,17 @@ def test_o_valor_do_jogo_editado_a_mao_que_o_manifesto_recusa_cai_no_padrao(
     assert opcoes.ler(m, lugares, UM_E29)["ligada"] is True
 
 
-def test_nenhuma_funcao_da_camada_recebe_controle() -> None:
+def test_nenhuma_funcao_da_camada_recebe_controle():
     for nome in ("ler", "guardar", "ao_padrao", "do_jogo", "deixar_o_em_cena"):
         parametros = inspect.signature(getattr(opcoes, nome)).parameters
         assert not {p for p in parametros if "controle" in p or "uniq" in p or "jogador" in p}
 
 
-def _copia(lugares: Lugares) -> dict[str, Any]:
+def _copia(lugares):
     return dict(json.loads(opcoes.copia_da_extensao("forca-mod", lugares).read_text()))
 
 
-def test_a_copia_da_extensao_segue_o_jogo_em_cena(lugares: Lugares) -> None:
+def test_a_copia_da_extensao_segue_o_jogo_em_cena(lugares):
     m = _manifesto_e29()
     opcoes.guardar(m, "forca", 50, lugares)
     opcoes.guardar(m, "forca", 80, lugares, jogo=UM_E29)
@@ -9882,7 +9406,7 @@ def test_a_copia_da_extensao_segue_o_jogo_em_cena(lugares: Lugares) -> None:
     assert opcoes.em_cena("forca-mod", lugares) == ""
 
 
-def test_gravar_o_padrao_com_o_jogo_em_cena_nao_desfaz_o_valor_do_jogo(lugares: Lugares) -> None:
+def test_gravar_o_padrao_com_o_jogo_em_cena_nao_desfaz_o_valor_do_jogo(lugares):
     m = _manifesto_e29()
     opcoes.guardar(m, "forca", 80, lugares, jogo=UM_E29)
     opcoes.deixar_o_em_cena("forca-mod", lugares, UM_E29, m)
@@ -9891,7 +9415,7 @@ def test_gravar_o_padrao_com_o_jogo_em_cena_nao_desfaz_o_valor_do_jogo(lugares: 
     assert (copia["forca"], copia["avisar"]) == (80, True)
 
 
-def test_o_valor_novo_do_jogo_em_cena_chega_a_copia_na_hora(lugares: Lugares) -> None:
+def test_o_valor_novo_do_jogo_em_cena_chega_a_copia_na_hora(lugares):
     m = _manifesto_e29()
     opcoes.guardar(m, "avisar", False, lugares)
     opcoes.deixar_o_em_cena("forca-mod", lugares, UM_E29, m)
@@ -9901,8 +9425,7 @@ def test_o_valor_novo_do_jogo_em_cena_chega_a_copia_na_hora(lugares: Lugares) ->
     assert _copia(lugares)["forca"] == 33
 
 
-def test_a_copia_da_extensao_leva_so_o_valor_do_jogo_que_o_manifesto_aceita(
-        lugares: Lugares) -> None:
+def test_a_copia_da_extensao_leva_so_o_valor_do_jogo_que_o_manifesto_aceita(lugares):
     m = _manifesto_e29()
     opcoes.guardar(m, "forca", 50, lugares)
     alvo = opcoes.caminho_por_jogo("forca-mod", lugares)
@@ -9916,7 +9439,7 @@ def test_a_copia_da_extensao_leva_so_o_valor_do_jogo_que_o_manifesto_aceita(
         50, True, False)
 
 
-def test_o_supervisor_refaz_a_copia_a_cada_jogo_que_entra_e_sai(lugares: Lugares) -> None:
+def test_o_supervisor_refaz_a_copia_a_cada_jogo_que_entra_e_sai(lugares):
     m = _manifesto_e29()
     opcoes.guardar(m, "avisar", False, lugares)
     opcoes.guardar(m, "forca", 80, lugares, jogo=UM_E29)
@@ -9926,7 +9449,7 @@ def test_o_supervisor_refaz_a_copia_a_cada_jogo_que_entra_e_sai(lugares: Lugares
     supervisor.lugares = lugares
     supervisor._vigiadas = {"forca-mod": types.SimpleNamespace(manifesto=m)}  # type: ignore[dict-item]
 
-    async def corre() -> list[int]:
+    async def corre():
         fila = barramento.subscribe(EventTopic.JOGO_IDENTIDADE)
         tarefa = asyncio.create_task(supervisor._ouvir_o_jogo(fila))
         vistos = []
@@ -9943,7 +9466,7 @@ def test_o_supervisor_refaz_a_copia_a_cada_jogo_que_entra_e_sai(lugares: Lugares
     assert asyncio.run(corre()) == [80, 33, 33]
 
 
-def test_o_selo_do_jogo_so_aparece_com_o_valor_proprio() -> None:
+def test_o_selo_do_jogo_so_aparece_com_o_valor_proprio():
     linha = exp._linha_da_opcao(exp.OpcaoDaJanela(
         "m", "forca", "Força", "deslizante", "60", do_jogo="Jogo um", no_padrao="7/20",
         degraus=20, maximo=100))
@@ -9953,40 +9476,36 @@ def test_o_selo_do_jogo_so_aparece_com_o_valor_proprio() -> None:
     assert "lanc-selo" not in sem and "opcao-ao-padrao" not in sem
 
 
-def _opcoes_da_extensao(extra: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def _opcoes_da_extensao(extra=None):
     return {"opcoes": [FORCA, AVISO, *(extra or [])]}
 
 
 PERFIS_E29 = (("Jogo um", UM_E29), ("Jogo dois", DOIS_E29), ("Navegação", "firefox"))
 
 
-def _perfis_e29(ctx: Any, ativo: str = "") -> None:
+def _perfis_e29(ctx, ativo=""):
     for nome, classe in PERFIS_E29:
-        save_profile(Profile(name=nome, match=MatchCriteria(window_class=[classe])),
-                     origem="régua")
+        save_profile(Profile(name=nome, match=MatchCriteria(window_class=[classe])), origem="régua")
     ctx.state["active_profile"] = ativo
 
 
-def _topo(html: str) -> str:
+def _topo(html):
     achado = re.search(r'<span class="tn-tit">([^<]*)<span class="mj-do-jogo">([^<]*)</span>'
                        r'</span>', html)
-    assert achado, "o topo não diz o jogo da janela"
+    assert achado
     return achado.group(1) + achado.group(2)
 
 
-def _forca_no_disco(lar: Lugares, jogo: str | None = None) -> Any:
+def _forca_no_disco(lar, jogo=None):
     m = opcoes_ler_manifesto(lar)
     return opcoes.ler(m, lar, jogo)["forca"]
 
 
-def opcoes_ler_manifesto(lar: Lugares) -> Manifesto:
-    from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
-
+def opcoes_ler_manifesto(lar):
     return ler_manifesto(lar.codigo / "toque", exigir_api=False)
 
 
-def test_a_janela_segue_o_jogo_do_perfil_ativo_grava_nele_e_volta_ao_padrao(
-        janela: Any, ctx: Any, lar: Any) -> None:
+def test_a_janela_segue_o_jogo_do_perfil_ativo_grava_nele_e_volta_ao_padrao(janela, ctx, lar):
     a07, instalar, abrir = janela
     _perfis_e29(ctx, "Jogo um")
     instalar(**_opcoes_da_extensao())
@@ -10000,7 +9519,7 @@ def test_a_janela_segue_o_jogo_do_perfil_ativo_grava_nele_e_volta_ao_padrao(
 
     a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:forca", "valor": "80", "evento": "change"}, ponte)
-    assert _forca_no_disco(lar) == 33, "o padrão não se mexe"
+    assert _forca_no_disco(lar) == 33
     assert _forca_no_disco(lar, UM_E29) == 80
     html = exp.janela_pintada(a07._a_pintura_agora(ctx)["blocos"])
     assert 'data-gesto="opcao-ao-padrao" data-v="toque:forca"' in html
@@ -10014,7 +9533,7 @@ def test_a_janela_segue_o_jogo_do_perfil_ativo_grava_nele_e_volta_ao_padrao(
 
 @pytest.mark.parametrize("ativo", ["Navegação", ""])
 def test_sem_jogo_no_perfil_ativo_a_janela_vale_para_todo_jogo_e_grava_no_padrao(
-        janela: Any, ctx: Any, lar: Any, ativo: str) -> None:
+        janela, ctx, lar, ativo):
     a07, instalar, abrir = janela
     _perfis_e29(ctx, ativo)
     instalar(**_opcoes_da_extensao())
@@ -10029,8 +9548,7 @@ def test_sem_jogo_no_perfil_ativo_a_janela_vale_para_todo_jogo_e_grava_no_padrao
         a07.opcao_ao_padrao(ctx, {"v": "toque:forca"}, ponte)
 
 
-def test_a_extensao_sem_opcao_por_jogo_diz_todo_jogo_mesmo_com_o_perfil_de_um_jogo(
-        janela: Any, ctx: Any) -> None:
+def test_a_extensao_sem_opcao_por_jogo_diz_todo_jogo_mesmo_com_o_perfil_de_um_jogo(janela, ctx):
     _a07, instalar, abrir = janela
     _perfis_e29(ctx, "Jogo um")
     instalar("sem", opcoes=[{"id": "ids", "rotulo": "Jogos", "tipo": "jogos", "padrao": []}])
@@ -10039,8 +9557,7 @@ def test_a_extensao_sem_opcao_por_jogo_diz_todo_jogo_mesmo_com_o_perfil_de_um_jo
     assert "opcao-por-jogo" not in html
 
 
-def test_trocar_o_perfil_ativo_redesenha_o_topo_e_muda_onde_grava(
-        janela: Any, ctx: Any, lar: Any) -> None:
+def test_trocar_o_perfil_ativo_redesenha_o_topo_e_muda_onde_grava(janela, ctx, lar):
     a07, instalar, abrir = janela
     _perfis_e29(ctx, "Jogo um")
     instalar(**_opcoes_da_extensao())
@@ -10060,14 +9577,14 @@ def test_trocar_o_perfil_ativo_redesenha_o_topo_e_muda_onde_grava(
     ("", "", True), ("", UM_E29, True), ("Jogo um", UM_E29, True),
     ("Jogo um", DOIS_E29, False), ("Jogo um", "", False), ("Jogo dois", UM_E29, False)])
 def test_o_arrastar_so_chega_a_extensao_quando_vale_agora(
-        janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch,
-        ativo: str, em_cena: str, vale: bool) -> None:
+        janela, ctx, monkeypatch,
+        ativo, em_cena, vale):
     a07, instalar, abrir = janela
     _perfis_e29(ctx, ativo)
     instalar(**_opcoes_da_extensao())
     ponte = _PonteE4({"jogo": em_cena} if em_cena else {})
     abrir(ponte)
-    enviados: list[Any] = []
+    enviados = []
     monkeypatch.setattr(a07._OPCOES_VIVAS, "enviar", lambda *a: enviados.append(a))
     a07.arrastar_a_opcao_da_modificacao(
         ctx, {"v": "toque:forca", "valor": "70", "carimbo": 1.0}, ponte)
@@ -10075,7 +9592,7 @@ def test_o_arrastar_so_chega_a_extensao_quando_vale_agora(
 
 
 def test_o_arrastar_com_o_jogo_em_cena_que_tem_valor_proprio_nao_mexe_na_extensao(
-        janela: Any, ctx: Any, lar: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+        janela, ctx, lar, monkeypatch):
     a07, instalar, abrir = janela
     _perfis_e29(ctx, "Jogo um")
     instalar(**_opcoes_da_extensao())
@@ -10085,11 +9602,11 @@ def test_o_arrastar_com_o_jogo_em_cena_que_tem_valor_proprio_nao_mexe_na_extensa
         ctx, {"v": "toque:forca", "valor": "80", "evento": "change"}, ponte)
     ctx.state["active_profile"] = "Navegação"
     _pintura(a07, ctx)
-    enviados: list[Any] = []
+    enviados = []
     monkeypatch.setattr(a07._OPCOES_VIVAS, "enviar", lambda *a: enviados.append(a))
     a07.arrastar_a_opcao_da_modificacao(
         ctx, {"v": "toque:forca", "valor": "70", "carimbo": 2.0}, ponte)
-    assert enviados == [], "o padrão que o jogo em cena não usa não vai à extensão"
+    assert enviados == []
 
 
 TIPOS = ["Vibração", "Resistência", "Arco", "Vibração por posição"]
@@ -10101,12 +9618,11 @@ ESTILOS = ("terror", "geral")
 JOGO_E30 = "steam_app_9912410"
 
 
-def _herda(lado: str, cru: bool = True) -> dict[str, dict[str, str | bool]]:
+def _herda(lado, cru=True):
     return {lado: {json.dumps(t, ensure_ascii=not cru): t for t in TIPOS}}
 
 
-def _manifesto_e30(versao: str, com_herda: bool = True, cru: bool = True,
-               mod_id: str = "gatilhos", **mais: Any) -> dict[str, Any]:
+def _manifesto_e30(versao, com_herda=True, cru=True, mod_id="gatilhos", **mais):
     if versao == "0.6.0":
         tipos = [{"id": "tipo_do_l2", "rotulo": "L2", "tipo": "escolha", "escolhas": TIPOS,
                   "padrao": TIPOS[0]}]
@@ -10122,7 +9638,7 @@ def _manifesto_e30(versao: str, com_herda: bool = True, cru: bool = True,
             "processo": {"executar": ["python3", "m.py"]}, "opcoes": tipos, **mais}
 
 
-def _instalada_e30(lg: Lugares, raiz: Path, manifesto: dict[str, Any]) -> Manifesto:
+def _instalada_e30(lg, raiz, manifesto):
     pasta = raiz / "fontes" / manifesto["id"]
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "m.py").write_text("", encoding="utf-8")
@@ -10130,23 +9646,22 @@ def _instalada_e30(lg: Lugares, raiz: Path, manifesto: dict[str, Any]) -> Manife
     return instalador.instalar(str(pasta), lugares=lg).manifesto
 
 
-def _da_pessoa(lg: Lugares) -> dict[str, Any]:
+def _da_pessoa(lg):
     return json.loads(opcoes.caminho("gatilhos", lg).read_text(encoding="utf-8"))
 
 
-def _copia_e30(lg: Lugares) -> dict[str, Any]:
+def _copia_e30(lg):
     return json.loads(opcoes.copia_da_extensao("gatilhos", lg).read_text(encoding="utf-8"))
 
 
-def _subida(lg: Lugares, tmp_path: Path, com_herda: bool = True) -> Manifesto:
+def _subida(lg, tmp_path, com_herda=True):
     antiga = _instalada_e30(lg, tmp_path, _manifesto_e30("0.6.0"))
     opcoes.guardar(antiga, "tipo_do_l2", "Resistência", lg)
     opcoes.guardar(antiga, "tipo_do_l2", "Arco", lg, jogo=JOGO_E30)
     return _instalada_e30(lg, tmp_path, _manifesto_e30("0.6.1", com_herda))
 
 
-def test_a_janela_e_o_processo_leem_o_valor_de_antes_depois_da_subida(
-        lg: Lugares, tmp_path: Path) -> None:
+def test_a_janela_e_o_processo_leem_o_valor_de_antes_depois_da_subida(lg, tmp_path):
     nova = _subida(lg, tmp_path)
     assert nova.versao == "0.6.1"
     lidas = opcoes.ler(nova, lg)
@@ -10158,7 +9673,7 @@ def test_a_janela_e_o_processo_leem_o_valor_de_antes_depois_da_subida(
     assert {opcoes.do_jogo(nova, JOGO_E30, lg)[f"tipo_do_l2_{e}"] for e in ESTILOS} == {"Arco"}
 
 
-def test_o_primeiro_guardar_grava_o_herdado_no_nome_novo(lg: Lugares, tmp_path: Path) -> None:
+def test_o_primeiro_guardar_grava_o_herdado_no_nome_novo(lg, tmp_path):
     nova = _subida(lg, tmp_path)
     opcoes.guardar(nova, "estilo_do_gatilho", "Terror", lg)
     pessoa = _da_pessoa(lg)
@@ -10169,21 +9684,19 @@ def test_o_primeiro_guardar_grava_o_herdado_no_nome_novo(lg: Lugares, tmp_path: 
     assert opcoes.do_jogo(nova, JOGO_E30, lg)["tipo_do_l2_terror"] == "Arco"
 
 
-def test_o_valor_por_jogo_que_volta_ao_padrao_nao_herda_de_novo(
-        lg: Lugares, tmp_path: Path) -> None:
+def test_o_valor_por_jogo_que_volta_ao_padrao_nao_herda_de_novo(lg, tmp_path):
     nova = _subida(lg, tmp_path)
     opcoes.ao_padrao(nova, "tipo_do_l2_terror", JOGO_E30, lg)
     assert "tipo_do_l2_terror" not in opcoes.do_jogo(nova, JOGO_E30, lg)
     assert opcoes.do_jogo(nova, JOGO_E30, lg)["tipo_do_l2_geral"] == "Arco"
 
 
-def test_sem_o_herda_a_opcao_nova_nasce_no_padrao(lg: Lugares, tmp_path: Path) -> None:
+def test_sem_o_herda_a_opcao_nova_nasce_no_padrao(lg, tmp_path):
     nova = _subida(lg, tmp_path, com_herda=False)
     assert {opcoes.ler(nova, lg)[f"tipo_do_l2_{e}"] for e in ESTILOS} == {"Vibração"}
 
 
-def test_o_valor_fora_do_mapa_e_a_opcao_ainda_declarada_nao_se_herdam(
-        lg: Lugares, tmp_path: Path) -> None:
+def test_o_valor_fora_do_mapa_e_a_opcao_ainda_declarada_nao_se_herdam(lg, tmp_path):
     antiga = _instalada_e30(lg, tmp_path, _manifesto_e30("0.6.0"))
     opcoes.guardar(antiga, "tipo_do_l2", "Resistência", lg)
     fora = _manifesto_e30("0.6.1")
@@ -10197,8 +9710,7 @@ def test_o_valor_fora_do_mapa_e_a_opcao_ainda_declarada_nao_se_herdam(
 
 
 @pytest.mark.parametrize("cru", [True, False], ids=["acento-cru", "acento-escapado"])
-def test_o_mapa_com_o_acento_cru_ou_escapado_herda_na_subida_e_na_troca(
-        lg: Lugares, tmp_path: Path, cru: bool) -> None:
+def test_o_mapa_com_o_acento_cru_ou_escapado_herda_na_subida_e_na_troca(lg, tmp_path, cru):
     antiga = _instalada_e30(lg, tmp_path, _manifesto_e30("0.6.0"))
     opcoes.guardar(antiga, "tipo_do_l2", "Resistência", lg)
     subida = _instalada_e30(lg, tmp_path, _manifesto_e30("0.6.1", cru=cru))
@@ -10226,7 +9738,7 @@ _FILHO = textwrap.dedent('''
 
 
 @pytest.fixture
-def umask_002() -> Iterator[None]:
+def umask_002():
     antes = os.umask(0o002)
     try:
         yield
@@ -10234,7 +9746,7 @@ def umask_002() -> Iterator[None]:
         os.umask(antes)
 
 
-def _instalar_e31(base: Path, lar_e1: Lugares) -> None:
+def _instalar_e31(base, lar_e1):
     pasta = base / "fonte-exemplo"
     pasta.mkdir()
     (pasta / "hefesto-mod.json").write_text(json.dumps(_base._manifesto()), encoding="utf-8")
@@ -10243,11 +9755,11 @@ def _instalar_e31(base: Path, lar_e1: Lugares) -> None:
     _ligar_vendo("exemplo", lar_e1)
 
 
-def _subir_e_ver(lar_e1: Lugares) -> int:
+def _subir_e_ver(lar_e1):
     supervisor = _supervisor_e31(lar_e1, procurar_bwrap=False)
-    visto: dict[str, Any] = {}
+    visto = {}
 
-    async def andar() -> None:
+    async def andar():
         await supervisor.iniciar()
         try:
             await _ate_e31(lambda: (lar_e1.dados / "exemplo" / "relato").exists())
@@ -10259,7 +9771,7 @@ def _subir_e_ver(lar_e1: Lugares) -> int:
     return int(visto["modo"])
 
 
-def test_a_pasta_nasce_fechada_com_umask_002(curto: Path, lar_e1: Lugares, umask_002: None) -> None:
+def test_a_pasta_nasce_fechada_com_umask_002(curto, lar_e1, umask_002):
     _instalar_e31(curto, lar_e1)
     shutil.rmtree(lar_e1.dados / "exemplo", ignore_errors=True)
     assert not (lar_e1.dados / "exemplo").exists()
@@ -10267,9 +9779,7 @@ def test_a_pasta_nasce_fechada_com_umask_002(curto: Path, lar_e1: Lugares, umask
     assert _subir_e_ver(lar_e1) == 0o700
 
 
-def test_a_pasta_que_ja_existia_aberta_sai_fechada_na_subida(
-    curto: Path, lar_e1: Lugares, umask_002: None
-) -> None:
+def test_a_pasta_que_ja_existia_aberta_sai_fechada_na_subida(curto, lar_e1, umask_002):
     _instalar_e31(curto, lar_e1)
     (lar_e1.dados / "exemplo").mkdir(parents=True, exist_ok=True)
     (lar_e1.dados / "exemplo").chmod(0o775)
@@ -10279,8 +9789,8 @@ def test_a_pasta_que_ja_existia_aberta_sai_fechada_na_subida(
 
 
 def test_a_pasta_ja_fechada_segue_fechada_e_o_supervisor_nao_mexe_no_conteudo(
-    curto: Path, lar_e1: Lugares, umask_002: None
-) -> None:
+    curto, lar_e1, umask_002
+):
     _instalar_e31(curto, lar_e1)
     (lar_e1.dados / "exemplo").mkdir(parents=True, exist_ok=True)
     (lar_e1.dados / "exemplo").chmod(0o700)
@@ -10292,7 +9802,7 @@ def test_a_pasta_ja_fechada_segue_fechada_e_o_supervisor_nao_mexe_no_conteudo(
     assert stat.S_IMODE(guardado.stat().st_mode) == 0o640
 
 
-def test_a_pasta_de_dados_fechada_acerta_so_a_pasta(tmp_path: Path, umask_002: None) -> None:
+def test_a_pasta_de_dados_fechada_acerta_so_a_pasta(tmp_path, umask_002):
     pasta = tmp_path / "pai" / "dados"
 
     sup.pasta_de_dados_fechada(pasta)
@@ -10314,14 +9824,14 @@ JANELA = struct.pack("<3h", 1000, -2000, 3000) + bytes(range(22))
 JOGO_E32 = {"chave": "zelda", "nome": "Ocarina", "abrir": ["hefesto-hookshot"], "janela": "hookshot"}
 
 
-def _modos(no_modo: Sequence[str]) -> dict[str, dict[str, Any]]:
+def _modos(no_modo):
     return {u: {"uniq": u, "jogador": i, "secoes": {
         "controles": "extensao:hook" if u in no_modo else "personalizado"}}
         for i, u in enumerate(MESA_E32, 1)}
 
 
 @pytest.fixture
-def _limpo_e32(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def _limpo_e32(monkeypatch):
     monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos(MESA_E32))
     roteador.PESO_DA_MIRA.soltar()
     for dono in ("hook", "outra"):
@@ -10335,7 +9845,7 @@ def _limpo_e32(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 @pytest.fixture
-def lancador(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def lancador(tmp_path, monkeypatch):
     monkeypatch.setattr(xdg_paths, "mods_codigo_dir", lambda: tmp_path / "programas")
     monkeypatch.setattr(xdg_paths, "mods_dados_dir", lambda: tmp_path / "dados")
     comando = tmp_path / "bin" / "hefesto-hookshot"
@@ -10354,19 +9864,19 @@ def lancador(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
 
 
 class _Abridor:
-    def __init__(self, falha: Exception | None = None) -> None:
+    def __init__(self, falha=None):
         self.abertos: list[tuple[str, list[str]]] = []
         self.falha = falha
 
-    def __call__(self, mod_id: str, argv: Sequence[str], chave: str = "") -> str:
+    def __call__(self, mod_id, argv, chave=""):
         if self.falha is not None:
             raise self.falha
         self.abertos.append((mod_id, list(argv)))
         return "unidade"
 
 
-async def _porta_e32(caminho: Path, abridor: _Abridor, bus: EventBus | None = None) -> Porta:
-    async def escritor(_m: str, _p: dict[str, Any]) -> Any:
+async def _porta_e32(caminho, abridor, bus=None):
+    async def escritor(_m, _p):
         return {"status": "ok"}
 
     porta = Porta(caminho, bus or EventBus(), escritor=escritor,
@@ -10376,8 +9886,7 @@ async def _porta_e32(caminho: Path, abridor: _Abridor, bus: EventBus | None = No
     return porta
 
 
-async def _entrar_e32(porta: Porta, caminho: Path, ficha: str, mod_id: str,
-                  permissoes: list[str]) -> _Cliente:
+async def _entrar_e32(porta, caminho, ficha, mod_id, permissoes):
     porta.registrar(ficha, mod_id, os.getpid(), permissoes, comandos=("hefesto-hookshot",))
     cliente = _Cliente(caminho)
     await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": ficha})
@@ -10385,15 +9894,14 @@ async def _entrar_e32(porta: Porta, caminho: Path, ficha: str, mod_id: str,
 
 
 @pytest.mark.usefixtures("_limpo_e32")
-def test_as_permissoes_e_o_topico_novos_estao_no_manifesto() -> None:
+def test_as_permissoes_e_o_topico_novos_estao_no_manifesto():
     assert permissao_valida("pedir:lancador.abrir")
     assert permissao_valida("ler:jogo.estilo")
 
 
 @pytest.mark.usefixtures("_limpo_e32")
-def test_lancador_abrir_sem_permissao_recusa_e_com_o_id_de_outra_extensao_recusa(
-        lancador: str) -> None:
-    async def corrida() -> tuple[dict[str, Any], ...]:
+def test_lancador_abrir_sem_permissao_recusa_e_com_o_id_de_outra_extensao_recusa(lancador):
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
             caminho = Path(pasta) / "m.sock"
             abridor = _Abridor()
@@ -10431,8 +9939,8 @@ def test_lancador_abrir_sem_permissao_recusa_e_com_o_id_de_outra_extensao_recusa
 
 
 @pytest.mark.usefixtures("_limpo_e32")
-def test_o_jogo_que_nao_abre_volta_com_o_motivo(lancador: str) -> None:
-    async def corrida() -> dict[str, Any]:
+def test_o_jogo_que_nao_abre_volta_com_o_motivo(lancador):
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
             caminho = Path(pasta) / "m.sock"
             porta = await _porta_e32(caminho, _Abridor(OSError("sem systemd")))
@@ -10454,11 +9962,10 @@ def test_o_jogo_que_nao_abre_volta_com_o_motivo(lancador: str) -> None:
 @pytest.mark.parametrize("termo", [
     "--lua-script=/x.lua", "-e", "steam://rungameid/1", "file:///x", "a=b", "", "x\nsh",
     "/Jogos/Zelda (US)/rom.z64", "a/b", "..", "Zelda (US)", "sg"])
-def test_lancador_abrir_so_passa_o_comando_e_o_id_e_recusa_opcao_endereco_e_igual(
-        lancador: str, termo: str) -> None:
+def test_lancador_abrir_so_passa_o_comando_e_o_id_e_recusa_opcao_endereco_e_igual(lancador, termo):
     bom_argv = ["hefesto-hookshot", "ocarina_1.0", "Zelda(US)1,0+"]
 
-    async def corrida() -> tuple[dict[str, Any], dict[str, Any], list[tuple[str, list[str]]]]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
             caminho = Path(pasta) / "m.sock"
             abridor = _Abridor()
@@ -10483,20 +9990,20 @@ def test_lancador_abrir_so_passa_o_comando_e_o_id_e_recusa_opcao_endereco_e_igua
 
 
 @pytest.mark.usefixtures("_limpo_e32")
-def test_o_abridor_do_servico_recusa_sob_a_suite() -> None:
+def test_o_abridor_do_servico_recusa_sob_a_suite():
     with pytest.raises(OSError):
         porta_mod.abrir_pelo_lancador("hook", ["hefesto-hookshot"])
 
 
-def _forca(uniq: str) -> int:
+def _forca(uniq):
     daemon = SimpleNamespace(config=DaemonConfig(), controller=SimpleNamespace())
     return politica.apply_rumble_policy(daemon, 200, 200, uniq=uniq)[0]
 
 
 @pytest.mark.usefixtures("_limpo_e32")
 @pytest.mark.parametrize("alvo", MESA_E32)
-def test_vibracao_escala_pela_metade_corta_so_aquele_controle(alvo: str) -> None:
-    async def corrida() -> tuple[dict[str, Any], dict[str, Any], dict[str, int], dict[str, int]]:
+def test_vibracao_escala_pela_metade_corta_so_aquele_controle(alvo):
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
             caminho = Path(pasta) / "m.sock"
             porta = await _porta_e32(caminho, _Abridor())
@@ -10529,8 +10036,8 @@ def test_vibracao_escala_pela_metade_corta_so_aquele_controle(alvo: str) -> None
 
 
 @pytest.mark.usefixtures("_limpo_e32")
-def test_vibracao_escala_fora_da_faixa_ou_sem_uniq_recusa() -> None:
-    async def corrida() -> list[dict[str, Any]]:
+def test_vibracao_escala_fora_da_faixa_ou_sem_uniq_recusa():
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
             caminho = Path(pasta) / "m.sock"
             porta = await _porta_e32(caminho, _Abridor())
@@ -10548,16 +10055,16 @@ def test_vibracao_escala_fora_da_faixa_ou_sem_uniq_recusa() -> None:
 
 @pytest.mark.usefixtures("_limpo_e32")
 @pytest.mark.parametrize("alvo", MESA_E32)
-def test_mira_ligada_false_desliga_o_giro_so_daquele_controle_nas_duas_mascaras(alvo: str) -> None:
+def test_mira_ligada_false_desliga_o_giro_so_daquele_controle_nas_duas_mascaras(alvo):
     arranjo = roteador.ArranjoDeMovimento(destino=roteador.DESTINO_ANALOGICO_DIREITO)
     giro = (40.0, 60.0, 0.0)
 
-    def deflexao(uniq: str) -> tuple[int, int]:
+    def deflexao(uniq):
         roteador.zerar_o_resto(SimpleNamespace(), uniq)
         return roteador.deflexao_do_tique(SimpleNamespace(), uniq, giro, arranjo,
                                           roteador.PESO_DA_MIRA.ganho(uniq))
 
-    async def corrida() -> tuple[dict[str, Any], ...]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
             caminho = Path(pasta) / "m.sock"
             porta = await _porta_e32(caminho, _Abridor())
@@ -10599,8 +10106,8 @@ def test_mira_ligada_false_desliga_o_giro_so_daquele_controle_nas_duas_mascaras(
 
 
 @pytest.mark.usefixtures("_limpo_e32")
-def test_o_giro_desligado_sobrevive_ao_jogo_que_fecha_e_sai_no_parar_tudo() -> None:
-    async def corrida() -> tuple[bytes, bytes]:
+def test_o_giro_desligado_sobrevive_ao_jogo_que_fecha_e_sai_no_parar_tudo():
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
             caminho = Path(pasta) / "m.sock"
             porta = await _porta_e32(caminho, _Abridor())
@@ -10622,11 +10129,10 @@ def test_o_giro_desligado_sobrevive_ao_jogo_que_fecha_e_sai_no_parar_tudo() -> N
 
 
 @pytest.mark.usefixtures("_limpo_e32")
-def test_mira_ligada_so_no_modo_da_extensao_e_o_todos_vira_esse_conjunto(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_mira_ligada_so_no_modo_da_extensao_e_o_todos_vira_esse_conjunto(monkeypatch):
     monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos((P2_E32, P4_E32)))
 
-    async def corrida() -> tuple[dict[str, Any], dict[str, Any], dict[str, bool], dict[str, Any]]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
             caminho = Path(pasta) / "m.sock"
             porta = await _porta_e32(caminho, _Abridor())
@@ -10657,8 +10163,8 @@ def test_mira_ligada_so_no_modo_da_extensao_e_o_todos_vira_esse_conjunto(
 
 @pytest.mark.usefixtures("_limpo_e32")
 @pytest.mark.parametrize("alvo", MESA_E32)
-def test_o_giro_volta_quando_a_secao_controles_sai_do_modo_da_extensao(alvo: str) -> None:
-    async def corrida() -> tuple[bytes, dict[str, bool]]:
+def test_o_giro_volta_quando_a_secao_controles_sai_do_modo_da_extensao(alvo):
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
             bus = EventBus()
             bus.bind_loop(asyncio.get_running_loop())
@@ -10688,14 +10194,13 @@ def test_o_giro_volta_quando_a_secao_controles_sai_do_modo_da_extensao(alvo: str
 
 
 @pytest.mark.usefixtures("_limpo_e32")
-def test_mira_ligada_num_jogo_com_anticheat_pede_a_chave_do_jogo(
-        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_mira_ligada_num_jogo_com_anticheat_pede_a_chave_do_jogo(monkeypatch, tmp_path):
     (tmp_path / "EasyAntiCheat").mkdir()
     monkeypatch.setattr(prontuario_dos_jogos, "jogos_instalados",
                         lambda: [("4242", "Jogo", tmp_path)])
     chaves = ChavesDaMemoria(arquivo_das_chaves().with_name(porta_mod.ARQUIVO_DO_PESO_DA_MIRA))
 
-    async def corrida() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
             bus = EventBus()
             bus.publish(EventTopic.JOGO_IDENTIDADE, {"chave": "steam_app_4242"})
@@ -10707,8 +10212,7 @@ def test_mira_ligada_num_jogo_com_anticheat_pede_a_chave_do_jogo(
                     com.pedir, "mira.ligada", {"uniq": P2_E32, "ligada": False})
                 religar = await asyncio.to_thread(
                     com.pedir, "mira.ligada", {"uniq": P2_E32, "ligada": True})
-                chaves.gravar("steam_app_4242", True, anticheat="Easy Anti-Cheat",
-                              aviso_visto=True)
+                chaves.gravar("steam_app_4242", True, anticheat="Easy Anti-Cheat", aviso_visto=True)
                 com_chave = await asyncio.to_thread(
                     com.pedir, "mira.ligada", {"uniq": P2_E32, "ligada": False})
             finally:
@@ -10725,39 +10229,35 @@ def test_mira_ligada_num_jogo_com_anticheat_pede_a_chave_do_jogo(
 PERMISSOES_E33 = ["ler:movimento", "ler:entradas", "ler:botoes", "ler:bateria"]
 
 
-async def _entrar_e33(pasta: pathlib.Path, ficha: str, topicos: list[str],
-                  **extra: Any) -> _ExtensaoE33:
+async def _entrar_e33(pasta, ficha, topicos, **extra):
     ext = _ExtensaoE33(pasta / "mods.sock")
     await asyncio.to_thread(ext.pedir, "mod.ola", {"ficha": ficha})
-    assinou = await asyncio.to_thread(
-        ext.pedir, "eventos.assinar", {"topicos": topicos, **extra})
-    assert "result" in assinou, assinou
+    assinou = await asyncio.to_thread(ext.pedir, "eventos.assinar", {"topicos": topicos, **extra})
+    assert "result" in assinou
     return ext
 
 
-async def _porta_de_duas(pasta: pathlib.Path, relogio: _RelogioE33) -> Porta:
+async def _porta_de_duas(pasta, relogio):
     porta = await _porta_e33(pasta, relogio)
     porta.registrar("ficha", "exemplo", os.getpid(), PERMISSOES_E33)
     porta.registrar("outra-ficha", "outra", os.getpid(), PERMISSOES_E33)
     return porta
 
 
-def _conexao_de(porta: Porta, mod_id: str) -> Any:
+def _conexao_de(porta, mod_id):
     (con,) = [c for c in porta._conexoes if c.sessao and c.sessao.mod_id == mod_id]
     return con
 
 
-def _vivas(tarefas: list[asyncio.Task[None]]) -> list[asyncio.Task[None]]:
+def _vivas(tarefas):
     return [t for t in tarefas if not t.done()]
 
 
 @pytest.mark.parametrize("mesa", list(MESAS))
-def test_desassinar_o_movimento_fecha_o_leitor_de_cada_controle(
-    curto: pathlib.Path, mesa: str,
-) -> None:
+def test_desassinar_o_movimento_fecha_o_leitor_de_cada_controle(curto, mesa):
     relogio = _RelogioE33()
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         porta = await _porta_de_duas(curto, relogio)
         ensaio = _Mesa(porta, MESAS[mesa])
         ensaio.hub = _hub_que_descobre(ensaio.uniqs, relogio)
@@ -10789,20 +10289,20 @@ def test_desassinar_o_movimento_fecha_o_leitor_de_cada_controle(
             await porta.parar()
 
     r = asyncio.run(corrida())
-    assert r["abertos"] == set(UNIQS[: len(MESAS[mesa])]), "o pedido não abriu o leitor"
-    assert r["resposta"].get("result") == {"desassinados": ["movimento"]}, r["resposta"]
-    assert not r["le"] and r["filas"] == [], "a fila do movimento ficou na conexão"
-    assert r["quedas"] == 0, "a assinatura das quedas do movimento ficou no barramento"
-    assert r["tarefas"] == [], "o encaminhamento ou as quedas do movimento seguiram vivos"
-    assert r["depois"] == set(), f"o leitor seguiu vivo desassinado: {sorted(r['depois'])}"
-    assert all(leitor.parado for leitor in r["leitores"].values()), "o leitor saiu sem parar"
-    assert "result" in r["de_novo"], r["de_novo"]
+    assert r["abertos"] == set(UNIQS[: len(MESAS[mesa])])
+    assert r["resposta"].get("result") == {"desassinados": ["movimento"]}
+    assert not r["le"] and r["filas"] == []
+    assert r["quedas"] == 0
+    assert r["tarefas"] == []
+    assert r["depois"] == set()
+    assert all(leitor.parado for leitor in r["leitores"].values())
+    assert "result" in r["de_novo"]
 
 
-def test_a_que_desassina_larga_so_o_do_usuario(curto: pathlib.Path) -> None:
+def test_a_que_desassina_larga_so_o_do_usuario(curto):
     relogio = _RelogioE33()
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         porta = await _porta_de_duas(curto, relogio)
         ensaio = _Mesa(porta, MESAS["mista"])
         ensaio.hub = _hub_que_descobre(ensaio.uniqs, relogio)
@@ -10833,19 +10333,17 @@ def test_a_que_desassina_larga_so_o_do_usuario(curto: pathlib.Path) -> None:
             await porta.parar()
 
     r = asyncio.run(corrida())
-    assert "result" in r["resposta"], r["resposta"]
-    assert r["da_uma"] == [], "quem desassinou seguiu recebendo o movimento"
-    assert {e["dados"]["uniq"] for e in r["da_outra"]} == set(UNIQS), "a outra parou de receber"
-    assert r["vivos"] == set(UNIQS), "o leitor fechou com a outra extensão assinada"
+    assert "result" in r["resposta"]
+    assert r["da_uma"] == []
+    assert {e["dados"]["uniq"] for e in r["da_outra"]} == set(UNIQS)
+    assert r["vivos"] == set(UNIQS)
 
 
 @pytest.mark.parametrize("dedos", [False, True])
-def test_as_entradas_desassinam_e_largam_os_dedos(
-    curto: pathlib.Path, dedos: bool,
-) -> None:
+def test_as_entradas_desassinam_e_largam_os_dedos(curto, dedos):
     relogio = _RelogioE33()
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         porta = await _porta_de_duas(curto, relogio)
         ext = await _entrar_e33(curto, "ficha", ["entradas"], dedos=dedos)
         try:
@@ -10867,16 +10365,16 @@ def test_as_entradas_desassinam_e_largam_os_dedos(
 
     r = asyncio.run(corrida())
     assert r["antes"] == (True, dedos)
-    assert r["resposta"].get("result") == {"desassinados": ["entradas"]}, r["resposta"]
-    assert r["depois"] == (False, False), "as entradas ou os dedos seguiram pedidos"
-    assert not r["quer"], "a conexão seguiu querendo os dedos"
-    assert r["tarefas"] == [] and r["quedas"] == 0, "o encaminhamento ou as quedas ficaram"
+    assert r["resposta"].get("result") == {"desassinados": ["entradas"]}
+    assert r["depois"] == (False, False)
+    assert not r["quer"]
+    assert r["tarefas"] == [] and r["quedas"] == 0
 
 
-def test_os_botoes_desassinam(curto: pathlib.Path) -> None:
+def test_os_botoes_desassinam(curto):
     relogio = _RelogioE33()
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         porta = await _porta_de_duas(curto, relogio)
         ext = await _entrar_e33(curto, "ficha", ["botoes"])
         try:
@@ -10895,15 +10393,15 @@ def test_os_botoes_desassinam(curto: pathlib.Path) -> None:
             await porta.parar()
 
     r = asyncio.run(corrida())
-    assert r["resposta"].get("result") == {"desassinados": ["botoes"]}, r["resposta"]
-    assert not r["le"] and r["eventos"] == [], "os botões seguiram chegando"
-    assert r["tarefas"] == [], "o encaminhamento dos botões ficou"
+    assert r["resposta"].get("result") == {"desassinados": ["botoes"]}
+    assert not r["le"] and r["eventos"] == []
+    assert r["tarefas"] == []
 
 
-def test_um_topico_do_barramento_desassina(curto: pathlib.Path) -> None:
+def test_um_topico_do_barramento_desassina(curto):
     relogio = _RelogioE33()
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         porta = await _porta_de_duas(curto, relogio)
         ext = await _entrar_e33(curto, "ficha", ["bateria", "movimento"])
         try:
@@ -10919,18 +10417,16 @@ def test_um_topico_do_barramento_desassina(curto: pathlib.Path) -> None:
             await porta.parar()
 
     r = asyncio.run(corrida())
-    assert r["resposta"].get("result") == {"desassinados": ["bateria"]}, r["resposta"]
-    assert r["inscritos"] == 0 and r["eventos"] == [], "a bateria seguiu no barramento"
-    assert r["movimento"], "desassinar a bateria levou o movimento junto"
+    assert r["resposta"].get("result") == {"desassinados": ["bateria"]}
+    assert r["inscritos"] == 0 and r["eventos"] == []
+    assert r["movimento"]
 
 
 @pytest.mark.parametrize("topicos", [["movimento", "botoes"], ["movimento", "inventado"], [], None])
-def test_topico_nao_assinado_ou_desconhecido_e_recusa_sem_efeito(
-    curto: pathlib.Path, topicos: Any,
-) -> None:
+def test_topico_nao_assinado_ou_desconhecido_e_recusa_sem_efeito(curto, topicos):
     relogio = _RelogioE33()
 
-    async def corrida() -> tuple[dict[str, Any], bool]:
+    async def corrida():
         porta = await _porta_de_duas(curto, relogio)
         ext = await _entrar_e33(curto, "ficha", ["movimento"])
         try:
@@ -10942,8 +10438,8 @@ def test_topico_nao_assinado_ou_desconhecido_e_recusa_sem_efeito(
             await porta.parar()
 
     resposta, segue = asyncio.run(corrida())
-    assert resposta["error"]["code"] == CODE_INVALID_PARAMS, resposta
-    assert segue, "a recusa desassinou o movimento"
+    assert resposta["error"]["code"] == CODE_INVALID_PARAMS
+    assert segue
 
 
 MACS = tuple(f"AA:BB:CC:00:00:{n:02X}" for n in (0x31, 0x32, 0x33, 0x34))
@@ -10990,7 +10486,7 @@ L2 = slice(21, 32)
 EXT_E34 = "extensao:imersao"
 
 
-def _handle(transporte: ConnectionType) -> Any:
+def _handle(transporte):
     inst = bp._PinnedPyDualSense.__new__(bp._PinnedPyDualSense)
     inst.leftMotor = 0
     inst.rightMotor = 0
@@ -11011,19 +10507,16 @@ def _handle(transporte: ConnectionType) -> Any:
 
 
 class _RelogioE34:
-    def __init__(self) -> None:
+    def __init__(self):
         self.agora = 100.0
 
-    def __call__(self) -> float:
+    def __call__(self):
         return self.agora
 
 
 class _Cena:
-    def __init__(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                 perfis: tuple[Any, ...] = PERFIS,
-                 transportes: tuple[ConnectionType, ...] = TRANSPORTES) -> None:
+    def __init__(self, tmp_path, monkeypatch, perfis=PERFIS, transportes=TRANSPORTES):
         self.transportes = transportes
-        from hefesto_dualsense4unix.integrations import radio_da_mesa
 
         monkeypatch.setattr(radio_da_mesa, "adaptador_por_uniq",
                             lambda uniqs: dict.fromkeys(uniqs, "hci0"))
@@ -11051,33 +10544,31 @@ class _Cena:
                                     relogio=self.relogio)
         self.escritas: list[tuple[str, dict[str, Any]]] = []
 
-    async def escritor(self, metodo: str, pedido: dict[str, Any]) -> Any:
+    async def escritor(self, metodo, pedido):
         self.escritas.append((metodo, pedido))
         return await self.servidor._handlers[metodo](pedido)
 
-    def r2(self, i: int) -> bytes:
+    def r2(self, i):
         return bytes(self.backend._handles[MACS[i]]._build_common(rumble_asserted=False)[R2])
 
-    def l2(self, i: int) -> bytes:
+    def l2(self, i):
         return bytes(self.backend._handles[MACS[i]]._build_common(rumble_asserted=False)[L2])
 
-    def cor(self, i: int) -> tuple[int, int, int]:
+    def cor(self, i):
         return tuple(self.backend._handles[MACS[i]].light.TouchpadColor)  # type: ignore[return-value]
 
-    def perfil(self, i: int) -> bytes:
+    def perfil(self, i):
         return te.bloco_do_efeito(PERFIS[i])
 
-    async def andar(self, segundos: float) -> None:
+    async def andar(self, segundos):
         self.relogio.agora += segundos
         self.fonte.andar(self.relogio.agora)
         for _ in range(6):
             await asyncio.sleep(0)
 
 
-def _correr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-            roteiro: Callable[[_Cena, Callable[..., Awaitable[dict[str, Any]]]], Awaitable[Any]],
-            **cena: Any) -> Any:
-    async def corrida() -> Any:
+def _correr(tmp_path, monkeypatch, roteiro, **cena):
+    async def corrida():
         mesa = _Cena(tmp_path, monkeypatch, **cena)
         caminho = Path(tempfile.mkdtemp(prefix="pd", dir="/tmp")) / "mods.sock"
         porta = Porta(caminho, EventBus(), escritor=mesa.escritor,
@@ -11089,7 +10580,7 @@ def _correr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         try:
             await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha"})
 
-            async def pedir(metodo: str, params: dict[str, Any]) -> dict[str, Any]:
+            async def pedir(metodo, params):
                 return await asyncio.to_thread(cliente.pedir, metodo, params)
 
             return await roteiro(mesa, pedir)
@@ -11101,80 +10592,76 @@ def _correr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     return asyncio.run(corrida())
 
 
-def _golpe(i: int, lado: str = "direito", **mais: Any) -> dict[str, Any]:
+def _golpe(i, lado="direito", **mais):
     return {"uniq": UNIQS_E34[i], "lado": lado, "modo": "Feedback", "params": [3, 8], **mais}
 
 
-def _dano(i: int, **mais: Any) -> dict[str, Any]:
+def _dano(i, **mais):
     return {"uniq": UNIQS_E34[i], "rgb": list(DANO), **mais}
 
 
 @MESAS_E34
 def test_o_zero_devolve_o_gatilho_e_a_luz_do_perfil_so_dos_controles_tomados(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-    transportes: tuple[ConnectionType, ...],
-) -> None:
-    async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
+    tmp_path, monkeypatch,
+    transportes,
+):
+    async def roteiro(mesa, pedir):
         for i in (0, 2):
             assert (await pedir("gatilho.set", _golpe(i, ate_ms=60000)))["result"]["status"] == "ok"
             await mesa.andar(1.0)
             assert (await pedir("luz.set", _dano(i, ate_ms=60000)))["result"]["status"] == "ok"
             await mesa.andar(1.0)
         for i in (0, 2):
-            assert mesa.r2(i) == IMPACTO, f"o impacto não chegou ao controle {i}"
-            assert mesa.cor(i) == DANO, f"o dano não chegou ao controle {i}"
+            assert mesa.r2(i) == IMPACTO
+            assert mesa.cor(i) == DANO
         for i in (1, 3):
-            assert mesa.r2(i) == mesa.perfil(i), "a extensão tocou num controle que não pediu"
+            assert mesa.r2(i) == mesa.perfil(i)
             assert mesa.cor(i) == CORES[i]
         for i in (0, 2):
             await pedir("gatilho.set", {"uniq": UNIQS_E34[i], "lado": "direito", "modo": "Off"})
             await pedir("luz.set", {"uniq": UNIQS_E34[i], "rgb": [0, 0, 0]})
             await mesa.andar(1.0)
         for i in range(4):
-            assert mesa.r2(i) == mesa.perfil(i), f"o zero deixou o R2 {i} fora do perfil"
-            assert mesa.cor(i) == CORES[i], f"o zero deixou a barra do controle {i} no dano"
+            assert mesa.r2(i) == mesa.perfil(i)
+            assert mesa.cor(i) == CORES[i]
         assert mesa.backend._extensao_by_uniq == {}
-        assert all(
+        assert (all(
             (o.trigger_right, o.led) == (PERFIS[i], CORES[i])
             for i, u in enumerate(PLANOS) for o in [mesa.backend._desired_by_uniq[u]]
-        ), "a escrita da extensão entrou na camada de quem usa ou do perfil"
+        ))
         assert {dono for donos in mesa.backend._desired_owner_by_uniq.values()
                 for dono in donos.values()} == {"perfil"}
 
     _correr(tmp_path, monkeypatch, roteiro, transportes=transportes)
 
 
-def test_o_prazo_vencido_devolve_e_o_pedido_sem_prazo_vive_o_que_a_fonte_da(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
+def test_o_prazo_vencido_devolve_e_o_pedido_sem_prazo_vive_o_que_a_fonte_da(tmp_path, monkeypatch):
+    async def roteiro(mesa, pedir):
         await pedir("gatilho.set", _golpe(1, ate_ms=400))
         await pedir("luz.set", _dano(3, ate_ms=400))
         await mesa.andar(0.2)
         assert mesa.r2(1) == IMPACTO
         assert mesa.cor(3) == DANO
         await mesa.andar(0.3)
-        assert mesa.r2(1) == mesa.perfil(1), "o prazo venceu e o gatilho ficou no impacto"
-        assert mesa.cor(3) == CORES[3], "o prazo venceu e a barra ficou no dano"
+        assert mesa.r2(1) == mesa.perfil(1)
+        assert mesa.cor(3) == CORES[3]
         await pedir("luz.set", _dano(0))
         await mesa.andar(tv.VIDA_SEM_PRAZO_S - 0.5)
         assert mesa.cor(0) == DANO
         await mesa.andar(1.0)
-        assert mesa.cor(0) == CORES[0], "o pedido sem prazo sobreviveu à vida que a fonte dá"
+        assert mesa.cor(0) == CORES[0]
 
     _correr(tmp_path, monkeypatch, roteiro)
 
 
-def test_o_lado_que_vence_antes_devolve_mesmo_com_o_outro_lado_vivo(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
+def test_o_lado_que_vence_antes_devolve_mesmo_com_o_outro_lado_vivo(tmp_path, monkeypatch):
+    async def roteiro(mesa, pedir):
         await pedir("gatilho.set", _golpe(2, lado="esquerdo", ate_ms=300))
         await pedir("gatilho.set", _golpe(2, lado="direito", ate_ms=2000))
         await mesa.andar(0.1)
         assert (mesa.l2(2), mesa.r2(2)) == (IMPACTO, IMPACTO)
         await mesa.andar(0.4)
-        assert mesa.l2(2) == OFF, "o L2 venceu e ficou no impacto porque o R2 seguia vivo"
+        assert mesa.l2(2) == OFF
         assert mesa.r2(2) == IMPACTO
         await mesa.andar(2.0)
         assert mesa.r2(2) == mesa.perfil(2)
@@ -11182,10 +10669,8 @@ def test_o_lado_que_vence_antes_devolve_mesmo_com_o_outro_lado_vivo(
     _correr(tmp_path, monkeypatch, roteiro)
 
 
-def test_a_extensao_que_cai_devolve_o_que_tomou_de_cada_controle(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
+def test_a_extensao_que_cai_devolve_o_que_tomou_de_cada_controle(tmp_path, monkeypatch):
+    async def roteiro(mesa, pedir):
         for i in range(4):
             await pedir("gatilho.set", _golpe(i, ate_ms=60000))
             await pedir("luz.set", _dano(i, ate_ms=60000))
@@ -11194,18 +10679,18 @@ def test_a_extensao_que_cai_devolve_o_que_tomou_de_cada_controle(
         mesa.fonte.esquecer(EXT_E34)
         await mesa.andar(0.1)
         for i in range(4):
-            assert mesa.r2(i) == mesa.perfil(i), f"a extensão caiu e o R2 {i} ficou no impacto"
-            assert mesa.cor(i) == CORES[i], f"a extensão caiu e a barra {i} ficou no dano"
+            assert mesa.r2(i) == mesa.perfil(i)
+            assert mesa.cor(i) == CORES[i]
 
     _correr(tmp_path, monkeypatch, roteiro)
 
 
 @MESAS_E34
 def test_o_hotplug_nao_traz_o_valor_da_extensao_e_a_troca_de_transporte_atravessa(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-    transportes: tuple[ConnectionType, ...],
-) -> None:
-    async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
+    tmp_path, monkeypatch,
+    transportes,
+):
+    async def roteiro(mesa, pedir):
         for i in range(4):
             await pedir("gatilho.set", _golpe(i, ate_ms=60000))
             await pedir("luz.set", _dano(i, ate_ms=60000))
@@ -11214,25 +10699,25 @@ def test_o_hotplug_nao_traz_o_valor_da_extensao_e_a_troca_de_transporte_atravess
 
         saiu = MACS[1]
         mesa.backend._close_handles(keep={m for m in MACS if m != saiu})
-        assert PLANOS[1] not in mesa.backend._extensao_by_uniq, "a saída não levou a camada"
+        assert PLANOS[1] not in mesa.backend._extensao_by_uniq
         fios[saiu] = _handle(mesa.transportes[1])
         mesa.backend._reapply_desired(saiu, fios[saiu])
-        assert mesa.r2(1) == mesa.perfil(1), "o hotplug trouxe o impacto da extensão"
-        assert mesa.cor(1) == CORES[1], "o hotplug trouxe a cor do dano"
+        assert mesa.r2(1) == mesa.perfil(1)
+        assert mesa.cor(1) == CORES[1]
 
         radio_para_cabo = MACS[2]
         assert mesa.backend.iniciar_troca_de_transporte(PLANOS[2], motivo="teste")
         mesa.backend._close_handles(keep={m for m in MACS if m != radio_para_cabo})
-        assert PLANOS[2] in mesa.backend._extensao_by_uniq, "a troca de transporte virou saída"
+        assert PLANOS[2] in mesa.backend._extensao_by_uniq
         fios[radio_para_cabo] = _handle(CABO)
         fios[radio_para_cabo].connected = True
         mesa.backend._reapply_desired(radio_para_cabo, fios[radio_para_cabo])
-        assert (mesa.r2(2), mesa.cor(2)) == (IMPACTO, DANO), "a troca perdeu o que a extensão tem"
+        assert (mesa.r2(2), mesa.cor(2)) == (IMPACTO, DANO)
 
-        desfechos: list[str] = []
+        desfechos = []
         soltar = mesa.backend.release_extension_output_for_em_futuro
 
-        def anotar(uniq: str, campos: Any) -> Any:
+        def anotar(uniq, campos):
             futuro = soltar(uniq, campos)
             futuro.add_done_callback(lambda feito: desfechos.append(feito.result()))
             return futuro
@@ -11243,20 +10728,20 @@ def test_o_hotplug_nao_traz_o_valor_da_extensao_e_a_troca_de_transporte_atravess
         await mesa.andar(1.0)
         await mesa.andar(1.0)
         assert (mesa.r2(2), mesa.cor(2)) == (mesa.perfil(2), CORES[2])
-        assert desfechos.count("escreveu") == 2, f"devolveu em dobro ou não devolveu: {desfechos}"
-        assert (mesa.r2(0), mesa.cor(0)) == (IMPACTO, DANO), "a troca de outro tirou o do P1"
-        assert (mesa.r2(3), mesa.cor(3)) == (IMPACTO, DANO), "a troca de outro tirou o do P4"
+        assert desfechos.count("escreveu") == 2
+        assert (mesa.r2(0), mesa.cor(0)) == (IMPACTO, DANO)
+        assert (mesa.r2(3), mesa.cor(3)) == (IMPACTO, DANO)
 
         for destino in (CABO, RADIO):
             assert mesa.backend.iniciar_troca_de_transporte(PLANOS[3], motivo="teste")
             mesa.backend._close_handles(keep={m for m in MACS if m != MACS[3]})
             fios[MACS[3]] = _handle(destino)
             mesa.backend._reapply_desired(MACS[3], fios[MACS[3]])
-            assert (mesa.r2(3), mesa.cor(3)) == (IMPACTO, DANO), "ida e volta de fio perdeu o dano"
+            assert (mesa.r2(3), mesa.cor(3)) == (IMPACTO, DANO)
         assert PLANOS[3] in mesa.backend._extensao_by_uniq
         await pedir("gatilho.set", {"uniq": UNIQS_E34[3], "lado": "direito", "modo": "Off"})
         await mesa.andar(1.0)
-        assert mesa.r2(3) == mesa.perfil(3), "depois da volta ao rádio o impacto não foi devolvido"
+        assert mesa.r2(3) == mesa.perfil(3)
 
     _correr(tmp_path, monkeypatch, roteiro, transportes=transportes)
 
@@ -11265,11 +10750,9 @@ ADAPTADORES = {PLANOS[0]: "hci0", PLANOS[1]: "hci0", PLANOS[2]: "hci1", PLANOS[3
 
 
 def test_quatro_no_radio_em_tres_adaptadores_o_cabo_no_meio_e_a_volta_pelo_caminho_do_servico(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from hefesto_dualsense4unix.integrations import radio_da_mesa
-
-    async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
+    tmp_path, monkeypatch,
+):
+    async def roteiro(mesa, pedir):
         monkeypatch.setattr(radio_da_mesa, "adaptador_por_uniq", lambda uniqs: {
             u: ADAPTADORES.get(str(u).replace(":", "").lower(), "hci0") for u in uniqs})
         backend, fios = mesa.backend, mesa.backend._handles
@@ -11277,13 +10760,13 @@ def test_quatro_no_radio_em_tres_adaptadores_o_cabo_no_meio_e_a_volta_pelo_camin
             backend._aplicar_os_pisos_de_escrita_locked()
             backend._anotar_os_transportes_locked(list(fios.items()), {})
 
-        def chegar(i: int, transporte: ConnectionType) -> None:
+        def chegar(i, transporte):
             fios[MACS[i]] = _handle(transporte)
             with backend._io_lock:
                 backend._anotar_os_transportes_locked([(MACS[i], fios[MACS[i]])], {})
             backend._reapply_desired(MACS[i], fios[MACS[i]])
 
-        def sair(i: int) -> None:
+        def sair(i):
             backend._close_handles(keep={m for m in MACS if m != MACS[i]})
 
         for i in range(4):
@@ -11292,10 +10775,10 @@ def test_quatro_no_radio_em_tres_adaptadores_o_cabo_no_meio_e_a_volta_pelo_camin
             await pedir("luz.set", _dano(i, ate_ms=ate_ms))
         await mesa.andar(0.5)
         assert [(mesa.r2(i), mesa.cor(i)) for i in range(4)] == [(IMPACTO, DANO)] * 4
-        desfechos: dict[str, list[str]] = {}
+        desfechos = {}
         soltar = backend.release_extension_output_for_em_futuro
 
-        def contar(uniq: str, campos: Any) -> Any:
+        def contar(uniq, campos):
             futuro = soltar(uniq, campos)
             futuro.add_done_callback(
                 lambda feito: desfechos.setdefault(uniq, []).append(feito.result()))
@@ -11305,70 +10788,65 @@ def test_quatro_no_radio_em_tres_adaptadores_o_cabo_no_meio_e_a_volta_pelo_camin
 
         assert backend.iniciar_troca_de_transporte(PLANOS[2], motivo="o_cabo_chegou")
         sair(2)
-        assert PLANOS[2] in backend._extensao_by_uniq, "a troca de transporte virou saída"
+        assert PLANOS[2] in backend._extensao_by_uniq
         await mesa.andar(3.0)
-        assert desfechos.get(UNIQS_E34[2]) == ["registrado", "registrado"], desfechos
-        assert PLANOS[2] not in backend._extensao_by_uniq, "o prazo venceu fora da mesa e ficou"
+        assert desfechos.get(UNIQS_E34[2]) == ["registrado", "registrado"]
+        assert PLANOS[2] not in backend._extensao_by_uniq
         chegar(2, CABO)
-        assert (mesa.r2(2), mesa.cor(2)) == (mesa.perfil(2), CORES[2]), (
-            "o cabo trouxe o que venceu com o controle fora da mesa")
+        assert (mesa.r2(2), mesa.cor(2)) == (mesa.perfil(2), CORES[2])
 
         assert backend.iniciar_troca_de_transporte(PLANOS[3], motivo="o_cabo_chegou")
         sair(3)
         chegar(3, CABO)
-        assert (mesa.r2(3), mesa.cor(3)) == (IMPACTO, DANO), "o cabo perdeu o que a extensão tem"
+        assert (mesa.r2(3), mesa.cor(3)) == (IMPACTO, DANO)
         backend.cancelar_troca_de_transporte(PLANOS[3], motivo="a_folga_acabou")
         sair(3)
-        assert PLANOS[3] in backend._extensao_by_uniq, "o cabo que sai para o rádio virou saída"
+        assert PLANOS[3] in backend._extensao_by_uniq
         chegar(3, RADIO)
-        assert (mesa.r2(3), mesa.cor(3)) == (IMPACTO, DANO), "a volta ao rádio perdeu o dano"
+        assert (mesa.r2(3), mesa.cor(3)) == (IMPACTO, DANO)
         await pedir("gatilho.set", {"uniq": UNIQS_E34[3], "lado": "direito", "modo": "Off"})
         await pedir("luz.set", {"uniq": UNIQS_E34[3], "rgb": [0, 0, 0]})
         await mesa.andar(1.0)
         assert (mesa.r2(3), mesa.cor(3)) == (mesa.perfil(3), CORES[3])
-        assert desfechos[UNIQS_E34[3]].count("escreveu") == 2, f"devolveu em dobro: {desfechos}"
+        assert desfechos[UNIQS_E34[3]].count("escreveu") == 2
 
-        assert [(mesa.r2(i), mesa.cor(i)) for i in (0, 1)] == [(IMPACTO, DANO)] * 2, (
-            "a troca de outro mexeu no P1 ou no P2")
+        assert [(mesa.r2(i), mesa.cor(i)) for i in (0, 1)] == [(IMPACTO, DANO)] * 2
         mesa.fonte.esquecer(EXT_E34)
         await mesa.andar(0.1)
         for i in range(4):
-            assert (mesa.r2(i), mesa.cor(i)) == (mesa.perfil(i), CORES[i]), (
-                f"o controle {i} não voltou ao seu")
+            assert (mesa.r2(i), mesa.cor(i)) == (mesa.perfil(i), CORES[i])
         assert backend._extensao_by_uniq == {}
-        assert desfechos[UNIQS_E34[2]] == ["registrado", "registrado"], "o P3 devolveu de novo"
-        assert desfechos[UNIQS_E34[3]].count("escreveu") == 2, "a saída devolveu o P4 de novo"
+        assert desfechos[UNIQS_E34[2]] == ["registrado", "registrado"]
+        assert desfechos[UNIQS_E34[3]].count("escreveu") == 2
 
     _correr(tmp_path, monkeypatch, roteiro, transportes=(RADIO,) * 4)
 
 
 def test_o_gatilho_sem_efeito_no_perfil_volta_ao_off_e_soltar_duas_vezes_escreve_uma(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
+    tmp_path, monkeypatch,
+):
+    async def roteiro(mesa, pedir):
         mesa.backend.reset_profile_overrides({PLANOS[0]: OutputSpec(led=CORES[0])})
         await pedir("gatilho.set", _golpe(0, ate_ms=500))
         assert mesa.r2(0) == IMPACTO
-        chamadas: list[str] = []
+        chamadas = []
         original = mesa.backend._reset_trigger
         monkeypatch.setattr(
             type(mesa.backend), "_reset_trigger",
             staticmethod(lambda h, lado: (chamadas.append(lado), original(h, lado))[1]))
         await mesa.andar(0.6)
         await mesa.andar(0.6)
-        assert mesa.r2(0) == OFF, "o perfil sem efeito não devolveu o gatilho ao Off"
-        assert chamadas == ["right"], "o gatilho voltou ao Off mais de uma vez"
+        assert mesa.r2(0) == OFF
+        assert chamadas == ["right"]
         await pedir("gatilho.set", {"uniq": UNIQS_E34[0], "lado": "direito", "modo": "Off"})
         await mesa.andar(1.0)
-        assert chamadas == ["right"], "soltar o que já foi solto escreveu de novo"
+        assert chamadas == ["right"]
 
     _correr(tmp_path, monkeypatch, roteiro)
 
 
-def test_o_ipc_sem_a_camada_continua_no_perfil_de_quem_usa(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    async def roteiro(mesa: _Cena, _pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
+def test_o_ipc_sem_a_camada_continua_no_perfil_de_quem_usa(tmp_path, monkeypatch):
+    async def roteiro(mesa, _pedir):
         resposta = await mesa.servidor._handlers["led.set"]({"uniq": UNIQS_E34[0], "rgb": [1, 2, 3]})
         assert resposta["status"] == "ok"
         assert mesa.backend._extensao_by_uniq == {}
@@ -11378,11 +10856,8 @@ def test_o_ipc_sem_a_camada_continua_no_perfil_de_quem_usa(
 
 
 @MESAS_E34
-def test_os_quatro_juntos_cada_um_devolve_o_seu(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-    transportes: tuple[ConnectionType, ...],
-) -> None:
-    async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
+def test_os_quatro_juntos_cada_um_devolve_o_seu(tmp_path, monkeypatch, transportes):
+    async def roteiro(mesa, pedir):
         for i in (3, 1, 0, 2):
             await pedir("gatilho.set", _golpe(i, ate_ms=1000 + 200 * i))
             await mesa.andar(0.05)
@@ -11396,17 +10871,17 @@ def test_os_quatro_juntos_cada_um_devolve_o_seu(
                     restantes.discard(i)
                 else:
                     assert mesa.r2(i) == IMPACTO
-        assert restantes == set(), "um controle ficou no impacto depois do prazo"
+        assert restantes == set()
 
     _correr(tmp_path, monkeypatch, roteiro, transportes=transportes)
 
 
 @MESAS_E34
 def test_a_escrita_que_entra_na_camada_responde_que_a_porta_devolve(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-    transportes: tuple[ConnectionType, ...],
-) -> None:
-    async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
+    tmp_path, monkeypatch,
+    transportes,
+):
+    async def roteiro(mesa, pedir):
         for i in range(4):
             golpe = (await pedir("gatilho.set", _golpe(i, ate_ms=150)))["result"]
             dano = (await pedir("luz.set", _dano(i, ate_ms=400)))["result"]
@@ -11414,8 +10889,8 @@ def test_a_escrita_que_entra_na_camada_responde_que_a_porta_devolve(
             assert (dano["status"], dano.get("devolve")) == ("ok", True), i
         await mesa.andar(0.5)
         for i in range(4):
-            assert mesa.r2(i) == mesa.perfil(i), f"o prazo venceu sem o Off e o R2 {i} não voltou"
-            assert mesa.cor(i) == CORES[i], f"o prazo venceu e a barra {i} ficou no dano"
+            assert mesa.r2(i) == mesa.perfil(i)
+            assert mesa.cor(i) == CORES[i]
         solto = (await pedir("gatilho.set", {"uniq": UNIQS_E34[0], "lado": "direito",
                                              "modo": "Off"}))["result"]
         assert "devolve" not in solto
@@ -11438,21 +10913,21 @@ TOKEN = ag.ato_da_extensao(MOD_E35)
 PAGINA_E35 = RAIZ_E35 / "src/hefesto_dualsense4unix/interface/paginas/06-navegacao.html"
 
 
-def _bruto_e35(**extra: Any) -> dict[str, Any]:
+def _bruto_e35(**extra):
     return {"id": MOD_E35, "nome": "Luz da sala", "versao": "0.1", "api": ">=1,<3",  # (noqa-acento)
             "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["luz.py"]},
             "permissoes": ["gesto"], "gesto": {"rotulo": "Acender a luz"},  # (noqa-acento)
             **extra}
 
 
-def test_o_manifesto_aceita_o_gesto_com_a_permissao() -> None:
+def test_o_manifesto_aceita_o_gesto_com_a_permissao():
     m = Manifesto.model_validate(_bruto_e35())
     assert m.gesto is not None and m.gesto.rotulo == "Acender a luz"
     assert permissao_valida("gesto")
-    assert o_que_a_permissao_deixa("gesto") != "gesto", "a permissão nova não tem a frase do sim"
+    assert o_que_a_permissao_deixa("gesto") != "gesto"
 
 
-def _sem(campo: str) -> Any:
+def _sem(campo):
     return lambda d: d.pop(campo)
 
 
@@ -11468,17 +10943,17 @@ def _sem(campo: str) -> Any:
     (lambda d: d["gesto"].update(rotulo="A" * 31), "gesto.rotulo"),
     (lambda d: d["gesto"].update(combo=["ps", "cross"]), "gesto.combo"),
 ])
-def test_o_manifesto_torto_e_recusado(tmp_path: pathlib.Path, mexer: Any, frase: str) -> None:
+def test_o_manifesto_torto_e_recusado(tmp_path, mexer, frase):
     bruto = _bruto_e35()
     mexer(bruto)
     (tmp_path / "hefesto-mod.json").write_text(json.dumps(bruto), encoding="utf-8")
     with pytest.raises(ManifestoRecusadoError) as recusa:
         ler_manifesto(tmp_path)
-    assert frase in recusa.value.frase, recusa.value.frase
+    assert frase in recusa.value.frase
 
 
 @pytest.fixture
-def lar_e35(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[instalador.Lugares]:
+def lar_e35(tmp_path, monkeypatch):
     lg = instalador.Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
                             registro=tmp_path / "config" / "mods.json",
                             estado=tmp_path / "run" / "mods-estado.json")
@@ -11488,8 +10963,7 @@ def lar_e35(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Iterator
     a06._A_MAQUINA = None
 
 
-def _instalar_e35(lg: instalador.Lugares, mod_id: str = MOD_E35, *, ligada: bool = True,
-              aceitas: tuple[str, ...] = ("gesto",), **extra: Any) -> None:
+def _instalar_e35(lg, mod_id=MOD_E35, *, ligada=True, aceitas=("gesto",), **extra):
     pasta = lg.codigo / mod_id
     pasta.mkdir(parents=True, exist_ok=True)
     bruto = {**_bruto_e35(**extra), "id": mod_id}
@@ -11501,14 +10975,14 @@ def _instalar_e35(lg: instalador.Lugares, mod_id: str = MOD_E35, *, ligada: bool
     instalador.gravar_registro(lg.registro, registro)
 
 
-def _tirar(lg: instalador.Lugares, mod_id: str = MOD_E35) -> None:
+def _tirar(lg, mod_id=MOD_E35):
     registro = instalador.ler_registro(lg.registro)
     registro.pop(mod_id)
     instalador.gravar_registro(lg.registro, registro)
     shutil.rmtree(lg.codigo / mod_id)
 
 
-def _opcoes_da_lista(chave: str = "ps_l3") -> list[tuple[str, str, str]]:
+def _opcoes_da_lista(chave="ps_l3"):
     import pacotes
 
     ctx = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
@@ -11518,59 +10992,59 @@ def _opcoes_da_lista(chave: str = "ps_l3") -> list[tuple[str, str, str]]:
         r'<optgroup label="([^"]*)"><option value="([^"]*)">([^<]*)</option></optgroup>', miolo)]
 
 
-def test_o_ato_aparece_e_some_na_lista_da_06(lar_e35: instalador.Lugares) -> None:
+def test_o_ato_aparece_e_some_na_lista_da_06(lar_e35):
     assert _opcoes_da_lista() == []
     _instalar_e35(lar_e35)
     assert gestos_das_extensoes() == ({"mod": MOD_E35, "nome": "Luz da sala",
                                        "rotulo": "Acender a luz"},)
     for chave in ag.TODOS_OS_GESTOS:
         if chave != ag.GESTO_DO_PS:
-            assert _opcoes_da_lista(chave) == [("Luz da sala", TOKEN, "Acender a luz")], chave
+            assert _opcoes_da_lista(chave) == [("Luz da sala", TOKEN, "Acender a luz")]
     _instalar_e35(lar_e35, "outra", aceitas=())
-    assert [v for _g, v, _t in _opcoes_da_lista()] == [TOKEN], "sem o «sim», o gesto não vale"
+    assert [v for _g, v, _t in _opcoes_da_lista()] == [TOKEN]
     _instalar_e35(lar_e35, ligada=False)
-    assert _opcoes_da_lista() == [], "a desligada ainda oferece o gesto"
+    assert _opcoes_da_lista() == []
     _instalar_e35(lar_e35)
     assert _opcoes_da_lista() != []
     _tirar(lar_e35)
-    assert _opcoes_da_lista() == [], "a removida ainda oferece o gesto"
+    assert _opcoes_da_lista() == []
 
 
-def test_o_nome_e_o_rotulo_saem_escapados(lar_e35: instalador.Lugares) -> None:
+def test_o_nome_e_o_rotulo_saem_escapados(lar_e35):
     _instalar_e35(lar_e35, nome="Luz & <sala>", gesto={"rotulo": "Piscar & \"já\""})
     miolo = a06._blocos_dos_gestos()['select[data-gesto="acao-do-gesto"][data-linha="ps_l3"]']
-    assert '<optgroup label="Luz &amp; &lt;sala&gt;">' in miolo, miolo
-    assert ">Piscar &amp; \"já\"</option>" in miolo, miolo
+    assert '<optgroup label="Luz &amp; &lt;sala&gt;">' in miolo
+    assert ">Piscar &amp; \"já\"</option>" in miolo
     assert "<sala>" not in miolo
 
 
-def test_sem_extensao_a_lista_e_a_da_pagina_publicada() -> None:
+def test_sem_extensao_a_lista_e_a_da_pagina_publicada():
     doc = PAGINA_E35.read_text(encoding="utf-8")
     vistas = re.findall(r'<select\b[^>]*data-gesto="acao-do-gesto"[^>]*data-linha="([^"]+)"[^>]*>'
                         r"(.*?)</select>", doc, re.S)
     assert {c for c, _m in vistas} == set(ag.TODOS_OS_GESTOS) - {ag.GESTO_DO_PS}
     for chave, miolo in vistas:
-        assert a06.opcoes_da_lista_do_gesto(chave) == miolo.replace(" selected", ""), chave
+        assert a06.opcoes_da_lista_do_gesto(chave) == miolo.replace(" selected", "")
 
 
 class _PonteE35:
-    def __init__(self) -> None:
+    def __init__(self):
         self.declarados: list[dict[str, Any]] = []
 
-    def machine_declare(self, dados: dict[str, Any]) -> bool:
+    def machine_declare(self, dados):
         self.declarados.append(dados)
         return bool(mq.gravar_maquina(dados))
 
-    def escolher_arquivo(self, *_a: Any, **_k: Any) -> None:
+    def escolher_arquivo(self, *_a, **_k):
         raise AssertionError("o gesto da extensão abriu o seletor do script")
 
 
-def _clicar_e35(ponte: _PonteE35, chave: str, valor: str, rotulo: str = "Acender a luz") -> None:
+def _clicar_e35(ponte, chave, valor, rotulo="Acender a luz"):
     fn = getattr(a06.acao_do_gesto, "__wrapped__", a06.acao_do_gesto)
     fn(SimpleNamespace(state={}), {"linha": chave, "rotulo": rotulo, "valor": valor}, ponte)
 
 
-def test_escolher_o_ato_na_lista_grava_o_token(lar_e35: instalador.Lugares) -> None:
+def test_escolher_o_ato_na_lista_grava_o_token(lar_e35):
     _instalar_e35(lar_e35)
     ponte = _PonteE35()
     _clicar_e35(ponte, "ps_l3", TOKEN)
@@ -11582,29 +11056,29 @@ def test_escolher_o_ato_na_lista_grava_o_token(lar_e35: instalador.Lugares) -> N
         _clicar_e35(ponte, "ps_l3", ag.ato_da_extensao("ninguem"))
     with pytest.raises(ValueError):
         _clicar_e35(ponte, ag.GESTO_DO_PS, TOKEN)
-    assert len(ponte.declarados) == 1, "o ato de extensão fora da lista foi gravado"
+    assert len(ponte.declarados) == 1
 
 
-def test_a_extensao_desligada_volta_o_gesto_a_nada(lar_e35: instalador.Lugares) -> None:
+def test_a_extensao_desligada_volta_o_gesto_a_nada(lar_e35):
     _instalar_e35(lar_e35)
     assert mq.gravar_maquina({"gestos": {"ps_l3": {"faz": TOKEN}, "ps_cross": {"faz": TOKEN}}})
     maquina = mq.carregar_maquina()
     assert ag.tabela(maquina, {MOD_E35})["ps_l3"].faz == TOKEN
     assert ag.tabela(maquina, set())["ps_l3"].faz == ag.NADA
     assert ag.tabela(maquina, set())["ps_cross"].faz == ag.NADA
-    assert ag.tabela(maquina)["ps_l3"].faz == TOKEN, "sem a lista, a tabela guarda o gravado"
+    assert ag.tabela(maquina)["ps_l3"].faz == TOKEN
     a06._A_MAQUINA = None
     assert a06._o_que_os_gestos_fazem()[a06.PREFIXO_DO_GESTO + "ps_l3"] == TOKEN
     _instalar_e35(lar_e35, ligada=False)
     pintado = a06._o_que_os_gestos_fazem()
     assert pintado[a06.PREFIXO_DO_GESTO + "ps_l3"] == ag.rotulo(ag.NADA)
     assert pintado[a06.PREFIXO_DO_GESTO + "ps_cross"] == ag.rotulo(ag.NADA)
-    assert pintado[a06.PREFIXO_DA_VALIDADE + "ps_cross"] == "sim", "o gesto novo sumiu da tabela"
+    assert pintado[a06.PREFIXO_DA_VALIDADE + "ps_cross"] == "sim"
     _tirar(lar_e35)
     assert a06._o_que_os_gestos_fazem()[a06.PREFIXO_DO_GESTO + "ps_l3"] == ag.rotulo(ag.NADA)
 
 
-def test_a_maquina_guarda_so_o_ato_de_extensao_bem_formado() -> None:
+def test_a_maquina_guarda_so_o_ato_de_extensao_bem_formado():
     assert mq.MaquinaConfig.model_validate({"gestos": {"ps_l3": {"faz": TOKEN}}})
     prefixo = ag.PREFIXO_DA_EXTENSAO
     for torto in (prefixo, prefixo + "../x", prefixo + "Luz", prefixo + "a" * 33):
@@ -11618,14 +11092,14 @@ def test_a_maquina_guarda_so_o_ato_de_extensao_bem_formado() -> None:
     bruto["gestos"][ag.GESTO_DO_PS] = {"faz": TOKEN}
     caminho.write_text(json.dumps(bruto), encoding="utf-8")
     forjada = mq.carregar_maquina()
-    assert ag.tabela(forjada)[ag.GESTO_DO_PS].faz != TOKEN, "o PS sozinho tomou o ato forjado"
+    assert ag.tabela(forjada)[ag.GESTO_DO_PS].faz != TOKEN
     assert ag.tabela(forjada)["ps_l3"].faz == TOKEN
     assert ag.combos_ativos({"gestos": {"ps_cross": {"faz": TOKEN}}})["ps_cross"] == ("ps", "cross")
-    assert TOKEN not in ag.fabrica_da_maquina(None).values(), "o ato da extensão ganhou combo"
+    assert TOKEN not in ag.fabrica_da_maquina(None).values()
 
 
 @pytest.fixture
-def curto_e35() -> Iterator[pathlib.Path]:
+def curto_e35():
     base = "/var/tmp" if os.access("/var/tmp", os.W_OK) else None
     pasta = pathlib.Path(tempfile.mkdtemp(prefix="hg", dir=base))
     try:
@@ -11636,16 +11110,16 @@ def curto_e35() -> Iterator[pathlib.Path]:
 
 class _ExtensaoE35:
 
-    def __init__(self, caminho: pathlib.Path, ficha: str) -> None:
+    def __init__(self, caminho, ficha):
         self.sock = socket.socket(socket.AF_UNIX)
         self.sock.connect(str(caminho))
         self.arquivo = self.sock.makefile("rb")
         self.sock.sendall(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "mod.ola",
                                       "params": {"ficha": ficha}}).encode() + b"\n")
         resposta = json.loads(self.arquivo.readline())
-        assert "result" in resposta, resposta
+        assert "result" in resposta
 
-    def esperar_evento(self, segundos: float) -> dict[str, Any] | None:
+    def esperar_evento(self, segundos):
         self.sock.settimeout(segundos)
         try:
             linha = self.arquivo.readline()
@@ -11655,13 +11129,13 @@ class _ExtensaoE35:
             self.sock.settimeout(None)
         return json.loads(linha) if linha else None
 
-    def fechar(self) -> None:
+    def fechar(self):
         self.arquivo.close()
         self.sock.close()
 
 
-async def _porta_e35(curto_e35: pathlib.Path, permissoes: list[str]) -> Porta:
-    async def escritor(_metodo: str, _pedido: dict[str, Any]) -> Any:
+async def _porta_e35(curto_e35, permissoes):
+    async def escritor(_metodo, _pedido):
         return {"status": "ok"}
 
     porta = Porta(curto_e35 / "mods.sock", EventBus(), escritor=escritor,
@@ -11673,7 +11147,7 @@ async def _porta_e35(curto_e35: pathlib.Path, permissoes: list[str]) -> Porta:
     return porta
 
 
-def _segurar(mgr: Any, botoes: tuple[str, ...], de: str, t0: float) -> None:
+def _segurar(mgr, botoes, de, t0):
     mgr.observe(list(botoes), now=t0, de=de)
     mgr.observe(list(botoes), now=t0 + 0.2, de=de)
     mgr.observe([], now=t0 + 0.3, de=de)
@@ -11687,11 +11161,10 @@ MODOS = {
 
 
 @pytest.mark.parametrize("modo", list(MODOS))
-def test_o_aperto_de_cada_controle_chega_a_extensao(curto_e35: pathlib.Path, modo: str,
-                                                    lar_e35: instalador.Lugares) -> None:
+def test_o_aperto_de_cada_controle_chega_a_extensao(curto_e35, modo, lar_e35):
     _instalar_e35(lar_e35)
 
-    async def corrida() -> list[dict[str, Any]]:
+    async def corrida():
         porta = await _porta_e35(curto_e35, ["gesto"])
         luz = await asyncio.to_thread(_ExtensaoE35, curto_e35 / "mods.sock", "ficha-luz")
         outra = await asyncio.to_thread(_ExtensaoE35, curto_e35 / "mods.sock", "ficha-outra")
@@ -11700,15 +11173,15 @@ def test_o_aperto_de_cada_controle_chega_a_extensao(curto_e35: pathlib.Path, mod
         d._gamepad_device, d.config.gamepad_caminho = MODOS[modo]
         assert hotkey.ponte_atual(d) == modo
         hotkey.start_hotkey_manager(d)
-        chegados: list[dict[str, Any]] = []
+        chegados = []
         try:
             for i, (mac, _via, _n) in enumerate(CONTROLES):
                 _segurar(d._hotkey_manager, ("ps", "l3"), mac, t0=float(i))
                 chegou = await asyncio.to_thread(luz.esperar_evento, 2.0)
-                assert chegou is not None, f"o gesto do controle {mac} não chegou"
+                assert chegou is not None
                 chegados.append(chegou["params"])
             vazou = await asyncio.to_thread(outra.esperar_evento, 0.3)
-            assert vazou is None, f"a outra extensão recebeu o gesto: {vazou}"
+            assert vazou is None
         finally:
             luz.fechar()
             outra.fechar()
@@ -11719,11 +11192,11 @@ def test_o_aperto_de_cada_controle_chega_a_extensao(curto_e35: pathlib.Path, mod
     assert [c["nome"] for c in chegados] == [EVENTO_DO_GESTO] * 4
     assert [c["dados"] for c in chegados] == [
         {"mod": MOD_E35, "jogador": n, "transporte": via} for _mac, via, n in CONTROLES]
-    assert not any("aa:bb:cc" in json.dumps(c) for c in chegados), "o endereço saiu pela porta"
+    assert not any("aa:bb:cc" in json.dumps(c) for c in chegados)
 
 
-def test_sem_a_permissao_o_aperto_nao_chega(curto_e35: pathlib.Path) -> None:
-    async def corrida() -> None:
+def test_sem_a_permissao_o_aperto_nao_chega(curto_e35):
+    async def corrida():
         porta = await _porta_e35(curto_e35, ["ler:acessorios.gesto"])
         luz = await asyncio.to_thread(_ExtensaoE35, curto_e35 / "mods.sock", "ficha-luz")
         try:
@@ -11737,20 +11210,20 @@ def test_sem_a_permissao_o_aperto_nao_chega(curto_e35: pathlib.Path) -> None:
     asyncio.run(corrida())
 
 
-def test_sem_a_extensao_na_porta_o_gesto_nao_faz_nada(lar_e35: instalador.Lugares) -> None:
+def test_sem_a_extensao_na_porta_o_gesto_nao_faz_nada(lar_e35):
     _instalar_e35(lar_e35)
     d = _daemon_e35({"ps_l3": {"faz": TOKEN}})
     atos = hotkey._AtosDoGesto(d)
     assert atos.fazer("ps_l3", atos.escolha("ps_l3"), CONTROLES[1][0]) is None
     assert d.chamados == []
-    pedidos: list[tuple[str, Any, Any]] = []
+    pedidos = []
     d._mods_supervisor = SimpleNamespace(porta=SimpleNamespace(
         gesto=lambda mod, *, jogador, transporte: pedidos.append((mod, jogador, transporte))))
     atos.fazer("ps_l3", atos.escolha("ps_l3"), CONTROLES[1][0])
     assert pedidos == [(MOD_E35, 2, "bt")]
 
 
-def test_no_modo_nativo_o_ato_da_extensao_espera(lar_e35: instalador.Lugares) -> None:
+def test_no_modo_nativo_o_ato_da_extensao_espera(lar_e35):
     _instalar_e35(lar_e35)
     d = _daemon_e35({"ps_l3": {"faz": TOKEN}})
     d._mods_supervisor, pedidos = _porta_que_anota()
@@ -11758,21 +11231,20 @@ def test_no_modo_nativo_o_ato_da_extensao_espera(lar_e35: instalador.Lugares) ->
     d._native_mode = True
     for mac, _via, _n in CONTROLES:
         atos.fazer("ps_l3", atos.escolha("ps_l3"), mac)
-    assert pedidos == [], f"no Modo Nativo a porta recebeu {pedidos}"
+    assert pedidos == []
     d._native_mode = False
     atos.fazer("ps_l3", atos.escolha("ps_l3"), CONTROLES[3][0])
     assert pedidos == [MOD_E35]
 
 
-def _porta_que_anota() -> tuple[Any, list[str]]:
-    pedidos: list[str] = []
+def _porta_que_anota():
+    pedidos = []
     porta = SimpleNamespace(gesto=lambda mod, *, jogador, transporte: pedidos.append(mod) or True)
     return SimpleNamespace(porta=porta), pedidos
 
 
 @pytest.mark.parametrize("caso", ["ninguem", "desligada", "sem-o-sim", "sem-gesto"])
-def test_o_servico_so_atende_a_extensao_que_oferece_o_gesto(
-        lar_e35: instalador.Lugares, caso: str) -> None:
+def test_o_servico_so_atende_a_extensao_que_oferece_o_gesto(lar_e35, caso):
     _instalar_e35(lar_e35)
     if caso == "desligada":
         _instalar_e35(lar_e35, "outra", ligada=False)
@@ -11788,7 +11260,7 @@ def test_o_servico_so_atende_a_extensao_que_oferece_o_gesto(
     assert atos.resumo()["ps_l3"] == ag.NADA
     atos.fazer("ps_l3", atos.escolha("ps_l3"), CONTROLES[0][0])
     atos.fazer("ps_cross", atos.escolha("ps_cross"), CONTROLES[0][0])
-    assert pedidos == [MOD_E35], f"{caso}: a porta recebeu {pedidos}"
+    assert pedidos == [MOD_E35]
 
 
 VALOR = 0x5EED1234
@@ -11806,7 +11278,7 @@ for linha in sys.stdin:
 
 
 @pytest.fixture
-def filho() -> Iterator[tuple[subprocess.Popen[str], int, int]]:
+def filho():
     proc = subprocess.Popen([sys.executable, "-I", "-c", FILHO], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, text=True)
     assert proc.stdout is not None
@@ -11818,19 +11290,19 @@ def filho() -> Iterator[tuple[subprocess.Popen[str], int, int]]:
         proc.wait()
 
 
-def _mudar(proc: subprocess.Popen[str], valor: int) -> None:
+def _mudar(proc, valor):
     assert proc.stdin is not None and proc.stdout is not None
     proc.stdin.write(f"{valor}\n")
     proc.stdin.flush()
     assert proc.stdout.readline().strip() == "ok"
 
 
-def _entrada_e36(*cadeia: int, tipo: str = "i32") -> leitor.Entrada:
+def _entrada_e36(*cadeia, tipo="i32"):
     return leitor.entradas_da_receita(
         [dict(nome="vida", modulo="", cadeia_de_ponteiros=list(cadeia), tipo=tipo, hz=10)])[0]
 
 
-def test_o_leitor_publica_o_valor_declarado_de_um_filho(filho) -> None:
+def test_o_leitor_publica_o_valor_declarado_de_um_filho(filho):
     proc, valor, ponteiro = filho
     direto = leitor.Leitor(proc.pid, [_entrada_e36(valor)], chave_ligada=True,
                            relogio=lambda: 5.0).ler()
@@ -11838,22 +11310,21 @@ def test_o_leitor_publica_o_valor_declarado_de_um_filho(filho) -> None:
     assert leitor.ler_valor(proc.pid, _entrada_e36(ponteiro, 0)) == VALOR
 
 
-def test_um_processo_que_nao_e_descendente_e_recusado() -> None:
+def test_um_processo_que_nao_e_descendente_e_recusado():
     try:
         escopo = int(pathlib.Path("/proc/sys/kernel/yama/ptrace_scope").read_text())
     except (OSError, ValueError):
         pytest.skip("sem o Yama, o sistema não separa descendente de irmão")
     if escopo < 1:
         pytest.skip("ptrace_scope=0 deixa ler qualquer processo do mesmo usuário")
-    import os
 
     with pytest.raises(leitor.LeituraRecusadaError, match="não nasceu do leitor"):
         leitor.ler_bytes(os.getppid(), 0x400000, 4)
 
 
-def test_sem_a_chave_nenhuma_leitura_comeca(filho, monkeypatch) -> None:
+def test_sem_a_chave_nenhuma_leitura_comeca(filho, monkeypatch):
     proc, valor, _ = filho
-    lidas: list[int] = []
+    lidas = []
     monkeypatch.setattr(leitor, "ler_bytes", lambda *a: lidas.append(1) or b"\0" * 4)
     with pytest.raises(leitor.LeituraRecusadaError, match="desligada"):
         leitor.Leitor(proc.pid, [_entrada_e36(valor)], chave_ligada=False)
@@ -11862,7 +11333,7 @@ def test_sem_a_chave_nenhuma_leitura_comeca(filho, monkeypatch) -> None:
     assert lidas == []
 
 
-def test_o_buildid_fora_da_faixa_recusa_antes_de_ler(filho) -> None:
+def test_o_buildid_fora_da_faixa_recusa_antes_de_ler(filho):
     proc, valor, _ = filho
     with pytest.raises(leitor.LeituraRecusadaError, match="fora da faixa"):
         leitor.Leitor(proc.pid, [_entrada_e36(valor)], chave_ligada=True, buildid="900",
@@ -11871,7 +11342,7 @@ def test_o_buildid_fora_da_faixa_recusa_antes_de_ler(filho) -> None:
                   faixa={"min": 1000, "max": 2000})
 
 
-def test_a_receita_fora_da_forma_e_recusada() -> None:
+def test_a_receita_fora_da_forma_e_recusada():
     base = dict(nome="vida", modulo="", cadeia_de_ponteiros=[16], tipo="i32")
     for errada in ({**base, "hz": 31}, {**base, "tipo": "str"}, {**base, "nome": "Vida!"},
                    {**base, "cadeia_de_ponteiros": []},
@@ -11882,7 +11353,7 @@ def test_a_receita_fora_da_forma_e_recusada() -> None:
         leitor.entradas_da_receita([base, base])
 
 
-def test_a_varredura_devolve_contagem_e_token_e_o_endereco_so_quando_sobra_um(filho) -> None:
+def test_a_varredura_devolve_contagem_e_token_e_o_endereco_so_quando_sobra_um(filho):
     proc, valor, _ = filho
     caca = leitor.Varredura(proc.pid, "i32", chave_ligada=True, valor=VALOR)
     assert caca.contagem >= 1 and set(caca.resumo()) == {"token", "contagem"}
@@ -11897,14 +11368,14 @@ def test_a_varredura_devolve_contagem_e_token_e_o_endereco_so_quando_sobra_um(fi
         varios.endereco()
 
 
-def test_a_varredura_com_candidatos_de_mais_pede_um_valor(monkeypatch, filho) -> None:
+def test_a_varredura_com_candidatos_de_mais_pede_um_valor(monkeypatch, filho):
     proc, _, _ = filho
     monkeypatch.setattr(leitor, "CANDIDATOS_GUARDADOS", 10)
     with pytest.raises(leitor.LeituraRecusadaError, match="comece por um valor"):
         leitor.Varredura(proc.pid, "u8", chave_ligada=True)
 
 
-def test_a_varredura_com_valor_comum_de_mais_pede_outro_valor(monkeypatch, filho) -> None:
+def test_a_varredura_com_valor_comum_de_mais_pede_outro_valor(monkeypatch, filho):
     proc, _, _ = filho
     monkeypatch.setattr(leitor, "CANDIDATOS_GUARDADOS", 10)
     with pytest.raises(leitor.LeituraRecusadaError, match="valor menos comum"):
@@ -11913,7 +11384,7 @@ def test_a_varredura_com_valor_comum_de_mais_pede_outro_valor(monkeypatch, filho
     assert 1 <= caca.contagem <= 10
 
 
-def test_a_chave_nasce_desligada_e_o_anticheat_pede_o_aviso(tmp_path) -> None:
+def test_a_chave_nasce_desligada_e_o_anticheat_pede_o_aviso(tmp_path):
     chaves = leitor.ChavesDaMemoria(tmp_path / "chaves.json")
     assert not chaves.ligada("steam:1")
     with pytest.raises(leitor.AvisoDoAnticheatError, match="Easy Anti-Cheat"):
@@ -11925,7 +11396,7 @@ def test_a_chave_nasce_desligada_e_o_anticheat_pede_o_aviso(tmp_path) -> None:
     assert chaves.ligada("steam:2")
 
 
-def test_o_anticheat_se_acha_pelos_marcadores_da_pasta(tmp_path) -> None:
+def test_o_anticheat_se_acha_pelos_marcadores_da_pasta(tmp_path):
     (tmp_path / "jogo" / "EasyAntiCheat").mkdir(parents=True)
     (tmp_path / "limpo").mkdir()
     assert leitor.anticheat_do_jogo(tmp_path / "jogo") == "Easy Anti-Cheat"
@@ -11933,8 +11404,8 @@ def test_o_anticheat_se_acha_pelos_marcadores_da_pasta(tmp_path) -> None:
     assert leitor.anticheat_do_jogo(None) == ""
 
 
-def test_a_extensao_nao_consegue_gravar_a_chave(curto) -> None:
-    async def corrida() -> list[dict[str, Any]]:
+def test_a_extensao_nao_consegue_gravar_a_chave(curto):
+    async def corrida():
         porta = await _porta(curto, EventBus())
         ext = await _entrar(curto, "ficha-a", {"ligado": True})
         try:
@@ -11945,22 +11416,22 @@ def test_a_extensao_nao_consegue_gravar_a_chave(curto) -> None:
             await porta.parar()
 
     for resposta in asyncio.run(corrida()):
-        assert "error" in resposta and "result" not in resposta, resposta
+        assert "error" in resposta and "result" not in resposta
 
 
-def test_o_override_do_carregador_so_da_lista_fechada_e_com_a_chave() -> None:
+def test_o_override_do_carregador_so_da_lista_fechada_e_com_a_chave():
     assert override_do_carregador("ue4ss", chave_ligada=True) == "dwmapi=n,b"
     assert override_do_carregador("ue4ss", chave_ligada=False) == ""
     assert override_do_carregador("winmm", chave_ligada=True) == ""
 
 
-def test_a_permissao_e_o_topico_da_memoria() -> None:
+def test_a_permissao_e_o_topico_da_memoria():
     assert TOPICOS_DE_LEITURA["jogo.memoria"] == (leitor.TOPICO_DA_MEMORIA,)
     frase = o_que_a_permissao_deixa("ler:jogo.memoria")
     assert "chave da memória" in frase and frase != "ler:jogo.memoria"
 
 
-def test_o_leitor_e_pai_do_jogo_com_a_chave_ligada(curto) -> None:
+def test_o_leitor_e_pai_do_jogo_com_a_chave_ligada(curto):
     jogo = [sys.executable, "-I", "-c", "import os; print(os.getppid())"]
     argv = [sys.executable, "-m", "hefesto_dualsense4unix.integrations.leitor_do_estado",
             "--pai", "--", *jogo]
@@ -11983,27 +11454,25 @@ GOLPE = {"golpes": [[0, 1000, 60, 1.0]], "repete": False}
 
 
 class _Tocador(mesa_mod._Tocador):
-    def __init__(self) -> None:
+    def __init__(self):
         super().__init__()
         self.corpo: list[tuple[str, int]] = []
         self.nivel = (0, 0)
         self.dono = ""
         self.vivo = False
 
-    def levar(self, fraco: int, forte: int, **_kw: Any) -> None:
+    def levar(self, fraco, forte, **_kw):
         self.nivel = (fraco, forte)
 
-    def calar(self) -> None:
+    def calar(self):
         self.nivel = (0, 0)
 
-    def levar_o_corpo(
-        self, amostras: array[float], lado: str, *, sink: str, dono: str, fonte: str = ""
-    ) -> None:
+    def levar_o_corpo(self, amostras, lado, *, sink, dono, fonte=""):
         self.corpo.append((lado, len(amostras)))
 
 
 class _CenaE37:
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, **mesa: Any) -> None:
+    def __init__(self, monkeypatch, **mesa):
         monkeypatch.setattr(mesa_mod, "_Tocador", _Tocador)
         self.mesa = mesa_mod._Mesa(monkeypatch, **mesa)
         self.tocadores = cast("dict[str, _Tocador]", self.mesa.tocadores)
@@ -12012,53 +11481,49 @@ class _CenaE37:
         self.levar_o_rumble: list[tuple[str, int, int]] = []
         original = self.mesa.alto.levar_o_rumble
 
-        def espiar(uniq: str, fraco: int, forte: int, **kw: Any) -> bool:
+        def espiar(uniq, fraco, forte, **kw):
             self.levar_o_rumble.append((uniq, fraco, forte))
             return original(uniq, fraco, forte, **kw)
 
         monkeypatch.setattr(self.mesa.alto, "levar_o_rumble", espiar)
         self.fonte.registrar(EXT_E37, "golpe", tv.padrao_de(GOLPE))
 
-    def tocar(self, uniq: str, lado: str = tv.LADO_ESQUERDO, ate_s: float = 1.0) -> None:
+    def tocar(self, uniq, lado=tv.LADO_ESQUERDO, ate_s=1.0):
         assert self.fonte.tocar(EXT_E37, uniq, lado, "golpe", 1.0, None, 0.0, ate_s).vale
 
-    def andar(self, de: float, ate: float) -> None:
+    def andar(self, de, ate):
         t = de
         while t <= ate + 1e-9:
             self.fonte.andar(t)
             t += tv.INTERVALO_S
 
-    def motores(self, uniq: str) -> list[tuple[int, int]]:
+    def motores(self, uniq):
         return [(forte, fraco) for u, fraco, forte in self.mesa.backend.rumble if u == uniq]
 
-    def cede(self, uniq: str, cedendo: bool) -> None:
+    def cede(self, uniq, cedendo):
         alto = self.mesa.alto
         alto._vaga_da_ponte = MappingProxyType(
             {**alto._vaga_da_ponte, uniq: SimpleNamespace(cedendo=cedendo)})
 
 
-def _radio(monkeypatch: pytest.MonkeyPatch, **mesa: Any) -> _CenaE37:
+def _radio(monkeypatch, **mesa):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.RADIO_COM_PONTE}, **mesa)
     cena.cede(P[0], False)
     return cena
 
 
-def test_o_radio_que_passa_a_ceder_no_meio_do_toque_cai_no_motor(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_radio_que_passa_a_ceder_no_meio_do_toque_cai_no_motor(monkeypatch):
     cena = _radio(monkeypatch)
     cena.tocar(P[0])
     cena.andar(0.0, 0.2)
-    assert cena.tocadores[P[0]].corpo, "com fatia o toque vai pelo corpo"
+    assert cena.tocadores[P[0]].corpo
     assert not any(cena.motores(P[0]))
     cena.cede(P[0], True)
     cena.andar(0.3, 0.6)
-    assert (P[0], 0, 255) in cena.levar_o_rumble, "o rádio sem fatia deixou o toque mudo"
+    assert (P[0], 0, 255) in cena.levar_o_rumble
 
 
-def test_o_jogo_no_endpoint_cai_nos_lados_e_nunca_apaga_o_rumble_do_jogo(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_jogo_no_endpoint_cai_nos_lados_e_nunca_apaga_o_rumble_do_jogo(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     tocador = cena.tocadores[P[0]]
     cena.tocar(P[0], tv.LADO_DIREITO)
@@ -12067,19 +11532,17 @@ def test_o_jogo_no_endpoint_cai_nos_lados_e_nunca_apaga_o_rumble_do_jogo(
     assert corpo_antes and not tocador.lados
     cena.mesa.alto._aparelhos_com_jogo = frozenset({cena.mesa.alto._aparelho_de[P[0]]})
     cena.andar(0.2, 0.5)
-    assert len(tocador.corpo) == corpo_antes, "o corpo seguiu tocando por cima do jogo"
-    assert (0, 255) in tocador.lados, "o toque da extensão sumiu com o jogo no endpoint"
-    assert cena.levar_o_rumble == [], "caiu por levar_o_rumble e apagou o rumble do jogo"
+    assert len(tocador.corpo) == corpo_antes
+    assert (0, 255) in tocador.lados
+    assert cena.levar_o_rumble == []
     assert not any(cena.motores(P[0]))
     cena.mesa.alto._aparelhos_com_jogo = frozenset()
     cena.andar(0.6, 0.7)
-    assert tocador.lados[-1] == (0, 0), "o jogo saiu do endpoint e o nível dos lados ficou"
-    assert len(tocador.corpo) > corpo_antes, "o toque não voltou ao corpo"
+    assert tocador.lados[-1] == (0, 0)
+    assert len(tocador.corpo) > corpo_antes
 
 
-def test_ao_fim_do_toque_o_nivel_dos_lados_volta_a_zero_e_o_outro_lado_segue(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_ao_fim_do_toque_o_nivel_dos_lados_volta_a_zero_e_o_outro_lado_segue(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     tocador = cena.tocadores[P[0]]
     cena.mesa.alto._aparelhos_com_jogo = frozenset({cena.mesa.alto._aparelho_de[P[0]]})
@@ -12088,14 +11551,12 @@ def test_ao_fim_do_toque_o_nivel_dos_lados_volta_a_zero_e_o_outro_lado_segue(
     cena.andar(0.0, 0.2)
     assert tocador.lados[-1] == (255, 255)
     cena.andar(0.3, 0.5)
-    assert tocador.lados[-1] == (0, 255), "o lado que acabou segurou o outro, ou ficou preso"
+    assert tocador.lados[-1] == (0, 255)
     cena.andar(0.6, 1.2)
-    assert tocador.lados[-1] == (0, 0), "o motor ficou preso depois do último toque"
+    assert tocador.lados[-1] == (0, 0)
 
 
-def test_o_toque_nos_lados_soma_ao_padrao_do_gatilho_e_nao_o_apaga(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_toque_nos_lados_soma_ao_padrao_do_gatilho_e_nao_o_apaga(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     tocador = cena.tocadores[P[0]]
     cena.mesa.alto._aparelhos_com_jogo = frozenset({cena.mesa.alto._aparelho_de[P[0]]})
@@ -12103,17 +11564,15 @@ def test_o_toque_nos_lados_soma_ao_padrao_do_gatilho_e_nao_o_apaga(
     cena.tocar(P[0], tv.LADO_DIREITO, ate_s=0.3)
     gatilho(P[0], 0, 120)
     cena.andar(0.0, 0.2)
-    assert tocador.lados[-1] == (120, 255), "o toque apagou o padrão do gatilho, ou o contrário"
+    assert tocador.lados[-1] == (120, 255)
     cena.andar(0.3, 0.5)
-    assert tocador.lados[-1] == (120, 0), "o fim do toque calou o padrão do gatilho"
+    assert tocador.lados[-1] == (120, 0)
     gatilho(P[0], 0, 0)
     assert tocador.lados[-1] == (0, 0)
 
 
 @pytest.mark.parametrize("quando", ["forca_zero", "nativo"])
-def test_forca_zero_e_modo_nativo_nao_caem_em_nenhum_caminho(
-    monkeypatch: pytest.MonkeyPatch, quando: str,
-) -> None:
+def test_forca_zero_e_modo_nativo_nao_caem_em_nenhum_caminho(monkeypatch, quando):
     nativo = quando == "nativo"
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO},
                  chip=mesa_mod.NATIVO if nativo else mesa_mod.SONY,
@@ -12129,15 +11588,13 @@ def test_forca_zero_e_modo_nativo_nao_caem_em_nenhum_caminho(
     assert not any(cena.motores(P[0])) and cena.levar_o_rumble == []
 
 
-def _haptica_do_jogo(cena: _CenaE37, *uniqs: str) -> None:
+def _haptica_do_jogo(cena, *uniqs):
     alto = cena.mesa.alto
     marcas = frozenset(alto._aparelho_de[u] for u in uniqs)
     alto._aparelhos_com_jogo = alto._aparelhos_com_haptica_do_jogo = marcas
 
 
-def test_o_jogo_com_haptica_propria_cala_o_toque_da_extensao_so_no_controle_dele(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_jogo_com_haptica_propria_cala_o_toque_da_extensao_so_no_controle_dele(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.RADIO_COM_PONTE})
     cena.cede(P[1], False)
     meu, outro = cena.tocadores[P[0]], cena.tocadores[P[1]]
@@ -12148,30 +11605,28 @@ def test_o_jogo_com_haptica_propria_cala_o_toque_da_extensao_so_no_controle_dele
     corpo_antes, outro_antes = len(meu.corpo), len(outro.corpo)
     _haptica_do_jogo(cena, P[0])
     cena.andar(0.2, 0.5)
-    assert len(meu.corpo) == corpo_antes, "o toque da extensão somou à háptica do jogo"
-    assert not any(meu.lados), "o toque caiu nos lados por cima da háptica do jogo"
+    assert len(meu.corpo) == corpo_antes
+    assert not any(meu.lados)
     assert cena.levar_o_rumble == [] and not any(cena.motores(P[0]))
-    assert len(outro.corpo) > outro_antes, "o jogo de um controle calou o toque do outro"
+    assert len(outro.corpo) > outro_antes
     recusa = cena.fonte.tocar(EXT_E37, P[0], tv.LADO_ESQUERDO, "golpe", 1.0, None, 0.6, 1.0)
     assert (recusa.vale, recusa.motivo) == (False, tv.MOTIVO_HAPTICA_DO_JOGO)
     _haptica_do_jogo(cena)
     cena.tocar(P[0], tv.LADO_DIREITO)
     cena.andar(0.6, 0.8)
-    assert len(meu.corpo) > corpo_antes, "o fluxo do jogo saiu e o toque não voltou"
+    assert len(meu.corpo) > corpo_antes
 
 
-def test_a_vibracao_da_extensao_cede_a_haptica_do_jogo_e_solta_o_que_ja_vibrava(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_vibracao_da_extensao_cede_a_haptica_do_jogo_e_solta_o_que_ja_vibrava(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.CABO})
-    devolvidos: list[str] = []
+    devolvidos = []
     assert cena.fonte.pedir(EXT_E37, "vibracao", P[0], {tv.LADO_ESQUERDO: 0.8}, 0.0, ate_s=60.0,
                             ao_vencer=lambda: devolvidos.append(P[0])).vale
     _haptica_do_jogo(cena, P[0])
     cena.fonte.andar(0.1)
-    assert devolvidos == [P[0]], "a vibração pedida antes do jogo seguiu por cima da dele"
+    assert devolvidos == [P[0]]
 
-    async def roteiro(pedir: Any) -> list[dict[str, Any]]:
+    async def roteiro(pedir):
         return [await pedir("vibracao.set", {"uniq": u, "fraco": 0, "forte": 200}) for u in P[:2]]
 
     recusada, aceita = _pela_porta(cena.fonte, roteiro, ["escrever:vibracao"])
@@ -12180,23 +11635,20 @@ def test_a_vibracao_da_extensao_cede_a_haptica_do_jogo_e_solta_o_que_ja_vibrava(
     assert aceita["result"] == {"status": "ok"}
 
 
-def _quatro(monkeypatch: pytest.MonkeyPatch) -> _CenaE37:
+def _quatro(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={
         P[0]: mesa_mod.CABO, P[1]: mesa_mod.CABO, P[2]: mesa_mod.RADIO_COM_PONTE,
         P[3]: mesa_mod.CABO}, familias={P[3]: mesa_mod.PRO})
-    monkeypatch.setattr(
-        ganho_da_haptica.GANHO, "pct", lambda uniq: 0 if uniq == P[1] else 80)
+    monkeypatch.setattr(ganho_da_haptica.GANHO, "pct", lambda uniq: 0 if uniq == P[1] else 80)
     cena.cede(P[2], False)
     return cena
 
 
-def test_a_resposta_do_corpo_ligar_diz_o_desfecho_de_cada_controle(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_resposta_do_corpo_ligar_diz_o_desfecho_de_cada_controle(monkeypatch):
     cena = _quatro(monkeypatch)
     cena.cede(P[2], True)
 
-    async def roteiro(pedir: Any) -> list[dict[str, Any]]:
+    async def roteiro(pedir):
         return [(await pedir("corpo.ligar", {"uniq": u, "som_no_corpo": 0.5, "ate_ms": 500}))
                 ["result"] for u in P]
 
@@ -12209,16 +11661,13 @@ def test_a_resposta_do_corpo_ligar_diz_o_desfecho_de_cada_controle(
     ]
 
 
-def test_o_jogo_no_endpoint_e_o_controle_sem_aparelho_chegam_na_resposta(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_jogo_no_endpoint_e_o_controle_sem_aparelho_chegam_na_resposta(monkeypatch):
     cena = _quatro(monkeypatch)
     alto = cena.mesa.alto
     alto._aparelhos_com_jogo = frozenset({alto._aparelho_de[P[0]]})
-    alto._aparelho_de = MappingProxyType(
-        {u: m for u, m in alto._aparelho_de.items() if u != P[2]})
+    alto._aparelho_de = MappingProxyType({u: m for u, m in alto._aparelho_de.items() if u != P[2]})
 
-    async def roteiro(pedir: Any) -> list[dict[str, Any]]:
+    async def roteiro(pedir):
         return [(await pedir("corpo.ligar", {"uniq": u, "som_no_corpo": 0.5, "ate_ms": 500}))
                 ["result"] for u in (P[0], P[2])] + [
             await pedir("corpo.ligar", {"uniq": P[0], "gatilhos": {"tipo": "tranco", "forca": 0.5},
@@ -12227,10 +11676,10 @@ def test_o_jogo_no_endpoint_e_o_controle_sem_aparelho_chegam_na_resposta(
     jogo, sem_aparelho, so_gatilhos = _pela_porta(cena.fonte, roteiro, ["escrever:corpo"])
     assert jogo == {"status": "ok", "corpo": "cedeu", "motivo": "jogo_no_endpoint"}
     assert sem_aparelho == {"status": "ok", "corpo": "cedeu", "motivo": "sem_aparelho"}
-    assert so_gatilhos["result"] == {"status": "ok"}, "sem Som no corpo pedido não há desfecho"
+    assert so_gatilhos["result"] == {"status": "ok"}
 
 
-def test_os_quatro_juntos_cada_um_cai_pelo_seu_caminho(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_os_quatro_juntos_cada_um_cai_pelo_seu_caminho(monkeypatch):
     cena = _quatro(monkeypatch)
     for uniq in P:
         cena.tocar(uniq)
@@ -12239,44 +11688,33 @@ def test_os_quatro_juntos_cada_um_cai_pelo_seu_caminho(monkeypatch: pytest.Monke
     cena.andar(0.3, 0.5)
     t = cena.tocadores
     assert t[P[0]].corpo and not any(cena.motores(P[0]))
-    assert not t[P[1]].corpo and not any(cena.motores(P[1])), "a Força 0 caiu no motor"
+    assert not t[P[1]].corpo and not any(cena.motores(P[1]))
     assert (P[2], 0, 255) in cena.levar_o_rumble
-    assert not any(cena.motores(P[3])), "o Pro não tem corpo e não leva a queda"
+    assert not any(cena.motores(P[3]))
 
 
-class _RelogioE37:
-    def __init__(self) -> None:
-        self.agora = 100.0
-
-    def __call__(self) -> float:
-        return self.agora
-
-
-def _chave_e37(uniq: str | None) -> str:
+def _chave_e37(uniq):
     return norm_mac(uniq or "") or ""
 
 
 class _Caixa:
-    def __init__(self, estado: dict[str, dict[str, Any]]) -> None:
+    def __init__(self, estado):
         self.estado = {_chave_e37(u): dict(e) for u, e in estado.items()}
         self.escritas: list[tuple[str, int, bool]] = []
         self.soltas: list[str] = []
         self.fora: set[str] = set()
 
-    def de(self, uniq: str) -> dict[str, Any]:
+    def de(self, uniq):
         return self.estado[_chave_e37(uniq)]
 
-    def poe(self, uniq: str, estado: dict[str, Any]) -> None:
+    def poe(self, uniq, estado):
         self.estado[_chave_e37(uniq)] = estado
 
-    def speaker_state_for(self, uniq: str | None = None) -> dict[str, Any] | None:
+    def speaker_state_for(self, uniq=None):
         achado = None if _chave_e37(uniq) in self.fora else self.estado.get(_chave_e37(uniq))
         return None if achado is None else dict(achado)
 
-    def set_speaker_volume(
-        self, volume: int | None = None, *, muted: bool | None = None, uniq: str | None = None,
-        rota: int | None = None,
-    ) -> bool:
+    def set_speaker_volume(self, volume=None, *, muted=None, uniq=None, rota=None):
         assert uniq is not None and volume is not None
         if _chave_e37(uniq) in self.fora:
             return False
@@ -12284,47 +11722,41 @@ class _Caixa:
         self.escritas.append((_chave_e37(uniq), volume, bool(muted)))
         return True
 
-    def release_speaker_volume(self, *, uniq: str | None = None) -> bool:
+    def release_speaker_volume(self, *, uniq=None):
         assert uniq is not None
         self.estado.pop(_chave_e37(uniq), None)
         self.soltas.append(_chave_e37(uniq))
         return True
 
 
-def _com_caixa(
-    monkeypatch: pytest.MonkeyPatch, cena: _CenaE37, estado: dict[str, dict[str, Any]],
-) -> tuple[_Caixa, _RelogioE37]:
+def _com_caixa(monkeypatch, cena, estado):
     caixa = _Caixa(estado)
     for nome in ("speaker_state_for", "set_speaker_volume", "release_speaker_volume"):
         monkeypatch.setattr(cena.mesa.backend, nome, getattr(caixa, nome), raising=False)
-    relogio = _RelogioE37()
+    relogio = _RelogioE34()
     cena.fonte.relogio = relogio
     return caixa, relogio
 
 
-def _pedir_e37(cena: _CenaE37, uniq: str, ate_ms: int = 2000, **pedido: Any) -> None:
+def _pedir_e37(cena, uniq, ate_ms=2000, **pedido):
     cena.fonte.alto_falante.pedir(
         tv.PREFIXO_DA_EXTENSAO + "baixinho", uniq, tv.PedidoDoAltoFalante(**pedido), ate_ms)
     cena.fonte.andar(0.0)
 
 
-def test_a_fonte_pedida_vale_por_cima_da_da_tela_e_solta_sem_apagar_a_da_tela(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_fonte_pedida_vale_por_cima_da_da_tela_e_solta_sem_apagar_a_da_tela(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     _com_caixa(monkeypatch, cena, {})
     alto = cena.mesa.alto
     assert alto.escolher_a_fonte(P[0], "mix")
     _pedir_e37(cena, P[0], fonte=tv.FONTE_JOGO)
-    assert alto.fonte_escolhida(P[0]) == "sfx", "o pedido da extensão não valeu"
+    assert alto.fonte_escolhida(P[0]) == "sfx"
     _pedir_e37(cena, P[0])
-    assert alto.fonte_escolhida(P[0]) == "mix", "o pedido solto apagou a escolha da tela"
+    assert alto.fonte_escolhida(P[0]) == "mix"
     assert alto._fonte_viva[P[0].replace(":", "")] == "mix"
 
 
-def test_o_volume_pedido_volta_ao_que_estava_ao_soltar_ao_vencer_o_prazo_e_na_saida(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_volume_pedido_volta_ao_que_estava_ao_soltar_ao_vencer_o_prazo_e_na_saida(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.CABO,
                                         P[2]: mesa_mod.CABO})
     caixa, relogio = _com_caixa(monkeypatch, cena, {
@@ -12333,20 +11765,20 @@ def test_o_volume_pedido_volta_ao_que_estava_ao_soltar_ao_vencer_o_prazo_e_na_sa
     for uniq in P[:3]:
         _pedir_e37(cena, uniq, volume=0.2, fonte=tv.FONTE_JOGO)
     assert [caixa.de(u)["volume"] for u in P[:3]] == [51, 51, 51]
-    assert not cena.fonte.ociosa(), "o laço repousou com pedido de alto-falante vivo"
+    assert not cena.fonte.ociosa()
     _pedir_e37(cena, P[0])
     relogio.agora += 3.0
     cena.fonte.andar(1.0)
     cena.fonte.esquecer(tv.PREFIXO_DA_EXTENSAO + "baixinho")
     cena.fonte.andar(2.0)
-    assert [caixa.de(u) for u in P[:3]] == [
+    assert ([caixa.de(u) for u in P[:3]] == [
         {"volume": 255, "muted": False}, {"volume": 200, "muted": False},
-        {"volume": 90, "muted": True}], "o volume ficou preso"
+        {"volume": 90, "muted": True}])
     assert caixa.soltas == []
-    assert cena.fonte.ociosa(), "o laço não repousou depois de soltar tudo"
+    assert cena.fonte.ociosa()
 
 
-def test_o_volume_que_a_tela_mexeu_no_meio_do_pedido_fica(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_volume_que_a_tela_mexeu_no_meio_do_pedido_fica(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.CABO})
     caixa, _ = _com_caixa(monkeypatch, cena, {
         P[0]: {"volume": 255, "muted": False}, P[1]: {"volume": 255, "muted": False}})
@@ -12356,13 +11788,11 @@ def test_o_volume_que_a_tela_mexeu_no_meio_do_pedido_fica(monkeypatch: pytest.Mo
     caixa.poe(P[1], {"volume": 51, "muted": True})
     _pedir_e37(cena, P[0])
     _pedir_e37(cena, P[1])
-    assert caixa.de(P[0]) == {"volume": 130, "muted": False}, "desfez o volume da tela"
-    assert caixa.de(P[1]) == {"volume": 51, "muted": True}, "desmutou o que a tela mutou"
+    assert caixa.de(P[0]) == {"volume": 130, "muted": False}
+    assert caixa.de(P[1]) == {"volume": 51, "muted": True}
 
 
-def test_o_controle_sem_volume_conhecido_devolve_a_posse_ao_soltar(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_controle_sem_volume_conhecido_devolve_a_posse_ao_soltar(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     caixa, _ = _com_caixa(monkeypatch, cena, {})
     _pedir_e37(cena, P[0], volume=0.5)
@@ -12372,8 +11802,8 @@ def test_o_controle_sem_volume_conhecido_devolve_a_posse_ao_soltar(
 
 
 def test_duas_extensoes_no_mesmo_controle_valem_a_fonte_mais_larga_e_o_volume_mais_alto(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+    monkeypatch,
+):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     caixa, _ = _com_caixa(monkeypatch, cena, {P[0]: {"volume": 255, "muted": False}})
     a, b = tv.PREFIXO_DA_EXTENSAO + "a", tv.PREFIXO_DA_EXTENSAO + "b"
@@ -12389,13 +11819,11 @@ def test_duas_extensoes_no_mesmo_controle_valem_a_fonte_mais_larga_e_o_volume_ma
     assert caixa.de(P[0])["volume"] == 255
 
 
-def test_quatro_controles_cada_um_com_o_seu_pedido_e_o_pro_cede_sem_endpoint(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_quatro_controles_cada_um_com_o_seu_pedido_e_o_pro_cede_sem_endpoint(monkeypatch):
     cena = _quatro(monkeypatch)
     caixa, _ = _com_caixa(monkeypatch, cena, {u: {"volume": 255, "muted": False} for u in P})
 
-    async def roteiro(pedir: Any) -> list[Any]:
+    async def roteiro(pedir):
         respostas = [await pedir("alto_falante.ligar", {
             "uniq": u, "fonte": "tudo" if i % 2 else "jogo", "volume": 0.1 * (i + 1),
             "ate_ms": 2000})for i, u in enumerate(P)]
@@ -12408,23 +11836,20 @@ def test_quatro_controles_cada_um_com_o_seu_pedido_e_o_pro_cede_sem_endpoint(
         {"status": "ok", "alto_falante": "valendo"}, {"status": "ok", "alto_falante": "valendo"},
         {"status": "ok", "alto_falante": "valendo"},
         {"status": "ok", "alto_falante": "cedeu", "motivo": "sem_endpoint"}]
-    assert [estado[u]["volume"] for u in P] == [26, 51, 77, 255], "o Pro não tem alto-falante nosso"
+    assert [estado[u]["volume"] for u in P] == [26, 51, 77, 255]
     assert cena.mesa.alto._fonte_pedida.keys() == {_chave_e37(u) for u in P[:3]}
     assert [cena.mesa.alto.fonte_escolhida(u) for u in P[:3]] == ["sfx", "mix", "sfx"]
     cena.fonte.andar(1.0)
-    assert [caixa.de(u)["volume"] for u in P] == [255, 255, 255, 255], (
-        "a porta fechou e a extensão saiu: o volume tinha de voltar")
+    assert [caixa.de(u)["volume"] for u in P] == [255, 255, 255, 255]
     assert [cena.mesa.alto.fonte_escolhida(u) for u in P[:3]] == ["sfx"] * 3
 
 
-def test_a_porta_recusa_sem_permissao_no_nativo_e_com_pedido_torto(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_porta_recusa_sem_permissao_no_nativo_e_com_pedido_torto(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO}, chip=mesa_mod.NATIVO)
     _com_caixa(monkeypatch, cena, {P[0]: {"volume": 255, "muted": False}})
     pedido = {"uniq": P[0], "volume": 0.5, "ate_ms": 500}
 
-    async def roteiro(pedir: Any) -> list[dict[str, Any]]:
+    async def roteiro(pedir):
         return [await pedir("alto_falante.ligar", pedido),
                 await pedir("alto_falante.ligar", {**pedido, "fonte": "mix"}),
                 await pedir("alto_falante.ligar", {"uniq": P[0], "volume": 0.5})]
@@ -12433,7 +11858,7 @@ def test_a_porta_recusa_sem_permissao_no_nativo_e_com_pedido_torto(
     assert nativo["error"]["code"] == CODE_O_JOGO_ESCREVE
     assert [torta["error"]["code"], sem_prazo["error"]["code"]] == [CODE_INVALID_PARAMS] * 2
 
-    async def sem_a_permissao(pedir: Any) -> list[dict[str, Any]]:
+    async def sem_a_permissao(pedir):
         return [await pedir("alto_falante.ligar", pedido)]
 
     (recusa,) = _pela_porta(cena.fonte, sem_a_permissao, ["escrever:corpo"])
@@ -12441,13 +11866,11 @@ def test_a_porta_recusa_sem_permissao_no_nativo_e_com_pedido_torto(
     assert not cena.fonte.alto_falante.em_curso()
 
 
-def test_o_volume_fora_de_zero_a_um_e_a_fonte_torta_recusam_com_a_frase(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_volume_fora_de_zero_a_um_e_a_fonte_torta_recusam_com_a_frase(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     _com_caixa(monkeypatch, cena, {P[0]: {"volume": 255, "muted": False}})
 
-    async def roteiro(pedir: Any) -> list[dict[str, Any]]:
+    async def roteiro(pedir):
         base = {"uniq": P[0], "ate_ms": 500}
         return [await pedir("alto_falante.ligar", {**base, "volume": 2}),
                 await pedir("alto_falante.ligar", {**base, "fonte": "mix"}),
@@ -12458,33 +11881,28 @@ def test_o_volume_fora_de_zero_a_um_e_a_fonte_torta_recusam_com_a_frase(
     assert "volume" in alto["error"]["message"] and "jogo ou tudo" in torta["error"]["message"]
 
 
-def test_a_permissao_nova_tem_frase_para_quem_instala() -> None:
+def test_a_permissao_nova_tem_frase_para_quem_instala():
     assert permissao_valida("escrever:alto_falante")
     assert o_que_a_permissao_deixa("escrever:alto_falante") != "escrever:alto_falante"
 
 
-def test_o_controle_sem_aparelho_cede_sem_aparelho_e_nada_se_escreve(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_controle_sem_aparelho_cede_sem_aparelho_e_nada_se_escreve(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO})
     caixa, _ = _com_caixa(monkeypatch, cena, {P[0]: {"volume": 255, "muted": False}})
     alto = cena.mesa.alto
     alto._aparelho_de = MappingProxyType({})
 
-    async def roteiro(pedir: Any) -> list[Any]:
+    async def roteiro(pedir):
         resposta = await pedir("alto_falante.ligar", {"uniq": P[0], "volume": 0.1, "ate_ms": 500})
         cena.fonte.andar(0.0)
         return [resposta, caixa.escritas]
 
     resposta, escritas = _pela_porta(cena.fonte, roteiro, ["escrever:alto_falante"])
-    assert resposta["result"] == {
-        "status": "ok", "alto_falante": "cedeu", "motivo": "sem_aparelho"}
+    assert resposta["result"] == {"status": "ok", "alto_falante": "cedeu", "motivo": "sem_aparelho"}
     assert escritas == []
 
 
-def test_o_volume_zero_da_extensao_volta_ao_que_estava_ao_soltar(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_volume_zero_da_extensao_volta_ao_que_estava_ao_soltar(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.RADIO_COM_PONTE})
     cena.cede(P[1], False)
     caixa, _ = _com_caixa(monkeypatch, cena, {
@@ -12494,14 +11912,11 @@ def test_o_volume_zero_da_extensao_volta_ao_que_estava_ao_soltar(
     assert [caixa.de(u) for u in P[:2]] == [{"volume": 0, "muted": True}] * 2
     for uniq in P[:2]:
         _pedir_e37(cena, uniq)
-    assert [caixa.de(u) for u in P[:2]] == [
-        {"volume": 200, "muted": False}, {"volume": 90, "muted": True}], (
-        "o volume 0 da extensão ficou preso depois de soltar")
+    assert ([caixa.de(u) for u in P[:2]] == [
+        {"volume": 200, "muted": False}, {"volume": 90, "muted": True}])
 
 
-def test_o_controle_que_sai_e_volta_recebe_o_pedido_de_novo_e_solta_no_que_era(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_controle_que_sai_e_volta_recebe_o_pedido_de_novo_e_solta_no_que_era(monkeypatch):
     cena = _CenaE37(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.RADIO_COM_PONTE})
     cena.cede(P[1], False)
     caixa, _ = _com_caixa(monkeypatch, cena, {
@@ -12516,8 +11931,7 @@ def test_o_controle_que_sai_e_volta_recebe_o_pedido_de_novo_e_solta_no_que_era(
     caixa.fora.discard(_chave_e37(P[1]))
     caixa.poe(P[1], {"volume": 255, "muted": False})
     cena.fonte.andar(2.0)
-    assert [caixa.de(u)["volume"] for u in P[:2]] == [51, 51], (
-        "o controle que voltou ficou no volume da adoção")
+    assert [caixa.de(u)["volume"] for u in P[:2]] == [51, 51]
     assert cena.mesa.alto.fonte_escolhida(P[1]) == "mix"
     for uniq in P[:2]:
         _pedir_e37(cena, uniq)
@@ -12525,11 +11939,8 @@ def test_o_controle_que_sai_e_volta_recebe_o_pedido_de_novo_e_solta_no_que_era(
     assert [cena.mesa.alto.fonte_escolhida(u) for u in P[:2]] == ["sfx", "sfx"]
 
 
-def test_o_pedido_do_alto_falante_acorda_o_laco_de_repouso(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-
-    async def roteiro(mesa: Any) -> list[int]:
+def test_o_pedido_do_alto_falante_acorda_o_laco_de_repouso(monkeypatch):
+    async def roteiro(mesa):
         contas = []
         for uniq in repouso_mod.UNIQS:
             await asyncio.sleep(0.4)
@@ -12539,16 +11950,14 @@ def test_o_pedido_do_alto_falante_acorda_o_laco_de_repouso(
         return contas
 
     contas = repouso_mod._correr(roteiro, monkeypatch)
-    assert all(c >= 4 for c in contas), f"o pedido esperou o passo de repouso ({contas} tiques)"
+    assert all(c >= 4 for c in contas)
 
 
-def test_o_controle_que_cede_nao_acende_o_som_na_janela(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any,
-) -> None:
+def test_o_controle_que_cede_nao_acende_o_som_na_janela(monkeypatch, tmp_path):
     cena = _quatro(monkeypatch)
     _com_caixa(monkeypatch, cena, {u: {"volume": 255, "muted": False} for u in P})
 
-    async def escritor(_m: str, _p: dict[str, Any]) -> Any:
+    async def escritor(_m, _p):
         return {"status": "ok"}
 
     porta = Porta(tmp_path / "m.sock", EventBus(), escritor=escritor,
@@ -12558,11 +11967,11 @@ def test_o_controle_que_cede_nao_acende_o_som_na_janela(
     respostas = [porta._ligar_o_alto_falante(sessao, {"uniq": u, "volume": 0.2, "ate_ms": 500})
                  for u in (P[3], P[0])]
     assert [r.get("alto_falante") for r in respostas] == ["cedeu", "valendo"]
-    assert set(porta._escritas["baixinho"]) == {P[0]}, "o Pro cedeu e a janela acendeu o som nele"
+    assert set(porta._escritas["baixinho"]) == {P[0]}
 
 
 @pytest.fixture
-def _sem_peso(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def _sem_peso(monkeypatch):
     monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", {P1_E6: {
         "uniq": P1_E6, "jogador": 1, "secoes": {"controles": "extensao:mira"}}})
     roteador.PESO_DA_MIRA.soltar()
@@ -12571,7 +11980,7 @@ def _sem_peso(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 @pytest.mark.usefixtures("_sem_peso")
-def test_sem_pedido_a_janela_sai_byte_a_byte_e_com_meio_ganho_o_giro_sai_pela_metade() -> None:
+def test_sem_pedido_a_janela_sai_byte_a_byte_e_com_meio_ganho_o_giro_sai_pela_metade():
     assert roteador.janela_que_sai(P1_E6, JANELA) == JANELA
     roteador.PESO_DA_MIRA.pedir("m", P1_E6, 0.5, 5000)
     pesada = roteador.janela_que_sai(P1_E6, JANELA)
@@ -12581,7 +11990,7 @@ def test_sem_pedido_a_janela_sai_byte_a_byte_e_com_meio_ganho_o_giro_sai_pela_me
 
 
 @pytest.mark.usefixtures("_sem_peso")
-def test_com_meio_ganho_a_deflexao_da_mascara_xbox_sai_pela_metade() -> None:
+def test_com_meio_ganho_a_deflexao_da_mascara_xbox_sai_pela_metade():
     arranjo = roteador.ArranjoDeMovimento(destino=roteador.DESTINO_ANALOGICO_DIREITO)
     giro = (40.0, 60.0, 0.0)
     uniq = "aa:bb:cc:00:00:01"
@@ -12595,7 +12004,7 @@ def test_com_meio_ganho_a_deflexao_da_mascara_xbox_sai_pela_metade() -> None:
 
 
 @pytest.mark.usefixtures("_sem_peso")
-def test_o_prazo_devolve_o_ganho_1_e_vale_o_menor_e_o_todos() -> None:
+def test_o_prazo_devolve_o_ganho_1_e_vale_o_menor_e_o_todos():
     agora = [0.0]
     peso = roteador.PesoDaMira(relogio=lambda: agora[0])
     peso.pedir("a", P1_E6, 0.8, 1000)
@@ -12610,9 +12019,8 @@ def test_o_prazo_devolve_o_ganho_1_e_vale_o_menor_e_o_todos() -> None:
         peso.pedir("a", P1_E6, 0.2, 100)
 
 
-async def _sessao(caminho: Path, bus: EventBus, permissoes: list[str]
-                  ) -> tuple[Porta, _Cliente]:
-    async def escritor(_m: str, _p: dict[str, Any]) -> Any:
+async def _sessao(caminho, bus, permissoes):
+    async def escritor(_m, _p):
         return {"status": "ok"}
 
     porta = Porta(caminho, bus, escritor=escritor, o_jogo_escreve=lambda _u, _c: False,
@@ -12624,13 +12032,13 @@ async def _sessao(caminho: Path, bus: EventBus, permissoes: list[str]
     return porta, cliente
 
 
-def _pedido(ganho: float = 0.5) -> dict[str, Any]:
+def _pedido(ganho=0.5):
     return {"uniq": P1_E6, "ganho": ganho, "ate_ms": 5000}
 
 
 @pytest.mark.usefixtures("_sem_peso")
-def test_sem_a_permissao_recusa_e_a_extensao_que_cai_devolve_o_ganho_1() -> None:
-    async def corrida() -> tuple[dict[str, Any], dict[str, Any], float, float]:
+def test_sem_a_permissao_recusa_e_a_extensao_que_cai_devolve_o_ganho_1():
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pm") as pasta:
             bus = EventBus()
             porta, sem = await _sessao(Path(pasta) / "a.sock", bus, ["ler:botoes"])
@@ -12659,8 +12067,8 @@ def test_sem_a_permissao_recusa_e_a_extensao_que_cai_devolve_o_ganho_1() -> None
 
 
 @pytest.mark.usefixtures("_sem_peso")
-def test_o_jogo_que_fecha_e_o_modo_que_sai_devolvem_o_ganho_1() -> None:
-    async def corrida() -> tuple[float, float, float]:
+def test_o_jogo_que_fecha_e_o_modo_que_sai_devolvem_o_ganho_1():
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pm") as pasta:
             bus = EventBus()
             bus.bind_loop(asyncio.get_running_loop())
@@ -12691,22 +12099,20 @@ def test_o_jogo_que_fecha_e_o_modo_que_sai_devolvem_o_ganho_1() -> None:
 
 
 @pytest.mark.usefixtures("_sem_peso")
-def test_jogo_com_anticheat_recusa_sem_a_chave_e_aceita_com_a_chave_ligada(
-        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_jogo_com_anticheat_recusa_sem_a_chave_e_aceita_com_a_chave_ligada(monkeypatch, tmp_path):
     (tmp_path / "EasyAntiCheat").mkdir()
     monkeypatch.setattr(prontuario_dos_jogos, "jogos_instalados",
                         lambda: [("4242", "Jogo", tmp_path)])
     chaves = ChavesDaMemoria(arquivo_das_chaves().with_name(porta_mod.ARQUIVO_DO_PESO_DA_MIRA))
 
-    async def corrida() -> tuple[dict[str, Any], dict[str, Any]]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pm") as pasta:
             bus = EventBus()
             bus.publish(EventTopic.JOGO_IDENTIDADE, {"chave": "steam_app_4242"})
             porta, com = await _sessao(Path(pasta) / "c.sock", bus, ["escrever:mira"])
             try:
                 sem_chave = await asyncio.to_thread(com.pedir, "mira.peso", _pedido())
-                chaves.gravar("steam_app_4242", True, anticheat="Easy Anti-Cheat",
-                              aviso_visto=True)
+                chaves.gravar("steam_app_4242", True, anticheat="Easy Anti-Cheat", aviso_visto=True)
                 com_chave = await asyncio.to_thread(com.pedir, "mira.peso", _pedido())
             finally:
                 com.fechar()
@@ -12719,12 +12125,11 @@ def test_jogo_com_anticheat_recusa_sem_a_chave_e_aceita_com_a_chave_ligada(
 
 
 @pytest.mark.usefixtures("_sem_peso")
-def test_com_a_secao_controles_fora_do_modo_da_extensao_o_pedido_recusa(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_com_a_secao_controles_fora_do_modo_da_extensao_o_pedido_recusa(monkeypatch):
     monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", {P1_E6: {
         "uniq": P1_E6, "jogador": 1, "secoes": {"controles": "personalizado"}}})
 
-    async def corrida() -> tuple[dict[str, Any], dict[str, Any], float]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pm") as pasta:
             bus = EventBus()
             porta, com = await _sessao(Path(pasta) / "f.sock", bus, ["escrever:mira"])
@@ -12746,10 +12151,10 @@ def test_com_a_secao_controles_fora_do_modo_da_extensao_o_pedido_recusa(
 
 
 @pytest.mark.usefixtures("_sem_peso")
-def test_o_peso_avisa_quando_o_ultimo_pedido_some() -> None:
+def test_o_peso_avisa_quando_o_ultimo_pedido_some():
     agora = [0.0]
     peso = roteador.PesoDaMira(relogio=lambda: agora[0])
-    avisos: list[int] = []
+    avisos = []
     esquecer = peso.ao_esvaziar(lambda: avisos.append(1))
     assert peso.ultimo_prazo() is None
     peso.pedir("a", P1_E6, 0.8, 1000)
@@ -12772,8 +12177,8 @@ def test_o_peso_avisa_quando_o_ultimo_pedido_some() -> None:
 
 
 @pytest.mark.usefixtures("_sem_peso")
-def test_o_prazo_vencido_encerra_a_vigia_sem_volta_de_um_segundo() -> None:
-    async def corrida() -> tuple[float, float, float]:
+def test_o_prazo_vencido_encerra_a_vigia_sem_volta_de_um_segundo():
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pm") as pasta:
             bus = EventBus()
             bus.bind_loop(asyncio.get_running_loop())
@@ -12799,8 +12204,8 @@ def test_o_prazo_vencido_encerra_a_vigia_sem_volta_de_um_segundo() -> None:
             return pelo_prazo, pela_queda, ganho
 
     pelo_prazo, pela_queda, ganho = asyncio.run(corrida())
-    assert pelo_prazo < 0.5, pelo_prazo
-    assert pela_queda < 0.5, pela_queda
+    assert pelo_prazo < 0.5
+    assert pela_queda < 0.5
     assert ganho == 1.0
 
 
@@ -12816,8 +12221,8 @@ ENTRADAS = [{"nome": "vida", "cadeia_de_ponteiros": [4096], "tipo": "i32", "hz":
 OUTRAS = [{"nome": "mana", "cadeia_de_ponteiros": [8192], "tipo": "i32", "hz": 10}]
 
 
-async def _porta_e39(pasta: pathlib.Path, relogio: _RelogioE39) -> Porta:
-    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+async def _porta_e39(pasta, relogio):
+    async def escritor(metodo, pedido):
         return {"status": "ok"}
 
     porta = Porta(pasta / "mods.sock", EventBus(), escritor=escritor,
@@ -12830,21 +12235,19 @@ async def _porta_e39(pasta: pathlib.Path, relogio: _RelogioE39) -> Porta:
     return porta
 
 
-async def _entrar_e39(pasta: pathlib.Path, ficha: str = "ficha") -> tuple[_ExtensaoE39, dict[str, Any]]:
+async def _entrar_e39(pasta, ficha="ficha"):
     ext = _ExtensaoE39(pasta / "mods.sock")
     ola = await asyncio.to_thread(ext.pedir, "mod.ola", {"ficha": ficha})
     return ext, ola
 
 
-def test_cem_assinaturas_do_mesmo_topico_deixam_um_assinante_e_uma_linha_por_evento(
-    curto: pathlib.Path,
-) -> None:
+def test_cem_assinaturas_do_mesmo_topico_deixam_um_assinante_e_uma_linha_por_evento(curto):
     relogio = _RelogioE39()
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         porta = await _porta_e39(curto, relogio)
         ext, ola = await _entrar_e39(curto)
-        assert "result" in ola, ola
+        assert "result" in ola
         try:
             respostas = []
             for _ in range(100):
@@ -12866,27 +12269,25 @@ def test_cem_assinaturas_do_mesmo_topico_deixam_um_assinante_e_uma_linha_por_eve
             await porta.parar()
 
     r = asyncio.run(corrida())
-    assert all("result" in x for x in r["respostas"]), "a repetida deveria responder ok"
-    assert r["assinantes"] == 1, f"{r['assinantes']} assinantes do mesmo tópico na conexão"
-    assert r["tarefas"] == 1, f"{r['tarefas']} tarefas de encaminhamento para um tópico"
+    assert all("result" in x for x in r["respostas"])
+    assert r["assinantes"] == 1
+    assert r["tarefas"] == 1
     assert r["primeiro"] is not None and r["primeiro"]["params"]["topico"] == "bateria"
-    assert r["segundo"] is None, "o evento saiu mais de uma vez no soquete"
+    assert r["segundo"] is None
 
 
-def test_a_repetida_nao_abre_fila_nem_tarefa_nova_em_nenhum_ramo(
-    curto: pathlib.Path,
-) -> None:
+def test_a_repetida_nao_abre_fila_nem_tarefa_nova_em_nenhum_ramo(curto):
     relogio = _RelogioE39()
     topicos = ["botoes", "entradas", "movimento", "jogo.estilo", "modo.aba", "bateria"]
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         porta = await _porta_e39(curto, relogio)
         ext, _ola = await _entrar_e39(curto)
         try:
             await asyncio.to_thread(ext.pedir, "eventos.assinar", {"topicos": topicos})
             con = _conexao_de(porta, "exemplo")
 
-            def foto() -> dict[str, Any]:
+            def foto():
                 return {
                     "tarefas": len(_vivas(con.tarefas)),
                     "assinaturas": len(con.assinaturas),
@@ -12903,7 +12304,7 @@ def test_a_repetida_nao_abre_fila_nem_tarefa_nova_em_nenhum_ramo(
                 relogio.t += 0.01
                 resposta = await asyncio.to_thread(
                     ext.pedir, "eventos.assinar", {"topicos": topicos})
-                assert "result" in resposta, resposta
+                assert "result" in resposta
             return {"antes": antes, "depois": foto()}
         finally:
             ext.fechar()
@@ -12911,23 +12312,20 @@ def test_a_repetida_nao_abre_fila_nem_tarefa_nova_em_nenhum_ramo(
 
     r = asyncio.run(corrida())
     assert r["antes"]["botoes"] == r["antes"]["entradas"] == r["antes"]["movimento"] == 1
-    assert r["depois"] == r["antes"], f"a repetida abriu o que já estava aberto: {r}"
+    assert r["depois"] == r["antes"]
 
 
-def test_a_repetida_atualiza_os_dedos_e_a_memoria_sem_duplicar(
-    curto: pathlib.Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_repetida_atualiza_os_dedos_e_a_memoria_sem_duplicar(curto, monkeypatch):
     relogio = _RelogioE39()
-    pedidos: list[dict[str, Any]] = []
+    pedidos = []
 
-    async def leitor(self: Porta, fila: asyncio.Queue[Any], pedido: dict[str, Any]) -> None:
+    async def leitor(self, fila, pedido):
         pedidos.append(pedido)
         await asyncio.Event().wait()
 
     monkeypatch.setattr(Porta, "_ler_a_memoria", leitor)
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         porta = await _porta_e39(curto, relogio)
         ext, _ola = await _entrar_e39(curto)
         try:
@@ -12958,35 +12356,31 @@ def test_a_repetida_atualiza_os_dedos_e_a_memoria_sem_duplicar(
             await porta.parar()
 
     r = asyncio.run(corrida())
-    assert "result" in r["resposta"], r["resposta"]
-    assert not r["sem_dedos"] and r["com_dedos"], "a repetida não atualizou os dedos"
-    assert [p["entradas"] for p in r["pedidos"]] == [ENTRADAS, OUTRAS], r["pedidos"]
-    assert r["tarefas_antes"] == 2, "a memória tem o leitor e o encaminhamento ao soquete"
-    assert r["tarefas_da_memoria"] == r["tarefas_antes"], (
-        "a repetida deixou dois leitores da memória, ou calou o encaminhamento")
+    assert "result" in r["resposta"]
+    assert not r["sem_dedos"] and r["com_dedos"]
+    assert [p["entradas"] for p in r["pedidos"]] == [ENTRADAS, OUTRAS]
+    assert r["tarefas_antes"] == 2
+    assert r["tarefas_da_memoria"] == r["tarefas_antes"]
     assert r["mesma_fila"] and r["entradas"] == 1
-    assert r["entregue"] is not None, "a memória trocada não chega mais ao soquete"
+    assert r["entregue"] is not None
     assert r["entregue"]["params"]["topico"] == "jogo.memoria"
     assert r["entregue"]["params"]["dados"] == {"vida": 7, "mana": 3}
 
 
-def test_o_pedido_seguinte_ao_teto_recusa_e_a_janela_seguinte_volta(
-    curto: pathlib.Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_pedido_seguinte_ao_teto_recusa_e_a_janela_seguinte_volta(curto, monkeypatch):
     relogio = _RelogioE39()
-    linhas: list[tuple[str, dict[str, Any]]] = []
+    linhas = []
 
     class _Diario:
-        def warning(self, evento: str, **dados: Any) -> None:
+        def warning(self, evento, **dados):
             linhas.append((evento, dados))
 
-        def __getattr__(self, nome: str) -> Any:
+        def __getattr__(self, nome):
             return lambda *a, **k: None
 
     monkeypatch.setattr(modulo_da_porta, "logger", _Diario())
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         porta = await _porta_e39(curto, relogio)
         ext, _ola = await _entrar_e39(curto)
         try:
@@ -12999,8 +12393,7 @@ def test_o_pedido_seguinte_ao_teto_recusa_e_a_janela_seguinte_volta(
                 ext.pedir, "eventos.assinar", {"topicos": ["bateria"]}) for _ in range(5)]
             contadas = porta.recusas_de("exemplo")
             relogio.t += 1.0
-            depois = await asyncio.to_thread(
-                ext.pedir, "eventos.assinar", {"topicos": ["bateria"]})
+            depois = await asyncio.to_thread(ext.pedir, "eventos.assinar", {"topicos": ["bateria"]})
             relogio.t += 1.0
             for _ in range(TETO_DE_PEDIDOS_POR_SEGUNDO):
                 await asyncio.to_thread(ext.pedir, "eventos.assinar", {"topicos": ["bateria"]})
@@ -13018,33 +12411,30 @@ def test_o_pedido_seguinte_ao_teto_recusa_e_a_janela_seguinte_volta(
             await porta.parar()
 
     r = asyncio.run(corrida())
-    assert r["aceitos"] == TETO_DE_PEDIDOS_POR_SEGUNDO, "o balde recusou antes do teto"
+    assert r["aceitos"] == TETO_DE_PEDIDOS_POR_SEGUNDO
     for recusa in r["recusas"]:
-        assert recusa["error"]["code"] == CODE_TETO_CHEIO, recusa
-        assert "pedidos demais" in recusa["error"]["message"], recusa
+        assert recusa["error"]["code"] == CODE_TETO_CHEIO
+        assert "pedidos demais" in recusa["error"]["message"]
     assert r["contadas"] is not None and r["contadas"].total == 5
     assert r["contadas"].codigo == CODE_TETO_CHEIO
-    assert "result" in r["depois"], "a janela seguinte não voltou a aceitar"
+    assert "result" in r["depois"]
     assert r["de_novo"]["error"]["code"] == CODE_TETO_CHEIO
     dos_pedidos = [d for e, d in linhas if e == "mods_porta_pedidos_demais"]
-    assert len(dos_pedidos) == 2, (
-        f"uma linha por janela de {JANELA_DAS_RECUSAS_S:.0f} s, e vieram {len(dos_pedidos)}")
+    assert len(dos_pedidos) == 2
     assert dos_pedidos[0]["mod"] == "exemplo"
     assert r["assinantes"] == 1
 
 
-def test_a_quinta_conexao_viva_da_mesma_ficha_recusa_e_a_saida_devolve_a_vaga(
-    curto: pathlib.Path,
-) -> None:
+def test_a_quinta_conexao_viva_da_mesma_ficha_recusa_e_a_saida_devolve_a_vaga(curto):
     relogio = _RelogioE39()
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         porta = await _porta_e39(curto, relogio)
-        abertas: list[_ExtensaoE39] = []
+        abertas = []
         try:
             for _ in range(CONEXOES_POR_FICHA):
                 ext, ola = await _entrar_e39(curto)
-                assert "result" in ola, ola
+                assert "result" in ola
                 abertas.append(ext)
             quinta, recusada = await _entrar_e39(curto)
             quinta.fechar()
@@ -13064,37 +12454,37 @@ def test_a_quinta_conexao_viva_da_mesma_ficha_recusa_e_a_saida_devolve_a_vaga(
             await porta.parar()
 
     r = asyncio.run(corrida())
-    assert r["recusada"]["error"]["code"] == CODE_TETO_CHEIO, r["recusada"]
-    assert "conexões" in r["recusada"]["error"]["message"], r["recusada"]
-    assert "result" in r["da_outra"], "o teto é por ficha: a outra extensão seguiu entrando"
-    assert "result" in r["volta"], "a conexão que saiu não devolveu a vaga"
+    assert r["recusada"]["error"]["code"] == CODE_TETO_CHEIO
+    assert "conexões" in r["recusada"]["error"]["message"]
+    assert "result" in r["da_outra"]
+    assert "result" in r["volta"]
     assert r["conta"] is not None and r["conta"].total == 1
 
 
 L, A = 64, 36
 
 
-def _quadro(r: int, g: int, b: int) -> tj_e40.Quadro:
+def _quadro(r, g, b):
     return tj_e40.Quadro(L, A, L * 4, "BGRx", bytes((b, g, r, 0)) * (L * A))
 
 
 class _Fonte:
-    def __init__(self) -> None:
+    def __init__(self):
         self.abertas = 0
         self.fechadas = 0
 
-    def abrir(self) -> bool:
+    def abrir(self):
         self.abertas += 1
         return True
 
-    def quadro(self) -> tj_e40.Quadro | None:
+    def quadro(self):
         return _quadro(200, 30, 30)
 
-    def fechar(self) -> None:
+    def fechar(self):
         self.fechadas += 1
 
 
-async def _esperar_e40(condicao: Any, segundos: float = 5.0) -> bool:
+async def _esperar_e40(condicao, segundos=5.0):
     for _ in range(int(segundos / 0.02)):
         if condicao():
             return True
@@ -13102,11 +12492,11 @@ async def _esperar_e40(condicao: Any, segundos: float = 5.0) -> bool:
     return bool(condicao())
 
 
-def _porta_e40(caminho: Path, bus: EventBus, fontes: list[_Fonte]) -> Porta:
-    async def escritor(_m: str, _p: dict[str, Any]) -> Any:
+def _porta_e40(caminho, bus, fontes):
+    async def escritor(_m, _p):
         return {"status": "ok"}
 
-    def fabrica() -> _Fonte:
+    def fabrica():
         fontes.append(_Fonte())
         return fontes[-1]
 
@@ -13114,10 +12504,10 @@ def _porta_e40(caminho: Path, bus: EventBus, fontes: list[_Fonte]) -> Porta:
                  uniq_do_posto=lambda: P1_E6, fonte_da_tela=fabrica, apelidos=ApelidosQueLembram())
 
 
-def test_a_extensao_assinante_recebe_os_cinco_numeros_da_fonte_ligada() -> None:
-    fontes: list[_Fonte] = []
+def test_a_extensao_assinante_recebe_os_cinco_numeros_da_fonte_ligada():
+    fontes = []
 
-    async def corrida() -> tuple[bool, dict[str, Any], dict[str, Any]]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pt") as pasta:
             caminho = Path(pasta) / "mods.sock"
             bus = EventBus()
@@ -13152,10 +12542,10 @@ def test_a_extensao_assinante_recebe_os_cinco_numeros_da_fonte_ligada() -> None:
     assert len(fontes) == 1 and fontes[0].abertas == 1
 
 
-def test_sem_assinante_a_fonte_nao_abre_e_o_ultimo_que_larga_a_fecha() -> None:
-    fontes: list[_Fonte] = []
+def test_sem_assinante_a_fonte_nao_abre_e_o_ultimo_que_larga_a_fecha():
+    fontes = []
 
-    async def corrida() -> tuple[int, bool]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pt") as pasta:
             caminho = Path(pasta) / "mods.sock"
             bus = EventBus()
@@ -13166,8 +12556,7 @@ def test_sem_assinante_a_fonte_nao_abre_e_o_ultimo_que_larga_a_fecha() -> None:
             cliente = _Cliente(caminho)
             try:
                 await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha-t"})
-                await asyncio.to_thread(cliente.pedir, "eventos.assinar",
-                                        {"topicos": ["jogo.som"]})
+                await asyncio.to_thread(cliente.pedir, "eventos.assinar", {"topicos": ["jogo.som"]})
                 await asyncio.sleep(0.4)
                 sem_assinante = len(fontes)
                 await asyncio.to_thread(cliente.pedir, "eventos.assinar",
@@ -13187,10 +12576,10 @@ def test_sem_assinante_a_fonte_nao_abre_e_o_ultimo_que_larga_a_fecha() -> None:
     assert fechou
 
 
-def test_a_regiao_fora_da_forma_recusa_a_assinatura() -> None:
-    fontes: list[_Fonte] = []
+def test_a_regiao_fora_da_forma_recusa_a_assinatura():
+    fontes = []
 
-    async def corrida() -> dict[str, Any]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pt") as pasta:
             caminho = Path(pasta) / "mods.sock"
             porta = _porta_e40(caminho, EventBus(), fontes)
@@ -13212,7 +12601,7 @@ def test_a_regiao_fora_da_forma_recusa_a_assinatura() -> None:
     assert not fontes
 
 
-def test_no_modo_de_mentira_a_fonte_do_sistema_e_a_ausente() -> None:
+def test_no_modo_de_mentira_a_fonte_do_sistema_e_a_ausente():
     assert isinstance(tj_e40.fonte_do_sistema(), tj_e40.FonteAusente)
     assert tj_e40.FonteAusente().abrir() is False
 
@@ -13223,37 +12612,32 @@ PREFIXO = sd.PREFIXO_DA_CURA
 COMANDO_QUE_TINHA_BOTAO = "doctor --fix-safe"
 
 
-def _casa_sem_steam(tmp_path: Path) -> Path:
+def _casa_sem_steam(tmp_path):
     casa = tmp_path / "casa-vazia"
     casa.mkdir()
     return casa
 
 
-def _casa_com_steam_input(tmp_path: Path, *, global_ligado: bool) -> Path:
+def _casa_com_steam_input(tmp_path, *, global_ligado):
     casa = tmp_path / ("casa-global" if global_ligado else "casa-por-jogo")
     vdf = casa / ".steam/steam/userdata/123/config/localconfig.vdf"
     vdf.parent.mkdir(parents=True)
     if global_ligado:
         corpo = '\t\t\t\t"SteamController_PSSupport"\t\t"2"\n'
     else:
-        corpo = (
-            '"apps"\n{\n\t"9931993"\n\t{\n'
-            '\t\t"UseSteamControllerConfig"\t\t"2"\n\t}\n}\n'
-        )
+        corpo = ('"apps"\n{\n\t"9931993"\n\t{\n' '\t\t"UseSteamControllerConfig"\t\t"2"\n\t}\n}\n')
     vdf.write_text(corpo, encoding="utf-8")
     return casa
 
 
-def cenas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+def cenas(tmp_path, monkeypatch):
     monkeypatch.setattr(sd, "_allowlist_path", lambda: tmp_path / "sem-allowlist")
     ausente = tmp_path / "nao-existe.conf"
     vazio = tmp_path / "diretorio-vazio"
     vazio.mkdir()
     com_regra = tmp_path / "com-regra"
     com_regra.mkdir()
-    (com_regra / "75-ps5-controller-disable-usb-audio.rules").write_text(
-        "x", encoding="utf-8"
-    )
+    (com_regra / "75-ps5-controller-disable-usb-audio.rules").write_text("x", encoding="utf-8")
     agendada = tmp_path / "hefesto-dualsense-storm.conf"
     agendada.write_text(
         "options snd_usb_audio quirk_flags=054c:0ce6:ignore_ctl_error",
@@ -13261,9 +12645,9 @@ def cenas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     )
     uma_placa = "1 [Controller]: USB-Audio - DualSense Wireless Controller"
 
-    def frase(par: tuple[str, str], esperado: str) -> str:
+    def frase(par, esperado):
         tag, msg = par
-        assert tag == esperado, f"o grau mudou: {tag} != {esperado} em {msg!r}"
+        assert tag == esperado
         return msg
 
     return {
@@ -13308,61 +12692,39 @@ def cenas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     }
 
 
-def test_toda_frase_de_alarme_tem_o_que_fazer(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    mudas = {
-        nome: msg for nome, msg in cenas(tmp_path, monkeypatch).items()
-        if PREFIXO not in msg
-    }
+def test_toda_frase_de_alarme_tem_o_que_fazer(tmp_path, monkeypatch):
+    mudas = {nome: msg for nome, msg in cenas(tmp_path, monkeypatch).items() if PREFIXO not in msg}
 
-    assert not mudas, (
-        "frase do cartão 'Saúde do sistema' que diz o QUÊ e o PORQUÊ e não diz "
-        "o que fazer:\n  "
-        + "\n  ".join(f"{nome}: {msg!r}" for nome, msg in mudas.items())
-        + f"\n\nO molde é o da aba Configurações: '{PREFIXO}<gesto>'. Onde o "
-        "gesto for um botão desta mesma tela, aponte o botão."
-    )
+    assert not mudas
 
 
-def test_nenhuma_frase_manda_para_o_terminal_quando_ha_botao(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_nenhuma_frase_manda_para_o_terminal_quando_ha_botao(tmp_path, monkeypatch):
     culpadas = {
         nome: msg for nome, msg in cenas(tmp_path, monkeypatch).items()
         if COMANDO_QUE_TINHA_BOTAO in msg
     }
 
-    assert not culpadas, (
-        f"o cartão voltou a mandar rodar '{COMANDO_QUE_TINHA_BOTAO}' no "
-        "terminal:\n  "
-        + "\n  ".join(f"{nome}: {msg!r}" for nome, msg in culpadas.items())
-        + "\n\nO botão 'Aplicar correções', na mesma tela, faz isso."
-    )
+    assert not culpadas
 
 
-def test_a_frase_do_wireplumber_aponta_o_caminho_que_existe(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_frase_do_wireplumber_aponta_o_caminho_que_existe(tmp_path, monkeypatch):
     msg = cenas(tmp_path, monkeypatch)["wireplumber_sem_dropin"]
 
-    assert "Aplicar correções" not in msg, msg
-    assert sd.gesto_de_atualizar() in msg, msg
+    assert "Aplicar correções" not in msg
+    assert sd.gesto_de_atualizar() in msg
 
 
-def test_a_regua_sabe_recusar() -> None:
-    assert PREFIXO.strip(), "o prefixo virou vazio e a régua passou a absolver tudo"
+def test_a_regua_sabe_recusar():
+    assert PREFIXO.strip()
 
     veneno = "quirk anti-storm AUSENTE do usbcore (storm pode reincidir sob carga)"
-    assert PREFIXO not in veneno, "a régua aprovaria a frase que a BG-SAUDE-01 veio matar"
+    assert PREFIXO not in veneno
 
     curada = f"o cinto extra não está posto. {PREFIXO}nada, por enquanto."
-    assert PREFIXO in curada, "a régua reprovaria uma frase curada"
+    assert PREFIXO in curada
 
 
-def test_todo_ramo_de_alarme_tem_uma_cena(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_todo_ramo_de_alarme_tem_uma_cena(tmp_path, monkeypatch):
     fonte = Path(sd.__file__).read_text(encoding="utf-8")
     ramos = [
         no.lineno
@@ -13374,28 +12736,21 @@ def test_todo_ramo_de_alarme_tem_uma_cena(
         and no.value.elts[0].id in {"WARN", "INFO"}
     ]
 
-    assert len(ramos) == 14, (
-        f"o `storm_doctor` passou a ter {len(ramos)} ramos de alarme, e esta "
-        "ensaio cobre 14 (em 15 cenas). Acrescente a cena do ramo novo em "
-        "`cenas()` e ajuste este número no mesmo commit — senão a frase nova "
-        "nasce sem o 'o que fazer' e ninguém vê.\n"
-        f"Linhas: {ramos}"
-    )
+    assert len(ramos) == 14
     assert len(cenas(tmp_path, monkeypatch)) == 15
 
 
-def test_o_storm_doctor_acusa_a_falta_do_quirk_do_cabo_e_aceita_a_presenca() -> None:
+def test_o_storm_doctor_acusa_a_falta_do_quirk_do_cabo_e_aceita_a_presenca():
     for falta in ("", "0bda:8153:k", "054c:0df2:gn", "054c:0ce6:g,054c:0df2:gn"):
         tag, msg = sd.check_quirk(falta)
         assert tag == sd.WARN and "começa a ligar e corta" in msg, (falta, msg)
     for presente in ("054c:0ce6:gn", "0bda:8153:k,054c:0df2:gn,054c:0ce6:gn"):
-        assert sd.check_quirk(presente)[0] == sd.OK, presente
-    from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
+        assert sd.check_quirk(presente)[0] == sd.OK
 
     for texto, na_linha in (("", "Ajuste do USB do controle ausente"),
                             ("054c:0ce6:gn", "Ajuste do USB do controle ativo")):
         frase = a09._sem_o_prefixo_da_cura(sd.check_quirk(texto)[1])
-        assert a09.frase_curta_do_exame(frase) == na_linha, frase
+        assert a09.frase_curta_do_exame(frase) == na_linha
 
 
 DE_ANTES = "ponte-velha"
@@ -13410,18 +12765,10 @@ NOME_E42 = "Ponte"
 DADOS = ("tetos.json", "cert")
 
 
-@pytest.fixture
-def lg_e42(tmp_path: Path) -> Lugares:
-    return Lugares(codigo=tmp_path / "codigo",
-                   dados=tmp_path / "dados",
-                   registro=tmp_path / "mods.json",
-                   estado=tmp_path / "estado.json")
-
-
-def _escrever(pasta: Path, mod_id: str, versao: str, **mais: Any) -> Path:
+def _escrever(pasta, mod_id, versao, **mais):
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "mod.py").write_text("import time\nwhile True:\n    time.sleep(1)\n", encoding="utf-8")
-    manifesto: dict[str, Any] = {
+    manifesto = {
         "id": mod_id, "nome": NOME_E42, "versao": versao,
         "api": ">=2,<3", "licenca": "MIT", "tipos": ["processo"],
         "processo": {"executar": ["python3", "mod.py"]},
@@ -13433,94 +12780,91 @@ def _escrever(pasta: Path, mod_id: str, versao: str, **mais: Any) -> Path:
     return pasta
 
 
-def _a_de_antes(pasta: Path) -> Path:
+def _a_de_antes(pasta):
     return _escrever(pasta, DE_ANTES, "1.0.0")
 
 
-def _a_de_agora(pasta: Path) -> Path:
+def _a_de_agora(pasta):
     return _escrever(pasta, DE_AGORA, "2.0.0", substitui=[DE_ANTES], leva_dados=list(DADOS))
 
 
-def _dados_de(lg_e42: Lugares, mod_id: str) -> None:
-    pasta = lg_e42.dados / mod_id
+def _dados_de(lg, mod_id):
+    pasta = lg.dados / mod_id
     (pasta / "cert").mkdir(parents=True, exist_ok=True)
     (pasta / "tetos.json").write_text('{"a": 0.5}', encoding="utf-8")
     (pasta / "cert" / "chave.pem").write_text("chave", encoding="utf-8")
     (pasta / "so-da-ida.json").write_text("{}", encoding="utf-8")
 
 
-def _trocar_de_id(lg_e42: Lugares, fonte: Path) -> None:
-    instalador.instalar(str(_a_de_antes(fonte)), lugares=lg_e42)
-    _dados_de(lg_e42, DE_ANTES)
-    opcoes.guardar(instalador.manifesto_instalado(DE_ANTES, lugares=lg_e42), "porta", 21000, lg_e42)
-    instalador.instalar(str(_a_de_agora(fonte)), lugares=lg_e42)
+def _trocar_de_id(lg, fonte):
+    instalador.instalar(str(_a_de_antes(fonte)), lugares=lg)
+    _dados_de(lg, DE_ANTES)
+    opcoes.guardar(instalador.manifesto_instalado(DE_ANTES, lugares=lg), "porta", 21000, lg)
+    instalador.instalar(str(_a_de_agora(fonte)), lugares=lg)
 
 
-def test_a_frase_nomeia_pelo_id_quando_o_nome_e_igual(lg_e42: Lugares, tmp_path: Path) -> None:
-    instalador.instalar(str(_a_de_agora(tmp_path / "um")), lugares=lg_e42)
+def test_a_frase_nomeia_pelo_id_quando_o_nome_e_igual(lg, tmp_path):
+    instalador.instalar(str(_a_de_agora(tmp_path / "um")), lugares=lg)
     with pytest.raises(InstalacaoRecusadaError) as recusa:
-        instalador.instalar(str(_a_de_antes(tmp_path / "outro" / "lugar")), lugares=lg_e42)
+        instalador.instalar(str(_a_de_antes(tmp_path / "outro" / "lugar")), lugares=lg)
     assert recusa.value.frase == (
         f"«{DE_ANTES}» está substituída por «{DE_AGORA}», que já está instalada.")
 
 
-def test_a_versao_de_outro_endereco_segue_recusada_e_a_substituta_fica(
-        lg_e42: Lugares, tmp_path: Path) -> None:
-    instalador.instalar(str(_a_de_agora(tmp_path / "um")), lugares=lg_e42)
-    antes = instalador.ler_registro(lg_e42.registro)[DE_AGORA].model_dump()
+def test_a_versao_de_outro_endereco_segue_recusada_e_a_substituta_fica(lg, tmp_path):
+    instalador.instalar(str(_a_de_agora(tmp_path / "um")), lugares=lg)
+    antes = instalador.ler_registro(lg.registro)[DE_AGORA].model_dump()
     with pytest.raises(InstalacaoRecusadaError):
-        instalador.instalar(str(_a_de_antes(tmp_path / "um-irmao")), lugares=lg_e42)
-    registro = instalador.ler_registro(lg_e42.registro)
+        instalador.instalar(str(_a_de_antes(tmp_path / "um-irmao")), lugares=lg)
+    registro = instalador.ler_registro(lg.registro)
     assert set(registro) == {DE_AGORA}
     assert registro[DE_AGORA].model_dump() == antes
-    assert not (lg_e42.codigo / DE_ANTES).exists()
+    assert not (lg.codigo / DE_ANTES).exists()
 
 
-def test_voltar_para_a_versao_de_antes_passa_e_leva_os_dados_de_volta(
-        lg_e42: Lugares, tmp_path: Path) -> None:
+def test_voltar_para_a_versao_de_antes_passa_e_leva_os_dados_de_volta(lg, tmp_path):
     fonte = tmp_path / "fonte"
-    _trocar_de_id(lg_e42, fonte)
-    assert set(instalador.ler_registro(lg_e42.registro)) == {DE_AGORA}
-    (lg_e42.dados / DE_AGORA / "novo-so-da-volta.json").write_text("{}", encoding="utf-8")
-    feito = instalador.instalar(str(_a_de_antes(fonte)), lugares=lg_e42)
+    _trocar_de_id(lg, fonte)
+    assert set(instalador.ler_registro(lg.registro)) == {DE_AGORA}
+    (lg.dados / DE_AGORA / "novo-so-da-volta.json").write_text("{}", encoding="utf-8")
+    feito = instalador.instalar(str(_a_de_antes(fonte)), lugares=lg)
     assert feito.entrada.id == DE_ANTES and feito.entrada.versao == "1.0.0"
-    registro = instalador.ler_registro(lg_e42.registro)
+    registro = instalador.ler_registro(lg.registro)
     assert set(registro) == {DE_ANTES}
-    assert not (lg_e42.codigo / DE_AGORA).exists() and not (lg_e42.dados / DE_AGORA).exists()
-    assert (lg_e42.dados / DE_ANTES / "tetos.json").read_text(encoding="utf-8") == '{"a": 0.5}'
-    assert (lg_e42.dados / DE_ANTES / "cert" / "chave.pem").read_text(encoding="utf-8") == "chave"
-    assert not (lg_e42.dados / DE_ANTES / "novo-so-da-volta.json").exists(), "só o que foi declarado"
+    assert not (lg.codigo / DE_AGORA).exists() and not (lg.dados / DE_AGORA).exists()
+    assert (lg.dados / DE_ANTES / "tetos.json").read_text(encoding="utf-8") == '{"a": 0.5}'
+    assert (lg.dados / DE_ANTES / "cert" / "chave.pem").read_text(encoding="utf-8") == "chave"
+    assert not (lg.dados / DE_ANTES / "novo-so-da-volta.json").exists()
 
 
-def test_ir_e_voltar_deixa_os_dados_como_estavam(lg_e42: Lugares, tmp_path: Path) -> None:
+def test_ir_e_voltar_deixa_os_dados_como_estavam(lg, tmp_path):
     fonte = tmp_path / "fonte"
-    _trocar_de_id(lg_e42, fonte)
-    instalador.instalar(str(_a_de_antes(fonte)), lugares=lg_e42)
-    instalador.instalar(str(_a_de_agora(fonte)), lugares=lg_e42)
-    assert set(instalador.ler_registro(lg_e42.registro)) == {DE_AGORA}
-    assert (lg_e42.dados / DE_AGORA / "tetos.json").read_text(encoding="utf-8") == '{"a": 0.5}'
-    assert (lg_e42.dados / DE_AGORA / "cert" / "chave.pem").is_file()
+    _trocar_de_id(lg, fonte)
+    instalador.instalar(str(_a_de_antes(fonte)), lugares=lg)
+    instalador.instalar(str(_a_de_agora(fonte)), lugares=lg)
+    assert set(instalador.ler_registro(lg.registro)) == {DE_AGORA}
+    assert (lg.dados / DE_AGORA / "tetos.json").read_text(encoding="utf-8") == '{"a": 0.5}'
+    assert (lg.dados / DE_AGORA / "cert" / "chave.pem").is_file()
 
 
-def test_a_volta_leva_as_escolhas_que_a_antiga_aceita(lg_e42: Lugares, tmp_path: Path) -> None:
+def test_a_volta_leva_as_escolhas_que_a_antiga_aceita(lg, tmp_path):
     fonte = tmp_path / "fonte"
-    _trocar_de_id(lg_e42, fonte)
-    opcoes.guardar(instalador.manifesto_instalado(DE_AGORA, lugares=lg_e42), "porta", 22000, lg_e42)
-    instalador.instalar(str(_a_de_antes(fonte)), lugares=lg_e42)
-    manifesto = instalador.manifesto_instalado(DE_ANTES, lugares=lg_e42)
-    assert opcoes.ler(manifesto, lg_e42)["porta"] == 22000
+    _trocar_de_id(lg, fonte)
+    opcoes.guardar(instalador.manifesto_instalado(DE_AGORA, lugares=lg), "porta", 22000, lg)
+    instalador.instalar(str(_a_de_antes(fonte)), lugares=lg)
+    manifesto = instalador.manifesto_instalado(DE_ANTES, lugares=lg)
+    assert opcoes.ler(manifesto, lg)["porta"] == 22000
 
 
 @pytest.fixture
-def no_xdg(lg_e42: Lugares, monkeypatch: pytest.MonkeyPatch) -> Lugares:
-    monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lg_e42))
-    return lg_e42
+def no_xdg(lg, monkeypatch):
+    monkeypatch.setattr(Lugares, "do_xdg", classmethod(lambda cls: lg))
+    return lg
 
 
 @pytest.fixture
-def a07_e42(no_xdg: Lugares, monkeypatch: pytest.MonkeyPatch) -> Any:
+def a07_e42(no_xdg, monkeypatch):
     sys.path.insert(0, str(INTERFACE))
-    from hefesto_dualsense4unix.interface.pacotes import a07_lancadores
 
     monkeypatch.setattr(a07_lancadores.VIGIA, "_disparar", lambda: None)
     a07_lancadores.REGISTRO.esquecer()
@@ -13530,33 +12874,30 @@ def a07_e42(no_xdg: Lugares, monkeypatch: pytest.MonkeyPatch) -> Any:
     a07_lancadores._MEXIDA.limpar()
 
 
-def test_a_frase_de_quem_saiu_cita_pelo_id_quando_o_nome_e_igual() -> None:
+def test_a_frase_de_quem_saiu_cita_pelo_id_quando_o_nome_e_igual():
     assert cmd_mod.frase_das_substituidas([DE_ANTES], {DE_ANTES: NOME_E42}, NOME_E42) == (
         f"Saiu a «{DE_ANTES}».")
     assert cmd_mod.frase_das_substituidas([DE_ANTES], {DE_ANTES: "Ponte velha"}, NOME_E42) == (
         "Saiu a «Ponte velha».")
 
 
-def test_a_aba_diz_o_id_de_quem_saiu_ao_atualizar_com_troca_de_id(
-        a07_e42: Any, lg_e42: Lugares, tmp_path: Path) -> None:
+def test_a_aba_diz_o_id_de_quem_saiu_ao_atualizar_com_troca_de_id(a07_e42, lg, tmp_path):
     fonte = tmp_path / "fonte"
-    instalador.instalar(str(_a_de_antes(fonte)), lugares=lg_e42)
+    instalador.instalar(str(_a_de_antes(fonte)), lugares=lg)
     _a_de_agora(fonte)
     recado = a07_e42._mexer_na_modificacao(DE_ANTES, "atualizar")
     assert recado == f"{NOME_E42} atualizada para a versão 2.0.0. Saiu a {DE_ANTES}."
-    assert set(instalador.ler_registro(lg_e42.registro)) == {DE_AGORA}
+    assert set(instalador.ler_registro(lg.registro)) == {DE_AGORA}
 
 
-def test_a_aba_diz_o_id_de_quem_saiu_ao_instalar_com_troca_de_id(
-        a07_e42: Any, lg_e42: Lugares, tmp_path: Path) -> None:
+def test_a_aba_diz_o_id_de_quem_saiu_ao_instalar_com_troca_de_id(a07_e42, lg, tmp_path):
     fonte = tmp_path / "fonte"
-    _trocar_de_id(lg_e42, fonte)
+    _trocar_de_id(lg, fonte)
     recado = a07_e42._instalar_a_modificacao(str(_a_de_antes(fonte)))
     assert recado == f"{NOME_E42} instalada. Saiu a {DE_AGORA}. Ligue-a na chave quando quiser."
 
 
-def test_a_linha_de_comando_diz_o_id_de_quem_saiu_ao_atualizar(
-        no_xdg: Lugares, tmp_path: Path) -> None:
+def test_a_linha_de_comando_diz_o_id_de_quem_saiu_ao_atualizar(no_xdg, tmp_path):
     fonte = tmp_path / "fonte"
     instalador.instalar(str(_a_de_antes(fonte)), lugares=no_xdg)
     _a_de_agora(fonte)
@@ -13565,7 +12906,7 @@ def test_a_linha_de_comando_diz_o_id_de_quem_saiu_ao_atualizar(
     assert f"Saiu a «{DE_ANTES}»." in saiu.output
 
 
-def _publicar_e42(repo: Path, escrever: Any, tag: str) -> None:
+def _publicar_e42(repo, escrever, tag):
     from tests.unit.apoio_as_modificacoes_rodam_fora_do_daemon import _git
 
     escrever(repo)
@@ -13577,36 +12918,36 @@ def _publicar_e42(repo: Path, escrever: Any, tag: str) -> None:
 
 
 def test_pelo_git_a_tag_de_antes_do_mesmo_endereco_volta_e_a_de_outro_segue_recusada(
-        lg_e42: Lugares, tmp_path: Path) -> None:
+        lg, tmp_path):
     repo, irmao = tmp_path / "remoto" / "ponte", tmp_path / "outro" / "ponte"
     _publicar_e42(repo, _a_de_antes, "v1")
     _publicar_e42(irmao, _a_de_antes, "v1")
-    instalador.instalar(f"file://{repo}", lugares=lg_e42)
-    _dados_de(lg_e42, DE_ANTES)
+    instalador.instalar(f"file://{repo}", lugares=lg)
+    _dados_de(lg, DE_ANTES)
     _publicar_e42(repo, _a_de_agora, "v2")
-    instalador.atualizar(DE_ANTES, lugares=lg_e42)
-    assert set(instalador.ler_registro(lg_e42.registro)) == {DE_AGORA}
+    instalador.atualizar(DE_ANTES, lugares=lg)
+    assert set(instalador.ler_registro(lg.registro)) == {DE_AGORA}
     with pytest.raises(InstalacaoRecusadaError) as recusa:
-        instalador.instalar(f"file://{irmao}", ref="v1", lugares=lg_e42)
+        instalador.instalar(f"file://{irmao}", ref="v1", lugares=lg)
     assert recusa.value.frase == (
         f"«{DE_ANTES}» está substituída por «{DE_AGORA}», que já está instalada.")
-    feito = instalador.instalar(f"file://{repo}/", ref="v1", lugares=lg_e42)
+    feito = instalador.instalar(f"file://{repo}/", ref="v1", lugares=lg)
     assert feito.entrada.id == DE_ANTES and feito.substituidas == [DE_AGORA]
-    assert set(instalador.ler_registro(lg_e42.registro)) == {DE_ANTES}
-    assert (lg_e42.dados / DE_ANTES / "tetos.json").read_text(encoding="utf-8") == '{"a": 0.5}'
+    assert set(instalador.ler_registro(lg.registro)) == {DE_ANTES}
+    assert (lg.dados / DE_ANTES / "tetos.json").read_text(encoding="utf-8") == '{"a": 0.5}'
 
 
-def test_a_pasta_que_so_difere_na_caixa_nao_e_a_mesma(lg_e42: Lugares, tmp_path: Path) -> None:
-    instalador.instalar(str(_a_de_agora(tmp_path / "Fonte")), lugares=lg_e42)
+def test_a_pasta_que_so_difere_na_caixa_nao_e_a_mesma(lg, tmp_path):
+    instalador.instalar(str(_a_de_agora(tmp_path / "Fonte")), lugares=lg)
     with pytest.raises(InstalacaoRecusadaError):
-        instalador.instalar(str(_a_de_antes(tmp_path / "fonte")), lugares=lg_e42)
-    assert set(instalador.ler_registro(lg_e42.registro)) == {DE_AGORA}
+        instalador.instalar(str(_a_de_antes(tmp_path / "fonte")), lugares=lg)
+    assert set(instalador.ler_registro(lg.registro)) == {DE_AGORA}
 
 
-def test_a_espera_da_troca_de_id_cita_pelo_id_a_que_vai_sair(lg_e42: Lugares, tmp_path: Path) -> None:
-    instalador.instalar(str(_a_de_antes(tmp_path / "fonte")), lugares=lg_e42)
+def test_a_espera_da_troca_de_id_cita_pelo_id_a_que_vai_sair(lg, tmp_path):
+    instalador.instalar(str(_a_de_antes(tmp_path / "fonte")), lugares=lg)
     nova = ler_manifesto(_a_de_agora(tmp_path / "nova"))
-    registro = instalador.ler_registro(lg_e42.registro)
+    registro = instalador.ler_registro(lg.registro)
     assert instalador._quem_toma_o_lugar(registro, nova, [DE_ANTES]) == (
         f"A versão 2.0.0 toma o lugar de «{DE_ANTES}».")
 
@@ -13650,11 +12991,11 @@ _FAMILIAS: dict[str, Callable[[int], str]] = {
 }
 
 
-def _sorteado(gerador: random.Random, pedacos: tuple[str, ...]) -> str:
+def _sorteado(gerador, pedacos):
     return "".join(gerador.choice(pedacos) for _ in range(gerador.randint(0, 12)))
 
 
-def _tempo(texto: str) -> float:
+def _tempo(texto):
     casa, apelidos = {"--app-bg": "#000000"}, {"--x": "--y"}
     melhor = float("inf")
     for _ in range(_MEDIDAS):
@@ -13666,15 +13007,15 @@ def _tempo(texto: str) -> float:
 
 
 @pytest.mark.parametrize("familia", sorted(_FAMILIAS))
-def test_o_tempo_cresce_junto_com_a_entrada(familia: str) -> None:
+def test_o_tempo_cresce_junto_com_a_entrada(familia):
     pequena, grande = _FAMILIAS[familia](_PEQUENO), _FAMILIAS[familia](_GRANDE)
     assert len(grande.encode("utf-8")) <= tema.TAMANHO_MAXIMO
     assert len(grande) >= 7 * len(pequena)
     razao = _tempo(grande) / _tempo(pequena)
-    assert razao < _TETO_DA_RAZAO, f"oito vezes a entrada custou {razao:.0f} vezes o tempo"
+    assert razao < _TETO_DA_RAZAO
 
 
-def _fundo_velho(valor: str) -> bool:
+def _fundo_velho(valor):
     texto = valor.strip().lower()
     if texto == "none" or tema.cor(texto) is not None:
         return True
@@ -13692,7 +13033,7 @@ def _fundo_velho(valor: str) -> bool:
                                      for p in paradas)
 
 
-def test_diz_o_mesmo_que_a_regex_velha_no_comentario() -> None:
+def test_diz_o_mesmo_que_a_regex_velha_no_comentario():
     gerador = random.Random(_SEMENTE)
     pedacos = ("/*", "*/", "/", "*", " ", "\n", "a", "/*/", "**")
     for _ in range(_SORTEIOS):
@@ -13700,7 +13041,7 @@ def test_diz_o_mesmo_que_a_regex_velha_no_comentario() -> None:
         assert tema._sem_comentario(texto) == _COMENTARIO_VELHO.sub("", texto), repr(texto)
 
 
-def test_diz_o_mesmo_que_a_regex_velha_no_important() -> None:
+def test_diz_o_mesmo_que_a_regex_velha_no_important():
     gerador = random.Random(_SEMENTE)
     pedacos = ("!", " ", "\n", "\t", "important", "IMPORTANT", "Important", "#fff", "x")
     for _ in range(_SORTEIOS):
@@ -13708,7 +13049,7 @@ def test_diz_o_mesmo_que_a_regex_velha_no_important() -> None:
         assert tema._sem_important(texto) == _IMPORTANT_VELHO.sub("", texto), repr(texto)
 
 
-def test_diz_o_mesmo_que_a_regex_velha_nas_virgulas() -> None:
+def test_diz_o_mesmo_que_a_regex_velha_nas_virgulas():
     gerador = random.Random(_SEMENTE)
     pedacos = (",", "(", ")", " ", "a", "rgb(1,2,3)")
     for _ in range(_SORTEIOS):
@@ -13716,7 +13057,7 @@ def test_diz_o_mesmo_que_a_regex_velha_nas_virgulas() -> None:
         assert tema._virgulas_de_fora(texto) == _VIRGULA_VELHA.split(texto), repr(texto)
 
 
-def _gradiente_sorteado(gerador: random.Random) -> str:
+def _gradiente_sorteado(gerador):
     paradas = [
         gerador.choice(("#fff", "#000000", "rgb(1,2,3)", "rgba(1,2,3,0.5)", "x", ""))
         + gerador.choice(("", " ", "  ", "\n", "\t "))
@@ -13727,7 +13068,7 @@ def _gradiente_sorteado(gerador: random.Random) -> str:
     return f"radial-gradient({forma}{gerador.choice((', ', ',')).join(paradas)})"
 
 
-def test_diz_o_mesmo_que_a_regex_velha_no_fundo_da_logo() -> None:
+def test_diz_o_mesmo_que_a_regex_velha_no_fundo_da_logo():
     gerador = random.Random(_SEMENTE)
     pedacos = ("#fff", "rgb(1,2,3)", ",", " ", "\n", "1%", "100%", "circle", "x", "none")
     respostas = set()
@@ -13737,7 +13078,7 @@ def test_diz_o_mesmo_que_a_regex_velha_no_fundo_da_logo() -> None:
         respostas.add(_fundo_velho(valor))
         cru = _sorteado(gerador, pedacos)
         assert tema.fundo_da_logo(cru) is _fundo_velho(cru), repr(cru)
-    assert respostas == {True, False}, "o sorteio não passou pelos dois lados"
+    assert respostas == {True, False}
 
 
 @pytest.mark.parametrize(("folha", "esperada"), [
@@ -13746,20 +13087,20 @@ def test_diz_o_mesmo_que_a_regex_velha_no_fundo_da_logo() -> None:
     ("/*/:root{--fg:#fff}*/", ""),
     ("/* sem fim :root{--fg:#fff}", "/* sem fim :root{--fg:#fff}"),
 ])
-def test_o_comentario_de_sempre(folha: str, esperada: str) -> None:
+def test_o_comentario_de_sempre(folha, esperada):
     assert tema._sem_comentario(folha) == esperada
 
 
-def test_o_que_mudou_de_proposito() -> None:
+def test_o_que_mudou_de_proposito():
     em_duas_linhas = "radial-gradient(rgb(1,\n2,3), #000000)"
-    assert tema.fundo_da_logo("rgb(1,\n2,3)"), "a cor sozinha sempre valeu assim"
+    assert tema.fundo_da_logo("rgb(1,\n2,3)")
     assert tema.fundo_da_logo(em_duas_linhas) and not _fundo_velho(em_duas_linhas)
     sem_ponto = "#fff !\u0131mportant"
     assert tema._sem_important(sem_ponto) == sem_ponto
     assert _IMPORTANT_VELHO.sub("", sem_ponto) == "#fff"
 
 
-def test_o_tema_com_tudo_ainda_passa() -> None:
+def test_o_tema_com_tudo_ainda_passa():
     folha = (":root{\n /* o fundo */ --app-bg:#101018 ! IMPORTANT ;\n"
              "--logo-fundo:radial-gradient(circle at 50% 50%, rgba(255,255,255,0.2) 0%,"
              " #000000  100%) !important}")
@@ -13780,11 +13121,11 @@ _FRASE_DO_FUTURO = "«Exemplo» pede o Hefesto 99.0 ou mais novo."
 
 
 @pytest.fixture
-def clones(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    contados: list[str] = []
+def clones(monkeypatch):
+    contados = []
     verdadeiro = instalador._clonar
 
-    def contando(endereco: str, ref: str | None, destino: Path) -> str:
+    def contando(endereco, ref, destino):
         contados.append(endereco)
         return verdadeiro(endereco, ref, destino)
 
@@ -13792,9 +13133,7 @@ def clones(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return contados
 
 
-def test_a_recusa_do_manifesto_grava_o_commit_e_o_motivo(
-    lar_e1: Lugares, remoto: Path, clones: list[str]
-) -> None:
+def test_a_recusa_do_manifesto_grava_o_commit_e_o_motivo(lar_e1, remoto, clones):
     _instalar_ligada_e44(lar_e1, remoto)
     antes = len(clones)
     ruim = _publicar_e44(remoto, "0.2.0", **_DO_FUTURO)
@@ -13805,35 +13144,31 @@ def test_a_recusa_do_manifesto_grava_o_commit_e_o_motivo(
     assert (entrada.commit_esperando, entrada.versao_esperando) == (ruim, "0.2.0")
     assert entrada.motivo_da_espera == "A 0.2.0 pede o Hefesto 99.0 ou mais novo."
     assert entrada.versao == "0.1.0" and entrada.ligada
-    assert commit_novo(entrada, lugares=lar_e1) is None, "o commit recusado voltou a ser oferecido"
+    assert commit_novo(entrada, lugares=lar_e1) is None
     assert len(clones) - antes == 1
 
 
-def test_tres_voltas_do_supervisor_clonam_uma_vez(
-    lar_e1: Lugares, remoto: Path, clones: list[str]
-) -> None:
+def test_tres_voltas_do_supervisor_clonam_uma_vez(lar_e1, remoto, clones):
     _instalar_ligada_e44(lar_e1, remoto, intervalo_da_atualizacao_s=0.0)
     antes = len(clones)
     _publicar_e44(remoto, "0.2.0", **_DO_FUTURO)
     sup = _supervisor_rapido(lar_e1)
 
-    async def corrida() -> None:
+    async def corrida():
         for _ in range(3):
             entrada = ler_registro(lar_e1.registro)["exemplo"]
             assert await sup.atualizar_sozinha(entrada) is False
 
     asyncio.run(corrida())
-    assert len(clones) - antes == 1, "a versão recusada foi baixada de novo"
+    assert len(clones) - antes == 1
 
 
-def test_um_commit_mais_novo_volta_a_ser_tentado(
-    lar_e1: Lugares, remoto: Path, clones: list[str]
-) -> None:
+def test_um_commit_mais_novo_volta_a_ser_tentado(lar_e1, remoto, clones):
     _instalar_ligada_e44(lar_e1, remoto, intervalo_da_atualizacao_s=0.0)
     _publicar_e44(remoto, "0.2.0", **_DO_FUTURO)
     sup = _supervisor_rapido(lar_e1)
 
-    async def corrida() -> bool:
+    async def corrida():
         assert await sup.atualizar_sozinha(ler_registro(lar_e1.registro)["exemplo"]) is False
         boa = _publicar_e44(remoto, "0.3.0")
         entrada = ler_registro(lar_e1.registro)["exemplo"]
@@ -13846,14 +13181,12 @@ def test_um_commit_mais_novo_volta_a_ser_tentado(
     assert entrada.commit_esperando == "" and entrada.motivo_da_espera == ""
 
 
-def test_o_hefesto_novo_volta_a_tentar_a_versao_recusada(
-    lar_e1: Lugares, remoto: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_hefesto_novo_volta_a_tentar_a_versao_recusada(lar_e1, remoto, monkeypatch):
     _instalar_ligada_e44(lar_e1, remoto, intervalo_da_atualizacao_s=0.0)
     ruim = _publicar_e44(remoto, "0.2.0", hefesto="99.0")
     sup = _supervisor_rapido(lar_e1)
 
-    async def volta() -> bool:
+    async def volta():
         return await sup.atualizar_sozinha(ler_registro(lar_e1.registro)["exemplo"])
 
     assert asyncio.run(volta()) is False
@@ -13869,19 +13202,19 @@ def test_o_hefesto_novo_volta_a_tentar_a_versao_recusada(
 
 
 def test_a_recusa_do_manifesto_volta_no_intervalo_e_a_falta_de_rede_na_espera_curta(
-    lar_e1: Lugares, remoto: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    lar_e1, remoto, monkeypatch
+):
     _instalar_ligada_e44(lar_e1, remoto, intervalo_da_atualizacao_s=6 * 3600.0)
     _publicar_e44(remoto, "0.2.0", **_DO_FUTURO)
     sup = _supervisor_rapido(lar_e1)
     sup.espera_depois_da_falha_s = 600.0
 
-    async def volta() -> float:
+    async def volta():
         agora = time.monotonic()
         await sup.atualizar_sozinha(ler_registro(lar_e1.registro)["exemplo"])
         return sup._proxima_conferencia["exemplo"] - agora
 
-    assert asyncio.run(volta()) > 6 * 3600.0 - 5.0, "a recusa do manifesto voltou cedo"
+    assert asyncio.run(volta()) > 6 * 3600.0 - 5.0
 
     monkeypatch.setattr(
         instalador, "perguntar_ao_remoto",
@@ -13889,9 +13222,7 @@ def test_a_recusa_do_manifesto_volta_no_intervalo_e_a_falta_de_rede_na_espera_cu
     assert 590.0 < asyncio.run(volta()) <= 600.0 + 5.0
 
 
-def test_a_recusa_do_lancador_da_versao_nova_tambem_fica_marcada(
-    lar_e1: Lugares, remoto: Path, clones: list[str]
-) -> None:
+def test_a_recusa_do_lancador_da_versao_nova_tambem_fica_marcada(lar_e1, remoto, clones):
     _instalar_ligada_e44(lar_e1, remoto)
     ruim = _publicar_e44(remoto, "0.2.0", tipos=["processo", "lancador"])
     with pytest.raises(InstalacaoRecusadaError):
@@ -13901,9 +13232,7 @@ def test_a_recusa_do_lancador_da_versao_nova_tambem_fica_marcada(
     assert commit_novo(entrada, lugares=lar_e1) is None
 
 
-def test_o_atualizar_da_pessoa_tambem_marca(
-    lar_e1: Lugares, remoto: Path, clones: list[str]
-) -> None:
+def test_o_atualizar_da_pessoa_tambem_marca(lar_e1, remoto, clones):
     _instalar_ligada_e44(lar_e1, remoto)
     ruim = _publicar_e44(remoto, "0.2.0", **_DO_FUTURO)
     with pytest.raises(InstalacaoRecusadaError) as recusa:
@@ -13912,14 +13241,14 @@ def test_o_atualizar_da_pessoa_tambem_marca(
     assert ler_registro(lar_e1.registro)["exemplo"].commit_esperando == ruim
 
 
-def _manifesto_cru(**mais: Any) -> dict[str, Any]:
+def _manifesto_cru(**mais):
     base = {"id": "exemplo", "nome": "Exemplo", "versao": "2.0",
             "licenca": "MIT", "tipos": ["processo"],
             "processo": {"executar": ["python3", "mod.py"]}}
     return {**base, **mais}
 
 
-def test_a_porta_acima_com_campo_novo_recusa_falando_da_porta(tmp_path: Path) -> None:
+def test_a_porta_acima_com_campo_novo_recusa_falando_da_porta(tmp_path):
     (tmp_path / "hefesto-mod.json").write_text(json.dumps(
         _manifesto_cru(api=">=3", campo_do_futuro={"x": 1})), encoding="utf-8")
     with pytest.raises(ManifestoRecusadoError) as recusa:
@@ -13929,7 +13258,7 @@ def test_a_porta_acima_com_campo_novo_recusa_falando_da_porta(tmp_path: Path) ->
     assert recusa.value.versao == "2.0"
 
 
-def test_a_porta_ilegivel_ou_dentro_da_faixa_deixa_o_esquema_falar(tmp_path: Path) -> None:
+def test_a_porta_ilegivel_ou_dentro_da_faixa_deixa_o_esquema_falar(tmp_path):
     for api, mais in ((">=1,<3", {"campo_do_futuro": 1}), ("abc", {})):
         (tmp_path / "hefesto-mod.json").write_text(
             json.dumps(_manifesto_cru(api=api, **mais)), encoding="utf-8")
@@ -13939,7 +13268,7 @@ def test_a_porta_ilegivel_ou_dentro_da_faixa_deixa_o_esquema_falar(tmp_path: Pat
 
 
 @pytest.mark.parametrize("faixa", [">=" + "9" * 5000, ">=" + chr(0x0663), "==" + chr(0xFF11)])
-def test_a_faixa_torta_da_porta_nao_derruba_a_leitura(faixa: str) -> None:
+def test_a_faixa_torta_da_porta_nao_derruba_a_leitura(faixa):
     from hefesto_dualsense4unix.mods import manifesto
 
     assert manifesto._CLAUSULA_DA_FAIXA.match(faixa) is None
@@ -13967,14 +13296,14 @@ DEPOIS = "vitrine 2026-11-30T12:00:00Z"
 ANTES = "vitrine 2026-11-28T12:00:00Z"
 
 
-def comprimir(ponto: minisign.Ponto) -> bytes:
+def comprimir(ponto):
     p = minisign._P
     inverso = pow(ponto[2], p - 2, p)
     x, y = ponto[0] * inverso % p, ponto[1] * inverso % p
     return int.to_bytes(y | ((x & 1) << 255), 32, "little")
 
 
-def _segredo(semente: bytes) -> tuple[int, bytes]:
+def _segredo(semente):
     resumo = hashlib.sha512(semente).digest()
     a = int.from_bytes(resumo[:32], "little")
     a &= (1 << 254) - 8
@@ -13982,12 +13311,12 @@ def _segredo(semente: bytes) -> tuple[int, bytes]:
     return a, resumo[32:]
 
 
-def _publica(semente: bytes) -> bytes:
+def _publica(semente):
     a, _ = _segredo(semente)
     return comprimir(minisign.vezes(a, minisign.BASE))
 
 
-def _assinar_ed25519(semente: bytes, mensagem: bytes) -> bytes:
+def _assinar_ed25519(semente, mensagem):
     a, prefixo = _segredo(semente)
     publica = comprimir(minisign.vezes(a, minisign.BASE))
     r = minisign.resumo(prefixo, mensagem) % minisign.ORDEM
@@ -13996,11 +13325,11 @@ def _assinar_ed25519(semente: bytes, mensagem: bytes) -> bytes:
     return rr + int.to_bytes(s, 32, "little")
 
 
-def chave_publica(semente: bytes) -> str:
+def chave_publica(semente):
     return base64.b64encode(b"Ed" + IDENT + _publica(semente)).decode("ascii")
 
 
-def assinar(semente: bytes, mensagem: bytes, confianca: str = DATA) -> bytes:
+def assinar(semente, mensagem, confianca=DATA):
     assinatura = _assinar_ed25519(semente, hashlib.blake2b(mensagem, digest_size=64).digest())
     global_ = _assinar_ed25519(semente, assinatura + confianca.encode())
     return (f"untrusted comment: catalogo de mentira\n"
@@ -14018,39 +13347,38 @@ OUTRA_E45 = bytes(range(1, 33))
 CHAVE_E45 = chave_publica(SEMENTE)
 
 
-def _entrada_e45(mod_id: str = "imersao", **mais: Any) -> dict[str, Any]:
+def _entrada_e45(mod_id="imersao", **mais):
     return {"id": mod_id, "nome": "Modo imersão", "versao": "0.5.6",
             "endereco": f"https://github.com/Hefesto-Team/hefesto-mod-{mod_id}",
             "toca": "vibração, gatilhos e luz", "icone": "pulso", "cor": "pink",
             "origem": "oficial", **mais}
 
 
-def _catalogo(*entradas: dict[str, Any]) -> bytes:
-    corpo = {"formato": 1,
-             "extensoes": list(entradas or [_entrada_e45()])}
+def _catalogo(*entradas):
+    corpo = {"formato": 1, "extensoes": list(entradas or [_entrada_e45()])}
     return json.dumps(corpo).encode()
 
 
 class Rede:
-    def __init__(self, bruto: bytes, minisig: bytes) -> None:
+    def __init__(self, bruto, minisig):
         self.arquivos = {vitrine.ENDERECO + vitrine.ARQUIVO_DO_CATALOGO: bruto,
                          vitrine.ENDERECO + vitrine.ARQUIVO_DA_ASSINATURA: minisig}
         self.pedidos: list[str] = []
         self.cai = False
 
-    def __call__(self, endereco: str, teto: int) -> bytes:
+    def __call__(self, endereco, teto):
         self.pedidos.append(endereco)
         if self.cai:
             raise OSError("sem rede")
         return self.arquivos[endereco]
 
 
-def _rede(*entradas: dict[str, Any], semente: bytes = SEMENTE, confianca: str = DATA) -> Rede:
+def _rede(*entradas, semente=SEMENTE, confianca=DATA):
     bruto = _catalogo(*entradas)
     return Rede(bruto, assinar(semente, bruto, confianca))
 
 
-def test_a_assinatura_que_fecha_devolve_a_confianca_e_a_que_nao_fecha_recusa() -> None:
+def test_a_assinatura_que_fecha_devolve_a_confianca_e_a_que_nao_fecha_recusa():
     bruto = _catalogo()
     minisig = assinar(SEMENTE, bruto)
     assert minisign.conferir_minisign(bruto, minisig, CHAVE_E45) == DATA
@@ -14097,7 +13425,7 @@ ASSINATURA_DE_FORA = (
 )
 
 
-def test_a_conferencia_fecha_com_assinatura_feita_fora_do_produto() -> None:
+def test_a_conferencia_fecha_com_assinatura_feita_fora_do_produto():
     for publica, mensagem, assinatura in RFC_8032:
         assert minisign.conferir_ed25519(bytes.fromhex(publica), bytes.fromhex(mensagem),
                                          bytes.fromhex(assinatura))
@@ -14112,7 +13440,7 @@ def test_a_conferencia_fecha_com_assinatura_feita_fora_do_produto() -> None:
                                CHAVE_DE_FORA)
 
 
-def test_o_catalogo_assinado_lista_so_as_entradas_inteiras() -> None:
+def test_o_catalogo_assinado_lista_so_as_entradas_inteiras():
     bruto = _catalogo(
         _entrada_e45("imersao"),
         _entrada_e45("tema", nome="Tema", icone="paleta", cor="purple", origem="comunidade"),
@@ -14128,7 +13456,7 @@ def test_o_catalogo_assinado_lista_so_as_entradas_inteiras() -> None:
     assert catalogo.data.isoformat() == "2026-11-29T12:00:00+00:00"
 
 
-def test_o_catalogo_sem_a_data_assinada_ou_fora_da_forma_recusa() -> None:
+def test_o_catalogo_sem_a_data_assinada_ou_fora_da_forma_recusa():
     bruto = _catalogo()
     with pytest.raises(AssinaturaRecusadaError, match="data da assinatura"):
         vitrine.ler_o_catalogo(bruto, assinar(SEMENTE, bruto, "indice 2026-11-29T12:00:00Z"), CHAVE_E45)
@@ -14137,7 +13465,7 @@ def test_o_catalogo_sem_a_data_assinada_ou_fora_da_forma_recusa() -> None:
         vitrine.ler_o_catalogo(torto, assinar(SEMENTE, torto), CHAVE_E45)
 
 
-def test_atualizar_guarda_o_que_fecha_e_a_vitrine_lista(tmp_path: pathlib.Path) -> None:
+def test_atualizar_guarda_o_que_fecha_e_a_vitrine_lista(tmp_path):
     rede = _rede()
     v = vitrine.Vitrine(tmp_path / "vitrine", baixar=rede, chave_publica=CHAVE_E45)
     assert v.entradas() == ()
@@ -14147,7 +13475,7 @@ def test_atualizar_guarda_o_que_fecha_e_a_vitrine_lista(tmp_path: pathlib.Path) 
     assert (tmp_path / "vitrine" / vitrine.ARQUIVO_DA_ASSINATURA).is_file()
 
 
-def test_a_assinatura_errada_recusa_e_nada_se_guarda(tmp_path: pathlib.Path) -> None:
+def test_a_assinatura_errada_recusa_e_nada_se_guarda(tmp_path):
     v = vitrine.Vitrine(tmp_path / "vitrine", baixar=_rede(semente=OUTRA_E45), chave_publica=CHAVE_E45)
     with pytest.raises(AssinaturaRecusadaError):
         v.atualizar()
@@ -14155,7 +13483,7 @@ def test_a_assinatura_errada_recusa_e_nada_se_guarda(tmp_path: pathlib.Path) -> 
     assert not (tmp_path / "vitrine").exists() or not any((tmp_path / "vitrine").iterdir())
 
 
-def test_a_assinatura_errada_nao_tira_o_que_estava_guardado(tmp_path: pathlib.Path) -> None:
+def test_a_assinatura_errada_nao_tira_o_que_estava_guardado(tmp_path):
     pasta = tmp_path / "vitrine"
     vitrine.Vitrine(pasta, baixar=_rede(), chave_publica=CHAVE_E45).atualizar()
     v = vitrine.Vitrine(pasta, baixar=_rede(_entrada_e45("falso"), semente=OUTRA_E45),
@@ -14165,7 +13493,7 @@ def test_a_assinatura_errada_nao_tira_o_que_estava_guardado(tmp_path: pathlib.Pa
     assert [e.id for e in v.entradas()] == ["imersao"]
 
 
-def test_o_catalogo_mais_velho_que_o_guardado_recusa(tmp_path: pathlib.Path) -> None:
+def test_o_catalogo_mais_velho_que_o_guardado_recusa(tmp_path):
     pasta = tmp_path / "vitrine"
     vitrine.Vitrine(pasta, baixar=_rede(confianca=DATA), chave_publica=CHAVE_E45).atualizar()
     v = vitrine.Vitrine(pasta, baixar=_rede(_entrada_e45("velho"), confianca=ANTES),
@@ -14178,7 +13506,7 @@ def test_o_catalogo_mais_velho_que_o_guardado_recusa(tmp_path: pathlib.Path) -> 
     assert [e.id for e in v.entradas()] == ["novo"]
 
 
-def test_o_arquivo_guardado_trocado_a_mao_deixa_de_listar(tmp_path: pathlib.Path) -> None:
+def test_o_arquivo_guardado_trocado_a_mao_deixa_de_listar(tmp_path):
     pasta = tmp_path / "vitrine"
     v = vitrine.Vitrine(pasta, baixar=_rede(), chave_publica=CHAVE_E45)
     v.atualizar()
@@ -14187,7 +13515,7 @@ def test_o_arquivo_guardado_trocado_a_mao_deixa_de_listar(tmp_path: pathlib.Path
     assert v.entradas() == ()
 
 
-def test_a_lista_tira_o_que_ja_esta_instalado(tmp_path: pathlib.Path) -> None:
+def test_a_lista_tira_o_que_ja_esta_instalado(tmp_path):
     v = vitrine.Vitrine(tmp_path / "v", baixar=_rede(_entrada_e45("a"), _entrada_e45("b")),
                         chave_publica=CHAVE_E45)
     v.atualizar()
@@ -14195,7 +13523,7 @@ def test_a_lista_tira_o_que_ja_esta_instalado(tmp_path: pathlib.Path) -> None:
     assert v.para_instalar({"a", "b"}) == ()
 
 
-def test_a_busca_e_uma_por_vez_e_o_prazo_segue_o_resultado(tmp_path: pathlib.Path) -> None:
+def test_a_busca_e_uma_por_vez_e_o_prazo_segue_o_resultado(tmp_path):
     relogio = [1000.0]
     rede = _rede()
     v = vitrine.Vitrine(tmp_path / "v", baixar=rede, chave_publica=CHAVE_E45, agora=lambda: relogio[0])
@@ -14209,7 +13537,7 @@ def test_a_busca_e_uma_por_vez_e_o_prazo_segue_o_resultado(tmp_path: pathlib.Pat
     rede.cai = True
     assert v.pedir_a_busca() is True
     v.esperar_a_busca()
-    assert [e.id for e in v.entradas()] == ["imersao"], "a rede que caiu apagou o guardado"
+    assert [e.id for e in v.entradas()] == ["imersao"]
     relogio[0] += vitrine.UMA_HORA_S - 1
     assert v.pedir_a_busca() is False
     relogio[0] += 2
@@ -14217,13 +13545,11 @@ def test_a_busca_e_uma_por_vez_e_o_prazo_segue_o_resultado(tmp_path: pathlib.Pat
     v.esperar_a_busca()
 
 
-def test_com_a_busca_em_curso_o_tique_seguinte_nao_abre_outra(tmp_path: pathlib.Path) -> None:
-    import threading
-
+def test_com_a_busca_em_curso_o_tique_seguinte_nao_abre_outra(tmp_path):
     rede = _rede()
     solta = threading.Event()
 
-    def lenta(endereco: str, teto: int) -> bytes:
+    def lenta(endereco, teto):
         solta.wait(10)
         return rede(endereco, teto)
 
@@ -14237,12 +13563,12 @@ def test_com_a_busca_em_curso_o_tique_seguinte_nao_abre_outra(tmp_path: pathlib.
     assert len(rede.pedidos) == 2
 
 
-def test_a_busca_de_verdade_so_vai_ao_repositorio_da_vitrine() -> None:
+def test_a_busca_de_verdade_so_vai_ao_repositorio_da_vitrine():
     with pytest.raises(ValueError, match="repositório da vitrine"):
         BAIXAR_DE_VERDADE("https://example.org/vitrine.json", 10)
 
 
-def test_o_cartao_diz_o_que_e_e_escapa_o_que_o_catalogo_escreveu() -> None:
+def test_o_cartao_diz_o_que_e_e_escapa_o_que_o_catalogo_escreveu():
     sys.path.insert(0, str(INTERFACE_E45))
     import desenho_da_experimental as exp
 
@@ -14251,19 +13577,19 @@ def test_o_cartao_diz_o_que_e_e_escapa_o_que_o_catalogo_escreveu() -> None:
     html = exp.vitrinado_html(v)
     assert "<b>" not in html and "&lt;b&gt;" in html and "&amp;" in html
     assert f'data-gesto="{exp.GESTO_DA_VITRINE}" data-v="a-b"' in html
-    assert "Assinada pela equipe do Hefesto" not in html, "o selo de comunidade herdou o da casa"
+    assert "Assinada pela equipe do Hefesto" not in html
     assert exp.DICA_DO_SELO_DA_VITRINE in exp.vitrinado_html(exp.VITRINE[0])
     assert exp.vitrine_html(()) == ""
     assert exp.conta_da_vitrine(1) == "1 para instalar"
 
 
-def test_a_vitrine_abre_numa_janela_do_topo_das_extensoes_e_o_botao_some_vazio() -> None:
+def test_a_vitrine_abre_numa_janela_do_topo_das_extensoes_e_o_botao_some_vazio():
     sys.path.insert(0, str(INTERFACE_E45))
     import desenho_da_experimental as exp
 
     miolo = exp.miolo()
     a, c = (miolo.index(f">{x}</label>") for x in ("Extensões", "Lançadores"))
-    assert f">{exp.ROTULO_DA_VITRINE}</label>" not in miolo, "o quadro Vitrine voltou à página"
+    assert f">{exp.ROTULO_DA_VITRINE}</label>" not in miolo
     botao = miolo.index('<a class="btn vit-abre" href="#vitrine"')
     corpo_das_extensoes = miolo.index('<div class="quadro-corpo">', a)
     assert a < botao < corpo_das_extensoes < c
@@ -14280,7 +13606,7 @@ def test_a_vitrine_abre_numa_janela_do_topo_das_extensoes_e_o_botao_some_vazio()
     assert f'<span class="ext-nome" data-dica="{v.nome}">' in exp.vitrinado_html(v)
 
 
-def _manifesto_e45(tmp_path: pathlib.Path, **mais: Any) -> pathlib.Path:
+def _manifesto_e45(tmp_path, **mais):
     pasta = tmp_path / "ext"
     pasta.mkdir(exist_ok=True)
     base = {"id": "toque", "nome": "Toque", "api": ">=1,<3", "licenca": "MIT",
@@ -14290,7 +13616,7 @@ def _manifesto_e45(tmp_path: pathlib.Path, **mais: Any) -> pathlib.Path:
     return pasta
 
 
-def test_o_manifesto_escolhe_o_icone_e_a_cor_numa_lista_fechada(tmp_path: pathlib.Path) -> None:
+def test_o_manifesto_escolhe_o_icone_e_a_cor_numa_lista_fechada(tmp_path):
     m = ler_manifesto(_manifesto_e45(tmp_path, icone="paleta", cor="cyan"))
     assert (m.icone, m.cor) == ("paleta", "cyan")
     m = ler_manifesto(_manifesto_e45(tmp_path))
@@ -14300,10 +13626,9 @@ def test_o_manifesto_escolhe_o_icone_e_a_cor_numa_lista_fechada(tmp_path: pathli
             ler_manifesto(_manifesto_e45(tmp_path, **torto))
 
 
-def test_a_lista_do_catalogo_e_a_do_manifesto_sao_uma_so() -> None:
+def test_a_lista_do_catalogo_e_a_do_manifesto_sao_uma_so():
     sys.path.insert(0, str(INTERFACE_E45))
     import desenho_da_experimental as exp
-    from hefesto_dualsense4unix.mods.manifesto import CORES_DA_EXTENSAO, ICONES_DA_EXTENSAO
 
     assert set(ICONES_DA_EXTENSAO) - {"tomada"} == set(exp.GLIFOS_DA_EXTENSAO)
     campos = vitrine.EntradaDaVitrine.model_fields
@@ -14313,15 +13638,12 @@ def test_a_lista_do_catalogo_e_a_do_manifesto_sao_uma_so() -> None:
 
 def _a07_e45():
     sys.path.insert(0, str(INTERFACE_E45))
-    from hefesto_dualsense4unix.interface.pacotes import a07_lancadores
 
     return a07_lancadores
 
 
 @pytest.fixture
 def lar_e45(tmp_path, monkeypatch):
-    from hefesto_dualsense4unix.mods.instalador import Lugares
-
     lg = Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "estado" / "mods",
                  registro=tmp_path / "config" / "mods.json",
                  estado=tmp_path / "run" / "mods-estado.json")
@@ -14340,17 +13662,17 @@ def lar_e45(tmp_path, monkeypatch):
     a07._ESCOLHA.limpar()
 
 
-def _guardar_na_casa(lar_e45, *entradas: dict[str, Any]) -> None:
+def _guardar_na_casa(lar_e45, *entradas):
     v = vitrine.Vitrine(lar_e45.dados.parent / vitrine.PASTA_DA_VITRINE, baixar=_rede(*entradas),
                         chave_publica=CHAVE_E45)
     v.atualizar()
 
 
-def _carga_e45() -> dict[str, Any]:
+def _carga_e45():
     return _a07_e45()._com_as_extensoes({"mesa": {}, "blocos": {}}, [])
 
 
-def test_a_aba_pinta_a_vitrine_do_catalogo_guardado(lar_e45) -> None:
+def test_a_aba_pinta_a_vitrine_do_catalogo_guardado(lar_e45):
     _guardar_na_casa(lar_e45, _entrada_e45("imersao"), _entrada_e45("tema", nome="Tema"))
     carga = _carga_e45()
     html = carga["blocos"]["#vitrine-lista"]
@@ -14358,13 +13680,13 @@ def test_a_aba_pinta_a_vitrine_do_catalogo_guardado(lar_e45) -> None:
     assert carga["mesa"]["vit-conta"] == "2 para instalar"
 
 
-def test_sem_catalogo_a_vitrine_vem_vazia_e_o_quadro_some(lar_e45) -> None:
+def test_sem_catalogo_a_vitrine_vem_vazia_e_o_quadro_some(lar_e45):
     carga = _carga_e45()
     assert carga["blocos"]["#vitrine-lista"] == ""
     assert carga["mesa"]["vit-conta"] == "0 para instalar"
 
 
-def test_o_catalogo_de_outra_chave_na_pasta_nao_lista(lar_e45) -> None:
+def test_o_catalogo_de_outra_chave_na_pasta_nao_lista(lar_e45):
     pasta = lar_e45.dados.parent / vitrine.PASTA_DA_VITRINE
     pasta.mkdir(parents=True)
     bruto = _catalogo()
@@ -14373,7 +13695,7 @@ def test_o_catalogo_de_outra_chave_na_pasta_nao_lista(lar_e45) -> None:
     assert _carga_e45()["blocos"]["#vitrine-lista"] == ""
 
 
-def test_a_instalada_sai_da_vitrine(lar_e45, tmp_path, monkeypatch) -> None:
+def test_a_instalada_sai_da_vitrine(lar_e45, tmp_path, monkeypatch):
     a07 = _a07_e45()
     _guardar_na_casa(lar_e45, _entrada_e45("toque"), _entrada_e45("outra"))
     pasta = _manifesto_e45(tmp_path)
@@ -14386,7 +13708,7 @@ def test_a_instalada_sai_da_vitrine(lar_e45, tmp_path, monkeypatch) -> None:
 
 
 class _PonteE45:
-    def escolher_arquivo(self, *a: Any, **k: Any) -> None:
+    def escolher_arquivo(self, *a, **k):
         return None
 
 
@@ -14397,12 +13719,12 @@ def _ctx():
     return pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
 
 
-def test_o_clique_instala_do_endereco_da_entrada_e_nao_liga(lar_e45, monkeypatch) -> None:
+def test_o_clique_instala_do_endereco_da_entrada_e_nao_liga(lar_e45, monkeypatch):
     a07 = _a07_e45()
     _guardar_na_casa(lar_e45, _entrada_e45("imersao"))
-    vistos: list[str] = []
+    vistos = []
 
-    def instalar(origem: str) -> str:
+    def instalar(origem):
         vistos.append(origem)
         return "Modo imersão instalada. Ligue-a na chave quando quiser."
 
@@ -14412,7 +13734,7 @@ def test_o_clique_instala_do_endereco_da_entrada_e_nao_liga(lar_e45, monkeypatch
     assert "instalada" in carga["recado"]
 
 
-def test_o_clique_na_entrada_que_o_catalogo_nao_tem_recusa_sem_instalar(lar_e45, monkeypatch) -> None:
+def test_o_clique_na_entrada_que_o_catalogo_nao_tem_recusa_sem_instalar(lar_e45, monkeypatch):
     a07 = _a07_e45()
     _guardar_na_casa(lar_e45, _entrada_e45("imersao"))
     monkeypatch.setattr(a07, "_instalar_a_modificacao",
@@ -14422,15 +13744,14 @@ def test_o_clique_na_entrada_que_o_catalogo_nao_tem_recusa_sem_instalar(lar_e45,
             a07.instalar_da_vitrine(_ctx(), {"v": v}, _PonteE45())
 
 
-def test_instalar_pela_vitrine_nao_fala_com_o_servico_nem_com_o_controle(lar_e45, monkeypatch) -> None:
+def test_instalar_pela_vitrine_nao_fala_com_o_servico_nem_com_o_controle(lar_e45, monkeypatch):
     a07 = _a07_e45()
     _guardar_na_casa(lar_e45, _entrada_e45("imersao"))
-    chamadas: list[str] = []
+    chamadas = []
     monkeypatch.setattr(a07, "_instalar_a_modificacao",
                         lambda origem: (chamadas.append(origem), "ok")[1])
-    import socket
 
-    def sem_socket(*a: Any, **k: Any) -> None:
+    def sem_socket(*a, **k):
         raise AssertionError("o gesto abriu um socket")
 
     monkeypatch.setattr(socket.socket, "connect", sem_socket)
@@ -14445,12 +13766,7 @@ LER_O_BOTAO_DA_VITRINE = (
     " janela: j ? getComputedStyle(j).display : null, ancora: location.hash});})()")
 
 
-def test_no_webkit_a_vitrine_que_esvazia_tira_o_botao_e_fecha_a_janela() -> None:
-    from tests.conftest import exigir_gi_real
-    from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
-
-    from hefesto_dualsense4unix.interface import onde
-
+def test_no_webkit_a_vitrine_que_esvazia_tira_o_botao_e_fecha_a_janela():
     exigir_gi_real("abre a 07 num WebKit")
     cheia = "(function(){location.hash='#vitrine';return 'aberta';})()"
     esvaziar = ("(function(){const l=document.getElementById('vitrine-lista');"
@@ -14463,11 +13779,10 @@ def test_no_webkit_a_vitrine_que_esvazia_tira_o_botao_e_fecha_a_janela() -> None
     leituras = [x for x in lido if isinstance(x, dict)]
     assert len(leituras) == 3, lido
     antes, vazia, de_volta = leituras
-    assert antes == {"botao": "flex", "janela": "flex", "ancora": "#vitrine"}, antes
-    assert vazia["botao"] == "none", f"a vitrine vazia deixou o botão à vista: {vazia}"
-    assert vazia["janela"] == "none" and vazia["ancora"] != "#vitrine", (
-        f"a vitrine vazia deixou a janela aberta: {vazia}")
-    assert de_volta["botao"] == "flex", f"a vitrine de volta não trouxe o botão: {de_volta}"
+    assert antes == {"botao": "flex", "janela": "flex", "ancora": "#vitrine"}
+    assert vazia["botao"] == "none"
+    assert vazia["janela"] == "none" and vazia["ancora"] != "#vitrine"
+    assert de_volta["botao"] == "flex"
 
 
 _ADAPTADOR = {"classe": "hidraw", "vid": "1a86", "pid": "e429", "nome": "o adaptador USB"}
@@ -14476,12 +13791,12 @@ _ADAPTADOR = {"classe": "hidraw", "vid": "1a86", "pid": "e429", "nome": "o adapt
 _DA_FABRICANTE_E46 = bytes.fromhex("06a0ff0901a101090115002 6ff00750895408102c0".replace(" ", ""))
 
 
-def _aceitos(manifesto: Manifesto) -> list[str]:
+def _aceitos(manifesto):
     return aparelhos_do_sim(manifesto)
 
 
-def _manifesto_e46(permissoes: list[str], aparelhos: list[dict[str, Any]] | None = None) -> Manifesto:
-    bruto: dict[str, Any] = {
+def _manifesto_e46(permissoes, aparelhos=None):
+    bruto = {
         "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "m.py"]},
         "permissoes": permissoes,
@@ -14491,8 +13806,7 @@ def _manifesto_e46(permissoes: list[str], aparelhos: list[dict[str, Any]] | None
     return Manifesto.model_validate(bruto)
 
 
-def _caixa_e46(base: Path, manifesto: Manifesto, comando: list[str],
-           aparelhos: tuple[str, ...] = ()) -> list[str]:
+def _caixa_e46(base, manifesto, comando, aparelhos=()):
     fonte, dados, casa = base / "fonte", base / "dados", base / "casa"
     for pasta in (fonte, dados, casa):
         pasta.mkdir(exist_ok=True)
@@ -14503,10 +13817,10 @@ def _caixa_e46(base: Path, manifesto: Manifesto, comando: list[str],
                                 casa=casa, execucao=(), aparelhos=aparelhos)
 
 
-def _sys_de_mentira(raiz: Path) -> Path:
+def _sys_de_mentira(raiz):
     sys_ = raiz / "sys"
 
-    def usb(nome: str, vid: str, pid: str, bus: int, dev: int) -> Path:
+    def usb(nome, vid, pid, bus, dev):
         pasta = sys_ / "devices/pci0000:00/usb3" / nome
         pasta.mkdir(parents=True)
         for arquivo, valor in (("idVendor", vid), ("idProduct", pid),
@@ -14516,7 +13830,7 @@ def _sys_de_mentira(raiz: Path) -> Path:
         (sys_ / "bus/usb/devices" / nome).symlink_to(pasta)
         return pasta
 
-    def hidraw(no: str, hid_id: str) -> None:
+    def hidraw(no, hid_id):
         dispositivo = sys_ / "devices/hid" / no
         dispositivo.mkdir(parents=True)
         (dispositivo / "uevent").write_text(f"DRIVER=hid-generic\nHID_ID={hid_id}\n")
@@ -14539,7 +13853,7 @@ def _sys_de_mentira(raiz: Path) -> Path:
     return sys_
 
 
-def test_so_os_nos_do_aparelho_declarado_casam(tmp_path: Path) -> None:
+def test_so_os_nos_do_aparelho_declarado_casam(tmp_path):
     sys_ = _sys_de_mentira(tmp_path)
     so_hid = _manifesto_e46(["aparelhos"], [_ADAPTADOR])
     assert sup.aparelhos_que_casam(so_hid, _aceitos(so_hid), sys_) == ("/dev/hidraw3",)
@@ -14549,10 +13863,10 @@ def test_so_os_nos_do_aparelho_declarado_casam(tmp_path: Path) -> None:
         "/dev/hidraw3", "/dev/ttyACM0", "/dev/bus/usb/003/007")
     for vazio in (_manifesto_e46(["aparelhos"]), _manifesto_e46([])):
         assert sup.aparelhos_que_casam(vazio, _aceitos(vazio), sys_) == ()
-    assert sup.aparelhos_que_casam(tudo, [], sys_) == (), "sem o «sim» do aparelho, nada entra"
+    assert sup.aparelhos_que_casam(tudo, [], sys_) == ()
 
 
-def test_a_linha_tem_o_dev_minimo_e_so_o_no_declarado(curto: Path) -> None:
+def test_a_linha_tem_o_dev_minimo_e_so_o_no_declarado(curto):
     argv = _caixa_e46(curto, _manifesto_e46(["aparelhos"], [_ADAPTADOR]), ["true"],
                   aparelhos=("/dev/hidraw3", "/dev/uinput", "/dev/uhid", "/dev/input/event3",
                              "/dev/hidraw/../uinput"))
@@ -14566,7 +13880,7 @@ def test_a_linha_tem_o_dev_minimo_e_so_o_no_declarado(curto: Path) -> None:
     assert argv.count("--dev-bind-try") == 1
 
 
-def test_sem_a_permissao_nenhum_no_entra(curto: Path) -> None:
+def test_sem_a_permissao_nenhum_no_entra(curto):
     argv = _caixa_e46(curto, _manifesto_e46([]), ["true"], aparelhos=("/dev/hidraw3",))
     assert "--dev-bind-try" not in argv and "/dev/hidraw3" not in argv
 
@@ -14578,24 +13892,24 @@ def test_sem_a_permissao_nenhum_no_entra(curto: Path) -> None:
     ({k: v for k, v in _ADAPTADOR.items() if k != "nome"}, "nome"),
     ({**_ADAPTADOR, "caminho": "/dev/uinput"}, "caminho"),
 ])
-def test_a_forma_dos_aparelhos_e_conferida(aparelho: dict[str, Any], motivo: str) -> None:
+def test_a_forma_dos_aparelhos_e_conferida(aparelho, motivo):
     with pytest.raises(ValueError, match=motivo):
         _manifesto_e46(["aparelhos"], [aparelho])
 
 
-def test_a_lista_pede_a_permissao_e_nao_repete() -> None:
+def test_a_lista_pede_a_permissao_e_nao_repete():
     with pytest.raises(ValueError, match="pede a permissão aparelhos"):
         _manifesto_e46([], [_ADAPTADOR])
     with pytest.raises(ValueError, match="repetido"):
         _manifesto_e46(["aparelhos"], [_ADAPTADOR, {**_ADAPTADOR, "nome": "outro"}])
 
 
-def test_o_sim_lista_os_aparelhos_pelo_nome(tmp_path: Path) -> None:
+def test_o_sim_lista_os_aparelhos_pelo_nome(tmp_path):
     sys_ = _sys_de_mentira(tmp_path)
     frase = sup.frase_dos_aparelhos(_manifesto_e46(["aparelhos"], [
         _ADAPTADOR, {**_ADAPTADOR, "classe": "tty"}]), sys_, ler_o_usb=False)
-    assert frase.endswith("só: «o adaptador USB» (hidraw 1a86:e429); «o adaptador USB» (tty "
-                          "1a86:e429)."), frase
+    assert (frase.endswith("só: «o adaptador USB» (hidraw 1a86:e429); «o adaptador USB» (tty "
+                          "1a86:e429)."))
     assert "não abre aparelho nenhum" in sup.frase_dos_aparelhos(_manifesto_e46(["aparelhos"]), sys_)
     assert sup.frase_dos_aparelhos(_manifesto_e46([]), sys_) == ""
 
@@ -14613,7 +13927,7 @@ print("input", os.path.exists("/dev/input"))
 """
 
 
-def test_com_o_bwrap_real_o_uinput_nao_abre_de_dentro(curto: Path) -> None:
+def test_com_o_bwrap_real_o_uinput_nao_abre_de_dentro(curto):
     exigir_caixa_do_bwrap()
     reais = sorted(f"/dev/{n}" for n in os.listdir("/dev") if n.startswith("hidraw"))
     declarado = tuple(reais[:1])
@@ -14624,21 +13938,21 @@ def test_com_o_bwrap_real_o_uinput_nao_abre_de_dentro(curto: Path) -> None:
         capture_output=True, text=True, timeout=60, check=False)
     assert feito.returncode == 0, feito.stderr
     visto = dict(linha.split(" ", 1) for linha in feito.stdout.splitlines())
-    assert visto["/dev/uinput"] == "FileNotFoundError", visto
-    assert visto["/dev/uhid"] == "FileNotFoundError", visto
-    assert visto["input"] == "False", visto
-    assert visto["hidraw"] == str([p.removeprefix("/dev/") for p in declarado]), visto
+    assert visto["/dev/uinput"] == "FileNotFoundError"
+    assert visto["/dev/uhid"] == "FileNotFoundError"
+    assert visto["input"] == "False"
+    assert visto["hidraw"] == str([p.removeprefix("/dev/") for p in declarado])
 
 
-def test_o_aparelho_que_entra_depois_reabre_a_caixa(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_aparelho_que_entra_depois_reabre_a_caixa(monkeypatch):
     manifesto = _manifesto_e46(["aparelhos"], [_ADAPTADOR])
-    ligados: list[tuple[str, ...]] = [("/dev/hidraw3",)]
+    ligados = [("/dev/hidraw3",)]
     monkeypatch.setattr(sup, "aparelhos_que_casam", lambda m, *a: ligados[-1])
 
     class Processo:
         returncode = None
 
-    reabertas: list[str] = []
+    reabertas = []
     supervisor = sup.Supervisor.__new__(sup.Supervisor)
     supervisor.bwrap = "/usr/bin/bwrap"
     supervisor._registro_lido = {"exemplo": object()}  # type: ignore[dict-item]
@@ -14648,12 +13962,12 @@ def test_o_aparelho_que_entra_depois_reabre_a_caixa(monkeypatch: pytest.MonkeyPa
                            manifesto=manifesto, aparelhos=("/dev/hidraw3",))
     supervisor._vigiadas = {"exemplo": vigiada}
 
-    async def comecar(entrada: Any) -> None:
+    async def comecar(entrada):
         reabertas.append("exemplo")
 
     supervisor._comecar = comecar  # type: ignore[method-assign]
 
-    async def voltas(n: int) -> None:
+    async def voltas(n):
         for _ in range(n):
             await supervisor._conferir_os_aparelhos()
 
@@ -14661,10 +13975,10 @@ def test_o_aparelho_que_entra_depois_reabre_a_caixa(monkeypatch: pytest.MonkeyPa
     asyncio.run(voltas(3))
     ligados.append(("/dev/hidraw3",))
     asyncio.run(voltas(3))
-    assert reabertas == [], "o adaptador que sai e volta no mesmo nó não reabre a caixa"
+    assert reabertas == []
     ligados.append(("/dev/hidraw3", "/dev/hidraw9"))
     asyncio.run(voltas(1))
-    assert reabertas == [], "uma volta só com o nó novo ainda espera"
+    assert reabertas == []
     asyncio.run(voltas(1))
     assert reabertas == ["exemplo"]
 
@@ -14690,7 +14004,7 @@ _NULO = os.stat("/dev/null").st_rdev
 _ZERO = os.stat("/dev/zero").st_rdev
 
 
-def _no_de_mentira(sys_: Path, no: str, hid_id: str, numero_de: str | None = None) -> None:
+def _no_de_mentira(sys_, no, hid_id, numero_de=None):
     dispositivo = sys_ / "devices/hid" / no
     dispositivo.mkdir(parents=True, exist_ok=True)
     (dispositivo / "uevent").write_text(f"DRIVER=hid-generic\nHID_ID={hid_id}\n")
@@ -14704,12 +14018,12 @@ def _no_de_mentira(sys_: Path, no: str, hid_id: str, numero_de: str | None = Non
         (classe / "device").symlink_to(dispositivo)
 
 
-def _renascer(sys_: Path, de: str, para: str) -> None:
+def _renascer(sys_, de, para):
     shutil.rmtree(sys_ / "class/hidraw" / de)
     _no_de_mentira(sys_, para, _E429_E46)
 
 
-def test_o_declarado_pela_porta_nunca_entra_na_caixa(tmp_path: Path) -> None:
+def test_o_declarado_pela_porta_nunca_entra_na_caixa(tmp_path):
     sys_ = _sys_de_mentira(tmp_path)
     so_porta = _manifesto_e46(["aparelhos"], [_PELA_PORTA])
     assert sup.aparelhos_que_casam(so_porta, _aceitos(so_porta), sys_) == ()
@@ -14717,13 +14031,13 @@ def test_o_declarado_pela_porta_nunca_entra_na_caixa(tmp_path: Path) -> None:
     assert sup.aparelhos_que_casam(misto, _aceitos(misto), sys_) == ("/dev/ttyACM0",)
 
 
-def test_o_pareado_sem_pela_porta_segue_com_o_no_montado(tmp_path: Path) -> None:
+def test_o_pareado_sem_pela_porta_segue_com_o_no_montado(tmp_path):
     sys_ = _sys_de_mentira(tmp_path)
     velha = _manifesto_e46(["aparelhos"], [_ADAPTADOR, {**_ADAPTADOR, "vid": "1915", "pid": "520a"}])
     assert sup.aparelhos_que_casam(velha, _aceitos(velha), sys_) == ("/dev/hidraw3",)
 
 
-def test_abrir_o_aparelho_so_abre_o_no_declarado_pelo_sys(tmp_path: Path) -> None:
+def test_abrir_o_aparelho_so_abre_o_no_declarado_pelo_sys(tmp_path):
     sys_ = _sys_de_mentira(tmp_path)
     _no_de_mentira(sys_, "null", _E429_E46)
     _no_de_mentira(sys_, "full", _DUALSENSE)
@@ -14742,7 +14056,7 @@ def test_abrir_o_aparelho_so_abre_o_no_declarado_pelo_sys(tmp_path: Path) -> Non
         sup.abrir_o_aparelho(_manifesto_e46([]), "null", _aceitos(_manifesto_e46([])), sys_, _DEV)
 
 
-def test_a_porta_nao_abre_o_usb_cru(tmp_path: Path) -> None:
+def test_a_porta_nao_abre_o_usb_cru(tmp_path):
     sys_ = _sys_de_mentira(tmp_path)
     usb = _manifesto_e46(["aparelhos"], [{**_ADAPTADOR, "classe": "usb"}])
     assert sup.aparelhos_que_casam(usb, _aceitos(usb), sys_) == ("/dev/bus/usb/003/007",)
@@ -14757,8 +14071,7 @@ def test_a_porta_nao_abre_o_usb_cru(tmp_path: Path) -> None:
         sup.abrir_o_aparelho(usb, "007", _aceitos(usb), sys_, _DEV / "bus/usb/003")
 
 
-def test_o_nome_com_barra_nunca_vira_caminho(tmp_path: Path,
-                                            monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_nome_com_barra_nunca_vira_caminho(tmp_path, monkeypatch):
     sys_ = _sys_de_mentira(tmp_path)
     monkeypatch.setattr(sup, "_casam", lambda *a, **k: {"/dev/input/event3": sys_,
                                                        "/dev/../null": sys_})
@@ -14768,14 +14081,14 @@ def test_o_nome_com_barra_nunca_vira_caminho(tmp_path: Path,
             sup.abrir_o_aparelho(manifesto, torto, _aceitos(manifesto), sys_, _DEV)
 
 
-def test_o_numero_do_no_tem_de_bater_com_o_sys(tmp_path: Path) -> None:
+def test_o_numero_do_no_tem_de_bater_com_o_sys(tmp_path):
     sys_ = _sys_de_mentira(tmp_path)
     _no_de_mentira(sys_, "null", _E429_E46, numero_de="zero")
     with pytest.raises(ValueError, match="mudou de aparelho"):
         sup.abrir_o_aparelho(_SO_PORTA, "null", _aceitos(_SO_PORTA), sys_, _DEV)
 
 
-def test_o_no_que_e_link_nao_se_segue(tmp_path: Path) -> None:
+def test_o_no_que_e_link_nao_se_segue(tmp_path):
     sys_ = _sys_de_mentira(tmp_path)
     _no_de_mentira(sys_, "null", _E429_E46)
     dev = tmp_path / "dev"
@@ -14785,37 +14098,28 @@ def test_o_no_que_e_link_nao_se_segue(tmp_path: Path) -> None:
         sup.abrir_o_aparelho(_SO_PORTA, "null", _aceitos(_SO_PORTA), sys_, dev)
 
 
-def _pedir_o_fd(caminho: Path, pedido: dict[str, Any]) -> tuple[dict[str, Any], list[int]]:
+def _pedir_o_fd(caminho, pedido):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
         sock.settimeout(5)
         sock.connect(str(caminho))
         sock.sendall((json.dumps(pedido) + "\n").encode())
         cru, fds, _, _ = socket.recv_fds(sock, 65536, 1)
-        assert sock.recv(1) == b"", "a conexão do aparelho fecha depois da resposta"
+        assert sock.recv(1) == b""
     return json.loads(cru), fds
 
 
-def _abrir_e46(no: str, ficha: str = "ficha") -> dict[str, Any]:
+def _abrir_e46(no, ficha="ficha"):
     return {"jsonrpc": "2.0", "id": 1, "method": "aparelho.abrir",
             "params": {"ficha": ficha, "no": no}}
 
 
-class _RelogioE46:
-    def __init__(self) -> None:
-        self.agora = 100.0
-
-    def __call__(self) -> float:
-        return self.agora
-
-
-async def _porta_com_o_aparelho(pasta: Path, manifesto: Manifesto, sys_: Path,
-                                pid: int, relogio: _RelogioE46 | None = None) -> Porta:
-    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+async def _porta_com_o_aparelho(pasta, manifesto, sys_, pid, relogio=None):
+    async def escritor(metodo, pedido):
         return {"status": "ok"}
 
     porta = Porta(pasta / "porta.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None,
-                  relogio=relogio or _RelogioE46(), apelidos=ApelidosQueLembram())
+                  relogio=relogio or _RelogioE34(), apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "exemplo", pid, manifesto.permissoes,
                     abrir_o_aparelho=lambda no: sup.abrir_o_aparelho(
@@ -14823,25 +14127,25 @@ async def _porta_com_o_aparelho(pasta: Path, manifesto: Manifesto, sys_: Path,
     return porta
 
 
-def test_o_no_que_renasce_se_pede_de_novo_pela_porta(curto: Path) -> None:
+def test_o_no_que_renasce_se_pede_de_novo_pela_porta(curto):
     sys_ = _sys_de_mentira(curto)
     _no_de_mentira(sys_, "null", _E429_E46)
     manifesto = _manifesto_e46(["aparelhos"], [_PELA_PORTA])
-    relogio = _RelogioE46()
+    relogio = _RelogioE34()
 
-    async def cena() -> None:
+    async def cena():
         porta = await _porta_com_o_aparelho(curto, manifesto, sys_, os.getpid(), relogio)
         try:
             resposta, fds = await asyncio.to_thread(_pedir_o_fd, porta.caminho, _abrir_e46("null"))
-            assert resposta["result"] == {"no": "null"} and len(fds) == 1, resposta
+            assert resposta["result"] == {"no": "null"} and len(fds) == 1
             assert os.fstat(fds[0]).st_rdev == _NULO
             os.close(fds[0])
             _renascer(sys_, "null", "zero")
             relogio.agora += 1
             resposta, fds = await asyncio.to_thread(_pedir_o_fd, porta.caminho, _abrir_e46("null"))
-            assert "error" in resposta and fds == [], "o nó que sumiu não abre mais"
+            assert "error" in resposta and fds == []
             resposta, fds = await asyncio.to_thread(_pedir_o_fd, porta.caminho, _abrir_e46("zero"))
-            assert resposta["result"] == {"no": "zero"} and len(fds) == 1, resposta
+            assert resposta["result"] == {"no": "zero"} and len(fds) == 1
             assert os.fstat(fds[0]).st_rdev == _ZERO
             assert os.write(fds[0], b"RESET;\r\n") == 8
             os.close(fds[0])
@@ -14854,13 +14158,13 @@ def test_o_no_que_renasce_se_pede_de_novo_pela_porta(curto: Path) -> None:
     asyncio.run(cena())
 
 
-def test_o_aparelho_abrir_tem_teto_por_segundo(curto: Path) -> None:
+def test_o_aparelho_abrir_tem_teto_por_segundo(curto):
     sys_ = _sys_de_mentira(curto)
     _no_de_mentira(sys_, "null", _E429_E46)
     manifesto = _manifesto_e46(["aparelhos"], [_PELA_PORTA])
-    relogio = _RelogioE46()
+    relogio = _RelogioE34()
 
-    async def cena() -> None:
+    async def cena():
         porta = await _porta_com_o_aparelho(curto, manifesto, sys_, os.getpid(), relogio)
         try:
             for _ in range(APARELHOS_POR_SEGUNDO):
@@ -14869,10 +14173,10 @@ def test_o_aparelho_abrir_tem_teto_por_segundo(curto: Path) -> None:
                 assert len(fds) == 1, resposta
                 os.close(fds[0])
             resposta, fds = await asyncio.to_thread(_pedir_o_fd, porta.caminho, _abrir_e46("null"))
-            assert resposta["error"]["code"] == CODE_TETO_CHEIO and fds == [], resposta
+            assert resposta["error"]["code"] == CODE_TETO_CHEIO and fds == []
             relogio.agora += 1
             resposta, fds = await asyncio.to_thread(_pedir_o_fd, porta.caminho, _abrir_e46("null"))
-            assert len(fds) == 1, "passado o segundo, o pedido volta a sair"
+            assert len(fds) == 1
             os.close(fds[0])
         finally:
             await porta.parar()
@@ -14880,9 +14184,9 @@ def test_o_aparelho_abrir_tem_teto_por_segundo(curto: Path) -> None:
     asyncio.run(cena())
 
 
-def test_sem_aparelho_declarado_a_porta_nao_entrega_fd(curto: Path) -> None:
-    async def cena() -> None:
-        async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+def test_sem_aparelho_declarado_a_porta_nao_entrega_fd(curto):
+    async def cena():
+        async def escritor(metodo, pedido):
             return {"status": "ok"}
 
         porta = Porta(curto / "porta.sock", EventBus(), escritor=escritor,
@@ -14892,19 +14196,19 @@ def test_sem_aparelho_declarado_a_porta_nao_entrega_fd(curto: Path) -> None:
         porta.registrar("ficha", "exemplo", os.getpid(), ["aparelhos"])
         try:
             resposta, fds = await asyncio.to_thread(_pedir_o_fd, porta.caminho, _abrir_e46("null"))
-            assert resposta["error"]["code"] == CODE_SEM_PERMISSAO and fds == [], resposta
+            assert resposta["error"]["code"] == CODE_SEM_PERMISSAO and fds == []
         finally:
             await porta.parar()
 
     asyncio.run(cena())
 
 
-def test_o_aparelho_abrir_so_vale_como_primeira_palavra(curto: Path) -> None:
+def test_o_aparelho_abrir_so_vale_como_primeira_palavra(curto):
     sys_ = _sys_de_mentira(curto)
     _no_de_mentira(sys_, "null", _E429_E46)
     manifesto = _manifesto_e46(["aparelhos"], [_PELA_PORTA])
 
-    def depois_do_ola(caminho: Path) -> tuple[dict[str, Any], list[int]]:
+    def depois_do_ola(caminho):
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
             sock.settimeout(5)
             sock.connect(str(caminho))
@@ -14916,19 +14220,18 @@ def test_o_aparelho_abrir_so_vale_como_primeira_palavra(curto: Path) -> None:
                 lido, fds = lido + cru, fds + novos
         return json.loads(lido.splitlines()[1]), fds
 
-    async def cena() -> None:
+    async def cena():
         porta = await _porta_com_o_aparelho(curto, manifesto, sys_, os.getpid())
         try:
             resposta, fds = await asyncio.to_thread(depois_do_ola, porta.caminho)
-            assert "desconhecido" in resposta["error"]["message"] and fds == [], resposta
+            assert "desconhecido" in resposta["error"]["message"] and fds == []
         finally:
             await porta.parar()
 
     asyncio.run(cena())
 
 
-def test_o_sim_e_a_chave_se_conferem_a_cada_pedido(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_sim_e_a_chave_se_conferem_a_cada_pedido(tmp_path, monkeypatch):
     sys_ = _sys_de_mentira(tmp_path)
     _no_de_mentira(sys_, "null", _E429_E46)
     manifesto = _manifesto_e46(["aparelhos"], [_PELA_PORTA])
@@ -14977,14 +14280,14 @@ print("escreveu", os.write(fds[0], b"DeviceType;\\r\\n") if fds else None)
 """
 
 
-def test_com_o_bwrap_real_o_no_que_renasce_chega_pela_porta(curto: Path) -> None:
+def test_com_o_bwrap_real_o_no_que_renasce_chega_pela_porta(curto):
     exigir_caixa_do_bwrap()
     sys_ = _sys_de_mentira(curto)
     _no_de_mentira(sys_, "null", _E429_E46)
     _renascer(sys_, "null", "zero")
     manifesto = _manifesto_e46(["aparelhos"], [_PELA_PORTA])
 
-    async def cena() -> str:
+    async def cena():
         porta = await _porta_com_o_aparelho(curto, manifesto, sys_, -1)
         argv = _caixa_e46(curto, manifesto, ["/usr/bin/python3", "-I", "-c", _NA_CAIXA,
                                          str(porta.caminho), "zero"],
@@ -15008,12 +14311,11 @@ def test_com_o_bwrap_real_o_no_que_renasce_chega_pela_porta(curto: Path) -> None
     assert visto["escreveu"] == "13", saida
 
 
-def _vigia_de_mentira(manifesto: Manifesto, aparelhos: tuple[str, ...]
-                      ) -> tuple[sup.Supervisor, sup._Vigiada, list[str]]:
+def _vigia_de_mentira(manifesto, aparelhos):
     class Processo:
         returncode = None
 
-    reabertas: list[str] = []
+    reabertas = []
     supervisor = sup.Supervisor.__new__(sup.Supervisor)
     supervisor.bwrap = "/usr/bin/bwrap"
     supervisor._registro_lido = {"exemplo": object()}  # type: ignore[dict-item]
@@ -15025,7 +14327,7 @@ def _vigia_de_mentira(manifesto: Manifesto, aparelhos: tuple[str, ...]
     vigiada.pela_porta = frozenset(sup.pastas_pela_porta(manifesto, vigiada.aceitos).values())
     supervisor._vigiadas = {"exemplo": vigiada}
 
-    async def comecar(entrada: Any) -> None:
+    async def comecar(entrada):
         reabertas.append("exemplo")
         vigiada.aparelhos = sup.aparelhos_que_casam(manifesto, vigiada.aceitos)
         vigiada.aparelho_novo = False
@@ -15034,19 +14336,17 @@ def _vigia_de_mentira(manifesto: Manifesto, aparelhos: tuple[str, ...]
     return supervisor, vigiada, reabertas
 
 
-def test_o_reset_do_adaptador_pela_porta_nunca_reabre_a_caixa(
-        curto: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_reset_do_adaptador_pela_porta_nunca_reabre_a_caixa(curto, monkeypatch):
     sys_ = _sys_de_mentira(curto)
     real = sup.aparelhos_que_casam
-    monkeypatch.setattr(sup, "aparelhos_que_casam",
-                        lambda m, aceitos, *a: real(m, aceitos, sys_))
+    monkeypatch.setattr(sup, "aparelhos_que_casam", lambda m, aceitos, *a: real(m, aceitos, sys_))
     pastas = sup.pastas_pela_porta
     monkeypatch.setattr(sup, "pastas_pela_porta", lambda m, aceitos, *a: pastas(m, aceitos, sys_))
     _no_de_mentira(sys_, "hidraw20", _E429_E46)
     manifesto = _manifesto_e46(["aparelhos"], [_PELA_PORTA])
     supervisor, _vigiada, reabertas = _vigia_de_mentira(manifesto, ())
 
-    async def resets() -> None:
+    async def resets():
         atual = "hidraw20"
         for numero in range(21, 27):
             _renascer(sys_, atual, f"hidraw{numero}")
@@ -15055,27 +14355,26 @@ def test_o_reset_do_adaptador_pela_porta_nunca_reabre_a_caixa(
                 await supervisor._conferir_os_aparelhos()
 
     asyncio.run(resets())
-    assert reabertas == [], "o adaptador que volta do RESET; com outro hidraw não reabre a caixa"
+    assert reabertas == []
 
 
-def test_o_no_que_renasce_a_cada_abertura_reabre_uma_vez_e_para(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_no_que_renasce_a_cada_abertura_reabre_uma_vez_e_para(monkeypatch):
     manifesto = _manifesto_e46(["aparelhos"], [_ADAPTADOR])
     contador = iter(range(10, 100))
     monkeypatch.setattr(sup, "aparelhos_que_casam", lambda m, *a: (f"/dev/hidraw{next(contador)}",))
     supervisor, vigiada, reabertas = _vigia_de_mentira(manifesto, ("/dev/hidraw3",))
 
-    async def voltas(n: int) -> None:
+    async def voltas(n):
         for _ in range(n):
             await supervisor._conferir_os_aparelhos()
 
     asyncio.run(voltas(12))
-    assert reabertas == ["exemplo"], "a segunda reabertura dentro da janela vira laço e não sai"
+    assert reabertas == ["exemplo"]
     assert vigiada.aparelho_em_laco
 
 
 @pytest.fixture
-def dono(tmp_path: Path) -> Iterator[ode.DonoDoEvento]:
+def dono(tmp_path):
     (tmp_path / "e").mkdir()
     (tmp_path / "n").mkdir()
     assert ode.armar(entradas=str(tmp_path / "e"), nos=str(tmp_path / "n"))
@@ -15087,14 +14386,14 @@ def dono(tmp_path: Path) -> Iterator[ode.DonoDoEvento]:
         ode.desarmar()
 
 
-def _vigia_contando(lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, list[int]]:
+def _vigia_contando(lar_e1, monkeypatch):
     lar_e1.registro.parent.mkdir(parents=True, exist_ok=True)
     lar_e1.registro.write_text("{}", encoding="utf-8")
     supervisor = _supervisor(lar_e1, procurar_bwrap=False, intervalo_s=0.05)
     supervisor._o_barramento_ouve = True
-    reconciliadas: list[int] = []
+    reconciliadas = []
 
-    async def reconciliar() -> None:
+    async def reconciliar():
         reconciliadas.append(1)
         supervisor._marca_do_registro = supervisor._marca()
 
@@ -15103,14 +14402,12 @@ def _vigia_contando(lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch) -> tuple[A
 
 
 @pytest.mark.asyncio
-async def test_o_registro_que_nao_muda_nao_acorda_a_vigia(
-    lar_e1: Lugares, dono: ode.DonoDoEvento, monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_o_registro_que_nao_muda_nao_acorda_a_vigia(lar_e1, dono, monkeypatch):
     supervisor, reconciliadas = _vigia_contando(lar_e1, monkeypatch)
     supervisor._marca_do_registro = supervisor._marca()
-    marcas: list[int] = []
+    marcas = []
     marca = supervisor._marca
-    def contar() -> Any:
+    def contar():
         marcas.append(1)
         return marca()
 
@@ -15122,15 +14419,14 @@ async def test_o_registro_que_nao_muda_nao_acorda_a_vigia(
         await asyncio.sleep(0.1)
         marcas.clear()
         await asyncio.sleep(1.0)
-        assert reconciliadas == [] and marcas == [], (
-            f"{len(marcas)} stat do registro em 1 s sem escrita (a volta de 0,05 s faria 20)")
+        assert reconciliadas == [] and marcas == []
         novo = lar_e1.registro.with_name("registro-novo.tmp")
         novo.write_text('{"mudou": 1}', encoding="utf-8")
         os.replace(novo, lar_e1.registro)
         fim = time.monotonic() + 1.0
         while not reconciliadas and time.monotonic() < fim:
             await asyncio.sleep(0.01)
-        assert reconciliadas == [1], "a escrita atômica do registro não acordou a vigia"
+        assert reconciliadas == [1]
     finally:
         vigia.cancel()
         laco.remove_reader(dono.descritor)
@@ -15139,9 +14435,7 @@ async def test_o_registro_que_nao_muda_nao_acorda_a_vigia(
 
 
 @pytest.mark.asyncio
-async def test_a_troca_que_acaba_reconcilia_no_prazo_sem_evento(
-    lar_e1: Lugares, dono: ode.DonoDoEvento, monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_a_troca_que_acaba_reconcilia_no_prazo_sem_evento(lar_e1, dono, monkeypatch):
     supervisor, reconciliadas = _vigia_contando(lar_e1, monkeypatch)
     supervisor._marca_do_registro = supervisor._marca()
     supervisor._estados["exemplo"] = sup.EstadoDaModificacao(estado="atualizando")
@@ -15150,7 +14444,7 @@ async def test_a_troca_que_acaba_reconcilia_no_prazo_sem_evento(
         fim = time.monotonic() + 1.0
         while not reconciliadas and time.monotonic() < fim:
             await asyncio.sleep(0.01)
-        assert reconciliadas, "a troca acabou e a vigia não reconciliou no prazo"
+        assert reconciliadas
         supervisor._estados.clear()
         await asyncio.sleep(0.1)
         antes = len(reconciliadas)
@@ -15162,20 +14456,14 @@ async def test_a_troca_que_acaba_reconcilia_no_prazo_sem_evento(
             await vigia
 
 
-def test_a_conferencia_vencida_nao_gira_o_laco(
-    lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from types import SimpleNamespace
-
+def test_a_conferencia_vencida_nao_gira_o_laco(lar_e1, monkeypatch):
     supervisor, _ = _vigia_contando(lar_e1, monkeypatch)
-    supervisor._registro_lido = {
-        "x": SimpleNamespace(id="x", origem="git", atualiza_sozinha=True)}
+    supervisor._registro_lido = {"x": SimpleNamespace(id="x", origem="git", atualiza_sozinha=True)}
     supervisor._proxima_conferencia["x"] = time.monotonic() - 10.0
-    assert supervisor._ate_o_proximo_prazo() >= supervisor.intervalo_s, (
-        "a conferência vencida que a volta não abriu daria espera zero no laço principal")
+    assert supervisor._ate_o_proximo_prazo() >= supervisor.intervalo_s
 
 
-def test_sem_o_dono_a_vigia_segue_a_volta(lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sem_o_dono_a_vigia_segue_a_volta(lar_e1, monkeypatch):
     supervisor, _ = _vigia_contando(lar_e1, monkeypatch)
     assert supervisor._ouvir_o_registro(asyncio.new_event_loop(), asyncio.Event(), None) is None
 
@@ -15183,12 +14471,12 @@ def test_sem_o_dono_a_vigia_segue_a_volta(lar_e1: Lugares, monkeypatch: pytest.M
 class _Seletor(selectors.DefaultSelector):
     prazos: ClassVar[list[float | None]] = []
 
-    def select(self, timeout: float | None = None) -> Any:
+    def select(self, timeout=None):
         _Seletor.prazos.append(timeout)
         return super().select(timeout)
 
 
-def _servir(curto: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[int, float]:
+def _servir(curto, monkeypatch):
     _Seletor.prazos = []
     monkeypatch.setattr(selectors, "DefaultSelector", _Seletor)
     filho = os.posix_spawnp("sleep", ["sleep", "0.3"], os.environ)
@@ -15197,19 +14485,15 @@ def _servir(curto: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[int, float]:
     return codigo, time.monotonic() - inicio
 
 
-def test_o_leitor_acorda_no_fim_do_jogo_sem_prazo(
-    curto: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_o_leitor_acorda_no_fim_do_jogo_sem_prazo(curto, monkeypatch):
     codigo, levou = _servir(curto, monkeypatch)
     assert codigo == 0
-    assert set(_Seletor.prazos) == {None}, f"o leitor esperou com prazo: {_Seletor.prazos[:4]}"
+    assert set(_Seletor.prazos) == {None}
     assert len(_Seletor.prazos) <= 2 and levou < 0.3 + 0.2
 
 
-def test_sem_pidfd_o_leitor_pergunta_como_antes(
-    curto: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def sem_pidfd(_pid: int) -> int:
+def test_sem_pidfd_o_leitor_pergunta_como_antes(curto, monkeypatch):
+    def sem_pidfd(_pid):
         raise OSError(38, "sem pidfd")
 
     monkeypatch.setattr(os, "pidfd_open", sem_pidfd)
@@ -15218,10 +14502,10 @@ def test_sem_pidfd_o_leitor_pergunta_como_antes(
 
 
 @pytest.mark.asyncio
-async def test_a_porta_sem_jogo_nao_tenta_o_leitor(monkeypatch: pytest.MonkeyPatch) -> None:
-    tentativas: list[float] = []
+async def test_a_porta_sem_jogo_nao_tenta_o_leitor(monkeypatch):
+    tentativas = []
 
-    async def conectar(_caminho: str) -> Any:
+    async def conectar(_caminho):
         tentativas.append(time.monotonic())
         raise OSError("sem leitor")
 
@@ -15229,19 +14513,19 @@ async def test_a_porta_sem_jogo_nao_tenta_o_leitor(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(modulo_da_porta, "ESPERA_DO_LEITOR_S", 0.2)
     porta = object.__new__(Porta)
     porta.bus = EventBus()
-    fila: asyncio.Queue[Any] = asyncio.Queue()
+    fila = asyncio.Queue()
     pedido = {"entradas": [{"nome": "vida", "hz": 30}]}
     tarefa = asyncio.create_task(porta._ler_a_memoria(fila, pedido))
     try:
         await asyncio.sleep(1.0)
-        assert tentativas == [], f"{len(tentativas)} tentativas em 1 s sem jogo"
+        assert tentativas == []
         porta.bus.publish(EventTopic.JOGO_IDENTIDADE, {"chave": "steam_app_1"})
         await asyncio.sleep(0.1)
         assert len(tentativas) == 1
         await asyncio.sleep(0.3)
         assert len(tentativas) == 2
         await asyncio.sleep(0.5)
-        assert len(tentativas) == 3, "o recuo não dobrou (0,2 s, depois 0,4 s)"
+        assert len(tentativas) == 3
     finally:
         tarefa.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -15268,9 +14552,8 @@ ATALHO_E48 = {"id": "atalho", "rotulo": "Ligar e desligar com", "tipo": "atalho"
           "gestos": ["Aperto longo", "Aperto curto"], "so_o_longo": ["ps"]}
 
 
-def _instalar_e48(lar_e48: Lugares, mod_id: str = MOD_E48, *, ligada_em: str = "2026-12-08T10:00:00",
-              atalho: dict | None = None) -> None:
-    pasta = lar_e48.codigo / mod_id
+def _instalar_e48(lugares, mod_id=MOD_E48, *, ligada_em="2026-12-08T10:00:00", atalho=None):
+    pasta = lugares.codigo / mod_id
     pasta.mkdir(parents=True)
     corpo = {"id": mod_id, "nome": mod_id.capitalize(), "api": ">=1,<3",
              "versao": "0.1",  # (noqa-acento)
@@ -15279,31 +14562,24 @@ def _instalar_e48(lar_e48: Lugares, mod_id: str = MOD_E48, *, ligada_em: str = "
              "opcoes": [LIGADA, {**ATALHO_E48, **(atalho or {})}], "chave": "ligada"}  # (noqa-acento)
     (pasta / "hefesto-mod.json").write_text(json.dumps(corpo), encoding="utf-8")
     registro = {}
-    if lar_e48.registro.is_file():
+    if lugares.registro.is_file():
         from hefesto_dualsense4unix.mods.instalador import ler_registro
 
-        registro = ler_registro(lar_e48.registro)
+        registro = ler_registro(lugares.registro)
     registro[mod_id] = Entrada(id=mod_id, nome=mod_id, versao="0.1", origem="local",
                                endereco=str(pasta), ligada=True, ligada_em=ligada_em)
-    gravar_registro(lar_e48.registro, registro)
-
-
-@pytest.fixture
-def lar_e48(tmp_path: pathlib.Path) -> Lugares:
-    return Lugares(codigo=tmp_path / "codigo", dados=tmp_path / "dados",  # (noqa-acento)
-                   registro=tmp_path / "config" / "mods.json",
-                   estado=tmp_path / "run" / "mods-estado.json")
+    gravar_registro(lugares.registro, registro)
 
 
 class _Servico:
 
-    def __init__(self, lar_e48: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
-        async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+    def __init__(self, lugares, monkeypatch):
+        async def escritor(metodo, pedido):
             return {"status": "ok"}
 
         self.sup = Supervisor(EventBus(), escritor=escritor, o_jogo_escreve=lambda u, c: False,
-                              uniq_do_posto=lambda: P1_E48, lugares=lar_e48,
-                              porta=lar_e48.registro.parent / "mods.sock",
+                              uniq_do_posto=lambda: P1_E48, lugares=lugares,
+                              porta=lugares.registro.parent / "mods.sock",
                               procurar_bwrap=False, procurar_proxy_dbus=False)
         self.paradas: list[str] = []
         monkeypatch.setattr(self.sup.porta, "parar_tudo",
@@ -15315,9 +14591,9 @@ class _Servico:
         self.gerente: hotkey_daemon.HotkeyManager = self.daemon._hotkey_manager
         self.t = 0.0
         monkeypatch.setattr(gamepad, "_agora", lambda: self.t)
-        self.lar = lar_e48
+        self.lar = lugares
 
-    def esperar_os_atalhos(self, quantos: int = 1) -> None:
+    def esperar_os_atalhos(self, quantos=1):
         prazo = time.monotonic() + 5.0
         while time.monotonic() < prazo:
             self.sup._vigia_dos_atalhos.conferida_em = float("-inf")
@@ -15327,14 +14603,14 @@ class _Servico:
             time.sleep(0.02)
         raise AssertionError(f"os atalhos não montaram: {self.sup.atalhos_de_agora()}")
 
-    def tique(self, de: str, botoes: set[str]) -> frozenset[str]:
+    def tique(self, de, botoes):
         cru = frozenset(botoes)
         self.gerente.observe(cru, now=self.t, de=de)
         if not ab_e48.alguma(self.daemon.store):
             return cru
         return gamepad.ativar_o_botao(self.daemon.store, de, cru, 0, 0, frozenset())[0]
 
-    async def apertar(self, de: str, botao: str, s: float, depois_s: float = 0.2) -> list[bool]:
+    async def apertar(self, de, botao, s, depois_s=0.2):
         chegou = [botao in self.tique(de, set())]
         self.t += TIQUE
         inicio = self.t
@@ -15352,23 +14628,22 @@ class _Servico:
             await asyncio.wait(tarefas, timeout=2.0)
         return chegou
 
-    def chave(self) -> bool:
+    def chave(self):
         manifesto = manifesto_instalado(MOD_E48, lugares=self.lar)
         return opcoes.ler(manifesto, self.lar)["ligada"] is True
 
 
-def test_as_palavras_do_gesto_sao_as_do_manifesto() -> None:
+def test_as_palavras_do_gesto_sao_as_do_manifesto():
     assert (ab_e48.APERTO_LONGO, ab_e48.APERTO_CURTO) == mf.GESTOS_DO_ATALHO
     assert (hotkey_daemon.APERTO_LONGO, hotkey_daemon.APERTO_CURTO) == mf.GESTOS_DO_ATALHO
 
 
-def test_o_create_segurado_no_p2_desliga_e_liga_a_chave_sem_chegar_ao_jogo(
-        lar_e48: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
-    _instalar_e48(lar_e48)
-    servico = _Servico(lar_e48, monkeypatch)
+def test_o_create_segurado_no_p2_desliga_e_liga_a_chave_sem_chegar_ao_jogo(lugares, monkeypatch):
+    _instalar_e48(lugares)
+    servico = _Servico(lugares, monkeypatch)
     servico.esperar_os_atalhos()
 
-    async def corrida() -> tuple[list[bool], bool, list[bool], bool]:
+    async def corrida():
         servico.tique(P1_E48, set())
         primeira = await servico.apertar(P2_E48, "create", 0.8)
         depois_da_primeira = servico.chave()
@@ -15376,74 +14651,68 @@ def test_o_create_segurado_no_p2_desliga_e_liga_a_chave_sem_chegar_ao_jogo(
         return primeira, depois_da_primeira, segunda, servico.chave()
 
     primeira, depois_da_primeira, segunda, depois_da_segunda = asyncio.run(corrida())
-    assert depois_da_primeira is False, "o Create segurado não desligou a chave"
-    assert servico.paradas == [MOD_E48], "o desligar não mandou o para"
-    assert depois_da_segunda is True, "o Create segurado de novo não ligou a chave"
-    assert not any(primeira) and not any(segunda), "o Create segurado chegou ao pad virtual"
+    assert depois_da_primeira is False
+    assert servico.paradas == [MOD_E48]
+    assert depois_da_segunda is True
+    assert not any(primeira) and not any(segunda)
 
 
-def test_o_create_tocado_curto_chega_ao_pad_como_um_toque_atrasado(
-        lar_e48: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
-    _instalar_e48(lar_e48)
-    servico = _Servico(lar_e48, monkeypatch)
+def test_o_create_tocado_curto_chega_ao_pad_como_um_toque_atrasado(lugares, monkeypatch):
+    _instalar_e48(lugares)
+    servico = _Servico(lugares, monkeypatch)
     servico.esperar_os_atalhos()
     chegou = asyncio.run(servico.apertar(P2_E48, "create", 0.2))
     segurado = round(0.2 / TIQUE)
-    assert not any(chegou[: 1 + segurado]), "o toque chegou antes da soltura"
-    assert any(chegou[1 + segurado:]), "o toque curto não chegou ao pad virtual"
-    assert sum(chegou) * TIQUE <= ab_e48.PULSO_S + TIQUE, "o toque virou um aperto longo no jogo"
+    assert not any(chegou[: 1 + segurado])
+    assert any(chegou[1 + segurado:])
+    assert sum(chegou) * TIQUE <= ab_e48.PULSO_S + TIQUE
     assert servico.chave() is True and servico.paradas == []
 
 
-def test_no_modo_nativo_o_atalho_e_ouvido_e_nada_muda(
-        lar_e48: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
-    _instalar_e48(lar_e48)
-    servico = _Servico(lar_e48, monkeypatch)
+def test_no_modo_nativo_o_atalho_e_ouvido_e_nada_muda(lugares, monkeypatch):
+    _instalar_e48(lugares)
+    servico = _Servico(lugares, monkeypatch)
     servico.esperar_os_atalhos()
     servico.daemon._native_mode = True
     asyncio.run(servico.apertar(P2_E48, "create", 0.8))
     assert servico.chave() is True and servico.paradas == []
 
 
-def test_o_ps_segurado_ate_a_saida_deixa_a_extensao_desligada(
-        lar_e48: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
-    _instalar_e48(lar_e48, atalho={"padrao": {"botoes": ["ps"], "gesto": "Aperto longo"}})  # (noqa-acento)
-    servico = _Servico(lar_e48, monkeypatch)
-    manifesto = manifesto_instalado(MOD_E48, lugares=lar_e48)
-    opcoes.guardar(manifesto, "ligada", False, lar_e48)
+def test_o_ps_segurado_ate_a_saida_deixa_a_extensao_desligada(lugares, monkeypatch):
+    _instalar_e48(lugares, atalho={"padrao": {"botoes": ["ps"], "gesto": "Aperto longo"}})  # (noqa-acento)
+    servico = _Servico(lugares, monkeypatch)
+    manifesto = manifesto_instalado(MOD_E48, lugares=lugares)
+    opcoes.guardar(manifesto, "ligada", False, lugares)
     servico.esperar_os_atalhos()
-    suspensos: list[bool] = []
+    suspensos = []
     servico.daemon.set_emulation_suppressed = lambda *a, **k: suspensos.append(True)
 
-    async def corrida() -> tuple[bool, list[str], bool]:
+    async def corrida():
         await servico.apertar(P2_E48, "ps", 2.5)
         depois_da_saida, paradas = servico.chave(), list(servico.paradas)
         await servico.apertar(P2_E48, "ps", 1.0)
         return depois_da_saida, paradas, servico.chave()
 
     depois_da_saida, paradas, depois_de_1_s = asyncio.run(corrida())
-    assert suspensos == [True], "a saída não suspendeu"
-    assert depois_da_saida is False and paradas == [MOD_E48], (
-        "a saída de emergência deixou ligada a extensão que o atalho ligou no mesmo aperto")
-    assert depois_de_1_s is True, "o PS de 1 s não ligou a chave"
+    assert suspensos == [True]
+    assert depois_da_saida is False and paradas == [MOD_E48]
+    assert depois_de_1_s is True
 
 
-def test_dois_atalhos_no_mesmo_botao_vale_o_da_ligada_primeiro(
-        lar_e48: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
-    _instalar_e48(lar_e48, MOD_E48, ligada_em="2026-12-08T11:00:00")
-    _instalar_e48(lar_e48, "zeta", ligada_em="2026-12-08T10:00:00")
-    servico = _Servico(lar_e48, monkeypatch)
+def test_dois_atalhos_no_mesmo_botao_vale_o_da_ligada_primeiro(lugares, monkeypatch):
+    _instalar_e48(lugares, MOD_E48, ligada_em="2026-12-08T11:00:00")
+    _instalar_e48(lugares, "zeta", ligada_em="2026-12-08T10:00:00")
+    servico = _Servico(lugares, monkeypatch)
     servico.esperar_os_atalhos()
     assert dict(servico.sup.atalhos_de_agora()) == {("create", "Aperto longo"): "zeta"}
 
 
-def test_o_atalho_regravado_vale_sem_religar(
-        lar_e48: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
-    _instalar_e48(lar_e48)
-    servico = _Servico(lar_e48, monkeypatch)
+def test_o_atalho_regravado_vale_sem_religar(lugares, monkeypatch):
+    _instalar_e48(lugares)
+    servico = _Servico(lugares, monkeypatch)
     servico.esperar_os_atalhos()
-    manifesto = manifesto_instalado(MOD_E48, lugares=lar_e48)
-    opcoes.guardar(manifesto, "atalho", {"botoes": ["l1"], "gesto": "Aperto curto"}, lar_e48)
+    manifesto = manifesto_instalado(MOD_E48, lugares=lugares)
+    opcoes.guardar(manifesto, "atalho", {"botoes": ["l1"], "gesto": "Aperto curto"}, lugares)
     prazo = time.monotonic() + 5.0
     while time.monotonic() < prazo:
         servico.sup._vigia_dos_atalhos.conferida_em = float("-inf")
@@ -15453,10 +14722,10 @@ def test_o_atalho_regravado_vale_sem_religar(
     assert dict(servico.sup.atalhos_de_agora()) == {("l1", "Aperto curto"): MOD_E48}
 
 
-def _par(atalhos: dict[tuple[str, str], str]) -> tuple[Any, hotkey_daemon.HotkeyManager, list]:
+def _par(atalhos):
     store = SimpleNamespace()
     ab_e48.definir_os_atalhos(store, atalhos)
-    feitos: list[tuple[str, float]] = []
+    feitos = []
     tempo = [0.0]
     gerente = hotkey_daemon.HotkeyManager(
         on_next=lambda: None, atalhos_das_extensoes=lambda: atalhos,
@@ -15465,8 +14734,7 @@ def _par(atalhos: dict[tuple[str, str], str]) -> tuple[Any, hotkey_daemon.Hotkey
     return store, gerente, feitos
 
 
-def _correr_e48(maos: list[set[str]], atalhos: dict[tuple[str, str], str],
-            espaco: str = "") -> tuple[list[frozenset[str]], list[str]]:
+def _correr_e48(maos, atalhos, espaco=""):
     store, gerente, feitos = _par(atalhos)
     jogo = []
     for i, mao in enumerate([set(), *maos, *([set()] * 12)]):
@@ -15476,7 +14744,7 @@ def _correr_e48(maos: list[set[str]], atalhos: dict[tuple[str, str], str],
     return jogo, [m for m, _ in feitos]
 
 
-def _ticks(s: float) -> int:
+def _ticks(s):
     return round(s / TIQUE)
 
 
@@ -15503,56 +14771,53 @@ def test_cada_aperto_ou_faz_o_atalho_ou_chega_ao_jogo(nome, tiques, atalho_feito
             gerente.observe(frozenset({"create"}), now=i * TIQUE, de=P2_E48)
             jogo.append(ab_e48.traduzir(store, P2_E48, frozenset({"create"}), 0, 0, i * TIQUE)[0])
         feito = [m for m, _ in feitos]
-        assert all("create" in j for j in jogo), f"{nome}: o aperto que chega apertado é do jogo"
+        assert all("create" in j for j in jogo)
     else:
         jogo, feito = _correr_e48(tiques, atalhos)
-    assert feito == atalho_feito, f"{nome}: {feito}"
+    assert feito == atalho_feito
     chegaram = set().union(*jogo) & {"create", "l1", "cross"}
-    assert chegaram == ao_jogo, f"{nome}: chegou ao jogo {chegaram}"
+    assert chegaram == ao_jogo
 
 
 def test_o_botao_do_atalho_cancelado_chega_segurado_desde_o_outro():
     jogo, feito = _correr_e48([{"create"}] * 10 + [{"create", "cross"}] * 30,
                           {("create", "Aperto longo"): "a"})  # (noqa-acento)
     assert feito == []
-    assert not any("create" in j for j in jogo[:11]), "o Create chegou antes do Cross"
-    assert all("create" in j for j in jogo[11:41]), "o Create cancelado não chegou segurado"
+    assert not any("create" in j for j in jogo[:11])
+    assert all("create" in j for j in jogo[11:41])
 
 
-def test_a_tabela_do_computador_tambem_cala_o_botao_do_atalho(
-        monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.daemon.subsystems import mouse
-
+def test_a_tabela_do_computador_tambem_cala_o_botao_do_atalho(monkeypatch):
     store = SimpleNamespace()
     ab_e48.definir_os_atalhos(store, {("create", "Aperto longo"): "a"})  # (noqa-acento)
     agora = [0.0]
     monkeypatch.setattr(mouse, "_agora", lambda: agora[0])
-    assert ab_e48.alguma(store), "a tabela pula o modo quando nada o liga"
+    assert ab_e48.alguma(store)
 
-    def correr(segurado: int) -> list[bool]:
+    def correr(segurado):
         saida = []
         for mao in [set(), *[{"create"}] * segurado, *[set()] * 10]:
             saida.append("create" in mouse._com_o_modo(store, P1_E48, frozenset(mao), 0, 0)[0])
             agora[0] += TIQUE
         return saida
 
-    assert not any(correr(_ticks(0.8))), "o Create segurado chegou à tabela"
+    assert not any(correr(_ticks(0.8)))
     tocado = correr(_ticks(0.2))
-    assert any(tocado) and not any(tocado[: 1 + _ticks(0.2)]), "o toque não chegou depois"
+    assert any(tocado) and not any(tocado[: 1 + _ticks(0.2)])
 
 
 _ = casa
 
 
 @pytest.fixture
-def diario(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
-    linhas: list[dict[str, Any]] = []
+def diario(monkeypatch):
+    linhas = []
 
     class _Diario:
-        def info(self, evento: str, **campos: Any) -> None:
+        def info(self, evento, **campos):
             linhas.append({"evento": evento, **campos})
 
-        def __getattr__(self, _nome: str) -> Any:
+        def __getattr__(self, _nome):
             return lambda *_a, **_k: None
 
     monkeypatch.setattr(atalhos, "logger", _Diario())
@@ -15560,33 +14825,33 @@ def diario(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     return linhas
 
 
-def _roms(casa: Path) -> Path:
+def _roms(casa):
     pasta = casa / "Jogos" / "3DS"
     pasta.mkdir(parents=True, exist_ok=True)
     return pasta
 
 
-def _rom(pasta: Path, nome: str) -> Path:
+def _rom(pasta, nome):
     rom = pasta / nome
     rom.write_bytes(b"\x00" * 16)
     return rom
 
 
-def _leitura(casa: Path, jogos: list[dict[str, Any]], pastas: list[Path]) -> None:
+def _leitura(casa, jogos, pastas):
     (casa / "jogos.json").write_text(
         json.dumps({"jogos": jogos, "pastas": [str(p) for p in pastas]}), encoding="utf-8")
 
 
-def _jogo_e49(chave: str, rom: Path | str, abrir: list[str] | None = None) -> dict[str, Any]:
+def _jogo_e49(chave, rom, abrir=None):
     return {"chave": chave, "nome": chave.title(), "caminho": str(rom),
             "abrir": abrir if abrir is not None else ["emu", str(rom)], "janela": f"emu.{chave}"}
 
 
-def _sem_atalho(diario: list[dict[str, Any]]) -> dict[str, str]:
+def _sem_atalho(diario):
     return {d["chave"]: d["motivo"] for d in diario if d["evento"] == "atalho_do_jogo_sem_atalho"}
 
 
-def test_a_rom_achada_na_pasta_da_leitura_ganha_o_atalho(casa: Path) -> None:
+def test_a_rom_achada_na_pasta_da_leitura_ganha_o_atalho(casa):
     pasta = _roms(casa)
     rom = _rom(pasta, "Zelda (US).3ds")
     _extensao(casa)
@@ -15599,8 +14864,7 @@ def test_a_rom_achada_na_pasta_da_leitura_ganha_o_atalho(casa: Path) -> None:
 
 
 @pytest.mark.parametrize("caso", ["fora", "link_para_fora", "outro_caminho", "na_caixa"])
-def test_o_caminho_que_nao_e_a_rom_achada_fica_sem_atalho_e_o_diario_diz(
-        casa: Path, diario: list[dict[str, Any]], caso: str) -> None:
+def test_o_caminho_que_nao_e_a_rom_achada_fica_sem_atalho_e_o_diario_diz(casa, diario, caso):
     pasta = _roms(casa)
     (casa / "Downloads").mkdir()
     fora = _rom(casa / "Downloads", "x.3ds")
@@ -15629,8 +14893,7 @@ def test_o_caminho_que_nao_e_a_rom_achada_fica_sem_atalho_e_o_diario_diz(
     assert esperado in _sem_atalho(diario)["a"]
 
 
-def test_a_quebra_de_linha_recusa_na_regua_e_no_leitor(casa: Path,
-                                                       diario: list[dict[str, Any]]) -> None:
+def test_a_quebra_de_linha_recusa_na_regua_e_no_leitor(casa, diario):
     pasta = _roms(casa)
     torto = f"{pasta}/a\nb.3ds"
     assert porta.motivo_da_rom(torto, [str(pasta)]) is not None
@@ -15643,8 +14906,7 @@ def test_a_quebra_de_linha_recusa_na_regua_e_no_leitor(casa: Path,
     assert _sem_atalho(diario)["a"] == "o leitor não entrega o abrir do jogo"
 
 
-def test_a_regua_recusa_o_arquivo_de_verdade_com_quebra_de_linha_a_pasta_e_o_relativo(
-        casa: Path) -> None:
+def test_a_regua_recusa_o_arquivo_de_verdade_com_quebra_de_linha_a_pasta_e_o_relativo(casa):
     pasta = _roms(casa)
     torto = _rom(pasta, "a\nb.3ds")
     assert "quebra de linha" in (porta.motivo_da_rom(str(torto), [str(pasta)]) or "")
@@ -15657,16 +14919,14 @@ def test_a_regua_recusa_o_arquivo_de_verdade_com_quebra_de_linha_a_pasta_e_o_rel
     assert porta.motivo_da_rom(str(pasta / "certa.3ds"), [str(pasta)]) is None
 
 
-def test_o_lancador_abrir_segue_recusando_todo_caminho(casa: Path) -> None:
+def test_o_lancador_abrir_segue_recusando_todo_caminho(casa):
     rom = _rom(_roms(casa), "z.3ds")
     assert not porta.termos_do_abrir([str(rom)])
     assert porta.termos_do_abrir(["zelda_1.0"])
     assert porta.termos_do_abrir([str(rom)], str(rom), [str(rom.parent)])
 
 
-def test_a_fonte_do_manifesto_vale_como_pasta_da_rom(casa: Path) -> None:
-    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-
+def test_a_fonte_do_manifesto_vale_como_pasta_da_rom(casa):
     leitor = censo.LeitorPorProcesso("emu", "Emu", ("python3", "leitor.py"), casa,
                                      fontes=(".config/emu/roms", ".local/share/emu/*.db"))
     bloco = censo.LancadorDaModificacao("emu", "Emu", comandos=("emu",), leitor=leitor)
@@ -15675,7 +14935,7 @@ def test_a_fonte_do_manifesto_vale_como_pasta_da_rom(casa: Path) -> None:
     assert str(casa / ".local/share/emu") in pastas
 
 
-def test_o_validar_diz_quantos_jogos_nao_ganhariam_atalho_e_por_que(casa: Path) -> None:
+def test_o_validar_diz_quantos_jogos_nao_ganhariam_atalho_e_por_que(casa):
     pasta = _roms(casa)
     fora = _rom(casa, "fora.3ds")
     _leitura(casa, [_jogo_e49("boa", _rom(pasta, "boa.3ds")), _jogo_e49("fora", fora)], [pasta])
@@ -15688,9 +14948,7 @@ def test_o_validar_diz_quantos_jogos_nao_ganhariam_atalho_e_por_que(casa: Path) 
     assert os.path.isdir(fonte)
 
 
-def test_o_diario_diz_o_motivo_uma_vez_por_jogo_e_motivo(diario: list[dict[str, Any]]) -> None:
-    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-
+def test_o_diario_diz_o_motivo_uma_vez_por_jogo_e_motivo(diario):
     bloco = censo.LancadorDaModificacao("emu", "Emu", comandos=("emu",))
     sem_abrir = censo.JogoDoLancador("a", "A", instalado=True)
     outro = censo.JogoDoLancador("a", "A", instalado=True, abrir=("outro",))
@@ -15700,10 +14958,7 @@ def test_o_diario_diz_o_motivo_uma_vez_por_jogo_e_motivo(diario: list[dict[str, 
         "o leitor não entrega o abrir do jogo", "o comando 'outro' não está em lancador.comandos"]
 
 
-def _bloco_com(leitor_fontes: tuple[str, ...] = (), escritas: tuple[str, ...] = (),
-               casa: Path | None = None) -> Any:
-    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-
+def _bloco_com(leitor_fontes=(), escritas=(), casa=None):
     pasta = casa or Path("/x")
     leitor = censo.LeitorPorProcesso("emu", "Emu", ("python3", "leitor.py"), pasta,
                                      fontes=leitor_fontes)
@@ -15713,22 +14968,17 @@ def _bloco_com(leitor_fontes: tuple[str, ...] = (), escritas: tuple[str, ...] = 
                                        fixador=fixador, atalhos_dos_jogos=True)
 
 
-def _ultima_leitura(monkeypatch: pytest.MonkeyPatch, pastas: list[str]) -> None:
-    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-
+def _ultima_leitura(monkeypatch, pastas):
     monkeypatch.setitem(censo._PASTAS_DA_ULTIMA_LEITURA, "emu", tuple(pastas))
 
 
-def _rom_do_jogo(rom: Path | str) -> Any:
-    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-
+def _rom_do_jogo(rom):
     return censo.JogoDoLancador("a", "A", instalado=True, caminho=Path(rom),
                                 abrir=("emu", str(rom)))
 
 
 @pytest.mark.parametrize("ampla", ["raiz", "casa", "acima_da_casa", "config"])
-def test_a_pasta_ampla_demais_da_leitura_nao_e_cerca_da_rom(
-        casa: Path, monkeypatch: pytest.MonkeyPatch, ampla: str) -> None:
+def test_a_pasta_ampla_demais_da_leitura_nao_e_cerca_da_rom(casa, monkeypatch, ampla):
     (casa / "Downloads").mkdir()
     rom = _rom(casa / "Downloads", "qualquer.3ds")
     if ampla == "config":
@@ -15745,26 +14995,23 @@ def test_a_pasta_ampla_demais_da_leitura_nao_e_cerca_da_rom(
 @pytest.mark.parametrize("pasta", ["/", "/usr", "/usr/share", "/etc", "/tmp", "/mnt",
                                    "/media/pessoa", "/run/media/pessoa", "/proc/self",
                                    "/sys/class", "/nao-existe/x"])
-def test_a_cerca_recusa_a_raiz_o_sistema_e_o_que_esta_acima_dos_discos(
-        casa: Path, pasta: str) -> None:
+def test_a_cerca_recusa_a_raiz_o_sistema_e_o_que_esta_acima_dos_discos(casa, pasta):
     assert porta.pasta_ampla_demais(pasta, casa)
 
 
-def test_a_cerca_aceita_a_pasta_de_jogos_e_a_pasta_do_emulador(casa: Path) -> None:
+def test_a_cerca_aceita_a_pasta_de_jogos_e_a_pasta_do_emulador(casa):
     for boa in (casa / "Jogos", casa / "Jogos/3DS", casa / ".config/emu/roms",
                 casa / ".local/share/emu", casa.parent / "outro-disco/Jogos"):
         boa.mkdir(parents=True, exist_ok=True)
-        assert not porta.pasta_ampla_demais(str(boa), casa), boa
+        assert not porta.pasta_ampla_demais(str(boa), casa)
     for ruim in (casa / ".local/share/applications", casa / ".config/autostart",
                  casa / ".local", casa / ".config/emu/site-packages"):
-        assert porta.pasta_ampla_demais(str(ruim), casa), ruim
+        assert porta.pasta_ampla_demais(str(ruim), casa)
 
 
 @pytest.mark.parametrize("de_quem", ["desta", "de_outra_ligada", "fonte_do_leitor"])
 def test_a_rom_na_pasta_que_um_processo_de_extensao_escreve_fica_sem_atalho(
-        casa: Path, monkeypatch: pytest.MonkeyPatch, de_quem: str) -> None:
-    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-
+        casa, monkeypatch, de_quem):
     pasta = casa / ".config/emu"
     pasta.mkdir(parents=True)
     rom = _rom(pasta, "feita-pelo-fixador.3ds")
@@ -15788,7 +15035,7 @@ def test_a_rom_na_pasta_que_um_processo_de_extensao_escreve_fica_sem_atalho(
     assert "escreve" in motivo
 
 
-def test_o_exec_leva_o_realpath_da_rom(casa: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_exec_leva_o_realpath_da_rom(casa, monkeypatch):
     pasta = _roms(casa)
     rom = _rom(pasta, "zelda.3ds")
     link = pasta / "atalho-da-zelda.3ds"
@@ -15800,8 +15047,7 @@ def test_o_exec_leva_o_realpath_da_rom(casa: Path, monkeypatch: pytest.MonkeyPat
     assert "atalho-da-zelda" not in comando
 
 
-def test_o_caminho_que_passa_pela_pasta_da_caixa_fica_sem_atalho(
-        casa: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_caminho_que_passa_pela_pasta_da_caixa_fica_sem_atalho(casa, monkeypatch):
     pasta = _roms(casa)
     rom = _rom(pasta, "zelda.3ds")
     dados = xdg_paths.mods_dados_dir() / "emu"
@@ -15816,14 +15062,11 @@ def test_o_caminho_que_passa_pela_pasta_da_caixa_fica_sem_atalho(
     assert "«..»" in (porta.motivo_da_rom(f"{pasta}/../3DS/zelda.3ds", [str(pasta)]) or "")
 
 
-def test_o_validar_so_le_os_jogos_com_o_pedido_e_sempre_na_caixa(
-        casa: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-
-    chamadas: list[tuple[Any, Any]] = []
+def test_o_validar_so_le_os_jogos_com_o_pedido_e_sempre_na_caixa(casa, monkeypatch):
+    chamadas = []
     real = censo.ler_por_processo
 
-    def _espiao(leitor: Any, **k: Any) -> Any:
+    def _espiao(leitor, **k):
         chamadas.append((leitor, k.get("bwrap", "padrão")))
         return real(replace(leitor, sem_caixa=True), bwrap=False)
 
@@ -15843,8 +15086,7 @@ def test_o_validar_so_le_os_jogos_com_o_pedido_e_sempre_na_caixa(
     assert "Os 1 jogos instalados da leitura ganham o atalho" in com_pedido.output
 
 
-def test_o_validar_e_o_diario_limpam_o_texto_que_vem_da_extensao(
-        casa: Path, diario: list[dict[str, Any]]) -> None:
+def test_o_validar_e_o_diario_limpam_o_texto_que_vem_da_extensao(casa, diario):
     pasta = _roms(casa)
     fora = _rom(casa, "fora.3ds")
     torto = {**_jogo_e49("fora", fora), "nome": "Jogo\x1b]0;dono\x07\x1b[31m‮X"}
@@ -15855,7 +15097,6 @@ def test_o_validar_e_o_diario_limpam_o_texto_que_vem_da_extensao(
     assert resultado.exit_code == 0, resultado.output
     assert "Jogo\ufffd]0;dono\ufffd\ufffd[31m\ufffdX: a ROM está fora" in resultado.output
     assert all(c.isprintable() or c == "\n" for c in resultado.output)
-    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     bloco = censo.LancadorDaModificacao("emu", "Emu", comandos=("emu",))
     jogo = censo.JogoDoLancador("a", "A", instalado=True, abrir=("outro\x1b[2J" + "x" * 4000,))
@@ -15865,13 +15106,10 @@ def test_o_validar_e_o_diario_limpam_o_texto_que_vem_da_extensao(
     assert len(motivo) <= atalhos.TAMANHO_DO_MOTIVO
 
 
-def test_os_motivos_ditos_se_limpam_a_cada_releitura(casa: Path,
-                                                    diario: list[dict[str, Any]]) -> None:
-    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-
+def test_os_motivos_ditos_se_limpam_a_cada_releitura(casa, diario):
     bloco = censo.LancadorDaModificacao("emu", "Emu", comandos=("emu",), atalhos_dos_jogos=True)
 
-    def _leitura_com(prefixo: str) -> Any:
+    def _leitura_com(prefixo):
         jogos = [censo.JogoDoLancador(f"{prefixo}{i}", "A", instalado=True, abrir=("outro",))
                  for i in range(50)]
         return censo.BibliotecaDoLancador("Emu", censo.LIDO, None, jogos, [])
@@ -15947,7 +15185,7 @@ _SONDA_E50 = textwrap.dedent('''
 ''')
 
 
-def _manifesto_do_bluetooth() -> Manifesto:
+def _manifesto_do_bluetooth():
     return Manifesto.model_validate({
         "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=1,<3",
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "m.py"]},
@@ -15955,7 +15193,7 @@ def _manifesto_do_bluetooth() -> Manifesto:
     })
 
 
-def _caixa_e50(base: Path, bluez: str | None = None) -> list[str]:
+def _caixa_e50(base, bluez=None):
     for pasta in ("fonte", "dados", "casa"):
         (base / pasta).mkdir(exist_ok=True)
     porta = base / "porta.sock"
@@ -15966,7 +15204,7 @@ def _caixa_e50(base: Path, bluez: str | None = None) -> list[str]:
         casa=base / "casa", execucao=(), bluez=bluez)
 
 
-def test_a_linha_montada_nao_traz_o_run_dbus(curto: Path) -> None:
+def test_a_linha_montada_nao_traz_o_run_dbus(curto):
     assert "/run/dbus" not in sup.DEVOLVIDO_COM_A_PERMISSAO["bluetooth"]
     sem_proxy = _caixa_e50(curto)
     assert "/run/dbus" not in sem_proxy and _NA_CAIXA_E50 not in sem_proxy
@@ -15977,24 +15215,23 @@ def test_a_linha_montada_nao_traz_o_run_dbus(curto: Path) -> None:
     assert com_proxy[i - 2:i + 1] == ["--bind", soquete, _NA_CAIXA_E50]
 
 
-def test_o_filtro_do_bluez_nao_traz_o_que_desliga_ou_esquece() -> None:
+def test_o_filtro_do_bluez_nao_traz_o_que_desliga_ou_esquece():
     filtro = " ".join(sup.FILTRO_DO_BLUEZ)
     assert "--filter" in sup.FILTRO_DO_BLUEZ and "--talk" not in filtro
     for fica in ("Adapter1.StartDiscovery", "Adapter1.StopDiscovery", "Device1.Connect",
                  "Device1.Disconnect", "ObjectManager.GetManagedObjects",
                  "GattCharacteristic1.WriteValue"):
-        assert fica in filtro, fica
+        assert fica in filtro
     for fora in ("RemoveDevice", "Properties.Set", "Device1.Pair", "login1", "NetworkManager"):
-        assert fora not in filtro, fora
+        assert fora not in filtro
 
 
-def _tem_o_proxy() -> bool:
+def _tem_o_proxy():
     return shutil.which("xdg-dbus-proxy") is not None and bm.ha_dbus_daemon()
 
 
 @pytest.mark.skipif(not _tem_o_proxy(), reason="sem xdg-dbus-proxy, dbus-daemon ou Gio")
-def test_de_dentro_da_caixa_so_o_bluez_responde(
-        curto: Path, lar_e1: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_de_dentro_da_caixa_so_o_bluez_responde(curto, lar_e1, monkeypatch):
     exigir_caixa_do_bwrap()
     pasta = curto / "fonte-exemplo"
     pasta.mkdir()
@@ -16010,10 +15247,10 @@ def test_de_dentro_da_caixa_so_o_bluez_responde(
         sistema.chamar("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
                        "RequestName", sistema.GLib.Variant("(su)", ("org.freedesktop.login1", 0)))
         sup_ = _supervisor_e50(lar_e1)
-        visto: dict[str, object] = {}
-        proxies: list[int] = []
+        visto = {}
+        proxies = []
 
-        async def corrida() -> None:
+        async def corrida():
             await sup_.iniciar()
             try:
                 await _ate_e50(lambda: (lar_e1.dados / "exemplo" / "ouvindo").exists(), prazo=20.0)
@@ -16036,13 +15273,13 @@ def test_de_dentro_da_caixa_so_o_bluez_responde(
     assert "org.bluez" in visto["nomes"] and "org.freedesktop.login1" not in visto["nomes"]  # type: ignore[operator]
     assert (visto["objetos"], visto["procurar"]) == ("ok", "ok")
     assert visto["esquecer"] == "AccessDenied" and visto["desligar"] == "AccessDenied"
-    assert visto["logind"] in ("AccessDenied", "ServiceUnknown"), visto
-    assert "RemoveDevice" not in metodos and "Set" not in metodos, metodos
+    assert visto["logind"] in ("AccessDenied", "ServiceUnknown")
+    assert "RemoveDevice" not in metodos and "Set" not in metodos
     assert "StartDiscovery" in metodos
     sinais = visto["sinais"]
     assert isinstance(sinais, list)
-    assert "/ org.freedesktop.DBus.ObjectManager.InterfacesAdded" in sinais, sinais
-    assert "/org/bluez/hci9 org.freedesktop.DBus.Properties.PropertiesChanged" in sinais, sinais
+    assert "/ org.freedesktop.DBus.ObjectManager.InterfacesAdded" in sinais
+    assert "/org/bluez/hci9 org.freedesktop.DBus.Properties.PropertiesChanged" in sinais
     with pytest.raises(ProcessLookupError):
         os.kill(proxies[0], 0)
 
@@ -16057,7 +15294,7 @@ _PROXY_DE_MENTIRA = textwrap.dedent('''\
 ''')
 
 
-def test_a_abertura_que_falha_depois_do_proxy_o_solta(curto: Path, lar_e1: Lugares) -> None:
+def test_a_abertura_que_falha_depois_do_proxy_o_solta(curto, lar_e1):
     pasta = curto / "fonte-exemplo"
     pasta.mkdir()
     corpo = _manifesto_e50(permissoes=["bluetooth"])
@@ -16073,13 +15310,13 @@ def test_a_abertura_que_falha_depois_do_proxy_o_solta(curto: Path, lar_e1: Lugar
     sup_ = _supervisor_e50(lar_e1, bwrap=shutil.which("bwrap") or "/usr/bin/bwrap",
                        proxy_dbus=str(proxy), systemd_run=str(curto / "sem-systemd-run"))
 
-    async def corrida() -> None:
+    async def corrida():
         await sup_.iniciar()
         try:
             await _ate_e50(lambda: (e := sup_.estado_de("exemplo")) is not None
                        and e.estado == "parou")
-            assert marca.exists(), "o proxy nem abriu: a falha veio antes dele"
-            assert sup_._vigiadas["exemplo"].proxy is None, "o proxy ficou aberto"
+            assert marca.exists()
+            assert sup_._vigiadas["exemplo"].proxy is None
             with pytest.raises(ProcessLookupError):
                 os.kill(int(marca.read_text()), 0)
         finally:
@@ -16088,7 +15325,7 @@ def test_a_abertura_que_falha_depois_do_proxy_o_solta(curto: Path, lar_e1: Lugar
     asyncio.run(corrida())
 
 
-def test_sem_o_proxy_a_extensao_com_bluetooth_recusa(curto: Path, lar_e1: Lugares) -> None:
+def test_sem_o_proxy_a_extensao_com_bluetooth_recusa(curto, lar_e1):
     pasta = curto / "fonte-exemplo"
     pasta.mkdir()
     corpo = _manifesto_e50(permissoes=["bluetooth"])
@@ -16098,7 +15335,7 @@ def test_sem_o_proxy_a_extensao_com_bluetooth_recusa(curto: Path, lar_e1: Lugare
     _ligar_vendo("exemplo", lar_e1)
     sup_ = _supervisor_e50(lar_e1, bwrap="/usr/bin/bwrap", procurar_proxy_dbus=False)
 
-    async def corrida() -> None:
+    async def corrida():
         await sup_.reconciliar()
         estado = sup_.estado_de("exemplo")
         assert estado is not None and estado.estado == "recusada"
@@ -16113,7 +15350,7 @@ ponte_da_tela: Any = None
 
 
 @pytest.fixture
-def gtk_e51() -> None:
+def gtk_e51():
     global Gtk, ponte_da_tela
     exigir_gi_real("importa `interface.janela`, que carrega o GTK")
     import importlib
@@ -16136,13 +15373,13 @@ headerbar .title { font-weight: bold !important; }
     ("headerbar button { margin: -30px; }", "Linha 1: medida negativa"),
     ("\nheaderbar { min-height: 200px; }", "Linha 2: grande demais"),
 ])
-def test_a_regua_nao_deixa_a_barra_sem_saida(css: str, curta: str) -> None:
+def test_a_regua_nao_deixa_a_barra_sem_saida(css, curta):
     with pytest.raises(meu_css.CssRecusadoError) as recusa:
         meu_css.aplicar(css)
     assert recusa.value.curta == curta
 
 
-def test_so_as_regras_headerbar_do_topo_vao_para_a_barra() -> None:
+def test_so_as_regras_headerbar_do_topo_vao_para_a_barra():
     folha = meu_css.aplicar(EXEMPLO)
     assert meu_css.regras_da_janela(folha) == (
         ("headerbar button.fechar", "background:#ff0000"),
@@ -16152,15 +15389,14 @@ def test_so_as_regras_headerbar_do_topo_vao_para_a_barra() -> None:
 
 
 @pytest.mark.usefixtures("gtk_e51")
-def test_o_token_do_tema_vira_a_cor_e_o_que_o_gtk_nao_entende_sai() -> None:
-    folha = meu_css.aplicar(
-        "headerbar button.fechar { background: var(--red); color: banana; }")
+def test_o_token_do_tema_vira_a_cor_e_o_que_o_gtk_nao_entende_sai():
+    folha = meu_css.aplicar("headerbar button.fechar { background: var(--red); color: banana; }")
     texto = ponte_da_tela.css_da_barra_de_quem_usa(folha, ":root{--red:#123456 !important;}")
     assert texto == "headerbar button.fechar { background:#123456; }"
 
 
 @pytest.fixture
-def barra(gtk_e51: None) -> Iterator[tuple[object, dict[str, object], object]]:
+def barra(gtk_e51):
     provedor = Gtk.CssProvider()
     barra, botoes = ponte_da_tela.montar_a_barra("Hefesto", "", lambda *_: None)
     janela = Gtk.OffscreenWindow()
@@ -16175,7 +15411,7 @@ def barra(gtk_e51: None) -> Iterator[tuple[object, dict[str, object], object]]:
         janela.destroy()
 
 
-def _fundo_e51(botao: object) -> str:
+def _fundo_e51(botao):
     fim = time.monotonic() + 0.3
     while time.monotonic() < fim:
         while Gtk.events_pending():
@@ -16185,7 +15421,7 @@ def _fundo_e51(botao: object) -> str:
     return contexto.get_property("background-color", contexto.get_state()).to_string()
 
 
-def test_o_css_pinta_o_botao_e_desligar_devolve_o_padrao(barra: tuple) -> None:
+def test_o_css_pinta_o_botao_e_desligar_devolve_o_padrao(barra):
     _barra, botoes, provedor = barra
     fechar, minimizar = botoes["fechar"], botoes["minimizar"]
     assert fechar.get_style_context().has_class("fechar")
@@ -16198,13 +15434,11 @@ def test_o_css_pinta_o_botao_e_desligar_devolve_o_padrao(barra: tuple) -> None:
 
 
 @pytest.mark.usefixtures("gtk_e51")
-def test_ligar_e_desligar_o_css_repinta_a_barra_sem_reabrir() -> None:
-    from types import SimpleNamespace
-
+def test_ligar_e_desligar_o_css_repinta_a_barra_sem_reabrir():
     class PonteDeMentira:
         meu_css = ""
 
-        def trocar_o_tema(self, _folha: str, meu: str | None = None) -> None:
+        def trocar_o_tema(self, _folha, meu=None):
             if meu is not None:
                 self.meu_css = meu
 
@@ -16219,28 +15453,22 @@ def test_ligar_e_desligar_o_css_repinta_a_barra_sem_reabrir() -> None:
 _FRASE = "O comando de desfazer de «Exemplo» não rodou: não foi aceito."
 
 
-def _casa() -> Path:
-    import os
-
+def _casa():
     return Path(os.environ["HOME"])
 
 
-def _marca() -> Path:
+def _marca():
     return _casa() / "desfazer-rodou"
 
 
-def _fonte_e52(base: Path, versao: str = "0.1.0", script: str = "desfaz.sh") -> Path:
+def _fonte_e52(base, versao="0.1.0", script="desfaz.sh"):
     pasta = _fonte_e3(base, versao=versao, desfazer=["sh", script])
     (pasta / script).write_text(f'#!/bin/sh\necho "{script}" >> "$HOME/desfazer-rodou"\n',
                                 encoding="utf-8")
     return pasta
 
 
-def _entrada_e52(lar_e3: Lugares) -> Any:
-    return ler_registro(lar_e3.registro)["exemplo"]
-
-
-def test_a_frase_do_sim_cita_o_desfazer(lar_e3: Lugares, tmp_path: Path) -> None:
+def test_a_frase_do_sim_cita_o_desfazer(lar_e3, tmp_path):
     instalar(str(_fonte_e52(tmp_path)), lugares=lar_e3)
     manifesto = manifesto_instalado("exemplo", lugares=lar_e3)
     assert frase_do_preparo(manifesto) == (
@@ -16251,64 +15479,61 @@ def test_a_frase_do_sim_cita_o_desfazer(lar_e3: Lugares, tmp_path: Path) -> None
         "Roda `sh prepara.sh` fora da caixa, com acesso à sua pasta pessoal.")
 
 
-def test_a_linha_de_comando_mostra_o_desfazer_antes_do_sim(
-        lar_e3: Lugares, tmp_path: Path) -> None:
+def test_a_linha_de_comando_mostra_o_desfazer_antes_do_sim(lar_e3, tmp_path):
     instalar(str(_fonte_e52(tmp_path)), lugares=lar_e3)
     saida = CliRunner().invoke(cmd_mod.app, ["ligar", "exemplo"], input="n\n").output
-    assert "ao ser removida, `sh desfaz.sh`" in saida, saida
+    assert "ao ser removida, `sh desfaz.sh`" in saida
 
 
-def test_o_sim_grava_o_desfazer_aceito(lar_e3: Lugares, tmp_path: Path) -> None:
+def test_o_sim_grava_o_desfazer_aceito(lar_e3, tmp_path):
     instalar(str(_fonte_e52(tmp_path)), lugares=lar_e3)
-    assert _entrada_e52(lar_e3).desfazer_aceito == []
+    assert _entrada(lar_e3).desfazer_aceito == []
     _ligar(lar_e3)
-    assert _entrada_e52(lar_e3).desfazer_aceito == ["sh", "desfaz.sh"]
+    assert _entrada(lar_e3).desfazer_aceito == ["sh", "desfaz.sh"]
 
 
-def test_a_versao_que_troca_so_o_desfazer_pede_o_sim_de_novo(
-        lar_e3: Lugares, tmp_path: Path) -> None:
+def test_a_versao_que_troca_so_o_desfazer_pede_o_sim_de_novo(lar_e3, tmp_path):
     fonte = _fonte_e52(tmp_path)
     instalar(str(fonte), lugares=lar_e3)
     _ligar(lar_e3)
 
     _fonte_e52(tmp_path, versao="0.2.0", script="outro.sh")
     assert not instalar(str(fonte), lugares=lar_e3, sozinha=True).trocou
-    entrada = _entrada_e52(lar_e3)
+    entrada = _entrada(lar_e3)
     assert entrada.versao == "0.1.0" and entrada.versao_esperando == "0.2.0"
     assert entrada.motivo_da_espera == "A versão 0.2.0 traz um preparo novo."
     assert entrada.desfazer_aceito == ["sh", "desfaz.sh"]
 
     atualizar("exemplo", lugares=lar_e3)
-    assert _entrada_e52(lar_e3).desfazer_aceito == ["sh", "outro.sh"]
+    assert _entrada(lar_e3).desfazer_aceito == ["sh", "outro.sh"]
 
 
-def test_o_desfazer_aceito_roda_na_remocao(lar_e3: Lugares, tmp_path: Path) -> None:
+def test_o_desfazer_aceito_roda_na_remocao(lar_e3, tmp_path):
     instalar(str(_fonte_e52(tmp_path)), lugares=lar_e3)
     _ligar(lar_e3)
-    dito: list[str] = []
+    dito = []
     assert remover("exemplo", lugares=lar_e3, avisar=dito.append) == []
     assert _marca().read_text(encoding="utf-8") == "desfaz.sh\n"
     assert dito == []
 
 
-def test_o_desfazer_diferente_do_aceito_nao_roda_e_o_remover_diz_a_frase(
-        lar_e3: Lugares, tmp_path: Path) -> None:
+def test_o_desfazer_diferente_do_aceito_nao_roda_e_o_remover_diz_a_frase(lar_e3, tmp_path):
     instalar(str(_fonte_e52(tmp_path)), lugares=lar_e3)
     _ligar(lar_e3)
     registro = ler_registro(lar_e3.registro)
     registro["exemplo"].desfazer_aceito = ["sh", "outro.sh"]
     gravar_registro(lar_e3.registro, registro)
 
-    dito: list[str] = []
+    dito = []
     assert remover("exemplo", lugares=lar_e3, avisar=dito.append) == []
-    assert not _marca().exists(), "rodou fora da caixa um desfazer que ninguém aceitou"
+    assert not _marca().exists()
     assert dito == [_FRASE]
     assert not (lar_e3.codigo / "exemplo").exists() and "exemplo" not in ler_registro(lar_e3.registro)
     assert any(_FRASE.rstrip(".").replace(" de «Exemplo»", "") in linha.texto
                for linha in ler_o_diario_da_extensao("exemplo", lugares=lar_e3))
 
 
-def test_registro_antigo_sem_o_campo_nao_roda(lar_e3: Lugares, tmp_path: Path) -> None:
+def test_registro_antigo_sem_o_campo_nao_roda(lar_e3, tmp_path):
     instalar(str(_fonte_e52(tmp_path)), lugares=lar_e3)
     _ligar(lar_e3)
     bruto = json.loads(lar_e3.registro.read_text(encoding="utf-8"))
@@ -16317,9 +15542,9 @@ def test_registro_antigo_sem_o_campo_nao_roda(lar_e3: Lugares, tmp_path: Path) -
         linha["aceite_anterior"] = None
     lar_e3.registro.write_text(json.dumps(bruto), encoding="utf-8")
     assert "desfazer_aceito" not in lar_e3.registro.read_text(encoding="utf-8")
-    assert _entrada_e52(lar_e3).desfazer_aceito == []
+    assert _entrada(lar_e3).desfazer_aceito == []
 
-    dito: list[str] = []
+    dito = []
     assert remover("exemplo", lugares=lar_e3, avisar=dito.append) == []
     assert not _marca().exists()
     assert dito == [_FRASE]
@@ -16329,25 +15554,23 @@ _MESA = (("aa:bb:cc:dd:ee:01", "USB"), ("AA-BB-CC-DD-EE-02", "BT"),
          ("aa:bb:cc:dd:ee:03", "BT"), ("aa:bb:cc:dd:ee:04", "USB"))
 
 
-def _escrever_o_diario(lugares: Any, mod_id: str, linhas: list[str]) -> None:
-    from hefesto_dualsense4unix.mods.supervisor import DIARIO_DA_MODIFICACAO
-
+def _escrever_o_diario(lugares, mod_id, linhas):
     pasta = lugares.pasta_do_diario(mod_id)
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / DIARIO_DA_MODIFICACAO).write_text("\n".join(linhas) + "\n", encoding="utf-8")
 
 
-def _folha(carga: dict[str, Any]) -> str:
+def _folha(carga):
     return carga["blocos"][f"#{exp.ID_DA_JANELA_DO_DIARIO}"]
 
 
-def _linhas_e53(folha: str) -> list[tuple[str, str]]:
+def _linhas_e53(folha):
     return re.findall(
         r'<div class="lc-linha"><span><code>([^<]*)</code></span>'
         r'<span class="lc-val">([^<]*)</span>', folha)
 
 
-def test_o_menu_ganha_o_diario_entre_as_permissoes_e_o_remover() -> None:
+def test_o_menu_ganha_o_diario_entre_as_permissoes_e_o_remover():
     html = exp.menu_html("toque")
     rotulos = re.findall(r">([^<]+)</(?:a|button)>", html)
     assert rotulos == ["Atualizar", "Ver permissões", "Diário", "Remover"]
@@ -16357,14 +15580,14 @@ def test_o_menu_ganha_o_diario_entre_as_permissoes_e_o_remover() -> None:
     assert acoes[1:4] == ["permissoes", "diario", "remover"]
 
 
-def test_o_menu_do_configurar_e_o_do_lancador_de_fabrica_tambem_o_trazem() -> None:
+def test_o_menu_do_configurar_e_o_do_lancador_de_fabrica_tambem_o_trazem():
     assert "Diário" in exp.menu_html("toque", fecha=True)
     assert 'data-onde="conf"' in exp.menu_html("toque", fecha=True).split("Diário")[0].split(
         "<a ")[-1]
     assert "Diário" in exp.menu_html("steam", apagado=True)
 
 
-def test_a_janela_do_desenho_tem_a_forma_escolhida() -> None:
+def test_a_janela_do_desenho_tem_a_forma_escolhida():
     janela = exp.janela_do_diario(exp.diario_miolo_html("Minha extensão", exp.DIARIO_DO_DESENHO))
     assert janela.startswith('<div class="tela-nova" id="diario">')
     assert f'id="{exp.ID_DA_JANELA_DO_DIARIO}"' in janela
@@ -16375,8 +15598,7 @@ def test_a_janela_do_desenho_tem_a_forma_escolhida() -> None:
     assert '<div class="tela-nova" id="diario">' in exp.telas()
 
 
-def test_o_clique_em_diario_abre_a_janela_com_o_que_a_extensao_registrou(
-        lar, ctx, tmp_path) -> None:
+def test_o_clique_em_diario_abre_a_janela_com_o_que_a_extensao_registrou(lar, ctx, tmp_path):
     a07 = _a07()
     _instalar(ctx, _fonte(tmp_path))
     _escrever_o_diario(lar, "toque", [
@@ -16387,45 +15609,42 @@ def test_o_clique_em_diario_abre_a_janela_com_o_que_a_extensao_registrou(
     assert ("05/11 23:44", "O processo parou: o Hefesto pediu") in linhas
     assert ("05/11 21:02", "Apresentou-se ao Hefesto") in linhas
     assert "Diário · Toque" in _folha(carga)
-    assert a07._MEXIDA.menu == "toque" and a07._MEXIDA.remover == "", "o menu segue como o desenho"
+    assert a07._MEXIDA.menu == "toque" and a07._MEXIDA.remover == ""
 
 
-def test_o_gesto_de_ligar_e_desligar_aparece_em_frase(lar, ctx, tmp_path) -> None:
+def test_o_gesto_de_ligar_e_desligar_aparece_em_frase(lar, ctx, tmp_path):
     a07 = _a07()
     _instalar(ctx, _fonte(tmp_path))
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     textos = [t for _h, t in _linhas_e53(_folha(a07.mais_da_modificacao(
         ctx, {"v": "toque:diario"}, _Ponte())))]
-    assert textos[:3] == ["Desligada na chave da aba Experimental",
-                          "Ligada na chave da aba Experimental", "Instalada"], textos
+    assert (textos[:3] == ["Desligada na chave da aba Experimental",
+                          "Ligada na chave da aba Experimental", "Instalada"])
     assert not any("→" in t or "[gesto]" in t or "por=" in t for t in textos)
 
 
-def test_o_diario_diz_quem_desligou_a_tela_a_linha_de_comando_ou_o_hefesto(lar) -> None:
-    from hefesto_dualsense4unix.mods.instalador import anotar_o_gesto, ler_o_diario_da_extensao
-
+def test_o_diario_diz_quem_desligou_a_tela_a_linha_de_comando_ou_o_hefesto(lar):
     anotar_o_gesto(lar, "desligar", ["toque"], por="tela")
     anotar_o_gesto(lar, "ligar", ["toque"], por="comando")
     anotar_o_gesto(lar, "desligar", ["toque"])
     anotar_o_gesto(lar, "desligar", ["toque"], por="inventado")
     textos = [x.texto for x in ler_o_diario_da_extensao("toque", lugares=lar)]
-    assert textos == ["Desligada", "Desligada", "Ligada pela linha de comando",
-                      "Desligada na chave da aba Experimental"], textos
+    assert (textos == ["Desligada", "Desligada", "Ligada pela linha de comando",
+                      "Desligada na chave da aba Experimental"])
 
 
-def test_o_gesto_de_outra_extensao_nao_entra_no_diario(lar, ctx, tmp_path) -> None:
+def test_o_gesto_de_outra_extensao_nao_entra_no_diario(lar, ctx, tmp_path):
     a07 = _a07()
     _instalar(ctx, _fonte(tmp_path))
     _instalar(ctx, _fonte(tmp_path, "luz", nome="Luz"))
     a07.ligar_modificacao(ctx, {"v": "luz"}, _Ponte())
     textos = [t for _h, t in _linhas_e53(_folha(a07.mais_da_modificacao(
         ctx, {"v": "toque:diario"}, _Ponte())))]
-    assert textos == ["Instalada"], textos
+    assert textos == ["Instalada"]
 
 
-def test_o_endereco_de_cada_controle_sai_mascarado_na_mesa_mista(
-        lar, ctx, tmp_path) -> None:
+def test_o_endereco_de_cada_controle_sai_mascarado_na_mesa_mista(lar, ctx, tmp_path):
     a07 = _a07()
     _instalar(ctx, _fonte(tmp_path))
     ctx.mesa[:] = [{"uniq": u, "via": via} for u, via in _MESA]
@@ -16434,14 +15653,13 @@ def test_o_endereco_de_cada_controle_sai_mascarado_na_mesa_mista(
         for i, (u, via) in enumerate(_MESA)])
     folha = _folha(a07.mais_da_modificacao(ctx, {"v": "toque:diario"}, _Ponte()))
     textos = [t for _h, t in _linhas_e53(folha)]
-    assert len(textos) == 5, textos
+    assert len(textos) == 5
     for uniq, _via in _MESA:
-        assert uniq.lower().replace("-", ":") not in folha.lower().replace("-", ":"), uniq
+        assert uniq.lower().replace("-", ":") not in folha.lower().replace("-", ":")
     assert sum("00:00" in t.lower().replace("-", ":") for t in textos) == 4
 
 
-def test_o_endereco_em_bytes_soltos_sai_mascarado_pelo_dono(
-        lar, ctx, tmp_path) -> None:
+def test_o_endereco_em_bytes_soltos_sai_mascarado_pelo_dono(lar, ctx, tmp_path):
     a07 = _a07()
     _instalar(ctx, _fonte(tmp_path))
     ctx.mesa[:] = [{"uniq": u, "via": via} for u, via in _MESA]
@@ -16451,29 +15669,24 @@ def test_o_endereco_em_bytes_soltos_sai_mascarado_pelo_dono(
         for i, solto in enumerate(soltos)])
     folha = _folha(a07.mais_da_modificacao(ctx, {"v": "toque:diario"}, _Ponte())).lower()
     for solto in soltos:
-        assert solto.lower() not in folha, "a 07 mascarou sem a lista de conhecidos do dono"
+        assert solto.lower() not in folha
 
 
-def test_a_mais_nova_vem_primeiro_e_o_teto_corta_as_velhas(lar, tmp_path) -> None:
-    from hefesto_dualsense4unix.mods.instalador import ler_o_diario_da_extensao
-
-    _escrever_o_diario(lar, "toque", [
-        f"2026-11-05 10:{m:02d}:00 linha {m}" for m in range(30)])
+def test_a_mais_nova_vem_primeiro_e_o_teto_corta_as_velhas(lar, tmp_path):
+    _escrever_o_diario(lar, "toque", [f"2026-11-05 10:{m:02d}:00 linha {m}" for m in range(30)])
     lidas = ler_o_diario_da_extensao("toque", lugares=lar, linhas=5)
     assert [x.texto for x in lidas] == [f"linha {m}" for m in (29, 28, 27, 26, 25)]
     assert lidas[0].hora == "05/11 10:29"
 
 
-def test_a_pilha_sem_hora_herda_a_da_linha_de_cima(lar) -> None:
-    from hefesto_dualsense4unix.mods.instalador import ler_o_diario_da_extensao
-
+def test_a_pilha_sem_hora_herda_a_da_linha_de_cima(lar):
     _escrever_o_diario(lar, "toque", [
         "2026-11-05 10:00:00 Traceback (most recent call last):", "  File \"x.py\", line 1"])
     assert [x.texto for x in ler_o_diario_da_extensao("toque", lugares=lar)] == [
         'File "x.py", line 1', "Traceback (most recent call last):"]
 
 
-def test_sem_diario_a_janela_abre_vazia_e_nao_levanta(lar, ctx, tmp_path) -> None:
+def test_sem_diario_a_janela_abre_vazia_e_nao_levanta(lar, ctx, tmp_path):
     a07 = _a07()
     _instalar(ctx, _fonte(tmp_path))
     lar.diario_dos_gestos.unlink(missing_ok=True)
@@ -16481,10 +15694,7 @@ def test_sem_diario_a_janela_abre_vazia_e_nao_levanta(lar, ctx, tmp_path) -> Non
     assert "lc-linha" not in folha and "Diário · Toque" in folha
 
 
-def test_diario_que_e_link_para_fora_nao_e_lido(lar, tmp_path) -> None:
-    from hefesto_dualsense4unix.mods.instalador import ler_o_diario_da_extensao
-    from hefesto_dualsense4unix.mods.supervisor import DIARIO_DA_MODIFICACAO
-
+def test_diario_que_e_link_para_fora_nao_e_lido(lar, tmp_path):
     alheio = tmp_path / "alheio.txt"
     alheio.write_text("2026-11-05 10:00:00 segredo\n", encoding="utf-8")
     pasta = lar.pasta_do_diario("toque")
@@ -16493,7 +15703,7 @@ def test_diario_que_e_link_para_fora_nao_e_lido(lar, tmp_path) -> None:
     assert ler_o_diario_da_extensao("toque", lugares=lar) == []
 
 
-def test_id_que_nao_e_de_extensao_recusa(lar) -> None:
+def test_id_que_nao_e_de_extensao_recusa(lar):
     from hefesto_dualsense4unix.mods.instalador import (
         InstalacaoRecusadaError,
         ler_o_diario_da_extensao,
@@ -16512,28 +15722,26 @@ lar_e54 = base.lar
 _AGORA = 1_000_000.0
 
 
-def _estado_e54(lar_e54: Any, **linhas: dict[str, Any]) -> None:
+def _estado_e54(lar_e54, **linhas):
     lar_e54.estado.parent.mkdir(parents=True, exist_ok=True)
     lar_e54.estado.write_text(json.dumps({"mods": linhas}), encoding="utf-8")
 
 
-def _doctor(agora: float | None = None) -> list[tuple[str, str]]:
+def _doctor(agora=None):
     return cmd_doctor._linhas_das_extensoes(agora)
 
 
-def _listar() -> str:
-    import re
-
+def _listar():
     saida = CliRunner().invoke(cm.app, ["listar"], env={"COLUMNS": "400"})
     assert saida.exit_code == 0, saida.output
     return re.sub(r"\s+", " ", saida.output)
 
 
-def _instalada_e54(a07: Any, ctx_e54: Any, tmp_path: Any, mod_id: str = "toque", **mais: Any) -> None:
+def _instalada_e54(a07, ctx_e54, tmp_path, mod_id="toque", **mais):
     _instalar(ctx_e54, _fonte(tmp_path, mod_id, nome=mod_id.capitalize(), **mais))
 
 
-def test_a_ligada_e_viva_diz_viva_nos_dois(lar_e54, ctx_e54, tmp_path) -> None:
+def test_a_ligada_e_viva_diz_viva_nos_dois(lar_e54, ctx_e54, tmp_path):
     a07 = _a07()
     _instalada_e54(a07, ctx_e54, tmp_path)
     a07.ligar_modificacao(ctx_e54, {"v": "toque"}, _Ponte())
@@ -16542,7 +15750,7 @@ def test_a_ligada_e_viva_diz_viva_nos_dois(lar_e54, ctx_e54, tmp_path) -> None:
     assert "toque" in _listar() and "rodando" in _listar()
 
 
-def test_a_ligada_que_parou_diz_o_motivo_e_a_ultima_linha(lar_e54, ctx_e54, tmp_path) -> None:
+def test_a_ligada_que_parou_diz_o_motivo_e_a_ultima_linha(lar_e54, ctx_e54, tmp_path):
     a07 = _a07()
     _instalada_e54(a07, ctx_e54, tmp_path)
     a07.ligar_modificacao(ctx_e54, {"v": "toque"}, _Ponte())
@@ -16555,7 +15763,7 @@ def test_a_ligada_que_parou_diz_o_motivo_e_a_ultima_linha(lar_e54, ctx_e54, tmp_
     assert "parou" in _listar()
 
 
-def test_a_desligada_por_gesto_diz_quando_nos_dois(lar_e54, ctx_e54, tmp_path) -> None:
+def test_a_desligada_por_gesto_diz_quando_nos_dois(lar_e54, ctx_e54, tmp_path):
     a07 = _a07()
     _instalada_e54(a07, ctx_e54, tmp_path)
     a07.ligar_modificacao(ctx_e54, {"v": "toque"}, _Ponte())
@@ -16565,7 +15773,7 @@ def test_a_desligada_por_gesto_diz_quando_nos_dois(lar_e54, ctx_e54, tmp_path) -
     assert f"desligada por gesto em {quando}" in _listar()
 
 
-def test_a_que_espera_o_sim_diz_que_espera_nos_dois(lar_e54, ctx_e54, tmp_path) -> None:
+def test_a_que_espera_o_sim_diz_que_espera_nos_dois(lar_e54, ctx_e54, tmp_path):
     a07 = _a07()
     _instalada_e54(a07, ctx_e54, tmp_path, permissoes=("ler:estado",))
     (_tag, frase) = next(x for x in _doctor() if "(toque)" in x[1])
@@ -16573,20 +15781,20 @@ def test_a_que_espera_o_sim_diz_que_espera_nos_dois(lar_e54, ctx_e54, tmp_path) 
     assert "espera o sim" in _listar() and "por gesto" not in _listar()
 
 
-def test_a_instalada_sem_pedido_diz_que_nao_foi_ligada(lar_e54, ctx_e54, tmp_path) -> None:
+def test_a_instalada_sem_pedido_diz_que_nao_foi_ligada(lar_e54, ctx_e54, tmp_path):
     a07 = _a07()
     _instalada_e54(a07, ctx_e54, tmp_path)
     esperada = ("[INFO]", "extensão Toque (toque): desligada, instalada e ainda não ligada")
     assert esperada in _doctor()
 
 
-def test_o_preparo_que_falhou_vira_aviso(lar_e54, ctx_e54, tmp_path) -> None:
+def test_o_preparo_que_falhou_vira_aviso(lar_e54, ctx_e54, tmp_path):
     from hefesto_dualsense4unix.mods.instalador import mudar_o_registro
 
     a07 = _a07()
     _instalada_e54(a07, ctx_e54, tmp_path)
 
-    def _falha(registro: dict[str, Any]) -> None:
+    def _falha(registro):
         registro["toque"].motivo_do_preparo = "O preparo de «Toque» falhou (código 3): sem rede."
 
     mudar_o_registro(lar_e54, _falha)
@@ -16594,7 +15802,7 @@ def test_o_preparo_que_falhou_vira_aviso(lar_e54, ctx_e54, tmp_path) -> None:
             "falhou (código 3): sem rede.") in _doctor()
 
 
-def test_a_conta_da_porta_sai_por_motivo_e_sem_endereco(lar_e54, ctx_e54, tmp_path) -> None:
+def test_a_conta_da_porta_sai_por_motivo_e_sem_endereco(lar_e54, ctx_e54, tmp_path):
     a07 = _a07()
     _instalada_e54(a07, ctx_e54, tmp_path)
     a07.ligar_modificacao(ctx_e54, {"v": "toque"}, _Ponte())
@@ -16606,10 +15814,10 @@ def test_a_conta_da_porta_sai_por_motivo_e_sem_endereco(lar_e54, ctx_e54, tmp_pa
     assert "31 pedidos no último minuto" in frase
     assert "sem a permissão 25" in frase and "passou do teto da porta 6" in frase
     assert "AA:BB:CC:DD:EE:03" not in frase and "aa:bb:cc:dd:ee:03" not in frase.lower()
-    assert "00:00" in frase, "o endereço sai na máscara da casa, não some calado"
+    assert "00:00" in frase
 
 
-def test_a_conta_velha_ou_abaixo_do_piso_nao_vira_linha(lar_e54, ctx_e54, tmp_path) -> None:
+def test_a_conta_velha_ou_abaixo_do_piso_nao_vira_linha(lar_e54, ctx_e54, tmp_path):
     a07 = _a07()
     _instalada_e54(a07, ctx_e54, tmp_path)
     a07.ligar_modificacao(ctx_e54, {"v": "toque"}, _Ponte())
@@ -16619,8 +15827,7 @@ def test_a_conta_velha_ou_abaixo_do_piso_nao_vira_linha(lar_e54, ctx_e54, tmp_pa
     assert not any("recusou" in f for _t, f in _doctor(_AGORA))
 
 
-def test_o_listar_e_o_doctor_leem_do_mesmo_dono(
-        lar_e54, ctx_e54, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_listar_e_o_doctor_leem_do_mesmo_dono(lar_e54, ctx_e54, tmp_path, monkeypatch):
     a07 = _a07()
     _instalada_e54(a07, ctx_e54, tmp_path)
     monkeypatch.setattr(cm, "situacao_da_extensao",
@@ -16629,16 +15836,13 @@ def test_o_listar_e_o_doctor_leem_do_mesmo_dono(
     assert "FRASE DO DONO" in _listar()
 
 
-def test_sem_extensao_o_bloco_diz_que_nao_ha(lar_e54) -> None:
+def test_sem_extensao_o_bloco_diz_que_nao_ha(lar_e54):
     assert _doctor() == [("[INFO]", "extensões: nenhuma instalada")]
 
 
-def test_a_caixa_sem_pasta_vem_em_aviso_com_o_comando(monkeypatch: pytest.MonkeyPatch) -> None:
-    import shutil
-
+def test_a_caixa_sem_pasta_vem_em_aviso_com_o_comando(monkeypatch):
     from hefesto_dualsense4unix.mods import supervisor
 
-    from hefesto_dualsense4unix.integrations import storm_doctor
 
     monkeypatch.setattr(shutil, "which", lambda programa: f"/usr/bin/{programa}")
     monkeypatch.setattr(supervisor, "rede_propria_da_caixa", lambda: None)
@@ -16657,11 +15861,7 @@ def test_a_caixa_sem_pasta_vem_em_aviso_com_o_comando(monkeypatch: pytest.Monkey
     ("desconhecido", "instale a caixa das extensões (o bwrap) pelo gerenciador de pacotes da sua "
                      "distribuição"),
 ])
-def test_o_gesto_de_instalar_a_caixa_e_o_desta_instalacao(
-        monkeypatch: pytest.MonkeyPatch, formato: str, gesto: str) -> None:
-    import shutil
-
-    from hefesto_dualsense4unix.integrations import storm_doctor
+def test_o_gesto_de_instalar_a_caixa_e_o_desta_instalacao(monkeypatch, formato, gesto):
     from hefesto_dualsense4unix.mods import supervisor
 
     monkeypatch.setattr(shutil, "which", lambda p: None if p == "bwrap" else f"/usr/bin/{p}")
@@ -16669,12 +15869,10 @@ def test_o_gesto_de_instalar_a_caixa_e_o_desta_instalacao(
     monkeypatch.setattr(storm_doctor, "esta_instalacao_e_um_checkout", lambda: False)
     monkeypatch.setattr(storm_doctor, "_dono_do_arquivo", lambda _c: formato)
     avisos = [f for tag, f in cmd_doctor._linhas_da_caixa() if tag == "[WARN]"]
-    assert len(avisos) == 1 and avisos[0].endswith(gesto), avisos
+    assert len(avisos) == 1 and avisos[0].endswith(gesto)
 
 
-def test_a_caixa_inteira_diz_ok(monkeypatch: pytest.MonkeyPatch) -> None:
-    import shutil
-
+def test_a_caixa_inteira_diz_ok(monkeypatch):
     from hefesto_dualsense4unix.mods import supervisor
 
     monkeypatch.setattr(shutil, "which", lambda programa: f"/usr/bin/{programa}")
@@ -16682,7 +15880,7 @@ def test_a_caixa_inteira_diz_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     assert {tag for tag, _f in cmd_doctor._linhas_da_caixa()} == {"[ OK ]"}
 
 
-def test_o_nome_e_a_linha_de_fora_saem_sem_caractere_de_controle(lar_e54, ctx_e54, tmp_path) -> None:
+def test_o_nome_e_a_linha_de_fora_saem_sem_caractere_de_controle(lar_e54, ctx_e54, tmp_path):
     a07 = _a07()
     _instalada_e54(a07, ctx_e54, tmp_path)
     a07.ligar_modificacao(ctx_e54, {"v": "toque"}, _Ponte())
@@ -16691,7 +15889,7 @@ def test_o_nome_e_a_linha_de_fora_saem_sem_caractere_de_controle(lar_e54, ctx_e5
     assert "\x1b" not in texto and "\x07" not in texto and "limpou a tela" in texto
 
 
-def test_a_linha_da_fonte_de_fora_diz_so_numeros() -> None:
+def test_a_linha_da_fonte_de_fora_diz_so_numeros():
     contas = {"fonte_de_fora.pedidos": 40, "fonte_de_fora.escritas": 31,
               "fonte_de_fora.recusas_do_modo": 2, "fonte_de_fora.recusas_do_teto": 5,
               "fonte_de_fora.mais_fracos": 2, "fonte_de_fora.pelo_motor": 1}
@@ -16705,15 +15903,15 @@ def test_a_linha_da_fonte_de_fora_diz_so_numeros() -> None:
 
 
 class _Loja:
-    def __init__(self) -> None:
+    def __init__(self):
         self.contas: dict[str, int] = {}
 
-    def bump(self, chave: str, delta: int = 1) -> int:
+    def bump(self, chave, delta=1):
         self.contas[chave] = self.contas.get(chave, 0) + delta
         return self.contas[chave]
 
 
-def test_a_subida_leva_so_a_diferenca_ao_store() -> None:
+def test_a_subida_leva_so_a_diferenca_ao_store():
     motor = tv.TatoVivo([])
     loja = _Loja()
     subida = tv.SubidaDaFonteDeFora(motor.de_fora, loja.bump)
@@ -16726,13 +15924,12 @@ def test_a_subida_leva_so_a_diferenca_ao_store() -> None:
     assert loja.contas == {"fonte_de_fora.pedidos": 5, "fonte_de_fora.escritas": 2}
 
 
-def test_o_laco_do_tato_sobe_a_conta_da_fonte_de_fora_ao_store(
-        monkeypatch: pytest.MonkeyPatch) -> None:
-    async def corrida() -> dict[str, int]:
+def test_o_laco_do_tato_sobe_a_conta_da_fonte_de_fora_ao_store(monkeypatch):
+    async def corrida():
         motor = tv.TatoVivo([])
         motor.de_fora.contadores.update(pedidos=7, recusas_do_teto=1)
         loja = _Loja()
-        tiques: list[float] = []
+        tiques = []
         monkeypatch.setattr(tv.Passo, "ocioso", lambda _p: False)
         monkeypatch.setattr(tv.Passo, "__call__", lambda _p, agora: tiques.append(agora) or 0)
         parar = asyncio.Event()
@@ -16752,16 +15949,16 @@ def test_o_laco_do_tato_sobe_a_conta_da_fonte_de_fora_ao_store(
 
 
 class _ClienteE54:
-    def __init__(self, contadores: dict[str, int]) -> None:
+    def __init__(self, contadores):
         self._contadores = contadores
 
-    async def __aenter__(self) -> _ClienteE54:
+    async def __aenter__(self):
         return self
 
-    async def __aexit__(self, *_a: object) -> bool:
+    async def __aexit__(self, *_a):
         return False
 
-    async def call(self, metodo: str, params: Any = None) -> Any:
+    async def call(self, metodo, params=None):
         return {
             "daemon.status": {}, "profile.list": {"profiles": []},
             "daemon.state_full": {"counters": self._contadores},
@@ -16769,8 +15966,7 @@ class _ClienteE54:
         }[metodo]
 
 
-def test_o_doctor_diz_a_conta_da_fonte_de_fora_que_o_servico_subiu(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_doctor_diz_a_conta_da_fonte_de_fora_que_o_servico_subiu(monkeypatch):
     contas = {"fonte_de_fora.pedidos": 9, "fonte_de_fora.escritas": 8}
     monkeypatch.setattr(cmd_doctor.IpcClient, "connect", lambda *_a, **_k: _ClienteE54(contas))
     linhas = asyncio.run(cmd_doctor._daemon_checks())
@@ -16796,14 +15992,14 @@ json.dump({"aplicado": marca.is_dir()}, sys.stdout)
 """
 
 
-def _bloco(pasta: Path, **mais: Any) -> dict[str, Any]:
+def _bloco(pasta, **mais):
     return {"rotulo": "Emu", "comandos": ["emu-que-nao-roda"],
             "configurador": {"executar": ["python3", "-I", "configurador.py"], "prazo_s": 5,
                              "fontes": ["$XDG_CONFIG_HOME/emu"], **mais}}
 
 
 @pytest.fixture
-def emu(curto: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, censo.LancadorDaModificacao]:
+def emu(curto, monkeypatch):
     casa = curto / "casa"
     (casa / ".config" / "emu").mkdir(parents=True)
     monkeypatch.setenv("HOME", str(casa))
@@ -16814,9 +16010,7 @@ def emu(curto: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, censo.Lanca
     return casa, censo.lancador_da_modificacao("emu", _bloco(pasta), pasta)
 
 
-def test_o_bloco_aceita_o_configurador_e_o_sim_diz_o_que_ele_escreve(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_bloco_aceita_o_configurador_e_o_sim_diz_o_que_ele_escreve(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     bloco = censo.lancador_da_modificacao("emu", _bloco(tmp_path), tmp_path)
@@ -16835,7 +16029,7 @@ def test_o_bloco_aceita_o_configurador_e_o_sim_diz_o_que_ele_escreve(
 
 
 @pytest.mark.parametrize("caixa", [True, False])
-def test_ligar_e_desfazer_pela_caixa(emu: tuple[Path, Any], caixa: bool) -> None:
+def test_ligar_e_desfazer_pela_caixa(emu, caixa):
     if caixa:
         exigir_caixa_do_bwrap()
     casa, bloco = emu
@@ -16844,12 +16038,11 @@ def test_ligar_e_desfazer_pela_caixa(emu: tuple[Path, Any], caixa: bool) -> None
     assert censo.configurar_por_processo(bloco.configurador, "ligar", **rodar).aplicado is True
     assert (casa / ".config" / "emu" / "emu.ini").read_text(encoding="utf-8") == "porta=26800"
     assert censo.configurar_por_processo(bloco.configurador, "estado", **rodar).aplicado is True
-    assert censo.configurar_por_processo(bloco.configurador, "desfazer",
-                                         **rodar).aplicado is False
+    assert censo.configurar_por_processo(bloco.configurador, "desfazer", **rodar).aplicado is False
     assert censo.configurar_por_processo(bloco.configurador, "inventada", **rodar) == (None, "")
 
 
-def test_o_menu_traz_o_item_logo_depois_do_atualizar() -> None:
+def test_o_menu_traz_o_item_logo_depois_do_atualizar():
     sem = exp.menu_html("emu")
     assert exp.ROTULO_DO_MOVIMENTO not in sem
     com = exp.menu_html("emu", movimento=(exp.ROTULO_DO_MOVIMENTO, ""))
@@ -16862,7 +16055,7 @@ def test_o_menu_traz_o_item_logo_depois_do_atualizar() -> None:
             in aberto)
 
 
-def _processo_e55(proc: Path, pid: int, argv0: str, lar: Path) -> None:
+def _processo_e55(proc, pid, argv0, lar):
     pasta = proc / str(pid)
     pasta.mkdir(parents=True)
     uid = os.getuid()
@@ -16871,18 +16064,18 @@ def _processo_e55(proc: Path, pid: int, argv0: str, lar: Path) -> None:
     (pasta / "environ").write_bytes(f"HOME={lar}\0".encode())
 
 
-def test_o_programa_aberto_se_le_pelo_argv0_deste_lar(tmp_path: Path) -> None:
+def test_o_programa_aberto_se_le_pelo_argv0_deste_lar(tmp_path):
     proc = tmp_path / "proc"
     _processo_e55(proc, 10, "/app/bin/dolphin-emu", Path.home())
     _processo_e55(proc, 11, "/usr/bin/azahar", tmp_path / "outro-lar")
     assert censo.programa_aberto(["dolphin-emu"], proc)
-    assert not censo.programa_aberto(["azahar"], proc), "o processo de outro lar contou"
+    assert not censo.programa_aberto(["azahar"], proc)
     assert not censo.programa_aberto(["mgba"], proc)
     assert not censo.programa_aberto([], proc)
 
 
 @pytest.fixture
-def a07_e55(emu: tuple[Path, Any], monkeypatch: pytest.MonkeyPatch) -> Any:
+def a07_e55(emu, monkeypatch):
     bloco = emu[1]
     modulo = _a07()
     modulo._MEXIDA.limpar()
@@ -16895,7 +16088,7 @@ def a07_e55(emu: tuple[Path, Any], monkeypatch: pytest.MonkeyPatch) -> Any:
     modulo._MEXIDA.limpar()
 
 
-def test_o_item_liga_e_desfaz_pela_extensao(a07_e55: Any, emu: tuple[Path, Any]) -> None:
+def test_o_item_liga_e_desfaz_pela_extensao(a07_e55, emu):
     casa, _ = emu
     assert a07_e55._o_item_do_movimento("emu") == (exp.ROTULO_DO_MOVIMENTO, "")
     recado = a07_e55._mexer_na_modificacao("emu", exp.ACAO_DO_MOVIMENTO)
@@ -16908,9 +16101,7 @@ def test_o_item_liga_e_desfaz_pela_extensao(a07_e55: Any, emu: tuple[Path, Any])
     assert a07_e55._o_item_do_movimento("outra") == ("", "")
 
 
-def test_com_o_emulador_aberto_o_item_apaga_e_o_clique_recusa(
-    a07_e55: Any, emu: tuple[Path, Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_com_o_emulador_aberto_o_item_apaga_e_o_clique_recusa(a07_e55, emu, monkeypatch):
     casa = emu[0]
     monkeypatch.setattr(censo, "programa_aberto",
                         lambda comandos: comandos == ("emu-que-nao-roda",))
@@ -16923,9 +16114,7 @@ def test_com_o_emulador_aberto_o_item_apaga_e_o_clique_recusa(
 _ATALHO = "Seus ajustes do Emu são um atalho; ligue à mão no Emu"
 
 
-def test_o_motivo_do_configurador_chega_ao_menu_e_ao_clique(
-    a07_e55: Any, emu: tuple[Path, Any], tmp_path: Path
-) -> None:
+def test_o_motivo_do_configurador_chega_ao_menu_e_ao_clique(a07_e55, emu, tmp_path):
     casa = emu[0]
     alvo = tmp_path / "dotfiles.ini"
     alvo.write_text("meu", encoding="utf-8")
@@ -16940,7 +16129,7 @@ def test_o_motivo_do_configurador_chega_ao_menu_e_ao_clique(
 
 
 @pytest.mark.parametrize("motivo", ["x" * 81, "duas\nlinhas", 7])
-def test_o_motivo_torto_nao_chega(emu: tuple[Path, Any], motivo: Any) -> None:
+def test_o_motivo_torto_nao_chega(emu, motivo):
     casa, bloco = emu
     (bloco.configurador.pasta / "configurador.py").write_text(
         "import json, sys\n"
@@ -16950,9 +16139,7 @@ def test_o_motivo_torto_nao_chega(emu: tuple[Path, Any], motivo: Any) -> None:
     assert resposta == (False, "")
 
 
-def test_o_desenho_da_07_mostra_o_item_no_menu_do_emulador() -> None:
-    from hefesto_dualsense4unix.interface import onde
-
+def test_o_desenho_da_07_mostra_o_item_no_menu_do_emulador():
     pagina = onde.pagina("07-lancadores.html").read_text(encoding="utf-8")
     menu = pagina[pagina.index('data-menu="kytyps5"'):]
     menu = menu[:menu.index("</div>")]
@@ -16963,8 +16150,8 @@ def test_o_desenho_da_07_mostra_o_item_no_menu_do_emulador() -> None:
 LINHAS_E56 = [{"rotulo": "Cor", "valor": "Vermelho"}]
 
 
-async def _porta_e56(pasta: pathlib.Path, permissoes: list[str]) -> Porta:
-    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+async def _porta_e56(pasta, permissoes):
+    async def escritor(metodo, pedido):
         return {"status": "ok"}
 
     porta = Porta(pasta / "mods.sock", EventBus(), escritor=escritor,
@@ -16977,17 +16164,16 @@ async def _porta_e56(pasta: pathlib.Path, permissoes: list[str]) -> Porta:
     return porta
 
 
-def _depois_do_estado(pasta: pathlib.Path, permissoes: list[str],
-                      estado: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-    async def corrida() -> tuple[int, dict[str, Any]]:
+def _depois_do_estado(pasta, permissoes, estado):
+    async def corrida():
         porta = await _porta_e56(pasta, permissoes)
         ext = _Extensao(pasta / "mods.sock")
         try:
             await asyncio.to_thread(ext.pedir, "mod.ola", {"ficha": "ficha"})
             ok = await asyncio.to_thread(ext.pedir, "luz.set", {"uniq": P1, "rgb": [255, 0, 0]})
-            assert "result" in ok, ok
+            assert "result" in ok
             ok = await asyncio.to_thread(ext.pedir, "acessorios.estado", estado)
-            assert "result" in ok, ok
+            assert "result" in ok
             guardado = porta.ultimo_estado_de("exemplo")
             assert guardado is not None
             return len(porta.ao_vivo_de("exemplo")["escritas"]), dict(guardado)
@@ -16998,28 +16184,28 @@ def _depois_do_estado(pasta: pathlib.Path, permissoes: list[str],
     return asyncio.run(corrida())
 
 
-def test_a_extensao_de_luz_sem_o_ligado_mantem_a_escrita_e_mostra_as_linhas(curto) -> None:
+def test_a_extensao_de_luz_sem_o_ligado_mantem_a_escrita_e_mostra_as_linhas(curto):
     escritas, guardado = _depois_do_estado(
         curto, ["escrever:luz", "publicar:acessorios.estado"], {"linhas": LINHAS_E56})
-    assert escritas == 1, "o estado sem o ligado apagou a escrita da extensão"
-    assert guardado["ligado"] is True, "quem fala está de pé"
+    assert escritas == 1
+    assert guardado["ligado"] is True
     assert guardado["linhas"] == LINHAS_E56
 
 
-def test_o_ligado_falso_dito_apaga_a_escrita_em_toda_extensao(curto) -> None:
+def test_o_ligado_falso_dito_apaga_a_escrita_em_toda_extensao(curto):
     escritas, guardado = _depois_do_estado(
         curto, ["escrever:luz", "publicar:acessorios.estado"], {"ligado": False, "linhas": LINHAS_E56})
     assert (escritas, guardado["ligado"]) == (0, False)
 
 
 @pytest.mark.parametrize("canal", ["aparelhos", "ler:acessorios.gesto"])
-def test_no_canal_de_acessorio_o_ligado_que_falta_segue_falso(curto, canal: str) -> None:
+def test_no_canal_de_acessorio_o_ligado_que_falta_segue_falso(curto, canal):
     escritas, guardado = _depois_do_estado(
         curto, ["escrever:luz", "publicar:acessorios.estado", canal], {"nivel": 3})
     assert (escritas, guardado["ligado"]) == (0, False)
 
 
-def test_a_extensao_que_declara_o_estilo_com_pulso_pulsa_so_nele() -> None:
+def test_a_extensao_que_declara_o_estilo_com_pulso_pulsa_so_nele():
     manifesto = Manifesto.model_validate({
         "id": "exemplo", "nome": "Exemplo", "api": ">=2,<3", "estilos": [DECLARADO],
         "versao": "1.0.0",
@@ -17035,11 +16221,11 @@ def test_a_extensao_que_declara_o_estilo_com_pulso_pulsa_so_nele() -> None:
             assert volta.pulsar(P1, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora) == {
                 "aplicado": False, "motivo": "sem_o_estilo_do_pulso"}, fora
             _andar(volta, mesa, mesa.agora + 1.0)
-            assert mesa.barra == [], f"no estilo {fora} nada se escreve na barra"
+            assert mesa.barra == []
         mesa.estilo = estilo.chave
         assert volta.pulsar(P1, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora)["aplicado"]
         _andar(volta, mesa, mesa.agora + 1.0)
-        assert mesa.barra, "no estilo declarado com pulso a barra pulsa"
+        assert mesa.barra
 
 
 NOITE = "Noite"
@@ -17059,21 +16245,21 @@ BASE["licenca"] = "MIT"
 
 
 class PonteDeMentira:
-    def profile_switch(self, nome: str) -> bool:
+    def profile_switch(self, nome):
         return True
 
-    def profile_reaplicar(self, nome: str, *, prender: bool = False) -> bool:
+    def profile_reaplicar(self, nome, *, prender=False):
         return True
 
-    def chamar(self, metodo: str, *a: Any, **kw: Any) -> Any:
+    def chamar(self, metodo, *a, **kw):
         return True
 
-    def resultado(self, metodo: str, *a: Any, **kw: Any) -> Any:
+    def resultado(self, metodo, *a, **kw):
         return {}
 
 
 @pytest.fixture
-def lg_e57(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[instalador.Lugares]:
+def lg_e57(tmp_path, monkeypatch):
     lugares = instalador.Lugares(codigo=tmp_path / "codigo",
                                  dados=tmp_path / "dados", registro=tmp_path / "mods.json",
                                  estado=tmp_path / "estado.json")
@@ -17088,8 +16274,7 @@ def lg_e57(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[instalad
     esquecer()
 
 
-def _instalada_e57(lg_e57: instalador.Lugares, *, estilos: list[Any] | None = None,
-               ligada: bool = True, mod_id: str = "pede") -> None:
+def _instalada_e57(lg_e57, *, estilos=None, ligada=True, mod_id="pede"):
     pasta = lg_e57.codigo / mod_id
     pasta.mkdir(parents=True, exist_ok=True)
     manifesto = {**BASE, "id": mod_id, "estilos": [DECLARADO] if estilos is None else estilos}
@@ -17101,42 +16286,42 @@ def _instalada_e57(lg_e57: instalador.Lugares, *, estilos: list[Any] | None = No
     instalador.gravar_registro(lg_e57.registro, registro)
 
 
-def _ctx_e57() -> Contexto:
+def _ctx_e57():
     return Contexto(state={"active_profile": NOITE}, mesa=[], conectados=[], estados={})
 
 
-def _desinstalada(lg_e57: instalador.Lugares, mod_id: str = "pede") -> None:
+def _desinstalada(lg_e57, mod_id="pede"):
     registro = instalador.ler_registro(lg_e57.registro)
     registro.pop(mod_id, None)
     instalador.gravar_registro(lg_e57.registro, registro)
 
 
-def _o_disco() -> None:
+def _o_disco():
     loader.save_profile(Profile(name=NOITE, match=MatchCriteria(window_class=["noite"]),
                                 estilo=CHAVE), origem="régua")
     loader.save_profile(Profile(name=TARDE, match=MatchCriteria(window_class=["tarde"])),
                         origem="régua")
 
 
-def _opcoes_do_estilo(nome: str) -> list[tuple[str, str]]:
+def _opcoes_do_estilo(nome):
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": nome}, PonteDeMentira())
     bloco = a10_perfis.pacote(_ctx_e57())["blocos"][a10_perfis.SELETOR_DOS_ESTILOS]
     return re.findall(r"<option([^>]*)>([^<]*)</option>", bloco)
 
 
-def _rotulos(opcoes: list[tuple[str, str]]) -> list[str]:
+def _rotulos(opcoes):
     return [texto for _atr, texto in opcoes]
 
 
-def _escolhido(opcoes: list[tuple[str, str]]) -> list[str]:
+def _escolhido(opcoes):
     return [texto for atr, texto in opcoes if "selected" in atr]
 
 
-def test_o_manifesto_aceita_o_estilo_que_se_declara() -> None:
+def test_o_manifesto_aceita_o_estilo_que_se_declara():
     declarados = Manifesto.model_validate({**BASE, "estilos": [DECLARADO]}).estilos
     assert [e.chave for e in declarados] == [CHAVE]
     assert declarados[0].estilo().familia == tuple(DECLARADO["cor"])
-    assert Manifesto.model_validate(BASE).estilos == [], "sem o campo, nenhum pedido"
+    assert Manifesto.model_validate(BASE).estilos == []
 
 
 @pytest.mark.parametrize(("estilos", "frase"), [
@@ -17155,21 +16340,21 @@ def test_o_manifesto_aceita_o_estilo_que_se_declara() -> None:
     ([{**DECLARADO, "chaves_antigas": ["quieto", "quieto"]}], "chave antiga repetida"),
     ([{**DECLARADO, "chaves_antigas": ["Quieto!"]}], "chave fora da forma"),
 ])
-def test_o_manifesto_recusa_e57(tmp_path: Path, estilos: list[Any], frase: str) -> None:
+def test_o_manifesto_recusa_e57(tmp_path, estilos, frase):
     (tmp_path / "hefesto-mod.json").write_text(json.dumps({**BASE, "estilos": estilos}),
                                                encoding="utf-8")
     with pytest.raises(ManifestoRecusadoError, match=re.escape(frase)):
         ler_manifesto(tmp_path)
 
 
-def test_o_catalogo_de_fabrica_nao_tem_estilo_pedido() -> None:
+def test_o_catalogo_de_fabrica_nao_tem_estilo_pedido():
     assert [e.chave for e in estilos_de_jogo.ESTILOS if e.so_quando_pedido] == []
     assert not [m.chave for m in loader.MOLDES_DE_PERFIL if m.so_com_o_estilo]
 
 
-def test_instalar_cria_o_estilo_e_desinstalar_o_esvazia(lg_e57: instalador.Lugares) -> None:
+def test_instalar_cria_o_estilo_e_desinstalar_o_esvazia(lg_e57):
     estilos_pedidos()
-    assert CHAVE not in estilos_de_jogo.POR_CHAVE, "sem extensão, o estilo não existe"
+    assert CHAVE not in estilos_de_jogo.POR_CHAVE
     _instalada_e57(lg_e57, ligada=False)
     estilos_pedidos()
     trazido = estilos_de_jogo.POR_CHAVE[CHAVE]
@@ -17180,67 +16365,64 @@ def test_instalar_cria_o_estilo_e_desinstalar_o_esvazia(lg_e57: instalador.Lugar
     estilos_pedidos()
     assert CHAVE not in estilos_de_jogo.POR_CHAVE and ROTULO not in estilos_de_jogo.POR_ROTULO
     assert CHAVE not in loader.MOLDE_POR_CHAVE
-    assert estilos_de_jogo.estilo_que_pinta(CHAVE) is None, "sem a extensão, o estilo fica vazio"
+    assert estilos_de_jogo.estilo_que_pinta(CHAVE) is None
 
 
-def test_so_a_extensao_ligada_pede(lg_e57: instalador.Lugares) -> None:
-    assert estilos_pedidos() == frozenset(), "sem extensão, nada se pede"
+def test_so_a_extensao_ligada_pede(lg_e57):
+    assert estilos_pedidos() == frozenset()
     _instalada_e57(lg_e57, ligada=False)
-    assert estilos_pedidos() == frozenset(), "a desligada esconde igual à desinstalada"
+    assert estilos_pedidos() == frozenset()
     _instalada_e57(lg_e57)
     assert estilos_pedidos() == {CHAVE}
     _instalada_e57(lg_e57, estilos=[])
-    assert estilos_pedidos() == frozenset(), "o manifesto novo, sem o pedido, esconde de novo"
-    assert CHAVE not in estilos_de_jogo.POR_CHAVE, "o manifesto novo, sem o estilo, o tira"
+    assert estilos_pedidos() == frozenset()
+    assert CHAVE not in estilos_de_jogo.POR_CHAVE
 
 
-def test_o_manifesto_que_nao_abre_nao_pede(lg_e57: instalador.Lugares) -> None:
+def test_o_manifesto_que_nao_abre_nao_pede(lg_e57):
     _instalada_e57(lg_e57)
     (lg_e57.codigo / "pede" / "hefesto-mod.json").write_text("{", encoding="utf-8")
     assert estilos_pedidos() == frozenset()
 
 
-def test_sem_extensao_a_lista_nao_oferece_o_estilo(lg_e57: instalador.Lugares) -> None:
+def test_sem_extensao_a_lista_nao_oferece_o_estilo(lg_e57):
     _o_disco()
     opcoes = _opcoes_do_estilo(TARDE)
     assert ROTULO not in _rotulos(opcoes)
     assert _rotulos(opcoes)[0] == "—" and _rotulos(opcoes)[-1] == "Personalizado"
     assert "Nativo" not in _rotulos(opcoes), "D-2212-A-ABA-PERFIS-SEM-O-ESTILO-NATIVO"
-    assert _escolhido(opcoes) == ["—"], "sem estilo guardado, o travessão abre a lista"
-    assert "disabled" not in opcoes[0][0], "o «—» se escolhe: é o sem estilo"
+    assert _escolhido(opcoes) == ["—"]
+    assert "disabled" not in opcoes[0][0]
 
 
-def test_com_a_extensao_ligada_a_lista_oferece_e_desligada_esconde(
-        lg_e57: instalador.Lugares) -> None:
+def test_com_a_extensao_ligada_a_lista_oferece_e_desligada_esconde(lg_e57):
     _o_disco()
     _instalada_e57(lg_e57)
     rotulos = _rotulos(_opcoes_do_estilo(TARDE))
-    assert ROTULO in rotulos and rotulos[-1] == "Personalizado", "o trazido fecha antes do seu"
+    assert ROTULO in rotulos and rotulos[-1] == "Personalizado"
     _instalada_e57(lg_e57, ligada=False)
     assert ROTULO not in _rotulos(_opcoes_do_estilo(TARDE))
 
 
-def test_o_perfil_que_guarda_o_estilo_o_mostra_com_a_extensao_desligada(
-        lg_e57: instalador.Lugares) -> None:
+def test_o_perfil_que_guarda_o_estilo_o_mostra_com_a_extensao_desligada(lg_e57):
     _o_disco()
     _instalada_e57(lg_e57, ligada=False)
-    assert loader.load_profile(NOITE).estilo == CHAVE, "a escolha de quem usa não se apaga"
+    assert loader.load_profile(NOITE).estilo == CHAVE
     opcoes = _opcoes_do_estilo(NOITE)
-    assert _escolhido(opcoes) == [ROTULO], "a tela diz o estilo que o perfil guarda"
-    assert ROTULO not in _rotulos(_opcoes_do_estilo(TARDE)), "o estilo vazou para outro perfil"
+    assert _escolhido(opcoes) == [ROTULO]
+    assert ROTULO not in _rotulos(_opcoes_do_estilo(TARDE))
 
 
-def test_sem_a_extensao_o_perfil_guarda_a_chave_e_o_estilo_fica_vazio(
-        lg_e57: instalador.Lugares) -> None:
+def test_sem_a_extensao_o_perfil_guarda_a_chave_e_o_estilo_fica_vazio(lg_e57):
     _o_disco()
     assert loader.load_profile(NOITE).estilo == CHAVE
     opcoes = _opcoes_do_estilo(NOITE)
     assert ROTULO not in _rotulos(opcoes) and _escolhido(opcoes) == ["—"]
     _instalada_e57(lg_e57)
-    assert _escolhido(_opcoes_do_estilo(NOITE)) == [ROTULO], "reinstalada, a escolha volta"
+    assert _escolhido(_opcoes_do_estilo(NOITE)) == [ROTULO]
 
 
-def test_o_gesto_recusa_o_estilo_sem_a_extensao_ligada(lg_e57: instalador.Lugares) -> None:
+def test_o_gesto_recusa_o_estilo_sem_a_extensao_ligada(lg_e57):
     _o_disco()
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": TARDE}, PonteDeMentira())
     with pytest.raises(RuntimeError, match="não é um dos estilos de jogo"):
@@ -17251,7 +16433,7 @@ def test_o_gesto_recusa_o_estilo_sem_a_extensao_ligada(lg_e57: instalador.Lugare
     assert loader.load_profile(TARDE).estilo is None
 
 
-def test_o_gesto_grava_o_estilo_com_a_extensao(lg_e57: instalador.Lugares) -> None:
+def test_o_gesto_grava_o_estilo_com_a_extensao(lg_e57):
     _o_disco()
     _instalada_e57(lg_e57)
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": TARDE}, PonteDeMentira())
@@ -17259,8 +16441,7 @@ def test_o_gesto_grava_o_estilo_com_a_extensao(lg_e57: instalador.Lugares) -> No
     assert loader.load_profile(TARDE).estilo == CHAVE
 
 
-def test_trocar_o_estilo_do_perfil_com_a_extensao_desligada_o_tira_da_lista(
-        lg_e57: instalador.Lugares) -> None:
+def test_trocar_o_estilo_do_perfil_com_a_extensao_desligada_o_tira_da_lista(lg_e57):
     _o_disco()
     _instalada_e57(lg_e57, ligada=False)
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": NOITE}, PonteDeMentira())
@@ -17270,16 +16451,16 @@ def test_trocar_o_estilo_do_perfil_com_a_extensao_desligada_o_tira_da_lista(
     assert ROTULO not in _rotulos(opcoes) and _escolhido(opcoes) == ["Terror"]
 
 
-def _moldes(html: str) -> list[str]:
+def _moldes(html):
     grupo = re.search(r'<optgroup label="Moldes">(.*?)</optgroup>', html, flags=re.S)
     return re.findall(r">([^<]+)</option>", grupo.group(1) if grupo else html)
 
 
-def _moldes_do_mapa(ctx: Contexto) -> list[str]:
+def _moldes_do_mapa(ctx):
     return [m.nome for m in a13._moldes_a_vista(ctx.state.get("active_profile"))]
 
 
-def test_o_molde_do_mapa_so_aparece_com_a_extensao(lg_e57: instalador.Lugares) -> None:
+def test_o_molde_do_mapa_so_aparece_com_a_extensao(lg_e57):
     ctx = _ctx_e57()
     assert ROTULO not in _moldes_do_mapa(ctx)
     assert not a13._chave_valida(ctx, f"{a13.MOLDE}{CHAVE}")
@@ -17288,8 +16469,7 @@ def test_o_molde_do_mapa_so_aparece_com_a_extensao(lg_e57: instalador.Lugares) -
     assert a13._chave_valida(ctx, f"{a13.MOLDE}{CHAVE}")
 
 
-def test_o_molde_da_navegacao_so_aparece_com_a_extensao_ou_escolhido(
-        lg_e57: instalador.Lugares) -> None:
+def test_o_molde_da_navegacao_so_aparece_com_a_extensao_ou_escolhido(lg_e57):
     molde = f"{a06_navegacao.PREFIXO_DO_MOLDE}{CHAVE}"
     outro = f"{a06_navegacao.PREFIXO_DO_MOLDE}point_and_click"
     assert ROTULO not in _moldes(a06_navegacao._opcoes_dos_moldes(outro))
@@ -17298,8 +16478,7 @@ def test_o_molde_da_navegacao_so_aparece_com_a_extensao_ou_escolhido(
                                                       estados={}),
                                              {"valor": molde}, PonteDeMentira())
     _instalada_e57(lg_e57, ligada=False)
-    assert ROTULO in _moldes(a06_navegacao._opcoes_dos_moldes(molde)), (
-        "o molde já escolhido sumiu da lista")
+    assert ROTULO in _moldes(a06_navegacao._opcoes_dos_moldes(molde))
     with pytest.raises(ValueError, match="só aparece com a extensão"):
         a06_navegacao.point_and_click_perfil(Contexto(state={}, mesa=[], conectados=[],
                                                       estados={}),
@@ -17312,17 +16491,15 @@ def test_o_molde_da_navegacao_so_aparece_com_a_extensao_ou_escolhido(
     assert a06_navegacao._o_point_and_click_de_hoje() == molde
 
 
-def test_o_mapa_abre_no_molde_que_a_navegacao_guarda_com_a_extensao_desligada(
-        lg_e57: instalador.Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_mapa_abre_no_molde_que_a_navegacao_guarda_com_a_extensao_desligada(lg_e57, monkeypatch):
     _instalada_e57(lg_e57, ligada=False)
     molde = f"{a13.MOLDE}{CHAVE}"
-    monkeypatch.setattr(a06_navegacao, "_o_point_and_click_de_hoje",
-                        lambda ativo=None: molde)
+    monkeypatch.setattr(a06_navegacao, "_o_point_and_click_de_hoje", lambda ativo=None: molde)
     ctx = _ctx_e57()
     fora = Contexto(state={"active_profile": loader.NOME_DO_PADRAO}, mesa=[], conectados=[],
                     estados={})
-    assert a13._chave_do_point_and_click(fora) == molde, "o Mapa abriu em outro perfil"
-    assert a13._chave_do_point_and_click(ctx) == a13.NAV, "com jogo ativo, o Mapa abre no jogo"
+    assert a13._chave_do_point_and_click(fora) == molde
+    assert a13._chave_do_point_and_click(ctx) == a13.NAV
     assert ROTULO in _moldes_do_mapa(ctx)
     a13.mapa_perfil(ctx, {"valor": molde}, PonteDeMentira())
     monkeypatch.setattr(a06_navegacao, "_o_point_and_click_de_hoje",
@@ -17333,7 +16510,7 @@ def test_o_mapa_abre_no_molde_que_a_navegacao_guarda_com_a_extensao_desligada(
         a13.mapa_perfil(ctx, {"valor": molde}, PonteDeMentira())
 
 
-def test_outro_estilo_de_outra_extensao_funciona_igual(lg_e57: instalador.Lugares) -> None:
+def test_outro_estilo_de_outra_extensao_funciona_igual(lg_e57):
     _o_disco()
     outro = {**DECLARADO, "chave": "calmo", "rotulo": "Calmo", "cor": [40, 120, 255]}
     outro.pop("botoes")
@@ -17349,7 +16526,7 @@ def test_outro_estilo_de_outra_extensao_funciona_igual(lg_e57: instalador.Lugare
         a10_perfis.editor_estilo(_ctx_e57(), {"valor": "Calmo"}, PonteDeMentira())
 
 
-def test_duas_extensoes_com_o_mesmo_estilo_nao_duplicam(lg_e57: instalador.Lugares) -> None:
+def test_duas_extensoes_com_o_mesmo_estilo_nao_duplicam(lg_e57):
     _o_disco()
     _instalada_e57(lg_e57, mod_id="pede")
     _instalada_e57(lg_e57, mod_id="segunda")
@@ -17357,12 +16534,12 @@ def test_duas_extensoes_com_o_mesmo_estilo_nao_duplicam(lg_e57: instalador.Lugar
     assert _rotulos(_opcoes_do_estilo(TARDE)).count(ROTULO) == 1
     assert _moldes_do_mapa(_ctx_e57()).count(ROTULO) == 1
     _instalada_e57(lg_e57, mod_id="pede", ligada=False)
-    assert ROTULO in _rotulos(_opcoes_do_estilo(TARDE)), "a outra ligada ainda pede"
+    assert ROTULO in _rotulos(_opcoes_do_estilo(TARDE))
     _instalada_e57(lg_e57, mod_id="segunda", ligada=False)
     assert ROTULO not in _rotulos(_opcoes_do_estilo(TARDE))
 
 
-def test_o_estilo_torto_recusa_so_aquela_extensao(lg_e57: instalador.Lugares) -> None:
+def test_o_estilo_torto_recusa_so_aquela_extensao(lg_e57):
     _o_disco()
     _instalada_e57(lg_e57, estilos=[{**DECLARADO, "chave": "fps"}], mod_id="torta")
     with pytest.raises(ManifestoRecusadoError, match="«fps» já é um estilo do Hefesto"):
@@ -17370,15 +16547,11 @@ def test_o_estilo_torto_recusa_so_aquela_extensao(lg_e57: instalador.Lugares) ->
     assert estilos_pedidos() == frozenset()
     assert ROTULO not in _rotulos(_opcoes_do_estilo(TARDE))
     _instalada_e57(lg_e57, mod_id="pede")
-    assert estilos_pedidos() == {CHAVE}, "a extensão torta derrubou o pedido da outra"
+    assert estilos_pedidos() == {CHAVE}
     assert ROTULO in _rotulos(_opcoes_do_estilo(TARDE))
 
 
-def test_o_cli_guarda_o_estilo_do_json_sem_a_extensao(
-        lg_e57: instalador.Lugares, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from typer.testing import CliRunner
-
-    import hefesto_dualsense4unix.app.ipc_bridge as ponte
+def test_o_cli_guarda_o_estilo_do_json_sem_a_extensao(lg_e57, tmp_path, monkeypatch):
     from hefesto_dualsense4unix.cli.app import app
 
     monkeypatch.setattr(ponte, "_run_call", lambda *a, **kw: {"active_profile": "Noite JSON"})
@@ -17392,8 +16565,7 @@ def test_o_cli_guarda_o_estilo_do_json_sem_a_extensao(
     assert _escolhido(_opcoes_do_estilo("Noite JSON")) == [ROTULO]
 
 
-def test_o_estilo_trazido_sem_timbre_cala_o_timbre_e_o_outro_o_toca() -> None:
-    from hefesto_dualsense4unix.integrations import classe_do_rumble as classes
+def test_o_estilo_trazido_sem_timbre_cala_o_timbre_e_o_outro_o_toca():
     from hefesto_dualsense4unix.profiles import formas_de_haptica as formas
 
     com_timbre = {**DECLARADO, "chave": "calmo", "rotulo": "Calmo", "cor": [40, 120, 255],
@@ -17406,31 +16578,28 @@ def test_o_estilo_trazido_sem_timbre_cala_o_timbre_e_o_outro_o_toca() -> None:
 ANTIGA_E57 = "quieto"
 
 
-def test_o_perfil_com_a_chave_antiga_segue_no_estilo_que_a_declara(
-        lg_e57: instalador.Lugares) -> None:
-    from hefesto_dualsense4unix.mods.porta import _estilo_do_catalogo
-
+def test_o_perfil_com_a_chave_antiga_segue_no_estilo_que_a_declara(lg_e57):
     loader.save_profile(Profile(name=NOITE, match=MatchCriteria(window_class=["noite"]),
                                 estilo=ANTIGA_E57), origem="régua")
     _instalada_e57(lg_e57)
     estilos_pedidos()
-    assert estilos_de_jogo.chave_do_catalogo(ANTIGA_E57) == ANTIGA_E57, "sem o alias, nada muda"
+    assert estilos_de_jogo.chave_do_catalogo(ANTIGA_E57) == ANTIGA_E57
     assert ANTIGA_E57 not in estilos_de_jogo.POR_CHAVE
     assert _escolhido(_opcoes_do_estilo(NOITE)) == ["—"]
     _instalada_e57(lg_e57, estilos=[{**DECLARADO, "chaves_antigas": [ANTIGA_E57]}])
     estilos_pedidos()
     assert estilos_de_jogo.chave_do_catalogo(ANTIGA_E57) == CHAVE
     assert estilos_de_jogo.POR_CHAVE[ANTIGA_E57] is estilos_de_jogo.POR_CHAVE[CHAVE]
-    assert _estilo_do_catalogo(ANTIGA_E57) == CHAVE, "o jogo.estilo diz a chave de hoje"
-    assert _escolhido(_opcoes_do_estilo(NOITE)) == [ROTULO], "o perfil velho segue no estilo"
-    assert loader.load_profile(NOITE).estilo == ANTIGA_E57, "o arquivo do perfil não se reescreve"
+    assert _estilo_do_catalogo(ANTIGA_E57) == CHAVE
+    assert _escolhido(_opcoes_do_estilo(NOITE)) == [ROTULO]
+    assert loader.load_profile(NOITE).estilo == ANTIGA_E57
     _desinstalada(lg_e57)
     estilos_pedidos()
     assert ANTIGA_E57 not in estilos_de_jogo.POR_CHAVE
     assert estilos_de_jogo.chave_do_catalogo(ANTIGA_E57) == ANTIGA_E57
 
 
-def _carregar(caminho: Path, nome: str) -> ModuleType:
+def _carregar(caminho, nome):
     especificacao = importlib.util.spec_from_file_location(nome, caminho)
     assert especificacao is not None and especificacao.loader is not None
     modulo = importlib.util.module_from_spec(especificacao)
@@ -17442,47 +16611,36 @@ def _carregar(caminho: Path, nome: str) -> ModuleType:
 kit = _carregar(ARQUIVO_DO_KIT, "hefesto_mod")
 
 
-@pytest.fixture
-def lar_e58(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Lugares:
-    casa = tmp_path / "casa"
-    for nome, valor in (("HOME", casa), ("XDG_CONFIG_HOME", casa / "c"),
-                        ("XDG_DATA_HOME", casa / "d"), ("XDG_STATE_HOME", casa / "s"),
-                        ("XDG_CACHE_HOME", casa / "k"), ("XDG_RUNTIME_DIR", casa / "r")):
-        valor.mkdir(parents=True, exist_ok=True)
-        monkeypatch.setenv(nome, str(valor))
-    return Lugares.do_xdg()
-
-
-def _nova(tmp_path: Path, mod_id: str = "minha-luz") -> Path:
+def _nova(tmp_path, mod_id="minha-luz"):
     pasta = tmp_path / "obra" / f"hefesto-mod-{mod_id}"
     resultado = _rodar("novo", mod_id, "--em", str(pasta))
     assert resultado.exit_code == 0, resultado.output
     return pasta
 
 
-def _md5(caminho: Path) -> str:
+def _md5(caminho):
     return hashlib.md5(caminho.read_bytes()).hexdigest()
 
 
 class TestONovoCriaAPastaQueAbre:
-    def test_a_pasta_nasce_com_o_que_o_guia_promete(self, tmp_path: Path) -> None:
+    def test_a_pasta_nasce_com_o_que_o_guia_promete(self, tmp_path):
         pasta = _nova(tmp_path)
         for arquivo in ("hefesto-mod.json", "servidor.py", "hefesto_mod.py", "README.md", "LICENSE",
                         "pytest.ini", ".gitignore", "testes/test_servidor.py",
                         ".github/workflows/ci.yml"):
-            assert (pasta / arquivo).is_file(), arquivo
+            assert (pasta / arquivo).is_file()
         assert _md5(pasta / "hefesto_mod.py") == _md5(ARQUIVO_DO_KIT)
         assert json.loads((pasta / "hefesto-mod.json").read_text(encoding="utf-8"))["id"] == (
             "minha-luz")
         assert "{{" not in (pasta / "servidor.py").read_text(encoding="utf-8")
 
-    def test_id_que_nao_serve_recusa_e_nada_e_escrito(self, tmp_path: Path) -> None:
+    def test_id_que_nao_serve_recusa_e_nada_e_escrito(self, tmp_path):
         pasta = tmp_path / "x"
         resultado = _rodar("novo", "Minha Luz", "--em", str(pasta))
         assert resultado.exit_code == 1 and "não serve" in resultado.output
         assert not pasta.exists()
 
-    def test_pasta_que_ja_tem_coisa_nao_e_sobrescrita(self, tmp_path: Path) -> None:
+    def test_pasta_que_ja_tem_coisa_nao_e_sobrescrita(self, tmp_path):
         pasta = tmp_path / "x"
         pasta.mkdir()
         (pasta / "meu.txt").write_text("meu", encoding="utf-8")
@@ -17490,17 +16648,17 @@ class TestONovoCriaAPastaQueAbre:
         assert resultado.exit_code == 1
         assert [p.name for p in pasta.iterdir()] == ["meu.txt"]
 
-    def test_o_kit_so_importa_a_biblioteca_padrao(self) -> None:
+    def test_o_kit_so_importa_a_biblioteca_padrao(self):
         arvore = ast.parse(ARQUIVO_DO_KIT.read_text(encoding="utf-8"))
-        usados: set[str] = set()
+        usados = set()
         for no in ast.walk(arvore):
             if isinstance(no, ast.Import):
                 usados |= {a.name.split(".")[0] for a in no.names}
             elif isinstance(no, ast.ImportFrom):
                 usados.add((no.module or "").split(".")[0])
-        assert usados <= set(sys.stdlib_module_names), usados - set(sys.stdlib_module_names)
+        assert usados <= set(sys.stdlib_module_names)
 
-    def test_a_versao_do_kit_esta_no_topo_e_o_arquivo_a_diz(self) -> None:
+    def test_a_versao_do_kit_esta_no_topo_e_o_arquivo_a_diz(self):
         topo = ARQUIVO_DO_KIT.read_text(encoding="utf-8").splitlines()[:40]
         assert any(re.fullmatch(r"VERSAO_DO_KIT = \d+", linha) for linha in topo)
         argv = [sys.executable, "-I", str(ARQUIVO_DO_KIT), "versao"]
@@ -17509,12 +16667,12 @@ class TestONovoCriaAPastaQueAbre:
 
 
 class TestOValidarMorde:
-    def test_a_pasta_nova_confere_e_diz_o_que_pede(self, tmp_path: Path) -> None:
+    def test_a_pasta_nova_confere_e_diz_o_que_pede(self, tmp_path):
         resultado = _rodar("validar", str(_nova(tmp_path)))
         assert resultado.exit_code == 0, resultado.output
         assert "confere" in resultado.output and "escrever:luz" in resultado.output
 
-    def test_manifesto_com_erro_reprova(self, tmp_path: Path) -> None:
+    def test_manifesto_com_erro_reprova(self, tmp_path):
         pasta = _nova(tmp_path)
         bruto = json.loads((pasta / "hefesto-mod.json").read_text(encoding="utf-8"))
         bruto["api"] = ">=9,<10"
@@ -17522,17 +16680,17 @@ class TestOValidarMorde:
         resultado = _rodar("validar", str(pasta))
         assert resultado.exit_code == 1 and "confere" not in resultado.output
 
-    def test_pasta_sem_manifesto_reprova_com_frase(self, tmp_path: Path) -> None:
+    def test_pasta_sem_manifesto_reprova_com_frase(self, tmp_path):
         resultado = _rodar("validar", str(tmp_path))
         assert resultado.exit_code == 1 and "hefesto-mod.json" in resultado.output
 
-    def test_processo_que_abre_arquivo_que_nao_existe_reprova(self, tmp_path: Path) -> None:
+    def test_processo_que_abre_arquivo_que_nao_existe_reprova(self, tmp_path):
         pasta = _nova(tmp_path)
         (pasta / "servidor.py").unlink()
         resultado = _rodar("validar", str(pasta))
         assert resultado.exit_code == 1 and "servidor.py" in resultado.output
 
-    def test_kit_velho_na_pasta_reprova_e_o_novo_passa(self, tmp_path: Path) -> None:
+    def test_kit_velho_na_pasta_reprova_e_o_novo_passa(self, tmp_path):
         pasta = _nova(tmp_path)
         velho = (pasta / "hefesto_mod.py").read_text(encoding="utf-8").replace(
             f"VERSAO_DO_KIT = {kit.VERSAO_DO_KIT}\n", "VERSAO_DO_KIT = 0\n")
@@ -17544,17 +16702,16 @@ class TestOValidarMorde:
 
 
 class TestInstalarLigarEODiario:
-    def test_novo_validar_instalar_ligar_e_diario_num_lar_de_mentira(
-            self, lar_e58: Lugares, tmp_path: Path) -> None:
+    def test_novo_validar_instalar_ligar_e_diario_num_lar_de_mentira(self, lar_e28, tmp_path):
         pasta = _nova(tmp_path)
         assert _rodar("validar", str(pasta)).exit_code == 0
         instalada = _rodar("instalar", str(pasta))
-        assert instalada.exit_code == 0 and "instalada" in instalada.output, instalada.output
-        assert "minha-luz" in ler_registro(lar_e58.registro)
+        assert instalada.exit_code == 0 and "instalada" in instalada.output
+        assert "minha-luz" in ler_registro(lar_e28.registro)
         ligada = _rodar("ligar", "minha-luz", "--sim")
-        assert ligada.exit_code == 0 and "ligada" in ligada.output, ligada.output
-        assert ler_registro(lar_e58.registro)["minha-luz"].ligada
-        diario = lar_e58.pasta_do_diario("minha-luz")
+        assert ligada.exit_code == 0 and "ligada" in ligada.output
+        assert ler_registro(lar_e28.registro)["minha-luz"].ligada
+        diario = lar_e28.pasta_do_diario("minha-luz")
         diario.mkdir(parents=True)
         (diario / "diario.log").write_text(
             "2026-11-29 10:00:01 a luz do controle 3 foi recusada: sem a permissão\n",
@@ -17562,16 +16719,16 @@ class TestInstalarLigarEODiario:
         lido = _rodar("diario", "minha-luz")
         assert lido.exit_code == 0 and "a luz do controle 3 foi recusada" in lido.output
 
-    def test_diario_vazio_diz_que_esta_vazio(self, lar_e58: Lugares) -> None:
+    def test_diario_vazio_diz_que_esta_vazio(self, lar_e28):
         resultado = _rodar("diario", "nao-existe")
         assert resultado.exit_code == 0 and "vazio" in resultado.output
 
-    def test_diario_de_id_que_nao_e_de_extensao_recusa(self, lar_e58: Lugares) -> None:
+    def test_diario_de_id_que_nao_e_de_extensao_recusa(self, lar_e28):
         resultado = _rodar("diario", "../x")
         assert resultado.exit_code == 1
 
 
-def _a_mesa(transportes: list[str]) -> list[dict[str, Any]]:
+def _a_mesa(transportes):
     return [{"uniq": f"ctl-{i:020x}", "jogador": i + 1, "transporte": t}
             for i, t in enumerate(transportes)]
 
@@ -17587,7 +16744,7 @@ MESAS_E58 = {
 }
 
 
-def _servidor_da_pasta(pasta: Path) -> ModuleType:
+def _servidor_da_pasta(pasta):
     sys.path.insert(0, str(pasta))
     try:
         return _carregar(pasta / "servidor.py", f"servidor_{abs(hash(str(pasta)))}")
@@ -17597,12 +16754,11 @@ def _servidor_da_pasta(pasta: Path) -> ModuleType:
 
 class TestOExemploPiscaOsControlesUmPorUm:
     @pytest.mark.parametrize("mesa", list(MESAS_E58))
-    def test_cada_controle_da_lista_pisca_uma_vez_na_ordem(
-            self, tmp_path: Path, mesa: str) -> None:
+    def test_cada_controle_da_lista_pisca_uma_vez_na_ordem(self, tmp_path, mesa):
         servidor = _servidor_da_pasta(_nova(tmp_path))
         controles = _a_mesa(MESAS_E58[mesa])
 
-        async def cena() -> tuple[list[str], list[dict[str, Any]]]:
+        async def cena():
             async with kit.PortaDeMentira(controles) as mentira:
                 porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
                 piscaram = await servidor.piscar_todos(porta, espera_s=0)
@@ -17615,18 +16771,18 @@ class TestOExemploPiscaOsControlesUmPorUm:
         assert [p["uniq"] for p in pedidos] == esperado
         assert all(p["rgb"] and p["ate_ms"] > 0 for p in pedidos)
 
-    def test_o_controle_recusado_nao_derruba_os_outros(self, tmp_path: Path) -> None:
+    def test_o_controle_recusado_nao_derruba_os_outros(self, tmp_path):
         servidor = _servidor_da_pasta(_nova(tmp_path))
         controles = _a_mesa(MESAS_E58["quatro-mista"])
         vez = {"n": 0}
 
-        def luz(params: dict[str, Any]) -> dict[str, Any]:
+        def luz(params):
             vez["n"] += 1
             if vez["n"] == 2:
                 raise kit.RecusaDaPorta("teto de efeitos cheio", -32014)
             return {}
 
-        async def cena() -> tuple[list[str], int]:
+        async def cena():
             async with kit.PortaDeMentira(controles) as mentira:
                 mentira.respostas["luz.set"] = luz
                 porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
@@ -17638,10 +16794,10 @@ class TestOExemploPiscaOsControlesUmPorUm:
         assert pedidos == 4
         assert piscaram == [controles[i]["uniq"] for i in (0, 2, 3)]
 
-    def test_a_recusa_em_todo_pedido_deixa_a_lista_toda_tentada(self, tmp_path: Path) -> None:
+    def test_a_recusa_em_todo_pedido_deixa_a_lista_toda_tentada(self, tmp_path):
         servidor = _servidor_da_pasta(_nova(tmp_path))
 
-        async def cena() -> tuple[list[str], int]:
+        async def cena():
             async with kit.PortaDeMentira() as mentira:
                 mentira.recusas["luz.set"] = (-32010, "sem a permissão")
                 porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
@@ -17651,11 +16807,10 @@ class TestOExemploPiscaOsControlesUmPorUm:
 
         assert asyncio.run(cena()) == ([], 4)
 
-    def test_o_processo_de_verdade_pisca_os_quatro_e_sai_no_sigterm(
-            self, tmp_path: Path) -> None:
+    def test_o_processo_de_verdade_pisca_os_quatro_e_sai_no_sigterm(self, tmp_path):
         pasta = _nova(tmp_path)
 
-        async def cena() -> list[str]:
+        async def cena():
             async with kit.PortaDeMentira(_a_mesa(MESAS_E58["quatro-mista"])) as mentira:
                 env = {"PATH": os.environ.get("PATH", ""), **mentira.ambiente("minha-luz")}
                 processo = await asyncio.create_subprocess_exec(
@@ -17672,13 +16827,13 @@ class TestOExemploPiscaOsControlesUmPorUm:
 
         assert asyncio.run(cena()) == [c["uniq"] for c in _a_mesa(MESAS_E58["quatro-mista"])]
 
-    def test_fora_do_hefesto_o_exemplo_sai_com_a_frase_no_diario(self, tmp_path: Path) -> None:
+    def test_fora_do_hefesto_o_exemplo_sai_com_a_frase_no_diario(self, tmp_path):
         pasta = _nova(tmp_path)
         proc = subprocess.run([sys.executable, "-I", "servidor.py"], cwd=pasta, env={},
                               capture_output=True, text=True, timeout=20)
         assert proc.returncode == 2 and "quem abre esta extensão é o Hefesto" in proc.stderr
 
-    def test_os_testes_que_o_molde_traz_passam_na_pasta_nova(self, tmp_path: Path) -> None:
+    def test_os_testes_que_o_molde_traz_passam_na_pasta_nova(self, tmp_path):
         pasta = _nova(tmp_path)
         proc = subprocess.run(
             [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-c",
@@ -17686,7 +16841,7 @@ class TestOExemploPiscaOsControlesUmPorUm:
             cwd=pasta, capture_output=True, text=True, timeout=120,
             env={"PATH": os.environ.get("PATH", ""), "PYTHONPATH": "",
                  "TMPDIR": os.environ.get("TMPDIR", "/tmp")})
-        assert proc.returncode == 0, proc.stdout + proc.stderr
+        assert proc.returncode == 0
 
 
 
@@ -17729,7 +16884,7 @@ POR_DENTRO = textwrap.dedent("""
 """)
 
 
-def _a_extensao_de_fora(base: Path) -> Path:
+def _a_extensao_de_fora(base):
     pasta = base / "hefesto-mod-de-fora"
     pasta.mkdir(parents=True)
     shutil.copyfile(ARQUIVO_DO_KIT, pasta / "hefesto_mod.py")
@@ -17744,17 +16899,17 @@ def _a_extensao_de_fora(base: Path) -> Path:
 
 class TestAExtensaoDeForaSoUsaAPorta:
     def test_a_extensao_feita_so_com_o_kit_acende_a_luz_do_controle_que_apertou(
-            self, lar_e1: Lugares, curto: Path) -> None:
+            self, lar_e1, curto):
         pasta = _a_extensao_de_fora(curto / "fora")
         assert kit.importacoes_de_dentro(pasta) == []
         instalar(str(pasta), lugares=lar_e1)
         _base._ligar_vendo("de-fora", lar_e1)
-        escritas: list[Any] = []
+        escritas = []
 
-        def luzes() -> list[str]:
+        def luzes():
             return [p["uniq"] for m, p in escritas if m == "led.set"]
 
-        async def corrida() -> dict[str, list[tuple[str, list[str]]]]:
+        async def corrida():
             supervisor = _supervisor(lar_e1, escritas=escritas, procurar_bwrap=False,
                                      prazo_da_apresentacao_s=30.0)
             fonte = tv.FonteDeFora(tv.Teto())
@@ -17764,7 +16919,7 @@ class TestAExtensaoDeForaSoUsaAPorta:
                 await _ate(lambda: getattr(supervisor.estado_de("de-fora"), "estado", "")
                            == "rodando" and supervisor.porta.le_os_botoes())
                 porta = supervisor.porta
-                acesas: dict[str, list[tuple[str, list[str]]]] = {}
+                acesas = {}
                 for mesa, transportes in MESAS_E58.items():
                     controles = _a_mesa(transportes)
                     jogadores = {c["uniq"]: c["jogador"] for c in controles}
@@ -17793,7 +16948,7 @@ class TestAExtensaoDeForaSoUsaAPorta:
             for uniq, novas in acesas:
                 assert novas == [uniq], (mesa, uniq, novas)
 
-    def test_a_regua_do_kit_acha_cada_jeito_de_importar_por_dentro(self, tmp_path: Path) -> None:
+    def test_a_regua_do_kit_acha_cada_jeito_de_importar_por_dentro(self, tmp_path):
         (tmp_path / "testes").mkdir()
         (tmp_path / "testes" / "test_x.py").write_text(POR_DENTRO, encoding="utf-8")
         for escondida in (".venv", "__pycache__"):
@@ -17815,17 +16970,16 @@ class TestAExtensaoDeForaSoUsaAPorta:
         feito = subprocess.run(argv, capture_output=True, text=True, timeout=30)
         assert (feito.returncode, feito.stdout) == (0, "")
 
-    def test_o_validar_recusa_o_codigo_que_importa_por_dentro_e_avisa_no_teste(
-            self, tmp_path: Path) -> None:
+    def test_o_validar_recusa_o_codigo_que_importa_por_dentro_e_avisa_no_teste(self, tmp_path):
         pasta = _nova(tmp_path)
         limpo = _rodar("validar", str(pasta))
-        assert limpo.exit_code == 0 and "por dentro" not in limpo.output, limpo.output
+        assert limpo.exit_code == 0 and "por dentro" not in limpo.output
         linha = "from hefesto_dualsense4unix.core.events import EventBus\n"
         servidor = pasta / "servidor.py"
         original = servidor.read_text(encoding="utf-8")
         servidor.write_text(linha + original, encoding="utf-8")
         recusado = _rodar("validar", str(pasta))
-        assert recusado.exit_code == 1 and "servidor.py:1" in recusado.output, recusado.output
+        assert recusado.exit_code == 1 and "servidor.py:1" in recusado.output
         servidor.write_text(original, encoding="utf-8")
         teste = pasta / "testes" / "test_servidor.py"
         teste.write_text(linha + teste.read_text(encoding="utf-8"), encoding="utf-8")
@@ -17834,8 +16988,7 @@ class TestAExtensaoDeForaSoUsaAPorta:
         assert "testes/test_servidor.py:1" in avisado.output and "por dentro" in avisado.output
 
     @pytest.mark.parametrize("tipo", ["processo", "lancador"])
-    def test_o_teste_do_molde_reprova_a_importacao_por_dentro(
-            self, tmp_path: Path, tipo: str) -> None:
+    def test_o_teste_do_molde_reprova_a_importacao_por_dentro(self, tmp_path, tipo):
         pasta = tmp_path / f"hefesto-mod-{tipo}"
         assert _rodar("novo", "de-fora", "--em", str(pasta), "--tipo", tipo).exit_code == 0
         teste = next((pasta / "testes").glob("test_*.py"))
@@ -17848,7 +17001,7 @@ class TestAExtensaoDeForaSoUsaAPorta:
 
 
 class TestOsLeitoresTemTeto:
-    def test_o_arquivo_passa_do_teto_e_o_aviso_diz_em_bytes(self, tmp_path: Path) -> None:
+    def test_o_arquivo_passa_do_teto_e_o_aviso_diz_em_bytes(self, tmp_path):
         arquivo = tmp_path / "grande.ini"
         arquivo.write_bytes(b"a" * 100)
         leitura = kit.Leitura()
@@ -17857,17 +17010,17 @@ class TestOsLeitoresTemTeto:
         sem_corte = kit.Leitura()
         assert len(kit.ler_com_teto(arquivo, sem_corte, teto=100)) == 100 and not sem_corte.aviso
 
-    def test_arquivo_que_nao_abre_devolve_vazio(self, tmp_path: Path) -> None:
+    def test_arquivo_que_nao_abre_devolve_vazio(self, tmp_path):
         assert kit.ler_com_teto(tmp_path / "nao-existe") == ""
 
-    def test_a_varredura_para_no_teto_de_entradas_e_diz(self, tmp_path: Path) -> None:
+    def test_a_varredura_para_no_teto_de_entradas_e_diz(self, tmp_path):
         for i in range(30):
             (tmp_path / f"j{i}.txt").write_text("x", encoding="utf-8")
         leitura = kit.Leitura()
         achados = list(kit.varrer([tmp_path], leitura=leitura, teto_de_entradas=10))
         assert len(achados) <= 10 and "10 entradas" in leitura.aviso
 
-    def test_a_varredura_para_no_teto_de_tempo_e_diz(self, tmp_path: Path) -> None:
+    def test_a_varredura_para_no_teto_de_tempo_e_diz(self, tmp_path):
         for i in range(5):
             (tmp_path / f"j{i}.txt").write_text("x", encoding="utf-8")
         tempos = iter(range(0, 100))
@@ -17876,7 +17029,7 @@ class TestOsLeitoresTemTeto:
                         relogio=lambda: float(next(tempos))))
         assert "2 s" in leitura.aviso
 
-    def test_a_pasta_que_nao_abre_e_pulada_e_as_outras_entram(self, tmp_path: Path) -> None:
+    def test_a_pasta_que_nao_abre_e_pulada_e_as_outras_entram(self, tmp_path):
         (tmp_path / "boa").mkdir()
         (tmp_path / "boa" / "a.txt").write_text("x", encoding="utf-8")
         leitura = kit.Leitura()
@@ -17885,7 +17038,7 @@ class TestOsLeitoresTemTeto:
         assert str(tmp_path / "nao-existe") not in leitura.pastas
         assert str(tmp_path) in leitura.pastas
 
-    def test_a_varredura_nao_desce_alem_do_fundo_nem_segue_link(self, tmp_path: Path) -> None:
+    def test_a_varredura_nao_desce_alem_do_fundo_nem_segue_link(self, tmp_path):
         fundo = tmp_path / "a" / "b" / "c"
         fundo.mkdir(parents=True)
         (fundo / "longe.txt").write_text("x", encoding="utf-8")
@@ -17893,10 +17046,10 @@ class TestOsLeitoresTemTeto:
         assert list(kit.varrer([tmp_path], fundo=1)) == []
         assert [p.name for p in kit.varrer([tmp_path], fundo=3)] == ["longe.txt"]
 
-    def test_a_lista_do_qsettings_respeita_as_aspas(self) -> None:
+    def test_a_lista_do_qsettings_respeita_as_aspas(self):
         assert kit.lista_do_qsettings('a, "b, c" ,d,,') == ["a", "b, c", "d"]
 
-    def test_xdg_so_aceita_caminho_absoluto(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_xdg_so_aceita_caminho_absoluto(self, monkeypatch):
         monkeypatch.setenv("XDG_CONFIG_HOME", "relativo")
         assert kit.xdg("XDG_CONFIG_HOME", Path("/padrao")) == Path("/padrao")
         monkeypatch.setenv("XDG_CONFIG_HOME", "/abs")
@@ -17904,8 +17057,8 @@ class TestOsLeitoresTemTeto:
 
 
 class TestAPortaDeMentiraFalaComoAPorta:
-    def test_ficha_errada_fecha_a_conexao_e_a_recusa_vira_excecao(self) -> None:
-        async def cena() -> tuple[bool, int | None]:
+    def test_ficha_errada_fecha_a_conexao_e_a_recusa_vira_excecao(self):
+        async def cena():
             async with kit.PortaDeMentira() as mentira:
                 errada = await kit.Porta.abrir(mentira.caminho)
                 with pytest.raises((ConnectionError, asyncio.TimeoutError)):
@@ -17920,8 +17073,8 @@ class TestAPortaDeMentiraFalaComoAPorta:
 
         assert asyncio.run(cena()) == (True, -32010)
 
-    def test_o_evento_empurrado_chega_na_fila(self) -> None:
-        async def cena() -> str:
+    def test_o_evento_empurrado_chega_na_fila(self):
+        async def cena():
             async with kit.PortaDeMentira() as mentira:
                 porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
                 await mentira.enviar("perfil.trocou", {"nome": "x"})
@@ -17931,7 +17084,7 @@ class TestAPortaDeMentiraFalaComoAPorta:
 
         assert asyncio.run(cena()) == "perfil.trocou"
 
-    def test_sem_socket_e_ficha_o_ambiente_recusa(self) -> None:
+    def test_sem_socket_e_ficha_o_ambiente_recusa(self):
         with pytest.raises(kit.SemPortaError):
             kit.ambiente_do_hefesto({})
 
@@ -17939,14 +17092,14 @@ class TestAPortaDeMentiraFalaComoAPorta:
 CONTRATO_DA_PORTA = RAIZ / "docs/protocol/porta-das-modificacoes.md"
 
 
-def _secao_do_contrato(titulo: str) -> str:
+def _secao_do_contrato(titulo):
     texto = CONTRATO_DA_PORTA.read_text(encoding="utf-8")
     inicio = texto.index(f"\n## {titulo}\n")
     fim = texto.find("\n## ", inicio + 1)
     return texto[inicio:fim if fim >= 0 else None]
 
 
-def _real_aceita_o_gatilho(modo: Any, params: Any) -> bool:
+def _real_aceita_o_gatilho(modo, params):
     try:
         build_from_name(str(modo), list(params or []))
     except (TypeError, ValueError):
@@ -17954,8 +17107,8 @@ def _real_aceita_o_gatilho(modo: Any, params: Any) -> bool:
     return True
 
 
-def _casos_do_gatilho() -> list[tuple[str, list[Any]]]:
-    casos: list[tuple[str, list[Any]]] = [("NaoExiste", []), ("rigid", [5, 200]), ("", [])]
+def _casos_do_gatilho():
+    casos = [("NaoExiste", []), ("rigid", [5, 200]), ("", [])]
     for modo, formas in kit.MODOS_DO_GATILHO.items():
         for forma in formas:
             base = [faixa[0] if faixa else 3 for faixa in forma]
@@ -17981,7 +17134,7 @@ def _casos_do_gatilho() -> list[tuple[str, list[Any]]]:
 
 
 class TestAPortaDeMentiraRecusaOQueAPortaRecusa:
-    def test_as_constantes_do_kit_sao_as_do_nucleo(self) -> None:
+    def test_as_constantes_do_kit_sao_as_do_nucleo(self):
         from hefesto_dualsense4unix.core.trigger_effects import (
             MODOS_DE_DEPURACAO,
             PRESET_FACTORIES,
@@ -17995,7 +17148,7 @@ class TestAPortaDeMentiraRecusaOQueAPortaRecusa:
         assert list(kit.MODOS_DO_GATILHO) == list(PRESET_FACTORIES)
         assert kit.MODOS_DE_DEPURACAO_DO_GATILHO == MODOS_DE_DEPURACAO
 
-    def test_o_contrato_escreve_os_numeros_e_os_modos_do_kit(self) -> None:
+    def test_o_contrato_escreve_os_numeros_e_os_modos_do_kit(self):
         texto = CONTRATO_DA_PORTA.read_text(encoding="utf-8")
         preparar = next(linha for linha in texto.splitlines() if linha.startswith("| `preparar` |"))
         assert f"prazo de {kit.PRAZO_DO_PREPARO_S:.0f} s" in preparar
@@ -18014,7 +17167,7 @@ class TestAPortaDeMentiraRecusaOQueAPortaRecusa:
                   for modo, formas in kit.MODOS_DO_GATILHO.items()}
         assert no_contrato == no_kit
 
-    def test_o_gatilho_recusa_na_mentira_o_que_o_nucleo_recusa(self) -> None:
+    def test_o_gatilho_recusa_na_mentira_o_que_o_nucleo_recusa(self):
         aleatorio = __import__("random").Random(1220)
         casos = _casos_do_gatilho()
         for modo in kit.MODOS_DO_GATILHO:
@@ -18027,10 +17180,10 @@ class TestAPortaDeMentiraRecusaOQueAPortaRecusa:
                   != _real_aceita_o_gatilho(m, p)]
         assert not tortos, ("D-2012-A-PORTA-DE-MENTIRA-RECUSA-O-QUE-A-PORTA-RECUSA", tortos[:8])
 
-    def test_o_padrao_recusa_na_mentira_o_que_o_nucleo_recusa(self) -> None:
+    def test_o_padrao_recusa_na_mentira_o_que_o_nucleo_recusa(self):
         aleatorio = __import__("random").Random(1220)
 
-        def real_aceita(dados: dict[str, Any]) -> bool:
+        def real_aceita(dados):
             try:
                 pt._ident(dados, "haptica.registrar")
                 tv.padrao_de(dados)
@@ -18038,7 +17191,7 @@ class TestAPortaDeMentiraRecusaOQueAPortaRecusa:
                 return False
             return True
 
-        def golpe() -> Any:
+        def golpe():
             valores = [aleatorio.choice((-1, 0, 5, 3990, 4000)),
                        aleatorio.choice((0, 0.5, 1, 10, 3999, 4000, 4001)),
                        aleatorio.choice((0, 0.9, 1, 500, 1000, 1000.5, 1001)),
@@ -18057,9 +17210,9 @@ class TestAPortaDeMentiraRecusaOQueAPortaRecusa:
         tortos = [c for c in casos if (kit.recusa_do_padrao(c) is None) != real_aceita(c)]
         assert not tortos, ("D-2012-A-PORTA-DE-MENTIRA-RECUSA-O-QUE-A-PORTA-RECUSA", tortos[:4])
 
-    def test_o_mesmo_pedido_tem_o_mesmo_codigo_na_porta_e_na_mentira(self) -> None:
+    def test_o_mesmo_pedido_tem_o_mesmo_codigo_na_porta_e_na_mentira(self):
         golpe = [0, 100, 80, 0.5]
-        pedidos: list[tuple[str, dict[str, Any]]] = [
+        pedidos = [
             ("gatilho.set", {"uniq": P1_E10, "lado": "meio", "modo": "Off"}),
             *[("gatilho.set", {"uniq": P1_E10, "lado": "direito", "modo": m, "params": p})
               for m, p in _casos_do_gatilho()]]
@@ -18078,25 +17231,24 @@ class TestAPortaDeMentiraRecusaOQueAPortaRecusa:
                   for i in range(kit.PADROES_POR_EXTENSAO)],
                 (metodo, {"id": "p0", "golpes": [golpe, golpe]})]
 
-        def codigos(respostas: list[dict[str, Any]]) -> list[int | None]:
+        def codigos(respostas):
             return [r["error"]["code"] if "error" in r
                     and r["error"]["code"] == CODE_INVALID_PARAMS else None for r in respostas]
 
         fonte, _ = _fonte_e10(relogio=_RelogioE10(passo=1.0))
         do_gatilho = sum(1 for m, _p in pedidos if m == "gatilho.set")
         lotes = [pedidos[i:min(i + 150, do_gatilho)] for i in range(0, do_gatilho, 150)]
-        real: list[dict[str, Any]] = []
+        real = []
         for lote in [*lotes, pedidos[do_gatilho:]]:
-            async def pela_porta(pedir: Callable[..., Any], _porta: Porta,
-                                 lote: list[Any] = lote) -> list[dict[str, Any]]:
+            async def pela_porta(pedir, _porta, lote=lote):
                 return [await pedir(m, p) for m, p in lote]
 
             real += _pela_porta_e10(fonte, pela_porta)[0]
 
-        async def pela_mentira() -> list[int | None]:
+        async def pela_mentira():
             async with kit.PortaDeMentira() as mentira:
                 porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
-                vistos: list[int | None] = []
+                vistos = []
                 for metodo, params in pedidos:
                     try:
                         await porta.pedir(metodo, params)
@@ -18120,34 +17272,33 @@ class TestAPortaDeMentiraRecusaOQueAPortaRecusa:
 
 
 class _LeitorQueCai:
-    def __init__(self, erro: BaseException) -> None:
+    def __init__(self, erro):
         self._erro = erro
 
-    async def readline(self) -> bytes:
+    async def readline(self):
         raise self._erro
 
 
 class _EscritorDeMentira:
-    def __init__(self, erro_ao_fechar: BaseException | None = None) -> None:
+    def __init__(self, erro_ao_fechar=None):
         self.fechou = False
         self._erro = erro_ao_fechar
 
-    def close(self) -> None:
+    def close(self):
         self.fechou = True
         if self._erro is not None:
             raise self._erro
 
-    def write(self, _dados: bytes) -> None:
+    def write(self, _dados):
         return None
 
-    async def drain(self) -> None:
+    async def drain(self):
         return None
 
 
 class TestOQueOKitEngoleChegaAQuemFazAExtensao:
-    def test_a_linha_que_a_porta_mandou_e_nao_se_entende_fica_em_perdas_e_no_diario(
-            self, capsys: pytest.CaptureFixture[str]) -> None:
-        async def cena() -> dict[str, int]:
+    def test_a_linha_que_a_porta_mandou_e_nao_se_entende_fica_em_perdas_e_no_diario(self, capsys):
+        async def cena():
             async with kit.PortaDeMentira() as mentira:
                 porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
                 for escritor in mentira._escritores:
@@ -18168,9 +17319,8 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
         for motivo in perdas:
             assert f"a porta: {motivo}" in diario
 
-    def test_a_porta_que_cai_diz_a_conexao_e_acende_porta_fechou(
-            self, capsys: pytest.CaptureFixture[str]) -> None:
-        async def cena() -> tuple[dict[str, int], str]:
+    def test_a_porta_que_cai_diz_a_conexao_e_acende_porta_fechou(self, capsys):
+        async def cena():
             escritor = _EscritorDeMentira()
             porta = kit.Porta(_LeitorQueCai(ConnectionResetError("caiu")),  # type: ignore[arg-type]
                               escritor)  # type: ignore[arg-type]
@@ -18182,16 +17332,14 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
         assert perdas == {"a conexão caiu (ConnectionResetError)": 1}
         assert "a conexão caiu (ConnectionResetError)" in capsys.readouterr().err
 
-    def test_a_pasta_que_nao_abre_fica_em_puladas_com_o_motivo(
-            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-            capsys: pytest.CaptureFixture[str]) -> None:
+    def test_a_pasta_que_nao_abre_fica_em_puladas_com_o_motivo(self, tmp_path, monkeypatch, capsys):
         (tmp_path / "boa").mkdir()
         (tmp_path / "boa" / "a.txt").write_text("x", encoding="utf-8")
         trancada = tmp_path / "trancada"
         trancada.mkdir()
         abrir = kit.os.scandir
 
-        def abre(pasta: Any) -> Any:
+        def abre(pasta):
             if Path(pasta) == trancada:
                 raise PermissionError(13, "Permissão negada")
             return abrir(pasta)
@@ -18203,20 +17351,18 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
         assert leitura.puladas == [f"{trancada}: Permissão negada"]
         assert f"a varredura pulou {trancada}: Permissão negada" in capsys.readouterr().err
 
-    def test_a_raiz_que_nao_existe_nao_e_pulada_nem_vai_ao_diario(
-            self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_a_raiz_que_nao_existe_nao_e_pulada_nem_vai_ao_diario(self, tmp_path, capsys):
         (tmp_path / "a.txt").write_text("x", encoding="utf-8")
         leitura = kit.Leitura()
         achados = list(kit.varrer([tmp_path / "nao-existe", tmp_path], leitura=leitura))
         assert [p.name for p in achados] == ["a.txt"]
         assert leitura.puladas == [] and capsys.readouterr().err == ""
 
-    def test_a_entrada_que_nao_se_le_fica_em_puladas(
-            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_a_entrada_que_nao_se_le_fica_em_puladas(self, tmp_path, monkeypatch):
         class _Entrada:
             path = str(tmp_path / "quebrada")
 
-            def is_dir(self, follow_symlinks: bool = True) -> bool:
+            def is_dir(self, follow_symlinks=True):
                 raise PermissionError(13, "Permissão negada")
 
         monkeypatch.setattr(kit.os, "scandir", lambda _p: [_Entrada()])
@@ -18224,14 +17370,14 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
         assert list(kit.varrer([tmp_path], leitura=leitura)) == []
         assert leitura.puladas == [f"{tmp_path / 'quebrada'}: Permissão negada"]
 
-    def test_as_puladas_tem_teto(self) -> None:
+    def test_as_puladas_tem_teto(self):
         leitura = kit.Leitura()
         for i in range(kit.TETO_DE_PULADAS + 20):
             leitura.pular(f"p{i}", OSError(5, "erro de entrada e saída"))
         assert len(leitura.puladas) == kit.TETO_DE_PULADAS
 
-    def test_a_linha_que_a_extensao_mandou_e_a_porta_nao_entendeu_fica_na_mentira(self) -> None:
-        async def cena() -> list[str]:
+    def test_a_linha_que_a_extensao_mandou_e_a_porta_nao_entendeu_fica_na_mentira(self):
+        async def cena():
             async with kit.PortaDeMentira() as mentira:
                 porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
                 porta._escritor.write(b"lixo\n[3]\n")
@@ -18243,9 +17389,8 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
 
     @pytest.mark.parametrize("erro", [ConnectionResetError("caiu"),
                                       asyncio.IncompleteReadError(b"", 5)])
-    def test_a_conexao_que_cai_no_meio_fica_em_quedas_e_o_socket_fecha(
-            self, erro: BaseException) -> None:
-        async def cena() -> tuple[list[str], bool]:
+    def test_a_conexao_que_cai_no_meio_fica_em_quedas_e_o_socket_fecha(self, erro):
+        async def cena():
             mentira = kit.PortaDeMentira()
             escritor = _EscritorDeMentira()
             await mentira._atender(_LeitorQueCai(erro), escritor)  # type: ignore[arg-type]
@@ -18254,9 +17399,8 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
         quedas, fechou = asyncio.run(cena())
         assert quedas == [type(erro).__name__] and fechou
 
-    def test_o_fechamento_que_falha_por_oserror_ou_runtime_nao_derruba_e_o_resto_sobe(
-            self) -> None:
-        async def cena(erro: BaseException) -> bool:
+    def test_o_fechamento_que_falha_por_oserror_ou_runtime_nao_derruba_e_o_resto_sobe(self):
+        async def cena(erro):
             mentira = kit.PortaDeMentira()
             escritor = _EscritorDeMentira(erro)
             await mentira._atender(_LeitorQueCai(ConnectionResetError("x")),  # type: ignore[arg-type]
@@ -18268,12 +17412,11 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
         with pytest.raises(ValueError, match="inesperado"):
             asyncio.run(cena(ValueError("inesperado")))
 
-    def test_o_validar_diz_o_hefesto_mod_que_existe_e_nao_se_le(
-            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_o_validar_diz_o_hefesto_mod_que_existe_e_nao_se_le(self, tmp_path, monkeypatch):
         pasta = _nova(tmp_path)
         original = Path.read_text
 
-        def le(self: Path, *a: Any, **k: Any) -> str:
+        def le(self, *a, **k):
             if self == pasta / "hefesto_mod.py":
                 raise PermissionError(13, "Permissão negada")
             return original(self, *a, **k)
@@ -18283,19 +17426,14 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
         assert resultado.exit_code == 1
         assert "hefesto_mod.py da pasta não se lê: Permissão negada" in resultado.output
 
-    def test_a_pasta_sem_kit_segue_valida_porque_o_kit_e_opcional(self, tmp_path: Path) -> None:
+    def test_a_pasta_sem_kit_segue_valida_porque_o_kit_e_opcional(self, tmp_path):
         pasta = _nova(tmp_path)
         (pasta / "hefesto_mod.py").unlink()
         resultado = _rodar("validar", str(pasta))
         assert "não se lê" not in resultado.output
 
 
-def test_o_perfil_trocou_diz_o_perfil_que_saiu(monkeypatch: pytest.MonkeyPatch) -> None:
-    from types import SimpleNamespace
-
-    from hefesto_dualsense4unix.core.events import EventBus, EventTopic
-    from hefesto_dualsense4unix.daemon.subsystems import autoswitch as sub
-
+def test_o_perfil_trocou_diz_o_perfil_que_saiu(monkeypatch):
     for nome in ("_carimbo_do_perfil", "_estilo_do_perfil"):
         monkeypatch.setattr(sub, nome, lambda _n: None)
     monkeypatch.setattr(sub, "_jogo_da_regra", lambda: lambda _n: None)
@@ -18315,10 +17453,7 @@ def test_o_perfil_trocou_diz_o_perfil_que_saiu(monkeypatch: pytest.MonkeyPatch) 
         ("Navegação", None), ("Corrida", "Navegação"), ("Terror", "Corrida")]
 
 
-def test_o_plugin_de_antes_saiu_do_servico_e_o_arquivo_de_quem_usa_fica(lar_e58: Lugares) -> None:
-    from hefesto_dualsense4unix.cli.app import app as raiz
-    from hefesto_dualsense4unix.utils import session
-
+def test_o_plugin_de_antes_saiu_do_servico_e_o_arquivo_de_quem_usa_fica(lar_e28):
     pacote = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
     assert not (pacote / "plugin_api").exists()
     assert not (pacote / "daemon" / "subsystems" / "plugins.py").exists()
@@ -18329,11 +17464,9 @@ def test_o_plugin_de_antes_saiu_do_servico_e_o_arquivo_de_quem_usa_fica(lar_e58:
     pasta.mkdir()
     (pasta / "meu.py").write_text("x = 1\n", encoding="utf-8")
     assert session.plugins_de_antes() == 1
-    import structlog
 
-    from hefesto_dualsense4unix.daemon.main import montar_a_configuracao
 
-    def avisos() -> list[dict[str, Any]]:
+    def avisos():
         with structlog.testing.capture_logs() as diario:
             config = montar_a_configuracao()
         assert not hasattr(config, "plugins_enabled")
@@ -18382,7 +17515,7 @@ UM_MODO = {"id": "fundo", "rotulo": "Modo da extensão", "dica": "A extensão go
 
 
 @pytest.fixture
-def lg_e59(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> instalador.Lugares:
+def lg_e59(tmp_path, monkeypatch):
     lugares = instalador.Lugares(codigo=tmp_path / "codigo",
                                  dados=tmp_path / "dados", registro=tmp_path / "mods.json",
                                  estado=tmp_path / "estado.json")
@@ -18390,8 +17523,7 @@ def lg_e59(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> instalador.Lugare
     return lugares
 
 
-def _instalada_e59(lg_e59: instalador.Lugares, *, ligada: bool = True, mod_id: str = MOD_E59,
-               modos: list[dict[str, Any]] | None = None) -> None:
+def _instalada_e59(lg_e59, *, ligada=True, mod_id=MOD_E59, modos=None):
     pasta = lg_e59.codigo / mod_id
     pasta.mkdir(parents=True, exist_ok=True)
     manifesto = {**BASE_E59, "id": mod_id, "modos_de_aba": [UM_MODO] if modos is None else modos}
@@ -18403,11 +17535,11 @@ def _instalada_e59(lg_e59: instalador.Lugares, *, ligada: bool = True, mod_id: s
     instalador.gravar_registro(lg_e59.registro, registro)
 
 
-def _perfil_e59(**campos: Any) -> Profile:
+def _perfil_e59(**campos):
     return Profile(name="Noite", match=MatchAny(), **campos)
 
 
-def test_o_manifesto_traz_um_modo_de_aba_e_recusa_o_que_sai_da_forma() -> None:
+def test_o_manifesto_traz_um_modo_de_aba_e_recusa_o_que_sai_da_forma():
     m = Manifesto.model_validate({**BASE_E59, "modos_de_aba": [UM_MODO]})
     assert [x.abas for x in m.modos_de_aba] == [["02", "03", "04", "05", "10"]]
     assert Manifesto.model_validate(BASE_E59).modos_de_aba == []
@@ -18426,7 +17558,7 @@ def test_o_manifesto_traz_um_modo_de_aba_e_recusa_o_que_sai_da_forma() -> None:
             Manifesto.model_validate({**BASE_E59, "modos_de_aba": modos})
 
 
-def test_so_a_extensao_ligada_traz_o_modo(lg_e59: instalador.Lugares) -> None:
+def test_so_a_extensao_ligada_traz_o_modo(lg_e59):
     assert modos_pedidos() == ()
     _instalada_e59(lg_e59)
     [pedido] = modos_pedidos()
@@ -18439,7 +17571,7 @@ def test_so_a_extensao_ligada_traz_o_modo(lg_e59: instalador.Lugares) -> None:
     assert [p["valor"] for p in modos_pedidos()] == [MODO]
 
 
-def test_o_perfil_guarda_o_modo_da_extensao_e_recusa_o_desconhecido() -> None:
+def test_o_perfil_guarda_o_modo_da_extensao_e_recusa_o_desconhecido():
     perfil = _perfil_e59(triggers={"modo": MODO}, leds={"modo": MODO}, rumble={"modo": MODO},
                      controles_modo=MODO)
     loader.save_profile(perfil, origem="régua")
@@ -18456,7 +17588,7 @@ def test_o_perfil_guarda_o_modo_da_extensao_e_recusa_o_desconhecido() -> None:
     assert modo_que_vale(MODO_AUTOMATICO, NENHUMA) == MODO_AUTOMATICO
 
 
-def test_com_a_extensao_viva_o_perfil_cala_o_gatilho_e_a_luz_e_sem_a_extensao_devolve() -> None:
+def test_com_a_extensao_viva_o_perfil_cala_o_gatilho_e_a_luz_e_sem_a_extensao_devolve():
     perfil = _perfil_e59(
         triggers={"left": {"mode": "Rigid", "params": [2, 220]}, "modo": MODO},
         leds={"lightbar": (200, 10, 10), "auto_player_colors": False, "modo": MODO})
@@ -18470,13 +17602,13 @@ def test_com_a_extensao_viva_o_perfil_cala_o_gatilho_e_a_luz_e_sem_a_extensao_de
     assert outra.triggers.left.mode == "Rigid"
 
 
-def _o_p2_no_modo() -> Profile:
+def _o_p2_no_modo():
     return _perfil_e59(
         triggers={"right": {"mode": "SemiAutoGun", "params": [4, 6, 7]}},
         controllers={P2_E59: {"triggers": {"modo": MODO}}})
 
 
-def test_o_gatilho_do_p2_se_suspende_com_a_extensao_viva_e_o_do_p1_nao() -> None:
+def test_o_gatilho_do_p2_se_suspende_com_a_extensao_viva_e_o_do_p1_nao():
     perfil = _o_p2_no_modo()
     vivo = tv.planos_do_perfil(perfil, VIVA)
     assert vivo.do(P1_E59, "direito") is not None
@@ -18494,9 +17626,7 @@ def test_o_gatilho_do_p2_se_suspende_com_a_extensao_viva_e_o_do_p1_nao() -> None
     assert armas_vivas.de(P1_E59, "direito") == armas_mortas.de(P2_E59, "direito")
 
 
-def test_o_perfil_que_vai_ao_aparelho_cala_so_o_gatilho_e_a_luz_do_p2() -> None:
-    from hefesto_dualsense4unix.profiles.manager import _controllers_to_specs
-
+def test_o_perfil_que_vai_ao_aparelho_cala_so_o_gatilho_e_a_luz_do_p2():
     perfil = _perfil_e59(
         triggers={"right": {"mode": "SemiAutoGun", "params": [4, 6, 7]}},
         leds={"lightbar": (10, 200, 10), "auto_player_colors": False},
@@ -18521,7 +17651,7 @@ def test_o_perfil_que_vai_ao_aparelho_cala_so_o_gatilho_e_a_luz_do_p2() -> None:
         [P1_E59, P2_E59], vivas=VIVA).keys() == {P1_E59}
 
 
-def test_no_perfil_inteiro_o_modo_vivo_suspende_os_quatro_controles() -> None:
+def test_no_perfil_inteiro_o_modo_vivo_suspende_os_quatro_controles():
     perfil = _perfil_e59(triggers={"right": {"mode": "SemiAutoGun", "params": [4, 6, 7]},
                                "modo": MODO})
     uniqs = [f"aa:bb:cc:00:00:7{n}" for n in range(1, 5)]
@@ -18531,15 +17661,15 @@ def test_no_perfil_inteiro_o_modo_vivo_suspende_os_quatro_controles() -> None:
     assert all(morto.do(u, "direito") is not None for u in uniqs)
 
 
-def test_com_a_extensao_viva_a_luz_animada_nao_escreve_e_sem_a_extensao_volta() -> None:
+def test_com_a_extensao_viva_a_luz_animada_nao_escreve_e_sem_a_extensao_volta():
     perfil = _perfil_e59(leds=LedsConfig(efeito="piscar;FF0000;4", modo=MODO))
     assert luz.plano_do_perfil(perfil, [P1_E59, P2_E59], vivas=VIVA) == {}
     assert set(luz.plano_do_perfil(perfil, [P1_E59, P2_E59], vivas=NENHUMA)) == {P1_E59, P2_E59}
 
 
 @pytest.fixture
-def vista(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    caixa: dict[str, Any] = {"perfil": _o_p2_no_modo()}
+def vista(monkeypatch):
+    caixa = {"perfil": _o_p2_no_modo()}
     monkeypatch.setattr(tv, "_MODO_DA_ABA_DITO", {})
     monkeypatch.setattr(tv, "_nome_do_perfil_ativo", lambda _d: "Noite")
     monkeypatch.setattr(tv, "controles_do_daemon",
@@ -18547,14 +17677,14 @@ def vista(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr(vj, "_jogador_de", lambda _d, u: {P1_E59: 1, P2_E59: 2}[u])
     monkeypatch.setattr(tv, "_VISTA_LIDA", None)
 
-    def ler() -> None:
+    def ler():
         tv._VISTA_LIDA = ("Noite", caixa["perfil"])
 
     caixa["ler"] = ler
     return caixa
 
 
-def test_o_modo_aba_do_p2_diz_a_extensao_e_o_do_p1_nao(vista: dict[str, Any]) -> None:
+def test_o_modo_aba_do_p2_diz_a_extensao_e_o_do_p1_nao(vista):
     bus = EventBus()
     fila = bus.subscribe(EventTopic.MODO_ABA)
     daemon = SimpleNamespace(bus=bus)
@@ -18578,24 +17708,22 @@ def test_o_modo_aba_do_p2_diz_a_extensao_e_o_do_p1_nao(vista: dict[str, Any]) ->
 
 
 class _Porta:
-    def __init__(self) -> None:
+    def __init__(self):
         self.agora: frozenset[str] = NENHUMA
 
-    def vivas(self) -> frozenset[str]:
+    def vivas(self):
         return self.agora
 
 
-def test_a_extensao_que_cai_devolve_o_efeito_fixo_no_mesmo_tique(
-    vista: dict[str, Any], monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_extensao_que_cai_devolve_o_efeito_fixo_no_mesmo_tique(vista, monkeypatch):
     porta = _Porta()
     bus = EventBus()
     daemon = SimpleNamespace(
         bus=bus, display_authority="game", store=SimpleNamespace(active_profile="Noite"),
         controller=None, _mods_supervisor=SimpleNamespace(porta=porta))
-    lidas: list[str] = []
+    lidas = []
 
-    def receita(_d: Any) -> Any:
+    def receita(_d):
         lidas.append("lida")
         vista["ler"]()
         return tv.DESLIGADA
@@ -18618,46 +17746,25 @@ def test_a_extensao_que_cai_devolve_o_efeito_fixo_no_mesmo_tique(
     assert passo.motor.armas_do_gatilho.de(P2_E59, "direito") is not None
 
 
-class _ClienteE59:
-    def __init__(self, caminho: Path) -> None:
-        import socket
-
-        self.sock = socket.socket(socket.AF_UNIX)
-        self.sock.connect(str(caminho))
+class _ClienteE59(_ClienteE10):
+    def __init__(self, caminho):
+        super().__init__(caminho)
         self.sock.settimeout(5)
-        self.arquivo = self.sock.makefile("rb")
-        self.proximo = 0
 
-    def pedir(self, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
-        self.proximo += 1
-        linha = {"jsonrpc": "2.0", "id": self.proximo, "method": metodo, "params": params}
-        self.sock.sendall(json.dumps(linha).encode() + b"\n")
-        while True:
-            resposta: dict[str, Any] = json.loads(self.arquivo.readline())
-            if resposta.get("id") == self.proximo:
-                return resposta
-
-    def evento(self) -> dict[str, Any]:
-        recebido: dict[str, Any] = json.loads(self.arquivo.readline())
-        return recebido
-
-    def fechar(self) -> None:
-        self.arquivo.close()
-        self.sock.close()
+    def evento(self):
+        return json.loads(self.arquivo.readline())
 
 
-def test_a_porta_diz_quem_vive_e_repete_o_modo_aba_a_quem_assina_depois(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_porta_diz_quem_vive_e_repete_o_modo_aba_a_quem_assina_depois(monkeypatch):
     carga = {"uniq": P2_E59, "jogador": 2, "secoes": {"gatilhos": MODO}}
     monkeypatch.setattr(tv, "_MODO_DA_ABA_DITO", {P2_E59: carga})
 
-    async def corrida() -> tuple[list[frozenset[str]], dict[str, Any]]:
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="pm") as pasta:
             caminho = Path(pasta) / "mods.sock"
             bus = EventBus()
 
-            async def escritor(_m: str, _p: dict[str, Any]) -> Any:
+            async def escritor(_m, _p):
                 return {"status": "ok"}
 
             porta = Porta(caminho, bus, escritor=escritor,
@@ -18692,20 +17799,18 @@ def test_a_porta_diz_quem_vive_e_repete_o_modo_aba_a_quem_assina_depois(
         **carga, "uniq": Apelidos(b"chave-de-teste").de(MOD_E59, P2_E59)}
 
 
-def test_entrar_e_sair_reaplica_o_perfil_que_nomeia_a_extensao(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    secoes: dict[str, str] = {"gatilhos": MODO, "luz": MODO_PERSONALIZADO}
+def test_entrar_e_sair_reaplica_o_perfil_que_nomeia_a_extensao(monkeypatch):
+    secoes = {"gatilhos": MODO, "luz": MODO_PERSONALIZADO}
     monkeypatch.setattr(tv, "modos_do_perfil_ativo", lambda _d: ("Noite", dict(secoes)))
-    levados: list[tuple[str, dict[str, Any]]] = []
+    levados = []
 
-    async def levar(self: Porta, metodo: str, _servico: str, pedido: dict[str, Any]) -> Any:
+    async def levar(self, metodo, _servico, pedido):
         levados.append((metodo, pedido))
         return True
 
     monkeypatch.setattr(Porta, "_levar", levar)
 
-    async def corrida(mod_id: str) -> None:
+    async def corrida(mod_id):
         with tempfile.TemporaryDirectory(prefix="pr") as pasta:
             caminho = Path(pasta) / "mods.sock"
             porta = Porta(caminho, EventBus(), escritor=EscritorDoServico(SimpleNamespace()),
@@ -18787,28 +17892,19 @@ MANIFESTO: dict[str, Any] = {"id": MOD_E60, "nome": "Pede", "api": ">=2,<3", "ti
 MANIFESTO["versao"] = "1.0.0"
 
 
-@pytest.fixture
-def lg_e60(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> instalador.Lugares:
-    lugares = instalador.Lugares(codigo=tmp_path / "codigo",
-                                 dados=tmp_path / "dados", registro=tmp_path / "mods.json",
-                                 estado=tmp_path / "estado.json")
-    monkeypatch.setattr(instalador.Lugares, "do_xdg", classmethod(lambda cls: lugares))
-    return lugares
-
-
-def _instalada_e60(lg_e60: instalador.Lugares, *, ligada: bool = True) -> None:
-    pasta = lg_e60.codigo / MOD_E60
+def _instalada_e60(lg_e59, *, ligada=True):
+    pasta = lg_e59.codigo / MOD_E60
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "hefesto-mod.json").write_text(json.dumps(MANIFESTO), encoding="utf-8")
-    registro = instalador.ler_registro(lg_e60.registro)
+    registro = instalador.ler_registro(lg_e59.registro)
     registro[MOD_E60] = instalador.Entrada(
         id=MOD_E60, nome="Pede", versao="1.0.0", origem="local", endereco=str(pasta),
         permissoes_aceitas=[], ligada=ligada, ligada_em="2026-11-01T10:00:00")
-    instalador.gravar_registro(lg_e60.registro, registro)
+    instalador.gravar_registro(lg_e59.registro, registro)
 
 
 @pytest.fixture
-def pac() -> Any:
+def pac():
     import pacotes
 
     from pacotes import a03_gatilhos
@@ -18819,9 +17915,7 @@ def pac() -> Any:
 
 
 @pytest.fixture
-def pasta_de_perfis() -> pathlib.Path:
-    from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
-
+def pasta_de_perfis():
     alvo = pathlib.Path(profiles_dir(ensure=True))
     for velho in alvo.glob("*.json"):
         velho.unlink()
@@ -18829,11 +17923,11 @@ def pasta_de_perfis() -> pathlib.Path:
 
 
 class Ponte:
-    def __init__(self) -> None:
+    def __init__(self):
         self.chamadas: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
 
-    def __getattr__(self, nome: str) -> Any:
-        def registrar(*args: Any, **kwargs: Any) -> Any:
+    def __getattr__(self, nome):
+        def registrar(*args, **kwargs):
             self.chamadas.append((nome, args, kwargs))
             return True if nome in ("chamar", "profile_switch") else {
                 "aplicado_em": [UM_E60], "guardado_em": []}
@@ -18841,39 +17935,38 @@ class Ponte:
         return registrar
 
 
-def _ctx_e60(pac: Any) -> Any:
+def _ctx_e60(pac):
     return pac.Contexto(state={"active_profile": NOME_E60}, mesa=[dict(m) for m in MESA_E60],
                         conectados=[dict(P1_E60)], estados={})
 
 
-def _salvar(modo: str | None = None) -> None:
-    secoes: dict[str, Any] = {}
+def _salvar(modo=None):
+    secoes = {}
     if modo is not None:
         secoes = {"controles_modo": modo, "triggers": TriggersConfig(modo=modo),
                   "leds": LedsConfig(modo=modo), "rumble": RumbleConfig(modo=modo)}
     save_profile(Profile(name=NOME_E60, match=MatchAny(), **secoes), origem="regua")
 
 
-def _modos_no_disco() -> tuple[Any, ...]:
+def _modos_no_disco():
     prof = load_profile(NOME_E60)
     return (prof.controles_modo, prof.triggers.modo, prof.leds.modo, prof.rumble.modo)
 
 
-def _botoes(texto: str) -> list[dict[str, str]]:
+def _botoes(texto):
     return [dict(re.findall(r'([a-z-]+)="([^"]*)"', b))
             for b in re.findall(r'<button class="modo-ext"[^>]*>', texto)]
 
 
-def _pacote(pac: Any, aba: str) -> dict[str, Any]:
+def _pacote(pac, aba):
     from pacotes import a03_gatilhos, a04_iluminacao, a05_vibracao
 
     modulo = {"03": a03_gatilhos, "04": a04_iluminacao, "05": a05_vibracao}[aba]
     return dict(modulo.pacote(_ctx_e60(pac)))
 
 
-def test_a_extensao_ligada_traz_o_botao_nas_cinco_e_desligada_o_tira(
-        lg_e60: instalador.Lugares) -> None:
-    _instalada_e60(lg_e60)
+def test_a_extensao_ligada_traz_o_botao_nas_cinco_e_desligada_o_tira(lg_e59):
+    _instalada_e60(lg_e59)
     for aba, (_pagina, gesto) in CINCO.items():
         [campo] = monta.campo_da_extensao(gesto, aba, MODO_PERSONALIZADO).values()
         [botao] = _botoes(campo)
@@ -18882,7 +17975,7 @@ def test_a_extensao_ligada_traz_o_botao_nas_cinco_e_desligada_o_tira(
         assert botao["aria-pressed"] == "false"
         assert botao["data-dica"] == "A extensão governa a seção."
         assert campo.endswith(f"{ROTULO_E60}</button>")
-    _instalada_e60(lg_e60, ligada=False)
+    _instalada_e60(lg_e59, ligada=False)
     for aba, (_pagina, gesto) in CINCO.items():
         assert monta.modos_da_extensao(gesto, aba, MODO_E60) == ""
         assert monta.modo_na_tela(MODO_E60, aba) == MODO_PERSONALIZADO
@@ -18890,8 +17983,8 @@ def test_a_extensao_ligada_traz_o_botao_nas_cinco_e_desligada_o_tira(
 
 
 def test_o_pedido_aceso_apaga_o_automatico_e_o_clique_nele_pede_o_personalizado(
-        lg_e60: instalador.Lugares, pac: Any, pasta_de_perfis: pathlib.Path) -> None:
-    _instalada_e60(lg_e60)
+        lg_e59, pac, pasta_de_perfis):
+    _instalada_e60(lg_e59)
     for modo, aceso, pedido, auto in ((MODO_E60, "true", MODO_PERSONALIZADO, ""),
                                       (MODO_AUTOMATICO, "false", MODO_E60, "sim")):
         _salvar(modo)
@@ -18904,8 +17997,8 @@ def test_o_pedido_aceso_apaga_o_automatico_e_o_clique_nele_pede_o_personalizado(
 
 
 def test_desligada_a_aba_pinta_o_personalizado_e_o_perfil_guarda_o_pedido(
-        lg_e60: instalador.Lugares, pac: Any, pasta_de_perfis: pathlib.Path) -> None:
-    _instalada_e60(lg_e60, ligada=False)
+        lg_e59, pac, pasta_de_perfis):
+    _instalada_e60(lg_e59, ligada=False)
     _salvar(MODO_E60)
     for aba in ("03", "04", "05"):
         gesto = CINCO[aba][1]
@@ -18917,9 +18010,9 @@ def test_desligada_a_aba_pinta_o_personalizado_e_o_perfil_guarda_o_pedido(
 
 @pytest.mark.parametrize(("aba", "posicao"), [("02", 0), ("03", 1), ("04", 2), ("05", 3)])
 def test_o_gesto_de_cada_aba_grava_o_pedido_so_na_propria_secao(
-        aba: str, posicao: int, lg_e60: instalador.Lugares, pac: Any,
-        pasta_de_perfis: pathlib.Path) -> None:
-    _instalada_e60(lg_e60)
+        aba, posicao, lg_e59, pac,
+        pasta_de_perfis):
+    _instalada_e60(lg_e59)
     _salvar()
     antes = _modos_no_disco()
     pagina, gesto = CINCO[aba]
@@ -18936,9 +18029,8 @@ def test_o_gesto_de_cada_aba_grava_o_pedido_so_na_propria_secao(
     assert _modos_no_disco()[posicao] == MODO_PERSONALIZADO
 
 
-def test_o_gesto_recusa_o_modo_da_extensao_desligada(
-        lg_e60: instalador.Lugares, pac: Any, pasta_de_perfis: pathlib.Path) -> None:
-    _instalada_e60(lg_e60, ligada=False)
+def test_o_gesto_recusa_o_modo_da_extensao_desligada(lg_e59, pac, pasta_de_perfis):
+    _instalada_e60(lg_e59, ligada=False)
     _salvar()
     for pagina, gesto in CINCO.values():
         with pytest.raises(ValueError):
@@ -18946,11 +18038,10 @@ def test_o_gesto_recusa_o_modo_da_extensao_desligada(
     assert MODO_E60 not in _modos_no_disco()
 
 
-def test_sem_perfil_a_luz_no_modo_da_extensao_acende_o_botao_e_volta(
-        lg_e60: instalador.Lugares, pac: Any, pasta_de_perfis: pathlib.Path) -> None:
+def test_sem_perfil_a_luz_no_modo_da_extensao_acende_o_botao_e_volta(lg_e59, pac, pasta_de_perfis):
     from pacotes import a04_iluminacao
 
-    _instalada_e60(lg_e60)
+    _instalada_e60(lg_e59)
     gesto = CINCO["04"][1]
     ctx = pac.Contexto(state={"active_profile": ""}, mesa=[dict(m) for m in MESA_E60],
                        conectados=[dict(P1_E60)], estados={})
@@ -18965,29 +18056,21 @@ def test_sem_perfil_a_luz_no_modo_da_extensao_acende_o_botao_e_volta(
     assert (botao["aria-pressed"], botao["data-modo"]) == ("false", MODO_E60)
 
 
-def test_o_botao_da_extensao_nao_tem_margem_e_o_vao_e_o_da_fileira() -> None:
+def test_o_botao_da_extensao_nao_tem_margem_e_o_vao_e_o_da_fileira():
     regra = re.search(r"\.modo-ext\{([^}]*)\}", monta.CSS_DO_MODO_DA_EXTENSAO)
-    assert regra, "a folha perdeu a regra do botão da extensão"
-    assert "margin" not in regra.group(1), (
-        "o botão da extensão ganhou margem própria — o vão entre os três botões deixa de ser "
-        "o mesmo")
+    assert regra
+    assert "margin" not in regra.group(1)
 
 
-def test_a_secao_governada_esmaece_sem_filtro_e_as_duas_regras_dizem_o_mesmo() -> None:
+def test_a_secao_governada_esmaece_sem_filtro_e_as_duas_regras_dizem_o_mesmo():
     da_folha = re.search(r"\.governado-pelo-jogo(\{[^}]*\})", monta.BASE_CSS)
-    assert da_folha, "a folha comum perdeu a regra da seção governada pelo jogo"
+    assert da_folha
     da_extensao = re.search(r":is\(\.alvo\)(\{[^}]*\})",
                             monta.vaga_da_extensao("modo-dos-controles", ".alvo"))
-    assert da_extensao, "a vaga da extensão deixou de esmaecer o que ela governa"
-    assert da_extensao.group(1) == da_folha.group(1), (
-        "o esmaecer do modo da extensão e o do modo automático dizem coisas diferentes: "
-        f"{da_extensao.group(1)} e {da_folha.group(1)}")
-    assert "opacity:.42" in da_folha.group(1) and "pointer-events:none" in da_folha.group(1), (
-        f"a seção governada deixou de esmaecer ou de recusar o clique: {da_folha.group(1)}")
-    assert "filter" not in da_folha.group(1), (
-        "a seção governada voltou a levar filtro: em caixa HTML ele vira camada da placa e, a cada "
-        "carga de página, o WebKit prende centenas de MiB de memória de vídeo (medido em "
-        f"18/12/2026: 2,8 GB com o filtro, 0,2 a 0,4 GB sem ele): {da_folha.group(1)}")
+    assert da_extensao
+    assert da_extensao.group(1) == da_folha.group(1)
+    assert "opacity:.42" in da_folha.group(1) and "pointer-events:none" in da_folha.group(1)
+    assert "filter" not in da_folha.group(1)
 
 
 LER = "ler:jogo.acessorio"
@@ -19002,16 +18085,8 @@ F = "funcoes"
 INVALIDO = CODE_INVALID_PARAMS
 
 
-class _RelogioE61:
-    def __init__(self) -> None:
-        self.agora = 100.0
-
-    def __call__(self) -> float:
-        return self.agora
-
-
 class _Mod:
-    def __init__(self, caminho: Path) -> None:
+    def __init__(self, caminho):
         self.sock = socket.socket(socket.AF_UNIX)
         self.sock.settimeout(3)
         self.sock.connect(str(caminho))
@@ -19019,39 +18094,39 @@ class _Mod:
         self.proximo = 0
         self.guardados: list[dict[str, Any]] = []
 
-    def _pedir(self, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
+    def _pedir(self, metodo, params):
         self.proximo += 1
         linha = {"jsonrpc": "2.0", "id": self.proximo, "method": metodo, "params": params}
         self.sock.sendall(json.dumps(linha).encode() + b"\n")
         while True:
-            resposta: dict[str, Any] = json.loads(self.arquivo.readline())
+            resposta = json.loads(self.arquivo.readline())
             if resposta.get("id") == self.proximo:
                 return resposta
             self.guardados.append(resposta)
 
-    def _evento(self) -> dict[str, Any]:
+    def _evento(self):
         if self.guardados:
             return self.guardados.pop(0)
-        recebido: dict[str, Any] = json.loads(self.arquivo.readline())
+        recebido = json.loads(self.arquivo.readline())
         return recebido
 
-    async def pedir(self, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
+    async def pedir(self, metodo, params):
         return await asyncio.to_thread(self._pedir, metodo, params)
 
-    async def evento(self) -> dict[str, Any]:
+    async def evento(self):
         return await asyncio.to_thread(self._evento)
 
-    async def dados(self) -> dict[str, Any]:
+    async def dados(self):
         e = await self.evento()
-        assert e["params"]["topico"] == "jogo.acessorio", e
-        d: dict[str, Any] = e["params"]["dados"]
+        assert e["params"]["topico"] == "jogo.acessorio"
+        d = e["params"]["dados"]
         return d
 
-    async def publicar(self, funcoes: Any, topico: str = "jogo.acessorio") -> dict[str, Any]:
+    async def publicar(self, funcoes, topico="jogo.acessorio"):
         dados = {F: funcoes}
         return await self.pedir("eventos.publicar", {"topico": topico, "dados": dados})
 
-    def fechar(self) -> None:
+    def fechar(self):
         for fechavel in (self.arquivo, self.sock):
             with contextlib.suppress(OSError):
                 fechavel.close()
@@ -19060,25 +18135,23 @@ class _Mod:
 Corpo = Callable[[Porta, EventBus, dict[str, _Mod]], Awaitable[None]]
 
 
-def _correr_e61(mods: dict[str, tuple[list[str], bool]], corpo: Corpo,
-            relogio: _RelogioE61 | None = None) -> None:
-
-    async def corrida() -> None:
+def _correr_e61(mods, corpo, relogio=None):
+    async def corrida():
         with tempfile.TemporaryDirectory(prefix="jb") as pasta:
             curto = Path(pasta)
             bus = EventBus()
 
-            async def escritor(_m: str, _p: dict[str, Any]) -> Any:
+            async def escritor(_m, _p):
                 return {"status": "ok"}
 
-            extra: dict[str, Any] = {} if relogio is None else {"relogio": relogio}
+            extra = {} if relogio is None else {"relogio": relogio}
             porta = Porta(
                 curto / "mods.sock", bus, escritor=escritor,
                 o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: "uniq", **extra,
                 apelidos=ApelidosQueLembram(),
             )
             await porta.iniciar()
-            clientes: dict[str, _Mod] = {}
+            clientes = {}
             try:
                 for mod_id, (permissoes, assina) in mods.items():
                     porta.registrar(f"ficha-{mod_id}", mod_id, os.getpid(), permissoes)
@@ -19098,22 +18171,21 @@ def _correr_e61(mods: dict[str, tuple[list[str], bool]], corpo: Corpo,
     asyncio.run(corrida())
 
 
-def _quem_publica_e_quem_le() -> dict[str, tuple[list[str], bool]]:
+def _quem_publica_e_quem_le():
     return {"b": ([PUBLICAR], False), "a": ([LER], True)}
 
 
-def test_o_topico_e_as_duas_permissoes_existem_e_a_lista_de_publicaveis_e_fechada() -> None:
+def test_o_topico_e_as_duas_permissoes_existem_e_a_lista_de_publicaveis_e_fechada():
     assert permissao_valida(LER) and permissao_valida(PUBLICAR)
     assert TOPICOS_DE_LEITURA["jogo.acessorio"] == (EventTopic.JOGO_ACESSORIO,)
     assert TOPICOS_DE_PUBLICACAO == {"jogo.acessorio": EventTopic.JOGO_ACESSORIO}
-    assert not permissao_valida("publicar:estado"), "só os tópicos da lista fechada se publicam"
+    assert not permissao_valida("publicar:estado")
     assert FUNCOES_POR_PEDIDO == 16
     assert NOME_DA_FUNCAO.fullmatch("vibrar") and NOME_DA_FUNCAO.fullmatch("motor_2")
 
 
-def test_o_manifesto_aceita_publicar_e_ler_o_jogo_acessorio_e_recusa_publicar_o_que_nao_existe(
-) -> None:
-    base: dict[str, Any] = {
+def test_o_manifesto_aceita_publicar_e_ler_o_jogo_acessorio_e_recusa_publicar_o_que_nao_existe():
+    base = {
         "id": "ponte", "nome": "Ponte", "versao": "0.1", "api": ">=1,<3",
         "licenca": "MIT",
         "tipos": ["tema"], "tema": {},
@@ -19124,10 +18196,10 @@ def test_o_manifesto_aceita_publicar_e_ler_o_jogo_acessorio_e_recusa_publicar_o_
         Manifesto(**base, permissoes=["publicar:jogo.vibracao"])
 
 
-def test_quem_le_recebe_com_a_origem_de_quem_publicou_e_o_t_do_servico() -> None:
-    relogio = _RelogioE61()
+def test_quem_le_recebe_com_a_origem_de_quem_publicou_e_o_t_do_servico():
+    relogio = _RelogioE34()
 
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+    async def corpo(_p, _b, c):
         ok = await c["b"].publicar({"vibrar": 0.8, "girar": 0.25})
         assert ok["result"] == {"publicado": True}
         evento = await c["a"].evento()
@@ -19139,41 +18211,40 @@ def test_quem_le_recebe_com_a_origem_de_quem_publicou_e_o_t_do_servico() -> None
     _correr_e61(_quem_publica_e_quem_le(), corpo, relogio)
 
 
-def test_a_origem_e_o_t_que_a_extensao_mandar_caem_e_vale_o_do_servico() -> None:
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+def test_a_origem_e_o_t_que_a_extensao_mandar_caem_e_vale_o_do_servico():
+    async def corpo(_p, _b, c):
         await c["b"].pedir("eventos.publicar", {"topico": "jogo.acessorio", "dados": {
             F: {"vibrar": 0.5}, "origem": "a", "t": -1}})
         dados = await c["a"].dados()
-        assert dados["origem"] == "b" and dados["t"] != -1, "a origem não pode ser forjada"
+        assert dados["origem"] == "b" and dados["t"] != -1
 
     _correr_e61(_quem_publica_e_quem_le(), corpo)
 
 
-def test_a_assinatura_do_jogo_acessorio_usa_a_fila_de_256() -> None:
-    async def corpo(porta: Porta, _b: EventBus, _c: dict[str, _Mod]) -> None:
+def test_a_assinatura_do_jogo_acessorio_usa_a_fila_de_256():
+    async def corpo(porta, _b, _c):
         filas = porta.assinaturas_de("a")
         assert [f.maxsize for f in filas] == [256]
 
     _correr_e61(_quem_publica_e_quem_le(), corpo)
 
 
-def test_sem_a_permissao_a_porta_recusa_com_32010_e_ninguem_recebe() -> None:
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+def test_sem_a_permissao_a_porta_recusa_com_32010_e_ninguem_recebe():
+    async def corpo(_p, _b, c):
         recusa = await c["so_le"].publicar({"vibrar": 0.5})
         assert recusa["error"]["code"] == CODE_SEM_PERMISSAO
         assert recusa["error"]["message"] == "falta a permissão publicar:jogo.acessorio"
         await c["b"].publicar({"vibrar": 0.1})
-        assert (await c["a"].dados())["origem"] == "b", (
-            "o pedido recusado chegou a quem assina")
+        assert (await c["a"].dados())["origem"] == "b"
 
     _correr_e61({"so_le": ([LER], False), "b": ([PUBLICAR], False), "a": ([LER], True)}, corpo)
 
 
 @pytest.mark.parametrize("topico", ["estado", "jogo.vibracao", "jogo.momento", "", None, 7])
-def test_topico_fora_da_lista_de_publicaveis_e_recusado(topico: Any) -> None:
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+def test_topico_fora_da_lista_de_publicaveis_e_recusado(topico):
+    async def corpo(_p, _b, c):
         recusa = await c["b"].publicar({"vibrar": 0.5}, topico=topico)
-        assert recusa["error"]["code"] == INVALIDO, recusa
+        assert recusa["error"]["code"] == INVALIDO
 
     _correr_e61(_quem_publica_e_quem_le(), corpo)
 
@@ -19184,19 +18255,18 @@ def test_topico_fora_da_lista_de_publicaveis_e_recusado(topico: Any) -> None:
     {"Vibrar": 0.5}, {"vibrar": 0.5, "2motor": 0.5}, {"a" * 33: 0.5}, {"vi-brar": 0.5},
     {}, [], "vibrar", None,
 ])
-def test_valor_ou_funcao_invalidos_sao_recusados_e_nada_chega(pedido: Any) -> None:
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+def test_valor_ou_funcao_invalidos_sao_recusados_e_nada_chega(pedido):
+    async def corpo(_p, _b, c):
         recusa = await c["b"].publicar(pedido)
-        assert recusa["error"]["code"] == INVALIDO, recusa
+        assert recusa["error"]["code"] == INVALIDO
         await c["b"].publicar({"vibrar": 0.2})
-        assert (await c["a"].dados())[F] == {"vibrar": 0.2}, (
-            "o pedido inválido chegou a quem assina")
+        assert (await c["a"].dados())[F] == {"vibrar": 0.2}
 
     _correr_e61(_quem_publica_e_quem_le(), corpo)
 
 
-def test_dados_ausentes_ou_que_nao_sao_objeto_sao_recusados() -> None:
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+def test_dados_ausentes_ou_que_nao_sao_objeto_sao_recusados():
+    async def corpo(_p, _b, c):
         for dados in (None, 3, "x", [], {"vibrar": 0.5}):
             r = await c["b"].pedir("eventos.publicar", {"topico": "jogo.acessorio", "dados": dados})
             assert r["error"]["code"] == INVALIDO, (dados, r)
@@ -19206,8 +18276,8 @@ def test_dados_ausentes_ou_que_nao_sao_objeto_sao_recusados() -> None:
     _correr_e61(_quem_publica_e_quem_le(), corpo)
 
 
-def test_quem_publica_nunca_recebe_o_proprio_evento() -> None:
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+def test_quem_publica_nunca_recebe_o_proprio_evento():
+    async def corpo(_p, _b, c):
         await c["b"].publicar({"vibrar": 0.1})
         await c["a"].publicar({"vibrar": 0.2})
         await c["c"].publicar({"vibrar": 0.3})
@@ -19219,65 +18289,63 @@ def test_quem_publica_nunca_recebe_o_proprio_evento() -> None:
     _correr_e61({"a": todos, "b": todos, "c": todos}, corpo)
 
 
-def test_a_extensao_que_publicou_e_sai_deixa_o_zero_para_quem_assina() -> None:
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+def test_a_extensao_que_publicou_e_sai_deixa_o_zero_para_quem_assina():
+    async def corpo(_p, _b, c):
         await c["b"].publicar({"vibrar": 0.8})
         assert (await c["a"].dados())[F] == {"vibrar": 0.8}
         c["b"].fechar()
         zero = await c["a"].dados()
         assert zero["origem"] == "b"
-        assert zero[F] == {"vibrar": 0.0}, "o último pedido ficou preso: faltou o zero"
+        assert zero[F] == {"vibrar": 0.0}
 
     _correr_e61(_quem_publica_e_quem_le(), corpo)
 
 
-def test_quem_ja_tinha_zerado_ou_nunca_publicou_nao_deixa_zero_nenhum() -> None:
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+def test_quem_ja_tinha_zerado_ou_nunca_publicou_nao_deixa_zero_nenhum():
+    async def corpo(_p, _b, c):
         await c["zerou"].publicar({"vibrar": 0.8})
         await c["zerou"].publicar({"vibrar": 0.0})
         c["zerou"].fechar()
         c["mudo"].fechar()
         await c["b"].publicar({"vibrar": 0.5})
         vistos = [(await c["a"].dados())[F] for _ in range(3)]
-        assert vistos == [{"vibrar": 0.8}, {"vibrar": 0.0}, {"vibrar": 0.5}], (
-            "o serviço repetiu o zero de quem já zerou, ou inventou o de quem nunca publicou")
+        assert vistos == [{"vibrar": 0.8}, {"vibrar": 0.0}, {"vibrar": 0.5}]
 
     _correr_e61({
         "zerou": ([PUBLICAR], False), "mudo": ([PUBLICAR], False),
         "b": ([PUBLICAR], False), "a": ([LER], True)}, corpo)
 
 
-def test_a_publicacao_parcial_nao_esconde_a_funcao_que_ficou_acima_de_zero() -> None:
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+def test_a_publicacao_parcial_nao_esconde_a_funcao_que_ficou_acima_de_zero():
+    async def corpo(_p, _b, c):
         await c["b"].publicar({"vibrar": 0.8})
         await c["b"].publicar({"girar": 0.0})
         assert (await c["a"].dados())[F] == {"vibrar": 0.8}
         assert (await c["a"].dados())[F] == {"girar": 0.0}
         c["b"].fechar()
         zero = await c["a"].dados()
-        assert zero[F] == {"vibrar": 0.0, "girar": 0.0}, (
-            "o vibrar ficou preso: a última publicação só zerou o girar")
+        assert zero[F] == {"vibrar": 0.0, "girar": 0.0}
 
     _correr_e61(_quem_publica_e_quem_le(), corpo)
 
 
-def test_a_17a_funcao_da_mesma_extensao_e_recusada_e_a_que_ja_usou_segue() -> None:
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+def test_a_17a_funcao_da_mesma_extensao_e_recusada_e_a_que_ja_usou_segue():
+    async def corpo(_p, _b, c):
         dezesseis = {f"f{i}": 0.1 for i in range(FUNCOES_POR_PEDIDO)}
         assert (await c["b"].publicar(dezesseis))["result"] == {"publicado": True}
         recusa = await c["b"].publicar({"outra": 0.5})
         assert recusa["error"]["code"] == INVALIDO and "16 funções" in recusa["error"]["message"]
         assert (await c["b"].publicar({"f3": 0.9}))["result"] == {"publicado": True}
         assert (await c["a"].dados())[F] == dezesseis
-        assert (await c["a"].dados())[F] == {"f3": 0.9}, "a função recusada chegou a quem assina"
+        assert (await c["a"].dados())[F] == {"f3": 0.9}
 
     _correr_e61(_quem_publica_e_quem_le(), corpo)
 
 
-def test_a_21a_publicacao_no_mesmo_segundo_e_recusada_e_o_segundo_seguinte_libera() -> None:
-    relogio = _RelogioE61()
+def test_a_21a_publicacao_no_mesmo_segundo_e_recusada_e_o_segundo_seguinte_libera():
+    relogio = _RelogioE34()
 
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+    async def corpo(_p, _b, c):
         for i in range(20):
             ok = await c["b"].publicar({"vibrar": (i % 10) / 10})
             assert ok["result"] == {"publicado": True}, i
@@ -19285,7 +18353,7 @@ def test_a_21a_publicacao_no_mesmo_segundo_e_recusada_e_o_segundo_seguinte_liber
         assert recusa["error"]["code"] == INVALIDO
         assert "20 por segundo" in recusa["error"]["message"]
         outra = await c["outra"].publicar({"vibrar": 0.5})
-        assert outra["result"] == {"publicado": True}, "o teto é de cada extensão, não de todas"
+        assert outra["result"] == {"publicado": True}
         relogio.agora += 1.0
         assert (await c["b"].publicar({"vibrar": 0.5}))["result"] == {"publicado": True}
 
@@ -19293,10 +18361,10 @@ def test_a_21a_publicacao_no_mesmo_segundo_e_recusada_e_o_segundo_seguinte_liber
             corpo, relogio)
 
 
-def test_a_publicacao_recusada_nao_conta_no_teto() -> None:
-    relogio = _RelogioE61()
+def test_a_publicacao_recusada_nao_conta_no_teto():
+    relogio = _RelogioE34()
 
-    async def corpo(_p: Porta, _b: EventBus, c: dict[str, _Mod]) -> None:
+    async def corpo(_p, _b, c):
         for _ in range(30):
             assert "error" in await c["b"].publicar({"vibrar": 2})
         for i in range(20):
@@ -19311,8 +18379,7 @@ TEMA_CLARO = (":root{--app-bg:#eef0f5;--panel:#ffffff;--elevated:#f5f6fa;--fg:#1
               "--orange:#a35200;--pink:#ad2f6c;--red:#c01f2e;--yellow:#7a6400}")
 
 
-OPCAO_DO_CSS = {"id": "meu_css", "rotulo": "Usar o meu CSS", "tipo": "css",
-                "padrao": False}
+OPCAO_DO_CSS = {"id": "meu_css", "rotulo": "Usar o meu CSS", "tipo": "css", "padrao": False}
 
 
 BASE_E62 = {"id": "tema-x", "nome": "Tema X", "api": ">=2,<3", "licenca": "MIT",
@@ -19322,15 +18389,15 @@ BASE_E62 = {"id": "tema-x", "nome": "Tema X", "api": ">=2,<3", "licenca": "MIT",
         "opcoes": [OPCAO_DO_CSS]}
 
 
-def _lugares_e62(raiz: Path) -> instalador.Lugares:
+def _lugares_e62(raiz):
     return instalador.Lugares(codigo=raiz / "codigo",
                               dados=raiz / "dados",
                               registro=raiz / "mods.json", estado=raiz / "estado.json")
 
 
-def _instalada_e62(lg_e62: instalador.Lugares, mod_id: str = "tema-x", *, com_opcao: bool = True,
-               ligada: bool = True, permissoes: tuple[str, ...] = ("tema",),
-               ligada_em: str = "2026-10-22T10:00:00") -> None:
+def _instalada_e62(lg_e62, mod_id="tema-x", *, com_opcao=True,
+               ligada=True, permissoes=("tema",),
+               ligada_em="2026-10-22T10:00:00"):
     pasta = lg_e62.codigo / mod_id
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "tema.css").write_text(TEMA_CLARO, encoding="utf-8")
@@ -19344,23 +18411,23 @@ def _instalada_e62(lg_e62: instalador.Lugares, mod_id: str = "tema-x", *, com_op
     instalador.gravar_registro(lg_e62.registro, registro)
 
 
-def _escrever_e62(lg_e62: instalador.Lugares, texto: str, mod_id: str = "tema-x") -> Path:
+def _escrever_e62(lg_e62, texto, mod_id="tema-x"):
     alvo = meu_css.caminho(mod_id, lg_e62)
     alvo.parent.mkdir(parents=True, exist_ok=True)
     alvo.write_text(texto, encoding="utf-8")
     return alvo
 
 
-def _ligar_a_opcao(lg_e62: instalador.Lugares, valor: bool = True, mod_id: str = "tema-x") -> None:
+def _ligar_a_opcao(lg_e62, valor=True, mod_id="tema-x"):
     opcoes.guardar(instalador.manifesto_instalado(mod_id, lugares=lg_e62), "meu_css", valor, lg_e62)
 
 
 @pytest.fixture
-def lg_e62(tmp_path: Path) -> instalador.Lugares:
+def lg_e62(tmp_path):
     return _lugares_e62(tmp_path)
 
 
-def test_toda_declaracao_ganha_o_important_para_vencer_a_pagina() -> None:
+def test_toda_declaracao_ganha_o_important_para_vencer_a_pagina():
     assert meu_css.aplicar(".a{color:red}") == ".a{color:red !important;}"
     assert meu_css.aplicar(".a{color:red !important;margin:0}") == (
         ".a{color:red !important;margin:0 !important;}")
@@ -19370,19 +18437,19 @@ def test_toda_declaracao_ganha_o_important_para_vencer_a_pagina() -> None:
         ".a{color:red !important;&:hover{color:blue !important;}}")
 
 
-def test_os_quadros_da_animacao_ficam_sem_important() -> None:
+def test_os_quadros_da_animacao_ficam_sem_important():
     saida = meu_css.aplicar("@keyframes gira{from{opacity:0}to{opacity:1}}.a{animation:gira 1s}")
     assert "@keyframes gira{from{opacity:0;}to{opacity:1;}}" in saida
     assert ".a{animation:gira 1s !important;}" in saida
 
 
-def test_vazio_e_so_comentario_sao_folha_vazia_e_nao_recusa() -> None:
+def test_vazio_e_so_comentario_sao_folha_vazia_e_nao_recusa():
     assert meu_css.aplicar("") == ""
     assert meu_css.aplicar("/* só um comentário */\n\n") == ""
-    assert meu_css.aplicar(meu_css.EXEMPLO) == "", "o exemplo comentado precisa nascer inerte"
+    assert meu_css.aplicar(meu_css.EXEMPLO) == ""
 
 
-def test_a_cadeia_com_chave_e_ponto_e_virgula_nao_quebra_a_regra() -> None:
+def test_a_cadeia_com_chave_e_ponto_e_virgula_nao_quebra_a_regra():
     assert meu_css.aplicar('.a::after{content:"a;b}"}') == '.a::after{content:"a;b}" !important;}'
 
 
@@ -19401,24 +18468,23 @@ def test_a_cadeia_com_chave_e_ponto_e_virgula_nao_quebra_a_regra() -> None:
     ("@font-face{font-family:x}", 1, "@font-face", "Linha 1: @font-face"),
     ("@charset 'utf-8';", 1, "fora de uma regra", "Linha 1: fora de regra"),
 ])
-def test_o_que_busca_ou_escapa_nao_se_aplica_e_diz_a_linha(texto: str, linha: int, trecho: str,
-                                                           curta: str) -> None:
+def test_o_que_busca_ou_escapa_nao_se_aplica_e_diz_a_linha(texto, linha, trecho, curta):
     with pytest.raises(meu_css.CssRecusadoError) as achado:
         meu_css.aplicar(texto)
     frase = achado.value.frase
-    assert frase.startswith("O seu CSS não foi aplicado: a linha "), frase
-    assert f"a linha {linha} " in frase and trecho in frase, frase
-    assert achado.value.curta == curta, achado.value.curta
-    assert len(curta) < len(frase), "a curta precisa ser mais curta que a frase do log"
+    assert frase.startswith("O seu CSS não foi aplicado: a linha ")
+    assert f"a linha {linha} " in frase and trecho in frase
+    assert achado.value.curta == curta
+    assert len(curta) < len(frase)
 
 
-def test_o_comentario_nao_esconde_nem_acusa() -> None:
+def test_o_comentario_nao_esconde_nem_acusa():
     assert meu_css.aplicar("/* url(x) e @import */ .a{color:red}") == ".a{color:red !important;}"
     with pytest.raises(meu_css.CssRecusadoError, match="linha 3"):
         meu_css.aplicar("/* a\nb */\n.a{background:url(x)}")
 
 
-def test_passar_de_16_kb_recusa_sem_ler() -> None:
+def test_passar_de_16_kb_recusa_sem_ler():
     grande = ".a{color:red}\n" * 1200
     assert len(grande.encode()) > meu_css.TAMANHO_MAXIMO
     with pytest.raises(meu_css.CssRecusadoError, match="16 KB") as achado:
@@ -19426,7 +18492,7 @@ def test_passar_de_16_kb_recusa_sem_ler() -> None:
     assert achado.value.curta == "Passa de 16 KB"
 
 
-def test_garantir_cria_o_exemplo_uma_vez_e_nunca_reescreve(lg_e62: instalador.Lugares) -> None:
+def test_garantir_cria_o_exemplo_uma_vez_e_nunca_reescreve(lg_e62):
     alvo = meu_css.garantir("tema-x", lg_e62)
     assert alvo == lg_e62.da_pessoa / "tema-x" / "meu.css"
     assert alvo.read_text(encoding="utf-8") == meu_css.EXEMPLO
@@ -19434,9 +18500,9 @@ def test_garantir_cria_o_exemplo_uma_vez_e_nunca_reescreve(lg_e62: instalador.Lu
     assert meu_css.garantir("tema-x", lg_e62).read_text(encoding="utf-8") == ".a{color:red}"
 
 
-def test_ler_diz_a_folha_ou_a_recusa_e_nunca_escreve(lg_e62: instalador.Lugares) -> None:
+def test_ler_diz_a_folha_ou_a_recusa_e_nunca_escreve(lg_e62):
     assert meu_css.ler("tema-x", lg_e62) == meu_css.FolhaDeQuemUsa()
-    assert not (lg_e62.da_pessoa / "tema-x").exists(), "ler criou a pasta"
+    assert not (lg_e62.da_pessoa / "tema-x").exists()
     _escrever_e62(lg_e62, ".a{color:red}")
     assert meu_css.ler("tema-x", lg_e62).folha == ".a{color:red !important;}"
     _escrever_e62(lg_e62, "\n.a{background:url(x)}")
@@ -19448,7 +18514,7 @@ def test_ler_diz_a_folha_ou_a_recusa_e_nunca_escreve(lg_e62: instalador.Lugares)
     assert "16 KB" in grande.recusa and grande.recusa_curta == "Passa de 16 KB"
 
 
-def test_ler_nao_abre_o_que_nao_e_arquivo_comum(lg_e62: instalador.Lugares) -> None:
+def test_ler_nao_abre_o_que_nao_e_arquivo_comum(lg_e62):
     alvo = meu_css.caminho("tema-x", lg_e62)
     alvo.parent.mkdir(parents=True)
     os.mkfifo(alvo)
@@ -19456,27 +18522,25 @@ def test_ler_nao_abre_o_que_nao_e_arquivo_comum(lg_e62: instalador.Lugares) -> N
     assert "arquivo comum" in fila.recusa and fila.recusa_curta == "Não é arquivo comum"
 
 
-def test_ler_diz_quando_nao_e_utf8(lg_e62: instalador.Lugares) -> None:
+def test_ler_diz_quando_nao_e_utf8(lg_e62):
     alvo = _escrever_e62(lg_e62, "")
     alvo.write_bytes(b"\xff\xfe.a{color:red}")
     ilegivel = meu_css.ler("tema-x", lg_e62)
     assert "não pôde ser lido" in ilegivel.recusa and ilegivel.recusa_curta == "Não abriu"
 
 
-def test_a_opcao_css_so_cabe_em_tema_e_so_uma() -> None:
+def test_a_opcao_css_so_cabe_em_tema_e_so_uma():
     assert Manifesto.model_validate(BASE_E62).opcao_do_css is not None
     sem_tema = {**BASE_E62, "tipos": ["processo"], "tema": {}, "permissoes": [],
                 "processo": {"executar": ["python3", "m.py"]}}
     with pytest.raises(ValueError, match="css"):
         Manifesto.model_validate(sem_tema)
-    duas = {**BASE_E62, "opcoes": [OPCAO_DO_CSS,
-                               {**OPCAO_DO_CSS, "id": "outro"}]}
+    duas = {**BASE_E62, "opcoes": [OPCAO_DO_CSS, {**OPCAO_DO_CSS, "id": "outro"}]}
     with pytest.raises(ValueError, match="css"):
         Manifesto.model_validate(duas)
 
 
-def test_a_opcao_css_nasce_desligada_e_so_aceita_ligado_ou_desligado(
-        lg_e62: instalador.Lugares) -> None:
+def test_a_opcao_css_nasce_desligada_e_so_aceita_ligado_ou_desligado(lg_e62):
     _instalada_e62(lg_e62)
     manifesto = instalador.manifesto_instalado("tema-x", lugares=lg_e62)
     assert opcoes.ler(manifesto, lg_e62)["meu_css"] is False
@@ -19484,10 +18548,10 @@ def test_a_opcao_css_nasce_desligada_e_so_aceita_ligado_ou_desligado(
         opcoes.guardar(manifesto, "meu_css", "talvez", lg_e62)
 
 
-def test_a_opcao_desligada_tira_o_css_e_ligada_o_poe(lg_e62: instalador.Lugares) -> None:
+def test_a_opcao_desligada_tira_o_css_e_ligada_o_poe(lg_e62):
     _instalada_e62(lg_e62)
     _escrever_e62(lg_e62, ".quadro{border-radius:2px}")
-    assert tema.tema_da_casa(lg_e62).css == "", "o CSS valeu com a opção desligada"
+    assert tema.tema_da_casa(lg_e62).css == ""
     _ligar_a_opcao(lg_e62)
     casa = tema.tema_da_casa(lg_e62)
     assert casa.css == ".quadro{border-radius:2px !important;}" and casa.css_de == "tema-x"
@@ -19496,7 +18560,7 @@ def test_a_opcao_desligada_tira_o_css_e_ligada_o_poe(lg_e62: instalador.Lugares)
     assert tema.tema_da_casa(lg_e62).css == ""
 
 
-def test_desligar_a_extensao_tira_o_css_na_hora(lg_e62: instalador.Lugares) -> None:
+def test_desligar_a_extensao_tira_o_css_na_hora(lg_e62):
     _instalada_e62(lg_e62)
     _escrever_e62(lg_e62, ".a{color:red}")
     _ligar_a_opcao(lg_e62)
@@ -19505,26 +18569,26 @@ def test_desligar_a_extensao_tira_o_css_na_hora(lg_e62: instalador.Lugares) -> N
     assert tema.tema_da_casa(lg_e62).css == ""
 
 
-def test_sem_a_permissao_tema_nao_ha_css(lg_e62: instalador.Lugares) -> None:
+def test_sem_a_permissao_tema_nao_ha_css(lg_e62):
     _instalada_e62(lg_e62, permissoes=())
     _escrever_e62(lg_e62, ".a{color:red}")
     _ligar_a_opcao(lg_e62)
     assert tema.tema_da_casa(lg_e62).css == ""
 
 
-def test_o_css_ruim_nao_se_aplica_e_a_aba_diz_a_linha(lg_e62: instalador.Lugares) -> None:
+def test_o_css_ruim_nao_se_aplica_e_a_aba_diz_a_linha(lg_e62):
     _instalada_e62(lg_e62)
     _escrever_e62(lg_e62, ".a{color:red}\n.b{background:url(x)}")
     _ligar_a_opcao(lg_e62)
     casa = tema.tema_da_casa(lg_e62)
-    assert casa.css == "" and casa.folha, "a recusa derrubou o tema ou aplicou o ruim"
+    assert casa.css == "" and casa.folha
     assert casa.recusa_do_css.startswith("«Tema tema-x»: O seu CSS não foi aplicado: a linha 2")
     manifesto = instalador.manifesto_instalado("tema-x", lugares=lg_e62)
     dele = tema.css_da_extensao(manifesto, lg_e62)
     assert "a linha 2" in dele.recusa and dele.recusa_curta == "Linha 2: url()"
 
 
-def test_a_ligada_por_ultimo_vence_o_css(lg_e62: instalador.Lugares) -> None:
+def test_a_ligada_por_ultimo_vence_o_css(lg_e62):
     _instalada_e62(lg_e62, "tema-a", ligada_em="2026-10-22T09:00:00")
     _instalada_e62(lg_e62, "tema-b", ligada_em="2026-10-22T11:00:00")
     for mod_id, cor in (("tema-a", "red"), ("tema-b", "blue")):
@@ -19533,7 +18597,7 @@ def test_a_ligada_por_ultimo_vence_o_css(lg_e62: instalador.Lugares) -> None:
     assert tema.tema_da_casa(lg_e62).css == ".a{color:blue !important;}"
 
 
-def test_o_vigia_olha_o_meu_css_so_de_quem_aceita(lg_e62: instalador.Lugares) -> None:
+def test_o_vigia_olha_o_meu_css_so_de_quem_aceita(lg_e62):
     _instalada_e62(lg_e62, "com-css")
     _instalada_e62(lg_e62, "sem-css", com_opcao=False)
     arquivos = tema.arquivos_de_opcoes_dos_temas(lg_e62)
@@ -19542,7 +18606,7 @@ def test_o_vigia_olha_o_meu_css_so_de_quem_aceita(lg_e62: instalador.Lugares) ->
     assert opcoes.caminho("sem-css", lg_e62) in arquivos
 
 
-def test_o_meu_css_sobrevive_a_instalar_de_novo(lg_e62: instalador.Lugares, tmp_path: Path) -> None:
+def test_o_meu_css_sobrevive_a_instalar_de_novo(lg_e62, tmp_path):
     pasta = tmp_path / "fonte" / "tema-y"
     pasta.mkdir(parents=True)
     (pasta / "tema.css").write_text(TEMA_CLARO, encoding="utf-8")
@@ -19553,16 +18617,15 @@ def test_o_meu_css_sobrevive_a_instalar_de_novo(lg_e62: instalador.Lugares, tmp_
     manifesto["versao"] = "1.0.1"
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
     instalador.instalar(str(pasta), lugares=lg_e62)
-    assert meu.read_text(encoding="utf-8") == ".a{color:red}", "a atualização apagou o meu.css"
+    assert meu.read_text(encoding="utf-8") == ".a{color:red}"
 
 
 INTERFACE_E62 = (pathlib.Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
              / "interface")
 
 
-def _a07_e62() -> Any:
+def _a07_e62():
     sys.path.insert(0, str(INTERFACE_E62))
-    from hefesto_dualsense4unix.interface.pacotes import a07_lancadores
 
     return a07_lancadores
 
@@ -19572,7 +18635,7 @@ class _PonteE62:
 
 
 @pytest.fixture
-def lar_e62(lg_e62: instalador.Lugares, monkeypatch: pytest.MonkeyPatch) -> Any:
+def lar_e62(lg_e62, monkeypatch):
     monkeypatch.setattr(instalador.Lugares, "do_xdg", classmethod(lambda cls: lg_e62))
     a07 = _a07_e62()
     monkeypatch.setattr(a07.VIGIA, "_disparar", lambda: None)
@@ -19586,14 +18649,14 @@ def lar_e62(lg_e62: instalador.Lugares, monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 @pytest.fixture
-def ctx_e62() -> Any:
+def ctx_e62():
     sys.path.insert(0, str(INTERFACE_E62))
     import pacotes
 
     return pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
 
 
-def test_a_janela_traz_o_botao_a_chave_e_a_nota_da_recusa(lar_e62: Any, ctx_e62: Any) -> None:
+def test_a_janela_traz_o_botao_a_chave_e_a_nota_da_recusa(lar_e62, ctx_e62):
     a07 = _a07_e62()
     _instalada_e62(lar_e62)
     janela = a07.configurar_modificacao(ctx_e62, {"v": "tema-x"}, _PonteE62())["blocos"]["#mod-janela"]
@@ -19605,11 +18668,10 @@ def test_a_janela_traz_o_botao_a_chave_e_a_nota_da_recusa(lar_e62: Any, ctx_e62:
     a07.REGISTRO.esquecer()
     outra = a07.configurar_modificacao(ctx_e62, {"v": "tema-x"}, _PonteE62())["blocos"]["#mod-janela"]
     assert '<span class="ky-recusa">Linha 2: url()</span>' in outra
-    assert "não foi aplicado" not in outra and "nada busca" not in outra, "a frase longa voltou"
+    assert "não foi aplicado" not in outra and "nada busca" not in outra
 
 
-def test_a_recusa_e_curta_e_laranja_na_tela_e_longa_so_no_log(
-        lar_e62: Any, ctx_e62: Any, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_recusa_e_curta_e_laranja_na_tela_e_longa_so_no_log(lar_e62, ctx_e62, capsys):
     from hefesto_dualsense4unix.interface import janela as janela_gtk
 
     _instalada_e62(lar_e62)
@@ -19622,7 +18684,7 @@ def test_a_recusa_e_curta_e_laranja_na_tela_e_longa_so_no_log(
     assert ".ky-rot > span.ky-recusa { color:var(--orange) }" in css
 
 
-def test_a_janela_aberta_segue_o_meu_css_salvo(lar_e62: Any, ctx_e62: Any) -> None:
+def test_a_janela_aberta_segue_o_meu_css_salvo(lar_e62, ctx_e62):
     a07 = _a07_e62()
     _instalada_e62(lar_e62)
     _ligar_a_opcao(lar_e62)
@@ -19638,19 +18700,17 @@ def test_a_janela_aberta_segue_o_meu_css_salvo(lar_e62: Any, ctx_e62: Any) -> No
     assert "Linha 4: url()" in pintada and "não foi aplicado" not in pintada
 
 
-def test_o_botao_cria_o_arquivo_com_o_exemplo_e_pede_o_editor(
-        lar_e62: Any, ctx_e62: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_botao_cria_o_arquivo_com_o_exemplo_e_pede_o_editor(lar_e62, ctx_e62, monkeypatch):
     a07 = _a07_e62()
     _instalada_e62(lar_e62)
-    abertos: list[Path] = []
+    abertos = []
     monkeypatch.setattr(a07, "_abrir_no_editor", abertos.append)
     a07.editar_o_css_da_modificacao(ctx_e62, {"v": "tema-x:meu_css"}, _PonteE62())
     alvo = meu_css.caminho("tema-x", lar_e62)
     assert abertos == [alvo] and alvo.read_text(encoding="utf-8") == meu_css.EXEMPLO
 
 
-def test_o_botao_recusa_extensao_sem_a_opcao_e_nao_cria_nada(
-        lar_e62: Any, ctx_e62: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_botao_recusa_extensao_sem_a_opcao_e_nao_cria_nada(lar_e62, ctx_e62, monkeypatch):
     a07 = _a07_e62()
     _instalada_e62(lar_e62, com_opcao=False)
     monkeypatch.setattr(a07, "_abrir_no_editor", lambda alvo: pytest.fail("abriu o editor"))
@@ -19659,7 +18719,7 @@ def test_o_botao_recusa_extensao_sem_a_opcao_e_nao_cria_nada(
     assert not meu_css.caminho("tema-x", lar_e62).exists()
 
 
-def test_a_chave_do_css_liga_e_desliga_na_hora(lar_e62: Any, ctx_e62: Any) -> None:
+def test_a_chave_do_css_liga_e_desliga_na_hora(lar_e62, ctx_e62):
     a07 = _a07_e62()
     _instalada_e62(lar_e62)
     a07.configurar_modificacao(ctx_e62, {"v": "tema-x"}, _PonteE62())
@@ -19679,14 +18739,13 @@ VIVO_COM_O_TETO = {"ligado": True, "nivel": 3, "perfil": "Ondas", "aparelhos": C
                    "serie": 1}
 
 
-def _com_a_barra(grupo: str | None = "Aparelhos") -> dict[str, Any]:
+def _com_a_barra(grupo="Aparelhos"):
     pecas = _pecas(grupo)
     pecas["aparelhos_acoes"]["barra"] = copy.deepcopy(TETO)
     return pecas
 
 
-def _gestao(barra: exp.BarraDaJanela | None, aparelhos: list[dict[str, Any]], *,
-            desligada: bool = False) -> exp.Gestao:
+def _gestao(barra, aparelhos, *, desligada=False):
     acoes = (exp.AcaoDaJanela("ligar", "Ligar", icone="ligar"),
              exp.AcaoDaJanela("testar", "Testar", icone="testar"))
     return exp.Gestao("toque", exp.AparelhosDaJanela(acoes, "Aparelhos", barra),
@@ -19696,20 +18755,20 @@ def _gestao(barra: exp.BarraDaJanela | None, aparelhos: list[dict[str, Any]], *,
 BARRA = exp.BarraDaJanela("teto", "Teto", 0, 100, 1, 20, "A força mais alta")
 
 
-def _cartao(html: str, alvo: str) -> str:
+def _cartao(html, alvo):
     cartao = re.search(rf'data-alvo="{alvo}".*?(?=data-alvo="|$)', html, re.S)
-    assert cartao, f"o aparelho {alvo} não tem cartão"
+    assert cartao
     return cartao.group(0)
 
 
 @pytest.fixture
-def barras(janela: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+def barras(janela, monkeypatch):
     a07 = janela[0]
     monkeypatch.setattr(a07, "_BARRAS", a07._Barras())
     return janela
 
 
-def test_o_manifesto_declara_uma_barra_por_aparelho_e_a_confere() -> None:
+def test_o_manifesto_declara_uma_barra_por_aparelho_e_a_confere():
     m = Manifesto.model_validate(_manifesto_e4(**_com_a_barra()))
     assert m.aparelhos_acoes is not None and m.aparelhos_acoes.barra is not None
     assert m.aparelhos_acoes.ids == ("ligar", "testar", "teto")
@@ -19727,7 +18786,7 @@ def test_o_manifesto_declara_uma_barra_por_aparelho_e_a_confere() -> None:
     assert Manifesto.model_validate(_manifesto_e4(**_pecas())).aparelhos_acoes.barra is None  # type: ignore[union-attr]
 
 
-def test_o_estado_leva_o_valor_da_barra_de_cada_aparelho() -> None:
+def test_o_estado_leva_o_valor_da_barra_de_cada_aparelho():
     aparelho = porta_das_extensoes._aparelho({"id": "ap-1", "nome": "Lush", "barra": 80})
     assert aparelho["barra"] == 80.0
     assert "barra" not in porta_das_extensoes._aparelho({"id": "ap-1", "nome": "Lush"})
@@ -19742,13 +18801,13 @@ class _Arvore(HTMLParser):
     VAZIOS = frozenset({"input", "br", "img", "hr", "meta", "link", "source", "path", "circle",
                         "rect", "line", "polyline", "polygon", "ellipse", "use"})
 
-    def __init__(self) -> None:
+    def __init__(self):
         super().__init__()
         self.raiz: dict[str, Any] = {"tag": "", "classes": (), "attrs": {}, "filhos": [],
                                      "texto": ""}
         self.pilha = [self.raiz]
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+    def handle_starttag(self, tag, attrs):
         mapa = {k: v or "" for k, v in attrs}
         no = {"tag": tag, "classes": tuple(mapa.get("class", "").split()), "attrs": mapa,
               "filhos": [], "texto": ""}
@@ -19756,42 +18815,42 @@ class _Arvore(HTMLParser):
         if tag not in self.VAZIOS:
             self.pilha.append(no)
 
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+    def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
         if tag not in self.VAZIOS:
             self.pilha.pop()
 
-    def handle_endtag(self, tag: str) -> None:
+    def handle_endtag(self, tag):
         while len(self.pilha) > 1:
             if self.pilha.pop()["tag"] == tag:
                 break
 
-    def handle_data(self, data: str) -> None:
+    def handle_data(self, data):
         for no in self.pilha:
             no["texto"] += data
 
 
-def _cartoes(html: str) -> dict[str, dict[str, Any]]:
+def _cartoes(html):
     arvore = _Arvore()
     arvore.feed(html)
     return {no["attrs"]["data-alvo"]: no for no in arvore.raiz["filhos"]
             if "mj-ap" in no["classes"]}
 
 
-def _filho(no: dict[str, Any], classe: str) -> dict[str, Any] | None:
+def _filho(no, classe):
     return next((f for f in no["filhos"] if classe in f["classes"]), None)
 
 
-def _descendentes(no: dict[str, Any]) -> list[dict[str, Any]]:
+def _descendentes(no):
     saida = []
     for f in no["filhos"]:
         saida += [f, *_descendentes(f)]
     return saida
 
 
-def test_a_barra_mora_numa_linha_propria_logo_abaixo_da_linha_do_nome() -> None:
+def test_a_barra_mora_numa_linha_propria_logo_abaixo_da_linha_do_nome():
     cartoes = _cartoes(exp.aparelhos_geridos_html(_gestao(BARRA, COM_O_TETO)))
-    assert sorted(cartoes) == ["ap-1", "ap-2", "ap-3", "ap-4"], "uma barra em cada cartão"
+    assert sorted(cartoes) == ["ap-1", "ap-2", "ap-3", "ap-4"]
     for alvo, cartao in cartoes.items():
         linhas = [next((c for c in f["classes"] if c.startswith("mj-ap-")), f["tag"])
                   for f in cartao["filhos"]]
@@ -19801,60 +18860,59 @@ def test_a_barra_mora_numa_linha_propria_logo_abaixo_da_linha_do_nome() -> None:
         na_cab = [next((c for c in ("mj-ap-nome", "mj-pct", "mj-chave") if c in d["classes"]), "")
                   for d in _descendentes(cab)]
         assert [c for c in na_cab if c] == ["mj-ap-nome", "mj-pct", "mj-chave"], (alvo, na_cab)
-        assert not [d for d in _descendentes(cab) if d["tag"] == "input"], \
-            f"{alvo}: a linha do nome ainda leva a barra"
+        assert not [d for d in _descendentes(cab) if d["tag"] == "input"]
         rotulo = barra["filhos"][0]
         assert "mj-ap-barra-rot" in rotulo["classes"] and rotulo["texto"] == "Teto", alvo
         entradas = [d for d in _descendentes(barra) if d["tag"] == "input"]
         numeros = [d for d in _descendentes(barra) if d["tag"] == "b"]
         assert len(entradas) == 1 and entradas[0]["attrs"]["type"] == "range", alvo
-        assert len(numeros) == 1 and _descendentes(barra).index(numeros[0]) > \
-            _descendentes(barra).index(entradas[0]), f"{alvo}: o número fica à direita da barra"
+        assert (len(numeros) == 1 and _descendentes(barra).index(numeros[0]) > \
+            _descendentes(barra).index(entradas[0]))
     barra_4 = _filho(cartoes["ap-4"], "mj-ap-barra")
     assert barra_4 is not None
     entrada = next(d for d in _descendentes(barra_4) if d["tag"] == "input")["attrs"]
     assert (entrada["value"], entrada["min"], entrada["max"]) == ("80", "0", "100")
     assert entrada["data-gesto"] == exp.GESTO_DE_SOLTAR_A_BARRA
     assert entrada["data-hef-vivo"] == exp.GESTO_DA_BARRA_VIVA
-    assert entrada["data-v"] == "toque:teto:ap-4", "a barra leva o aparelho do cartão"
+    assert entrada["data-v"] == "toque:teto:ap-4"
     numero = next(d for d in _descendentes(barra_4) if d["tag"] == "b")
-    assert numero["texto"] == "16/20", "o número (degrau) ao lado"
+    assert numero["texto"] == "16/20"
 
 
-def test_sem_a_barra_declarada_ou_sem_o_valor_nada_muda() -> None:
+def test_sem_a_barra_declarada_ou_sem_o_valor_nada_muda():
     sem_barra = exp.aparelhos_geridos_html(_gestao(None, COM_O_TETO))
     assert "mj-ap-barra" not in sem_barra and 'type="range"' not in sem_barra
     sem_valor = exp.aparelhos_geridos_html(_gestao(BARRA, APARELHOS))
-    assert "mj-ap-barra" not in sem_valor, "a janela inventou um valor que a extensão não publicou"
+    assert "mj-ap-barra" not in sem_valor
     assert sem_barra == sem_valor
 
 
-def test_com_a_chave_desligada_a_barra_fica_a_vista_e_parada() -> None:
+def test_com_a_chave_desligada_a_barra_fica_a_vista_e_parada():
     html = exp.aparelhos_geridos_html(_gestao(BARRA, COM_O_TETO, desligada=True))
     assert html.count('class="mj-ap-barra"') == 4
     assert exp.GESTO_DA_BARRA_VIVA not in html and exp.GESTO_DE_SOLTAR_A_BARRA not in html
     assert html.count('type="range"') == html.count(" disabled aria-disabled") == 4
 
 
-def test_os_gestos_da_barra_sao_da_aba_e_o_vivo_nao_grava() -> None:
+def test_os_gestos_da_barra_sao_da_aba_e_o_vivo_nao_grava():
     for gesto in (exp.GESTO_DA_BARRA_VIVA, exp.GESTO_DE_SOLTAR_A_BARRA):
-        assert pacotes.gesto_da_pagina("07-lancadores.html", gesto) is not None, gesto
+        assert pacotes.gesto_da_pagina("07-lancadores.html", gesto) is not None
     grava = (pacotes.GESTOS_QUE_MEXEM.get(("07-lancadores.html", exp.GESTO_DA_BARRA_VIVA))
              or pacotes.GESTOS_QUE_MEXEM.get(("*", exp.GESTO_DA_BARRA_VIVA)))
-    assert not grava, "o gesto vivo declara gravação e o piloto o recusa"
+    assert not grava
 
 
-def test_o_ipc_leva_a_barra_na_faixa_com_o_soltou(lar: Any) -> None:
+def test_o_ipc_leva_a_barra_na_faixa_com_o_soltou(lar):
     _instalada(lar, **_com_a_barra())
-    levadas: list[tuple[Any, ...]] = []
+    levadas = []
 
-    def barra(mod: str, barra_id: str, alvo: str, valor: float, *, soltou: bool) -> bool:
+    def barra(mod, barra_id, alvo, valor, *, soltou):
         levadas.append((mod, barra_id, alvo, valor, soltou))
         return True
 
     servico = _servico(SimpleNamespace(lugares=lar, porta=SimpleNamespace(barra=barra)))
 
-    def pedir(**params: Any) -> Any:
+    def pedir(**params):
         return asyncio.run(IpcHandlersMixin._handle_mods_acao(servico, {"mod": "toque", **params}))
 
     assert pedir(acao="teto", alvo="ap-1", valor=35, soltou=False) == {"enviada": True}
@@ -19871,9 +18929,8 @@ def test_o_ipc_leva_a_barra_na_faixa_com_o_soltou(lar: Any) -> None:
                        ("toque", "teto", "ap-1", 40.0, True)]
 
 
-def test_o_arrastar_sai_no_compasso_e_o_soltar_na_hora_so_a_dona(
-        curto: pathlib.Path) -> None:
-    async def corrida() -> tuple[list[dict[str, Any]], bool]:
+def test_o_arrastar_sai_no_compasso_e_o_soltar_na_hora_so_a_dona(curto):
+    async def corrida():
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         b = await _entrar(curto, "ficha-b", {"ligado": True})
@@ -19896,56 +18953,51 @@ def test_o_arrastar_sai_no_compasso_e_o_soltar_na_hora_so_a_dona(
             await porta.parar()
 
     chegaram, vazou = asyncio.run(corrida())
-    assert not vazou, "a outra extensão recebeu a barra"
+    assert not vazou
     assert {c["nome"] for c in chegaram} == {"extensao.acao"}
-    assert 3 <= len(chegaram) <= 12, f"{len(chegaram)} eventos em meio segundo de arrastar"
-    ultimo = {"mod": "acessorios", "acao": "teto", "alvo": "ap-1",
-              "valor": 33, "soltou": True}
-    assert chegaram[-1]["dados"] == ultimo, "o soltar sai por último"
+    assert 3 <= len(chegaram) <= 12
+    ultimo = {"mod": "acessorios", "acao": "teto", "alvo": "ap-1", "valor": 33, "soltou": True}
+    assert chegaram[-1]["dados"] == ultimo
     assert all(c["dados"]["soltou"] is False for c in chegaram[:-1])
-    assert 32 not in [c["dados"]["valor"] for c in chegaram], \
-        "o arrastar que esperava o compasso saiu depois do soltar"
+    assert 32 not in [c["dados"]["valor"] for c in chegaram]
 
 
-def test_a_janela_arrasta_vivo_solta_e_mostra_o_que_a_extensao_publica(
-        barras: Any, ctx: Any) -> None:
+def test_a_janela_arrasta_vivo_solta_e_mostra_o_que_a_extensao_publica(barras, ctx):
     a07, instalar, abrir = barras
     instalar(**_com_a_barra())
     ponte = _PonteE4(VIVO_COM_O_TETO)
     html = abrir(ponte)["blocos"]["#mod-janela"]
     assert 'data-v="toque:teto:ap-2"' in html and 'value="40"' in html
 
-    def arrastar(valor: int, carimbo: float) -> Any:
+    def arrastar(valor, carimbo):
         return a07.arrastar_a_barra_do_aparelho(
             ctx, {"v": "toque:teto:ap-2", "valor": str(valor), "carimbo": str(carimbo),
                   "evento": "input"}, ponte)
 
-    assert arrastar(55, 100.0) == {}, "o gesto vivo pintou"
+    assert arrastar(55, 100.0) == {}
     assert arrastar(50, 99.0) == {}
     assert arrastar(60, 101.0) == {}
     a07._AGORA.ler("toque", ponte)
-    assert "#mod-aparelhos" not in a07._com_os_aparelhos({"blocos": {}})["blocos"], \
-        "o tique trocou a barra sob o dedo"
-    assert a07.soltar_a_barra_do_aparelho(
+    assert "#mod-aparelhos" not in a07._com_os_aparelhos({"blocos": {}})["blocos"]
+    assert (a07.soltar_a_barra_do_aparelho(
         ctx, {"v": "toque:teto:ap-2", "valor": "60", "carimbo": "102", "evento": "click"},
-        ponte) is None, "o clique na barra não é o soltar"
+        ponte) is None)
     a07.soltar_a_barra_do_aparelho(
         ctx, {"v": "toque:teto:ap-2", "valor": "60", "carimbo": "103", "evento": "change"}, ponte)
     feitas = [(p["valor"], p["soltou"]) for m, p in ponte.chamadas
               if m == "mods.acao" and p.get("acao") == "teto"]
-    assert feitas == [(55, False), (60, False), (60, True)], feitas
+    assert feitas == [(55, False), (60, False), (60, True)]
     a07._AGORA.ler("toque", ponte)
     bloco = a07._com_os_aparelhos({"blocos": {}})["blocos"]["#mod-aparelhos"]
-    assert 'value="60"' in _cartao(bloco, "ap-2"), \
-        "a barra voltou ao valor de antes enquanto a extensão gravava"
+    assert 'value="60"' in _cartao(bloco, "ap-2")
     ponte.estado = {**VIVO_COM_O_TETO, "serie": 2, "aparelhos": [
         {**ap, "barra": 55} if ap["id"] == "ap-2" else ap for ap in COM_O_TETO]}
     a07._AGORA.ler("toque", ponte)
     bloco = a07._com_os_aparelhos({"blocos": {}})["blocos"]["#mod-aparelhos"]
-    assert 'value="55"' in _cartao(bloco, "ap-2"), "a barra mostra o que a extensão publica"
+    assert 'value="55"' in _cartao(bloco, "ap-2")
 
 
-def test_o_soltar_que_nao_chega_devolve_a_barra_ao_que_vale(barras: Any, ctx: Any) -> None:
+def test_o_soltar_que_nao_chega_devolve_a_barra_ao_que_vale(barras, ctx):
     a07, instalar, abrir = barras
     instalar(**_com_a_barra())
     ponte = _PonteE4(VIVO_COM_O_TETO, rodando=False)
@@ -19958,8 +19010,8 @@ def test_o_soltar_que_nao_chega_devolve_a_barra_ao_que_vale(barras: Any, ctx: An
             ponte)
     a07._AGORA.ler("toque", ponte)
     depois = a07._com_os_aparelhos({"blocos": {}})["blocos"]["#mod-aparelhos"]
-    assert 'value="40"' in _cartao(depois, "ap-2"), "a barra ficou no valor que não valeu"
-    assert depois != antes, "a barra não se repinta, e a tela segue no valor arrastado"
+    assert 'value="40"' in _cartao(depois, "ap-2")
+    assert depois != antes
 
 
 FORCA_E64 = {"id": "forca", "rotulo": "Força", "tipo": "deslizante",
@@ -19967,27 +19019,26 @@ FORCA_E64 = {"id": "forca", "rotulo": "Força", "tipo": "deslizante",
          "passo": 1, "padrao": 50, "unidade": "%"}
 
 
-def _com_o_deslizante() -> dict[str, Any]:
+def _com_o_deslizante():
     pecas = _pecas()
     pecas["opcoes"].append(dict(FORCA_E64))
     return pecas
 
 
-def test_o_deslizante_arrasta_vivo_e_solta_gravando() -> None:
+def test_o_deslizante_arrasta_vivo_e_solta_gravando():
     opcao = exp.OpcaoDaJanela(mod="toque", id="forca", rotulo="Força", tipo="deslizante",
                               valor=40, minimo=0, maximo=100, passo=1)
     html = exp._controle_da_opcao(opcao)
-    assert f'data-hef-vivo="{exp.GESTO_DA_OPCAO_VIVA}"' in html, "o arrastar não sai vivo"
-    assert 'data-gesto="guardar-opcao-da-modificacao"' in html, "o soltar parou de gravar"
+    assert f'data-hef-vivo="{exp.GESTO_DA_OPCAO_VIVA}"' in html
+    assert 'data-gesto="guardar-opcao-da-modificacao"' in html
     assert pacotes.gesto_da_pagina("07-lancadores.html", exp.GESTO_DA_OPCAO_VIVA) is not None
     grava = (pacotes.GESTOS_QUE_MEXEM.get(("07-lancadores.html", exp.GESTO_DA_OPCAO_VIVA))
              or pacotes.GESTOS_QUE_MEXEM.get(("*", exp.GESTO_DA_OPCAO_VIVA)))
-    assert not grava, "o gesto vivo declara gravação e o piloto o recusa"
+    assert not grava
 
 
-def test_arrastar_um_segundo_sai_em_no_maximo_vinte_so_a_dona(
-        curto: pathlib.Path) -> None:
-    async def corrida() -> list[dict[str, Any]]:
+def test_arrastar_um_segundo_sai_em_no_maximo_vinte_so_a_dona(curto):
+    async def corrida():
         porta = await _porta(curto, EventBus())
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         b = await _entrar(curto, "ficha-b", {"ligado": True})
@@ -20000,7 +19051,7 @@ def test_arrastar_um_segundo_sai_em_no_maximo_vinte_so_a_dona(
             while (evento := await asyncio.to_thread(a.esperar_evento, 0.2)) is not None:
                 chegaram.append(evento["params"])
             vazou = await asyncio.to_thread(b.esperar_evento, 0.2)
-            assert vazou is None, f"a outra extensão recebeu o arrastar: {vazou}"
+            assert vazou is None
             assert porta.opcao_viva("ninguem", "forca", 3) is False
             return chegaram
         finally:
@@ -20010,25 +19061,24 @@ def test_arrastar_um_segundo_sai_em_no_maximo_vinte_so_a_dona(
 
     chegaram = asyncio.run(corrida())
     assert {c["nome"] for c in chegaram} == {"extensao.opcao"}
-    assert 5 <= len(chegaram) <= 21, f"{len(chegaram)} eventos num segundo de arrastar"
+    assert 5 <= len(chegaram) <= 21
     assert chegaram[-1]["dados"] == {"mod": "acessorios", "id": "forca", "valor": 59}
     valores = [c["dados"]["valor"] for c in chegaram]
-    assert valores == sorted(valores) and valores[0] > 0, valores
+    assert valores == sorted(valores) and valores[0] > 0
 
 
-def test_o_ipc_so_leva_o_deslizante_declarado_e_na_faixa(lar: Any) -> None:
+def test_o_ipc_so_leva_o_deslizante_declarado_e_na_faixa(lar):
     _instalada(lar, **_com_o_deslizante())
-    arrastou: list[tuple[Any, ...]] = []
+    arrastou = []
 
-    def opcao_viva(mod: str, i: str, v: float) -> bool:
+    def opcao_viva(mod, i, v):
         arrastou.append((mod, i, v))
         return True
 
-    from types import SimpleNamespace
 
     servico = _servico(SimpleNamespace(lugares=lar, porta=SimpleNamespace(opcao_viva=opcao_viva)))
 
-    def arrastar(**params: Any) -> Any:
+    def arrastar(**params):
         return asyncio.run(IpcHandlersMixin._handle_mods_opcao(servico, {"mod": "toque", **params}))
 
     assert arrastar(id="forca", valor=4) == {"enviado": True}
@@ -20044,17 +19094,17 @@ def test_o_ipc_so_leva_o_deslizante_declarado_e_na_faixa(lar: Any) -> None:
     assert sem == {"enviado": False}
 
 
-def test_o_arrastar_fora_de_ordem_e_depois_do_soltar_cai(janela: Any, ctx: Any) -> None:
+def test_o_arrastar_fora_de_ordem_e_depois_do_soltar_cai(janela, ctx):
     a07, instalar, abrir = janela
     instalar(**_com_o_deslizante())
     ponte = _PonteE4(VIVO)
     abrir(ponte)
 
-    def arrastar(valor: int, carimbo: float) -> None:
+    def arrastar(valor, carimbo):
         resposta = a07.arrastar_a_opcao_da_modificacao(
             ctx, {"v": "toque:forca", "valor": str(valor), "carimbo": str(carimbo),
                   "evento": "input"}, ponte)
-        assert resposta == {}, "o gesto vivo pintou"
+        assert resposta == {}
 
     arrastar(30, 100.0)
     arrastar(10, 99.0)
@@ -20063,7 +19113,7 @@ def test_o_arrastar_fora_de_ordem_e_depois_do_soltar_cai(janela: Any, ctx: Any) 
         ctx, {"v": "toque:forca", "valor": "4", "carimbo": "120", "evento": "change"}, ponte)
     arrastar(90, 110.0)
     feitas = [p["valor"] for m, p in ponte.chamadas if m == "mods.opcao"]
-    assert feitas == [30, 4], feitas
+    assert feitas == [30, 4]
 
 
 P1_E65 = "aabbcc000001"
@@ -20085,15 +19135,15 @@ PADRAO = Opcoes()
 
 
 class Relogio:
-    def __init__(self) -> None:
+    def __init__(self):
         self.t = 1000.0
 
-    def __call__(self) -> float:
+    def __call__(self):
         return self.t
 
 
 class Cena:
-    def __init__(self, opcoes: Opcoes | None = PADRAO) -> None:
+    def __init__(self, opcoes=PADRAO):
         self.relogio = Relogio()
         self.opcoes = opcoes
         self.saiu: list[tuple[str | None, str, float]] = []
@@ -20105,32 +19155,26 @@ class Cena:
             relogio=self.relogio,
         )
 
-    def _steam(self) -> None:
+    def _steam(self):
         self.steam += 1
 
-    def tique(
-        self, botoes: tuple[str, ...] = (), l2: int = 0, r2: int = 0, *, de: str = P1_E65,
-        dt: float = 1 / 60,
-    ) -> str | None:
+    def tique(self, botoes=(), l2=0, r2=0, *, de=P1_E65, dt=1 / 60):
         self.relogio.t += dt
         return self.mgr.observe(botoes, now=self.relogio.t, de=de, gatilhos=(l2, r2))
 
-    def segura(
-        self, segundos: float, botoes: tuple[str, ...] = (), l2: int = 0, r2: int = 0,
-        *, de: str = P1_E65,
-    ) -> None:
+    def segura(self, segundos, botoes=(), l2=0, r2=0, *, de=P1_E65):
         for _ in range(max(1, round(segundos * 60))):
             self.tique(botoes, l2, r2, de=de)
 
-    def solta(self, segundos: float = 0.1, *, de: str = P1_E65) -> None:
+    def solta(self, segundos=0.1, *, de=P1_E65):
         self.segura(segundos, de=de)
 
     @property
-    def gestos(self) -> list[str]:
+    def gestos(self):
         return [g for _de, g, _v in self.saiu]
 
 
-def test_ps_mais_r2_de_80_ms_publica_um_sobe() -> None:
+def test_ps_mais_r2_de_80_ms_publica_um_sobe():
     cena = Cena()
     cena.solta()
     cena.segura(0.08, PS_R2, r2=255)
@@ -20139,56 +19183,56 @@ def test_ps_mais_r2_de_80_ms_publica_um_sobe() -> None:
     assert cena.saiu[0][0] == P1_E65
 
 
-def test_r2_segurado_repete_o_sobe_a_cada_300_ms_depois_de_500() -> None:
+def test_r2_segurado_repete_o_sobe_a_cada_300_ms_depois_de_500():
     cena = Cena()
     cena.solta()
     cena.segura(2.0, PS_R2, r2=255)
     cena.solta()
     assert set(cena.gestos) == {"sobe"}
-    assert 6 <= len(cena.gestos) <= 8, f"o primeiro e uma repetição a cada 0,3 s: {cena.gestos}"
+    assert 6 <= len(cena.gestos) <= 8
     cena2 = Cena()
     cena2.solta()
-    instantes: list[float] = []
+    instantes = []
     for _ in range(round(2.0 * 60)):
         antes = len(cena2.saiu)
         cena2.tique(PS_R2, r2=255)
         if len(cena2.saiu) > antes:
             instantes.append(cena2.relogio.t)
     folgas = [b - a for a, b in pairwise(instantes)]
-    assert folgas[0] >= 0.49, "a primeira repetição só depois de 0,5 s"
-    assert all(0.28 <= f <= 0.36 for f in folgas[1:]), folgas
+    assert folgas[0] >= 0.49
+    assert all(0.28 <= f <= 0.36 for f in folgas[1:])
 
 
-def test_o_l2_que_vai_ao_fundo_para_na_hora_e_nenhum_desce_sai() -> None:
+def test_o_l2_que_vai_ao_fundo_para_na_hora_e_nenhum_desce_sai():
     cena = Cena()
     cena.solta()
     for cru in (60, 120, 200, 229):
         cena.tique(("ps", "l2_btn"), l2=cru)
-        assert cena.gestos == [], "abaixo do limiar nada saiu ainda"
+        assert cena.gestos == []
     cena.tique(("ps", "l2_btn"), l2=FUNDO)
-    assert cena.gestos == ["para"], "o para sai ao cruzar, sem esperar soltar"
+    assert cena.gestos == ["para"]
     cena.segura(0.3, ("ps", "l2_btn"), l2=255)
     cena.solta()
-    assert cena.gestos == ["para"], "soltar depois do fundo não desce nada"
+    assert cena.gestos == ["para"]
 
 
-def test_o_l2_leve_solto_desce_um_degrau() -> None:
+def test_o_l2_leve_solto_desce_um_degrau():
     cena = Cena()
     cena.solta()
     cena.segura(0.2, ("ps", "l2_btn"), l2=META)
-    assert cena.gestos == [], "o desce só sai ao soltar: o freio do fundo ainda pode vir"
+    assert cena.gestos == []
     cena.solta()
     assert cena.gestos == ["desce"]
 
 
-def test_o_limiar_do_fundo_e_configuravel() -> None:
+def test_o_limiar_do_fundo_e_configuravel():
     cena = Cena(Opcoes.de({"limiar_fundo": 60}))
     cena.solta()
     cena.segura(0.1, ("ps", "l2_btn"), l2=170)
     assert cena.gestos == ["para"]
 
 
-def test_o_segundo_ps_r2_em_350_ms_vira_surto_e_depois_volta_ao_sobe() -> None:
+def test_o_segundo_ps_r2_em_350_ms_vira_surto_e_depois_volta_ao_sobe():
     cena = Cena()
     cena.solta()
     cena.segura(0.05, PS_R2, r2=255)
@@ -20201,7 +19245,7 @@ def test_o_segundo_ps_r2_em_350_ms_vira_surto_e_depois_volta_ao_sobe() -> None:
     assert cena.gestos == ["sobe", "surto", "sobe"]
 
 
-def test_r1_e_l1_trocam_o_perfil() -> None:
+def test_r1_e_l1_trocam_o_perfil():
     cena = Cena()
     cena.solta()
     cena.segura(0.1, ("ps", "r1"))
@@ -20210,7 +19254,7 @@ def test_r1_e_l1_trocam_o_perfil() -> None:
     assert cena.gestos == ["perfil_seguinte", "perfil_anterior"]
 
 
-def test_sem_o_ps_o_r2_e_o_do_jogo() -> None:
+def test_sem_o_ps_o_r2_e_o_do_jogo():
     cena = Cena()
     cena.solta()
     cena.segura(1.0, ("r2_btn",), r2=255)
@@ -20219,7 +19263,7 @@ def test_sem_o_ps_o_r2_e_o_do_jogo() -> None:
     assert cena.mgr.eixos_do_gesto({"r2_btn"}, (0, 255), de=P1_E65) == frozenset()
 
 
-def test_o_r2_apertado_muito_antes_do_ps_nao_entra_no_gesto() -> None:
+def test_o_r2_apertado_muito_antes_do_ps_nao_entra_no_gesto():
     cena = Cena()
     cena.solta()
     cena.segura(0.5, ("r2_btn",), r2=255)
@@ -20228,7 +19272,7 @@ def test_o_r2_apertado_muito_antes_do_ps_nao_entra_no_gesto() -> None:
     assert cena.mgr.eixos_do_gesto(PS_R2, (0, 255), de=P1_E65) == frozenset()
 
 
-def test_o_r2_um_instante_antes_do_ps_ainda_e_o_gesto() -> None:
+def test_o_r2_um_instante_antes_do_ps_ainda_e_o_gesto():
     cena = Cena()
     cena.solta()
     cena.segura(0.03, ("r2_btn",), r2=255)
@@ -20236,7 +19280,7 @@ def test_o_r2_um_instante_antes_do_ps_ainda_e_o_gesto() -> None:
     assert cena.gestos == ["sobe"]
 
 
-def test_o_r2_lido_pelo_eixo_nao_vira_rajada_quando_o_calar_dos_botoes_le_sem_a_pressao() -> None:
+def test_o_r2_lido_pelo_eixo_nao_vira_rajada_quando_o_calar_dos_botoes_le_sem_a_pressao():
     cena = Cena()
     cena.solta()
     for _ in range(round(1.0 * 60)):
@@ -20245,11 +19289,11 @@ def test_o_r2_lido_pelo_eixo_nao_vira_rajada_quando_o_calar_dos_botoes_le_sem_a_
         cena.mgr.observe(("ps",), now=t, de=P1_E65, gatilhos=(0, 100))
         cena.mgr.combo_buttons_active({"ps"}, de=P1_E65, now=t)
         cena.mgr.eixos_do_gesto({"ps"}, (0, 100), de=P1_E65, now=t)
-    assert set(cena.gestos) == {"sobe"}, cena.gestos
-    assert len(cena.gestos) == 3, f"o primeiro e as repetições de 0,5 s e 0,8 s: {cena.gestos}"
+    assert set(cena.gestos) == {"sobe"}
+    assert len(cena.gestos) == 3
 
 
-def test_modificacao_desligada_nao_publica_nada_e_o_r2_chega_como_hoje() -> None:
+def test_modificacao_desligada_nao_publica_nada_e_o_r2_chega_como_hoje():
     cena = Cena(opcoes=None)
     cena.solta()
     cena.segura(1.0, PS_R2, r2=255)
@@ -20258,7 +19302,7 @@ def test_modificacao_desligada_nao_publica_nada_e_o_r2_chega_como_hoje() -> None
     assert cena.mgr.eixos_do_gesto(PS_R2, (0, 255), de=P1_E65) == frozenset()
 
 
-def test_o_gesto_do_p2_sai_com_o_uniq_do_p2_e_nao_cala_o_p1() -> None:
+def test_o_gesto_do_p2_sai_com_o_uniq_do_p2_e_nao_cala_o_p1():
     cena = Cena()
     cena.solta(de=P1_E65)
     cena.solta(de=P2_E65)
@@ -20268,25 +19312,25 @@ def test_o_gesto_do_p2_sai_com_o_uniq_do_p2_e_nao_cala_o_p1() -> None:
     assert cena.mgr.eixos_do_gesto(PS_R2, (0, 255), de=P2_E65) == {"r2"}
 
 
-def test_o_acelerador_publica_a_pressao_do_r2_ate_20_por_segundo() -> None:
+def test_o_acelerador_publica_a_pressao_do_r2_ate_20_por_segundo():
     cena = Cena(Opcoes(acelerador=True))
     cena.solta()
     for passo in range(120):
         cena.tique(PS_R2, r2=min(255, 20 + passo * 2))
     ao_vivo = [v for _de, g, v in cena.saiu if g == "nivel_ao_vivo"]
     assert "sobe" not in cena.gestos
-    assert 20 <= len(ao_vivo) <= 41, f"no máximo 20 por segundo: {len(ao_vivo)}"
+    assert 20 <= len(ao_vivo) <= 41
     assert ao_vivo == sorted(ao_vivo) and ao_vivo[-1] > 0.9
     cena.solta()
-    assert cena.saiu[-1][1:] == ("nivel_ao_vivo", 0.0), "soltar zera o nível"
+    assert cena.saiu[-1][1:] == ("nivel_ao_vivo", 0.0)
 
 
-def _toque_do_ps(cena: Cena, segundos: float = 0.05) -> None:
+def _toque_do_ps(cena, segundos=0.05):
     cena.segura(segundos, ("ps",))
     cena.solta(0.05)
 
 
-def test_camada_desligada_o_ps_sozinho_abre_a_steam_sem_atraso() -> None:
+def test_camada_desligada_o_ps_sozinho_abre_a_steam_sem_atraso():
     cena = Cena(Opcoes(camada=False))
     cena.solta()
     cena.segura(0.1, ("ps",))
@@ -20295,18 +19339,18 @@ def test_camada_desligada_o_ps_sozinho_abre_a_steam_sem_atraso() -> None:
     assert cena.steam == 1
 
 
-def test_camada_ligada_o_ps_sozinho_espera_400_ms_antes_de_abrir_a_steam() -> None:
+def test_camada_ligada_o_ps_sozinho_espera_400_ms_antes_de_abrir_a_steam():
     cena = Cena(Opcoes(camada=True))
     cena.solta()
     cena.segura(0.1, ("ps",))
     cena.solta(0.3)
-    assert cena.steam == 0, "ainda esperando um segundo toque"
+    assert cena.steam == 0
     cena.solta(0.2)
     assert cena.steam == 1
     assert cena.gestos == []
 
 
-def test_o_ps_duplo_liga_a_camada_e_nao_abre_a_steam() -> None:
+def test_o_ps_duplo_liga_a_camada_e_nao_abre_a_steam():
     cena = Cena(Opcoes(camada=True))
     cena.solta()
     _toque_do_ps(cena)
@@ -20317,7 +19361,7 @@ def test_o_ps_duplo_liga_a_camada_e_nao_abre_a_steam() -> None:
     assert cena.mgr._gestos is not None and cena.mgr._gestos.camada_ligada(P1_E65)
 
 
-def test_na_camada_o_r2_sozinho_sobe_e_nao_chega_ao_jogo() -> None:
+def test_na_camada_o_r2_sozinho_sobe_e_nao_chega_ao_jogo():
     cena = Cena(Opcoes(camada=True))
     cena.solta()
     _toque_do_ps(cena)
@@ -20331,7 +19375,7 @@ def test_na_camada_o_r2_sozinho_sobe_e_nao_chega_ao_jogo() -> None:
     assert cena.gestos[-1] == "perfil_seguinte"
 
 
-def test_a_camada_desliga_com_outro_ps_duplo() -> None:
+def test_a_camada_desliga_com_outro_ps_duplo():
     cena = Cena(Opcoes(camada=True))
     cena.solta()
     for _ in range(2):
@@ -20343,10 +19387,10 @@ def test_a_camada_desliga_com_outro_ps_duplo() -> None:
     assert [(g, v) for _de, g, v in cena.saiu] == [("camada", 1), ("camada", 0)]
     assert cena.steam == 0
     cena.segura(0.1, ("r2_btn",), r2=255)
-    assert cena.gestos == ["camada", "camada"], "desligada, o R2 volta ao jogo"
+    assert cena.gestos == ["camada", "camada"]
 
 
-def test_a_camada_desliga_sozinha_em_6_s_sem_gesto_e_o_ate_eu_desligar_fica() -> None:
+def test_a_camada_desliga_sozinha_em_6_s_sem_gesto_e_o_ate_eu_desligar_fica():
     curta = Cena(Opcoes(camada=True, camada_s=6))
     longa = Cena(Opcoes(camada=True, camada_s=0))
     for cena in (curta, longa):
@@ -20355,12 +19399,12 @@ def test_a_camada_desliga_sozinha_em_6_s_sem_gesto_e_o_ate_eu_desligar_fica() ->
         _toque_do_ps(cena)
         cena.solta(7.0)
         cena.segura(0.1, ("r2_btn",), r2=255)
-    assert curta.gestos == ["camada", "camada"], "passados 6 s sem gesto, o R2 sozinho é do jogo"
+    assert curta.gestos == ["camada", "camada"]
     assert [(g, v) for _de, g, v in curta.saiu] == [("camada", 1), ("camada", 0)]
-    assert longa.gestos == ["camada", "sobe"], "«até eu desligar» não vence por tempo"
+    assert longa.gestos == ["camada", "sobe"]
 
 
-def test_a_camada_do_p1_nao_muda_os_botoes_do_p2() -> None:
+def test_a_camada_do_p1_nao_muda_os_botoes_do_p2():
     cena = Cena(Opcoes(camada=True))
     cena.solta(de=P1_E65)
     cena.solta(de=P2_E65)
@@ -20373,7 +19417,7 @@ def test_a_camada_do_p1_nao_muda_os_botoes_do_p2() -> None:
     assert [g for de, g, _v in cena.saiu if de == P2_E65] == []
 
 
-def test_lado_unico_r2_sobe_r1_desce_e_segurado_para() -> None:
+def test_lado_unico_r2_sobe_r1_desce_e_segurado_para():
     cena = Cena(Opcoes(lado_unico=True))
     cena.solta()
     cena.segura(0.1, PS_R2, r2=255)
@@ -20383,10 +19427,10 @@ def test_lado_unico_r2_sobe_r1_desce_e_segurado_para() -> None:
     assert cena.gestos == ["sobe", "desce"]
     cena.segura(0.9, ("ps", "r1"))
     cena.solta()
-    assert cena.gestos == ["sobe", "desce", "para"], "R1 segurado 0,6 s para e não desce"
+    assert cena.gestos == ["sobe", "desce", "para"]
 
 
-def test_lado_unico_troca_o_perfil_no_direcional() -> None:
+def test_lado_unico_troca_o_perfil_no_direcional():
     cena = Cena(Opcoes(lado_unico=True))
     cena.solta()
     cena.segura(0.1, ("ps", "dpad_right"))
@@ -20397,7 +19441,7 @@ def test_lado_unico_troca_o_perfil_no_direcional() -> None:
         {"ps", "dpad_left"}, de=P1_E65, gatilhos=(0, 0))
 
 
-def test_o_ps_que_fez_gesto_nao_abre_a_steam_ao_soltar() -> None:
+def test_o_ps_que_fez_gesto_nao_abre_a_steam_ao_soltar():
     cena = Cena()
     cena.solta()
     cena.segura(0.1, PS_R2, r2=255)
@@ -20409,21 +19453,21 @@ def test_o_ps_que_fez_gesto_nao_abre_a_steam_ao_soltar() -> None:
 
 
 class _No:
-    def __init__(self) -> None:
+    def __init__(self):
         self.teclas: dict[int, int] = {}
         self.eixos: dict[int, list[int]] = {}
 
-    def write(self, tipo: int, codigo: int, valor: int) -> None:
+    def write(self, tipo, codigo, valor):
         if tipo == ecodes.EV_KEY:
             self.teclas[codigo] = valor
         elif tipo == ecodes.EV_ABS:
             self.eixos.setdefault(codigo, []).append(valor)
 
-    def syn(self) -> None:
+    def syn(self):
         pass
 
 
-def _pad() -> tuple[UinputGamepad, _No]:
+def _pad():
     no = _No()
     pad = UinputGamepad(flavor="dualsense")
     pad._device = no
@@ -20434,12 +19478,12 @@ def _pad() -> tuple[UinputGamepad, _No]:
 class _Leitor:
     grab_state = "held"
 
-    def __init__(self) -> None:
+    def __init__(self):
         self.botoes: frozenset[str] = frozenset()
         self.l2 = 0
         self.r2 = 0
 
-    def snapshot(self) -> Any:
+    def snapshot(self):
         return SimpleNamespace(
             lx=128, ly=128, rx=128, ry=128, l2_raw=self.l2, r2_raw=self.r2,
             buttons_pressed=self.botoes,
@@ -20447,7 +19491,7 @@ class _Leitor:
 
 
 class _MesaE65:
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, opcoes: Opcoes | None = PADRAO) -> None:
+    def __init__(self, monkeypatch, opcoes=PADRAO):
         monkeypatch.setattr(gp, "_reconciliar_launch", lambda d: None)
         monkeypatch.setattr(gp, "_avisar_troca_de_modo", lambda d: None)
         self.cena = Cena(opcoes)
@@ -20469,46 +19513,44 @@ class _MesaE65:
             player_index=2, vpad=self.pad_p2,
         )
 
-    def p1(self, *botoes: str, r2: int = 0, l2: int = 0) -> None:
+    def p1(self, *botoes, r2=0, l2=0):
         self.cena.relogio.t += 1 / 60
         estado = SimpleNamespace(
             raw_lx=128, raw_ly=128, raw_rx=128, raw_ry=128, l2_raw=l2, r2_raw=r2)
         gp.dispatch_gamepad(self.daemon, estado, frozenset(botoes))
 
-    def p2(self, *botoes: str, r2: int = 0, l2: int = 0) -> None:
+    def p2(self, *botoes, r2=0, l2=0):
         self.cena.relogio.t += 1 / 60
         self.leitor_p2.botoes, self.leitor_p2.l2, self.leitor_p2.r2 = frozenset(botoes), l2, r2
         self.coop.forward_all()
 
     @staticmethod
-    def r2_do_jogo(no: _No) -> int:
+    def r2_do_jogo(no):
         return max(no.eixos.get(ecodes.ABS_RZ, [0]))
 
 
-def _tecla(pad: UinputGamepad, no: _No, botao: str) -> bool:
+def _tecla(pad, no, botao):
     codigo = pad._resolve_evdev(botao, ecodes)
     assert codigo is not None, botao
     return no.teclas.get(codigo, 0) == 1
 
 
-def test_durante_ps_r2_o_eixo_e_o_botao_nao_chegam_ao_pad_do_p1_nem_do_p2(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_durante_ps_r2_o_eixo_e_o_botao_nao_chegam_ao_pad_do_p1_nem_do_p2(monkeypatch):
     mesa = _MesaE65(monkeypatch)
     mesa.p1()
     mesa.p2()
     for _ in range(10):
         mesa.p1("ps", "r2_btn", r2=255)
         mesa.p2("ps", "r2_btn", r2=255)
-    assert mesa.r2_do_jogo(mesa.no_p1) == 0, "o R2 do gesto atirou no P1"
-    assert mesa.r2_do_jogo(mesa.no_p2) == 0, "o R2 do gesto atirou no P2"
-    assert "r2_btn" not in mesa.pad_p1._last_buttons, "o botão digital do gesto chegou ao P1"
-    assert "r2_btn" not in mesa.pad_p2._last_buttons, "o botão digital do gesto chegou ao P2"
-    assert _tecla(mesa.pad_p1, mesa.no_p1, "ps"), "o PS sozinho segue como hoje"
-    assert mesa.cena.gestos.count("sobe") >= 2, "um sobe por jogador"
+    assert mesa.r2_do_jogo(mesa.no_p1) == 0
+    assert mesa.r2_do_jogo(mesa.no_p2) == 0
+    assert "r2_btn" not in mesa.pad_p1._last_buttons
+    assert "r2_btn" not in mesa.pad_p2._last_buttons
+    assert _tecla(mesa.pad_p1, mesa.no_p1, "ps")
+    assert mesa.cena.gestos.count("sobe") >= 2
 
 
-def test_o_r2_depois_do_gesto_volta_ao_jogo(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_r2_depois_do_gesto_volta_ao_jogo(monkeypatch):
     mesa = _MesaE65(monkeypatch)
     mesa.p1()
     for _ in range(5):
@@ -20520,9 +19562,7 @@ def test_o_r2_depois_do_gesto_volta_ao_jogo(monkeypatch: pytest.MonkeyPatch) -> 
     assert "r2_btn" in mesa.pad_p1._last_buttons
 
 
-def test_modificacao_desligada_o_r2_chega_ao_pad_como_hoje(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_modificacao_desligada_o_r2_chega_ao_pad_como_hoje(monkeypatch):
     mesa = _MesaE65(monkeypatch, opcoes=None)
     mesa.p1()
     mesa.p2()
@@ -20534,7 +19574,7 @@ def test_modificacao_desligada_o_r2_chega_ao_pad_como_hoje(
     assert mesa.cena.gestos == []
 
 
-def test_o_gesto_do_p2_nao_cala_o_r2_do_p1(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_gesto_do_p2_nao_cala_o_r2_do_p1(monkeypatch):
     mesa = _MesaE65(monkeypatch)
     mesa.p1()
     mesa.p2()
@@ -20545,7 +19585,7 @@ def test_o_gesto_do_p2_nao_cala_o_r2_do_p1(monkeypatch: pytest.MonkeyPatch) -> N
     assert mesa.r2_do_jogo(mesa.no_p2) == 0
 
 
-def test_os_atalhos_leem_a_pressao_do_posto_e_dos_outros() -> None:
+def test_os_atalhos_leem_a_pressao_do_posto_e_dos_outros():
     cena = Cena()
     daemon = SimpleNamespace(
         controller=SimpleNamespace(primary_uniq=P1_E65), _hotkey_manager=cena.mgr)
@@ -20559,12 +19599,12 @@ def test_os_atalhos_leem_a_pressao_do_posto_e_dos_outros() -> None:
     assert cena.gestos == ["sobe"]
 
 
-def _daemon_com_bus(*, nativo: bool = False) -> Any:
+def _daemon_com_bus(*, nativo=False):
     return SimpleNamespace(bus=EventBus(), _native_mode=nativo, identity_registry=None)
 
 
-def _estado_e65(**mais: Any) -> dict[str, Any]:
-    estado: dict[str, Any] = {
+def _estado_e65(**mais):
+    estado = {
         "mod": "exemplos", "ligado": False, "nivel": 0, "perfil": None,
         "aparelhos": ["Exemplo"], "ajustes": {},
     }
@@ -20572,19 +19612,19 @@ def _estado_e65(**mais: Any) -> dict[str, Any]:
     return estado
 
 
-def test_os_gestos_valem_so_com_a_modificacao_e_um_aparelho() -> None:
+def test_os_gestos_valem_so_com_a_modificacao_e_um_aparelho():
     daemon = _daemon_com_bus()
     valem = gestos_dos_acessorios_valem(daemon)
-    assert valem(P1_E65) is None, "sem a modificação, PS + R2 é o que é hoje"
+    assert valem(P1_E65) is None
     daemon.bus.publish(EventTopic.ACESSORIOS_ESTADO, _estado_e65(aparelhos=[]))
-    assert valem(P1_E65) is None, "sem aparelho conectado, também"
+    assert valem(P1_E65) is None
     daemon.bus.publish(EventTopic.ACESSORIOS_ESTADO, _estado_e65())
     assert valem(P1_E65) == Opcoes()
     daemon.bus.publish(EventTopic.ACESSORIOS_ESTADO, _estado_e65(ajustes={"camada": True}))
     assert valem(P1_E65) == Opcoes(camada=True)
 
 
-def test_no_modo_nativo_os_gestos_nascem_desligados() -> None:
+def test_no_modo_nativo_os_gestos_nascem_desligados():
     daemon = _daemon_com_bus(nativo=True)
     daemon.bus.publish(EventTopic.ACESSORIOS_ESTADO, _estado_e65())
     valem = gestos_dos_acessorios_valem(daemon)
@@ -20593,7 +19633,7 @@ def test_no_modo_nativo_os_gestos_nascem_desligados() -> None:
     assert valem(P1_E65) is not None
 
 
-def test_o_gesto_vira_o_evento_com_uniq_jogador_gesto_e_valor_e_nunca_um_botao() -> None:
+def test_o_gesto_vira_o_evento_com_uniq_jogador_gesto_e_valor_e_nunca_um_botao():
     daemon = _daemon_com_bus()
     fila = daemon.bus.subscribe(EventTopic.ACESSORIOS_GESTO)
     dizer_o_gesto_dos_acessorios(daemon)(P2_E65, "sobe", 1)
@@ -20603,7 +19643,7 @@ def test_o_gesto_vira_o_evento_com_uniq_jogador_gesto_e_valor_e_nunca_um_botao()
 
 
 @pytest.fixture
-def curto_e65() -> Iterator[Path]:
+def curto_e65():
     base = "/var/tmp" if os.access("/var/tmp", os.W_OK) else None
     pasta = Path(tempfile.mkdtemp(prefix="hg", dir=base))
     try:
@@ -20612,29 +19652,8 @@ def curto_e65() -> Iterator[Path]:
         shutil.rmtree(pasta, ignore_errors=True)
 
 
-class _ClienteE65:
-    def __init__(self, caminho: Path) -> None:
-        self.sock = socket.socket(socket.AF_UNIX)
-        self.sock.connect(str(caminho))
-        self.arquivo = self.sock.makefile("rb")
-        self.proximo = 0
-
-    def pedir(self, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
-        self.proximo += 1
-        linha = {"jsonrpc": "2.0", "id": self.proximo, "method": metodo, "params": params}
-        self.sock.sendall(json.dumps(linha).encode() + b"\n")
-        while True:
-            resposta: dict[str, Any] = json.loads(self.arquivo.readline())
-            if resposta.get("id") == self.proximo:
-                return resposta
-
-    def fechar(self) -> None:
-        self.arquivo.close()
-        self.sock.close()
-
-
-async def _porta_e65(curto_e65: Path, bus: EventBus, permissoes: list[str]) -> Porta:
-    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+async def _porta_e65(curto_e65, bus, permissoes):
+    async def escritor(metodo, pedido):
         return {"status": "ok"}
 
     porta = Porta(
@@ -20646,13 +19665,11 @@ async def _porta_e65(curto_e65: Path, bus: EventBus, permissoes: list[str]) -> P
     return porta
 
 
-def test_a_porta_recebe_o_estado_dos_acessorios_e_apaga_quando_a_conexao_cai(
-    curto_e65: Path,
-) -> None:
-    async def corrida() -> None:
+def test_a_porta_recebe_o_estado_dos_acessorios_e_apaga_quando_a_conexao_cai(curto_e65):
+    async def corrida():
         bus = EventBus()
         porta = await _porta_e65(curto_e65, bus, ["ler:acessorios.gesto"])
-        cliente = _ClienteE65(curto_e65 / "mods.sock")
+        cliente = _ClienteE10(curto_e65 / "mods.sock")
         try:
             await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha"})
             ok = await asyncio.to_thread(cliente.pedir, "acessorios.estado", {
@@ -20662,7 +19679,7 @@ def test_a_porta_recebe_o_estado_dos_acessorios_e_apaga_quando_a_conexao_cai(
             estado = bus.ultimo(EventTopic.ACESSORIOS_ESTADO)
             assert estado is not None
             assert estado["mod"] == "exemplos" and estado["nivel"] == 4
-            assert estado["ajustes"] == {"camada": True}, "só as opções que o Hefesto lê"
+            assert estado["ajustes"] == {"camada": True}
             ruim = await asyncio.to_thread(
                 cliente.pedir, "acessorios.estado", {"ligado": True, "nivel": 99})
             assert ruim["error"]["code"] == CODE_INVALID_PARAMS
@@ -20672,18 +19689,17 @@ def test_a_porta_recebe_o_estado_dos_acessorios_e_apaga_quando_a_conexao_cai(
             if (bus.ultimo(EventTopic.ACESSORIOS_ESTADO) or {}).get("aparelhos") == []:
                 break
             await asyncio.sleep(0.02)
-        assert (bus.ultimo(EventTopic.ACESSORIOS_ESTADO) or {}).get("aparelhos") == [], (
-            "a conexão caiu: os gestos voltam a ser os de sempre")
+        assert (bus.ultimo(EventTopic.ACESSORIOS_ESTADO) or {}).get("aparelhos") == []
         await porta.parar()
 
     asyncio.run(corrida())
 
 
-def test_o_estado_sem_a_permissao_e_recusado_nomeando_a_permissao(curto_e65: Path) -> None:
-    async def corrida() -> None:
+def test_o_estado_sem_a_permissao_e_recusado_nomeando_a_permissao(curto_e65):
+    async def corrida():
         bus = EventBus()
         porta = await _porta_e65(curto_e65, bus, ["ler:estado"])
-        cliente = _ClienteE65(curto_e65 / "mods.sock")
+        cliente = _ClienteE10(curto_e65 / "mods.sock")
         try:
             await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha"})
             recusa = await asyncio.to_thread(
@@ -20711,8 +19727,8 @@ _FILHO_E65 = textwrap.dedent("""
 """)
 
 
-def _supervisor_e65(bus: EventBus, curto_e65: Path) -> Supervisor:
-    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+def _supervisor_e65(bus, curto_e65):
+    async def escritor(metodo, pedido):
         return None
 
     return Supervisor(
@@ -20720,7 +19736,7 @@ def _supervisor_e65(bus: EventBus, curto_e65: Path) -> Supervisor:
         porta=curto_e65 / "p.sock", procurar_bwrap=False)
 
 
-async def _filho_e65(curto_e65: Path) -> tuple[asyncio.subprocess.Process, Path]:
+async def _filho_e65(curto_e65):
     marca = curto_e65 / "sigterm"
     processo = await asyncio.create_subprocess_exec(
         sys.executable, "-c", _FILHO_E65, str(marca), start_new_session=True)
@@ -20734,20 +19750,18 @@ async def _filho_e65(curto_e65: Path) -> tuple[asyncio.subprocess.Process, Path]
 FOLGA_CONTRA_O_TRAVAMENTO_E65_S = 5.0
 
 
-def test_o_para_sem_ligado_false_em_300_ms_encerra_a_modificacao_pelo_pid(
-    curto_e65: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sigterms: list[float] = []
+def test_o_para_sem_ligado_false_em_300_ms_encerra_a_modificacao_pelo_pid(curto_e65, monkeypatch):
+    sigterms = []
     killpg = os.killpg
 
-    def espiao(grupo: int, sinal: int) -> None:
+    def espiao(grupo, sinal):
         if sinal == signal.SIGTERM:
             sigterms.append(time.monotonic())
         killpg(grupo, sinal)
 
     monkeypatch.setattr(os, "killpg", espiao)
 
-    async def corrida() -> tuple[float, list[float], bool]:
+    async def corrida():
         bus = EventBus()
         sup = _supervisor_e65(bus, curto_e65)
         assert sup.prazo_do_parar_curto_s == 0.3
@@ -20756,7 +19770,7 @@ def test_o_para_sem_ligado_false_em_300_ms_encerra_a_modificacao_pelo_pid(
         bus.publish(EventTopic.ACESSORIOS_ESTADO, _estado_e65(ligado=True))
         fila = bus.subscribe(EventTopic.ACESSORIOS_GESTO)
         ouvinte = asyncio.create_task(sup._ouvir_o_parar(fila))
-        irmao: list[float] = []
+        irmao = []
         asyncio.get_running_loop().call_later(0.3, lambda: irmao.append(time.monotonic()))
         pedido_em = time.monotonic()
         bus.publish(EventTopic.ACESSORIOS_GESTO, {"uniq": P1_E65, "gesto": "para", "valor": 1})
@@ -20775,16 +19789,16 @@ def test_o_para_sem_ligado_false_em_300_ms_encerra_a_modificacao_pelo_pid(
     espera = sigterms[0] - pedido_em
     assert espera >= 0.3, (
         f"D-2112-O-PARAR-CURTO-SE-PROVA-PELA-ESPERA: o SIGTERM saiu {espera:.3f} s depois do para, antes do prazo")
-    assert irmao, "o relógio irmão do mesmo laço não acordou"
+    assert irmao
     atraso = sigterms[0] - irmao[0]
     assert atraso <= 0.3, (
         f"D-2112-O-PARAR-CURTO-SE-PROVA-PELA-ESPERA: o SIGTERM saiu {atraso:.3f} s depois de um relógio de 0,3 s "
         "armado junto no mesmo laço")
-    assert chegou, "o SIGTERM saiu e não chegou à modificação"
+    assert chegou
 
 
-def test_o_para_com_ligado_false_a_tempo_deixa_a_modificacao_viva(curto_e65: Path) -> None:
-    async def corrida() -> tuple[bool, bool]:
+def test_o_para_com_ligado_false_a_tempo_deixa_a_modificacao_viva(curto_e65):
+    async def corrida():
         bus = EventBus()
         sup = _supervisor_e65(bus, curto_e65)
         processo, _marca = await _filho_e65(curto_e65)
@@ -20803,8 +19817,8 @@ def test_o_para_com_ligado_false_a_tempo_deixa_a_modificacao_viva(curto_e65: Pat
     assert not encerrou and viva
 
 
-def test_o_para_de_quem_ja_estava_desligada_nao_mata_ninguem(curto_e65: Path) -> None:
-    async def corrida() -> bool:
+def test_o_para_de_quem_ja_estava_desligada_nao_mata_ninguem(curto_e65):
+    async def corrida():
         bus = EventBus()
         sup = _supervisor_e65(bus, curto_e65)
         bus.publish(EventTopic.ACESSORIOS_ESTADO, _estado_e65(ligado=False))
@@ -20813,8 +19827,8 @@ def test_o_para_de_quem_ja_estava_desligada_nao_mata_ninguem(curto_e65: Path) ->
     assert asyncio.run(corrida()) is False
 
 
-def test_o_sinal_do_filho_e_o_sigterm(curto_e65: Path) -> None:
-    async def corrida() -> bool:
+def test_o_sinal_do_filho_e_o_sigterm(curto_e65):
+    async def corrida():
         processo, marca = await _filho_e65(curto_e65)
         os.killpg(processo.pid, signal.SIGTERM)
         await processo.wait()
@@ -20823,10 +19837,10 @@ def test_o_sinal_do_filho_e_o_sigterm(curto_e65: Path) -> None:
     assert asyncio.run(corrida())
 
 
-def _permissao_por_metodo(arquivo: str, titulo: str, coluna: int) -> dict[str, str]:
+def _permissao_por_metodo(arquivo, titulo, coluna):
     texto = (Path(__file__).resolve().parents[2] / arquivo).read_text(encoding="utf-8")
     secao = texto.split(f"\n## {titulo}\n", 1)[1].split("\n## ", 1)[0]
-    achados: dict[str, str] = {}
+    achados = {}
     for linha in secao.splitlines():
         celulas = [c.strip() for c in re.split(r"(?<!\\)\|", linha)[1:]]
         metodo = re.fullmatch(r"`([a-z_]+\.[a-z_]+)`", celulas[coluna]) if celulas[2:] else None
@@ -20835,20 +19849,18 @@ def _permissao_por_metodo(arquivo: str, titulo: str, coluna: int) -> dict[str, s
     return achados
 
 
-def _metodos_da_tabela_do_contrato() -> set[str]:
+def _metodos_da_tabela_do_contrato():
     return set(_permissao_por_metodo("docs/protocol/porta-das-modificacoes.md", "Os métodos", 0))
 
 
-def _frases_do_despacho(metodos: set[str], tmp: Path) -> dict[str, tuple[str, str]]:
-    from hefesto_dualsense4unix.mods.porta import _Conexao
-
-    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
+def _frases_do_despacho(metodos, tmp):
+    async def escritor(metodo, pedido):
         return {"status": "ok"}
 
-    async def corrida() -> dict[str, tuple[str, str]]:
+    async def corrida():
         porta = Porta(tmp / "m.sock", EventBus(), escritor=escritor,
                       o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None)
-        frases: dict[str, tuple[str, str]] = {}
+        frases = {}
         for metodo in sorted(metodos):
             cru = json.dumps({"jsonrpc": "2.0", "id": 1, "method": metodo,
                               "params": {}}).encode("utf-8")
@@ -20863,9 +19875,7 @@ def _frases_do_despacho(metodos: set[str], tmp: Path) -> dict[str, tuple[str, st
     return asyncio.run(corrida())
 
 
-def test_a_lista_fechada_e_o_que_o_despacho_atende(tmp_path: Path) -> None:
-    from hefesto_dualsense4unix.mods.porta import METODOS_DA_PORTA
-
+def test_a_lista_fechada_e_o_que_o_despacho_atende(tmp_path):
     inventado = "metodo.inventado"
     frases = _frases_do_despacho({*METODOS_DA_PORTA, inventado}, tmp_path)
     nao_atendidos = {m for m, (com, sem) in frases.items()
@@ -20876,30 +19886,24 @@ def test_a_lista_fechada_e_o_que_o_despacho_atende(tmp_path: Path) -> None:
     assert len(METODOS_DA_PORTA) >= 32
 
 
-def test_a_tabela_do_contrato_e_a_lista_fechada() -> None:
-    from hefesto_dualsense4unix.mods.porta import METODOS_DA_PORTA
-
+def test_a_tabela_do_contrato_e_a_lista_fechada():
     assert _metodos_da_tabela_do_contrato() == set(METODOS_DA_PORTA)
 
 
-def test_o_kit_fala_a_mesma_porta_que_o_nucleo() -> None:
+def test_o_kit_fala_a_mesma_porta_que_o_nucleo():
     from hefesto_dualsense4unix.mods import API_DAS_MODIFICACOES
 
     assert kit.API_DA_PORTA == API_DAS_MODIFICACOES
 
 
-def test_o_guia_cobre_o_contrato_e_a_extensao_nova_aponta_para_ele(tmp_path: Path) -> None:
-    from hefesto_dualsense4unix.app.actions.pecas_do_atualizador import REPO_DO_PRODUTO
-    from hefesto_dualsense4unix.cli import cmd_mod
-    from hefesto_dualsense4unix.mods.porta import METODOS_DA_PORTA
-
+def test_o_guia_cobre_o_contrato_e_a_extensao_nova_aponta_para_ele(tmp_path):
     raiz = Path(__file__).resolve().parents[2]
     guia = (raiz / "docs/usage/criar-extensao.md").read_text(encoding="utf-8")
     faltam = sorted(m for m in METODOS_DA_PORTA if f"`{m}`" not in guia)
     faltam += sorted(n for n in kit.__all__ if f"`{n}`" not in guia)
     faltam += sorted(str(c.name) for c in cmd_mod.app.registered_commands
                      if f"mod {c.name}" not in guia)
-    assert not faltam, f"o guia não cita: {faltam}"
+    assert not faltam
     no_guia = _permissao_por_metodo("docs/usage/criar-extensao.md", "A porta numa tela", 1)
     no_contrato = _permissao_por_metodo("docs/protocol/porta-das-modificacoes.md", "Os métodos", 0)
     assert no_guia == no_contrato
@@ -20921,26 +19925,18 @@ def test_o_guia_cobre_o_contrato_e_a_extensao_nova_aponta_para_ele(tmp_path: Pat
 PREFIXO_DA_PONTE = "/home/x/.steam/steam/steamapps/compatdata/9912345"
 
 
-class RelogioDaPonte:
-    def __init__(self) -> None:
-        self.agora = 100.0
-
-    def __call__(self) -> float:
-        return self.agora
-
-
-def _registro_da_ponte(numero: int, corpo: str, fim: int | None = None) -> bytes:
+def _registro_da_ponte(numero, corpo, fim=None):
     linha = f"HP1|{numero}|{numero * 33}|{corpo}|{numero if fim is None else fim}\n"
     return linha.encode("ascii").ljust(leitor.TAMANHO_DO_REGISTRO, b" ")
 
 
-def _escrever_na_caixa(caixa: Path, dados: bytes) -> None:
+def _escrever_na_caixa(caixa, dados):
     with caixa.open("r+b" if caixa.exists() else "wb") as arquivo:
         arquivo.seek(0)
         arquivo.write(dados)
 
 
-def test_a_caixa_mora_no_temp_do_prefixo_do_jogo() -> None:
+def test_a_caixa_mora_no_temp_do_prefixo_do_jogo():
     caminho = leitor.caminho_da_caixa({"STEAM_COMPAT_DATA_PATH": PREFIXO_DA_PONTE, "SteamAppId": "9912345"})
     assert caminho == Path(PREFIXO_DA_PONTE, "pfx/drive_c/users/steamuser/AppData/Local/Temp",
                            "hefesto-ponte-9912345.txt")
@@ -20963,19 +19959,19 @@ def test_a_caixa_mora_no_temp_do_prefixo_do_jogo() -> None:
     ("HP1|7|231|açaí=1|7\n".encode(), None),
 ], ids=["dois-valores", "vazio", "escrita-pela-metade", "sem-fim", "formato-outro",
         "nome-torto", "nan", "infinito", "nome-repetido", "sem-igual", "virgula", "acento"])
-def test_o_registro_so_vale_inteiro_e_na_forma(bruto: bytes, esperado: object) -> None:
+def test_o_registro_so_vale_inteiro_e_na_forma(bruto, esperado):
     assert leitor.ler_registro_da_ponte(bruto) == esperado
 
 
-def test_o_registro_recusa_mais_valores_que_a_receita_aceita() -> None:
+def test_o_registro_recusa_mais_valores_que_a_receita_aceita():
     corpo = ";".join(f"v{n}=1" for n in range(leitor.ENTRADAS_POR_RECEITA + 1))
     assert leitor.ler_registro_da_ponte(_registro_da_ponte(1, corpo)) is None
     corpo = ";".join(f"v{n}=1" for n in range(leitor.ENTRADAS_POR_RECEITA))
     assert leitor.ler_registro_da_ponte(_registro_da_ponte(1, corpo)) is not None
 
 
-def test_a_escrita_pela_metade_deixa_o_registro_de_antes(tmp_path: Path) -> None:
-    arquivo, relogio = tmp_path / "caixa.txt", RelogioDaPonte()
+def test_a_escrita_pela_metade_deixa_o_registro_de_antes(tmp_path):
+    arquivo, relogio = tmp_path / "caixa.txt", _RelogioE34()
     caixa = leitor.CaixaPostal(arquivo, relogio=relogio)
     _escrever_na_caixa(arquivo, _registro_da_ponte(1, "arco_carga=0.2"))
     assert caixa.ler() == {"arco_carga": 0.2}
@@ -20986,8 +19982,8 @@ def test_a_escrita_pela_metade_deixa_o_registro_de_antes(tmp_path: Path) -> None
     assert caixa.ler() == {"arco_carga": 0.9}
 
 
-def test_a_caixa_parada_cala_no_prazo_e_volta_com_o_numero_novo(tmp_path: Path) -> None:
-    arquivo, relogio = tmp_path / "caixa.txt", RelogioDaPonte()
+def test_a_caixa_parada_cala_no_prazo_e_volta_com_o_numero_novo(tmp_path):
+    arquivo, relogio = tmp_path / "caixa.txt", _RelogioE34()
     caixa = leitor.CaixaPostal(arquivo, relogio=relogio)
     _escrever_na_caixa(arquivo, _registro_da_ponte(5, "escudo=1"))
     assert caixa.ler() == {"escudo": 1.0}
@@ -20999,8 +19995,8 @@ def test_a_caixa_parada_cala_no_prazo_e_volta_com_o_numero_novo(tmp_path: Path) 
     assert caixa.ler() == {"escudo": 0.0}
 
 
-def test_o_registro_que_ja_estava_na_caixa_antes_do_jogo_nao_vale(tmp_path: Path) -> None:
-    arquivo, relogio = tmp_path / "caixa.txt", RelogioDaPonte()
+def test_o_registro_que_ja_estava_na_caixa_antes_do_jogo_nao_vale(tmp_path):
+    arquivo, relogio = tmp_path / "caixa.txt", _RelogioE34()
     _escrever_na_caixa(arquivo, _registro_da_ponte(9, "arco_carga=1"))
     caixa = leitor.CaixaPostal(arquivo, relogio=relogio)
     assert caixa.ler() == {}
@@ -21008,11 +20004,11 @@ def test_o_registro_que_ja_estava_na_caixa_antes_do_jogo_nao_vale(tmp_path: Path
     assert caixa.ler() == {"arco_carga": 0.0}
 
 
-def test_sem_arquivo_a_caixa_responde_vazio(tmp_path: Path) -> None:
+def test_sem_arquivo_a_caixa_responde_vazio(tmp_path):
     assert leitor.CaixaPostal(tmp_path / "nao-existe.txt").ler() == {}
 
 
-def test_a_linha_de_ponte_nao_leva_cadeia_e_a_de_memoria_segue_igual() -> None:
+def test_a_linha_de_ponte_nao_leva_cadeia_e_a_de_memoria_segue_igual():
     ponte, memoria = leitor.entradas_da_receita([
         {"nome": "arco", "ponte": "arco_carga", "hz": 30},
         {"nome": "vida", "modulo": "Jogo-Win64-Shipping.exe", "cadeia_de_ponteiros": [16, 8],
@@ -21030,19 +20026,18 @@ def test_a_linha_de_ponte_nao_leva_cadeia_e_a_de_memoria_segue_igual() -> None:
     ({"nome": "arco", "ponte": "arco", "hz": 31}, "mais de 30 leituras"),
     ({"ponte": "arco"}, "não tem a forma declarada"),
 ], ids=["ponte-torta", "nome-torto", "com-cadeia", "com-modulo", "hz-demais", "sem-nome"])
-def test_a_linha_de_ponte_torta_recusa_com_a_frase(linha: dict[str, object], frase: str) -> None:
+def test_a_linha_de_ponte_torta_recusa_com_a_frase(linha, frase):
     with pytest.raises(leitor.LeituraRecusadaError) as recusa:
         leitor.entradas_da_receita([linha])
     assert frase in recusa.value.frase
 
 
-def test_o_leitor_entrega_a_ponte_pelo_nome_da_receita_sem_tocar_no_processo(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def proibido(*_: object) -> bytes:
+def test_o_leitor_entrega_a_ponte_pelo_nome_da_receita_sem_tocar_no_processo(tmp_path, monkeypatch):
+    def proibido(*_):
         raise AssertionError("a linha de ponte não lê a memória do jogo")
 
     monkeypatch.setattr(leitor, "ler_bytes", proibido)
-    arquivo, relogio = tmp_path / "caixa.txt", RelogioDaPonte()
+    arquivo, relogio = tmp_path / "caixa.txt", _RelogioE34()
     entradas = leitor.entradas_da_receita([{"nome": "arco", "ponte": "arco_carga"},
                                            {"nome": "rot", "ponte": "rot_perto"}])
     lendo = leitor.Leitor(4242, entradas, chave_ligada=True, relogio=relogio,
@@ -21051,13 +20046,13 @@ def test_o_leitor_entrega_a_ponte_pelo_nome_da_receita_sem_tocar_no_processo(
     assert lendo.ler() == {"arco": 0.5, "rot": None, "t": relogio.agora}
 
 
-def test_sem_caixa_a_linha_de_ponte_sai_nula() -> None:
+def test_sem_caixa_a_linha_de_ponte_sai_nula():
     entradas = leitor.entradas_da_receita([{"nome": "arco", "ponte": "arco_carga"}])
-    lendo = leitor.Leitor(4242, entradas, chave_ligada=True, relogio=RelogioDaPonte())
+    lendo = leitor.Leitor(4242, entradas, chave_ligada=True, relogio=_RelogioE34())
     assert lendo.ler()["arco"] is None
 
 
-def test_a_chave_desligada_recusa_a_ponte_como_recusa_a_memoria(tmp_path: Path) -> None:
+def test_a_chave_desligada_recusa_a_ponte_como_recusa_a_memoria(tmp_path):
     entradas = leitor.entradas_da_receita([{"nome": "arco", "ponte": "arco_carga"}])
     with pytest.raises(leitor.LeituraRecusadaError, match="desligada"):
         leitor.Leitor(4242, entradas, chave_ligada=False,
@@ -21069,18 +20064,16 @@ HEAP_DO_JOGO = 0x7F0000000000
 MUNDO_DO_JOGO = 0x5A5A5A5A50
 
 
-def _memoria_de_mentira(monkeypatch: pytest.MonkeyPatch, tamanho_da_imagem: int,
-                        cabeca_pe: bytes = b"PE\0\0") -> None:
+def _memoria_de_mentira(monkeypatch, tamanho_da_imagem, cabeca_pe=b"PE\0\0"):
     cabeca = bytearray(0x400)
     cabeca[:2] = b"MZ"
     struct.pack_into("<I", cabeca, 0x3C, 0x80)
     cabeca[0x80:0x84] = cabeca_pe
     struct.pack_into("<I", cabeca, 0x80 + 0x50, tamanho_da_imagem)
     ponteiro = struct.pack("<Q", MUNDO_DO_JOGO).ljust(0x1000, b"\0")
-    regioes = {BASE_DO_JOGO: bytes(cabeca), BASE_DO_JOGO + 0x3000: ponteiro,
-               HEAP_DO_JOGO: ponteiro}
+    regioes = {BASE_DO_JOGO: bytes(cabeca), BASE_DO_JOGO + 0x3000: ponteiro, HEAP_DO_JOGO: ponteiro}
 
-    def ler(_pid: int, endereco: int, tamanho: int) -> bytes:
+    def ler(_pid, endereco, tamanho):
         for inicio, dados in regioes.items():
             if inicio <= endereco and endereco + tamanho <= inicio + len(dados):
                 return dados[endereco - inicio:endereco - inicio + tamanho]
@@ -21092,8 +20085,7 @@ def _memoria_de_mentira(monkeypatch: pytest.MonkeyPatch, tamanho_da_imagem: int,
         (BASE_DO_JOGO + 0x3000, BASE_DO_JOGO + 0x4000), (HEAP_DO_JOGO, HEAP_DO_JOGO + 0x1000)])
 
 
-def test_a_varredura_no_modulo_so_olha_a_imagem_do_executavel(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_varredura_no_modulo_so_olha_a_imagem_do_executavel(monkeypatch):
     _memoria_de_mentira(monkeypatch, 0x5000)
     tudo = leitor.Varredura(1, "u64", chave_ligada=True, valor=MUNDO_DO_JOGO)
     assert tudo.contagem == 2
@@ -21104,14 +20096,14 @@ def test_a_varredura_no_modulo_so_olha_a_imagem_do_executavel(
         BASE_DO_JOGO, BASE_DO_JOGO + 0x5000)
 
 
-def test_a_imagem_curta_deixa_a_variavel_de_fora(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_imagem_curta_deixa_a_variavel_de_fora(monkeypatch):
     _memoria_de_mentira(monkeypatch, 0x3000)
     curta = leitor.Varredura(1, "u64", chave_ligada=True, valor=MUNDO_DO_JOGO,
                              modulo="Jogo-Win64-Shipping.exe")
     assert curta.contagem == 0
 
 
-def test_o_modulo_sem_cabecalho_de_executavel_recusa(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_modulo_sem_cabecalho_de_executavel_recusa(monkeypatch):
     _memoria_de_mentira(monkeypatch, 0x5000, cabeca_pe=b"XX\0\0")
     with pytest.raises(leitor.LeituraRecusadaError, match="cabeçalho de um executável"):
         leitor.Varredura(1, "u64", chave_ligada=True, valor=MUNDO_DO_JOGO,
@@ -21119,18 +20111,18 @@ def test_o_modulo_sem_cabecalho_de_executavel_recusa(monkeypatch: pytest.MonkeyP
 
 
 @pytest.mark.parametrize("modulo", ["../Jogo.exe", "Jogo Win64.exe", "a" * 121])
-def test_o_modulo_fora_da_forma_de_arquivo_recusa(modulo: str) -> None:
+def test_o_modulo_fora_da_forma_de_arquivo_recusa(modulo):
     with pytest.raises(leitor.LeituraRecusadaError, match="forma de um arquivo"):
         leitor.Varredura(1, "u64", chave_ligada=True, valor=1, modulo=modulo)
 
 
 class EscritorDaPonte:
-    def __init__(self, caminho: Path) -> None:
+    def __init__(self, caminho):
         caminho.parent.mkdir(parents=True, exist_ok=True)
         self.arquivo = caminho.open("w+b")
         self.numero = 0
 
-    def escrever(self, valores: dict[str, float], agora_ms: int) -> None:
+    def escrever(self, valores, agora_ms):
         corpo = ";".join(
             f"{nome}={valores[nome]}" if isinstance(valores[nome], int)
             else f"{nome}={valores[nome]:.6g}" for nome in sorted(valores)[:64])
@@ -21140,22 +20132,21 @@ class EscritorDaPonte:
         self.arquivo.write(linha.ljust(leitor.TAMANHO_DO_REGISTRO, b" "))
         self.arquivo.flush()
 
-    def fechar(self) -> None:
+    def fechar(self):
         self.arquivo.close()
 
 
 JOGO_DA_PONTE = "steam_app_9912345"
 
 
-def _servico_da_ponte(tmp_path: Path, caixa: Any, *, ligada: bool = True) -> Any:
+def _servico_da_ponte(tmp_path, caixa, *, ligada=True):
     chaves = leitor.ChavesDaMemoria(tmp_path / "chaves.json")
     chaves.gravar(JOGO_DA_PONTE, ligada)
     return leitor.ServicoDoLeitor(4242, JOGO_DA_PONTE, chaves, caixa=caixa)
 
 
-def test_o_servico_le_a_caixa_que_o_escritor_da_ponte_escreve(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def proibido(*_: object) -> bytes:
+def test_o_servico_le_a_caixa_que_o_escritor_da_ponte_escreve(tmp_path, monkeypatch):
+    def proibido(*_):
         raise AssertionError("a linha de ponte não lê a memória do jogo")
 
     monkeypatch.setattr(leitor, "ler_bytes", proibido)
@@ -21167,13 +20158,13 @@ def test_o_servico_le_a_caixa_que_o_escritor_da_ponte_escreve(
     for passo in range(3):
         da_sessao_de_antes.escrever({"arco_carga": 0.9, "ponte_viva": 1}, passo * 250)
     da_sessao_de_antes.fechar()
-    relogio = RelogioDaPonte()
+    relogio = _RelogioE34()
     monkeypatch.setitem(leitor.Leitor.__init__.__kwdefaults__, "relogio", relogio)
     servico = _servico_da_ponte(tmp_path, leitor.CaixaPostal(caminho, relogio=relogio))
     pedido = {"verbo": "ler", "entradas": [{"nome": "arco", "ponte": "arco_carga", "hz": 30},
                                            {"nome": "viva", "ponte": "ponte_viva"}]}
 
-    def ler() -> dict[str, Any]:
+    def ler():
         relogio.agora += 0.04
         return servico.atender(pedido)["valores"]
 
@@ -21190,14 +20181,13 @@ def test_o_servico_le_a_caixa_que_o_escritor_da_ponte_escreve(
     escritor.fechar()
 
 
-def test_a_caixa_so_se_le_com_a_chave_memoria_ligada(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_caixa_so_se_le_com_a_chave_memoria_ligada(tmp_path, monkeypatch):
     monkeypatch.setattr(leitor, "processo_do_jogo", lambda raiz, _modulo="": raiz)
 
     class Caixa:
         lidas = 0
 
-        def ler(self) -> dict[str, float]:
+        def ler(self):
             self.lidas += 1
             return {"arco_carga": 0.5}
 
@@ -21217,7 +20207,7 @@ class _JogoAbriuDiretoError(Exception):
     pass
 
 
-def _ambiente_do_pai(tmp_path: Path) -> dict[str, str]:
+def _ambiente_do_pai(tmp_path):
     pasta = tmp_path / "common" / "Jogo"
     pasta.mkdir(parents=True)
     return {"SteamAppId": "9912345", "STEAM_COMPAT_INSTALL_PATH": str(pasta),
@@ -21225,17 +20215,17 @@ def _ambiente_do_pai(tmp_path: Path) -> dict[str, str]:
             "XDG_CONFIG_HOME": str(tmp_path / "config"), "XDG_RUNTIME_DIR": str(tmp_path)}
 
 
-def _pai_de_mentira(monkeypatch: pytest.MonkeyPatch, no_fork: Callable[[], None]) -> list[Any]:
-    servicos: list[Any] = []
+def _pai_de_mentira(monkeypatch, no_fork):
+    servicos = []
 
-    def execvp(*_: object) -> None:
+    def execvp(*_):
         raise _JogoAbriuDiretoError
 
-    def fork() -> int:
+    def fork():
         no_fork()
         return 4242
 
-    def atender(_filho: int, servico: Any, _caminho: Path) -> int:
+    def atender(_filho, servico, _caminho):
         servicos.append(servico)
         return 0
 
@@ -21247,7 +20237,7 @@ def _pai_de_mentira(monkeypatch: pytest.MonkeyPatch, no_fork: Callable[[], None]
 
 
 def test_o_registro_que_o_jogo_escreve_ao_abrir_nao_passa_por_registro_de_antes(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        tmp_path, monkeypatch):
     env = _ambiente_do_pai(tmp_path)
     leitor.ChavesDaMemoria(leitor.arquivo_das_chaves(env)).gravar(JOGO_DA_PONTE, True)
     caminho = leitor.caminho_da_caixa(env)
@@ -21266,13 +20256,13 @@ def test_o_registro_que_o_jogo_escreve_ao_abrir_nao_passa_por_registro_de_antes(
 
 @pytest.mark.parametrize("situacao", ["chave-desligada", "anticheat-sem-aviso"])
 def test_sem_a_chave_liberada_o_jogo_abre_direto_e_a_caixa_nem_se_abre(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, situacao: str) -> None:
+        tmp_path, monkeypatch, situacao):
     env = _ambiente_do_pai(tmp_path)
     leitor.ChavesDaMemoria(leitor.arquivo_das_chaves(env)).gravar(
         JOGO_DA_PONTE, situacao == "anticheat-sem-aviso")
     if situacao == "anticheat-sem-aviso":
         (Path(env["STEAM_COMPAT_INSTALL_PATH"]) / "EasyAntiCheat").mkdir()
-    abertas: list[Path] = []
+    abertas = []
     monkeypatch.setattr(leitor, "CaixaPostal", lambda caminho, **_: abertas.append(caminho))
     servicos = _pai_de_mentira(monkeypatch, lambda: None)
     with pytest.raises(_JogoAbriuDiretoError):
@@ -21280,7 +20270,7 @@ def test_sem_a_chave_liberada_o_jogo_abre_direto_e_a_caixa_nem_se_abre(
     assert (abertas, servicos) == ([], [])
 
 
-def test_a_porta_aceita_a_linha_de_ponte_no_mesmo_teto_da_memoria() -> None:
+def test_a_porta_aceita_a_linha_de_ponte_no_mesmo_teto_da_memoria():
     ponte = [{"nome": f"v{n}", "ponte": f"v{n}"} for n in range(leitor.ENTRADAS_POR_RECEITA)]
     assert porta_mod._pedido_da_memoria({"memoria": {"entradas": ponte}})["entradas"] == ponte
     demais = [*ponte, {"nome": "vida", "modulo": "Jogo.exe", "cadeia_de_ponteiros": [8],
@@ -21289,27 +20279,26 @@ def test_a_porta_aceita_a_linha_de_ponte_no_mesmo_teto_da_memoria() -> None:
         porta_mod._pedido_da_memoria({"memoria": {"entradas": demais}})
 
 
-def test_a_porta_leva_o_modulo_da_varredura_ao_leitor(monkeypatch: pytest.MonkeyPatch,
-                                                      tmp_path: Path) -> None:
+def test_a_porta_leva_o_modulo_da_varredura_ao_leitor(monkeypatch, tmp_path):
     _memoria_de_mentira(monkeypatch, 0x5000)
     monkeypatch.setattr(leitor, "processo_do_jogo", lambda raiz, _modulo="": raiz)
     servico = _servico_da_ponte(tmp_path, None)
 
     class Fio:
-        def __init__(self, leitura: asyncio.StreamReader) -> None:
+        def __init__(self, leitura):
             self.leitura = leitura
 
-        def write(self, dados: bytes) -> None:
+        def write(self, dados):
             resposta = servico.atender(json.loads(dados))
             self.leitura.feed_data(json.dumps(resposta).encode("utf-8") + b"\n")
 
-        async def drain(self) -> None:
+        async def drain(self):
             return None
 
-        def close(self) -> None:
+        def close(self):
             return None
 
-    async def abrir(_caminho: str) -> tuple[asyncio.StreamReader, Fio]:
+    async def abrir(_caminho):
         leitura = asyncio.StreamReader()
         return leitura, Fio(leitura)
 
@@ -21317,24 +20306,23 @@ def test_a_porta_leva_o_modulo_da_varredura_ao_leitor(monkeypatch: pytest.Monkey
     sessao = SimpleNamespace(permissoes=frozenset({f"ler:{leitor.TOPICO_DA_MEMORIA}"}))
     pedido = {"tipo": "u64", "valor": MUNDO_DO_JOGO}
 
-    def varrer(params: dict[str, Any]) -> dict[str, Any]:
+    def varrer(params):
         return asyncio.run(Porta._varrer(Porta.__new__(Porta), sessao, "memoria.varrer", params))
 
     assert varrer(pedido)["contagem"] == 2
     assert varrer({**pedido, "modulo": "Jogo-Win64-Shipping.exe"})["contagem"] == 1
 
 
-def test_a_varredura_no_modulo_olha_o_processo_que_carrega_o_modulo(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_varredura_no_modulo_olha_o_processo_que_carrega_o_modulo(tmp_path, monkeypatch):
     _memoria_de_mentira(monkeypatch, 0x5000)
-    lidos: list[int] = []
+    lidos = []
     regioes = leitor._regioes_gravaveis
 
-    def gravaveis(pid: int) -> list[tuple[int, int]]:
+    def gravaveis(pid):
         lidos.append(pid)
         return regioes(pid)
 
-    def base(pid: int, modulo: str) -> int:
+    def base(pid, modulo):
         if pid != 200:
             raise leitor.LeituraRecusadaError(f"O módulo «{modulo}» não está carregado no jogo.")
         return BASE_DO_JOGO
@@ -21350,12 +20338,10 @@ def test_a_varredura_no_modulo_olha_o_processo_que_carrega_o_modulo(
     assert lidos == [200, 100]
 
 
-def test_a_caixa_que_nao_e_arquivo_nao_segura_o_jogo(tmp_path: Path) -> None:
-    import threading
-
+def test_a_caixa_que_nao_e_arquivo_nao_segura_o_jogo(tmp_path):
     caminho = tmp_path / "hefesto-ponte-9912345.txt"
     os.mkfifo(caminho)
-    feitas: list[dict[str, float]] = []
+    feitas = []
     abrindo = threading.Thread(
         target=lambda: feitas.append(leitor.CaixaPostal(caminho).ler()), daemon=True)
     abrindo.start()
@@ -21376,8 +20362,7 @@ IMPORTADA_E63 = {"id": "receita_importada", "rotulo": "Receita", "tipo": "import
 
 
 @pytest.fixture
-def janela_da_receita(lar: Any, ctx: Any, tmp_path: pathlib.Path,
-                      monkeypatch: pytest.MonkeyPatch) -> Any:
+def janela_da_receita(lar, ctx, tmp_path, monkeypatch):
     a07 = _a07()
     a07._MEXIDA.limpar()
     monkeypatch.setattr(a07, "_AGORA", a07._Agora())
@@ -21388,22 +20373,22 @@ def janela_da_receita(lar: Any, ctx: Any, tmp_path: pathlib.Path,
 
 
 class _PonteDaReceita(_PonteE4):
-    def __init__(self, arquivo: pathlib.Path) -> None:
+    def __init__(self, arquivo):
         super().__init__({"ligado": True})
         self.arquivo = arquivo
 
-    def escolher_arquivo(self, *_: Any, **__: Any) -> str | None:
+    def escolher_arquivo(self, *_, **__):
         return str(self.arquivo)
 
 
-def _linha_da_receita(html: str) -> str:
+def _linha_da_receita(html):
     achado = re.search(r'<span class="ext-arq">.*?</span></span>|<span class="ext-arq">.*?</button>'
                        r'</span>', html, re.S)
     return achado.group(0) if achado else ""
 
 
 def test_importar_nao_muda_o_ajuste_e_a_linha_diz_fora_de_uso_ate_sua_receita(
-        janela_da_receita: Any, ctx: Any, lar: Any, tmp_path: pathlib.Path) -> None:
+        janela_da_receita, ctx, lar, tmp_path):
     a07 = janela_da_receita
     arquivo = tmp_path / "receita-de-mentira.json"
     arquivo.write_text('{"efeitos": []}', encoding="utf-8")
@@ -21421,12 +20406,12 @@ def test_importar_nao_muda_o_ajuste_e_a_linha_diz_fora_de_uso_ate_sua_receita(
     assert em_uso == "receita-de-mentira.json", (RECEITA_E63, "em uso, o selo ficou", em_uso)
 
 
-def test_o_manifesto_confere_o_em_uso_com() -> None:
+def test_o_manifesto_confere_o_em_uso_com():
     certo = Manifesto.model_validate(_manifesto_e4(opcoes=[AJUSTE_E63, IMPORTADA_E63]))
     importada = certo.opcoes[1]
     assert importada.fora_de_uso({"receita": "Automático"}), RECEITA_E63
     assert not importada.fora_de_uso({"receita": "Sua receita"})
-    assert not certo.opcoes[0].fora_de_uso({}), "sem em_uso_com, nunca fora de uso"
+    assert not certo.opcoes[0].fora_de_uso({})
     for torta, frase in (
             ({**IMPORTADA_E63, "em_uso_com": {"receita": "Outra"}}, "não é escolha nem ligado"),
             ({**IMPORTADA_E63, "em_uso_com": {"nada": "Sua receita"}}, "não é escolha nem ligado"),
@@ -21437,7 +20422,7 @@ def test_o_manifesto_confere_o_em_uso_com() -> None:
             Manifesto.model_validate(_manifesto_e4(opcoes=[AJUSTE_E63, torta]))
 
 
-def test_a_linha_do_jogo_tem_ajuste_e_estilo_a_esquerda_e_a_receita_a_direita() -> None:
+def test_a_linha_do_jogo_tem_ajuste_e_estilo_a_esquerda_e_a_receita_a_direita():
     sentir = [exp.OpcaoDaJanela("m", f"c{n}", r, "ligado", True, grupo="Sentir", cartao=cartao,
                                 canal=c)
               for n, (cartao, r, c) in enumerate((("Sente", "Motores", "vibracao"),
@@ -21454,7 +20439,7 @@ def test_a_linha_do_jogo_tem_ajuste_e_estilo_a_esquerda_e_a_receita_a_direita() 
                                       acoes=(exp.AcaoDaJanela("ver", "Ver", "Sentir", "ligar",
                                                               "Escuta"),))
     linha = re.search(r'<div class="mk-jogo">(.*?)</div><section', html, re.S)
-    assert linha, "o painel não desenhou a linha do jogo"
+    assert linha
     ordem = re.findall(r'id="mod-op-([a-z_]+)"', linha.group(1))
     assert ordem == ["receita", "estilo", "receita_importada"], (LIMPA_E63, ordem)
     assert '<span class="mk-dir">' in linha.group(1) and "Este jogo" not in linha.group(1), LIMPA_E63
@@ -21472,26 +20457,26 @@ ESCUTA_E64 = (("s_som", "Som do jogo", "som"), ("s_mic", "Microfone", "microfone
 CARTOES_E64 = (("O que o controle sente", SENTE_E64), ("O que ele escuta", ESCUTA_E64))
 
 
-def _opcoes_e64(valor: bool = True) -> list[Any]:
+def _opcoes_e64(valor=True):
     return [exp.OpcaoDaJanela("toque", i, r, "ligado", valor, grupo="Sentir", cartao=c, canal=k)
             for c, lista in CARTOES_E64 for i, r, k in lista]
 
 
-def _painel_e64(valor: bool = True, estado: dict[str, Any] | None = None) -> str:
+def _painel_e64(valor=True, estado=None):
     return exp.modificacao_miolo_html("Toque", _opcoes_e64(valor), mod="toque", estado=estado,
                                       abas=("Sentir",))
 
 
-def _escrevendo_e64(*canais: str) -> dict[str, Any]:
+def _escrevendo_e64(*canais):
     return {"ligado": True, "ao_vivo": {"controles": [{"jogador": 1}], "escritas": [
         {"canal": c, "controle": 0, "ha_ms": 0} for c in canais]}}
 
 
-def _cartao_e64(html: str, ident: str) -> str:
+def _cartao_e64(html, ident):
     return next(p for p in html.split('<div class="mk-q')[1:] if f'id="mod-figura-{ident}"' in p)
 
 
-def test_o_painel_se_forma_sem_acao_e_toda_chave_e_a_pilula_do_nome() -> None:
+def test_o_painel_se_forma_sem_acao_e_toda_chave_e_a_pilula_do_nome():
     html = _painel_e64()
     assert '<div class="mk">' in html, (SENTIR_E64, "sem ação nem memória o painel some")
     for _c, lista in CARTOES_E64:
@@ -21512,7 +20497,7 @@ def test_o_painel_se_forma_sem_acao_e_toda_chave_e_a_pilula_do_nome() -> None:
     assert "grid-template-columns:repeat(3," in regra, (SENTIR_E64, "a grade do que escuta não é de três")
 
 
-def test_o_cartao_acende_com_a_forca_e_apaga_sem_ela() -> None:
+def test_o_cartao_acende_com_a_forca_e_apaga_sem_ela():
     assert exp.MARCA_DE_ACESA in exp.figura_do_que_sente("haptica", 0.4), SENTIR_E64
     assert exp.MARCA_DE_ACESA not in exp.figura_do_que_sente("haptica", 0.0)
     assert exp.MARCA_DE_ACESA in exp.figura_do_que_sente("vibracao", 0.0, {"esquerdo": 0.0, "direito": 0.3})
@@ -21534,7 +20519,7 @@ def test_o_cartao_acende_com_a_forca_e_apaga_sem_ela() -> None:
         "#mod-figura-c_fina"]
 
 
-def test_a_tela_e_um_canal_do_que_escuta_e_acende_pela_leitura() -> None:
+def test_a_tela_e_um_canal_do_que_escuta_e_acende_pela_leitura():
     bruto = _manifesto_e4(opcoes=[{"id": "s_tela", "rotulo": "Ver a tela", "tipo": "ligado",
                                    "grupo": "Sentir", "cartao": "O que ele escuta", "canal": "tela"}])
     assert Manifesto.model_validate(bruto).opcoes[0].canal == "tela", SENTIR_E64
@@ -21545,9 +20530,9 @@ def test_a_tela_e_um_canal_do_que_escuta_e_acende_pela_leitura() -> None:
     assert "<svg" in figura and exp.LILAS in figura, (SENTIR_E64, "o cartão Ver a tela sem a tela")
 
 
-def test_com_as_trilhas_a_faixa_nao_traz_o_agora() -> None:
+def test_com_as_trilhas_a_faixa_nao_traz_o_agora():
     ultimas = [exp.Ultima("haptica", "Cosmic Red", 0)]
-    estado: dict[str, Any] = {"ligado": True}
+    estado = {"ligado": True}
     assert "fx-feed" in exp.faixa_html(["controle"], estado, ultimas=ultimas)
     trilhas = {t: "em_espera" for t, _r, _c in exp.TRILHAS_DOS_SELOS}
     assert "fx-feed" not in exp.faixa_html(["controle"], {**estado, "trilhas": trilhas}, ultimas=ultimas), (
@@ -21558,9 +20543,8 @@ EFEITOS_E65 = "D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A"
 TIPOS_E65 = ("Batida", "Pancada", "Pulso")
 
 
-def _efeitos_e65() -> list[Any]:
-    def op(ident: str, rotulo: str, tipo: str, valor: Any, cartao: str, marca: str = "",
-           **resto: Any) -> Any:
+def _efeitos_e65():
+    def op(ident, rotulo, tipo, valor, cartao, marca="", **resto):
         escolhas = TIPOS_E65 if tipo == "escolha" else ()
         return exp.OpcaoDaJanela("imersao", ident, rotulo, tipo, valor, escolhas, "Efeitos",
                                  cartao=cartao, marca=marca, **resto)
@@ -21593,17 +20577,17 @@ ACOES_E65 = tuple(exp.AcaoDaJanela(f"testar_{c}", "Testar", "Efeitos", icone="te
                                ("coracao", "Coração"), ("susto", "Susto")))
 
 
-def _janela_e65(**resto: Any) -> str:
+def _janela_e65(**resto):
     return exp.modificacao_miolo_html("Modo imersão", _efeitos_e65(), mod="imersao",
                                       acoes=ACOES_E65, abas=("Efeitos",), **resto)
 
 
-def _cartoes_e65(html: str) -> dict[str, str]:
+def _cartoes_e65(html):
     pedacos = html.split('<div class="mj-cartao"')[1:]
     return {re.search(r'<span class="mj-ct-nome">([^<]+)<', p).group(1): p for p in pedacos}
 
 
-def test_os_efeitos_ficam_em_dois_grupos_pela_marca_sem_selo_no_cartao() -> None:
+def test_os_efeitos_ficam_em_dois_grupos_pela_marca_sem_selo_no_cartao():
     html = _janela_e65()
     grupos = re.findall(r'<div class="mj-grupo-tit">([^<]+)</div><div class="mj-cartoes" '
                         r'style="--mj-col:(\d)">', html)
@@ -21615,11 +20599,11 @@ def test_os_efeitos_ficam_em_dois_grupos_pela_marca_sem_selo_no_cartao() -> None
     assert "mj-marca" not in html, (EFEITOS_E65, "o selo da marca voltou ao cartão")
     sem_marca = [o._replace(marca="") for o in _efeitos_e65()]
     so_cartoes = exp.modificacao_miolo_html("X", sem_marca, mod="imersao", abas=("Efeitos",))
-    assert "mj-grupo-tit" not in so_cartoes, "sem marca nenhuma, o título de grupo sobra"
+    assert "mj-grupo-tit" not in so_cartoes
     assert exp._colunas_dos_cartoes(6) == 3 and exp._colunas_dos_cartoes(11) == 4
 
 
-def test_o_testar_vira_icone_no_canto_com_o_veredito_na_dica() -> None:
+def test_o_testar_vira_icone_no_canto_com_o_veredito_na_dica():
     frase = "Tocou no jogador 1."
     html = _janela_e65(vereditos={"testar_coracao": exp.Veredito(frase, True)})
     assert ">Testar<" not in html and "mj-veredito" not in html, (EFEITOS_E65, "o Testar escrito")
@@ -21640,7 +20624,7 @@ def test_o_testar_vira_icone_no_canto_com_o_veredito_na_dica() -> None:
     assert "mj-icone falhou" in vivos["Golpe com lado"] and ">Testar<" not in "".join(vivos.values())
 
 
-def test_nos_efeitos_toda_chave_e_o_interruptor() -> None:
+def test_nos_efeitos_toda_chave_e_o_interruptor():
     html = _janela_e65()
     assert "nj-tog" not in html and ">Ligado<" not in html and ">Desligado<" not in html, (
         EFEITOS_E65, "o botão Ligado escrito voltou aos efeitos")
@@ -21655,7 +20639,7 @@ def test_nos_efeitos_toda_chave_e_o_interruptor() -> None:
         assert chave and bool(chave.group(1)) is ligado, (EFEITOS_E65, nome)
 
 
-def test_o_cartao_de_sete_linhas_mostra_duas_pilulas_e_a_seta() -> None:
+def test_o_cartao_de_sete_linhas_mostra_duas_pilulas_e_a_seta():
     cartoes = _cartoes_e65(_janela_e65())
     susto = cartoes["Susto"]
     base, det = susto.split('<div class="mj-ct-base">')[1].split('<div class="mj-ct-det">')
@@ -21696,7 +20680,7 @@ window.addEventListener('load', () => setTimeout(() => {
 
 @pytest.mark.skipif(not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"),
                     reason="sem sessão gráfica: o WebKit não abre")
-def test_no_webkit_a_seta_abre_e_fecha_e_os_cartoes_sao_iguais() -> None:
+def test_no_webkit_a_seta_abre_e_fecha_e_os_cartoes_sao_iguais():
     gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
     gi.require_version("Gtk", "3.0")
     gi.require_version("WebKit2", "4.1")
@@ -21707,7 +20691,7 @@ def test_no_webkit_a_seta_abre_e_fecha_e_os_cartoes_sao_iguais() -> None:
     pagina = (f"<html><head><style>{exp.CSS}</style></head><body>"
               f'<div id="mod-janela" style="width:1080px">{_janela_e65()}</div>{SONDA_E65}'
               "</body></html>")
-    lido: list[dict[str, Any]] = []
+    lido = []
     janela = Gtk.OffscreenWindow()
     janela.set_default_size(1200, 900)
     view = WebKit2.WebView()
@@ -21716,7 +20700,7 @@ def test_no_webkit_a_seta_abre_e_fecha_e_os_cartoes_sao_iguais() -> None:
     gerente = view.get_user_content_manager()
     gerente.register_script_message_handler("sonda")
 
-    def recebeu(_g: Any, resultado: Any) -> None:
+    def recebeu(_g, resultado):
         lido.append(json.loads(resultado.get_js_value().to_string()))
         Gtk.main_quit()
 
@@ -21728,7 +20712,7 @@ def test_no_webkit_a_seta_abre_e_fecha_e_os_cartoes_sao_iguais() -> None:
     finally:
         GLib.source_remove(guarda)
         janela.destroy()
-    assert lido, "a página não respondeu em 30 s"
+    assert lido
     fechada, aberta, de_novo = lido[0]["alturas"]
     assert fechada == 0 and aberta > 100 and de_novo == 0, (
         EFEITOS_E65, "a seta não abre o detalhe no primeiro clique e fecha no segundo",
@@ -21742,31 +20726,29 @@ def test_no_webkit_a_seta_abre_e_fecha_e_os_cartoes_sao_iguais() -> None:
 CONTROLES_E66 = "D-2012-A-JANELA-DO-IMERSAO-LIMPA-NA-DIRECAO-A"
 
 
-def _deslizante_e66(ident: str = "forca", **troca: Any) -> dict[str, Any]:
+def _deslizante_e66(ident="forca", **troca):
     return {"id": ident, "tipo": "deslizante", "rotulo": ident.capitalize(), "minimo": 0,
             "maximo": 100, "passo": 25, "unidade": "%", "valor": 100, **troca}
 
 
-def _aparelho_e66(**troca: Any) -> dict[str, Any]:
+def _aparelho_e66(**troca):
     return {"id": "jogador-2", "nome": "Starlight Blue", "ligado": False, "jogador": 2,
             "controles": [_deslizante_e66(valor=50), _deslizante_e66("volume"),
                           {"id": "impacto", "tipo": "chave", "rotulo": "Impacto", "valor": True}],
             **troca}
 
 
-def _gestao_e66(aparelho: dict[str, Any], vivo: Any) -> exp.Gestao:
+def _gestao_e66(aparelho, vivo):
     acoes = (exp.AcaoDaJanela("ligar", "Sente os efeitos", icone="ligar"),)
     return exp.Gestao("imersao", exp.AparelhosDaJanela(acoes, "Controles"),
                       {"aparelhos": [aparelho]}, controles=True, vivo=vivo)
 
 
-def _vivo_e66(jogador: int, cor: str = "#3366FF") -> Any:
-    from hefesto_dualsense4unix.interface import controle_vivo as cv
-
+def _vivo_e66(jogador, cor="#3366FF"):
     return cv.Vivo(controles=(cv.ControleDoVivo(jogador, "DualSense", "Azul", cor),))
 
 
-def test_a_porta_aceita_o_deslizante_e_publica_os_degraus_como_opcoes() -> None:
+def test_a_porta_aceita_o_deslizante_e_publica_os_degraus_como_opcoes():
     from hefesto_dualsense4unix.mods import porta
 
     lido = porta._controle(_deslizante_e66(valor=60))
@@ -21786,14 +20768,14 @@ def test_a_porta_aceita_o_deslizante_e_publica_os_degraus_como_opcoes() -> None:
     {"passo": 0}, {"passo": 30}, {"passo": 1}, {"unidade": "metros"}, {"maximo": None},
 ], ids=["acima", "texto", "bool", "faixa-ao-contrario", "passo-zero", "passo-que-nao-divide",
         "degraus-demais", "unidade-longa", "sem-maximo"])
-def test_a_porta_recusa_o_deslizante_torto(troca: dict[str, Any]) -> None:
+def test_a_porta_recusa_o_deslizante_torto(troca):
     from hefesto_dualsense4unix.mods import porta
 
     with pytest.raises(porta.RecusaError):
         porta._controle(_deslizante_e66(**troca))
 
 
-def test_a_porta_leva_o_jogador_do_aparelho_de_1_a_4() -> None:
+def test_a_porta_leva_o_jogador_do_aparelho_de_1_a_4():
     from hefesto_dualsense4unix.mods import porta
 
     assert porta._aparelho({"id": "a", "nome": "Azul", "jogador": 4})["jogador"] == 4
@@ -21803,7 +20785,7 @@ def test_a_porta_leva_o_jogador_do_aparelho_de_1_a_4() -> None:
             porta._aparelho({"id": "a", "nome": "Azul", "jogador": torto})
 
 
-def test_a_forca_e_o_volume_do_cartao_sao_deslizantes_sem_botoes_de_porcentagem() -> None:
+def test_a_forca_e_o_volume_do_cartao_sao_deslizantes_sem_botoes_de_porcentagem():
     html = exp.aparelhos_geridos_html(_gestao_e66(_aparelho_e66(), None))
     faixas = re.findall(r'<input type="range"[^>]*>', html)
     assert len(faixas) == 2, (CONTROLES_E66, "Força e Volume viram deslizantes", html)
@@ -21812,22 +20794,21 @@ def test_a_forca_e_o_volume_do_cartao_sao_deslizantes_sem_botoes_de_porcentagem(
     assert 'step="25"' in faixas[1] and 'max="100"' in faixas[1]
     assert "mj-cores" not in html and "data-quer=\"25\"" not in html, (
         CONTROLES_E66, "nenhum botão de porcentagem sobra no cartão", html)
-    assert html.count("mj-ap-cc-linha") == 2, "cada deslizante ocupa a linha inteira"
-    assert html.count('role="switch"') == 2, "a chave da cabeça e a do impacto seguem"
+    assert html.count("mj-ap-cc-linha") == 2
+    assert html.count('role="switch"') == 2
 
 
-def test_o_cartao_desligado_da_aba_controles_nao_escreve_desligado() -> None:
+def test_o_cartao_desligado_da_aba_controles_nao_escreve_desligado():
     html = exp.aparelhos_geridos_html(_gestao_e66(_aparelho_e66(), None))
     assert "Desligado" not in html and "mj-ap-meio" not in html, (
         CONTROLES_E66, "a chave e o cartão apagado já dizem que está desligado", html)
-    assert '<div class="mj-ap fora' in html, "o cartão desligado segue apagado"
+    assert '<div class="mj-ap fora' in html
     sem_chave = exp.Gestao("imersao", exp.AparelhosDaJanela((), "Controles"),
                            {"aparelhos": [_aparelho_e66()]}, controles=True)
-    assert "mj-ap-meio" in exp.aparelhos_geridos_html(sem_chave), (
-        "sem a chave da cabeça, o estado escrito segue sendo o único aviso")
+    assert "mj-ap-meio" in exp.aparelhos_geridos_html(sem_chave)
 
 
-def test_a_borda_do_cartao_tem_a_cor_do_plastico_do_mesmo_jogador() -> None:
+def test_a_borda_do_cartao_tem_a_cor_do_plastico_do_mesmo_jogador():
     html = exp.aparelhos_geridos_html(_gestao_e66(_aparelho_e66(), _vivo_e66(2)))
     assert 'class="mj-ap fora com-plastico"' in html and 'style="--mj-plastico:#3366ff"' in html, (
         CONTROLES_E66, "a borda e o ícone pegam a cor do plástico do jogador 2", html)
@@ -21840,8 +20821,7 @@ def test_a_borda_do_cartao_tem_a_cor_do_plastico_do_mesmo_jogador() -> None:
     assert 'style="--mj-plastico:#3366ff"' in coluna
 
 
-def test_o_deslizante_manda_o_degrau_e_so_no_fim_do_arrasto() -> None:
-    from hefesto_dualsense4unix.daemon import ipc_handlers
+def test_o_deslizante_manda_o_degrau_e_so_no_fim_do_arrasto():
     from hefesto_dualsense4unix.mods import porta
 
     a07 = _a07()
@@ -21855,10 +20835,10 @@ def test_o_deslizante_manda_o_degrau_e_so_no_fim_do_arrasto() -> None:
         publicado, a07._valor_do_controle(estado, "jogador-2", "forca", "74"))
 
     class _Ponte:
-        def __init__(self) -> None:
+        def __init__(self):
             self.chamadas: list[Any] = []
 
-        def chamar_com_o_corpo(self, metodo: str, **params: Any) -> Any:
+        def chamar_com_o_corpo(self, metodo, **params):
             self.chamadas.append((metodo, params))
             return True, None, {"enviada": True}
 
@@ -21887,13 +20867,12 @@ window.addEventListener('load', () => setTimeout(() => {
 
 @pytest.mark.skipif(not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"),
                     reason="sem sessão gráfica: o WebKit não abre")
-def test_no_webkit_os_cartoes_dos_controles_tem_a_borda_do_plastico_e_a_faixa_larga() -> None:
+def test_no_webkit_os_cartoes_dos_controles_tem_a_borda_do_plastico_e_a_faixa_larga():
     gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
     gi.require_version("Gtk", "3.0")
     gi.require_version("WebKit2", "4.1")
     from gi.repository import GLib, Gtk, WebKit2
 
-    from hefesto_dualsense4unix.interface import controle_vivo as cv
 
     if not Gtk.init_check(None)[0]:
         pytest.skip("sem sessão gráfica: o WebKit não abre")
@@ -21906,7 +20885,7 @@ def test_no_webkit_os_cartoes_dos_controles_tem_a_borda_do_plastico_e_a_faixa_la
     pagina = (f"<html><head><style>{exp.CSS}</style></head><body>"
               f'<div id="mod-janela" style="width:1080px"><div class="mj-aps">'
               f"{exp.aparelhos_geridos_html(g)}</div></div>{SONDA_E66}</body></html>")
-    lido: list[dict[str, Any]] = []
+    lido = []
     janela = Gtk.OffscreenWindow()
     janela.set_default_size(1200, 900)
     view = WebKit2.WebView()
@@ -21915,7 +20894,7 @@ def test_no_webkit_os_cartoes_dos_controles_tem_a_borda_do_plastico_e_a_faixa_la
     gerente = view.get_user_content_manager()
     gerente.register_script_message_handler("sonda")
 
-    def recebeu(_g: Any, resultado: Any) -> None:
+    def recebeu(_g, resultado):
         lido.append(json.loads(resultado.get_js_value().to_string()))
         Gtk.main_quit()
 
@@ -21927,7 +20906,7 @@ def test_no_webkit_os_cartoes_dos_controles_tem_a_borda_do_plastico_e_a_faixa_la
     finally:
         GLib.source_remove(guarda)
         janela.destroy()
-    assert lido, "a página não respondeu em 30 s"
+    assert lido
     cartoes = {c["alvo"]: c for c in lido[0]["cartoes"]}
     assert len({c["topo"] for c in cartoes.values()}) == 2 and len(
         {c["largura"] for c in cartoes.values()}) == 1, (
@@ -21960,7 +20939,7 @@ window.addEventListener('load', () => setTimeout(() => {
 
 @pytest.mark.skipif(not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"),
                     reason="sem sessão gráfica: o WebKit não abre")
-def test_no_webkit_o_selo_sem_chave_nao_acende_no_clique() -> None:
+def test_no_webkit_o_selo_sem_chave_nao_acende_no_clique():
     gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
     gi.require_version("Gtk", "3.0")
     gi.require_version("WebKit2", "4.1")
@@ -21973,7 +20952,7 @@ def test_no_webkit_o_selo_sem_chave_nao_acende_no_clique() -> None:
     pagina = (f"<html><head><style>{exp.CSS}</style></head><body>"
               f'<div id="mod-janela" style="width:1080px">{selos}</div>'
               f"<script>{monta.BASE_JS}</script>{SONDA_E67}</body></html>")
-    lido: list[dict[str, Any]] = []
+    lido = []
     janela = Gtk.OffscreenWindow()
     janela.set_default_size(1200, 400)
     view = WebKit2.WebView()
@@ -21982,7 +20961,7 @@ def test_no_webkit_o_selo_sem_chave_nao_acende_no_clique() -> None:
     gerente = view.get_user_content_manager()
     gerente.register_script_message_handler("sonda")
 
-    def recebeu(_g: Any, resultado: Any) -> None:
+    def recebeu(_g, resultado):
         lido.append(json.loads(resultado.get_js_value().to_string()))
         Gtk.main_quit()
 
@@ -21994,7 +20973,7 @@ def test_no_webkit_o_selo_sem_chave_nao_acende_no_clique() -> None:
     finally:
         GLib.source_remove(guarda)
         janela.destroy()
-    assert lido, "a página não respondeu em 30 s"
+    assert lido
     assert lido[0]["span"] == "SPAN" and lido[0]["antes"] == {"universal": None, "jogo": "false"}, (
         SELO_SEM_CHAVE_E67, lido[0])
     assert lido[0]["depois"]["universal"] is None, (
