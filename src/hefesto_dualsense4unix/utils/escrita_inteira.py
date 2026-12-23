@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import atexit
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -11,6 +12,7 @@ from concurrent.futures import Future
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import FrameType
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -22,9 +24,12 @@ gesto_de_agora: ContextVar[str | None] = ContextVar("hefesto_gesto_de_agora", de
 def escrever_inteiro(
     alvo: Path | str, dados: bytes | str, *, no_disco_depois: bool | None = None
 ) -> None:
-    if no_disco_depois is None:
-        no_disco_depois = bool(gesto_de_agora.get()) or no_fio_do_laco()
     alvo = Path(alvo)
+    no_laco = no_fio_do_laco()
+    if no_laco:
+        _dizer_a_escrita_no_laco(alvo.name, sys._getframe(1))
+    if no_disco_depois is None:
+        no_disco_depois = bool(gesto_de_agora.get()) or no_laco
     bruto = dados.encode("utf-8") if isinstance(dados, str) else dados
     alvo.parent.mkdir(parents=True, exist_ok=True)
     fd, temporario = tempfile.mkstemp(prefix=f".{alvo.name}.", suffix=".tmp", dir=alvo.parent)
@@ -44,6 +49,16 @@ def escrever_inteiro(
     finally:
         if not entregue:
             os.close(fd)
+
+
+_ESCRITAS_NO_FIO_DO_LACO: set[str] = set()
+
+
+def _dizer_a_escrita_no_laco(alvo: str, quadro: FrameType) -> None:
+    onde = "/".join(Path(quadro.f_code.co_filename).parts[-2:]) + f":{quadro.f_lineno}"
+    if onde not in _ESCRITAS_NO_FIO_DO_LACO:
+        _ESCRITAS_NO_FIO_DO_LACO.add(onde)
+        logger.warning("escrita_no_fio_do_laco", alvo=alvo, onde=onde)
 
 
 FIO_DA_DURABILIDADE = "durabilidade-do-estado"

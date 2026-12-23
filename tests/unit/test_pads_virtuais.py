@@ -199,6 +199,7 @@ from hefesto_dualsense4unix.integrations.sinal_da_barra import Leitura
 from hefesto_dualsense4unix.daemon.subsystems import hotkey
 from hefesto_dualsense4unix.integrations import ponte_tentativa
 from hefesto_dualsense4unix.utils import xdg_paths
+from hefesto_dualsense4unix.utils import escrita_inteira
 from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _GUARDA_S
 from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _PEDIDO
 from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _TIQUE_S
@@ -12240,6 +12241,33 @@ def test_o_legado_sem_origem_volta_uma_vez(_arquivo_do_caminho):
 def test_arquivo_ilegivel_e_ninguem_escolheu(_arquivo_do_caminho):
     _arquivo_do_caminho.write_text("{quebrado", encoding="utf-8")
     assert session.load_gamepad_caminho_com_origem() == (None, None)
+
+
+@pytest.mark.parametrize("modo", ["dualsense", "xbox"])
+def test_o_gesto_do_modo_grava_fora_do_fio_do_laco(modo, _lar_v27, monkeypatch):
+    _dublar_a_borda(monkeypatch, [])
+    monkeypatch.setattr(gp, "stop_gamepad_emulation", _parar)
+    monkeypatch.setattr(coop_mod, "numero_do_nome_do_primario", lambda d, fallback=1: 1)
+    monkeypatch.setattr(coop_mod, "get_coop_manager", lambda d: SimpleNamespace(
+        sync=lambda force=False, origem=None: None))
+    no_laco: list[str] = []
+    real = os
+
+    def trocar(origem: Any, destino: Any) -> None:
+        if escrita_inteira.no_fio_do_laco():
+            no_laco.append(Path(destino).name)
+        real.replace(origem, destino)
+
+    monkeypatch.setattr(escrita_inteira, "os", SimpleNamespace(**{**vars(real), "replace": trocar}))
+
+    async def gesto() -> str:
+        return gp.start_gamepad_emulation_desfecho(_Daemon(), modo, origin="manual", caminho=modo)
+
+    assert asyncio.run(gesto()) == gp.EMU_APLICADO
+    assert escrita_inteira.esperar_a_fila(10.0)
+    assert no_laco == [], "A-TROCA-DE-MODO-NAO-GRAVA-NO-DISCO-DENTRO-DO-LACO-01"
+    assert session.load_gamepad_emulation() == (True, modo)
+    assert session.load_gamepad_caminho_com_origem() == (modo, session.ORIGEM_DO_GESTO_FORA_DO_JOGO)
 
 
 @pytest.fixture

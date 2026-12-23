@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import errno
 import json
 import os
@@ -1059,3 +1060,128 @@ def test_toda_porta_da_libudev_segura_o_gil() -> None:
                            texto := arquivo.read_text(encoding="utf-8"))}
     assert len(portas) >= 2 and all(tipos == {"PyDLL"} for tipos in portas.values()), (
         "O-BANCO-DO-UDEV-NAO-DERRUBA-O-PROCESSO-01: a libudev se abre por PyDLL", portas)
+
+
+class _DiscoPreso(SimpleNamespace):
+    solto: threading.Event
+    no_laco: list[str]
+    gravados: list[str]
+
+
+@pytest.fixture
+def disco_preso(monkeypatch: pytest.MonkeyPatch) -> _DiscoPreso:
+    preso = _DiscoPreso(solto=threading.Event(), no_laco=[], gravados=[])
+    real, apagar = os, Path.unlink
+
+    def no_disco(nome: str) -> None:
+        if escrita_inteira.no_fio_do_laco():
+            preso.no_laco.append(nome)
+        preso.solto.wait(0.5)
+
+    def trocar(origem: Any, destino: Any) -> None:
+        no_disco(Path(destino).name)
+        preso.gravados.append(Path(destino).name)
+        real.replace(origem, destino)
+
+    def tirar(caminho: Path, missing_ok: bool = False) -> None:
+        if caminho.name.endswith(".flag"):
+            no_disco(caminho.name)
+        apagar(caminho, missing_ok=missing_ok)
+
+    monkeypatch.setattr(escrita_inteira, "os", SimpleNamespace(**{**vars(real), "replace": trocar}))
+    monkeypatch.setattr(Path, "unlink", tirar)
+    monkeypatch.setattr(escrita_inteira, "_ESCRITAS_NO_FIO_DO_LACO", set(), raising=False)
+    return preso
+
+
+GESTOS_QUE_GRAVAM_O_MODO = (
+    lambda: session_mod.save_gamepad_emulation(True, "dualsense"),
+    lambda: session_mod.save_gamepad_caminho("xbox", origem=session_mod.ORIGEM_DO_GESTO_FORA_DO_JOGO),
+    lambda: session_mod.save_gamepad_emulation(True, "xbox"),
+    lambda: session_mod.save_mouse_emulation(True, 7, 3),
+    lambda: session_mod.save_keyboard_emulation(True),
+    lambda: session_mod.save_native_mode(True, emu_stash={"mouse": [True, 7, 3]}),
+    lambda: session_mod.save_paused_state(True),
+    lambda: session_mod.save_navegacao_interna(True, "computador"),
+    lambda: session_mod.save_big_picture(True),
+    lambda: session_mod.save_arranjo_do_desktop(session_mod.ARRANJO_NAVEGACAO),
+    lambda: session_mod.save_coop_enabled(True),
+)
+O_QUE_A_TROCA_DEIXA = (
+    (True, "xbox"), ("xbox", "gesto_fora_do_jogo"), (True, 7, 3), True, (True, {"mouse": [True, 7, 3]}),
+    True, (True, "computador"), True, session_mod.ARRANJO_NAVEGACAO,
+)
+
+
+def _o_que_se_le() -> tuple[Any, ...]:
+    return (
+        session_mod.load_gamepad_preference(), session_mod.load_gamepad_caminho_com_origem(),
+        session_mod.load_mouse_preference(), session_mod.load_keyboard_preference(),
+        session_mod.load_native_mode(), session_mod.load_paused_state(),
+        session_mod.load_navegacao_interna(), session_mod.load_big_picture(),
+        session_mod.load_arranjo_do_desktop(),
+    )
+
+
+def test_a_troca_de_modo_nao_espera_o_disco_no_fio_do_laco(
+    casa_das_mascaras: Path, disco_preso: _DiscoPreso
+) -> None:
+    async def trocar() -> tuple[float, list[bool], tuple[Any, ...]]:
+        inicio = time.monotonic()
+        gravou = [gesto() for gesto in GESTOS_QUE_GRAVAM_O_MODO]
+        return time.monotonic() - inicio, gravou, _o_que_se_le()
+
+    espera, gravou, lido = asyncio.run(trocar())
+    assert disco_preso.no_laco == [], (
+        "A-TROCA-DE-MODO-NAO-GRAVA-NO-DISCO-DENTRO-DO-LACO-01: o laço esperou o disco",
+        len(disco_preso.no_laco), disco_preso.no_laco, round(espera, 2))
+    assert all(gravou) and lido == O_QUE_A_TROCA_DEIXA, "quem lê no laço vê a troca antes do disco"
+    disco_preso.solto.set()
+    assert escrita_inteira.esperar_a_fila(10.0), "o desligar do serviço espera a última gravação"
+    assert _o_que_se_le() == O_QUE_A_TROCA_DEIXA
+    assert not escrita_inteira._ESCRITAS_NO_FIO_DO_LACO
+
+
+def test_a_ultima_troca_vence_e_a_falha_adiada_vai_ao_diario(
+    casa_das_mascaras: Path, disco_preso: _DiscoPreso, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def alternar() -> None:
+        for modo in ("dualsense", "xbox", "dualsense", None, "xbox"):
+            session_mod.save_gamepad_emulation(modo is not None, modo)
+
+    asyncio.run(alternar())
+    disco_preso.solto.set()
+    assert escrita_inteira.esperar_a_fila(10.0)
+    assert (casa_das_mascaras / "gamepad_emulation.flag").read_text(encoding="utf-8") == "xbox\n"
+    assert not (casa_das_mascaras / "gamepad_disabled.flag").exists()
+    assert disco_preso.gravados.count("gamepad_emulation.flag") <= 2, disco_preso.gravados
+
+    def recusa(*_a: Any, **_k: Any) -> None:
+        raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr(escrita_inteira, "escrever_inteiro", recusa)
+    monkeypatch.setattr(session_mod, "escrever_inteiro", recusa)
+    async def recusada() -> bool:
+        return session_mod.save_gamepad_emulation(True, "dualsense")
+
+    with structlog.testing.capture_logs() as diario:
+        assert asyncio.run(recusada())
+        assert escrita_inteira.esperar_a_fila(10.0)
+    assert session_mod.load_gamepad_preference() == (True, "xbox"), "a recusa adiada não mente"
+    assert any(r["event"] == "bandeira_nao_gravada" and r["log_level"] == "warning" for r in diario)
+
+
+def test_quem_ainda_escreve_no_fio_do_laco_vai_ao_diario(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(escrita_inteira, "_ESCRITAS_NO_FIO_DO_LACO", set(), raising=False)
+
+    async def escrever() -> None:
+        for vez in range(3):
+            escrita_inteira.escrever_inteiro(tmp_path / "x.json", str(vez))
+
+    with structlog.testing.capture_logs() as diario:
+        asyncio.run(escrever())
+    avisos = [r for r in diario if r["event"] == "escrita_no_fio_do_laco"]
+    assert [(r["log_level"], r["alvo"]) for r in avisos] == [("warning", "x.json")]
+    assert avisos[0]["onde"].startswith("unit/test_memoria_e_utilitarios.py:")

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import itertools
 import json
 import os
+import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
 from contextvars import ContextVar
@@ -56,25 +58,61 @@ def _anotar_a_falha(evento: str) -> None:
         falhas.append(evento)
 
 
+_TRAVA_DO_QUE_VAI = threading.Lock()
+_TRAVAS_DA_GRAVACAO: dict[str, threading.Lock] = {}
+_O_QUE_VAI_AO_DISCO: dict[str, tuple[int, str | None]] = {}
+_GERACOES = itertools.count(1)
+
+
 def _texto_no_disco(nome: str) -> str | None:
     caminho = config_dir() / nome
+    with _TRAVA_DO_QUE_VAI:
+        prometido = _O_QUE_VAI_AO_DISCO.get(str(caminho))
+    if prometido is not None:
+        return prometido[1]
     return caminho.read_text(encoding="utf-8") if caminho.exists() else None
 
 
+def _prometer(caminho: Path, texto: str | None) -> None:
+    with _TRAVA_DO_QUE_VAI:
+        _O_QUE_VAI_AO_DISCO[str(caminho)] = (next(_GERACOES), texto)
+
+
+def _cumprir(caminho: Path, *, levantar: bool) -> None:
+    with _TRAVA_DO_QUE_VAI:
+        trava = _TRAVAS_DA_GRAVACAO.setdefault(str(caminho), threading.Lock())
+    with trava:
+        with _TRAVA_DO_QUE_VAI:
+            prometido = _O_QUE_VAI_AO_DISCO.get(str(caminho))
+        if prometido is None:
+            return
+        try:
+            if prometido[1] is None:
+                caminho.unlink(missing_ok=True)
+            else:
+                escrever_inteiro(caminho, prometido[1])
+        except Exception as exc:
+            if levantar:
+                raise
+            logger.warning("bandeira_nao_gravada", bandeira=caminho.name, err=str(exc))
+            _anotar_a_falha("bandeira_nao_gravada")
+        finally:
+            with _TRAVA_DO_QUE_VAI:
+                if _O_QUE_VAI_AO_DISCO.get(str(caminho), prometido)[0] == prometido[0]:
+                    _O_QUE_VAI_AO_DISCO.pop(str(caminho), None)
+
+
 def _escrever_no_disco(nome: str, texto: str | None) -> None:
-    caminho = config_dir(ensure=True) / nome
-    if texto is None:
-        caminho.unlink(missing_ok=True)
-    else:
-        escrever_inteiro(caminho, texto)
-
-
-def _escrever_sem_levantar(nome: str, texto: str | None) -> None:
-    try:
-        _escrever_no_disco(nome, texto)
-    except Exception as exc:
-        logger.warning("bandeira_nao_gravada", bandeira=nome, err=str(exc))
-        _anotar_a_falha("bandeira_nao_gravada")
+    pasta = config_dir(ensure=True)
+    caminho = pasta / nome
+    if not no_fio_do_laco():
+        _prometer(caminho, texto)
+        _cumprir(caminho, levantar=True)
+        return
+    if not os.access(pasta, os.W_OK):
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(pasta))
+    _prometer(caminho, texto)
+    gravar_sem_parar_o_laco(f"sessao:{caminho}", partial(_cumprir, caminho, levantar=False))
 
 
 def _ler_a_bandeira(nome: str) -> str | None:
@@ -88,7 +126,9 @@ def _escrever_a_bandeira(nome: str, texto: str | None) -> None:
         _escrever_no_disco(nome, texto)
         return
     lidas.textos[nome] = texto
-    lidas.entregar(partial(_escrever_sem_levantar, nome, texto))
+    caminho = config_dir() / nome
+    _prometer(caminho, texto)
+    lidas.entregar(partial(_cumprir, caminho, levantar=False))
 
 
 def ler_as_bandeiras_do_modo() -> dict[str, str | None]:
@@ -505,18 +545,14 @@ _PAUSED_FLAG_FILE = "paused.flag"
 
 def save_paused_state(paused: bool) -> bool:
     with _gravando("paused_state_save_failed", paused=paused) as gravacao:
-        flag = config_dir(ensure=True) / _PAUSED_FLAG_FILE
-        if paused:
-            escrever_inteiro(flag, "1\n")
-        else:
-            flag.unlink(missing_ok=True)
+        _escrever_no_disco(_PAUSED_FLAG_FILE, "1\n" if paused else None)
         logger.debug("paused_state_saved", paused=paused)
     return gravacao.gravou
 
 
 def load_paused_state() -> bool:
     try:
-        return (config_dir() / _PAUSED_FLAG_FILE).exists()
+        return _texto_no_disco(_PAUSED_FLAG_FILE) is not None
     except Exception:
         return False
 
@@ -570,10 +606,10 @@ def save_native_mode(active: bool, *, emu_stash: dict[str, Any] | None = None) -
 
 def load_native_mode() -> tuple[bool, dict[str, Any]]:
     try:
-        path = config_dir() / _NATIVE_MODE_FLAG_FILE
-        if not path.exists():
+        texto = _texto_no_disco(_NATIVE_MODE_FLAG_FILE)
+        if texto is None:
             return False, {}
-        raw = path.read_text(encoding="utf-8").strip()
+        raw = texto.strip()
         try:
             stash = json.loads(raw) if raw else {}
             if not isinstance(stash, dict):
@@ -655,18 +691,18 @@ _KEYBOARD_EMULATION_FLAG_FILE = "keyboard_emulation.flag"
 
 def save_keyboard_emulation(enabled: bool) -> bool:
     with _gravando("keyboard_emulation_state_save_failed", enabled=enabled) as gravacao:
-        flag = config_dir(ensure=True) / _KEYBOARD_EMULATION_FLAG_FILE
-        escrever_inteiro(flag, json.dumps({"enabled": bool(enabled)}) + "\n")
+        _escrever_no_disco(
+            _KEYBOARD_EMULATION_FLAG_FILE, json.dumps({"enabled": bool(enabled)}) + "\n")
         logger.debug("keyboard_emulation_state_saved", enabled=enabled)
     return gravacao.gravou
 
 
 def load_keyboard_preference() -> bool | None:
     try:
-        flag = config_dir() / _KEYBOARD_EMULATION_FLAG_FILE
-        if not flag.exists():
+        texto = _texto_no_disco(_KEYBOARD_EMULATION_FLAG_FILE)
+        if texto is None:
             return None
-        content = flag.read_text(encoding="utf-8").strip()
+        content = texto.strip()
     except Exception:
         return None
     if not content:
@@ -692,8 +728,7 @@ def save_navegacao_interna(
 ) -> bool:
     with _gravando("navegacao_interna_nao_salvou", ligada=ligada) as gravacao:
         tipo_valido = tipo if tipo in TIPOS_DE_NAVEGACAO else TIPOS_DE_NAVEGACAO[0]
-        flag = config_dir(ensure=True) / _NAVEGACAO_INTERNA_FLAG_FILE
-        escrever_inteiro(flag, json.dumps({
+        _escrever_no_disco(_NAVEGACAO_INTERNA_FLAG_FILE, json.dumps({
             "ligada": bool(ligada), "tipo": tipo_valido,
             "interna": bool(interna), "uso_geral": bool(uso_geral)}) + "\n")
         logger.debug("navegacao_interna_salva", ligada=ligada, tipo=tipo_valido)
@@ -702,10 +737,10 @@ def save_navegacao_interna(
 
 def load_navegacao_interna() -> tuple[bool, str]:
     try:
-        flag = config_dir() / _NAVEGACAO_INTERNA_FLAG_FILE
-        if not flag.exists():
+        texto = _texto_no_disco(_NAVEGACAO_INTERNA_FLAG_FILE)
+        if texto is None:
             return True, TIPOS_DE_NAVEGACAO[0]
-        data = json.loads(flag.read_text(encoding="utf-8").strip() or "{}")
+        data = json.loads(texto.strip() or "{}")
     except Exception:
         return True, TIPOS_DE_NAVEGACAO[0]
     if not isinstance(data, dict):
@@ -719,9 +754,8 @@ def load_navegacao_interna() -> tuple[bool, str]:
 
 def load_permitidas() -> tuple[bool, bool, bool]:
     try:
-        flag = config_dir() / _NAVEGACAO_INTERNA_FLAG_FILE
-        data = (json.loads(flag.read_text(encoding="utf-8").strip() or "{}")
-                if flag.exists() else None)
+        texto = _texto_no_disco(_NAVEGACAO_INTERNA_FLAG_FILE)
+        data = json.loads(texto.strip() or "{}") if texto is not None else None
     except Exception:
         data = None
     if isinstance(data, dict) and isinstance(data.get("interna"), bool) and isinstance(
@@ -742,19 +776,18 @@ NA_STEAM_ACEITOS = (NA_STEAM_BIG_PICTURE, NA_STEAM_PADRAO)
 
 def save_big_picture(ligado: bool, na_steam: str = NA_STEAM_BIG_PICTURE) -> bool:
     with _gravando("big_picture_nao_salvou", ligado=ligado) as gravacao:
-        flag = config_dir(ensure=True) / _BIG_PICTURE_FLAG_FILE
-        escrever_inteiro(
-            flag, json.dumps({"ligado": bool(ligado), "na_steam": na_steam}) + "\n")
+        _escrever_no_disco(_BIG_PICTURE_FLAG_FILE, json.dumps(
+            {"ligado": bool(ligado), "na_steam": na_steam}) + "\n")
         logger.debug("big_picture_salvo", ligado=ligado)
     return gravacao.gravou
 
 
 def load_big_picture() -> bool:
     try:
-        flag = config_dir() / _BIG_PICTURE_FLAG_FILE
-        if not flag.exists():
+        texto = _texto_no_disco(_BIG_PICTURE_FLAG_FILE)
+        if texto is None:
             return False
-        data = json.loads(flag.read_text(encoding="utf-8").strip() or "{}")
+        data = json.loads(texto.strip() or "{}")
     except Exception:
         return False
     return isinstance(data, dict) and data.get("ligado") is True
@@ -762,10 +795,10 @@ def load_big_picture() -> bool:
 
 def load_na_steam() -> str:
     try:
-        flag = config_dir() / _BIG_PICTURE_FLAG_FILE
-        if not flag.exists():
+        texto = _texto_no_disco(_BIG_PICTURE_FLAG_FILE)
+        if texto is None:
             return NA_STEAM_BIG_PICTURE
-        data = json.loads(flag.read_text(encoding="utf-8").strip() or "{}")
+        data = json.loads(texto.strip() or "{}")
     except Exception:
         return NA_STEAM_BIG_PICTURE
     guardado = data.get("na_steam") if isinstance(data, dict) else None
@@ -853,7 +886,7 @@ ORIGEM_DA_MIGRACAO_UNICA = "migracao_unica"
 
 def save_gamepad_caminho(caminho: str | None, *, origem: str | None = None) -> bool:
     with _gravando("gamepad_caminho_save_failed", origem=origem) as gravacao:
-        alvo = config_dir(ensure=True) / _GAMEPAD_CAMINHO_FLAG_FILE
+        texto = None
         if caminho and caminho.strip():
             from datetime import datetime
 
@@ -862,19 +895,15 @@ def save_gamepad_caminho(caminho: str | None, *, origem: str | None = None) -> b
                 "origem": origem,
                 "quando": datetime.now().astimezone().isoformat(timespec="seconds"),
             }
-            escrever_inteiro(alvo, json.dumps(dado, ensure_ascii=False) + "\n")
-        else:
-            alvo.unlink(missing_ok=True)
+            texto = json.dumps(dado, ensure_ascii=False) + "\n"
+        _escrever_no_disco(_GAMEPAD_CAMINHO_FLAG_FILE, texto)
         logger.debug("gamepad_caminho_salvo", caminho=caminho, origem=origem)
     return gravacao.gravou
 
 
 def load_gamepad_caminho_com_origem() -> tuple[str | None, str | None]:
     try:
-        alvo = config_dir() / _GAMEPAD_CAMINHO_FLAG_FILE
-        if not alvo.exists():
-            return None, None
-        texto = alvo.read_text(encoding="utf-8").strip()
+        texto = (_texto_no_disco(_GAMEPAD_CAMINHO_FLAG_FILE) or "").strip()
     except Exception:
         return None, None
     if not texto:
@@ -906,9 +935,8 @@ _COOP_ENABLED_FLAG_FILE_LEGACY = "coop_enabled.flag"
 
 def save_coop_enabled(enabled: bool) -> bool:
     with _gravando("coop_enabled_state_save_failed", pedido=bool(enabled)) as gravacao:
-        cfg = config_dir(ensure=True)
-        (cfg / _COOP_ENABLED_FLAG_FILE_LEGACY).unlink(missing_ok=True)
-        (cfg / _COOP_DISABLED_FLAG_FILE).unlink(missing_ok=True)
+        _escrever_no_disco(_COOP_ENABLED_FLAG_FILE_LEGACY, None)
+        _escrever_no_disco(_COOP_DISABLED_FLAG_FILE, None)
         logger.debug("coop_enabled_state_saved", enabled=True, pedido=bool(enabled))
     return gravacao.gravou
 
@@ -986,16 +1014,15 @@ def save_arranjo_do_desktop(arranjo: str) -> bool:
     if arranjo not in ARRANJOS_DO_DESKTOP:
         return False
     with _gravando("arranjo_do_desktop_nao_salvou", arranjo=arranjo) as gravacao:
-        flag = config_dir(ensure=True) / _ARRANJO_DO_DESKTOP_FILE
-        escrever_inteiro(flag, json.dumps({"arranjo": arranjo}) + "\n")
+        _escrever_no_disco(_ARRANJO_DO_DESKTOP_FILE, json.dumps({"arranjo": arranjo}) + "\n")
     return gravacao.gravou
 
 
 def load_arranjo_do_desktop() -> str:
     try:
-        flag = config_dir() / _ARRANJO_DO_DESKTOP_FILE
-        if flag.exists():
-            data = json.loads(flag.read_text(encoding="utf-8").strip() or "{}")
+        texto = _texto_no_disco(_ARRANJO_DO_DESKTOP_FILE)
+        if texto is not None:
+            data = json.loads(texto.strip() or "{}")
             if isinstance(data, dict) and data.get("arranjo") in ARRANJOS_DO_DESKTOP:
                 return str(data["arranjo"])
         from hefesto_dualsense4unix.app.gui_prefs import load_gui_prefs
