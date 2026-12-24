@@ -6,6 +6,7 @@ import errno
 import socket
 import time
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -153,10 +154,12 @@ class Ouvido:
         else:
             self.comparador.partiu(caminho)
 
-    def _registrar(self, o_que: str, campos: dict[str, Any], **extras: Any) -> None:
+    def _registrar(
+        self, o_que: str, campos: dict[str, Any], *, agora: float | None = None, **extras: Any
+    ) -> None:
         diario_do_usb.registrar(
-            o_que, campos, boot_id=self.boot_id, caminho=self.diario, agora=self._agora(),
-            **extras)
+            o_que, campos, boot_id=self.boot_id, caminho=self.diario,
+            agora=self._agora() if agora is None else agora, **extras)
 
     def _gravar_os_vistos(self) -> None:
         if self.comparador.vistos != self._gravado:
@@ -191,14 +194,8 @@ class Ouvido:
             logger.warning("ouvido_do_usb_releitura_falhou", exc_info=True)
 
     def parar(self) -> None:
-        agora = self._agora()
-
-        def anexar() -> None:
-            diario_do_usb.registrar(
-                diario_do_usb.PAROU_DE_OUVIR, {},
-                boot_id=self.boot_id, caminho=self.diario, agora=agora)
-
-        gravar_sem_parar_o_laco(f"usb-diario:{self.diario}", anexar)
+        gravar_sem_parar_o_laco(f"usb-diario:{self.diario}", partial(
+            self._registrar, diario_do_usb.PAROU_DE_OUVIR, {}, agora=self._agora()))
 
 
 async def _esperar_evento(sock: socket.socket, prazo: float, daemon: Any = None) -> bool:
