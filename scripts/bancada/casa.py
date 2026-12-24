@@ -332,7 +332,8 @@ class OlhoDaCasa:
 
         async def perguntar() -> Any:
             async with IpcClient.connect(SOQUETE) as cliente:
-                return await cliente.call("daemon.state_full", timeout=2.0)
+                return await cliente.call(
+                    "daemon.state_full", {"entradas": False, "saude": False}, timeout=2.0)
 
         try:
             estado = asyncio.run(perguntar())

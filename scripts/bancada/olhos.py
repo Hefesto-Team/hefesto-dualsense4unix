@@ -401,7 +401,8 @@ class OlhoDoIpc(_Olho):
     def _perguntar(self) -> None:
         while not self._pare.is_set():
             try:
-                visto = do_estado(perguntar_ao_servico(self._onde()))
+                visto = do_estado(perguntar_ao_servico(
+                    self._onde(), entradas=False, saude=False))
             except (OSError, ValueError):
                 visto = [("ipc.estado", None, "calado")]
             agora = time.monotonic()
