@@ -53,6 +53,27 @@
       "antigos": [
         "tests/unit/test_a_lista_do_que_o_produto_usa.py"
       ]
+    },
+    {
+      "o_que": "as regras do WirePlumber viajam na wheel de Arch, Nix, Fedora e Flatpak",
+      "arquivo": "pyproject.toml",
+      "de": "\"assets/wireplumber\" = \"share/hefesto-dualsense4unix/assets/wireplumber\"\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "as regras do WirePlumber viajam no AppImage",
+      "arquivo": "scripts/build_appimage.sh",
+      "de": "    \"$HERE\"/assets/wireplumber/*\n",
+      "para": "    \"$HERE\"/assets/ucm/*\n",
+      "antigos": []
+    },
+    {
+      "o_que": "na caixa do Flatpak o script do WirePlumber diz o comando do sistema em vez de gravar onde ninguém lê",
+      "arquivo": "scripts/fix_wireplumber_default_source.sh",
+      "de": "if [[ -e \"${HEFESTO_MARCA_SANDBOX:-/.flatpak-info}\" ]]; then",
+      "para": "if false; then",
+      "antigos": []
     }
   ],
   "nao_mordem": []

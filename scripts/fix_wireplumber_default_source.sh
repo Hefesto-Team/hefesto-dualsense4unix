@@ -278,7 +278,8 @@ install_dropin_acordado() {
     _tira_a_outra_forma "${DROPIN_ACORDADO_DST}"
     log "drop-in NUNCA-DORME instalado: ${DROPIN_ACORDADO_DST}"
     log "  o sink do controle para de ser suspenso; o primeiro som depois do"
-    log "  silêncio sai inteiro (SOM-QUE-NAO-DORME-01)"
+    log "  silêncio sai inteiro (SOM-QUE-NAO-DORME-01), e o controle só vira a"
+    log "  saída padrão por escolha"
     return 0
 }
 
@@ -608,6 +609,11 @@ if [[ "${MODE}" != "status" && "${MODE}" != "marcar-gesto" \
    && "${MODE}" != "apagar-gesto" && "${MODE}" != "fonte-se-sustenta" \
    && "${MODE}" != "melhor-fonte-elegivel" \
    && "${MODE}" != "outra-captura-elegivel" ]]; then
+    if [[ -e "${HEFESTO_MARCA_SANDBOX:-/.flatpak-info}" ]]; then
+        log "de dentro do Flatpak a regra não chega ao WirePlumber do sistema. Rode num terminal do sistema:"
+        log "  bash \"\$(flatpak info --show-location ${FLATPAK_ID:-io.github.hefesto_team.hefesto_dualsense4unix})/files/share/hefesto-dualsense4unix/scripts/fix_wireplumber_default_source.sh\" $*"
+        exit 1
+    fi
     rc_acordado=0
     install_dropin_acordado || rc_acordado=$?
     case "${rc_acordado}" in

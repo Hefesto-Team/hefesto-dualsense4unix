@@ -113,6 +113,7 @@ include = [
 "assets/gdk-runtime/LICENCA-DA-ORIGEM.txt" = "share/hefesto-dualsense4unix/assets/gdk-runtime/LICENCA-DA-ORIGEM.txt"
 "assets/bluez-backport/BASELINE" = "share/hefesto-dualsense4unix/assets/bluez-backport/BASELINE"
 "assets/pipewire-backport/BASELINE" = "share/hefesto-dualsense4unix/assets/pipewire-backport/BASELINE"
+"assets/wireplumber" = "share/hefesto-dualsense4unix/assets/wireplumber"
 "assets/pipewire-backport/SOMAS-REVISADAS" = "share/hefesto-dualsense4unix/assets/pipewire-backport/SOMAS-REVISADAS"
 "assets/portal-cosmic-backport/BASELINE" = "share/hefesto-dualsense4unix/assets/portal-cosmic-backport/BASELINE"
 "assets/appimage/Hefesto-Dualsense4Unix.png" = "share/hefesto-dualsense4unix/assets/appimage/Hefesto-Dualsense4Unix.png"

@@ -134,6 +134,8 @@ install -Dm755 -t "$WORK_DIR/usr/share/hefesto-dualsense4unix/scripts/" \
     "$HERE/scripts/disable_steam_input.sh" \
     "$HERE/scripts/fix_wireplumber_default_source.sh" \
     "$HERE/scripts/install_snd_quirk.sh"
+install -Dm644 -t "$WORK_DIR/usr/share/hefesto-dualsense4unix/assets/wireplumber/" \
+    "$HERE"/assets/wireplumber/*
 
 install -Dm755 -t "$WORK_DIR/usr/share/hefesto-dualsense4unix/scripts/" \
     "$HERE/scripts/o_basico.py" \

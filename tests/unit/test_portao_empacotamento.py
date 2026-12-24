@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("tomllib")
+tomllib = pytest.importorskip("tomllib")
 
 RAIZ = Path(__file__).resolve().parents[2]
 SCRIPT = RAIZ / "scripts" / "lista_do_que_o_produto_usa.py"
@@ -217,6 +217,26 @@ def test_o_install_e_o_ajudante_do_host_poem_os_roteiros_onde_a_regra_crua_procu
         assert re.search(rf"\{{BTRES_SCRIPTS_SRC\}}/{re.escape(alvo)}' \"\n\s*cmd\+=\"{re.escape(CAMINHO_DO_INSTALL + alvo)};",
                          ajudante), alvo
     assert ".rules" not in (RAIZ / "scripts" / "build_appimage.sh").read_text(encoding="utf-8")
+
+
+def test_as_regras_do_wireplumber_viajam_com_o_script_que_as_poe(tmp_path: Path) -> None:
+    script = "scripts/fix_wireplumber_default_source.sh"
+    pasta = "share/hefesto-dualsense4unix/assets/wireplumber"
+    projeto = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
+    assert projeto["tool"]["hatch"]["build"]["targets"]["wheel"]["shared-data"]["assets/wireplumber"] == pasta
+    assert "%{_datadir}/%{app_id}/assets/\n" in (RAIZ / RECEITAS["fedora"]).read_text(encoding="utf-8")
+    assert "git ls-files -z -- assets" in (RAIZ / RECEITAS["deb"]).read_text(encoding="utf-8")
+    assert any(c[0] == "install" and f"$WORK_DIR/usr/{pasta}/" in c and c[-1] == "$HERE/assets/wireplumber/*"
+               for c in _comandos("scripts/build_appimage.sh"))
+    lar, marca = tmp_path / "lar-na-caixa", tmp_path / "flatpak-info"
+    lar.mkdir()
+    marca.touch()
+    feito = subprocess.run(["bash", str(RAIZ / script), "--nunca-dorme"], capture_output=True, text=True, timeout=30,
+                           check=False, env={"HOME": str(lar), "PATH": "/usr/bin:/bin",
+                                             "HEFESTO_MARCA_SANDBOX": str(marca)})
+    assert feito.returncode == 1
+    assert f"/files/share/hefesto-dualsense4unix/{script}\" --nunca-dorme" in feito.stdout + feito.stderr
+    assert not list(lar.iterdir())
 
 
 @pytest.mark.parametrize("gancho", ["uninstall.sh", "packaging/debian/prerm", "packaging/arch/hefesto-dualsense4unix.install",
