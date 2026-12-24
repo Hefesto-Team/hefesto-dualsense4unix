@@ -1536,8 +1536,8 @@
   {
    "o_que": "a pausa do serviço desconta a que já veio do controle",
    "arquivo": "scripts/bancada/extra_m4m5.py",
-   "de": "(fim - ini - max(0.0, fonte - PASSO_DA_ENTRADA_S))",
-   "para": "(fim - ini)",
+   "de": "max(0.0, fonte, parada)",
+   "para": "max(0.0, parada)",
    "antigos": []
   },
   {
