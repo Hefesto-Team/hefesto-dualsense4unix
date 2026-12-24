@@ -896,7 +896,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 714000,
-  "porque": "os 41 antigos somam 699 911 letras e a junção 698 419: a junção tirou o que se repetia. Em 24/12/2026 o teto subiu de 701 000 para 714 000: com o controle de fora que abre depois, o número só dele e o pad que espera o kernel, a área soma 708 mil letras, e os testes já prontos de outros dois conjuntos a levam a 712 mil."
+  "valor": 716000,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo"
  }
 }
