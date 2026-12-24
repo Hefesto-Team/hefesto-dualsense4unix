@@ -341,6 +341,20 @@
    "de": "        _ode.ao_desarmar(self.acordar)\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a ponte do rádio que caiu na fila parada acorda a volta do som, e a espera do adaptador vencida a acorda de novo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/governador_do_radio.py",
+   "de": " + [self._esperando_a_fila.pop(chave).uniq for chave in venceu]",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a ponte calada obedece à ordem de cair sem esperar o som voltar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "                if (report or caiu) and not bomba.escrever(report):",
+   "para": "                if report and not bomba.escrever(report):",
+   "antigos": []
   }
  ],
  "nao_mordem": [

@@ -387,6 +387,7 @@ class GovernadorDoRadio:
         self._pausas: dict[str, PausaPeloSinal] = {}
         self._nao_sei_desde: float | None = None
         self._esperando_medida: dict[str, _EsperaDaMedida] = {}
+        self._esperando_a_fila: dict[str, _EsperaDaMedida] = {}
         self._thread: threading.Thread | None = None
         self._parar = threading.Event()
         self._ligado = False
@@ -448,7 +449,7 @@ class GovernadorDoRadio:
     def _tem_trabalho(self) -> bool:
         return bool(
             self._vagas or self._pedidos or self._esperando_medida or self._autorizados
-            or self._sem_ar
+            or self._sem_ar or self._esperando_a_fila
             or self._estados or self._pausas
         )
 
@@ -660,7 +661,9 @@ class GovernadorDoRadio:
             for par in [p for p in self._autorizados if p[0] == chave and p[1] != adaptador]:
                 self._autorizados.pop(par, None)
             if self._parado_ate.get(adaptador, 0.0) > agora:
+                self._esperando_a_fila[chave] = _EsperaDaMedida(uniq, adaptador, agora)
                 return Recusa(uniq, adaptador, tipo, MOTIVO_PARADO)
+            self._esperando_a_fila.pop(chave, None)
             ocupadas = [
                 v for v in self._vagas if v.adaptador == adaptador and _chave(v.uniq) != chave
             ]
@@ -766,13 +769,17 @@ class GovernadorDoRadio:
             self._autorizados[(chave, adaptador)] = uniq
         self._garantir_o_fio()
         logger.info("governador_ligar_aqui", uniq=uniq, adaptador=adaptador)
-        avisar = self.ao_autorizar
-        if avisar is not None:
-            try:
-                avisar(uniq)
-            except Exception:
-                logger.debug("governador_aviso_falhou", uniq=uniq, exc_info=True)
+        self._avisar(uniq)
         return True
+
+    def _avisar(self, uniq: str) -> None:
+        avisar = self.ao_autorizar
+        if avisar is None:
+            return
+        try:
+            avisar(uniq)
+        except Exception:
+            logger.debug("governador_aviso_falhou", uniq=uniq, exc_info=True)
 
     def conferir_as_autorizacoes(self) -> int:
         with self._trava:
@@ -867,6 +874,8 @@ class GovernadorDoRadio:
                     controle=vaga.uniq,
                     tipo=vaga.tipo,
                 )
+        if vaga.derrubar:
+            self._avisar(vaga.uniq)
 
     def _recalcular_o_limite(self, adaptador: str) -> None:
         if not adaptador:
@@ -915,9 +924,13 @@ class GovernadorDoRadio:
             if teto_passou or not self._nao_sei_se_ha_vaga(espera.adaptador)
         ]
         com_ar = [c for c, e in self._sem_ar.items() if self._n_max_de(e.adaptador) > 0]
+        venceu = [
+            c for c, e in self._esperando_a_fila.items()
+            if self._parado_ate.get(e.adaptador, 0.0) <= agora
+        ]
         return [self._esperando_medida.pop(chave).uniq for chave in prontas] + [
             self._sem_ar.pop(chave).uniq for chave in com_ar
-        ]
+        ] + [self._esperando_a_fila.pop(chave).uniq for chave in venceu]
 
     def tique(self) -> None:
         crua: dict[str, Any] | None = None
@@ -962,13 +975,8 @@ class GovernadorDoRadio:
                     vaga.no_degrau = False
         for o_que, dados in bordas:
             self._escrever(o_que, **dados)
-        avisar = self.ao_autorizar
         for uniq in acordar:
-            if avisar is not None:
-                try:
-                    avisar(uniq)
-                except Exception:
-                    logger.debug("governador_aviso_da_medida_falhou", uniq=uniq, exc_info=True)
+            self._avisar(uniq)
         for endereco in andaram:
             self._a_fila_andou(endereco)
         for endereco, vagas, cedendo_s in paradas:

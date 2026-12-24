@@ -1155,7 +1155,7 @@ def test_nao_sei_nao_anda_o_relogio_do_teto() -> None:
     assert gov.TETO_DE_CEDER_S < parada["depois"]["cedeu_s"] <= gov.TETO_DE_CEDER_S + 0.5
 
 
-def test_o_adaptador_que_nao_escoa_cai_no_teto_e_espera_para_religar() -> None:
+def test_o_adaptador_que_nao_escoa_cai_no_teto() -> None:
     relogio, registro, kernel = _Relogio(), _Diario(), _Kernel()
     dado = kernel.por(0, ADAPTADOR_A_A3)
     governador = _governador(kernel, relogio, registro)
@@ -1179,11 +1179,6 @@ def test_o_adaptador_que_nao_escoa_cai_no_teto_e_espera_para_religar() -> None:
         f"o adaptador {ADAPTADOR_A_A3} não pôs no ar o que as pontes escreveram"
     )
     assert "bluetoothd" not in parada["por_que"], "afirmou o bluetoothd sem olhar para ele"
-    vaga.soltar(af.MOTIVO_FILA_PARADA)
-    recusa = governador.pedir_vaga(CONTROLE_1_A3, "som")
-    assert isinstance(recusa, gov.Recusa) and recusa.motivo == gov.MOTIVO_PARADO
-    relogio.agora += gov.ESPERA_DA_FILA_PARADA_S + 0.1
-    assert isinstance(governador.pedir_vaga(CONTROLE_1_A3, "som"), gov.Vaga)
 
 
 def _cano_que_enche() -> tuple[int, int]:
@@ -1202,8 +1197,9 @@ class _CodificadorDeMentira:
         return b"\x01" * af.BYTES_POR_QUADRO_OPUS
 
 
+@pytest.mark.parametrize("calada", [False, True])
 def test_o_escritor_que_so_devolve_eagain_derruba_a_ponte_em_dois_segundos(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    calada: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(af, "a_ponte_do_radio_pode_subir", lambda: (True, ""))
     monkeypatch.setattr(af, "CodificadorOpus", _CodificadorDeMentira)
@@ -1217,24 +1213,29 @@ def test_o_escritor_que_so_devolve_eagain_derruba_a_ponte_em_dois_segundos(
     )
     vaga = governador.pedir_vaga(CONTROLE_1_A3, "som")
     assert isinstance(vaga, gov.Vaga)
+    avisos: list[tuple[str, bool]] = []
+    governador.ao_autorizar = lambda u: avisos.append((u, ponte.terminou_sozinha()))
     leitura, escrita = _cano_que_enche()
     try:
         ponte = af.PonteDeSomPorRadio(
             uniq=CONTROLE_1_A3,
             abrir_hidraw=lambda: escrita,
             fonte_de_pcm=af.fonte_com_ritmo(
-                lambda n: (b"\x00\x10" * n)[:n], ms_por_report=10
+                lambda n: (bytes(2) if calada else b"\x00\x10") * (n // 2), ms_por_report=10
             ),
             vaga=vaga,
         )
         inicio = time.monotonic()
         assert ponte.subir() is True, ponte.motivo
+        if calada:
+            vaga.fila_parada(af.TETO_DE_CEDER_S)
         prazo = inicio + 6.0
         while not ponte.terminou_sozinha() and time.monotonic() < prazo:
             time.sleep(0.02)
         durou = time.monotonic() - inicio
         assert ponte.terminou_sozinha(), "a ponte cedeu seis segundos sem cair"
-        assert af.TETO_DE_CEDER_S < durou < af.TETO_DE_CEDER_S + 2.0, durou
+        assert (0 if calada else af.TETO_DE_CEDER_S) < durou < af.TETO_DE_CEDER_S + 2.0, durou
+        assert avisos == [(CONTROLE_1_A3, True)], "a queda não acordou a volta com a ponte já morta"
         assert ponte.motivo == af.MOTIVO_FILA_PARADA
         assert vaga.solta is True, "a ponte caiu e a vaga ficou ocupando o adaptador"
     finally:
@@ -1633,14 +1634,40 @@ def test_a_ponte_que_levou_som_fica_de_pe_calada_sem_prazo_de_p1_a_p4(
         "a ponte calada segurou a vaga de quem quer tocar")
 
 
-def test_a_ponte_que_terminou_sozinha_sai_e_a_sob_demanda_religa(som: Any) -> None:
+def test_a_ponte_que_caiu_na_fila_parada_volta_quando_a_espera_vence(som: Any) -> None:
     sub, _ = som
-    sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
-    primeira = sub._pontes[CONTROLE_1_A3]
-    primeira.terminou_sozinha = lambda: True  # type: ignore[method-assign]
-    primeira.vaga.soltar(af.MOTIVO_FILA_PARADA)
-    sub._casar_as_pontes([_Controle(CONTROLE_1_A3)])
-    assert sub._pontes[CONTROLE_1_A3] is not primeira
+    mesa = (CONTROLE_1_A3, CONTROLE_2_A3, CONTROLE_3, CONTROLE_4_A3)
+    relogio = _Relogio()
+    governador = sub.governador = _dois_adaptadores_de_pe(relogio, _Diario(), {
+        u: ADAPTADOR_A_A3 if n < 2 else ADAPTADOR_B_A3 for n, u in enumerate(mesa)})
+    governador.ao_autorizar = sub._esquecer_a_espera
+
+    def volta() -> dict[str, Any]:
+        sub._volta_pedida = False
+        sub._casar_as_pontes([_Controle(u) for u in mesa])
+        return dict(sub._pontes)
+
+    primeiras = volta()
+    assert sorted(primeiras) == sorted(mesa)
+    for falta in (gov.ESPERA_DA_FILA_PARADA_S, 2 * gov.ESPERA_DA_FILA_PARADA_S):
+        caidas = [sub._pontes[u] for u in mesa[:2]]
+        caidas[0].vaga.fila_parada(af.TETO_DE_CEDER_S)
+        for ponte in caidas:
+            sub._volta_pedida, ponte.vaga.derrubar = False, True
+            ponte.terminou_sozinha = lambda: True
+            ponte.vaga.soltar(af.MOTIVO_FILA_PARADA)
+            assert sub._volta_pedida, "a ponte caiu e a volta seguiu dormindo"
+        assert sorted(volta()) == sorted(mesa[2:]) and governador._tem_trabalho()
+        relogio.agora += falta - 0.1
+        governador.tique()
+        assert not sub._volta_pedida, "acordou antes de o adaptador poder tentar"
+        relogio.agora += 0.1
+        governador.tique()
+        assert sub._volta_pedida, "a espera venceu e ninguém tentou de novo"
+        de_pe = volta()
+        assert sorted(de_pe) == sorted(mesa)
+        assert not any(de_pe[p.uniq] is p for p in caidas)
+        assert all(de_pe[u] is primeiras[u] for u in mesa[2:])
 
 
 @pytest.mark.asyncio

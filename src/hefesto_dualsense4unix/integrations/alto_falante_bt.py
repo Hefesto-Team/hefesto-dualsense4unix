@@ -2790,6 +2790,7 @@ class PonteDeSomPorRadio:
             return False
         parar = threading.Event()
         self._parar = parar
+        self._acabou = False
         fonte_da_haptica = (
             fonte_que_ouve(
                 self._fonte_da_haptica, self._no_da_haptica, canais=CANAIS_DA_HAPTICA
@@ -2850,7 +2851,8 @@ class PonteDeSomPorRadio:
                     por_que = "a fonte do som secou"
                     break
                 leituras += 1
-                if report and not bomba.escrever(report):
+                caiu = getattr(self._vaga, "derrubar", False)
+                if (report or caiu) and not bomba.escrever(report):
                     if bomba.fila_parada:
                         self.motivo = MOTIVO_FILA_PARADA
                         por_que = MOTIVO_FILA_PARADA
@@ -2865,6 +2867,7 @@ class PonteDeSomPorRadio:
             except OSError:
                 logger.debug("som_radio_fd_ja_fechado", uniq=self.uniq)
             self._dizer_o_que_fez(bomba, por_que, comeco, leituras)
+            self._acabou = True
             self._soltar_a_vaga(por_que)
 
     def _dizer_o_que_fez(
@@ -2916,7 +2919,7 @@ class PonteDeSomPorRadio:
         parar = self._parar
         return (
             thread is not None
-            and not thread.is_alive()
+            and (self._acabou or not thread.is_alive())
             and (parar is None or not parar.is_set())
         )
 
