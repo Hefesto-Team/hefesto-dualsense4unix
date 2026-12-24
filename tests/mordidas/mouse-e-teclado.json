@@ -219,6 +219,41 @@
    "de": "self, buttons_pressed | botoes_do_edge_no_estado(state)))",
    "para": "self, buttons_pressed))",
    "antigos": []
+  },
+  {
+   "o_que": "o mouse virtual só para depois da volta que escreve nele",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "    with trava_da_entrada(daemon):\n        if daemon._mouse_device is None:\n",
+   "para": "    with contextlib.nullcontext():\n        if daemon._mouse_device is None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o teclado do analógico só fecha depois da volta que escreve nele",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "    with trava_da_entrada(daemon):\n        for nome in (\"_teclas_do_analogico\", \"_clique_escolhido\"):\n",
+   "para": "    with contextlib.nullcontext():\n        for nome in (\"_teclas_do_analogico\", \"_clique_escolhido\"):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o teclado virtual só para depois da volta que escreve nele",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/keyboard.py",
+   "de": "    with trava_da_entrada(daemon):\n        device = getattr(daemon, \"_keyboard_device\", None)\n        if device is not None:\n            with contextlib.suppress(Exception):\n                device.stop()\n",
+   "para": "    with contextlib.nullcontext():\n        device = getattr(daemon, \"_keyboard_device\", None)\n        if device is not None:\n            with contextlib.suppress(Exception):\n                device.stop()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "no desligamento, o mouse virtual espera a volta da entrada",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/__init__.py",
+   "de": "    with trava_da_entrada(daemon):\n        fechar_as_teclas_do_analogico(daemon)\n",
+   "para": "    if True:\n        fechar_as_teclas_do_analogico(daemon)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "no desligamento, o teclado virtual espera a volta da entrada",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/__init__.py",
+   "de": "        with trava_da_entrada(daemon):\n            dispositivo = getattr(daemon, \"_keyboard_device\", None)\n",
+   "para": "        if True:\n            dispositivo = getattr(daemon, \"_keyboard_device\", None)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

@@ -612,11 +612,14 @@ def _start_touchpad_reader(daemon: DaemonProtocol) -> None:
 
 
 def stop_keyboard_emulation(daemon: DaemonProtocol) -> None:
-    device = getattr(daemon, "_keyboard_device", None)
-    if device is not None:
-        with contextlib.suppress(Exception):
-            device.stop()
-        daemon._keyboard_device = None
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import trava_da_entrada
+
+    with trava_da_entrada(daemon):
+        device = getattr(daemon, "_keyboard_device", None)
+        if device is not None:
+            with contextlib.suppress(Exception):
+                device.stop()
+            daemon._keyboard_device = None
     reader = getattr(daemon, "_touchpad_reader", None)
     if reader is not None:
         with contextlib.suppress(Exception):

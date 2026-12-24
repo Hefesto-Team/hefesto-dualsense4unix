@@ -59,12 +59,15 @@ def start_mouse_emulation(daemon: DaemonProtocol) -> bool:
 
 
 def stop_mouse_emulation(daemon: DaemonProtocol, *, persist: bool = True) -> None:
-    if daemon._mouse_device is None:
-        return
-    with contextlib.suppress(Exception):
-        daemon._mouse_device.stop()
-    daemon._mouse_device = None
-    daemon.config.mouse_emulation_enabled = False
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import trava_da_entrada
+
+    with trava_da_entrada(daemon):
+        if daemon._mouse_device is None:
+            return
+        with contextlib.suppress(Exception):
+            daemon._mouse_device.stop()
+        daemon._mouse_device = None
+        daemon.config.mouse_emulation_enabled = False
     if persist:
         with contextlib.suppress(Exception):
             from hefesto_dualsense4unix.utils.session import save_mouse_emulation
@@ -835,11 +838,14 @@ def soltar_as_teclas_do_analogico(daemon: Any) -> None:
 
 
 def fechar_as_teclas_do_analogico(daemon: Any) -> None:
-    for nome in ("_teclas_do_analogico", "_clique_escolhido"):
-        atendente = getattr(daemon, nome, None)
-        if atendente is not None:
-            atendente.fechar()
-        setattr(daemon, nome, None)
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import trava_da_entrada
+
+    with trava_da_entrada(daemon):
+        for nome in ("_teclas_do_analogico", "_clique_escolhido"):
+            atendente = getattr(daemon, nome, None)
+            if atendente is not None:
+                atendente.fechar()
+            setattr(daemon, nome, None)
 
 
 CLIQUES = frozenset(

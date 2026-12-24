@@ -6788,6 +6788,37 @@ def test_parar_a_emulacao_de_mouse_nao_solta_a_tecla_do_analogico(
     sub_mouse.fechar_as_teclas_do_analogico(daemon)
 
 
+PARADAS = {
+    "mouse": lambda d: sub_mouse.stop_mouse_emulation(d, persist=False),
+    "teclado": lambda d: d.modulos.keyboard.stop_keyboard_emulation(d),
+    "analogico": lambda d: sub_mouse.fechar_as_teclas_do_analogico(d),
+    "desligar-mouse": lambda d: asyncio.run(d.modulos._parar_mouse(d)),
+    "desligar-teclado": lambda d: asyncio.run(d.modulos._parar_teclado(d)),
+}
+
+
+@pytest.mark.parametrize("porta", list(PARADAS))
+def test_o_no_virtual_so_fecha_com_a_trava_da_volta_que_escreve_nele(porta: str) -> None:
+    import threading
+
+    from hefesto_dualsense4unix.daemon import subsystems
+    from hefesto_dualsense4unix.daemon.subsystems import keyboard  # noqa: F401
+
+    donos: list[int | None] = []
+
+    def fechar() -> None:
+        donos.append(gp.trava_da_entrada(daemon).dono)
+
+    daemon = types.SimpleNamespace(
+        modulos=subsystems, config=types.SimpleNamespace(),
+        **{{"mouse": "_mouse_device", "analogico": "_teclas_do_analogico"}.get(
+            porta.removeprefix("desligar-"), "_keyboard_device"):
+           types.SimpleNamespace(stop=fechar, fechar=fechar)})
+    PARADAS[porta](daemon)
+    assert donos == [threading.get_ident()], "o nó fechou sem a trava de quem escreve nele"
+    assert gp.trava_da_entrada(daemon).dono is None
+
+
 PAGINA = "06-navegacao.html"
 
 

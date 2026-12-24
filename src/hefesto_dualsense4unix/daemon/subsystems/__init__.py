@@ -170,15 +170,17 @@ async def _parar_coop(daemon: Any) -> None:
 
 
 async def _parar_mouse(daemon: Any) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import trava_da_entrada
     from hefesto_dualsense4unix.daemon.subsystems.mouse import fechar_as_teclas_do_analogico
 
-    fechar_as_teclas_do_analogico(daemon)
-    dispositivo = getattr(daemon, "_mouse_device", None)
-    if dispositivo is not None:
-        try:
-            dispositivo.stop()
-        finally:
-            daemon._mouse_device = None
+    with trava_da_entrada(daemon):
+        fechar_as_teclas_do_analogico(daemon)
+        dispositivo = getattr(daemon, "_mouse_device", None)
+        if dispositivo is not None:
+            try:
+                dispositivo.stop()
+            finally:
+                daemon._mouse_device = None
 
 
 async def _parar_gamepad(daemon: Any) -> None:
@@ -208,13 +210,16 @@ async def _parar_o_broker(daemon: Any) -> None:
 
 
 async def _parar_teclado(daemon: Any) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import trava_da_entrada
+
     try:
-        dispositivo = getattr(daemon, "_keyboard_device", None)
-        if dispositivo is not None:
-            try:
-                dispositivo.stop()
-            finally:
-                daemon._keyboard_device = None
+        with trava_da_entrada(daemon):
+            dispositivo = getattr(daemon, "_keyboard_device", None)
+            if dispositivo is not None:
+                try:
+                    dispositivo.stop()
+                finally:
+                    daemon._keyboard_device = None
     finally:
         osk = getattr(daemon, "_osk_controller", None)
         if osk is not None:
