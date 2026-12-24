@@ -185,11 +185,53 @@
       "de": "is None else math.inf)",
       "para": "is None else 0.0)",
       "antigos": []
+    },
+    {
+      "o_que": "o controle se arrasta com a procura ligada: só quem muda de lugar ocupa o rádio",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    ocupado = any(m.get(\"aparelho\") for m in esperando)",
+      "para": "    ocupado = bool(esperando)",
+      "antigos": []
+    },
+    {
+      "o_que": "o mover toma a vez da procura na central",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+      "de": "        if pedido is not None and pedido not in {a.endereco for a in self._adaptadores() or ()}:\n            return\n",
+      "para": "        return\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o controle pego pelo nome se arrasta",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+      "de": "      if(escrevendo && l.contains(escrevendo)) return;\n      if(l.contains(document.activeElement)) document.activeElement.blur();\n",
+      "para": "      if(l.contains(document.activeElement) && document.activeElement.classList.contains('nome')) return;\n",
+      "antigos": []
+    },
+    {
+      "o_que": "fechar o Conectar para a procura antes de a tela pintar",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+      "de": "    function fecharPeloUsuario(){ pararAProcura(); fecharPainel(); }",
+      "para": "    function fecharPeloUsuario(){ fecharPainel(); }",
+      "antigos": []
+    },
+    {
+      "o_que": "fechar o painel não derruba quem está pareando",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+      "de": "                if conectando is None or not conectando.em_curso:\n                    return",
+      "para": "                if janela is None and (conectando is None or not conectando.em_curso):\n                    return",
+      "antigos": []
+    },
+    {
+      "o_que": "o teclado ligado se move em vez de virar a escolha da procura",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+      "de": "not janela_aberta or self._esta_ligado(alvo)):",
+      "para": "not janela_aberta or self._onde_esta(_hex12(alvo))):",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 225700,
-    "porque": "23/12/2026: o teto trava no piso medido, 225 700 letras (2aa600fc59); desde o teto de 212 000, medido em 66f3da1bc8 com 250 testes, entraram 23 testes e nenhum saiu, e o enxugo não achou mais nenhum duplicado: os quatro gêmeos que sobram, cerca de 400 letras, não têm mordida que os cubra"
+    "valor": 228900,
+    "porque": "24/12/2026: o teto sobe ao piso medido, 228807 letras; entraram dois testes do arrasto (a página de verdade com a procura ligada e desligada, de um a quatro controles, e o teclado na central), e nenhum outro cobre o gesto. 23/12/2026: o teto trava no piso medido, 225 700 letras (2aa600fc59); desde o teto de 212 000, medido em 66f3da1bc8 com 250 testes, entraram 23 testes e nenhum saiu, e o enxugo não achou mais nenhum duplicado: os quatro gêmeos que sobram, cerca de 400 letras, não têm mordida que os cubra"
   }
 }

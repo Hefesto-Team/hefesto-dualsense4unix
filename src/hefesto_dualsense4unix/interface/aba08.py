@@ -2374,6 +2374,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
     function abrirPainel(tipo, alvo){
       var m = moldeDoPainel(tipo, alvo);
       if(!m) return false;
+      if(tipo !== 'conectar') pararAProcura();
       abrirASecao();
       quemAbriu = document.activeElement;
       var p = document.getElementById('rd-painel');
@@ -2445,12 +2446,11 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(quemAbriu && document.contains(quemAbriu)) window.__hefFocarSemDica(quemAbriu);
       quemAbriu = null;
     }
-    function fecharPeloUsuario(){
-      var busca = painelAberto && painelAberto.tipo === 'conectar'
-        ? um('#rd-painel .cadeado.ligada') : null;
-      fecharPainel();
-      if(busca && comPiloto()) busca.click();
+    function pararAProcura(){
+      var b = document.getElementById('rd-parar');
+      if(b && comPiloto() && painelAberto && painelAberto.tipo === 'conectar') b.click();
     }
+    function fecharPeloUsuario(){ pararAProcura(); fecharPainel(); }
     function aGavetaNaLinha(p){
       p.style.top = ''; p.style.right = ''; p.style.bottom = '';
       if(p.getAttribute('data-tipo') !== 'menu' || !p.offsetParent) return;
@@ -2690,11 +2690,16 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       var e = um('.radio [data-campo="radio-ocupado"]');
       return !!(e && e.classList.contains('apagado'));
     }
+    var escrevendo = null;
+    document.addEventListener('mousedown', function(){
+      var f = document.activeElement;
+      escrevendo = f && f.classList.contains('nome') ? f : null;
+    }, true);
     document.addEventListener('dragstart', function(ev){
       var l = perto(ev, '.radio .linha[draggable="true"]');
       if(!l || !ev.dataTransfer) return;
-      if(document.activeElement && document.activeElement.classList.contains('nome')
-         && l.contains(document.activeElement)) return;
+      if(escrevendo && l.contains(escrevendo)) return;
+      if(l.contains(document.activeElement)) document.activeElement.blur();
       if(ocupado()){ ev.preventDefault(); balancar(l); return; }
       ev.dataTransfer.setData('text/plain', l.dataset.id);
       ev.dataTransfer.effectAllowed = 'move';
@@ -2985,6 +2990,7 @@ MIOLO = f'''{TABELA_DAS_CORES}
         {OPCOES_DA_FALTA}
         <button hidden id="rd-reordenar" data-gesto="adaptador-reordenar" value=""></button>
         <button hidden id="rd-escolher" data-gesto="escolher-adaptador" data-alvo=""></button>
+        <button hidden id="rd-parar" data-gesto="radio-procurar" data-modo="parar"></button>
         <div class="moldes" data-campo="radio-moldes" data-hef-alvo="html">{CAMPOS_DO_RADIO["radio-moldes"]}</div>
 
         <div class="entradas" hidden>

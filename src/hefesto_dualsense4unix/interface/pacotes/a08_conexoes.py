@@ -2033,7 +2033,7 @@ TRACO_CURTO = "\u2013"
 NAO_CONECTOU = "Não conectou"
 PAREAR = "Parear"
 TIRAR_A_LINHA = "Tirar esta linha"
-DESLIGUE_O_PROCURAR = "desligue o Procurar para esquecer"
+ESPERANDO_CHEGAR = "esperando um controle chegar"
 DESLIGADO = "Desligado"
 CONECTADO = "Conectado"
 USB = "USB"
@@ -4639,9 +4639,11 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
     agora = time.time()
     movimentos = [m for m in central.get("movimentos") or () if isinstance(m, dict)]
     busca = central.get("busca") if isinstance(central.get("busca"), dict) else None
+    if busca and 0 < float(busca.get("ate") or 0) <= agora:
+        busca = None
     busca_em = nome_do_jogador.mac(busca.get("adaptador")) if busca else ""
     esperando = [m for m in movimentos if _ainda_espera(m, agora, busca_em)]
-    ocupado = bool(esperando)
+    ocupado = any(m.get("aparelho") for m in esperando)
 
     apertadas = {n for par in getattr(mesa, "apertadas", ()) or () for n in par}
 
@@ -5636,8 +5638,7 @@ def parear_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     linha = next((ap for ap in linhas if ap["id"] == pedida), None)
     if linha is None:
         raise ValueError("esta linha não tem um pareamento velho para refazer")
-    if _CENA_NA_TELA.get("ocupado"):
-        raise RuntimeError(_por_que_o_radio_esta_ocupado())
+    _soltar_o_radio(p)
     feito = _esquecer_o_pareamento(lid, str(linha["aparelho"]))
     if not getattr(feito, "deu", False):
         raise RuntimeError(str(getattr(feito, "porque", "") or "o Bluetooth não esqueceu"))
@@ -5698,19 +5699,12 @@ def aparelho_menu(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     return _so_abre()
 
 
-def _por_que_o_radio_esta_ocupado() -> str:
-    if _CENA_NA_TELA.get("procurando") == PROCURAR_LIGADO:
-        return DESLIGUE_O_PROCURAR
-    return "esperando um controle chegar"
-
-
 @gesto("08-conexoes.html", "confirmar-esquecer", grava="esquecer_o_pareamento")
 def confirmar_esquecer(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     ap = _linha_na_tela(o)
     if not _pode_esquecer(ap):
         raise ValueError("esta linha não tem o que esquecer")
-    if _CENA_NA_TELA.get("ocupado"):
-        raise RuntimeError(_por_que_o_radio_esta_ocupado())
+    _soltar_o_radio(p)
     aparelho = str(ap.get("aparelho") or ap["id"])
     feito = _esquecer_o_pareamento(str(ap["lugar"]), aparelho)
     if not getattr(feito, "deu", False):
@@ -5721,7 +5715,7 @@ def confirmar_esquecer(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 @gesto("08-conexoes.html", "equilibrar-radio")
 def equilibrar_radio(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     if _CENA_NA_TELA.get("ocupado"):
-        raise RuntimeError("esperando um controle chegar")
+        raise RuntimeError(ESPERANDO_CHEGAR)
     if not _CENA_NA_TELA.get("proposta"):
         raise RuntimeError("já está equilibrado")
     return {"armou": True}
@@ -5747,11 +5741,20 @@ def _ligar_a_busca(p: Any, ligada: bool, destino: str) -> dict[str, Any]:
     return {"armou": True}
 
 
+def _soltar_o_radio(p: Any) -> None:
+    if _CENA_NA_TELA.get("ocupado"):
+        raise RuntimeError(ESPERANDO_CHEGAR)
+    if _CENA_NA_TELA.get("procurando") == PROCURAR_LIGADO:
+        _ligar_a_busca(p, False, "")
+
+
 @gesto("08-conexoes.html", "radio-procurar", grava="radio.busca.set")
 def radio_procurar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     if str(o.get("evento") or "click") != "click":
         return None
     agora = str(_CENA_NA_TELA.get("procurando") or TRAVESSAO_DO_PROCURAR)
+    if o.get("modo") == "parar":
+        return (_so_abre() if agora == TRAVESSAO_DO_PROCURAR else _ligar_a_busca(p, False, ""))
     if agora not in (PROCURAR_LIGADO, PROCURAR_DESLIGADO):
         raise RuntimeError(PROCURAR_RECUSA)
     ligar = agora != PROCURAR_LIGADO

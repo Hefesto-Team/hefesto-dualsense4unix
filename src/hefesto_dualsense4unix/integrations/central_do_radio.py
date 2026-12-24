@@ -790,7 +790,7 @@ class CentralDoRadio:
             with self._tranca:
                 janela = self._janela_da_busca
                 conectando = self._movimentos.get(CONECTANDO)
-                if janela is None and (conectando is None or not conectando.em_curso):
+                if conectando is None or not conectando.em_curso:
                     return {"status": "ok", "busca": None}
                 self._desligar = True
                 self._destino_pedido = None
@@ -938,7 +938,7 @@ class CentralDoRadio:
 
         if controles is not None:
             self.conhecer(controles)
-        if self.em_curso:
+        if any(m.em_curso and m.aparelho != CONECTANDO for m in self.movimentos()):
             return None
         planos, varrendo = self._planos(ar, esperar=esperar)
         return plano_de_radio.ordem_de_redistribuicao(
@@ -982,6 +982,7 @@ class CentralDoRadio:
         repetido = self._o_mesmo_em_curso(alvo, destino)
         if repetido is not None:
             return repetido
+        self._tomar_a_vez_da_procura(alvo, destino)
         if self._ocupada():
             return self._recusa_por_outro(alvo, destino)
         return self._no_fio(
@@ -1073,6 +1074,10 @@ class CentralDoRadio:
                     de=mascarar(agora.destino), para=mascarar(novo))
         return self._com_o_destino_pedido(agora, novo)
 
+    def _esta_ligado(self, alvo: str) -> bool:
+        return bool(self._onde_esta(_hex12(alvo))) or any(
+            o.endereco == alvo and o.conectado is True for o in self._dono().aparelhos() or ())
+
     def _a_escolha_do_usuario(self, alvo: str, destino: str | None) -> Movimento | None:
         pedido = endereco_de(destino) if destino else None
         if pedido is None or self._parar.is_set():
@@ -1085,7 +1090,7 @@ class CentralDoRadio:
                 return None
             visto = alvo in self._vistos_na_janela
             janela_aberta = atual.passo == PASSO_GESTO and self._busca is not None
-        if not visto and (not janela_aberta or self._onde_esta(_hex12(alvo))):
+        if not visto and (not janela_aberta or self._esta_ligado(alvo)):
             return None
         with self._tranca:
             if self._movimentos.get(CONECTANDO) is not atual:
@@ -1094,6 +1099,26 @@ class CentralDoRadio:
         logger.info("central_o_usuario_escolheu", aparelho=mascarar(alvo),
                     adaptador=mascarar(pedido), antes_de_ver=not visto)
         return atual
+
+    def _tomar_a_vez_da_procura(self, alvo: str, destino: str | None) -> None:
+        pedido = endereco_de(destino) if destino else None
+        with self._tranca:
+            atual = self._movimentos.get(CONECTANDO)
+            if (atual is None or not atual.em_curso
+                    or self._escolha in self._vistos_na_janela):
+                return
+        if pedido is not None and pedido not in {a.endereco for a in self._adaptadores() or ()}:
+            return
+        logger.info("central_mover_toma_a_vez_da_procura", aparelho=mascarar(alvo),
+                    de=mascarar(atual.destino), para=mascarar(pedido or ""))
+        fim = time.monotonic() + self._prazo_da_trava_s + 1.0
+        espera = threading.Event()
+        self.ligar_a_busca(False)
+        while not self._parar.is_set() and time.monotonic() < fim:
+            agora = self._pela_chave(CONECTANDO)
+            if agora is None or not agora.em_curso:
+                return
+            espera.wait(0.01)
 
     def _tomar_o_destino_pedido(
         self, movimento: Movimento, *, recomecar: bool = False
@@ -1197,6 +1222,7 @@ class CentralDoRadio:
         repetido = self._o_mesmo_em_curso(alvo, destino)
         if repetido is not None:
             return repetido
+        self._tomar_a_vez_da_procura(alvo, destino)
         if self._ocupada():
             return self._recusa_por_outro(alvo, destino)
         try:

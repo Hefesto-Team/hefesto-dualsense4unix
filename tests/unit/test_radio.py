@@ -6356,7 +6356,7 @@ def test_a_tela_mostra_a_busca_no_adaptador_do_chip(
 
         campos = ensaio.tique()
         cena = dict(a08_a16._CENA_NA_TELA)
-        assert cena["ocupado"] is True
+        assert cena["ocupado"] is False
         assert cena["aberto"] == cena["destino_do_conectar"] == id_da_tela(chip)
         acesos = [lid for aceso, lid in CHIP.findall(campos["radio-moldes"]) if aceso == "true"]
         assert acesos == [id_da_tela(chip)]
@@ -6465,11 +6465,12 @@ def test_outro_aparelho_e_adaptador_fora_da_maquina_seguem_recusados(
     busca2 = BuscaDePe(mesa2.relogio)
     fechar.append(busca2.soltar)
     _o_conectar_no_gesto(mesa2, busca2, QUARTO)
+    assert mesa2.chip(FORA_DA_MAQUINA)["status"] == "ocupado"
+    threading.Timer(0.2, busca2.soltar).start()
     assert mesa2.ponte.resultado("radio.mover", aparelho=rm.uniq(AZUL),
-                                 destino=VARANDA)["status"] == "ocupado"
-    busca2.soltar()
+                                 destino=VARANDA)["status"] == "ok"
     mesa2.esperar()
-    assert onde_buscou(mesa2.mundo) == [rm.HCIS[QUARTO]]
+    assert onde_buscou(mesa2.mundo) == [rm.HCIS[QUARTO], rm.HCIS[VARANDA]]
 
 
 @pytest.mark.parametrize("passo", [cr.PASSO_PAREANDO, cr.PASSO_CONFERINDO])

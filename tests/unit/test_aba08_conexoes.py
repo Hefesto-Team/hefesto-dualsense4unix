@@ -4136,6 +4136,81 @@ def test_desligar_a_busca_nao_acorda(montar, a08_radio):
     assert [p["ligada"] for m, p in ensaio.ponte.chamadas if m == "radio.busca.set"] == [False]
 
 
+O_ARRASTO = r"""(function(quem, destino, pelo_nome){
+  var l = document.querySelector('.radio .linha[data-id="' + quem + '"]'), nome = l.querySelector('input.nome');
+  var dado = {}, dt = {setData: function(t, v){ dado[t] = v; }, getData: function(t){ return dado[t] || ''; }};
+  function manda(t, el){
+    var e = new Event(t, {bubbles: true, cancelable: true});
+    e.dataTransfer = dt; el.dispatchEvent(e); return e.defaultPrevented;
+  }
+  var de = pelo_nome ? nome : l, lugar = document.querySelector('.radio .lugar[data-id="' + destino + '"]');
+  manda('mousedown', de); de.focus();
+  if(!manda('dragstart', de)){ manda('dragover', lugar); manda('drop', lugar); }
+  var sim = document.getElementById('rd-pergunta-sim'), vai = [sim.dataset.alvo, sim.dataset.destino];
+  document.getElementById('rd-pergunta-nao').click();
+  l.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+  var painel = document.getElementById('rd-painel'), pela_tecla = painel.getAttribute('data-tipo');
+  var parou = 0;
+  window.__hef.ouvindo = true;
+  document.addEventListener('click', function(ev){ if(ev.target.dataset.modo === 'parar') parou++; }, true);
+  document.getElementById('rd-b-conectar').click();
+  document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+  return JSON.stringify({vai: vai, pela_tecla: pela_tecla, parou: parou});
+})"""
+
+
+@pytest.mark.parametrize("procura", [False, True], ids=["livre", "procurando"])
+@pytest.mark.parametrize("quantos", [1, 2, 3, 4])
+def test_o_controle_se_arrasta_com_a_procura_ligada(diario_radio, a08_radio, monkeypatch, quantos, procura):
+    _a_08()
+    mundo, relogio = rm.RadioDeMentira(), rm.Relogio()
+    for quem in QUATRO[:quantos]:
+        mundo.pareado(SALA, quem)
+    ensaio = Ensaio(a08_radio, monkeypatch, mundo, relogio)
+    relogio.durante = lambda: time.sleep(0.1)
+    try:
+        ensaio.tique()
+        if procura:
+            ensaio.gesto("conectar-aparelho")
+        campos = {k: v for k, v in ensaio.tique().items() if isinstance(v, (str, list))}
+        cena = a08_radio._CENA_NA_TELA
+        assert cena["procurando"] == (cx.PROCURAR_LIGADO if procura else cx.PROCURAR_DESLIGADO)
+        quem = next(a["id"] for a in cena["aparelhos"] if rm.uniq(QUATRO[quantos - 1]) in a["id"].lower())
+        passo = json.dumps([quem, _id(VARANDA), quantos % 2 == 0])[1:-1]
+        lido = _no_webkit(PAGINA_aprovado, VISTA, [f"({APLICAR})({json.dumps(campos)}); {O_ARRASTO}({passo})"])[0]
+        assert lido == {"vai": [quem, _id(VARANDA)], "pela_tecla": "para-onde", "parou": 1}
+        assert (ensaio.central.publicar()["busca"] is not None) == procura
+        ensaio.gesto("confirmar-mudanca", alvo=quem, destino=_id(VARANDA))
+        relogio.durante = lambda: time.sleep(0.005)
+        indo = ensaio.central.movimento_de(QUATRO[quantos - 1])
+        assert indo is not None and _id(indo.destino) == _id(VARANDA)
+        ensaio.esperar_a_central()
+        assert mundo.metodos("StartDiscovery")[-1][0] == rm.HCIS[VARANDA]
+        ensaio.tique()
+        ensaio.gesto("conectar-aparelho")
+        ensaio.gesto("radio-procurar", modo="parar")
+        assert ensaio.central.publicar()["busca"] is None
+    finally:
+        ensaio.fechar()
+
+
+def test_o_teclado_ligado_toma_a_vez_da_procura_e_fechar_nao_derruba_quem_pareia(mesa_lista, relogio):
+    mundo, dono, central = mesa_lista(1)
+    mundo.pareado(SALA, TECLADO, classe=rm.CLASSE_DE_TECLADO)
+    dono._fotografar()
+    relogio.durante = lambda: time.sleep(0.005)
+    assert central.ligar_a_busca(True, QUARTO)["status"] == "ok"
+    indo = central.comecar_a_mover(TECLADO, QUARTO)
+    assert (indo.aparelho, indo.estado) == (TECLADO, cr.ESPERANDO)
+    central.fechar(espera=5.0)
+
+    _mundo2, _dono2, outra = mesa_lista(1)
+    outra._guardar(cr.Movimento(VERDE, QUARTO, cr.ESPERANDO, cr.PASSO_PAREANDO))
+    outra._janela_da_busca = janela = unittest.mock.Mock()
+    assert outra.ligar_a_busca(False) == {"status": "ok", "busca": None}
+    janela.fechar.assert_not_called()
+
+
 @pytest.mark.parametrize("gesto", ["conectar-aparelho", "radio-procurar"])
 @_nas_mesas
 def test_a_ativacao_que_falha_diz_na_linha_e_o_clique_tenta_de_novo(
