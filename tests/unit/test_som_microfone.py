@@ -6247,6 +6247,7 @@ class TestOFiltroDoPipeWire:
         assert "media.class = Audio/Source" in conf
         assert f"priority.session = {PRIORIDADE_SESSAO_DA_PONTE + 1}" in conf
         assert conf.count('hefesto.papel = "voz-filtrada"') == 2
+        assert "stream.dont-remix = true audio.position = [ FL FR ]" in conf.split("sink.props")[1]
 
     def test_sem_marca_nao_ha_filtro(self) -> None:
         assert microfone_filtrado.conf_do_filtro("alsa_input.x", "x") == ""

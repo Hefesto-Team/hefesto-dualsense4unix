@@ -36,6 +36,7 @@ logger = get_logger(__name__)
 __all__ = [
     "AJUSTES_DO_FILTRO",
     "BIBLIOTECA_DO_FILTRO",
+    "FORMATO_DA_REFERENCIA",
     "PAPEL_DO_FILTRO",
     "PRIORIDADE_DA_VOZ",
     "abrir",
@@ -66,6 +67,8 @@ AJUSTES_DO_FILTRO: tuple[tuple[str, str], ...] = (
 PRIORIDADE_DA_VOZ = PRIORIDADE_SESSAO_DA_PONTE + 1
 
 PAPEL_DO_FILTRO = "voz-filtrada"
+
+FORMATO_DA_REFERENCIA = "stream.dont-remix = true audio.position = [ FL FR ]"
 
 SUFIXO_DA_DESCRICAO = " (voz limpa)"
 
@@ -121,7 +124,8 @@ def conf_do_filtro(
         f"media.class = Audio/Source priority.session = {int(prioridade)}"
     )
     referencia = (
-        f"node.name = {q('hefesto-voz-referencia-' + marca)} node.passive = true {papel}"
+        f"node.name = {q('hefesto-voz-referencia-' + marca)} node.passive = true "
+        f"{FORMATO_DA_REFERENCIA} {papel}"
     )
     return "\n".join([
         "context.properties = { log.level = 0 }",

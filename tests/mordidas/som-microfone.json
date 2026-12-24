@@ -434,6 +434,13 @@
    "de": "    return fios.soltar(nome or \"na-fila\", _entrar_na_fila(filas), trabalho)\n",
    "para": "    _entrar_na_fila(filas)(trabalho)\n    return threading.current_thread()\n",
    "antigos": []
+  },
+  {
+   "o_que": "a referência do filtro de voz guarda o formato dela quando a saída padrão muda",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "        f\"{FORMATO_DA_REFERENCIA} {papel}\"\n",
+   "para": "        f\"{papel}\"\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
