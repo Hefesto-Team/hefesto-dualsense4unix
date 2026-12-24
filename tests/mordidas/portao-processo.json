@@ -388,11 +388,18 @@
       "de": "        run: python -m pytest\n",
       "para": "        run: true\n",
       "antigos": []
+    },
+    {
+      "o_que": "no contêiner, o git volta a clonar a pasta de outro dono sem a ter aceitado",
+      "arquivo": "scripts/conferir.py",
+      "de": "              \"git config --global --add safe.directory '*'; git clone -q /fonte /w; cd /w; \"\n",
+      "para": "              \"git clone -q /fonte /w; git config --global --add safe.directory '*'; cd /w; \"\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 92932,
-    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841. 24/12/2026: a conferência para todos (a tabela única, o comando, os ganchos, o robô do pull request, a autoria de quem vem de fora, o crédito, a configuração do GitHub por etapas e o fluxo das extensões), com dezesseis mordidas na ficha: 92932."
+    "valor": 93631,
+    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841. 24/12/2026: a conferência para todos (a tabela única, o comando, os ganchos, o robô do pull request, a autoria de quem vem de fora, o crédito, a configuração do GitHub por etapas e o fluxo das extensões), com dezesseis mordidas na ficha: 92932. 24/12/2026: a ordem dos passos da conferência no contêiner, achada no ensaio em clone limpo: 93631."
   }
 }

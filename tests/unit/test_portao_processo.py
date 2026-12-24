@@ -1357,6 +1357,17 @@ def test_a_conferencia_so_trava_pelo_destino_e_nao_mede_sem_a_ferramenta(monkeyp
     assert conferir.conferir_uma({**base, "destino": "avisa"}, volta, falas).estado == "trava"
 
 
+def test_no_conteiner_o_git_aceita_a_pasta_de_outro_dono_antes_de_clonar(monkeypatch: pytest.MonkeyPatch) -> None:
+    rodados: list[list[str]] = []
+    monkeypatch.setattr(conferir.shutil, "which", lambda nome: f"/usr/bin/{nome}")
+    monkeypatch.setattr(conferir, "a_base", lambda pedida: ("dev", "abc123"))
+    monkeypatch.setattr(conferir.subprocess, "run", lambda c, **_k: rodados.append(c) or SimpleNamespace(returncode=0))
+    assert conferir.no_conteiner([]) == 0
+    passos = rodados[0][-1]
+    ordem = [passos.index(p) for p in ("install -y -qq git", "safe.directory", "git clone -q /fonte", "--base abc123")]
+    assert ordem == sorted(ordem) and "set -e" in passos.split("apt-get")[0]
+
+
 @pytest.mark.parametrize(("roteiro", "antes", "depois"), [
     ("validar-acentuacao", 'NAO_MEXE = "a funcao nao roda"\n', 'NAO_MEXE = "a função não roda"\n'),
     ("validar-glifos", "Pronto " + chr(0x1F680) + " feito\n", "Pronto feito\n"),

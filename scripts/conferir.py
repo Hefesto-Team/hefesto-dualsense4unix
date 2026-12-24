@@ -526,8 +526,9 @@ def no_conteiner(resto: list[str]) -> int:
         print("conferir: nem podman nem docker nesta máquina; sem --conteiner a conferência roda direto aqui")
         return 2
     _base, tronco = a_base(None)
-    passos = ("git config --global --add safe.directory '*' 2> /dev/null; set -e; export DEBIAN_FRONTEND=noninteractive; "
-              "apt-get update -qq; apt-get install -y -qq git > /dev/null; git clone -q /fonte /w; cd /w; "
+    passos = ("set -e; export DEBIAN_FRONTEND=noninteractive; "
+              "apt-get update -qq; apt-get install -y -qq git > /dev/null; "
+              "git config --global --add safe.directory '*'; git clone -q /fonte /w; cd /w; "
               "bash scripts/ci/preparar_ubuntu.sh --completo > /tmp/preparo.log 2>&1 || { tail -n 30 /tmp/preparo.log; exit 2; }; "
               "bash scripts/dev_bootstrap.sh --with-tray --sem-perguntar > /tmp/bootstrap.log 2>&1 "
               "|| { tail -n 30 /tmp/bootstrap.log; exit 2; }; "
