@@ -3588,7 +3588,7 @@ def test_sem_a_cor_lida_os_controles_se_separam_pela_via(a08):
         {"uniq": MACS_V4[1], "nome": "DualSense", "cor": "", "via": "BT"},
         {"uniq": MACS_V4[2], "nome": "White", "cor": "white", "via": "BT"}])
     assert a08._quem_recebe_da_mesa(ctx, MaquinaConfig()) == [
-        (UNIQS_V4[0], "DualSense · USB"), (UNIQS_V4[1], "DualSense · BT"), (UNIQS_V4[2], "White")]
+        (UNIQS_V4[0], "Controle · USB"), (UNIQS_V4[1], "Controle · BT"), (UNIQS_V4[2], "White")]
 
 
 def test_tirar_todas_as_teclas_esquece_o_acionador(a08, monkeypatch):

@@ -369,11 +369,67 @@
       "de": "    nome = como_se_chama(controle.get(\"uniq\"),",
       "para": "    nome = str(controle.get(\"nome_declarado\") or \"\") or como_se_chama(controle.get(\"uniq\"),",
       "antigos": []
+    },
+    {
+      "o_que": "quem recebe o acionador e quem se testa dizem o nome dado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    nome, via = dado or nome_sem_dono(m.get(\"nome\")), str(m.get(\"via\") or \"\")",
+      "para": "    nome, via = nome_sem_dono(m.get(\"nome\")), str(m.get(\"via\") or \"\")",
+      "antigos": []
+    },
+    {
+      "o_que": "as dicas do jogador e da luz dizem o nome dado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
+      "de": "        chamado = _nome_da_coluna(ctx, uniq)\n",
+      "para": "        chamado = nome\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a dica da troca diz o nome dado do outro",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
+      "de": "{**_da_mesa(ctx, uniq), \"nome\": _nome_da_coluna(ctx, uniq)}",
+      "para": "_da_mesa(ctx, uniq)",
+      "antigos": []
+    },
+    {
+      "o_que": "o nome dado não quebra a dica do jogador",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
+      "de": "data-dica=\"{html.escape(dica)}\"",
+      "para": "data-dica=\"{dica}\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o mapa das portas recebe o nome dado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "        mesa = mesa_com_o_nome(getattr(self, \"_mesa_de_agora\", ()))",
+      "para": "        mesa = list(getattr(self, \"_mesa_de_agora\", ()))",
+      "antigos": []
+    },
+    {
+      "o_que": "a linha que não conectou diz o nome dado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "            \"nome\": ((tipo == \"controle\" and nome_do_jogador.o_nome_de(nomes, aparelho))\n                     or str(m.get(\"nome\") or \"\")),\n",
+      "para": "            \"nome\": str(m.get(\"nome\") or \"\"),\n",
+      "antigos": []
+    },
+    {
+      "o_que": "abrir outro adaptador solta a escolha velha",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    if _ABERTO.get(\"escolhido\") != lid:\n",
+      "para": "    if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o escolhido que saiu da tela não recebe o aparelho",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    if any(str(lug[\"id\"]) == escolhido for lug in _CENA_NA_TELA.get(\"lugares\") or ()):\n",
+      "para": "    if escolhido:\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 233748,
-    "porque": "23/12/2026: o teto trava no piso medido, 225 700 letras (2aa600fc59); desde o teto de 212 000, medido em 66f3da1bc8 com 250 testes, entraram 23 testes e nenhum saiu, e o enxugo não achou mais nenhum duplicado: os quatro gêmeos que sobram, cerca de 400 letras, não têm mordida que os cubra. 24/12/2026: o nome do controle num lugar só trouxe 5 testes e 10 mordidas (o mesmo nome em toda tela, um pedido por edição, o foco reposto e a régua do leitor único); subiu 8 048 letras."
+    "valor": 236802,
+    "porque": "23/12/2026: o teto trava no piso medido, 225 700 letras (2aa600fc59); desde o teto de 212 000, medido em 66f3da1bc8 com 250 testes, entraram 23 testes e nenhum saiu, e o enxugo não achou mais nenhum duplicado: os quatro gêmeos que sobram, cerca de 400 letras, não têm mordida que os cubra. 24/12/2026: o nome do controle num lugar só trouxe 5 testes e 10 mordidas (o mesmo nome em toda tela, um pedido por edição, o foco reposto e a régua do leitor único); subiu 8 048 letras. 24/12/2026, na conferência: o nome dado no mapa das portas, nas dicas da Iluminação, em quem recebe e na linha que não conectou, e a escolha velha do adaptador, trouxeram 2 testes e 8 mordidas; subiu 3 054 letras."
   }
 }

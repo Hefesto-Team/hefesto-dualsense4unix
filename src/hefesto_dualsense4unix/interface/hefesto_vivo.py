@@ -2911,9 +2911,10 @@ class Piloto:
 
     def _entregar_o_arranjo(self) -> None:
         from hefesto_dualsense4unix.interface import arranjo_desta_maquina
+        from hefesto_dualsense4unix.interface.pacotes.nome_do_jogador import mesa_com_o_nome
 
         pagina = self.pagina
-        mesa = list(getattr(self, "_mesa_de_agora", ()))
+        mesa = mesa_com_o_nome(getattr(self, "_mesa_de_agora", ()))
         self._arranjo_sem_a_mesa = not mesa
         self._leva_do_arranjo += 1
         leva = self._leva_do_arranjo

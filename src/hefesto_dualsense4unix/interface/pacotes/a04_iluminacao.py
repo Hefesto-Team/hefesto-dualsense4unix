@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import html
 from typing import Any
 
 from hefesto_dualsense4unix.core.jogadores_na_mesa import (
@@ -350,7 +351,7 @@ def fileira_de_tons(meu: str, casas: dict[str, list[dict[str, Any]]],
         travado = ' aria-disabled="true"' if outros else ""
         linhas.append(
             f'{recuo}<button class="{classes}" style="{estilo}"'
-            f'{aberto}{travado} data-dica="{titulo}"></button>')
+            f'{aberto}{travado} data-dica="{html.escape(titulo)}"></button>')
     return "\n".join(linhas)
 
 
@@ -467,7 +468,7 @@ def um_botao_de_player(nome: str, meu: int, n: int,
     marca = " ".join(x for x in ("on" if n == meu else "", "fora" if fora else "") if x)
     aria = ' aria-disabled="true"' if fora else ""
     return (f'<button class="{marca}"{aria} '
-            f'data-gesto="player" data-player="{n}" data-dica="{dica}">{anel}{n}</button>')
+            f'data-gesto="player" data-player="{n}" data-dica="{html.escape(dica)}">{anel}{n}</button>')
 
 
 def fileira_de_players(nome: str, meu: int, donos: dict[int, dict[str, Any]],
@@ -554,7 +555,7 @@ def desenho_da_luz(tinta: str, brilho: float, jogador: int, dica: str = "",
     marca = (f' data-campo="{ENDERECO_DA_INCERTA}" data-hef-alvo="classe"'
              f' data-hef-classe="{CLASSE_DA_INCERTA}"')
     aviso = f" {CLASSE_DA_INCERTA}" if incerta else ""
-    diz = f' title="{dica}"' if dica else ""
+    diz = f' title="{html.escape(dica)}"' if dica else ""
     tira = f'<span class="tira-luz %s{aviso}"{veste}{marca}{diz}></span>'
     try:
         lampadas = monta.luzinhas(jogador, acesas=acesas)
@@ -841,13 +842,13 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         rotulo_lightbar,
     )
 
+    nomes_do_usuario = nomes_dos_donos()
     donos: dict[int, dict[str, Any]] = {}
     for c in ctx.conectados:
-        casa_dele = _da_mesa(ctx, str(c.get("uniq") or ""))
-        if casa_dele:
-            donos[_numero(ctx, c)] = casa_dele
+        uniq = str(c.get("uniq") or "")
+        if _da_mesa(ctx, uniq):
+            donos[_numero(ctx, c)] = {**_da_mesa(ctx, uniq), "nome": _nome_da_coluna(ctx, uniq)}
 
-    nomes_do_usuario = nomes_dos_donos()
     pecas = _as_pecas_da_mesa(ctx, p)
     cor_de = [peca["cor"] for peca in pecas]
     casas = as_casas_da_mesa(pecas)
@@ -866,6 +867,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         casa = _da_mesa(ctx, uniq)
         n = _numero(ctx, c)
         nome = str(casa.get("nome") or "—")
+        chamado = _nome_da_coluna(ctx, uniq)
         via = str(casa.get("via") or (c.get("transport") or "").upper() or "—")
         recado, base = rotulo_lightbar(c, ctx.state)
         acesa = base if recado is None else None
@@ -892,12 +894,12 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
                if a_pintura_alcanca_o_desenho() else {}),
             "luz": desenho_da_luz(_tinta(cor_escolhida(acesa, b)),
                                   1.0 if b is None else float(b), n,
-                                  dica_da_luz(nome, via, recado or ""),
+                                  dica_da_luz(chamado, via, recado or ""),
                                   estado=estado),
             ENDERECO_DA_INCERTA: "sim" if estado == INCERTA else "",
             "identidade": identidade,
             CAMPO_DA_DICA_DA_IDENTIDADE: identidade,
-            "players": fileira_de_players(nome, n, donos,
+            "players": fileira_de_players(chamado, n, donos,
                                           quantos=len(ctx.conectados)),
             **({ENDERECO_DO_BRILHO_DAS_LUZES: fileira_de_brilhos_das_luzes(
                 brilho_das_luzes_acesas(c, p, uniq), "              ")}

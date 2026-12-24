@@ -2416,7 +2416,7 @@ def _quem_recebe_da_mesa(ctx: Contexto, declaracao: Any) -> list[tuple[str, str]
     for a in (getattr(declaracao, "acionadores", None) or {}).values():
         chave = str(getattr(a, "controle", None) or "")
         if chave and all(k != chave for k, _ in quem):
-            quem.append((chave, _cor_declarada_de(chave) or "DualSense"))
+            quem.append((chave, nome_do_jogador.como_se_chama(chave, _cor_declarada_de(chave))))
     return quem
 
 
@@ -2438,11 +2438,9 @@ def _modelos_da_mesa(ctx: Contexto) -> dict[str, str]:
 
 
 def _nome_de_quem_recebe(m: dict[str, Any]) -> str:
-    nome = str(m.get("nome") or "")
-    if not nome or nome == _cor_desconhecida():
-        nome = "DualSense"
-    via = str(m.get("via") or "")
-    return nome if m.get("cor") or not via else f"{nome} · {via}"
+    dado = nome_do_jogador.o_nome_de(nome_do_jogador.nomes_dos_donos(), m.get("uniq"))
+    nome, via = dado or nome_sem_dono(m.get("nome")), str(m.get("via") or "")
+    return nome if dado or m.get("cor") or not via else f"{nome} · {via}"
 
 
 def _colorways_da_mesa(ctx: Contexto) -> dict[str, str]:
@@ -4967,6 +4965,7 @@ def _os_que_nao_conectaram(ctx: Contexto, movimentos: list[dict[str, Any]], agor
                            pareados: frozenset[tuple[str, str]] = frozenset(),
                            ) -> list[dict[str, Any]]:
     da_mesa = {_so_hex(str(e.get("uniq") or "")): e for e in ctx.mesa}
+    nomes = nome_do_jogador.nomes_dos_donos()
     linhas: list[dict[str, Any]] = []
     for m in movimentos:
         aparelho = nome_do_jogador.mac(m.get("aparelho")) if m.get("aparelho") else ""
@@ -4989,7 +4988,9 @@ def _os_que_nao_conectaram(ctx: Contexto, movimentos: list[dict[str, Any]], agor
                                        m.get("aparencia")))
         linhas.append({
             "id": f"nao-conectou-{_so_hex(destino)}-{_so_hex(aparelho)}", "aparelho": aparelho,
-            "tipo": tipo, "lugar": destino, "nome": str(m.get("nome") or ""),
+            "tipo": tipo, "lugar": destino,
+            "nome": ((tipo == "controle" and nome_do_jogador.o_nome_de(nomes, aparelho))
+                     or str(m.get("nome") or "")),
             "modalias": str(m.get("modalias") or ""), **_a_cara_do_controle(eu),
             "rotulo": ("DualSense" if tipo == "controle"
                        else nome_do_tipo(tipo)),
@@ -5331,6 +5332,8 @@ def _escolher_na_tela(lid: str) -> None:
 
 
 def _abrir_na_tela(lid: str | None) -> None:
+    if _ABERTO.get("escolhido") != lid:
+        _ABERTO.pop("escolhido", None)
     _ABERTO["lugar"] = lid
     _CENA_NA_TELA["aberto"] = lid
     if lid:
@@ -5612,7 +5615,9 @@ def _escolher_na_busca(p: Any, alvo: str) -> dict[str, Any] | None:
     busca = _onde_espera(_CENA_NA_TELA.get("lugares") or [], _CENA_NA_TELA.get("aparelhos") or [])
     if not busca:
         return None
-    busca = str(_ABERTO.get("escolhido") or busca)
+    escolhido = str(_ABERTO.get("escolhido") or "")
+    if any(str(lug["id"]) == escolhido for lug in _CENA_NA_TELA.get("lugares") or ()):
+        busca = escolhido
     feito = _pedir_ao_radio(p, alvo, busca)
     _abrir_na_tela(busca)
     return feito

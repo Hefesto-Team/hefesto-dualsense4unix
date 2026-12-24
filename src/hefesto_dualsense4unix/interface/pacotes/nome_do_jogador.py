@@ -13,6 +13,7 @@ from hefesto_dualsense4unix.utils.nome_do_controle import (
 
 from . import em_fundo
 
+
 def mac(valor: object) -> str:
     return str(norm_mac(str(valor or "")) or "").upper()
 

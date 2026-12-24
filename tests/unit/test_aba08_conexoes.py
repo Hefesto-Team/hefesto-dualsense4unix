@@ -1936,6 +1936,12 @@ def _o_nome_em_cada_lugar(ctx, uniq):
             nomes.get(nome_do_jogador.mac(uniq), "") or c["nome_declarado"] or "Controle"):],
         "extensões": controle_vivo.vivo_de({"ao_vivo": da_porta}, None).controles[0].nome,
         "linha de comando": cmd_status._o_controle_em_dados(c, n + 1)["nome"] or "Controle",
+        "quem recebe": a08_conexoes._quem_recebe_da_mesa(ctx, None)[n][1].split(" · ")[0],
+        "quem se testa": a08_conexoes._quem_se_testa(ctx)[n][1].split(" · ")[0],
+        "dica do jogador": re.search(r"O (.+) é o Player", a04.pacote(ctx)["colunas"][uniq]["players"])[1],
+        "dica da troca": re.findall(r": o (.+) fica com o", a04.pacote(ctx)["colunas"][
+            ctx.conectados[n - 1]["uniq"]]["players"])[n - (n > 0)],
+        "dica da luz": re.search(r'title="(.+?) \(', a04.pacote(ctx)["colunas"][uniq]["luz"])[1],
     }
 
 
@@ -1950,6 +1956,30 @@ def test_toda_tela_diz_o_mesmo_nome_dos_quatro_controles(a08_lista, monkeypatch,
     for n, (uniq, _via) in enumerate(OS_QUATRO_DO_NOME, start=1):
         lidos = _o_nome_em_cada_lugar(ctx, uniq)
         assert lidos == dict.fromkeys(lidos, f"{diz} {n}" if dado else diz)
+
+
+def test_o_mapa_das_portas_e_a_linha_que_nao_conectou_dizem_o_nome_dado(a08_lista, monkeypatch):
+    from hefesto_dualsense4unix.interface import arranjo_desta_maquina, hefesto_vivo
+    from hefesto_dualsense4unix.interface.pacotes import a04_iluminacao
+
+    monkeypatch.setattr(em_fundo, "ler_o_bluez", lambda: ((), ()))
+    uniq, destino = OS_QUATRO_DO_NOME[1][0], _id(ADAPTADORES_DA_TELA[0])
+    assert utils_maquina.gravar_o_nome_do_controle(uniq, "Lua & Sol")
+    ctx, lidos = _a_mesa_do_nome("White"), []
+    piloto = hefesto_vivo.Piloto.__new__(hefesto_vivo.Piloto)
+    piloto.pagina, piloto._mesa_de_agora = arranjo_desta_maquina.PAGINA, ctx.mesa
+    monkeypatch.setattr(arranjo_desta_maquina, "para_a_pagina",
+                        lambda os_controles: lidos.extend(os_controles()) or {})
+    monkeypatch.setattr(hefesto_vivo.pacotes.fios, "soltar", lambda _nome, ler: ler())
+    monkeypatch.setattr(hefesto_vivo.GLib, "idle_add", lambda _f: None)
+    piloto._entregar_o_arranjo()
+    assert [m["nome"] for m in lidos] == ["White", "Lua & Sol", "White", "White"]
+    movimento = {"aparelho": uniq, "destino": destino, "estado": "nao_chegou", "motivo": "prazo",
+                 "nome": "Velho", "quando": 100.0}
+    (linha,) = a08_conexoes._os_que_nao_conectaram(ctx, [movimento], 101.0, [destino])
+    assert linha["nome"] == "Lua & Sol"
+    dicas = a04_iluminacao.pacote(ctx)["colunas"][OS_QUATRO_DO_NOME[0][0]]["players"]
+    assert "o Lua &amp; Sol fica com o 1" in dicas
 
 
 def test_digitar_cinco_letras_manda_um_pedido_so_e_a_linha_nao_se_redesenha():
@@ -2190,6 +2220,26 @@ def test_com_a_janela_aberta_o_chip_e_o_da_janela_e_o_outro_recusa(a08_lista, mo
         a08_lista.escolher_adaptador(None, {"alvo": _id(centro)}, ponte)
     assert ponte.pedidos[1:] == [{"destino": _id(centro)}]
     assert a08_lista._ABERTO.get("escolhido") is None
+
+
+@pytest.mark.parametrize("depois", ["tentar-de-novo", "saiu"])
+def test_a_escolha_velha_nao_leva_o_aparelho_da_busca_de_agora(a08_lista, monkeypatch, depois):
+    _montar(a08_lista, monkeypatch)
+    velho, novo = (_id(ADAPTADORES_DA_TELA[i]) for i in (0, 1))
+    pedidos: list[dict[str, Any]] = []
+    ponte = SimpleNamespace(resultado=lambda metodo, **params: pedidos.append(params) or {
+        "status": "ok", "busca": {"adaptador": params["destino"]}})
+    _cena(a08_lista, _estado({}))
+    a08_lista.escolher_adaptador(None, {"alvo": velho}, ponte)
+    lugares = a08_lista._CENA_NA_TELA["lugares"]
+    if depois == "saiu":
+        lugares = [lug for lug in lugares if lug["id"] != velho]
+    else:
+        a08_lista.tentar_de_novo(None, {"alvo": novo}, ponte)
+    a08_lista._CENA_NA_TELA["lugares"] = [
+        {**lug, "conectando": lug["id"] == novo} for lug in lugares]
+    a08_lista.parear_aparelho(None, {"alvo": "AA:BB:CC:00:00:07"}, ponte)
+    assert pedidos[-1] == {"aparelho": "AA:BB:CC:00:00:07", "destino": novo}
 
 
 class _PonteDaCentralOcupada:
