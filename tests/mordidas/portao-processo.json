@@ -266,11 +266,133 @@
       "de": "PASTAS_DE_IMAGEM = (\"docs/usage/assets\", \"docs/usage/assets/glifos\", ",
       "para": "PASTAS_DE_IMAGEM = (\"docs/usage/assets\", ",
       "antigos": []
+    },
+    {
+      "o_que": "portão sem linha na tabela da conferência passa calado",
+      "arquivo": "scripts/conferir.py",
+      "de": "    ruins += [f\"{p}: o portão do scripts/portoes.sh não tem linha em docs/data/conferencia.csv\" for p in sorted(portoes - com_linha)]\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a conferência roda teste que não cita o arquivo mudado",
+      "arquivo": "scripts/conferir.py",
+      "de": "por_teste = {nome: citados & alvo for",
+      "para": "por_teste = {nome: citados for",
+      "antigos": []
+    },
+    {
+      "o_que": "o recibo da conferência não vê o arquivo que mudou",
+      "arquivo": "scripts/conferir.py",
+      "de": "    partes += [f\"{n}:{h}\" for n, h in sorted(v.estado.items()) if not globs or n in fixos or casa(n, globs)]\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "regra pequena recusa a entrada sem ser trava",
+      "arquivo": "scripts/conferir.py",
+      "de": "return Item(linha[\"id\"], \"trava\" if destino == \"trava\" or v.estrito else \"aviso\"",
+      "para": "return Item(linha[\"id\"], \"trava\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o gancho do envio cobra a lista em segredo de quem não a tem",
+      "arquivo": "scripts/hooks/pre-push",
+      "de": "if [ -n \"$lista\" ]; then",
+      "para": "if true; then",
+      "antigos": []
+    },
+    {
+      "o_que": "a preparação troca os ganchos de quem já tem os seus",
+      "arquivo": "scripts/dev_bootstrap.sh",
+      "de": "if [[ -z \"$(git -C \"$RAIZ\" config --get core.hooksPath || true)\" ]]; then",
+      "para": "if true; then",
+      "antigos": []
+    },
+    {
+      "o_que": "o robô grava fluxo do GitHub vindo do pull request",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "        if caminho.startswith(VEDADOS) or caminho in aceitos:",
+      "para": "        if caminho in aceitos:",
+      "antigos": []
+    },
+    {
+      "o_que": "atualização pequena entra com commit sem assinatura conferida",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "        if not ((c.get(\"commit\") or {}).get(\"verification\") or {}).get(\"verified\"):\n            return False\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o comentário do robô repete a marcação de quem enviou",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "    return texto.replace(\"`\", \"'\").replace(\"@\", \"(a)\").replace(\"<!--\", \"\").replace(\"-->\", \"\")[:teto]",
+      "para": "    return texto[:teto]",
+      "antigos": []
+    },
+    {
+      "o_que": "o robô aceita pull request com outra cabeça que não a da corrida",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "        if pr[\"head\"][\"sha\"] == sha and (pr[\"head\"].get(\"repo\") or {}).get(\"full_name\") == dono:",
+      "para": "        if (pr[\"head\"].get(\"repo\") or {}).get(\"full_name\") == dono:",
+      "antigos": []
+    },
+    {
+      "o_que": "a régua de autoria aceita qualquer endereço que entrou pelo GitHub",
+      "arquivo": "scripts/check_autoria.py",
+      "de": "    if pelo_github and DE_FORA_PELO_GITHUB.fullmatch(ae.strip(\"<>\").lower()):",
+      "para": "    if pelo_github:",
+      "antigos": []
+    },
+    {
+      "o_que": "ação de fora volta a ser presa por etiqueta",
+      "arquivo": ".github/workflows/semana.yml",
+      "de": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+      "para": "actions/checkout@v7",
+      "antigos": []
+    },
+    {
+      "o_que": "robô entra na lista de quem contribuiu",
+      "arquivo": "scripts/ci/creditos.py",
+      "de": " or nome.endswith(\"[bot]\") or nome.casefold() in fora",
+      "para": " or nome.casefold() in fora",
+      "antigos": []
+    },
+    {
+      "o_que": "a configuração do GitHub escreve sem ninguém pedir",
+      "arquivo": "scripts/github/aplicar.py",
+      "de": "    a.conferir = a.conferir or not (a.aplicar or a.acertar_os_marcos)\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o conserto do commit por caminho não chega ao índice de quem commita",
+      "arquivo": "scripts/conferir.py",
+      "de": "    if \"next-index\" in os.environ.get(\"GIT_INDEX_FILE\", \"\") and trava.is_file():\n        subprocess.run([\"git\", \"add\"",
+      "para": "    if False:\n        subprocess.run([\"git\", \"add\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o roteiro das extensões grava sem o --valer",
+      "arquivo": "scripts/ci/extensao.py",
+      "de": "            if a.valer:\n",
+      "para": "            if True:\n",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_processo.py::test_a_extensao_nasce_com_a_conferencia_e_a_que_ja_existe_a_recebe_por_roteiro"
+      ]
+    },
+    {
+      "o_que": "o fluxo das extensões deixa de rodar os testes da extensão",
+      "arquivo": ".github/workflows/extensao.yml",
+      "de": "        run: python -m pytest\n",
+      "para": "        run: true\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 69500,
-    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841."
+    "valor": 92932,
+    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841. 24/12/2026: a conferência para todos (a tabela única, o comando, os ganchos, o robô do pull request, a autoria de quem vem de fora, o crédito, a configuração do GitHub por etapas e o fluxo das extensões), com dezesseis mordidas na ficha: 92932."
   }
 }
