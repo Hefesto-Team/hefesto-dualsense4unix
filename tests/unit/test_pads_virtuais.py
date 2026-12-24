@@ -12,7 +12,7 @@ from evdev import ecodes, ecodes as _ecodes_de_verdade
 from pydantic import ValidationError
 from hefesto_dualsense4unix.core import (
     backend_pydualsense as bp, escritor_cru as ec, evdev_reader, evdev_reader as er,
-    evdev_reader as er_mod, o_modo_no_ar as modo, roteador_de_movimento as rot,
+    evdev_reader as er_mod, o_dono_do_evento, o_modo_no_ar as modo, roteador_de_movimento as rot,
 )
 from hefesto_dualsense4unix.core.controller import ControllerState, TriggerEffect
 from hefesto_dualsense4unix.core.evdev_reader import (
@@ -68,6 +68,7 @@ from tests.unit import (
     pactl_json_de_mentira as pj,
 )
 from tests.unit.udev_de_mentira import usec_pela_pasta
+from tests.unit.sysfs_de_entrada_de_mentira import publicar_no
 import contextlib
 import json
 import re
@@ -1215,7 +1216,7 @@ def mesa_v2(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(
         coop_mod,
         "externos_que_ganham_virtual",
-        lambda: {PRO: (NO_DO_PRO, HIDRAW_DO_PRO, PAR_DO_PRO)},
+        lambda _fechados: {PRO: (NO_DO_PRO, HIDRAW_DO_PRO, PAR_DO_PRO)},
     )
 
     def _nasce(_flavor, *, identity: str | None = None, **kw) -> _Vpad:
@@ -1260,6 +1261,130 @@ def test_o_pro_ganha_pad_virtual_depois_do_esconderijo(mesa_v2):
     assert pro.externo and pro.evdev_path == NO_DO_PRO
     assert pro.reader.grab_state == "held"
     assert P2 in mesa_v2 and not mgr._players[P2].externo
+
+
+_EXTERNOS_DE_VERDADE = coop_mod.externos_que_ganham_virtual
+
+
+_POLL_DE_VERDADE = er.InputDirWatch.poll
+
+
+class _DeForaPorAbrir:
+    def __init__(self, raiz: Path, monkeypatch: pytest.MonkeyPatch, bus: int) -> None:
+        self.agora, self.leituras, self.voltas, self.falha_ao_abrir = 1000.0, 0, 0, False
+        self.dev, self.sys, self.bus = raiz / "input", raiz / "sys", bus
+        self.dev.mkdir()
+        self.no = self.dev / "event9931"
+        self.mgr = CoopManager(_daemon(_Broker()))
+        self.mgr._watch = er.InputDirWatch(str(self.dev))
+        monkeypatch.setattr(er, "SYS_CLASS_INPUT", str(self.sys))
+        monkeypatch.setattr(er, "DEV_INPUT_DIR", str(self.dev))
+        monkeypatch.setattr(er, "abrir_input_device", self.abrir)
+        monkeypatch.setattr("evdev.list_devices", self.listar)
+        monkeypatch.setattr(coop_mod, "externos_que_ganham_virtual", _EXTERNOS_DE_VERDADE)
+        monkeypatch.setattr(coop_mod.time, "monotonic", lambda: self.agora)
+        er._esquecer_o_inventario()
+
+    def listar(self, *_a: Any) -> list[str]:
+        self.leituras += 1
+        return [str(n) for n in self.dev.glob("event*") if os.access(n, os.R_OK | os.W_OK)]
+
+    def chega(self, modo: int) -> None:
+        publicar_no(self.sys, str(self.no), nome="Pro Controller", uniq=PRO, bus=self.bus,
+                    vendor=PAR_DO_PRO[0], product=PAR_DO_PRO[1], teclas="7fdb000000000000 0 0 0 0")
+        self.no.write_text("")
+        self.no.chmod(modo)
+
+    def abrir(self, caminho: Any, **_kw: Any) -> Any:
+        if self.falha_ao_abrir:
+            raise OSError(5, "Input/output error", str(caminho))
+        caps = {ecodes.EV_KEY: [ecodes.BTN_SOUTH, ecodes.BTN_EAST], ecodes.EV_ABS: []}
+        return SimpleNamespace(
+            info=SimpleNamespace(vendor=PAR_DO_PRO[0], product=PAR_DO_PRO[1], bustype=self.bus),
+            name="Pro Controller", uniq=PRO, path=str(caminho),
+            capabilities=lambda **_kw: caps, close=lambda: None,
+        )
+
+    def passam(self, segundos: float) -> None:
+        for _ in range(int(segundos * 10)):
+            self.agora += 0.1
+            self.mgr.sync()
+
+
+@pytest.fixture
+def de_fora_por_abrir(
+    mesa_v2, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> _DeForaPorAbrir:
+    monkeypatch.setattr(er.InputDirWatch, "poll", _POLL_DE_VERDADE)
+    bus, vigia = getattr(request, "param", (0x03, False))
+    mesa = _DeForaPorAbrir(tmp_path, monkeypatch, bus)
+    if vigia:
+        dono = o_dono_do_evento.DonoDoEvento(entradas=str(mesa.dev), nos=str(tmp_path))
+        assert dono.armar()
+        request.addfinalizer(dono.desarmar)
+        monkeypatch.setattr(o_dono_do_evento, "_DONO", dono)
+    mesa.passam(1)
+    return mesa
+
+
+@pytest.mark.parametrize("de_fora_por_abrir", [(0x03, False), (0x05, True)], indirect=True,
+                         ids=["cabo", "radio-com-vigia"])
+@pytest.mark.parametrize("como", ["permissao", "abertura"])
+def test_o_de_fora_que_abre_depois_de_chegar_vira_jogador(mesa_v2, de_fora_por_abrir, como):
+    mesa = de_fora_por_abrir
+    mesa.falha_ao_abrir = como == "abertura"
+    mesa.chega(0o000 if como == "permissao" else 0o644)
+    mesa.passam(1)
+    assert PRO not in mesa.mgr._esconderijo
+
+    mesa.falha_ao_abrir = False
+    mesa.no.chmod(0o644)
+    mesa.passam(3)
+
+    assert PRO in mesa.mgr._esconderijo
+    assert mesa.mgr._reler_em is None
+
+
+def test_o_de_fora_que_nunca_abre_tem_teto_de_releituras(mesa_v2, de_fora_por_abrir):
+    mesa = de_fora_por_abrir
+    mesa.passam(5)
+    parado = mesa.leituras
+    mesa.falha_ao_abrir = True
+    mesa.chega(0o644)
+    mesa.passam(60)
+    com_teto = mesa.leituras
+    mesa.passam(60)
+
+    assert com_teto - parado == 1 + len(coop_mod.O_NO_FECHADO_SE_RELE_S)
+    assert mesa.leituras == com_teto and mesa.mgr._reler_em is None
+
+    mesa.falha_ao_abrir = False
+    (mesa.dev / "event40").write_text("")
+    mesa.passam(1)
+    assert PRO in mesa.mgr._esconderijo
+
+
+@pytest.mark.parametrize("fim", ["o_controle_sai", "o_coop_desliga", "a_frente_sai"])
+def test_o_de_fora_que_sai_no_meio_das_releituras_nao_deixa_nada(
+    mesa_v2, de_fora_por_abrir, fim
+):
+    mesa = de_fora_por_abrir
+    mesa.chega(0o000)
+    mesa.passam(1)
+    assert mesa.mgr._reler_em is not None
+
+    if fim == "o_controle_sai":
+        mesa.no.unlink()
+        mesa.passam(1)
+    elif fim == "o_coop_desliga":
+        mesa.mgr._daemon.config.coop_enabled = False
+        mesa.mgr.should_be_active = lambda: False
+        mesa.passam(1)
+    else:
+        mesa.mgr.desmontar_na_saida_da_frente()
+
+    assert mesa.mgr._reler_em is None
+    assert PRO not in mesa.mgr._players and PRO not in mesa.mgr._esconderijo
 
 
 def test_com_o_esconderijo_recusado_o_pro_segue_nativo(mesa_v2):
@@ -1542,7 +1667,7 @@ def test_o_segundo_de_fora_ganha_pad_proprio(mesa_v2, monkeypatch):
     monkeypatch.setattr(
         coop_mod,
         "externos_que_ganham_virtual",
-        lambda: {
+        lambda _fechados: {
             PRO: (NO_DO_PRO, HIDRAW_DO_PRO, PAR_DO_PRO),
             OITO: ("/dev/input/event32", "/dev/hidraw10", (0x2DC8, 0x6001)),
         },
@@ -4443,7 +4568,7 @@ def _o_coop_na_mesa(
     monkeypatch.setattr("hefesto_dualsense4unix.core.sysfs_leds.discover", dict)
     mesa_de_pe = {MAC_P1: Path("/dev/input/event5"),
                   **{mac: Path(no) for mac, no in OS_DE_TRAS.items()}}
-    monkeypatch.setattr(coop_mod, "descobrir_os_nos", lambda: (dict(mesa_de_pe), {}))
+    monkeypatch.setattr(coop_mod, "descobrir_os_nos", lambda: coop_mod.NosVistos(dict(mesa_de_pe), {}))
     monkeypatch.setattr(daemon, "_calibration_by_uniq",
                         {mac: bytes(41) for mac in OS_DE_TRAS}, raising=False)
 
@@ -16560,7 +16685,9 @@ def test_a_carta_da_tela_nao_toma_o_numero_que_a_lampada_de_outro_mostra(
             m: SimpleNamespace(identity=m, player_index=i, vpad=object())
             for i, m in enumerate(secundarios, start=2)
         }
-        coop._nos_vistos = ({m: Path(f"/dev/input/event{i}") for i, m in enumerate(QUATRO)}, {})
+        coop._nos_vistos = coop_mod.NosVistos(
+            {m: Path(f"/dev/input/event{i}") for i, m in enumerate(QUATRO)}, {}
+        )
         numeros = coop.numeros_de_jogador()
         assert sorted(numeros.values()) == [1, 2, 3, 4]
         assert {m: numeros[m] for m in lampadas} == lampadas

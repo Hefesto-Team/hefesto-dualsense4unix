@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from hefesto_dualsense4unix.core.led_control import player_led_pattern
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -31,6 +31,13 @@ ESPERA_PELA_ORDEM_S = 4.0
 _PAD_A_CAMINHO_S = _CALIB_PRAZO_S + ESPERA_PELA_ORDEM_S + 4.0
 _A_MESA_VALE_S = 5.0
 PEDIDO_DE_RECONECTAR = "reconectar"
+O_NO_FECHADO_SE_RELE_S = (0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0)
+
+
+class NosVistos(NamedTuple):
+    dualsenses: dict[str, Path]
+    de_fora: dict[str, EntradaDeFora]
+    fechados: frozenset[str] = frozenset()
 
 
 def _texto_ou_none(valor: Any) -> str | None:
@@ -123,7 +130,7 @@ class CoopManager:
     _descobrindo: bool = False
     _redescobrir: bool = False
     _pedido_dos_nos: tuple[bool, str | None] = (False, None)
-    _nos_vistos: tuple[dict[str, Path], dict[str, EntradaDeFora]] | None = None
+    _nos_vistos: NosVistos | None = None
     _jogadores_em_falha: frozenset[tuple[str, str]] = frozenset()
 
     def __init__(self, daemon: DaemonProtocol) -> None:
@@ -153,6 +160,8 @@ class CoopManager:
         self._hidraw_dos_externos: dict[str, str] = {}
         self._relogio_tentado_em: dict[str, float] = {}
         self._pares_de_fora: dict[str, tuple[int, int] | None] = {}
+        self._releituras = 0
+        self._reler_em: float | None = None
 
     def should_be_active(self) -> bool:
         cfg = getattr(self._daemon, "config", None)
@@ -295,14 +304,14 @@ class CoopManager:
 
 
     def sync(
-        self, *, force: bool = False, origem: str | None = None,
-        nos: tuple[dict[str, Path], dict[str, EntradaDeFora]] | None = None,
+        self, *, force: bool = False, origem: str | None = None, nos: NosVistos | None = None
     ) -> None:
         self._garantir_aviso_de_primario()
         self._o_prazo_do_lugar_guardado_espera_o_jogo()
         if not self.should_be_active():
             self._was_active = False
             self._nos_vistos = None
+            self._reler_em = None
             self._publicar_a_mesa(None, ativa=False)
             if self._players or self._leds_overridden:
                 self.disable()
@@ -326,9 +335,10 @@ class CoopManager:
         )
         a_pasta_mudou = self._watch.poll()
         if a_pasta_mudou:
-            self._retry_spawn = self._retry_spawn or nos is not None
+            self._releituras = 0
         if not (
             a_pasta_mudou
+            or self._e_hora_de_reler()
             or activated
             or grab_degraded
             or vpad_morto
@@ -350,8 +360,10 @@ class CoopManager:
             self._publicar_a_mesa(None)
             self._repintar_se_o_numero_mudou()
             return
+        if achados is not self._nos_vistos:
+            self._marcar_a_releitura(achados.fechados)
         self._nos_vistos = achados
-        vistos = achados[0]
+        vistos = achados.dualsenses
         sozinho = not vistos and not _a_mesa_tem_dualsense(self)
         self._seguir_o_p1_emprestado(sozinho)
         if not sozinho and _o_posto_sem_mac(self, primary):
@@ -360,7 +372,7 @@ class CoopManager:
             return
         want = {mac: str(path) for mac, path in vistos.items() if mac != primary}
         dualsenses = set(want)
-        externos = self._externos_escondidos(achados[1])
+        externos = self._externos_escondidos(achados.de_fora)
         want.update(externos)
         desired_flavor = self._flavor()
         desired_caminho = self._caminho()
@@ -391,6 +403,23 @@ class CoopManager:
         self._publicar_a_mesa({*dualsenses, *([primary] if primary else [])})
 
         self._apply_coop_player_leds()
+
+    def _e_hora_de_reler(self) -> bool:
+        if self._reler_em is None or time.monotonic() < self._reler_em:
+            return False
+        self._reler_em = None
+        return True
+
+    def _marcar_a_releitura(self, fechados: Iterable[str]) -> None:
+        self._reler_em = None
+        if not fechados:
+            self._releituras = 0
+        elif self._releituras < len(O_NO_FECHADO_SE_RELE_S):
+            self._reler_em = time.monotonic() + O_NO_FECHADO_SE_RELE_S[self._releituras]
+            self._releituras += 1
+        elif self._releituras == len(O_NO_FECHADO_SE_RELE_S):
+            self._releituras += 1
+            logger.info("coop_no_de_controle_segue_fechado", nos=sorted(fechados))
 
     def _reconciliar_o_jogador(
         self, mac: str, caminho: str | None, desired_flavor: Any, desired_caminho: Any,
@@ -439,9 +468,7 @@ class CoopManager:
             )
             self._teardown_player(mac)
 
-    def _nos_de_agora(
-        self, force: bool, origem: str | None
-    ) -> tuple[dict[str, Path], dict[str, EntradaDeFora]] | None:
+    def _nos_de_agora(self, force: bool, origem: str | None) -> NosVistos | None:
         try:
             laco = asyncio.get_running_loop()
         except RuntimeError:
@@ -457,7 +484,7 @@ class CoopManager:
         return self._nos_vistos if force else None
 
     def _descobrir(self, laco: asyncio.AbstractEventLoop) -> None:
-        nos: tuple[dict[str, Path], dict[str, EntradaDeFora]] | None = None
+        nos: NosVistos | None = None
         try:
             while True:
                 self._redescobrir = False
@@ -472,9 +499,7 @@ class CoopManager:
         except RuntimeError:
             self._descobrindo = False
 
-    def _os_nos_chegaram(
-        self, nos: tuple[dict[str, Path], dict[str, EntradaDeFora]] | None
-    ) -> None:
+    def _os_nos_chegaram(self, nos: NosVistos | None) -> None:
         self._descobrindo = False
         force, origem = self._pedido_dos_nos
         self._pedido_dos_nos = (False, None)
@@ -2131,6 +2156,7 @@ class CoopManager:
     def desmontar_na_saida_da_frente(self, *, estacionar: bool = True) -> None:
         self._was_active = False
         self._nos_vistos = None
+        self._reler_em = None
         self._publicar_a_mesa(None, ativa=False)
         self.disable(estacionar=estacionar)
 
@@ -2693,16 +2719,18 @@ def anotar_o_nascimento(daemon: Any, ms: float | None) -> None:
         logger.debug("vpad_nascimento_nao_contado", err=str(exc))
 
 
-def descobrir_os_nos() -> tuple[dict[str, Path], dict[str, EntradaDeFora]]:
+def descobrir_os_nos() -> NosVistos:
     from hefesto_dualsense4unix.core.evdev_reader import discover_dualsense_evdevs
 
-    return discover_dualsense_evdevs(), externos_que_ganham_virtual()
+    fechados: set[str] = set()
+    dualsenses = discover_dualsense_evdevs()
+    return NosVistos(dualsenses, externos_que_ganham_virtual(fechados), frozenset(fechados))
 
 
-def externos_que_ganham_virtual() -> dict[str, EntradaDeFora]:
+def externos_que_ganham_virtual(fechados: set[str] | None = None) -> dict[str, EntradaDeFora]:
     from hefesto_dualsense4unix.core.evdev_reader import ESPECIE_EXTERNAL, discover_gamepads
 
-    return os_que_ganham_virtual(discover_gamepads(especie=ESPECIE_EXTERNAL))
+    return os_que_ganham_virtual(discover_gamepads(especie=ESPECIE_EXTERNAL, fechados=fechados))
 
 
 def os_que_ganham_virtual(vistos: Iterable[Any]) -> dict[str, EntradaDeFora]:

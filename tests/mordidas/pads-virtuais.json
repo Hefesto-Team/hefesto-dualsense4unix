@@ -722,6 +722,55 @@
    "de": "        self._leitor_consulta = fio\n        fio.start()\n",
    "para": "        self._leitor_consulta = fio\n        fio.run()\n",
    "antigos": []
+  },
+  {
+   "o_que": "o coop não relê o nó de fora que estava fechado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            or self._e_hora_de_reler()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a releitura do nó fechado não tem teto",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        elif self._releituras < len(O_NO_FECHADO_SE_RELE_S):\n            self._reler_em = time.monotonic() + O_NO_FECHADO_SE_RELE_S[self._releituras]\n",
+   "para": "        elif self._releituras >= 0:\n            self._reler_em = time.monotonic() + 1.0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a frente que sai deixa a releitura marcada",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        self._nos_vistos = None\n        self._reler_em = None\n        self._publicar_a_mesa(None, ativa=False)\n        self.disable(",
+   "para": "        self._nos_vistos = None\n        self._publicar_a_mesa(None, ativa=False)\n        self.disable(",
+   "antigos": []
+  },
+  {
+   "o_que": "o coop desligado deixa a releitura marcada",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            self._reler_em = None\n            self._publicar_a_mesa(None, ativa=False)\n",
+   "para": "            self._publicar_a_mesa(None, ativa=False)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó de fora sem permissão some calado da leitura",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "    por_ler = _controles_por_ler(lidos)\n",
+   "para": "    por_ler: set[str] = set()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó de fora que falhou ao abrir some calado da leitura",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            por_ler.add(str(path))\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o inventário guardado esquece quem ficou fechado",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "                fechados |= guardado[2]\n",
+   "para": "                fechados |= set()\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

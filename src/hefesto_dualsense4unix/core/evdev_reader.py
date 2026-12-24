@@ -255,6 +255,16 @@ def _nos_de_evento(list_devices: Any) -> list[str]:
 _BTN_GAMEPAD = 0x130
 
 
+def _controles_por_ler(lidos: list[str]) -> set[str]:
+    import glob
+
+    return {
+        caminho
+        for caminho in set(glob.glob(f"{DEV_INPUT_DIR}/event*")).difference(lidos)
+        if _tecla_no_sysfs(caminho, _BTN_GAMEPAD) and not _is_virtual_evdev(caminho)
+    }
+
+
 def _tecla_no_sysfs(caminho: str, tecla: int) -> bool | None:
     import struct
 
@@ -567,7 +577,8 @@ def _int_ou(valor: Any, reserva: int) -> int:
 
 
 _INVENTARIO_PELA_GERACAO: dict[
-    tuple[bool, str | None, bool], tuple[tuple[int, ...], tuple[GamepadDescoberto, ...]]
+    tuple[bool, str | None, bool],
+    tuple[tuple[int, ...], tuple[GamepadDescoberto, ...], frozenset[str]],
 ] = {}
 _INVENTARIO_TRAVA = threading.Lock()
 
@@ -598,7 +609,7 @@ def _copia_do_descoberto(gp: GamepadDescoberto) -> GamepadDescoberto:
 
 
 def discover_gamepads(
-    *, com_sysfs: bool = True, especie: str | None = None
+    *, com_sysfs: bool = True, especie: str | None = None, fechados: set[str] | None = None
 ) -> list[GamepadDescoberto]:
     if especie not in (None, ESPECIE_DUALSENSE, ESPECIE_EXTERNAL):
         raise ValueError(f"discover_gamepads: espécie desconhecida {especie!r}")
@@ -614,11 +625,15 @@ def discover_gamepads(
         with _INVENTARIO_TRAVA:
             guardado = _INVENTARIO_PELA_GERACAO.get(chave)
         if guardado is not None and guardado[0] == ficha:
+            if fechados is not None:
+                fechados |= guardado[2]
             return [_copia_do_descoberto(gp) for gp in guardado[1]]
     houve_falha = False
 
     encontrados: dict[tuple[str, str], GamepadDescoberto] = {}
-    for path in sorted(_nos_de_evento(list_devices), key=lambda p: _event_num(Path(p))):
+    lidos = _nos_de_evento(list_devices)
+    por_ler = _controles_por_ler(lidos)
+    for path in sorted(lidos, key=lambda p: _event_num(Path(p))):
         if _is_virtual_evdev(path):
             continue
         if especie == ESPECIE_EXTERNAL and _no_de_dualsense_no_sysfs(path):
@@ -696,12 +711,16 @@ def discover_gamepads(
                 dev.close()
         except Exception:
             houve_falha = True
+            por_ler.add(str(path))
             continue
+    if fechados is not None:
+        fechados |= por_ler
     if ficha is not None and not houve_falha:
         with _INVENTARIO_TRAVA:
             _INVENTARIO_PELA_GERACAO[chave] = (
                 ficha,
                 tuple(_copia_do_descoberto(gp) for gp in encontrados.values()),
+                frozenset(por_ler),
             )
     return list(encontrados.values())
 
