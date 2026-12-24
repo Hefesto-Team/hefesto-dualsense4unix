@@ -144,6 +144,13 @@
       "de": " 'FONTES-DE-TERCEIROS.txt'\n",
       "para": "\n",
       "antigos": []
+    },
+    {
+      "o_que": "o pacote que leva os módulos de kernel leva os textos das licenças",
+      "arquivo": "packaging/arch/PKGBUILD",
+      "de": "cp -a LICENSES/.",
+      "para": "cp -a README.md",
+      "antigos": []
     }
   ],
   "nao_mordem": []

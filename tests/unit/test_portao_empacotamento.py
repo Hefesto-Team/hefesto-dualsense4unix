@@ -353,6 +353,12 @@ def test_o_campo_de_licenca_do_pacote_com_modulo_de_kernel_diz_as_tres_licencas(
     assert campo and all(x in campo[0] for x in ("GPL-3.0-or-later", "GPL-2.0-or-later", "(GPL-2.0-only OR BSD-3-Clause)"))
 
 
+@pytest.mark.parametrize("receita", ["scripts/build_deb.sh", "packaging/arch/PKGBUILD", "packaging/fedora/hefesto-dualsense4unix.spec",
+                                     "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml"])
+def test_o_pacote_com_modulo_de_kernel_leva_os_textos_das_licencas(receita: str) -> None:
+    assert re.search(r"^\s*(?:- )?cp -a LICENSES\b", (RAIZ / receita).read_text(encoding="utf-8"), re.M)
+
+
 def test_o_aviso_do_mingw_vai_ao_lado_das_dll() -> None:
     aviso = (RAIZ / "assets/gdk-runtime/LICENCA-DA-ORIGEM.txt").read_text(encoding="utf-8")
     for trecho in ("the mingw-w64 project", "Redistributions in binary form must reproduce", "Lucent Technologies"):

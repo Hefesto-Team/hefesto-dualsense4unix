@@ -72,7 +72,7 @@ e nos demais), e é lá que ele tem de estar. O que este arquivo carrega são as
 ### `LGPL-2.1.txt`
 
 **Cobre:** os recortes do BlueZ e as regras do systemd que servem de dublê em `tests/fixtures/` (cada pasta tem um
-`LEIA.md` com a origem e o copyright de cada arquivo).
+`LEIA.md` com a origem e o copyright de cada arquivo), e a libfuse que vai dentro do executor do AppImage.
 
 **Procedência, medida em 24/12/2026:** cópia byte a byte de `/usr/share/common-licenses/LGPL-2.1`, do pacote
 `base-files` do Debian/Pop!\_OS. SHA-256: `dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551`.
@@ -89,8 +89,9 @@ com o seu próprio `dist-info` e o seu próprio texto de licença. Estão
 **declaradas** no `NOTICE`, com a licença lida dos metadados instalados, mas os
 textos dessas licenças não moram aqui porque não somos nós que as redistribuímos — com uma
 exceção nomeada no `NOTICE`: o `.deb`, o AppImage e o Flatpak embutem as
-dependências (a venv de cada um, o GTK 3 no AppImage e três peças nativas no
-Flatpak), e nesse caso é o pip que leva o texto de cada pacote Python junto.
+dependências (a venv de cada um, seis bibliotecas nativas no AppImage e três peças
+nativas no Flatpak). O pip leva o texto de cada pacote Python junto, e a lista
+`FONTES-DE-TERCEIROS.txt` de cada um diz a licença e o endereço do fonte de cada peça.
 
 Não é o aviso da peça GDK. As duas notas MIT de `assets/gdk-runtime/` moram em
 `assets/gdk-runtime/LICENCA-DA-ORIGEM.txt` e viajam junto das DLL: a release o publica ao lado
@@ -98,10 +99,7 @@ dos arquivos, e o install e o atualizador o gravam na pasta `wine/` da instalaç
 
 ## Onde estes textos viajam
 
-Os cinco alvos de empacotamento que carregam `assets/dkms/` carregam este
-diretório junto. Quem cobra a simetria é
-[`test_cr05_licencas_de_terceiros_viajam.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_cr05_licencas_de_terceiros_viajam.py) — arquivo novo neste
-diretório sem linha correspondente nos alvos reprova a suíte.
+Todo caminho que leva `assets/dkms/` a um pacote ou ao disco de uma máquina leva este diretório junto:
 
 | alvo | como este diretório entra |
 |---|---|
@@ -114,20 +112,5 @@ diretório sem linha correspondente nos alvos reprova a suíte.
 | **a instalação nativa** (`./install.sh`) | `scripts/dkms_lib.sh` — copia para `/usr/src/<pkg>-<ver>/LICENSES/` |
 | **o helper dos pacotes** (`scripts/install-host-udev.sh`) | idem: os dois chamam a mesma `dkms_install_patched_module` |
 
-### Nota datada — 07/08/2026: as duas últimas linhas entraram depois
-
-Esta tabela nasceu com **seis** linhas, e estavam certas para a pergunta
-que a CR-05 fazia: *quais artefatos PUBLICADOS carregam os fontes GPL*. As duas
-últimas respondem outra pergunta, que ficou sem dono no mesmo dia: **quais
-caminhos põem os fontes GPL no disco de uma máquina.** São os dois
-instaladores, e nenhum dos dois levava o texto junto — `grep -rn LICENSES
-install.sh scripts/*.sh` devolvia zero. GRAU: **MEDIDO**.
-
-Quem cobra estas duas é [`test_licenca_viaja_com_o_fonte_dkms.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_licenca_viaja_com_o_fonte_dkms.py), e
-ele morde por EXECUÇÃO da biblioteca, não por busca de trecho. O motivo de ser
-outro arquivo, e não mais um caso no
-[`test_cr05_licencas_de_terceiros_viajam.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_cr05_licencas_de_terceiros_viajam.py): aquele lê texto de empacotador;
-este roda `bash` com raízes em `tmp` e confere o arquivo que aparece no destino.
-
-Não carregam, e está certo: o wheel e o AppImage não levam `assets/dkms/`, então
-não têm o que licenciar aqui.
+O wheel e o AppImage não levam `assets/dkms/`, e por isso não levam este diretório. O texto da LGPL-2.1, que a
+libfuse pede, o AppImage leva na pasta de documentos dele.
