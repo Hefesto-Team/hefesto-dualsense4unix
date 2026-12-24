@@ -150,37 +150,47 @@ def _arvore_de_mentira(tmp_path, novo="cura_a", mordidas=None, nao_mordem=()):
     return raiz
 
 
-def _provar(raiz):
-    return _run(
-        [sys.executable, str(TROCA), "provar", "radio", "--raiz", str(raiz),
-         "--rodador", f"{sys.executable} ferramenta/rodar.py"])
+def _provar(raiz, antes=""):
+    return _run(["bash", "-c", f'unset VEZ_NA_ILHA VEZ_COM_AS_VAGAS; {antes} exec "$@"', "_", sys.executable, str(TROCA),
+                 "provar", "radio", "--raiz", str(raiz), "--rodador", f"{sys.executable} ferramenta/rodar.py"])
+
+
+def _inteira(tmp_path):
+    return _arvore_de_mentira(tmp_path, novo="cura_a\ncura_b", mordidas=[_m("a"), _m("b")])
+
+
+def _recusa(raiz, *ditos):
+    feito = _provar(raiz)
+    assert feito.returncode == 1
+    assert [d for d in ditos if d not in feito.stdout] == []
+
+
+def test_a_prova_da_mordida_pede_a_vaga_uma_vez_so(tmp_path):
+    raiz = _escreve(_inteira(tmp_path), {
+        "docs/process/ferramentas-da-leva/vez-do-pytest.sh": 'echo FILA; "$@"'})
+    for vez, n in (("", 1), ("export VEZ_NA_ILHA=1;", 0), ("export VEZ_COM_AS_VAGAS=1;", 0),
+                   (f"exec 9> '{tmp_path}/vaga-1';", 0)):
+        feito = _provar(raiz, vez)
+        assert (feito.returncode, feito.stdout.count("FILA")) == (0, n), vez
 
 
 def test_a_troca_recusa_o_antigo_que_ficou_sem_mordida(tmp_path):
-    feito = _provar(_arvore_de_mentira(tmp_path))
-    assert feito.returncode == 1
-    assert "SEM MORDIDA tests/unit/test_velho_b.py" in feito.stdout
-    assert "ok     #0" in feito.stdout
+    _recusa(_arvore_de_mentira(tmp_path), "SEM MORDIDA tests/unit/test_velho_b.py", "ok     #0")
 
 
 def test_a_troca_aprova_quando_o_novo_reprova_onde_cada_antigo_reprovava(tmp_path):
-    raiz = _arvore_de_mentira(tmp_path, novo="cura_a\ncura_b", mordidas=[_m("a"), _m("b")])
+    raiz = _inteira(tmp_path)
     antes = (raiz / "src/alvo.py").read_bytes()
-    feito = _provar(raiz)
-    assert feito.returncode == 0
+    assert _provar(raiz).returncode == 0
     assert (raiz / "src/alvo.py").read_bytes() == antes
 
 
 def test_a_troca_recusa_o_arquivo_novo_que_passa_com_a_cura_arrancada(tmp_path):
-    feito = _provar(_arvore_de_mentira(tmp_path, novo="cura_a", mordidas=[_m("b")]))
-    assert feito.returncode == 1
-    assert "o arquivo novo passou" in feito.stdout
+    _recusa(_arvore_de_mentira(tmp_path, mordidas=[_m("b")]), "o arquivo novo passou")
 
 
 def test_a_troca_recusa_a_mordida_que_o_antigo_nao_sentia(tmp_path):
-    feito = _provar(_arvore_de_mentira(tmp_path, mordidas=[_m("a", "a", "b")]))
-    assert feito.returncode == 1
-    assert "antigo que não reprova tests/unit/test_velho_b.py" in feito.stdout
+    _recusa(_arvore_de_mentira(tmp_path, mordidas=[_m("a", "a", "b")]), "antigo que não reprova tests/unit/test_velho_b.py")
 
 
 def test_a_troca_recusa_o_antigo_da_ficha_que_o_mapa_poe_noutra_area(tmp_path):
@@ -188,14 +198,11 @@ def test_a_troca_recusa_o_antigo_da_ficha_que_o_mapa_poe_noutra_area(tmp_path):
     mapa = raiz / "docs/data/mapa-da-suite.csv"
     _escreve(raiz, {"tests/unit/test_velho_c.py": "cura_a\n",
                     "docs/data/mapa-da-suite.csv": mapa.read_text(encoding="utf-8") + "tests/unit/test_velho_c.py,perfis\n"})
-    feito = _provar(raiz)
-    assert feito.returncode == 1
-    assert "FORA DA ÁREA tests/unit/test_velho_c.py" in feito.stdout
+    _recusa(raiz, "FORA DA ÁREA tests/unit/test_velho_c.py")
 
 
 def test_a_guarda_do_gi_fixa_o_gtk_3_quando_o_gi_ja_chegou_sem_o_gtk():
     pytest.importorskip("gi")
-    raiz = RAIZ
     roteiro = (
         "import gi\n"
         "from gi.repository import GLib\n"
@@ -204,31 +211,21 @@ def test_a_guarda_do_gi_fixa_o_gtk_3_quando_o_gi_ja_chegou_sem_o_gtk():
         "from gi.repository import Gtk\n"
         "print(Gtk.get_major_version())\n"
     )
-    ambiente = {**os.environ, "PYTHONPATH": f"{raiz}{os.pathsep}{raiz / 'src'}"}
-    feito = _run([sys.executable, "-c", roteiro], cwd=raiz, env=ambiente, timeout=60)
+    ambiente = {**os.environ, "PYTHONPATH": f"{RAIZ}{os.pathsep}{RAIZ / 'src'}"}
+    feito = _run([sys.executable, "-c", roteiro], cwd=RAIZ, env=ambiente, timeout=60)
     assert feito.returncode == 0
     assert feito.stdout.split()[-1] == "3"
 
 
-RODADOR_QUE_OLHA_A_COPIA = """import subprocess, sys
-from pathlib import Path
-rastreados = subprocess.run(["git", "ls-files"], capture_output=True, text=True).stdout.split()
-alvo = Path("src/alvo.py").read_text(encoding="utf-8")
-ruins = [a for a in sys.argv[1:]
-         if Path("tests/mordidas/radio.json").exists() or a not in rastreados
-         or any(linha not in alvo for linha in Path(a).read_text(encoding="utf-8").split())]
-for a in ruins:
-    print(f"FAILED {a}::test_um - assert")
-sys.exit(1 if ruins else 0)
-"""
+RODADOR_QUE_OLHA_A_COPIA = RODADOR_DE_MENTIRA.replace("if any(", """if Path("tests/mordidas/radio.json").exists()
+         or a not in subprocess.run(["git", "ls-files"], capture_output=True, text=True).stdout.split()
+         or any(""").replace("import sys", "import subprocess, sys")
 
 
 def test_a_copia_responde_ao_git_como_a_arvore_e_ainda_nao_tem_a_area_trocada(tmp_path):
-    raiz = _arvore_de_mentira(tmp_path, novo="cura_a\ncura_b", mordidas=[_m("a"), _m("b")])
-    (raiz / "ferramenta/rodar.py").write_text(RODADOR_QUE_OLHA_A_COPIA, encoding="utf-8")
+    raiz = _escreve(_inteira(tmp_path), {"ferramenta/rodar.py": RODADOR_QUE_OLHA_A_COPIA})
     subprocess.run(["git", "-C", str(raiz), "add", "src", "tests"], check=True)
-    feito = _provar(raiz)
-    assert feito.returncode == 0
+    assert _provar(raiz).returncode == 0
     assert (raiz / "tests/mordidas/radio.json").is_file()
 
 
@@ -896,8 +893,7 @@ def test_from_capture_real_do_repo_se_existir():
 
 
 def test_home_isolado_nao_e_o_home_do_dono_do_processo():
-    home_real_do_processo = pwd.getpwuid(os.getuid()).pw_dir
-    assert os.environ.get("HOME") != home_real_do_processo
+    assert os.environ.get("HOME") != pwd.getpwuid(os.getuid()).pw_dir
 
 
 def test_home_isolado_vive_dentro_do_tmp_da_sessao(tmp_path):

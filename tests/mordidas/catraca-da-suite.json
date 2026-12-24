@@ -111,6 +111,20 @@
    "de": "      pgrep\\ * | sh\\ -*c | bash\\ -*c | dash\\ -*c | zsh\\ -*c) ;;\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a prova da mordida pede a vaga do semáforo sozinha",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "    pedir_a_vaga(raiz)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a prova da mordida que já roda numa vaga não pede outra",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "if vez.is_file() and not ja_na_vaga():",
+   "para": "if vez.is_file() and not os.environ.get(NA_VAGA):",
+   "antigos": []
   }
  ],
  "nao_mordem": [

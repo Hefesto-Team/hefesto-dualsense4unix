@@ -20,6 +20,8 @@ MAPA = "docs/data/mapa-da-suite.csv"
 MORDIDAS = "tests/mordidas"
 TETO_DE_LETRAS = 60_000
 RODADOR = "bash scripts/rodar-a-suite.sh"
+VEZ = "docs/process/ferramentas-da-leva/vez-do-pytest.sh"
+NA_VAGA = "HEFESTO_TROCA_NA_VAGA"
 VERMELHO = re.compile(r"^(?:FAILED|ERROR) (tests/[^\s:]+)", re.M)
 
 
@@ -202,6 +204,22 @@ def provar(raiz: Path, area: str, rodador: str, python: str, so: int | None) -> 
     return 0 if not (ruins or descobertos or dobrados) and letras <= teto and igual else 1
 
 
+def ja_na_vaga() -> bool:
+    if any(os.environ.get(nome) for nome in (NA_VAGA, "VEZ_COM_AS_VAGAS", "VEZ_NA_ILHA")):
+        return True
+    try:
+        return re.search(r"/vaga-\d+$", os.readlink("/proc/self/fd/9")) is not None
+    except OSError:
+        return False
+
+
+def pedir_a_vaga(raiz: Path) -> None:
+    vez = raiz / VEZ
+    if vez.is_file() and not ja_na_vaga():
+        os.environ[NA_VAGA] = "1"
+        os.execvp("bash", ["bash", str(vez), sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
+
+
 def main() -> int:
     analise = argparse.ArgumentParser()
     analise.add_argument("gesto", choices=("listar", "provar", "sobras"))
@@ -220,6 +238,7 @@ def main() -> int:
     if opcoes.gesto == "listar":
         print("\n".join(antigos_da_area(raiz, opcoes.area)))
         return 0
+    pedir_a_vaga(raiz)
     da_arvore = raiz / ".venv" / "bin" / "python"
     do_ambiente = os.environ.get("HEFESTO_PY", "")
     python = opcoes.python or do_ambiente or (str(da_arvore) if da_arvore.exists() else sys.executable)
