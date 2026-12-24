@@ -58,6 +58,8 @@ INTERVALO_DAS_BORDAS_NO_DIARIO_S = 60.0
 
 VALIDADE_DO_PEDIDO_S = 15.0
 
+ESCRITAS_DA_SONDA = 4
+
 PRAZO_PARA_SUBIR_S = 30.0
 
 INTERVALO_DAS_AUTORIZACOES_S = 1.0
@@ -195,6 +197,8 @@ class Vaga:
     escritas: int = 0
     hz: float | None = None
     _cedendo_pela_fila: bool = False
+    sonda: int = 0
+    _sondadas: int = 0
     longe: bool = False
     atrasada: bool = False
     no_degrau: bool = False
@@ -211,15 +215,22 @@ class Vaga:
 
     @property
     def cedendo(self) -> bool:
-        return self._cedendo_pela_fila or self.pausada
+        return self.pausada or (self._cedendo_pela_fila and self.sonda <= 0)
 
     @cedendo.setter
     def cedendo(self, valor: bool) -> None:
         self._cedendo_pela_fila = bool(valor)
+        if not valor:
+            self.sonda = 0
 
     def contar_escrita(self) -> None:
         self.escritas += 1
-        if self.escritas == ESCRITAS_QUE_PROVAM_QUE_A_FILA_ANDA and self._dono is not None:
+        if self.sonda > 0:
+            self.sonda -= 1
+            self._sondadas += 1
+            return
+        provadas = self.escritas - self._sondadas
+        if provadas == ESCRITAS_QUE_PROVAM_QUE_A_FILA_ANDA and self._dono is not None:
             try:
                 self._dono._a_fila_andou(self.adaptador)
             except Exception:
@@ -293,6 +304,15 @@ class _Estado:
     inteiro: bool = False
     escreveram: int = 0
     janela_nova: bool = False
+    sem_escrita: float | None = None
+    sondadas: int = 0
+    no_ar_da_sonda: float = 0.0
+    a_sonda_saiu: bool = False
+
+    def recolher_a_sonda(self) -> None:
+        self.sem_escrita = None
+        self.sondadas = 0
+        self.no_ar_da_sonda = 0.0
 
 
 @dataclass
@@ -301,6 +321,7 @@ class _JanelaMedida:
     no_ar: float
     janela_s: float
     por_ponte_na_janela: float = 0.0
+    escritas: int = 0
 
 
 @dataclass
@@ -574,7 +595,7 @@ class GovernadorDoRadio:
             estado = self._estados.get(endereco)
             if vagas and (estado is None or not estado.janela_nova):
                 continue
-            de_pe = sum(1 for v in vagas if not v.cedendo)
+            de_pe = sum(1 for v in vagas if not (v.pausada or v._cedendo_pela_fila))
             escreveram = estado.escreveram if (vagas and estado is not None) else 0
             teto = self._tetos.setdefault(endereco, TetoMedido())
             teto.ver(formacao=formacao, controles=controles, pontes_de_pe=de_pe,
@@ -1119,7 +1140,8 @@ class GovernadorDoRadio:
                     taxa if vaga.hz is None
                     else vaga.hz + PESO_DA_JANELA_NA_MEDIA * (taxa - vaga.hz)
                 )
-        estado.escreveram, estado.janela_nova = len(com_escrita), True
+        da_sonda = estado.cedendo and estado.inteiro
+        estado.escreveram, estado.janela_nova = 0 if da_sonda else len(com_escrita), True
         saida = getattr(ar, "saida_por_s", None)
         if saida is None or janela <= 0:
             estado.deficit_medido = False
@@ -1127,7 +1149,7 @@ class GovernadorDoRadio:
         estado.deficit_medido = True
         estado.fila = max(0.0, estado.fila + escritas - float(saida) * janela)
         media = escritas / len(com_escrita) if com_escrita else 0.0
-        if com_escrita:
+        if com_escrita and not da_sonda:
             estado.por_ponte = (
                 media
                 if estado.por_ponte is None
@@ -1138,6 +1160,7 @@ class GovernadorDoRadio:
             no_ar=float(saida) * janela,
             janela_s=janela,
             por_ponte_na_janela=media,
+            escritas=escritas,
         )
         self._as_bordas(estado, vagas, janela_medida, endereco, agora, bordas)
         return (
@@ -1199,6 +1222,29 @@ class GovernadorDoRadio:
             primeiro.setdefault(passo.uniq, passo.acao)
         return [v for v in cedem if primeiro.get(v.uniq) == ACAO_CEDER_A_TAXA]
 
+    @staticmethod
+    def _sondar(estado: _Estado, vagas: list[Vaga], janela: _JanelaMedida) -> None:
+        if estado.sem_escrita is None:
+            estado.sem_escrita = janela.no_ar
+            for vaga in vagas:
+                vaga.sonda = ESCRITAS_DA_SONDA
+            return
+        if not janela.escritas and not estado.sondadas:
+            estado.sem_escrita = janela.no_ar
+            return
+        estado.sondadas += janela.escritas
+        estado.no_ar_da_sonda += max(0.0, janela.no_ar - estado.sem_escrita)
+        if estado.sondadas < ESCRITAS_DA_SONDA:
+            return
+        for vaga in vagas:
+            vaga.sonda = 0
+        if estado.no_ar_da_sonda >= estado.sondadas:
+            estado.fila = 0.0
+            estado.a_sonda_saiu = True
+        else:
+            estado.cedendo_medido_s += 2 * janela.janela_s
+        estado.recolher_a_sonda()
+
     def _as_bordas(
         self,
         estado: _Estado,
@@ -1211,7 +1257,7 @@ class GovernadorDoRadio:
         if estado.cedendo and estado.fila > FOLGA_PARA_VOLTAR:
             por_ponte = estado.por_ponte or 0.0
             if estado.inteiro:
-                estado.cedendo_medido_s += janela.janela_s
+                self._sondar(estado, vagas, janela)
             elif por_ponte > 0 and janela.no_ar >= por_ponte:
                 estado.cedendo_medido_s = 0.0
         if estado.cedendo and estado.fila > FOLGA_PARA_VOLTAR:
@@ -1223,6 +1269,7 @@ class GovernadorDoRadio:
             estado.cedendo = True
             estado.cedendo_desde = agora
             estado.cedendo_medido_s = 0.0
+            estado.recolher_a_sonda()
             diario_das_bordas = self._bordas_no_diario.setdefault(endereco, _BordasNoDiario())
             estado.episodio_escrito = endereco not in self._episodios and (
                 diario_das_bordas.escrita_em is None
@@ -1252,6 +1299,11 @@ class GovernadorDoRadio:
             estado.cedendo = False
             estado.inteiro = False
             segundos = agora - (estado.cedendo_desde or agora)
+            por_que = "o adaptador escoou a fila"
+            if estado.a_sonda_saiu:
+                por_que = "o adaptador pôs no ar as escritas de prova: a fila já estava vazia"
+            estado.a_sonda_saiu = False
+            estado.recolher_a_sonda()
             estado.cedendo_desde = None
             estado.cedendo_medido_s = 0.0
             for vaga in vagas:
@@ -1261,12 +1313,17 @@ class GovernadorDoRadio:
                 logger.debug("governador_voltou", adaptador=endereco, segundos=round(segundos, 2))
                 return
             estado.episodio_escrito = False
-            logger.info("governador_voltou", adaptador=endereco, segundos=round(segundos, 2))
+            logger.info(
+                "governador_voltou",
+                adaptador=endereco,
+                segundos=round(segundos, 2),
+                por_que=por_que,
+            )
             bordas.append(
                 (
                     VOLTOU_A_ESCREVER,
                     {
-                        "por_que": "o adaptador escoou a fila",
+                        "por_que": por_que,
                         "depois": {"cedeu_s": round(segundos, 3)},
                         "adaptador": endereco,
                     },
@@ -1301,6 +1358,7 @@ class GovernadorDoRadio:
                 estado.cedendo_desde = None
                 estado.cedendo_medido_s = 0.0
                 estado.fila = 0.0
+                estado.recolher_a_sonda()
             for vaga in vagas:
                 vaga.derrubar = True
                 vaga.cedendo = False
@@ -1392,7 +1450,7 @@ class GovernadorDoRadio:
                             "tipo": v.tipo,
                             "alem_do_limite": v.alem_do_limite,
                             "pausada_pelo_sinal": v.longe,
-                            "cedendo": v.cedendo,
+                            "cedendo": v.pausada or v._cedendo_pela_fila,
                             "hz": None if v.hz is None else round(v.hz, 1),
                         }
                         for v in self._vagas

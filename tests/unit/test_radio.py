@@ -1148,11 +1148,68 @@ def test_nao_sei_nao_anda_o_relogio_do_teto() -> None:
 
     medidor.sabe = True
     for _ in range(12):
+        for _ in range(23):
+            if not vaga.cedendo:
+                vaga.contar_escrita()
         relogio.agora += gov.PERIODO_S
         governador.tique()
     assert vaga.derrubar is True, "o teto parou de valer sobre a parada medida"
     [parada] = registro.de(gov.FILA_PARADA)
     assert gov.TETO_DE_CEDER_S < parada["depois"]["cedeu_s"] <= gov.TETO_DE_CEDER_S + 0.5
+
+
+def _som_com_trafego_alheio(
+    alheio: int, perdidas: int = 24
+) -> tuple[gov.Vaga, _Diario, Callable[..., int]]:
+    relogio, registro = _Relogio(), _Diario()
+    medidor = _AdaptadorQueEscoaDuas()
+    governador = gov.GovernadorDoRadio(
+        n_max=2, medidor=medidor, adaptador_de=lambda _u: ADAPTADOR_A_A3,
+        registrar=registro, relogio=relogio,
+    )
+    vaga = governador.pedir_vaga(CONTROLE_1_A3, "som")
+    assert isinstance(vaga, gov.Vaga)
+    vaga.subiu()
+
+    def janela(tentativas: int, *, perde: bool = False) -> int:
+        antes = vaga.escritas
+        for _ in range(tentativas):
+            if not vaga.cedendo:
+                vaga.contar_escrita()
+        medidor.janela(alheio + (0 if perde else vaga.escritas - antes))
+        relogio.agora += gov.PERIODO_S
+        governador.tique()
+        return vaga.escritas - antes
+
+    for _ in range(8):
+        janela(23)
+    janela(perdidas + alheio, perde=True)
+    assert vaga.cedendo is True
+    return vaga, registro, janela
+
+
+@pytest.mark.parametrize("silencio", [0, 40])
+@pytest.mark.parametrize("alheio", [0, 3])
+def test_a_escrita_que_se_perdeu_nao_vira_adaptador_parado(silencio: int, alheio: int) -> None:
+    vaga, registro, janela = _som_com_trafego_alheio(alheio)
+    for _ in range(silencio):
+        janela(0)
+        assert not vaga.derrubar, "o silêncio da fonte contou como adaptador parado"
+    passaram = [janela(23) for _ in range(4)]
+    assert vaga.derrubar is False and registro.de(gov.FILA_PARADA) == []
+    assert passaram[-1] == 23, f"o som não voltou em um segundo: {passaram}"
+    assert len(registro.de(gov.VOLTOU_A_ESCREVER)) == 1
+
+
+@pytest.mark.parametrize("alheio", [0, 4])
+def test_o_adaptador_parado_cai_no_teto_mesmo_com_trafego_de_outro(alheio: int) -> None:
+    vaga, registro, janela = _som_com_trafego_alheio(alheio, perdidas=40)
+    for _ in range(20):
+        janela(23, perde=True)
+        if vaga.derrubar:
+            break
+    assert vaga.derrubar is True, "o tráfego de outro aparelho contou como a escrita de prova"
+    assert len(registro.de(gov.FILA_PARADA)) == 1
 
 
 def test_o_adaptador_que_nao_escoa_cai_no_teto() -> None:

@@ -516,6 +516,20 @@
    "de": "    if not maquina.a_maquina_se_le():\n        return None\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a escrita que se perdeu se prova com poucas escritas, em vez de contar como adaptador parado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/governador_do_radio.py",
+   "de": "                self._sondar(estado, vagas, janela)\n",
+   "para": "                estado.cedendo_medido_s += janela.janela_s\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o tráfego de outro aparelho não passa pela escrita de prova",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/governador_do_radio.py",
+   "de": "max(0.0, janela.no_ar - estado.sem_escrita)",
+   "para": "janela.no_ar",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -525,7 +539,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 465500,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce."
+  "valor": 467122,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia entram a escrita de prova da fila e a parada com tráfego de outro aparelho: 467072 letras."
  }
 }
