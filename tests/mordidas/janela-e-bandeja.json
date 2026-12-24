@@ -634,7 +634,10 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
    "de": "        if self._saindo:\n            return\n        nome = getattr",
    "para": "        nome = getattr",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_janela_e_bandeja.py::test_a_janela_que_sai_encerra_o_processo_web_e_a_morte_dele_nao_recarrega"
+   ]
   },
   {
    "o_que": "a saída do processo encerra toda página no ar",
