@@ -468,8 +468,6 @@ class TestOVolumeAcimaDeCemNaoCortaNoTeto:
 
 
 O_SOM_DO_RADIO_SAI_LIMPO = "D-2012-O-SOM-DO-RADIO-REPOE-SO-A-FOLGA-QUE-O-RELOGIO-VIU-E-NUNCA-PASSA-DO-TETO"
-
-
 RAJADA_DO_GRAVADOR = 4
 
 
@@ -564,8 +562,6 @@ def _medir_a_ponte(som: list[float], *, ponte: _PonteDeMentira, frente: list[flo
 
 
 QUADROS_EM_60_S = round(60 / af.INTERVALO_DE_ENVIO_035)
-
-
 PICO_DECODIFICADO_COM_FOLGA = round(32767 * 10 ** (-0.5 / 20))
 
 
@@ -702,11 +698,7 @@ class TestABombaNaoEscolheOArranjo:
 
 
 _BLOCO_DA_CAIXA = af.BYTES_POR_LEITURA_DA_CAIXA
-
-
 _SOM_DA_CAIXA = struct.pack("<2h", 9000, -9000) * (_BLOCO_DA_CAIXA // 4)
-
-
 _SEPARADOR_QUE_PASSA = SimpleNamespace(processar=lambda pcm: pcm)
 
 
@@ -1191,8 +1183,6 @@ def test_um_valor_de_fonte_recusado_para_antes_de_tocar_o_aparelho(sub: AltoFala
 
 
 PLACA_DO_CONTROLE = "alsa_output.usb-Sony_DualSense-00.analog-surround-40"
-
-
 A_TV = "alsa_output.pci-0000_0a_00.1.hdmi-stereo"
 
 
@@ -1347,14 +1337,8 @@ def test_a_volta_do_radio_diz_o_ganho_de_cada_controle(mesa: h._Mesa, monkeypatc
 
 
 RAIZ = Path(__file__).resolve().parents[2]
-
-
 FAMILIA = "teste-do-import-do-som"
-
-
 P = 6_000_000
-
-
 _FILHO = """
 import json, os, sys
 from pathlib import Path
@@ -1816,8 +1800,6 @@ class TestOApplierDoMicEstaFiado:
 
 
 COMMON = build_bt_report(bytes(range(COMMON_LEN)))[3 : 3 + COMMON_LEN]
-
-
 QUADROS = [b"\xaa" * af.BYTES_POR_QUADRO_OPUS, b"\xbb" * af.BYTES_POR_QUADRO_OPUS]
 
 
@@ -1940,8 +1922,6 @@ def test_os_arranjos_externos_continuam_sem_common() -> None:
 
 
 FONTE = RAIZ / "src" / "hefesto_dualsense4unix"
-
-
 PREEXEC_PERMITIDO = {"integrations/filho_de_som.py", "mods/supervisor.py",
     "utils/tela_de_mentira.py"}
 
@@ -2039,11 +2019,7 @@ def test_o_filho_cujo_pai_ja_nao_e_o_servico_nao_roda() -> None:
 
 
 HDMI_S10 = "alsa_output.pci-0000_0a_00.1.hdmi-stereo"
-
-
 FONE = "alsa_output.usb-Fone_De_Mentira-00.analog-stereo"
-
-
 CABO = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_"
         "Controller_HEFESTOaabbcc0000f1-00.HiFi__Speaker__sink")
 
@@ -2314,8 +2290,6 @@ def test_o_nivel_publicado_e_finito_e_de_0_a_1_seja_qual_for_o_pico() -> None:
 
 
 NOS = tuple(f"/dev/hidraw{40 + i}" for i in range(4))
-
-
 UNIQS = tuple(f"aabbcc00003{i}" for i in range(1, 5))
 
 
@@ -2629,11 +2603,7 @@ _P1, _P2, _P3, _P4 = (f"aa:bb:cc:5e:a3:c{n}" for n in (1, 2, 3, 4))
 
 
 _QUINTO = "aa:bb:cc:5e:a3:c5"
-
-
 _MESA = (_P1, _P2, _P3, _P4)
-
-
 _TRANSPORTE = {_P1: "usb", _P2: "usb", _P3: "bt", _P4: "bt"}
 
 
@@ -2793,12 +2763,16 @@ def test_resposta_sem_nenhum_modulo_tambem_e_nao_sei(servidor: _Servidor, ger: A
     ger._runner = ger_runner
 
 
-@_CAIXA_PARADA
-def test_o_endpoint_da_haptica_que_sumiu_por_fora_sobe_de_novo(servidor: _Servidor) -> None:
+def _haptica_de_pe(servidor: _Servidor) -> Any:
     ancora = eh.ancora_da_interface(porta.dar_porta(_P1, 1))
-    assert ancora is not None
     endpoint = eh.EndpointDeHaptica(uniq=_P1, ancora=ancora, runner=servidor)
     assert endpoint.iniciar()
+    return endpoint
+
+
+@_CAIXA_PARADA
+def test_o_endpoint_da_haptica_que_sumiu_por_fora_sobe_de_novo(servidor: _Servidor) -> None:
+    endpoint = _haptica_de_pe(servidor)
     velho = endpoint.module_id
     assert endpoint.no_ar() is True
     servidor.por_fora(velho or "")
@@ -2811,10 +2785,7 @@ def test_o_endpoint_da_haptica_que_sumiu_por_fora_sobe_de_novo(servidor: _Servid
 
 @_CAIXA_PARADA
 def test_o_endpoint_com_o_servidor_mudo_segue_de_pe(servidor: _Servidor) -> None:
-    ancora = eh.ancora_da_interface(porta.dar_porta(_P1, 1))
-    assert ancora is not None
-    endpoint = eh.EndpointDeHaptica(uniq=_P1, ancora=ancora, runner=servidor)
-    assert endpoint.iniciar()
+    endpoint = _haptica_de_pe(servidor)
     servidor.mudo = True
     assert endpoint.no_ar() is None
     assert endpoint.iniciar()
@@ -3175,14 +3146,8 @@ def test_com_a_porta_fechada_no_meio_da_volta_o_ausente_nao_se_mexe(servidor_s13
 
 
 NOMES = ("Jogo Fictício 07", "Ratchet & Clank® Rift Apart", "Pokémon Lendas: Arceus", "ゼルダの伝説")
-
-
 PID_DO_JOGO = 66255
-
-
 FLUXOS_DO_JOGO = ((171, 719, 78), (179, 739, 78), (184, 794, 78))
-
-
 ID_DO_OUVIDO = 900
 
 
@@ -3582,23 +3547,11 @@ def _alto(n: object) -> str:
 
 
 _P2_S15 = "aabbcc000001"
-
-
 _P4_S15 = "aabbcc000002"
-
-
 _P3_S15 = "aabbcc000003"
-
-
 _P1_S15 = "aabbcc000004"
-
-
 _ASSENTOS_DE_AGORA = {_P2_S15: 2, _P4_S15: 4, _P3_S15: 3, _P1_S15: 1}
-
-
 _ASSENTOS_DO_NOME = {_P2_S15: 2, _P4_S15: 4, _P3_S15: 1, _P1_S15: 3}
-
-
 _NUMERADOR: dict[str, int] = {}
 
 
@@ -3916,11 +3869,7 @@ def test_o_no_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(monkeypatc
 def test_o_canal_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(monkeypatch: pytest.MonkeyPatch) -> None:
     _abrir(_P3_S15, _mic(1))
 
-    class _RecusaONomeNovo(_SourceEspia):
-        def iniciar(self) -> bool:
-            return self.descricao != _mic(3)
-
-    monkeypatch.setattr(canal, "SourceVirtualPipeWire", _RecusaONomeNovo)
+    monkeypatch.setattr(_SourceEspia, "iniciar", lambda canal: canal.descricao != _mic(3))
     de_pe = canal.renomear(_P3_S15, bt.descricao_do_microfone(_P3_S15))
 
     assert de_pe is not None
@@ -3932,11 +3881,7 @@ def test_o_canal_volta_com_o_rotulo_velho_quando_o_renascimento_nao_sobe(monkeyp
 def test_o_canal_que_nem_a_volta_ergue_devolve_none(monkeypatch: pytest.MonkeyPatch) -> None:
     velha = _abrir(_P3_S15, _mic(1))
 
-    class _NuncaSobe(_SourceEspia):
-        def iniciar(self) -> bool:
-            return False
-
-    monkeypatch.setattr(canal, "SourceVirtualPipeWire", _NuncaSobe)
+    monkeypatch.setattr(_SourceEspia, "iniciar", lambda _canal: False)
     assert canal.renomear(_P3_S15, bt.descricao_do_microfone(_P3_S15)) is None
     assert canal.canal_de_pe(_P3_S15) is None
     assert velha.parada is True
@@ -3971,11 +3916,7 @@ def test_a_ponte_solta_a_referencia_quando_o_canal_some(monkeypatch: pytest.Monk
     ponte = _ponte_com_canal_proprio(_P1_S15, _mic(3))
     velha = ponte._source
 
-    class _NuncaSobe(_SourceEspia):
-        def iniciar(self) -> bool:
-            return False
-
-    monkeypatch.setattr(canal, "SourceVirtualPipeWire", _NuncaSobe)
+    monkeypatch.setattr(_SourceEspia, "iniciar", lambda _canal: False)
     assert ponte.renomear_a_source() is False
     assert ponte._source is None
     assert ponte.uniq_do_canal_proprio == ""
@@ -3987,11 +3928,7 @@ def test_a_ponte_fica_com_o_canal_que_voltou_com_o_rotulo_velho(monkeypatch: pyt
     ponte = _ponte_com_canal_proprio(_P1_S15, _mic(3))
     velha = ponte._source
 
-    class _RecusaONomeNovo(_SourceEspia):
-        def iniciar(self) -> bool:
-            return self.descricao != _mic(1)
-
-    monkeypatch.setattr(canal, "SourceVirtualPipeWire", _RecusaONomeNovo)
+    monkeypatch.setattr(_SourceEspia, "iniciar", lambda canal: canal.descricao != _mic(1))
     assert ponte.renomear_a_source() is False
     assert ponte._source is not None
     assert ponte._source is not velha
@@ -4076,11 +4013,7 @@ def test_o_supervisor_solta_o_canal_do_cabo_que_sumiu(monkeypatch: pytest.Monkey
     _abrir(_P3_S15, _mic(1))
     sub._canais_do_cabo[_P3_S15] = canal.nome_do_canal(_P3_S15)
 
-    class _NuncaSobe(_SourceEspia):
-        def iniciar(self) -> bool:
-            return False
-
-    monkeypatch.setattr(canal, "SourceVirtualPipeWire", _NuncaSobe)
+    monkeypatch.setattr(_SourceEspia, "iniciar", lambda _canal: False)
     assert sub._renomear_os_canais_velhos() == []
     assert canal.canal_de_pe(_P3_S15) is None
     assert _P3_S15 not in sub._canais_do_cabo
@@ -4098,8 +4031,6 @@ def test_o_alto_falante_espera_o_aparelho_inteiro_calar(monkeypatch: pytest.Monk
 
 
 NULO = ps.NULO_DO_PACTL
-
-
 NOMES_S16 = ("Jogo Fictício 07", "Ratchet & Clank® Rift Apart", "Pokémon Lendas: Arceus", "ゼルダの伝説",
     "Café 🎮 Party")
 
@@ -4401,17 +4332,9 @@ def test_o_retrato_le_uma_vez_por_mudanca_e_nao_uma_por_fio(monkeypatch: pytest.
 
 
 FONTE_DO_CABO = "hefesto_dualsense_bt_0000ab"
-
-
 FONTE_DO_RADIO = "hefesto_dualsense_bt_0000f0"
-
-
 UNIQ_CABO = "aa:bb:cc:00:00:ab"
-
-
 UNIQ_RADIO = "aa:bb:cc:00:00:f0"
-
-
 FONTES_CURTAS = (f"700\t{FONTE_DO_CABO}\tPipeWire\ts16le 1ch 48000Hz\tRUNNING\n" f"701\t{FONTE_DO_RADIO}\tPipeWire\ts16le 1ch 48000Hz\tRUNNING\n")
 
 
@@ -4435,15 +4358,9 @@ def test_quem_ouve_o_microfone_nomeia_o_jogo_inteiro(no_cabo: str, no_radio: str
 
 
 RAIZ_S17 = RAIZ / "src" / "hefesto_dualsense4unix"
-
-
 A_CATRACA_DO_PACTL_E_A_PORTA = "D-2112-A-CATRACA-DO-PACTL-CONTA-A-FUNCAO-QUE-ABRE-O-PROCESSO-E-A-LISTA-FECHADA-DIZ-O-MOTIVO"
-
-
 _DO_SUBPROCESS = frozenset({"run", "Popen", "check_output", "call", "check_call"})
 _DO_ASYNCIO = frozenset({"create_subprocess_exec", "create_subprocess_shell"})
-
-
 OS_QUE_ABREM_COM_MOTIVO: dict[tuple[str, str], str] = {
     ("integrations/porta_do_som.py", "rodar_o_comando_do_som"): "a porta, por onde sai todo pactl",
     ("integrations/porta_do_som.py", "abrir_a_escuta_do_som"): "a escuta da porta, com o recuo do PACTL",
@@ -4749,11 +4666,7 @@ def test_o_teste_do_microfone_le_as_fontes_pela_porta(som_sem_retrato, monkeypat
 
 
 P_S18 = (P1_S3, P2_S3, "aa:bb:cc:00:00:03", "aa:bb:cc:00:00:04")
-
-
 SPDIF = "alsa_output.pci-0000_0b_00.4.iec958-stereo"
-
-
 HDMI_S18 = "alsa_output.pci-0000_09_00.1.hdmi-stereo"
 
 
@@ -4764,11 +4677,16 @@ _PORTAS = {SPDIF: ("iec958-stereo-output", "availability unknown", 736),
     HDMI_S18: ("hdmi-output-0", "available", 696)}
 
 
+def _curtos(*nomes: str) -> str:
+    return "".join(f"{i}\t{n}\tPipeWire\ts16le\tIDLE\n" for i, n in enumerate(nomes))
+
+
 class _ServidorS18:
     def __init__(self) -> None:
         self.padrao = HDMI_S18
         self.sinks = [SPDIF, *(nome_do_sink(u) for u in P_S18), HDMI_S18]
         self.escritas: list[str] = []
+        self.historico: list[str] = []
 
     def _json(self) -> str:
         fora: list[dict[str, Any]] = []
@@ -4783,14 +4701,14 @@ class _ServidorS18:
         if argv[:2] == ["pactl", "get-default-sink"]:
             return self.padrao + "\n"
         if argv[:4] == ["pactl", "list", "sinks", "short"]:
-            return "".join(
-                f"{i}\t{n}\tPipeWire\ts16le\tSUSPENDED\n" for i, n in enumerate(self.sinks))
+            return _curtos(*self.sinks)
         if argv == ["pactl", "--format=json", "list", "sinks"]:
             return self._json()
         if argv[:2] == ["pactl", "set-default-sink"]:
             self.escritas.append(argv[2])
             if argv[2] in self.sinks:
                 self.padrao = argv[2]
+                self.historico = list(dict.fromkeys([argv[2], *self.historico]))
         return ""
 
 
@@ -4803,20 +4721,26 @@ class _Gerenciador:
             self.nos.setdefault(controle.uniq, object())
 
 
+_OUTROS_PASSOS = ("_anotar_o_que_a_volta_viu", "_anotar_as_placas", "_anotar_o_pc_inteiro",
+    "_casar_as_pontes")
+
+
 class _MesaS18:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, transportes: tuple[str, ...],
             memoria: str = "") -> None:
         self.servidor = _ServidorS18()
         self.memoria = memoria
+        self.reserva = ""
         self.rota = RotaDeSaida(runner=self.servidor, ler_memoria=lambda: self.memoria,
-            gravar_memoria=lambda sink: setattr(self, "memoria", sink))
+            gravar_memoria=lambda sink: setattr(self, "memoria", sink),
+            ler_historico=lambda: self.servidor.historico, ler_reserva=lambda: self.reserva,
+            gravar_reserva=lambda sink: setattr(self, "reserva", sink))
         self.transportes = dict(zip(P_S18, transportes, strict=True))
         self.na_lista: list[mod.ControleNaLista] = []
         self.sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: self.na_lista,
             rota_de_saida=self.rota)
         self.gerenciador = _Gerenciador()
-        for nome in ("_anotar_o_que_a_volta_viu", "_anotar_as_placas", "_anotar_o_pc_inteiro",
-                "_casar_as_pontes"):
+        for nome in _OUTROS_PASSOS:
             monkeypatch.setattr(self.sub, nome, lambda *_a: None)
 
     def lista(self, *fora: str) -> None:
@@ -4867,9 +4791,62 @@ def test_o_padrao_volta_ao_hdmi_depois_dos_controles_sairem_e_voltarem(monkeypat
     mesa.volta()
     assert mesa.servidor.padrao == nome_do_sink(dono)
 
-    desfecho = mesa.clicar(dono, pc_inteiro=False)
-    assert desfecho.ok
+    assert mesa.clicar(dono, pc_inteiro=False).ok
     assert mesa.servidor.padrao == HDMI_S18
+    assert mesa.memoria == mesa.reserva == ""
+
+
+@pytest.mark.parametrize("memoria", ["", HDMI_S18], ids=["sem_memoria", "memoria_velha"])
+@pytest.mark.parametrize("transportes", _MESAS, ids=["radio", "misturada", "cabo"])
+@pytest.mark.parametrize("dono", P_S18, ids=["p1", "p2", "p3", "p4"])
+def test_o_controle_escolhido_no_painel_do_sistema_devolve_a_saida_usada_antes(
+        monkeypatch: pytest.MonkeyPatch, transportes: tuple[str, ...], dono: str, memoria: str) -> None:
+    mesa = _MesaS18(monkeypatch, transportes, memoria)
+    mesa.lista()
+    mesa.volta()
+    no = nome_do_sink(dono)
+    for escolha in (SPDIF, nome_do_sink(P_S18[dono == P_S18[0]]), no):
+        mesa.servidor(["pactl", "set-default-sink", escolha])
+    assert mesa.rota.estado(no).anterior == SPDIF
+    for _ in range(2):
+        mesa.lista(dono)
+        mesa.volta(2)
+        assert mesa.servidor.padrao == SPDIF
+        mesa.lista()
+        mesa.volta()
+        assert mesa.servidor.padrao == no
+    assert mesa.clicar(dono, pc_inteiro=False).ok
+    assert mesa.servidor.padrao == SPDIF
+
+
+_SAIU, _NO_P1, _NO_P2 = "alsa_output.saiu", nome_do_sink(P_S18[0]), nome_do_sink(P_S18[1])
+
+
+@pytest.mark.parametrize(("historico", "memoria", "destino", "reserva"), [
+    ([_NO_P1, _SAIU, _NO_P2, SPDIF], _SAIU, SPDIF, ""),
+    ([_NO_P1, _NO_P2, SPDIF], _NO_P2, _NO_P2, ""),
+    ([_NO_P1, _NO_P2], SPDIF, SPDIF, ""),
+    ([], SPDIF, SPDIF, ""),
+    (["\udcff"], _SAIU, HDMI_S18, HDMI_S18),
+    (None, "", HDMI_S18, HDMI_S18),
+])
+def test_a_volta_le_o_historico_do_wireplumber_e_sem_ele_fica_na_prioridade(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, historico: list[str] | None, memoria: str,
+        destino: str, reserva: str) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    if historico is not None:
+        pasta = tmp_path / ".local/state/wireplumber"
+        pasta.mkdir(parents=True)
+        (pasta / "default-nodes").write_text("[default-nodes]\n" + "".join(
+            f"default.configured.audio.sink{f'.{i - 1}' if i else ''}={nome}\n"
+            for i, nome in enumerate(historico)), encoding="utf-8", errors="surrogateescape")
+    servidor = _ServidorS18()
+    servidor.padrao = _NO_P1
+    rota = RotaDeSaida(runner=servidor, ler_memoria=lambda: memoria)
+    assert rota.estado(_NO_P1).anterior == ("" if reserva else destino)
+    assert rota.devolver_a_saida_de_um_no(_NO_P1) == servidor.padrao == destino
+    assert audio_saida._ler_reserva() == reserva
 
 
 @pytest.mark.parametrize("dono", P_S18, ids=["p1", "p2", "p3", "p4"])
@@ -4912,38 +4889,16 @@ AUSENTE_1, AUSENTE_2, AUSENTE_3 = _guid(1), _guid(2), _guid(3)
 
 
 DUALSENSE_VIVO = _guid(4)
-
-
 PLACA = _guid(5)
-
-
 CASA_MORTO = _guid(6)
-
-
 CASA_MORTO_CAPTURA = _guid(7)
-
-
 CASA_VIVO = _guid(8)
-
-
 FORA = _guid(9)
-
-
 NO_MORTO = "hefesto_som_0000ab"
-
-
 NO_VIVO = "hefesto_som_0000cd"
-
-
-MONITOR_MORTO = ("alsa_output.usb-Sony_Interactive_Entertainment_" "DualSense_Wireless_Controller_HEFESTO0000ab-00.HiFi__Speaker__sink.monitor")
-
-
-NO_DO_CABO = ("alsa_output.usb-Sony_Interactive_Entertainment_" "DualSense_Wireless_Controller-00.analog-surround-40")
-
-
+MONITOR_MORTO = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller_HEFESTO0000ab-00.HiFi__Speaker__sink.monitor")
+NO_DO_CABO = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00.analog-surround-40")
 NO_DA_PLACA = "alsa_output.pci-0000_0c_00.4.iec958-stereo"
-
-
 VIVOS = {NO_VIVO, NO_DO_CABO, NO_DA_PLACA, NO_DA_PLACA + ".monitor"}
 
 
@@ -5167,23 +5122,11 @@ class TestOData4VelhoNaoMandaNoControleNovo:
 
 
 TAXA = tj.TAXA
-
-
 P1_S20 = "aa:bb:cc:00:00:61"
-
-
 P2_S20 = "aa:bb:cc:00:00:62"
-
-
 P3 = "aa:bb:cc:00:00:63"
-
-
 P4 = "aa:bb:cc:00:00:64"
-
-
 QUATRO = (P1_S20, P2_S20, P3, P4)
-
-
 BYTES_POR_SEGUNDO = TAXA * tj.CANAIS * 2
 
 
@@ -5686,8 +5629,6 @@ def test_o_ouvido_recorta_so_quando_a_receita_pede_o_som_no_controle() -> None:
 
 
 DELE = "e8:47:3a:00:00:5c"
-
-
 CANAL_DELE = "hefesto_mic_00005c"
 
 
@@ -6137,8 +6078,6 @@ def test_o_comando_do_diario_nunca_leva_o_nome_do_no(argv: list[str], comando: s
 
 
 SRC = RAIZ / "src" / "hefesto_dualsense4unix"
-
-
 SINKS = [
     {
         "index": 51, "state": "SUSPENDED", "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
@@ -6555,18 +6494,10 @@ def test_o_curador_do_device_ks_roda_sozinho_e_le_o_json(tmp_path: Path) -> None
 
 
 NO = "hefesto_som_aabbcc"
-
-
 HDMI_S23 = "alsa_output.pci-0000_01_00.1.hdmi-stereo"
-
-
 ANALOGICA = "alsa_output.pci-0000_0b_00.4.analog-stereo"
-
-
 USB = "alsa_output.usb-fone_de_mentira-00.analog-stereo"
-
-
-PLACA_DO_CONTROLE_S23 = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00" ".analog-surround-40")
+PLACA_DO_CONTROLE_S23 = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00.analog-surround-40")
 
 
 MODULO_DO_NO, MODULO_DO_MIX, MODULO_MORTO = "536870917", "536870918", "536870911"
@@ -6881,51 +6812,25 @@ def test_a_volta_tira_o_no_eleito_sozinho_do_padrao(monkeypatch: pytest.MonkeyPa
     g = _eleito_pelo_historico()
     escritas: list[list[str]] = []
 
-    def retrato_vivo(argv: list[str]) -> str | None:
-        if argv[:2] == ["pactl", "get-default-sink"]:
-            return NO + "\n"
-        if argv[:4] == ["pactl", "list", "sinks", "short"]:
-            nomes = (NO, ANALOGICA, USB, PLACA_DO_CONTROLE_S23)
-            return "".join(f"{i}\t{n}\tPipeWire\ts16le\tIDLE\n" for i, n in enumerate(nomes))
-        return None
-
-
-    monkeypatch.setattr(rs, "responder", retrato_vivo)
+    monkeypatch.setattr(rs, "responder", _PactlS25(
+        padrao=NO, sinks=_curtos(NO, ANALOGICA, USB, PLACA_DO_CONTROLE_S23)))
     monkeypatch.setattr(af, "_rodar", _anotador(escritas))
     monkeypatch.setattr(af, "historico_das_saidas", lambda: list(HISTORICO))
     sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
     sub._ler_o_grafo_injetado = g.texto
-    for nome in ("_anotar_o_que_a_volta_viu", "_anotar_as_placas", "_anotar_o_pc_inteiro",
-            "_casar_as_pontes", "_cuidar_da_saida_padrao"):
+    for nome in (*_OUTROS_PASSOS, "_cuidar_da_saida_padrao"):
         monkeypatch.setattr(sub, nome, lambda *_a: None)
 
-    class _G:
-        def __init__(self) -> None:
-            self.nos: dict[str, Any] = {}
-
-        def reconciliar(self, _alvos: Any) -> None:
-            return None
-
-    sub._reconciliar(_G())
+    sub._reconciliar(_Gerenciador())
     assert escritas == [af.argv_do_padrao_efetivo(ANALOGICA)]
 
 
 ALTO_FALANTE_DO_NOTEBOOK = "alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Speaker__sink"
-
-
 FONE_DO_NOTEBOOK = "alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Headphones__sink"
-
-
 O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA = "D-2012-A-SAIDA-DO-CONTROLE-SO-VIRA-PADRAO-POR-ESCOLHA"
-
-
 NO_CABO_O_NO_NAO_VIRA_PADRAO = "D-0609-O-NO-DE-SOM-VIVE-COM-O-CONTROLE"
-
-
 A_SAIDA_SEM_PORTA_LIGADA_FICA_DE_FORA = "D-2012-A-SAIDA-SEM-PORTA-LIGADA-NAO-RECEBE-O-PADRAO"
-
-
-CONTROLE_CRU = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00" ".HiFi__Speaker__sink")
+CONTROLE_CRU = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00.HiFi__Speaker__sink")
 
 
 def _controle_renomeado() -> str:
@@ -6987,16 +6892,8 @@ def test_a_volta_tira_o_controle_eleito_sozinho_do_padrao(monkeypatch: pytest.Mo
     controle = _controle_renomeado() if controle == "renomeado" else controle
     g = _notebook_com_o_controle_eleito(controle)
     escritas: list[list[str]] = []
-
-    def retrato_vivo(argv: list[str]) -> str | None:
-        if argv[:2] == ["pactl", "get-default-sink"]:
-            return controle + "\n"
-        if argv[:4] == ["pactl", "list", "sinks", "short"]:
-            nomes = (ALTO_FALANTE_DO_NOTEBOOK, controle, NO)
-            return "".join(f"{i}\t{n}\tPipeWire\ts16le\tRUNNING\n" for i, n in enumerate(nomes))
-        return None
-
-    monkeypatch.setattr(rs, "responder", retrato_vivo)
+    monkeypatch.setattr(rs, "responder", _PactlS25(
+        padrao=controle, sinks=_curtos(ALTO_FALANTE_DO_NOTEBOOK, controle, NO)))
     monkeypatch.setattr(af, "_rodar", _anotador(escritas))
     monkeypatch.setattr(af, "historico_das_saidas", lambda: [FONE_DO_NOTEBOOK])
     sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
@@ -7039,11 +6936,7 @@ def test_o_doctor_diz_a_sobra_o_padrao_eleito_e_o_padrao_anterior() -> None:
 
 
 PRAZO_DA_SUITE_S = 30.0
-
-
 MAC1 = "aabbcc000001"
-
-
 MAC2 = "aabbcc000002"
 
 
@@ -7443,15 +7336,9 @@ class TestDocumentoDoProtocolo:
         assert "devolve o CONTROLE, não o valor" in texto
 
 
-SINK_CONTROLE = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_" "Controller-00.analog-surround-40")
-
-
+SINK_CONTROLE = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00.analog-surround-40")
 SINK_HDMI = "alsa_output.pci-0000_0a_00.1.hdmi-stereo"
-
-
 SINK_SPDIF = "alsa_output.pci-0000_0c_00.4.iec958-stereo"
-
-
 LISTA_DE_SINKS = (
     f"59\t{SINK_CONTROLE}\tPipeWire\ts16le 4ch 48000Hz\tSUSPENDED\n"
     f"61\t{SINK_SPDIF}\tPipeWire\ts32le 2ch 48000Hz\tSUSPENDED\n"
@@ -7640,61 +7527,23 @@ def test_arquivo_existente_e_vazio_nao_conta_como_som() -> None:
     assert arquivo_de_confirmacao(tamanho=lambda c: quebrado.get(c, 0)) == ""
 
 
-def _rota_s25(pactl: _PactlS25, memoria: dict[str, str]) -> RotaDeSaida:
-    return RotaDeSaida(runner=pactl, ler_memoria=lambda: memoria.get("anterior", ""),
-        gravar_memoria=lambda v: memoria.__setitem__("anterior", v))
-
-
-def test_mandar_para_o_controle_guarda_o_sink_anterior_antes_de_trocar() -> None:
-    pactl = _PactlS25(padrao=SINK_HDMI)
-    memoria: dict[str, str] = {}
-    rota = _rota_s25(pactl, memoria)
-
-    assert rota.mandar_para_o_controle(SINK_CONTROLE) is True
-    assert pactl.padrao == SINK_CONTROLE
-    assert memoria["anterior"] == SINK_HDMI
-
-
-def test_voltar_ao_anterior_devolve_o_sink_do_usuario_e_esquece_a_memoria() -> None:
-    pactl = _PactlS25(padrao=SINK_HDMI)
-    memoria: dict[str, str] = {}
-    rota = _rota_s25(pactl, memoria)
-
-    rota.mandar_para_o_controle(SINK_CONTROLE)
-    assert rota.voltar_ao_anterior() is True
-
-    assert pactl.padrao == SINK_HDMI
-    assert memoria.get("anterior", "") == ""
-
-
-def test_a_volta_confere_que_o_sink_guardado_ainda_existe() -> None:
-    pactl = _PactlS25(padrao=SINK_CONTROLE)
-    memoria = {"anterior": "alsa_output.monitor_que_foi_desligado"}
-    rota = _rota_s25(pactl, memoria)
-
-    assert rota.voltar_ao_anterior() is False
-    assert pactl.escritas == []
-    assert pactl.padrao == SINK_CONTROLE
+def _rota_s25(pactl: _PactlS25) -> RotaDeSaida:
+    return RotaDeSaida(runner=pactl, ler_memoria=str, gravar_memoria=lambda _v: None)
 
 
 def test_a_troca_e_conferida_relendo_e_nao_acreditando_na_propria_escrita() -> None:
     class _PactlTeimoso(_PactlS25):
         def __call__(self, argv: list[str]) -> str:
-            self.chamadas.append(list(argv))
-            if argv[:2] == ["pactl", "get-default-sink"]:
-                return self.padrao + "\n"
-            if argv[:3] == ["pactl", "list", "sinks"]:
-                return self.sinks
-            return ""
+            return "" if "set-default-sink" in argv else super().__call__(argv)
 
     pactl = _PactlTeimoso(padrao=SINK_HDMI)
-    rota = _rota_s25(pactl, {})
+    rota = _rota_s25(pactl)
     assert rota.mandar_para_o_controle(SINK_CONTROLE) is False
 
 
 def test_estado_nao_escreve_nada() -> None:
     pactl = _PactlS25(padrao=SINK_HDMI)
-    _rota_s25(pactl, {}).estado(SINK_CONTROLE)
+    _rota_s25(pactl).estado(SINK_CONTROLE)
     assert pactl.escritas == []
 
 
@@ -7813,14 +7662,8 @@ def test_um_nome_que_o_no_nao_sabe_tratar_nao_entra_no_fio(ensaio: Pactl, subsys
 
 
 _P1_S27 = "aabbcc000001"
-
-
 _NO_DO_CONTROLE = "hefesto_mic_aabbcc"
-
-
 _O_MONITOR_QUE_HERDA = "alsa_output.pci-0000_0c_00.4.iec958-stereo.monitor"
-
-
 _UM_MICROFONE_DE_VERDADE = "alsa_input.pci-0000_0c_00.4.analog-stereo"
 
 

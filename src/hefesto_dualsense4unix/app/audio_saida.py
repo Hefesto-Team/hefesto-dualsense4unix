@@ -14,10 +14,11 @@ from hefesto_dualsense4unix.core.ds_output_report import (
     SAIDA_SO_NO_ALTO_FALANTE,
 )
 from hefesto_dualsense4unix.integrations.alto_falante_bt import (
-    sink_do_controle as _sink_do_controle,
+    historico_das_saidas,
+    sufixo_do_sink_do_som,
 )
 from hefesto_dualsense4unix.integrations.alto_falante_bt import (
-    sufixo_do_sink_do_som,
+    sink_do_controle as _sink_do_controle,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -272,6 +273,10 @@ class EstadoDaRota:
     canais: Mapping[str, str] = field(default_factory=dict)
 
 
+POR_MEMORIA: Final[str] = "memoria"
+POR_HISTORICO: Final[str] = "historico"
+
+
 class RotaDeSaida:
     def __init__(
         self,
@@ -279,8 +284,14 @@ class RotaDeSaida:
         runner: Callable[[list[str]], str] | None = None,
         ler_memoria: Callable[[], str] | None = None,
         gravar_memoria: Callable[[str], None] | None = None,
+        ler_historico: Callable[[], list[str]] | None = None,
+        ler_reserva: Callable[[], str] | None = None,
+        gravar_reserva: Callable[[str], None] | None = None,
     ) -> None:
         self._runner = runner if runner is not None else rodar_leitura
+        self._ler_historico = ler_historico or historico_das_saidas
+        self._ler_reserva = ler_reserva or _ler_reserva
+        self._gravar_reserva = gravar_reserva or _gravar_reserva
         self._ler_memoria = ler_memoria if ler_memoria is not None else _ler_anterior
         self._gravar_memoria = (
             gravar_memoria if gravar_memoria is not None else _gravar_anterior
@@ -292,13 +303,7 @@ class RotaDeSaida:
         lista_viva = self._runner(["pactl", "list", "sinks", "short"])
         anterior = ""
         if no_controle:
-            guardado = self._ler_memoria()
-            if (
-                guardado
-                and guardado != sink_do_controle
-                and guardado in nomes_de_sinks(lista_viva)
-            ):
-                anterior = guardado
+            anterior = next(iter(self._usadas_antes(sink_do_controle, lista_viva)[0]), "")
         return EstadoDaRota(
             sink_padrao=padrao,
             sink_do_controle=sink_do_controle,
@@ -320,39 +325,60 @@ class RotaDeSaida:
             guardar = False
         if guardar:
             self._gravar_memoria(atual)
+            self._gravar_reserva("")
         return self._levar_ao_no(sink_do_controle)
 
     def voltar_ao_anterior(self) -> bool:
-        guardado = self._ler_memoria()
-        if not guardado:
-            return False
-        vivos = nomes_de_sinks(self._runner(["pactl", "list", "sinks", "short"]))
-        if guardado not in vivos:
-            return False
-        if not self._trocar(guardado):
+        lista_viva = self._runner(["pactl", "list", "sinks", "short"])
+        usadas, _medidas = self._usadas_antes(self._padrao(), lista_viva)
+        if not any(map(self._trocar, usadas)):
             return False
         self._gravar_memoria("")
+        self._gravar_reserva("")
         return True
 
     def devolver_a_saida_de_um_no(self, sink_do_no: str) -> str:
         if not sink_do_no or self._padrao() != sink_do_no:
             return ""
         lista_viva = self._runner(["pactl", "list", "sinks", "short"])
-        guardado = self._ler_memoria()
-        viva = guardado and guardado != sink_do_no and guardado in nomes_de_sinks(lista_viva)
-        if viva and self._trocar(guardado):
-            logger.info("som_saida_de_volta", destino=guardado, por="memoria")
-            return guardado
-        from hefesto_dualsense4unix.integrations.porta_do_som import argv_da_lista
-
-        json_dos_sinks = self._runner(argv_da_lista("sinks"))
-        for nome, por in saidas_de_volta(lista_viva, json_dos_sinks, sink_do_no):
+        usadas, medidas = self._usadas_antes(sink_do_no, lista_viva)
+        for nome, por in [*usadas.items(), *medidas]:
             if self._trocar(nome):
-                logger.info(
-                    "som_saida_de_volta", destino=nome, por=por, guardada_viva=False
-                )
+                self._gravar_reserva("" if nome in usadas else nome)
+                logger.info("som_saida_de_volta", destino=nome, por=por)
                 return nome
         return ""
+
+    def _usadas_antes(
+        self, sink_do_no: str, lista_viva: str
+    ) -> tuple[dict[str, str], list[tuple[str, str]]]:
+        from hefesto_dualsense4unix.integrations.porta_do_som import argv_da_lista
+
+        vivos = nomes_de_sinks(lista_viva)
+        medidas = saidas_de_volta(
+            lista_viva, self._runner(argv_da_lista("sinks")), sink_do_no
+        )
+        do_computador = {nome for nome, _por in medidas}
+        fora = (sink_do_no, self._ler_reserva())
+        historico = [
+            nome
+            for nome in self._ler_historico()
+            if nome not in fora
+            and (
+                nome in do_computador
+                or (nome in vivos and e_saida_de_controle(nome, lista_viva))
+            )
+        ]
+        guardado = self._ler_memoria()
+        lembrada = [guardado] if guardado in vivos and guardado != sink_do_no else []
+        recente = lembrada if historico[:1] in ([], lembrada) else []
+        usadas = dict.fromkeys(recente, POR_MEMORIA)
+        for nome in historico:
+            if nome in do_computador:
+                usadas.setdefault(nome, POR_HISTORICO)
+        for nome in lembrada:
+            usadas.setdefault(nome, POR_MEMORIA)
+        return usadas, medidas
 
     def repor_no_controle(self, sink_do_no: str, devolvida: str) -> bool:
         if not sink_do_no or not devolvida or self._padrao() != devolvida:
@@ -633,6 +659,30 @@ def _gravar_anterior(sink: str) -> None:
     from hefesto_dualsense4unix.app.gui_prefs import set_pref
 
     set_pref(CHAVE_PREF_ROTA_ANTERIOR, sink)
+
+
+NOME_DA_RESERVA: Final[str] = "saida-de-reserva"
+
+
+def _ler_reserva() -> str:
+    from hefesto_dualsense4unix.utils.xdg_paths import state_dir
+
+    try:
+        return (state_dir() / NOME_DA_RESERVA).read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
+        return ""
+
+
+def _gravar_reserva(sink: str) -> None:
+    from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
+    from hefesto_dualsense4unix.utils.xdg_paths import state_dir
+
+    if sink == _ler_reserva():
+        return
+    try:
+        escrever_inteiro(state_dir(ensure=True) / NOME_DA_RESERVA, sink)
+    except OSError as exc:
+        logger.warning("som_reserva_nao_gravou", err=str(exc))
 
 
 NOME_REGRA_NUNCA_DORME: Final[str] = "54-hefesto-dualsense-alto-falante-nunca-dorme.conf"

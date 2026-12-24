@@ -318,6 +318,69 @@
    "de": "        perdidos = int((piso - restante) / INTERVALO_DE_ENVIO_035 + 1e-6)\n",
    "para": "        perdidos = calados\n",
    "antigos": []
+  },
+  {
+   "o_que": "sem memória do Hefesto, a saída devolvida sai do histórico do WirePlumber",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "            for nome in self._ler_historico()\n",
+   "para": "            for nome in ()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a memória do Hefesto só vence quando é a escolha mais recente",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "lembrada if historico[:1] in ([], lembrada) else []",
+   "para": "lembrada",
+   "antigos": []
+  },
+  {
+   "o_que": "a saída de reserva que o Hefesto pôs não conta como escolha da pessoa",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "        fora = (sink_do_no, self._ler_reserva())\n",
+   "para": "        fora = (sink_do_no,)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a devolução pelo histórico pula a saída de outro controle",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "            if nome in do_computador:\n                usadas",
+   "para": "            if True:\n                usadas",
+   "antigos": []
+  },
+  {
+   "o_que": "sem escolha viva no histórico, a memória do Hefesto ainda vale",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "        for nome in lembrada:\n            usadas.setdefault(nome, POR_MEMORIA)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a memória de uma saída que saiu da máquina não vale",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "[guardado] if guardado in vivos and",
+   "para": "[guardado] if guardado and",
+   "antigos": []
+  },
+  {
+   "o_que": "mandar o som ao controle guarda a saída de antes",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "            self._gravar_memoria(atual)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta pelo clique esquece a memória",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "        self._gravar_memoria(\"\")\n        self._gravar_reserva(\"\")\n",
+   "para": "        self._gravar_reserva(\"\")\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o retorno do microfone sai na saída usada antes",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "anterior = next(iter(self._usadas_antes(sink_do_controle, lista_viva)[0]), \"\")",
+   "para": "anterior = self._ler_memoria()",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
