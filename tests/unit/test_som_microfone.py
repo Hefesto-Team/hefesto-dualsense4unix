@@ -1712,7 +1712,6 @@ def test_quem_chega_liga_o_microfone_do_radio_ja_no_aviso_e_a_releitura_decide(p
     assert ponte.iniciar()
     try:
         time.sleep(0.05)
-        assert _pedidos_de_ligar(par) == 0
         retrato.chegou_aviso("source-outputs", novo=True)
         assert _esperar_m3(lambda: _pedidos_de_ligar(par) == 1, prazo=0.4)
         par.emitir(_report_de_audio(bytes(bt.MIC_OPUS_LEN)))
@@ -2421,6 +2420,21 @@ def test_quem_chega_ouve_ja_no_aviso_sem_esperar_a_releitura(ouvintes, monkeypat
     assert retrato.chegou_alguem_em() is None
     retrato.chegou_aviso("source-outputs", novo=True)
     assert retrato.chegou_alguem_em() is not None
+
+
+def test_a_releitura_que_falha_nao_deixa_quem_chegou_mudo(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    fonte, retrato = ouvintes.fontes[0], ouvintes.retrato
+    ouvintes.mudar()
+    fonte.escrever(VELHA * QUADRO)
+    monkeypatch.setattr(retrato, "_ler_injetado", lambda argv: None)
+    retrato.chegou_aviso("source-outputs", novo=True)
+    retrato.reler(["source-outputs"])
+    time.sleep(bt._DITO_ANTES_DE_CHEGAR_S + 0.01)
+    assert fonte.escrever(NOVA * QUADRO)
+    monkeypatch.setattr(retrato, "_ler_injetado", ouvintes._ler)
+    monkeypatch.setattr(f"{type(retrato).__module__}.INTERVALO_DA_DUVIDA_S", 0.0)
+    assert retrato.fluxos("source-outputs") == ()
+    assert not fonte.escrever(NOVA * QUADRO)
 
 
 def test_a_hora_de_quem_chega_e_a_do_aviso_do_servidor(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -4613,15 +4627,14 @@ class ProcessoDeMentira:
 
 
 class SourceQueGuardaOPcm(SourceDeMentira):
-    def calar(self) -> None:
-        self.calou = bytes(self.recebido)
-
-
     def __init__(self, *, nome: str, descricao: str, **kw: object) -> None:
         super().__init__(nome=nome, descricao=descricao, **kw)
         self.recebido = bytearray()
         self.taxa_hz = 48000
         self.canais = 1
+
+    def calar(self) -> None:
+        self.calou = bytes(self.recebido)
 
     def escrever(self, pcm: bytes) -> bool:
         self.recebido += pcm

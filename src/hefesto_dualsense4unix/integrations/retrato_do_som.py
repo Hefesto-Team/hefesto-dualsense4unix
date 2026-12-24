@@ -325,9 +325,13 @@ class RetratoDoSom:
         if mudaram:
             self._avisar(mudaram)
         if "source-outputs" in tipos:
-            with self._trava:
-                self._chegadas = [t for t in self._chegadas if t > inicio]
+            self._ja_se_sabe_quem_chegou(inicio)
         return mudaram
+
+    def _ja_se_sabe_quem_chegou(self, inicio: float) -> None:
+        with self._trava:
+            if "source-outputs" not in self._duvida:
+                self._chegadas = [t for t in self._chegadas if t > inicio]
 
     def carregar(self) -> bool:
         self.reler(TIPOS)
@@ -497,8 +501,11 @@ class RetratoDoSom:
                 precisa, falhou = self._precisa_reler(tipo)
                 if falhou is not None and time.monotonic() - falhou < INTERVALO_DA_DUVIDA_S:
                     return None
+                inicio = time.monotonic()
                 if precisa and self._reler_um(tipo):
                     self._avisar({tipo})
+                if precisa and tipo == "source-outputs":
+                    self._ja_se_sabe_quem_chegou(inicio)
         with self._trava:
             if tipo in self._duvida:
                 return None

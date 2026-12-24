@@ -350,6 +350,20 @@
    "de": "        return (self._pedido_do_usuario is None and RETRATO.chegou_alguem_em() is not None\n                and RETRATO.vivo)\n",
    "para": "        return RETRATO.chegou_alguem_em() is not None and RETRATO.vivo\n",
    "antigos": []
+  },
+  {
+   "o_que": "a releitura que falha não esquece quem chegou",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/retrato_do_som.py",
+   "de": "            if \"source-outputs\" not in self._duvida:\n                self._chegadas",
+   "para": "            if True:\n                self._chegadas",
+   "antigos": []
+  },
+  {
+   "o_que": "a leitura pedida depois da falha diz se alguém ficou ouvindo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/retrato_do_som.py",
+   "de": "                if precisa and tipo == \"source-outputs\":\n                    self._ja_se_sabe_quem_chegou(inicio)\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
