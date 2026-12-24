@@ -198,11 +198,32 @@
    "de": "if b in tabela or b in DO_EDGE})",
    "para": "if b in tabela})",
    "antigos": []
+  },
+  {
+   "o_que": "com o pad ligado, o aperto curto da peça do Edge fica para o jogo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "colher=sem_pad)",
+   "para": "colher=True)",
+   "antigos": []
+  },
+  {
+   "o_que": "sem o pad, o aperto curto da peça do Edge chega ao computador",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "colher=sem_pad)",
+   "para": "colher=False)",
+   "antigos": []
+  },
+  {
+   "o_que": "a peça do Edge segurada na subida do serviço não digita",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "self, buttons_pressed | botoes_do_edge_no_estado(state)))",
+   "para": "self, buttons_pressed))",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 297000,
-  "porque": "os 19 antigos somam 296 277 letras; a junção só tirou o que se repetia e deixou um caminho da interface no sys.path em vez de dois"
+  "valor": 297600,
+  "porque": "os 19 antigos somam 296 277 letras; a junção só tirou o que se repetia e deixou um caminho da interface no sys.path em vez de dois; 24/12/2026: as peças do Edge no computador e a subida do serviço com a peça na mão somam 2 623 letras sobre as 294 965 de antes: 297 588"
  }
 }

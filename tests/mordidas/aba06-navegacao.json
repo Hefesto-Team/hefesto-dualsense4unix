@@ -120,6 +120,41 @@
       "de": "                pecas_do_edge.juntar_ao_estado(entry, self.controller, uniq)\n",
       "para": "                pass\n",
       "antigos": []
+    },
+    {
+      "o_que": "a saída do Edge larga a escolha aberta na peça dele",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle.py",
+      "de": "        estado[\"botao\"] = None\n    for b in DO_EDGE",
+      "para": "        pass\n    for b in DO_EDGE",
+      "antigos": []
+    },
+    {
+      "o_que": "a saída do Edge para a gravação da sequência da peça dele",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle.py",
+      "de": "    if estado.get(\"gravando\") in DO_EDGE:",
+      "para": "    if False:",
+      "antigos": []
+    },
+    {
+      "o_que": "a peça do Edge cancela no controle a troca do perfil",
+      "arquivo": "src/hefesto_dualsense4unix/core/remapeamento_de_botao.py",
+      "de": "conhecidos = {*BOTOES, *DO_EDGE}",
+      "para": "conhecidos = set(BOTOES)",
+      "antigos": []
+    },
+    {
+      "o_que": "a janela da escolha fecha quando a linha da peça do Edge sai",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mapa.py",
+      "de": "  new MutationObserver(() => { if (!pop.hidden && linha && !linha.offsetParent) fecha(); })\n    .observe($('.mc-mapa'), {attributes: true, attributeFilter: ['data-edge']});\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a peça do Edge no computador tem o contorno das outras linhas",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle.py",
+      "de": "if x.b in valores or (do_jogo and x.b in DO_EDGE):",
+      "para": "if x.b in valores:",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

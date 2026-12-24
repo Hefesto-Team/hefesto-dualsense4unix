@@ -6707,9 +6707,10 @@ async def test_a_linha_sem_wasd_nao_abre_teclado_nem_digita(
     assert not saiu, saiu
 
 
+@pytest.mark.parametrize("com_pad", [False, True])
 @pytest.mark.parametrize("dono", [1, 2, 3, 4])
 def test_a_peca_do_edge_digita_e_clica_no_computador_pela_mao_do_dono(
-    monkeypatch: pytest.MonkeyPatch, dono: int,
+    monkeypatch: pytest.MonkeyPatch, dono: int, com_pad: bool,
 ) -> None:
     from hefesto_dualsense4unix.daemon.lifecycle import _as_maos_do_primario
 
@@ -6719,8 +6720,9 @@ def test_a_peca_do_edge_digita_e_clica_no_computador_pela_mao_do_dono(
                         lambda _d: {u: (frozenset[str](), 0, 0) for u in uniqs.values()})
     daemon: Any = types.SimpleNamespace(
         config=types.SimpleNamespace(mouse_emulation_enabled=True), store=None,
-        controller=types.SimpleNamespace(botoes_do_edge=lambda u, colher=True: (
-            nas_maos if u == uniqs.get(dono) else frozenset())))
+        _gamepad_device=object() if com_pad else None,
+        controller=types.SimpleNamespace(botoes_do_edge=lambda u, colher: (
+            nas_maos if u == uniqs.get(dono) and colher is not com_pad else frozenset())))
     estado = _estado(buttons_pressed=nas_maos if dono == 1 else frozenset())
     botoes, *_ = _as_maos_do_primario(daemon, frozenset(), estado)
     maos = sub_mouse.ler_as_maos(daemon, estado, botoes)
@@ -6729,6 +6731,29 @@ def test_a_peca_do_edge_digita_e_clica_no_computador_pela_mao_do_dono(
         {"traseira_esquerda": "KEY_SPACE", "fn_direito": "BTN_LEFT"})
     assert do_teclado["traseira_esquerda"] == ("KEY_SPACE",) and do_mouse["fn_direito"] == "BTN_LEFT"
     assert not nas_maos & set(sem_dono) and not nas_maos & set(acoes.padrao())
+
+
+@pytest.mark.asyncio
+async def test_a_peca_do_edge_ja_na_mao_na_subida_nao_vira_tecla(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(lifecycle_mod, "INPUT_GRACE_SEC", 60.0)
+    na_mao = frozenset({"traseira_esquerda"})
+    daemon = Daemon(
+        controller=FakeController(states=[_estado(buttons_pressed=na_mao)] * 40),
+        config=DaemonConfig(poll_hz=200, ipc_enabled=False, udp_enabled=False,
+                            autoswitch_enabled=False, mouse_emulation_enabled=False,
+                            keyboard_emulation_enabled=False))
+    daemon._keyboard_device = MagicMock()
+    vistos: list[frozenset[str]] = []
+    daemon._prime_keyboard_emulation = vistos.append  # type: ignore[method-assign,assignment]
+    laco = asyncio.create_task(daemon.run())
+    prazo = time.monotonic() + 30.0
+    while not vistos and time.monotonic() < prazo:
+        await asyncio.sleep(0.005)
+    daemon.stop()
+    await laco
+    assert vistos and na_mao <= vistos[0], f"a peça segurada na subida digita: {vistos[:1]}"
 
 
 def test_o_dispatch_mouse_nao_atende_mais_as_teclas_do_analogico(

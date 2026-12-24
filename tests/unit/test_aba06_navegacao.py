@@ -221,6 +221,10 @@ def test_as_pecas_do_edge_entram_e_saem_com_o_controle_escolhido(mapa, monkeypat
         assert [linhas[f"val-{b}"] for b in PECAS_DO_EDGE] == [mapa.SEM_MUDANCA] * 4
         assert "pisca" in linhas["estado-fn_direito"].split() or escolhido != dono
         assert "pisca" not in linhas["estado-fn_esquerdo"].split()
+    monkeypatch.setattr(mapa, "_e_o_jogo", lambda *_a: True)
+    linhas = mapa.pacote(ctx)["mesa"]
+    assert all("muda" in linhas[f"estado-{b}"].split() for b in PECAS_DO_EDGE), (
+        "no computador a peça do Edge perdeu o contorno das outras linhas")
 
 
 def test_as_linhas_do_edge_fecham_as_colunas_e_nascem_escondidas(mapa) -> None:
@@ -241,6 +245,7 @@ def test_as_linhas_do_edge_fecham_as_colunas_e_nascem_escondidas(mapa) -> None:
     assert set(do_edge) == set(PECAS_DO_EDGE)
     assert '.mc-mapa:not([data-edge="sim"]) .do-edge{display:none}' in doc
     assert 'data-hef-atributo="data-edge" data-edge=""' in doc
+    assert "attributeFilter: ['data-edge']" in doc, "a janela da escolha fica aberta sem a linha"
 
 
 def test_guardar_padrao_e_cancelar_valem_para_as_pecas_do_edge(mapa, monkeypatch) -> None:
@@ -294,6 +299,26 @@ def test_guardar_padrao_e_cancelar_valem_para_as_pecas_do_edge(mapa, monkeypatch
     assert a_vista() == [mapa.SEM_MUDANCA] * 4
 
 
+def test_a_saida_do_edge_larga_a_escolha_e_a_gravacao_da_peca(mapa, monkeypatch) -> None:
+    from unittest.mock import MagicMock
+
+    solto: list[str] = []
+    monkeypatch.setattr(mapa.fios, "soltar", lambda nome, _f: solto.append(nome))
+    ctx, ponte = _mesa_com_um_edge(2, 2), MagicMock()
+    ponte.resultado.return_value = {"status": "ok", "gravando": True, "passos": []}
+    _escolher_o_controle(mapa, monkeypatch, ctx, 2)
+    mapa.pacote(ctx)
+    mapa.mapa_botao(ctx, {"b": "fn_esquerdo"}, ponte)
+    mapa.mapa_sequencia_gravar(ctx, {}, ponte)
+    estado = mapa._estado()
+    assert (estado["botao"], estado["gravando"]) == ("fn_esquerdo", "fn_esquerdo")
+    ctx.conectados[1]["edge"] = False
+    mapa.pacote(ctx)
+    assert (estado["botao"], estado["gravando"]) == (None, None)
+    assert "fn_esquerdo" not in {**estado["edicoes"], **estado["seq"]}
+    assert solto == ["a13-parar-de-ouvir"], "o serviço seguiu gravando por uma linha que saiu"
+
+
 def test_a_peca_do_edge_dispara_a_sequencia_e_nunca_e_destino() -> None:
     from types import SimpleNamespace
 
@@ -309,6 +334,7 @@ def test_a_peca_do_edge_dispara_a_sequencia_e_nunca_e_destino() -> None:
         assert "cross" in saida and peca not in saida
         with pytest.raises(remap.RemapeamentoRecusadoError):
             remap.resolver({"cross": peca})
+        assert remap.resolver_da_peca({peca: peca}) == {peca: peca}, "a peça não cancela a troca"
 
 
 def test_o_estado_do_servico_diz_a_peca_do_edge_na_mao_sem_colher_o_aperto(tmp_path) -> None:
