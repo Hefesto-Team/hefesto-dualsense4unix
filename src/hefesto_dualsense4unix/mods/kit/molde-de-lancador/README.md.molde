@@ -15,8 +15,7 @@ leitura, sem rede, e lê só as `fontes` do manifesto e as pastas visíveis da s
 
 ## Desenvolver
 
-    python3 -m pytest
-    hefesto-dualsense4unix mod validar .
+    python3 hefesto_mod.py conferir
 
 Troque em `leitor.py` a pasta (`PASTA`), a extensão dos jogos (`EXTENSOES`) e o comando do
 emulador (`COMANDO`), e no manifesto as `fontes`, os `comandos`, as `janelas` e o `titulo_do_jogo`.

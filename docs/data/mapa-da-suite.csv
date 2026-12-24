@@ -32,7 +32,7 @@
 "tests/unit/test_portao_desenho.py","portao-desenho",1324,31,"janela-e-bandeja",7,"aba08-conexoes",5,"area"
 "tests/unit/test_portao_empacotamento.py","portao-empacotamento",453,19,"install-e-sistema",15,"portao-empacotamento",2,"area"
 "tests/unit/test_portao_fronteiras.py","portao-fronteiras",412,18,"portao-contratos",3,"perfis",2,"area"
-"tests/unit/test_portao_processo.py","portao-processo",1629,60,"portao-processo",25,"catraca-da-suite",9,"area"
+"tests/unit/test_portao_processo.py","portao-processo",1664,61,"portao-processo",27,"catraca-da-suite",9,"area"
 "tests/unit/test_portao_texto_da_tela.py","portao-texto-da-tela",349,22,"janela-e-bandeja",5,"aba09-sistema",2,"area"
 "tests/unit/test_proton_e_video.py","proton-e-video",4743,252,"proton-e-video",9,"install-e-sistema",4,"area"
 "tests/unit/test_radio.py","radio",11663,527,"radio",19,"cabo-e-portas",16,"area"

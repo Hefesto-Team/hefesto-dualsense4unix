@@ -26,6 +26,15 @@ Lê o manifesto como o instalador o lê e diz a frase do que está errado: campo
 porta que este Hefesto não fala, arquivo do processo que falta na pasta, `hefesto_mod.py` de uma
 versão mais velha que a deste Hefesto. Nada é instalado.
 
+Na pasta da extensão, um comando confere tudo de uma vez (a fronteira, o manifesto e os testes) e liga o gancho que o
+repete antes de cada `git push`:
+
+    python3 hefesto_mod.py conferir
+
+No GitHub, o `.github/workflows/ci.yml` do molde roda a mesma conferência em todo pull request, sem chave nem conta paga,
+também fora da organização. Uma extensão criada antes disto recebe os dois arquivos com
+`python3 scripts/ci/extensao.py --valer <pasta>`, rodado de uma cópia do Hefesto. <!-- ref-externa: arquivos da extensão, não deste repositório -->
+
 O Hefesto se alcança só pela porta: o `mod validar` recusa o código da extensão que importa
 `hefesto_dualsense4unix` por dentro (fora do kit) e aponta, com arquivo e linha, a importação nos testes e nas
 ferramentas. O teste do molde roda a mesma régua, `python3 hefesto_mod.py fronteira`, no CI da extensão.
