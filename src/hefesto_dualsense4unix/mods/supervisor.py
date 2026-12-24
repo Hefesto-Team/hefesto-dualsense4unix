@@ -1884,6 +1884,16 @@ class Supervisor:
             parada = self._vigiadas.get(mod_id)
             if parada is not None and parada.na_espera_longa and antes.get(mod_id) != entrada:
                 parada.acordar.set()
+        async with self._vez_de_comecar:
+            ligadas = await self._parar_as_que_sairam(registro)
+        for mod_id, entrada in ligadas.items():
+            vigiada = self._vigiadas.get(mod_id)
+            if vigiada is None or vigiada.instalacao != _instalacao(entrada):
+                await self._comecar(entrada)
+        if self._estados or self._gravou_o_estado:
+            await _esperar_a_gravacao(self._gravar_estado())
+
+    async def _parar_as_que_sairam(self, registro: dict[str, Entrada]) -> dict[str, Entrada]:
         em_troca = {k for k, v in registro.items() if v.ligada and troca_viva(v)}
         ligadas = {k: v for k, v in registro.items() if v.ligada and k not in em_troca}
         for mod_id in [m for m in self._vigiadas if m not in ligadas]:
@@ -1895,12 +1905,7 @@ class Supervisor:
                 self._estados[mod_id] = EstadoDaModificacao("desligada")
             elif mod_id in em_troca:
                 self._estados[mod_id] = EstadoDaModificacao("atualizando")
-        for mod_id, entrada in ligadas.items():
-            vigiada = self._vigiadas.get(mod_id)
-            if vigiada is None or vigiada.instalacao != _instalacao(entrada):
-                await self._comecar(entrada)
-        if self._estados or self._gravou_o_estado:
-            await _esperar_a_gravacao(self._gravar_estado())
+        return ligadas
 
     def _o_que_impede(self, entrada: Entrada) -> tuple[str, Manifesto | None]:
         try:
@@ -1919,32 +1924,39 @@ class Supervisor:
 
     async def _comecar(self, entrada: Entrada) -> None:
         async with self._vez_de_comecar:
-            await self._comecar_na_vez(entrada)
+            while (vale := self._registro_lido.get(entrada.id)) is not None:
+                if not vale.ligada or troca_viva(vale) or await self._comecar_na_vez(vale):
+                    return
 
-    async def _comecar_na_vez(self, entrada: Entrada) -> None:
+    async def _comecar_na_vez(self, entrada: Entrada) -> bool:
         motivo, manifesto = await asyncio.to_thread(self._o_que_impede, entrada)
         if entrada.id in self._vigiadas:
             await self._parar_uma(entrada.id)
+        if self._registro_lido.get(entrada.id) != entrada:
+            return False
         if manifesto is None:
             self._estados[entrada.id] = EstadoDaModificacao("recusada", motivo=motivo)
-            return
+            return True
         if manifesto.processo is None:
             self._estados[entrada.id] = EstadoDaModificacao("declarativa")
-            return
+            return True
         if not self.bwrap and not entrada.sem_caixa:
             self._estados[entrada.id] = EstadoDaModificacao("recusada", motivo=FALTA_O_BWRAP)
-            return
+            return True
         if self._pede_o_filtro(manifesto) and not self.proxy_dbus:
             self._estados[entrada.id] = EstadoDaModificacao(
                 "recusada", motivo=FALTA_O_PROXY_DO_BLUETOOTH)
-            return
+            return True
         if not self.porta.aberta:
             await self.porta.iniciar()
+            if self._registro_lido.get(entrada.id) != entrada:
+                return False
         vigiada = _Vigiada(entrada.id, instalacao=_instalacao(entrada))
         self._vigiadas[entrada.id] = vigiada
         vigiada.tarefa = asyncio.create_task(
             self._cuidar(vigiada, manifesto), name=f"mods-{entrada.id}"
         )
+        return True
 
     async def _cuidar(self, vigiada: _Vigiada, manifesto: Manifesto) -> None:
         mod_id = vigiada.mod_id

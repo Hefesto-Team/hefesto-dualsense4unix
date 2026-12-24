@@ -685,6 +685,27 @@
    "de": "        return gravar_sem_parar_o_laco(f\"mods-estado:{caminho}\", gravar)\n",
    "para": "        return gravar()\n",
    "antigos": []
+  },
+  {
+   "o_que": "a extensão desligada no meio da partida parte com a entrada velha",
+   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+   "de": "        if self._registro_lido.get(entrada.id) != entrada:\n            return False\n        if manifesto is None:\n",
+   "para": "        if manifesto is None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a extensão desligada enquanto a porta abre parte com a entrada velha",
+   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+   "de": "            await self.porta.iniciar()\n            if self._registro_lido.get(entrada.id) != entrada:\n                return False\n",
+   "para": "            await self.porta.iniciar()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a parada da extensão se entrelaça com a partida e ela parte duas vezes",
+   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+   "de": "        async with self._vez_de_comecar:\n            ligadas = await self._parar_as_que_sairam(registro)\n",
+   "para": "        ligadas = await self._parar_as_que_sairam(registro)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -698,7 +719,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 893000,
-  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia."
+  "valor": 896000,
+  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12, sobe para 896 000 com a régua da extensão que muda no meio da partida, na conferência, na parada e na porta."
  }
 }

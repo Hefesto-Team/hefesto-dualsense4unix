@@ -495,6 +495,74 @@ def test_sem_rede_a_extensao_viva_fica_e_o_supervisor_segue(lar_e1, remoto):
     asyncio.run(corrida())
 
 
+@pytest.mark.parametrize("espera", ["na conferência", "na parada", "na porta"])
+@pytest.mark.parametrize("muda", ["desliga", "troca", "outro sim"])
+def test_a_extensao_que_muda_no_meio_da_partida_nao_parte_com_o_que_valia_antes(
+    lar_e1, remoto, espera, muda,
+):
+    _instalar_ligada(lar_e1, remoto)
+    marca = f"{os.getpid()}:{instalador._inicio_do_processo(os.getpid())}"
+    ajuste = {"desliga": ("ligada", False), "outro sim": ("ligada_em", "depois"),
+              "troca": ("em_troca", marca)}[muda]
+
+    async def corrida():
+        sup = _supervisor_rapido(lar_e1)
+        sup._registro_lido = ler_registro(lar_e1.registro)
+        if espera != "na porta":
+            await sup.reconciliar()
+            await _ate_e1(lambda: _rodando(sup))
+        chegou, segue = asyncio.Event(), threading.Event()
+        laco, impede = asyncio.get_running_loop(), sup._o_que_impede
+        cuidar, partidas = sup._cuidar, []
+
+        def cuidar_e_contar(vigiada, manifesto):
+            partidas.append(vigiada.instalacao[2])
+            return cuidar(vigiada, manifesto)
+
+        def conferir(entrada):
+            if not chegou.is_set() and espera == "na conferência":
+                laco.call_soon_threadsafe(chegou.set)
+                segue.wait(10)
+            return impede(entrada)
+
+        def devagar(feito):
+            async def fazer(*a):
+                await feito(*a)
+                if not chegou.is_set():
+                    chegou.set()
+                    await asyncio.to_thread(segue.wait, 10)
+
+            return fazer
+
+        sup._o_que_impede, sup._cuidar = conferir, cuidar_e_contar
+        if espera == "na parada":
+            sup._parar_uma = devagar(sup._parar_uma)
+        elif espera == "na porta":
+            sup.porta.iniciar = devagar(sup.porta.iniciar)
+        partida = asyncio.create_task(sup._comecar(sup._registro_lido["exemplo"]))
+        await asyncio.wait_for(chegou.wait(), 10)
+        registro = ler_registro(lar_e1.registro)
+        setattr(registro["exemplo"], *ajuste)
+        gravar_registro(lar_e1.registro, registro)
+        volta = asyncio.create_task(sup.reconciliar())
+        await _ate_e1(lambda: sup._registro_lido == registro)
+        await asyncio.sleep(0.05)
+        segue.set()
+        await asyncio.wait_for(asyncio.gather(partida, volta), 30)
+        try:
+            assert partidas == (["depois"] if muda == "outro sim" else [])
+            if muda == "outro sim":
+                await _ate_e1(lambda: _rodando(sup))
+            else:
+                assert not sup._vigiadas
+                assert sup.estado_de("exemplo").estado == {
+                    "desliga": "desligada", "troca": "atualizando"}[muda]
+        finally:
+            await sup.parar()
+
+    asyncio.run(corrida())
+
+
 def test_a_linha_da_extensao_diz_a_versao_que_espera_o_atualizar():
     from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 
