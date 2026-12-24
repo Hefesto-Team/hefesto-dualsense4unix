@@ -1,17 +1,17 @@
 id,o_que,destino,na_entrada,trava_por,momento,caminhos,precisa,comando,conserto,regra,adr
 enxuto,"comentário, docstring e arquivo de lixo saem do que mudou",conserta,,,commit,,,,{py} scripts/enxuto.py {alcance},10,codigo-sem-comentario
-ruff,formato e erros que o ruff sabe corrigir,conserta,,,pr,src/*.py tests/*.py pyproject.toml,bin:ruff,portao:ruff,{py} -m ruff check --fix --quiet --exit-zero {arquivos:src/*.py tests/*.py},10,conferencia-para-quem-chega
+ruff,formato e erros que o ruff sabe corrigir,conserta,,,commit,src/*.py tests/*.py pyproject.toml,bin:ruff,portao:ruff,{py} -m ruff check --fix --quiet --exit-zero {arquivos:src/*.py tests/*.py},10,conferencia-para-quem-chega
 sintaxe,erro de sintaxe ou nome que não existe,trava,,teste,pr,src/*.py tests/*.py,bin:ruff,"{py} -m ruff check --quiet --select E9,F63,F7,F82 src tests",,,conferencia-para-quem-chega
-acentuacao,português com acentuação,conserta,,,pr,,,portao:acentuacao,{py} scripts/validar-acentuacao.py --gravar {arquivos},,acentuacao-e-glifos
-glifos,nenhum emoji em código nem texto,conserta,,,pr,,,portao:glifos,{py} scripts/validar-glifos.py --gravar {arquivos},,acentuacao-e-glifos
+acentuacao,português com acentuação,conserta,,,commit,,,portao:acentuacao,{py} scripts/validar-acentuacao.py --gravar {arquivos},,acentuacao-e-glifos
+glifos,nenhum emoji em código nem texto,conserta,,,commit,,,portao:glifos,{py} scripts/validar-glifos.py --gravar {arquivos},,acentuacao-e-glifos
 mapa-da-suite,o mapa dos testes acompanha os arquivos de teste,conserta,,,pr,tests/* scripts/mapa_da_suite.py docs/data/mapa-da-suite*.csv,,{py} scripts/mapa_da_suite.py --conferir,{py} scripts/mapa_da_suite.py,,conferencia-para-quem-chega
 mapa-da-bancada,o mapa da bancada acompanha as ferramentas dela,conserta,,,pr,scripts/bancada/* docs/data/mapa-da-bancada.csv docs/data/passos-da-bancada.csv,,portao:mapa-da-bancada,{py} scripts/bancada/mapa.py gerar,7,conferencia-para-quem-chega
 icones,os ícones gerados acompanham o desenho,conserta,,,pr,assets/* scripts/gerar_icones.sh,bin:rsvg-convert,portao:icones,bash scripts/gerar_icones.sh,7,conferencia-para-quem-chega
 anonimato,"nome de pessoa, caminho de máquina ou rastro pessoal",trava,,dado pessoal,commit,,,portao:anonimato,,,dado-pessoal-fica-fora
 endereco-de-radio,endereço de controle de verdade,trava,,dado pessoal,commit,,,portao:endereco-de-radio,,,dado-pessoal-fica-fora
 numero-de-serie,número de série de aparelho,trava,,dado pessoal,commit,,,portao:numero-de-serie,,,dado-pessoal-fica-fora
-biblioteca-pessoal,termo da lista guardada em segredo (biblioteca),trava,,segredo,pr,,env:HEFESTO_BIBLIOTECA_VEDADA,portao:biblioteca-pessoal,,6,dado-pessoal-fica-fora
-vocabulario-vedado,termo da lista guardada em segredo (vocabulário),trava,,segredo,pr,,env:HEFESTO_VOCABULARIO_VEDADO,portao:vocabulario-vedado,,,dado-pessoal-fica-fora
+biblioteca-pessoal,termo da lista guardada em segredo (biblioteca),trava,,segredo,commit,,env:HEFESTO_BIBLIOTECA_VEDADA,portao:biblioteca-pessoal,,6,dado-pessoal-fica-fora
+vocabulario-vedado,termo da lista guardada em segredo (vocabulário),trava,,segredo,commit,,env:HEFESTO_VOCABULARIO_VEDADO,portao:vocabulario-vedado,,,dado-pessoal-fica-fora
 autoria,termo da lista guardada em segredo (autoria),trava,,segredo,pr,,env:AUTORIA_VEDADOS|git:autoria.vedados,portao:autoria,,,dado-pessoal-fica-fora
 shellcheck,erro de shell no instalador e nos roteiros,trava,,pacote,pr,*.sh,bin:shellcheck,portao:shellcheck,,4,conferencia-para-quem-chega
 mypy,tipos em src/,avisa,,,pr,src/* pyproject.toml,bin:mypy,portao:mypy,,,conferencia-para-quem-chega

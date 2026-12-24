@@ -1384,3 +1384,58 @@ def test_a_regra_da_casa_vira_aviso_so_para_quem_chega(tmp_path: Path, monkeypat
     assert tentativa(False) == (False, "failed")
     assert tentativa(True) == (True, "skipped")
     assert avisos.read_text(encoding="utf-8") == "tests/unit/test_x.py::test_teto: AssertionError: 67 != 66\n"
+
+
+def _repo_de_ganchos(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    (tmp_path / "scripts" / "hooks").mkdir(parents=True)
+    shutil.copy(RAIZ / "scripts/hooks/pre-push", tmp_path / "scripts/hooks/pre-push")
+    shutil.copy(RAIZ / "scripts/hooks/pre-commit", tmp_path / "scripts/hooks/pre-commit")
+    (tmp_path / "scripts/conferir.py").write_text(
+        "import sys\nopen('conferiu', 'a').write(' '.join(sys.argv[1:]) + '\\n')\n", encoding="utf-8")
+    (tmp_path / "scripts/check_autoria.py").write_text(
+        "import sys\nopen('guarda', 'w').write(sys.stdin.read())\n", encoding="utf-8")
+    (tmp_path / "global").write_text("", encoding="utf-8")
+    ambiente = {k: v for k, v in os.environ.items() if k != "AUTORIA_VEDADOS" and not k.startswith("GIT_")}
+    ambiente |= {"GIT_CONFIG_GLOBAL": str(tmp_path / "global"), "GIT_CONFIG_NOSYSTEM": "1"}
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, env=ambiente)
+    return tmp_path, ambiente
+
+
+def test_os_ganchos_chamam_o_comando_unico_e_a_guarda_da_casa_so_roda_com_a_lista(tmp_path: Path) -> None:
+    raiz, ambiente = _repo_de_ganchos(tmp_path)
+
+    def envio(**mais: str) -> str:
+        (raiz / "conferiu").unlink(missing_ok=True)
+        feito = subprocess.run(["bash", "scripts/hooks/pre-push", "origin", "url"], cwd=raiz, input="a b c d\n",
+                               text=True, env={**ambiente, **mais}, capture_output=True, check=False)
+        assert feito.returncode == 0, feito.stderr
+        return (raiz / "conferiu").read_text(encoding="utf-8").strip()
+
+    assert envio() == "--momento pr --envio"
+    assert not (raiz / "guarda").exists()
+    assert envio(AUTORIA_VEDADOS="lista") == "--momento pr --envio"
+    assert (raiz / "guarda").read_text(encoding="utf-8") == "a b c d\n"
+    subprocess.run(["git", "config", "hefesto.envio", "sem-testes"], cwd=raiz, check=True, env=ambiente)
+    assert envio() == "--momento pr --envio --sem-testes"
+    assert subprocess.run(["bash", "scripts/hooks/pre-commit"], cwd=raiz, env=ambiente, check=False).returncode == 0
+    assert (raiz / "conferiu").read_text(encoding="utf-8").splitlines()[-1] == "--momento commit"
+    ganchos = (RAIZ / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    assert "entry: bash scripts/hooks/pre-commit" in ganchos and "scripts/conferir.py --momento pr --envio" in ganchos
+
+
+def test_a_preparacao_liga_os_ganchos_sem_trocar_os_que_a_maquina_ja_tem(tmp_path: Path) -> None:
+    raiz, ambiente = _repo_de_ganchos(tmp_path)
+    bloco = re.search(r'^if git -C "\$RAIZ" rev-parse.*?^fi$', (RAIZ / "scripts/dev_bootstrap.sh").read_text(encoding="utf-8"),
+                      re.M | re.S)
+    assert bloco
+
+    def ligado() -> str:
+        subprocess.run(["bash", "-c", bloco.group(0)], cwd=raiz, env={**ambiente, "RAIZ": str(raiz)}, check=True,
+                       capture_output=True)
+        return subprocess.run(["git", "config", "--local", "--get", "core.hooksPath"], cwd=raiz, env=ambiente,
+                              capture_output=True, text=True, check=False).stdout.strip()
+
+    (raiz / "global").write_text("[core]\n\thooksPath = /os/da/maquina\n", encoding="utf-8")
+    assert ligado() == ""
+    (raiz / "global").write_text("", encoding="utf-8")
+    assert ligado() == "scripts/hooks"

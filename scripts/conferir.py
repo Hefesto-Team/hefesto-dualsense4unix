@@ -551,6 +551,7 @@ def principal(argv: list[str]) -> int:
     ap.add_argument("--sem-recibo", action="store_true", help="roda de novo o que já tinha dado verde")
     ap.add_argument("--so", default="", help="só estas linhas da tabela, separadas por vírgula")
     ap.add_argument("--envio", action="store_true", help="gancho de push: conserto fora do commit segura o envio")
+    ap.add_argument("--sem-testes", action="store_true", help="deixa os testes para a conferência inteira")
     ap.add_argument("--conteiner", action="store_true", help="roda num Ubuntu limpo, com podman ou docker")
     ap.add_argument("--registro", action="store_true", help="confere a própria tabela das regras")
     ap.add_argument("--ci", action="store_true", help="no GitHub: não pergunta nada e grava o relato")
@@ -577,7 +578,8 @@ def principal(argv: list[str]) -> int:
         for n in sorted(v.parciais):
             print(fala(falas, "fala.parcial", arquivo=n))
     so = {x for x in o.so.split(",") if x}
-    linhas = [linha for linha in tabela("conferencia.csv") if not so or linha["id"] in so]
+    linhas = [linha for linha in tabela("conferencia.csv") if (not so or linha["id"] in so)
+              and not (o.sem_testes and linha["comando"].startswith("testes:"))]
     print(fala(falas, "fala.cabecalho", mudados=len(v.mudados), base=v.base or "a árvore inteira",
                nucleos=len(os.sched_getaffinity(0))), flush=True)
     feitos = consertar(linhas, v)
