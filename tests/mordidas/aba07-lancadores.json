@@ -1,91 +1,119 @@
 {
-  "mordidas": [
-    {
-      "o_que": "instalar sem endereço recusa dizendo",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
-      "de": "    origem = str(forma.get(\"mod-endereco\") or \"\").strip()\n    if not origem:",
-      "para": "    origem = str(forma.get(\"mod-endereco\") or \"\").strip()\n    if False:",
-      "antigos": [
-        "tests/unit/test_a_aba_lancadores_ganha_as_modificacoes.py"
-      ]
-    },
-    {
-      "o_que": "a opção que a extensão não declara recusa",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
-      "de": "    if opcao is None:\n        raise RuntimeError(\"Esta extensão não tem essa opção. Nada foi guardado.\")",
-      "para": "    if False:\n        raise RuntimeError(\"Esta extensão não tem essa opção. Nada foi guardado.\")",
-      "antigos": [
-        "tests/unit/test_a_aba_lancadores_ganha_as_modificacoes.py"
-      ]
-    },
-    {
-      "o_que": "a ação inventada do menu recusa",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
-      "de": "        if acao not in (\"remover\", exp.ACAO_DA_CONFIRMACAO):\n            raise RuntimeError(\"Essa ação do menu não existe.",
-      "para": "        if False:\n            raise RuntimeError(\"Essa ação do menu não existe.",
-      "antigos": [
-        "tests/unit/test_a_aba_lancadores_ganha_as_modificacoes.py"
-      ]
-    },
-    {
-      "o_que": "o programa de configuração que não existe recusa dizendo qual",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
-      "de": "    if resolvido is None:\n        raise RuntimeError(f\"Não achei o programa de configuração",
-      "para": "    if False:\n        raise RuntimeError(f\"Não achei o programa de configuração",
-      "antigos": [
-        "tests/unit/test_a_engrenagem_do_lancador_abre_a_configuracao_dele.py"
-      ]
-    },
-    {
-      "o_que": "sem o nome dito o seletor não abre",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
-      "de": "    if not (_PARA_QUEM or chave_do_rotulo(rotulo)):",
-      "para": "    if False:",
-      "antigos": [
-        "tests/unit/test_o_seletor_do_lancador_so_abre_com_o_nome_dito.py"
-      ]
-    },
-    {
-      "o_que": "a recusa que aponta um campo leva o foco a ele",
-      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
-      "de": "    if campo:\n        _esquecer_a_pintura(piloto)",
-      "para": "    if False:\n        _esquecer_a_pintura(piloto)",
-      "antigos": [
-        "tests/unit/test_o_seletor_do_lancador_so_abre_com_o_nome_dito.py"
-      ]
-    },
-    {
-      "o_que": "a chave que caiu ou foi recusada volta ao vermelho pela tabela",
-      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
-      "de": "\"parou\": (\"Caiu\", \"laranja\"), \"recusada\": (\"Recusada\", \"laranja\"),",
-      "para": "\"parou\": (\"Caiu\", \"vermelho\"), \"recusada\": (\"Recusada\", \"vermelho\"),",
-      "antigos": []
-    },
-    {
-      "o_que": "a folha volta a pintar o estado caído de vermelho",
-      "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
-      "de": "#mod-janela .est-laranja { color:var(--orange) }",
-      "para": "#mod-janela .est-laranja { color:var(--red) }",
-      "antigos": []
-    },
-    {
-      "o_que": "a frase de tentar de novo volta a sair do nome da cor",
-      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
-      "de": "    return {\"parou\": DICA_DE_TENTAR, \"recusada\": DICA_DE_RECOMECAR}.get(processo, \"\")",
-      "para": "    if PROCESSO.get(processo, (\"\", \"\"))[1] != \"vermelho\":\n        return \"\"\n    return DICA_DE_TENTAR if processo == \"parou\" else DICA_DE_RECOMECAR",
-      "antigos": []
-    },
-    {
-      "o_que": "a regra vermelha da chave volta à folha, mesmo sem ninguém a usar",
-      "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
-      "de": ".nj-tog.ligado.laranja .pino { background:var(--orange);box-shadow:0 0 6px var(--orange) }",
-      "para": ".nj-tog.ligado.vermelho { border-color:var(--red);color:var(--red) }\n.nj-tog.ligado.laranja .pino { background:var(--orange);box-shadow:0 0 6px var(--orange) }",
-      "antigos": []
-    }
-  ],
-  "nao_mordem": [],
-  "teto_de_letras": {
-    "valor": 71414,
-    "porque": "23/12/2026: o teto trava no piso medido, 69 383 letras (c9e1d78195); desde o teto de 64 100, medido em 09bd0774db com 77 testes, entraram 10 testes e nenhum saiu, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele; em 24/12/2026 sobe ao piso medido, 71 414 letras, com as duas réguas do estado da extensão (a cor sem vermelho nos três lugares e a frase de tentar de novo), e o leitor delas mora no apoio"
+ "mordidas": [
+  {
+   "o_que": "instalar sem endereço recusa dizendo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+   "de": "    origem = str(forma.get(\"mod-endereco\") or \"\").strip()\n    if not origem:",
+   "para": "    origem = str(forma.get(\"mod-endereco\") or \"\").strip()\n    if False:",
+   "antigos": [
+    "tests/unit/test_a_aba_lancadores_ganha_as_modificacoes.py"
+   ]
+  },
+  {
+   "o_que": "a opção que a extensão não declara recusa",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+   "de": "    if opcao is None:\n        raise RuntimeError(\"Esta extensão não tem essa opção. Nada foi guardado.\")",
+   "para": "    if False:\n        raise RuntimeError(\"Esta extensão não tem essa opção. Nada foi guardado.\")",
+   "antigos": [
+    "tests/unit/test_a_aba_lancadores_ganha_as_modificacoes.py"
+   ]
+  },
+  {
+   "o_que": "a ação inventada do menu recusa",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+   "de": "        if acao not in (\"remover\", exp.ACAO_DA_CONFIRMACAO):\n            raise RuntimeError(\"Essa ação do menu não existe.",
+   "para": "        if False:\n            raise RuntimeError(\"Essa ação do menu não existe.",
+   "antigos": [
+    "tests/unit/test_a_aba_lancadores_ganha_as_modificacoes.py"
+   ]
+  },
+  {
+   "o_que": "o programa de configuração que não existe recusa dizendo qual",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+   "de": "    if resolvido is None:\n        raise RuntimeError(f\"Não achei o programa de configuração",
+   "para": "    if False:\n        raise RuntimeError(f\"Não achei o programa de configuração",
+   "antigos": [
+    "tests/unit/test_a_engrenagem_do_lancador_abre_a_configuracao_dele.py"
+   ]
+  },
+  {
+   "o_que": "sem o nome dito o seletor não abre",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+   "de": "    if not (_PARA_QUEM or chave_do_rotulo(rotulo)):",
+   "para": "    if False:",
+   "antigos": [
+    "tests/unit/test_o_seletor_do_lancador_so_abre_com_o_nome_dito.py"
+   ]
+  },
+  {
+   "o_que": "a recusa que aponta um campo leva o foco a ele",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "    if campo:\n        _esquecer_a_pintura(piloto)",
+   "para": "    if False:\n        _esquecer_a_pintura(piloto)",
+   "antigos": [
+    "tests/unit/test_o_seletor_do_lancador_so_abre_com_o_nome_dito.py"
+   ]
+  },
+  {
+   "o_que": "a chave que caiu ou foi recusada volta ao vermelho pela tabela",
+   "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+   "de": "\"parou\": (\"Caiu\", \"laranja\"), \"recusada\": (\"Recusada\", \"laranja\"),",
+   "para": "\"parou\": (\"Caiu\", \"vermelho\"), \"recusada\": (\"Recusada\", \"vermelho\"),",
+   "antigos": []
+  },
+  {
+   "o_que": "a folha volta a pintar o estado caído de vermelho",
+   "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+   "de": "#mod-janela .est-laranja { color:var(--orange) }",
+   "para": "#mod-janela .est-laranja { color:var(--red) }",
+   "antigos": []
+  },
+  {
+   "o_que": "a frase de tentar de novo volta a sair do nome da cor",
+   "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+   "de": "    return {\"parou\": DICA_DE_TENTAR, \"recusada\": DICA_DE_RECOMECAR}.get(processo, \"\")",
+   "para": "    if PROCESSO.get(processo, (\"\", \"\"))[1] != \"vermelho\":\n        return \"\"\n    return DICA_DE_TENTAR if processo == \"parou\" else DICA_DE_RECOMECAR",
+   "antigos": []
+  },
+  {
+   "o_que": "a regra vermelha da chave volta à folha, mesmo sem ninguém a usar",
+   "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+   "de": ".nj-tog.ligado.laranja .pino { background:var(--orange);box-shadow:0 0 6px var(--orange) }",
+   "para": ".nj-tog.ligado.vermelho { border-color:var(--red);color:var(--red) }\n.nj-tog.ligado.laranja .pino { background:var(--orange);box-shadow:0 0 6px var(--orange) }",
+   "antigos": []
+  },
+  {
+   "o_que": "a lista de ações do botão da extensão sai sem o identificador da ação",
+   "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+   "de": "        opcoes = \"\".join(f'<option value=\"{_a(token)}\"{\" selected\" if token == atual else \"\"}>'",
+   "para": "        opcoes = \"\".join(f'<option{\" selected\" if token == atual else \"\"}>'",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto da ação do botão procura a ação pelo texto",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+   "de": "        if any(token == da_lista for da_lista, _dito in acoes):\n",
+   "para": "        if any(token == _dito for da_lista, _dito in acoes):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a lista de escolha da extensão sai sem o identificador",
+   "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+   "de": "            f'<option value=\"{_a(e)}\"{\" selected\" if e == o.valor else \"\"}>{_e(e)}</option>'",
+   "para": "            f'<option{\" selected\" if e == o.valor else \"\"}>{_e(e)}</option>'",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão da escolha de conexão leva no value o nome mostrado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+   "de": "        f'<button class=\"cx-escolha{\" marcada\" if n == atual else \"\"}\" '",
+   "para": "        f'<button class=\"cx-escolha{\" marcada\" if n == atual else \"\"}\" value=\"{_a(n)}\" '",
+   "antigos": []
   }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 72852,
+  "porque": "23/12/2026: o teto trava no piso medido, 69 383 letras (c9e1d78195); desde o teto de 64 100, medido em 09bd0774db com 77 testes, entraram 10 testes e nenhum saiu, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele; em 24/12/2026 sobe ao piso medido, 71 414 letras, com as duas réguas do estado da extensão (a cor sem vermelho nos três lugares e a frase de tentar de novo), e o leitor delas mora no apoio; 23/12/2026: o teto trava no piso medido, 69 383 letras (c9e1d78195); desde o teto de 64 100, medido em 09bd0774db com 77 testes, entraram 10 testes e nenhum saiu, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele. Em 24/12/2026 entra a régua das listas da extensão que mandam o identificador com o texto trocado, e a da página sem opção sem identificador: 70 821 letras."
+ }
 }

@@ -774,7 +774,7 @@ MAPA = _constantes(
 
 CALIB = _constantes(
     R / "src/hefesto_dualsense4unix/interface/calibracao_das_entradas.py",
-    {"FACES", "PERGUNTA_SENTADA", "SEM_SAIR_DA_CADEIRA", "ROTULO_JA_CHEGA",
+    {"PERGUNTA_SENTADA", "SEM_SAIR_DA_CADEIRA", "ROTULO_JA_CHEGA",
      "ROTULO_NAO_SEI", "ROTULO_NAO_ALCANCO", "FIM_DA_FASE_SENTADA",
      "CONVITE_EM_PE", "ROTULO_VOU_MOSTRAR", "ROTULO_DEIXAR_PARA_DEPOIS",
      "CONVITE_DO_ENCAIXE", "PROCURANDO", "SEGUNDOS_ATE_O_NO",
@@ -2831,7 +2831,7 @@ TELA_MAPEAR_PORTAS = f'''
           <div class="mp-porta" data-campo="mapear-porta" data-hef-alvo="html">{_MP_CENA["mapear-porta"]}</div>
           <div class="mp-campos">
             <label><span class="mp-rot">Nome da entrada</span><input type="text" data-linha="nome" maxlength="{MAXIMO_DO_NOME_DA_ENTRADA}" placeholder="Ex.: Frente, a de cima"></label>
-            <label><span class="mp-rot">Lugar</span><select data-linha="lugar"><option value="">Escolha o lugar</option>{"".join(f'<option>{l}</option>' for l in _ee.LUGARES_DA_PORTA)}</select></label>
+            <label><span class="mp-rot">Lugar</span><select data-linha="lugar"><option value="">Escolha o lugar</option>{"".join(f'<option value="{_ee.identificador_do_lugar(l)}">{l}</option>' for l in _ee.LUGARES_DA_PORTA)}</select></label>
           </div>
         </div>
         <div class="mp-dir">
@@ -2915,9 +2915,9 @@ TELA_SENTADA = cerimonia(
     f'{SEM_LUGAR[0][0]} <span class="pt">·</span> <code>{SEM_LUGAR[0][1]}</code>',
     "".join(
         f'<button class="btn{" foco" if i == 0 else ""}" data-gesto="entrada-face" '
-        f'value="{f}" title="Cria uma entrada nesta face para este aparelho e para o que '
-        f'estiver pendurado nele. Gravado na hora.">{f}</button>'
-        for i, f in enumerate(CALIB["FACES"])),
+        f'value="{_ee.identificador_do_lugar(f)}" title="Cria uma entrada nesta face para este '
+        f'aparelho e para o que estiver pendurado nele. Gravado na hora.">{f}</button>'
+        for i, f in enumerate(_ee.FACES)),
     "A pergunta é sobre a entrada, não sobre o aparelho",
     f'<button class="btn" data-gesto="entrada-pular" title="Pula esta entrada, sem gravar '
     f'nada e sem perguntar de novo.">{CALIB["ROTULO_NAO_SEI"]}</button>\n      {JA_CHEGA}')

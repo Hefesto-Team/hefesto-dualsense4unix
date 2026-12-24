@@ -1270,7 +1270,7 @@ def test_a_forma_gravada_entra_nos_botoes_da_mesma_extensao_e_nao_na_outra(janel
     carga = _gravar(a07, ctx, ponte)
     assert "«Meu 1» gravada" in carga["recado"]
     html = janela_pintada(carga["blocos"])
-    assert "<option>Meu 1</option>" in html
+    assert '<option value="Meu 1">Meu 1</option>' in html
     assert 'data-v="toque:ao-vivo:Meu 1"' in html
     a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:toques:circle", "valor": "Meu 1", "evento": "change"}, ponte)
@@ -1365,7 +1365,7 @@ def test_gravar_sem_arrastar_nao_cria_forma(janela, ctx):
     a07.gravar_o_livre_da_modificacao(ctx, {"v": "toque:ao-vivo"}, ponte)
     carga = a07.gravar_o_livre_da_modificacao(ctx, {"v": "toque:ao-vivo"}, ponte)
     assert "Nada foi arrastado" in carga["recado"]
-    assert "<option>Meu 1</option>" not in janela_pintada(carga["blocos"])
+    assert ">Meu 1</option>" not in janela_pintada(carga["blocos"])
 
 
 def test_os_passos_da_gravacao_cabem_na_forma():
@@ -1551,10 +1551,10 @@ def test_a_grade_tem_uma_linha_por_botao_com_o_glifo_e_a_lista_da_casa(janela, c
     assert '<use href="#bt-cross"/>' in cruz
     for grupo in (ab.GRUPO_MOUSE, ab.GRUPO_TECLADO, ab.GRUPO_COMANDO):
         assert f'<optgroup label="{grupo}">' in cruz
-    assert "<option>— Nada —</option>" in cruz and cruz.count(exp.OUTRA_TECLA) == 1
+    assert '<option value="__NADA__">— Nada —</option>' in cruz and cruz.count(exp.OUTRA_TECLA) == 1
     assert cruz.index(exp.OUTRA_TECLA) > cruz.index("— Nada —")
-    assert f"<option selected>{ab.ACOES['BTN_LEFT'][1]}</option>" in cruz
-    assert "<option>Prender o clique</option>" in cruz
+    assert f'<option value="BTN_LEFT" selected>{ab.ACOES["BTN_LEFT"][1]}</option>' in cruz
+    assert ">Prender o clique</option>" in cruz
     assert '<use href="#en-touchpad"/>' in _linha(html, "botoes", "touchpad")
 
 
@@ -1590,21 +1590,21 @@ def test_na_mao_esquerda_o_titulo_e_os_glifos_sao_o_espelho(janela, ctx, lar):
 def test_escolher_uma_acao_grava_o_token_e_o_touchpad_grava_nas_tres(janela, ctx, lar):
     a07, ponte, _html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "change",
-                                           "valor": ab.ACOES["KEY_ENTER"][1]}, ponte)
+                                           "valor": "KEY_ENTER"}, ponte)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:touchpad", "evento": "change",
-                                           "valor": "Botão direito"}, ponte)
+                                           "valor": "BTN_RIGHT"}, ponte)
     clicker = _no_disco(lar)["botoes"]["Clicker"]
     assert clicker["cross"] == "KEY_ENTER"
     assert [clicker[t] for t in TERCAS] == ["BTN_RIGHT"] * 3
     with pytest.raises(RuntimeError, match="não está na lista"):
         a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "change",
-                                               "valor": "Abrir a Steam"}, ponte)
+                                               "valor": ab.TOKEN_STEAM}, ponte)
 
 
 def test_outra_tecla_espera_grava_f2_e_recusa_a_tecla_que_nao_se_emite(janela, ctx, lar):
     a07, ponte, _html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:triangle", "evento": "change",
-                                           "valor": exp.OUTRA_TECLA}, ponte)
+                                           "valor": exp.ID_DA_OUTRA_TECLA}, ponte)
     linha = _linha(_pintura(a07, ctx), "botoes", "triangle")
     assert 'data-espera="tecla"' in linha and exp.APERTE_UMA_TECLA in linha
     assert 'data-gesto="gravar-tecla-da-modificacao" data-v="toque:botoes:triangle"' in linha
@@ -1612,8 +1612,8 @@ def test_outra_tecla_espera_grava_f2_e_recusa_a_tecla_que_nao_se_emite(janela, c
                                           "tecla": "F2"}, ponte)
     assert _no_disco(lar)["botoes"]["Clicker"]["triangle"] == "KEY_F2"
     html = _pintura(a07, ctx)
-    assert "<option selected>F2</option>" in _linha(html, "botoes", "triangle")
-    assert "<option>F2</option>" in _linha(html, "botoes", "cross")
+    assert '<option value="KEY_F2" selected>F2</option>' in _linha(html, "botoes", "triangle")
+    assert '<option value="KEY_F2">F2</option>' in _linha(html, "botoes", "cross")
 
     a07.gravar_tecla_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "click"}, ponte)
     with pytest.raises(RuntimeError, match="não emite"):
@@ -1629,7 +1629,7 @@ def test_o_conjunto_mudado_leva_o_ponto_e_o_volta_ao_de_fabrica(janela, ctx, lar
     a07, ponte, html = _abrir(janela)
     assert "mudado" not in html and "conjunto-de-fabrica" not in html
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:r1", "evento": "change",
-                                           "valor": "Esc"}, ponte)
+                                           "valor": "KEY_ESC"}, ponte)
     html = _pintura(a07, ctx)
     assert re.search(r'<button type="button" class="on mudado" aria-pressed="true" '
                      r'data-gesto="guardar-opcao-da-modificacao" data-v="toque:conjunto:Clicker">',
@@ -1651,7 +1651,7 @@ def test_com_o_perfil_de_um_jogo_o_botao_grava_so_no_jogo(janela, ctx, lar):
     ctx.state["active_profile"] = "Jogo um"
     a07, ponte, _html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "change",
-                                           "valor": "Esc"}, ponte)
+                                           "valor": "KEY_ESC"}, ponte)
     assert _no_disco(lar)["botoes"]["Clicker"]["cross"] == "BTN_LEFT"
     assert _no_disco(lar, JOGO)["botoes"]["Clicker"]["cross"] == "KEY_ESC"
     html = _pintura(a07, ctx)
@@ -1707,7 +1707,7 @@ def test_no_webkit_as_grades_lado_a_lado_a_altura_e_a_tecla_que_nao_fecha_a_jane
 
     a07, ponte, html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:triangle", "evento": "change",
-                                           "valor": exp.OUTRA_TECLA}, ponte)
+                                           "valor": exp.ID_DA_OUTRA_TECLA}, ponte)
     esperando = _pintura(a07, ctx)
     casos = {}
     for w, h in VISTAS_E5:
@@ -4258,7 +4258,7 @@ def _etiquetas(html, opcao):
 
 
 def _na_lista(html, opcao, botao):
-    achado = re.search(r"<option selected>([^<]*)</option>", _linha(html, opcao, botao))
+    achado = re.search(r"<option[^>]* selected>([^<]*)</option>", _linha(html, opcao, botao))
     return achado.group(1) if achado else ""
 
 
@@ -4275,7 +4275,7 @@ def test_a_troca_de_vista_mostra_o_controle_e_as_duas_dizem_o_guardado(janela, c
     assert list(etiquetas) == MAO
     assert etiquetas == {b: _na_lista(html, "botoes", b) for b in MAO}
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:square", "evento": "click",
-                                           "tipo": "button", "valor": "Espaço"}, ponte)
+                                           "tipo": "button", "valor": "KEY_SPACE"}, ponte)
     assert _no_disco(lar)["botoes"]["Clicker"]["square"] == "KEY_SPACE"
     assert _etiquetas(_pintura(a07, ctx), "botoes")["square"] == "Espaço"
     lista = _escolher(a07, ctx, ponte, "lista")
@@ -4292,13 +4292,13 @@ def test_a_etiqueta_escolhe_o_botao_acende_o_anel_e_a_acao_grava_nele(janela, ct
                      r'data-v="toque:botoes:square"', html)
     acoes = re.search(r'<div class="mj-vc-acoes".*?</div>', html, re.S)
     assert acoes
-    espaco = re.search(r'data-v="([^"]+)" value="Espaço">Espaço</button>', acoes.group(0))
+    espaco = re.search(r'data-v="([^"]+)" value="KEY_SPACE">Espaço</button>', acoes.group(0))
     assert espaco and espaco.group(1) == "toque:botoes:square", acoes.group(0)[:300]
-    assert acoes.group(0).count(exp.OUTRA_TECLA) == 2
+    assert f'value="{exp.ID_DA_OUTRA_TECLA}">{exp.OUTRA_TECLA}<' in acoes.group(0)
     for grupo in ("Mouse", "Função do teclado", "Executar Comando"):
         assert f'<span class="mj-vc-grupo">{grupo}</span>' in acoes.group(0)
     a07.guardar_opcao_da_modificacao(ctx, {"v": espaco.group(1), "evento": "click",
-                                           "tipo": "button", "valor": "Espaço"}, ponte)
+                                           "tipo": "button", "valor": "KEY_SPACE"}, ponte)
     clicker = _no_disco(lar)["botoes"]["Clicker"]
     assert clicker["square"] == "KEY_SPACE" and clicker["cross"] == "BTN_LEFT"
     html = _pintura(a07, ctx)
@@ -5800,7 +5800,7 @@ def _linhas(html):
 
 def _escolhas(html):
     return {v: "marcada" in c for c, v in re.findall(
-        r'<button class="(cx-escolha[^"]*)" value="([^"]+)"', html)}
+        r'<button class="(cx-escolha[^"]*)"[^>]*data-v="toque:radio:([^"]+)"', html)}
 
 
 def _clicar(a07, ctx, ponte, opcao, **mais):
@@ -5847,7 +5847,7 @@ def test_o_adaptador_se_escolhe_pelo_nome_no_clique(janela, ctx, lar):
     ponte = _PonteE4(ESTADO_VIVO)
     abrir(ponte)
     assert _clicar(a07, ctx, ponte, "radio", tipo="select") == ""
-    html = _clicar(a07, ctx, ponte, "radio", tipo="button", valor="Pendrive azul")
+    html = _clicar(a07, ctx, ponte, "radio:Pendrive azul", tipo="button")
     assert _escolhas(html) == {AUTO_E15: False, "Pendrive preto": False, "Pendrive azul": True}
     m = manifesto_instalado("toque", lugares=lar)
     assert opcoes.ler(m, lar)["radio"] == "Pendrive azul"
@@ -8602,7 +8602,7 @@ def test_o_atalho_grava_o_create_do_p2_e_recusa_o_que_a_grade_usa(janela, ctx, l
     assert _no_disco(lar)["atalho"] == {"botoes": ["create"], "gesto": "Aperto longo"}
     linha = _linha_do_atalho(_pintura(a07, ctx))
     assert '<use href="#bt-create"/>' in linha and "mj-fixo" not in linha
-    assert "<option>Aperto curto</option>" in linha
+    assert '<option value="Aperto curto">Aperto curto</option>' in linha
 
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:atalho:gesto", "valor": "Aperto curto",
                                            "evento": "change"}, ponte)
@@ -16534,10 +16534,10 @@ def test_o_gesto_recusa_o_estilo_sem_a_extensao_ligada(lg_e57):
     _o_disco()
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": TARDE}, PonteDeMentira())
     with pytest.raises(RuntimeError, match="não é um dos estilos de jogo"):
-        a10_perfis.editor_estilo(_ctx_e57(), {"valor": ROTULO}, PonteDeMentira())
+        a10_perfis.editor_estilo(_ctx_e57(), {"valor": CHAVE}, PonteDeMentira())
     _instalada_e57(lg_e57, ligada=False)
     with pytest.raises(RuntimeError, match="só aparece com a extensão"):
-        a10_perfis.editor_estilo(_ctx_e57(), {"valor": ROTULO}, PonteDeMentira())
+        a10_perfis.editor_estilo(_ctx_e57(), {"valor": CHAVE}, PonteDeMentira())
     assert loader.load_profile(TARDE).estilo is None
 
 
@@ -16545,7 +16545,7 @@ def test_o_gesto_grava_o_estilo_com_a_extensao(lg_e57):
     _o_disco()
     _instalada_e57(lg_e57)
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": TARDE}, PonteDeMentira())
-    a10_perfis.editor_estilo(_ctx_e57(), {"valor": ROTULO}, PonteDeMentira())
+    a10_perfis.editor_estilo(_ctx_e57(), {"valor": CHAVE}, PonteDeMentira())
     assert loader.load_profile(TARDE).estilo == CHAVE
 
 
@@ -16553,7 +16553,7 @@ def test_trocar_o_estilo_do_perfil_com_a_extensao_desligada_o_tira_da_lista(lg_e
     _o_disco()
     _instalada_e57(lg_e57, ligada=False)
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": NOITE}, PonteDeMentira())
-    a10_perfis.editor_estilo(_ctx_e57(), {"valor": "Terror"}, PonteDeMentira())
+    a10_perfis.editor_estilo(_ctx_e57(), {"valor": "terror"}, PonteDeMentira())
     assert loader.load_profile(NOITE).estilo == "terror"
     opcoes = _opcoes_do_estilo(NOITE)
     assert ROTULO not in _rotulos(opcoes) and _escolhido(opcoes) == ["Terror"]
@@ -16626,12 +16626,12 @@ def test_outro_estilo_de_outra_extensao_funciona_igual(lg_e57):
     assert estilos_pedidos() == {"calmo"}
     rotulos = _rotulos(_opcoes_do_estilo(TARDE))
     assert "Calmo" in rotulos and ROTULO not in rotulos
-    a10_perfis.editor_estilo(_ctx_e57(), {"valor": "Calmo"}, PonteDeMentira())
+    a10_perfis.editor_estilo(_ctx_e57(), {"valor": "calmo"}, PonteDeMentira())
     assert loader.load_profile(TARDE).estilo == "calmo"
     _instalada_e57(lg_e57, estilos=[outro], mod_id="outra", ligada=False)
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": NOITE}, PonteDeMentira())
     with pytest.raises(RuntimeError, match="só aparece com a extensão"):
-        a10_perfis.editor_estilo(_ctx_e57(), {"valor": "Calmo"}, PonteDeMentira())
+        a10_perfis.editor_estilo(_ctx_e57(), {"valor": "calmo"}, PonteDeMentira())
 
 
 def test_duas_extensoes_com_o_mesmo_estilo_nao_duplicam(lg_e57):

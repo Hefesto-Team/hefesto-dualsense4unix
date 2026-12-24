@@ -31,6 +31,9 @@ from hefesto_dualsense4unix.mods.manifesto import (
 )
 from tests.conftest import exigir_gi_real
 from tests.unit import apoio_a_conexoes_cabe_na_tela as leitor
+from tests.unit.test_aba10_perfis import (
+    _desenho, _na_lingua_falsa, _o_que_cada_opcao_manda, _sem_identificador,
+)
 from hefesto_dualsense4unix.mods import opcoes, supervisor
 from hefesto_dualsense4unix.mods.instalador import (
     FRASE_SEM_EXTENSAO, desligar, InstalacaoRecusadaError, instalar, ler_registro, ligar, Lugares,
@@ -357,11 +360,33 @@ def test_a_opcao_mudada_grava_na_hora(lar, ctx, tmp_path):
     _instalar(ctx, _fonte(tmp_path, opcoes=_OPCOES))
     _g(a07.configurar_modificacao, ctx)
     carga = _g(a07.guardar_opcao_da_modificacao, ctx, "toque:quando", valor="Nunca", evento="change")
-    assert "<option selected>Nunca" in janela_pintada(carga["blocos"])
+    assert '<option value="Nunca" selected>Nunca' in janela_pintada(carga["blocos"])
     assert _guardado(lar) == {"quando": "Nunca", "avisar": False, "teto": 50.0}
     assert _g(a07.guardar_opcao_da_modificacao, ctx, "toque:quando", valor="Sempre", evento="click") is None
     janela = _g(a07.configurar_modificacao, ctx)["blocos"]["#mod-janela"]
-    assert "<option selected>Nunca" in janela
+    assert '<option value="Nunca" selected>Nunca' in janela
+
+
+_BOTOES = {"id": "botoes", "rotulo": "Botões", "tipo": "botao_acao", "botoes": ["cross"],
+           "outra_tecla": True, "padrao": {"cross": "BTN_LEFT"}}
+
+
+def test_as_listas_mandam_o_identificador_com_o_texto_trocado(lar, ctx, tmp_path):
+    assert _sem_identificador(_desenho("07-lancadores.html")) == []
+    _instalar(ctx, _fonte(tmp_path, opcoes=[*_OPCOES, _BOTOES]))
+    falsa = _na_lingua_falsa(janela_pintada(_g(a07.configurar_modificacao, ctx)["blocos"]))
+    assert "«Nunca»" in falsa and _sem_identificador(falsa) == []
+    listas = dict(re.findall(r'<select class="ext-sel"[^>]*data-v="toque:([^"]+)"[^>]*>(.*?)</select>',
+                             falsa, re.S))
+    assert _o_que_cada_opcao_manda(listas["quando"]) == ["Sempre", "Nunca"]
+    acoes = _o_que_cada_opcao_manda(listas["botoes:cross"])
+    assert acoes[0] == "BTN_LEFT" and acoes[-2:] == ["__NADA__", exp.ID_DA_OUTRA_TECLA]
+    for token in (acoes[1], "__NADA__"):
+        _g(a07.guardar_opcao_da_modificacao, ctx, "toque:botoes:cross", valor=token, evento="change")
+        assert _guardado(lar)["botoes"]["cross"] == token
+    with pytest.raises(RuntimeError, match="não está na lista"):
+        _g(a07.guardar_opcao_da_modificacao, ctx, "toque:botoes:cross", valor="— Nada —",
+           evento="change")
 
 
 def test_a_chave_de_ligado_vira_no_clique_e_o_numero_valida(lar, ctx, tmp_path):

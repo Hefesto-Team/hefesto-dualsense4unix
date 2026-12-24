@@ -1502,20 +1502,18 @@ def vizinho_o_que_e(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] 
     vizinhos = {v["id"] for v in _CENA_NA_TELA.get("vizinhos", ())}
     if chave not in vizinhos:
         raise ValueError(f"vizinho-o-que-e: {chave!r} não é um rádio que está na tela")
-    rotulo = str(o.get("valor") or "").strip()
-    if not rotulo:
+    pedido = str(o.get("valor") or "").strip()
+    if not pedido:
         return {"armou": True}
-    para_id, _ = _tipos_de_radio()
-    if rotulo in ("", _a_pergunta()) or rotulo in _perguntas_sugeridas():
+    _, rotulo_do_tipo = _tipos_de_radio()
+    if pedido == _a_pergunta() or pedido in _perguntas_sugeridas():
         tipo = None
-    elif rotulo in para_id:
-        tipo = para_id[rotulo]
-        if tipo == RESPOSTA_NAO_SEI[0]:
-            tipo = None
+    elif pedido in rotulo_do_tipo:
+        tipo = None if pedido == RESPOSTA_NAO_SEI[0] else pedido
     else:
         raise ValueError(
-            f"vizinho-o-que-e: {rotulo!r} não é uma das respostas do produto "
-            f"({sorted(para_id)})")
+            f"vizinho-o-que-e: {pedido!r} não é uma das respostas do produto "
+            f"({sorted(rotulo_do_tipo)})")
     _declarar(p, {"radios": {chave: {"tipo": tipo}}})
     _reler_a_declaracao()
     return None
@@ -3244,7 +3242,7 @@ def grade_do_o_que_e(alvo: str) -> str:
     glifos = {tipo: glifo_do_tipo(tipo) for tipo in rotulos}
     return ('<div class="escolha grade-o-que-e">' + "".join(
         f'<button class="btn" data-gesto="vizinho-o-que-e" data-alvo="{_x(alvo)}" '
-        f'value="{_x(rotulo)}">{_ic(glifos[tipo], "ds" if glifos[tipo] == "ds" else "")}'
+        f'value="{_x(tipo)}">{_ic(glifos[tipo], "ds" if glifos[tipo] == "ds" else "")}'
         f'<span>{_x(rotulo)}</span></button>'
         for tipo, rotulo in rotulos.items()) + "</div>")
 
@@ -5902,7 +5900,10 @@ def entrada_comecar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("08-conexoes.html", "entrada-face", grava="responder")
 def entrada_face(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    face = str(o.get("face") or o.get("valor") or "")
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations import entrada_a_entrada as ee
+
+    face = ee.lugar_do_identificador(str(o.get("valor") or ""), ee.FACES)
     gravacao = _laco().responder(face)
     em_fundo.esquecer("maquina")
     if not gravacao.gravou:
@@ -6293,6 +6294,13 @@ def mapear_comecar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     _o_mapa().abrir()
 
 
+def _o_lugar_pedido(identificador: str) -> str:
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations import entrada_a_entrada as ee
+
+    return ee.lugar_do_identificador(identificador, ee.LUGARES_DA_PORTA)
+
+
 @gesto("08-conexoes.html", "mapear-gravar",
        grava="a porta da vez no mapa das portas do maquina.json, pelo dono do mapa")
 def mapear_gravar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
@@ -6300,7 +6308,8 @@ def mapear_gravar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     forma_lida = o.get("forma")
     forma: dict[str, Any] = forma_lida if isinstance(forma_lida, dict) else {}
     nome = str(forma.get("nome") or "").strip() or None
-    lugar = str(forma.get("lugar") or "").strip() or None
+    pedido = str(forma.get("lugar") or "").strip()
+    lugar = _o_lugar_pedido(pedido) if pedido else None
     _o_mapa().gravar(nome=nome, lugar=lugar)
     _LOGICA = None
     _reler_a_declaracao()

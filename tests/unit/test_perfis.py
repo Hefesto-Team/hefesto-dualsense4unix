@@ -232,10 +232,12 @@ def disco_do_estilo(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 def _estilo(rotulo: str) -> None:
     from hefesto_dualsense4unix.interface.pacotes import Contexto, a10_perfis
+    from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_ROTULO
 
     mesa = _mesa(2)
+    valor = POR_ROTULO[rotulo].chave if rotulo in POR_ROTULO else a10_perfis.ID_DE_SEM_ESTILO
     a10_perfis.editor_estilo(Contexto(state={"active_profile": None}, mesa=mesa,
-                                      conectados=mesa, estados={}), {"valor": rotulo}, _Ponte())
+                                      conectados=mesa, estados={}), {"valor": valor}, _Ponte())
 
 
 EXT = "extensao:imersao"

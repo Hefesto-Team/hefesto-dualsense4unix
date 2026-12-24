@@ -2349,7 +2349,7 @@ def guardar_opcao_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> di
     elif opcao.tipo == "botao_acao":
         if evento == "click" and o.get("tipo") != "button":
             return None
-        valor = _botao_acao_com(item, opcao, jogo, _token_do_rotulo(item, opcao, o.get("valor")))
+        valor = _botao_acao_com(item, opcao, jogo, _a_acao_pedida(item, opcao, o.get("valor")))
         if valor is None:
             _MEXIDA.tecla = (mod_id, opcao_id, jogo)
             _MEXIDA.aba = opcao.grupo or ""
@@ -2365,7 +2365,7 @@ def guardar_opcao_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> di
     elif opcao.tipo == "escolha" and evento == "click":
         if o.get("tipo") != "button":
             return None
-        valor = o.get("valor") or jogo
+        valor = jogo
     else:
         if evento == "click":
             return None
@@ -2389,14 +2389,13 @@ def _o_ritmo_em_ordem(manifesto: Any, curva: Any, ritmo: str) -> dict[str, float
     return {ident: numeros[ident] for ident in sorted(numeros, key=lambda i: i != curva.inicio)}
 
 
-def _token_do_rotulo(item: _Instalada, opcao: Any, rotulo: Any) -> str | None:
-    texto = str(rotulo or "").strip()
-    if opcao.outra_tecla and texto == exp.OUTRA_TECLA:
+def _a_acao_pedida(item: _Instalada, opcao: Any, pedido: Any) -> str | None:
+    token = str(pedido or "").strip()
+    if opcao.outra_tecla and token == exp.ID_DA_OUTRA_TECLA:
         return None
     for _grupo, acoes in _acoes_da_linha(opcao, _valor_na_janela(item, opcao)):
-        for token, dito in acoes:
-            if dito == texto:
-                return token
+        if any(token == da_lista for da_lista, _dito in acoes):
+            return token
     raise RuntimeError("Essa ação não está na lista deste botão. Nada foi guardado.")
 
 

@@ -884,7 +884,8 @@ def _controle_da_opcao(o: OpcaoDaJanela) -> str:
         return _chips_da_escolha(o)
     if o.tipo == "escolha":
         itens = "".join(
-            f'<option{" selected" if e == o.valor else ""}>{_e(e)}</option>' for e in o.escolhas)
+            f'<option value="{_a(e)}"{" selected" if e == o.valor else ""}>{_e(e)}</option>'
+            for e in o.escolhas)
         return f'<select class="ext-sel" {alvo} aria-label="{_a(o.rotulo)}">{itens}</select>'
     if o.tipo in ("ligado", "css"):
         classe, texto = ("nj-tog ligado", "Ligado") if o.valor else ("nj-tog", "Desligado")
@@ -949,6 +950,7 @@ FORMA_DE_CHIPS = "chips"
 GESTO_DA_TECLA = "gravar-tecla-da-modificacao"
 GESTO_DE_FABRICA = "conjunto-de-fabrica"
 OUTRA_TECLA = "Outra tecla…"
+ID_DA_OUTRA_TECLA = "__OUTRA_TECLA__"
 APERTE_UMA_TECLA = "Aperte uma tecla"
 DICA_DA_ESPERA = "Clique para desistir"
 VOLTAR_AO_DE_FABRICA = "Voltar ao de fábrica"
@@ -1011,10 +1013,11 @@ def linhas_da_grade(botoes: Sequence[str]) -> list[str]:
 def _lista_das_acoes(o: OpcaoDaJanela, botao: str, atual: str) -> str:
     itens = ""
     for grupo, acoes in o.acoes:
-        opcoes = "".join(f'<option{" selected" if token == atual else ""}>{_e(rotulo)}</option>'
-                         for token, rotulo in acoes)
+        opcoes = "".join(f'<option value="{_a(token)}"{" selected" if token == atual else ""}>'
+                         f'{_e(rotulo)}</option>' for token, rotulo in acoes)
         itens += f'<optgroup label="{_a(grupo)}">{opcoes}</optgroup>' if grupo else opcoes
-    outra = f"<option>{OUTRA_TECLA}</option>" if o.outra_tecla else ""
+    outra = (f'<option value="{ID_DA_OUTRA_TECLA}">{OUTRA_TECLA}</option>'
+             if o.outra_tecla else "")
     return (f'<select class="ext-sel" data-gesto="{GESTO_DA_OPCAO}" '
             f'data-v="{_a(o.mod)}:{_a(o.id)}:{_a(botao)}" '
             f'aria-label="{_a(nome_do_botao(botao))}">{itens}{outra}</select>')
@@ -1139,12 +1142,12 @@ def _acoes_do_botao(o: OpcaoDaJanela, botao: str) -> str:
         if grupo:
             partes.append(f'<span class="mj-vc-grupo">{_e(grupo)}</span>')
         partes.extend(f'<button type="button" class="{"on" if t == atual else ""}" {alvo} '
-                      f'value="{_a(r)}">{_e(r)}</button>' for t, r in acoes)
+                      f'value="{_a(t)}">{_e(r)}</button>' for t, r in acoes)
     if o.outra_tecla:
         partes.append(espera_html(APERTE_UMA_TECLA, GESTO_DA_TECLA, f"{o.mod}:{o.id}:{botao}",
                                   "tecla") if o.esperando == botao else
                       f'<button type="button" class="mj-vc-outra" {alvo} '
-                      f'value="{OUTRA_TECLA}">{OUTRA_TECLA}</button>')
+                      f'value="{ID_DA_OUTRA_TECLA}">{OUTRA_TECLA}</button>')
     return (f'<div class="mj-vc-acoes" role="group" aria-label="{_a(nome_do_botao(botao))}">'
             f'{"".join(partes)}</div>')
 
@@ -1186,7 +1189,7 @@ def _controle_do_atalho(o: OpcaoDaJanela) -> str:
     fixo = botao in o.so_o_longo
     nome = nome_do_botao(botao)
     gestos = [gesto_] if fixo else list(o.escolhas)
-    itens = "".join(f'<option{" selected" if g == gesto_ else ""}>{_e(g)}</option>'
+    itens = "".join(f'<option value="{_a(g)}"{" selected" if g == gesto_ else ""}>{_e(g)}</option>'
                     for g in gestos)
     dica = f' data-dica="«{_a(nome)}» só aceita o {_a(gesto_.lower())}"' if fixo else ""
     return (f'<button type="button" class="mj-atalho" data-gesto="{GESTO_DO_ATALHO}" '
@@ -1291,8 +1294,8 @@ def _linhas_do_por_botao(o: OpcaoDaJanela) -> list[str]:
     linhas = []
     for botao in o.botoes:
         atual = escolhidas.get(botao) or primeira
-        itens = "".join(f'<option{" selected" if nome == atual else ""}>{_e(nome)}</option>'
-                        for nome in formas)
+        itens = "".join(f'<option value="{_a(nome)}"{" selected" if nome == atual else ""}>'
+                        f'{_e(nome)}</option>' for nome in formas)
         linhas.append(
             f'<div class="tql" id="{PEDACO}op-{_a(o.id)}-{_a(botao)}"><svg class="tq-gl" viewBox="0 0 32 32" width="22" height="22" '
             f'aria-hidden="true"><use href="#bt-{_a(botao)}"/></svg>'
@@ -2345,9 +2348,9 @@ def _escolhas_da_conexao_html(c: Mapping[str, Any], liga: Liga) -> str:
         return ""
     atual = _escolhido_da_conexao(c, liga)
     botoes = "".join(
-        f'<button class="cx-escolha{" marcada" if n == atual else ""}" value="{_a(n)}" '
+        f'<button class="cx-escolha{" marcada" if n == atual else ""}" '
         f'aria-pressed="{"true" if n == atual else "false"}" data-gesto="{GESTO_DA_OPCAO}" '
-        f'data-v="{_a(liga.mod)}:{_a(liga.escolha)}">{_e(n)}</button>'
+        f'data-v="{_a(liga.mod)}:{_a(liga.escolha)}:{_a(n)}">{_e(n)}</button>'
         for n in nomes)
     return f'<div class="cx-escolhas">{botoes}</div>'
 

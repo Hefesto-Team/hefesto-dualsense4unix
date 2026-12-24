@@ -217,6 +217,27 @@
       "de": "            except OSError:\n                lida = False\n                continue\n            baixo = ",
       "para": "            except OSError:\n                lida = False\n                _ATALHOS_LIDOS = None\n                continue\n            baixo = ",
       "antigos": []
+    },
+    {
+      "o_que": "a lista de estilo do editor sai sem o identificador de cada estilo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "    linhas += [f'<option value=\"{_atr(e.chave)}\"{\" selected\" if e.chave == chave else \"\"}'",
+      "para": "    linhas += [f'<option{\" selected\" if e.chave == chave else \"\"}'",
+      "antigos": []
+    },
+    {
+      "o_que": "o gesto do estilo procura o estilo pelo texto da lista",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "    estilo = receitas.POR_CHAVE.get(escolhido)\n",
+      "para": "    estilo = receitas.POR_ROTULO.get(escolhido)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a página dos Perfis sai com a lista de estilo sem identificador",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba10.py",
+      "de": "    linhas += [f'                <option value=\"{chave}\"'",
+      "para": "    linhas += [f'                <option'",
+      "antigos": []
     }
   ],
   "nao_mordem": []

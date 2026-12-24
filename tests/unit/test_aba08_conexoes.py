@@ -26,6 +26,9 @@ from hefesto_dualsense4unix.integrations import (
 from hefesto_dualsense4unix.integrations.lugar_declarado import declarar_a_maquina
 from hefesto_dualsense4unix.integrations.mesa_de_radio import Adaptador, Mesa, RadioUsb
 from hefesto_dualsense4unix.utils import area_de_transferencia, maquina as utils_maquina
+from tests.unit.test_aba10_perfis import (
+    _desenho, _na_lingua_falsa, _o_que_cada_opcao_manda, _sem_identificador,
+)
 from tests.unit.test_cabo_e_portas import (
     BOOT_1, DONGLE_BT, DUALSENSE, HUB, MOUSE, PCI_A, PCI_B, TECLADO as TECLADO_DO_FIO, Gabinete,
 )
@@ -849,7 +852,7 @@ def test_o_gesto_nao_recusa_calado_na_sugestao(pac, a08, um_vizinho):
 
 def test_a_resposta_do_usuario_continua_gravando(pac, a08, um_vizinho):
     ponte = _Ponte()
-    _clicar(pac, a08, ponte, "Webcam")
+    _clicar(pac, a08, ponte, "webcam")
     assert _declarou(ponte) == [{"mesa": {"radios": {"3554:fa09": {"tipo": "webcam"}}}}]
 
 
@@ -866,7 +869,7 @@ def test_o_toque_no_selo_so_abre_e_o_rotulo_de_fora_da_tela_recusa(pac, a08, um_
     ctx = pac.Contexto(state={}, mesa=[], conectados=[], estados={})
     assert fn(ctx, {"alvo": "3554:fa09", "valor": "", "evento": "click"}, ponte) == {"armou": True}
     with pytest.raises(ValueError):
-        fn(ctx, {"alvo": "046d:08e5", "valor": "Webcam", "evento": "click"}, ponte)
+        fn(ctx, {"alvo": "046d:08e5", "valor": "webcam", "evento": "click"}, ponte)
     assert _declarou(ponte) == []
 
 
@@ -879,7 +882,7 @@ def test_a_pagina_tem_o_selo_e_o_painel_de_cada_vizinho():
         r'<template class="painel-molde" data-painel="o-que-e" data-alvo="([^"]+)"', html))
     assert selos
     assert selos == paineis
-    assert re.search(r'data-gesto="vizinho-o-que-e" data-alvo="[^"]+" value="Webcam"', html)
+    assert re.search(r'data-gesto="vizinho-o-que-e" data-alvo="[^"]+" value="webcam"', html)
 
 
 @pytest.fixture
@@ -5474,21 +5477,75 @@ def _botoes_da_grade(html):
 def test_o_painel_o_que_e_traz_os_dezessete_tipos_na_ordem_com_o_glifo_de_cada_um():
     grade = cx.grade_do_o_que_e("E1")
     botoes = _botoes_da_grade(grade)
-    assert [b[0] for b in botoes] == [b[3] for b in botoes] == list(TIPOS_NA_PERGUNTA)
-    glifos = {valor: glifo for valor, _classe, glifo, _rotulo in botoes}
+    assert [b[3] for b in botoes] == list(TIPOS_NA_PERGUNTA)
+    assert {b[0]: b[3] for b in botoes} == dict((*utils_maquina.TIPOS_DE_RADIO,
+                                                 utils_maquina.RESPOSTA_NAO_SEI))
+    glifos = {rotulo: glifo for _valor, _classe, glifo, rotulo in botoes}
     assert {k: glifos[k] for k in GLIFO_NA_PERGUNTA} == GLIFO_NA_PERGUNTA
-    assert [c for v, c, _g, _r in botoes if c] == ["ds"] and botoes[3][0] == "Controle"
+    assert [c for v, c, _g, _r in botoes if c] == ["ds"] and botoes[3][3] == "Controle"
     assert len(set(glifos.values())) == len(glifos)
     pagina = _texto(PAGINA_aprovado)
     assert grade in pagina
     assert [g for g in glifos.values() if f'<symbol id="rd-{g}"' not in pagina] == []
 
 
+def test_o_tipo_do_radio_viaja_pelo_identificador_com_o_texto_trocado(pac, a08, um_vizinho):
+    assert _sem_identificador(_desenho("08-conexoes.html")) == []
+    falsa = _na_lingua_falsa(cx.grade_do_o_que_e("3554:fa09"))
+    assert "«Wi-Fi»" in falsa and _sem_identificador(falsa) == []
+    mandados = re.findall(r'<button[^>]*value="([^"]+)"', falsa)
+    ponte = _Ponte()
+    for valor in mandados:
+        _clicar(pac, a08, ponte, valor)
+    gravados = [d["mesa"]["radios"]["3554:fa09"]["tipo"] for d in _declarou(ponte)]
+    assert gravados == [*(t for t in mandados[:-1]), None] and mandados[-1] == "nao_sei"
+    assert set(mandados[:-1]) == {t for t, _r in utils_maquina.TIPOS_DE_RADIO}
+    with pytest.raises(ValueError, match="não é uma das respostas"):
+        _clicar(pac, a08, ponte, "Webcam")
+
+
+class _Anotador:
+    def __init__(self):
+        self.ditos = []
+
+    def responder(self, face):
+        self.ditos.append(face)
+        return SimpleNamespace(gravou=True)
+
+    def gravar(self, *, nome=None, lugar=None):
+        self.ditos.append(lugar)
+
+
+def test_a_face_e_o_lugar_da_entrada_viajam_pelo_identificador(a08, monkeypatch):
+    anotador = _Anotador()
+    monkeypatch.setattr(a08, "_laco", lambda: anotador)
+    monkeypatch.setattr(a08, "_o_mapa", lambda: anotador)
+    monkeypatch.setattr(a08, "_reler_a_declaracao", lambda: None)
+    falsa = _na_lingua_falsa(_desenho("08-conexoes.html"))
+    faces = re.findall(r'<button[^>]*data-gesto="entrada-face"[^>]*value="([^"]+)"', falsa)
+    lugares = _o_que_cada_opcao_manda(
+        re.search(r'<select data-linha="lugar">(.*?)</select>', falsa, re.S).group(1))
+    assert faces == ["frente", "atras", "hub", "escrivaninha"] and lugares[0] == ""
+    from hefesto_dualsense4unix.interface import primeiros_passos
+
+    assert _o_que_cada_opcao_manda(_na_lingua_falsa(primeiros_passos._opcoes_do_lugar())) == lugares
+    for face in faces:
+        a08.entrada_face(None, {"valor": face}, None)
+    for lugar in lugares:
+        a08.mapear_gravar(None, {"forma": {"lugar": lugar}}, None)
+    assert anotador.ditos == [*ee.FACES, None, *ee.LUGARES_DA_PORTA]
+    for gesto, carga in ((a08.entrada_face, {"valor": ee.FACE_ATRAS}),
+                         (a08.entrada_face, {"valor": "topo"}),
+                         (a08.mapear_gravar, {"forma": {"lugar": ee.LUGAR_TOPO}})):
+        with pytest.raises(ValueError, match="não é um lugar do gabinete"):
+            gesto(None, carga, None)
+
+
 def test_o_tipo_novo_grava_e_a_declaracao_o_aceita(pac, a08, um_vizinho):
     ponte = _Ponte()
-    _clicar(pac, a08, ponte, "Pessoal")
-    _clicar(pac, a08, ponte, "Outro aparelho")
-    _clicar(pac, a08, ponte, "Receptor 2.4G")
+    _clicar(pac, a08, ponte, "pessoal")
+    _clicar(pac, a08, ponte, "outro")
+    _clicar(pac, a08, ponte, "receptor")
     assert [d["mesa"]["radios"]["3554:fa09"]["tipo"] for d in _declarou(ponte)] == [
         "pessoal", "outro", "receptor"]
     for tipo, _rotulo in utils_maquina.TIPOS_DE_RADIO:
