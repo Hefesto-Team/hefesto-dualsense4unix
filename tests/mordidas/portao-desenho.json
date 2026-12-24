@@ -106,6 +106,34 @@
       "antigos": []
     },
     {
+      "o_que": "o LED do jogador de cor cravada, que some no Claro, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/topo.html",
+      "de": "    --led-aceso:var(--fg); --led-apagado:color-mix(in srgb, var(--fg) 20%, var(--panel));",
+      "para": "    --led-aceso:#e8ecf5; --led-apagado:#4a4f5c;",
+      "antigos": []
+    },
+    {
+      "o_que": "a linha do dono do tom sem o contorno, que some no Claro, é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
+      "de": "[data-contorno-da-linha]::before{box-shadow:0 0 0 1px var(--fg,#f8f8f2)}",
+      "para": "[data-contorno-da-linha]::before{}",
+      "antigos": []
+    },
+    {
+      "o_que": "o cartão do externo de cor declarada que não pinta a borda com o plástico é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "        atributos = (f' style=\"--plastico:{tom};border-color:var(--plastico)\" '",
+      "para": "        atributos = (f' style=\"border-color:{a_declaracao[\"cor\"]}\" '",
+      "antigos": []
+    },
+    {
+      "o_que": "a borda do controle na cor do plástico que some contra o fundo sem contorno é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.js",
+      "de": "    if (!p || igual(p, hexa(s.getPropertyValue('--border-forte'))) || razao(p, fundo(el)) >= MINIMO) return marcar(el, '');",
+      "para": "    if (true) return marcar(el, '');",
+      "antigos": []
+    },
+    {
       "o_que": "o arquivo devolvido fora do layout do pacote é recusado",
       "arquivo": "scripts/pacote_de_design.py",
       "de": "            if not no_layout(relativo):",
