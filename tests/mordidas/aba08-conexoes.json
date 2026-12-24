@@ -460,7 +460,7 @@
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 244000,
-    "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce."
+    "valor": 244500,
+    "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500."
   }
 }
