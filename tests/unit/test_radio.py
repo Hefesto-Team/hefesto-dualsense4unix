@@ -2844,7 +2844,7 @@ def test_o_publicado_so_tem_os_tres_estados_e_nenhum_texto_de_tela(
     for movimento in publicado["movimentos"]:
         assert set(movimento) == {
             "aparelho", "destino", "estado", "passo", "motivo", "origens", "e_controle",
-            "classe", "modalias", "icone", "nome", "quando", "prazo_desde",
+            "classe", "modalias", "icone", "nome", "quando", "prazo_desde", "aparencia",
         }
 
 

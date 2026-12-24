@@ -1457,6 +1457,7 @@ def test_um_adaptador_so_nao_tem_para_onde_mover(mesa_lista, relogio):
 def test_o_teclado_se_move_sem_desenho_de_dualsense(mesa_lista, relogio):
     mundo, dono, central = mesa_lista(1)
     mundo.pareado(SALA, TECLADO, classe=rm.CLASSE_DE_TECLADO)
+    mundo.objeto(SALA, TECLADO)["Appearance"] = 0x3C1
     dono._fotografar()
     relogio.agendar(2.0, lambda: mundo.segurar_ps_create(TECLADO))
 
@@ -1464,6 +1465,7 @@ def test_o_teclado_se_move_sem_desenho_de_dualsense(mesa_lista, relogio):
 
     assert (feito.estado, feito.e_controle) == (cr.CHEGOU, False)
     assert feito.publicar()["classe"] == rm.CLASSE_DE_TECLADO
+    assert feito.publicar()["aparencia"] == 0x3C1
     assert feito.publicar()["modalias"] == ""
     assert mundo.objeto(QUARTO, TECLADO)["Connected"] is True
     assert mundo.lapides == [(SALA, TECLADO)]
@@ -2108,16 +2110,22 @@ def test_o_dualsense_sem_movimento_medido_continua_esperando(mesa_lista, relogio
     assert (feito.estado, feito.motivo) == (cr.ESPERANDO, cr.MOTIVO_SEM_CONFIRMACAO)
 
 
-def test_o_teclado_de_baixo_consumo_esperando_tem_o_desenho_do_teclado(a08_lista, monkeypatch):
+@pytest.mark.parametrize("dito", [{"icone": "input-keyboard"}, {"aparencia": 0x3C1}])
+def test_o_teclado_de_baixo_consumo_esperando_tem_o_desenho_do_teclado(
+        a08_lista, monkeypatch, dito):
     _montar(a08_lista, monkeypatch)
     central = {"movimentos": [_esperando(TECLADO_LE, 2, e_controle=False, classe=None,
-                                         icone="input-keyboard", modalias="", nome="")],
+                                         modalias="", nome="", **dito)],
                "proposta": None}
     cena = _cena(a08_lista, _estado({VERMELHO: 0}, central=central))
     linha = _linha(a08_lista, cena, TECLADO_LE)
     assert "#rd-teclado" in linha and "#rd-ds" not in linha
     assert "PS + Create" not in linha
     assert "ponha o teclado para parear" in linha
+    central["movimentos"][0].update(estado=cr.NAO_CHEGOU, passo="fim", motivo=cr.MOTIVO_FALHOU)
+    (falha,) = [a for a in _cena(a08_lista, _estado({VERMELHO: 0}, central=central))["aparelhos"]
+                if a.get("nao_conectou")]
+    assert falha["tipo"] == "teclado"
 
 
 PAGINA_aprovado = onde.PUBLICADO / "08-conexoes.html"

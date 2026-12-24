@@ -163,6 +163,7 @@ class Movimento:
     classe: int | None = None
     modalias: str = ""
     icone: str = ""
+    aparencia: int | None = None
     nome: str = ""
     comecou: float = 0.0
     quando: float = field(default_factory=time.time)
@@ -189,6 +190,7 @@ class Movimento:
             "classe": self.classe,
             "modalias": self.modalias,
             "icone": self.icone,
+            "aparencia": self.aparencia,
             "nome": self.nome,
             "quando": round(self.quando, 3),
             "prazo_desde": round(self.pareou_quando or self.quando, 3),
@@ -1418,11 +1420,13 @@ class CentralDoRadio:
         classe = next((o.classe for o in objetos if o.classe is not None), None)
         modalias = next((o.modalias for o in objetos if o.modalias), "")
         icone = next((o.icone for o in objetos if o.icone), "")
+        aparencia = next((o.aparencia for o in objetos if o.aparencia), None)
         dados = (self._nome_dado(dono, o) for e, o in pares if e != exceto)
         nome = next((dado for dado in dados if dado), "")
         if not nome and objetos:
             nome = self._nome_guardado(objetos[0].endereco)
-        return {"classe": classe, "modalias": modalias, "icone": icone, "nome": nome}
+        return {"classe": classe, "modalias": modalias, "icone": icone,
+                "aparencia": aparencia, "nome": nome}
 
     @staticmethod
     def _nome_dado(dono: bluez_dbus.LeitorDoBluez, objeto: bluez_dbus.AparelhoDoBluez) -> str:

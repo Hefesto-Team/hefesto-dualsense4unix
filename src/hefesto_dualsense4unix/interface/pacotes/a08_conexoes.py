@@ -4982,7 +4982,8 @@ def _os_que_nao_conectaram(ctx: Contexto, movimentos: list[dict[str, Any]], agor
         classe = m.get("classe")
         tipo = ("controle" if m.get("e_controle", True)
                 else _tipo_do_aparelho(str(m.get("icone") or ""),
-                                       classe if isinstance(classe, int) else None))
+                                       classe if isinstance(classe, int) else None,
+                                       m.get("aparencia")))
         linhas.append({
             "id": f"nao-conectou-{_so_hex(destino)}-{_so_hex(aparelho)}", "aparelho": aparelho,
             "tipo": tipo, "lugar": destino, "nome": str(m.get("nome") or ""),
@@ -5200,7 +5201,8 @@ def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, 
         classe = m.get("classe")
         tipo = ("controle" if m.get("e_controle")
                 else _tipo_do_aparelho(str(m.get("icone") or ""),
-                                       classe if isinstance(classe, int) else None))
+                                       classe if isinstance(classe, int) else None,
+                                       m.get("aparencia")))
         fora.append({"id": str(m.get("aparelho")), "tipo": tipo,
                      "lugar": nome_do_jogador.mac(m.get("destino")),
                      "nome": str(m.get("nome") or ""),

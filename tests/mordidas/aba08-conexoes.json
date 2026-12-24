@@ -278,6 +278,27 @@
       "sairam": [
         "tests/unit/test_aba08_conexoes.py::test_o_teclado_ligado_toma_a_vez_da_procura_e_fechar_nao_derruba_quem_pareia"
       ]
+    },
+    {
+      "o_que": "a central leva a aparência de quem se move",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+      "de": "        aparencia = next((o.aparencia for o in objetos if o.aparencia), None)\n",
+      "para": "        aparencia = None\n",
+      "antigos": []
+    },
+    {
+      "o_que": "quem não conectou tem o tipo lido pela aparência também",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "        tipo = (\"controle\" if m.get(\"e_controle\", True)\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None,\n                                       m.get(\"aparencia\")))\n",
+      "para": "        tipo = (\"controle\" if m.get(\"e_controle\", True)\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None))\n",
+      "antigos": []
+    },
+    {
+      "o_que": "quem se espera tem o tipo lido pela aparência também",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "        tipo = (\"controle\" if m.get(\"e_controle\")\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None,\n                                       m.get(\"aparencia\")))\n",
+      "para": "        tipo = (\"controle\" if m.get(\"e_controle\")\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None))\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
