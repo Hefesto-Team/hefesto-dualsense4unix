@@ -429,8 +429,8 @@
     {
       "o_que": "a mudança de largura da janela não tira os avisos do lugar",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-      "de": "medidor.observe(t, {box: 'border-box'})",
-      "para": "medidor.observe(t)",
+      "de": "      if(medidor) medidor.observe(t, {box: 'border-box'});",
+      "para": "      if(medidor) medidor.observe(t);",
       "antigos": []
     },
     {
