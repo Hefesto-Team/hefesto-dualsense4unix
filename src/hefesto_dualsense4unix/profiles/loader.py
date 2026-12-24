@@ -40,6 +40,7 @@ from hefesto_dualsense4unix.profiles.schema import (
 )
 from hefesto_dualsense4unix.profiles.slug import slugify
 from hefesto_dualsense4unix.profiles.steam_app import (
+    e_janela_de_lancador,
     e_janela_do_cliente_steam,
     steam_appid_from_wm_class,
 )
@@ -929,8 +930,10 @@ def _classes_de_jogo_do_match(dados: dict[str, object]) -> list[str] | None:
     return [str(classes[0])]
 
 
-def _e_perfil_de_jogo_intocado(dados: dict[str, object]) -> bool:
-    classes = _classes_de_jogo_do_match(dados)
+def _e_perfil_de_jogo_intocado(
+    dados: dict[str, object], classes: list[str] | None = None
+) -> bool:
+    classes = classes or _classes_de_jogo_do_match(dados)
     if classes is None:
         return False
     nome = dados.get("name")
@@ -1765,6 +1768,7 @@ def semear_perfis_dos_jogos(
                     fh.write(f"{identidade}\t{arquivo}\n")
 
     _declarar_as_classes_de_jogo(directory, jogos)
+    _o_ultimo_jogo_sem_perfil_se_esquece(directory)
     avisos = perfis_que_casam_com_o_cliente_steam(directory)
     _relatar_semeadura(linhas, criados, avisos)
     return ResultadoDaSemeadura(
@@ -1790,6 +1794,7 @@ class _FontesLidas:
     presentes: frozenset[str] = frozenset()
     steam_lida: bool = False
     janelas_lidas: bool = False
+    lancadores: frozenset[str] = frozenset()
 
 
 def _ler_as_fontes_dos_jogos(home: Path | None) -> tuple[list[JogoLocal], _FontesLidas]:
@@ -1806,7 +1811,7 @@ def _ler_as_fontes_dos_jogos(home: Path | None) -> tuple[list[JogoLocal], _Fonte
     jogos = [*da_steam, *janelas.jogos]
     presentes = {_identidade(j.appid, j.chave, j.jogo) for j in jogos} | set(manifestos or ())
     return jogos, _FontesLidas(
-        frozenset(presentes) - {""}, manifestos is not None, janelas.lida
+        frozenset(presentes) - {""}, manifestos is not None, janelas.lida, janelas.lancadores
     )
 
 
@@ -1822,6 +1827,9 @@ def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
         da_janela = identidade.startswith((PREFIXO_DA_CHAVE_DE_JANELA, PREFIXO_DO_JOGO_DE_LANCADOR))
         lida = fontes.janelas_lidas and (da_janela or fontes.steam_lida)
         if identidade and lida and identidade not in fontes.presentes:
+            if not _o_perfil_do_lancador_sai(marca.parent, identidade, lidas[0][1], fontes):
+                ficam.append(linha)
+                continue
             if identidade not in esquecidas:
                 esquecidas.append(identidade)
             continue
@@ -1839,6 +1847,48 @@ def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
             )
         else:
             logger.info("perfil_de_jogo_esquecido_na_marca", appid=identidade)
+
+
+def _o_perfil_do_lancador_sai(
+    directory: Path, identidade: str, arquivo: str, fontes: _FontesLidas
+) -> bool:
+    classe = identidade.removeprefix(PREFIXO_DA_CHAVE_DE_JANELA)
+    if classe == identidade or not arquivo or Path(arquivo).name != arquivo:
+        return True
+    if classe not in fontes.lancadores and not e_janela_de_lancador(classe):
+        return True
+    alvo = directory / arquivo
+    with _anota_o_perfil(alvo), FileLock(str(_lock_path(alvo))):
+        bruto = _bytes_se_existe(alvo)
+        dados = _dados_crus_do_perfil(alvo) if bruto is not None else None
+        if bruto is None or dados is None or not _so_a_semeadura_escreveu(dados, classe):
+            return True
+        copia = _arquivar_versao(alvo.stem, bruto, raiz=directory)
+        if copia is None:
+            return False
+        alvo.unlink()
+    _lock_path(alvo).unlink(missing_ok=True)
+    logger.info("perfil_de_lancador_saiu", arquivo=arquivo, classe=classe, copia=str(copia))
+    return True
+
+
+def _so_a_semeadura_escreveu(dados: dict[str, object], classe: str) -> bool:
+    if dados.get("modificado_em") or dados.get("priority") != PRIORIDADE_DO_PERFIL_DE_JOGO:
+        return False
+    if _forma_do_match(dados.get("match")) != _forma_comparavel([classe], ""):
+        return False
+    return all(k in CHAVES_DO_PERFIL_DE_JOGO or k in CHAVES_DAS_DATAS for k in dados) or (
+        _e_perfil_de_jogo_intocado(dados, [classe])
+    )
+
+
+def _o_ultimo_jogo_sem_perfil_se_esquece(directory: Path) -> None:
+    from hefesto_dualsense4unix.utils.session import _ultimo_jogo_cru, esquecer_o_ultimo_jogo
+
+    with contextlib.suppress(Exception):
+        nome = _ultimo_jogo_cru()
+        if nome and directory == profiles_dir() and arquivo_do_perfil(nome, directory) is None:
+            esquecer_o_ultimo_jogo(nome)
 
 
 def _gravar_a_marca(marca: Path, linhas: Sequence[str]) -> None:

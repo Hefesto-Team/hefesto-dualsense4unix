@@ -455,6 +455,48 @@
       "de": "    \"mouse\": (\"point_and_click\",),\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "a pergunta de lançador vale para o atalho com classe, e o lançador não semeia perfil",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+      "de": "        if _e_atalho_de_lancador(arquivo, entrada, categorias, classe):\n            lancadores.add((classe or arquivo.stem.strip()).casefold())\n            continue\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o atalho que registra esquema de link é de lançador, mesmo sem extensão que o conheça",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+      "de": "        or ESQUEMA_DE_LINK in entrada.get(\"MimeType\", \"\")\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o atalho cuja classe ou cujo nome é janela de lançador conhecida não vira jogo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+      "de": "        or any(e_janela_de_lancador(nome) for nome in (classe, arquivo.stem))\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o perfil semeado para a janela de um lançador sai da pasta com a cópia",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "            if not _o_perfil_do_lancador_sai(marca.parent, identidade, lidas[0][1], fontes):\n                ficam.append(linha)\n                continue\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o perfil de lançador que a pessoa editou fica na pasta",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "    if dados.get(\"modificado_em\") or dados.get(\"priority\") != PRIORIDADE_DO_PERFIL_DE_JOGO:\n        return False\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o último jogo que aponta para perfil que não existe se esquece",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "    _o_ultimo_jogo_sem_perfil_se_esquece(directory)\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [
@@ -472,7 +514,7 @@
     }
   ],
   "teto_de_letras": {
-    "valor": 60000,
-    "porque": ""
+    "valor": 60950,
+    "porque": "as duas réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica) somam 2 971 letras às 57 944 que a área tinha; nenhuma outra área do serviço tem folga para elas"
   }
 }
