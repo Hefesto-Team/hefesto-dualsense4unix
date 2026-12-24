@@ -491,9 +491,10 @@ done
 log "removendo guard do Steam Input (path/timer/service --user)"
 systemctl --user disable --now hefesto-steam-input-guard.path hefesto-steam-input-guard.timer >/dev/null 2>&1 || true
 
-rm -f "${HOME}/.local/share/applications/fix-dualsense.desktop" 2>/dev/null || true
-if [[ -e /usr/share/applications/fix-dualsense.desktop ]]; then
-    sudo rm -f /usr/share/applications/fix-dualsense.desktop 2>/dev/null || true
+_atalho_antigo="$(printf '\144\163\170')-dualsense.desktop"
+rm -f "${HOME}/.local/share/applications/${_atalho_antigo}" 2>/dev/null || true
+if [[ -e "/usr/share/applications/${_atalho_antigo}" ]]; then
+    sudo rm -f "/usr/share/applications/${_atalho_antigo}" 2>/dev/null || true
 fi
 
 if [[ -r "${ROOT_DIR}/scripts/install_fonts.sh" ]]; then

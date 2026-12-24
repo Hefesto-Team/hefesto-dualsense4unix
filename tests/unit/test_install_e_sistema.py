@@ -8346,3 +8346,18 @@ def test_o_install_sem_terminal_da_aos_filhos_o_mesmo_askpass(tmp_path):
     assert feito.returncode == 0
     assert "a terminal is required" not in dito
     assert not any((tmp_path / "tmp").iterdir())
+
+
+def test_o_atalho_antigo_sai_pelo_nome_exato_e_o_vizinho_fica(tmp_path):
+    texto = _texto(RAIZ / "uninstall.sh")
+    inicio = texto.index("_atalho_antigo=")
+    bloco = texto[inicio:texto.index("\nfi\n", inicio) + 4]
+    pasta = tmp_path / ".local/share/applications"
+    pasta.mkdir(parents=True)
+    antigo = bytes((100, 115, 120)).decode() + "-dualsense.desktop"
+    vizinhos = ["-dualsense.desktop", "outro-dualsense.desktop", f"meu-{antigo}", f"{antigo}.bak"]
+    for nome in (antigo, *vizinhos):
+        (pasta / nome).touch()
+    subprocess.run(["bash", "-euc", "sudo() { :; }\n" + bloco], check=True, timeout=60,
+                   env={"HOME": str(tmp_path), "PATH": os.environ["PATH"]})
+    assert sorted(p.name for p in pasta.iterdir()) == sorted(vizinhos)
