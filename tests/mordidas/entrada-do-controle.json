@@ -361,8 +361,8 @@
   {
    "o_que": "a recusa antiga se lê em quem já não quer a captura",
    "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
-   "de": "        if not self._grab:\n            return \"off\"\n        return \"pending\" if self._soltando or self._grab_state == \"off\" else self._grab_state\n",
-   "para": "        if self._soltando:\n            return \"pending\" if self._grab else \"off\"\n        return \"pending\" if self._grab and self._grab_state == \"off\" else self._grab_state\n",
+   "de": "        return \"off\" if self._soltando or self._grab_state == \"failed\" else self._grab_state\n",
+   "para": "        return \"off\" if self._soltando else self._grab_state\n",
    "antigos": []
   }
  ],

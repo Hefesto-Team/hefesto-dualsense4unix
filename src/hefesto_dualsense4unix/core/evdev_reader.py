@@ -848,9 +848,9 @@ class _EvdevReconnectLoop:
 
     @property
     def grab_state(self) -> str:
-        if not self._grab:
-            return "off"
-        return "pending" if self._soltando or self._grab_state == "off" else self._grab_state
+        if self._grab:
+            return "pending" if self._soltando or self._grab_state == "off" else self._grab_state
+        return "off" if self._soltando or self._grab_state == "failed" else self._grab_state
 
     def set_grab(self, grab: bool) -> bool:
         self._grab = grab
