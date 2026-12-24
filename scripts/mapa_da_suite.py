@@ -21,7 +21,6 @@ ABAS = (
     ("aba01-jogar", r"a01_jogar|aba01|01-jogar|actions\.jogar|actions/jogar"),
     ("aba02-controles", r"a02_controles|aba02|a13_mapa_do_controle|mapa-do-controle|cartao_do_controle|controle_vivo"),
     ("aba03-gatilhos", r"a03_gatilhos|aba03|03-gatilhos|triggers_actions|trigger_specs"),
-    ("aba04-iluminacao", r"a04_iluminacao|aba04|04-iluminacao|lightbar_actions"),
     ("aba05-vibracao", r"a05_vibracao|aba05|05-vibracao|rumble_actions|telas\.vibracao|telas/vibracao|meus_efeitos"),
     ("aba06-navegacao", r"a06_navegacao|aba06|06-navegacao|mouse_actions|input_actions"),
     ("aba07-lancadores", r"a07_lancadores|aba07|07-lancadores|desenho_dos_lancadores|launch_wrapper_dialog"),
@@ -41,7 +40,7 @@ SERVICO = (
      r"|subsystems\.rumble|subsystems/rumble|tato_vivo|padroes_de_vibracao|vibracao_do_jogo|intensidade_da_cena"
      r"|diario_do_corpo|padroes_dos_motores|cmd_rumble|motor_do_no"),
     ("gatilho-e-luz", r"trigger_effects|led_control|lightbar|sysfs_leds|external_leds|ds_output_report|escritor_cru"
-     r"|luz_animada|gatilho_do_jogo|efeitos_de_luz|efeitos_de_imersao|gatilho_fim_de_sequencia|o_recibo_dos_efeitos"
+     r"|a04_iluminacao|aba04|04-iluminacao|lightbar_actions|luz_animada|gatilho_do_jogo|efeitos_de_luz|efeitos_de_imersao|gatilho_fim_de_sequencia|o_recibo_dos_efeitos"
      r"|cor_do_plastico"),
     ("radio", r"agente_de_pareamento|bluez|central_do_radio|conexao_zumbi|diario_do_radio|gesto_de_pareamento"
      r"|gesto_de_reconexao|mesa_de_radio|plano_de_radio|radio_da_mesa|ar_do_adaptador|faixas_do_ar|faixa_do_wifi"
@@ -106,6 +105,7 @@ PORTOES = (
     ("portao-processo", r"docs/process|check_colisao_de_sprints|enxuto|scripts/hooks|\.github/|gerar-painel"
      r"|gerar-indice-html|costurar"),
     ("portao-empacotamento", r"check_packaging_parity|build_deb|build_flatpak|build_appimage|flatpak/|pyproject"),
+    ("bancada", r"scripts/bancada"),
     ("catraca-da-suite", r"conftest|rodar-a-suite|mapa_da_suite|tests/unit|de_mentira"),
 )
 
@@ -116,7 +116,7 @@ PELO_NOME = (
     (r"^test_a_?0?1_|aba_jogar|a_jogar_", "aba01-jogar"),
     (r"^test_a_?02_|aba02|aba_controles", "aba02-controles"),
     (r"^test_a_?03_|aba_03|aba_gatilhos", "aba03-gatilhos"),
-    (r"^test_a_?04_|aba_iluminacao", "aba04-iluminacao"),
+    (r"^test_a_?04_|aba_iluminacao", "gatilho-e-luz"),
     (r"^test_a_?05_|aba_vibracao", "aba05-vibracao"),
     (r"^test_a_?06_|aba_navegacao", "aba06-navegacao"),
     (r"^test_a_?07_|aba_lancadores", "aba07-lancadores"),
