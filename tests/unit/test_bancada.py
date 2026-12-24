@@ -646,7 +646,10 @@ def test_bancada_extra_m0m6_a_ordem_dos_pads_se_le_do_nascimento() -> None:
     em_ordem = PAD.format(jogador=1, nasceu=9, evento=4) + "\n" + PAD.format(jogador=2, nasceu=12, evento=5)
     trocada = PAD.format(jogador=1, nasceu=12, evento=4) + "\n" + PAD.format(jogador=2, nasceu=9, evento=5)
     de_fora = PAD.format(jogador=3, nasceu=2, evento=30).replace("Hefesto", "Outro")
-    assert extra.pads_por_nascimento(f"{em_ordem}\n{de_fora}") == [(9, 4), (12, 5)]
+    assert extra.pads_por_nascimento(f"{em_ordem}\n{de_fora}", lambda _: "Outro") == [(9, 4), (12, 5)]
+    pela_usb = extra.pads_por_nascimento(de_fora, {"event30": "Controle hefesto-pad-1"}.__getitem__)
+    assert pela_usb == [(2, 30)]
+    assert not extra.pads_por_nascimento(em_ordem.replace(')"', ') Motion Sensors"'))
     assert extra.pads_na_ordem(em_ordem)
     assert not extra.pads_na_ordem(trocada)
 
@@ -1614,6 +1617,27 @@ def test_olhos_o_jogo_numera_pelo_lugar_do_pad():
     for pad, marca in ((nosso, jogo.SONY), (fisico, jogo.MICROSOFT)):
         leitor._do_pad(SimpleNamespace(path=pad.no, info=SimpleNamespace(vendor=marca)), pad, SimpleNamespace(type=1, code=0x133, value=1), 1.0)
     assert ditas == [("botao", "triangle"), ("botao", "square")]
+
+
+def test_olhos_o_jogo_diz_de_novo_o_pad_trocado_no_mesmo_numero(monkeypatch):
+    ditas, (le, escreve), voltas = [], os.pipe(), iter((True, False, True))
+    leitor = jogo.Leitor(lambda tipo, *_, **resto: ditas.append(resto["valor"]) if tipo == "le" else None)
+    leitor.fds, leitor.bater, leitor.fechar = list, lambda: None, lambda: None
+
+    def revistar():
+        if (trocou := next(voltas, None)) is None:
+            monkeypatch.setattr(jogo, "REVISTA_S", 60.0)
+            os.close(escreve)
+        for no in ("a", "b") if trocou else ():
+            leitor.pads.pop(no, None)
+            leitor.abrir_pad(no, OLHOS_P3)
+
+    leitor.revistar = revistar
+    monkeypatch.setattr(jogo, "REVISTA_S", 0.0)
+    monkeypatch.setattr(jogo.Path, "write_text", lambda *_, **__: 0)
+    assert jogo.jogar(leitor, le) == 0
+    os.close(le)
+    assert ditas == [2, 2]
 
 
 OLHOS_NETO = """

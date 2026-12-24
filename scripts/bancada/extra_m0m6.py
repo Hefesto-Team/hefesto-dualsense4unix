@@ -21,7 +21,7 @@ from typing import Any, ClassVar
 if __name__ == "__main__":
     sys.path[:0] = [str(Path(__file__).resolve().parents[1])]
 
-from bancada import casa, controle, pedidos, tela
+from bancada import casa, controle, jogo, pedidos, tela
 from bancada.contrato import RAIZ, Cenario, Leitura, Passo
 
 NOME_DO_DISCO = "bancada-fria"
@@ -262,12 +262,14 @@ def os_nos() -> str:
     return Path("/proc/bus/input/devices").read_text(encoding="utf-8")
 
 
-def pads_por_nascimento(texto: str) -> list[tuple[int, int]]:
+def pads_por_nascimento(texto: str, nome: Callable[[str], str] = jogo.nome_do_no) -> list[tuple[int, int]]:
     achados = []
     for bloco in texto.split("\n\n"):
         nasceu = re.search(r"^S: Sysfs=.*/input(\d+)$", bloco, re.M)
         evento = re.search(r"^H: Handlers=(?=.*\bjs\d).*\bevent(\d+)", bloco, re.M)
-        if nasceu and evento and re.search(r'^N: Name=".*Hefesto', bloco, re.M):
+        if nasceu and evento and not re.search(r'^N: Name=".*(Motion Sensors|Touchpad)"$', bloco, re.M) and (
+                re.search(r'^N: Name=".*Hefesto', bloco, re.M)
+                or not jogo.por_ultimo(nome(f"event{evento[1]}"))):
             achados.append((int(nasceu[1]), int(evento[1])))
     return sorted(achados)
 

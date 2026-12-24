@@ -176,6 +176,7 @@ class Leitor:
     def __init__(self, diz: Diz = dizer) -> None:
         self.diz = diz
         self.pads: dict[str, Pad] = {}
+        self.chegadas = 0
 
     def abrir_pad(self, no: str, nome: str) -> Pad:
         marca, nosso = _MARCA.search(nome), not por_ultimo(nome)
@@ -185,6 +186,7 @@ class Leitor:
             if nosso and not outro.nosso and outro.jogador == pad.jogador:
                 outro.jogador = self._livre(pad.jogador)
         self.pads[no] = pad
+        self.chegadas += 1
         self.diz("controle", jogador=pad.jogador, valor=tipo_do_pad(nome), no=no)
         return pad
 
@@ -569,15 +571,15 @@ def obedecer(leitor: Leitor, ordem: Mapping[str, Any]) -> bool:
 def jogar(leitor: Leitor, ordens: int = 0) -> int:
     with contextlib.suppress(OSError):
         Path("/proc/self/comm").write_text("jogomentira", encoding="ascii")
-    quantos, revista, resto = -1, 0.0, b""
+    contados, revista, resto = (-1, 0), 0.0, b""
     while True:
         if time.monotonic() >= revista:
             leitor.revistar()
             revista = time.monotonic() + REVISTA_S
-            agora = len(leitor.pads) + leitor.da_tela
-            if agora != quantos:
-                quantos = agora
-                leitor.diz("le", valor=quantos)
+            agora = (len(leitor.pads) + leitor.da_tela, leitor.chegadas)
+            if agora != contados:
+                contados = agora
+                leitor.diz("le", valor=agora[0])
         with selectors.DefaultSelector() as olho:
             for fd in (ordens, *leitor.fds()):
                 olho.register(fd, selectors.EVENT_READ)
