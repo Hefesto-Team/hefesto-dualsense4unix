@@ -342,3 +342,19 @@ def test_o_gancho_da_mensagem_recusa_a_ferramenta_e_nunca_tira_o_credito_de_gent
     assert "erramentix" not in feito.stderr
     assert mensagem.read_text(encoding="utf-8") == f"fix(x): y\n\n{corpo}"
     assert "@" not in (RAIZ / "scripts" / "hooks" / "commit-msg").read_text(encoding="utf-8").replace('"$@"', "")
+
+
+def test_o_commit_sem_editor_confere_tambem_a_linha_com_cerquilha(tmp_path):
+    ambiente = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "AUTORIA_VEDADOS": "1 ferramentix"}
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(RAIZ / "scripts" / "check_autoria.py", tmp_path / "scripts")
+    (tmp_path / ".mailmap").write_text("Ana <ana@example.org>\n")
+    (tmp_path / "ganchos").mkdir()
+    shutil.copy(RAIZ / "scripts" / "hooks" / "commit-msg", tmp_path / "ganchos")
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=Ana", "-c", "user.email=ana@example.org", "-c", "commit.gpgsign=false",
+           "-c", f"core.hooksPath={tmp_path / 'ganchos'}"]
+    subprocess.run([*git, "init", "-q"], check=True, env=ambiente)
+    for corpo, rc in (("# Título", 0), ("# Feito com o Ferramentix", 1)):
+        feito = subprocess.run([*git, "commit", "--allow-empty", "-m", "fix(x): y", "-m", corpo], env=ambiente,
+                               capture_output=True, text=True, timeout=30, check=False)
+        assert feito.returncode == rc, feito.stderr

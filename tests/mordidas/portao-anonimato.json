@@ -88,6 +88,13 @@
       "de": "            de_fora.append(i)",
       "para": "            ruins.append(i)",
       "antigos": []
+    },
+    {
+      "o_que": "o commit feito com -m confere também a linha que começa com cerquilha",
+      "arquivo": "scripts/check_autoria.py",
+      "de": "com_editor = os.environ.get(\"GIT_EDITOR\") != \":\"",
+      "para": "com_editor = True",
+      "antigos": []
     }
   ],
   "nao_mordem": []

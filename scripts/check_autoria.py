@@ -456,10 +456,11 @@ def modo_mensagem(lista: Lista | None) -> int:
     casa = pessoas()
     ruins: list[int] = []
     de_fora: list[int] = []
+    com_editor = os.environ.get("GIT_EDITOR") != ":"
     for i, linha in enumerate(sys.stdin.read().splitlines(), 1):
-        if FIM_DA_MENSAGEM.match(linha):
+        if com_editor and FIM_DA_MENSAGEM.match(linha):
             break
-        if linha.startswith("#"):
+        if com_editor and linha.startswith("#"):
             continue
         achado = ATRIBUICAO.match(linha)
         if _linha_de_ferramenta(linha, casa, lista):
