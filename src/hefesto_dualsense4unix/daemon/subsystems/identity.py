@@ -7,11 +7,13 @@ import os
 import re
 import threading
 from concurrent.futures import Future
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
 from hefesto_dualsense4unix.utils.escrita_inteira import (
+    correr_fora_do_laco,
     escrever_inteiro,
     gravar_sem_parar_o_laco,
 )
@@ -878,12 +880,10 @@ class ControllerIdentityRegistry(GravaAFilaAoSoltar):
         if not self._agenda_de_fabrica().reservar(key):
             return
         try:
-            threading.Thread(
-                target=self._perguntar_a_fabrica_agora,
-                args=(perguntar, key, uniq),
-                name=f"fabrica-{key[:6]}",
-                daemon=True,
-            ).start()
+            trabalho = partial(self._perguntar_a_fabrica_agora, perguntar, key, uniq)
+            if not correr_fora_do_laco(trabalho):
+                threading.Thread(
+                    target=trabalho, name=f"fabrica-{key[:6]}", daemon=True).start()
         except Exception:
             from hefesto_dualsense4unix.integrations.cor_do_plastico import (
                 IdentidadeDeFabrica,

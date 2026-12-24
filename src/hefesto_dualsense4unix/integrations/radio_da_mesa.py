@@ -25,7 +25,7 @@ from hefesto_dualsense4unix.integrations.mesa_de_radio import (
 )
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
 from hefesto_dualsense4unix.utils import texto_do_sysfs
-from hefesto_dualsense4unix.utils.escrita_inteira import no_fio_do_laco
+from hefesto_dualsense4unix.utils.escrita_inteira import correr_fora_do_laco, no_fio_do_laco
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.texto_do_sysfs import ler_texto
 
@@ -388,7 +388,8 @@ class LeitorDoSinal:
                     self._em_voo = False
 
         try:
-            threading.Thread(target=perguntar, name="radio-sinal", daemon=True).start()
+            if not correr_fora_do_laco(perguntar):
+                threading.Thread(target=perguntar, name="radio-sinal", daemon=True).start()
         except Exception:
             with self._trava:
                 self._em_voo = False

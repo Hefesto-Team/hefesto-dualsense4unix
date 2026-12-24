@@ -42,6 +42,7 @@ from hefesto_dualsense4unix.profiles.schema import (
     MOTOR_PCT_PADRAO,
     RUMBLE_CUSTOM_MULT_MAX,
 )
+from hefesto_dualsense4unix.utils.escrita_inteira import correr_fora_do_laco
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 
@@ -2355,12 +2356,10 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             }
         if self._agenda_de_identidade().reservar(uniq):
             try:
-                threading.Thread(
-                    target=self._perguntar_identidade,
-                    args=(uniq,),
-                    name=f"identidade-{uniq[:6]}",
-                    daemon=True,
-                ).start()
+                perguntar = functools.partial(self._perguntar_identidade, uniq)
+                if not correr_fora_do_laco(perguntar):
+                    threading.Thread(
+                        target=perguntar, name=f"identidade-{uniq[:6]}", daemon=True).start()
             except Exception:
                 with contextlib.suppress(Exception):
                     from hefesto_dualsense4unix.integrations.cor_do_plastico import (
@@ -4878,7 +4877,8 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                 self._afh_em_voo = False
 
         try:
-            threading.Thread(target=perguntar, name="radio-afh", daemon=True).start()
+            if not correr_fora_do_laco(perguntar):
+                threading.Thread(target=perguntar, name="radio-afh", daemon=True).start()
         except Exception:
             self._afh_em_voo = False
 

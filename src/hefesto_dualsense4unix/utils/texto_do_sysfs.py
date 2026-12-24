@@ -38,7 +38,7 @@ class LidoForaDoLaco:
         self._lendo = False
 
     def valor(self, selo: Any = ()) -> Any:
-        from hefesto_dualsense4unix.utils.escrita_inteira import no_fio_do_laco
+        from hefesto_dualsense4unix.utils.escrita_inteira import correr_fora_do_laco, no_fio_do_laco
 
         if not no_fio_do_laco():
             return self.ler_agora(selo)
@@ -52,7 +52,7 @@ class LidoForaDoLaco:
             pedir = not vale and not self._lendo
             if pedir:
                 self._lendo = True
-        if pedir:
+        if pedir and not correr_fora_do_laco(lambda: self._ler_no_fio(selo)):
             threading.Thread(
                 target=self._ler_no_fio, args=(selo,), name="hefesto-lido-fora-do-laco",
                 daemon=True,

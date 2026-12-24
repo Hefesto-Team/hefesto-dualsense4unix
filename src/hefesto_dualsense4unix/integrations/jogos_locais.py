@@ -27,6 +27,7 @@ from hefesto_dualsense4unix.profiles.steam_app import (
     parece_endereco,
     steam_appid_de_texto,
 )
+from hefesto_dualsense4unix.utils.escrita_inteira import correr_fora_do_laco
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -614,9 +615,9 @@ def _pedir_a_releitura() -> None:
         if _relendo or agora - _relido_em < RELOGIO_DO_CADERNO_S:
             return
         _relendo, _relido_em = True, agora
-    threading.Thread(
-        target=_reler_em_fundo, name=FIO_DA_RELEITURA, daemon=True
-    ).start()
+    fio = threading.Thread(target=_reler_em_fundo, name=FIO_DA_RELEITURA, daemon=True)
+    if not correr_fora_do_laco(fio.start):
+        fio.start()
 
 
 def _no_laco_asyncio() -> bool:

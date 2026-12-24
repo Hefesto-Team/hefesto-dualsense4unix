@@ -539,6 +539,34 @@
    "de": "        _MAOS_DO_FIO.depois.append(lambda: self._gravar_solta(ordem, geracao))\n",
    "para": "        self._gravar_solta(ordem, geracao)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o pedido do estado cria um fio para ler os canais do adaptador e o laço espera",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "            if not correr_fora_do_laco(perguntar):\n                threading.Thread(target=perguntar, name=\"radio-afh\"",
+   "para": "            if True:\n                threading.Thread(target=perguntar, name=\"radio-afh\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido do estado cria um fio para ler o sinal do rádio e o laço espera",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/radio_da_mesa.py",
+   "de": "            if not correr_fora_do_laco(perguntar):\n",
+   "para": "            if True:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a leitura do sysfs fora do laço nasce num fio criado no laço",
+   "arquivo": "src/hefesto_dualsense4unix/utils/texto_do_sysfs.py",
+   "de": "        if pedir and not correr_fora_do_laco(lambda: self._ler_no_fio(selo)):\n",
+   "para": "        if pedir:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o caderno das janelas nasce num fio criado no laço",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+   "de": "    if not correr_fora_do_laco(fio.start):\n        fio.start()\n",
+   "para": "    fio.start()\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

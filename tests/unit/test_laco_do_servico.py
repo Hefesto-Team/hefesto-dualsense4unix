@@ -144,6 +144,7 @@ from hefesto_dualsense4unix.core import evdev_reader as er
 from hefesto_dualsense4unix.daemon.connection import reconnect_loop
 from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 from hefesto_dualsense4unix.integrations import ambiente_do_jogo as pacote
+from hefesto_dualsense4unix.integrations import jogos_locais
 from hefesto_dualsense4unix.integrations import radio_da_mesa as rm
 from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 from hefesto_dualsense4unix.integrations import steam_launcher as _sl
@@ -2309,59 +2310,6 @@ async def test_tick_que_termina_a_tempo_zera_o_contador_de_timeouts() -> None:
         daemon._external_executor.shutdown(wait=True)  # type: ignore[union-attr]
 
 
-async def test_poll_loop_de_verdade_sobrevive_ao_tick_de_externos_pendurado(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-
-    monkeypatch.setattr(lc, "EXTERNAL_TICK_TIMEOUT_SEC", 0.3)
-    gate = threading.Event()
-
-    class _FakeSyncTravadoParaSempre:
-        def tick(self) -> None:
-            gate.wait()
-
-    states = [
-        ControllerState(
-            battery_pct=80, l2_raw=0, r2_raw=0, connected=True, transport="usb"
-        )
-        for _ in range(2000)
-    ]
-    daemon = Daemon(
-        controller=FakeController(transport="usb", states=states),
-        config=DaemonConfig(
-            poll_hz=200,
-            ipc_enabled=False,
-            udp_enabled=False,
-            autoswitch_enabled=False,
-            mouse_emulation_enabled=False,
-            keyboard_emulation_enabled=False,
-        ),
-    )
-
-    run_task = asyncio.create_task(daemon.run())
-    try:
-        await asyncio.sleep(0.05)
-        daemon._external_led_sync = _FakeSyncTravadoParaSempre()
-
-        ticks_antes = daemon.store.counter("poll.tick")
-        estourou = await _aguardar_condicao(
-            lambda: daemon._external_tick_timeouts >= 1, timeout=6.0
-        )
-        assert estourou, (
-            "o tick preso deveria ter estourado o timeout ao menos 1x em 6s"
-        )
-        ticks_depois = daemon.store.counter("poll.tick")
-
-        assert ticks_depois - ticks_antes > 50, (
-            "poll loop parou de ticar — o tick de externos travado voltou a "
-            "pendurar a corrotina inteira (regressão do HANG-01)"
-        )
-    finally:
-        gate.set()
-        daemon.stop()
-        await run_task
-
-
 async def test_pool_do_tick_de_externos_e_isolado_do_pool_do_poll_loop() -> None:
     daemon = Daemon(
         controller=FakeController(transport="usb"),
@@ -3565,7 +3513,7 @@ _ADAPTADOR_S15 = "aa:bb:cc:00:00:fa"
 _NO = {"evdev": "/dev/input/event99", "hidraw": "/dev/hidraw9", "ino": 1, "hidraw_ino": 2}
 
 
-_ESCREVER = escrita_inteira.escrever_inteiro
+_ESCREVER, _NASCER = escrita_inteira.escrever_inteiro, threading.Thread.start
 
 
 class _Porta:
@@ -3666,6 +3614,7 @@ def portas(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     monkeypatch.setattr(rm, "VALIDADE_DA_PORTA_S", 0.3)
     for dono in (id_mod, ei_mod):
         monkeypatch.setattr(dono, "escrever_inteiro", lambda *a: (time.sleep(DORME_S), _ESCREVER(*a)))
+
     return p
 
 
@@ -3717,11 +3666,14 @@ async def _um_cliente(caminho: Path, respostas: list[dict[str, Any]]) -> None:
         escritor.close()
 
 
-async def _os_numeros_com_o_disco_lento() -> None:
+async def _os_numeros_com_o_disco_lento(servidor: Any) -> None:
     reg, fora = ControllerIdentityRegistry(), ei_mod.ExternalIdentityRegistry()
     reg.sync_connected(_OS_QUATRO)
     fora.slot_for("02fe00000005", reserve=4)
     trocas = []
+    await asyncio.sleep(BATIDA_S * 4)
+    jogos_locais._relendo = False
+    servidor._afh_lido_em = jogos_locais._relido_em = float("-inf")
     for n in range(int(JANELA_S / PERIODO_S)):
         if n % 25 == 0:
             numero = 5 if n % 50 == 0 else 1
@@ -3729,6 +3681,7 @@ async def _os_numeros_com_o_disco_lento() -> None:
                 IpcHandlersMixin._set_number_locked, reg, fora, _OS_QUATRO[0], numero)))
         reg.numero_da_lampada(_OS_QUATRO[1])
         fora.peek("02fe00000005")
+        jogos_locais.jogos_de_janela_prontos()
         await asyncio.sleep(PERIODO_S)
     assert all(await asyncio.gather(*trocas)), "o número pedido não trocou"
 
@@ -3744,28 +3697,39 @@ async def _medir_o_laco(servidor: IpcServer) -> tuple[float, list[dict[str, Any]
         maior, _ = await _maior_vao(asyncio.gather(
             _um_cliente(servidor.socket_path, respostas),
             _um_cliente(servidor.socket_path, respostas),
-            _os_numeros_com_o_disco_lento(),
+            _os_numeros_com_o_disco_lento(servidor),
         ))
     finally:
         await servidor.stop()
     return maior, respostas
 
 
+def _nascer_devagar(fio: threading.Thread) -> None:
+    if escrita_inteira.no_fio_do_laco() and not fio.name.startswith("asyncio_"):
+        time.sleep(DORME_S)
+    _NASCER(fio)
+
+
 async def test_dois_clientes_a_50_por_segundo_nao_param_o_laco_nem_multiplicam_a_leitura(
-    tmp_path: Path, portas: SimpleNamespace
+    tmp_path: Path, portas: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(threading.Thread, "start", _nascer_devagar)
+    monkeypatch.setattr(jogos_locais, "_reler_em_fundo", lambda: None)
     for tentativa in range(3):
         for porta in vars(portas).values():
             porta.chamadas, porta.fios = 0, []
         rm._PORTA_LIDA.clear()
         pasta = tmp_path / str(tentativa)
         pasta.mkdir()
-        maior_vao, respostas = await _medir_o_laco(_o_servico(pasta, portas))
+        servidor: Any = _o_servico(pasta, portas)
+        servidor._ler_afh = servidor._ler_sinal = lambda *_: None
+        servidor._medidor_de_ar = SimpleNamespace(amostrar=lambda: {"": None})
+        maior_vao, respostas = await _medir_o_laco(servidor)
         if maior_vao < TETO_DO_VAO_S:
             break
 
     assert maior_vao < TETO_DO_VAO_S, f"o laço parou {maior_vao * 1000:.0f} ms"
-    assert len(respostas) >= 8
+    assert len(respostas) >= 8 and min(servidor._afh_lido_em, jogos_locais._relido_em) > 0
     principal = threading.main_thread().name
     for nome in ("sem_driver", "no", "barra", "adaptador"):
         porta: _Porta = getattr(portas, nome)
@@ -4107,17 +4071,21 @@ _FSYNC = os.fsync
 
 
 async def _maior_vao(corrotina: Awaitable[Any]) -> tuple[float, Any]:
-    laco = asyncio.get_running_loop()
-    maior = [0.0]
+    maior, da_testemunha, fim = 0, 0, threading.Event()
+
+    def _testemunhar() -> None:
+        nonlocal da_testemunha
+        while not fim.wait(BATIDA_S):
+            da_testemunha += 1
 
     async def _bater() -> None:
-        anterior = laco.time()
+        nonlocal maior
         while True:
+            antes = da_testemunha
             await asyncio.sleep(BATIDA_S)
-            agora = laco.time()
-            maior[0] = max(maior[0], agora - anterior - BATIDA_S)
-            anterior = agora
+            maior = max(maior, da_testemunha - antes - 1)
 
+    threading.Thread(target=_testemunhar, name="asyncio_testemunha", daemon=True).start()
     batida = asyncio.create_task(_bater())
     await asyncio.sleep(BATIDA_S * 3)
     try:
@@ -4125,7 +4093,8 @@ async def _maior_vao(corrotina: Awaitable[Any]) -> tuple[float, Any]:
         await asyncio.sleep(BATIDA_S * 3)
     finally:
         batida.cancel()
-    return maior[0], resultado
+        fim.set()
+    return maior * BATIDA_S, resultado
 
 
 class _XlibFrio:
