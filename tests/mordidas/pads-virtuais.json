@@ -862,6 +862,27 @@
    "de": "    fim = min(teto, time.monotonic() + _O_KERNEL_SOLTA_EM_S)\n",
    "para": "    fim = time.monotonic() + _O_KERNEL_SOLTA_EM_S\n",
    "antigos": []
+  },
+  {
+   "o_que": "o nome do pad e a ordem não perguntam o número ao registro do controle de fora",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        return self._numero_do_de_fora(identity)\n",
+   "para": "        return None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle de fora acende o número que a luz de um DualSense já mostra",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/external_identity.py",
+   "de": "            dar_os_numeros(lambda: set(ds.numeros_de_jogador(ds.snapshot_connected()).values()))\n",
+   "para": "            dar_os_numeros(set)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o número previsto de quem ainda não tem lugar passa à frente de quem já está na mesa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/external_identity.py",
+   "de": "key=lambda k: self._ordem.get(k, math.inf)",
+   "para": "key=lambda k: self._ordem.get(k, 0)",
+   "antigos": []
   }
  ],
  "nao_mordem": [

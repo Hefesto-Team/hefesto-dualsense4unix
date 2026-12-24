@@ -6474,6 +6474,83 @@ def test_o_numero_do_pro_fica_quando_outro_controle_sai_ou_entra(
         f"combinacao.slot_jogador.estabilidade: a luz do Pro mudou: {led_escritas}")
 
 
+@pytest.mark.usefixtures("_hermetico")
+def test_o_numero_previsto_do_segundo_de_fora_e_o_que_ele_ganha_ao_sentar():
+    ext = ExternalIdentityRegistry()
+    assert ext.slot_for(MAC_A) == 1
+    ext.set_dualsense_presence_provider(lambda: {1})
+    ext.set_dualsense_numbers_provider(lambda: {1})
+    previsto = ext.numero_ao_sentar(MAC_B)
+    assert ext.snapshot() == {_KEY_A: 1}
+    assert ext.peek(MAC_A) == 2
+    assert previsto == ext.slot_for(MAC_B, reserve=1) == 3
+
+
+@pytest.mark.usefixtures("_hermetico")
+@pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
+@pytest.mark.parametrize("barramento", ["usb", "bluetooth"], ids=["cabo", "rádio"])
+@pytest.mark.parametrize(
+    ("quando", "numero"),
+    [("primeiro", 1), ("depois", 3), ("lembrado", 3), ("antes_do_registro", 3)],
+)
+def test_o_de_fora_tem_um_numero_so_na_luz_no_nome_e_na_ordem(
+    monkeypatch, mesa_v2, led_escritas, mascara, barramento, quando, numero
+):
+    ds, ext, relogio = id_mod.ControllerIdentityRegistry(), ExternalIdentityRegistry(), _RelogioV10()
+    ext._clock = relogio
+    ds.set_external_reserve_provider(lambda: set(ext.snapshot().values()))
+    daemon = _daemon(_Broker())
+    daemon.config.gamepad_flavor = mascara
+    daemon.identity_registry, daemon.external_registry = ds, ext
+    daemon._gamepad_device = _Vpad(P1)
+    daemon._gamepad_device.flavor = mascara
+    mgr = daemon._coop_manager = CoopManager(daemon)
+    pro = {**_entry(":".join(re.findall("..", PRO)), HIDRAW_DO_PRO, NO_DO_PRO), "bus": barramento}
+    na_mesa: list[dict[str, Any]] = []
+    monkeypatch.setattr(er_mod, "discover_external_gamepads", lambda: [dict(e) for e in na_mesa])
+    luz = ExternalLedSync(daemon, ext)
+    nomes: dict[str, list[int]] = {P1: [], P2: [], PRO: []}
+
+    def _nasce(_flavor, *, identity: str, player: int, **_kw: Any) -> _Vpad:
+        nomes[identity].append(player)
+        pad = _Vpad(identity)
+        pad.flavor = mascara
+        return pad
+
+    def _o_p1_volta(*_a: Any) -> None:
+        daemon._gamepad_device = _nasce(
+            mascara, identity=P1, player=coop_mod.numero_do_nome_do_primario(daemon))
+
+    monkeypatch.setattr("hefesto_dualsense4unix.integrations.virtual_pad.make_virtual_pad", _nasce)
+    monkeypatch.setattr(gamepad_mod, "stop_gamepad_emulation",
+                        lambda d, **_kw: setattr(d, "_gamepad_device", None))
+    monkeypatch.setattr(mgr, "_reerguer_o_p1", _o_p1_volta)
+
+    if quando in ("primeiro", "lembrado"):
+        na_mesa.append(pro)
+        luz.tick(now=0.0)
+    if quando == "lembrado":
+        na_mesa.clear()
+        luz.tick(now=10.0)
+        relogio.passar_o_prazo()
+    ds.sync_connected([P1, P2])
+    ds.liberar_as_lampadas()
+    if quando in ("depois", "lembrado"):
+        na_mesa.append(pro)
+        luz.tick(now=20.0)
+    for _ in range(4):
+        mgr.sync(force=True)
+    na_mesa[:] = [pro]
+    luz.tick(now=30.0)
+    mgr.sync(force=True)
+
+    numeros = mgr.numeros_de_jogador()
+    assert numeros[PRO] == numero == ext.peek(PRO) == led_escritas[-1][1]
+    assert sorted(numeros.values()) == [1, 2, 3]
+    assert nomes[PRO] == [numero]
+    assert [mgr._carta_da_chave(c) for _lugar, c in sorted(mgr._mesa_do_jogo.items())] == [1, 2, 3]
+
+
 MAC_SINTETIZADO = "02:fe:00:20:09:03"
 
 

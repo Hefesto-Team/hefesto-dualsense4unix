@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import math
 import re
 import threading
 import time
@@ -146,6 +147,7 @@ class ExternalIdentityRegistry(GravaAFilaAoSoltar):
         self._cartorio = RelatorDaGravacao("external_identity_save")
         self._loaded = False
         self._ds_presence: Callable[[], set[int]] | None = None
+        self._ds_numeros: Callable[[], set[int]] | None = None
         self._ultimo_piso = 0
 
     @staticmethod
@@ -161,6 +163,12 @@ class ExternalIdentityRegistry(GravaAFilaAoSoltar):
     ) -> None:
         with self._lock:
             self._ds_presence = provider
+
+    def set_dualsense_numbers_provider(
+        self, provider: Callable[[], set[int]] | None
+    ) -> None:
+        with self._lock:
+            self._ds_numeros = provider
 
     def set_dualsense_release_provider(
         self, provider: Callable[[], object] | None
@@ -231,10 +239,25 @@ class ExternalIdentityRegistry(GravaAFilaAoSoltar):
             brutos = set(range(1, piso + 1))
         return brutos - meus
 
-    def _posicao_locked(self, key: str, ds_presentes: set[int]) -> int | None:
-        rank = self._ordem.get(key)
-        if rank is None:
-            return None
+    def _numeros_dos_dualsense(self) -> set[int]:
+        with contextlib.suppress(Exception):
+            return {int(n) for n in self._ds_numeros()} if self._ds_numeros is not None else set()
+        return set()
+
+    def _numero_locked(self, key: str, ds_presentes: set[int], tomados: set[int]) -> int:
+        na_mesa = {k for k in self._connected | self._guardados_locked() if k in self._ordem}
+        numero = 0
+        for outra in sorted({*na_mesa, key}, key=lambda k: self._ordem.get(k, math.inf)):
+            numero = self._posicao_locked(outra, ds_presentes)
+            while numero in tomados:
+                numero += 1
+            if outra == key:
+                break
+            tomados = {*tomados, numero}
+        return numero
+
+    def _posicao_locked(self, key: str, ds_presentes: set[int]) -> int:
+        rank = self._ordem.get(key, math.inf)
         antes = sum(
             1
             for outra in self._connected | self._guardados_locked()
@@ -252,6 +275,7 @@ class ExternalIdentityRegistry(GravaAFilaAoSoltar):
         if not key:
             return None
         ds_presentes = self._ds_present_ranks(reserve)
+        tomados = self._numeros_dos_dualsense()
         with self._lock:
             if key not in self._ordem:
                 if not assign:
@@ -273,10 +297,16 @@ class ExternalIdentityRegistry(GravaAFilaAoSoltar):
             if assign:
                 self._connected.add(key)
                 self._guardados.pop(key, None)
-            return self._posicao_locked(key, ds_presentes)
+            return self._numero_locked(key, ds_presentes, tomados)
 
     def peek(self, uniq: str | None) -> int | None:
         return self.slot_for(uniq, assign=False)
+
+    def numero_ao_sentar(self, uniq: str) -> int:
+        key, _persistable = self._canonical(uniq)
+        ds_presentes, tomados = self._ds_present_ranks(), self._numeros_dos_dualsense()
+        with self._lock:
+            return self._numero_locked(key, ds_presentes, tomados)
 
     def sync_connected(self, uniqs: Iterable[str]) -> None:
         vivos: set[str] = set()
@@ -544,6 +574,9 @@ class ExternalLedSync:
         if callable(set_ds):
             with contextlib.suppress(Exception):
                 set_ds(lambda: _present_ranks_of(ds))
+        dar_os_numeros = getattr(externo, "set_dualsense_numbers_provider", None)
+        if callable(dar_os_numeros):
+            dar_os_numeros(lambda: set(ds.numeros_de_jogador(ds.snapshot_connected()).values()))
 
     def _ds_reserve(self) -> int:
         piso = 0

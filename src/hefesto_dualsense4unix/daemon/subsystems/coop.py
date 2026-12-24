@@ -1644,6 +1644,19 @@ class CoopManager:
                 bruto = consulta(identity, assign=False)
                 if isinstance(bruto, int) and not isinstance(bruto, bool) and bruto >= 1:
                     return bruto
+        return self._numero_do_de_fora(identity)
+
+    def _numero_do_de_fora(self, identity: str) -> int | None:
+        vistos = self._nos_vistos[1] if self._nos_vistos is not None else {}
+        if identity not in vistos and not self._e_externo(identity):
+            return None
+        registro = getattr(self._daemon, "external_registry", None)
+        numero: Any = None
+        if registro is not None:
+            with contextlib.suppress(Exception):
+                numero = registro.numero_ao_sentar(identity)
+        if isinstance(numero, int) and not isinstance(numero, bool) and numero >= 1:
+            return numero
         return None
 
     def _na_ordem_da_carta(self, identidades: Iterable[str]) -> list[str]:
