@@ -6,6 +6,7 @@ import functools
 import inspect
 import json
 import os
+import threading
 import time
 from collections.abc import Callable
 from contextvars import ContextVar
@@ -2354,8 +2355,6 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             }
         if self._agenda_de_identidade().reservar(uniq):
             try:
-                import threading
-
                 threading.Thread(
                     target=self._perguntar_identidade,
                     args=(uniq,),
@@ -4658,10 +4657,9 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         try:
             laco = asyncio.get_running_loop()
         except RuntimeError:
-            import threading
-
             fora_do_laco = threading.Timer(segundos, self._o_prazo_dos_receptores_venceu)
-            fora_do_laco.daemon, fora_do_laco.name = True, "receptores-2-4g-prazo"
+            fora_do_laco.daemon = True
+            fora_do_laco.name = "receptores-2-4g-prazo"
             fora_do_laco.start()
             return fora_do_laco
         return laco.call_later(segundos, self._o_prazo_dos_receptores_venceu)
@@ -4880,8 +4878,6 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                 self._afh_em_voo = False
 
         try:
-            import threading
-
             threading.Thread(target=perguntar, name="radio-afh", daemon=True).start()
         except Exception:
             self._afh_em_voo = False
