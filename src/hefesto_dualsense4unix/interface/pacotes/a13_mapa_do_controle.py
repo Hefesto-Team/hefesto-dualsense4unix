@@ -12,6 +12,7 @@ import monta
 from hefesto_dualsense4unix.core import acoes_de_botao as acoes
 from hefesto_dualsense4unix.core import ativacao_de_botao, nomes_dos_botoes
 from hefesto_dualsense4unix.core import remapeamento_de_botao as remap
+from hefesto_dualsense4unix.core.evdev_reader import BOTOES_DO_EDGE
 from hefesto_dualsense4unix.integrations.uinput_mouse import EIXO_DIREITO, EIXO_ESQUERDO
 from hefesto_dualsense4unix.interface.cartao_do_controle import (
     ALL_BUTTONS,
@@ -58,6 +59,11 @@ class Botao(NamedTuple):
 _na_linha = nomes_dos_botoes.na_linha
 
 
+def _do_edge(codigo: str, lado: str) -> Botao:
+    b = BOTOES_DO_EDGE[codigo]
+    return Botao(b, b, _na_linha(b), lado, b)
+
+
 BOTOES_DA_PAGINA: tuple[Botao, ...] = (
     Botao("l2", "l2", _na_linha("l2"), "esq", "l2"),
     Botao("l1", "l1", _na_linha("l1"), "esq", "l1"),
@@ -68,6 +74,8 @@ BOTOES_DA_PAGINA: tuple[Botao, ...] = (
     Botao("l3", "stick_l", _na_linha("l3"), "esq", "l3"),
     Botao("l3_direcao", "stick_l", _na_linha("l3_direcao"), "esq", EIXO_ESQUERDO),
     Botao("create", "share", _na_linha("create"), "esq", "create"),
+    _do_edge("L5", "esq"),
+    _do_edge("L4", "esq"),
     Botao("r2", "r2", _na_linha("r2"), "dir", "r2"),
     Botao("r1", "r1", _na_linha("r1"), "dir", "r1"),
     Botao("triangle", "triangle", _na_linha("triangle"), "dir", "triangle"),
@@ -77,6 +85,8 @@ BOTOES_DA_PAGINA: tuple[Botao, ...] = (
     Botao("r3", "stick_r", _na_linha("r3"), "dir", "r3"),
     Botao("r3_direcao", "stick_r", _na_linha("r3_direcao"), "dir", EIXO_DIREITO),
     Botao("options", "options", _na_linha("options"), "dir", "options"),
+    _do_edge("R5", "dir"),
+    _do_edge("R4", "dir"),
     Botao("tp_toque", "touchpad", "Toque", "baixo", None, fixo=True),
     Botao("tp_esq", "touchpad", "Esquerda", "baixo", "touchpad_left_press"),
     Botao("tp_meio", "touchpad", "Meio", "baixo", "touchpad_middle_press"),
@@ -89,7 +99,11 @@ POR_BOTAO: dict[str, Botao] = {x.b: x for x in BOTOES_DA_PAGINA}
 TOQUE = "tp_toque"
 
 PODE_TROCAR: frozenset[str] = frozenset(
-    x.b for x in BOTOES_DA_PAGINA if x.motor in remap.REMAPEAVEIS)
+    x.b for x in BOTOES_DA_PAGINA if x.motor in remap.ORIGENS)
+
+DO_EDGE: frozenset[str] = frozenset(remap.DO_EDGE)
+
+SEM_MUDANCA = "Sem mudança"
 
 OPCOES_DE_CONTROLE: tuple[tuple[str, str, str], ...] = tuple(
     (destino, nomes_dos_botoes.na_grade(destino), peca)
@@ -418,7 +432,7 @@ def _texto_do_valor(par: tuple[str, str] | None, b: str) -> str:
     if b == TOQUE:
         return ROTULO_DA_ACAO[acoes.TOKEN_CURSOR]
     if par is None:
-        return "—"
+        return SEM_MUDANCA if b in DO_EDGE else "—"
     tipo, valor = par
     if tipo == SEQUENCIA:
         return "Sequência"
@@ -456,6 +470,11 @@ def _escolhidos(ctx: Contexto) -> tuple[str, list[dict[str, Any]]]:
     return ativo, [m for m in ctx.mesa if str(m.get("pref") or "") == ativo]
 
 
+def _tem_edge(ctx: Contexto) -> bool:
+    _, itens = _escolhidos(ctx)
+    return any(ctx.por_uniq(str(item.get("uniq") or "")).get("edge") is True for item in itens)
+
+
 def _acesos(ctx: Contexto, itens: list[dict[str, Any]]) -> set[str]:
     acesas: set[str] = set()
     for item in itens:
@@ -464,6 +483,7 @@ def _acesos(ctx: Contexto, itens: list[dict[str, Any]]) -> set[str]:
         lido = entrada.get("inputs")
         apertados = {str(b) for b in ((lido or {}).get("buttons") or ())} \
             if isinstance(lido, dict) else set()
+        acesas |= apertados & DO_EDGE
         for peca in PISCAM:
             if peca in NOME_NO_LEITOR:
                 if NOME_NO_LEITOR[peca] in apertados:
@@ -474,9 +494,9 @@ def _acesos(ctx: Contexto, itens: list[dict[str, Any]]) -> set[str]:
 
 
 def _estado_da_linha(x: Botao, valores: dict[str, tuple[str, str]], botao: str | None,
-                     acesas: set[str]) -> str:
+                     acesas: set[str], *, do_jogo: bool = False) -> str:
     palavras = []
-    if x.b in valores:
+    if x.b in valores or (do_jogo and x.b in DO_EDGE):
         palavras.append("muda")
     if x.b == botao:
         palavras.append("on")
@@ -565,13 +585,15 @@ def _mesa_da_edicao(
 def _linhas(ctx: Contexto, acesas: set[str]) -> dict[str, Any]:
     estado = _estado()
     valores = _valores(ctx, estado)
-    mesa: dict[str, Any] = {}
+    do_jogo = _e_o_jogo(ctx, str(estado["chave"]))
+    mesa: dict[str, Any] = {"mapa-edge": "sim" if _tem_edge(ctx) else ""}
     for x in BOTOES_DA_PAGINA:
         par = valores.get(x.b)
         if x.b == "ps":
             par = _o_ps(ctx, estado, par)
         mesa[f"val-{x.b}"] = _texto_do_valor(par, x.b)
-        mesa[f"estado-{x.b}"] = _estado_da_linha(x, valores, estado["botao"], acesas)
+        mesa[f"estado-{x.b}"] = _estado_da_linha(
+            x, valores, estado["botao"], acesas, do_jogo=do_jogo)
         mesa[f"atual-{x.b}"] = f"{par[0]}:{par[1]}" if par and not x.fixo else ""
     return mesa
 
@@ -648,6 +670,21 @@ def _largar_se_outro_controle(ctx: Contexto, *, no_tique: bool = False) -> None:
         estado["peca"] = peca
         estado["edicoes"] = {}
         estado["seq"] = {}
+    if not _tem_edge(ctx):
+        _largar_o_edge(estado, no_tique=no_tique)
+
+
+def _largar_o_edge(estado: dict[str, Any], *, no_tique: bool) -> None:
+    if estado.get("gravando") in DO_EDGE:
+        if no_tique:
+            _soltar_em_fundo(estado)
+        else:
+            _parar_de_ouvir(estado)
+    if estado["botao"] in DO_EDGE:
+        estado["botao"] = None
+    for b in DO_EDGE:
+        estado["edicoes"].pop(b, None)
+        estado["seq"].pop(b, None)
 
 
 def _repinta(ctx: Contexto) -> dict[str, Any]:
@@ -711,7 +748,7 @@ def _tentativa_de_troca(ctx: Contexto, estado: dict[str, Any], b: str, destino: 
                  if t == "troca" and x != b}
     declarado[POR_BOTAO[b].motor or b] = destino
     try:
-        remap.resolver({k: v for k, v in declarado.items() if k in remap.REMAPEAVEIS})
+        remap.resolver({k: v for k, v in declarado.items() if k in remap.ORIGENS})
     except remap.RemapeamentoRecusadoError as exc:
         raise RuntimeError(a06._frase_da_troca(exc)) from None
 

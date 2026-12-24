@@ -1977,7 +1977,7 @@ def dispatch_gamepad(
         if o_pad_da_peca_muda_repousa(device, getattr(daemon, "_motion_reader", None)):
             return
         buttons_pressed, soltos = _apertos_do_primario(daemon, device, buttons_pressed)
-        do_edge = _os_do_edge(state)
+        do_edge = botoes_do_edge_no_estado(state)
         buttons_pressed = buttons_pressed | do_edge if do_edge else buttons_pressed
         buttons_pressed = com_os_acionadores(
             daemon, primary_identity(daemon), buttons_pressed, device)
@@ -2327,7 +2327,7 @@ _ATRIBUTO_DOS_APERTOS_DO_P1 = "_apertos_vistos_do_p1"
 _OS_DO_EDGE = frozenset(BOTOES_DO_EDGE.values())
 
 
-def _os_do_edge(state: Any) -> frozenset[str]:
+def botoes_do_edge_no_estado(state: Any) -> frozenset[str]:
     apertados = getattr(state, "buttons_pressed", None)
     if not isinstance(apertados, frozenset):
         return frozenset()

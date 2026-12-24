@@ -1739,11 +1739,13 @@ class PyDualSenseController(FilaDaSubida, IController):
         texto = path.decode("utf-8", "replace")
         return texto if texto.startswith("/dev/hidraw") else None
 
-    def botoes_do_edge(self, uniq: str | None = None) -> frozenset[str]:
+    def botoes_do_edge(
+        self, uniq: str | None = None, *, colher: bool = True
+    ) -> frozenset[str]:
         with self._io_lock:
             key = self._primary_key if uniq is None else self._key_for_uniq(uniq)
             handle = self._handles.get(key) if key is not None else None
-        return _botoes_do_edge(handle)
+        return _botoes_do_edge(handle) if colher else _botoes_do_edge_na_mao(handle)
 
     def mudos_pelo_radio(self) -> dict[str, float]:
         agora = time.monotonic()
@@ -6064,6 +6066,13 @@ def _botoes_do_edge(handle: Any) -> frozenset[str]:
     if getattr(handle, "is_edge", False) is not True:
         return frozenset()
     return apertados_desde_a_leitura(handle, BOTOES_DO_EDGE)
+
+
+def _botoes_do_edge_na_mao(handle: Any) -> frozenset[str]:
+    if getattr(handle, "is_edge", False) is not True:
+        return frozenset()
+    estado = getattr(handle, "state", None)
+    return frozenset(n for c, n in BOTOES_DO_EDGE.items() if getattr(estado, c, None) is True)
 
 
 def _botoes_do_estado(handle: Any) -> frozenset[str]:

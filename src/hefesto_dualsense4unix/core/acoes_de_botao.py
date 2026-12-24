@@ -9,6 +9,7 @@ from hefesto_dualsense4unix.core.keyboard_mappings import (
     TOKEN_OPEN_OSK,
     TOKEN_TOGGLE_OSK,
 )
+from hefesto_dualsense4unix.core.remapeamento_de_botao import DO_EDGE
 from hefesto_dualsense4unix.integrations.uinput_mouse import (
     BUTTON_TO_UINPUT,
     DPAD_TO_KEY,
@@ -204,7 +205,8 @@ def tabela_efetiva(
             tabela[botao] = "+".join(ligacao) if ligacao else TOKEN_NADA
     if escolhas:
         tabela.update(
-            {b: a for b, a in sem_o_que_ninguem_faz(escolhas).items() if b in tabela})
+            {b: a for b, a in sem_o_que_ninguem_faz(escolhas).items()
+             if b in tabela or b in DO_EDGE})
     return tabela
 
 

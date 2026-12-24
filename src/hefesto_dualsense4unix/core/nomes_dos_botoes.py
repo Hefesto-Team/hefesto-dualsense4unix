@@ -38,6 +38,12 @@ PECA_DO_BOTAO: dict[str, str] = {
     "touchpad_middle_press": "touchpad",
     "touchpad_right_press": "touchpad",
 }
+PECAS_DO_EDGE: dict[str, tuple[str, str, str]] = {
+    "traseira_esquerda": ("Traseira esquerda", "Traseira E", "edge_traseira"),
+    "traseira_direita": ("Traseira direita", "Traseira D", "edge_traseira"),
+    "fn_esquerdo": ("Fn esquerdo", "Fn E", "edge_fn"),
+    "fn_direito": ("Fn direito", "Fn D", "edge_fn"),
+}
 DO_EIXO = frozenset({"l3_direcao", "r3_direcao"})
 DO_CLIQUE_DO_ANALOGICO = frozenset({"l3", "r3"})
 
@@ -69,6 +75,8 @@ def _sufixo(botao: str) -> str:
 
 
 def nome(botao: str) -> str:
+    if botao in PECAS_DO_EDGE:
+        return PECAS_DO_EDGE[botao][0]
     peca = PECA_DO_BOTAO.get(botao)
     if peca is None or peca not in pecas():
         return botao
@@ -81,6 +89,8 @@ def nome(botao: str) -> str:
 
 
 def na_linha(botao: str) -> str:
+    if botao in PECAS_DO_EDGE:
+        return PECAS_DO_EDGE[botao][1]
     peca = PECA_DO_BOTAO.get(botao)
     if peca is None or peca not in pecas():
         return botao
@@ -91,6 +101,8 @@ def na_linha(botao: str) -> str:
 
 
 def na_grade(botao: str) -> str:
+    if botao in PECAS_DO_EDGE:
+        return PECAS_DO_EDGE[botao][1]
     peca = PECA_DO_BOTAO.get(botao)
     if peca is None or peca not in pecas():
         return botao

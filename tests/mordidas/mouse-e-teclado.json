@@ -177,6 +177,27 @@
    "de": "        lambda: dono is not None and o_acessivel_e_da(f\"{PREFIXO_DA_EXTENSAO}{dono}\"))\n",
    "para": "        lambda: False)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a peça do Edge do primeiro controle chega ao teclado e ao mouse",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "    botoes = botoes | botoes_do_edge_no_estado(estado)\n",
+   "para": "    botoes = frozenset(botoes)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a peça do Edge dos outros controles chega ao teclado e ao mouse",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "botoes = botoes | _botoes_do_edge_de(daemon, uniq)",
+   "para": "botoes = frozenset(botoes)",
+   "antigos": []
+  },
+  {
+   "o_que": "a escolha da peça do Edge entra na tabela do computador",
+   "arquivo": "src/hefesto_dualsense4unix/core/acoes_de_botao.py",
+   "de": "if b in tabela or b in DO_EDGE})",
+   "para": "if b in tabela})",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

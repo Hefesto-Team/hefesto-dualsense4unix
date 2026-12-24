@@ -6707,6 +6707,30 @@ async def test_a_linha_sem_wasd_nao_abre_teclado_nem_digita(
     assert not saiu, saiu
 
 
+@pytest.mark.parametrize("dono", [1, 2, 3, 4])
+def test_a_peca_do_edge_digita_e_clica_no_computador_pela_mao_do_dono(
+    monkeypatch: pytest.MonkeyPatch, dono: int,
+) -> None:
+    from hefesto_dualsense4unix.daemon.lifecycle import _as_maos_do_primario
+
+    nas_maos = frozenset({"traseira_esquerda", "fn_direito"})
+    uniqs = {n: f"aabbcc00000{n}" for n in (2, 3, 4)}
+    monkeypatch.setattr("hefesto_dualsense4unix.daemon.subsystems.poll.gatilhos_de_cada_controle",
+                        lambda _d: {u: (frozenset[str](), 0, 0) for u in uniqs.values()})
+    daemon: Any = types.SimpleNamespace(
+        config=types.SimpleNamespace(mouse_emulation_enabled=True), store=None,
+        controller=types.SimpleNamespace(botoes_do_edge=lambda u, colher=True: (
+            nas_maos if u == uniqs.get(dono) else frozenset())))
+    estado = _estado(buttons_pressed=nas_maos if dono == 1 else frozenset())
+    botoes, *_ = _as_maos_do_primario(daemon, frozenset(), estado)
+    maos = sub_mouse.ler_as_maos(daemon, estado, botoes)
+    assert [m.botoes for m in maos] == [nas_maos if n == dono else frozenset() for n in (1, 2, 3, 4)]
+    do_mouse, do_teclado, sem_dono = acoes.resolver(
+        {"traseira_esquerda": "KEY_SPACE", "fn_direito": "BTN_LEFT"})
+    assert do_teclado["traseira_esquerda"] == ("KEY_SPACE",) and do_mouse["fn_direito"] == "BTN_LEFT"
+    assert not nas_maos & set(sem_dono) and not nas_maos & set(acoes.padrao())
+
+
 def test_o_dispatch_mouse_nao_atende_mais_as_teclas_do_analogico(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

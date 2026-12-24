@@ -71,6 +71,48 @@
       "antigos": [
         "tests/unit/test_a_06_a_recusa_diz_o_motivo_e_o_clique_anda.py"
       ]
+    },
+    {
+      "o_que": "a linha da peça do Edge entra só com um Edge no controle do momento",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle.py",
+      "de": "{\"mapa-edge\": \"sim\" if _tem_edge(ctx) else \"\"}",
+      "para": "{\"mapa-edge\": \"sim\"}",
+      "antigos": []
+    },
+    {
+      "o_que": "a linha da peça do Edge nasce escondida",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mapa.py",
+      "de": ".mc-mapa:not([data-edge=\"sim\"]) .do-edge{display:none}",
+      "para": ".mc-mapa .do-edge{}",
+      "antigos": []
+    },
+    {
+      "o_que": "o Voltar ao padrão sem Edge não apaga a escolha de quem tem",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle.py",
+      "de": "        estado[\"edicoes\"].pop(b, None)\n",
+      "para": "        pass\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a peça do Edge é origem do atalho e se guarda no perfil",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+      "de": "if botao not in BOTOES and botao not in DO_EDGE:",
+      "para": "if botao not in BOTOES:",
+      "antigos": []
+    },
+    {
+      "o_que": "o estado do serviço lê a peça do Edge sem gastar o aperto",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "ler(uniq, colher=False)",
+      "para": "ler(uniq)",
+      "antigos": []
+    },
+    {
+      "o_que": "a peça do Edge dispara a sequência",
+      "arquivo": "src/hefesto_dualsense4unix/core/ativacao_de_botao.py",
+      "de": "*(b for b in sequencia if b not in DO_EDGE),",
+      "para": "*sequencia,",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

@@ -541,6 +541,20 @@
    "de": "cpu_to_le16(0x0111),",
    "para": "cpu_to_le16(0x0101),",
    "antigos": []
+  },
+  {
+   "o_que": "a peça do Edge troca sem disputar o destino com outra peça",
+   "arquivo": "src/hefesto_dualsense4unix/core/remapeamento_de_botao.py",
+   "de": "        if origem in DO_EDGE:\n            continue\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o serviço aceita a peça do Edge como origem do atalho",
+   "arquivo": "src/hefesto_dualsense4unix/core/remapeamento_de_botao.py",
+   "de": "if o not in conhecidos and o not in DO_EDGE}",
+   "para": "if o not in conhecidos}",
+   "antigos": []
   }
  ],
  "nao_mordem": [

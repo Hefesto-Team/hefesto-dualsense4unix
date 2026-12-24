@@ -176,3 +176,159 @@ def test_o_clique_do_touchpad_mostra_so_o_ponto_da_sua_posicao() -> None:
         pontos = [float(c) for c in re.findall(r'<circle[^>]*\scx="([\d.]+)"', simbolo)]
         assert pontos == [x] and "<rect" not in simbolo, (
             f"a Experimental desenha {motores[i]} com os pontos {pontos}, e só o {x} é dele")
+
+
+PECAS_DO_EDGE = {"traseira_esquerda": "troca:cross", "fn_esquerdo": "troca:circle",
+                 "traseira_direita": "acao:KEY_SPACE", "fn_direito": "acao:BTN_LEFT"}
+
+
+@pytest.fixture
+def mapa():
+    from pacotes import a13_mapa_do_controle as a13
+
+    a13._largar()
+    yield a13
+    a13._largar()
+
+
+def _mesa_com_um_edge(dono: int, escolhido: int, apertados: tuple[str, ...] = ()):
+    from pacotes import Contexto
+
+    vias = ("usb", "bt", "bt", "usb")
+    controles = [{"uniq": f"aa:bb:cc:00:00:0{n}", "player": n, "connected": True,
+                  "transport": vias[n - 1], "is_primary": n == 1, "edge": n == dono,
+                  "inputs": {"buttons": list(apertados)}, "audio": {}, "speaker": {}}
+                 for n in JOGADORES]
+    mesa = [{"pref": f"p{n}", "jogador": n, "uniq": c["uniq"], "nome": "Régua",
+             "via": "USB" if vias[n - 1] == "usb" else "BT", "cor": "white",
+             "mascara": "DualSense", "alvo": n == escolhido}
+            for n, c in zip(JOGADORES, controles, strict=True)]
+    return Contexto(state={"active_profile": "Jogo", "controllers": controles}, mesa=mesa,
+                    conectados=controles)
+
+
+def _escolher_o_controle(a13, monkeypatch, ctx, n: int) -> None:
+    monkeypatch.setattr(a13, "_escolhidos", lambda c: (f"p{n}", [c.mesa[n - 1]]))
+
+
+@pytest.mark.parametrize("dono", JOGADORES)
+def test_as_pecas_do_edge_entram_e_saem_com_o_controle_escolhido(mapa, monkeypatch, dono: int) -> None:
+    for escolhido in (*JOGADORES, dono):
+        ctx = _mesa_com_um_edge(dono, escolhido, ("fn_direito",) if escolhido == dono else ())
+        _escolher_o_controle(mapa, monkeypatch, ctx, escolhido)
+        linhas = mapa.pacote(ctx)["mesa"]
+        assert linhas["mapa-edge"] == ("sim" if escolhido == dono else ""), (dono, escolhido)
+        assert [linhas[f"val-{b}"] for b in PECAS_DO_EDGE] == [mapa.SEM_MUDANCA] * 4
+        assert "pisca" in linhas["estado-fn_direito"].split() or escolhido != dono
+        assert "pisca" not in linhas["estado-fn_esquerdo"].split()
+
+
+def test_as_linhas_do_edge_fecham_as_colunas_e_nascem_escondidas(mapa) -> None:
+    import re
+
+    from hefesto_dualsense4unix.core.evdev_reader import BOTOES_DO_EDGE
+    from hefesto_dualsense4unix.core.nomes_dos_botoes import PECAS_DO_EDGE as NOMES
+    from hefesto_dualsense4unix.core.remapeamento_de_botao import REMAPEAVEIS
+    from hefesto_dualsense4unix.interface import onde
+
+    assert set(NOMES) == set(BOTOES_DO_EDGE.values()) == set(PECAS_DO_EDGE)
+    assert set(NOMES).isdisjoint(REMAPEAVEIS)
+    doc = onde.pagina("mapa-do-controle.html", publicado=True).read_text(encoding="utf-8")
+    ordem = re.findall(r'<button class="b2 [^"]*" data-b="(\w+)"', doc)
+    assert ordem[ordem.index("create"):][:3] == ["create", "traseira_esquerda", "fn_esquerdo"]
+    assert ordem[ordem.index("options"):][:3] == ["options", "traseira_direita", "fn_direito"]
+    do_edge = re.findall(r'<button class="b2 [^"]* do-edge" data-b="(\w+)".*?</button>', doc, re.S)
+    assert set(do_edge) == set(PECAS_DO_EDGE)
+    assert '.mc-mapa:not([data-edge="sim"]) .do-edge{display:none}' in doc
+    assert 'data-hef-atributo="data-edge" data-edge=""' in doc
+
+
+def test_guardar_padrao_e_cancelar_valem_para_as_pecas_do_edge(mapa, monkeypatch) -> None:
+    from unittest.mock import MagicMock
+
+    from hefesto_dualsense4unix.profiles import loader
+    from hefesto_dualsense4unix.profiles.schema import Profile
+
+    loader.save_profile(Profile.model_validate({"name": "Jogo", "match": {"type": "manual"}}))
+    ctx, ponte = _mesa_com_um_edge(2, 2), MagicMock()
+    ponte.resultado.return_value = {"status": "ok"}
+
+    def abrir(tela, n: int) -> None:
+        mapa._largar()
+        _escolher_o_controle(mapa, monkeypatch, tela, n)
+        mapa.pacote(tela)
+
+    def escolher() -> None:
+        for b, v in PECAS_DO_EDGE.items():
+            mapa.mapa_botao(ctx, {"b": b}, ponte)
+            mapa.mapa_escolher(ctx, {"v": v}, ponte)
+
+    def a_vista() -> list[str]:
+        return [mapa.pacote(ctx)["mesa"][f"val-{b}"] for b in PECAS_DO_EDGE]
+
+    abrir(ctx, 2)
+    escolher()
+    assert mapa.SEM_MUDANCA not in a_vista()
+    mapa.mapa_cancelar(ctx, {}, ponte)
+    abrir(ctx, 2)
+    assert a_vista() == [mapa.SEM_MUDANCA] * 4
+    escolher()
+    mapa.mapa_guardar(ctx, {}, ponte)
+    guardado = loader.load_profile("Jogo")
+    trocas = {**(guardado.remapeamento or {}), **(guardado.button_actions or {})}
+    for secao in (guardado.controllers or {}).values():
+        trocas |= {**(getattr(secao, "remapeamento", None) or {})}
+    assert trocas == {b: v.split(":")[1] for b, v in PECAS_DO_EDGE.items()}
+
+    sem = _mesa_com_um_edge(2, 1)
+    abrir(sem, 1)
+    mapa.mapa_padrao(sem, {}, ponte)
+    with pytest.raises(RuntimeError, match="não havia o que guardar"):
+        mapa.mapa_guardar(sem, {}, ponte)
+    assert loader.load_profile("Jogo").button_actions == guardado.button_actions
+
+    abrir(ctx, 2)
+    mapa.mapa_padrao(ctx, {}, ponte)
+    mapa.mapa_guardar(ctx, {}, ponte)
+    assert not loader.load_profile("Jogo").button_actions
+    assert a_vista() == [mapa.SEM_MUDANCA] * 4
+
+
+def test_a_peca_do_edge_dispara_a_sequencia_e_nunca_e_destino() -> None:
+    from types import SimpleNamespace
+
+    from hefesto_dualsense4unix.core import ativacao_de_botao as ab
+    from hefesto_dualsense4unix.core import remapeamento_de_botao as remap
+    from hefesto_dualsense4unix.profiles.schema import ProfileAtivacaoConfig
+
+    for peca in PECAS_DO_EDGE:
+        store = SimpleNamespace()
+        ab.definir_ativo(store, ab.montar(ProfileAtivacaoConfig.model_validate(
+            {"sequencia": {peca: {"passos": [{"botao": "cross", "ms": 0}]}}})))
+        saida = ab.traduzir(store, "aabbcc000001", frozenset({peca}), 0, 0, 10.0)[0]
+        assert "cross" in saida and peca not in saida
+        with pytest.raises(remap.RemapeamentoRecusadoError):
+            remap.resolver({"cross": peca})
+
+
+def test_o_estado_do_servico_diz_a_peca_do_edge_na_mao_sem_colher_o_aperto() -> None:
+    from types import SimpleNamespace
+
+    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+
+    pedidos: list[tuple[str, bool]] = []
+
+    def ler(uniq: str, *, colher: bool = True) -> frozenset[str]:
+        pedidos.append((uniq, colher))
+        return frozenset({"traseira_direita"})
+
+    servico = SimpleNamespace(controller=SimpleNamespace(botoes_do_edge=ler))
+    for n in JOGADORES:
+        for edge in (True, False):
+            pedidos.clear()
+            uniq = f"aa:bb:cc:00:00:0{n}"
+            entrada = {"uniq": uniq, "edge": edge, "inputs": {"buttons": ["cross"], "lx": 9}}
+            IpcHandlersMixin._com_as_pecas_do_edge(servico, entrada, uniq)
+            assert entrada["inputs"] == {
+                "buttons": ["cross", *(["traseira_direita"] if edge else [])], "lx": 9}
+            assert pedidos == ([(uniq, False)] if edge else [])

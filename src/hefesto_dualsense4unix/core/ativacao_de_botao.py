@@ -6,6 +6,7 @@ from types import MappingProxyType
 from typing import Any, Final
 
 from hefesto_dualsense4unix.core.remapeamento_de_botao import (
+    DO_EDGE,
     FORCA_CHEIA,
     GATILHOS,
     REMAPEAVEIS,
@@ -116,7 +117,8 @@ def recusar(
     sequencia = sequencia or {}
     passos_da = {b: [p for p, _ in passos_de(v)] for b, v in sequencia.items()}
     nomes = [*alternar, *repetir, *longo, *longo.values(), *duplo, *duplo.values(), *travar,
-             *sequencia, *(p for lista in passos_da.values() for p in lista)]
+             *(b for b in sequencia if b not in DO_EDGE),
+             *(p for lista in passos_da.values() for p in lista)]
     fora = sorted({n for n in nomes if n not in conhecidos})
     if fora:
         return f"botão que o modo não alcança: {', '.join(fora)}"

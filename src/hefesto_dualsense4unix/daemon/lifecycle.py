@@ -52,6 +52,7 @@ from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
     OrigemEmulacao,
     ancorar_o_p1_no_aparelho,
     andar_os_acionadores,
+    botoes_do_edge_no_estado,
     depois_do_p1,
     fechar_o_p1_que_nasceu,
     primary_identity,
@@ -3617,7 +3618,8 @@ class Daemon:
                         botoes_para_o_teclado,
                     )
 
-                    self._prime_keyboard_emulation(botoes_para_o_teclado(self, buttons_pressed))
+                    self._prime_keyboard_emulation(botoes_para_o_teclado(
+                        self, buttons_pressed | botoes_do_edge_no_estado(state)))
                 previous_buttons = current_buttons
                 self.store.bump("input.settling.tick")
                 from hefesto_dualsense4unix.mods.porta import topicos_de_todo_controle_no_servico
@@ -4835,6 +4837,7 @@ def _volta_do_aperto(daemon: Any) -> None:
 def _as_maos_do_primario(
     daemon: Any, botoes: frozenset[str], estado: Any,
 ) -> tuple[frozenset[str], int, int]:
+    botoes = botoes | botoes_do_edge_no_estado(estado)
     emu, l2, r2 = botoes, estado.l2_raw, estado.r2_raw
     gerente = getattr(daemon, "_hotkey_manager", None)
     if gerente is not None:

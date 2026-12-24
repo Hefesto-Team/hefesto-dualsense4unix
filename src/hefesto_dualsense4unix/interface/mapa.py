@@ -585,6 +585,7 @@ CSS_TELA = """
   .b2{display:grid;grid-template-columns:24px 74px minmax(0,1fr);align-items:center;gap:8px;height:37px;padding:0 10px;
     border-radius:8px;border:1px solid var(--border-sutil);background:var(--panel);color:var(--fg);font:12px var(--f);
     cursor:pointer;text-align:left}
+  .mc-mapa:not([data-edge="sim"]) .do-edge{display:none}
   .b2:hover{border-color:var(--comment)}
   .b2-gl{display:flex;align-items:center;justify-content:center;color:var(--texto-suave)}
   .b2-gl svg{width:18px;height:18px}
@@ -784,6 +785,8 @@ JS = r"""
   $$('.b2[data-destino]').forEach(b => olho.observe(b, {attributes: true, attributeFilter: ['data-estado'], attributeOldValue: true}));
 
   $$('.b2').forEach(b => b.addEventListener('click', () => abre(b)));
+  new MutationObserver(() => { if (!pop.hidden && linha && !linha.offsetParent) fecha(); })
+    .observe($('.mc-mapa'), {attributes: true, attributeFilter: ['data-edge']});
   $$('.alvo').forEach(a => a.addEventListener('click', () => {
     const peca = [...a.classList].find(c => c.startsWith('a-'));
     const b = peca && $(`.b2.item-${peca.slice(2)}`);
@@ -860,21 +863,24 @@ def _chips_de_exemplo():
 def _linha_da_tela(x, pecas, valores, escolhida):
     from pacotes import a13_mapa_do_controle as a13
 
+    from hefesto_dualsense4unix.core import nomes_dos_botoes, remapeamento_de_botao
     from monta import REGIAO_DO_CLIQUE_DO_TOUCHPAD, so_o_ponto
 
-    g = glifo(pecas[x.peca]["glifo"], tam=18) if pecas[x.peca]["glifo"] != "-" else ""
+    do_edge = nomes_dos_botoes.PECAS_DO_EDGE.get(x.b)
+    desenho = do_edge[2] if do_edge else pecas[x.peca]["glifo"]
+    g = glifo(desenho, tam=18) if desenho != "-" else ""
     if x.motor in REGIAO_DO_CLIQUE_DO_TOUCHPAD:
         g = so_o_ponto(g, REGIAO_DO_CLIQUE_DO_TOUCHPAD[x.motor])
     par = valores.get(x.b)
     palavras = (["muda"] if par else []) + (["on"] if x.b == escolhida else [])
     fisico = x.b in a13.PODE_TROCAR
     fixo = ' data-fixo="sim"' if x.fixo else ""
-    destino = f' data-destino="{x.motor}"' if fisico else ""
+    destino = f' data-destino="{x.motor}"' if x.motor in remapeamento_de_botao.REMAPEAVEIS else ""
     dica = {"ps": "Os gestos do PS ficam na aba Navegação",
             "tp_toque": "O toque no touchpad move o cursor; não se troca aqui"}.get(x.b)
     dica = f' data-dica="{dica}"' if dica else ""
     return (
-        f'<button class="b2 item-{x.peca}" data-b="{x.b}" data-gesto="mapa-botao"'
+        f'<button class="b2 item-{x.peca}{" do-edge" if do_edge else ""}" data-b="{x.b}" data-gesto="mapa-botao"'
         f'{fixo}{destino}{dica} data-troca="{"sim" if fisico else "não"}"'
         f' data-campo="estado-{x.b}" data-hef-alvo="atributo" data-hef-atributo="data-estado"'
         f' data-estado="{" ".join(palavras)}">'
@@ -979,7 +985,7 @@ def main():
 <meta charset="utf-8">
 <title>Hefesto — o mapa do controle</title>
 <style>{CSS_BASE}{monta.css_do_desenho_em_contorno(".mc .ds")}{caixa_da_janela.moldura()}{CSS_TELA}
-{css_das_pecas(sorted({x.peca for x in a13.BOTOES_DA_PAGINA}), pecas_sem_tinta(ds))}
+{css_das_pecas(sorted({x.peca for x in a13.BOTOES_DA_PAGINA if x.peca in pecas}), pecas_sem_tinta(ds))}
 </style>
 </head>
 <body>
@@ -1004,7 +1010,7 @@ def main():
     <select id="modelo" class="campo2" data-dica="Mostra o desenho em outro modelo de controle">{_opcoes_de_modelo()}</select>
     </span>
   </div>
-  <div class="mapa mc-mapa">
+  <div class="mapa mc-mapa" data-campo="mapa-edge" data-hef-alvo="atributo" data-hef-atributo="data-edge" data-edge="">
     <div class="mc-lado">
 {coluna("esq")}
     </div>

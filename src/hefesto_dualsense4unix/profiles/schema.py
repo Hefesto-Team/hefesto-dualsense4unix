@@ -1424,12 +1424,13 @@ class Profile(BaseModel):
         if value is None:
             return value
         from hefesto_dualsense4unix.core.acoes_de_botao import ACOES, BOTOES
+        from hefesto_dualsense4unix.core.remapeamento_de_botao import DO_EDGE
 
         for botao, acao in value.items():
-            if botao not in BOTOES:
+            if botao not in BOTOES and botao not in DO_EDGE:
                 raise ValueError(
                     f"button_actions: {botao!r} não é um dos botões da tela. "
-                    f"Os que existem: {', '.join(BOTOES)}"
+                    f"Os que existem: {', '.join((*BOTOES, *DO_EDGE))}"
                 )
             if not isinstance(acao, str) or not (
                 acao in ACOES or _e_combinacao_de_teclas(acao)

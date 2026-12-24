@@ -4,6 +4,8 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final, cast
 
+from hefesto_dualsense4unix.core.evdev_reader import BOTOES_DO_EDGE
+
 BOTAO_PS: Final = "ps"
 
 GATILHOS: Final[Mapping[str, str]] = MappingProxyType({"l2": "l2_btn", "r2": "r2_btn"})
@@ -18,6 +20,10 @@ REMAPEAVEIS: Final[tuple[str, ...]] = (
     "dpad_up", "dpad_down", "dpad_left", "dpad_right",
     "options", "create",
 )
+
+DO_EDGE: Final[tuple[str, ...]] = tuple(BOTOES_DO_EDGE.values())
+
+ORIGENS: Final[tuple[str, ...]] = (*REMAPEAVEIS, *DO_EDGE)
 
 DESTINO_TOUCHPAD: Final = "touchpad"
 
@@ -50,9 +56,9 @@ class RemapeamentoRecusadoError(ValueError):
 
 def _ordem(botao: str) -> int:
     try:
-        return REMAPEAVEIS.index(botao)
+        return ORIGENS.index(botao)
     except ValueError:
-        return len(REMAPEAVEIS)
+        return len(ORIGENS)
 
 
 def resolver(declarado: Mapping[str, str] | None) -> dict[str, str]:
@@ -62,8 +68,8 @@ def resolver(declarado: Mapping[str, str] | None) -> dict[str, str]:
 
     conhecidos = set(BOTOES) | {DESTINO_TOUCHPAD}
     limpo = {str(o): str(d) for o, d in declarado.items() if o != d}
-    desconhecidos = sorted({x for par in limpo.items() for x in par
-                            if x not in conhecidos})
+    desconhecidos = sorted({o for o in limpo if o not in conhecidos and o not in DO_EDGE}
+                           | {d for d in limpo.values() if d not in conhecidos})
     if desconhecidos or any(o == DESTINO_TOUCHPAD for o in limpo):
         raise RemapeamentoRecusadoError(
             MOTIVO_DESCONHECIDO,
@@ -76,6 +82,8 @@ def resolver(declarado: Mapping[str, str] | None) -> dict[str, str]:
         raise RemapeamentoRecusadoError(MOTIVO_FORA, tuple(sorted(fora, key=_ordem)))
     por_destino: dict[str, list[str]] = {}
     for origem, destino in limpo.items():
+        if origem in DO_EDGE:
+            continue
         por_destino.setdefault(destino, []).append(origem)
     for destino in sorted(por_destino, key=_ordem):
         origens = por_destino[destino]
@@ -90,7 +98,7 @@ def resolver_da_peca(declarado: Mapping[str, str] | None) -> dict[str, str]:
         return {}
     from hefesto_dualsense4unix.core.acoes_de_botao import BOTOES
 
-    conhecidos = set(BOTOES)
+    conhecidos = {*BOTOES, *DO_EDGE}
     cancela = {str(o): str(d) for o, d in declarado.items() if o == d}
     desconhecidos = sorted(o for o in cancela if o not in conhecidos)
     if desconhecidos:
@@ -180,6 +188,7 @@ def alguma(dono: object) -> bool:
 __all__ = [
     "BOTAO_PS",
     "DESTINO_TOUCHPAD",
+    "DO_EDGE",
     "FORA_DO_ALCANCE",
     "FORCA_CHEIA",
     "GATILHOS",
@@ -187,6 +196,7 @@ __all__ = [
     "MOTIVO_DESCONHECIDO",
     "MOTIVO_FORA",
     "MOTIVO_PS",
+    "ORIGENS",
     "REMAPEAVEIS",
     "RemapeamentoRecusadoError",
     "alguma",

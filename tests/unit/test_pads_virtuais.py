@@ -11483,6 +11483,51 @@ def test_o_edge_do_p2_ao_p4_nao_poe_bit_do_edge_no_pad_comum(mascara, radio, faz
 
 
 @pytest.mark.usefixtures("_so_o_caminho_do_botao")
+@pytest.mark.parametrize("radio", [False, True], ids=["cabo", "radio"])
+@pytest.mark.parametrize("modo", ["dualsense", "xbox", "nintendo"])
+@pytest.mark.parametrize("dono", [1, 2, 3, 4])
+def test_a_peca_do_edge_sai_pelo_pad_no_destino_escolhido_e_so_no_dono(dono, modo, radio, fazer_uhid):
+    from hefesto_dualsense4unix.core import remapeamento_de_botao as remap
+
+    pads, saidas = {}, {}
+    for n in range(1, 5):
+        if modo == "dualsense":
+            pads[n], saidas[n] = fazer_uhid(n)
+        else:
+            pads[n], saidas[n] = _pad_v4(modo)
+    uniqs = {n: f"aabbcc00000{n}" for n in range(1, 5)}
+
+    def cruz(n: int) -> bool:
+        if modo == "dualsense":
+            return bool(saidas[n]) and bool(saidas[n][-1][8] & 0x20)
+        return ecodes.BTN_SOUTH in saidas[n].teclas
+
+    for bit, peca in NOMES.items():
+        backend = _backend(_edge(bit if dono == 1 else 0, radio=radio, edge=dono == 1), evdev=False)
+        for n in (2, 3, 4):
+            backend._handles[uniqs[n]] = _edge(
+                bit if dono == n else 0, radio=radio is (n != 3), edge=dono == n)
+        daemon = _daemon_do_p1_v23(pads[1], backend)
+        remap.definir_ativo(daemon.store, remap.resolver(dict.fromkeys(NOMES.values(), "cross")))
+        gerente = co.CoopManager.__new__(co.CoopManager)
+        gerente._daemon = daemon
+        gerente._players = {
+            uniqs[n]: co._SecondaryPlayer(
+                identity=uniqs[n], evdev_path=f"/dev/input/event-do-p{n}",
+                reader=EvdevReader(device_path=Path(f"/nao/existe/event-do-p{n}")),
+                player_index=n, vpad=cast(Any, pads[n]))
+            for n in (2, 3, 4)}
+        gp.dispatch_gamepad(cast(Any, daemon), backend.read_state(), frozenset())
+        gerente.forward_all()
+        assert [n for n in range(1, 5) if cruz(n)] == [dono], (peca, modo)
+        solto = (backend._ds if dono == 1 else backend._handles[uniqs[dono]]).state
+        solto.L4 = solto.R4 = solto.L5 = solto.R5 = False
+        gp.dispatch_gamepad(cast(Any, daemon), backend.read_state(), frozenset())
+        gerente.forward_all()
+        assert not cruz(dono), (peca, modo)
+
+
+@pytest.mark.usefixtures("_so_o_caminho_do_botao")
 def test_o_controle_de_fora_nao_pergunta_pelo_edge():
     perguntas: list[str | None] = []
 

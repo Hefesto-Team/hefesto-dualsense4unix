@@ -273,6 +273,17 @@ def ler_as_maos(
     return (primeira, *_maos_dos_outros(daemon))
 
 
+def _botoes_do_edge_de(daemon: Any, uniq: str) -> frozenset[str]:
+    ler = getattr(getattr(daemon, "controller", None), "botoes_do_edge", None)
+    if not callable(ler):
+        return frozenset()
+    try:
+        return frozenset(ler(uniq, colher=getattr(daemon, "_gamepad_device", None) is None))
+    except Exception as exc:
+        logger.debug("botoes_do_edge_sem_leitura", err=str(exc))
+        return frozenset()
+
+
 def _maos_dos_outros(daemon: Any) -> list[Mao]:
     from hefesto_dualsense4unix.daemon.subsystems.gamepad import sem_o_eixo_do_gesto
     from hefesto_dualsense4unix.daemon.subsystems.poll import gatilhos_de_cada_controle
@@ -285,6 +296,7 @@ def _maos_dos_outros(daemon: Any) -> list[Mao]:
         eixos = _eixos_dos_outros(daemon, outros) if outros else {}
         parado = (acoes.CENTRO_DO_ANALOGICO,) * 4
         for uniq, (botoes, l2, r2) in outros.items():
+            botoes = botoes | _botoes_do_edge_de(daemon, uniq)
             cru = botoes
             if gerente is not None:
                 botoes = botoes - gerente.combo_buttons_active(cru, de=uniq, gatilhos=(l2, r2))
