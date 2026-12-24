@@ -102,9 +102,9 @@
     },
     {
       "o_que": "o estado do serviço lê a peça do Edge sem gastar o aperto",
-      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-      "de": "ler(uniq, colher=False)",
-      "para": "ler(uniq)",
+      "arquivo": "src/hefesto_dualsense4unix/core/pecas_do_edge.py",
+      "de": "de(controle, uniq, colher=False)",
+      "para": "de(controle, uniq, colher=True)",
       "antigos": []
     },
     {
@@ -112,6 +112,13 @@
       "arquivo": "src/hefesto_dualsense4unix/core/ativacao_de_botao.py",
       "de": "*(b for b in sequencia if b not in DO_EDGE),",
       "para": "*sequencia,",
+      "antigos": []
+    },
+    {
+      "o_que": "o estado do serviço diz a peça do Edge na mão",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "                pecas_do_edge.juntar_ao_estado(entry, self.controller, uniq)\n",
+      "para": "                pass\n",
       "antigos": []
     }
   ],

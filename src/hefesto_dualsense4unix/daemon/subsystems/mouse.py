@@ -5,7 +5,12 @@ import time
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from hefesto_dualsense4unix.core import acessivel, ativacao_de_botao, filtro_de_botao
+from hefesto_dualsense4unix.core import (
+    acessivel,
+    ativacao_de_botao,
+    filtro_de_botao,
+    pecas_do_edge,
+)
 from hefesto_dualsense4unix.core import acoes_de_botao as acoes
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -273,17 +278,6 @@ def ler_as_maos(
     return (primeira, *_maos_dos_outros(daemon))
 
 
-def _botoes_do_edge_de(daemon: Any, uniq: str) -> frozenset[str]:
-    ler = getattr(getattr(daemon, "controller", None), "botoes_do_edge", None)
-    if not callable(ler):
-        return frozenset()
-    try:
-        return frozenset(ler(uniq, colher=getattr(daemon, "_gamepad_device", None) is None))
-    except Exception as exc:
-        logger.debug("botoes_do_edge_sem_leitura", err=str(exc))
-        return frozenset()
-
-
 def _maos_dos_outros(daemon: Any) -> list[Mao]:
     from hefesto_dualsense4unix.daemon.subsystems.gamepad import sem_o_eixo_do_gesto
     from hefesto_dualsense4unix.daemon.subsystems.poll import gatilhos_de_cada_controle
@@ -295,8 +289,10 @@ def _maos_dos_outros(daemon: Any) -> list[Mao]:
         outros = gatilhos_de_cada_controle(daemon)
         eixos = _eixos_dos_outros(daemon, outros) if outros else {}
         parado = (acoes.CENTRO_DO_ANALOGICO,) * 4
+        controle = getattr(daemon, "controller", None)
+        sem_pad = getattr(daemon, "_gamepad_device", None) is None
         for uniq, (botoes, l2, r2) in outros.items():
-            botoes = botoes | _botoes_do_edge_de(daemon, uniq)
+            botoes = botoes | pecas_do_edge.de(controle, uniq, colher=sem_pad)
             cru = botoes
             if gerente is not None:
                 botoes = botoes - gerente.combo_buttons_active(cru, de=uniq, gatilhos=(l2, r2))

@@ -188,7 +188,7 @@
   {
    "o_que": "a peça do Edge dos outros controles chega ao teclado e ao mouse",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
-   "de": "botoes = botoes | _botoes_do_edge_de(daemon, uniq)",
+   "de": "botoes = botoes | pecas_do_edge.de(controle, uniq, colher=sem_pad)",
    "para": "botoes = frozenset(botoes)",
    "antigos": []
   },

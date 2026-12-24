@@ -311,10 +311,11 @@ def test_a_peca_do_edge_dispara_a_sequencia_e_nunca_e_destino() -> None:
             remap.resolver({"cross": peca})
 
 
-def test_o_estado_do_servico_diz_a_peca_do_edge_na_mao_sem_colher_o_aperto() -> None:
+def test_o_estado_do_servico_diz_a_peca_do_edge_na_mao_sem_colher_o_aperto(tmp_path) -> None:
     from types import SimpleNamespace
 
-    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+    from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
+    from hefesto_dualsense4unix.daemon.state_store import StateStore
 
     pedidos: list[tuple[str, bool]] = []
 
@@ -322,13 +323,17 @@ def test_o_estado_do_servico_diz_a_peca_do_edge_na_mao_sem_colher_o_aperto() -> 
         pedidos.append((uniq, colher))
         return frozenset({"traseira_direita"})
 
-    servico = SimpleNamespace(controller=SimpleNamespace(botoes_do_edge=ler))
-    for n in JOGADORES:
-        for edge in (True, False):
-            pedidos.clear()
-            uniq = f"aa:bb:cc:00:00:0{n}"
-            entrada = {"uniq": uniq, "edge": edge, "inputs": {"buttons": ["cross"], "lx": 9}}
-            IpcHandlersMixin._com_as_pecas_do_edge(servico, entrada, uniq)
-            assert entrada["inputs"] == {
-                "buttons": ["cross", *(["traseira_direita"] if edge else [])], "lx": 9}
-            assert pedidos == ([(uniq, False)] if edge else [])
+    uniqs = {n: f"aa:bb:cc:00:00:0{n}" for n in JOGADORES}
+    servidor = IpcServer(controller=SimpleNamespace(botoes_do_edge=ler), store=StateStore(),
+                         profile_manager=None, socket_path=tmp_path / "nao-abre.sock")
+    servidor._coop_live_snapshots = lambda: dict.fromkeys(uniqs.values())
+    servidor._inputs_from_snapshot = lambda _s: {"buttons": ["cross"], "lx": 9}
+    servidor._merge_sensores = lambda *_a, **_k: None
+    for dono in JOGADORES:
+        pedidos.clear()
+        controles = [{"uniq": u, "connected": True, "edge": n == dono} for n, u in uniqs.items()]
+        servidor._enrich_controllers_per_controller(controles, None)
+        assert [c["inputs"] for c in controles] == [
+            {"buttons": ["cross", *(["traseira_direita"] if n == dono else [])], "lx": 9}
+            for n in JOGADORES]
+        assert pedidos == [(uniqs[dono], False)]

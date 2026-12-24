@@ -19,7 +19,7 @@ from pydualsense.enums import ConnectionType
 from pydualsense.pydualsense import DSAudio, DSBattery, DSLight, DSTrigger
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
-from hefesto_dualsense4unix.core import saida_presa
+from hefesto_dualsense4unix.core import pecas_do_edge, saida_presa
 from hefesto_dualsense4unix.core.buraco_da_entrada import (
     _o_buraco_da_volta,
     _pulso_do_leitor,
@@ -36,7 +36,6 @@ from hefesto_dualsense4unix.core.controller import (
 )
 from hefesto_dualsense4unix.core.ds_output_report import BT_REPORT_ID, BT_REPORT_LEN, USB_REPORT_LEN
 from hefesto_dualsense4unix.core.evdev_reader import (
-    BOTOES_DO_EDGE,
     DUALSENSE_PIDS,
     DUALSENSE_VENDOR,
     EvdevReader,
@@ -1739,13 +1738,11 @@ class PyDualSenseController(FilaDaSubida, IController):
         texto = path.decode("utf-8", "replace")
         return texto if texto.startswith("/dev/hidraw") else None
 
-    def botoes_do_edge(
-        self, uniq: str | None = None, *, colher: bool = True
-    ) -> frozenset[str]:
+    def botoes_do_edge(self, uniq: str | None = None, *, colher: bool = True) -> frozenset[str]:
         with self._io_lock:
             key = self._primary_key if uniq is None else self._key_for_uniq(uniq)
             handle = self._handles.get(key) if key is not None else None
-        return _botoes_do_edge(handle) if colher else _botoes_do_edge_na_mao(handle)
+        return pecas_do_edge.do_controle(handle, colher=colher)
 
     def mudos_pelo_radio(self) -> dict[str, float]:
         agora = time.monotonic()
@@ -6062,21 +6059,9 @@ def _entregar_a_luz_do_mic_no_nativo(controle: Any, handle: Any) -> None:
         raise RuntimeError("a luz do microfone não saiu no report mínimo do Modo Nativo")
 
 
-def _botoes_do_edge(handle: Any) -> frozenset[str]:
-    if getattr(handle, "is_edge", False) is not True:
-        return frozenset()
-    return apertados_desde_a_leitura(handle, BOTOES_DO_EDGE)
-
-
-def _botoes_do_edge_na_mao(handle: Any) -> frozenset[str]:
-    if getattr(handle, "is_edge", False) is not True:
-        return frozenset()
-    estado = getattr(handle, "state", None)
-    return frozenset(n for c, n in BOTOES_DO_EDGE.items() if getattr(estado, c, None) is True)
-
-
 def _botoes_do_estado(handle: Any) -> frozenset[str]:
-    return _botoes_do_edge(handle) | apertados_desde_a_leitura(handle, {"micBtn": "mic_btn"})
+    do_edge = pecas_do_edge.do_controle(handle)
+    return do_edge | apertados_desde_a_leitura(handle, {"micBtn": "mic_btn"})
 
 
 _FEATURE_DO_RADIO_ID = 0x08

@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast, get_args, get_type_hints
 
 from hefesto_dualsense4unix.core import escritor_cru as _escritor_cru
+from hefesto_dualsense4unix.core import pecas_do_edge
 from hefesto_dualsense4unix.core.numeros_da_sony import VID_SONY_TEXTO
 from hefesto_dualsense4unix.core.trigger_effects import build_from_name
 from hefesto_dualsense4unix.core.trigger_effects import off as trigger_off
@@ -2279,10 +2280,8 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             else:
                 entry["inputs"] = self._inputs_passivos(entry, uniq, com_leitor_coop)
             if entradas:
-                self._com_as_pecas_do_edge(entry, uniq)
-                self._merge_sensores(entry, uniq)
-            else:
-                self._merge_sensores(entry, uniq, ler_o_hub=False)
+                pecas_do_edge.juntar_ao_estado(entry, self.controller, uniq)
+            self._merge_sensores(entry, uniq, ler_o_hub=entradas)
             self._merge_audio(entry, uniq)
             entry["efeitos"] = recibo_do_controle(self.daemon, self.controller, uniq)
 
@@ -2469,19 +2468,6 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         da_sessao = str(getattr(cfg, "gamepad_flavor", "dualsense"))
         pad = bool(getattr(cfg, "gamepad_emulation_enabled", True)) and _no_jogo_em_foco(self)
         return str(mascara_efetiva(uniq, da_sessao)) == "dualsense" and pad
-
-    def _com_as_pecas_do_edge(self, entry: dict[str, Any], uniq: str | None) -> None:
-        entradas = entry.get("inputs")
-        if entry.get("edge") is not True or uniq is None or not isinstance(entradas, dict):
-            return
-        ler = getattr(self.controller, "botoes_do_edge", None)
-        if not callable(ler):
-            return
-        with contextlib.suppress(Exception):
-            na_mao = set(ler(uniq, colher=False))
-            if na_mao:
-                entry["inputs"] = {
-                    **entradas, "buttons": sorted(na_mao | set(entradas.get("buttons") or ()))}
 
     def _inputs_passivos(
         self, entry: dict[str, Any], uniq: str | None, com_leitor_coop: set[str]
