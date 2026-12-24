@@ -92,7 +92,7 @@ def o_estado() -> dict[str, str]:
     for n in sujos - set(vivos):
         estado.pop(n, None)
     if vivos:
-        estado.update(zip(vivos, git("hash-object", "--stdin-paths", entrada="\n".join(vivos) + "\n").split()))
+        estado.update(zip(vivos, git("hash-object", "--stdin-paths", entrada="\n".join(vivos) + "\n").split(), strict=False))
     return estado
 
 

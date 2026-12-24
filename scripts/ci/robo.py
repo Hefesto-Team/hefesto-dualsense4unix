@@ -157,9 +157,9 @@ def os_rotulos(arquivos: list[str]) -> list[str]:
     for linha in alvo.read_text(encoding="utf-8").splitlines():
         if m := re.match(r'^"(.+)":\s*$', linha):
             rotulo = m.group(1)
-        elif (m := re.match(r'^\s+- "(.+)"\s*$', linha)) and rotulo and rotulo not in achados:
-            if any(fnmatch.fnmatchcase(a, m.group(1).replace("**", "*")) for a in arquivos):
-                achados.append(rotulo)
+        elif ((m := re.match(r'^\s+- "(.+)"\s*$', linha)) and rotulo and rotulo not in achados
+              and any(fnmatch.fnmatchcase(a, m.group(1).replace("**", "*")) for a in arquivos)):
+            achados.append(rotulo)
     return achados
 
 

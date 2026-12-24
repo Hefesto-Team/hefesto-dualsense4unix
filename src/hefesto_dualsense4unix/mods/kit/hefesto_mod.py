@@ -652,6 +652,10 @@ def ligar_o_gancho(pasta: Path) -> bool:
 def conferir(pasta: str | Path = ".") -> int:
     import subprocess
 
+    def rodar(comando: list[str], onde: Path | None = None) -> tuple[int, str]:
+        feito = subprocess.run(comando, cwd=onde, capture_output=True, text=True, check=False)
+        return feito.returncode, (feito.stdout + feito.stderr).strip()
+
     raiz = Path(pasta)
     faltas = [f"importa o Hefesto por dentro: {achada}" for achada in importacoes_de_dentro(raiz)]
     try:
@@ -660,19 +664,21 @@ def conferir(pasta: str | Path = ".") -> int:
         faltas.append(f"o hefesto-mod.json não se lê: {erro}")
     hefesto = shutil.which("hefesto-dualsense4unix")
     if hefesto:
-        validado = subprocess.run([hefesto, "mod", "validar", str(raiz)], capture_output=True, text=True, check=False)
-        if validado.returncode:
-            faltas.append("`hefesto-dualsense4unix mod validar .` recusou:\n" + (validado.stdout + validado.stderr).strip())
+        codigo, dito = rodar([hefesto, "mod", "validar", str(raiz)])
+        if codigo:
+            faltas.append(f"`hefesto-dualsense4unix mod validar .` recusou:\n{dito}")
     else:
-        diario("não medido: sem o Hefesto instalado aqui, o manifesto inteiro fica para `hefesto-dualsense4unix mod validar .`")
-    testes = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=raiz, capture_output=True, text=True, check=False)
-    if testes.returncode not in (0, 5):
-        faltas.append("`python3 -m pytest` reprovou:\n" + "\n".join((testes.stdout + testes.stderr).strip().splitlines()[-25:]))
+        diario("não medido: sem o Hefesto instalado aqui, o manifesto inteiro fica para "
+               "`hefesto-dualsense4unix mod validar .`")
+    codigo, dito = rodar([sys.executable, "-m", "pytest", "-q"], raiz)
+    if codigo not in (0, 5):
+        faltas.append("`python3 -m pytest` reprovou:\n" + "\n".join(dito.splitlines()[-25:]))
     if ligar_o_gancho(raiz):
         diario("liguei o gancho do envio: o `git push` passa a rodar esta conferência antes de enviar")
     for falta in faltas:
         diario(f"FALTA: {falta}")
-    diario(f"{len(faltas)} item(ns) a resolver; cada um diz acima o que é." if faltas else "Tudo verde. Pode enviar.")
+    diario(f"{len(faltas)} item(ns) a resolver; cada um diz acima o que é." if faltas
+           else "Tudo verde. Pode enviar.")
     return 1 if faltas else 0
 
 
