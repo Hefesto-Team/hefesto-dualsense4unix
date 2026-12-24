@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
+ * Modified by the Hefesto - DualSense4Unix project
+ * (https://github.com/Hefesto-Team/hefesto-dualsense4unix); this is not the
+ * file its authors published. The changes, with the date of each one, are the
+ * patches of patch/ in this package:
+ *   0001 (2026-10-14): size GET_REPORT responses to the stored report
+ *   0002 (2026-11-03): stall a GET_REPORT with no answer
+ *   0003 (2026-12-23): report bcdHID 1.11 in the HID descriptor
+ *   0004 (2026-12-24): this notice
+ */
+/*
  * f_hid.c -- USB HID function driver
  *
  * Copyright (C) 2010 Fabien Chouteau <fabien.chouteau@barco.com>

@@ -130,6 +130,7 @@ contrato proíbe `modprobe` e `rmmod`.
 
   ```bash
   cp f_hid.c /tmp/prova.c
+  patch -R -p5 /tmp/prova.c < patch/0004-*.patch
   patch -R -p5 /tmp/prova.c < patch/0003-*.patch
   patch -R -p5 /tmp/prova.c < patch/0002-*.patch
   patch -R -p5 /tmp/prova.c < patch/0001-*.patch

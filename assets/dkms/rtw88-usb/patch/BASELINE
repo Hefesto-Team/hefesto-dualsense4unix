@@ -20,8 +20,9 @@
 # versionada seria uma segunda verdade sobre qual ABI é a nossa.
 #
 # Paridade verificável do usb.c/usb.h (na raiz do asset, caminhos -p6; o do
-# 7.2.6 está em `fonte-por-kernel/7.2.6-76070206/`: `patch -R -p6 -i
-# patch/0002-*.patch` ali reproduz SHA256_VANILLA_C_7_2_6 e o SHA256_VANILLA_H):
+# 7.2.6 está em `fonte-por-kernel/7.2.6-76070206/`: desfazer ali o 0003 e o 0002,
+# com o usb.h da raiz junto, reproduz SHA256_VANILLA_C_7_2_6 e o SHA256_VANILLA_H).
+# O 0003 sai primeiro nos três: patch -R -p6 -i patch/0003-*.patch
 #   7.0.11: patch -R -p6 -i patch/0002-*.patch ; patch -R -p6 -i patch/0001-*.patch
 #           reproduz SHA256_VANILLA_C_7_0_11 / SHA256_VANILLA_H
 #   7.1.5:  patch -R -p6 -i patch/0002-*.patch
@@ -29,6 +30,11 @@
 # NÃO passe usb.c/usb.h como argumento posicional: patch(1) trata o 2o arquivo
 # como o ARQUIVO DE PATCH ("Only garbage was found in the patch input"); os
 # patches são multi-arquivo e o patch descobre os alvos pelos cabeçalhos.
+#
+# O 0003 (24/12/2026) é o aviso de mudança que a GPL-2, seção 2(a), pede em todo
+# arquivo mudado: um comentário sob a linha SPDX, com cada patch da série e a data
+# dele no git. Quem acrescenta ou refaz um patch refaz o 0003: ele é sempre o último.
+# O `.ko` não muda (o modpost salta comentário, e o `srcversion` fica igual).
 #
 # O 7.2.6-76070206 (17/10/2026): o de fábrica é o do pop-os/linux em cb46eb86
 # (o commit que o pacote nomeia: a versão instalada termina em `~cb46eb8`;
@@ -90,8 +96,8 @@ SHA256_VANILLA_C=969ce8bc2518ae87c203707c43315c25eefa999a3ae9e684487ef8d0305768d
 SHA256_VANILLA_C_7_0_11=969ce8bc2518ae87c203707c43315c25eefa999a3ae9e684487ef8d0305768de
 SHA256_VANILLA_C_7_1_5=5c4375f1169c4cb812236fceaa33de509db7389ea13720bd53c923c02db9bcae
 SHA256_VANILLA_H=eb30ffd421bbc4e8bc4234dc094a2f3fc9156dfd3e7f8027cb1116a51693797e
-SHA256_PATCHED_C=41d90be506a8cb55e5f4847566432ddbb50e6987f78419e127d7f84f148ab9eb
-SHA256_PATCHED_H=492505146c1475f9abe106be0dbdad9fa7b8a8b5902251e588300d612d56160d
+SHA256_PATCHED_C=1bcd39963786e5b3cb4dcd2d9263d6b743dd75f940ad30ba4e2c69c4ce274bbf
+SHA256_PATCHED_H=0be1e33387bab74543e7bf96fc4afd2c5471dba512339f1874b632967e12313f
 # O main.h de cada kernel validado (derivado — ver main-por-kernel/).
 SHA256_MAIN_7_0_11_76070011=f7681400b4762612a5382a762f1200def7312da3c45dc2000bd9d0cac7d709a4
 SHA256_MAIN_7_1_5_76070105=313a4522a87ef4797e65de177ff23dd08f02f33e51ce9636604a5c43015c7f6e
@@ -108,12 +114,13 @@ CRC_RTW_USB_PROBE=0x2a20bc53
 CRC_RTW_USB_DISCONNECT=0x2f18c1ed
 PATCH_1=0001-wifi-rtw88-usb-fix-memory-leaks-on-USB-write-failures.patch
 PATCH_2=0002-wifi-rtw88-usb-detect-device-gone-and-queue-port-reset.patch
+PATCH_3=0003-wifi-rtw88-usb-say-that-the-file-was-changed-and-when.patch
 UPSTREAM_0001=6b964941bbfe6e0f18b1a5e008486dbb62df440a
 MODELO_0002=rtw89 2135c28be6a8 (RTW89_FLAG_UNPLUGGED + continual_io_error>4)
 # O 7.2.6-76070206 (17/10/2026): as chaves de `fonte-por-kernel/7.2.6-76070206/`.
 POP_LINUX_COMMIT_7_2_6=cb46eb86556705fcc040e436bab75eef1e71518e
 SHA256_VANILLA_C_7_2_6=64d44452d287386bdb0de219c6a53ab288aec7762983df6929e798b2bc610a3b
-SHA256_PATCHED_C_7_2_6=bcf968d7b0054e493eecd882fc657bb9c033d7f068652b975cf9c7604914d1e5
+SHA256_PATCHED_C_7_2_6=15d4b59202d89a9bc70593cf64115f1b708cea221bb8a58e610225b90eae14c0
 SHA256_RX_H_7_2_6=def008a6081b860a8d1a5e17d7fb72ce6d19a528320cedef7c3184676791afa4
 SHA256_HEADERS_BUNDLE_7_2_6=c48cc77db85d8c294607ac5880ea09817b84774a65122c08ec7762d5b13b76f0
 CRC_RTW_USB_PROBE_7_2_6=0x4862a96f
@@ -121,7 +128,7 @@ CRC_RTW_USB_DISCONNECT_7_2_6=0x082171fd
 # O 7.2.15-76070215: as chaves de `fonte-por-kernel/7.2.15-76070215/`. O usb.c e o rx.h de fábrica são os do 7.2.6; os CRCs dos exports mudaram.
 POP_LINUX_COMMIT_7_2_15=d8e9a1a3852588f2fcebc4b730c3720ad2af524c
 SHA256_VANILLA_C_7_2_15=64d44452d287386bdb0de219c6a53ab288aec7762983df6929e798b2bc610a3b
-SHA256_PATCHED_C_7_2_15=bcf968d7b0054e493eecd882fc657bb9c033d7f068652b975cf9c7604914d1e5
+SHA256_PATCHED_C_7_2_15=15d4b59202d89a9bc70593cf64115f1b708cea221bb8a58e610225b90eae14c0
 SHA256_RX_H_7_2_15=def008a6081b860a8d1a5e17d7fb72ce6d19a528320cedef7c3184676791afa4
 SHA256_HEADERS_BUNDLE_7_2_15=c48cc77db85d8c294607ac5880ea09817b84774a65122c08ec7762d5b13b76f0
 CRC_RTW_USB_PROBE_7_2_15=0x986322ac

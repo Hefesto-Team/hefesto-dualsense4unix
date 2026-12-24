@@ -3,6 +3,7 @@
 # lista PATCH abaixo, na ordem. O u_hid.h é o de fábrica, sem modificação: está aqui
 # porque o pacote linux-headers não o distribui e o f_hid.c o inclui.
 # Paridade verificável (reverte, do último ao primeiro):
+#   patch -R -p5 f_hid.c < patch/0004-*.patch
 #   patch -R -p5 f_hid.c < patch/0003-*.patch
 #   patch -R -p5 f_hid.c < patch/0002-*.patch
 #   patch -R -p5 f_hid.c < patch/0001-*.patch
@@ -31,6 +32,11 @@
 # zeros. A marca separa o módulo com o 0002 do que só tem o 0001.
 # O 0003 (23/12/2026) expõe a terceira, `hid_version_0111` (0444, sempre Y): o
 # descritor HID diz 1.11, como o DualSense no cabo, e não 1.01.
+#
+# O 0004 (24/12/2026) é o aviso de mudança que a GPL-2, seção 2(a), pede em todo
+# arquivo mudado: um comentário sob a linha SPDX, com cada patch da série e a data
+# dele no git. Quem acrescenta ou refaz um patch refaz o 0004: ele é sempre o último.
+# O `.ko` não muda (o modpost salta comentário, e o `srcversion` fica igual).
 #
 # O 7.2.6-76070206 (17/10/2026): o f_hid.c e o u_hid.h de fábrica dele são
 # BYTE A BYTE os do v7.1.5 (os mesmos SHA256_VANILLA_C e SHA256_U_HID_H), no
@@ -62,11 +68,12 @@ KERNEL_TESTED_2=7.2.6-76070206-generic
 KERNELS_VALIDADOS=7.1.5-76070105,7.2.6-76070206
 POP_LINUX_COMMIT=38a419fc95c5eae36afa2f13e459a7fc4f4a68f5
 SHA256_VANILLA_C=cfa52338bd467506d4fd3786de67fd556124226733ea1a7f8d9730165282e036
-SHA256_PATCHED_C=b2b5157bcdd35d9543f9144b1abfb7747451c6901247493ebb294a520fa532b9
+SHA256_PATCHED_C=ab86896557087a83f64e03cb3583d1f1ebae49914ba36d8af6a0120b06f49013
 SHA256_U_HID_H=5a0d6537a7f78e5ad4593889f8df07be6375c03a3f6a37ea8c7e546800dce595
 PATCH=0001-usb-gadget-f_hid-size-GET_REPORT-responses-to-the-s.patch
 PATCH=0002-usb-gadget-f_hid-stall-a-GET_REPORT-with-no-answer-in.patch
 PATCH=0003-usb-gadget-f_hid-report-bcdHID-1.11-in-the-HID-descr.patch
+PATCH=0004-usb-gadget-f_hid-say-that-the-file-was-changed-and-when.patch
 # O de fábrica do 7.2.6-76070206, medido em 17/10/2026 (o passo 1 do ritual):
 POP_LINUX_COMMIT_7_2_6_76070206=cb46eb86556705fcc040e436bab75eef1e71518e
 SHA256_FABRICA_C_7_2_6_76070206=cfa52338bd467506d4fd3786de67fd556124226733ea1a7f8d9730165282e036

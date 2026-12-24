@@ -1,4 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
+/*
+ * Modified by the Hefesto - DualSense4Unix project
+ * (https://github.com/Hefesto-Team/hefesto-dualsense4unix); this is not the
+ * file its authors published. The changes, with the date of each one, are the
+ * patches of patch/ in this package:
+ *   0001 (2026-07-20): backport of 6b964941bbfe, memory leaks on USB write
+ *   0002 (2026-07-20): detect device gone and queue a port reset
+ *   0003 (2026-12-24): this notice
+ */
 /* Copyright(c) 2018-2019  Realtek Corporation
  */
 

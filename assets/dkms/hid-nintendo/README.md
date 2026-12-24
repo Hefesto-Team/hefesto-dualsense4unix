@@ -329,6 +329,6 @@ Antes de submeter, revalidar a paridade:
 
 ```bash
 cd assets/dkms/hid-nintendo && cp hid-nintendo.c /tmp/v.c
-for p in 0003 0002 0001; do patch -R -p3 /tmp/v.c < patch/$p-*.patch; done
+for p in 0005 0004 0003 0002 0001; do patch -R -p3 /tmp/v.c < patch/$p-*.patch; done
 sha256sum /tmp/v.c   # tem que bater com SHA256_VANILLA_C do patch/BASELINE
 ```

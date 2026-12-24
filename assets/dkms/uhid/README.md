@@ -96,12 +96,13 @@ echo 0 | sudo tee /sys/module/uhid/parameters/backpressure   # desliga
 
 ## Proveniência
 
-- `uhid.c` = **o de fábrica do stable v7.1.5** + `patch/0001-*.patch`. Nada
-  além do patch — invariante verificável:
+- `uhid.c` = **o de fábrica do stable v7.1.5** + `patch/0001-*.patch` +
+  `patch/0002-*.patch` (o aviso de mudança). Nada além dos patches — invariante verificável:
 
   ```bash
   cp uhid.c /tmp/prova.c
-  patch -R -p0 /tmp/prova.c < patch/0001-*.patch
+  patch -R -p3 /tmp/prova.c < patch/0002-*.patch
+  patch -R -p3 /tmp/prova.c < patch/0001-*.patch
   sha256sum /tmp/prova.c   # == SHA256_VANILLA_C de patch/BASELINE
   ```
 

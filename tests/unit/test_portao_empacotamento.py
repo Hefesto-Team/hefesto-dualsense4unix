@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import sys
+from email.utils import parsedate_to_datetime
 from importlib import metadata
 from pathlib import Path
 
@@ -247,3 +250,53 @@ def test_quem_desinstala_devolve_a_busca_le_ao_adaptador(gancho: str) -> None:
     assert re.search(r"bt_active_mode\.sh['\"]? --devolver-le", texto), gancho
     for resto in ("le-desligado", "trava-na-busca-le.tsv.novo"):
         assert f"/var/lib/hefesto-dualsense4unix/{resto}" in texto, (gancho, resto)
+
+
+DKMS = RAIZ / "assets" / "dkms"
+SERIES = sorted(p for p in DKMS.rglob("patch") if p.is_dir())
+MUDADO = re.compile(r"^\+\+\+ b/(\S+)", re.MULTILINE)
+
+
+def _soma(arquivo: Path) -> str:
+    return hashlib.sha256(arquivo.read_bytes()).hexdigest()
+
+
+def _aviso_de_mudanca(fonte: Path) -> str:
+    spdx, resto = fonte.read_text(encoding="utf-8").split("\n", 1)
+    assert "SPDX-License-Identifier: GPL-2.0" in spdx, fonte
+    assert resto.startswith("/*\n * Modified by the Hefesto - DualSense4Unix project\n"), fonte
+    return resto.partition("*/")[0]
+
+
+@pytest.mark.parametrize("serie", [str(s.relative_to(DKMS)) for s in SERIES])
+def test_o_fonte_do_kernel_mudado_diz_o_que_mudou_e_quando(serie: str, tmp_path: Path) -> None:
+    pasta = (DKMS / serie).parent
+    modulo = DKMS / serie.split("/", 1)[0]
+    baseline = (modulo / "patch" / "BASELINE").read_text(encoding="utf-8")
+    patches = {p: p.read_text(encoding="utf-8") for p in sorted((DKMS / serie).glob("*.patch"))}
+    if pasta == modulo:
+        assert re.findall(r"^PATCH(?:_\d+)?=(\S+)$", baseline, re.MULTILINE) == [p.name for p in patches]
+    alvos = sorted({a for t in patches.values() for a in MUDADO.findall(t)})
+    assert alvos
+    for alvo in alvos:
+        nome = Path(alvo).name
+        fonte = pasta / nome if (pasta / nome).is_file() else modulo / nome
+        ditos = dict(re.findall(r"^ \*   (\d{4}) \(([\d, -]+)\): \S", _aviso_de_mudanca(fonte), re.MULTILINE))
+        assert sorted(ditos) == [p.name[:4] for p, t in patches.items() if alvo in MUDADO.findall(t)], nome
+        for patch, texto in patches.items():
+            nasceu = re.search(r"^Date: (.+)$", texto, re.MULTILINE)
+            assert nasceu, patch.name
+            if patch.name[:4] in ditos:
+                datas = ditos[patch.name[:4]].split(", ")
+                assert max(datas) >= parsedate_to_datetime(nasceu[1]).date().isoformat(), patch.name
+        assert _soma(fonte) in re.findall(r"SHA256_PATCHED_\w+=(\w+)", baseline), nome
+        (tmp_path / alvo).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(fonte, tmp_path / alvo)
+    if not shutil.which("patch"):
+        pytest.skip("sem o patch(1) neste PC")
+    for patch in reversed(patches):
+        volta = subprocess.run(["patch", "-R", "-p1", "-F0", "-i", str(patch)], cwd=tmp_path,
+                               capture_output=True, text=True, timeout=30, check=False)
+        assert volta.returncode == 0, (patch.name, volta.stdout)
+    de_fabrica = set(re.findall(r"SHA256_VANILLA_\w+=(\w+)", baseline))
+    assert {a for a in alvos if _soma(tmp_path / a) not in de_fabrica} == set()

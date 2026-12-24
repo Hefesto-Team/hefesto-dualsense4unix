@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
+ * Modified by the Hefesto - DualSense4Unix project
+ * (https://github.com/Hefesto-Team/hefesto-dualsense4unix); this is not the
+ * file its authors published. The changes, with the date of each one, are the
+ * patches of patch/ in this package:
+ *   0001 (2026-09-23, 2026-10-30): optional -EAGAIN when the output queue fills
+ *   0002 (2026-12-24): this notice
+ */
+/*
  * User-space I/O driver support for HID subsystem
  * Copyright (c) 2012 David Herrmann
  */

@@ -1,5 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
+ * Modified by the Hefesto - DualSense4Unix project
+ * (https://github.com/Hefesto-Team/hefesto-dualsense4unix); this is not the
+ * file its authors published. The changes, with the date of each one, are the
+ * patches of patch/ in this package:
+ *   0001 (2026-07-25, 2026-08-09): retry feature reports that time out
+ *   0002 (2026-07-25): survive a bogus DualShock 4 pairing info report
+ *   0003 (2026-09-10, 2026-09-28, 2026-09-29): ignore microphone audio frames
+ *   0004 (2026-11-29): no battery for a virtual DualSense
+ *   2026-10-15: the series was rebased on v7.2.6
+ *   0005 (2026-12-24): this notice
+ */
+/*
  *  HID driver for Sony DualSense(TM) controller.
  *
  *  Copyright (c) 2020-2022 Sony Interactive Entertainment

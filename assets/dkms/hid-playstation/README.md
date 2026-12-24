@@ -596,7 +596,6 @@ Antes de submeter, revalidar a paridade da série (reverte na ordem INVERSA):
 
 ```bash
 cd assets/dkms/hid-playstation && cp hid-playstation.c /tmp/v.c
-patch -R -p3 /tmp/v.c < patch/0002-*.patch
-patch -R -p3 /tmp/v.c < patch/0001-*.patch
+for p in 0005 0004 0003 0002 0001; do patch -R -p3 /tmp/v.c < patch/$p-*.patch; done
 sha256sum /tmp/v.c   # tem que bater com SHA256_VANILLA_C do patch/BASELINE
 ```

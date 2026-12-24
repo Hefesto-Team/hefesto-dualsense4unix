@@ -2,6 +2,7 @@
 # O hid-nintendo.c deste diretório == vanilla v7.0.11 + patches aplicados
 # NA ORDEM da lista PATCH abaixo.
 # Paridade verificável (reverte na ordem INVERSA):
+#   patch -R -p3 hid-nintendo.c < patch/0005-*.patch
 #   patch -R -p3 hid-nintendo.c < patch/0004-*.patch
 #   patch -R -p3 hid-nintendo.c < patch/0003-*.patch
 #   patch -R -p3 hid-nintendo.c < patch/0002-*.patch
@@ -11,6 +12,11 @@
 # O de fábrica da raiz é o mesmo nos dois kernels de hoje: o hid-nintendo.c do
 # pop-os/linux em 3af2f9de4 (7.0.11-76070011) e em 38a419fc9 (7.1.5-76070105)
 # tem o sha 6b71cb49…, igual ao do stable v7.1.5 (medido em 13/10/2026).
+#
+# O 0005 (24/12/2026) é o aviso de mudança que a GPL-2, seção 2(a), pede em todo
+# arquivo mudado: um comentário sob a linha SPDX, com cada patch da série e a data
+# dele no git. Quem acrescenta ou refaz um patch refaz o 0005: ele é sempre o último.
+# O `.ko` não muda (o modpost salta comentário, e o `srcversion` fica igual).
 #
 # UM FONTE POR KERNEL (15/10/2026). O kernel que não é o da raiz ganha uma
 # pasta `fonte-por-kernel/<build>/` com o `hid-nintendo.c` (a série aplicada
@@ -65,11 +71,12 @@ KERNEL_TESTED=7.0.11-76070011-generic
 KERNELS_VALIDADOS=7.0.11-76070011 7.1.5-76070105 7.2.6-76070206 7.2.15-76070215
 POP_LINUX_COMMIT=3af2f9de43174ce5063110f94b7b01226499ba13
 SHA256_VANILLA_C=6b71cb4925c9eea5f98d0f02c41bba85f6bb6bda242a6ee27d57ce2b79db2975
-SHA256_PATCHED_C=8fa3ae00eed5c2a769acc5f8fe5a716e0c02e40c05c2e675db315e83d9151dae
+SHA256_PATCHED_C=7f9bb881319ac4bfc95e3b77d220a2e16cdbf09f968fb0cb0b09cca6ba9d07b5
 SHA256_HID_IDS_H=a88d22bed0835d0b12d2ade286e9f562fcdb2dcebe2db380ab6b3c3ea8ad7838
 PATCH=0001-HID-nintendo-do-not-transmit-after-rate-limit-exhaus.patch
 PATCH=0002-HID-nintendo-register-leds-even-when-initial-set-fai.patch
 PATCH=0003-HID-nintendo-pad-USB-commands-and-survive-no-dev-inf.patch
 PATCH=0004-HID-nintendo-stop-waiting-on-a-controller-that-has-g.patch
-POR_KERNEL=7.2.6-76070206 KERNEL_BASE=v7.2.6 POP_LINUX_COMMIT=8b969b992b134ea1103abf368be2dc3913d677a7 SHA256_VANILLA_C=da55d516f8f608e8ccaa43fd1646c3d43bca64962e5ef99fc4dac6fc26c74359 SHA256_PATCHED_C=062b54986a87741e4ddc095153a6872fb0135eb838606a6bf9afa39e2c1631be SHA256_HID_IDS_H=330e393ecb01d5cde4ad347cc174ba6e177d822430918166a5fff06473d2293d
-POR_KERNEL=7.2.15-76070215 KERNEL_BASE=v7.2.15 POP_LINUX_COMMIT=d8e9a1a3852588f2fcebc4b730c3720ad2af524c SHA256_VANILLA_C=da55d516f8f608e8ccaa43fd1646c3d43bca64962e5ef99fc4dac6fc26c74359 SHA256_PATCHED_C=062b54986a87741e4ddc095153a6872fb0135eb838606a6bf9afa39e2c1631be SHA256_HID_IDS_H=d264d751a72255199af7f7347d8babf9409ab901d2b2c65abe5310fc9d9bf9e9 SRCVERSION_DE_FABRICA=283B81807DB5B49E33E3E08
+PATCH=0005-HID-nintendo-say-that-the-file-was-changed-and-when.patch
+POR_KERNEL=7.2.6-76070206 KERNEL_BASE=v7.2.6 POP_LINUX_COMMIT=8b969b992b134ea1103abf368be2dc3913d677a7 SHA256_VANILLA_C=da55d516f8f608e8ccaa43fd1646c3d43bca64962e5ef99fc4dac6fc26c74359 SHA256_PATCHED_C=7c7f8ee55957e830218f03ac8b072f360128e48bc64b53170944b49beeec849c SHA256_HID_IDS_H=330e393ecb01d5cde4ad347cc174ba6e177d822430918166a5fff06473d2293d
+POR_KERNEL=7.2.15-76070215 KERNEL_BASE=v7.2.15 POP_LINUX_COMMIT=d8e9a1a3852588f2fcebc4b730c3720ad2af524c SHA256_VANILLA_C=da55d516f8f608e8ccaa43fd1646c3d43bca64962e5ef99fc4dac6fc26c74359 SHA256_PATCHED_C=7c7f8ee55957e830218f03ac8b072f360128e48bc64b53170944b49beeec849c SHA256_HID_IDS_H=d264d751a72255199af7f7347d8babf9409ab901d2b2c65abe5310fc9d9bf9e9 SRCVERSION_DE_FABRICA=283B81807DB5B49E33E3E08

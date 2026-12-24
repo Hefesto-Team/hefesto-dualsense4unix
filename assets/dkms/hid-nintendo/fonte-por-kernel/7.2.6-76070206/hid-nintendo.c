@@ -1,5 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
+ * Modified by the Hefesto - DualSense4Unix project
+ * (https://github.com/Hefesto-Team/hefesto-dualsense4unix); this is not the
+ * file its authors published. The changes, with the date of each one, are the
+ * patches of patch/ in this package:
+ *   0001 (2026-07-20, 2026-07-21): do not transmit after rate-limit exhaustion
+ *   0002 (2026-07-22): optionally register LEDs when the initial set fails
+ *   0003 (2026-07-25): pad USB commands and survive missing device info
+ *   0004 (2026-07-25): stop waiting on a controller that has gone
+ *   2026-10-15: the series was rebased on v7.2.6
+ *   0005 (2026-12-24): this notice
+ */
+/*
  * HID driver for Nintendo Switch Joy-Cons and Pro Controllers
  *
  * Copyright (c) 2019-2021 Daniel J. Ogorchock <djogorchock@gmail.com>

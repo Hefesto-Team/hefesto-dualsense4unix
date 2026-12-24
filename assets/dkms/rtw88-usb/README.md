@@ -10,8 +10,8 @@ hardware morto e vaza ack frames (WARN do mac80211).
 
 - `usb.c`/`usb.h` = **vanilla v7.0.11** (== byte a byte o rtw88 do kernel
   `7.0.11-76070011-generic` do Pop!_OS, diff Pop×vanilla = 0, commit em
-  `patch/BASELINE`) **+ `patch/0001` + `patch/0002` aplicados**. Invariante
-  verificável: reverter os dois patches reproduz os `SHA256_VANILLA_*` do
+  `patch/BASELINE`) **+ `patch/0001` + `patch/0002` + `patch/0003` (o aviso de
+  mudança) aplicados**. Invariante verificável: reverter os três patches reproduz os `SHA256_VANILLA_*` do
   `patch/BASELINE`.
 - O **7.2.6-76070206** tem o fonte dele em `fonte-por-kernel/7.2.6-76070206/`
   (`usb.c` com o `patch/0002` rebaseado, e o `rx.h`): o de fábrica passou a testar

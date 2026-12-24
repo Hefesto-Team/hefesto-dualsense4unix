@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hefesto DualSense4Unix Project <hefesto-dualsense4unix@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 12:00:00 -0300
+Subject: [PATCH] wifi: rtw88: usb: say that the file was changed, and when
+
+The GPL version 2, section 2(a), asks for a prominent notice in every
+modified file, stating that it was changed and the date of any change. Put
+it right under the SPDX line, with one line per patch of the series. It is
+a comment: the module built from it is the same.
+
+This patch is only for the copy the project distributes, not for upstream.
+
+Signed-off-by: Hefesto DualSense4Unix Project <hefesto-dualsense4unix@users.noreply.github.com>
+---
+ drivers/net/wireless/realtek/rtw88/usb.c | 9 +++++++++
+ drivers/net/wireless/realtek/rtw88/usb.h | 8 ++++++++
+ 2 files changed, 17 insertions(+)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/usb.c b/drivers/net/wireless/realtek/rtw88/usb.c
+--- a/drivers/net/wireless/realtek/rtw88/usb.c
++++ b/drivers/net/wireless/realtek/rtw88/usb.c
+@@ -1,2 +1,11 @@
+ // SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++/*
++ * Modified by the Hefesto - DualSense4Unix project
++ * (https://github.com/Hefesto-Team/hefesto-dualsense4unix); this is not the
++ * file its authors published. The changes, with the date of each one, are the
++ * patches of patch/ in this package:
++ *   0001 (2026-07-20): backport of 6b964941bbfe, memory leaks on USB write
++ *   0002 (2026-07-20): detect device gone and queue a port reset
++ *   0003 (2026-12-24): this notice
++ */
+ /* Copyright(c) 2018-2019  Realtek Corporation
+diff --git a/drivers/net/wireless/realtek/rtw88/usb.h b/drivers/net/wireless/realtek/rtw88/usb.h
+--- a/drivers/net/wireless/realtek/rtw88/usb.h
++++ b/drivers/net/wireless/realtek/rtw88/usb.h
+@@ -1,2 +1,10 @@
+ /* SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause */
++/*
++ * Modified by the Hefesto - DualSense4Unix project
++ * (https://github.com/Hefesto-Team/hefesto-dualsense4unix); this is not the
++ * file its authors published. The changes, with the date of each one, are the
++ * patches of patch/ in this package:
++ *   0002 (2026-07-20): detect device gone and queue a port reset
++ *   0003 (2026-12-24): this notice
++ */
+ /* Copyright(c) 2018-2019  Realtek Corporation
