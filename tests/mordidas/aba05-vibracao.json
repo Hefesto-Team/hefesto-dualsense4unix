@@ -131,6 +131,13 @@
       "de": "        pacotes.fios.soltar(\"hefesto-aquece-as-abas\", _aquecer_as_abas)\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "a primeira visita à Sistema não importa o exame no fio do pacote",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "\"core.system_check\", ",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []

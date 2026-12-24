@@ -596,7 +596,10 @@ def test_o_controle_tem_a_altura_do_da_iluminacao_e_o_nome_fica_sem_a_linha_mode
 
 
 PRIMEIRA_VISITA = """
-import sys
+import subprocess, sys, urllib.request
+def fora(*_a, **_k):
+    raise FileNotFoundError("a prova não chama programa nem rede")
+subprocess.Popen.__init__ = urllib.request.urlopen = fora
 from hefesto_dualsense4unix.interface import hefesto_vivo as hv
 hv._importar_no_fio_das_abas()
 from hefesto_dualsense4unix.interface import pacotes
@@ -606,7 +609,7 @@ item = {"uniq": c["uniq"], "pref": "p1", "jogador": 1, "nome": "Prova", "cor": "
         "transporte": "usb", "via": "cabo", "alvo": True, "mascara": "dualsense"}
 st = {"controllers": [c], "rumble_policy": "max", "active_profile": ""}
 antes = set(sys.modules)
-for pagina in sorted(pacotes.ABAS_POR_CONTROLE):
+for pagina in sorted(pacotes.PACOTES):
     pacotes.pacote_da_pagina(pagina, pacotes.Contexto(
         state=st, mesa=[item], conectados=[c], estados={}, externos=[]))
 print("SOBRA", sorted(n for n in set(sys.modules) - antes if n.startswith("hefesto_dualsense4unix")))
