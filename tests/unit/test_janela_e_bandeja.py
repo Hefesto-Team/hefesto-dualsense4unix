@@ -1343,3 +1343,33 @@ def test_o_volume_do_microfone_fala_com_o_controle_ja_e_grava_na_vez_de_quem_gra
     na_frente.join(5)
     fio.join(5)
     assert feito == [40, {"volume": 40}]
+
+
+PRIMEIRA_VISITA = """
+import sys
+from hefesto_dualsense4unix.interface import hefesto_vivo as hv
+hv._importar_no_fio_das_abas()
+from hefesto_dualsense4unix.interface import pacotes
+hv._aquecer_as_abas()
+c = {"uniq": "aa:bb:cc:00:00:01", "connected": True, "player": 1, "transport": "usb"}
+item = {"uniq": c["uniq"], "pref": "p1", "jogador": 1, "nome": "Prova", "cor": "",
+        "transporte": "usb", "via": "cabo", "alvo": True, "mascara": "dualsense"}
+st = {"controllers": [c], "rumble_policy": "max", "active_profile": ""}
+antes = set(sys.modules)
+for pagina in sorted(pacotes.ABAS_POR_CONTROLE):
+    pacotes.pacote_da_pagina(pagina, pacotes.Contexto(
+        state=st, mesa=[item], conectados=[c], estados={}, externos=[]))
+print("SOBRA", sorted(n for n in set(sys.modules) - antes if n.startswith("hefesto_dualsense4unix")))
+"""
+
+
+def test_a_primeira_visita_a_uma_aba_nao_importa_nada_no_fio_do_pacote(tmp_path, monkeypatch):
+    saida = subprocess.run([sys.executable, "-c", PRIMEIRA_VISITA], capture_output=True, text=True,
+                           timeout=120, check=False, env={**os.environ, "HOME": str(tmp_path)})
+    assert "SOBRA []" in saida.stdout, saida.stdout[-2000:] + saida.stderr[-2000:]
+
+    soltos = []
+    monkeypatch.setattr(pacotes.fios, "soltar", lambda _nome, alvo, *_a: soltos.append(alvo))
+    piloto = SimpleNamespace(_abertura={"piloto": 0.0}, _relogio=lambda: 1.0)
+    hv.Piloto._contar_a_abertura(piloto)
+    assert soltos == [hv._aquecer_as_abas]

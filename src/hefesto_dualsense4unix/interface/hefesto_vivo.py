@@ -3294,6 +3294,7 @@ class Piloto:
     def _contar_a_abertura(self) -> None:
         agora = _agora(self)
         self._abertura["pintura"] = agora
+        pacotes.fios.soltar("hefesto-aquece-as-abas", _aquecer_as_abas)
         vida = _segundos_de_vida()
         piloto = self._abertura["piloto"]
         janela = self._abertura.get("janela", piloto)
@@ -4786,6 +4787,35 @@ def _esperar_o_webkit_comecar(tela: Any, teto_s: float = TETO_DA_ESPERA_DO_WEBKI
 MODULOS_DAS_ABAS = ("hefesto_dualsense4unix.interface.mesa_viva",
                     "hefesto_dualsense4unix.interface.pacotes",
                     "hefesto_dualsense4unix.interface.pacotes.ponte")
+
+
+MODULOS_DA_PRIMEIRA_VISITA = tuple(f"hefesto_dualsense4unix.{nome}" for nome in (
+    "app.actions.janela_ao_entrar", "app.actions.launch_wrapper_dialog", "app.actions.relancar",
+    "app.actions.rumble_actions", "app.actions.status_actions", "app.ambiente",
+    "core.acoes_do_gesto", "core.system_check", "daemon.subsystems.tato_vivo",
+    "integrations.apelido_do_dongle", "integrations.api_de_entrada",
+    "integrations.atalhos_dos_lancadores", "integrations.camadas_vulkan",
+    "integrations.censo_do_gabinete", "integrations.dicas_da_conexao",
+    "integrations.escada_de_rotas", "integrations.hidraw_broker_client",
+    "integrations.mapa_das_portas", "integrations.nivel_do_microfone",
+    "integrations.o_cabo_em_espera", "integrations.ondas_de_som", "integrations.ordens_da_mesa",
+    "integrations.pad_usb", "integrations.portas_do_barramento",
+    "integrations.prontuario_dos_jogos", "integrations.qualificar_proton",
+    "integrations.retrato_do_som", "integrations.sentinela_do_wrapper",
+    "integrations.steam_input_ponte", "integrations.uhid_gamepad",
+    "interface.calibracao_das_entradas", "interface.conexoes", "interface.frases_banidas",
+    "interface.logica_do_mapa", "mods.manifesto", "mods.vitrine", "profiles.autoswitch",
+    "profiles.manager", "profiles.o_padrao_do_computador", "utils.color_contrast"))
+
+
+def _aquecer_as_abas() -> None:
+    import importlib
+
+    for nome in MODULOS_DA_PRIMEIRA_VISITA:
+        importlib.import_module(nome)
+    from hefesto_dualsense4unix.mods.manifesto import modos_pedidos
+
+    modos_pedidos()
 
 
 def _importar_no_fio_das_abas() -> None:
