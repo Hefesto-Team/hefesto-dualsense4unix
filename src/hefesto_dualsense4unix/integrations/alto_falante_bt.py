@@ -3337,6 +3337,7 @@ class VereditoDoGrafo:
     padrao: str
     escolhido: str
     saidas: tuple[tuple[str, int], ...]
+    soltos: tuple[tuple[int, str], ...] = ()
 
     @property
     def sobras(self) -> tuple[LigacaoDoGrafo, ...]:
@@ -3386,6 +3387,8 @@ def _identidades(ident: int, props: Mapping[str, Any]) -> frozenset[str]:
 
 
 CHAVES_DO_ALVO: tuple[str, ...] = ("target.object", "node.target")
+
+CHAVE_DE_SEGUIR_O_PADRAO = "target.node"
 
 DONO_DO_PADRAO_ESCOLHIDO = "a saída padrão escolhida"
 
@@ -3439,6 +3442,8 @@ def julgar_o_grafo(
     pares: list[tuple[int, int]] = []
     padrao = escolhido = ""
     movidos: dict[int, frozenset[str]] = {}
+    seguem: set[int] = set()
+    presos: set[int] = set()
     for obj in objetos:
         tipo = obj.get("type")
         bruto = obj.get("info")
@@ -3465,6 +3470,10 @@ def julgar_o_grafo(
                 if isinstance(sujeito, int) and sujeito and item.get("key") in CHAVES_DO_ALVO:
                     alvo = _alvo_do_metadado(item.get("value"))
                     movidos[sujeito] = movidos.get(sujeito, frozenset()) | {alvo} - {""}
+                if isinstance(sujeito, int) and item.get("key") == "target.object":
+                    presos.add(sujeito)
+                elif isinstance(sujeito, int) and item.get("key") == CHAVE_DE_SEGUIR_O_PADRAO:
+                    seguem |= {sujeito} if str(item.get("value")) == "-1" else set()
                 if sujeito not in (0, None):
                     continue
                 if item.get("key") == CHAVE_DO_PADRAO_EFETIVO:
@@ -3490,7 +3499,17 @@ def julgar_o_grafo(
         if p.get("media.class") in CLASSES_DE_SAIDA and p.get("node.name")
         and not _portas_fora(aparelhos, p)
     )
-    return VereditoDoGrafo(tuple(ligacoes), padrao, escolhido, saidas)
+    so_por_escolha = {
+        str(chave): nome for p in nos.values()
+        if p.get("media.class") in CLASSES_DE_SAIDA
+        and so_vira_padrao_por_escolha(nome := str(p.get("node.name") or ""))
+        for chave in (nome, p.get("object.serial"))
+    }
+    soltos = tuple(
+        (fluxo, so_por_escolha[alvo]) for fluxo in sorted(seguem - presos)
+        if (alvo := str(nos.get(fluxo, {}).get("target.object"))) in so_por_escolha
+    )
+    return VereditoDoGrafo(tuple(ligacoes), padrao, escolhido, saidas, soltos)
 
 
 def modulos_pedidos_no_servidor(modulos: Iterable[ModuloDeSom] | None) -> dict[str, str]:
@@ -3543,6 +3562,10 @@ def argv_do_padrao_efetivo(nome: str) -> list[str]:
         "pw-metadata", "-n", "default", "0", CHAVE_DO_PADRAO_EFETIVO,
         json.dumps({"name": nome}), "Spa:String:JSON",
     ]
+
+
+def argv_de_prender_de_novo(fluxo: int) -> list[str]:
+    return ["pw-metadata", "-n", "default", "-d", str(fluxo), CHAVE_DE_SEGUIR_O_PADRAO]
 
 
 def tirar_o_hefesto_do_padrao(

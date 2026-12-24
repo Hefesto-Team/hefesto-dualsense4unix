@@ -683,6 +683,7 @@ class AltoFalanteSubsystem:
         self._rota_de_saida_injetada = rota_de_saida
         self._sem_rota_antes: frozenset[str] = frozenset()
         self._saida_devolvida: dict[str, tuple[str, bool]] = {}
+        self._eleitos: dict[str, frozenset[tuple[int, str]]] = {}
         self._nos_que_tocam: set[str] = set()
         self._lados_por_fonte: dict[str, dict[str, tuple[int, int, float]]] = {}
         self._trava_dos_lados = threading.Lock()
@@ -2916,17 +2917,45 @@ class AltoFalanteSubsystem:
         from hefesto_dualsense4unix.integrations.fontes_de_captura import sinks_dualsense
 
         padrao = retrato_do_som.responder(["pactl", "get-default-sink"])
-        if not isinstance(padrao, str) or not som.so_vira_padrao_por_escolha(padrao.strip()):
+        if not isinstance(padrao, str):
+            return
+        self._prender_o_que_o_eleito_soltou(padrao.strip())
+        if not som.so_vira_padrao_por_escolha(padrao.strip()):
             return
         veredito = som.julgar_o_grafo(self._o_grafo(), {})
         if veredito is None or not veredito.padrao_eleito_sozinho:
+            if veredito is not None:
+                self._eleitos.pop(veredito.escolhido, None)
             return
+        visto = self.ultimo_veredito
+        antes = visto.soltos if visto is not None and visto.padrao != veredito.padrao else ()
+        self._eleitos.setdefault(veredito.padrao, frozenset(antes))
         curtos = retrato_do_som.responder(["pactl", "list", "sinks", "short"])
         curtos = curtos if isinstance(curtos, str) else ""
-        if som.tirar_o_hefesto_do_padrao(
+        destino = som.tirar_o_hefesto_do_padrao(
             veredito, som.historico_das_saidas(), sinks_dualsense(curtos)
-        ):
+        )
+        if destino:
             self._contar("som.grafo.padrao_devolvido")
+            self._prender_o_que_o_eleito_soltou(destino)
+
+    def _prender_o_que_o_eleito_soltou(self, padrao: str) -> None:
+        from hefesto_dualsense4unix.integrations import alto_falante_bt as som
+        from hefesto_dualsense4unix.integrations import retrato_do_som
+
+        if not self._eleitos.keys() - {padrao}:
+            return
+        curtos = str(retrato_do_som.responder(["pactl", "list", "sinks", "short"]))
+        prontos = {no for no in self._eleitos if no != padrao and f"\t{no}\t" in curtos}
+        veredito = som.julgar_o_grafo(self._o_grafo(), {}) if prontos else None
+        if veredito is None or veredito.padrao in prontos:
+            return
+        for fluxo, no in veredito.soltos:
+            if no in prontos and (fluxo, no) not in self._eleitos[no]:
+                som._rodar(som.argv_de_prender_de_novo(fluxo))
+                logger.info("som_do_controle_preso_de_novo", fluxo=fluxo, no=no)
+        for no in prontos:
+            del self._eleitos[no]
 
     def _modulos_pedidos(self) -> dict[str, str]:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import modulos_pedidos_do_no

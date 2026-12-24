@@ -6847,23 +6847,6 @@ def test_a_escolha_explicita_do_controle_vale() -> None:
     assert escritas == []
 
 
-def test_a_volta_tira_o_no_eleito_sozinho_do_padrao(monkeypatch: pytest.MonkeyPatch) -> None:
-    g = _eleito_pelo_historico()
-    escritas: list[list[str]] = []
-
-    monkeypatch.setattr(rs, "responder", _PactlS25(
-        padrao=NO, sinks=_curtos(NO, ANALOGICA, USB, PLACA_DO_CONTROLE_S23)))
-    monkeypatch.setattr(af, "_rodar", _anotador(escritas))
-    monkeypatch.setattr(af, "historico_das_saidas", lambda: list(HISTORICO))
-    sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
-    sub._ler_o_grafo_injetado = g.texto
-    for nome in (*_OUTROS_PASSOS, "_cuidar_da_saida_padrao"):
-        monkeypatch.setattr(sub, nome, lambda *_a: None)
-
-    sub._reconciliar(_Gerenciador())
-    assert escritas == [af.argv_do_padrao_efetivo(ANALOGICA)]
-
-
 ALTO_FALANTE_DO_NOTEBOOK = "alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Speaker__sink"
 FONE_DO_NOTEBOOK = "alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Headphones__sink"
 O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA = "D-2012-A-SAIDA-DO-CONTROLE-SO-VIRA-PADRAO-POR-ESCOLHA"
@@ -6924,23 +6907,54 @@ def test_o_controle_escolhido_antes_na_pilha_fica_no_padrao() -> None:
     assert escritas == []
 
 
-@pytest.mark.parametrize("controle", [CONTROLE_CRU, "renomeado"])
-def test_a_volta_tira_o_controle_eleito_sozinho_do_padrao(monkeypatch: pytest.MonkeyPatch, controle: str) -> None:
+@pytest.mark.parametrize("controle", [CONTROLE_CRU, "renomeado", NO])
+def test_a_volta_tira_o_eleito_sozinho_e_prende_de_novo_quem_pediu_o_controle(
+        monkeypatch: pytest.MonkeyPatch, controle: str) -> None:
     assert O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA
-
     controle = _controle_renomeado() if controle == "renomeado" else controle
     g = _notebook_com_o_controle_eleito(controle)
+    itens = g.objetos[-1]["metadata"]
+    padrao = [controle]
     escritas: list[list[str]] = []
-    monkeypatch.setattr(rs, "responder", _PactlS25(
-        padrao=controle, sinks=_curtos(ALTO_FALANTE_DO_NOTEBOOK, controle, NO)))
+
+    def retrato_vivo(argv: list[str]) -> str | None:
+        if argv[:2] == ["pactl", "get-default-sink"]:
+            return padrao[0] + "\n"
+        nomes = (ALTO_FALANTE_DO_NOTEBOOK, controle)
+        return "".join(f"{i}\t{n}\tPipeWire\ts16le\tRUNNING\n" for i, n in enumerate(nomes))
+
+    def solta(alvo: str, chave: str = "target.node") -> int:
+        fluxo = g.no("jogo", **{"media.class": "Stream/Output/Audio", "target.object": alvo})
+        itens.extend({"subject": fluxo, "key": k, "value": -1} for k in {"target.node", chave})
+        return fluxo
+
+    def muda(nome: str) -> None:
+        itens[0]["value"], padrao[0] = {"name": nome}, nome
+
+    monkeypatch.setattr(rs, "responder", retrato_vivo)
     monkeypatch.setattr(af, "_rodar", _anotador(escritas))
     monkeypatch.setattr(af, "historico_das_saidas", lambda: [FONE_DO_NOTEBOOK])
     sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
+    for nome in ("_anotar_as_placas", "_anotar_o_pc_inteiro", "_casar_as_pontes"):
+        monkeypatch.setattr(sub, nome, lambda *_a: None)
     sub._ler_o_grafo_injetado = g.texto
     sub._store = _Store()
-    sub._o_no_do_hefesto_nao_fica_padrao(None)
+    som = SimpleNamespace(nos={}, reconciliar=lambda _a: None)
+    muda(ALTO_FALANTE_DO_NOTEBOOK)
+    solta(controle)
+    sub.vigiar_o_grafo()
+    muda(controle)
+    sub._reconciliar(som)
     assert escritas == [af.argv_do_padrao_efetivo(ALTO_FALANTE_DO_NOTEBOOK)]
     assert sub._store.contas.get("som.grafo.padrao_devolvido") == 1
+    escritas.clear()
+    solto = solta(controle)
+    solta(ALTO_FALANTE_DO_NOTEBOOK)
+    solta(controle, "target.object")
+    muda(ALTO_FALANTE_DO_NOTEBOOK)
+    for _volta in range(2):
+        sub._reconciliar(som)
+    assert escritas == [["pw-metadata", "-n", "default", "-d", str(solto), "target.node"]]
 
 
 def test_sem_o_retrato_vivo_a_volta_nao_pergunta_ao_servidor(monkeypatch: pytest.MonkeyPatch) -> None:

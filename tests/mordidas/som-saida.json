@@ -432,6 +432,20 @@
    "de": "            if self._rotulo_dito.get(uniq) != (no_ar, de_agora):\n",
    "para": "            if True:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o som que pediu o controle volta a ele quando o controle deixa de ser o padrão que ninguém escolheu",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        self._prender_o_que_o_eleito_soltou(padrao.strip())\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o som que alguém moveu à mão não se prende de novo no controle",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "for fluxo in sorted(seguem - presos)",
+   "para": "for fluxo in sorted(seguem)",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
