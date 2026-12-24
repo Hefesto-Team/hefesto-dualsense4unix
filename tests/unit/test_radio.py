@@ -3641,7 +3641,7 @@ class TestOCasamentoPorJanela:
 TECLADO = "aa:bb:cc:00:00:e1"
 
 
-JOHNATHAN, ANDRE = VERMELHO, AZUL
+FULANO, SICRANO = VERMELHO, AZUL
 
 
 @pytest.fixture()
@@ -3745,9 +3745,9 @@ def remocoes(mundo: rm.RadioDeMentira) -> list[tuple[str, str]]:
 
 def os_quatro_no_ar() -> rm.RadioDeMentira:
     mundo = rm.RadioDeMentira()
-    mundo.pareado(SALA, JOHNATHAN, nome="Johnathan")
-    mundo.pareado(SALA, VERDE, nome="João")
-    mundo.pareado(QUARTO, ANDRE, nome="André")
+    mundo.pareado(SALA, FULANO, nome="Fulano")
+    mundo.pareado(SALA, VERDE, nome="Beltrano")
+    mundo.pareado(QUARTO, SICRANO, nome="Sicrano")
     mundo.pareado(VARANDA, ROXO, nome="Lia")
     return mundo
 
@@ -3808,15 +3808,15 @@ def test_a_linha_some_quando_ele_aparece_no_ar(
 ) -> None:
     casa = Casa(a08_a10, monkeypatch, os_quatro_no_ar())
     try:
-        o_mover_que_nao_chega(casa, JOHNATHAN, VARANDA)
+        o_mover_que_nao_chega(casa, FULANO, VARANDA)
         (linha,) = nao_conectou(casa.cena())
-        assert (linha["aparelho"], linha["lugar"]) == (id_da_tela(JOHNATHAN), id_da_tela(VARANDA))
-        assert linha["nome"] == "Johnathan"
+        assert (linha["aparelho"], linha["lugar"]) == (id_da_tela(FULANO), id_da_tela(VARANDA))
+        assert linha["nome"] == "Fulano"
 
         if volta == "no cabo":
-            casa.cabo.add(JOHNATHAN)
+            casa.cabo.add(FULANO)
         else:
-            casa.mundo.parear_por_fora(QUARTO, JOHNATHAN)
+            casa.mundo.parear_por_fora(QUARTO, FULANO)
         cena = casa.cena()
         assert nao_conectou(cena) == [], f"a linha ficou com ele no ar {volta}"
         assert not [lug["id"] for lug in cena["lugares"] if lug.get("nao_conectou")]
@@ -3829,7 +3829,7 @@ def test_o_conectar_anonimo_depois_nao_apaga_a_linha_dele(
 ) -> None:
     casa = Casa(a08_a10, monkeypatch, os_quatro_no_ar())
     try:
-        o_mover_que_nao_chega(casa, JOHNATHAN, VARANDA)
+        o_mover_que_nao_chega(casa, FULANO, VARANDA)
         assert len(nao_conectou(casa.cena())) == 1
         resposta = casa.ponte.resultado("radio.mover", destino=id_da_tela(VARANDA))
         assert isinstance(resposta, dict) and resposta.get("status") == "ok", resposta
@@ -3839,7 +3839,7 @@ def test_o_conectar_anonimo_depois_nao_apaga_a_linha_dele(
 
         linhas = nao_conectou(casa.cena())
         assert [(x["aparelho"], x["lugar"]) for x in linhas] == [
-            (id_da_tela(JOHNATHAN), id_da_tela(VARANDA))], linhas
+            (id_da_tela(FULANO), id_da_tela(VARANDA))], linhas
     finally:
         casa.fechar()
 
@@ -3849,7 +3849,7 @@ def test_o_x_dispensado_nao_volta_numa_janela_nova(
 ) -> None:
     casa = Casa(a08_a10, monkeypatch, os_quatro_no_ar())
     try:
-        o_mover_que_nao_chega(casa, JOHNATHAN, VARANDA)
+        o_mover_que_nao_chega(casa, FULANO, VARANDA)
         moldes = casa.tique()["radio-moldes"]
         x = re.search(r'data-gesto="dispensar-linha" data-alvo="([^"]+)" '
                       r'data-lugar="([^"]+)"', moldes)
@@ -3857,12 +3857,12 @@ def test_o_x_dispensado_nao_volta_numa_janela_nova(
         assert casa.gesto("dispensar-linha", alvo=x.group(1), lugar=x.group(2)) == {
             "armou": True}
         assert nao_conectou(casa.cena()) == []
-        assert casa.mundo.lapides == [(SALA, JOHNATHAN)], "o X esqueceu alguma coisa"
+        assert casa.mundo.lapides == [(SALA, FULANO)], "o X esqueceu alguma coisa"
 
         casa.janela_nova()
         assert nao_conectou(casa.cena()) == [], "a linha dispensada voltou na janela nova"
         assert not [m for m in casa.central.publicar()["movimentos"]
-                    if m["aparelho"] == JOHNATHAN], "a central ainda publica o dispensado"
+                    if m["aparelho"] == FULANO], "a central ainda publica o dispensado"
     finally:
         casa.fechar()
 
@@ -3876,11 +3876,11 @@ def test_o_dispensar_nunca_tira_um_esperando(diario_a10: Path) -> None:
         esquecer_na_ponte=mundo.esquecer_na_ponte, relogio=relogio, dormir=relogio.dormir,
         sysfs={"listar": lambda _p: [], "raiz": "/nao/existe"})
     try:
-        central._guardar(movimento(JOHNATHAN, VARANDA, cr.ESPERANDO))
+        central._guardar(movimento(FULANO, VARANDA, cr.ESPERANDO))
         resposta = PonteDeTudo(central).resultado("radio.dispensar",
-                                                  aparelho=id_da_tela(JOHNATHAN))
+                                                  aparelho=id_da_tela(FULANO))
         assert resposta == {"status": "ocupado", "dispensado": False}, resposta
-        assert central.movimento_de(JOHNATHAN) is not None
+        assert central.movimento_de(FULANO) is not None
     finally:
         central.fechar(espera=5.0)
         dono.fechar()
@@ -3888,9 +3888,9 @@ def test_o_dispensar_nunca_tira_um_esperando(diario_a10: Path) -> None:
 
 def _a_caixa_cheia() -> rm.RadioDeMentira:
     mundo = rm.RadioDeMentira()
-    mundo.pareado(SALA, VERMELHO, nome="Johnathan")
+    mundo.pareado(SALA, VERMELHO, nome="Fulano")
     mundo.pareado(SALA, ROXO, conectado=False, nome="Lia")
-    mundo.pareado(SALA, AZUL, conectado=False, nome="André")
+    mundo.pareado(SALA, AZUL, conectado=False, nome="Sicrano")
     mundo.pareado(SALA, TECLADO, classe=rm.CLASSE_DE_TECLADO)
     mundo.pareado(SALA, FONE, classe=rm.CLASSE_DE_FONE, conectado=False)
     mundo.fisicos[VERDE] = rm.Fisico(VERDE, rm.CLASSE_DE_CONTROLE)
@@ -4008,21 +4008,21 @@ def test_depois_de_uma_troca_a_dobra_sai_antes_da_volta(
     casa = Casa(a08_a10, monkeypatch, os_quatro_no_ar())
     mundo = casa.mundo
     try:
-        mundo.chave_que_volta(VARANDA, ANDRE)
+        mundo.chave_que_volta(VARANDA, SICRANO)
         _faxina(casa)
-        casa.relogio.agendar(2.0, lambda: mundo.segurar_ps_create(JOHNATHAN))
-        feito = casa.central.mover(JOHNATHAN, VARANDA)
+        casa.relogio.agendar(2.0, lambda: mundo.segurar_ps_create(FULANO))
+        feito = casa.central.mover(FULANO, VARANDA)
         assert feito.estado == cr.CHEGOU, feito
         acabou = casa.relogio()
 
-        assert esperar(lambda: (VARANDA, ANDRE) in mundo.lapides), (
-            f"a dobra do André ficou depois da troca: lápides {mundo.lapides}")
+        assert esperar(lambda: (VARANDA, SICRANO) in mundo.lapides), (
+            f"a dobra do Sicrano ficou depois da troca: lápides {mundo.lapides}")
         assert casa.relogio() - acabou < cr.INTERVALO_DA_FAXINA_S
-        assert mundo.objeto(VARANDA, ANDRE) is None
-        assert mundo.objeto(QUARTO, ANDRE) is not None, "a chave de onde ele está saiu"
-        assert (QUARTO, ANDRE) not in mundo.lapides
-        assert esperar(lambda: _sobras_no_diario(diario_a10, ANDRE))
-        (linha,) = _sobras_no_diario(diario_a10, ANDRE)
+        assert mundo.objeto(VARANDA, SICRANO) is None
+        assert mundo.objeto(QUARTO, SICRANO) is not None, "a chave de onde ele está saiu"
+        assert (QUARTO, SICRANO) not in mundo.lapides
+        assert esperar(lambda: _sobras_no_diario(diario_a10, SICRANO))
+        (linha,) = _sobras_no_diario(diario_a10, SICRANO)
         assert linha["adaptador"] == VARANDA
     finally:
         casa.fechar()
@@ -4035,23 +4035,23 @@ def test_quando_desliga_a_dobra_sai_e_a_casa_dele_fica(
     casa = Casa(a08_a10, monkeypatch, os_quatro_no_ar())
     mundo = casa.mundo
     try:
-        mundo.chave_que_volta(VARANDA, ANDRE)
+        mundo.chave_que_volta(VARANDA, SICRANO)
         _faxina(casa)
-        _visto_no_ar(casa, ANDRE)
+        _visto_no_ar(casa, SICRANO)
         assert mundo.lapides == [], "a dobra saiu sem momento nenhum"
         if como == "vai para o cabo":
-            casa.cabo.add(ANDRE)
-            mundo.para_o_cabo(ANDRE)
+            casa.cabo.add(SICRANO)
+            mundo.para_o_cabo(SICRANO)
         else:
-            mundo.desligar(ANDRE)
+            mundo.desligar(SICRANO)
 
-        assert esperar(lambda: (VARANDA, ANDRE) in mundo.lapides), (
+        assert esperar(lambda: (VARANDA, SICRANO) in mundo.lapides), (
             f"a dobra ficou quando ele {como}: lápides {mundo.lapides}")
-        assert mundo.lapides == [(VARANDA, ANDRE)]
-        objeto = mundo.objeto(QUARTO, ANDRE)
+        assert mundo.lapides == [(VARANDA, SICRANO)]
+        objeto = mundo.objeto(QUARTO, SICRANO)
         assert objeto is not None and objeto["Paired"] is True, "a casa dele saiu"
-        assert esperar(lambda: _sobras_no_diario(diario_a10, ANDRE))
-        (linha,) = _sobras_no_diario(diario_a10, ANDRE)
+        assert esperar(lambda: _sobras_no_diario(diario_a10, SICRANO))
+        (linha,) = _sobras_no_diario(diario_a10, SICRANO)
         assert linha["por_que"] == cr.QUANDO_O_CONTROLE_DESLIGOU
     finally:
         casa.fechar()
@@ -4063,13 +4063,13 @@ def test_a_chave_que_nasceu_depois_fica(
     casa = Casa(a08_a10, monkeypatch, os_quatro_no_ar())
     mundo = casa.mundo
     try:
-        mundo.chave_que_volta(VARANDA, ANDRE)
+        mundo.chave_que_volta(VARANDA, SICRANO)
         casa.central._lembrar_onde_estao()
-        mundo.desligar(ANDRE)
-        mundo.parear_por_fora(VARANDA, ANDRE)
-        mundo.desligar(ANDRE)
+        mundo.desligar(SICRANO)
+        mundo.parear_por_fora(VARANDA, SICRANO)
+        mundo.desligar(SICRANO)
         casa.central.limpar(cr.QUANDO_O_CONTROLE_DESLIGOU)
-        assert mundo.objeto(VARANDA, ANDRE) is not None, "a chave nova saiu"
+        assert mundo.objeto(VARANDA, SICRANO) is not None, "a chave nova saiu"
         assert mundo.lapides == [] and remocoes(mundo) == []
     finally:
         casa.fechar()
@@ -4077,7 +4077,7 @@ def test_a_chave_que_nasceu_depois_fica(
 
 def _quatro_desligados(casa: Casa) -> None:
     casa.central._lembrar_onde_estao()
-    for quem in (JOHNATHAN, VERDE, ANDRE, ROXO):
+    for quem in (FULANO, VERDE, SICRANO, ROXO):
         casa.mundo.desligar(quem)
 
 
@@ -4090,21 +4090,21 @@ def _teclado_em_dois(casa: Casa) -> None:
 
 
 def _adaptador_desplugado(casa: Casa) -> None:
-    casa.mundo.chave_que_volta(VARANDA, ANDRE)
+    casa.mundo.chave_que_volta(VARANDA, SICRANO)
     casa.central._lembrar_onde_estao()
     casa.mundo.desplugar(VARANDA)
     casa.central.limpar()
-    casa.mundo.desligar(ANDRE)
+    casa.mundo.desligar(SICRANO)
 
 
 def _dobra_com_esperando(casa: Casa) -> None:
-    casa.mundo.chave_que_volta(VARANDA, ANDRE)
+    casa.mundo.chave_que_volta(VARANDA, SICRANO)
     casa.central._guardar(movimento(FONE, SALA, cr.ESPERANDO, idade=1.0))
 
 
 def _uma_chave_so(casa: Casa) -> None:
     casa.central._lembrar_onde_estao()
-    casa.mundo.desligar(ANDRE)
+    casa.mundo.desligar(SICRANO)
 
 
 @pytest.mark.parametrize("cena", [_uma_chave_so, _quatro_desligados, _teclado_em_dois,
@@ -4131,17 +4131,17 @@ def test_sem_lapide_nada_sai_e_o_diario_diz_uma_vez(
     mundo = casa.mundo
     try:
         mundo.ponte_recusa = True
-        mundo.chave_que_volta(VARANDA, ANDRE)
+        mundo.chave_que_volta(VARANDA, SICRANO)
         for _ in range(3):
             assert casa.central.limpar(cr.NA_VOLTA_DA_FAXINA) == ()
-        assert mundo.objeto(VARANDA, ANDRE) is not None, "a dobra saiu sem lápide"
+        assert mundo.objeto(VARANDA, SICRANO) is not None, "a dobra saiu sem lápide"
         assert remocoes(mundo) == [] and mundo.lapides == []
         (linha,) = do_diario(diario_a10, cr.NAO_LIMPOU_SEM_LAPIDE)
-        assert (linha["controle"], linha["adaptador"]) == (ANDRE, VARANDA)
+        assert (linha["controle"], linha["adaptador"]) == (SICRANO, VARANDA)
 
         mundo.ponte_recusa = False
-        assert casa.central.limpar() == ((VARANDA, ANDRE),)
-        assert mundo.lapides == [(VARANDA, ANDRE)]
+        assert casa.central.limpar() == ((VARANDA, SICRANO),)
+        assert mundo.lapides == [(VARANDA, SICRANO)]
     finally:
         casa.fechar()
 
@@ -4152,14 +4152,14 @@ def test_a_limpeza_tira_da_publicacao_o_que_nao_diz_mais_nada(
     casa = Casa(a08_a10, monkeypatch, os_quatro_no_ar())
     central = casa.central
     try:
-        central._guardar(movimento(JOHNATHAN, VARANDA))
+        central._guardar(movimento(FULANO, VARANDA))
         central._guardar(movimento(ROXO, VARANDA, cr.CHEGOU, motivo=""))
         central._guardar(movimento("", QUARTO, idade=cr.LEMBRA_O_NAO_CONECTOU_S - 30))
 
         def publicados() -> set[str]:
             return {m["aparelho"] for m in central.publicar()["movimentos"]}
 
-        assert publicados() == {JOHNATHAN, ROXO, ""}
+        assert publicados() == {FULANO, ROXO, ""}
         central.limpar()
         assert publicados() == {ROXO, ""}, "o «não chegou» de quem está no ar ficou"
         central._guardar(movimento("", QUARTO, idade=cr.LEMBRA_O_NAO_CONECTOU_S + 1))

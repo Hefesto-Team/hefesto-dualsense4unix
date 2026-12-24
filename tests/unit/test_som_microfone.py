@@ -2196,8 +2196,8 @@ def test_a_fifo_que_ainda_nao_tem_leitor_espera_o_filho_abrir(monkeypatch, tmp_p
 
 
 def test_o_conf_guarda_o_acento_do_nome_sem_escape() -> None:
-    conf = bt.conf_da_fonte("hef_teste", "/run/é.fifo", 48000, 1, bt.propriedades_da_source("Microfone do João"))
-    assert 'node.description = "Microfone do João"' in conf
+    conf = bt.conf_da_fonte("hef_teste", "/run/é.fifo", 48000, 1, bt.propriedades_da_source("Microfone do Zé"))
+    assert 'node.description = "Microfone do Zé"' in conf
     assert 'pipe.filename = "/run/é.fifo"' in conf
 
 
