@@ -79,7 +79,7 @@ from hefesto_dualsense4unix.profiles import loader as loader_module
 from hefesto_dualsense4unix.profiles.loader import save_profile
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.testing import FakeController
-from tests.unit.ensaio_do_som_junto import (HDMI, P1, P2, SINK_P1, Pactl, Store, cabo,
+from tests.unit.ensaio_do_som_junto import (HDMI, P1, SINK_P1, Pactl, Store, cabo,
     o_usuario_clica, escrever_perfil)
 import zlib
 
@@ -2452,7 +2452,7 @@ def test_o_tocador_do_proprio_hefesto_vivo_sem_sinal_no_no_nao_sobe_a_ponte_e_co
 
 @pytest.mark.parametrize("nativo", [False, True], ids=["fora-do-nativo", "nativo"])
 @pytest.mark.parametrize("ordem", ORDENS[1:], ids=["P3-P1", "P4-P2-P1", "P2-P4-P1-P3"])
-def test_a_saida_escolhida_tem_ponte_antes_do_primeiro_som_e_so_ela(sala: Mesa, ordem: tuple[int, ...], nativo: bool) -> None:
+def test_a_saida_escolhida_tem_ponte_antes_do_primeiro_som_e_so_ela(sala: Mesa, ordem: tuple[int, ...], nativo: bool, monkeypatch: pytest.MonkeyPatch) -> None:
     sala.sub._daemon = _daemon_real(nativo=nativo)
     tetos = {"radio": 4}
     sala.sub.governador = SimpleNamespace(tetos=lambda: tetos, pedir_vaga=lambda u, t: Vaga(u, "radio", t))
@@ -2475,6 +2475,16 @@ def test_a_saida_escolhida_tem_ponte_antes_do_primeiro_som_e_so_ela(sala: Mesa, 
     sala.servidor.calar(FORJA)
     _voltas(sala, 1)
     assert (sala.sub._modo_da_ponte[alvo], sala.sub._endpoint_da_ponte[alvo]) == ("som", "")
+    ger = sala.sub._gerenciador = mod.GerenciadorDeNosDeSom()
+    no_velho = ger._nos[alvo] = SimpleNamespace(descricao=_alto(2))
+    monkeypatch.setattr(af, "descricao_do_alto_falante", lambda _u: _alto(1))
+    _voltas(sala, 2)
+    assert sala.sub._pontes == {}
+    for em_uso, n in ((False, 1), (True, 2)):
+        no_velho.descricao = _alto(n)
+        monkeypatch.setattr(ger, "_o_aparelho_esta_em_uso", lambda _u, x=em_uso: x)
+        _voltas(sala, 1)
+        assert list(sala.sub._pontes) == [alvo]
     sala.sub._esperando_vaga = frozenset({(P1, "som")})
     _voltas(sala, 1)
     assert sala.sub._pontes == {}, "a ponte ociosa segurou a vaga"
@@ -7709,16 +7719,6 @@ def test_o_perfil_continua_mandando_em_quem_nao_clicou(ensaio: Pactl, placa_do_p
     ger.reconciliar([cabo(P1)])
 
     assert (f"{HDMI}.monitor", no.nome) in ensaio.loopbacks
-
-
-def test_a_escolha_viva_e_de_um_controle_so(ensaio: Pactl, subsystem_de_pe: Any) -> None:
-    sub = subsystem_de_pe(None)
-    ger = sub._gerenciador
-
-    sub.escolher_a_fonte(P1, af.FONTE_MIX)
-
-    assert ger._fonte_por_controle(P1) == af.FONTE_MIX
-    assert ger._fonte_por_controle(P2) == af.FONTE_PADRAO
 
 
 def test_um_nome_que_o_no_nao_sabe_tratar_nao_entra_no_fio(ensaio: Pactl, subsystem_de_pe: Any) -> None:

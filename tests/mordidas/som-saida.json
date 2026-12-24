@@ -500,6 +500,30 @@
    "sairam": [
     "tests/unit/test_som_saida.py::test_a_escolha_viva_vence_o_perfil_no_no_e_nao_so_no_cache"
    ]
+  },
+  {
+   "o_que": "a ponte ociosa sai da frente do nó que vai trocar de nome e volta no nó novo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            bool(self._rotulo_novo(uniq, no)) and not",
+   "para": "            False and not",
+   "antigos": []
+  },
+  {
+   "o_que": "a fonte escolhida é de um controle só",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        viva = self._fonte_viva.get(_uniq_de_perfil(uniq))\n",
+   "para": "        viva = next(iter(self._fonte_viva.values()), None)\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_a_escolha_viva_e_de_um_controle_so"
+   ]
+  },
+  {
+   "o_que": "com o aparelho em uso a troca de nome espera e a ponte da saída escolhida fica de pé",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            bool(self._rotulo_novo(uniq, no)) and not self._o_aparelho_esta_em_uso(uniq)\n",
+   "para": "            bool(self._rotulo_novo(uniq, no))\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

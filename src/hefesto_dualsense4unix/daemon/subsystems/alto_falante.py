@@ -266,7 +266,17 @@ class GerenciadorDeNosDeSom:
         return True
 
 
-    def _o_rotulo_envelheceu(self, uniq: str, no: Any) -> bool:
+    def vai_republicar(self, uniq: str) -> bool:
+        no = self._nos.get(uniq)
+        if no is None:
+            return False
+        with self._trava:
+            renascer = uniq in self._renascer
+        return renascer or (
+            bool(self._rotulo_novo(uniq, no)) and not self._o_aparelho_esta_em_uso(uniq)
+        )
+
+    def _rotulo_novo(self, uniq: str, no: Any) -> str:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             descricao_do_alto_falante,
         )
@@ -276,15 +286,20 @@ class GerenciadorDeNosDeSom:
 
         no_ar = getattr(no, "descricao", None)
         if not isinstance(no_ar, str) or not no_ar:
-            return False
+            return ""
         try:
             de_agora = descricao_do_alto_falante(uniq)
         except Exception:
             logger.debug("som_rotulo_de_agora_ilegivel", uniq=uniq, exc_info=True)
-            return False
-        if not rotulo_envelheceu(no_ar, de_agora):
+            return ""
+        return de_agora if rotulo_envelheceu(no_ar, de_agora) else ""
+
+    def _o_rotulo_envelheceu(self, uniq: str, no: Any) -> bool:
+        de_agora = self._rotulo_novo(uniq, no)
+        if not de_agora:
             self._rotulo_dito.pop(uniq, None)
             return False
+        no_ar = getattr(no, "descricao", None)
         if self._esta_tocando(no) or self._o_aparelho_esta_em_uso(uniq):
             if self._rotulo_dito.get(uniq) != (no_ar, de_agora):
                 self._rotulo_dito[uniq] = (no_ar, de_agora)
@@ -2451,12 +2466,16 @@ class AltoFalanteSubsystem:
                 return False
             self._modo_da_ponte[uniq] = "som"
         if self._e_a_saida_escolhida(uniq):
-            return True
+            return not self._o_no_vai_renascer(uniq)
         levou = getattr(self._pontes[uniq], "levou_algo", None)
         return callable(levou) and levou() is True
 
     def _e_a_saida_escolhida(self, uniq: str) -> bool:
         return _uniq_de_perfil(uniq) in self._pc_inteiro_no_controle
+
+    def _o_no_vai_renascer(self, uniq: str) -> bool:
+        vai = getattr(self._gerenciador, "vai_republicar", None)
+        return callable(vai) and vai(uniq) is True
 
     def _sobe_antes_do_som(self, uniq: str, no_radio: int) -> bool:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
@@ -2466,7 +2485,7 @@ class AltoFalanteSubsystem:
 
         if not self._e_a_saida_escolhida(uniq) or self._esperando_vaga:
             return False
-        if self._ponte_do_radio_de(uniq) is None:
+        if self._ponte_do_radio_de(uniq) is None or self._o_no_vai_renascer(uniq):
             return False
         tetos = self.governador.tetos() if self.governador is not None else {}
         if tetos and no_radio > min(tetos.values()):
