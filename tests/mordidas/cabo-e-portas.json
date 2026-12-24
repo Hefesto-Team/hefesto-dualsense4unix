@@ -272,11 +272,46 @@
    "de": "    if do_caminho is not None and maquina.mapa.portas[do_caminho].lugar:\n",
    "para": "    if False:\n",
    "antigos": []
+  },
+  {
+   "o_que": "os nós gravados seguem o barramento que troca de número",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "[no_no_barramento(no, trocas) for no in porta[\"nos\"]]",
+   "para": "list(porta[\"nos\"])",
+   "antigos": []
+  },
+  {
+   "o_que": "o mapa gravado antes do campo dos barramentos se acerta sozinho",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "} if antes else _nos_do_buraco_de_hoje(portas, hoje, raiz_usb)",
+   "para": "} if antes else {}",
+   "antigos": []
+  },
+  {
+   "o_que": "os nós do controlador ausente não caem no barramento de outro",
+   "arquivo": "src/hefesto_dualsense4unix/utils/lugar.py",
+   "de": "trocas[bus] = ultimo if bus <= _ULTIMO_BARRAMENTO_DO_KERNEL else bus",
+   "para": "trocas[bus] = bus",
+   "antigos": []
+  },
+  {
+   "o_que": "com um controlador ausente os outros ainda trocam de número",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "                    or _nos_barramentos_de_hoje(documento)), None",
+   "para": "                    or documento), None",
+   "antigos": []
+  },
+  {
+   "o_que": "o mapa feito de novo não herda os barramentos do mapa esvaziado",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "        documento.pop(BARRAMENTOS_USB_FIELD, None)\n        documento = _nos_barramentos_de_hoje(documento)",
+   "para": "        documento = _nos_barramentos_de_hoje(documento)",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 265000,
-  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade: 264 997 letras."
+  "valor": 270000,
+  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade, e os barramentos que trocam de número entram com um e dois controladores: 269 397 letras."
  }
 }

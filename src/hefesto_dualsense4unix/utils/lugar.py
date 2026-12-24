@@ -14,6 +14,10 @@ FORMA_DO_NO = re.compile(r"^(?P<hub>usb[0-9]+|[0-9]+-[0-9]+(?:\.[0-9]+)*)-port(?
 
 _HUB_RAIZ = re.compile(r"^usb([0-9]+)$")
 
+_BARRAMENTO_DO_NO = re.compile(r"^(usb)?([0-9]+)")
+
+_ULTIMO_BARRAMENTO_DO_KERNEL = 64
+
 FORMA_DO_PCI = re.compile(
     r"^(?P<dominio>[0-9a-f]{4}):(?P<barramento>[0-9a-f]{2}):(?P<posicao>[0-9a-f]{2}\.[0-9a-f])$"
 )
@@ -77,6 +81,33 @@ def no_do_caminho(caminho: str) -> str:
         return f"{hub}-port{numero}"
     busnum, _, porta = caminho.partition("-")
     return f"usb{busnum}-port{porta}"
+
+
+def no_no_barramento(no: str, trocas: Mapping[int, int]) -> str:
+    def trocar(casado: re.Match[str]) -> str:
+        numero = int(casado.group(2))
+        return f"{casado.group(1) or ''}{trocas.get(numero, numero)}"
+
+    return _BARRAMENTO_DO_NO.sub(trocar, no, count=1)
+
+
+def barramentos_que_trocaram(
+    antes: Mapping[int, str], hoje: Mapping[int, str]
+) -> dict[int, int]:
+    trocas: dict[int, int] = {}
+    for dono in sorted(set(antes.values())):
+        trocas.update(zip(
+            sorted(bus for bus, pci in antes.items() if pci == dono),
+            sorted(bus for bus, pci in hoje.items() if pci == dono),
+            strict=False,
+        ))
+    ausentes = sorted(set(antes) - set(trocas))
+    ultimo = max([_ULTIMO_BARRAMENTO_DO_KERNEL, *antes])
+    for bus in ausentes:
+        if bus <= _ULTIMO_BARRAMENTO_DO_KERNEL:
+            ultimo += 1
+        trocas[bus] = ultimo if bus <= _ULTIMO_BARRAMENTO_DO_KERNEL else bus
+    return trocas
 
 
 def caminho_do_lado_20(nos: Sequence[str]) -> str:
@@ -145,6 +176,7 @@ __all__ = [
     "FORMA_DO_LUGAR",
     "FORMA_DO_NO",
     "FORMA_DO_PCI",
+    "barramentos_que_trocaram",
     "caminho_do_lado_20",
     "caminho_do_no",
     "caminhos_do_lugar",
@@ -153,6 +185,7 @@ __all__ = [
     "lugar_do_no",
     "lugar_reapontado",
     "no_do_caminho",
+    "no_no_barramento",
     "partes_do_lugar",
     "reconhecer_os_controladores",
 ]

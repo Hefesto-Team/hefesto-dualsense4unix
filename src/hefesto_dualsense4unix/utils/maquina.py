@@ -51,9 +51,11 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.lugar import (
     FORMA_DO_CAMINHO,
     FORMA_DO_NO,
+    barramentos_que_trocaram,
     caminho_do_lado_20,
     lugar_reapontado,
     no_do_caminho,
+    no_no_barramento,
     reconhecer_os_controladores,
 )
 from hefesto_dualsense4unix.utils.lugar import caminho_do_no as caminho_do_no
@@ -97,6 +99,10 @@ _SUFIXO_DA_GUARDA_DEVOLVIDA = ".devolvida"
 _SUFIXO_DA_GUARDA_APOSENTADA = ".aposentada"
 
 CONTROLADORES_USB_FIELD: Final = "controladores_usb"
+
+BARRAMENTOS_USB_FIELD: Final = "barramentos_usb"
+
+_CAMPOS_DO_USB_DAQUI: Final = (CONTROLADORES_USB_FIELD, BARRAMENTOS_USB_FIELD)
 
 _CLASSE_DO_CONTROLADOR_USB = "0x0c03"
 
@@ -1701,6 +1707,9 @@ def _a_conta_da_mudanca(bruto: dict[str, Any], mudanca: _Mudanca) -> _Conta:
         and _secoes_deste_computador(documento)
     ):
         documento[PLACA_FIELD] = _copia_funda(placa)
+    if placa is not None and not _controladores_do_mapa(conferido.get("mapa")):
+        documento.pop(BARRAMENTOS_USB_FIELD, None)
+        documento = _nos_barramentos_de_hoje(documento)
     return _Conta(documento, descartados, migrado != bruto, de_outra_placa, guardas, recusa)
 
 
@@ -2155,6 +2164,84 @@ def _mapa_reapontado(mapa: Any, novos: Mapping[str, str]) -> Any:
     return reapontado
 
 
+def _barramentos_gravados(documento: Mapping[str, Any]) -> dict[int, str]:
+    gravados = documento.get(BARRAMENTOS_USB_FIELD)
+    if not isinstance(gravados, Mapping):
+        return {}
+    return {
+        int(numero): endereco
+        for numero, endereco in gravados.items()
+        if isinstance(numero, str) and numero.isdecimal() and isinstance(endereco, str)
+    }
+
+
+def _nos_do_buraco_de_hoje(
+    portas: Mapping[str, Any], hoje: Mapping[int, str], raiz_usb: str
+) -> dict[str, list[str]]:
+    velhas = {
+        numero: porta
+        for numero, porta in portas.items()
+        if porta["nos"] and porta.get("lugar") and caminhos_do_lugar(porta["lugar"], hoje)
+        and porta["lugar"] not in {lugar_do_no(no, hoje) for no in porta["nos"]}
+    }
+    if not velhas:
+        return {}
+    from hefesto_dualsense4unix.integrations.entradas_do_gabinete import furos, listar_entradas
+
+    buracos = furos(listar_entradas(raiz_usb=raiz_usb))
+    trocados: dict[str, list[str]] = {}
+    for numero, porta in velhas.items():
+        do_lugar = [
+            furo.nos for furo in buracos
+            if porta["lugar"] in {lugar_do_no(no, hoje) for no in furo.nos}
+        ]
+        if do_lugar:
+            do_tamanho = [nos for nos in do_lugar if len(nos) == len(porta["nos"])]
+            trocados[numero] = list((do_tamanho or do_lugar)[0])
+    return trocados
+
+
+def _nos_barramentos_de_hoje(
+    documento: dict[str, Any], enderecos: Mapping[str, str] | None = None
+) -> dict[str, Any]:
+    from hefesto_dualsense4unix.integrations.mesa_de_radio import controladores_dos_barramentos
+
+    if not _controladores_do_mapa(documento.get("mapa")):
+        return documento
+    raiz_usb = os.path.join(_raiz_do_sys(), "bus", "usb", "devices")
+    hoje = controladores_dos_barramentos(raiz_usb=raiz_usb)
+    if not hoje:
+        return documento
+    declaradas = documento["mapa"].get("portas")
+    portas = {
+        numero: porta
+        for numero, porta in (declaradas if isinstance(declaradas, Mapping) else {}).items()
+        if isinstance(porta, Mapping) and isinstance(porta.get("nos"), list)
+        and all(isinstance(no, str) for no in porta["nos"])
+    }
+    novos = enderecos or {}
+    antes = {
+        bus: novos.get(pci, pci) for bus, pci in _barramentos_gravados(documento).items()
+    }
+    trocas = barramentos_que_trocaram(antes, hoje)
+    trocados = {
+        numero: [no_no_barramento(no, trocas) for no in porta["nos"]]
+        for numero, porta in portas.items()
+    } if antes else _nos_do_buraco_de_hoje(portas, hoje, raiz_usb)
+    vivo = dict(documento)
+    if any(nos != portas[numero]["nos"] for numero, nos in trocados.items()):
+        vivo["mapa"] = _copia_funda(dict(documento["mapa"]))
+        for numero, nos in trocados.items():
+            vivo["mapa"]["portas"][numero]["nos"] = nos
+        logger.info("maquina_mapa_seguiu_a_renumeracao_dos_barramentos",
+                    trocas={de: para for de, para in trocas.items() if de != para})
+    vivo[BARRAMENTOS_USB_FIELD] = {
+        str(bus): pci
+        for bus, pci in sorted({**{trocas[b]: p for b, p in antes.items()}, **hoje}.items())
+    }
+    return vivo
+
+
 def _nos_enderecos_vivos(
     documento: dict[str, Any], vivos: Mapping[str, str] | None
 ) -> dict[str, Any] | None:
@@ -2172,7 +2259,9 @@ def _nos_enderecos_vivos(
     familias = {endereco: familia for endereco, familia in vivos.items() if familia}
     if familias:
         vivo[CONTROLADORES_USB_FIELD] = familias
-    return vivo
+    dos_barramentos = set(_barramentos_gravados(documento).values())
+    return _nos_barramentos_de_hoje(vivo, reconhecer_os_controladores(
+        dos_barramentos, vivos, _familias_gravadas(documento)) or andaram)
 
 
 def _placa_gravada(documento: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -2202,7 +2291,10 @@ def conferir_a_placa(
     if gravada is not None:
         if serve_para_esta_placa({PLACA_FIELD: gravada}, dict(placa)):
             vivos = controladores() if do_mapa else None
-            return _nos_enderecos_vivos(documento, vivos) or documento, None
+            if vivos is None:
+                return documento, None
+            return (_nos_enderecos_vivos(documento, vivos)
+                    or _nos_barramentos_de_hoje(documento)), None
         de_outra_placa = secoes
     elif not secoes:
         return documento, None
@@ -2216,14 +2308,13 @@ def conferir_a_placa(
         de_outra_placa = (
             secoes if do_mapa and reconhecido is None and not do_mapa & set(vivos) else {}
         )
-    deste = (*de_outra_placa, CONTROLADORES_USB_FIELD) if de_outra_placa else ()
+    deste = (*de_outra_placa, *_CAMPOS_DO_USB_DAQUI) if de_outra_placa else ()
     conferido = {campo: valor for campo, valor in documento.items() if campo not in deste}
     conferido[PLACA_FIELD] = _copia_funda(placa)
     if not de_outra_placa:
         return conferido, None
     guardado = {VERSION_FIELD: documento.get(VERSION_FIELD), **de_outra_placa}
-    if CONTROLADORES_USB_FIELD in documento:
-        guardado[CONTROLADORES_USB_FIELD] = documento[CONTROLADORES_USB_FIELD]
+    guardado.update({c: documento[c] for c in _CAMPOS_DO_USB_DAQUI if c in documento})
     if gravada is not None:
         guardado[PLACA_FIELD] = gravada
     return conferido, guardado
@@ -2299,6 +2390,11 @@ def devolver_a_guarda_da_renumeracao(
             aposentadas.append(guarda)
             continue
         documento = dict(documento)
+        if "mapa" in trazidas:
+            documento.pop(BARRAMENTOS_USB_FIELD, None)
+            if dos_barramentos := _barramentos_gravados(guardado):
+                documento[BARRAMENTOS_USB_FIELD] = {
+                    str(bus): novos.get(pci, pci) for bus, pci in dos_barramentos.items()}
         for secao in trazidas:
             documento[secao] = (
                 _mapa_reapontado(guardado[secao], novos)

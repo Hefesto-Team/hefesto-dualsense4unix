@@ -6947,6 +6947,98 @@ def test_a_usb_c_medida_pelo_pendrive_nao_volta_para_a_conta_em_pe(tmp_path, dis
     assert not [v for v in _em_pe(gabinete)._vagas if da_usb_c & set(v.furo.nos)]
 
 
+def _nos_de(casa: Path) -> dict[str, list[str]]:
+    return {n: p["nos"] for n, p in _no_disco(casa)["mapa"]["portas"].items()}
+
+
+def _neste_boot(raiz: Path, monkeypatch, barramentos: Mapping[int, str]):
+    gabinete = Gabinete(raiz, barramentos)
+    pci = dict.fromkeys(barramentos.values(), "0x0c0330")
+    _sys_de_mentira(raiz, fabricante="Fabricante B", modelo="Placa B", pci=pci)
+    monkeypatch.setenv(maquina.RAIZ_DO_SYS_ENV, str(raiz))
+    return gabinete
+
+
+@pytest.mark.parametrize("de_antes_do_campo", [False, True])
+@pytest.mark.parametrize("medida_no", [1, 2])
+def test_a_entrada_medida_segue_o_barramento_que_troca_de_numero(
+    casa, tmp_path, monkeypatch, medida_no, de_antes_do_campo
+):
+    gabinete = _neste_boot(tmp_path / "boot1", monkeypatch, BOOT_1)
+    gabinete.plugar(medida_no, "2", PENDRIVE if medida_no == 2 else DUALSENSE)
+    laco = _laco(gabinete)
+    laco.comecar()
+    numero = laco.responder(ee.FACE_ATRAS).entrada
+    assert _nos_de(casa) == {numero: ["usb1-port2", "usb2-port2"]}
+    assert _no_disco(casa)["barramentos_usb"] == {str(b): p for b, p in BOOT_1.items()}
+    if de_antes_do_campo:
+        documento = _no_disco(casa)
+        del documento["barramentos_usb"]
+        _gravar(casa, documento)
+
+    for boot, nome in ((BOOT_2, "boot2"), (BOOT_1, "boot3")):
+        gabinete = _neste_boot(tmp_path / nome, monkeypatch, boot)
+        for bus in (b for b, pci in boot.items() if pci == PCI_A_C7):
+            caminho = gabinete.plugar(bus, "2", PENDRIVE if bus in RAPIDOS else DUALSENSE)
+            censo, documento = gabinete.ler(), carregar_maquina()
+            controladores = mapa_das_portas.controladores_do_censo(censo)
+            assert mapa_das_portas.porta_de(documento.mapa, caminho, controladores) == numero
+            assert mapa_das_portas.portas_livres(documento.mapa, censo) == ()
+            assert mapa_das_portas.ocupante_de(documento.mapa, numero, censo) == caminho
+            gabinete.tirar(caminho)
+        gravado = (casa / "maquina.json").read_bytes()
+        carregar_maquina()
+        assert (casa / "maquina.json").read_bytes() == gravado
+    assert _nos_de(casa) == {numero: ["usb1-port2", "usb2-port2"]}
+
+
+@pytest.mark.parametrize("de_antes_do_campo", [False, True])
+@pytest.mark.parametrize("pci, devpath", [(PCI_DO_TYPEC_480, "2"), (PCI_DO_TYPEC_RAPIDO, "1")])
+def test_as_duas_metades_da_usb_c_seguem_os_barramentos_que_trocam(
+    casa, tmp_path, monkeypatch, pci, devpath, de_antes_do_campo
+):
+    antes, _, _ = USB_C_PARTIDA["quatro-barramentos"]
+    documento = {"version": 1, "placa": _placa("Fabricante B", "Placa B"), "mapa": {"portas": {
+        "1": {"lugar": _lugar(pci, devpath), "nos": ["usb2-port1", "usb3-port2"]}}}}
+    if not de_antes_do_campo:
+        documento["barramentos_usb"] = {str(bus): dono for bus, dono in antes.items()}
+    _gravar(casa, documento)
+    gabinete = _neste_boot(
+        tmp_path / "boot2", monkeypatch, {(bus + 1) % 4 + 1: dono for bus, dono in antes.items()})
+    for no in ("usb1-port2", "usb4-port1"):
+        _ligar_ao_conector(gabinete, no, "port0")
+        par = gabinete._nos[no] / "peer"
+        (par.resolve() / "peer").unlink()
+        par.unlink()
+    assert sorted(carregar_maquina().mapa.portas["1"].nos) == ["usb1-port2", "usb4-port1"]
+
+
+def test_os_nos_seguem_o_controlador_que_some_e_volta_e_o_mapa_esvaziado(
+    casa, tmp_path, monkeypatch
+):
+    portas = {
+        "1": {"lugar": _lugar(PCI_A_C7, "2"), "nos": ["usb1-port2", "usb4-port1"]},
+        "2": {"lugar": _lugar(PCI_B, "1.3"), "nos": ["3-1-port3", "4-1-port3"]},
+    }
+    _neste_boot(tmp_path / "boot1", monkeypatch, BOOT_1)
+    assert maquina.gravar_maquina({"mapa": {"portas": portas}})
+    for nome, boot, esperado in (
+        ("so-a", {1: PCI_A_C7, 2: PCI_A_C7},
+         {"1": ["usb1-port2", "usb66-port1"], "2": ["65-1-port3", "66-1-port3"]}),
+        ("trocado", BOOT_2,
+         {"1": ["usb3-port2", "usb2-port1"], "2": ["1-1-port3", "2-1-port3"]}),
+    ):
+        _neste_boot(tmp_path / nome, monkeypatch, boot)
+        carregar_maquina()
+        assert _nos_de(casa) == esperado
+
+    assert maquina.gravar_maquina_com_descartes({"mapa": {}}, substituir=("mapa",)).gravou
+    _neste_boot(tmp_path / "de-volta", monkeypatch, BOOT_1)
+    assert maquina.gravar_maquina({"mapa": {"portas": portas}})
+    carregar_maquina()
+    assert _nos_de(casa) == {n: p["nos"] for n, p in portas.items()}
+
+
 def test_os_caminhos_da_porta_seguem_o_lugar_e_so_os_nos_que_ainda_sao_dele():
     ctl = {1: PCI_DO_TYPEC_RAPIDO, 2: PCI_DO_TYPEC_RAPIDO, 3: PCI_DO_TYPEC_480,
            4: PCI_DO_TYPEC_480}
