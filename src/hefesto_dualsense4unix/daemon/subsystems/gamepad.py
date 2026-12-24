@@ -1750,8 +1750,10 @@ def ativar_o_botao(
     l2: int,
     r2: int,
     soltos: frozenset[str],
+    da_abertura: frozenset[str] = frozenset(),
 ) -> tuple[frozenset[str], int, int, frozenset[str]]:
-    return ativacao_de_botao.traduzir(store, uniq, botoes, l2, r2, _agora(), soltos)
+    return ativacao_de_botao.traduzir(
+        store, uniq, botoes, l2, r2, _agora(), soltos, da_abertura=da_abertura)
 
 
 def filtrar_o_botao(
@@ -1761,8 +1763,19 @@ def filtrar_o_botao(
     l2: int,
     r2: int,
     soltos: frozenset[str],
+    da_abertura: frozenset[str] = frozenset(),
 ) -> tuple[frozenset[str], int, int, frozenset[str]]:
-    return filtro_de_botao.traduzir(store, uniq, botoes, l2, r2, _agora(), soltos)
+    return filtro_de_botao.traduzir(
+        store, uniq, botoes, l2, r2, _agora(), soltos, da_abertura=da_abertura)
+
+
+def segurados_na_volta(
+    daemon: Any, uniq: str | None, troca: Any = None
+) -> frozenset[str]:
+    from hefesto_dualsense4unix.daemon.subsystems.poll import da_abertura_de
+
+    nomes = da_abertura_de(daemon, uniq)
+    return traduzir_remapeamento(nomes, 0, 0, troca)[0] if nomes and troca else nomes
 
 
 def moldar_os_analogicos(
@@ -2067,7 +2080,8 @@ def dispatch_gamepad(
                 _conferir_o_cursor_do_toque(daemon, store)
             if filtro_de_botao.alguma(store):
                 botoes, l2, r2, soltos = filtrar_o_botao(
-                    store, primary_identity(daemon), botoes, l2, r2, soltos)
+                    store, primary_identity(daemon), botoes, l2, r2, soltos,
+                    segurados_na_volta(daemon, primary_identity(daemon)))
             da_mao = botoes
             troca = remapeamento_da_peca(store, primary_identity(daemon))
             if troca:
@@ -2076,7 +2090,8 @@ def dispatch_gamepad(
             if com_modo:
                 tocados = traduzir_remapeamento(soltos, 0, 0, troca)[0] if troca else soltos
                 botoes, l2, r2, tocados = ativar_o_botao(
-                    store, primary_identity(daemon), botoes, l2, r2, tocados)
+                    store, primary_identity(daemon), botoes, l2, r2, tocados,
+                    segurados_na_volta(daemon, primary_identity(daemon), troca))
             lx, ly = state.raw_lx, state.raw_ly
             rx, ry = state.raw_rx, state.raw_ry
             com_curva = curva_do_analogico.alguma(store)
@@ -2177,7 +2192,8 @@ def aplicar_o_toque(
 
             ajuste, epoca = ajuste_ativo(store)
             cursor.definir_ajuste(ajuste, epoca)
-            cursor.ajudar(uniq, botoes, l2, r2)
+            cursor.ajudar(
+                uniq, botoes, l2, r2, da_abertura=segurados_na_volta(daemon, uniq))
             if dx or dy:
                 cursor.mover(*roteador.pixels_do_toque(dx, dy, peca), peca=uniq)
             cursor.clicar(uniq, bool(clicado))
@@ -2999,6 +3015,7 @@ __all__ = [
     "read_primary_calibration",
     "rehide_physical_hidraw",
     "seguir_o_p1_uma_vez",
+    "segurados_na_volta",
     "sem_o_eixo_do_gesto",
     "sem_o_gesto_do_ps",
     "soltar_o_cursor_do_toque",

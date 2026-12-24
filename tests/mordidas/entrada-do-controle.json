@@ -427,11 +427,137 @@
    "de": "            self._ler_o_dedo(dev, teclas, ecodes)\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o modo do botão conta o segurado na volta como aperto",
+   "arquivo": "src/hefesto_dualsense4unix/core/ativacao_de_botao.py",
+   "de": "            st.baixo = st.da_abertura = True\n            st.desde = agora\n",
+   "para": "            st.da_abertura = True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto longo cala o botão segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/core/ativacao_de_botao.py",
+   "de": "        if da_abertura:\n            return {nome} if fisico else set()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad cala o segurado na volta como atalho da extensão",
+   "arquivo": "src/hefesto_dualsense4unix/core/ativacao_de_botao.py",
+   "de": "        if st is None or (fisico and not st.baixo and btn in da_abertura):\n",
+   "para": "        if st is None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o segurado na volta dispara o atalho da extensão",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/hotkey_daemon.py",
+   "de": "        aperto.vistos |= da_abertura\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão que trava trava com o segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/core/filtro_de_botao.py",
+   "de": " and not antes and btn not in da_abertura:",
+   "para": " and not antes:",
+   "antigos": []
+  },
+  {
+   "o_que": "a rolagem alterna com o segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/core/acessivel.py",
+   "de": "bool(tocados - self._tocados - da_abertura)",
+   "para": "bool(tocados - self._tocados)",
+   "antigos": []
+  },
+  {
+   "o_que": "o clique se prende com o segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/core/acessivel.py",
+   "de": "        if prendendo - self._prendendo - da_abertura:\n",
+   "para": "        if prendendo - self._prendendo:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o auto-clique liga com o segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/core/acessivel.py",
+   "de": "            if (borda and not da_abertura) or pulso:\n",
+   "para": "            if borda or pulso:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o motor acessível não sabe do segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "        self._da_abertura[uniq] = da_abertura_de(daemon, uniq)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o clique travado do mouse liga com o segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_mouse.py",
+   "de": "            if apertado and not self._travador_antes and not (\n                    self.da_abertura is not None and travador in self.da_abertura()):\n",
+   "para": "            if apertado and not self._travador_antes:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a tabela no jogo não conta ao mouse o segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "            mouse.da_abertura = teclado.da_abertura = ",
+   "para": "            teclado.da_abertura = ",
+   "antigos": []
+  },
+  {
+   "o_que": "o clique travado do toque liga com o segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "                uniq, botoes, l2, r2, da_abertura=segurados_na_volta(daemon, uniq))\n",
+   "para": "                uniq, botoes, l2, r2)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "no jogo o botão trocado perde a marca de segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "traduzir_remapeamento(nomes, 0, 0, troca)[0] if nomes and troca else nomes",
+   "para": "nomes",
+   "antigos": []
+  },
+  {
+   "o_que": "o primeiro jogador alterna com o segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "botoes, l2, r2, tocados,\n                    segurados_na_volta(daemon, primary_identity(daemon), troca))\n",
+   "para": "botoes, l2, r2, tocados)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "os outros jogadores alternam com o segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "botoes, l2, r2, tocados,\n                            segurados_na_volta(self._daemon, player.identity, troca))\n",
+   "para": "botoes, l2, r2, tocados)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle sem lugar no jogo perde a marca de segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/poll.py",
+   "de": "    return _da_abertura(_leitores_passivos(daemon).get(uniq))\n",
+   "para": "    return frozenset()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "no primeiro jogador a trava do botão conta o segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "soltos,\n                    segurados_na_volta(daemon, primary_identity(daemon)))\n",
+   "para": "soltos)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "nos outros jogadores a trava do botão conta o segurado na volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "soltos,\n                            segurados_na_volta(self._daemon, player.identity))\n",
+   "para": "soltos)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 340200,
-  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras)."
+  "valor": 350000,
+  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras). Em 24/12, as réguas de quem alterna, trava ou dispara atalho com o botão segurado na volta: os modos que alternam por controle, no jogo e no computador (349 409 letras)."
  }
 }

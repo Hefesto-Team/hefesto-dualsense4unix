@@ -96,6 +96,7 @@ class FiltroDoControle:
         r2: int,
         agora: float,
         soltos: frozenset[str] = frozenset(),
+        da_abertura: frozenset[str] = frozenset(),
     ) -> tuple[frozenset[str], int, int, frozenset[str]]:
         intervalo = 0.0
         if self.anterior is not None:
@@ -123,7 +124,7 @@ class FiltroDoControle:
                 maos.add(nome)
             if toque and passam[nome]:
                 toques.add(nome)
-            elif passam[nome] and not antes:
+            elif passam[nome] and not antes and btn not in da_abertura:
                 subiram.append(nome)
         sai = self._travar(filtro, passam, subiram, toques)
         return self._saida(botoes, l2, r2, soltos, sai, passam, maos, toques)
@@ -253,13 +254,14 @@ def traduzir(
     agora: float,
     soltos: frozenset[str] = frozenset(),
     espaco: str = "",
+    da_abertura: frozenset[str] = frozenset(),
 ) -> tuple[frozenset[str], int, int, frozenset[str]]:
     filtro = da_peca(dono, uniq)
     if filtro is None or not filtro.liga:
         return botoes, l2, r2, soltos
     estados = _estados(dono)
     estado = estados.setdefault((espaco, chave(uniq)), FiltroDoControle())
-    return estado.passo(filtro, botoes, l2, r2, agora, soltos)
+    return estado.passo(filtro, botoes, l2, r2, agora, soltos, da_abertura)
 
 
 def apertos_das_bordas(

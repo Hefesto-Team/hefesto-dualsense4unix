@@ -6755,6 +6755,221 @@ def test_o_ato_do_botao_segurado_na_volta_espera_um_aperto_de_agora(monkeypatch,
     assert atos == ["__OPEN_OSK__"]
 
 
+def _na_mesa_da_volta(monkeypatch: Any, lugar: str, *teclas: int, **valores: int) -> Any:
+    leitor, no = _de_volta(monkeypatch, *teclas, **valores)
+    uniq = P1_E24 if lugar == "posto" else P2_E24
+    hub = SensorHub()
+    store: Any = SimpleNamespace(udp_trigger_thresholds=(0, 0))
+    daemon = SimpleNamespace(
+        store=store, _garantir_sensor_hub=lambda: hub, _coop_manager=None,
+        controller=SimpleNamespace(primary_uniq=P1_E24, _evdev=None))
+    if lugar == "posto":
+        daemon.controller._evdev = leitor
+    elif lugar == "jogador":
+        daemon._coop_manager = SimpleNamespace(_players={uniq: SimpleNamespace(reader=leitor)})
+    else:
+        hub._gamepad[uniq] = leitor
+    return SimpleNamespace(leitor=leitor, no=no, uniq=uniq, store=store, daemon=daemon)
+
+
+def _os_dois_lados(mesa: Any, ler: Any, tecla: int = ecodes.BTN_NORTH) -> tuple[Any, Any, Any]:
+    segurado = ler()
+    _soltar_e18(mesa.leitor, mesa.no, tecla)
+    solto = ler()
+    _apertar_e18(mesa.leitor, mesa.no, tecla)
+    return segurado, solto, ler()
+
+
+def _pelos_dois_lacos(monkeypatch: Any, mesa: Any) -> Any:
+    tabela = mouse.TabelaNoJogo({}, {}, ligada=True)
+    tabela.espaco = "outro"
+    maos: list[Any] = []
+    agora = [0.0]
+    monkeypatch.setattr(mouse, "ler_as_maos", lambda *_a: maos)
+    monkeypatch.setattr(mouse, "_agora", lambda: agora[0])
+
+    def ler() -> set[str]:
+        agora[0] += 0.05
+        maos[:] = [mouse.Mao(mesa.uniq, mesa.leitor.snapshot().buttons_pressed, 0, 0, (128,) * 4)]
+        pela_tabela = set(tabela._juntar(mesa.daemon, None, frozenset())[0])
+        assert set(mouse.com_o_modo(mesa.daemon, maos)[0].botoes) == pela_tabela
+        return pela_tabela
+
+    return ler
+
+
+LUGARES = pytest.mark.parametrize("lugar", ["posto", "jogador", "passivo"])
+
+
+@LUGARES
+@pytest.mark.parametrize("modo,esperado", [
+    ({"alternar": ["triangle"]}, (set(), set(), {"triangle"})),
+    ({"longo": {"triangle": "square"}}, ({"triangle"}, set(), set())),
+    ({"duplo": {"triangle": "square"}}, ({"triangle"}, set(), set())),
+    ({"sequencia": {"triangle": {"jeito": "alterna", "passos": [
+        {"botao": "circle"}]}}}, (set(), set(), {"circle"})),
+])
+def test_o_modo_do_botao_segurado_na_volta_espera_um_aperto_de_agora(
+        monkeypatch, lugar, modo, esperado):
+    from hefesto_dualsense4unix.profiles.schema import ProfileAtivacaoConfig
+
+    mesa = _na_mesa_da_volta(monkeypatch, lugar, ecodes.BTN_NORTH)
+    ab.definir_ativo(mesa.store, ab.montar(ProfileAtivacaoConfig(**modo)))
+    um_tique = _pelos_dois_lacos(monkeypatch, mesa)
+
+    def ler() -> set[str]:
+        return {b for _ in range(12) for b in um_tique()}
+
+    if "longo" in modo:
+        esperado = (*esperado[:2], {"square"})
+    elif "duplo" in modo:
+        esperado = (*esperado[:2], {"triangle"})
+    assert _os_dois_lados(mesa, ler) == esperado, A_VOLTA_COM_O_BOTAO
+
+
+@pytest.mark.parametrize("lugar", ["posto", "jogador"])
+@pytest.mark.parametrize("caso", ["alterna", "trocado", "trava"])
+def test_no_jogo_o_segurado_na_volta_nao_alterna_nem_trava(monkeypatch, lugar, caso):
+    from hefesto_dualsense4unix.core import remapeamento_de_botao as remapeamento
+
+    mesa = _na_mesa_da_volta(monkeypatch, lugar, ecodes.BTN_NORTH)
+    sai = "circle" if caso == "trocado" else "triangle"
+    if caso == "trava":
+        filtro_de_botao.definir_ativo(mesa.store, Filtro(travar=frozenset({sai})))
+    else:
+        remapeamento.definir_ativo(mesa.store, {"triangle": sai} if caso == "trocado" else None)
+        ab.definir_ativo(mesa.store, ab.Ativacao(alternar=frozenset({sai})))
+    if lugar == "posto":
+        p1 = _o_primeiro(monkeypatch, mesa.store, controller=mesa.daemon.controller)
+
+        def ler() -> bool:
+            p1.tique(_estado(), mesa.leitor.snapshot().buttons_pressed)
+            return sai in p1.dev.botoes
+    else:
+        mgr, vpad = _o_segundo(mesa.store, None)
+        mgr._players[P2_E24].reader = mesa.leitor
+        mgr._daemon._coop_manager = mgr
+        mesa.leitor._grab_state = "held"
+
+        def ler() -> bool:
+            mgr.forward_all()
+            return sai in vpad.botoes
+
+    assert _os_dois_lados(mesa, ler) == (caso == "trava", False, True), A_VOLTA_COM_O_BOTAO
+    _soltar_e18(mesa.leitor, mesa.no, ecodes.BTN_NORTH)
+    assert ler()
+
+
+@LUGARES
+def test_o_botao_que_trava_nao_trava_com_o_segurado_na_volta(monkeypatch, lugar):
+    mesa = _na_mesa_da_volta(monkeypatch, lugar, ecodes.BTN_NORTH)
+    filtro_de_botao.definir_ativo(mesa.store, Filtro(travar=frozenset({"triangle"})))
+
+    ler = _pelos_dois_lacos(monkeypatch, mesa)
+    assert _os_dois_lados(mesa, ler) == ({"triangle"}, set(), {"triangle"}), A_VOLTA_COM_O_BOTAO
+    _soltar_e18(mesa.leitor, mesa.no, ecodes.BTN_NORTH)
+    assert ler() == {"triangle"}
+
+
+@LUGARES
+def test_o_atalho_da_extensao_nao_dispara_com_o_segurado_na_volta(monkeypatch, lugar):
+    from hefesto_dualsense4unix.integrations.hotkey_daemon import HotkeyManager
+
+    mesa = _na_mesa_da_volta(monkeypatch, lugar, ecodes.BTN_NORTH)
+    atalhos = {("triangle", ab.APERTO_LONGO): "extensao"}
+    feitos: list[str] = []
+    gerente = HotkeyManager(
+        on_next=lambda: None, atalhos_das_extensoes=lambda: atalhos,
+        on_atalho_da_extensao=lambda mod, *_a, **_k: feitos.append(mod))
+    monkeypatch.setattr(poll, "botoes_de_cada_controle", lambda _d, _b: {
+        mesa.uniq: mesa.leitor.snapshot().buttons_pressed})
+    mesa.daemon._hotkey_manager = gerente
+    ab.definir_os_atalhos(mesa.store, atalhos)
+    gerente.observe(frozenset(), now=0.0, de=mesa.uniq)
+    ab.traduzir(mesa.store, mesa.uniq, frozenset(), 0, 0, 0.0)
+    relogio = itertools.count(1)
+
+    def ler() -> tuple[int, bool]:
+        for _ in range(30):
+            agora = next(relogio) * 0.05
+            poll.observar_os_atalhos(mesa.daemon, frozenset(), now=agora)
+            jogo = ab.traduzir(
+                mesa.store, mesa.uniq, mesa.leitor.snapshot().buttons_pressed, 0, 0, agora,
+                da_abertura=gp.segurados_na_volta(mesa.daemon, mesa.uniq))[0]
+        return len(feitos), "triangle" in jogo
+
+    segurado, solto, agora = _os_dois_lados(mesa, ler)
+    assert (segurado, solto) == ((0, True), (0, False)), A_VOLTA_COM_O_BOTAO
+    assert agora == (1, False)
+
+
+def test_o_clique_travado_espera_um_aperto_de_agora(monkeypatch):
+    from hefesto_dualsense4unix.integrations import uinput_mouse
+    from hefesto_dualsense4unix.integrations.uinput_keyboard import UinputKeyboardDevice
+    from hefesto_dualsense4unix.profiles.schema import ProfileMovimentoConfig
+
+    mesa = _na_mesa_da_volta(monkeypatch, "posto", ecodes.BTN_NORTH)
+    ajuste = uinput_mouse.AjusteDoCursor(clique_travado="triangle")
+    uinput_mouse.definir_ajuste_ativo(mesa.store, ajuste)
+    cursor = uinput_mouse.CursorDoToque()
+    monkeypatch.setattr(uinput_mouse.UinputMouseDevice, "start", lambda _s: True)
+    monkeypatch.setattr(UinputKeyboardDevice, "start", lambda _s: True)
+    mesa.daemon._mouse_device = None
+    mesa.daemon.config = SimpleNamespace(
+        mouse_speed=6, mouse_scroll_speed=1, poll_hz=60, mouse_emulation_enabled=False)
+    mesa.daemon._garantir_cursor_do_toque = lambda: cursor
+    toque = SimpleNamespace(touching=False, pontos=(), x=0, y=0, largura=1920, altura=1080)
+    monkeypatch.setattr(
+        mesa.daemon._garantir_sensor_hub(), "toque_da_peca", lambda _u: (toque, False))
+    rot.definir_ativo(mesa.store, rot.montar(ProfileMovimentoConfig(toque="cursor")))
+    tabela = mouse.TabelaNoJogo({}, {}, ligada=True)
+    assert mouse.start_mouse_emulation(mesa.daemon) and tabela._abrir(mesa.daemon)
+    relogio = itertools.count(1)
+
+    def ler() -> set[bool]:
+        agora = next(relogio) * 0.01
+        botoes = mesa.leitor.snapshot().buttons_pressed
+        gp.aplicar_o_toque(
+            mesa.daemon, rot.ativo(mesa.store), uniq=mesa.uniq, botoes=botoes, l2=0, r2=0)
+        aparelhos = (mesa.daemon._mouse_device, tabela._mouse)
+        for aparelho in aparelhos:
+            aparelho._ajudar(ajuste, botoes, botoes, 0, 0, agora)
+        return {cursor._preso, *(a._preso for a in aparelhos)}
+
+    assert _os_dois_lados(mesa, ler) == ({False}, {False}, {True}), A_VOLTA_COM_O_BOTAO
+
+
+@LUGARES
+def test_o_acessivel_nao_liga_nada_com_o_segurado_na_volta(monkeypatch, lugar):
+    from hefesto_dualsense4unix.core import acessivel
+
+    pedido = acessivel.Pedido(
+        mao="direita", ate_ms=2000,
+        botoes=(("l3", acessivel.TOKEN_ALTERNAR_ROLAGEM), ("r3", acessivel.TOKEN_PRENDER_CLIQUE)),
+        auto_clique=acessivel.AutoClique("triangle", "BTN_LEFT", 10, 10, 0,
+                                         ativar=acessivel.ATIVA_ALTERNANDO))
+    mesa = _na_mesa_da_volta(
+        monkeypatch, lugar, ecodes.BTN_NORTH, ecodes.BTN_THUMBL, ecodes.BTN_THUMBR)
+    motor = mouse.MotorAcessivel(pedido)
+    monkeypatch.setattr(mouse, "ler_as_maos", lambda *_a: [mouse.Mao(
+        mesa.uniq, mesa.leitor.snapshot().buttons_pressed, 0, 0, (128,) * 4)])
+
+    def ler() -> tuple[bool, bool, bool]:
+        motor._juntar(mesa.daemon, None, frozenset())
+        dele = motor._de_cada[mesa.uniq]
+        return dele.alternou, dele.preso, dele.gatilho.travado
+
+    nada = (False, False, False)
+    assert ler() == nada, A_VOLTA_COM_O_BOTAO
+    for tecla in (ecodes.BTN_THUMBL, ecodes.BTN_THUMBR):
+        _soltar_e18(mesa.leitor, mesa.no, tecla)
+    assert ler() == nada
+    for tecla in (ecodes.BTN_THUMBL, ecodes.BTN_THUMBR):
+        _apertar_e18(mesa.leitor, mesa.no, tecla)
+    assert _os_dois_lados(mesa, ler) == ((True, True, False), (False, True, False),
+                                         (False, True, True))
+
+
 def test_o_dedo_e_o_clique_da_abertura_chegam_e_o_cursor_nao_salta(monkeypatch):
     monkeypatch.setattr(evdev_reader, "libinput_ignora_device", lambda caminho: True)
     leitor = TouchpadReader(device_path=Path("/nao/existe"), target_uniq="aabbcc000011")

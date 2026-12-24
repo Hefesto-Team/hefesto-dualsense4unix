@@ -1842,7 +1842,8 @@ class CoopManager:
                         )
                     if com_filtro:
                         botoes, l2, r2, soltos = filtrar_o_botao(
-                            store, player.identity, botoes, l2, r2, soltos)
+                            store, player.identity, botoes, l2, r2, soltos,
+                            segurados_na_volta(self._daemon, player.identity))
                     if com_curva:
                         lx, ly, rx, ry = moldar_os_analogicos(
                             store, player.identity, lx, ly, rx, ry)
@@ -1864,7 +1865,8 @@ class CoopManager:
                     if com_modo:
                         tocados = traduzir_remapeamento(soltos, 0, 0, troca)[0] if troca else soltos
                         botoes, l2, r2, tocados = ativar_o_botao(
-                            store, player.identity, botoes, l2, r2, tocados)
+                            store, player.identity, botoes, l2, r2, tocados,
+                            segurados_na_volta(self._daemon, player.identity, troca))
                     if com_curva:
                         lx, ly, rx, ry, l2, r2 = entregar_os_analogicos(
                             store, player.identity, lx, ly, rx, ry, l2, r2)
@@ -2614,6 +2616,7 @@ from hefesto_dualsense4unix.daemon.subsystems.gamepad import (  # noqa: E402
     moldar_os_analogicos,
     o_pad_da_peca_muda_repousa,
     ralos_do_mic,
+    segurados_na_volta,
     sem_o_eixo_do_gesto,
     sem_o_gesto_do_ps,
     soltar_a_ativacao,

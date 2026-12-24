@@ -59,11 +59,12 @@ def observar_os_atalhos(
     resultado: str | None = None
     for quem, botoes in maos.items():
         lido = lidos is None or quem in lidos
-        pressao = gatilhos.get(quem)
-        if pressao is None:
-            disparou: str | None = gerente.observe(botoes, now=now, de=quem, lido=lido)
-        else:
-            disparou = gerente.observe(botoes, now=now, de=quem, gatilhos=pressao, lido=lido)
+        extras: dict[str, object] = {}
+        if (pressao := gatilhos.get(quem)) is not None:
+            extras["gatilhos"] = pressao
+        if segurados := da_abertura_de(daemon, quem):
+            extras["da_abertura"] = segurados
+        disparou: str | None = gerente.observe(botoes, now=now, de=quem, lido=lido, **extras)
         if resultado is None:
             resultado = disparou
     soltar = getattr(gerente, "soltar_quem_saiu", None)
@@ -286,16 +287,35 @@ def _entradas_do_hub(daemon: object) -> object | None:
 
 
 def botoes_da_abertura(daemon: object) -> frozenset[str]:
-    from hefesto_dualsense4unix.core.ativacao_de_botao import NOME_DO_GATILHO
-
-    jogadores = getattr(getattr(daemon, "_coop_manager", None), "_players", None)
-    passivos = getattr(getattr(_entradas_do_hub(daemon), "__self__", None), "_gamepad", None)
-    leitores = [
+    return _da_abertura(
         getattr(getattr(daemon, "controller", None), "_evdev", None),
         getattr(daemon, "_touchpad_reader", None),
-        *(getattr(j, "reader", None) for j in _valores(jogadores)),
-        *_valores(passivos),
-    ]
+        *(getattr(j, "reader", None) for j in _jogadores_do_coop(daemon).values()),
+        *_leitores_passivos(daemon).values(),
+    )
+
+
+def da_abertura_de(daemon: object, uniq: str | None) -> frozenset[str]:
+    controller = getattr(daemon, "controller", None)
+    if uniq == _mac_ou_none(getattr(controller, "primary_uniq", None)):
+        return _da_abertura(getattr(controller, "_evdev", None))
+    jogador = _jogadores_do_coop(daemon).get(uniq)
+    if jogador is not None:
+        return _da_abertura(getattr(jogador, "reader", None))
+    return _da_abertura(_leitores_passivos(daemon).get(uniq))
+
+
+def _jogadores_do_coop(daemon: object) -> dict[object, object]:
+    return _mapa(getattr(getattr(daemon, "_coop_manager", None), "_players", None))
+
+
+def _leitores_passivos(daemon: object) -> dict[object, object]:
+    return _mapa(getattr(getattr(_entradas_do_hub(daemon), "__self__", None), "_gamepad", None))
+
+
+def _da_abertura(*leitores: object) -> frozenset[str]:
+    from hefesto_dualsense4unix.core.ativacao_de_botao import NOME_DO_GATILHO
+
     nomes: set[str] = set()
     for leitor in leitores:
         perguntar = getattr(leitor, "da_abertura", None)
@@ -305,8 +325,8 @@ def botoes_da_abertura(daemon: object) -> frozenset[str]:
     return frozenset(nomes | {NOME_DO_GATILHO.get(n, n) for n in nomes})
 
 
-def _valores(mapa: object) -> list[object]:
-    return list(mapa.values()) if isinstance(mapa, dict) else []
+def _mapa(valor: object) -> dict[object, object]:
+    return dict(valor) if isinstance(valor, dict) else {}
 
 
 def _o_posto_foi_lido(daemon: object) -> bool:
@@ -441,6 +461,7 @@ __all__ = [
     "botoes_da_abertura",
     "botoes_de_cada_controle",
     "com_os_acionadores_nas_maos",
+    "da_abertura_de",
     "entradas_de_cada_controle",
     "evdev_buttons_once",
     "gatilhos_de_cada_controle",

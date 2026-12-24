@@ -246,6 +246,7 @@ class UinputMouseDevice:
     _escolha_do_mouse: dict[str, str] = field(default_factory=dict)
     _mudos: frozenset[str] = field(default_factory=frozenset)
     _cedidos: frozenset[str] = field(default_factory=frozenset)
+    da_abertura: Callable[[], frozenset[str]] | None = None
     _quem_emite_o_teclado: Callable[[], Iterable[str]] | None = None
     _teclado_emitia: frozenset[str] = field(default_factory=frozenset)
     _escrita_trava: threading.RLock = field(
@@ -494,7 +495,8 @@ class UinputMouseDevice:
         if travador is not None:
             apertado = (
                 gatilho_apertado(bruto[travador]) if travador in bruto else travador in buttons)
-            if apertado and not self._travador_antes:
+            if apertado and not self._travador_antes and not (
+                    self.da_abertura is not None and travador in self.da_abertura()):
                 self._preso = not self._preso
             self._travador_antes = apertado
         consumidos = frozenset(b for b in (precisao, travador) if b is not None)
@@ -765,7 +767,8 @@ class CursorDoToque:
 
     @_um_escritor_por_vez
     def ajudar(
-        self, peca: str, botoes: frozenset[str], l2: int, r2: int, agora: float | None = None
+        self, peca: str, botoes: frozenset[str], l2: int, r2: int, agora: float | None = None,
+        da_abertura: frozenset[str] = frozenset(),
     ) -> None:
         ajuste = self._ajuste
         if ajuste is None:
@@ -788,7 +791,8 @@ class CursorDoToque:
         if travador is not None:
             apertado = (
                 gatilho_apertado(bruto[travador]) if travador in bruto else travador in botoes)
-            if apertado and not self._travador_antes.get(peca, False):
+            if apertado and not self._travador_antes.get(peca, False) and (
+                    travador not in da_abertura):
                 self._preso = not self._preso
             self._travador_antes[peca] = apertado
         self.conferir(agora)

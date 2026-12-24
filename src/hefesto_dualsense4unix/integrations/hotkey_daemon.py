@@ -197,9 +197,11 @@ class HotkeyManager:
         de: str | None = None,
         gatilhos: tuple[int, int] | None = None,
         lido: bool = True,
+        da_abertura: frozenset[str] = frozenset(),
     ) -> str | None:
         t = now if now is not None else self.relogio()
         aperto = self._aperto_de(de)
+        aperto.vistos |= da_abertura
         marca = _QUEM_FAZ_O_GESTO.set(de)
         try:
             return self._observe_o_aperto(

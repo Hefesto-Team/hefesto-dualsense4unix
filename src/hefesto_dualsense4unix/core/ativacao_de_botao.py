@@ -236,6 +236,7 @@ def sequencia_do_texto(texto: str) -> dict[str, Any]:
 @dataclass
 class _Botao:
     baixo: bool = False
+    da_abertura: bool = False
     desde: float = 0.0
     ligado: bool = False
     segurado: bool = False
@@ -295,6 +296,7 @@ class AtivacaoDoControle:
         soltos: frozenset[str] = frozenset(),
         relogios: dict[str, _Relogio] | None = None,
         uniq: str = "",
+        da_abertura: frozenset[str] = frozenset(),
     ) -> tuple[frozenset[str], int, int, frozenset[str]]:
         if self.anterior is not None and agora - self.anterior > PARADA_S:
             self.botoes.clear()
@@ -318,7 +320,8 @@ class AtivacaoDoControle:
             resto.discard(btn)
             resto.discard(nome)
             relogio = None if relogios is None else relogios.setdefault(nome, _Relogio())
-            apertados = self._um(ativacao, nome, fisico, toque, agora, relogio, uniq)
+            segurado = fisico and btn in da_abertura
+            apertados = self._um(ativacao, nome, fisico, toque, agora, relogio, uniq, segurado)
             for aperto in apertados:
                 propria = forca.get(aperto, 0) if aperto == nome else 0
                 quer[aperto] = propria if propria >= LIMIAR_DO_GATILHO else FORCA_CHEIA
@@ -332,9 +335,14 @@ class AtivacaoDoControle:
 
     def _um(
         self, ativacao: Ativacao, nome: str, fisico: bool, toque: bool, agora: float,
-        relogio: _Relogio | None = None, uniq: str = "",
+        relogio: _Relogio | None = None, uniq: str = "", segurado: bool = False,
     ) -> set[str]:
         st = self.botoes.setdefault(nome, _Botao())
+        if segurado and not st.baixo:
+            st.baixo = st.da_abertura = True
+            st.desde = agora
+        da_abertura = st.da_abertura
+        st.da_abertura = da_abertura and fisico
         curto = toque and not fisico and not st.baixo
         subiu = (fisico and not st.baixo) or curto
         desceu = (not fisico and st.baixo) or curto
@@ -347,6 +355,8 @@ class AtivacaoDoControle:
             return self._alternar(st, nome, subiu)
         if nome in ativacao.repetir:
             return self._repetir(ativacao, st, nome, subiu and desceu, agora, relogio, uniq)
+        if da_abertura:
+            return {nome} if fisico else set()
         return self._gesto(ativacao, st, nome, subiu, desceu, agora)
 
     @staticmethod
@@ -656,7 +666,7 @@ def _apertos_do_atalho(dono: object) -> dict[tuple[str, str], _ApertoDoAtalho]:
 
 def _pelos_atalhos(
     dono: object, uniq: object, botoes: frozenset[str], l2: int, r2: int,
-    soltos: frozenset[str], agora: float, espaco: str,
+    soltos: frozenset[str], agora: float, espaco: str, da_abertura: frozenset[str],
 ) -> tuple[frozenset[str], int, int, frozenset[str]]:
     atalhos = _atalhos_do_pad(dono)
     if not atalhos:
@@ -676,7 +686,7 @@ def _pelos_atalhos(
             nome in forca and forca[nome] >= LIMIAR_DO_GATILHO)
         toque = btn in soltos or nome in soltos
         st = aperto.botoes.get(nome)
-        if st is None:
+        if st is None or (fisico and not st.baixo and btn in da_abertura):
             st = aperto.botoes[nome] = _AtalhoDoBotao(visto_solto=not fisico)
         curto = toque and not fisico and not st.baixo
         subiu = (fisico and not st.baixo) or curto
@@ -719,20 +729,22 @@ def traduzir(
     agora: float,
     soltos: frozenset[str] = frozenset(),
     espaco: str = "",
+    da_abertura: frozenset[str] = frozenset(),
 ) -> tuple[frozenset[str], int, int, frozenset[str]]:
     if not espaco:
         gravacao = _gravando(dono)
         if gravacao is not None and gravacao.serve(uniq):
             gravacao.observar(uniq, botoes, l2, r2, agora, soltos)
             return frozenset(), 0, 0, frozenset()
-    botoes, l2, r2, soltos = _pelos_atalhos(dono, uniq, botoes, l2, r2, soltos, agora, espaco)
+    botoes, l2, r2, soltos = _pelos_atalhos(
+        dono, uniq, botoes, l2, r2, soltos, agora, espaco, da_abertura)
     ativacao = da_peca(dono, uniq)
     if ativacao is not None:
         estados = _estados(dono)
         estado = estados.setdefault((espaco, chave(uniq)), AtivacaoDoControle())
         relogios = _relogios(dono).setdefault(espaco, {}) if espaco else None
         botoes, l2, r2, soltos = estado.passo(
-            ativacao, botoes, l2, r2, agora, soltos, relogios, chave(uniq))
+            ativacao, botoes, l2, r2, agora, soltos, relogios, chave(uniq), da_abertura)
     teste = _testando(dono) if not espaco else None
     if teste is not None and (not teste.alvo or teste.alvo == chave(uniq)):
         apertados, desde, teste.proximo = tocar_a_volta(

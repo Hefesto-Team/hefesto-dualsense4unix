@@ -417,12 +417,12 @@ class Gatilho:
 
     def tique(
         self, auto: AutoClique, curso: int, agora: float, *,
-        consumido: bool = False, pulso: bool = False,
+        consumido: bool = False, pulso: bool = False, da_abertura: bool = False,
     ) -> tuple[float, float]:
         age = self._segurando and not consumido
         borda, self._agia = age and not self._agia, age
         if auto.ativar == ATIVA_ALTERNANDO:
-            if borda or pulso:
+            if (borda and not da_abertura) or pulso:
                 if self.travado:
                     self._desligar()
                 else:
@@ -500,6 +500,7 @@ class DeUmControle:
 
     def tique(
         self, pedido: Pedido, botoes: frozenset[str], curso: int, agora: float,
+        da_abertura: frozenset[str] = frozenset(),
     ) -> tuple[frozenset[str], float, float]:
         auto = pedido.auto_clique
         apertadas = botoes
@@ -508,9 +509,9 @@ class DeUmControle:
         passo = self.troca.passo(pedido.gesto, apertadas, agora)
         self.no_acorde = passo.trocado
         tocados = pedido.alterna & apertadas
-        self.alternou, self._tocados = bool(tocados - self._tocados), tocados
+        self.alternou, self._tocados = bool(tocados - self._tocados - da_abertura), tocados
         prendendo = pedido.prender & apertadas
-        if prendendo - self._prendendo:
+        if prendendo - self._prendendo - da_abertura:
             self.preso = not self.preso
         self._prendendo = prendendo
         for peca in passo.pulsos:
@@ -521,7 +522,8 @@ class DeUmControle:
         if auto is not None:
             ritmo, toque = self.gatilho.tique(
                 auto, curso, agora,
-                consumido=auto.botao in passo.consumidas, pulso=auto.botao in passo.pulsos)
+                consumido=auto.botao in passo.consumidas, pulso=auto.botao in passo.pulsos,
+                da_abertura=auto.botao in da_abertura)
         agem = (botoes - passo.consumidas - tocados - pedido.prender) | frozenset(self._pulsos)
         if self.preso and pedido.prender:
             agem |= {min(pedido.prender)}

@@ -31,6 +31,9 @@ def start_mouse_emulation(daemon: DaemonProtocol) -> bool:
             scroll_speed=daemon.config.mouse_scroll_speed,
             poll_hz=daemon.config.poll_hz,
         )
+        from hefesto_dualsense4unix.daemon.subsystems.poll import botoes_da_abertura
+
+        device.da_abertura = lambda: botoes_da_abertura(daemon)
     except Exception as exc:
         logger.warning("mouse_emulation_import_failed", err=str(exc))
         return False
@@ -311,9 +314,12 @@ def com_o_modo(
     store = getattr(daemon, "store", None)
     if not (ativacao_de_botao.alguma(store) or filtro_de_botao.alguma(store)):
         return tuple(maos)
+    from hefesto_dualsense4unix.daemon.subsystems.poll import da_abertura_de
+
     tratadas = []
     for mao in maos:
-        botoes, l2, r2 = _com_o_modo(store, mao.uniq, mao.botoes, mao.l2, mao.r2, espaco)
+        botoes, l2, r2 = _com_o_modo(store, mao.uniq, mao.botoes, mao.l2, mao.r2, espaco,
+                                     da_abertura_de(daemon, mao.uniq))
         tratadas.append(mao._replace(botoes=botoes, l2=l2, r2=r2))
     return tuple(tratadas)
 
@@ -346,13 +352,13 @@ def _agora() -> float:
 
 def _com_o_modo(
     store: Any, uniq: str | None, botoes: frozenset[str], l2: int, r2: int,
-    espaco: str = ESPACO_DO_COMPUTADOR,
+    espaco: str = ESPACO_DO_COMPUTADOR, da_abertura: frozenset[str] = frozenset(),
 ) -> tuple[frozenset[str], int, int]:
     agora = _agora()
     botoes, l2, r2, _ = filtro_de_botao.traduzir(
-        store, uniq, botoes, l2, r2, agora, espaco=espaco)
+        store, uniq, botoes, l2, r2, agora, espaco=espaco, da_abertura=da_abertura)
     botoes, l2, r2, _ = ativacao_de_botao.traduzir(
-        store, uniq, botoes, l2, r2, agora, espaco=espaco)
+        store, uniq, botoes, l2, r2, agora, espaco=espaco, da_abertura=da_abertura)
     return botoes, l2, r2
 
 
@@ -437,7 +443,7 @@ class TabelaNoJogo:
             from hefesto_dualsense4unix.daemon.subsystems.poll import botoes_da_abertura
 
             teclado.virtual_token_callback = atendente_do_teclado_na_tela(daemon)
-            teclado.da_abertura = lambda: botoes_da_abertura(daemon)
+            mouse.da_abertura = teclado.da_abertura = lambda: botoes_da_abertura(daemon)
             if not mouse.start() or not teclado.start():
                 with contextlib.suppress(Exception):
                     mouse.stop()
@@ -501,13 +507,16 @@ class TabelaNoJogo:
         self, daemon: Any, state: Any, botoes_do_p1: frozenset[str],
         gatilhos: tuple[int, int] | None = None,
     ) -> tuple[frozenset[str], int, int, tuple[Mao, ...]]:
+        from hefesto_dualsense4unix.daemon.subsystems.poll import da_abertura_de
+
         store = self._store = getattr(daemon, "store", None)
         com_modo = ativacao_de_botao.alguma(store) or filtro_de_botao.alguma(store)
         maos = []
         for mao in ler_as_maos(daemon, state, botoes_do_p1, gatilhos):
             botoes, l2, r2 = self._de_cada_um(daemon, mao.uniq, mao.botoes, mao.l2, mao.r2)
             if com_modo:
-                botoes, l2, r2 = _com_o_modo(store, mao.uniq, botoes, l2, r2, self.espaco)
+                botoes, l2, r2 = _com_o_modo(store, mao.uniq, botoes, l2, r2, self.espaco,
+                                             da_abertura_de(daemon, mao.uniq))
             botoes, l2, r2 = self._depois_do_modo(mao.uniq, botoes, l2, r2)
             maos.append(mao._replace(botoes=botoes, l2=l2, r2=r2))
         return (*somar(maos), tuple(maos))
@@ -548,6 +557,7 @@ class MotorAcessivel(TabelaNoJogo):
         self._de_cada: dict[str | None, acessivel.DeUmControle] = {}
         self._cursos: dict[str | None, int] = {}
         self._pecas: dict[str | None, frozenset[str]] = {}
+        self._da_abertura: dict[str | None, frozenset[str]] = {}
         self._batida = acessivel.Clique()
         self._rolando = False
         self._ritmo = self._toque = self._agora = 0.0
@@ -600,6 +610,9 @@ class MotorAcessivel(TabelaNoJogo):
     def _de_cada_um(
         self, daemon: Any, uniq: str | None, botoes: frozenset[str], l2: int, r2: int,
     ) -> tuple[frozenset[str], int, int]:
+        from hefesto_dualsense4unix.daemon.subsystems.poll import da_abertura_de
+
+        self._da_abertura[uniq] = da_abertura_de(daemon, uniq)
         auto = self.pedido.auto_clique
         do_auto = frozenset() if auto is None else frozenset({auto.botao})
         pecas = frozenset(self.pedido.gesto.acorde) - do_auto
@@ -618,7 +631,8 @@ class MotorAcessivel(TabelaNoJogo):
     ) -> tuple[frozenset[str], int, int]:
         apertados = botoes_com_os_gatilhos(botoes, l2, r2) | self._pecas.get(uniq, frozenset())
         agem, ritmo, toque = self._de_cada.setdefault(uniq, acessivel.DeUmControle()).tique(
-            self.pedido, apertados, self._cursos.get(uniq, 0), self._agora)
+            self.pedido, apertados, self._cursos.get(uniq, 0), self._agora,
+            self._da_abertura.get(uniq, frozenset()))
         self._ritmo, self._toque = max(self._ritmo, ritmo), max(self._toque, toque)
         return agem, l2 if "l2" in agem else 0, r2 if "r2" in agem else 0
 
