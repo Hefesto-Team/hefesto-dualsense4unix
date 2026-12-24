@@ -458,6 +458,10 @@ def test_a_janela_que_muda_de_tamanho_refaz_as_colunas_e_guarda_a_escolhida() ->
     assert escolhida["depois"][1] == 200
 
 
+A_LETRA_ATRASADA = """<style>.chegou table[data-tabela] th{font-size:18px !important}</style><script>
+  Object.defineProperty(document, 'fonts', {value: {ready: new Promise(function(chegou){
+    addEventListener('load', function(){ document.documentElement.classList.add('chegou'); chegou(); }); })}});
+</script>"""
 A_LETRA_CHEGOU_TARDE = r"""(function(){
   var ths = document.querySelectorAll('table[data-tabela] th');
   function ler(){ return Array.prototype.map.call(ths, function(t){ var p = t.querySelector('.puxador');
@@ -473,8 +477,7 @@ def test_a_coluna_se_mede_com_a_letra_da_tela_e_a_borda_guarda_a_largura_que_se_
     gerar.garantir()
     no_piso = tmp_path / "10-perfis.html"
     no_piso.write_text((onde.PUBLICADO / "10-perfis.html").read_text(encoding="utf-8").replace(
-        "</head>", "<style>table[data-tabela] th{font-size:18px !important}</style></head>", 1),
-        encoding="utf-8")
+        "</head>", A_LETRA_ATRASADA + "</head>", 1), encoding="utf-8")
     lido = _no_webkit(no_piso, (1212, 809), [A_LETRA_CHEGOU_TARDE])[0]
     assert lido["aberta"] == lido["refeita"]
     assert all(abs(vista - guardada) <= 1 for vista, guardada in lido["aberta"]), lido
