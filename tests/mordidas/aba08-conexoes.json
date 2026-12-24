@@ -99,6 +99,26 @@
       "antigos": []
     },
     {
+      "o_que": "a lâmpada aparece sem adaptador nenhum aberto",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    if _tem_lampada(cena, str(lug[\"id\"])):",
+      "para": "    if o_lugar_aberto(cena) and _tem_lampada(cena, str(lug[\"id\"])):",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_aba08_conexoes.py::test_a_lampada_aparece_sem_o_usuario_abrir_caixa_nenhuma"
+      ]
+    },
+    {
+      "o_que": "o resultado copiado passa pela máscara, com o endereço até no nome",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "_formas.mascarar(texto_do_diagnostico(ficha), [uniq])",
+      "para": "texto_do_diagnostico(ficha)",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_aba08_conexoes.py::test_o_resultado_copiado_passa_pela_mascara_mesmo_com_endereco_no_nome"
+      ]
+    },
+    {
       "o_que": "a troca de tema refaz o contorno do desenho",
       "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
       "de": "        self.rodar(CONTORNAR_DE_NOVO)\n",
