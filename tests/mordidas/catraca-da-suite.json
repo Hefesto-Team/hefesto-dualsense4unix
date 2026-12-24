@@ -49,6 +49,13 @@
    ]
   },
   {
+   "o_que": "a segunda volta do lote acha o teste parametrizado de id com espaço ou acento",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "grep -oE '^(FAILED|ERROR) [^ []+' \"$lote.log\" | cut -d' ' -f2 | awk '!visto[$0]++'",
+   "para": "grep -oE '^(FAILED|ERROR) [^ ]+' \"$lote.log\" | cut -d' ' -f2",
+   "antigos": []
+  },
+  {
    "o_que": "a aba que saiu da barra é acusada",
    "arquivo": "scripts/check_a_tela_citada_existe.py",
    "de": "for aba in ABA_CITADA.findall(texto) if aba not in abas]",
