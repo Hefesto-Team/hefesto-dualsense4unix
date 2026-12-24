@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 import os
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
 
 from hefesto_dualsense4unix.core import escritor_cru as _escritor_cru
@@ -212,6 +212,10 @@ async def reaplicar_som_em_todos_os_alvos(daemon: DaemonProtocol) -> None:
     uniqs: list[str | None] = (
         [None] if not alvos else list(dict.fromkeys(alvos.values()))
     )
+    await _ate_alguem_chegar(daemon, "som", lambda: _reaplicar_o_som(daemon, uniqs))
+
+
+async def _reaplicar_o_som(daemon: DaemonProtocol, uniqs: Sequence[str | None]) -> None:
     for uniq in uniqs:
         with contextlib.suppress(Exception):
             await reapply_speaker_after_connect(daemon, uniq=uniq)
@@ -244,13 +248,9 @@ async def anunciar_bordas_por_alvo(
             logger.info("controller_disconnected", reason="alvo_sumiu", uniq=uniq)
     if not troca_de_transporte:
         anunciar_a_chegada(daemon, antes, agora)
-    for key in [k for k in agora if k not in antes]:
-        with contextlib.suppress(Exception):
-            await reapply_speaker_after_connect(daemon, uniq=agora[key])
-        with contextlib.suppress(Exception):
-            await reapply_mic_after_connect(daemon, uniq=agora[key])
-        with contextlib.suppress(Exception):
-            nascer_o_microfone_ao_conectar(daemon, uniq=agora[key])
+    chegaram = [agora[key] for key in agora if key not in antes]
+    if chegaram:
+        await _ate_alguem_chegar(daemon, "som", lambda: _reaplicar_o_som(daemon, chegaram))
 
 
 def _quem_entrou(
@@ -512,6 +512,61 @@ async def _soltar_a_troca_em_fundo(daemon: DaemonProtocol) -> None:
         await asyncio.gather(*em_fundo, return_exceptions=True)
 
 
+class PortaDaVolta:
+    def __init__(self, raiz_dos_nos: str) -> None:
+        self._nos = InputDirWatch(root=raiz_dos_nos)
+        self._ultima: dict[str, asyncio.Task[None]] = {}
+        self._vivas: set[asyncio.Task[None]] = set()
+        self._chegou = False
+
+    def comecar_a_volta(self) -> None:
+        self._nos.poll()
+        self._chegou = False
+
+    def alguem_chegou(self) -> bool:
+        self._chegou = (self._nos.poll() and self._nos.nasceu) or self._chegou
+        return self._chegou
+
+    async def fazer(self, nome: str, obra: Callable[[], Awaitable[object]]) -> None:
+        anterior = self._ultima.get(nome)
+
+        async def _na_vez() -> None:
+            if anterior is not None:
+                await asyncio.wait({anterior})
+            await obra()
+
+        tarefa = self._ultima[nome] = asyncio.create_task(_na_vez())
+        self._vivas.add(tarefa)
+        tarefa.add_done_callback(self._vivas.discard)
+        while not tarefa.done():
+            if self.alguem_chegou():
+                tarefa.add_done_callback(lambda feita: self._dizer_a_falha(nome, feita))
+                return
+            await asyncio.wait({tarefa}, timeout=ACOMODAR_O_EVENTO_SEC)
+        tarefa.result()
+
+    @staticmethod
+    def _dizer_a_falha(nome: str, feita: asyncio.Task[None]) -> None:
+        if not feita.cancelled() and feita.exception() is not None:
+            logger.warning("obra_da_volta_falhou", obra=nome, err=str(feita.exception()))
+
+    async def fechar(self) -> None:
+        vivas = list(self._vivas)
+        for tarefa in vivas:
+            tarefa.cancel()
+        await asyncio.gather(*vivas, return_exceptions=True)
+
+
+async def _ate_alguem_chegar(
+    daemon: DaemonProtocol, nome: str, obra: Callable[[], Awaitable[object]]
+) -> None:
+    porta = getattr(daemon, "_porta_da_volta", None)
+    if isinstance(porta, PortaDaVolta):
+        await porta.fazer(nome, obra)
+    else:
+        await obra()
+
+
 def _dizer_se_a_volta_demorou(comeco: float, depois_do_connect: float) -> None:
     agora = time.monotonic()
     if agora - comeco >= VOLTA_DEMORADA_SEC:
@@ -722,6 +777,7 @@ async def reconnect_loop(
     )
 
     armou = input_watch is None and _ode.armar()
+    porta: PortaDaVolta | None = None
     desfazer_o_sino: Callable[[], None] | None = None
     try:
         dono = _ode.dono_armado()
@@ -734,6 +790,9 @@ async def reconnect_loop(
         nos = InputDirWatch(root=dono.raiz_dos_nos) if dono is not None else None
         with contextlib.suppress(Exception):
             setattr(daemon, "_watch_dos_hidraw", nos)  # noqa: B010
+        porta = PortaDaVolta(dono.raiz_dos_nos) if dono is not None else None
+        with contextlib.suppress(Exception):
+            setattr(daemon, "_porta_da_volta", porta)  # noqa: B010
         registrar_gatilho_da_lightbar(daemon)
         registrar_a_chegada(daemon)
         desfazer_o_sino = _armar_o_sino(daemon)
@@ -754,6 +813,8 @@ async def reconnect_loop(
         while not daemon._is_stopping():
             try:
                 comeco_da_volta = time.monotonic()
+                if porta is not None:
+                    porta.comecar_a_volta()
                 try:
                     await daemon._run_blocking(daemon.controller.connect)
                 except Exception as exc:
@@ -765,8 +826,12 @@ async def reconnect_loop(
                 depois_do_connect = time.monotonic()
                 armar_gatilho_da_cor(daemon)
                 armar_gatilho_da_cor_por_numeracao(daemon)
-                await vigiar_escritor_cru(daemon, forcar=True)
-                await carimbar_o_nascimento(daemon)
+                await _ate_alguem_chegar(
+                    daemon, "escritor", lambda: vigiar_escritor_cru(daemon, forcar=True)
+                )
+                await _ate_alguem_chegar(
+                    daemon, "carimbo", lambda: carimbar_o_nascimento(daemon)
+                )
                 _passar_os_cabos_sem_segurar_a_volta(daemon)
 
                 is_connected = o_laco_ve_a_conexao(daemon)
@@ -836,9 +901,12 @@ async def reconnect_loop(
                             broker_executor_for,
                         )
 
-                        await asyncio.get_running_loop().run_in_executor(
-                            broker_executor_for(daemon), rehide_physical_hidraw, daemon
-                        )
+                        async def _reocultar(quem: Any = broker_executor_for) -> None:
+                            await asyncio.get_running_loop().run_in_executor(
+                                quem(daemon), rehide_physical_hidraw, daemon
+                            )
+
+                        await _ate_alguem_chegar(daemon, "reocultar", _reocultar)
                     prazo = {"falta_abrir_em": espera_da_abertura} if falta_abrir else {}
                     if await _wait_online_or_hotplug(daemon, watch, **prazo):
                         logger.info(
@@ -865,6 +933,10 @@ async def reconnect_loop(
             falhando = False
     finally:
         await _soltar_a_troca_em_fundo(daemon)
+        if porta is not None:
+            await porta.fechar()
+            with contextlib.suppress(Exception):
+                setattr(daemon, "_porta_da_volta", None)  # noqa: B010
         if desfazer_o_sino is not None:
             desfazer_o_sino()
         if armou:
@@ -1401,6 +1473,10 @@ def _permissoes_das_entradas() -> tuple[int, ...] | None:
 async def _wait_online_or_hotplug(
     daemon: DaemonProtocol, watch: InputDirWatch, *, falta_abrir_em: float | None = None
 ) -> bool:
+    porta = getattr(daemon, "_porta_da_volta", None)
+    if isinstance(porta, PortaDaVolta) and porta.alguem_chegou():
+        await _dormir_ou_parar(daemon, ACOMODAR_O_EVENTO_SEC)
+        return True
     await vigiar_o_sequestro(daemon)
     pelo_evento = _ode.dono_armado() is not None
     teto = (

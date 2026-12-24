@@ -379,6 +379,48 @@
    "de": "[[ \"${seguidas}\" -ge 2 ]] && return 0",
    "para": "[[ \"${seguidas}\" -ge 1 ]] && return 0",
    "antigos": []
+  },
+  {
+   "o_que": "a obra do que já está ligado segue uma por vez, na ordem de quem chegou",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "            if anterior is not None:\n                await asyncio.wait({anterior})\n",
+   "para": "            if False:\n                pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o carimbo do anterior não segura a abertura de quem chega",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "                await _ate_alguem_chegar(\n                    daemon, \"carimbo\", lambda: carimbar_o_nascimento(daemon)\n                )\n",
+   "para": "                await carimbar_o_nascimento(daemon)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o som do anterior não segura a abertura de quem chega",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "        await _ate_alguem_chegar(daemon, \"som\", lambda: _reaplicar_o_som(daemon, chegaram))\n",
+   "para": "        await _reaplicar_o_som(daemon, chegaram)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a reocultação do anterior não segura a abertura de quem chega",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "                        await _ate_alguem_chegar(daemon, \"reocultar\", _reocultar)\n",
+   "para": "                        await _reocultar()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com alguém na porta, a volta abre antes de passar pelas vigias da espera",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "    if isinstance(porta, PortaDaVolta) and porta.alguem_chegou():\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a conferência do escritor cru não segura a abertura de quem chega",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "                await _ate_alguem_chegar(\n                    daemon, \"escritor\", lambda: vigiar_escritor_cru(daemon, forcar=True)\n                )\n",
+   "para": "                await vigiar_escritor_cru(daemon, forcar=True)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -444,7 +486,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 342600,
-  "porque": "os 26 antigos somam 328 947 letras e a junção 333 677: os nomes trocados nas colisões custam o resto. Em 23/12/2026 o par install e desinstalar (o ensaio na caixa contra o inventário e a varrida no lar de mentira) soma 3 475 letras: 338 200. Em 23/12/2026 o cache fora do lugar de costume entra na varrida do lar, e o Proton extraído que fica se diz pelo nome: 339 165. Em 23/12/2026 o Python de trecho dos scripts passa a rodar isolado (-I), com a régua que lista os scripts e o módulo plantado na pasta de onde se roda: 339 761. Em 24/12/2026 o atalho antigo sai pelo nome exato, com o vizinho no lugar: 340533. Em 24/12/2026 o install confere o serviço de pé, espera o que sobe e recusa o que cai: 342 555 letras."
+  "valor": 346426,
+  "porque": "os 26 antigos somam 328 947 letras e a junção 333 677: os nomes trocados nas colisões custam o resto. Em 23/12/2026 o par install e desinstalar (o ensaio na caixa contra o inventário e a varrida no lar de mentira) soma 3 475 letras: 338 200. Em 23/12/2026 o cache fora do lugar de costume entra na varrida do lar, e o Proton extraído que fica se diz pelo nome: 339 165. Em 23/12/2026 o Python de trecho dos scripts passa a rodar isolado (-I), com a régua que lista os scripts e o módulo plantado na pasta de onde se roda: 339 761. Em 24/12/2026 o atalho antigo sai pelo nome exato, com o vizinho no lugar: 340533. Em 24/12/2026 o install confere o serviço de pé, espera o que sobe e recusa o que cai: 342 555 letras. Em 24/12/2026 quem chega no meio da volta abre sem esperar a obra do anterior nem as vigias da espera: 346 326 letras."
  }
 }

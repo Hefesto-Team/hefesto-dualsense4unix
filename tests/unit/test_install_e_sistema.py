@@ -4551,6 +4551,95 @@ class TestAVoltaAcordaPeloEvento:
             ouvido.RELOGIO = velho
         assert "3-4.1.3" in relogio._usb
 
+    @pytest.mark.parametrize("obra", ["escritor", "carimbo", "som", "reocultar"])
+    def test_quem_chega_no_meio_da_volta_abre_sem_esperar_a_obra_do_anterior(
+        self, raizes, monkeypatch, obra
+    ):
+        solta = threading.Event()
+        diario: list[tuple[str, Any]] = []
+        controle = Controle(True)
+        alvos = {"p1": "aa:bb:cc:00:00:01"}
+
+        def _demorar(quem):
+            diario.append(("comeca", quem))
+            solta.wait(PRAZO_S)
+            diario.append(("acaba", quem))
+
+        async def _obra(_daemon, *, uniq=None, forcar=True):
+            await asyncio.to_thread(_demorar, uniq)
+
+        monkeypatch.setattr(conn, "alvos_conectados_de", lambda _d: dict(alvos))
+        if obra == "escritor":
+            monkeypatch.setattr(conn, "vigiar_escritor_cru", _obra)
+        elif obra == "carimbo":
+            monkeypatch.setattr(conn, "carimbar_o_nascimento", _obra)
+        elif obra == "som":
+            monkeypatch.setattr(conn, "reapply_speaker_after_connect", _obra)
+        else:
+            from hefesto_dualsense4unix.daemon.subsystems import gamepad
+
+            monkeypatch.setattr(gamepad, "rehide_physical_hidraw", lambda _d: _demorar(None))
+
+        async def _ensaio():
+            daemon, fios = _daemon(controle)
+            tarefa = asyncio.create_task(conn.reconnect_loop(
+                daemon, input_watch=InputDirWatch(root=str(raizes / "input"))))
+            try:
+                assert await _esperar_no_laco(lambda: controle.connects)
+                if obra == "som":
+                    await asyncio.sleep(0.3)
+                    alvos["p3"] = "aa:bb:cc:00:00:03"
+                    (raizes / "hidraw3").write_text("")
+                assert await _esperar_no_laco(lambda: diario)
+                await asyncio.sleep(0.2)
+                antes = len(controle.connects)
+                alvos["p2"] = "aa:bb:cc:00:00:02"
+                (raizes / "hidraw2").write_text("")
+                abriu = await _esperar_no_laco(lambda: len(controle.connects) > antes, 2.0)
+                sozinha = [passo for passo, _quem in diario]
+                solta.set()
+                quantas = 4 if obra == "som" else 2
+                assert await _esperar_no_laco(lambda: len(diario) >= quantas)
+                return abriu, sozinha
+            finally:
+                solta.set()
+                await _parar(daemon, tarefa, fios)
+
+        abriu, sozinha = asyncio.run(_ensaio())
+        assert abriu, "quem chegou esperou a obra do anterior para abrir"
+        assert sozinha == ["comeca"], diario
+        assert [passo for passo, _quem in diario[:4]] == ["comeca", "acaba"] * (len(diario[:4]) // 2)
+        if obra == "som":
+            assert [quem for _passo, quem in diario[::2]] == [alvos["p3"], alvos["p2"]]
+
+    def test_com_alguem_na_porta_a_espera_devolve_a_volta_antes_das_vigias(
+        self, raizes, monkeypatch
+    ):
+        vigiou: list[bool] = []
+
+        async def _vigiar(_daemon):
+            vigiou.append(True)
+            _daemon._stop_event.set()
+
+        monkeypatch.setattr(conn, "vigiar_o_sequestro", _vigiar)
+
+        async def _ensaio(chega):
+            daemon, fios = _daemon(Controle(True))
+            daemon._porta_da_volta = conn.PortaDaVolta(str(raizes))
+            daemon._porta_da_volta.comecar_a_volta()
+            if chega:
+                (raizes / "hidraw2").write_text("")
+                ode.dono_armado().drenar()
+            abre = await conn._wait_online_or_hotplug(
+                daemon, InputDirWatch(root=str(raizes / "input")))
+            fios.shutdown(wait=False)
+            return abre
+
+        assert asyncio.run(_ensaio(True)) is True
+        assert vigiou == []
+        assert asyncio.run(_ensaio(False)) is False
+        assert vigiou == [True]
+
     def test_o_inotify_acorda_mesmo_quando_outro_fio_drenou_antes(self, raizes):
         async def _ensaio():
             controle = Controle(False)
