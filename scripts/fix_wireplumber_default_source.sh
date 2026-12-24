@@ -198,10 +198,9 @@ fontes_elegiveis() {
         doutor="$1"; longo="$2"
         set --
         source "${doutor}" >/dev/null 2>&1 || exit 0
-        _sources_com_porta_usavel "${longo}" \
-            | awk "tolower(\$2) ~ /dualsense/ { next }
-                   tolower(\$2) ~ /\\.monitor\$/ { next }
-                   { print }"
+        awk "tolower(\$2) ~ /dualsense/ { next }
+             tolower(\$2) ~ /\\.monitor\$/ { next }
+             { print }" | _sources_com_porta_usavel "${longo}"
     ' -- "${DOCTOR_SH}" "${longo}" 2>/dev/null || true
 }
 
@@ -218,8 +217,8 @@ fonte_se_sustenta() {
         doutor="$1"; longo="$2"; alvo="$3"
         set --
         source "${doutor}" >/dev/null 2>&1 || exit 0
-        _sources_com_porta_usavel "${longo}" \
-            | awk -v alvo="${alvo}" "\$2 == alvo { print \$2 }"
+        awk -v alvo="${alvo}" "\$2 == alvo" \
+            | _sources_com_porta_usavel "${longo}" | awk "{ print \$2 }"
     ' -- "${DOCTOR_SH}" "${longo}" "${nome}" 2>/dev/null || true
 }
 

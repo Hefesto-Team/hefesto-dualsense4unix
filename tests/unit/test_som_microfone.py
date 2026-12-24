@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import pathlib
 import subprocess
 import sys
@@ -9315,3 +9316,36 @@ def test_a_tela_espera_o_tempo_que_o_servico_leva_para_ligar_o_microfone() -> No
     canal_no_ar = ele.ESPERA_DO_CANAL_PASSOS * ele.ESPERA_DO_CANAL_PASSO_S
     assentar = ele.SETTLE_PASSOS * ele.SETTLE_PASSO_S
     assert ipc_bridge.teto("mic.canal.set") > canal_no_ar + ele.TETO_DA_CONSULTA_S + assentar
+
+
+@pytest.mark.parametrize("pergunta", ["--fonte-se-sustenta", "--outra-captura-elegivel"])
+def test_a_consulta_do_som_so_confere_a_porta_de_quem_interessa(
+    tmp_path: Path, pergunta: str
+) -> None:
+    controle = "alsa_input.usb-Sony_DualSense-00.mono"
+    fontes = [PLACA, controle, *(f"alsa_output.saida_{i}.monitor" for i in range(12))]
+    sem_porta = {"name": TERCEIRO, "active_port": "m",
+                 "ports": [{"name": "m", "availability": "not available"}]}
+    curta = "".join(f"{i}\t{f}\tPipeWire\n" for i, f in enumerate([TERCEIRO, *fontes]))
+    (tmp_path / "curta").write_text(curta)
+    longa = [sem_porta, *({"name": f, "ports": []} for f in fontes)]
+    (tmp_path / "longa").write_text(json.dumps(longa))
+    for nome, corpo in (
+        ("pactl", f'case "$*" in *json*) cat {tmp_path}/longa;; *) cat {tmp_path}/curta;; esac'),
+        ("python3", f'echo x >> {tmp_path}/pythons\nexec {sys.executable} "$@"'),
+    ):
+        (tmp_path / nome).write_text(f"#!/bin/bash\n{corpo}\n")
+        (tmp_path / nome).chmod(0o755)
+    script = Path(__file__).parents[2] / "scripts/fix_wireplumber_default_source.sh"
+
+    def _consulta(*args: str) -> str:
+        return subprocess.run(
+            ["bash", str(script), *args], capture_output=True, text=True, check=True,
+            env={"PATH": f"{tmp_path}:/usr/bin:/bin", "HOME": str(tmp_path)},
+        ).stdout.strip()
+
+    if pergunta == "--fonte-se-sustenta":
+        assert [_consulta(pergunta, n) for n in (controle, TERCEIRO, "nada")] == [controle, "", ""]
+    else:
+        assert _consulta(pergunta) == PLACA
+    assert len((tmp_path / "pythons").read_text().splitlines()) == 2

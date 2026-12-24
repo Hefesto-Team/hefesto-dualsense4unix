@@ -399,6 +399,20 @@
    "de": "_TETO_DE_LIGAR_O_MICROFONE = 18.0\n",
    "para": "_TETO_DE_LIGAR_O_MICROFONE = _TETO_DO_ATO_DE_AUDIO\n",
    "antigos": []
+  },
+  {
+   "o_que": "a consulta de uma fonte de som confere a porta só dela",
+   "arquivo": "scripts/fix_wireplumber_default_source.sh",
+   "de": "        awk -v alvo=\"${alvo}\" \"\\$2 == alvo\" \\\n            | _sources_com_porta_usavel \"${longo}\" | awk \"{ print \\$2 }\"\n",
+   "para": "        _sources_com_porta_usavel \"${longo}\" \\\n            | awk -v alvo=\"${alvo}\" \"\\$2 == alvo { print \\$2 }\"\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a busca de outro microfone não confere a porta de saída nem de controle",
+   "arquivo": "scripts/fix_wireplumber_default_source.sh",
+   "de": "        awk \"tolower(\\$2) ~ /dualsense/ { next }\n             tolower(\\$2) ~ /\\\\.monitor\\$/ { next }\n             { print }\" | _sources_com_porta_usavel \"${longo}\"\n",
+   "para": "        _sources_com_porta_usavel \"${longo}\" \\\n            | awk \"tolower(\\$2) ~ /dualsense/ { next }\n                   tolower(\\$2) ~ /\\\\.monitor\\$/ { next }\n                   { print }\"\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -408,7 +422,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 355000,
-  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os cinco testes da consulta do som que se repete levaram a área a 353 670 letras."
+  "valor": 357000,
+  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os seis testes da consulta do som ocupado levaram a área a 355 337 letras."
  }
 }
