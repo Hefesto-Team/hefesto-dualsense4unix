@@ -217,8 +217,8 @@
     {
       "o_que": "a página de privacidade cita todo servidor que o código procura",
       "arquivo": "docs/usage/privacidade.md",
-      "de": "`github.com` e `api.github.com`",
-      "para": "`github.com`",
+      "de": "`github.com`, `api.github.com`,",
+      "para": "`github.com`,",
       "antigos": []
     }
   ],

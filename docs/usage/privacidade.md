@@ -28,7 +28,7 @@ Como em qualquer página, quem responde vê o seu endereço IP. O Hefesto não m
 
 | Quando | De onde | O que vem |
 | --- | --- | --- |
-| ao abrir a janela e, com ela fechada, no prazo escolhido em **Atualizações** | `github.com` e `api.github.com` | a versão nova do Hefesto, do Proton-GE e do MangoHud |
+| ao abrir a janela e, com ela fechada, no prazo escolhido em **Atualizações** | `github.com`, `api.github.com`, `www.kernel.org`, `gitlab.freedesktop.org`, o `pip` e a sua distribuição | se há versão nova do Hefesto e do que ele instalou |
 | ao usar a aba Experimental | `raw.githubusercontent.com` | o catálogo das extensões, uma vez por dia |
 | ao pedir o perfil da comunidade | `raw.githubusercontent.com` | o perfil do jogo; o pedido leva o número dele na Steam |
 | a cada seis horas, com uma extensão instalada | o endereço dela | a versão nova da extensão |
