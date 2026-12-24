@@ -1240,6 +1240,8 @@ class JanelaDaAba:
     def fechar(self, motivo: str = "Fechar da barra ou do menu do botão direito") -> None:
         if self.oculta:
             self.anotar_o_fim(motivo)
+            self.encerrar_a_pagina()
+            self.janela.destroy()
             Gtk.main_quit()
         else:
             self._motivo_pedido = motivo

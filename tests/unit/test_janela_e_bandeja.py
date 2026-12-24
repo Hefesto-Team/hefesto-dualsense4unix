@@ -1295,21 +1295,29 @@ def test_a_janela_nasce_com_a_barra_medida_e_dentro_da_area_util_da_tela():
     assert jn.area_util(None, falsa) == (1366, 736)
 
 
-def test_a_janela_que_sai_encerra_o_processo_web_e_a_morte_dele_nao_recarrega(monkeypatch):
+def test_a_janela_que_sai_encerra_o_processo_web(monkeypatch):
     feito = []
     vista = SimpleNamespace(terminate_web_process=lambda: feito.append("encerrar"))
     monkeypatch.setattr(jn.Gtk, "main_quit", lambda: feito.append("sair"))
-    monkeypatch.setattr(jn.GLib, "timeout_add", lambda *_a: feito.append("recarregar"))
     monkeypatch.setattr(jn, "_PAGINAS_NO_AR", jn.weakref.WeakSet())
     for fechar, esperado in ((True, ["encerrar", "sair"]), (False, ["encerrar"])):
         feito.clear()
         tela = jn.JanelaDaAba.__new__(jn.JanelaDaAba)
-        tela.__dict__.update(view=vista, _saindo=False, _fim_dito=True, _motivo_pedido=None,
-                             _viva_desde=0, mortes=[], _ao_morrer_a_pagina=None, recargas=0)
+        tela.__dict__.update(view=vista, _saindo=False, _fim_dito=True, _motivo_pedido=None)
         jn._PAGINAS_NO_AR.add(tela)
         if fechar:
             tela._ao_destruir(None)
         jn._encerrar_as_paginas()
-        tela._morreu_a_pagina(vista, "terminated-by-api")
         assert feito == esperado
-    assert "        _PAGINAS_NO_AR.add(self)\n" in Path(jn.__file__).read_text()
+
+
+def test_tres_fotos_seguidas_soltam_a_tela_e_a_pagina_e_a_morte_pedida_nao_recarrega(tmp_path):
+    solto, mortas = tmp_path / "s.html", []
+    solto.write_text("<p>solto</p>", encoding="utf-8")
+    for n in range(3):
+        foto = hv.FotoDoHtmlSolto(solto, str(tmp_path / "s.png"))
+        foto.tela.view.connect("web-process-terminated", lambda *_a: mortas.append(1))
+        Gtk.main()
+        assert (foto.rc, len(mortas), foto.tela.mortes) == (0, n + 1, []), foto.motivo
+        assert foto.tela in jn._PAGINAS_NO_AR
+        assert foto.tela.janela not in Gtk.Window.list_toplevels()
