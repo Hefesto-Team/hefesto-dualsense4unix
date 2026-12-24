@@ -588,6 +588,20 @@
    "de": "    await asyncio.to_thread(hotkey._extensoes_com_gesto, daemon)\n",
    "para": "    hotkey._extensoes_com_gesto(daemon)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a parada do leitor de movimento espera o fio dele no laço",
+   "arquivo": "src/hefesto_dualsense4unix/core/physical_report_reader.py",
+   "de": "        if not juntar_sem_parar_o_laco(thread, lambda: self._juntar(thread)):\n            self._juntar(thread)\n",
+   "para": "        self._juntar(thread)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a parada do leitor de entrada espera o fio dele no laço",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        if not juntar_sem_parar_o_laco(thread, lambda: self._juntar(thread)):\n            self._juntar(thread)\n",
+   "para": "        self._juntar(thread)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

@@ -13,7 +13,11 @@ from hefesto_dualsense4unix.core import banco_do_udev
 from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 from hefesto_dualsense4unix.core.demora_do_aperto import DEMORAS, chave_do_leitor
 from hefesto_dualsense4unix.core.numeros_da_sony import PIDS_DUALSENSE, VENDOR_SONY
-from hefesto_dualsense4unix.utils.escrita_inteira import correr_fora_do_laco, no_fio_do_laco
+from hefesto_dualsense4unix.utils.escrita_inteira import (
+    correr_fora_do_laco,
+    juntar_sem_parar_o_laco,
+    no_fio_do_laco,
+)
 from hefesto_dualsense4unix.utils.espera import (
     caido_ou_acordado,
     prontos_ou_acordado,
@@ -1015,7 +1019,8 @@ class _EvdevReconnectLoop:
         fora = self._soltando and no_fio_do_laco()
         if fora and correr_fora_do_laco(lambda: self._juntar(thread)):
             return
-        self._juntar(thread)
+        if not juntar_sem_parar_o_laco(thread, lambda: self._juntar(thread)):
+            self._juntar(thread)
 
     def _juntar(self, thread: threading.Thread | None) -> None:
         with self._vez_de_juntar:

@@ -140,6 +140,16 @@ def correr_fora_do_laco(trabalho: Callable[[], object]) -> bool:
     return True
 
 
+ESPERA_DO_FIO_NO_LACO_S = 0.02
+
+
+def juntar_sem_parar_o_laco(fio: threading.Thread | None, juntar: Callable[[], object]) -> bool:
+    if fio is None or not no_fio_do_laco():
+        return False
+    fio.join(timeout=ESPERA_DO_FIO_NO_LACO_S)
+    return fio.is_alive() and correr_fora_do_laco(juntar)
+
+
 @dataclass
 class _Pedido:
     trabalho: Callable[[], None]

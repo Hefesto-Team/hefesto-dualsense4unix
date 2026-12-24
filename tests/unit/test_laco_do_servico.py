@@ -3731,6 +3731,22 @@ async def test_a_partida_le_os_perfis_e_os_gestos_fora_do_laco(monkeypatch: pyte
     assert no_laco == [False] * 3
 
 
+@pytest.mark.parametrize("leitor", [
+    EvdevReader(device_path=Path("/dev/input/event999")),
+    PhysicalReportReader(lambda: None, None, jogo_aberto=lambda: False)],
+    ids=["entrada", "movimento"])
+async def test_a_parada_do_leitor_nao_espera_o_fio_no_laco(leitor: Any) -> None:
+    esperas: dict[bool, float] = {True: 0.0, False: 0.0}
+
+    def _juntar(timeout: float) -> None:
+        esperas[escrita_inteira.no_fio_do_laco()] += timeout
+
+    leitor._thread = SimpleNamespace(join=_juntar, is_alive=lambda: True)
+    leitor.stop()
+    await _aguardar_condicao(lambda: esperas[False] > 0, timeout=5.0)
+    assert esperas[True] <= TETO_DO_VAO_S and esperas[False] >= 1.0
+
+
 async def test_o_estado_guardado_traz_o_que_a_leitura_achou(
     tmp_path: Path, portas: SimpleNamespace
 ) -> None:

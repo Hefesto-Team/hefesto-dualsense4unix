@@ -14,6 +14,7 @@ from hefesto_dualsense4unix.core.ritmo_do_fio import TETO_DA_VOLTA_DO_LEITOR_S
 from hefesto_dualsense4unix.core.roteador_de_movimento import janela_que_sai
 from hefesto_dualsense4unix.core.virtual_motion import DESTINO_JOGO, REGISTRO
 from hefesto_dualsense4unix.integrations import usb_pai
+from hefesto_dualsense4unix.utils.escrita_inteira import juntar_sem_parar_o_laco
 from hefesto_dualsense4unix.utils.espera import prontos_ou_acordado
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -572,14 +573,9 @@ class PhysicalReportReader:
     def stop(self) -> None:
         self._stop_flag.set()
         self._wake()
-        thread = self._thread
-        if thread is not None:
-            thread.join(timeout=2.0)
-            self._thread = None
-            if not thread.is_alive():
-                self._close_wake_pipe()
-        else:
-            self._close_wake_pipe()
+        thread, self._thread = self._thread, None
+        if not juntar_sem_parar_o_laco(thread, lambda: self._juntar(thread)):
+            self._juntar(thread)
         self._largar_a_fonte()
         self._reset_touchpad_click()
         self._reset_mic_button()
@@ -589,6 +585,14 @@ class PhysicalReportReader:
         self._voltar_do_mudo(self._time_fn(), motivo="leitor_parou")
         self._fechar_a_sessao_de_jogo(motivo="leitor_parou")
         self._largar_o_repasse()
+
+    def _juntar(self, thread: threading.Thread | None) -> None:
+        if thread is not None:
+            thread.join(timeout=2.0)
+            if thread.is_alive():
+                return
+        if self._thread is None:
+            self._close_wake_pipe()
 
     def acordar_no_lote(self) -> None:
         if self._no_lote:
