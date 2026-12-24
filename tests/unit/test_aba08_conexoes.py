@@ -2597,6 +2597,25 @@ def test_a_repintura_dos_avisos_segue_de_onde_estava(avisos, i):
     assert aviso["esq"] >= (ENTRADAS[i] - 0.1) * aviso["caixa"]
 
 
+REPINTAR_E_LER = r"""(function(){
+  var campo = document.querySelector('[data-campo="dicas"]');
+  window.__hef.pintar({mesa: {dicas: campo.innerHTML.replace('</h4>', '</h4> ')}});
+  Promise.resolve().then(function(){ window.__depois = LER; });
+  return 'repintou';
+})()""".replace("LER", AVISO)
+
+
+def test_a_mudanca_de_largura_nao_tira_os_avisos_do_lugar():
+    _a_08()
+    passos = ["String(document.querySelector('.lt-trilho').getAnimations()[0].playbackRate = 0)", AVISO]
+    for largura in (50, 100, 70):
+        passos += [f"document.querySelector('.dicas').style.width = '{largura}%'", AVISO]
+    lidos = [r for r in _no_webkit(PAGINA_aprovado, VISTA, [*passos, REPINTAR_E_LER, "window.__depois"])
+             if isinstance(r, dict)]
+    assert len({round(x["caixa"]) for x in lidos}) == 3
+    assert [x["esq"] for x in lidos] == pytest.approx([lidos[0]["esq"]] * 5, abs=2)
+
+
 LER = r"""function(){
   var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
   var cartoes = Array.prototype.slice.call(t.querySelectorAll(':scope > .cartao-dica'));

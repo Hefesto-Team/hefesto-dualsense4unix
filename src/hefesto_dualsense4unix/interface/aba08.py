@@ -2010,10 +2010,7 @@ SCRIPT_DO_LETREIRO = r"""
         return x.animationName === (nome || 'lt-corre'); })[0];
     }
     var medidor = window.ResizeObserver ? new ResizeObserver(function(es){
-      es.forEach(function(e){
-        var m = medida.has(e.target) && retrato(e.target);
-        if(m) medida.set(e.target, m);
-      });
+      es.forEach(function(e){ mudou_de_largura(e.target); });
     }) : null;
     function retrato(t){
       var a = volta(t), w = t.offsetWidth, l = t.closest('.letreiro');
@@ -2028,18 +2025,32 @@ SCRIPT_DO_LETREIRO = r"""
       var m = retrato(t);
       if(!m) return;
       medida.set(t, m);
-      if(medidor) medidor.observe(t);
+      if(medidor) medidor.observe(t, {box: 'border-box'});
+    }
+    function mudou_de_largura(t){
+      var a = volta(t), m = medida.get(t), agora = retrato(t);
+      if(!m || !agora) return;
+      if(vistas.has(a) && (m.w !== agora.w || m.janela !== agora.janela)) no_lugar(t, m);
+      medida.set(t, agora);
     }
     function no_lugar(t, m){
       var a = volta(t), agora = retrato(t);
       if(!a || !m || !agora || a.currentTime === null) return;
+      var mudou = m.janela !== agora.janela;
       var voltas = Math.floor(a.currentTime / m.d);
       var px = (a.currentTime - voltas * m.d) / m.d * m.w, meio = px + m.janela / 2;
-      var ancora = m.cartoes.filter(function(c){ return c.x <= meio && meio < c.x + c.w; })[0];
+      var ancora = m.cartoes.filter(function(c){ return c.x <= meio && meio < c.x + c.w; })[0]
+        || mudou && m.cartoes.length && m.cartoes[m.cartoes[0].x > meio ? 0 : m.cartoes.length - 1];
       var nova = ancora && agora.cartoes.filter(function(c){ return c.id === ancora.id; })[0];
       var alvo = nova ? px + nova.x - ancora.x : px;
-      alvo = (alvo % agora.w + agora.w) % agora.w;
+      if(mudou && m.cartoes.length && agora.cartoes.length)
+        alvo = Math.max(alvo, agora.cartoes[0].x - Math.max(FOLGA, m.cartoes[0].x - px));
+      alvo = mudou ? Math.max(0, Math.min(alvo, agora.w - 1))
+        : (alvo % agora.w + agora.w) % agora.w;
       a.currentTime = voltas * agora.d + alvo / agora.w * agora.d;
+      if(!mudou) return;
+      vistas.delete(a);
+      acertar(t);
     }
     function cartoes(t){
       return Array.prototype.slice.call(t.querySelectorAll(':scope > .cartao-dica'));

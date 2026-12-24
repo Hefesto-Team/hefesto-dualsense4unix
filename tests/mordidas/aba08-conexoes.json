@@ -425,6 +425,13 @@
       "de": "    if any(str(lug[\"id\"]) == escolhido for lug in _CENA_NA_TELA.get(\"lugares\") or ()):\n",
       "para": "    if escolhido:\n",
       "antigos": []
+    },
+    {
+      "o_que": "a mudança de largura da janela não tira os avisos do lugar",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+      "de": "medidor.observe(t, {box: 'border-box'})",
+      "para": "medidor.observe(t)",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
