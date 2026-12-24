@@ -3750,6 +3750,48 @@ async def test_a_parada_do_leitor_nao_espera_o_fio_no_laco(leitor: Any) -> None:
     assert esperas[True] <= TETO_DO_VAO_S and esperas[False] >= 1.0
 
 
+@pytest.mark.parametrize("ordem", ["liga", "liga_e_para", "liga_duas_vezes"])
+@pytest.mark.parametrize("qual", ["entrada", "movimento"])
+async def test_o_fio_do_leitor_nasce_fora_do_laco(
+    qual: str, ordem: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    leitor: Any = (
+        EvdevReader(device_path=Path("/dev/input/event999")) if qual == "entrada"
+        else PhysicalReportReader(lambda: None, None, jogo_aberto=lambda: False))
+    correram: list[str] = []
+    leitor._run = lambda: (correram.append(qual), leitor._stop_flag.wait(5.0))
+    leitor._jack_status = 1
+    solta = threading.Event()
+
+    def _nascer_quando_soltarem(fio: threading.Thread) -> None:
+        if not escrita_inteira.no_fio_do_laco():
+            solta.wait(5.0)
+        _nascer_devagar(fio)
+
+    monkeypatch.setattr(threading.Thread, "start", _nascer_quando_soltarem)
+    passos = [leitor.start, *{"liga_e_para": [leitor.stop], "liga_duas_vezes": [leitor.start]}.get(ordem, [])]
+    vaos, primeiro = [], None
+    for passo in passos:
+        comeco = time.monotonic()
+        passo()
+        vaos.append(time.monotonic() - comeco)
+        primeiro = primeiro or leitor._thread
+    solta.set()
+    assert primeiro is not None and max(vaos) < TETO_DO_VAO_S, f"o laço parou {max(vaos) * 1000:.0f} ms"
+    if ordem == "liga_e_para":
+        assert leitor._thread is None and (qual == "entrada" or leitor._jack_status is None)
+        assert await _aguardar_condicao(lambda: primeiro.ident is not None and not primeiro.is_alive())
+        assert not correram, "o fio largado antes de nascer correu"
+        assert leitor.start()
+    assert await _aguardar_condicao(lambda: bool(correram))
+    await asyncio.sleep(TETO_DO_VAO_S)
+    atual = leitor._thread
+    vivos = [f for f in {primeiro, atual} if f.is_alive()]
+    leitor.stop()
+    assert correram == [qual] and vivos == [atual], (correram, vivos)
+    assert (atual is primeiro) == (ordem != "liga_e_para")
+
+
 async def test_o_estado_guardado_traz_o_que_a_leitura_achou(
     tmp_path: Path, portas: SimpleNamespace
 ) -> None:

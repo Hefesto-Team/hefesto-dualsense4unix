@@ -761,6 +761,31 @@ def soltar_no_kernel(dev: Any) -> None:
 _A_SOLTAR: dict[str, _EvdevReconnectLoop] = {}
 
 
+class NascimentoDoFio:
+    def __init__(self) -> None:
+        self._vez = threading.Lock()
+        self._por_nascer: Any = None
+
+    def nascer(self, fio: threading.Thread) -> None:
+        self._por_nascer = fio
+        if not (no_fio_do_laco() and correr_fora_do_laco(fio.start)):
+            fio.start()
+
+    def espera(self, fio: Any) -> bool:
+        return fio is not None and self._por_nascer is fio
+
+    def largar(self, fio: Any) -> bool:
+        with self._vez:
+            if not self.espera(fio):
+                return False
+            self._por_nascer = None
+            return True
+
+    def viver(self, alvo: Any) -> None:
+        if self.largar(threading.current_thread()):
+            alvo()
+
+
 class _EvdevReconnectLoop:
     _device_path: Path | None
     _stop_flag: threading.Event
@@ -802,6 +827,7 @@ class _EvdevReconnectLoop:
         self._grab_state: str = "off"
         self._vez_da_captura = threading.Lock()
         self._vez_de_juntar = threading.Lock()
+        self._nascimento = NascimentoDoFio()
 
     @staticmethod
     def _novo_wake_pipe() -> tuple[int, int]:
@@ -1021,20 +1047,26 @@ class _EvdevReconnectLoop:
             return False
         if self._thread is not None and self._stop_flag.is_set():
             self._juntar(self._thread)
-        if self._thread is not None and self._thread.is_alive():
+        if self._thread is not None and (
+            self._thread.is_alive() or self._nascimento.espera(self._thread)
+        ):
             return True
         self._stop_flag.clear()
         self._reopen_flag.clear()
         if self._wake_r < 0 or self._wake_w < 0:
             self._wake_r, self._wake_w = self._novo_wake_pipe()
-        self._thread = threading.Thread(target=self._run, name=self._THREAD_NAME, daemon=True)
-        self._thread.start()
+        self._thread = threading.Thread(
+            target=lambda: self._nascimento.viver(self._run), name=self._THREAD_NAME, daemon=True
+        )
+        self._nascimento.nascer(self._thread)
         return True
 
     def stop(self) -> None:
         self._stop_flag.set()
         self._wake()
         thread = self._thread
+        if self._nascimento.largar(thread):
+            thread = self._thread = None
         fora = self._soltando and no_fio_do_laco()
         if fora and correr_fora_do_laco(lambda: self._juntar(thread)):
             return

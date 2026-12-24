@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import Any
 
 from hefesto_dualsense4unix.core.ds_output_report import BT_INPUT_CRC_SEED, bt_crc32
+from hefesto_dualsense4unix.core.evdev_reader import NascimentoDoFio
 from hefesto_dualsense4unix.core.relogio_da_conexao import MOVIMENTO, RELOGIO
 from hefesto_dualsense4unix.core.ritmo_do_fio import TETO_DA_VOLTA_DO_LEITOR_S
 from hefesto_dualsense4unix.core.roteador_de_movimento import janela_que_sai
@@ -405,6 +406,7 @@ class PhysicalReportReader:
         self._stop_flag = threading.Event()
         self._em_recuo = False
         self._thread: threading.Thread | None = None
+        self._nascimento = NascimentoDoFio()
         self._fd: int | None = None
         self._fd_lock = threading.Lock()
         self._uniq_aberto: str | None = None
@@ -479,7 +481,7 @@ class PhysicalReportReader:
     @property
     def is_running(self) -> bool:
         thread = self._thread
-        return thread is not None and thread.is_alive()
+        return thread is not None and (thread.is_alive() or self._nascimento.espera(thread))
 
     @property
     def reports_seen(self) -> int:
@@ -565,15 +567,19 @@ class PhysicalReportReader:
             self._wake_r, self._wake_w = _novo_wake_pipe()
         player = getattr(self._vpad, "player", "?")
         self._thread = threading.Thread(
-            target=self._run, name=f"hefesto-motion-p{player}", daemon=True
+            target=lambda: self._nascimento.viver(self._run),
+            name=f"hefesto-motion-p{player}",
+            daemon=True,
         )
-        self._thread.start()
+        self._nascimento.nascer(self._thread)
         return True
 
     def stop(self) -> None:
         self._stop_flag.set()
         self._wake()
         thread, self._thread = self._thread, None
+        if self._nascimento.largar(thread):
+            thread = None
         if not juntar_sem_parar_o_laco(thread, lambda: self._juntar(thread)):
             self._juntar(thread)
         self._largar_a_fonte()
