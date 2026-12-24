@@ -5151,7 +5151,7 @@ def test_o_outro_aparelho_usa_o_cubo_e_o_nao_sei_o_ponto_de_interrogacao():
     linha = a08._a_faixa_do_aparelho({"enlaces": {}}, "L1", {"id": "aa:bb:cc:00:01:01",
                                                             "tipo": "outro"})
     assert linha.nome == "Outro aparelho"
-    assert 'href="#rd-cubo"' in a08._lista_dos_que_perdem([(linha, 5)])
+    assert 'href="#rd-cubo"' in a08._lista_dos_que_perdem([linha])
 
 
 def test_o_radio_declarado_controle_ou_receptor_entra_na_regua_sem_quebrar():
@@ -5163,13 +5163,20 @@ def test_o_radio_declarado_controle_ou_receptor_entra_na_regua_sem_quebrar():
     assert a08._se_descobre({"id": "E8", "tipo": "receptor"})
 
 
-def test_a_barra_dos_canais_diz_quantos_de_79():
-    a08 = a08_aprovado
-    linha = dataclasses.make_dataclass("L", ["tipo", "nome"])("teclado", "Teclado")
-    lista = a08._lista_dos_que_perdem([(linha, 5), (linha, 1), (linha, 79)])
-    assert re.findall(r'--parte:(\d+)%"><i></i></span>(\d+) de (\d+) canais', lista) == [
-        ("6", "5", "79"), ("4", "1", "79"), ("100", "79", "79")]
-    assert "\u2212" not in lista and a08.CANAIS_DO_BT == 79
+def test_quem_perde_canais_sai_so_com_o_desenho_e_o_nome_do_mais_atrapalhado_ao_menos():
+    a08, faixas = a08_aprovado, a08_aprovado.faixas_do_ar
+    aparelhos = tuple(
+        faixas.AparelhoNoAdaptador(f"L{n}", tipo, nome, evitados=frozenset(range(n)))
+        for n, tipo, nome in ((2, "teclado", "Teclado"), (20, "mouse", "Mouse"),
+                              (7, "fone", "Fone")))
+    regua = faixas.montar(
+        [faixas.Adaptador("A1", "Sala", aparelhos=aparelhos)],
+        [faixas.Ocupante("w", "wifi", "Rede", banda=frozenset(range(20)))])
+    lista = a08._lista_dos_que_perdem(a08._quem_perde_para("w", regua))
+    itens = re.findall(r"<li>(.*?)</li>", lista)
+    assert [re.sub(r"<[^>]+>", "", i) for i in itens] == ["Mouse", "Fone", "Teclado"]
+    assert all(re.fullmatch(r'<svg.*</svg><span class="nm">\w+</span>', i) for i in itens)
+    assert ".perda" not in aba08.CSS_DAS_ONDAS_DE_FORA
 
 
 def _descoberta_em_campos(d):

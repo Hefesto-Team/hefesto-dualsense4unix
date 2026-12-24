@@ -1574,10 +1574,6 @@ CSS_DAS_ONDAS_DE_FORA = """
                           align-items:center}
   .radio .onda-detalhe li svg.ds{width:24px;height:16px}
   .radio .onda-detalhe .v{font-family:var(--font-dado);font-size:11.5px;text-align:right}
-  .radio .onda-detalhe .v:has(> .perda){display:inline-flex;align-items:center;gap:6px}
-  .radio .perda{display:inline-block;width:60px;height:6px;border-radius:3px;position:relative;
-                overflow:hidden;background:var(--border-sutil)}
-  .radio .perda i{position:absolute;inset:0 auto 0 0;width:var(--parte);background:var(--orange)}
   .radio .od-quedas{margin:0;font-size:12px;color:var(--orange)}
   .radio .od-banda{margin:0;font-size:12px;color:var(--fg)}
   .radio .od-medir{align-self:flex-start;height:26px;font-size:12px;display:inline-flex;gap:6px;

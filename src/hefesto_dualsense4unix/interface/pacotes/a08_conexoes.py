@@ -4107,7 +4107,7 @@ def _plural_de(n: int, um: str, muitos: str) -> str:
     return f"{n} {um if n == 1 else muitos}"
 
 
-def _quem_perde_para(dono: str, regua: Any) -> list[tuple[Any, int]]:
+def _quem_perde_para(dono: str, regua: Any) -> list[Any]:
     perdas = []
     for _ad, linhas in regua.grupos:
         for linha in linhas:
@@ -4115,7 +4115,7 @@ def _quem_perde_para(dono: str, regua: Any) -> list[tuple[Any, int]]:
                     if c.estado == faixas_do_ar.PERDIDO and c.dono == dono)
             if n:
                 perdas.append((linha, n))
-    return sorted(perdas, key=lambda x: -x[1])
+    return [linha for linha, _n in sorted(perdas, key=lambda x: -x[1])]
 
 
 def _fala_das_quedas(quedas: censo_das_ondas.QuedasDaPorta | None) -> str:
@@ -4128,20 +4128,10 @@ def _fala_das_quedas(quedas: censo_das_ondas.QuedasDaPorta | None) -> str:
     return " · ".join(partes)
 
 
-PARTE_MINIMA_DA_PERDA = 4
-
-
-def fala_da_perda(n: int) -> str:
-    return f"{n} de {CANAIS_DO_BT} canais"
-
-
-def _lista_dos_que_perdem(perdas: list[tuple[Any, int]]) -> str:
+def _lista_dos_que_perdem(linhas: list[Any]) -> str:
     itens = "".join(
-        f'<li>{_glifo_do_aparelho(linha)}<span class="nm">{_x(linha.nome)}</span>'
-        f'<span class="v"><span class="perda" style="--parte:'
-        f'{max(PARTE_MINIMA_DA_PERDA, round(n / CANAIS_DO_BT * 100))}%"><i></i></span>'
-        f'{fala_da_perda(n)}</span></li>'
-        for linha, n in perdas)
+        f'<li>{_glifo_do_aparelho(linha)}<span class="nm">{_x(linha.nome)}</span></li>'
+        for linha in linhas)
     return f"<ul>{itens}</ul>" if itens else ""
 
 

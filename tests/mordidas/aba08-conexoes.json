@@ -153,6 +153,23 @@
       "antigos": [
         "tests/unit/test_os_sete_de_conexoes_recusam_dizendo.py"
       ]
+    },
+    {
+      "o_que": "quem perde canais sai sem número",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "<span class=\"nm\">{_x(linha.nome)}</span></li>'\n        for linha in linhas)",
+      "para": "<span class=\"nm\">{_x(linha.nome)}</span><span class=\"v\">\\u22125 canais</span></li>'\n        for linha in linhas)",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_aba08_conexoes.py::test_a_barra_dos_canais_diz_quantos_de_79"
+      ]
+    },
+    {
+      "o_que": "quem perde mais canais vem primeiro",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    return [linha for linha, _n in sorted(perdas, key=lambda x: -x[1])]",
+      "para": "    return [linha for linha, _n in perdas]",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
