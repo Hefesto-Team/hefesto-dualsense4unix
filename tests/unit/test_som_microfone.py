@@ -2377,11 +2377,34 @@ def test_quem_volta_sem_aviso_ouve_so_o_quadro_da_hora(ouvintes) -> None:  # typ
     assert (filho.ouviria(VELHA), filho.ouviria(NOVA)) == (0, QUADRO)
 
 
+def test_quem_chega_ouve_ja_no_aviso_sem_esperar_a_releitura(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    escoou: list[str] = []
+    monkeypatch.setattr(microfone_filtrado, "escoar", lambda canal: escoou.append(canal))
+    fonte, filho, retrato = ouvintes.fontes[0], ouvintes.filhos[0], ouvintes.retrato
+    ouvintes.mudar()
+    for _ in range(20):
+        assert not fonte.escrever(VELHA * QUADRO)
+    retrato.chegou_aviso("source-outputs", novo=True)
+    assert not fonte.escrever(VELHA * QUADRO)
+    time.sleep(bt._DITO_ANTES_DE_CHEGAR_S + 0.01)
+    assert fonte.escrever(NOVA * QUADRO)
+    assert (filho.ouviria(VELHA), filho.ouviria(NOVA)) == (0, QUADRO)
+    retrato.reler(["source-outputs"])
+    assert not fonte.escrever(NOVA * QUADRO)
+    assert (filho.ouviria(NOVA), escoou) == (0, [])
+    retrato.vem_um_ouvinte_nosso(3.0)
+    retrato.chegou_aviso("source-outputs", novo=True)
+    assert retrato.chegou_alguem_em() is None
+    retrato.chegou_aviso("source-outputs", novo=True)
+    assert retrato.chegou_alguem_em() is not None
+
+
 def test_a_hora_de_quem_chega_e_a_do_aviso_do_servidor(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     from hefesto_dualsense4unix.daemon.subsystems import ouvinte_do_som
 
     async def linhas():  # type: ignore[no-untyped-def]
         yield b"Event 'new' on source-output #50\n"
+        yield b"Event 'remove' on source-output #50\n"
 
     async def escuta() -> Any:
         return SimpleNamespace(stdout=linhas(), kill=lambda: None, wait=padrao)
@@ -2392,9 +2415,14 @@ def test_a_hora_de_quem_chega_e_a_do_aviso_do_servidor(ouvintes, monkeypatch) ->
     monkeypatch.setattr(ouvinte_do_som.porta_do_som, "abrir_a_escuta_do_som", escuta)
     monkeypatch.setattr(ouvinte_do_som, "ler_o_padrao", padrao)
     monkeypatch.setattr(ouvinte_do_som, "_publicar", lambda *_a: padrao())
+    novos: list[bool] = []
+    chegou = ouvintes.retrato.chegou_aviso
+    monkeypatch.setattr(ouvintes.retrato, "chegou_aviso",
+                        lambda tipo, *, novo: novos.append(novo) or chegou(tipo, novo=novo))
     antes = time.monotonic()
     asyncio.run(ouvinte_do_som._uma_volta(SimpleNamespace()))
     assert ouvintes.retrato.avisado_em("source-outputs") >= antes
+    assert novos == [True, False]
 
 
 def test_o_filtro_de_voz_escoa_o_que_guardou_de_quem_saiu(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]

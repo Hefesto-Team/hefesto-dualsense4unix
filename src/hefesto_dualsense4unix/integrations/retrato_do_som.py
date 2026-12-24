@@ -252,6 +252,8 @@ class RetratoDoSom:
         self._sem_json = False
         self._aviso_novo: dict[str, float] = {}
         self._aviso_lido: dict[str, float] = {}
+        self._chegadas: list[float] = []
+        self._nossa_ate = 0.0
 
 
     def _ler(self, argv: Sequence[str]) -> str | None:
@@ -316,10 +318,15 @@ class RetratoDoSom:
             return self._reler_um(tipo)
 
     def reler(self, tipos: Iterable[str]) -> frozenset[str]:
-        mudaram = frozenset(t for t in dict.fromkeys(tipos) if t in _LEITURA_DO_TIPO
+        tipos = tuple(dict.fromkeys(tipos))
+        inicio = time.monotonic()
+        mudaram = frozenset(t for t in tipos if t in _LEITURA_DO_TIPO
                             and self._reler_na_vez(t))
         if mudaram:
             self._avisar(mudaram)
+        if "source-outputs" in tipos:
+            with self._trava:
+                self._chegadas = [t for t in self._chegadas if t > inicio]
         return mudaram
 
     def carregar(self) -> bool:
@@ -364,6 +371,8 @@ class RetratoDoSom:
             self._analisado.clear()
             self._aviso_novo.clear()
             self._aviso_lido.clear()
+            self._chegadas.clear()
+            self._nossa_ate = 0.0
             self._sem_json = False
         self._avisar()
 
@@ -393,9 +402,24 @@ class RetratoDoSom:
             return sum(self._geracao_do_tipo.get(t, 0) for t in tipos)
 
 
-    def chegou_aviso(self, tipo: str) -> None:
+    def chegou_aviso(self, tipo: str, *, novo: bool = False) -> None:
+        agora = time.monotonic()
         with self._trava:
-            self._aviso_novo.setdefault(tipo, time.monotonic())
+            self._aviso_novo.setdefault(tipo, agora)
+            if not novo or tipo != "source-outputs":
+                return
+            if agora < self._nossa_ate:
+                self._nossa_ate = 0.0
+            else:
+                self._chegadas.append(agora)
+
+    def vem_um_ouvinte_nosso(self, prazo_s: float) -> None:
+        with self._trava:
+            self._nossa_ate = time.monotonic() + prazo_s
+
+    def chegou_alguem_em(self) -> float | None:
+        with self._trava:
+            return self._chegadas[0] if self._chegadas else None
 
     def avisado_em(self, tipo: str) -> float:
         with self._trava:

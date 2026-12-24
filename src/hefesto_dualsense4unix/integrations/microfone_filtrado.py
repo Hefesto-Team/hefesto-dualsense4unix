@@ -77,7 +77,9 @@ _TETO_DA_ESPERA_S = 300.0
 
 _NASCE_EM_S = 1.0
 
-_ESCOA = "timeout 3 parec \"$@\" | head -c 9600 > /dev/null"
+_ESCOA_EM_S = 3.0
+
+_ESCOA = f"timeout {_ESCOA_EM_S:g} parec \"$@\" | head -c 9600 > /dev/null"
 
 
 def nome_da_voz(canal: str) -> str:
@@ -266,12 +268,15 @@ def argv_do_escoadouro(canal: str) -> list[str]:
 
 
 def escoar(canal: str, *, lancar: Callable[[list[str]], Any] | None = None) -> bool:
+    from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
     with _TRANCA:
         filtro = next((f for f in _DE_PE.values() if f.canal == canal), None)
     if filtro is None or time.monotonic() - filtro.nasceu < _NASCE_EM_S or not filtro.vivo():
         return False
     if filtro.escoa is not None and filtro.escoa.poll() is None:
         return False
+    RETRATO.vem_um_ouvinte_nosso(_ESCOA_EM_S)
     try:
         filtro.escoa = (lancar or _lancar_processo)(argv_do_escoadouro(canal))
     except (OSError, ValueError, subprocess.SubprocessError):

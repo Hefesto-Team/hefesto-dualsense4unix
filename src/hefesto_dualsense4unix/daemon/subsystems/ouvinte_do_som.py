@@ -182,11 +182,12 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
         assert proc.stdout is not None
         async for bruto in proc.stdout:
             anunciar(anterior)
-            tipo = tipo_do_evento(bruto.decode("utf-8", "replace").strip())
+            linha = bruto.decode("utf-8", "replace").strip()
+            tipo = tipo_do_evento(linha)
             if tipo is None:
                 continue
             pendentes.add(tipo)
-            retrato.chegou_aviso(tipo)
+            retrato.chegou_aviso(tipo, novo=linha.split()[1] == "'new'")
             if vez is None or vez.done():
                 _podar(tarefas)
                 vez = asyncio.create_task(descarregar())

@@ -636,6 +636,7 @@ class SourceVirtualPipeWire:
         self._disse = False
         self._marca_do_retrato: int | None = None
         self._sem_ninguem = False
+        self._ouvida = False
         self._aviso_de_quem_saiu = 0.0
 
     @property
@@ -805,6 +806,8 @@ class SourceVirtualPipeWire:
         prazo = 0.0
         if self._calada:
             pcm = self._o_que_quem_chegou_perdeu()
+            if not pcm:
+                return False
             prazo = _VEZ_DO_FILHO_LER_S
         self._calada = False
         self._disse = True
@@ -824,6 +827,7 @@ class SourceVirtualPipeWire:
 
         if not RETRATO.vivo:
             self._marca_do_retrato = None
+            self._ouvida = True
             return False
         marca = RETRATO.marca(O_QUE_MUDA_O_OUVINTE)
         if marca != self._marca_do_retrato:
@@ -832,7 +836,8 @@ class SourceVirtualPipeWire:
             self._sem_ninguem = estado is not None and estado.upper() != ESTADO_COM_OUVINTE
             if self._sem_ninguem:
                 self._aviso_de_quem_saiu = RETRATO.avisado_em("source-outputs")
-        return self._sem_ninguem
+        self._ouvida = self._ouvida or not self._sem_ninguem
+        return self._sem_ninguem and RETRATO.chegou_alguem_em() is None
 
     def calar(self) -> None:
         from hefesto_dualsense4unix.integrations import microfone_filtrado
@@ -844,12 +849,14 @@ class SourceVirtualPipeWire:
                 _lavar_o_anel(self._fd)
             except OSError:
                 self._perder_a_fifo()
-            microfone_filtrado.escoar(self.nome)
+            if self._ouvida:
+                self._ouvida = False
+                microfone_filtrado.escoar(self.nome)
 
     def _o_que_quem_chegou_perdeu(self) -> bytes:
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
-        aviso = RETRATO.avisado_em("source-outputs")
+        aviso = RETRATO.chegou_alguem_em() or RETRATO.avisado_em("source-outputs")
         if aviso <= self._aviso_de_quem_saiu:
             return self._na_espera[-1][1]
         desde = aviso + _DITO_ANTES_DE_CHEGAR_S

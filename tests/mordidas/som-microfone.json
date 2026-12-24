@@ -291,7 +291,7 @@
   {
    "o_que": "a hora de quem chega é a do aviso do servidor",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvinte_do_som.py",
-   "de": "            retrato.chegou_aviso(tipo)\n",
+   "de": "            retrato.chegou_aviso(tipo, novo=linha.split()[1] == \"'new'\")\n",
    "para": "",
    "antigos": []
   },
@@ -300,6 +300,27 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
    "de": "            microfone_filtrado.escoar(self.nome)\n",
    "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "quem chega ouve já no aviso do servidor, sem esperar a releitura",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "        return self._sem_ninguem and RETRATO.chegou_alguem_em() is None\n",
+   "para": "        return self._sem_ninguem\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o ouvinte do próprio produto não conta como quem chega",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/retrato_do_som.py",
+   "de": "            if agora < self._nossa_ate:\n",
+   "para": "            if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "quem sai não conta como quem chega",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvinte_do_som.py",
+   "de": "novo=linha.split()[1] == \"'new'\"",
+   "para": "novo=True",
    "antigos": []
   }
  ],
