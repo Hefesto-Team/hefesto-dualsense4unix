@@ -633,6 +633,20 @@
    "sairam": [
     "tests/unit/test_laco_do_servico.py::test_poll_loop_de_verdade_sobrevive_ao_tick_de_externos_pendurado"
    ]
+  },
+  {
+   "o_que": "o pedido do estado cria um fio para perguntar a identidade do controle e o laço espera",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "                if not correr_fora_do_laco(perguntar):\n                    threading.Thread(\n                        target=perguntar, name=f\"identidade-",
+   "para": "                if True:\n                    threading.Thread(\n                        target=perguntar, name=f\"identidade-",
+   "antigos": []
+  },
+  {
+   "o_que": "a pergunta de fábrica do controle nasce num fio criado no laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/identity.py",
+   "de": "            if not correr_fora_do_laco(trabalho):\n",
+   "para": "            if True:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

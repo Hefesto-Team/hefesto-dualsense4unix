@@ -3586,7 +3586,6 @@ def portas(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     monkeypatch.setattr(rm, "VALIDADE_DA_PORTA_S", 0.3)
     for dono in (id_mod, ei_mod):
         monkeypatch.setattr(dono, "escrever_inteiro", lambda *a: (time.sleep(DORME_S), _ESCREVER(*a)))
-
     return p
 
 
@@ -3646,17 +3645,19 @@ async def _os_numeros_com_o_disco_lento(servidor: Any) -> None:
     await asyncio.sleep(BATIDA_S * 4)
     jogos_locais._relendo = False
     servidor._afh_lido_em = jogos_locais._relido_em = float("-inf")
+    reg.armar_a_pergunta_de_fabrica(int)
+    reg.agendar_a_pergunta_de_fabrica(_OS_QUATRO[0])
+    servidor._identidade_de_fabrica("novo", {"connected": 1})
     for n in range(int(JANELA_S / PERIODO_S)):
         if n % 25 == 0:
-            numero = 5 if n % 50 == 0 else 1
             trocas.append(asyncio.create_task(asyncio.to_thread(
-                IpcHandlersMixin._set_number_locked, reg, fora, _OS_QUATRO[0], numero)))
+                IpcHandlersMixin._set_number_locked, reg, fora, _OS_QUATRO[0], 1 if n % 50 else 5)))
         reg.numero_da_lampada(_OS_QUATRO[1])
         fora.peek("02fe00000005")
         lido.valor()
         jogos_locais.jogos_de_janela_prontos()
         await asyncio.sleep(PERIODO_S)
-    assert all(await asyncio.gather(*trocas)), "o número pedido não trocou"
+    assert all(await asyncio.gather(*trocas)), "o número não trocou"
 
 
 async def _medir_o_laco(servidor: IpcServer) -> tuple[float, list[dict[str, Any]]]:
@@ -3668,10 +3669,8 @@ async def _medir_o_laco(servidor: IpcServer) -> tuple[float, list[dict[str, Any]
     respostas: list[dict[str, Any]] = []
     try:
         maior, _ = await _maior_vao(asyncio.gather(
-            _um_cliente(servidor.socket_path, respostas),
-            _um_cliente(servidor.socket_path, respostas),
-            _os_numeros_com_o_disco_lento(servidor),
-        ))
+            *(_um_cliente(servidor.socket_path, respostas) for _ in range(2)),
+            _os_numeros_com_o_disco_lento(servidor)))
     finally:
         await servidor.stop()
     return maior, respostas
