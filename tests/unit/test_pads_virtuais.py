@@ -590,7 +590,7 @@ class _CursorDeMentira:
     def definir_ajuste(self, ajuste, epoca = 0):
         pass
 
-    def ajudar(self, peca, botoes, l2, r2):
+    def ajudar(self, peca, botoes, l2, r2, da_abertura = ()):
         pass
 
     def mover(self, px, py, peca: str | None = None):
