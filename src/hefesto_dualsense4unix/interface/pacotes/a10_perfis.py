@@ -190,8 +190,6 @@ def _desfecho_para_a_tela() -> str:
     return frase
 
 
-NAO_PINTAVEIS = ("guarda.linhas",)
-
 CAMPOS_DO_EDITOR_NA_PAGINA = ("jogo", "estilo", "evento", "evento_comando")
 
 SEM_ENDERECO = {
@@ -234,15 +232,7 @@ def _rotulo_curto(controle: dict[str, Any]) -> str:
     ])
 
 
-CORES_DO_PLASTICO = (("cosmic-red", "Cosmic Red"), ("starlight-blue", "Starlight Blue"),
-                     ("galactic-purple", "Galactic Purple"), ("white", "White"))
-
-
-def _lugar_vazio(n: int, presentes: list[str]) -> tuple[str, str]:
-    livres = [(slug, nome) for slug, nome in CORES_DO_PLASTICO
-              if not any(nome in dado for dado in presentes)] or list(CORES_DO_PLASTICO)
-    slug, nome = livres[(n - 1 - len(presentes)) % len(livres)]
-    return nome, _plastico({"cor": slug})
+LUGAR_SEM_NOME = "\u00a0"
 
 
 def _plastico(controle: dict[str, Any]) -> str:
@@ -547,6 +537,37 @@ def _com_os_lugares_vazios(
     return completa
 
 
+def _a_tabela_dos_controles(guarda: list[dict[str, Any]], estado: dict[str, Any]
+                            ) -> dict[str, Any]:
+    fora: dict[str, Any] = {}
+    fora["guarda.nome"] = _com_os_lugares_vazios(
+        [g.get("nome", "") for g in guarda], lambda _n: LUGAR_SEM_NOME)
+    fora["guarda.vazio"] = _com_os_lugares_vazios(
+        ["" for _ in guarda], lambda _n: "sim")
+    fora["guarda.plastico"] = _com_os_lugares_vazios(
+        [g.get("plastico", "") for g in guarda], lambda _n: "")
+    agora = [o_agora_da_linha(g, estado) for g in guarda]
+    vazio = [("", "") for _ in SECOES_DA_COLUNA]
+    celulas = [c for bloco in _com_os_lugares_vazios(agora, lambda _n: vazio)
+               for c in bloco]
+    fora["guarda.secao"] = [valor for valor, _dica in celulas]
+    fora["guarda.incerto"] = ["sim" if valor == AGORA_NAO_DIZ else ""
+                              for valor, _dica in celulas]
+    fora["guarda.dica"] = [dica for _valor, dica in celulas]
+    por_linha = [
+        ["sim" if (g.get("secoes") or {}).get(secao) else ""
+         for secao in SECOES_DA_COLUNA]
+        for g in guarda
+    ]
+    fora["guarda.proprio"] = [
+        valor
+        for bloco in _com_os_lugares_vazios(
+            por_linha, lambda _n: ["" for _ in SECOES_DA_COLUNA])
+        for valor in bloco
+    ]
+    return fora
+
+
 @registrar("10-perfis.html")
 def pacote(ctx: Contexto) -> dict[str, Any]:
     perfil._com_o_src()
@@ -566,7 +587,8 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
                                     editado=alvo)
     except Exception as e:
         print(f"[10-perfis.html] o pacote não montou: {e!r}", file=sys.stderr)
-        return {"sem_dono": {}, "cobertura": {"pintados": 0, "sem_dono": 1}}
+        return {**_a_tabela_dos_controles([], {}),
+                "sem_dono": {}, "cobertura": {"pintados": 0, "sem_dono": 1}}
 
     lista = _ordenada(_filtrada(_com_a_procedencia(bruto.get("lista") or [], todos, foto)))
     editor = bruto.get("editor") or {}
@@ -619,38 +641,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
 
     guarda = bruto.get("guarda") or []
     if isinstance(guarda, list):
-        nomes_da_mesa = [g.get("nome", "") for g in guarda]
-        fora["guarda.nome"] = _com_os_lugares_vazios(
-            nomes_da_mesa, lambda n: _lugar_vazio(n, nomes_da_mesa)[0])
-        fora["guarda.vazio"] = _com_os_lugares_vazios(
-            ["" for _ in guarda], lambda _n: "sim")
-        fora["guarda.plastico"] = _com_os_lugares_vazios(
-            [g.get("plastico", "") for g in guarda],
-            lambda n: _lugar_vazio(n, nomes_da_mesa)[1])
-        estado = getattr(ctx, "state", None) or {}
-        agora = [o_agora_da_linha(g, estado) for g in guarda]
-        vazio = [("", "") for _ in SECOES_DA_COLUNA]
-        celulas = [c for bloco in _com_os_lugares_vazios(agora, lambda _n: vazio)
-                   for c in bloco]
-        fora["guarda.secao"] = [valor for valor, _dica in celulas]
-        fora["guarda.incerto"] = ["sim" if valor == AGORA_NAO_DIZ else ""
-                                  for valor, _dica in celulas]
-        fora["guarda.dica"] = [dica for _valor, dica in celulas]
-        por_linha = [
-            ["sim" if (g.get("secoes") or {}).get(secao) else ""
-             for secao in SECOES_DA_COLUNA]
-            for g in guarda
-        ]
-        fora["guarda.proprio"] = [
-            valor
-            for bloco in _com_os_lugares_vazios(
-                por_linha, lambda _n: ["" for _ in SECOES_DA_COLUNA])
-            for valor in bloco
-        ]
-        fora["guarda.linhas"] = str(len(guarda))
-
-    for chave in NAO_PINTAVEIS:
-        fora.pop(chave, None)
+        fora.update(_a_tabela_dos_controles(guarda, getattr(ctx, "state", None) or {}))
 
     escolhido_na_lista = str(getattr(alvo, "name", "") or escolhido)
 

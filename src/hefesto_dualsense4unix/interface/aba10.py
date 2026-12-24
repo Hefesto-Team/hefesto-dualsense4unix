@@ -51,16 +51,12 @@ QUANTAS_SECOES = _EXTENSO[len(SECOES)]
 GUARDA = {
     "p1": {"leds", "triggers", "rumble", "mic", "movimento"},
     "p2": {"leds", "rumble", "sensores"},
-    "p3": {"leds"},
-    "p4": set(),
 }
 
 NAO_DIZ = "—"
 AGORA = {
     "p1": {"triggers": NAO_DIZ, "mic": ""},
     "p2": {"triggers": NAO_DIZ, "leds": "", "movimento": ""},
-    "p3": {"triggers": NAO_DIZ},
-    "p4": {"triggers": NAO_DIZ},
 }
 DICA_DO_NAO_DIZ = "O controle não diz"
 DICA_DO_STATUS = "Aceso: ligado agora; o ponto: só deste controle"
@@ -198,8 +194,8 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
   .tab.miuda td:first-child{position:relative}
   .gd-nome .pl{position:absolute;left:0;top:0;bottom:0;width:3px;
                background:currentColor;color:transparent}
-  .tab.miuda tr.fora .gd-nome{color:var(--fg)}
   .tab.miuda tr.fora .gr,.tab.miuda tr.fora .gp{visibility:hidden}
+  .tab.miuda tr.fora td{background:none}
 
   .barra-quatro{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:14px 0 2px}
   .barra-quatro .btn{width:100%;height:36px;justify-content:center;font-size:12.5px}
@@ -385,6 +381,7 @@ def opts(lista, escolhido, vazio=False, travessao=False):
     return "\n".join(linhas)
 
 
+from pacotes.a10_perfis import LUGAR_SEM_NOME  # noqa: E402
 from pacotes.a11_calibrar_sensores import bloco_de_nascenca as _mira_de_nascenca  # noqa: E402
 from pacotes.a11_calibrar_sensores import resumo_da_mira as _resumo_da_mira  # noqa: E402
 
@@ -392,16 +389,17 @@ _RESUMO_DA_MIRA_NA_CENA = _resumo_da_mira(_mira_de_nascenca()) or ""
 
 
 def _celula_de_agora(c, campo, agora):
+    if not c.get("conectado", True):
+        return False, False, ""
     valor = agora.get(campo, "sim")
     if valor == NAO_DIZ:
         return False, True, DICA_DO_NAO_DIZ
-    return valor == "sim", False, (_RESUMO_DA_MIRA_NA_CENA
-                             if campo == "movimento" and c.get("conectado", True) else "")
+    return valor == "sim", False, _RESUMO_DA_MIRA_NA_CENA if campo == "movimento" else ""
 
 
 def linha_do_controle(c, tem=None, uniq=None, agora=None):
     na_mesa = c.get("conectado", True)
-    tem = GUARDA[c["pref"]] if tem is None else tem
+    tem = (GUARDA[c["pref"]] if na_mesa else ()) if tem is None else tem
     agora = AGORA.get(c["pref"], {}) if agora is None else agora
     endereco = uniq if uniq is not None else c["pref"]
     grupos = []
@@ -418,14 +416,11 @@ def linha_do_controle(c, tem=None, uniq=None, agora=None):
             f' data-hef-alvo="classe" data-hef-classe="nd">{gs}</span></span>'
             f'<span class="gp{" on" if campo in tem else ""}" data-hef="guarda.proprio"'
             f' data-hef-alvo="classe"></span></span>')
-    nome = SEPARADOR.join([c["nome"], c["via"]]) if na_mesa else c["nome"]
-    plastico = cor_da_zona(c['cor'])
-    dica = ("" if na_mesa else
-            '\n                      data-dica="Quando ele voltar, encontra o que você deixou"')
-    return f'''                  <tr data-hef-uniq="{endereco}" data-hef="guarda.vazio" data-hef-alvo="classe" data-hef-classe="fora"{'' if na_mesa else ' class="fora"'}{dica}>
+    nome = SEPARADOR.join([c["nome"], c["via"]]) if na_mesa else LUGAR_SEM_NOME
+    faixa = f' style="color:{cor_da_zona(c["cor"])}"' if na_mesa else ""
+    return f'''                  <tr data-hef-uniq="{endereco}" data-hef="guarda.vazio" data-hef-alvo="classe" data-hef-classe="fora"{'' if na_mesa else ' class="fora"'}>
                     <td class="gd-nome">
-                      <span class="pl" data-hef="guarda.plastico" data-hef-alvo="cor"
-                            style="color:{plastico}"></span>
+                      <span class="pl" data-hef="guarda.plastico" data-hef-alvo="cor"{faixa}></span>
                       <span data-hef="guarda.nome">{nome}</span>
                     </td>
                     <td class="gd-pecas"><span class="gls">{"".join(grupos)}</span></td>
@@ -885,7 +880,7 @@ MIOLO = f'''
                     <th data-dica="Um ajuste por controle, guardado no perfil">Controle{puxador("controle", "10-perfis.guarda")}</th>
                     <th class="gd-pecas" data-dica="{DICA_DO_STATUS}">Status{puxador("status", "10-perfis.guarda")}</th>
                   </tr></thead>
-                  <tbody data-hef="guarda.linhas">
+                  <tbody>
 {chr(10).join(linha_do_controle(c) for c in MESA)}
                   </tbody>
                 </table>
@@ -931,8 +926,8 @@ LEGENDA = '''<div class="nota">
       resposta do clique aparece onde a dos outros botões aparece.</li>
     <li><b>Quatro botões embaixo</b>, do mesmo tamanho: Duplicar, Novo, Remover e Ativar (verde).
       O botão largo sozinho saiu.</li>
-    <li><b>A tabela por controle fala pela cor do plástico</b> (<b>Galactic Purple</b>, <b>White</b>),
-      também nos lugares vazios, e as dicas viram <code>data-dica</code>.</li>
+    <li><b>A tabela por controle mostra só quem está ligado</b> (23/12/2026): o lugar sem controle fica
+      vazio, sem nome, faixa de cor, ícone nem dica, e a tabela não muda de altura.</li>
   </ul>
 
   <h2>O que você mandou tirar, e continua fora</h2>
@@ -1032,10 +1027,10 @@ def _conferir(html: str) -> None:
 
     fora = [c for c in MESA if not c.get("conectado", True)]
     exigir("Desconectado</span>" not in html,
-           "voltou o «Desconectado» ao lugar vazio — ele fala pela cor do plástico (sem P3)")
+           "voltou o «Desconectado» ao lugar vazio — a linha sem controle fica vazia")
     for c in MESA:
         esperado = (SEPARADOR.join([c["nome"], c["via"]]) if c.get("conectado", True)
-                    else c["nome"])
+                    else LUGAR_SEM_NOME)
         exigir(f'<span data-hef="guarda.nome">{esperado}</span>' in html,
                f"o nome do lugar de {c['nome']} não é «{esperado}»")
         exigir(rotulo(c, "curta") not in html,
@@ -1043,6 +1038,14 @@ def _conferir(html: str) -> None:
                f"fala no lugar do número do jogador")
     exigir(html.count('class="fora"') == len(fora),
            "os lugares desconectados perderam a classe que os apaga")
+    linhas_vazias = re.findall(r'<tr[^>]* class="fora">.*?</tr>', html, re.S)
+    exigir(len(linhas_vazias) == len(fora), "as linhas dos lugares vazios não se acham na tabela")
+    for c in fora:
+        exigir(not any(c["nome"] in linha for linha in linhas_vazias),
+               f"o lugar vazio voltou a trazer o nome de exemplo «{c['nome']}»")
+    exigir(not any(sobra in linha for linha in linhas_vazias
+                   for sobra in ("data-dica=", "style=", ' on"')),
+           "o lugar vazio voltou a ter dica, faixa de cor ou ícone aceso")
 
     exigir(html.count('data-hef="guarda.plastico"') == len(MESA),
            f"não são {len(MESA)} barras com endereço `guarda.plastico` na tabela por controle")
@@ -1060,12 +1063,6 @@ def _conferir(html: str) -> None:
            f"{len(na_mesa_com_dica)} linha(s) de controle NA MESA voltaram a ter "
            f"dica — a dica congela o nome do modelo do desenho por cima de um "
            f"aparelho que é outro")
-    fora_sem_dica = [c["pref"] for c, t in zip(MESA, linhas, strict=True)
-                     if not c.get("conectado", True) and "data-dica=" not in t]
-    exigir(not fora_sem_dica,
-           f"o lugar vazio {fora_sem_dica} perdeu a dica que explica por que ele "
-           f"continua na tabela — a linha não fala de aparelho nenhum")
-
     blocos_por_lugar = {
         m.group(1): re.findall(r'data-(?:campo|papel|hef)="([^"]+)"', m.group(0))
         for m in re.finditer(r'<tr data-hef-uniq="(p\d)".*?</tr>', html, re.S)

@@ -20,6 +20,7 @@ from hefesto_dualsense4unix.profiles.schema import (
 from hefesto_dualsense4unix.profiles.simple_match import simple_extra
 from hefesto_dualsense4unix.utils import session
 from hefesto_dualsense4unix.utils.maquina import comando_do_evento
+from tests.unit.test_aba02_controles import CHROME, _bootstrap_do_piloto
 
 
 @pytest.fixture(autouse=True)
@@ -615,3 +616,68 @@ def test_so_o_freestyle_no_disco_e_recusa(alvos: list[str]) -> None:
 
     assert alvos == []
     assert arquivo.read_bytes() == antes
+
+
+VIAS_DA_MESA = [vias for n in range(5) for vias in ((("usb", "bt") * 2)[:n], (("bt", "usb") * 2)[:n])]
+LER_A_TABELA = """() => {
+  const linhas = [...document.querySelectorAll('.tab.miuda tbody tr')];
+  return {altura: document.querySelector('.tab.miuda').getBoundingClientRect().height,
+    linhas: linhas.map(l => {
+      const faixa = l.querySelector('.pl');
+      const seVe = e => getComputedStyle(e).visibility !== 'hidden';
+      return {nome: l.querySelector('[data-hef="guarda.nome"]').textContent.trim(),
+        faixa: getComputedStyle(faixa).backgroundColor,
+        icones: [...l.querySelectorAll('.gr')].filter(seVe).length,
+        pontos: [...l.querySelectorAll('.gp')].filter(seVe).length,
+        dicas: [l, ...l.querySelectorAll('*')].filter(e => e.hasAttribute('data-dica') || e.title).length};
+    })};
+}"""
+
+
+def _ctx_com(vias: tuple[str, ...]) -> Contexto:
+    mesa = [{"uniq": f"aa:bb:cc:00:00:0{n}", "pref": f"p{n}", "jogador": n, "nome": f"Controle {n}",
+             "via": {"usb": "USB", "bt": "BT"}[via], "cor": "white"} for n, via in enumerate(vias, 1)]
+    vivos = [{"uniq": c["uniq"], "transport": via, "connected": True, "lightbar_on": True}
+             for c, via in zip(mesa, vias, strict=True)]
+    return Contexto(state={"active_profile": AVATAR}, mesa=mesa, conectados=vivos, estados={})
+
+
+@pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")
+def test_a_tabela_por_controle_mostra_so_quem_esta_ligado(
+    lar: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from playwright.sync_api import sync_playwright
+
+    from hefesto_dualsense4unix.interface.monta import MESA
+
+    def carga(vias: tuple[str, ...]) -> dict[str, Any]:
+        return pacotes.normalizar(a10_perfis.pacote(_ctx_com(vias)), {})
+
+    _guardar(AVATAR)
+    idas = [*VIAS_DA_MESA, ("usb", "bt"), ("usb",), ("usb", "bt")]
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch(executable_path=str(CHROME), args=["--no-sandbox"])
+        pg = nav.new_page(viewport={"width": 1212, "height": 809})
+        pg.goto(onde.pagina(a10_perfis.PAGINA, publicado=True).as_uri())
+        nascenca = pg.evaluate(LER_A_TABELA)
+        pg.evaluate(_bootstrap_do_piloto())
+        lidas = []
+        for vias in idas:
+            pg.evaluate("p => window.__hef.pintar(p)", carga(vias))
+            lidas.append((vias, pg.evaluate(LER_A_TABELA)))
+        with monkeypatch.context() as m:
+            m.setattr(a10_perfis._tela, "pacote_da_aba", lambda *a, **kw: 1 / 0)
+            pg.evaluate("p => window.__hef.pintar(p)", carga(("usb", "bt")))
+        lidas.append(((), pg.evaluate(LER_A_TABELA)))
+        nav.close()
+    vazia = {"nome": "", "faixa": "rgba(0, 0, 0, 0)", "icones": 0, "pontos": 0, "dicas": 0}
+    ligados = [c for c in MESA if c["conectado"]]
+    assert nascenca["linhas"][len(ligados):] == [vazia] * (len(MESA) - len(ligados)), (
+        f"a página nasce com controle inventado no lugar vazio: {nascenca['linhas']}")
+    for vias, lida in lidas:
+        cheias, vagas = lida["linhas"][:len(vias)], lida["linhas"][len(vias):]
+        assert vagas == [vazia] * (len(MESA) - len(vias)), f"com {vias} o lugar vazio mostra {vagas}"
+        assert [x["nome"] for x in cheias] == [
+            f"Controle {n} • {'USB' if via == 'usb' else 'BT'}" for n, via in enumerate(vias, 1)], cheias
+        assert all(x["icones"] and x["faixa"] != vazia["faixa"] for x in cheias), cheias
+        assert abs(lida["altura"] - lidas[0][1]["altura"]) < 1, f"com {vias} a tabela muda de altura"

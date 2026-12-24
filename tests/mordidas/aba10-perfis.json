@@ -98,6 +98,27 @@
       "antigos": [
         "tests/unit/test_o_editor_da_aba_perfis_so_grava_no_perfil_que_mostra.py"
       ]
+    },
+    {
+      "o_que": "o lugar sem controle que ganha nome na tabela por controle é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "lambda _n: LUGAR_SEM_NOME)",
+      "para": "lambda n: f\"Lugar {n}\")",
+      "antigos": []
+    },
+    {
+      "o_que": "o lugar sem controle que ganha faixa de cor é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "[g.get(\"plastico\", \"\") for g in guarda], lambda _n: \"\")",
+      "para": "[g.get(\"plastico\", \"\") for g in guarda], lambda _n: \"#ae335a\")",
+      "antigos": []
+    },
+    {
+      "o_que": "o pacote que não monta deixa os controles do desenho na tabela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py",
+      "de": "        return {**_a_tabela_dos_controles([], {}),\n                \"sem_dono\"",
+      "para": "        return {**{},\n                \"sem_dono\"",
+      "antigos": []
     }
   ],
   "nao_mordem": []
