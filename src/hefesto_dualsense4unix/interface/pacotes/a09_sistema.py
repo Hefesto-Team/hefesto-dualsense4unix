@@ -422,6 +422,14 @@ _LENTO_EM_VOO: list[bool] = [False]
 
 _LENTO_SELO: list[int] = [0]
 
+_A_CAMINHO: list[tuple[str, ...]] = []
+
+_JA_EXAMINOU: list[bool] = [False]
+
+
+def _exame_a_caminho() -> bool:
+    return "valor" in _LENTO and _LENTO["valor"][1] is _A_CAMINHO
+
 
 def _ler_a_faixa_lenta(state: dict[str, Any] | None,
                        pode_perguntar: bool = True,
@@ -436,14 +444,18 @@ def _ler_a_faixa_lenta(state: dict[str, Any] | None,
 def _guardar_a_faixa_lenta(state: dict[str, Any] | None,
                            mesa: list[dict[str, Any]] | None = None,
                            selo: int | None = None) -> None:
+    esperado = _exame_a_caminho()
     try:
         valor = _ler_a_faixa_lenta(state, mesa=mesa)
         if selo is None or selo == _LENTO_SELO[0]:
             _LENTO["valor"] = valor
+            _JA_EXAMINOU[0] = True
     finally:
         if "valor" in _LENTO and (selo is None or selo == _LENTO_SELO[0]):
             _LENTO["quando"] = time.monotonic()
         _LENTO_EM_VOO[0] = False
+        if esperado:
+            fios.chegou()
 
 
 def _faixa_lenta(state: dict[str, Any] | None,
@@ -452,8 +464,7 @@ def _faixa_lenta(state: dict[str, Any] | None,
     agora = time.monotonic()
     if not _LENTO:
         _LENTO["valor"] = _a_primeira_da_faixa_lenta(state, mesa)
-        _LENTO["quando"] = agora
-        return _LENTO["valor"]  # type: ignore[no-any-return]
+        _LENTO["quando"] = -math.inf if _exame_a_caminho() else agora
     if agora - float(_LENTO["quando"]) >= LENTO_S and not _LENTO_EM_VOO[0]:
         _LENTO_EM_VOO[0] = True
         fios.soltar("hefesto-faixa-lenta", _guardar_a_faixa_lenta, state, mesa, _LENTO_SELO[0])
@@ -610,7 +621,8 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     perfil._com_o_src()
 
     try:
-        bruto = _tela.pacote(_leitura(ctx))
+        leitura = _leitura(ctx)
+        bruto = _tela.pacote(leitura)
     except Exception as erro:
         nada = str(_monta().NADA_A_DIZER)
         return {"sem_dono": {"tela": {"sem_dono": True, "oque": str(erro)}},
@@ -639,8 +651,8 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     fora[REGISTRO] = _no_painel(repouso)
     exame = bruto.get("exame")
     if isinstance(exame, dict):
-        seis = list(_so_o_que_a_tela_mostra(_com_os_avisos(exame, ctx), status,
-                                            ctx.state)["linhas"])
+        seis = list(_so_o_que_a_tela_mostra(_com_os_avisos(exame, ctx), status, ctx.state,
+                                            leitura.achados is _A_CAMINHO)["linhas"])
         fora[CAMPO_DO_STATUS], fora["exame-lista"] = _notas_em_tercos(
             seis[:len(LINHAS_DO_STATUS)], seis[len(LINHAS_DO_STATUS):])
     fora.update(razoes_do_cinza(ctx))
@@ -802,6 +814,11 @@ def _sem_leitura(tema: str, motivo: str) -> dict[str, Any]:
             "txt": f"{ROTULO_DO_TEMA[tema]}: sem leitura", "dica": motivo}
 
 
+def _leitura_a_caminho(tema: str) -> dict[str, Any]:
+    return {**_sem_leitura(tema, ""), "selo": _tela.NAO_DEU, "g": "i",
+            "txt": ROTULO_DO_TEMA[tema]}
+
+
 def _pagina_da_aba(nome: str) -> str:
     return next((f"{slug}.html" for rotulo, slug in _monta().ABAS if rotulo == nome), "")
 
@@ -834,7 +851,7 @@ def _na_linha_do_tema(tema: str, cara: dict[str, Any],
 
 
 def _so_o_que_a_tela_mostra(exame: dict[str, Any], status: list[dict[str, Any]],
-                            state: Any) -> dict[str, Any]:
+                            state: Any, a_caminho: bool = False) -> dict[str, Any]:
     linhas = list(exame.get("linhas") or [])
     do_dono = [a for a in linhas if not a.get("tema")]
     completo = len(do_dono) >= LINHAS_DO_EXAME_COMPLETO
@@ -866,8 +883,9 @@ def _so_o_que_a_tela_mostra(exame: dict[str, Any], status: list[dict[str, Any]],
         if tema and achado.get("cls") in PEDEM_ACAO:
             avisos[tema if tema in avisos else TEMA_SEM_DONO].append(dict(achado))
     caras["gamepad"] = linha_do_gamepad_por_jogador(state)
-    saida = [_na_linha_do_tema(t, caras.get(t) or _sem_leitura(t, motivo), avisos[t])
-             for t in TEMAS]
+    saida = [_na_linha_do_tema(
+        t, caras.get(t) or (_leitura_a_caminho(t) if a_caminho else _sem_leitura(t, motivo)),
+        avisos[t]) for t in TEMAS]
     if das_curas is not None:
         saida.insert(TEMAS.index("steam-input") + 1, das_curas)
     return {"linhas": saida, "vazio": ""}
@@ -1802,6 +1820,11 @@ SEM_ECO = ("atualizar", "autostart", "perfil-da-mesa", "reiniciar",
 def _a_primeira_da_faixa_lenta(state: dict[str, Any] | None,
                                mesa: list[dict[str, Any]] | None) -> tuple[Any, ...]:
     if not fios.no_fio_da_janela():
+        if fios.ha_quem_espere() and not _JA_EXAMINOU[0]:
+            auto, bateria, status = fios.ao_mesmo_tempo(
+                "hefesto-faixa-lenta", _autostart, _perfil_da_bateria,
+                lambda: _status_do_daemon(state))
+            return auto, _A_CAMINHO, bateria, status, None
         return _ler_a_faixa_lenta(state, pode_perguntar=False, mesa=mesa)
     if not _LENTO_EM_VOO[0]:
         _LENTO_EM_VOO[0] = True

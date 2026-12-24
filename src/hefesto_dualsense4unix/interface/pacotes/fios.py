@@ -52,8 +52,27 @@ class AindaNaoChegou(BaseException):
 _NA_JANELA = [False]
 
 
+_QUEM_ESPERA: list[Callable[[], Any] | None] = [None]
+
+
 def ligar_a_janela(ligada: bool = True) -> None:
     _NA_JANELA[0] = ligada
+    if not ligada:
+        _QUEM_ESPERA[0] = None
+
+
+def quem_espera(avisar: Callable[[], Any]) -> None:
+    _QUEM_ESPERA[0] = avisar
+
+
+def ha_quem_espere() -> bool:
+    return _NA_JANELA[0] and _QUEM_ESPERA[0] is not None
+
+
+def chegou() -> None:
+    avisar = _QUEM_ESPERA[0]
+    if avisar is not None:
+        avisar()
 
 
 def no_fio_da_janela() -> bool:

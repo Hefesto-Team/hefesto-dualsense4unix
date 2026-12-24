@@ -18,7 +18,9 @@ from hefesto_dualsense4unix.integrations import (
 )
 from tests.unit.dkms_de_mentira import ko_do_dkms
 import json
+import queue
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from hefesto_dualsense4unix.interface import (
     aba09, atualizacoes as tela_pergunta, pacotes, sistema as aba_sistema, sistema as tela,
 )
@@ -217,6 +219,28 @@ def test_a_primeira_leitura_e_sincrona_e_a_releitura_e_thread(a09, ctx):
     a09._LENTO["quando"] = 0.0
     a09._faixa_lenta(ESTADO)
     assert a09._LENTO_EM_VOO[0] or a09._LENTO["quando"] != 0.0
+
+
+def test_a_primeira_visita_nao_espera_o_exame(a09, ctx, monkeypatch):
+    exame, solto, avisos = a09._achados(ESTADO, False), threading.Event(), queue.Queue()
+    monkeypatch.setattr(a09, "_achados", lambda *_a, **_k: solto.wait(20) and exame)
+    monkeypatch.setattr(a09, "_JA_EXAMINOU", [False])
+    a09.fios.ligar_a_janela()
+    a09.fios.quem_espera(lambda: avisos.put(1))
+    try:
+        with ThreadPoolExecutor(1) as fio:
+            try:
+                antes = fio.submit(a09.pacote, ctx).result(5)
+            finally:
+                solto.set()
+            assert avisos.get(timeout=5)
+            depois = fio.submit(a09.pacote, ctx).result(5)
+    finally:
+        a09.fios.ligar_a_janela(False)
+    antes, depois = (p[a09.CAMPO_DO_STATUS] + p["exame-lista"] for p in (antes, depois))
+    assert [p for _, p in _pilulas(antes)][:5] == ["LIGADO", "SEM VER", "OK", "—", "—"]
+    assert 'dica="Steam Input"' in antes and 'dica="Áudio"' in antes
+    assert "—" not in dict(map(reversed, _pilulas(depois)))
 
 
 def test_decisao_2_o_nome_curto_na_tela_e_o_inteiro_na_dica(a09):
@@ -1640,12 +1664,6 @@ def test_a_janela_nao_tem_vermelho_e_o_aplicando_gira_com_o_giratorio_da_casa():
         "{animation:hef-gira " in giro
 
 
-sys.path.insert(0, str(RAIZ / "src"))
-
-
-sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
-
-
 PAGINA_botao = "09-sistema.html"
 
 
@@ -1655,43 +1673,15 @@ PUBLICADA = RAIZ / "src/hefesto_dualsense4unix/interface/paginas" / PAGINA_botao
 ARMAM = ("parar-ou-retomar", "restaurar-de-fabrica")
 
 
-PERGUNTA_E_O_TITLE = ("parar-ou-retomar", "restaurar-de-fabrica")
-
-
 RECUSAS = ("atualizar", "corrigir-modo")
 
 
 REPOUSO = "repouso da régua"
 
 
-class JanelaDoBotao:
-    def __init__(self) -> None:
-        self.status = "online_systemd"
-        self.comandos: list[list[str]] = []
-
-    def _daemon_status(self) -> str:
-        return self.status
-
-    def _systemctl_status_text(self, unit: str) -> str:
-        return "● unidade ativa"
-
-    def _is_service_active(self) -> str:
-        return "active"
-
-    def _daemon_pid_alive(self) -> bool:
-        return False
-
+class JanelaDoBotao(JanelaDeMentira):
     def _find_repo_file(self, relpath: str) -> pathlib.Path:
         return pathlib.Path("/nao-existe") / relpath
-
-    def _invoke_systemctl(self, args, capture=False, check=False):
-        self.comandos.append(list(args))
-
-        class R:
-            returncode = 0
-            stderr = ""
-
-        return R()
 
     def atos(self) -> list[str]:
         return [a[0] for a in self.comandos if a and a[0] != "reset-failed"]
@@ -1818,10 +1808,9 @@ def test_o_clique_1_arma_pergunta_e_nao_age(a09_botao, ctx_botao, janela, armave
     texto = carga.get("mesa", {}).get(a09_botao.REGISTRO, "")
     assert texto == a09_botao._PAINEL[0]
     assert texto.rstrip().endswith(a09_botao.CLIQUE_DE_NOVO)
-    if nome in PERGUNTA_E_O_TITLE:
-        dica = _title_publicado(nome)
-        assert dica
-        assert _sem_quebra(dica) in _sem_quebra(texto)
+    dica = _title_publicado(nome)
+    assert dica
+    assert _sem_quebra(dica) in _sem_quebra(texto)
     assert janela.atos() == []
     assert armaveis["travou"] == []
 
@@ -2078,7 +2067,7 @@ def na_tela(tmp_path_factory):
     conf.write_text("# conf de prova\n", encoding="utf-8")
     asset = berco / "personalizado.json"
     asset.write_text("{}", encoding="utf-8")
-    steam = {"aberta": False, "janela": "nao_fechou"}
+    steam = {"aberta": False}
     travou, fechou, guardou, reaplicou = [], [], [], []
     leitura = a9._tela.Leitura(
         status="online_systemd", autostart=True, state={"paused": False},
@@ -2086,7 +2075,7 @@ def na_tela(tmp_path_factory):
 
     def janela_da_steam(fn, *_a, **_k):
         fechou.append(fn)
-        return (steam["janela"], None)
+        return ("nao_fechou", None)
 
     dubles = {
         (proton_pin, "default_pin_conf_path"): lambda: conf,
@@ -2187,13 +2176,8 @@ def na_tela(tmp_path_factory):
             if fotos:
                 piloto.tela.fotografar(str(pathlib.Path(fotos) / f"{alvo}.png"))
             proximo()
-        elif tipo == "janela":
-            steam["janela"] = alvo
-            proximo()
         elif tipo == "recusa":
             recusa(alvo)
-        elif tipo == "recibo":
-            recusa(alvo, recibo=True)
         elif tipo in ("arma", "rearma"):
             arma(alvo, f"{tipo}:{alvo}")
         elif tipo == "duplo":
@@ -2210,19 +2194,14 @@ def na_tela(tmp_path_factory):
             return None
         return {"pouso": pouso, "trilha": trilha}
 
-    def recusa(gesto_: str, recibo: bool = False) -> None:
-        marco = f"{'recibo' if recibo else 'recusa'}:{gesto_}"
+    def recusa(gesto_: str) -> None:
+        marco = f"recusa:{gesto_}"
 
         def ler_a_tela() -> None:
             desfecho = list(piloto.desfechos.get(f"{PAGINA_botao}:{gesto_}", ()))
             fora[f"{marco}:desfecho"] = desfecho
             frase = str(desfecho[1]).split(": ", 1)[-1] if len(desfecho) == 2 else ""
             fora[f"{marco}:frase"] = frase
-            if recibo:
-                esperar(f"{marco}:painel", LER_O_PAINEL % js(gesto_),
-                        lambda lido: lido if "Steam fica" in (lido.get("painel") or "")
-                        else None, proximo, "o painel dizer o recibo do jogo aberto")
-                return
             esperar(f"{marco}:tela", LER_A_TELA % js(frase[:TRECHO] or "sem frase de recusa"),
                     lambda lido: lido, proximo, f"a leitura da tela depois do {gesto_}")
 
@@ -2357,8 +2336,7 @@ def test_na_tela_o_clique_que_arma_nao_pisca_e_pergunta(na_tela, marco):
 
     painel = str(_marco(na_tela, f"{marco}:painel")["painel"])
     assert na_tela["clique_de_novo"] in painel
-    if gesto_ in PERGUNTA_E_O_TITLE:
-        assert _sem_quebra(_title_publicado(gesto_)) in _sem_quebra(painel)
+    assert _sem_quebra(_title_publicado(gesto_)) in _sem_quebra(painel)
 
 
 def test_na_tela_a_pergunta_vencida_sai_no_tique(na_tela):

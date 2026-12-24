@@ -2479,6 +2479,7 @@ class Piloto:
         from hefesto_dualsense4unix.interface.pacotes import em_fundo
 
         self._montagem = em_fundo.Montagem(avisar=self._a_carga_ficou_pronta)
+        pacotes.fios.quem_espera(lambda: _pedir_o_tique(self, montar=True))
         self._ctx_de_agora = pacotes.Contexto(state={})
         self._estado_vivo = LeitorDoEstado(avisar=self._o_estado_mudou)
         self.tela.janela.connect("destroy", self._a_janela_saiu)

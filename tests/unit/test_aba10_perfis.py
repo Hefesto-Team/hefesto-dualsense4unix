@@ -1,16 +1,19 @@
 from __future__ import annotations
 
 import contextlib
+import os
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from hefesto_dualsense4unix.app import gui_prefs
+from hefesto_dualsense4unix.integrations import jogos_locais
 from hefesto_dualsense4unix.interface import gerar, onde, pacotes
 from hefesto_dualsense4unix.interface.pacotes import Contexto, a10_perfis
-from hefesto_dualsense4unix.profiles import estilos_de_jogo, loader
+from hefesto_dualsense4unix.profiles import estilos_de_jogo, jogo_desinstalado, loader
 from hefesto_dualsense4unix.profiles.schema import (
     PRIORIDADE_MAXIMA,
     MatchAny,
@@ -766,3 +769,43 @@ def test_a_tabela_por_controle_mostra_so_quem_esta_ligado(
             f"Controle {n} • {'USB' if via == 'usb' else 'BT'}" for n, via in enumerate(vias, 1)], cheias
         assert all(x["icones"] and x["faixa"] != vazia["faixa"] for x in cheias), cheias
         assert abs(lida["altura"] - lidas[0][1]["altura"]) < 1, f"com {vias} a tabela muda de altura"
+
+
+def test_a_primeira_visita_le_cada_atalho_uma_vez_e_ve_o_novo(
+        lar: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    menu = tmp_path / "dados" / "applications"
+    menu.mkdir(parents=True)
+    monkeypatch.setattr(jogos_locais, "pastas_de_atalhos", lambda: [menu])
+    lidos: Counter[str] = Counter()
+    ler = Path.read_text
+
+    def contar(arquivo: Path, *a: Any, **kw: Any) -> str:
+        lidos[arquivo.name] += arquivo.parent == menu
+        return ler(arquivo, *a, **kw)
+
+    monkeypatch.setattr(Path, "read_text", contar)
+    monkeypatch.setattr(jogos_locais, "_ATALHOS_LIDOS", None)
+
+    def instalar(nome: str, resto: str) -> None:
+        (menu / f"{nome}.desktop").write_text(
+            f"[Desktop Entry]\nType=Application\nName={nome}\nCategories=Game;\n{resto}\n",
+            encoding="utf-8")
+        os.utime(menu, ns=(0, len(os.listdir(menu))))
+
+    def visitar() -> str:
+        lidos.clear()
+        monkeypatch.setattr(jogos_locais, "_NOMES_DAS_JANELAS", None)
+        monkeypatch.setattr(jogo_desinstalado, "_NOMES_DOS_JOGOS", None)
+        loader.semear_perfis_dos_jogos()
+        a10_perfis.pacote(_ctx())
+        return a10_perfis._html_dos_jogos()
+
+    instalar("Ficticio01", "Exec=steam steam://rungameid/9912345")
+    instalar("Ficticio02", "Exec=ficticio02\nStartupWMClass=ficticio02")
+    tela = visitar()
+    assert "Ficticio01" in tela and "Ficticio02" in tela
+    assert +lidos == {"Ficticio01.desktop": 1, "Ficticio02.desktop": 1}
+
+    instalar("Ficticio03", "Exec=ficticio03\nStartupWMClass=ficticio03")
+    assert "Ficticio03" in visitar()
+    assert +lidos == {f"Ficticio0{n}.desktop": 1 for n in (1, 2, 3)}

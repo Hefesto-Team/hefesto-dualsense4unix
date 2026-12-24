@@ -82,6 +82,27 @@
       "de": "            if isinstance(p, dict) and p.get(\"fazer\") != REINSTALAR]\n",
       "para": "            if isinstance(p, dict)]\n",
       "antigos": []
+    },
+    {
+      "o_que": "a primeira visita à Sistema espera o exame inteiro",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "        if fios.ha_quem_espere() and not _JA_EXAMINOU[0]:\n",
+      "para": "        if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o exame que chega não avisa a janela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "        if esperado:\n            fios.chegou()\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o exame a caminho aparece como sem leitura",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "(_leitura_a_caminho(t) if a_caminho else _sem_leitura(t, motivo))",
+      "para": "_sem_leitura(t, motivo)",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

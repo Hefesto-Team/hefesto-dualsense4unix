@@ -285,6 +285,41 @@ def e_lancador_de_jogos(texto: str) -> bool:
     return bool(cats & _CATEGORIAS_DE_LANCADOR)
 
 
+_ATALHOS_LIDOS: tuple[object, list[tuple[Path, str]]] | None = None
+_TRAVA_DOS_ATALHOS = threading.Lock()
+
+
+def _atalhos_de_jogo(pastas: Sequence[Path] | None) -> tuple[list[tuple[Path, str]], bool]:
+    global _ATALHOS_LIDOS
+    alvos = list(pastas) if pastas is not None else pastas_de_atalhos()
+    with _TRAVA_DOS_ATALHOS:
+        assinatura = assinatura_dos_atalhos(alvos)
+        if _ATALHOS_LIDOS is not None and _ATALHOS_LIDOS[0] == assinatura:
+            return _ATALHOS_LIDOS[1], True
+        lidos: list[tuple[Path, str]] = []
+        lida = True
+        for pasta in alvos:
+            try:
+                arquivos = sorted(pasta / nome for nome in os.listdir(pasta)
+                                  if nome.endswith(".desktop"))
+            except FileNotFoundError:
+                continue
+            except OSError:
+                lida = False
+                continue
+            for arquivo in arquivos:
+                try:
+                    texto = arquivo.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    lida = False
+                    continue
+                baixo = texto.casefold()
+                if "game" in baixo or "x-steamappid=" in baixo:
+                    lidos.append((arquivo, texto))
+        _ATALHOS_LIDOS = (assinatura, lidos) if lida else None
+        return lidos, lida
+
+
 def lancadores_por_conteudo(
     pastas: Sequence[Path] | None = None,
 ) -> dict[str, str]:
@@ -309,36 +344,26 @@ def lancadores_por_conteudo(
 def jogos_dos_atalhos_desktop(
     pastas: Sequence[Path] | None = None,
 ) -> list[JogoLocal]:
-    alvos = list(pastas) if pastas is not None else pastas_de_atalhos()
     achados: dict[str, JogoLocal] = {}
-    for pasta in alvos:
-        try:
-            arquivos = sorted(pasta.glob("*.desktop"))
-        except OSError:
+    for _arquivo, texto in _atalhos_de_jogo(pastas)[0]:
+        if _campo_do_desktop(texto, "NoDisplay") == "true":
             continue
-        for arquivo in arquivos:
-            try:
-                texto = arquivo.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-            if _campo_do_desktop(texto, "NoDisplay") == "true":
-                continue
-            achado = (_EXEC_RUNGAMEID_RE.search(_campo_do_desktop(texto, "Exec"))
-                      or _EXEC_RUNGAMEID_RE.search(_campo_do_desktop(texto, "URL")))
-            appid = achado.group(1) if achado is not None else ""
-            if not appid:
-                for linha in _linhas_do_desktop(texto):
-                    if linha.strip().startswith("X-SteamAppId="):
-                        appid = linha.split("=", 1)[1].strip()
-                        break
-            if not appid.isdigit():
-                continue
-            nome = _nome_do_desktop(texto)
-            if not nome:
-                continue
-            achados.setdefault(
-                appid, JogoLocal(appid=appid, nome=nome, fonte="desktop")
-            )
+        achado = (_EXEC_RUNGAMEID_RE.search(_campo_do_desktop(texto, "Exec"))
+                  or _EXEC_RUNGAMEID_RE.search(_campo_do_desktop(texto, "URL")))
+        appid = achado.group(1) if achado is not None else ""
+        if not appid:
+            for linha in _linhas_do_desktop(texto):
+                if linha.strip().startswith("X-SteamAppId="):
+                    appid = linha.split("=", 1)[1].strip()
+                    break
+        if not appid.isdigit():
+            continue
+        nome = _nome_do_desktop(texto)
+        if not nome:
+            continue
+        achados.setdefault(
+            appid, JogoLocal(appid=appid, nome=nome, fonte="desktop")
+        )
     return list(achados.values())
 
 
@@ -438,59 +463,44 @@ def _chave_do_atalho_sem_classe(
 
 
 def _leitura_dos_atalhos(pastas: Sequence[Path] | None) -> LeituraDosJogos:
-    alvos = list(pastas) if pastas is not None else pastas_de_atalhos()
     achados: dict[str, JogoLocal] = {}
-    lida = True
-    for pasta in alvos:
+    lidos, lida = _atalhos_de_jogo(pastas)
+    for arquivo, texto in lidos:
+        cfg = configparser.ConfigParser(strict=False, interpolation=None)
         try:
-            arquivos = sorted(pasta / nome for nome in os.listdir(pasta)
-                              if nome.endswith(".desktop"))
-        except FileNotFoundError:
+            cfg.read_string(texto)
+        except configparser.Error:
             continue
-        except OSError:
-            lida = False
+        if not cfg.has_section("Desktop Entry"):
             continue
-        for arquivo in arquivos:
-            try:
-                texto = arquivo.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                lida = False
-                continue
-            cfg = configparser.ConfigParser(strict=False, interpolation=None)
-            try:
-                cfg.read_string(texto)
-            except configparser.Error:
-                continue
-            if not cfg.has_section("Desktop Entry"):
-                continue
-            entrada = cfg["Desktop Entry"]
-            if entrada.get("NoDisplay", "").strip().casefold() == "true":
-                continue
-            if entrada.get(CAMPO_DO_ATALHO_DO_HEFESTO, "").strip():
-                continue
-            classe = entrada.get("StartupWMClass", "").strip()
-            categorias = {c.strip().casefold()
-                          for c in entrada.get("Categories", "").split(";")}
-            if "game" not in categorias:
-                continue
-            if not classe:
-                classe = _chave_do_atalho_sem_classe(
-                    arquivo, texto, frozenset(categorias),
-                    entrada.get("Exec", ""))
-            if not classe:
-                continue
-            if _CATEGORIA_QUE_NAO_E_JOGO in categorias:
-                continue
-            if classe.casefold() in _CLIENTES_DE_LOJA:
-                continue
-            if steam_appid_de_texto(classe) is not None:
-                continue
-            nome = _nome_do_desktop(texto)
-            if not nome:
-                continue
-            achados.setdefault(classe.casefold(), JogoLocal(
-                appid="", nome=nome, fonte="desktop",
-                lancador=LANCADOR_DIRETO, chave=classe))
+        entrada = cfg["Desktop Entry"]
+        if entrada.get("NoDisplay", "").strip().casefold() == "true":
+            continue
+        if entrada.get(CAMPO_DO_ATALHO_DO_HEFESTO, "").strip():
+            continue
+        classe = entrada.get("StartupWMClass", "").strip()
+        categorias = {c.strip().casefold()
+                      for c in entrada.get("Categories", "").split(";")}
+        if "game" not in categorias:
+            continue
+        if not classe:
+            classe = _chave_do_atalho_sem_classe(
+                arquivo, texto, frozenset(categorias),
+                entrada.get("Exec", ""))
+        if not classe:
+            continue
+        if _CATEGORIA_QUE_NAO_E_JOGO in categorias:
+            continue
+        if classe.casefold() in _CLIENTES_DE_LOJA:
+            continue
+        if steam_appid_de_texto(classe) is not None:
+            continue
+        nome = _nome_do_desktop(texto)
+        if not nome:
+            continue
+        achados.setdefault(classe.casefold(), JogoLocal(
+            appid="", nome=nome, fonte="desktop",
+            lancador=LANCADOR_DIRETO, chave=classe))
     return LeituraDosJogos(
         sorted(achados.values(), key=lambda j: (chave_de_busca(j.nome), j.chave)), lida)
 

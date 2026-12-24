@@ -196,6 +196,20 @@
       "de": "  .saude .selo{flex:0 0 76px;text-align:center;padding-block:calc(14px - 1em)}",
       "para": "  .saude .selo{flex:0 0 76px;text-align:center}",
       "antigos": []
+    },
+    {
+      "o_que": "a primeira visita à Perfis lê os atalhos do menu a cada pedido",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+      "de": "        if _ATALHOS_LIDOS is not None and _ATALHOS_LIDOS[0] == assinatura:\n",
+      "para": "        if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o atalho novo não aparece porque a leitura guardada não olha a data da pasta",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+      "de": "        if _ATALHOS_LIDOS is not None and _ATALHOS_LIDOS[0] == assinatura:\n",
+      "para": "        if _ATALHOS_LIDOS is not None:\n",
+      "antigos": []
     }
   ],
   "nao_mordem": []
