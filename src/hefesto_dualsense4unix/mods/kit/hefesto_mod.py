@@ -674,7 +674,7 @@ def conferir(pasta: str | Path = ".") -> int:
     if codigo not in (0, 5):
         faltas.append("`python3 -m pytest` reprovou:\n" + "\n".join(dito.splitlines()[-25:]))
     if ligar_o_gancho(raiz):
-        diario("liguei o gancho do envio: o `git push` passa a rodar esta conferência antes de enviar")
+        diario("liguei o gancho do envio: o `git push` roda esta conferência antes de enviar")
     for falta in faltas:
         diario(f"FALTA: {falta}")
     diario(f"{len(faltas)} item(ns) a resolver; cada um diz acima o que é." if faltas
