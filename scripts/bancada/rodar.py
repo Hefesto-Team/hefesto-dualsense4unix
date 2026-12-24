@@ -41,7 +41,7 @@ PIOR = (PASSOU, ABERTO, NAO_MEDIDO, REPROVOU)
 DITO = {PASSOU: "passou", ABERTO: "defeito aberto", NAO_MEDIDO: "não medido", REPROVOU: "reprovou"}
 SAIDA = {PASSOU: 0, ABERTO: 0, REPROVOU: 1, NAO_MEDIDO: 3}
 MODULOS = ("casa", "controle", "olhos", "jogo", "som", "tela", "pedidos", "pousado",
-           "extra_m0m6", "extra_m1", "extra_m2", "extra_m3", "extra_m4m5")
+           "extra_m0m6", "extra_m1", "extra_m2", "extra_m3", "extra_m4m5", "extra_ar")
 OUTRO_CONTRATO = "scripts.bancada.contrato"
 PASSO_DA_LEITURA_S = 0.05
 QUANTAS_LEITURAS = 8

@@ -1,0 +1,18 @@
+{
+ "id": "ar-bluetoothd-reinicia",
+ "prova": ["identidade.pareamento", "O-CONTROLE-VIRTUAL-CHEGA-PELO-AR-01"],
+ "nivel": "kernel",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "ar.sobe"},
+  {"faz": "ar.pareia", "em": 1},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 30},
+  {"faz": "ar.bluetoothd_reinicia"},
+  {"canal": "ar.no_do_kernel", "em": 1, "igual": false, "ate_s": 5},
+  {"faz": "ar.volta", "em": 1},
+  {"canal": "ar.no_do_kernel", "em": 1, "igual": true, "ate_s": 5},
+  {"canal": "ar.pareado", "em": 1, "igual": true, "ate_s": 5},
+  {"canal": "ar.vinculos", "em": 1, "igual": 1, "ate_s": 1},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 30}
+ ]
+}

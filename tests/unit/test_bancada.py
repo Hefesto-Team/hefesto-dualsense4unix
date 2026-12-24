@@ -27,7 +27,7 @@ from tests.conftest import exigir_gi_real
 CASA_RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CASA_RAIZ / "scripts"))
 
-from bancada import casa, contrato, controle as ct, extra_m0m6 as extra, extra_m1, extra_m2, extra_m3 as m3, extra_m4m5 as m4m5, gravador as gr, jogo, mapa, olhos, pacotes, pedidos, pousado, rodar, som, tela
+from bancada import ar, casa, comparar, contrato, controle as ct, extra_ar, extra_m0m6 as extra, extra_m1, extra_m2, extra_m3 as m3, extra_m4m5 as m4m5, gravador as gr, jogo, mapa, olhos, operar, pacotes, pedidos, pousado, rodar, som, tela
 from bancada.contrato import Aparelho, CENARIOS, Cenario, Espera, Estimulo, Leitura, MAPA, Observador, Passo, Veredito, julgar, ler_cenario
 from bancada.dentro_da_vm import retrato
 from bancada.rodar import ABERTO, NAO_MEDIDO, PASSOU, REPROVOU
@@ -1061,14 +1061,23 @@ def test_m3_o_bluez_de_mentira_sabe_quem_esta_no_radio():
     assert bluez.no_do_lugar(1).rsplit("/", 1)[0] != bluez.no_do_lugar(2).rsplit("/", 1)[0]
 
 
+M4M5_MIRA = ("mira.atraso", "mira.andou.x")
+
+
 def _m4m5_placar(*linhas):
     placar = m4m5.Placar()
-    for tipo, nome, jogador, valor, t in linhas:
-        placar.do_medidor({"tipo": tipo, "nome": nome, "jogador": jogador, "valor": valor, "t": t})
+    for linha in linhas:
+        placar.do_medidor(dict(zip(("tipo", "nome", "jogador", "t", "valor"), linha, strict=False)))
     return placar
 
 
-def _m4m5_crus(carimbo, cabo=True):
+def _m4m5_no(raiz, no, texto):
+    pasta = raiz / f"hidraw/hidraw{no}/device"
+    pasta.mkdir(parents=True)
+    (pasta / "uevent").write_text(texto)
+
+
+def _m4m5_crus(carimbo, cabo):
     cru = bytearray(64 if cabo else 78)
     cru[0] = 0x01 if cabo else 0x31
     struct.pack_into("<I", cru, (1 if cabo else 2) + 27, carimbo * 3)
@@ -1076,37 +1085,35 @@ def _m4m5_crus(carimbo, cabo=True):
 
 
 def test_m4m5_a_pausa_do_servico():
-    assert m4m5.pausa_do_servico_ms((10.0, 10.05), []) == 50
-    assert m4m5.pausa_do_servico_ms((10.0, 10.05), [(9.99, 10.034)]) == 10
-    assert m4m5.pausa_do_servico_ms((10.0, 10.05), [(11.0, 11.5)]) == 50
+    assert [m4m5.pausa_do_servico_ms((10.0, 10.05), f) for f in ([], [(9.99, 10.034)], [(11.0, 11.5)])] == [50, 10, 50]
 
 
 def test_m4m5_a_hora_da_chegada():
     assert [m4m5.quando_saiu(_m4m5_crus(700, c)) for c in (True, False)] == [700, 700]
     assert m4m5.quando_saiu(b"\x01" + b"\0" * 9) is None
     assert m4m5.horas_da_chegada([1000, 5000], 9.0) == [pytest.approx(8.996), 9.0]
-    volta = (1 << 32) // 3
-    assert m4m5.horas_da_chegada([volta - 1000, 3000], 9.0)[0] == pytest.approx(8.996)
+    assert m4m5.horas_da_chegada([(1 << 32) // 3 - 1000, 3000], 9.0)[0] == pytest.approx(8.996)
 
 
 def test_m4m5_o_silencio():
-    ditas = []
-    vigia = m4m5.Silencios(lambda tipo, **v: ditas.append((tipo, v.get("nome"), v.get("valor"))))
+    d = []
+    vigia = m4m5.Silencios(lambda tipo, **v: d.append((tipo, v.get("nome"), v.get("valor"))))
     for t in (1.0, 1.004, 1.05):
         vigia.chegou("pad1", t)
     vigia.contar(2.0)
-    assert ditas == [("pausa", "pad1", 1.004), ("conta", "pad1", 3)]
+    assert d == [("pausa", "pad1", 1.004), ("conta", "pad1", 3)]
 
 
 def test_m4m5_a_troca_de_jogador():
-    certa = _m4m5_placar(("botao", "cross", 1, None, 1.0), ("botao", "circle", 2, None, 1.1), ("botao", "l1", 1, None, 1.2))
-    assert certa.trocas() == 0 and certa.donos() == {1: 1, 2: 2}
-    assert _m4m5_placar(("botao", "cross", 1, None, 1.0), ("botao", "l1", 2, None, 1.2)).trocas() == 1
-    assert _m4m5_placar(("botao", "cross", 1, None, 1.0), ("botao", "circle", 1, None, 1.2)).trocas() == 1
+    um = ("botao", "cross", 1, 1.0)
+    bom = _m4m5_placar(um, ("botao", "circle", 2, 1.1), ("botao", "l1", 1, 1.2))
+    assert bom.trocas() == 0 and bom.donos() == {1: 1, 2: 2}
+    assert _m4m5_placar(um, ("botao", "l1", 2, 1.2)).trocas() == 1
+    assert _m4m5_placar(um, ("botao", "circle", 1, 1.2)).trocas() == 1
 
 
 def test_m4m5_o_aperto_perdido_e_o_preso():
-    placar = _m4m5_placar(("botao", "cross", 1, None, 1.02), ("solto", "cross", 1, None, 1.1), ("botao", "l1", 1, None, 5.0))
+    placar = _m4m5_placar(("botao", "cross", 1, 1.02), ("solto", "cross", 1, 1.1), ("botao", "l1", 1, 5.0))
     placar.mandados += [(1, "cross", 1.0), (1, "cross", 1.5), (1, "l1", 3.0)]
     assert placar.perdidos() == 2 and placar.ler("partida.presos", None) == 1
     assert placar.ler("partida.apertos", 1) == 2 and placar.ler("partida.apertos", 2) == 0
@@ -1114,37 +1121,35 @@ def test_m4m5_o_aperto_perdido_e_o_preso():
 
 
 def test_m4m5_o_fisico_apertado(monkeypatch):
-    visto = []
+    visto, medidor = [], object.__new__(m4m5.Medidor)
     monkeypatch.setattr(m4m5.jogo.LeitorEvdev, "_ja_apertado", lambda s, a, pad: visto.append(pad.nosso))
     for nosso in (True, False):
-        object.__new__(m4m5.Medidor)._ja_apertado(None, SimpleNamespace(nosso=nosso))
+        medidor._ja_apertado(None, SimpleNamespace(nosso=nosso))
     assert visto == [True]
 
 
 def test_m4m5_a_janela_medida():
-    placar = _m4m5_placar(("botao", "cross", 1, None, 0.5), ("pausa", "pad1", None, 1.0, 1.5), ("pausa", "pad1", None, 12.0, 12.03),
-                          ("pausa", "fis1", None, 12.0, 12.02), *(("conta", x, None, 500, t) for x in ("pad1", "fis1") for t in (8.0, 11.0, 13.0)))
+    placar = _m4m5_placar(("botao", "cross", 1, 0.5), ("pausa", "pad1", 0, 1.5, 1.0), ("pausa", "pad1", 0, 12.03, 12.0),
+        ("pausa", "fis1", 0, 12.02, 12.0), *(("conta", x, 0, t, 500) for x in ("pad1", "fis1") for t in (8, 11, 13)))
     placar.comecou = 10.0
     assert placar.ler("partida.quadros", 1) == placar.ler("partida.taxa", 1) == 250
     assert placar.ler("partida.pausa", 1) == 14 and placar.ler("partida.entrada", 1) == 20
     assert placar.ler("partida.pausas", 1) == 0 and placar.ler("partida.taxa", 2) is None
     with pytest.raises(RuntimeError, match="fis1"):
-        _m4m5_placar(("recusa", "fis1", None, "sem licença", 1.0)).ler("partida.pausa", None)
+        _m4m5_placar(("recusa", "fis1", 0, 1.0)).ler("partida.pausa", None)
 
 
 def test_m4m5_o_buraco_do_diario():
-    linha = "{} pc hefesto[9]: 2026 [info] entrada_buraco_minuto path=x transporte=bt vezes=1 pior_ms={} voltas_vazias_no_pior=0 janela_s=60"
-    diario = "\n".join([linha.format(1000.5, 130.0), linha.format(1080.5, 181.5), "1081.0 pc outra linha"])
+    linha = "{} pc entrada_buraco_minuto pior_ms={} janela_s=60"
+    diario = "\n".join([linha.format(1000.5, 130.0), linha.format(1080.5, 181.5), "1 x"])
     assert m4m5.buracos_desde(diario, 1010.0) == [181.5] and m4m5.buracos_desde(diario, 900.0) == [130.0, 181.5]
 
 
 def test_m4m5_as_entradas_fisicas(tmp_path):
-    for no, nome, m in ((3, "DualSense", "0003:0000054C:00000CE6"), (11, "Hefesto", "0003:0000054C:00000CE6"), (10, "T", "0003:00001234:00000001"),
-                            (12, "DualSense", "0005:0000054C:00000CE6")):
-        pasta = tmp_path / f"hidraw/hidraw{no}/device"
-        pasta.mkdir(parents=True)
+    for no, nome, m in ((3, "DualSense", "3:0000054C:1"), (11, "Hefesto", "3:0000054C:1"), (10, "T", "3:00001234:1"),
+                        (12, "DualSense", "5:0000054C:1")):
         uniq = m4m5.controle.endereco_do_lugar(4) if no == 12 else "02:fe:00:00:00:01"
-        (pasta / "uevent").write_text(f"HID_ID={m}\nHID_NAME={nome}\nHID_UNIQ={uniq}\n", encoding="utf-8")
+        _m4m5_no(tmp_path, no, f"HID_ID={m}\nHID_NAME={nome}\nHID_UNIQ={uniq}\n")
     assert m4m5.entradas_fisicas(tmp_path / "hidraw") == [("/dev/hidraw3", "fis1"), ("/dev/hidraw12", "fis4")]
 
 
@@ -1156,32 +1161,48 @@ def test_m4m5_o_eixo_vivo():
 
 
 def test_m4m5_as_quatro_rodadas(tmp_path, monkeypatch):
-    folha = {"anulada": False, "tabela": [{"medida": "fps_medio", "veredito": "acima"}, {"medida": "pior_1", "veredito": "abaixo"}]}
-    falsa = SimpleNamespace(FASE_PADRAO="medida", ACIMA="acima", MARCA_DO_PEDIDO="pedindo o jogo", comparar=lambda pastas, fase, fonte: folha,
-                            _a_rodada=Path, _fases=lambda p: [("lancador", 1.0, 5.0), ("pedindo o jogo x", 5.0, 9.0)],
-                            _a_serie=lambda p, f: (SimpleNamespace(quadros=[(2.0, 16.0), (25.0 if p.name == "um" else 11.0, 16.0), (30.0, 16.0)]), ""))
+    folha = {"anulada": False, "tabela": [{"medida": "a", "veredito": "acima"}, {"medida": "b", "veredito": "x"}]}
+    falsa = SimpleNamespace(FASE_PADRAO="m", ACIMA="acima", MARCA_DO_PEDIDO="pede", comparar=lambda *a: folha,
+        _a_rodada=Path, _fases=lambda p: [("x", 1, 5), ("pede x", 5, 9)],
+        _a_serie=lambda p, f: (SimpleNamespace(quadros=[(2, 16), (25 if p.name == "um" else 11, 16), (30, 16)]), ""))
     monkeypatch.setattr(m4m5, "ferramenta_dos_quadros", lambda: falsa)
-    quadros = m4m5.Quadros()
-    antes = time.monotonic()
-    quadros.fazer(Passo("quadros.compara", valores=dict.fromkeys(("A1", "B1", "B2", "A2"), "x")))
-    quadros.fazer(Passo("quadros.abre", valores={"jogos": [["um", "dois"]]}))
-    visto = {c: quadros.ler(c, None, antes)[0].valor for c in m4m5.Quadros.canais}
-    quadros.montar(None)
-    assert visto == {"quadros.valida": True, "quadros.acima": 1, "quadros.espera": 6.0, "quadros.segunda_sobre_a_primeira": 0.3}
+    q = m4m5.Quadros()
+    q.fazer(Passo("quadros.compara", valores=dict.fromkeys(("A1", "B1", "B2", "A2"), "x")))
+    q.fazer(Passo("quadros.abre", valores={"jogos": [["um", "dois"]]}))
+    assert {x.canal[8:15]: x.valor for x in q.lidas} == {"valida": True, "acima": 1, "espera": 6, "segunda": 0.3}
 
 
 def test_m4m5_o_ouvido():
-    ouvido = object.__new__(m4m5.OuvidoDoLado)
-    ouvido.cortes_ms = ouvido.blocos = ouvido.mudos = 0
-    ouvido.nivel = -120.0
+    ouve = object.__new__(m4m5.OuvidoDoLado)
+    vars(ouve).update(cortes_ms=0, blocos=0, mudos=0, nivel=-120)
     tom = np.repeat(np.sin(np.arange(48000) * 0.06)[:, None] / 2, 2, axis=1)
-    ouvido.julgar(tom)
-    assert (ouvido.blocos, ouvido.cortes_ms, ouvido.mudos) == (1, 0, 0) and ouvido.nivel > -10
-    furado = tom.copy()
-    furado[20000:24800] = 0
-    ouvido.julgar(furado)
-    ouvido.julgar(tom * 0)
-    assert ouvido.cortes_ms >= 90 and ouvido.mudos == 1
+    ouve.julgar(tom)
+    assert (ouve.blocos, ouve.cortes_ms, ouve.mudos) == (1, 0, 0) and ouve.nivel > -10
+    ouve.julgar(tom * 0)
+    tom[20000:24800] = 0
+    ouve.julgar(tom)
+    assert ouve.cortes_ms >= 90 and ouve.mudos == 1
+
+
+def test_m4m5_o_que_fica_e_a_mediana_da_saida(monkeypatch):
+    olho = SimpleNamespace(controles={2: SimpleNamespace(sente={"luz.barra": "#0", "luz.jogador": 2})},
+                 ler=lambda c, em, t: [SimpleNamespace(valor=9, instante=t + t / 100)])
+    monkeypatch.setattr(m4m5.olhos, "_controle", lambda: olho)
+    vigia = m4m5.OlhoDaPartida()
+    vigia.comecar(None)
+    for t in (1.0, 2.0, 2.0, 9.0):
+        vigia.ler("saida.atraso", 2, t)
+    assert vigia.ler("saida.mediana", 2, 0.0)[0].valor == 20 and not vigia.ler("saida.mediana", 1, 0.0)
+    assert [vigia.ler(c, 2, 0.0)[0].valor for c in ("fica.luz", "fica.jogador")] == ["#0", 2]
+    assert not vigia.ler("fica.luz", 1, 0.0) and "pausas" in vigia.diario()
+    monkeypatch.setattr(m4m5.olhos, "_jogo", lambda: SimpleNamespace(ler=lambda c, em, t: [m4m5.Leitura(c, em, 3, t)] * 2))
+    assert vigia.no_compasso >= {*M4M5_MIRA} and [vigia.ler(c, 1, 0.0)[0].valor for c in M4M5_MIRA] == [3, 6]
+
+
+def test_m4m5_os_pads_se_acham_pelo_nome(tmp_path):
+    for no, nome in ((0, "DualSense"), (1, "DualSense (Hefesto P1)"), (2, "DualSense (Hefesto P2)")):
+        _m4m5_no(tmp_path, no, f"HID_NAME={nome}\n")
+    assert m4m5.pads_do_jogo(tmp_path) == {"1", "2"}
 
 
 def test_m4m5_o_pousado_monta_so_o_que_o_roteiro_usa(monkeypatch):
@@ -1231,24 +1252,15 @@ def test_m4m5_o_trecho_se_repete_ate_o_fim(tmp_path, monkeypatch):
     assert (tmp_path / "saiu").read_bytes() == (som.em_16_bits(trecho).tobytes() * 3)[:40]
 
 
-def test_m4m5_o_que_fica_e_a_mediana_da_saida(monkeypatch):
-    olho = SimpleNamespace(controles={2: SimpleNamespace(sente={"luz.barra": "#0"})},
-                           ler=lambda c, em, t: [SimpleNamespace(valor=9, instante=t + t / 100)])
-    monkeypatch.setattr(m4m5.olhos, "_controle", lambda: olho)
-    vigia = m4m5.OlhoDaPartida()
-    vigia.comecar(None)
-    for t in (1.0, 2.0, 2.0, 9.0):
-        vigia.ler("saida.atraso", 2, t)
-    assert vigia.ler("saida.mediana", 2, 0.0)[0].valor == 20 and not vigia.ler("saida.mediana", 1, 0.0)
-    assert [x.valor for x in vigia.ler("fica.luz", 2, 0.0)] == ["#0"] and vigia.ler("fica.luz", 1, 0.0) == []
-    assert "pausas" in json.loads(vigia.diario())
-
-
-def test_m4m5_os_pads_se_acham_pelo_nome(tmp_path):
-    for no, nome in ((0, "DualSense"), (1, "DualSense (Hefesto P1)"), (2, "DualSense (Hefesto P2)")):
-        (tmp_path / f"hidraw/hidraw{no}/device").mkdir(parents=True)
-        (tmp_path / f"hidraw/hidraw{no}/device/uevent").write_text(f"HID_NAME={nome}\n", encoding="utf-8")
-    assert m4m5.pads_do_jogo(tmp_path) == {"1", "2"}
+def test_m4m5_a_steam_de_mentira(tmp_path, monkeypatch):
+    steam, vdf = m4m5.SteamDeMentira(tmp_path), tmp_path / m4m5.O_VDF
+    steam.escrever(7)
+    antes = steam.ler("steam.entrega", None, 0.0)
+    vdf.write_text(vdf.read_text().replace('"0"', '"2"'))
+    (tmp_path / "a.json").write_text('[{"gesto": "x", "ativa": true}, {"gesto": "y", "ativa": false}]')
+    monkeypatch.setattr(m4m5.tela.JANELA, "pedir", lambda pedido: {"foto": f"{tmp_path}/a.png"})
+    lidas = (*antes, *steam.ler("steam.entrega", None, 0.0), *steam.ler("tela.aceso", None, 0.0))
+    assert [x.valor for x in lidas] == ["0", "2", "x"] and (tmp_path / m4m5.O_ULTIMO_JOGO).read_text() == "appid=9912345\nepoch=7\n"
 
 
 MAPA_CRUZ = mapa.Coisa("botao.cross", "entrada", "x.py", ("cabo", "radio"), ("dualsense", "xbox"))
@@ -2332,3 +2344,161 @@ def test_tela_so_num_lar_de_mentira(monkeypatch, tmp_path):
     monkeypatch.setenv("LAR_DE_MENTIRA", "/outro")
     with pytest.raises(SystemExit, match="lar de mentira"):
         tela.Robo("x", tmp_path / "x.json")
+
+
+AR_CORPO = ct.ler_corpo("dualsense", "radio")
+AR_MAC = "02:fe:00:00:00:0a"
+AR_VE = {"canal": "vibracao", "em": 1, "minimo": 1, "ate_s": 0.1}
+AR_MESA = {"mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 3, "transporte": "radio", "modelo": "edge"}]}
+
+
+def _ar_no(**muda):
+    no_ar = ar.ControleNoAr(SimpleNamespace(voltas=SimpleNamespace(call_later=lambda _s, f, *a: f(*a)), fazer=lambda t: t), Path(), 1)
+    vars(no_ar).update(muda)
+    return no_ar
+
+
+def _ar_escrita(luz=1):
+    saida = bytearray(78)
+    saida[0:5], saida[6], saida[46] = b"\x31\x00\x10\x03\x10", 200, luz
+    return ct.assinar(saida, 0xA2)
+
+
+def test_ar_o_registro_leva_o_corpo():
+    crus = json.loads(ar.SDP.read_text(encoding="utf-8"))["registros"]
+    assert [ar.juntar(ar.partir(bytes.fromhex(r))).hex() for r in crus] == crus
+    hid, pnp = ar.registros_do(edge := ct.ler_corpo("edge", "radio"))
+    assert edge.descritor in hid[ar.DESCRITOR] and edge.nome.encode() in hid[ar.NOME]
+    assert pnp[ar.PRODUTO].hex() == "090df2" and hid[ar.PRODUTO].hex() == "0808"
+    assert ar.origem_do_corpo(AR_CORPO) == "captura real" and ar.origem_do_corpo(edge) == "suposta"
+
+
+def test_ar_o_sdp_lido_byte_a_byte(tmp_path):
+    no_ar = _ar_no(endereco=AR_MAC, corpo=AR_CORPO)
+    guardado = tmp_path / "a" / "cache" / AR_MAC.upper()
+    guardado.parent.mkdir(parents=True)
+    linhas = "".join(f"0x{i:08X}={ar.juntar(r).hex()}\n" for i, r in enumerate(ar.registros_do(AR_CORPO)))
+    for byte, dito in (("05", "igual"), ("04", "0x0206")):
+        guardado.write_text("[ServiceRecords]\n" + linhas.replace("05010905", "050109" + byte), encoding="utf-8")
+        assert no_ar.o_sdp_lido(tmp_path) == dito
+
+
+def test_ar_so_roda_com_o_travado(tmp_path):
+    travas = tmp_path / "travas"
+    certo = ar.hashlib.sha256(b"certo").hexdigest()
+    travas.write_text("".join(f"# {n} 5.88 sha256:{certo}\n" for n in ar.PROGRAMAS), encoding="utf-8")
+    assert "bumble" in ar.o_que_falta(tmp_path, travas)
+    (tmp_path / "python/bumble").mkdir(parents=True)
+    (tmp_path / "bin").mkdir()
+    for nome in ar.PROGRAMAS:
+        assert f"falta o .radio/bin/{nome}" in ar.o_que_falta(tmp_path, travas)
+        (tmp_path / "bin" / nome).write_bytes(b"certo")
+    assert ar.o_que_falta(tmp_path, travas) == ""
+    (tmp_path / "bin/btvirt").write_bytes(b"outro")
+    assert "não é o do" in ar.o_que_falta(tmp_path, travas)
+
+
+def test_ar_o_controle_responde_e_ouve():
+    class Aparelho:
+        l2cap_ctrl_channel = l2cap_intr_channel = connection = 1
+
+        def __init__(self):
+            self.foi = []
+
+        def send_control_data(self, tipo, dados):
+            self.foi.append((tipo, bytes(dados)))
+
+        def send_handshake_message(self, q):
+            self.foi.append(q)
+
+        def on_device_disconnection(self, _):
+            self.connection = None
+
+    marcas = SimpleNamespace(Handshake=SimpleNamespace(ERR_INVALID_REPORT_ID="nao", SUCCESSFUL="sim"))
+    ouvido = []
+    no_ar = _ar_no(responder={9: (b"\x09r", 0.0), 5: (None, 0.0)}.get, ouvir=lambda *o: ouvido.append(o))
+    corpo = no_ar.hid = ar.o_corpo_no_hid(SimpleNamespace(Device=Aparelho, Message=marcas), no_ar)()
+    for pdu in (b"\x43\x09", b"\x43\x05"):
+        corpo.handle_get_report(pdu)
+    corpo.handle_set_report(b"\x53\x08x")
+    corpo.on_intr_pdu(b"\xa2\x31y")
+    corpo.on_intr_pdu(b"\xa1\x31z")
+    assert corpo.foi == [(3, b"\x09r"), "nao", "sim"]
+    assert ouvido == [("feature", b"\x08x"), ("saida", b"\x31y")] and no_ar.ligado
+    corpo.on_device_disconnection(0)
+    assert not no_ar.ligado and corpo.l2cap_ctrl_channel is None
+
+
+@pytest.mark.parametrize(("quem", "vinculado", "gesto"), [
+    ("controle", "hci1", "pareia"), ("controle", "hci0", "chama"), ("computador", "hci0", "Connect")])
+def test_ar_so_pareia_onde_nao_ha_vinculo(monkeypatch, quem, vinculado, gesto):
+    feitos = []
+    monkeypatch.setattr(ar, "_bluez", lambda: SimpleNamespace(
+        propriedade=lambda *_: AR_MAC, conectar=lambda _c: feitos.append("Connect") or SimpleNamespace(feita=True)))
+    ar.FioDoAr(_ar_no(
+        quem=quem, vinculado_em={vinculado}, hid=SimpleNamespace(connection=1, l2cap_intr_channel=1),
+        _parear=lambda: feitos.append("pareia"), _aparecer=lambda *_: None,
+        _chamar_o_computador=lambda _h: feitos.append("chama"))).ligar(AR_CORPO, "", 0, None, None)
+    assert feitos == [gesto]
+
+
+def test_ar_o_controle_no_seu_lugar(monkeypatch):
+    mesa = ct.ControlesVirtuais()
+    mesa.montar(Cenario("", (), "simulado", (), ()))
+    for gesto in ("chegar", "sair"):
+        monkeypatch.setattr(ar.ControleNoAr, gesto, lambda _: None)
+    nos = {}
+    gestos = extra_ar.GestosDoAr(SimpleNamespace(no_ar=nos, de_pe=True,
+                                    nascer=lambda n, _c: nos.setdefault(n, _ar_no(endereco=AR_MAC))))
+    try:
+        gestos.fazer(Passo("ar.pareia", 2, {"adaptador": 1}))
+        assert mesa.controles[2].endereco == AR_MAC and nos[2].adaptador == "hci1"
+        nos[2].ouvir("saida", b"1")
+        assert [(e.em, e.dados) for e in mesa.escritos()] == [(2, b"1")]
+        gestos.fazer(Passo("ar.troca_de_adaptador", 2))
+        assert nos[2].adaptador == "hci0" and mesa.controles[2].presente
+    finally:
+        mesa.desmontar()
+
+
+def test_ar_a_mesa_chega_pelo_ar():
+    sobe, um, tres, _ = operar.ler_o_roteiro({**AR_MESA, "roteiro": [AR_VE]}, "ar").roteiro
+    assert (sobe.faz, um.em, tres.em, tres.valores) == ("ar.sobe", 1, 3, {"adaptador": 1, "modelo": "edge"})
+
+
+@pytest.mark.parametrize(("rc", "fio", "gesto", "veredito"), [
+    (0, "simulado", "controle.solta", "passou"), (1, "simulado", "controle.solta", "reprovou"),
+    (2, "simulado", "x", "roteiro_invalido"), (76, "ar", "controle.solta", "nao_medido")])
+def test_ar_a_saida_e_so_json(monkeypatch, tmp_path, capfd, rc, fio, gesto, veredito):
+    pedir = operar.pedir
+    monkeypatch.setattr(ar, "o_que_falta", lambda: "falta")
+    monkeypatch.setattr(operar, "pedir", lambda *p: (os.system("echo x"), pedir(*p))[1])
+    if not rc:
+        monkeypatch.setattr(ct.ControlesVirtuais, "escritos", lambda *_: [
+            ct.Escrito(1, operar.time.monotonic(), t, _ar_escrita()) for t in ("saida", "feature")])
+    pedido = tmp_path / "r.json"
+    pedido.write_text(json.dumps({**AR_MESA, "roteiro": [{"faz": gesto}, AR_VE]}), encoding="utf-8")
+    assert operar.main(["--roteiro", str(pedido), "--fio", fio, "--saida", str(tmp_path / "s")]) == rc
+    dito = json.loads(capfd.readouterr().out)
+    assert dito["veredito"] == veredito
+    assert [e["crc"] for e in dito["escritos"]] == ([] if rc else ["certo", "errado"])
+
+
+def _ar_lado(ly=128, crc="certo", luz=1, dobra=b"", descritor=AR_CORPO.descritor):
+    estados = [ct.Estado(), ct.Estado(botoes={"cross"}, eixos={**ct.Estado().eixos, "ly": ly})]
+    return comparar.Lado(
+        "", "dualsense", "radio", descritor, {n: dobra + r.vestida(AR_MAC) for n, r in AR_CORPO.respostas.items()},
+        [[(i * 4000, ct.montar_miolo("dualsense", estados[i > 5], i, i)) for i in range(12)]],
+        [{"em": 1, "aos_s": 0.1, "tipo": "saida", "hex": _ar_escrita(luz).hex(), "crc": crc}])
+
+
+def test_ar_comparar_reprova_o_resto():
+    a, igual = _ar_lado(), _ar_lado()
+    igual.respostas[9] = AR_CORPO.respostas[9].vestida("02:fe:00:00:00:0b")
+    igual.trechos[0] = [(q + 9, m[:6] + b"\x07" + m[7:]) for q, m in igual.trechos[0]]
+    certo = comparar.comparar(a, igual)
+    assert certo["veredito"] == "passou" and certo["normalizado"] == comparar.NORMAS
+    for muda, parte in (({"dobra": b"\x05"}, "corpo"), ({"descritor": b"\x06"}, "corpo"), ({"ly": 0}, "entrada"),
+                        ({"crc": "errado"}, "escritos"), ({"luz": 2}, "escritos")):
+        visto = comparar.comparar(a, _ar_lado(**muda))
+        assert visto["veredito"] == "reprovou" and [*visto["diferencas"]] == [parte]

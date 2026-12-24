@@ -1686,10 +1686,115 @@
    "de": "            while time.monotonic() < self.ate:\n                self.filho",
    "para": "            if time.monotonic() < self.ate:\n                self.filho",
    "antigos": []
+  },
+  {
+   "o_que": "o número que o controle mostra sai da luz do jogador",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "\"fica.jogador\": \"luz.jogador\"",
+   "para": "\"fica.jogador\": \"luz.barra\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o que a Steam entrega se lê do valor que está no arquivo dela",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "A_ENTREGA.findall((self.lar / O_VDF).read_text(encoding=\"utf-8\"))",
+   "para": "[\"2\"]",
+   "antigos": []
+  },
+  {
+   "o_que": "só a peça marcada na tela conta como acesa",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": " if p[\"ativa\"]]",
+   "para": "]",
+   "antigos": []
+  },
+  {
+   "o_que": "o que a mira andou é a soma dos passos do cursor",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "Leitura(canal, em, sum(andou), agora)",
+   "para": "Leitura(canal, em, max(andou), agora)",
+   "antigos": []
+  },
+  {
+   "o_que": "a mira medida com o computador tomado por outro não conta",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "\"saida.mediana\", \"mira.atraso\", \"mira.andou.x\",",
+   "para": "\"saida.mediana\",",
+   "antigos": []
+  },
+  {
+   "o_que": "o byte trocado no descritor que o BlueZ leu passa por igual",
+   "arquivo": "scripts/bancada/ar.py",
+   "de": "if nosso.get(n) != lido.get(n)]",
+   "para": "if n != DESCRITOR and nosso.get(n) != lido.get(n)]",
+   "antigos": []
+  },
+  {
+   "o_que": "a resposta sai com o número do relatório dobrado",
+   "arquivo": "scripts/bancada/ar.py",
+   "de": "pdu[0] & 0x03, resposta[0])",
+   "para": "pdu[0] & 0x03, resposta[0] and pdu[1:2] + resposta[0])",
+   "antigos": []
+  },
+  {
+   "o_que": "a escrita do computador é conferida sem a semente 0xA2",
+   "arquivo": "scripts/bancada/ar.py",
+   "de": "\"saida\": 0xA2",
+   "para": "\"saida\": 0x53",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que volta sem usar a chave pareia de novo",
+   "arquivo": "scripts/bancada/ar.py",
+   "de": "if self.adaptador not in self.vinculado_em:",
+   "para": "if self.vinculado_em:",
+   "antigos": []
+  },
+  {
+   "o_que": "o programa do rádio com outro hash é aceito",
+   "arquivo": "scripts/bancada/ar.py",
+   "de": "!= escrito.get(nome)",
+   "para": "== escrito.get(None)",
+   "antigos": []
+  },
+  {
+   "o_que": "a escrita chega ao lugar trocado",
+   "arquivo": "scripts/bancada/extra_ar.py",
+   "de": "ct.ControleVirtual(Aparelho(passo.em, \"radio\"",
+   "para": "ct.ControleVirtual(Aparelho(5 - passo.em, \"radio\"",
+   "antigos": []
+  },
+  {
+   "o_que": "a linha de diário escapa para a saída do comando",
+   "arquivo": "scripts/bancada/operar.py",
+   "de": "os.dup2(diario, 1)",
+   "para": "os.dup2(de_verdade, 1)",
+   "antigos": []
+  },
+  {
+   "o_que": "os quatro controles do roteiro ficam no mesmo adaptador",
+   "arquivo": "scripts/bancada/operar.py",
+   "de": "(a[\"lugar\"] - 1) // 2",
+   "para": "(a[\"lugar\"] - 1) // 4",
+   "antigos": []
+  },
+  {
+   "o_que": "o eixo invertido passa por igual",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "estado.dedos, sorted(eixos.items()))",
+   "para": "estado.dedos, sorted(eixos))",
+   "antigos": []
+  },
+  {
+   "o_que": "a escrita com o CRC errado passa por igual",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "if escrito[\"crc\"] not in (\"certo\", \"não tem\"):",
+   "para": "if not escrito:",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 115300,
-  "porque": "24/12/2026: a área nasce da junção de doze ramos da bancada automática; os 14 arquivos parciais somavam 118 225 letras e a junção tem 114 660, com 150 testes e nenhum nome tirado; cada peça da bancada (contrato, casa, controle, olhos, mapa, pedidos, tela, som e os cinco complementos) tem as mordidas dela aqui."
+  "valor": 125800,
+  "porque": "24/12/2026: a área nasce da junção dos ramos da bancada automática; os arquivos parciais somavam 126216 letras e a junção tem 125 057, com 163 testes e nenhum nome tirado; cada peça da bancada (contrato, casa, controle, olhos, mapa, pedidos, tela, som, o rádio emulado e os cinco complementos) tem as mordidas dela aqui."
  }
 }

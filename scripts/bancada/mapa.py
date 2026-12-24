@@ -30,7 +30,7 @@ CONTROLES = "docs/data/mapa-controles.csv"
 COLUNAS = ("chave", "classe", "onde", "estimulo", "olho", "nivel", "transportes", "modos", "cenarios",
            "origem_da_resposta", "falta")
 COLUNAS_DOS_PASSOS = ("passo", "montagem", "minutos", "hoje", "nivel", "chaves", "medida", "sobra", "porque")
-TETO_DESCOBERTO = 1926
+TETO_DESCOBERTO = 1925
 MODO_DE_PARTIDA = "dualsense"
 GESTO_DO_MODO = "servico.modo"
 SUPOSTA = "suposta"
@@ -105,7 +105,7 @@ REGRAS: tuple[Regra, ...] = (
     Regra(r"entrada\..*", "controle.botao", "jogo.botao jogo.tecla jogo.cursor unidade.diario", origem=DUALSENSE),
     Regra(r"gatilho\.analogico", "controle.gatilho", "jogo.eixo jogo.cursor", origem=DUALSENSE),
     Regra(r"gatilho\..*", "jogo.gatilho ipc.pede", "gatilho", origem=DUALSENSE),
-    Regra(r"identidade\.pareamento", "controle.pareia", "ipc.controles unidade.controles", origem=SUPOSTA),
+    Regra(r"identidade\.pareamento", "controle.pareia ar.pareia", "ipc.controles unidade.controles", origem=SUPOSTA),
     Regra(r"identidade\..*|plataforma\.(probe|religar|adocao|descritor_hid|distinguir_clone|inventario).*",
           "controle.volta controle.resposta", "ipc.controles ipc.jogador ipc.transporte unidade.controles unidade.diario",
           origem=DUALSENSE),
@@ -151,6 +151,7 @@ REGRAS: tuple[Regra, ...] = (
           origem=DUALSENSE),
     Regra(r"efeito\.motor\..*", "ipc.pede", "vibracao", valores={"padrao": "{item}"}, origem=DUALSENSE),
     Regra(r"efeito\.haptica\..*", "ipc.pede", "haptica", valores={"forma": "{item}"}, origem=DUALSENSE),
+    Regra(r"modo\.steam", "tela.clica", "steam.entrega tela.aceso", valores={"gesto": "modo-{item}"}),
     Regra(r"modo\..*", GESTO_DO_MODO, "ipc.modo jogo.controle", valores={"modo": "{item}"}),
     Regra(r"ipc\.led\.player.*|ipc\.debug\.player_leds", "ipc.pede", "luz.jogador", valores={"metodo": "{item}"}),
     Regra(r"ipc\.(led|lightbar)\..*", "ipc.pede", "luz.barra", valores={"metodo": "{item}"}),
@@ -456,6 +457,7 @@ def pares_provados(coisa: Coisa, regra: Regra, cenario: Cenario) -> set[tuple[st
     estimulos, olhos = set(regra.estimulo.split()), set(regra.olho.split())
     pedidos, arrumos, preparam = pedidos_de(coisa, regra.valores), pedidos_de(coisa, regra.arruma), regra.prepara.split()
     lugares = {a.lugar: a.transporte for a in cenario.mesa if a.modelo == regra.modelo or not coisa.transportes}
+    lugares |= {i.em: "radio" for i in cenario.roteiro if isinstance(i, Passo) and i.faz == "ar.pareia" and i.em}
     modo = pedido = MODO_DE_PARTIDA
     arrumado: dict[str, set[str]] = {}
     feitos: set[int | None] = set()
