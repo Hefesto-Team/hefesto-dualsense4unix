@@ -425,6 +425,9 @@ Bluetooth e som no Linux
   - xdg-desktop-portal-cosmic (GPL-3.0) e cosmic-protocols (MIT), do System76: o
     portal do COSMIC. https://github.com/pop-os/xdg-desktop-portal-cosmic e
     https://github.com/pop-os/cosmic-protocols
+  - Bumble, do Google (Apache-2.0): a pilha Bluetooth que faz o papel do controle
+    na bancada de testes. Não vai no pacote, e nenhum trecho do código dela foi
+    copiado. https://github.com/google/bumble
   - os autores dos módulos do Linux (GPL-2.0), que levam o controle, o Bluetooth
     e o som até o sistema: https://github.com/torvalds/linux
 
