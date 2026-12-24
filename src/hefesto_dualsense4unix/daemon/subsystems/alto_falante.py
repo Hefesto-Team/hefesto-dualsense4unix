@@ -2496,7 +2496,7 @@ class AltoFalanteSubsystem:
         if uniq not in self._pontes or not self._e_a_saida_escolhida(uniq):
             return False
         agora = self._relogio()
-        return agora - self._calada_desde.get(uniq, agora) < SILENCIO_ANTES_DO_NOME_S
+        return bool(agora - self._calada_desde.get(uniq, agora) < SILENCIO_ANTES_DO_NOME_S)
 
     def _anotar_o_silencio(self, uniq: str, calada: bool) -> None:
         desde = {u: t for u, t in self._calada_desde.items() if u != uniq}
@@ -2521,7 +2521,7 @@ class AltoFalanteSubsystem:
 
     def _a_ociosa_tenta_em(self, uniq: str, recusada: float) -> float:
         dobras = min(max(self._recusas_seguidas.get(uniq, 1), 1) - 1, 5)
-        return recusada + min(RECUSA_DA_PONTE_S, RECUO_DA_PONTE_OCIOSA_S * 2**dobras)
+        return recusada + min(RECUSA_DA_PONTE_S, RECUO_DA_PONTE_OCIOSA_S * float(2**dobras))
 
     def _sobe_antes_do_som(self, uniq: str, no_radio: int) -> bool:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
