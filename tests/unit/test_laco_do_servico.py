@@ -8233,6 +8233,8 @@ def test_o_processo_sai_na_hora_e_a_conta_das_repetidas_chega_ao_diario() -> Non
 
 
 def test_cada_controle_soma_os_mesmos_fios_em_todo_modo_e_transporte() -> None:
+    from hefesto_dualsense4unix.core.evdev_reader import MotionSensorReader, TouchpadReader
+
     def _dono(nome: str) -> Any:
         return lc.dono_do_fio(nome_do_fio.nome_curto(nome).decode("utf-8"))
 
@@ -8244,6 +8246,12 @@ def test_cada_controle_soma_os_mesmos_fios_em_todo_modo_e_transporte() -> None:
     for fios in (*lc.FIOS_FIXOS_DO_SERVICO, *lc.FIOS_DE_CADA_CONTROLE):
         for prefixo in fios.prefixos:
             assert len(prefixo.encode("utf-8")) <= nome_do_fio.BYTES_DO_NOME, prefixo
+    leitores = {c.__name__: _dono(c._THREAD_NAME) for c in (MotionSensorReader, TouchpadReader)}
+    assert leitores["MotionSensorReader"] is not _dono("hefesto-motion-p1"), "dois fios, um nome"
+    assert leitores["MotionSensorReader"] in lc.FIOS_DE_PASSAGEM
+    for mora in (leitores["TouchpadReader"], _dono("receptores-2-4g")):
+        assert mora in lc.FIOS_FIXOS_DO_SERVICO and mora.quantos == 1, mora
+    assert _dono("hefesto-ouvido-haptica") is _dono("hefesto-btmic-APARELHO1")
     teto = lc.TETO_DE_FIOS_EM_REPOUSO
     assert teto.para(4) - teto.para(3) == teto.para(1) - teto.para(0) == teto.por_controle
 

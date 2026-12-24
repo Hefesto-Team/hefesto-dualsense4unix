@@ -1982,7 +1982,7 @@ _EIXOS_DA_ACELERACAO: tuple[tuple[str, str], ...] = (("x", "ABS_X"), ("y", "ABS_
 
 
 class MotionSensorReader(_EvdevReconnectLoop):
-    _THREAD_NAME: ClassVar[str] = "hefesto-motion-sensors"
+    _THREAD_NAME: ClassVar[str] = "hefesto-giro-e-aceleracao"
 
     _TETO_DO_ANGULO_GRAUS: ClassVar[float] = 36000.0
 

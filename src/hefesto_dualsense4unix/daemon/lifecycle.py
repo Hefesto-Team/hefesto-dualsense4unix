@@ -4413,6 +4413,8 @@ FIOS_FIXOS_DO_SERVICO: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("nivel_do_microf",), "o nível do microfone"),
     FiosDeUmDono(("tato-ouvido-do-",), "o ouvido do jogo do tato vivo"),
     FiosDeUmDono(("mods-diario-",), "o diário do mod que roda"),
+    FiosDeUmDono(("receptores-2-4g",), "o vigia dos receptores sem fio"),
+    FiosDeUmDono(("hefesto-touchpa",), "o toque que vira teclado e cursor"),
     FiosDeUmDono(("gmain", "gdbus", "pool-spawner"), "o GLib do D-Bus", 3),
 )
 
@@ -4423,7 +4425,8 @@ FIOS_DE_CADA_CONTROLE: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("hefesto-motion-",), "o movimento do controle"),
     FiosDeUmDono(("hefesto-evdev",), "o evdev do controle"),
     FiosDeUmDono(("som-caixa-", "som-radio-"), "o alto-falante do controle"),
-    FiosDeUmDono(("hefesto-btmic-",), "o microfone do controle pelo rádio"),
+    FiosDeUmDono(("hefesto-btmic-", "hefesto-ouvido-"),
+                 "o microfone do controle no rádio, ou o ouvido da vibração dele no cabo"),
     FiosDeUmDono(("canal-do-mic-",), "o canal do microfone do controle"),
 )
 
@@ -4436,10 +4439,10 @@ FIOS_DE_PASSAGEM: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("hefesto-mudo-do",), "o mudo dos canais do microfone pelo rádio", 0),
     FiosDeUmDono(("hefesto-nos-do-",), "a descoberta dos nós do coop", 0),
     FiosDeUmDono(("hefesto-acionad",), "os acionadores do pad", 0),
-    FiosDeUmDono(("hefesto-governa", "radio-sinal", "receptores-2-4g"),
+    FiosDeUmDono(("hefesto-governa", "radio-sinal"),
                  "o governador e o sinal do rádio", 0),
     FiosDeUmDono(("hefesto-metrics",), "as métricas", 0),
-    FiosDeUmDono(("hefesto-ouvido-", "hefesto-volume-", "energia_do_som", "hefesto-ondas-d"),
+    FiosDeUmDono(("hefesto-volume-", "energia_do_som", "hefesto-ondas-d"),
                  "o som do controle", 0),
     FiosDeUmDono(("hefesto-o-decla", "hefesto-semeadu"),
                  "o censo dos lançadores e a semeadura dos perfis", 0),
@@ -4447,7 +4450,7 @@ FIOS_DE_PASSAGEM: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("hefesto-busca-d",), "a busca de controle para parear", 0),
     FiosDeUmDono(("tato-ouvido-lei",), "o leitor do ouvido do jogo", 0),
     FiosDeUmDono(("hefesto-leitor-",), "o leitor do pad virtual", 0),
-    FiosDeUmDono(("hefesto-touchpa",), "o toque do controle", 0),
+    FiosDeUmDono(("hefesto-giro-e-",), "o giroscópio do controle, enquanto alguém pede", 0),
     FiosDeUmDono(("mods-preparo-", "hefesto-atalhos", "vitrine-busca"),
                  "o preparo, os atalhos e a vitrine dos mods", 0),
     FiosDeUmDono(("durabilidade-do", "gravador-do-est"), "a gravação do estado em disco", 0),
