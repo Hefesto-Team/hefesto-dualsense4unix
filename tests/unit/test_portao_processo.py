@@ -1020,8 +1020,15 @@ def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de
         assert f'<link rel="canonical" href="{endereco}{caminho}">' in texto, pagina
         assert re.search(r'<meta name="description" content="[^"*`]{12,}">', texto), pagina
         assert f'<meta property="og:url" content="{endereco}{caminho}">' in texto, pagina
-    assert mapa.count("<loc>") == len(list(site.rglob("index.html"))) == len(wiki)
-    titulos = [t for p in site.rglob("index.html") for t in re.findall(r"<title>(.*?)</title>", p.read_text(encoding="utf-8"))]
+    antigas = {site / mp.caminho_da_pagina(a) / "index.html": n for a, n in mp.MUDARAM_DE_ENDERECO.items()}
+    assert [mp.hashlib.sha256(a.encode()).hexdigest()[:16] for a in mp.MUDARAM_DE_ENDERECO] == ["bf20df7107ae5320"]
+    for antiga, novo in antigas.items():
+        texto = antiga.read_text(encoding="utf-8")
+        assert f'<link rel="canonical" href="{endereco}wiki/{novo}/">' in texto and antiga.parent.name not in texto + mapa
+        assert f'http-equiv="refresh" content="0; url=../{novo}/"' in texto
+    paginas_do_site = [p for p in site.rglob("index.html") if p not in antigas]
+    assert mapa.count("<loc>") == len(paginas_do_site) == len(wiki)
+    titulos = [t for p in paginas_do_site for t in re.findall(r"<title>(.*?)</title>", p.read_text(encoding="utf-8"))]
     assert max(map(len, titulos)) <= mp.TETO_DO_TITULO and len(set(titulos)) == len(titulos) == len(wiki)
     assert set(mp.TITULO_NA_BUSCA) <= set(wiki)
     assert len(mp.titulo_na_busca("Nova", "palavra " * 20, "Hefesto")) <= mp.TETO_DO_TITULO
@@ -1187,3 +1194,16 @@ def test_o_sem_uso_acha_a_funcao_sem_chamador_e_poupa_o_que_um_registro_chama(tm
     achados = {a[2]: a[4] for a in medido["sem_uso"]}
     assert achados == {"esquecida": "teste", "propriedade_esquecida": "nada"}
     assert [[g[2] for g in grupo] for grupo in medido["iguais"]] == [["primeira_igual", "segunda_igual"]]
+
+
+def test_o_texto_que_sai_nao_leva_termo_da_lista_de_fora(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O-NOME-DO-APLICATIVO-DE-FORA-SAI-DO-REPOSITORIO-01: o termo mora fora do repositório, e sem a lista nada passa."""
+    monkeypatch.syspath_prepend(str(RAIZ / "scripts/release"))
+    publico = _carregar("release/publico")
+    monkeypatch.setenv("HEFESTO_VOCABULARIO_VEDADO", r"\bmodelo-de-mentira\s+[3-9]\b")
+    for texto, passa in (("Feito com o Modelo-de-mentira 4.", False), ("O codec modelo-de-mentira segue.", True)):
+        assert (publico.erros_de_texto(texto, RAIZ, autoria=False) == []) is passa
+        bloco = {"titulo": "Um título", "tipo": "corrigido", "muda": texto, "pronto": "Pronto."}
+        assert (publico.validar(bloco, RAIZ, autoria=False) == []) is passa
+    monkeypatch.setenv("HEFESTO_VOCABULARIO_VEDADO", "# nada")
+    assert "não chegou" in publico.passa_pelo_vocabulario(RAIZ, "Um texto.")

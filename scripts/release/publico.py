@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _comum
@@ -22,9 +23,8 @@ VAZAMENTOS = (
     ("um caminho da máquina", re.compile(
         r"(?:/home/|/mnt/|/run/user/|/tmp/|/root/|~/|\bhefesto-(?:casa|voo)\b|\.local/state)", re.IGNORECASE)),
     ("rastro de ferramenta", re.compile(
-        r"\b(?:ferramenta|ferramenta|"
-        r"workflows?|prompts?|intelig[êe]ncia artificial|modelos? de (?:linguagem|ia))\b"
-        r"|(?-i:\bIA\b)|\bopus\s+[3-9](?:\.\d+)?\b(?!\s*k?hz)", re.IGNORECASE)),
+        r"\b(?:workflows?|prompts?|intelig[êe]ncia artificial|modelos? de (?:linguagem|ia))\b"
+        r"|(?-i:\bIA\b)", re.IGNORECASE)),
 )
 DA_CASA = (
     ("mesa", re.compile(r"\bmesa\b", re.IGNORECASE)),
@@ -91,17 +91,35 @@ def areas_do_arquivo(raiz: Path) -> list[str]:
     return re.findall(r'nome:\s*"área: ([^"]+)"', arq.read_text(encoding="utf-8"))
 
 
+def _script(raiz: Path, nome: str) -> ModuleType | None:
+    arq = raiz / "scripts" / f"{nome}.py"
+    spec = importlib.util.spec_from_file_location(f"{nome}_do_publico", arq) if arq.is_file() else None
+    if spec is None or spec.loader is None:
+        return None
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = modulo
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def _expressoes_da_casa(raiz: Path) -> list[tuple[str, re.Pattern[str]]]:
     lista = list(DA_CASA)
-    arq = raiz / "scripts" / "check_texto_publico.py"
-    if arq.is_file():
-        spec = importlib.util.spec_from_file_location("check_texto_publico_do_publico", arq)
-        if spec and spec.loader:
-            modulo = importlib.util.module_from_spec(spec)
-            sys.modules[spec.name] = modulo
-            spec.loader.exec_module(modulo)
-            lista += list(modulo.EXPRESSOES)
+    modulo = _script(raiz, "check_texto_publico")
+    if modulo is not None:
+        lista += list(modulo.EXPRESSOES)
     return lista
+
+
+def passa_pelo_vocabulario(raiz: Path, texto: str, autoria: bool = True) -> str | None:
+    portao = _script(raiz, "check_o_vocabulario_vedado_fica_fora")
+    if portao is None:
+        return None
+    termos, _ = portao.ler_lista(portao.texto_da_lista(None) or "")
+    if any(termo.search(texto) for termo in termos):
+        return "tem um termo da lista que mora fora do repositório: tire-o do texto"
+    if autoria and not termos:
+        return f"a lista do vocabulário vedado não chegou ({portao.ENV_LISTA}): nada foi medido"
+    return None
 
 
 def passa_pela_autoria(raiz: Path, texto: str) -> str | None:
@@ -148,6 +166,9 @@ def erros_de_texto(texto: str, raiz: Path, autoria: bool = True) -> list[str]:
     for nome, padrao in _expressoes_da_casa(raiz):
         if padrao.search(texto):
             erros.append(f"tem uma palavra da casa («{nome}»): escreva para quem usa")
+    motivo = passa_pelo_vocabulario(raiz, texto, autoria)
+    if motivo:
+        erros.append(motivo)
     if autoria and not erros:
         motivo = passa_pela_autoria(raiz, texto)
         if motivo:
@@ -186,6 +207,9 @@ def validar(bloco: dict[str, str], raiz: Path, autoria: bool = True) -> list[str
         for nome, padrao in _expressoes_da_casa(raiz):
             if padrao.search(bloco.get(campo, "")):
                 erros.append(f"`{campo}` tem uma palavra da casa («{nome}»): escreva para quem usa")
+    motivo = passa_pelo_vocabulario(raiz, "\n".join(bloco.get(c, "") for c in CAMPOS), autoria)
+    if motivo:
+        erros.append(motivo)
     if autoria and not erros:
         motivo = passa_pela_autoria(raiz, "\n".join(bloco.get(c, "") for c in CAMPOS))
         if motivo:

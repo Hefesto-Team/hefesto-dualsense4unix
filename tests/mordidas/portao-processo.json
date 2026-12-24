@@ -143,11 +143,25 @@
       "de": "f\"{site}{chave}.txt\"",
       "para": "f\"{site}chave.txt\"",
       "antigos": []
-    }
+    },
+  {
+   "o_que": "o endereço antigo do guia dos mods leva ao novo",
+   "arquivo": "scripts/github/montar_pagina.py",
+   "de": "    redirecionar_o_que_mudou(saida, site, wiki, titulo)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o texto que sai não leva termo da lista que mora fora do repositório",
+   "arquivo": "scripts/release/publico.py",
+   "de": "    if any(termo.search(texto) for termo in termos):\n",
+   "para": "    if not termos and any(termo.search(texto) for termo in termos):\n",
+   "antigos": []
+  }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 63300,
-    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297."
+    "valor": 64800,
+    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795."
   }
 }

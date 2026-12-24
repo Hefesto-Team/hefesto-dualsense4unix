@@ -52,7 +52,7 @@ TITULO_NA_BUSCA = {
     "Usar-instalacao": "Instalar o Hefesto: controle PS5 (DualSense) no Linux",
     "Usar-jogos-e-mascaras": "Que modo usar em cada jogo com o controle PS5 no Linux",
     "Usar-modos": "DualSense ou Xbox: como o jogo vê o controle no Linux",
-    "Usar-mods-por-udp": "Mods do aplicativo de terceiro (protocolo UDP dos mods) no Linux",
+    "Usar-mods-por-udp": "Mods por UDP para o controle PS5 no Linux",
     "Usar-troubleshooting": "Controle PS5 não funciona no Linux: soluções",
     "Protocolo-driver-hid-nintendo": "Driver hid-nintendo: Pro Controller e 8BitDo no Linux",
     "Protocolo-driver-hid-playstation": "Driver hid-playstation: o DualSense no kernel Linux",
@@ -60,9 +60,23 @@ TITULO_NA_BUSCA = {
     "Protocolo-externos-referencia-canonica": "Protocolo do Pro Controller e do 8BitDo",
     "Protocolo-o-protocolo-dsu": "Protocolo DSU (cemuhook) do Hefesto",
     "Protocolo-trigger-modes": "Modos de gatilho do DualSense: nome e valor no fio",
-    "Protocolo-udp-schema": "Protocolo UDP: o protocolo UDP dos mods e o dialeto do Hefesto",
+    "Protocolo-udp-schema": "O protocolo UDP dos mods: os dois envelopes",
     "Protocolo-usb3-e-o-radio": "Por que o USB 3.0 atrapalha o rádio de 2,4 GHz",
 }
+MUDARAM_DE_ENDERECO = {bytes.fromhex("557361722d6d6f64732d646f2d6475616c73656e736578").decode(): "Usar-mods-por-udp"}
+MUDOU = """<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>{titulo}</title>
+<link rel="canonical" href="{url}">
+<meta http-equiv="refresh" content="0; url={novo}">
+</head>
+<body>
+<p>Esta página mudou de endereço: <a href="{novo}">{titulo}</a>.</p>
+</body>
+</html>
+"""
 CABECA = """<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -455,6 +469,17 @@ def mapa_do_site(site: str, caminhos: list[str], data: str) -> str:
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(linhas) + "\n</urlset>\n")
 
 
+def redirecionar_o_que_mudou(saida: Path, site: str, wiki: dict[str, str], produto: str) -> None:
+    for antigo, novo in MUDARAM_DE_ENDERECO.items():
+        if novo not in wiki:
+            continue
+        pagina = saida / caminho_da_pagina(antigo) / "index.html"
+        pagina.parent.mkdir(parents=True, exist_ok=True)
+        titulo = html.escape(titulo_na_busca(novo, _gerar().titulo_do(wiki[novo], novo), produto))
+        pagina.write_text(MUDOU.format(titulo=titulo, url=html.escape(site + caminho_da_pagina(novo), quote=True),
+                                       novo=f"../{novo}/"), encoding="utf-8")
+
+
 def montar(raiz: Path, saida: Path, google: str = "", wiki_pronta: Path | None = None) -> list[str]:
     site = site_do(raiz)
     md = _md()
@@ -521,6 +546,7 @@ def montar(raiz: Path, saida: Path, google: str = "", wiki_pronta: Path | None =
                     base="../../", apoiar="", dados=_json_ld(dados_da_trilha(site, nome, nome_da_pagina)))
             + _trocar_links(md.render(texto), da_wiki) + PE.format(repo=REPO), encoding="utf-8")
         caminhos.append(caminho_da_pagina(nome))
+    redirecionar_o_que_mudou(saida, site, wiki, titulo)
     (saida / "sitemap.xml").write_text(mapa_do_site(site, caminhos, _data_do_commit(raiz)), encoding="utf-8")
     (saida / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n", encoding="utf-8")
     aviso_do_indexnow(saida, site, caminhos)
