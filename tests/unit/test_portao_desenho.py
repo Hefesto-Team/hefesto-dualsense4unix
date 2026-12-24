@@ -22,6 +22,7 @@ from xml.etree import ElementTree as ET
 import pytest
 
 from tests.conftest import exigir_gi_real, recolhe_a_pagina
+from tests.unit.apoio_a_conexoes_cabe_na_tela import LER_O_VERMELHO
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.core.nomes_dos_botoes import PECA_DO_BOTAO
 from hefesto_dualsense4unix.integrations import cor_do_plastico
@@ -1227,58 +1228,8 @@ def test_o_led_do_jogador_se_le_no_tema_e_a_barra_de_luz_segue_a_propria_cor(tel
                 f"a barra de luz deixou a própria cor ({barra['hex']}) e pinta {cor}: o LED e a barra são peças diferentes")
 
 
-NENHUM_BOTAO_E_VERMELHO = "S3-OS-BOTOES-SEM-VERMELHO-23-12"
-LER_O_VERMELHO_DOS_BOTOES = r"""(function(){
-  var BOTOES = 'button, .btn, .btn-conf, .tn-x, a[data-gesto], summary, [role="button"], input[type="button"]';
-  var PROPS = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color'];
-  var ESTADO = /:(hover|focus-visible|focus-within|focus|active|checked|disabled|link|visited)|::?(before|after)/g;
-  function vermelho(cor){
-    var m = /^rgba?\(([^)]+)\)/.exec(cor); if(!m) return false;
-    var n = m[1].split(/[ ,\/]+/).map(Number), r = n[0]/255, g = n[1]/255, b = n[2]/255;
-    if(n.length > 3 && n[3] === 0) return false;
-    var alto = Math.max(r, g, b), baixo = Math.min(r, g, b), d = alto - baixo, l = (alto + baixo)/2;
-    if(!d) return false;
-    var h = alto === r ? ((g - b)/d + 6) % 6 : alto === g ? (b - r)/d + 2 : (r - g)/d + 4;
-    return (h*60 <= 15 || h*60 >= 345) && d/(1 - Math.abs(2*l - 1)) > 0.5;
-  }
-  function daCor(el, valor){
-    var p = document.createElement('i'); p.style.color = valor; el.appendChild(p);
-    var c = getComputedStyle(p).color; p.remove(); return c;
-  }
-  function doPlastico(el, cor){ return daCor(el, 'var(--plastico, transparent)') === cor; }
-  var botoes = Array.from(document.querySelectorAll(BOTOES)).filter(function(b){ return !b.matches('.guia .tom'); }), acesos = [], regras = [];
-  botoes.forEach(function(b){
-    [null, '::before', '::after'].forEach(function(p){
-      var s = getComputedStyle(b, p); if(p && s.content === 'none') return;
-      PROPS.forEach(function(x){ var c = s.getPropertyValue(x);
-        if(/^border/.test(x) && parseFloat(s.getPropertyValue(x.replace('color', 'width'))) === 0) return;
-        if(vermelho(c) && !doPlastico(b, c)) acesos.push((b.className || b.tagName) + (p || '') + ' ' + x + ' ' + c); }); });
-  });
-  function dono(seletor){
-    var fim = seletor.trim().split(/[\s>+~]+(?![^(\[]*[)\]])/).pop().replace(ESTADO, '').replace(/:not\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '');
-    fim = fim.replace(/\.[\w-]+/g, function(c){ return document.querySelector(c) ? c : ''; }) || '*';
-    if(fim === '*') return null;
-    try { return botoes.find(function(b){ return b.matches(fim); }) || (/^button\b|\.btn/.test(seletor) ? botoes[0] : null); }
-    catch(e){ return null; }
-  }
-  function varrer(lista){ Array.from(lista).forEach(function(r){
-    if(r.cssRules && !r.selectorText) return varrer(r.cssRules);
-    if(!r.selectorText) return;
-    r.selectorText.split(/,(?![^(]*\))/).forEach(function(s){
-      var b = dono(s); if(!b) return;
-      ['color', 'background-color', 'border-color', 'border-top-color', 'background', 'border'].forEach(function(x){
-        var v = r.style.getPropertyValue(x); if(!v || v.indexOf('--plastico') >= 0) return;
-        (v.match(/var\([^()]*(?:\([^()]*\))?[^()]*\)|rgba?\([^)]*\)|#[0-9a-f]{3,8}\b|\b(?:red|crimson|firebrick|darkred)\b/gi) || []).forEach(function(c){
-          if(vermelho(daCor(b, c))) regras.push(s.trim() + ' ' + x + ':' + c); }); }); }); }); }
-  Array.from(document.styleSheets).forEach(function(f){ varrer(f.cssRules); });
-  return JSON.stringify({botoes: botoes.length, acesos: Array.from(new Set(acesos)), regras: Array.from(new Set(regras))});
-})()"""
-
-
 @pytest.mark.parametrize("tema", ["escuro", "claro"])
 @pytest.mark.parametrize("tela", sorted(p.name for p in onde.PUBLICADO.glob("*.html")))
 def test_nenhum_botao_de_nenhuma_aba_e_vermelho(tela, tema):
-    lido = _no_webkit(tela, [LER_O_VERMELHO_DOS_BOTOES], tema)[0]
-    assert lido["botoes"], f"{tela} sem botão: a régua mediria o vazio"
-    assert lido["acesos"] == [] and lido["regras"] == [], (
-        f"botão vermelho em {tela} no {tema} ({NENHUM_BOTAO_E_VERMELHO}): {lido}")
+    lido = _no_webkit(tela, [LER_O_VERMELHO], tema)[0]
+    assert lido["botoes"] and not lido["vermelhos"], f"{tela} no {tema}: {lido}"
