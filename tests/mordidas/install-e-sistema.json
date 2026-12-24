@@ -154,6 +154,34 @@
    ]
   },
   {
+   "o_que": "a venv que nasce aberta a todo o Python do sistema é acusada",
+   "arquivo": "scripts/lib/saude_da_venv.sh",
+   "de": "    \"${python}\" -m venv ${copias[@]+\"${copias[@]}\"} \"${venv}\" || return 1",
+   "para": "    \"${python}\" -m venv --system-site-packages ${copias[@]+\"${copias[@]}\"} \"${venv}\" || return 1",
+   "antigos": []
+  },
+  {
+   "o_que": "a venv velha, aberta ao sistema, é recriada e trava as versões",
+   "arquivo": "install.sh",
+   "de": " || venv_aberta_ao_sistema \"${VENV_DIR}\")\"; then",
+   "para": ")\"; then",
+   "antigos": []
+  },
+  {
+   "o_que": "o lançador da janela nasce com o interpretador na primeira linha",
+   "arquivo": "install.sh",
+   "de": "    por_o_executavel \"${LAUNCHER}\" <<LAUNCH\n#!/usr/bin/env bash\n",
+   "para": "    por_o_executavel \"${LAUNCHER}\" <<LAUNCH\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o executável escrito direto no caminho final, sem o .novo e o mv, é acusado",
+   "arquivo": "install.sh",
+   "de": "    por_o_executavel \"${LAUNCH_WRAPPER_TARGET}\" \"${LAUNCH_WRAPPER_SRC}\"",
+   "para": "    install -Dm755 \"${LAUNCH_WRAPPER_SRC}\" \"${LAUNCH_WRAPPER_TARGET}\"",
+   "antigos": []
+  },
+  {
    "o_que": "o doctor nomeia o contrato de fora que não responde",
    "arquivo": "src/hefesto_dualsense4unix/integrations/contratos_de_fora.py",
    "de": "        if r.estado == OK:\n",
