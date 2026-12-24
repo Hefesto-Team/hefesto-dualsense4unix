@@ -234,6 +234,16 @@
       "de": " or AVISO_LEGAL.search(d.value.value)",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "um módulo novo abre processo por conta própria, sem dono na catraca",
+      "arquivo": "src/hefesto_dualsense4unix/utils/xdg_paths.py",
+      "de": "import stat\n",
+      "para": "import stat\nimport subprocess\n\n\ndef _abre_sem_dono():\n    return subprocess.run([\"true\"], check=False)\n\n\n",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_processo.py::test_nenhum_modulo_novo_abre_processo_por_conta_propria"
+      ]
     }
   ],
   "nao_mordem": [],
