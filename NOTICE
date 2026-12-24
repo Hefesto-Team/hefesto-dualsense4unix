@@ -250,11 +250,12 @@ Fontes tipográficas e glifos
 
 ---
 
-CRÉDITOS: QUEM MAPEOU O CONTROLE
-================================
+CRÉDITOS: QUEM ABRIU O CAMINHO
+==============================
 
-O Hefesto conversa com os controles porque outras pessoas descobriram como eles
-funcionam e publicaram o que aprenderam. O mérito é delas. Obrigado.
+O Hefesto existe porque outras pessoas descobriram como os controles funcionam,
+fizeram o Bluetooth, o som e os jogos andarem no Linux e publicaram o que
+aprenderam. O mérito é delas. Obrigado.
 
 Vibração fina, alto-falante e microfone pelo Bluetooth
 ------------------------------------------------------
@@ -336,14 +337,48 @@ Toque e movimento nos emuladores (DSU)
     https://github.com/dolphin-emu/dolphin e
     https://github.com/cemu-project/Cemu
 
+Bluetooth e som no Linux
+------------------------
+
+  - BlueZ (GPL-2.0-or-later, com bibliotecas em LGPL-2.1-or-later): a conversa
+    do Linux com o controle pelo Bluetooth. https://github.com/bluez/bluez
+  - PipeWire (MIT) e WirePlumber (MIT): o som do controle e a escolha da saída.
+    https://gitlab.freedesktop.org/pipewire/pipewire e
+    https://gitlab.freedesktop.org/pipewire/wireplumber
+  - libopus, da Xiph.Org (BSD-3-Clause), com o codec `Opus`: o som que o controle
+    ouve e manda pelo Bluetooth. https://github.com/xiph/opus
+  - xdg-desktop-portal-cosmic (GPL-3.0) e cosmic-protocols (MIT), do System76: o
+    portal do COSMIC. https://github.com/pop-os/xdg-desktop-portal-cosmic e
+    https://github.com/pop-os/cosmic-protocols
+  - os autores dos módulos do Linux (GPL-2.0), que levam o controle, o Bluetooth
+    e o som até o sistema: https://github.com/torvalds/linux
+
+Do BlueZ, do PipeWire, do WirePlumber e do cosmic-protocols, o Hefesto leva só
+os patches e a receita, em assets/*-backport/.
+
 Jogos
 -----
 
-  - Proton, da Valve, e Proton-GE, de GloriousEggroll: o caminho do jogo de
-    Windows até o controle. https://github.com/ValveSoftware/Proton e
+  - Wine (LGPL-2.1-or-later): os jogos de Windows no Linux, com o controle
+    dentro deles. https://gitlab.winehq.org/wine/wine
+  - Proton, da Valve (BSD-3-Clause, e cada parte com a própria licença): o
+    caminho do jogo da Steam até o controle.
+    https://github.com/ValveSoftware/Proton
+  - Proton-GE, de GloriousEggroll (BSD-3-Clause, e cada parte com a própria
+    licença): a versão do Proton que o Hefesto baixa e fixa.
     https://github.com/GloriousEggroll/proton-ge-custom
-  - Steamworks SDK, da Valve, no espelho de rlabrecque: os modos oficiais dos
-    gatilhos. https://github.com/rlabrecque/SteamworksSDK
+  - DXVK, de doitsujin (Zlib), e VKD3D-Proton, de HansKristian-Work (LGPL-2.1):
+    a imagem dos jogos, dentro do Proton. https://github.com/doitsujin/dxvk e
+    https://github.com/HansKristian-Work/vkd3d-proton
+  - umu-launcher, da Open Wine Components (GPL-3.0): o Proton para o jogo de
+    fora da Steam. https://github.com/Open-Wine-Components/umu-launcher
+  - Heroic (GPL-3.0) e Lutris (GPL-3.0): as bibliotecas de jogos que o Hefesto
+    lê. https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher e
+    https://github.com/lutris/lutris
+  - MangoHud, de flightlessmango (MIT): os números do jogo na tela.
+    https://github.com/flightlessmango/MangoHud
+  - a documentação pública do Steam Input, da Valve: os modos dos gatilhos.
+    https://partner.steamgames.com/doc/api/isteaminput
   - dualsense-games-compat-check, de ClearlyClaire (sem licença declarada): o
     que os jogos pedem ao controle.
     https://github.com/ClearlyClaire/dualsense-games-compat-check

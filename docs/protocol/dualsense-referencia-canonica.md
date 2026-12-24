@@ -66,7 +66,7 @@ escada `0x31`-`0x39` os escreve:
 | apelido | é o mesmo que |
 |---|---|
 | **MEDIDO NO APARELHO** | **MEDIDO AQUI** — o que se viu no plástico, ou o que o `btmon` capturou no fio |
-| **LIDO NO FONTE** | **FONTE DO MÓDULO** quando a fonte é o driver desta árvore; **ALTA** quando é o header da Sony |
+| **LIDO NO FONTE** | **FONTE DO MÓDULO** quando a fonte é o driver desta árvore; **ALTA** quando é documentação pública |
 
 E a regra que a origina: **medir contra a ferramenta errada produz um resultado
 convincente e falso.** Em 01/08 mediu-se o gamepad virtual contra a `libSDL2`
@@ -95,22 +95,27 @@ desce.
 
 ## 1. De onde vem a documentação da Sony
 
-**O SDK do PS5 (`libpad` / `ScePad`) é fechado, sob NDA.** O acesso passa por
+**O kit de desenvolvimento do PS5 é fechado, sob acordo de sigilo.** O acesso passa por
 PlayStation Partners → GDPA → DevNet. Nada dele é público, e não adianta
 procurar.
 
 **Duas partes são públicas, e são o alicerce deste documento:**
 
-### 1.1. Os sete modos do gatilho no Steam Input — ALTA
+### 1.1. Os sete modos do gatilho na documentação do Steam Input — ALTA
 
-O Steam Input, da Valve, entrega o efeito de gatilho ao DualSense.
+O Steam Input, da Valve, entrega o efeito de gatilho ao DualSense, e a chamada está na documentação pública:
+<https://partner.steamgames.com/doc/api/isteaminput>. As faixas saem do estudo de Nielk1, publicado sob a licença MIT:
+<https://gist.github.com/Nielk1/6d54cc2c00d2201ccb8c2720ad7538db>.
 
-Os sete modos do gatilho são desligado, resistência, arma, vibração, resistência por posição, rampa e vibração por posição.
-
-O arquivo de origem não é copiado para cá.
-
-Fonte, fixada no commit (o repositório não publica tag, e o ramo padrão anda):
-`https://github.com/rlabrecque/SteamworksSDK/blob/df2baabf574a738ef1ea90a7e89339107fc0a279/public/steam/isteamdualsense.h`
+| modo | o que faz | parâmetros e faixas |
+|---|---|---|
+| desligado | o gatilho fica solto | nenhum |
+| resistência | pesa a partir de um ponto do curso | posição 0 a 9; força 0 a 8 |
+| arma | pesa entre dois pontos e solta de uma vez | início 2 a 7; fim depois do início; força 0 a 8 |
+| vibração | treme a partir de um ponto | posição 0 a 9; amplitude 0 a 8; frequência 0 a 255 Hz |
+| resistência por posição | uma força para cada trecho do curso | dez forças, de 0 a 8 |
+| rampa | a força muda de um ponto a outro | início; fim; força inicial 1 a 8; força final 1 a 8 |
+| vibração por posição | uma amplitude para cada trecho do curso | frequência 0 a 255 Hz; dez amplitudes, de 0 a 8 |
 
 ### 1.2. O driver `hid-playstation` — escrito por um funcionário da Sony — ALTA
 
@@ -517,32 +522,31 @@ O caso de referência: em Zelda Skyward Sword, o alto-falante do controle faz os
 da espada, enquanto a TV toca o som normal do jogo.
 
 **No PS5** o jogo abre uma **porta de áudio dedicada** ao alto-falante do pad,
-paralela à saída principal. Não é mixagem: são portas diferentes. O SDK é fechado
-(NDA), mas três reimplementações abertas da `sceAudioOut` concordam no
-identificador (lidas em 12/10/2026; nenhuma declara de onde tirou os números, e
-a concordância entre as reimplementações não prova independência, por isso não sobe o grau):
+paralela à saída principal. Não é mixagem: são portas diferentes. O kit do
+console é fechado, mas três reimplementações abertas concordam no número (lidas
+em 12/10/2026: `boykopovar/AnyPS5@d592d54e11`, `shadps4-emu/shadPS4@e0a46675` e
+`KytyPS5/KytyPS5@df5b9b92`). Nenhuma declara de onde tirou os números, e a
+concordância não prova independência, por isso não sobe o grau:
 
-| o quê | valor | grau | fonte |
-|---|---|---|---|
-| porta do alto-falante do controle | `PADSPK = 4` | **MÉDIA** (fontes que concordam, origem não declarada) | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut.cpp:24`; `shadps4-emu/shadPS4@e0a46675:audioout.h:52` (API do PS4); `KytyPS5/KytyPS5@df5b9b92:src/libs/audio.cpp:25-32` |
-| porta da vibração | `VIBRATION = 10` | **MÉDIA**, idem | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut.cpp:25`; `KytyPS5/KytyPS5@df5b9b92:src/libs/audio.cpp:25-32` |
-| API nova do PS5 (`AudioOut2`): alto-falante e vibração | `0x3` e `0x6` | **BAIXA** (fonte única) | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.hpp:6-7` |
-| canais de cada uma dessas portas | 1 **ou 2** | **BAIXA**: o fonte aceita os dois; que o PS5 aceite estéreo é SUPOSTO | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.cpp:9-10` |
-| volume padrão do alto-falante | 11626 de 32768 (−9 dB), ajustável por `sceAudioOutSetMixLevelPadSpk` | **MÉDIA** no PS4 (`shadps4-emu/shadPS4@e0a46675:audioout.h:23`, comentário «default -9db»), **BAIXA** no PS5 (a AnyPS5 é a única) | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut.cpp:31` |
+| o quê | valor | grau |
+|---|---|---|
+| porta do alto-falante do controle | 4 | **MÉDIA**: as três concordam, origem não declarada |
+| porta da vibração | 10 | **MÉDIA**: AnyPS5 e KytyPS5 |
+| as mesmas duas portas, na interface nova do PS5 | `0x3` e `0x6` | **BAIXA**: só a AnyPS5 |
+| canais de cada uma | 1 **ou 2** | **BAIXA**: a AnyPS5 aceita os dois; que o PS5 aceite estéreo é SUPOSTO |
+| volume padrão do alto-falante | 11626 de 32768 (−9 dB), ajustável pelo jogo | **MÉDIA** no PS4 (shadPS4), **BAIXA** no PS5 (só a AnyPS5) |
 
 O Hefesto não usa nenhum desses números: sob Proton o jogo acha o alto-falante
 pelo dispositivo de áudio do controle (seção «Como um jogo endereça esse
 canal»), e o `0x3` do `OUTPUT_PATH_SEL` abaixo é outra coisa, um campo do report.
 
 **Com o microfone do controle aberto, o PS5 enfraquece a vibração e o gatilho.**
-**MÉDIA.** O nome da função `scePadSetVibrationTriggerEffectWeakWhileEmbeddedMicInUse`
-está na tabela de exportação da AnyPS5
-(`boykopovar/AnyPS5@d592d54e11:core/libs/prx/libScePad/Export.cpp:260-263`, um
-stub que não faz nada), e a imprensa descreve o comportamento: ligado o
-microfone, o sistema força «Fraco» na vibração e no gatilho
+**MÉDIA.** A imprensa descreve: ligado o microfone, o sistema força «Fraco» na
+vibração e no gatilho
 (<https://www.laptopmag.com/news/ps5-dualsense-mic-weakens-adaptive-triggers-heres-how-to-turn-it-off>).
-Nenhum documento da Sony. **Se o Hefesto deve imitar isso NÃO está decidido**;
-pesa porque o único microfone de quem joga no PC pode ser o do DualSense.
+A AnyPS5 tem uma opção de jogo para o mesmo caso, que lá não faz nada. Nenhum
+documento da Sony. **Se o Hefesto deve imitar isso NÃO está decidido**; pesa
+porque o único microfone de quem joga no PC pode ser o do DualSense.
 
 **No hardware, a rota é um campo do report**, e está documentada — ALTA:
 
@@ -1233,19 +1237,15 @@ taxa declarada sente a escala errada. Trocar a máscara do pad não é desta med
 `core/physical_report_reader.py`.
 
 **O touchpad que a biblioteca do PS5 declara ao jogo não é o do fio — BAIXA.**
-A API devolve outra faixa: 1920×943 na AnyPS5
-(`boykopovar/AnyPS5@d592d54e11:core/libs/prx/libScePad/Export.cpp:78-80`) ou
-1920×950 no shadPS4 (`shadps4-emu/shadPS4@e0a46675:pad.cpp:144-146`, API do PS4). As
-duas discordam e nenhuma diz de onde veio. O 1920×1080 do HID acima continua
-certo, e o pad virtual do Hefesto é HID: não muda.
+O jogo recebe outra faixa: 1920×943 na AnyPS5 (`boykopovar/AnyPS5@d592d54e11`)
+ou 1920×950 no shadPS4 (`shadps4-emu/shadPS4@e0a46675`, do PS4). As duas
+discordam e nenhuma diz de onde veio. O 1920×1080 do HID acima continua certo, e
+o pad virtual do Hefesto é HID: não muda.
 
 **A biblioteca entrega a orientação pronta, e o jogo liga a correção — BAIXA.**
-Os nomes `scePadSetTiltCorrectionState` (correção pela gravidade) e
-`scePadSetAngularVelocityDeadbandState` (zona morta do giroscópio) estão na
-tabela de exportação da AnyPS5
-(`boykopovar/AnyPS5@d592d54e11:core/libs/prx/libScePad/Export.cpp:202-225`),
-ligáveis por jogo. Os valores do PS5 não aparecem em fonte nenhuma: o filtro que
-a AnyPS5 usa é invento do próprio projeto.
+A correção pela gravidade e a zona morta do giroscópio são opções que cada jogo
+liga, pela AnyPS5 (`boykopovar/AnyPS5@d592d54e11`). Os valores do PS5 não
+aparecem em fonte nenhuma: o filtro que a AnyPS5 usa é invento do próprio projeto.
 
 **Lightbar — ALTA.** `lightbar_setup` bit1 é literalmente o **fade out**
 (confirma a armadilha do keepalive da barra de luz, já conhecida no Hefesto). `led_brightness`
@@ -1693,7 +1693,7 @@ Daí as duas regras, e nenhuma das regras é opcional:
 serial saindo dos dois. **Quem descobriu foi o `dualshock-tools`**, com a detecção
 de cor de romek77: vêm de lá o pedido, o lugar da cor no serial e a tabela dos
 códigos. O `dualsense-ts` e o Senshi publicaram o mesmo caminho em outras
-linguagens. Os endereços estão no §9, e o crédito, no `NOTICE`.
+linguagens. Os endereços e o crédito estão no `NOTICE`.
 
 O colorway de fábrica está no **serial impresso na traseira**, de 17 caracteres,
 nos **caracteres 5 e 6** (índices 4 e 5). O serial não é campo de leitura livre:
@@ -1883,8 +1883,8 @@ apodrece sozinha. Quem acrescentar fonte aqui fixa também.
   Proveniência, `sha256` e a lista de patches em
   `assets/dkms/hid-playstation/patch/BASELINE`; o vanilla veio de
   `https://raw.githubusercontent.com/pop-os/linux/3af2f9de43174ce5063110f94b7b01226499ba13/drivers/hid/hid-playstation.c`
-- `isteamdualsense.h` (header da Sony no Steamworks SDK), fixado no commit —
-  `https://github.com/rlabrecque/SteamworksSDK/blob/df2baabf574a738ef1ea90a7e89339107fc0a279/public/steam/isteamdualsense.h`
+- Steam Input, documentação pública da Valve —
+  `https://partner.steamgames.com/doc/api/isteaminput`
 - `hid-playstation.c` (kernel mainline, autor da SIE), fixado na tag `v7.0` —
   `https://github.com/torvalds/linux/blob/v7.0/drivers/hid/hid-playstation.c`
 - Série de patches e cover letters na `linux-input` —
@@ -1897,32 +1897,13 @@ apodrece sozinha. Quem acrescentar fonte aqui fixa também.
 **Engenharia reversa de comunidade (boa, não oficial)**
 - Gist do Nielk1 (o mais completo sobre gatilhos) —
   `https://gist.github.com/Nielk1/6d54cc2c00d2201ccb8c2720ad7538db`
-- pydualsense (os nomes dos modos de gatilho e a biblioteca que o produto usa) —
-  `https://github.com/flok/pydualsense/tree/01445f5ed6ba23ca83bc2893a2260d69122a73e9`
-- `dualsensectl` — `https://github.com/nowrep/dualsensectl/tree/d3ae2fa272e1bf9a5c08a0ded3f374b40f7c73ac`
+- `dualsensectl` — `https://github.com/nowrep/dualsensectl`
 - Game Controller Collective Wiki —
   `https://controllers.fandom.com/wiki/Sony_DualSense/Data_Structures`
 - `SDL_hidapi_ps5.c`, fixado na tag `release-3.4.14` —
   `https://github.com/libsdl-org/SDL/blob/release-3.4.14/src/joystick/hidapi/SDL_hidapi_ps5.c`
-- nondebug (os descritores e a calibração que abre o modo completo) —
-  `https://github.com/nondebug/dualsense/tree/02338358b6b4be2d64dbf661ae2a47842156cfcf`
-- DualSense-Windows (as luzes de jogador e a resposta do gatilho na entrada) —
-  `https://github.com/Ohjurot/DualSense-Windows/tree/a78fbab1fbc021115f37d297f4eb3bf393d633d6`
-- Special K (o ajuste da força dos motores) —
-  `https://github.com/SpecialKO/SpecialK/tree/5e0c979e5a2a3d6168114cb5b6a531faffedf338`
-- SAxense (haptics por BT) — `https://github.com/egormanga/SAxense/tree/6fd1648e0b2168bfe270f26b766fc897562091ab`
-- DS5Dongle (mic por BT, fonte canônica) —
-  `https://github.com/awalol/DS5Dongle/tree/17385f8beeef17129f0b39d9e5fc2195ea89b322`
-- dualsense-bt-haptics (o alto-falante no `0x35`) —
-  `https://github.com/awalol/dualsense-bt-haptics/tree/7ed4950197d342d17f14081188f61d4fbe0faa03`
-- Senshi (dois quadros no `0x39`; a cor do plástico) —
-  `https://github.com/TechAntohere/Senshi/tree/1de83a58f5ea29d12d06c2a38d4d7641090d49ff`
-- dualsense-neo (a cadência do som) —
-  `https://github.com/forgerpl/dualsense-neo/tree/8af78981115167affec777a134070fce7e90ab3d`
-- dualshock-tools (a cor do plástico) —
-  `https://github.com/dualshock-tools/dualshock-tools.github.io/tree/f957fccbd37ae508e2c5f7fbf272f26811a131ed`
-- dualsense-ts (a cor do plástico, implementação independente) —
-  `https://github.com/nsfm/dualsense-ts/tree/57cff8abb1bde39957bf836423e37028e3fb001f`
+- SAxense (haptics por BT) — `https://github.com/egormanga/SAxense`
+- DS5Dongle (mic por BT, fonte canônica) — `https://github.com/awalol/DS5Dongle`
 
 **Caminho do jogo**
 - Proton, DualSense advanced features —

@@ -31,6 +31,20 @@
       "de": "https://github.com/egormanga/SAxense e ",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "o nome agradecido no README sem endereço ou licença no NOTICE é acusado",
+      "arquivo": "scripts/check_o_arquivo_citado_existe.py",
+      "de": "if \"https://\" in item and LICENCA.search(item)]",
+      "para": "if True]",
+      "antigos": []
+    },
+    {
+      "o_que": "o conferidor cobra do NOTICE os nomes que o README agradece",
+      "arquivo": "NOTICE",
+      "de": "com o codec `Opus`",
+      "para": "com o codec",
+      "antigos": []
     }
   ],
   "nao_mordem": []

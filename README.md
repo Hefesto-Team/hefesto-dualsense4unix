@@ -81,7 +81,7 @@ de tema, e a que você remover não volta.
 | [hefesto-mod-azahar](https://github.com/Hefesto-Team/hefesto-mod-azahar) | o Azahar (Nintendo 3DS) |
 | [hefesto-mod-kytyps5](https://github.com/Hefesto-Team/hefesto-mod-kytyps5) | o KytyPS5 (PlayStation 5) |
 
-Nenhuma é afiliada às donas das marcas. Emulador é para o jogo que você comprou e copiou do seu console.
+Emulador é para o jogo que você comprou e copiou do seu console.
 
 ## Limitações
 
@@ -119,9 +119,14 @@ Feito por [Vitória Maria](https://github.com/vitoriamariadb), [André Farias](h
 
 ## Quem abriu o caminho
 
-O Hefesto existe porque outras pessoas descobriram antes como o controle funciona e publicaram: Sdore (SAxense), awalol
-(DS5Dongle), Nielk1, the_al e romek77 (dualshock-tools), nowrep (dualsensectl), Florian K. (pydualsense), dekuNukem, a
-Game Controller Collective Wiki e os autores dos módulos do Linux. Obrigado. A lista completa está no [NOTICE](NOTICE).
+O Hefesto existe porque outras pessoas fizeram antes a parte mais difícil e publicaram. Obrigado.
+
+- O controle, o som e a vibração pelo Bluetooth: Sdore (SAxense), awalol (DS5Dongle), TechAntohere (Senshi), Nielk1, the_al e romek77
+  (dualshock-tools), nowrep (dualsensectl), Florian K. (pydualsense), dekuNukem e a Game Controller Collective Wiki.
+- O Bluetooth e o som no Linux: BlueZ, PipeWire, WirePlumber, Opus e os autores dos módulos do Linux. <!-- ia-artifact:manter -->
+- Os jogos: Wine, Proton, Proton-GE (GloriousEggroll), DXVK, VKD3D-Proton, umu e SDL.
+
+A lista completa está no [NOTICE](NOTICE).
 
 ## Licença
 

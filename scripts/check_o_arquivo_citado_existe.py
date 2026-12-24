@@ -31,6 +31,11 @@ FONTE_EXTERNA = re.compile(
     r"(?:(?:raw\.githubusercontent|(?:api\.|gist\.|www\.)?github)\.com/(?:repos/)?([\w-]+/[\w.-]+)"
     r"|(?<![\w./-])([\w-]+/[\w.-]+)@[0-9a-f]{7,40}\b|\b([\w-]+\.fandom\.com)/)")
 DA_CASA = "Hefesto-Team/"
+AGRADECIMENTO = re.compile(r"^## Quem abriu o caminho\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+CREDITOS = re.compile(r"^CRÉDITOS: .*?(?=^MATERIAL )", re.MULTILINE | re.DOTALL)
+ITEM = re.compile(r"^ *- (.*?)(?=^ *- |^\s*$|\Z)", re.MULTILINE | re.DOTALL)
+ENTRE_NOMES = re.compile(r"[(),]|\s+e\s+|\.\s*$")
+LICENCA = re.compile(r"\b(?:[AL]?GPL|MPL|MIT|BSD|Apache|Zlib|CC BY|Unlicense)|licença")
 PROVA_DE_TESTE = re.compile(r"^tests/(?:[^/]+/)*test_[^/]+\.py$")
 
 
@@ -80,6 +85,18 @@ def fontes_sem_credito(textos: dict[str, str], creditos: str) -> list[str]:
     return ruins
 
 
+def nomes_do_readme_sem_credito(readme: str, notice: str) -> list[str]:
+    agradecimento, creditos = AGRADECIMENTO.search(re.sub(r"<!--.*?-->", "", readme)), CREDITOS.search(notice)
+    if agradecimento is None or creditos is None:
+        return ["README.md: falta «Quem abriu o caminho», ou faltam os créditos do NOTICE"]
+    completos = [re.sub(r"https://\S+", "", item) for item in (" ".join(i.split()) for i in ITEM.findall(creditos.group(0)))
+                 if "https://" in item and LICENCA.search(item)]
+    nomes = [re.sub(r"^[ao] ", "", nome.strip()) for item in ITEM.findall(agradecimento.group(1))
+             for nome in ENTRE_NOMES.split(" ".join(item.split()).partition(": ")[2]) if nome.strip()]
+    return [f"README.md: {nome} não está no NOTICE com endereço e licença" for nome in nomes
+            if not any(re.search(rf"(?<!\w){re.escape(nome)}(?!\w)", item, re.IGNORECASE) for item in completos)]
+
+
 def paridade_sem_prova(texto_do_csv: str, existentes: frozenset[str],
                        ler: Callable[[str], str] = lambda nome: (RAIZ / nome).read_text(encoding="utf-8"),
                        teto: int | None = None) -> list[str]:
@@ -120,7 +137,9 @@ def main() -> int:
     ruins = achados(textos, existentes, testes)
     citam = {nome: (RAIZ / nome).read_text(encoding="utf-8") for nome in existentes
              if nome.startswith(FONTES_CITADAS_EM) and nome.endswith(TEXTO_QUE_CITA) and (RAIZ / nome).is_file()}
-    ruins += fontes_sem_credito(citam, (RAIZ / "NOTICE").read_text(encoding="utf-8"))
+    notice = (RAIZ / "NOTICE").read_text(encoding="utf-8")
+    ruins += fontes_sem_credito(citam, notice)
+    ruins += nomes_do_readme_sem_credito((RAIZ / "README.md").read_text(encoding="utf-8"), notice)
     ruins += fora_do_mapa(textos.get(MAPA, ""), existentes)
     ruins += paridade_sem_prova((RAIZ / MAPA_DOS_CONTROLES).read_text(encoding="utf-8"), existentes)
     print("\n".join(ruins))

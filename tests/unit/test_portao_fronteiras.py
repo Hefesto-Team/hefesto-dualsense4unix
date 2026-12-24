@@ -274,10 +274,15 @@ def test_um_botao_sem_dono_devolve_none(pac):
 CONFERIDOR = RAIZ.parents[1] / "scripts" / "check_o_arquivo_citado_existe.py"
 
 
-def test_a_fonte_externa_citada_sem_credito_no_notice_e_acusada():
+def _o_conferidor():
     molde = importlib.util.spec_from_file_location("check_o_arquivo_citado_existe", CONFERIDOR)
     conferidor = importlib.util.module_from_spec(molde)
     molde.loader.exec_module(conferidor)
+    return conferidor
+
+
+def test_a_fonte_externa_citada_sem_credito_no_notice_e_acusada():
+    conferidor = _o_conferidor()
     textos = {
         "docs/protocol/som.md": "O som é o de `https://github.com/fulana/som-do-controle/blob/main/a.c`.\n",
         "src/pacote/servico.py": 'F = "beltrano/gatilho@0a1b2c3 a.c:12"\nG = "https://gist.github.com/ciclana/ab12"\n'
@@ -292,7 +297,22 @@ def test_a_fonte_externa_citada_sem_credito_no_notice_e_acusada():
         )]
 
 
+def test_o_nome_agradecido_no_readme_sem_endereco_ou_licenca_no_notice_e_acusado():
+    conferidor = _o_conferidor()
+    readme = ("## Quem abriu o caminho\n\nObrigado.\n\n- O som: Fulana (som-um), beltrano e\n  a Wiki de Teste.\n"
+              "- Os jogos: ciclano e tocador.\n\nA lista está no NOTICE.\n\n## Licença\n")
+    notice = ("CRÉDITOS: TESTE\n\n  - som-um, de Fulana (MIT): o som.\n    https://exemplo.org/som\n"
+              "  - Wiki de Teste, de Beltrano (CC BY-SA): https://exemplo.org/wiki\n{}\nMATERIAL DE FORA\n")
+    jogos = "  - tocador-de-jogos (GPL-3.0): {}\n  - ciclano{}: https://exemplo.org/c\n"
+    assert conferidor.nomes_do_readme_sem_credito(
+        readme, notice.format(jogos.format("https://exemplo.org/t", " (sem licença declarada)"))) == []
+    assert conferidor.nomes_do_readme_sem_credito(readme, notice.format(jogos.format("o jogo", ""))) == [
+        f"README.md: {nome} não está no NOTICE com endereço e licença" for nome in ("ciclano", "tocador")]
+    assert conferidor.nomes_do_readme_sem_credito("", notice) == [
+        "README.md: falta «Quem abriu o caminho», ou faltam os créditos do NOTICE"]
+
+
 def test_o_notice_credita_toda_fonte_que_o_codigo_e_o_protocolo_citam():
     saida = subprocess.run([sys.executable, str(CONFERIDOR)], capture_output=True, text=True, check=False)
-    assert "não está nos créditos do NOTICE" not in saida.stdout, saida.stdout[-2000:]
+    assert "NOTICE" not in saida.stdout, saida.stdout[-2000:]
     assert saida.returncode == 0, (saida.stdout + saida.stderr)[-2000:]
