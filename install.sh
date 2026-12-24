@@ -1453,7 +1453,7 @@ _ensaio_snd_quirk() {
 _ensaio_wireplumber() {
     case "$1" in
         nunca-dorme)
-            _faria "instalar o drop-in 54-hefesto-dualsense-alto-falante-nunca-dorme em ${HOME}/.config/wireplumber/ (wireplumber.conf.d/ no WirePlumber 0.5, main.lua.d/ no 0.4)"
+            _faria "instalar o drop-in 54-hefesto-dualsense-alto-falante-nunca-dorme em ${HOME}/.config/wireplumber/ (wireplumber.conf.d/ no WirePlumber 0.5, main.lua.d/ no 0.4; o alto-falante do controle não dorme nem vira a saída padrão sozinho)"
             ;;
         install)
             _faria "instalar o drop-in 51-hefesto-dualsense-no-default-source em ${HOME}/.config/wireplumber/ (wireplumber.conf.d/ no WirePlumber 0.5, main.lua.d/ no 0.4; rebaixa o microfone do controle)"

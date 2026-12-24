@@ -29,6 +29,7 @@ local saida = {
   matches = {},
   apply_properties = {
     ["session.suspend-timeout-seconds"] = 0,
+    ["priority.session"] = 50,
   },
 }
 for _, g in ipairs(casar("node.name", "alsa_output.*", "*")) do

@@ -1162,7 +1162,12 @@ check_dropin_do_alto_falante_acordado() {
         warn "o drop-in 54 está em $(_wp_dropin_dir), mas o WirePlumber não leu a regra (o nó de saída do controle está sem session.suspend-timeout-seconds = 0) — o alto-falante pode dormir e o começo de cada som se perde: $(conselho_de_instalacao)$(so_no_checkout "(só ele: bash scripts/fix_wireplumber_default_source.sh --nunca-dorme)")"
         return
     fi
-    pass "o alto-falante do controle não dorme no cabo (drop-in 54 no lugar)"
+    leu=0; _wireplumber_leu_a_regra priority.session 50 alsa_output || leu=$?
+    if [[ "${leu}" -eq 1 ]]; then
+        warn "o drop-in 54 está em $(_wp_dropin_dir), mas o WirePlumber não leu a regra (o nó de saída do controle está sem priority.session = 50) — o controle pode virar a saída padrão sozinho, e o som do jogo sai dele: $(conselho_de_instalacao)$(so_no_checkout "(só ele: bash scripts/fix_wireplumber_default_source.sh --nunca-dorme)")"
+        return
+    fi
+    pass "o alto-falante do controle não dorme no cabo nem vira a saída padrão sozinho (drop-in 54 no lugar)"
 }
 
 check_dualsense_sink_disabled() {

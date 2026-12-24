@@ -397,11 +397,32 @@
    "de": "            self._gravar_memoria(atual)\n            self._gravar_reserva(\"\")\n",
    "para": "            self._gravar_memoria(atual)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a saída do controle só vira a padrão por escolha no WirePlumber 0.5",
+   "arquivo": "assets/wireplumber/54-hefesto-dualsense-alto-falante-nunca-dorme.conf",
+   "de": "        priority.session = 50\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a saída do controle só vira a padrão por escolha no WirePlumber 0.4",
+   "arquivo": "assets/wireplumber/54-hefesto-dualsense-alto-falante-nunca-dorme.lua",
+   "de": "    [\"priority.session\"] = 50,\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o doctor avisa quando o controle pode virar a saída padrão sozinho",
+   "arquivo": "scripts/doctor.sh",
+   "de": "_wireplumber_leu_a_regra priority.session 50 alsa_output || leu=$?",
+   "para": "true",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 310000,
-  "porque": "os 27 antigos somam 304 007 letras e a junção 308 461: os nomes trocados nas colisões custam o resto."
+  "valor": 312463,
+  "porque": "os 27 antigos somam 304 007 letras e a junção 308 461: os nomes trocados nas colisões custam o resto. Em 24/12/2026, a régua da saída do controle que só vira a padrão por escolha, nas duas formas do WirePlumber e no doctor."
  }
 }
