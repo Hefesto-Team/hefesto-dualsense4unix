@@ -73,29 +73,29 @@
     {
       "o_que": "a lâmpada do adaptador diz o que faz",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "{_ic(\"lampada\")}{QUEM_FUNCIONA_MELHOR}</button>",
-      "para": "{_ic(\"lampada\")}</button>",
+      "de": "                   f'data-alvo=\"{lid}\">{_ic(\"lampada\")}{QUEM_FUNCIONA_MELHOR}</button>')",
+      "para": "                   f'data-alvo=\"{lid}\">{_ic(\"lampada\")}</button>')",
       "antigos": []
     },
     {
       "o_que": "o adaptador aberto escreve o motivo do aviso",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "for dica in _avisos_do_lugar(lug).values())",
-      "para": "for dica in ())",
+      "de": "        f'<span class=\"motivo\">{dica}</span>' for dica in _avisos_do_lugar(lug).values())",
+      "para": "        f'<span class=\"motivo\">{dica}</span>' for dica in ())",
       "antigos": []
     },
     {
       "o_que": "o adaptador aberto e vazio diz que está vazio",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "diz = (\"\" if moradores else",
-      "para": "diz = (\"\" if True else",
+      "de": "    diz = (\"\" if moradores else f\"<span>{NADA_NO_ADAPTADOR}</span>\") + \"\".join(",
+      "para": "    diz = (\"\" if True else f\"<span>{NADA_NO_ADAPTADOR}</span>\") + \"\".join(",
       "antigos": []
     },
     {
       "o_que": "o corpo do adaptador vazio não sai cortado",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-      "de": "paddingTop) : inteira;",
-      "para": "paddingTop) : 0;",
+      "de": "      var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : inteira;",
+      "para": "      var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : 0;",
       "antigos": []
     },
     {
