@@ -1364,8 +1364,9 @@ def test_o_de_fora_que_nunca_abre_tem_teto_de_releituras(mesa_v2, de_fora_por_ab
     assert PRO in mesa.mgr._esconderijo
 
 
+@pytest.mark.parametrize("quem_ve", ["o_tique", "a_entrega"])
 def test_o_de_fora_que_chega_com_o_laco_parado_vira_jogador(
-    mesa_v2, de_fora_por_abrir, monkeypatch
+    mesa_v2, de_fora_por_abrir, monkeypatch, quem_ve
 ):
     mesa, entregues, contas = de_fora_por_abrir, [], []
     chegaram = mesa.mgr._os_nos_chegaram
@@ -1387,7 +1388,8 @@ def test_o_de_fora_que_chega_com_o_laco_parado_vira_jogador(
         tique()
         a_leitura_acaba()
         mesa.chega(0o644)
-        tique()
+        if quem_ve == "o_tique":
+            tique()
         for _ in range(18):
             await asyncio.sleep(0)
             tique()

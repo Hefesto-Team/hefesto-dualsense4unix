@@ -336,6 +336,7 @@ class CoopManager:
         a_pasta_mudou = self._watch.poll()
         if a_pasta_mudou:
             self._releituras = 0
+            self._retry_spawn = self._retry_spawn or nos is not None
         if not (
             a_pasta_mudou
             or self._e_hora_de_reler()

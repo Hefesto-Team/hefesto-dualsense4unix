@@ -834,6 +834,13 @@
    "de": "        if de_vez or not JOGO_ABERTO():\n",
    "para": "        if not JOGO_ABERTO() or de_vez:\n",
    "antigos": []
+  },
+  {
+   "o_que": "a entrega da leitura engole o aviso de que a pasta mudou",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            self._retry_spawn = self._retry_spawn or nos is not None\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
