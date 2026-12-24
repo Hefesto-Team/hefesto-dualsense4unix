@@ -6,8 +6,8 @@ abstract: "O DualSense completo no Linux: gatilhos adaptativos, luz, vibração,
 license: GPL-3.0-or-later
 repository-code: "https://github.com/Hefesto-Team/hefesto-dualsense4unix"
 url: "https://hefesto-team.github.io/hefesto-dualsense4unix/"
-version: "0.9.5.9"
-date-released: "2026-12-21"
+version: "0.9.6.0"
+date-released: "2026-12-24"
 keywords:
   - dualsense
   - linux

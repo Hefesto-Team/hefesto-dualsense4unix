@@ -24,7 +24,7 @@ As versões conferidas de cada peça estão em [versoes-validadas.md](versoes-va
 
 ## Do código-fonte
 
-A versão corrente é a alfa **0.9.5.9**. Instale pela versão publicada mais nova,
+A versão corrente é a alfa **0.9.6.0**. Instale pela versão publicada mais nova,
 que é a que as fotos e as páginas descrevem:
 
 ```bash

@@ -6,7 +6,7 @@
 
 O DualSense completo no Linux: gatilhos adaptativos, luz, vibração, giroscópio, áudio e até quatro jogadores.
 
-[![Versão: 0.9.5.9 alfa](https://img.shields.io/badge/vers%C3%A3o-0.9.5.9%20alfa-6a3fb4.svg)](https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases/latest)
+[![Versão: 0.9.6.0 alfa](https://img.shields.io/badge/vers%C3%A3o-0.9.6.0%20alfa-6a3fb4.svg)](https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases/latest)
 [![Licença GPL-3.0-or-later](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Plataforma Linux](https://img.shields.io/badge/plataforma-Linux-informational.svg)](docs/usage/versoes-validadas.md)
 

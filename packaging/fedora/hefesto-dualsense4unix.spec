@@ -4,7 +4,7 @@
 
 Name:           %{pypi_name}
 Epoch:          1
-Version:        0.9.5.9
+Version:        0.9.6.0
 Release:        1%{?dist}
 Summary:        Linux adaptive trigger daemon for the PS5 DualSense controller
 
@@ -491,6 +491,12 @@ fi
 %{_datadir}/%{app_id}/docs/
 
 %changelog
+* Thu Dec 24 2026 Vitoria Maria <[REDACTED]> - 1:0.9.6.0-1
+- Na aba Conexões, a lista aberta do rádio volta à altura inteira quando a janela cresce de novo, sem ficar presa com barra de rolar.
+- A janela da fila mostra só o que vai mudar, na ordem da fila, com a contagem igual às linhas.
+- A janela Atualizações mostra a caixa só na peça com versão nova, e a peça em dia aparece só com a versão e o visto
+- Na aba Jogar, o fim do botão Ligado do Touchpad sumia debaixo do cartão dos analógicos. Agora ele aparece inteiro.
+- Quem escolhia um arranjo de Point and click para o perfil perdia a escolha ao clicar em Salvar, ao mudar a força da vibração ou ao acertar o som de um controle. Agora ela fica guardada.
 * Mon Dec 21 2026 Vitoria Maria <[REDACTED]> - 1:0.9.5.9-1
 - Versão 0.9.5.9
 * Mon Dec 21 2026 Vitoria Maria <[REDACTED]> - 1:0.9.5.8-1

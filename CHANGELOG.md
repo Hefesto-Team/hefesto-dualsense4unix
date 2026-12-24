@@ -4,6 +4,134 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
+## [0.9.6.0] — 2026-12-24
+
+Com até quatro controles, cada um volta ao seu lugar: a luz mostra o mesmo jogador que o jogo recebe, e trocar de modo não inverte a ordem.
+No Automático, a vibração e os gatilhos vêm só do jogo: uma escolha guardada ou uma extensão desligada não segue tocando por baixo.
+Na aba Conexões, o controle vai ao adaptador Bluetooth escolhido, muda de um para outro com o arrastar, e o nome dado a ele aparece igual em toda a tela.
+O som não trava mais com um controle no cabo e outro no Bluetooth, e um aparelho lento não para a tela nem os outros controles.
+O README dá crédito a quem mapeou o DualSense antes, e cada pacote traz os avisos de licença do que inclui.
+
+### A janela e as abas
+
+- Na aba Conexões, a lista aberta do rádio volta à altura inteira quando a janela cresce de novo, sem ficar presa com barra de rolar.
+- A janela da fila mostra só o que vai mudar, na ordem da fila, com a contagem igual às linhas.
+- A janela Atualizações mostra a caixa só na peça com versão nova, e a peça em dia aparece só com a versão e o visto
+- Na aba Jogar, o fim do botão Ligado do Touchpad sumia debaixo do cartão dos analógicos. Agora ele aparece inteiro.
+- Quem escolhia um arranjo de Point and click para o perfil perdia a escolha ao clicar em Salvar, ao mudar a força da vibração ou ao acertar o som de um controle. Agora ela fica guardada.
+- Na aba Conexões, a lista de quem perde canais para um aparelho mostra o desenho e o nome de cada um, do mais atrapalhado ao menos, sem barra e sem número
+- Na aba Jogar, as barras do microfone aparecem também no tamanho em que a janela abre.
+- A lista de perfis abre com as colunas na mesma largura que teriam depois de mexer na janela.
+- Na aba Conexões, um adaptador sem aparelho mostrava só um aviso e uma lâmpada, sem dizer nada; agora ele diz que está vazio, o que a lâmpada faz e qual é o aviso.
+- Na janela pequena, os textos de Equilibrar e Conectar ficam dentro do botão.
+- Na janela pequena, os textos de Vibração, Navegação, Sistema e Perfis ficam dentro dos botões.
+- O letreiro da Gestão de controles fica parado enquanto o mouse está sobre ele, mesmo quando a aba se atualiza
+
+### Pareamento e Bluetooth
+
+- Na aba Conexões, a balança Bluetooth com nome em sigla aparece com o desenho de balança, pelo serviço que ela anuncia
+- Na aba Conexões, relógios, fones, aparelhos auditivos, televisões e aparelhos de saúde Bluetooth saem com o desenho certo.
+
+### Microfone e alto-falante
+
+- Quando o sistema de som demora a responder, o Hefesto pergunta de novo em vez de desistir
+- Com um controle só, no modo Xbox, a vibração fina passa a funcionar cerca de seis segundos depois de o Hefesto subir, em vez de esperar um minuto ou mais
+- com um controle no cabo e outro no rádio, trocar a saída de som não deixa mais o computador sem ligar som nenhum
+
+### Steam, Heroic, Lutris e RetroArch
+
+- Um controle que não abriu na primeira tentativa entra no jogo sozinho, sem precisar religar outro.
+- Quando um jogo do Xbox abre sem conta, o diagnóstico só informa que o Hefesto não faz o login e que jogar no próprio computador não precisa de nada.
+
+### Instalação e pacotes
+
+- O ambiente do Hefesto passa a enxergar do sistema só a ligação com a interface gráfica; o resto vem nas versões que o Hefesto fixa, igual em todo PC.
+- O install, o desinstalar, o doctor e o lançador do jogo rodavam trechos em Python que liam primeiro a pasta de onde eram chamados. Um arquivo com nome de módulo do Python posto ali rodava no lugar dele. Agora esses trechos rodam isolados.
+
+### Outras mudanças
+
+- As páginas da Wiki também saem no site do projeto, com mapa do site, para que os buscadores possam achá-las.
+- O README diz quem criou e quem faz o projeto, e o GitHub mostra o botão de citar.
+- A página inicial diz o que é o Hefesto, como instalar e como parear o controle; os detalhes do instalador foram para o guia de instalação.
+- O comando que confere uma extensão recusa a que importa o Hefesto por dentro no código que roda, aponta com arquivo e linha a importação nos testes, e a extensão nova já nasce com essa conferência no teste dela.
+- A borda do controle nas telas ganha um contorno fino no tom do texto quando a cor do plástico some contra o fundo do tema
+- Quando o receptor demora a voltar, a janela diz o que fazer, e no prazo fica aberta com o motivo e o «Tentar de novo»; o painel «O que é este rádio?» tem 16 tipos, com um desenho cada, e o «Não sei», e a lista de quem perde canais mostra cada aparelho pelo desenho e pelo nome, do mais atrapalhado ao menos.
+- Na guia de tons da Iluminação, a linha que mostra o dono de um tom aparece também com um controle de cor clara no tema Claro
+- Atualizar instala só as versões novas; a peça que ficou em dia antes da fila não se reinstala, a peça preparada não conta como feita antes da troca, e a contagem do andamento bate com a lista.
+- Quando o receptor tirado não volta à USB, ou não sai, o Hefesto para no prazo com o motivo e anota cada passo no diário, em vez de esperar calado
+- O serviço do controle deixa de poder cair sozinho quando lê os aparelhos do computador ao mesmo tempo em que recebe as variáveis da sessão.
+- O desenho do controle ganha um contorno fino no tom do texto quando a cor do plástico some contra o fundo do tema
+- Ao desligar o controle escolhido como saída de som, o som volta para a saída usada antes dele, mesmo quando a troca foi feita no painel do sistema
+- Com o computador gravando muita coisa no disco, trocar o modo (DualSense, Xbox, mouse e teclado) não para mais os controles nem deixa a janela esperando
+- Ao fechar ou reabrir a janela, o processo que desenha a tela termina junto, sem deixar registro de falha no sistema
+- O controle que não é DualSense, ligado depois do primeiro, ganha o seu lugar de jogador mesmo quando o sistema demora a liberá-lo
+- O controle que não é DualSense é, no jogo, o mesmo jogador que a luz dele mostra, e dois controles não acendem mais o mesmo número
+- Com vários controles já ligados quando o Hefesto abre, a ordem dos jogadores segue a ordem em que eles foram ligados, no cabo e sem fio, e não muda de uma vez para outra.
+- Na aba Perfis, a tabela Controle e Status não mostra mais nomes de controles que não estão ligados
+- Em jogos que usam a biblioteca SDL sem acesso direto ao controle, cruz, quadrado, R2 e o analógico direito do controle virtual passam a responder no lugar certo
+- Trocar entre os modos DualSense e Xbox com dois ou mais controles não inverte mais os jogadores nos jogos que numeram pela ordem dos controles
+- Com o computador gravando muita coisa no disco, guardar o perfil ou ligar a navegação pelo controle não trava mais os controles
+- Ao ligar o controle com o jogo aberto, o som que o jogo manda para o alto-falante do controle continua nele, e o som do computador não passa pelo controle
+- Na aba Jogar, o cartão do Touchpad mostra a cor da luz no desenho, sem o código embaixo
+- Os botões Parar, Confirmar e Remover ficam em cor neutra, com o desenho do que cada um faz
+- Um tropeço curto do Bluetooth fazia o Hefesto fechar o som do controle por até meio minuto; agora ele testa a conexão e devolve o som em cerca de um segundo.
+- Desligar ou atualizar uma extensão no instante em que ela está abrindo vale na hora, e ela não abre mais duas vezes.
+- Em alguns computadores, medir uma entrada com um pendrive rápido trocava ou apagava a entrada vizinha no mapa das conexões; agora cada uma fica com a sua.
+- Em notebooks com a USB-C partida em dois controladores USB, um pendrive rápido ligado nela aparecia fora do mapa, e a entrada, vazia; agora ele aparece na entrada.
+- O controle que perde a conexão e volta logo em seguida continua funcionando no jogo.
+- O .deb passa a trazer o arquivo copyright com a origem e a licença de tudo o que vai dentro, e os pacotes dizem também a licença dos módulos de kernel
+- Às vezes a instalação terminava dizendo que o serviço estava no ar, e ele estava parado; agora ela confere, tenta de novo e, se não ligar, diz o que viu.
+- Ao reiniciar o Hefesto com um jogo aberto, a saída de som do controle podia ficar sem o número do jogador até o som parar; agora ela já aparece com o número.
+- Ao tocar o primeiro som no alto-falante do controle sem fio, ele sai desde o começo
+- O receptor de teclado ou mouse que você liga na entrada USB com o Hefesto aberto já aparece em Outras conexões.
+- O aviso de teclado ou mouse errando continua valendo depois que você tira o receptor da entrada USB e põe de volta.
+- Se as saídas de som do computador sumiam e voltavam, o som que tocava no controle ia para o computador; agora ele volta ao controle.
+- Se o computador reiniciava com os barramentos USB em outra ordem, um pendrive rápido saía da entrada já medida; agora ele continua nela.
+- O AppImage deixa de levar bibliotecas que o Hefesto não usa, e cada versão traz a lista das peças de terceiros com a licença e o endereço do código de cada uma
+- A amostra da cor da luz do dano, na janela do Modo imersão, deixa de nascer vermelha; a cor que o controle acende no dano segue a que a tela mostra.
+- Com dois jogos abertos ao mesmo tempo, cada controle usa o perfil do jogo que o está usando
+- A janela do Hefesto abre no tamanho que cabe na tela e não encolhe a interface quando a letra do sistema é maior.
+- A lista que se abre ao clicar numa escolha e a dica que aparece ao parar o mouse deixam de sair nas cores do tema do sistema.
+- Com a força da vibração acima da metade, a vibração forte que o próprio jogo manda deixava de ser cortada só no topo pelo Bluetooth; agora ela se dobra suave e não chia, e a vibração fraca continua ganhando a mesma força.
+- A página inicial e a barra lateral levam direto a instalar, parear pelo Bluetooth e à solução de problemas; o mapa dos controles explica cada valor e mostra o teste que prova cada recurso; páginas longas têm sumário.
+- Com o tema Claro, o botão Voltar do mapa das portas volta a ser lido, e as cores escritas à mão nas outras telas passam a seguir o tema.
+- A ajuda de pareamento mostra a aba Conexões e o gesto de cada controle, a solução de problemas acha também o Pro Controller pelo cabo, os comandos dizem de onde se rodam e a lista de comandos traz todos.
+- Com a janela ou o ícone da bandeja abertos, o serviço deixava de responder ao controle por até quase um segundo quando o disco estava ocupado; agora o que a janela mostra vem pronto e o controle segue sem pausa.
+- As páginas técnicas do DualSense e dos gatilhos trazem o fato atual no lugar do texto vencido, citam o código pelo nome e abrem pelo que se procura.
+- O serviço abria uma thread por núcleo do processador para cálculos que não precisam disso, e mais uma reserva que crescia com o PC. Agora o número de threads do serviço parado é fixo e não depende do processador, e o doctor avisa se ele passar do teto.
+- Ao ligar o controle, o alto-falante e o microfone dele nunca nascem acima de 100 %, e a vibração pelo cabo nasce na força escolhida na tela, não na de outro dia. Um volume mais baixo escolhido no sistema continua valendo.
+- Quem usa o alto contraste do sistema passa a ver a lista das escolhas, as dicas e o diálogo de arquivo em alto contraste escuro, e não brancos nem no tema comum.
+- Nos jogos em que o Steam Input fica ligado de propósito, o giroscópio deixava de chegar ao jogo; agora a Steam recebe o giroscópio e o repassa como antes.
+- Se o servidor de som do sistema deixa de responder, o registro do Hefesto passa a dizer qual pedido esperou, por quanto tempo e quantos esperavam junto.
+- Com quatro controles ligados e a janela aberta, os quatro paravam juntos por até um décimo de segundo de vez em quando; agora cada controle chega ao jogo sem esperar a janela.
+- Quando o pré-cache de shaders da Steam está desligado, a Steam recompila os shaders a cada abertura do jogo. O doctor agora diz se ele está ligado, desligado pelo Hefesto (e volta sozinho com a Steam fechada) ou desligado fora do Hefesto, e onde se religa.
+- O desinstalar completo tira o serviço que esconde o controle, o modo desempenho e o ajuste do som, também quando roda sem terminal
+- Reduz TTL da fila para 8 ms e limita log de fila a 60 s
+- HOTFIX-3 EvdevReader auto-reconnect + modo guiado de gravacao
+- INFRA.1 benchmark polling real contra DualSense USB
+- W7.2 AppImage bundle opcional
+- W5.4 Tray GTK3 AppIndicator (opcional)
+- W5.2 preview widgets TriggerBar + BatteryMeter + StickPreview
+- W5.1 TUI base Textual + proof visual SVG
+- W6.3 gamepad virtual Xbox360 via uinput
+- INFRA.2 pipeline de captura HID + fixture idle baseline
+- HOTFIX-2 backend hibrido evdev (input) + pydualsense (output)
+- HOTFIX-1 corrigir leitura de state no PyDualSenseController
+- W8.1 HotkeyManager combo sagrado com buffer 150ms
+- W6.2 autoswitch de perfil por janela ativa
+- W6.1 deteccao de janela ativa X11
+- W5.3 CLI completo (status, battery, led, test trigger/rumble)
+- W4.3 UDP server compat protocolo UDP dos mods + RateLimiter com sweep
+- W4.2 IPC Unix socket JSON-RPC 2.0
+- W4.1 systemd user service install + gestao
+- W3.2 ProfileManager + CLI profile subcommands
+- W3.1 schema de perfil pydantic + loader JSON com filelock
+- W2.2 LED control + rumble com throttle
+- W2.1 19 trigger effect factories + registry por nome
+- W1.3 daemon loop asyncio basico com FakeController runtime
+- W1.2 event bus + state store thread-safe
+- W1.1 interface IController + backend pydualsense + FakeController
+
 ## [0.9.5.9] — 2026-12-21
 
 Cada jogo abre no modo de conexão salvo no perfil dele: trocar para Xbox num jogo não muda mais o modo do jogo seguinte.

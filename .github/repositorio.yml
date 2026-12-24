@@ -73,7 +73,7 @@ equipes:
         função: maintainer
 
 release:
-  serie: "0.9.5"
+  serie: "0.9.6"
 
 rotulos:
   exclusivos: false
@@ -109,11 +109,11 @@ rotulos:
     - {nome: "prioridade: baixa", cor: "0e8a16", descrição: "Pode esperar"}
 
 milestones:
-  - titulo: "0.9.5.10"
-    descrição: "O que já está pronto e sai na versão 0.9.5.10."
+  - titulo: "0.9.6.1"
+    descrição: "O que já está pronto e sai na versão 0.9.6.1."
     recebe: feita
-  - titulo: "0.9.5.11"
-    descrição: "O que está planejado para a versão 0.9.5.11."
+  - titulo: "0.9.6.2"
+    descrição: "O que está planejado para a versão 0.9.6.2."
     recebe: aberta
   - titulo: "Aguarda o teste no aparelho"
     descrição: "Pronto no código; falta o teste com o controle na mão para entrar numa versão."
