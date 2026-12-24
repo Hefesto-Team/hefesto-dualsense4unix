@@ -3060,6 +3060,59 @@ def test_a_pergunta_do_jogo_aberto_fica_fora_do_fio_do_aperto(ensaio, monkeypatc
     assert threading.get_ident() not in fios
 
 
+@pytest.mark.parametrize("enumerou", [True, False], ids=["enumerado", "a_caminho"])
+@pytest.mark.parametrize("kernel", ["sai", "outro_no_lugar", "nunca_sai"])
+def test_o_pad_seguinte_espera_o_kernel_tirar_os_nos_do_gadget(
+    ensaio, monkeypatch, tmp_path, kernel, enumerou
+):
+    monkeypatch.setattr(ensaio.ug, "_USB_DO_VHCI", str(tmp_path / "vhci/usb*/*"))
+    monkeypatch.setattr(ensaio.ug, "_O_KERNEL_SOLTA_EM_S", 0.4)
+    monkeypatch.setattr(ensaio.ug, "JOGO_ABERTO", lambda: False)
+    ensaio.enumerado = ("hidraw9", INTERFACE_DO_GADGET) if enumerou else None
+    pad = ensaio.pad()
+    assert pad.start() and pad._gadget is not None
+    assert not enumerou or ensaio.esperar(lambda: pad.is_bound)
+    no = tmp_path / "vhci/usb9/9-1"
+    no.mkdir(parents=True)
+    (no / "serial").write_text(pad._gadget.serial.upper() + "\n")
+
+    def o_kernel_solta():
+        no.rename(tmp_path / "velho")
+
+    ensaio.ug.parar_fora_do_tique(pad, estacionar=False)
+    assert ensaio.ug.esperar_as_descidas(3.0)
+    if kernel == "outro_no_lugar":
+        o_kernel_solta()
+        no.mkdir()
+    elif kernel == "sai":
+        threading.Timer(0.1, o_kernel_solta).start()
+    antes = time.monotonic()
+    assert ensaio.ug.esperar_os_nos_que_saem()
+    levou = time.monotonic() - antes
+
+    assert no.exists() is (kernel != "sai")
+    assert (levou < 0.05) is (kernel == "outro_no_lugar") and levou < 2.0
+    assert not ensaio.ug._A_SAIR_DO_KERNEL
+
+
+@pytest.mark.parametrize("quem", ["gadget_na_fila", "pedido_no_broker"])
+def test_o_pad_seguinte_espera_o_gadget_que_ainda_vai_descer(quem):
+    fila, pedido = uhid._DescidaAoBroker(), object()
+    solta = threading.Event()
+    gadget = SimpleNamespace(
+        serial="s", _soltar_na_casa=lambda: None, _devolver_ao_broker=lambda: solta.wait(3.0)
+    )
+    if quem == "gadget_na_fila":
+        fila.descer(cast(Any, gadget), object())
+    else:
+        fila.prometer(fila, pedido)
+    assert not fila.esperar_quem_desce(0.05)
+    solta.set()
+    if quem == "pedido_no_broker":
+        fila.cumprir(fila, pedido, None)
+    assert fila.esperar_quem_desce(3.0)
+
+
 @pytest.mark.parametrize("jogo", [True, False])
 def test_a_parada_fora_do_tique_pergunta_pelo_jogo_fora_do_fio_de_quem_chama(
     ensaio, monkeypatch, jogo

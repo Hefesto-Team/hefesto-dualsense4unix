@@ -771,6 +771,48 @@
    "de": "                fechados |= guardado[2]\n",
    "para": "                fechados |= set()\n",
    "antigos": []
+  },
+  {
+   "o_que": "o pad seguinte nasce com os nós do gadget anterior ainda no kernel",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        _esperar_o_kernel_soltar()\n        return True\n",
+   "para": "        return True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o gadget desce sem anotar o aparelho que o kernel ainda vai soltar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        _anotar_no_kernel(self.serial)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera pelo kernel não tem prazo curto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        if time.monotonic() >= fim:\n            logger.warning(\"pad_nasce_com_o_no_velho_no_kernel\"",
+   "para": "        if time.monotonic() >= fim + 5.0:\n            logger.warning(\"pad_nasce_com_o_no_velho_no_kernel\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o gadget novo na mesma porta passa por velho",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": ".st_ino == no\n",
+   "para": ".st_ino > 0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad seguinte não espera o gadget que o broker ainda vai entregar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "                lambda: not self._pendentes() and not self._prometidas,\n",
+   "para": "                lambda: not self._pendentes(),\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad seguinte só espera o desfazer do pad, não o gadget na fila",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "                lambda: not self._pendentes() and not self._prometidas,\n",
+   "para": "                lambda: not self._prometidas and not any(isinstance(vez, _DesfazerDoPad) for _, vez in self._pendentes()),\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

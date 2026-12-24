@@ -4,6 +4,7 @@ import collections
 import contextlib
 import errno
 import fcntl
+import glob
 import os
 import re
 import struct
@@ -2149,6 +2150,7 @@ class _GadgetDoPad:
             pad_usb.esquecer_gadget(self.identidade, self.interface)
 
     def _devolver_ao_broker(self) -> None:
+        _anotar_no_kernel(self.serial)
         with contextlib.suppress(Exception):
             self.cliente.desmontar_pad_usb(self.gadget)
         with contextlib.suppress(Exception):
@@ -3425,10 +3427,10 @@ class _DescidaAoBroker:
                 segundos,
             )
 
-    def esperar_os_desfazeres(self, segundos: float) -> bool:
+    def esperar_quem_desce(self, segundos: float) -> bool:
         with self._trava:
             return self._trava.wait_for(
-                lambda: not any(isinstance(vez, _DesfazerDoPad) for _, vez in self._pendentes()),
+                lambda: not self._pendentes() and not self._prometidas,
                 segundos,
             )
 
@@ -3554,8 +3556,40 @@ def esperar_as_descidas(segundos: float = _DESCIDA_DO_SERIAL_ESPERA_S) -> bool:
     return False
 
 
+_USB_DO_VHCI = "/sys/devices/platform/vhci_hcd.*/usb*/*"
+_O_KERNEL_SOLTA_EM_S = 1.0
+_A_SAIR_DO_KERNEL: set[tuple[str, int]] = set()
+
+
+def _anotar_no_kernel(serial: str) -> None:
+    for caminho in glob.glob(f"{_USB_DO_VHCI}/serial"):
+        with contextlib.suppress(OSError, UnicodeError):
+            if Path(caminho).read_text(encoding="utf-8").strip().lower() == serial.lower():
+                aparelho = os.path.dirname(caminho)
+                _A_SAIR_DO_KERNEL.add((aparelho, os.stat(aparelho).st_ino))
+
+
+def _segue_no_kernel(aparelho: str, no: int) -> bool:
+    try:
+        return os.stat(aparelho).st_ino == no
+    except OSError:
+        return False
+
+
+def _esperar_o_kernel_soltar() -> None:
+    a_sair = set(_A_SAIR_DO_KERNEL)
+    fim = time.monotonic() + _O_KERNEL_SOLTA_EM_S
+    while ficam := sorted(vez[0] for vez in a_sair if _segue_no_kernel(*vez)):
+        if time.monotonic() >= fim:
+            logger.warning("pad_nasce_com_o_no_velho_no_kernel", nos=ficam)
+            break
+        time.sleep(0.005)
+    _A_SAIR_DO_KERNEL.difference_update(a_sair)
+
+
 def esperar_os_nos_que_saem(segundos: float = _DESCIDA_ESPERA_S) -> bool:
-    if _DESCIDA_AO_BROKER.esperar_os_desfazeres(segundos):
+    if _DESCIDA_AO_BROKER.esperar_quem_desce(segundos):
+        _esperar_o_kernel_soltar()
         return True
     logger.warning("pad_nasce_com_o_no_velho_descendo", segundos=segundos)
     return False
