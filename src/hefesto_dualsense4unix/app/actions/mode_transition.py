@@ -21,13 +21,9 @@ def plan_mode_transition(
             ligar["flavor"] = flavor
         if caminho:
             ligar["caminho"] = caminho
-        return [
-            ("native.mode.set", {"enabled": False, "origin": "manual"}),
-            ("gamepad.emulation.set", ligar),
-        ]
+        return [("gamepad.emulation.set", ligar)]
     if mode_id == MODE_DESKTOP:
         return [
-            ("native.mode.set", {"enabled": False, "origin": "manual"}),
             ("gamepad.emulation.set", {"enabled": False, "origin": "manual"}),
             ("desktop.arranjo.apply", {"origin": "manual", **_o_arranjo(arranjo)}),
         ]

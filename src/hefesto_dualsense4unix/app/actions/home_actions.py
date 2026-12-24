@@ -388,14 +388,13 @@ def texto_da_divergencia(
     else:
         quem = "você escolheu"
         prefixo = DIVERGENCIA_PREFIXO
-    if jogo_aberto:
+    if jogo_aberto and fonte == FONTE_PERFIL:
         return (
             prefixo
             + f'<span foreground="{_COR_AVISO}">ainda não chegou ao '
             f"aparelho</span> — {quem} {quero}; o jogo aberto ainda vê "
-            f"{tenho}. Trocar agora arrancaria o controle do jogo no meio da "
-            "partida, então a escolha vale quando o jogo fechar e abrir "
-            "de novo."
+            f"{tenho}. O perfil espera o jogo fechar; o modo escolhido aqui "
+            "vale na hora."
         )
     return (
         prefixo

@@ -53,8 +53,9 @@ O Steam Input vale para o jogo aberto: sem jogo aberto, o PS + R3 pisca o azul
 claro duas vezes e segue para o Nintendo Pro. No Nativo a Steam não mexe no
 controle daquele jogo; no Steam Input é a Steam quem o lê.
 
-Com um jogo aberto, dois pulsos vermelhos vêm antes da troca: trocar o modo
-recria o controle virtual, e alguns jogos só o reconhecem reabrindo.
+Com um jogo aberto, dois pulsos vermelhos vêm antes da troca. O modo novo vale na
+hora: os controles virtuais de todos os jogadores são recriados juntos, do P1 ao
+P4, com os mesmos números, e alguns jogos só os reconhecem reabrindo.
 Dois pulsos vermelhos e um longo dizem que a troca não aconteceu.
 
 Num jogo que ainda não achou o modo que funciona, o PS + R3 também diz ao

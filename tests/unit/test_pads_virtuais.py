@@ -4455,7 +4455,7 @@ def test_a_mascara_do_perfil_atravessa_o_modo_nativo(daemon, flag, monkeypatch):
     daemon.config.gamepad_flavor = "dualsense"
     daemon._gamepad_device = _VpadV6("dualsense")
 
-    monkeypatch.setattr(daemon, "_release_controller_to_game", lambda: None)
+    monkeypatch.setattr(daemon, "_release_controller_to_game", lambda **_k: None)
     monkeypatch.setattr(daemon, "_reapply_last_profile", lambda: None)
     monkeypatch.setattr(daemon, "_zero_rumble_motors", lambda: None)
     monkeypatch.setattr(session_mod, "save_native_mode", lambda *a, **k: None)
@@ -11802,16 +11802,22 @@ def test_o_ps_r3_com_o_p1_em_voo_nao_acusa_e_anda_o_degrau(ensaio_v25):
     assert b.m.estado.ordem.index("respondeu") > b.m.estado.ordem.index(_PEDIDO)
 
 
-def test_o_ps_r3_com_o_fio_que_falha_acusa_com_a_ponte_que_ficou(ensaio_v25):
+def test_o_ps_r3_com_o_fio_que_falha_acusa_com_a_ponte_que_ficou(ensaio_v25, monkeypatch):
     b = ensaio_v25
     b.escada.passo = SimpleNamespace(
         caminho=hotkey.PONTE_XBOX, degrau=_DEGRAU, motivo="teste", pulados=[])
-    b.m.estado.falhar = True
+    fabrica = vp.make_virtual_pad
+
+    def _o_xbox_nao_sobe(flavor: Any, **kw: Any) -> Any:
+        pad = fabrica(flavor, **kw)
+        return None if kw.get("caminho") == vp.CAMINHO_XBOX else pad
+
+    monkeypatch.setattr(vp, "make_virtual_pad", _o_xbox_nao_sobe)
     _no_laco(b.m, hotkey.build_next_bridge_callback(b.m.daemon))
     acusadas = b.diario.dos("ponte_nao_subiu")
     assert len(acusadas) == 1
     assert acusadas[0]["pedida"] == hotkey.PONTE_XBOX
-    assert acusadas[0]["efetiva"] == hotkey.PONTE_MOUSE_TECLADO
+    assert acusadas[0]["efetiva"] == hotkey.PONTE_DUALSENSE
     assert len(_pisca_de_falha(b)) == 1
     assert b.escada.subiu == [] and b.escada.de_pe == []
 
@@ -18606,6 +18612,316 @@ def test_a_recriacao_na_ordem_para_cada_pad_sem_estacionar_o_gadget(
         f"{O_RECONECTAR_RECRIA_NA_ORDEM}: pad parado fora da parada que desce o gadget")
     assert [e for _p, e in paradas] == [False] * len(velhos), (
         f"{O_RECONECTAR_RECRIA_NA_ORDEM}: pad estacionado, o jogo não o revê na ordem")
+
+
+O_MODO_VALE_NA_HORA = "D-2312-O-MODO-ESCOLHIDO-VALE-NA-HORA-COM-O-JOGO-ABERTO"
+_OS_MODOS = ("dualsense", "xbox", "navegacao", "nativo")
+_OS_PARES_DE_MODO = [(de, para) for de in _OS_MODOS for para in _OS_MODOS if de != para]
+_OS_DE_PAD = ("dualsense", "xbox")
+_CALIB_DO_JOGO = bytes([0x05]) + bytes(40)
+
+
+class _JogoQueLe:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int) -> None:
+        self.ordem = [_seguinte.MAC_P1, *_seguinte.SECUNDARIOS[:secundarios]]
+        self.apertado: str | None = None
+        self.quadros: list[tuple[Any, frozenset[str]]] = []
+        jogo = self
+
+        def _le(pad: Any, botoes: Any) -> None:
+            assert not pad.parado, f"{O_MODO_VALE_NA_HORA}: quadro em pad que já desceu"
+            jogo.quadros.append((pad, frozenset(botoes)))
+
+        def _quadro(leitor: Any) -> Any:
+            mac = next((m for m in jogo.ordem if _seguinte.NOS[m] == str(leitor.device_path)), None)
+            botoes = frozenset({"cross"}) if mac and mac == jogo.apertado else frozenset()
+            return SimpleNamespace(
+                lx=128, ly=128, rx=128, ry=128, raw_lx=128, raw_ly=128, raw_rx=128, raw_ry=128,
+                l2_raw=0, r2_raw=0, buttons_pressed=botoes, apertos=None)
+
+        class _Rato:
+            def __getattr__(self, _nome: str) -> Any:
+                return lambda *_a, **_k: None
+
+        def _ligar_o_rato(daemon: Any) -> bool:
+            daemon._mouse_device = _Rato()
+            daemon.config.mouse_emulation_enabled = True
+            return True
+
+        monkeypatch.setattr(_seguinte._Pad, "forward_buttons", _le)
+        monkeypatch.setattr(_seguinte._Leitor, "snapshot", _quadro)
+        monkeypatch.setattr(
+            "hefesto_dualsense4unix.daemon.subsystems.mouse.start_mouse_emulation", _ligar_o_rato)
+        monkeypatch.setattr(Daemon, "_ligar_o_teclado_do_perfil", lambda *_a, **_k: None)
+        self.mesa = _a_mesa_do_jogo(monkeypatch, transporte, secundarios)
+        self.d = self.mesa.d
+        self.d.config.coop_enabled = True
+        self.coop = coop_mod.get_coop_manager(self.d)
+        coop_mod.calibration_cache(self.d).update(dict.fromkeys(self.ordem, _CALIB_DO_JOGO))
+        transportes = {"usb": ("usb", "bt"), "bt": ("bt", "usb")}[transporte]
+        monkeypatch.setattr(self.d.controller, "describe_controllers", lambda: [
+            {"connected": True, "uniq": mac, "transport": transportes[i % 2]}
+            for i, mac in enumerate(self.ordem)
+        ], raising=False)
+        self.d._input_ready_at = None
+
+    def abrir(self, modo: str) -> None:
+        if modo != "dualsense":
+            self.escolher(modo)
+        for _ in range(4):
+            self.coop.sync()
+        _o_jogo_aberto(self.mesa)
+
+    def fechar(self) -> None:
+        self.mesa.varredura = {}
+        self.mesa.sessao_aberta = False
+        self.mesa.relogio.agora += 600.0
+        assert self.mesa.tique() != "game"
+
+    def escolher(self, modo: str) -> None:
+        from hefesto_dualsense4unix.app.actions.mode_transition import plan_mode_transition
+
+        alvo = {"navegacao": "desktop", "nativo": "native"}.get(modo, "gamepad")
+        ipc = _HandlersV22(self.d)
+        rotas = {
+            "native.mode.set": ipc._handle_native_mode_set,
+            "gamepad.emulation.set": ipc._handle_gamepad_emulation_set,
+            "desktop.arranjo.apply": ipc._handle_desktop_arranjo_apply,
+        }
+        for metodo, params in plan_mode_transition(
+            alvo, caminho=modo if modo in _OS_DE_PAD else None
+        ):
+            asyncio.run(rotas[metodo](params))
+
+    def pelo_controle(self, modo: str) -> None:
+        hotkey._aplicar_ponte(self.d, {
+            "navegacao": hotkey.PONTE_MOUSE_TECLADO, "nativo": hotkey.MODO_NATIVO}.get(modo, modo))
+
+    def perfil(self, modo: str, origem: str) -> str:
+        cfg = ProfileModeConfig(kind="desktop") if modo == "navegacao" else (
+            ProfileModeConfig(kind="native") if modo == "nativo"
+            else ProfileModeConfig(kind="gamepad", gamepad_flavor=modo, caminho=modo))
+        perfil = Profile(
+            name="outra_janela", match=MatchCriteria(window_class=["outra"]), priority=50, mode=cfg)
+        self.d._emu_manual_ts = float("-inf")
+        self.d.store.set_active_profile(perfil.name)
+        return self.d.apply_profile_mode(cfg, profile=perfil, origin=origem)
+
+    def de_pe(self) -> list[Any]:
+        return [p for p in _seguinte._Nascidos.todos if not p.parado]
+
+    def quem_responde(self, jogador: str) -> list[int]:
+        self.apertado = jogador
+        self.quadros.clear()
+        botoes = frozenset({"cross"}) if jogador == _seguinte.MAC_P1 else frozenset()
+        quadro = SimpleNamespace(
+            raw_lx=128, raw_ly=128, raw_rx=128, raw_ry=128, l2_raw=0, r2_raw=0,
+            buttons_pressed=botoes)
+        gp.dispatch_gamepad(self.d, quadro, botoes)
+        self.coop.forward_all()
+        self.apertado = None
+        apertaram = [pad for pad, vistos in self.quadros if "cross" in vistos]
+        return [1 + self.de_pe().index(pad) for pad in apertaram]
+
+    def cada_um_no_seu(self) -> bool:
+        return [self.quem_responde(mac) for mac in self.ordem] == [
+            [n] for n in range(1, len(self.ordem) + 1)]
+
+
+@pytest.fixture
+def paradas_do_modo(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, bool]]:
+    from hefesto_dualsense4unix.integrations import uhid_gamepad as ug
+
+    paradas: list[tuple[Any, bool]] = []
+    real = ug.parar_fora_do_tique
+
+    def _espia(pad: Any, *, estacionar: bool = True) -> None:
+        paradas.append((pad, estacionar))
+        real(pad, estacionar=estacionar)
+
+    monkeypatch.setattr(ug, "parar_fora_do_tique", _espia)
+    return paradas
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+@pytest.mark.parametrize("porta", ["tela", "controle", "perfil"])
+@pytest.mark.parametrize("secundarios", [0, 1, 2, 3])
+@pytest.mark.parametrize(("de", "para"), _OS_PARES_DE_MODO)
+def test_o_modo_escolhido_com_o_jogo_aberto_vale_na_hora_e_cada_um_segue_no_seu(
+    monkeypatch, paradas_do_modo, de, para, secundarios, porta
+):
+    jogo = _JogoQueLe(monkeypatch, "usb" if secundarios % 2 else "bt", secundarios)
+    jogo.abrir(de)
+    numeros = jogo.coop.numeros_de_jogador()
+    if de in _OS_DE_PAD:
+        assert jogo.cada_um_no_seu()
+    velhos = jogo.de_pe()
+    antes = len(_seguinte._Nascidos.todos)
+    jogo.quadros.clear()
+    paradas_do_modo.clear()
+
+    if porta == "perfil":
+        assert jogo.perfil(para, "manual") == "aplicado"
+    else:
+        (jogo.escolher if porta == "tela" else jogo.pelo_controle)(para)
+    for _ in range(4):
+        jogo.coop.sync()
+
+    assert all(p.parado for p in velhos), O_MODO_VALE_NA_HORA
+    assert [p for p, _e in paradas_do_modo] == velhos, O_MODO_VALE_NA_HORA
+    assert not any(e for _p, e in paradas_do_modo), (
+        f"{O_MODO_VALE_NA_HORA}: pad estacionado, o jogo segue lendo o de antes")
+    assert [p for p, vistos in jogo.quadros if not vistos][:len(velhos)] == velhos, (
+        f"{O_MODO_VALE_NA_HORA}: pad desceu com botão preso")
+    novos = _seguinte._Nascidos.todos[antes:]
+    assert [str(p.identity) for p in novos] == (jogo.ordem if para in _OS_DE_PAD else [])
+    assert jogo.d.is_native_mode() is (para == "nativo")
+    assert (jogo.d._mouse_device is not None) is (para == "navegacao" and porta != "perfil")
+    if para in _OS_DE_PAD:
+        assert {p.flavor for p in novos} == {para}
+        assert jogo.cada_um_no_seu(), O_MODO_VALE_NA_HORA
+        if de in _OS_DE_PAD:
+            assert jogo.coop.numeros_de_jogador() == numeros
+    else:
+        assert jogo.de_pe() == []
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+@pytest.mark.parametrize("gadget", [True, False], ids=["cabo-pelo-gadget", "uinput-ou-uhid"])
+def test_duas_escolhas_seguidas_a_ultima_vale_e_os_pads_nascem_um_por_vez(monkeypatch, gadget):
+    jogo = _JogoQueLe(monkeypatch, "bt", 3)
+    jogo.abrir("dualsense")
+    fabrica = vp.make_virtual_pad
+
+    def _nasce_enumerando(flavor: Any, **kw: Any) -> Any:
+        assert not [p for p in _seguinte._Nascidos.todos if getattr(p, "gadget_enumerando", False)
+                    and not p.parado], f"{O_MODO_VALE_NA_HORA}: nasceu com o anterior enumerando"
+        pad = fabrica(flavor, **kw)
+        pad.gadget_enumerando = gadget
+        return pad
+
+    monkeypatch.setattr(vp, "make_virtual_pad", _nasce_enumerando)
+    fio = vp.FioDeNascimento()
+    jogo.d._fio_de_nascimento = fio
+    jogo.coop._fio_do_laco = threading.get_ident()
+
+    def _andar_ate(pronto: Callable[[], bool]) -> None:
+        prazo = time.monotonic() + 5.0
+        while not pronto():
+            assert time.monotonic() < prazo, O_MODO_VALE_NA_HORA
+            for pad in _seguinte._Nascidos.todos:
+                pad.gadget_enumerando = False
+            jogo.coop.forward_all()
+            gp.fechar_o_p1_que_nasceu(jogo.d)
+            time.sleep(0.002)
+
+    def _pedir(modo: str) -> None:
+        assert jogo.d.set_gamepad_emulation_desfecho(
+            True, modo, origin="manual", caminho=modo) == EMU_APLICADO
+
+    try:
+        _pedir("xbox")
+        _andar_ate(lambda: jogo.d._gamepad_device is not None
+                   and jogo.coop._nascendo is not None and jogo.coop._nascendo[2].pronto)
+        marca = len(_seguinte._Nascidos.todos)
+        _pedir("dualsense")
+        _andar_ate(lambda: jogo.d._gamepad_device is not None and all(
+            p.vpad is not None for p in jogo.coop._players.values()))
+        esperar_as_descidas(5.0)
+        novos = _seguinte._Nascidos.todos[marca:]
+        assert [str(p.identity) for p in novos] == jogo.ordem, O_MODO_VALE_NA_HORA
+        assert {p.flavor for p in jogo.de_pe()} == {"dualsense"}, O_MODO_VALE_NA_HORA
+        assert jogo.de_pe() == novos
+        assert jogo.cada_um_no_seu()
+    finally:
+        fio.parar()
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+@pytest.mark.parametrize("de", _OS_MODOS)
+@pytest.mark.parametrize("cai", [0, 2], ids=["cai-o-p1", "cai-o-p3"])
+def test_o_modo_que_nao_sobe_volta_ao_de_antes_com_todos(monkeypatch, de, cai):
+    jogo = _JogoQueLe(monkeypatch, "usb", 3)
+    jogo.abrir(de)
+    gravados: list[str] = []
+    monkeypatch.setattr(
+        jogo.d, "gravar_o_modo_escolhido", lambda kind, **_k: gravados.append(kind))
+    alvo = "xbox" if de != "xbox" else "dualsense"
+    fabrica = vp.make_virtual_pad
+
+    def _um_nao_sobe(flavor: Any, **kw: Any) -> Any:
+        if flavor == alvo and str(kw.get("identity")) == jogo.ordem[cai]:
+            return None
+        return fabrica(flavor, **kw)
+
+    monkeypatch.setattr(vp, "make_virtual_pad", _um_nao_sobe)
+    jogo.escolher(alvo)
+    for _ in range(4):
+        jogo.coop.sync()
+
+    assert jogo.d.is_native_mode() is (de == "nativo"), O_MODO_VALE_NA_HORA
+    assert (jogo.d._mouse_device is not None) is (de == "navegacao"), O_MODO_VALE_NA_HORA
+    if de in _OS_DE_PAD:
+        assert [str(p.identity) for p in jogo.de_pe()] == jogo.ordem, O_MODO_VALE_NA_HORA
+        assert {p.flavor for p in jogo.de_pe()} == {de}
+        assert jogo.cada_um_no_seu()
+    else:
+        assert jogo.de_pe() == [], O_MODO_VALE_NA_HORA
+    do_modo = {"nativo": "native", "navegacao": "desktop"}.get(de, "gamepad")
+    assert (gravados[-1:] or [do_modo]) == [do_modo]
+    assert jogo.d.config.gamepad_flavor == ("xbox" if de == "xbox" else "dualsense")
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+@pytest.mark.parametrize("secundarios", [0, 1, 2, 3])
+@pytest.mark.parametrize(
+    ("de", "para"), [(a, b) for a, b in _OS_PARES_DE_MODO if a in _OS_DE_PAD])
+def test_a_troca_automatica_espera_o_jogo_fechar_e_depois_vale(monkeypatch, de, para, secundarios):
+    jogo = _JogoQueLe(monkeypatch, "bt" if secundarios % 2 else "usb", secundarios)
+    jogo.abrir(de)
+    velhos = jogo.de_pe()
+
+    assert jogo.perfil(para, "autoswitch") == lifecycle.ADIADO_JOGO_ABERTO, O_MODO_VALE_NA_HORA
+    for _ in range(3):
+        jogo.d._drenar_modo_pendente()
+        jogo.coop.sync()
+    assert jogo.de_pe() == velhos, f"{O_MODO_VALE_NA_HORA}: a troca automática derrubou os pads"
+    assert jogo.cada_um_no_seu()
+    if para in _OS_DE_PAD:
+        return
+    jogo.fechar()
+    jogo.d._drenar_modo_pendente()
+    jogo.coop.sync()
+    assert jogo.de_pe() == [], f"{O_MODO_VALE_NA_HORA}: o perfil não valeu com o jogo fechado"
+    assert jogo.d.is_native_mode() is (para == "nativo")
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+def test_o_mouse_do_perfil_e_o_modo_do_jogo_padrao_esperam_o_jogo_fechar(monkeypatch):
+    jogo = _JogoQueLe(monkeypatch, "usb", 2)
+    jogo.abrir("dualsense")
+    velhos = jogo.de_pe()
+    jogo.d._emu_manual_ts = float("-inf")
+    assert jogo.d.apply_profile_mouse(True, None, None, origin="autoswitch") == (
+        lifecycle.ADIADO_JOGO_ABERTO)
+    jogo.d._modo_jogo_padrao = lifecycle.ModoJogoPadrao(
+        ligou_gamepad=True, dono_anterior=None, wm_class="outra")
+    assert jogo.d.reverter_modo_jogo_padrao(wm_class="outra") == lifecycle.ADIADO_JOGO_ABERTO
+    assert jogo.de_pe() == velhos, O_MODO_VALE_NA_HORA
+    jogo.fechar()
+    assert jogo.d.reverter_modo_jogo_padrao(wm_class="outra") == "aplicado"
+    jogo.coop.sync()
+    assert jogo.de_pe() == []
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+def test_o_perfil_escolhido_a_mao_passa_na_frente_da_mascara_que_esperava(monkeypatch):
+    jogo = _JogoQueLe(monkeypatch, "bt", 1)
+    jogo.abrir("dualsense")
+    assert jogo.perfil("xbox", "autoswitch") == lifecycle.ADIADO_JOGO_ABERTO
+    assert jogo.perfil("xbox", "manual") == "aplicado"
+    assert {p.flavor for p in jogo.de_pe()} == {"xbox"}, O_MODO_VALE_NA_HORA
+    assert jogo.d._mascara_adiada_por_jogo is None
 
 
 @pytest.mark.parametrize("qual", ["xbox", "dualsense", "nintendo", "mouse", "teclado", "toque"])

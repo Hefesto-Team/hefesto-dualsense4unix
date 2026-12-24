@@ -51,12 +51,14 @@ DESFECHOS_EMULACAO_ATIVA = frozenset(
 ORIGENS_GESTO_DO_USUARIO = frozenset({"manual", "gesto_de_perfil"})
 
 ORIGENS_QUE_PASSAM_COM_O_JOGO: dict[str, str] = {
-    "manual": "D-A-MASCARA-POR-CONTROLE-VALE-NO-APLICAR",
-    "gesto_de_perfil": "D-A-MASCARA-POR-CONTROLE-VALE-NO-APLICAR",
+    "manual": "D-2312-O-MODO-ESCOLHIDO-VALE-NA-HORA-COM-O-JOGO-ABERTO",
+    "gesto_de_perfil": "D-2312-O-MODO-ESCOLHIDO-VALE-NA-HORA-COM-O-JOGO-ABERTO",
     "ordem_do_coop": "D-2309-FORA-DE-ORDEM-SE-RECRIA-NA-HORA",
     "reconectar": "D-2012-O-RECONECTAR-COM-O-JOGO-ABERTO-RECRIA-OS-PADS-NA-ORDEM",
 }
 ORIGEM_DO_RECONECTAR = "reconectar"
+MOTIVO_DO_MODO_ESCOLHIDO = "modo_escolhido"
+VOLTA_DO_MODO_VALE_S = 10.0
 
 OrigemEmulacao = Literal["manual", "profile", "gesto_de_perfil"]
 
@@ -1130,6 +1132,13 @@ def reerguer_o_p1(daemon: Any, *, motivo: str, flavor: str | None = None) -> str
 
 
 @dataclass
+class VoltaDoModo:
+    modo: str
+    voltar: Callable[[bool], object]
+    ate: float
+
+
+@dataclass
 class OP1QueNasce:
     key: str
     flavor: str | None
@@ -1248,15 +1257,11 @@ def start_gamepad_emulation_desfecho(
     caminho_e_escolha: bool = True,
     no_tique: bool = False,
 ) -> str:
-    from hefesto_dualsense4unix.daemon.subsystems.coop import (
-        numero_do_nome_do_primario,
-    )
     from hefesto_dualsense4unix.daemon.subsystems.external_mask import mascara_efetiva
     from hefesto_dualsense4unix.integrations.uinput_gamepad import normalize_flavor
     from hefesto_dualsense4unix.integrations.virtual_pad import (
         caminho_do_vpad,
         caminho_resolvido,
-        make_virtual_pad,
         normalizar_caminho,
         o_aparelho_mudou,
         quer_uhid,
@@ -1338,8 +1343,37 @@ def start_gamepad_emulation_desfecho(
             ),
         ):
             return EMU_BLOQUEADO_POR_JOGO
-        stop_gamepad_emulation(daemon, persist=False, release_grab=False, materializar=False)
 
+    pela_pessoa = origin in ORIGENS_GESTO_DO_USUARIO
+    recriar = getattr(
+        getattr(daemon, "_coop_manager", None), "recriar_os_pads_na_ordem", None
+    )
+
+    def erguer() -> str:
+        return _erguer_o_p1(daemon, igual, gravar_o_gesto, no_tique=no_tique)
+
+    if pela_pessoa and callable(recriar):
+        desfechos: list[str] = []
+        recriar(motivo=MOTIVO_DO_MODO_ESCOLHIDO, reerguer=lambda: desfechos.append(erguer()))
+        return desfechos[-1] if desfechos else EMU_FALHOU
+    if existing is not None:
+        stop_gamepad_emulation(
+            daemon, persist=False, release_grab=False, materializar=False,
+            estacionar=not pela_pessoa,
+        )
+    return erguer()
+
+
+def _erguer_o_p1(
+    daemon: DaemonProtocol, pedido: OP1QueNasce, gravar_o_gesto: Callable[[str], None],
+    *, no_tique: bool,
+) -> str:
+    from hefesto_dualsense4unix.daemon.subsystems.coop import (
+        numero_do_nome_do_primario,
+    )
+    from hefesto_dualsense4unix.integrations.virtual_pad import make_virtual_pad
+
+    key, identity, origin = pedido.key, pedido.identity, pedido.origin
     if getattr(daemon, "_mouse_device", None) is not None:
         from hefesto_dualsense4unix.daemon.subsystems.mouse import stop_mouse_emulation
 
@@ -1348,12 +1382,12 @@ def start_gamepad_emulation_desfecho(
     carta = numero_do_nome_do_primario(daemon)
     contexto = OP1QueNasce(
         key=key,
-        flavor=flavor,
+        flavor=pedido.flavor,
         identity=identity,
-        mascara_do_p1=mascara_do_p1,
-        caminho=caminho,
-        caminho_pedido=caminho_pedido,
-        caminho_e_escolha=caminho_e_escolha,
+        mascara_do_p1=pedido.mascara_do_p1,
+        caminho=pedido.caminho,
+        caminho_pedido=pedido.caminho_pedido,
+        caminho_e_escolha=pedido.caminho_e_escolha,
         origin=origin,
         carta=carta,
         kwargs={
@@ -1361,7 +1395,7 @@ def start_gamepad_emulation_desfecho(
             "player": carta,
             "allow_uhid": controller_allows_uhid(daemon),
             "calibration_0x05": functools.partial(read_primary_calibration, daemon),
-            "caminho": caminho_pedido,
+            "caminho": pedido.caminho_pedido,
             **make_primary_replica_sinks(daemon),
         },
     )
@@ -1374,7 +1408,7 @@ def start_gamepad_emulation_desfecho(
         logger.info(
             "gamepad_emulation_pedida_ao_fio",
             flavor=key,
-            mascara_do_p1=mascara_do_p1,
+            mascara_do_p1=pedido.mascara_do_p1,
             identity=identity,
             origin=origin,
         )
@@ -1399,7 +1433,37 @@ def instalar_o_p1(
             nasceram.append(contexto)
         else:
             fechar_o_p1_que_nasceu(SimpleNamespace(_p1_que_nasceu=[contexto]))
+    if contexto.desfecho == EMU_FALHOU:
+        voltar_ao_modo_de_antes(daemon, gravou=False)
     return contexto.desfecho
+
+
+def voltar_ao_modo_de_antes(daemon: Any, *, gravou: bool) -> bool:
+    volta = getattr(daemon, "_volta_do_modo", None)
+    if not isinstance(volta, VoltaDoModo):
+        return False
+    daemon._volta_do_modo = None
+    if time.monotonic() > volta.ate:
+        return False
+    logger.warning("modo_escolhido_nao_subiu", volta_para=volta.modo, gravou=gravou)
+    try:
+        volta.voltar(gravou)
+    except Exception as exc:
+        logger.warning("modo_de_antes_nao_voltou", modo=volta.modo, err=str(exc))
+    return True
+
+
+def largar_os_pads(daemon: Any, *, origin: str, persist: bool) -> None:
+    pela_pessoa = origin in ORIGENS_GESTO_DO_USUARIO
+    stop_gamepad_emulation(daemon, persist=persist, estacionar=not pela_pessoa)
+    if not pela_pessoa:
+        return
+    daemon._volta_do_modo = None
+    desmontar = getattr(
+        getattr(daemon, "_coop_manager", None), "desmontar_na_saida_da_frente", None
+    )
+    if callable(desmontar):
+        desmontar(estacionar=False)
 
 
 def _o_uinput_espera_o_login(key: str) -> bool:
@@ -2619,8 +2683,10 @@ def _parar_o_pad_do_p1(daemon: DaemonProtocol, device: Any, *, estacionar: bool 
     if _daemon_parando(daemon):
         device.stop()
         return
+    from hefesto_dualsense4unix.daemon.subsystems.coop import _soltar_o_pad
     from hefesto_dualsense4unix.integrations.uhid_gamepad import parar_fora_do_tique
 
+    _soltar_o_pad(device)
     parar_fora_do_tique(device, estacionar=estacionar)
 
 

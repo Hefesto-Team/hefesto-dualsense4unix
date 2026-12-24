@@ -230,6 +230,7 @@ def test_a_divergencia_de_mascara_chega_a_coluna_sem_markup(transporte: str, jog
     assert frase, "a divergência de máscara não chegou à coluna Atenção"
     assert "Ficticio03" in frase
     assert "você escolheu" not in frase
+    assert "O perfil espera o jogo fechar; o modo escolhido aqui vale na hora." in frase
     assert not any("<span" in t or "</span>" in t for t in textos)
 
 

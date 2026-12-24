@@ -31,9 +31,13 @@ ao modo à direita na barra da aba Jogar (Sony DualSense, Xbox, Navegação, Nat
 Input, Nintendo Pro e de volta ao Sony DualSense), sem sair do jogo, nos controles todos
 (ver [hotkeys.md](hotkeys.md)).
 
-O jogo lê como o controle chega uma vez, quando abre. A troca de modo com o jogo
-aberto recria o controle virtual, e alguns jogos só o reconhecem reabrindo. Cor,
-brilho, gatilho, vibração e microfone mudam na hora, em qualquer modo.
+O modo escolhido na janela, no PS + R3 ou no perfil ativado à mão vale na hora,
+com o jogo aberto ou não. Os controles virtuais de todos os jogadores são
+recriados juntos, do P1 ao P4, e ninguém troca de número. Alguns jogos só leem
+os controles quando abrem, e esses pedem para reabrir. O perfil que entra
+sozinho pela janela em foco não mexe nos controles no meio do jogo: ele espera o
+jogo fechar. Cor, brilho, gatilho, vibração e microfone mudam na hora, em
+qualquer modo.
 
 O modo de um jogo vale enquanto ele está aberto. Quando ele fecha, o computador
 volta ao modo escolhido para ele. O modo escolhido com um jogo aberto fica só

@@ -31,6 +31,7 @@ _SOLTO = "solto"
 _PRAZO = "prazo"
 _ESPEROU = "esperou"
 _TIQUE_DO_WHITE = "tique do White"
+_TIQUE_DO_LACO = "tique com o White renascendo"
 _RESPONDEU = "respondeu"
 
 
@@ -164,10 +165,16 @@ def _tique_sem_dormir(m: SimpleNamespace) -> None:
         m.white.vpad.forward_buttons(frozenset())
         if len(m.white.vpad.entradas) > entradas:
             m.estado.ordem.append(_TIQUE_DO_WHITE)
+    else:
+        m.estado.ordem.append(_TIQUE_DO_LACO)
     ordem = m.estado.ordem
     if (not m.estado.soltar.is_set() and _PEDIDO in ordem
-            and ordem[ordem.index(_PEDIDO):].count(_TIQUE_DO_WHITE) >= _TIQUES_DO_WHITE):
+            and _tiques(ordem[ordem.index(_PEDIDO):]) >= _TIQUES_DO_WHITE):
         _soltar(m)
+
+
+def _tiques(ordem: list[str]) -> int:
+    return ordem.count(_TIQUE_DO_WHITE) + ordem.count(_TIQUE_DO_LACO)
 
 
 def _tique(m: SimpleNamespace) -> None:
@@ -236,6 +243,8 @@ def _respondeu_depois_do_pad(m: SimpleNamespace) -> None:
     _ninguem_esperou_o_p1(m, _RESPONDEU, "o laço (a IPC ou o tique)")
     assert _antes(m.estado.ordem, _SOLTO, _RESPONDEU), (
         f"a IPC respondeu antes de o pad existir ({m.estado.ordem})")
-    _o_white_jogou_com_o_p1_em_voo(m)
+    ordem = m.estado.ordem
+    assert _tiques(ordem[ordem.index(_PEDIDO):ordem.index(_SOLTO)]) >= _TIQUES_DO_WHITE, (
+        f"o laço parou enquanto o P1 nascia ({ordem})")
 
 

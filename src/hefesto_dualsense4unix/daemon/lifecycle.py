@@ -93,6 +93,7 @@ from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.daemon.launch_env import MarcaDoEscritor
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import VoltaDoModo
 
 logger = get_logger(__name__)
 
@@ -641,6 +642,7 @@ class Daemon:
     _foco_do_toque_lido_em: float = field(default=float("-inf"))
     _emu_manual_ts: float = field(default=float("-inf"))
     _mode_pendente: ModoAdiado | None = None
+    _volta_do_modo: VoltaDoModo | None = None
     _mascara_adiada_por_jogo: MascaraAdiada | None = None
     _modo_jogo_padrao: ModoJogoPadrao | None = None
     _exclusao_viva: ExclusaoViva | None = None
@@ -958,6 +960,8 @@ class Daemon:
         *,
         reapply: bool = True,
         restore_stash: bool = False,
+        devolve_a_emulacao: bool = True,
+        pela_pessoa: bool | None = None,
         origin: Literal["manual", "profile", "exclusão"],
         grava_o_modo: GravaOModo = False,
     ) -> bool:
@@ -987,7 +991,11 @@ class Daemon:
                 self.store.set_native_mode_active(True, origin=origin)
                 save_native_mode(True, emu_stash=self._native_emu_stash)
                 self._exposicao_do_modo_nativo(True)
-                self._release_controller_to_game()
+                self._release_controller_to_game(
+                    origin="gesto_de_perfil"
+                    if (origin == "manual" if pela_pessoa is None else pela_pessoa)
+                    else "profile"
+                )
             else:
                 self._native_mode = False
                 self.store.set_native_mode_active(False)
@@ -999,7 +1007,7 @@ class Daemon:
                 self._zero_rumble_motors()
                 if reapply:
                     self._reapply_last_profile()
-                if reapply or restore_stash:
+                if devolve_a_emulacao and (reapply or restore_stash):
                     self._restore_emulation_from_stash()
                 self._native_emu_stash = {}
                 self._exposicao_do_modo_nativo(False)
@@ -1019,13 +1027,19 @@ class Daemon:
             if marca is not None:
                 marca.soltar_se_nao_entregue()
 
-    def _release_controller_to_game(self) -> None:
+    def _sair_do_nativo_para_outro_modo(
+        self, origin: Literal["manual", "profile"] = "manual"
+    ) -> None:
+        self.set_native_mode(False, origin=origin, devolve_a_emulacao=False)
+        self._mode_pendente = None
+
+    def _release_controller_to_game(self, *, origin: OrigemEmulacao = "profile") -> None:
         self.config.rumble_active = None
         self.config.rumble_active_uniq = None
         with contextlib.suppress(Exception):
             self.set_mouse_emulation(False, origin="profile")
         with contextlib.suppress(Exception):
-            self.set_gamepad_emulation(False, origin="profile")
+            self.set_gamepad_emulation(False, origin=origin)
         soltar = getattr(self.controller, "soltar_os_gatilhos", None)
         if callable(soltar):
             try:
@@ -1177,7 +1191,7 @@ class Daemon:
         with self._emu_lock:
             if enabled:
                 if self._gamepad_device is not None:
-                    self._stop_gamepad_emulation()
+                    self._stop_gamepad_emulation(origin=origin)
                 ok = start_mouse_emulation(self)
                 if ok and self._mouse_device is not None:
                     self._mouse_device.set_speed(
@@ -1240,6 +1254,8 @@ class Daemon:
         marca = _acender_o_escritor(self, grava_o_modo)
         try:
             relatorio: dict[str, str] = {}
+            if origin == "manual" and self._native_mode:
+                self._sair_do_nativo_para_outro_modo()
             profile = self._perfil_do_arranjo()
             arranjo = self._guardar_o_arranjo(arranjo)
             tabelas = self._tabelas_do_arranjo(arranjo, profile)
@@ -1524,24 +1540,33 @@ class Daemon:
         caminho: str | None = None,
         caminho_e_escolha: bool = True,
         grava_o_modo: GravaOModo = False,
+        volta_se_falhar: bool = True,
     ) -> str:
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
             EMU_APLICADO,
             EMU_DESLIGADO,
+            EMU_FALHOU,
             EMU_JA_ESTAVA,
+            ORIGENS_GESTO_DO_USUARIO,
+            largar_os_pads,
             start_gamepad_emulation_desfecho,
-            stop_gamepad_emulation,
         )
 
         marca = _acender_o_escritor(self, grava_o_modo if enabled else False)
         try:
-            def depois_de_ligar(feito: str, *, recriou: bool) -> None:
+            volta: VoltaDoModo | None = None
+
+            def depois_de_ligar(feito: str, *, recriou: bool) -> str:
                 ok = feito in (EMU_APLICADO, EMU_JA_ESTAVA)
                 if ok and recriou:
                     from hefesto_dualsense4unix.daemon.subsystems.coop import get_coop_manager
 
                     with self._emu_lock, contextlib.suppress(Exception):
                         get_coop_manager(self).sync(force=True, origem=origin)
+                    if volta is not None and self._volta_do_modo is not volta:
+                        if marca is not None:
+                            marca.soltar()
+                        return EMU_FALHOU
                 elif ok:
                     logger.debug("gamepad_apply_identico_sem_recriacao")
                 if ok:
@@ -1556,6 +1581,7 @@ class Daemon:
                     )
                 elif marca is not None:
                     marca.soltar()
+                return feito
 
             if origin == "manual":
                 self._emu_manual_ts = time.monotonic()
@@ -1563,9 +1589,13 @@ class Daemon:
                 self._esquecer_mascara_adiada("gesto_manual")
             with self._emu_lock:
                 if enabled:
+                    if origin in ORIGENS_GESTO_DO_USUARIO:
+                        self._volta_do_modo = volta = (
+                            self._o_modo_de_antes(grava_o_modo) if volta_se_falhar else None
+                        )
                     if self._native_mode:
-                        self.set_native_mode(
-                            False, origin="manual" if origin == "manual" else "profile"
+                        self._sair_do_nativo_para_outro_modo(
+                            "manual" if origin == "manual" else "profile"
                         )
                     device_antes = self._gamepad_device
                     desfecho = start_gamepad_emulation_desfecho(
@@ -1583,15 +1613,53 @@ class Daemon:
                                             lambda feito: depois_de_ligar(feito, recriou=True))
                         return desfecho
                     recriou = self._gamepad_device is not device_antes
+                    if desfecho == EMU_JA_ESTAVA:
+                        self._volta_do_modo = None
                 else:
                     tinha_device = self._gamepad_device is not None
-                    stop_gamepad_emulation(self, persist=(origin == "manual"))
+                    largar_os_pads(self, origin=origin, persist=origin == "manual")
                     return EMU_DESLIGADO if tinha_device else EMU_JA_ESTAVA
-            depois_de_ligar(desfecho, recriou=recriou)
-            return desfecho
+            return depois_de_ligar(desfecho, recriou=recriou)
         finally:
             if marca is not None:
                 marca.soltar_se_nao_entregue()
+
+    def _o_modo_de_antes(self, grava: GravaOModo) -> VoltaDoModo | None:
+        from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
+            VOLTA_DO_MODO_VALE_S,
+            VoltaDoModo,
+            caminho_da_sessao,
+        )
+        from hefesto_dualsense4unix.utils.session import save_native_mode
+
+        def ao_nativo(gravou: bool) -> None:
+            self.set_native_mode(True, origin="manual", grava_o_modo=grava if gravou else False)
+            self.config.gamepad_flavor, self.config.gamepad_caminho = par
+            self._native_emu_stash = guardado
+            save_native_mode(True, emu_stash=guardado)
+
+        def ao_pad(gravou: bool) -> None:
+            self.set_gamepad_emulation_desfecho(
+                True, flavor, origin="manual", caminho=caminho,
+                grava_o_modo=grava if gravou else False, volta_se_falhar=False,
+            )
+
+        def a_navegacao(gravou: bool) -> None:
+            self.set_gamepad_emulation_desfecho(False, origin="manual")
+            self.config.gamepad_flavor, self.config.gamepad_caminho = par
+            self.aplicar_o_arranjo_do_desktop(grava_o_modo=grava if gravou else False)
+
+        flavor, caminho = self.config.gamepad_flavor, caminho_da_sessao(self)
+        par, guardado = (flavor, self.config.gamepad_caminho), self._native_emu_stash
+        if self._native_mode:
+            modo, voltar = "native", ao_nativo
+        elif self.config.gamepad_emulation_enabled and self._gamepad_device is not None:
+            modo, voltar = "gamepad", ao_pad
+        elif self._mouse_device is not None:
+            modo, voltar = "desktop", a_navegacao
+        else:
+            return self._volta_do_modo
+        return VoltaDoModo(modo, voltar, time.monotonic() + VOLTA_DO_MODO_VALE_S)
 
     def gravar_o_modo_escolhido(
         self,
@@ -1985,6 +2053,11 @@ class Daemon:
                 "profile_mouse_aplicado", liga_desliga="nao_opina", profile=nome
             )
             return APLICADO
+        if enabled and self._a_troca_automatica_espera_o_jogo(
+            origin, self._gamepad_device is not None, motivo="mouse_do_perfil"
+        ):
+            logger.info("profile_mouse_adiado_jogo_aberto", profile=nome)
+            return ADIADO_JOGO_ABERTO
         actual_on = self.config.mouse_emulation_enabled and self._mouse_device is not None
         if enabled == actual_on:
             if enabled:
@@ -2034,6 +2107,27 @@ class Daemon:
             logger.debug("catalogo_de_janelas_indisponivel", err=str(exc))
             return False
 
+    def _a_troca_automatica_espera_o_jogo(
+        self, origin: str, derruba: bool, *, motivo: str
+    ) -> bool:
+        from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
+            _recriacao_bloqueada_por_jogo,
+        )
+
+        return bool(
+            derruba and origin != "manual"
+            and _recriacao_bloqueada_por_jogo(self, origin="profile", motivo=motivo)
+        )
+
+    def _o_modo_espera_o_jogo(self, mode: Any | None, profile: Any | None, origin: str) -> bool:
+        kind = getattr(mode, "kind", None)
+        if kind not in ("native", "desktop") or not self._a_troca_automatica_espera_o_jogo(
+            origin, self._gamepad_device is not None, motivo=f"modo_do_perfil:{kind}"
+        ):
+            return False
+        self._agendar_modo_adiado(mode, profile, origin, agora=time.monotonic())
+        return True
+
     def _o_modo_do_perfil(
         self,
         mode: Any | None,
@@ -2070,6 +2164,10 @@ class Daemon:
             self.config.gamepad_emulation_enabled and self._gamepad_device is not None
         )
 
+        if self._o_modo_espera_o_jogo(mode, profile, origin):
+            return ADIADO_JOGO_ABERTO
+        origem_da_troca: OrigemEmulacao = "gesto_de_perfil" if origin == "manual" else "profile"
+
         if kind is None:
             if not self._perfil_tem_opiniao(profile):
                 logger.info(
@@ -2079,6 +2177,7 @@ class Daemon:
                     mode_from_profile=self._mode_from_profile,
                 )
                 return IGNORADO_CATCH_ALL
+            par_de_antes = self.config.gamepad_caminho, self.config.gamepad_flavor
             self.config.gamepad_caminho, self.config.gamepad_flavor = _o_par_do_pad(None)
             if self._janela_de_jogo_em_foco():
                 logger.info(
@@ -2096,13 +2195,19 @@ class Daemon:
                 if _a_maquina_deixa_o_pad_ligado():
                     self._mode_from_profile = None
                     return _o_ramo_do_pad(self, None, profile=profile, origin=origin)
-                self.set_gamepad_emulation(False, origin="profile")
+                if self._a_troca_automatica_espera_o_jogo(
+                    origin, gamepad_on, motivo="modo_do_perfil:sem_modo"
+                ):
+                    self.config.gamepad_caminho, self.config.gamepad_flavor = par_de_antes
+                    self._agendar_modo_adiado(mode, profile, origin, agora=now)
+                    return ADIADO_JOGO_ABERTO
+                self.set_gamepad_emulation(False, origin=origem_da_troca)
             self._mode_from_profile = None
             return APLICADO
 
         if kind == "native":
             if not self._native_mode:
-                self.set_native_mode(True, origin="profile")
+                self.set_native_mode(True, origin="profile", pela_pessoa=origin == "manual")
             self._mode_from_profile = "native"
             return APLICADO
 
@@ -2114,7 +2219,7 @@ class Daemon:
         if self._native_mode:
             self.set_native_mode(False, reapply=False, origin="profile")
         if gamepad_on:
-            self.set_gamepad_emulation(False, origin="profile")
+            self.set_gamepad_emulation(False, origin=origem_da_troca)
         self._mode_from_profile = None
         return APLICADO
 
@@ -2227,6 +2332,11 @@ class Daemon:
         padrao = self._modo_jogo_padrao
         if padrao is None:
             return APLICADO
+        if self._a_troca_automatica_espera_o_jogo(
+            "profile", padrao.ligou_gamepad and self._gamepad_device is not None,
+            motivo="modo_do_jogo_padrao",
+        ):
+            return ADIADO_JOGO_ABERTO
         self._modo_jogo_padrao = None
         self._modo_jogo_padrao_log = ""
         if time.monotonic() - self._emu_manual_ts < MANUAL_PROFILE_LOCK_SEC:
@@ -2273,7 +2383,7 @@ class Daemon:
         origin: str,
         caminho: str | None = None,
     ) -> bool:
-        if self._mascara_ja_adiada_por_jogo(flavor):
+        if origin != "manual" and self._mascara_ja_adiada_por_jogo(flavor):
             return True
         origem_emulacao: OrigemEmulacao = (
             "gesto_de_perfil" if origin == "manual" else "profile"
@@ -2441,6 +2551,12 @@ class Daemon:
         self.apply_profile_mode(
             pendencia.mode, profile=pendencia.profile, origin="pendencia"
         )
+        mouse = getattr(pendencia.profile, "mouse", None)
+        if getattr(pendencia.mode, "kind", None) == "desktop" and mouse is not None:
+            self.apply_profile_mouse(
+                mouse.enabled, mouse.speed, mouse.scroll_speed,
+                origin="pendencia", profile=pendencia.profile,
+            )
         logger.info(
             "profile_mode_pendencia_aplicada",
             profile=pendencia.profile_name,
@@ -2720,10 +2836,10 @@ class Daemon:
             caminho=getattr(self, "_caminho_do_boot", None),
         )
 
-    def _stop_gamepad_emulation(self) -> None:
-        from hefesto_dualsense4unix.daemon.subsystems.gamepad import stop_gamepad_emulation
+    def _stop_gamepad_emulation(self, *, origin: str = "profile") -> None:
+        from hefesto_dualsense4unix.daemon.subsystems.gamepad import largar_os_pads
 
-        stop_gamepad_emulation(self)
+        largar_os_pads(self, origin=origin, persist=True)
 
     def _dispatch_gamepad_emulation(self, state: Any, buttons_pressed: frozenset[str]) -> None:
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import dispatch_gamepad

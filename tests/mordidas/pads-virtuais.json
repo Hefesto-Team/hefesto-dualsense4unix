@@ -127,11 +127,109 @@
   {
    "o_que": "quem sai da frente desmonta os pads",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
-   "de": "        self._publicar_a_mesa(None, ativa=False)\n        self.disable()\n",
+   "de": "        self._publicar_a_mesa(None, ativa=False)\n        self.disable(estacionar=estacionar)\n",
    "para": "        self._publicar_a_mesa(None, ativa=False)\n",
    "antigos": [
     "tests/unit/test_a_saida_da_frente_tem_regua_do_p2_ao_p4_e_da_corrida.py"
    ]
+  },
+  {
+   "o_que": "o modo escolhido recria só o P1, fora do caminho do Reconectar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    if pela_pessoa and callable(recriar):\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "quem escolhe Navegação ou Nativo deixa estacionado o pad que o jogo ainda lê",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        desmontar(estacionar=False)\n",
+   "para": "        desmontar()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad que não sobe não devolve o modo de antes ao P1",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    if contexto.desfecho == EMU_FALHOU:\n        voltar_ao_modo_de_antes(daemon, gravou=False)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad para sem soltar o que estava apertado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    _soltar_o_pad(device)\n    parar_fora_do_tique(device, estacionar=estacionar)\n",
+   "para": "    parar_fora_do_tique(device, estacionar=estacionar)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a segunda escolha não larga os pads que ainda nasciam para a primeira",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        dos_pads = {*self._os_pads_proprios(), *self._largar_os_secundarios_da_fila()}\n",
+   "para": "        dos_pads = {*self._os_pads_proprios()}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a entrega de um pad não espera o que a escolha seguinte pôs para nascer",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            self._enumerando = pedido.pad\n            if self._nascendo is not None:\n                return\n",
+   "para": "            self._enumerando = pedido.pad\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o jogador que não ganha pad não devolve o modo de antes a todos",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            if voltar_ao_modo_de_antes(self._daemon, gravou=True):\n                return\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta ao modo de antes no meio do sync deixa os outros pads renascerem",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            if not self._was_active:\n                return\n            if mac not in self._players:\n",
+   "para": "            if mac not in self._players:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o perfil da janela em foco derruba os pads no meio do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if self._o_modo_espera_o_jogo(mode, profile, origin):\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o mouse do perfil automático derruba os pads no meio do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if enabled and self._a_troca_automatica_espera_o_jogo(\n            origin, self._gamepad_device is not None, motivo=\"mouse_do_perfil\"\n        ):\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta do modo do jogo padrão derruba os pads no meio do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "            \"profile\", padrao.ligou_gamepad and self._gamepad_device is not None,\n",
+   "para": "            \"profile\", False,\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o perfil escolhido à mão espera a máscara que o automático adiou",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if origin != \"manual\" and self._mascara_ja_adiada_por_jogo(flavor):\n",
+   "para": "        if self._mascara_ja_adiada_por_jogo(flavor):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta ao Nativo perde o par de máscara e caminho de antes",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "            self.config.gamepad_flavor, self.config.gamepad_caminho = par\n            self._native_emu_stash = guardado\n",
+   "para": "            self._native_emu_stash = guardado\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o perfil escolhido à mão que pede o Nativo deixa os pads estacionados",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "pela_pessoa=origin == \"manual\")",
+   "para": "pela_pessoa=False)",
+   "antigos": []
   },
   {
    "o_que": "na parada do serviço o P1 desce na hora",

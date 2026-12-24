@@ -544,6 +544,15 @@ ordem P1→P4, pela fila de nascimento do coop: o pad seguinte só é pedido dep
 de o anterior enumerar (o pad USB, no `pad_usb_enumerou`). Os números não mudam.
 Sem jogo, o pedido não recria nada e o ciclo segue como acima.
 
+**O modo escolhido com o jogo aberto (23/12/2026,
+D-2312-O-MODO-ESCOLHIDO-VALE-NA-HORA-COM-O-JOGO-ABERTO):** o
+`gamepad.emulation.set`, o `desktop.arranjo.apply` e o `native.mode.set` com
+`origin: "manual"`, o PS + R3 e o perfil ativado à mão valem na hora, com o jogo
+aberto ou não, pelo mesmo caminho do Reconectar: descem todos os pads e sobem na
+ordem P1→P4, sem troca de número. O pad que não sobe devolve o modo de antes a
+todos os jogadores. O perfil que entra pela janela em foco não recria nem
+derruba pad com o jogo com a autoridade: o modo dele espera o jogo fechar.
+
 ### `native.mode.set` — Modo Nativo
 
 "Release total" do controle: solta o DualSense para o jogo usar os gatilhos
@@ -553,7 +562,8 @@ gateados e daemon pausado; persiste em `native_mode.flag` (sobrevive a restart).
 `enabled=false` → restaura o último perfil. `daemon.state_full` e `daemon.status`
 expõem `native_mode: bool`. Com `origin: "manual"`, ligar grava o modo
 `native` no perfil ativo depois do aparelho, como o `gamepad.emulation.set` e o
-`desktop.arranjo.apply` à mão gravam o modo deles.
+`desktop.arranjo.apply` à mão gravam o modo deles. Desde 23/12/2026 esses dois,
+à mão, saem sozinhos do Modo Nativo: quem troca de modo manda um pedido só.
 
 ### `freestyle.set` — o Modo Freestyle
 

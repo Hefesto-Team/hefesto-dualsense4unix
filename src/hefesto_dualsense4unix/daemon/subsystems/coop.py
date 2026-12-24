@@ -364,12 +364,16 @@ class CoopManager:
 
         mascara_espera = origem if force else "coop_tique"
         for mac in list(self._players):
+            if mac not in self._players:
+                continue
             self._isolar("sync", mac, functools.partial(
                 self._reconciliar_o_jogador, mac, want.get(mac), desired_flavor,
                 desired_caminho, mascara_espera,
             ))
 
         for mac in self._na_ordem_da_carta(want):
+            if not self._was_active:
+                return
             if mac not in self._players:
                 self._isolar("nascer", mac, functools.partial(
                     self._spawn_player,
@@ -378,6 +382,8 @@ class CoopManager:
                     externo=mac in externos,
                     no_p1=sozinho and mac in externos and self._o_p1_esta_livre(),
                 ))
+        if not self._was_active:
+            return
         self._sentar_o_de_fora_no_p1(sozinho)
         self._publicar_a_mesa({*dualsenses, *([primary] if primary else [])})
 
@@ -574,11 +580,25 @@ class CoopManager:
             and not jogador.cedido_ao_primario
         ]
 
-    def recriar_os_pads_na_ordem(self, *, motivo: str) -> list[str]:
+    def _largar_os_secundarios_da_fila(self) -> list[str]:
+        largados = [c for c in self._fila_do_nascimento if c != _CHAVE_DO_P1]
+        for chave in largados:
+            self._tirar_da_fila(chave)
+        if self._nascendo is not None and self._nascendo[0] != _CHAVE_DO_P1:
+            largados.append(self._nascendo[0])
+            self._nascendo[2].descartar()
+            self._nascendo = None
+        return largados
+
+    def recriar_os_pads_na_ordem(
+        self, *, motivo: str, reerguer: Callable[[], object] | None = None
+    ) -> list[str]:
         p1 = getattr(self._daemon, "_gamepad_device", None)
+        dos_pads = {*self._os_pads_proprios(), *self._largar_os_secundarios_da_fila()}
+        proprios = [chave for chave in self._players if chave in dos_pads]
         ordem = [
-            *([_CHAVE_DO_P1] if p1 is not None else []),
-            *self._na_ordem_da_carta(self._os_pads_proprios()),
+            *([_CHAVE_DO_P1] if p1 is not None or reerguer is not None else []),
+            *self._na_ordem_da_carta(proprios),
         ]
         if not ordem:
             return []
@@ -591,7 +611,11 @@ class CoopManager:
                 self._derrubar_para_renascer(chave, estacionar=False)
             for chave in ordem:
                 if chave == _CHAVE_DO_P1:
-                    self._reerguer_o_p1(motivo)
+                    if reerguer is None:
+                        self._reerguer_o_p1(motivo)
+                    else:
+                        reerguer()
+                        self._acompanhar_o_p1()
                     continue
                 jogador = self._players.get(chave)
                 if jogador is not None and jogador.vpad is None:
@@ -1112,6 +1136,8 @@ class CoopManager:
             finally:
                 self._instalando = None
             self._enumerando = pedido.pad
+            if self._nascendo is not None:
+                return
         if getattr(self._enumerando, "gadget_enumerando", False) is True:
             return
         self._enumerando = None
@@ -1183,6 +1209,12 @@ class CoopManager:
                 identity=player.identity,
                 evdev=player.evdev_path,
             )
+            from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
+                voltar_ao_modo_de_antes,
+            )
+
+            if voltar_ao_modo_de_antes(self._daemon, gravou=True):
+                return
             self._teardown_player(player.identity)
             self._retry_spawn = True
             return
@@ -1424,7 +1456,7 @@ class CoopManager:
 
             armar_rematerializacao(self._daemon, motivo=motivo)
 
-    def _teardown_player(self, identity: str) -> None:
+    def _teardown_player(self, identity: str, *, estacionar: bool = True) -> None:
         player = self._players.pop(identity, None)
         if player is None:
             return
@@ -1463,8 +1495,10 @@ class CoopManager:
             if calado:
                 with contextlib.suppress(Exception):
                     player.vpad.rumble_sink = None  # type: ignore[attr-defined]
+            else:
+                _soltar_o_pad(player.vpad)
             with contextlib.suppress(Exception):
-                _parar_fora_do_tique(player.vpad)
+                _parar_fora_do_tique(player.vpad, estacionar=estacionar)
         self._levantar(identity)
         if not calado:
             self._revert_single_player_led(identity)
@@ -2078,20 +2112,20 @@ class CoopManager:
         self._acompanhar_o_p1()
 
 
-    def disable(self) -> None:
-        for key in list(self._players):
-            self._teardown_player(key)
+    def disable(self, *, estacionar: bool = True) -> None:
+        for key in self._na_ordem_da_carta(self._players):
+            self._teardown_player(key, estacionar=estacionar)
         for chave in list(self._esconderijo):
             self._soltar_o_esconderijo(chave)
         self._revert_player_leds()
         self._led_indisponivel = frozenset()
         self._discover_falhou = False
 
-    def desmontar_na_saida_da_frente(self) -> None:
+    def desmontar_na_saida_da_frente(self, *, estacionar: bool = True) -> None:
         self._was_active = False
         self._nos_vistos = None
         self._publicar_a_mesa(None, ativa=False)
-        self.disable()
+        self.disable(estacionar=estacionar)
 
     @staticmethod
     def esperar_as_descidas() -> None:

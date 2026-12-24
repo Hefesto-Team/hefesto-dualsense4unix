@@ -382,8 +382,6 @@ def _aplicar_ponte(daemon: DaemonProtocol, alvo: str) -> bool:
         return bool(
             setter(True, mascara, origin="manual", caminho=caminho, grava_o_modo="controle")
         )
-    if callable(getattr(daemon, "is_native_mode", None)) and daemon.is_native_mode():
-        daemon.set_native_mode(False, origin="manual")
     setter(False, origin="manual")
     arranjo = getattr(daemon, "aplicar_o_arranjo_do_desktop", None)
     if not callable(arranjo):
