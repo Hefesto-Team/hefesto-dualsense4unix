@@ -300,3 +300,8 @@ def test_o_fonte_do_kernel_mudado_diz_o_que_mudou_e_quando(serie: str, tmp_path:
         assert volta.returncode == 0, (patch.name, volta.stdout)
     de_fabrica = set(re.findall(r"SHA256_VANILLA_\w+=(\w+)", baseline))
     assert {a for a in alvos if _soma(tmp_path / a) not in de_fabrica} == set()
+
+
+def test_a_regra_derivada_do_pydualsense_diz_a_licenca_na_linha_2() -> None:
+    linha = (RAIZ / "assets" / "73-hefesto-ps5-controller.rules").read_text(encoding="utf-8").splitlines()[1]
+    assert linha.startswith("# ") and all(p in linha for p in ("pydualsense", "MIT", "Copyright (c) 2020", "NOTICE"))

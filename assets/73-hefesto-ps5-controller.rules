@@ -1,3 +1,5 @@
+# Hefesto: regras udev do DualSense e do DualSense Edge.
+# Derivadas do pydualsense (MIT, Copyright (c) 2020 Florian K.), com mudanças: ver NOTICE.
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", DEVPATH=="/devices/platform/vhci_hcd.*", ATTRS{serial}=="hefesto-pad-*", ENV{HEFESTO_PAD_USB}="1"
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="0ce6", ENV{HEFESTO_PAD_USB}!="1", MODE:="0600", OWNER:="root", GROUP:="root", TAG-="uaccess"
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="0df2", ENV{HEFESTO_PAD_USB}!="1", MODE:="0600", OWNER:="root", GROUP:="root", TAG-="uaccess"

@@ -91,6 +91,10 @@ CASOS = [
     ("a.js", "const r = /[/*]/; // sai\nconst t = `//${'`'}`;\n", "const r = /[/*]/;\nconst t = `//${'`'}`;\n"),
     ("a.css", "/* sai */\na { b: url(//x) }\n", "a { b: url(//x) }\n"),
     ("a.md", "# Título\n", None),
+    ("a.sh", "# Do Fulano (MIT), ver NOTICE\n# e mudado aqui\n\n# sai\nls\n", "# Do Fulano (MIT), ver NOTICE\n# e mudado aqui\n\nls\n"),
+    ("a.py", "# Copyright 2020 Fulano\n# Texto da licença inteira.\nx = 1  # sai\n",
+     "# Copyright 2020 Fulano\n# Texto da licença inteira.\nx = 1\n"),
+    ("a.js", "/* Modified by Fulano, 2026-12-24 */\n// sai\nlet a;\n", "/* Modified by Fulano, 2026-12-24 */\nlet a;\n"),
 ]
 
 

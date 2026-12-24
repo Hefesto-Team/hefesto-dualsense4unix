@@ -220,6 +220,13 @@
       "de": "`github.com`, `api.github.com`,",
       "para": "`github.com`,",
       "antigos": []
+    },
+    {
+      "o_que": "o bloco com aviso de licença fica inteiro na limpeza de comentários",
+      "arquivo": "scripts/enxuto.py",
+      "de": "        if bloco and AVISO_LEGAL.search(",
+      "para": "        if False and AVISO_LEGAL.search(",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

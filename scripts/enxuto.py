@@ -36,6 +36,10 @@ DIRETIVA = re.compile(
     r"^(?:#|//+|/\*+!?)\s*\(?(?:type:|noqa|pragma|ruff:|mypy:|fmt:|isort|pylint|pyright|nosec|shellcheck|-\*-|SPDX|"
     r"eslint|@ts-|prettier|NOLINT|clang-format|fall\s?through|resharper|@license|@preserve)|copyright|licen[cs]e",
     re.I)
+AVISO_LEGAL = re.compile(
+    r"SPDX-|copyright|©|(?-i:\bNOTICE\b)|permission is hereby|modified by|sob (?:a )?licen[çc]a|"
+    r"licen[cçs][ea]?d?\W+(?:under|mit|bsd|isc|zlib|apache|l?gpl|cc)\b|"
+    r"\b(?:(?:MIT|BSD|ISC|Apache|L?GPL|MPL)[- ]?[\d.]*|CC BY[\w. -]*)\)", re.I)
 LIXO = re.compile(r"(^|/)(__pycache__/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)|\.(pyc|pyo|orig|rej|bak|swp|tmp)$|~$")
 LETRAS_POR_TOKEN = 4
 PESO_DO_ARQUIVO = 15_000
@@ -57,6 +61,24 @@ def git(*a: str, entrada: bytes | None = None, ok: bool = False, env: dict[str, 
 
 def lista(*a: str) -> list[str]:
     return [c for c in git(*a).decode("utf-8", "surrogateescape").split("\0") if c]
+
+
+def sem_os_avisos(texto: str, trechos: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    linhas = texto.split("\n")
+    inicio = [0]
+    for linha in linhas:
+        inicio.append(inicio[-1] + len(linha) + 1)
+    protegidas: list[tuple[int, int]] = []
+    bloco: list[int] = []
+    for n, linha in enumerate([*linhas, ""]):
+        if n < len(linhas) and re.match(r"\s*(?:#(?!!)|//)", linha):
+            bloco.append(n)
+            continue
+        if bloco and AVISO_LEGAL.search("\n".join(linhas[bloco[0]:bloco[-1] + 1])):
+            protegidas.append((inicio[bloco[0]], inicio[bloco[-1] + 1]))
+        bloco = []
+    return [(a, b) for a, b in trechos
+            if not AVISO_LEGAL.search(texto[a:b]) and not any(i <= a < f for i, f in protegidas)]
 
 
 def tirar(texto: str, trechos: list[tuple[int, int]]) -> str:
@@ -134,6 +156,7 @@ def limpa_py(texto: str) -> str:
         if t.type == tokenize.COMMENT and t.start[0] not in protegidas and not DIRETIVA.search(t.string) \
                 and not (t.start == (1, 0) and t.string.startswith("#!")):
             trechos.append((inicio[t.start[0] - 1] + t.start[1], inicio[t.end[0] - 1] + t.end[1]))
+    trechos = sem_os_avisos(texto, trechos)
     docs = _docstrings(texto, arvore)
     novo = texto
     for ini, fim, _ in sorted((d for d in docs if d[2]), reverse=True):
@@ -158,6 +181,7 @@ def _bash_le(texto: str) -> str | None:
 def limpa_sh(texto: str) -> str:
     candidatos = [(m.start(1), m.end(1)) for m in re.finditer(r"(?m)(?:^|(?<=[ \t;]))(#.*)$", texto)
                   if not DIRETIVA.search(m.group(1)) and not (m.start(1) == 0 and m.group(1).startswith("#!"))]
+    candidatos = sem_os_avisos(texto, candidatos)
     if not candidatos:
         return texto
     certo = _bash_le(texto)
@@ -197,6 +221,7 @@ def limpa_gd(texto: str) -> str:
             i = fim
         else:
             i += 1
+    trechos = sem_os_avisos(texto, trechos)
     novo = tirar(texto, trechos)
 
     def fluxo(t: str) -> list[tuple[int, str]]:
@@ -311,6 +336,7 @@ def limpa_c(texto: str, lingua: str) -> str:
         if not DIRETIVA.search(texto[i:fim]):
             trechos.append((i, fim))
         i = fim
+    trechos = sem_os_avisos(texto, trechos)
     if not trechos:
         return texto
     novo = tirar(texto, trechos)

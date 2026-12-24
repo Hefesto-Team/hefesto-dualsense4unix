@@ -95,6 +95,13 @@
       "de": " *   0003 (",
       "para": " *   depois (",
       "antigos": []
+    },
+    {
+      "o_que": "a regra derivada do pydualsense diz a licença na linha 2",
+      "arquivo": "assets/73-hefesto-ps5-controller.rules",
+      "de": "# Hefesto: regras udev do DualSense e do DualSense Edge.\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []
