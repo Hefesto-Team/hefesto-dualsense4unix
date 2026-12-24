@@ -114,9 +114,8 @@ issue antes e leia o [guia de contribuição](.github/CONTRIBUTING.md#onde-está
 
 ## Quem faz
 
-Criado por [Vitória Maria](https://github.com/vitoriamariadb), a autora inicial, e feito hoje por quatro pessoas:
-Vitória Maria, [André Farias](https://github.com/AndreBFarias), [Johnathan](https://github.com/Haktakai) e
-[João V. Farias](https://github.com/BeyondMagic).
+Feito por [Vitória Maria](https://github.com/vitoriamariadb), [André Farias](https://github.com/AndreBFarias),
+[Johnathan](https://github.com/Haktakai) e [João V. Farias](https://github.com/BeyondMagic).
 
 ## Licença
 
