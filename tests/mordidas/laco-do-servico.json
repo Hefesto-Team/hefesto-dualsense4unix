@@ -240,6 +240,13 @@
    "antigos": []
   },
   {
+   "o_que": "a volta longa que muda de cadeia a cada olhada guarda no máximo o teto de cadeias",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/vigia_do_laco.py",
+   "de": "            if vista in self._vistas or len(self._vistas) < TETO_DE_NOMES:\n                self._vistas[vista]",
+   "para": "            if True:\n                self._vistas[vista]",
+   "antigos": []
+  },
+  {
    "o_que": "a troca do perfil ativo acorda a volta que refaz o retrato",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
    "de": "            self._daemon, \"alto_falante.perfil\", self.o_perfil_mudou,\n",
