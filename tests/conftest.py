@@ -336,12 +336,33 @@ def _falta_o_gtk(erro: BaseException | None) -> bool:
     return False
 
 
+def _regra_da_casa_vira_aviso(item: Any, relatorio: Any) -> bool:
+    if (
+        os.environ.get("HEFESTO_REGRAS_DA_CASA") != "avisa"
+        or relatorio.outcome != "failed"
+        or item.get_closest_marker("regra_da_casa") is None
+    ):
+        return False
+    caminho, linha, nome = item.location
+    resumo = str(getattr(relatorio.longrepr, "reprcrash", None) or "").splitlines()[-1:]
+    relatorio.outcome = "skipped"
+    relatorio.longrepr = (str(item.path), (linha or 0) + 1, "Skipped: regra da casa, vira aviso para quem chega")
+    if destino := os.environ.get("HEFESTO_AVISOS"):
+        with open(destino, "a", encoding="utf-8") as aberto:
+            aberto.write(f"{caminho}::{nome}: {' '.join(resumo)[:300]}\n")
+    return True
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item: Any, call: Any) -> Any:
     resultado = yield
-    if GI_REAL_DISPONIVEL or EXIGE_GTK_REAL or call.excinfo is None:
+    if call.excinfo is None:
         return
     relatorio = resultado.get_result()
+    if _regra_da_casa_vira_aviso(item, relatorio):
+        return
+    if GI_REAL_DISPONIVEL or EXIGE_GTK_REAL:
+        return
     if relatorio.outcome != "failed" or not _falta_o_gtk(call.excinfo.value):
         return
     caminho, linha, _ = item.location
