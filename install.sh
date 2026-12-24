@@ -923,6 +923,25 @@ _DEPS_DE_SISTEMA=(
     "xdg-dbus-proxy|importante|cmd:xdg-dbus-proxy|a extensão com Bluetooth não abre"
 )
 
+_FALTA_NA_VENV=""
+
+_ligar_o_sistema_na_venv() {
+    _FALTA_NA_VENV=""
+    [[ "${DRY_RUN:-0}" -ne 1 && -x "${VENV_DIR}/bin/python" ]] || return 0
+    local _dito _ligado
+    if ! _dito="$(ligar_o_sistema_na_venv "${VENV_DIR}" "${_VENV_PYTHON}" 2>/dev/null)"; then
+        warn "não consegui ligar o gi e o cairo do sistema à .venv — confira se ${VENV_DIR} aceita escrita e reexecute ./install.sh"
+        return 0
+    fi
+    _ligado="$(_nomes_do_dito ligado "${_dito}")"
+    _FALTA_NA_VENV="$(_nomes_do_dito falta "${_dito}")"
+    [[ -z "${_ligado}" ]] || printf '      a .venv passou a enxergar do sistema: %s\n' "${_ligado}"
+}
+
+_a_venv_abre_o_gtk() {
+    "${_PY_DO_GTK}" -c "import gi; gi.require_version('Gtk','3.0')" >/dev/null 2>&1
+}
+
 _dep_presente() {
     local _checagem="$1" _bin _inc _saida _py_gi="${VENV_DIR}/bin/python"
     [[ -x "${_py_gi}" ]] || _py_gi="${_VENV_PYTHON:-python3}"
@@ -1756,8 +1775,8 @@ fi
 
 _PY_DO_GTK="${VENV_DIR}/bin/python"
 [[ -x "${_PY_DO_GTK}" ]] || _PY_DO_GTK="${_VENV_PYTHON}"
-if ! "${_PY_DO_GTK}" -c \
-        "import gi; gi.require_version('Gtk','3.0')" >/dev/null 2>&1; then
+_ligar_o_sistema_na_venv
+if ! _a_venv_abre_o_gtk; then
 
     printf '\n      Bindings GTK3 não encontrados — obrigatórios para a GUI.\n'
     printf '      Rodaria: %s\n\n' \
@@ -1773,6 +1792,16 @@ if ! "${_PY_DO_GTK}" -c \
             die "o GTK3 não foi instalado porque o sistema tem pacote a meio de uma atualização (${_PACOTES_A_MEIO_LISTA}) — conserte o sistema pelo comando acima e reexecute ./install.sh"
         elif (( _rc_pkg )); then
             die "falha ao instalar GTK3 — $([[ "$(_familia_pacotes)" == "imutavel" ]] && printf 'a imagem do sistema não os trouxe; peça-os pela camada de pacotes da sua distro' || printf 'verifique a conexão e tente novamente')"
+        fi
+        _ligar_o_sistema_na_venv
+        if [[ "${DRY_RUN:-0}" -ne 1 ]] && ! _a_venv_abre_o_gtk; then
+            if [[ " ${_FALTA_NA_VENV} " == *" gi "* ]]; then
+                printf '      os pacotes entraram, mas o Python do sistema (%s) segue sem o gi\n' "${_VENV_PYTHON}"
+            else
+                printf '      a .venv enxerga o gi do sistema, mas o GTK 3 não abre por ele\n'
+            fi
+            printf '      rode: %s\n' "$(comando_manual_pkg python-gi python-gi-cairo gtk3)"
+            die "o GTK3 foi instalado, mas a .venv ainda não o abre — rode o comando acima e reexecute ./install.sh"
         fi
         printf '      GTK3 instalado\n'
     else
@@ -1801,6 +1830,20 @@ if (( ${#_btmic_faltando[@]} )); then
     fi
 fi
 unset _btmic_faltando
+
+_ligar_o_sistema_na_venv
+if [[ -n "${_FALTA_NA_VENV}" ]]; then
+    printf '\n      O Python do sistema (%s) não tem: %s — sem o cairo, o giratório de espera da janela não se desenha\n' \
+        "${_VENV_PYTHON}" "${_FALTA_NA_VENV}"
+    ask_yn "instalar agora com sudo?" "${AUTO_YES}" "y"
+    if [[ "${REPLY,,}" =~ ^y ]]; then
+        run_pkg python-gi-cairo || true
+        _ligar_o_sistema_na_venv
+    fi
+    if [[ -n "${_FALTA_NA_VENV}" ]]; then
+        warn "a .venv ficou sem ${_FALTA_NA_VENV} — rode: $(comando_manual_pkg python-gi-cairo) e reexecute ./install.sh"
+    fi
+fi
 
 _extras="emulation,cosmic"
 if [[ "${WITH_DEV}" -eq 1 ]]; then _extras="${_extras},dev"; fi

@@ -1005,8 +1005,8 @@ print(json.dumps({
 
 
 def _criar_a_venv(*argumentos: str):
-    subprocess.run(["bash", "-c", f'source "{LIB}"; criar_a_venv "$@"', "_", *argumentos],
-                   check=True, timeout=180, capture_output=True)
+    return subprocess.run(["bash", "-c", f'source "{LIB}"; criar_a_venv "$@"', "_", *argumentos],
+                          check=True, timeout=180, capture_output=True, text=True)
 
 
 def _python_do_sistema():
@@ -1055,6 +1055,63 @@ def test_a_venv_do_pacote_liga_o_gi_ao_caminho_dado_e_segue_ao_mudar_de_pasta(tm
     assert len(ligados) == 2 and all(_dentro(str(Path(p).parent), instalada / "sistema") for p in ligados)
     assert all(_dentro(p, origem) for p in ligados)
     assert vista["Xlib"] == []
+
+
+GI_DE_MENTIRA = {
+    "cairo/__init__.py": "",
+    "gi/__init__.py": "def require_version(*a):\n    pass\n",
+    "gi/repository.py": "class WebKit2:\n    get_major_version = staticmethod(lambda: 2)\n"
+                        "class _Svg:\n    get_name = staticmethod(lambda: 'svg')\n"
+                        "class GdkPixbuf:\n    class Pixbuf:\n        get_formats = staticmethod(lambda: [_Svg])\n",
+}
+
+
+def test_a_venv_enxerga_o_gi_e_o_cairo_que_chegam_depois_dela(tmp_path):
+    sistema, venv, molde = tmp_path / "sis", tmp_path / "venv", tmp_path / "molde"
+    subprocess.run([_python_do_sistema(), "-m", "venv", "--without-pip", str(sistema)], check=True, timeout=60)
+    python = sistema / "bin" / "python"
+    pacotes = next((sistema / "lib").glob("python3*")) / "site-packages"
+    for nome, texto in GI_DE_MENTIRA.items():
+        (molde / nome).parent.mkdir(parents=True, exist_ok=True)
+        _gravar(molde / nome, texto)
+    assert "sem gi cairo" in _criar_a_venv(str(venv), str(python)).stderr
+    assert _sondar(venv)["gi"] == []
+
+    def instalar(pacote="", meio=""):
+        roteiro = "\n".join([
+            "set -euo pipefail",
+            f'source "{LIB}"',
+            'warn() { printf "AVISO %s\\n" "$*"; }',
+            'die() { printf "MORREU %s\\n" "$*"; exit 9; }',
+            "ask_yn() { REPLY=y; }",
+            'comando_manual_pkg() { printf "gerente %s" "$*"; }',
+            f'chega() {{ [[ -z "$1" ]] || cp -r "{molde}/$1" "{pacotes}/"; }}',
+            f'run_pkg() {{ printf "PACOTE %s\\n" "$1"; chega "{pacote}"; }}',
+            f'AUTO_YES=1 DRY_RUN=0 VENV_DIR="{venv}" _VENV_PYTHON="{python}" _RC_PACOTE_A_MEIO=75',
+            _trecho('_FALTA_NA_VENV=""', "_garantir_deps_de_sistema() {", False),
+            _trecho('_PY_DO_GTK="${VENV_DIR}', "_garantir_deps_de_sistema", False),
+            '_dep_presente svg && _dep_presente webkit && printf "CONFERIDO\\n"',
+            f'chega "{meio}"',
+            _trecho("unset _btmic_faltando", "fi", True),
+        ])
+        feito = subprocess.run(["bash", "-c", roteiro], timeout=60, capture_output=True, text=True)
+        return feito.returncode, feito.stdout, re.findall(r"^PACOTE (\S+)", feito.stdout, re.M)
+
+    codigo, dito, _ = instalar()
+    assert codigo == 9 and "segue sem o gi" in dito and "GTK3 instalado" not in dito
+    codigo, dito, pedidos = instalar(pacote="gi")
+    assert codigo == 0 and "CONFERIDO" in dito and pedidos == ["python-gi", "python-gi-cairo"]
+    assert "AVISO a .venv ficou sem cairo" in dito
+    (venv / "sistema" / "gi").unlink()
+    _, dito, pedidos = instalar(meio="cairo")
+    assert pedidos == [] and "CONFERIDO" in dito and "AVISO" not in dito
+    (venv / "sistema" / "cairo").unlink()
+    shutil.rmtree(pacotes / "cairo")
+    _, dito, pedidos = instalar(pacote="cairo")
+    assert pedidos == ["python-gi-cairo"] and "AVISO" not in dito
+    ligados = _sondar(venv)["gi"] + _sondar(venv)["cairo"]
+    assert len(ligados) == 2 and all(_dentro(str(Path(p).parent), venv / "sistema") for p in ligados)
+    assert "passou a enxergar" not in instalar()[1]
 
 
 def test_toda_venv_nasce_pela_criar_a_venv_e_nada_abre_o_sistema_inteiro():

@@ -442,6 +442,55 @@
    "de": "import proton_pin as pp\n",
    "para": "sys.path.append(os.path.join(sys.argv[1], \"src\"))\nfrom hefesto_dualsense4unix.integrations import proton_pin as pp\n",
    "antigos": []
+  },
+  {
+   "o_que": "o gi que o Python do sistema não tem some calado no nascimento da venv",
+   "arquivo": "scripts/lib/saude_da_venv.sh",
+   "de": "            print(\"falta\", nome)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a venv já ligada é religada e dita de novo a cada install",
+   "arquivo": "scripts/lib/saude_da_venv.sh",
+   "de": "    if os.path.islink(link) and os.readlink(link) == alvo:\n        continue\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o gi que chega com os pacotes do GTK não é ligado à venv",
+   "arquivo": "install.sh",
+   "de": "        _ligar_o_sistema_na_venv\n        if [[ \"${DRY_RUN:-0}\" -ne 1 ]] && ! _a_venv_abre_o_gtk; then\n",
+   "para": "        if [[ \"${DRY_RUN:-0}\" -ne 1 ]] && ! _a_venv_abre_o_gtk; then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a venv que já existia sem o gi pede os pacotes de novo em vez de se ligar",
+   "arquivo": "install.sh",
+   "de": "_ligar_o_sistema_na_venv\nif ! _a_venv_abre_o_gtk; then\n",
+   "para": "if ! _a_venv_abre_o_gtk; then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o install diz «GTK3 instalado» com a venv ainda sem o gi",
+   "arquivo": "install.sh",
+   "de": "        if [[ \"${DRY_RUN:-0}\" -ne 1 ]] && ! _a_venv_abre_o_gtk; then\n",
+   "para": "        if false; then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cairo que chegou no meio do passo é pedido de novo ao gerente de pacotes",
+   "arquivo": "install.sh",
+   "de": "unset _btmic_faltando\n\n_ligar_o_sistema_na_venv\n",
+   "para": "unset _btmic_faltando\n\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cairo que o install acabou de instalar não é ligado à venv",
+   "arquivo": "install.sh",
+   "de": "        run_pkg python-gi-cairo || true\n        _ligar_o_sistema_na_venv\n",
+   "para": "        run_pkg python-gi-cairo || true\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -507,7 +556,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 347600,
-  "porque": "a preparação de quem chega e a lista do Proton ganharam mordida"
+  "valor": 350500,
+  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida"
  }
 }
