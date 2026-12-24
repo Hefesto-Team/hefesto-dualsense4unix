@@ -4380,29 +4380,25 @@ CHEGADA_NO_KERNEL = (("BT", "0009"), ("USB", "000A"), ("BT", "0010"), ("USB", "1
 @pytest.mark.parametrize("com_jogo", (False, True), ids=("sem-jogo", "com-jogo"))
 @pytest.mark.parametrize("fila", ((0, 1, 2, 3), (3, 1, 0, 2)), ids=("sem-memoria", "com-o-clique"))
 def test_o_jogador_da_subida_nao_segue_a_corrida_das_aberturas(
-    relogio: _RelogioG12,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    abertura: tuple[int, ...],
-    com_jogo: bool,
-    fila: tuple[int, ...],
+    relogio: _RelogioG12, tmp_path: Path, monkeypatch: Any, abertura: Any, com_jogo: bool, fila: Any
 ) -> None:
     monkeypatch.setattr(bp, "RAIZ_CLASS_HIDRAW", str(tmp_path / "hidraw"))
     monkeypatch.setattr(bp, "TETO_DA_ABERTURA_NA_VOLTA_SEC", 0.0)
+    donos = [CHAVES[i].replace(":", "").lower() for i in fila]
     if fila != (0, 1, 2, 3):
         antes = ControllerIdentityRegistry(clock=relogio)
         antes.sync_connected(CHAVES)
-        for numero, i in enumerate(fila, 1):
-            IpcHandlersMixin._set_number_locked(
-                antes, None, CHAVES[i].replace(":", "").lower(), numero)
+        for numero, dono in enumerate(donos, 1):
+            IpcHandlersMixin._set_number_locked(antes, None, dono, numero)
     vez: dict[bytes, tuple[threading.Event, str]] = {}
     for i, (tipo, sufixo) in enumerate(CHEGADA_NO_KERNEL):
         bus = "0003" if tipo == "USB" else "0005"
         no = tmp_path / ("pci" if tipo == "USB" else "uhid") / f"{bus}:054C:0CE6.{sufixo}"
         no.mkdir(parents=True)
         (no / "uevent").write_text(f"HID_ID={bus}:0000054C:00000CE6\nHID_UNIQ={CHAVES[i]}\n")
-        (tmp_path / "hidraw" / f"hidraw{9 - i}").mkdir(parents=True)
-        (tmp_path / "hidraw" / f"hidraw{9 - i}" / "device").symlink_to(no)
+        classe = tmp_path / "hidraw" / f"hidraw{9 - i}"
+        classe.mkdir(parents=True)
+        (classe / "device").symlink_to(no)
         vez[f"/dev/hidraw{9 - i}".encode()] = (threading.Event(), tipo)
 
     def abrir(path: bytes, *, is_edge: bool) -> _Handle:
@@ -4427,7 +4423,7 @@ def test_o_jogador_da_subida_nao_segue_a_corrida_das_aberturas(
         relogio.agora += 1.0
 
     numeros = mesa.registro.numeros_da_mesa()
-    assert [numeros[CHAVES[i].replace(":", "").lower()] for i in fila] == [1, 2, 3, 4]
+    assert [numeros[dono] for dono in donos] == [1, 2, 3, 4]
     assert mesa.controle._primary_key == CHAVES[fila[0]]
 
 
@@ -8479,26 +8475,21 @@ class _LinhaDoTempo:
         self.handle.setRightMotor(valor)
 
     def girar(self, roteiro: dict[int, Callable[[], Any]], voltas: int) -> None:
-        passo = {"n": 0}
+        passos = iter(range(1, voltas + 1))
 
         def dormir(*_a: Any, **_k: Any) -> None:
             self.agora += 0.008
-            passo["n"] += 1
-            roteiro.get(passo["n"], lambda: None)()
-            self.handle.ds_thread = passo["n"] < voltas
+            n = next(passos)
+            roteiro.get(n, lambda: None)()
+            self.handle.ds_thread = n < voltas
 
         self.handle._dormir_a_volta = dormir
         self.handle.ds_thread = True
         self.handle._girar_a_volta()
 
-    def zerados(self, desde: float) -> list[tuple[float, str]]:
-        return [(t, quem) for t, quem, c in self.quadros if t >= desde and not (c[2] and c[3])]
-
 
 @pytest.fixture(params=["usb", "bt"])
-def linha_do_tempo(
-    request: pytest.FixtureRequest, fake_leds: Path, monkeypatch: pytest.MonkeyPatch
-) -> _LinhaDoTempo:
+def linha_do_tempo(request: Any, fake_leds: Path, monkeypatch: Any) -> _LinhaDoTempo:
     from pydualsense.enums import ConnectionType
 
     radio = request.param == "bt"
@@ -8519,17 +8510,17 @@ def linha_do_tempo(
         return escrever_no_sysfs(caminho, dado)
 
     h.device = SimpleNamespace(write=no_fio)
-    for nome in ("_ler_sem_espera", "_o_quadro_saiu"):
-        monkeypatch.setattr(bp, nome, lambda *_a: None)
-    monkeypatch.setattr(bp, "_o_buraco_da_volta", lambda *_a: False)
-    monkeypatch.setattr(h, "_esvaziar_a_fila", list)
-    monkeypatch.setattr(h, "_registrar_leitura_vazia", lambda: None)
+    for onde, nome, volta in (
+        (bp, "_ler_sem_espera", None), (bp, "_o_quadro_saiu", None),
+        (bp, "_o_buraco_da_volta", False), (h, "_esvaziar_a_fila", []),
+        (h, "_registrar_leitura_vazia", None), (h, "_a_saida_espera_a_entrada", False),
+    ):
+        monkeypatch.setattr(onde, nome, lambda *_a, volta=volta: volta)
 
     def caiu(exc: BaseException) -> None:
         raise AssertionError("a volta caiu") from exc
 
     monkeypatch.setattr(h, "_dizer_a_saida_da_volta", caiu)
-    monkeypatch.setattr(h, "_a_saida_espera_a_entrada", lambda _agora: False)
     monkeypatch.setattr(sysfs_leds.SysfsLedNode, "_write", staticmethod(no_kernel))
     monkeypatch.setattr(bp.time, "monotonic", lambda: linha.agora)
     ctl = bp.PyDualSenseController()
@@ -8540,7 +8531,7 @@ def linha_do_tempo(
 
 
 def test_a_luz_que_muda_na_vibracao_vai_no_quadro_do_motor_e_volta_ao_kernel_depois(
-    linha_do_tempo: _LinhaDoTempo,
+    linha_do_tempo: Any
 ) -> None:
     linha, no = linha_do_tempo, linha_do_tempo.no
     jogador = (True, False, True, False, True)
@@ -8555,20 +8546,18 @@ def test_a_luz_que_muda_na_vibracao_vai_no_quadro_do_motor_e_volta_ao_kernel_dep
     vibra, para = 100.0 + 6 * 0.008, 100.0 + 101 * 0.008
     linha.girar(roteiro, 200)
 
-    assert [z for z in linha.zerados(vibra) if z[0] < para] == []
+    assert [q for q in linha.quadros if vibra <= q[0] < para and not (q[2][2] and q[2][3])] == []
     luzes = [c for _t, quem, c in linha.quadros if quem == "nosso" and c[1] & 0x04]
     assert len(luzes) == 10
     assert tuple(luzes[-1][44:47]) == (1, 2, 3)
     assert lidas == [(1, 2, 3), (0, 0, 255), True]
     assert no.no_kernel() == (1, 2, 3)
     assert [Path(d, "brightness").read_text() for d in no.player_dirs] == list("10101")
-    do_kernel = [t for t, quem, _c in linha.quadros if quem == "kernel"]
-    assert min(do_kernel) >= para + RESPIRO_DA_VIBRACAO_S
+    assert min(t for t, quem, _c in linha.quadros if quem == "kernel") >= (
+        para + RESPIRO_DA_VIBRACAO_S)
 
 
-def test_com_o_motor_parado_a_luz_e_do_kernel_e_nada_nosso_sai(
-    linha_do_tempo: _LinhaDoTempo,
-) -> None:
+def test_com_o_motor_parado_a_luz_e_do_kernel_e_nada_nosso_sai(linha_do_tempo: Any) -> None:
     linha = linha_do_tempo
     linha.girar({400: lambda: linha.no.set_rgb(4, 5, 6)}, 700)
     depois = [quem for t, quem, _c in linha.quadros if t >= 100.0 + 400 * 0.008 - 0.001]
@@ -8581,7 +8570,7 @@ def test_com_o_motor_parado_a_luz_e_do_kernel_e_nada_nosso_sai(
     lambda no: no.set_players_verified((True, False, True, False, True)),
 ), ids=("cor", "numero-conferido"))
 def test_a_luz_do_kernel_que_chega_junto_do_motor_nao_deixa_buraco(
-    linha_do_tempo: _LinhaDoTempo, acender: Callable[[Any], Any],
+    linha_do_tempo: Any, acender: Any
 ) -> None:
     linha = linha_do_tempo
     atrasado = 100.0 + 402 * 0.008
