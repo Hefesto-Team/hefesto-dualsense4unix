@@ -7,8 +7,10 @@
  "roteiro": [
   {"faz": "servico.sobe"},
   {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "nativo"}},
+  {"canal": "ipc.modo", "igual": "nativo", "ate_s": 30},
   {"faz": "tela.aba", "valores": {"pagina": "01-jogar"}},
   {"faz": "tela.clica", "valores": {"gesto": "modo-steam"}},
-  {"canal": "ipc.modo", "igual": "steam", "ate_s": 20}
+  {"canal": "tela.aceso", "igual": "modo-steam", "ate_s": 20}
  ]
 }

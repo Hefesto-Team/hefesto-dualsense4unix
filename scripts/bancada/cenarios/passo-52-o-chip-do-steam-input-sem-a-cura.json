@@ -1,0 +1,22 @@
+{
+ "id": "passo-52-o-chip-do-steam-input-sem-a-cura",
+ "prova": ["tela.01-jogar.modo-steam"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "STEAM-INPUT-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"ficha": "steam", "o_que": "o botão Steam Input do desligado põe o jogo na lista da Steam"}},
+  {"faz": "steam.instala"},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "nativo"}},
+  {"canal": "ipc.modo", "igual": "nativo", "ate_s": 30},
+  {"canal": "steam.entrega", "igual": "0"},
+  {"faz": "tela.aba", "valores": {"pagina": "01-jogar"}},
+  {"canal": "tela.aceso", "igual": "modo-nativo", "ate_s": 15},
+  {"canal": "tela.aceso", "igual": "modo-steam", "ausente": true, "ate_s": 0},
+  {"faz": "tela.clica", "valores": {"gesto": "modo-steam"}, "por_s": 2},
+  {"canal": "ipc.modo", "igual": "nativo", "ate_s": 30},
+  {"canal": "tela.aceso", "igual": "modo-steam", "ate_s": 15, "morde": true}
+ ]
+}

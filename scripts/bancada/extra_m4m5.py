@@ -7,6 +7,7 @@ import math
 import os
 import random
 import re
+import shutil
 import statistics
 import struct
 import subprocess
@@ -14,11 +15,12 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
 from typing import Any, ClassVar
 
-from bancada import casa, controle, jogo, olhos, som
+from bancada import casa, controle, jogo, olhos, som, tela
 from bancada.contrato import RAIZ, Cenario, Leitura, Passo
 
 PISO_DA_PAUSA_S = 0.008
@@ -34,7 +36,7 @@ QUADROS = RAIZ / "docs/process/ferramentas-da-leva/bancada-do-jogo/quadros.py"
 BLOCO_DO_SOM_S = 10
 TRECHO_DO_SOM_S = 60
 FICA = {"fica.luz": "luz.barra", "fica.vibracao": "vibracao", "fica.gatilho.direito": "gatilho.direito",
-        "fica.gatilho.esquerdo": "gatilho.esquerdo"}
+        "fica.gatilho.esquerdo": "gatilho.esquerdo", "fica.jogador": "luz.jogador"}
 REAGE = ("vibracao", "haptica", "luz.barra", "gatilho")
 
 
@@ -365,10 +367,10 @@ def buracos_desde(diario: str, desde: float) -> list[float]:
 
 class OlhoDaPartida:
     no_compasso = frozenset({"partida.pausa", "partida.pausas", "partida.taxa", "partida.quadros", "partida.perdidos",
-                             "partida.entrada", "servico.buracos", "saida.atraso", "saida.mediana"})
+                             "partida.entrada", "servico.buracos", "saida.atraso", "saida.mediana", "mira.atraso", "mira.andou.x",
+                             "mira.andou.y"})
     canais = no_compasso | frozenset({
-        "partida.apertos", "partida.trocas", "partida.presos", "no.pads", "servidor_de_som.vidas", "mira.andou.x",
-        "mira.andou.y", *FICA})
+        "partida.apertos", "partida.trocas", "partida.presos", "no.pads", "servidor_de_som.vidas", *FICA})
 
     def comecar(self, cenario: Cenario) -> None:
         self._desde = time.time()
@@ -387,6 +389,8 @@ class OlhoDaPartida:
         if canal == "servidor_de_som.vidas":
             self._vidas.add(_de_quem_usa("systemctl", "--user", "show", *DO_SERVIDOR, "-p", "MainPID", "--value"))
             return [Leitura(canal, em, len(self._vidas), agora)]
+        if canal == "mira.atraso":
+            return [replace(x, canal=canal) for x in olhos._jogo().ler("jogo.atraso", em, desde)]
         if canal.startswith("mira.andou."):
             andou = [x.valor for x in olhos._jogo().ler("jogo.cursor." + canal[-1], em, desde)]
             return [Leitura(canal, em, sum(andou), agora)] if andou else []
@@ -568,6 +572,55 @@ class OuvePousado:
     parar = desmontar
 
 
+O_VDF = Path(".steam/steam/userdata/991234/config/localconfig.vdf")
+O_ULTIMO_JOGO = Path(".local/state/hefesto-dualsense4unix/launch_env/last_run")
+A_ENTREGA = re.compile(rf'"{jogo.APPID}"\s*\{{[^}}]*"UseSteamControllerConfig"\s+"(\d)"')
+
+
+class SteamDeMentira:
+    gestos = frozenset({"steam.instala"})
+    canais = frozenset({"steam.entrega", "tela.aceso"})
+
+    def __init__(self, lar: Path = casa.LAR) -> None:
+        self.lar, self.pos = lar, False
+
+    def montar(self, cenario: Cenario) -> None:
+        return None
+
+    comecar = montar
+
+    def fazer(self, passo: Passo) -> None:
+        casa.exigir_a_vm()
+        self.pos = True
+        self.escrever(int(time.time()))
+        for topo in (".steam", ".local"):
+            casa.rodar("chown", "-R", f"{casa.QUEM}:", str(self.lar / topo))
+
+    def escrever(self, agora: int) -> None:
+        dentro = f'"apps" {{ "{jogo.APPID}" {{ "UseSteamControllerConfig" "0" }} }}'
+        for nome in ("Steam", "Valve", "Software", "UserLocalConfigStore"):
+            dentro = f'"{nome}" {{ {dentro} }}'
+        for onde, texto in ((O_VDF, re.sub(r" ([{}])\s*", r"\n\1\n", dentro)), (O_ULTIMO_JOGO, f"appid={jogo.APPID}\nepoch={agora}\n")):
+            (self.lar / onde).parent.mkdir(parents=True, exist_ok=True)
+            (self.lar / onde).write_text(texto, encoding="utf-8")
+
+    def ler(self, canal: str, em: int | None, desde: float) -> Sequence[Leitura]:
+        if canal == "steam.entrega":
+            vistos = A_ENTREGA.findall((self.lar / O_VDF).read_text(encoding="utf-8"))
+        else:
+            foto = tela.JANELA.pedir({"faz": "tela.foto", "em": em, "valores": {"nome": "aceso"}})["foto"]
+            vistos = [p["gesto"] for p in json.loads(Path(foto).with_suffix(".json").read_text(encoding="utf-8")) if p["ativa"]]
+        return [Leitura(canal, em, x, time.monotonic()) for x in vistos]
+
+    def parar(self) -> None:
+        return None
+
+    def desmontar(self) -> None:
+        if self.pos:
+            shutil.rmtree(self.lar / ".steam", ignore_errors=True)
+            self.pos = False
+
+
 def main() -> int:
     ler = argparse.ArgumentParser(description="O leitor à parte: mede as pausas da entrada e do que o jogo recebe.")
     ler.add_argument("mede", choices=("pads", "cursor", "entrada"))
@@ -579,8 +632,8 @@ def main() -> int:
     return jogo.jogar(Medidor(pedido.mede))
 
 
-ESTIMULOS: tuple[Callable[[], Any], ...] = (Partida, Quadros, OuvePousado)
-OBSERVADORES: tuple[Callable[[], Any], ...] = (OlhoDaPartida, Quadros, OuvePousado)
+ESTIMULOS: tuple[Callable[[], Any], ...] = (Partida, Quadros, OuvePousado, SteamDeMentira)
+OBSERVADORES: tuple[Callable[[], Any], ...] = (OlhoDaPartida, Quadros, OuvePousado, SteamDeMentira)
 
 if __name__ == "__main__":
     raise SystemExit(main())
