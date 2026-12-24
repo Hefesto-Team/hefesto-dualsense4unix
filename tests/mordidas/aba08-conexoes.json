@@ -64,6 +64,34 @@
       ]
     },
     {
+      "o_que": "o desenho do controle de cor que some contra o fundo ganha o contorno",
+      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.js",
+      "de": "    const fraco = razao(cor, fundo(el)) < MINIMO, feito",
+      "para": "    const fraco = false, feito",
+      "antigos": []
+    },
+    {
+      "o_que": "a troca de tema refaz o contorno do desenho",
+      "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+      "de": "        self.rodar(CONTORNAR_DE_NOVO)\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o receptor que não volta no prazo para dizendo a causa",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py",
+      "de": "                self.causa, self.banda = CAUSA_DO_PRAZO[self.passo], None",
+      "para": "                self.causa, self.banda = \"\", None",
+      "antigos": []
+    },
+    {
+      "o_que": "a leitura pendurada além do teto não vale o valor velho na descoberta da faixa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    if _DESCOBERTA.sem_leitura(leitura, em_fundo.pendurada(leitura, TETO_DA_LEITURA_NO_GESTO_S)):\n        na_porta = None",
+      "para": "    if False:\n        na_porta = None",
+      "antigos": []
+    },
+    {
       "o_que": "o quadrado cheio do arranjo não leva a marca de vazio",
       "arquivo": "src/hefesto_dualsense4unix/interface/conexoes.py",
       "de": "{\"\" if dentro or tomada else \" mm-vazia\"}",
