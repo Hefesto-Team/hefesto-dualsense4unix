@@ -2322,6 +2322,9 @@ async def test_pool_do_tick_de_externos_e_isolado_do_pool_do_poll_loop() -> None
             "o tick de externos NÃO PODE reusar o pool de que read_state "
             "depende — reintroduziria o esgotamento do achado pós-auditoria"
         )
+        do_laco: Any = vars(asyncio.get_running_loop())["_default_executor"]
+        assert await _aguardar_condicao(
+            lambda: len(do_laco._threads) == do_laco.vagas, timeout=5.0)
     finally:
         daemon.stop()
         await run_task

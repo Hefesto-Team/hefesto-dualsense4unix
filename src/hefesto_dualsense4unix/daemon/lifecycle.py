@@ -710,6 +710,7 @@ class Daemon:
         self._install_signal_handlers(loop)
         try:
             await asyncio.to_thread(_importar_o_que_a_subida_usa)
+            await asyncio.to_thread(executor[0].nascer)
         finally:
             sd_notify.fechar_a_fase("imports_da_subida")
         if self._is_stopping():
@@ -4331,6 +4332,17 @@ class ExecutorDoLaco(ThreadPoolExecutor):
         super().__init__(max_workers=vagas, thread_name_prefix="hefesto-laco")
         self.vagas = vagas
         self._ocupantes: dict[int, str] = {}
+
+    def nascer(self) -> None:
+        juntos = threading.Barrier(self.vagas)
+
+        def _encontrar() -> None:
+            with contextlib.suppress(threading.BrokenBarrierError):
+                juntos.wait(1.0)
+
+        for _ in range(self.vagas - 1):
+            self.submit(_encontrar)
+        _encontrar()
 
     def submit(self, fn: Callable[..., Any], /, *args: Any, **kwargs: Any) -> Any:
         ocupantes = list(self._ocupantes.values())

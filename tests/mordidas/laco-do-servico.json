@@ -602,6 +602,13 @@
    "de": "        if not juntar_sem_parar_o_laco(thread, lambda: self._juntar(thread)):\n            self._juntar(thread)\n",
    "para": "        self._juntar(thread)\n",
    "antigos": []
+  },
+  {
+   "o_que": "os fios do executor nascem no laço, um a cada pedido que não acha fio livre",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "            await asyncio.to_thread(executor[0].nascer)\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
