@@ -1184,6 +1184,13 @@
    "antigos": []
   },
   {
+   "o_que": "o começo que falta por 37 ms aparece no medidor, e a folga do relógio não conta como corte",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "FALTA_TOLERADA_MS = 20\n",
+   "para": "FALTA_TOLERADA_MS = 50\n",
+   "antigos": []
+  },
+  {
    "o_que": "o começo do som que se perdeu conta como corte",
    "arquivo": "scripts/bancada/som.py",
    "de": "            faltou = falta\n",

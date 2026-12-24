@@ -1999,7 +1999,7 @@ def test_som_que_corta_e_frequencia_que_falta_aparecem() -> None:
     x = tom.copy()
     x[30000:30480] = 0
     assert 8 <= som.cortes_ms(x, referencia=tom) <= 10
-    assert som.cortes_ms(tom[24000:], referencia=tom) > 400
+    assert [som.cortes_ms(tom[n:], referencia=tom) // 30 for n in (480, 1776, 24000)] == [0, 1, 16]
     todo = som.varredura()
     f = np.fft.rfft(todo)
     f[np.fft.rfftfreq(len(todo), 1 / som.TAXA) > 5000] = 0
