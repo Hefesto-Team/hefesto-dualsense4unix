@@ -1420,12 +1420,11 @@ def test_o_install_ve_o_emulador_que_segura_o_pad(tmp_path: Path) -> None:
     proc, sys_, dev = _maquina_com_o_pad(tmp_path, *_EMULADOR)
     argv = ["--ha-jogo", "--proc", proc, "--sys", sys_, "--dev", dev]
     assert quem_o_jogo_le.main(argv) == 0
-    ambiente = {k: v for k, v in os.environ.items()
-                if k not in ("XDG_RUNTIME_DIR", "WAYLAND_DISPLAY")}
     feito = subprocess.run(
-        ["python3", "-I", str(RAIZ / "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py"),
+        ["env", "-u", "XDG_RUNTIME_DIR", "-u", "WAYLAND_DISPLAY",
+         "python3", "-I", str(RAIZ / "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py"),
          *argv],
-        capture_output=True, check=False, timeout=30, env=ambiente,
+        capture_output=True, check=False, timeout=30,
     )
     assert feito.returncode == 0
 

@@ -98,6 +98,13 @@
       "antigos": [
         "tests/unit/test_wlrctl_backend.py"
       ]
+    },
+    {
+      "o_que": "a pergunta do jogo aberto responde a quem roda sem a pasta da sessão",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+      "de": "    raiz = raiz_runtime or RAIZ_RUNTIME or os.environ.get(\"XDG_RUNTIME_DIR\") or \"\"\n",
+      "para": "    raiz = raiz_runtime or RAIZ_RUNTIME or os.environ[\"XDG_RUNTIME_DIR\"]\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
