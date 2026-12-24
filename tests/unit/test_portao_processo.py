@@ -346,16 +346,19 @@ def _maiores_que(linhas: int) -> list[str]:
     )
 
 
+@pytest.mark.regra_da_casa
 def test_nenhum_arquivo_novo_passa_de_2000_linhas():
     achados = _maiores_que(2000)
     assert len(achados) == TETO_DOS_QUE_PASSAM_DE_2000, f"{len(achados)}: o teto é catraca, iguale-o"
 
 
+@pytest.mark.regra_da_casa
 def test_nenhum_arquivo_novo_passa_de_1000_linhas():
     achados = _maiores_que(1000)
     assert len(achados) == TETO_DOS_QUE_PASSAM_DE_1000, f"{len(achados)}: o teto é catraca, iguale-o"
 
 
+@pytest.mark.regra_da_casa
 def test_nenhum_modulo_novo_grava_com_write_text():
     achados = sorted(nome for nome, texto in _textos().items() if ".write_text(" in texto)
     assert len(achados) == TETO_DOS_QUE_GRAVAM_SOLTO, f"{len(achados)}: o teto é catraca, iguale-o"
@@ -1207,6 +1210,7 @@ def _o_readme_passa_de_um_minuto(raiz: Path) -> list[str]:
         if u not in metainfo]
 
 
+@pytest.mark.regra_da_casa
 def test_o_readme_se_le_em_um_minuto(tmp_path: Path) -> None:
     """O-README-SE-LE-EM-UM-MINUTO-01: até 700 palavras, parágrafo até 50, código até 80 colunas, o que saiu mora
     no guia de instalação, e o metainfo aponta o site, o repositório e a foto do README."""
@@ -1220,6 +1224,7 @@ def test_o_readme_se_le_em_um_minuto(tmp_path: Path) -> None:
     assert "parágrafo com 51 palavras" in [r.split(":")[0] for r in _o_readme_passa_de_um_minuto(tmp_path)]
 
 
+@pytest.mark.regra_da_casa
 def test_a_conta_dos_sem_uso_e_dos_corpos_iguais_e_o_teto_do_portao():
     medido = enxuto.sem_uso(RAIZ)
     assert (len(medido["sem_uso"]), len(medido["iguais"])) == (enxuto.TETO_DOS_SEM_USO, enxuto.TETO_DOS_CORPOS_IGUAIS)
@@ -1269,3 +1274,113 @@ def test_o_texto_que_sai_nao_leva_termo_da_lista_de_fora(monkeypatch: pytest.Mon
         assert (publico.validar(bloco, RAIZ, autoria=False) == []) is passa
     monkeypatch.setenv("HEFESTO_VOCABULARIO_VEDADO", "# nada")
     assert "não chegou" in publico.passa_pelo_vocabulario(RAIZ, "Um texto.")
+
+
+conferir = _carregar("conferir")
+
+
+def test_a_tabela_da_conferencia_tem_registro_mensagem_e_todo_portao(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert conferir.o_registro() == []
+    linhas = conferir.tabela("conferencia.csv")
+    assert {linha["comando"] for linha in linhas} >= {"portao:anonimato", "testes:mudou", "testes:tudo"}
+    casos = (
+        ([linha for linha in linhas if linha["id"] != "anonimato"], "anonimato: o portão"),
+        ([{**linha, "adr": "sem-registro"} if linha["id"] == "ruff" else linha for linha in linhas], "ruff: falta o registro"),
+        ([{**linha, "destino": "trava"} if linha["id"] == "mypy" else linha for linha in linhas], "mypy: só trava"),
+        ([{**linha, "conserto": ""} if linha["id"] == "glifos" else linha for linha in linhas], "glifos: o destino é «conserta»"),
+    )
+    for mexidas, esperado in casos:
+        monkeypatch.setattr(conferir, "tabela", lambda nome, mexidas=mexidas: mexidas)
+        assert [r for r in conferir.o_registro() if r.startswith(esperado)], esperado
+
+
+def test_a_conferencia_escolhe_so_o_teste_que_cita_o_que_mudou(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pacote = tmp_path / "src" / conferir.PACOTE
+    (pacote / "som").mkdir(parents=True)
+    (tmp_path / "tests" / "unit").mkdir(parents=True)
+    (tmp_path / "scripts").mkdir()
+    for nome in ("__init__.py", "luz.py", "som/__init__.py", "som/volume.py"):
+        (pacote / nome).write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "scripts" / "roteiro_longo.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "tests" / "unit" / "test_area.py").write_text(
+        f"from pathlib import Path\nfrom {conferir.PACOTE} import luz\n\n\n"
+        f"def _ajuda():\n    from {conferir.PACOTE}.som import volume\n    return volume.X\n\n\n"
+        "def test_da_luz():\n    assert luz.X\n\n\n"
+        "def test_do_som():\n    assert _ajuda()\n\n\n"
+        'def test_do_roteiro():\n    assert Path("scripts/roteiro_longo.py")\n\n\n'
+        "def test_de_nada():\n    assert True\n", encoding="utf-8")
+    monkeypatch.setattr(conferir, "RAIZ", tmp_path)
+    arquivo = "tests/unit/test_area.py"
+    for mudou, esperado in (
+        (f"src/{conferir.PACOTE}/luz.py", {"test_da_luz"}),
+        (f"src/{conferir.PACOTE}/som/volume.py", {"test_do_som"}),
+        ("scripts/roteiro_longo.py", {"test_do_roteiro"}),
+    ):
+        assert set(conferir.escolher([mudou], "").get(arquivo, {})) == esperado
+    assert conferir.escolher(["README.md"], "") == {}
+    assert set(conferir.escolher([arquivo], "")[arquivo]) == {"test_da_luz", "test_do_som", "test_do_roteiro", "test_de_nada"}
+
+
+def test_o_recibo_da_conferencia_cai_quando_o_arquivo_muda(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(conferir, "_pasta_dos_recibos", lambda: tmp_path / "recibos")
+    linha = {"id": "shellcheck", "caminhos": "*.sh", "precisa": ""}
+    volta = conferir.Volta("pr", sys.executable, estado={"install.sh": "a1", "README.md": "b1"})
+    chave = conferir.chave_da_linha(linha, "comando", volta)
+    assert not conferir.tem_recibo(chave, volta)
+    conferir.dar_recibo([chave])
+    assert conferir.tem_recibo(chave, volta)
+    volta.estado["README.md"] = "b2"
+    assert conferir.chave_da_linha(linha, "comando", volta) == chave
+    volta.estado["install.sh"] = "a2"
+    assert conferir.chave_da_linha(linha, "comando", volta) != chave
+    volta.estado["install.sh"] = "a1"
+    volta.sem_recibo = True
+    assert not conferir.tem_recibo(chave, volta)
+
+
+def test_a_conferencia_so_trava_pelo_destino_e_nao_mede_sem_a_ferramenta(monkeypatch: pytest.MonkeyPatch) -> None:
+    falas = conferir.as_falas()
+    volta = conferir.Volta("pr", sys.executable, tronco="abc", mudados=["a.sh"], sem_recibo=True)
+    base = {"id": "x", "na_entrada": "", "momento": "pr", "caminhos": "", "precisa": "", "regra": "", "comando": "false"}
+    assert conferir.conferir_uma({**base, "destino": "avisa"}, volta, falas).estado == "aviso"
+    assert conferir.conferir_uma({**base, "destino": "trava"}, volta, falas).estado == "trava"
+    assert conferir.conferir_uma({**base, "destino": "avisa", "caminhos": "*.py"}, volta, falas) is None
+    sem = conferir.conferir_uma({**base, "destino": "trava", "precisa": "bin:ferramenta-que-nao-existe"}, volta, falas)
+    assert sem.estado == "nao-medido" and "ferramenta-que-nao-existe" in sem.nota
+    monkeypatch.delenv("LISTA_DE_MENTIRA", raising=False)
+    assert conferir.conferir_uma({**base, "destino": "trava", "precisa": "env:LISTA_DE_MENTIRA"}, volta, falas).estado == "nao-medido"
+    volta.estrito = True
+    assert conferir.conferir_uma({**base, "destino": "avisa"}, volta, falas).estado == "trava"
+
+
+@pytest.mark.parametrize(("roteiro", "antes", "depois"), [
+    ("validar-acentuacao", 'NAO_MEXE = "a funcao nao roda"\n', 'NAO_MEXE = "a função não roda"\n'),
+    ("validar-glifos", "Pronto " + chr(0x1F680) + " feito\n", "Pronto feito\n"),
+])
+def test_acento_e_emoji_se_consertam_sozinhos(tmp_path: Path, roteiro: str, antes: str, depois: str) -> None:
+    alvo = tmp_path / ("a.py" if "acent" in roteiro else "a.md")
+    alvo.write_text(antes, encoding="utf-8")
+    comando = [sys.executable, str(RAIZ / "scripts" / f"{roteiro}.py")]
+    assert subprocess.run([*comando, str(alvo)], cwd=tmp_path, capture_output=True, check=False).returncode != 0
+    assert alvo.read_text(encoding="utf-8") == antes
+    assert subprocess.run([*comando, "--gravar", str(alvo)], cwd=tmp_path, capture_output=True, check=False).returncode == 0
+    assert alvo.read_text(encoding="utf-8") == depois
+
+
+def test_a_regra_da_casa_vira_aviso_so_para_quem_chega(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    apoio = next(m for m in list(sys.modules.values()) if getattr(m, "__file__", None) == str(RAIZ / "tests" / "conftest.py"))
+    avisos = tmp_path / "avisos.txt"
+
+    def tentativa(marcado: bool):
+        item = SimpleNamespace(location=("tests/unit/test_x.py", 3, "test_teto"), path=tmp_path / "test_x.py",
+                               get_closest_marker=lambda nome: object() if marcado else None)
+        relatorio = SimpleNamespace(outcome="failed", longrepr=SimpleNamespace(reprcrash="AssertionError: 67 != 66"))
+        return apoio._regra_da_casa_vira_aviso(item, relatorio), relatorio.outcome
+
+    monkeypatch.delenv("HEFESTO_REGRAS_DA_CASA", raising=False)
+    assert tentativa(True) == (False, "failed")
+    monkeypatch.setenv("HEFESTO_REGRAS_DA_CASA", "avisa")
+    monkeypatch.setenv("HEFESTO_AVISOS", str(avisos))
+    assert tentativa(False) == (False, "failed")
+    assert tentativa(True) == (True, "skipped")
+    assert avisos.read_text(encoding="utf-8") == "tests/unit/test_x.py::test_teto: AssertionError: 67 != 66\n"
