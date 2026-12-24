@@ -2569,37 +2569,37 @@ def test_o_giro_do_fio_da_entrada_e_o_tique_do_laco_nao_misturam_o_report_do_mou
                                  buttons=frozenset({"cross"} if i % 2 == 0 else ())))
 
 
-OUTROS_ESCRITORES = {
-    "perfil": lambda t, i: t.set_bindings({"cross": (("KEY_A", "KEY_B")[i % 2],)}),
-    "parar": lambda t, i: t.stop() if i == _VOLTAS // 2 else time.sleep(_ATRASO_S),
+NO_TECLADO: dict[str, Any] = {
+    "volta": lambda t: t.dispatch(frozenset({"cross"})),
+    "soltar": lambda t: t.dispatch(frozenset()),
+    "perfil": lambda t: t.set_bindings({"cross": ("KEY_B",)}),
+    "ps": lambda t: hotkey._digitar_o_ps(SimpleNamespace(_keyboard_device=t), "KEY_LEFTMETA"),
+    "parar": lambda t: t.stop(),
 }
 
 
-@pytest.mark.parametrize("porta", list(OUTROS_ESCRITORES))
-def test_o_teclado_mexido_por_dois_fios_nao_mistura_o_report(porta: str, no: _NoK7) -> None:
+@pytest.mark.parametrize(("quem", "porta"), [
+    ("volta", "soltar"), ("volta", "perfil"), ("volta", "ps"), ("volta", "parar"), ("ps", "perfil")])
+def test_quem_mexe_no_teclado_virtual_espera_quem_escreve(quem: str, porta: str, no: _NoK7) -> None:
     teclado = UinputKeyboardDevice(bindings={"cross": ("KEY_LEFTCTRL", "KEY_A")})
     assert teclado.start()
+    fora = threading.Thread(target=NO_TECLADO[porta], args=(teclado,))
+    emitir, esperou = teclado._emit_sequence_press, []
 
-    _mexer_por_dois(
-        no, lambda i: teclado.dispatch(frozenset({"cross"} if i % 2 == 0 else ())),
-        lambda i: OUTROS_ESCRITORES[porta](teclado, i))
-    assert no.escritas_depois_do_fim == 0
-
-
-def test_o_ps_que_digita_nao_devolve_as_teclas_do_perfil_que_saiu(no: _NoK7) -> None:
-    teclado = UinputKeyboardDevice(bindings={"cross": ("KEY_A",)})
-    assert teclado.start()
-    novas = {"cross": ("KEY_B",)}
-    troca = threading.Thread(target=teclado.set_bindings, args=(novas,))
-
-    def no_meio(_botao: str) -> None:
-        troca.start()
-        troca.join(0.2)
+    def no_meio(botao: str) -> None:
+        emitir(botao)
+        if fora.ident is None:
+            fora.start()
+            fora.join(0.2)
+            esperou.append(fora.is_alive())
 
     teclado._emit_sequence_press = no_meio  # type: ignore[method-assign]
-    assert hotkey._digitar_o_ps(SimpleNamespace(_keyboard_device=teclado), "KEY_LEFTMETA")
-    troca.join(5)
-    assert teclado.bindings == novas, "o PS devolveu as teclas do perfil que saiu"
+    NO_TECLADO[quem](teclado)
+    fora.join(5)
+    assert esperou == [True], "outro fio entrou"
+    assert no.escritas_depois_do_fim == 0
+    assert porta != "perfil" or teclado.bindings == {"cross": ("KEY_B",)}
+    _um_fio_por_report(no)
 
 
 def test_o_analogico_anda_o_cursor_e_os_gatilhos_clicam(no: _NoK7) -> None:
