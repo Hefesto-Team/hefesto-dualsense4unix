@@ -439,6 +439,13 @@
       "de": "      lista.classList.remove('aperta'); lista.style.maxHeight = '';\n      var linha",
       "para": "      var linha",
       "antigos": []
+    },
+    {
+      "o_que": "o letreiro sem animação mostra o primeiro aviso, e não a faixa vazia",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+      "de": "  .lt-trilho{{padding-left:{FOLGA_DO_LETREIRO_PX}px}}",
+      "para": "  .lt-trilho{{padding-left:100%}}",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

@@ -2488,8 +2488,7 @@ def lido():
     respostas = _no_webkit(PAGINA_aprovado, VISTA, [SECOES, ABRIR, POUSAR, ESTADO, REPINTAR, ESTADO, NO_VAO,
                                          GESTAO, DIAGNOSTICO, SEM_MOUSE, SOB_A_FONTE, SALA_aprovado, SETA,
                                          SETAS])
-    return [json.loads(r) if isinstance(r, str) and r.startswith(("{", "[")) else r
-            for r in [*respostas[1:], respostas[0]]]
+    return [json.loads(r) if str(r).startswith("[") else r for r in [*respostas[1:], respostas[0]]]
 
 
 def test_os_culpados_voltam_depois_que_o_servico_repinta_as_faixas(lido):
@@ -2581,8 +2580,7 @@ def avisos():
     passos = [AVISO, FECHAR_E_REABRIR, GESTAO, AVISO]
     for fracao in ENTRADAS:
         passos += [_na_entrada(fracao), AVISO]
-    respostas = _no_webkit(PAGINA_aprovado, VISTA, passos)
-    return [json.loads(r) if isinstance(r, str) and r.startswith("{") else r for r in respostas]
+    return _no_webkit(PAGINA_aprovado, VISTA, passos)
 
 
 @pytest.mark.parametrize("vez", [0, 3], ids=["ao-abrir-a-aba", "ao-reabrir-a-gestao"])
@@ -2595,6 +2593,15 @@ def test_a_faixa_dos_avisos_nunca_nasce_vazia(avisos, vez):
 def test_a_repintura_dos_avisos_segue_de_onde_estava(avisos, i):
     aviso = avisos[5 + 2 * i]
     assert aviso["esq"] >= (ENTRADAS[i] - 0.1) * aviso["caixa"]
+
+
+@_nas_vistas
+def test_a_faixa_sem_a_animacao_mostra_o_primeiro_aviso(vista):
+    _a_08()
+    for x in _no_webkit(PAGINA_aprovado, vista, [
+            "document.getAnimations().forEach(a => a.cancel())", AVISO,
+            "document.querySelectorAll('.cartao-dica + *').forEach(c => c.remove())", AVISO])[1::2]:
+        assert 0 <= x["esq"] < 30 and x["dir"] <= x["caixa"]
 
 
 REPINTAR_E_LER = r"""(function(){
@@ -3076,7 +3083,7 @@ def test_os_quatro_botoes_do_procurar_cabem_numa_linha_so(vista):
               if isinstance(v, (str, list))}
     passo = f"(function(){{ ({APLICAR})({json.dumps(campos)}); return {OS_QUATRO_BOTOES}; }})()"
     lido = _no_webkit(PAGINA_aprovado, vista, [passo])[0]
-    botoes = json.loads(lido) if isinstance(lido, str) else lido
+    botoes = json.loads(lido)
     assert len(botoes) == 4
     assert max(b["meio"] for b in botoes) - min(b["meio"] for b in botoes) < 4
     assert all(b["dentro"] and b["inteiro"] for b in botoes)
@@ -3213,8 +3220,7 @@ O_CONECTAR_ABERTO = r"""(function(){
 
 def test_o_painel_conectar_tem_altura_minima_mesmo_com_a_sala_vazia():
     _a_08()
-    lido = _no_webkit(PAGINA_aprovado, VISTA, [O_CONECTAR_ABERTO])[0]
-    medida = json.loads(lido) if isinstance(lido, str) else lido
+    medida = _no_webkit(PAGINA_aprovado, VISTA, [O_CONECTAR_ABERTO])[0]
     assert medida["antes"] < ALTURA_MINIMA_DO_CONECTAR_PX
     assert medida["depois"] >= ALTURA_MINIMA_DO_CONECTAR_PX - 0.5
     assert not medida["rola"]
@@ -3286,7 +3292,7 @@ def test_o_numero_da_bateria_cabe_no_cartao_numa_linha_so_com_a_cor_do_icone(vis
     pior = cx.selos_do_cartao({"transport": "bt", "battery_pct": 100}, {"jogador": 1}, {}, None,
                                haptica=True)
     lido = _no_webkit(PAGINA_aprovado, vista, [f"({A_BATERIA_NO_CARTAO})({json.dumps(pior)})"])[0]
-    cartoes = json.loads(lido) if isinstance(lido, str) else lido
+    cartoes = json.loads(lido)
     assert cartoes
     for c in cartoes:
         assert c["selos"] == 6 and c["linhas"] == 1 and c["cabe"] and c["ao_lado_do_numero"]
@@ -3452,7 +3458,7 @@ def test_os_icones_do_cartao_ocupam_a_largura_da_linha_sem_mudar_a_altura(vista,
         selos = cx.selos_do_cartao({"transport": "bt", "battery_pct": bateria}, {"jogador": 1}, {}, None,
                                     haptica=haptica)
         lido = _no_webkit(PAGINA_aprovado, vista, [f"({A_FILA_NA_LARGURA})({json.dumps(selos)})"])[0]
-        cartoes = json.loads(lido) if isinstance(lido, str) else lido
+        cartoes = json.loads(lido)
         assert len(cartoes) == 4
         for c in cartoes:
             assert c["selos"] == (6 if haptica else 5) and c["linhas"] == 1
@@ -5576,8 +5582,7 @@ def test_a_janela_da_faixa_fala_aos_20_s_e_fica_aberta_no_prazo_com_a_causa():
     saiu.iniciar(CHAVE_DO_DONGLE, 0.0)
     saiu.andar(rsf.ESPERA_DO_GESTO_S, _sem_mapa, True)
     passos.append(_a_janela_em(_descoberta_em_campos(saiu)))
-    antes, longa, nao_voltou, nao_saiu = (
-        json.loads(r) if isinstance(r, str) else r for r in _no_webkit(PAGINA_aprovado, VISTA, passos))
+    antes, longa, nao_voltou, nao_saiu = _no_webkit(PAGINA_aprovado, VISTA, passos)
     assert antes["falas"] == ["Ponha o receptor de volta | Na mesma entrada USB."]
     assert longa["falas"] == ["Nada chegou ainda | Encaixe até o fim. Qualquer entrada USB serve."]
     assert antes["botoes"] == longa["botoes"] == ["Cancelar"]
@@ -5703,7 +5708,7 @@ def test_o_controle_de_toda_cor_conhecida_aparece_nos_dois_temas(tema):
     cores = _plasticos_conhecidos()
     assert {"white", "cosmic-red", "starlight-blue"} <= set(cores)
     lido = _no_webkit(PAGINA_aprovado, VISTA, [_medir_os_glifos(FOLHA_CLARA_DE_TESTE if tema == "claro" else "", cores)])[0]
-    glifos = json.loads(lido) if isinstance(lido, str) else lido
+    glifos = json.loads(lido)
     assert len(glifos) == len(cores)
     somem, contornados = [], []
     for g in glifos:

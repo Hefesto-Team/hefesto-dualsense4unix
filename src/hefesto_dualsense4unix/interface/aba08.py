@@ -257,11 +257,12 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .letreiro{position:relative;display:flex;align-items:center;min-height:30px;box-sizing:border-box;
         overflow:hidden;border:1px solid var(--orange);border-radius:9px;
         background:rgba(255,184,108,.08);color:var(--fg);font-size:13px}
-  .lt-trilho{display:flex;align-items:center;flex:none;padding-left:100%;will-change:transform;
-        animation:lt-corre var(--lt-dur,30s) linear infinite}
+  .lt-trilho{display:flex;align-items:center;flex:none;will-change:transform;
+        animation:lt-corre var(--lt-dur,30s) linear infinite,lt-entrada 1s infinite paused}
   .letreiro:hover .lt-trilho,.letreiro:focus-within .lt-trilho,
   .letreiro[data-lt-parado] .lt-trilho{animation-play-state:paused}
   @keyframes lt-corre{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+  @keyframes lt-entrada{from,to{padding-left:100%}}
   .cartao-dica{display:flex;align-items:center;gap:10px;flex:none;white-space:nowrap}
   .cartao-dica + .cartao-dica::before{content:"";flex:none;width:5px;height:5px;margin:0 22px 0 26px;
         border-radius:50%;background:var(--orange)}
@@ -591,6 +592,7 @@ FOLGA_DO_LETREIRO_PX = 16
 
 
 CSS += f"""
+  .lt-trilho{{padding-left:{FOLGA_DO_LETREIRO_PX}px}}
   @keyframes lt-vez-2{{0%{{visibility:visible}}50%,100%{{visibility:hidden}}}}
   @keyframes lt-vez-3{{0%{{visibility:visible}}33.334%,100%{{visibility:hidden}}}}
   @keyframes lt-vez-4{{0%{{visibility:visible}}25%,100%{{visibility:hidden}}}}
