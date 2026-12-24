@@ -568,7 +568,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 701000,
-  "porque": "os 41 antigos somam 699 911 letras e a junção 698 419: a junção tirou o que se repetia."
+  "valor": 710000,
+  "porque": "os 41 antigos somam 699 911 letras e a junção 698 419: a junção tirou o que se repetia. Em 24/12/2026 o teto subiu de 701 000 para 710 000: com os testes do Edge a área soma 701 495 letras, e os de outros conjuntos já prontos a levam a 708 mil."
  }
 }
