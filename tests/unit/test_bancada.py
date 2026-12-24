@@ -21,6 +21,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+import packaging.markers
 import pytest
 from tests.conftest import exigir_gi_real
 
@@ -183,6 +184,13 @@ def test_casa_quem_pede_a_maquina_e_morre_a_leva_junto(tmp_path: Path) -> None:
     pedido.communicate(timeout=10)
     assert pedido.returncode == 143
     casa.esperar(lambda: not Path("/proc", (lar / "pid").read_text().strip()).exists(), 5, "a máquina sair com quem pediu")
+
+
+def test_casa_a_versao_do_pacote_e_a_da_maquina_e_nao_a_de_quem_roda(monkeypatch):
+    daqui = {**packaging.markers.default_environment(), "python_version": "3.10", "python_full_version": "3.10.0"}
+    monkeypatch.setattr(packaging.markers, "default_environment", lambda: daqui)
+    pedidos = 'numero==1 ; python_version < "3.12"\nnumero==2 ; python_version >= "3.12"\n'
+    assert pacotes.fixados(pedidos) == {"numero": "2"}
 
 
 def test_casa_nenhum_pacote_se_constroi_fora_da_maquina_e_todos_conferem(tmp_path: Path) -> None:
@@ -519,6 +527,13 @@ def test_controle_volta_em_porta_que_o_produto_nao_ocupa(tmp_path, monkeypatch):
     assert ct.outra_porta(4, {1, 4, 5, 6}) == 2
     with pytest.raises(RuntimeError):
         ct.outra_porta(4, {0, 1, 2, 4, 5, 6})
+
+
+def test_controle_no_radio_nao_guarda_porta_do_cabo(controle_a):
+    m = controle_a(Aparelho(1, "cabo"))
+    _controle(m, "chega", 2, transporte="radio")
+    _controle(m, "chega", 3, transporte="cabo")
+    assert m.portas_do_cabo() == {m.controles[1].porta, m.controles[3].porta}
 
 
 def test_controle_chega_sai_e_volta(controle_a):
@@ -1147,6 +1162,8 @@ def _m4m5_crus(carimbo, cabo):
 
 def test_m4m5_a_pausa_do_servico():
     assert [m4m5.pausa_do_servico_ms((10.0, 10.05), f) for f in ([], [(9.99, 10.034)], [(11.0, 11.5)])] == [50, 10, 50]
+    parada = [[(10.0, 10.012)], [(9.0, 10.012)], [(11.0, 11.5)]]
+    assert [m4m5.pausa_do_servico_ms((10.0, 10.05), [], m) for m in parada] == [40, 40, 50]
 
 
 def test_m4m5_a_hora_da_chegada():
@@ -2079,6 +2096,7 @@ def test_som_trocado_de_canal_e_som_do_vizinho_aparecem(som_mesa: som.Mesa) -> N
 def test_som_da_voz_diz_a_fonte_e_o_que_vazou(som_mesa: Any, monkeypatch: Any) -> None:
     monkeypatch.setattr(som_mesa, "donos", lambda _tipo: {"pc": 0, "um": 1})
     monkeypatch.setattr(som_mesa, "no", lambda *_a: "um")
+    monkeypatch.setattr(som.time, "monotonic", lambda: 200.0)
     mudo = np.zeros_like(voz := som.sinal("voz"))
 
     def _fala(x: np.ndarray, pc: np.ndarray, um: np.ndarray) -> None:

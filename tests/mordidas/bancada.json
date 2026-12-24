@@ -1952,10 +1952,28 @@
    "de": " and not re.search(r'^N: Name=\".*(Motion Sensors|Touchpad)\"$', bloco, re.M) and (\n",
    "para": " and (\n",
    "antigos": []
+  },
+  {
+   "o_que": "a versão dos pacotes volta a sair do Python de quem roda",
+   "arquivo": "scripts/bancada/pacotes.py",
+   "de": "p.marker.evaluate(NA_MAQUINA)",
+   "para": "p.marker.evaluate({\"sys_platform\": \"linux\", \"extra\": \"\"})"
+  },
+  {
+   "o_que": "o controle no rádio guarda uma porta do cabo",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "{c.porta for c in self.controles.values() if c.aparelho.transporte == \"cabo\"}",
+   "para": "{c.porta for c in self.controles.values()}"
+  },
+  {
+   "o_que": "a parada da máquina conta como pausa do serviço",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "max(0.0, fonte, parada)",
+   "para": "max(0.0, fonte)"
   }
  ],
  "teto_de_letras": {
-  "valor": 133200,
-  "porque": "o olho do serviço passou a provar que não pede as entradas nem a saúde"
+  "valor": 134200,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova"
  }
 }

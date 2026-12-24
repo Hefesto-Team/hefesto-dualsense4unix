@@ -866,6 +866,9 @@ class ControlesVirtuais:
     def _sai(self, controle: ControleVirtual, passo: Passo) -> None:
         self._desligar(controle)
 
+    def portas_do_cabo(self) -> set[int]:
+        return {c.porta for c in self.controles.values() if c.aparelho.transporte == "cabo"}
+
     def _volta(self, controle: ControleVirtual, passo: Passo) -> None:
         qual = passo.valores.get("porta", "mesma")
         if qual not in ("mesma", "outra"):
@@ -873,7 +876,7 @@ class ControlesVirtuais:
         porta, vinha = controle.porta, controle.aparelho.transporte
         vai = str(passo.valores.get("transporte", ""))
         if (vai or vinha) == "cabo" and (qual == "outra" or (vinha == "radio" and porta in portas_ocupadas())):
-            porta = outra_porta(controle.porta, {c.porta for c in self.controles.values()})
+            porta = outra_porta(controle.porta, self.portas_do_cabo())
         self._ligar(controle, porta, vai)
 
     def _juntos(self, passo: Passo) -> None:

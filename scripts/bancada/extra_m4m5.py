@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import importlib.util
 import json
 import math
@@ -25,6 +26,8 @@ from bancada.contrato import RAIZ, Cenario, Leitura, Passo
 
 PISO_DA_PAUSA_S = 0.008
 PASSO_DA_ENTRADA_S = 0.004
+PASSO_DA_TESTEMUNHA_S = 0.002
+ATRASO_DA_MAQUINA = struct.Struct("<dd")
 LIMIAR_MS = 16.0
 PRAZO_DO_APERTO_S = 1.0
 DO_LUGAR = {1: ("cross", "l1", "dpad_up"), 2: ("circle", "r1", "dpad_down"),
@@ -70,6 +73,33 @@ class Silencios:
         self.contas.clear()
 
 
+def testemunhar(nucleo: int, saida: int, pai: int) -> None:
+    os.sched_setaffinity(0, {nucleo})
+    os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(1))
+    gc.disable()
+    antes = time.monotonic()
+    while os.getppid() == pai:
+        time.sleep(PASSO_DA_TESTEMUNHA_S)
+        agora = time.monotonic()
+        if agora - antes > PASSO_DA_TESTEMUNHA_S + 0.001:
+            os.write(saida, ATRASO_DA_MAQUINA.pack(antes, agora))
+        antes = agora
+
+
+def testemunhas() -> int:
+    ouve, diz = os.pipe()
+    pai = os.getpid()
+    for nucleo in sorted(os.sched_getaffinity(0)):
+        if os.fork() == 0:
+            try:
+                testemunhar(nucleo, diz, pai)
+            finally:
+                os._exit(0)
+    os.close(diz)
+    os.set_blocking(ouve, False)
+    return ouve
+
+
 def o_roubo() -> tuple[int, int]:
     contas = [int(n) for n in Path("/proc/stat").read_text(encoding="ascii").split("\n", 1)[0].split()[1:9]]
     return contas[7], sum(contas)
@@ -92,6 +122,10 @@ class Medidor(jogo.LeitorEvdev):
         self.mede = mede
         self.entradas: dict[int, tuple[str, str]] = {}
         self.roubo = o_roubo()
+        self.maquina = [testemunhas()] if olhos.na_maquina_virtual() else []
+        gc.collect()
+        gc.freeze()
+        gc.disable()
 
     def revistar(self) -> None:
         if self.mede != "entrada":
@@ -108,9 +142,17 @@ class Medidor(jogo.LeitorEvdev):
         self.diz("roubo", valor=round((self.roubo[0] - antes[0]) / max(1, self.roubo[1] - antes[1]), 3))
 
     def fds(self) -> list[int]:
-        return [*super().fds(), *self.entradas]
+        return [*super().fds(), *self.entradas, *self.maquina]
 
     def ler(self, fd: int) -> None:
+        if fd in self.maquina:
+            disse = os.read(fd, 256 * ATRASO_DA_MAQUINA.size)
+            if not disse:
+                self.maquina.clear()
+                self.diz("recusa", nome="testemunha", valor="morreu")
+            for ini, fim in ATRASO_DA_MAQUINA.iter_unpack(disse):
+                self.diz("maquina", valor=ini, t=fim)
+            return
         if fd not in self.entradas:
             super().ler(fd)
             return
@@ -178,10 +220,12 @@ def pads_do_jogo(raiz: Path = Path("/sys/class")) -> set[str]:
     return {marca.group(1) for nome in nomes if (marca := jogo._MARCA.search(nome))}
 
 
-def pausa_do_servico_ms(pausa: tuple[float, float], fontes: Iterable[tuple[float, float]]) -> float:
+def pausa_do_servico_ms(pausa: tuple[float, float], fontes: Iterable[tuple[float, float]],
+                        maquina: Iterable[tuple[float, float]] = ()) -> float:
     ini, fim = pausa
-    fonte = max((f - i for i, f in fontes if i < fim and f > ini), default=0.0)
-    return round(1000 * (fim - ini - max(0.0, fonte - PASSO_DA_ENTRADA_S)), 1)
+    fonte = max((f - i for i, f in fontes if i < fim and f > ini), default=0.0) - PASSO_DA_ENTRADA_S
+    parada = max((min(f, fim) - max(i, ini) for i, f in maquina if i < fim and f > ini), default=0.0) - PASSO_DA_TESTEMUNHA_S
+    return round(1000 * (fim - ini - max(0.0, fonte, parada)), 1)
 
 
 class Placar:
@@ -197,12 +241,15 @@ class Placar:
         self.presos: set[tuple[int, str]] = set()
         self.recusas: list[str] = []
         self.roubos: list[tuple[float, float]] = []
+        self.maquina: list[tuple[float, float]] = []
 
     def do_medidor(self, linha: Mapping[str, Any]) -> None:
         tipo, nome, t = linha["tipo"], str(linha.get("nome", "")), float(linha["t"])
         quem = (int(linha.get("jogador") or 0), nome)
         if tipo == "pausa":
             self.pausas.setdefault(nome, []).append((float(linha["valor"]), t))
+        elif tipo == "maquina":
+            self.maquina.append((float(linha["valor"]), t))
         elif tipo == "conta":
             self.contas.setdefault(nome, []).append((t, int(linha["valor"])))
         elif tipo == "botao":
@@ -246,7 +293,7 @@ class Placar:
     def do_servico(self, em: int | None) -> list[float]:
         quem, fonte = ("jogo", "fonte") if em is None else (f"pad{self.donos().get(em, 0)}", f"fis{em}")
         fontes = self.pausas.get(fonte, [])
-        return [pausa_do_servico_ms(p, fontes) for p in self.pausas.get(quem, []) if p[0] >= self.comecou]
+        return [pausa_do_servico_ms(p, fontes, self.maquina) for p in self.pausas.get(quem, []) if p[0] >= self.comecou]
 
     def ler(self, canal: str, em: int | None) -> Any:
         if self.recusas:
@@ -298,6 +345,9 @@ class Partida:
             self._medidor = jogo.JogoDeMentira((*SEM_CARA_DE_JOGO, sys.executable, "-m", "bancada.extra_m4m5", mede),
                                                PLACAR.do_medidor)
             self._medidor.fazer(Passo("jogo.abre", valores={"le": "tela"}))
+            gc.collect()
+            gc.freeze()
+            gc.disable()
             PLACAR.comecou = time.monotonic()
         elif gesto == "comeca":
             mesa = controle.na_mesa()
@@ -312,7 +362,7 @@ class Partida:
             mesa = controle.na_mesa()
             assert mesa is not None
             quem = mesa.controles[passo.em or 1]
-            mesa._ligar(quem, controle.outra_porta(quem.porta, {c.porta for c in mesa.controles.values()}), "")
+            mesa._ligar(quem, controle.outra_porta(quem.porta, mesa.portas_do_cabo()), "")
         elif gesto == "para":
             self._parar()
         time.sleep(passo.por_s)
@@ -349,6 +399,8 @@ class Partida:
 
     def desmontar(self) -> None:
         self._parar()
+        gc.unfreeze()
+        gc.enable()
         if self._medidor is not None:
             self._medidor.desmontar()
             self._medidor = None
@@ -423,6 +475,8 @@ class OlhoDaPartida:
         return json.dumps({"pausas": {q: [(round(i, 3), round(1000 * (f - i), 1)) for i, f in p if f - i > 0.05][-200:]
                                       for q, p in PLACAR.pausas.items()}, "donos": PLACAR.donos(), "sumidos": PLACAR.sumidos(),
                            "roubos": [r for _, r in PLACAR.roubos],
+                           "maquina": sorted((round(1000 * (f - i), 1) for i, f in PLACAR.maquina), reverse=True)[:99],
+                           "sem_desconto": sorted((round(1000 * (f - i), 1) for i, f in PLACAR.pausas.get("jogo", [])), reverse=True)[:9],
                            "trocados": [x for x in PLACAR.vieram if PLACAR.donos()[O_LUGAR_DO_BOTAO.get(x[1], 0)] != x[0]],
                            "do_servico": {q: sorted((p for p in PLACAR.do_servico(q) if p > LIMIAR_MS), reverse=True)[:99]
                                           for q in (None, *DO_LUGAR)},

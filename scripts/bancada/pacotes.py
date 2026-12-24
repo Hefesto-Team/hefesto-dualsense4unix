@@ -14,12 +14,13 @@ TRAVAS = AQUI.parents[1] / "travas-python.txt"
 SO_EM_FONTE = frozenset({"evdev", "python-uinput"})
 PLATAFORMAS = ("any", "x86_64")
 PYTHONS = ("py2", "py3", "cp312", "cp313", "cp314")
+NA_MAQUINA = {"sys_platform": "linux", "extra": "", "python_version": "3.12", "python_full_version": "3.12.0"}
 
 
 def fixados(texto: str) -> dict[str, str]:
     linhas = [li.split(" --hash=")[0].strip(" \\") for li in texto.splitlines() if li.strip() and li[0] not in " #-"]
     pedidos = [Requirement(li) for li in linhas]
-    vale = [p for p in pedidos if p.marker is None or p.marker.evaluate({"sys_platform": "linux", "extra": ""})]
+    vale = [p for p in pedidos if p.marker is None or p.marker.evaluate(NA_MAQUINA)]
     return {canonicalize_name(p.name): str(p.specifier).removeprefix("==") for p in vale}
 
 
