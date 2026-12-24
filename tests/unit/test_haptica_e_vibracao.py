@@ -2711,6 +2711,28 @@ def test_parar_no_meio_da_escrita_sai_parado_sem_recusa(relogio: _Relogio) -> No
     assert not tocador.recusado
 
 
+@pytest.mark.parametrize(("ciclo", "cabe"), [(256, 4096), (1024, 16384), (2048, 32768)])
+def test_o_cano_so_cresce_com_ciclo_perdido_e_ate_caber_o_ciclo(
+    ciclo: int, cabe: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    agora, dura = [10.0], ciclo / eh.TAXA_DO_ENDPOINT
+    monkeypatch.setattr(
+        eh, "escrever_o_bloco", lambda *_a, **_k: agora.__setitem__(0, agora[0] + dura) or "")
+    tocador = eh.TocadorDoRumble("a", argv_de=lambda *_a: [], relogio=lambda: agora[0])
+    canos = os.pipe()
+    try:
+        fcntl.fcntl(canos[1], fcntl.F_SETPIPE_SZ, eh.CANO_DO_TOCADOR)
+        tocador._caminho.abrir(canos[1])
+        for perdido, tamanho in ((0.0, 4096), *[(dura, cabe)] * 2):
+            for _ in range(4):
+                agora[0] += perdido
+                for _ in range(8):
+                    assert tocador._escrever(canos[1], bytes(7680)) == ""
+            assert fcntl.fcntl(canos[1], fcntl.F_GETPIPE_SZ) == tocador._caminho.cano == tamanho
+    finally:
+        os.close(canos[0])
+        os.close(canos[1])
+
+
 def test_o_cano_parado_com_o_fim_armado_diz_parado_e_sem_ele_parou_de_ler() -> None:
     leitura, escrita = os.pipe()
     os.set_blocking(escrita, False)

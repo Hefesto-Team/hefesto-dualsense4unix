@@ -413,6 +413,20 @@
    "de": "            _TOCA_SOZINHO_DITO[alvo] = toca\n",
    "para": "            _TOCA_SOZINHO_DITO.pop(alvo, None)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o cano do tocador cresce até caber o ciclo do servidor quando um ciclo se perde",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "            self._dar_folga_ao_cano(fd, comecou)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "sem ciclo perdido o cano fica curto e a vibração não atrasa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": " or not medido or passou < 1.6 * ciclo else 2 * cano",
+   "para": " or not medido else 2 * cano",
+   "antigos": []
   }
  ],
  "nao_mordem": [

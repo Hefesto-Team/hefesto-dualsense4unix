@@ -642,6 +642,10 @@ CANO_DO_TOCADOR = 4096
 
 LEITURAS_ATE_A_VIA = 4
 
+CICLOS_DA_MEDIDA = 8
+
+ESPERA_DO_CICLO_S = 0.002
+
 ESPERAS_DA_CONFERENCIA_S: tuple[float, ...] = (0.3, 0.7, 1.0)
 
 MARCA_DO_TOCADOR = "hefesto-haptica-do-rumble-"
@@ -1085,6 +1089,25 @@ def motivo_da_saida(
     return motivo
 
 
+class CicloDoServidor:
+    def __init__(self) -> None:
+        self._ultimo: float | None = None
+        self._ciclos: deque[float] = deque(maxlen=CICLOS_DA_MEDIDA)
+
+    def cano_que_falta(self, agora: float, espera_s: float, cano: int) -> int:
+        if espera_s < ESPERA_DO_CICLO_S:
+            return 0
+        ultimo, self._ultimo = self._ultimo, agora
+        if ultimo is None:
+            return 0
+        passou = agora - ultimo
+        ciclo = sorted(self._ciclos)[len(self._ciclos) // 2] if self._ciclos else 0.0
+        medido = len(self._ciclos) >= CICLOS_DA_MEDIDA // 2
+        self._ciclos.append(passou)
+        cabe = cano >= 0.9 * ciclo * _TAXA * _BYTES_POR_QUADRO
+        return 0 if cabe or not medido or passou < 1.6 * ciclo else 2 * cano
+
+
 class CaminhoAteAVia:
     def __init__(self) -> None:
         self._trava = threading.Lock()
@@ -1097,6 +1120,14 @@ class CaminhoAteAVia:
             self._cano = fcntl.fcntl(fd, fcntl.F_GETPIPE_SZ) // _BYTES_POR_QUADRO
             self._escritos = 0
             self._blocos.clear()
+
+    @property
+    def cano(self) -> int:
+        return self._cano * _BYTES_POR_QUADRO
+
+    def cresceu(self, fd: int) -> None:
+        with self._trava:
+            self._cano = fcntl.fcntl(fd, fcntl.F_GETPIPE_SZ) // _BYTES_POR_QUADRO
 
     def fechar(self) -> None:
         with self._trava:
@@ -1182,6 +1213,7 @@ class TocadorDoRumble:
         self._ganho_no_fluxo = ganho_no_fluxo
         self._versao = versao
         self._caminho = CaminhoAteAVia()
+        self._ciclo = CicloDoServidor()
         self._fator_do_bloco = 1.0
         self._a_via_espera: float | None = None
         self._ganho_lido: tuple[float, str, float, int] = (-LEITURA_DO_GANHO_S, "", 1.0, -1)
@@ -1598,6 +1630,7 @@ class TocadorDoRumble:
                 fcntl.fcntl(fd, getattr(fcntl, "F_SETPIPE_SZ", 1031), CANO_DO_TOCADOR)
             os.set_blocking(fd, False)
             self._caminho.abrir(fd)
+            self._ciclo = CicloDoServidor()
             motivo = self._escrever_enquanto_toca(proc, fd, sink, os.path.basename(argv[0]))
         except Exception as exc:
             logger.debug("haptica_fina_falhou", controle=self.marca, err=str(exc))
@@ -1685,7 +1718,18 @@ class TocadorDoRumble:
         if not falha:
             self._caminho.entrou(self._relogio() - comecou)
             self._dizer_que_a_via_sobe()
+            self._dar_folga_ao_cano(fd, comecou)
         return falha
+
+    def _dar_folga_ao_cano(self, fd: int, comecou: float) -> None:
+        agora = self._relogio()
+        cano = self._ciclo.cano_que_falta(agora, agora - comecou, self._caminho.cano)
+        if not cano:
+            return
+        with contextlib.suppress(OSError):
+            fcntl.fcntl(fd, getattr(fcntl, "F_SETPIPE_SZ", 1031), cano)
+            self._caminho.cresceu(fd)
+            logger.info("haptica_fina_cano_cresceu", controle=self.marca, cano=self._caminho.cano)
 
     def _conferir_o_destino(self, proc: Any, sink: str) -> None:
         for espera in ESPERAS_DA_CONFERENCIA_S:
