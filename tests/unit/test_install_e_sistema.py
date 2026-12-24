@@ -247,8 +247,8 @@ def test_sem_apt_o_sistema_vira_a_linha_da_distribuicao_e_kernel_e_nvidia_somem(
     assert pa.versoes_da_nvidia(True).existe is False
     conferencia = at.conferir(rede=True, lista=[_peca("sistema")])
     item = _item(conferencia, "sistema")
-    assert (item["estado"], item["rotulo"], item["reinstala"]) == (at.EM_DIA, "Pela distribuição",
-                                                                   False)
+    assert (item["estado"], item["rotulo"]) == (at.EM_DIA, "Pela distribuição")
+    assert at._o_que_fazer(_peca("sistema"), item, True) == ""
     mapa = tela.html_do_mapa({"pecas": [{**item, "marcada": True}]})
     gesto = "Atualize pelo gerenciador da distribuição: sudo dnf upgrade"
     assert "Pela distribuição" in mapa and gesto in mapa and "Fedora Linux 43" in mapa
@@ -3536,26 +3536,26 @@ def test_a_peca_em_dia_que_nao_se_reinstala_diz_por_que_e_sai_da_fila():
     lista = [_peca_i12(diario, "sem", reinstala=False),
              _peca_i12(diario, "fora", porque="a entrega não é a versão de agora"),
              _peca_i12(diario, "sim")]
-    itens = {i["id"]: i for i in at.conferir(rede=True, lista=lista)["pecas"]}
-    assert (itens["sem"]["reinstala"], itens["sem"]["motivo"]) == (False, at.NAO_SE_REINSTALA)
-    assert (itens["fora"]["reinstala"], itens["fora"]["motivo"]) == (
-        False, "a entrega não é a versão de agora")
-    assert (itens["sim"]["reinstala"], itens["sim"]["motivo"]) == (True, "")
-    assert all("sem_reinstalar" not in item for item in itens.values())
     assert _rodar_i12(lista, [], ("sem", "fora", "sim")) == 0
     assert diario == ["sim:baixar-de-novo", "sim:reinstalar", "sim:reaplicar"]
+    registro = _texto(at.caminho_do_registro())
+    assert f"sem: não se reinstala ({at.NAO_SE_REINSTALA})" in registro
+    assert "fora: não se reinstala (a entrega não é a versão de agora)" in registro
     assert [p["id"] for p in at.ler_o_andamento()["pecas"]] == ["sim"]
 
 
 @_i12
-def test_a_tela_le_reinstala_e_motivo_e_o_motor_distingue_pela_conferencia():
+def test_a_conferencia_nao_guarda_a_reinstalacao_e_a_tela_segue_igual():
     diario = []
     lista = [_peca_i12(diario, "em-dia"), _peca_i12(diario, "nova", para="1.1"),
              _peca_i12(diario, "fora", porque="a entrega não é a versão de agora")]
     escolha = at._config() / at.ARQUIVO_DA_ESCOLHA
-    for item in at.conferir(rede=True, lista=lista)["pecas"]:
-        assert isinstance(item["reinstala"], bool) and isinstance(item["motivo"], str)
-        assert item["reinstala"] is (item["motivo"] == "")
+    agora = at.conferir(rede=True, lista=lista)
+    assert all(not {"reinstala", "motivo"} & set(item) for item in agora["pecas"])
+    antes = {**agora, "pecas": [{**i, "reinstala": True, "motivo": "x"} for i in agora["pecas"]]}
+    assert tela.html_do_mapa(antes) == tela.html_do_mapa(agora)
+    assert tela.html_da_pergunta(antes, {}, jogo_aberto=False) == tela.html_da_pergunta(
+        agora, {}, jogo_aberto=False)
     assert _rodar_i12(lista, ["nova"], ("fora", "em-dia")) == 0
     assert not escolha.exists()
     assert {p["id"]: p["fazer"] for p in at.ler_o_andamento()["pecas"]} == {
@@ -3563,11 +3563,12 @@ def test_a_tela_le_reinstala_e_motivo_e_o_motor_distingue_pela_conferencia():
 
 
 @_i12
-def test_a_pergunta_da_reinstalacao_so_vai_a_peca_em_dia():
+def test_a_conferencia_nunca_pergunta_pela_reinstalacao():
     perguntas = []
-    peca = at.Peca("x", "X", "dica", "todos", lambda _r: at.Versoes("1.0", "1.1"),
-                   reinstalacao=at.Reinstalacao(por_que_nao=lambda _v: perguntas.append("x") or ""))
-    assert at.conferir(rede=True, lista=[peca])["pecas"][0]["estado"] == at.NOVA
+    lista = [at.Peca(e, e, "dica", "todos", lambda _r, v=v: at.Versoes("1.0", v),
+                     reinstalacao=at.Reinstalacao(por_que_nao=lambda _v: perguntas.append(1) or ""))
+             for e, v in ((at.NOVA, "1.1"), (at.EM_DIA, "1.0"))]
+    assert all(i["estado"] == i["id"] for i in at.conferir(rede=True, lista=lista)["pecas"])
     assert perguntas == []
 
 
@@ -3590,10 +3591,9 @@ def test_a_peca_a_revisar_marcada_reinstala_a_de_agora_e_nunca_sobe():
     lista = [_revisar("sim", ""), _revisar("sem", "sem a entrega desta máquina")]
     itens = {i["id"]: i for i in at.conferir(rede=True, lista=lista)["pecas"]}
     assert {i["estado"] for i in itens.values()} == {at.REVISAR}
-    assert (itens["sim"]["reinstala"], itens["sem"]["reinstala"]) == (True, False)
-    assert itens["sem"]["motivo"] == "sem a entrega desta máquina"
-    assert perguntas == ["sim", "sem"]
+    assert perguntas == []
     assert _rodar_i12(lista, [], ("sim", "sem")) == 0
+    assert perguntas == ["sim", "sem"]
     assert diario == ["sim:baixar-de-novo", "sim:reinstalar", "sim:reaplicar"]
     linha = at.ler_o_andamento()["pecas"][0]
     assert (linha["id"], linha["fazer"], linha["de"], linha["para"]) == (
@@ -3606,7 +3606,7 @@ def test_o_atualizar_leva_so_a_versao_nova_e_a_peca_em_dia_nunca_se_reinstala():
     lista = [_peca_i12(diario, "em-dia"), _peca_i12(diario, "nova", para="1.1"),
              _peca_i12(diario, "a-revisar", para="2.0")]
     itens = {i["id"]: i for i in at.conferir(rede=True, lista=lista)["pecas"]}
-    assert (itens["em-dia"]["estado"], itens["em-dia"]["reinstala"]) == (at.EM_DIA, True)
+    assert itens["em-dia"]["estado"] == at.EM_DIA
     assert _rodar_i12(lista, ["em-dia", "nova"]) == 0
     assert diario == ["nova:baixar", "nova:instalar", "nova:aplicar"]
     assert [(p["id"], p["fazer"]) for p in at.ler_o_andamento()["pecas"]] == [("nova", at.SUBIR)]

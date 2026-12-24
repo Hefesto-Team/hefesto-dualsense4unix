@@ -399,10 +399,10 @@ def _estado_da_peca(peca: Peca, versoes: Versoes, escolha: Escolha,
     return EM_DIA
 
 
-def _sem_reinstalar(peca: Peca, versoes: Versoes, estado: str) -> str:
+def _sem_reinstalar(peca: Peca, versoes: Versoes) -> str:
     if peca.reinstalacao is None:
         return NAO_SE_REINSTALA
-    if estado not in REINSTALAM or peca.reinstalacao.por_que_nao is None:
+    if peca.reinstalacao.por_que_nao is None:
         return ""
     try:
         return peca.reinstalacao.por_que_nao(versoes)
@@ -429,7 +429,6 @@ def conferir(rede: bool = True, *, lista: Sequence[Peca] | None = None,
         except Exception as erro:
             versoes = _sem_a_rede(peca, str(erro) or type(erro).__name__)
         estado = _estado_da_peca(peca, versoes, escolha, ja)
-        motivo = _sem_reinstalar(peca, versoes, estado)
         itens.append({
             "id": peca.id, "nome": peca.nome, "grupo": peca.grupo, "volta": peca.volta,
             "dica": versoes.revisar or _ja_esta(peca, versoes, ja) or versoes.dica or peca.dica,
@@ -439,7 +438,6 @@ def conferir(rede: bool = True, *, lista: Sequence[Peca] | None = None,
             "publicada_em": versoes.publicada_em,
             "marcada": escolha.marcada(peca),
             "pode_voltar": peca.voltar is not None,
-            "reinstala": not motivo and not versoes.gesto, "motivo": motivo,
             "gesto": versoes.gesto, "inicia_por": versoes.inicia_por,
             "url": versoes.url,
         })
@@ -1016,8 +1014,10 @@ def _o_que_fazer(peca: Peca, visto: dict[str, Any] | None, pedida: bool) -> str:
     if not pedida:
         _anotar(f"{peca.id}: {visto.get('estado')}; o Atualizar não a reinstala")
         return ""
-    if peca.reinstalacao is None or not visto.get("reinstala"):
-        _anotar(f"{peca.id}: não se reinstala ({visto.get('motivo') or '—'})")
+    motivo = str(visto.get("gesto") or "") or _sem_reinstalar(
+        peca, Versoes(str(visto.get("de") or ""), str(visto.get("para") or "")))
+    if motivo:
+        _anotar(f"{peca.id}: não se reinstala ({motivo})")
         return ""
     return REINSTALAR
 

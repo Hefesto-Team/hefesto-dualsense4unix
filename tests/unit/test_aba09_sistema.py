@@ -1379,9 +1379,9 @@ def test_o_portal_e_a_gdk_sobem_pelo_motor_na_volta_2(monkeypatch, tmp_path):
     versoes = pa.versoes_do_portal(True)
     assert versoes.instalada == "1.0.0"
     assert versoes.completa == "1.0.0~1780000000+0~hefesto1"
-    estados = {i["id"]: i["estado"]
-               for i in at.conferir(rede=True, lista=[pecas["portal"]])["pecas"]}
-    assert estados == {"portal": at.EM_DIA}
+    so = [pecas["portal"]]
+    assert at.conferir(rede=True, lista=so)["pecas"][0]["estado"] == at.EM_DIA
+    assert not pedidos and not at._sem_reinstalar(*so, versoes)
     assert pedidos == [["sudo", "-n", str(ajudante), "backport-reinstalavel", "portal"]]
     assert tela_pergunta.ORDEM_NA_TELA.index("gdk") < tela_pergunta.ORDEM_NA_TELA.index("python")
 

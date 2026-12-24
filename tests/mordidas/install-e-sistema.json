@@ -324,6 +324,34 @@
    "de": "'\\144\\163\\170'",
    "para": "'\\144\\163'",
    "antigos": []
+  },
+  {
+   "o_que": "a conferência não pergunta pela reinstalação",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "        estado = _estado_da_peca(peca, versoes, escolha, ja)\n",
+   "para": "        estado = _estado_da_peca(peca, versoes, escolha, ja)\n        _sem_reinstalar(peca, versoes)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a conferência não guarda o motivo que nenhuma tela lê",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "            \"gesto\": versoes.gesto, \"inicia_por\"",
+   "para": "            \"motivo\": \"\", \"gesto\": versoes.gesto, \"inicia_por\"",
+   "antigos": []
+  },
+  {
+   "o_que": "a peça que se atualiza por outro gesto não se reinstala",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "    motivo = str(visto.get(\"gesto\") or \"\") or _sem_reinstalar(\n",
+   "para": "    motivo = _sem_reinstalar(\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a peça que recusa a reinstalação sai da fila com o porquê",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "    if motivo:\n        _anotar(f\"{peca.id}: não se reinstala",
+   "para": "    if not motivo and pedida is None:\n        _anotar(f\"{peca.id}: não se reinstala",
+   "antigos": []
   }
  ],
  "nao_mordem": [
