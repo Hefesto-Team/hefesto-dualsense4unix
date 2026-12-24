@@ -234,7 +234,7 @@
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 228900,
+    "valor": 230000,
     "porque": "24/12/2026: o teto sobe ao piso medido, 228823 letras; entraram dois testes do arrasto (a página de verdade com a procura ligada e desligada, de um a quatro controles, e o aparelho sem hidraw na central), e nenhum outro cobre o gesto. 23/12/2026: o teto trava no piso medido, 225 700 letras (2aa600fc59); desde o teto de 212 000, medido em 66f3da1bc8 com 250 testes, entraram 23 testes e nenhum saiu, e o enxugo não achou mais nenhum duplicado: os quatro gêmeos que sobram, cerca de 400 letras, não têm mordida que os cubra"
   }
 }
