@@ -234,10 +234,10 @@ cabo. GRAU: ALTA.
 0x02`, `BAUDRATE_3M 0x03`, `NO_TIMEOUT 0x04`, dentro do report de saída `0x80`)
 roda sob `joycon_using_usb()`, que é literalmente `hdev->bus == BUS_USB`. Por
 rádio o driver vai direto ao `joycon_read_info()`. GRAU: ALTA
-(`assets/dkms/hid-nintendo/hid-nintendo.c:862`, `:2847`, `:2854`, `:2880`).
+(`assets/dkms/hid-nintendo/hid-nintendo.c:873`, `:2858`, `:2865`, `:2891`).
 
 **A sequência exata do probe por rádio**, doze subcomandos, nesta ordem — GRAU:
-ALTA (`joycon_init`, por volta de `:2839` a `:2985`):
+ALTA (`joycon_init`, por volta de `:2850` a `:2996`):
 
 1. `REQ_DEV_INFO` (`0x02`);
 2. magia de calibração do stick esquerdo (SPI `0x8010`) e do direito (`0x801B`);
@@ -254,7 +254,7 @@ ALTA (`joycon_init`, por volta de `:2839` a `:2985`):
 controle, pelo subcomando `0x10`, com endereço de fábrica (`0x603d`/`0x6046`
 para sticks, `0x6020` para IMU) e endereço de usuário com byte mágico (`0xB2
 0xA1` em `0x8010`/`0x8026`). Sem o mágico, o driver usa a de fábrica. GRAU: ALTA
-(`:186-212`, `:1252-1300`). **Contraste com o DualSense**, onde a calibração é o
+(`:197-223`, `:1263-1311`). **Contraste com o DualSense**, onde a calibração é o
 feature report `0x05` de 41 bytes
 ([referência canônica](dualsense-referencia-canonica.md), seção 5): um
 instrumento escrito para um **não serve** para o outro.
@@ -269,8 +269,8 @@ código, metade da hipótese H2 do estudo de hoje:
 | `0x07` `RESET_PAIRING_INFO` | esquecer o host | **não** |
 | `0x08` `LOW_POWER_MODE` | pôr o controle em HID OFF ao desconectar | **não** |
 
-GRAU: ALTA. As quatro constantes existem no cabeçalho (`:128`, `:133`, `:134`,
-`:135`) e **nenhum caminho de código as usa** — `grep -n "subcmd_id = JC_SUBCMD"`
+GRAU: ALTA. As quatro constantes existem no cabeçalho (`:139`, `:144`, `:145`,
+`:146`) e **nenhum caminho de código as usa** — `grep -n "subcmd_id = JC_SUBCMD"`
 devolve sete linhas, e nenhuma é uma dessas. **Consequência: o kernel não toca no
 pareamento nem no estado de energia do Pro.** Se o Pro tem timer de ociosidade,
 ele não vem do driver.
@@ -306,8 +306,8 @@ ATENÇÃO — **a diferença estrutural com o DualSense, e a diferença é grand
 | número de sequência | só o `packet_num`, **4 bits** (0 a 0xF), byte 1 da saída | `_bt_seq` |
 | item `85 31` no descritor | não se aplica | é a marca do Bluetooth |
 
-GRAU: ALTA (`struct joycon_subcmd_request` em `:580-586`; `__joycon_hid_send` em
-`:867-881`, sem qualquer CRC; contraste com a
+GRAU: ALTA (`struct joycon_subcmd_request` em `:591-597`; `__joycon_hid_send` em
+`:878-892`, sem qualquer CRC; contraste com a
 [referência do DualSense](dualsense-referencia-canonica.md), seções 2 e 7).
 **Um instrumento que assuma CRC no Pro escreve lixo.**
 
@@ -318,7 +318,7 @@ USB), que só existe no cabo. GRAU: ALTA.
 
 O `joycon_enforce_subcmd_rate` roda antes de **cada** subcomando e de **cada**
 pacote de rumble. Para liberar a transmissão exige **três** condições juntas —
-GRAU: ALTA (`:973-1048`):
+GRAU: ALTA (`:984-1059`):
 
 1. pelo menos `JC_SUBCMD_VALID_DELTA_REQ` = **3** relatórios de entrada
    consecutivos com intervalo entre 8 e 17 ms;
@@ -334,7 +334,7 @@ NÃO roda o vanilla.** No vanilla o driver loga `exceeded max attempts` e
 **transmite assim mesmo, sem ritmo** — e o comentário do próprio código diz que é
 isso que derruba o link Bluetooth. Aqui, com `skip_tx_on_rate_exceeded=Y`, o TX é
 **suprimido**: a função devolve `-EAGAIN`, o envio síncrono o converte em
-`-ETIMEDOUT`, e **nenhum byte vai ao rádio**. GRAU: ALTA (`:1021-1035`) +
+`-ETIMEDOUT`, e **nenhum byte vai ao rádio**. GRAU: ALTA (`:1032-1046`) +
 MEDIDO AQUI (o parâmetro).
 
 ATENÇÃO: **isto muda a leitura do E-1 do estudo de hoje.** As 348 recusas de
@@ -347,14 +347,14 @@ desistir cedo de um controle mudo. O comentário do próprio remendo traz a
 medição que o justifica, e a medição é a medida do custo: **sem ele, UMA escrita de LED
 num controle calado custa 4 x 25 x 500 ms = 50 segundos segurando o
 `output_mutex`, mais 100 linhas de log, repetido para sempre a cada escrita.**
-GRAU: ALTA (`:883-911`) + MEDIDO AQUI (o parâmetro).
+GRAU: ALTA (`:894-922`) + MEDIDO AQUI (o parâmetro).
 
 ### 3.5 A IMU
 
 **Quem liga é o DRIVER, incondicionalmente, em TODO barramento.** O
 `joycon_enable_imu()` (subcomando `0x40`, `data[0] = 0x01`) é chamado dentro do
 `joycon_init` sob `if (joycon_has_imu(ctlr))`, **sem nenhum porteiro de bus**
-(`:1569-1580`, chamada em `:2937`). O pacote que ele monta é **byte a byte** o
+(`:1580-1591`, chamada em `:2948`). O pacote que ele monta é **byte a byte** o
 mesmo que o `build_enable_imu_packet` (`core/external_leds.py`) monta.
 GRAU: ALTA.
 
@@ -365,8 +365,8 @@ GRAU: ALTA.
 | acelerômetro | **4096** LSB/g, mais ou menos 8 g | 8192 LSB/g, mais ou menos 4 g |
 | giroscópio | **14,247** LSB por grau/s, mais ou menos 2000 graus/s | 1024 LSB por grau/s, mais ou menos 2048 |
 
-GRAU: ALTA (`JC_IMU_ACCEL_RES_PER_G` em `:237`, `JC_IMU_GYRO_RES_PER_DPS` em
-`:259`, com `JC_IMU_PREC_RANGE_SCALE` de 1000 em `:256`; contra a
+GRAU: ALTA (`JC_IMU_ACCEL_RES_PER_G` em `:248`, `JC_IMU_GYRO_RES_PER_DPS` em
+`:270`, com `JC_IMU_PREC_RANGE_SCALE` de 1000 em `:267`; contra a
 [referência do DualSense](dualsense-referencia-canonica.md), seção 5).
 **Armadilha carregada:** quem comparar eixos do Pro com eixos do DualSense sem
 converter erra por **2x** no acelerômetro e por cerca de **14x** no giroscópio.
@@ -376,7 +376,7 @@ converter erra por **2x** no acelerômetro e por cerca de **14x** no giroscópio
 | medida | valor | GRAU |
 |---|---|---|
 | relatórios `0x30` no fio | **89,2/s**, um a cada **11,2 ms** | MEDIDO AQUI (6,0 s de `hidraw` puro) |
-| amostras de IMU por relatório | **3** (usualmente 5 ms entre as medições) | ALTA (`:1644-1646`) |
+| amostras de IMU por relatório | **3** (usualmente 5 ms entre as medições) | ALTA (`:1655-1657`) |
 | taxa de amostra esperada | 89,2 x 3 = **268/s** | derivada — e bate com os 267 SYN/s medidos no nó de IMU |
 | `avg_delta` que o kernel **aprende** | **11 ms** em 1460 das 1613 amostras de hoje, com cauda até 22 | MEDIDO AQUI (`journalctl -k \| grep -oP 'avg_delta=\K[0-9]+' \| sort -n \| uniq -c`) |
 
@@ -404,7 +404,7 @@ No Pro o número está medido (11,2 ms, três medições em 07/08/2026). No Dual
 O driver avisa sempre que perde **mais de 3** relatórios de IMU seguidos
 (`JC_IMU_DROPPED_PKT_WARNING` = 3, e o teste é `>`), com a linha
 `compensating for N dropped IMU reports`. `N` conta **relatórios**, não amostras
-— ver a divergência 2 da seção 2. GRAU: ALTA (`:1718-1725`).
+— ver a divergência 2 da seção 2. GRAU: ALTA (`:1729-1736`).
 
 **MEDIDO AQUI, 07/08/2026 19h41:**
 
@@ -438,7 +438,7 @@ candidata para o que o usuário sente** quando a mesa enche.
 ### 3.6 Os LEDs — e o que a árvore faz de errado neles
 
 **São CINCO nós, com DUAS escalas e DOIS subcomandos diferentes** — GRAU: ALTA
-(`:1219-1250`, `:2466-2510`, `:2547`, `:2586`) + MEDIDO AQUI (as escalas, em
+(`:1230-1261`, `:2477-2521`, `:2558`, `:2597`) + MEDIDO AQUI (as escalas, em
 `/sys/class/leds/*057E*/max_brightness`):
 
 | nó | `max_brightness` | subcomando | payload |
@@ -469,13 +469,13 @@ está em 4.7, escrita só para lá). Três razões, e as três são da máquina 
 1. **Não há leitura de estado nenhuma.** O `hid-nintendo` **não registra
    `brightness_get`** em nó de LED algum, e o subcomando que perguntaria ao
    aparelho — `JC_SUBCMD_GET_PLAYER_LIGHTS` (`0x31`, definido em
-   `assets/dkms/hid-nintendo/hid-nintendo.c:142`) — **é definido e jamais
+   `assets/dkms/hid-nintendo/hid-nintendo.c:153`) — **é definido e jamais
    chamado**. GRAU: ALTA (conferido no fonte desta árvore).
 2. **O que se lê é a cache do subsistema de LED**, isto é, o último valor que
    alguém *escreveu*. É **fonte de intenção, nunca de estado**.
 3. **E na máquina de teste há um caminho a mais para divergir, ligado de propósito:**
-   com `register_leds_on_set_failure=Y` (parâmetro do fork, `:82-84`, usado em
-   `:2557` e `:2594`) o driver **registra os nós mesmo quando o único `set`
+   com `register_leds_on_set_failure=Y` (parâmetro do fork, `:93-95`, usado em
+   `:2568` e `:2605`) o driver **registra os nós mesmo quando o único `set`
    falhou** — inclusive com `-ETIMEDOUT`. O nó passa a afirmar um padrão que o
    aparelho **nunca recebeu**. GRAU: ALTA.
 
@@ -485,8 +485,8 @@ Quem quiser saber o que está aceso olha o plástico. Não há atalho.
 software.** O `joycon_leds_create` aloca um id num IDA global e usa
 `player_id % 8` como índice na tabela oficial da Nintendo — `{1,0,0,0}`,
 `{1,1,0,0}`, `{1,1,1,0}`, `{1,1,1,1}`, `{1,0,0,1}`, `{1,0,1,0}`, `{1,0,1,1}`,
-`{0,1,1,0}` — e loga `assigned player N led pattern`. GRAU: ALTA (`:630-641`,
-com a URL da Nintendo no comentário; `:2513-2534`).
+`{0,1,1,0}` — e loga `assigned player N led pattern`. GRAU: ALTA (`:641-652`,
+com a URL da Nintendo no comentário; `:2524-2545`).
 
 ATENÇÃO: **não existe estado "sem número" no Pro.** Com a escrita nossa calada
 (`EXTERNAL_PLAYER_LED_ENABLED = False`), o que fica aceso é o padrão do kernel ou
@@ -504,9 +504,9 @@ o número em toda autoridade de exibição. O nativo, sem controle virtual, segu
   último pacote a cada `JC_RUMBLE_PERIOD_MS` = **50 ms** (disparado pelo bit
   `vibrator_report` de cada relatório de entrada), e ainda manda
   `JC_RUMBLE_ZERO_AMP_PKT_CNT` = **5** pacotes de amplitude zero para **parar**.
-  GRAU: ALTA (`:379-381`, `:1818-1841`, `:2044-2112`).
+  GRAU: ALTA (`:390-392`, `:1829-1852`, `:2055-2123`).
 - **Cada um desses passa pelo MESMO limitador de 60 ms.** A chamada a
-  `joycon_enforce_subcmd_rate` está em `:2069`, dentro do envio de rumble. GRAU:
+  `joycon_enforce_subcmd_rate` está em `:2080`, dentro do envio de rumble. GRAU:
   ALTA.
 - **O driver expõe só `FF_RUMBLE` via `ff_memless`**, mapeando
   `strong_magnitude` no motor esquerdo e `weak_magnitude` no direito. As
@@ -541,8 +541,8 @@ máquina de teste**. Casa com o comentário do kernel, o que não é o mesmo que
 
 O `hid-nintendo` publica **só** `capacity_level` (cinco degraus), mais `status`,
 `present` e `scope`. **Não existe `capacity`**: o vetor de propriedades tem
-quatro entradas e a de percentual não é uma das entradas. GRAU: ALTA (`:1843-1878`,
-`:2611-2659`) + MEDIDO AQUI (o nó
+quatro entradas e a de percentual não é uma das entradas. GRAU: ALTA (`:1854-1889`,
+`:2622-2670`) + MEDIDO AQUI (o nó
 `nintendo_switch_controller_battery_0005:057E:2009.0017` existe, e não tem
 arquivo `capacity`).
 
@@ -596,7 +596,7 @@ compara** com a escala do DualSense.
 
 Canais de MCU/NFC/IR: entradas `0x31`, `0x32`, `0x33` (361 bytes), saídas `0x11`
 e `0x12`, e os subcomandos `0x20`, `0x21`, `0x22` (reset e configuração do MCU).
-GRAU: ALTA (as constantes em `:120-141`; o descritor MEDIDO AQUI).
+GRAU: ALTA (as constantes em `:131-152`; o descritor MEDIDO AQUI).
 
 Fica registrado **para ninguém "descobrir" isso como oportunidade**: é o caminho
 de NFC e amiibo, sem uso nenhum neste produto.
@@ -1361,7 +1361,7 @@ varredura acrescentou:
 
 **Código do kernel — nesta árvore, e é o que a máquina de teste carrega**
 
-- `assets/dkms/hid-nintendo/hid-nintendo.c` (3303 linhas) e os remendos do projeto
+- `assets/dkms/hid-nintendo/hid-nintendo.c` (3314 linhas) e os remendos do projeto
   em `assets/dkms/hid-nintendo/patch/`
 - `assets/dkms/hid-playstation/hid-playstation.c` (3132 linhas) e
   `assets/dkms/hid-playstation/patch/0001-HID-playstation-retry-feature-reports-that-time-out-o.patch`,

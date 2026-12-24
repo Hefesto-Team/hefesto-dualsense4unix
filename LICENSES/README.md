@@ -44,7 +44,7 @@ diff LICENSES/GPL-2.0.txt /usr/share/common-licenses/GPL-2   # em Debian/Ubuntu/
 
 **Cobre:** a **outra metade** do `assets/dkms/rtw88-usb/`. Aquele módulo não é
 GPL pura: `usb.c:1` e os onze cabeçalhos vendorados trazem
-`SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause`, e `usb.c:1504` traz
+`SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause`, e `usb.c:1513` traz
 `MODULE_LICENSE("Dual BSD/GPL")`. É licença **dupla** — quem redistribui escolhe
 um dos dois termos —, e enviar só o texto da GPL deixaria metade da escolha sem
 o texto que a sustenta.

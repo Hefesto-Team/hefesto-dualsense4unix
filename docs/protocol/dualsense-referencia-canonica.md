@@ -13,8 +13,8 @@ Os ensaios citados aqui (`docs/data/ensaios.csv`, `scripts/ensaios/` e afins) fi
 ## O report de saída `0x02` num relance — os 47 bytes do `common`
 
 **Grau: FONTE DO MÓDULO** — a `struct dualsense_output_report_common` do
-driver que roda aqui (`assets/dkms/hid-playstation/hid-playstation.c:341-369`,
-com o `static_assert` de 47 bytes em `:349`) e o `dualsensectl` são idênticos
+driver que roda aqui (`assets/dkms/hid-playstation/hid-playstation.c:353-381`,
+com o `static_assert` de 47 bytes em `:382`) e o `dualsensectl` são idênticos
 campo a campo.
 
 | off | campo | faixa | validado por |
@@ -206,7 +206,7 @@ para de mandar na luz.
 ### O grau dos bytes de áudio, `common[4..7]`
 
 O driver **nomeia esses campos** — `headphone_volume`, `speaker_volume`, `mic_volume` e `audio_control` em
-`assets/dkms/hid-playstation/hid-playstation.c:350-353`, com os tetos `0x7f` e `0x40` escritos no próprio comentário
+`assets/dkms/hid-playstation/hid-playstation.c:362-365`, com os tetos `0x7f` e `0x40` escritos no próprio comentário
 do fonte (a origem upstream é a série do jack de áudio da Collabora, que entrou no 6.18; o que se cita por linha é o
 fonte do módulo). No Hefesto, os tetos são o `TETO_HEADPHONE_VOLUME` e o `TETO_MIC_VOLUME` de
 `core/ds_output_report.py`. O grau se parte em dois no byte 4 (fixado em 11/08/2026, pela releitura do fonte):
@@ -625,7 +625,7 @@ um DualSense.
 ### Os três campos que fazem o alto-falante soar
 
 Para fazer o alto-falante soar quando o fone sai, o driver escreve **três** campos —
-`assets/dkms/hid-playstation/hid-playstation.c:1536-1552`, no ramo `else` da
+`assets/dkms/hid-playstation/hid-playstation.c:1548-1564`, no ramo `else` da
 borda de `DS_STATUS1_HP_DETECT`:
 
 ```c
@@ -1288,7 +1288,7 @@ com medição no fio: ver
 a pilha do Steam Input, seção 6-bis.
 
 **Os padrões de player LED — FONTE DO MÓDULO.** A tabela sai do driver, em
-`assets/dkms/hid-playstation/hid-playstation.c:1895-1901`, e o comentário logo
+`assets/dkms/hid-playstation/hid-playstation.c:1907-1913`, e o comentário logo
 acima (`:1831-1834`) diz de onde a tabela vem: *"Behavior on the PlayStation 5
 console is to center the player id across the LEDs"*.
 
@@ -1425,8 +1425,8 @@ A escala **não é percentual**: são **11 níveis** (5, 15, ..., 95, 100) num n
 (`forward_battery` em `integrations/uhid_gamepad.py`, no `_STATUS_OFFSET`, que vale o `BATTERY_STATUS_OFFSET` (52)).
 
 **Grau: FONTE DO MÓDULO** — o `switch` de `charging_status` dentro de `dualsense_parse_report` está em
-`assets/dkms/hid-playstation/hid-playstation.c:1786-1812`, com o `min(battery_data * 10 + 5, 100)` em `:1792` e
-`:1796`, e o Hefesto aplica a mesma conta nos dois sentidos. **Não medido:** o que o **jogo** faz com o número —
+`assets/dkms/hid-playstation/hid-playstation.c:1798-1824`, com o `min(battery_data * 10 + 5, 100)` em `:1804` e
+`:1808`, e o Hefesto aplica a mesma conta nos dois sentidos. **Não medido:** o que o **jogo** faz com o número —
 nenhum jogo foi observado lendo bateria do vpad.
 
 ---

@@ -302,6 +302,17 @@ def test_o_fonte_do_kernel_mudado_diz_o_que_mudou_e_quando(serie: str, tmp_path:
     assert {a for a in alvos if _soma(tmp_path / a) not in de_fabrica} == set()
 
 
+def test_a_pagina_do_driver_da_nintendo_cita_as_linhas_do_fonte_de_hoje() -> None:
+    fonte = DKMS / "hid-nintendo" / "hid-nintendo.c"
+    linhas = fonte.read_text(encoding="utf-8").splitlines()
+    pagina = (RAIZ / "docs/protocol/driver-hid-nintendo.md").read_text(encoding="utf-8")
+    assert _soma(fonte) in pagina
+    assert set(re.findall(r"(\d{4}) linhas", pagina)) == {str(len(linhas))}
+    citadas = re.findall(r"`(\w+)`\s+\(`hid-nintendo\.c:(\d+)`", pagina)
+    assert len(citadas) > 5
+    assert [c for c in citadas if c[0] not in linhas[int(c[1]) - 1]] == []
+
+
 def test_a_regra_derivada_do_pydualsense_diz_a_licenca_na_linha_2() -> None:
     linha = (RAIZ / "assets" / "73-hefesto-ps5-controller.rules").read_text(encoding="utf-8").splitlines()[1]
     assert linha.startswith("# ") and all(p in linha for p in ("pydualsense", "MIT", "Copyright (c) 2020", "NOTICE"))

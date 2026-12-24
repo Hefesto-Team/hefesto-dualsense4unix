@@ -39,7 +39,7 @@ cabeçalho parecido, e é por isso que se trocam.
 
 Isto não é novidade: `docs/protocol/externos-referencia-canonica.md`, seção 3.3,
 já traz a tabela certa. Fica registrado aqui porque a troca reapareceu, e
-porque o próprio comentário do fonte é a prova mais curta — `hid-nintendo.c:581`:
+porque o próprio comentário do fonte é a prova mais curta — `hid-nintendo.c:592`:
 
 ```c
 u8 output_id; /* must be 0x01 for subcommand, 0x10 for rumble only */
@@ -58,25 +58,25 @@ por DKMS, e o kernel o marca `(OE)`:
 |---|---|
 | pacote DKMS | `hefesto-hid-nintendo/1.0.0`, estado `installed` |
 | binário | `/lib/modules/7.0.11-76070011-generic/updates/dkms/hid-nintendo.ko.zst` |
-| fonte na máquina | `/usr/src/hefesto-hid-nintendo-1.0.0/hid-nintendo.c`, 3303 linhas |
+| fonte na máquina | `/usr/src/hefesto-hid-nintendo-1.0.0/hid-nintendo.c`, 3314 linhas |
 | fonte no repositório | `assets/dkms/hid-nintendo/hid-nintendo.c` |
 
 **As duas cópias são byte a byte a mesma** — `sha256` idêntico nas duas, e
 igual ao `SHA256_PATCHED_C` declarado em `assets/dkms/hid-nintendo/patch/BASELINE`:
 
 ```
-8fa3ae00eed5c2a769acc5f8fe5a716e0c02e40c05c2e675db315e83d9151dae
+7f9bb881319ac4bfc95e3b77d220a2e16cdbf09f968fb0cb0b09cca6ba9d07b5
 ```
 
 **Consequência prática:** toda citação
 `hid-nintendo.c:linha` desta página vale igual para quem abrir o arquivo no
 repositório e para quem abrir o arquivo instalado. **[MEDIDO 11/08]**, grau
-**ALTA**.
+**ALTA**; o `sha256` e as linhas citadas são os de 24/12/2026, depois do `0005`.
 
 ### 1.1 O que separa este fork do mainline
 
 Base: `v7.0.11` (commit Pop!\_OS em `assets/dkms/hid-nintendo/patch/BASELINE`),
-mais quatro patches aplicados em ordem. **Nada além deles** — a paridade é
+mais cinco patches aplicados em ordem. **Nada além deles** — a paridade é
 verificável revertendo na ordem inversa, e o `BASELINE` publica o `sha256` do
 vanilla para isso.
 
@@ -86,6 +86,7 @@ vanilla para isso.
 | `0002` | registrar os LED class devices mesmo quando o SET inicial falha |
 | `0003` | encher o comando USB até o tamanho de report declarado; sobreviver a quem nunca responde `REQ_DEV_INFO` |
 | `0004` | parar de esperar por um controle que ficou mudo |
+| `0005` | só o aviso de mudança que a GPL-2 pede: 11 linhas de comentário no topo, em 24/12/2026 |
 
 **O que isso vale para esta página:** conferi, patch a patch, que **nenhum**
 deles toca o nome dos LEDs, o bitmask do `0x30`, o subcomando do LED HOME, as
@@ -127,7 +128,7 @@ compilada e nunca carregada" **está no ar hoje**. A seção 6.4 mostra a prova.
 
 ### 2.1 As duas structs, com offset real
 
-**Subcomando** — `hid-nintendo.c:580`, `__packed`, 11 bytes de cabeçalho:
+**Subcomando** — `hid-nintendo.c:591`, `__packed`, 11 bytes de cabeçalho:
 
 | offset | campo | bytes | conteúdo |
 |---|---|---|---|
@@ -137,12 +138,12 @@ compilada e nunca carregada" **está no ar hoje**. A seção 6.4 mostra a prova.
 | 10 | `subcmd_id` | 1 | o subcomando |
 | 11 | `data[]` | variável | argumento do subcomando |
 
-**Rumble puro** — `hid-nintendo.c:574`, 10 bytes, sem `subcmd_id` e sem `data`:
+**Rumble puro** — `hid-nintendo.c:585`, 10 bytes, sem `subcmd_id` e sem `data`:
 `output_id` = `0x10`, `packet_num`, `rumble_data[8]`.
 
 **O contador de pacote é um só para os dois envelopes.** O mesmo campo
 `ctlr->subcmd_num` é incrementado e enrolado em `0xF` tanto no caminho de
-subcomando (`hid-nintendo.c:1204`) quanto no de rumble (`hid-nintendo.c:2065`):
+subcomando (`hid-nintendo.c:1215`) quanto no de rumble (`hid-nintendo.c:2076`):
 
 ```c
 subcmd->packet_num = ctlr->subcmd_num;
@@ -156,16 +157,16 @@ DualSense espera um e não vai achar. **[DRIVER-AQUI]**/**[MAINLINE]**, grau
 
 ### 2.2 Quantos bytes o driver realmente transmite
 
-`joycon_send_subcmd` (`hid-nintendo.c:1183`) transmite
+`joycon_send_subcmd` (`hid-nintendo.c:1194`) transmite
 `sizeof(*subcmd) + data_len`, isto é **11 + o tamanho do argumento**:
 
 | subcomando | `data_len` | bytes no fio | onde |
 |---|---|---|---|
-| `SET_REPORT_MODE` `0x03` | 1 | **12** | `hid-nintendo.c:1543` |
-| `SET_PLAYER_LIGHTS` `0x30` | 1 | **12** | `hid-nintendo.c:1220` |
-| `SET_HOME_LIGHT` `0x38` | 5 | **16** | `hid-nintendo.c:1233` |
-| `ENABLE_IMU` `0x40` | 1 | **12** | `hid-nintendo.c:1569` |
-| `ENABLE_VIBRATION` `0x48` | 1 | **12** | `hid-nintendo.c:1562` |
+| `SET_REPORT_MODE` `0x03` | 1 | **12** | `hid-nintendo.c:1554` |
+| `SET_PLAYER_LIGHTS` `0x30` | 1 | **12** | `hid-nintendo.c:1231` |
+| `SET_HOME_LIGHT` `0x38` | 5 | **16** | `hid-nintendo.c:1244` |
+| `ENABLE_IMU` `0x40` | 1 | **12** | `hid-nintendo.c:1580` |
+| `ENABLE_VIBRATION` `0x48` | 1 | **12** | `hid-nintendo.c:1573` |
 
 **A ressalva que a canônica já tinha levantado como dívida (seção 7.2, item 3)
 fica confirmada pelo fonte:** o descritor do controle declara **63 bytes** de
@@ -175,20 +176,20 @@ não dá** no report `0x80` — ver a seção 6.2. Grau **ALTA**.
 
 ### 2.3 Os dois subcomandos que esta página foi pedida para cobrir
 
-**`0x30` — Set Player Lights** (`hid-nintendo.c:1220`), um byte de argumento:
+**`0x30` — Set Player Lights** (`hid-nintendo.c:1231`), um byte de argumento:
 
 ```c
 req->data[0] = (flash << 4) | on;
 ```
 
-**`0x40` — Enable IMU** (`hid-nintendo.c:1569`), um byte de argumento:
+**`0x40` — Enable IMU** (`hid-nintendo.c:1580`), um byte de argumento:
 
 ```c
 req->data[0] = 0x01; /* note: 0x00 would disable */
 ```
 
 O `ENABLE_IMU` é disparado **incondicionalmente, em todo barramento**, dentro
-do `joycon_init` (chamada em `hid-nintendo.c:2937`), sob o único porteiro
+do `joycon_init` (chamada em `hid-nintendo.c:2948`), sob o único porteiro
 `joycon_has_imu()` — que olha o **tipo** do controle, nunca o bus. A canônica
 já afirmava isto na seção 3.5; fica confirmado.
 
@@ -199,7 +200,7 @@ item 4), e nada no fonte do driver contradiz.
 
 ### 2.4 A tabela de subcomandos definidos
 
-De `hid-nintendo.c:127` a `:149`. **Definido não é usado** — a última coluna é
+De `hid-nintendo.c:138` a `:160`. **Definido não é usado** — a última coluna é
 a diferença que importa:
 
 | id | nome | o driver usa? |
@@ -226,7 +227,7 @@ a diferença que importa:
 
 ### 3.1 O bitmask, byte a byte
 
-Um byte, dois nibbles (`hid-nintendo.c:1219`, o comentário é do próprio
+Um byte, dois nibbles (`hid-nintendo.c:1230`, o comentário é do próprio
 mainline):
 
 ```
@@ -242,26 +243,26 @@ mainline):
   aparelho.
 
 **O driver nunca usa o pisca.** As duas únicas chamadas passam `flash = 0`
-literal (`hid-nintendo.c:2486` e `:2555`). O piscar do aparelho existe, é
+literal (`hid-nintendo.c:2497` e `:2566`). O piscar do aparelho existe, é
 alcançável por `hidraw`, e **nenhum caminho do kernel o alcança**.
 **[MAINLINE]**, grau **ALTA**. (A canônica já dizia isto na seção 3.6; aqui
 fica o `arquivo:linha`.)
 
 ### 3.2 Os nós que o driver cria
 
-`joycon_leds_create` (`hid-nintendo.c:2513`) monta o nome como
+`joycon_leds_create` (`hid-nintendo.c:2524`) monta o nome como
 `"%s:%s:%s"` = `dev_name` + cor + função:
 
 | nó | cor | `max_brightness` | subcomando por trás |
 |---|---|---|---|
-| `<inst>:green:player-1` a `-4` | `"green"` literal (`hid-nintendo.c:2539`) | **1** | `0x30` |
-| `<inst>:blue:player-5` | `"blue"` literal (`hid-nintendo.c:2578`) | **15** | `0x38` — ver seção 4 |
+| `<inst>:green:player-1` a `-4` | `"green"` literal (`hid-nintendo.c:2550`) | **1** | `0x30` |
+| `<inst>:blue:player-5` | `"blue"` literal (`hid-nintendo.c:2589`) | **15** | `0x38` — ver seção 4 |
 
 Medido agora, os dez nós dos dois controles ligados existem e têm exatamente
 esses `max_brightness`. **[MEDIDO 11/08]**, grau **ALTA**.
 
 **Escrever um nó verde reescreve os quatro.**
-`joycon_player_led_brightness_set` (`hid-nintendo.c:2466`) **ignora o
+`joycon_player_led_brightness_set` (`hid-nintendo.c:2477`) **ignora o
 `brightness` que recebeu** e recompõe o bitmap inteiro a partir do estado
 guardado dos quatro:
 
@@ -271,7 +272,7 @@ for (i = 0; i < JC_NUM_LEDS; i++)
 ```
 
 O comentário acima da função é explícito: *"Because the subcommand sets all the
-leds at once, the brightness argument is ignored"* (`hid-nintendo.c:2465`).
+leds at once, the brightness argument is ignored"* (`hid-nintendo.c:2476`).
 
 ### 3.3 A pergunta decisiva: o driver relê o aparelho?
 
@@ -279,11 +280,11 @@ leds at once, the brightness argument is ignored"* (`hid-nintendo.c:2465`).
 verificáveis em segundos:
 
 1. **Não existe `brightness_get`.** O driver só instala
-   `brightness_set_blocking` (`hid-nintendo.c:2548` e `:2587`). `grep -c
+   `brightness_set_blocking` (`hid-nintendo.c:2559` e `:2598`). `grep -c
    brightness_get` no fonte devolve **0**.
 2. **`GET_PLAYER_LIGHTS` (`0x31`) é definido e jamais chamado.** O `grep` do
    símbolo devolve **uma única linha**: a própria `#define` em
-   `hid-nintendo.c:142`. O aparelho sabe responder qual é o estado real das
+   `hid-nintendo.c:153`. O aparelho sabe responder qual é o estado real das
    lâmpadas; o driver nunca pergunta.
 3. **O nó de sysfs não tem por onde reler.** `ls` de um nó de player LED
    devolve `brightness`, `device`, `max_brightness`, `power`, `subsystem`,
@@ -301,12 +302,12 @@ sysfs afirma um valor enquanto o aparelho mostra outro; vale o mesmo aqui?*
 **Vale, e na máquina de teste há um caminho a mais para divergir, ligado de
 propósito.** A ordem em `joycon_leds_create` é:
 
-1. `led->brightness` recebe o padrão da tabela — `hid-nintendo.c:2546`,
+1. `led->brightness` recebe o padrão da tabela — `hid-nintendo.c:2557`,
    **antes de qualquer transmissão**;
-2. só então `joycon_set_player_leds()` é chamado — `hid-nintendo.c:2555`;
+2. só então `joycon_set_player_leds()` é chamado — `hid-nintendo.c:2566`;
 3. se essa chamada **falhar**, o mainline **pula o registro** e não há nó
    nenhum. Com `register_leds_on_set_failure=Y` — que é o que está valendo —
-   o fork **registra assim mesmo** (`hid-nintendo.c:2561`).
+   o fork **registra assim mesmo** (`hid-nintendo.c:2572`).
 
 O resultado é um nó de sysfs que afirma um padrão de player que **o aparelho
 nunca recebeu**, porque o único `set` falhou com `-ETIMEDOUT`. Isso não é
@@ -323,9 +324,9 @@ esta seção é o **porquê**, no nível do driver. Grau **ALTA**.
 
 ### 3.5 O padrão que o probe acende sozinho
 
-`hid-nintendo.c:2527` aloca um id por IDA e usa `id % 8`
+`hid-nintendo.c:2538` aloca um id por IDA e usa `id % 8`
 (`JC_NUM_LED_PATTERNS`) como índice na tabela oficial da Nintendo
-(`hid-nintendo.c:632`): `{1,0,0,0}`, `{1,1,0,0}`, `{1,1,1,0}`, `{1,1,1,1}`,
+(`hid-nintendo.c:643`): `{1,0,0,0}`, `{1,1,0,0}`, `{1,1,1,0}`, `{1,1,1,1}`,
 `{1,0,0,1}`, `{1,0,1,0}`, `{1,0,1,1}`, `{0,1,1,0}`.
 
 Confere com o que está aceso agora — o controle do rádio no padrão 0
@@ -344,8 +345,8 @@ Confere com o que está aceso agora — o controle do rádio no padrão 0
 
 **Confirmado pelo fonte: `:blue:player-5` é o LED HOME.** O driver registra o
 `home_led` com o nome de função `LED_FUNCTION_PLAYER5`
-(`hid-nintendo.c:2579`), dentro do bloco rotulado `home_led:`
-(`hid-nintendo.c:2573`), e a escrita nele chama
+(`hid-nintendo.c:2590`), dentro do bloco rotulado `home_led:`
+(`hid-nintendo.c:2584`), e a escrita nele chama
 `joycon_home_led_brightness_set` -> `joycon_set_home_led` -> subcomando
 **`0x38`**, não `0x30`.
 
@@ -354,7 +355,7 @@ afirmava na seção 3.6, agora com o `arquivo:linha`. Grau **ALTA**.
 
 **O que a lâmpada é fisicamente:** o anel de luz sob o botão Home do Pro Controller.
 Escala **0 a 15** porque o `0x38` é um programa de PWM; o Linux manda uma
-versão curta de 5 bytes (`hid-nintendo.c:1242`):
+versão curta de 5 bytes (`hid-nintendo.c:1253`):
 
 ```c
 data[0] = 0x01;
@@ -365,7 +366,7 @@ data[4] = 0x11;
 ```
 
 **Quem ganha o nó:** só quem passa em `jc_type_has_right()`
-(`hid-nintendo.c:747`), isto é `JOYCON_CTLR_TYPE_JCR` ou
+(`hid-nintendo.c:758`), isto é `JOYCON_CTLR_TYPE_JCR` ou
 `JOYCON_CTLR_TYPE_PRO`. Um Joy-Con esquerdo não tem botão Home e não ganha o
 nó — por isso o registro está sob condicional.
 
@@ -391,7 +392,7 @@ subcomando, e a escala é 0-15.
 
 ### 5.1 As escalas, e de onde saem os números
 
-Todas em `hid-nintendo.c:229` a `:261`, com a aritmética no comentário.
+Todas em `hid-nintendo.c:240` a `:272`, com a aritmética no comentário.
 **[MAINLINE]**, grau **ALTA**.
 
 | grandeza | fundo de escala | resolução declarada ao `evdev` | define |
@@ -416,7 +417,7 @@ default do aparelho, e o driver as assume sem nunca as confirmar.
 ### 5.2 O formato no fio
 
 Cada relatório de entrada carrega **três amostras**, little-endian,
-12 bytes cada (`hid-nintendo.c:594` e `:1600`):
+12 bytes cada (`hid-nintendo.c:605` e `:1611`):
 
 | offset na amostra | eixo |
 |---|---|
@@ -427,7 +428,7 @@ Cada relatório de entrada carrega **três amostras**, little-endian,
 | 8 | `gyro_y` |
 | 10 | `gyro_z` |
 
-Dentro do `struct joycon_input_report` (`hid-nintendo.c:603`) as amostras começam no
+Dentro do `struct joycon_input_report` (`hid-nintendo.c:614`) as amostras começam no
 **offset 13**, logo após `id`(0), `timer`(1), `bat_con`(2),
 `button_status`(3-5), `left_stick`(6-8), `right_stick`(9-11),
 `vibrator_report`(12). Total do bloco de IMU: **36 bytes**, terminando no 48.
@@ -438,7 +439,7 @@ da seção 5.4 possível sem tocar em `hidraw`.
 
 ### 5.3 A taxa declarada — e o driver declara duas coisas diferentes
 
-O comentário de `joycon_parse_imu_report` (`hid-nintendo.c:1621`) é a fonte que
+O comentário de `joycon_parse_imu_report` (`hid-nintendo.c:1632`) é a fonte que
 todo mundo cita. Ele diz, **[COMUNIDADE]**, que em modo padrão o controle
 empurra relatórios assim:
 
@@ -461,7 +462,7 @@ link, não a do firmware.
 
 **O driver não confia no número declarado — ele aprende o de verdade.**
 `imu_avg_delta_ms` começa em `JC_IMU_DFLT_AVG_DELTA_MS = 15` e é **recalculado
-a cada 300 amostras** (`hid-nintendo.c:1694`). É esse valor aprendido, não o
+a cada 300 amostras** (`hid-nintendo.c:1705`). É esse valor aprendido, não o
 declarado, que vira o carimbo de tempo `MSC_TIMESTAMP` entregue ao userspace.
 
 ### 5.4 O que este hardware entrega — medido hoje
@@ -504,8 +505,8 @@ enfileirado na seção 8.
 
 ### 5.5 O aviso de perda, e como não o ler errado
 
-`JC_IMU_DROPPED_PKT_WARNING = 3` (`hid-nintendo.c:227`), e o teste é `>` — o
-aviso sai a partir de **4** perdidos. A conta (`hid-nintendo.c:1714`) usa o
+`JC_IMU_DROPPED_PKT_WARNING = 3` (`hid-nintendo.c:238`), e o teste é `>` — o
+aviso sai a partir de **4** perdidos. A conta (`hid-nintendo.c:1725`) usa o
 limiar `avg_delta * 3 / 2`, logo é sempre relativa à taxa aprendida.
 
 **`N` conta relatórios, não amostras.** "compensating for 4 dropped IMU
@@ -570,7 +571,7 @@ grau **ALTA**.
 O genuíno perdoa a transferência curta; o clone não. Sem resposta ao handshake,
 o driver cai no ramo *"assume ble pro controller"* **sem nunca ter posto o
 controle em modo USB**, e morre um passo adiante em `-ETIMEDOUT`. O `-110` é
-consequência, não causa. O comentário em `hid-nintendo.c:1104` documenta isso
+consequência, não causa. O comentário em `hid-nintendo.c:1115` documenta isso
 no próprio fonte, e credita o relato original à linux-input (2023), que nunca
 virou patch upstream. **[COMUNIDADE]** para a origem do relato; **[DRIVER-AQUI]**
 para a cura.
@@ -588,7 +589,7 @@ qualquer conclusão sobre firmware.
 
 Com `usb_probe_degrade=Y` (ligado agora), um controle que não responde
 `REQ_DEV_INFO` **não perde o device**. `joycon_synthesize_info`
-(`hid-nintendo.c:2764`) reconstrói:
+(`hid-nintendo.c:2775`) reconstrói:
 
 - **o tipo, a partir do PID** — `USB_DEVICE_ID_NINTENDO_PROCON` vira
   `JOYCON_CTLR_TYPE_PRO`. É por isso que o clone ganha nó de IMU e de LED HOME
@@ -598,7 +599,7 @@ Com `usb_probe_degrade=Y` (ligado agora), um controle que não responde
   administrado" ligado (primeiro octeto `0x02`) para nunca colidir com OUI de
   fabricante, seguido de vendor e product.
 
-`joycon_may_degrade` (`hid-nintendo.c:2745`) restringe tudo isso a **USB**. Por
+`joycon_may_degrade` (`hid-nintendo.c:2756`) restringe tudo isso a **USB**. Por
 Bluetooth uma falha significa link degradado, e fingir que o controle respondeu
 seria mentira — lá a cura é `bt_probe_retries`.
 
@@ -675,7 +676,7 @@ caminho por rádio.
 ### 7.1 O que muda no envelope
 
 **Nada.** O `struct joycon_subcmd_request` é o mesmo, o `packet_num` é o mesmo,
-o `0x30` é o mesmo. `__joycon_hid_send` (`hid-nintendo.c:867`) chama
+o `0x30` é o mesmo. `__joycon_hid_send` (`hid-nintendo.c:878`) chama
 `hid_hw_output_report` sem olhar o bus.
 
 Isto é o **oposto** do DualSense, onde o envelope muda de tamanho e ganha CRC
@@ -684,7 +685,7 @@ confirma. Grau **ALTA**.
 
 ### 7.2 O que muda no handshake
 
-**Aqui muda tudo, e só de um lado.** `joycon_init` (`hid-nintendo.c:2839`)
+**Aqui muda tudo, e só de um lado.** `joycon_init` (`hid-nintendo.c:2850`)
 tem um bloco inteiro que **só existe por USB**:
 
 | passo | comando | só USB? |
@@ -704,7 +705,7 @@ handshake falha é tratado *como se estivesse no rádio* — e todos os
 subcomandos seguintes vão para um aparelho que não está ouvindo. No mainline
 isso acontece **em silêncio**, porque `joycon_send_usb` só reporta em
 `hid_dbg`. O patch `0003` acrescenta a linha que falta
-(`hid-nintendo.c:2892`):
+(`hid-nintendo.c:2903`):
 
 > `USB handshake got no reply (ret=%d); the controller was never put in USB mode`
 
@@ -714,10 +715,10 @@ Se essa linha aparecer no `dmesg`, o problema é o transporte, não o timeout.
 
 | medida | cabo | Bluetooth | onde |
 |---|---|---|---|
-| rate limiter de subcomando | **20 ms** | **60 ms** | `hid-nintendo.c:978` e `:979` |
-| janela de TX válida (delta de relatório) | 8 a 17 ms | 8 a 17 ms | `hid-nintendo.c:973` |
-| deltas válidos seguidos exigidos | 3 | 3 | `hid-nintendo.c:976` |
-| espera após receber, antes de transmitir | 4 ms | 4 ms | `hid-nintendo.c:975` |
+| rate limiter de subcomando | **20 ms** | **60 ms** | `hid-nintendo.c:989` e `:990` |
+| janela de TX válida (delta de relatório) | 8 a 17 ms | 8 a 17 ms | `hid-nintendo.c:984` |
+| deltas válidos seguidos exigidos | 3 | 3 | `hid-nintendo.c:987` |
+| espera após receber, antes de transmitir | 4 ms | 4 ms | `hid-nintendo.c:986` |
 | relatório de IMU, **medido hoje** | **14,96 ms** (8BitDo) | **11,27 ms** (Pro) | seção 5.4 |
 
 **O rádio custa 3x mais caro por subcomando** — 60 ms contra 20 ms. É por isso
@@ -729,7 +730,7 @@ Duas observações que só aparecem lendo o C:
 1. **A janela válida de 8 a 17 ms é a mesma nos dois transportes** — e a janela
    abraça de propósito tanto o ramo de 11 ms quanto o de 15 ms. O driver foi
    escrito sabendo que a taxa varia.
-2. **`joycon_enforce_subcmd_rate` (`hid-nintendo.c:981`) espera por relatório
+2. **`joycon_enforce_subcmd_rate` (`hid-nintendo.c:992`) espera por relatório
    de entrada antes de transmitir.** Um controle **mudo** nunca produz os
    deltas válidos, então o laço ia até o teto sempre. Com os valores desta
    máquina isso custava `4 x 25 x 500 ms = 50 s` de bloqueio sob mutex **por
@@ -797,14 +798,14 @@ disponível sem `hidraw`.
 
 ## 10. Fontes
 
-**Fonte primária — o driver da máquina de teste.** `hid-nintendo.c`, 3303 linhas,
+**Fonte primária — o driver da máquina de teste.** `hid-nintendo.c`, 3314 linhas,
 instalado em `/usr/src/hefesto-hid-nintendo-1.0.0/` e versionado em
 `assets/dkms/hid-nintendo/`, `sha256` conferido igual nos dois e igual ao
 declarado em `assets/dkms/hid-nintendo/patch/BASELINE`. Todas as citações
 `hid-nintendo.c:linha` desta página apontam para ele.
 
 **Mainline.** Não foi baixado: a separação entre "fork" e "mainline" foi feita
-**localmente**, conferindo quais linhas os quatro patches em
+**localmente**, conferindo quais linhas os patches em
 `assets/dkms/hid-nintendo/patch/` tocam. É por isso que as marcas
 **[MAINLINE]** desta página são afirmações sobre **o que os patches não
 mudaram**, e não sobre um arquivo lido de outro lugar. Grau
@@ -812,7 +813,7 @@ mudaram**, e não sobre um arquivo lido de outro lugar. Grau
 ordem inversa, como o `BASELINE` ensina.
 
 **Comunidade.** dekuNukem, *Nintendo Switch Reverse Engineering* — citado pelo
-próprio driver em `hid-nintendo.c:116` como origem dos `#define` de report. Toda
+próprio driver em `hid-nintendo.c:127` como origem dos `#define` de report. Toda
 afirmação que vem daí está marcada **[COMUNIDADE]**, e ao menos uma dessas afirmações (a
 taxa de 8 ms por Bluetooth) **está refutada neste projeto**.
 
@@ -823,7 +824,7 @@ taxa de 8 ms por Bluetooth) **está refutada neste projeto**.
   perguntas abertas;
 - [`paridade-bluetooth-versus-cabo.md`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/docs/protocol/paridade-bluetooth-versus-cabo.md) — o critério do requisito de
   paridade;
-- `assets/dkms/hid-nintendo/README.md` — a história dos quatro patches, o
+- `assets/dkms/hid-nintendo/README.md` — a história dos patches, o
   procedimento de A/B sem reboot e a escada de diagnóstico do clone;
 - `assets/84-nintendo-pro-variant.rules` — a regra que separa os dois `057E:2009`,
   com o limite honesto dos dois clones idênticos.

@@ -233,10 +233,10 @@ log. O journal traz
 nintendo 0003:057E:2009.0008: controller MAC = AA:BB:CC:00:00:1A
 ```
 
-que é o `hid_info` de dentro do `joycon_read_info` (`hid-nintendo.c:2727`), **e
-não** a forma do caminho degradado (`:2831`), que acrescentaria
+que é o `hid_info` de dentro do `joycon_read_info` (`hid-nintendo.c:2738`), **e
+não** a forma do caminho degradado (`:2842`), que acrescentaria
 `(USB connection status)` ou `(synthesized)` mais `type = ... (from product ID)`.
-Não há nenhuma linha de `falling back to a synthesized identity` (`:2906`) no
+Não há nenhuma linha de `falling back to a synthesized identity` (`:2917`) no
 boot inteiro. **Logo o clone respondeu ao `REQ_DEV_INFO` (`0x02`)** — ou seja, o
 controle foi de fato posto em modo USB, e o `usb_probe_degrade` está ligado como
 rede de segurança **sem ter precisado entrar em ação**.

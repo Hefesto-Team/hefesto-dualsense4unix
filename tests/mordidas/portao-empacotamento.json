@@ -151,6 +151,13 @@
       "de": "cp -a LICENSES/.",
       "para": "cp -a README.md",
       "antigos": []
+    },
+    {
+      "o_que": "a página do driver da Nintendo cita as linhas do fonte de hoje",
+      "arquivo": "docs/protocol/driver-hid-nintendo.md",
+      "de": "`joycon_send_subcmd` (`hid-nintendo.c:1194`)",
+      "para": "`joycon_send_subcmd` (`hid-nintendo.c:1183`)",
+      "antigos": []
     }
   ],
   "nao_mordem": []
