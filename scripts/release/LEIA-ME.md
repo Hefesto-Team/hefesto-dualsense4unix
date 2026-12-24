@@ -34,8 +34,8 @@ O que entra na seção do CHANGELOG, sem repetir linha, agrupado pela `area` de 
 2. `appimage`, `deb`, `flatpak`: cada artefato, e o smoke de instalação do `.deb`.
 3. `integridade`: o `SHA256SUMS` de todo arquivo e o atestado de procedência de cada um.
 4. `github-release` (ambiente `release`, com a aprovação de quem mantém): a release nasce como **rascunho**, recebe os
-   arquivos e só então é publicada (`publicar.py`). A release imutável trava a versão ao publicar: apagar e recriar a
-   versão deixou de existir, e a correção de uma versão publicada é a versão seguinte.
+   arquivos e só então é publicada (`publicar.py`). O GitHub não trava a versão publicada (`releases_imutaveis`, no
+   `.github/repositorio.yml`): não apague nem recrie uma versão; a correção é a versão seguinte.
 5. `pypi` (ambiente `pypi`, só com a variável `PYPI_PUBLISH` igual a `true`).
 6. `pacotes`: os arquivos do `PKGBUILD`, do `.spec`, do `control` e do Nix na versão da tag, com o hash do tarball da tag,
    num artefato; com a variável `PACOTES_REPOS` (`DONO/NOME[:distro]`, separados por vírgula) e o segredo

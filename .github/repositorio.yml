@@ -48,7 +48,7 @@ seguranca:
   linguagens_da_varredura: [python, actions]
   grafo_de_dependencias: true
   releases_imutaveis:
-    ligada: true
+    ligada: false
 
 ações:
   permissao_do_fluxo: leitura
