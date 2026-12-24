@@ -12,8 +12,11 @@ class FilaDaSubida:
     _ja_ditos: frozenset[str] = frozenset()
 
     def _dizer_a_fila(self, na_mesa: Iterable[str], por_abrir: list[str]) -> None:
-        self._ja_ditos &= frozenset(na_mesa)
-        if self._na_subida is None and por_abrir:
+        presentes = frozenset(na_mesa)
+        self._ja_ditos &= presentes
+        if self._na_subida is not None:
+            self._na_subida &= presentes
+        elif por_abrir:
             self._na_subida = frozenset(por_abrir)
         if len(por_abrir) < 2:
             return

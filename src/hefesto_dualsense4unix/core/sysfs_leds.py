@@ -258,6 +258,8 @@ class SysfsLedNode:
                 atual = None
             if atual is not None and atual == want:
                 continue
+            if luz is not None:
+                luz.kernel_em = time.monotonic()
             ok = self._write(
                 os.path.join(directory, "brightness"), "1" if want else "0"
             ) and ok

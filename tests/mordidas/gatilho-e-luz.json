@@ -307,6 +307,27 @@
    "de": "            if key not in self._ja_ditos:\n",
    "para": "            if True:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o número do jogador conferido pelo sysfs logo antes do motor também é coberto na volta seguinte",
+   "arquivo": "src/hefesto_dualsense4unix/core/sysfs_leds.py",
+   "de": "            if luz is not None:\n                luz.kernel_em = time.monotonic()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle da subida que saiu sem abrir volta como quem volta, sem tomar o posto no meio do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/core/fila_da_subida.py",
+   "de": "            self._na_subida &= presentes\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o número escolhido no clique vai ao disco e vence a ordem de chegada na subida seguinte",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/identity.py",
+   "de": "            self._dirty = True\n            self._save_locked()\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [

@@ -4378,7 +4378,7 @@ CHEGADA_NO_KERNEL = (("BT", "0009"), ("USB", "000A"), ("BT", "0010"), ("USB", "1
 
 @pytest.mark.parametrize("abertura", permutations(range(4)), ids=str)
 @pytest.mark.parametrize("com_jogo", (False, True), ids=("sem-jogo", "com-jogo"))
-@pytest.mark.parametrize("fila", ((0, 1, 2, 3), (3, 1, 0, 2)), ids=("sem-memoria", "com-memoria"))
+@pytest.mark.parametrize("fila", ((0, 1, 2, 3), (3, 1, 0, 2)), ids=("sem-memoria", "com-o-clique"))
 def test_o_jogador_da_subida_nao_segue_a_corrida_das_aberturas(
     relogio: _RelogioG12,
     tmp_path: Path,
@@ -4391,7 +4391,10 @@ def test_o_jogador_da_subida_nao_segue_a_corrida_das_aberturas(
     monkeypatch.setattr(bp, "TETO_DA_ABERTURA_NA_VOLTA_SEC", 0.0)
     if fila != (0, 1, 2, 3):
         antes = ControllerIdentityRegistry(clock=relogio)
-        antes.sync_connected([CHAVES[i] for i in fila])
+        antes.sync_connected(CHAVES)
+        for numero, i in enumerate(fila, 1):
+            IpcHandlersMixin._set_number_locked(
+                antes, None, CHAVES[i].replace(":", "").lower(), numero)
     vez: dict[bytes, tuple[threading.Event, str]] = {}
     for i, (tipo, sufixo) in enumerate(CHEGADA_NO_KERNEL):
         bus = "0003" if tipo == "USB" else "0005"
@@ -4426,6 +4429,14 @@ def test_o_jogador_da_subida_nao_segue_a_corrida_das_aberturas(
     numeros = mesa.registro.numeros_da_mesa()
     assert [numeros[CHAVES[i].replace(":", "").lower()] for i in fila] == [1, 2, 3, 4]
     assert mesa.controle._primary_key == CHAVES[fila[0]]
+
+
+def test_quem_era_da_subida_e_saiu_sem_abrir_volta_como_quem_volta() -> None:
+    controle = PyDualSenseController(evdev_reader=_null_evdev())
+    controle._dizer_a_fila(CHAVES[:2], list(CHAVES[:2]))
+    assert controle._os_da_subida_que_abriram(frozenset(CHAVES[:1])) == {CHAVES[0]}
+    controle._dizer_a_fila(CHAVES[:1], [])
+    assert controle._os_da_subida_que_abriram(frozenset(CHAVES[:2])) == frozenset()
 
 
 UNIQ_A = "aabbcc000001"
@@ -8565,13 +8576,17 @@ def test_com_o_motor_parado_a_luz_e_do_kernel_e_nada_nosso_sai(
     assert linha.no.no_kernel() == (4, 5, 6)
 
 
+@pytest.mark.parametrize("acender", (
+    lambda no: no.set_rgb(4, 5, 6),
+    lambda no: no.set_players_verified((True, False, True, False, True)),
+), ids=("cor", "numero-conferido"))
 def test_a_luz_do_kernel_que_chega_junto_do_motor_nao_deixa_buraco(
-    linha_do_tempo: _LinhaDoTempo,
+    linha_do_tempo: _LinhaDoTempo, acender: Callable[[Any], Any],
 ) -> None:
     linha = linha_do_tempo
     atrasado = 100.0 + 402 * 0.008
     linha.girar({
-        400: lambda: linha.no.set_rgb(4, 5, 6),
+        400: lambda: acender(linha.no),
         401: lambda: linha.motor(200),
         402: lambda: linha.quadros.append((linha.agora, "kernel", bytes(47))),
     }, 500)
