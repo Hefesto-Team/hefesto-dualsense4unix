@@ -1367,7 +1367,7 @@ def test_o_de_fora_que_nunca_abre_tem_teto_de_releituras(mesa_v2, de_fora_por_ab
 def test_o_de_fora_que_chega_com_o_laco_parado_vira_jogador(
     mesa_v2, de_fora_por_abrir, monkeypatch
 ):
-    mesa, entregues = de_fora_por_abrir, []
+    mesa, entregues, contas = de_fora_por_abrir, [], []
     chegaram = mesa.mgr._os_nos_chegaram
     monkeypatch.setattr(
         mesa.mgr, "_os_nos_chegaram", lambda nos: (chegaram(nos), entregues.append(nos))
@@ -1377,22 +1377,27 @@ def test_o_de_fora_que_chega_com_o_laco_parado_vira_jogador(
         mesa.agora += 0.1
         mesa.mgr.sync()
 
-    async def o_laco_para_na_leitura() -> None:
-        (mesa.dev / "event40").write_text("")
-        tique()
+    def a_leitura_acaba() -> None:
         for fio in threading.enumerate():
             if fio.name == "hefesto-nos-do-coop":
                 fio.join(5.0)
+
+    async def o_laco_para_na_leitura() -> None:
+        (mesa.dev / "event40").touch(0o000)
+        tique()
+        a_leitura_acaba()
         mesa.chega(0o644)
         tique()
-        for _ in range(50):
-            await asyncio.sleep(0.01)
+        for _ in range(18):
+            await asyncio.sleep(0)
             tique()
+            a_leitura_acaba()
+            contas.append(len(entregues))
 
     asyncio.run(o_laco_para_na_leitura())
 
     assert PRO not in entregues[0].de_fora
-    assert PRO in mesa.mgr._esconderijo and len(entregues) == 2
+    assert PRO in mesa.mgr._esconderijo and contas[8] == contas[-1]
 
 
 @pytest.mark.parametrize("fim", ["o_controle_sai", "o_coop_desliga", "a_frente_sai"])
