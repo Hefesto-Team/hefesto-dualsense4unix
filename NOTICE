@@ -49,6 +49,20 @@ que a cópia da licença acompanhe o fonte:
 
 ---
 
+Marcas
+------
+
+O Hefesto é um projeto independente. DualSense, PlayStation, Xbox, Nintendo
+Switch e Steam são marcas de Sony, Microsoft, Nintendo e Valve, que não
+patrocinam, aprovam nem mantêm este projeto.
+
+A licença do código não dá direito sobre as marcas citadas. Elas aparecem só
+para dizer com o que o programa funciona. Os números e os nomes de fabricante
+que o controle virtual usa existem para o jogo reconhecer o controle. Eles valem
+só dentro do computador de quem joga e não indicam afiliação.
+
+---
+
 A origem MIT
 ------------
 
@@ -143,7 +157,8 @@ byte a byte.
     MODULE_LICENSE("GPL"). Patches próprios:
       - repetir os feature reports que expiram na probe;
       - sobreviver a um relatório de pareamento inválido de DualShock 4;
-      - não ler os quadros de áudio do microfone como estado do controle.
+      - não ler os quadros de áudio do microfone como estado do controle;
+      - não registrar bateria para o controle virtual.
 
   - assets/dkms/rtw88-usb/: mesma árvore e mesmo commit. SPDX
     "GPL-2.0 OR BSD-3-Clause" em usb.c e nos cabeçalhos vendorados;
@@ -164,9 +179,11 @@ byte a byte.
   - assets/dkms/usb-f-hid/: árvore estável do Linux, tag v7.1.5 (o mesmo
     arquivo do pop-os/linux 38a419fc95c5eae36afa2f13e459a7fc4f4a68f5). SPDX
     "GPL-2.0+" em f_hid.c e "GPL-2.0" em u_hid.h; MODULE_LICENSE("GPL"). O
-    u_hid.h é original, sem modificação. Patch próprio:
+    u_hid.h é original, sem modificação. Patches próprios:
       - fechar a resposta do GET_REPORT no tamanho do relatório gravado, com o
-        pacote vazio quando ele cai na fronteira do pacote.
+        pacote vazio quando ele cai na fronteira do pacote;
+      - recusar o GET_REPORT sem resposta gravada, em vez de devolver zeros;
+      - declarar a versão 1.11 no descritor HID.
 
 Os arquivos .patch de assets/dkms/**/patch/ não têm cabeçalho SPDX próprio:
 são diferenças sobre os fontes acima e seguem a licença do arquivo que
@@ -197,6 +214,20 @@ SPDX, os arquivos BASELINE e este arquivo fazem.
 
 ---
 
+assets/*-backport/: patches de BlueZ, PipeWire e do portal do COSMIC
+--------------------------------------------------------------------
+
+O instalador baixa o fonte original de cada um, confere o SHA-256 e o compila na
+máquina de quem instala. A árvore leva só os patches e a receita. A origem de
+cada fonte está no BASELINE da pasta, e cada patch segue a licença do arquivo que
+modifica:
+
+  - assets/bluez-backport/: BlueZ, GPL-2.0-or-later e LGPL-2.1-or-later;
+  - assets/pipewire-backport/: PipeWire e WirePlumber, MIT;
+  - assets/portal-cosmic-backport/: cosmic-protocols, da System76, MIT.
+
+---
+
 Dependências Python
 -------------------
 
@@ -223,7 +254,7 @@ Três formas de distribuição embutem dependência, cada uma com o próprio avi
     GdkPixbuf, em geral LGPL-2.1-or-later, cada uma com a própria licença);
   - o .flatpak embute as dependências dentro de /app, inclusive python-uinput e
     python-xlib, mais o pygments (BSD-2-Clause), que o rich pede para o texto da
-    ajuda, e três peças nativas compiladas no build: hidapi 0.14.0
+    ajuda, e três peças nativas compiladas no build: hidapi 0.15.0
     (três licenças à escolha de quem redistribui: GPL-3.0, BSD e a original do
     hidapi), wlrctl 0.2.2 (MIT) e wvkbd 0.14.3 (GPL-3.0).
 
@@ -245,8 +276,11 @@ Fontes tipográficas e glifos
     @font-face, sem pedir fonte à rede. O scripts/install_fonts.sh instala as
     mesmas famílias no sistema; a interface não depende dele.
 
-  - Os SVG de assets/glyphs/ são desenho do próprio projeto; o botão aceso usa
-    o mesmo desenho, com a cor vinda do estilo da tela.
+  - A engrenagem de src/hefesto_dualsense4unix/interface/experimental/icones.json
+    é o ícone «settings» do Feather (https://github.com/feathericons/feather),
+    sob a licença MIT reproduzida acima em «A origem MIT»:
+
+      Copyright (c) 2013-2023 Cole Bemis
 
 ---
 
@@ -453,8 +487,8 @@ Curvas de força dos modos "prontos" de gatilho dos mods por UDP
 O protocolo UDP dos mods define doze modos de gatilho identificados por
 nome (Hard, Soft, Choppy, GameCube e outros), cujo efeito depende de tabelas
 de bytes fixas. Essas tabelas estão transcritas num repositório público de
-terceiro que não declara licença alguma. Obra publicada sem licença mantém
-todos os direitos reservados ao autor, e por isso as tabelas não foram
+terceiro que não declarava licença quando foi lido. Obra publicada sem licença
+mantém todos os direitos reservados ao autor, e por isso as tabelas não foram
 copiadas.
 
 O que o Hefesto usa desse protocolo são fatos de interoperabilidade: os
