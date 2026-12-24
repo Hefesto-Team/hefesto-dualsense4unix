@@ -15,6 +15,7 @@ from hefesto_dualsense4unix.daemon.protocolo_do_ipc import (
 from hefesto_dualsense4unix.integrations.central_do_radio import (
     PRAZO_DA_TRAVA_DO_GESTO_S,
 )
+from hefesto_dualsense4unix.integrations.eleicao_de_microfone import TETO_DA_ELEICAO_S
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -31,7 +32,7 @@ _IPC_TRANSPORT_ERRORS: tuple[type[BaseException], ...] = (
 PROFILE_SWITCH_TIMEOUT_S: float = 3.0
 
 _TETO_DO_ATO_DE_AUDIO = 6.0
-_TETO_DE_LIGAR_O_MICROFONE = 18.0
+_TETO_DE_LIGAR_O_MICROFONE = TETO_DA_ELEICAO_S + 1.0
 
 PRAZO_DO_GESTO_S: float = 3.0
 

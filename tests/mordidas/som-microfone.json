@@ -368,14 +368,14 @@
   {
    "o_que": "a consulta do som sem resposta é feita de novo antes de a eleição desistir",
    "arquivo": "src/hefesto_dualsense4unix/integrations/eleicao_de_microfone.py",
-   "de": "        if rc == 0 or resta <= 0 or not espera.vale():\n",
+   "de": "        if rc == 0 or not espera.vale():\n",
    "para": "        if True:\n",
    "antigos": []
   },
   {
    "o_que": "a segunda consulta do som ganha o tempo que resta do teto",
    "arquivo": "src/hefesto_dualsense4unix/integrations/eleicao_de_microfone.py",
-   "de": "        prazo = max(_TIMEOUT_S, espera.resta())\n",
+   "de": "        prazo = espera.resta()\n",
    "para": "        prazo = _TIMEOUT_S\n",
    "antigos": []
   },
@@ -394,10 +394,10 @@
    "antigos": []
   },
   {
-   "o_que": "a tela espera a resposta enquanto o serviço ainda pergunta ao som",
+   "o_que": "o teto da tela deriva do teto da eleição do microfone",
    "arquivo": "src/hefesto_dualsense4unix/app/ipc_bridge.py",
-   "de": "_TETO_DE_LIGAR_O_MICROFONE = 18.0\n",
-   "para": "_TETO_DE_LIGAR_O_MICROFONE = _TETO_DO_ATO_DE_AUDIO\n",
+   "de": "_TETO_DE_LIGAR_O_MICROFONE = TETO_DA_ELEICAO_S + 1.0\n",
+   "para": "_TETO_DE_LIGAR_O_MICROFONE = 18.0\n",
    "antigos": []
   },
   {
@@ -413,6 +413,27 @@
    "de": "        awk \"tolower(\\$2) ~ /dualsense/ { next }\n             tolower(\\$2) ~ /\\\\.monitor\\$/ { next }\n             { print }\" | _sources_com_porta_usavel \"${longo}\"\n",
    "para": "        _sources_com_porta_usavel \"${longo}\" \\\n            | awk \"tolower(\\$2) ~ /dualsense/ { next }\n                   tolower(\\$2) ~ /\\\\.monitor\\$/ { next }\n                   { print }\"\n",
    "antigos": []
+  },
+  {
+   "o_que": "a última consulta do som não passa do teto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/eleicao_de_microfone.py",
+   "de": "        prazo = espera.resta()\n",
+   "para": "        prazo = max(_TIMEOUT_S, espera.resta())\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com o som em dia a eleição responde na hora",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/eleicao_de_microfone.py",
+   "de": "    while not pronto.wait(PASSO_DA_CONSULTA_S):\n",
+   "para": "    while time.sleep(PASSO_DA_CONSULTA_S) or not pronto.is_set():\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto da tela corre fora do fio da janela",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+   "de": "    return fios.soltar(nome or \"na-fila\", correr)\n",
+   "para": "    correr()\n    return threading.current_thread()\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -423,6 +444,6 @@
  ],
  "teto_de_letras": {
   "valor": 357000,
-  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os seis testes da consulta do som ocupado levaram a área a 355 337 letras."
+  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras."
  }
 }

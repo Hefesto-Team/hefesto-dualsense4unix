@@ -9274,7 +9274,7 @@ def test_sem_resposta_ate_o_teto_nada_se_elege(
     ato = _apertar(mesa, P2, ligado=True)
 
     assert 0.2 <= time.monotonic() - comeco < 3.0
-    assert len(ocupado.prazos) > 1
+    assert len(ocupado.prazos) > 1 and max(ocupado.prazos[1:]) <= 0.2
     assert "às cegas" in ato.motivo and not ato.canal_no_sistema.feita
     assert mesa.pipewire.escritas == [] and mesa.sub.palavra_no_ar(P2) is None
 
@@ -9310,12 +9310,52 @@ def test_a_volta_do_microfone_tambem_pergunta_de_novo(ocupado: Any, anterior: st
     assert ocupado.pipewire.escritas == [anterior or PLACA]
 
 
-def test_a_tela_espera_o_tempo_que_o_servico_leva_para_ligar_o_microfone() -> None:
+def test_a_tela_espera_o_tempo_que_o_servico_leva_para_ligar_o_microfone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from importlib import util
+
     from hefesto_dualsense4unix.app import ipc_bridge
 
     canal_no_ar = ele.ESPERA_DO_CANAL_PASSOS * ele.ESPERA_DO_CANAL_PASSO_S
     assentar = ele.SETTLE_PASSOS * ele.SETTLE_PASSO_S
-    assert ipc_bridge.teto("mic.canal.set") > canal_no_ar + ele.TETO_DA_CONSULTA_S + assentar
+    assert canal_no_ar + ele.TETO_DA_CONSULTA_S + assentar <= ele.TETO_DA_ELEICAO_S
+    monkeypatch.setattr(ele, "TETO_DA_ELEICAO_S", 40.0)
+    ficha = util.spec_from_file_location("ponte_relida", ipc_bridge.__file__)
+    assert ficha is not None and ficha.loader is not None
+    relida = util.module_from_spec(ficha)
+    ficha.loader.exec_module(relida)
+    assert relida.teto("mic.canal.set") > 40.0
+
+
+def test_com_o_som_em_dia_ligar_o_microfone_nao_espera_o_teto(
+    mesa: Any, ocupado: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ele, "PASSO_DA_CONSULTA_S", 3.0)
+
+    comeco = time.monotonic()
+    ato = _apertar(mesa, P2, ligado=True)
+
+    assert ato.feito, ato.motivo
+    assert time.monotonic() - comeco < 2.0
+    assert len(ocupado.prazos) == 1
+
+
+def test_a_janela_segue_livre_enquanto_o_microfone_liga() -> None:
+    from hefesto_dualsense4unix.interface import pacotes
+
+    respondeu = threading.Event()
+    quem: list[threading.Thread] = []
+
+    def _o_servico_demora() -> None:
+        quem.append(threading.current_thread())
+        respondeu.wait(2.0)
+
+    fio = pacotes.despachar("08-conexoes.html", "custo-mic", {"uniq": P2}, _o_servico_demora)
+    livre = fio.is_alive() and fio is not threading.current_thread()
+    respondeu.set()
+    fio.join(5.0)
+    assert livre and quem == [fio]
 
 
 @pytest.mark.parametrize("pergunta", ["--fonte-se-sustenta", "--outra-captura-elegivel"])

@@ -34,6 +34,12 @@ _NADA_DO_PIPEWIRE = "auto_null"
 ESPERA_DO_CANAL_PASSOS = 12
 ESPERA_DO_CANAL_PASSO_S = 0.25
 
+TETO_DA_ELEICAO_S = (
+    ESPERA_DO_CANAL_PASSOS * ESPERA_DO_CANAL_PASSO_S
+    + TETO_DA_CONSULTA_S
+    + SETTLE_PASSOS * SETTLE_PASSO_S
+)
+
 _O_QUE_A_ESPERA_OUVE: tuple[str, ...] = ("sources",)
 
 _QUEM_ESPERA_O_CANAL: set[str] = set()
@@ -256,11 +262,12 @@ def _perguntar_ao_script(
     vezes = 1
     while True:
         rc, saida = _rodar_enquanto_vale(argv, prazo, espera)
-        resta = espera.resta()
-        if rc == 0 or resta <= 0 or not espera.vale():
+        if rc == 0 or not espera.vale():
             break
-        time.sleep(min(PASSO_DA_CONSULTA_S, resta))
-        prazo = max(_TIMEOUT_S, espera.resta())
+        time.sleep(min(PASSO_DA_CONSULTA_S, espera.resta()))
+        prazo = espera.resta()
+        if prazo <= 0:
+            break
         vezes += 1
     if vezes > 1 or rc != 0:
         logger.info("eleicao_mic_consulta_demorou", pergunta=pergunta[0], vezes=vezes, rc=rc)
@@ -763,6 +770,7 @@ __all__ = [
     "CHAVE_DA_SAIDA_GRAVADA",
     "ESPERA_DO_CANAL_PASSOS",
     "ESPERA_DO_CANAL_PASSO_S",
+    "TETO_DA_ELEICAO_S",
     "ConsultaIndisponivelError",
     "EleitorDeMicrofone",
     "ResultadoDaEleicao",
