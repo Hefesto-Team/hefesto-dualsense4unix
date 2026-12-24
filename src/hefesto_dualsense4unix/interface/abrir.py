@@ -310,6 +310,7 @@ def abrir(argv: list[str] | None = None, *, na_tela_por_padrao: bool = False) ->
 
     if na_tela_por_padrao:
         os.environ.setdefault("HEFESTO_NA_TELA", "1")
+    os.environ.setdefault("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1")
     garantir_tela_de_mentira()
 
     from hefesto_dualsense4unix.app.arranque import sanear_loaders_do_gdk_pixbuf

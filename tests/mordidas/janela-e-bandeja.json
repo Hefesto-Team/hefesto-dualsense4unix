@@ -1,4 +1,8 @@
 {
+ "teto_de_letras": {
+  "valor": 60500,
+  "porque": "a janela que pinta pelo processador ganhou teste próprio (24/12/2026)"
+ },
  "mordidas": [
   {
    "o_que": "o leitor da tela fecha a tag no sinal certo",
@@ -645,6 +649,15 @@
    "de": "        _PAGINAS_NO_AR.add(self)\n",
    "para": "        pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "a janela pinta pelo processador, sem encher a memória da placa",
+   "arquivo": "src/hefesto_dualsense4unix/interface/abrir.py",
+   "de": "    os.environ.setdefault(\"WEBKIT_SKIA_ENABLE_CPU_RENDERING\", \"1\")",
+   "para": "    pass",
+   "antigos": [
+    "tests/unit/test_janela_e_bandeja.py"
+   ]
   }
  ]
 }

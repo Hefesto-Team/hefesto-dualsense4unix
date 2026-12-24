@@ -1089,6 +1089,21 @@ def test_o_piloto_instrumento_nao_sobe_no_lar_nem_no_runtime_da_sessao_de_verdad
     assert (saida.value.code, subiu) == (0, ["solto"])
 
 
+def test_a_janela_pinta_pelo_processador_e_respeita_a_escolha_de_fora(monkeypatch):
+    from hefesto_dualsense4unix.interface import abrir
+
+    chave, vistos = "WEBKIT_SKIA_ENABLE_CPU_RENDERING", []
+    monkeypatch.delenv(chave, raising=False)
+    monkeypatch.setattr(
+        abrir, "garantir_tela_de_mentira", lambda: vistos.append(os.environ.pop(chave)))
+    for nome in ("diario_da_janela", "achar_o_piloto"):
+        monkeypatch.setattr(abrir, nome, lambda: None)
+    abrir.abrir([])
+    os.environ[chave] = "0"
+    abrir.abrir([])
+    assert vistos == ["1", "0"]
+
+
 def _caminho_gtk(*nos):
     caminho = Gtk.WidgetPath()
     for tipo, nome, classes in nos:
