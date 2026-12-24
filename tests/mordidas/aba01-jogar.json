@@ -19,6 +19,13 @@
       ]
     },
     {
+      "o_que": "o aviso do perfil que espera o jogo fechar some da aba Jogar",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/home_actions.py",
+      "de": "    if jogo_aberto and fonte == FONTE_PERFIL:\n",
+      "para": "    if False:\n",
+      "antigos": []
+    },
+    {
       "o_que": "com jogo em cena a dica do reconectar aparece",
       "arquivo": "src/hefesto_dualsense4unix/app/actions/home_actions.py",
       "de": "    return RECONCILIAR_JOGO_ABERTO_TEXT if jogo_com_autoridade(state) else None",

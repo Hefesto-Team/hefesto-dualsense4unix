@@ -230,8 +230,16 @@ def test_a_divergencia_de_mascara_chega_a_coluna_sem_markup(transporte: str, jog
     assert frase, "a divergência de máscara não chegou à coluna Atenção"
     assert "Ficticio03" in frase
     assert "você escolheu" not in frase
-    assert "O perfil espera o jogo fechar; o modo escolhido aqui vale na hora." in frase
     assert not any("<span" in t or "</span>" in t for t in textos)
+
+
+@em_todo_controle
+def test_com_jogo_em_cena_quem_espera_e_o_perfil(transporte: str, jogador: int) -> None:
+    textos = _textos({
+        **_com_divergencia(transporte, jogador), "game_signal": {"authority": "game"}})
+    frase = next((t for t in textos if t.startswith(PREFIXO)), "")
+    assert "O perfil espera o jogo fechar; o modo escolhido aqui vale na hora." in frase
+    assert "a escolha vale quando o jogo fechar" not in frase
 
 
 @pytest.mark.parametrize(("emulacao", "porque"), [
