@@ -1664,7 +1664,8 @@ def test_olhos_leem_o_estado_do_servico(monkeypatch):
               "gamepad_emulation": {"enabled": True, "flavor": "xbox", "caminho": "xbox"}, "controllers": [
         {"connected": True, "player": 1, "transport": "usb"}, {"connected": False, "player": 3, "transport": "bt"}]}]
     monkeypatch.setattr(olhos, "INTERVALO_DO_SERVICO_S", 0.01)
-    monkeypatch.setattr(olhos, "perguntar_ao_servico", lambda onde: resta.pop() if resta else json.loads("calado"))
+    monkeypatch.setattr(olhos, "perguntar_ao_servico", lambda onde, entradas, saude: (
+        resta.pop() if resta and not (entradas or saude) else json.loads("calado")))
     olho = _olhos_abre(olhos.OlhoDoIpc("x"))
     fim = time.monotonic() + 5.0
     while _olhos_um(olho, "ipc.estado") != "calado" and time.monotonic() < fim:
