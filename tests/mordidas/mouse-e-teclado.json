@@ -274,7 +274,10 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_keyboard.py",
    "de": "    @_um_escritor_por_vez\n    def dispatch(",
    "para": "    def dispatch(",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_mouse_e_teclado.py::test_o_teclado_mexido_por_dois_fios_nao_mistura_o_report"
+   ]
   },
   {
    "o_que": "o PS que digita não devolve as teclas do perfil que saiu",
