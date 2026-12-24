@@ -385,6 +385,34 @@
    "de": "            self._proc = None\n            self._caminho.fechar()\n",
    "para": "            self._proc = None\n",
    "antigos": []
+  },
+  {
+   "o_que": "no Automático, o padrão dos motores gravado por controle não toca",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        return padroes_do_perfil(lida[1], extensoes_vivas_do(daemon))\n",
+   "para": "        return _escolhas_do_campo(\n            lida[1], \"efeito_imersao\", padroes_de_vibracao.escolha_valida)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "no Automático, o efeito háptico gravado por controle não toca",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        return escolhas_do_perfil(lida[1], extensoes_vivas_do(daemon))\n",
+   "para": "        return _escolhas_do_campo(\n            lida[1], \"efeito_haptico\", formas_de_haptica.escolha_valida)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o motor de época não inventa vibração no Automático",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "def escolhas_do_perfil(perfil: Any, vivas: frozenset[str] = frozenset()) -> dict[str, str]:\n    if vibracao_calada(perfil, vivas):\n",
+   "para": "def escolhas_do_perfil(perfil: Any, vivas: frozenset[str] = frozenset()) -> dict[str, str]:\n    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o diário diz uma vez por mudança o que o serviço toca sozinho",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "            _TOCA_SOZINHO_DITO[alvo] = toca\n",
+   "para": "            _TOCA_SOZINHO_DITO.pop(alvo, None)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

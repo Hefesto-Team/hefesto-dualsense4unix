@@ -2900,6 +2900,14 @@ def da_extensao_viva(modo: str | None, vivas: frozenset[str]) -> bool:
     return extensao_do_modo(modo_que_vale(modo, vivas)) is not None
 
 
+def modo_da_vibracao(perfil: Any) -> str:
+    rumble = perfil.get("rumble") if isinstance(perfil, dict) else getattr(perfil, "rumble", None)
+    modo = rumble.get("modo") if isinstance(rumble, dict) else getattr(rumble, "modo", None)
+    if modo == MODO_AUTOMATICO or extensao_do_modo(modo) is not None:
+        return str(modo)
+    return MODO_PERSONALIZADO
+
+
 def secao_calada(modo: str | None, vivas: frozenset[str]) -> bool:
     vale = modo_que_vale(modo, vivas)
     return vale == MODO_AUTOMATICO or extensao_do_modo(vale) is not None

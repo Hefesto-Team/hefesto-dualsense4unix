@@ -21,6 +21,7 @@ from hefesto_dualsense4unix.profiles.schema import (
     ControllerRumbleOverride,
     MatchAny,
     Profile,
+    RumbleConfig,
 )
 from hefesto_dualsense4unix.utils import xdg_paths
 from tests.unit.apoio_cada_motor_tem_o_seu_multiplicador import _Handlers
@@ -109,10 +110,12 @@ def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return alvo
 
 
-def _guardar(jogador: int = 1, **rumble: Any) -> None:
+def _guardar(jogador: int = 1, modo: str | None = None, estilo: str | None = None,
+             **rumble: Any) -> None:
     controles = ({_uniq(jogador): ControllerOverrides(rumble=ControllerRumbleOverride(**rumble))}
                  if rumble else None)
-    save_profile(Profile(name="Ensaio", match=MatchAny(), controllers=controles))
+    save_profile(Profile(name="Ensaio", match=MatchAny(), controllers=controles, estilo=estilo,
+                         rumble=RumbleConfig(modo=modo)))
 
 
 def _rumble_do_disco(jogador: int = 1) -> ControllerRumbleOverride | None:
@@ -178,6 +181,17 @@ class TestAPintura:
         assert coluna["imersao-escolha"] == "pancada_do_lado"
         assert coluna["imersao-dica"] == padroes.DICAS["pancada_do_lado"]
 
+    @em_todo_controle
+    @pytest.mark.parametrize(("estilo", "mostra"), [(None, "sem_efeito"), ("souls", "do_estilo")])
+    def test_no_automatico_a_lista_mostra_o_que_toca_e_nao_a_escolha_guardada(
+            self, perfis: Path, estilo: str | None, mostra: str, transporte: str, jogador: int,
+    ) -> None:
+        _guardar(jogador, "automatico", estilo, efeito_haptico="guarda", efeito_imersao="coice")
+        coluna = _coluna(_ctx("Ensaio", transporte, jogador), jogador)
+        assert (coluna["haptico-escolha"], coluna["imersao-escolha"]) == (mostra, mostra)
+        rumble = _rumble_do_disco(jogador)
+        assert rumble is not None and rumble.efeito_imersao == "coice"
+
     @pytest.mark.parametrize("jogador", JOGADORES)
     def test_valor_que_a_lista_nao_conhece_volta_ao_traco_e_o_do_estilo_fica(
             self, jogador: int) -> None:
@@ -218,6 +232,19 @@ class TestOGesto:
         rumble = _rumble_do_disco(jogador)
         assert rumble is not None, "trocar a escolha levou a barra junto"
         assert getattr(rumble, campo) == "do_estilo" and rumble.motor_forte_pct == 50
+
+    @em_todo_controle
+    @nas_duas_listas
+    def test_escolher_de_novo_no_automatico_leva_a_secao_ao_personalizado(
+            self, perfis: Path, campo: str, transporte: str, jogador: int) -> None:
+        _guardar(jogador, "automatico", **{campo: "sem_efeito"})
+        ctx, ponte = _ctx("Ensaio", transporte, jogador), _ponte(jogador)
+        for valor, modo in (("sem_efeito", "automatico"), ("estalo", "personalizado")):
+            valor = "coice" if (campo, valor) == ("efeito_imersao", "estalo") else valor
+            _gesto(GESTOS[campo])(ctx, {"uniq": _uniq(jogador), "valor": valor}, ponte)
+            assert o_que_vale(loader_module.load_profile("Ensaio")).rumble.modo == modo
+            assert _coluna(ctx, jogador)[
+                {"efeito_haptico": "haptico-escolha"}.get(campo, "imersao-escolha")] == valor
 
     @em_todo_controle
     def test_uma_lista_nao_mexe_na_outra_nem_nas_barras(

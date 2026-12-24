@@ -706,6 +706,20 @@
    "de": "        async with self._vez_de_comecar:\n            ligadas = await self._parar_as_que_sairam(registro)\n",
    "para": "        ligadas = await self._parar_as_que_sairam(registro)\n",
    "antigos": []
+  },
+  {
+   "o_que": "desligar a extensão para o pulso da luz no mesmo tique",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        self._parar_os_pulsos(lambda dono, _u: dono == origem)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "desligar a extensão zera o motor do toque que ela tinha no ar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "            if toque.origem == origem:\n                toque.ate = min(toque.ate, agora)\n",
+   "para": "            if toque.origem == origem:\n                self.toques = {k: t for k, t in self.toques.items() if t is not toque}\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

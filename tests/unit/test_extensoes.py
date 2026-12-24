@@ -2708,11 +2708,11 @@ async def _porta_e7(curto_e7, permissoes, volta, mesa, o_jogo_escreve=lambda uni
     return porta
 
 
-async def _pedir(curto_e7, metodo, params):
+async def _pedir(curto_e7, metodo, *pedidos):
     cliente = _ClienteE10(curto_e7 / "mods.sock")
     try:
         await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha"})
-        return await asyncio.to_thread(cliente.pedir, metodo, params)
+        return [await asyncio.to_thread(cliente.pedir, metodo, p) for p in pedidos][-1]
     finally:
         cliente.fechar()
 
@@ -2785,8 +2785,8 @@ def test_o_parar_pela_porta_solta_a_barra_do_controle(curto_e7):
     async def corrida():
         volta, mesa = _com_o_pulso()
         porta = await _porta_e7(curto_e7, ["pedir:luz.pulso"], volta, mesa)
-        await _pedir(curto_e7, "luz.pulso", {"uniq": P1_E7, "cor": VERMELHO})
-        resposta = await _pedir(curto_e7, "luz.pulso", {"uniq": P1_E7, "parar": True})
+        resposta = await _pedir(curto_e7, "luz.pulso", {"uniq": P1_E7, "cor": VERMELHO},
+                                {"uniq": P1_E7, "parar": True})
         assert resposta["result"] == {"aplicado": True, "motivo": "solto"}
         assert mesa.soltas == [P1_E7]
         await porta.parar()
@@ -6738,6 +6738,29 @@ def test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz(monkeypatch
     assert ("led.set", {"uniq": P1_E19, "camada": CAMADA_DA_EXTENSAO, "soltar": True}) in mesa.escritas
 
 
+def test_desligar_a_extensao_devolve_tudo_no_mesmo_tique(monkeypatch):
+    mesa = _MesaE19(monkeypatch)
+    mesa.fonte.radio_cede = lambda _u: True
+
+    async def roteiro(pedir, porta):
+        mesa.ler(_perfil(DELA))
+        for metodo in ("gatilho.set", "luz.set", "luz.pulso", "corpo.ligar", "alto_falante.ligar",
+                       "haptica.tocar"):
+            assert "result" in await pedir(metodo, {"uniq": P1_E19, **ESCREVEM[metodo][1]}), metodo
+        mesa.escritas.clear()
+        mesa.tocou.clear()
+        await porta._limpar_a_conexao(next(iter(porta._conexoes)))
+        mesa.fonte.andar(0.0)
+        await asyncio.sleep(0.05)
+        return porta._escritas.get(MOD_E19)
+
+    assert _pela_porta_e19(mesa, roteiro) is None
+    soltos = {m for m, p in mesa.escritas if p.get("soltar") or p.get("parar")}
+    assert soltos == {"trigger.set", "led.set", "luz.pulso"}, mesa.escritas
+    assert (P1_E19, "motores") in mesa.tocou
+    assert mesa.fonte.ociosa() and not mesa.fonte.pulsos
+
+
 def _releitura_do_tato_vivo(mesa, monkeypatch):
     for nome in ("receita_ativa", "escolhas_ativas", "escolhas_de_imersao_ativas",
                  "vibracao_do_gatilho_ativa", "armas_do_gatilho_ativas"):
@@ -6761,11 +6784,11 @@ def test_a_releitura_do_tato_vivo_para_o_pulso_e_solta_o_corpo_de_quem_perdeu_a_
         mesa.escritas.clear()
         tv._VISTA_LIDA = (PERFIL, _perfil(depois))
         _releitura_do_tato_vivo(mesa, monkeypatch)
-        return pulso, corpo, mesa.fonte.corpo.de(P2_E19)
+        return pulso, corpo, mesa.fonte.corpo.de(P2_E19), list(mesa.escritas)
 
-    pulso, corpo, corpo_depois = _pela_porta_e19(mesa, roteiro)
+    pulso, corpo, corpo_depois, escritas = _pela_porta_e19(mesa, roteiro)
     assert "result" in pulso and "result" in corpo
-    assert (("luz.pulso", {"uniq": P1_E19, "parar": True}) in mesa.escritas) is para
+    assert (("luz.pulso", {"uniq": P1_E19, "parar": True}) in escritas) is para
     assert (corpo_depois is None) is para
     assert tv.modos_da_aba_ditos()[0]["secoes"]["luz"] == depois
 

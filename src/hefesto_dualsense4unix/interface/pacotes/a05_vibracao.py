@@ -15,7 +15,11 @@ from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
 from hefesto_dualsense4unix.core.rumble import vale_o_padrao
 from hefesto_dualsense4unix.daemon.subsystems import padroes_de_vibracao as _padroes
 from hefesto_dualsense4unix.interface import a_chegada as _a_chegada
-from hefesto_dualsense4unix.interface.monta import MODO_AUTOMATICO, partes_do_modelo
+from hefesto_dualsense4unix.interface.monta import (
+    MODO_AUTOMATICO,
+    MODO_PERSONALIZADO,
+    partes_do_modelo,
+)
 from hefesto_dualsense4unix.profiles import formas_de_haptica as _formas
 from hefesto_dualsense4unix.profiles import sem_efeito as _sem_efeito
 
@@ -45,7 +49,9 @@ def teto_da_barra() -> int:
 
 
 def _escolha_da_lista(overrides: dict[str, Any], uniq: str, campo: str,
-                      lista: tuple[str, ...], estilo: object) -> str:
+                      lista: tuple[str, ...], estilo: object, modo: str = MODO_PERSONALIZADO) -> str:
+    if modo != MODO_PERSONALIZADO:
+        return _formas.escolha_que_vale(None, estilo, lista)
     dele = overrides.get(_chave_no_perfil(uniq)) or overrides.get(uniq) or {}
     seu = dele.get("rumble") if isinstance(dele, dict) else None
     valor = seu.get(campo) if isinstance(seu, dict) else None
@@ -210,6 +216,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     perfil_ativo = _perfil_ativo(ctx)
     bloco_dos_controles = perfil_ativo.get("controllers")
     overrides = bloco_dos_controles if isinstance(bloco_dos_controles, dict) else {}
+    modo = _modo_na_tela(perfil_ativo)
     for uniq, col in (bruto.get("colunas") or {}).items():
         politica, custom, _propria = _forca_em_vigor(overrides, uniq, ctx.state)
         pct = _pct_da_coluna(politica, custom)
@@ -251,7 +258,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
             (CAMPO_DO_EFEITO_IMERSAO, CAMPO_DA_DICA_DA_IMERSAO, _padroes.ESCOLHAS, _padroes.DICAS),
         ):
             escolha = _escolha_da_lista(
-                overrides, uniq, CHAVE_DO_PERFIL[campo], lista, perfil_ativo.get("estilo"))
+                overrides, uniq, CHAVE_DO_PERFIL[campo], lista, perfil_ativo.get("estilo"), modo)
             plano[campo] = escolha
             plano[dica] = textos[escolha]
         if _a_pagina_diz_o_estilo():
@@ -268,7 +275,6 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     if ressalva:
         linhas_do_estado.append((_tela.ALERTA, ressalva))
     estado = _tela.html_do_estado(linhas_do_estado)
-    modo = _monta().modo_na_tela(modo_da_vibracao_do_perfil(perfil_ativo), ABA_DO_MODO)
     vazio = _a_chegada.do_lugar_vazio(ctx.state, CHEGADAS)
     if _a_pagina_diz_o_estilo():
         estilo = perfil_ativo.get("estilo")
@@ -937,7 +943,8 @@ def _a_escolha_dos_motores(ctx: Contexto, uniq: str) -> str:
     ativo = _perfil_ativo(ctx)
     perfil = ativo.get("controllers")
     return _escolha_da_lista(perfil if isinstance(perfil, dict) else {}, uniq,
-                             "efeito_imersao", _padroes.ESCOLHAS, ativo.get("estilo"))
+                             "efeito_imersao", _padroes.ESCOLHAS, ativo.get("estilo"),
+                             _modo_na_tela(ativo))
 
 
 def _padrao_escolhido(ctx: Contexto, uniq: str) -> str:
@@ -1050,18 +1057,10 @@ def _monta() -> Any:
     return monta
 
 
-def modo_da_vibracao_do_perfil(p: dict[str, Any] | None) -> str:
-    from hefesto_dualsense4unix.profiles.schema import (
-        MODO_AUTOMATICO,
-        MODO_PERSONALIZADO,
-        extensao_do_modo,
-    )
+def _modo_na_tela(p: dict[str, Any] | None) -> str:
+    from hefesto_dualsense4unix.profiles.schema import modo_da_vibracao
 
-    rumble = p.get("rumble") if isinstance(p, dict) else None
-    escrito = rumble.get("modo") if isinstance(rumble, dict) else None
-    if escrito == MODO_AUTOMATICO or extensao_do_modo(escrito) is not None:
-        return str(escrito)
-    return MODO_PERSONALIZADO
+    return str(_monta().modo_na_tela(modo_da_vibracao(p), ABA_DO_MODO))
 
 
 @gesto("05-vibracao.html", GESTO_DO_MODO, grava="gravar_pelo_gesto")
@@ -1075,8 +1074,7 @@ def modo_da_vibracao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
             f"{GESTO_DO_MODO}: o clique não disse qual modo. O botão manda o `data-modo`; "
             f"um pedido sem ele não vem da tela")
     nome = _perfil.nome_do_ativo(getattr(ctx, "state", None)).strip()
-    if _monta().modo_na_tela(
-            modo_da_vibracao_do_perfil(_perfil.ativo_que_vale(nome)), ABA_DO_MODO) == pedido:
+    if _modo_na_tela(_perfil.ativo_que_vale(nome)) == pedido:
         return
     gravar_pelo_gesto(
         "vibracao", nome,

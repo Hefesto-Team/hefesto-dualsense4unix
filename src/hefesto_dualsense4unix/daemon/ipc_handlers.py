@@ -3396,6 +3396,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
 
     async def _handle_rumble_motores_set(self, params: dict[str, Any]) -> dict[str, Any]:
         from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
+        from hefesto_dualsense4unix.daemon.subsystems import tato_vivo
         from hefesto_dualsense4unix.profiles.formas_de_haptica import (
             ESCOLHAS as FORMAS_DE_HAPTICA,
         )
@@ -3414,6 +3415,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             ESCOLHAS_DE_IMERSAO,
             HAPTICA_PCT_MAX,
             HAPTICA_PCT_PADRAO,
+            MODO_PERSONALIZADO,
             MOTOR_PCT_MAX,
             ControllerOverrides,
             ControllerRumbleOverride,
@@ -3435,11 +3437,11 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                 )
             pedidos[campo] = valor
         escolhas: dict[str, str] = {}
-        for campo, vocabulario in (
+        efeitos_da_lista = (
             ("efeito_haptico", FORMAS_DE_HAPTICA),
             ("efeito_imersao", ESCOLHAS_DE_IMERSAO),
-            ("vibra_com", VIBRA_COM),
-        ):
+        )
+        for campo, vocabulario in (*efeitos_da_lista, ("vibra_com", VIBRA_COM)):
             if campo not in params:
                 continue
             valor = params.get(campo)
@@ -3510,6 +3512,8 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                     campos[campo] = escolha
             novo = ControllerRumbleOverride.model_validate(campos) if campos else None
             visto["novo"] = novo
+            visto["calada"] = tato_vivo.vibracao_calada(
+                perfil, tato_vivo.extensoes_vivas_do(self.daemon))
             antes_campos = (
                 dict(antes.model_dump(exclude_unset=True)) if antes is not None else None
             )
@@ -3519,20 +3523,31 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             atuais[original] = dele.model_copy(update={"rumble": novo})
             return perfil.model_copy(update={"controllers": atuais})
 
-        onde, _ = await asyncio.to_thread(
-            sob_a_trava_do_perfil, gravar_pelo_gesto, "vibracao", nome, _com_as_barras,
-            uniq=chave, origem="rumble.motores.set",
-        )
+        def _no_personalizado(perfil: Any) -> Any:
+            return perfil.model_copy(update={
+                "rumble": perfil.rumble.model_copy(update={"modo": MODO_PERSONALIZADO})})
+
+        def _gravar() -> str:
+            onde, _ = gravar_pelo_gesto(
+                "vibracao", nome, _com_as_barras, uniq=chave, origem="rumble.motores.set")
+            if visto["calada"] and any(
+                    campo in escolhas and escolhas[campo] != escolha_que_vale(
+                        None, visto["estilo"], vocabulario)
+                    for campo, vocabulario in efeitos_da_lista):
+                gravar_pelo_gesto(
+                    "vibracao", nome, _no_personalizado, origem="rumble.motores.set")
+                visto.update(calada=False, gravado=True)
+            return onde
+
+        onde = await asyncio.to_thread(sob_a_trava_do_perfil, _gravar)
         efetivos = self._pcts_efetivos(visto.get("novo"))
         haptica = pct_da_haptica(visto.get("novo"))
         efeitos = {
             campo: escolha_que_vale(
-                getattr(visto.get("novo"), campo, None), visto.get("estilo"), vocabulario
+                None if visto["calada"] else getattr(visto.get("novo"), campo, None),
+                visto.get("estilo"), vocabulario
             )
-            for campo, vocabulario in (
-                ("efeito_haptico", FORMAS_DE_HAPTICA),
-                ("efeito_imersao", ESCOLHAS_DE_IMERSAO),
-            )
+            for campo, vocabulario in efeitos_da_lista
         }
         efeitos["vibra_com"] = getattr(visto.get("novo"), "vibra_com", None) or VIBRA_COM_TUDO
         if not visto.get("gravado"):

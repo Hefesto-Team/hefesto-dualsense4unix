@@ -344,6 +344,12 @@ def _ler(alvo: Any, nome: str) -> Any:
     return getattr(alvo, nome, None)
 
 
+def vibracao_calada(perfil: Any, vivas: frozenset[str]) -> bool:
+    from hefesto_dualsense4unix.profiles.schema import modo_da_vibracao, secao_calada
+
+    return secao_calada(modo_da_vibracao(perfil), vivas)
+
+
 def _escolhas_do_campo(
     perfil: Any, campo: str, valida: Callable[[object], str | None]
 ) -> dict[str, str]:
@@ -357,11 +363,15 @@ def _escolhas_do_campo(
     return fora
 
 
-def escolhas_do_perfil(perfil: Any) -> dict[str, str]:
+def escolhas_do_perfil(perfil: Any, vivas: frozenset[str] = frozenset()) -> dict[str, str]:
+    if vibracao_calada(perfil, vivas):
+        return {}
     return _escolhas_do_campo(perfil, "efeito_haptico", formas_de_haptica.escolha_valida)
 
 
-def padroes_do_perfil(perfil: Any) -> dict[str, str]:
+def padroes_do_perfil(perfil: Any, vivas: frozenset[str] = frozenset()) -> dict[str, str]:
+    if vibracao_calada(perfil, vivas):
+        return {}
     return _escolhas_do_campo(perfil, "efeito_imersao", padroes_de_vibracao.escolha_valida)
 
 
@@ -2685,6 +2695,7 @@ SECAO_DO_CANAL = MappingProxyType({
     "alto_falante": "controles", "mira": "controles", "som": "controles",
 })
 _MODO_DA_ABA_DITO: dict[str, dict[str, Any]] = {}
+_TOCA_SOZINHO_DITO: dict[str, tuple[str | None, str | None, str]] = {}
 
 
 def extensoes_vivas_do(daemon: Any) -> frozenset[str]:
@@ -2697,6 +2708,7 @@ def secoes_do_perfil(perfil: Any, uniq: str | None = None) -> dict[str, str]:
     from hefesto_dualsense4unix.profiles.schema import (
         MODO_PERSONALIZADO,
         decidir_o_modo_da_luz,
+        modo_da_vibracao,
         tem_cor_propria,
     )
 
@@ -2708,7 +2720,7 @@ def secoes_do_perfil(perfil: Any, uniq: str | None = None) -> dict[str, str]:
         "luz": decidir_o_modo_da_luz(
             _ler(luz, "modo"), _ler(luz, "auto_player_colors") is not False,
             tem_cor_propria(perfil)) if luz is not None else None,
-        "vibracao": _ler(_ler(perfil, "rumble"), "modo"),
+        "vibracao": modo_da_vibracao(perfil),
     }
     controles = _ler(perfil, "controllers")
     alvo = norm_mac(uniq) if uniq else None
@@ -2771,6 +2783,40 @@ def publicar_o_modo_da_aba(daemon: Any, vivas: frozenset[str]) -> None:
             bus.publish(EventTopic.MODO_ABA, carga)
 
 
+def _o_que_toca_sozinho(
+    daemon: Any, uniq: str, haptica: object, motores: object, estilo: object,
+) -> tuple[str | None, str | None, str]:
+    padrao = padroes_de_vibracao.padrao_que_vale(
+        motores, estilo, sem_gatilho_adaptativo=sem_gatilho_adaptativo(daemon, uniq))
+    forma = formas_de_haptica.forma_que_vale(haptica, estilo)
+    if padrao is None and forma is None:
+        return None, None, "nada"
+    da_pessoa = any(
+        v not in (None, formas_de_haptica.SEM_EFEITO, formas_de_haptica.DO_ESTILO)
+        for v in (haptica, motores))
+    return padrao, forma, "escolha" if da_pessoa else "estilo"
+
+
+def dizer_o_que_toca_sozinho(
+    daemon: Any, escolhas: Mapping[str, str], padroes: Mapping[str, str],
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
+
+    try:
+        estilo = estilo_ativo(daemon)
+        for controle in controles_do_daemon(daemon):
+            alvo = norm_mac(controle.uniq) or controle.uniq
+            toca = _o_que_toca_sozinho(
+                daemon, controle.uniq, escolhas.get(alvo), padroes.get(alvo), estilo)
+            if _TOCA_SOZINHO_DITO.get(alvo, (None, None, "nada")) == toca:
+                continue
+            _TOCA_SOZINHO_DITO[alvo] = toca
+            logger.info("tato_vivo_toca_sozinho", jogador=_jogador_de(daemon, controle.uniq),
+                        motores=toca[0], haptica=toca[1], porque=toca[2])
+    except Exception:
+        logger.debug("tato_vivo_toca_sozinho_ilegivel", exc_info=True)
+
+
 def modos_da_aba_ditos() -> list[dict[str, Any]]:
     return [dict(c) for c in _MODO_DA_ABA_DITO.values()]
 
@@ -2798,7 +2844,7 @@ def escolhas_ativas(daemon: Any) -> dict[str, str]:
     if lida is None or lida[0] != nome:
         return {}
     try:
-        return escolhas_do_perfil(lida[1])
+        return escolhas_do_perfil(lida[1], extensoes_vivas_do(daemon))
     except Exception:
         logger.debug("tato_vivo_escolhas_ilegiveis", exc_info=True)
         return {}
@@ -2810,7 +2856,7 @@ def escolhas_de_imersao_ativas(daemon: Any) -> dict[str, str]:
     if lida is None or lida[0] != nome:
         return {}
     try:
-        return padroes_do_perfil(lida[1])
+        return padroes_do_perfil(lida[1], extensoes_vivas_do(daemon))
     except Exception:
         logger.debug("tato_vivo_padroes_ilegiveis", exc_info=True)
         return {}
@@ -3981,8 +4027,12 @@ class FonteDeFora:
             for dono, u in pedidos.chaves():
                 if perto(u) and self.secao_cala(dono, canal, u):
                     pedidos.soltar(dono, u)
+        self._parar_os_pulsos(
+            lambda dono, u: perto(u) and self.secao_cala(dono, "luz.pulso", u))
+
+    def _parar_os_pulsos(self, sai: Callable[[str, str], bool]) -> None:
         for u, (dono, parar) in list(self.pulsos.items()):
-            if perto(u) and self.secao_cala(dono, "luz.pulso", u):
+            if sai(dono, u):
                 self.pulsos.pop(u, None)
                 try:
                     parar()
@@ -3995,7 +4045,11 @@ class FonteDeFora:
             self.soltar(origem, chave[1], chave[0], (chave[2],))
         self.padroes = {k: p for k, p in self.padroes.items() if k[0] != origem}
         self.sons = {k: p for k, p in self.sons.items() if k[0] != origem}
-        self.toques = {k: t for k, t in self.toques.items() if t.origem != origem}
+        agora = self.relogio()
+        for toque in list(self.toques.values()):
+            if toque.origem == origem:
+                toque.ate = min(toque.ate, agora)
+        self._parar_os_pulsos(lambda dono, _u: dono == origem)
         self.corpo.soltar(origem)
         self.alto_falante.soltar(origem)
 
@@ -4534,6 +4588,8 @@ class Passo:
                 if self.receita_vigente.momentos_da_imersao else SEM_MOMENTOS)
             self.motor.escolhas = escolhas_ativas(self.daemon)
             self.motor.escolhas_de_imersao = escolhas_de_imersao_ativas(self.daemon)
+            dizer_o_que_toca_sozinho(
+                self.daemon, self.motor.escolhas, self.motor.escolhas_de_imersao)
             self.motor.vibra_com = vibra_com_ativa(self.daemon)
             self.motor.vibra_o_gatilho = vibracao_do_gatilho_ativa(self.daemon)
             self.motor.armas_do_gatilho = armas_do_gatilho_ativas(self.daemon)

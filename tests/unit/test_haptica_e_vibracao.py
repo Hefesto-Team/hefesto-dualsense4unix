@@ -6328,14 +6328,14 @@ class MesaH16:
         self.motor = tv.TatoVivo(tv.atuadores_de_producao(self.daemon))
         self.daemon._tato_vivo = self.motor
         self.passo = tv.Passo(self.daemon, self.motor)
+        self.agora = 0.0
 
     def apertar_o_r2(self, *quem: str) -> set[str]:
-        agora = 0.0
         for quadro in range(_QUADROS):
             for uniq in quem:
                 self.gatilhos[uniq].r2_raw = 255 if quadro in _APERTO else 0
-            self.passo(agora)
-            agora += tv.INTERVALO_S
+            self.passo(self.agora)
+            self.agora += tv.INTERVALO_S
         return {uniq for canal, uniq in self.controller.escritas + self.alto_falante.escritas
                 if not canal.startswith("resolved_")}
 
@@ -6393,6 +6393,74 @@ def test_o_gatilho_de_cada_controle_se_le_do_leitor_dele() -> None:
     mesa.gatilhos[QUATRO_H16[2]].r2_raw = 200
     lidos = {c.uniq: c.r2 for c in tv.controles_do_daemon(mesa.daemon)}
     assert lidos == {QUATRO_H16[0]: 0, QUATRO_H16[1]: 0, QUATRO_H16[2]: 200, QUATRO_H16[3]: 0}
+
+
+class _MesaDoModo(MesaH16):
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, backend: str = "uinput",
+                 rota: str = "motor", quantos: int = 4) -> None:
+        super().__init__(backend, jogo=True)
+        self.quem = QUATRO_H16[:quantos]
+        self.alto_falante.rota_do_padrao = lambda _uniq: rota
+        for uniq in QUATRO_H16[quantos:]:
+            del self.daemon._coop_manager._players[uniq]
+        monkeypatch.setattr(tv, "_VISTA_LIDA", None)
+        monkeypatch.setattr(tv, "_TOCA_SOZINHO_DITO", {})
+        monkeypatch.setattr(tv, "receita_ativa", lambda _d: tv.receita_do_perfil(tv._VISTA_LIDA[1]))
+        self.mp = monkeypatch
+
+    def no_modo(self, modo: str | None, estilo: str | None = None, **escolha: str) -> set[str]:
+        self.mp.setattr(tv, "_VISTA_LIDA", ("Souls", {
+            "estilo": estilo, "rumble": {"modo": modo},
+            "controllers": {u: {"rumble": escolha} for u in self.quem}}))
+        self.passo.reler_no_proximo_tique()
+        self.controller.escritas.clear()
+        self.alto_falante.escritas.clear()
+        return self.apertar_o_r2(*self.quem)
+
+
+@_MODOS
+@pytest.mark.parametrize("rota", ["motor", "audio"])
+@pytest.mark.parametrize("quantos", [1, 4])
+@pytest.mark.parametrize("escolha", [{"efeito_imersao": "tranco"}, {"efeito_haptico": "grao"}])
+def test_no_automatico_a_escolha_gravada_nao_toca_e_no_personalizado_volta(
+    monkeypatch: pytest.MonkeyPatch, backend: str, rota: str, quantos: int, escolha: dict[str, str],
+) -> None:
+    mesa = _MesaDoModo(monkeypatch, backend, rota, quantos)
+    for modo, toca in (("personalizado", True), ("automatico", False), (None, True)):
+        assert mesa.no_modo(modo, **escolha) == (set(mesa.quem) if toca else set()), modo
+        assert bool(mesa.motor.escolhas) is (toca and "efeito_haptico" in escolha)
+
+
+def test_no_automatico_com_estilo_vale_o_do_estilo_e_nao_a_escolha_gravada(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def toca(modo: str, **escolha: str) -> list[tuple[str, str]]:
+        mesa = _MesaDoModo(monkeypatch)
+        mesa.no_modo(modo, "souls", **escolha)
+        return mesa.controller.escritas + mesa.alto_falante.escritas
+
+    gravada = {"efeito_imersao": "tranco", "efeito_haptico": "sem_efeito"}
+    assert toca("automatico", **gravada) == toca("automatico") != toca("personalizado", **gravada)
+
+
+def test_o_motor_de_epoca_so_inventa_vibracao_fora_do_automatico() -> None:
+    vista: Any = {"controllers": {QUATRO_H16[3]: {"rumble": {"efeito_haptico": "motor_de_epoca"}}}}
+    for modo, vale in (("automatico", False), ("personalizado", True), ("extensao:x", True)):
+        vista["rumble"] = {"modo": modo}
+        assert tv.receita_do_perfil(vista).motor_de_epoca_escolhido is vale
+        assert bool(tv.escolhas_do_perfil(vista)) is vale
+    assert tv.escolhas_do_perfil(vista, frozenset({"x"})) == {}
+
+
+def test_o_diario_diz_uma_vez_por_mudanca_o_que_toca_sozinho_e_por_que(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mesa = _MesaDoModo(monkeypatch, quantos=1)
+    with capture_logs() as linhas:
+        for modo in ("automatico", "personalizado", "personalizado", "automatico"):
+            mesa.no_modo(modo, efeito_imersao="tranco")
+    assert [(d["motores"], d["porque"]) for d in linhas
+            if d["event"] == "tato_vivo_toca_sozinho"] == [("tranco", "escolha"), (None, "nada")]
 
 
 NUMERO_DO_JOGADOR = {u: i + 1 for i, u in enumerate(UNIQS)}
