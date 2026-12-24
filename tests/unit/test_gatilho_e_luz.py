@@ -2484,7 +2484,7 @@ def registro_g7(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     return id_mod.ControllerIdentityRegistry()
 
 
-def _perfil_do_diario(jogadores: tuple[int, ...] = (1,), *, modo_da_luz: str | None = "personalizado"
+def _perfil_do_diario(jogadores: tuple[int, ...] = (1,), *, modo_da_luz: str = "personalizado"
                       ) -> Profile:
     return Profile.model_validate({
         "name": "Jogo do diário",
@@ -2944,27 +2944,24 @@ def test_o_rgb_do_udp_so_vale_no_modo_automatico(registro_g7: Any) -> None:
 
 
 @pytest.mark.usefixtures("_sem_os_nos_de_entrada_da_maquina")
-def test_sem_modo_escrito_a_cor_de_um_controle_e_o_personalizado_que_a_tela_mostra(
-    registro_g7: Any,
+@pytest.mark.parametrize("muda", [
+    {}, {"controllers": {UNIQS_G7[3]: {"leds": {"lightbar": CORES[3]}}}},
+    {"leds": {"auto_player_colors": False}},
+])
+def test_o_modo_da_luz_que_a_tela_mostra_e_o_que_o_servico_usa(
+    registro_g7: Any, a04: Any, muda: dict[str, Any]
 ) -> None:
-    from hefesto_dualsense4unix.interface.pacotes.a04_iluminacao import modo_da_luz_do_perfil
-
-    com_cor = _perfil_do_diario((1, 2), modo_da_luz=None)
-    sem_cor = _perfil_do_diario((), modo_da_luz=None)
-    assert modo_da_luz_do_perfil(com_cor.model_dump(mode="json")) == "personalizado"
-    assert modo_da_luz_do_perfil(sem_cor.model_dump(mode="json")) == AUTOMATICO
-
-    mesa = _MesaG7(registro_g7, (1, 2))
-    mesa.lancar(com_cor)
-    mesa.autoridade("game")
-    for n in (1, 2):
-        mesa.ctl.set_game_output_for(MACS_G7[n], led=COR_DO_JOGO)
-        assert mesa.resolvido(n).led == CORES[n]
-
-    mesa.lancar(sem_cor)
-    for n in (1, 2):
-        mesa.ctl.set_game_output_for(MACS_G7[n], led=COR_DO_JOGO)
-        assert mesa.resolvido(n).led == COR_DO_JOGO
+    modo = "personalizado" if muda else AUTOMATICO
+    for arquivo in (Path(__file__).parents[2] / "assets/profiles_default").glob("*.json"):
+        cru = json.loads(arquivo.read_bytes()) | muda
+        perfil = Profile.model_validate(cru)
+        assert a04.modo_da_luz_do_perfil(cru) == tv.secoes_do_perfil(perfil)["luz"] == modo
+        mesa = _MesaG7(registro_g7, JOGADORES_G7, VIA_DA_MESA_MISTURADA)
+        mesa.lancar(perfil)
+        mesa.autoridade("game")
+        for n in JOGADORES_G7:
+            mesa.ctl.set_game_output_for(MACS_G7[n], led=COR_DO_JOGO)
+            assert (mesa.resolvido(n).led == COR_DO_JOGO) is (not muda)
 
 
 @pytest.mark.usefixtures("_sem_os_nos_de_entrada_da_maquina")
@@ -8582,30 +8579,3 @@ def test_a_luz_do_kernel_que_chega_junto_do_motor_nao_deixa_buraco(
     volta = [t for t, quem, c in linha.quadros if quem == "nosso" and c[2] and t > atrasado - 0.001]
     assert volta[0] - atrasado < 0.02
     assert len(volta) < 10
-
-
-PERFIS_DE_FABRICA_G7 = sorted((Path(__file__).parents[2] / "assets" / "profiles_default").glob("*.json"))
-
-
-@pytest.mark.usefixtures("_sem_os_nos_de_entrada_da_maquina")
-@pytest.mark.parametrize(("muda", "modo"), [
-    ({}, AUTOMATICO),
-    ({"controllers": {UNIQS_G7[3]: {"leds": {"lightbar": list(CORES[3])}}}}, "personalizado"),
-    ({"leds": {"lightbar": [40, 80, 180], "auto_player_colors": False}}, "personalizado"),
-], ids=["de-fabrica", "cor-num-controle-so", "cores-automaticas-desligadas"])
-@pytest.mark.parametrize("arquivo", PERFIS_DE_FABRICA_G7, ids=lambda a: a.stem)
-def test_o_modo_da_luz_que_a_tela_mostra_e_o_que_o_servico_usa(
-    registro_g7: Any, arquivo: Path, muda: dict[str, Any], modo: str,
-) -> None:
-    from hefesto_dualsense4unix.interface.pacotes.a04_iluminacao import modo_da_luz_do_perfil
-
-    perfil = Profile.model_validate({**json.loads(arquivo.read_text(encoding="utf-8")), **muda})
-    assert modo_da_luz_do_perfil(perfil.model_dump(mode="json", exclude_unset=True)) == modo
-    assert tv.secoes_do_perfil(perfil)["luz"] == modo
-
-    mesa = _MesaG7(registro_g7, JOGADORES_G7, VIA_DA_MESA_MISTURADA)
-    mesa.lancar(perfil)
-    mesa.autoridade("game")
-    for n in JOGADORES_G7:
-        mesa.ctl.set_game_output_for(MACS_G7[n], led=COR_DO_JOGO)
-        assert (mesa.resolvido(n).led == COR_DO_JOGO) is (modo == AUTOMATICO)

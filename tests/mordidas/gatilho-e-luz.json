@@ -349,6 +349,13 @@
    "de": "automatico_do_perfil(p), tem_cor_propria(p))",
    "para": "automatico_do_perfil(p), _a_cor_do_global(p) is not None)",
    "antigos": []
+  },
+  {
+   "o_que": "a cor escrita num controle só tira o jogo do comando da luz na tela, no serviço e nas extensões",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+   "de": "    return any(len(cor) >= 3 and any(cor[:3]) for cor in cores if cor)\n",
+   "para": "    return False\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
