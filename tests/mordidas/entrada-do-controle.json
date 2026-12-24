@@ -553,6 +553,20 @@
    "de": "soltos,\n                            segurados_na_volta(self._daemon, player.identity))\n",
    "para": "soltos)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o repouso no fio da entrega sai a cada período, e não de vez em quando",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "                prazo = self._ultima + _o_periodo_do_repouso(self._daemon)\n",
+   "para": "                prazo = self._ultima + 8 * _o_periodo_do_repouso(self._daemon)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o tique espera só o que o laço pediu",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "    await asyncio.wait_for(stop_event.wait(), timeout=timeout)\n",
+   "para": "    await asyncio.wait_for(stop_event.wait(), timeout=3 * timeout)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

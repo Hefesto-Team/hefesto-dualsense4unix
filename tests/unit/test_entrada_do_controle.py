@@ -80,6 +80,7 @@ from tests.unit.apoio_o_aperto_acorda_o_tique import (
     _apertar, _Evento, _gerente, _leitor, _LacoForaDaMesa, _numa_thread, _Pad,
 )
 import sys
+import math
 from hefesto_dualsense4unix.daemon.main import VEZ_DO_GIL_S
 import hefesto_dualsense4unix.core.lightbar_reset as reset
 from hefesto_dualsense4unix.utils import maquina as maquina_mod
@@ -3620,6 +3621,16 @@ class _PadDaMesaDeQuatro:
         self.botoes.append((time.monotonic(), "cross" in pressed))
 
 
+class _AcordadoQueAnota(threading.Event):
+    def __init__(self) -> None:
+        super().__init__()
+        self.prazos: list[float] = []
+
+    def wait(self, timeout: float | None = None) -> bool:
+        self.prazos.append(math.inf if timeout is None else timeout)
+        return super().wait(timeout)
+
+
 def _seguem_sem_o_laco(pads: dict[int, _PadDaMesaDeQuatro], *, com_aperto: bool) -> bool:
     desde, antes = time.monotonic(), {n: len(pad.escritas) for n, pad in pads.items()}
     while time.monotonic() < desde + 20.0:
@@ -3836,14 +3847,33 @@ def test_o_repouso_segue_sem_aperto_quando_o_laco_para(monkeypatch, quantos):
     pads = {n: _PadDaMesaDeQuatro({}) for n in leitores}
     daemon = _LacoForaDaMesa(_gerente(leitores, pads), poll_hz=60)  # type: ignore[arg-type]
     daemon._gamepad_device = None
-    seguiram: list[bool] = []
+    seguiram, acordado = [], _AcordadoQueAnota()
 
     async def cenario() -> None:
         await asyncio.sleep(0.3)
+        lc._o_aperto_do_laco(daemon).fio._acordado = acordado
         seguiram.append(_seguem_sem_o_laco(pads, com_aperto=False))
 
     asyncio.run(daemon.rodar(cenario))
     assert seguiram == [True], O_REPOUSO_SEGUE_NO_FIO_DA_ENTREGA
+    assert max(acordado.prazos) <= 1.01 * PERIODO_DA_MESA_S, O_REPOUSO_SEGUE_NO_FIO_DA_ENTREGA
+
+
+@_com_o_laco_sem_a_maquina
+def test_o_tique_espera_so_o_que_o_laco_pediu(monkeypatch):
+    daemon, pedidos = _LacoForaDaMesa(_gerente({}, {}), poll_hz=60), []
+
+    async def esperar(espera: Any, timeout: float) -> None:
+        espera.close()
+        pedidos.append(timeout)
+
+    async def cenario() -> None:
+        with monkeypatch.context() as troca:
+            troca.setattr(asyncio, "wait_for", esperar)
+            await lc._esperar_o_tique(daemon, asyncio.Event(), PERIODO_DA_MESA_S)
+
+    asyncio.run(cenario())
+    assert pedidos == [PERIODO_DA_MESA_S]
 
 
 @_com_o_laco_sem_a_maquina
