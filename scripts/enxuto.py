@@ -11,7 +11,7 @@ uso: enxuto.py commit           o que vai no commit (o gancho)
      enxuto.py sem-uso          a definição sem uso e os corpos iguais em src/, contra os dois tetos;
                                 o corpo igual compara só o corpo, sem o nome nem a assinatura
 
-No .gitattributes, `ia-literal` é o arquivo que nunca se toca (como o `third_party/`) e `linguist-generated` o que não conta no peso.
+No .gitattributes, `intocado` é o arquivo que nunca se toca (como o `third_party/`) e `linguist-generated` o que não conta no peso.
 """
 
 from __future__ import annotations
@@ -381,7 +381,7 @@ def com_atributo(nome: str, caminhos: list[str]) -> set[str]:
 
 
 def intocaveis(caminhos: list[str]) -> set[str]:
-    return com_atributo("ia-literal", caminhos) | {c for c in caminhos if DE_TERCEIROS.search(c)}
+    return com_atributo("intocado", caminhos) | {c for c in caminhos if DE_TERCEIROS.search(c)}
 
 
 def _so_confere_texto(f: ast.FunctionDef, de_fora: set[str]) -> bool:

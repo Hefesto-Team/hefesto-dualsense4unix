@@ -252,6 +252,13 @@
       "sairam": [
         "tests/unit/test_portao_processo.py::test_nenhum_modulo_novo_abre_processo_por_conta_propria"
       ]
+    },
+    {
+      "o_que": "o arquivo de fora que o .gitattributes marca como intocado não perde comentário no commit",
+      "arquivo": "scripts/enxuto.py",
+      "de": "com_atributo(\"intocado\", caminhos)",
+      "para": "com_atributo(\"outro-nome\", caminhos)",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

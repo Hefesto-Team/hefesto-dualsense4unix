@@ -20,15 +20,15 @@
 *.mo    binary
 *.gz    binary
 
-assets/dkms/**/*.c       ia-literal
-assets/dkms/**/*.h       ia-literal
-assets/dkms/**/*.patch   ia-literal
-assets/*-backport/patches/** ia-literal
-tests/fixtures/bluez-5.8?/** ia-literal
-assets/gdk-runtime/*.c     ia-literal
-assets/bluez-backport/*.asc ia-literal
-tests/fixtures/receita-assinada/** ia-literal
-docs/data/mapa-controles.csv ia-literal
+assets/dkms/**/*.c       intocado
+assets/dkms/**/*.h       intocado
+assets/dkms/**/*.patch   intocado
+assets/*-backport/patches/** intocado
+tests/fixtures/bluez-5.8?/** intocado
+assets/gdk-runtime/*.c     intocado
+assets/bluez-backport/*.asc intocado
+tests/fixtures/receita-assinada/** intocado
+docs/data/mapa-controles.csv intocado
 tests/fixtures/receita-assinada/*.tar binary
 tests/fixtures/receita-assinada/*.sign* binary
 

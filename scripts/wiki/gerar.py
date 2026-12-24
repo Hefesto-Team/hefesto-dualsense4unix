@@ -76,7 +76,7 @@ SECOES_PARA_O_SUMARIO = 6
 DERIVADAS = {"Home", "Mapa-da-Wiki", "_Sidebar", "_Footer", *(g[2] for g in GRUPOS)}
 CABECA = "<!-- gerado por scripts/wiki/gerar.py a partir de {}; não edite aqui -->\n"
 PREVIA = "> Prévia, não publicável: gerada sem as listas que seguram o que não pode subir.\n\n"
-DIRETIVAS = re.compile(r"[ \t]*<!--\s*(?:(?:ref-externa|noqa-acento|sem-mapa|ia-artifact)\b[^>]*?)?\s*-->")
+DIRETIVAS = re.compile(r"[ \t]*<!--\s*(?:(?:ref-externa|noqa-acento|sem-mapa)\b[^>]*?)?\s*-->")
 
 
 @dataclass

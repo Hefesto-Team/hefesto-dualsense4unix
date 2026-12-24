@@ -155,8 +155,9 @@ def test_o_lixo_sai_do_commit_e_fica_na_pasta(repo):
 
 
 def test_o_arquivo_intocavel_e_o_que_so_gente_decide(repo):
-    Path(".gitattributes").write_text("v.py ia-literal\n")
-    Path("v.py").write_text("# fica\nv = 1\n")
+    shutil.copy(RAIZ / ".gitattributes", ".")
+    Path("assets/dkms").mkdir(parents=True)
+    Path("assets/dkms/v.c").write_text("// fica\nint v;\n")
     Path("third_party").mkdir()
     Path("third_party/t.py").write_text("# fica\nt = 1\n")
     Path("c1.txt").write_text("repetido " * 40)
@@ -167,7 +168,7 @@ def test_o_arquivo_intocavel_e_o_que_so_gente_decide(repo):
     repo("add", ".")
     repo("commit", "-qm", "avisos")
     saida = subprocess.run([sys.executable, FONTE, "pr", "HEAD~1"], capture_output=True, text=True).stdout
-    assert "# fica" in repo("show", "HEAD:v.py")
+    assert "// fica" in repo("show", "HEAD:assets/dkms/v.c")
     assert "# fica" in repo("show", "HEAD:third_party/t.py")
     assert "igual a c2.txt" in saida
     assert "test_texto só confere texto" in saida

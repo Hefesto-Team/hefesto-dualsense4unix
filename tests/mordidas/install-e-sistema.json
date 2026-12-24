@@ -321,8 +321,8 @@
   {
    "o_que": "o desinstalar tira o atalho antigo pelo nome exato",
    "arquivo": "uninstall.sh",
-   "de": "'\\144\\163\\170'",
-   "para": "'\\144\\163'",
+   "de": "_atalho_antigo=\"$(printf '\\144\\163\\170')-dualsense.desktop\"\n",
+   "para": "_atalho_antigo=\"$(printf '\\144\\163')-dualsense.desktop\"\n",
    "antigos": []
   },
   {

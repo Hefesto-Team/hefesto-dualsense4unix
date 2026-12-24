@@ -117,7 +117,7 @@ O Hefesto existe porque outras pessoas fizeram antes a parte mais difícil e pub
 
 - O controle, o som e a vibração pelo Bluetooth: Sdore (SAxense), awalol (DS5Dongle), TechAntohere (Senshi), Nielk1, the_al e romek77
   (dualshock-tools), nowrep (dualsensectl), Florian K. (pydualsense), dekuNukem e a Game Controller Collective Wiki.
-- O Bluetooth e o som no Linux: BlueZ, PipeWire, WirePlumber, Opus e os autores dos módulos do Linux. <!-- ia-artifact:manter -->
+- O Bluetooth e o som no Linux: BlueZ, PipeWire, WirePlumber, libopus e os autores dos módulos do Linux.
 - Os jogos: Wine, Proton, Proton-GE (GloriousEggroll), DXVK, VKD3D-Proton, umu e SDL.
 
 A lista completa está no [NOTICE](NOTICE).

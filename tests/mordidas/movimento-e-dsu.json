@@ -179,6 +179,13 @@
    "de": "                if self._pedir_o_fd or self._repasse_pedido():\n                    return\n",
    "para": "                if self._pedir_o_fd:\n                    return\n",
    "antigos": []
+  },
+  {
+   "o_que": "o pacote sem versão entra pelo envelope numerado, com um contador só dele",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/udp_server.py",
+   "de": "        version = payload.get(\"version\", SUPPORTED_VERSION)\n",
+   "para": "        version = payload.get(\"version\")\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
