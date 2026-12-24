@@ -636,55 +636,7 @@ def rodar(principal: Callable[[Ambiente], Coroutine[Any, Any, Any]]) -> int:
     return 0
 
 
-GANCHO_DO_ENVIO = "#!/bin/sh\nexec python3 hefesto_mod.py conferir\n"
-
-
-def ligar_o_gancho(pasta: Path) -> bool:
-    ganchos = pasta / ".git" / "hooks"
-    destino = ganchos / "pre-push"
-    if not ganchos.is_dir() or destino.exists():
-        return False
-    destino.write_text(GANCHO_DO_ENVIO, encoding="utf-8")
-    destino.chmod(0o755)
-    return True
-
-
-def conferir(pasta: str | Path = ".") -> int:
-    import subprocess
-
-    def rodar(comando: list[str], onde: Path | None = None) -> tuple[int, str]:
-        feito = subprocess.run(comando, cwd=onde, capture_output=True, text=True, check=False)
-        return feito.returncode, (feito.stdout + feito.stderr).strip()
-
-    raiz = Path(pasta)
-    faltas = [f"importa o Hefesto por dentro: {achada}" for achada in importacoes_de_dentro(raiz)]
-    try:
-        json.loads((raiz / "hefesto-mod.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError) as erro:
-        faltas.append(f"o hefesto-mod.json não se lê: {erro}")
-    hefesto = shutil.which("hefesto-dualsense4unix")
-    if hefesto:
-        codigo, dito = rodar([hefesto, "mod", "validar", str(raiz)])
-        if codigo:
-            faltas.append(f"`hefesto-dualsense4unix mod validar .` recusou:\n{dito}")
-    else:
-        diario("não medido: sem o Hefesto instalado aqui, o manifesto inteiro fica para "
-               "`hefesto-dualsense4unix mod validar .`")
-    codigo, dito = rodar([sys.executable, "-m", "pytest", "-q"], raiz)
-    if codigo not in (0, 5):
-        faltas.append("`python3 -m pytest` reprovou:\n" + "\n".join(dito.splitlines()[-25:]))
-    if ligar_o_gancho(raiz):
-        diario("liguei o gancho do envio: o `git push` roda esta conferência antes de enviar")
-    for falta in faltas:
-        diario(f"FALTA: {falta}")
-    diario(f"{len(faltas)} item(ns) a resolver; cada um diz acima o que é." if faltas
-           else "Tudo verde. Pode enviar.")
-    return 1 if faltas else 0
-
-
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["conferir"] and len(sys.argv) <= 3:
-        raise SystemExit(conferir(sys.argv[2] if len(sys.argv) == 3 else "."))
     if sys.argv[1:] == ["versao"]:
         print(VERSAO_DO_KIT)
         raise SystemExit(0)
@@ -693,5 +645,5 @@ if __name__ == "__main__":
         for achada in achadas:
             print(f"importa o Hefesto por dentro: {achada}")
         raise SystemExit(1 if achadas else 0)
-    diario("uso: `python3 hefesto_mod.py conferir [pasta]`, `versao` ou `fronteira [pasta]`")
+    diario("uso: `python3 hefesto_mod.py versao` ou `python3 hefesto_mod.py fronteira [pasta]`")
     raise SystemExit(2)

@@ -29,20 +29,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - name: Preparar
-        run: python -m pip install pytest
       - name: O que pesa (comentário, docstring e arquivo de lixo)
         if: github.event_name == 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           curl -fsSL https://raw.githubusercontent.com/Hefesto-Team/hefesto-dualsense4unix/dev/scripts/enxuto.py -o "$RUNNER_TEMP/enxuto.py"
           python3 "$RUNNER_TEMP/enxuto.py" pr "$BASE"
-      - name: A conferência da extensão (a mesma do `python3 hefesto_mod.py conferir`)
-        run: |
-          if grep -q "def conferir" hefesto_mod.py; then
-            python hefesto_mod.py conferir
-          else
-            python -m pytest
-          fi
+      - name: Preparar
+        run: python -m pip install pytest
+      - name: A fronteira e os testes da extensão (o mesmo `python3 -m pytest` de quem escreve)
+        run: python -m pytest

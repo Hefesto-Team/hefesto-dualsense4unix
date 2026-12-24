@@ -13,7 +13,8 @@ Extensão do Hefesto: pisca a luz de cada controle, um por um, quando abre.
 
 ## Desenvolver
 
-    python3 hefesto_mod.py conferir
+    python3 -m pytest
+    hefesto-dualsense4unix mod validar .
     hefesto-dualsense4unix mod diario {{id}}
 
 O `hefesto_mod.py` é o kit do Hefesto, copiado sem mudança; `python3 hefesto_mod.py versao` diz a

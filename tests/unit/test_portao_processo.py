@@ -1629,36 +1629,20 @@ def test_a_configuracao_do_github_so_mostra_por_padrao_e_exigencia_nova_so_entra
                                 gh=mentira) == 2 and mentira.escritas == []
 
 
-def test_a_extensao_nasce_com_a_conferencia_e_a_que_ja_existe_a_recebe_por_roteiro(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys):
+def test_a_extensao_nasce_com_o_fluxo_do_projeto_e_a_que_ja_existe_o_recebe_por_roteiro(tmp_path: Path):
     kit = RAIZ / "src/hefesto_dualsense4unix/mods/kit"
-    spec = importlib.util.spec_from_file_location("kit_da_extensao", kit / "hefesto_mod.py")
-    do_kit = importlib.util.module_from_spec(spec)
-    sys.modules["kit_da_extensao"] = do_kit
-    spec.loader.exec_module(do_kit)
     levar = _carregar("ci/extensao")
     pasta = tmp_path / "hefesto-mod-prova"
-    (pasta / "testes").mkdir(parents=True)
-    (pasta / ".git/hooks").mkdir(parents=True)
+    pasta.mkdir()
     assert levar.principal([str(pasta)]) == 1
     (pasta / "hefesto-mod.json").write_text("{}", encoding="utf-8")
-    (pasta / "testes/test_um.py").write_text("def test_um():\n    assert True\n", encoding="utf-8")
     assert levar.principal([str(pasta)]) == 0 and not (pasta / "hefesto_mod.py").exists()
     assert levar.principal(["--valer", str(pasta)]) == 0 and levar.o_que_muda(pasta) == []
+    assert (pasta / "hefesto_mod.py").read_bytes() == (kit / "hefesto_mod.py").read_bytes()
     fluxo = (pasta / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    assert "Hefesto-Team/hefesto-dualsense4unix/.github/workflows/extensao.yml@" in fluxo and "secrets" not in fluxo
-    assert "contents: read" in fluxo and "write" not in fluxo
+    assert fluxo == (kit / "molde/ci.yml.molde").read_text(encoding="utf-8")
+    assert "uses: Hefesto-Team/hefesto-dualsense4unix/.github/workflows/extensao.yml@" in fluxo
+    assert "contents: read" in fluxo and "write" not in fluxo and "secrets" not in fluxo
     do_projeto = (RAIZ / ".github/workflows/extensao.yml").read_text(encoding="utf-8")
-    assert "workflow_call" in do_projeto and "secrets." not in do_projeto and "write" not in do_projeto
-    monkeypatch.setattr(do_kit.shutil, "which", lambda _nome: None)
-    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
-    assert do_kit.conferir(pasta) == 0
-    gancho = pasta / ".git/hooks/pre-push"
-    assert gancho.read_text(encoding="utf-8") == do_kit.GANCHO_DO_ENVIO and os.access(gancho, os.X_OK)
-    (pasta / "testes/test_um.py").write_text("def test_um():\n    assert False\n", encoding="utf-8")
-    (pasta / "servidor.py").write_text("import hefesto_dualsense4unix.core\n", encoding="utf-8")
-    capsys.readouterr()
-    assert do_kit.conferir(pasta) == 1
-    dito = capsys.readouterr().err
-    assert "importa o Hefesto por dentro" in dito and "pytest` reprovou" in dito and "2 item(ns)" in dito
-    for molde in ("molde/README.md.molde", "molde-de-lancador/README.md.molde"):
-        assert "python3 hefesto_mod.py conferir" in (kit / molde).read_text(encoding="utf-8")
+    assert "workflow_call" in do_projeto and "python -m pytest" in do_projeto
+    assert not re.search(r"secrets\.|github\.token|write", do_projeto)

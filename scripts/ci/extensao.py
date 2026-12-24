@@ -35,7 +35,7 @@ def principal(argv: list[str] | None = None) -> int:
                 destino.write_bytes(origem.read_bytes())
             print(f"{pasta}: {'gravei' if a.valer else 'mudaria'} {destino.relative_to(pasta)}")
         if muda and a.valer:
-            print(f"{pasta}: confira com `python3 hefesto_mod.py conferir` e grave com um commit seu")
+            print(f"{pasta}: confira com `python3 -m pytest` e grave com um commit seu")
     return ruim
 
 
