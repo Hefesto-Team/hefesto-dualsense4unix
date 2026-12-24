@@ -2691,7 +2691,7 @@ def _parar_o_pad_do_p1(daemon: DaemonProtocol, device: Any, *, estacionar: bool 
 
 
 class _PassoDoP1:
-    def __init__(self, chave: object, passo: Callable[[str], None]) -> None:
+    def __init__(self, chave: object, passo: Callable[[str], object]) -> None:
         self.chave = chave
         self.passo = passo
 
@@ -2700,7 +2700,7 @@ class _PassoDoP1:
 
 
 def seguir_o_p1_uma_vez(
-    contexto: OP1QueNasce, chave: object, passo: Callable[[str], None]
+    contexto: OP1QueNasce, chave: object, passo: Callable[[str], object]
 ) -> None:
     if any(isinstance(p, _PassoDoP1) and p.chave == chave for p in contexto.depois):
         return

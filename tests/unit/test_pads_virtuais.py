@@ -3,287 +3,188 @@ from __future__ import annotations
 import asyncio
 import sys
 import types
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
-from types import MethodType
-from types import SimpleNamespace
-from typing import Any
-from typing import ClassVar
-from typing import NamedTuple
+from types import MethodType, SimpleNamespace
+from typing import Any, ClassVar, NamedTuple, cast
 import pytest
-from evdev import ecodes as _ecodes_de_verdade
+from evdev import ecodes, ecodes as _ecodes_de_verdade
 from pydantic import ValidationError
-from hefesto_dualsense4unix.core import roteador_de_movimento as rot
-from hefesto_dualsense4unix.core.controller import ControllerState
-from hefesto_dualsense4unix.core.evdev_reader import PontoDeToque
-from hefesto_dualsense4unix.core.evdev_reader import TouchState
-from hefesto_dualsense4unix.core.virtual_motion import CONTATOS_DO_TOQUE
-from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
-from hefesto_dualsense4unix.core.virtual_motion import TAMANHO_DA_JANELA
-from hefesto_dualsense4unix.core.virtual_motion import TOQUE_INATIVO
+from hefesto_dualsense4unix.core import (
+    backend_pydualsense as bp, escritor_cru as ec, evdev_reader, evdev_reader as er,
+    evdev_reader as er_mod, o_modo_no_ar as modo, roteador_de_movimento as rot,
+)
+from hefesto_dualsense4unix.core.controller import ControllerState, TriggerEffect
+from hefesto_dualsense4unix.core.evdev_reader import (
+    BOTOES_DO_EDGE, BOTOES_DO_LEITOR, ESPECIE_EXTERNAL, EvdevReader, EvdevSnapshot,
+    GamepadDescoberto, MotionSensorReader, PontoDeToque, TouchState,
+)
+from hefesto_dualsense4unix.core.virtual_motion import (
+    CONTATOS_DO_TOQUE, REGISTRO, TAMANHO_DA_JANELA, TOQUE_INATIVO,
+)
 from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
-from hefesto_dualsense4unix.daemon.lifecycle import Daemon
+from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig, _os_pads_por_alvo
 from hefesto_dualsense4unix.daemon.sensor_hub import SensorHub
-from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
-from hefesto_dualsense4unix.integrations import uhid_gamepad
-from hefesto_dualsense4unix.integrations.uinput_gamepad import XBOX360_PRODUCT
-from hefesto_dualsense4unix.integrations.uinput_gamepad import XBOX360_VENDOR
-from hefesto_dualsense4unix.integrations.virtual_pad import CAMINHO_XBOX
-from hefesto_dualsense4unix.integrations.virtual_pad import make_virtual_pad
+from hefesto_dualsense4unix.daemon.subsystems import (
+    coop as co, coop as coop_mod, external_identity as ei_mod, external_mask as em, gamepad as
+    gamepad_mod, gamepad as gp, gamepad as gp_mod, hotkey, identity as id_mod,
+)
+from hefesto_dualsense4unix.integrations import (
+    a_acl_do_login, cura_por_estrada, hidraw_broker_client as hbc, o_cabo_em_espera, pad_usb,
+    ponte_tentativa, sinal_da_barra as sdb, uhid_gamepad, uhid_gamepad as uhid, virtual_pad,
+    virtual_pad as vp,
+)
+from hefesto_dualsense4unix.integrations.uinput_gamepad import (
+    BOTOES_POR_FLAVOR, BUTTON_TO_UINPUT, NINTENDO_VENDOR, UinputGamepad, XBOX360_NAME,
+    XBOX360_PRODUCT, XBOX360_VENDOR,
+)
+from hefesto_dualsense4unix.integrations.virtual_pad import (
+    CAMINHO_DUALSENSE, CAMINHO_XBOX, make_virtual_pad, mascara_no_jogo, motivo_da_degradacao,
+)
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
-from hefesto_dualsense4unix.profiles.schema import NASCIMENTO_DOS_CAMPOS
-from hefesto_dualsense4unix.profiles.schema import ControllerOverrides
-from hefesto_dualsense4unix.profiles.schema import MatchAny
-from hefesto_dualsense4unix.profiles.schema import Profile
-from hefesto_dualsense4unix.profiles.schema import ProfileMovimentoConfig
+from hefesto_dualsense4unix.profiles.schema import (
+    ControllerOverrides, MatchAny, MatchCriteria, NASCIMENTO_DOS_CAMPOS, Profile,
+    ProfileModeConfig, ProfileMovimentoConfig,
+)
 from hefesto_dualsense4unix.testing import FakeController
-from hefesto_dualsense4unix.core.evdev_reader import BOTOES_DO_LEITOR
-from hefesto_dualsense4unix.core.evdev_reader import ESPECIE_EXTERNAL
-from hefesto_dualsense4unix.core.evdev_reader import GamepadDescoberto
 from hefesto_dualsense4unix.core.motor_do_no import MotorDoNo
-from hefesto_dualsense4unix.daemon.subsystems import coop as coop_mod
-from hefesto_dualsense4unix.daemon.subsystems import gamepad as gamepad_mod
 from hefesto_dualsense4unix.daemon.subsystems import external_mask  # noqa: F401
-from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
-from hefesto_dualsense4unix.daemon.subsystems.identity import ControllerIdentityRegistry
+from hefesto_dualsense4unix.daemon.subsystems.coop import (
+    CoopManager, PEDIDO_DE_RECONECTAR, _CHAVE_DO_P1, _SecondaryPlayer, get_coop_manager,
+    planejar_a_ordem, player_led_pattern as player_led_pattern_v39,
+)
+from hefesto_dualsense4unix.daemon.subsystems.identity import (
+    CONTROLLERS_SCHEMA_VERSION, ControllerIdentityRegistry, SUFIXO_DO_ILEGIVEL,
+    make_auto_output_provider, prazo_do_lugar_guardado,
+)
 from tests.unit.apoio_o_jogo_espera_a_carta_do_lugar_guardado import config_isolado  # noqa: F401
 import errno
 import itertools
 import os
 import time
-from collections.abc import Callable
-from hefesto_dualsense4unix.broker import hidraw_broker as broker
-from hefesto_dualsense4unix.integrations import pad_usb
-from tests.unit import pactl_json_de_mentira as pj
+from hefesto_dualsense4unix.broker import hidraw_broker as broker, hidraw_broker as hb
+from tests.unit import (
+    apoio_a_mesa_do_jogo_seguinte as _seguinte, apoio_o_ensaio_do_gadget as recusado,
+    pactl_json_de_mentira as pj,
+)
 from tests.unit.udev_de_mentira import usec_pela_pasta
 import contextlib
 import json
 import re
-from typing import cast
-from evdev import ecodes
-from pydualsense.enums import ConnectionType
-from pydualsense.pydualsense import DSAudio
-from pydualsense.pydualsense import DSLight
-from pydualsense.pydualsense import DSTrigger
-from hefesto_dualsense4unix.core import backend_pydualsense as bp
-from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
+from pydualsense.enums import ConnectionType, TriggerModes
+from pydualsense.pydualsense import DSAudio, DSBattery, DSLight, DSState, DSTrigger, pydualsense
 from hefesto_dualsense4unix.daemon.state_store import StateStore
-from hefesto_dualsense4unix.daemon.subsystems.coop import _SecondaryPlayer
-from hefesto_dualsense4unix.integrations.uinput_gamepad import BOTOES_POR_FLAVOR
-from hefesto_dualsense4unix.integrations.uinput_gamepad import BUTTON_TO_UINPUT
-from hefesto_dualsense4unix.integrations.uinput_gamepad import UinputGamepad
-from hefesto_dualsense4unix.utils.maquina import FRASE_SEM_PERMISSAO_DE_LER
-from hefesto_dualsense4unix.utils.maquina import MaquinaConfig
-from hefesto_dualsense4unix.utils.maquina import chave_do_acionador
-from hefesto_dualsense4unix.utils.maquina import fundir_declaracao
+from hefesto_dualsense4unix.utils.maquina import (
+    FRASE_SEM_PERMISSAO_DE_LER, MaquinaConfig, chave_do_acionador, fundir_declaracao,
+)
 from collections import deque
-from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp_mod
-from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
-from hefesto_dualsense4unix.daemon.subsystems.gamepad import EMU_APLICADO
-from hefesto_dualsense4unix.daemon.subsystems.gamepad import EMU_BLOQUEADO_POR_JOGO
-from hefesto_dualsense4unix.daemon.subsystems.gamepad import EMU_DESLIGADO
-from hefesto_dualsense4unix.testing.fake_controller import FakeController as FakeControllerV6
-from hefesto_dualsense4unix.utils import session as session_mod
-from hefesto_dualsense4unix.utils.session import _GAMEPAD_DISABLED_FLAG_FILE
-from hefesto_dualsense4unix.utils.session import _GAMEPAD_EMULATION_FLAG_FILE
-from hefesto_dualsense4unix.utils.session import load_gamepad_emulation
-from hefesto_dualsense4unix.utils.session import save_gamepad_emulation
+from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
+    EMU_APLICADO, EMU_BLOQUEADO_POR_JOGO, EMU_DESLIGADO, OP1QueNasce, controller_allows_uhid,
+    o_pad_da_peca_muda_repousa, start_gamepad_emulation, stop_gamepad_emulation,
+)
+from hefesto_dualsense4unix.testing.fake_controller import (
+    FakeController as FakeControllerV13, FakeController as FakeControllerV6,
+)
+from hefesto_dualsense4unix.utils import (
+    escrita_inteira, memoria_dos_controles as m, sd_notify, session, session as session_mod,
+    xdg_paths,
+)
+from hefesto_dualsense4unix.utils.session import (
+    _GAMEPAD_DISABLED_FLAG_FILE, _GAMEPAD_EMULATION_FLAG_FILE, load_gamepad_emulation,
+    save_gamepad_emulation,
+)
 import threading
-from hefesto_dualsense4unix.daemon import lifecycle
-from hefesto_dualsense4unix.daemon.subsystems.coop import get_coop_manager
-from hefesto_dualsense4unix.daemon.subsystems.gamepad import OP1QueNasce
-from hefesto_dualsense4unix.integrations import virtual_pad
-from tests.unit.test_laco_do_servico import _PASSOS
-from tests.unit.test_laco_do_servico import _PRAZO_S
-from tests.unit.test_laco_do_servico import _SEM_ACL
-from tests.unit.test_laco_do_servico import _ate
-from tests.unit.test_laco_do_servico import _Mesa
-from tests.unit.test_laco_do_servico import _soltar
-from hefesto_dualsense4unix.daemon.ipc_handlers import COOP_SEMPRE_LIGADO_MOTIVO
-from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+from hefesto_dualsense4unix.daemon import (
+    connection as conn, launch_env as le, lifecycle, protocolo_do_ipc,
+)
+from tests.unit.test_laco_do_servico import _Mesa, _PASSOS, _PRAZO_S, _SEM_ACL, _ate, _soltar
+from hefesto_dualsense4unix.daemon.ipc_handlers import (
+    COOP_SEMPRE_LIGADO_MOTIVO, IpcHandlersMixin, _NumeroAlvoAusenteError,
+    _NumeroForaDaMesaError,
+)
 import dataclasses
 import fnmatch
 import subprocess
-from hefesto_dualsense4unix.utils import memoria_dos_controles as m
-from hefesto_dualsense4unix.core import evdev_reader as er_mod
-from hefesto_dualsense4unix.daemon.subsystems import external_identity as ei_mod
-from hefesto_dualsense4unix.daemon.subsystems import identity as id_mod
-from hefesto_dualsense4unix.daemon.subsystems.external_identity import LED_MIN_INTERVAL_SEC
-from hefesto_dualsense4unix.daemon.subsystems.external_identity import ExternalIdentityRegistry
-from hefesto_dualsense4unix.daemon.subsystems.external_identity import ExternalImuEnabler
-from hefesto_dualsense4unix.daemon.subsystems.external_identity import ExternalLedSync
-from pydualsense.enums import TriggerModes
-from hefesto_dualsense4unix.core.controller import TriggerEffect
+from hefesto_dualsense4unix.daemon.subsystems.external_identity import (
+    ExternalIdentityRegistry, ExternalImuEnabler, ExternalLedSync, LED_MIN_INTERVAL_SEC,
+)
 from hefesto_dualsense4unix.daemon.subsystems.external_mask import vpad_ficou_para_tras
-from hefesto_dualsense4unix.integrations.uinput_gamepad import NINTENDO_VENDOR
-from hefesto_dualsense4unix.integrations.uinput_gamepad import XBOX360_NAME
-from hefesto_dualsense4unix.integrations.virtual_pad import CAMINHO_DUALSENSE
-from hefesto_dualsense4unix.integrations.virtual_pad import mascara_no_jogo
-from hefesto_dualsense4unix.integrations.virtual_pad import motivo_da_degradacao
-from hefesto_dualsense4unix.testing.fake_controller import FakeController as FakeControllerV13
 import inspect
-from hefesto_dualsense4unix.core import evdev_reader
-from hefesto_dualsense4unix.core.backend_pydualsense import PRIMARIO_RESERVA_SEC
-from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseController
-from hefesto_dualsense4unix.core.led_control import player_led_pattern
-from hefesto_dualsense4unix.core.led_control import player_slot_color
-from hefesto_dualsense4unix.daemon.ipc_handlers import _NumeroAlvoAusenteError
-from hefesto_dualsense4unix.daemon.ipc_handlers import _NumeroForaDaMesaError
-from hefesto_dualsense4unix.daemon.subsystems.coop import planejar_a_ordem
-from hefesto_dualsense4unix.daemon.subsystems.identity import make_auto_output_provider
-from hefesto_dualsense4unix.daemon.subsystems.identity import prazo_do_lugar_guardado
-from tests.unit.apoio_backend_multi_controller import _FakeHandle
-from tests.unit.apoio_backend_multi_controller import _null_evdev
-from hefesto_dualsense4unix.daemon.lifecycle import _os_pads_por_alvo
-from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import MACS
-from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import PID_DO_JOGO
-from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import _abre_o_portao
-from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import _escreve
-from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import _espera_os_autores
-from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import _mesa
-from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import _numero
-from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import _o_que_vale
-from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import _pad
-from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import _Proc
+from hefesto_dualsense4unix.core.backend_pydualsense import (
+    PRIMARIO_RESERVA_SEC, PyDualSenseController,
+)
+from hefesto_dualsense4unix.core.led_control import player_led_pattern, player_slot_color
+from tests.unit.apoio_backend_multi_controller import _FakeHandle, _null_evdev
+from tests.unit.apoio_a_primeira_pintura_do_jogo_chega_ao_controle import (
+    MACS, PID_DO_JOGO, _Proc, _abre_o_portao, _escreve, _espera_os_autores, _mesa, _numero,
+    _o_que_vale, _pad,
+)
 import pathlib
 import datetime as dt
 import hashlib
 import struct
 from hefesto_dualsense4unix.core.numeros_da_sony import VENDOR_SONY
-from hefesto_dualsense4unix.daemon import launch_env as le
-from hefesto_dualsense4unix.integrations import cura_por_estrada
 from hefesto_dualsense4unix.integrations.uhid_blueprint import canonical_blueprint
-from hefesto_dualsense4unix.profiles.schema import MatchCriteria
-from hefesto_dualsense4unix.profiles.schema import ProfileModeConfig
 from tests.unit.apoio_o_broker_veste_o_pid_que_o_pad_pede import gravador  # noqa: F401
-from tests.unit.apoio_uhid_replica import _BLOCO_L
-from tests.unit.apoio_uhid_replica import _BLOCO_R
-from tests.unit.apoio_uhid_replica import _edge_report
-from tests.unit.apoio_uhid_replica import _output_event
-from tests.unit.apoio_uhid_replica import _pad_em_sessao
-from tests.unit.apoio_uhid_replica import _Sinks
+from tests.unit.apoio_uhid_replica import (
+    _BLOCO_L, _BLOCO_R, _Sinks, _edge_report, _output_event, _pad_em_sessao,
+)
 from tests.unit.apoio_uhid_replica import fake_uhid  # noqa: F401
-from tests.unit.apoio_o_jogo_espera_a_carta_do_lugar_guardado import UNIQS
-from tests.unit.apoio_o_jogo_espera_a_carta_do_lugar_guardado import MesaDoJogo
-from tests.unit.apoio_o_jogo_espera_a_carta_do_lugar_guardado import Relogio
-from collections.abc import Iterable
-from collections.abc import Mapping
+from tests.unit.apoio_o_jogo_espera_a_carta_do_lugar_guardado import (
+    MATRIZ, MesaDoJogo, Relogio, UNIQS,
+)
 import structlog
-from hefesto_dualsense4unix.daemon.subsystems.identity import CONTROLLERS_SCHEMA_VERSION
-from hefesto_dualsense4unix.daemon.subsystems.identity import SUFIXO_DO_ILEGIVEL
 import shutil
 import socket
 from dataclasses import dataclass
-from hefesto_dualsense4unix.core import o_modo_no_ar as modo
-from hefesto_dualsense4unix.core.o_modo_no_ar import AVISO
-from hefesto_dualsense4unix.core.o_modo_no_ar import FALHA
-from hefesto_dualsense4unix.core.o_modo_no_ar import OK
-from hefesto_dualsense4unix.core.o_modo_no_ar import hora_do_pad
-from hefesto_dualsense4unix.core.o_modo_no_ar import modo_contra_o_ar
-from hefesto_dualsense4unix.integrations import virtual_pad as vp
-from hefesto_dualsense4unix.integrations.uhid_gamepad import UhidDualSense
-from pydualsense.pydualsense import DSBattery
-from pydualsense.pydualsense import DSState
-from pydualsense.pydualsense import pydualsense
-from hefesto_dualsense4unix.core.evdev_reader import BOTOES_DO_EDGE
-from hefesto_dualsense4unix.core.evdev_reader import EvdevSnapshot
-from hefesto_dualsense4unix.daemon.subsystems import coop as co
-from hefesto_dualsense4unix.core import escritor_cru as ec
-from hefesto_dualsense4unix.daemon import connection as conn
-from hefesto_dualsense4unix.integrations import sinal_da_barra as sdb
-from hefesto_dualsense4unix.integrations.sinal_da_barra import CONFIANCA_LIMPA
-from hefesto_dualsense4unix.integrations.sinal_da_barra import CONFIANCA_SUSPEITA
-from hefesto_dualsense4unix.integrations.sinal_da_barra import CartorioDoNascimento
-from hefesto_dualsense4unix.integrations.sinal_da_barra import Instancia
-from hefesto_dualsense4unix.integrations.sinal_da_barra import Leitura
-from hefesto_dualsense4unix.daemon.subsystems import hotkey
-from hefesto_dualsense4unix.integrations import ponte_tentativa
-from hefesto_dualsense4unix.utils import xdg_paths
-from hefesto_dualsense4unix.utils import escrita_inteira
-from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _GUARDA_S
-from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _PEDIDO
-from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _TIQUE_S
-from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _no_laco
-from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _Pad
-from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _soltar as _soltar_v25
+from hefesto_dualsense4unix.core.o_modo_no_ar import AVISO, FALHA, OK, hora_do_pad, modo_contra_o_ar
+from hefesto_dualsense4unix.integrations.uhid_gamepad import (
+    DUALSENSE_VENDOR, HID_MAX_DESCRIPTOR_SIZE, UHID_GET_REPORT, UHID_GET_REPORT_REPLY,
+    UHID_OUTPUT, UHID_SET_REPORT, UHID_SET_REPORT_REPLY, UHID_START, UhidDualSense,
+    VPAD_PRODUCT, esperar_as_descidas, parar_fora_do_tique, player_mac, vpad_mac,
+    vpad_macs_do_aparelho,
+)
+from hefesto_dualsense4unix.integrations.sinal_da_barra import (
+    CONFIANCA_LIMPA, CONFIANCA_SUSPEITA, CartorioDoNascimento, Instancia, Leitura,
+)
+from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import (
+    _GUARDA_S, _Ipc, _PEDIDO, _Pad, _TIQUE_S, _ate as _ate_v26, _ninguem_esperou_o_p1, _no_laco,
+    _respondeu_depois_do_pad, _soltar as _soltar_v25, _tique,
+)
 from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import mesa  # noqa: F401
 from hefesto_dualsense4unix.app import ipc_bridge
-from hefesto_dualsense4unix.daemon import protocolo_do_ipc
-from hefesto_dualsense4unix.daemon.subsystems import external_mask as em
-from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _ate as _ate_v26
-from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _Ipc
-from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _ninguem_esperou_o_p1
-from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _respondeu_depois_do_pad
-from tests.unit.apoio_o_p1_que_nasce_fora_do_tique_nasce_no_fio_de_nascimento import _tique
 import functools
 from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.profiles import loader
-from hefesto_dualsense4unix.utils import session
-from hefesto_dualsense4unix.daemon.subsystems.coop import _CHAVE_DO_P1
-from hefesto_dualsense4unix.daemon.subsystems.gamepad import stop_gamepad_emulation
-from hefesto_dualsense4unix.integrations import hidraw_broker_client as hbc
-from tests.unit import apoio_o_ensaio_do_gadget as recusado
-from tests.unit.apoio_o_ensaio_do_gadget import IDENTIDADE
-from tests.unit.apoio_o_ensaio_do_gadget import INTERFACE_DO_GADGET
-from tests.unit.apoio_o_ensaio_do_gadget import EnsaioDoGadget
-from tests.unit.apoio_o_ensaio_do_gadget import _EspiaoDoDiario
-from tests.unit.apoio_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele import PRESO_S
-from tests.unit.apoio_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele import ClienteLento
-from tests.unit.apoio_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele import _a_descida
-from tests.unit.apoio_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele import _ate_a_queda
-from tests.unit.apoio_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele import _fechar
-from tests.unit.apoio_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele import _mesa as _mesa_v28
+from tests.unit.apoio_o_ensaio_do_gadget import (
+    EnsaioDoGadget, IDENTIDADE, INTERFACE_DO_GADGET, Mesa, _EspiaoDoDiario,
+)
+from tests.unit.apoio_o_gadget_que_desce_no_tique_fala_com_o_broker_fora_dele import (
+    ClienteLento, PRESO_S, _a_descida, _ate_a_queda, _fechar, _mesa as _mesa_v28,
+)
 from tests.unit.apoio_o_jogador_que_sai_nao_prende_o_tique_no_broker import _a_mesa_de_pe
-from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import TETO_DO_TIQUE_S
-from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import _guardar_o_lado_do_jogo
-from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import _tique as _tique_v28
-from tests.unit.apoio_o_ensaio_do_gadget import Mesa
-from hefesto_dualsense4unix.integrations import o_cabo_em_espera
-from hefesto_dualsense4unix.integrations.uhid_gamepad import DUALSENSE_VENDOR
-from hefesto_dualsense4unix.integrations.uhid_gamepad import VPAD_PRODUCT
-from hefesto_dualsense4unix.integrations.uhid_gamepad import vpad_mac
-from hefesto_dualsense4unix.integrations.uhid_gamepad import vpad_macs_do_aparelho
-from tests.unit.apoio_dois_vpads_nunca_tem_o_mesmo_mac import KernelDoHidPlaystation
-from tests.unit.apoio_dois_vpads_nunca_tem_o_mesmo_mac import mac_no_report
-from hefesto_dualsense4unix.core import evdev_reader as er
-from hefesto_dualsense4unix.core.evdev_reader import MotionSensorReader
+from tests.unit.apoio_o_pad_que_nasce_pede_o_gadget_fora_do_tique import (
+    TETO_DO_TIQUE_S, _guardar_o_lado_do_jogo, _tique as _tique_v28,
+)
+from tests.unit.apoio_dois_vpads_nunca_tem_o_mesmo_mac import (
+    KernelDoHidPlaystation, kernel_de_mentira, mac_no_report,
+)
 from hefesto_dualsense4unix.core.physical_report_reader import REPOUSO_DO_MUDO_S
-from hefesto_dualsense4unix.daemon.subsystems.gamepad import o_pad_da_peca_muda_repousa
-from hefesto_dualsense4unix.integrations import uhid_gamepad as uhid
-from tests.unit.apoio_o_reinicio_com_o_jogo_aberto_nasce_no_modo_do_jogo import APPID
-from tests.unit.apoio_o_reinicio_com_o_jogo_aberto_nasce_no_modo_do_jogo import DO_USUARIO
-from tests.unit.apoio_o_reinicio_com_o_jogo_aberto_nasce_no_modo_do_jogo import FREESTYLE
-from tests.unit.apoio_o_reinicio_com_o_jogo_aberto_nasce_no_modo_do_jogo import JOGO
-from tests.unit.apoio_o_reinicio_com_o_jogo_aberto_nasce_no_modo_do_jogo import _config
+from tests.unit.apoio_o_reinicio_com_o_jogo_aberto_nasce_no_modo_do_jogo import (
+    APPID, DO_USUARIO, FREESTYLE, JOGO, _config,
+)
 from tests.unit.apoio_o_reinicio_com_o_jogo_aberto_nasce_no_modo_do_jogo import _lar  # noqa: F401
 import ast
-from hefesto_dualsense4unix.integrations import a_acl_do_login
-from hefesto_dualsense4unix.integrations.a_acl_do_login import esperar_a_acl_do_login
-from hefesto_dualsense4unix.integrations.a_acl_do_login import olhar_a_frente
-from hefesto_dualsense4unix.integrations.uhid_gamepad import esperar_as_descidas
-from hefesto_dualsense4unix.integrations.uhid_gamepad import parar_fora_do_tique
-from tests.unit.apoio_dois_vpads_nunca_tem_o_mesmo_mac import kernel_de_mentira
-from tests.unit.apoio_o_buraco_de_quem_saiu_se_fecha_no_jogo import MesaHonesta
-from tests.unit.apoio_o_buraco_de_quem_saiu_se_fecha_no_jogo import _o_prazo_passa_e_o_usuario_renumera
-from tests.unit.apoio_o_buraco_de_quem_saiu_se_fecha_no_jogo import montar_honesto
-from tests.unit.apoio_o_jogo_espera_a_carta_do_lugar_guardado import MATRIZ
+from hefesto_dualsense4unix.integrations.a_acl_do_login import (
+    esperar_a_acl_do_login, olhar_a_frente,
+)
+from tests.unit.apoio_o_buraco_de_quem_saiu_se_fecha_no_jogo import (
+    MesaHonesta, _o_prazo_passa_e_o_usuario_renumera, montar_honesto,
+)
 import array
 import fcntl
-from hefesto_dualsense4unix.utils import sd_notify
 import stat
-from hefesto_dualsense4unix.broker import hidraw_broker as hb
-from hefesto_dualsense4unix.daemon.subsystems.coop import player_led_pattern as player_led_pattern_v39
-from hefesto_dualsense4unix.integrations.uhid_gamepad import HID_MAX_DESCRIPTOR_SIZE
-from hefesto_dualsense4unix.integrations.uhid_gamepad import UHID_GET_REPORT
-from hefesto_dualsense4unix.integrations.uhid_gamepad import UHID_GET_REPORT_REPLY
-from hefesto_dualsense4unix.integrations.uhid_gamepad import UHID_OUTPUT
-from hefesto_dualsense4unix.integrations.uhid_gamepad import UHID_SET_REPORT
-from hefesto_dualsense4unix.integrations.uhid_gamepad import UHID_SET_REPORT_REPLY
-from hefesto_dualsense4unix.integrations.uhid_gamepad import UHID_START
-from hefesto_dualsense4unix.integrations.uhid_gamepad import player_mac
 from tests.unit.uhid_de_mentira import trocar_o_os_do_uhid
-from hefesto_dualsense4unix.daemon.subsystems.gamepad import controller_allows_uhid
-from hefesto_dualsense4unix.daemon.subsystems.gamepad import start_gamepad_emulation
 
 
 _P1, _P2, _P3, _P4 = (
@@ -316,7 +217,7 @@ def _registro_limpo() -> Iterator[None]:
     REGISTRO.limpar()
 
 
-def _inclinado(graus_para_a_frente: float = 0.0, graus_para_a_direita: float = 0.0) -> tuple[
+def _inclinado(graus_para_a_frente = 0.0, graus_para_a_direita = 0.0) -> tuple[
     float, float, float
 ]:
     import math
@@ -455,7 +356,7 @@ class TestORoteador:
 
 @pytest.mark.usefixtures("_registro_limpo")
 class TestOReportDoUhid:
-    def _janela(self) -> bytes:
+    def _janela(self):
         janela = bytearray(range(1, TAMANHO_DA_JANELA + 1))
         for contato in CONTATOS_DO_TOQUE:
             janela[contato] = 0x05
@@ -483,46 +384,46 @@ class TestOReportDoUhid:
 
 
 class _Relogio:
-    def __init__(self) -> None:
+    def __init__(self):
         self.agora = 100.0
 
-    def __call__(self) -> float:
+    def __call__(self):
         return self.agora
 
 
 class _LeitorDeMovimento:
-    def __init__(self, acel: tuple[float, float, float] = _DEITADO) -> None:
+    def __init__(self, acel: tuple[float, float, float] = _DEITADO):
         self.acel = acel
         self.giro = (0.0, 0.0, 0.0)
 
-    def start(self) -> bool:
+    def start(self):
         return True
 
-    def stop(self) -> None:
+    def stop(self):
         pass
 
-    def snapshot(self) -> Any:
+    def snapshot(self):
         return SimpleNamespace(x=self.giro[0], y=self.giro[1], z=self.giro[2])
 
     def consume_angulo(self) -> tuple[tuple[float, float, float], float]:
         x, y, z = self.giro
         return (x * 0.01, y * 0.01, z * 0.01), 0.01
 
-    def accel_snapshot(self) -> Any:
+    def accel_snapshot(self):
         return SimpleNamespace(x=self.acel[0], y=self.acel[1], z=self.acel[2])
 
 
 class _LeitorDoToque:
-    def __init__(self) -> None:
+    def __init__(self):
         self.estado = _toque()
         self.clique = False
         self.grab_state = "off"
         self.grabs: list[bool] = []
 
-    def start(self) -> bool:
+    def start(self):
         return True
 
-    def stop(self) -> None:
+    def stop(self):
         pass
 
     def touch_state(self) -> TouchState:
@@ -531,7 +432,7 @@ class _LeitorDoToque:
     def regions_pressed(self) -> frozenset[str]:
         return frozenset({"touchpad_middle_press"}) if self.clique else frozenset()
 
-    def set_grab(self, querido: bool) -> bool:
+    def set_grab(self, querido):
         self.grabs.append(querido)
         self.grab_state = "held" if querido else "off"
         return True
@@ -621,32 +522,32 @@ class _EC:
 class _NoGravado:
     criados: ClassVar[list[_NoGravado]] = []
 
-    def __init__(self, events: dict[int, list[Any]], **kwargs: Any) -> None:
+    def __init__(self, events: dict[int, list[Any]], **kwargs):
         self.events = events
         self.kwargs = kwargs
         self.fd = -1
         self.escritas: list[tuple[int, int, int]] = []
         type(self).criados.append(self)
 
-    def write(self, etype: int, code: int, value: int) -> None:
+    def write(self, etype, code, value):
         self.escritas.append((etype, code, value))
 
-    def syn(self) -> None:
+    def syn(self):
         return
 
-    def close(self) -> None:
+    def close(self):
         return
 
-    def read_one(self) -> None:
+    def read_one(self):
         return None
 
-    def ultimo(self, etype: int, code: int) -> int | None:
+    def ultimo(self, etype, code) -> int | None:
         valores = [v for t, c, v in self.escritas if t == etype and c == code]
         return valores[-1] if valores else None
 
 
 @pytest.fixture
-def _evdev_que_grava(monkeypatch: pytest.MonkeyPatch) -> None:
+def _evdev_que_grava(monkeypatch: pytest.MonkeyPatch):
     _NoGravado.criados = []
     mod = types.ModuleType("evdev")
     mod.UInput = _NoGravado  # type: ignore[attr-defined]
@@ -681,24 +582,24 @@ def _estado() -> ControllerState:
 
 
 class _CursorDeMentira:
-    def __init__(self) -> None:
+    def __init__(self):
         self.movimentos: list[tuple[float, float]] = []
         self.cliques: list[tuple[str, bool]] = []
         self.parado = False
 
-    def definir_ajuste(self, ajuste: Any, epoca: int = 0) -> None:
+    def definir_ajuste(self, ajuste, epoca = 0):
         pass
 
-    def ajudar(self, peca: str, botoes: Any, l2: int, r2: int) -> None:
+    def ajudar(self, peca, botoes, l2, r2):
         pass
 
-    def mover(self, px: float, py: float, peca: str | None = None) -> None:
+    def mover(self, px, py, peca: str | None = None):
         self.movimentos.append((px, py))
 
-    def clicar(self, peca: str, apertado: bool) -> None:
+    def clicar(self, peca, apertado):
         self.cliques.append((peca, apertado))
 
-    def stop(self) -> None:
+    def stop(self):
         self.parado = True
 
 
@@ -809,22 +710,22 @@ class TestOP1NoModoXbox:
 
 
 class _VpadDoJogador:
-    def __init__(self) -> None:
+    def __init__(self):
         self.analog: list[dict[str, int]] = []
         self.buttons: list[frozenset[str]] = []
 
-    def forward_analog(self, **kw: int) -> None:
+    def forward_analog(self, **kw):
         self.analog.append(kw)
 
-    def forward_buttons(self, pressed: frozenset[str]) -> None:
+    def forward_buttons(self, pressed: frozenset[str]):
         self.buttons.append(pressed)
 
 
 class _LeitorDoJogador:
-    def __init__(self) -> None:
+    def __init__(self):
         self.grab_state = "held"
 
-    def snapshot(self) -> Any:
+    def snapshot(self):
         return SimpleNamespace(
             buttons_pressed=frozenset(), l2_raw=0, r2_raw=0, lx=128, ly=128, rx=128, ry=128
         )
@@ -833,7 +734,7 @@ class _LeitorDoJogador:
 def _mesa_dos_secundarios(
     monkeypatch: pytest.MonkeyPatch,
     arranjo: rot.ArranjoDeMovimento,
-    hub: Any,
+    hub,
 ) -> dict[str, _VpadDoJogador]:
     from hefesto_dualsense4unix.daemon.subsystems import coop as co
     from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager, _SecondaryPlayer
@@ -868,7 +769,7 @@ class TestOsJogadores2a4:
         dedos = {_P2: _toque(_DEDO_NO_CIMA), _P3: _toque(), _P4: _toque(_DEDO_NO_L1)}
 
         class _HubDosToques:
-            def toque_da_peca(self, uniq: str) -> Any:
+            def toque_da_peca(self, uniq):
                 return dedos[uniq], False
 
         vpads = _mesa_dos_secundarios(
@@ -883,16 +784,16 @@ class TestOsJogadores2a4:
 def test_o_l2_da_zona_liga_a_mira_de_quem_nao_alcanca_o_l2(monkeypatch):
 
     class _Hub:
-        def velocidade_do_movimento(self, uniq: str) -> Any:
+        def velocidade_do_movimento(self, uniq):
             return (0.0, 150.0, 0.0)
 
-        def aceleracao_do_movimento(self, uniq: str) -> Any:
+        def aceleracao_do_movimento(self, uniq):
             return (0.0, 1.0, 0.0)
 
-        def angulo_do_movimento(self, uniq: str) -> Any:
+        def angulo_do_movimento(self, uniq):
             return ((0.0, 1.5, 0.0), 0.01)
 
-        def toque_da_peca(self, uniq: str) -> Any:
+        def toque_da_peca(self, uniq):
             return _toque(_DEDO_NO_L2), False
 
     monkeypatch.setattr(gp, "_reconciliar_launch", lambda d: None)
@@ -924,17 +825,17 @@ def test_na_navegacao_o_toque_e_o_do_computador(monkeypatch):
     perguntas: list[str] = []
 
     class _Hub:
-        def velocidade_do_movimento(self, uniq: str) -> Any:
+        def velocidade_do_movimento(self, uniq):
             return (0.0, 0.0, 0.0)
 
-        def angulo_do_movimento(self, uniq: str) -> Any:
+        def angulo_do_movimento(self, uniq):
             return ((0.0, 0.0, 0.0), 0.01)
 
-        def aceleracao_do_movimento(self, uniq: str) -> Any:
+        def aceleracao_do_movimento(self, uniq):
             perguntas.append("aceleracao")
             return _inclinado(0.0, 40.0)
 
-        def toque_da_peca(self, uniq: str) -> Any:
+        def toque_da_peca(self, uniq):
             perguntas.append("toque")
             return _toque(_DEDO_NO_CIMA), False
 
@@ -959,7 +860,7 @@ def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     alvo = tmp_path / "profiles"
     alvo.mkdir()
 
-    def _dir(ensure: bool = False) -> Path:
+    def _dir(ensure = False) -> Path:
         if ensure:
             alvo.mkdir(parents=True, exist_ok=True)
         return alvo
@@ -978,7 +879,7 @@ def _servidor(tmp_path: Path) -> IpcServer:
     return servidor
 
 
-def _mira_set(servidor: IpcServer, **params: Any) -> dict[str, Any]:
+def _mira_set(servidor: IpcServer, **params) -> dict[str, Any]:
     return asyncio.run(servidor._handlers["mira.set"](params))
 
 
@@ -1038,19 +939,19 @@ def test_um_perfil_com_o_toque_por_peca_chega_ao_tique():
 
 
 class _DispositivoDeMentira:
-    def __init__(self, eventos: list[Any], name: str = "") -> None:
+    def __init__(self, eventos: list[Any], name = ""):
         self.eventos_declarados = eventos
         self.name = name
         self.emitidos: list[tuple[Any, int]] = []
         self.destruido = False
 
-    def emit(self, evento: Any, valor: int, syn: bool = True) -> None:
+    def emit(self, evento, valor, syn = True):
         self.emitidos.append((evento, valor))
 
-    def syn(self) -> None:
+    def syn(self):
         return
 
-    def destroy(self) -> None:
+    def destroy(self):
         self.destruido = True
 
 
@@ -1093,7 +994,7 @@ class TestOCursorDoToque:
 
 
 def _daemon_do_cursor(
-    store: Any, hub: Any, cursor: Any, gamepad_device: Any = None
+    store, hub, cursor, gamepad_device = None
 ) -> SimpleNamespace:
     daemon = SimpleNamespace(
         _ipc_server=SimpleNamespace(_garantir_sensor_hub=lambda: hub), store=store,
@@ -1106,21 +1007,21 @@ def _daemon_do_cursor(
 
 @pytest.mark.usefixtures("_registro_limpo")
 class TestOCliqueNaoPrende:
-    def _cursor(self) -> Any:
+    def _cursor(self):
         from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque
 
         cursor = CursorDoToque()
         assert cursor.start()
         return cursor
 
-    def _botao(self, cursor: Any) -> list[int]:
+    def _botao(self, cursor) -> list[int]:
         return [v for e, v in cursor._device.emitidos if e == "BTN_LEFT"]
 
     def test_o_leitor_que_some_solta_o_clique(self, _uinput_que_grava):
         leituras: list[Any] = [(_toque((500, 500)), True), None]
 
         class _Hub:
-            def toque_da_peca(self, uniq: str) -> Any:
+            def toque_da_peca(self, uniq):
                 return leituras.pop(0)
 
         store = SimpleNamespace()
@@ -1134,7 +1035,7 @@ class TestOCliqueNaoPrende:
 
     def test_a_peca_que_sai_do_cursor_solta_o_clique(self, _uinput_que_grava):
         class _Hub:
-            def toque_da_peca(self, uniq: str) -> Any:
+            def toque_da_peca(self, uniq):
                 return _toque((500, 500)), True
 
         store = SimpleNamespace()
@@ -1164,7 +1065,7 @@ class TestOCliqueNaoPrende:
         monkeypatch.setattr(gp, "primary_identity", lambda d: _P1)
 
         class _Hub:
-            def toque_da_peca(self, uniq: str) -> Any:
+            def toque_da_peca(self, uniq):
                 return _toque(), False
 
         conferidos: list[str] = []
@@ -1208,20 +1109,20 @@ PAR_DO_PRO = (0x057E, 0x2009)
 
 
 class _DevComFF:
-    def __init__(self) -> None:
+    def __init__(self):
         self.enviados: list[Any] = []
         self.escritos: list[tuple[int, int, int]] = []
 
-    def upload_effect(self, efeito: Any) -> int:
+    def upload_effect(self, efeito):
         self.enviados.append(efeito)
         return 7
 
-    def write(self, tipo: int, codigo: int, valor: int) -> None:
+    def write(self, tipo, codigo, valor):
         self.escritos.append((tipo, codigo, valor))
 
 
 class _Leitor:
-    def __init__(self, device_path: Any = None, target_uniq: str | None = None) -> None:
+    def __init__(self, device_path = None, target_uniq: str | None = None):
         self.device_path = device_path
         self.target_uniq = target_uniq
         self.grab_state = "off"
@@ -1230,72 +1131,72 @@ class _Leitor:
             lx=128, ly=128, rx=128, ry=128, l2_raw=0, r2_raw=0, buttons_pressed=frozenset()
         )
 
-    def start(self) -> bool:
+    def start(self):
         return True
 
-    def set_grab(self, grab: bool) -> bool:
+    def set_grab(self, grab):
         self.grab_state = "held" if grab else "off"
         return True
 
-    def stop(self) -> None:
+    def stop(self):
         return None
 
-    def snapshot(self) -> Any:
+    def snapshot(self):
         return self.snap
 
 
 class _Vpad:
-    def __init__(self, identidade: str, rumble_sink: Any = None) -> None:
+    def __init__(self, identidade, rumble_sink = None):
         self.identidade = identidade
         self.flavor = "dualsense"
         self.rumble_sink = rumble_sink
         self.botoes: list[frozenset[str]] = []
 
-    def stop(self) -> None:
+    def stop(self):
         return None
 
-    def forward_analog(self, **_kw: int) -> None:
+    def forward_analog(self, **_kw):
         return None
 
-    def forward_buttons(self, pressed: frozenset[str]) -> None:
+    def forward_buttons(self, pressed: frozenset[str]):
         self.botoes.append(frozenset(pressed))
 
-    def pump_ff(self) -> None:
+    def pump_ff(self):
         return None
 
 
 class _Broker:
-    def __init__(self, aceita: bool = True) -> None:
+    def __init__(self, aceita = True):
         self.aceita = aceita
         self.escondidos = []
         self.devolvidos: list[str] = []
 
-    def hide(self, node: str) -> bool:
+    def hide(self, node):
         self.escondidos.append(node)
         return self.aceita
 
-    def restore(self, node: str) -> bool:
+    def restore(self, node):
         self.devolvidos.append(node)
         return True
 
 
 class _Ponte(gamepad_mod.PonteDosAcionadores):
 
-    def __init__(self, por_controle: dict[str, frozenset[str]]) -> None:
+    def __init__(self, por_controle: dict[str, frozenset[str]]):
         super().__init__(abrir=lambda _evento: None)
         self.por_controle = por_controle
 
-    def andar(self, *_a: Any) -> None:
+    def andar(self, *_a):
         return None
 
-    def retrato(self, controle: object, papel: str, pad: Any = None,
-                pronto_em: Any = None) -> tuple[frozenset[str], bool]:
+    def retrato(self, controle, papel, pad = None,
+                pronto_em = None) -> tuple[frozenset[str], bool]:
         botoes = self.por_controle.get(str(controle), frozenset())
         self._retratos[(gamepad_mod._chave_do(controle), papel)] = botoes
         return botoes, False
 
 
-def _descoberto(identidade: str, vid: str, pid: str, nome: str, no: str, hidraw: str | None):
+def _descoberto(identidade, vid, pid, nome, no, hidraw: str | None):
     return GamepadDescoberto(
         especie=ESPECIE_EXTERNAL,
         identidade=identidade,
@@ -1327,7 +1228,7 @@ def mesa_v2(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         lambda: {PRO: (NO_DO_PRO, HIDRAW_DO_PRO, PAR_DO_PRO)},
     )
 
-    def _nasce(_flavor: Any, *, identity: str | None = None, **kw: Any) -> _Vpad:
+    def _nasce(_flavor, *, identity: str | None = None, **kw) -> _Vpad:
         nascimentos.append(str(identity))
         return _Vpad(str(identity), kw.get("rumble_sink"))
 
@@ -1339,7 +1240,7 @@ def mesa_v2(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return nascimentos
 
 
-def _daemon(broker: _Broker) -> Any:
+def _daemon(broker: _Broker):
     return SimpleNamespace(
         config=SimpleNamespace(coop_enabled=True, gamepad_flavor="dualsense"),
         _gamepad_device=object(),
@@ -1475,7 +1376,7 @@ def _ignore(env: dict[str, str]) -> set[str]:
     return set(filter(None, env.get("SDL_GAMECONTROLLER_IGNORE_DEVICES", "").split(",")))
 
 
-def _env(mascara: str, externos: Any, *, native: bool = False, fisicos: int = 2) -> dict[str, str]:
+def _env(mascara, externos, *, native = False, fisicos = 2) -> dict[str, str]:
     from hefesto_dualsense4unix.daemon import launch_env as le
 
     modo = le.ModoAntecipado(
@@ -1555,15 +1456,15 @@ def test_o_pro_conta_como_fisico_e_o_par_vai_na_assinatura(mesa_v2):
 
 
 class _PadDoP1(_Vpad):
-    def __init__(self) -> None:
+    def __init__(self):
         super().__init__("p1")
         self.paradas = 0
         self.analogicos: list[dict[str, int]] = []
 
-    def stop(self) -> None:
+    def stop(self):
         self.paradas += 1
 
-    def forward_analog(self, **kw: int) -> None:
+    def forward_analog(self, **kw):
         self.analogicos.append(kw)
 
 
@@ -1789,12 +1690,12 @@ MAC_DO_EDGE = "aa:bb:cc:00:00:11"
 MAC_DO_ADAPTADOR = "aa:bb:cc:00:00:10"
 
 
-def _escrever(caminho: Path, texto: str) -> None:
+def _escrever(caminho: Path, texto):
     caminho.parent.mkdir(parents=True, exist_ok=True)
     caminho.write_text(texto, encoding="utf-8")
 
 
-def _uevent(hid_id: str, phys: str = "", uniq: str = "") -> str:
+def _uevent(hid_id, phys = "", uniq = ""):
     linhas = ["DRIVER=playstation", f"HID_ID={hid_id}"]
     if phys:
         linhas.append(f"HID_PHYS={phys}")
@@ -1803,7 +1704,7 @@ def _uevent(hid_id: str, phys: str = "", uniq: str = "") -> str:
     return "\n".join(linhas) + "\n"
 
 
-def _usb_device(raiz: Path, rel: str, *, serial: str, pid: str = "0df2") -> Path:
+def _usb_device(raiz: Path, rel, *, serial, pid = "0df2") -> Path:
     dev = raiz / rel
     _escrever(dev / "idVendor", "054c\n")
     _escrever(dev / "idProduct", f"{pid}\n")
@@ -1815,7 +1716,7 @@ def _usb_device(raiz: Path, rel: str, *, serial: str, pid: str = "0df2") -> Path
 
 
 class MesaV3:
-    def __init__(self, raiz: Path) -> None:
+    def __init__(self, raiz: Path):
         self.raiz = raiz
         sys = raiz / "sys"
         self.sys = sys
@@ -1880,7 +1781,7 @@ def _campos(hid: Path) -> dict[str, str]:
     return pad_usb.campos_do_uevent((hid / "uevent").read_text(encoding="utf-8"))
 
 
-def _pergunta_ao_dono(hid: Path, **troca: str) -> bool:
+def _pergunta_ao_dono(hid: Path, **troca):
     campos = _campos(hid) | troca
     return pad_usb.e_pad_nosso(
         str(hid),
@@ -1890,7 +1791,7 @@ def _pergunta_ao_dono(hid: Path, **troca: str) -> bool:
     )
 
 
-def _pergunta_ao_broker(hid: Path, **troca: str) -> bool:
+def _pergunta_ao_broker(hid: Path, **troca):
     campos = _campos(hid) | troca
     bus = pad_usb.bus_do_hid_id(campos.get("HID_ID", ""))
     assert bus is not None
@@ -1952,7 +1853,7 @@ class TestOsSeisLugaresPerguntamAoDono:
         attrs = {str(link): {"uniq": uniq, "phys": phys} for link, uniq, phys in entradas.values()}
         realpath = os.path.realpath
 
-        def _real(caminho: str) -> str:
+        def _real(caminho):
             if caminho.startswith("/sys/class/input/"):
                 return str(entradas[caminho.split("/")[4]][0])
             return realpath(caminho)
@@ -1987,8 +1888,8 @@ _ATTRS_DO_GRUPO = {
 
 
 class KernelDeMentira:
-    def __init__(self, raiz: Path, *, udcs: int = 4, sem: frozenset[str] = frozenset(),
-                 hs_ocupadas: int = 0) -> None:
+    def __init__(self, raiz: Path, *, udcs = 4, sem: frozenset[str] = frozenset(),
+                 hs_ocupadas = 0):
         self.raiz = raiz
         self.sem = sem
         self.raizes = broker.RaizesDoPad(
@@ -2023,7 +1924,7 @@ class KernelDeMentira:
         self.concedidos: list[tuple[str, int]] = []
         self.padrao: set[str] = set()
 
-    def povoar(self, grupo: str) -> None:
+    def povoar(self, grupo):
         nome = os.path.basename(grupo)
         if os.path.dirname(grupo) == self.raizes.configfs:
             nome = "gadget"
@@ -2045,7 +1946,7 @@ class KernelDeMentira:
             no.write_text("", encoding="utf-8")
             self.rdev[str(no)] = os.makedev(240, menor)
 
-    def remover(self, caminho: str) -> None:
+    def remover(self, caminho):
         if caminho in self.padrao:
             raise OSError(1, "grupo padrão do configfs não se remove sozinho", caminho)
         padroes = []
@@ -2075,17 +1976,17 @@ class KernelDeMentira:
             ),
         )
 
-    def estado(self, **kw: object) -> broker.BrokerState:
+    def estado(self, **kw) -> broker.BrokerState:
         return broker.BrokerState(allowed_uid=1000, pad_ops=self.ops(), log=lambda *_a, **_k: None)
 
-    def gadget(self, nome: str) -> Path:
+    def gadget(self, nome) -> Path:
         return Path(self.raizes.configfs) / nome
 
-    def lido(self, caminho: Path) -> str:
+    def lido(self, caminho: Path):
         return caminho.read_text(encoding="utf-8").strip()
 
 
-def _descritor() -> bytes:
+def _descritor():
     from hefesto_dualsense4unix.integrations.uhid_blueprint import CANONICAL_DESCRIPTOR_USB
 
     return CANONICAL_DESCRIPTOR_USB
@@ -2094,8 +1995,8 @@ def _descritor() -> bytes:
 PAR_DO_PAD = (0x054C, 0x0CE6)
 
 
-def _pedido(serial: str = SERIAL_DO_PAD, descritor: bytes | None = None,
-            par: tuple[int, int] = PAR_DO_PAD) -> bytes:
+def _pedido(serial = SERIAL_DO_PAD, descritor: bytes | None = None,
+            par: tuple[int, int] = PAR_DO_PAD):
     import json
 
     corpo = {
@@ -2108,7 +2009,7 @@ def _pedido(serial: str = SERIAL_DO_PAD, descritor: bytes | None = None,
     return json.dumps(corpo).encode()
 
 
-def _serial(n: int) -> str:
+def _serial(n):
     return f"hefesto-pad-02fe008a00{n:02x}"
 
 
@@ -2331,7 +2232,7 @@ class TestOClienteRecebeOPadPeloSocket:
         assert os.listdir(kernel.raizes.configfs) == []
 
 
-def fcntl_acesso(fd: int) -> int:
+def fcntl_acesso(fd):
     import fcntl
 
     return fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE
@@ -2339,15 +2240,15 @@ def fcntl_acesso(fd: int) -> int:
 
 
 
-def _aparelho(numero: int) -> str:
+def _aparelho(numero):
     return f"aa:bb:cc:00:00:1{numero}"
 
 
-def _interface(porta: int) -> str:
+def _interface(porta):
     return f"/devices/platform/vhci_hcd.0/usb3/3-{porta}/3-{porta}:1.0"
 
 
-def _o_no_do_serial(serial: str) -> tuple[str, str]:
+def _o_no_do_serial(serial) -> tuple[str, str]:
     porta = int(serial.removeprefix(pad_usb.SERIAL_PREFIXO).split("-")[0])
     return f"hidraw{porta}", _interface(porta)
 
@@ -2699,7 +2600,7 @@ def _sysfs_do_aparelho(raiz: Path) -> tuple[Path, Path]:
     return hidraw, entrada
 
 
-def _hidraw(raiz: Path, classe: Path, nome: str, devpath: str, uniq: str) -> None:
+def _hidraw(raiz: Path, classe: Path, nome, devpath, uniq):
     hid = raiz / devpath
     hid.mkdir(parents=True)
     _escrever(hid / "uevent", _uevent("0005:0000054C:00000CE6", uniq=uniq))
@@ -2708,7 +2609,7 @@ def _hidraw(raiz: Path, classe: Path, nome: str, devpath: str, uniq: str) -> Non
 
 
 class TestOAparelhoPresente:
-    def _pergunta(self, identidade: str, hidraw: Path, entrada: Path) -> bool:
+    def _pergunta(self, identidade, hidraw: Path, entrada: Path):
         return pad_usb.aparelho_presente(
             identidade, raiz_class_hidraw=str(hidraw), raiz_class_input=str(entrada)
         )
@@ -2776,7 +2677,7 @@ class TestOGetReportEOHidrawDoGadget:
         classe.mkdir(parents=True)
         series = {}
 
-        def aparelho(nome: str, usb_device: Path, serial: str) -> None:
+        def aparelho(nome, usb_device: Path, serial):
             hid = usb_device / f"{usb_device.name}:1.0" / "0003:054C:0CE6.0001"
             hid.mkdir(parents=True)
             (classe / nome).mkdir()
@@ -2789,7 +2690,7 @@ class TestOGetReportEOHidrawDoGadget:
         fisico = sys_ / "devices" / "pci0000:00" / "usb1"
         aparelho("hidraw1", fisico / "1-4", "hefesto-pad-02fe00800002")
 
-        def ler(caminho: str) -> str:
+        def ler(caminho):
             return series.get(caminho, "")
 
         achado = pad_usb.hidraw_do_gadget(
@@ -2803,7 +2704,7 @@ class TestOGetReportEOHidrawDoGadget:
 
 
 def _usb_da_mesa(
-    sysfs: Path, pai: str, nome: str, *, vid: str, pid: str, dev: str, serial: str = ""
+    sysfs: Path, pai, nome, *, vid, pid, dev, serial = ""
 ) -> Path:
     raiz = sysfs / pai / nome
     (raiz / f"{nome}:1.0").mkdir(parents=True)
@@ -2895,7 +2796,7 @@ def test_o_alto_falante_ancora_o_no_do_aparelho_no_gadget_dele(monkeypatch, tmp_
     assert [(c.bus, c.dev) for c in do_gadget] == [(5, 2)]
 
 
-def _pelo_vhci(serial: str | None) -> Any:
+def _pelo_vhci(serial: str | None):
     from tests.unit.apoio_o_fisico_nasce_escondido_em_qualquer_maquina import Aparelho, Elo
 
     hid = "0003:054C:0CE6.0010"
@@ -2916,7 +2817,7 @@ def _pelo_vhci(serial: str | None) -> Any:
 
 @pytest.mark.parametrize("maquina", ["as-duas", "nenhuma", "so-game-devices-udev", "arch-so-steam"])
 class TestARegra73AbreOPadEmUsb:
-    def _rodar(self, tmp_path: Path, maquina: str, ap: Any) -> Any:
+    def _rodar(self, tmp_path: Path, maquina, ap):
         from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
 
         raiz = udev.montar(tmp_path, terceiros=udev.TERCEIROS_POR_MAQUINA[maquina])
@@ -2954,7 +2855,7 @@ def _modulos(tmp_path: Path, carregados: tuple[str, ...]) -> tuple[Path, Path]:
     return raiz, lib
 
 
-def _doctor_do_pad(tmp_path: Path, raiz: Path, lib: Path) -> str:
+def _doctor_do_pad(tmp_path: Path, raiz: Path, lib: Path):
     import subprocess
     import sys
 
@@ -3025,7 +2926,7 @@ def test_a_pergunta_do_jogo_aberto_fica_fora_do_fio_do_aperto(ensaio, monkeypatc
 
     fios: list[int] = []
 
-    def jogo_aberto() -> bool:
+    def jogo_aberto():
         fios.append(threading.get_ident())
         return True
 
@@ -3054,7 +2955,7 @@ def test_a_parada_fora_do_tique_pergunta_pelo_jogo_fora_do_fio_de_quem_chama(
     resposta = [jogo]
     solta = threading.Event()
 
-    def jogo_aberto() -> bool:
+    def jogo_aberto():
         fios.append(threading.get_ident())
         solta.wait(2.0)
         return resposta[0]
@@ -3098,7 +2999,7 @@ def test_a_parada_fora_do_tique_pergunta_pelo_jogo_fora_do_fio_de_quem_chama(
 
 
 def _o_pad_herdado(
-    ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch, jogador: int, relogio: list[float]
+    ensaio: EnsaioDoGadget, monkeypatch: pytest.MonkeyPatch, jogador, relogio: list[float]
 ) -> tuple[Any, int, Any]:
     import socket
 
@@ -3125,7 +3026,7 @@ def test_o_pad_herdado_no_uhid_volta_ao_usb_so_quando_o_jogo_fecha(ensaio, monke
     ensaio.jogo_aberto = True
     pad, herdado, kernel = _o_pad_herdado(ensaio, monkeypatch, jogador, relogio)
 
-    def bombear() -> None:
+    def bombear():
         relogio[0] += ensaio.ug._GADGET_VARRE_S + 0.1
         pad.pump_ff()
         assert ensaio.esperar(
@@ -3194,7 +3095,7 @@ def test_o_pad_recusado_de_passagem_pelo_broker_volta_ao_usb_e_o_recusado_de_vez
     tentativas: list[float] = []
     do_ensaio = ensaio.ug.PEDIR_O_PAD_USB
 
-    def pedir(serial: str, descritor: bytes, identidade: str, par: tuple[int, int]) -> Any:
+    def pedir(serial, descritor, identidade, par: tuple[int, int]):
         tentativas.append(relogio[0])
         if len(tentativas) <= 3:
             ensaio.ug._RECUSAS_DO_BROKER[serial] = recusa
@@ -3259,7 +3160,7 @@ TECLA_1 = ecodes.KEY_ENTER
 PEDAL = ecodes.KEY_SPACE
 
 
-def _handle(transporte: ConnectionType) -> Any:
+def _handle(transporte: ConnectionType):
     inst = bp._PinnedPyDualSense.__new__(bp._PinnedPyDualSense)
     inst.leftMotor = 0
     inst.rightMotor = 0
@@ -3279,25 +3180,25 @@ def _handle(transporte: ConnectionType) -> Any:
 
 
 class _No:
-    def __init__(self) -> None:
+    def __init__(self):
         self.teclas: set[int] = set()
         self.l2: int | None = None
 
-    def write(self, tipo: int, codigo: int, valor: int) -> None:
+    def write(self, tipo, codigo, valor):
         if tipo == ecodes.EV_KEY:
             (self.teclas.add if valor else self.teclas.discard)(codigo)
         elif tipo == ecodes.EV_ABS and codigo == ecodes.ABS_Z:
             self.l2 = valor
 
-    def syn(self) -> None:
+    def syn(self):
         pass
 
 
-def _botao_do_pad(pad: UinputGamepad, nome: str) -> str:
+def _botao_do_pad(pad: UinputGamepad, nome):
     return str(BOTOES_POR_FLAVOR.get(pad.mascara_no_jogo, BUTTON_TO_UINPUT)[nome])
 
 
-def _pad_v4(mascara: str) -> tuple[UinputGamepad, _No]:
+def _pad_v4(mascara) -> tuple[UinputGamepad, _No]:
     no = _No()
     pad = UinputGamepad(flavor=mascara)
     pad._device = no
@@ -3308,24 +3209,24 @@ def _pad_v4(mascara: str) -> tuple[UinputGamepad, _No]:
 class _LeitorV4:
     grab_state = "held"
 
-    def snapshot(self) -> Any:
+    def snapshot(self):
         return SimpleNamespace(lx=128, ly=128, rx=128, ry=128, l2_raw=0, r2_raw=0,
                                buttons_pressed=frozenset())
 
 
 class _Acionador:
-    def __init__(self) -> None:
+    def __init__(self):
         self.fila: list[Any] = []
         self.preso = False
         self.fechado = False
         self.saiu = False
         self.fd, self._escreve = os.pipe()
 
-    def apertar(self, codigo: int, valor: int = 1) -> None:
+    def apertar(self, codigo, valor = 1):
         self.fila.append(SimpleNamespace(type=ecodes.EV_KEY, code=codigo, value=valor))
         os.write(self._escreve, b"!")
 
-    def read_one(self) -> Any:
+    def read_one(self):
         if self.saiu:
             raise OSError(19, "No such device")
         if not self.fila:
@@ -3333,13 +3234,13 @@ class _Acionador:
         os.read(self.fd, 1)
         return self.fila.pop(0)
 
-    def grab(self) -> None:
+    def grab(self):
         self.preso = True
 
-    def ungrab(self) -> None:
+    def ungrab(self):
         self.preso = False
 
-    def close(self) -> None:
+    def close(self):
         if not self.fechado:
             self.fechado = True
             os.close(self.fd)
@@ -3360,8 +3261,8 @@ def _sys_de_mentira(raiz: Path) -> Path:
 
 
 class _MesaV4:
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mascara: str,
-                 controle: str | None, teclas: dict[str, str] | None = None) -> None:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mascara,
+                 controle: str | None, teclas: dict[str, str] | None = None):
         monkeypatch.setattr(gp, "_reconciliar_launch", lambda d: None)
         monkeypatch.setattr(gp, "_avisar_troca_de_modo", lambda d: None)
         reader = EvdevReader(device_path=None)
@@ -3377,7 +3278,7 @@ class _MesaV4:
         self.em_jogo = False
         self.agora = 0.0
 
-        def abrir(evento: str) -> Any:
+        def abrir(evento):
             self.abertos.append(evento)
             return self.acionador
 
@@ -3405,7 +3306,7 @@ class _MesaV4:
                 identity=uniq, evdev_path=f"/dev/input/event{n + 10}",
                 reader=cast(Any, _LeitorV4()), player_index=n, vpad=self.pads[n - 1])
 
-    def tique(self) -> None:
+    def tique(self):
         estado = SimpleNamespace(raw_lx=128, raw_ly=128, raw_rx=128, raw_ry=128,
                                  l2_raw=0, r2_raw=0)
         gp.andar_os_acionadores(self.daemon)
@@ -3418,7 +3319,7 @@ class _MesaV4:
 
 
 @pytest.fixture
-def mesas() -> Any:
+def mesas():
     criadas: list[_MesaV4] = []
     yield criadas
     for a_mesa in criadas:
@@ -3577,7 +3478,7 @@ COLORWAYS = ("cosmic-red", "starlight-blue", "white", "galactic-purple")
 
 
 @pytest.fixture
-def a08() -> Any:
+def a08():
     from tests.conftest import exigir_gi_real
 
     exigir_gi_real("importa `interface.pacotes.a08_conexoes`, que carrega o GTK")
@@ -3589,7 +3490,7 @@ def a08() -> Any:
 
 
 class _PonteV4:
-    def __init__(self) -> None:
+    def __init__(self):
         self.chamadas: list[dict[str, Any]] = []
 
     def machine_declare(self, declaracao: dict[str, Any]) -> tuple[bool, str | None]:
@@ -3605,7 +3506,7 @@ def _declarado(teclas: dict[str, str] | None = None) -> MaquinaConfig:
         "controle": UNIQS_V4[1], "teclas": teclas or {str(TECLA_1): "cross", str(PEDAL): "l2"}}}})
 
 
-def _cena(a08: Any, monkeypatch: pytest.MonkeyPatch, declaracao: MaquinaConfig) -> dict[str, Any]:
+def _cena(a08, monkeypatch: pytest.MonkeyPatch, declaracao: MaquinaConfig) -> dict[str, Any]:
     ctx = SimpleNamespace(mesa=[{"uniq": MACS_V4[i], "nome": PLASTICOS[i], "cor": COLORWAYS[i]}
                                 for i in range(4)])
     cena = {"aparelhos": a08._os_acionadores_declarados(declaracao, [{"id": LUGAR}]),
@@ -3648,7 +3549,7 @@ def test_a_tecla_nova_chega_numa_thread_e_o_aparelho_nunca_fica_preso(a08, monke
     acionador = _Acionador()
     abertos: list[str] = []
 
-    def abrir(evento: str) -> _Acionador:
+    def abrir(evento) -> _Acionador:
         abertos.append(evento)
         acionador.apertar(PEDAL, 0)
         acionador.apertar(PEDAL, 1)
@@ -3681,7 +3582,7 @@ def test_o_aparelho_que_o_sistema_nao_deixa_ler_falha_o_clique_e_nao_fica_espera
     _cena(a08, monkeypatch, _declarado())
     monkeypatch.setattr(a08, "_RAIZ_DAS_ENTRADAS", str(_sys_de_mentira(tmp_path / "input")))
 
-    def recusar(evento: str) -> Any:
+    def recusar(evento):
         raise PermissionError(13, "Permission denied", f"/dev/input/{evento}")
 
     monkeypatch.setattr(a08, "_ABRIR_O_EVENTO", recusar)
@@ -3790,13 +3691,13 @@ def test_o_clique_no_botao_do_desenho_sai_do_ouvinte_do_piloto_com_a_tecla():
     janela.show_all()
     fila = [hefesto_vivo.BOOTSTRAP, _CLICAR_O_CIRCULO]
 
-    def seguinte() -> bool:
+    def seguinte():
         if not fila:
             GLib.timeout_add(300, lambda: (Gtk.main_quit(), False)[1])
             return False
         js = fila.pop(0)
 
-        def respondeu(v: Any, res: Any, _u: Any = None) -> None:
+        def respondeu(v, res, _u = None):
             try:
                 respostas.append(v.evaluate_javascript_finish(res).to_string())
             except Exception as erro:
@@ -3806,7 +3707,7 @@ def test_o_clique_no_botao_do_desenho_sai_do_ouvinte_do_piloto_com_a_tecla():
         view.evaluate_javascript(js, -1, None, None, None, respondeu, None)
         return False
 
-    def carregou(_v: Any, evento: Any) -> None:
+    def carregou(_v, evento):
         if evento == WebKit2.LoadEvent.FINISHED:
             seguinte()
 
@@ -3866,12 +3767,12 @@ class _EcV5:
     FF_GAIN = 0x60
 
 
-def _event(etype: int, code: int, value: int) -> SimpleNamespace:
+def _event(etype, code, value) -> SimpleNamespace:
     return SimpleNamespace(type=etype, code=code, value=value)
 
 
 def _rumble_effect(
-    effect_id: int, *, strong: int, weak: int, duration_ms: int = 0
+    effect_id, *, strong, weak, duration_ms = 0
 ) -> SimpleNamespace:
     return SimpleNamespace(
         type=_EcV5.FF_RUMBLE,
@@ -3884,7 +3785,7 @@ def _rumble_effect(
     )
 
 
-def _periodic_effect(effect_id: int, *, magnitude: int, duration_ms: int = 0) -> SimpleNamespace:
+def _periodic_effect(effect_id, *, magnitude, duration_ms = 0) -> SimpleNamespace:
     return SimpleNamespace(
         type=_EcV5.FF_PERIODIC,
         id=effect_id,
@@ -3900,7 +3801,7 @@ class _FakeUInput:
     instances: ClassVar[list[_FakeUInput]] = []
     fail_with_ff = False
 
-    def __init__(self, events: dict[int, list[Any]], **kwargs: Any) -> None:
+    def __init__(self, events: dict[int, list[Any]], **kwargs):
         if type(self).fail_with_ff and _EcV5.EV_FF in events:
             raise OSError("EV_FF não suportado (fake)")
         self.events = events
@@ -3914,50 +3815,50 @@ class _FakeUInput:
         self.erases_done: list[SimpleNamespace] = []
         type(self).instances.append(self)
 
-    def write(self, etype: int, code: int, value: int) -> None:
+    def write(self, etype, code, value):
         self.writes.append((etype, code, value))
 
-    def syn(self) -> None:
+    def syn(self):
         return
 
-    def close(self) -> None:
+    def close(self):
         self.closed = True
 
     def read_one(self) -> SimpleNamespace | None:
         return self.queue.popleft() if self.queue else None
 
-    def begin_upload(self, request_id: int) -> SimpleNamespace:
+    def begin_upload(self, request_id) -> SimpleNamespace:
         return SimpleNamespace(
             request_id=request_id, retval=-1, effect=self.pending_uploads[request_id]
         )
 
-    def end_upload(self, upload: SimpleNamespace) -> None:
+    def end_upload(self, upload: SimpleNamespace):
         self.uploads_done.append(upload)
 
-    def begin_erase(self, request_id: int) -> SimpleNamespace:
+    def begin_erase(self, request_id) -> SimpleNamespace:
         return SimpleNamespace(
             request_id=request_id, retval=-1, effect_id=self.pending_erases[request_id]
         )
 
-    def end_erase(self, erase: SimpleNamespace) -> None:
+    def end_erase(self, erase: SimpleNamespace):
         self.erases_done.append(erase)
 
 
-    def game_uploads(self, effect: SimpleNamespace, *, request_id: int) -> None:
+    def game_uploads(self, effect: SimpleNamespace, *, request_id):
         self.pending_uploads[request_id] = effect
         self.queue.append(_event(_EcV5.EV_UINPUT, _EcV5.UI_FF_UPLOAD, request_id))
 
-    def game_erases(self, effect_id: int, *, request_id: int) -> None:
+    def game_erases(self, effect_id, *, request_id):
         self.pending_erases[request_id] = effect_id
         self.queue.append(_event(_EcV5.EV_UINPUT, _EcV5.UI_FF_ERASE, request_id))
 
-    def game_plays(self, effect_id: int, *, repeats: int = 1) -> None:
+    def game_plays(self, effect_id, *, repeats = 1):
         self.queue.append(_event(_EcV5.EV_FF, effect_id, repeats))
 
-    def game_stops(self, effect_id: int) -> None:
+    def game_stops(self, effect_id):
         self.queue.append(_event(_EcV5.EV_FF, effect_id, 0))
 
-    def game_sets_gain(self, gain: int) -> None:
+    def game_sets_gain(self, gain):
         self.queue.append(_event(_EcV5.EV_FF, _EcV5.FF_GAIN, gain))
 
 
@@ -4137,7 +4038,7 @@ class TestVpadFF:
     def test_sink_que_lanca_nao_derruba_o_pump(self, monkeypatch):
         _install_fake_evdev(monkeypatch)
 
-        def _boom(_weak: int, _strong: int) -> None:
+        def _boom(_weak, _strong):
             raise RuntimeError("HID caiu")
 
         gp = UinputGamepad.for_flavor("dualsense", rumble_sink=_boom)
@@ -4168,7 +4069,7 @@ class TestVpadFF:
 
 
 class _FakeBackend:
-    def __init__(self, uniqs: tuple[str, ...] = (MAC_1, MAC_2)) -> None:
+    def __init__(self, uniqs: tuple[str, ...] = (MAC_1, MAC_2)):
         self._uniqs = list(uniqs)
         self._target: int | None = None
         self.rumbles: list[tuple[str | None, int, int]] = []
@@ -4183,23 +4084,23 @@ class _FakeBackend:
     def get_output_target_index(self) -> int | None:
         return self._target
 
-    def set_rumble_for(self, uniq: str, weak: int, strong: int) -> bool:
+    def set_rumble_for(self, uniq, weak, strong):
         if uniq not in self._uniqs:
             return False
         self.rumbles.append((uniq, weak, strong))
         return True
 
-    def set_rumble(self, weak: int, strong: int) -> None:
+    def set_rumble(self, weak, strong):
         self.rumbles.append((None, weak, strong))
 
 
 def _make_daemon(
     *,
-    policy: str = "balanceado",
+    policy = "balanceado",
     rumble_active: tuple[int, int] | None = None,
-    battery: int = 80,
+    battery = 80,
     controller: Any | None = None,
-) -> Any:
+):
     ctrl_state = SimpleNamespace(battery_pct=battery)
     return SimpleNamespace(
         config=SimpleNamespace(
@@ -4301,11 +4202,11 @@ def daemon() -> Daemon:
 
 
 class _VpadV6:
-    def __init__(self, flavor: str) -> None:
+    def __init__(self, flavor):
         self.flavor = flavor
         self.backend = "uhid"
 
-    def stop(self) -> None:  # pragma: no cover
+    def stop(self):  # pragma: no cover
         return
 
 
@@ -4327,7 +4228,7 @@ def _perfil_de_jogo(flavor: str | None) -> Profile:
 def _vpad_obedece(daemon: Daemon, monkeypatch: pytest.MonkeyPatch) -> list[str | None]:
     pedidos: list[str | None] = []
 
-    def _desfecho(enabled: bool, flavor: str | None = None, *, origin: str = "manual") -> str:
+    def _desfecho(enabled, flavor: str | None = None, *, origin = "manual"):
         pedidos.append(flavor)
         daemon.config.gamepad_emulation_enabled = enabled
         if not enabled:
@@ -4342,9 +4243,9 @@ def _vpad_obedece(daemon: Daemon, monkeypatch: pytest.MonkeyPatch) -> list[str |
     return pedidos
 
 
-def _vpad_desobedece(daemon: Daemon, monkeypatch: pytest.MonkeyPatch, *, desfecho: str) -> None:
+def _vpad_desobedece(daemon: Daemon, monkeypatch: pytest.MonkeyPatch, *, desfecho):
 
-    def _fixo(enabled: bool, flavor: str | None = None, *, origin: str = "manual") -> str:
+    def _fixo(enabled, flavor: str | None = None, *, origin = "manual"):
         return desfecho
 
     monkeypatch.setattr(daemon, "set_gamepad_emulation_desfecho", _fixo)
@@ -4466,12 +4367,12 @@ def test_a_mascara_do_perfil_atravessa_o_modo_nativo(daemon, flag, monkeypatch):
     pedidos: list[tuple[bool, str | None]] = []
 
     def _voltou(
-        enabled: bool,
+        enabled,
         flavor: str | None = None,
         *,
-        origin: str = "manual",
+        origin = "manual",
         caminho: str | None = None,
-    ) -> str:
+    ):
         pedidos.append((enabled, flavor))
         return "aplicado"
 
@@ -4498,24 +4399,24 @@ OS_DE_TRAS = {
 
 class _LeitorV7:
 
-    def __init__(self, device_path: Any = None, target_uniq: str | None = None) -> None:
+    def __init__(self, device_path = None, target_uniq: str | None = None):
         self.device_path = device_path
         self.grab_state = "off"
 
-    def start(self) -> bool:
+    def start(self):
         return True
 
-    def set_grab(self, grab: bool) -> bool:
+    def set_grab(self, grab):
         self.grab_state = "held" if grab else "off"
         return True
 
-    def stop(self) -> None:
+    def stop(self):
         self.grab_state = "off"
 
 
 class _PadV7:
 
-    def __init__(self, nome: str, abertos: set[str], fd: int | None = None) -> None:
+    def __init__(self, nome, abertos: set[str], fd: int | None = None):
         self.nome = nome
         self.flavor = "dualsense"
         self.backend = "uinput"
@@ -4523,25 +4424,25 @@ class _PadV7:
         self._fd = fd
         abertos.add(nome)
 
-    def stop(self) -> None:
+    def stop(self):
         self._abertos.discard(self.nome)
         fd, self._fd = self._fd, None
         if fd is not None:
             os.close(fd)
 
-    def start(self) -> bool:
+    def start(self):
         return True
 
-    def forward_buttons(self, _apertados: frozenset[str]) -> None:
+    def forward_buttons(self, _apertados: frozenset[str]):
         ...
 
-    def forward_analog(self, **_eixos: int) -> None:
+    def forward_analog(self, **_eixos):
         ...
 
 
 def _o_coop_na_mesa(
     mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, fabrica: Callable[..., Any] | None = None
-) -> Any:
+):
     daemon = mesa.daemon
     daemon.config.coop_enabled = True
     monkeypatch.setattr(daemon.controller, "primary_uniq", MAC_P1, raising=False)
@@ -4556,7 +4457,7 @@ def _o_coop_na_mesa(
     monkeypatch.setattr(daemon, "_calibration_by_uniq",
                         {mac: bytes(41) for mac in OS_DE_TRAS}, raising=False)
 
-    def _registra(_flavor: Any, *, identity: str | None = None, **_kw: Any) -> _PadV7:
+    def _registra(_flavor, *, identity: str | None = None, **_kw) -> _PadV7:
         return _PadV7(f"pad:{identity}", mesa.abertos)
 
     monkeypatch.setattr(virtual_pad, "make_virtual_pad", fabrica or _registra)
@@ -4567,7 +4468,7 @@ def _os_de_tras_de_pe(mesa: _Mesa) -> set[str]:
     return {nome for nome in mesa.abertos if nome.startswith("pad:")}
 
 
-async def _o_tique_do_coop(coop: Any, condicao: Callable[[], bool]) -> bool:
+async def _o_tique_do_coop(coop, condicao: Callable[[], bool]):
     prazo = time.monotonic() + _PRAZO_S
     while True:
         coop.sync()
@@ -4578,7 +4479,7 @@ async def _o_tique_do_coop(coop: Any, condicao: Callable[[], bool]) -> bool:
         await asyncio.sleep(0.02)
 
 
-def _fds_no(no: str, fds: list[int]) -> list[int]:
+def _fds_no(no, fds: list[int]) -> list[int]:
     abertos: list[int] = []
     for fd in fds:
         with contextlib.suppress(OSError):
@@ -4590,11 +4491,11 @@ def _fds_no(no: str, fds: list[int]) -> list[int]:
 _TRES = {f"pad:{mac}" for mac in OS_DE_TRAS}
 
 
-def _os_tiques(coop: Any, monkeypatch: pytest.MonkeyPatch) -> list[bool]:
+def _os_tiques(coop, monkeypatch: pytest.MonkeyPatch) -> list[bool]:
     tiques: list[bool] = []
     sync = coop.sync
 
-    def _contado(*args: Any, **kwargs: Any) -> None:
+    def _contado(*args, **kwargs):
         tiques.append(True)
         sync(*args, **kwargs)
 
@@ -4602,7 +4503,7 @@ def _os_tiques(coop: Any, monkeypatch: pytest.MonkeyPatch) -> list[bool]:
     return tiques
 
 
-async def _a_mesa_de_quatro(mesa: _Mesa, coop: Any) -> list[Any]:
+async def _a_mesa_de_quatro(mesa: _Mesa, coop) -> list[Any]:
     await lifecycle._a_acl_do_login_antes_do_primeiro_no(mesa.daemon)
     mesa.subir_os_tres()
     assert await _o_tique_do_coop(coop, lambda: _os_de_tras_de_pe(mesa) == _TRES), (
@@ -4612,7 +4513,7 @@ async def _a_mesa_de_quatro(mesa: _Mesa, coop: Any) -> list[Any]:
     return [jogador.reader for jogador in coop._players.values()]
 
 
-def _so_o_p1(mesa: _Mesa, coop: Any) -> bool:
+def _so_o_p1(mesa: _Mesa, coop):
     return coop.player_count() == 1 and not _os_de_tras_de_pe(mesa)
 
 
@@ -4662,7 +4563,7 @@ async def test_o_tique_com_a_conta_fora_da_frente_nao_traz_a_mesa_de_volta(tmp_p
         coop.disable()
 
 
-def _o_p1_pedido(daemon: Any) -> OP1QueNasce:
+def _o_p1_pedido(daemon) -> OP1QueNasce:
     return OP1QueNasce(
         key="dualsense", flavor="dualsense", identity=MAC_P1, mascara_do_p1="dualsense",
         caminho=None, caminho_pedido=None, caminho_e_escolha=False, origin="profile", carta=1,
@@ -4680,7 +4581,7 @@ async def test_o_p1_que_abriu_o_no_antes_da_borda_nao_se_instala_depois_da_borda
     fds: list[int] = []
     nasceram: list[str] = []
 
-    def _fabrica(_flavor: Any, *, identity: str | None = None, **_kw: Any) -> _PadV7 | None:
+    def _fabrica(_flavor, *, identity: str | None = None, **_kw) -> _PadV7 | None:
         try:
             fd = os.open(no_do_pad, os.O_WRONLY | os.O_CLOEXEC)
         except PermissionError:
@@ -4731,7 +4632,7 @@ async def test_o_p2_que_abriu_o_no_no_fio_antes_da_borda_nunca_se_instala(tmp_pa
     fds: list[int] = []
     pedidos: list[str | None] = []
 
-    def _fabrica(_flavor: Any, *, identity: str | None = None, **_kw: Any) -> _PadV7:
+    def _fabrica(_flavor, *, identity: str | None = None, **_kw) -> _PadV7:
         pedidos.append(identity)
         fd = os.open(no_do_pad, os.O_WRONLY | os.O_CLOEXEC)
         fds.append(fd)
@@ -4743,7 +4644,7 @@ async def test_o_p2_que_abriu_o_no_no_fio_antes_da_borda_nunca_se_instala(tmp_pa
     instalados: list[str] = []
     instalar = coop._instalar_o_pad
 
-    def _instalar(jogador: Any, vpad: Any, ms: Any) -> None:
+    def _instalar(jogador, vpad, ms):
         if vpad is not None:
             instalados.append(jogador.identity)
         instalar(jogador, vpad, ms)
@@ -4773,39 +4674,39 @@ async def test_o_p2_que_abriu_o_no_no_fio_antes_da_borda_nunca_se_instala(tmp_pa
 
 
 class _Handlers(IpcHandlersMixin):
-    def __init__(self, daemon: Any) -> None:
+    def __init__(self, daemon):
         self.daemon = daemon
 
 
 class _CoopFalso:
-    def __init__(self, players: int = 2, *, active: bool = True) -> None:
+    def __init__(self, players = 2, *, active = True):
         self._players = players
         self._active = active
         self.syncs: list[bool] = []
         self.pedidos_de_reconectar: list[Any] = []
         self.disables = 0
 
-    def sync(self, *, force: bool = False, origem: str | None = None, nos: Any = None) -> None:
+    def sync(self, *, force = False, origem: str | None = None, nos = None):
         self.syncs.append(force)
 
-    def atender_o_reconectar(self, params: Any) -> list[str]:
+    def atender_o_reconectar(self, params) -> list[str]:
         self.pedidos_de_reconectar.append(params)
         return []
 
-    def disable(self) -> None:
+    def disable(self):
         self.disables += 1
 
-    def player_count(self) -> int:
+    def player_count(self):
         return self._players
 
-    def should_be_active(self) -> bool:
+    def should_be_active(self):
         return self._active
 
 
-def _daemon_v8(coop: _CoopFalso, *, enabled: bool = True) -> Any:
+def _daemon_v8(coop: _CoopFalso, *, enabled = True):
     chamadas: list[bool] = []
 
-    def _set_coop_enabled(valor: bool, *, origin: str = "manual") -> bool:
+    def _set_coop_enabled(valor, *, origin = "manual"):
         chamadas.append(valor)
         d.config.coop_enabled = bool(valor)
         return bool(valor)
@@ -4903,7 +4804,7 @@ class TestCliCoopOff:
 
         chamadas: list[str] = []
 
-        def _bomba(method: str, *_a: Any, **_k: Any) -> Any:
+        def _bomba(method, *_a, **_k):
             chamadas.append(method)
             raise AssertionError(f"o `coop off` falou com o daemon: {method}")
 
@@ -4926,10 +4827,10 @@ class TestCliCoopOff:
         chamadas: list[tuple[str, dict[str, Any] | None]] = []
 
         def _fake(
-            method: str,
+            method,
             params: dict[str, Any] | None = None,
             timeout: float | None = None,
-        ) -> Any:
+        ):
             chamadas.append((method, params))
             return {"status": "ok", "enabled": True, "players": 3}
 
@@ -4954,11 +4855,11 @@ FONE = "AA:BB:CC:00:00:77"
 _TAB = "\t"
 
 
-def _controle(i: int) -> str:
+def _controle(i):
     return f"AA:BB:CC:00:00:0{i}"
 
 
-def _chave(mac: str) -> str:
+def _chave(mac):
     return mac.replace(":", "").lower()
 
 
@@ -4992,27 +4893,27 @@ def raizes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> m.Raizes:
 
 
 class SistemaDeMentira(m.Sistema):
-    def __init__(self, daemon_de_pe: bool = True) -> None:
+    def __init__(self, daemon_de_pe = True):
         self.de_pe = daemon_de_pe
         self.chamadas: list[str] = []
         self.bluetooth: list[m.Bluetooth] = []
 
-    def daemon_ativo(self) -> bool:
+    def daemon_ativo(self):
         return self.de_pe
 
-    def parar_daemon(self) -> None:
+    def parar_daemon(self):
         self.chamadas.append("parar")
         self.de_pe = False
 
-    def subir_daemon(self) -> None:
+    def subir_daemon(self):
         self.chamadas.append("subir")
         self.de_pe = True
 
-    def steam_aberta(self) -> bool:
+    def steam_aberta(self):
         return False
 
-    def rodar_parte_do_root(self, raizes: m.Raizes, verbo: str, pasta_root: Path | None,
-                            seco: bool) -> dict[str, Any]:
+    def rodar_parte_do_root(self, raizes: m.Raizes, verbo, pasta_root: Path | None,
+                            seco) -> dict[str, Any]:
         assert raizes.raizes_do_root_desviadas
         bt = m.Bluetooth(raizes)
         assert not bt.de_verdade
@@ -5020,13 +4921,13 @@ class SistemaDeMentira(m.Sistema):
         return m.executar_parte_do_root(raizes, verbo, pasta_root, seco=seco, bluetooth=bt)
 
 
-def _info(classe: str, chave: str) -> str:
+def _info(classe, chave):
     return (f"[General]\nName=Aparelho\nClass={classe}\nTrusted=true\n\n"
             f"[LinkKey]\nKey={chave}\nType=4\nPINLength=0\n")
 
 
-def _plantar_pareamento(r: m.Raizes, adaptador: str, aparelho: str, classe: str,
-                        chave: str = "00112233445566778899AABBCCDDEEFF") -> None:
+def _plantar_pareamento(r: m.Raizes, adaptador, aparelho, classe,
+                        chave = "00112233445566778899AABBCCDDEEFF"):
     pasta = r.bluez / adaptador / aparelho
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "info").write_text(_info(classe, chave), encoding="utf-8")
@@ -5038,18 +4939,18 @@ def _plantar_pareamento(r: m.Raizes, adaptador: str, aparelho: str, classe: str,
     (r.bluez / adaptador / "settings").write_text("[General]\nAlias=Sala\n", encoding="utf-8")
 
 
-def _perfil(nome: str, macs: list[str]) -> dict[str, Any]:
+def _perfil(nome, macs: list[str]) -> dict[str, Any]:
     dado: dict[str, Any] = {"name": nome, "priority": 5, "lightbar": {"r": 1, "g": 2, "b": 3}}
     if macs:
         dado["controllers"] = {_chave(mac): {"mic": {"muted": True}} for mac in macs}
     return dado
 
 
-def _concreto(padrao: str) -> str:
+def _concreto(padrao):
     return padrao.replace("*", "de-mentira")
 
 
-def plantar_a_mesa(r: m.Raizes, n: int, transporte: str, com_ajustes: bool) -> list[str]:
+def plantar_a_mesa(r: m.Raizes, n, transporte, com_ajustes) -> list[str]:
     macs = [_controle(i) for i in range(1, n + 1)]
     no_radio = {"usb": [], "bt": macs, "misto": macs[: max(1, n // 2)]}[transporte]
     fila = {"version": 3, "order": [
@@ -5104,7 +5005,7 @@ def test_o_inventario_aponta_para_onde_os_donos_gravam(raizes):
     from hefesto_dualsense4unix.integrations import bluez_dbus, diario_do_radio
     from hefesto_dualsense4unix.utils import maquina, xdg_paths
 
-    def caminho(chave: str) -> Path:
+    def caminho(chave) -> Path:
         lugar = next(lg for lg in m.INVENTARIO if lg.chave == chave)
         return getattr(raizes, lugar.raiz) / lugar.caminho
 
@@ -5403,7 +5304,7 @@ def test_a_parte_do_root_que_cai_no_meio_deixa_o_manifesto(raizes, tmp_path, mon
     real = m.mover
     contador = {"n": 0}
 
-    def mover_que_cai(origem: Path, destino: Path) -> None:
+    def mover_que_cai(origem: Path, destino: Path):
         contador["n"] += 1
         if contador["n"] == 2:
             raise OSError(28, "disco cheio")
@@ -5422,8 +5323,8 @@ def test_a_parte_do_root_que_cai_no_meio_deixa_o_manifesto(raizes, tmp_path, mon
 
 def test_sem_privilegio_nada_se_move(raizes, tmp_path):
     class SemPrivilegio(SistemaDeMentira):
-        def rodar_parte_do_root(self, raizes: m.Raizes, verbo: str, pasta_root: Path | None,
-                                seco: bool) -> dict[str, Any]:
+        def rodar_parte_do_root(self, raizes: m.Raizes, verbo, pasta_root: Path | None,
+                                seco) -> dict[str, Any]:
             raise m.RecusaError("sudo: a password is required")
 
     plantar_a_mesa(raizes, 2, "misto", True)
@@ -5441,7 +5342,7 @@ def test_com_a_steam_aberta_a_casa_recusa(raizes, tmp_path):
     class ComSteam(SistemaDeMentira):
         aberta = True
 
-        def steam_aberta(self) -> bool:
+        def steam_aberta(self):
             return self.aberta
 
     plantar_a_mesa(raizes, 1, "usb", True)
@@ -5501,7 +5402,7 @@ def test_o_sistema_de_verdade_e_inerte_no_ensaio(raizes):
 def test_no_ensaio_a_parte_do_root_nunca_chama_o_sudo(raizes, monkeypatch):
     chamadas: list[list[str]] = []
 
-    def run_que_anota(argv: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+    def run_que_anota(argv: list[str], **_) -> subprocess.CompletedProcess[str]:
         chamadas.append(list(argv))
         return subprocess.CompletedProcess(argv, 0, stdout="{}", stderr="")
 
@@ -5514,7 +5415,7 @@ def test_no_ensaio_a_parte_do_root_nunca_chama_o_sudo(raizes, monkeypatch):
     assert chamadas == []
 
 
-def _localconfig(appids: list[str]) -> str:
+def _localconfig(appids: list[str]):
     blocos = "".join(
         f'{_TAB * 5}"{a}"\n{_TAB * 5}{{\n{_TAB * 6}"LaunchOptions"{_TAB * 2}'
         f'"VKD3D_CONFIG=dxr %command%"\n{_TAB * 6}"playtime"{_TAB * 2}"42"\n{_TAB * 5}}}\n'
@@ -5525,7 +5426,7 @@ def _localconfig(appids: list[str]) -> str:
             f"{blocos}{_TAB * 4}}}\n{_TAB * 3}}}\n{_TAB * 2}}}\n{_TAB}}}\n}}\n")
 
 
-def _config_vdf() -> str:
+def _config_vdf():
     return ('"InstallConfigStore"\n{\n'
             f'{_TAB}"Software"\n{_TAB}{{\n{_TAB * 2}"Valve"\n{_TAB * 2}{{\n'
             f'{_TAB * 3}"Steam"\n{_TAB * 3}{{\n{_TAB * 4}"CompatToolMapping"\n{_TAB * 4}{{\n'
@@ -5538,7 +5439,7 @@ AMBIENTE_DA_PONTE = {
 }
 
 
-def instalar_de_mentira(r: m.Raizes) -> None:
+def instalar_de_mentira(r: m.Raizes):
     from hefesto_dualsense4unix.integrations import cura_por_estrada, proton_pin
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
@@ -5599,7 +5500,7 @@ def instalar_de_mentira(r: m.Raizes) -> None:
     r.varlib.mkdir(parents=True, exist_ok=True)
 
 
-def desinstalar_de_mentira(r: m.Raizes, monkeypatch: pytest.MonkeyPatch) -> None:
+def desinstalar_de_mentira(r: m.Raizes, monkeypatch: pytest.MonkeyPatch):
     import shutil
 
     from hefesto_dualsense4unix.integrations import cura_por_estrada, proton_pin
@@ -5831,7 +5732,7 @@ def _hermetico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     target = tmp_path / "config"
 
-    def fake_config_dir(ensure: bool = False) -> Path:
+    def fake_config_dir(ensure = False) -> Path:
         if ensure:
             target.mkdir(parents=True, exist_ok=True)
         return target
@@ -5843,13 +5744,13 @@ def _hermetico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 class _RelogioV10:
-    def __init__(self) -> None:
+    def __init__(self):
         self.agora = 1000.0
 
-    def __call__(self) -> float:
+    def __call__(self):
         return self.agora
 
-    def passar_o_prazo(self) -> None:
+    def passar_o_prazo(self):
         self.agora += id_mod.prazo_do_lugar_guardado() + 1.0
 
 
@@ -5857,7 +5758,7 @@ def _arquivo(tmp_path: Path) -> Path:
     return tmp_path / "config" / "controllers.json"
 
 
-def _fila_no_disco(tmp_path: Path, kind: str) -> dict[str, int]:
+def _fila_no_disco(tmp_path: Path, kind) -> dict[str, int]:
     dados = json.loads(_arquivo(tmp_path).read_text(encoding="utf-8"))
     return {
         str(e["addr"]): int(e["rank"])
@@ -5871,9 +5772,9 @@ def _gravar_fila(
     *,
     dualsense: dict[str, int] | None = None,
     externos: dict[str, int] | None = None,
-    version: object = None,
-    boot: str = BOOT,
-) -> None:
+    version = None,
+    boot = BOOT,
+):
     entradas: list[dict[str, object]] = [
         {"addr": addr, "kind": id_mod.KIND_DUALSENSE, "rank": rank}
         for addr, rank in (dualsense or {}).items()
@@ -6077,7 +5978,7 @@ def test_namespaces_coexistem_no_mesmo_arquivo(tmp_path):
     }
 
 
-def _entry(uniq: str | None, hidraw: str | None, path: str) -> dict[str, Any]:
+def _entry(uniq: str | None, hidraw: str | None, path) -> dict[str, Any]:
     return {
         "name": "Nintendo Co., Ltd. Pro Controller",
         "vid": "057e",
@@ -6110,7 +6011,7 @@ def _sync(
     *,
     ds_slots: dict[str, int] | None = None,
     authority: str | None = None,
-    auto_enabled: bool = True,
+    auto_enabled = True,
 ) -> ExternalLedSync:
     monkeypatch.setattr(
         er_mod,
@@ -6150,7 +6051,7 @@ def test_tick_rate_limita_por_dispositivo(monkeypatch, led_escritas):
     sync = _sync(monkeypatch, [_entry(MAC_A, "/dev/hidraw6", "/dev/input/event261")])
     tentativas: list[float] = []
 
-    def falha(_hidraw: str, _slot: int, *a: Any, **k: Any) -> bool:
+    def falha(_hidraw, _slot, *a, **k):
         tentativas.append(1.0)
         return False
 
@@ -6185,12 +6086,12 @@ def test_tick_telemetria_external_led_written(monkeypatch, led_escritas):
     eventos: list[tuple[str, dict[str, Any]]] = []
 
     class _SpyLogger:
-        def info(self, evento: str, **kw: Any) -> None:
+        def info(self, evento, **kw):
             eventos.append((evento, kw))
 
-        def debug(self, *_a: Any, **_kw: Any) -> None: ...
+        def debug(self, *_a, **_kw): ...
 
-        def warning(self, *_a: Any, **_kw: Any) -> None: ...
+        def warning(self, *_a, **_kw): ...
 
     monkeypatch.setattr(ei_mod, "logger", _SpyLogger())
     sync = _sync(
@@ -6450,12 +6351,12 @@ DONO_PRO = "/sys/devices/usb1/1-2/1-2:1.0/0003:057E:2009.0001"
 DONO_CLONE = "/sys/devices/usb1/1-6/1-6:1.0/0003:057E:2009.0006"
 
 
-def _uniq_sintetico(vid: int, pid: int, bus: int) -> str:
+def _uniq_sintetico(vid, pid, bus):
     octetos = (0x02, vid >> 8, vid & 0xFF, pid >> 8, pid & 0xFF, bus)
     return ":".join(f"{b:02X}" for b in octetos)
 
 
-def _entry_degradado(path: str, hidraw: str) -> dict[str, Any]:
+def _entry_degradado(path, hidraw) -> dict[str, Any]:
     entry = _entry(
         _uniq_sintetico(VID_NINTENDO, PID_PRO_CONTROLLER, BUS_USB), hidraw, path
     )
@@ -6463,7 +6364,7 @@ def _entry_degradado(path: str, hidraw: str) -> dict[str, Any]:
     return entry
 
 
-def _donos(monkeypatch: pytest.MonkeyPatch, mapa: dict[str, str]) -> None:
+def _donos(monkeypatch: pytest.MonkeyPatch, mapa: dict[str, str]):
     monkeypatch.setattr(er_mod, "_evdev_owner_dir", lambda p: mapa.get(p))
 
 
@@ -6609,12 +6510,12 @@ def test_daemon_repinta_escritor_estrangeiro_detectado_por_classe_led(
     eventos: list[tuple[str, dict[str, Any]]] = []
 
     class _SpyLogger:
-        def info(self, evento: str, **kw: Any) -> None:
+        def info(self, evento, **kw):
             eventos.append((evento, kw))
 
-        def debug(self, *_a: Any, **_kw: Any) -> None: ...
+        def debug(self, *_a, **_kw): ...
 
-        def warning(self, *_a: Any, **_kw: Any) -> None: ...
+        def warning(self, *_a, **_kw): ...
 
     monkeypatch.setattr(ei_mod, "logger", _SpyLogger())
 
@@ -6779,7 +6680,7 @@ MAC_NINTENDO_FAKE = "aa:bb:cc:00:99:01"
 MAC_CLONE_8BITDO = "e4:17:d8:00:00:09"
 
 
-def _imu_entry(uniq: str | None, hidraw: str | None, *, bus: str = "usb") -> dict[str, Any]:
+def _imu_entry(uniq: str | None, hidraw: str | None, *, bus = "usb") -> dict[str, Any]:
     return {
         "name": "Nintendo Co., Ltd. Pro Controller",
         "vid": "057e",
@@ -6793,7 +6694,7 @@ def _imu_entry(uniq: str | None, hidraw: str | None, *, bus: str = "usb") -> dic
 
 
 @pytest.fixture()
-def oui_nintendo_forjada() -> str:
+def oui_nintendo_forjada():
     from hefesto_dualsense4unix.core.linhagem_nintendo import e_pro_genuino
 
     assert e_pro_genuino(
@@ -6811,7 +6712,7 @@ def imu_escritas(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
 
     chamadas: list[tuple[str, int]] = []
 
-    def _fake(hidraw: str, *, packet_num: int = 0) -> bool:
+    def _fake(hidraw, *, packet_num = 0):
         chamadas.append((hidraw, packet_num))
         return True
 
@@ -6892,7 +6793,7 @@ class TestExternalImuEnabler:
 
         tentativas: list[float] = []
 
-        def _falha(hidraw: str, *, packet_num: int = 0) -> bool:
+        def _falha(hidraw, *, packet_num = 0):
             tentativas.append(1.0)
             return False
 
@@ -6923,13 +6824,13 @@ class TestExternalImuEnabler:
         eventos: list[tuple[str, dict[str, Any]]] = []
 
         class _SpyLogger:
-            def info(self, evento: str, **kw: Any) -> None:
+            def info(self, evento, **kw):
                 eventos.append(("info", evento, kw))
 
-            def warning(self, evento: str, **kw: Any) -> None:
+            def warning(self, evento, **kw):
                 eventos.append(("warning", evento, kw))
 
-            def debug(self, *_a: Any, **_kw: Any) -> None: ...
+            def debug(self, *_a, **_kw): ...
 
         monkeypatch.setattr(ei_mod, "logger", _SpyLogger())
 
@@ -6965,7 +6866,7 @@ class TestExternalImuEnabler:
     def test_enable_imu_explode_nunca_propaga(self, oui_nintendo_forjada, monkeypatch):
         import hefesto_dualsense4unix.core.external_leds as leds_mod
 
-        def _explode(hidraw: str, **k: Any) -> bool:
+        def _explode(hidraw, **k):
             raise OSError("EIO")
 
         monkeypatch.setattr(leds_mod, "enable_imu", _explode)
@@ -7026,20 +6927,20 @@ _BLOCO_L_V11 = bytes([0x26, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
 
 
 class _FakeNode:
-    def __init__(self) -> None:
+    def __init__(self):
         self.rgb_calls: list[tuple[int, int, int]] = []
         self.player_calls: list[tuple[bool, ...]] = []
         self.invalidated = 0
 
-    def set_rgb(self, r: int, g: int, b: int) -> bool:
+    def set_rgb(self, r, g, b):
         self.rgb_calls.append((r, g, b))
         return True
 
-    def set_players(self, bits: tuple[bool, ...]) -> bool:
+    def set_players(self, bits: tuple[bool, ...]):
         self.player_calls.append(tuple(bits))
         return True
 
-    def invalidate_cache(self) -> None:
+    def invalidate_cache(self):
         self.invalidated += 1
 
 
@@ -7054,7 +6955,7 @@ def _fake_handle() -> SimpleNamespace:
     )
 
 
-def _ctl_com(handle: Any, node: _FakeNode | None = None) -> bp.PyDualSenseController:
+def _ctl_com(handle, node: _FakeNode | None = None) -> bp.PyDualSenseController:
     ctl = bp.PyDualSenseController()
     ctl._handles = {MAC_1_V11: handle}
     if node is not None:
@@ -7286,26 +7187,26 @@ class TestRetencaoNaoSobreviveAoClose:
 
 
 class _FakeReplicaBackend:
-    def __init__(self, primary: str = MAC_1_V11) -> None:
+    def __init__(self, primary = MAC_1_V11):
         self.primary_uniq: str | None = primary
         self.triggers: list[tuple[str, str, bytes]] = []
         self.outputs: list[tuple[str, Any, Any]] = []
         self.ends: list[str] = []
 
-    def set_game_trigger_for(self, uniq: str, side: str, block: bytes) -> bool:
+    def set_game_trigger_for(self, uniq, side, block):
         self.triggers.append((uniq, side, bytes(block)))
         return True
 
-    def set_game_output_for(self, uniq: str, *, led: Any = None, player_leds: Any = None) -> bool:
+    def set_game_output_for(self, uniq, *, led = None, player_leds = None):
         self.outputs.append((uniq, led, player_leds))
         return True
 
-    def end_game_session_for(self, uniq: str) -> bool:
+    def end_game_session_for(self, uniq):
         self.ends.append(uniq)
         return True
 
 
-def _daemon_v11(backend: Any | None = None) -> Any:
+def _daemon_v11(backend: Any | None = None):
     return SimpleNamespace(controller=backend if backend is not None else _FakeReplicaBackend())
 
 
@@ -7434,7 +7335,7 @@ BOOT_V12 = "boot-teste-r15"
 def isolated_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     from hefesto_dualsense4unix.utils import xdg_paths
 
-    def fake_config_dir(ensure: bool = False) -> Path:
+    def fake_config_dir(ensure = False) -> Path:
         if ensure:
             tmp_path.mkdir(parents=True, exist_ok=True)
         return tmp_path
@@ -7446,13 +7347,13 @@ def isolated_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 class _FakeDaemon:
-    def __init__(self, ds: Any, ext: Any) -> None:
+    def __init__(self, ds, ext):
         self.display_authority = "daemon"
         self.identity_registry = ds
         self.external_registry = ext
 
 
-def _server(tmp_path: Path, ds: Any, ext: Any) -> IpcServer:
+def _server(tmp_path: Path, ds, ext) -> IpcServer:
     fc = FakeController(transport="usb")
     fc.connect()
     store = StateStore()
@@ -7509,13 +7410,13 @@ class TestRenumerarNaoPresoNaReservaOffline:
     async def test_registro_sem_snapshot_connected_degrada(self, isolated_config):
 
         class _RegistroAntigo:
-            def __init__(self) -> None:
+            def __init__(self):
                 self.mapa = {MAC_8BITDO: 4}
 
             def snapshot(self) -> dict[str, int]:
                 return dict(self.mapa)
 
-            def compact(self, mapping: dict[str, int]) -> None:
+            def compact(self, mapping: dict[str, int]):
                 self.mapa.update(mapping)
 
         antigo = _RegistroAntigo()
@@ -7599,7 +7500,7 @@ EIXOS_DO_XBOX = frozenset({
 class _NoGravadoV13:
     criados: ClassVar[list[_NoGravadoV13]] = []
 
-    def __init__(self, events: dict[int, list[Any]], **kwargs: Any) -> None:
+    def __init__(self, events: dict[int, list[Any]], **kwargs):
         self.events = events
         self.kwargs = kwargs
         self.fd = -1
@@ -7618,26 +7519,26 @@ class _NoGravadoV13:
     def vidpid(self) -> tuple[int, int]:
         return int(self.kwargs["vendor"]), int(self.kwargs["product"])
 
-    def write(self, etype: int, code: int, value: int) -> None:
+    def write(self, etype, code, value):
         self.escritas.append((etype, code, value))
 
-    def syn(self) -> None:
+    def syn(self):
         return
 
-    def close(self) -> None:
+    def close(self):
         return
 
-    def read_one(self) -> None:
+    def read_one(self):
         return None
 
 
 @pytest.fixture
-def _hermetico_v13(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+def _hermetico_v13(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from hefesto_dualsense4unix.utils import xdg_paths
 
     alvo = tmp_path / "config"
 
-    def _config_dir(ensure: bool = False) -> Path:
+    def _config_dir(ensure = False) -> Path:
         if ensure:
             alvo.mkdir(parents=True, exist_ok=True)
         return alvo
@@ -7647,7 +7548,7 @@ def _hermetico_v13(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 @pytest.fixture
-def _evdev_que_grava_v13(monkeypatch: pytest.MonkeyPatch) -> None:
+def _evdev_que_grava_v13(monkeypatch: pytest.MonkeyPatch):
     _NoGravadoV13.criados = []
     mod = types.ModuleType("evdev")
     mod.UInput = _NoGravadoV13  # type: ignore[attr-defined]
@@ -7657,13 +7558,13 @@ def _evdev_que_grava_v13(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(uhid_gamepad, "uhid_available", lambda: False)
 
 
-def _no_de(pad: Any) -> _NoGravadoV13:
+def _no_de(pad) -> _NoGravadoV13:
     no = pad._device
     assert isinstance(no, _NoGravadoV13)
     return no
 
 
-def _pad_v13(mascara: str | None, caminho: str | None, **kw: Any) -> Any:
+def _pad_v13(mascara: str | None, caminho: str | None, **kw):
     pad = make_virtual_pad(mascara, caminho=caminho, **kw)
     assert pad is not None
     return pad
@@ -7775,7 +7676,7 @@ class TestOPadVestidoFalaXbox:
             pad.stop()
 
     def test_a_vibracao_do_jogo_tem_por_onde_chegar(self):
-        def _sink(_fraco: int, _forte: int) -> None:
+        def _sink(_fraco, _forte):
             return
 
         pad = _pad_v13("dualsense", CAMINHO_XBOX, rumble_sink=_sink)
@@ -7795,7 +7696,7 @@ class TestOPadVestidoFalaXbox:
             pad.stop()
 
 
-def _daemon_do_p1(monkeypatch: pytest.MonkeyPatch) -> Any:
+def _daemon_do_p1(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(
         "hefesto_dualsense4unix.daemon.launch_env.materialize_launch_env", lambda _d: None
     )
@@ -7893,7 +7794,7 @@ class TestNenhumJuizRecriaEmLaco:
             pad.stop()
 
 
-def _vidpid_do_p1(d: Any) -> tuple[int, int]:
+def _vidpid_do_p1(d) -> tuple[int, int]:
     return _no_de(d._gamepad_device).vidpid
 
 
@@ -8024,7 +7925,7 @@ def _ponte_que_anota(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Any]]:
 
     pedidos: list[tuple[str, Any]] = []
 
-    def _safe_call(method: str, params: Any = None) -> tuple[bool, Any]:
+    def _safe_call(method, params = None) -> tuple[bool, Any]:
         pedidos.append((method, params))
         return True, {"status": "ok"}
 
@@ -8068,13 +7969,13 @@ FIM_DO_QUADRO = SimpleNamespace(type=ecodes.EV_SYN, code=ecodes.SYN_REPORT, valu
 
 class _NoQueGuarda(_No):
 
-    def __init__(self, cruz: int) -> None:
+    def __init__(self, cruz):
         super().__init__()
         self.cruz = cruz
         self.cruzes: list[int] = []
         self.gatilhos: list[int] = []
 
-    def write(self, tipo: int, codigo: int, valor: int) -> None:
+    def write(self, tipo, codigo, valor):
         if tipo == ecodes.EV_KEY and codigo == self.cruz:
             self.cruzes.append(valor)
         elif tipo == ecodes.EV_ABS and codigo == ecodes.ABS_Z and valor != self.l2:
@@ -8084,30 +7985,30 @@ class _NoQueGuarda(_No):
 
 class _AcionadorDoKernel(_Acionador):
 
-    def __init__(self) -> None:
+    def __init__(self):
         super().__init__()
         self.ativas: list[int] = []
 
     def active_keys(self) -> list[int]:
         return list(self.ativas)
 
-    def chegar(self, *eventos: Any) -> None:
+    def chegar(self, *eventos):
         for ev in eventos:
             self.fila.append(ev)
             os.write(self._escreve, b"!")
 
 
-def _guardar(pad: Any) -> _NoQueGuarda:
+def _guardar(pad) -> _NoQueGuarda:
     no = _NoQueGuarda(cast(int, getattr(ecodes, _botao_do_pad(pad, "cross"))))
     pad._device = no
     return no
 
 
 @pytest.fixture
-def mesa_de(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
+def mesa_de(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     criadas: list[_MesaV4] = []
 
-    def montar(mascara: str, jogador: int) -> tuple[_MesaV4, list[_NoQueGuarda]]:
+    def montar(mascara, jogador) -> tuple[_MesaV4, list[_NoQueGuarda]]:
         mesa = _MesaV4(monkeypatch, tmp_path / f"m{len(criadas)}", mascara, UNIQS_V4[jogador])
         aparelho = _AcionadorDoKernel()
         mesa.acionador = aparelho
@@ -8120,14 +8021,14 @@ def mesa_de(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
 
 
 @pytest.fixture
-def despertador() -> Any:
+def despertador():
     acordou = threading.Event()
     evdev_reader.definir_o_despertador(acordou.set)
     yield acordou
     evdev_reader.definir_o_despertador(None)
 
 
-def _tocar(mesa: _MesaV4, codigo: int, vezes: int = 1) -> None:
+def _tocar(mesa: _MesaV4, codigo, vezes = 1):
     for _ in range(vezes):
         mesa.acionador.apertar(codigo)
         mesa.acionador.apertar(codigo, 0)
@@ -8274,16 +8175,16 @@ VINTE_SEGUNDOS = 20.0
 
 
 class RelogioV16:
-    def __init__(self) -> None:
+    def __init__(self):
         self.agora = 1000.0
 
-    def __call__(self) -> float:
+    def __call__(self):
         return self.agora
 
-    def avancar(self, segundos: float) -> None:
+    def avancar(self, segundos):
         self.agora += segundos
 
-    def passar_o_prazo(self) -> None:
+    def passar_o_prazo(self):
         self.avancar(prazo_do_lugar_guardado() + 1.0)
 
 
@@ -8291,7 +8192,7 @@ class RelogioV16:
 def config_isolado_v16(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     from hefesto_dualsense4unix.utils import xdg_paths
 
-    def fake_config_dir(ensure: bool = False) -> Path:
+    def fake_config_dir(ensure = False) -> Path:
         if ensure:
             tmp_path.mkdir(parents=True, exist_ok=True)
         return tmp_path
@@ -8303,7 +8204,7 @@ def config_isolado_v16(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 class MesaV16:
-    def __init__(self, transportes: tuple[str, ...] = TRANSPORTE) -> None:
+    def __init__(self, transportes: tuple[str, ...] = TRANSPORTE):
         self.transportes = transportes
         self.relogio = RelogioV16()
         self.reg = ControllerIdentityRegistry(clock=self.relogio)
@@ -8321,7 +8222,7 @@ class MesaV16:
         self.backend._primary_key = KEYS[0]
         self.reg.liberar_as_lampadas()
 
-    def tique(self) -> None:
+    def tique(self):
         self.reg.sync_connected(
             [
                 str(info["uniq"])
@@ -8330,7 +8231,7 @@ class MesaV16:
             ]
         )
 
-    def sai(self, indice: int) -> None:
+    def sai(self, indice):
         key = KEYS[indice]
         if self.transportes[indice] == "USB":
             del self.backend._handles[key]  # type: ignore[attr-defined]
@@ -8338,7 +8239,7 @@ class MesaV16:
             self.handles[key].connected = False
         self.tique()
 
-    def volta(self, indice: int) -> None:
+    def volta(self, indice):
         key = KEYS[indice]
         self.handles[key].connected = True
         self.backend._handles[key] = self.handles[key]  # type: ignore[index]
@@ -8347,17 +8248,17 @@ class MesaV16:
     def tela(self) -> dict[str, int]:
         return self.reg.numeros_da_mesa()
 
-    def player_slot(self, uniq: str) -> int | None:
+    def player_slot(self, uniq) -> int | None:
         handlers = IpcHandlersMixin.__new__(IpcHandlersMixin)
         handlers.daemon = SimpleNamespace(identity_registry=self.reg)  # type: ignore[attr-defined]
         return handlers._player_slot_for(uniq)
 
-    def volta_antes_do_tique(self, indice: int) -> None:
+    def volta_antes_do_tique(self, indice):
         key = KEYS[indice]
         self.handles[key].connected = True
         self.backend._handles[key] = self.handles[key]  # type: ignore[index]
 
-    def cartas(self, leitura: str) -> dict[str, int]:
+    def cartas(self, leitura) -> dict[str, int]:
         handlers = IpcHandlersMixin.__new__(IpcHandlersMixin)
         handlers.daemon = SimpleNamespace(identity_registry=self.reg)  # type: ignore[attr-defined]
         handlers.controller = self.backend  # type: ignore[attr-defined]
@@ -8381,7 +8282,7 @@ class MesaV16:
         return fora
 
 
-def lampada(numero: int) -> tuple[object, object]:
+def lampada(numero) -> tuple[object, object]:
     return (player_led_pattern(numero), player_slot_color(numero))
 
 
@@ -8393,7 +8294,7 @@ TRANSPORTES_DO_P2 = pytest.mark.parametrize(
 @pytest.mark.usefixtures("config_isolado_v16")
 class TestALinha17:
     @staticmethod
-    def _mesa(transporte_do_p2: str) -> MesaV16:
+    def _mesa(transporte_do_p2) -> MesaV16:
         return MesaV16(("USB", transporte_do_p2, "BT", "BT"))
 
     @TRANSPORTES_DO_P2
@@ -8639,7 +8540,7 @@ class TestGenteNovaRefazAMesa:
     NOVO_KEY = "AA:BB:CC:00:00:05"
     NOVO = "aabbcc000005"
 
-    def _chega_o_novo(self, mesa: MesaV16, *, tique: bool = True) -> None:
+    def _chega_o_novo(self, mesa: MesaV16, *, tique = True):
         mesa.handles[self.NOVO_KEY] = _FakeHandle(transport_name="BT")
         mesa.backend._handles[self.NOVO_KEY] = mesa.handles[self.NOVO_KEY]  # type: ignore[index]
         if tique:
@@ -8744,7 +8645,7 @@ class TestOJogoNaoPerdeOControleDeQuemFicou:
     VPAD_DO_P1 = "vpad-do-p1"
 
     @staticmethod
-    def _cartas(reg: ControllerIdentityRegistry, *uniqs: str) -> dict[str, int]:
+    def _cartas(reg: ControllerIdentityRegistry, *uniqs) -> dict[str, int]:
         coop = CoopManager.__new__(CoopManager)
         coop._daemon = SimpleNamespace(identity_registry=reg)  # type: ignore[attr-defined]
         return {u: coop._numero_da_carta(u) for u in uniqs}  # type: ignore[misc]
@@ -8794,10 +8695,10 @@ def test_quem_volta_depois_do_prazo_nao_repete_carta_antes_do_tique(voltam, leit
 
 
 class _SomQueOuve:
-    def __init__(self) -> None:
+    def __init__(self):
         self.trocados: list[tuple[str, ...]] = []
 
-    def a_tela_trocou(self, chaves: tuple[str, ...]) -> None:
+    def a_tela_trocou(self, chaves: tuple[str, ...]):
         self.trocados.append(tuple(chaves))
 
 
@@ -8821,7 +8722,7 @@ def _o_que_cada_um_diz(mesa: MesaV16) -> dict[str, tuple[int | None, int | None,
     }
 
 
-def _uma_voz_so(mesa: MesaV16, passo: str) -> None:
+def _uma_voz_so(mesa: MesaV16, passo):
     vozes = _o_que_cada_um_diz(mesa)
     for uniq, (tela, luz, vez) in vozes.items():
         assert tela == luz == vez, f"{passo}: {uniq} tela={tela} luz={luz} nós={vez}"
@@ -8832,7 +8733,7 @@ def _uma_voz_so(mesa: MesaV16, passo: str) -> None:
 MODOS_DA_LUZ = ("automatico", "personalizado", "perfil-do-jogo", "o-jogo-escreve")
 
 
-def _no_modo(mesa: MesaV16, modo: str) -> None:
+def _no_modo(mesa: MesaV16, modo):
     from hefesto_dualsense4unix.daemon.subsystems import gamepad
 
     from hefesto_dualsense4unix.core.controller import OutputSpec
@@ -8916,7 +8817,7 @@ def test_saida_e_volta_de_outro_nao_contam_como_troca_na_tela():
     alvo = "a_troca_da_tela_vale_na_hora"
     chamadas: list[tuple[str, str]] = []
 
-    def _olhar(no: ast.AST, arquivo: str, dono: str, nomes: set[str]) -> None:
+    def _olhar(no: ast.AST, arquivo, dono, nomes: set[str]):
         if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef):
             dono = no.name
         if (
@@ -8956,11 +8857,11 @@ def test_a_dica_do_jogador_nao_diz_que_o_jogo_manda_no_numero():
 
 
 class _PonteDaTela:
-    def __init__(self) -> None:
+    def __init__(self):
         self.chamadas: list[tuple[str, tuple[object, ...]]] = []
 
-    def __getattr__(self, nome: str) -> object:
-        def _anotar(*args: object, **_kw: object) -> object:
+    def __getattr__(self, nome):
+        def _anotar(*args, **_kw):
             self.chamadas.append((nome, args))
             if nome == "identity_number_set":
                 return True, ""
@@ -9037,30 +8938,30 @@ UM_A_QUATRO = [
 
 
 class _Contador:
-    def __init__(self, leitor: Any, trava: threading.Event | None = None) -> None:
+    def __init__(self, leitor, trava: threading.Event | None = None):
         self.leitor = leitor
         self.trava = trava
         self.fios: list[threading.Thread] = []
 
-    def __call__(self) -> Any:
+    def __call__(self):
         self.fios.append(threading.current_thread())
         if self.trava is not None and len(self.fios) == 1:
             assert self.trava.wait(10.0)
         return self.leitor()
 
 
-def _dois_jogos(tmp_path: Path, via: str) -> tuple[_Proc, Any, Any, Any]:
+def _dois_jogos(tmp_path: Path, via) -> tuple[_Proc, Any, Any, Any]:
     proc = _Proc(tmp_path)
     proc._criar(PID_DO_OUTRO, "Outro.exe", "Z:\\outro\\Outro.exe")
     ctl, nos, daemon = _mesa(via, proc)
     return proc, ctl, nos, daemon
 
 
-def _jogo_de(player: int) -> int:
+def _jogo_de(player):
     return PID_DO_JOGO if player % 2 else PID_DO_OUTRO
 
 
-def _cor_de(player: int) -> tuple[int, int, int]:
+def _cor_de(player) -> tuple[int, int, int]:
     return COR_DO_JOGO if player % 2 else COR_DO_OUTRO
 
 
@@ -9196,18 +9097,18 @@ _PARADO = (0.0, 0.0, 0.0)
 
 class _NaMao:
     def __init__(self, acel: tuple[float, float, float] = _DEITADO,
-                 giro: tuple[float, float, float] | None = None) -> None:
+                 giro: tuple[float, float, float] | None = None):
         self.acel = acel
         self.giro = giro
         self._lado = 1.0
 
-    def start(self) -> bool:
+    def start(self):
         return True
 
-    def stop(self) -> None:
+    def stop(self):
         pass
 
-    def snapshot(self) -> Any:
+    def snapshot(self):
         if self.giro is not None:
             return SimpleNamespace(x=self.giro[0], y=self.giro[1], z=self.giro[2])
         self._lado = -self._lado
@@ -9217,7 +9118,7 @@ class _NaMao:
         giro = self.snapshot()
         return (giro.x * 0.01, giro.y * 0.01, giro.z * 0.01), 0.01
 
-    def accel_snapshot(self) -> Any:
+    def accel_snapshot(self):
         return SimpleNamespace(x=self.acel[0], y=self.acel[1], z=self.acel[2])
 
 
@@ -9245,7 +9146,7 @@ def _mesa_v18(tmp_path: Path, hub: SensorHub, movimento: ProfileMovimentoConfig,
     return daemon, servidor
 
 
-def _tiques(daemon: Daemon, hub: SensorHub, n: int = 2) -> None:
+def _tiques(daemon: Daemon, hub: SensorHub, n = 2):
     gp.dispatch_gamepad(daemon, _estado(), frozenset())
     hub.reconciliar()
     for _ in range(n):
@@ -9314,7 +9215,7 @@ def _uhid() -> Iterator[tuple[Any, list[bytes]]]:
     reports: list[bytes] = []
     enviar = pad.send_report
 
-    def _gravar(report: bytes) -> bool:
+    def _gravar(report):
         reports.append(bytes(report))
         return enviar(report)
 
@@ -9353,18 +9254,18 @@ def _o_coop(monkeypatch: pytest.MonkeyPatch, giro: dict[str, tuple[float, float,
     class _Leitor:
         grab_state = "held"
 
-        def snapshot(self) -> Any:
+        def snapshot(self):
             return SimpleNamespace(buttons_pressed=frozenset(), l2_raw=0, r2_raw=0,
                                    lx=128, ly=128, rx=128, ry=128)
 
     class _HubDoGiro:
-        def aceleracao_do_movimento(self, uniq: str) -> Any:
+        def aceleracao_do_movimento(self, uniq):
             return _DEITADO
 
-        def velocidade_do_movimento(self, uniq: str) -> Any:
+        def velocidade_do_movimento(self, uniq):
             return giro[uniq]
 
-        def angulo_do_movimento(self, uniq: str) -> Any:
+        def angulo_do_movimento(self, uniq):
             x, y, z = giro[uniq]
             return (x * 0.01, y * 0.01, z * 0.01), 0.01
 
@@ -9466,14 +9367,14 @@ NO_GAMEPAD = {"gamepad_emulation": {"enabled": True}}
 
 
 @pytest.fixture(scope="module")
-def a02() -> Any:
+def a02():
     from pacotes import a02_controles
 
     return a02_controles
 
 
-def _anel(a02: Any, monkeypatch: pytest.MonkeyPatch, mira: dict[str, Any],
-          estado: dict[str, Any] | None = None, no_jogo: Any = "de_nascenca") -> dict[str, str]:
+def _anel(a02, monkeypatch: pytest.MonkeyPatch, mira: dict[str, Any],
+          estado: dict[str, Any] | None = None, no_jogo = "de_nascenca") -> dict[str, str]:
     import pacotes
 
     campos = {*a02.CAMPOS_DO_JOGO.values(), *a02.ACENDE_O_JOGO.values()}
@@ -9584,7 +9485,7 @@ _OS_JOGOS_QUE_PEDIAM_O_EDGE = {"biblioteca-sony": _EXE_DO_FICTICIO07,
                                "so-nomeia-o-edge": _EXE_QUE_SO_NOMEIA_O_EDGE}
 
 
-def _o_jogo(tmp_path: Path, exe: bytes) -> Path:
+def _o_jogo(tmp_path: Path, exe) -> Path:
     raiz = tmp_path / "Ficticio07Adventure"
     arquivo = raiz / "GameApp" / "Binaries" / "Win64" / "GameApp-Win64-Shipping.exe"
     arquivo.parent.mkdir(parents=True)
@@ -9592,7 +9493,7 @@ def _o_jogo(tmp_path: Path, exe: bytes) -> Path:
     return raiz
 
 
-def _o_que_nasceu(evento: bytes) -> tuple[int, int, int, int]:
+def _o_que_nasceu(evento) -> tuple[int, int, int, int]:
     _tamanho, barramento = struct.unpack("<HH", evento[260:264])
     vendor, produto, versao, _pais = struct.unpack("<IIII", evento[264:280])
     return vendor, produto, versao, barramento
@@ -9631,14 +9532,14 @@ _A_MESA_MISTURADA = {1: "radio", 2: "cabo", 3: "radio", 4: "cabo"}
 
 
 def _o_gadget_que_o_broker_monta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                                 pedido: dict[str, Any], nome: str) -> dict[str, str | bytes]:
+                                 pedido: dict[str, Any], nome) -> dict[str, str | bytes]:
     from hefesto_dualsense4unix.broker import hidraw_broker as broker
 
     escritos: dict[str, str | bytes] = {}
     monkeypatch.setattr(broker, "_escrever_attr",
                         lambda caminho, valor: escritos.__setitem__(caminho, valor))
 
-    def povoar(grupo: str) -> None:
+    def povoar(grupo):
         if grupo.endswith(nome):
             for filho in ("strings", "configs", "functions"):
                 (Path(grupo) / filho).mkdir()
@@ -9853,7 +9754,7 @@ class _NoNaMesa:
     nos: list[Any]
 
 
-def _os_nos(hid: str, base: str, pais: list[Any], n: int, nome: str) -> list[Any]:
+def _os_nos(hid, base, pais: list[Any], n, nome) -> list[Any]:
     from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
 
     do_hid = [udev.Elo(hid, "hid", "playstation"), *pais]
@@ -9869,7 +9770,7 @@ def _os_nos(hid: str, base: str, pais: list[Any], n: int, nome: str) -> list[Any
     return nos
 
 
-def _o_fisico_na_mesa(jogador: int, via: str, pid: str, n: int) -> _NoNaMesa:
+def _o_fisico_na_mesa(jogador, via, pid, n) -> _NoNaMesa:
     from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
 
     nome = "DualSense Edge Wireless Controller" if pid == "0DF2" else "DualSense Wireless Controller"
@@ -9892,7 +9793,7 @@ def _o_fisico_na_mesa(jogador: int, via: str, pid: str, n: int) -> _NoNaMesa:
     return _NoNaMesa(quem, hid, f"{base}/{hid}", uevent, _os_nos(hid, base, pais, n, nome))
 
 
-def _os_pads_na_mesa(raiz: Path, jogador: int, n: int) -> list[_NoNaMesa]:
+def _os_pads_na_mesa(raiz: Path, jogador, n) -> list[_NoNaMesa]:
     from hefesto_dualsense4unix.core.numeros_da_sony import HID_PHYS_DO_PAD
     from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
 
@@ -10017,15 +9918,15 @@ QUADRO_DO_DUALSENSE = {"lx": 7, "ly": 128, "rx": 128, "ry": 128, "l2": 0, "r2": 
 
 
 class _Backend(SimpleNamespace):
-    def set_o_p1_com_o_de_fora(self, pergunta: Any) -> None:
+    def set_o_p1_com_o_de_fora(self, pergunta):
         self.p1_com_o_de_fora = pergunta
 
-    def set_primary_change_observer(self, fn: Any) -> None:
+    def set_primary_change_observer(self, fn):
         self.observador = fn
 
 
 def _mesa_com_o_pro(
-    monkeypatch: pytest.MonkeyPatch, mascara: str, *, jogo: bool
+    monkeypatch: pytest.MonkeyPatch, mascara, *, jogo
 ) -> tuple[CoopManager, Any, dict[str, str]]:
     dualsenses: dict[str, str] = {}
     monkeypatch.setattr(
@@ -10051,7 +9952,7 @@ def _mesa_com_o_pro(
     return mgr, pad, dualsenses
 
 
-def _chega_o_dualsense(mgr: CoopManager, dualsenses: dict[str, str]) -> None:
+def _chega_o_dualsense(mgr: CoopManager, dualsenses: dict[str, str]):
     ctrl: Any = mgr._daemon.controller
     dualsenses[P1] = "/dev/input/event20"
     if not ctrl.p1_com_o_de_fora():
@@ -10130,7 +10031,7 @@ class TestComOJogoQuemJogaFicaNoLugar:
         mgr.sync(force=True)
         pisou: list[str] = []
 
-        def _apertos(*_a: Any) -> tuple[frozenset[str], frozenset[str]]:
+        def _apertos(*_a) -> tuple[frozenset[str], frozenset[str]]:
             pisou.append("despacho")
             return frozenset(), frozenset()
 
@@ -10209,7 +10110,7 @@ def _registro(relogio: Relogio, outros: tuple[str, ...]) -> ControllerIdentityRe
     return registro
 
 
-def _o_prazo_passa(relogio: Relogio) -> None:
+def _o_prazo_passa(relogio: Relogio):
     relogio.avancar(prazo_do_lugar_guardado() + 1.0)
 
 
@@ -10287,7 +10188,7 @@ class TestOP1VagoSoDepoisDoPrazo:
         calado = [True]
         de_verdade = registro.o_lugar_1_espera
 
-        def _ilegivel() -> bool:
+        def _ilegivel():
             if calado[0]:
                 raise RuntimeError("registro ocupado")
             return de_verdade()
@@ -10328,7 +10229,7 @@ def _o_dualsense_sai(
     dualsenses: dict[str, str],
     registro: ControllerIdentityRegistry,
     ficam: tuple[str, ...] = (),
-) -> None:
+):
     daemon: Any = mgr._daemon
     dualsenses.clear()
     daemon.controller.primary_uniq = None
@@ -10338,9 +10239,9 @@ def _o_dualsense_sai(
 
 def _mesa_com_o_dualsense_no_p1(
     monkeypatch: pytest.MonkeyPatch,
-    mascara: str,
+    mascara,
     *,
-    jogo: bool,
+    jogo,
     outros: tuple[str, ...] = (),
 ) -> tuple[CoopManager, Any, dict[str, str], ControllerIdentityRegistry, Relogio]:
     dualsenses = {P1: "/dev/input/event20"}
@@ -10443,7 +10344,7 @@ def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     alvo = tmp_path / "config"
 
-    def _config_dir(ensure: bool = False) -> Path:
+    def _config_dir(ensure = False) -> Path:
         if ensure:
             alvo.mkdir(parents=True, exist_ok=True)
         return alvo
@@ -10469,7 +10370,7 @@ def _avisos(logs: Iterable[Mapping[str, Any]]) -> list[Any]:
     return [e["event"] for e in logs if e.get("log_level") == "warning"]
 
 
-def _fila_no_disco_v21(casa: Path, kind: str) -> dict[str, int]:
+def _fila_no_disco_v21(casa: Path, kind) -> dict[str, int]:
     doc = json.loads(_arquivo_v21(casa).read_text(encoding="utf-8"))
     return {
         str(e["addr"]): int(e["rank"])
@@ -10478,7 +10379,7 @@ def _fila_no_disco_v21(casa: Path, kind: str) -> dict[str, int]:
     }
 
 
-def _dualsense_grava(uniq: str) -> ControllerIdentityRegistry:
+def _dualsense_grava(uniq) -> ControllerIdentityRegistry:
     r = ControllerIdentityRegistry()
     r.load()
     r.slot_for(uniq)
@@ -10486,7 +10387,7 @@ def _dualsense_grava(uniq: str) -> ControllerIdentityRegistry:
     return r
 
 
-def _externo_grava(uniq: str) -> ExternalIdentityRegistry:
+def _externo_grava(uniq) -> ExternalIdentityRegistry:
     r = ExternalIdentityRegistry()
     r.load()
     r.slot_for(uniq)
@@ -10503,7 +10404,7 @@ DONOS: list[tuple[str, Callable[[str], Any], str, str, str]] = [
 DONO_IDS = [d[0] for d in DONOS]
 
 
-def _a_escrita_seguinte(casa: Path, grava: Callable[[str], Any], uniq: str) -> list[Any]:
+def _a_escrita_seguinte(casa: Path, grava: Callable[[str], Any], uniq) -> list[Any]:
     with structlog.testing.capture_logs() as logs:
         grava(uniq)
     return _avisos(logs)
@@ -10647,21 +10548,21 @@ UNIQS_V22 = ("aabbcc0000a1", "aabbcc0000a2", "aabbcc0000a3", "aabbcc0000a4")
 
 
 class _UInputDeMentira:
-    def __init__(self, events: dict[int, list[Any]], **kwargs: Any) -> None:
+    def __init__(self, events: dict[int, list[Any]], **kwargs):
         self.events = events
         self.kwargs = kwargs
         self.fd = -1
 
-    def write(self, etype: int, code: int, value: int) -> None:
+    def write(self, etype, code, value):
         return
 
-    def syn(self) -> None:
+    def syn(self):
         return
 
-    def close(self) -> None:
+    def close(self):
         return
 
-    def read_one(self) -> None:
+    def read_one(self):
         return None
 
 
@@ -10672,7 +10573,7 @@ class Jogador:
 
 
 class _HandlersV22(IpcHandlersMixin):
-    def __init__(self, daemon: Any) -> None:
+    def __init__(self, daemon):
         self.daemon = daemon  # type: ignore[assignment]
         self.store = daemon.store
         self.controller = daemon.controller
@@ -10688,7 +10589,7 @@ def fabrica(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, bool]]:
     ar = {"uhid": True}
     monkeypatch.setattr(uhid_gamepad, "uhid_available", lambda: ar["uhid"])
 
-    def _uhid(flavor: str, *, player: int, identity: Any = None, **_kw: Any) -> Any:
+    def _uhid(flavor, *, player, identity = None, **_kw):
         if not ar["uhid"]:
             return None, "uhid_indisponivel"
         return UhidDualSense(player=player, identity=identity), None
@@ -10697,7 +10598,7 @@ def fabrica(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, bool]]:
     yield ar
 
 
-def _pad_v22(jogador: Jogador, uniq: str, numero: int, caminho: str | None) -> Any:
+def _pad_v22(jogador: Jogador, uniq, numero, caminho: str | None):
     if jogador.nasce == "antigo":
         pad = UinputGamepad.for_flavor("dualsense")
         assert pad.start()
@@ -10714,8 +10615,8 @@ async def _estado_v22(
     caminho: str | None,
     jogadores: list[Jogador],
     *,
-    nativo: bool = False,
-    controlar_o_pc: bool = False,
+    nativo = False,
+    controlar_o_pc = False,
 ) -> dict[str, Any]:
     daemon = Daemon(controller=FakeController(transport="usb"))
     daemon.controller.primary_uniq = UNIQS_V22[0]  # type: ignore[attr-defined]
@@ -10876,18 +10777,18 @@ _XBOX = "Microsoft X-Box 360 pad (Hefesto - Dualsense4Unix virtual)"
 _EDGE = "Sony Interactive Entertainment DualSense Edge Wireless Controller"
 
 
-def _k(hora: str, nome: str, n: int, dia: str = "2026-09-27") -> str:
+def _k(hora, nome, n, dia = "2026-09-27"):
     return f"{dia}T{hora}-03:00 maquina kernel: input: {nome} as /devices/virtual/input/input{n}"
 
 
 def _d(
-    hora: str,
-    evento: str,
+    hora,
+    evento,
     nome: str | None = None,
-    dia: str = "2026-09-27",
+    dia = "2026-09-27",
     *,
     chegou: str | None = None,
-) -> str:
+):
     carimbo = f"{dia}T{hora}"
     recebido = f"{dia}T{chegou}" if chegou else carimbo[:26]
     prefixo = f"{recebido}-03:00 maquina hefesto-dualsense4unix[4242]: {carimbo} [info     ] "
@@ -11097,7 +10998,7 @@ def _servir(sock_path: Path, result: dict[str, Any] | list[dict[str, Any]]) -> t
     srv.listen(4)
     srv.settimeout(10.0)
 
-    def _laco() -> None:
+    def _laco():
         try:
             while True:
                 try:
@@ -11147,7 +11048,7 @@ def _bin(lar: Path, kernel: list[str], diario: list[str]) -> Path:
     return binario
 
 
-def _doctor(lar: Path, funcao: str, binario: Path | None = None, doctor: Path = DOCTOR) -> str:
+def _doctor(lar: Path, funcao, binario: Path | None = None, doctor: Path = DOCTOR):
     caminho = f"{binario}:/usr/bin:/bin" if binario else "/usr/bin:/bin"
     escolha = (
         f"_python_do_produto() {{ printf '%s\\n' '{binario}/python3'; }}; " if binario else ""
@@ -11308,11 +11209,11 @@ NOMES = {
 MASCARAS_V23 = (FN_ESQUERDO, FN_DIREITO, TRASEIRA_ESQUERDA, TRASEIRA_DIREITA, TODOS)
 
 
-def _nomes(mascara: int) -> frozenset[str]:
+def _nomes(mascara) -> frozenset[str]:
     return frozenset(nome for bit, nome in NOMES.items() if mascara & bit)
 
 
-def _edge(mascara: int, *, radio: bool, edge: bool = True) -> pydualsense:
+def _edge(mascara, *, radio, edge = True) -> pydualsense:
     ds = pydualsense()
     ds.state = DSState()
     ds.battery = DSBattery()
@@ -11331,22 +11232,22 @@ def _edge(mascara: int, *, radio: bool, edge: bool = True) -> pydualsense:
 
 
 class _SemEvdev:
-    def is_available(self) -> bool:
+    def is_available(self):
         return False
 
 
 class _EvdevSoDaCruz(EvdevReader):
-    def __init__(self) -> None:
+    def __init__(self):
         super().__init__(device_path=None)
 
-    def is_available(self) -> bool:
+    def is_available(self):
         return True
 
     def snapshot(self) -> EvdevSnapshot:
         return EvdevSnapshot(l2_raw=0, r2_raw=0, buttons_pressed=frozenset({"cross"}))
 
 
-def _backend(ds: pydualsense, *, evdev: bool) -> PyDualSenseController:
+def _backend(ds: pydualsense, *, evdev) -> PyDualSenseController:
     leitor: Any = _EvdevSoDaCruz() if evdev else _SemEvdev()
     backend = PyDualSenseController(evdev_reader=leitor)
     backend._ds = ds
@@ -11357,13 +11258,13 @@ def _backend(ds: pydualsense, *, evdev: bool) -> PyDualSenseController:
 def fazer_uhid() -> Iterator[Callable[[int], tuple[UhidDualSense, list[bytes]]]]:
     abertos: list[UhidDualSense] = []
 
-    def fazer(n: int) -> tuple[UhidDualSense, list[bytes]]:
+    def fazer(n) -> tuple[UhidDualSense, list[bytes]]:
         pad = UhidDualSense(player=n, blueprint=None)
         pad._fd = os.open(os.devnull, os.O_WRONLY)
         reports: list[bytes] = []
         enviar = pad.send_report
 
-        def gravar(report: bytes) -> bool:
+        def gravar(report):
             reports.append(bytes(report))
             return enviar(report)
 
@@ -11379,14 +11280,14 @@ def fazer_uhid() -> Iterator[Callable[[int], tuple[UhidDualSense, list[bytes]]]]
 
 
 @pytest.fixture
-def _so_o_caminho_do_botao(monkeypatch: pytest.MonkeyPatch) -> None:
+def _so_o_caminho_do_botao(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(gp, "_reconciliar_launch", lambda d: None)
     monkeypatch.setattr(gp, "_avisar_troca_de_modo", lambda d: None)
     monkeypatch.setattr(co.CoopManager, "_recolher_os_cedidos", lambda self: None)
     monkeypatch.setattr(co.CoopManager, "_promote_pending", lambda self: None)
 
 
-def _bits_do_pad(reports: list[bytes]) -> int:
+def _bits_do_pad(reports: list[bytes]):
     assert reports
     return reports[-1][10] & TODOS
 
@@ -11431,7 +11332,7 @@ def test_o_pad_comum_nao_leva_as_traseiras_nem_os_fn_do_edge(mascara, fazer_uhid
     assert reports[-1][10] == 0
 
 
-def _daemon_do_p1_v23(pad: Any, controle: Any) -> SimpleNamespace:
+def _daemon_do_p1_v23(pad, controle) -> SimpleNamespace:
     controle._evdev = EvdevReader(device_path=Path("/nao/existe/event-do-p1"))
     return SimpleNamespace(
         controller=controle,
@@ -11570,27 +11471,27 @@ UNIQ_3 = "aabbcc123403"
 
 
 class _MesaV24:
-    def __init__(self) -> None:
+    def __init__(self):
         self.donos = {NO_2: [STEAM], NO_3: [STEAM]}
 
-    def sonda(self, nos: Any) -> dict[str, list[int]]:
+    def sonda(self, nos) -> dict[str, list[int]]:
         return {n: list(p) for n, p in self.donos.items() if n in set(nos)}
 
     @staticmethod
-    def alcancavel(_no: str) -> bool:
+    def alcancavel(_no):
         return False
 
     @staticmethod
-    def vivo(pid: int) -> bool:
+    def vivo(pid):
         return pid == STEAM
 
     @staticmethod
-    def firma(no: str) -> tuple[int, int]:
+    def firma(no) -> tuple[int, int]:
         return (int(no.rsplit("hidraw", 1)[-1]), 0)
 
 
 class _Controle:
-    def __init__(self) -> None:
+    def __init__(self):
         self.reescritos: list[list[str]] = []
 
     @staticmethod
@@ -11603,7 +11504,7 @@ class _Controle:
         return {chaves[u]: True for u in uniqs}
 
 
-def _cartorio(*condenados: str) -> CartorioDoNascimento:
+def _cartorio(*condenados) -> CartorioDoNascimento:
     cartorio = CartorioDoNascimento()
     leituras = []
     for uniq, mac, inst in ((UNIQ_2, MAC_2_V24, "000C"), (UNIQ_3, MAC_3, "000E")):
@@ -11626,7 +11527,7 @@ def _cartorio(*condenados: str) -> CartorioDoNascimento:
 
 
 def _daemon_v24(controle: _Controle, cartorio: CartorioDoNascimento) -> SimpleNamespace:
-    async def _run_blocking(fn: Any, *args: Any) -> Any:
+    async def _run_blocking(fn, *args):
         return fn(*args)
 
     mesa = _MesaV24()
@@ -11642,7 +11543,7 @@ def _daemon_v24(controle: _Controle, cartorio: CartorioDoNascimento) -> SimpleNa
     return daemon
 
 
-def _rodar(daemon: SimpleNamespace, passos: int) -> list[dict[str, Any]]:
+def _rodar(daemon: SimpleNamespace, passos) -> list[dict[str, Any]]:
     async def _roteiro() -> list[dict[str, Any]]:
         with structlog.testing.capture_logs() as registros:
             for i in range(passos):
@@ -11728,21 +11629,21 @@ _DEGRAU = "degrau-de-mentira"
 
 
 class _Diario:
-    def __init__(self) -> None:
+    def __init__(self):
         self.linhas: list[tuple[str, str, dict[str, Any]]] = []
 
-    def _anotar(self, nivel: str) -> Callable[..., None]:
-        def _dizer(evento: str, **campos: Any) -> None:
+    def _anotar(self, nivel) -> Callable[..., None]:
+        def _dizer(evento, **campos):
             self.linhas.append((nivel, evento, campos))
 
         return _dizer
 
-    def __getattr__(self, nivel: str) -> Callable[..., None]:
+    def __getattr__(self, nivel) -> Callable[..., None]:
         if nivel.startswith("_") or nivel == "linhas":
             raise AttributeError(nivel)
         return self._anotar(nivel)
 
-    def dos(self, evento: str) -> list[dict[str, Any]]:
+    def dos(self, evento) -> list[dict[str, Any]]:
         return [campos for _n, e, campos in self.linhas if e == evento]
 
 
@@ -11755,7 +11656,7 @@ def ensaio_v25(
     monkeypatch.setattr(hotkey, "logger", diario)
     luzes: list[list[Any]] = []
 
-    async def _luz(daemon: Any, cores: Any) -> None:
+    async def _luz(daemon, cores):
         luzes.append(list(cores))
 
     monkeypatch.setattr(hotkey, "_sinalizar_lightbar", _luz)
@@ -11774,7 +11675,7 @@ def ensaio_v25(
     return SimpleNamespace(m=mesa, diario=diario, luzes=luzes, escada=escada, velho=velho)
 
 
-def _o_p1_novo(b: SimpleNamespace) -> Any:
+def _o_p1_novo(b: SimpleNamespace):
     novo = b.m.estado.pads.get("None")
     atual = b.m.daemon._gamepad_device
     return atual if atual is not None and atual is novo and atual is not b.velho else None
@@ -11808,7 +11709,7 @@ def test_o_ps_r3_com_o_fio_que_falha_acusa_com_a_ponte_que_ficou(ensaio_v25, mon
         caminho=hotkey.PONTE_XBOX, degrau=_DEGRAU, motivo="teste", pulados=[])
     fabrica = vp.make_virtual_pad
 
-    def _o_xbox_nao_sobe(flavor: Any, **kw: Any) -> Any:
+    def _o_xbox_nao_sobe(flavor, **kw):
         pad = fabrica(flavor, **kw)
         return None if kw.get("caminho") == vp.CAMINHO_XBOX else pad
 
@@ -11830,7 +11731,7 @@ def test_dois_apertos_no_meio_do_voo_andam_dois_degraus(ensaio_v25):
     daemon.config.gamepad_caminho = None
     gesto = hotkey.build_next_bridge_callback(daemon)
 
-    async def _dois() -> None:
+    async def _dois():
         primeiro = asyncio.ensure_future(gesto())
         limite = time.monotonic() + _GUARDA_S
         while _PEDIDO not in b.m.estado.ordem:
@@ -11860,7 +11761,7 @@ def test_o_segundo_aperto_para_mouse_e_teclado_larga_o_pad_em_voo_sem_acusar(ens
     daemon = b.m.daemon
     gesto = hotkey.build_next_bridge_callback(daemon)
 
-    async def _dois() -> None:
+    async def _dois():
         primeiro = asyncio.ensure_future(gesto())
         limite = time.monotonic() + _GUARDA_S
         while _PEDIDO not in b.m.estado.ordem:
@@ -11933,7 +11834,7 @@ def ensaio_v26(mesa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Simple
     monkeypatch.setattr(mesa.daemon.controller, "primary_uniq", _P1_V26, raising=False)
     original = vp.make_virtual_pad
 
-    def _fabrica(flavor: Any, **kwargs: Any) -> Any:
+    def _fabrica(flavor, **kwargs):
         if kwargs.get("identity") == _P1_V26:
             flavor = em.mascara_efetiva(_P1_V26, flavor)
             kwargs = {**kwargs, "identity": None}
@@ -11942,7 +11843,7 @@ def ensaio_v26(mesa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Simple
     monkeypatch.setattr(vp, "make_virtual_pad", _fabrica)
     gravadas: list[tuple[str | None, Any]] = []
 
-    def _gravar(modo: str, **kw: Any) -> str:
+    def _gravar(modo, **kw):
         pad = mesa.daemon._gamepad_device
         mesa.gravados.append((modo, pad))
         gravadas.append((kw.get("mascara"), pad))
@@ -11958,13 +11859,13 @@ def ensaio_v26(mesa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Simple
     return SimpleNamespace(m=mesa, velho=velho, gravadas=gravadas, tabelas=tabelas)
 
 
-def _o_p1_novo_v26(b: SimpleNamespace) -> Any:
+def _o_p1_novo_v26(b: SimpleNamespace):
     novo = b.m.estado.pads.get("None")
     atual = b.m.daemon._gamepad_device
     return atual if atual is not None and atual is novo else None
 
 
-def _mascara_pela_ipc(b: SimpleNamespace, flavor: str) -> Any:
+def _mascara_pela_ipc(b: SimpleNamespace, flavor):
     ipc = _Ipc(b.m.daemon)
     cast(Any, ipc).store = None
     return _no_laco(b.m, lambda: ipc._handle_gamepad_mask_set({"flavor": flavor}))
@@ -12061,7 +11962,7 @@ def test_a_transicao_de_modo_espera_cada_passo_pelo_teto_dele(monkeypatch, modo)
 
     chamadas: list[tuple[str, Any]] = []
 
-    def _safe_call(rota: str, _params: Any = None, timeout: Any = None) -> tuple[bool, Any]:
+    def _safe_call(rota, _params = None, timeout = None) -> tuple[bool, Any]:
         chamadas.append((rota, timeout))
         return True, {"status": "ok"}
 
@@ -12084,25 +11985,25 @@ _PREFERENCIA_REAL = session.load_gamepad_preference
 
 
 class _VpadV27:
-    def __init__(self, mascara: str, identity: str | None, caminho: str | None) -> None:
+    def __init__(self, mascara, identity: str | None, caminho: str | None):
         self.flavor = mascara
         self.identity = identity
         self.backend = "uhid" if vp.quer_uhid(caminho, mascara) else "uinput"
         vp._pendurar_o_caminho(self, vp.caminho_resolvido(caminho, mascara))
         self.parado = False
 
-    def stop(self) -> None:
+    def stop(self):
         self.parado = True
 
 
-def _fabrica(flavor: Any, *, identity: Any = None, caminho: Any = None, **_kw: Any) -> _VpadV27:
+def _fabrica(flavor, *, identity = None, caminho = None, **_kw) -> _VpadV27:
     return _VpadV27(em.mascara_efetiva(identity, flavor), identity, caminho)
 
 
 def _parar(
-    daemon: Any, *, persist: bool = True, release_grab: bool = True, materializar: bool = True,
-    estacionar: bool = True,
-) -> None:
+    daemon, *, persist = True, release_grab = True, materializar = True,
+    estacionar = True,
+):
     if daemon._gamepad_device is not None:
         daemon._gamepad_device.stop()
     daemon._gamepad_device = None
@@ -12112,12 +12013,12 @@ def _parar(
 class _Store:
     native_mode_active = False
 
-    def bump(self, *_a: Any, **_k: Any) -> None:
+    def bump(self, *_a, **_k):
         return None
 
 
 class _Daemon:
-    def __init__(self) -> None:
+    def __init__(self):
         self.config = SimpleNamespace(
             gamepad_flavor="dualsense",
             gamepad_emulation_enabled=False,
@@ -12152,19 +12053,19 @@ class _Daemon:
         ):
             setattr(self, nome, functools.partial(getattr(lifecycle.Daemon, nome), self))
 
-    def set_native_mode(self, enabled: bool, **_kw: Any) -> bool:
+    def set_native_mode(self, enabled, **_kw):
         self._native_mode = bool(enabled)
         return True
 
-    def is_native_mode(self) -> bool:
+    def is_native_mode(self):
         return self._native_mode
 
-    def contar_controles_fisicos(self) -> int:
+    def contar_controles_fisicos(self):
         return 2
 
 
-def _dublar_a_borda(monkeypatch: pytest.MonkeyPatch, nascidos: list[Any]) -> None:
-    def _fabrica_que_conta(flavor: Any, **kw: Any) -> _VpadV27:
+def _dublar_a_borda(monkeypatch: pytest.MonkeyPatch, nascidos: list[Any]):
+    def _fabrica_que_conta(flavor, **kw) -> _VpadV27:
         pad = _fabrica(flavor, **kw)
         nascidos.append(pad)
         return pad
@@ -12211,30 +12112,30 @@ def _mesa_no_modo_xbox(mascara: str | None = None) -> _Daemon:
     return d
 
 
-def _pela_ordem_do_coop(d: _Daemon) -> None:
+def _pela_ordem_do_coop(d: _Daemon):
     coop = coop_mod.CoopManager(d)  # type: ignore[arg-type]
     coop._derrubar_para_renascer(coop_mod._CHAVE_DO_P1)
     coop._reerguer_o_p1()
 
 
-def _pelo_revive(d: _Daemon) -> None:
+def _pelo_revive(d: _Daemon):
     _parar(d)
     d.config.gamepad_emulation_enabled = True
     assert gp.upgrade_primary_vpad_to_uhid(d) is True  # type: ignore[arg-type]
 
 
-def _pela_saida_do_modo_nativo(d: _Daemon) -> None:
+def _pela_saida_do_modo_nativo(d: _Daemon):
     _parar(d)
     d._native_emu_stash = {"gamepad": [True, "dualsense"]}  # type: ignore[attr-defined]
     d._restore_emulation_from_stash()
 
 
-def _por_dois_controles_na_mesa(d: _Daemon) -> None:
+def _por_dois_controles_na_mesa(d: _Daemon):
     _parar(d)
     assert d.aplicar_gamepad_para_multiplos_controles() == lifecycle.APLICADO
 
 
-def _pelo_juiz_das_mascaras(d: _Daemon) -> None:
+def _pelo_juiz_das_mascaras(d: _Daemon):
     d.config.gamepad_flavor = "dualsense"
     assert gp.reconciliar_as_mascaras(d) == gp.EMU_APLICADO
 
@@ -12301,10 +12202,10 @@ def _arquivo_do_caminho() -> Iterator[Any]:
 
 
 class _DaemonDoGesto:
-    def __init__(self) -> None:
+    def __init__(self):
         self.config = SimpleNamespace(gamepad_caminho=None, gamepad_caminho_global=None)
 
-    def _janela_de_jogo_em_foco(self) -> bool:
+    def _janela_de_jogo_em_foco(self):
         return False
 
 
@@ -12356,14 +12257,14 @@ def test_o_gesto_do_modo_grava_fora_do_fio_do_laco(modo, _lar_v27, monkeypatch):
     no_laco: list[str] = []
     real = os
 
-    def trocar(origem: Any, destino: Any) -> None:
+    def trocar(origem, destino):
         if escrita_inteira.no_fio_do_laco():
             no_laco.append(Path(destino).name)
         real.replace(origem, destino)
 
     monkeypatch.setattr(escrita_inteira, "os", SimpleNamespace(**{**vars(real), "replace": trocar}))
 
-    async def gesto() -> str:
+    async def gesto():
         return gp.start_gamepad_emulation_desfecho(_Daemon(), modo, origin="manual", caminho=modo)
 
     assert asyncio.run(gesto()) == gp.EMU_APLICADO
@@ -12392,7 +12293,7 @@ def test_o_pad_que_espera_o_login_nao_avisa_falha(modo, espera, _lar_v27, monkey
 
 
 @pytest.fixture
-def _lar_v27(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> Any:
+def _lar_v27(monkeypatch: pytest.MonkeyPatch, tmp_path):
     for var, sub in (("XDG_CONFIG_HOME", "config"), ("XDG_STATE_HOME", "state")):
         monkeypatch.setenv(var, str(tmp_path / sub))
     casa = xdg_paths.config_dir(ensure=True)
@@ -12405,7 +12306,7 @@ DE_FORA = "Desktop do Usuário"
 
 
 @pytest.fixture
-def _lar_do_boot(monkeypatch: pytest.MonkeyPatch, _lar_v27: Any) -> Iterator[list[Any]]:
+def _lar_do_boot(monkeypatch: pytest.MonkeyPatch, _lar_v27) -> Iterator[list[Any]]:
     monkeypatch.setattr(session, "load_gamepad_preference", _PREFERENCIA_REAL)
     _SALVAR_EMULACAO_REAL(True, "dualsense")
     session.save_last_profile(DE_FORA)
@@ -12435,7 +12336,7 @@ def _config_do_boot() -> lifecycle.DaemonConfig:
     )
 
 
-async def _o_boot(*, com_foco: bool, controle: Any = None, nome: str = DE_FORA) -> lifecycle.Daemon:
+async def _o_boot(*, com_foco, controle = None, nome = DE_FORA) -> lifecycle.Daemon:
     store = StateStore()
     estado = ControllerState(
         battery_pct=80, l2_raw=0, r2_raw=0, connected=True,
@@ -12531,7 +12432,7 @@ def test_o_boot_restaura_a_escolha_de_janela_e_nasce_no_modo_do_usuario(_lar_do_
     assert gp.caminho_da_sessao(daemon) == "xbox"
 
 
-def _perfis_do_g3() -> None:
+def _perfis_do_g3():
     loader.save_profile(
         Profile(
             name=DE_FORA,
@@ -12641,7 +12542,7 @@ BRANCO, VERMELHO, ROXO, AZUL = UNIQS[:4]
 FILA_DO_USUARIO = (BRANCO, VERMELHO, ROXO, AZUL)
 
 
-def _gravar_a_fila_do_usuario() -> None:
+def _gravar_a_fila_do_usuario():
     from hefesto_dualsense4unix.daemon.subsystems.identity import ControllerIdentityRegistry
 
     anterior = ControllerIdentityRegistry(clock=Relogio())
@@ -12659,8 +12560,8 @@ def _a_mesa_do_boot(
     monkeypatch: pytest.MonkeyPatch,
     chegada: tuple[str, ...],
     *,
-    jogo: bool = False,
-    transporte: str = "bt",
+    jogo = False,
+    transporte = "bt",
 ) -> MesaDoJogo:
     from hefesto_dualsense4unix.daemon.subsystems.identity import make_auto_output_provider
 
@@ -12752,11 +12653,11 @@ def test_o_numero_que_o_usuario_troca_na_tela_leva_o_posto(monkeypatch, jogo):
 
 
 class _ControleQueSegueACarta(FakeController):
-    def __init__(self, **kw: Any) -> None:
+    def __init__(self, **kw):
         super().__init__(**kw)
         self.perguntas = 0
 
-    def seguir_a_carta(self) -> bool:
+    def seguir_a_carta(self):
         self.perguntas += 1
         return False
 
@@ -12771,7 +12672,7 @@ def test_o_tique_lento_pergunta_a_carta(_lar_do_boot):
     assert controle.perguntas >= 1
 
 
-def _numero_aceso(ensaio: MesaDoJogo, uniq: str) -> int | None:
+def _numero_aceso(ensaio: MesaDoJogo, uniq) -> int | None:
     from hefesto_dualsense4unix.core.led_control import player_led_pattern
 
     with ensaio.inst._io_lock:
@@ -12779,7 +12680,7 @@ def _numero_aceso(ensaio: MesaDoJogo, uniq: str) -> int | None:
     return next((n for n in range(1, 9) if player_led_pattern(n) == bits), None)
 
 
-def _nome_do_microfone(ensaio: MesaDoJogo, uniq: str) -> int | None:
+def _nome_do_microfone(ensaio: MesaDoJogo, uniq) -> int | None:
     from hefesto_dualsense4unix.daemon.subsystems.base import numero_do_assento_na_mesa
 
     conectados = [c for c in ensaio.inst.describe_controllers() if c.get("connected")]
@@ -12873,7 +12774,7 @@ IDS_DO_TARDIO = ["p2-bt", "p1-usb", "quatro-p4", "quatro-p1", "um-so", "todos-bt
 PARADAS = ("no_tique", "que_espera")
 
 
-def _o_p1_no(monkeypatch: pytest.MonkeyPatch, transporte: str) -> None:
+def _o_p1_no(monkeypatch: pytest.MonkeyPatch, transporte):
     if transporte == "radio":
         p1, p2 = recusado.MESA_MISTA[1], recusado.MESA_MISTA[2]
         monkeypatch.setitem(recusado.MESA_MISTA, 1, p2)
@@ -12882,7 +12783,7 @@ def _o_p1_no(monkeypatch: pytest.MonkeyPatch, transporte: str) -> None:
 
 def _a_mesa_com_o_p1(
     monkeypatch: pytest.MonkeyPatch, m: Mesa, jogadores: tuple[int, ...], *,
-    parando: bool = False,
+    parando = False,
 ) -> tuple[list[Any], Any, Any]:
     from hefesto_dualsense4unix.daemon.subsystems import gamepad
 
@@ -12950,14 +12851,14 @@ def test_na_parada_do_daemon_o_p1_so_volta_com_o_gadget_devolvido(monkeypatch, t
 
 
 class _PedidoPreso:
-    def __init__(self, m: Mesa, lento: ClienteLento) -> None:
+    def __init__(self, m: Mesa, lento: ClienteLento):
         self.de_verdade = m.ug.PEDIR_O_PAD_USB
         self.libera = threading.Event()
         self.no_pedido = threading.Event()
         self.lento = lento
         self.chegou: list[Any] = []
 
-    def __call__(self, *argumentos: Any) -> Any:
+    def __call__(self, *argumentos):
         self.no_pedido.set()
         self.libera.wait(PRESO_S)
         gadget = self.de_verdade(*argumentos)
@@ -12967,7 +12868,7 @@ class _PedidoPreso:
         return gadget
 
 
-def _o_fio_do_gadget_caido_saiu(pad: Any) -> None:
+def _o_fio_do_gadget_caido_saiu(pad):
     fio = pad._fio_do_uhid
     pad._acordar_o_fio_do_uhid()
     if fio is not None:
@@ -12975,7 +12876,7 @@ def _o_fio_do_gadget_caido_saiu(pad: Any) -> None:
         assert not fio.is_alive()
 
 
-def _parar_v28(m: Mesa, pad: Any, parada: str) -> threading.Thread | None:
+def _parar_v28(m: Mesa, pad, parada) -> threading.Thread | None:
     if parada == "no_tique":
         m.ug.parar_fora_do_tique(pad)
         return None
@@ -13068,7 +12969,7 @@ class _UInputComoOPythonEvdev:
     instancias: ClassVar[list[_UInputComoOPythonEvdev]] = []
     abriu_o_proprio_no: ClassVar[int] = 0
 
-    def __init__(self, events: dict[int, list[Any]], **kwargs: Any) -> None:
+    def __init__(self, events: dict[int, list[Any]], **kwargs):
         self.events = events
         self.kwargs = kwargs
         self.fd, self._aviso = os.pipe()
@@ -13080,17 +12981,17 @@ class _UInputComoOPythonEvdev:
         type(self).instancias.append(self)
         self.device = self._find_device(self.fd)
 
-    def _find_device(self, fd: int) -> object:
+    def _find_device(self, fd):
         type(self).abriu_o_proprio_no += 1
         return object()
 
-    def write(self, etype: int, code: int, value: int) -> None:
+    def write(self, etype, code, value):
         return
 
-    def syn(self) -> None:
+    def syn(self):
         return
 
-    def close(self) -> None:
+    def close(self):
         self.fechado = True
         for fd in (self.fd, self._aviso):
             with contextlib.suppress(OSError):
@@ -13101,15 +13002,15 @@ class _UInputComoOPythonEvdev:
             os.read(self.fd, 1)
         return self.fila.popleft() if self.fila else None
 
-    def begin_upload(self, request_id: int) -> SimpleNamespace:
+    def begin_upload(self, request_id) -> SimpleNamespace:
         return SimpleNamespace(
             request_id=request_id, retval=-1, effect=self.uploads_pendentes[request_id]
         )
 
-    def end_upload(self, upload: SimpleNamespace) -> None:
+    def end_upload(self, upload: SimpleNamespace):
         self.uploads_feitos.append(upload)
 
-    def o_jogo_manda_um_efeito(self, effect: SimpleNamespace, *, request_id: int) -> None:
+    def o_jogo_manda_um_efeito(self, effect: SimpleNamespace, *, request_id):
         self.uploads_pendentes[request_id] = effect
         self.fila.append(_event(_EcV5.EV_UINPUT, _EcV5.UI_FF_UPLOAD, request_id))
         os.write(self._aviso, b"x")
@@ -13212,22 +13113,22 @@ PIOR_MEDIDO_S = 0.236
 
 
 class _BrokerV31:
-    def __init__(self, mundo: Mundo, mac: str, depois_s: float | None) -> None:
+    def __init__(self, mundo: Mundo, mac, depois_s: float | None):
         self.mundo, self.mac, self.depois_s = mundo, mac, depois_s
         self.desmontou_em: float | None = None
 
-    def desmontar_pad_usb(self, _gadget: str) -> bool:
+    def desmontar_pad_usb(self, _gadget):
         self.desmontou_em = time.monotonic()
         if self.depois_s is not None:
             self.mundo.soltar_em(self.mac, self.depois_s)
         return True
 
-    def close(self) -> None:
+    def close(self):
         pass
 
 
 class Mundo:
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         self.kernel = KernelDoHidPlaystation()
         self.kernel.instalar(monkeypatch)
         self.raiz = tmp_path / "bus-hid"
@@ -13246,14 +13147,14 @@ class Mundo:
         self._n = 0
         original = self.kernel._criar
 
-        def criar(device: Any, dados: bytes) -> None:
+        def criar(device, dados):
             uniq = dados[196:260].split(b"\0", 1)[0].decode("ascii", "replace")
             self.create2.append((time.monotonic(), uniq))
             original(device, dados)
 
         self.kernel._criar = criar  # type: ignore[method-assign]
 
-    def plantar(self, mac: str, *, driver: bool = True, na_lista: bool = True) -> None:
+    def plantar(self, mac, *, driver = True, na_lista = True):
         self._n += 1
         pasta = self.raiz / f"0003:054C:0CE6.{0x40 + self._n:04X}"
         pasta.mkdir()
@@ -13269,7 +13170,7 @@ class Mundo:
             self.kernel.lista[mac_no_report(mac)] = -1
         self.dirs[mac] = pasta
 
-    def soltar(self, mac: str, pausa_s: float = 0.0) -> None:
+    def soltar(self, mac, pausa_s = 0.0):
         pasta = self.dirs.pop(mac, None)
         if pasta is not None:
             with contextlib.suppress(FileNotFoundError):
@@ -13281,7 +13182,7 @@ class Mundo:
             shutil.rmtree(pasta / "hidraw", ignore_errors=True)
             shutil.rmtree(pasta, ignore_errors=True)
 
-    def soltar_em(self, mac: str, segundos: float, pausa_s: float = 0.0) -> None:
+    def soltar_em(self, mac, segundos, pausa_s = 0.0):
         if segundos <= 0:
             self.soltar(mac, pausa_s)
             return
@@ -13291,8 +13192,8 @@ class Mundo:
         timer.start()
 
     def gadget(
-        self, identidade: str, par: tuple[int, int], mac: str, depois_s: float | None
-    ) -> Any:
+        self, identidade, par: tuple[int, int], mac, depois_s: float | None
+    ):
         self.plantar(mac)
         broker = _BrokerV31(self, mac, depois_s)
         return uhid_gamepad._GadgetDoPad(
@@ -13301,16 +13202,16 @@ class Mundo:
             interface="usb-de-mentira", par=par,
         )
 
-    def estacionar(self, identidade: str, gadget: Any) -> None:
+    def estacionar(self, identidade, gadget):
         chave = pad_usb._so_hex(identidade)
         uhid_gamepad._GADGETS_ESTACIONADOS._por_aparelho[chave] = uhid_gamepad._Estacionado(
             gadget
         )
 
-    def nascer(self, identidade: str, jogador: int) -> Any:
+    def nascer(self, identidade, jogador):
         return make_virtual_pad("dualsense", identity=identidade, player=jogador, allow_uhid=True)
 
-    def fechar(self) -> None:
+    def fechar(self):
         for timer in self._timers:
             timer.cancel()
 
@@ -13324,17 +13225,17 @@ def mundo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Mundo]:
         m.fechar()
 
 
-def _no_uhid(pad: Any, mundo: Mundo) -> None:
+def _no_uhid(pad, mundo: Mundo):
     assert pad is not None and pad.backend == "uhid", getattr(pad, "fallback_motivo", None)
     assert mundo.kernel.recusas == []
     assert pad.mac in mundo.kernel.macs_na_lista()
 
 
-def _primeiro(identidade: str, jogador: int) -> str:
+def _primeiro(identidade, jogador):
     return vpad_mac(identidade, jogador)
 
 
-def _segundo(identidade: str, jogador: int) -> str:
+def _segundo(identidade, jogador):
     macs = vpad_macs_do_aparelho(identidade, jogador)
     next(macs)
     return next(macs)
@@ -13417,7 +13318,7 @@ def test_a_mesa_de_tres_renascendo_junta(mundo):
     assert mundo.kernel.macs_na_lista() == sorted(p.mac for p in pads.values())
 
 
-def _no_gadget(monkeypatch: pytest.MonkeyPatch) -> None:
+def _no_gadget(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(pad_usb, "escrever_get_report", lambda *_a: None)
     monkeypatch.setattr(pad_usb, "medir_a_marca_do_f_hid", lambda: True)
     monkeypatch.setattr(uhid_gamepad, "_vigiar_a_enumeracao", lambda _pad: None)
@@ -13425,7 +13326,7 @@ def _no_gadget(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(UhidDualSense, "_parar_o_fio_do_uhid", lambda *_a: None)
 
 
-def _pad_na_mao(identidade: str, jogador: int) -> UhidDualSense:
+def _pad_na_mao(identidade, jogador) -> UhidDualSense:
     pad = UhidDualSense.for_flavor(
         "dualsense", player=jogador, blueprint=canonical_blueprint(), identity=identidade,
     )
@@ -13512,19 +13413,19 @@ _APERTADO = frozenset({"cross", "r2"})
 
 
 class _RelogioV32:
-    def __init__(self) -> None:
+    def __init__(self):
         self.agora = 50.0
 
-    def __call__(self) -> float:
+    def __call__(self):
         return self.agora
 
 
 class _NoDeMovimento:
-    def absinfo(self, _codigo: int) -> object:
+    def absinfo(self, _codigo):
         raise OSError(22, "Invalid argument")
 
 
-def _no_aberto(relogio: _RelogioV32, *, falou: bool = True) -> MotionSensorReader:
+def _no_aberto(relogio: _RelogioV32, *, falou = True) -> MotionSensorReader:
     leitor = MotionSensorReader(device_path=Path("/nao/existe"), target_uniq=_MAC[2])
     leitor._relogio_da_taxa = relogio
     no = _NoDeMovimento()
@@ -13535,7 +13436,7 @@ def _no_aberto(relogio: _RelogioV32, *, falou: bool = True) -> MotionSensorReade
     return leitor
 
 
-def _pacote(leitor: MotionSensorReader, relogio: _RelogioV32) -> None:
+def _pacote(leitor: MotionSensorReader, relogio: _RelogioV32):
     sec = int(relogio.agora)
     usec = round((relogio.agora - sec) * 1e6)
     leitor._handle_event(SimpleNamespace(type=0, code=0, sec=sec, usec=usec), _ECODES)
@@ -13544,21 +13445,21 @@ def _pacote(leitor: MotionSensorReader, relogio: _RelogioV32) -> None:
 class _PadDoXbox:
     backend = "uinput"
 
-    def __init__(self) -> None:
+    def __init__(self):
         self.eixos = _CENTRO
         self.botoes: frozenset[str] = frozenset()
 
-    def forward_analog(self, *, lx: int, ly: int, rx: int, ry: int, l2: int, r2: int) -> None:
+    def forward_analog(self, *, lx, ly, rx, ry, l2, r2):
         self.eixos = (lx, ly, rx, ry, l2, r2)
 
-    def forward_buttons(self, pressed: frozenset[str]) -> None:
+    def forward_buttons(self, pressed: frozenset[str]):
         self.botoes = frozenset(pressed)
 
-    def pump_ff(self) -> None:
+    def pump_ff(self):
         return None
 
 
-def _pad_do_uhid(relogio: _RelogioV32, caminho: str, jogador: int) -> uhid.UhidDualSense:
+def _pad_do_uhid(relogio: _RelogioV32, caminho, jogador) -> uhid.UhidDualSense:
     leitura, escrita = os.pipe()
     os.set_blocking(leitura, False)
     os.set_blocking(escrita, False)
@@ -13574,7 +13475,7 @@ def _pad_do_uhid(relogio: _RelogioV32, caminho: str, jogador: int) -> uhid.UhidD
     return pad
 
 
-def _fechar_v32(pad: Any) -> None:
+def _fechar_v32(pad):
     fd = getattr(pad, "_fd", None)
     for alvo in (fd, getattr(pad, "_leitura_de_ensaio", None)):
         if isinstance(alvo, int) and alvo >= 0:
@@ -13585,11 +13486,11 @@ def _fechar_v32(pad: Any) -> None:
         pad._gadget = None
 
 
-def _o_pad(caminho: str, relogio: _RelogioV32, jogador: int) -> Any:
+def _o_pad(caminho, relogio: _RelogioV32, jogador):
     return _PadDoXbox() if caminho == "xbox" else _pad_do_uhid(relogio, caminho, jogador)
 
 
-def _segura(pad: Any) -> None:
+def _segura(pad):
     pad.forward_analog(
         lx=_SEGURADO[0], ly=_SEGURADO[1], rx=_SEGURADO[2], ry=_SEGURADO[3],
         l2=_SEGURADO[4], r2=_SEGURADO[5],
@@ -13597,15 +13498,15 @@ def _segura(pad: Any) -> None:
     pad.forward_buttons(_APERTADO)
 
 
-def _eixos(pad: Any) -> tuple[int, ...]:
+def _eixos(pad) -> tuple[int, ...]:
     return tuple(pad.eixos if isinstance(pad, _PadDoXbox) else pad._axes)
 
 
-def _botoes(pad: Any) -> frozenset[str]:
+def _botoes(pad) -> frozenset[str]:
     return frozenset(pad.botoes if isinstance(pad, _PadDoXbox) else pad._buttons)
 
 
-def _de_fora(numero: int, pad: Any, relogio_do_mudo: Any, *, no_p1: bool = False) -> Any:
+def _de_fora(numero, pad, relogio_do_mudo, *, no_p1 = False):
     return coop_mod._SecondaryPlayer(
         identity=_MAC.get(numero, "aa:bb:cc:00:00:01"),
         evdev_path=f"/dev/input/event{numero}",
@@ -13618,7 +13519,7 @@ def _de_fora(numero: int, pad: Any, relogio_do_mudo: Any, *, no_p1: bool = False
     )
 
 
-def _laco(jogador: Any) -> bool:
+def _laco(jogador):
     leitor = jogador.motion_reader or coop_mod._o_relogio_que_ouve(jogador)
     coop_mod._o_de_fora_calou_ou_voltou(jogador, leitor)
     if o_pad_da_peca_muda_repousa(jogador.vpad, leitor):
@@ -13779,15 +13680,15 @@ def test_o_relogio_nasce_com_o_de_fora_que_tem_mac_e_so_com_ele(monkeypatch):
     class _Leitor:
         sobe = True
 
-        def __init__(self, device_path: Path | None = None, target_uniq: str | None = None) -> None:
+        def __init__(self, device_path: Path | None = None, target_uniq: str | None = None):
             self.alvo = target_uniq
             self.parou = False
 
-        def start(self) -> bool:
+        def start(self):
             subiu.append(self.alvo)
             return type(self).sobe
 
-        def stop(self) -> None:
+        def stop(self):
             self.parou = True
 
     monkeypatch.setattr(er, "MotionSensorReader", _Leitor)
@@ -13842,7 +13743,7 @@ def test_o_no_que_ainda_nao_existia_e_procurado_de_novo_a_cada_tanto(monkeypatch
     agora = [1000.0]
     monkeypatch.setattr(coop_mod, "time", SimpleNamespace(monotonic=lambda: agora[0]))
 
-    def _armar(jogador: Any) -> None:
+    def _armar(jogador):
         tentativas.append(jogador.identity)
         gerente._relogio_tentado_em[jogador.identity] = agora[0]
 
@@ -13889,7 +13790,7 @@ def test_o_de_fora_que_some_do_lugar_para_o_relogio_junto_com_os_leitores():
     assert "relogio:" + _MAC[2] in parados and jogador.a_espera is True
 
 
-def _nada(*_args: Any) -> None:
+def _nada(*_args):
     return None
 
 
@@ -13948,7 +13849,7 @@ def test_o_no_que_o_hub_segura_pelo_sensor_desligado_nao_vira_mudo(segura):
         _fechar_v32(pad)
 
 
-def _o_disco(*, ultimo_jogo: bool) -> None:
+def _o_disco(*, ultimo_jogo):
     loader.save_profile(Profile(
         name=FREESTYLE, match=MatchAny(),
         mode=ProfileModeConfig(kind="gamepad", caminho="dualsense"),
@@ -13968,7 +13869,7 @@ def _o_disco(*, ultimo_jogo: bool) -> None:
         session.lembrar_o_ultimo_jogo(JOGO)
 
 
-async def _o_reinicio(nome: str) -> lifecycle.Daemon:
+async def _o_reinicio(nome) -> lifecycle.Daemon:
     store = StateStore()
     estado = ControllerState(
         battery_pct=80, l2_raw=0, r2_raw=0, connected=True,
@@ -14018,7 +13919,7 @@ def test_o_tique_que_chega_antes_do_restauro_tambem_sobe_o_pad_do_ultimo_jogo(_l
     restauro = connection.restore_last_profile
     tiques: list[str | None] = []
 
-    async def _o_tique_e_depois_o_restauro(daemon: lifecycle.Daemon) -> None:
+    async def _o_tique_e_depois_o_restauro(daemon: lifecycle.Daemon):
         sw = AutoSwitcher(
             manager=gerente_do_daemon(daemon, store=daemon.store),
             window_reader=lambda: {},
@@ -14046,27 +13947,27 @@ CAMINHOS = pytest.mark.parametrize("caminho", ["uhid", "gadget"])
 
 
 class _RelogioV34:
-    def __init__(self) -> None:
+    def __init__(self):
         self.agora = 5000.0
 
-    def __call__(self) -> float:
+    def __call__(self):
         return self.agora
 
 
 class _DiarioV34:
-    def __init__(self) -> None:
+    def __init__(self):
         self.linhas: list[tuple[str, dict[str, Any]]] = []
 
-    def __getattr__(self, _nivel: str) -> Any:
-        def anotar(evento: str, **campos: Any) -> None:
+    def __getattr__(self, _nivel):
+        def anotar(evento, **campos):
             self.linhas.append((evento, campos))
         return anotar
 
-    def de(self, evento: str) -> list[dict[str, Any]]:
+    def de(self, evento) -> list[dict[str, Any]]:
         return [campos for nome, campos in self.linhas if nome == evento]
 
 
-def _relatorio_de_vibracao(weak: int, strong: int) -> bytes:
+def _relatorio_de_vibracao(weak, strong):
     corpo = bytearray(48)
     corpo[uhid._VALID_FLAG0_OFFSET] = uhid._VIBRATION_FLAGS
     corpo[uhid._RUMBLE_WEAK_OFFSET] = weak
@@ -14074,7 +13975,7 @@ def _relatorio_de_vibracao(weak: int, strong: int) -> bytes:
     return bytes([uhid._OUTPUT_REPORT_USB]) + bytes(corpo)
 
 
-def _evento_uhid(report: bytes) -> bytes:
+def _evento_uhid(report):
     return (
         struct.pack("<I", uhid.UHID_OUTPUT)
         + report.ljust(uhid.HID_MAX_DESCRIPTOR_SIZE, b"\0")
@@ -14083,7 +13984,7 @@ def _evento_uhid(report: bytes) -> bytes:
 
 
 class _MesaV34:
-    def __init__(self, caminho: str, relogio: _RelogioV34) -> None:
+    def __init__(self, caminho, relogio: _RelogioV34):
         self.caminho = caminho
         self.pads: list[uhid.UhidDualSense] = []
         self.motores: dict[int, list[tuple[int, int]]] = {}
@@ -14111,19 +14012,19 @@ class _MesaV34:
             self.motores[player] = motor
             self._escritas[player] = escrita
 
-    def o_jogo_vibra(self, pad: uhid.UhidDualSense, weak: int, strong: int) -> None:
+    def o_jogo_vibra(self, pad: uhid.UhidDualSense, weak, strong):
         report = _relatorio_de_vibracao(weak, strong)
         os.write(self._escritas[pad.player],
                  report if self.caminho == "gadget" else _evento_uhid(report))
         self.bombear(pad)
 
-    def bombear(self, pad: uhid.UhidDualSense) -> None:
+    def bombear(self, pad: uhid.UhidDualSense):
         pad.pump_ff()
         consulta = pad._leitor_consulta
         if consulta is not None:
             consulta.join(5.0)
 
-    def fechar(self) -> None:
+    def fechar(self):
         for pad in self.pads:
             pad._fd = None
             pad._gadget = None
@@ -14149,7 +14050,7 @@ def mesa_de_v34(monkeypatch: pytest.MonkeyPatch, relogio: _RelogioV34) -> Iterat
     monkeypatch.setattr(uhid, "_vigiar_a_enumeracao", lambda _pad: None)
     mesas: list[_MesaV34] = []
 
-    def montar(caminho: str) -> _MesaV34:
+    def montar(caminho) -> _MesaV34:
         mesa = _MesaV34(caminho, relogio)
         mesas.append(mesa)
         return mesa
@@ -14160,28 +14061,28 @@ def mesa_de_v34(monkeypatch: pytest.MonkeyPatch, relogio: _RelogioV34) -> Iterat
 
 
 class _ProcDeMentira:
-    def __init__(self, raiz: Path) -> None:
+    def __init__(self, raiz: Path):
         self.raiz = raiz / "proc"
         self.raiz.mkdir()
         self.dev = raiz / "dev"
         self.dev.mkdir()
 
-    def no(self, player: int) -> str:
+    def no(self, player):
         caminho = self.dev / f"hidraw{40 + player}"
         caminho.touch()
         return str(caminho)
 
-    def jogo(self, pid: int, nos: list[str], estado: str = "S") -> None:
+    def jogo(self, pid, nos: list[str], estado = "S"):
         fd = self.raiz / str(pid) / "fd"
         fd.mkdir(parents=True, exist_ok=True)
         for indice, no in enumerate(nos, start=3):
             (fd / str(indice)).symlink_to(no)
         self.estado(pid, estado)
 
-    def estado(self, pid: int, letra: str) -> None:
+    def estado(self, pid, letra):
         (self.raiz / str(pid) / "stat").write_text(f"{pid} (jogo (x)) {letra} 1 {pid} 0\n")
 
-    def larga(self, pid: int) -> None:
+    def larga(self, pid):
         for link in (self.raiz / str(pid) / "fd").iterdir():
             link.unlink()
 
@@ -14340,7 +14241,7 @@ def test_no_modo_xbox_o_pad_uinput_mantem_o_pedido_pelo_tempo_do_jogo():
     from hefesto_dualsense4unix.integrations.uinput_gamepad import UinputGamepad
 
     class _Efeito:
-        def __init__(self) -> None:
+        def __init__(self):
             self.id = 0
             self.type = ecodes.FF_RUMBLE
             self.ff_replay = type("R", (), {"length": 60_000, "delay": 0})()
@@ -14487,7 +14388,7 @@ def test_as_regras_do_no_virtual_so_dao_o_uaccess():
 
 def _o_olhar_anotado(abertos: list[object]) -> Callable[[object], int]:
 
-    def _anotar(nos: object) -> int:
+    def _anotar(nos):
         abertos.append(nos)
         return -1
 
@@ -14514,7 +14415,7 @@ def test_o_no_ausente_nao_se_espera(tmp_path):
 
 
 @pytest.fixture
-def _sessao_a_caminho(monkeypatch: pytest.MonkeyPatch) -> None:
+def _sessao_a_caminho(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(a_acl_do_login, "_estado_da_conta", lambda _uid: "active")
 
 
@@ -14547,7 +14448,7 @@ def test_o_chmod_no_meio_acorda_a_espera(tmp_path):
     no.chmod(0o400)
     antes = no.read_bytes()
 
-    def _a_acl_chega() -> None:
+    def _a_acl_chega():
         time.sleep(0.3)
         no.chmod(0o600)
 
@@ -14596,7 +14497,7 @@ def _o_run() -> ast.AsyncFunctionDef:
     raise AssertionError("Daemon.run sumiu do lifecycle")
 
 
-def _nome(chamada: ast.Call) -> str:
+def _nome(chamada: ast.Call):
     alvo = chamada.func
     if isinstance(alvo, ast.Attribute):
         return alvo.attr
@@ -14605,7 +14506,7 @@ def _nome(chamada: ast.Call) -> str:
     return ""
 
 
-def _awaits(raiz: ast.AST, nome: str) -> list[ast.Await]:
+def _awaits(raiz: ast.AST, nome) -> list[ast.Await]:
     return [
         no
         for no in ast.walk(raiz)
@@ -14652,7 +14553,7 @@ def test_a_subida_espera_a_acl_antes_do_primeiro_subir():
     assert "NOS_DO_LOGIN" in texto and "PRAZO_DA_ACL_DO_LOGIN_S" in texto
 
 
-def _doctor_v35(funcao: str, *args: str, env: dict[str, str] | None = None) -> str:
+def _doctor_v35(funcao, *args, env: dict[str, str] | None = None):
     ambiente = {**os.environ, "DOCTOR_SH": str(DOCTOR_V35), **(env or {})}
     roteiro = f'args=("$@"); set --; source "$DOCTOR_SH"; {funcao} "${{args[@]}}"'
     saida = subprocess.run(
@@ -14685,7 +14586,7 @@ def _no_aberto_ao_grupo(pasta: Path) -> tuple[Path, str]:
     return no, grupo
 
 
-def _ambiente_da_regra(grupo: str, regras: Path) -> dict[str, str]:
+def _ambiente_da_regra(grupo, regras: Path) -> dict[str, str]:
     return {
         "HEFESTO_DOCTOR_GRUPO_DA_REGRA_ANTIGA": grupo,
         "HEFESTO_DOCTOR_REGRAS_UDEV": str(regras),
@@ -14748,7 +14649,7 @@ def test_o_doctor_le_a_regra_que_o_udev_usa(tmp_path):
 
 class _DaemonDoBootComLinger:
 
-    def __init__(self) -> None:
+    def __init__(self):
         self.config = lifecycle.DaemonConfig()
         self.config.mouse_emulation_enabled = False
         self.config.gamepad_emulation_enabled = True
@@ -14759,20 +14660,20 @@ class _DaemonDoBootComLinger:
         self.subidos: list[str] = []
         self.tabelas = 0
 
-    def _start_mouse_emulation(self) -> bool:
+    def _start_mouse_emulation(self):
         self.subidos.append("mouse")
         return True
 
-    def _start_gamepad_emulation(self) -> bool:
+    def _start_gamepad_emulation(self):
         self.subidos.append("gamepad")
         return True
 
-    def _start_keyboard_emulation(self) -> bool:
+    def _start_keyboard_emulation(self):
         self.subidos.append("keyboard")
         self._keyboard_device = object()
         return True
 
-    def _levar_a_tabela_ao_teclado_novo(self) -> None:
+    def _levar_a_tabela_ao_teclado_novo(self):
         self.tabelas += 1
 
 
@@ -14788,7 +14689,7 @@ def test_o_boot_com_linger_sobe_os_nos_quando_a_conta_chega_a_frente(tmp_path, m
     monkeypatch.setattr(a_acl_do_login, "_estado_da_conta", lambda _uid: "lingering")
     daemon = _DaemonDoBootComLinger()
 
-    async def _o_login() -> None:
+    async def _o_login():
         comeco = time.monotonic()
         await lifecycle._a_acl_do_login_antes_do_primeiro_no(daemon)
         assert time.monotonic() - comeco < 0.5
@@ -14809,10 +14710,10 @@ def test_o_boot_com_linger_sobe_os_nos_quando_a_conta_chega_a_frente(tmp_path, m
     assert daemon.tabelas == 1
 
 
-async def _a_primeira_chegada(nos: list[str], parada: asyncio.Event) -> bool:
+async def _a_primeira_chegada(nos: list[str], parada: asyncio.Event):
     chegou: list[bool] = []
 
-    async def _na_borda(na_frente: bool) -> None:
+    async def _na_borda(na_frente):
         chegou.append(na_frente)
         parada.set()
 
@@ -14827,7 +14728,7 @@ def test_a_parada_solta_o_olhar_que_espera_a_acl(tmp_path):
     no.chmod(0o400)
     abertos_antes = len(os.listdir("/proc/self/fd"))
 
-    async def _parar() -> bool:
+    async def _parar():
         parada = asyncio.Event()
         asyncio.get_running_loop().call_later(0.2, parada.set)
         return await asyncio.wait_for(_a_primeira_chegada([str(no)], parada), 3.0)
@@ -14860,7 +14761,7 @@ def kernel_v36(monkeypatch: pytest.MonkeyPatch) -> Iterator[KernelDoHidPlaystati
         yield k
 
 
-def _o_jogo_nao_ve(ensaio: MesaHonesta, vpad: object) -> None:
+def _o_jogo_nao_ve(ensaio: MesaHonesta, vpad):
     assert not getattr(vpad, "vivo", True)
     assert all(v is not vpad for v in ensaio.jogo.ve()[1].values())
 
@@ -14909,7 +14810,7 @@ _IDENTIDADES = {1: "aa:bb:cc:00:00:01", 2: "aa:bb:cc:00:00:02", 3: "aa:bb:cc:00:
 
 
 class _Systemd:
-    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch):
         nome = f"hefesto-deposito-{os.getpid()}-{id(self)}"
         self.soquete = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
         self.soquete.bind("\0" + nome)
@@ -14922,7 +14823,7 @@ class _Systemd:
         self.deposito: dict[str, list[int]] = {}
         self.avisos: list[str] = []
 
-    def receber(self) -> None:
+    def receber(self):
         while True:
             fds = array.array("i")
             try:
@@ -14961,7 +14862,7 @@ class _Systemd:
         sd_notify._no_deposito.update(herdados)
         return herdados
 
-    def fechar(self) -> None:
+    def fechar(self):
         for fds in self.deposito.values():
             for fd in fds:
                 with contextlib.suppress(OSError):
@@ -14970,13 +14871,13 @@ class _Systemd:
 
 
 class _Uhid:
-    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch):
         self.aberturas = 0
         self.kernel: list[socket.socket] = []
         self.servico: list[socket.socket] = []
         real = os.open
 
-        def abrir(caminho: Any, *args: Any, **kwargs: Any) -> int:
+        def abrir(caminho, *args, **kwargs):
             if caminho != uhid.UHID_NODE:
                 return real(caminho, *args, **kwargs)
             self.aberturas += 1
@@ -14998,7 +14899,7 @@ class _Uhid:
                 tipos.append(struct.unpack("<I", dado[:4])[0])
         return tipos
 
-    def fechar(self) -> None:
+    def fechar(self):
         for lado in self.kernel:
             lado.close()
 
@@ -15017,7 +14918,7 @@ def no_uhid(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Uhid]:
     falso.fechar()
 
 
-def _pad_v37(player: int) -> UhidDualSense:
+def _pad_v37(player) -> UhidDualSense:
     pad = UhidDualSense(player=player, blueprint=_blueprint())
     pad.identity = _IDENTIDADES[player]
     pad._sem_gadget = True
@@ -15035,7 +14936,7 @@ def _blueprint() -> dict[str, Any]:
     }
 
 
-def _cair(pad: UhidDualSense) -> None:
+def _cair(pad: UhidDualSense):
     pad._parar_o_fio_do_uhid()
     fd = pad._fd
     pad._fd = None
@@ -15044,7 +14945,7 @@ def _cair(pad: UhidDualSense) -> None:
     uhid._MACS_DOS_VPADS_VIVOS.despir(pad)
 
 
-def _fechado(fd: int) -> bool:
+def _fechado(fd):
     try:
         os.fstat(fd)
     except OSError:
@@ -15144,7 +15045,7 @@ def test_o_herdado_de_um_controle_que_nao_voltou_se_fecha(systemd, no_uhid):
 
 
 class _NoHerdado:
-    def __init__(self, systemd: _Systemd, nome: str, mac: str) -> None:
+    def __init__(self, systemd: _Systemd, nome, mac):
         self.nome, self.mac, self.systemd = nome, mac, systemd
         self.kernel, servico = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         self.kernel.setblocking(False)
@@ -15154,7 +15055,7 @@ class _NoHerdado:
         self.eventos: list[int] = []
         self.solto = False
 
-    def vivo(self) -> bool:
+    def vivo(self):
         self.systemd.receber()
         with contextlib.suppress(BlockingIOError):
             while not self.solto:
@@ -15165,11 +15066,11 @@ class _NoHerdado:
                 self.eventos.append(struct.unpack("<I", dado[:4])[0])
         return not self.solto
 
-    def removido(self) -> bool:
+    def removido(self):
         return f"FDSTOREREMOVE=1\nFDNAME={self.nome}" in self.systemd.avisos
 
 
-def _herdados(systemd: _Systemd, jogadores: tuple[int, ...], produto: str) -> dict[int, _NoHerdado]:
+def _herdados(systemd: _Systemd, jogadores: tuple[int, ...], produto) -> dict[int, _NoHerdado]:
     nos = {}
     for n in jogadores:
         mac = uhid.vpad_mac(_aparelho(n), n)
@@ -15193,18 +15094,18 @@ def test_o_pad_herdado_de_outro_par_sai_antes_do_novo_nascer(
         no.mac for no in nos.values() if no.vivo()))
     no_nascimento: list[tuple[bool, bool, bool]] = []
 
-    def nascer() -> None:
+    def nascer():
         no_nascimento.append(
             (velho.vivo(), velho.removido(), uhid.UHID_DESTROY in velho.eventos))
 
     pedir = ensaio.ug.PEDIR_O_PAD_USB
     abrir = os.open
 
-    def pedir_espiando(*args: Any) -> Any:
+    def pedir_espiando(*args):
         nascer()
         return pedir(*args)
 
-    def abrir_espiando(caminho_do_no: Any, *args: Any, **kwargs: Any) -> int:
+    def abrir_espiando(caminho_do_no, *args, **kwargs):
         if caminho_do_no == uhid.UHID_NODE:
             nascer()
         return abrir(caminho_do_no, *args, **kwargs)
@@ -15238,7 +15139,7 @@ def test_o_pad_herdado_sai_antes_do_xbox_do_mesmo_jogador_nascer(systemd, monkey
     nos = _herdados(systemd, (jogador,), "0ce6")
     no_nascimento: list[tuple[bool, bool, bool]] = []
 
-    def criar(self: UinputGamepad, *, with_ff: bool) -> _NoDoUinput | None:
+    def criar(self: UinputGamepad, *, with_ff) -> _NoDoUinput | None:
         velho = nos[jogador]
         no_nascimento.append(
             (velho.vivo(), velho.removido(), uhid.UHID_DESTROY in velho.eventos))
@@ -15319,12 +15220,12 @@ def test_os_herdados_so_valem_para_este_processo_e_nao_vazam_aos_filhos():
 
 class TestOBrokerSeguraOGadgetNaGraca:
     @pytest.fixture
-    def kernel(self, tmp_path: Any) -> Any:
+    def kernel(self, tmp_path):
         from tests.unit.test_pads_virtuais import KernelDeMentira
 
         return KernelDeMentira(tmp_path)
 
-    def _pedido(self) -> bytes:
+    def _pedido(self):
         from tests.unit.test_pads_virtuais import _pedido
 
         return _pedido()
@@ -15390,7 +15291,7 @@ def _ultimo_input_do_uhid(kernel: socket.socket) -> bytes | None:
     return ultimo
 
 
-def _largado(report: bytes) -> bool:
+def _largado(report):
     return (
         report[0] == 0x01
         and report[1:7] == bytes(uhid._AXES_NEUTRAL)
@@ -15497,18 +15398,18 @@ def _a_classe_do_uinput() -> type:
 
 
 class _NoDoUinput:
-    def __init__(self) -> None:
+    def __init__(self):
         self.fd = os.open(os.devnull, os.O_RDWR)
         self.escritas: list[tuple[int, int, int]] = []
         self.destruido = False
 
-    def write(self, tipo: int, codigo: int, valor: int) -> None:
+    def write(self, tipo, codigo, valor):
         self.escritas.append((tipo, codigo, valor))
 
-    def syn(self) -> None:
+    def syn(self):
         self.escritas.append((0, 0, 0))
 
-    def close(self) -> None:
+    def close(self):
         self.destruido = True
         with contextlib.suppress(OSError):
             os.close(self.fd)
@@ -15523,7 +15424,7 @@ def test_o_pad_uinput_volta_no_mesmo_no_e_fica_largado(systemd, monkeypatch):
 
     criados: list[_NoDoUinput] = []
 
-    def criar(self: UinputGamepad, *, with_ff: bool) -> _NoDoUinput | None:
+    def criar(self: UinputGamepad, *, with_ff) -> _NoDoUinput | None:
         if with_ff:
             return None
         no = _NoDoUinput()
@@ -15582,7 +15483,7 @@ DRIVER = "playstation"
 
 
 class _Mundo:
-    def __init__(self, raiz: Path) -> None:
+    def __init__(self, raiz: Path):
         self.raiz = raiz
         self.dev = raiz / "dev"
         self.dev_input = raiz / "dev-input"
@@ -15595,7 +15496,7 @@ class _Mundo:
             pasta.mkdir(parents=True)
         self.aparelhos: dict[int, str] = {}
 
-    def fisico(self, n: int, bus: str, produto: str) -> str:
+    def fisico(self, n, bus, produto):
         id_hid = f"{bus}:054C:{produto}.000{n}"
         hid = self.raiz / "devices" / f"usb{n}" / id_hid
         entrada = hid / "input" / f"input{n}"
@@ -15619,11 +15520,11 @@ class _Mundo:
         self.aparelhos[n] = id_hid
         return str(self.dev / f"hidraw{n}")
 
-    def abrir_a_sessao(self) -> None:
+    def abrir_a_sessao(self):
         for no in (*self.dev.iterdir(), *self.dev_input.iterdir()):
             no.chmod(0o660)
 
-    def processo(self, pid: int, comm: str, *, uid: int = UID) -> None:
+    def processo(self, pid, comm, *, uid = UID):
         pasta = self.proc / str(pid)
         (pasta / "fd").mkdir(parents=True, exist_ok=True)
         campos = " ".join(["S", *["0"] * 18, "100", "0", "0"])
@@ -15632,20 +15533,20 @@ class _Mundo:
             f"Name:\t{comm}\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\n", encoding="ascii")
         (pasta / "comm").write_text(comm + "\n", encoding="utf-8")
 
-    def segura(self, pid: int, fd: int, no: str) -> None:
+    def segura(self, pid, fd, no):
         (self.proc / str(pid) / "fd" / str(fd)).symlink_to(no)
 
-    def ev(self, n: int) -> str:
+    def ev(self, n):
         return str(self.dev_input / f"event{n}")
 
-    def js(self, n: int) -> str:
+    def js(self, n):
         return str(self.dev_input / f"js{n}")
 
 
 class _Ops(hb.FsAclOps):
     _e_char_device = staticmethod(stat.S_ISREG)
 
-    def __init__(self, mundo: _Mundo) -> None:
+    def __init__(self, mundo: _Mundo):
         super().__init__(
             sys_class_hidraw=str(mundo.sys_hidraw), dev_input_root=str(mundo.dev_input),
             sys_class_input=str(mundo.sys_input), sys_class_bluetooth=str(mundo.raiz / "bt"),
@@ -15658,34 +15559,34 @@ class _Ops(hb.FsAclOps):
         self.falha_do_unbind = False
         self.falhas_do_bind = 0
 
-    def _tomar_o_fd(self, pid: int, fd: int) -> int:  # type: ignore[override]
+    def _tomar_o_fd(self, pid, fd):  # type: ignore[override]
         self.tomados.append((pid, fd))
         return os.open(os.readlink(self.mundo.proc / str(pid) / "fd" / str(fd)), os.O_RDONLY)
 
-    def _revogar_o_fd(self, fd: int) -> None:  # type: ignore[override]
+    def _revogar_o_fd(self, fd):  # type: ignore[override]
         quem = self.tomados[-1]
         if quem in self.revogados:
             raise OSError(errno.ENODEV, os.strerror(errno.ENODEV))
         self.revogados.append(quem)
 
     def _mesma_descricao(  # type: ignore[override]
-        self, pid_a: int, fd_a: int, pid_b: int, fd_b: int
-    ) -> bool:
+        self, pid_a, fd_a, pid_b, fd_b
+    ):
         return False
 
-    def open_entrada(self, node: str, base: str) -> int:
+    def open_entrada(self, node, base):
         return os.open(node, os.O_RDONLY | os.O_CLOEXEC)
 
-    def is_exposed_to(self, node: str, uid: int | None) -> bool:
+    def is_exposed_to(self, node, uid: int | None):
         return stat.S_IMODE(os.stat(node).st_mode) == 0o660
 
-    def soltar_driver_hid(self, aparelho: str, driver: str) -> None:
+    def soltar_driver_hid(self, aparelho, driver):
         if self.falha_do_unbind:
             raise OSError(errno.EBUSY, os.strerror(errno.EBUSY))
         assert driver == DRIVER
         self.soltos.append(aparelho)
 
-    def prender_driver_hid(self, aparelho: str, driver: str) -> None:
+    def prender_driver_hid(self, aparelho, driver):
         if self.falhas_do_bind:
             self.falhas_do_bind -= 1
             raise OSError(errno.EBUSY, os.strerror(errno.EBUSY))
@@ -15693,7 +15594,7 @@ class _Ops(hb.FsAclOps):
 
 
 class _Cena:
-    def __init__(self, tmp_path: Path, fisicos: tuple[tuple[str, str], ...]) -> None:
+    def __init__(self, tmp_path: Path, fisicos: tuple[tuple[str, str], ...]):
         self.mundo = _Mundo(tmp_path / "mundo")
         self.nos = [self.mundo.fisico(n, bus, produto)
                     for n, (bus, produto) in enumerate(fisicos, start=1)]
@@ -15712,7 +15613,7 @@ class _Cena:
             validator_entrada=lambda no: os.path.basename(no),
         )
 
-    def a_janela(self, *, osk_nos: tuple[int, ...]) -> None:
+    def a_janela(self, *, osk_nos: tuple[int, ...]):
         m = self.mundo
         m.abrir_a_sessao()
         self.estado.entregue = True
@@ -15721,18 +15622,18 @@ class _Cena:
             m.segura(TECLADO, 30 + n, m.ev(n))
             m.segura(TECLADO, 40 + n, m.ev(n))
 
-    def o_hefesto_volta(self) -> None:
+    def o_hefesto_volta(self):
         resposta, fd = self.estado.handle_line(
             1, UID, json.dumps({"cmd": "hide", "node": self.nos[0]}).encode())
         if fd is not None:
             os.close(fd)
         assert resposta["ok"] is True
 
-    def linhas(self, evento: str) -> list[dict[str, object]]:
+    def linhas(self, evento) -> list[dict[str, object]]:
         return [c for e, c in self.diario if e == evento]
 
 
-def _aparelho_v38(cena: _Cena, n: int) -> str:
+def _aparelho_v38(cena: _Cena, n):
     return cena.mundo.aparelhos[n]
 
 
@@ -15880,7 +15781,7 @@ class _FakeReader:
     grab_ok: bool = True
     grab_result: str = "held"
 
-    def __init__(self, device_path: Any = None, target_uniq: str | None = None) -> None:
+    def __init__(self, device_path = None, target_uniq: str | None = None):
         self.device_path = device_path
         self.target_uniq = target_uniq
         self.started = False
@@ -15892,11 +15793,11 @@ class _FakeReader:
             buttons_pressed=frozenset({"cross"}),
         )
 
-    def start(self) -> bool:
+    def start(self):
         self.started = True
         return True
 
-    def set_grab(self, grab: bool) -> bool:
+    def set_grab(self, grab):
         self.grabbed = grab
         if grab and not type(self).grab_ok:
             self.grab_state = "failed"
@@ -15904,17 +15805,17 @@ class _FakeReader:
         self.grab_state = type(self).grab_result if grab else "off"
         return True
 
-    def stop(self) -> None:
+    def stop(self):
         self.stopped = True
 
-    def snapshot(self) -> Any:
+    def snapshot(self):
         return self.snap
 
 
 class _FakeVpad:
     created: ClassVar[list[_FakeVpad]] = []
 
-    def __init__(self) -> None:
+    def __init__(self):
         self.started = False
         self.stopped = False
         self.flavor = ""
@@ -15924,49 +15825,49 @@ class _FakeVpad:
         self.ff_pumps = 0
 
     @classmethod
-    def for_flavor(cls, flavor: str, *, rumble_sink: Any = None) -> _FakeVpad:
+    def for_flavor(cls, flavor, *, rumble_sink = None) -> _FakeVpad:
         inst = cls()
         inst.flavor = flavor
         inst.rumble_sink = rumble_sink
         cls.created.append(inst)
         return inst
 
-    def start(self) -> bool:
+    def start(self):
         self.started = True
         return True
 
-    def stop(self) -> None:
+    def stop(self):
         self.stopped = True
 
-    def forward_analog(self, **kw: int) -> None:
+    def forward_analog(self, **kw):
         self.analog.append(kw)
 
-    def forward_buttons(self, pressed: frozenset[str]) -> None:
+    def forward_buttons(self, pressed: frozenset[str]):
         self.buttons.append(pressed)
 
-    def pump_ff(self) -> None:
+    def pump_ff(self):
         self.ff_pumps += 1
 
 
 class _FakeLedNode:
-    def __init__(self, ok: bool = True) -> None:
+    def __init__(self, ok = True):
         self.ok = ok
         self.patterns: list[tuple[bool, bool, bool, bool, bool]] = []
 
-    def set_players(self, bits: tuple[bool, bool, bool, bool, bool]) -> bool:
+    def set_players(self, bits: tuple[bool, bool, bool, bool, bool]):
         self.patterns.append(bits)
         return self.ok
 
 
 def _make_daemon_v39(
     *,
-    coop: bool = True,
-    gamepad: bool = True,
+    coop = True,
+    gamepad = True,
     primary_uniq: str | None = MAC_P1_V39,
     primary_path: str | None = "/dev/input/event5",
     desired_leds: tuple[bool, bool, bool, bool, bool] | None = None,
     slots: dict[str, int] | None = None,
-) -> Any:
+):
     evdev = SimpleNamespace(
         _device_path=Path(primary_path) if primary_path else None
     )
@@ -15995,7 +15896,7 @@ def _make_daemon_v39(
 
 
 @pytest.fixture
-def patched(monkeypatch: pytest.MonkeyPatch) -> None:
+def patched(monkeypatch: pytest.MonkeyPatch):
     _FakeReader.grab_ok = True
     _FakeReader.grab_result = "held"
     _FakeVpad.created = []
@@ -16014,14 +15915,14 @@ def patched(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def _set_evdevs(monkeypatch: pytest.MonkeyPatch, mapping: dict[str, str]) -> None:
+def _set_evdevs(monkeypatch: pytest.MonkeyPatch, mapping: dict[str, str]):
     monkeypatch.setattr(
         "hefesto_dualsense4unix.core.evdev_reader.discover_dualsense_evdevs",
         lambda: {mac: Path(p) for mac, p in mapping.items()},
     )
 
 
-def _set_led_nodes(monkeypatch: pytest.MonkeyPatch, *macs: str) -> dict[str, _FakeLedNode]:
+def _set_led_nodes(monkeypatch: pytest.MonkeyPatch, *macs) -> dict[str, _FakeLedNode]:
     nodes = {mac: _FakeLedNode() for mac in macs}
     monkeypatch.setattr(
         "hefesto_dualsense4unix.core.sysfs_leds.discover", lambda: nodes
@@ -16029,7 +15930,7 @@ def _set_led_nodes(monkeypatch: pytest.MonkeyPatch, *macs: str) -> dict[str, _Fa
     return nodes
 
 
-def _watch_quiet(monkeypatch: pytest.MonkeyPatch) -> None:
+def _watch_quiet(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(
         "hefesto_dualsense4unix.core.evdev_reader.InputDirWatch.poll",
         lambda self: False,
@@ -16473,7 +16374,7 @@ class TestPlayerIndexes:
 
 class TestResolvePlayerNumbers:
     @staticmethod
-    def _ctrl(uniq: str | None, connected: bool = True) -> dict[str, Any]:
+    def _ctrl(uniq: str | None, connected = True) -> dict[str, Any]:
         return {"uniq": uniq, "connected": connected}
 
     def test_sem_gamepad_virtual_ninguem_e_jogador(self):
@@ -16604,8 +16505,8 @@ QUATRO = (MAC_P1_V39, MAC_P2, MAC_P3, MAC_P4)
 
 
 def _mesa_com_a_lampada_atrasada(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, quem_volta: int
-) -> Any:
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, quem_volta
+):
     from hefesto_dualsense4unix.daemon.subsystems import identity as id_mod
     from hefesto_dualsense4unix.utils import xdg_paths
 
@@ -16670,7 +16571,7 @@ def _blueprint_v40() -> dict[str, Any]:
 
 
 class _FakeFdV40:
-    def __init__(self) -> None:
+    def __init__(self):
         self.writes: list[bytes] = []
         self.reads: list[bytes] = []
 
@@ -16679,11 +16580,11 @@ class _FakeFdV40:
 def fake_uhid_v40(monkeypatch: pytest.MonkeyPatch) -> _FakeFdV40:
     fake = _FakeFdV40()
 
-    def _write(data: bytes) -> int:
+    def _write(data):
         fake.writes.append(data)
         return len(data)
 
-    def _read() -> bytes:
+    def _read():
         if not fake.reads:
             raise BlockingIOError
         return fake.reads.pop(0)
@@ -16692,7 +16593,7 @@ def fake_uhid_v40(monkeypatch: pytest.MonkeyPatch) -> _FakeFdV40:
     return fake
 
 
-def _output_event_v40(report: bytes) -> bytes:
+def _output_event_v40(report):
     event = struct.pack("<I", UHID_OUTPUT)
     event += report.ljust(HID_MAX_DESCRIPTOR_SIZE, b"\0")[:HID_MAX_DESCRIPTOR_SIZE]
     event += struct.pack("<HB", len(report), 1)
@@ -16702,7 +16603,7 @@ def _output_event_v40(report: bytes) -> bytes:
 _HAPTICS_SELECT = 0x02
 
 
-def _rumble_report(weak: int, strong: int, *, valid_flag0: int = _HAPTICS_SELECT) -> bytes:
+def _rumble_report(weak, strong, *, valid_flag0 = _HAPTICS_SELECT):
     body = bytearray(47)
     body[0] = valid_flag0
     body[2] = weak
@@ -16857,7 +16758,7 @@ class TestRumblePassthrough:
         assert pad.output_count == 2
 
     def test_sink_que_explode_nao_derruba_o_pump(self, fake_uhid_v40):
-        def _boom(_w: int, _s: int) -> None:
+        def _boom(_w, _s):
             raise RuntimeError("controle sumiu no meio")
 
         pad = UhidDualSense(player=1, blueprint=_blueprint_v40(), rumble_sink=_boom)
@@ -16926,7 +16827,7 @@ class TestCicloDeVida:
         chamadas = {"n": 0}
         real_read = uhid_gamepad.os.read
 
-        def _read_que_para_o_pad(fd: int, size: int) -> bytes:
+        def _read_que_para_o_pad(fd, size):
             chamadas["n"] += 1
             if chamadas["n"] == 1:
                 pad.stop()
@@ -17057,7 +16958,7 @@ class TestBlueprint:
         resposta = {uhid_gamepad.MAC_FEATURE_ID: endereco}
         pedidos: list[tuple[int, int, int]] = []
 
-        def pedir(fd: int, report_id: int, tamanho: int) -> bytes:
+        def pedir(fd, report_id, tamanho):
             pedidos.append((fd, report_id, tamanho))
             return resposta.get(report_id, bytes([report_id]) + bytes(tamanho - 1))
 
@@ -17083,13 +16984,13 @@ def _payloads(fake: _FakeFdV40) -> list[bytes]:
     return saidas
 
 
-def _ultimo_payload(fake: _FakeFdV40) -> bytes:
+def _ultimo_payload(fake: _FakeFdV40):
     payloads = _payloads(fake)
     assert payloads
     return payloads[-1]
 
 
-def _pad_ligado(fake: _FakeFdV40, **kwargs: Any) -> UhidDualSense:
+def _pad_ligado(fake: _FakeFdV40, **kwargs) -> UhidDualSense:
     pad = UhidDualSense(player=1, blueprint=_blueprint_v40(), **kwargs)
     assert pad.start() is True
     fake.writes.clear()
@@ -17395,7 +17296,7 @@ class TestWaitForBind:
     def test_bind_que_chega_atrasado_e_esperado(self, fake_uhid_v40):
         tempo = [0.0]
 
-        def _sleep(segundos: float) -> None:
+        def _sleep(segundos):
             tempo[0] += segundos
             if tempo[0] >= 0.05:
                 fake_uhid_v40.reads.append(struct.pack("<I", UHID_START) + bytes(8))
@@ -17412,7 +17313,7 @@ class TestWaitForBind:
     def test_probe_que_recusa_depois_do_start_devolve_false(self, fake_uhid_v40):
         tempo = [0.0]
 
-        def _sleep(segundos: float) -> None:
+        def _sleep(segundos):
             tempo[0] += segundos
             if tempo[0] >= 0.02 and not fake_uhid_v40.reads:
                 fake_uhid_v40.reads.append(struct.pack("<I", uhid_gamepad.UHID_STOP)
@@ -17427,7 +17328,7 @@ class TestWaitForBind:
     def test_bind_estavel_sobrevive_ao_intervalo_de_graca(self, fake_uhid_v40):
         tempo = [0.0]
 
-        def _sleep(segundos: float) -> None:
+        def _sleep(segundos):
             tempo[0] += segundos
 
         pad = _pad_ligado(fake_uhid_v40, time_fn=lambda: tempo[0], sleep_fn=_sleep)
@@ -17470,14 +17371,14 @@ HIDRAW_P2 = "/dev/hidraw-de-ensaio-p2"
 class _FakePad:
     flavor = "dualsense"
 
-    def stop(self) -> None: ...
+    def stop(self): ...
 
 
 @pytest.fixture()
 def chamadas(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     registro: list[dict[str, Any]] = []
 
-    def _fake_factory(flavor: str | None, **kwargs: Any) -> Any:
+    def _fake_factory(flavor: str | None, **kwargs):
         registro.append({"flavor": flavor, **kwargs})
         return _FakePad()
 
@@ -17489,34 +17390,34 @@ def chamadas(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
 
 class _FakeReaderV41:
-    def __init__(self, device_path: Any = None, target_uniq: str | None = None) -> None:
+    def __init__(self, device_path = None, target_uniq: str | None = None):
         self.device_path = device_path
         self.target_uniq = target_uniq
         self.grab_state = "off"
 
-    def start(self) -> bool:
+    def start(self):
         return True
 
-    def set_grab(self, grab: bool) -> bool:
+    def set_grab(self, grab):
         self.grab_state = "held" if grab else "off"
         return True
 
-    def stop(self) -> None: ...
+    def stop(self): ...
 
-    def snapshot(self) -> Any:  # pragma: no cover
+    def snapshot(self):  # pragma: no cover
         raise NotImplementedError
 
 
 class _StoreEspiao:
-    def __init__(self) -> None:
+    def __init__(self):
         self.bumps: list[str] = []
 
-    def bump(self, counter: str, delta: int = 1) -> int:
+    def bump(self, counter, delta = 1):
         self.bumps.append(counter)
         return len(self.bumps)
 
 
-def _daemon_v41(*, hidraw: dict[str | None, str] | None = None) -> Any:
+def _daemon_v41(*, hidraw: dict[str | None, str] | None = None):
     calls: list[str | None] = []
 
     def _hidraw_path(uniq: str | None = None) -> str | None:
@@ -17546,7 +17447,7 @@ def _daemon_v41(*, hidraw: dict[str | None, str] | None = None) -> Any:
     )
 
 
-def _pedidos_do_hidraw(daemon: Any, chamadas: list[dict[str, Any]]) -> list[tuple[str | None, int]]:
+def _pedidos_do_hidraw(daemon, chamadas: list[dict[str, Any]]) -> list[tuple[str | None, int]]:
     pedidos: list[tuple[str | None, int]] = []
     original = daemon.controller.hidraw_path
 
@@ -17559,7 +17460,7 @@ def _pedidos_do_hidraw(daemon: Any, chamadas: list[dict[str, Any]]) -> list[tupl
     return pedidos
 
 
-def _esperar_um_pedido(pedidos: list[tuple[str | None, int]]) -> None:
+def _esperar_um_pedido(pedidos: list[tuple[str | None, int]]):
     prazo = time.monotonic() + 5.0
     while not pedidos and time.monotonic() < prazo:
         time.sleep(0.01)
@@ -17626,7 +17527,7 @@ class TestGamepadPrimario:
 
 class TestCoopPorJogador:
     @pytest.fixture(autouse=True)
-    def _sem_hardware(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def _sem_hardware(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(
             "hefesto_dualsense4unix.core.evdev_reader.EvdevReader", _FakeReaderV41
         )
@@ -17689,32 +17590,32 @@ class TestCoopPorJogador:
 
 
 class _PadP1:
-    def __init__(self, flavor: str = "dualsense", backend: str = "uinput") -> None:
+    def __init__(self, flavor = "dualsense", backend = "uinput"):
         self.flavor = flavor
         self.backend = backend
         self.parado = False
 
-    def stop(self) -> None:
+    def stop(self):
         self.parado = True
 
 
 class _LoggerEspiao:
-    def __init__(self) -> None:
+    def __init__(self):
         self.eventos: list[str] = []
 
-    def info(self, evento: str, **_kw: Any) -> None:
+    def info(self, evento, **_kw):
         self.eventos.append(evento)
 
-    def warning(self, evento: str, **_kw: Any) -> None:
+    def warning(self, evento, **_kw):
         self.eventos.append(evento)
 
-    def debug(self, evento: str, **_kw: Any) -> None:
+    def debug(self, evento, **_kw):
         self.eventos.append(evento)
 
 
 class TestRebackendPorReselecao:
     @pytest.fixture(autouse=True)
-    def _sem_hardware(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def _sem_hardware(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(gamepad_mod, "_set_controller_grab", lambda *_a: None)
         monkeypatch.setattr(uhid_gamepad, "uhid_available", lambda: True)
 
@@ -17813,12 +17714,12 @@ class TestRebackendPorReselecao:
 
 class TestFallbackNuncaSilencioso:
     @pytest.fixture(autouse=True)
-    def _sem_grab(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def _sem_grab(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(gamepad_mod, "_set_controller_grab", lambda *_a: None)
 
     def _factory_devolvendo(
-        self, monkeypatch: pytest.MonkeyPatch, *, flavor: str, backend: str
-    ) -> Any:
+        self, monkeypatch: pytest.MonkeyPatch, *, flavor, backend
+    ):
         pad = SimpleNamespace(flavor=flavor, backend=backend, stop=lambda: None)
         monkeypatch.setattr(
             "hefesto_dualsense4unix.integrations.virtual_pad.make_virtual_pad",
@@ -17885,7 +17786,7 @@ class TestStartFalhoRematerializaLaunchEnv:
 PAD_DE_PAPEL = "D-1912-O-SERVICO-SIMULADO-EMULA-COM-PAD-DE-PAPEL"
 
 
-def _o_pad_pedido(modo: str) -> Any:
+def _o_pad_pedido(modo):
     pad = make_virtual_pad(modo, player=1)
     assert pad is not None
     no = pad._device
@@ -17894,26 +17795,26 @@ def _o_pad_pedido(modo: str) -> Any:
     return no
 
 
-def _o_mouse(classe: str) -> Any:
+def _o_mouse(classe):
     from hefesto_dualsense4unix.integrations import uinput_mouse
 
     return getattr(uinput_mouse, classe)().start()
 
 
-def _o_teclado() -> Any:
+def _o_teclado():
     from hefesto_dualsense4unix.integrations.uinput_keyboard import UinputKeyboardDevice
 
     return UinputKeyboardDevice().start()
 
 
-def _o_modo_mouse() -> Any:
+def _o_modo_mouse():
     from hefesto_dualsense4unix.daemon.subsystems.mouse import TabelaNoJogo
 
     cfg = SimpleNamespace(mouse_speed=6, mouse_scroll_speed=1, poll_hz=60)
     return TabelaNoJogo({}, {}, ligada=True)._abrir(SimpleNamespace(config=cfg))
 
 
-def _o_uhid() -> Any:
+def _o_uhid():
     from hefesto_dualsense4unix.integrations.uhid_blueprint import canonical_blueprint
 
     pad = uhid_gamepad.UhidDualSense.for_flavor("dualsense", player=1, blueprint=canonical_blueprint())
@@ -17982,21 +17883,21 @@ def test_no_modo_simulado_nenhum_criador_abre_no_de_verdade(
         fd = -1
         device = None
 
-        def __init__(self, *_a: Any, **kw: Any) -> None:
+        def __init__(self, *_a, **kw):
             abertos.append(f"uinput {kw.get('name')}")
 
-        def __getattr__(self, _nome: str) -> Callable[..., None]:
+        def __getattr__(self, _nome) -> Callable[..., None]:
             return lambda *_a, **_k: None
 
     abrir = os.open
 
-    def _abrir(caminho: Any, *a: Any, **kw: Any) -> int:
+    def _abrir(caminho, *a, **kw):
         if str(caminho) in (uhid_gamepad.UHID_NODE, "/dev/uinput"):
             abertos.append(str(caminho))
             raise PermissionError(caminho)
         return abrir(caminho, *a, **kw)
 
-    def _montar(_cliente: Any, serial: str, *_a: Any) -> tuple[None, dict[str, str]]:
+    def _montar(_cliente, serial, *_a) -> tuple[None, dict[str, str]]:
         abertos.append(f"gadget {serial}")
         return None, {"error": "de mentira"}
 
@@ -18032,7 +17933,7 @@ _P2_DO_NOME = "aabbcc0000f2"
 
 
 class _ControleQueGanhaONome:
-    def __init__(self, passos: list[tuple[dict[str, str | None], str | None]], via: str) -> None:
+    def __init__(self, passos: list[tuple[dict[str, str | None], str | None]], via):
         self.passos = passos
         self.vez = 0
         self.via = via
@@ -18040,10 +17941,10 @@ class _ControleQueGanhaONome:
     def _agora(self) -> tuple[dict[str, str | None], str | None]:
         return self.passos[min(self.vez, len(self.passos) - 1)]
 
-    def connect(self) -> None:
+    def connect(self):
         self.vez += 1
 
-    def is_connected(self) -> bool:
+    def is_connected(self):
         return bool(self._agora()[0])
 
     def alvos_conectados(self) -> dict[str, str | None]:
@@ -18056,7 +17957,7 @@ class _ControleQueGanhaONome:
     def primary_uniq(self) -> str | None:
         return self._agora()[1]
 
-    def get_transport(self) -> str:
+    def get_transport(self):
         return self.via
 
 
@@ -18065,10 +17966,10 @@ def _a_volta_do_nome(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     from concurrent.futures import ThreadPoolExecutor
 
-    async def _nada(*_a: Any, **_k: Any) -> int:
+    async def _nada(*_a, **_k):
         return 0
 
-    async def _um_passo(*_a: Any, **_k: Any) -> bool:
+    async def _um_passo(*_a, **_k):
         await asyncio.sleep(0.005)
         return False
 
@@ -18089,7 +17990,7 @@ def _a_volta_do_nome(
         fios = ThreadPoolExecutor(2)
         parar = asyncio.Event()
 
-        async def _bloqueante(funcao: Any, *args: Any) -> Any:
+        async def _bloqueante(funcao, *args):
             return await asyncio.get_running_loop().run_in_executor(fios, funcao, *args)
 
         daemon = SimpleNamespace(
@@ -18177,7 +18078,7 @@ _TOPICOS_DA_BORDA = {"CONTROLLER_CONNECTED", "CONTROLLER_DISCONNECTED",
                      "controller.connected", "controller.disconnected"}
 
 
-def _publicacoes_da_borda(arvore: ast.AST, dentro: str = "") -> Iterator[tuple[str, int]]:
+def _publicacoes_da_borda(arvore: ast.AST, dentro = "") -> Iterator[tuple[str, int]]:
     for filho in ast.iter_child_nodes(arvore):
         nome = filho.name if isinstance(filho, ast.FunctionDef | ast.AsyncFunctionDef) else dentro
         if (isinstance(filho, ast.Call) and isinstance(filho.func, ast.Attribute)
@@ -18353,7 +18254,7 @@ def test_a_chave_por_caminho_so_nasce_para_quem_o_kernel_ja_terminou(
     ), f"{SEM_SERIE}: {achadas}"
 
 
-def _no_da_sony(raiz: Path, no: str, hid_id: str, uniq: str) -> None:
+def _no_da_sony(raiz: Path, no, hid_id, uniq):
     aparelho = raiz / f"aparelho-{no}"
     aparelho.mkdir()
     (aparelho / "uevent").write_text(f"HID_ID={hid_id}\nHID_UNIQ={uniq}\n")
@@ -18400,8 +18301,6 @@ def test_o_porteiro_deixa_passar_quem_o_backend_diz_que_nao_tera_endereco():
         )
 
 
-from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
-from tests.unit import apoio_a_mesa_do_jogo_seguinte as _seguinte
 
 
 @pytest.fixture
@@ -18410,8 +18309,8 @@ def casa_do_jogo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[No
 
 
 def _a_mesa_do_jogo(
-    monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int, modo: str = "dualsense"
-) -> Any:
+    monkeypatch: pytest.MonkeyPatch, transporte, secundarios, modo = "dualsense"
+):
     mesa = _seguinte._Mesa(monkeypatch, transporte, secundarios)
     if modo == "xbox":
         for pad in _seguinte._Nascidos.todos:
@@ -18419,7 +18318,7 @@ def _a_mesa_do_jogo(
     return mesa
 
 
-def _o_jogo_aberto(mesa: Any) -> None:
+def _o_jogo_aberto(mesa):
     mesa.varredura = {"appid_de_jogo_vivo": _seguinte.JOGO_A}
     assert mesa.tique() == "game"
 
@@ -18435,7 +18334,7 @@ def test_a_foto_do_lancamento_nunca_conta_o_p1_que_renasce_como_ausente(monkeypa
     d.config.coop_enabled = True
     fotos: list[tuple[int, int, bool]] = []
 
-    def foto(_d: Any) -> None:
+    def foto(_d):
         nativo, ligada, mascara, backends, fisicos = le._snapshot(d)
         env = le.compose_env(
             native_mode=nativo, emulation_enabled=ligada, flavor=mascara,
@@ -18455,7 +18354,7 @@ def test_a_foto_do_lancamento_nunca_conta_o_p1_que_renasce_como_ausente(monkeypa
 O_RECONECTAR_RECRIA_NA_ORDEM = "D-2012-O-RECONECTAR-COM-O-JOGO-ABERTO-RECRIA-OS-PADS-NA-ORDEM"
 
 
-def _o_handler_do_reconectar(mesa: Any, params: dict[str, Any]) -> dict[str, Any]:
+def _o_handler_do_reconectar(mesa, params: dict[str, Any]) -> dict[str, Any]:
     return asyncio.run(_Handlers(mesa.d)._handle_coop_sync(params))
 
 
@@ -18513,7 +18412,7 @@ def test_na_fila_o_pad_seguinte_so_nasce_depois_de_o_anterior_enumerar(
     ordem = [_seguinte.MAC_P1, *_seguinte.SECUNDARIOS[:3]]
     fabrica = vp.make_virtual_pad
 
-    def _nasce_enumerando(flavor: Any, **kw: Any) -> Any:
+    def _nasce_enumerando(flavor, **kw):
         pad = fabrica(flavor, **kw)
         pad.gadget_enumerando = gadget
         return pad
@@ -18528,7 +18427,7 @@ def test_na_fila_o_pad_seguinte_so_nasce_depois_de_o_anterior_enumerar(
     def _nascidos() -> list[Any]:
         return _seguinte._Nascidos.todos[velhos:]
 
-    def _andar_ate(quantos: int) -> None:
+    def _andar_ate(quantos):
         prazo = time.monotonic() + 5.0
         while len(_nascidos()) < quantos and time.monotonic() < prazo:
             coop._andar_a_fila()
@@ -18597,7 +18496,7 @@ def test_a_recriacao_na_ordem_para_cada_pad_sem_estacionar_o_gadget(
     paradas: list[tuple[Any, bool]] = []
     real = ug.parar_fora_do_tique
 
-    def _espia(pad: Any, *, estacionar: bool = True) -> None:
+    def _espia(pad, *, estacionar = True):
         paradas.append((pad, estacionar))
         real(pad, estacionar=estacionar)
 
@@ -18614,7 +18513,7 @@ def test_a_recriacao_na_ordem_para_cada_pad_sem_estacionar_o_gadget(
         f"{O_RECONECTAR_RECRIA_NA_ORDEM}: pad estacionado, o jogo não o revê na ordem")
 
 
-O_MODO_VALE_NA_HORA = "D-2312-O-MODO-ESCOLHIDO-VALE-NA-HORA-COM-O-JOGO-ABERTO"
+_NA_HORA = "D-2312-O-MODO-ESCOLHIDO-VALE-NA-HORA-COM-O-JOGO-ABERTO"
 _OS_MODOS = ("dualsense", "xbox", "navegacao", "nativo")
 _OS_PARES_DE_MODO = [(de, para) for de in _OS_MODOS for para in _OS_MODOS if de != para]
 _OS_DE_PAD = ("dualsense", "xbox")
@@ -18622,17 +18521,17 @@ _CALIB_DO_JOGO = bytes([0x05]) + bytes(40)
 
 
 class _JogoQueLe:
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, transporte: Any, secundarios: int) -> None:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, transporte, secundarios):
         self.ordem = [_seguinte.MAC_P1, *_seguinte.SECUNDARIOS[:secundarios]]
         self.apertado: str | None = None
         self.quadros: list[tuple[Any, frozenset[str]]] = []
         jogo = self
 
-        def _le(pad: Any, botoes: Any) -> None:
-            assert not pad.parado, f"{O_MODO_VALE_NA_HORA}: quadro em pad que já desceu"
+        def _le(pad, botoes):
+            assert not pad.parado, f"{_NA_HORA}: quadro em pad que já desceu"
             jogo.quadros.append((pad, frozenset(botoes)))
 
-        def _quadro(leitor: Any) -> Any:
+        def _quadro(leitor):
             mac = next((m for m in jogo.ordem if _seguinte.NOS[m] == str(leitor.device_path)), None)
             botoes = frozenset({"cross"}) if mac and mac == jogo.apertado else frozenset()
             return SimpleNamespace(
@@ -18640,10 +18539,10 @@ class _JogoQueLe:
                 l2_raw=0, r2_raw=0, buttons_pressed=botoes, apertos=None)
 
         class _Rato:
-            def __getattr__(self, _nome: str) -> Any:
+            def __getattr__(self, _nome):
                 return lambda *_a, **_k: None
 
-        def _ligar_o_rato(daemon: Any) -> bool:
+        def _ligar_o_rato(daemon):
             daemon._mouse_device = _Rato()
             daemon.config.mouse_emulation_enabled = True
             return True
@@ -18665,20 +18564,20 @@ class _JogoQueLe:
         ], raising=False)
         self.d._input_ready_at = None
 
-    def abrir(self, modo: str) -> None:
+    def abrir(self, modo):
         if modo != "dualsense":
             self.escolher(modo)
         for _ in range(4):
             self.coop.sync()
         _o_jogo_aberto(self.mesa)
 
-    def fechar(self) -> None:
+    def fechar(self):
         self.mesa.varredura = {}
         self.mesa.sessao_aberta = False
         self.mesa.relogio.agora += 600.0
         assert self.mesa.tique() != "game"
 
-    def escolher(self, modo: str) -> None:
+    def escolher(self, modo):
         from hefesto_dualsense4unix.app.actions.mode_transition import plan_mode_transition
 
         alvo = {"navegacao": "desktop", "nativo": "native"}.get(modo, "gamepad")
@@ -18693,11 +18592,11 @@ class _JogoQueLe:
         ):
             asyncio.run(rotas[metodo](params))
 
-    def pelo_controle(self, modo: str) -> None:
+    def pelo_controle(self, modo):
         hotkey._aplicar_ponte(self.d, {
             "navegacao": hotkey.PONTE_MOUSE_TECLADO, "nativo": hotkey.MODO_NATIVO}.get(modo, modo))
 
-    def perfil(self, modo: str, origem: str) -> str:
+    def perfil(self, modo, origem):
         cfg = ProfileModeConfig(kind="desktop") if modo == "navegacao" else (
             ProfileModeConfig(kind="native") if modo == "nativo"
             else ProfileModeConfig(kind="gamepad", gamepad_flavor=modo, caminho=modo))
@@ -18710,7 +18609,7 @@ class _JogoQueLe:
     def de_pe(self) -> list[Any]:
         return [p for p in _seguinte._Nascidos.todos if not p.parado]
 
-    def quem_responde(self, jogador: str) -> list[int]:
+    def quem_responde(self, jogador) -> list[int]:
         self.apertado = jogador
         self.quadros.clear()
         botoes = frozenset({"cross"}) if jogador == _seguinte.MAC_P1 else frozenset()
@@ -18724,14 +18623,14 @@ class _JogoQueLe:
         return [1 + self.de_pe().index(pad) for pad in apertaram]
 
     def pelo_fio(
-        self, monkeypatch: pytest.MonkeyPatch, *, gadget: bool,
+        self, monkeypatch: pytest.MonkeyPatch, *, gadget,
         nao_sobe: Callable[[str, str], bool] = lambda _flavor, _mac: False,
-    ) -> Any:
+    ):
         fabrica = vp.make_virtual_pad
 
-        def _nasce(flavor: Any, **kw: Any) -> Any:
+        def _nasce(flavor, **kw):
             assert not [p for p in self.de_pe() if getattr(p, "gadget_enumerando", False)], (
-                f"{O_MODO_VALE_NA_HORA}: nasceu com o anterior enumerando")
+                f"{_NA_HORA}: nasceu com o anterior enumerando")
             if nao_sobe(str(flavor), str(kw.get("identity"))):
                 return None
             pad = fabrica(flavor, **kw)
@@ -18743,14 +18642,14 @@ class _JogoQueLe:
         self.coop._fio_do_laco = threading.get_ident()
         return self.d._fio_de_nascimento
 
-    def todos_de_pe(self) -> bool:
+    def todos_de_pe(self):
         return self.d._gamepad_device is not None and all(
             p.vpad is not None for p in self.coop._players.values())
 
-    def andar_ate(self, pronto: Callable[[], bool]) -> None:
+    def andar_ate(self, pronto: Callable[[], bool]):
         prazo = time.monotonic() + 5.0
         while not pronto():
-            assert time.monotonic() < prazo, O_MODO_VALE_NA_HORA
+            assert time.monotonic() < prazo, _NA_HORA
             entregues = [self.d._gamepad_device, *(p.vpad for p in self.coop._players.values())]
             for pad in entregues:
                 if pad is not None:
@@ -18759,7 +18658,7 @@ class _JogoQueLe:
             gp.fechar_o_p1_que_nasceu(self.d)
             time.sleep(0.005)
 
-    def cada_um_no_seu(self) -> bool:
+    def cada_um_no_seu(self):
         return [self.quem_responde(mac) for mac in self.ordem] == [
             [n] for n in range(1, len(self.ordem) + 1)]
 
@@ -18771,7 +18670,7 @@ def paradas_do_modo(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, bool]]:
     paradas: list[tuple[Any, bool]] = []
     real = ug.parar_fora_do_tique
 
-    def _espia(pad: Any, *, estacionar: bool = True) -> None:
+    def _espia(pad, *, estacionar = True):
         paradas.append((pad, estacionar))
         real(pad, estacionar=estacionar)
 
@@ -18803,19 +18702,19 @@ def test_o_modo_escolhido_com_o_jogo_aberto_vale_na_hora_e_cada_um_segue_no_seu(
     for _ in range(4):
         jogo.coop.sync()
 
-    assert all(p.parado for p in velhos), O_MODO_VALE_NA_HORA
-    assert [p for p, _e in paradas_do_modo] == velhos, O_MODO_VALE_NA_HORA
+    assert all(p.parado for p in velhos)
+    assert [p for p, _e in paradas_do_modo] == velhos
     assert not any(e for _p, e in paradas_do_modo), (
-        f"{O_MODO_VALE_NA_HORA}: pad estacionado, o jogo segue lendo o de antes")
+        f"{_NA_HORA}: pad estacionado, o jogo segue lendo o de antes")
     assert [p for p, vistos in jogo.quadros if not vistos][:len(velhos)] == velhos, (
-        f"{O_MODO_VALE_NA_HORA}: pad desceu com botão preso")
+        f"{_NA_HORA}: pad desceu com botão preso")
     novos = _seguinte._Nascidos.todos[antes:]
     assert [str(p.identity) for p in novos] == (jogo.ordem if para in _OS_DE_PAD else [])
     assert jogo.d.is_native_mode() is (para == "nativo")
     assert (jogo.d._mouse_device is not None) is (para == "navegacao" and porta != "perfil")
     if para in _OS_DE_PAD:
         assert {p.flavor for p in novos} == {para}
-        assert jogo.cada_um_no_seu(), O_MODO_VALE_NA_HORA
+        assert jogo.cada_um_no_seu()
         if de in _OS_DE_PAD:
             assert jogo.coop.numeros_de_jogador() == numeros
     else:
@@ -18828,7 +18727,7 @@ def test_duas_escolhas_seguidas_a_ultima_vale_e_os_pads_nascem_um_por_vez(monkey
     jogo = _JogoQueLe(monkeypatch, "bt", 3)
     jogo.abrir("dualsense")
     fio = jogo.pelo_fio(monkeypatch, gadget=gadget)
-    def _pedir(modo: str) -> None:
+    def _pedir(modo):
         assert jogo.d.set_gamepad_emulation_desfecho(
             True, modo, origin="manual", caminho=modo) == EMU_APLICADO
 
@@ -18841,8 +18740,8 @@ def test_duas_escolhas_seguidas_a_ultima_vale_e_os_pads_nascem_um_por_vez(monkey
         jogo.andar_ate(jogo.todos_de_pe)
         esperar_as_descidas(5.0)
         novos = _seguinte._Nascidos.todos[marca:]
-        assert [str(p.identity) for p in novos] == jogo.ordem, O_MODO_VALE_NA_HORA
-        assert {p.flavor for p in jogo.de_pe()} == {"dualsense"}, O_MODO_VALE_NA_HORA
+        assert [str(p.identity) for p in novos] == jogo.ordem
+        assert {p.flavor for p in jogo.de_pe()} == {"dualsense"}
         assert jogo.de_pe() == novos
         assert jogo.cada_um_no_seu()
     finally:
@@ -18856,7 +18755,7 @@ def test_o_modo_que_nao_sobe_pelo_fio_volta_com_um_pad_por_vez(monkeypatch, gadg
     jogo.abrir("dualsense")
     caiu: list[int] = []
 
-    def _o_p3_nao_sobe(flavor: str, mac: str) -> bool:
+    def _o_p3_nao_sobe(flavor, mac):
         if flavor == "xbox" and mac == jogo.ordem[2]:
             caiu.append(len(_seguinte._Nascidos.todos))
             return True
@@ -18870,9 +18769,9 @@ def test_o_modo_que_nao_sobe_pelo_fio_volta_com_um_pad_por_vez(monkeypatch, gadg
                        and jogo.d._gamepad_device.flavor == "dualsense")
         esperar_as_descidas(5.0)
         novos = _seguinte._Nascidos.todos[caiu[0]:]
-        assert [str(p.identity) for p in novos] == jogo.ordem, O_MODO_VALE_NA_HORA
+        assert [str(p.identity) for p in novos] == jogo.ordem
         assert jogo.de_pe() == novos
-        assert {p.flavor for p in novos} == {"dualsense"}, O_MODO_VALE_NA_HORA
+        assert {p.flavor for p in novos} == {"dualsense"}
         assert jogo.cada_um_no_seu()
     finally:
         fio.parar()
@@ -18893,10 +18792,10 @@ def test_a_entrega_que_anda_a_fila_espera_o_pad_entregue_enumerar(monkeypatch):
     jogo.coop._fila_do_nascimento = (terceiro,)
     monkeypatch.setattr(jogo.coop, "_entregar", lambda *_a: jogo.coop._andar_a_fila())
     jogo.coop._andar_a_fila()
-    assert pedidos == [], f"{O_MODO_VALE_NA_HORA}: pedido com o anterior ainda enumerando"
+    assert pedidos == [], f"{_NA_HORA}: pedido com o anterior ainda enumerando"
     entregue.gadget_enumerando = False
     jogo.coop._andar_a_fila()
-    assert pedidos == [terceiro], O_MODO_VALE_NA_HORA
+    assert pedidos == [terceiro]
 
 
 @pytest.mark.usefixtures("casa_do_jogo")
@@ -18913,7 +18812,7 @@ def test_o_modo_que_nao_sobe_volta_ao_de_antes_com_todos(monkeypatch, de, cai):
     caiu: list[bool] = []
     depois_da_queda: list[str] = []
 
-    def _um_nao_sobe(flavor: Any, **kw: Any) -> Any:
+    def _um_nao_sobe(flavor, **kw):
         mac = str(kw.get("identity"))
         if flavor == alvo and mac == jogo.ordem[cai]:
             caiu.append(True)
@@ -18927,15 +18826,15 @@ def test_o_modo_que_nao_sobe_volta_ao_de_antes_com_todos(monkeypatch, de, cai):
     for _ in range(4):
         jogo.coop.sync()
 
-    assert depois_da_queda == (jogo.ordem if de in _OS_DE_PAD else []), O_MODO_VALE_NA_HORA
-    assert jogo.d.is_native_mode() is (de == "nativo"), O_MODO_VALE_NA_HORA
-    assert (jogo.d._mouse_device is not None) is (de == "navegacao"), O_MODO_VALE_NA_HORA
+    assert depois_da_queda == (jogo.ordem if de in _OS_DE_PAD else [])
+    assert jogo.d.is_native_mode() is (de == "nativo")
+    assert (jogo.d._mouse_device is not None) is (de == "navegacao")
     if de in _OS_DE_PAD:
-        assert [str(p.identity) for p in jogo.de_pe()] == jogo.ordem, O_MODO_VALE_NA_HORA
+        assert [str(p.identity) for p in jogo.de_pe()] == jogo.ordem
         assert {p.flavor for p in jogo.de_pe()} == {de}
         assert jogo.cada_um_no_seu()
     else:
-        assert jogo.de_pe() == [], O_MODO_VALE_NA_HORA
+        assert jogo.de_pe() == []
     do_modo = {"nativo": "native", "navegacao": "desktop"}.get(de, "gamepad")
     assert (gravados[-1:] or [do_modo]) == [do_modo]
     assert jogo.d.config.gamepad_flavor == ("xbox" if de == "xbox" else "dualsense")
@@ -18950,18 +18849,18 @@ def test_a_troca_automatica_espera_o_jogo_fechar_e_depois_vale(monkeypatch, de, 
     jogo.abrir(de)
     velhos = jogo.de_pe()
 
-    assert jogo.perfil(para, "autoswitch") == lifecycle.ADIADO_JOGO_ABERTO, O_MODO_VALE_NA_HORA
+    assert jogo.perfil(para, "autoswitch") == lifecycle.ADIADO_JOGO_ABERTO
     for _ in range(3):
         jogo.d._drenar_modo_pendente()
         jogo.coop.sync()
-    assert jogo.de_pe() == velhos, f"{O_MODO_VALE_NA_HORA}: a troca automática derrubou os pads"
+    assert jogo.de_pe() == velhos, f"{_NA_HORA}: a troca automática derrubou os pads"
     assert jogo.cada_um_no_seu()
     if para in _OS_DE_PAD:
         return
     jogo.fechar()
     jogo.d._drenar_modo_pendente()
     jogo.coop.sync()
-    assert jogo.de_pe() == [], f"{O_MODO_VALE_NA_HORA}: o perfil não valeu com o jogo fechado"
+    assert jogo.de_pe() == [], f"{_NA_HORA}: o perfil não valeu com o jogo fechado"
     assert jogo.d.is_native_mode() is (para == "nativo")
 
 
@@ -18976,7 +18875,7 @@ def test_o_mouse_do_perfil_e_o_modo_do_jogo_padrao_esperam_o_jogo_fechar(monkeyp
     jogo.d._modo_jogo_padrao = lifecycle.ModoJogoPadrao(
         ligou_gamepad=True, dono_anterior=None, wm_class="outra")
     assert jogo.d.reverter_modo_jogo_padrao(wm_class="outra") == lifecycle.ADIADO_JOGO_ABERTO
-    assert jogo.de_pe() == velhos, O_MODO_VALE_NA_HORA
+    assert jogo.de_pe() == velhos
     jogo.fechar()
     assert jogo.d.reverter_modo_jogo_padrao(wm_class="outra") == "aplicado"
     jogo.coop.sync()
@@ -18989,7 +18888,7 @@ def test_o_perfil_escolhido_a_mao_passa_na_frente_da_mascara_que_esperava(monkey
     jogo.abrir("dualsense")
     assert jogo.perfil("xbox", "autoswitch") == lifecycle.ADIADO_JOGO_ABERTO
     assert jogo.perfil("xbox", "manual") == "aplicado"
-    assert {p.flavor for p in jogo.de_pe()} == {"xbox"}, O_MODO_VALE_NA_HORA
+    assert {p.flavor for p in jogo.de_pe()} == {"xbox"}
     assert jogo.d._mascara_adiada_por_jogo is None
 
 
