@@ -464,9 +464,14 @@ A_LETRA_CHEGOU_TARDE = r"""(function(){
 })()"""
 
 
-def test_a_coluna_se_mede_com_a_letra_da_tela_e_a_borda_guarda_a_largura_que_se_ve() -> None:
+def test_a_coluna_se_mede_com_a_letra_da_tela_e_a_borda_guarda_a_largura_que_se_ve(
+        tmp_path: Path) -> None:
     gerar.garantir()
-    lido = _no_webkit(onde.PUBLICADO / "10-perfis.html", (1010, 700), [A_LETRA_CHEGOU_TARDE])[0]
+    no_piso = tmp_path / "10-perfis.html"
+    no_piso.write_text((onde.PUBLICADO / "10-perfis.html").read_text(encoding="utf-8").replace(
+        "</head>", "<style>table[data-tabela] th{font-size:18px !important}</style></head>", 1),
+        encoding="utf-8")
+    lido = _no_webkit(no_piso, (1212, 809), [A_LETRA_CHEGOU_TARDE])[0]
     assert lido["aberta"] == lido["refeita"]
     assert all(abs(vista - guardada) <= 1 for vista, guardada in lido["aberta"]), lido
 
