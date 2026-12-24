@@ -3403,19 +3403,15 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         from hefesto_dualsense4unix.profiles.formas_de_haptica import (
             VIBRA_COM,
             VIBRA_COM_TUDO,
-            escolha_que_vale,
         )
-        from hefesto_dualsense4unix.profiles.manager import sob_a_trava_do_perfil
         from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
             chave_no_perfil,
             escrever_na_vista,
-            gravar_pelo_gesto,
         )
         from hefesto_dualsense4unix.profiles.schema import (
             ESCOLHAS_DE_IMERSAO,
             HAPTICA_PCT_MAX,
             HAPTICA_PCT_PADRAO,
-            MODO_PERSONALIZADO,
             MOTOR_PCT_MAX,
             ControllerOverrides,
             ControllerRumbleOverride,
@@ -3437,11 +3433,11 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                 )
             pedidos[campo] = valor
         escolhas: dict[str, str] = {}
-        efeitos_da_lista = (
+        for campo, vocabulario in (
             ("efeito_haptico", FORMAS_DE_HAPTICA),
             ("efeito_imersao", ESCOLHAS_DE_IMERSAO),
-        )
-        for campo, vocabulario in (*efeitos_da_lista, ("vibra_com", VIBRA_COM)):
+            ("vibra_com", VIBRA_COM),
+        ):
             if campo not in params:
                 continue
             valor = params.get(campo)
@@ -3491,7 +3487,6 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         visto: dict[str, Any] = {}
 
         def _com_as_barras(perfil: Any) -> Any:
-            visto["estilo"] = getattr(perfil, "estilo", None)
             atuais = dict(perfil.controllers or {})
             original = chave_no_perfil(perfil, chave)
             dele = atuais.get(original) or ControllerOverrides()
@@ -3512,8 +3507,6 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                     campos[campo] = escolha
             novo = ControllerRumbleOverride.model_validate(campos) if campos else None
             visto["novo"] = novo
-            visto["calada"] = tato_vivo.vibracao_calada(
-                perfil, tato_vivo.extensoes_vivas_do(self.daemon))
             antes_campos = (
                 dict(antes.model_dump(exclude_unset=True)) if antes is not None else None
             )
@@ -3523,32 +3516,11 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             atuais[original] = dele.model_copy(update={"rumble": novo})
             return perfil.model_copy(update={"controllers": atuais})
 
-        def _no_personalizado(perfil: Any) -> Any:
-            return perfil.model_copy(update={
-                "rumble": perfil.rumble.model_copy(update={"modo": MODO_PERSONALIZADO})})
-
-        def _gravar() -> str:
-            onde, _ = gravar_pelo_gesto(
-                "vibracao", nome, _com_as_barras, uniq=chave, origem="rumble.motores.set")
-            if visto["calada"] and any(
-                    campo in escolhas and escolhas[campo] != escolha_que_vale(
-                        None, visto["estilo"], vocabulario)
-                    for campo, vocabulario in efeitos_da_lista):
-                gravar_pelo_gesto(
-                    "vibracao", nome, _no_personalizado, origem="rumble.motores.set")
-                visto.update(calada=False, gravado=True)
-            return onde
-
-        onde = await asyncio.to_thread(sob_a_trava_do_perfil, _gravar)
+        onde = await asyncio.to_thread(
+            tato_vivo.gravar_os_motores, self.daemon, nome, chave, _com_as_barras, escolhas, visto)
         efetivos = self._pcts_efetivos(visto.get("novo"))
         haptica = pct_da_haptica(visto.get("novo"))
-        efeitos = {
-            campo: escolha_que_vale(
-                None if visto["calada"] else getattr(visto.get("novo"), campo, None),
-                visto.get("estilo"), vocabulario
-            )
-            for campo, vocabulario in efeitos_da_lista
-        }
+        efeitos = tato_vivo.efeitos_dos_motores(visto)
         efeitos["vibra_com"] = getattr(visto.get("novo"), "vibra_com", None) or VIBRA_COM_TUDO
         if not visto.get("gravado"):
             logger.info("rumble_motores_sem_mudanca", uniq=chave, perfil=nome, onde=onde)

@@ -350,6 +350,51 @@ def vibracao_calada(perfil: Any, vivas: frozenset[str]) -> bool:
     return secao_calada(modo_da_vibracao(perfil), vivas)
 
 
+_LISTAS_DOS_MOTORES = (
+    ("efeito_haptico", formas_de_haptica.ESCOLHAS),
+    ("efeito_imersao", padroes_de_vibracao.ESCOLHAS),
+)
+
+
+def gravar_os_motores(
+    daemon: Any, nome: str, uniq: str, muda: Callable[[Any], Any],
+    escolhas: Mapping[str, str], visto: dict[str, Any],
+) -> str:
+    from hefesto_dualsense4unix.profiles.manager import sob_a_trava_do_perfil
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import gravar_pelo_gesto
+    from hefesto_dualsense4unix.profiles.schema import MODO_PERSONALIZADO
+
+    def _do_controle(perfil: Any) -> Any:
+        visto["estilo"] = _ler(perfil, "estilo")
+        visto["calada"] = vibracao_calada(perfil, extensoes_vivas_do(daemon))
+        return muda(perfil)
+
+    def _no_personalizado(perfil: Any) -> Any:
+        rumble = perfil.rumble.model_copy(update={"modo": MODO_PERSONALIZADO})
+        return perfil.model_copy(update={"rumble": rumble})
+
+    def _gravar() -> str:
+        gravar = partial(gravar_pelo_gesto, "vibracao", nome, origem="rumble.motores.set")
+        onde, _ = gravar(_do_controle, uniq=uniq)
+        mostrado = efeitos_dos_motores(visto)
+        if visto["calada"] and any(
+                escolhas.get(campo, valor) != valor for campo, valor in mostrado.items()):
+            gravar(_no_personalizado)
+            visto.update(calada=False, gravado=True)
+        return str(onde)
+
+    return sob_a_trava_do_perfil(_gravar)
+
+
+def efeitos_dos_motores(visto: Mapping[str, Any]) -> dict[str, str]:
+    novo = None if visto["calada"] else visto.get("novo")
+    return {
+        campo: formas_de_haptica.escolha_que_vale(
+            getattr(novo, campo, None), visto["estilo"], lista)
+        for campo, lista in _LISTAS_DOS_MOTORES
+    }
+
+
 def _escolhas_do_campo(
     perfil: Any, campo: str, valida: Callable[[object], str | None]
 ) -> dict[str, str]:

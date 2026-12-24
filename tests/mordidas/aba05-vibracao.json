@@ -103,6 +103,20 @@
       "de": "return f'<span class=\"nome-do-controle\">{miolo}</span>'",
       "para": "return f'<span class=\"nome-do-controle\" data-campo=\"plastico\" data-hef-alvo=\"plastico\">{miolo}</span>'",
       "antigos": []
+    },
+    {
+      "o_que": "no Automático, as duas listas mostram o que toca, e não a escolha guardada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
+      "de": "    if modo != MODO_PERSONALIZADO:\n        return _formas.escolha_que_vale(None, estilo, lista)\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "escolher outro valor com a Vibração no Automático leva a seção ao Personalizado",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "            gravar(_no_personalizado)\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []
