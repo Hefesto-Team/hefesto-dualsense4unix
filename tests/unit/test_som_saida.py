@@ -2450,54 +2450,54 @@ def test_o_tocador_do_proprio_hefesto_vivo_sem_sinal_no_no_nao_sobe_a_ponte_e_co
     assert sorted(sala.sub._pontes) == [alvo]
 
 
-@pytest.mark.parametrize("nativo", [False, True], ids=["fora-do-nativo", "nativo"])
-@pytest.mark.parametrize("ordem", ORDENS[1:], ids=["P3-P1", "P4-P2-P1", "P2-P4-P1-P3"])
-def test_a_saida_escolhida_tem_ponte_antes_do_primeiro_som_e_so_ela(sala: Mesa, ordem: tuple[int, ...], nativo: bool, monkeypatch: pytest.MonkeyPatch) -> None:
-    sala.sub._daemon = _daemon_real(nativo=nativo)
+@pytest.mark.parametrize("nativo", [False, True])
+@pytest.mark.parametrize("ordem", ORDENS[1:])
+def test_a_saida_escolhida_tem_ponte_antes_do_primeiro_som_e_so_ela(sala: Mesa, ordem: Any, nativo: bool, monkeypatch: Any) -> None:
+    sub = sala.sub
+    sub._daemon = _daemon_real(nativo=nativo)
     tetos = {"radio": 4}
-    sala.sub.governador = SimpleNamespace(tetos=lambda: tetos, pedir_vaga=lambda u, t: Vaga(u, "radio", t))
+    sub.governador = SimpleNamespace(tetos=lambda: tetos, pedir_vaga=lambda u, t: Vaga(u, "radio", t))
     for alvo in (MESA[i] for i in ordem):
         no = af.nome_do_sink(alvo)
-        sala.sub._pc_inteiro_no_controle = frozenset({mod._uniq_de_perfil(alvo)})
+        sub._pc_inteiro_no_controle = frozenset({mod._uniq_de_perfil(alvo)})
         _voltas(sala, 1)
-        assert sala.sub._pontes == {}
+        assert sub._pontes == {}
         sala.servidor._indice(no)
         _voltas(sala, 2)
-        assert list(sala.sub._pontes) == [alvo]
+        assert list(sub._pontes) == [alvo]
         sala.esperar_o_fio(alvo, som=False, haptica=False, prazo_s=0.2)
-    assert not sala.sub._caiu_vazia
+    assert not sub._caiu_vazia
     sala.fonte(no).quadro = VOZ
     sala.esperar_o_fio(alvo, som=True, haptica=False)
     sala.fonte(no).quadro = None
     sala.servidor.tocar(no_do(alvo), FORJA)
     _voltas(sala, 1)
-    assert sala.sub._modo_da_ponte == {alvo: "haptica"}
+    assert sub._modo_da_ponte == {alvo: "haptica"}
     sala.servidor.calar(FORJA)
     _voltas(sala, 1)
-    assert (sala.sub._modo_da_ponte[alvo], sala.sub._endpoint_da_ponte[alvo]) == ("som", "")
-    sub = sala.sub
+    assert (sub._modo_da_ponte[alvo], sub._endpoint_da_ponte[alvo]) == ("som", "")
     ger = sub._gerenciador = sub._gerenciador_de_nos()
-    no_velho = ger._nos[alvo] = SimpleNamespace(descricao=_alto(2))
+    no = ger._nos[alvo] = SimpleNamespace(descricao="")
     monkeypatch.setattr(af, "descricao_do_alto_falante", lambda _u: _alto(1))
-    for calada_ha, jogo, n, de_pe in ((0, False, 2, [alvo]), (31, False, 2, []), (0, False, 2, []),
-            (0, False, 1, [alvo]), (31, True, 2, [alvo]), (31, False, 2, [])):
-        no_velho.descricao = _alto(n)
-        sub._calada_desde = {alvo: sub._relogio() - calada_ha}
-        monkeypatch.setattr(sub, "_ha_jogo_aberto", lambda x=jogo: x)
+    for ha, jogo, n, de_pe in ((0, 0, 2, [alvo]), (31, 0, 2, []), (0, 0, 2, []),
+            (0, 0, 1, [alvo]), (31, 1, 2, [alvo]), (31, 0, 2, [])):
+        no.descricao = _alto(n)
+        sub._calada_desde = {alvo: sub._relogio() - ha}
+        sub._ha_jogo_aberto = lambda x=jogo: x
         _voltas(sala, 1)
         assert list(sub._pontes) == de_pe
-    sala.sub._ponte_recusada[alvo] = time.monotonic()
+    sub._ponte_recusada[alvo] = sub._relogio()
     _voltas(sala, 1)
-    assert sala.sub._pontes == {} and sala.sub._proximo_prazo(ger) < time.monotonic() + 9
-    sala.sub._ponte_recusada[alvo] -= 3
+    assert sub._pontes == {} and sub._proximo_prazo(ger) < sub._relogio() + 9
+    sub._ponte_recusada[alvo] -= 3
     _voltas(sala, 1)
-    assert list(sala.sub._pontes) == [alvo]
-    sala.sub._esperando_vaga = frozenset({(P1, "som")})
+    assert list(sub._pontes) == [alvo]
+    sub._esperando_vaga = frozenset({(P1, "som")})
     _voltas(sala, 1)
-    assert sala.sub._pontes == {}
+    assert sub._pontes == {}
     tetos["radio"] = 3
     _voltas(sala, 1)
-    assert sala.sub._pontes == {}
+    assert sub._pontes == {}
 
 
 def test_a_ponte_derrubada_no_meio_da_leitura_diz_que_desceu_e_a_fonte_seca_diz_que_secou(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -4892,10 +4892,10 @@ def test_sem_memoria_a_devolucao_vai_a_porta_ligada_e_nao_a_primeira_da_lista(mo
     mesa.servidor.padrao = nome_do_sink(dono)
     mesa.sub._pc_inteiro_no_controle = frozenset({mod._uniq_de_perfil(dono)})
     mesa.lista()
-    for no_novo in (True, False):
+    for novo in (True, False):
         mesa.sub._volta_pedida = False
         mesa.volta()
-        assert mesa.sub._volta_pedida is no_novo
+        assert mesa.sub._volta_pedida is novo
     mesa.lista(dono)
     mesa.volta(2)
     assert mesa.servidor.padrao == HDMI_S18
