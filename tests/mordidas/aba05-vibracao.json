@@ -133,10 +133,10 @@
       "antigos": []
     },
     {
-      "o_que": "a primeira visita à Sistema não importa o exame no fio do pacote",
+      "o_que": "a primeira visita à Sistema não importa nada no fio do pacote",
       "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
-      "de": "\"core.system_check\", ",
-      "para": "",
+      "de": "\"integrations.atalhos_dos_lancadores\", \"integrations.camadas_vulkan\",\n",
+      "para": "\"integrations.atalhos_dos_lancadores\",\n",
       "antigos": []
     }
   ],
