@@ -2551,10 +2551,11 @@ class Daemon:
         self.apply_profile_mode(
             pendencia.mode, profile=pendencia.profile, origin="pendencia"
         )
-        mouse = getattr(pendencia.profile, "mouse", None)
-        if getattr(pendencia.mode, "kind", None) == "desktop" and mouse is not None:
+        if getattr(pendencia.mode, "kind", None) == "desktop" and pendencia.profile is not None:
+            mouse = getattr(pendencia.profile, "mouse", None)
             self.apply_profile_mouse(
-                mouse.enabled, mouse.speed, mouse.scroll_speed,
+                getattr(mouse, "enabled", True), getattr(mouse, "speed", None),
+                getattr(mouse, "scroll_speed", None),
                 origin="pendencia", profile=pendencia.profile,
             )
         logger.info(

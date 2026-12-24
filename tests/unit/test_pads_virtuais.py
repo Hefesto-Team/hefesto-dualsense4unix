@@ -18862,6 +18862,7 @@ def test_a_troca_automatica_espera_o_jogo_fechar_e_depois_vale(monkeypatch, de, 
     jogo.coop.sync()
     assert jogo.de_pe() == [], f"{_NA_HORA}: o perfil não valeu com o jogo fechado"
     assert jogo.d.is_native_mode() is (para == "nativo")
+    assert (jogo.d._mouse_device is not None) is (para == "navegacao")
 
 
 @pytest.mark.usefixtures("casa_do_jogo")

@@ -218,6 +218,13 @@
    "antigos": []
   },
   {
+   "o_que": "o perfil de Navegação que esperou o jogo fechar entra sem ligar o mouse",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "                getattr(mouse, \"enabled\", True), getattr(mouse, \"speed\", None),\n",
+   "para": "                getattr(mouse, \"enabled\", False), getattr(mouse, \"speed\", None),\n",
+   "antigos": []
+  },
+  {
    "o_que": "a volta do modo do jogo padrão derruba os pads no meio do jogo",
    "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
    "de": "            \"profile\", padrao.ligou_gamepad and self._gamepad_device is not None,\n",
