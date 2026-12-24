@@ -37,8 +37,8 @@ DIRETIVA = re.compile(
     r"eslint|@ts-|prettier|NOLINT|clang-format|fall\s?through|resharper|@license|@preserve)|copyright|licen[cs]e",
     re.I)
 AVISO_LEGAL = re.compile(
-    r"SPDX-|copyright|©|(?-i:\bNOTICE\b)|permission is hereby|modified by|sob (?:a )?licen[çc]a|"
-    r"licen[cçs][ea]?d?\W+(?:under|mit|bsd|isc|zlib|apache|l?gpl|cc)\b|"
+    r"SPDX-|copyright|©|\(c\) *\d{4}|(?-i:\bNOTICE\b)|permission is hereby|modified by|sob (?:a )?licen[çc]a|"
+    r"licen[cçs][ea]?d?\W+(?:under|mit|bsd|isc|zlib|apache|l?gpl|cc)\b|\b[AL]?GPL-?\d|\b(?:MPL|OFL|Apache)[- ]\d|"
     r"\b(?:(?:MIT|BSD|ISC|Apache|L?GPL|MPL)[- ]?[\d.]*|CC BY[\w. -]*)\)", re.I)
 LIXO = re.compile(r"(^|/)(__pycache__/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)|\.(pyc|pyo|orig|rej|bak|swp|tmp)$|~$")
 LETRAS_POR_TOKEN = 4
@@ -131,7 +131,7 @@ def _docstrings(texto: str, arvore: ast.Module) -> list[tuple[int, int, bool]]:
         d = n.body[0]
         if not (isinstance(d, ast.Expr) and isinstance(d.value, ast.Constant) and isinstance(d.value.value, str)):
             continue
-        if ">>>" in d.value.value or re.search(r"SPDX|copyright|licen[cçs]", d.value.value, re.I):
+        if ">>>" in d.value.value or re.search(r"licen[cçs]", d.value.value, re.I) or AVISO_LEGAL.search(d.value.value):
             continue
         if getattr(n, "decorator_list", None) and not all(
                 re.search(r"property|setter|staticmethod|classmethod|fixture|mark|parametrize|dataclass|cache|"

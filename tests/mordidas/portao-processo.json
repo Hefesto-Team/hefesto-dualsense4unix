@@ -227,6 +227,13 @@
       "de": "        if bloco and AVISO_LEGAL.search(",
       "para": "        if False and AVISO_LEGAL.search(",
       "antigos": []
+    },
+    {
+      "o_que": "a docstring com aviso de licença fica na limpeza de comentários",
+      "arquivo": "scripts/enxuto.py",
+      "de": " or AVISO_LEGAL.search(d.value.value)",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

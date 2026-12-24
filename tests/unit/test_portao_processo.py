@@ -92,9 +92,8 @@ CASOS = [
     ("a.css", "/* sai */\na { b: url(//x) }\n", "a { b: url(//x) }\n"),
     ("a.md", "# Título\n", None),
     ("a.sh", "# Do Fulano (MIT), ver NOTICE\n# e mudado aqui\n\n# sai\nls\n", "# Do Fulano (MIT), ver NOTICE\n# e mudado aqui\n\nls\n"),
-    ("a.py", "# Copyright 2020 Fulano\n# Texto da licença inteira.\nx = 1  # sai\n",
-     "# Copyright 2020 Fulano\n# Texto da licença inteira.\nx = 1\n"),
-    ("a.js", "/* Modified by Fulano, 2026-12-24 */\n// sai\nlet a;\n", "/* Modified by Fulano, 2026-12-24 */\nlet a;\n"),
+    ("a.py", '"""Do X (MIT)."""\n# Copyright 2020 X\n# O texto.\nx = 1  # sai\n', '"""Do X (MIT)."""\n# Copyright 2020 X\n# O texto.\nx = 1\n'),
+    ("a.js", "/* Modified by X */\n/* (c) 2020 X */\n// GPL-2.0\n\n// sai\nlet a;\n", "/* Modified by X */\n/* (c) 2020 X */\n// GPL-2.0\n\nlet a;\n"),
 ]
 
 
