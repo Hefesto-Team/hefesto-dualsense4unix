@@ -278,6 +278,48 @@
    "antigos": [
     "tests/unit/test_reconexao_bt_01_o_leitor_tem_de_voltar_sozinho.py"
    ]
+  },
+  {
+   "o_que": "a balança sem aparência se reconhece pelo serviço anunciado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "    return declarado or pelo_nome or pelo_servico or tipo\n",
+   "para": "    return declarado or pelo_nome or tipo\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o serviço da balança é mais exato que a classe de saúde",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "        return pelo_servico or declarado\n",
+   "para": "        return declarado\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o relógio que mede o corpo não vira balança",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "\"balanca\" if tipo == \"outro\" and SERVICOS_DA_BALANCA",
+   "para": "\"balanca\" if SERVICOS_DA_BALANCA",
+   "antigos": []
+  },
+  {
+   "o_que": "o aparelho conectado leva os serviços ao desenho",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "ap.nome, ap.uuids)\n                if ap",
+   "para": "ap.nome)\n                if ap",
+   "antigos": []
+  },
+  {
+   "o_que": "o aparelho ouvido no ar leva os serviços ao desenho",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "ap.nome, ap.uuids),",
+   "para": "ap.nome),",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela de parear leva os serviços ao desenho",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "getattr(a, \"nome\", \"\"), getattr(a, \"uuids\", ()))",
+   "para": "getattr(a, \"nome\", \"\"))",
+   "antigos": []
   }
  ],
  "nao_mordem": [

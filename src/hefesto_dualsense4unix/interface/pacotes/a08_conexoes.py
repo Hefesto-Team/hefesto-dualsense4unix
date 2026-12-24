@@ -5239,7 +5239,7 @@ def _perto(aparelhos_bz: tuple[Any, ...], adaptadores_bz: tuple[Any, ...],
                                        getattr(a, "aparencia", None)))
         dado = nomes.get(nome_do_jogador.mac(a.endereco))
         desenho = desenho_do_aparelho(tipo, a.classe, getattr(a, "aparencia", None),
-                                      dado or getattr(a, "nome", ""))
+                                      dado or getattr(a, "nome", ""), getattr(a, "uuids", ()))
         vistos[(onde, nome_do_jogador.mac(a.endereco))] = {
             "id": nome_do_jogador.mac(a.endereco), "adaptador": onde,
             "nome": dado or ("DualSense" if tipo == "controle" else SEM_NOME

@@ -68,6 +68,8 @@ DESENHO_PELA_PALAVRA_DO_NOME = (
     (("lamp", "bulb", "lâmpada", "lampada"), "luz"),
     (("laptop", "notebook", "desktop"), "computador"),
 )
+SERVICOS_DA_BALANCA = frozenset({
+    "0000181b-0000-1000-8000-00805f9b34fb", "0000181d-0000-1000-8000-00805f9b34fb"})
 TIPOS_QUE_O_DESENHO_AFINA = frozenset({"outro", "caixa", "relogio"})
 
 
@@ -121,7 +123,7 @@ def _desenho_pela_classe(classe: int | None) -> str:
 
 
 def desenho_do_aparelho(tipo: str, classe: int | None, aparencia: int | None,
-                        nome: object) -> str:
+                        nome: object, servicos: Iterable[str] = ()) -> str:
     if tipo not in TIPOS_QUE_O_DESENHO_AFINA:
         return tipo
     palavras = set(re.findall(r"[a-zà-ú]+", str(nome or "").lower()))
@@ -129,7 +131,12 @@ def desenho_do_aparelho(tipo: str, classe: int | None, aparencia: int | None,
                      "")
     pela_aparencia = (DESENHO_PELA_CATEGORIA_DO_GAP.get(aparencia >> 6, "")
                       if isinstance(aparencia, int) else "")
-    return _desenho_pela_classe(classe) or pela_aparencia or pelo_nome or tipo
+    pelo_servico = ("balanca" if tipo == "outro" and SERVICOS_DA_BALANCA.intersection(servicos)
+                    else "")
+    declarado = _desenho_pela_classe(classe) or pela_aparencia
+    if declarado == "saude":
+        return pelo_servico or declarado
+    return declarado or pelo_nome or pelo_servico or tipo
 
 
 @dataclass(frozen=True)
@@ -365,7 +372,7 @@ def censo_das_ondas(
                 canais, como = None, COMO_ESTIMADO
             ondas.append(OndaNoAr(
                 tipo=tipo, nome=nome_do_aparelho(ap) if ap is not None else "",
-                desenho=desenho_do_aparelho(tipo, ap.classe, ap.aparencia, ap.nome)
+                desenho=desenho_do_aparelho(tipo, ap.classe, ap.aparencia, ap.nome, ap.uuids)
                 if ap is not None else tipo,
                 ligacao=LIGACAO_CONECTADA, banda=BANDA_2_4_GHZ, como=como, canais=canais,
                 chave=endereco, adaptador=ad, hz_de_entrada=hz.get(endereco)))
@@ -377,7 +384,7 @@ def censo_das_ondas(
             le = ap.aparencia is not None
             ondas.append(OndaNoAr(
                 tipo=tipo, nome=nome_do_aparelho(ap),
-                desenho=desenho_do_aparelho(tipo, ap.classe, ap.aparencia, ap.nome),
+                desenho=desenho_do_aparelho(tipo, ap.classe, ap.aparencia, ap.nome, ap.uuids),
                 ligacao=LIGACAO_OUVIDA, banda=BANDA_2_4_GHZ,
                 como=COMO_PELO_PADRAO if le else COMO_ESTIMADO,
                 canais=CANAIS_DO_ANUNCIO_NA_REGUA if le else None,

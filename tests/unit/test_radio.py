@@ -5992,9 +5992,43 @@ def test_nenhum_endereco_no_repr_nem_no_que_se_publica(tmp_path: Path) -> None:
 def test_o_tipo_tem_um_dono_que_le_icone_classe_e_aparencia() -> None:
     assert censo.tipo_do_aparelho("audio-headset", None) == "fone"
     assert censo.tipo_do_aparelho("", CLASSE_DO_GAMEPAD) == "gamepad"
-    assert censo.tipo_do_aparelho("", None, APARENCIA_DO_RELOGIO) == "relogio"
-    assert censo.desenho_do_aparelho("outro", None, None, "Smart Scale") == "balanca"
     assert censo.desenho_do_aparelho("gamepad", None, None, "TV") == "gamepad"
+
+
+def _sig(*numeros: int) -> tuple[str, ...]:
+    return tuple(f"0000{n:04x}-0000-1000-8000-00805f9b34fb" for n in numeros)
+
+
+@pytest.mark.parametrize(("classe", "gap", "nome", "sig", "desenho"), [
+    (None, 0x32, "", 0, "balanca"), (0x090C, None, "", 0, "balanca"),
+    (None, None, "Scale", 0, "balanca"), (None, 3, "", 0, "relogio"),
+    (None, None, "Watch", 0, "relogio"), (None, 3, "Band", 0, "pulseira"),
+    (None, 0x21, "", 0, "caixa"), (0x0414, None, "", 0, "caixa"), (None, 0x25, "", 0, "fone"),
+    (0x0404, None, "", 0, "fone"), (None, None, "QX", 0, "outro"), (0x0900, None, "", 0, "saude"),
+    (None, None, "QX", 0x181D, "balanca"), (None, None, "QX", 0x181B, "balanca"),
+    (0x0900, None, "", 0x181D, "balanca"), (None, 3, "", 0x181B, "relogio"),
+    (None, None, "Watch", 0x181B, "relogio"),
+    (None, None, "QX", 0x180D, "outro"), (None, 3, "QX", 0x180D, "relogio")])
+def test_o_desenho_le_o_servico_anunciado(
+        classe: Any, gap: Any, nome: str, sig: int, desenho: str) -> None:
+    aparencia = None if gap is None else gap << 6
+    tipo = censo.tipo_do_aparelho("", classe, aparencia)
+    assert censo.desenho_do_aparelho(tipo, classe, aparencia, nome, _sig(0x180F, sig)) == desenho
+
+
+def test_o_servico_anunciado_chega_ao_desenho_pelos_tres_caminhos() -> None:
+    from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
+
+    ligada = AparelhoDoBluez(caminho="/b", adaptador="/a", endereco="aa:bb:cc:00:00:41",
+                             conectado=True, uuids=_sig(0x181D))
+    ouvida = dataclasses.replace(ligada, endereco="aa:bb:cc:00:00:42", conectado=False, rssi=-60)
+    ondas = censo.censo_das_ondas(
+        redes=None, bluez=_BluezQueConta((ligada, ouvida)), ouvidos=censo.OuvidosNoAr(),
+        enlaces={ADAPTADOR_A_A15: {ligada.endereco: EnlaceLido(le=True)}}, agora=AGORA)
+    assert {o.ligacao: o.desenho for o in ondas if o.tipo == "outro"} == {
+        censo.LIGACAO_CONECTADA: "balanca", censo.LIGACAO_OUVIDA: "balanca"}
+    adaptador = SimpleNamespace(caminho="/a", endereco=ADAPTADOR_A_A15)
+    assert [a["desenho"] for a in a08._perto((ouvida,), (adaptador,), [])] == ["balanca"]
 
 
 def test_a_copia_do_tipo_no_censo_responde_igual_a_da_janela_de_parear() -> None:
