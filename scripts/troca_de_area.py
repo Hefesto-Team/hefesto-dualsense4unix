@@ -21,7 +21,7 @@ MORDIDAS = "tests/mordidas"
 TETO_DE_LETRAS = 60_000
 RODADOR = "bash scripts/rodar-a-suite.sh"
 VEZ = "docs/process/ferramentas-da-leva/vez-do-pytest.sh"
-NA_VAGA = "HEFESTO_TROCA_NA_VAGA"
+NA_VAGA = "TROCA_NA_VAGA"
 VERMELHO = re.compile(r"^(?:FAILED|ERROR) (tests/[^\s:]+)", re.M)
 
 
@@ -205,7 +205,7 @@ def provar(raiz: Path, area: str, rodador: str, python: str, so: int | None) -> 
 
 
 def ja_na_vaga() -> bool:
-    if any(os.environ.get(nome) for nome in (NA_VAGA, "VEZ_COM_AS_VAGAS", "VEZ_NA_ILHA")):
+    if any(os.environ.get(nome) for nome in ("VEZ_COM_AS_VAGAS", "VEZ_NA_ILHA")):
         return True
     try:
         return re.search(r"/vaga-\d+$", os.readlink("/proc/self/fd/9")) is not None
@@ -215,7 +215,8 @@ def ja_na_vaga() -> bool:
 
 def pedir_a_vaga(raiz: Path) -> None:
     vez = raiz / VEZ
-    if vez.is_file() and not ja_na_vaga():
+    pedida = os.environ.pop(NA_VAGA, "")
+    if vez.is_file() and not pedida and not ja_na_vaga():
         os.environ[NA_VAGA] = "1"
         os.execvp("bash", ["bash", str(vez), sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
 

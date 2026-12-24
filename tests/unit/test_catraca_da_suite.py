@@ -156,22 +156,21 @@ def _provar(raiz, antes=""):
 
 
 def _inteira(tmp_path):
-    return _arvore_de_mentira(tmp_path, novo="cura_a\ncura_b", mordidas=[_m("a"), _m("b")])
+    return _arvore_de_mentira(tmp_path, "cura_a\ncura_b", [*map(_m, "ab")])
 
 
 def _recusa(raiz, *ditos):
     feito = _provar(raiz)
-    assert feito.returncode == 1
-    assert [d for d in ditos if d not in feito.stdout] == []
+    assert feito.returncode == 1 and all(d in feito.stdout for d in ditos)
 
 
-def test_a_prova_da_mordida_pede_a_vaga_uma_vez_so(tmp_path):
+def test_a_prova_da_mordida_pede_uma_vaga_so(tmp_path):
     raiz = _escreve(_inteira(tmp_path), {
-        "docs/process/ferramentas-da-leva/vez-do-pytest.sh": 'echo FILA; "$@"'})
-    for vez, n in (("", 1), ("export VEZ_NA_ILHA=1;", 0), ("export VEZ_COM_AS_VAGAS=1;", 0),
-                   (f"exec 9> '{tmp_path}/vaga-1';", 0)):
+        "docs/process/ferramentas-da-leva/vez-do-pytest.sh": 'echo FILA; "$@"',
+        "ferramenta/rodar.py": "import os\nassert not os.getenv('TROCA_NA_VAGA')\n" + RODADOR_DE_MENTIRA})
+    for vez in "", "VEZ_NA_ILHA=1", "VEZ_COM_AS_VAGAS=1", f"exec 9> {tmp_path}/vaga-1;":
         feito = _provar(raiz, vez)
-        assert (feito.returncode, feito.stdout.count("FILA")) == (0, n), vez
+        assert (feito.returncode, feito.stdout.count("FILA")) == (0, not vez), vez
 
 
 def test_a_troca_recusa_o_antigo_que_ficou_sem_mordida(tmp_path):
@@ -180,9 +179,10 @@ def test_a_troca_recusa_o_antigo_que_ficou_sem_mordida(tmp_path):
 
 def test_a_troca_aprova_quando_o_novo_reprova_onde_cada_antigo_reprovava(tmp_path):
     raiz = _inteira(tmp_path)
-    antes = (raiz / "src/alvo.py").read_bytes()
+    alvo = raiz / "src/alvo.py"
+    antes = alvo.read_bytes()
     assert _provar(raiz).returncode == 0
-    assert (raiz / "src/alvo.py").read_bytes() == antes
+    assert alvo.read_bytes() == antes
 
 
 def test_a_troca_recusa_o_arquivo_novo_que_passa_com_a_cura_arrancada(tmp_path):

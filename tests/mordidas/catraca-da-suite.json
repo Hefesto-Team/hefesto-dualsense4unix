@@ -122,8 +122,15 @@
   {
    "o_que": "a prova da mordida que já roda numa vaga não pede outra",
    "arquivo": "scripts/troca_de_area.py",
-   "de": "if vez.is_file() and not ja_na_vaga():",
-   "para": "if vez.is_file() and not os.environ.get(NA_VAGA):",
+   "de": "not pedida and not ja_na_vaga():",
+   "para": "not pedida:",
+   "antigos": []
+  },
+  {
+   "o_que": "a marca de quem já pediu a vaga não desce aos testes que a prova roda",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "os.environ.pop(NA_VAGA, \"\")",
+   "para": "os.environ.get(NA_VAGA, \"\")",
    "antigos": []
   }
  ],
