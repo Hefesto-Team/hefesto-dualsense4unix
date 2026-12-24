@@ -35,6 +35,6 @@
   {"faz": "tempo.passa", "por_s": 0.2},
   {"canal": "ipc.controles", "minimo": 0, "ate_s": 30},
   {"faz": "tempo.passa", "por_s": 0.2},
-  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 5, "morde": true}
+  {"canal": "ipc.modo", "igual": "mouse_teclado", "ausente": true, "ate_s": 5, "morde": true}
  ]
 }
