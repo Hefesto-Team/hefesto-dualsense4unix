@@ -4397,6 +4397,7 @@ FIOS_FIXOS_DO_SERVICO: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("hefesto-watchdo",), "o watchdog do laço"),
     FiosDeUmDono(("hefesto-vigia-d",), "o vigia do laço"),
     FiosDeUmDono(("registro-do-ser",), "o registro do serviço"),
+    FiosDeUmDono(("agregado-do-dia",), "as linhas repetidas do diário"),
     FiosDeUmDono(("nivel_do_microf",), "o nível do microfone"),
     FiosDeUmDono(("tato-ouvido-do-",), "o ouvido do jogo do tato vivo"),
     FiosDeUmDono(("mods-diario-",), "o diário do mod que roda"),
@@ -4440,6 +4441,7 @@ FIOS_DE_PASSAGEM: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("durabilidade-do", "gravador-do-est"), "a gravação do estado em disco", 0),
     FiosDeUmDono(("quem-pediu-a-pa", "de-quem-foi-a-s"), "quem pediu a parada e a subida", 0),
     FiosDeUmDono(("hefesto-lido-fo",), "a leitura do sysfs fora do laço", 0),
+    FiosDeUmDono(("hefesto-herdado",), "os descritores herdados que ninguém pediu", 0),
 )
 
 

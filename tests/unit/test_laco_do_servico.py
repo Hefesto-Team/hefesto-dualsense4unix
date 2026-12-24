@@ -131,6 +131,7 @@ import logging
 import textwrap
 from collections import deque
 import typer
+import structlog
 import hefesto_dualsense4unix
 from hefesto_dualsense4unix.utils import logging_config as lc_s21
 from hefesto_dualsense4unix.utils import memoria_dos_controles as memoria
@@ -8142,10 +8143,17 @@ def test_todo_fio_com_nome_na_arvore_do_servico_tem_dono_na_tabela() -> None:
         arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
         textos = {a.targets[0].id: a.value.value for a in ast.walk(arvore) if isinstance(a, ast.Assign)
                   and isinstance(a.targets[0], ast.Name) and isinstance(a.value, ast.Constant)}
+        guardados = {id(a.value): ast.unparse(a.targets[0]) for a in ast.walk(arvore)
+                     if isinstance(a, ast.Assign)}
+        depois = [(ast.unparse(a.targets[0].value), a.lineno, a.value) for a in ast.walk(arvore)
+                  if isinstance(a, ast.Assign) and isinstance(a.targets[0], ast.Attribute)
+                  and a.targets[0].attr == "name"]
         for no in ast.walk(arvore):
-            if not (isinstance(no, ast.Call) and ast.unparse(no.func) in ("threading.Thread", "Thread")):
+            if not (isinstance(no, ast.Call) and ast.unparse(no.func).rpartition(".")[2] in ("Thread", "Timer")):
                 continue
-            nome = next((k.value for k in no.keywords if k.arg == "name"), None)
+            nome = next((k.value for k in no.keywords if k.arg == "name"), None) or min(
+                ((linha, valor) for alvo, linha, valor in depois
+                 if alvo == guardados.get(id(no)) and linha > no.lineno), default=(0, None))[1]
             nome = nome.args[0] if isinstance(nome, ast.Call) and nome.args else nome
             nome = nome.values[0] if isinstance(nome, ast.JoinedStr) and nome.values else nome
             nome = ast.Constant(textos.get(getattr(nome, "attr", getattr(nome, "id", None)))) if (
@@ -8158,6 +8166,99 @@ def test_todo_fio_com_nome_na_arvore_do_servico_tem_dono_na_tabela() -> None:
     assert not sem_dono, sorted(sem_dono)
     assert cegos == {"backend_pydualsense.py": 2, "endpoint_de_haptica.py": 3, "entrada_a_entrada.py": 1,
                      "evdev_reader.py": 1, "fora_do_servico.py": 1, "manager.py": 1, "transiente_do_jogo.py": 2}, cegos
+
+
+class _ODiarioQueRepete:
+    def __init__(self) -> None:
+        self.linhas: list[tuple[str, int]] = []
+        self.preso: threading.Event | None = None
+        self.escrevendo = threading.Event()
+        self.falha: Exception | None = None
+        self.antes = set(threading.enumerate())
+        self.agregado = lg.AgregadoDoDiario(eventos={"repetida": ("n",)})
+        self.agregado.diario = SimpleNamespace(info=self._escrever)
+
+    def _escrever(self, _evento: str, **campos: Any) -> None:
+        self.escrevendo.set()
+        if self.preso is not None:
+            assert self.preso.wait(10.0)
+        falha, self.falha = self.falha, None
+        if falha is not None:
+            raise falha
+        self.linhas.append((campos["n"], campos["vezes"]))
+
+    def repete(self, n: str, vezes: int = 3, janela_s: float = 60.0) -> None:
+        self.agregado.janela_s = janela_s
+        for volta in range(vezes + 1):
+            passou = True
+            try:
+                self.agregado(None, "info", {"event": "repetida", "n": n})
+            except structlog.DropEvent:
+                passou = False
+            assert passou is (volta == 0)
+
+    def fios(self) -> list[str]:
+        return [f.name for f in threading.enumerate() if f not in self.antes]
+
+    def espera(self, quantas: int) -> list[tuple[str, int]]:
+        limite = time.monotonic() + 10.0
+        while len(self.linhas) < quantas and time.monotonic() < limite:
+            time.sleep(0.005)
+        return self.linhas
+
+
+def test_dez_linhas_repetidas_do_diario_dormem_num_fio_so_e_cada_uma_fecha_no_seu_prazo() -> None:
+    diario = _ODiarioQueRepete()
+    diario.repete("longa")
+    for n in range(9):
+        diario.repete(f"curta-{n}", vezes=n + 1, janela_s=0.2)
+    assert diario.fios() == ["agregado-do-diario"]
+    assert diario.espera(9) == [(f"curta-{n}", n + 1) for n in range(9)]
+    assert diario.fios() == ["agregado-do-diario"]
+    diario.agregado.fechar_tudo()
+    assert diario.linhas[9:] == [("longa", 3)]
+
+
+def test_a_linha_que_falha_no_diario_nao_derruba_o_fio_das_outras(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    diario = _ODiarioQueRepete()
+    diario.falha = RuntimeError("o diário recusou")
+    diario.repete("recusada", janela_s=0.05)
+    diario.repete("seguinte", janela_s=0.2)
+    assert diario.espera(1) == [("seguinte", 3)]
+    assert "o diário recusou" in capsys.readouterr().err
+
+
+def test_a_saida_espera_a_linha_que_o_fio_do_diario_ja_tirou_da_fila() -> None:
+    diario = _ODiarioQueRepete()
+    diario.preso = threading.Event()
+    diario.repete("na mão do fio", janela_s=0.01)
+    assert diario.escrevendo.wait(10.0)
+    threading.Timer(0.3, diario.preso.set).start()
+    diario.agregado.fechar_tudo()
+    assert diario.linhas == [("na mão do fio", 3)]
+    for _ in range(2):
+        assert diario.agregado(None, "info", {"event": "repetida", "n": "x"})["n"] == "x"
+
+
+_A_SAIDA_COM_LINHA_REPETIDA = """
+from hefesto_dualsense4unix.utils.logging_config import get_logger
+for volta in range(6):
+    get_logger("regua").warning("udp_oversize", volta=volta)
+"""
+
+
+def test_o_processo_sai_na_hora_e_a_conta_das_repetidas_chega_ao_diario() -> None:
+    fonte = str(Path(hefesto_dualsense4unix.__file__).parents[1])
+    comeco = time.monotonic()
+    feito = subprocess.run([sys.executable, "-c", _A_SAIDA_COM_LINHA_REPETIDA],
+                           env={**os.environ, "PYTHONPATH": fonte}, capture_output=True,
+                           text=True, timeout=50, check=True)
+    assert time.monotonic() - comeco < lg.JANELA_DO_AGREGADO_S / 2
+    linhas = [linha for linha in feito.stderr.splitlines() if "udp_oversize" in linha]
+    assert len(linhas) == 2 and "vezes=5" in linhas[1] and "volta=5" in linhas[1], feito.stderr
+
 
 def test_cada_controle_soma_os_mesmos_fios_em_todo_modo_e_transporte() -> None:
     def _dono(nome: str) -> Any:

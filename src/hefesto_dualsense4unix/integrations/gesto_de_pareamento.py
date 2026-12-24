@@ -251,6 +251,7 @@ class JanelaDeBusca:
         self._fim = time.monotonic() + self.segundos
         self._relogio = threading.Timer(self.segundos, self.fechar)
         self._relogio.daemon = True
+        self._relogio.name = "hefesto-busca-de-controle"
         self._relogio.start()
         logger.info(
             "pareamento_janela_aberta",

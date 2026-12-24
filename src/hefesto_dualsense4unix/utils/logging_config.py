@@ -5,6 +5,8 @@ import contextlib
 import datetime
 import errno
 import faulthandler
+import heapq
+import itertools
 import logging
 import os
 import re
@@ -182,6 +184,7 @@ CAMPOS_SOMADOS_NO_AGREGADO: dict[str, tuple[str, ...]] = {
 TETO_DAS_MEDIDAS = 4096
 JANELA_DO_AGREGADO_S = 60.0
 JANELA_MAXIMA_DO_AGREGADO_S = 900.0
+ESPERA_DO_AGREGADO_NA_SAIDA_S = 2.0
 _MARCA_DO_AGREGADO = "_agregado"
 
 EVENTOS_DE_ESTADO_NORMAL: frozenset[str] = frozenset({
@@ -281,6 +284,12 @@ class AgregadoDoDiario:
         self.relogio = relogio
         self.diario: Any = None
         self._trava = threading.Lock()
+        self._vez = threading.Condition(self._trava)
+        self._prazos: list[tuple[float, int, tuple[Any, ...], _Janela]] = []
+        self._ordem = itertools.count()
+        self._fio: threading.Thread | None = None
+        self._na_escrita = False
+        self._saindo = False
         self._janelas: dict[tuple[Any, ...], _Janela] = {}
         self._ultimas: dict[tuple[Any, ...], tuple[float, float]] = {}
 
@@ -305,6 +314,8 @@ class AgregadoDoDiario:
         somados = CAMPOS_SOMADOS_NO_AGREGADO.get(str(nome), ())
         chave = (nome, *(repr(evento.get(c)) for c in campos))
         with self._trava:
+            if self._saindo:
+                return evento
             agora = self.relogio()
             janela = self._janelas.get(chave)
             if janela is not None and agora - janela.inicio < janela.largura:
@@ -330,10 +341,30 @@ class AgregadoDoDiario:
         return evento
 
     def _agendar(self, chave: tuple[Any, ...], janela: _Janela, segundos: float) -> None:
-        fio = threading.Timer(max(segundos, 0.0), self._fechar, args=(chave, janela))
-        fio.daemon = True
-        fio.name = "agregado-do-diario"
-        fio.start()
+        prazo = time.monotonic() + max(segundos, 0.0)
+        heapq.heappush(self._prazos, (prazo, next(self._ordem), chave, janela))
+        if self._fio is None or not self._fio.is_alive():
+            self._na_escrita = False
+            self._fio = threading.Thread(target=self._rodar, name="agregado-do-diario", daemon=True)
+            self._fio.start()
+        elif self._prazos[0][3] is janela:
+            self._vez.notify_all()
+
+    def _rodar(self) -> None:
+        while True:
+            with self._vez:
+                self._na_escrita = False
+                self._vez.notify_all()
+                while not self._prazos or self._prazos[0][0] > time.monotonic():
+                    self._vez.wait(
+                        self._prazos[0][0] - time.monotonic() if self._prazos else None)
+                _prazo, _ordem, chave, janela = heapq.heappop(self._prazos)
+                self._na_escrita = True
+            try:
+                self._fechar(chave, janela)
+            except Exception:
+                with contextlib.suppress(OSError, ValueError):
+                    _escrever_no_stderr(traceback.format_exc())
 
     def _fechar(self, chave: tuple[Any, ...], janela: _Janela) -> None:
         with self._trava:
@@ -343,11 +374,15 @@ class AgregadoDoDiario:
         self._escrever(janela)
 
     def fechar_tudo(self) -> None:
-        with self._trava:
+        with self._vez:
+            self._saindo = True
             abertas = [j for j in self._janelas.values() if j.contagem]
             self._janelas.clear()
+            self._prazos.clear()
         for janela in abertas:
             self._escrever(janela)
+        with self._vez:
+            self._vez.wait_for(lambda: not self._na_escrita, ESPERA_DO_AGREGADO_NA_SAIDA_S)
 
     def _escrever(self, janela: _Janela) -> None:
         origem = janela.do_pior if janela.do_pior is not None else janela.recente
