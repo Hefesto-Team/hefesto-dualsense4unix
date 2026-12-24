@@ -6,7 +6,6 @@ import errno
 import socket
 import time
 from collections.abc import Callable
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -192,9 +191,14 @@ class Ouvido:
             logger.warning("ouvido_do_usb_releitura_falhou", exc_info=True)
 
     def parar(self) -> None:
-        gravar_sem_parar_o_laco(f"usb-diario:{self.diario}", partial(
-            diario_do_usb.registrar, diario_do_usb.PAROU_DE_OUVIR, {},
-            boot_id=self.boot_id, caminho=self.diario, agora=self._agora()))
+        agora = self._agora()
+
+        def anexar() -> None:
+            diario_do_usb.registrar(
+                diario_do_usb.PAROU_DE_OUVIR, {},
+                boot_id=self.boot_id, caminho=self.diario, agora=agora)
+
+        gravar_sem_parar_o_laco(f"usb-diario:{self.diario}", anexar)
 
 
 async def _esperar_evento(sock: socket.socket, prazo: float, daemon: Any = None) -> bool:
