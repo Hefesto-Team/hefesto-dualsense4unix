@@ -440,6 +440,26 @@
    "antigos": []
   },
   {
+   "o_que": "o controle sem endereço não recebe número chutado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        number = index_by_mac.get(uniq) if ok and isinstance(uniq, str) else None\n",
+   "para": "        number = index_by_mac.get(uniq) if ok and isinstance(uniq, str) else len(out) + 1\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_pads_virtuais.py::test_controle_sem_mac_nao_recebe_numero_chutado"
+   ]
+  },
+  {
+   "o_que": "o giro com destino no analógico direito não anda no esquerdo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    if arranjo.destino == roteador.DESTINO_ANALOGICO_ESQUERDO:\n",
+   "para": "    if True:\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_pads_virtuais.py::test_o_giro_no_analogico_direito"
+   ]
+  },
+  {
    "o_que": "a escrita retida vai ao pad do próprio jogo",
    "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
    "de": "            chave = identidade if isinstance(identidade, str) and identidade else f\"#{indice}\"",
