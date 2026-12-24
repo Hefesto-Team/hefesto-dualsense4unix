@@ -2697,6 +2697,7 @@ def secoes_do_perfil(perfil: Any, uniq: str | None = None) -> dict[str, str]:
     from hefesto_dualsense4unix.profiles.schema import (
         MODO_PERSONALIZADO,
         decidir_o_modo_da_luz,
+        tem_cor_propria,
     )
 
     lidos = _gatilhos_do_perfil(perfil)
@@ -2706,7 +2707,7 @@ def secoes_do_perfil(perfil: Any, uniq: str | None = None) -> dict[str, str]:
         "gatilhos": lidos[2] if lidos is not None else None,
         "luz": decidir_o_modo_da_luz(
             _ler(luz, "modo"), _ler(luz, "auto_player_colors") is not False,
-            tuple(_ler(luz, "lightbar") or (0, 0, 0)) != (0, 0, 0)) if luz is not None else None,
+            tem_cor_propria(perfil)) if luz is not None else None,
         "vibracao": _ler(_ler(perfil, "rumble"), "modo"),
     }
     controles = _ler(perfil, "controllers")

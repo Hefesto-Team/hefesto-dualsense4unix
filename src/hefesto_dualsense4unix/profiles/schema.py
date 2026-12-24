@@ -1845,15 +1845,21 @@ def decidir_o_modo_da_luz(
     return MODO_AUTOMATICO if cores_automaticas and not tem_cor_propria else MODO_PERSONALIZADO
 
 
+def _campo(dono: Any, nome: str) -> Any:
+    return dono.get(nome) if isinstance(dono, Mapping) else getattr(dono, nome, None)
+
+
+def tem_cor_propria(perfil: Any) -> bool:
+    controles = _campo(perfil, "controllers")
+    cores = [_campo(_campo(dele, "leds"), "lightbar")
+             for dele in (controles.values() if isinstance(controles, Mapping) else ())]
+    return any(len(cor) >= 3 and any(cor[:3]) for cor in cores if cor)
+
+
 def o_jogo_manda_na_luz(profile: Profile) -> tuple[bool, dict[str, bool]]:
     leds = profile.leds
-    tem_cor_propria = any(
-        tuple(dono.lightbar) != (0, 0, 0)
-        for dono in (leds, *(d.leds for d in (profile.controllers or {}).values()))
-        if dono is not None
-    )
-    geral = decidir_o_modo_da_luz(
-        leds.modo, leds.auto_player_colors is not False, tem_cor_propria) == MODO_AUTOMATICO
+    geral = decidir_o_modo_da_luz(leds.modo, leds.auto_player_colors is not False,
+                                  tem_cor_propria(profile)) == MODO_AUTOMATICO
     por_controle = {
         str(chave): dele.leds.modo == MODO_AUTOMATICO
         for chave, dele in (profile.controllers or {}).items()
@@ -2765,6 +2771,7 @@ __all__ = [
     "registrar_classes_de_jogo",
     "registrar_declaracao_da_mesa",
     "resolver_teclado_emulado",
+    "tem_cor_propria",
     "vibracao_na_economia",
 ]
 

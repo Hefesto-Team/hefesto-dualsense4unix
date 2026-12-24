@@ -132,22 +132,12 @@ def automatico_do_perfil(p: dict[str, Any] | None) -> bool:
     return bool(leds.get("auto_player_colors"))
 
 
-def _tem_cor_propria(p: dict[str, Any]) -> bool:
-    from hefesto_dualsense4unix.core.led_control import cor_escolhida as a_cor_nao_e_o_preto
-
-    def _vale(leds: Any) -> bool:
-        rgb = leds.get("lightbar") if isinstance(leds, dict) else None
-        if not rgb or len(tuple(rgb)) < 3:
-            return False
-        r, g, b = tuple(rgb)[:3]
-        return a_cor_nao_e_o_preto((int(r), int(g), int(b))) is not None
-
-    return any(_vale((dono or {}).get("leds"))
-               for dono in (p.get("controllers") or {}).values() if isinstance(dono, dict))
-
-
 def modo_da_luz_do_perfil(p: dict[str, Any] | None) -> str:
-    from hefesto_dualsense4unix.profiles.schema import decidir_o_modo_da_luz, extensao_do_modo
+    from hefesto_dualsense4unix.profiles.schema import (
+        decidir_o_modo_da_luz,
+        extensao_do_modo,
+        tem_cor_propria,
+    )
 
     if not isinstance(p, dict) or not p:
         return MODO_PERSONALIZADO
@@ -158,7 +148,7 @@ def modo_da_luz_do_perfil(p: dict[str, Any] | None) -> str:
         return str(escrito) if vale else MODO_PERSONALIZADO
     return decidir_o_modo_da_luz(
         escrito if isinstance(escrito, str) else None,
-        automatico_do_perfil(p), _tem_cor_propria(p))
+        automatico_do_perfil(p), tem_cor_propria(p))
 
 
 def _o_modo_escrito_e_automatico(p: dict[str, Any] | None) -> bool:

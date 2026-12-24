@@ -328,6 +328,27 @@
    "de": "            self._dirty = True\n            self._save_locked()\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a cor geral do perfil não tira o jogo do comando da luz no perfil de fábrica",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
+   "de": "                                  tem_cor_propria(profile)) == MODO_AUTOMATICO\n",
+   "para": "                                  tem_cor_propria(profile) or any(leds.lightbar)) == MODO_AUTOMATICO\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a pílula da luz que o serviço diz às extensões é a que a tela mostra",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "            tem_cor_propria(perfil)) if luz",
+   "para": "            any(_ler(luz, \"lightbar\") or ())) if luz",
+   "antigos": []
+  },
+  {
+   "o_que": "a tela conta a cor escrita num controle, não a cor geral do perfil",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
+   "de": "automatico_do_perfil(p), tem_cor_propria(p))",
+   "para": "automatico_do_perfil(p), _a_cor_do_global(p) is not None)",
+   "antigos": []
   }
  ],
  "nao_mordem": [
