@@ -715,6 +715,27 @@ _NOME_INTERNO = re.compile(r"""(["'])[^"'\s]+\1|[\w-]+=\\?["'][^"'\s]*|(?<=")[a-
 
 
 def checar_arquivo(path: Path, raiz: Path) -> list[tuple[int, str, str, str]]:
+    return [(idx + 1, errada, correta, texto.strip()) for idx, _ini, errada, correta, texto in _achados(path, raiz)]
+
+
+def _na_caixa_de(errada: str, correta: str) -> str:
+    if len(errada) > 1 and errada.isupper():
+        return correta.upper()
+    return correta[:1].upper() + correta[1:] if errada[:1].isupper() else correta
+
+
+def gravar(path: Path, raiz: Path) -> int:
+    achados = _achados(path, raiz)
+    if not achados:
+        return 0
+    linhas = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    for idx, ini, errada, correta, _texto in sorted(achados, key=lambda a: (a[0], -a[1])):
+        linhas[idx] = linhas[idx][:ini] + _na_caixa_de(errada, correta) + linhas[idx][ini + len(errada):]
+    path.write_text("".join(linhas), encoding="utf-8")
+    return len(achados)
+
+
+def _achados(path: Path, raiz: Path) -> list[tuple[int, int, str, str, str]]:
     try:
         rel = str(path.resolve().relative_to(raiz))
     except ValueError:
@@ -739,7 +760,7 @@ def checar_arquivo(path: Path, raiz: Path) -> list[tuple[int, str, str, str]]:
     eh_python = path.suffix.lower() == ".py"
     linhas_texto = _mascara_codigo_python(conteudo, linhas) if eh_python else linhas
 
-    violacoes: list[tuple[int, str, str, str]] = []
+    violacoes: list[tuple[int, int, str, str, str]] = []
     alternancia = _alternancia()
     for idx, linha in enumerate(linhas):
         if idx in pular_idx:
@@ -765,7 +786,7 @@ def checar_arquivo(path: Path, raiz: Path) -> list[tuple[int, str, str, str]]:
                 continue
             if m.group().lower() == correta.lower():
                 continue
-            violacoes.append((idx + 1, m.group(), correta, linha.strip()))
+            violacoes.append((idx, m.start(), m.group(), correta, linha))
     return violacoes
 
 
@@ -828,6 +849,7 @@ def main() -> int:
         action="store_true",
         help="Imprime a whitelist de paths e sai",
     )
+    parser.add_argument("--gravar", action="store_true", help="Grava a palavra acentuada no arquivo")
     parser.add_argument(
         "paths",
         nargs="*",
@@ -859,6 +881,8 @@ def main() -> int:
 
     total = 0
     for arq in alvos:
+        if args.gravar and (feitas := gravar(arq, raiz)):
+            print(f"{arq}: {feitas} palavra(s) acentuada(s)")
         viols = checar_arquivo(arq, raiz)
         for linha, errada, correta, _texto in viols:
             try:
