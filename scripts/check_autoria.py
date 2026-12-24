@@ -159,8 +159,14 @@ def _identidade(papel: str, nome: str, email: str, casa: Casa) -> list[str]:
     return ruins
 
 
+DE_FORA_PELO_GITHUB = re.compile(r"(?:\d+\+)?[a-z\d](?:[a-z\d-]{0,38})@users\.noreply\.github\.com")
+
+
 def _identidades_do_commit(an: str, ae: str, cn: str, ce: str, casa: Casa) -> list[str]:
     robo = (ROBO_NOME, ROBO_ENDERECO)
+    pelo_github = cn == GITHUB_NOME and ce.strip("<>").lower() == GITHUB_ENDERECO
+    if pelo_github and DE_FORA_PELO_GITHUB.fullmatch(ae.strip("<>").lower()):
+        return []
     ruins = [] if (an, ae.strip("<>").lower()) == robo else _identidade("autor", an, ae, casa)
     if not ruins and (cn, ce.strip("<>").lower()) == robo:
         return ruins
