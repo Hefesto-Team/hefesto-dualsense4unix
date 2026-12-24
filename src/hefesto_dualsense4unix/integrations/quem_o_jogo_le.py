@@ -6,6 +6,8 @@ import json
 import os
 import pathlib
 import re
+import shlex
+import shutil
 import socket
 import stat
 import struct
@@ -333,6 +335,56 @@ def _funcao(nome: str, cmdline: str) -> str | None:
     return "lançador" if {c.casefold() for c in candidatos} & _programas_declarados() else None
 
 
+def _pastas_do_menu() -> list[str]:
+    lar = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    do_sistema = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    return [os.path.join(p, "applications") for p in (lar, *do_sistema.split(":")) if p]
+
+
+def _programa_do_exec(comando: str) -> str:
+    try:
+        partes = shlex.split(comando)
+    except ValueError:
+        return ""
+    if partes and os.path.basename(partes[0]) == "env":
+        partes = [p for p in partes[1:] if "=" not in p and not p.startswith("-")]
+    achado = shutil.which(partes[0]) if partes else None
+    return os.path.realpath(achado) if achado else ""
+
+
+@functools.lru_cache(maxsize=1)
+def _programas_que_abrem_links(menu: tuple[tuple[str, int], ...]) -> frozenset[str]:
+    programas: set[str] = set()
+    for pasta, _ in menu:
+        for entrada in _entradas(pasta):
+            if not entrada.endswith(".desktop"):
+                continue
+            texto = _bruto(os.path.join(pasta, entrada)).decode("utf-8", "replace")
+            campos = dict(re.findall(r"^(MimeType|Exec)=(.*)$", texto.partition("\n[")[0], re.M))
+            if "x-scheme-handler/" in campos.get("MimeType", ""):
+                programas.add(_programa_do_exec(campos.get("Exec", "")))
+    return frozenset(programas - {"", os.path.realpath(shutil.which("flatpak") or "/")})
+
+
+def _abre_links(raiz_proc: str, pid: int) -> bool:
+    pasta = os.path.join(raiz_proc, str(pid))
+    executavel = _alvo_do_link(os.path.join(pasta, "exe")).removesuffix(" (deleted)")
+    argumentos = _bruto(os.path.join(pasta, "cmdline")).decode("utf-8", "replace").split("\0")[:2]
+    dele = {os.path.realpath(a) for a in (executavel, *argumentos) if os.path.isabs(a)}
+    ambiente = dict(
+        par.split("=", 1)
+        for par in _bruto(os.path.join(pasta, "environ")).decode("utf-8", "replace").split("\0")
+        if par.startswith(("APPIMAGE=", "APPDIR="))
+    )
+    if ambiente.get("APPDIR") and executavel.startswith(ambiente["APPDIR"].rstrip("/") + "/"):
+        dele.add(os.path.realpath(ambiente.get("APPIMAGE", "/")))
+    menu = []
+    for do_menu in _pastas_do_menu():
+        with contextlib.suppress(OSError):
+            menu.append((do_menu, os.stat(do_menu).st_mtime_ns))
+    return bool(dele & _programas_que_abrem_links(tuple(menu)))
+
+
 @functools.lru_cache(maxsize=1)
 def _janelas_de_fabrica() -> frozenset[str]:
     de_fabrica = pathlib.Path(__file__).resolve().parent.parent / "mods" / "de_fabrica"
@@ -390,6 +442,8 @@ def por_que_conta(
     unidade = _unidade(raiz, pid)
     if unidade is not None and unidade.endswith(".service") and not unidade.startswith("app-"):
         return False, f"serviço de fundo ({unidade})"
+    if _abre_links(raiz, pid):
+        return False, "lançador, loja ou navegador"
     return True, "aplicativo aberto que lê o controle"
 
 

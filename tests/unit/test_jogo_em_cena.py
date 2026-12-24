@@ -1385,6 +1385,43 @@ def test_o_jogo_que_ainda_nao_abriu_o_video_conta_pela_identidade(
     assert _ha_jogo(raiz, tmp_path)
 
 
+def test_o_lancador_parado_nao_conta_e_o_jogo_que_ele_abre_conta(tmp_path: Path, monkeypatch) -> None:
+    menu = tmp_path / "share" / "applications"
+    menu.mkdir(parents=True)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    monkeypatch.setenv("XDG_DATA_DIRS", str(tmp_path / "nada"))
+    programas = {n: tmp_path / n for n in ("Loja.AppImage", "loja", "emulador")}
+    for programa in programas.values():
+        programa.write_text("")
+        programa.chmod(0o755)
+    abre_link = "MimeType=x-scheme-handler/loja;\n"
+    for nome, mime in (("Loja.AppImage", abre_link), ("loja", abre_link),
+                       ("emulador", "MimeType=application/x-rom;\n")):
+        (menu / f"{nome}.desktop").write_text(
+            f'[Desktop Entry]\nCategories=Game;\nExec="{programas[nome]}" %u\n{mime}')
+    montada = tmp_path / ".mount_Loja"
+    imagem = f"APPIMAGE={programas['Loja.AppImage']}\0APPDIR={montada}\0"
+    casos = {
+        41: (montada / "usr/bin/Loja", imagem, False),
+        42: (programas["loja"], "", False),
+        43: (programas["emulador"], "", True),
+        44: (tmp_path / "jogos" / "nativo", imagem, True),
+    }
+    for pid, (exe, ambiente, _) in casos.items():
+        pasta = tmp_path / "proc" / str(pid)
+        pasta.mkdir(parents=True)
+        (pasta / "exe").symlink_to(exe)
+        (pasta / "cmdline").write_text(f"{exe}\0")
+        (pasta / "environ").write_text(ambiente)
+    contam = {
+        pid: quem_o_jogo_le.por_que_conta(
+            exe.name, str(exe), pid=pid, meu_pid=1, raiz_proc=str(tmp_path / "proc"),
+            compositores=set)[0]
+        for pid, (exe, _, _) in casos.items()
+    }
+    assert contam == {pid: conta for pid, (_, _, conta) in casos.items()}
+
+
 def test_sem_poder_ler_os_descritores_o_prefixo_conta_como_jogo(tmp_path: Path) -> None:
     raiz = tmp_path / "proc"
     _processo_do_proton(raiz, 4999990, "Jogo.exe", descritores=None)

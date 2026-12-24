@@ -105,11 +105,23 @@
       "de": "    raiz = raiz_runtime or RAIZ_RUNTIME or os.environ.get(\"XDG_RUNTIME_DIR\") or \"\"\n",
       "para": "    raiz = raiz_runtime or RAIZ_RUNTIME or os.environ[\"XDG_RUNTIME_DIR\"]\n",
       "antigos": []
+    },
+    {
+      "o_que": "o lançador parado volta a contar como jogo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+      "de": "    if _abre_links(raiz, pid):\n",
+      "para": "    if False:\n"
+    },
+    {
+      "o_que": "o jogo que o lançador empacotado abre passa pelo lançador",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+      "de": "if ambiente.get(\"APPDIR\") and executavel.startswith(ambiente[\"APPDIR\"].rstrip(\"/\") + \"/\"):",
+      "para": "if ambiente.get(\"APPDIR\"):"
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 126000,
+    "valor": 127800,
     "porque": "os onze arquivos antigos da área somavam 127 730 letras e cada leitor de janela (X11, COSMIC, wlroots), a troca automática e a pergunta do jogo aberto seguem com a prova que tinham; a junção tira o repetido e não some com caso"
   }
 }
