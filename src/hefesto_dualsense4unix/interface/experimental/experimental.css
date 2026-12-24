@@ -90,7 +90,7 @@
 .ext { grid-template-columns:28px minmax(150px,1.05fr) minmax(0,2fr) 196px 112px auto 30px 26px }
 .ext-conf { width:30px;height:26px;border-radius:6px;border:1px solid var(--border-forte);background:transparent; color:var(--texto-suave);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:none }
 .ext-conf:hover,.ext-conf.aberta { border-color:var(--purple);color:var(--purple);background:var(--sel-bg) }
-.ja-parar { height:32px;padding:0 15px;border-radius:7px;border:1px solid var(--comment);background:transparent;color:var(--fg); font:700 12.5px 'Space Grotesk',system-ui,sans-serif;display:inline-flex;align-items:center;gap:8px;cursor:pointer; box-shadow:0 0 0 3px rgba(255,85,85,.14);white-space:nowrap }
+.ja-parar { height:32px;padding:0 15px;border-radius:7px;border:1px solid var(--comment);background:transparent;color:var(--fg); font:700 12.5px 'Space Grotesk',system-ui,sans-serif;display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap }
 .ja-parar:hover { border-color:var(--texto-suave) }
 .tn-topo .ja-parar + .tn-x, .tn-topo .ja-parar + .mj-fecho > .tn-x { margin-left:4px }
 .ja-corpo { display:grid;grid-template-columns:316px minmax(0,1fr);gap:14px;padding:12px 18px 14px;flex:1;min-height:0 }
@@ -491,8 +491,8 @@
 #mod-janela .mj-faixa-pe { display:flex;align-items:center;gap:10px;min-width:0;height:28px }
 #mod-janela .btn.mj-gravar { display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 11px;font-size:11.5px;
   white-space:nowrap;flex:none }
-#mod-janela .mj-gravar i { width:10px;height:10px;border-radius:50%;background:var(--red) }
-#mod-janela .mj-gravar.on { border-color:var(--red);color:var(--red) }
+#mod-janela .mj-gravar i { width:10px;height:10px;border-radius:50%;background:currentColor }
+#mod-janela .mj-gravar.on { border-color:var(--comment);background:var(--sel-bg) }
 #mod-janela .mj-faixa:has(> .mj-trilho.fora) .mj-gravar:not(.on) { opacity:.5 }
 #mod-janela .mj-alvos, #mod-janela .mj-formas { display:flex;gap:6px;min-width:0 }
 #mod-janela .mj-formas { margin-left:auto;overflow:hidden }

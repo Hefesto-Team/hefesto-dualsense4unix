@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import gc
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -43,9 +44,23 @@ return (document.readyState === 'complete' && correndo === 0 && parado >= MINIMO
 })()"""
 
 
+INTERFACE = RAIZ / "src/hefesto_dualsense4unix/interface"
+CHAVE_QUE_DIZ_O_ESTADO = "nj-tog"
+
+
+def _classes_dos_botoes() -> list[str]:
+    fontes = [*INTERFACE.glob("*.py"), *INTERFACE.glob("*.js"), *INTERFACE.glob("experimental/*.*")]
+    textos = [f.read_text(encoding="utf-8") for f in fontes]
+    listas = [m for t in textos for m in re.findall(r'<button\b[^>]*?class="([^"]*)"|["\'](btn [^"\'<>]*)["\']', t)]
+    return sorted({c for par in listas for c in " ".join(par).split() if re.fullmatch(r"[a-z][\w-]*", c)}
+                  - {"on", "off", "ligado", CHAVE_QUE_DIZ_O_ESTADO})
+
+
 LER_O_VERMELHO = r"""(function(){
+  var DE_BOTAO = new Set(CLASSES_DOS_BOTOES);
   var BOTOES = 'button, .btn, .btn-conf, .tn-x, a[data-gesto], summary, [role="button"], input[type="button"]';
-  var PROPS = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color'];
+  var PROPS = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+    'box-shadow', 'fill', 'stroke'];
   var ESTADO = /:(hover|focus-visible|focus-within|focus|active|checked|disabled|link|visited)|::?(before|after)/g;
   function vermelho(cor){
     var m = /^rgba?\(([^)]+)\)/.exec(cor); if(!m) return false;
@@ -60,20 +75,30 @@ LER_O_VERMELHO = r"""(function(){
     var p = document.createElement('i'); p.style.color = valor; el.appendChild(p);
     var c = getComputedStyle(p).color; p.remove(); return c;
   }
+  function amostra(b, e, x){
+    return e !== b && x === 'background-color' && /background:(?!var\(--red)/.test(e.getAttribute('style') || '');
+  }
   function doPlastico(el, cor){ return daCor(el, 'var(--plastico, transparent)') === cor; }
   var botoes = Array.from(document.querySelectorAll(BOTOES)).filter(function(b){ return !b.matches('.guia .tom'); }), acesos = [], regras = [];
   botoes.forEach(function(b){
-    [null, '::before', '::after'].forEach(function(p){
-      var s = getComputedStyle(b, p); if(p && s.content === 'none') return;
-      PROPS.forEach(function(x){ var c = s.getPropertyValue(x);
+    [b].concat(Array.from(b.querySelectorAll('*'))).forEach(function(e){ [null, '::before', '::after'].forEach(function(p){
+      var s = getComputedStyle(e, p); if(p && s.content === 'none') return;
+      PROPS.forEach(function(x){ if(amostra(b, e, x)) return;
         if(/^border/.test(x) && parseFloat(s.getPropertyValue(x.replace('color', 'width'))) === 0) return;
-        if(vermelho(c) && !doPlastico(b, c)) acesos.push((b.className || b.tagName) + (p || '') + ' ' + x + ' ' + c); }); });
+        (s.getPropertyValue(x).match(/rgba?\([^)]*\)/g) || []).forEach(function(c){
+          if(vermelho(c) && !doPlastico(e, c)) acesos.push((b.getAttribute('class') || b.tagName) + ' ' + e.tagName + (p || '') + ' ' + x + ' ' + c); }); }); }); });
   });
+  function noBotao(seletor){
+    var partes = seletor.trim().split(/\s*([\s>+~])\s*(?![^(\[]*[)\]])/);
+    return partes.some(function(c, i){ return i % 2 === 0 && !/[+~]/.test(partes[i + 1] || '')
+      && (/^button\b/.test(c) || (c.replace(/:(not|has)\(.*\)/g, '').match(/\.[\w-]+/g) || []).some(function(k){ return DE_BOTAO.has(k.slice(1)); })); });
+  }
   function dono(seletor){
+    if(noBotao(seletor)) return document.body;
     var fim = seletor.trim().split(/[\s>+~]+(?![^(\[]*[)\]])/).pop().replace(ESTADO, '').replace(/:not\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '');
     fim = fim.replace(/\.[\w-]+/g, function(c){ return document.querySelector(c) ? c : ''; }) || '*';
     if(fim === '*') return null;
-    try { return botoes.find(function(b){ return b.matches(fim); }) || (/^button\b|\.btn/.test(seletor) ? botoes[0] : null); }
+    try { return botoes.find(function(b){ return b.matches(fim); }) || null; }
     catch(e){ return null; }
   }
   function varrer(lista){ Array.from(lista).forEach(function(r){
@@ -81,13 +106,13 @@ LER_O_VERMELHO = r"""(function(){
     if(!r.selectorText) return;
     r.selectorText.split(/,(?![^(]*\))/).forEach(function(s){
       var b = dono(s); if(!b) return;
-      ['color', 'background-color', 'border-color', 'border-top-color', 'background', 'border'].forEach(function(x){
+      ['color', 'background-color', 'border-color', 'border-top-color', 'background', 'border', 'box-shadow', 'fill', 'stroke'].forEach(function(x){
         var v = r.style.getPropertyValue(x); if(!v || v.indexOf('--plastico') >= 0) return;
         (v.match(/var\([^()]*(?:\([^()]*\))?[^()]*\)|rgba?\([^)]*\)|#[0-9a-f]{3,8}\b|\b(?:red|crimson|firebrick|darkred)\b/gi) || []).forEach(function(c){
           if(vermelho(daCor(b, c))) regras.push(s.trim() + ' ' + x + ':' + c); }); }); }); }); }
   Array.from(document.styleSheets).forEach(function(f){ varrer(f.cssRules); });
   return JSON.stringify({botoes: botoes.length, vermelhos: Array.from(new Set(acesos.concat(regras)))});
-})()"""
+})()""".replace("CLASSES_DOS_BOTOES", json.dumps(_classes_dos_botoes()))
 
 
 @pytest.fixture(scope="module", autouse=True)

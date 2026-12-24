@@ -274,6 +274,27 @@
       "de": "border:1px solid var(--comment);background:transparent;color:var(--fg); font:700 12.5px",
       "para": "border:1px solid var(--red);background:var(--red);color:#1e1f29; font:700 12.5px",
       "antigos": []
+    },
+    {
+      "o_que": "o halo vermelho em volta do Parar tudo da Experimental é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+      "de": "cursor:pointer;white-space:nowrap }\n.ja-parar:hover",
+      "para": "cursor:pointer;box-shadow:0 0 0 3px rgba(255,85,85,.14);white-space:nowrap }\n.ja-parar:hover",
+      "antigos": []
+    },
+    {
+      "o_que": "o Gravar da Experimental que fica vermelho só enquanto grava é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+      "de": "#mod-janela .mj-gravar.on { border-color:var(--comment);background:var(--sel-bg) }",
+      "para": "#mod-janela .mj-gravar.on { border-color:var(--red);color:var(--red) }",
+      "antigos": []
+    },
+    {
+      "o_que": "o ponto vermelho dentro do Gravar da Experimental é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+      "de": "border-radius:50%;background:currentColor }\n#mod-janela .mj-gravar.on",
+      "para": "border-radius:50%;background:var(--red) }\n#mod-janela .mj-gravar.on",
+      "antigos": []
     }
   ],
   "nao_mordem": []
