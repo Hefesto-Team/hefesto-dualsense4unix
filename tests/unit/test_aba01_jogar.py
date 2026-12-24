@@ -10,10 +10,11 @@ from hefesto_dualsense4unix.app.actions.jogar import painel
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
 from hefesto_dualsense4unix.integrations import registro_da_instalacao as rdi
-from hefesto_dualsense4unix.interface import aba01, mesa_viva, pacotes
+from hefesto_dualsense4unix.interface import aba01, gerar, mesa_viva, onde, pacotes
 from hefesto_dualsense4unix.interface.pacotes import a01_jogar as jogar
 from hefesto_dualsense4unix.interface.pacotes import perfil
 from hefesto_dualsense4unix.interface.pacotes import primeiros_passos as pp
+from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
 
 TRANSPORTES = ("usb", "bt")
 JOGADORES = (1, 2, 3, 4)
@@ -660,3 +661,20 @@ def test_o_nome_longo_cede_e_o_selo_e_o_desenho_ficam_inteiros(tmp_path: Path) -
                 lado = next(p for p in resto if p["classe"] == "lado")
                 assert lado["texto"] in ("Escrivaninha", "Esquerda", "Lateral"), lado
         assert longas == 2 * len(PORTAS_DE_NOME_LONGO), (vista, longas)
+
+
+AS_BARRAS_DO_MICROFONE = """(function(){
+  var o = Array.prototype.filter.call(document.querySelectorAll('.moldura[data-bloco="microfone"] .onda'),
+    function(e){ return e.getBoundingClientRect().height > 0; })[0], h = o.getBoundingClientRect().height;
+  return JSON.stringify({barras: Array.prototype.map.call(o.children, function(b){
+    return [b.getBoundingClientRect().height / h, parseFloat(b.style.height) / 100]; })});
+})()"""
+
+
+@pytest.mark.parametrize("vista", [(1212, 809), (1634, 912)])
+def test_a_onda_do_microfone_tem_barras_em_toda_altura_de_cartao(vista: tuple[int, int]) -> None:
+    gerar.garantir()
+    barras = _no_webkit(onde.PUBLICADO / "01-jogar.html", vista,
+                        [AS_BARRAS_DO_MICROFONE])[0]["barras"]
+    assert len(barras) == 14
+    assert all(abs(vista_ - pedida) < 0.02 for vista_, pedida in barras), barras

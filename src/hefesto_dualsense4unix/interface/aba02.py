@@ -203,7 +203,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .onda{height:18px;display:flex;align-items:flex-end;gap:2px;margin-bottom:5px}
   .onda i{flex:1;background:var(--cyan);border-radius:1px;display:block;opacity:.85}
   .onda.mudo i{background:var(--border-forte);opacity:.5}
-  .moldura[data-bloco="microfone"] .onda{flex:1 1 18px;height:auto;min-height:18px;margin-bottom:0}
+  .moldura[data-bloco="microfone"] .onda{flex:1 0 18px;margin-bottom:0}
   .onda-do-mudo{display:contents}
   .onda-do-mudo.calada>.onda:not(.sem-leitura) i{background:var(--border-forte);opacity:.5}
   .onda.sem-leitura i{height:16% !important;background:var(--border-forte);opacity:.35}
