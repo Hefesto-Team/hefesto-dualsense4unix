@@ -14,7 +14,6 @@ import pytest
 
 from hefesto_dualsense4unix.daemon.subsystems import padroes_de_vibracao as padroes
 from hefesto_dualsense4unix.interface import aba05, pacotes
-from hefesto_dualsense4unix.interface import hefesto_vivo as hv
 from hefesto_dualsense4unix.interface.pacotes import a05_vibracao as a05
 from hefesto_dualsense4unix.interface.pacotes.camada import CAMADA
 from hefesto_dualsense4unix.profiles import formas_de_haptica as formas
@@ -617,6 +616,8 @@ print("SOBRA", sorted(n for n in set(sys.modules) - antes if n.startswith("hefes
 
 
 def test_a_primeira_visita_a_uma_aba_nao_importa_nada_no_fio_do_pacote(tmp_path, monkeypatch):
+    from hefesto_dualsense4unix.interface import hefesto_vivo as hv
+
     saida = subprocess.run([sys.executable, "-c", PRIMEIRA_VISITA], capture_output=True, text=True,
                            timeout=120, check=False, env={**os.environ, "HOME": str(tmp_path)})
     assert "SOBRA []" in saida.stdout, saida.stdout[-2000:] + saida.stderr[-2000:]

@@ -31,7 +31,7 @@ from tests.unit.test_cabo_e_portas import (
 )
 import dataclasses
 from hefesto_dualsense4unix.interface import (
-    aba08, dados_do_mapa, janela, mesa_viva, onde, pacotes, pagina_do_mapa,
+    aba08, dados_do_mapa, mesa_viva, onde, pacotes, pagina_do_mapa,
 )
 import time
 from types import SimpleNamespace
@@ -5689,6 +5689,8 @@ def _rgb(css):
 
 
 def test_o_minimo_do_contorno_e_o_mesmo_da_borda_do_plastico():
+    from hefesto_dualsense4unix.interface import janela
+
     js = _texto(pathlib.Path(cx.__file__).parents[1] / "base-comum.js")
     assert float(re.search(r"const MINIMO = ([\d.]+);", js).group(1)) == cor_do_plastico.RAZAO_DA_BORDA
     assert "__hefContorno" in janela.CONTORNAR_DE_NOVO

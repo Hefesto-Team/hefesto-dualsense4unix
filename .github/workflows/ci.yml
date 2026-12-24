@@ -33,7 +33,7 @@ jobs:
           sudo apt-get install -y libhidapi-dev libhidapi-hidraw0 libudev-dev libxi-dev \
             bubblewrap librsvg2-common libopus0 librsvg2-bin shellcheck
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          pip install -c constraints.txt -e ".[dev]"
+          pip install -c constraints.txt -c travas-python.txt -e ".[dev]"
       - name: Os conferidores, sem segredo
         run: |
           nomes="$(bash scripts/portoes.sh --listar | cut -d'|' -f1 | grep -vx -e autoria -e biblioteca-pessoal)"
@@ -61,7 +61,7 @@ jobs:
           sudo apt-get install -y libhidapi-dev libhidapi-hidraw0 libudev-dev libxi-dev \
             bubblewrap librsvg2-common librsvg2-bin libopus0 xvfb dbus-x11
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          pip install -c constraints.txt -e ".[dev]"
+          pip install -c constraints.txt -c travas-python.txt -e ".[dev]"
       - name: A suíte, sem o GTK do sistema
         run: HEFESTO_PY="$(command -v python)" bash scripts/rodar-a-suite.sh --tudo
 
@@ -91,7 +91,7 @@ jobs:
         run: |
           bash -c '. scripts/lib/saude_da_venv.sh; criar_a_venv .venv /usr/bin/python3'
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install -c constraints.txt -e ".[dev]"
+          .venv/bin/pip install -c constraints.txt -c travas-python.txt -e ".[dev]"
       - name: Confirmar que o gi do sistema chegou ao venv
         run: |
           .venv/bin/python -c "
@@ -135,13 +135,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libhidapi-dev libhidapi-hidraw0 libudev-dev libxi-dev
       - name: Instalar Hefesto - DualSense4Unix em modo dev
-        run: pip install -c constraints.txt -e ".[dev]"
+        run: pip install -c constraints.txt -c travas-python.txt -e ".[dev]"
       - name: Preparar venv esperado pelo run.sh
         run: |
           sudo apt-get install -y python3-venv python3-dev
           bash -c '. scripts/lib/saude_da_venv.sh; criar_a_venv .venv /usr/bin/python3'
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install -c constraints.txt -e ".[dev]"
+          .venv/bin/pip install -c constraints.txt -c travas-python.txt -e ".[dev]"
       - name: Configurar ambiente de DE mockado (CHORE-CI-COSMIC-MATRIX-01)
         run: |
           if [[ "$DESKTOP_ENV" == "cosmic" ]]; then
@@ -258,7 +258,7 @@ jobs:
           path: dist/
       - name: Instalar python-appimage
         run: |
-          pip install -c constraints.txt -e ".[dev]"
+          pip install -c constraints.txt -c travas-python.txt -e ".[dev]"
           pip install python-appimage build
       - name: Gerar AppImage
         run: bash scripts/build_appimage.sh
@@ -337,7 +337,7 @@ jobs:
           path: dist
       - name: Instalar wheel + extras
         run: |
-          python3 -m pip install --break-system-packages -c constraints.txt \
+          python3 -m pip install --break-system-packages -c constraints.txt -c travas-python.txt \
               dist/*.whl \
               "pydualsense>=0.7.5"
       - name: Smoke version

@@ -4117,6 +4117,7 @@ def _install_fake_evdev(monkeypatch: pytest.MonkeyPatch) -> type[_FakeUInput]:
     mod.AbsInfo = _AbsInfo  # type: ignore[attr-defined]
     mod.ecodes = _EcV5  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "evdev", mod)
+    monkeypatch.setattr("hefesto_dualsense4unix.integrations.uinput_gamepad.a_conta_que_espera_o_login", lambda: None)
     return _FakeUInput
 
 
