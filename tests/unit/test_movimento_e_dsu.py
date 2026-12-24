@@ -2331,22 +2331,44 @@ def _ate(condicao: Any, prazo: float = 3.0) -> bool:
     return bool(condicao())
 
 
-def _descritores() -> int:
-    return len(os.listdir("/proc/self/fd"))
+class _Descritores:
+    def __init__(self) -> None:
+        self._nossos: set[str] = set()
+
+    def anotar(self, par: tuple[int, int]) -> tuple[int, int]:
+        self._nossos.update(os.readlink(f"/proc/self/fd/{fd}") for fd in par)
+        return par
+
+    def __call__(self) -> int:
+        abertos = 0
+        for fd in os.listdir("/proc/self/fd"):
+            with contextlib.suppress(OSError):
+                abertos += os.readlink(f"/proc/self/fd/{fd}") in self._nossos
+        return abertos
 
 
-def test_o_controle_que_sai_e_volta_noutra_porta_segue_o_jogo_sem_descritor_preso() -> None:
+@pytest.fixture
+def descritores(monkeypatch: pytest.MonkeyPatch) -> _Descritores:
+    from hefesto_dualsense4unix.core import physical_report_reader as modulo
+
+    contados, novo = _Descritores(), modulo._novo_wake_pipe
+    monkeypatch.setattr(modulo, "_novo_wake_pipe", lambda: contados.anotar(novo()))
+    return contados
+
+
+def test_o_controle_que_sai_e_volta_noutra_porta_segue_o_jogo_sem_descritor_preso(
+    descritores: _Descritores,
+) -> None:
     pad = _PadQueConta()
     jogo = [True]
     portas: list[str] = ["/dev/mentira-porta-1"]
     escritas: list[int] = []
 
     def abrir(_caminho: str) -> int:
-        leitura, escrita = os.pipe()
+        leitura, escrita = descritores.anotar(os.pipe())
         escritas.append(escrita)
         return leitura
 
-    antes = _descritores()
     leitor = PhysicalReportReader(
         lambda: portas[-1], pad, opener=abrir, jogo_aberto=lambda: jogo[0]
     )
@@ -2374,7 +2396,7 @@ def test_o_controle_que_sai_e_volta_noutra_porta_segue_o_jogo_sem_descritor_pres
         with contextlib.suppress(OSError):
             os.close(escritas[-1])
     assert pad.streaming[-1] is False
-    assert _descritores() == antes
+    assert descritores() == 0
 
 
 def _doctor_do_movimento(jogo: str, tmp_path: Path) -> str:
@@ -2479,7 +2501,8 @@ class _PadDoLote:
 
 
 class _Abridor:
-    def __init__(self) -> None:
+    def __init__(self, descritores: _Descritores | None = None) -> None:
+        self._descritores = descritores
         self.aberturas = 0
         self.vivos: list[int] = []
 
@@ -2487,6 +2510,8 @@ class _Abridor:
         import socket
 
         leitura, escrita = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        if self._descritores is not None:
+            self._descritores.anotar((leitura.fileno(), escrita.fileno()))
         self.aberturas += 1
         self.vivos.append(escrita.detach())
         return leitura.detach()
@@ -2806,15 +2831,14 @@ def _sem_par(abridor: _Abridor) -> bool:
 
 @pytest.mark.parametrize("ordem", [(1, 2, 3, 4), (4, 2, 1, 3)])
 def test_p1_a_p4_no_cabo_e_no_radio_fecham_o_descritor_sem_jogo_reabrem_com_jogo_e_seguem_noutra_porta(
-    ordem: tuple[int, ...],
+    ordem: tuple[int, ...], descritores: _Descritores,
 ) -> None:
     from hefesto_dualsense4unix.core.physical_report_reader import avisar_que_o_jogo_mudou
 
-    antes = _descritores()
     transporte = {1: "cabo", 2: "radio", 3: "radio", 4: "cabo"}
     portas = {j: [f"/dev/mentira-p{j}-porta-1"] for j in ordem}
     maos = {j: _FonteNaMao(portas[j][-1]) for j in ordem}
-    abridores = {j: _Abridor() for j in ordem}
+    abridores = {j: _Abridor(descritores) for j in ordem}
     pads = {j: _PadDoLote(j) for j in ordem}
     jogo = [False]
     leitores = {
@@ -2826,7 +2850,7 @@ def test_p1_a_p4_no_cabo_e_no_radio_fecham_o_descritor_sem_jogo_reabrem_com_jogo
         for leitor in leitores.values():
             leitor.start()
         assert _ate(lambda: all(lt.no_lote for lt in leitores.values()))
-        sem_jogo = _descritores()
+        assert descritores() == 2 * len(ordem)
         assert all(a.aberturas == 0 for a in abridores.values())
         for j in ordem:
             maos[j].fila.append(_relato(transporte[j], 1, toque=True))
@@ -2834,7 +2858,7 @@ def test_p1_a_p4_no_cabo_e_no_radio_fecham_o_descritor_sem_jogo_reabrem_com_jogo
         jogo[0] = True
         avisar_que_o_jogo_mudou()
         assert _ate(lambda: all(len(a.vivos) == 1 for a in abridores.values()))
-        assert _descritores() == sem_jogo + 2 * len(ordem)
+        assert descritores() == 4 * len(ordem)
         for j in ordem:
             abridores[j].escrever(_relato(transporte[j], 2))
         assert _ate(lambda: all(len(p.janelas) == 1 for p in pads.values()))
@@ -2844,7 +2868,7 @@ def test_p1_a_p4_no_cabo_e_no_radio_fecham_o_descritor_sem_jogo_reabrem_com_jogo
             abridores[j].escrever(_relato(transporte[j], 3))
         assert _ate(lambda: all(lt.no_lote for lt in leitores.values()))
         assert _ate(lambda: all(_sem_par(a) for a in abridores.values()))
-        assert _descritores() == sem_jogo
+        assert descritores() == 2 * len(ordem)
         volta = ordem[1]
         velha = maos[volta]
         maos[volta] = _FonteNaMao(f"/dev/mentira-p{volta}-porta-2")
@@ -2870,7 +2894,7 @@ def test_p1_a_p4_no_cabo_e_no_radio_fecham_o_descritor_sem_jogo_reabrem_com_jogo
             abridor.fechar()
         for mao in maos.values():
             mao.parar()
-    assert _descritores() == antes
+    assert descritores() == 0
 
 
 def test_a_borda_do_sinal_de_jogo_acorda_o_leitor_do_lote_na_hora() -> None:

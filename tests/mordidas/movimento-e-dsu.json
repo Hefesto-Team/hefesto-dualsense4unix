@@ -165,6 +165,13 @@
    "de": "        elif le and steam_le and segurador.nome in ARVORE_DA_STEAM:\n            passo.movimento.add(dono)\n",
    "para": "        elif le and steam_le and segurador.nome in ARVORE_DA_STEAM:\n            passo.movimento.add(dono)\n            achados.setdefault(dono, segurador)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o leitor que para deixa o cano do despertador aberto",
+   "arquivo": "src/hefesto_dualsense4unix/core/physical_report_reader.py",
+   "de": "                if fd >= 0:\n                    with contextlib.suppress(OSError):\n                        os.close(fd)\n                    setattr(self, attr, -1)\n",
+   "para": "                if fd >= 0:\n                    setattr(self, attr, -1)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
