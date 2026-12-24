@@ -13107,10 +13107,10 @@ def _tempo(texto):
     casa, apelidos = {"--app-bg": "#000000"}, {"--x": "--y"}
     melhor = float("inf")
     for _ in range(_MEDIDAS):
-        comeco = time.perf_counter()
+        comeco = time.thread_time()
         with pytest.raises(tema.TemaRecusadoError):
             tema.validar(texto, casa=casa, apelidos=apelidos)
-        melhor = min(melhor, time.perf_counter() - comeco)
+        melhor = min(melhor, time.thread_time() - comeco)
     return melhor
 
 
