@@ -8249,8 +8249,9 @@ def test_cada_controle_soma_os_mesmos_fios_em_todo_modo_e_transporte() -> None:
     leitores = {c.__name__: _dono(c._THREAD_NAME) for c in (MotionSensorReader, TouchpadReader)}
     assert leitores["MotionSensorReader"] is not _dono("hefesto-motion-p1"), "dois fios, um nome"
     assert leitores["MotionSensorReader"] in lc.FIOS_DE_PASSAGEM
-    for mora in (leitores["TouchpadReader"], _dono("receptores-2-4g")):
-        assert mora in lc.FIOS_FIXOS_DO_SERVICO and mora.quantos == 1, mora
+    toque, receptores = leitores["TouchpadReader"], _dono("receptores-2-4g")
+    assert toque in lc.FIOS_FIXOS_DO_SERVICO and toque.quantos == 1, toque
+    assert receptores in lc.FIOS_DE_PASSAGEM and receptores.quantos == 0, receptores
     assert _dono("hefesto-ouvido-haptica") is _dono("hefesto-btmic-APARELHO1")
     teto = lc.TETO_DE_FIOS_EM_REPOUSO
     assert teto.para(4) - teto.para(3) == teto.para(1) - teto.para(0) == teto.por_controle

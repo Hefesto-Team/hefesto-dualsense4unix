@@ -4413,7 +4413,6 @@ FIOS_FIXOS_DO_SERVICO: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("nivel_do_microf",), "o nível do microfone"),
     FiosDeUmDono(("tato-ouvido-do-",), "o ouvido do jogo do tato vivo"),
     FiosDeUmDono(("mods-diario-",), "o diário do mod que roda"),
-    FiosDeUmDono(("receptores-2-4g",), "o vigia dos receptores sem fio"),
     FiosDeUmDono(("hefesto-touchpa",), "o toque que vira teclado e cursor"),
     FiosDeUmDono(("gmain", "gdbus", "pool-spawner"), "o GLib do D-Bus", 3),
 )
@@ -4460,6 +4459,7 @@ FIOS_DE_PASSAGEM: tuple[FiosDeUmDono, ...] = (
 
 
     FiosDeUmDono(("hefesto-consult",), "a consulta do som na eleição do microfone", 0),
+    FiosDeUmDono(("receptores-2-4g",), "o vigia dos receptores sem fio", 0),
 )
 
 

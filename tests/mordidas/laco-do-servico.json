@@ -656,9 +656,9 @@
    "antigos": []
   },
   {
-   "o_que": "o vigia dos receptores sem fio mora no serviço e conta no teto",
+   "o_que": "o vigia dos receptores sem fio tem dono próprio e só passa, sem contar no teto",
    "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
-   "de": "    FiosDeUmDono((\"receptores-2-4g\",), \"o vigia dos receptores sem fio\"),\n",
+   "de": "    FiosDeUmDono((\"receptores-2-4g\",), \"o vigia dos receptores sem fio\", 0),\n",
    "para": "",
    "antigos": []
   },
