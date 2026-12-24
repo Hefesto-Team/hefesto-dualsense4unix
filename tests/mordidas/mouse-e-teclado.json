@@ -281,7 +281,10 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
    "de": "    with getattr(teclado, \"_escrita_trava\", contextlib.nullcontext()):\n",
    "para": "    with contextlib.nullcontext():\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_mouse_e_teclado.py::test_o_ps_que_digita_nao_devolve_as_teclas_do_perfil_que_saiu"
+   ]
   }
  ],
  "nao_mordem": [],
