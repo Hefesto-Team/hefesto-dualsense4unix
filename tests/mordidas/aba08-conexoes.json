@@ -161,7 +161,8 @@
       "para": "<span class=\"nm\">{_x(linha.nome)}</span><span class=\"v\">\\u22125 canais</span></li>'\n        for linha in linhas)",
       "antigos": [],
       "sairam": [
-        "tests/unit/test_aba08_conexoes.py::test_a_barra_dos_canais_diz_quantos_de_79"
+        "tests/unit/test_aba08_conexoes.py::test_a_barra_dos_canais_diz_quantos_de_79",
+        "tests/unit/test_aba08_conexoes.py::test_quem_perde_canais_sai_so_com_o_desenho_e_o_nome_do_mais_atrapalhado_ao_menos"
       ]
     },
     {
