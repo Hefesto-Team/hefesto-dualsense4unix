@@ -4970,6 +4970,7 @@ def test_sem_bwrap_a_extensao_fica_recusada_e_nenhum_processo_nasce(lar_e1, curt
             estado = supervisor.estado_de("exemplo")
             assert estado is not None and estado.estado == "recusada"
             assert estado.motivo == FALTA_O_BWRAP
+            await _ate(lambda: "exemplo" in ler_estado(lar_e1.estado))
             assert ler_estado(lar_e1.estado)["exemplo"]["motivo"] == FALTA_O_BWRAP
             assert _pid(supervisor) is None
             assert _relato(lar_e1) is None
@@ -4990,7 +4991,8 @@ def test_com_a_chave_gravada_abre_sem_caixa_e_ao_tirar_a_chave_para(lar_e1, curt
         supervisor.bus.publish(EventTopic.JOGO_IDENTIDADE, {"chave": UM_E29})
         await supervisor.iniciar()
         try:
-            await _ate(lambda: _relato(lar_e1) is not None)
+            await _ate(lambda: _relato(lar_e1) is not None
+                       and "exemplo" in ler_estado(lar_e1.estado))
             assert opcoes.em_cena("exemplo", lar_e1) == UM_E29
             estado = ler_estado(lar_e1.estado)["exemplo"]
             assert estado["estado"] == "rodando" and estado["caixa"] == ""
