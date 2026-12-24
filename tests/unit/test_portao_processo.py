@@ -1166,10 +1166,11 @@ def test_o_readme_e_o_citation_dao_o_mesmo_credito(tmp_path: Path) -> None:
                     "scripts/check_version_consistency.py", "scripts/release/_comum.py", "scripts/release/versao.py"):
         (tmp_path / arquivo).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(RAIZ / arquivo, tmp_path / arquivo)
+    nova = re.search(r'(?m)^  serie: "(.+)"$', (tmp_path / ".github/repositorio.yml").read_text(encoding="utf-8"))[1] + ".99"
     mudas = tmp_path / "CHANGELOG.md"
-    mudas.write_text("## [0.9.5.99] — 2027-01-02\n\n" + mudas.read_text(encoding="utf-8"), encoding="utf-8")
+    mudas.write_text(f"## [{nova}] — 2027-01-02\n\n" + mudas.read_text(encoding="utf-8"), encoding="utf-8")
     r = subprocess.run([sys.executable, str(tmp_path / "scripts/release/versao.py"), "--raiz", str(tmp_path), "gravar",
-                        "0.9.5.99", "--data", "2027-01-02"], capture_output=True, text=True, check=False, timeout=60)
+                        nova, "--data", "2027-01-02"], capture_output=True, text=True, check=False, timeout=60)
     assert r.returncode == 0 and _o_credito_diverge(tmp_path) == [], r.stdout + r.stderr
     citacao = tmp_path / "CITATION.cff"
     citacao.write_text(citacao.read_text(encoding="utf-8").replace('version: "', 'version: "9.', 1), encoding="utf-8")

@@ -8001,7 +8001,7 @@ def arvore(tmp_path):
     _gravar(pyproject, re.sub(r'(?m)^version\s*=\s*"[^"]+"', 'version = "0.9.5.7"',
                                 _texto(pyproject), count=1))
     repo = raiz / ".github/repositorio.yml"
-    _gravar(repo, _marcos_repetidos(_texto(repo), "0.9.5.7"))
+    _gravar(repo, re.sub(r'(?m)^(  serie: ).*$', r'\g<1>"0.9.5"', _marcos_repetidos(_texto(repo), "0.9.5.7")))
     return raiz
 
 
