@@ -304,7 +304,7 @@ class GerenciadorDeNosDeSom:
         if not de_agora:
             self._rotulo_dito.pop(uniq, None)
             return False
-        no_ar = getattr(no, "descricao", None)
+        no_ar = str(no.descricao)
         if self._esta_tocando(no) or self._o_aparelho_esta_em_uso(uniq):
             if self._rotulo_dito.get(uniq) != (no_ar, de_agora):
                 self._rotulo_dito[uniq] = (no_ar, de_agora)

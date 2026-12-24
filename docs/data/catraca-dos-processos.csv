@@ -43,6 +43,7 @@ fio,src/hefesto_dualsense4unix/integrations/central_do_radio.py,CentralDoRadio._
 fio,src/hefesto_dualsense4unix/integrations/central_do_radio.py,CentralDoRadio.comecar_a_faxina
 fio,src/hefesto_dualsense4unix/integrations/cura_por_estrada.py,_esperar_na_fila
 fio,src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py,PonteMicBluetooth.iniciar
+fio,src/hefesto_dualsense4unix/integrations/eleicao_de_microfone.py,_rodar_enquanto_vale
 fio,src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py,TocadorDoRumble._escrever_enquanto_toca
 fio,src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py,TocadorDoRumble._garantir_o_fio
 fio,src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py,TocadorDoRumble.levar
