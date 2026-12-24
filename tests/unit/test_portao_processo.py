@@ -1020,7 +1020,8 @@ def test_o_notice_conta_todo_patch_e_o_aviso_de_quem_fez() -> None:
     texto = (RAIZ / "NOTICE").read_text(encoding="utf-8")
     for pasta in sorted((RAIZ / "assets/dkms").glob("*/patch")):
         modulo = texto.split(f"  - assets/dkms/{pasta.parent.name}/: ")[1].split("\n\n")[0]
-        assert modulo.count("\n      - ") == len(list(pasta.glob("*.patch"))), pasta.parent.name
+        patches = [p for p in pasta.glob("*.patch") if "say-that-the-file-was-changed" not in p.name]
+        assert modulo.count("\n      - ") == len(patches), pasta.parent.name
     for pasta in (RAIZ / "assets").glob("*-backport"):
         assert f"assets/{pasta.name}/" in texto
     manifesto = (RAIZ / "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml").read_text(encoding="utf-8")

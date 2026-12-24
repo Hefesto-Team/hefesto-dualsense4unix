@@ -40,12 +40,14 @@ SPDX:
   - assets/dkms/usb-f-hid/        GPL-2.0-or-later no f_hid.c, GPL-2.0 no u_hid.h
 
 Os cabeçalhos SPDX desses arquivos são a licença que vale para eles e
-não podem ser removidos. Os textos completos das duas licenças de terceiros
+não podem ser removidos. Os textos completos das licenças de terceiros
 viajam em LICENSES/ (ver LICENSES/README.md), porque a GPL-2.0, seção 1, exige
 que a cópia da licença acompanhe o fonte:
 
   - LICENSES/GPL-2.0.txt
   - LICENSES/BSD-3-Clause.txt
+  - LICENSES/LGPL-2.1.txt, dos recortes do BlueZ em tests/fixtures/ (a origem
+    e a licença de cada um estão no LEIA.md da pasta).
 
 ---
 
@@ -106,6 +108,28 @@ lugar de MODE=0666; e o nó do DualSense físico fechado (MODE:="0600",
 TAG-="uaccess"), para que só o controle virtual do Hefesto fique com o acesso
 da sessão. O arquivo aponta para cá na linha 2.
 
+MIT License
+
+Copyright (c) 2020 Florian K.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ---
 
 assets/gdk-runtime/: a peça GDK e o GameInput do Hefesto
@@ -131,6 +155,10 @@ A MIT pede o aviso de licença em toda cópia. O texto das duas notas MIT, sem
 tradução, está em assets/gdk-runtime/LICENCA-DA-ORIGEM.txt, e esse arquivo
 viaja junto das DLL: a release o publica ao lado das DLL, e o install e o
 atualizador o gravam em ~/.local/share/hefesto-dualsense4unix/wine/.
+
+Os quatro binários levam um pedaço da biblioteca do mingw-w64 (ZPL-2.1) e do
+gdtoa (Lucent). Os dois avisos também estão em
+assets/gdk-runtime/LICENCA-DA-ORIGEM.txt.
 
 ---
 
@@ -188,6 +216,9 @@ byte a byte.
 Os arquivos .patch de assets/dkms/**/patch/ não têm cabeçalho SPDX próprio:
 são diferenças sobre os fontes acima e seguem a licença do arquivo que
 modificam.
+
+Cada fonte que recebeu patch diz no próprio cabeçalho o que mudou e em que data,
+como a GPL-2.0, seção 2, pede.
 
 Por que a GPL-3.0 do Hefesto e a GPL-2.0 dos módulos convivem
 -------------------------------------------------------------
@@ -248,10 +279,10 @@ Três formas de distribuição embutem dependência, cada uma com o próprio avi
   - o .deb leva uma venv em /opt/hefesto-dualsense4unix/venv, montada com
     ".[emulation,cosmic]": as dependências obrigatórias, com o numpy, mais
     python-uinput (GPL-3.0-or-later) e jeepney (MIT);
-  - o AppImage leva uma venv montada com ".[emulation,cosmic,tray]", com o
-    PyGObject (LGPL-2.0-or-later), e o GTK 3 com as bibliotecas que o
-    linuxdeploy-plugin-gtk copia do sistema de build (GTK, GLib, Pango, Cairo e
-    GdkPixbuf, em geral LGPL-2.1-or-later, cada uma com a própria licença);
+  - o AppImage é só a linha de comando: leva o Python 3.12 do python-appimage
+    com ".[emulation,cosmic]" e seis bibliotecas (as duas do OpenSSL, SQLite,
+    libffi, bzip2 e liblzma), mais o executor do AppImage, com a libfuse
+    (LGPL-2.1) dentro;
   - o .flatpak embute as dependências dentro de /app, inclusive python-uinput e
     python-xlib, mais o pygments (BSD-2-Clause), que o rich pede para o texto da
     ajuda, e três peças nativas compiladas no build: hidapi 0.15.0
@@ -262,6 +293,11 @@ Esses artefatos redistribuem código LGPL e GPL-3.0 junto com o código
 GPL-3.0-or-later do Hefesto. As licenças permitem isso desde que os avisos
 sigam junto, e o pip instala cada pacote com o próprio dist-info e o texto da
 licença. O wheel e o sdist não embutem dependência.
+
+O .deb, o AppImage e o Flatpak levam a lista FONTES-DE-TERCEIROS.txt, com a
+versão, a licença e o endereço do fonte de cada peça de terceiros. Cada versão
+publica a lista junta ao lado dos pacotes. No .deb, este arquivo também é o
+/usr/share/doc/hefesto-dualsense4unix/copyright.
 
 ---
 
