@@ -1131,11 +1131,11 @@ class CoopManager:
                 chave, jogador, self._p1_que_nasce if chave == _CHAVE_DO_P1 else None, pedido
             )
             self._nascendo = None
+            self._enumerando = pedido.pad
             try:
                 self._entregar(chave, jogador, pedido)
             finally:
                 self._instalando = None
-            self._enumerando = pedido.pad
             if self._nascendo is not None:
                 return
         if getattr(self._enumerando, "gadget_enumerando", False) is True:
@@ -1213,8 +1213,10 @@ class CoopManager:
                 voltar_ao_modo_de_antes,
             )
 
+            self._fila_do_nascimento = (player.identity, *self._fila_do_nascimento)
             if voltar_ao_modo_de_antes(self._daemon, gravou=True):
                 return
+            self._tirar_da_fila(player.identity)
             self._teardown_player(player.identity)
             self._retry_spawn = True
             return

@@ -171,8 +171,15 @@
   {
    "o_que": "a entrega de um pad não espera o que a escolha seguinte pôs para nascer",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
-   "de": "            self._enumerando = pedido.pad\n            if self._nascendo is not None:\n                return\n",
-   "para": "            self._enumerando = pedido.pad\n",
+   "de": "                self._instalando = None\n            if self._nascendo is not None:\n                return\n",
+   "para": "                self._instalando = None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad seguinte é pedido com o anterior ainda enumerando, durante a entrega",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            self._enumerando = pedido.pad\n            try:\n                self._entregar(chave, jogador, pedido)\n            finally:\n                self._instalando = None\n",
+   "para": "            try:\n                self._entregar(chave, jogador, pedido)\n            finally:\n                self._instalando = None\n            self._enumerando = pedido.pad\n",
    "antigos": []
   },
   {
@@ -180,6 +187,13 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
    "de": "            if voltar_ao_modo_de_antes(self._daemon, gravou=True):\n                return\n",
    "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "quem não ganhou pad fica fora da volta e renasce depois dos outros",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            self._fila_do_nascimento = (player.identity, *self._fila_do_nascimento)\n            if voltar_ao_modo",
+   "para": "            if voltar_ao_modo",
    "antigos": []
   },
   {

@@ -544,8 +544,7 @@ ordem P1→P4, pela fila de nascimento do coop: o pad seguinte só é pedido dep
 de o anterior enumerar (o pad USB, no `pad_usb_enumerou`). Os números não mudam.
 Sem jogo, o pedido não recria nada e o ciclo segue como acima.
 
-**O modo escolhido com o jogo aberto (23/12/2026,
-D-2312-O-MODO-ESCOLHIDO-VALE-NA-HORA-COM-O-JOGO-ABERTO):** o
+**O modo escolhido com o jogo aberto (23/12/2026):** o
 `gamepad.emulation.set`, o `desktop.arranjo.apply` e o `native.mode.set` com
 `origin: "manual"`, o PS + R3 e o perfil ativado à mão valem na hora, com o jogo
 aberto ou não, pelo mesmo caminho do Reconectar: descem todos os pads e sobem na

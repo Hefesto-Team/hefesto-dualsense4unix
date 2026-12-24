@@ -18723,6 +18723,42 @@ class _JogoQueLe:
         apertaram = [pad for pad, vistos in self.quadros if "cross" in vistos]
         return [1 + self.de_pe().index(pad) for pad in apertaram]
 
+    def pelo_fio(
+        self, monkeypatch: pytest.MonkeyPatch, *, gadget: bool,
+        nao_sobe: Callable[[str, str], bool] = lambda _flavor, _mac: False,
+    ) -> Any:
+        fabrica = vp.make_virtual_pad
+
+        def _nasce(flavor: Any, **kw: Any) -> Any:
+            assert not [p for p in self.de_pe() if getattr(p, "gadget_enumerando", False)], (
+                f"{O_MODO_VALE_NA_HORA}: nasceu com o anterior enumerando")
+            if nao_sobe(str(flavor), str(kw.get("identity"))):
+                return None
+            pad = fabrica(flavor, **kw)
+            pad.gadget_enumerando = gadget
+            return pad
+
+        monkeypatch.setattr(vp, "make_virtual_pad", _nasce)
+        self.d._fio_de_nascimento = vp.FioDeNascimento()
+        self.coop._fio_do_laco = threading.get_ident()
+        return self.d._fio_de_nascimento
+
+    def todos_de_pe(self) -> bool:
+        return self.d._gamepad_device is not None and all(
+            p.vpad is not None for p in self.coop._players.values())
+
+    def andar_ate(self, pronto: Callable[[], bool]) -> None:
+        prazo = time.monotonic() + 5.0
+        while not pronto():
+            assert time.monotonic() < prazo, O_MODO_VALE_NA_HORA
+            entregues = [self.d._gamepad_device, *(p.vpad for p in self.coop._players.values())]
+            for pad in entregues:
+                if pad is not None:
+                    pad.gadget_enumerando = False
+            self.coop.forward_all()
+            gp.fechar_o_p1_que_nasceu(self.d)
+            time.sleep(0.005)
+
     def cada_um_no_seu(self) -> bool:
         return [self.quem_responde(mac) for mac in self.ordem] == [
             [n] for n in range(1, len(self.ordem) + 1)]
@@ -18791,42 +18827,18 @@ def test_o_modo_escolhido_com_o_jogo_aberto_vale_na_hora_e_cada_um_segue_no_seu(
 def test_duas_escolhas_seguidas_a_ultima_vale_e_os_pads_nascem_um_por_vez(monkeypatch, gadget):
     jogo = _JogoQueLe(monkeypatch, "bt", 3)
     jogo.abrir("dualsense")
-    fabrica = vp.make_virtual_pad
-
-    def _nasce_enumerando(flavor: Any, **kw: Any) -> Any:
-        assert not [p for p in _seguinte._Nascidos.todos if getattr(p, "gadget_enumerando", False)
-                    and not p.parado], f"{O_MODO_VALE_NA_HORA}: nasceu com o anterior enumerando"
-        pad = fabrica(flavor, **kw)
-        pad.gadget_enumerando = gadget
-        return pad
-
-    monkeypatch.setattr(vp, "make_virtual_pad", _nasce_enumerando)
-    fio = vp.FioDeNascimento()
-    jogo.d._fio_de_nascimento = fio
-    jogo.coop._fio_do_laco = threading.get_ident()
-
-    def _andar_ate(pronto: Callable[[], bool]) -> None:
-        prazo = time.monotonic() + 5.0
-        while not pronto():
-            assert time.monotonic() < prazo, O_MODO_VALE_NA_HORA
-            for pad in _seguinte._Nascidos.todos:
-                pad.gadget_enumerando = False
-            jogo.coop.forward_all()
-            gp.fechar_o_p1_que_nasceu(jogo.d)
-            time.sleep(0.002)
-
+    fio = jogo.pelo_fio(monkeypatch, gadget=gadget)
     def _pedir(modo: str) -> None:
         assert jogo.d.set_gamepad_emulation_desfecho(
             True, modo, origin="manual", caminho=modo) == EMU_APLICADO
 
     try:
         _pedir("xbox")
-        _andar_ate(lambda: jogo.d._gamepad_device is not None
-                   and jogo.coop._nascendo is not None and jogo.coop._nascendo[2].pronto)
+        jogo.andar_ate(lambda: jogo.d._gamepad_device is not None
+                       and jogo.coop._nascendo is not None and jogo.coop._nascendo[2].pronto)
         marca = len(_seguinte._Nascidos.todos)
         _pedir("dualsense")
-        _andar_ate(lambda: jogo.d._gamepad_device is not None and all(
-            p.vpad is not None for p in jogo.coop._players.values()))
+        jogo.andar_ate(jogo.todos_de_pe)
         esperar_as_descidas(5.0)
         novos = _seguinte._Nascidos.todos[marca:]
         assert [str(p.identity) for p in novos] == jogo.ordem, O_MODO_VALE_NA_HORA
@@ -18835,6 +18847,56 @@ def test_duas_escolhas_seguidas_a_ultima_vale_e_os_pads_nascem_um_por_vez(monkey
         assert jogo.cada_um_no_seu()
     finally:
         fio.parar()
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+@pytest.mark.parametrize("gadget", [True, False], ids=["cabo-pelo-gadget", "uinput-ou-uhid"])
+def test_o_modo_que_nao_sobe_pelo_fio_volta_com_um_pad_por_vez(monkeypatch, gadget):
+    jogo = _JogoQueLe(monkeypatch, "bt", 3)
+    jogo.abrir("dualsense")
+    caiu: list[int] = []
+
+    def _o_p3_nao_sobe(flavor: str, mac: str) -> bool:
+        if flavor == "xbox" and mac == jogo.ordem[2]:
+            caiu.append(len(_seguinte._Nascidos.todos))
+            return True
+        return False
+
+    fio = jogo.pelo_fio(monkeypatch, gadget=gadget, nao_sobe=_o_p3_nao_sobe)
+    try:
+        assert jogo.d.set_gamepad_emulation_desfecho(
+            True, "xbox", origin="manual", caminho="xbox") == EMU_APLICADO
+        jogo.andar_ate(lambda: bool(caiu) and jogo.todos_de_pe()
+                       and jogo.d._gamepad_device.flavor == "dualsense")
+        esperar_as_descidas(5.0)
+        novos = _seguinte._Nascidos.todos[caiu[0]:]
+        assert [str(p.identity) for p in novos] == jogo.ordem, O_MODO_VALE_NA_HORA
+        assert jogo.de_pe() == novos
+        assert {p.flavor for p in novos} == {"dualsense"}, O_MODO_VALE_NA_HORA
+        assert jogo.cada_um_no_seu()
+    finally:
+        fio.parar()
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+def test_a_entrega_que_anda_a_fila_espera_o_pad_entregue_enumerar(monkeypatch):
+    jogo = _JogoQueLe(monkeypatch, "usb", 2)
+    jogo.abrir("dualsense")
+    fio = jogo.pelo_fio(monkeypatch, gadget=True)
+    pedidos: list[str] = []
+    monkeypatch.setattr(fio, "pedir", lambda _flavor, **kw: pedidos.append(str(kw["identity"])))
+    _p1, segundo, terceiro = jogo.ordem
+    jogo.coop._players[terceiro].vpad = None
+    entregue = SimpleNamespace(gadget_enumerando=True)
+    jogo.coop._nascendo = (
+        segundo, jogo.coop._players[segundo], SimpleNamespace(pronto=True, pad=entregue))
+    jogo.coop._fila_do_nascimento = (terceiro,)
+    monkeypatch.setattr(jogo.coop, "_entregar", lambda *_a: jogo.coop._andar_a_fila())
+    jogo.coop._andar_a_fila()
+    assert pedidos == [], f"{O_MODO_VALE_NA_HORA}: pedido com o anterior ainda enumerando"
+    entregue.gadget_enumerando = False
+    jogo.coop._andar_a_fila()
+    assert pedidos == [terceiro], O_MODO_VALE_NA_HORA
 
 
 @pytest.mark.usefixtures("casa_do_jogo")
@@ -18848,10 +18910,16 @@ def test_o_modo_que_nao_sobe_volta_ao_de_antes_com_todos(monkeypatch, de, cai):
         jogo.d, "gravar_o_modo_escolhido", lambda kind, **_k: gravados.append(kind))
     alvo = "xbox" if de != "xbox" else "dualsense"
     fabrica = vp.make_virtual_pad
+    caiu: list[bool] = []
+    depois_da_queda: list[str] = []
 
     def _um_nao_sobe(flavor: Any, **kw: Any) -> Any:
-        if flavor == alvo and str(kw.get("identity")) == jogo.ordem[cai]:
+        mac = str(kw.get("identity"))
+        if flavor == alvo and mac == jogo.ordem[cai]:
+            caiu.append(True)
             return None
+        if caiu:
+            depois_da_queda.append(mac)
         return fabrica(flavor, **kw)
 
     monkeypatch.setattr(vp, "make_virtual_pad", _um_nao_sobe)
@@ -18859,6 +18927,7 @@ def test_o_modo_que_nao_sobe_volta_ao_de_antes_com_todos(monkeypatch, de, cai):
     for _ in range(4):
         jogo.coop.sync()
 
+    assert depois_da_queda == (jogo.ordem if de in _OS_DE_PAD else []), O_MODO_VALE_NA_HORA
     assert jogo.d.is_native_mode() is (de == "nativo"), O_MODO_VALE_NA_HORA
     assert (jogo.d._mouse_device is not None) is (de == "navegacao"), O_MODO_VALE_NA_HORA
     if de in _OS_DE_PAD:
