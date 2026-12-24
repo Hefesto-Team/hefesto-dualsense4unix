@@ -104,8 +104,7 @@ main {{ max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }}
 h1, h2, h3 {{ line-height: 1.3; text-wrap: balance; }}
 h2 {{ margin: 48px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--borda); }}
 h3 {{ margin: 28px 0 10px; }}
-h2 img, h3 img {{ vertical-align: -0.2em; }}
-li > img {{ vertical-align: -0.3em; }}
+h2 img, h3 img, li > img {{ vertical-align: middle; }}
 li:has(> img) {{ list-style: none; margin-left: -20px; }}
 a {{ color: var(--link); text-underline-offset: 3px; }}
 p > a > img {{ vertical-align: middle; margin: 3px 2px; transition: transform .15s; }}
