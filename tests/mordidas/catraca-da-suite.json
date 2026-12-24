@@ -97,6 +97,13 @@
    "sairam": [
     "tests/unit/test_catraca_da_suite.py::test_o_teto_do_lote_vem_de_quem_chama_e_o_lote_que_cabe_diz_o_nome"
    ]
+  },
+  {
+   "o_que": "a chamada que só lista arquivos não pede vaga ao semáforo",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "${VEZ_COM_AS_VAGAS:-}${LISTAR_O_WEBKIT:-}${LISTAR_A_SUITE:-}",
+   "para": "${VEZ_COM_AS_VAGAS:-}",
+   "antigos": []
   }
  ],
  "nao_mordem": [
