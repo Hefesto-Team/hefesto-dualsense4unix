@@ -820,6 +820,13 @@
    "de": "        if atrasados:\n            self._retry_spawn = True\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a espera pelo kernel volta ao segundo que não bastava com o pad recém-chegado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "_O_KERNEL_SOLTA_EM_S = 3.0",
+   "para": "_O_KERNEL_SOLTA_EM_S = 1.0",
+   "antigos": []
   }
  ],
  "nao_mordem": [

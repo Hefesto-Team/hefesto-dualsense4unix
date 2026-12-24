@@ -3557,7 +3557,7 @@ def esperar_as_descidas(segundos: float = _DESCIDA_DO_SERIAL_ESPERA_S) -> bool:
 
 
 _USB_DO_VHCI = "/sys/devices/platform/vhci_hcd.*/usb*/*"
-_O_KERNEL_SOLTA_EM_S = 1.0
+_O_KERNEL_SOLTA_EM_S = 3.0
 _A_SAIR_DO_KERNEL: set[tuple[str, int]] = set()
 
 

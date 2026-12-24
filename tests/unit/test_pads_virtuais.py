@@ -3097,12 +3097,13 @@ def test_a_pergunta_do_jogo_aberto_fica_fora_do_fio_do_aperto(ensaio, monkeypatc
 
 
 @pytest.mark.parametrize("enumerou", [True, False], ids=["enumerado", "a_caminho"])
-@pytest.mark.parametrize("kernel", ["sai", "outro_no_lugar", "nunca_sai"])
+@pytest.mark.parametrize("kernel", ["sai", "sai_tarde", "outro_no_lugar", "nunca_sai"])
 def test_o_pad_seguinte_espera_o_kernel_tirar_os_nos_do_gadget(
     ensaio, monkeypatch, tmp_path, kernel, enumerou
 ):
     monkeypatch.setattr(ensaio.ug, "_USB_DO_VHCI", str(tmp_path / "vhci/usb*/*"))
-    monkeypatch.setattr(ensaio.ug, "_O_KERNEL_SOLTA_EM_S", 0.4)
+    if kernel != "sai_tarde":
+        monkeypatch.setattr(ensaio.ug, "_O_KERNEL_SOLTA_EM_S", 0.4)
     monkeypatch.setattr(ensaio.ug, "JOGO_ABERTO", lambda: False)
     ensaio.enumerado = ("hidraw9", INTERFACE_DO_GADGET) if enumerou else None
     pad = ensaio.pad()
@@ -3120,14 +3121,14 @@ def test_o_pad_seguinte_espera_o_kernel_tirar_os_nos_do_gadget(
     if kernel == "outro_no_lugar":
         o_kernel_solta()
         no.mkdir()
-    elif kernel == "sai":
-        threading.Timer(0.1, o_kernel_solta).start()
+    elif kernel != "nunca_sai":
+        threading.Timer(0.1 if kernel == "sai" else 1.3, o_kernel_solta).start()
     antes = time.monotonic()
     assert ensaio.ug.esperar_os_nos_que_saem()
     levou = time.monotonic() - antes
 
-    assert no.exists() is (kernel != "sai")
-    assert (levou < 0.05) is (kernel == "outro_no_lugar") and levou < 2.0
+    assert no.exists() is not kernel.startswith("sai")
+    assert (levou < 0.05) is (kernel == "outro_no_lugar") and levou < 2.9
     assert not ensaio.ug._A_SAIR_DO_KERNEL
 
 
