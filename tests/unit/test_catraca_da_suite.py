@@ -362,7 +362,7 @@ def _pasta(raiz, nome, horas):
 
 
 def _rodar(raiz, dono):
-    env = {**os.environ, "RAIZ_DO_TMP": str(raiz), "LISTAR_O_WEBKIT": "1", "USER": dono, "VEZ_N": "0", "VEZ_TETO_ESPERA_S": "1"}
+    env = {**os.environ, "RAIZ_DO_TMP": str(raiz), "LISTAR_O_WEBKIT": "1", "USER": dono, "VEZ_DA_SUITE": "/bin/false"}
     assert _run(["bash", str(SCRIPT), "tests/conftest.py"], cwd=RAIZ, env=env, timeout=60).returncode == 0
 
 
