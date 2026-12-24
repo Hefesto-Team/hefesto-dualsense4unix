@@ -15107,29 +15107,29 @@ def test_a_rom_na_pasta_que_um_processo_de_extensao_escreve_fica_sem_atalho(
 
 def test_o_exec_leva_o_realpath_da_rom(casa, monkeypatch):
     pasta = _roms(casa)
-    rom = _rom(pasta, "zelda.3ds")
-    link = pasta / "atalho-da-zelda.3ds"
+    rom = _rom(pasta, "jogo.3ds")
+    link = pasta / "atalho-do-jogo.3ds"
     link.symlink_to(rom)
     _ultima_leitura(monkeypatch, [str(pasta)])
     comando, motivo = atalhos._o_exec_ou_o_motivo(_bloco_com(), _rom_do_jogo(link), casa)
     assert motivo == ""
     assert comando is not None and comando.endswith(f" {os.path.realpath(rom)}")
-    assert "atalho-da-zelda" not in comando
+    assert "atalho-do-jogo" not in comando
 
 
 def test_o_caminho_que_passa_pela_pasta_da_caixa_fica_sem_atalho(casa, monkeypatch):
     pasta = _roms(casa)
-    rom = _rom(pasta, "zelda.3ds")
+    rom = _rom(pasta, "jogo.3ds")
     dados = xdg_paths.mods_dados_dir() / "emu"
     dados.mkdir(parents=True, exist_ok=True)
-    link = dados / "zelda.3ds"
+    link = dados / "jogo.3ds"
     link.symlink_to(rom)
     _ultima_leitura(monkeypatch, [str(pasta)])
     assert porta.motivo_da_rom(str(link), [str(pasta)]) == (
         "a ROM está numa pasta que a caixa escreve")
     comando, motivo = atalhos._o_exec_ou_o_motivo(_bloco_com(), _rom_do_jogo(link), casa)
     assert comando is None and "caixa escreve" in motivo
-    assert "«..»" in (porta.motivo_da_rom(f"{pasta}/../3DS/zelda.3ds", [str(pasta)]) or "")
+    assert "«..»" in (porta.motivo_da_rom(f"{pasta}/../3DS/jogo.3ds", [str(pasta)]) or "")
 
 
 def test_o_validar_so_le_os_jogos_com_o_pedido_e_sempre_na_caixa(casa, monkeypatch):

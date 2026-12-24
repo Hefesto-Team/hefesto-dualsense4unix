@@ -626,8 +626,7 @@ O `arte.controle {modelo?}` (`ler:conexao`, desde 05/12/2026) entrega o desenho 
 com os nomes do tópico `botoes` (`cross`, `l2`, `dpad_up`, `create`, `touchpad_left_press`…), e `barra`, o grupo da
 barra de luz. Sem `modelo` vale `dualsense`; o modelo que o Hefesto não desenha recusa com `-32003`. O desenho tem
 uns 100 KB: a extensão o pede uma vez por modelo e o guarda. O método entrou na versão 2 da porta sem mudar a faixa: quem pede `>=2,<3` e não o usa
-não muda nada. O servidor de aparelhos do próprio DualSense mora na extensão `pareado`
-(`https://github.com/Hefesto-Team/hefesto-mod-pareado`), que usa este método e o `vibracao.set`.
+não muda nada. O servidor de aparelhos do próprio DualSense mora na extensão `pareado`, que usa este método e o `vibracao.set`.
 
 ## Os modos do gatilho
 
@@ -925,8 +924,8 @@ demais e a pasta que um processo de extensão escreve. Ampla demais é a raiz, o
 disco, um ponto de montagem inteiro, `/media/<pessoa>` e `/run/media/<pessoa>`, e o que a caixa do leitor esconde (a
 execução da sessão) ou monta (`/dev` e `/proc`), salvo um disco em `/media` ou `/run/media`. O `Exec` leva o `realpath`
 conferido, e não o caminho do leitor: o link trocado depois da conferência não muda o que o atalho abre. O leitor do
-emulador entrega, então, `caminho` e `abrir` com o mesmo texto, por exemplo `{"chave": "zelda", "caminho":
-"/home/x/Jogos/zelda.3ds", "abrir": ["azahar", "/home/x/Jogos/zelda.3ds"]}`, e as `pastas` que percorreu. Outro caminho
+emulador entrega, então, `caminho` e `abrir` com o mesmo texto, por exemplo `{"chave": "jogo", "caminho":
+"/home/x/Jogos/jogo.3ds", "abrir": ["azahar", "/home/x/Jogos/jogo.3ds"]}`, e as `pastas` que percorreu. Outro caminho
 segue recusado, como o link que sai da cerca, e o `lancador.abrir` segue sem caminho nenhum. O jogo que fica sem atalho
 vai ao diário do serviço (`atalho_do_jogo_sem_atalho`, com o motivo numa linha de até 160 caracteres, uma vez por jogo e
 motivo; cada releitura troca os motivos lembrados pelos da leitura nova). O `mod validar` da pasta da extensão não roda
