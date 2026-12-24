@@ -145,6 +145,13 @@
    ]
   },
   {
+   "o_que": "o ouvido do USB que para diz a última linha pelo gravador, e não no laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvido_do_usb.py",
+   "de": "        gravar_sem_parar_o_laco(f\"usb-diario:{self.diario}\", partial(\n            diario_do_usb.registrar, diario_do_usb.PAROU_DE_OUVIR, {},\n            boot_id=self.boot_id, caminho=self.diario, agora=self._agora()))\n",
+   "para": "        self._registrar(diario_do_usb.PAROU_DE_OUVIR, {})\n",
+   "antigos": []
+  },
+  {
    "o_que": "só controle da Sony marca a entrada, outro aparelho da Sony não",
    "arquivo": "src/hefesto_dualsense4unix/integrations/censo_do_barramento.py",
    "de": "            self.vid.lower() == VID_DA_SONY and self.pid.lower() in PIDS_DE_CONTROLE_DA_SONY\n",

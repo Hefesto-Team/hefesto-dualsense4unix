@@ -6,6 +6,7 @@ import errno
 import socket
 import time
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from hefesto_dualsense4unix.core.relogio_da_conexao import RELOGIO
 from hefesto_dualsense4unix.daemon.subsystems.identity import _read_boot_id
 from hefesto_dualsense4unix.integrations import diario_do_usb
 from hefesto_dualsense4unix.integrations.censo_do_barramento import Censo, ler_o_barramento
+from hefesto_dualsense4unix.utils.escrita_inteira import gravar_sem_parar_o_laco
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -190,7 +192,9 @@ class Ouvido:
             logger.warning("ouvido_do_usb_releitura_falhou", exc_info=True)
 
     def parar(self) -> None:
-        self._registrar(diario_do_usb.PAROU_DE_OUVIR, {})
+        gravar_sem_parar_o_laco(f"usb-diario:{self.diario}", partial(
+            diario_do_usb.registrar, diario_do_usb.PAROU_DE_OUVIR, {},
+            boot_id=self.boot_id, caminho=self.diario, agora=self._agora()))
 
 
 async def _esperar_evento(sock: socket.socket, prazo: float, daemon: Any = None) -> bool:

@@ -100,7 +100,9 @@ from hefesto_dualsense4unix.utils.maquina import FaceDeclarada
 from hefesto_dualsense4unix.utils import xdg_paths
 import datetime as _dt
 from hefesto_dualsense4unix.daemon.subsystems import ouvido_do_usb as ou
+from hefesto_dualsense4unix.integrations import diario_do_radio
 from hefesto_dualsense4unix.integrations import diario_do_usb as du
+from hefesto_dualsense4unix.utils import escrita_inteira
 from hefesto_dualsense4unix.interface import onde
 from hefesto_dualsense4unix.interface import pagina_do_mapa
 from hefesto_dualsense4unix.utils.maquina import RadioDeclarado
@@ -5116,9 +5118,45 @@ def test_o_comecar_com_o_censo_que_falha_nao_mata_o_ouvido(tmp_path, sys_usb):
         await asyncio.wait_for(laco, 3.0)
 
     asyncio.run(cenario())
+    assert escrita_inteira.esperar_a_fila(10.0)
     diario = du.ler(tmp_path / "estado" / du.NOME_DO_DIARIO)
     assert diario[0]["o_que"] == du.COMECOU_A_OUVIR
     assert diario[-1]["o_que"] == du.PAROU_DE_OUVIR
+
+
+def test_o_ouvido_que_para_nao_espera_o_disco_no_fio_do_laco(sys_usb, tmp_path, monkeypatch):
+    solto, fios = threading.Event(), []
+    anexar = diario_do_radio._anexar
+
+    def disco_preso(caminho: Path, dado: bytes) -> None:
+        if du.PAROU_DE_OUVIR in dado.decode():
+            fios.append(threading.current_thread())
+            if fios[-1] is not threading.main_thread():
+                solto.wait(10.0)
+        anexar(caminho, dado)
+
+    monkeypatch.setattr(diario_do_radio, "_anexar", disco_preso)
+    daemon = _Daemon()
+    ouvido = _ouvido_c16(sys_usb, tmp_path)
+
+    async def cenario() -> list[str]:
+        laco = asyncio.create_task(ou.ouvido_do_usb_loop(
+            daemon, ouvido, abrir=lambda: None, intervalo=0.01, recuo_inicial=5.0))
+        await _ate(ouvido.diario.is_file, 3.0, "o ouvido não começou")
+        laco.cancel()
+        await asyncio.gather(laco, return_exceptions=True)
+        return [linha["o_que"] for linha in du.ler(ouvido.diario)]
+
+    no_laco = asyncio.run(cenario())
+    parou_em = time.time()
+    time.sleep(0.05)
+    solto.set()
+    assert escrita_inteira.esperar_a_fila(10.0), "o desligar do serviço espera a última linha"
+    assert threading.main_thread() not in fios, "o laço esperou o disco para dizer que parou"
+    assert du.PAROU_DE_OUVIR not in no_laco
+    ultima = du.ler(ouvido.diario)[-1]
+    assert ultima["o_que"] == du.PAROU_DE_OUVIR
+    assert ultima["carimbo"] <= parou_em, "a linha diz a hora em que parou, não a do disco"
 
 
 EDGE = ("054c", "0df2", ("03", "00", "00"))
