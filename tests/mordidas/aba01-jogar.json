@@ -139,6 +139,13 @@
       "de": "<li class=\"foi\"><b>O LED do jogador virou campo</b>",
       "para": "<li><b>O LED do jogador virou campo</b>",
       "antigos": []
+    },
+    {
+      "o_que": "o apagado da espera volta ao grayscale(), que prende a memória da placa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
+      "de": "filter:url(#cinza-da-espera);pointer-events:none;\n",
+      "para": "filter:grayscale(1);pointer-events:none;\n",
+      "antigos": []
     }
   ],
   "nao_mordem": []

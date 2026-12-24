@@ -407,6 +407,13 @@ def test_so_a_jogar_espera(pagina: str, tmp_path: Path) -> None:
     assert pacotes.contexto_da_aba(pagina, ctx) is ctx
 
 
+def test_o_apagado_da_espera_nao_prende_a_memoria_da_placa() -> None:
+    regra = aba01.CSS.split(".pp-intro:not(.pronto)) > .quadro{", 1)[1].split("}", 1)[0]
+    assert "filter:url(#cinza-da-espera);pointer-events:none" in regra and "grayscale(" not in regra
+    filtro = aba01.MIOLO.split('<filter id="cinza-da-espera"', 1)[1].split("</filter>", 1)[0]
+    assert '<feColorMatrix type="saturate" values="0"/>' in filtro
+
+
 def test_o_disco_que_nao_se_le_nao_prende_a_jogar(monkeypatch: pytest.MonkeyPatch) -> None:
     def quebrado() -> str:
         raise OSError("disco")
