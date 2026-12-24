@@ -77,7 +77,7 @@ def reset_to_user_settings() -> dict[str, Any]:
 
 
 def main() -> int:
-    print("Exemplo de integração UDP UDP-compativel — Hefesto-Dualsense4Unix")
+    print("Exemplo do protocolo UDP dos mods — Hefesto-Dualsense4Unix")
     print(f"Enviando para {HEFESTO_HOST}:{HEFESTO_PORT}")
     print()
 

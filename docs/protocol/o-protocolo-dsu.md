@@ -134,7 +134,7 @@ tipo [A3]; por isso a saída tem 100 bytes, sem padding. O Azahar guarda o
   em relação ao que o kernel entrega [K1]; o evdevhook2 faz a mesma troca para
   este aparelho [E1], e o provedor SDL do Azahar acaba no mesmo sinal [A7].
 - **Loopback:** o servidor escuta só em 127.0.0.1. Sem autenticação, como a
-  porta do protocolo UDP dos mods.
+  porta dos mods por UDP.
 
 ## 5 · Vetores (para quem implementa o outro lado)
 

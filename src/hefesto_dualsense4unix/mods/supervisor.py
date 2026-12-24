@@ -905,7 +905,7 @@ def linha_so_da_maquina() -> list[str]:
 
 A_REDE_INCLUI_A_MAQUINA = (
     "A rede da extensão inclui a internet e os serviços desta máquina, "
-    "inclusive o controle pelo protocolo do protocolo UDP dos mods.")
+    "inclusive o controle pelo protocolo UDP dos mods.")
 
 A_REDE_INCLUI_A_INTERNET = "A rede da extensão inclui a internet."
 

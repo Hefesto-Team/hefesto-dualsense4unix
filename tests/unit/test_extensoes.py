@@ -4423,7 +4423,7 @@ def test_sem_portas_o_pasta_nao_abre_porta_nenhuma(curto):
 
 def test_o_udp_declarado_vai_so_pelo_udp(curto):
     manifesto = _manifesto_e12(["rede:local"], {
-        "da_casa": [{"porta": 6969, "nome": "o protocolo UDP dos mods", "udp": True}],
+        "da_casa": [{"porta": 6969, "nome": "os mods por UDP", "udp": True}],
         "para_a_casa": [{"porta": 26760, "nome": "o DSU", "udp": True},
                         {"porta": 26760, "nome": "o DSU"}],
     })
@@ -4494,7 +4494,7 @@ def test_o_sim_lista_as_portas_pelo_nome(monkeypatch):
     assert frase.startswith(sup.A_REDE_INCLUI_A_INTERNET)
     assert "o servidor de aparelhos desta máquina (12345)" in frase
     assert "a ponte que os jogos usam (20010, 30010)" in frase
-    assert "protocolo UDP dos mods" not in frase
+    assert "UDP" not in frase
     assert sup.frase_da_rede(_manifesto_e12(["rede:local"])) == ""
     assert sup.frase_da_rede(_manifesto_e12(["rede:nenhuma"])) == ""
     monkeypatch.setattr(sup, "o_pasta_entrega_a_ponte", lambda _pasta: False)

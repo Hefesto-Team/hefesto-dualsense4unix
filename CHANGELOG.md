@@ -93,7 +93,7 @@ Pelo Bluetooth, o botão passa na frente da vibração, e a aba Sentir do Modo i
 ### Mudado
 
 - O número do jogador é o da aba Iluminação em todo modo, também no Automático da luz. O número que o jogo acende vai só ao diário. Trocar o número na tela leva na hora o som e a vibração do controle, mesmo com o jogo aberto.
-- A barra de luz segue o modo da Iluminação: só o Automático deixa o jogo e o protocolo UDP dos mods pintarem. Sem modo escrito, a cor de um controle vira o Personalizado que a tela mostra.
+- A barra de luz segue o modo da Iluminação: só o Automático deixa o jogo e os mods por UDP pintarem. Sem modo escrito, a cor de um controle vira o Personalizado que a tela mostra.
 - Pelo Bluetooth, só viaja o som que se ouve e a vibração que se sente. O que sobra de espaço no ar fica para os botões.
 - Pelo Bluetooth, quando os botões atrasam, a vibração espera até eles ficarem em dia por 2 segundos.
 - O DualSense pelo Bluetooth sai do modo de economia de energia assim que conecta e não volta a ele. Antes, isso levava até 2 minutos.

@@ -140,7 +140,7 @@ def resolve_numbered_trigger_mode(
     aproximado = UDP_APROXIMACAO_DOS_PRONTOS.get(ordinal)
     if aproximado is not None:
         return aproximado[0], list(aproximado[1])
-    raise ValueError(f"TriggerUpdate modo UDP desconhecido: {ordinal}")
+    raise ValueError(f"TriggerUpdate modo numerado desconhecido: {ordinal}")
 
 
 def parse_side(raw: object) -> str | None:
@@ -371,7 +371,7 @@ class UdpHandler:
             aproximado = False
         else:
             if len(params) < 3:
-                raise ValueError("TriggerUpdate (protocolo UDP dos mods) precisa [idx, side, mode, ...]")
+                raise ValueError("TriggerUpdate numerado precisa [idx, side, mode, ...]")
             destinos = self._destinos(_como_indice(params[0]))
             side = parse_side(params[1])
             if side is None:
@@ -522,7 +522,7 @@ class UdpHandler:
             indice = _como_indice(params[0])
             modo = int(params[1])
             if modo not in UDP_MIC_LED_MODES:
-                raise ValueError(f"MicLED modo UDP desconhecido: {modo}")
+                raise ValueError(f"MicLED modo numerado desconhecido: {modo}")
             state = UDP_MIC_LED_MODES[modo]
             if modo == UDP_MIC_LED_PULSE:
                 self.store.bump("udp.mic_led.pulse_degradado")
@@ -618,6 +618,11 @@ __all__ = [
     "CONTADOR_DO_PRONTO_APROXIMADO",
     "DEFAULT_HOST",
     "DEFAULT_PORT",
+    "MAX_DATAGRAM_BYTES",
+    "MAX_INSTRUCOES_POR_DATAGRAMA",
+    "RATE_GLOBAL",
+    "RATE_PER_IP",
+    "SUPPORTED_VERSION",
     "UDP_APROXIMACAO_DOS_PRONTOS",
     "UDP_CANNED_TRIGGER_MODES",
     "UDP_CUSTOM_VALUE_MODES",
@@ -625,16 +630,11 @@ __all__ = [
     "UDP_MIC_LED_MODES",
     "UDP_TRIGGER_MODES",
     "UDP_TRIGGER_SIDES",
-    "MAX_DATAGRAM_BYTES",
-    "MAX_INSTRUCOES_POR_DATAGRAMA",
-    "RATE_GLOBAL",
-    "RATE_PER_IP",
-    "SUPPORTED_VERSION",
     "RateLimiter",
     "UdpHandler",
     "UdpServer",
     "parse_side",
     "parse_side_and_value",
-    "resolve_numbered_trigger_mode",
     "resolve_instruction_type",
+    "resolve_numbered_trigger_mode",
 ]

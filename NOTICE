@@ -253,26 +253,26 @@ Fontes tipográficas e glifos
 MATERIAL DE TERCEIROS QUE O PROJETO NÃO INCORPOROU
 ==================================================
 
-Curvas de força dos modos "prontos" de gatilho do protocolo UDP dos mods
------------------------------------------------------
+Curvas de força dos modos "prontos" de gatilho dos mods por UDP
+----------------------------------------------------------------
 
-O protocolo do aplicativo de terceiro (protocolo UDP dos mods) define doze modos de gatilho identificados por
+O protocolo UDP dos mods define doze modos de gatilho identificados por
 nome (Hard, Soft, Choppy, GameCube e outros), cujo efeito depende de tabelas
-de bytes fixas. Essas tabelas estão transcritas no repositório
-um repositório público de terceiro, que não declara licença alguma. Obra publicada sem
-licença mantém todos os direitos reservados ao autor, e por isso as tabelas
-não foram copiadas.
+de bytes fixas. Essas tabelas estão transcritas num repositório público de
+terceiro que não declara licença alguma. Obra publicada sem licença mantém
+todos os direitos reservados ao autor, e por isso as tabelas não foram
+copiadas.
 
-O que o Hefesto usa do ecossistema protocolo UDP dos mods são fatos de interoperabilidade: os
+O que o Hefesto usa desse protocolo são fatos de interoperabilidade: os
 números do enum de instruções, necessários para que o servidor UDP entenda os
 pacotes de mods existentes (as divergências entre implementações estão em
 docs/protocol/udp-schema.md), e o formato do report de saída, que é do
 hardware da Sony. Nenhum dos dois é código de terceiro.
 
-Consequência: os doze modos "prontos" do protocolo UDP dos mods não reproduzem o efeito original
+Consequência: os doze modos "prontos" não reproduzem o efeito original
 no Hefesto. Cada um vira o preset mais próximo, numa tabela própria escrita sem
 nenhum byte das tabelas acima (docs/protocol/udp-schema.md, «Aproximados»): um
-mod que chame Instruction.Hard() sente uma resistência parecida, não a do protocolo UDP dos mods.
+mod que chame Instruction.Hard() sente uma resistência parecida, não a original.
 
 Servidor DSU (cemuhook)
 -----------------------

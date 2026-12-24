@@ -3721,7 +3721,7 @@ def test_trigger_threshold_grava_limiar_no_store():
     assert store.counter("udp.applied.TriggerThreshold") == 1
 
 
-def test_trigger_threshold_aceita_layout_canonico_do_udp():
+def test_trigger_threshold_aceita_layout_numerado():
     handler, _, store = _mk_handler()
     payload = {
         "version": 1,
@@ -3760,7 +3760,7 @@ def test_reset_to_user_settings_zera_a_deadzone():
     assert store.udp_trigger_threshold_de(UNIQ_DO_DESTINO) == (0, 0)
 
 
-def test_envelope_udp_autentico_sem_version_e_type_inteiro():
+def test_envelope_numerado_sem_version_e_type_inteiro():
     handler, fc, store = _mk_handler()
     pkt = {
         "instructions": [
@@ -3787,7 +3787,7 @@ def test_envelope_udp_autentico_sem_version_e_type_inteiro():
     assert store.udp_trigger_threshold_de(UNIQ_DO_DESTINO) == (128, 0)
 
 
-def test_trigger_update_udp_traduz_modos_com_assinatura_identica():
+def test_trigger_update_numerado_traduz_modos_com_assinatura_identica():
     from hefesto_dualsense4unix.core.trigger_effects import (
         bloco_do_efeito,
         galloping,
@@ -3808,7 +3808,7 @@ def test_trigger_update_udp_traduz_modos_com_assinatura_identica():
     assert store.counter("udp.error.TriggerUpdate") == 0
 
 
-def test_trigger_update_udp_custom_value_vira_custom_do_hefesto():
+def test_trigger_update_numerado_custom_value_vira_custom_do_hefesto():
     handler, fc, _ = _mk_handler()
     pkt = {"instructions": [{"type": 1, "parameters": [0, 1, 12, 3, 10, 200]}]}
     handler.handle_datagram(_datagram(pkt), ("127.0.0.1", 12345))
@@ -3816,7 +3816,7 @@ def test_trigger_update_udp_custom_value_vira_custom_do_hefesto():
     assert bloco == bytes([0x05, 10, 200, 0, 0, 0, 0, 0, 0, 0, 0])
 
 
-def test_trigger_update_udp_modo_pronto_se_aproxima_em_vez_de_falhar():
+def test_trigger_update_numerado_modo_pronto_se_aproxima_em_vez_de_falhar():
     from hefesto_dualsense4unix.core.trigger_effects import bloco_do_efeito, resistance
 
     handler, fc, store = _mk_handler()
@@ -3827,7 +3827,7 @@ def test_trigger_update_udp_modo_pronto_se_aproxima_em_vez_de_falhar():
     assert _gatilhos(fc) == [("left", bloco_do_efeito(resistance(0, 5)))]
 
 
-def test_ordinal_ambiguo_do_outro_mod_nao_age_errado():
+def test_ordinal_ambiguo_entre_mods_nao_age_errado():
     handler, fc, store = _mk_handler()
     pkt = {"instructions": [{"type": 6, "parameters": [0, 1, 128]}]}
     handler.handle_datagram(_datagram(pkt), ("127.0.0.1", 12345))

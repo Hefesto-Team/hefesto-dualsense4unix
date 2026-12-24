@@ -145,7 +145,7 @@
    ]
   },
   {
-   "o_que": "a cor que o mod pede pelo protocolo UDP dos mods acende só a barra do jogador do índice",
+   "o_que": "a cor que o mod pede pelo UDP acende só a barra do jogador do índice",
    "arquivo": "src/hefesto_dualsense4unix/daemon/udp_server.py",
    "de": "        indice = _como_indice(idx)\n        vale = getattr(self.controller, \"a_luz_de_fora_vale\", None)\n",
    "para": "        indice = _como_indice(idx) and 0\n        vale = getattr(self.controller, \"a_luz_de_fora_vale\", None)\n",

@@ -6135,7 +6135,7 @@ check_usb_dropout() {
     if [[ "${ds_hits:-0}" -gt 0 ]]; then
         info "o -71 ATINGE o DualSense -- storm port-independente; fix: o usbcore.quirks=054c:0ce6:gn com a cura do snd_usb_audio (o install põe os dois, preservando o áudio) OU a regra 75 authorized=0 (sem áudio)"
     else
-        info "o -71 deste boot NÃO é do DualSense -- provável outro device (ex: webcam). Valide o udp abrindo a Steam com --watch-dropout."
+        info "o -71 deste boot NÃO é do DualSense -- provável outro device (ex: webcam). Valide o DualSense abrindo a Steam com --watch-dropout."
     fi
 
     info "ver em tempo real: scripts/doctor.sh --watch-dropout"
