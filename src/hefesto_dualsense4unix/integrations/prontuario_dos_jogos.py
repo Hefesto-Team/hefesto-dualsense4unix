@@ -143,8 +143,8 @@ _ESTORVOS: dict[str, tuple[str, str, bool, bool]] = {
         "de login, e ele não está em ~/.local/share/dungeons2-compat/xauth.py. Se o "
         "tokens.txt dessa pasta ainda for válido, o jogo entra com a conta até o token "
         "vencer.",
-        "Para entrar na conta, instale o ajudante de login da origem nessa pasta; o "
-        "Hefesto não instala um. Para jogar local não precisa de nada.",
+        "O Hefesto não faz o login na conta nem indica um programa para isso. Para "
+        "jogar local não precisa de nada.",
         False,
         False,
     ),

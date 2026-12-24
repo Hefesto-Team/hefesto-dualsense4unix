@@ -3218,7 +3218,7 @@ def test_o_texto_diz_o_que_acontece_e_a_saida_com_o_caminho_do_codigo(casa_l13):
     for pedaco in ("sem conta", "amigos", "online", "só neste computador", "tokens.txt"):
         assert pedaco in estorvo.o_que
     assert onde in estorvo.o_que
-    assert "ajudante de login" in estorvo.a_cura and "não instala" in estorvo.a_cura
+    assert "nem indica" in estorvo.a_cura and "instale" not in estorvo.a_cura
     assert "jogar local não precisa" in estorvo.a_cura
 
 

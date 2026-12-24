@@ -73,6 +73,15 @@
    ]
   },
   {
+   "o_que": "o conselho do jogo sem conta não manda instalar programa de terceiro",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/prontuario_dos_jogos.py",
+   "de": "\"O Hefesto não faz o login na conta nem indica um programa para isso. Para \"\n        \"jogar local não precisa de nada.\"",
+   "para": "\"Para entrar na conta, instale o ajudante de login da origem nessa pasta; o \"\n        \"Hefesto não instala um. Para jogar local não precisa de nada.\"",
+   "antigos": [
+    "tests/unit/test_o_prontuario_diz_sem_conta_sem_o_ajudante.py"
+   ]
+  },
+  {
    "o_que": "com zero controles físicos num dos lados o aviso do ambiente congelado não sai",
    "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
    "de": "        if entrega.fisicos <= 0 or atual[4] <= 0:\n",
