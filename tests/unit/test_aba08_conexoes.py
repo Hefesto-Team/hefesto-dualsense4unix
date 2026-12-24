@@ -4194,9 +4194,9 @@ def test_o_controle_se_arrasta_com_a_procura_ligada(diario_radio, a08_radio, mon
         ensaio.fechar()
 
 
-def test_o_teclado_ligado_toma_a_vez_da_procura_e_fechar_nao_derruba_quem_pareia(mesa_lista, relogio):
+def test_o_aparelho_sem_hidraw_toma_a_vez_da_procura_e_fechar_nao_derruba_quem_pareia(mesa_lista, relogio):
     mundo, dono, central = mesa_lista(1)
-    mundo.pareado(SALA, TECLADO, classe=rm.CLASSE_DE_TECLADO)
+    mundo.pareado(SALA, TECLADO, classe=rm.CLASSE_DE_TECLADO, hid=False)
     dono._fotografar()
     relogio.durante = lambda: time.sleep(0.005)
     assert central.ligar_a_busca(True, QUARTO)["status"] == "ok"
