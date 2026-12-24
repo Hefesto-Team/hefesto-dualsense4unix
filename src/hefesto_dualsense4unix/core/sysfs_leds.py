@@ -3,6 +3,9 @@ from __future__ import annotations
 import functools
 import glob
 import os
+import time
+import weakref
+from collections.abc import Callable
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -21,10 +24,66 @@ def norm_mac(value: str | None) -> str | None:
     return s or None
 
 
+class LuzNaVibracao:
+    def __init__(
+        self,
+        vibrando: Callable[[], bool],
+        escrever: Callable[[tuple[int, int, int] | None, tuple[bool, ...] | None], bool],
+    ) -> None:
+        self.vibrando = vibrando
+        self.escrever = escrever
+        self.cor: tuple[int, int, int] | None = None
+        self.coberta: tuple[int, int, int] | None = None
+        self.jogador: tuple[bool, ...] | None = None
+        self.no: SysfsLedNode | None = None
+        self.kernel_em = float("-inf")
+
+    def levar(
+        self,
+        no: SysfsLedNode,
+        *,
+        cor: tuple[int, int, int] | None = None,
+        jogador: tuple[bool, ...] | None = None,
+    ) -> bool:
+        if not self.vibrando() or not self.escrever(cor, jogador):
+            return False
+        self.no = no
+        if cor is not None:
+            self.coberta = no.no_kernel()
+            self.cor = cor
+        if jogador is not None:
+            self.jogador = jogador
+        return True
+
+    def espera(self) -> bool:
+        return self.no is not None
+
+    def devolver(self) -> None:
+        no, cor, jogador = self.no, self.cor, self.jogador
+        self.no = None
+        if no is None:
+            return
+        no.invalidate_cache()
+        if cor is not None:
+            no.set_rgb(*cor)
+        if jogador is not None:
+            no.set_players(jogador)
+
+
+_NA_VIBRACAO: weakref.WeakValueDictionary[str, LuzNaVibracao] = weakref.WeakValueDictionary()
+
+
+def vigiar_a_vibracao(mac: str, luz: LuzNaVibracao) -> None:
+    _NA_VIBRACAO[mac] = luz
+
+
 class SysfsLedNode:
-    def __init__(self, indicator_dir: str, player_dirs: list[str]) -> None:
+    def __init__(
+        self, indicator_dir: str, player_dirs: list[str], mac: str | None = None
+    ) -> None:
         self.indicator_dir = indicator_dir
         self.player_dirs = player_dirs
+        self.mac = mac
         self._last_write: tuple[tuple[int, int, int], int] | None = None
         self._last_players: tuple[bool, ...] | None = None
         self._skip_logged = False
@@ -43,7 +102,30 @@ class SysfsLedNode:
         return os.access(self._multi_intensity, os.W_OK)
 
 
+    def _vibracao(self) -> LuzNaVibracao | None:
+        return _NA_VIBRACAO.get(self.mac) if self.mac else None
+
+    def _pelo_quadro(
+        self,
+        cor: tuple[int, int, int] | None = None,
+        jogador: tuple[bool, ...] | None = None,
+    ) -> bool:
+        luz = self._vibracao()
+        if luz is None:
+            return False
+        if luz.levar(self, cor=cor, jogador=jogador):
+            return True
+        luz.kernel_em = time.monotonic()
+        return False
+
     def get_rgb(self) -> tuple[int, int, int] | None:
+        lida = self.no_kernel()
+        luz = self._vibracao()
+        if luz is not None and luz.cor is not None and lida == luz.coberta:
+            return luz.cor
+        return lida
+
+    def no_kernel(self) -> tuple[int, int, int] | None:
         try:
             with open(self._multi_intensity) as fh:
                 parts = fh.read().split()
@@ -69,6 +151,9 @@ class SysfsLedNode:
             return None
 
     def is_on(self) -> bool:
+        luz = self._vibracao()
+        if luz is not None and luz.cor is not None:
+            return True
         valor = self._brightness_lido()
         return valor is not None and valor > 0
 
@@ -114,11 +199,16 @@ class SysfsLedNode:
                 )
                 self._foreign_logged = True
             self._last_write = None
+        if self._pelo_quadro(cor=(r, g, b)):
+            self._last_write = wanted
+            return True
         ok = True
         if self._brightness_lido() != 255:
             ok = self._write(self._indicator_brightness, "255")
         ok = self._write(self._multi_intensity, f"{r} {g} {b}") and ok
         self._last_write = wanted if ok else None
+        if (luz := self._vibracao()) is not None:
+            luz.cor = luz.coberta = None
         return ok
 
     def invalidate_cache(self) -> None:
@@ -131,16 +221,21 @@ class SysfsLedNode:
     def _padrao(self, bits: tuple[bool, ...]) -> tuple[bool, ...]:
         return tuple(bool(i < len(bits) and bits[i]) for i in range(len(self.player_dirs)))
 
-    def set_players(self, bits: tuple[bool, bool, bool, bool, bool]) -> bool:
+    def set_players(self, bits: tuple[bool, ...]) -> bool:
         if not self.player_dirs:
             return False
         padrao = self._padrao(bits)
         if self._last_players == padrao:
             return True
+        if self._pelo_quadro(jogador=padrao):
+            self._last_players = padrao
+            return True
         ok = True
         for directory, aceso in zip(self.player_dirs, padrao, strict=True):
             ok = self._write(os.path.join(directory, "brightness"), "1" if aceso else "0") and ok
         self._last_players = padrao if ok else None
+        if (luz := self._vibracao()) is not None:
+            luz.jogador = None
         return ok
 
 
@@ -149,6 +244,9 @@ class SysfsLedNode:
     ) -> bool:
         if not self.player_dirs:
             return False
+        luz = self._vibracao()
+        if luz is not None and (luz.jogador is not None or luz.vibrando()):
+            return self.set_players(bits)
         ok = True
         for i, directory in enumerate(self.player_dirs):
             want = bool(i < len(bits) and bits[i])
@@ -188,7 +286,7 @@ def discover() -> dict[str, SysfsLedNode]:
             players = sorted(
                 glob.glob(os.path.join(LEDS_ROOT, f"{prefix}:white:player-*"))
             )
-            node = SysfsLedNode(indicator, players)
+            node = SysfsLedNode(indicator, players, mac)
             key = mac if mac else f"prefix:{prefix}"
             out[key] = node
         except OSError as exc:
@@ -215,4 +313,11 @@ def _read_mac(hid_dir: str, prefix: str) -> str | None:
         return None
 
 
-__all__ = ["LEDS_ROOT", "SysfsLedNode", "discover", "norm_mac"]
+__all__ = [
+    "LEDS_ROOT",
+    "LuzNaVibracao",
+    "SysfsLedNode",
+    "discover",
+    "norm_mac",
+    "vigiar_a_vibracao",
+]

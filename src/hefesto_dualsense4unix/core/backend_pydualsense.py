@@ -55,6 +55,7 @@ from hefesto_dualsense4unix.core.led_control import (
     degrau_do_brilho_das_luzes,
     reescalar,
 )
+from hefesto_dualsense4unix.core.luz_com_o_motor import LuzComOMotor
 from hefesto_dualsense4unix.core.numeros_da_sony import (
     ESTADO_DE_CARGA,
     PID_DUALSENSE_EDGE,
@@ -73,6 +74,7 @@ from hefesto_dualsense4unix.core.ritmo_do_fio import (
     VOLTA_DO_LEITOR_S,
 )
 from hefesto_dualsense4unix.core.speaker_scale import volume_do_percentual
+from hefesto_dualsense4unix.core.sysfs_leds import LuzNaVibracao
 from hefesto_dualsense4unix.core.trigger_effects import (
     TAMANHO_DO_BLOCO_DO_GATILHO,
     bloco_do_gatilho,
@@ -897,7 +899,7 @@ _CAMPOS_QUE_MEXEM_NA_SAIDA: frozenset[str] = frozenset(
 )
 
 
-class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
+class _PinnedPyDualSense(LuzComOMotor, pydualsense):  # type: ignore[misc]
 
     _write_lock: threading.Lock = threading.Lock()
 
@@ -966,6 +968,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         self._volumes_audio: list[int | None] = [None, None, None, None]
         self._preamp_audio: int | None = None
         self._audio_status: int | None = None
+        self._luz_na_vibracao = LuzNaVibracao(self.vibrando, self._pintar_com_o_motor)
         self.zerar_estado_da_borda_do_mic()
 
     def _garantir_estado_da_borda_do_mic(self) -> None:
@@ -1056,16 +1059,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                 return self._fixar_o_transporte(tipo)
         return ConnectionType.ERROR
 
-    def soltar_o_motor_preso(self) -> None:
-        if getattr(self, "conType", None) != ConnectionType.USB:
-            return
-        from hefesto_dualsense4unix.core import ds_output_report as rep
-
-        try:
-            self.writeReport(list(rep.build_usb_report(bytearray(rep.COMMON_LEN))))
-        except Exception as exc:
-            logger.debug("soltura_do_motor_preso_falhou", err=str(exc))
-
     def _nome_da_thread(self) -> str:
         caminho = getattr(self, "_pinned_path", b"") or b""
         if isinstance(caminho, bytes):
@@ -1084,6 +1077,8 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
             fonte = self._fonte_do_lote
             if fonte is not None:
                 fonte.encerrar()
+            if self._luz_na_vibracao is not None:
+                self._luz_na_vibracao.devolver()
             self._sair_e_fechar_se_for_o_ultimo()
             self._avisar_a_queda()
 
@@ -1132,7 +1127,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                             now - self._last_change_at
                         ) < OUT_REPORT_KEEPALIVE_CONFIRMACAO_SEC
                         vencido = (now - self._last_write_at) >= OUT_REPORT_KEEPALIVE_SEC
-                        deve_escrever = mudou or (
+                        deve_escrever = mudou or self._o_kernel_acabou_de_acender(now) or (
                             vencido and (dono_do_rumble or confirmando)
                         )
                         if deve_escrever and self._a_saida_espera_a_entrada(now):
@@ -1148,6 +1143,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                             escrito = self.writeReport(out, geracao=geracao)
                             self._last_out_report, self._last_write_at = out, now
                             _o_quadro_saiu(self, out, escrito)
+                self._devolver_a_luz_ao_kernel()
                 fonte = self._fonte_do_lote
                 if fonte is not None:
                     fonte.entregar(lidos, comecou_em)
@@ -1499,14 +1495,6 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         super().setRightMotor(intensity)
         self._track_rumble_transition()
 
-    def _track_rumble_transition(self) -> None:
-        active = bool(self.leftMotor or self.rightMotor)
-        if active:
-            self._rumble_active = True
-        elif self._rumble_active:
-            self._rumble_active = False
-            self._rumble_stop_pending = True
-
     def _build_common(self, *, rumble_asserted: bool) -> bytearray:
         from hefesto_dualsense4unix.core import ds_output_report as rep
 
@@ -1649,6 +1637,8 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                 return 0
             if saida_presa.calada(self._chave_da_saida, time.monotonic()):
                 return 0
+            if geracao is None:
+                outReport = self._com_o_motor(outReport)  # noqa: N806
             if len(outReport) == BT_REPORT_LEN and outReport[0] == BT_REPORT_ID:
                 from hefesto_dualsense4unix.core import ds_output_report as rep
 
@@ -2967,6 +2957,9 @@ class PyDualSenseController(IController):
         self._led_uncovered_prev = uncovered
 
         for key, handle in handles.items():
+            luz = getattr(handle, "_luz_na_vibracao", None)
+            if key in mapping and isinstance(luz, LuzNaVibracao):
+                sysfs_leds.vigiar_a_vibracao(str(sysfs_leds.norm_mac(key)), luz)
             with contextlib.suppress(Exception):
                 handle._suppress_leds = (
                     key in mapping or self._detect_transport(handle) == "bt"

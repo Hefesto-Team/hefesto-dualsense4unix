@@ -251,6 +251,34 @@
    "antigos": [
     "tests/unit/test_o_numero_que_o_jogo_nao_deixa_adotar_se_diz_uma_vez.py"
    ]
+  },
+  {
+   "o_que": "a luz pedida com o motor ligado vai no quadro do motor, nunca pelo sysfs",
+   "arquivo": "src/hefesto_dualsense4unix/core/sysfs_leds.py",
+   "de": "        if luz.levar(self, cor=cor, jogador=jogador):\n            return True\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o quadro só de luz leva o motor que o laço mantém",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "            if geracao is None:\n                outReport = self._com_o_motor(outReport)  # noqa: N806\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a luz do kernel que chega junto do motor é coberta na volta seguinte",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "mudou or self._o_kernel_acabou_de_acender(now) or (",
+   "para": "mudou or (",
+   "antigos": []
+  },
+  {
+   "o_que": "quando a vibração acaba, a cor volta ao sysfs e o kernel a guarda",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "                self._devolver_a_luz_ao_kernel()\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [

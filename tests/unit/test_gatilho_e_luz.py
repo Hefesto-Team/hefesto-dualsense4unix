@@ -55,6 +55,7 @@ from pydualsense.pydualsense import DSTrigger
 from hefesto_dualsense4unix.core import evdev_reader
 from hefesto_dualsense4unix.core import external_leds
 from hefesto_dualsense4unix.core.led_control import player_led_pattern
+from hefesto_dualsense4unix.core.luz_com_o_motor import RESPIRO_DA_VIBRACAO_S
 from hefesto_dualsense4unix.daemon.subsystems import gamepad
 from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
 from hefesto_dualsense4unix.daemon.subsystems.coop import _SecondaryPlayer
@@ -8398,3 +8399,127 @@ class TestOsDezenoveModosEntramEVoltam:
 
     def test_a_lista_tem_dezenove_hoje(self) -> None:
         assert (len(PRESETS), len(PRESETS_ANTIGOS)) == (11, 8)
+
+
+@dataclass
+class _LinhaDoTempo:
+    handle: Any
+    no: Any
+    agora: float
+    quadros: list[tuple[float, str, bytes]]
+
+    def motor(self, valor: int) -> None:
+        self.handle.setLeftMotor(valor)
+        self.handle.setRightMotor(valor)
+
+    def girar(self, roteiro: dict[int, Callable[[], Any]], voltas: int) -> None:
+        passo = {"n": 0}
+
+        def dormir(*_a: Any, **_k: Any) -> None:
+            self.agora += 0.008
+            passo["n"] += 1
+            roteiro.get(passo["n"], lambda: None)()
+            self.handle.ds_thread = passo["n"] < voltas
+
+        self.handle._dormir_a_volta = dormir
+        self.handle.ds_thread = True
+        self.handle._girar_a_volta()
+
+    def zerados(self, desde: float) -> list[tuple[float, str]]:
+        return [(t, quem) for t, quem, c in self.quadros if t >= desde and not (c[2] and c[3])]
+
+
+@pytest.fixture(params=["usb", "bt"])
+def linha_do_tempo(
+    request: pytest.FixtureRequest, fake_leds: Path, monkeypatch: pytest.MonkeyPatch
+) -> _LinhaDoTempo:
+    from pydualsense.enums import ConnectionType
+
+    radio = request.param == "bt"
+    h = _PinnedPyDualSense(b"/dev/hidraw-de-mentira", is_edge=False)
+    h.conType = ConnectionType.BT if radio else ConnectionType.USB
+    h.connected = True
+    h.light, h.audio, h.triggerL, h.triggerR = DSLight(), DSAudio(), DSTrigger(), DSTrigger()
+    linha = _LinhaDoTempo(h, sysfs_leds.discover()["aabbcc000001"], 100.0, [])
+
+    def no_fio(quadro: bytes) -> int:
+        linha.quadros.append((linha.agora, "nosso", bytes(quadro)[3 if radio else 1:]))
+        return len(quadro)
+
+    escrever_no_sysfs = sysfs_leds.SysfsLedNode._write
+
+    def no_kernel(caminho: str, dado: str) -> bool:
+        linha.quadros.append((linha.agora, "kernel", bytes(47)))
+        return escrever_no_sysfs(caminho, dado)
+
+    h.device = SimpleNamespace(write=no_fio)
+    for nome in ("_ler_sem_espera", "_o_quadro_saiu"):
+        monkeypatch.setattr(bp, nome, lambda *_a: None)
+    monkeypatch.setattr(bp, "_o_buraco_da_volta", lambda *_a: False)
+    monkeypatch.setattr(h, "_esvaziar_a_fila", list)
+    monkeypatch.setattr(h, "_registrar_leitura_vazia", lambda: None)
+
+    def caiu(exc: BaseException) -> None:
+        raise AssertionError("a volta caiu") from exc
+
+    monkeypatch.setattr(h, "_dizer_a_saida_da_volta", caiu)
+    monkeypatch.setattr(h, "_a_saida_espera_a_entrada", lambda _agora: False)
+    monkeypatch.setattr(sysfs_leds.SysfsLedNode, "_write", staticmethod(no_kernel))
+    monkeypatch.setattr(bp.time, "monotonic", lambda: linha.agora)
+    ctl = bp.PyDualSenseController()
+    ctl._handles = {"AA:BB:CC:00:00:01": h}
+    ctl._refresh_sysfs_leds()
+    linha.quadros.clear()
+    return linha
+
+
+def test_a_luz_que_muda_na_vibracao_vai_no_quadro_do_motor_e_volta_ao_kernel_depois(
+    linha_do_tempo: _LinhaDoTempo,
+) -> None:
+    linha, no = linha_do_tempo, linha_do_tempo.no
+    jogador = (True, False, True, False, True)
+    roteiro: dict[int, Callable[[], Any]] = {5: lambda: linha.motor(200)}
+    for n in range(10, 100, 10):
+        roteiro[n] = lambda n=n: no.set_rgb(n, 7, 9)
+        roteiro[n + 3] = lambda n=n: no.set_players((n % 20 == 0, True, False, False, False))
+    roteiro[100] = lambda: (no.set_rgb(1, 2, 3), no.set_players(jogador))
+    lidas: list[Any] = []
+    roteiro[101] = lambda: lidas.extend([no.get_rgb(), no.no_kernel(), no.is_on()])
+    roteiro[102] = lambda: linha.motor(0)
+    vibra, para = 100.0 + 6 * 0.008, 100.0 + 101 * 0.008
+    linha.girar(roteiro, 200)
+
+    assert [z for z in linha.zerados(vibra) if z[0] < para] == []
+    luzes = [c for _t, quem, c in linha.quadros if quem == "nosso" and c[1] & 0x04]
+    assert len(luzes) == 10
+    assert tuple(luzes[-1][44:47]) == (1, 2, 3)
+    assert lidas == [(1, 2, 3), (0, 0, 255), True]
+    assert no.no_kernel() == (1, 2, 3)
+    assert [Path(d, "brightness").read_text() for d in no.player_dirs] == list("10101")
+    do_kernel = [t for t, quem, _c in linha.quadros if quem == "kernel"]
+    assert min(do_kernel) >= para + RESPIRO_DA_VIBRACAO_S
+
+
+def test_com_o_motor_parado_a_luz_e_do_kernel_e_nada_nosso_sai(
+    linha_do_tempo: _LinhaDoTempo,
+) -> None:
+    linha = linha_do_tempo
+    linha.girar({400: lambda: linha.no.set_rgb(4, 5, 6)}, 700)
+    depois = [quem for t, quem, _c in linha.quadros if t >= 100.0 + 400 * 0.008 - 0.001]
+    assert depois == ["kernel"]
+    assert linha.no.no_kernel() == (4, 5, 6)
+
+
+def test_a_luz_do_kernel_que_chega_junto_do_motor_nao_deixa_buraco(
+    linha_do_tempo: _LinhaDoTempo,
+) -> None:
+    linha = linha_do_tempo
+    atrasado = 100.0 + 402 * 0.008
+    linha.girar({
+        400: lambda: linha.no.set_rgb(4, 5, 6),
+        401: lambda: linha.motor(200),
+        402: lambda: linha.quadros.append((linha.agora, "kernel", bytes(47))),
+    }, 500)
+    volta = [t for t, quem, c in linha.quadros if quem == "nosso" and c[2] and t > atrasado - 0.001]
+    assert volta[0] - atrasado < 0.02
+    assert len(volta) < 10
