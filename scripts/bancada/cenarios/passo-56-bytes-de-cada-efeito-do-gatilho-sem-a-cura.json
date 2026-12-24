@@ -10,9 +10,9 @@
   {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
   {"faz": "servico.modo", "valores": {"modo": "mouse_teclado"}},
   {"canal": "ipc.modo", "igual": "mouse_teclado", "ate_s": 30},
-  {"faz": "ipc.pede", "em": 1, "valores": {"metodo": "trigger.set", "params": {"side": "right", "mode": "Weapon", "params": [3, 6, 200]}}},
+  {"faz": "ipc.pede", "em": 1, "valores": {"metodo": "trigger.set", "params": {"side": "right", "mode": "Weapon", "params": [3, 6, 160]}}},
   {"canal": "ipc.resposta", "em": 1, "igual": "respondeu"},
   {"canal": "gatilho.direito", "em": 1, "igual": "arma"},
-  {"canal": "gatilho.direito.forca", "em": 1, "igual": 0.75, "morde": true}
+  {"canal": "gatilho.direito.forca", "em": 1, "igual": 0.625, "morde": true}
  ]
 }
