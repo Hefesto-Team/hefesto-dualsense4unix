@@ -813,6 +813,13 @@
    "de": "                lambda: not self._pendentes() and not self._prometidas,\n",
    "para": "                lambda: not self._prometidas and not any(isinstance(vez, _DesfazerDoPad) for _, vez in self._pendentes()),\n",
    "antigos": []
+  },
+  {
+   "o_que": "o nó que nasce entre a leitura e a entrega fica de fora",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        if atrasados:\n            self._retry_spawn = True\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [

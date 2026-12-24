@@ -501,6 +501,7 @@ class CoopManager:
 
     def _os_nos_chegaram(self, nos: NosVistos | None) -> None:
         self._descobrindo = False
+        atrasados = self._redescobrir
         force, origem = self._pedido_dos_nos
         self._pedido_dos_nos = (False, None)
         if nos is None:
@@ -510,6 +511,8 @@ class CoopManager:
             self.sync(force=force, origem=origem, nos=nos)
         except Exception as exc:
             logger.warning("coop_sync_da_descoberta_falhou", err=str(exc))
+        if atrasados:
+            self._retry_spawn = True
 
     def o_numero_pedido_pela_tela(self, chaves: Iterable[str]) -> None:
         self._o_posto_segue_o_pedido(frozenset(h for h in (_so_hex(str(c)) for c in chaves) if h))
