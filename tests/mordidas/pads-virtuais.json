@@ -435,8 +435,8 @@
   {
    "o_que": "o controle que nasce com a leitura em voo perde o aviso na entrega e fica sem pad",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
-   "de": "        if a_pasta_mudou and nos is not None:\n            self._retry_spawn = True\n",
-   "para": "",
+   "de": "            self._retry_spawn = self._retry_spawn or nos is not None\n",
+   "para": "            self._retry_spawn = bool(self._retry_spawn)\n",
    "antigos": []
   },
   {
