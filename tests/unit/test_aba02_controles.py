@@ -793,9 +793,12 @@ def test_o_touchpad_a_luz_e_o_led_moram_numa_caixa_so_e_num_svg_so_com_os_glifos
         assert 'class="moldura luz"' not in cartao and 'class="moldura led"' not in cartao
         titulo = coluna.split('<div class="rot rot-linha">', 1)[1].split("</div>", 1)[0]
         assert titulo.startswith("Touchpad") and 'data-gesto="touchpad"' in titulo
-        assert 'data-campo="luz-hex"' not in titulo and coluna.count('data-campo="luz-hex"') == 1, (
-            "o código da cor voltou à linha do título e empurra o botão do touchpad para fora do cartão")
-        desenho = coluna.split('<div class="desenho">', 1)[1]
+        assert 'data-campo="luz-hex"' not in cartao and not re.search(r">[^<]*#[0-9a-fA-F]{6}\b", coluna), (
+            "o código da cor da luz voltou ao cartão do touchpad")
+        abre_o_desenho = re.search(r'<div class="desenho"[^>]*>', coluna).group(0)
+        assert 'data-campo="luz-porque"' in abre_o_desenho and 'data-hef-atributo="title"' in abre_o_desenho, (
+            f"o desenho não explica quem manda na luz: {abre_o_desenho}")
+        desenho = coluna.split(abre_o_desenho, 1)[1]
         svg = desenho.split("<svg", 1)[1].split("</svg>", 1)[0]
         assert coluna.count("<svg") == 1, "o desenho do touchpad, da barra e do LED não é um SVG só"
         barra = svg.split('class="barra-luz"', 1)[1].split("</g>", 1)[0]
@@ -842,7 +845,7 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
       const botoes = [false, true].map(off => { botao.classList.toggle('off', off); return caixa(botao); });
       botao.classList.toggle('off', estava);
       return {
-        cartao: caixa(tp), botoes, codigo: caixa(tp.querySelector('[data-campo="luz-hex"]')),
+        cartao: caixa(tp), botoes, texto: tp.innerText, dica: tp.querySelector('.desenho').title,
         pontos: [...c.querySelectorAll('.desenho circle[data-regiao]')].map(cor),
         l3: c.querySelector('[data-campo="l3"]').classList.contains('on'),
         r3: c.querySelector('[data-campo="r3"]').classList.contains('on'),
@@ -857,6 +860,7 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
       };
     }"""
     cor_da_barra = "#f1a33c"
+    quem_manda = a02.luz_porque(a02.ROTULO_DA_LUZ_APAGADA, None)
     pintado = {}
     with sync_playwright() as pw:
         nav = pw.chromium.launch(executable_path=str(CHROME), args=["--no-sandbox"])
@@ -869,7 +873,8 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
             antes = pg.evaluate(ler)
             pg.evaluate("p => window.__hef.pintar({colunas: {p1: p}})", {
                 "touch-regiao": "meio", "l3": a02.CLICADO % a02.ROTULO_DO_CLIQUE["l"],
-                "r3": a02.ROTULO_DO_CLIQUE["r"], "luz-cor": cor_da_barra, "lampadas": lampadas_do_jogador(3)})
+                "r3": a02.ROTULO_DO_CLIQUE["r"], "luz-cor": cor_da_barra, "lampadas": lampadas_do_jogador(3),
+                "luz-porque": quem_manda})
             pintado[largura] = pg.evaluate(ler)
             pg.close()
         nav.close()
@@ -900,12 +905,12 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
         assert abs((d[2] - d[0]) - (u[2] - u[0])) <= 1 or abs((d[3] - d[1]) - (u[3] - u[1])) <= 1, (
             f"em {largura} px o desenho não cresce até a caixa: {d} em {u}")
         assert not lido["rola"], f"em {largura} px a aba rola"
-        c, cor = lido["cartao"], lido["codigo"]
+        c = lido["cartao"]
         for estado, b in zip(("Ligado", "Desligado"), lido["botoes"], strict=True):
             assert c[0] <= b[0] and b[2] <= c[2] and c[1] <= b[1] and b[3] <= d[1], (
                 f"em {largura} px o botão do touchpad em {estado} sai do cartão: {b} em {c}")
-        assert c[0] <= cor[0] and cor[2] <= c[2] and d[3] <= cor[1] and cor[3] <= c[3], (
-            f"em {largura} px o código da cor cobre o desenho ou sai do cartão: {cor}, desenho {d}, cartão {c}")
+        assert "#" not in lido["texto"] and lido["dica"] == quem_manda, (
+            f"em {largura} px o cartão mostra o código da cor ou o desenho não diz quem manda na luz: {lido}")
 
 
 @pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")

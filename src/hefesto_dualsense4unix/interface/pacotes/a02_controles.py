@@ -287,40 +287,15 @@ ROTULO_DA_LUZ_APAGADA = rotulo_lightbar(
 HEX_DA_LUZ_APAGADA = "#000000"
 
 
-def luz_hex(rotulo: str | None, base: tuple[int, ...] | None) -> str:
-    import mesa_viva
-
+def _cor_da_barra(rotulo: str | None, base: tuple[int, ...] | None) -> str:
     if rotulo is None and base is not None:
         return "#{:02X}{:02X}{:02X}".format(*base[:3])
-    if rotulo == ROTULO_DA_LUZ_APAGADA:
-        return HEX_DA_LUZ_APAGADA
-    return str(mesa_viva.SEM_LEITOR)
+    return HEX_DA_LUZ_APAGADA if rotulo == ROTULO_DA_LUZ_APAGADA else ""
 
 
-def _cor_da_barra(rotulo: str | None, base: tuple[int, ...] | None) -> str:
-    hex_ = luz_hex(rotulo, base)
-    return hex_ if hex_.startswith("#") else ""
-
-
-ROTULO_DA_LUZ_SEGURADA = rotulo_lightbar({"lightbar_disputada": True}, {})[0]
-
-ROTULO_DA_LUZ_DESCONHECIDA = rotulo_lightbar({}, {})[0]
-
-PALAVRA_DA_LUZ: dict[str | None, str] = {
-    ROTULO_DA_LUZ_SEGURADA: "Steam",
-    ROTULO_DA_LUZ_DESCONHECIDA: NOME_SEM_LEITURA,
-    ROTULO_DA_LUZ_APAGADA: "Apagada",
-}
-
-DICA_DA_LUZ = ("Este é o código da cor do jogador, não a cor do controle. "
+DICA_DA_LUZ = ("Esta é a cor do jogador, não a cor do controle. "
                "Quem a escolhe é o Hefesto, pela mesma tabela que acende as "
                "cinco lâmpadas.")
-
-
-def luz_palavra(rotulo: str | None, base: tuple[int, ...] | None) -> str:
-    if rotulo in PALAVRA_DA_LUZ:
-        return PALAVRA_DA_LUZ[rotulo]
-    return luz_hex(rotulo, base)
 
 
 def luz_porque(rotulo: str | None, base: tuple[int, ...] | None) -> str:
@@ -890,7 +865,6 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         cards[uniq] = {
             "bateria": texto_da_bateria(pct),
             "bateria-barra": estado["bat"],
-            "luz-hex": luz_palavra(rotulo_da_luz, base_da_luz),
             "mic-selo": selo_composto(a),
             "mic-retorno": (mesa_viva.BOTAO_MIC_RETORNO
                             if monitor_do_microfone.esta_ligado(uniq) else ""),

@@ -196,6 +196,20 @@
       "de": ".moldura.touchp .todo-sw-toque{margin-left:auto;",
       "para": ".moldura.touchp .todo-sw-toque{margin-left:77px;",
       "antigos": []
+    },
+    {
+      "o_que": "o código da cor da luz que volta ao cartão do touchpad da Jogar é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "              {glifo_unico(luz, c[\"jogador\"])}\n              <div class=\"touch\">",
+      "para": "              {glifo_unico(luz, c[\"jogador\"])}<span>{luz.upper()}</span>\n              <div class=\"touch\">",
+      "antigos": []
+    },
+    {
+      "o_que": "o desenho do touchpad que deixa de dizer quem manda na luz é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "<div class=\"desenho\" data-campo=\"luz-porque\" data-hef-alvo=\"atributo\" data-hef-atributo=\"title\" title=\"{DE_QUEM_E_A_LUZ}\">",
+      "para": "<div class=\"desenho\">",
+      "antigos": []
     }
   ],
   "nao_mordem": []

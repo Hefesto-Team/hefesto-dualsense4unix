@@ -1191,16 +1191,16 @@ def test_a_linha_do_dono_do_tom_de_toda_cor_aparece_nos_dois_temas(tema):
 O_LED_DO_JOGADOR_SE_LE_EM_TODO_TEMA = "S5-O-LED-DO-JOGADOR-SEGUE-O-TEMA-22-12"
 LIMIAR_DO_LED = 3.0
 LER_O_LED_E_A_BARRA = r"""(function(){
-"""+CAMADAS+r"""  var leds = Array.prototype.filter.call(document.querySelectorAll('.luzinhas'), function(l){
+"""+CAMADAS+r"""  var HEX_DA_BARRA = /#[0-9a-f]{6}/i;
+  var leds = Array.prototype.filter.call(document.querySelectorAll('.luzinhas'), function(l){
     return l.getClientRects().length && l.querySelector('rect.on') && l.querySelector('rect:not(.on)'); });
   var barras = Array.prototype.filter.call(document.querySelectorAll('.barra-luz[data-campo="luz-cor"]'), function(b){
-    var hex = b.closest('.moldura').querySelector('[data-campo="luz-hex"]');
-    return b.getClientRects().length && hex && /^#[0-9a-f]{6}$/i.test(hex.textContent.trim()); });
+    return b.getClientRects().length && HEX_DA_BARRA.test(b.getAttribute('style')); });
   return JSON.stringify({
     leds: leds.map(function(l){ return {aceso: getComputedStyle(l.querySelector('rect.on')).fill,
       apagado: getComputedStyle(l.querySelector('rect:not(.on)')).fill, fundo: camadas(l)}; }),
     barras: barras.map(function(b){ return {cor: getComputedStyle(b).color,
-      hex: b.closest('.moldura').querySelector('[data-campo="luz-hex"]').textContent.trim()}; })});
+      hex: HEX_DA_BARRA.exec(b.getAttribute('style'))[0]}; })});
 })()"""
 
 

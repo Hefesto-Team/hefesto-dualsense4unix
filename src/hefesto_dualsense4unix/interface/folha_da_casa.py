@@ -128,7 +128,7 @@ body.por-controle .faixa,body.por-controle .faixa .div,body.por-controle .faixa 
 body.por-controle .faixa>span{{line-height:16px !important}}
 body.por-controle .sensores-peca .sw,body.por-controle .moldura.touchp .todo-sw-toque{{height:{_A}px !important;font-size:{_L}px !important}}
 body.por-controle .moldura.touchp .todo-sw-toque .t-lig,body.por-controle .moldura.touchp .todo-sw-toque .t-des{{font-size:{_L}px !important}}
-body.por-controle .rot,body.por-controle .rot-vol,body.por-controle .vol .n,body.por-controle .de-quem,body.por-controle .xy,body.por-controle .stick-rot,body.por-controle .gat-linha,body.por-controle .gat-linha .n,body.por-controle .eixo{{font-size:{_L}px !important}}
+body.por-controle .rot,body.por-controle .rot-vol,body.por-controle .vol .n,body.por-controle .xy,body.por-controle .stick-rot,body.por-controle .gat-linha,body.por-controle .gat-linha .n,body.por-controle .eixo{{font-size:{_L}px !important}}
 body.por-controle .selo-ativo,body.por-controle .rot .selo-som,body.por-controle .selo-palavra{{font-size:{_L}px !important}}
 body.por-controle .vol,body.por-controle .puxa-vol,body.por-controle .puxa-vol::-webkit-slider-runnable-track,body.por-controle .puxa-vol::-webkit-slider-thumb{{height:{_A}px !important}}
 body.por-controle .mudo-i{{width:{_A}px !important;height:{_A}px !important;flex:0 0 {_A}px !important;font-size:14px !important;line-height:22px !important}}
