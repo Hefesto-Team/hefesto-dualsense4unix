@@ -65,14 +65,13 @@ só dentro do computador de quem joga e não indicam afiliação.
 
 ---
 
-A origem MIT
-------------
+O aviso das versões antigas
+---------------------------
 
-As versões do Hefesto até a 0.9.5.1 saíram sob a licença MIT, e cada cópia
-dessas versões segue sob a MIT. Daí em diante o projeto é GPL-3.0-or-later: a
-MIT permite sublicenciar, e o código que os contribuidores escreveram sob a MIT
-segue dentro da GPL-3.0 com o aviso abaixo preservado, como a própria MIT
-exige.
+A licença do Hefesto é a GPL-3.0-or-later. O texto abaixo não é a licença de
+hoje: é o aviso das versões até a 0.9.5.1, que saíram sob a MIT. Cada cópia
+daquelas versões segue sob a MIT, e o código escrito nelas segue aqui dentro da
+GPL-3.0, com o aviso preservado, como a própria MIT exige.
 
 MIT License
 
@@ -314,7 +313,7 @@ Fontes tipográficas e glifos
 
   - A engrenagem de src/hefesto_dualsense4unix/interface/experimental/icones.json
     é o ícone «settings» do Feather (https://github.com/feathericons/feather),
-    sob a licença MIT reproduzida acima em «A origem MIT»:
+    sob a licença MIT reproduzida acima em «O aviso das versões antigas»:
 
       Copyright (c) 2013-2023 Cole Bemis
 
@@ -457,7 +456,8 @@ Jogos
     https://github.com/lutris/lutris
   - MangoHud, de flightlessmango (MIT): os números do jogo na tela.
     https://github.com/flightlessmango/MangoHud
-  - a documentação pública do Steam Input, da Valve: os modos dos gatilhos.
+  - Steam Input, da Valve (documentação pública, sem licença declarada): os
+    modos dos gatilhos.
     https://partner.steamgames.com/doc/api/isteaminput
   - dualsense-games-compat-check, de ClearlyClaire (sem licença declarada): o
     que os jogos pedem ao controle.
@@ -478,15 +478,25 @@ Também ajudaram a conferir a documentação do protocolo
   - KytyPS5 (GPL-2.0): https://github.com/KytyPS5/KytyPS5
   - shadPS4 (GPL-2.0): https://github.com/shadps4-emu/shadPS4
   - joycon-turnoff, de Sopsy (MIT): https://github.com/Sopsy/joycon-turnoff
-  - quem relata e responde em https://github.com/ValveSoftware/steam-for-linux
+  - steam-for-linux, da Valve (sem licença declarada), com quem relata e
+    responde: https://github.com/ValveSoftware/steam-for-linux
 
-E quem abriu o caminho para eles
---------------------------------
+Quem veio antes deles
+---------------------
 
 Vários dos projetos acima agradecem a outros, e o agradecimento segue daqui:
-Chiaki, de thestr4ng3r; chiaki-ng, de streetpea; dualsense-tester, de daidr;
-node-dualsense, de CamTosh; Pico_W-Dualsense, de rafaelvaloto; ViGEmBus, de
-nefarius; os descritores publicados por dogtopus; Battle Beaver Customs; Peter
+
+  - Chiaki, de thestr4ng3r (AGPL-3.0): https://git.sr.ht/~thestr4ng3r/chiaki
+  - chiaki-ng, de streetpea (AGPL-3.0): https://github.com/chiaki-ng/chiaki-ng
+  - dualsense-tester, de daidr (MIT): https://github.com/daidr/dualsense-tester
+  - node-dualsense, de CamTosh (sem licença declarada):
+    https://github.com/CamTosh/node-dualsense
+  - Pico_W-Dualsense, de rafaelvaloto (MIT):
+    https://github.com/rafaelvaloto/Pico_W-Dualsense
+  - ViGEmBus, de nefarius (BSD-3-Clause):
+    https://github.com/nefarius/ViGEmBus
+
+E a dogtopus, pelos descritores que publicou; à Battle Beaver Customs; e a Peter
 Rankin, FrotBot, MTCKC e Davidobot, nos controles do Switch.
 
 Avisos de licença
@@ -504,7 +514,7 @@ Quatro partes do código seguem de perto o que essas fontes publicaram:
     dos códigos de cor: os do dualshock-tools.
 
 Os avisos que acompanham essas fontes, sob a licença MIT reproduzida acima em
-«A origem MIT»:
+«O aviso das versões antigas»:
 
   Copyright (c) 2026 awalol
   Copyright (c) 2021-2022 John "Nielk1" Klein
