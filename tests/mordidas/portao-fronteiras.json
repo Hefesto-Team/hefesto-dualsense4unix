@@ -80,6 +80,20 @@
       "de": "        _dar_ao_filho_o_lar_da_sessao(amarrado.arguments)\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "o selo do README que leva a um endereço fora do NOTICE é acusado",
+      "arquivo": "scripts/check_o_arquivo_citado_existe.py",
+      "de": "for rotulo, url in selos if url not in enderecos]",
+      "para": "for rotulo, url in selos if False]",
+      "antigos": []
+    },
+    {
+      "o_que": "o nome escrito num selo do README também precisa de crédito",
+      "arquivo": "scripts/check_o_arquivo_citado_existe.py",
+      "de": "for rotulo, _ in selos for nome in",
+      "para": "for rotulo, _ in selos[:0] for nome in",
+      "antigos": []
     }
   ],
   "nao_mordem": []

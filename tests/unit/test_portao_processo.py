@@ -30,7 +30,7 @@ def _titulos_do_adr() -> list[str]:
 
 def _titulos_da_vitrine(caminho: str) -> list[str]:
     texto = (RAIZ / caminho).read_text(encoding="utf-8")
-    secao = re.search(r"^## As dez regras\n(.*?)(?=^## |\Z)", texto, re.M | re.S)
+    secao = re.search(r"^## (?:<img[^>]*>)?As dez regras\n(.*?)(?=^## |\Z)", texto, re.M | re.S)
     assert secao
     return [t.strip() for t in re.findall(r"^\d+\. (.+)$", secao.group(1), re.M)]
 
@@ -994,7 +994,7 @@ def _corrido(caminho: str) -> str:
 def test_o_aviso_das_marcas_e_um_texto_so_e_nenhum_nome_soa_oficial() -> None:
     import yaml
 
-    aviso = _corrido("README.md").split("## Marcas ")[1]
+    aviso = _corrido("README.md").split(">Marcas ")[1]
     assert "projeto independente" in aviso and "não patrocinam" in aviso and "registrad" not in aviso
     notice, metainfo = _corrido("NOTICE"), _corrido(METAINFO)
     assert aviso in notice and f"<p>{aviso}</p>" in metainfo
@@ -1055,6 +1055,7 @@ def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de
     monkeypatch.chdir(tmp_path)
     assert mp.links_quebrados(Path("um")) == []
     site = tmp_path / "um"
+    assert not re.findall(rf'<img src="{re.escape(mp.REPO)}/[^"]*"', (site / "index.html").read_text(encoding="utf-8"))
     assert (site / nome).read_text(encoding="utf-8") == f"google-site-verification: {nome}"
     for ruim in ("", "../google0123456789abcdef.html", "index.html", "google0123456789abcdef.html.js"):
         assert mp.arquivo_do_google(tmp_path, ruim) is None
@@ -1144,7 +1145,7 @@ def _o_credito_diverge(raiz: Path) -> list[str]:
     versao = re.search(r'^version = "(.+)"', (raiz / "pyproject.toml").read_text(encoding="utf-8"), re.M).group(1)
     data = re.search(rf"^## \[{re.escape(versao)}\] — (\S+)$", (raiz / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
     leiame = (raiz / "README.md").read_text(encoding="utf-8")
-    quem = re.search(r"^## Quem faz\n(.*?)(?=^## )", leiame, re.M | re.S).group(1)
+    quem = re.search(r"^## (?:<img[^>]*>)?Quem faz\n(.*?)(?=^## )", leiame, re.M | re.S).group(1)
     perfis = [a.get("website", "") for a in citacao["authors"]]
     ruins = [f"{campo}: {achado!r} != {esperado!r}" for campo, achado, esperado in (
         ("cff-version", citacao.get("cff-version"), "1.2.0"), ("version", citacao.get("version"), versao),
@@ -1182,8 +1183,8 @@ METAINFO = "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.metainfo.xml"
 
 
 def _o_readme_passa_de_um_minuto(raiz: Path) -> list[str]:
-    texto = (raiz / "README.md").read_text(encoding="utf-8")
-    lidas = [p for p in re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", texto).replace("|", " ").split() if re.search(r"\w", p)]
+    texto = re.sub(r"\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)", " ", (raiz / "README.md").read_text(encoding="utf-8"))
+    lidas = [p for p in re.sub(r"!\[[^\]]*\]\([^)]*\)|<[^>]+>", " ", texto).replace("|", " ").split() if re.search(r"\w", p)]
     ruins = [f"{len(lidas)} palavras"] if len(lidas) > 700 else []
     blocos: list[list[str]] = [[]]
     for linha, prosa in _gerador_da_wiki()._fora_do_codigo(texto):
@@ -1214,7 +1215,7 @@ def test_o_readme_se_le_em_um_minuto(tmp_path: Path) -> None:
         (tmp_path / caminho).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(RAIZ / caminho, tmp_path / caminho)
     leiame = tmp_path / "README.md"
-    leiame.write_text(leiame.read_text(encoding="utf-8").replace("\n## Usar", "\n" + "longo " * 51 + "\n\n## Usar"),
+    leiame.write_text(leiame.read_text(encoding="utf-8").replace("\n## ", "\n" + "longo " * 51 + "\n\n## ", 1),
                       encoding="utf-8")
     assert "parágrafo com 51 palavras" in [r.split(":")[0] for r in _o_readme_passa_de_um_minuto(tmp_path)]
 

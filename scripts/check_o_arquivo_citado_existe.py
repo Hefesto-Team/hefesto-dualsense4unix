@@ -32,9 +32,10 @@ FONTE_EXTERNA = re.compile(
     r"|\bgitlab(?:\.[\w-]+)+/(?!api/)([\w-]+/[\w.-]+)"
     r"|(?<![\w./-])([\w-]+/[\w.-]+)@[0-9a-f]{7,40}\b|\b([\w-]+\.fandom\.com)/)")
 DA_CASA = "Hefesto-Team/"
-AGRADECIMENTO = re.compile(r"^## Quem abriu o caminho\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+AGRADECIMENTO = re.compile(r"^## (?:<img[^>]*>)?Quem abriu o caminho\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 CREDITOS = re.compile(r"^CRÉDITOS: .*?(?=^MATERIAL )", re.MULTILINE | re.DOTALL)
 ITEM = re.compile(r"^ *- (.*?)(?=^ *- |^\s*$|\Z)", re.MULTILINE | re.DOTALL)
+SELO = re.compile(r"\[!\[([^\]]+)\]\([^)]*\)\]\(([^)]+)\)")
 ENTRE_NOMES = re.compile(r"[(),]|\s+e\s+|\.\s*$")
 LICENCA = re.compile(r"\b(?:[AL]?GPL|MPL|MIT|BSD|Apache|Zlib|CC BY|Unlicense)|licença")
 PROVA_DE_TESTE = re.compile(r"^tests/(?:[^/]+/)*test_[^/]+\.py$")
@@ -94,8 +95,12 @@ def nomes_do_readme_sem_credito(readme: str, notice: str) -> list[str]:
                  if "https://" in item and LICENCA.search(item)]
     nomes = [re.sub(r"^[ao] ", "", nome.strip()) for item in ITEM.findall(agradecimento.group(1))
              for nome in ENTRE_NOMES.split(re.sub(r"^[^:]*: ", "", " ".join(item.split()))) if nome.strip()]
-    return [f"README.md: {nome} não está no NOTICE com endereço e licença" for nome in nomes
-            if not any(re.search(rf"(?<!\w){re.escape(nome)}(?!\w)", item, re.IGNORECASE) for item in completos)]
+    selos = SELO.findall(agradecimento.group(1))
+    nomes += [re.sub(r"^(?:de|[ao]) ", "", nome.strip()) for rotulo, _ in selos for nome in ENTRE_NOMES.split(rotulo) if nome.strip()]
+    enderecos = set(re.findall(r"https://[^\s,)]+", creditos.group(0)))
+    return [f"README.md: {nome} não está no NOTICE com endereço e licença" for nome in dict.fromkeys(nomes)
+            if not any(re.search(rf"(?<!\w){re.escape(nome)}(?!\w)", item, re.IGNORECASE) for item in completos)] + [
+        f"README.md: o selo de {rotulo} leva a {url}, que não está no NOTICE" for rotulo, url in selos if url not in enderecos]
 
 
 def paridade_sem_prova(texto_do_csv: str, existentes: frozenset[str],

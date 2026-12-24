@@ -259,6 +259,13 @@
       "de": "com_atributo(\"intocado\", caminhos)",
       "para": "com_atributo(\"outro-nome\", caminhos)",
       "antigos": []
+    },
+    {
+      "o_que": "imagem de subpasta citada no README fica fora da página publicada",
+      "arquivo": "scripts/github/montar_pagina.py",
+      "de": "PASTAS_DE_IMAGEM = (\"docs/usage/assets\", \"docs/usage/assets/glifos\", ",
+      "para": "PASTAS_DE_IMAGEM = (\"docs/usage/assets\", ",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

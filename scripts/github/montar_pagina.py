@@ -26,7 +26,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parents[1] / "wiki"))
 from qr_svg import svg_do_qr
 
 RAIZ = Path(__file__).resolve().parents[2]
-PASTAS_DE_IMAGEM = ("docs/usage/assets", "assets/appimage")
+PASTAS_DE_IMAGEM = ("docs/usage/assets", "docs/usage/assets/glifos", "assets/appimage")
 SUFIXOS_DE_IMAGEM = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
 TETO_DA_IMAGEM = 300 * 1024
 REPO = "https://github.com/Hefesto-Team/hefesto-dualsense4unix"
@@ -94,17 +94,27 @@ CABECA = """<!doctype html>
 <meta property="og:image" content="{site}{foto}">
 <meta name="twitter:card" content="summary_large_image">{google}{dados}
 <style>
-:root {{ --fundo: #fff; --texto: #1f2328; --suave: #59636e; --borda: #d1d9e0; --link: #0969da; --bloco: #f6f8fa; }}
+:root {{ --fundo: #fff; --texto: #1f2328; --suave: #59636e; --borda: #d1d9e0; --link: #6a3fb4; --bloco: #f6f3fb; }}
 @media (prefers-color-scheme: dark) {{
-  :root {{ --fundo: #0d1117; --texto: #e6edf3; --suave: #9198a1; --borda: #3d444d; --link: #4493f8; --bloco: #151b23; }}
+  :root {{ --fundo: #0d1117; --texto: #e6edf3; --suave: #9198a1; --borda: #3d444d; --link: #b794f4; --bloco: #181424; }}
 }}
 body {{ margin: 0; background: var(--fundo); color: var(--texto);
   font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }}
 main {{ max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }}
-a {{ color: var(--link); }}
+h1, h2, h3 {{ line-height: 1.3; text-wrap: balance; }}
+h2 {{ margin: 48px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--borda); }}
+h3 {{ margin: 28px 0 10px; }}
+h2 img, h3 img {{ vertical-align: -0.2em; }}
+li > img {{ vertical-align: -0.3em; }}
+li:has(> img) {{ list-style: none; margin-left: -20px; }}
+a {{ color: var(--link); text-underline-offset: 3px; }}
+p > a > img {{ vertical-align: middle; margin: 3px 2px; transition: transform .15s; }}
+p > a:hover > img {{ transform: translateY(-2px); }}
+td img {{ display: block; border-radius: 6px; }}
 img {{ max-width: 100%; height: auto; }}
 table {{ border-collapse: collapse; width: 100%; }}
-th, td {{ border: 1px solid var(--borda); padding: 6px 10px; vertical-align: top; }}
+th, td {{ border: 1px solid var(--borda); padding: 8px 10px; vertical-align: top; }}
+th {{ background: var(--bloco); }}
 pre, code {{ background: var(--bloco); border-radius: 6px; }}
 pre {{ padding: 12px; overflow-x: auto; }}
 td {{ overflow-wrap: anywhere; }}
@@ -119,7 +129,10 @@ pre code {{ padding: 0; }}
 #apoie textarea {{ width: 100%; box-sizing: border-box; background: var(--bloco); color: var(--texto);
   border: 1px solid var(--borda); border-radius: 6px; font: 13px/1.4 ui-monospace, monospace; padding: 8px; }}
 nav {{ display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 12px 16px; border-bottom: 1px solid var(--borda);
-  justify-content: center; }}
+  justify-content: center; background: var(--bloco); }}
+nav a {{ text-decoration: none; font-weight: 600; }}
+nav a:hover {{ text-decoration: underline; }}
+@media (prefers-reduced-motion: reduce) {{ p > a > img {{ transition: none; }} }}
 footer {{ border-top: 1px solid var(--borda); color: var(--suave); text-align: center; padding: 16px; }}
 </style>
 </head>

@@ -315,6 +315,14 @@ def test_o_nome_agradecido_no_readme_sem_endereco_ou_licenca_no_notice_e_acusado
         readme, notice.format(jogos.format("https://exemplo.org/t", " (sem licença declarada)"))) == []
     assert conferidor.nomes_do_readme_sem_credito(readme, notice.format(jogos.format("o jogo", ""))) == [
         f"README.md: {nome} não está no NOTICE com endereço e licença" for nome in ("ciclano", "tocador")]
+    selo = "\n[![som-um, de {}](https://selos.exemplo/a-b)]({})\n\n## Licença\n"
+    com_selo = readme.replace("\n## Licença\n", selo.format("Fulana", "https://exemplo.org/som"))
+    inteiro = notice.format(jogos.format("https://exemplo.org/t", " (sem licença declarada)"))
+    assert conferidor.nomes_do_readme_sem_credito(com_selo, inteiro) == []
+    assert conferidor.nomes_do_readme_sem_credito(
+        readme.replace("\n## Licença\n", selo.format("Sicrana", "https://exemplo.org/outro")), inteiro) == [
+        "README.md: Sicrana não está no NOTICE com endereço e licença",
+        "README.md: o selo de som-um, de Sicrana leva a https://exemplo.org/outro, que não está no NOTICE"]
     assert conferidor.nomes_do_readme_sem_credito("", notice) == [
         "README.md: falta «Quem abriu o caminho», ou faltam os créditos do NOTICE"]
 

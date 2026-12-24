@@ -384,7 +384,7 @@ def _de_onde(raiz: Path) -> str:
 
 
 def aviso_das_marcas(raiz: Path) -> str:
-    achado = re.search(r"^## Marcas\n\n(.+?)(?:\n\n|\Z)", (raiz / LEIAME).read_text(encoding="utf-8"), re.M | re.S)
+    achado = re.search(r"^## (?:<img[^>]*>)?Marcas\n\n(.+?)(?:\n\n|\Z)", (raiz / LEIAME).read_text(encoding="utf-8"), re.M | re.S)
     return " ".join(achado.group(1).split()) if achado else ""
 
 
