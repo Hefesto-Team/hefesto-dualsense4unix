@@ -345,36 +345,35 @@ def a_mesa_saiu() -> None:
         _PRIMEIRA_PERGUNTA.clear()
 
 
-def _por_decidir_locked(chave: str, momento: float) -> bool:
+def _por_decidir_locked(chave: str, momento: float) -> float | None:
     if not chave or _A_MESA_VIU is None:
-        return False
+        return None
     vistos, prazo = _A_MESA_VIU
     if momento >= prazo or chave in vistos:
-        return False
-    primeira = _PRIMEIRA_PERGUNTA.setdefault(chave, momento)
-    return momento - primeira < _POR_DECIDIR_S
+        return None
+    return min(prazo, _PRIMEIRA_PERGUNTA.setdefault(chave, momento) + _POR_DECIDIR_S)
 
 
-def _a_caminho_locked(chave: str, momento: float) -> bool:
+def _a_caminho_locked(chave: str, momento: float) -> float | None:
     for vencido in [s for s, (_i, prazo) in _A_CAMINHO.items() if momento >= prazo]:
         del _A_CAMINHO[vencido]
-    if any(dono in ("", chave) for dono, _prazo in _A_CAMINHO.values()):
-        return True
-    return _por_decidir_locked(chave, momento)
+    prazos = [prazo for dono, prazo in _A_CAMINHO.values() if dono in ("", chave)]
+    return max(prazos) if prazos else _por_decidir_locked(chave, momento)
 
 
 def a_ancora_ou_a_espera(
     identidade: str, *, agora: float | None = None, partida: float | None = None
-) -> tuple[str | None, bool]:
+) -> tuple[str | None, float | None]:
     chave = _so_hex(identidade or "")
     momento = time.monotonic() if agora is None else agora
     with _TRAVA:
         interface = _INTERFACE_DO_APARELHO.get(chave) if chave else None
         if interface:
-            return interface, False
-        if _a_caminho_locked(chave, momento):
-            return None, True
-    return None, partida is not None and 0.0 <= momento - partida < ESPERA_DA_PARTIDA_S
+            return interface, None
+        prazos = [_a_caminho_locked(chave, momento)]
+    if partida is not None and momento >= partida:
+        prazos.append(partida + ESPERA_DA_PARTIDA_S)
+    return None, max((p for p in prazos if p is not None and momento < p), default=None)
 
 
 def anotar_sem_porta(identidade: str, motivo: str) -> None:

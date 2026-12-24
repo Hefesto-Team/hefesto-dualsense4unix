@@ -614,6 +614,7 @@ class AltoFalanteSubsystem:
     _assinatura: tuple[Any, ...] | None = None
     _fim_da_volta: float = 0.0
     _a_confirmar: frozenset[str] = frozenset()
+    _esperam_o_gadget: frozenset[str] = frozenset()
     _olhado_em: float | None = None
     _desfazer_o_aviso: Callable[[], None] | None = None
     _desfazer_o_aviso_do_perfil: Callable[[], None] | None = None
@@ -1868,7 +1869,6 @@ class AltoFalanteSubsystem:
             varrer_endpoints_orfaos,
         )
         from hefesto_dualsense4unix.integrations.envelope_da_haptica import espiar_a_haptica
-        from hefesto_dualsense4unix.integrations.pad_usb import a_ancora_ou_a_espera
 
         nativo = self._o_jogo_manda_nos_motores()
         vivos: dict[str, str] = {}
@@ -1926,16 +1926,19 @@ class AltoFalanteSubsystem:
                 }
 
         na_ordem = self._nos_na_ordem(de_pe_agora)
+        esperam: set[str] = set()
         for marca in [m for m in self._sem_porta if m not in de_pe_agora]:
             self._sem_porta.pop(marca, None)
         for marca in na_ordem:
             uniq = de_pe_agora[marca]
             atual = self._endpoints.get(marca)
             if atual is not None:
-                interface, espera = a_ancora_ou_a_espera(
-                    uniq, agora=self._relogio(), partida=self._partida
+                interface, ate = self._a_ancora_ou_ate_quando(uniq)
+                propria, espera = escolher_a_ancora(
+                    uniq, interface, ate is not None, nativo=nativo
                 )
-                propria, espera = escolher_a_ancora(uniq, interface, espera, nativo=nativo)
+                if espera:
+                    esperam.add(uniq)
                 sem_porta_atual = e_sem_porta(atual.ancora)
                 if propria is None and espera and not sem_porta_atual:
                     logger.debug("haptica_endpoint_espera_o_gadget_voltar", controle=marca)
@@ -1970,12 +1973,11 @@ class AltoFalanteSubsystem:
                     )
             if not uniq:
                 continue
-            interface, espera = a_ancora_ou_a_espera(
-                uniq, agora=self._relogio(), partida=self._partida
-            )
-            propria, espera = escolher_a_ancora(uniq, interface, espera, nativo=nativo)
+            interface, ate = self._a_ancora_ou_ate_quando(uniq)
+            propria, espera = escolher_a_ancora(uniq, interface, ate is not None, nativo=nativo)
             if propria is None:
                 if espera:
+                    esperam.add(uniq)
                     logger.debug("haptica_endpoint_espera_o_gadget", controle=marca)
                     continue
                 self._dizer_sem_porta_propria(marca, uniq)
@@ -1989,6 +1991,7 @@ class AltoFalanteSubsystem:
                 self._endpoints[marca] = endpoint
                 if atual is None and getattr(endpoint, "module_id", None) is not None:
                     self._avisar_quem_o_jogo_nao_conhece(marca)
+        self._esperam_o_gadget = frozenset(esperam)
         if not self._donos_da_volta:
             self._sem_registro_no_jogo = frozenset()
 
@@ -2616,6 +2619,7 @@ class AltoFalanteSubsystem:
                 from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
                 self._marca_da_volta = RETRATO.marca(_O_QUE_ACORDA_A_VOLTA)
+                self._esperam_o_gadget = frozenset()
                 with self._passos_da_volta().isolado("som.volta"):
                     self._reconciliar(gerenciador)
                 self._contar("som.volta.voltas")
@@ -2666,6 +2670,11 @@ class AltoFalanteSubsystem:
             if _de_pe(coisa)
         )
 
+    def _a_ancora_ou_ate_quando(self, uniq: str) -> tuple[str | None, float | None]:
+        from hefesto_dualsense4unix.integrations.pad_usb import a_ancora_ou_a_espera
+
+        return a_ancora_ou_a_espera(uniq, agora=self._relogio(), partida=self._partida)
+
     def _proximo_prazo(self, gerenciador: Any) -> float | None:
         from hefesto_dualsense4unix.daemon.subsystems.rumble import TETO_DO_RUMBLE_FIXADO_S
         from hefesto_dualsense4unix.integrations import dualsense_bt_audio
@@ -2694,6 +2703,9 @@ class AltoFalanteSubsystem:
         if declarado is not None:
             prazos.append(float(declarado))
         futuros = [p for p in prazos if p > self._fim_da_volta]
+        for uniq in self._esperam_o_gadget:
+            _interface, ate = self._a_ancora_ou_ate_quando(uniq)
+            futuros.append(time.monotonic() if ate is None else ate)
         return min(futuros) if futuros else None
 
     def _ouvir_o_retrato(self) -> None:

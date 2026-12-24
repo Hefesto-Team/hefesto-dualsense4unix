@@ -308,6 +308,41 @@
    "de": "        return self.corpo.de(uniq, lambda dono: self.cala_pelo_modo(dono, canal, uniq) is None)\n",
    "para": "        return self.corpo.de(uniq)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a espera do nó da háptica que vence acorda a volta do som, e o nó nasce sem outro evento",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        for uniq in self._esperam_o_gadget:\n            _interface",
+   "para": "        for uniq in ():\n            _interface",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera que vence dentro da volta longa não se perde",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            futuros.append(time.monotonic() if ate is None else ate)\n",
+   "para": "            futuros += [] if ate is None else [ate]\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó que espera o gadget voltar também põe o prazo dele na volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "                if espera:\n                    esperam.add(uniq)\n                sem_porta_atual",
+   "para": "                sem_porta_atual",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad a caminho diz até quando se espera por ele, e não só o fim da partida",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/pad_usb.py",
+   "de": "    return max(prazos) if prazos else _por_decidir_locked(chave, momento)\n",
+   "para": "    return momento + 60.0 if prazos else _por_decidir_locked(chave, momento)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera pela mesa que calou acaba quando o que a mesa disse vence",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/pad_usb.py",
+   "de": "    return min(prazo, _PRIMEIRA_PERGUNTA.setdefault(chave, momento) + _POR_DECIDIR_S)\n",
+   "para": "    return _PRIMEIRA_PERGUNTA.setdefault(chave, momento) + _POR_DECIDIR_S\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -317,7 +352,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 339000,
-  "porque": "os 27 antigos somam 335 982 letras e a junção 337 534: os nomes trocados nas colisões custam o resto."
+  "valor": 346000,
+  "porque": "os 27 antigos somam 335 982 letras e a junção 337 534: os nomes trocados nas colisões custam o resto. O nó que nasce quando a espera vence põe o laço de verdade com o relógio injetado, 6 900 letras."
  }
 }

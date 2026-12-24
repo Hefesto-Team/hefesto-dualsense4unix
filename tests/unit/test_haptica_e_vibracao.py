@@ -76,7 +76,7 @@ from tests.unit.apoio_no_modo_xbox_a_haptica_fina import (
 )
 from hefesto_dualsense4unix.interface import regua_do_mockup as _regua
 from hefesto_dualsense4unix.integrations.haptica_bt import ConversorDeHaptica
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hefesto_dualsense4unix.testing import FakeController
 from tests.unit.apoio_a_haptica_por_audio_e_o_alto_falante_chegam_ao_radio import (
     FORJA, MESA, MOTOR, VOZ, Mesa, no_do,
@@ -1313,6 +1313,220 @@ def test_na_partida_a_haptica_espera_o_gadget_antes_do_no_sem_porta(
     mesa.volta(p2, p3)
     assert _endpoint(_P3) is not None and eh.e_sem_porta(_endpoint(_P3).ancora)
     assert _endpoint(_P2).ancora.declarado == interface
+
+
+class _ORelogioDoLaco:
+    def __init__(self, sub: Any, ate: float) -> None:
+        self.agora, self.ate, self.sub = 100.0, ate, sub
+        self.agenda: list[tuple[float, Callable[[], None]]] = []
+        self.aceso = False
+
+    def monotonic(self) -> float:
+        return self.agora
+
+    def set(self) -> None:
+        self.aceso = True
+
+    def clear(self) -> None:
+        self.aceso = False
+
+    def wait(self, falta: float) -> bool:
+        alvo = self.agora + falta
+        while not self.aceso and self.agenda and self.agenda[0][0] <= alvo:
+            self.agora, chega = self.agenda.pop(0)
+            chega()
+        if not self.aceso:
+            self.agora = alvo
+        if self.agora >= self.ate:
+            self.sub._parar.set()
+        return self.aceso
+
+
+@dataclass
+class _OLaco:
+    mesa: _Mesa
+    relogio: _ORelogioDoLaco
+    controles: list[_Controle]
+    demora: float = 0.0
+    voltas: list[float] = field(default_factory=list)
+    puladas: int = 0
+    nasceu: dict[str, tuple[float, str]] = field(default_factory=dict)
+    nos: dict[str, Any] = field(default_factory=dict)
+
+    def reconciliar(self, _alvos: Any) -> None:
+        self.relogio.agora += self.demora
+        self.demora = 0.0
+
+    def dormir(self, _segundos: float) -> bool:
+        return False
+
+    def bump(self, contador: str) -> None:
+        if contador == "som.volta.puladas":
+            self.puladas += 1
+        if contador != "som.volta.voltas":
+            return
+        self.voltas.append(self.relogio.agora)
+        assert len(self.voltas) < 20, f"a volta não descansa: {self.voltas}"
+        for controle in self.controles:
+            endpoint = self.mesa.sub._endpoints.get(eh.marca_do_aparelho(controle.uniq))
+            if endpoint is not None:
+                self.nasceu.setdefault(
+                    controle.uniq, (self.relogio.agora, endpoint.ancora.declarado))
+
+    def roda(self) -> None:
+        sub = self.mesa.sub
+        sub._store, sub._gerenciador = self, self
+        sub._fonte = lambda: list(self.controles)
+        sub._loop()
+
+
+def _o_laco_de_verdade(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, ordem: Sequence[str], ate: float = 230.0
+) -> _OLaco:
+    sub = mesa.sub
+    relogio = _ORelogioDoLaco(sub, ate)
+    for modulo in (mod, pad_usb):
+        monkeypatch.setattr(modulo, "time", relogio)
+    monkeypatch.setattr(pad_usb, "_INTERFACE_DO_APARELHO", {})
+    monkeypatch.setattr(pad_usb, "_A_CAMINHO", {})
+    monkeypatch.setattr(pad_usb, "_A_MESA_VIU", None)
+    monkeypatch.setattr(pad_usb, "_PRIMEIRA_PERGUNTA", {})
+    monkeypatch.setattr(sub, "_assinatura_da_volta", lambda _g: ("a mesa parada",))
+    monkeypatch.setattr(sub, "_a_mesa_do_som_mudou", lambda: False)
+    monkeypatch.setattr(sub, "_as_placas_mudaram", lambda: False)
+    sub._relogio, sub._acordar = relogio.monotonic, relogio
+    todos = {
+        _P1: _no_cabo(mesa, _P1, 1, "3-8", 28),
+        _P2: _Controle(_P2, "bt", "/dev/hidraw2"),
+        _P3: _no_cabo(mesa, _P3, 3, "3-7", 29),
+        _P4: _Controle(_P4, "bt", "/dev/hidraw4"),
+    }
+    mesa.assentos.update({_P2: 2, _P4: 4})
+    return _OLaco(mesa, relogio, [todos[u] for u in ordem])
+
+
+def _espera_a_partida(laco: _OLaco) -> float:
+    laco.mesa.sub._partida = 100.0
+    return 100.0 + pad_usb.ESPERA_DA_PARTIDA_S
+
+
+def _espera_o_pad_a_caminho(laco: _OLaco) -> float:
+    for controle in laco.controles:
+        pad_usb.anotar_pad_a_caminho(controle.uniq, 12.0)
+    return 112.0
+
+
+def _espera_o_gadget_sem_dono(_laco: _OLaco) -> float:
+    pad_usb.anotar_gadget_a_caminho("hefesto-pad-01", "", 9.0)
+    return 109.0
+
+
+def _espera_a_mesa_decidir(laco: _OLaco) -> float:
+    pad_usb.a_mesa_viu([], 5.0)
+    laco.relogio.agenda += [
+        (instante, lambda: pad_usb.a_mesa_viu([], 5.0)) for instante in (102.0, 104.0, 106.0)]
+    return 105.0
+
+
+def _espera_a_mesa_que_calou(_laco: _OLaco) -> float:
+    pad_usb.a_mesa_viu([], 3.0)
+    return 103.0
+
+
+def _espera_o_gadget_mais_longo_que_a_rede(laco: _OLaco) -> float:
+    for controle in laco.controles:
+        pad_usb.anotar_pad_a_caminho(controle.uniq, mod.RECONCILIA_S + 5.0)
+    return 105.0 + mod.RECONCILIA_S
+
+
+_AS_ESPERAS = (
+    _espera_a_partida, _espera_o_pad_a_caminho, _espera_o_gadget_sem_dono,
+    _espera_a_mesa_decidir, _espera_a_mesa_que_calou, _espera_o_gadget_mais_longo_que_a_rede,
+)
+
+
+@pytest.mark.parametrize("ordem", [(_P1, _P2, _P3, _P4), (_P4, _P3, _P2, _P1)])
+@pytest.mark.parametrize("espera", _AS_ESPERAS)
+def test_a_espera_que_vence_acorda_a_volta_e_o_no_da_haptica_nasce(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, espera: Any, ordem: tuple[str, ...]
+) -> None:
+    laco = _o_laco_de_verdade(mesa, monkeypatch, ordem)
+    vence = espera(laco)
+    laco.roda()
+    assert laco.nasceu == {
+        _P1: (vence, _O_CABO_DE[_P1]), _P2: (vence, ""),
+        _P3: (vence, _O_CABO_DE[_P3]), _P4: (vence, ""),
+    }
+    assert laco.voltas == [100.0, vence]
+    assert laco.puladas >= 1
+
+
+def test_a_espera_que_vence_dentro_da_volta_longa_nao_se_perde(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    laco = _o_laco_de_verdade(mesa, monkeypatch, (_P1, _P2))
+    laco.demora = pad_usb.ESPERA_DA_PARTIDA_S + 1.0
+    _espera_a_partida(laco)
+    laco.roda()
+    assert {u: quando for u, (quando, _onde) in laco.nasceu.items()} == {_P1: 106.0, _P2: 106.0}
+    assert laco.voltas == [106.0, 106.0]
+
+
+def test_a_volta_que_quebra_na_hora_do_prazo_nao_gira_sem_descanso(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    laco = _o_laco_de_verdade(mesa, monkeypatch, (_P1, _P2))
+    vence, inteira = _espera_a_partida(laco), mesa.sub._reconciliar
+
+    def _quebra(gerenciador: Any) -> None:
+        if laco.relogio.agora >= vence:
+            raise RuntimeError("o servidor de som caiu")
+        inteira(gerenciador)
+
+    monkeypatch.setattr(mesa.sub, "_reconciliar", _quebra)
+    laco.roda()
+    assert laco.voltas == [100.0, vence]
+
+
+@pytest.mark.parametrize("avisa", [True, False])
+@pytest.mark.parametrize("uniq", [_P1, _P2])
+def test_o_gadget_que_chega_antes_do_prazo_nasce_ancorado_sem_no_sem_porta_no_meio(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, uniq: str, avisa: bool
+) -> None:
+    laco = _o_laco_de_verdade(mesa, monkeypatch, (uniq,))
+    prazo = _espera_a_partida(laco)
+
+    def _chega() -> None:
+        porta.dar_porta(uniq, 2)
+        if avisa:
+            mesa.sub._acordar_a_volta("mesa")
+
+    laco.relogio.agenda.append((102.0, _chega))
+    nasce = 102.0 if avisa else prazo
+    laco.roda()
+    assert laco.nasceu == {uniq: (nasce, porta.interface_da_porta(2))}
+    assert mesa.servidor.cargas.count(eh.nome_do_endpoint(uniq)) == 1
+    assert laco.voltas == [100.0, nasce]
+
+
+@pytest.mark.parametrize("uniq", [_P1, _P2])
+def test_o_gadget_que_nao_volta_solta_o_no_quando_a_espera_vence(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, uniq: str
+) -> None:
+    laco = _o_laco_de_verdade(mesa, monkeypatch, (uniq,))
+    interface = porta.dar_porta(uniq, 2)
+
+    def _cai() -> None:
+        pad_usb.esquecer_gadget(uniq)
+        pad_usb.anotar_pad_a_caminho(uniq, 12.0)
+        mesa.sub._acordar_a_volta("mesa")
+
+    laco.relogio.agenda.append((110.0, _cai))
+    laco.roda()
+    assert laco.nasceu == {uniq: (100.0, interface)}
+    assert laco.voltas == [100.0, 110.0, 122.0]
+    endpoint = mesa.sub._endpoints[eh.marca_do_aparelho(uniq)]
+    assert endpoint.ancora.declarado == _O_CABO_DE.get(uniq, "")
 
 
 @pytest.mark.asyncio
