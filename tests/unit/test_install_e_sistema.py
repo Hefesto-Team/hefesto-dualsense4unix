@@ -8361,3 +8361,52 @@ def test_o_atalho_antigo_sai_pelo_nome_exato_e_o_vizinho_fica(tmp_path):
     subprocess.run(["bash", "-euc", "sudo() { :; }\n" + bloco], check=True, timeout=60,
                    env={"HOME": str(tmp_path), "PATH": os.environ["PATH"]})
     assert sorted(p.name for p in pasta.iterdir()) == sorted(vizinhos)
+
+
+def _reiniciar_pelo_install(tmp_path: Path, estados: list[str]) -> tuple[str, list[str]]:
+    texto = _texto(RAIZ / "install.sh")
+    funcoes = []
+    for nome in ("_o_daemon_ficou_no_ar", "_devolver_o_daemon_ao_ar", "_reiniciar_o_daemon"):
+        inicio = texto.index(f"{nome}() {{\n")
+        funcoes.append(texto[inicio:texto.index("\n}\n", inicio) + 3])
+    fila, pedidos = tmp_path / "estados", tmp_path / "pedidos"
+    fila.write_text("\n".join(estados) + "\n", encoding="utf-8")
+    roteiro = "\n".join([
+        "set -euo pipefail",
+        *funcoes,
+        f"""systemctl() {{
+            printf '%s\\n' "$2" >> "{pedidos}"
+            [[ "$2" == show ]] || return 0
+            local visto; visto="$(head -n1 "{fila}")"
+            [[ "$(wc -l < "{fila}")" -gt 1 ]] && sed -i 1d "{fila}"
+            printf 'Result=success\\nConditionResult=yes\\nActiveState=%s\\nSubState=%s\\n' ${{visto}}
+        }}""",
+        'timeout() { shift; "$@"; }',
+        "anotar_o_pedido_ao_servico() { :; }",
+        "DAEMON_UNIT_NAME=de-mentira.service PRAZO_DO_DAEMON_NO_AR_S=5 VISTO_NO_DAEMON=''",
+        "PRAZO_DA_CONFERENCIA_S=1 PASSO_DA_CONFERENCIA_S=0.05",
+        'if _reiniciar_o_daemon; then echo "NO AR"; else echo "FORA ${VISTO_NO_DAEMON}"; fi',
+    ])
+    feito = subprocess.run(
+        ["bash", "-c", roteiro], capture_output=True, text=True, check=True, timeout=30)
+    return feito.stdout, pedidos.read_text(encoding="utf-8").split()
+
+
+def test_o_install_so_diz_no_ar_com_o_servico_rodando(tmp_path: Path) -> None:
+    saida, pedidos = _reiniciar_pelo_install(tmp_path, ["inactive dead"])
+    assert "NO AR" not in saida, "o restart devolveu 0 com o serviço parado e o install disse no ar"
+    assert "FORA ActiveState=inactive ConditionResult=yes Result=success SubState=dead" in saida
+    assert "start" in pedidos, "o install não tentou subir de novo o serviço que não ficou"
+
+
+def test_o_install_espera_o_servico_que_ainda_sobe(tmp_path: Path) -> None:
+    saida, pedidos = _reiniciar_pelo_install(
+        tmp_path, ["activating start", "activating start", "active running"])
+    assert saida == "NO AR\n"
+    assert "start" not in pedidos
+
+
+def test_o_install_nao_aceita_o_servico_que_sobe_e_cai(tmp_path: Path) -> None:
+    saida, _pedidos = _reiniciar_pelo_install(
+        tmp_path, ["active running", "failed failed"])
+    assert "NO AR" not in saida

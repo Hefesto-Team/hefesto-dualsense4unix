@@ -3665,6 +3665,9 @@ DAEMON_USER_UNIT_DIR="${HOME}/.config/systemd/user"
 DAEMON_UNIT_TARGET="${DAEMON_USER_UNIT_DIR}/hefesto-dualsense4unix.service"
 DAEMON_UNIT_NAME="hefesto-dualsense4unix.service"
 PRAZO_DO_DAEMON_NO_AR_S=90
+PRAZO_DA_CONFERENCIA_S=10
+PASSO_DA_CONFERENCIA_S=0.5
+VISTO_NO_DAEMON=""
 
 readonly PARTIDA_DIR="${HOME}/.local/share/hefesto-dualsense4unix/partida"
 readonly PING_TARGET="${PARTIDA_DIR}/ping_da_presenca.py"
@@ -3735,11 +3738,37 @@ anotar_o_pedido_ao_servico() {
     } 2>/dev/null
 }
 
+_o_daemon_ficou_no_ar() {
+    local fim=$((SECONDS + PRAZO_DA_CONFERENCIA_S)) seguidas=0
+    while :; do
+        VISTO_NO_DAEMON="$(systemctl --user show "${DAEMON_UNIT_NAME}" \
+            -p ActiveState -p SubState -p Result -p ConditionResult 2>/dev/null | sort | tr '\n' ' ')" || true
+        if [[ " ${VISTO_NO_DAEMON}" == *" ActiveState=active "*" SubState=running "* ]]; then
+            seguidas=$((seguidas + 1))
+            [[ "${seguidas}" -ge 2 ]] && return 0
+        else
+            seguidas=0
+        fi
+        [[ "${SECONDS}" -ge "${fim}" ]] && return 1
+        sleep "${PASSO_DA_CONFERENCIA_S}"
+    done
+}
+
 _devolver_o_daemon_ao_ar() {
     systemctl --user reset-failed "${DAEMON_UNIT_NAME}" >/dev/null 2>&1 || true
     anotar_o_pedido_ao_servico start install "o reinício do install não pegou"
-    timeout "${PRAZO_DO_DAEMON_NO_AR_S}" systemctl --user start "${DAEMON_UNIT_NAME}" >/dev/null 2>&1
-    systemctl --user is-active --quiet "${DAEMON_UNIT_NAME}"
+    timeout "${PRAZO_DO_DAEMON_NO_AR_S}" systemctl --user start "${DAEMON_UNIT_NAME}" >/dev/null 2>&1 || true
+    _o_daemon_ficou_no_ar
+}
+
+_reiniciar_o_daemon() {
+    anotar_o_pedido_ao_servico restart install "o install pôs o serviço novo"
+    if timeout "${PRAZO_DO_DAEMON_NO_AR_S}" systemctl --user restart "${DAEMON_UNIT_NAME}" >/dev/null 2>&1 \
+       && _o_daemon_ficou_no_ar; then
+        return 0
+    fi
+    printf '      o reinício não pegou (%s); o install tenta subir de novo\n' "${VISTO_NO_DAEMON:-o systemctl restart falhou}"
+    _devolver_o_daemon_ao_ar
 }
 
 if [[ "${SKIP_SYSTEMD}" -eq 1 ]]; then
@@ -3800,21 +3829,16 @@ else
         printf '      com um jogo aberto, o daemon novo, a janela e a bandeja entram quando o jogo fechar\n'
     elif [[ "${enable_daemon}" -eq 1 ]]; then
         cumprir_a_troca daemon
-        anotar_o_pedido_ao_servico restart install "o install pôs o serviço novo"
-        if systemctl --user enable "${DAEMON_UNIT_NAME}" >/dev/null 2>&1 \
-           && { timeout "${PRAZO_DO_DAEMON_NO_AR_S}" systemctl --user restart "${DAEMON_UNIT_NAME}" >/dev/null 2>&1 \
-                || _devolver_o_daemon_ao_ar; }; then
+        if systemctl --user enable "${DAEMON_UNIT_NAME}" >/dev/null 2>&1 && _reiniciar_o_daemon; then
             printf '      daemon habilitado e no ar\n'
         else
-            warn "o daemon não ficou habilitado e no ar em ${PRAZO_DO_DAEMON_NO_AR_S} s — veja: journalctl --user -u hefesto-dualsense4unix.service -n 50"
+            warn "o daemon não ficou habilitado e no ar (${VISTO_NO_DAEMON:-o systemctl enable falhou}) — veja: journalctl --user -u hefesto-dualsense4unix.service -n 50"
         fi
     else
         if systemctl --user is-active --quiet "${DAEMON_UNIT_NAME}"; then
             cumprir_a_troca daemon
-            anotar_o_pedido_ao_servico restart install "o install pôs o serviço novo"
-            timeout "${PRAZO_DO_DAEMON_NO_AR_S}" systemctl --user restart "${DAEMON_UNIT_NAME}" >/dev/null 2>&1 \
-                || _devolver_o_daemon_ao_ar \
-                || warn "o daemon que estava no ar não voltou em ${PRAZO_DO_DAEMON_NO_AR_S} s — veja: journalctl --user -u hefesto-dualsense4unix.service -n 50"
+            _reiniciar_o_daemon \
+                || warn "o daemon que estava no ar não voltou (${VISTO_NO_DAEMON}) — veja: journalctl --user -u hefesto-dualsense4unix.service -n 50"
             printf '      unit atualizada; auto-start NÃO habilitado (respeitando a resposta do passo 6)\n'
         else
             printf '      unit copiada; auto-start NÃO habilitado (respeitando a resposta do passo 6) — suba quando quiser: systemctl --user start hefesto-dualsense4unix.service\n'

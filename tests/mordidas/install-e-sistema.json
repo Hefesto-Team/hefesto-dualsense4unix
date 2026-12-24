@@ -358,6 +358,27 @@
    "de": "    if motivo:\n        _anotar(f\"{peca.id}: não se reinstala",
    "para": "    if not motivo and pedida is None:\n        _anotar(f\"{peca.id}: não se reinstala",
    "antigos": []
+  },
+  {
+   "o_que": "o install só diz «no ar» com o serviço rodando",
+   "arquivo": "install.sh",
+   "de": "        if [[ \" ${VISTO_NO_DAEMON}\" == *\" ActiveState=active \"*\" SubState=running \"* ]]; then",
+   "para": "        if [[ -n \"${VISTO_NO_DAEMON}\" ]]; then",
+   "antigos": []
+  },
+  {
+   "o_que": "o install espera o serviço que ainda sobe",
+   "arquivo": "install.sh",
+   "de": "        [[ \"${SECONDS}\" -ge \"${fim}\" ]] && return 1\n",
+   "para": "        return 1\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o serviço que sobe e cai não conta como no ar",
+   "arquivo": "install.sh",
+   "de": "[[ \"${seguidas}\" -ge 2 ]] && return 0",
+   "para": "[[ \"${seguidas}\" -ge 1 ]] && return 0",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -423,7 +444,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 340600,
-  "porque": "os 26 antigos somam 328 947 letras e a junção 333 677: os nomes trocados nas colisões custam o resto. Em 23/12/2026 o par install e desinstalar (o ensaio na caixa contra o inventário e a varrida no lar de mentira) soma 3 475 letras: 338 200. Em 23/12/2026 o cache fora do lugar de costume entra na varrida do lar, e o Proton extraído que fica se diz pelo nome: 339 165. Em 23/12/2026 o Python de trecho dos scripts passa a rodar isolado (-I), com a régua que lista os scripts e o módulo plantado na pasta de onde se roda: 339 761. Em 24/12/2026 o atalho antigo sai pelo nome exato, com o vizinho no lugar: 340533."
+  "valor": 342600,
+  "porque": "os 26 antigos somam 328 947 letras e a junção 333 677: os nomes trocados nas colisões custam o resto. Em 23/12/2026 o par install e desinstalar (o ensaio na caixa contra o inventário e a varrida no lar de mentira) soma 3 475 letras: 338 200. Em 23/12/2026 o cache fora do lugar de costume entra na varrida do lar, e o Proton extraído que fica se diz pelo nome: 339 165. Em 23/12/2026 o Python de trecho dos scripts passa a rodar isolado (-I), com a régua que lista os scripts e o módulo plantado na pasta de onde se roda: 339 761. Em 24/12/2026 o atalho antigo sai pelo nome exato, com o vizinho no lugar: 340533. Em 24/12/2026 o install confere o serviço de pé, espera o que sobe e recusa o que cai: 342 555 letras."
  }
 }
