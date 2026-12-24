@@ -13,7 +13,7 @@
 "tests/unit/test_catraca_da_suite.py","catraca-da-suite",1447,81,"catraca-da-suite",26,"janela-e-bandeja",7,"area"
 "tests/unit/test_entrada_do_controle.py","entrada-do-controle",9047,354,"haptica-e-vibracao",15,"entrada-do-controle",13,"area"
 "tests/unit/test_extensoes.py","extensoes",20982,946,"extensoes",19,"mouse-e-teclado",15,"area"
-"tests/unit/test_gatilho_e_luz.py","gatilho-e-luz",8525,442,"gatilho-e-luz",13,"pads-virtuais",8,"area"
+"tests/unit/test_gatilho_e_luz.py","gatilho-e-luz",8580,443,"gatilho-e-luz",13,"pads-virtuais",8,"area"
 "tests/unit/test_haptica_e_vibracao.py","haptica-e-vibracao",8812,389,"haptica-e-vibracao",18,"som-saida",8,"area"
 "tests/unit/test_install_e_sistema.py","install-e-sistema",8348,428,"install-e-sistema",20,"janela-e-bandeja",8,"area"
 "tests/unit/test_ipc_e_linha_de_comando.py","ipc-e-linha-de-comando",3521,185,"extensoes",17,"ipc-e-linha-de-comando",12,"area"

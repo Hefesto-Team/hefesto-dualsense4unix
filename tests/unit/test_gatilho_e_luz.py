@@ -8,7 +8,7 @@ import json
 import pathlib
 import sys
 from collections.abc import Callable
-from itertools import pairwise
+from itertools import pairwise, permutations
 from hefesto_dualsense4unix.daemon.subsystems import luz_animada as luz
 from hefesto_dualsense4unix.profiles import efeitos_de_luz as fx
 from hefesto_dualsense4unix.profiles import estilos_de_jogo
@@ -4371,6 +4371,61 @@ def test_quem_volta_na_abertura_nao_solta_o_lugar_guardado_de_outro(
 
     guardados = mesa.registro.guardados()
     assert CHAVES[1].replace(":", "").lower() in guardados
+
+
+CHEGADA_NO_KERNEL = (("BT", "0009"), ("USB", "000A"), ("BT", "0010"), ("USB", "10000"))
+
+
+@pytest.mark.parametrize("abertura", permutations(range(4)), ids=str)
+@pytest.mark.parametrize("com_jogo", (False, True), ids=("sem-jogo", "com-jogo"))
+@pytest.mark.parametrize("fila", ((0, 1, 2, 3), (3, 1, 0, 2)), ids=("sem-memoria", "com-memoria"))
+def test_o_jogador_da_subida_nao_segue_a_corrida_das_aberturas(
+    relogio: _RelogioG12,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    abertura: tuple[int, ...],
+    com_jogo: bool,
+    fila: tuple[int, ...],
+) -> None:
+    monkeypatch.setattr(bp, "RAIZ_CLASS_HIDRAW", str(tmp_path / "hidraw"))
+    monkeypatch.setattr(bp, "TETO_DA_ABERTURA_NA_VOLTA_SEC", 0.0)
+    if fila != (0, 1, 2, 3):
+        antes = ControllerIdentityRegistry(clock=relogio)
+        antes.sync_connected([CHAVES[i] for i in fila])
+    vez: dict[bytes, tuple[threading.Event, str]] = {}
+    for i, (tipo, sufixo) in enumerate(CHEGADA_NO_KERNEL):
+        bus = "0003" if tipo == "USB" else "0005"
+        no = tmp_path / ("pci" if tipo == "USB" else "uhid") / f"{bus}:054C:0CE6.{sufixo}"
+        no.mkdir(parents=True)
+        (no / "uevent").write_text(f"HID_ID={bus}:0000054C:00000CE6\nHID_UNIQ={CHAVES[i]}\n")
+        (tmp_path / "hidraw" / f"hidraw{9 - i}").mkdir(parents=True)
+        (tmp_path / "hidraw" / f"hidraw{9 - i}" / "device").symlink_to(no)
+        vez[f"/dev/hidraw{9 - i}".encode()] = (threading.Event(), tipo)
+
+    def abrir(path: bytes, *, is_edge: bool) -> _Handle:
+        assert vez[path][0].wait(5)
+        return _Handle(vez[path][1])
+
+    mesa = _MesaG12(relogio)
+    mesa.registro.load()
+    del mesa.controle._enumerate_device_keys
+    mesa.controle._open_one = abrir  # type: ignore[method-assign]
+    mesa.controle.ouvir_as_aberturas(lambda: None)
+    mesa.controle.set_o_posto_fica_no_jogo(lambda: com_jogo)
+    mesa.controle.connect()
+    for n, i in enumerate(abertura, 1):
+        em_voo = mesa.controle._abrindo[CHAVES[i]]
+        vez[f"/dev/hidraw{9 - i}".encode()][0].set()
+        assert em_voo.pronta.wait(5)
+        mesa.controle.connect()
+        mesa.tique_da_identidade()
+        mesa.controle.connect()
+        assert len(mesa.registro.numeros_da_mesa()) == n
+        relogio.agora += 1.0
+
+    numeros = mesa.registro.numeros_da_mesa()
+    assert [numeros[CHAVES[i].replace(":", "").lower()] for i in fila] == [1, 2, 3, 4]
+    assert mesa.controle._primary_key == CHAVES[fila[0]]
 
 
 UNIQ_A = "aabbcc000001"

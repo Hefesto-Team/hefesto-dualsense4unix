@@ -279,6 +279,34 @@
    "de": "                self._devolver_a_luz_ao_kernel()\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "sem memória, o jogador segue a ordem em que o controle chegou ao computador",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "key=lambda a: (chegada_ao_computador(a[0]), a[0], a[1])",
+   "para": "key=lambda a: (a[0], a[1])",
+   "antigos": []
+  },
+  {
+   "o_que": "a fila inteira é dita antes de abrir, e a corrida das aberturas não muda o jogador",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "        self._dizer_a_fila(want_keys, [key for key, _, _ in want if key not in existing])\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle da subida que abre atrasado senta no posto dele com o jogo aberto",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "mesa - self._mesa_da_carta - da_subida",
+   "para": "mesa - self._mesa_da_carta",
+   "antigos": []
+  },
+  {
+   "o_que": "quem não abriu é dito uma vez só, e não volta à mesa a cada volta",
+   "arquivo": "src/hefesto_dualsense4unix/core/fila_da_subida.py",
+   "de": "            if key not in self._ja_ditos:\n",
+   "para": "            if True:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

@@ -42,6 +42,7 @@ from hefesto_dualsense4unix.core.evdev_reader import (
     EvdevReader,
     ligar_ao_primario,
 )
+from hefesto_dualsense4unix.core.fila_da_subida import FilaDaSubida, chegada_ao_computador
 from hefesto_dualsense4unix.core.formas_do_endereco import identidade_sem_endereco, mascarar
 from hefesto_dualsense4unix.core.led_control import (
     DA_MAO,
@@ -1660,7 +1661,7 @@ class _PinnedPyDualSense(LuzComOMotor, pydualsense):  # type: ignore[misc]
         return saidos
 
 
-class PyDualSenseController(IController):
+class PyDualSenseController(FilaDaSubida, IController):
     _abridor_do_handle: Callable[[str], int | None] | None = None
 
     _brilho_do_perfil: float | None = None
@@ -2639,6 +2640,7 @@ class PyDualSenseController(IController):
         want = self._enumerate_device_keys()
         if not want:
             self._falhas_da_abertura.clear()
+            self._dizer_a_fila((), [])
             with self._io_lock:
                 self._close_handles(keep=set())
                 self._recompute_primary()
@@ -2665,6 +2667,7 @@ class PyDualSenseController(IController):
             for key, path, is_edge in want
             if key not in existing or key in trocar
         ]
+        self._dizer_a_fila(want_keys, [key for key, _, _ in want if key not in existing])
         colhidas = self._abrir_cada_um_no_seu_fio(pedidos, trocar)
         new_handles: list[tuple[str, pydualsense]] = []
         trocados: dict[str, str] = {}
@@ -2765,17 +2768,6 @@ class PyDualSenseController(IController):
             self._conhecer_o_firmware(key, handle)
             self._reaplicar_com_as_intensidades(key, handle)
         self.reassert_resolved_outputs()
-
-    def _dizer_quem_chegou(self, new_handles: list[tuple[str, pydualsense]]) -> None:
-        chegou = getattr(self._auto_output_provider, "chegou", None)
-        if not callable(chegou):
-            return
-        for key, handle in new_handles:
-            uniq = self._key_to_uniq(key)
-            if uniq is None or not getattr(handle, "connected", True):
-                continue
-            with contextlib.suppress(Exception):
-                chegou(uniq)
 
     def _esquecer_a_luz_que_o_kernel_perdeu(
         self,
@@ -5396,8 +5388,9 @@ class PyDualSenseController(IController):
 
     def _quem_voltou_com_o_jogo_locked(self, chaves: list[str]) -> frozenset[str]:
         mesa = frozenset(chaves)
+        da_subida = self._os_da_subida_que_abriram(mesa)
         if self._o_posto_fica_no_jogo_locked():
-            chegaram = mesa - self._mesa_da_carta
+            chegaram = mesa - self._mesa_da_carta - da_subida
             self._voltou_com_o_jogo = (self._voltou_com_o_jogo | chegaram) & mesa
         else:
             self._voltou_com_o_jogo = frozenset()
@@ -6280,7 +6273,8 @@ def _hidraws_da_sony() -> list[_NoHid]:
         caminho = os.fsencode(f"/dev/hidraw{numero}")
         no_hid = _NoHid(produto, caminho, uevent.get("HID_UNIQ", ""))
         achados.append((no_do_sys.split("/"), numero, no_hid))
-    return [no_hid for _ordem, _numero, no_hid in sorted(achados, key=lambda a: (a[0], a[1]))]
+    return [no_hid for _ordem, _numero, no_hid in sorted(
+        achados, key=lambda a: (chegada_ao_computador(a[0]), a[0], a[1]))]
 
 
 def conselho_do_firmware(versao: int | None, *, edge: bool) -> str | None:
