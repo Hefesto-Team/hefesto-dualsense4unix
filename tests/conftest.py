@@ -2057,6 +2057,14 @@ def _o_dono_do_bluez_de_verdade_nao_atravessa() -> Iterator[None]:
             depois.fechar()
 
 
+def _dentro_de_uma_volta_do_laco(quadro: types.FrameType | None) -> bool:
+    while quadro is not None:
+        if quadro.f_code.co_name == "run_forever":
+            return True
+        quadro = quadro.f_back
+    return False
+
+
 @pytest.fixture(autouse=True)
 def _o_laco_do_servico_nao_grava_no_disco(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     from hefesto_dualsense4unix.utils import escrita_inteira
@@ -2064,7 +2072,8 @@ def _o_laco_do_servico_nao_grava_no_disco(monkeypatch: pytest.MonkeyPatch) -> It
     dizer, achadas = escrita_inteira._dizer_a_escrita_no_laco, []
 
     def olhar(alvo: str, quadro: types.FrameType) -> None:
-        if "/hefesto_dualsense4unix/" in quadro.f_code.co_filename:
+        if ("/hefesto_dualsense4unix/" in quadro.f_code.co_filename
+                and _dentro_de_uma_volta_do_laco(quadro)):
             achadas.append(f"{alvo} por {Path(quadro.f_code.co_filename).name}:{quadro.f_lineno}")
         dizer(alvo, quadro)
 
@@ -2073,6 +2082,40 @@ def _o_laco_do_servico_nao_grava_no_disco(monkeypatch: pytest.MonkeyPatch) -> It
     escrita_inteira.esperar_a_fila(5.0)
     if achadas:
         pytest.fail(f"escrita no disco no fio do laço do serviço: {achadas}", pytrace=False)
+
+
+_O_CAMINHO_DO_MICROFONE = frozenset({
+    "nivel_do_microfone.py", "luz_do_mic.py", "som_do_sistema.py", "bt_mic.py", "mic_da_mesa.py",
+    "eleicao_de_microfone.py", "microfone_filtrado.py", "ouvinte_do_som.py"})
+
+
+@pytest.fixture(autouse=True)
+def _o_microfone_nao_espera_fio_nem_processo_no_laco(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[None]:
+    from hefesto_dualsense4unix.utils import escrita_inteira
+
+    achadas: list[str] = []
+
+    def vigiar(dono: type, nome: str) -> None:
+        esperar = getattr(dono, nome)
+
+        def olhar(alvo: Any, *a: Any, **k: Any) -> Any:
+            quadro = sys._getframe(1)
+            arquivo = Path(quadro.f_code.co_filename)
+            if (arquivo.name in _O_CAMINHO_DO_MICROFONE and "hefesto_dualsense4unix" in arquivo.parts
+                    and escrita_inteira.no_fio_do_laco()
+                    and _dentro_de_uma_volta_do_laco(quadro)):
+                achadas.append(f"{dono.__name__}.{nome} por {arquivo.name}:{quadro.f_lineno}")
+            return esperar(alvo, *a, **k)
+
+        monkeypatch.setattr(dono, nome, olhar)
+
+    vigiar(threading.Thread, "join")
+    vigiar(subprocess.Popen, "wait")
+    yield
+    if achadas:
+        pytest.fail(f"o microfone esperou no fio do laço do serviço: {achadas}", pytrace=False)
 
 
 @pytest.fixture(autouse=True)

@@ -4,6 +4,7 @@ import contextlib
 import json
 import math
 import re
+import threading
 import unicodedata
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -1814,6 +1815,7 @@ def ler_manifesto(pasta: Path, *, exigir_api: bool = True) -> Manifesto:
     return manifesto
 
 
+_VEZ_DOS_PEDIDOS = threading.RLock()
 _PEDIDOS: dict[str, Any] = {"marca": None, "estilos": frozenset(), "modos": (), "receitas": (),
                             "gestos": ()}
 
@@ -1839,6 +1841,11 @@ def _o_que_a_extensao_pede(pasta: Path) -> list[Manifesto]:
 
 
 def _pedidos(lugares: Any) -> dict[str, Any]:
+    with _VEZ_DOS_PEDIDOS:
+        return _pedidos_na_vez(lugares)
+
+
+def _pedidos_na_vez(lugares: Any) -> dict[str, Any]:
     from hefesto_dualsense4unix.mods import instalador
 
     lg = lugares or instalador.Lugares.do_xdg()

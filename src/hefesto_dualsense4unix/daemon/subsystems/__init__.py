@@ -163,7 +163,8 @@ async def _parar_coop(daemon: Any) -> None:
     gerente = getattr(daemon, "_coop_manager", None)
     if gerente is not None:
         try:
-            gerente.stop_all()
+            gerente.disable()
+            await asyncio.to_thread(gerente.esperar_as_descidas)
         finally:
             daemon._coop_manager = None
 
@@ -201,7 +202,7 @@ async def _parar_o_broker(daemon: Any) -> None:
     finally:
         if cliente is not None:
             try:
-                cliente.close()
+                await asyncio.to_thread(cliente.close)
             finally:
                 daemon._hidraw_broker_client = None
 

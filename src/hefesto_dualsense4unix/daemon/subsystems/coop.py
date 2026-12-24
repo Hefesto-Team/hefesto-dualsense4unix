@@ -2093,8 +2093,8 @@ class CoopManager:
         self._publicar_a_mesa(None, ativa=False)
         self.disable()
 
-    def stop_all(self) -> None:
-        self.disable()
+    @staticmethod
+    def esperar_as_descidas() -> None:
         _esperar_as_descidas()
 
     def _pendurar_a_espera_do_posto(self, ctrl: Any) -> None:

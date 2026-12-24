@@ -25,9 +25,7 @@ def escrever_inteiro(
     alvo: Path | str, dados: bytes | str, *, no_disco_depois: bool | None = None
 ) -> None:
     alvo = Path(alvo)
-    no_laco = no_fio_do_laco()
-    if no_laco:
-        _dizer_a_escrita_no_laco(alvo.name, sys._getframe(1))
+    no_laco = dizer_se_grava_no_laco(alvo.name)
     if no_disco_depois is None:
         no_disco_depois = bool(gesto_de_agora.get()) or no_laco
     bruto = dados.encode("utf-8") if isinstance(dados, str) else dados
@@ -49,6 +47,13 @@ def escrever_inteiro(
     finally:
         if not entregue:
             os.close(fd)
+
+
+def dizer_se_grava_no_laco(alvo: str) -> bool:
+    no_laco = no_fio_do_laco()
+    if no_laco:
+        _dizer_a_escrita_no_laco(alvo, sys._getframe(2))
+    return no_laco
 
 
 _ESCRITAS_NO_FIO_DO_LACO: set[str] = set()
@@ -122,6 +127,14 @@ _DURABILIDADE = _Durabilidade()
 def no_fio_do_laco() -> bool:
     try:
         asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
+def correr_fora_do_laco(trabalho: Callable[[], object]) -> bool:
+    try:
+        asyncio.get_running_loop().run_in_executor(None, trabalho)
     except RuntimeError:
         return False
     return True

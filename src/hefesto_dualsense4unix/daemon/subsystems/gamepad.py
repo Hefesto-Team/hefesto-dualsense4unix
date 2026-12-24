@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Literal, cast
 
-from hefesto_dualsense4unix.core.evdev_reader import BOTOES_DO_EDGE
+from hefesto_dualsense4unix.core.evdev_reader import BOTOES_DO_EDGE, soltar_no_kernel
 from hefesto_dualsense4unix.daemon.passos_do_laco import LACO_DO_POLL, passos_do_daemon
 from hefesto_dualsense4unix.daemon.protocolo_do_ipc import PRAZO_DO_P1_QUE_NASCE_S
 from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import (
@@ -21,6 +21,7 @@ from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import (
     esquecer_a_vibracao,
 )
 from hefesto_dualsense4unix.profiles.schema import MOTOR_PCT_PADRAO
+from hefesto_dualsense4unix.utils.escrita_inteira import correr_fora_do_laco
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -2403,6 +2404,29 @@ class _AcionadorAberto:
     no_buraco: bool = False
     apertos: dict[int, int] = field(default_factory=dict)
     saiu: bool = False
+    no_kernel: bool = False
+    vez: threading.Lock = field(default_factory=threading.Lock)
+
+    def __post_init__(self) -> None:
+        self.no_kernel = self.preso
+
+    def acertar(self) -> None:
+        with self.vez:
+            if self.no_kernel == self.preso:
+                return
+            self.no_kernel = self.preso
+            try:
+                if self.preso:
+                    self.dispositivo.grab()
+                else:
+                    soltar_no_kernel(self.dispositivo)
+            except Exception as exc:
+                logger.info("acionador_grab_falhou", evento=self.evento, err=str(exc))
+
+    def fechar(self) -> None:
+        self.acertar()
+        with contextlib.suppress(OSError):
+            self.dispositivo.close()
 
 
 class PonteDosAcionadores:
@@ -2549,12 +2573,9 @@ class PonteDosAcionadores:
     def _prender(self, aberto: _AcionadorAberto, prender: bool) -> None:
         if aberto.preso == prender:
             return
-        try:
-            (aberto.dispositivo.grab if prender else aberto.dispositivo.ungrab)()
-            aberto.preso = prender
-        except Exception as exc:
-            logger.info("acionador_grab_falhou", evento=aberto.evento, err=str(exc))
-            aberto.preso = prender
+        aberto.preso = prender
+        if not correr_fora_do_laco(aberto.acertar):
+            aberto.acertar()
 
     def _fechar(self, chave: str) -> None:
         with self._trava:
@@ -2565,11 +2586,9 @@ class PonteDosAcionadores:
             return
         if self._fio is not None:
             self._fio.largar()
-        if aberto.preso:
-            with contextlib.suppress(OSError):
-                aberto.dispositivo.ungrab()
-        with contextlib.suppress(OSError):
-            aberto.dispositivo.close()
+        aberto.preso = False
+        if not correr_fora_do_laco(aberto.fechar):
+            aberto.fechar()
 
 
 _ATRIBUTO_DA_PONTE = "_ponte_dos_acionadores"

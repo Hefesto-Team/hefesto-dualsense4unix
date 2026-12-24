@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import os
 import threading
 import time
@@ -12,6 +13,7 @@ from hefesto_dualsense4unix.core import banco_do_udev
 from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 from hefesto_dualsense4unix.core.demora_do_aperto import DEMORAS, chave_do_leitor
 from hefesto_dualsense4unix.core.numeros_da_sony import PIDS_DUALSENSE, VENDOR_SONY
+from hefesto_dualsense4unix.utils.escrita_inteira import correr_fora_do_laco, no_fio_do_laco
 from hefesto_dualsense4unix.utils.espera import (
     caido_ou_acordado,
     prontos_ou_acordado,
@@ -715,6 +717,19 @@ def _posicao_no_kernel(dev: Any, code: int) -> int | None:
         return None
 
 
+_EVIOCGRAB = 0x40044590
+
+
+def soltar_no_kernel(dev: Any) -> None:
+    if type(dev).__module__.startswith("evdev"):
+        fcntl.ioctl(dev.fd, _EVIOCGRAB, 0)
+    else:
+        dev.ungrab()
+
+
+_A_SOLTAR: dict[str, _EvdevReconnectLoop] = {}
+
+
 class _EvdevReconnectLoop:
     _device_path: Path | None
     _stop_flag: threading.Event
@@ -724,6 +739,8 @@ class _EvdevReconnectLoop:
     _wake_r: int
     _wake_w: int
     _active_dev: Any = None
+    _grab: bool = False
+    _soltando: bool = False
     _stale_watch: Any = None
     _espera_sem_no: Any = None
     _THREAD_NAME: ClassVar[str] = "hefesto-evdev-base"
@@ -749,8 +766,10 @@ class _EvdevReconnectLoop:
         self._wake_lock = threading.Lock()
         self._leitura_lock = threading.Lock()
         self._wake_r, self._wake_w = -1, -1
-        self._grab: bool = False
+        self._grab = False
         self._grab_state: str = "off"
+        self._vez_da_captura = threading.Lock()
+        self._vez_de_juntar = threading.Lock()
 
     @staticmethod
     def _novo_wake_pipe() -> tuple[int, int]:
@@ -828,7 +847,9 @@ class _EvdevReconnectLoop:
 
     @property
     def grab_state(self) -> str:
-        return self._grab_state
+        if self._soltando:
+            return "pending" if self._grab else "off"
+        return "pending" if self._grab and self._grab_state == "off" else self._grab_state
 
     def set_grab(self, grab: bool) -> bool:
         self._grab = grab
@@ -836,46 +857,66 @@ class _EvdevReconnectLoop:
         if dev is None:
             self._grab_state = "pending" if grab else "off"
             return True
-        if grab and self._grab_state == "held":
+        if not grab and self._grab_state == "held":
+            self._soltando = True
+            _A_SOLTAR[_no_do(dev)] = self
+        demora = not grab or self._vez_da_captura.locked() or self._outro_que_solta(dev)
+        if demora and no_fio_do_laco() and correr_fora_do_laco(self._acertar_a_captura):
             return True
-        if not grab and self._grab_state != "held":
-            self._grab_state = "off"
-            return True
-        try:
-            if grab:
-                dev.grab()
-                self._grab_state = "held"
-            else:
-                dev.ungrab()
-                self._grab_state = "off"
-            return True
-        except Exception as exc:
-            if grab:
-                self._grab_state = "failed"
-                logger.warning(
-                    "evdev_grab_failed",
-                    path=str(self._device_path),
-                    err=str(exc),
-                    hint="outro leitor exclusivo? físico ficaria DOBRADO no jogo",
-                )
-                return False
-            self._grab_state = "off"
-            return True
+        return self._acertar_a_captura()
 
-    def _reapply_grab(self, dev: Any) -> None:
-        if not self._grab:
-            return
+    def _outro_que_solta(self, dev: Any) -> _EvdevReconnectLoop | None:
+        outro = _A_SOLTAR.get(_no_do(dev))
+        return None if outro is self else outro
+
+    def _acertar_a_captura(self) -> bool:
+        with self._vez_da_captura:
+            dev, presa = self._active_dev, self._grab_state == "held"
+            if dev is None:
+                return True
+            if not self._grab:
+                self._soltar_a_captura(dev, presa)
+                return True
+            if presa:
+                _esquecer_a_soltura(self)
+                return True
+            return self._prender_a_captura(
+                dev, "outro leitor exclusivo? físico ficaria DOBRADO no jogo")
+
+    def _soltar_a_captura(self, dev: Any, presa: bool) -> None:
+        try:
+            if presa:
+                soltar_no_kernel(dev)
+        except Exception as exc:
+            logger.debug("evdev_ungrab_falhou", err=str(exc))
+        finally:
+            self._grab_state = "off"
+            _esquecer_a_soltura(self)
+
+    def _soltar_se_pediram(self) -> None:
+        with self._vez_da_captura:
+            if self._active_dev is not None and not self._grab:
+                self._soltar_a_captura(self._active_dev, self._grab_state == "held")
+
+    def _prender_a_captura(self, dev: Any, hint: str) -> bool:
+        outro = self._outro_que_solta(dev)
+        if outro is not None:
+            outro._soltar_se_pediram()
         try:
             dev.grab()
             self._grab_state = "held"
+            return True
         except Exception as exc:
             self._grab_state = "failed"
             logger.warning(
-                "evdev_grab_failed",
-                path=str(self._device_path),
-                err=str(exc),
-                hint="grab falhou ao reabrir o device; o controle pode dobrar input",
-            )
+                "evdev_grab_failed", path=str(self._device_path), err=str(exc), hint=hint)
+            return False
+
+    def _reapply_grab(self, dev: Any) -> None:
+        with self._vez_da_captura:
+            if self._grab:
+                self._prender_a_captura(
+                    dev, "grab falhou ao reabrir o device; o controle pode dobrar input")
 
     def _grab_volta_a_pendente(self) -> None:
         if self._grab:
@@ -944,6 +985,8 @@ class _EvdevReconnectLoop:
             key = "evdev_reader_unavailable" if prefix == "evdev" else f"{prefix}_unavailable"
             logger.debug(key)
             return False
+        if self._thread is not None and self._stop_flag.is_set():
+            self._juntar(self._thread)
         if self._thread is not None and self._thread.is_alive():
             return True
         self._stop_flag.clear()
@@ -958,12 +1001,20 @@ class _EvdevReconnectLoop:
         self._stop_flag.set()
         self._wake()
         thread = self._thread
-        if thread is not None:
-            thread.join(timeout=2.0)
-            self._thread = None
-            if not thread.is_alive():
-                self._close_wake_pipe()
-        else:
+        fora = self._soltando and no_fio_do_laco()
+        if fora and correr_fora_do_laco(lambda: self._juntar(thread)):
+            return
+        self._juntar(thread)
+
+    def _juntar(self, thread: threading.Thread | None) -> None:
+        with self._vez_de_juntar:
+            if self._thread is not thread:
+                return
+            if thread is not None:
+                thread.join(timeout=2.0)
+                self._thread = None
+                if thread.is_alive():
+                    return
             self._close_wake_pipe()
 
     def _read_until_signaled(self, dev: Any, ecodes: Any) -> str:
@@ -1018,6 +1069,16 @@ class _EvdevReconnectLoop:
                     self._relido = False
                     break
 
+    def _largar_o_no(self, dev: Any) -> None:
+        with getattr(self, "_leitura_lock", contextlib.nullcontext()):
+            self._active_dev = None
+        with self._vez_da_captura:
+            with contextlib.suppress(Exception):
+                dev.close()
+            if not self._grab:
+                self._grab_state = "off"
+            _esquecer_a_soltura(self)
+
     def _run(self) -> None:
         try:
             from evdev import ecodes
@@ -1049,6 +1110,8 @@ class _EvdevReconnectLoop:
             logger.info(f"{prefix}_started", path=str(path), name=dev.name)
             backoff = 0.5
             self._device_path = path
+            if self._grab and (outro := self._outro_que_solta(dev)) is not None:
+                outro._soltar_se_pediram()
             with getattr(self, "_leitura_lock", contextlib.nullcontext()):
                 self._active_dev = dev
                 self._reapply_grab(dev)
@@ -1070,12 +1133,19 @@ class _EvdevReconnectLoop:
                     self._reset_on_disconnect()
                     self._device_path = None
             finally:
-                with getattr(self, "_leitura_lock", contextlib.nullcontext()):
-                    self._active_dev = None
-                    with contextlib.suppress(Exception):
-                        dev.close()
+                self._largar_o_no(dev)
             if not self._stop_flag.is_set():
                 time.sleep(0.1)
+
+
+def _no_do(dev: Any) -> str:
+    return str(getattr(dev, "path", "") or id(dev))
+
+
+def _esquecer_a_soltura(leitor: _EvdevReconnectLoop) -> None:
+    for no in [n for n, quem in list(_A_SOLTAR.items()) if quem is leitor]:
+        _A_SOLTAR.pop(no, None)
+    leitor._soltando = False
 
 
 BOTOES_DO_LEITOR: dict[str, str] = {

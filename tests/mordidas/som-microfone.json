@@ -224,6 +224,20 @@
    "antigos": [
     "tests/unit/test_mic_monitor.py"
    ]
+  },
+  {
+   "o_que": "o laço da luz do microfone espera o medidor parar dentro do laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/luz_do_mic.py",
+   "de": "            await asyncio.shield(asyncio.to_thread(_parar_medidor, medidor))\n",
+   "para": "            _parar_medidor(medidor)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o laço do som do sistema espera o medidor parar dentro do laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/som_do_sistema.py",
+   "de": "        await asyncio.shield(asyncio.to_thread(som.fechar))\n",
+   "para": "        som.fechar()\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

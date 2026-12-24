@@ -8539,3 +8539,39 @@ def test_os_prazos_da_partida_tem_uma_fonte_so() -> None:
     usadas = {nome for arquivo in raiz.rglob("*.py") for nome in re.findall(
         r"sd_notify\.(?:abrir_a_)?fase\(\"(\w+)\"\)", arquivo.read_text(encoding="utf-8"))}
     assert usadas == set(fases), usadas
+
+
+async def test_a_parada_nao_espera_o_broker_nem_as_descidas_no_laco() -> None:
+    from hefesto_dualsense4unix.daemon import subsystems as subs
+
+    fios: dict[str, threading.Thread] = {}
+
+    def anotar(nome: str) -> Any:
+        return lambda: fios.__setitem__(nome, threading.current_thread())
+
+    daemon: Any = SimpleNamespace(
+        _hidraw_broker_executor=None, _hidraw_broker_client=SimpleNamespace(close=anotar("broker")),
+        _coop_manager=SimpleNamespace(disable=anotar("sai"), esperar_as_descidas=anotar("descidas")))
+    await subs._parar_coop(daemon)
+    await subs._parar_o_broker(daemon)
+    laco = threading.current_thread()
+    assert fios["sai"] is laco
+    assert laco not in (fios["broker"], fios["descidas"])
+    assert daemon._coop_manager is None and daemon._hidraw_broker_client is None
+
+
+async def test_a_biblioteca_nao_se_le_no_laco_nem_com_o_dono_do_evento_desarmado(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.core import o_dono_do_evento
+    from hefesto_dualsense4unix.profiles import loader
+
+    lidas: list[int] = []
+    monkeypatch.delenv(loader.SEED_SKIP_ENV_VAR, raising=False)
+    monkeypatch.setattr(loader, "_ultima_varredura_de_jogos", None)
+    monkeypatch.setattr(loader, "_semear_os_jogos_se_a_biblioteca_mudou", lambda: lidas.append(1))
+    assert not o_dono_do_evento.armado()
+    loader._talvez_semear_jogos()
+    assert not lidas
+    await asyncio.to_thread(loader._talvez_semear_jogos)
+    assert lidas == [1]

@@ -2814,6 +2814,77 @@ def test_set_grab_nao_engole_a_retomada_de_um_estado_failed():
     assert dev.grabs == 1
 
 
+class _NoComRcu:
+    def __init__(self, dono: list[Any], caminho: str = str(NODE)) -> None:
+        self.path, self.dono, self.fios, self.pode = caminho, dono, [], threading.Event()
+
+    def grab(self) -> None:
+        if self.dono:
+            raise OSError(errno.EBUSY, "ocupado")
+        self.dono.append(self)
+
+    def ungrab(self) -> None:
+        self.fios.append(threading.current_thread())
+        self.pode.wait(5)
+        self.dono.remove(self)
+
+    def close(self) -> None:
+        if self in self.dono:
+            self.dono.remove(self)
+
+
+def _leitor_no(dev: _NoComRcu) -> EvdevReader:
+    leitor = EvdevReader(device_path=NODE)
+    leitor._active_dev = dev
+    return leitor
+
+
+def test_a_captura_se_solta_fora_do_laco_e_quem_a_retoma_nunca_a_perde():
+    dono: list[Any] = []
+    um, dois = _NoComRcu(dono), _NoComRcu(dono)
+    sai, entra = _leitor_no(um), _leitor_no(dois)
+    juntados: list[threading.Thread] = []
+
+    async def correr() -> None:
+        assert sai.set_grab(True) and dono == [um]
+        sai.set_grab(False)
+        assert sai.grab_state == "off"
+        entra.set_grab(True)
+        assert entra.grab_state == "pending"
+        sai._thread = cast(Any, SimpleNamespace(
+            join=lambda timeout: juntados.append(threading.current_thread()), is_alive=lambda: False))
+        sai.stop()
+        await asyncio.sleep(0.1)
+        um.pode.set()
+
+    asyncio.run(correr())
+    assert um.fios and juntados and threading.main_thread() not in [*um.fios, *juntados]
+    assert dono == [dois] and entra.grab_state == "held" and sai.grab_state == "off"
+
+    async def desistir() -> None:
+        ocupado = threading.Event()
+        dois.pode.set()
+        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(1))
+        asyncio.get_running_loop().run_in_executor(None, ocupado.wait, 5)
+        entra.set_grab(False)
+        entra.set_grab(True)
+        ocupado.set()
+
+    asyncio.run(desistir())
+    assert not dois.fios and dono == [dois] and entra.grab_state == "held"
+
+
+def test_o_no_que_fecha_antes_da_soltura_nao_deixa_a_captura_dada_por_feita():
+    dono: list[Any] = []
+    leitor = _leitor_no(_NoComRcu(dono))
+    leitor.set_grab(True)
+    leitor._grab = False
+    leitor._largar_o_no(dono[0])
+    outro = _NoComRcu(dono)
+    leitor._active_dev = outro
+    assert leitor.set_grab(True) and dono == [outro]
+
+
 def test_grab_do_primario_dobrado_e_a_conta_das_duas_metades():
     dev = _DevOcupado(ocupado=True)
     reader = _reader_com_grab_recusado(dev)
@@ -8041,6 +8112,7 @@ class _Aparelho:
 
     def ungrab(self) -> None:
         self.gestos.append("ungrab")
+        self.fio = threading.current_thread()
 
     def close(self) -> None: ...
 
@@ -8153,6 +8225,7 @@ def test_o_acionador_preso_se_solta_com_o_controle_mudo_quando_o_foco_sai():
     daemon = _LacoComOControleMudo(voltas=1)
     asyncio.run(daemon.rodar())
     assert daemon.aparelho.gestos == ["ungrab"]
+    assert daemon.aparelho.fio is not threading.main_thread()
     assert daemon.ponte._abertos["pedal"].preso is False
 
 

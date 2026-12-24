@@ -162,7 +162,7 @@ async def som_do_sistema_loop(
     finally:
         if callable(desfazer):
             desfazer()
-        som.fechar()
+        await asyncio.shield(asyncio.to_thread(som.fechar))
 
 
 def start_som_do_sistema(daemon: DaemonProtocol) -> None:

@@ -4907,9 +4907,11 @@ def test_com_a_chave_gravada_abre_sem_caixa_e_ao_tirar_a_chave_para(lar_e1, curt
 
     async def corrida():
         supervisor = _supervisor(lar_e1, bwrap=None, procurar_bwrap=False, intervalo_s=0.05)
+        supervisor.bus.publish(EventTopic.JOGO_IDENTIDADE, {"chave": UM_E29})
         await supervisor.iniciar()
         try:
             await _ate(lambda: _relato(lar_e1) is not None)
+            assert opcoes.em_cena("exemplo", lar_e1) == UM_E29
             estado = ler_estado(lar_e1.estado)["exemplo"]
             assert estado["estado"] == "rodando" and estado["caixa"] == ""
             assert estado["motivo"] == "Roda sem caixa: o bwrap não está instalado."
@@ -9446,7 +9448,7 @@ def test_o_supervisor_refaz_a_copia_a_cada_jogo_que_entra_e_sai(lugares):
     barramento = EventBus()
     supervisor = object.__new__(Supervisor)
     supervisor.bus = barramento
-    supervisor.lugares = lugares
+    supervisor.lugares, supervisor._vez_do_em_cena = lugares, asyncio.Lock()
     supervisor._vigiadas = {"forca-mod": types.SimpleNamespace(manifesto=m)}  # type: ignore[dict-item]
 
     async def corre():

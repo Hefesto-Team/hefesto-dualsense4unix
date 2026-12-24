@@ -308,11 +308,53 @@
    "de": "            vigia.olhar_tambem(\"entrada\", self.fio.olhar)\n",
    "para": "            pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "a captura se solta no fio do laço",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        demora = not grab or self._vez_da_captura.locked() or self._outro_que_solta(dev)\n",
+   "para": "        demora = False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "quem retoma o controle não espera a soltura do leitor que sai",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        if outro is not None:\n            outro._soltar_se_pediram()\n        try:\n",
+   "para": "        try:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a soltura atrasada larga a captura que a tela já pediu de volta",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            if not self._grab:\n                self._soltar_a_captura(dev, presa)\n                return True\n",
+   "para": "            if presa:\n                self._soltar_a_captura(dev, presa)\n                return True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó que fecha com a soltura pendente deixa a captura dada por feita",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            if not self._grab:\n                self._grab_state = \"off\"\n            _esquecer_a_soltura(self)\n",
+   "para": "            _esquecer_a_soltura(self)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o leitor que sai com a soltura pendente se espera no laço",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        fora = self._soltando and no_fio_do_laco()\n        if fora and correr_fora_do_laco(lambda: self._juntar(thread)):\n            return\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o acionador se solta no fio do laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        if not correr_fora_do_laco(aberto.acertar):\n            aberto.acertar()\n",
+   "para": "        aberto.acertar()\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 328500,
-  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras)."
+  "valor": 331200,
+  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras)."
  }
 }

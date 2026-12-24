@@ -671,6 +671,20 @@
    "de": "                    carga = {\"button\": botao, \"botao\": botao, \"pressed\": apertado,\n                             \"uniq\": uniq, \"jogador\": jogador}\n",
    "para": "                    carga = {\"button\": botao, \"botao\": botao, \"pressed\": apertado,\n                             \"uniq\": next(iter(apertados), uniq), \"jogador\": jogador}\n",
    "antigos": []
+  },
+  {
+   "o_que": "a extensão que abre grava o jogo em cena no fio do laço",
+   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+   "de": "                await asyncio.to_thread(opcoes.deixar_o_em_cena, manifesto.id, self.lugares,\n                                        self.porta._jogo_aberto(), manifesto)\n",
+   "para": "                opcoes.deixar_o_em_cena(manifesto.id, self.lugares,\n                                        self.porta._jogo_aberto(), manifesto)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o estado das extensões se grava no fio do laço",
+   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+   "de": "        return gravar_sem_parar_o_laco(f\"mods-estado:{caminho}\", gravar)\n",
+   "para": "        return gravar()\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

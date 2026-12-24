@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import calendar
 import contextlib
 import copy
@@ -1944,7 +1943,7 @@ def semear_os_jogos_em_fundo(ligado: bool = True) -> None:
 
 def _talvez_semear_jogos() -> None:
     global _ultima_varredura_de_jogos
-    if os.environ.get(SEED_SKIP_ENV_VAR) == "1" or _no_laco_do_servico():
+    if os.environ.get(SEED_SKIP_ENV_VAR) == "1" or no_fio_do_laco():
         return
     if _ode.armado():
         _semear_pelo_evento()
@@ -2744,16 +2743,6 @@ def _a_ficha_da_pasta_dos_perfis(pasta: str) -> tuple[int, ...] | None:
     if dono is None or not dono.olhar_a_pasta(pasta):
         return None
     return dono.ficha((pasta, _ode.NOMES))
-
-
-def _no_laco_do_servico() -> bool:
-    if not _ode.armado():
-        return False
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return False
-    return True
 
 
 def _ler_todos_os_perfis(*, copiar: bool) -> list[Profile]:

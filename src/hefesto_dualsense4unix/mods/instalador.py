@@ -48,6 +48,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     versao_do_hefesto,
 )
 from hefesto_dualsense4unix.utils import xdg_paths
+from hefesto_dualsense4unix.utils.escrita_inteira import dizer_se_grava_no_laco
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.maquina import _CHAVE_DE_LANCADOR
 from hefesto_dualsense4unix.utils.processos import pid_vivo
@@ -176,6 +177,7 @@ def tirar_da_caixa(alvo: Path) -> None:
 
 
 def gravar_na_caixa(destino: Path, dados: bytes, frase: str) -> None:
+    dizer_se_grava_no_laco(destino.name)
     try:
         destino.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         fd, nome = tempfile.mkstemp(prefix=".gravando-", dir=destino.parent)

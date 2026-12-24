@@ -448,6 +448,27 @@
    "de": "        esperam.add(atributo)\n",
    "para": "        pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "a parada espera o broker dentro do laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/__init__.py",
+   "de": "                await asyncio.to_thread(cliente.close)\n",
+   "para": "                cliente.close()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a parada espera as descidas dos jogadores dentro do laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/__init__.py",
+   "de": "            await asyncio.to_thread(gerente.esperar_as_descidas)\n",
+   "para": "            gerente.esperar_as_descidas()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a biblioteca se lê no laço enquanto o dono do evento não armou",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+   "de": "    if os.environ.get(SEED_SKIP_ENV_VAR) == \"1\" or no_fio_do_laco():\n",
+   "para": "    if os.environ.get(SEED_SKIP_ENV_VAR) == \"1\" or (_ode.armado() and no_fio_do_laco()):\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -457,7 +478,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 319500,
-  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras). Ainda em 21/12, as réguas dos fios do serviço em repouso (o teto, o dono de cada fio, o OpenBLAS num fio só, o ambiente limpo, o executor cheio e o doctor) somaram 309 897 letras. Na conferência da mesma noite, o doctor ganhou a régua que conta os controles ligados pela lista do serviço e cai para quatro sem resposta (311 783 letras). Em 22/12, as réguas da partida com o disco frio (uma fase por etapa da subida, o prazo do systemd de mentira, a primeira fase antes do typer e a fonte só dos prazos) somaram 316 501 letras. Na conferência do mesmo dia, os imports do topo do run passaram a contar na fase dos imports da subida (316 890 letras). Em 23/12  a régua do cursor do toque que nasce antes do login e volta com a ACL (319 029 letras)."
+  "valor": 320500,
+  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras). Ainda em 21/12, as réguas dos fios do serviço em repouso (o teto, o dono de cada fio, o OpenBLAS num fio só, o ambiente limpo, o executor cheio e o doctor) somaram 309 897 letras. Na conferência da mesma noite, o doctor ganhou a régua que conta os controles ligados pela lista do serviço e cai para quatro sem resposta (311 783 letras). Em 22/12, as réguas da partida com o disco frio (uma fase por etapa da subida, o prazo do systemd de mentira, a primeira fase antes do typer e a fonte só dos prazos) somaram 316 501 letras. Na conferência do mesmo dia, os imports do topo do run passaram a contar na fase dos imports da subida (316 890 letras). Em 23/12  a régua do cursor do toque que nasce antes do login e volta com a ACL (319 029 letras). No mesmo dia, as réguas da parada que não espera o broker nem as descidas e da biblioteca que não se lê no laço (320 138 letras)."
  }
 }

@@ -700,7 +700,7 @@ async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
             with contextlib.suppress(Exception):
                 _devolver(getattr(daemon, "controller", None), sorted(posse), escrito, posse)
         finally:
-            _parar_medidor(medidor)
+            await asyncio.shield(asyncio.to_thread(_parar_medidor, medidor))
 
 
 def start_luz_do_mic(daemon: DaemonProtocol) -> None:

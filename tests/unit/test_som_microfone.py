@@ -8905,3 +8905,53 @@ class TestOQueOVigiaNaoQuebra:
         assert _EvdevReconnectLoop._o_kernel_discorda(
             _EvdevReconnectLoop(), _DevFalso({_ECODES.ABS_X: 40}), _ECODES
         ) == {}
+
+
+class _FluxoAberto:
+    def __init__(self) -> None:
+        self.fd, self._ponta = os.pipe()
+
+    def vivo(self) -> bool:
+        return True
+
+    def parar(self) -> None:
+        os.close(self.fd)
+        os.close(self._ponta)
+
+
+@pytest.mark.parametrize("qual", ["luz", "sistema"])
+def test_a_parada_do_medidor_espera_o_fio_dele_fora_do_laco(
+    qual: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import som_do_sistema
+
+    medidor, fios = NivelDoMicrofone(abrir=lambda _f, _u: _FluxoAberto()), []
+    parar = medidor.parar
+    monkeypatch.setattr(medidor, "parar", lambda: (fios.append(threading.current_thread()), parar()))
+    monkeypatch.setattr(luz, "_medidor", lambda _c: medidor)
+    monkeypatch.setattr(luz, "mesa_de_agora", lambda _d: list(MESA))
+    monkeypatch.setattr(luz, "_a_medir", lambda *_a: list(MESA))
+    monkeypatch.setattr(luz, "_fontes_cruas_para", lambda *_a: {u: _cru(u) for u in MESA})
+
+    async def correr() -> None:
+        bus = EventBus()
+        fila = bus.subscribe(som_do_sistema.TOPICO)
+        daemon: Any = SimpleNamespace(
+            bus=bus, controller=SimpleNamespace(), _is_stopping=lambda: False,
+            _run_fundo=asyncio.to_thread, _run_blocking=asyncio.to_thread)
+        som = som_do_sistema.SomDoSistema(
+            bus, novo_medidor=lambda: medidor, runner=lambda _a: None, monitor=lambda _r: "m")
+        tarefa = asyncio.create_task(
+            luz.luz_do_mic_loop(daemon) if qual == "luz"
+            else som_do_sistema.som_do_sistema_loop(daemon, som))
+        for _ in range(500):
+            if medidor._canais:
+                break
+            await asyncio.sleep(0.01)
+        assert medidor._canais and fila is not None
+        tarefa.cancel()
+        await asyncio.gather(tarefa, return_exceptions=True)
+
+    asyncio.run(correr())
+    assert fios and threading.main_thread() not in fios
+    assert medidor._thread is None and not medidor._canais

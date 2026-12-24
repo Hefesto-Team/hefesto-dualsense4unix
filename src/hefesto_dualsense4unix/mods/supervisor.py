@@ -19,6 +19,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable, Collection, Mapping, Sequence
+from concurrent.futures import Future
 from dataclasses import asdict, dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -69,6 +70,7 @@ from hefesto_dualsense4unix.mods.porta import (
     UniqDoPosto,
     chave_dos_apelidos,
 )
+from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro, gravar_sem_parar_o_laco
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.xdg_paths import (
@@ -1362,6 +1364,22 @@ def pasta_de_dados_fechada(dados: Path) -> None:
         logger.warning("mods_pasta_de_dados_nao_fechou", pasta=str(dados), err=str(exc))
 
 
+def _abrir_as_pastas(dados: Path, da_pessoa: Path) -> None:
+    pasta_de_dados_fechada(dados)
+    da_pessoa.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+
+def _o_que_a_caixa_ve(manifesto: Manifesto, aceitos: Collection[str]) -> tuple[
+        tuple[str, ...], dict[str, str], dict[str, str]]:
+    return (aparelhos_que_casam(manifesto, aceitos), pastas_pela_porta(manifesto, aceitos),
+            hid_da_caixa(manifesto, aceitos))
+
+
+async def _esperar_a_gravacao(futuro: Future[None] | None) -> None:
+    if futuro is not None:
+        await asyncio.shield(asyncio.wrap_future(futuro))
+
+
 def _ha_jogo_aberto() -> bool:
     from hefesto_dualsense4unix.app.actions.troca_no_fim_do_jogo import _jogo_aberto
 
@@ -1459,6 +1477,8 @@ class Supervisor:
         self._atualizando: asyncio.Task[bool] | None = None
         self._ouvido: asyncio.Task[None] | None = None
         self._vez_da_vigia = asyncio.Lock()
+        self._vez_de_comecar = asyncio.Lock()
+        self._vez_do_em_cena = asyncio.Lock()
         self._o_barramento_ouve = False
         self._acordar_a_vigia: asyncio.Event | None = None
 
@@ -1501,25 +1521,28 @@ class Supervisor:
         self._gravou_as_recusas_em = time.monotonic()
         self._gravar_estado()
 
-    def _gravar_estado(self) -> None:
-        corpo = {
+    def _gravar_estado(self) -> Future[None] | None:
+        corpo = json.dumps({
             "api": API_DAS_MODIFICACOES,
             "caixa": "bwrap" if self.bwrap else "",
             "mods": {k: self._linha_do_estado(k, v) for k, v in sorted(self._estados.items())},
-        }
+        }, ensure_ascii=False)
+        self._gravou_o_estado = True
+        return self._no_estado(lambda caminho: escrever_inteiro(caminho, corpo))
+
+    def _no_estado(self, gesto: Callable[[Path], None]) -> Future[None] | None:
         caminho = self.lugares.estado
-        try:
-            caminho.parent.mkdir(parents=True, exist_ok=True)
-            temporario = caminho.with_name(f".{caminho.name}.{os.getpid()}")
-            temporario.write_text(json.dumps(corpo, ensure_ascii=False), encoding="utf-8")
-            os.chmod(temporario, 0o600)
-            os.replace(temporario, caminho)
-            self._gravou_o_estado = True
-        except OSError as exc:
-            logger.warning("mods_estado_nao_gravou", err=str(exc))
+
+        def gravar() -> None:
+            try:
+                gesto(caminho)
+            except OSError as exc:
+                logger.warning("mods_estado_nao_gravou", err=str(exc))
+
+        return gravar_sem_parar_o_laco(f"mods-estado:{caminho}", gravar)
 
     async def iniciar(self) -> None:
-        fechar_as_pastas_do_produto()
+        await asyncio.to_thread(fechar_as_pastas_do_produto)
         await self.reconciliar()
         self._laco = asyncio.create_task(self._vigiar_o_registro(), name="mods-registro")
         self._laco.add_done_callback(_registrar_o_termino_da_vigia)
@@ -1553,8 +1576,8 @@ class Supervisor:
             self._gravacao_das_recusas = None
         await self.porta.parar()
         if self._gravou_o_estado:
-            with contextlib.suppress(FileNotFoundError):
-                self.lugares.estado.unlink()
+            await _esperar_a_gravacao(
+                self._no_estado(lambda caminho: caminho.unlink(missing_ok=True)))
 
     async def _ouvir_o_parar(self, fila: asyncio.Queue[Any]) -> None:
         try:
@@ -1577,10 +1600,11 @@ class Supervisor:
                 chave = carga.get("chave") if isinstance(carga, dict) else None
                 jogo = chave if isinstance(chave, str) and chave else None
                 for mod_id, vigiada in list(self._vigiadas.items()):
-                    with contextlib.suppress(InstalacaoRecusadaError, OSError):
-                        await asyncio.to_thread(
-                            opcoes.deixar_o_em_cena, mod_id, self.lugares, jogo,
-                            getattr(vigiada, "manifesto", None))
+                    async with self._vez_do_em_cena:
+                        with contextlib.suppress(InstalacaoRecusadaError, OSError):
+                            await asyncio.to_thread(
+                                opcoes.deixar_o_em_cena, mod_id, self.lugares, jogo,
+                                getattr(vigiada, "manifesto", None))
         finally:
             self.bus.unsubscribe(EventTopic.JOGO_IDENTIDADE, fila)
 
@@ -1829,33 +1853,33 @@ class Supervisor:
         st = self.lugares.registro.stat()
         return (st.st_mtime_ns, st.st_ino)
 
-    async def reconciliar(self) -> None:
+    def _ler_o_registro(self) -> dict[str, Entrada] | None:
+        lg = self.lugares
         self._marca_do_registro = self._marca()
         try:
-            registro = ler_registro(self.lugares.registro)
+            registro = ler_registro(lg.registro)
+            if migradas := list(dict.fromkeys([*migrar_os_aparelhos(lg, registro),
+                                                *migrar_os_alcances(lg, registro)])):
+                try:
+                    mudar_o_registro(lg, lambda lido: (migrar_os_aparelhos(lg, lido),
+                                                       migrar_os_alcances(lg, lido)))
+                    logger.info("mods_sim_aceito_migrado", mods=migradas)
+                except (OSError, InstalacaoRecusadaError) as exc:
+                    logger.warning("mods_sim_aceito_sem_gravar", err=str(exc))
+                else:
+                    self._marca_do_registro = self._marca()
+                    registro = ler_registro(lg.registro)
         except InstalacaoRecusadaError as exc:
             logger.warning("mods_registro_ilegivel", err=exc.frase)
-            self._registro_lido = {}
+            return None
+        estilos_pedidos(lg)
+        return registro
+
+    async def reconciliar(self) -> None:
+        registro = await asyncio.to_thread(self._ler_o_registro)
+        antes, self._registro_lido = self._registro_lido, registro or {}
+        if registro is None:
             return
-        if migradas := list(dict.fromkeys([*migrar_os_aparelhos(self.lugares, registro),
-                                            *migrar_os_alcances(self.lugares, registro)])):
-            try:
-                lg = self.lugares
-                mudar_o_registro(lg, lambda lido: (migrar_os_aparelhos(lg, lido),
-                                                   migrar_os_alcances(lg, lido)))
-                logger.info("mods_sim_aceito_migrado", mods=migradas)
-            except (OSError, InstalacaoRecusadaError) as exc:
-                logger.warning("mods_sim_aceito_sem_gravar", err=str(exc))
-            else:
-                self._marca_do_registro = self._marca()
-                try:
-                    registro = ler_registro(self.lugares.registro)
-                except InstalacaoRecusadaError as exc:
-                    logger.warning("mods_registro_ilegivel", err=exc.frase)
-                    self._registro_lido = {}
-                    return
-        antes, self._registro_lido = self._registro_lido, registro
-        estilos_pedidos(self.lugares)
         for mod_id, entrada in registro.items():
             parada = self._vigiadas.get(mod_id)
             if parada is not None and parada.na_espera_longa and antes.get(mod_id) != entrada:
@@ -1876,7 +1900,7 @@ class Supervisor:
             if vigiada is None or vigiada.instalacao != _instalacao(entrada):
                 await self._comecar(entrada)
         if self._estados or self._gravou_o_estado:
-            self._gravar_estado()
+            await _esperar_a_gravacao(self._gravar_estado())
 
     def _o_que_impede(self, entrada: Entrada) -> tuple[str, Manifesto | None]:
         try:
@@ -1894,9 +1918,13 @@ class Supervisor:
         return "", manifesto
 
     async def _comecar(self, entrada: Entrada) -> None:
+        async with self._vez_de_comecar:
+            await self._comecar_na_vez(entrada)
+
+    async def _comecar_na_vez(self, entrada: Entrada) -> None:
+        motivo, manifesto = await asyncio.to_thread(self._o_que_impede, entrada)
         if entrada.id in self._vigiadas:
             await self._parar_uma(entrada.id)
-        motivo, manifesto = self._o_que_impede(entrada)
         if manifesto is None:
             self._estados[entrada.id] = EstadoDaModificacao("recusada", motivo=motivo)
             return
@@ -1972,7 +2000,7 @@ class Supervisor:
                 quedas = 0
                 degrau = 0
             quedas += 1
-            ultima = ultima_linha_do_diario(diario, hora=True)
+            ultima = await asyncio.to_thread(ultima_linha_do_diario, diario, hora=True)
             logger.warning("mods_caiu", mod=mod_id, codigo=codigo, quedas=quedas)
             if quedas > len(self.esperas):
                 if volta := await self._voltar_para_a_anterior(mod_id):
@@ -2025,7 +2053,7 @@ class Supervisor:
             self._marcar(vigiada.mod_id, EstadoDaModificacao(
                 "rodando", pid=pid, caixa=caixa, motivo=sem_caixa, quedas=quedas))
             return
-        ultima = ultima_linha_do_diario(diario, hora=True)
+        ultima = await asyncio.to_thread(ultima_linha_do_diario, diario, hora=True)
         prazo = f"{self.prazo_da_apresentacao_s:g}"
         motivo = f"Não se apresentou em {prazo} s." + (" A última linha:" if ultima else "")
         logger.warning("mods_sem_resposta", mod=vigiada.mod_id, pid=pid, prazo_s=prazo)
@@ -2079,13 +2107,14 @@ class Supervisor:
         assert manifesto.processo is not None
         codigo = self.lugares.codigo / manifesto.id
         dados = self.lugares.dados / manifesto.id
-        pasta_de_dados_fechada(dados)
         da_pessoa = pasta_da_pessoa(manifesto.id, self.lugares)
-        da_pessoa.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with contextlib.suppress(InstalacaoRecusadaError):
-            opcoes.deixar_o_em_cena(manifesto.id, self.lugares, self.porta._jogo_aberto(),
-                                    manifesto)
-        comando = _resolver_o_comando(codigo, manifesto.processo.executar)
+        await asyncio.to_thread(_abrir_as_pastas, dados, da_pessoa)
+        async with self._vez_do_em_cena:
+            with contextlib.suppress(InstalacaoRecusadaError):
+                await asyncio.to_thread(opcoes.deixar_o_em_cena, manifesto.id, self.lugares,
+                                        self.porta._jogo_aberto(), manifesto)
+        comando = await asyncio.to_thread(
+            _resolver_o_comando, codigo, manifesto.processo.executar)
         if comando is None:
             raise ValueError(f"o comando {manifesto.processo.executar[0]} não existe")
         vigiada.ficha = secrets.token_urlsafe(32)
@@ -2106,7 +2135,7 @@ class Supervisor:
         }
         if execucao_bruta:
             ambiente["XDG_RUNTIME_DIR"] = execucao_bruta
-        jogos = pastas_dos_jogos(manifesto, casa)
+        jogos = await asyncio.to_thread(pastas_dos_jogos, manifesto, casa)
         if jogos:
             ambiente["HEFESTO_MOD_JOGOS"] = os.pathsep.join(str(p) for p in jogos)
         pasta = await asyncio.to_thread(pasta_da_caixa, manifesto) if self.bwrap else None
@@ -2123,12 +2152,12 @@ class Supervisor:
         vigiada.manifesto = manifesto
         lida = self._registro_lido.get(manifesto.id)
         vigiada.aceitos = tuple(lida.aparelhos_aceitos or []) if lida is not None else ()
-        vigiada.aparelhos = aparelhos_que_casam(manifesto, vigiada.aceitos) if self.bwrap else ()
-        pela_porta = pastas_pela_porta(manifesto, vigiada.aceitos) if self.bwrap else {}
+        vigiada.aparelhos, pela_porta, vigiada.hid = (
+            await asyncio.to_thread(_o_que_a_caixa_ve, manifesto, vigiada.aceitos)
+            if self.bwrap else ((), {}, {}))
         vigiada.pela_porta = frozenset(pela_porta.values())
         vigiada.aparelho_novo = False
         vigiada.retrato = {}
-        vigiada.hid = hid_da_caixa(manifesto, vigiada.aceitos) if self.bwrap else {}
         if self._pede_o_filtro(manifesto):
             ambiente["DBUS_SYSTEM_BUS_ADDRESS"] = BARRAMENTO_DO_SISTEMA_NA_CAIXA
             try:
@@ -2137,7 +2166,8 @@ class Supervisor:
                 await self._soltar_o_proxy(vigiada)
                 raise
         if self.bwrap:
-            argv = comando_na_caixa(
+            argv = await asyncio.to_thread(
+                comando_na_caixa,
                 bwrap=self.bwrap,
                 comando=comando,
                 codigo=codigo,
