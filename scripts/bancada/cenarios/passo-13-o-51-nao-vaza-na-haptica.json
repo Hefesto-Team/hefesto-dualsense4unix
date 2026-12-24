@@ -1,0 +1,15 @@
+{
+ "id": "passo-13-o-51-nao-vaza-na-haptica",
+ "prova": ["roteiro-13", "vibracao.haptics_vcm", "audio.saida_dedicada"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "som.cala", "por_s": 6},
+  {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 15},
+  {"faz": "som.toca", "valores": {"sinal": "surround"}},
+  {"canal": "som.nivel", "minimo": -60, "ate_s": 15},
+  {"canal": "haptica.nivel", "em": 1, "maximo": -100, "ate_s": 12},
+  {"faz": "som.toca", "em": 1, "valores": {"sinal": "quatro"}},
+  {"canal": "haptica.nivel", "em": 1, "minimo": -20, "ate_s": 12}
+ ]
+}

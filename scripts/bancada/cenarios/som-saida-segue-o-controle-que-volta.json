@@ -1,0 +1,18 @@
+{
+  "id": "som-saida-segue-o-controle-que-volta",
+  "prova": ["audio.alto_falante"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "radio"}],
+  "roteiro": [
+    {"faz": "som.escolhe", "em": 1},
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "controle"},
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "tom", "s": 4}},
+    {"canal": "som.nivel", "em": 1, "ate_s": 12, "minimo": -10},
+    {"faz": "controle.sai", "em": 1},
+    {"canal": "som.saida_padrao", "ate_s": 30, "igual": "computador"},
+    {"faz": "controle.volta", "em": 1},
+    {"canal": "som.saida_padrao", "ate_s": 40, "igual": "controle"},
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "tom", "s": 4}},
+    {"canal": "som.nivel", "em": 1, "ate_s": 12, "minimo": -10}
+  ]
+}

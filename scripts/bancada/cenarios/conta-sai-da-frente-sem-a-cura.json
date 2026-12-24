@@ -1,0 +1,16 @@
+{
+ "id": "conta-sai-da-frente-sem-a-cura",
+ "prova": ["maquina.conta_sai_da_frente"],
+ "nivel": "kernel",
+ "mesa": [],
+ "reproduz": "O-TECLADO-E-O-PAD-VIRTUAL-SO-NASCEM-PARA-QUEM-ESTA-NA-FRENTE-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"ficha": "laco-do-servico", "o_que": "a conta que sai da frente solta os nós virtuais e a volta os refaz"}},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 30},
+  {"canal": "no.virtuais", "igual": 1, "ate_s": 5},
+  {"faz": "maquina.conta", "valores": {"na_frente": false}},
+  {"canal": "unidade.diario", "igual": "acl_do_login_borda", "ate_s": 10},
+  {"canal": "no.virtuais", "igual": 0, "ate_s": 5, "morde": true}
+ ]
+}

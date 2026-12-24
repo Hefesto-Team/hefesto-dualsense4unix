@@ -1,0 +1,12 @@
+{
+ "id": "passo-64-o-silencio-de-outra-marca",
+ "prova": ["roteiro-64", "maquina.controle_emudece"],
+ "nivel": "humano",
+ "porque": "como cada marca emudece no rádio só a captura dela diz: ligar um controle de outra marca, segurar um analógico e desligar o controle",
+ "mesa": [{"lugar": 1, "transporte": "radio", "modelo": "externo"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"faz": "controle.silencio", "em": 1},
+  {"canal": "jogo.eixo.lx", "em": 1, "minimo": -0.05, "maximo": 0.05, "ate_s": 10}
+ ]
+}

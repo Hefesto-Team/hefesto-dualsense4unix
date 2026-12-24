@@ -1,0 +1,28 @@
+{
+ "id": "passo-14-parar-o-teste-devolve-o-jogo",
+ "prova": ["roteiro-14", "tela.05-vibracao.testar-haptica", "tela.05-vibracao.parar", "vibracao.haptics_vcm"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "som.toca", "valores": {"sinal": "tom", "s": 2}},
+  {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 20},
+  {"faz": "tela.aba", "valores": {"pagina": "05-vibracao"}, "por_s": 5},
+  {"faz": "tela.escolhe", "em": 1, "valores": {"gesto": "efeito-haptico", "valor": "impacto"}, "por_s": 1},
+  {"canal": "tela.resposta", "igual": "respondeu"},
+  {"faz": "som.toca", "valores": {"sinal": "tom", "s": 2}, "por_s": 3},
+  {"canal": "haptica.nos", "minimo": 1, "ate_s": 60},
+  {"faz": "servico.modo", "valores": {"modo": "xbox"}},
+  {"canal": "ipc.modo", "igual": "xbox", "ate_s": 15},
+  {"faz": "jogo.abre", "valores": {"le": "evdev"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 15},
+  {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 255, "fraca": 255, "por_ms": 100000}},
+  {"canal": "motores.nivel", "em": 1, "minimo": -30, "ate_s": 3},
+  {"faz": "tela.clica", "em": 1, "valores": {"gesto": "testar-haptica"}, "por_s": 2},
+  {"canal": "tela.resposta", "igual": "respondeu"},
+  {"faz": "tela.clica", "em": 1, "valores": {"gesto": "parar"}, "por_s": 2},
+  {"canal": "tela.resposta", "igual": "respondeu"},
+  {"canal": "motores.nivel", "em": 1, "minimo": -30, "ate_s": 0.5},
+  {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 0, "fraca": 0}},
+  {"canal": "motores.nivel", "em": 1, "maximo": -60, "ate_s": 5}
+ ]
+}

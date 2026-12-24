@@ -1,0 +1,10 @@
+{
+ "id": "passo-38-o-controle-de-verdade-que-cala",
+ "prova": ["roteiro-38"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "porque": "afastar um controle de verdade até calar, uma vez: a queda do enlace pelo rádio passa pelo BlueZ e pelo adaptador",
+ "roteiro": [
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30}
+ ]
+}

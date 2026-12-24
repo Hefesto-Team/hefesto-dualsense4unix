@@ -1,0 +1,20 @@
+{
+ "id": "passo-63-pecas-do-edge-com-a-tecla-do-nintendo-sem-a-cura",
+ "prova": ["botao.fn_esquerdo", "botao.fn_direito", "botao.traseira_esquerda", "botao.traseira_direita", "roteiro-63"],
+ "nivel": "kernel",
+ "reproduz": "AS-TRASEIRAS-DO-EDGE-CHEGAM-EM-TODA-MASCARA-01",
+ "mesa": [{"lugar": 1, "transporte": "cabo", "modelo": "edge"}],
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py", "de": "\"traseira_esquerda\": \"BTN_TRIGGER_HAPPY7\"", "para": "\"traseira_esquerda\": \"BTN_TRIGGER_HAPPY3\""}},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "xbox"}},
+  {"canal": "ipc.modo", "igual": "xbox", "ate_s": 10},
+  {"faz": "jogo.abre", "valores": {"le": "evdev"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 10},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "fn_esquerdo"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 1, "igual": "tecla-0x2c7"},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "traseira_esquerda"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 1, "igual": "tecla-0x2c6", "morde": true}
+ ]
+}

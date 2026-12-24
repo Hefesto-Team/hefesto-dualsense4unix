@@ -1,0 +1,16 @@
+{
+ "id": "passo-08-o-cabo-liga-na-hora-sem-a-cura",
+ "prova": ["roteiro-08", "maquina.controle_chega", "luz.led_jogador.escrita_hefesto"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "O-CABO-LIGA-E-E-RECONHECIDO-NA-HORA-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/connection.py", "de": "    sino = getattr(daemon, \"_sino_da_volta\", None)\n    if not isinstance(sino, SinoDaVolta):\n        await", "para": "    sino = None\n    if not isinstance(sino, SinoDaVolta):\n        await"}},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 30},
+  {"faz": "controle.sai", "em": 1},
+  {"canal": "unidade.controles", "igual": 0, "ate_s": 10},
+  {"faz": "controle.volta", "em": 1},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 2, "morde": true}
+ ]
+}

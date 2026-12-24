@@ -1,0 +1,12 @@
+{
+ "id": "passo-01-a-primeira-partida-do-dia",
+ "prova": ["roteiro-1", "maquina.liga_o_pc"],
+ "nivel": "humano",
+ "porque": "o firmware da placa e o disco frio são do PC: ligar o PC desligado, entrar na conta e esperar um minuto",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "maquina.liga"},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 60},
+  {"canal": "unidade.reinicios", "igual": 0, "ate_s": 60}
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "id": "jogo-sdl-pelo-evdev-le-o-botao-certo",
+ "prova": ["plataforma.vpad"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"faz": "jogo.abre", "valores": {"le": "sdl-evdev"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 10},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "cross"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 1, "igual": "cross"},
+  {"faz": "controle.eixo", "em": 1, "valores": {"rx": 255}, "por_s": 0.2},
+  {"canal": "jogo.eixo.rx", "em": 1, "minimo": 0.9},
+  {"faz": "controle.gatilho", "em": 1, "valores": {"r2": 255}, "por_s": 0.2},
+  {"canal": "jogo.eixo.r2", "em": 1, "minimo": 0.9}
+ ]
+}

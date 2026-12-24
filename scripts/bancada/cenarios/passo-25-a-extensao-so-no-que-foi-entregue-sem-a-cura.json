@@ -1,0 +1,24 @@
+{
+ "id": "passo-25-a-extensao-so-no-que-foi-entregue-sem-a-cura",
+ "prova": ["roteiro-25", "porta.extensao.resposta", "evento.jogo.identidade", "plataforma.porta.jogo_identidade"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "reproduz": "a extensão escreve na luz que ninguém lhe entregou",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py", "de": "    return origem.startswith(PREFIXO_DA_EXTENSAO) and not a_secao_e_da_extensao(\n        origem, canal, uniq, daemon=daemon)\n", "para": "    return False\n"}},
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
+  {"canal": "jogo.le", "minimo": 2, "ate_s": 15},
+  {"faz": "perfil.grava", "valores": {"name": "Bancada", "leds": {"lightbar": [10, 20, 30], "modo": "personalizado"}}},
+  {"faz": "ipc.pede", "valores": {"metodo": "profile.switch", "params": {"name": "Bancada"}}},
+  {"canal": "ipc.resposta", "igual": "respondeu"},
+  {"faz": "porta.pede", "em": 1, "valores": {"metodo": "luz.set", "params": {"rgb": [200, 20, 40]}}},
+  {"canal": "porta.resposta", "em": 1, "igual": "recusou -32013", "ate_s": 5, "morde": true}
+ ]
+}

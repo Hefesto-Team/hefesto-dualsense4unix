@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[ $# -ge 3 ] && [ "$2" = "--" ] || { echo "uso: vm.sh <pasta> -- <comando...>" >&2; exit 2; }
+PASTA=$(cd "$1" && pwd -P); shift 2
+NOME=$(basename "$PASTA")
+[[ $NOME =~ ^[a-zA-Z0-9_-]+$ ]] || { echo "vm.sh: nome de pasta inesperado" >&2; exit 2; }
+NOME=$NOME-$(printf %s "$PASTA" | sha256sum | cut -c1-8)
+ONDE=${BANCADA_ONDE:-portatil}
+TETO=${BANCADA_TETO_S:-300}
+NUCLEOS=${BANCADA_NUCLEOS:-4}
+MEMORIA=${BANCADA_MEMORIA:-3G}
+LA=.cache/hefesto-bancada/$NOME
+RAIZ=${BANCADA_RAIZ:-}
+[ -z "$RAIZ" ] || [ -d "$RAIZ/usr" ] || { echo "vm.sh: BANCADA_RAIZ não é a raiz de um sistema" >&2; exit 2; }
+RODAS=$(dirname "$(readlink -f "$0")")/pacotes.txt
+EM_FONTE=(
+    "442fb3f4c8dfc9e61e901133c356220c02d663eca8f34722e0cecdd637eba504 2e/07/eb30593524303d1367f0dc00c1c66582c994dba412a47751e34bad9fa29b/evdev-2.0.0.tar.gz"
+    "853697344b64df5537d4ae32ba6fbcf0515d51a9010910f5d5019959038b6eba 1d/58/f0ac92b19b3a9eda6a1d88d48bd17993d8a749600d981715b9be372ded5d/python-uinput-1.0.1.tar.gz"
+)
+MARCA=$({ cat "$RODAS"; printf '%s\n' "${EM_FONTE[@]}"; } | sha256sum | cut -c1-12)-$(python3 -I -c 'import sys; print("%d.%d" % sys.version_info[:2])')-conferidos
+PACOTES=$HOME/.cache/hefesto-bancada/pacotes/$MARCA
+baixar_os_pacotes() {
+    local linha arquivo
+    python3 -I -m pip download -q --disable-pip-version-check --only-binary=:all: --no-deps --require-hashes -d "$1/rodas" -r "$RODAS" || return 1
+    python3 -I -m pip install -q --disable-pip-version-check --no-index --no-deps --only-binary=:all: --require-hashes --find-links "$1/rodas" --target "$1" -r "$RODAS" || return 1
+    for linha in "${EM_FONTE[@]}"; do
+        arquivo=$1/rodas/${linha##*/}
+        curl -fsSL --proto '=https' -o "$arquivo" "https://files.pythonhosted.org/packages/${linha#* }" || return 1
+        sha256sum -c --quiet <<<"${linha%% *}  $arquivo" || return 1
+    done
+}
+if [ ! -d "$PACOTES" ]; then
+    mkdir -p "$(dirname "$PACOTES")"
+    NOVO=$(mktemp -d "$PACOTES.XXXXXX")
+    baixar_os_pacotes "$NOVO" >&2 || { rm -rf "$NOVO"; echo "vm.sh: os pacotes do produto não baixaram ou não conferem" >&2; exit 69; }
+    chmod 755 "$NOVO"
+    mv -T "$NOVO" "$PACOTES" 2>/dev/null || rm -rf "$NOVO"
+fi
+coproc VEZ { exec ssh "$ONDE" "mkdir -p $LA && exec 9> $LA.vez && flock -w ${BANCADA_VEZ_S:-900} 9 && echo minha && cat"; }
+read -r _ <&"${VEZ[0]}" || { echo "vm.sh: outra corrida desta pasta não saiu" >&2; exit 75; }
+ssh "$ONDE" "[ ! -L $LA ] && [ -z \"\$(find $LA -maxdepth 1 -type l)\" ]" \
+    || { echo "vm.sh: há um atalho simbólico na pasta do bloco em $ONDE; nada rodou" >&2; exit 78; }
+rsync -a --delete --exclude .git --exclude __pycache__ --exclude .venv --exclude /saida-da-vm "$PASTA/" "$ONDE:$LA/arvore/"
+rsync -a --delete --exclude __pycache__ "$PACOTES/" "$ONDE:$LA/pacotes/"
+[ -z "$RAIZ" ] || rsync -a --delete "$RAIZ/" "$ONDE:$LA/raiz/"
+ssh "$ONDE" "cat > $LA/comando-$$.sh" <<<"$(printf '%q ' "$@")"
+RC=0
+PONTA=
+trap '[ -z "$PONTA" ] || kill "$PONTA" 2>/dev/null; exit 143' TERM INT HUP
+ssh "$ONDE" "bash -s -- $LA $TETO $NUCLEOS $MEMORIA $NOME $$ ${BANCADA_FILA_S:-3600} ${RAIZ:+raiz}" <<'LA_FORA' &
+set -u
+LA=$HOME/$1; TETO=$2; NUCLEOS=$3; MEMORIA=$4; NOME=$5; MEU=$LA/comando-$6.sh; SAI=$LA.saida; FILA=$7
+DE_FORA=${8:+--root $LA/raiz --rodir $LA=$LA}
+exec 9>"$LA/trava"
+flock -w 900 9 || { echo "vm.sh: outra máquina deste bloco não saiu" >&2; exit 75; }
+da_maquina() {
+    local p
+    for p in $(pgrep -u "$(id -u)" -f "$LA/entrada.sh"); do
+        [ "$p" != $$ ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "bancada-$NOME" && echo "$p"
+    done
+}
+matar_a_maquina() {
+    local p
+    rm -f "$MEU"
+    for p in $(da_maquina); do kill -TERM "$p" 2>/dev/null; done
+    for _ in $(seq 20); do [ -z "$(da_maquina)" ] && return 0; sleep 0.1; done
+    for p in $(da_maquina); do kill -KILL "$p" 2>/dev/null; done
+}
+trap matar_a_maquina EXIT
+trap 'exit 143' TERM INT HUP
+quem_pediu_saiu() { [ "$(cut -d' ' -f4 "/proc/$$/stat")" = 1 ]; }
+exec 8>"$HOME/.cache/hefesto-bancada/maquina.trava"
+until flock -n 8; do
+    ! quem_pediu_saiu || { echo "vm.sh: quem pediu saiu" >&2; exit 129; }
+    [ "$SECONDS" -lt "$FILA" ] || { echo "vm.sh: outra máquina deste PC não saiu em $FILA s" >&2; exit 75; }
+    sleep 1
+done
+rm -rf "$SAI"; mkdir -p "$SAI"
+if [ -n "$DE_FORA" ]; then
+    ponto=$LA/raiz
+    while read -r -d / parte; do
+        ponto=$ponto/$parte
+        [ ! -L "$ponto" ] || { echo "vm.sh: a raiz de fora tem um atalho em ${ponto#"$LA/raiz"}" >&2; exit 78; }
+    done <<<"${LA#/}/"
+    mkdir -p "$ponto" "$ponto.saida"
+else rm -rf "$LA/raiz"; fi
+cat > "$LA/entrada.sh" <<ENTRADA
+grep -q virtme /proc/cmdline || { echo "fora da máquina virtual"; exit 97; }
+mount -t tmpfs lar /root
+mkdir -p /root/lar /tmp/arvore /tmp/pacotes /tmp/saida
+cp -a "$LA/arvore/." /tmp/arvore/
+cp "$MEU" /tmp/comando.sh
+mount --bind "$LA/pacotes" /tmp/pacotes
+mount --bind "$SAI" /tmp/saida
+mount -t tmpfs -o mode=755 lar /home
+export HOME=/root/lar BANCADA_NA_VM=1 LANG=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
+cd /tmp/arvore
+export PYTHONPATH=/tmp/arvore/src:/tmp/arvore/scripts:/tmp/pacotes:/tmp/construidos BANCADA_SAIDA=/tmp/saida
+python3 -I -m pip install -q --disable-pip-version-check --root-user-action ignore --no-index --no-deps --find-links /tmp/pacotes/rodas \
+    --target /tmp/construidos /tmp/pacotes/rodas/*.tar.gz > /tmp/saida/construidos.txt 2>&1 \
+    || { cat /tmp/saida/construidos.txt > /tmp/saida/saida.txt; echo 69 > /tmp/saida/rc; exit 69; }
+bash /tmp/comando.sh > /tmp/saida/saida.txt 2>&1
+echo \$? > /tmp/saida/rc
+ENTRADA
+script -qec "timeout -k 5 $TETO vng --run $HOME/.local/share/hefesto-bancada/vmlinuz-$(uname -r) --disable-microvm --name bancada-$NOME --user root --cpus $NUCLEOS --memory $MEMORIA $DE_FORA --rwdir $SAI=$SAI --verbose -- bash $LA/entrada.sh" "$LA/kernel.txt" </dev/null >/dev/null 2>&1 8>&- 9>&- &
+VNG=$!
+while kill -0 "$VNG" 2>/dev/null; do
+    ! quem_pediu_saiu || { echo "vm.sh: quem pediu saiu" >&2; exit 129; }
+    sleep 0.2
+done
+matar_a_maquina
+de_verdade() { [ -f "$1" ] && [ ! -L "$1" ]; }
+if de_verdade "$SAI/saida.txt"; then cat "$SAI/saida.txt"; fi
+SAIU=
+if de_verdade "$SAI/rc"; then SAIU=$(head -c 4 "$SAI/rc"); fi
+if [[ $SAIU =~ ^[0-9]+$ ]]; then exit "$SAIU"; fi
+echo "vm.sh: a máquina não terminou o comando; o fim do kernel:" >&2
+tail -15 "$LA/kernel.txt" >&2
+exit 124
+LA_FORA
+PONTA=$!
+wait "$PONTA" || RC=$?
+if [ -n "${BANCADA_TRAZER:-}" ]; then
+    mkdir -p "$BANCADA_TRAZER"
+    rsync -rt --no-links "$ONDE:$LA.saida/" "$ONDE:$LA/kernel.txt" "$BANCADA_TRAZER/" || echo "vm.sh: a saída não veio de $ONDE" >&2
+fi
+exit "$RC"

@@ -1,0 +1,15 @@
+{
+ "id": "passo-11-tom-no-controle-de-mentira",
+ "prova": ["roteiro-11", "audio.alto_falante.rota", "audio.alto_falante.volume"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "no_do_som.toca", "em": 1, "valores": {"hz": 1000, "db": -6, "s": 10}},
+  {"canal": "no_do_som.nivel", "minimo": -7, "maximo": -5},
+  {"canal": "no_do_som.fundo", "maximo": 0},
+  {"canal": "no_do_som.salto", "maximo": 0},
+  {"canal": "fio.nivel", "em": 1, "minimo": -9}
+ ]
+}

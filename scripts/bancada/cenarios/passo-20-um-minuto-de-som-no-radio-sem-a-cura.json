@@ -1,0 +1,19 @@
+{
+ "id": "passo-20-um-minuto-de-som-no-radio-sem-a-cura",
+ "prova": ["roteiro-20", "audio.alto_falante.rota", "combinacao.cabo_e_radio.saida"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "reproduz": "o quadro de som sai sem a soma de conferência e o controle o joga fora",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py", "de": "        pos += 2 + tamanho_do_bloco\n    crc = bt_crc32(pkt[: tamanho - CRC_BYTES], seed=BT_CRC_SEED)\n", "para": "        pos += 2 + tamanho_do_bloco\n    crc = 0\n"}},
+  {"faz": "servico.reinicia"},
+  {"canal": "unidade.vidas", "minimo": 2, "ate_s": 20},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "tempo.passa", "por_s": 20},
+  {"faz": "tempo.passa", "por_s": 25},
+  {"faz": "som.escolhe", "em": 2},
+  {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 12},
+  {"faz": "som.toca", "em": 2, "valores": {"sinal": "tom", "s": 20}},
+  {"canal": "radio.som_recusado", "em": 2, "ausente": true, "ate_s": 25, "minimo": 1, "morde": true}
+ ]
+}

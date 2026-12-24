@@ -1,0 +1,17 @@
+{
+ "id": "passo-56-a-sensacao-de-cada-gatilho",
+ "prova": ["roteiro-56", "efeito.gatilho.Weapon", "efeito.gatilho.Bow", "efeito.gatilho.Machine"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "porque": "apertar o gatilho em cada efeito e escolher a sensação é de quem aperta",
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "ipc.pede", "em": 1, "valores": {"metodo": "trigger.set", "params": {"side": "right", "mode": "Weapon", "params": [3, 6, 200]}}},
+  {"canal": "ipc.resposta", "em": 1, "igual": "respondeu"},
+  {"faz": "ipc.pede", "em": 1, "valores": {"metodo": "trigger.set", "params": {"side": "right", "mode": "Bow", "params": [1, 5, 6, 7]}}},
+  {"canal": "ipc.resposta", "em": 1, "igual": "respondeu"},
+  {"faz": "ipc.pede", "em": 1, "valores": {"metodo": "trigger.set", "params": {"side": "right", "mode": "Machine", "params": [2, 9, 100, 20]}}},
+  {"canal": "ipc.resposta", "em": 1, "igual": "respondeu"}
+ ]
+}

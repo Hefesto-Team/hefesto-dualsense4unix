@@ -1,0 +1,18 @@
+{
+ "id": "passo-20-um-minuto-de-som-no-radio-pousados",
+ "prova": ["roteiro-20", "audio.alto_falante.rota"],
+ "nivel": "pousado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "porque": "quando a música acaba, quem coordena desliga o controle do rádio: é na saída que a ponte diz quantos quadros mandou",
+ "roteiro": [
+  {"canal": "pousado.som.saidas", "igual": 2},
+  {"faz": "pousado.som.toca", "em": 2, "valores": {"sinal": "musica"}, "por_s": 60},
+  {"canal": "pousado.som.nivel", "minimo": -20, "ate_s": 0},
+  {"canal": "pousado.som.corte_ms", "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.mudos", "igual": 0, "ate_s": 0},
+  {"canal": "ponte.pausas", "igual": 0, "ate_s": 0},
+  {"canal": "entrada.taxa", "em": 2, "minimo": 38, "ate_s": 0},
+  {"canal": "ponte.quadros", "minimo": 5000, "ate_s": 90},
+  {"canal": "ponte.repostos", "igual": 0, "ate_s": 0}
+ ]
+}

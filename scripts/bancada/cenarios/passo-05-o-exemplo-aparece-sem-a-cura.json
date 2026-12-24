@@ -1,0 +1,19 @@
+{
+ "id": "passo-05-o-exemplo-aparece-sem-a-cura",
+ "prova": ["aba.01-jogar", "aba.03-gatilhos", "aba.04-iluminacao", "aba.05-vibracao", "aba.06-navegacao", "aba.07-lancadores", "aba.08-conexoes", "aba.09-sistema", "aba.10-perfis", "roteiro-5"],
+ "nivel": "kernel",
+ "reproduz": "NENHUMA-ABA-MOSTRA-O-EXEMPLO-DO-DESENHO-01",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/interface/folha_da_casa.py", "de": ".hef-esperando .perfil-ativo{opacity:0 !important}", "para": ".hef-esperando .perfil-ativo{opacity:1}"}},
+  {"faz": "servico.reinicia"},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 40},
+  {"faz": "janela.mede", "valores": {"medida": "abas"}, "por_s": 300},
+  {"canal": "janela.amostras", "ate_s": 1, "minimo": 200},
+  {"canal": "janela.com_dado", "ate_s": 1, "minimo": 50},
+  {"canal": "janela.na_espera", "ate_s": 1, "minimo": 5},
+  {"canal": "janela.criar_perfis", "ate_s": 1, "igual": 1},
+  {"canal": "janela.exemplos_vivo", "ate_s": 1, "igual": 0, "morde": true},
+  {"canal": "janela.exemplos_calado", "ate_s": 1, "igual": 0, "morde": true}
+ ]
+}

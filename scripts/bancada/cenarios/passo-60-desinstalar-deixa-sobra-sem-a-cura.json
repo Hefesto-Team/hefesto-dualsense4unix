@@ -1,0 +1,15 @@
+{
+ "id": "passo-60-desinstalar-deixa-sobra-sem-a-cura",
+ "prova": ["maquina.desinstala", "roteiro-60"],
+ "nivel": "kernel",
+ "reproduz": "O-DESINSTALAR-VARRE-O-INVENTARIO-01",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"ficha": "install-e-sistema", "o_que": "o desinstalar deixa de varrer o inventário no fim"}},
+  {"faz": "maquina.instala", "por_s": 900},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 30},
+  {"faz": "maquina.desinstala", "valores": {"mais": ["--purge-config"]}, "por_s": 900},
+  {"canal": "unidade.estado", "igual": "inactive", "ate_s": 10},
+  {"canal": "maquina.arquivos", "igual": 0, "ate_s": 1, "morde": true}
+ ]
+}

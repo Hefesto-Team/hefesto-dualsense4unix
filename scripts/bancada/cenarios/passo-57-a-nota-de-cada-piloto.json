@@ -1,0 +1,13 @@
+{
+ "id": "passo-57-a-nota-de-cada-piloto",
+ "prova": ["roteiro-57", "evento.jogo.vibracao", "evento.jogo.gatilho"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "porque": "se o efeito de cada piloto soa falso é gosto de quem joga",
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 200, "fraca": 100}},
+  {"canal": "vibracao", "em": 1, "minimo": 1}
+ ]
+}

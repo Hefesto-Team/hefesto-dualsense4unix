@@ -1,0 +1,15 @@
+{
+  "id": "som-alto-no-radio-nao-estoura",
+  "prova": ["audio.saida_dedicada.payload_do_degrau", "audio.alto_falante"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "radio"}],
+  "roteiro": [
+    {"faz": "som.escolhe", "em": 1},
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "controle"},
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "tom", "s": 4}},
+    {"canal": "som.nivel", "em": 1, "ate_s": 12, "minimo": -10},
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "tom", "db": 0}},
+    {"canal": "som.nivel", "em": 1, "ate_s": 12, "minimo": -6},
+    {"canal": "som.fundo", "em": 1, "ate_s": 12, "maximo": 0}
+  ]
+}

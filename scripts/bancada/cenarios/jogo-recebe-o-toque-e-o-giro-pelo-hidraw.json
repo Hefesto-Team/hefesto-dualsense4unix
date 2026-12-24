@@ -1,0 +1,21 @@
+{
+ "id": "jogo-recebe-o-toque-e-o-giro-pelo-hidraw",
+ "prova": ["toque.touchpad"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 10},
+  {"canal": "ipc.movimento", "em": 1, "igual": true, "ate_s": 15},
+  {"faz": "controle.toque", "em": 1, "valores": {"dedos": [[300, 300], [900, 500]]}, "por_s": 0.4},
+  {"canal": "jogo.toque", "em": 1, "igual": 2},
+  {"canal": "jogo.toque", "em": 1, "igual": 0},
+  {"faz": "controle.giro", "em": 1, "valores": {"x": 20000}, "por_s": 0.4},
+  {"canal": "jogo.giro", "em": 1, "minimo": 15},
+  {"canal": "jogo.giro", "em": 1, "igual": 0}
+ ]
+}

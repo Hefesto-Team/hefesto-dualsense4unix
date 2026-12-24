@@ -1,0 +1,16 @@
+{
+ "id": "passo-17-calibrar-espera-assentar",
+ "prova": ["roteiro-17", "tela.calibrar-sensores.calibrar-comecar"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "tela.aba", "valores": {"pagina": "calibrar-sensores"}},
+  {"faz": "tela.clica", "em": 1, "valores": {"gesto": "calibrar-comecar"}},
+  {"faz": "controle.giro", "em": 1, "valores": {"x": 3000, "y": 0, "z": 0}, "por_s": 1},
+  {"faz": "controle.giro", "em": 1, "valores": {"x": 0, "y": 0, "z": 0}},
+  {"canal": "unidade.diario", "igual": "zero_guardado", "ate_s": 15},
+  {"canal": "tela.texto", "igual": "Calibrar de novo", "ate_s": 3}
+ ]
+}

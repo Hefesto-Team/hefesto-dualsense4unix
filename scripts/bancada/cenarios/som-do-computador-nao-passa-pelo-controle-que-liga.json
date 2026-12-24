@@ -1,0 +1,16 @@
+{
+  "id": "som-do-computador-nao-passa-pelo-controle-que-liga",
+  "prova": ["audio.alto_falante"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "cabo"}],
+  "roteiro": [
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "computador"},
+    {"faz": "controle.sai", "em": 1},
+    {"canal": "som.lugares", "ate_s": 20, "igual": [0, 9]},
+    {"faz": "controle.volta", "em": 1},
+    {"canal": "som.saida_padrao", "ate_s": 15, "igual": "controle", "ausente": true},
+    {"canal": "som.lugares", "ate_s": 40, "igual": [0, 1, 9]},
+    {"faz": "som.toca", "valores": {"sinal": "tom", "s": 2}},
+    {"canal": "som.saida_padrao", "ate_s": 5, "igual": "computador"}
+  ]
+}

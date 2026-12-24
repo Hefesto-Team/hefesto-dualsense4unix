@@ -1,0 +1,6 @@
+[Unit]
+Description=A casa da bancada
+Requires=basic.target
+Wants=dbus.socket systemd-logind.service systemd-udevd.service systemd-udev-trigger.service
+After=basic.target dbus.socket systemd-logind.service systemd-udev-trigger.service
+AllowIsolate=yes

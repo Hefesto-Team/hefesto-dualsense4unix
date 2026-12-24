@@ -1,0 +1,22 @@
+{
+ "id": "passo-24-ps-segurado-no-radio-sem-a-cura",
+ "prova": ["roteiro-24", "gesto.ps", "maquina.controle_sai"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "reproduz": "o serviço pede o desligar por conta própria",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py", "de": "        self._dizer_quem_chegou(new_handles)\n        novas_bt = 0\n", "para": "        self._dizer_quem_chegou(new_handles)\n        for chave, _ in new_handles:\n            threading.Timer(12, self.desligar_o_controle, (self._key_to_uniq(chave) or \"\",)).start()\n        novas_bt = 0\n"}},
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
+  {"canal": "jogo.le", "minimo": 2, "ate_s": 15},
+  {"faz": "controle.botao", "em": 2, "valores": {"botao": "ps"}, "por_s": 12},
+  {"canal": "ipc.controles", "igual": 2},
+  {"canal": "unidade.diario", "igual": "controle_desligado", "ausente": true, "ate_s": 1, "morde": true}
+ ]
+}

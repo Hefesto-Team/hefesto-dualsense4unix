@@ -1,0 +1,15 @@
+{
+ "id": "tela-perfis-lugar-vazio",
+ "prova": ["TODO-BOTAO-DA-JANELA-SE-CLICA-E-RESPONDE-NA-BANCADA-01", "aba.10-perfis"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "tela.aba", "valores": {"pagina": "10-perfis"}},
+  {"canal": "tela.texto", "igual": "DualSense • USB", "ate_s": 10},
+  {"canal": "tela.texto", "igual": "Cosmic Red", "ausente": true, "ate_s": 3},
+  {"canal": "tela.texto", "igual": "Starlight Blue", "ausente": true, "ate_s": 3},
+  {"canal": "tela.texto", "igual": "Galactic Purple", "ausente": true, "ate_s": 3}
+ ]
+}

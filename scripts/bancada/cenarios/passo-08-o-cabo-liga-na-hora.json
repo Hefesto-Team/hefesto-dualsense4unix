@@ -1,0 +1,18 @@
+{
+ "id": "passo-08-o-cabo-liga-na-hora",
+ "prova": ["roteiro-08", "maquina.controle_chega", "luz.led_jogador.escrita_hefesto"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 30},
+  {"faz": "controle.sai", "em": 1},
+  {"canal": "unidade.controles", "igual": 0, "ate_s": 10},
+  {"faz": "controle.volta", "em": 1},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 2},
+  {"canal": "luz.jogador", "em": 1, "igual": 1, "ate_s": 2},
+  {"canal": "unidade.controles", "maximo": 0, "ausente": true, "ate_s": 120},
+  {"canal": "unidade.diario", "igual": "controller_disconnected", "ausente": true, "ate_s": 0.1},
+  {"canal": "luz.jogador", "em": 1, "igual": 1}
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "id": "passo-43-cursor-sem-parar-sem-a-cura",
+ "prova": ["modo.navegacao", "entrada.emulacao_mouse.analogico"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "cabo"}],
+ "reproduz": "O-PEDIDO-DA-TELA-NAO-PARA-OS-QUATRO-CONTROLES-02",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"ficha": "entrada-do-controle", "o_que": "o mouse e o teclado voltam ao tique do laço"}},
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "mouse_teclado"}},
+  {"canal": "ipc.modo", "igual": "mouse_teclado", "ate_s": 30},
+  {"faz": "tela.aba", "valores": {"pagina": "06-navegacao"}},
+  {"canal": "tela.texto", "igual": "Permitir navegação", "ate_s": 15},
+  {"faz": "partida.abre", "valores": {"mede": "cursor"}, "por_s": 3},
+  {"faz": "controle.eixo", "em": 1, "valores": {"lx": 230, "segura": true}},
+  {"faz": "partida.comeca", "valores": {"quais": []}, "por_s": 20},
+  {"canal": "partida.quadros", "minimo": 58.5, "morde": true, "ate_s": 0},
+  {"faz": "controle.solta", "em": 1}
+ ]
+}

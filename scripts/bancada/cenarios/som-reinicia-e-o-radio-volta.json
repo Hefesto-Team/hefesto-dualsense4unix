@@ -1,0 +1,27 @@
+{
+  "id": "som-reinicia-e-o-radio-volta",
+  "prova": ["maquina.som_reinicia", "audio.alto_falante", "audio.microfone"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "radio"}],
+  "roteiro": [
+    {"canal": "som.lugares", "ate_s": 12, "igual": [0, 1, 2, 9]},
+    {"faz": "som.escolhe", "em": 1},
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "controle"},
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "tom", "s": 4}},
+    {"canal": "som.nivel", "em": 1, "ate_s": 12, "minimo": -10},
+    {"faz": "som.reinicia"},
+    {"canal": "som.lugares", "ate_s": 40, "igual": [0, 1, 2, 9]},
+    {"faz": "som.escolhe", "em": 1},
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "controle"},
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "tom", "s": 4}},
+    {"canal": "som.nivel", "em": 1, "ate_s": 12, "minimo": -10},
+    {"faz": "som.fala", "em": 1},
+    {"canal": "microfone.fonte", "em": 1, "ate_s": 12, "igual": [1]},
+    {"faz": "som.escolhe", "em": 2},
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "controle"},
+    {"faz": "som.toca", "em": 2, "valores": {"sinal": "tom", "s": 4}},
+    {"canal": "som.nivel", "em": 2, "ate_s": 12, "minimo": -10},
+    {"faz": "som.fala", "em": 2},
+    {"canal": "microfone.fonte", "em": 2, "ate_s": 12, "igual": [2]}
+  ]
+}

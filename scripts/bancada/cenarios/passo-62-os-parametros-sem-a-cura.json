@@ -1,0 +1,16 @@
+{
+ "id": "passo-62-os-parametros-sem-a-cura",
+ "prova": ["maquina.instala", "O-SYSTEMD-BOOT-RECEBE-O-CMDLINE-NAS-ENTRADAS-DO-ESP-01"],
+ "nivel": "kernel",
+ "reproduz": "O-SYSTEMD-BOOT-RECEBE-O-CMDLINE-NAS-ENTRADAS-DO-ESP-01",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/kernel_cmdline.py", "de": "        comandos = _comandos_do_systemd_boot(lugares, which)\n", "para": "        comandos = []\n"}},
+  {"faz": "boot.prepara"},
+  {"canal": "boot.entradas", "igual": 1, "ate_s": 1},
+  {"canal": "boot.entradas_certas", "igual": 0, "ate_s": 1},
+  {"faz": "maquina.instala", "por_s": 900},
+  {"canal": "boot.entradas", "igual": 1, "ate_s": 1},
+  {"canal": "boot.entradas_certas", "igual": 1, "ate_s": 1, "morde": true}
+ ]
+}

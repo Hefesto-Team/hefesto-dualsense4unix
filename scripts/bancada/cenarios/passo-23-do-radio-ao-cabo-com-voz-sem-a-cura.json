@@ -1,0 +1,21 @@
+{
+ "id": "passo-23-do-radio-ao-cabo-com-voz-sem-a-cura",
+ "prova": ["roteiro-23", "maquina.troca_radio_e_cabo", "audio.microfone"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "reproduz": "quem troca o rádio pelo cabo fica sem o canal do microfone",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/bt_mic.py", "de": "        if faltam:\n            self._abrir_os_canais_do_cabo(faltam)\n", "para": "        if False:\n            pass\n"}},
+  {"faz": "servico.reinicia"},
+  {"canal": "unidade.vidas", "minimo": 2, "ate_s": 20},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "tempo.passa", "por_s": 20},
+  {"faz": "tempo.passa", "por_s": 25},
+  {"faz": "som.fala", "em": 2, "valores": {"no": "canal"}},
+  {"canal": "microfone.fonte", "em": 2, "igual": [2], "ate_s": 30},
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "voz.sai_do_radio", "em": 2},
+  {"faz": "controle.volta", "em": 2, "valores": {"transporte": "cabo"}},
+  {"canal": "unidade.diario", "igual": "bt_mic_canal_do_cabo_no_ar", "ate_s": 25, "morde": true}
+ ]
+}

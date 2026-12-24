@@ -1,0 +1,20 @@
+{
+ "id": "passo-09-volta-noutra-porta-sem-a-cura",
+ "prova": ["roteiro-09", "maquina.volta_noutra_porta"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "cabo"}],
+ "reproduz": "STORM-USB-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py", "de": "PRIMARIO_RESERVA_SEC: float = 30.0\n", "para": "PRIMARIO_RESERVA_SEC: float = 5.0\n"}},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 40},
+  {"canal": "luz.jogador", "em": 1, "igual": 1, "ate_s": 10},
+  {"canal": "luz.jogador", "em": 2, "igual": 2, "ate_s": 10},
+  {"canal": "unidade.controles", "maximo": 1, "ausente": true, "ate_s": 6},
+  {"faz": "controle.sai", "em": 1},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 6},
+  {"canal": "unidade.diario", "igual": "lugar_guardado_venceu", "ausente": true, "ate_s": 11, "morde": true},
+  {"faz": "controle.volta", "em": 1, "valores": {"porta": "outra"}},
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 8}
+ ]
+}

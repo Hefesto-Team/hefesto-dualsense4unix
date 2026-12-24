@@ -1,0 +1,14 @@
+{
+ "id": "passo-19-fios-do-servico",
+ "prova": ["roteiro-19", "ipc.daemon.status"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "reproduz": "O-FIO-DO-DIARIO-AGREGADO-TEM-DONO-E-TETO-01",
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 30},
+  {"canal": "unidade.fios", "minimo": 30, "ate_s": 10},
+  {"canal": "unidade.fios", "ausente": true, "ate_s": 60, "minimo": 71, "morde": true},
+  {"canal": "fios.sem_dono", "ausente": true, "ate_s": 2, "minimo": 1, "morde": true}
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "id": "passo-58-o-tremor-nao-anda-o-cursor-sem-a-cura",
+ "prova": ["eixo.giro_y"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "reproduz": "A-MIRA-POR-MOVIMENTO-NA-TELA-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py", "de": "if not roteador.passa_da_zona_morta(velocidade, arranjo, gravidade):", "para": "if False:"}},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "mouse_teclado"}},
+  {"canal": "ipc.modo", "igual": "mouse_teclado", "ate_s": 30},
+  {"faz": "ipc.pede", "em": 1, "valores": {"metodo": "mira.set", "params": {"ligada": true}}},
+  {"canal": "ipc.resposta", "em": 1, "igual": "respondeu"},
+  {"faz": "jogo.abre", "valores": {"le": "tela"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 40},
+  {"faz": "partida.corre", "por_s": 8},
+  {"faz": "controle.giro", "em": 1, "valores": {"y": 4000}, "por_s": 1},
+  {"canal": "mira.andou.x", "maximo": -1, "ate_s": 0},
+  {"faz": "partida.corre", "por_s": 1},
+  {"faz": "controle.giro", "em": 1, "valores": {"y": 40}, "por_s": 2},
+  {"canal": "mira.andou.x", "ausente": true, "maximo": -3, "morde": true, "ate_s": 0}
+ ]
+}

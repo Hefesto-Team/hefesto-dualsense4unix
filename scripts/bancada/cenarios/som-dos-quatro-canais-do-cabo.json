@@ -1,0 +1,11 @@
+{
+  "id": "som-dos-quatro-canais-do-cabo",
+  "prova": ["audio.alto_falante", "vibracao.haptics_vcm"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "cabo"}],
+  "roteiro": [
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "quatro"}},
+    {"canal": "som.canais", "em": 1, "ate_s": 12, "igual": [440, 880, 160, 240]},
+    {"canal": "haptica.nivel", "em": 1, "ate_s": 12, "minimo": -20}
+  ]
+}

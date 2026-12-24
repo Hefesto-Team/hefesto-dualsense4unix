@@ -1,0 +1,14 @@
+{
+ "id": "passo-52-a-steam-entrega-o-controle",
+ "prova": ["roteiro-52", "modo.steam"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "porque": "quem entrega o controle nesse modo é a Steam, que não roda na máquina virtual: abrir o jogo e mexer no controle",
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "tela.aba", "valores": {"pagina": "01-jogar"}},
+  {"faz": "tela.clica", "valores": {"gesto": "modo-steam"}},
+  {"canal": "ipc.modo", "igual": "steam", "ate_s": 20}
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "id": "passo-01-liga-com-o-disco-frio",
+ "prova": ["maquina.liga_o_pc", "roteiro-1", "O-SERVICO-ARRANCA-COM-O-DISCO-FRIO-SEM-O-WATCHDOG-DERRUBAR-01"],
+ "nivel": "kernel",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "disco.esfria", "valores": {"produto": 44, "pacotes": 23}},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 110},
+  {"canal": "partida.fase", "igual": "imports", "ate_s": 5},
+  {"canal": "partida.fase", "igual": "a_casa", "ate_s": 5},
+  {"canal": "partida.fase", "igual": "imports_da_subida", "ate_s": 5},
+  {"canal": "partida.fase", "igual": "perfis_e_estado", "ate_s": 5},
+  {"canal": "partida.fase", "igual": "acl", "ate_s": 5},
+  {"canal": "partida.fase", "igual": "ipc", "ate_s": 5},
+  {"canal": "partida.levou_s", "minimo": 30.5, "ate_s": 1},
+  {"canal": "unidade.reinicios", "minimo": 1, "ausente": true, "ate_s": 1},
+  {"canal": "unidade.vidas", "minimo": 2, "ausente": true, "ate_s": 1},
+  {"canal": "unidade.nivel", "igual": "error", "ausente": true, "ate_s": 1}
+ ]
+}

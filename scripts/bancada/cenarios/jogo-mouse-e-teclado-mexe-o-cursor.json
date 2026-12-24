@@ -1,0 +1,19 @@
+{
+ "id": "jogo-mouse-e-teclado-mexe-o-cursor",
+ "prova": ["modo.navegacao"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "mouse_teclado"}},
+  {"canal": "ipc.modo", "igual": "mouse_teclado", "ate_s": 10},
+  {"faz": "jogo.abre", "valores": {"le": "tela"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 10},
+  {"faz": "controle.eixo", "em": 1, "valores": {"lx": 255}, "por_s": 0.5},
+  {"canal": "jogo.cursor", "minimo": 1},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "cross"}, "por_s": 0.2},
+  {"canal": "jogo.tecla", "igual": "BTN_LEFT"},
+  {"canal": "jogo.tecla.solta", "igual": "BTN_LEFT"}
+ ]
+}

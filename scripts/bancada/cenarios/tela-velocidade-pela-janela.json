@@ -1,0 +1,24 @@
+{
+ "id": "tela-velocidade-pela-janela",
+ "prova": ["TODO-BOTAO-DA-JANELA-SE-CLICA-E-RESPONDE-NA-BANCADA-01", "aba.05-vibracao", "aba.06-navegacao", "aba.10-perfis", "tela.10-perfis.novo", "tela.06-navegacao.vel-cursor", "tela.05-vibracao.testar"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "tela.aba", "valores": {"pagina": "10-perfis"}},
+  {"canal": "tela.texto", "igual": "Perfis salvos", "ate_s": 10},
+  {"faz": "tela.clica", "valores": {"gesto": "novo"}},
+  {"canal": "perfil.arquivo", "igual": "novo_perfil.json.name=\"Novo perfil\"", "ate_s": 10},
+  {"faz": "bandeja.clica", "valores": {"item": "novo_perfil"}},
+  {"canal": "ipc.perfil", "igual": "Novo perfil", "ate_s": 10},
+  {"faz": "tela.aba", "valores": {"pagina": "06-navegacao"}},
+  {"canal": "tela.texto", "igual": "Permitir navegação", "ate_s": 10},
+  {"faz": "tela.arrasta", "valores": {"gesto": "vel-cursor", "valor": 7}},
+  {"canal": "perfil.arquivo", "igual": "novo_perfil.json.mouse.speed=7", "ate_s": 10},
+  {"faz": "tela.aba", "valores": {"pagina": "05-vibracao"}},
+  {"canal": "tela.texto", "igual": "Força da vibração", "ate_s": 10},
+  {"faz": "tela.clica", "valores": {"gesto": "testar"}},
+  {"canal": "tela.resposta", "igual": "respondeu", "ate_s": 3}
+ ]
+}

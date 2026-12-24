@@ -1,0 +1,27 @@
+{
+ "id": "passo-36-o-receptor-descobre-a-faixa",
+ "prova": ["roteiro-36", "tela.08-conexoes.receptor-descobrir", "AS-FAIXAS-DIZEM-QUEM-BRIGA-COM-CADA-APARELHO-01"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "radio"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "receptor.chega"},
+  {"canal": "receptor.nos", "igual": 2, "ate_s": 20},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 4, "ate_s": 90},
+  {"faz": "tela.aba", "valores": {"pagina": "08-conexoes"}},
+  {"canal": "tela.texto", "igual": "Conexões", "ate_s": 10},
+  {"canal": "tela.texto", "igual": "Descobrir a faixa", "ate_s": 20},
+  {"faz": "tela.clica", "valores": {"gesto": "receptor-descobrir"}},
+  {"canal": "tela.resposta", "igual": "respondeu", "ate_s": 5},
+  {"canal": "tela.texto", "igual": "Tire o receptor da entrada USB", "ate_s": 10},
+  {"faz": "receptor.sai"},
+  {"canal": "receptor.nos", "igual": 0, "ate_s": 10},
+  {"canal": "tela.texto", "igual": "Medindo sem ele", "ate_s": 20},
+  {"canal": "tela.texto", "igual": "Ponha o receptor de volta", "ate_s": 90},
+  {"faz": "receptor.chega"},
+  {"canal": "receptor.nos", "igual": 2, "ate_s": 10},
+  {"canal": "tela.texto", "igual": "Medindo com ele", "ate_s": 20},
+  {"faz": "tela.clica", "valores": {"gesto": "receptor-cancelar"}},
+  {"canal": "tela.resposta", "igual": "respondeu", "ate_s": 5}
+ ]
+}

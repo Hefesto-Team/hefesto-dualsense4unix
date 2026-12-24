@@ -1,0 +1,16 @@
+{
+ "id": "passo-15-ps-segurado-no-cabo",
+ "prova": ["roteiro-15", "gesto.ps"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 30},
+  {"canal": "unidade.controles", "maximo": 0, "ausente": true, "ate_s": 8},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "ps"}, "por_s": 8},
+  {"canal": "unidade.controles", "maximo": 0, "ausente": true, "ate_s": 5},
+  {"canal": "unidade.diario", "igual": "ps_solo_ignorado_hold_longo", "ate_s": 5},
+  {"canal": "unidade.diario", "igual": "controle_desligado", "ausente": true, "ate_s": 0.1},
+  {"canal": "unidade.controles", "igual": 1}
+ ]
+}

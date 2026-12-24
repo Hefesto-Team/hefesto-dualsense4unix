@@ -1,0 +1,16 @@
+{
+ "id": "passo-46-uma-hora-de-som-pousados",
+ "prova": ["roteiro-46", "audio.alto_falante.rota"],
+ "nivel": "pousado",
+ "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "radio"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "roteiro": [
+  {"canal": "servidor_de_som.vidas", "igual": 1},
+  {"canal": "pousado.som.saidas", "igual": 4},
+  {"faz": "pousado.som.toca", "em": 1, "valores": {"sinal": "musica"}, "por_s": 3600},
+  {"canal": "pousado.som.nivel", "minimo": -20, "ate_s": 0},
+  {"canal": "pousado.som.corte_ms", "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.mudos", "igual": 0, "ate_s": 0},
+  {"canal": "servidor_de_som.vidas", "igual": 1, "ate_s": 0},
+  {"canal": "pousado.som.saidas", "igual": 4, "ate_s": 0}
+ ]
+}

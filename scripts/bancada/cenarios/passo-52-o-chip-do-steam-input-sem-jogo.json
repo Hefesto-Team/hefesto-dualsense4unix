@@ -1,0 +1,16 @@
+{
+ "id": "passo-52-o-chip-do-steam-input-sem-jogo",
+ "prova": ["roteiro-52", "tela.01-jogar.modo-steam"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "nativo"}},
+  {"canal": "ipc.modo", "igual": "nativo", "ate_s": 30},
+  {"faz": "tela.aba", "valores": {"pagina": "01-jogar"}},
+  {"faz": "tela.clica", "valores": {"gesto": "modo-steam"}},
+  {"canal": "tela.resposta", "igual": "recusou dizendo", "ate_s": 8},
+  {"canal": "ipc.modo", "igual": "nativo", "ate_s": 5}
+ ]
+}

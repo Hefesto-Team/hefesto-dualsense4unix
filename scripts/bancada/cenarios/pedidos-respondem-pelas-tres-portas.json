@@ -1,0 +1,29 @@
+{
+ "id": "pedidos-respondem-pelas-tres-portas",
+ "prova": ["ipc.led.set", "ipc.daemon.state_full", "cli.version", "cli.controller.list", "porta.mod.ola", "porta.controles.lista"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "ipc.pede", "valores": {"metodo": "daemon.state_full", "le": "native_mode"}},
+  {"canal": "ipc.resposta", "igual": false},
+  {"faz": "ipc.pede", "em": 2, "valores": {"metodo": "led.set", "params": {"rgb": [10, 200, 30]}}},
+  {"canal": "ipc.resposta", "em": 2, "igual": "respondeu"},
+  {"canal": "luz.barra", "em": 2, "igual": "#0ac81e"},
+  {"faz": "ipc.pede", "valores": {"metodo": "nao.existe"}},
+  {"canal": "ipc.resposta", "igual": "recusou -32601"},
+  {"faz": "cli.roda", "valores": {"comando": "version"}},
+  {"canal": "cli.saida", "igual": "saiu 0"},
+  {"faz": "cli.roda", "valores": {"comando": "controller.list", "acha": "\\bBT\\b"}},
+  {"canal": "cli.saida", "igual": "BT"},
+  {"faz": "porta.pede", "valores": {"metodo": "mod.ola", "le": "id"}},
+  {"canal": "porta.resposta", "igual": "bancada"},
+  {"faz": "porta.pede", "valores": {"metodo": "controles.lista", "le": "controles.1.modelo"}},
+  {"canal": "porta.resposta", "igual": "dualsense"},
+  {"faz": "porta.pede", "em": 1, "valores": {"metodo": "luz.set", "params": {"rgb": [200, 20, 40]}}},
+  {"canal": "porta.resposta", "em": 1, "igual": "recusou -32013"},
+  {"faz": "porta.pede", "valores": {"metodo": "lancador.abrir", "params": {"chave": "nada"}}},
+  {"canal": "porta.resposta", "igual": "recusou -32010"}
+ ]
+}

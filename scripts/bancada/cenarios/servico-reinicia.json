@@ -1,0 +1,21 @@
+{
+ "id": "servico-reinicia",
+ "prova": ["maquina.servico_reinicia", "O-WATCHDOG-NAO-DERRUBA-A-SUBIDA-DEPOIS-DO-PRONTO-01"],
+ "nivel": "kernel",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 30},
+  {"canal": "no.virtuais", "igual": 1, "ate_s": 5},
+  {"canal": "unidade.vidas", "igual": 1, "ate_s": 2},
+  {"faz": "servico.reinicia"},
+  {"canal": "unidade.diario", "igual": "daemon_stopped", "ate_s": 15},
+  {"canal": "unidade.diario", "igual": "servico_pronto_avisado", "ate_s": 30},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 5},
+  {"canal": "unidade.vidas", "igual": 2, "ate_s": 2},
+  {"canal": "no.virtuais", "igual": 1, "ate_s": 5},
+  {"canal": "unidade.controles", "igual": 0, "ate_s": 5},
+  {"canal": "unidade.nivel", "igual": "error", "ausente": true, "ate_s": 3},
+  {"canal": "unidade.reinicios", "minimo": 1, "ausente": true, "ate_s": 1}
+ ]
+}

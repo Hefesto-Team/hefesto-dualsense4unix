@@ -1,0 +1,15 @@
+{
+ "id": "passo-49-a-espera-do-primeiro-quadro",
+ "prova": ["roteiro-49", "maquina.jogo_abre"],
+ "nivel": "pousado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "quadros.abre", "valores": {"jogos": [["passo-49-a-sem", "passo-49-a-com"], ["passo-49-b-sem", "passo-49-b-com"], ["passo-49-c-sem", "passo-49-c-com"]]}},
+  {"canal": "quadros.segunda_sobre_a_primeira", "em": 1, "maximo": 1.0, "ate_s": 0},
+  {"canal": "quadros.segunda_sobre_a_primeira", "em": 2, "maximo": 1.0, "ate_s": 0},
+  {"canal": "quadros.segunda_sobre_a_primeira", "em": 3, "maximo": 1.0, "ate_s": 0},
+  {"canal": "quadros.espera", "em": 1, "maximo": 120, "ate_s": 0},
+  {"canal": "quadros.espera", "em": 2, "maximo": 120, "ate_s": 0},
+  {"canal": "quadros.espera", "em": 3, "maximo": 120, "ate_s": 0}
+ ]
+}

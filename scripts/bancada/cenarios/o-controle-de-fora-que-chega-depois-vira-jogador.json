@@ -1,0 +1,16 @@
+{
+ "id": "o-controle-de-fora-que-chega-depois-vira-jogador",
+ "prova": ["maquina.controle_emudece", "entrada.stick@pro", "O-CONTROLE-DE-FORA-QUE-CHEGA-DEPOIS-VIRA-JOGADOR-01"],
+ "nivel": "kernel",
+ "reproduz": "O-CONTROLE-DE-FORA-QUE-CHEGA-DEPOIS-VIRA-JOGADOR-01",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"faz": "externo.vaivem", "em": 2, "valores": {"vezes": 4}},
+  {"canal": "externo.chegadas", "igual": 4, "ate_s": 1},
+  {"canal": "externo.viraram", "igual": 4, "ate_s": 1, "morde": true}
+ ]
+}

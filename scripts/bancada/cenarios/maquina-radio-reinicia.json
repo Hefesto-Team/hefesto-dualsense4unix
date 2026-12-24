@@ -1,0 +1,13 @@
+{
+ "id": "maquina-radio-reinicia",
+ "prova": ["maquina.radio_reinicia"],
+ "nivel": "humano",
+ "porque": "a máquina virtual não tem adaptador Bluetooth",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "maquina.radio_reinicia"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 60}
+ ]
+}

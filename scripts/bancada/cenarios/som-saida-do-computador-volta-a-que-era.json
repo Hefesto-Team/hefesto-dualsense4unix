@@ -1,0 +1,16 @@
+{
+  "id": "som-saida-do-computador-volta-a-que-era",
+  "prova": ["audio.alto_falante"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "radio"}],
+  "roteiro": [
+    {"faz": "som.escolhe", "valores": {"saida": "outra"}},
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "outra"},
+    {"faz": "som.escolhe", "em": 1},
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "controle"},
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "tom", "s": 4}},
+    {"canal": "som.nivel", "em": 1, "ate_s": 12, "minimo": -10},
+    {"faz": "controle.sai", "em": 1},
+    {"canal": "som.saida_padrao", "ate_s": 30, "igual": "outra"}
+  ]
+}

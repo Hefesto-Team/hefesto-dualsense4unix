@@ -1,0 +1,14 @@
+{
+ "id": "passo-39-a-steam-com-os-quatro-pousados",
+ "prova": ["roteiro-39", "O-FISICO-NASCE-ESCONDIDO-EM-QUALQUER-MAQUINA-01", "HIDE-SO-O-HIDRAW-02"],
+ "nivel": "pousado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "cabo"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "roteiro": [
+  {"canal": "computador.fisicos", "igual": 4, "ate_s": 10},
+  {"faz": "mesa.guarda", "por_s": 1},
+  {"canal": "computador.mesmas_luzes", "igual": 4, "ate_s": 2},
+  {"faz": "mesa.guarda", "por_s": 300},
+  {"canal": "computador.mesmas_luzes", "igual": 4, "ate_s": 5},
+  {"canal": "computador.fisicos_no_jogo", "igual": 0, "ate_s": 5}
+ ]
+}

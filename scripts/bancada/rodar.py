@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import asdict, dataclass, field, replace
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "src"))
+
+from bancada.contrato import (
+    CENARIOS,
+    ESTADOS,
+    NIVEIS,
+    RAIZ,
+    Cenario,
+    Espera,
+    Estimulo,
+    Leitura,
+    Observador,
+    Passo,
+    Veredito,
+    julgar,
+    ler_cenario,
+)
+
+PASSOU, REPROVOU, NAO_MEDIDO = ESTADOS
+ABERTO = "defeito_aberto"
+PIOR = (PASSOU, ABERTO, NAO_MEDIDO, REPROVOU)
+DITO = {PASSOU: "passou", ABERTO: "defeito aberto", NAO_MEDIDO: "não medido", REPROVOU: "reprovou"}
+SAIDA = {PASSOU: 0, ABERTO: 0, REPROVOU: 1, NAO_MEDIDO: 3}
+MODULOS = ("casa", "controle", "olhos", "jogo", "som", "tela", "pedidos", "pousado",
+           "extra_m0m6", "extra_m1", "extra_m2", "extra_m3", "extra_m4m5")
+OUTRO_CONTRATO = "scripts.bancada.contrato"
+PASSO_DA_LEITURA_S = 0.05
+QUANTAS_LEITURAS = 8
+FOLGA_POR_CENARIO_S = 45.0
+FOLGA_DA_MAQUINA_S = 90.0
+ROUBO_MAXIMO = 0.05
+FATIA_DO_ROUBO_S = 1.0
+TRANCO_MAXIMO = 2
+FATIA_DO_TRANCO_S = 0.1
+TENTATIVAS_NO_ENGASGO = 3
+ENGASGOU = "a máquina virtual engasgou"
+RELATORIOS = "relatorios.jsonl"
+DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
+
+
+@dataclass
+class Pecas:
+    estimulos: list[Estimulo] = field(default_factory=list)
+    observadores: list[Observador] = field(default_factory=list)
+    faltam: dict[str, str] = field(default_factory=dict)
+
+
+def juntar(modulos: Iterable[str] = MODULOS) -> Pecas:
+    pecas = Pecas()
+    for nome in modulos:
+        try:
+            modulo = importlib.import_module(f"bancada.{nome}")
+            if any(OUTRO_CONTRATO in (getattr(x, "__module__", ""), getattr(x, "__name__", ""))
+                   for x in vars(modulo).values()):
+                raise ImportError(f"o contrato é «bancada.contrato», e veio «{OUTRO_CONTRATO}»")
+            estimulos = [f() for f in getattr(modulo, "ESTIMULOS", ())]
+            observadores = [f() for f in getattr(modulo, "OBSERVADORES", ())]
+        except Exception as erro:
+            pecas.faltam[nome] = f"{type(erro).__name__}: {erro}"
+            continue
+        pecas.estimulos += estimulos
+        pecas.observadores += observadores
+    for o_que, donos in (("gesto", [x.gestos for x in pecas.estimulos]),
+                         ("canal", [x.canais for x in pecas.observadores])):
+        vistos: set[str] = set()
+        for nomes in donos:
+            if vistos & nomes:
+                raise ValueError(f"{o_que} com dois donos: {sorted(vistos & nomes)}")
+            vistos |= nomes
+    return pecas
+
+
+def motivo_do_nivel(cenario: Cenario) -> str:
+    if cenario.nivel == "humano":
+        return f"pede uma pessoa: {cenario.porque}"
+    if cenario.nivel == "pousado" and os.environ.get("BANCADA_POUSADO") != "1":
+        return "os controles pousados só com BANCADA_POUSADO=1, por quem coordena"
+    if cenario.nivel == "kernel" and os.environ.get("BANCADA_NA_VM") != "1":
+        return "o nível kernel só roda dentro da máquina virtual"
+    return ""
+
+
+def o_roubo() -> list[tuple[int, int]]:
+    nucleos = [[int(n) for n in linha.split()[1:9]]
+               for linha in Path("/proc/stat").read_text().splitlines()
+               if linha.startswith("cpu") and linha[3].isdigit()]
+    return [(contas[7], sum(contas)) for contas in nucleos]
+
+
+def pior(estados: Iterable[str]) -> str:
+    return max(estados, key=PIOR.index, default=NAO_MEDIDO)
+
+
+class Ensaio:
+    def __init__(self, cenario: Cenario, pecas: Pecas,
+                 relogio: Callable[[], float] = time.monotonic,
+                 dormir: Callable[[float], None] = time.sleep,
+                 roubo: Callable[[], list[tuple[int, int]]] = o_roubo) -> None:
+        self.cenario, self.pecas = cenario, pecas
+        self.relogio, self.dormir, self.roubo = relogio, dormir, roubo
+        self.amostras: list[tuple[float, list[tuple[int, int]]]] = []
+        self.juizos: list[Veredito] = []
+        self.passos: list[dict[str, Any]] = []
+        self.visto_no_canal: set[str] = set()
+        self.quebrou = ""
+        self.quebradas: dict[int, str] = {}
+
+    def rodar(self) -> list[Veredito]:
+        self.quebrou = motivo_do_nivel(self.cenario)
+        montadas: list[Any] = []
+        if not self.quebrou:
+            self._montar(montadas)
+        self.inicio = desde = self.relogio()
+        self._anotar_o_roubo()
+        try:
+            for item in self.cenario.roteiro:
+                if isinstance(item, Passo):
+                    desde = self.relogio()
+                    self._fazer(item)
+                    self._anotar_o_roubo()
+                else:
+                    self.juizos.append(self._esperar(item, desde))
+            self._controle_positivo()
+        finally:
+            for peca in reversed(montadas):
+                try:
+                    (peca.parar if hasattr(peca, "parar") else peca.desmontar)()
+                except Exception as erro:
+                    self.passos.append({"faz": f"desmontar {type(peca).__name__}",
+                                        "erro": str(erro)})
+        return self.juizos
+
+    def _montar(self, montadas: list[Any]) -> None:
+        pecas: list[Any] = [*self.pecas.observadores, *self.pecas.estimulos]
+        for peca in pecas:
+            montadas.append(peca)
+            try:
+                peca.comecar(self.cenario) if hasattr(peca, "comecar") else peca.montar(
+                    self.cenario)
+            except Exception as erro:
+                motivo = f"{type(peca).__name__} não montou: {type(erro).__name__}: {erro}"
+                self.quebradas[id(peca)] = motivo
+                if self._e_do_chao(peca):
+                    self.quebrou = self.quebrou or motivo
+
+    def _e_do_chao(self, peca: Any) -> bool:
+        gestos: frozenset[str] = getattr(peca, "gestos", frozenset())
+        return "servico.sobe" in gestos or bool(
+            self.cenario.mesa and any(g.startswith("controle.") for g in gestos))
+
+    def _dono(self, pecas: Sequence[Any], atributo: str, nome: str) -> tuple[Any, str]:
+        for peca in pecas:
+            if nome in getattr(peca, atributo):
+                return peca, self.quebradas.get(id(peca), "")
+        faltam = ", ".join(self.pecas.faltam) or "nenhum módulo"
+        return None, f"ninguém entende «{nome}» (não carregou: {faltam})"
+
+    def _fazer(self, passo: Passo) -> None:
+        feito: dict[str, Any] = {"faz": passo.faz, "em": passo.em}
+        self.passos.append(feito)
+        if self.quebrou:
+            feito["erro"] = "não feito"
+            return
+        peca, motivo = self._dono(self.pecas.estimulos, "gestos", passo.faz)
+        if not motivo:
+            try:
+                peca.fazer(passo)
+                return
+            except Exception as erro:
+                motivo = f"{type(erro).__name__}: {erro}"
+        feito["erro"] = motivo
+        self.quebrou = f"o passo «{passo.faz}» não saiu: {motivo}"
+
+    def _anotar_o_roubo(self) -> None:
+        self.amostras.append((self.relogio(), self.roubo()))
+
+    def vigiar_o_roubo(self, parou: threading.Event) -> None:
+        while not parou.wait(PASSO_DA_LEITURA_S):
+            self._anotar_o_roubo()
+
+    def _o_roubo_desde(self, desde: float) -> tuple[float, int]:
+        amostras = sorted((a for a in self.amostras if a[0] >= desde), key=lambda a: a[0])
+        media, tranco, base = 0.0, 0, 0
+        for n, (quando, contas) in enumerate(amostras[1:], 1):
+            antes, eram = amostras[n - 1]
+            if quando - antes <= FATIA_DO_TRANCO_S:
+                tranco = max(tranco, *(c[0] - e[0] for c, e in zip(contas, eram, strict=True)))
+            if quando - amostras[base][0] >= FATIA_DO_ROUBO_S:
+                roubado, total = (sum(c[k] for c in contas) - sum(c[k] for c in amostras[base][1])
+                                  for k in (0, 1))
+                media, base = max(media, roubado / max(1, total)), n
+        return media, tranco
+
+    def _com_o_engasgo(self, peca: Any, veredito: Veredito, desde: float) -> Veredito:
+        espera = veredito.espera
+        if veredito.passou or espera.ausente or espera.canal not in getattr(
+                peca, "no_compasso", ()):
+            return veredito
+        media, tranco = self._o_roubo_desde(desde)
+        tomou = (f"o computador de fora tomou {media:.0%} do processador, e um núcleo "
+                 f"por {tranco * 1000 // os.sysconf('SC_CLK_TCK')} ms seguidos")
+        if media <= ROUBO_MAXIMO and tranco <= TRANCO_MAXIMO:
+            return replace(veredito, porque=f"{veredito.porque}; {tomou}")
+        return replace(veredito, estado=NAO_MEDIDO, porque=f"{ENGASGOU}: {tomou}")
+
+    def _esperar(self, espera: Espera, desde: float) -> Veredito:
+        if self.quebrou:
+            return Veredito(espera, NAO_MEDIDO, porque=self.quebrou)
+        peca, motivo = self._dono(self.pecas.observadores, "canais", espera.canal)
+        if motivo:
+            return Veredito(espera, NAO_MEDIDO, porque=motivo)
+        comecou = self.relogio()
+        visto: list[Leitura] = []
+        chaves: set[tuple[float, str]] = set()
+        while True:
+            try:
+                for leitura in peca.ler(espera.canal, espera.em, desde):
+                    if (chave := (leitura.instante, repr(leitura.valor))) not in chaves:
+                        chaves.add(chave)
+                        visto.append(leitura)
+                veredito = julgar(espera, visto)
+            except Exception as erro:
+                return Veredito(espera, NAO_MEDIDO, tuple(visto),
+                                f"{type(erro).__name__}: {erro}")
+            if visto:
+                self.visto_no_canal.add(espera.canal)
+            self._anotar_o_roubo()
+            levou = self.relogio() - comecou
+            if levou >= espera.ate_s or veredito.passou != espera.ausente:
+                return self._com_o_engasgo(peca, replace(veredito, levou_s=round(levou, 3)), desde)
+            self.dormir(PASSO_DA_LEITURA_S)
+
+    def _controle_positivo(self) -> None:
+        for n, juizo in enumerate(self.juizos):
+            canal = juizo.espera.canal
+            if not juizo.espera.ausente or not juizo.passou or canal in self.visto_no_canal:
+                continue
+            porque = "o canal nunca viu nada neste cenário"
+            peca, _ = self._dono(self.pecas.observadores, "canais", canal)
+            try:
+                if peca.ler(canal, juizo.espera.em, self.inicio):
+                    self.visto_no_canal.add(canal)
+                    continue
+            except Exception as erro:
+                porque = f"{type(erro).__name__}: {erro}"
+            self.juizos[n] = replace(juizo, estado=NAO_MEDIDO, porque=porque)
+
+
+def o_estado(cenario: Cenario, juizos: Sequence[Veredito]) -> tuple[str, str]:
+    if not cenario.reproduz:
+        return pior(j.estado for j in juizos), cenario.porque
+    if any(j.estado == NAO_MEDIDO for j in juizos):
+        return NAO_MEDIDO, f"o defeito {cenario.reproduz} não se mediu"
+    marcados = [j for j in juizos if j.espera.morde]
+    if marcados and not all(j.passou or j.espera.morde for j in juizos):
+        return REPROVOU, "reprovou fora da espera em que o defeito aparece"
+    arrancada = any(isinstance(i, Passo) and i.faz == "casa.arranca" for i in cenario.roteiro)
+    if any(j.passou for j in marcados) or all(j.passou for j in juizos):
+        return REPROVOU, ("a cura saiu e o cenário não morde" if arrancada else
+                          f"{cenario.reproduz} não aparece mais: tire a marca «reproduz»")
+    onde = ", ".join(dict.fromkeys(j.espera.canal for j in juizos if not j.passou))
+    return (PASSOU, f"mordeu em «{onde}»") if arrancada else (
+        ABERTO, f"{cenario.reproduz}, em «{onde}»")
+
+
+def relatar(cenario: Cenario, pecas: Pecas) -> dict[str, Any]:
+    comecou = time.monotonic()
+    ensaio = Ensaio(cenario, pecas)
+    diarios: list[str] = []
+    for olho in pecas.observadores:
+        if (guardar := getattr(olho, "diario", None)) is not None:
+            parar = olho.parar
+
+            def com_o_diario(guardar: Any = guardar, parar: Any = parar) -> None:
+                try:
+                    diarios.append(guardar())
+                finally:
+                    parar()
+
+            olho.parar = com_o_diario  # type: ignore[method-assign]
+    parou = threading.Event()
+    vigia = threading.Thread(target=ensaio.vigiar_o_roubo, args=(parou,), daemon=True)
+    vigia.start()
+    try:
+        juizos = ensaio.rodar()
+    finally:
+        parou.set()
+        vigia.join()
+        for olho in pecas.observadores:
+            vars(olho).pop("parar", None)
+    estado, nota = o_estado(cenario, juizos)
+    relato = {
+        "cenario": cenario.id, "nivel": cenario.nivel, "prova": list(cenario.prova),
+        "estado": estado, "nota": nota, "levou_s": round(time.monotonic() - comecou, 2),
+        "passos": ensaio.passos, "faltam": pecas.faltam,
+        "esperas": [{**asdict(j.espera), "estado": j.estado, "porque": j.porque,
+                     "levou_s": j.levou_s,
+                     "visto": [asdict(x) for x in j.visto[-QUANTAS_LEITURAS:]]} for j in juizos],
+    }
+    if not all(j.passou for j in juizos):
+        relato["diario"] = "\n".join(diarios)
+    return relato
+
+
+def mascarado(relato: dict[str, Any]) -> str:
+    from hefesto_dualsense4unix.utils.logging_config import mascarar_a_linha
+
+    if relato.get("diario"):
+        relato["diario"] = [mascarar_a_linha(x) for x in relato["diario"].splitlines()]
+    return mascarar_a_linha(json.dumps(relato, ensure_ascii=False, default=str))
+
+
+def a_condicao(espera: dict[str, Any]) -> str:
+    partes = [f"{sinal} {espera[chave]!r}" for chave, sinal in
+              (("igual", "="), ("minimo", ">="), ("maximo", "<=")) if espera[chave] is not None]
+    lugar = f" (controle {espera['em']})" if espera["em"] is not None else ""
+    return f"{'sem ' if espera['ausente'] else ''}{espera['canal']}{lugar} {' '.join(partes)}".strip()
+
+
+def dizer(relato: dict[str, Any]) -> None:
+    for espera in relato["esperas"]:
+        ultimo = espera["visto"][-1]["valor"] if espera["visto"] else "nada"
+        porque = f": {espera['porque']}; por último, {ultimo!r}" if espera["porque"] else ""
+        print(f"  {DITO[espera['estado']]:<10} {a_condicao(espera)} [{espera['levou_s']:g} s]{porque}")
+    nota = f" ({relato['nota']})" if relato["nota"] else ""
+    if relato.get("tentativas", 1) > 1:
+        nota += f" na {relato['tentativas']}ª tentativa"
+    print(f"{DITO[relato['estado']].upper():<10} {relato['cenario']}{nota} [{relato['levou_s']:g} s]",
+          flush=True)
+
+
+def nao_medido(cenario: Cenario, porque: str) -> dict[str, Any]:
+    return {"cenario": cenario.id, "nivel": cenario.nivel, "prova": list(cenario.prova),
+            "estado": NAO_MEDIDO, "nota": porque, "levou_s": 0.0, "passos": [], "faltam": {},
+            "esperas": []}
+
+
+def escolher(nomes: Sequence[str], todos: bool, nivel: str | None, pasta: Path) -> list[Path]:
+    if not (nomes or todos or nivel):
+        raise SystemExit("rodar.py: diga o cenário, --todos ou --nivel")
+    achados = [Path(n) if Path(n).is_file() else pasta / f"{Path(n).stem}.json" for n in nomes]
+    if todos or nivel:
+        achados += sorted(pasta.glob("*.json"))
+    if sumidos := [str(a) for a in achados if not a.is_file()]:
+        raise SystemExit(f"rodar.py: cenário que não existe: {', '.join(sumidos)}")
+    unicos = list(dict.fromkeys(a.resolve() for a in achados))
+    return [a for a in unicos if nivel is None or ler_cenario(a).nivel == nivel]
+
+
+def o_teto_s(cenarios: Iterable[Cenario], vezes: int) -> int:
+    soma = sum(FOLGA_POR_CENARIO_S + sum(i.por_s if isinstance(i, Passo) else i.ate_s
+                                         for i in c.roteiro) for c in cenarios)
+    return math.ceil(FOLGA_DA_MAQUINA_S + vezes * TENTATIVAS_NO_ENGASGO * soma)
+
+
+def engasgou(relato: dict[str, Any]) -> bool:
+    return relato["estado"] == NAO_MEDIDO and any(
+        e["porque"].startswith(ENGASGOU) for e in relato.get("esperas", ()))
+
+
+def sem_engasgo(cenario: Cenario) -> dict[str, Any]:
+    for tentativa in range(1, TENTATIVAS_NO_ENGASGO + 1):
+        relato = {**relatar(cenario, juntar()), "tentativas": tentativa}
+        if not engasgou(relato):
+            break
+    return relato
+
+
+def rodar_aqui(caminhos: Sequence[Path], vezes: int, relatorio: Path) -> list[dict[str, Any]]:
+    relatos = []
+    with relatorio.open("a", encoding="utf-8") as saida:
+        for caminho in caminhos:
+            cenario = ler_cenario(caminho)
+            for _ in range(vezes):
+                cru = mascarado(sem_engasgo(cenario))
+                saida.write(cru + "\n")
+                saida.flush()
+                os.fsync(saida.fileno())
+                relatos.append(json.loads(cru))
+                dizer(relatos[-1])
+    return relatos
+
+
+def quer_a_maquina_nua(cenario: Cenario) -> bool:
+    return any(isinstance(i, Passo) and i.faz in DA_MAQUINA_NUA for i in cenario.roteiro)
+
+
+def rodar_na_vm(caminhos: Sequence[Path], vezes: int, pasta: Path) -> list[dict[str, Any]]:
+    nuas = [c for c in caminhos if quer_a_maquina_nua(ler_cenario(c))]
+    comuns = [c for c in caminhos if c not in nuas]
+    relatos = numa_maquina(comuns, vezes, pasta / "comuns", {}) if comuns else []
+    for ordem, caminho in enumerate(c for c in nuas for _ in range(vezes)):
+        relatos += numa_maquina([caminho], 1, pasta / f"nua-{ordem}", {"BANCADA_NUA": "1"})
+    return relatos
+
+
+def numa_maquina(caminhos: Sequence[Path], vezes: int, pasta: Path,
+                 mais: dict[str, str]) -> list[dict[str, Any]]:
+    cenarios = [ler_cenario(c) for c in caminhos]
+    fora = [c for c in caminhos if not c.is_relative_to(RAIZ)]
+    if fora:
+        raise SystemExit(f"rodar.py: o cenário do kernel mora na árvore: {fora[0]}")
+    ambiente = {**os.environ, "BANCADA_TRAZER": str(pasta)}
+    ambiente.setdefault("BANCADA_TETO_S", str(o_teto_s(cenarios, vezes)))
+    aqui = RAIZ / "scripts" / "bancada"
+    feito = subprocess.run(
+        ["bash", str(aqui / "vm.sh"), str(RAIZ), "--",
+         "env", *(f"{c}={v}" for c, v in mais.items()), "bash",
+         "scripts/bancada/dentro_da_vm/casa.sh", "python3", "scripts/bancada/rodar.py", "--dentro",
+         "--vezes", str(vezes), *(str(c.relative_to(RAIZ)) for c in caminhos)],
+        env=ambiente, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
+    trazido = pasta / RELATORIOS
+    linhas = trazido.read_text(encoding="utf-8").splitlines() if trazido.is_file() else []
+    relatos = [json.loads(x) for x in linhas]
+    for relato in relatos:
+        dizer(relato)
+    for cenario in cenarios:
+        faltam = vezes - sum(1 for r in relatos if r["cenario"] == cenario.id)
+        for _ in range(faltam):
+            relatos.append(json.loads(mascarado(nao_medido(
+                cenario, f"a máquina virtual saiu com {feito.returncode} e {len(linhas)} relatos, sem o "
+                         f"deste cenário: {feito.stdout[-300:]}"))))
+            dizer(relatos[-1])
+    return relatos
+
+
+def fechar(relatos: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    por_cenario: dict[str, list[str]] = {}
+    medidos: dict[str, set[str]] = {}
+    for relato in relatos:
+        por_cenario.setdefault(relato["cenario"], []).append(relato["estado"])
+        if not engasgou(relato):
+            medidos.setdefault(relato["cenario"], set()).add(relato["estado"])
+    instaveis = sorted(c for c, vistos in medidos.items() if len(vistos) > 1)
+    estados = {c: REPROVOU if c in instaveis else pior(e) for c, e in por_cenario.items()}
+    return {"estado": pior(estados.values()), "cenarios": estados, "instaveis": instaveis,
+            "relatos": list(relatos)}
+
+
+def main(argumentos: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="roda os cenários da bancada")
+    ap.add_argument("cenarios", nargs="*")
+    ap.add_argument("--todos", action="store_true")
+    ap.add_argument("--nivel", choices=NIVEIS)
+    ap.add_argument("--vezes", type=int, default=1)
+    ap.add_argument("--saida", type=Path)
+    ap.add_argument("--dentro", action="store_true", help=argparse.SUPPRESS)
+    pedido = ap.parse_args(argumentos)
+    if pedido.vezes < 1:
+        ap.error("--vezes começa em 1")
+    caminhos = escolher(pedido.cenarios, pedido.todos, pedido.nivel, CENARIOS)
+    if not caminhos:
+        raise SystemExit("rodar.py: nenhum cenário neste nível")
+    if pedido.dentro:
+        relatos = rodar_aqui(caminhos, pedido.vezes, Path(os.environ["BANCADA_SAIDA"]) / RELATORIOS)
+        return SAIDA[fechar(relatos)["estado"]]
+    with tempfile.TemporaryDirectory(prefix="bancada-") as temporaria:
+        pasta = Path(temporaria)
+        do_kernel = [c for c in caminhos if ler_cenario(c).nivel == "kernel"]
+        daqui = [c for c in caminhos if c not in do_kernel]
+        relatos = rodar_aqui(daqui, pedido.vezes, pasta / "daqui.jsonl") if daqui else []
+        if do_kernel:
+            relatos += rodar_na_vm(do_kernel, pedido.vezes, pasta)
+    inteiro = fechar(relatos)
+    if pedido.saida:
+        pedido.saida.write_text(json.dumps(inteiro, ensure_ascii=False, indent=1) + "\n",
+                                encoding="utf-8")
+    for nome in inteiro["instaveis"]:
+        print(f"INSTÁVEL   {nome}: o veredito mudou entre as {pedido.vezes} vezes")
+    contas = [f"{sum(1 for e in inteiro['cenarios'].values() if e == x)} {DITO[x]}" for x in PIOR]
+    print(f"---- {len(inteiro['cenarios'])} cenários: {', '.join(contas)}")
+    return SAIDA[inteiro["estado"]]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,16 @@
+{
+ "id": "passo-18-a-chegada-nao-corta-o-cabo-pousados",
+ "prova": ["roteiro-18", "audio.alto_falante.rota"],
+ "nivel": "pousado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "porque": "o controle do rádio começa desligado e quem coordena o liga pelo botão PS entre 20 e 60 segundos de música",
+ "roteiro": [
+  {"canal": "pousado.som.saidas", "minimo": 1},
+  {"faz": "pousado.som.toca", "em": 1, "valores": {"sinal": "musica"}, "por_s": 90},
+  {"canal": "pousado.som.nivel", "minimo": -20, "ate_s": 0},
+  {"canal": "pousado.som.corte_ms", "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.mudos", "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.saidas", "igual": 2, "ate_s": 0},
+  {"canal": "entrada.taxa", "em": 1, "minimo": 245, "ate_s": 0}
+ ]
+}

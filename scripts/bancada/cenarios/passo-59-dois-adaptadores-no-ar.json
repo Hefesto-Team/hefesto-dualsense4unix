@@ -1,0 +1,15 @@
+{
+ "id": "passo-59-dois-adaptadores-no-ar",
+ "prova": ["roteiro-59", "combinacao.dois_no_radio.saida", "plataforma.transporte_radio"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "radio"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "porque": "dois adaptadores disputando o ar são física: os ensaios de distância e de troca de adaptador pedem a mão",
+ "roteiro": [
+  {"faz": "partida.abre", "valores": {"mede": "entrada"}, "por_s": 5},
+  {"faz": "partida.corre", "por_s": 120},
+  {"canal": "partida.taxa", "em": 1, "minimo": 200, "ate_s": 0},
+  {"canal": "partida.taxa", "em": 2, "minimo": 200, "ate_s": 0},
+  {"canal": "partida.taxa", "em": 3, "minimo": 200, "ate_s": 0},
+  {"canal": "partida.taxa", "em": 4, "minimo": 200, "ate_s": 0}
+ ]
+}

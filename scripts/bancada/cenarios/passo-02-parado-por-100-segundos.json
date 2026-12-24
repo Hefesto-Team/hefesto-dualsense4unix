@@ -1,0 +1,18 @@
+{
+ "id": "passo-02-parado-por-100-segundos",
+ "prova": ["ipc.daemon.status", "roteiro-2"],
+ "nivel": "kernel",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.diario", "igual": "servico_pronto_avisado", "ate_s": 30},
+  {"faz": "ipc.pede", "valores": {"metodo": "daemon.status"}},
+  {"canal": "ipc.resposta", "igual": "respondeu", "ate_s": 2},
+  {"faz": "unidade.mede", "por_s": 15},
+  {"faz": "unidade.mede", "por_s": 100},
+  {"canal": "unidade.fios_pico", "maximo": 54, "ate_s": 1},
+  {"canal": "unidade.laco_acorda_por_s", "maximo": 75, "ate_s": 1},
+  {"faz": "cli.roda", "valores": {"comando": "doctor", "acha": "fios sem dono na tabela"}},
+  {"canal": "cli.saida", "igual": "fios sem dono na tabela", "ausente": true, "ate_s": 1}
+ ]
+}

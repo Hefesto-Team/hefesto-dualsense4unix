@@ -1,0 +1,10 @@
+{
+ "id": "passo-36-o-teclado-longe-do-receptor",
+ "prova": ["roteiro-36"],
+ "nivel": "humano",
+ "mesa": [],
+ "porque": "levar o teclado para longe e trazer: a briga de 2,4 GHz é física do ar",
+ "roteiro": [
+  {"canal": "tela.texto", "igual": "Teclado", "ate_s": 20}
+ ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "som-pelo-cabo-chega-inteiro",
+  "prova": ["audio.alto_falante"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "cabo"}],
+  "roteiro": [
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "varredura", "s": 3}},
+    {"canal": "som.nivel", "em": 1, "ate_s": 12, "minimo": -20},
+    {"canal": "som.fundo", "em": 1, "ate_s": 12, "maximo": 0},
+    {"canal": "som.estalo", "em": 1, "ate_s": 12, "maximo": 0},
+    {"canal": "som.corte_ms", "em": 1, "ate_s": 12, "maximo": 0},
+    {"canal": "som.falta_hz", "em": 1, "ate_s": 12, "maximo": 0},
+    {"canal": "som.semelhanca", "em": 1, "ate_s": 12, "minimo": 0.95},
+    {"canal": "som.atraso_ms", "em": 1, "ate_s": 12, "minimo": 0, "maximo": 400}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+ "id": "passo-03-o-letreiro-parado-sem-a-cura",
+ "prova": ["aba.08-conexoes", "roteiro-3"],
+ "nivel": "kernel",
+ "reproduz": "O-LETREIRO-SE-PROVA-NA-JANELA-DE-VERDADE-SEM-FOCO-01",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/interface/aba08.py", "de": "animation:lt-corre var(--lt-dur,30s) linear infinite}", "para": "animation:lt-corre var(--lt-dur,30s) linear infinite paused}"}},
+  {"faz": "servico.reinicia"},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 40},
+  {"faz": "janela.mede", "valores": {"medida": "letreiro"}, "por_s": 300},
+  {"canal": "janela.andou_px", "ate_s": 1, "minimo": 20, "morde": true},
+  {"canal": "janela.andou_na_foto", "ate_s": 1, "minimo": 20, "morde": true},
+  {"canal": "janela.mudou_fora", "ate_s": 1, "igual": 0},
+  {"canal": "janela.foco", "ate_s": 1, "igual": 0}
+ ]
+}

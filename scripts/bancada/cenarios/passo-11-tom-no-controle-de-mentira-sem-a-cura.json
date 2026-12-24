@@ -1,0 +1,16 @@
+{
+ "id": "passo-11-tom-no-controle-de-mentira-sem-a-cura",
+ "prova": ["roteiro-11", "audio.alto_falante.rota", "audio.alto_falante.volume"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "A-CHEGADA-DE-OUTRO-CONTROLE-NAO-ESTOURA-O-CABO-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py", "de": "    if all(v == PISO_DOS_MOTORES for v in volumes[:4]):\n        return False\n    if \"HEFESTO\" not in nome:\n", "para": "    if volumes:\n        return False\n    if \"HEFESTO\" not in nome:\n"}},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "no_do_som.toca", "em": 1, "valores": {"hz": 1000, "db": -6, "s": 10}},
+  {"canal": "no_do_som.fundo", "maximo": 0},
+  {"canal": "no_do_som.nivel", "minimo": -7, "maximo": -5},
+  {"canal": "fio.nivel", "em": 1, "minimo": -9, "morde": true}
+ ]
+}

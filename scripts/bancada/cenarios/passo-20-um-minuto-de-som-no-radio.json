@@ -1,0 +1,19 @@
+{
+ "id": "passo-20-um-minuto-de-som-no-radio",
+ "prova": ["roteiro-20", "audio.alto_falante.rota"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "som.escolhe", "em": 2},
+  {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 12},
+  {"faz": "som.toca", "em": 2, "valores": {"sinal": "tom", "s": 4}},
+  {"canal": "som.nivel", "em": 2, "minimo": -10, "ate_s": 15},
+  {"faz": "som.toca", "em": 2, "valores": {"sinal": "musica", "s": 60}, "por_s": 60},
+  {"canal": "som.nivel", "em": 2, "minimo": -20, "ate_s": 15},
+  {"canal": "som.corte_ms", "em": 2, "maximo": 0, "ate_s": 5},
+  {"canal": "radio.som_recusado", "em": 2, "ausente": true, "ate_s": 1, "minimo": 1},
+  {"faz": "controle.sai", "em": 2},
+  {"canal": "ponte.quadros", "em": 2, "minimo": 5000, "ate_s": 15},
+  {"canal": "ponte.repostos", "em": 2, "igual": 0}
+ ]
+}

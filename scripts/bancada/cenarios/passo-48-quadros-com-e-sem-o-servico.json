@@ -1,0 +1,11 @@
+{
+ "id": "passo-48-quadros-com-e-sem-o-servico",
+ "prova": ["roteiro-48", "maquina.jogo_abre"],
+ "nivel": "pousado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "quadros.compara", "valores": {"A1": "passo-48-a1", "B1": "passo-48-b1", "B2": "passo-48-b2", "A2": "passo-48-a2"}},
+  {"canal": "quadros.valida", "igual": true, "ate_s": 0},
+  {"canal": "quadros.acima", "igual": 0, "ate_s": 0}
+ ]
+}

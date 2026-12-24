@@ -1,0 +1,19 @@
+{
+ "id": "passo-44-quatro-pousados-no-cabo",
+ "prova": ["roteiro-44", "plataforma.taxa_relatorios"],
+ "nivel": "pousado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "cabo"}, {"lugar": 3, "transporte": "cabo"}, {"lugar": 4, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "partida.abre", "valores": {"mede": "entrada"}, "por_s": 5},
+  {"faz": "partida.corre", "por_s": 1800},
+  {"canal": "partida.taxa", "em": 1, "minimo": 200, "ate_s": 0},
+  {"canal": "partida.taxa", "em": 2, "minimo": 200, "ate_s": 0},
+  {"canal": "partida.taxa", "em": 3, "minimo": 200, "ate_s": 0},
+  {"canal": "partida.taxa", "em": 4, "minimo": 200, "ate_s": 0},
+  {"canal": "partida.entrada", "em": 1, "maximo": 50, "ate_s": 0},
+  {"canal": "partida.entrada", "em": 2, "maximo": 50, "ate_s": 0},
+  {"canal": "partida.entrada", "em": 3, "maximo": 50, "ate_s": 0},
+  {"canal": "partida.entrada", "em": 4, "maximo": 50, "ate_s": 0},
+  {"canal": "servico.buracos", "igual": 0, "ate_s": 0}
+ ]
+}

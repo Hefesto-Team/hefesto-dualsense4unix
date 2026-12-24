@@ -1,0 +1,33 @@
+{
+ "id": "passo-21-o-radio-perde-e-a-vibracao-volta",
+ "prova": ["roteiro-21", "maquina.radio_perde_pacote"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
+  {"canal": "jogo.le", "minimo": 2, "ate_s": 15},
+  {"faz": "jogo.vibra", "em": 2, "valores": {"forte": 200, "fraca": 200}},
+  {"canal": "vibracao", "em": 2, "minimo": 1},
+  {"faz": "jogo.vibra", "em": 2, "valores": {"forte": 0, "fraca": 0}},
+  {"canal": "vibracao.parada", "em": 2, "minimo": 0, "ate_s": 5},
+  {"faz": "controle.perda", "em": 2, "valores": {"perde": 8, "de_cada": 10}},
+  {"faz": "controle.atraso", "em": 2, "valores": {"ms": 120}},
+  {"faz": "tempo.passa", "por_s": 4},
+  {"canal": "unidade.controles", "igual": 2},
+  {"faz": "controle.atraso", "em": 2, "valores": {"ms": 0}},
+  {"faz": "controle.perda", "em": 2, "valores": {"perde": 0, "de_cada": 10}},
+  {"faz": "jogo.vibra", "em": 2, "valores": {"forte": 180, "fraca": 180}},
+  {"canal": "vibracao", "em": 2, "minimo": 1, "ate_s": 1},
+  {"faz": "controle.botao", "em": 2, "valores": {"botao": "cross"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 2, "igual": "cross"},
+  {"canal": "jogo.botao", "em": 1, "ausente": true, "ate_s": 0.5},
+  {"canal": "jogo.preso", "em": 2, "igual": 0}
+ ]
+}

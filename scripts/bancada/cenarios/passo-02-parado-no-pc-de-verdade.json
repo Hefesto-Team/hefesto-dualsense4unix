@@ -1,0 +1,12 @@
+{
+ "id": "passo-02-parado-no-pc-de-verdade",
+ "prova": ["roteiro-2", "ipc.daemon.status"],
+ "nivel": "humano",
+ "porque": "o gasto abaixo de um por cento é do processador do PC: na máquina virtual ele muda com a carga de quem a hospeda",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"faz": "unidade.mede", "por_s": 600},
+  {"canal": "unidade.cpu_media", "ate_s": 1, "maximo": 1}
+ ]
+}

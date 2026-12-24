@@ -1,0 +1,16 @@
+{
+ "id": "passo-61-pacote-e-controle-no-radio",
+ "prova": ["roteiro-61"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "pacote.instala", "por_s": 400},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 40},
+  {"canal": "pacote.no_ar", "igual": 1, "ate_s": 10},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"canal": "regras.do_pacote", "minimo": 10, "ate_s": 5},
+  {"canal": "regras.sem_script", "igual": 0, "ate_s": 5},
+  {"canal": "regras.no_radio", "igual": 1, "ate_s": 15}
+ ]
+}

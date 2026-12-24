@@ -1,0 +1,19 @@
+{
+ "id": "passo-22-tom-e-musica-no-radio-pousados",
+ "prova": ["roteiro-22", "audio.alto_falante.rota", "audio.alto_falante.volume"],
+ "nivel": "pousado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "porque": "um ouvido confirma uma vez, com o controle na mão, que não há estalo nem chiado no alto-falante",
+ "roteiro": [
+  {"canal": "pousado.som.saidas", "igual": 2},
+  {"faz": "pousado.som.toca", "em": 2, "valores": {"sinal": "tom"}, "por_s": 10},
+  {"canal": "pousado.som.nivel", "minimo": -20, "ate_s": 0},
+  {"canal": "pousado.som.corte_ms", "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.mudos", "igual": 0, "ate_s": 0},
+  {"faz": "pousado.som.toca", "em": 2, "valores": {"sinal": "musica"}, "por_s": 30},
+  {"canal": "pousado.som.nivel", "minimo": -20, "ate_s": 0},
+  {"canal": "pousado.som.corte_ms", "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.mudos", "igual": 0, "ate_s": 0},
+  {"canal": "ponte.pausas", "igual": 0, "ate_s": 0}
+ ]
+}

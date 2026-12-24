@@ -1,0 +1,11 @@
+{
+ "id": "passo-50-as-notas-as-cegas",
+ "prova": ["roteiro-50", "maquina.jogo_abre"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "porque": "as quatro notas às cegas dizem se a pessoa sente a diferença; o tempo de quadro de cada rodada fica ao lado da nota",
+ "roteiro": [
+  {"faz": "quadros.compara", "valores": {"A1": "passo-50-a1", "B1": "passo-50-b1", "B2": "passo-50-b2", "A2": "passo-50-a2"}},
+  {"canal": "quadros.valida", "igual": true, "ate_s": 0}
+ ]
+}

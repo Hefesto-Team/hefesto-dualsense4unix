@@ -1,0 +1,17 @@
+{
+ "id": "passo-15-ps-segurado-no-cabo-sem-a-cura",
+ "prova": ["roteiro-15", "gesto.ps"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "O-PS-SEGURADO-PELO-RADIO-FICA-COM-O-DESLIGAR-DO-PROPRIO-CONTROLE-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py", "de": "class PyDualSenseController(FilaDaSubida, IController):\n", "para": "class PyDualSenseController(FilaDaSubida, IController):\n    dono = None\n\n    def __new__(cls, *a, **k):\n        cls.dono = super().__new__(cls)\n        return cls.dono\n\n"}},
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py", "de": "            if self._detect_transport(handle) != \"bt\":\n                logger.info(\"controle_desligar_recusado\", uniq=mascarado, motivo=\"cabo\")\n                return False\n            pedido, opener", "para": "            pedido, opener"}},
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/hotkey_daemon.py", "de": "                aperto.ps_saida_armada = aperto.ps_solto_visto\n", "para": "                aperto.ps_saida_armada = aperto.ps_solto_visto\n            elif t - aperto.ps_pressed_at >= 5 and not aperto.ps_combo_fired:\n                aperto.ps_combo_fired = True\n                from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseController\n\n                dono = PyDualSenseController.dono\n                for chave in list(dono._handles):\n                    dono.desligar_o_controle(dono._key_to_uniq(chave))\n"}},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 30},
+  {"canal": "unidade.controles", "maximo": 0, "ausente": true, "ate_s": 8},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "ps"}, "por_s": 8},
+  {"canal": "unidade.diario", "igual": "controle_desligado", "ausente": true, "ate_s": 5, "morde": true}
+ ]
+}

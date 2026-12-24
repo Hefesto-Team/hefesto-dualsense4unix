@@ -1,0 +1,15 @@
+{
+ "id": "passo-32-sem-microfone-no-computador",
+ "prova": ["roteiro-32", "audio.microfone", "O-MICROFONE-DO-CONTROLE-FICA-FORA-DA-ELEICAO-AUTOMATICA-01"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "reproduz": "O-MICROFONE-DO-CONTROLE-FICA-FORA-DA-ELEICAO-AUTOMATICA-01",
+ "roteiro": [
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "mesa.sem_som_do_computador"},
+  {"canal": "som.lugares", "igual": [1], "ate_s": 15},
+  {"faz": "som.fala", "em": 1},
+  {"canal": "som.fonte_padrao", "igual": "nenhum", "morde": true, "ate_s": 15},
+  {"canal": "microfone.fonte", "em": 1, "igual": [1], "ate_s": 20}
+ ]
+}

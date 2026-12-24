@@ -1,0 +1,16 @@
+{
+ "id": "passo-36-o-receptor-chega-com-a-janela-aberta",
+ "prova": ["roteiro-36", "O-RECEPTOR-LIGADO-COM-A-JANELA-ABERTA-APARECE-NA-CONEXOES-01"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 90},
+  {"faz": "tela.aba", "valores": {"pagina": "08-conexoes"}},
+  {"canal": "tela.texto", "igual": "Conexões", "ate_s": 10},
+  {"canal": "tela.texto", "igual": "Descobrir a faixa", "ausente": true, "ate_s": 5},
+  {"faz": "receptor.chega"},
+  {"canal": "receptor.nos", "igual": 2, "ate_s": 20},
+  {"canal": "tela.texto", "igual": "Descobrir a faixa", "ate_s": 60}
+ ]
+}

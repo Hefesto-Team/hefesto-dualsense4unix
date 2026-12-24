@@ -1,0 +1,14 @@
+{
+ "id": "passo-58-a-mira-na-mao",
+ "prova": ["roteiro-58", "eixo.giro_x", "eixo.giro_y"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "porque": "a decisão entre os arranjos da mira é de quem mira",
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "ipc.pede", "em": 1, "valores": {"metodo": "mira.set", "params": {"ligada": true}}},
+  {"canal": "ipc.resposta", "em": 1, "igual": "respondeu"},
+  {"canal": "jogo.cursor.x", "ate_s": 60}
+ ]
+}

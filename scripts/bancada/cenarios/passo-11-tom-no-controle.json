@@ -1,0 +1,13 @@
+{
+ "id": "passo-11-tom-no-controle",
+ "prova": ["roteiro-11", "audio.alto_falante.rota", "audio.alto_falante.volume"],
+ "nivel": "pousado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "porque": "o estalo que nasce no alto-falante do aparelho não aparece na captura do nó; um ouvido confirma uma vez",
+ "roteiro": [
+  {"faz": "no_do_som.toca", "em": 1, "valores": {"hz": 1000, "db": -6, "s": 10}},
+  {"canal": "no_do_som.nivel", "minimo": -7, "maximo": -5},
+  {"canal": "no_do_som.fundo", "maximo": 0},
+  {"canal": "no_do_som.salto", "maximo": 0}
+ ]
+}

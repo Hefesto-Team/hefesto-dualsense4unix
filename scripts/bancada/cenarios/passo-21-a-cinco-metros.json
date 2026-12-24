@@ -1,0 +1,11 @@
+{
+ "id": "passo-21-a-cinco-metros",
+ "prova": ["roteiro-21", "maquina.radio_perde_pacote", "plataforma.transporte_radio"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "porque": "levar o controle a cinco metros e tocar 60 segundos: a distância em que o rádio perde pacote é física do ar, e a perda injetada só prova a reação",
+ "roteiro": [
+  {"canal": "entrada.taxa", "em": 1, "minimo": 38, "ate_s": 60},
+  {"canal": "ponte.pausas", "igual": 0, "ate_s": 0}
+ ]
+}

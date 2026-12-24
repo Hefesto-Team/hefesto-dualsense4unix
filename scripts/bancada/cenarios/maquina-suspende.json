@@ -1,0 +1,13 @@
+{
+ "id": "maquina-suspende",
+ "prova": ["maquina.suspende"],
+ "nivel": "humano",
+ "porque": "a máquina virtual não suspende: o virtio-pci devolve -95 e ela não volta",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "maquina.suspende"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 60}
+ ]
+}

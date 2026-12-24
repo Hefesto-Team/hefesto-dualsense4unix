@@ -1,0 +1,10 @@
+{
+ "id": "passo-35-o-gesto-no-controle-de-verdade",
+ "prova": ["roteiro-35", "identidade.pareamento", "A-VIGIA-DO-SDP-OLHA-O-CONTROLE-NO-ADAPTADOR-DO-PAREAMENTO-01"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "porque": "desligar pelo PS, segurar PS e Create até a luz piscar e clicar em Parear aqui: o pareamento é do rádio e do firmware; não há adaptador Bluetooth na máquina virtual",
+ "roteiro": [
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30}
+ ]
+}

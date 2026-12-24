@@ -1,0 +1,33 @@
+{
+ "id": "passo-12-forca-da-haptica-sem-a-cura",
+ "prova": ["roteiro-12", "tela.05-vibracao.haptica", "vibracao.haptics_vcm"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "AO-MUDAR-A-FORCA-DA-HAPTICA-O-CABO-NAO-PASSA-DO-FUNDO-DE-ESCALA-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py", "de": "        fator = max(fator, self._o_que_a_via_aplica())\n", "para": ""}},
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/ganho_da_haptica.py", "de": "        for quem in list(self._avisados):\n", "para": "        for quem in ():\n"}},
+  {"faz": "controle.sai", "em": 1},
+  {"canal": "unidade.controles", "igual": 0, "ate_s": 10},
+  {"faz": "servico.reinicia"},
+  {"faz": "controle.volta", "em": 1},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 30},
+  {"faz": "som.toca", "valores": {"sinal": "tom", "s": 2}},
+  {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 20},
+  {"faz": "tela.aba", "valores": {"pagina": "05-vibracao"}, "por_s": 5},
+  {"faz": "tela.escolhe", "em": 1, "valores": {"gesto": "efeito-haptico", "valor": "impacto"}, "por_s": 1},
+  {"canal": "tela.resposta", "igual": "respondeu"},
+  {"faz": "som.toca", "valores": {"sinal": "tom", "s": 2}, "por_s": 3},
+  {"canal": "haptica.nos", "minimo": 1, "ate_s": 60},
+  {"faz": "servico.modo", "valores": {"modo": "xbox"}},
+  {"canal": "ipc.modo", "igual": "xbox", "ate_s": 15},
+  {"faz": "jogo.abre", "valores": {"le": "evdev"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 15},
+  {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 255, "fraca": 255, "por_ms": 100000}},
+  {"canal": "motores.nivel", "em": 1, "minimo": -30, "ate_s": 3},
+  {"faz": "tela.arrasta", "em": 1, "valores": {"gesto": "haptica", "peca": "barra-h", "valor": 100}},
+  {"canal": "motores.nivel", "em": 1, "minimo": -5, "ate_s": 10},
+  {"faz": "tela.arrasta", "em": 1, "valores": {"gesto": "haptica", "peca": "barra-h", "valor": 25}},
+  {"canal": "motores.fundo", "em": 1, "minimo": 48, "ausente": true, "ate_s": 4, "morde": true}
+ ]
+}

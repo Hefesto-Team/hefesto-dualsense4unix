@@ -1,0 +1,20 @@
+{
+ "id": "pedidos-trocam-o-modo-como-a-tela",
+ "prova": ["modo.dualsense", "modo.xbox", "modo.navegacao", "modo.nativo", "modo.nintendo"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "xbox"}},
+  {"canal": "ipc.modo", "igual": "xbox", "ate_s": 10},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"faz": "servico.modo", "valores": {"modo": "mouse_teclado"}},
+  {"canal": "ipc.modo", "igual": "mouse_teclado", "ate_s": 10},
+  {"faz": "servico.modo", "valores": {"modo": "nintendo"}},
+  {"canal": "ipc.modo", "igual": "nintendo", "ate_s": 10},
+  {"faz": "servico.modo", "valores": {"modo": "nativo"}},
+  {"canal": "ipc.modo", "igual": "nativo", "ate_s": 10}
+ ]
+}

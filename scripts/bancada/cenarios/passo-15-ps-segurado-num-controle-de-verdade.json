@@ -1,0 +1,13 @@
+{
+ "id": "passo-15-ps-segurado-num-controle-de-verdade",
+ "prova": ["roteiro-15", "gesto.ps", "maquina.controle_sai"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "porque": "quem desliga pelo PS é o firmware do aparelho: segurar o PS por 8 s num controle de verdade no cabo, uma vez",
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 30},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "ps"}, "por_s": 8},
+  {"canal": "unidade.controles", "igual": 0, "ausente": true, "ate_s": 1}
+ ]
+}

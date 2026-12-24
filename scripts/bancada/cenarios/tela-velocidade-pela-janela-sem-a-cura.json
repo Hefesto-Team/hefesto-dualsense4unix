@@ -1,0 +1,22 @@
+{
+ "id": "tela-velocidade-pela-janela-sem-a-cura",
+ "prova": ["TODO-BOTAO-DA-JANELA-SE-CLICA-E-RESPONDE-NA-BANCADA-01", "tela.06-navegacao.vel-cursor"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "TODO-BOTAO-DA-JANELA-SE-CLICA-E-RESPONDE-NA-BANCADA-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"ficha": "aba06-navegacao", "o_que": "a barra manda o número dela"}},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "tela.aba", "valores": {"pagina": "10-perfis"}},
+  {"canal": "tela.texto", "igual": "Perfis salvos", "ate_s": 10},
+  {"faz": "tela.clica", "valores": {"gesto": "novo"}},
+  {"canal": "perfil.arquivo", "igual": "novo_perfil.json.name=\"Novo perfil\"", "ate_s": 10},
+  {"faz": "bandeja.clica", "valores": {"item": "novo_perfil"}},
+  {"canal": "ipc.perfil", "igual": "Novo perfil", "ate_s": 10},
+  {"faz": "tela.aba", "valores": {"pagina": "06-navegacao"}},
+  {"canal": "tela.texto", "igual": "Permitir navegação", "ate_s": 10},
+  {"faz": "tela.arrasta", "valores": {"gesto": "vel-cursor", "valor": 7}},
+  {"canal": "perfil.arquivo", "igual": "novo_perfil.json.mouse.speed=7", "ate_s": 10, "morde": true}
+ ]
+}

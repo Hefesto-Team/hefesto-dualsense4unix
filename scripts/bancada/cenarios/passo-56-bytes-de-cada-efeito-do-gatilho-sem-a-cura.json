@@ -1,0 +1,18 @@
+{
+ "id": "passo-56-bytes-de-cada-efeito-do-gatilho-sem-a-cura",
+ "prova": ["efeito.gatilho.Weapon"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "A-REGUA-DOS-EFEITOS-DO-GATILHO-LE-O-BLOCO-COMO-O-CONTROLE-LE-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/core/trigger_effects.py", "de": "_bitmask_de_zonas((inicio, fim)), forca - 1", "para": "_bitmask_de_zonas((inicio, fim)), forca"}},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "mouse_teclado"}},
+  {"canal": "ipc.modo", "igual": "mouse_teclado", "ate_s": 30},
+  {"faz": "ipc.pede", "em": 1, "valores": {"metodo": "trigger.set", "params": {"side": "right", "mode": "Weapon", "params": [3, 6, 200]}}},
+  {"canal": "ipc.resposta", "em": 1, "igual": "respondeu"},
+  {"canal": "gatilho.direito", "em": 1, "igual": "arma"},
+  {"canal": "gatilho.direito.forca", "em": 1, "igual": 0.75, "morde": true}
+ ]
+}

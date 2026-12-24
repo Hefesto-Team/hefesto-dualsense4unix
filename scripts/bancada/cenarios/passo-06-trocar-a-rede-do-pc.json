@@ -1,0 +1,11 @@
+{
+ "id": "passo-06-trocar-a-rede-do-pc",
+ "prova": ["roteiro-6", "maquina.wifi_muda"],
+ "nivel": "humano",
+ "porque": "a máquina virtual não tem placa de Wi-Fi e a banda muda no roteador: trocar a rede do PC para 2,4 GHz com a Conexões aberta",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "maquina.wifi_muda", "valores": {"mhz": 2437}},
+  {"canal": "janela.em_2_4", "igual": "Wi-Fi · 2,4 GHz · canal 6", "ate_s": 75}
+ ]
+}

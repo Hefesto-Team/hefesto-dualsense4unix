@@ -1,0 +1,17 @@
+{
+ "id": "passo-10-a-entrada-usb-c-do-notebook",
+ "prova": ["roteiro-10", "tela.todas.bv-medir", "tela.todas.bv-gravar-entrada"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "porque": "o firmware de cada placa diz o par das metades à maneira dele: ligar o controle e um pendrive de verdade na entrada USB-C do notebook, uma vez",
+ "roteiro": [
+  {"faz": "tela.aba", "valores": {"pagina": "primeiros-passos"}},
+  {"faz": "tela.clica", "valores": {"texto": "Medir as entradas"}, "por_s": 2},
+  {"faz": "entrada_usb_c.liga", "valores": {"aparelho": "controle"}},
+  {"canal": "tela.texto", "igual": "USB 3.0", "ate_s": 20},
+  {"faz": "tela.clica", "valores": {"gesto": "bv-gravar-entrada"}, "por_s": 2},
+  {"faz": "entrada_usb_c.solta", "por_s": 3},
+  {"faz": "entrada_usb_c.liga", "valores": {"aparelho": "pendrive"}, "por_s": 3},
+  {"canal": "tela.texto", "igual": "1 medida.", "ate_s": 10}
+ ]
+}

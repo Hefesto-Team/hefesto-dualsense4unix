@@ -1,0 +1,26 @@
+{
+ "id": "passo-57-o-gatilho-de-cada-um-sem-a-cura",
+ "prova": ["evento.jogo.gatilho"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "reproduz": "GATILHOS-EM-TODOS-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py", "de": "apply_game_trigger(daemon, side, block, target_uniq=target)", "para": "apply_game_trigger(daemon, side, block, target_uniq=getattr(daemon.controller, \"primary_uniq\", None))"}},
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 30},
+  {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
+  {"canal": "jogo.le", "minimo": 2, "ate_s": 40},
+  {"faz": "jogo.gatilho", "em": 1, "valores": {"lado": "direito", "efeito": "Weapon", "parametros": [3, 6, 200]}},
+  {"canal": "gatilho.direito", "em": 1, "igual": "arma"},
+  {"faz": "jogo.gatilho", "em": 1, "valores": {"lado": "direito", "efeito": "Off", "parametros": []}},
+  {"canal": "gatilho.direito", "em": 1, "igual": "desligado", "ate_s": 5},
+  {"faz": "jogo.gatilho", "em": 2, "valores": {"lado": "direito", "efeito": "Weapon", "parametros": [3, 6, 200]}},
+  {"canal": "gatilho.direito", "em": 2, "igual": "arma", "morde": true, "ate_s": 2},
+  {"canal": "gatilho.direito", "em": 1, "igual": "arma", "ausente": true, "morde": true, "ate_s": 1}
+ ]
+}

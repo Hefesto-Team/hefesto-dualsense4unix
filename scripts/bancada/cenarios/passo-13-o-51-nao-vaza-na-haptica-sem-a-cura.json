@@ -1,0 +1,16 @@
+{
+ "id": "passo-13-o-51-nao-vaza-na-haptica-sem-a-cura",
+ "prova": ["roteiro-13", "vibracao.haptics_vcm", "audio.saida_dedicada"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "O-ESTEREO-NAO-VAZA-PARA-OS-ATUADORES-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py", "de": "    (runner or _rodar)(argv_do_padrao_efetivo(destino))\n", "para": ""}},
+  {"faz": "servico.reinicia"},
+  {"faz": "som.cala", "por_s": 6},
+  {"faz": "som.toca", "valores": {"sinal": "surround"}},
+  {"canal": "haptica.nivel", "em": 1, "maximo": -100, "ate_s": 12, "morde": true},
+  {"faz": "som.toca", "em": 1, "valores": {"sinal": "quatro"}},
+  {"canal": "haptica.nivel", "em": 1, "minimo": -20, "ate_s": 12}
+ ]
+}

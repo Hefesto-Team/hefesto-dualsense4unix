@@ -1,0 +1,27 @@
+{
+ "id": "passo-36-o-receptor-diz-que-sofre-sem-a-cura",
+ "prova": ["roteiro-36", "tela.08-conexoes.receptor-descobrir"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "radio"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "reproduz": "O-RECEPTOR-2-4G-SE-RECONHECE-E-DIZ-QUANDO-SOFRE-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py", "de": "PRESAS_QUE_SOFREM = 3\n", "para": "PRESAS_QUE_SOFREM = 300\n"}},
+  {"faz": "receptor.chega"},
+  {"canal": "receptor.nos", "igual": 2, "ate_s": 20},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 4, "ate_s": 90},
+  {"faz": "tela.aba", "valores": {"pagina": "08-conexoes"}},
+  {"canal": "tela.texto", "igual": "Conexões", "ate_s": 10},
+  {"canal": "tela.texto", "igual": "Descobrir a faixa", "ate_s": 20},
+  {"canal": "receptor.lido", "igual": 2, "ate_s": 15},
+  {"canal": "tela.texto", "igual": "Teclado errando", "ausente": true, "ate_s": 3},
+  {"faz": "receptor.segura", "por_s": 2},
+  {"faz": "receptor.solta", "por_s": 0.3},
+  {"faz": "receptor.segura", "por_s": 2},
+  {"faz": "receptor.solta", "por_s": 0.3},
+  {"faz": "receptor.segura", "por_s": 2},
+  {"faz": "receptor.solta", "por_s": 0.3},
+  {"canal": "tela.texto", "igual": "Teclado errando", "ate_s": 60, "morde": true},
+  {"canal": "tela.texto", "igual": "3 teclas presas em 1 h", "ate_s": 60, "morde": true}
+ ]
+}

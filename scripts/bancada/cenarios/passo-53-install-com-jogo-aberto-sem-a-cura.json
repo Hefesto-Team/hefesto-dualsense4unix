@@ -1,0 +1,18 @@
+{
+ "id": "passo-53-install-com-jogo-aberto-sem-a-cura",
+ "prova": ["maquina.instala"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "reproduz": "O-INSTALL-NAO-DERRUBA-O-CONTROLE-DO-JOGO-ABERTO-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "scripts/lib/camada_de_maquina.sh", "de": "[[ \"${_rc}\" -ne 10 ]] || largada_no_disco", "para": "false"}},
+  {"faz": "maquina.instala", "por_s": 900},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 30},
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 40},
+  {"faz": "jogo.abre", "valores": {"le": "evdev"}},
+  {"canal": "jogo.le", "minimo": 2, "ate_s": 40},
+  {"canal": "unidade.vidas", "igual": 1},
+  {"faz": "maquina.instala", "por_s": 900},
+  {"canal": "unidade.vidas", "igual": 1, "morde": true, "ate_s": 5}
+ ]
+}

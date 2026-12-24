@@ -1,0 +1,20 @@
+{
+ "id": "passo-23-do-radio-ao-cabo-com-voz",
+ "prova": ["roteiro-23", "maquina.troca_radio_e_cabo", "audio.microfone"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "som.fala", "em": 2, "valores": {"no": "canal"}},
+  {"canal": "microfone.fonte", "em": 2, "igual": [2], "ate_s": 30},
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "voz.sai_do_radio", "em": 2},
+  {"faz": "controle.volta", "em": 2, "valores": {"transporte": "cabo"}},
+  {"canal": "unidade.diario", "igual": "bt_mic_canal_do_cabo_no_ar", "ate_s": 25},
+  {"canal": "som.lugares", "igual": [0, 1, 2, 9], "ate_s": 30},
+  {"canal": "luz.jogador", "em": 2, "igual": 2, "ate_s": 10},
+  {"faz": "som.fala", "em": 2, "valores": {"no": "canal"}},
+  {"canal": "microfone.fonte", "em": 2, "igual": [2], "ate_s": 15},
+  {"canal": "microfone.nivel", "em": 2, "minimo": -30, "maximo": 3, "ate_s": 5},
+  {"canal": "microfone.no_pc", "em": 2, "maximo": -50, "ate_s": 5}
+ ]
+}

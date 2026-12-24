@@ -1,0 +1,24 @@
+{
+ "id": "toque",
+ "nome": "Toque",
+ "versao": "1.0.0",
+ "api": ">=2,<3",
+ "licenca": "MIT",
+ "tipos": ["processo"],
+ "processo": {"executar": ["python3", "toque.py"]},
+ "permissoes": ["publicar:acessorios.estado"],
+ "mao": "mao",
+ "abas": ["Mão", "Botões"],
+ "chave": "ligada",
+ "agora": ["controle", "linhas"],
+ "agora_em": "coluna",
+ "opcoes": [
+  {"id": "ligada", "rotulo": "Ligada", "tipo": "ligado", "padrao": true},
+  {"id": "mao", "rotulo": "Mão", "tipo": "escolha", "escolhas": ["Direita", "Esquerda"], "padrao": "Direita", "grupo": "Mão"},
+  {"id": "chega_a", "rotulo": "Chega a", "tipo": "deslizante", "minimo": 1, "maximo": 30, "passo": 1, "padrao": 12, "grupo": "Mão", "unidade": "/s"},
+  {"id": "ao_vivo", "rotulo": "Ao vivo", "tipo": "alvo", "teto": "chega_a"},
+  {"id": "botoes", "rotulo": "Botões", "tipo": "botao_acao", "grupo": "Botões",
+   "botoes": ["triangle", "circle", "cross", "square", "r1", "r2"], "outra_tecla": true,
+   "padrao": {"square": "KEY_SPACE"}}
+ ]
+}

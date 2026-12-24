@@ -1,0 +1,28 @@
+{
+  "id": "som-igual-no-cabo-e-no-radio",
+  "prova": ["audio.alto_falante", "audio.saida_dedicada.payload_do_degrau", "roteiro-55"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+  "roteiro": [
+    {"faz": "som.escolhe", "em": 2},
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "controle"},
+    {"faz": "som.toca", "em": 2, "valores": {"sinal": "tom", "s": 4}},
+    {"canal": "som.nivel", "em": 2, "ate_s": 12, "minimo": -10},
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "musica"}},
+    {"faz": "som.toca", "em": 2, "valores": {"sinal": "musica"}},
+    {"canal": "som.nivel", "em": 1, "ate_s": 12, "minimo": -20},
+    {"canal": "som.fundo", "em": 1, "ate_s": 12, "maximo": 0},
+    {"canal": "som.estalo", "em": 1, "ate_s": 12, "maximo": 0},
+    {"canal": "som.corte_ms", "em": 1, "ate_s": 12, "maximo": 0},
+    {"canal": "som.falta_hz", "em": 1, "ate_s": 12, "maximo": 0},
+    {"canal": "som.semelhanca", "em": 1, "ate_s": 12, "minimo": 0.95},
+    {"canal": "som.atraso_ms", "em": 1, "ate_s": 12, "minimo": 0, "maximo": 400},
+    {"canal": "som.nivel", "em": 2, "ate_s": 12, "minimo": -20},
+    {"canal": "som.fundo", "em": 2, "ate_s": 12, "maximo": 0},
+    {"canal": "som.estalo", "em": 2, "ate_s": 12, "maximo": 0},
+    {"canal": "som.corte_ms", "em": 2, "ate_s": 12, "maximo": 0},
+    {"canal": "som.falta_hz", "em": 2, "ate_s": 12, "maximo": 0},
+    {"canal": "som.semelhanca", "em": 2, "ate_s": 12, "minimo": 0.95},
+    {"canal": "som.atraso_ms", "em": 2, "ate_s": 12, "minimo": 0, "maximo": 400}
+  ]
+}

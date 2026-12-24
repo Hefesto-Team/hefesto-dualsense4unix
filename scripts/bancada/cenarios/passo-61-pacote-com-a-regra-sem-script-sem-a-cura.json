@@ -1,0 +1,18 @@
+{
+ "id": "passo-61-pacote-com-a-regra-sem-script-sem-a-cura",
+ "prova": ["maquina.instala", "A-REGRA-DO-RADIO-ACHA-O-SCRIPT-EM-TODO-PACOTE-01"],
+ "nivel": "kernel",
+ "reproduz": "A-REGRA-DO-RADIO-ACHA-O-SCRIPT-EM-TODO-PACOTE-01",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "scripts/build_deb.sh", "de": "bash scripts/regra_do_pacote.sh assets/82-nintendo-pro-nosniff.rules \\\n", "para": "cp assets/82-nintendo-pro-nosniff.rules \"${STAGING}/usr/lib/udev/rules.d/\"; : \\\n"}},
+  {"faz": "pacote.instala", "por_s": 400},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 40},
+  {"canal": "pacote.no_ar", "igual": 1, "ate_s": 10},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"canal": "regras.do_pacote", "minimo": 10, "ate_s": 5},
+  {"canal": "regras.sem_script", "igual": 0, "ate_s": 5, "morde": true},
+  {"canal": "regras.no_radio", "igual": 1, "ate_s": 15, "morde": true}
+ ]
+}

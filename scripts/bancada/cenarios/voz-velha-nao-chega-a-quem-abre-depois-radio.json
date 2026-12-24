@@ -1,0 +1,13 @@
+{
+  "id": "voz-velha-nao-chega-a-quem-abre-depois-radio",
+  "prova": ["audio.microfone"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "radio"}],
+  "roteiro": [
+    {"faz": "som.fala", "em": 1, "valores": {"sinal": "tom", "s": 2}, "por_s": 1},
+    {"faz": "som.escuta", "em": 1, "valores": {"pausa": 4}},
+    {"canal": "microfone.sobra_ms", "em": 1, "ate_s": 12, "maximo": 20},
+    {"faz": "som.fala", "em": 1},
+    {"canal": "microfone.sobra_ms", "em": 1, "ate_s": 12, "minimo": 1000}
+  ]
+}

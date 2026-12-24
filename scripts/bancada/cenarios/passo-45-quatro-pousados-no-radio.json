@@ -1,0 +1,19 @@
+{
+ "id": "passo-45-quatro-pousados-no-radio",
+ "prova": ["roteiro-45", "plataforma.taxa_relatorios"],
+ "nivel": "pousado",
+ "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "radio"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "partida.abre", "valores": {"mede": "entrada"}, "por_s": 5},
+  {"faz": "partida.corre", "por_s": 1800},
+  {"canal": "partida.taxa", "em": 1, "minimo": 200, "ate_s": 0},
+  {"canal": "partida.taxa", "em": 2, "minimo": 200, "ate_s": 0},
+  {"canal": "partida.taxa", "em": 3, "minimo": 200, "ate_s": 0},
+  {"canal": "partida.taxa", "em": 4, "minimo": 200, "ate_s": 0},
+  {"canal": "partida.entrada", "em": 1, "maximo": 50, "ate_s": 0},
+  {"canal": "partida.entrada", "em": 2, "maximo": 50, "ate_s": 0},
+  {"canal": "partida.entrada", "em": 3, "maximo": 50, "ate_s": 0},
+  {"canal": "partida.entrada", "em": 4, "maximo": 50, "ate_s": 0},
+  {"canal": "servico.buracos", "igual": 0, "ate_s": 0}
+ ]
+}

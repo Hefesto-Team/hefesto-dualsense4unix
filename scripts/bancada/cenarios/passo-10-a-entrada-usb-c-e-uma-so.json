@@ -1,0 +1,25 @@
+{
+ "id": "passo-10-a-entrada-usb-c-e-uma-so",
+ "prova": ["roteiro-10", "tela.todas.bv-gravar-entrada", "aba.primeiros-passos", "aba.mapa-das-portas"],
+ "nivel": "simulado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "tela.aba", "valores": {"pagina": "primeiros-passos"}},
+  {"faz": "entrada_usb_c.solta"},
+  {"faz": "tela.clica", "valores": {"texto": "Medir as entradas"}, "por_s": 2},
+  {"faz": "entrada_usb_c.liga", "valores": {"aparelho": "controle"}, "por_s": 1},
+  {"canal": "tela.texto", "igual": "USB 3.0", "ate_s": 20},
+  {"canal": "tela.texto", "igual": "Direto no computador", "ate_s": 5},
+  {"canal": "tela.texto", "igual": "Salvar e ir para a próxima"},
+  {"faz": "tela.clica", "valores": {"gesto": "bv-gravar-entrada"}, "por_s": 2},
+  {"canal": "tela.texto", "igual": "1 medida.", "ate_s": 10},
+  {"faz": "entrada_usb_c.solta", "por_s": 3},
+  {"faz": "entrada_usb_c.liga", "valores": {"aparelho": "pendrive"}, "por_s": 3},
+  {"canal": "tela.texto", "igual": "1 medida."},
+  {"canal": "tela.texto", "igual": "Salvar e ir para a próxima", "ausente": true, "ate_s": 4},
+  {"faz": "entrada_usb_c.liga", "valores": {"aparelho": "controle"}, "por_s": 1},
+  {"faz": "tela.aba", "valores": {"pagina": "mapa-das-portas"}, "por_s": 2},
+  {"canal": "tela.texto", "igual": "1 de 1 ocupadas", "ate_s": 8},
+  {"canal": "tela.texto", "igual": "3-2"}
+ ]
+}

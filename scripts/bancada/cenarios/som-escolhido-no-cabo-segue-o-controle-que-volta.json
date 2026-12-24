@@ -1,0 +1,55 @@
+{
+  "id": "som-escolhido-no-cabo-segue-o-controle-que-volta",
+  "prova": [
+    "audio.alto_falante"
+  ],
+  "nivel": "kernel",
+  "mesa": [
+    {
+      "lugar": 1,
+      "transporte": "cabo"
+    }
+  ],
+  "roteiro": [
+    {
+      "faz": "som.escolhe",
+      "em": 1
+    },
+    {
+      "canal": "som.saida_padrao",
+      "ate_s": 12,
+      "igual": "controle"
+    },
+    {
+      "faz": "controle.sai",
+      "em": 1
+    },
+    {
+      "canal": "som.saida_padrao",
+      "ate_s": 30,
+      "igual": "computador"
+    },
+    {
+      "faz": "controle.volta",
+      "em": 1
+    },
+    {
+      "canal": "som.saida_padrao",
+      "ate_s": 40,
+      "igual": "controle"
+    },
+    {
+      "faz": "som.toca",
+      "valores": {
+        "sinal": "tom",
+        "s": 2
+      },
+      "por_s": 4
+    },
+    {
+      "canal": "som.saida_padrao",
+      "ate_s": 2,
+      "igual": "controle"
+    }
+  ]
+}

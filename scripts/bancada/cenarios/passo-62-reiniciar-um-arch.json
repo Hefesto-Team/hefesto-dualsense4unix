@@ -1,0 +1,12 @@
+{
+ "id": "passo-62-reiniciar-um-arch",
+ "prova": ["roteiro-62", "maquina.instala"],
+ "nivel": "humano",
+ "porque": "a máquina virtual sobe sem carregador de boot: instalar num Arch com systemd-boot, reiniciar e ler a linha de comando do kernel",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "maquina.instala"},
+  {"faz": "maquina.reinicia"},
+  {"canal": "boot.entradas_certas", "minimo": 1, "ate_s": 60}
+ ]
+}

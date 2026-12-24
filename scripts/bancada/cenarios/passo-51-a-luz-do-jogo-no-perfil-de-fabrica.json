@@ -1,0 +1,22 @@
+{
+ "id": "passo-51-a-luz-do-jogo-no-perfil-de-fabrica",
+ "prova": ["luz.replica_output_jogo"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 30},
+  {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
+  {"canal": "jogo.le", "minimo": 2, "ate_s": 40},
+  {"faz": "partida.corre", "por_s": 15},
+  {"faz": "jogo.luz", "em": 1, "valores": {"cor": "#c81428"}},
+  {"canal": "luz.barra", "em": 1, "igual": "#c81428", "ate_s": 8},
+  {"faz": "jogo.luz", "em": 2, "valores": {"cor": "#14c828"}},
+  {"canal": "luz.barra", "em": 2, "igual": "#14c828", "ate_s": 8}
+ ]
+}

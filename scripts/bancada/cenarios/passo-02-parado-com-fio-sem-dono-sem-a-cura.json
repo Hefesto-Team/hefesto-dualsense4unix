@@ -1,0 +1,20 @@
+{
+ "id": "passo-02-parado-com-fio-sem-dono-sem-a-cura",
+ "prova": ["ipc.daemon.status", "maquina.liga_o_pc", "TODO-FIO-DO-SERVICO-INSTALADO-TEM-DONO-NA-TABELA-01"],
+ "nivel": "kernel",
+ "reproduz": "TODO-FIO-DO-SERVICO-INSTALADO-TEM-DONO-NA-TABELA-01",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py", "de": "    FiosDeUmDono((\"hefesto-watchdo\",), \"o watchdog do laço\"),\n", "para": ""}},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.diario", "igual": "servico_pronto_avisado", "ate_s": 30},
+  {"faz": "ipc.pede", "valores": {"metodo": "daemon.status"}},
+  {"canal": "ipc.resposta", "igual": "respondeu", "ate_s": 2},
+  {"faz": "unidade.mede", "por_s": 15},
+  {"faz": "unidade.mede", "por_s": 5},
+  {"canal": "unidade.fios_pico", "maximo": 54, "ate_s": 1},
+  {"canal": "unidade.laco_acorda_por_s", "maximo": 75, "ate_s": 1},
+  {"faz": "cli.roda", "valores": {"comando": "doctor", "acha": "fios sem dono na tabela"}},
+  {"canal": "cli.saida", "igual": "fios sem dono na tabela", "ausente": true, "ate_s": 1, "morde": true}
+ ]
+}

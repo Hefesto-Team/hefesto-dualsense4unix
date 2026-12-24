@@ -1,0 +1,15 @@
+{
+ "id": "a-ordem-dos-pads-fica-na-troca-de-modo",
+ "prova": ["modo.xbox", "O-PAD-DO-JOGADOR-UM-FICA-NA-FRENTE-DEPOIS-DA-TROCA-DE-MODO-01"],
+ "nivel": "kernel",
+ "reproduz": "O-PAD-DO-JOGADOR-UM-FICA-NA-FRENTE-DEPOIS-DA-TROCA-DE-MODO-01",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 40},
+  {"canal": "unidade.diario", "igual": "coop_player_added", "ate_s": 20},
+  {"faz": "pads.vaivem", "valores": {"vezes": 8}},
+  {"canal": "pads.medidos", "minimo": 8, "ate_s": 1},
+  {"canal": "pads.trocados", "maximo": 0, "ate_s": 1, "morde": true}
+ ]
+}

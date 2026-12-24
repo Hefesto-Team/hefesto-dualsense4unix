@@ -1,0 +1,15 @@
+{
+ "id": "passo-55-qual-som-se-prefere",
+ "prova": ["roteiro-55", "audio.alto_falante.rota"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "porque": "dizer qual dos dois trechos se prefere é gosto; o nível, a faixa e o atraso saem do som-igual-no-cabo-e-no-radio",
+ "roteiro": [
+  {"faz": "som.escolhe", "em": 1},
+  {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 12},
+  {"faz": "som.toca", "em": 1, "valores": {"sinal": "musica"}},
+  {"faz": "som.toca", "em": 2, "valores": {"sinal": "musica"}},
+  {"canal": "som.nivel", "em": 1, "minimo": -20, "ate_s": 12},
+  {"canal": "som.nivel", "em": 2, "minimo": -20, "ate_s": 12}
+ ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "microfone-padrao-fica-no-computador",
+  "prova": ["audio.microfone"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+  "roteiro": [
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "tom", "s": 1}},
+    {"canal": "som.fonte_padrao", "ate_s": 12, "igual": "computador"}
+  ]
+}

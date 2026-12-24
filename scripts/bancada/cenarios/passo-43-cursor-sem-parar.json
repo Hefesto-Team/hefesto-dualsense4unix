@@ -1,0 +1,29 @@
+{
+ "id": "passo-43-cursor-sem-parar",
+ "prova": ["roteiro-43", "modo.navegacao", "entrada.emulacao_mouse.analogico"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "cabo"}],
+ "reproduz": "A-VOLTA-ATRASADA-QUE-DIZ-GIL-GANHA-A-CURA-01",
+ "roteiro": [
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "mouse_teclado"}},
+  {"canal": "ipc.modo", "igual": "mouse_teclado", "ate_s": 30},
+  {"faz": "tela.aba", "valores": {"pagina": "06-navegacao"}},
+  {"canal": "tela.texto", "igual": "Permitir navegação", "ate_s": 15},
+  {"faz": "partida.abre", "valores": {"mede": "cursor"}, "por_s": 3},
+  {"faz": "controle.eixo", "em": 1, "valores": {"lx": 230, "segura": true}},
+  {"faz": "partida.comeca", "valores": {"quais": []}, "por_s": 40},
+  {"canal": "partida.quadros", "minimo": 58.5, "ate_s": 0},
+  {"canal": "partida.pausa", "maximo": 20, "morde": true, "ate_s": 0},
+  {"faz": "controle.solta", "em": 1},
+  {"faz": "controle.eixo", "em": 1, "valores": {"ly": 230, "segura": true}},
+  {"faz": "partida.comeca", "valores": {"quais": []}, "por_s": 40},
+  {"canal": "partida.quadros", "minimo": 58.5, "ate_s": 0},
+  {"canal": "partida.pausa", "maximo": 20, "morde": true, "ate_s": 0},
+  {"faz": "controle.solta", "em": 1}
+ ]
+}

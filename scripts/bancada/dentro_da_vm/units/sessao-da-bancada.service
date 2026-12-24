@@ -1,0 +1,16 @@
+[Unit]
+Description=A sessão de quem usa, na frente do computador
+After=systemd-logind.service dbus.socket
+
+[Service]
+User=bancada
+PAMName=sessao-da-bancada
+TTYPath=/dev/tty1
+StandardInput=tty-force
+StandardOutput=journal
+StandardError=journal
+TTYReset=yes
+TTYVHangup=yes
+Environment=XDG_SESSION_TYPE=tty XDG_SESSION_CLASS=user
+ExecStartPre=+/usr/bin/chvt 1
+ExecStart=/usr/bin/sleep infinity

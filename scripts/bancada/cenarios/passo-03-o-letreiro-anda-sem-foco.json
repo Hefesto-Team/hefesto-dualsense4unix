@@ -1,0 +1,13 @@
+{
+ "id": "passo-03-o-letreiro-anda-sem-foco",
+ "prova": ["roteiro-3"],
+ "nivel": "simulado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "janela.mede", "valores": {"medida": "letreiro"}, "por_s": 300},
+  {"canal": "janela.andou_px", "ate_s": 1, "minimo": 20},
+  {"canal": "janela.andou_na_foto", "ate_s": 1, "minimo": 20},
+  {"canal": "janela.mudou_fora", "ate_s": 1, "igual": 0},
+  {"canal": "janela.foco", "ate_s": 1, "igual": 0}
+ ]
+}

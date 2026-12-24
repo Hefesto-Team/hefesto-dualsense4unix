@@ -1,0 +1,20 @@
+{
+ "id": "passo-64-o-pro-cala-e-o-pad-solta",
+ "prova": ["roteiro-64"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "externo.chega", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"canal": "unidade.diario", "igual": "coop_player_added", "ate_s": 30},
+  {"faz": "jogo.abre", "valores": {"le": "evdev"}},
+  {"canal": "jogo.le", "minimo": 2, "ate_s": 10},
+  {"faz": "externo.eixo", "em": 2, "valores": {"lx": 3840}},
+  {"canal": "jogo.eixo.lx", "minimo": 0.5, "ate_s": 3},
+  {"faz": "externo.silencio", "em": 2, "valores": {"liga": true}},
+  {"canal": "jogo.eixo.lx", "minimo": -0.1, "maximo": 0.1, "ate_s": 3}
+ ]
+}

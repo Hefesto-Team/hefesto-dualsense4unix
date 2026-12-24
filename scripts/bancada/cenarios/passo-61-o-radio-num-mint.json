@@ -1,0 +1,12 @@
+{
+ "id": "passo-61-o-radio-num-mint",
+ "prova": ["roteiro-61", "plataforma.udev_autosuspend"],
+ "nivel": "humano",
+ "porque": "o rádio não entra na máquina virtual e a imagem do Mint não foi baixada: instalar o pacote num Mint e ligar um controle pelo Bluetooth",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "pacote.instala"},
+  {"faz": "controle.volta", "em": 1},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30}
+ ]
+}

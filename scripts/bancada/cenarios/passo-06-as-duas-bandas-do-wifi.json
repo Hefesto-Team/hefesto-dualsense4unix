@@ -1,0 +1,14 @@
+{
+ "id": "passo-06-as-duas-bandas-do-wifi",
+ "prova": ["roteiro-6"],
+ "nivel": "simulado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "janela.mede", "valores": {"medida": "wifi"}, "por_s": 300},
+  {"canal": "janela.em_5", "ate_s": 1, "igual": "Wi-Fi · 5 GHz · canal 36"},
+  {"canal": "janela.livre_5", "ate_s": 1, "igual": 1},
+  {"canal": "janela.em_2_4", "ate_s": 1, "igual": "Wi-Fi · 2,4 GHz · canal 6"},
+  {"canal": "janela.livre_2_4", "ate_s": 1, "igual": 0},
+  {"canal": "janela.pintadas_2_4", "ate_s": 1, "igual": 21}
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "id": "passo-63-atalho-na-traseira-do-edge",
+ "prova": ["botao.fn_direito", "botao.traseira_esquerda", "roteiro-63", "O-MAPA-DO-CONTROLE-OFERECE-AS-TRASEIRAS-E-O-FN-DO-EDGE-01"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo", "modelo": "edge"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "xbox"}},
+  {"canal": "ipc.modo", "igual": "xbox", "ate_s": 10},
+  {"faz": "perfil.muda", "valores": {"campo": "remapeamento", "valor": {"traseira_esquerda": "cross", "fn_direito": "circle"}}},
+  {"canal": "perfil.aceito", "igual": true, "ate_s": 1},
+  {"faz": "jogo.abre", "valores": {"le": "evdev"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 10},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "square"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 1, "igual": "square"},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "traseira_esquerda"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 1, "igual": "cross"},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "fn_direito"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 1, "igual": "circle"}
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "id": "passo-47-reinicios-com-som-sem-a-cura",
+ "prova": ["maquina.servico_reinicia"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "reproduz": "CADA-NO-DE-SOM-NASCE-UMA-VEZ-ENSAIO-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py", "de": "return f\"{PREFIXO_SINK_DO_SOM}{marca}\" if marca else \"\"", "para": "return f\"{PREFIXO_SINK_DO_SOM}{marca}_{os.getpid()}\" if marca else \"\""}},
+  {"faz": "som.escolhe", "em": 1},
+  {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 12},
+  {"canal": "unidade.vidas", "igual": 1},
+  {"faz": "servico.reinicia"},
+  {"faz": "partida.corre", "por_s": 8},
+  {"canal": "unidade.vidas", "minimo": 2, "ate_s": 20},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"canal": "som.saida_padrao", "igual": "controle", "morde": true, "ate_s": 20}
+ ]
+}

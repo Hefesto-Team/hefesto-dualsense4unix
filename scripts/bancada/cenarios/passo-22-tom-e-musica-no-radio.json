@@ -1,0 +1,21 @@
+{
+ "id": "passo-22-tom-e-musica-no-radio",
+ "prova": ["roteiro-22", "audio.alto_falante.rota", "audio.alto_falante.volume"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "som.escolhe", "em": 2},
+  {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 12},
+  {"faz": "som.toca", "em": 2, "valores": {"sinal": "tom", "s": 4}},
+  {"canal": "som.nivel", "em": 2, "minimo": -10, "ate_s": 15},
+  {"faz": "som.toca", "em": 2, "valores": {"sinal": "tom", "hz": 1000, "db": -6, "s": 10}, "por_s": 10},
+  {"canal": "som.nivel", "em": 2, "minimo": -12, "ate_s": 12},
+  {"canal": "som.fundo", "em": 2, "maximo": 0, "ate_s": 5},
+  {"canal": "som.estalo", "em": 2, "maximo": 0, "ate_s": 5},
+  {"faz": "som.toca", "em": 2, "valores": {"sinal": "musica", "db": 0, "s": 10}, "por_s": 10},
+  {"canal": "som.nivel", "em": 2, "minimo": -15, "ate_s": 12},
+  {"canal": "som.fundo", "em": 2, "maximo": 0, "ate_s": 5},
+  {"canal": "som.corte_ms", "em": 2, "maximo": 0, "ate_s": 5},
+  {"canal": "som.estalo", "em": 2, "maximo": 0, "ate_s": 5}
+ ]
+}

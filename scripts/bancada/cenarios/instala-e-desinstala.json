@@ -1,0 +1,14 @@
+{
+ "id": "instala-e-desinstala",
+ "prova": ["maquina.instala", "maquina.desinstala", "roteiro-60"],
+ "nivel": "kernel",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "maquina.instala", "por_s": 900},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 30},
+  {"canal": "maquina.arquivos", "minimo": 100, "ate_s": 1},
+  {"faz": "maquina.desinstala", "por_s": 900, "valores": {"mais": ["--purge-config"]}},
+  {"canal": "unidade.estado", "igual": "inactive", "ate_s": 10},
+  {"canal": "maquina.arquivos", "igual": 0, "ate_s": 1}
+ ]
+}

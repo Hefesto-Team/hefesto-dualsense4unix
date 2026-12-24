@@ -1,0 +1,33 @@
+{
+ "id": "passo-32-quatro-de-uma-vez-e-o-som-fica",
+ "prova": ["roteiro-32", "maquina.dois_de_uma_vez", "audio.microfone"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "radio"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "roteiro": [
+  {"canal": "ipc.controles", "igual": 4, "ate_s": 40},
+  {"canal": "som.fonte_padrao", "igual": "computador", "ate_s": 12},
+  {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 12},
+  {"faz": "controle.sai", "em": 1},
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "controle.sai", "em": 3},
+  {"faz": "controle.sai", "em": 4},
+  {"canal": "ipc.controles", "igual": 0, "ate_s": 30},
+  {"faz": "controle.juntos", "valores": {"quais": [3, 1, 4, 2]}},
+  {"canal": "ipc.controles", "igual": 4, "ate_s": 40},
+  {"canal": "unidade.controles", "igual": 4, "ate_s": 5},
+  {"canal": "luz.jogador", "em": 1, "minimo": 1, "ate_s": 20},
+  {"canal": "luz.jogador", "em": 2, "minimo": 1, "ate_s": 20},
+  {"canal": "luz.jogador", "em": 3, "minimo": 1, "ate_s": 20},
+  {"canal": "luz.jogador", "em": 4, "minimo": 1, "ate_s": 20},
+  {"canal": "mesa.numeros", "igual": [1, 2, 3, 4], "ate_s": 10},
+  {"canal": "mesa.cores", "igual": 4, "ate_s": 10},
+  {"canal": "som.lugares", "igual": [0, 1, 2, 3, 4, 9], "ate_s": 30},
+  {"canal": "som.fonte_padrao", "igual": "computador", "ate_s": 2},
+  {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 2},
+  {"canal": "som.fonte_padrao", "igual": "controle", "ausente": true, "ate_s": 10},
+  {"canal": "som.saida_padrao", "igual": "controle", "ausente": true, "ate_s": 3},
+  {"faz": "som.fala", "em": 1},
+  {"canal": "microfone.fonte", "em": 1, "igual": [1], "ate_s": 20},
+  {"canal": "som.fonte_padrao", "igual": "computador", "ate_s": 5}
+ ]
+}

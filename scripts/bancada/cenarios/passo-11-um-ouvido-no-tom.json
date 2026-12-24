@@ -1,0 +1,11 @@
+{
+ "id": "passo-11-um-ouvido-no-tom",
+ "prova": ["roteiro-11", "audio.alto_falante.rota"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "porque": "o estalo que nasce no alto-falante do aparelho não aparece na captura do nó: ouvir o tom inteiro no controle, uma vez",
+ "roteiro": [
+  {"faz": "no_do_som.toca", "em": 1, "valores": {"hz": 1000, "db": -6, "s": 10}},
+  {"canal": "no_do_som.salto", "maximo": 0}
+ ]
+}

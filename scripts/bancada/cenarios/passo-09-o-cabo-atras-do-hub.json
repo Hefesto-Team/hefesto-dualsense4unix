@@ -1,0 +1,14 @@
+{
+ "id": "passo-09-o-cabo-atras-do-hub",
+ "prova": ["roteiro-09", "maquina.volta_noutra_porta"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "porque": "o ruído de porta vem do hub físico: tirar o cabo da porta direta e encaixar atrás do hub, uma vez",
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"faz": "controle.sai", "em": 1},
+  {"faz": "controle.volta", "em": 1, "valores": {"porta": "outra"}},
+  {"canal": "luz.jogador", "em": 1, "igual": 1, "ate_s": 4},
+  {"canal": "unidade.controles", "igual": 0, "ausente": true, "ate_s": 120}
+ ]
+}

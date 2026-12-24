@@ -1,0 +1,27 @@
+{
+ "id": "passo-28-reconectar-no-jogo-sem-a-cura",
+ "prova": ["roteiro-28", "tela.todas.menu-reconectar", "tela.01-jogar.reconectar"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "reproduz": "o Reconectar não recria os controles com o jogo aberto",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py", "de": "    \"reconectar\": \"D-2012-O-RECONECTAR-COM-O-JOGO-ABERTO-RECRIA-OS-PADS-NA-ORDEM\",\n", "para": ""}},
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
+  {"canal": "jogo.le", "minimo": 2, "ate_s": 15},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "cross"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 1, "igual": "cross"},
+  {"canal": "jogo.botao", "em": 2, "ausente": true, "ate_s": 0.5},
+  {"canal": "jogo.preso", "em": 1, "igual": 0},
+  {"faz": "tela.aba", "valores": {"pagina": "01-jogar"}},
+  {"faz": "tela.clica", "valores": {"gesto": "reconectar"}},
+  {"canal": "tela.resposta", "igual": "respondeu", "ate_s": 20},
+  {"canal": "unidade.diario", "igual": "coop_pads_recriados_na_ordem", "ate_s": 5, "morde": true}
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "id": "passo-41-dez-minutos-com-os-quatro-pousados",
+ "prova": ["roteiro-41"],
+ "nivel": "pousado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "cabo"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "roteiro": [
+  {"canal": "computador.fisicos", "igual": 4, "ate_s": 10},
+  {"faz": "mesa.guarda", "por_s": 600},
+  {"canal": "computador.fisicos", "igual": 4, "ate_s": 5},
+  {"canal": "computador.mesmas_luzes", "igual": 4, "ate_s": 5}
+ ]
+}

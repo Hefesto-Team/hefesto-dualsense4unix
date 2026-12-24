@@ -1,0 +1,24 @@
+{
+ "id": "passo-18-a-chegada-nao-corta-o-cabo",
+ "prova": ["roteiro-18", "maquina.controle_chega", "audio.alto_falante.rota", "combinacao.cabo_e_radio.saida"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "O-LACO-DA-HAPTICA-NAO-CORTA-O-SOM-DO-CABO-NA-CHEGADA-01",
+ "roteiro": [
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 30},
+  {"canal": "som.lugares", "igual": [0, 1, 9], "ate_s": 10},
+  {"faz": "som.escolhe", "em": 1},
+  {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 12},
+  {"faz": "som.toca", "em": 1, "valores": {"sinal": "tom", "s": 8}},
+  {"canal": "som.nivel", "em": 1, "minimo": -10, "ate_s": 15},
+  {"faz": "som.toca", "em": 1, "valores": {"sinal": "musica", "s": 16}, "por_s": 4},
+  {"faz": "controle.chega", "em": 2, "valores": {"transporte": "radio"}},
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 8},
+  {"canal": "luz.jogador", "em": 2, "igual": 2, "ate_s": 8},
+  {"canal": "som.nivel", "em": 1, "minimo": -20, "ate_s": 25},
+  {"canal": "som.semelhanca", "em": 1, "minimo": 0.95},
+  {"canal": "unidade.diario", "igual": "haptica_rotulo_renovado", "ausente": true, "ate_s": 0.5},
+  {"canal": "unidade.diario", "igual": "som_caixa_separada_desceu", "ausente": true, "ate_s": 0.5},
+  {"canal": "som.estalo", "em": 1, "maximo": 0, "morde": true}
+ ]
+}

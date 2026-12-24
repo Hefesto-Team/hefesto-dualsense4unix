@@ -1,0 +1,16 @@
+{
+ "id": "tela-todo-botao",
+ "prova": ["TODO-BOTAO-DA-JANELA-SE-CLICA-E-RESPONDE-NA-BANCADA-01",
+  "aba.01-jogar", "aba.03-gatilhos", "aba.04-iluminacao", "aba.05-vibracao", "aba.06-navegacao", "aba.07-lancadores", "aba.08-conexoes", "aba.09-sistema", "aba.10-perfis", "aba.calibrar-sensores", "aba.mapa-do-controle", "aba.mapa-das-portas", "aba.primeiros-passos",
+  "bandeja.perfis", "bandeja.abrir_programa", "bandeja.sair", "bandeja.reiniciar_o_servico", "bandeja.parar_o_servico", "bandeja.ligado", "bandeja.desligado", "bandeja.reconectar_controles"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 40},
+  {"faz": "tela.tudo", "valores": {"perigosos": 1}, "por_s": 3000},
+  {"canal": "tela.pecas", "minimo": 550},
+  {"canal": "tela.sem_medida", "maximo": 60},
+  {"canal": "tela.reprova", "igual": "nada a reprovar"}
+ ]
+}

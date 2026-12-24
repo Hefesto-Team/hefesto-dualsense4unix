@@ -1,0 +1,10 @@
+{
+ "id": "passo-30-o-jogo-com-haptica-propria",
+ "prova": ["roteiro-30", "vibracao.haptics_vcm", "evento.jogo.haptica"],
+ "nivel": "humano",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "porque": "abrir um jogo com háptica própria e sentir: o jogo de mentira prova o caminho, e só o jogo de verdade diz que o abre",
+ "roteiro": [
+  {"canal": "pousado.vibracao", "em": 1, "minimo": 4, "ate_s": 60}
+ ]
+}

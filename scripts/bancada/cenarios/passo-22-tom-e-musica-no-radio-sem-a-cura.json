@@ -1,0 +1,22 @@
+{
+ "id": "passo-22-tom-e-musica-no-radio-sem-a-cura",
+ "prova": ["roteiro-22", "audio.alto_falante.rota", "audio.alto_falante.volume"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "reproduz": "o som no máximo passa inteiro ao codificador e estoura no rádio",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py", "de": "        alvo = min(1.0, TETO_ANTES_DO_CODIFICADOR / pico) if pico else 1.0\n", "para": "        alvo = 1.0\n"}},
+  {"faz": "servico.reinicia"},
+  {"canal": "unidade.vidas", "minimo": 2, "ate_s": 20},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "tempo.passa", "por_s": 20},
+  {"faz": "tempo.passa", "por_s": 25},
+  {"faz": "som.escolhe", "em": 2},
+  {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 12},
+  {"faz": "som.toca", "em": 2, "valores": {"sinal": "tom", "s": 4}},
+  {"canal": "som.nivel", "em": 2, "minimo": -10, "ate_s": 15},
+  {"faz": "som.toca", "em": 2, "valores": {"sinal": "tom", "hz": 1000, "db": 0, "s": 6}},
+  {"canal": "som.nivel", "em": 2, "minimo": -6, "ate_s": 15},
+  {"canal": "som.fundo", "em": 2, "maximo": 0, "ate_s": 5, "morde": true}
+ ]
+}

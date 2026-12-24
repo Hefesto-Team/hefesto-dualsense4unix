@@ -1,0 +1,17 @@
+{
+ "id": "passo-07-abre-durante-o-install",
+ "prova": ["roteiro-7"],
+ "nivel": "kernel",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "maquina.instala", "por_s": 900},
+  {"faz": "programa.abre", "valores": {"vezes": 5, "espera_s": 5}},
+  {"faz": "maquina.instala", "por_s": 900},
+  {"faz": "programa.para"},
+  {"canal": "programa.abertas", "igual": 5, "ate_s": 1},
+  {"canal": "programa.nascidos", "minimo": 5, "ate_s": 1},
+  {"canal": "programa.recusadas", "igual": 0, "ate_s": 1},
+  {"canal": "programa.trocas", "minimo": 1, "ate_s": 1},
+  {"canal": "programa.por_cima", "igual": 0, "ate_s": 1}
+ ]
+}

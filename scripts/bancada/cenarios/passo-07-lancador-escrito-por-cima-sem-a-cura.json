@@ -1,0 +1,19 @@
+{
+ "id": "passo-07-lancador-escrito-por-cima-sem-a-cura",
+ "prova": ["maquina.instala", "bandeja.abrir_programa", "O-LANCADOR-TROCA-DE-UMA-VEZ-01"],
+ "nivel": "kernel",
+ "reproduz": "O-LANCADOR-TROCA-DE-UMA-VEZ-01",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"ficha": "install-e-sistema", "o_que": "o executável do install se copia por cima em vez de trocar de uma vez"}},
+  {"faz": "maquina.instala", "por_s": 900},
+  {"faz": "programa.abre", "valores": {"vezes": 5, "espera_s": 5}},
+  {"faz": "maquina.instala", "por_s": 900},
+  {"faz": "programa.para"},
+  {"canal": "programa.abertas", "igual": 5, "ate_s": 1},
+  {"canal": "programa.nascidos", "minimo": 5, "ate_s": 1},
+  {"canal": "programa.recusadas", "igual": 0, "ate_s": 1},
+  {"canal": "programa.trocas", "minimo": 1, "ate_s": 1, "morde": true},
+  {"canal": "programa.por_cima", "igual": 0, "ate_s": 1, "morde": true}
+ ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "som-de-cada-controle-no-seu",
+  "prova": ["audio.alto_falante"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "cabo"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+  "roteiro": [
+    {"faz": "som.escolhe", "em": 3},
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "controle"},
+    {"faz": "som.toca", "em": 3, "valores": {"sinal": "tom", "s": 4}},
+    {"canal": "som.nivel", "em": 3, "ate_s": 12, "minimo": -10},
+    {"faz": "som.escolhe", "em": 4},
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "controle"},
+    {"faz": "som.toca", "em": 4, "valores": {"sinal": "tom", "s": 4}},
+    {"canal": "som.nivel", "em": 4, "ate_s": 12, "minimo": -10},
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "tom", "hz": 500}},
+    {"faz": "som.toca", "em": 2, "valores": {"sinal": "tom", "hz": 700}},
+    {"faz": "som.toca", "em": 3, "valores": {"sinal": "tom", "hz": 1100}},
+    {"faz": "som.toca", "em": 4, "valores": {"sinal": "tom", "hz": 1700}},
+    {"canal": "som.nivel", "em": 1, "ate_s": 12, "minimo": -20},
+    {"canal": "som.vazamento_db", "em": 1, "ate_s": 12, "maximo": -60},
+    {"canal": "som.nivel", "em": 2, "ate_s": 12, "minimo": -20},
+    {"canal": "som.vazamento_db", "em": 2, "ate_s": 12, "maximo": -60},
+    {"canal": "som.nivel", "em": 3, "ate_s": 12, "minimo": -50},
+    {"canal": "som.vazamento_db", "em": 3, "ate_s": 12, "maximo": -60},
+    {"canal": "som.nivel", "em": 4, "ate_s": 12, "minimo": -20},
+    {"canal": "som.vazamento_db", "em": 4, "ate_s": 12, "maximo": -60}
+  ]
+}

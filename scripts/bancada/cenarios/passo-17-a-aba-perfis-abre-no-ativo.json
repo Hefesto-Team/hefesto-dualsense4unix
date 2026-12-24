@@ -1,0 +1,30 @@
+{
+ "id": "passo-17-a-aba-perfis-abre-no-ativo",
+ "prova": ["roteiro-17", "aba.10-perfis"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "cli.roda", "valores": {"comando": "profile.create", "mais": ["Jogo de mentira", "--match-class", "steam_app_9912345"]}},
+  {"faz": "cli.roda", "valores": {"comando": "profile.create", "mais": ["Outro de mentira", "--match-class", "steam_app_9912346"]}},
+  {"faz": "cli.roda", "valores": {"comando": "profile.activate", "mais": ["Outro de mentira"]}},
+  {"canal": "ipc.perfil", "igual": "Outro de mentira", "ate_s": 10},
+  {"faz": "servico.reinicia"},
+  {"canal": "ipc.perfil", "igual": "Outro de mentira", "ate_s": 40},
+  {"faz": "tela.aba", "valores": {"pagina": "10-perfis"}, "por_s": 2},
+  {"canal": "tela.texto", "igual": "Perfis salvos", "ate_s": 10},
+  {"faz": "tela.aba", "valores": {"pagina": "06-navegacao"}},
+  {"faz": "lancamento.abre"},
+  {"canal": "ipc.perfil", "igual": "Jogo de mentira", "ate_s": 75},
+  {"faz": "tela.aba", "valores": {"pagina": "10-perfis"}, "por_s": 2},
+  {"faz": "tela.clica", "valores": {"gesto": "duplicar"}, "por_s": 1},
+  {"canal": "tela.resposta", "igual": "respondeu"},
+  {"canal": "perfil.arquivo", "igual": "jogo_de_mentira_copia.json.name=\"Jogo de mentira (cópia)\"", "ate_s": 5},
+  {"faz": "tela.aba", "valores": {"pagina": "06-navegacao"}},
+  {"faz": "tela.aba", "valores": {"pagina": "10-perfis"}, "por_s": 2},
+  {"faz": "tela.clica", "valores": {"gesto": "duplicar"}, "por_s": 1},
+  {"canal": "tela.resposta", "igual": "respondeu"},
+  {"canal": "perfil.arquivo", "igual": "jogo_de_mentira_copia_2.json.name=\"Jogo de mentira (cópia) 2\"", "ate_s": 5}
+ ]
+}

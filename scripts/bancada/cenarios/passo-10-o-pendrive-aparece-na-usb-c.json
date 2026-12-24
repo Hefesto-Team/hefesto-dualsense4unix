@@ -1,0 +1,20 @@
+{
+ "id": "passo-10-o-pendrive-aparece-na-usb-c",
+ "prova": ["roteiro-10", "tela.todas.bv-gravar-entrada", "aba.mapa-das-portas"],
+ "nivel": "simulado",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "O-APARELHO-NA-METADE-RAPIDA-DA-USB-C-APARECE-NA-ENTRADA-DELA-01",
+ "roteiro": [
+  {"faz": "tela.aba", "valores": {"pagina": "primeiros-passos"}},
+  {"faz": "entrada_usb_c.solta"},
+  {"faz": "tela.clica", "valores": {"texto": "Medir as entradas"}, "por_s": 2},
+  {"faz": "entrada_usb_c.liga", "valores": {"aparelho": "controle"}, "por_s": 1},
+  {"canal": "tela.texto", "igual": "Salvar e ir para a próxima", "ate_s": 20},
+  {"faz": "tela.clica", "valores": {"gesto": "bv-gravar-entrada"}, "por_s": 2},
+  {"canal": "tela.texto", "igual": "1 medida.", "ate_s": 10},
+  {"faz": "entrada_usb_c.liga", "valores": {"aparelho": "pendrive"}, "por_s": 3},
+  {"faz": "tela.aba", "valores": {"pagina": "mapa-das-portas"}, "por_s": 2},
+  {"canal": "tela.texto", "igual": "Armazenamento", "ate_s": 8},
+  {"canal": "tela.texto", "igual": "1 de 1 ocupadas", "ate_s": 8, "morde": true}
+ ]
+}

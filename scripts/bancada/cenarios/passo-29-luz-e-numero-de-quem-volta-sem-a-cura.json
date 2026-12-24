@@ -1,0 +1,20 @@
+{
+ "id": "passo-29-luz-e-numero-de-quem-volta-sem-a-cura",
+ "prova": ["roteiro-29", "maquina.volta_na_mesma_porta", "maquina.volta_noutra_porta"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "reproduz": "o lugar de quem saiu não espera por ele",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"ficha": "pads-virtuais", "o_que": "o assento guardado dura o prazo"}},
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"canal": "luz.jogador", "em": 1, "igual": 1, "ate_s": 10},
+  {"canal": "luz.jogador", "em": 2, "igual": 2, "ate_s": 10},
+  {"faz": "controle.sai", "em": 1},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 10},
+  {"canal": "luz.jogador", "em": 2, "igual": 1, "ausente": true, "ate_s": 5, "morde": true}
+ ]
+}

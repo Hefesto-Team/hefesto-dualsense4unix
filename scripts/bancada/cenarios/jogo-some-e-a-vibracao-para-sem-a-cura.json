@@ -1,0 +1,21 @@
+{
+ "id": "jogo-some-e-a-vibracao-para-sem-a-cura",
+ "prova": ["vibracao.rumble.passthrough"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "reproduz": "O-MOTOR-DO-JOGO-QUE-CAIU-SE-SOLTA-COM-A-STEAM-ABERTA-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py", "de": "if self._leitor_mortos >= _MORTO_POR_SEGUIDAS:", "para": "if self._leitor_mortos < 0:"}},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 10},
+  {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 200, "fraca": 200}},
+  {"canal": "vibracao", "em": 1, "minimo": 1},
+  {"faz": "jogo.some"},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "cross"}, "por_s": 0.2},
+  {"canal": "vibracao.parada", "em": 1, "minimo": 3, "ate_s": 15, "morde": true}
+ ]
+}

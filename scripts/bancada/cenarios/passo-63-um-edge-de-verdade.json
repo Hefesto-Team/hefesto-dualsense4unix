@@ -1,0 +1,18 @@
+{
+ "id": "passo-63-um-edge-de-verdade",
+ "prova": ["roteiro-63", "botao.fn_esquerdo", "botao.fn_direito", "botao.traseira_esquerda", "botao.traseira_direita"],
+ "nivel": "humano",
+ "porque": "o bit de cada peça no controle virtual vem de documento, não de captura: apertar as quatro peças num Edge de verdade, uma vez",
+ "mesa": [{"lugar": 1, "transporte": "cabo", "modelo": "edge"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "fn_esquerdo"}, "por_s": 0.2},
+  {"canal": "ipc.botao", "em": 1, "igual": "fn_esquerdo"},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "fn_direito"}, "por_s": 0.2},
+  {"canal": "ipc.botao", "em": 1, "igual": "fn_direito"},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "traseira_esquerda"}, "por_s": 0.2},
+  {"canal": "ipc.botao", "em": 1, "igual": "traseira_esquerda"},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "traseira_direita"}, "por_s": 0.2},
+  {"canal": "ipc.botao", "em": 1, "igual": "traseira_direita"}
+ ]
+}

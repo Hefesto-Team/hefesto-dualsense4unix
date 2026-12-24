@@ -1,0 +1,24 @@
+{
+ "id": "passo-30-a-haptica-do-jogo-chega-so-sem-a-cura",
+ "prova": ["roteiro-30", "vibracao.haptics_vcm", "evento.jogo.haptica"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "a vibração de uma extensão entra por cima da háptica do jogo",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py", "de": "            if (canais_do_fluxo(fluxo) or 0) >= CANAIS_DA_HAPTICA:\n", "para": "            if False:\n"}},
+  {"faz": "servico.reinicia"},
+  {"canal": "unidade.vidas", "minimo": 2, "ate_s": 20},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "tempo.passa", "por_s": 3},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 30},
+  {"faz": "perfil.grava", "valores": {"name": "Bancada", "leds": {"lightbar": [10, 20, 30], "modo": "personalizado"}, "rumble": {"modo": "extensao:bancada"}}},
+  {"faz": "ipc.pede", "valores": {"metodo": "profile.switch", "params": {"name": "Bancada"}}},
+  {"canal": "ipc.resposta", "igual": "respondeu"},
+  {"faz": "porta.pede", "em": 1, "valores": {"metodo": "vibracao.set", "params": {"forte": 200, "fraco": 200}}},
+  {"canal": "porta.resposta", "em": 1, "igual": "respondeu", "ate_s": 6},
+  {"faz": "haptica.do_jogo", "em": 1, "valores": {"s": 14}},
+  {"faz": "tempo.passa", "por_s": 4},
+  {"faz": "porta.pede", "em": 1, "valores": {"metodo": "vibracao.set", "params": {"forte": 200, "fraco": 200}}},
+  {"canal": "porta.resposta", "em": 1, "igual": "recusou -32011", "ate_s": 6, "morde": true}
+ ]
+}

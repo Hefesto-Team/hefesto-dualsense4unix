@@ -1,0 +1,28 @@
+{
+ "id": "jogo-cada-botao-no-seu-jogador-dualsense",
+ "prova": ["plataforma.slot_jogador", "roteiro-26"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
+  {"canal": "jogo.le", "minimo": 2, "ate_s": 10},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "cross"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 1, "igual": "cross"},
+  {"canal": "jogo.botao", "em": 2, "ausente": true, "ate_s": 0.5},
+  {"canal": "jogo.preso", "em": 1, "igual": 0},
+  {"faz": "controle.botao", "em": 2, "valores": {"botao": "cross"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 2, "igual": "cross"},
+  {"canal": "jogo.botao", "em": 1, "ausente": true, "ate_s": 0.5},
+  {"canal": "jogo.preso", "em": 2, "igual": 0},
+  {"faz": "jogo.vibra", "em": 2, "valores": {"forte": 200, "fraca": 200}},
+  {"canal": "vibracao", "em": 2, "minimo": 1},
+  {"canal": "vibracao", "em": 1, "minimo": 1, "ausente": true, "ate_s": 0.5}
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "id": "passo-03-o-compositor-de-verdade",
+ "prova": ["roteiro-3", "aba.08-conexoes"],
+ "nivel": "humano",
+ "porque": "a janela sem foco no compositor da área de trabalho: abrir o programa, clicar noutra janela e olhar o letreiro por dez segundos",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "tela.aba", "valores": {"pagina": "08-conexoes.html"}},
+  {"faz": "tela.sem_foco", "por_s": 10},
+  {"canal": "janela.andou_px", "minimo": 20, "ate_s": 1}
+ ]
+}

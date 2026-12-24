@@ -1,0 +1,20 @@
+{
+  "id": "som-do-jogo-em-51",
+  "prova": ["audio.alto_falante"],
+  "nivel": "kernel",
+  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+  "roteiro": [
+    {"faz": "som.escolhe", "em": 2},
+    {"canal": "som.saida_padrao", "ate_s": 12, "igual": "controle"},
+    {"faz": "som.toca", "em": 2, "valores": {"sinal": "tom", "s": 4}},
+    {"canal": "som.nivel", "em": 2, "ate_s": 12, "minimo": -10},
+    {"faz": "som.toca", "em": 1, "valores": {"sinal": "surround", "por": "jogo", "db": -14}},
+    {"faz": "som.toca", "em": 2, "valores": {"sinal": "surround", "por": "jogo", "db": -14}},
+    {"canal": "som.nivel", "em": 1, "ate_s": 12, "minimo": -30},
+    {"canal": "som.nivel", "em": 2, "ate_s": 12, "minimo": -30},
+    {"canal": "som.estalo", "em": 1, "ate_s": 12, "maximo": 0},
+    {"canal": "som.estalo", "em": 2, "ate_s": 12, "maximo": 0},
+    {"canal": "som.corte_ms", "em": 1, "ate_s": 12, "maximo": 0},
+    {"canal": "som.corte_ms", "em": 2, "ate_s": 12, "maximo": 0}
+  ]
+}

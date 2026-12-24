@@ -1,0 +1,24 @@
+{
+ "id": "passo-41-instala-com-os-quatro-na-mesa",
+ "prova": ["roteiro-41", "maquina.instala"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "cabo"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "maquina.instala", "por_s": 1800},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 30},
+  {"canal": "maquina.arquivos", "minimo": 100, "ate_s": 1},
+  {"canal": "ipc.controles", "igual": 4, "ate_s": 60},
+  {"canal": "luz.jogador", "em": 1, "minimo": 1, "ate_s": 20},
+  {"canal": "luz.jogador", "em": 2, "minimo": 1, "ate_s": 20},
+  {"canal": "luz.jogador", "em": 3, "minimo": 1, "ate_s": 20},
+  {"canal": "luz.jogador", "em": 4, "minimo": 1, "ate_s": 20},
+  {"canal": "mesa.numeros", "igual": [1, 2, 3, 4], "ate_s": 20},
+  {"canal": "mesa.cores", "igual": 4, "ate_s": 10},
+  {"faz": "mesa.guarda", "por_s": 60},
+  {"canal": "ipc.controles", "igual": 4, "ate_s": 2},
+  {"canal": "computador.mesmas_luzes", "igual": 4, "ate_s": 5},
+  {"canal": "unidade.nivel", "igual": "error", "ausente": true, "ate_s": 1},
+  {"canal": "unidade.vidas", "igual": 2, "ausente": true, "ate_s": 1},
+  {"canal": "luz.barra", "igual": "#000000", "ausente": true, "ate_s": 1}
+ ]
+}

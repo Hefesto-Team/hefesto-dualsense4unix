@@ -1,0 +1,19 @@
+{
+ "id": "passo-35-parear-aqui-num-clique-sem-a-cura",
+ "prova": ["roteiro-35", "tela.08-conexoes.parear-o-pedido"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "radio"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "reproduz": "O-CONTROLE-QUE-PEDE-PARA-PAREAR-APARECE-MESMO-JA-CONHECIDO-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py", "de": "        if not velhos or not ouvidos:\n", "para": "        if velhos or not ouvidos:\n"}},
+  {"faz": "radio.sobe"},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 4, "ate_s": 90},
+  {"faz": "tela.aba", "valores": {"pagina": "08-conexoes"}},
+  {"canal": "tela.texto", "igual": "Conexões", "ate_s": 10},
+  {"canal": "tela.texto", "igual": "Parear", "ausente": true, "ate_s": 5},
+  {"faz": "controle.sai", "em": 4},
+  {"faz": "radio.pede_para_parear", "em": 4, "valores": {"rssi": -48}},
+  {"canal": "tela.texto", "igual": "Parear", "ate_s": 20, "morde": true}
+ ]
+}

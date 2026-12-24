@@ -1,0 +1,19 @@
+{
+ "id": "passo-31-a-voz-do-escolhido-e-o-pc-calado",
+ "prova": ["roteiro-31", "audio.microfone.volume", "ipc.mic.canal.set"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 30},
+  {"faz": "som.fala", "em": 1, "valores": {"no": "canal"}},
+  {"canal": "microfone.fonte", "em": 1, "igual": [1], "ate_s": 20},
+  {"faz": "ipc.pede", "em": 1, "valores": {"metodo": "mic.canal.set", "params": {"ligado": true}}},
+  {"canal": "ipc.resposta", "em": 1, "igual": "respondeu"},
+  {"faz": "som.fala", "em": 1, "valores": {"no": "canal"}},
+  {"canal": "som.fonte_padrao", "igual": "controle", "ate_s": 12},
+  {"canal": "microfone.fonte", "em": 1, "igual": [1], "ate_s": 12},
+  {"canal": "microfone.nivel", "em": 1, "minimo": -30, "maximo": 3, "ate_s": 5},
+  {"canal": "microfone.no_pc", "em": 1, "maximo": -50, "ate_s": 5},
+  {"canal": "unidade.controles", "igual": 2}
+ ]
+}

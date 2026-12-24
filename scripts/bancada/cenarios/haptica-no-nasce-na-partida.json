@@ -1,0 +1,11 @@
+{
+ "id": "haptica-no-nasce-na-partida",
+ "prova": ["roteiro-12", "O-NO-DA-HAPTICA-NASCE-QUANDO-A-ESPERA-DA-PARTIDA-VENCE-01"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"canal": "haptica.nos", "minimo": 1, "ate_s": 20}
+ ]
+}

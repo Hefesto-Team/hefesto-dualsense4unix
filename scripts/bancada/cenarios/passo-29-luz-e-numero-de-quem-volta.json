@@ -1,0 +1,32 @@
+{
+ "id": "passo-29-luz-e-numero-de-quem-volta",
+ "prova": ["roteiro-29", "maquina.volta_noutra_porta"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"canal": "luz.jogador", "em": 1, "igual": 1, "ate_s": 10},
+  {"canal": "luz.jogador", "em": 2, "igual": 2, "ate_s": 10},
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "tempo.passa", "por_s": 4},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 10},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "luz.jogador", "em": 2, "igual": 2, "ate_s": 3},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 10},
+  {"canal": "ipc.jogador", "em": 2, "igual": 2, "ate_s": 5},
+  {"faz": "controle.sai", "em": 1},
+  {"faz": "tempo.passa", "por_s": 4},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 10},
+  {"faz": "controle.volta", "em": 1, "valores": {"porta": "outra"}},
+  {"canal": "luz.jogador", "em": 1, "igual": 1, "ate_s": 3},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 10},
+  {"canal": "ipc.jogador", "em": 1, "igual": 1, "ate_s": 5},
+  {"canal": "ipc.jogador", "em": 2, "igual": 2},
+  {"canal": "luz.jogador", "em": 1, "igual": 2, "ausente": true, "ate_s": 3},
+  {"canal": "luz.jogador", "em": 2, "igual": 1, "ausente": true, "ate_s": 0.5}
+ ]
+}

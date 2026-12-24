@@ -1,0 +1,17 @@
+{
+ "id": "servico-morre-e-volta",
+ "prova": ["maquina.servico_morre"],
+ "nivel": "kernel",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.estado", "igual": "active", "ate_s": 30},
+  {"canal": "unidade.vidas", "igual": 1, "ate_s": 2},
+  {"faz": "servico.morre"},
+  {"canal": "unidade.reinicios", "igual": 1, "ate_s": 15},
+  {"canal": "unidade.diario", "igual": "servico_pronto_avisado", "ate_s": 30},
+  {"canal": "unidade.vidas", "igual": 2, "ate_s": 2},
+  {"canal": "unidade.controles", "igual": 0, "ate_s": 5},
+  {"canal": "no.virtuais", "igual": 1, "ate_s": 5}
+ ]
+}

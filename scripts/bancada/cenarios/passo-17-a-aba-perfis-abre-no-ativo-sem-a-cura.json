@@ -1,0 +1,29 @@
+{
+ "id": "passo-17-a-aba-perfis-abre-no-ativo-sem-a-cura",
+ "prova": ["roteiro-17", "aba.10-perfis"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "A-ABA-PERFIS-ABRE-NO-ATIVO-E-O-ZERO-ESPERA-ASSENTAR-01",
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "cli.roda", "valores": {"comando": "profile.create", "mais": ["Jogo de mentira", "--match-class", "steam_app_9912345"]}},
+  {"faz": "cli.roda", "valores": {"comando": "profile.create", "mais": ["Outro de mentira", "--match-class", "steam_app_9912346"]}},
+  {"faz": "cli.roda", "valores": {"comando": "profile.activate", "mais": ["Outro de mentira"]}},
+  {"canal": "ipc.perfil", "igual": "Outro de mentira", "ate_s": 10},
+  {"faz": "servico.reinicia"},
+  {"canal": "ipc.perfil", "igual": "Outro de mentira", "ate_s": 40},
+  {"faz": "lancamento.abre"},
+  {"canal": "ipc.perfil", "igual": "Jogo de mentira", "ate_s": 75},
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py", "de": "def _a_aba_abriu() -> None:\n    global _ESCOLHIDO\n    _ESCOLHIDO = \"\"\n", "para": "def _a_aba_abriu() -> None:\n    return None\n"}},
+  {"faz": "tela.aba", "valores": {"pagina": "10-perfis"}, "por_s": 2},
+  {"faz": "tela.clica", "valores": {"gesto": "duplicar"}, "por_s": 1},
+  {"canal": "tela.resposta", "igual": "respondeu"},
+  {"canal": "perfil.arquivo", "igual": "jogo_de_mentira_copia.json.name=\"Jogo de mentira (cópia)\"", "ate_s": 5},
+  {"faz": "tela.aba", "valores": {"pagina": "06-navegacao"}},
+  {"faz": "tela.aba", "valores": {"pagina": "10-perfis"}, "por_s": 2},
+  {"faz": "tela.clica", "valores": {"gesto": "duplicar"}, "por_s": 1},
+  {"canal": "tela.resposta", "igual": "respondeu"},
+  {"canal": "perfil.arquivo", "igual": "jogo_de_mentira_copia_2.json.name=\"Jogo de mentira (cópia) 2\"", "ate_s": 5, "morde": true}
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "id": "passo-36-o-receptor-sai-e-volta",
+ "prova": ["roteiro-36", "O-RECEPTOR-QUE-VOLTA-DE-ENTRADA-CONTINUA-SENDO-LIDO-01"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "receptor.chega"},
+  {"canal": "receptor.nos", "igual": 2, "ate_s": 20},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 90},
+  {"faz": "tela.aba", "valores": {"pagina": "08-conexoes"}},
+  {"canal": "tela.texto", "igual": "Conexões", "ate_s": 10},
+  {"canal": "tela.texto", "igual": "Descobrir a faixa", "ate_s": 20},
+  {"canal": "receptor.lido", "igual": 2, "ate_s": 15},
+  {"faz": "receptor.sai", "por_s": 4},
+  {"canal": "receptor.nos", "igual": 0, "ate_s": 10},
+  {"faz": "receptor.chega"},
+  {"canal": "receptor.nos", "igual": 2, "ate_s": 10},
+  {"canal": "receptor.lido", "igual": 2, "ate_s": 15}
+ ]
+}

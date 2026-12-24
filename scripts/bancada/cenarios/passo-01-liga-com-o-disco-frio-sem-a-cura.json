@@ -1,0 +1,14 @@
+{
+ "id": "passo-01-liga-com-o-disco-frio-sem-a-cura",
+ "prova": ["maquina.liga_o_pc", "O-SERVICO-ARRANCA-COM-O-DISCO-FRIO-SEM-O-WATCHDOG-DERRUBAR-01"],
+ "nivel": "kernel",
+ "reproduz": "O-SERVICO-ARRANCA-COM-O-DISCO-FRIO-SEM-O-WATCHDOG-DERRUBAR-01",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"ficha": "laco-do-servico", "o_que": "cada fase da partida estende o prazo do systemd"}},
+  {"faz": "disco.esfria", "valores": {"produto": 44, "pacotes": 23}},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.estado", "igual": "activating", "ate_s": 5},
+  {"canal": "unidade.reinicios", "minimo": 1, "ausente": true, "ate_s": 60, "morde": true}
+ ]
+}
