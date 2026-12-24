@@ -18687,13 +18687,15 @@ def test_na_fila_o_pad_seguinte_so_nasce_depois_de_o_anterior_enumerar(
 
 
 @pytest.mark.parametrize("estacionar", [True, False], ids=["parada-comum", "reconectar"])
-def test_o_reconectar_desce_o_gadget_para_o_jogo_rever_o_pad(ensaio, estacionar):
+def test_o_reconectar_desce_o_gadget_para_o_jogo_rever_o_pad(ensaio, monkeypatch, estacionar):
     ensaio.enumerado = ("hidraw9", INTERFACE_DO_GADGET)
     ensaio.jogo_aberto = True
     pad = ensaio.pad()
     assert pad.start()
     assert ensaio.esperar(lambda: pad.is_bound)
 
+    perguntas: list[int] = []
+    monkeypatch.setattr(ensaio.ug, "JOGO_ABERTO", lambda: perguntas.append(1) or True)
     ensaio.ug.parar_fora_do_tique(pad, estacionar=estacionar)
 
     assert "_descer_com_o_jogo_aberto" not in pad.__dict__
@@ -18703,7 +18705,7 @@ def test_o_reconectar_desce_o_gadget_para_o_jogo_rever_o_pad(ensaio, estacionar)
     else:
         assert ensaio.esperar(lambda: ensaio.clientes[0].desmontados == ["hefesto-pad-0"]), (
             f"{O_RECONECTAR_RECRIA_NA_ORDEM}: o gadget ficou estacionado e o jogo não revê o pad")
-        assert ensaio.ug._GADGETS_ESTACIONADOS.quantos() == 0
+        assert ensaio.ug._GADGETS_ESTACIONADOS.quantos() == 0 and perguntas == []
     de_volta = ensaio.pad()
     try:
         assert de_volta.start()

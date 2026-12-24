@@ -827,6 +827,13 @@
    "de": "_O_KERNEL_SOLTA_EM_S = 3.0",
    "para": "_O_KERNEL_SOLTA_EM_S = 1.0",
    "antigos": []
+  },
+  {
+   "o_que": "o pad que desce de vez procura jogo aberto antes de descer",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        if de_vez or not JOGO_ABERTO():\n",
+   "para": "        if not JOGO_ABERTO() or de_vez:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

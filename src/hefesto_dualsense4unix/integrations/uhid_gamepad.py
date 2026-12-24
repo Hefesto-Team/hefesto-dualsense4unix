@@ -3626,10 +3626,7 @@ def _soltar_o_gadget(pad: UhidDualSense, adiar: bool = False) -> bool:
         os.write(gadget.fd, _report_neutro(pad))
 
     def fica() -> bool:
-        if not JOGO_ABERTO():
-            return False
-        if de_vez:
-            logger.info("pad_usb_desce_para_o_jogo_rever", gadget=gadget.gadget, player=lugar)
+        if de_vez or not JOGO_ABERTO():
             return False
         _GADGETS_ESTACIONADOS.estacionar(identidade, gadget, lugar)
         logger.info("pad_usb_espera_o_jogo_fechar", gadget=gadget.gadget, player=lugar)
