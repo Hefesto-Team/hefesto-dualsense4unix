@@ -122,11 +122,32 @@
       "de": "    versao = _gerar().versao\n",
       "para": "    from gerar import versao\n",
       "antigos": []
+    },
+    {
+      "o_que": "o título que o buscador lê cabe em 70 letras",
+      "arquivo": "scripts/github/montar_pagina.py",
+      "de": "TETO_DO_TITULO:\n            return completo",
+      "para": "9999:\n            return completo",
+      "antigos": []
+    },
+    {
+      "o_que": "cada página da documentação leva a trilha dela aos buscadores",
+      "arquivo": "scripts/github/montar_pagina.py",
+      "de": "degraus.append((titulo, caminho_da_pagina(nome)))",
+      "para": "degraus.append((titulo, \"\"))",
+      "antigos": []
+    },
+    {
+      "o_que": "o aviso aos buscadores aponta para a chave que o site publica",
+      "arquivo": "scripts/github/montar_pagina.py",
+      "de": "f\"{site}{chave}.txt\"",
+      "para": "f\"{site}chave.txt\"",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 62400,
-    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306."
+    "valor": 63300,
+    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297."
   }
 }

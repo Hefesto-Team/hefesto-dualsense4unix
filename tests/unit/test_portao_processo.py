@@ -1021,6 +1021,10 @@ def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de
         assert re.search(r'<meta name="description" content="[^"*`]{12,}">', texto), pagina
         assert f'<meta property="og:url" content="{endereco}{caminho}">' in texto, pagina
     assert mapa.count("<loc>") == len(list(site.rglob("index.html"))) == len(wiki)
+    titulos = [t for p in site.rglob("index.html") for t in re.findall(r"<title>(.*?)</title>", p.read_text(encoding="utf-8"))]
+    assert max(map(len, titulos)) <= mp.TETO_DO_TITULO and len(set(titulos)) == len(titulos) == len(wiki)
+    assert set(mp.TITULO_NA_BUSCA) <= set(wiki)
+    assert len(mp.titulo_na_busca("Nova", "palavra " * 20, "Hefesto")) <= mp.TETO_DO_TITULO
     inicio = (site / "index.html").read_text(encoding="utf-8")
     import json
 
@@ -1028,6 +1032,12 @@ def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de
     assert dados["@type"] == "SoftwareApplication" and dados["operatingSystem"] == "Linux"
     assert dados["softwareVersion"] == re.search(r'^version = "(.+)"', (RAIZ / "pyproject.toml").read_text(
         encoding="utf-8"), re.M).group(1)
+    trilha = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', (
+        site / "wiki/Usar-abas/index.html").read_text(encoding="utf-8")).group(1))
+    assert [d["item"] for d in trilha["itemListElement"]] == [endereco + c for c in ("", "wiki/Home/", "wiki/Usar-abas/")]
+    aviso = json.loads((site / "indexnow.json").read_text(encoding="utf-8"))
+    assert (site / aviso["keyLocation"].removeprefix(endereco)).read_text(encoding="utf-8") == aviso["key"]
+    assert aviso["urlList"] == re.findall(r"<loc>(.*?)</loc>", mapa)
     for marca in ('og:image" content="', 'twitter:card" content="summary_large_image', 'rel="icon"'):
         assert marca in inicio, marca
     assert mp.imagens_pesadas(site) == [] and mp.links_quebrados(site) == []

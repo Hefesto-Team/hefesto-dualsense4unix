@@ -17,7 +17,7 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 from markdown_it import MarkdownIt
 
@@ -38,6 +38,31 @@ FOTO_SOCIAL = "docs/usage/assets/aba-01-jogar.png"
 ICONE = "assets/appimage/Hefesto-Dualsense4Unix.png"
 SEM_PAGINA = {"_Sidebar", "_Footer"}
 NO_INDICE = "Leia-me"
+INICIO_DA_WIKI = "Home"
+NOME_CURTO = "Hefesto"
+TETO_DO_TITULO = 70
+TITULO_NA_BUSCA = {
+    NO_INDICE: "Controle PS5 (DualSense) no Linux",
+    INICIO_DA_WIKI: "Documentação",
+    "Guia-de-uso": "Guia de uso do controle PS5 no Linux",
+    "Mapa-dos-controles": "O que cada controle faz no Linux: DualSense e outros",
+    "Usar-abas": "As abas do Hefesto: gatilhos, luz e vibração do DualSense",
+    "Usar-bluetooth": "Controle PS5 (DualSense) por Bluetooth no Linux",
+    "Usar-emuladores-pelo-dsu": "DualSense nos emuladores: toque e movimento por DSU",
+    "Usar-instalacao": "Instalar o Hefesto: controle PS5 (DualSense) no Linux",
+    "Usar-jogos-e-mascaras": "Que modo usar em cada jogo com o controle PS5 no Linux",
+    "Usar-modos": "DualSense ou Xbox: como o jogo vê o controle no Linux",
+    "Usar-mods-por-udp": "Mods do aplicativo de terceiro (protocolo UDP dos mods) no Linux",
+    "Usar-troubleshooting": "Controle PS5 não funciona no Linux: soluções",
+    "Protocolo-driver-hid-nintendo": "Driver hid-nintendo: Pro Controller e 8BitDo no Linux",
+    "Protocolo-driver-hid-playstation": "Driver hid-playstation: o DualSense no kernel Linux",
+    "Protocolo-dualsense-referencia-canonica": "Protocolo do DualSense: a referência canônica",
+    "Protocolo-externos-referencia-canonica": "Protocolo do Pro Controller e do 8BitDo",
+    "Protocolo-o-protocolo-dsu": "Protocolo DSU (cemuhook) do Hefesto",
+    "Protocolo-trigger-modes": "Modos de gatilho do DualSense: nome e valor no fio",
+    "Protocolo-udp-schema": "Protocolo UDP: o protocolo UDP dos mods e o dialeto do Hefesto",
+    "Protocolo-usb3-e-o-radio": "Por que o USB 3.0 atrapalha o rádio de 2,4 GHz",
+}
 CABECA = """<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -218,6 +243,14 @@ def titulo_e_descricao(markdown: str) -> tuple[str, str]:
     return titulo, titulo
 
 
+def titulo_na_busca(nome: str, da_pagina: str, produto: str) -> str:
+    titulo = TITULO_NA_BUSCA.get(nome, da_pagina)
+    for marca in (produto, NOME_CURTO):
+        if len(completo := f"{titulo} · {marca}") <= TETO_DO_TITULO:
+            return completo
+    return titulo if len(titulo) <= TETO_DO_TITULO else titulo[:TETO_DO_TITULO - 1].rsplit(" ", 1)[0] + "…"
+
+
 def _de_fora(alvo: str) -> bool:
     return bool(re.match(r"[a-z][a-z0-9+.-]*:|//|#", alvo))
 
@@ -275,6 +308,27 @@ def dados_do_programa(raiz: Path, site: str) -> dict[str, object]:
     if pessoas:
         dados["author"] = pessoas
     return dados
+
+
+def dados_da_trilha(site: str, nome: str, titulo: str) -> dict[str, object]:
+    degraus = [(NOME_CURTO, ""), (TITULO_NA_BUSCA[INICIO_DA_WIKI], caminho_da_pagina(INICIO_DA_WIKI))]
+    if nome != INICIO_DA_WIKI:
+        degraus.append((titulo, caminho_da_pagina(nome)))
+    return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i, "name": n, "item": site + c} for i, (n, c) in enumerate(degraus, 1)]}
+
+
+def _json_ld(dados: dict[str, object]) -> str:
+    return ('\n<script type="application/ld+json">' + json.dumps(dados, ensure_ascii=False).replace("</", "<\\/")
+            + "</script>")
+
+
+def aviso_do_indexnow(saida: Path, site: str, caminhos: list[str]) -> None:
+    chave = hashlib.sha256(site.encode()).hexdigest()[:32]
+    (saida / f"{chave}.txt").write_text(chave, encoding="utf-8")
+    (saida / "indexnow.json").write_text(json.dumps({
+        "host": urlsplit(site).hostname, "key": chave, "keyLocation": f"{site}{chave}.txt",
+        "urlList": [site + c for c in caminhos]}), encoding="utf-8")
 
 
 def _md() -> MarkdownIt:
@@ -447,12 +501,10 @@ def montar(raiz: Path, saida: Path, google: str = "", wiki_pronta: Path | None =
     verificacao = ""
     if google.strip() and not google.strip().endswith(".html"):
         verificacao = f'\n<meta name="google-site-verification" content="{html.escape(google.strip(), quote=True)}">'
-    dados = ('\n<script type="application/ld+json">' + json.dumps(dados_do_programa(raiz, site), ensure_ascii=False)
-             .replace("</", "<\\/") + "</script>")
     corpo = _trocar_links(md.render(markdown), do_leiame)
     (saida / "index.html").write_text(
-        _cabeca(titulo=titulo, descricao=descricao, site=site, caminho="", base="", apoiar=apoiar,
-                google=verificacao, dados=dados)
+        _cabeca(titulo=titulo_na_busca(NO_INDICE, titulo, titulo), descricao=descricao, site=site, caminho="", base="",
+                apoiar=apoiar, google=verificacao, dados=_json_ld(dados_do_programa(raiz, site)))
         + corpo + secao_de_apoio(formas) + PE.format(repo=REPO), encoding="utf-8")
     caminhos = [""]
     titulo_do = _gerar().titulo_do
@@ -464,12 +516,14 @@ def montar(raiz: Path, saida: Path, google: str = "", wiki_pronta: Path | None =
         pagina = saida / caminho_da_pagina(nome) / "index.html"
         pagina.parent.mkdir(parents=True, exist_ok=True)
         pagina.write_text(
-            _cabeca(titulo=f"{nome_da_pagina} · {titulo}", descricao=_descricao(raiz, texto, nome_da_pagina),
-                    site=site, caminho=caminho_da_pagina(nome), base="../../", apoiar="")
+            _cabeca(titulo=titulo_na_busca(nome, nome_da_pagina, titulo),
+                    descricao=_descricao(raiz, texto, nome_da_pagina), site=site, caminho=caminho_da_pagina(nome),
+                    base="../../", apoiar="", dados=_json_ld(dados_da_trilha(site, nome, nome_da_pagina)))
             + _trocar_links(md.render(texto), da_wiki) + PE.format(repo=REPO), encoding="utf-8")
         caminhos.append(caminho_da_pagina(nome))
     (saida / "sitemap.xml").write_text(mapa_do_site(site, caminhos, _data_do_commit(raiz)), encoding="utf-8")
     (saida / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n", encoding="utf-8")
+    aviso_do_indexnow(saida, site, caminhos)
     arquivo_do_google(saida, google)
     return links_quebrados(saida) + [f"imagem acima de {TETO_DA_IMAGEM // 1024} KB: {i}" for i in imagens_pesadas(saida)]
 
