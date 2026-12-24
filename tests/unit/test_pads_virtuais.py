@@ -3163,6 +3163,17 @@ def test_o_pad_seguinte_espera_o_kernel_tirar_os_nos_do_gadget(
     assert not ensaio.ug._A_SAIR_DO_KERNEL
 
 
+def test_a_espera_pelo_broker_e_pelo_kernel_cabe_no_teto_de_quem_chama(monkeypatch, tmp_path):
+    monkeypatch.setattr(uhid, "_A_SAIR_DO_KERNEL", {(str(tmp_path), tmp_path.stat().st_ino)})
+    monkeypatch.setattr(
+        uhid._DESCIDA_AO_BROKER, "esperar_quem_desce", lambda _segundos: time.sleep(0.2) or True
+    )
+    antes = time.monotonic()
+    assert uhid.esperar_os_nos_que_saem(0.4)
+    assert time.monotonic() - antes < 1.5
+    assert not uhid._A_SAIR_DO_KERNEL
+
+
 @pytest.mark.parametrize("quem", ["gadget_na_fila", "pedido_no_broker"])
 def test_o_pad_seguinte_espera_o_gadget_que_ainda_vai_descer(quem):
     fila, pedido = uhid._DescidaAoBroker(), object()

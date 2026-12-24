@@ -3576,9 +3576,9 @@ def _segue_no_kernel(aparelho: str, no: int) -> bool:
         return False
 
 
-def _esperar_o_kernel_soltar() -> None:
+def _esperar_o_kernel_soltar(teto: float) -> None:
     a_sair = set(_A_SAIR_DO_KERNEL)
-    fim = time.monotonic() + _O_KERNEL_SOLTA_EM_S
+    fim = min(teto, time.monotonic() + _O_KERNEL_SOLTA_EM_S)
     while ficam := sorted(vez[0] for vez in a_sair if _segue_no_kernel(*vez)):
         if time.monotonic() >= fim:
             logger.warning("pad_nasce_com_o_no_velho_no_kernel", nos=ficam)
@@ -3588,8 +3588,9 @@ def _esperar_o_kernel_soltar() -> None:
 
 
 def esperar_os_nos_que_saem(segundos: float = _DESCIDA_ESPERA_S) -> bool:
+    teto = time.monotonic() + segundos
     if _DESCIDA_AO_BROKER.esperar_quem_desce(segundos):
-        _esperar_o_kernel_soltar()
+        _esperar_o_kernel_soltar(teto)
         return True
     logger.warning("pad_nasce_com_o_no_velho_descendo", segundos=segundos)
     return False
