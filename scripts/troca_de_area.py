@@ -23,6 +23,8 @@ RODADOR = "bash scripts/rodar-a-suite.sh"
 VEZ = "docs/process/ferramentas-da-leva/vez-do-pytest.sh"
 NA_VAGA = "TROCA_NA_VAGA"
 VERMELHO = re.compile(r"^(?:FAILED|ERROR) (tests/[^\s:]+)", re.M)
+TESTE_VERMELHO = re.compile(r"^(?:FAILED|ERROR) (tests/.+?)(?: - .*)?$", re.M)
+INSTAVEL = re.compile(r"^INSTÁVEL, passou na segunda vez: (.+)$", re.M)
 
 
 def arquivo_da_area(area: str) -> str:
@@ -117,13 +119,48 @@ def copiar(raiz: Path, destino: Path, fora: str = "") -> None:
         (destino / ".venv").symlink_to(raiz / ".venv")
 
 
-def rodar(copia: Path, arquivos: list[str], rodador: str, python: str) -> tuple[int, set[str]]:
+def correr(copia: Path, arquivos: list[str], rodador: str, python: str) -> tuple[int, str]:
     feito = subprocess.run(
         [*shlex.split(rodador), *arquivos], cwd=copia, capture_output=True, text=True, check=False,
         env={**os.environ, "HEFESTO_PY": python, "PYTHONPATH": str(copia / "src"),
              "PYTHONDONTWRITEBYTECODE": "1"},
     )
-    return feito.returncode, set(VERMELHO.findall(feito.stdout + feito.stderr))
+    return feito.returncode, feito.stdout + feito.stderr
+
+
+def rodar(copia: Path, arquivos: list[str], rodador: str, python: str) -> tuple[int, set[str]]:
+    codigo, dito = correr(copia, arquivos, rodador, python)
+    return codigo, set(VERMELHO.findall(dito))
+
+
+def vermelhos_com_o_erro(dito: str) -> dict[str, str]:
+    logs = [Path(nome) for nome in re.findall(r"^FALHA (\S+)$", dito, re.M)]
+    texto = "\n".join([dito, *(a.read_text(encoding="utf-8", errors="replace") for a in logs if a.is_file())])
+    partes = re.split(r"^_+ (?:ERROR (?:at \w+ of|collecting) )?([^_\s].*?) _+$", texto, flags=re.M)
+    erros = {titulo: re.search(r"^E +(\S.*)$", corpo, re.M)
+             for titulo, corpo in zip(partes[1::2], partes[2::2], strict=True)}
+    achados: dict[str, str] = {}
+    for nome in TESTE_VERMELHO.findall(dito):
+        erro = erros.get(nome.partition("::")[2].replace("::", ".") or nome)
+        achados[nome] = erro[1][:300] if erro else "sem linha de erro no log"
+    return achados
+
+
+def base_verde(copia: Path, arquivos: list[str], rodador: str, python: str) -> tuple[bool, list[str]]:
+    instaveis: list[str] = []
+    for volta in ("sem arrancar nada já reprova", "a segunda volta da base também reprova"):
+        codigo, dito = correr(copia, arquivos, rodador, python)
+        instaveis += INSTAVEL.findall(dito)
+        if codigo == 0:
+            return True, instaveis
+        vermelhos = vermelhos_com_o_erro(dito)
+        print(f"troca: {volta} (rc {codigo}):")
+        for nome, erro in vermelhos.items():
+            print(f"  {nome}: {erro}")
+        if not vermelhos:
+            print("\n".join(f"  {linha[:300]}" for linha in dito.strip().splitlines()[-8:]))
+        instaveis += vermelhos or [f"a base, sem nome de teste (rc {codigo})"]
+    return False, []
 
 
 def md5(raiz: Path, arquivos: list[str]) -> str:
@@ -156,9 +193,8 @@ def provar(raiz: Path, area: str, rodador: str, python: str, so: int | None) -> 
     copia = Path(tempfile.mkdtemp(prefix="troca-", dir=base if base.startswith("/tmp") else "/tmp"))
     try:
         copiar(raiz, copia, fora=f"{MORDIDAS}/{area}.json")
-        codigo, vermelhos = rodar(copia, [novo, *antigos], rodador, python)
-        if codigo != 0:
-            print(f"troca: sem arrancar nada já reprova: {', '.join(sorted(vermelhos)) or codigo}")
+        verde, instaveis = base_verde(copia, [novo, *antigos], rodador, python)
+        if not verde:
             return 1
         for numero, mordida in enumerate(mordidas):
             if so is not None and numero != so:
@@ -198,6 +234,8 @@ def provar(raiz: Path, area: str, rodador: str, python: str, so: int | None) -> 
     teto = int(ficha.get("teto_de_letras", {}).get("valor", TETO_DE_LETRAS))
     if letras > teto:
         print(f"ACIMA DO TETO {novo}: {letras} letras, teto {teto}")
+    for nome in dict.fromkeys(instaveis):
+        print(f"instável: {nome} (caiu na base e passou na segunda volta)")
     igual = md5(raiz, alvos) == antes
     print(f"---- {area}: {len(mordidas)} mordidas, {ruins} ruins, {len(descobertos)} antigos sem "
           f"mordida, {letras} letras; o md5 da árvore {'é o mesmo' if igual else 'MUDOU'}")

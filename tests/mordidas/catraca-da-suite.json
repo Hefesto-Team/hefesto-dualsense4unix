@@ -135,6 +135,27 @@
    "de": "    pedida = os.environ.pop(NA_VAGA, \"\")\n",
    "para": "    pedida = os.environ.get(NA_VAGA, \"\")\n",
    "antigos": []
+  },
+  {
+   "o_que": "a base vermelha da prova de mordida ganha uma segunda volta antes da recusa",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "for volta in (\"sem arrancar nada já reprova\", \"a segunda volta da base também reprova\"):",
+   "para": "for volta in (\"sem arrancar nada já reprova\",):",
+   "antigos": []
+  },
+  {
+   "o_que": "a base vermelha diz o nome do teste e a linha do erro",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "            print(f\"  {nome}: {erro}\")\n",
+   "para": "            continue\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o teste instável da base sai na lista do fim",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "        print(f\"instável: {nome} (caiu na base e passou na segunda volta)\")\n",
+   "para": "        continue\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -144,7 +165,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 63300,
-  "porque": "23/12/2026: o teto trava no piso medido, 62 516 letras; desde o teto padrão de 60 000, sob o qual a área nasceu em f5fbedfa8a com 55 testes e 39 075 letras, entraram 29 testes e saíram 3, cada um com o nome em sairam da mordida que morde no lugar dele, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele; 24/12/2026: sobe a 63 300 com o teste do vizinho que só procura o jogo"
+  "valor": 63490,
+  "porque": "23/12/2026: o teto trava no piso medido, 62 516 letras; desde o teto padrão de 60 000, sob o qual a área nasceu em f5fbedfa8a com 55 testes e 39 075 letras, entraram 29 testes e saíram 3, cada um com o nome em sairam da mordida que morde no lugar dele, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele; 24/12/2026: sobe para 63 490 com a régua da base vermelha que diz o teste e ganha uma segunda volta, 984 letras, coberta pelas mordidas 12 a 14"
  }
 }

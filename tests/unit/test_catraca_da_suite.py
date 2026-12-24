@@ -201,6 +201,27 @@ def test_a_troca_recusa_o_antigo_da_ficha_que_o_mapa_poe_noutra_area(tmp_path):
     _recusa(raiz, "FORA DA ÁREA tests/unit/test_velho_c.py")
 
 
+BALANCA = """import sys
+from pathlib import Path
+voltas = Path("voltas")
+voltas.write_text((voltas.read_text() if voltas.exists() else "") + "x")
+if len(voltas.read_text()) <= CAI:
+    log = Path("lote.log").resolve()
+    log.write_text("___ test_b[a b] ___\\n_ _ _ _\\nE   ValueError: tremeu\\n")
+    print(f"FALHA {log}\\nFAILED tests/unit/test_radio.py::test_b[a b] - Val...")
+    sys.exit(1)
+"""
+
+
+@pytest.mark.parametrize("cai, rc", [(1, 0), (2, 1)])
+def test_a_base_vermelha_diz_o_teste_e_o_erro_e_ganha_uma_segunda_volta(tmp_path, cai, rc):
+    raiz = _arvore_de_mentira(tmp_path, novo="cura_a\ncura_b", mordidas=[_m("a"), _m("b")])
+    _escreve(raiz, {"ferramenta/rodar.py": BALANCA.replace("CAI", str(cai)) + RODADOR_DE_MENTIRA})
+    feito, nome = _provar(raiz), "tests/unit/test_radio.py::test_b[a b]"
+    assert (feito.returncode, feito.stdout.count(f"  {nome}: ValueError: tremeu")) == (rc, cai)
+    assert (f"instável: {nome}" in feito.stdout.split("ok     #1")[-1]) is (cai == 1)
+
+
 def test_a_guarda_do_gi_fixa_o_gtk_3_quando_o_gi_ja_chegou_sem_o_gtk():
     pytest.importorskip("gi")
     roteiro = (
