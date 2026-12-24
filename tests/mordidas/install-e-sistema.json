@@ -330,14 +330,20 @@
    "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
    "de": "        estado = _estado_da_peca(peca, versoes, escolha, ja)\n",
    "para": "        estado = _estado_da_peca(peca, versoes, escolha, ja)\n        _sem_reinstalar(peca, versoes)\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_install_e_sistema.py::test_a_pergunta_da_reinstalacao_so_vai_a_peca_em_dia"
+   ]
   },
   {
    "o_que": "a conferência não guarda o motivo que nenhuma tela lê",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
    "de": "            \"gesto\": versoes.gesto, \"inicia_por\"",
    "para": "            \"motivo\": \"\", \"gesto\": versoes.gesto, \"inicia_por\"",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_install_e_sistema.py::test_a_tela_le_reinstala_e_motivo_e_o_motor_distingue_pela_conferencia"
+   ]
   },
   {
    "o_que": "a peça que se atualiza por outro gesto não se reinstala",
