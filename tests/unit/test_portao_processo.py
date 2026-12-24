@@ -1566,3 +1566,64 @@ def test_o_conserto_do_commit_por_caminho_chega_aos_dois_indices(tmp_path: Path,
     conferir.no_indice(["a.py"])
     conferir.no_indice([])
     assert len(chamadas) == 1
+
+
+creditos = _carregar("ci/creditos")
+configurar = _carregar("github/aplicar")
+
+
+def test_o_credito_lista_gente_por_ordem_alfabetica_sem_robo_sem_endereco_e_sem_quem_ja_esta_no_leiame():
+    def pr(numero, nome, tipo="User", entrou="2026-12-20T10:00:00Z"):
+        return {"number": numero, "merged_at": entrou, "user": {"login": nome, "type": tipo, "email": "a@b.cc"}}
+
+    prs = [pr(9, "zeta"), pr(7, "Ana"), pr(3, "zeta"), pr(4, "dependabot[bot]", "Bot"), pr(5, "hefesto-conserto[bot]"),
+           pr(6, "fechado", entrou=None), pr(8, "DaCasa"), pr(2, "antiga", entrou="2026-11-01T00:00:00Z")]
+    gente = creditos.humanos(prs, fora={"dacasa"})
+    assert list(gente) == ["Ana", "antiga", "zeta"] and gente["zeta"] == [3, 9]
+    assert list(creditos.humanos(prs, "2026-12-01T00:00:00Z", fora={"dacasa"})) == ["Ana", "zeta"]
+    assert list(creditos.humanos(prs, '{"message":"Not Found"}', fora={"dacasa"})) == ["Ana", "antiga", "zeta"]
+    falas = robo.as_falas()
+    texto = creditos.o_arquivo("dono/projeto", gente, falas)
+    assert "- [zeta](https://github.com/zeta): [#3](https://github.com/dono/projeto/pull/3), [#9](" in texto
+    assert "@" not in texto and "bot" not in texto and "DaCasa" not in texto
+    assert creditos.as_notas("dono/projeto", {}, falas) == ""
+    assert falas["robo.creditos-na-versao"] in creditos.as_notas("dono/projeto", gente, falas)
+    assert (RAIZ / creditos.ARQUIVO).read_text(encoding="utf-8").startswith(f"# {falas['robo.creditos-titulo']}\n")
+    assert creditos.ARQUIVO in robo.GERADOS and creditos.ARQUIVO in (RAIZ / "README.md").read_text(encoding="utf-8")
+
+
+class _GitHubDeMentira:
+    def __init__(self):
+        self.escritas = []
+
+    def ler(self, caminho, aceita=(200,)):
+        return 200, {"default_branch": "dev", "allow_squash_merge": True, "login": "ninguém"}
+
+    def escrever(self, metodo, caminho, corpo=None):
+        self.escritas.append((metodo, caminho))
+
+
+def test_a_configuracao_do_github_so_mostra_por_padrao_e_exigencia_nova_so_entra_pela_etapa_pedida():
+    dados = configurar.carregar(RAIZ / ".github/repositorio.yml")
+    do_dev = "O que entra no dev passa pelos checks e pela revisão"
+    regra = {r["nome"]: r for r in dados["rulesets"]}
+    assert regra[do_dev]["checks"] == ["Conserta o que pesa e informa o resto"] and "fila" not in regra[do_dev]
+    assert all("excecao_do_aplicativo" not in r for r in dados["rulesets"])
+    com = {r["nome"]: r for r in configurar.com_as_etapas(dados, ["fila-de-merge"])["rulesets"]}
+    assert regra[do_dev]["checks"] == ["Conserta o que pesa e informa o resto"]
+    assert com[do_dev]["checks"] == ["Pronto para entrar"]
+    corpo = {r["type"]: r.get("parameters") for r in configurar.corpo_do_ruleset(com[do_dev])["rules"]}
+    assert corpo["merge_queue"]["merge_method"] == "SQUASH" and corpo["pull_request"]["allowed_merge_methods"] == ["squash"]
+    assert corpo["pull_request"]["required_approving_review_count"] == 1 and corpo["pull_request"]["require_last_push_approval"]
+    assinada = {r["nome"]: r for r in configurar.com_as_etapas(dados, ["assinatura-pelo-aplicativo"])["rulesets"]}
+    passe = configurar.corpo_do_ruleset(assinada["A história do dev vem assinada"], 77)["bypass_actors"]
+    assert passe == [{"actor_id": 77, "actor_type": "Integration", "bypass_mode": "pull_request"}]
+    assert configurar.corpo_do_ruleset(regra["A história do dev vem assinada"])["bypass_actors"] == []
+    with pytest.raises(SystemExit):
+        configurar.com_as_etapas(dados, ["etapa-que-não-existe"])
+    assert dados["ações"] == {"permissao_do_fluxo": "leitura", "fluxo_aprova_pr": False, "aprovacao_de_fork": "todos_de_fora"}
+    mentira = _GitHubDeMentira()
+    assert configurar.principal(["--repo", "Hefesto-Team/x", "--so", "configuração", "--detalhe", os.devnull], gh=mentira) == 1
+    assert mentira.escritas == []
+    assert configurar.principal(["--repo", "Hefesto-Team/x", "--so", "configuração", "--valer", "--detalhe", os.devnull],
+                                gh=mentira) == 2 and mentira.escritas == []

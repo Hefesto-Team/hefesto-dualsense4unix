@@ -51,8 +51,11 @@ REGRAS_DE_RULESET = {
     "assinatura": "required_signatures",
     "revisão": "pull_request",
     "checks": "required_status_checks",
+    "fila": "merge_queue",
 }
-CHAVES_DO_RULESET = ("nome", "ramos", "tags", "excecao")
+CHAVES_DO_RULESET = ("nome", "ramos", "tags", "excecao", "excecao_do_aplicativo")
+METODOS_DE_MESCLA = ("merge", "squash", "rebase")
+FILA_PADRAO = {"espera_do_check_min": 60, "juntos": 5}
 PAPEIS_DA_EXCECAO = {
     "administradores": (PAPEL_ADMIN,),
     "mantenedores": (PAPEL_ADMIN, PAPEL_MANTENEDOR),
@@ -61,6 +64,7 @@ EXCECOES = tuple(PAPEIS_DA_EXCECAO)
 MESCLAGEM = {
     "merge_commit": "allow_merge_commit",
     "squash": "allow_squash_merge",
+    "auto_merge": "allow_auto_merge",
     "rebase": "allow_rebase_merge",
     "apagar_ramo": "delete_branch_on_merge",
     "atualizar_ramo": "allow_update_branch",
@@ -82,7 +86,7 @@ GRUPOS = (
     "rotulos", "milestones", "tipos_de_issue", "ambientes", "discussoes", "projetos",
     "rulesets", "comunidade",
 )
-DADOS_SEM_APLICADOR = ("versão", "de_fora", "release")
+DADOS_SEM_APLICADOR = ("versão", "de_fora", "release", "etapas")
 DE_FORA_OBRIGATORIAS = ("lfs", "merge_queue", "codespaces")
 
 
@@ -164,6 +168,7 @@ def validar(dados: Any) -> list[str]:
         ("projetos", _validar_projetos),
         ("comunidade", _validar_comunidade),
         ("de_fora", _validar_de_fora),
+        ("etapas", _validar_etapas),
         ("release", _validar_release),
     ):
         if grupo in dados:
@@ -294,6 +299,16 @@ def _validar_ruleset(r: Any) -> list[str]:
         n = r["revisão"].get("aprovacoes") if isinstance(r["revisão"], dict) else None
         if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= 10:
             erros.append(f"ruleset «{nome}».revisão.aprovacoes: inteiro de 1 a 10")
+        metodos = r["revisão"].get("metodos") if isinstance(r["revisão"], dict) else None
+        if metodos is not None and (not isinstance(metodos, list) or not metodos
+                                    or any(m not in METODOS_DE_MESCLA for m in metodos)):
+            erros.append(f"ruleset «{nome}».revisão.metodos: lista entre {METODOS_DE_MESCLA}")
+    if "fila" in r:
+        fila = r["fila"]
+        if tags is not None or not isinstance(fila, dict) or fila.get("metodo") not in METODOS_DE_MESCLA:
+            erros.append(f"ruleset «{nome}».fila: só em ramo, com `metodo` entre {METODOS_DE_MESCLA}")
+    if "excecao_do_aplicativo" in r and not _texto(r["excecao_do_aplicativo"]):
+        erros.append(f"ruleset «{nome}».excecao_do_aplicativo: o nome curto do aplicativo (a exceção vale só por pull request)")
     if "checks" in r:
         c = r["checks"]
         if not isinstance(c, list) or not c or not all(isinstance(x, str) and x for x in c):
@@ -521,6 +536,57 @@ def _validar_release(release: Any) -> list[str]:
     if not isinstance(serie, str) or not re.fullmatch(r"\d+(\.\d+){0,2}", serie):
         return ['release.serie: texto com o prefixo da versão, como "0.9" ou "4"']
     return []
+
+
+def _validar_etapas(etapas: Any) -> list[str]:
+    if not isinstance(etapas, list):
+        return ["etapas: lista"]
+    erros: list[str] = []
+    for e in etapas:
+        if not isinstance(e, dict) or not _texto(e.get("nome")) or not _texto(e.get("depois_de")):
+            erros.append("etapas: cada uma tem `nome` e `depois_de` (o ensaio verde que a libera)")
+            continue
+        erros += [f"etapa «{e['nome']}»: chave desconhecida «{k}»" for k in e
+                  if k not in ("nome", "depois_de", "com", "mesclagem", "rulesets")]
+        if not any(k in e for k in ("mesclagem", "rulesets")):
+            erros.append(f"etapa «{e['nome']}»: não muda nada")
+    nomes = [e.get("nome") for e in etapas if isinstance(e, dict)]
+    if len(set(nomes)) != len(nomes):
+        erros.append("etapas: o nome não se repete")
+    for i, e in enumerate(etapas):
+        if isinstance(e, dict):
+            erros += [f"etapa «{e.get('nome')}»: `com` cita «{n}», que não vem antes dela"
+                      for n in e.get("com") or [] if n not in nomes[:i]]
+    return erros
+
+
+def com_as_etapas(dados: dict[str, Any], nomes: list[str]) -> dict[str, Any]:
+    novo = json.loads(json.dumps(dados))
+    por_nome = {e["nome"]: e for e in novo.get("etapas") or []}
+    falta = [n for n in nomes if n not in por_nome]
+    if falta:
+        raise SystemExit(f"aplicar: etapa desconhecida: {', '.join(falta)} (valem {', '.join(por_nome) or 'nenhuma'})")
+    ordem: list[str] = []
+    for nome in nomes:
+        ordem += [n for n in (*(por_nome[nome].get("com") or []), nome) if n not in ordem]
+    for nome in ordem:
+        etapa = por_nome[nome]
+        novo["configuração"]["mesclagem"].update(etapa.get("mesclagem") or {})
+        for alvo, muda in (etapa.get("rulesets") or {}).items():
+            achados = [r for r in novo["rulesets"] if r["nome"] == alvo]
+            if not achados:
+                raise SystemExit(f"aplicar: a etapa «{nome}» cita o ruleset «{alvo}», que o arquivo não tem")
+            for k, v in muda.items():
+                if v is None:
+                    achados[0].pop(k, None)
+                elif isinstance(v, dict) and isinstance(achados[0].get(k), dict):
+                    achados[0][k].update(v)
+                else:
+                    achados[0][k] = v
+    erros = validar(novo)
+    if erros:
+        raise SystemExit("aplicar: com a etapa o arquivo não vale:\n  " + "\n  ".join(erros))
+    return novo
 
 
 def _validar_de_fora(de_fora: Any) -> list[str]:
@@ -1190,7 +1256,7 @@ def planejar_comunidade(c: Contexto) -> list[Acao]:
         "CODE_OF_CONDUCT, modelos de issue e de PR) e com a descrição do About")]
 
 
-def corpo_do_ruleset(r: dict[str, Any]) -> dict[str, Any]:
+def corpo_do_ruleset(r: dict[str, Any], aplicativo: int | None = None) -> dict[str, Any]:
     regras: list[dict[str, Any]] = []
     if r.get("sem_apagar"):
         regras.append({"type": "deletion"})
@@ -1210,6 +1276,18 @@ def corpo_do_ruleset(r: dict[str, Any]) -> dict[str, Any]:
             "require_last_push_approval": True,
             "require_code_owner_review": False,
             "required_review_thread_resolution": False,
+            **({"allowed_merge_methods": r["revisão"]["metodos"]} if r["revisão"].get("metodos") else {}),
+        }})
+    if "fila" in r:
+        fila = {**FILA_PADRAO, **r["fila"]}
+        regras.append({"type": "merge_queue", "parameters": {
+            "merge_method": fila["metodo"].upper(),
+            "grouping_strategy": "ALLGREEN",
+            "check_response_timeout_minutes": fila["espera_do_check_min"],
+            "max_entries_to_build": fila["juntos"],
+            "max_entries_to_merge": fila["juntos"],
+            "min_entries_to_merge": 1,
+            "min_entries_to_merge_wait_minutes": 0,
         }})
     if "checks" in r:
         regras.append({"type": "required_status_checks", "parameters": {
@@ -1224,8 +1302,12 @@ def corpo_do_ruleset(r: dict[str, Any]) -> dict[str, Any]:
         "target": "tag" if de_tag else "branch",
         "enforcement": "active",
         "conditions": {"ref_name": {"include": incluir, "exclude": []}},
-        "bypass_actors": [{"actor_id": papel, "actor_type": "RepositoryRole", "bypass_mode": "always"}
-                          for papel in PAPEIS_DA_EXCECAO.get(r.get("excecao") or "", ())],
+        "bypass_actors": [
+            *({"actor_id": papel, "actor_type": "RepositoryRole", "bypass_mode": "always"}
+              for papel in PAPEIS_DA_EXCECAO.get(r.get("excecao") or "", ())),
+            *([{"actor_id": aplicativo, "actor_type": "Integration", "bypass_mode": "pull_request"}]
+              if aplicativo is not None else []),
+        ],
         "rules": regras,
     }
 
@@ -1251,7 +1333,11 @@ def planejar_rulesets(c: Contexto) -> list[Acao]:
     por_nome = {x["name"]: x["id"] for x in lista}
     acoes: list[Acao] = []
     for r in c.dados["rulesets"]:
-        quer = corpo_do_ruleset(r)
+        aplicativo = None
+        if r.get("excecao_do_aplicativo"):
+            _, a = c.gh.ler(f"apps/{quote(r['excecao_do_aplicativo'], safe='')}")
+            aplicativo = int(a["id"])
+        quer = corpo_do_ruleset(r, aplicativo)
         if r["nome"] not in por_nome:
             acoes.append(Acao(f"rulesets: «{r['nome']}» não existe",
                               c.escreve("POST", "rulesets", quer)))
@@ -1426,6 +1512,29 @@ def avisos_da_release(c: Contexto) -> list[str]:
     return []
 
 
+VARIAVEIS_DO_CI = {
+    "CONSERTO_CLIENT_ID": "sem ela o robô só comenta: não grava o conserto nem mescla",
+    "CHEGADA": "sem o valor «ligada» ninguém é recebido na hora em que abre o pull request",
+    "ENTRADA_NO_PUSH": "só com o valor «ligada» a conferência inteira roda a cada entrada no ramo (a fila de merge a dispensa)",
+}
+
+
+def avisos_do_ci(c: Contexto) -> list[str]:
+    avisos: list[str] = []
+    try:
+        for nome, falta in VARIAVEIS_DO_CI.items():
+            status, v = c.gh.ler(f"repos/{c.repo}/actions/variables/{nome}", aceita=(200, 404))
+            valor = "" if status == 404 else str((v or {}).get("value", ""))
+            avisos.append(f"ci: a variável {nome} " + (f"vale «{valor}»" if valor else f"não existe ({falta})"))
+        _, w = c.gh.ler(f"repos/{c.repo}/actions/workflows?per_page=100")
+        parados = sorted(x["path"].rsplit("/", 1)[-1] for x in (w or {}).get("workflows", []) if x.get("state") != "active")
+        if parados:
+            avisos.append(f"ci: fluxo desligado no GitHub: {', '.join(parados)}")
+    except ErroDeServidor as e:
+        avisos.append(f"ci: não medi as variáveis e os fluxos ({e})")
+    return avisos
+
+
 def guarda_de_escrita(gh: Gh, repo: str) -> str | None:
     dono = repo.split("/")[0]
     if dono not in DONOS_PERMITIDOS:
@@ -1450,16 +1559,20 @@ def principal(argv: list[str] | None = None, gh: Gh | None = None) -> int:
     ap.add_argument("--arquivo", type=Path, default=ARQUIVO_PADRAO)
     ap.add_argument("--tags-de", type=Path, help="a pasta do git de onde saem as tags da série "
                     "(padrão: a raiz do repositório do arquivo)")
-    modo = ap.add_mutually_exclusive_group(required=True)
-    modo.add_argument("--conferir", action="store_true")
-    modo.add_argument("--aplicar", action="store_true")
+    modo = ap.add_mutually_exclusive_group()
+    modo.add_argument("--ver", "--conferir", dest="conferir", action="store_true",
+                      help="só mostra a diferença, sem escrever (é o padrão)")
+    modo.add_argument("--valer", "--aplicar", dest="aplicar", action="store_true", help="escreve no GitHub")
     modo.add_argument("--acertar-os-marcos", action="store_true",
                       help="grava no arquivo os títulos dos marcos que a série pede (não fala com o servidor)")
     ap.add_argument("--so", default="", help=f"só estes grupos: {','.join(GRUPOS)}")
     ap.add_argument("--sem", default="", help="todos menos estes grupos (por exemplo `rulesets`, "
                     "antes do primeiro push de um histórico com merges)")
+    ap.add_argument("--etapa", default="", help="soma ao arquivo as etapas citadas (as de `etapas:`), que só "
+                    "valem depois do ensaio verde que cada uma diz")
     ap.add_argument("--detalhe", type=Path, help="arquivo para o detalhe (padrão: stderr)")
     a = ap.parse_args(argv)
+    a.conferir = a.conferir or not (a.aplicar or a.acertar_os_marcos)
 
     if not a.acertar_os_marcos and (not a.repo or a.repo.count("/") != 1 or not all(a.repo.split("/"))):
         print("aplicar: --repo é DONO/NOME", file=sys.stderr)
@@ -1474,6 +1587,8 @@ def principal(argv: list[str] | None = None, gh: Gh | None = None) -> int:
     gh = gh or Gh()
     try:
         dados = carregar(a.arquivo, validado=not a.acertar_os_marcos)
+        if a.etapa and not a.acertar_os_marcos:
+            dados = com_as_etapas(dados, [n for n in a.etapa.split(",") if n])
     except SystemExit as e:
         print(e, file=sys.stderr)
         return 2
@@ -1508,12 +1623,15 @@ def principal(argv: list[str] | None = None, gh: Gh | None = None) -> int:
     detalhe += [f"sem medida: {m}" for m in sem_medida]
     if not pedidos:
         detalhe += [f"aviso: {x}" for x in avisos_da_release(c)]
+        detalhe += [f"aviso: {x}" for x in avisos_do_ci(c)]
+        detalhe += [f"etapa à espera: {e['nome']} (depois de: {e['depois_de']}); entra com `--etapa {e['nome']}`"
+                    for e in dados.get("etapas") or [] if e["nome"] not in a.etapa.split(",")]
 
     if a.conferir:
         if sem_medida:
             return encerrar(2, f"{a.repo}: {len(sem_medida)} sem medida, {len(acoes)} a aplicar")
         if acoes:
-            return encerrar(1, f"{a.repo}: {len(acoes)} diferença(s); `--aplicar` resolve")
+            return encerrar(1, f"{a.repo}: {len(acoes)} diferença(s); `--valer` resolve")
         return encerrar(0, f"{a.repo}: sem diferença")
 
     falhas: list[str] = []

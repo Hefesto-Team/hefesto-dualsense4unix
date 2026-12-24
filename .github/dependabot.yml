@@ -5,12 +5,24 @@ updates:
     open-pull-requests-limit: 0
     schedule:
       interval: "weekly"
+      day: "monday"
     labels:
       - "dependências"
+    groups:
+      pequenas:
+        update-types: ["minor", "patch"]
+      grandes:
+        update-types: ["major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     open-pull-requests-limit: 0
     schedule:
-      interval: "monthly"
+      interval: "weekly"
+      day: "monday"
     labels:
       - "dependências"
+    groups:
+      pequenas:
+        update-types: ["minor", "patch"]
+      grandes:
+        update-types: ["major"]
