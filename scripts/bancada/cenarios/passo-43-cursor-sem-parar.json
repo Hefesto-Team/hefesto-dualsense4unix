@@ -3,6 +3,7 @@
  "prova": ["roteiro-43", "modo.navegacao", "entrada.emulacao_mouse.analogico"],
  "nivel": "kernel",
  "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "cabo"}],
+ "reproduz": "A-VOLTA-ATRASADA-QUE-DIZ-GIL-GANHA-A-CURA-01",
  "roteiro": [
   {"faz": "controle.sai", "em": 2},
   {"faz": "servico.sobe"},
@@ -17,12 +18,12 @@
   {"faz": "controle.eixo", "em": 1, "valores": {"lx": 230, "segura": true}},
   {"faz": "partida.comeca", "valores": {"quais": []}, "por_s": 40},
   {"canal": "partida.quadros", "minimo": 58.5, "ate_s": 0},
-  {"canal": "partida.pausa", "maximo": 20, "ate_s": 0},
+  {"canal": "partida.pausa", "maximo": 20, "morde": true, "ate_s": 0},
   {"faz": "controle.solta", "em": 1},
   {"faz": "controle.eixo", "em": 1, "valores": {"ly": 230, "segura": true}},
   {"faz": "partida.comeca", "valores": {"quais": []}, "por_s": 40},
   {"canal": "partida.quadros", "minimo": 58.5, "ate_s": 0},
-  {"canal": "partida.pausa", "maximo": 20, "ate_s": 0},
+  {"canal": "partida.pausa", "maximo": 20, "morde": true, "ate_s": 0},
   {"faz": "controle.solta", "em": 1}
  ]
 }
