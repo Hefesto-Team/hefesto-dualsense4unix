@@ -7121,7 +7121,7 @@ def test_o_que_o_install_poe_no_lar_esta_no_inventario_do_desinstalar(tmp_path):
     assert len(vistos) > 30 and fora == []
 
 
-def test_o_desinstalar_tira_o_inventario_inteiro_e_so_o_registro_fica(tmp_path):
+def test_o_desinstalar_tira_o_inventario_inteiro_e_so_o_registro_fica(tmp_path, monkeypatch):
     lar = tmp_path / "lar"
     compat = ".steam/steam/compatibilitytools.d/"
     ficam = [".cache/hefesto-dualsense4unix/pipewire-backport/VERSOES-ANTERIORES.txt",
@@ -7142,6 +7142,10 @@ def test_o_desinstalar_tira_o_inventario_inteiro_e_so_o_registro_fica(tmp_path):
     assert sorted(str(c.relative_to(cache)) for c in cache.rglob("*") if not c.is_dir()) == [
         "de-outro/fica", "hefesto-dualsense4unix/a/VERSOES-ANTERIORES.txt"]
     (tmp_path / "json.py").write_text("raise SystemExit\n")
+    (sem_pacotes := tmp_path / "bin/python3").parent.mkdir()
+    sem_pacotes.write_text(f'#!/bin/sh\nexec "{sys.executable}" -S "$@"\n')
+    sem_pacotes.chmod(0o755)
+    monkeypatch.setenv("PATH", str(sem_pacotes.parent), prepend=os.pathsep)
     assert _o_lar(lar, "os_proton_que_ficam", str(RAIZ), cwd=tmp_path) == [str(lar / compat / "Proton-de-mentira")]
     assert _texto(RAIZ / "uninstall.sh").count("tirar_o_lar_do_install") == 2
     assert 'mapfile -t _protons_que_ficam < <(os_proton_que_ficam "${ROOT_DIR}")' in _texto(RAIZ / "uninstall.sh")

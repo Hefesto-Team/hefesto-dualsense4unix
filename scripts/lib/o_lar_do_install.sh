@@ -46,8 +46,8 @@ os_proton_que_ficam() {
 import os
 import sys
 
-sys.path.insert(0, os.path.join(sys.argv[1], "src"))
-from hefesto_dualsense4unix.integrations import proton_pin as pp
+sys.path.append(os.path.join(sys.argv[1], "src/hefesto_dualsense4unix/integrations"))
+import proton_pin as pp
 
 for marca in sorted(pp.default_compat_dir().glob(f"*/{pp.MANIFEST_BASENAME}")):
     print(marca.parent)

@@ -435,6 +435,13 @@
    "de": " -c \"${RAIZ}/travas-python.txt\"",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a lista do Proton que fica pede um pacote que o Python do sistema não tem",
+   "arquivo": "scripts/lib/o_lar_do_install.sh",
+   "de": "import proton_pin as pp\n",
+   "para": "sys.path.append(os.path.join(sys.argv[1], \"src\"))\nfrom hefesto_dualsense4unix.integrations import proton_pin as pp\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -500,7 +507,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 346600,
-  "porque": "a árvore de mentira da versão passou a fixar a própria série"
+  "valor": 347600,
+  "porque": "a preparação de quem chega e a lista do Proton ganharam mordida"
  }
 }
