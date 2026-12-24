@@ -5,7 +5,7 @@ simples ao mais fundo:
 
 1. **Contar como foi.** Um problema ou uma ideia vira uma [issue](https://github.com/Hefesto-Team/hefesto-dualsense4unix/issues/new/choose); dúvida de uso vai para as [Discussões](https://github.com/Hefesto-Team/hefesto-dualsense4unix/discussions/categories/q-a).
 2. **Medir.** Cole na issue a saída de `hefesto-dualsense4unix doctor --para-colar`. Ela não traz o endereço do controle nem o nome da sua conta.
-3. **Mexer no código.** Combine antes numa issue; o que já está em andamento está nas [issues abertas](https://github.com/Hefesto-Team/hefesto-dualsense4unix/issues). Quem contribui entra no `.mailmap`, e daí em diante o pull request é revisado.
+3. **Mexer no código.** Combine antes numa issue; o que já está em andamento está nas [issues abertas](https://github.com/Hefesto-Team/hefesto-dualsense4unix/issues). Não precisa de conta paga, de chave nem de inteligência artificial: um comando confere tudo, e o robô do pull request conserta o que sabe e diz o resto.
 
 Ao enviar uma contribuição, você declara que o trabalho é seu, ou que pode enviá-lo, e o publica sob a GPL-3.0-or-later, a
 licença do projeto. O nome e o e-mail do commit e do `.mailmap` ficam públicos para sempre; para esconder o seu, use o
@@ -14,10 +14,9 @@ licença do projeto. O nome e o e-mail do commit e do `.mailmap` ficam públicos
 ## Começar
 
 ```bash
-bash scripts/dev_bootstrap.sh --with-tray           # a .venv, com o GTK; sem senha, diz o que falta no sistema
-bash scripts/github/assinar-commits.sh --aplicar    # o dev e o main só aceitam commit assinado
-git config core.hooksPath scripts/hooks              # confere e emagrece cada commit antes de gravar
-HEFESTO_NA_TELA=1 ./run.sh --dev                    # abre a janela com um controle simulado, num lar provisório
+bash scripts/dev_bootstrap.sh --with-tray   # a .venv, o GTK e os ganchos do git; sem senha, diz o que falta no sistema
+python3 scripts/conferir.py                 # confere o que você mudou, conserta o que sabe e mostra o resto de uma vez
+HEFESTO_NA_TELA=1 ./run.sh --dev            # abre a janela com um controle simulado, num lar provisório
 ```
 
 O trabalho do dia entra no `dev`. O `main` só recebe versão pronta.
@@ -69,7 +68,7 @@ DualSense é um DualSense pelo `uhid` (`integrations/uhid_gamepad.py`), e no mod
 Para ir mais fundo: [o BlueZ corrigido](../docs/usage/receita-backport-bluez.md),
 [o PipeWire corrigido](../docs/usage/receita-backport-pipewire.md),
 [o portal do COSMIC corrigido](../docs/usage/receita-backport-portal-cosmic.md),
-[a troca da chave que assina](../docs/usage/troca-da-chave.md), [as métricas](../docs/usage/metrics.md) e
+[a troca da chave que assina](../docs/usage/troca-da-chave.md), [o aplicativo do robô](../docs/usage/aplicativo-do-github.md), [as métricas](../docs/usage/metrics.md) e
 [a primeira extensão](../docs/usage/criar-extensao.md).
 
 ## Pôr ou trocar uma biblioteca
@@ -93,21 +92,30 @@ O `install.sh` e o `scripts/dev_bootstrap.sh` instalam as versões do `travas-py
 ## Testar uma mudança em cinco minutos
 
 1. Ache o teste da área: `grep -rl "<nome do módulo>" tests/unit | head`.
-2. Rode só ele: `bash scripts/rodar-a-suite.sh tests/unit/<arquivo>`.
+2. Rode só ele: `bash scripts/rodar-a-suite.sh tests/unit/<arquivo>` (o `python3 scripts/conferir.py` escolhe sozinho os testes do que mudou).
 3. Se mexeu na tela: `.venv/bin/python -m hefesto_dualsense4unix.interface.gerar` e `HEFESTO_NA_TELA=1 ./run.sh --dev`.
 
-## Antes do pull request
+## O pull request
 
-```bash
-bash scripts/portoes.sh        # formato, tipos, empacotamento e dados pessoais
-bash scripts/rodar-a-suite.sh --tudo  # a suíte inteira (sem arquivo e sem --tudo, nada roda); teste novo não a leva além de 20 minutos de processamento
-```
+`python3 scripts/conferir.py` roda na sua máquina a mesma lista que o GitHub roda, tirada de
+`docs/data/conferencia.csv`: o formato, os tipos, os testes do que você mudou e os dados pessoais. Ele conserta sozinho
+o que é de forma (acento, comentário, arquivo gerado) e mostra tudo o que falta de uma vez, com o comando que resolve.
+Com `--conteiner`, roda num Ubuntu limpo; com `--tudo`, a árvore e a suíte inteiras. O gancho do commit e o do envio
+chamam o mesmo comando.
 
-No pull request rodam só o `enxuto`, a revisão das dependências e o rótulo da área; os dois comandos acima rodam na sua
-máquina antes de pedir revisão. O `scripts/enxuto.py`, no commit e no pull request, tira sozinho o comentário, a
-docstring e o arquivo de lixo, sem mudar o programa, e avisa de arquivo repetido, de teste que só confere texto e de
-peso demais; quando havia o que tirar, o robô faz um commit no pull request (rode `git pull`). Nos outros repositórios
-do time, o gancho se liga uma vez: `python3 scripts/enxuto.py ligar ../Forja ../hefesto-mod-itch`.
+No GitHub:
+
+1. O robô agradece na hora. Os testes de quem é de fora esperam uma pessoa da equipe liberar a corrida; enquanto
+   isso, o comando acima dá a mesma resposta na sua máquina.
+2. O que o robô sabe consertar, ele grava num commit no seu pull request (rode `git pull`); o resto vem num comentário só.
+   Regra pequena vira aviso e não recusa ninguém: só reprova teste que falha, pacote que não instala, falha de
+   segurança, segredo e dado pessoal.
+3. Com tudo verde e uma aprovação de alguém da equipe, que não seja quem enviou, o pull request entra sozinho.
+4. O seu nome público entra na [lista de quem contribuiu](../docs/CONTRIBUIDORES.md) e nas notas da versão. O robô propõe a sua
+   linha do `.mailmap` com o endereço `noreply` do GitHub, nunca o e-mail pessoal.
+
+Regra nova entra com um [registro curto](../docs/ADR.md) e com o roteiro que a cumpre; sem roteiro, ela é só aviso.
+Nos outros repositórios do time, o gancho do `enxuto` se liga uma vez: `python3 scripts/enxuto.py ligar ../Forja ../hefesto-mod-itch`.
 
 ## As dez regras
 
