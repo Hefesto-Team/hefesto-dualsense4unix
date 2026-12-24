@@ -1510,6 +1510,38 @@ def test_o_gadget_que_chega_antes_do_prazo_nasce_ancorado_sem_no_sem_porta_no_me
     assert laco.voltas == [100.0, nasce]
 
 
+def _parte_ate_ouvir_as_portas(sub: Any) -> None:
+    class _BastaError(Exception):
+        pass
+
+    def _para_aqui() -> None:
+        raise _BastaError
+
+    sub._thread, sub.governador = None, object()
+    sub._instalar_o_numerador = lambda: None
+    sub._ouvir_os_assinantes_da_haptica = _para_aqui
+    with pytest.raises(_BastaError):
+        asyncio.run(sub.start(object()))
+
+
+@pytest.mark.parametrize("uniq", [_P1, _P2])
+def test_o_pad_que_nasce_depois_do_no_acorda_a_volta_e_o_no_ganha_a_porta(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, uniq: str
+) -> None:
+    laco = _o_laco_de_verdade(mesa, monkeypatch, (uniq,), ate=155.0)
+    monkeypatch.setattr(pad_usb, "_OUVEM_A_PORTA", [])
+    _parte_ate_ouvir_as_portas(mesa.sub)
+    _parte_ate_ouvir_as_portas(mesa.sub)
+    laco.relogio.agenda += [(quando, lambda: porta.dar_porta(uniq, 2)) for quando in (110.0, 130.0)]
+    laco.roda()
+    assert laco.voltas == [100.0, 105.0, 110.0]
+    endpoint = mesa.sub._endpoints[eh.marca_do_aparelho(uniq)]
+    assert endpoint.ancora.declarado == porta.interface_da_porta(2)
+    assert len(pad_usb._OUVEM_A_PORTA) == 1
+    asyncio.run(mesa.sub.stop())
+    assert not pad_usb._OUVEM_A_PORTA
+
+
 @pytest.mark.parametrize("uniq", [_P1, _P2])
 def test_o_gadget_que_nao_volta_solta_o_no_quando_a_espera_vence(
     mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, uniq: str

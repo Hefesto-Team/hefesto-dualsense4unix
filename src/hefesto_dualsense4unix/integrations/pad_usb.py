@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import os
 import re
@@ -267,10 +268,22 @@ _CONTRATO_QUE_FALTOU: list[str] = []
 _MARCAS_QUE_FALTAM: list[tuple[str, ...] | None] = [None]
 _A_CAMINHO: dict[str, tuple[str, float]] = {}
 _CHAVE_DO_APARELHO = "aparelho:"
+_OUVEM_A_PORTA: list[Callable[[], None]] = []
 _A_MESA_VIU: tuple[frozenset[str], float] | None = None
 _PRIMEIRA_PERGUNTA: dict[str, float] = {}
 _POR_DECIDIR_S = 5.0
 ESPERA_DA_PARTIDA_S = _POR_DECIDIR_S
+
+
+def avisar_da_porta(ouvinte: Callable[[], None]) -> Callable[[], None]:
+    with _TRAVA:
+        _OUVEM_A_PORTA.append(ouvinte)
+
+    def desfazer() -> None:
+        with _TRAVA, contextlib.suppress(ValueError):
+            _OUVEM_A_PORTA.remove(ouvinte)
+
+    return desfazer
 
 
 def registrar_gadget(identidade: str, interface: str) -> None:
@@ -278,8 +291,12 @@ def registrar_gadget(identidade: str, interface: str) -> None:
     if not chave or not interface:
         return
     with _TRAVA:
+        nova = _INTERFACE_DO_APARELHO.get(chave) != interface
         _INTERFACE_DO_APARELHO[chave] = interface
         _SEM_PORTA.pop(chave, None)
+        ouvintes = tuple(_OUVEM_A_PORTA) if nova else ()
+    for ouvinte in ouvintes:
+        ouvinte()
 
 
 def esquecer_gadget(identidade: str, interface: str | None = None) -> None:

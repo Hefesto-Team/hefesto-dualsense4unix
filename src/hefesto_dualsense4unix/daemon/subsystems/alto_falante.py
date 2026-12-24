@@ -641,6 +641,7 @@ class AltoFalanteSubsystem:
     _desfazer_o_aviso: Callable[[], None] | None = None
     _desfazer_o_aviso_do_perfil: Callable[[], None] | None = None
     _desfazer_o_aviso_do_ganho: Callable[[], None] | None = None
+    _desfazer_o_aviso_da_porta: Callable[[], None] | None = None
     _placas_vistas: frozenset[str] | None = None
     _aparelho_de: Mapping[str, str] = MappingProxyType({})
     _endpoint_da_ponte: Mapping[str, str] = MappingProxyType({})
@@ -2317,6 +2318,14 @@ class AltoFalanteSubsystem:
                 functools.partial(self._acordar_a_volta, "ganho")
             )
 
+    def _ouvir_as_portas(self) -> None:
+        from hefesto_dualsense4unix.integrations.pad_usb import avisar_da_porta
+
+        if self._desfazer_o_aviso_da_porta is None:
+            self._desfazer_o_aviso_da_porta = avisar_da_porta(
+                functools.partial(self._acordar_a_volta, "porta")
+            )
+
     def _ouvir_os_assinantes_da_haptica(self) -> None:
         from hefesto_dualsense4unix.core.events import EventTopic
 
@@ -2515,6 +2524,7 @@ class AltoFalanteSubsystem:
         self._parar.clear()
         self._acordar.clear()
         self._ouvir_o_ganho()
+        self._ouvir_as_portas()
         self._ouvir_os_assinantes_da_haptica()
         self._ouvinte = threading.Thread(
             target=self._ouvir_o_retrato, name="hefesto-som-fluxos", daemon=True
@@ -2542,6 +2552,9 @@ class AltoFalanteSubsystem:
         sem_o_ganho, self._desfazer_o_aviso_do_ganho = self._desfazer_o_aviso_do_ganho, None
         if sem_o_ganho is not None:
             sem_o_ganho()
+        sem_a_porta, self._desfazer_o_aviso_da_porta = self._desfazer_o_aviso_da_porta, None
+        if sem_a_porta is not None:
+            sem_a_porta()
         fechar = getattr(self._gerenciador, "fechar", None)
         if callable(fechar):
             with contextlib.suppress(Exception):

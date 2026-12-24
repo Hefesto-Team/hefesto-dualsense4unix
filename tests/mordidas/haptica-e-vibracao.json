@@ -427,6 +427,34 @@
    "de": " or not medido or passou < 1.6 * ciclo else 2 * cano",
    "para": " or not medido else 2 * cano",
    "antigos": []
+  },
+  {
+   "o_que": "o pad que nasce acorda a volta do som na hora",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        self._ouvir_as_portas()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a porta nova avisa quem a espera",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/pad_usb.py",
+   "de": "    for ouvinte in ouvintes:\n        ouvinte()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a mesma porta registrada de novo não acorda ninguém",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/pad_usb.py",
+   "de": "tuple(_OUVEM_A_PORTA) if nova else ()",
+   "para": "tuple(_OUVEM_A_PORTA)",
+   "antigos": []
+  },
+  {
+   "o_que": "o serviço que para deixa de ouvir as portas",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        if sem_a_porta is not None:\n            sem_a_porta()\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
