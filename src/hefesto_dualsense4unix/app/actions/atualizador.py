@@ -1316,16 +1316,15 @@ def voltar(ident: str, *, lista: Sequence[Peca] | None = None,
 
 
 def soltar(ids: Sequence[str], *, abrir: Callable[..., Any] | None = None,
-           sozinha: bool = False, reinstalar: Sequence[str] = ()) -> bool:
+           sozinha: bool = False) -> bool:
     from hefesto_dualsense4unix.integrations import fora_do_servico
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
 
-    if not (ids or reinstalar) or (abrir is None and em_curso()):
+    if not ids or (abrir is None and em_curso()):
         return False
     try:
         (abrir or fora_do_servico.abrir)(
-            [sys.executable, "-m", MODULO, "--rodar", *(["--sozinha"] if sozinha else []), *ids,
-             *(["--reinstalar", *reinstalar] if reinstalar else [])],
+            [sys.executable, "-m", MODULO, "--rodar", *(["--sozinha"] if sozinha else []), *ids],
             env=ambiente_limpo(os.environ), aplicativo="atualizador", diario=True)
     except OSError:
         return False

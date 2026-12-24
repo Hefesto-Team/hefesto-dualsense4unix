@@ -30,7 +30,6 @@ CAMADA: dict[tuple[str, str], str] = {
     ("09-sistema.html", "atualizacoes-anteriores"): _W,
     ("09-sistema.html", "atualizar-sozinho"): _C,
     ("09-sistema.html", "peca-da-atualizacao"): _C,
-    ("09-sistema.html", "reinstalar-a-peca"): _C,
     ("09-sistema.html", "prazo-da-atualizacao"): _C,
     ("01-jogar.html", "escolher-na-fita"): _W,
     ("01-jogar.html", "hefesto"): _J,

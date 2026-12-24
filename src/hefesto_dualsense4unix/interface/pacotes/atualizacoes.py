@@ -27,7 +27,6 @@ TELA: dict[str, Any] = {"vista": "", "perguntou": False, "escondida": 0.0, "sujo
 
 
 def _com_a_escolha(conferencia: dict[str, Any], escolha: at.Escolha,
-                   reinstalar: set[str] | frozenset[str] = frozenset(),
                    agora: float | None = None) -> dict[str, Any]:
     momento = time.time() if agora is None else agora
     pecas = []
@@ -42,17 +41,12 @@ def _com_a_escolha(conferencia: dict[str, Any], escolha: at.Escolha,
             idade = {"idade_dias": max(0, int((momento - publicada) // at.DIA_S)),
                      "sobe_em": sobe if sobe > momento else 0.0} if publicada > 0 else {}
             pecas.append({**item, "marcada": marcada and item.get("volta", 1) == 1,
-                          "reinstalar": str(item.get("id")) in reinstalar, **idade})
+                          **idade})
     return {**conferencia, "pecas": pecas}
 
 
-def _reinstalar() -> set[str]:
-    marcadas: set[str] = TELA.setdefault("reinstalar", set())
-    return marcadas
-
-
 def conferencia_vista() -> dict[str, Any]:
-    return _com_a_escolha(at.ler_a_conferencia(), at.ler_a_escolha(), _reinstalar())
+    return _com_a_escolha(at.ler_a_conferencia(), at.ler_a_escolha())
 
 
 def _jogo_aberto(ctx: Contexto | None) -> bool:
@@ -316,14 +310,11 @@ def agora_nao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-atualizar", grava="instala as peças marcadas e reinicia o serviço")
 def atualizar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    vista = conferencia_vista()
-    reinstalar = tela.ids_para_reinstalar(vista)
-    ids = [i for i in tela.ids_para_atualizar(vista) if i not in reinstalar]
-    if not ids and not reinstalar:
+    ids = tela.ids_para_atualizar(conferencia_vista())
+    if not ids:
         raise ValueError("atualizar: nenhuma peça marcada")
-    if not at.soltar(ids, reinstalar=reinstalar):
+    if not at.soltar(ids):
         raise RuntimeError("atualizar: a fila não abriu (outra já roda)")
-    _reinstalar().clear()
     at.mudar_a_escolha(perguntada_em=time.time())
     TELA["vista"] = ""
     TELA["escondida"] = 0.0
@@ -358,25 +349,11 @@ def peca(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     registro = {x.id: x for x in at.pecas()}
     if ident not in registro or registro[ident].volta != 1:
         raise ValueError(f"peça desconhecida: {ident!r}")
-    item = _item_da_vista(ident)
+    item = next((i for i in conferencia_vista().get("pecas") or [] if str(i.get("id")) == ident),
+                None)
     if item is None or not tela.marcavel(item):
         raise ValueError(f"a peça {ident!r} não se marca")
     at.mudar_a_escolha(peca=ident, marcada=not at.ler_a_escolha().marcada(registro[ident]))
-    _repintar()
-
-
-def _item_da_vista(ident: str) -> dict[str, Any] | None:
-    return next((i for i in conferencia_vista().get("pecas") or [] if str(i.get("id")) == ident),
-                None)
-
-
-@gesto("*", tela.GESTO_DA_REINSTALACAO)
-def reinstalar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    ident = str(o.get("v") or "")
-    item = _item_da_vista(ident)
-    if item is None or not tela.reinstalavel(item):
-        raise ValueError(f"a peça {ident!r} não se reinstala pela janela")
-    _reinstalar().symmetric_difference_update({ident})
     _repintar()
 
 
@@ -420,12 +397,6 @@ def abrir_a_pagina(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     raise RuntimeError(f"atualizacoes: a peça {peca!r} não tem página da versão")
 
 
-def _soltar_as(linhas: list[dict[str, Any]]) -> bool:
-    reinstalar = [str(x.get("id")) for x in linhas if x.get("fazer") == at.REINSTALAR]
-    return at.soltar([str(x.get("id")) for x in linhas if str(x.get("id")) not in reinstalar],
-                     reinstalar=reinstalar)
-
-
 @gesto("*", "atualizacoes-parar")
 def parar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     at.pedir_para_parar()
@@ -434,14 +405,12 @@ def parar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-tentar", grava="instala de novo as peças que falharam")
 def tentar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    falhas = [x for x in at.ler_o_andamento().get("pecas") or []
-              if isinstance(x, dict) and x.get("selo") == at.FALHOU]
-    ids = [str(x.get("id")) for x in falhas]
+    ids = tela.ids_a_tentar(at.ler_o_andamento())
     if not ids:
         raise ValueError("tentar: nenhuma peça falhou")
     if at.em_curso():
         at.pedir_para_tentar(ids)
-    elif not _soltar_as(falhas):
+    elif not at.soltar(ids):
         raise RuntimeError("tentar: a fila não abriu")
     TELA["escondida"] = 0.0
     _repintar()
@@ -493,11 +462,10 @@ def registro_salvar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "atualizacoes-continuar", grava="continua a atualização parada")
 def continuar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    ficaram = [x for x in at.ler_o_andamento().get("pecas") or []
-               if isinstance(x, dict) and x.get("selo") not in at.ACABADAS]
+    ficaram = tela.ids_a_continuar(at.ler_o_andamento())
     if not ficaram:
         raise ValueError("continuar: nada ficou para trás")
-    if not _soltar_as(ficaram):
+    if not at.soltar(ficaram):
         raise RuntimeError("continuar: a fila não abriu")
     TELA["escondida"] = 0.0
     _repintar()

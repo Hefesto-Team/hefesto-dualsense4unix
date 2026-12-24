@@ -1400,13 +1400,13 @@ def test_o_clique_no_atualizar_termina_cada_peca_num_dos_tres_estados(
         vistas.append(tela.html_do_andamento(at.ler_o_andamento(), rodando=True))
         livre[0] = True
 
-    def soltar(ids: list[str], reinstalar: tuple[str, ...] = ()) -> bool:
-        at.rodar(ids, reinstalar=reinstalar, lista=lista, jogo_aberto=lambda: False,
+    def soltar(ids: list[str]) -> bool:
+        at.rodar(ids, lista=lista, jogo_aberto=lambda: False,
                  reiniciar=lambda: True, reabrir=lambda: True, dormir=dormir)
         return True
 
     monkeypatch.setattr(at, "soltar", soltar)
-    gestos.TELA.update({"vista": "pergunta", "reinstalar": set()})
+    gestos.TELA.update({"vista": "pergunta"})
     gestos.atualizar(None, {}, None)  # type: ignore[arg-type]
     assert vistas and "Esperando: há trabalho em voo" in vistas[0]
     fim = tela.html_do_andamento(at.ler_o_andamento(), rodando=False)

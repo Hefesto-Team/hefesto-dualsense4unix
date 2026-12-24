@@ -1126,9 +1126,7 @@ def test_o_mapa_agrupa_o_que_ha_para_baixar_e_so_a_nova_e_marcavel_inteira(regis
     assert '<input type="checkbox" class="mp-m" data-gesto="peca-da-atualizacao" ' \
            'data-v="python">' in corpo
     assert re.search(r'<label class="mp-l nova">(?:(?!</label>).)*?data-v="proton"', corpo)
-    assert re.search(r'<div class="mp-l ok">(?:(?!</div>).)*?'
-                     r'<button class="mp-re" data-gesto="reinstalar-a-peca" data-v="kernel"', corpo)
-    assert 'class="mp-m" data-gesto="peca-da-atualizacao" data-v="kernel"' not in corpo
+    assert 'data-v="kernel"' not in corpo
     assert gestos.tela.ids_para_atualizar(gestos.conferencia_vista()) == ["hefesto", "proton"]
 
 
@@ -1179,40 +1177,25 @@ def test_atualizar_solta_so_as_marcadas(registro, monkeypatch):
 
 
 @_pergunta
-def test_so_o_botao_reinstalar_poe_a_peca_em_dia_na_fila_e_apertar_de_novo_tira(
+def test_a_peca_em_dia_nao_entra_na_fila_por_clique_por_change_nem_por_pedido_direto(
         registro, monkeypatch):
     soltas = []
-    monkeypatch.setattr(at, "soltar", lambda ids, reinstalar=(), **_k: soltas.append(
-        (list(ids), list(reinstalar))) or True)
+    monkeypatch.setattr(at, "soltar", lambda ids, **k: soltas.append((list(ids), k)) or True)
     tres = ["hefesto", "proton", "python"]
-    assert tela_pergunta.ids_para_atualizar(gestos.conferencia_vista()) == tres
-    for _ in range(2):
-        with pytest.raises(ValueError):
-            _gesto("peca-da-atualizacao", v="kernel", evento="change")
+    _gesto("peca-da-atualizacao", v="kernel", evento="click")
+    with pytest.raises(ValueError):
+        _gesto("peca-da-atualizacao", v="kernel", evento="change")
+    assert ("*", "reinstalar-a-peca") not in pacotes.GESTOS
     assert "kernel" not in at.ler_a_escolha().marcadas
-    assert tela_pergunta.ids_para_atualizar(gestos.conferencia_vista()) == tres
-    def re_kernel():
-        _gesto(tela_pergunta.GESTO_DA_REINSTALACAO, v="kernel", evento="click")
-
-    re_kernel()
-    vista = gestos.conferencia_vista()
-    assert tela_pergunta.ids_para_atualizar(vista) == [*tres, "kernel"]
-    corpo = tela_pergunta.html_da_pergunta(vista, {"sozinho": False, "dias": 7}, jogo_aberto=False)
-    assert 'Atualizar tudo <span class="n">4</span>' in corpo
-    assert re.search(r'<button class="mp-re vai" data-gesto="reinstalar-a-peca" data-v="kernel"'
-                     r'[^>]*aria-pressed="true"[^>]*>✓ Reinstalar</button>', corpo)
-    assert 'class="mp-m" checked data-gesto="peca-da-atualizacao" data-v="kernel"' not in corpo
-    re_kernel()
+    at.mudar_a_escolha(peca="kernel", marcada=True)
     vista = gestos.conferencia_vista()
     assert tela_pergunta.ids_para_atualizar(vista) == tres
-    assert re.search(r'<button class="mp-re" [^>]*aria-pressed="false"[^>]*>Reinstalar</button>',
-                     tela_pergunta.html_do_mapa(vista))
-    with pytest.raises(ValueError):
-        _gesto(tela_pergunta.GESTO_DA_REINSTALACAO, v="python", evento="click")
-    re_kernel()
+    corpo = tela_pergunta.html_do_mapa(vista)
+    kernel = re.search(r'<div class="mp-l ok">(?:(?!</div>).)*?>Kernel<.*?</div>', corpo).group(0)
+    assert kernel.endswith('<span class="mp-mx"></span></div>')
+    assert "einstal" not in corpo and corpo.count('class="mp-m"') == 3
     _gesto("atualizacoes-atualizar")
-    assert soltas == [(tres, ["kernel"])]
-    assert "kernel" not in tela_pergunta.ids_para_atualizar(gestos.conferencia_vista())
+    assert soltas == [(tres, {})]
 
 
 def _andamento(selo: str, motivo: str = "") -> dict[str, Any]:
@@ -1429,7 +1412,7 @@ def test_no_cartao_a_versao_e_curta_e_a_inteira_vai_a_dica():
     assert ('data-dica="nvidia-driver-595 · 595.104.02 → 595.110.07"' in mapa)
     assert ('<span class="mp-v">595.104.02<span class="seta">→</span>'
             '<span class="nv">595.110.07</span></span>') in mapa
-    assert 'data-dica="A captura · 1.11.0~1792525517~24.04~f448ddf+0~hefesto1 · ' in mapa
+    assert 'data-dica="A captura · 1.11.0~1792525517~24.04~f448ddf+0~hefesto1"' in mapa
     assert '<span class="mp-v"><span class="nv">1.11.0</span></span>' in mapa
     assert '<span class="mp-v"><span class="nv">12 pacotes</span></span>' in mapa
     assert tela_pergunta.versao_curta("1:2.40-1ubuntu1") == "2.40-1ubuntu1"
@@ -1538,12 +1521,36 @@ def test_a_fila_parada_diz_parada_oferece_continuar_e_o_x_fecha(monkeypatch):
     parando = tela_pergunta.html_do_andamento(_andamento("aplicando"), rodando=True, parando=True)
     assert tela_pergunta.PARANDO in parando and "disabled" in parando
     soltas = []
-    monkeypatch.setattr(at, "soltar", lambda ids, reinstalar=(), **_k: soltas.append(
-        (list(ids), list(reinstalar))) or True)
-    parada["pecas"][1]["fazer"] = at.REINSTALAR
+    monkeypatch.setattr(at, "soltar", lambda ids, **k: soltas.append((list(ids), k)) or True)
     at._gravar_json(at._estado() / at.ARQUIVO_DO_ANDAMENTO, parada)
     _gesto("atualizacoes-continuar")
-    assert soltas == [(["kernel"], ["proton"])]
+    assert soltas == [(["kernel", "proton"], {})]
+
+
+@_pergunta
+def test_o_andamento_antigo_que_reinstalava_abre_e_nada_se_reinstala(monkeypatch):
+    soltas = []
+    monkeypatch.setattr(at, "soltar", lambda ids, **k: soltas.append((list(ids), k)) or True)
+    antigo = {**_andamento("falhou", "o apt não instalou"), "fase": at.PARADO, "inicio": time.time()}
+    antigo["pecas"][1].update(selo=at.FALHOU, fazer=at.REINSTALAR, de="11-12")
+
+    def gravar():
+        at._gravar_json(at._estado() / at.ARQUIVO_DO_ANDAMENTO, antigo)
+        return gestos.conteudo(None)
+
+    corpo = gravar()
+    assert f'<span class="mp-chip">{at.ROTULO_DE_REINSTALAR}</span>' in corpo
+    assert "atualizacoes-continuar" in corpo and "atualizacoes-tentar" in corpo
+    _gesto("atualizacoes-continuar")
+    _gesto("atualizacoes-tentar")
+    assert soltas == [(["kernel"], {})] * 2
+    antigo["pecas"][0]["selo"] = at.PRONTA
+    corpo = gravar()
+    assert "atualizacoes-continuar" not in corpo and "atualizacoes-tentar" not in corpo
+    for nome in ("atualizacoes-continuar", "atualizacoes-tentar"):
+        with pytest.raises(ValueError):
+            _gesto(nome)
+    assert len(soltas) == 2
 
 
 @_pergunta

@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from hefesto_dualsense4unix.app.actions.atualizador import (
+    ACABADAS,
     REINSTALAR,
     ROTULO_DA_PREPARADA,
     ROTULO_DA_REINSTALADA,
@@ -23,10 +24,7 @@ ORDEM_NA_TELA = ("hefesto", "proton", "bluetooth", "som", "portal", "gdk", "pyth
                  "kernel", "dkms", "sistema", "mangohud", "umu")
 ESTADOS_DO_MAPA = ("nova", "revisar", "em_dia")
 GRUPO_DO_ESTADO = {"fixa": "em_dia"}
-REINSTALAVEIS = ("em_dia", "revisar")
 ROTULO_DO_ATUALIZAR = "Atualizar tudo"
-DICA_DA_REINSTALACAO = "Reinstala a versão de agora no próximo Atualizar"
-DICA_SEM_REINSTALAR = "O Hefesto ainda não reinstala esta peça"
 DICA_SEM_REDE = "Sem rede: a versão publicada não foi conferida"
 DICA_DO_SOZINHO = "Sem pergunta, só com o jogo fechado"
 DICA_DO_PRAZO = "Prazo da conferência"
@@ -35,8 +33,6 @@ DICA_DO_JOGO = "Espera o jogo fechar"
 DICA_DA_FILA = "Espera a atualização em curso"
 DICA_DA_PAGINA = "Ver o que muda"
 GESTO_DA_PAGINA = "atualizacoes-pagina"
-GESTO_DA_REINSTALACAO = "reinstalar-a-peca"
-MARCA_DA_REINSTALACAO = "✓"
 PARADA, PARANDO, REINICIE = "Parada", "Parando…", "Reinicie o computador para concluir"
 ROTULO_DO_REINICIO = "Reiniciar o computador"
 REINICIAR_AGORA = "Reiniciar agora"
@@ -171,14 +167,6 @@ body:has(.hef-atualiza.aberta) :not(.hef-atualiza,.hef-atualiza *){scrollbar-wid
 .hef-atualiza .mp-m:checked::after{content:"";width:9px;height:5px;margin-top:-2px;
   border-left:2px solid var(--app-bg);border-bottom:2px solid var(--app-bg);
   transform:rotate(-45deg)}
-.hef-atualiza .mp-lista.com-re .mp-l{grid-template-columns:28px minmax(0,1fr) auto 24px 104px}
-.hef-atualiza .mp-lista.com-re .mp-mx{width:104px;justify-content:flex-end}
-.hef-atualiza .mp-re{height:26px;padding:0 10px;border-radius:6px;font-family:inherit;font-size:12px;
-  font-weight:600;border:1px solid var(--linha,#53576f);background:transparent;cursor:pointer;
-  color:var(--texto-suave);white-space:nowrap}
-.hef-atualiza .mp-re:hover{border-color:var(--texto-suave);color:var(--fg)}
-.hef-atualiza .mp-re.vai{border-color:var(--pink);color:var(--pink);
-  background:color-mix(in srgb,var(--pink) 10%,transparent)}
 .hef-atualiza .mp-chip{display:inline-flex;align-items:center;height:20px;padding:0 7px;
   margin-right:8px;border-radius:5px;border:1px solid var(--cyan);color:var(--cyan);
   font:600 11px/1 'Space Grotesk',system-ui,sans-serif;vertical-align:middle}
@@ -310,33 +298,13 @@ def _grupo_do_cartao(item: dict[str, Any]) -> str:
     return estado if estado in ESTADOS_DO_MAPA else "sem_rede"
 
 
-def _da_janela(item: dict[str, Any]) -> bool:
-    return item.get("volta", 1) == 1 and not item.get("gesto")
-
-
 def marcavel(item: dict[str, Any]) -> bool:
-    return _da_janela(item) and _grupo_do_cartao(item) == "nova"
-
-
-def reinstalavel(item: dict[str, Any]) -> bool:
-    return (_da_janela(item) and _grupo_do_cartao(item) in REINSTALAVEIS
-            and item.get("reinstala", True) is not False)
+    return (item.get("volta", 1) == 1 and not item.get("gesto")
+            and _grupo_do_cartao(item) == "nova")
 
 
 def marcada(item: dict[str, Any]) -> bool:
-    if marcavel(item):
-        return bool(item.get("marcada"))
-    return reinstalavel(item) and bool(item.get("reinstalar"))
-
-
-def rotulo_da_reinstalacao(pedida: bool) -> str:
-    return f"{MARCA_DA_REINSTALACAO} {ROTULO_DE_REINSTALAR}" if pedida else ROTULO_DE_REINSTALAR
-
-
-def _por_que_sem_marca(item: dict[str, Any]) -> str:
-    if _grupo_do_cartao(item) == "sem_rede":
-        return DICA_SEM_REDE
-    return str(item.get("motivo") or DICA_SEM_REINSTALAR)
+    return marcavel(item) and bool(item.get("marcada"))
 
 
 def _junto(*partes: str) -> str:
@@ -384,19 +352,11 @@ def _linha_do_mapa(item: dict[str, Any]) -> str:
     antes = (f'<span style="color:var(--texto-mudo);margin-right:12px"{_dica(dica_da_idade)}>'
              f'{_e(idade)}</span>' if idade else "")
     versao = f'<span class="mp-v">{antes}{_versao_a_vista(item)}</span>'
-    if reinstalavel(item):
-        pedida, ident = marcada(item), _e(item["id"])
-        botao = (f'<button class="mp-re{" vai" if pedida else ""}" '
-                 f'data-gesto="{GESTO_DA_REINSTALACAO}" data-v="{ident}" data-linha="{ident}" '
-                 f'aria-pressed="{"true" if pedida else "false"}"'
-                 f'{_dica(DICA_DA_REINSTALACAO)}>{rotulo_da_reinstalacao(pedida)}</button>')
-        dica = _junto(str(item.get("dica") or ""), _versao_inteira(item))
-        return _linha(item, classe, estado, versao, botao, dica)
     if not marcavel(item):
         gesto = str(item.get("gesto") or "")
         if gesto and classe != "nova":
             classe = ""
-        por_que = "" if gesto and classe == "nova" else _por_que_sem_marca(item)
+        por_que = DICA_SEM_REDE if _grupo_do_cartao(item) == "sem_rede" else ""
         dica = _junto(str(item.get("dica") or ""), _versao_inteira(item), dica_da_idade, gesto,
                       por_que)
         return _linha(item, classe, estado, versao, "", dica)
@@ -408,17 +368,11 @@ def _linha_do_mapa(item: dict[str, Any]) -> str:
 
 def html_do_mapa(conferencia: dict[str, Any]) -> str:
     itens = _ordenadas(conferencia.get("pecas") or [])
-    com_re = " com-re" if any(reinstalavel(i) for i in itens) else ""
-    return f'<div class="mp-lista{com_re}">{"".join(_linha_do_mapa(i) for i in itens)}</div>'
+    return f'<div class="mp-lista">{"".join(_linha_do_mapa(i) for i in itens)}</div>'
 
 
 def ids_para_atualizar(conferencia: dict[str, Any]) -> list[str]:
     return [str(i["id"]) for i in _ordenadas(conferencia.get("pecas") or []) if marcada(i)]
-
-
-def ids_para_reinstalar(conferencia: dict[str, Any]) -> list[str]:
-    return [str(i["id"]) for i in _ordenadas(conferencia.get("pecas") or [])
-            if marcada(i) and reinstalavel(i)]
 
 
 def html_da_pergunta(conferencia: dict[str, Any], escolha: dict[str, Any], *,
@@ -535,6 +489,19 @@ def _linha_do_andamento(peca: dict[str, Any], *, parada: bool = False) -> str:
     return _linha(peca, classe, estado, meio, "", dica)
 
 
+def _as_que_sobem(andamento: dict[str, Any]) -> list[dict[str, Any]]:
+    return [p for p in andamento.get("pecas") or []
+            if isinstance(p, dict) and p.get("fazer") != REINSTALAR]
+
+
+def ids_a_tentar(andamento: dict[str, Any]) -> list[str]:
+    return [str(p.get("id")) for p in _as_que_sobem(andamento) if p.get("selo") == "falhou"]
+
+
+def ids_a_continuar(andamento: dict[str, Any]) -> list[str]:
+    return [str(p.get("id")) for p in _as_que_sobem(andamento) if p.get("selo") not in ACABADAS]
+
+
 def oferece_o_reinicio(andamento: dict[str, Any], *, rodando: bool, pede_reinicio: str) -> bool:
     return bool(pede_reinicio) and not rodando and andamento.get("fase") != "parado"
 
@@ -555,7 +522,7 @@ def html_do_andamento(andamento: dict[str, Any], *, rodando: bool, parando: bool
     parada = not rodando and andamento.get("fase") == "parado"
     pecas = linhas_do_andamento(andamento)
     total = total_do_andamento(andamento)
-    feitas, de, pct, falhas = total["feitas"], total["de"], total["pct"], total["falhas"]
+    feitas, de, pct = total["feitas"], total["de"], total["pct"]
     botoes = [f'<button class="btn" data-gesto="atualizacoes-registro"{_dica(DICA_DO_REGISTRO)}>'
               'Registro</button>']
     empurra = " empurra"
@@ -563,14 +530,14 @@ def html_do_andamento(andamento: dict[str, Any], *, rodando: bool, parando: bool
         botoes.append('<button class="btn empurra" data-gesto="atualizacoes-fechar-a-steam">'
                       'Fechar e continuar</button>')
         empurra = ""
-    if falhas:
+    if ids_a_tentar(andamento):
         botoes.append(f'<button class="btn{empurra}" data-gesto="atualizacoes-tentar">'
                       'Tentar de novo</button>')
         empurra = ""
-    if parada:
+    if parada and ids_a_continuar(andamento):
         botoes.append(f'<button class="btn{empurra}" data-gesto="atualizacoes-continuar">'
                       'Continuar</button>')
-    elif oferece_o_reinicio(andamento, rodando=rodando, pede_reinicio=pede_reinicio):
+    if oferece_o_reinicio(andamento, rodando=rodando, pede_reinicio=pede_reinicio):
         botoes.append(f'<button class="btn{empurra}" data-gesto="atualizacoes-fechar">'
                       f'{REINICIAR_DEPOIS}</button>')
         botoes.append(f'<button class="btn borda-verde" '

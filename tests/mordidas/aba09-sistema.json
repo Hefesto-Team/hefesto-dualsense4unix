@@ -55,13 +55,14 @@
       ]
     },
     {
-      "o_que": "apertar Reinstalar de novo tira a peça em dia da fila",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/atualizacoes.py",
-      "de": "    _reinstalar().symmetric_difference_update({ident})\n",
-      "para": "    _reinstalar().add(ident)\n",
+      "o_que": "a peça em dia não se marca nem entra na fila",
+      "arquivo": "src/hefesto_dualsense4unix/interface/atualizacoes.py",
+      "de": "            and _grupo_do_cartao(item) == \"nova\")\n",
+      "para": "            and _grupo_do_cartao(item) in (\"nova\", \"em_dia\"))\n",
       "antigos": [],
       "sairam": [
-        "tests/unit/test_aba09_sistema.py::test_marcar_a_em_dia_reinstala_e_vale_ate_o_atualizar"
+        "tests/unit/test_aba09_sistema.py::test_marcar_a_em_dia_reinstala_e_vale_ate_o_atualizar",
+        "tests/unit/test_aba09_sistema.py::test_so_o_botao_reinstalar_poe_a_peca_em_dia_na_fila_e_apertar_de_novo_tira"
       ]
     },
     {
@@ -73,6 +74,13 @@
       "sairam": [
         "tests/unit/test_aba09_sistema.py::test_a_linha_que_reinstala_tem_glifo_proprio_e_a_que_sobe_diz_de_para"
       ]
+    },
+    {
+      "o_que": "o andamento antigo que reinstalava não reinstala nada pela tela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/atualizacoes.py",
+      "de": "            if isinstance(p, dict) and p.get(\"fazer\") != REINSTALAR]\n",
+      "para": "            if isinstance(p, dict)]\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

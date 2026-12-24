@@ -3614,16 +3614,13 @@ def test_o_atualizar_leva_so_a_versao_nova_e_a_peca_em_dia_nunca_se_reinstala():
 
 
 @_i12
-def test_o_gesto_de_reinstalar_leva_so_a_peca_pedida_do_botao_ao_motor(monkeypatch):
+def test_a_linha_de_comando_reinstala_so_a_peca_pedida(monkeypatch):
     diario = []
     lista = [_peca_i12(diario, "a"), _peca_i12(diario, "b"), _peca_i12(diario, "nova", para="1.1")]
-    abertos = []
-    assert at.soltar(["nova"], reinstalar=["a"], abrir=lambda argv, **_k: abertos.append(argv))
-    assert abertos[0][-4:] == ["--rodar", "nova", "--reinstalar", "a"]
     recebido = {}
     with monkeypatch.context() as dentro:
         dentro.setattr(at, "rodar", lambda ids, **kw: recebido.update(kw, ids=ids) or 0)
-        at.main(abertos[0][abertos[0].index("--rodar"):])
+        at.main(["--rodar", "nova", "--reinstalar", "a"])
     assert (recebido["ids"], recebido["reinstalar"]) == (["nova"], ["a"])
     assert _rodar_i12(lista, [], ("a",)) == 0
     assert diario == ["a:baixar-de-novo", "a:reinstalar", "a:reaplicar"]
