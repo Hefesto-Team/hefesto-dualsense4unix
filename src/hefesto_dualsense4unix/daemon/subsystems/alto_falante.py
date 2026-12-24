@@ -1530,6 +1530,10 @@ class AltoFalanteSubsystem:
         no_fluxo: float | None = cabo.ganho_no_fluxo(marca, HAPTICA_FATOR_MAX)
         return no_fluxo
 
+    def _ate_onde_a_via_sobe(self, marca: str, pedido: float) -> float:
+        tocador = self._tocadores.get(marca)
+        return pedido if tocador is None else float(tocador.ate_onde_a_via_sobe(pedido))
+
     def _parar_o_tocador(self, marca: str) -> None:
         tocador = self._tocadores.get(marca)
         if tocador is None:
@@ -1692,7 +1696,7 @@ class AltoFalanteSubsystem:
                 if dono in no_cabo and self._aparelho_de.get(dono) == marca:
                     rotas[marca] = rota
             logger.debug("haptica_do_cabo_servidor_mudo", ficam=sorted(rotas))
-            self._o_cabo().casar(rotas, self._ganhos_das_rotas(rotas))
+            self._casar_as_rotas(rotas)
             return
         placas = set(motores)
         ouvir: dict[str, str] = {}
@@ -1711,8 +1715,11 @@ class AltoFalanteSubsystem:
             rotas[marca] = RotaDoCabo(
                 captura=captura, destino=destino, origem=str(endpoint.nome), dono=uniq
             )
-        self._o_cabo().casar(rotas, self._ganhos_das_rotas(rotas))
+        self._casar_as_rotas(rotas)
         self._casar_os_ouvidos_das_placas(self._so_com_quem_le(ouvir))
+
+    def _casar_as_rotas(self, rotas: Mapping[str, Any]) -> None:
+        self._o_cabo().casar(rotas, self._ganhos_das_rotas(rotas), self._ate_onde_a_via_sobe)
 
     def _dizer_o_ganho_do_radio(self, vivos: Mapping[str, str]) -> None:
         dito = dict(self._ganho_do_radio_dito)

@@ -145,10 +145,19 @@ class HapticaDoCabo:
         motores = self._motores.get(marca)
         return float(sem_confirmar) if motores is None else float(motores)
 
+    def _sem_passar_do_caminho(
+        self, marca: str, pedido: float, ate_onde_sobe: Callable[[str, float], float] | None
+    ) -> float:
+        antes = float(self._motores.get(marca, "0"))
+        if ate_onde_sobe is None or pedido <= antes:
+            return pedido
+        return min(pedido, max(antes, ate_onde_sobe(marca, pedido)))
+
     def casar(
         self,
         rotas: Mapping[str, RotaDoCabo],
         ganhos: Mapping[str, float] | None = None,
+        ate_onde_sobe: Callable[[str, float], float] | None = None,
     ) -> None:
         ganho_de = dict(ganhos or {})
         for marca in [n for n in self._rotas if n not in rotas]:
@@ -170,7 +179,9 @@ class HapticaDoCabo:
                     continue
                 self._rotas[marca] = rota
                 logger.info("haptica_do_cabo_laco_de_pe", controle=marca)
-            motores = volume_dos_motores(ganho_de.get(marca, 1.0))
+            motores = volume_dos_motores(
+                self._sem_passar_do_caminho(marca, ganho_de.get(marca, 1.0), ate_onde_sobe)
+            )
             if self._motores.get(marca) == motores and self._seguem_no_fluxo(marca, motores):
                 continue
             self._motores.pop(marca, None)

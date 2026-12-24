@@ -115,6 +115,9 @@ class _Tocador:
             if self.ao_mudar is not None:
                 self.ao_mudar()
 
+    def ate_onde_a_via_sobe(self, pedido: float) -> float:
+        return pedido
+
     def calar(self) -> None:
         self._nivel = (0, 0)
 

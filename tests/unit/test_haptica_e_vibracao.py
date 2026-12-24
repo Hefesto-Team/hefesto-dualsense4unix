@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import pytest
 import asyncio
+import fcntl
 import math
 import time
 import importlib.util
@@ -70,7 +71,7 @@ from tests.unit.apoio_a_haptica_chega_a_quem_entra_depois import (
 )
 from array import array
 from tests.unit.apoio_no_modo_xbox_a_haptica_fina import (
-    _MARCA, _QUATRO, _Mundo, _no_cabo_os_quatro, _no_radio_os_quatro, _Tocador, mesa as mesa_h5,  # noqa: F401
+    _MARCA, _QUATRO, _Mundo, _no_cabo_os_quatro, _no_radio_os_quatro, _tocador as _tocador_h5, _Tocador, mesa as mesa_h5,  # noqa: F401
     mundo, _APARELHOS, _Backend, _no_cabo as _no_cabo_h12, _P1 as _P1_H22, _P2 as _P2_H22,  # noqa: F401
     mesa as mesa_h22,  # noqa: F401
 )
@@ -6067,6 +6068,154 @@ def test_o_laco_sem_volume_confirmado_conta_como_o_maior_ganho(servidor_h15: _Se
     assert float(tocador.tetos_da_mistura()[2]) == pytest.approx(eh.TETO_DA_MISTURA)
     cabo.soltar(_MARCA_H15)
     assert cabo.ganho_no_fluxo(_MARCA_H15, HAPTICA_FATOR_MAX) is None
+
+
+class _VibraNoCabo:
+    def __init__(self, mesa: _CabosDeMentira, marca: str, pedido: float, leitura: int) -> None:
+        self.mesa, self.marca, self.pedido, self.leitura = mesa, marca, pedido, leitura
+        self.agora, self.pico, self.fase = 10.0, 0.0, 0
+        self.antes = (0, 0)
+        self.no_caminho: list[np.ndarray] = []
+        self.indice = mesa.servidor.nasce(f"{MARCA_DO_LACO_DO_CABO}{chave_do_aparelho(marca)} output")
+        self.cano = os.pipe()
+        mesa.canos.extend(self.cano)
+        fcntl.fcntl(self.cano[1], fcntl.F_SETPIPE_SZ, eh.CANO_DO_TOCADOR)
+        self.tocador = eh.TocadorDoRumble(
+            marca, argv_de=lambda *_a: [], relogio=lambda: self.agora,
+            ganho_da_via=lambda _dono: self.pedido, versao=lambda: 0, ao_mudar=mesa.volta,
+            ganho_no_fluxo=lambda: mesa.cabo.ganho_no_fluxo(marca, HAPTICA_FATOR_MAX),
+        )
+        self.tocador._caminho.abrir(self.cano[1])
+
+    @property
+    def aplicado(self) -> float:
+        return round(float((self.mesa.servidor.motores(self.indice)[0] / _NORMA) ** 3), 2)
+
+    def recebe(self, dados: bytes) -> str:
+        quadros = np.frombuffer(dados, dtype="<f4").reshape(-1, 4)[:, 2]
+        self.no_caminho.append(quadros)
+        cabem = eh.CANO_DO_TOCADOR // 16 + 4 * self.leitura
+        while sum(map(len, self.no_caminho)) > cabem:
+            self.agora += self.leitura / eh.TAXA_DO_ENDPOINT
+            tudo = np.concatenate(self.no_caminho)
+            self.no_caminho = [tudo[self.leitura:]]
+            self.pico = max(self.pico, float(np.abs(tudo[:self.leitura]).max()) * self.aplicado)
+        return ""
+
+    def pede(self, pedido: float) -> None:
+        self.pedido = pedido
+        self.agora += eh.LEITURA_DO_GANHO_S
+        self.mesa.volta()
+
+    def vibra(self, blocos: int) -> None:
+        for _ in range(blocos):
+            bloco = self.tocador.proximo_bloco((255, 255), self.antes, self.fase)
+            assert self.tocador._escrever(self.cano[1], bloco) == ""
+            self.antes = (255, 255)
+            self.fase = (self.fase + eh.QUADROS_POR_BLOCO) % eh.QUADROS_DO_CICLO
+
+
+class _CabosDeMentira:
+    def __init__(self, servidor: _ServidorH15, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.servidor, self.cabo = servidor, HapticaDoCabo(_Lacos())
+        self.sub = af_h15.AltoFalanteSubsystem()
+        self.controles: dict[str, _VibraNoCabo] = {}
+        self.voltas = 0
+        self.canos: list[int] = []
+        monkeypatch.setattr(self.sub, "_cabo", self.cabo)
+        monkeypatch.setattr(
+            self.sub, "_ganhos_das_rotas", lambda rotas: {m: self.controles[m].pedido for m in rotas})
+        monkeypatch.setattr(eh, "escrever_o_bloco", lambda fd, dados, *_a, **_k: next(
+            c for c in self.controles.values() if c.cano[1] == fd).recebe(dados))
+
+    def entra(self, marca: str, pedido: float, leitura: int = 1024) -> _VibraNoCabo:
+        controle = self.controles[marca] = _VibraNoCabo(self, marca, pedido, leitura)
+        self.sub._tocadores = MappingProxyType({m: c.tocador for m, c in self.controles.items()})
+        self.volta()
+        controle.vibra(40)
+        return controle
+
+    def sai(self, marca: str) -> None:
+        del self.servidor.fluxos[self.controles.pop(marca).indice]
+        self.sub._tocadores = MappingProxyType({m: c.tocador for m, c in self.controles.items()})
+        self.volta()
+
+    def volta(self) -> None:
+        self.voltas += 1
+        self.sub._casar_as_rotas({
+            m: RotaDoCabo(captura=f"c{m}", destino=f"d{m}", dono=m) for m in self.controles})
+
+
+@pytest.fixture
+def cabos(
+    servidor_h15: _ServidorH15, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[_CabosDeMentira]:
+    mesa = _CabosDeMentira(servidor_h15, monkeypatch)
+    yield mesa
+    for fd in mesa.canos:
+        os.close(fd)
+
+
+@pytest.mark.parametrize("leitura", [256, 1024, 2048])
+@pytest.mark.parametrize("pedidos", [
+    [(2.0, 40)], [(1.26, 40), (2.0, 40)], [(1.26, 1), (2.0, 1), (0.5, 40)], [(2.0, 3), (0.5, 40)],
+    [(2.0, 40), (0.5, 1), (2.0, 40)],
+])
+def test_ao_subir_a_forca_a_via_espera_sair_o_que_estava_no_caminho(
+    pedidos: list[tuple[float, int]], leitura: int, cabos: _CabosDeMentira
+) -> None:
+    controle = cabos.entra(_MARCA_H15, 0.5, leitura)
+    assert controle.aplicado == 0.5
+    for pedido, blocos in pedidos:
+        controle.pede(pedido)
+        controle.vibra(blocos)
+    assert controle.aplicado == pedidos[-1][0]
+    assert controle.pico <= eh.TETO_DA_MISTURA * 1.01
+    voltas = cabos.voltas
+    controle.vibra(40)
+    assert cabos.voltas == voltas
+
+
+def test_cada_controle_no_cabo_sobe_na_sua_ordem(cabos: _CabosDeMentira) -> None:
+    quatro = [cabos.entra(m, 0.5) for m in ("APARELHOGHJKMN", "APARELHOPQRSTU", "APARELHOVWXYZG",
+                                            "APARELHOHJKMNP")]
+    for controle in quatro:
+        controle.pede(2.0)
+    quatro[1].vibra(40)
+    assert [c.aplicado for c in quatro] == [1.0, 2.0, 1.0, 1.0]
+    for controle in quatro:
+        controle.vibra(40)
+    assert [c.aplicado for c in quatro] == [2.0] * 4
+    assert max(c.pico for c in quatro) <= eh.TETO_DA_MISTURA * 1.01
+
+
+def test_o_controle_que_sai_no_meio_da_espera_nao_deixa_volume_preso(cabos: _CabosDeMentira) -> None:
+    cabos.entra(_MARCA_H15, 0.5).pede(2.0)
+    cabos.sai(_MARCA_H15)
+    assert cabos.cabo.ganho_no_fluxo(_MARCA_H15, HAPTICA_FATOR_MAX) is None
+    volta = cabos.entra(_MARCA_H15, 0.5)
+    assert volta.aplicado == 0.5
+    assert float(volta.tocador.tetos_da_mistura()[2]) == pytest.approx(eh.TETO_DA_MISTURA)
+    volta.pede(2.0)
+    volta.tocador._caminho.fechar()
+    volta.tocador._dizer_que_a_via_sobe()
+    assert volta.aplicado == 2.0
+
+
+def test_o_tocador_que_cai_no_meio_da_espera_solta_a_via() -> None:
+    caiu = threading.Event()
+    tocador = _tocador_h5(ao_mudar=lambda: None if tocador.vivo else caiu.set())
+    try:
+        tocador.levar(200, 200, sink="s", dono=_P1)
+        prazo = time.monotonic() + 5.0
+        while not tocador.vivo and time.monotonic() < prazo:
+            time.sleep(0.005)
+        assert tocador.ate_onde_a_via_sobe(2.0) == 1.0
+        tocador.calar()
+        assert caiu.wait(5.0)
+        assert tocador.ate_onde_a_via_sobe(2.0) >= 2.0
+    finally:
+        tocador.parar()
 
 
 def _forca(pct: int) -> dict[str, ControllerOverrides]:

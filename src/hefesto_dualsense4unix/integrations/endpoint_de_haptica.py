@@ -12,6 +12,7 @@ import subprocess
 import threading
 import time
 from array import array
+from collections import deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -639,6 +640,8 @@ PRAZO_DA_ESCRITA_S = 1.0
 
 CANO_DO_TOCADOR = 4096
 
+LEITURAS_ATE_A_VIA = 4
+
 ESPERAS_DA_CONFERENCIA_S: tuple[float, ...] = (0.3, 0.7, 1.0)
 
 MARCA_DO_TOCADOR = "hefesto-haptica-do-rumble-"
@@ -1082,6 +1085,45 @@ def motivo_da_saida(
     return motivo
 
 
+class CaminhoAteAVia:
+    def __init__(self) -> None:
+        self._trava = threading.Lock()
+        self._cano = 0
+        self._escritos = 0
+        self._blocos: deque[tuple[int, float, float]] = deque()
+
+    def abrir(self, fd: int) -> None:
+        with self._trava:
+            self._cano = fcntl.fcntl(fd, fcntl.F_GETPIPE_SZ) // _BYTES_POR_QUADRO
+            self._escritos = 0
+            self._blocos.clear()
+
+    def fechar(self) -> None:
+        with self._trava:
+            self._blocos.clear()
+
+    def entra(self, quadros: int, fator: float) -> None:
+        with self._trava:
+            self._blocos.append((self._escritos + quadros, fator, 0.0))
+
+    def entrou(self, espera_s: float) -> None:
+        with self._trava:
+            if not self._blocos:
+                return
+            self._escritos, fator, _espera = self._blocos[-1]
+            self._blocos[-1] = (self._escritos, fator, espera_s * _TAXA)
+            saiu = self._escritos - self._tamanho()
+            while self._blocos[0][0] <= saiu:
+                self._blocos.popleft()
+
+    def _tamanho(self) -> float:
+        return self._cano + LEITURAS_ATE_A_VIA * max(espera for *_bloco, espera in self._blocos)
+
+    def fator(self) -> float:
+        with self._trava:
+            return min((fator for _fim, fator, _espera in self._blocos), default=math.inf)
+
+
 class TocadorDoRumble:
     def __init__(
         self,
@@ -1139,6 +1181,9 @@ class TocadorDoRumble:
         )
         self._ganho_no_fluxo = ganho_no_fluxo
         self._versao = versao
+        self._caminho = CaminhoAteAVia()
+        self._fator_do_bloco = 1.0
+        self._a_via_espera: float | None = None
         self._ganho_lido: tuple[float, str, float, int] = (-LEITURA_DO_GANHO_S, "", 1.0, -1)
         self._desconto_lido: tuple[float, str, float, int] = (-LEITURA_DO_GANHO_S, "", 1.0, -1)
 
@@ -1443,6 +1488,7 @@ class TocadorDoRumble:
                 fator = 1.0
             self._ganho_lido = (self._relogio(), self._dono, fator, versao)
         fator = max(fator, self._o_que_a_via_aplica())
+        self._fator_do_bloco = fator
         return np.array(
             [TETO_DA_MISTURA, TETO_DA_MISTURA, TETO_DA_MISTURA / fator, TETO_DA_MISTURA / fator]
         )
@@ -1463,6 +1509,19 @@ class TocadorDoRumble:
         if no_fluxo is None or not math.isfinite(no_fluxo):
             return 0.0
         return float(no_fluxo)
+
+    def ate_onde_a_via_sobe(self, pedido: float) -> float:
+        self._a_via_espera = pedido
+        aguenta = self._caminho.fator()
+        if aguenta >= pedido:
+            self._a_via_espera = None
+        return aguenta
+
+    def _dizer_que_a_via_sobe(self) -> None:
+        espera = self._a_via_espera
+        if espera is not None and self._caminho.fator() >= espera:
+            self._a_via_espera = None
+            self._avisar()
 
     def desconto_do_nosso(self) -> float:
         agora, dono, desconto, vista = self._desconto_lido
@@ -1538,6 +1597,7 @@ class TocadorDoRumble:
             with contextlib.suppress(OSError):
                 fcntl.fcntl(fd, getattr(fcntl, "F_SETPIPE_SZ", 1031), CANO_DO_TOCADOR)
             os.set_blocking(fd, False)
+            self._caminho.abrir(fd)
             motivo = self._escrever_enquanto_toca(proc, fd, sink, os.path.basename(argv[0]))
         except Exception as exc:
             logger.debug("haptica_fina_falhou", controle=self.marca, err=str(exc))
@@ -1550,6 +1610,7 @@ class TocadorDoRumble:
                 self._pedidos, self._partida_reposta = [], False
             self._matar(proc)
             self._proc = None
+            self._caminho.fechar()
             motivo = motivo_da_saida(
                 motivo, parado=self._fim.is_set(),
                 renovado=self._relogio() < self._renasce_ate,
@@ -1618,7 +1679,13 @@ class TocadorDoRumble:
         return bloco
 
     def _escrever(self, fd: int, dados: bytes) -> str:
-        return escrever_o_bloco(fd, dados, self._fim, self._relogio, continuar_no_cheio=True)
+        self._caminho.entra(len(dados) // _BYTES_POR_QUADRO, self._fator_do_bloco)
+        comecou = self._relogio()
+        falha = escrever_o_bloco(fd, dados, self._fim, self._relogio, continuar_no_cheio=True)
+        if not falha:
+            self._caminho.entrou(self._relogio() - comecou)
+            self._dizer_que_a_via_sobe()
+        return falha
 
     def _conferir_o_destino(self, proc: Any, sink: str) -> None:
         for espera in ESPERAS_DA_CONFERENCIA_S:

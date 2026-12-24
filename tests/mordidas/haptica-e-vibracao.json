@@ -350,6 +350,41 @@
    "de": "    return min(prazo, _PRIMEIRA_PERGUNTA.setdefault(chave, momento) + _POR_DECIDIR_S)\n",
    "para": "    return _PRIMEIRA_PERGUNTA.setdefault(chave, momento) + _POR_DECIDIR_S\n",
    "antigos": []
+  },
+  {
+   "o_que": "ao subir a força, a via do cabo pergunta ao tocador até onde pode subir",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "self._ganhos_das_rotas(rotas), self._ate_onde_a_via_sobe)\n",
+   "para": "self._ganhos_das_rotas(rotas))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a via do cabo só sobe até o ganho com que saiu o que ainda está no caminho",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/haptica_do_cabo.py",
+   "de": "        return min(pedido, max(antes, ate_onde_sobe(marca, pedido)))\n",
+   "para": "        return pedido\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o tamanho do caminho conta as leituras do tocador além do cano",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "        return self._cano + LEITURAS_ATE_A_VIA * max(espera for *_bloco, espera in self._blocos)\n",
+   "para": "        return self._cano\n",
+   "antigos": []
+  },
+  {
+   "o_que": "esvaziado o caminho, o tocador avisa a volta para a via acabar de subir",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "            self._caminho.entrou(self._relogio() - comecou)\n            self._dizer_que_a_via_sobe()\n",
+   "para": "            self._caminho.entrou(self._relogio() - comecou)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o tocador que cai no meio da espera esvazia o caminho",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "            self._proc = None\n            self._caminho.fechar()\n",
+   "para": "            self._proc = None\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -359,7 +394,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 346000,
-  "porque": "os 27 antigos somam 335 982 letras e a junção 337 534: os nomes trocados nas colisões custam o resto. O nó que nasce quando a espera vence põe o laço de verdade com o relógio injetado, 6 900 letras."
+  "valor": 352500,
+  "porque": "os 27 antigos somam 335 982 letras e a junção 337 534: os nomes trocados nas colisões custam o resto. A subida da força põe o caminho até a via com o relógio de mentira, 6 300 letras, e o valor já conta as 7 400 do nó que nasce quando a espera vence."
  }
 }
