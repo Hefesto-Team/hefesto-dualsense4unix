@@ -102,6 +102,13 @@
       "de": "# Hefesto: regras udev do DualSense e do DualSense Edge.\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "cada recorte do BlueZ tem licença e copyright no LEIA.md da pasta",
+      "arquivo": "tests/fixtures/bluez-5.88/recorte-r7/LEIA.md",
+      "de": "| `src/shared/att.c` |",
+      "para": "| `outro.c` |",
+      "antigos": []
     }
   ],
   "nao_mordem": []

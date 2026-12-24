@@ -305,3 +305,16 @@ def test_o_fonte_do_kernel_mudado_diz_o_que_mudou_e_quando(serie: str, tmp_path:
 def test_a_regra_derivada_do_pydualsense_diz_a_licenca_na_linha_2() -> None:
     linha = (RAIZ / "assets" / "73-hefesto-ps5-controller.rules").read_text(encoding="utf-8").splitlines()[1]
     assert linha.startswith("# ") and all(p in linha for p in ("pydualsense", "MIT", "Copyright (c) 2020", "NOTICE"))
+
+
+@pytest.mark.parametrize("pasta", ["bluez-5.87", "bluez-5.88/recorte", "bluez-5.88/recorte-r7", "udev/de-terceiros",
+                                   "systemd/de-terceiros"])
+def test_a_copia_de_terceiro_nos_testes_diz_a_origem_e_a_licenca(pasta: str) -> None:
+    raiz = RAIZ / "tests" / "fixtures" / pasta
+    leia = (raiz / "LEIA.md").read_text(encoding="utf-8")
+    copias = {str(f.relative_to(raiz)) for f in raiz.rglob("*") if f.is_file() and f.name != "LEIA.md"}
+    assert copias and {c for c in copias if f"`{c}`" not in leia} == set()
+    assert "https://" in leia and "Copyright" in leia
+    if "GPL" in leia:
+        textos = re.findall(r"LICENSES/[\w.-]+\.txt", leia)
+        assert textos and all((RAIZ / t).is_file() for t in textos)

@@ -69,6 +69,14 @@ declarado no cabeçalho de cada arquivo coberto
 e nos demais), e é lá que ele tem de estar. O que este arquivo carrega são as
 **condições**, que são as mesmas para todo titular.
 
+### `LGPL-2.1.txt`
+
+**Cobre:** os recortes do BlueZ e as regras do systemd que servem de dublê em `tests/fixtures/` (cada pasta tem um
+`LEIA.md` com a origem e o copyright de cada arquivo).
+
+**Procedência, medida em 24/12/2026:** cópia byte a byte de `/usr/share/common-licenses/LGPL-2.1`, do pacote
+`base-files` do Debian/Pop!\_OS. SHA-256: `dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551`.
+
 ## O que este diretório NÃO é
 
 Não é a licença do Hefesto. O código próprio do projeto é **GPL-3.0-or-later**, e o texto
