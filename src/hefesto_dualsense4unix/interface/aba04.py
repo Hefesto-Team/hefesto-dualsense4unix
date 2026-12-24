@@ -207,7 +207,7 @@ CSS = """  .luz-grade{
   .cel-leds{display:flex;flex-direction:column;align-items:stretch;
             justify-content:center;min-width:0;gap:6px}
   .brilhos{display:flex;gap:5px;align-items:stretch;flex:0 0 24px;min-width:0}
-  .brilhos button{height:24px;font-size:12px}
+  .brilhos button{height:24px;font-size:12px;line-height:1}
   .luz-grade .ctrl[data-conectado="nao"] .brilhos button{display:none}
   .luz-grade .ctrl[data-conectado="nao"] .cel-leds{align-items:stretch}
 """ + CSS_DAS_TIRAS_DE_LUZ + """

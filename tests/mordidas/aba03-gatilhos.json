@@ -107,6 +107,97 @@
       "antigos": [
         "tests/unit/test_a_aba_gatilhos_do_todo.py"
       ]
+    },
+    {
+      "o_que": "a coluna dos rótulos da Gatilhos cresce com a letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
+      "de": "CSS = CSS_GLIFO + \"\"\"  .g2-grade{display:grid;grid-template-columns:44px minmax(132px,max-content) repeat(N_COLS,minmax(0,1fr));",
+      "para": "CSS = CSS_GLIFO + \"\"\"  .g2-grade{display:grid;grid-template-columns:44px 132px repeat(N_COLS,minmax(0,1fr));",
+      "antigos": []
+    },
+    {
+      "o_que": "o quadro da força do aperto cresce com o L2 e o R2",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
+      "de": "  .g2-forca{display:flex;justify-content:center;align-items:flex-end;gap:22px;height:max(58px,calc(2em + 33px));\n    font-size:11px;box-sizing:border-box;padding:4px 0 2px;border-radius:7px;border:1px solid var(--border-forte)}",
+      "para": "  .g2-forca{display:flex;justify-content:center;align-items:flex-end;gap:22px;height:58px;\n    box-sizing:border-box;padding:4px 0 2px;border-radius:7px;border:1px solid var(--border-forte)}",
+      "antigos": []
+    },
+    {
+      "o_que": "a linha do L2 e do R2 tem a altura da letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
+      "de": "  .g2-forca .escada b{font:600 11px/13px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);\n    line-height:max(13px,calc(2em - 12px))}",
+      "para": "  .g2-forca .escada b{font:600 11px/13px 'Space Grotesk',system-ui,sans-serif;color:var(--fg)}",
+      "antigos": []
+    },
+    {
+      "o_que": "o respiro dos pontos cede e o nome do controle não encosta na borda",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
+      "de": "  .g2-cab .chip .pt{margin:0 calc(11px - .5em)}",
+      "para": "  .g2-cab .chip .pt{margin:0 6px}",
+      "antigos": []
+    },
+    {
+      "o_que": "o nome comprido do estilo quebra a linha e não alarga a coluna dos rótulos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
+      "de": "    justify-content:center;gap:3px;height:auto;width:0;min-width:100%;align-self:stretch}",
+      "para": "    justify-content:center;gap:3px;height:auto;min-width:0;align-self:stretch}",
+      "antigos": []
+    },
+    {
+      "o_que": "a linha do Estilo de jogo tem a altura da letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
+      "de": "    width:100%;font:500 12px/16px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);cursor:help;\n    line-height:max(16px,calc(2em - 12px))}",
+      "para": "    width:100%;font:500 12px/16px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);cursor:help}",
+      "antigos": []
+    },
+    {
+      "o_que": "o campo do nome do efeito cresce com a letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
+      "de": "  .criar .nome-criar{height:30px;width:max(150px,9em);flex:0 0 auto;padding:0 11px;border-radius:7px;",
+      "para": "  .criar .nome-criar{height:30px;width:150px;flex:0 0 auto;padding:0 11px;border-radius:7px;",
+      "antigos": []
+    },
+    {
+      "o_que": "o efeito escolhido começa depois do nome da família",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
+      "de": "    f'\\n  .g2-fam[data-fam=\"{f}\"] + .g2-imersao{{padding-left:max({29 + round(len(f) * 6.6)}px,'\n    f'calc(24px + {round(len(f) * .58, 2)}em))}}'",
+      "para": "    f'\\n  .g2-fam[data-fam=\"{f}\"] + .g2-imersao{{padding-left:{29 + round(len(f) * 6.6)}px}}'",
+      "antigos": []
+    },
+    {
+      "o_que": "os botões de força dos LEDs centram a letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba04.py",
+      "de": "  .brilhos button{height:24px;font-size:12px;line-height:1}",
+      "para": "  .brilhos button{height:24px;font-size:12px}",
+      "antigos": []
+    },
+    {
+      "o_que": "a linha do nome do controle da Calibrar tem a altura da letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/calibrar.py",
+      "de": "  .ctr .nome{font-size:12.5px;color:var(--fg);line-height:max(15px,calc(2em - 12px));white-space:nowrap;",
+      "para": "  .ctr .nome{font-size:12.5px;color:var(--fg);line-height:15px;white-space:nowrap;",
+      "antigos": []
+    },
+    {
+      "o_que": "o respiro das leituras cede e a Calibrar não rola",
+      "arquivo": "src/hefesto_dualsense4unix/interface/calibrar.py",
+      "de": "  .lin + .lin{margin-top:calc(11px - 1em)}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o respiro dos ajustes da mira cede e a Calibrar não rola",
+      "arquivo": "src/hefesto_dualsense4unix/interface/calibrar.py",
+      "de": "  .mira > .desl{margin-top:calc(18px - 1.5em)}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a lista da Calibrar centra a letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/calibrar.py",
+      "de": "               color:var(--fg);font-family:inherit;font-size:12px;line-height:calc(2em / 3 + 8px);cursor:pointer}",
+      "para": "               color:var(--fg);font-family:inherit;font-size:12px;cursor:pointer}",
+      "antigos": []
     }
   ],
   "nao_mordem": []
