@@ -11,6 +11,7 @@ import pytest
 from hefesto_dualsense4unix.core.controller import ControllerState
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
+from hefesto_dualsense4unix.daemon import subsystems
 from hefesto_dualsense4unix.daemon.subsystems import mouse as sub_mouse
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.schema import MatchAny
@@ -2515,19 +2516,16 @@ def _reports(no: _NoK7) -> list[list[tuple[int, str, int]]]:
     return reports
 
 
-def _dois_fios(a: Any, b: Any) -> list[BaseException]:
+def _dois_fios(*alvos: Any) -> list[BaseException]:
     erros: list[BaseException] = []
 
-    def _guardando(alvo: Any) -> Any:
-        def corpo() -> None:
-            try:
-                alvo()
-            except BaseException as exc:
-                erros.append(exc)
+    def corpo(alvo: Any) -> None:
+        try:
+            alvo()
+        except BaseException as exc:
+            erros.append(exc)
 
-        return corpo
-
-    fios = [threading.Thread(target=_guardando(a)), threading.Thread(target=_guardando(b))]
+    fios = [threading.Thread(target=corpo, args=(alvo,)) for alvo in alvos]
     for fio in fios:
         fio.start()
     for fio in fios:
@@ -2540,27 +2538,23 @@ def _um_fio_por_report(no: _NoK7) -> None:
     reports = _reports(no)
     assert reports, "nada foi escrito"
     misturados = [r for r in reports if len({fio for fio, _e, _v in r}) > 1]
-    assert not misturados, (
-        f"{len(misturados)} de {len(reports)} reports misturam dois fios, o primeiro: "
-        f"{[(e, v) for _f, e, v in misturados[0]]}")
+    assert not misturados, f"{len(misturados)} reports misturam dois fios: {misturados[0]}"
+
+
+def _mexer_por_dois(no: _NoK7, entrada: Any, laco: Any) -> None:
+    erros = _dois_fios(*(lambda alvo=alvo: [alvo(i) for i in range(_VOLTAS)]
+                         for alvo in (entrada, laco)))
+    assert erros == [], erros
+    _um_fio_por_report(no)
 
 
 def test_o_cursor_do_toque_mexido_por_dois_fios_nao_mistura_o_report(no: _NoK7) -> None:
     cursor = CursorDoToque()
     assert cursor.start()
 
-    def entrada() -> None:
-        for i in range(_VOLTAS):
-            cursor.mover(1.0 + (i % 3), 1.0, peca="p1", agora=float(i))
-
-    def laco() -> None:
-        for i in range(_VOLTAS):
-            cursor.clicar("p1", i % 2 == 0, agora=float(i))
-
-    erros = _dois_fios(entrada, laco)
-
-    assert erros == [], erros
-    _um_fio_por_report(no)
+    _mexer_por_dois(
+        no, lambda i: cursor.mover(1.0 + (i % 3), 1.0, peca="p1", agora=float(i)),
+        lambda i: cursor.clicar("p1", i % 2 == 0, agora=float(i)))
 
 
 def test_o_giro_do_fio_da_entrada_e_o_tique_do_laco_nao_misturam_o_report_do_mouse(
@@ -2569,20 +2563,43 @@ def test_o_giro_do_fio_da_entrada_e_o_tique_do_laco_nao_misturam_o_report_do_mou
     mouse = UinputMouseDevice()
     assert mouse.start()
 
-    def entrada() -> None:
-        for i in range(_VOLTAS):
-            mouse.emit_gyro_move(2.0, 2.0, now=float(i))
+    _mexer_por_dois(
+        no, lambda i: mouse.emit_gyro_move(2.0, 2.0, now=float(i)),
+        lambda i: mouse.dispatch(lx=255, ly=255, rx=128, ry=128, l2=0, r2=0, now=float(i),
+                                 buttons=frozenset({"cross"} if i % 2 == 0 else ())))
 
-    def laco() -> None:
-        for i in range(_VOLTAS):
-            apertado = frozenset({"cross"}) if i % 2 == 0 else frozenset()
-            mouse.dispatch(
-                lx=255, ly=255, rx=128, ry=128, l2=0, r2=0, buttons=apertado, now=float(i))
 
-    erros = _dois_fios(entrada, laco)
+OUTROS_ESCRITORES = {
+    "perfil": lambda t, i: t.set_bindings({"cross": (("KEY_A", "KEY_B")[i % 2],)}),
+    "parar": lambda t, i: t.stop() if i == _VOLTAS // 2 else time.sleep(_ATRASO_S),
+}
 
-    assert erros == [], erros
-    _um_fio_por_report(no)
+
+@pytest.mark.parametrize("porta", list(OUTROS_ESCRITORES))
+def test_o_teclado_mexido_por_dois_fios_nao_mistura_o_report(porta: str, no: _NoK7) -> None:
+    teclado = UinputKeyboardDevice(bindings={"cross": ("KEY_LEFTCTRL", "KEY_A")})
+    assert teclado.start()
+
+    _mexer_por_dois(
+        no, lambda i: teclado.dispatch(frozenset({"cross"} if i % 2 == 0 else ())),
+        lambda i: OUTROS_ESCRITORES[porta](teclado, i))
+    assert no.escritas_depois_do_fim == 0
+
+
+def test_o_ps_que_digita_nao_devolve_as_teclas_do_perfil_que_saiu(no: _NoK7) -> None:
+    teclado = UinputKeyboardDevice(bindings={"cross": ("KEY_A",)})
+    assert teclado.start()
+    novas = {"cross": ("KEY_B",)}
+    troca = threading.Thread(target=teclado.set_bindings, args=(novas,))
+
+    def no_meio(_botao: str) -> None:
+        troca.start()
+        troca.join(0.2)
+
+    teclado._emit_sequence_press = no_meio  # type: ignore[method-assign]
+    assert hotkey._digitar_o_ps(SimpleNamespace(_keyboard_device=teclado), "KEY_LEFTMETA")
+    troca.join(5)
+    assert teclado.bindings == novas, "o PS devolveu as teclas do perfil que saiu"
 
 
 def test_o_analogico_anda_o_cursor_e_os_gatilhos_clicam(no: _NoK7) -> None:
@@ -6788,33 +6805,25 @@ def test_parar_a_emulacao_de_mouse_nao_solta_a_tecla_do_analogico(
     sub_mouse.fechar_as_teclas_do_analogico(daemon)
 
 
-PARADAS = {
-    "mouse": lambda d: sub_mouse.stop_mouse_emulation(d, persist=False),
-    "teclado": lambda d: d.modulos.keyboard.stop_keyboard_emulation(d),
-    "analogico": lambda d: sub_mouse.fechar_as_teclas_do_analogico(d),
-    "desligar-mouse": lambda d: asyncio.run(d.modulos._parar_mouse(d)),
-    "desligar-teclado": lambda d: asyncio.run(d.modulos._parar_teclado(d)),
-}
+PARADAS = [
+    ("_mouse_device", lambda d: sub_mouse.stop_mouse_emulation(d, persist=False)),
+    ("_keyboard_device", lambda d: subsistema.stop_keyboard_emulation(d)),
+    ("_teclas_do_analogico", sub_mouse.fechar_as_teclas_do_analogico),
+    ("_mouse_device", lambda d: asyncio.run(subsystems._parar_mouse(d))),
+    ("_keyboard_device", lambda d: asyncio.run(subsystems._parar_teclado(d))),
+]
 
 
-@pytest.mark.parametrize("porta", list(PARADAS))
-def test_o_no_virtual_so_fecha_com_a_trava_da_volta_que_escreve_nele(porta: str) -> None:
-    import threading
-
-    from hefesto_dualsense4unix.daemon import subsystems
-    from hefesto_dualsense4unix.daemon.subsystems import keyboard  # noqa: F401
-
+@pytest.mark.parametrize(("no", "parar"), PARADAS)
+def test_o_no_virtual_so_fecha_com_a_trava_da_volta_que_escreve_nele(no: str, parar: Any) -> None:
     donos: list[int | None] = []
 
     def fechar() -> None:
         donos.append(gp.trava_da_entrada(daemon).dono)
 
-    daemon = types.SimpleNamespace(
-        modulos=subsystems, config=types.SimpleNamespace(),
-        **{{"mouse": "_mouse_device", "analogico": "_teclas_do_analogico"}.get(
-            porta.removeprefix("desligar-"), "_keyboard_device"):
-           types.SimpleNamespace(stop=fechar, fechar=fechar)})
-    PARADAS[porta](daemon)
+    daemon = SimpleNamespace(
+        config=SimpleNamespace(), **{no: SimpleNamespace(stop=fechar, fechar=fechar)})
+    parar(daemon)
     assert donos == [threading.get_ident()], "o nó fechou sem a trava de quem escreve nele"
     assert gp.trava_da_entrada(daemon).dono is None
 

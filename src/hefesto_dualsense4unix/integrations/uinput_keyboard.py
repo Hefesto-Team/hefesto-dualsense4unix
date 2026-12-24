@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -10,6 +11,7 @@ from hefesto_dualsense4unix.core.keyboard_mappings import (
     KeyBinding,
     is_virtual_token,
 )
+from hefesto_dualsense4unix.integrations.uinput_mouse import _um_escritor_por_vez
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
@@ -90,7 +92,10 @@ class UinputKeyboardDevice:
     _pressed_buttons: frozenset[str] = field(default_factory=frozenset)
     _quem_segura: dict[str, int] = field(default_factory=dict)
     _virtual_token_warned: bool = False
+    _escrita_trava: Any = field(
+        default_factory=threading.RLock, repr=False, compare=False)
 
+    @_um_escritor_por_vez
     def start(self) -> bool:
         if self._device is not None:
             return True
@@ -122,6 +127,7 @@ class UinputKeyboardDevice:
             logger.warning("uinput_keyboard_create_failed", err=str(exc))
             return False
 
+    @_um_escritor_por_vez
     def stop(self) -> None:
         if self._device is None:
             return
@@ -138,10 +144,12 @@ class UinputKeyboardDevice:
     def is_active(self) -> bool:
         return self._device is not None
 
+    @_um_escritor_por_vez
     def set_bindings(self, bindings: dict[str, KeyBinding]) -> None:
         self._release_all()
         self.bindings = dict(bindings)
 
+    @_um_escritor_por_vez
     def dispatch(self, buttons_pressed: frozenset[str]) -> None:
         if self._device is None or self._uinput_mod is None:
             return
@@ -157,6 +165,7 @@ class UinputKeyboardDevice:
 
         self._pressed_buttons = now_mapped
 
+    @_um_escritor_por_vez
     def prime(self, buttons_pressed: frozenset[str]) -> None:
         if self._device is None or self._uinput_mod is None:
             return
@@ -205,6 +214,7 @@ class UinputKeyboardDevice:
             for _nome, alheio in alheios:
                 self._device.emit(alheio, 1, syn=False)
 
+    @_um_escritor_por_vez
     def _emit_sequence_press(self, button: str) -> None:
         seq = self.bindings.get(button)
         if not seq:
@@ -238,6 +248,7 @@ class UinputKeyboardDevice:
                 phase="press",
             )
 
+    @_um_escritor_por_vez
     def _emit_sequence_release(self, button: str) -> None:
         seq = self.bindings.get(button)
         if not seq:

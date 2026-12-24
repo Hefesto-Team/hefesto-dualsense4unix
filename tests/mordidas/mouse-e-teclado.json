@@ -254,6 +254,34 @@
    "de": "        with trava_da_entrada(daemon):\n            dispositivo = getattr(daemon, \"_keyboard_device\", None)\n",
    "para": "        if True:\n            dispositivo = getattr(daemon, \"_keyboard_device\", None)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a troca de perfil espera o toque que o teclado virtual está escrevendo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_keyboard.py",
+   "de": "    @_um_escritor_por_vez\n    def set_bindings(",
+   "para": "    def set_bindings(",
+   "antigos": []
+  },
+  {
+   "o_que": "a parada do teclado virtual espera o toque que ele está escrevendo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_keyboard.py",
+   "de": "    @_um_escritor_por_vez\n    def stop(",
+   "para": "    def stop(",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta da entrada escreve no teclado virtual com a tranca dele",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_keyboard.py",
+   "de": "    @_um_escritor_por_vez\n    def dispatch(",
+   "para": "    def dispatch(",
+   "antigos": []
+  },
+  {
+   "o_que": "o PS que digita não devolve as teclas do perfil que saiu",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "    with getattr(teclado, \"_escrita_trava\", contextlib.nullcontext()):\n",
+   "para": "    with contextlib.nullcontext():\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

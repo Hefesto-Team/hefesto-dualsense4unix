@@ -66,17 +66,18 @@ def _digitar_o_ps(daemon: Any, token: str) -> bool:
     if not getattr(teclado, "is_active", lambda: True)():
         logger.info("ps_digita_teclado_parado", token=token)
         return False
-    antes = dict(getattr(teclado, "bindings", None) or {})
     seq = tuple(token.split("+"))
-    try:
-        teclado.bindings = {**antes, "ps": seq}
-        teclado._emit_sequence_press("ps")
-        teclado._emit_sequence_release("ps")
-    except Exception as exc:
-        logger.warning("ps_digita_falhou", token=token, err=str(exc))
-        return False
-    finally:
-        teclado.bindings = antes
+    with getattr(teclado, "_escrita_trava", contextlib.nullcontext()):
+        antes = dict(getattr(teclado, "bindings", None) or {})
+        try:
+            teclado.bindings = {**antes, "ps": seq}
+            teclado._emit_sequence_press("ps")
+            teclado._emit_sequence_release("ps")
+        except Exception as exc:
+            logger.warning("ps_digita_falhou", token=token, err=str(exc))
+            return False
+        finally:
+            teclado.bindings = antes
     logger.info("ps_digitou", token=token, teclas=list(seq))
     return True
 
