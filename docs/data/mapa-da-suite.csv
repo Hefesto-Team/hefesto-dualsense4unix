@@ -36,5 +36,5 @@
 "tests/unit/test_proton_e_video.py","proton-e-video",4743,252,"proton-e-video",9,"install-e-sistema",4,"area"
 "tests/unit/test_radio.py","radio",11191,510,"radio",19,"cabo-e-portas",16,"area"
 "tests/unit/test_som_microfone.py","som-microfone",8907,419,"extensoes",17,"som-microfone",17,"area"
-"tests/unit/test_som_saida.py","som-saida",8004,439,"som-saida",20,"som-microfone",10,"area"
+"tests/unit/test_som_saida.py","som-saida",7848,438,"som-saida",20,"som-microfone",10,"area"
 "tests/unit/test_steam.py","steam",3884,222,"steam",13,"lancamento-do-jogo",8,"area"
