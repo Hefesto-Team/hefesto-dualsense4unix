@@ -4661,8 +4661,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             import threading
 
             fora_do_laco = threading.Timer(segundos, self._o_prazo_dos_receptores_venceu)
-            fora_do_laco.daemon = True
-            fora_do_laco.name = "receptores-2-4g-prazo"
+            fora_do_laco.daemon, fora_do_laco.name = True, "receptores-2-4g-prazo"
             fora_do_laco.start()
             return fora_do_laco
         return laco.call_later(segundos, self._o_prazo_dos_receptores_venceu)

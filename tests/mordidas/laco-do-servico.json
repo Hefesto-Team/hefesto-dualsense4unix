@@ -529,8 +529,8 @@
   {
    "o_que": "o Timer sem nome não passa pela régua dos donos",
    "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "            fora_do_laco.name = \"receptores-2-4g-prazo\"\n",
-   "para": "",
+   "de": "            fora_do_laco.daemon, fora_do_laco.name = True, \"receptores-2-4g-prazo\"\n",
+   "para": "            fora_do_laco.daemon = True\n",
    "antigos": []
   }
  ],

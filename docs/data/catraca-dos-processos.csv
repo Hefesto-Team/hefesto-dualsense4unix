@@ -85,6 +85,7 @@ fio,src/hefesto_dualsense4unix/profiles/loader.py,_talvez_semear_jogos
 fio,src/hefesto_dualsense4unix/profiles/manager.py,PedidosEmFioProprio.pedir
 fio,src/hefesto_dualsense4unix/utils/escrita_inteira.py,_Durabilidade.pedir
 fio,src/hefesto_dualsense4unix/utils/escrita_inteira.py,_Gravador.agendar
+fio,src/hefesto_dualsense4unix/utils/logging_config.py,AgregadoDoDiario._agendar
 fio,src/hefesto_dualsense4unix/utils/logging_config.py,RegistroDoServico.abrir
 fio,src/hefesto_dualsense4unix/utils/nome_do_fio.py,desinstalar
 fio,src/hefesto_dualsense4unix/utils/nome_do_fio.py,instalar
