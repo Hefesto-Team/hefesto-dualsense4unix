@@ -170,7 +170,7 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
          color:var(--texto-suave);border-bottom:1px solid var(--border-sutil);
          text-decoration:none}
   .saude:last-child{border-bottom:none}
-  .saude .selo{flex:0 0 76px;text-align:center}
+  .saude .selo{flex:0 0 76px;text-align:center;padding-block:calc(14px - 1em)}
   .selo .sg{margin-right:4px;font-weight:700}
   .selo.ok{background:transparent;color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
   .selo.aviso{background:var(--orange);color:var(--app-bg)}

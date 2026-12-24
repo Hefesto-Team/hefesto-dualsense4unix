@@ -491,12 +491,15 @@ O_QUE_PASSA_DA_BORDA = r"""(function(){
     if(!caixa(n).width) return;
     nomes++;
     if(texto(n).right > caixa(n.nextElementSibling.querySelector('select, input, button')).left) fora.push(n.textContent.trim()); });
+  document.querySelectorAll('.saude .selo').forEach(function(p){
+    nomes++;
+    if(caixa(p).height > caixa(p.parentElement).height) fora.push(p.textContent.trim()); });
   return JSON.stringify({largura: innerWidth, botoes: botoes, nomes: nomes, fora: fora});
 })()"""
 
 
 @pytest.mark.parametrize(("pagina", "botoes", "nomes"), [
-    ("05-vibracao.html", 6, 0), ("06-navegacao.html", 10, 22), ("09-sistema.html", 14, 0), ("10-perfis.html", 8, 3)])
+    ("05-vibracao.html", 6, 0), ("06-navegacao.html", 10, 22), ("09-sistema.html", 14, 7), ("10-perfis.html", 8, 3)])
 def test_na_menor_janela_os_textos_cabem_nos_botoes_e_os_nomes_nao_entram_nos_campos(
         monkeypatch: pytest.MonkeyPatch, pagina: str, botoes: int, nomes: int) -> None:
     gerar.garantir()

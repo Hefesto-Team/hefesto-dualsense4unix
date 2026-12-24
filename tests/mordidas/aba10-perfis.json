@@ -189,6 +189,13 @@
       "de": "  .campo .seg.alvos button{flex:1 1 0;min-width:max-content;height:var(--h-escolha);padding:0 4px}",
       "para": "  .campo .seg.alvos button{flex:1 1 0;min-width:0;height:var(--h-escolha);padding:0 4px}",
       "antigos": []
+    },
+    {
+      "o_que": "os selos do Status cedem o respiro à letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba09.py",
+      "de": "  .saude .selo{flex:0 0 76px;text-align:center;padding-block:calc(14px - 1em)}",
+      "para": "  .saude .selo{flex:0 0 76px;text-align:center}",
+      "antigos": []
     }
   ],
   "nao_mordem": []
