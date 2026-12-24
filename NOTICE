@@ -262,6 +262,9 @@ Vibração fina, alto-falante e microfone pelo Bluetooth
 
   - SAxense, de Sdore (MPL-2.0): a vibração fina pelo Bluetooth.
     https://github.com/egormanga/SAxense e https://apps.sdore.me/SAxense
+  - as correções e as amostras de pacote que Nielk1 publicou no SAxense (sem
+    licença declarada): o comando que liga e desliga o microfone e o formato do
+    som dele. https://github.com/egormanga/SAxense/issues/1
   - DS5Dongle, de awalol (MIT, com o src/audio.cpp em MPL-2.0): o microfone, o
     alto-falante e a vibração juntos no mesmo relatório.
     https://github.com/awalol/DS5Dongle
@@ -292,7 +295,8 @@ Gatilhos adaptativos
 Relatórios, luzes, toque, movimento, bateria, calibração e firmware
 -------------------------------------------------------------------
 
-  - Game Controller Collective Wiki (CC BY-SA): o mapa campo a campo.
+  - Game Controller Collective Wiki, com a pesquisa de Nielk1 (CC BY-SA): o mapa
+    campo a campo.
     https://controllers.fandom.com/wiki/Sony_DualSense/Data_Structures
   - hid-playstation, da Sony Interactive Entertainment, no Linux
     (GPL-2.0-or-later): os relatórios, a soma de verificação, a calibração, a
@@ -317,7 +321,7 @@ Nintendo e 8BitDo
     https://github.com/dekuNukem/Nintendo_Switch_Reverse_Engineering
   - hid-nintendo, de Daniel J. Ogorchock, Nadia Holmquist Pedersen, Emily
     Strickland e Ryan McClelland, no Linux (GPL-2.0-or-later): a conversa com o
-    Pro Controller por cabo e Bluetooth.
+    Pro Controller por cabo e Bluetooth. https://github.com/torvalds/linux
   - 8bitdo-firmware, do projeto fwupd (sem licença declarada): os modos de cada
     8BitDo. https://github.com/fwupd/8bitdo-firmware
 
@@ -330,7 +334,8 @@ Toque e movimento nos emuladores (DSU)
     https://github.com/v1993/gcemuhook e https://github.com/v1993/evdevhook2
   - joycond-cemuhook, de joaorb64 (MIT): o pacote de repouso.
     https://github.com/joaorb64/joycond-cemuhook
-  - DS4Windows, de hbashton (GPL-3.0): os prazos de cada cliente.
+  - DS4Windows, de Jays2Kings, Ryochan7, Schmaldeo e hbashton (GPL-3.0): os
+    prazos de cada cliente.
     https://github.com/hbashton/DS4Windows
   - Azahar (GPL-3.0), Dolphin (GPL-2.0-or-later) e Cemu (MPL-2.0): o que cada
     emulador espera. https://github.com/azahar-emu/azahar,
@@ -361,6 +366,8 @@ Jogos
 
   - Wine (LGPL-2.1-or-later): os jogos de Windows no Linux, com o controle
     dentro deles. https://gitlab.winehq.org/wine/wine
+  - o artigo de Nicholas Tay (sem licença declarada): o DualSense inteiro no Wine,
+    sem passar pelo modo Xbox. https://nick.tay.blue/2024/01/21/wine-dualsense/
   - Proton, da Valve (BSD-3-Clause, e cada parte com a própria licença): o
     caminho do jogo da Steam até o controle.
     https://github.com/ValveSoftware/Proton
@@ -415,7 +422,8 @@ Avisos de licença
 Quatro partes do código seguem de perto o que essas fontes publicaram:
 
   - o pedido que liga o microfone pelo Bluetooth, em
-    integrations/dualsense_bt_audio.py: o do DS5Dongle;
+    integrations/dualsense_bt_audio.py: o do DS5Dongle, com o comando que Nielk1
+    publicou;
   - os arranjos do som pelo Bluetooth, em integrations/alto_falante_bt.py: os do
     DS5Dongle, do dualsense-bt-haptics e do Senshi;
   - a conta dos efeitos de gatilho, em core/trigger_effects.py: a de Nielk1;

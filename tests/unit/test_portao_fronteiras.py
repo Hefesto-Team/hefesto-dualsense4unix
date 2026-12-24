@@ -284,15 +284,17 @@ def _o_conferidor():
 def test_a_fonte_externa_citada_sem_credito_no_notice_e_acusada():
     conferidor = _o_conferidor()
     textos = {
-        "docs/protocol/som.md": "O som é o de `https://github.com/fulana/som-do-controle/blob/main/a.c`.\n",
+        "docs/protocol/som.md": "O som é o de `https://github.com/fulana/som-do-controle/blob/main/a.c`.\n"
+                                "https://gitlab.exemplo.org/dita/radio/-/a.c e https://gitlab.com/api/v4/x\n",
         "src/pacote/servico.py": 'F = "beltrano/gatilho@0a1b2c3 a.c:12"\nG = "https://gist.github.com/ciclana/ab12"\n'
                                  'W = "https://controles.fandom.com/wiki/X"\nC = "https://github.com/Hefesto-Team/x"\n',
     }
-    creditos = "https://github.com/fulana/som-do-controle\nBeltrano/Gatilho\nciclana/ab12\ncontroles.fandom.com/wiki\n"
+    creditos = "https://github.com/fulana/som-do-controle\nBeltrano/Gatilho\ndita/radio\nciclana/ab12\ncontroles.fandom.com/wiki\n"
     assert conferidor.fontes_sem_credito(textos, creditos) == []
     assert conferidor.fontes_sem_credito(textos, "fulana/som-do-controle-2\n") == [
         f"{onde}: a fonte {fonte} não está nos créditos do NOTICE" for onde, fonte in (
-            ("docs/protocol/som.md:1", "fulana/som-do-controle"), ("src/pacote/servico.py:1", "beltrano/gatilho"),
+            ("docs/protocol/som.md:1", "fulana/som-do-controle"), ("docs/protocol/som.md:2", "dita/radio"),
+            ("src/pacote/servico.py:1", "beltrano/gatilho"),
             ("src/pacote/servico.py:2", "ciclana/ab12"), ("src/pacote/servico.py:3", "controles.fandom.com"),
         )]
 
@@ -300,7 +302,7 @@ def test_a_fonte_externa_citada_sem_credito_no_notice_e_acusada():
 def test_o_nome_agradecido_no_readme_sem_endereco_ou_licenca_no_notice_e_acusado():
     conferidor = _o_conferidor()
     readme = ("## Quem abriu o caminho\n\nObrigado.\n\n- O som: Fulana (som-um), beltrano e\n  a Wiki de Teste.\n"
-              "- Os jogos: ciclano e tocador.\n\nA lista está no NOTICE.\n\n## Licença\n")
+              "- ciclano e tocador.\n\nA lista está no NOTICE.\n\n## Licença\n")
     notice = ("CRÉDITOS: TESTE\n\n  - som-um, de Fulana (MIT): o som.\n    https://exemplo.org/som\n"
               "  - Wiki de Teste, de Beltrano (CC BY-SA): https://exemplo.org/wiki\n{}\nMATERIAL DE FORA\n")
     jogos = "  - tocador-de-jogos (GPL-3.0): {}\n  - ciclano{}: https://exemplo.org/c\n"

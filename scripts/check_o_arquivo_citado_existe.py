@@ -29,6 +29,7 @@ FONTES_CITADAS_EM = ("src/", "docs/protocol/")
 TEXTO_QUE_CITA = (".py", ".md", ".json", ".js", ".css")
 FONTE_EXTERNA = re.compile(
     r"(?:(?:raw\.githubusercontent|(?:api\.|gist\.|www\.)?github)\.com/(?:repos/)?([\w-]+/[\w.-]+)"
+    r"|\bgitlab(?:\.[\w-]+)+/(?!api/)([\w-]+/[\w.-]+)"
     r"|(?<![\w./-])([\w-]+/[\w.-]+)@[0-9a-f]{7,40}\b|\b([\w-]+\.fandom\.com)/)")
 DA_CASA = "Hefesto-Team/"
 AGRADECIMENTO = re.compile(r"^## Quem abriu o caminho\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
@@ -92,7 +93,7 @@ def nomes_do_readme_sem_credito(readme: str, notice: str) -> list[str]:
     completos = [re.sub(r"https://\S+", "", item) for item in (" ".join(i.split()) for i in ITEM.findall(creditos.group(0)))
                  if "https://" in item and LICENCA.search(item)]
     nomes = [re.sub(r"^[ao] ", "", nome.strip()) for item in ITEM.findall(agradecimento.group(1))
-             for nome in ENTRE_NOMES.split(" ".join(item.split()).partition(": ")[2]) if nome.strip()]
+             for nome in ENTRE_NOMES.split(re.sub(r"^[^:]*: ", "", " ".join(item.split()))) if nome.strip()]
     return [f"README.md: {nome} não está no NOTICE com endereço e licença" for nome in nomes
             if not any(re.search(rf"(?<!\w){re.escape(nome)}(?!\w)", item, re.IGNORECASE) for item in completos)]
 

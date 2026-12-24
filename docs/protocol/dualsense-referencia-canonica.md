@@ -1726,7 +1726,7 @@ HyperPop Remix Green, `15` HyperPop Rhythm Blue, `Z5` Monster Hunter Wilds, `Z7`
 Ghost of Yōtei Gold, `Z8` Ghost of Yōtei Black, `ZC` Astro Bot Joyful, `ZD`
 Marathon, `ZE` Genshin Impact e `ZF` 007 First Light. O `ZC` é o Astro Bot Joyful
 também no `dualshock-tools` de 24/12/2026 (`js/controllers/ds5-controller.js:433`;
-a procedência de cada código está no cabeçalho do CSV). O PRODUTO
+a procedência de cada código está na coluna `fonte` do CSV). O PRODUTO
 NÃO TEM MAIS ESSA LACUNA desde 25/09/2026:
 `integrations/cor_do_plastico.TABELA` é LIDA do CSV, com todos, e um código que
 nem o CSV conhece sai com o nome do modelo pelo PID («DualSense» ou «DualSense

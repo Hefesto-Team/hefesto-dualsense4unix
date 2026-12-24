@@ -28,7 +28,7 @@
     {
       "o_que": "o nome arrancado do NOTICE reprova na árvore de verdade",
       "arquivo": "NOTICE",
-      "de": "https://github.com/egormanga/SAxense e ",
+      "de": "    https://github.com/awalol/DS5Dongle\n",
       "para": "",
       "antigos": []
     },
@@ -44,6 +44,20 @@
       "arquivo": "NOTICE",
       "de": "com o codec `Opus`",
       "para": "com o codec",
+      "antigos": []
+    },
+    {
+      "o_que": "a fonte citada pelo GitLab também precisa de crédito",
+      "arquivo": "scripts/check_o_arquivo_citado_existe.py",
+      "de": "gitlab(?:",
+      "para": "gitlabe(?:",
+      "antigos": []
+    },
+    {
+      "o_que": "a linha de nomes do README sem assunto não passa calada",
+      "arquivo": "scripts/check_o_arquivo_citado_existe.py",
+      "de": "re.sub(r\"^[^:]*: \", \"\", \" \".join(item.split()))",
+      "para": "\" \".join(item.split()).partition(\": \")[2]",
       "antigos": []
     }
   ],
