@@ -355,7 +355,10 @@
    "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
    "de": "    return any(len(cor) >= 3 and any(cor[:3]) for cor in cores if cor)\n",
    "para": "    return False\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_gatilho_e_luz.py::test_sem_modo_escrito_a_cor_de_um_controle_e_o_personalizado_que_a_tela_mostra"
+   ]
   }
  ],
  "nao_mordem": [
