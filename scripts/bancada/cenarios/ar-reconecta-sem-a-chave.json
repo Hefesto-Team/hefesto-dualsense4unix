@@ -11,6 +11,7 @@
   {"faz": "ar.sai", "em": 1, "valores": {"esquece": true}},
   {"canal": "ar.no_do_kernel", "em": 1, "igual": false, "ate_s": 5},
   {"faz": "ar.volta", "em": 1, "valores": {"recusada": true}},
+  {"canal": "ar.vinculos", "em": 1, "igual": 1, "ate_s": 1},
   {"canal": "ar.no_do_kernel", "em": 1, "igual": false, "ate_s": 5}
  ]
 }

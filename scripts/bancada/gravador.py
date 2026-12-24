@@ -287,6 +287,7 @@ def rodar(aparelho: AparelhoDeVerdade, saida: Path, so: str = "", dizer: Callabl
     dia = datetime.date.today().isoformat()
     fita = ct.Fita(aparelho.modelo, aparelho.transporte, f"{aparelho.origem}: {dia}", aparelho.descritor, respostas, trechos)
     caminho = saida / f"{aparelho.modelo}-{aparelho.transporte}-{dia}.json.gz"
+    saida.mkdir(parents=True, exist_ok=True)
     gravar_fita(caminho, fita, aparelho.enderecos)
     faltaram = [p.nome for p in pedidos if p.nome not in trechos]
     dizer(f"\nGravado em {caminho}: {len(trechos)} gestos, {caminho.stat().st_size // 1024} KiB.")

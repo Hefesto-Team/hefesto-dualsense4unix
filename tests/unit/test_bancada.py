@@ -34,7 +34,9 @@ from bancada.rodar import ABERTO, NAO_MEDIDO, PASSOU, REPROVOU
 from bancada.som import TAXA, tom
 from bancada.tela import Fatos
 
+from hefesto_dualsense4unix.app.ipc_bridge import teto_da_linha_de_comando
 from hefesto_dualsense4unix.core import ds_output_report as rep
+from hefesto_dualsense4unix.daemon.lifecycle import TETO_DE_FIOS_EM_REPOUSO
 from hefesto_dualsense4unix.integrations import alto_falante_bt as _som_bt, hidraw_broker_client, pad_usb
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import frame_opus_do_report
 from hefesto_dualsense4unix.interface.frases_banidas import primeiro_trecho_banido as banida
@@ -606,6 +608,9 @@ def test_controle_o_gravador_so_le(tmp_path, monkeypatch):
     no.chmod(0)
     monkeypatch.setattr(hidraw_broker_client, "abrir_hidraw", lambda _no, escrita: SimpleNamespace(fd=[lido.fd, -1][escrita]))
     assert gr.abrir_para_ler(str(no)) == lido.fd
+    lido.descritor = b""
+    monkeypatch.setattr(gr, "pedidos_do_modelo", lambda *_: [])
+    assert gr.rodar(lido, tmp_path / "x/y", dizer=str) == 0 and [*(tmp_path / "x/y").iterdir()]
     os.close(lido.fd)
     for veio in (41, 64):
         monkeypatch.setattr(gr.fcntl, "ioctl", lambda _, pedido, *__, veio=veio: min(veio, pedido >> 16 & 0x3FFF))
@@ -925,6 +930,8 @@ def test_m2_o_fio_sem_dono_aparece_e_o_do_servico_nao(tmp_path: Path) -> None:
     fios = extra_m2.os_fios("41", tmp_path)
     ditos = extra_m2.orfaos(fios, "41")
     assert len(ditos) == 1 and "fio-de-ninguem" in ditos[0]
+    fios = {n: "hefesto-laco_0" for n in range(TETO_DE_FIOS_EM_REPOUSO.para(2) + 1)}
+    assert extra_m2.acima_do_teto(fios, "0", 2) and not extra_m2.acima_do_teto(fios, "0", 3)
     assert extra_m2.contados({1: "hefesto-laco_0", 2: "hefesto-laco_1", 3: "gmain"}) == "hefesto-laco_ 2, gmain 1"
 
 
@@ -992,6 +999,14 @@ def test_m3_a_mesa_compara_com_a_guarda(monkeypatch):
         da_mesa.ler("mesa.mesmos_numeros", None, 0.0)
     m3.DonoDaMesa().fazer(Passo("mesa.guarda"))
     assert da_mesa.ler("mesa.mesmos_numeros", None, 0.0)[0].valor == []
+    monkeypatch.setattr(m3, "_olho", lambda: 1 / 0)
+    monkeypatch.setattr(m3, "as_luzes_do_computador", lambda: {"x": 1})
+    pousado = m3.DonoDaMesa()
+    pousado.montar(ct.replace(M3_CENA, nivel="pousado"))
+    pousado.fazer(Passo("mesa.guarda"))
+    assert (m3._MEMORIA.luzes, m3._MEMORIA.computador) == ({}, {"x": 1})
+    monkeypatch.setattr(m3, "_olho", lambda: olho)
+    m3.DonoDaMesa().fazer(Passo("mesa.guarda"))
     depois = time.monotonic() + 1
     olho.ler = _m3_olho(**{"luz.jogador": [(1, 1, depois), (2, 3, depois)]}).ler
     assert da_mesa.ler("mesa.mesmos_numeros", None, 0.0)[0].valor == [1]
@@ -1059,6 +1074,22 @@ def test_m3_o_bluez_de_mentira_sabe_quem_esta_no_radio():
     ligados = [f["Connected"] for faces in bluez.mesa.values() for f in faces.values() if "Paired" in f]
     assert ligados == [True, True]
     assert bluez.no_do_lugar(1).rsplit("/", 1)[0] != bluez.no_do_lugar(2).rsplit("/", 1)[0]
+
+
+def test_m3_o_fisico_a_vista_volta_a_nascer_escondido(tmp_path, monkeypatch):
+    pedidos = []
+    monkeypatch.setattr(m3, "REGRAS", tmp_path / "regras")
+    monkeypatch.setattr(m3.import_module("bancada.som"), "exigir_a_vm", lambda: pedidos.append("vm"))
+    monkeypatch.setattr(m3.subprocess, "run", lambda pedido, **_: pedidos.append(pedido[-1]))
+    dono = m3.OlhoDoComputador()
+    dono.desmontar()
+    assert pedidos == []
+    dono.fazer(Passo("computador.fisico_nasce_a_vista"))
+    regra = (tmp_path / "regras" / m3.A_VISTA).read_text().splitlines()
+    assert len(regra) == 2 and all(li.endswith('MODE:="0666"') for li in regra)
+    assert min(m3.A_VISTA, "73-hefesto-ps5-controller.rules") == m3.A_VISTA
+    dono.desmontar()
+    assert not list((tmp_path / "regras").iterdir()) and pedidos == ["vm", "--reload"] * 2
 
 
 M4M5_MIRA = ("mira.atraso", "mira.andou.x")
@@ -1756,6 +1787,7 @@ def test_pedidos_o_rele_fala_com_a_porta_e_o_manifesto_e_aceito(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pedidos_casa: Any) -> None:
     from hefesto_dualsense4unix.mods.manifesto import permissao_valida
 
+    assert max(18, *map(teto_da_linha_de_comando, ("mic.canal.set", "rumble.set"))) < pedidos.PRAZO_DO_PEDIDO_S
     monkeypatch.setattr(pedidos, "PRAZO_DO_PEDIDO_S", 5.0)
     assert all(permissao_valida(p) for p in pedidos.permissoes_do_produto())
     ouvido: list[dict[str, Any]] = []
@@ -2386,10 +2418,13 @@ def test_ar_o_sdp_lido_byte_a_byte(tmp_path):
 def test_ar_so_roda_com_o_travado(tmp_path):
     travas = tmp_path / "travas"
     certo = ar.hashlib.sha256(b"certo").hexdigest()
-    travas.write_text("".join(f"# {n} 5.88 sha256:{certo}\n" for n in ar.PROGRAMAS), encoding="utf-8")
+    travas.write_text("".join(f"# {n} 5.88 sha256:{certo}\n" for n in ar.PROGRAMAS) + "py-ee==1.2 --hash\n", encoding="utf-8")
     assert "bumble" in ar.o_que_falta(tmp_path, travas)
     (tmp_path / "python/bumble").mkdir(parents=True)
     (tmp_path / "bin").mkdir()
+    (tmp_path / "python/py_ee-1.1.dist-info").mkdir()
+    assert "py-ee 1.2" in ar.o_que_falta(tmp_path, travas)
+    (tmp_path / "python/py_ee-1.2.dist-info").mkdir()
     for nome in ar.PROGRAMAS:
         assert f"falta o .radio/bin/{nome}" in ar.o_que_falta(tmp_path, travas)
         (tmp_path / "bin" / nome).write_bytes(b"certo")
@@ -2442,6 +2477,55 @@ def test_ar_so_pareia_onde_nao_ha_vinculo(monkeypatch, quem, vinculado, gesto):
     assert feitos == [gesto]
 
 
+def test_ar_so_a_recusa_se_engole(monkeypatch):
+    feito, nao = SimpleNamespace(feita=True), SimpleNamespace(feita=False, erro="nao", mensagem="")
+    pecas = {"filtrar_a_busca": feito, "comecar_busca": feito, "parear": nao}
+    no_ar = _ar_no(endereco=AR_MAC, _aparecer=lambda *_: None)
+    bluez = SimpleNamespace(caminhos=lambda: [no_ar.caminho], parar_busca=lambda _: None,
+               **{n: lambda *_, n=n: pecas[n] for n in pecas})
+    monkeypatch.setattr(ar, "_bluez", lambda: bluez)
+    monkeypatch.setattr(ct, "na_mesa", lambda: SimpleNamespace(_ligar=lambda _: no_ar.chegar()))
+    gestos, um = extra_ar.GestosDoAr(SimpleNamespace()), SimpleNamespace(presente=False)
+    gestos._ligar(um, False)
+    pecas["comecar_busca"] = nao
+    with pytest.raises(RuntimeError, match="a busca"):
+        gestos._ligar(um, False)
+    monkeypatch.setattr(no_ar, "chegar", lambda: ar.esperar(lambda: 0, 0, "o nó"))
+    with pytest.raises(TimeoutError):
+        gestos._ligar(um, False)
+    um.presente = True
+    gestos._ligar(um, False)
+
+
+def test_ar_o_eter_desce_com_o_controle_quebrado(monkeypatch, tmp_path):
+    mortos = []
+    eter = ar.Eter()
+    eter._pasta, eter._laco = tmp_path / "ar", SimpleNamespace(fazer=lambda _: 1 / 0, fechar=lambda: None)
+    eter.no_ar[1] = SimpleNamespace(morrer=lambda: None)
+    eter._processos = [SimpleNamespace(args=["x"], poll=lambda: None, wait=lambda timeout: None, terminate=lambda: mortos.append(1))]
+    monkeypatch.setattr(eter, "_calar_o_bluetoothd", lambda: None)
+    with pytest.raises(ZeroDivisionError):
+        eter.descer()
+    assert mortos == [1] and not eter.de_pe
+
+
+def test_ar_quem_volta_se_le_de_novo(monkeypatch):
+    class Leitor:
+        def __init__(self, _lugar, _no, _origem, fio):
+            self.fio = fio
+
+        def parar(self):
+            return {"trechos": {"roteiro": self.fio}}
+
+    um = SimpleNamespace(presente=True, fio="a")
+    monkeypatch.setattr(ct, "na_mesa", lambda: SimpleNamespace(controles={1: um}, no_do=lambda _: "no"))
+    monkeypatch.setattr(operar, "Leitor", Leitor)
+    retrato = operar.Retrato("ar")
+    for um.fio in "aab":
+        retrato.acompanhar()
+    assert operar.a_fita(retrato.leitores[1]) == {"trechos": {"roteiro": "a", "volta 1": "b"}}
+
+
 def test_ar_o_controle_no_seu_lugar(monkeypatch):
     mesa = ct.ControlesVirtuais()
     mesa.montar(Cenario("", (), "simulado", (), ()))
@@ -2464,6 +2548,16 @@ def test_ar_o_controle_no_seu_lugar(monkeypatch):
 def test_ar_a_mesa_chega_pelo_ar():
     sobe, um, tres, _ = operar.ler_o_roteiro({**AR_MESA, "roteiro": [AR_VE]}, "ar").roteiro
     assert (sobe.faz, um.em, tres.em, tres.valores) == ("ar.sobe", 1, 3, {"adaptador": 1, "modelo": "edge"})
+    meu = [{"faz": "ar.sobe"}, {"faz": "ar.pareia", "em": 1, "valores": {"adaptador": 1}}, {"faz": "ar.sai", "em": 1}, AR_VE]
+    feitos = operar.ler_o_roteiro({**AR_MESA, "roteiro": meu}, "ar").roteiro
+    assert [(p.faz, p.em) for p in feitos[:-1]] == [
+        ("ar.sobe", None), ("ar.pareia", 3), ("ar.pareia", 1), ("ar.sai", 1)]
+
+
+def test_ar_o_comando_quebrado_nao_reprova(monkeypatch, tmp_path, capfd):
+    monkeypatch.setattr(operar, "pedir", lambda *_: 1 / 0)
+    assert operar.main(["--roteiro", "x", "--saida", str(tmp_path)]) == 76
+    assert "ZeroDivisionError" in json.loads(capfd.readouterr().out)["porque"]
 
 
 @pytest.mark.parametrize(("rc", "fio", "gesto", "veredito"), [
@@ -2496,6 +2590,12 @@ def test_ar_comparar_reprova_o_resto():
     a, igual = _ar_lado(), _ar_lado()
     igual.respostas[9] = AR_CORPO.respostas[9].vestida("02:fe:00:00:00:0b")
     igual.trechos[0] = [(q + 9, m[:6] + b"\x07" + m[7:]) for q, m in igual.trechos[0]]
+    da_unidade = {5: range(1, 36), 32: (*range(1, 20), *range(22, 32), 44, 45, *range(48, 60))}
+    for n, onde in da_unidade.items():
+        igual.respostas[n] = bytes(b ^ (i in onde) for i, b in enumerate(igual.respostas[n]))
+        for i in {*range(len(igual.respostas[n]) - 4)} - {*onde, *(range(32, 44) if n == 32 else ())}:
+            torta = bytes(b ^ (j == i) for j, b in enumerate(a.respostas[n]))
+            assert comparar.do_corpo(a, comparar.Lado("", "", "radio", a.descritor, {**a.respostas, n: torta}))
     certo = comparar.comparar(a, igual)
     assert certo["veredito"] == "passou" and certo["normalizado"] == comparar.NORMAS
     for muda, parte in (({"dobra": b"\x05"}, "corpo"), ({"descritor": b"\x06"}, "corpo"), ({"ly": 0}, "entrada"),

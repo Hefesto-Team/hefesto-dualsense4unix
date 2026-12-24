@@ -28,9 +28,13 @@ FLUXO = "haptica"
 CRC = 4
 ENDERECO_NA_09 = (*range(1, 7), *range(10, 16))
 SERIE_NA_20 = tuple(range(32, 44))
+CALIBRACAO_NA_05 = tuple(range(1, 36))
+VERSAO_NA_20 = (*range(1, 20), *range(22, 32), 44, 45, *range(48, 60))
 
 NORMAS = {
     "corpo": ("o endereço nos bytes 1 a 6 e 10 a 15 da resposta 0x09", "a série nos bytes 32 a 43 da resposta 0x20",
+              "a calibração da unidade nos bytes 1 a 35 da resposta 0x05",
+              "a versão e a data do firmware da unidade nos bytes 1 a 19, 22 a 31, 44, 45 e 48 a 59 da resposta 0x20",
               "o CRC nos 4 últimos bytes das respostas do rádio"),
     "entrada": ("a sequência no byte 6 e nos bytes 11 a 14", "os relógios nos bytes 27 a 30 e 48 a 51",
                 "a marca da peça nos bytes 55 a 62", "quadros seguidos iguais contam uma vez",
@@ -81,7 +85,7 @@ def sem(dados: bytes, onde: Iterable[int]) -> bytes:
 
 
 def resposta_limpa(numero: int, dados: bytes, transporte: str) -> bytes:
-    fora = {0x09: ENDERECO_NA_09, 0x20: SERIE_NA_20}.get(numero, ())
+    fora = {0x05: CALIBRACAO_NA_05, 0x09: ENDERECO_NA_09, 0x20: (*SERIE_NA_20, *VERSAO_NA_20)}.get(numero, ())
     fim = range(len(dados) - CRC, len(dados)) if transporte == "radio" and dados else ()
     return sem(dados, (*fora, *fim))
 

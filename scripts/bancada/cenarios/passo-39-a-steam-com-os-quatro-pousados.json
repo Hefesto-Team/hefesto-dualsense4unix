@@ -3,6 +3,7 @@
  "prova": ["roteiro-39", "O-FISICO-NASCE-ESCONDIDO-EM-QUALQUER-MAQUINA-01", "HIDE-SO-O-HIDRAW-02"],
  "nivel": "pousado",
  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "cabo"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "porque": "quem coordena abre a Steam nos cinco minutos da guarda e confere, na lista de controles dela, um de cada: a lista é da Steam e nenhum canal a lê; a mesa escrita é um exemplo, e qualquer combinação de quatro no cabo e no rádio serve",
  "roteiro": [
   {"canal": "computador.fisicos", "igual": 4, "ate_s": 10},
   {"faz": "mesa.guarda", "por_s": 1},

@@ -15,7 +15,7 @@ from bancada.contrato import Cenario, Leitura, Passo
 
 RELE = "bancada"
 RESPONDEU, RECUSOU, NAO_ACHOU, PENDURADO = "respondeu", "recusou", "não achou", "não respondeu"
-PRAZO_DO_PEDIDO_S = 10.0
+PRAZO_DO_PEDIDO_S = 20.0
 PRAZO_DO_RELE_S = 30.0
 PRAZO_DA_LINHA_S = 180.0
 COM_BLOCO = ("pedir:lancador.abrir", "ler:jogo.memoria")

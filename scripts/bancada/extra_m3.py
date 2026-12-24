@@ -26,6 +26,10 @@ TECLADO_HID = bytes.fromhex("05010906a1010507190029ff150026ff00750895088100c0")
 REGRA_DO_RECEPTOR = 'SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Bancada*", MODE="0644"\n'
 BARRAMENTO = "unix:path=/run/dbus/system_bus_socket"
 VOLTA_AO_AR_S = 1.0
+REGRAS = Path("/run/udev/rules.d")
+A_VISTA = "72-bancada-a-vista.rules"
+REGRA_A_VISTA = "".join(f'KERNEL=="hidraw*", SUBSYSTEM=="hidraw", {de}, MODE:="0666"\n' for de in (
+    'ATTRS{idVendor}=="054c"', 'KERNELS=="0005:054C:*"'))
 QUEM_JOGA = frozenset({"steam", "steamwebhelper", "jogomentira"})
 PAD_DO_PRODUTO = "02fe"
 O_HEFESTO = frozenset({"hefesto_dualsense4unix"})
@@ -100,7 +104,19 @@ def nas_maos_de(quem: frozenset[str], raiz: Path = Path("/proc")) -> set[str]:
     return nas_maos
 
 
+def a_regra(nome: str, texto: str) -> None:
+    import_module("bancada.som").exigir_a_vm()
+    REGRAS.mkdir(parents=True, exist_ok=True)
+    if texto:
+        (REGRAS / nome).write_text(texto, encoding="ascii")
+    else:
+        (REGRAS / nome).unlink()
+    subprocess.run(["udevadm", "control", "--reload"], check=True)
+
+
 class OlhoDoComputador:
+    gestos = frozenset({"computador.fisico_nasce_a_vista"})
+    a_vista = False
     canais = frozenset({"computador.fisicos", "computador.fisicos_no_jogo", "computador.mesmas_luzes"})
 
     def comecar(self, cenario: Cenario) -> None:
@@ -115,8 +131,17 @@ class OlhoDoComputador:
             valor = len(fisicos if canal == "computador.fisicos" else fisicos & nas_maos_de(QUEM_JOGA))
         return (Leitura(canal, None, valor, time.monotonic()),)
 
-    def parar(self) -> None:
-        return None
+    def fazer(self, passo: Passo) -> None:
+        a_regra(A_VISTA, REGRA_A_VISTA)
+        self.a_vista = True
+        time.sleep(passo.por_s)
+
+    def desmontar(self) -> None:
+        if self.a_vista:
+            self.a_vista = False
+            a_regra(A_VISTA, "")
+
+    parar = desmontar
 
 
 class Memoria:
@@ -126,7 +151,7 @@ class Memoria:
         self.luzes: dict[str, Mapping[int, Any]] = {}
 
     def guardar(self, olho: Any) -> None:
-        self.luzes = {canal: as_luzes(olho, canal) for canal in set(LUZES.values())}
+        self.luzes = {canal: as_luzes(olho, canal) for canal in set(LUZES.values())} if olho else {}
         self.computador = as_luzes_do_computador()
         self.quando = time.monotonic()
 
@@ -182,11 +207,7 @@ class DonoDoReceptor:
 
     def fazer(self, passo: Passo) -> None:
         if passo.faz == "receptor.chega":
-            regra = Path("/run/udev/rules.d/99-bancada-receptor.rules")
-            import_module("bancada.som").exigir_a_vm()
-            regra.parent.mkdir(parents=True, exist_ok=True)
-            regra.write_text(REGRA_DO_RECEPTOR, encoding="ascii")
-            subprocess.run(["udevadm", "control", "--reload"], check=True)
+            a_regra("99-bancada-receptor.rules", REGRA_DO_RECEPTOR)
             self._receptor = o_receptor()
             self._receptor.plugar()
         elif passo.faz == "receptor.sai":
@@ -315,13 +336,15 @@ class DonoDaMesa:
 
     def __init__(self) -> None:
         self._fichas: Any = None
+        self._pousado = False
 
     def montar(self, cenario: Cenario) -> None:
+        self._pousado = cenario.nivel == "pousado"
         _MEMORIA.luzes = {}
 
     def fazer(self, passo: Passo) -> None:
         if passo.faz == "mesa.guarda":
-            _MEMORIA.guardar(_olho())
+            _MEMORIA.guardar(None if self._pousado else _olho())
         else:
             self._pedir_mais(str(passo.valores["mais"]).replace(PASTA, f"{PASTA}{RAIZ}/"))
         time.sleep(passo.por_s)
@@ -377,5 +400,5 @@ class OlhoDaMesa:
         return None
 
 
-ESTIMULOS = (DonoDaMesa, DonoDoReceptor, DonoDoBluez)
+ESTIMULOS = (DonoDaMesa, OlhoDoComputador, DonoDoReceptor, DonoDoBluez)
 OBSERVADORES = (OlhoDaMesa, OlhoDoComputador, DonoDoReceptor, DonoDoBluez)

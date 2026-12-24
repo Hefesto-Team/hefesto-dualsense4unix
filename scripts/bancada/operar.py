@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 from pathlib import Path
@@ -46,10 +47,13 @@ def ler_o_roteiro(cru: Any, fio: str) -> Cenario:
         if fio == "ar":
             pelo_ar = [a for a in mesa if a.get("transporte") == "radio"]
             mesa = [a for a in mesa if a not in pelo_ar]
-            if not any(str(i.get("faz")).startswith("ar.") for i in roteiro):
-                roteiro[:0] = [{"faz": "ar.sobe"}, *(
-                    {"faz": "ar.pareia", "em": a["lugar"], "valores": {
-                        "adaptador": (a["lugar"] - 1) // 2, "modelo": a.get("modelo", "dualsense")}} for a in pelo_ar)]
+            if not any(i.get("faz") == "ar.sobe" for i in roteiro):
+                roteiro.insert(0, {"faz": "ar.sobe"})
+            depois = 1 + next(n for n, i in enumerate(roteiro) if i.get("faz") == "ar.sobe")
+            pedidos = {i.get("em") for i in roteiro if i.get("faz") == "ar.pareia"}
+            roteiro[depois:depois] = [{"faz": "ar.pareia", "em": a["lugar"], "valores": {
+                "adaptador": (a["lugar"] - 1) // 2, "modelo": a.get("modelo", "dualsense")}}
+                for a in pelo_ar if a["lugar"] not in pedidos]
         elif do_ar:
             raise ValueError("os gestos e os canais «ar.» só valem com --fio ar")
         with tempfile.TemporaryDirectory(prefix="operar-") as pasta:
@@ -77,8 +81,8 @@ def os_nos(hidraw: str | None, raiz: Path = Path("/sys/class/hidraw")) -> dict[s
 
 
 class Leitor:
-    def __init__(self, lugar: int, no: str, origem: str) -> None:
-        self.lugar, self.origem = lugar, origem
+    def __init__(self, lugar: int, no: str, origem: str, fio: ct.Fio | None = None) -> None:
+        self.lugar, self.origem, self.fio = lugar, origem, fio
         self.quadros: list[tuple[int, str]] = []
         self._aparelho = gravador.AparelhoDeVerdade(no)
         self.respostas = self._aparelho.respostas()
@@ -103,12 +107,18 @@ class Leitor:
                 "trechos": {"roteiro": self.quadros}}
 
 
+def a_fita(leitores: Sequence[Leitor]) -> dict[str, Any]:
+    primeira, *voltas = [leitor.parar() for leitor in leitores]
+    primeira["trechos"] |= {f"volta {n}": v["trechos"]["roteiro"] for n, v in enumerate(voltas, 1)}
+    return primeira
+
+
 class Retrato:
     gestos: frozenset[str] = frozenset()
 
     def __init__(self, fio: str) -> None:
         self.fio, self.inicio = fio, time.monotonic()
-        self.leitores: dict[int, Leitor] = {}
+        self.leitores: dict[int, list[Leitor]] = {}
         self.fitas: list[dict[str, Any]] = []
         self.controles: list[dict[str, Any]] = []
         self.escritos: list[dict[str, Any]] = []
@@ -129,11 +139,14 @@ class Retrato:
         if self.fio == "simulado" or (mesa := ct.na_mesa()) is None:
             return
         for lugar, controle in mesa.controles.items():
-            if lugar not in self.leitores and controle.presente and (no := mesa.no_do(lugar)):
-                self.leitores[lugar] = Leitor(lugar, no, f"controle virtual pelo fio {self.fio}")
+            lendo = self.leitores.get(lugar, [])
+            novo = controle.presente and not (lendo and lendo[-1].fio is controle.fio)
+            if novo and (no := mesa.no_do(lugar)):
+                self.leitores[lugar] = [
+                    *lendo, Leitor(lugar, no, f"controle virtual pelo fio {self.fio}", controle.fio)]
 
     def desmontar(self) -> None:
-        self.fitas = [leitor.parar() for _, leitor in sorted(self.leitores.items())]
+        self.fitas = [a_fita(leitores) for _, leitores in sorted(self.leitores.items())]
         self.diario = "\n".join(dizer() for dizer in self.diarios)
         if (mesa := ct.na_mesa()) is None:
             return
@@ -252,7 +265,11 @@ def so_o_json(rodar_o_pedido: Callable[[Path], tuple[int, dict[str, Any]]], said
     diario = os.open(saida / "operar.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     os.dup2(diario, 1)
     try:
-        rc, resultado = rodar_o_pedido(saida)
+        try:
+            rc, resultado = rodar_o_pedido(saida)
+        except Exception as erro:
+            traceback.print_exc()
+            rc, resultado = SAIDA[rodar.NAO_MEDIDO], nao_medido(f"o comando quebrou: {type(erro).__name__}: {erro}")
         limpo = escrever(resultado, saida / RESULTADO)
         sys.stdout.flush()
     finally:

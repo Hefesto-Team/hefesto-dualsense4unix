@@ -1791,10 +1791,108 @@
    "de": "if escrito[\"crc\"] not in (\"certo\", \"não tem\"):",
    "para": "if not escrito:",
    "antigos": []
+  },
+  {
+   "o_que": "a regra que deixa o físico à vista sai com o cenário",
+   "arquivo": "scripts/bancada/extra_m3.py",
+   "de": "            self.a_vista = False\n            a_regra(A_VISTA, \"\")\n",
+   "para": "            self.a_vista = False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pacote do rádio de outra versão é aceito",
+   "arquivo": "scripts/bancada/ar.py",
+   "de": "    for nome, versao in re.findall(",
+   "para": "    for nome, versao in () and re.findall(",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário de recusa passa com o controle que nem chegou ao computador",
+   "arquivo": "scripts/bancada/extra_ar.py",
+   "de": "if tem_de_chegar or not (controle.presente or isinstance(erro, ar.RecusadoError)):",
+   "para": "if tem_de_chegar:",
+   "antigos": []
+  },
+  {
+   "o_que": "a descida que quebra num controle deixa os programas do rádio vivos",
+   "arquivo": "scripts/bancada/ar.py",
+   "de": "        finally:\n            self._recolher(self._pasta)",
+   "para": "        except ZeroDivisionError:\n            raise\n        self._recolher(self._pasta)",
+   "antigos": []
+  },
+  {
+   "o_que": "o lugar da mesa sem ar.pareia some calado",
+   "arquivo": "scripts/bancada/operar.py",
+   "de": "if a[\"lugar\"] not in pedidos]",
+   "para": "if not pedidos]",
+   "antigos": []
+  },
+  {
+   "o_que": "a entrada de quem voltou não se grava",
+   "arquivo": "scripts/bancada/operar.py",
+   "de": "not (lendo and lendo[-1].fio is controle.fio)",
+   "para": "not lendo",
+   "antigos": []
+  },
+  {
+   "o_que": "o comando que quebra sai como reprovado e sem JSON",
+   "arquivo": "scripts/bancada/operar.py",
+   "de": "        except Exception as erro:\n            traceback.print_exc()",
+   "para": "        except OSError as erro:\n            traceback.print_exc()",
+   "antigos": []
+  },
+  {
+   "o_que": "o fio acima da tabela dos donos se conta",
+   "arquivo": "scripts/bancada/extra_m2.py",
+   "de": "    return [frase] if nivel == \"[WARN]\" else []\n",
+   "para": "    return []\n",
+   "antigos": []
+  },
+  {
+   "o_que": "no nível pousado a guarda não lê a mesa virtual",
+   "arquivo": "scripts/bancada/extra_m3.py",
+   "de": "_MEMORIA.guardar(None if self._pousado else _olho())",
+   "para": "_MEMORIA.guardar(_olho())",
+   "antigos": []
+  },
+  {
+   "o_que": "a calibração da unidade não conta como diferença",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "0x05: CALIBRACAO_NA_05, ",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a versão do firmware da unidade não conta como diferença",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "(*SERIE_NA_20, *VERSAO_NA_20)",
+   "para": "SERIE_NA_20",
+   "antigos": []
+  },
+  {
+   "o_que": "o tipo do firmware segue comparado",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "VERSAO_NA_20 = (*range(1, 20), *range(22, 32),",
+   "para": "VERSAO_NA_20 = (*range(1, 32),",
+   "antigos": []
+  },
+  {
+   "o_que": "o gravador cria a pasta que falta",
+   "arquivo": "scripts/bancada/gravador.py",
+   "de": "    saida.mkdir(parents=True, exist_ok=True)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido espera mais que a eleição do microfone",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": "PRAZO_DO_PEDIDO_S = 20.0",
+   "para": "PRAZO_DO_PEDIDO_S = 10.0",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 125800,
-  "porque": "24/12/2026: a área nasce da junção dos ramos da bancada automática; os arquivos parciais somavam 126216 letras e a junção tem 125 057, com 163 testes e nenhum nome tirado; cada peça da bancada (contrato, casa, controle, olhos, mapa, pedidos, tela, som, o rádio emulado e os cinco complementos) tem as mordidas dela aqui."
+  "valor": 131200,
+  "porque": "24/12/2026: a área nasce da junção dos ramos da bancada automática; os arquivos parciais somavam 126216 letras e a junção tem 130 517, com 168 testes, os seis do fecho dos ramos já dentro, e nenhum nome tirado; cada peça da bancada (contrato, casa, controle, olhos, mapa, pedidos, tela, som, o rádio emulado e os cinco complementos) tem as mordidas dela aqui."
  }
 }

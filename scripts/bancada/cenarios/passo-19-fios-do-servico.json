@@ -8,7 +8,7 @@
   {"canal": "unidade.controles", "igual": 2, "ate_s": 30},
   {"canal": "unidade.fios", "minimo": 30, "ate_s": 10},
   {"faz": "tempo.passa", "por_s": 60},
-  {"canal": "unidade.fios", "maximo": 71, "ate_s": 20},
+  {"canal": "fios.acima_do_teto", "igual": 0, "ate_s": 20},
   {"canal": "fios.sem_dono", "ausente": true, "ate_s": 2, "minimo": 1}
  ]
 }

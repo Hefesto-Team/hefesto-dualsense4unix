@@ -79,8 +79,8 @@ class GestosDoAr:
     def _ligar(self, controle: ct.ControleVirtual, tem_de_chegar: bool = True) -> None:
         try:
             self._mesa()._ligar(controle)
-        except (RuntimeError, TimeoutError):
-            if tem_de_chegar:
+        except (ar.RecusadoError, TimeoutError) as erro:
+            if tem_de_chegar or not (controle.presente or isinstance(erro, ar.RecusadoError)):
                 raise
 
     def _sai(self, passo: Passo) -> None:

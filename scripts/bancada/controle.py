@@ -742,7 +742,7 @@ class ControlesVirtuais:
         if passo.faz not in self.gestos:
             raise ValueError(f"gesto desconhecido: {passo.faz}")
         if passo.faz == "controle.pareia":
-            raise NotImplementedError("a máquina virtual não tem adaptador Bluetooth, e o rádio virtual já nasce pareado")
+            raise NotImplementedError("o rádio virtual já nasce pareado; quem pareia pelo BlueZ é o ar.pareia")
         if passo.faz == "controle.juntos":
             self._juntos(passo)
             return

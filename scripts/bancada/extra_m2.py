@@ -42,20 +42,29 @@ def orfaos(fios: dict[int, str], pid: str) -> list[str]:
     return [frase for _, frase in fios_sem_dono(fios, int(pid))]
 
 
+def acima_do_teto(fios: dict[int, str], pid: str, controles: int) -> list[str]:
+    from hefesto_dualsense4unix.daemon.lifecycle import linha_do_teto_de_fios
+
+    nivel, frase = linha_do_teto_de_fios(fios, int(pid), controles)
+    return [frase] if nivel == "[WARN]" else []
+
+
 def contados(fios: dict[int, str]) -> str:
     return ", ".join(f"{nome} {n}" for nome, n in Counter(re.sub(r"\d+$", "", f) for f in fios.values()).most_common())
 
 
 class DoServico:
-    canais = frozenset({"fios.sem_dono", "ponte.pausas", "radio.som_recusado", *DA_PONTE})
+    canais = frozenset({"fios.sem_dono", "fios.acima_do_teto", "ponte.pausas", "radio.som_recusado", *DA_PONTE})
     no_compasso = frozenset(DA_PONTE)
 
     def __init__(self) -> None:
         self._casa = casa.OlhoDaCasa()
         self._ditos: list[str] = []
+        self._controles = 0
 
     def comecar(self, cenario: Cenario) -> None:
         self._casa.comecar(cenario)
+        self._controles = len(cenario.mesa)
         if cenario.nivel == "pousado":
             ultima = casa.rodar("journalctl", "-n", "1", "-o", "json", "--output-fields=MESSAGE", "--no-pager")
             self._casa._cursor = json.loads(ultima)["__CURSOR"]
@@ -69,12 +78,12 @@ class DoServico:
             if em is None:
                 raise ValueError(f"{canal} pede o lugar em «em»")
             return [Leitura(canal, em, som.SomDoRadio(som.MESA.escritos(em, desde)).crc_errado, time.monotonic())]
-        if canal == "fios.sem_dono":
+        if canal.startswith("fios."):
             casa.exigir_a_vm()
             if (pid := casa.propriedades()["MainPID"]) == "0":
                 return []
             fios = os_fios(pid)
-            ditos = orfaos(fios, pid)
+            ditos = orfaos(fios, pid) if canal == "fios.sem_dono" else acima_do_teto(fios, pid, self._controles)
             self._ditos += [d for d in (*ditos, f"{len(fios)} fios: {contados(fios)}") if d not in self._ditos]
             return [Leitura(canal, em, len(ditos), time.monotonic())]
         self._casa._andar()

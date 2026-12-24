@@ -43,6 +43,10 @@ class SemRadioError(RuntimeError):
     pass
 
 
+class RecusadoError(RuntimeError):
+    pass
+
+
 def fim_do_elemento(dados: bytes, onde: int) -> int:
     tamanho = dados[onde] & 0x07
     if tamanho < 5:
@@ -132,7 +136,11 @@ def conferir_o_crc(tipo: str, dados: bytes) -> str:
 def o_que_falta(radio: Path = RADIO, travas: Path = TRAVAS) -> str:
     if not (radio / "python" / "bumble").is_dir():
         return "falta o .radio/python/bumble"
-    escrito = dict(re.findall(r"^# (\w+) \S+ sha256:([0-9a-f]{64})$", travas.read_text(encoding="utf-8"), re.M))
+    travado = travas.read_text(encoding="utf-8")
+    for nome, versao in re.findall(r"^([\w-]+)==(\S+)", travado, re.M):
+        if not (radio / "python" / f"{nome.replace('-', '_')}-{versao}.dist-info").is_dir():
+            return f"o .radio/python não tem o {nome} {versao} do travas-ar.txt"
+    escrito = dict(re.findall(r"^# (\w+) \S+ sha256:([0-9a-f]{64})$", travado, re.M))
     for nome in PROGRAMAS:
         programa = radio / "bin" / nome
         if not programa.is_file():
@@ -293,15 +301,18 @@ class ControleNoAr:
         from bumble.core import PhysicalTransport
 
         ligacao = await self.aparelho.connect(host, transport=PhysicalTransport.BR_EDR, timeout=10.0)
-        await ligacao.authenticate()
-        await ligacao.encrypt()
-        await self.hid.connect_control_channel()
-        await self.hid.connect_interrupt_channel()
+        try:
+            await ligacao.authenticate()
+            await ligacao.encrypt()
+            await self.hid.connect_control_channel()
+            await self.hid.connect_interrupt_channel()
+        except Exception as erro:
+            raise RecusadoError(f"o computador recusou a volta: {type(erro).__name__}: {erro}") from erro
 
     @staticmethod
-    def _pedir(escrita: Any, o_que: str) -> None:
+    def _pedir(escrita: Any, o_que: str, senao: type[RuntimeError] = RuntimeError) -> None:
         if not escrita.feita:
-            raise RuntimeError(f"{o_que} não saiu: {escrita.erro} {escrita.mensagem}")
+            raise senao(f"{o_que} não saiu: {escrita.erro} {escrita.mensagem}")
 
     def _parear(self) -> None:
         bluez, hci = _bluez(), f"/org/bluez/{self.adaptador}"
@@ -313,7 +324,7 @@ class ControleNoAr:
                 esperar(lambda: self.caminho in (bluez.caminhos() or ()), PRAZO_DO_AR_S, "o controle na busca")
             finally:
                 bluez.parar_busca(hci)
-            self._pedir(bluez.parear(self.caminho), "o Pair")
+            self._pedir(bluez.parear(self.caminho), "o Pair", RecusadoError)
             self.vinculado_em.add(self.adaptador)
             if not self.ligado:
                 self._pedir(bluez.conectar(self.caminho), "o Connect")
@@ -445,9 +456,15 @@ class Eter:
     def descer(self) -> None:
         if self._pasta is None:
             return
+        try:
+            if self._laco is not None:
+                for no_ar in self.no_ar.values():
+                    self._laco.fazer(no_ar.morrer())
+        finally:
+            self._recolher(self._pasta)
+
+    def _recolher(self, pasta: Path) -> None:
         if self._laco is not None:
-            for no_ar in self.no_ar.values():
-                self._laco.fazer(no_ar.morrer())
             self._laco.fechar()
         self.no_ar.clear()
         self._calar_o_bluetoothd()
@@ -456,7 +473,7 @@ class Eter:
             processo.terminate()
             processo.wait(timeout=5.0)
         self._processos.clear()
-        shutil.rmtree(self._pasta, ignore_errors=True)
+        shutil.rmtree(pasta, ignore_errors=True)
         self._pasta = self._laco = None
         if mortos:
             raise RuntimeError(f"caiu no meio do cenário: {', '.join(mortos)}")
