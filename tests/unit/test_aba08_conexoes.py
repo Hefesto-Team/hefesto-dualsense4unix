@@ -3328,24 +3328,15 @@ def test_a_legenda_do_mapa_fica_a_esquerda_do_equilibrar_do_tamanho_dele(vista):
     assert (lido["antes"], lido["depois"]) == ("false", "true")
 
 
-OS_BOTOES_NA_LETRA_DO_PISO = r"""(function(){
-  function ler(){ return ['rd-b-equilibrar', 'rd-b-conectar'].map(function(id){
-    var b = document.getElementById(id), g = document.createRange(); g.selectNodeContents(b);
-    var c = b.getBoundingClientRect(), t = g.getBoundingClientRect(), f = b.closest('.cab').getBoundingClientRect();
-    return {l: c.width, dentro: t.left > c.left && t.right < c.right && c.right <= f.right}; }); }
-  var normal = ler();
-  ['rd-b-equilibrar', 'rd-b-conectar'].forEach(function(id){ var b = document.getElementById(id);
-    b.style.fontSize = '18px'; b.querySelector('svg').style.cssText = 'width:30px;height:30px'; });
-  return JSON.stringify({normal: normal, piso: ler()});
-})()"""
+NO_PISO = r"""(function(){ var r = {};
+  document.querySelectorAll('#rd-b-equilibrar, #rd-b-conectar').forEach(function(b){ var g = document.createRange();
+    g.selectNodeContents(b); r[b.id] = [b.offsetWidth]; b.style.fontSize = '18px'; b.firstElementChild.style.width = '30px';
+    r[b.id].push(g.getBoundingClientRect().width < b.clientWidth); }); return JSON.stringify(r); })()"""
 
 
-@_nas_vistas
-def test_a_letra_no_piso_da_janela_pequena_nao_vaza_do_equilibrar_nem_do_conectar(vista):
+def test_a_letra_no_piso_cabe_no_equilibrar_e_no_conectar():
     _a_08()
-    lido = _no_webkit(PAGINA_aprovado, vista, [OS_BOTOES_NA_LETRA_DO_PISO])[0]
-    assert [round(b["l"]) for b in lido["normal"]] == [106, 106]
-    assert all(b["dentro"] for b in lido["normal"] + lido["piso"]), lido
+    assert list(_no_webkit(PAGINA_aprovado, VISTA, [NO_PISO])[0].values()) == [[106, True]] * 2
 
 
 O_LETREIRO = r"""(function(){

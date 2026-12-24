@@ -7,6 +7,7 @@ import re
 import struct
 import threading
 import time
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -944,3 +945,48 @@ def test_o_microfone_e_o_alto_falante_usam_os_glifos_da_casa() -> None:
     assert all(d in aba02.ALTO_SVG for d in alto) and all(d in doc for d in alto), (
         "o alto-falante não usa o alto-falante.svg da casa")
     assert "🎙" not in doc, "o emoji do microfone voltou no lugar do glifo"
+
+
+MIC_DO_P1 = (("08-conexoes.html", "custo-mic", {"alvo": _uniq(1)}),
+             ("01-jogar.html", "volume", {"uniq": _uniq(1), "volume": "microfone", "valor": "40"}),
+             ("01-jogar.html", "mic-retorno", {"uniq": _uniq(1)}))
+
+
+@pytest.mark.parametrize("preso", MIC_DO_P1, ids=lambda g: g[1])
+def test_o_microfone_preso_nao_segura_o_resto_e_guarda_a_ordem_dele(preso):
+    solta, ordem = threading.Event(), []
+    fios = [pacotes.despachar(*preso, lambda: solta.wait(20) and ordem.append("preso"))]
+    fios += [pacotes.despachar(*g, lambda n=g[1]: ordem.append(n)) for g in MIC_DO_P1]
+    try:
+        for pagina, nome, o in (
+                ("01-jogar.html", "volume", {"uniq": _uniq(1), "volume": "alto-falante", "valor": "40"}),
+                ("05-vibracao.html", "lado", {"uniq": _uniq(1), "lado": "e"}),
+                ("08-conexoes.html", "custo-mic", {"alvo": _uniq(2)}),
+                ("06-navegacao.html", "vel-cursor", {})):
+            fio = pacotes.despachar(pagina, nome, o, lambda: None)
+            fio.join(5)
+            assert not fio.is_alive(), f"{nome} esperou atrás de {preso[1]}"
+        assert ordem == []
+    finally:
+        solta.set()
+    for fio in fios:
+        fio.join(5)
+    assert ordem == ["preso", *(g[1] for g in MIC_DO_P1)]
+
+
+def test_o_volume_do_microfone_fala_com_o_controle_ja_e_grava_na_vez_de_quem_grava(monkeypatch):
+    solta, feito = threading.Event(), []
+    monkeypatch.setattr(a02, "_lembrar_do_som", lambda *_a, **k: feito.append(k["mic"]))
+    ponte = SimpleNamespace(mic_volume_set_detalhado=lambda v, uniq: feito.append(v) or {
+        "status": "ok"})
+    pagina, nome, o = MIC_DO_P1[1]
+    acao = pacotes.gesto_da_pagina(pagina, nome)
+    na_frente = pacotes.na_fila([pacotes.FILA_DE_QUEM_GRAVA], lambda: solta.wait(20))
+    ctx_vazio = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={}, externos=[])
+    fio = pacotes.despachar(pagina, nome, o, lambda: acao(ctx_vazio, o, ponte))
+    fio.join(0.5)
+    assert (feito, fio.is_alive()) == ([40], True)
+    solta.set()
+    na_frente.join(5)
+    fio.join(5)
+    assert feito == [40, {"volume": 40}]

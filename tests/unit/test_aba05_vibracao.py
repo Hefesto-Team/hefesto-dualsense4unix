@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from hefesto_dualsense4unix.daemon.subsystems import padroes_de_vibracao as padroes
 from hefesto_dualsense4unix.interface import aba05, pacotes
+from hefesto_dualsense4unix.interface import hefesto_vivo as hv
 from hefesto_dualsense4unix.interface.pacotes import a05_vibracao as a05
 from hefesto_dualsense4unix.interface.pacotes.camada import CAMADA
 from hefesto_dualsense4unix.profiles import formas_de_haptica as formas
@@ -588,3 +593,33 @@ def test_o_controle_tem_a_altura_do_da_iluminacao_e_o_nome_fica_sem_a_linha_mode
     for a, b in zip(vib["des"], luz["des"], strict=True):
         assert abs(a - b) <= TOLERANCIA_DA_ALTURA_PX, (
             f"o controle da Vibração tem {a:.0f} px e o da Iluminação {b:.0f} px")
+
+
+PRIMEIRA_VISITA = """
+import sys
+from hefesto_dualsense4unix.interface import hefesto_vivo as hv
+hv._importar_no_fio_das_abas()
+from hefesto_dualsense4unix.interface import pacotes
+hv._aquecer_as_abas()
+c = {"uniq": "aa:bb:cc:00:00:01", "connected": True, "player": 1, "transport": "usb"}
+item = {"uniq": c["uniq"], "pref": "p1", "jogador": 1, "nome": "Prova", "cor": "",
+        "transporte": "usb", "via": "cabo", "alvo": True, "mascara": "dualsense"}
+st = {"controllers": [c], "rumble_policy": "max", "active_profile": ""}
+antes = set(sys.modules)
+for pagina in sorted(pacotes.ABAS_POR_CONTROLE):
+    pacotes.pacote_da_pagina(pagina, pacotes.Contexto(
+        state=st, mesa=[item], conectados=[c], estados={}, externos=[]))
+print("SOBRA", sorted(n for n in set(sys.modules) - antes if n.startswith("hefesto_dualsense4unix")))
+"""
+
+
+def test_a_primeira_visita_a_uma_aba_nao_importa_nada_no_fio_do_pacote(tmp_path, monkeypatch):
+    saida = subprocess.run([sys.executable, "-c", PRIMEIRA_VISITA], capture_output=True, text=True,
+                           timeout=120, check=False, env={**os.environ, "HOME": str(tmp_path)})
+    assert "SOBRA []" in saida.stdout, saida.stdout[-2000:] + saida.stderr[-2000:]
+
+    soltos = []
+    monkeypatch.setattr(pacotes.fios, "soltar", lambda _nome, alvo, *_a: soltos.append(alvo))
+    piloto = SimpleNamespace(_abertura={"piloto": 0.0}, _relogio=lambda: 1.0)
+    hv.Piloto._contar_a_abertura(piloto)
+    assert soltos == [hv._aquecer_as_abas]

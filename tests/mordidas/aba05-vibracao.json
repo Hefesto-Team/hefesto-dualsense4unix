@@ -117,6 +117,20 @@
       "de": "            gravar(_no_personalizado)\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "a primeira visita à Vibração não importa o serviço no fio do pacote",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "\"daemon.subsystems.tato_vivo\",\n",
+      "para": "\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a primeira pintura solta o aquecimento das abas",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "        pacotes.fios.soltar(\"hefesto-aquece-as-abas\", _aquecer_as_abas)\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []

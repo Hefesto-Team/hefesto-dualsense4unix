@@ -645,41 +645,6 @@
    "de": "        _PAGINAS_NO_AR.add(self)\n",
    "para": "        pass\n",
    "antigos": []
-  },
-  {
-   "o_que": "o microfone preso espera fora da fila de quem grava",
-   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
-   "de": "    if propria:\n        return (propria,)\n",
-   "para": "",
-   "antigos": []
-  },
-  {
-   "o_que": "os gestos do mesmo microfone guardam a ordem",
-   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
-   "de": "    return f\"microfone:{_so_hex(str(uniq or '').strip())}\"",
-   "para": "    return f\"microfone:{len(_O_ULTIMO_DA_FILA)}\"",
-   "antigos": []
-  },
-  {
-   "o_que": "o volume do microfone grava na vez de quem grava",
-   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
-   "de": "        na_vez_de_quem_grava(lambda: _lembrar_do_som(ctx, uniq, mic={\"volume\": pedido}))",
-   "para": "        _lembrar_do_som(ctx, uniq, mic={\"volume\": pedido})",
-   "antigos": []
-  },
-  {
-   "o_que": "a primeira visita à Vibração não importa o serviço no fio do pacote",
-   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
-   "de": "\"daemon.subsystems.tato_vivo\",\n",
-   "para": "\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a primeira pintura solta o aquecimento das abas",
-   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
-   "de": "        pacotes.fios.soltar(\"hefesto-aquece-as-abas\", _aquecer_as_abas)\n",
-   "para": "",
-   "antigos": []
   }
  ]
 }
