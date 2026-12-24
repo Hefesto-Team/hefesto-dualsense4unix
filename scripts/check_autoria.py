@@ -31,6 +31,9 @@ ATRIBUICAO = re.compile(
     r"^[ \t]*[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*-(?:by|with|session)[ \t]*:(.*)$",
     re.I | re.M,
 )
+CHAVE_DE_FERRAMENTA = re.compile(r"\s*(?:(?:generated|assisted)-|[\w-]+-session\b)", re.I)
+CAIXA_DE_FERRAMENTA = re.compile(r"\bno-?reply@(?!github\.com\b)|\[bot\]@", re.I)
+FIM_DA_MENSAGEM = re.compile(r"^. -+ >8 -+$")
 RAMOS_COM_RECIBO = ("refs/heads/dev", "refs/heads/main")
 GIT_DE_OUTRA_ARVORE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR",
                        "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")
@@ -439,6 +442,41 @@ def modo_texto(lista: Lista | None, conteudo: bool = False) -> int:
     return _veredito(ruins, "texto", lista)
 
 
+def _linha_de_ferramenta(linha: str, casa: Casa, lista: Lista | None) -> bool:
+    if lista is not None and lista.vedado(linha, 1):
+        return True
+    achado = ATRIBUICAO.match(linha)
+    if not achado or _atribuicao_da_casa(achado.group(1), casa):
+        return False
+    return bool(CHAVE_DE_FERRAMENTA.match(linha) or CAIXA_DE_FERRAMENTA.search(linha)
+                or (lista is not None and lista.vedado(linha, 2)))
+
+
+def modo_mensagem(lista: Lista | None) -> int:
+    casa = pessoas()
+    ruins: list[int] = []
+    de_fora: list[int] = []
+    for i, linha in enumerate(sys.stdin.read().splitlines(), 1):
+        if FIM_DA_MENSAGEM.match(linha):
+            break
+        if linha.startswith("#"):
+            continue
+        achado = ATRIBUICAO.match(linha)
+        if _linha_de_ferramenta(linha, casa, lista):
+            ruins.append(i)
+        elif achado and not _atribuicao_da_casa(achado.group(1), casa):
+            de_fora.append(i)
+    if lista is None:
+        print("commit-msg: a lista de termos não chegou; o vocabulário fica para o pre-push e o CI.")
+    for i in de_fora:
+        print(f"commit-msg: linha {i}: crédito a quem ainda não está no .mailmap. Ponha a pessoa lá antes do envio.")
+    for i in ruins:
+        print(f"commit-msg: linha {i}: cita uma ferramenta. O commit foi recusado e a mensagem não mudou.")
+    if ruins:
+        print("commit-msg: só pessoa assina o projeto. Tire a linha e repita o commit.")
+    return 1 if ruins else 0
+
+
 def _veredito(ruins: list[str], alcance: str, lista: Lista | None) -> int:
     unicos = sorted(set(ruins))
     if unicos:
@@ -468,7 +506,7 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     modo, resto = argv[0], argv[1:]
-    if modo not in ("historia", "pre-push", "arvore", "diff", "remoto", "texto"):
+    if modo not in ("historia", "pre-push", "arvore", "diff", "remoto", "texto", "mensagem"):
         print(__doc__)
         return 2
     if modo == "diff" and len(resto) != 2:
@@ -483,6 +521,8 @@ def main(argv: list[str]) -> int:
     lista = _lista()
     if modo == "historia":
         return modo_historia(resto, lista)
+    if modo == "mensagem":
+        return modo_mensagem(lista)
     if modo == "pre-push":
         return modo_pre_push(resto[0] if resto else "?", lista)
     if modo == "arvore":

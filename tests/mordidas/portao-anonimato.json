@@ -74,6 +74,20 @@
       "de": "                if self._key_to_uniq(key) == alvo:\n                    return handle\n        return None",
       "para": "                if True:\n                    return handle\n        return None",
       "antigos": []
+    },
+    {
+      "o_que": "o gancho da mensagem recusa a linha de ferramenta",
+      "arquivo": "scripts/check_autoria.py",
+      "de": "    return 1 if ruins else 0\n\n\ndef _veredito",
+      "para": "    return 0\n\n\ndef _veredito",
+      "antigos": []
+    },
+    {
+      "o_que": "o gancho da mensagem deixa passar o crédito de gente de fora do .mailmap",
+      "arquivo": "scripts/check_autoria.py",
+      "de": "            de_fora.append(i)",
+      "para": "            ruins.append(i)",
+      "antigos": []
     }
   ],
   "nao_mordem": []

@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import shutil
+import subprocess
 import threading
 from pathlib import Path
 from types import ModuleType
@@ -305,3 +308,37 @@ def test_a_frase_e_a_imagem_que_sairam_nao_voltam_ao_repositorio():
                 b"\0" not in dados[:4096] and _tem_a_frase(dados.decode("utf-8", "ignore"))):
             voltaram.append(nome)
     assert voltaram == []
+
+
+CO = "Co-authored" + "-by: "
+MENSAGENS = [
+    ("Nota.\n", 0, ""),
+    (f"{CO}Ana <ana@example.org>\n", 0, ""),
+    (f"{CO}Ana <1+ana@users.noreply.github.com>\n", 0, ""),
+    (f"{CO}Beto <beto@example.org>\n", 0, "linha 3: crédito a quem ainda não está no .mailmap"),
+    (f"{CO}Beto <2+beto@users.noreply.github.com>\n", 0, "linha 3: crédito"),
+    (f"{CO}Beto <beto@example.org>\n{CO}Ferramentix <ola@example.org>\n", 1, "linha 4: cita uma ferramenta"),
+    (f"{CO}Outra <noreply@example.org>\n", 1, "linha 3: cita uma ferramenta"),
+    (f"{CO}robo[bot] <3+robo[bot]@users.noreply.github.com>\n", 1, "linha 3: cita uma ferramenta"),
+    ("Assisted" + "-by: Coisa\n", 1, "linha 3: cita uma ferramenta"),
+    ("Feito com o Ferramentix\n", 1, "linha 3: cita uma ferramenta"),
+    ("# ramo ferramentix\n# ------------------------ >8 ------------------------\n+ferramentix\n", 0, ""),
+]
+
+
+@pytest.mark.parametrize(("corpo", "rc", "aviso"), MENSAGENS)
+def test_o_gancho_da_mensagem_recusa_a_ferramenta_e_nunca_tira_o_credito_de_gente(corpo, rc, aviso, tmp_path):
+    ambiente = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "AUTORIA_VEDADOS": "1 ferramentix"}
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, env=ambiente)
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(RAIZ / "scripts" / "check_autoria.py", tmp_path / "scripts")
+    (tmp_path / ".mailmap").write_text("Ana <ana@example.org>\nAna <ana@example.org> <1+ana@users.noreply.github.com>\n")
+    mensagem = tmp_path / "MENSAGEM"
+    mensagem.write_text(f"fix(x): y\n\n{corpo}", encoding="utf-8")
+    feito = subprocess.run(["bash", str(RAIZ / "scripts" / "hooks" / "commit-msg"), str(mensagem)],
+                           cwd=tmp_path, env=ambiente, capture_output=True, text=True, timeout=30, check=False)
+    assert feito.returncode == rc, feito.stderr
+    assert aviso in feito.stderr if aviso else not feito.stderr
+    assert "erramentix" not in feito.stderr
+    assert mensagem.read_text(encoding="utf-8") == f"fix(x): y\n\n{corpo}"
+    assert "@" not in (RAIZ / "scripts" / "hooks" / "commit-msg").read_text(encoding="utf-8").replace('"$@"', "")
