@@ -456,6 +456,13 @@
    "de": "for fluxo in sorted(seguem - presos)",
    "para": "for fluxo in sorted(seguem)",
    "antigos": []
+  },
+  {
+   "o_que": "o som que já seguia o padrão antes da eleição não se prende no controle, mesmo lido no meio dela",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        if not (veredito.padrao_eleito_sozinho or self._eleitos):\n",
+   "para": "        if True:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

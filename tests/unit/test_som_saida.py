@@ -3621,7 +3621,7 @@ def _ger_s15(monkeypatch: pytest.MonkeyPatch, **como: Any) -> tuple[Any, dict[st
 
 
 def _controles() -> list[ControleNaLista]:
-    return [ControleNaLista(uniq, f"/dev/hidraw{i}", "bt") for i,
+    return [ControleNaLista(uniq, f"/dev/hidraw{i}", ("bt", "usb")[i % 2]) for i,
         uniq in enumerate(_ASSENTOS_DE_AGORA)]
 
 
@@ -6944,11 +6944,12 @@ def test_a_volta_tira_o_eleito_sozinho_e_prende_de_novo_quem_pediu_o_controle(
     solta(controle)
     sub.vigiar_o_grafo()
     muda(controle)
+    solto = solta(controle)
+    sub.vigiar_o_grafo()
     sub._reconciliar(som)
     assert escritas == [af.argv_do_padrao_efetivo(ALTO_FALANTE_DO_NOTEBOOK)]
     assert sub._store.contas.get("som.grafo.padrao_devolvido") == 1
     escritas.clear()
-    solto = solta(controle)
     solta(ALTO_FALANTE_DO_NOTEBOOK)
     solta(controle, "target.object")
     muda(ALTO_FALANTE_DO_NOTEBOOK)

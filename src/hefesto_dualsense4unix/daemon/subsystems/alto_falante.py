@@ -684,6 +684,7 @@ class AltoFalanteSubsystem:
         self._sem_rota_antes: frozenset[str] = frozenset()
         self._saida_devolvida: dict[str, tuple[str, bool]] = {}
         self._eleitos: dict[str, frozenset[tuple[int, str]]] = {}
+        self._ja_seguiam: frozenset[tuple[int, str]] = frozenset()
         self._nos_que_tocam: set[str] = set()
         self._lados_por_fonte: dict[str, dict[str, tuple[int, int, float]]] = {}
         self._trava_dos_lados = threading.Lock()
@@ -2927,9 +2928,7 @@ class AltoFalanteSubsystem:
             if veredito is not None:
                 self._eleitos.pop(veredito.escolhido, None)
             return
-        visto = self.ultimo_veredito
-        antes = visto.soltos if visto is not None and visto.padrao != veredito.padrao else ()
-        self._eleitos.setdefault(veredito.padrao, frozenset(antes))
+        self._eleitos.setdefault(veredito.padrao, self._ja_seguiam)
         curtos = retrato_do_som.responder(["pactl", "list", "sinks", "short"])
         curtos = curtos if isinstance(curtos, str) else ""
         destino = som.tirar_o_hefesto_do_padrao(
@@ -2972,6 +2971,8 @@ class AltoFalanteSubsystem:
         if veredito is None:
             return None
         self.ultimo_veredito = veredito
+        if not (veredito.padrao_eleito_sozinho or self._eleitos):
+            self._ja_seguiam = frozenset(veredito.soltos)
         agora = frozenset(veredito.sobras)
         confirmadas = agora & self._sobras_vistas
         self._sobras_vistas = agora
