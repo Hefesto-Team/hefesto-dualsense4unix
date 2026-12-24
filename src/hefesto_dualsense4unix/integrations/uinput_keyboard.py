@@ -81,6 +81,7 @@ class UinputKeyboardDevice:
         default_factory=lambda: dict(DEFAULT_BUTTON_BINDINGS)
     )
     virtual_token_callback: Callable[[str, str], None] | None = None
+    da_abertura: Callable[[], frozenset[str]] | None = None
 
     _device: Any = None
     _uinput_mod: Any = None
@@ -276,6 +277,9 @@ class UinputKeyboardDevice:
                 button=button,
                 keys=list(seq),
             )
+            return True
+        if phase == "press" and self.da_abertura is not None and button in self.da_abertura():
+            logger.info("key_binding_virtual_da_abertura", button=button, tokens=list(seq))
             return True
         cb = self.virtual_token_callback
         if cb is None:

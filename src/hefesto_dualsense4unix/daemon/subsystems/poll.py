@@ -285,6 +285,30 @@ def _entradas_do_hub(daemon: object) -> object | None:
     return entradas if callable(entradas) else None
 
 
+def botoes_da_abertura(daemon: object) -> frozenset[str]:
+    from hefesto_dualsense4unix.core.ativacao_de_botao import NOME_DO_GATILHO
+
+    jogadores = getattr(getattr(daemon, "_coop_manager", None), "_players", None)
+    passivos = getattr(getattr(_entradas_do_hub(daemon), "__self__", None), "_gamepad", None)
+    leitores = [
+        getattr(getattr(daemon, "controller", None), "_evdev", None),
+        getattr(daemon, "_touchpad_reader", None),
+        *(getattr(j, "reader", None) for j in _valores(jogadores)),
+        *_valores(passivos),
+    ]
+    nomes: set[str] = set()
+    for leitor in leitores:
+        perguntar = getattr(leitor, "da_abertura", None)
+        achados = perguntar() if callable(perguntar) else None
+        if isinstance(achados, frozenset):
+            nomes |= achados
+    return frozenset(nomes | {NOME_DO_GATILHO.get(n, n) for n in nomes})
+
+
+def _valores(mapa: object) -> list[object]:
+    return list(mapa.values()) if isinstance(mapa, dict) else []
+
+
 def _o_posto_foi_lido(daemon: object) -> bool:
     if _o_posto_esta_vago(daemon):
         return False
@@ -414,6 +438,7 @@ __all__ = [
     "PARADO",
     "BatteryDebouncer",
     "EntradasDoControle",
+    "botoes_da_abertura",
     "botoes_de_cada_controle",
     "com_os_acionadores_nas_maos",
     "entradas_de_cada_controle",

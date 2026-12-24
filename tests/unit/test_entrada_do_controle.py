@@ -6316,6 +6316,7 @@ def _aberto(eixos: dict[int, tuple[int, int]]) -> tuple[EvdevReader, _NoE18]:
     no.valores = {code: (lo + hi) // 2 for code, (lo, hi) in eixos.items()}
     no.valores.update({ecodes.ABS_Z: 0, ecodes.ABS_RZ: 0})
     leitor._on_device_opened(no)
+    no.pedidos = 0
     return leitor, no
 
 
@@ -6575,6 +6576,205 @@ async def test_a_captura_do_controle_de_fora_nao_mexe_no_microfone():
     await mic_da_mesa._uma_leitura(daemon, controle, 300.0, 0.0, visto, ultimo, 0)  # type: ignore[arg-type]
     assert espiao.empty()
     assert visto == {}
+
+
+A_VOLTA_COM_O_BOTAO = "O-BOTAO-SEGURADO-NA-VOLTA-DO-CONTROLE-CHEGA-AO-JOGO-01"
+
+
+class _NoDaVolta(_NoE18):
+    name = "controle de mentira"
+    path = "/nao/existe"
+    entre_a_foto_e_o_laco: tuple[Any, ...] = ()
+
+    def capabilities(self) -> dict[int, Any]:
+        return {ecodes.EV_ABS: [
+            (code, SimpleNamespace(value=self.valores[code], min=lo, max=hi, flat=0, fuzz=0,
+                                   resolution=0))
+            for code, (lo, hi) in self.eixos.items()]}
+
+    def active_keys(self) -> list[int]:
+        foto = super().active_keys()
+        self.lotes[:0] = [[*self.entre_a_foto_e_o_laco, FIM_DO_QUADRO]]
+        self.entre_a_foto_e_o_laco = ()
+        return foto
+
+    def close(self) -> None:
+        pass
+
+
+def _de_volta(monkeypatch: Any, *teclas: int, eixos: dict[int, tuple[int, int]] | None = None,
+              no_intervalo: tuple[Any, ...] = (), **valores: int) -> tuple[EvdevReader, _NoDaVolta]:
+    eixos = EIXOS_DO_DUALSENSE if eixos is None else eixos
+    leitor = EvdevReader(device_path=Path("/nao/existe"), target_uniq="aabbcc000011")
+    no = _NoDaVolta(eixos, [], leitor)
+    no.valores = {code: (lo + hi) // 2 for code, (lo, hi) in eixos.items()}
+    no.valores.update({c: 0 for c in (ecodes.ABS_Z, ecodes.ABS_RZ) if c in eixos})
+    no.valores.update({getattr(ecodes, nome): valor for nome, valor in valores.items()})
+    no.teclas.update(teclas)
+    no.entre_a_foto_e_o_laco = no_intervalo
+    leitor._wait_ready = lambda dev: [dev]
+    monkeypatch.setattr(evdev_reader, "abrir_input_device", lambda caminho: no)
+    leitor._run()
+    return leitor, no
+
+
+def _gestos_de(leitor: EvdevReader) -> tuple[Any, list[str]]:
+    from hefesto_dualsense4unix.integrations.hotkey_daemon import HotkeyManager
+
+    feitos: list[str] = []
+    gerente = HotkeyManager(on_ps_solo=lambda: feitos.append("steam"),
+                            on_next=lambda: feitos.append("perfil"))
+    relogio = iter(range(1000))
+
+    def observar() -> list[str]:
+        for _ in range(2):
+            gerente.observe(leitor.snapshot().buttons_pressed, now=next(relogio) * 0.3)
+        return feitos
+
+    return observar, feitos
+
+
+@pytest.mark.parametrize("familia", sorted(FAMILIAS))
+def test_o_botao_segurado_na_volta_chega_e_nao_conta_aperto(monkeypatch, familia):
+    leitor, no = _de_volta(monkeypatch, ecodes.BTN_NORTH, ecodes.BTN_TL2,
+                           eixos=FAMILIAS[familia], ABS_HAT0Y=-1, ABS_HAT0X=1)
+    retrato = leitor.snapshot()
+    assert retrato.buttons_pressed == {"triangle", "l2_btn", "dpad_up", "dpad_right"}, (
+        f"entrada.botoes: {A_VOLTA_COM_O_BOTAO}")
+    assert retrato.l2_raw == (255 if ecodes.ABS_Z not in FAMILIAS[familia] else 0)
+    assert (retrato.apertos, retrato.bordas) == ({}, ())
+    assert leitor.da_abertura() == retrato.buttons_pressed
+
+    _soltar_e18(leitor, no, ecodes.BTN_NORTH)
+    no.lotes = [[_eixo(ecodes.ABS_HAT0Y, 0), FIM_DO_QUADRO]]
+    _conduzir(leitor, no)
+    assert leitor.snapshot().buttons_pressed == {"l2_btn", "dpad_right"}
+    assert leitor.snapshot().bordas == (), "a soltura de um aperto que ninguém contou"
+
+    _apertar_e18(leitor, no, ecodes.BTN_NORTH)
+    assert leitor.snapshot().apertos == {"triangle": 1}
+    assert "triangle" not in leitor.da_abertura()
+
+
+def test_o_analogico_no_minimo_da_abertura_segue_no_meio(monkeypatch):
+    leitor, _no = _de_volta(monkeypatch, ecodes.BTN_NORTH, ABS_X=0, ABS_RY=0)
+    retrato = leitor.snapshot()
+    assert (retrato.lx, retrato.ry) == (128, 128)
+    assert retrato.buttons_pressed == {"triangle"}
+
+
+def test_o_ps_que_acordou_o_controle_nao_faz_gesto_e_o_aperto_de_agora_faz(monkeypatch):
+    leitor, no = _de_volta(monkeypatch, ecodes.BTN_MODE, ecodes.BTN_SOUTH)
+    observar, feitos = _gestos_de(leitor)
+    assert observar() == [] and leitor.snapshot().buttons_pressed == {"cross"}
+
+    no.lotes = [[BURACO, FIM_DO_QUADRO]]
+    _conduzir(leitor, no)
+    no.lotes = [[_eixo(ecodes.ABS_HAT0Y, -1), FIM_DO_QUADRO]]
+    _conduzir(leitor, no)
+    assert observar() == [], "o PS da abertura fez o combo"
+    no.lotes = [[_eixo(ecodes.ABS_HAT0Y, 0), FIM_DO_QUADRO]]
+    _conduzir(leitor, no)
+    _soltar_e18(leitor, no, ecodes.BTN_MODE)
+    _soltar_e18(leitor, no, ecodes.BTN_SOUTH)
+    assert observar() == [] and "ps" not in leitor.snapshot().apertos
+
+    _apertar_e18(leitor, no, ecodes.BTN_MODE)
+    assert leitor.snapshot().buttons_pressed == {"ps"}
+    observar()
+    _soltar_e18(leitor, no, ecodes.BTN_MODE)
+    assert observar() == ["steam"] and leitor.snapshot().apertos["ps"] == 1
+    _apertar_e18(leitor, no, ecodes.BTN_MODE)
+    no.lotes = [[_eixo(ecodes.ABS_HAT0Y, -1), FIM_DO_QUADRO]]
+    _conduzir(leitor, no)
+    observar()
+    assert feitos == ["steam", "perfil"]
+
+
+def test_o_quadro_que_chega_antes_do_primeiro_relatorio_e_estado_e_nao_aperto(monkeypatch):
+    primeiro = (_tecla(ecodes.BTN_MODE, 1), _tecla(ecodes.BTN_NORTH, 1), _eixo(ecodes.ABS_X, 127))
+    leitor, no = _de_volta(monkeypatch, no_intervalo=primeiro, ABS_X=0, ABS_Y=0, ABS_RX=0,
+                           ABS_RY=0)
+    assert leitor.snapshot().buttons_pressed == {"triangle"}
+    assert leitor.snapshot().apertos == {}
+    observar, _ = _gestos_de(leitor)
+    assert observar() == []
+
+    _apertar_e18(leitor, no, ecodes.BTN_EAST)
+    assert leitor.snapshot().apertos == {"circle": 1}
+
+
+def test_o_que_chega_entre_a_foto_e_o_laco_nao_se_perde_nem_conta_duas_vezes(monkeypatch):
+    leitor, _no = _de_volta(
+        monkeypatch, ecodes.BTN_NORTH, ecodes.BTN_WEST, ABS_HAT0X=1,
+        no_intervalo=(_tecla(ecodes.BTN_NORTH, 1), _eixo(ecodes.ABS_HAT0X, 1),
+                      _tecla(ecodes.BTN_WEST, 0), _tecla(ecodes.BTN_EAST, 1)))
+    retrato = leitor.snapshot()
+    assert retrato.buttons_pressed == {"triangle", "dpad_right", "circle"}
+    assert retrato.apertos == {"circle": 1}
+    assert [(nome, apertou) for _, nome, apertou, _ in retrato.bordas] == [("circle", True)]
+
+
+def test_o_leitor_religado_nao_guarda_o_botao_que_ja_saiu(monkeypatch):
+    leitor, no = _de_volta(monkeypatch, ecodes.BTN_NORTH)
+    no.teclas = {ecodes.BTN_EAST}
+    leitor._stop_flag.clear()
+    leitor._run()
+    assert leitor.snapshot().buttons_pressed == {"circle"}
+
+
+@pytest.mark.parametrize("lugar", ["posto", "jogador", "passivo"])
+def test_o_ato_do_botao_segurado_na_volta_espera_um_aperto_de_agora(monkeypatch, lugar):
+    from hefesto_dualsense4unix.integrations.uinput_keyboard import UinputKeyboardDevice
+
+    leitor, no = _de_volta(monkeypatch, ecodes.BTN_THUMBL, ecodes.BTN_NORTH)
+    hub = SensorHub()
+    daemon = SimpleNamespace(controller=SimpleNamespace(), _garantir_sensor_hub=lambda: hub)
+    if lugar == "posto":
+        daemon.controller._evdev = leitor
+    elif lugar == "jogador":
+        daemon._coop_manager = SimpleNamespace(_players={"p": SimpleNamespace(reader=leitor)})
+    else:
+        hub._gamepad["aabbcc000011"] = leitor
+    atos: list[str] = []
+    gravador = _NoQueGravaAsTeclas()
+    teclado = UinputKeyboardDevice(
+        bindings={"l3": ("__OPEN_OSK__",), "triangle": ("KEY_E",)},
+        virtual_token_callback=lambda ato, fase: atos.append(ato) if fase == "press" else None)
+    teclado.da_abertura = lambda: poll.botoes_da_abertura(daemon)
+    teclado._uinput_mod = SimpleNamespace(KEY_E=(ecodes.EV_KEY, ecodes.KEY_E))
+    teclado._device = SimpleNamespace(
+        emit=lambda ev, valor, syn=True: gravador.write(*ev, valor), syn=lambda: None)
+
+    teclado.dispatch(leitor.snapshot().buttons_pressed)
+    assert atos == [] and gravador.teclas == [(ecodes.KEY_E, 1)]
+    _soltar_e18(leitor, no, ecodes.BTN_THUMBL)
+    teclado.dispatch(leitor.snapshot().buttons_pressed)
+    _apertar_e18(leitor, no, ecodes.BTN_THUMBL)
+    teclado.dispatch(leitor.snapshot().buttons_pressed)
+    assert atos == ["__OPEN_OSK__"]
+
+
+def test_o_dedo_e_o_clique_da_abertura_chegam_e_o_cursor_nao_salta(monkeypatch):
+    monkeypatch.setattr(evdev_reader, "libinput_ignora_device", lambda caminho: True)
+    leitor = TouchpadReader(device_path=Path("/nao/existe"), target_uniq="aabbcc000011")
+    no = _NoE18({ecodes.ABS_X: (0, 1919), ecodes.ABS_Y: (0, 1079), ecodes.ABS_MT_SLOT: (0, 1)},
+                [], leitor)
+    no.valores.update({ecodes.ABS_X: 1500, ecodes.ABS_Y: 200})
+    no.teclas = {ecodes.BTN_TOUCH, ecodes.BTN_LEFT}
+    leitor._on_device_opened(no)
+    toque = leitor.touch_state()
+    assert (toque.touching, toque.x, toque.y) == (True, 1500, 200), A_VOLTA_COM_O_BOTAO
+    assert leitor.regions_pressed() == leitor.da_abertura() == {"touchpad_right_press"}
+
+    no.lotes = [[_eixo(ecodes.ABS_X, 1510), FIM_DO_QUADRO, _eixo(ecodes.ABS_X, 1520)]]
+    _conduzir(leitor, no)
+    assert leitor.consume_motion() == (10, 0)
+    no.lotes = [[_tecla(ecodes.BTN_LEFT, 0), _tecla(ecodes.BTN_TOUCH, 0), FIM_DO_QUADRO,
+                 _tecla(ecodes.BTN_LEFT, 1), FIM_DO_QUADRO]]
+    _conduzir(leitor, no)
+    assert not leitor.touch_state().touching and leitor.da_abertura() == frozenset()
+    assert leitor.regions_pressed() == {"touchpad_right_press"}
 
 
 def test_o_quadro_seguinte_ao_buraco_vale_inteiro():

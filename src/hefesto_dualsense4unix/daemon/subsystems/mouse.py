@@ -434,8 +434,10 @@ class TabelaNoJogo:
             from hefesto_dualsense4unix.daemon.subsystems.keyboard import (
                 atendente_do_teclado_na_tela,
             )
+            from hefesto_dualsense4unix.daemon.subsystems.poll import botoes_da_abertura
 
             teclado.virtual_token_callback = atendente_do_teclado_na_tela(daemon)
+            teclado.da_abertura = lambda: botoes_da_abertura(daemon)
             if not mouse.start() or not teclado.start():
                 with contextlib.suppress(Exception):
                     mouse.stop()

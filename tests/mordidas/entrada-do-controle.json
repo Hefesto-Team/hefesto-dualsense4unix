@@ -364,11 +364,74 @@
    "de": "        return \"off\" if self._soltando or self._grab_state == \"failed\" else self._grab_state\n",
    "para": "        return \"off\" if self._soltando else self._grab_state\n",
    "antigos": []
+  },
+  {
+   "o_que": "a abertura não lê o botão que já está apertado",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            if teclas is not None:\n                self._semear_os_botoes(teclas, posicoes, ecodes)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão da abertura conta como aperto de agora",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        self._da_abertura = set(self._pressed)\n",
+   "para": "        for nome in sorted(self._pressed):\n            self._contar_o_aperto(nome)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a soltura do botão da abertura vira borda sem aperto",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        if nome in self._da_abertura:\n            return\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o PS que acordou o controle sai do leitor",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            buttons_pressed=frozenset(self._pressed - ps_da_abertura),\n",
+   "para": "            buttons_pressed=frozenset(self._pressed),\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o primeiro quadro do kernel sem relatório conta aperto",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            self._espera_o_primeiro_quadro = self._sem_relatorio_ainda(posicoes, ecodes)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o aperto que já veio na foto conta de novo no laço",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "                if name not in self._pressed:\n                    self._contar_o_aperto(name)\n",
+   "para": "                self._contar_o_aperto(name)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a abertura publica o analógico no mínimo",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "                and cru == faixa.minimo\n            ):\n                continue\n            mudancas[campo]",
+   "para": "                and cru == faixa.minimo - 1\n            ):\n                continue\n            mudancas[campo]",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão segurado na volta faz o ato da tabela",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_keyboard.py",
+   "de": "        if phase == \"press\" and self.da_abertura is not None and button in self.da_abertura():\n            logger.info(\"key_binding_virtual_da_abertura\", button=button, tokens=list(seq))\n            return True\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o touchpad abre sem o dedo e o clique que já estão nele",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            self._ler_o_dedo(dev, teclas, ecodes)\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 332000,
-  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, sobe para 332 000 com a soltura pedida com o nó a fechar e a recusa antiga (331 778 letras)."
+  "valor": 340200,
+  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras)."
  }
 }

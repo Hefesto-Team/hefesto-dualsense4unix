@@ -569,6 +569,7 @@ def start_keyboard_emulation(daemon: DaemonProtocol) -> bool:
         logger.debug("keyboard_emulation_desligada_device_nao_criado")
         return False
     try:
+        from hefesto_dualsense4unix.daemon.subsystems.poll import botoes_da_abertura
         from hefesto_dualsense4unix.integrations.uinput_keyboard import UinputKeyboardDevice
 
         device = UinputKeyboardDevice()
@@ -580,6 +581,7 @@ def start_keyboard_emulation(daemon: DaemonProtocol) -> bool:
         osk = _OSKController()
         daemon._osk_controller = osk
     device.virtual_token_callback = atendente_do_teclado_na_tela(daemon)
+    device.da_abertura = lambda: botoes_da_abertura(daemon)
     if not device.start():
         logger.warning("keyboard_emulation_start_failed")
         return False

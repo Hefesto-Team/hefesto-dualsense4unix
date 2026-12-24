@@ -87,6 +87,14 @@ def normalizar_eixo(valor: int, faixa: EixoAbsoluto | None) -> int:
     return ((cru - faixa.minimo) * (2 * EIXO_MAX_HEFESTO) + span) // (2 * span)
 
 
+def teclas_do_kernel(dev: Any) -> frozenset[int] | None:
+    try:
+        return frozenset(int(code) for code in dev.active_keys())
+    except Exception as exc:
+        logger.debug("evdev_abertura_sem_teclas", err=str(exc))
+        return None
+
+
 def faixas_de_eixo(caps: Any, ev_abs: int) -> dict[int, EixoAbsoluto]:
     faixas: dict[int, EixoAbsoluto] = {}
     try:
@@ -1194,6 +1202,8 @@ class EvdevReader(_EvdevReconnectLoop):
         self._dpad_x = 0
         self._dpad_y = 0
         self._pressed: set[str] = set()
+        self._da_abertura: set[str] = set()
+        self._espera_o_primeiro_quadro = False
         self._apertos: dict[str, int] = {}
         self._bordas: tuple[Borda, ...] = ()
         self._bordas_contadas = 0
@@ -1236,6 +1246,9 @@ class EvdevReader(_EvdevReconnectLoop):
                 bordas=self._snapshot.bordas,
             )
 
+    def da_abertura(self) -> frozenset[str]:
+        with self._lock:
+            return frozenset(self._da_abertura)
 
     def _locate(self) -> Path | None:
         if self._target_uniq is not None:
@@ -1256,6 +1269,7 @@ class EvdevReader(_EvdevReconnectLoop):
         ev_abs = getattr(ecodes, "EV_ABS", 3)
         eixos = faixas_de_eixo(caps, ev_abs)
         posicoes = posicoes_de_eixo(caps, ev_abs)
+        teclas = teclas_do_kernel(dev)
         z = getattr(ecodes, "ABS_Z", None)
         rz = getattr(ecodes, "ABS_RZ", None)
         with self._lock:
@@ -1263,6 +1277,35 @@ class EvdevReader(_EvdevReconnectLoop):
             self._sintetizar_l2 = bool(eixos) and z is not None and z not in eixos
             self._sintetizar_r2 = bool(eixos) and rz is not None and rz not in eixos
             self._semear_posicao_de_repouso(posicoes, ecodes)
+            antes = self._snapshot.buttons_pressed
+            if teclas is not None:
+                self._semear_os_botoes(teclas, posicoes, ecodes)
+            self._espera_o_primeiro_quadro = self._sem_relatorio_ainda(posicoes, ecodes)
+            mudou = self._snapshot.buttons_pressed != antes
+        if mudou:
+            _acordar_quem_entrega_ao_jogo()
+
+    def _semear_os_botoes(
+        self, teclas: frozenset[int], posicoes: dict[int, int], ecodes: Any
+    ) -> None:
+        nomes = {nome for code in teclas if (nome := self._keycode_name(code, ecodes))}
+        self._dpad_x = posicoes.get(ecodes.ABS_HAT0X, 0)
+        self._dpad_y = posicoes.get(ecodes.ABS_HAT0Y, 0)
+        self._pressed = nomes | self._direcoes()
+        self._da_abertura = set(self._pressed)
+        for nome in ("l2_btn", "r2_btn"):
+            self._sintetizar_gatilho(nome, int(nome in nomes))
+        self._sync_buttons_to_snapshot()
+        if self._pressed:
+            logger.info("evdev_botoes_da_abertura", botoes=sorted(self._pressed))
+
+    def _sem_relatorio_ainda(self, posicoes: dict[int, int], ecodes: Any) -> bool:
+        for nome_evdev in ("ABS_X", "ABS_Y", "ABS_RX", "ABS_RY"):
+            code = getattr(ecodes, nome_evdev)
+            faixa = self._eixos.get(code)
+            if faixa is None or not faixa.e_a_faixa_do_dualsense or posicoes.get(code) != 0:
+                return False
+        return True
 
     _CAMPOS_DE_STICK: ClassVar[frozenset[str]] = frozenset(
         {"lx", "ly", "rx", "ry"}
@@ -1371,6 +1414,8 @@ class EvdevReader(_EvdevReconnectLoop):
     def _reset_on_disconnect(self) -> None:
         with self._lock:
             self._pressed.clear()
+            self._da_abertura.clear()
+            self._espera_o_primeiro_quadro = False
             self._dpad_x = 0
             self._dpad_y = 0
             self._snapshot = self._with(
@@ -1398,6 +1443,8 @@ class EvdevReader(_EvdevReconnectLoop):
         ):
             DEMORAS.chegou(chave_do_leitor(self), self._instante)
             _acordar_quem_entrega_ao_jogo()
+        if event.type == ecodes.EV_SYN:
+            self._espera_o_primeiro_quadro = False
         depois = self._snapshot.buttons_pressed
         if depois is not antes and depois != antes:
             DEMORAS.chegou(chave_do_leitor(self), self._instante)
@@ -1477,25 +1524,31 @@ class EvdevReader(_EvdevReconnectLoop):
         antes = set(self._pressed)
         for d in ("dpad_up", "dpad_down", "dpad_left", "dpad_right"):
             self._pressed.discard(d)
-        if self._dpad_y < 0:
-            self._pressed.add("dpad_up")
-        elif self._dpad_y > 0:
-            self._pressed.add("dpad_down")
-        if self._dpad_x < 0:
-            self._pressed.add("dpad_left")
-        elif self._dpad_x > 0:
-            self._pressed.add("dpad_right")
+        self._pressed |= self._direcoes()
         for direcao in sorted(self._pressed - antes):
             self._contar_o_aperto(direcao)
         for direcao in sorted(antes - self._pressed):
             self._anotar_a_borda(direcao, False)
         self._sync_buttons_to_snapshot()
 
+    def _direcoes(self) -> set[str]:
+        direcoes = set()
+        if self._dpad_y:
+            direcoes.add("dpad_up" if self._dpad_y < 0 else "dpad_down")
+        if self._dpad_x:
+            direcoes.add("dpad_left" if self._dpad_x < 0 else "dpad_right")
+        return direcoes
+
     def _contar_o_aperto(self, nome: str) -> None:
+        if self._espera_o_primeiro_quadro:
+            self._da_abertura.add(nome)
+            return
         self._apertos = {**self._apertos, nome: self._apertos.get(nome, 0) + 1}
         self._anotar_a_borda(nome, True)
 
     def _anotar_a_borda(self, nome: str, apertou: bool) -> None:
+        if nome in self._da_abertura:
+            return
         self._bordas_contadas += 1
         self._bordas = (
             *self._bordas[-(BORDAS_GUARDADAS - 1):],
@@ -1503,8 +1556,11 @@ class EvdevReader(_EvdevReconnectLoop):
         )
 
     def _sync_buttons_to_snapshot(self) -> None:
+        self._da_abertura &= self._pressed
+        ps_da_abertura = self._da_abertura & {"ps"}
         self._snapshot = self._with(
-            buttons_pressed=frozenset(self._pressed), apertos=self._apertos, bordas=self._bordas
+            buttons_pressed=frozenset(self._pressed - ps_da_abertura),
+            apertos=self._apertos, bordas=self._bordas,
         )
 
     def _with(self, **changes: Any) -> EvdevSnapshot:
@@ -1657,6 +1713,7 @@ class TouchpadReader(_EvdevReconnectLoop):
         self._last_abs_x: int = self._TOUCHPAD_WIDTH // 2
         self._last_abs_y: int = self._TOUCHPAD_HEIGHT // 2
         self._regions: frozenset[str] = frozenset()
+        self._clique_da_abertura = False
         self._touching: bool = False
         self._motion_last_x: int | None = None
         self._motion_last_y: int | None = None
@@ -1675,6 +1732,10 @@ class TouchpadReader(_EvdevReconnectLoop):
     def regions_pressed(self) -> frozenset[str]:
         with self._lock:
             return self._regions
+
+    def da_abertura(self) -> frozenset[str]:
+        with self._lock:
+            return self._regions if self._clique_da_abertura else frozenset()
 
     def touch_state(self) -> TouchState:
         with self._lock:
@@ -1722,6 +1783,13 @@ class TouchpadReader(_EvdevReconnectLoop):
             if mudou:
                 self._accum_dx = 0
                 self._accum_dy = 0
+        teclas = teclas_do_kernel(dev)
+        if teclas is not None:
+            from evdev import ecodes
+
+            self._ler_o_dedo(dev, teclas, ecodes)
+            with self._lock:
+                self._clique_da_abertura = bool(self._regions)
         logger.info(
             "touchpad_reader_dono_do_cursor",
             ponteiro_do_sistema=do_sistema,
@@ -1754,6 +1822,7 @@ class TouchpadReader(_EvdevReconnectLoop):
                         )
                     elif event.value == 0:
                         self._regions = frozenset()
+                        self._clique_da_abertura = False
             elif event.code == ecodes.BTN_TOUCH:
                 with self._lock:
                     self._touching = event.value == 1
@@ -1762,10 +1831,16 @@ class TouchpadReader(_EvdevReconnectLoop):
 
     def _ressincronizar(self, dev: Any, ecodes: Any) -> bool:
         try:
-            ativas = {int(code) for code in dev.active_keys()}
+            ativas = frozenset(int(code) for code in dev.active_keys())
         except OSError as exc:
             logger.warning("touchpad_ressincronia_sem_teclas", err=str(exc))
             return False
+        self._ler_o_dedo(dev, ativas, ecodes)
+        logger.info("touchpad_ressincronizado", path=str(self._device_path),
+                    dedo=ecodes.BTN_TOUCH in ativas)
+        return True
+
+    def _ler_o_dedo(self, dev: Any, ativas: frozenset[int], ecodes: Any) -> None:
         x = _posicao_no_kernel(dev, ecodes.ABS_X)
         y = _posicao_no_kernel(dev, ecodes.ABS_Y)
         slot = _posicao_no_kernel(dev, ecodes.ABS_MT_SLOT)
@@ -1781,9 +1856,6 @@ class TouchpadReader(_EvdevReconnectLoop):
                 self._regions = frozenset()
             elif not self._regions:
                 self._regions = frozenset({self._region_from_x(self._last_abs_x)})
-        logger.info("touchpad_ressincronizado", path=str(self._device_path),
-                    dedo=ecodes.BTN_TOUCH in ativas)
-        return True
 
     def _handle_multitoque(self, event: Any, ecodes: Any) -> None:
         cod_slot = getattr(ecodes, "ABS_MT_SLOT", None)
@@ -1838,6 +1910,7 @@ class TouchpadReader(_EvdevReconnectLoop):
     def _reset_on_disconnect(self) -> None:
         with self._lock:
             self._regions = frozenset()
+            self._clique_da_abertura = False
             self._touching = False
             self._mt_slots.clear()
             self._mt_slot = 0
