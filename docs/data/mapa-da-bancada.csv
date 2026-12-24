@@ -380,7 +380,7 @@ ipc.daemon.pause,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ip
 ipc.daemon.reload,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,,,sem cenário
 ipc.daemon.resume,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,,,sem cenário
 ipc.daemon.state_full,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,pedidos-respondem-pelas-tres-portas,,
-ipc.daemon.status,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,passo-02-parado-com-fio-sem-dono-sem-a-cura passo-02-parado-gasta-pouco-sem-a-cura passo-02-parado-no-pc-de-verdade passo-02-parado-por-100-segundos passo-02-parado-por-dez-minutos passo-19-fios-do-servico,,
+ipc.daemon.status,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,passo-02-parado-com-fio-sem-dono-sem-a-cura passo-02-parado-gasta-pouco-sem-a-cura passo-02-parado-no-pc-de-verdade passo-02-parado-por-100-segundos passo-02-parado-por-dez-minutos,,
 ipc.debug.player_leds,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,luz.jogador,kernel,,,,,sem cenário
 ipc.desktop.arranjo.apply,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,,,sem cenário
 ipc.desktop.arranjo.repor,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,,,sem cenário
