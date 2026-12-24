@@ -2947,6 +2947,15 @@ def _linha_sem_tipo(ap: dict[str, Any], abre: str, le: str, nome: str, rotulo: s
             + _o_menu(ap) + '</div>')
 
 
+def _avisos_do_lugar(lug: dict[str, Any]) -> dict[str, str]:
+    avisos = {}
+    if lug.get("junto"):
+        avisos["junto"] = _x(_maiuscula(str(lug["junto"])) + ".")
+    if lug.get("usb3"):
+        avisos["usb3"] = _x(USB3_AO_LADO)
+    return avisos
+
+
 def _marcas_de_onde(lug: dict[str, Any], cena: dict[str, Any]) -> str:
     partes = []
     aceso = " aceso" if lug.get("varrendo") else ""
@@ -2954,13 +2963,9 @@ def _marcas_de_onde(lug: dict[str, Any], cena: dict[str, Any]) -> str:
                   f'aria-label="{MARCA_VARRENDO}" data-campo="radio-varrendo" '
                   'data-hef-alvo="classe" data-hef-classe="aceso" data-hef-quando="sim">'
                   f'{_ic("varrendo")}</span>')
-    if lug.get("junto"):
-        dica = _x(_maiuscula(str(lug["junto"])) + ".")
-        partes.append(f'<span class="marca junto" role="img" title="{dica}" '
+    for classe, dica in _avisos_do_lugar(lug).items():
+        partes.append(f'<span class="marca {classe}" role="img" title="{dica}" '
                       f'aria-label="{dica}">{_ic("aviso")}</span>')
-    if lug.get("usb3"):
-        partes.append(f'<span class="marca usb3" role="img" title="{USB3_AO_LADO}" '
-                      f'aria-label="{USB3_AO_LADO}">{_ic("aviso")}</span>')
     for ap in _moradores(cena, str(lug["id"])):
         if ap.get("esperando"):
             partes.append(_o_que_segurar(ap))
@@ -3020,6 +3025,7 @@ def _lotacao_do_lugar(lug: dict[str, Any], cena: dict[str, Any]) -> str:
 
 
 NADA_NO_ADAPTADOR = "Nenhum aparelho neste adaptador"
+QUEM_FUNCIONA_MELHOR = "Quem funciona melhor aqui"
 
 
 def _quem_mora_a_vista(cena: dict[str, Any], lid: str) -> list[dict[str, Any]]:
@@ -3064,9 +3070,9 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
                'data-hef-atributo="aria-disabled')
     lampada = ""
     if _tem_lampada(cena, str(lug["id"])):
-        lampada = (f'<button class="lampada{apagado}" title="Quem funciona melhor aqui" '
-                   f'aria-label="Quem funciona melhor aqui" data-gesto="sugerir-alocacao" '
-                   f'data-alvo="{lid}">{_ic("lampada")}</button>')
+        lampada = (f'<button class="lampada{apagado}" title="{QUEM_FUNCIONA_MELHOR}" '
+                   f'aria-label="{QUEM_FUNCIONA_MELHOR}" data-gesto="sugerir-alocacao" '
+                   f'data-alvo="{lid}">{_ic("lampada")}{QUEM_FUNCIONA_MELHOR}</button>')
     vazio = _lugar_vazio(cena, str(lug["id"]))
     unica = len(cena.get("lugares") or ()) == 1
     aberto = (unica or str(lug["id"]) not in lugares_fechados(cena)) and not vazio
@@ -3105,7 +3111,9 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
         + _marcas_de_onde(lug, cena)
         + _lotacao_do_lugar(lug, cena) + "</div>")
     linhas = "".join(html_da_linha(ap, cena, com_hz) for ap in moradores)
-    fila = f'<div class="soltar-fila">{lampada}</div>' if lampada else ""
+    diz = ("" if moradores else f"<span>{NADA_NO_ADAPTADOR}</span>") + "".join(
+        f'<span class="motivo">{dica}</span>' for dica in _avisos_do_lugar(lug).values())
+    fila = f'<div class="soltar-fila">{diz}{lampada}</div>' if diz or lampada else ""
     corpo = f'<div class="aparelhos" data-alvo="{lid}">{linhas}{fila}</div>'
 
     return (f'<div class="{" ".join(classes)}" data-id="{lid}" data-alvo="{lid}" '

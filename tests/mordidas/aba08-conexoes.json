@@ -71,6 +71,34 @@
       "antigos": []
     },
     {
+      "o_que": "a lâmpada do adaptador diz o que faz",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "{_ic(\"lampada\")}{QUEM_FUNCIONA_MELHOR}</button>",
+      "para": "{_ic(\"lampada\")}</button>",
+      "antigos": []
+    },
+    {
+      "o_que": "o adaptador aberto escreve o motivo do aviso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "for dica in _avisos_do_lugar(lug).values())",
+      "para": "for dica in ())",
+      "antigos": []
+    },
+    {
+      "o_que": "o adaptador aberto e vazio diz que está vazio",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "diz = (\"\" if moradores else",
+      "para": "diz = (\"\" if True else",
+      "antigos": []
+    },
+    {
+      "o_que": "o corpo do adaptador vazio não sai cortado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+      "de": "paddingTop) : inteira;",
+      "para": "paddingTop) : 0;",
+      "antigos": []
+    },
+    {
       "o_que": "a troca de tema refaz o contorno do desenho",
       "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
       "de": "        self.rodar(CONTORNAR_DE_NOVO)\n",

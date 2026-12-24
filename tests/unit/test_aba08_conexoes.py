@@ -1702,25 +1702,31 @@ def test_a_lotacao_conta_as_pontes_e_nao_os_controles(a08_lista, monkeypatch, qu
 def test_os_controles_amontoados_acendem_a_lampada_e_o_equilibrar_tem_o_que_perguntar(
     a08_lista, monkeypatch, quantos
 ):
-
     _montar(a08_lista, monkeypatch)
     onde = {c: 1 for c in QUATRO[:quantos]}
-    controles = _estado(onde)["controllers"]
-    planos = plano_de_radio.plano_por_adaptador(
-        controles, adaptadores=ADAPTADORES_DA_TELA, listar=lambda _p: [], raiz="/nao/existe")
-    ordem = plano_de_radio.ordem_de_redistribuicao(planos)
+    ordem = plano_de_radio.ordem_de_redistribuicao(plano_de_radio.plano_por_adaptador(
+        _estado(onde)["controllers"], adaptadores=ADAPTADORES_DA_TELA,
+        listar=lambda _p: [], raiz="/nao/existe"))
     assert ordem is not None
-    cena = _cena(a08_lista, _estado(onde, central={"movimentos": [], "proposta": ordem.publicar()}))
+    estado = _estado(onde, central={"movimentos": [], "proposta": ordem.publicar()})
+    cena = _cena(a08_lista, estado)
 
-    destino = _id(ordem.destino)
-    assert cena["proposta"] == {"controle": ordem.controle, "destino": destino}
-    cartao = a08_lista.html_do_lugar(next(lug for lug in cena["lugares"] if lug["id"] == destino),
-                               cena)
-    assert 'class="lampada"' in cartao
+    destino, outro = _id(ordem.destino), _id(ADAPTADORES_DA_TELA[1])
+    assert cena["proposta"] == {"controle": ordem.controle, "destino": destino} and outro != destino
     moldes = a08_lista.html_dos_moldes(cena)
     assert f'class="balao-molde" data-controle="{ordem.controle}"' in moldes
     assert (f'data-alvo="{ordem.controle}" data-destino="{destino}" data-sim="Mover"' in moldes)
     assert a08_lista.equilibrar_radio(None, {}, None) == {"armou": True}
+    dicas = a08_lista._html_das_dicas([], cena)
+    assert f'data-destino="{destino}"' in dicas and ">Mover</button>" in dicas
+
+    assert not cena["fechados"] and a08_lista.o_lugar_aberto(cena) == outro
+    a08_lista.abrir_adaptador(None, {"alvo": outro}, None)
+    fechada = _cena(a08_lista, estado)
+    assert a08_lista.o_lugar_aberto(fechada) == "" and outro in a08_lista.lugares_fechados(fechada)
+    for na_tela in (cena, fechada):
+        lug = next(lug for lug in na_tela["lugares"] if lug["id"] == destino)
+        assert 'class="lampada"' in a08_lista.html_do_lugar(lug, na_tela)
 
 
 def test_sem_proposta_o_equilibrar_treme(a08_lista, monkeypatch):
@@ -1730,6 +1736,23 @@ def test_sem_proposta_o_equilibrar_treme(a08_lista, monkeypatch):
     assert "lampada" not in a08_lista.html_da_sala(cena)
     with pytest.raises(RuntimeError):
         a08_lista.equilibrar_radio(None, {}, None)
+
+
+@pytest.mark.parametrize("lampada, junto, usb3", itertools.product([0, 1], repeat=3))
+@pytest.mark.parametrize("moram", [0, 1, 4])
+def test_todo_sinal_do_adaptador_aberto_diz_o_que_e(a08_lista, monkeypatch, moram, lampada, junto, usb3):
+    _montar(a08_lista, monkeypatch)
+    cena = _cena(a08_lista, _estado({c: 1 for c in QUATRO[:moram]}))
+    lug = cena["lugares"][1]
+    lug.update(junto="colado em outro rádio" * junto, usb3=usb3)
+    cena.update(aberto=lug["id"], destino_do_conectar=lug["id"],
+                proposta={"destino": lug["id"]} if lampada else None)
+    cartao = a08_lista.html_do_lugar(lug, cena)
+    sinais = re.findall(r'class="(?:marca (?:junto|usb3)|lampada)"[^>]* title="([^"]+)"', cartao)
+    assert " aberto" in cartao and len(sinais) == lampada + junto + usb3
+    escrito = re.split(r"<[^>]*>", cartao.split('<div class="aparelhos"')[1])
+    assert [s for s in sinais if s not in escrito] == []
+    assert (cx.NADA_NO_ADAPTADOR in escrito) is (moram == 0)
 
 
 def _esperando(aparelho, destino, **kw: Any):
@@ -2095,40 +2118,6 @@ def test_o_teclado_de_baixo_consumo_esperando_tem_o_desenho_do_teclado(a08_lista
     assert "#rd-teclado" in linha and "#rd-ds" not in linha
     assert "PS + Create" not in linha
     assert "ponha o teclado para parear" in linha
-
-
-@pytest.mark.parametrize("quantos", [2, 3, 4])
-def test_a_lampada_aparece_sem_o_usuario_abrir_caixa_nenhuma(a08_lista, monkeypatch, quantos):
-    _montar(a08_lista, monkeypatch)
-    onde = {c: 1 for c in QUATRO[:quantos]}
-    planos = plano_de_radio.plano_por_adaptador(
-        _estado(onde)["controllers"], adaptadores=ADAPTADORES_DA_TELA,
-        listar=lambda _p: [], raiz="/nao/existe")
-    ordem = plano_de_radio.ordem_de_redistribuicao(planos)
-    assert ordem is not None
-    estado = _estado(onde, central={"movimentos": [], "proposta": ordem.publicar()})
-    cena = _cena(a08_lista, estado)
-
-    destino = _id(ordem.destino)
-    assert not cena["fechados"]
-    cartao = a08_lista.html_do_lugar(next(lug for lug in cena["lugares"] if lug["id"] == destino),
-                               cena)
-    assert 'class="lampada"' in cartao
-    dicas = a08_lista._html_das_dicas([], cena)
-    assert f'data-destino="{destino}"' in dicas and ">Mover</button>" in dicas
-
-    outro = _id(ADAPTADORES_DA_TELA[1])
-    assert outro != destino
-    if a08_lista.o_lugar_aberto(cena) == outro:
-        a08_lista.abrir_adaptador(None, {"alvo": outro}, None)
-    else:
-        a08_lista.abrir_adaptador(None, {"alvo": outro}, None)
-        a08_lista.abrir_adaptador(None, {"alvo": outro}, None)
-    cena = _cena(a08_lista, estado)
-    assert a08_lista.o_lugar_aberto(cena) == "" and outro in a08_lista.lugares_fechados(cena)
-    cartao = a08_lista.html_do_lugar(next(lug for lug in cena["lugares"] if lug["id"] == destino),
-                               cena)
-    assert 'class="lampada"' in cartao
 
 
 PAGINA_aprovado = onde.PUBLICADO / "08-conexoes.html"
@@ -3134,6 +3123,27 @@ def cena_com_quatro_no_aberto():
             "aberto": None, "destino_da_central": "L1", "destino_do_conectar": "L1"}
 
 
+O_CORPO_VAZIO = r"""(function(){
+  var l = document.querySelector('.lugar.aberto > .aparelhos'), r = l.getBoundingClientRect();
+  var b = l.querySelector('.lampada'), q = b.getBoundingClientRect(); b.click();
+  return JSON.stringify({cortado: l.scrollHeight - l.clientHeight, vaza: l.scrollWidth - l.clientWidth,
+    direita: r.right - q.right, balao: !!document.querySelector('.lugar.aberto .balao')});
+})()"""
+
+
+@_nas_vistas
+def test_o_corpo_do_adaptador_vazio_nao_sai_cortado(vista):
+    _a_08()
+    cena = cena_com_quatro_no_aberto()
+    cena["lugares"][0].update(junto="colado em outro rádio", usb3=True)
+    cena.update(aberto="L1", proposta={"controle": cena["aparelhos"][0]["id"], "destino": "L1"})
+    campos = {k: v for k, v in cx.campos_da_secao(cena).items() if isinstance(v, (str, list))}
+    baixa = "document.querySelector('.miolo').style.cssText = 'flex:none;height:200px'"
+    lido = _no_webkit(PAGINA_aprovado, vista, [
+        f"({APLICAR})({json.dumps(campos)}); {baixa}; dispatchEvent(new Event('resize')); 1", "1", O_CORPO_VAZIO])[-1]
+    assert lido == {"cortado": 0, "vaza": 0, "direita": 16, "balao": True}
+
+
 @pytest.mark.parametrize("teto, conta", [(1, "1 controle"), (2, "2 controles")])
 def test_a_pergunta_do_adaptador_cheio_conta_os_controles_como_o_governador(teto, conta):
     cena = {**cena_com_quatro_no_aberto(), "teto_publicado": {"L1": teto, "L2": teto}}
@@ -3602,18 +3612,19 @@ def test_o_analogico_centrado_nao_grava_zona_morta(a08_inteiro, monkeypatch):
     assert p.chamadas == []
 
 
+def _os_dois_motores(uniq):
+    forca = cx.FORCA_DO_TESTE_DOS_MOTORES
+    return [(gesto, args, {"uniq": uniq}) for gesto, args in (
+        ("rumble_set_checked", (0, forca)), ("rumble_set_checked", (forca, 0)),
+        ("rumble_stop_checked", ()), ("rumble_passthrough", (True,)))]
+
+
 def test_vibrar_toca_o_esquerdo_depois_o_direito_e_devolve_ao_jogo(a08_inteiro, monkeypatch):
     monkeypatch.setattr(a08_inteiro, "_dormir_no_teste", lambda s: None)
     ctx = _medido(a08_inteiro, P2, 128)
     p = _PonteDoMede()
     a08_inteiro.teste_motores(ctx, {}, p)
-    forca = a08_inteiro.FORCA_DO_TESTE_DOS_MOTORES
-    assert p.chamadas == [
-        ("rumble_set_checked", (0, forca), {"uniq": P2}),
-        ("rumble_set_checked", (forca, 0), {"uniq": P2}),
-        ("rumble_stop_checked", (), {"uniq": P2}),
-        ("rumble_passthrough", (True,), {"uniq": P2}),
-    ]
+    assert p.chamadas == _os_dois_motores(P2)
 
 
 def test_a_ficha_copiada_nao_leva_o_endereco(a08_inteiro, monkeypatch):
@@ -3848,34 +3859,20 @@ def test_vibrar_do_diagnostico_toca_os_dois_motores_do_examinado(a08_mede, monke
     ctx = _examinado(a08_mede, MESA[1], 128)
     p = _PonteDoMede()
     a08_mede.diagnostico_motores(ctx, {}, p)
-    forca = a08_mede.FORCA_DO_TESTE_DOS_MOTORES
-    assert p.chamadas == [
-        ("rumble_set_checked", (0, forca), {"uniq": MESA[1]}),
-        ("rumble_set_checked", (forca, 0), {"uniq": MESA[1]}),
-        ("rumble_stop_checked", (), {"uniq": MESA[1]}),
-        ("rumble_passthrough", (True,), {"uniq": MESA[1]}),
-    ]
+    assert p.chamadas == _os_dois_motores(MESA[1])
 
 
-def test_o_resultado_copiado_nao_leva_o_endereco(a08_mede, monkeypatch):
+@pytest.mark.parametrize("nome", ["Starlight Blue", "Starlight Blue 02:fe:00:12:34:56"])
+def test_o_resultado_copiado_nao_leva_o_endereco(a08_mede, monkeypatch, nome):
     copiado = []
     monkeypatch.setattr(area_de_transferencia, "por", lambda t: copiado.append(t) or True)
     monkeypatch.setattr(a08_mede, "_zona_morta_de_agora", lambda ctx, u: 0)
     ctx = _examinado(a08_mede, MESA[1], 135)
+    ctx.mesa[1]["nome"] = nome
     a08_mede.diagnostico_copiar(ctx, {}, _PonteDoMede())
     assert copiado and copiado[0].startswith("Diagnóstico · Starlight Blue")
     assert "Analógico esquerdo: Parado, marca 6% de desvio" in copiado[0]
     assert "aa:bb:cc" not in copiado[0].lower() and "aabbcc" not in copiado[0].lower()
-
-
-def test_o_resultado_copiado_passa_pela_mascara_mesmo_com_endereco_no_nome(a08_mede, monkeypatch):
-    copiado = []
-    monkeypatch.setattr(area_de_transferencia, "por", lambda t: copiado.append(t) or True)
-    monkeypatch.setattr(a08_mede, "_zona_morta_de_agora", lambda ctx, u: 0)
-    ctx = _examinado(a08_mede, MESA[1], 135)
-    ctx.mesa[1]["nome"] = "Starlight Blue 02:fe:00:12:34:56"
-    a08_mede.diagnostico_copiar(ctx, {}, _PonteDoMede())
-    assert copiado and "Starlight Blue" in copiado[0]
     assert "12:34:56" not in copiado[0] and "02:fe:00:12" not in copiado[0].lower()
 
 

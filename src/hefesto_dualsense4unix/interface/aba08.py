@@ -1451,6 +1451,10 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
                                  background:var(--orange)}
   .radio .lotacao:focus-visible{outline:2px solid var(--purple);outline-offset:4px;border-radius:4px}
   .radio .aparelhos{gap:2px;padding:6px 10px 8px}
+  .radio .soltar-fila{justify-content:flex-start;flex-wrap:wrap;gap:4px 14px;margin-top:0;
+                      padding:4px 6px 4px 34px;font-size:13px}
+  .radio .soltar-fila .motivo{color:var(--texto-suave)}
+  .radio .lampada{width:auto;margin-left:auto;padding:0 10px;gap:7px;font-size:12px}
   .radio .lugar.aberto > .aparelhos.aperta{overflow-y:auto;box-sizing:border-box}
   .radio .lugar.aberto > .aparelhos.aperta > *{flex-shrink:0}
   .radio .lugar.aberto > .aparelhos.aperta::-webkit-scrollbar{width:6px}
@@ -2520,7 +2524,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(!lista || !miolo) return;
       var linha = um('.linha', lista), sobra = miolo.scrollHeight - miolo.clientHeight;
       var inteira = lista.scrollHeight, agora = lista.offsetHeight;
-      var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : 0;
+      var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : inteira;
       var alvo = Math.max(piso, Math.min(inteira, agora - sobra));
       if(alvo >= inteira){
         if(lista.classList.contains('aperta')){ lista.classList.remove('aperta'); lista.style.maxHeight = ''; }
