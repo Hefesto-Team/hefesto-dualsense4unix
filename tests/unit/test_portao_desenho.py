@@ -26,7 +26,7 @@ from tests.unit.apoio_a_conexoes_cabe_na_tela import LER_O_VERMELHO
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.core.nomes_dos_botoes import PECA_DO_BOTAO
 from hefesto_dualsense4unix.integrations import cor_do_plastico
-from hefesto_dualsense4unix.interface import aba01, aba08, onde, pagina_do_mapa
+from hefesto_dualsense4unix.interface import aba01, aba08, caixa_da_janela, gerar, onde, pagina_do_mapa
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
 from hefesto_dualsense4unix.mods import tema as temas
 from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
@@ -748,8 +748,6 @@ def test_o_svg_da_tela_sai_sem_o_filtro_que_o_figma_perde_e_pinta_de_preto():
 
 
 def _pagina_gerada(tmp_path, modulo):
-    from hefesto_dualsense4unix.interface import gerar
-
     (tmp_path / "assets").symlink_to(RAIZ / TELAS.INTERFACE / "assets")
     return gerar._rodar(modulo, tmp_path / "paginas")
 
@@ -1233,3 +1231,18 @@ def test_o_led_do_jogador_se_le_no_tema_e_a_barra_de_luz_segue_a_propria_cor(tel
 def test_nenhum_botao_de_nenhuma_aba_e_vermelho(tela, tema):
     lido = _no_webkit(tela, [LER_O_VERMELHO], tema)[0]
     assert lido["botoes"] and not lido["vermelhos"], f"{tela} no {tema}: {lido}"
+
+
+O_MAPA_LEVA_A_LETRA_DA_CASA = "O-MAPA-DO-CONTROLE-LEVA-A-LETRA-DA-CASA-01"
+FACE = re.compile(r"@font-face\s*\{[^{}]*\}")
+LETRAS_DA_CASA = ("Space Grotesk", "JetBrains Mono")
+
+
+@pytest.mark.parametrize("tela", sorted(gerar.PAGINAS.values()))
+def test_toda_pagina_leva_as_faces_e_as_pilhas_da_casa(tela):
+    doc = (onde.PUBLICADO / tela).read_text(encoding="utf-8")
+    assert FACE.findall(doc) == FACE.findall(caixa_da_janela.letra_da_casa()), (
+        f"{tela} não leva as faces da casa ({O_MAPA_LEVA_A_LETRA_DA_CASA})")
+    pilhas = re.findall(r"--(?:f|m|font-[\w-]+):\s*([^;}]+)", "".join(re.findall(r"<style[^>]*>(.*?)</style>", doc, re.S)))
+    fora = [p for p in pilhas if not p.startswith(tuple(f"'{nome}'" for nome in LETRAS_DA_CASA))]
+    assert fora == [], f"{tela} pede outra letra antes da casa ({O_MAPA_LEVA_A_LETRA_DA_CASA}): {fora}"

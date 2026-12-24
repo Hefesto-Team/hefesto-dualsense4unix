@@ -295,7 +295,25 @@
       "de": "border-radius:50%;background:currentColor }\n#mod-janela .mj-gravar.on",
       "para": "border-radius:50%;background:var(--red) }\n#mod-janela .mj-gravar.on",
       "antigos": []
+    },
+    {
+      "o_que": "o Mapa do controle sem as faces da casa, que sai na letra do sistema de cada PC, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mapa.py",
+      "de": "<style>{caixa_da_janela.letra_da_casa()}{CSS_BASE}",
+      "para": "<style>{CSS_BASE}",
+      "antigos": []
+    },
+    {
+      "o_que": "o Mapa do controle que pede a letra do sistema antes da letra da casa é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mapa.py",
+      "de": "    --f:'Space Grotesk',system-ui,sans-serif;",
+      "para": "    --f:ui-sans-serif,system-ui,sans-serif;",
+      "antigos": []
     }
   ],
-  "nao_mordem": []
+  "nao_mordem": [],
+  "teto_de_letras": {
+    "valor": 60799,
+    "porque": "24/12/2026: a régua das faces e das pilhas da casa em toda página entrou com duas mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido"
+  }
 }
