@@ -104,6 +104,13 @@
    "de": "${VEZ_COM_AS_VAGAS:-}${LISTAR_O_WEBKIT:-}${LISTAR_A_SUITE:-}",
    "para": "${VEZ_COM_AS_VAGAS:-}",
    "antigos": []
+  },
+  {
+   "o_que": "quem só procura o jogo pelo nome não conta como jogo aberto",
+   "arquivo": "scripts/jogo-aberto.sh",
+   "de": "      pgrep\\ * | sh\\ -*c | bash\\ -*c | dash\\ -*c | zsh\\ -*c) ;;\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -113,7 +120,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 62516,
-  "porque": "23/12/2026: o teto trava no piso medido, 62 516 letras; desde o teto padrão de 60 000, sob o qual a área nasceu em f5fbedfa8a com 55 testes e 39 075 letras, entraram 29 testes e saíram 3, cada um com o nome em sairam da mordida que morde no lugar dele, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele"
+  "valor": 63300,
+  "porque": "23/12/2026: o teto trava no piso medido, 62 516 letras; desde o teto padrão de 60 000, sob o qual a área nasceu em f5fbedfa8a com 55 testes e 39 075 letras, entraram 29 testes e saíram 3, cada um com o nome em sairam da mordida que morde no lugar dele, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele; 24/12/2026: sobe a 63 300 com o teste do vizinho que só procura o jogo"
  }
 }

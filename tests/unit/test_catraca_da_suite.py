@@ -567,6 +567,20 @@ def test_o_jogo_aberto_tem_uma_fonte_so(tmp_path):
     assert "jogo-aberto.sh" in SCRIPT.read_text()
 
 
+def test_quem_so_procura_o_jogo_nao_e_jogo(tmp_path):
+    marca = f"jogo-de-mentira-{os.getpid()}-{tmp_path.name}"
+    vizinhos = [subprocess.Popen(c) for c in (
+        ["bash", "-c", 'exec -a pgrep "$0" -c "import time; time.sleep(60)" "$1"', sys.executable, marca],
+        ["sh", "-c", f"sleep 60; : {marca}"])]
+    try:
+        time.sleep(0.3)
+        assert _jogo_aberto(marca) == 1
+    finally:
+        for vizinho in vizinhos:
+            vizinho.kill()
+            vizinho.wait()
+
+
 def test_com_jogo_aberto_o_arquivo_pedido_e_a_lista_da_janela_seguem(tmp_path):
     assert _com_jogo_de_mentira(tmp_path, ["tests/conftest.py"], listar=True).returncode == 0
     assert _com_jogo_de_mentira(tmp_path, [], listar=True).returncode == 0
