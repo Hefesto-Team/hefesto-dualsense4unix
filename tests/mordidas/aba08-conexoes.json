@@ -446,6 +446,13 @@
       "de": "  .lt-trilho{{padding-left:{FOLGA_DO_LETREIRO_PX}px}}",
       "para": "  .lt-trilho{{padding-left:100%}}",
       "antigos": []
+    },
+    {
+      "o_que": "o Equilibrar e o Conectar crescem com a letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+      "de": "{min-width:106px;padding-left:7px;",
+      "para": "{width:106px;padding-left:7px;",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

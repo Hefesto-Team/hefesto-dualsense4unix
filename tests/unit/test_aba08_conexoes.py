@@ -3328,6 +3328,26 @@ def test_a_legenda_do_mapa_fica_a_esquerda_do_equilibrar_do_tamanho_dele(vista):
     assert (lido["antes"], lido["depois"]) == ("false", "true")
 
 
+OS_BOTOES_NA_LETRA_DO_PISO = r"""(function(){
+  function ler(){ return ['rd-b-equilibrar', 'rd-b-conectar'].map(function(id){
+    var b = document.getElementById(id), g = document.createRange(); g.selectNodeContents(b);
+    var c = b.getBoundingClientRect(), t = g.getBoundingClientRect(), f = b.closest('.cab').getBoundingClientRect();
+    return {l: c.width, dentro: t.left > c.left && t.right < c.right && c.right <= f.right}; }); }
+  var normal = ler();
+  ['rd-b-equilibrar', 'rd-b-conectar'].forEach(function(id){ var b = document.getElementById(id);
+    b.style.fontSize = '18px'; b.querySelector('svg').style.cssText = 'width:30px;height:30px'; });
+  return JSON.stringify({normal: normal, piso: ler()});
+})()"""
+
+
+@_nas_vistas
+def test_a_letra_no_piso_da_janela_pequena_nao_vaza_do_equilibrar_nem_do_conectar(vista):
+    _a_08()
+    lido = _no_webkit(PAGINA_aprovado, vista, [OS_BOTOES_NA_LETRA_DO_PISO])[0]
+    assert [round(b["l"]) for b in lido["normal"]] == [106, 106]
+    assert all(b["dentro"] for b in lido["normal"] + lido["piso"]), lido
+
+
 O_LETREIRO = r"""(function(){
   var l = document.querySelector('.dicas .letreiro'), d = l.closest('.dicas');
   var r = l.getBoundingClientRect(), botoes = l.querySelectorAll('.cd-botao');

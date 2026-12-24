@@ -1379,7 +1379,8 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-legenda{display:flex;gap:6px;align-items:center}
   .radio .ar-legenda button{display:none;align-items:center;justify-content:center;gap:5px;
                     color:var(--texto-suave);cursor:pointer}
-  #rd-secao > .quadro-topo .direita :is(.btn, .ar-legenda button){width:106px;justify-content:center}
+  #rd-secao > .quadro-topo .direita :is(.btn, .ar-legenda button){min-width:106px;padding-left:7px;
+    padding-right:7px;white-space:nowrap;justify-content:center}
   .radio .ar-legenda button.a-vista{display:flex}
   .radio .ar-legenda button i{width:10px;height:10px;border-radius:3px;display:inline-block}
   .radio .ar-legenda button[aria-pressed="true"]{border-color:var(--fg);color:var(--fg)}
