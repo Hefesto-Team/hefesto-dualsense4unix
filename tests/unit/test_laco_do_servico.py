@@ -795,6 +795,7 @@ def mesa_s3(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
     from hefesto_dualsense4unix.integrations import hidraw_broker_client as broker
 
     quatro = request.param
+    monkeypatch.setattr("hefesto_dualsense4unix.daemon.subsystems.alto_falante.ESPERA_DO_NUMERO_S", 0.0)
     monkeypatch.setattr(entrada, "_SYSFS_HIDRAW", str(_forjar_sysfs(tmp_path, quatro)))
     monkeypatch.setattr(
         "hefesto_dualsense4unix.utils.session.load_paused_state", lambda: False

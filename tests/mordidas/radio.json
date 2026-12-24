@@ -347,7 +347,11 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/governador_do_radio.py",
    "de": " + [self._esperando_a_fila.pop(chave).uniq for chave in venceu]",
    "para": "",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_radio.py::test_a_ponte_que_terminou_sozinha_sai_e_a_sob_demanda_religa",
+    "tests/unit/test_radio.py::test_o_adaptador_que_nao_escoa_cai_no_teto_e_espera_para_religar"
+   ]
   },
   {
    "o_que": "a ponte calada obedece à ordem de cair sem esperar o som voltar",

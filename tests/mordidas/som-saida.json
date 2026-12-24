@@ -126,7 +126,10 @@
     "tests/unit/test_o_nome_do_som_renomeia_junto.py"
    ],
    "sairam": [
-    "tests/unit/test_som_saida.py::test_nao_sei_se_esta_tocando_vale_como_tocando"
+    "tests/unit/test_som_saida.py::test_nao_sei_se_esta_tocando_vale_como_tocando",
+    "tests/unit/test_som_saida.py::test_perder_o_numero_nunca_conta_como_envelhecer",
+    "tests/unit/test_som_saida.py::test_a_regua_fraca_da_verde_sobre_a_troca",
+    "tests/unit/test_som_saida.py::test_rotulo_igual_nao_encosta_no_no"
    ]
   },
   {
@@ -424,7 +427,10 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
    "de": "            if self._espera_o_numero(uniq):\n                continue\n",
    "para": "",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_o_numerador_calado_nao_derruba_nada"
+   ]
   },
   {
    "o_que": "o rótulo velho preso pelo som se diz na mudança, e não a cada volta",
@@ -438,7 +444,11 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
    "de": "        self._prender_o_que_o_eleito_soltou(padrao.strip())\n",
    "para": "",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_a_volta_tira_o_no_eleito_sozinho_do_padrao",
+    "tests/unit/test_som_saida.py::test_a_volta_tira_o_controle_eleito_sozinho_do_padrao"
+   ]
   },
   {
    "o_que": "o som que alguém moveu à mão não se prende de novo no controle",
