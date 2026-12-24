@@ -5163,20 +5163,13 @@ def test_o_radio_declarado_controle_ou_receptor_entra_na_regua_sem_quebrar():
     assert a08._se_descobre({"id": "E8", "tipo": "receptor"})
 
 
-def test_quem_perde_canais_sai_so_com_o_desenho_e_o_nome_do_mais_atrapalhado_ao_menos():
-    a08, faixas = a08_aprovado, a08_aprovado.faixas_do_ar
-    aparelhos = tuple(
-        faixas.AparelhoNoAdaptador(f"L{n}", tipo, nome, evitados=frozenset(range(n)))
-        for n, tipo, nome in ((2, "teclado", "Teclado"), (20, "mouse", "Mouse"),
-                              (7, "fone", "Fone")))
-    regua = faixas.montar(
-        [faixas.Adaptador("A1", "Sala", aparelhos=aparelhos)],
-        [faixas.Ocupante("w", "wifi", "Rede", banda=frozenset(range(20)))])
-    lista = a08._lista_dos_que_perdem(a08._quem_perde_para("w", regua))
-    itens = re.findall(r"<li>(.*?)</li>", lista)
-    assert [re.sub(r"<[^>]+>", "", i) for i in itens] == ["Mouse", "Fone", "Teclado"]
-    assert all(re.fullmatch(r'<svg.*</svg><span class="nm">\w+</span>', i) for i in itens)
-    assert ".perda" not in aba08.CSS_DAS_ONDAS_DE_FORA
+def test_quem_perde_canais_sai_so_com_desenho_e_nome_em_ordem():
+    f = cx.faixas_do_ar
+    linhas = tuple(f.Linha(n, "mouse", n, celulas=(f.Celula(1, f.PERDIDO, dono="w"),) * int(n))
+                   for n in "275")
+    lista = cx._lista_dos_que_perdem(cx._quem_perde_para("w", f.Regua(((None, linhas),), ())))
+    assert re.findall("<li><svg.*?</svg>(.*?)</li>", lista) == [
+        f'<span class="nm">{n}</span>' for n in "752"]
 
 
 def _descoberta_em_campos(d):

@@ -62,7 +62,8 @@
       "antigos": [],
       "sairam": [
         "tests/unit/test_aba09_sistema.py::test_marcar_a_em_dia_reinstala_e_vale_ate_o_atualizar",
-        "tests/unit/test_aba09_sistema.py::test_so_o_botao_reinstalar_poe_a_peca_em_dia_na_fila_e_apertar_de_novo_tira"
+        "tests/unit/test_aba09_sistema.py::test_so_o_botao_reinstalar_poe_a_peca_em_dia_na_fila_e_apertar_de_novo_tira",
+        "tests/unit/test_install_e_sistema.py::test_o_gesto_de_reinstalar_leva_so_a_peca_pedida_do_botao_ao_motor"
       ]
     },
     {
