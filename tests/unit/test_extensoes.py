@@ -4089,6 +4089,18 @@ def test_no_radio_sem_ponte_o_padrao_vai_ao_motor_e_o_som_recusa():
     assert any(forte > 0 for _u, _fraco, forte in anotado["motores"])
 
 
+def test_parar_o_toque_de_um_lado_no_radio_zera_o_motor_e_o_outro_lado_segue():
+    fonte, anotado = _fonte_e10(radio_cede=True)
+    fonte.registrar(EXT_A, "pulso", tv.padrao_de(PULSO))
+    for lado, forca in (("direito", 1.0), ("esquerdo", 1.0), ("esquerdo", 0.0)):
+        assert fonte.tocar(EXT_A, P1_E10, lado, "pulso", forca, None, 0.0, 1.0).vale
+    assert anotado["motores"][-1] == (P1_E10, 0, 0)
+    fonte.andar(0.01)
+    assert anotado["motores"][-1] == (P1_E10, 255, 0)
+    fonte.tocar(EXT_A, P1_E10, "direito", "pulso", 0.0, None, 0.02, None)
+    assert anotado["motores"][-1] == (P1_E10, 0, 0) and fonte.ociosa()
+
+
 def test_o_pedido_com_prazo_que_perde_fica_vivo_e_sai_quando_volta_a_ser_o_mais_forte():
     jogo = _Jogo()
     jogo.forcas[(P1_E10, "vibracao", "esquerdo")] = 200 / 255

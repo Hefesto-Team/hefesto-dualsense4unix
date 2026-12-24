@@ -4116,8 +4116,10 @@ class FonteDeFora:
         if forca <= 0 or ate_s == 0:
             atual = self.toques.get(chave)
             if atual is not None and atual.origem == origem:
-                del self.toques[chave]
-            return self.pedir(origem, "haptica", uniq, {lado: 0.0}, agora)
+                atual.ate = min(atual.ate, agora)
+            veredito = self.pedir(origem, "haptica", uniq, {lado: 0.0}, agora)
+            self.andar(agora)
+            return veredito
         prazo = ate_s if ate_s is not None else (
             padrao.dura_ms / 1000.0 if not padrao.repete else VIDA_SEM_PRAZO_S)
         veredito = self.pedir(origem, "haptica", uniq, {lado: forca * padrao.pico}, agora,
@@ -4207,6 +4209,9 @@ class FonteDeFora:
                 del self.toques[chave]
                 if toque.pelo_motor:
                     self.motores(uniq, 0, 0)
+                    for (dono, _lado), outro in self.toques.items():
+                        if dono == uniq:
+                            outro.motor_escrito = -1.0
                 if toque.nos_lados:
                     self._levar_nos_lados(uniq, agora)
                 continue

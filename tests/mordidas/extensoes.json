@@ -720,6 +720,20 @@
    "de": "            if toque.origem == origem:\n                toque.ate = min(toque.ate, agora)\n",
    "para": "            if toque.origem == origem:\n                self.toques = {k: t for k, t in self.toques.items() if t is not toque}\n",
    "antigos": []
+  },
+  {
+   "o_que": "parar o toque pela extensão, no rádio sem ponte, zera o motor na hora",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "                atual.ate = min(atual.ate, agora)\n",
+   "para": "                del self.toques[chave]\n",
+   "antigos": []
+  },
+  {
+   "o_que": "parar o toque de um lado não cala o toque do outro lado no motor",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "                            outro.motor_escrito = -1.0\n",
+   "para": "                            pass\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
