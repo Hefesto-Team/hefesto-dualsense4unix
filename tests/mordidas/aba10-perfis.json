@@ -140,6 +140,55 @@
       "de": "espalhar(t); ajustar(t); medir(t);",
       "para": "espalhar(t); medir(t); ajustar(t);",
       "antigos": []
+    },
+    {
+      "o_que": "os botões do Testar crescem com a letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba05.py",
+      "de": ".acoes-col .btn{width:100%;min-width:max-content;",
+      "para": ".acoes-col .btn{width:100%;min-width:0;",
+      "antigos": []
+    },
+    {
+      "o_que": "o Uso geral cresce com a letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "de": "padding:0 2px;min-width:max-content }",
+      "para": "padding:0 2px;min-width:0 }",
+      "antigos": []
+    },
+    {
+      "o_que": "a coluna dos nomes dos botões cresce com a letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "de": "td.b { width:max(104px,6.9em) }",
+      "para": "td.b { width:104px }",
+      "antigos": []
+    },
+    {
+      "o_que": "a coluna da saúde do app cresce com a letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba09.py",
+      "de": "             minmax(0,1fr) 1px minmax(17em,1fr);",
+      "para": "             minmax(0,1fr) 1px minmax(0,1fr);",
+      "antigos": []
+    },
+    {
+      "o_que": "os botões do alto da Sistema cedem o respiro à letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba09.py",
+      "de": "padding:0 calc(43px - 2em) 0 calc(25.5px - 1em);",
+      "para": "padding:0 16px 0 12px;",
+      "antigos": []
+    },
+    {
+      "o_que": "a coluna dos rótulos do Editar cresce com a letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba10.py",
+      "de": "grid-template-columns:max(var(--rot-p),7.1em) minmax(0,1fr);align-items",
+      "para": "grid-template-columns:max(var(--rot-p),0px) minmax(0,1fr);align-items",
+      "antigos": []
+    },
+    {
+      "o_que": "os botões do Aplicar em crescem com a letra do piso",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba10.py",
+      "de": ".seg.alvos button{flex:1 1 0;min-width:max-content;",
+      "para": ".seg.alvos button{flex:1 1 0;min-width:0;",
+      "antigos": []
     }
   ],
   "nao_mordem": []

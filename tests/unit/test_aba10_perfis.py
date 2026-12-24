@@ -21,6 +21,7 @@ from hefesto_dualsense4unix.profiles.simple_match import simple_extra
 from hefesto_dualsense4unix.utils import session
 from hefesto_dualsense4unix.utils.maquina import comando_do_evento
 from tests.unit.test_aba02_controles import CHROME, _bootstrap_do_piloto
+from tests.unit import apoio_a_conexoes_cabe_na_tela as tela
 from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
 
 
@@ -474,6 +475,42 @@ def test_a_coluna_se_mede_com_a_letra_da_tela_e_a_borda_guarda_a_largura_que_se_
     lido = _no_webkit(no_piso, (1212, 809), [A_LETRA_CHEGOU_TARDE])[0]
     assert lido["aberta"] == lido["refeita"]
     assert all(abs(vista - guardada) <= 1 for vista, guardada in lido["aberta"]), lido
+
+
+O_QUE_PASSA_DA_BORDA = r"""(function(){
+  function caixa(e){ return e.getBoundingClientRect(); }
+  function texto(e){ var g = document.createRange(); g.selectNodeContents(e); return caixa(g); }
+  function dentro(a, b){ return a.left >= b.left - 1 && a.right <= b.right + 1; }
+  var fora = [], botoes = 0, nomes = 0;
+  document.querySelectorAll('.quadro button, .quadro .btn').forEach(function(b){
+    if(!caixa(b).width || b.closest('.escolha-gesto')) return;
+    botoes++;
+    if(!dentro(texto(b), caixa(b)) || b.scrollWidth > b.clientWidth + 1 || !dentro(caixa(b), caixa(b.parentElement))
+       || !dentro(caixa(b), caixa(b.closest('.quadro')))) fora.push(b.textContent.trim()); });
+  document.querySelectorAll('.tab.bt2 td.b, .campo > span:first-child').forEach(function(n){
+    if(!caixa(n).width) return;
+    nomes++;
+    if(texto(n).right > caixa(n.nextElementSibling.querySelector('select, input, button')).left) fora.push(n.textContent.trim()); });
+  return JSON.stringify({largura: innerWidth, botoes: botoes, nomes: nomes, fora: fora});
+})()"""
+
+
+@pytest.mark.parametrize(("pagina", "botoes", "nomes"), [
+    ("05-vibracao.html", 6, 0), ("06-navegacao.html", 10, 22), ("09-sistema.html", 14, 0), ("10-perfis.html", 8, 3)])
+def test_na_menor_janela_os_textos_cabem_nos_botoes_e_os_nomes_nao_entram_nos_campos(
+        monkeypatch: pytest.MonkeyPatch, pagina: str, botoes: int, nomes: int) -> None:
+    gerar.garantir()
+    abrir = tela._a_view_de
+
+    def a_metade(tamanho: tuple[int, int]) -> tuple[Any, Any, bool]:
+        view, janela, destruir = abrir(tamanho)
+        view.set_zoom_level(0.5)
+        return view, janela, destruir
+
+    monkeypatch.setattr(tela, "_a_view_de", a_metade)
+    lido = _no_webkit(onde.PUBLICADO / pagina, (606, 404), [O_QUE_PASSA_DA_BORDA])[0]
+    assert lido["largura"] == 1212 and lido["botoes"] >= botoes and lido["nomes"] >= nomes, lido
+    assert lido["fora"] == []
 
 
 def test_os_dois_gestos_nao_perderam_o_nome_ao_virar_icone() -> None:

@@ -680,11 +680,12 @@ CSS = CSS_GLIFO + """
 .nav2-grade { flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:18px }
 .nav2-botoes,.nav2-opcoes { background:var(--app-bg);border:1px solid var(--border-sutil);border-radius:9px;padding:12px 16px;min-width:0 }
 .sec2 { font-size:12px;font-weight:600;color:var(--rot-campo);margin:0 0 8px }
-.nav2-duas { display:grid;grid-template-columns:1fr 1fr;gap:22px;transition:opacity .15s }
+.nav2-duas { display:grid;grid-template-columns:1fr 1fr;gap:calc(118px - 6em);transition:opacity .15s }
 .tab.bt2 { width:100%;border-collapse:collapse }
 .tab.bt2 td { height:36px }
-.tab.bt2 td.b { width:104px }
-.tab.bt2 .campo-linha { height:30px }
+.tab.bt2 td.b { width:max(104px,6.4em) }
+.tab.bt2 + .tab.bt2 td.b { width:max(104px,6.9em) }
+.tab.bt2 .campo-linha { height:30px;padding:0 calc(14px - .5em) }
 .tab.bt2 .gls { display:inline-flex;align-items:center;gap:6px }
 .op2 { display:grid;grid-template-columns:140px minmax(0,1fr);align-items:center;gap:12px;height:37px }
 .op2-rot { font-size:12px;color:var(--texto-suave) }
@@ -737,7 +738,7 @@ CSS = CSS_GLIFO + """
 .nav2-duas > .tab.bt2 { height:100% }
 .nav2-ops { flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly }
 .nav2-gestos { flex:none }
-.op2 .seg.mini button { white-space:nowrap;padding:0 6px;min-width:0 }
+.op2 .seg.mini button { white-space:nowrap;padding:0 2px;min-width:max-content }
 .sec2-gestos { display:flex;align-items:center;justify-content:space-between;cursor:default }
 .sec2-gestos > span[data-dica] { cursor:help }
 .tab.ges2 td.x { width:32px;text-align:right }

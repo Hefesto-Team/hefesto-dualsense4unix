@@ -150,7 +150,7 @@ def impoe(perfil):
 CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr) 1px minmax(0,1fr);
            gap:0 20px;align-items:start}
   .avancadas{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr) 1px
-             minmax(0,1fr) 1px minmax(0,1fr);gap:0 22px;align-items:start}
+             minmax(0,1fr) 1px minmax(17em,1fr);gap:0 22px;align-items:start;font-size:12px}
   .risco{background:var(--border-sutil);align-self:stretch}
 
   .sec-rot{font-size:12px;font-weight:600;color:var(--rot-campo);
@@ -158,7 +158,7 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
   .sec-rot > span{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
   .sr-status3{grid-template-columns:minmax(0,1fr)}
   .sr-avancadas{grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr) 1px
-                minmax(0,1fr) 1px minmax(0,1fr)}
+                minmax(0,1fr) 1px minmax(17em,1fr)}
   .sr-log{grid-template-columns:minmax(0,1fr) auto;height:auto}
   .sr-log > span:last-child{gap:6px}
   .quadro.estica > .quadro-corpo{padding:6px 14px 8px}
@@ -216,7 +216,7 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
                   color:var(--green)}
   .cadeado.ligada .p{background:var(--green);box-shadow:0 0 6px var(--green)}
   .quadro-topo > .cadeado{flex:0 0 auto;margin-left:auto;width:auto;min-width:166px;
-    height:34px;gap:9px;padding:0 16px 0 12px;border-radius:999px;
+    height:34px;gap:9px;padding:0 calc(43px - 2em) 0 calc(25.5px - 1em);border-radius:999px;
     font:600 13.5px/1 'Space Grotesk',system-ui,sans-serif}
   .quadro-topo > .cadeado .p{width:11px;height:11px}
 
@@ -357,10 +357,10 @@ ROTULO_ATUALIZAR = "Reler atalhos"
 EM_VOO_ATUALIZAR = "Relendo…"
 DICA_ATUALIZAR = "Os atalhos e os arquivos da Steam"
 
-CSS_DAS_ATUALIZACOES = """  .quadro-topo > .at-cab{display:flex;align-items:center;gap:12px;margin-left:auto;flex:0 0 auto}
-  .quadro-topo > .at-cab ~ .cadeado{margin-left:18px}\
- .quadro-topo > .at-cab ~ .cadeado + .cadeado{margin-left:8px}
-  .at-cab .btn.at-mapa{height:32px;padding:0 10px 0 12px;gap:8px;font-size:13px;font-weight:600;
+CSS_DAS_ATUALIZACOES = """  .quadro-topo > .at-cab{display:flex;align-items:center;gap:calc(60px - 3em);margin-left:auto;flex:0 0 auto}
+  .quadro-topo > .at-cab ~ .cadeado{margin-left:calc(58.5px - 3em)}\
+ .quadro-topo > .at-cab ~ .cadeado + .cadeado{margin-left:calc(21.5px - 1em)}
+  .at-cab .btn.at-mapa{height:32px;padding:0 calc(23px - 1em) 0 calc(25px - 1em);gap:8px;font-size:13px;font-weight:600;
     color:var(--fg);border-color:var(--border-forte);width:auto}
   .at-cab .btn.at-mapa:hover{border-color:var(--purple)}
   .at-cab .btn.at-mapa svg{width:18px;height:18px;color:var(--purple);flex:none}
@@ -369,7 +369,7 @@ CSS_DAS_ATUALIZACOES = """  .quadro-topo > .at-cab{display:flex;align-items:cent
     align-items:center;justify-content:center;background:var(--purple);color:var(--app-bg)}
   .at-cab .btn.at-mapa .n:empty{display:none}
   .at-cab .btn.at-mapa:has(.n:empty) svg{color:var(--texto-suave)}
-  .at-cab .cadeado{width:auto;height:30px;border-radius:999px;padding:0 14px 0 11px;font-weight:600;font-size:12.5px}
+  .at-cab .cadeado{width:auto;height:30px;border-radius:999px;padding:0 calc(26.5px - 1em) 0 calc(23.5px - 1em);font-weight:600;font-size:12.5px}
   .prazo{display:inline-block;font-size:12px;font-weight:400;color:var(--fg);white-space:nowrap}
   .prazo > *{vertical-align:middle;margin-left:6px}
   .prazo > :first-child{margin-left:0}

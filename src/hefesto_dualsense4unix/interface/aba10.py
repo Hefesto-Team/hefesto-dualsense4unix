@@ -138,7 +138,7 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
           padding:10px 12px;display:flex;flex-direction:column;justify-content:flex-start}
   .campo > span:first-child{color:var(--fg);font-weight:700;text-align:left;
                             white-space:nowrap}
-  .campo{display:grid;grid-template-columns:var(--rot-p) minmax(0,1fr);align-items:center;gap:12px;
+  .campo{display:grid;grid-template-columns:max(var(--rot-p),7.1em) minmax(0,1fr);align-items:center;gap:12px;
          height:var(--h-escolha);font-size:12px;color:var(--fg);margin-bottom:4px}
 
   .campo .val{display:flex;align-items:center;gap:10px}
@@ -219,7 +219,7 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
   .tab th.data{white-space:nowrap}
   .campos{gap:4px}
   .campo .seg.alvos{flex-wrap:nowrap;gap:6px;flex:1;min-width:0}
-  .campo .seg.alvos button{flex:1 1 0;min-width:0;height:var(--h-escolha);padding:0 8px}
+  .campo .seg.alvos button{flex:1 1 0;min-width:max-content;height:var(--h-escolha);padding:0 4px}
   .campo.so-eventos{display:none}
   .campo.so-eventos.on{display:grid}
   .ev-val{display:flex;gap:10px;align-items:center;min-width:0}
@@ -1182,7 +1182,7 @@ def _conferir(html: str) -> None:
     exigir('data-hef="editor.jogo.rotulo"' not in html and "gesto=\"detectar\"" not in html,
            "o rótulo do jogo ou o Detectar voltou ao editor — o campo «Nome do jogo» é o único "
            "caminho, e o perfil leva o nome do jogo escolhido")
-    exigir("grid-template-columns:var(--rot-p) minmax(0,1fr)" in html,
+    exigir("grid-template-columns:max(var(--rot-p)," in html,
            "a fileira do campo voltou a `1fr` — uma pista de grade cresce com o "
            "MIN-CONTENT e estoura a página")
 
