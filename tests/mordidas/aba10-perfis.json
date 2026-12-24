@@ -210,6 +210,13 @@
       "de": "        if _ATALHOS_LIDOS is not None and _ATALHOS_LIDOS[0] == assinatura:\n",
       "para": "        if _ATALHOS_LIDOS is not None:\n",
       "antigos": []
+    },
+    {
+      "o_que": "um atalho quebrado no menu faz a Perfis reler todos os outros",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+      "de": "            except OSError:\n                lida = False\n                continue\n            baixo = ",
+      "para": "            except OSError:\n                lida = False\n                _ATALHOS_LIDOS = None\n                continue\n            baixo = ",
+      "antigos": []
     }
   ],
   "nao_mordem": []

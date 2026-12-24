@@ -103,6 +103,20 @@
       "de": "(_leitura_a_caminho(t) if a_caminho else _sem_leitura(t, motivo))",
       "para": "_sem_leitura(t, motivo)",
       "antigos": []
+    },
+    {
+      "o_que": "o registro pedido antes do exame sai vazio",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "    if repouso is None:\n        repouso = _repouso_do_painel(",
+      "para": "    if False:\n        repouso = _repouso_do_painel(",
+      "antigos": []
+    },
+    {
+      "o_que": "a janela não diz que espera o exame",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "        pacotes.fios.quem_espera(lambda: _pedir_o_tique(self, montar=True))\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

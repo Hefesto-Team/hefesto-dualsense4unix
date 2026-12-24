@@ -800,12 +800,15 @@ def test_a_primeira_visita_le_cada_atalho_uma_vez_e_ve_o_novo(
         a10_perfis.pacote(_ctx())
         return a10_perfis._html_dos_jogos()
 
+    (menu / "Quebrado.desktop").symlink_to(tmp_path / "saiu.desktop")
     instalar("Ficticio01", "Exec=steam steam://rungameid/9912345")
     instalar("Ficticio02", "Exec=ficticio02\nStartupWMClass=ficticio02")
     tela = visitar()
     assert "Ficticio01" in tela and "Ficticio02" in tela
+    assert lidos.pop("Quebrado.desktop")
     assert +lidos == {"Ficticio01.desktop": 1, "Ficticio02.desktop": 1}
 
     instalar("Ficticio03", "Exec=ficticio03\nStartupWMClass=ficticio03")
     assert "Ficticio03" in visitar()
+    assert lidos.pop("Quebrado.desktop")
     assert +lidos == {f"Ficticio0{n}.desktop": 1 for n in (1, 2, 3)}

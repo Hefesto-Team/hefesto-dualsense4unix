@@ -231,6 +231,7 @@ def test_a_primeira_visita_nao_espera_o_exame(a09, ctx, monkeypatch):
         with ThreadPoolExecutor(1) as fio:
             try:
                 antes = fio.submit(a09.pacote, ctx).result(5)
+                registro = fio.submit(a09._texto_do_registro, ctx).result(5)
             finally:
                 solto.set()
             assert avisos.get(timeout=5)
@@ -239,6 +240,7 @@ def test_a_primeira_visita_nao_espera_o_exame(a09, ctx, monkeypatch):
         a09.fios.ligar_a_janela(False)
     antes, depois = (p[a09.CAMPO_DO_STATUS] + p["exame-lista"] for p in (antes, depois))
     assert [p for _, p in _pilulas(antes)][:5] == ["LIGADO", "SEM VER", "OK", "—", "—"]
+    assert "unidade ativa" in registro
     assert 'dica="Steam Input"' in antes and 'dica="Áudio"' in antes
     assert "—" not in dict(map(reversed, _pilulas(depois)))
 
@@ -2117,7 +2119,7 @@ def na_tela(tmp_path_factory):
     )
     piloto = hv.Piloto(args)
     faltou = {}
-    fora = {"faltou": faltou, "travou": travou, "fechou": fechou,
+    fora = {"espera": a9.fios._QUEM_ESPERA[0], "faltou": faltou, "travou": travou, "fechou": fechou,
                             "guardou": guardou, "reaplicou": reaplicou,
                             "clique_de_novo": a9.CLIQUE_DE_NOVO}
     diario = io.StringIO()
@@ -2337,6 +2339,10 @@ def test_na_tela_o_clique_que_arma_nao_pisca_e_pergunta(na_tela, marco):
     painel = str(_marco(na_tela, f"{marco}:painel")["painel"])
     assert na_tela["clique_de_novo"] in painel
     assert _sem_quebra(_title_publicado(gesto_)) in _sem_quebra(painel)
+
+
+def test_na_tela_a_janela_espera_o_exame(na_tela):
+    assert na_tela["espera"]
 
 
 def test_na_tela_a_pergunta_vencida_sai_no_tique(na_tela):

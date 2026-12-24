@@ -1628,10 +1628,17 @@ def _conhecidos_do_copiar(ctx: Contexto) -> list[str]:
     return conhecidos
 
 
+def _texto_do_registro(ctx: Contexto) -> str:
+    repouso = _faixa_lenta(ctx.state or None, ctx.mesa)[4]
+    if repouso is None:
+        repouso = _repouso_do_painel(ctx.state or None, ctx.mesa)
+    return _no_painel(repouso)
+
+
 @gesto("09-sistema.html", "copiar-registro",
        grava="põe o registro na área de transferência")
 def copiar_registro(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    texto = _no_painel(_faixa_lenta(ctx.state or None, ctx.mesa)[4])
+    texto = _texto_do_registro(ctx)
     if not texto or texto == _tela.NAO_DEU:
         raise RuntimeError("O registro ainda está vazio — não há o que copiar.")
     texto = mascarar_com_o_que_a_tela_sabe(texto, ctx)
@@ -1761,7 +1768,7 @@ def tamanho_da_interface_gesto(ctx: Contexto, o: dict[str, Any], p: Any) -> None
 @gesto("09-sistema.html", "salvar-registro",
        grava="grava o registro num arquivo que o usuário escolhe")
 def salvar_registro(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    texto = _no_painel(_faixa_lenta(ctx.state or None, ctx.mesa)[4])
+    texto = _texto_do_registro(ctx)
     if not texto or texto == _tela.NAO_DEU:
         raise RuntimeError("O registro ainda está vazio — não há o que guardar.")
     escolhido = p.salvar_arquivo("Onde guardar o registro",

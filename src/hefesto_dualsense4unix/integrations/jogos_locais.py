@@ -285,7 +285,7 @@ def e_lancador_de_jogos(texto: str) -> bool:
     return bool(cats & _CATEGORIAS_DE_LANCADOR)
 
 
-_ATALHOS_LIDOS: tuple[object, list[tuple[Path, str]]] | None = None
+_ATALHOS_LIDOS: tuple[object, dict[Path, str | None]] | None = None
 _TRAVA_DOS_ATALHOS = threading.Lock()
 
 
@@ -294,30 +294,30 @@ def _atalhos_de_jogo(pastas: Sequence[Path] | None) -> tuple[list[tuple[Path, st
     alvos = list(pastas) if pastas is not None else pastas_de_atalhos()
     with _TRAVA_DOS_ATALHOS:
         assinatura = assinatura_dos_atalhos(alvos)
-        if _ATALHOS_LIDOS is not None and _ATALHOS_LIDOS[0] == assinatura:
-            return _ATALHOS_LIDOS[1], True
-        lidos: list[tuple[Path, str]] = []
         lida = True
-        for pasta in alvos:
-            try:
-                arquivos = sorted(pasta / nome for nome in os.listdir(pasta)
-                                  if nome.endswith(".desktop"))
-            except FileNotFoundError:
-                continue
-            except OSError:
-                lida = False
-                continue
-            for arquivo in arquivos:
+        if _ATALHOS_LIDOS is not None and _ATALHOS_LIDOS[0] == assinatura:
+            textos = _ATALHOS_LIDOS[1]
+        else:
+            textos = {}
+            for pasta in alvos:
                 try:
-                    texto = arquivo.read_text(encoding="utf-8", errors="replace")
+                    nomes = sorted(n for n in os.listdir(pasta) if n.endswith(".desktop"))
+                except FileNotFoundError:
+                    continue
                 except OSError:
                     lida = False
                     continue
-                baixo = texto.casefold()
-                if "game" in baixo or "x-steamappid=" in baixo:
-                    lidos.append((arquivo, texto))
-        _ATALHOS_LIDOS = (assinatura, lidos) if lida else None
-        return lidos, lida
+                textos.update((pasta / nome, None) for nome in nomes)
+            _ATALHOS_LIDOS = (assinatura, textos) if lida else None
+        for arquivo in [a for a, texto in textos.items() if texto is None]:
+            try:
+                texto = arquivo.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                lida = False
+                continue
+            baixo = texto.casefold()
+            textos[arquivo] = texto if "game" in baixo or "x-steamappid=" in baixo else ""
+        return [(a, texto) for a, texto in textos.items() if texto], lida
 
 
 def lancadores_por_conteudo(
