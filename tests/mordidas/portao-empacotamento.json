@@ -109,6 +109,20 @@
       "de": "| `src/shared/att.c` |",
       "para": "| `outro.c` |",
       "antigos": []
+    },
+    {
+      "o_que": "o .deb diz a licença de cada módulo de kernel no copyright",
+      "arquivo": "scripts/release/copyright_do_pacote.py",
+      "de": "NOME_CURTO[x] for x in licencas",
+      "para": "NOME_CURTO[x] for x in licencas[:1]",
+      "antigos": []
+    },
+    {
+      "o_que": "o pacote que leva os módulos de kernel diz as três licenças",
+      "arquivo": "packaging/arch/PKGBUILD",
+      "de": " AND (GPL-2.0-only OR BSD-3-Clause)",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []

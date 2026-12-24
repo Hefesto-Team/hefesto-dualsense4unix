@@ -298,6 +298,8 @@ for script in postinst prerm postrm; do
     fi
 done
 
+python3 scripts/release/copyright_do_pacote.py "${STAGING}/usr/share/doc/hefesto-dualsense4unix/copyright"
+
 INSTALLED_SIZE=$(du -sk "${STAGING}" | awk '{print $1}')
 if ! grep -q '^Installed-Size:' "${STAGING}/DEBIAN/control"; then
     sed -i "/^Architecture:/a Installed-Size: ${INSTALLED_SIZE}" "${STAGING}/DEBIAN/control"

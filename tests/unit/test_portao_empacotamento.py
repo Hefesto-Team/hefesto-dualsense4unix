@@ -318,3 +318,40 @@ def test_a_copia_de_terceiro_nos_testes_diz_a_origem_e_a_licenca(pasta: str) -> 
     if "GPL" in leia:
         textos = re.findall(r"LICENSES/[\w.-]+\.txt", leia)
         assert textos and all((RAIZ / t).is_file() for t in textos)
+
+
+RELEASE = RAIZ / "scripts" / "release"
+
+
+def _release(roteiro: str, *args: object) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, str(RELEASE / roteiro), *map(str, args)], capture_output=True, text=True,
+                          check=False)
+
+
+def test_o_deb_leva_o_copyright_gerado_do_notice(tmp_path: Path) -> None:
+    saida = tmp_path / "doc" / "copyright"
+    r = _release("copyright_do_pacote.py", saida)
+    assert r.returncode == 0, r.stderr
+    texto = saida.read_text(encoding="utf-8")
+    linhas = {ln.strip() for ln in texto.splitlines()}
+    assert {ln.strip() for ln in (RAIZ / "NOTICE").read_text(encoding="utf-8").splitlines() if ln.strip()} <= linhas
+    blocos = {m[1]: m[2] for m in re.finditer(r"^Files: \*/dkms/([\w-]+)/\*\n(?:.+\n)+?License: (.+)$", texto, re.M)}
+    assert set(blocos) == {p.name for p in DKMS.iterdir() if p.is_dir()}
+    for curta in {c for x in blocos.values() for c in re.split(r" and | or ", x)} | {"GPL-3+"}:
+        assert re.search(rf"^License: {re.escape(curta)}\n .+", texto, re.M), curta
+    assert blocos["rtw88-usb"] == "GPL-2 or BSD-3-clause"
+    assert re.search(r'copyright_do_pacote\.py "\$\{STAGING\}/usr/share/doc/hefesto-dualsense4unix/copyright"',
+                     (RAIZ / "scripts/build_deb.sh").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("arquivo", ["packaging/arch/PKGBUILD", "packaging/fedora/hefesto-dualsense4unix.spec",
+                                     "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.metainfo.xml"])
+def test_o_campo_de_licenca_do_pacote_com_modulo_de_kernel_diz_as_tres_licencas(arquivo: str) -> None:
+    campo = re.search(r"^(?:license=|License: |\s*<project_license>).+$", (RAIZ / arquivo).read_text(encoding="utf-8"), re.M)
+    assert campo and all(x in campo[0] for x in ("GPL-3.0-or-later", "GPL-2.0-or-later", "(GPL-2.0-only OR BSD-3-Clause)"))
+
+
+def test_o_aviso_do_mingw_vai_ao_lado_das_dll() -> None:
+    aviso = (RAIZ / "assets/gdk-runtime/LICENCA-DA-ORIGEM.txt").read_text(encoding="utf-8")
+    for trecho in ("the mingw-w64 project", "Redistributions in binary form must reproduce", "Lucent Technologies"):
+        assert trecho in aviso

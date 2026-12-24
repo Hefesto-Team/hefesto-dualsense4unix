@@ -8,7 +8,7 @@ Version:        0.9.5.9
 Release:        1%{?dist}
 Summary:        Linux adaptive trigger daemon for the PS5 DualSense controller
 
-License:        GPL-3.0-or-later
+License:        GPL-3.0-or-later AND GPL-2.0-or-later AND GPL-2.0-only AND (GPL-2.0-only OR BSD-3-Clause)
 URL:            https://github.com/Hefesto-Team/%{pypi_name}
 Source0:        %{url}/archive/v%{version}/%{pypi_name}-%{version}.tar.gz
 
