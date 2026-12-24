@@ -238,6 +238,69 @@
    "de": "        await asyncio.shield(asyncio.to_thread(som.fechar))\n",
    "para": "        som.fechar()\n",
    "antigos": []
+  },
+  {
+   "o_que": "sem ninguém ouvindo, a voz não entra no cano da fonte virtual",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "        if self._ninguem_ouve():\n            self.calar()\n            return False\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "quem sai leva a voz que o filho guardou",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "                _lavar_o_anel(self._fd)\n",
+   "para": "                pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o filho segue lendo o cano sem ninguém ouvindo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": " node.pause-on-idle = false",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a fala dita enquanto o ouvinte chegava é devolvida a ele",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "            pcm = self._o_que_quem_chegou_perdeu()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o ouvinte da voz filtrada que saiu não segura o microfone aberto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "        if voz is None:\n",
+   "para": "        if voz is None or voz[1].upper() == ESTADO_COM_OUVINTE:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o decodificador esquece a voz de antes ao voltar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "            self._dec.esquecer()\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a fonte que troca, emudece ou perde o controle cala o canal",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/canal_do_microfone.py",
+   "de": "        self.source.calar()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a hora de quem chega é a do aviso do servidor",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvinte_do_som.py",
+   "de": "            retrato.chegou_aviso(tipo)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o filtro de voz escoa o que guardou de quem saiu",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "            microfone_filtrado.escoar(self.nome)\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [

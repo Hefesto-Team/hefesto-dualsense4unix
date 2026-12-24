@@ -7,12 +7,14 @@ import hashlib
 import hmac
 import json
 import os
+import select
 import shutil
 import signal
 import subprocess
 import tempfile
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -193,6 +195,8 @@ _SONAMES_OPUS = ("libopus.so.0", "libopus.so")
 
 OPUS_OK = 0
 
+_OPUS_ESQUECER = 4028
+
 
 class DecodadorOpus:
     def __init__(self, *, taxa_hz: int = MIC_TAXA_HZ, canais: int = MIC_CANAIS) -> None:
@@ -219,6 +223,10 @@ class DecodadorOpus:
         if n <= 0:
             return None
         return bytes(memoryview(self._pcm).cast("B")[: n * self._canais * 2])
+
+    def esquecer(self) -> None:
+        if self._dec is not None:
+            self._lib.opus_decoder_ctl(self._dec, _OPUS_ESQUECER)
 
     def close(self) -> None:
         if self._dec is not None:
@@ -265,6 +273,8 @@ def _carregar_libopus() -> ctypes.CDLL:
             ctypes.c_int,
             ctypes.POINTER(ctypes.c_int),
         ]
+        lib.opus_decoder_ctl.restype = ctypes.c_int
+        lib.opus_decoder_ctl.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.opus_decoder_destroy.restype = None
         lib.opus_decoder_destroy.argtypes = [ctypes.c_void_p]
         lib.opus_decode.restype = ctypes.c_int
@@ -319,6 +329,18 @@ _COLUNA_DO_ESTADO = 4
 _COLUNA_DOS_ARGS = 2
 
 _F_SETPIPE_SZ = getattr(fcntl, "F_SETPIPE_SZ", 1031)
+
+_ANEL_DO_FILHO = 1 << 22
+
+_CANO_DA_LAVAGEM = 1 << 20
+
+_PRAZO_DA_LAVAGEM_S = 0.25
+
+_DITO_ANTES_DE_CHEGAR_S = 0.04
+
+_QUADROS_NA_ESPERA = 100
+
+_VEZ_DO_FILHO_LER_S = 0.02
 
 
 PREFIXO_DA_MARCA_DO_APARELHO = "APARELHO"
@@ -492,7 +514,7 @@ def conf_da_fonte(
         "            tunnel.mode = source",
         f"            pipe.filename = {q(fifo)}",
         f"            {formato}",
-        f"            stream.props = {{ {props} }}",
+        f"            stream.props = {{ {props} node.pause-on-idle = false }}",
         "        }",
         "    }",
         "]",
@@ -609,6 +631,12 @@ class SourceVirtualPipeWire:
         self._proxima = 0.0
         self._fifo: str | None = None
         self._fd: int | None = None
+        self._na_espera: deque[tuple[float, bytes]] = deque(maxlen=_QUADROS_NA_ESPERA)
+        self._calada = False
+        self._disse = False
+        self._marca_do_retrato: int | None = None
+        self._sem_ninguem = False
+        self._aviso_de_quem_saiu = 0.0
 
     @property
     def module_id(self) -> str | None:
@@ -720,10 +748,7 @@ class SourceVirtualPipeWire:
             _derrubar_o_filho(self._processo)
             self._processo = None
             logger.info("bt_mic_source_removida", source=self.nome)
-        if self._fd is not None:
-            with contextlib.suppress(OSError):
-                os.close(self._fd)
-            self._fd = None
+        self._perder_a_fifo()
         for caminho in (self._fifo, self._conf):
             if caminho is not None:
                 with contextlib.suppress(OSError):
@@ -732,10 +757,11 @@ class SourceVirtualPipeWire:
         self._conf = None
 
 
-    def estado(self) -> str | None:
+    def estado(self, ler: Callable[[list[str]], Any] | None = None) -> str | None:
         if self._processo is None or pactl_mudo():
             return None
-        saida = self.runner(["pactl", "list", "sources", "short"])
+        ler = ler or self.runner
+        saida = ler(["pactl", "list", "sources", "short"])
         nos = {
             campos[1].strip(): (campos[0].strip(), campos[_COLUNA_DO_ESTADO].strip())
             for linha in (saida or "").splitlines()
@@ -744,23 +770,26 @@ class SourceVirtualPipeWire:
         if self.nome not in nos:
             return None
         indice, estado = nos[self.nome]
-        if estado.upper() == ESTADO_COM_OUVINTE and self._so_o_filtro_ouve(indice, nos):
+        if estado.upper() == ESTADO_COM_OUVINTE and self._so_o_filtro_ouve(indice, nos, ler):
             return ESTADO_SEM_OUVINTE
         return estado
 
-    def _so_o_filtro_ouve(self, indice: str, nos: dict[str, tuple[str, str]]) -> bool:
+    def _so_o_filtro_ouve(
+        self, indice: str, nos: dict[str, tuple[str, str]], ler: Callable[[list[str]], Any]
+    ) -> bool:
         from hefesto_dualsense4unix.integrations import microfone_filtrado, porta_do_som
 
         voz = nos.get(microfone_filtrado.nome_da_voz(self.nome))
-        if voz is None or voz[1].upper() == ESTADO_COM_OUVINTE:
+        if voz is None:
             return False
         ouvem = [
             f.propriedades.get("node.name")
-            for f in porta_do_som.ler_fluxos("source-outputs", self.runner) or ()
-            if f.alvo == indice and not f.corked
+            for f in porta_do_som.ler_fluxos("source-outputs", ler) or ()
+            if f.alvo in (indice, voz[0]) and not f.corked
         ]
-        entrada = microfone_filtrado.entrada_do_filtro(self.nome)
-        return bool(ouvem) and all(nome == entrada for nome in ouvem)
+        nossos = (microfone_filtrado.entrada_do_filtro(self.nome),
+                  microfone_filtrado.escoadouro_da_voz(self.nome))
+        return bool(ouvem) and all(nome in nossos for nome in ouvem)
 
 
     def escrever(self, pcm: bytes) -> bool:
@@ -769,18 +798,71 @@ class SourceVirtualPipeWire:
         fd = self._fd
         if fd is None:
             return False
+        self._na_espera.append((time.monotonic(), pcm))
+        if self._ninguem_ouve():
+            self.calar()
+            return False
+        prazo = 0.0
+        if self._calada:
+            pcm = self._o_que_quem_chegou_perdeu()
+            prazo = _VEZ_DO_FILHO_LER_S
+        self._calada = False
+        self._disse = True
+        self._na_espera.clear()
         try:
-            os.write(fd, pcm)
-        except BlockingIOError:
+            while pcm and _tem_lugar_no_cano(fd, prazo):
+                pcm = pcm[os.write(fd, pcm):]
+        except OSError:
+            self._perder_a_fifo()
+            return False
+        if pcm:
             self.descartes += 1
-            return False
-        except (BrokenPipeError, OSError):
-            with contextlib.suppress(OSError):
-                os.close(fd)
-            self._fd = None
-            return False
-        return True
+        return not pcm
 
+    def _ninguem_ouve(self) -> bool:
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+        if not RETRATO.vivo:
+            self._marca_do_retrato = None
+            return False
+        marca = RETRATO.marca(O_QUE_MUDA_O_OUVINTE)
+        if marca != self._marca_do_retrato:
+            self._marca_do_retrato = marca
+            estado = self.estado(RETRATO.responder)
+            self._sem_ninguem = estado is not None and estado.upper() != ESTADO_COM_OUVINTE
+            if self._sem_ninguem:
+                self._aviso_de_quem_saiu = RETRATO.avisado_em("source-outputs")
+        return self._sem_ninguem
+
+    def calar(self) -> None:
+        from hefesto_dualsense4unix.integrations import microfone_filtrado
+
+        self._calada = True
+        if self._disse and self._fd is not None:
+            self._disse = False
+            try:
+                _lavar_o_anel(self._fd)
+            except OSError:
+                self._perder_a_fifo()
+            microfone_filtrado.escoar(self.nome)
+
+    def _o_que_quem_chegou_perdeu(self) -> bytes:
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+        aviso = RETRATO.avisado_em("source-outputs")
+        if aviso <= self._aviso_de_quem_saiu:
+            return self._na_espera[-1][1]
+        desde = aviso + _DITO_ANTES_DE_CHEGAR_S
+        return b"".join(pcm for quando, pcm in self._na_espera if quando >= desde)
+
+    def _perder_a_fifo(self) -> None:
+        if self._fd is not None:
+            with contextlib.suppress(OSError):
+                os.close(self._fd)
+            self._fd = None
+        self._disse = False
+        self._marca_do_retrato = None
+        self._na_espera.clear()
 
     def _caminho_do_fifo(self) -> str | None:
         from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir
@@ -799,10 +881,30 @@ class SourceVirtualPipeWire:
         except OSError as exc:
             logger.debug("bt_mic_fifo_sem_leitor", fifo=self._fifo, err=str(exc))
             return False
-        with contextlib.suppress(OSError):
-            fcntl.fcntl(fd, _F_SETPIPE_SZ, _FIFO_BYTES)
+        _medir_o_cano(fd, _FIFO_BYTES)
         self._fd = fd
         return True
+
+
+def _medir_o_cano(fd: int, tamanho: int) -> None:
+    with contextlib.suppress(OSError):
+        fcntl.fcntl(fd, _F_SETPIPE_SZ, tamanho)
+
+
+def _tem_lugar_no_cano(fd: int, prazo_s: float) -> bool:
+    espera = select.poll()
+    espera.register(fd, select.POLLOUT)
+    return bool(espera.poll(prazo_s * 1000))
+
+
+def _lavar_o_anel(fd: int) -> None:
+    _medir_o_cano(fd, _CANO_DA_LAVAGEM)
+    zeros = memoryview(bytes(_CANO_DA_LAVAGEM))
+    falta = _ANEL_DO_FILHO + _FIFO_BYTES
+    limite = time.monotonic() + _PRAZO_DA_LAVAGEM_S
+    while falta > 0 and _tem_lugar_no_cano(fd, max(0.0, limite - time.monotonic())):
+        falta -= os.write(fd, zeros[:falta])
+    _medir_o_cano(fd, _FIFO_BYTES)
 
 
 def _rodar(argv: list[str]) -> str | None:
@@ -1064,6 +1166,8 @@ class PonteMicBluetooth:
     def _dormir_sem_ouvinte(self, fd: int) -> bool:
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
+        if self._source is not None:
+            self._source.calar()
         marca = RETRATO.marca(O_QUE_MUDA_O_OUVINTE)
         palavra = self._vez_da_palavra
 
@@ -1089,6 +1193,8 @@ class PonteMicBluetooth:
         return self._talvez_seguir_a_source()
 
     def _esvaziar(self, fd: int) -> bool:
+        if self._dec is not None:
+            self._dec.esquecer()
         for _ in range(_ESVAZIAR_NO_MAXIMO):
             try:
                 if not prontos_para_ler([fd], 0):

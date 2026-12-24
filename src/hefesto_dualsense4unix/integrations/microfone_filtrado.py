@@ -44,6 +44,8 @@ __all__ = [
     "descricao_da_voz",
     "entrada_do_filtro",
     "entrada_ligada",
+    "escoadouro_da_voz",
+    "escoar",
     "fechar",
     "fechar_todos",
     "nome_da_voz",
@@ -73,6 +75,10 @@ _CARENCIA_DO_LINK_S = 3.0
 
 _TETO_DA_ESPERA_S = 300.0
 
+_NASCE_EM_S = 1.0
+
+_ESCOA = "timeout 3 parec \"$@\" | head -c 9600 > /dev/null"
+
 
 def nome_da_voz(canal: str) -> str:
     marca = sufixo_do_canal_do_mic(canal)
@@ -82,6 +88,11 @@ def nome_da_voz(canal: str) -> str:
 def entrada_do_filtro(canal: str) -> str:
     marca = sufixo_do_canal_do_mic(canal)
     return f"hefesto-voz-entrada-{marca}" if marca else ""
+
+
+def escoadouro_da_voz(canal: str) -> str:
+    marca = sufixo_do_canal_do_mic(canal)
+    return f"hefesto-voz-escoa-{marca}" if marca else ""
 
 
 def descricao_da_voz(descricao: str) -> str:
@@ -148,6 +159,7 @@ class _Filtro:
     visto: bool = False
     quedas: int = 0
     nasceu: float = field(default_factory=time.monotonic)
+    escoa: Any = None
 
     def vivo(self) -> bool:
         try:
@@ -242,6 +254,29 @@ def fechar(uniq: str, *, de_vez: bool = False) -> bool:
         return False
     _derrubar(filtro)
     logger.info("microfone_filtrado_fechado", voz=filtro.voz)
+    return True
+
+
+def argv_do_escoadouro(canal: str) -> list[str]:
+    nome = escoadouro_da_voz(canal)
+    propriedades = (f"node.name={nome}", f"hefesto.papel={PAPEL_DO_FILTRO}", *SEM_MEMORIA)
+    return ["sh", "-c", _ESCOA, nome, f"--device={nome_da_voz(canal)}", "--raw",
+            "--rate=48000", "--channels=1", "--latency-msec=20", f"--client-name={nome}",
+            *(f"--property={p}" for p in propriedades)]
+
+
+def escoar(canal: str, *, lancar: Callable[[list[str]], Any] | None = None) -> bool:
+    with _TRANCA:
+        filtro = next((f for f in _DE_PE.values() if f.canal == canal), None)
+    if filtro is None or time.monotonic() - filtro.nasceu < _NASCE_EM_S or not filtro.vivo():
+        return False
+    if filtro.escoa is not None and filtro.escoa.poll() is None:
+        return False
+    try:
+        filtro.escoa = (lancar or _lancar_processo)(argv_do_escoadouro(canal))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        logger.warning("microfone_filtrado_nao_escoou", exc_info=True)
+        return False
     return True
 
 

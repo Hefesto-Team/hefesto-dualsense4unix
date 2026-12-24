@@ -1251,12 +1251,16 @@ class _DecodadorFalso:
         self.quadros: list[bytes] = []
         self.falha = falha
         self.fechado = False
+        self.esqueceu = 0
 
     def decodificar(self, quadro: bytes) -> bytes | None:
         self.quadros.append(quadro)
         if self.falha:
             return None
         return b"\x00\x01" * bt.MIC_AMOSTRAS_POR_QUADRO
+
+    def esquecer(self) -> None:
+        self.esqueceu += 1
 
     def close(self) -> None:
         self.fechado = True
@@ -1270,6 +1274,7 @@ class _SourceFalsa:
         self.descartes = 0
         self.iniciada = False
         self.parada = False
+        self.calou = 0
 
     def iniciar(self) -> bool:
         self.iniciada = True
@@ -1277,6 +1282,9 @@ class _SourceFalsa:
 
     def parar(self) -> None:
         self.parada = True
+
+    def calar(self) -> None:
+        self.calou += 1
 
     def escrever(self, pcm: bytes) -> bool:
         if not self.aceita:
@@ -1814,6 +1822,7 @@ def test_o_audio_velho_do_descritor_nao_chega_ao_proximo_ouvinte(par, retrato, m
         src.estado_agora = bt.ESTADO_COM_OUVINTE
         retrato.mudar()
         assert _esperar_m3(lambda: _pedidos_de_ligar(par) == 1)
+        assert src.calou and ponte._dec.esqueceu
         par.emitir(_report_de_audio(bytes(bt.MIC_OPUS_LEN)))
         assert _esperar_m3(lambda: len(src.pcm) == 1)
     finally:
@@ -2200,11 +2209,14 @@ CANAL_CRU = "hefesto_mic_aabbcc000001"
 O_FILTRO = microfone_filtrado.entrada_do_filtro(CANAL_CRU)
 
 
+NA_VOZ = "jogo-na-voz"
+
+
 def _servidor(*, voz: str | None, ouvem: tuple[tuple[str, bool], ...]):  # type: ignore[no-untyped-def]
     def pactl(argv: list[str]) -> str:
         if pj.e_lista_json(argv, "source-outputs"):
             return pj.texto(*(
-                pj.fluxo(90 + i, 7, tipo="source", corked=pausado, props={"node.name": nome})
+                pj.fluxo(90 + i, 9 if nome == NA_VOZ else 7, tipo="source", corked=pausado, props={"node.name": nome})
                 for i, (nome, pausado) in enumerate(ouvem)
             ), pj.fluxo(99, 8, tipo="source", props={"node.name": "outra-fonte"}))
         linhas = [f"7\t{CANAL_CRU}\tPipeWire\ts16le 1ch 48000Hz\tRUNNING"]
@@ -2219,7 +2231,10 @@ def _servidor(*, voz: str | None, ouvem: tuple[tuple[str, bool], ...]):  # type:
 @pytest.mark.parametrize(("voz", "ouvem", "liga"), [
     ("IDLE", ((O_FILTRO, False),), False),
     ("SUSPENDED", ((O_FILTRO, False), ("jogo", True)), False),
-    ("RUNNING", ((O_FILTRO, False),), True),
+    ("RUNNING", ((O_FILTRO, False), (NA_VOZ, False)), True),
+    ("RUNNING", ((O_FILTRO, False),), False),
+    ("RUNNING", ((O_FILTRO, False), (NA_VOZ, True)), False),
+    ("RUNNING", ((O_FILTRO, False), (microfone_filtrado.escoadouro_da_voz(CANAL_CRU), False)), False),
     ("IDLE", ((O_FILTRO, False), ("jogo", False)), True),
     (None, (("jogo", False),), True),
     ("IDLE", (), True),
@@ -2234,6 +2249,176 @@ def test_o_filtro_da_casa_sozinho_nao_liga_o_microfone_pelo_radio(
         bt.NoDualSenseBT(caminho="/dev/null", uniq="aa:bb:cc:00:00:01", produto=0x0CE6),
         source=source)
     assert ponte._talvez_seguir_a_source(agora=10.0) is liga
+
+
+class _FilhoQueGuarda:
+    ANEL = 4 << 20
+
+    def __init__(self, fifo: Path) -> None:
+        os.mkfifo(fifo)
+        self.fd = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+        self.anel = bytearray()
+        self.fim = threading.Event()
+        self.fio = threading.Thread(target=self._ler, daemon=True)
+        self.fio.start()
+
+    def _ler(self) -> None:
+        while not self.fim.is_set():
+            with contextlib.suppress(BlockingIOError):
+                self.anel += os.read(self.fd, 1 << 20)
+                del self.anel[:-self.ANEL]
+            time.sleep(0.0005)
+
+    def ouviria(self, voz: bytes) -> int:
+        time.sleep(0.03)
+        return bytes(self.anel).count(voz)
+
+    def fechar(self) -> None:
+        self.fim.set()
+        self.fio.join()
+        os.close(self.fd)
+
+
+class _MesaDeOuvintes:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, pasta: Path) -> None:
+        from hefesto_dualsense4unix.integrations import retrato_do_som
+
+        self.ouvem: list[int] = []
+        self.retrato = retrato_do_som.RetratoDoSom(ler=self._ler)
+        self.retrato.reler(["sources", "source-outputs"])
+        self.retrato.assumir(None)
+        monkeypatch.setattr(retrato_do_som, "RETRATO", self.retrato)
+        self.filhos = [_FilhoQueGuarda(pasta / f"{i}.fifo") for i in range(4)]
+        self.fontes = []
+        for i in range(4):
+            fonte = bt.SourceVirtualPipeWire(nome=f"mic{i}", descricao=f"P{i + 1}")
+            fonte._processo, fonte._fifo = _Filho(), str(pasta / f"{i}.fifo")
+            self.fontes.append(fonte)
+
+    def _ler(self, argv: list[str]) -> str | None:
+        if pj.e_lista_json(argv, "sources"):
+            return pj.texto(*(pj.no(i, f"mic{i}", estado="RUNNING" if i in self.ouvem else "IDLE")
+                              for i in range(4)))
+        if pj.e_lista_json(argv, "source-outputs"):
+            return pj.texto(*(pj.fluxo(50 + n, i, tipo="source")
+                              for n, i in enumerate(self.ouvem)))
+        return None
+
+    def mudar(self, *ouvem: int, demora_s: float = 0.0, fala: Any = None) -> None:
+        self.ouvem = list(ouvem)
+        self.retrato.chegou_aviso("source-outputs")
+        fim = time.monotonic() + demora_s
+        while time.monotonic() < fim:
+            fala()
+            time.sleep(0.01)
+        self.retrato.reler(["sources", "source-outputs"])
+
+    def fechar(self) -> None:
+        for fonte, filho in zip(self.fontes, self.filhos, strict=True):
+            fonte.parar()
+            filho.fechar()
+
+
+@pytest.fixture()
+def ouvintes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):  # type: ignore[no-untyped-def]
+    mesa = _MesaDeOuvintes(monkeypatch, tmp_path)
+    yield mesa
+    mesa.fechar()
+
+
+VELHA, NOVA = b"\x11", b"\x22"
+QUADRO = bt.MIC_AMOSTRAS_POR_QUADRO * 2
+
+
+@pytest.mark.parametrize("lugar", range(4))
+def test_quem_abre_depois_nao_ouve_o_que_foi_dito_antes(ouvintes, lugar) -> None:  # type: ignore[no-untyped-def]
+    fonte, filho = ouvintes.fontes[lugar], ouvintes.filhos[lugar]
+    outro = (lugar + 1) % 4
+    ouvintes.mudar(lugar, outro)
+    for _ in range(20):
+        assert fonte.escrever(VELHA * QUADRO)
+        assert ouvintes.fontes[outro].escrever(VELHA * QUADRO)
+        time.sleep(0.002)
+    assert filho.ouviria(VELHA) == 20 * QUADRO
+    ouvintes.mudar(outro)
+    for _ in range(20):
+        assert not fonte.escrever(VELHA * QUADRO)
+        assert ouvintes.fontes[outro].escrever(VELHA * QUADRO)
+        time.sleep(0.002)
+    assert filho.ouviria(VELHA) == 0
+    assert ouvintes.filhos[outro].ouviria(VELHA) == 40 * QUADRO
+    ouvintes.mudar(outro, lugar, demora_s=0.12, fala=lambda: fonte.escrever(NOVA * QUADRO))
+    assert fonte.escrever(NOVA * QUADRO)
+    assert filho.ouviria(VELHA) == 0
+    assert filho.ouviria(NOVA) >= 4 * QUADRO
+
+
+def test_o_segundo_ouvinte_e_o_som_sem_retrato_nao_perdem_nada(ouvintes) -> None:  # type: ignore[no-untyped-def]
+    fonte, filho = ouvintes.fontes[0], ouvintes.filhos[0]
+    for ouvem in ((0,), (0, 0), (0,)):
+        ouvintes.mudar(*ouvem)
+        for _ in range(10):
+            assert fonte.escrever(NOVA * QUADRO)
+            time.sleep(0.002)
+    ouvintes.mudar()
+    ouvintes.retrato.soltar()
+    assert fonte.escrever(NOVA * QUADRO)
+    assert filho.ouviria(NOVA) == 31 * QUADRO
+
+
+def test_quem_volta_sem_aviso_ouve_so_o_quadro_da_hora(ouvintes) -> None:  # type: ignore[no-untyped-def]
+    fonte, filho = ouvintes.fontes[0], ouvintes.filhos[0]
+    ouvintes.mudar()
+    for _ in range(20):
+        fonte.escrever(VELHA * QUADRO)
+    ouvintes.ouvem = [0]
+    ouvintes.retrato.reler(["sources"])
+    assert fonte.escrever(NOVA * QUADRO)
+    assert (filho.ouviria(VELHA), filho.ouviria(NOVA)) == (0, QUADRO)
+
+
+def test_a_hora_de_quem_chega_e_a_do_aviso_do_servidor(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from hefesto_dualsense4unix.daemon.subsystems import ouvinte_do_som
+
+    async def linhas():  # type: ignore[no-untyped-def]
+        yield b"Event 'new' on source-output #50\n"
+
+    async def escuta() -> Any:
+        return SimpleNamespace(stdout=linhas(), kill=lambda: None, wait=padrao)
+
+    async def padrao() -> Any:
+        return SimpleNamespace(saida=None, entrada=None)
+
+    monkeypatch.setattr(ouvinte_do_som.porta_do_som, "abrir_a_escuta_do_som", escuta)
+    monkeypatch.setattr(ouvinte_do_som, "ler_o_padrao", padrao)
+    monkeypatch.setattr(ouvinte_do_som, "_publicar", lambda *_a: padrao())
+    antes = time.monotonic()
+    asyncio.run(ouvinte_do_som._uma_volta(SimpleNamespace()))
+    assert ouvintes.retrato.avisado_em("source-outputs") >= antes
+
+
+def test_o_filtro_de_voz_escoa_o_que_guardou_de_quem_saiu(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    lancados: list[list[str]] = []
+    fonte = ouvintes.fontes[0]
+    fonte.nome = CANAL_CRU
+    filtro = microfone_filtrado._Filtro(CANAL_CRU, "voz", "P1", "", _Filho(), nasceu=-9.0)
+    monkeypatch.setattr(microfone_filtrado, "_DE_PE", {"p1": filtro})
+    monkeypatch.setattr(microfone_filtrado, "_lancar_processo",
+                        lambda argv: lancados.append(argv) or _Filho())
+    fonte.calar()
+    assert lancados == []
+    ouvintes.retrato.soltar()
+    fonte.escrever(NOVA * QUADRO)
+    fonte.calar()
+    fonte.calar()
+    assert len(lancados) == 1
+    assert f"--device={microfone_filtrado.nome_da_voz(CANAL_CRU)}" in lancados[0]
+    assert not any("dont-fallback" in a for a in lancados[0])
+
+
+def test_o_filho_segue_lendo_o_cano_sem_ninguem_ouvindo() -> None:
+    assert "node.pause-on-idle = false" in bt.conf_da_fonte(
+        nome="n", fifo="/f", taxa_hz=48000, canais=1, propriedades={})
 
 
 class _PonteFalsa:
@@ -4376,6 +4561,10 @@ class ProcessoDeMentira:
 
 
 class SourceQueGuardaOPcm(SourceDeMentira):
+    def calar(self) -> None:
+        self.calou = bytes(self.recebido)
+
+
     def __init__(self, *, nome: str, descricao: str, **kw: object) -> None:
         super().__init__(nome=nome, descricao=descricao, **kw)
         self.recebido = bytearray()
@@ -4546,6 +4735,7 @@ def test_o_bombeador_le_o_pedaco_do_no_e_nao_de_um_literal() -> None:
     alim = canal._Alimentador(P1_M10, CABO_1, no, lancar=ProcessoDeMentira)
     assert alim.iniciar() is True
     alim.parar()
+    assert no.calou == bytes(no.recebido)
 
     esperado = canal.pedaco_do_bombeador(taxa_hz=no.taxa_hz, canais=no.canais)
     assert alim._pedaco == esperado

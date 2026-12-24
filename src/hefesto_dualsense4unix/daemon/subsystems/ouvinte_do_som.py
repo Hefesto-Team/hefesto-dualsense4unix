@@ -186,6 +186,7 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
             if tipo is None:
                 continue
             pendentes.add(tipo)
+            retrato.chegou_aviso(tipo)
             if vez is None or vez.done():
                 _podar(tarefas)
                 vez = asyncio.create_task(descarregar())

@@ -250,6 +250,8 @@ class RetratoDoSom:
         self._geracao_do_tipo: dict[str, int] = dict.fromkeys(TIPOS, 0)
         self._esperas: set[tuple[asyncio.AbstractEventLoop, asyncio.Event]] = set()
         self._sem_json = False
+        self._aviso_novo: dict[str, float] = {}
+        self._aviso_lido: dict[str, float] = {}
 
 
     def _ler(self, argv: Sequence[str]) -> str | None:
@@ -282,6 +284,8 @@ class RetratoDoSom:
     def _reler_um(self, tipo: str) -> bool:
         with self._trava:
             seq = next(self._contador)
+            if tipo in self._aviso_novo:
+                self._aviso_lido[tipo] = self._aviso_novo.pop(tipo)
         texto = self._ler_o_tipo(tipo)
         with self._trava:
             if texto is None:
@@ -358,6 +362,8 @@ class RetratoDoSom:
             self._pendente_desde.clear()
             self._duvida.clear()
             self._analisado.clear()
+            self._aviso_novo.clear()
+            self._aviso_lido.clear()
             self._sem_json = False
         self._avisar()
 
@@ -386,6 +392,14 @@ class RetratoDoSom:
                 return self._geracao
             return sum(self._geracao_do_tipo.get(t, 0) for t in tipos)
 
+
+    def chegou_aviso(self, tipo: str) -> None:
+        with self._trava:
+            self._aviso_novo.setdefault(tipo, time.monotonic())
+
+    def avisado_em(self, tipo: str) -> float:
+        with self._trava:
+            return self._aviso_lido.get(tipo, 0.0)
 
     def _avisar(self, tipos: Iterable[str] = TIPOS) -> None:
         with self._trava:

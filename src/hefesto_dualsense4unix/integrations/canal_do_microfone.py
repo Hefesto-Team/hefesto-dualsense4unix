@@ -175,6 +175,7 @@ class _Alimentador:
             bomba.join(timeout=_ESPERA_PELO_FIM_S)
         self._proc = None
         self._bomba = None
+        self.source.calar()
 
 
 def _lancar_processo(argv: list[str]) -> Any:
