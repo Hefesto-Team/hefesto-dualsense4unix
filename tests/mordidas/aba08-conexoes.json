@@ -450,7 +450,7 @@
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 236802,
-    "porque": "23/12/2026: o teto trava no piso medido, 225 700 letras (2aa600fc59); desde o teto de 212 000, medido em 66f3da1bc8 com 250 testes, entraram 23 testes e nenhum saiu, e o enxugo não achou mais nenhum duplicado: os quatro gêmeos que sobram, cerca de 400 letras, não têm mordida que os cubra. 24/12/2026: o nome do controle num lugar só trouxe 5 testes e 10 mordidas (o mesmo nome em toda tela, um pedido por edição, o foco reposto e a régua do leitor único); subiu 8 048 letras. 24/12/2026, na conferência: o nome dado no mapa das portas, nas dicas da Iluminação, em quem recebe e na linha que não conectou, e a escolha velha do adaptador, trouxeram 2 testes e 8 mordidas; subiu 3 054 letras."
+    "valor": 231000,
+    "porque": "24/12/2026: o teto sobe ao piso medido na costura do segundo trem, 230563 letras: o arrasto com a procura ligada, o adaptador vazio que diz o que mostra e a aparência de quem espera ou não conectou; nenhum outro teste cobre esses gestos."
   }
 }
