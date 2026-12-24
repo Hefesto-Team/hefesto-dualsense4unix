@@ -75,7 +75,7 @@ rodar_um() {
       && { rc=0; sed 's/^/INSTÁVEL, passou na segunda vez: /' "$lote.outra-vez"; }
   fi
   rm -rf --one-file-system "$tmp"; rm -f "$lote.corte" "$lote.marca"
-  [ "$rc" = 0 ] || [ "$rc" = 5 ] || { echo "FALHA $lote.log"; grep -am40 '^E ' "$lote.log" | cut -c1-300; grep -E '^(FAILED|ERROR) ' "$lote.log" || grep -m1 -B6 -A14 'Fatal Python error' "$lote.log" || tail -n 15 "$lote.log"; return 1; }
+  [ "$rc" = 0 ] || [ "$rc" = 5 ] || { echo "FALHA $lote.log (código $rc)"; grep -am40 '^E ' "$lote.log" | cut -c1-300; grep -E '^(FAILED|ERROR) ' "$lote.log" || grep -m1 -B6 -A14 'Fatal Python error' "$lote.log" || tail -n 15 "$lote.log"; return 1; }
 }
 if [ "${1:-}" = --lote ]; then rodar_um "$2"; exit; fi
 TUDO="${SUITE_INTEIRA:-}"
