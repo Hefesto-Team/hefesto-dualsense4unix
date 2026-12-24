@@ -13,6 +13,10 @@ git add <os arquivos que o gravar listou> && git commit -m "chore(release): 0.9.
 git tag v0.9.5 && git push origin v0.9.5             # a tag dispara o .github/workflows/release.yml
 ```
 
+Antes da tag, prove o clone limpo (`git clone . /tmp/limpo && bash /tmp/limpo/scripts/dev_bootstrap.sh --with-tray`) e
+espere o `ci.yml` verde no mesmo commit (`gh workflow run ci.yml --ref dev`): uma versão com tag não se corrige, só se
+faz a seguinte.
+
 A série (`0.9.5`, ou `4` para seguir do `v4.0.0`) é a linha `release.serie` de `.github/repositorio.yml`: `feat` e `fix`
 sobem o mesmo número, o primeiro depois da série (0.9.5 -> 0.9.5.1 -> 0.9.5.2). Nenhum número
 é escolhido à mão, e `docs`, `test` e `chore` sozinhos não lançam nada.

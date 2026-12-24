@@ -72,6 +72,24 @@ Para ir mais fundo: [o BlueZ corrigido](../docs/usage/receita-backport-bluez.md)
 [a troca da chave que assina](../docs/usage/troca-da-chave.md), [as métricas](../docs/usage/metrics.md) e
 [a primeira extensão](../docs/usage/criar-extensao.md).
 
+## Pôr ou trocar uma biblioteca
+
+São três arquivos, e cada um responde uma pergunta:
+
+| arquivo | o que diz |
+| --- | --- |
+| `pyproject.toml` | o que o projeto pede, com o piso e, quando a versão nova quebra, o teto |
+| `constraints.txt` | o piso que a segurança exige |
+| `travas-python.txt` | a versão exata que se instala; é o «requirements» do projeto |
+
+1. Escreva o pedido no `pyproject.toml` e a versão exata no `travas-python.txt`.
+2. Uma biblioteca que se compila na máquina, como o PyGObject, leva teto: a versão nova pode pedir um pacote que o
+   sistema não tem. Suba o teto junto com o pacote que o `scripts/dev_bootstrap.sh` confere.
+3. Prove numa pasta limpa, porque a sua `.venv` já tem tudo e esconde a falta:
+   `git clone . /tmp/limpo && bash /tmp/limpo/scripts/dev_bootstrap.sh --with-tray`.
+
+O `install.sh` e o `scripts/dev_bootstrap.sh` instalam as versões do `travas-python.txt`.
+
 ## Testar uma mudança em cinco minutos
 
 1. Ache o teste da área: `grep -rl "<nome do módulo>" tests/unit | head`.
