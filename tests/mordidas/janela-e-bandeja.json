@@ -332,6 +332,13 @@
    ]
   },
   {
+   "o_que": "o lançador que não executa não se confunde com o ausente",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/recarga_do_install.py",
+   "de": "    except OSError as erro:\n        return f\"janela: fechada, e o lançador não abriu ({erro.strerror or erro})\"",
+   "para": "    except OSError:\n        return \"janela: fechada, mas não achei o lançador para reabrir\"",
+   "antigos": []
+  },
+  {
    "o_que": "o desenho acende só o controle escolhido",
    "arquivo": "src/hefesto_dualsense4unix/interface/controle_vivo.py",
    "de": "        no_desenho = e.get(\"todos\") is True or (posicao is not None and posicao == escolhido)",
