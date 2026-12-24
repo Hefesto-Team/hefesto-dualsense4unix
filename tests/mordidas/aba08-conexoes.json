@@ -450,9 +450,12 @@
     {
       "o_que": "o Equilibrar e o Conectar crescem com a letra do piso",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-      "de": "{min-width:106px;padding-left:7px;",
-      "para": "{width:106px;padding-left:7px;",
-      "antigos": []
+      "de": "  #rd-secao > .quadro-topo .direita :is(.btn, .ar-legenda button){min-width:106px;padding-left:7px;",
+      "para": "  #rd-secao > .quadro-topo .direita :is(.btn, .ar-legenda button){width:106px;padding-left:7px;",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_aba08_conexoes.py::test_a_letra_no_piso_da_janela_pequena_nao_vaza_do_equilibrar_nem_do_conectar"
+      ]
     }
   ],
   "nao_mordem": [],

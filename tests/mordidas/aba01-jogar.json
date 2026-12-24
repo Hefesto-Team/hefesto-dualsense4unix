@@ -150,8 +150,8 @@
     {
       "o_que": "a onda do microfone tem barras com o cartão na altura mínima",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
-      "de": ".onda{flex:1 0 18px;margin-bottom:0}",
-      "para": ".onda{flex:1 1 18px;height:auto;min-height:18px;margin-bottom:0}",
+      "de": "  .moldura[data-bloco=\"microfone\"] .onda{flex:1 0 18px;margin-bottom:0}",
+      "para": "  .moldura[data-bloco=\"microfone\"] .onda{flex:1 1 18px;height:auto;min-height:18px;margin-bottom:0}",
       "antigos": []
     }
   ],
