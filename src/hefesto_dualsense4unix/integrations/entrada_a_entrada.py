@@ -308,13 +308,13 @@ class LacoDaEntrada:
     def comecar(self, lugar: str | None = None) -> dict[str, Any]:
         with self._trava:
             sessao = self._sessao
-        censo = self._ler_o_censo()
+        censo, lidas = self._ler_o_censo(), self._ler_as_entradas()
         with self._trava:
             if self._sessao != sessao:
                 return self._pintar()
             self._zerar(SENTADA)
             self._primeiro = lugar or None
-            self._andar_sentada(censo)
+            self._andar_sentada(censo, lidas)
             return self._pintar()
 
     def olhar(self) -> dict[str, Any]:
@@ -322,12 +322,11 @@ class LacoDaEntrada:
             fase, sessao = self._fase, self._sessao
             if fase not in (SENTADA, EM_PE):
                 return self._pintar()
-        censo = self._ler_o_censo()
-        lidas = self._ler_as_entradas() if fase == EM_PE else ()
+        censo, lidas = self._ler_o_censo(), self._ler_as_entradas()
         with self._trava:
             if self._sessao == sessao and self._fase == fase and not _nao_sei(censo):
                 if fase == SENTADA:
-                    self._andar_sentada(censo)
+                    self._andar_sentada(censo, lidas)
                 elif lidas:
                     self._andar_em_pe(censo, lidas)
             return self._pintar()
@@ -355,7 +354,7 @@ class LacoDaEntrada:
             presentes = {aparelho.nome_do_kernel for aparelho in censo.conectados()}
             if pergunta.porta.caminho not in presentes:
                 if aberta and self._fase == SENTADA:
-                    self._andar_sentada(censo)
+                    self._andar_sentada(censo, lidas)
                     self._pintar()
                 raise RuntimeError("o aparelho da pergunta saiu do barramento")
             gravacao = _gravar_as_portas(
@@ -441,11 +440,12 @@ class LacoDaEntrada:
             return self._foto()
 
 
-    def _andar_sentada(self, censo: Censo) -> None:
+    def _andar_sentada(self, censo: Censo, lidas: Sequence[NoDeEntrada]) -> None:
         perguntas = _perguntas_sentadas(
             censo,
             self._carregar(),
             _controladores(censo),
+            lidas,
             ja_perguntados=self._ja_perguntados,
         )
         por_lugar = {p.porta.lugar: p for p in perguntas}
@@ -474,7 +474,7 @@ class LacoDaEntrada:
             dualsense = _o_dualsense_no_furo(furo, censo)
             if dualsense is None or _o_furo_e_conhecido(furo, maquina, controladores):
                 continue
-            porta = _porta_vista(dualsense, maquina, controladores)
+            porta = _porta_vista(dualsense, maquina, controladores, furo)
             gravacao = _gravar_as_portas(
                 [(porta, furo.nos)],
                 FACE_EM_PE,
@@ -561,16 +561,20 @@ def _perguntas_sentadas(
     censo: Censo,
     maquina: MaquinaConfig,
     controladores: Mapping[int, str],
+    lidas: Sequence[NoDeEntrada] = (),
     *,
     ja_perguntados: set[str],
 ) -> tuple[Pergunta, ...]:
     grupos: dict[str, list[Aparelho]] = {}
+    buracos: dict[str, Furo | None] = {}
+    do_aparelho = {e.aparelho: furo for furo in furos(lidas) for e in furo.entradas if e.aparelho}
     for aparelho in censo.conectados():
         if not (aparelho.nome_do_kernel and aparelho.devpath and aparelho.controlador_pci):
             continue
-        grupos.setdefault(lugar_de(aparelho.controlador_pci, aparelho.devpath), []).append(
-            aparelho
-        )
+        furo = do_aparelho.get(aparelho.nome_do_kernel)
+        lugar = _lugar_do_aparelho(aparelho, furo, controladores)
+        grupos.setdefault(lugar, []).append(aparelho)
+        buracos.setdefault(lugar, furo)
 
     sem_lugar: dict[str, tuple[PortaVista, list[Aparelho]]] = {}
     for lugar, membros in grupos.items():
@@ -580,6 +584,7 @@ def _perguntas_sentadas(
             _o_lado_20(membros),
             maquina,
             controladores,
+            buracos[lugar],
             e_hub=any(m.e_hub for m in membros),
         )
         if porta.entrada is None:
@@ -648,7 +653,7 @@ def _o_furo_e_conhecido(
     furo: Furo, maquina: MaquinaConfig, controladores: Mapping[int, str]
 ) -> bool:
     lugar = _lugar_do_furo(furo, controladores)
-    if lugar and _numero_conhecido(maquina, lugar, "", controladores) is not None:
+    if lugar and _numero_conhecido(maquina, lugar, "", controladores, furo.nos) is not None:
         return True
     nos, lugares = set(furo.nos), _lugares_do_furo(furo, controladores)
     return any(
@@ -666,15 +671,26 @@ def _sem_link(_caminho: str) -> str:
     return ""
 
 
+def _lugar_do_aparelho(
+    aparelho: Aparelho, furo: Furo | None, controladores: Mapping[int, str]
+) -> str:
+    do_furo = _lugar_do_furo(furo, controladores) if furo is not None else ""
+    return do_furo or lugar_de(aparelho.controlador_pci, aparelho.devpath)
+
+
 def _porta_vista(
     aparelho: Aparelho,
     maquina: MaquinaConfig,
     controladores: Mapping[int, str],
+    furo: Furo | None = None,
     *,
     e_hub: bool | None = None,
 ) -> PortaVista:
-    lugar = lugar_de(aparelho.controlador_pci, aparelho.devpath)
-    entrada = _numero_conhecido(maquina, lugar, aparelho.nome_do_kernel, controladores)
+    lugar = _lugar_do_aparelho(aparelho, furo, controladores)
+    entrada = _numero_conhecido(
+        maquina, lugar, aparelho.nome_do_kernel, controladores,
+        () if furo is None else furo.nos,
+    )
     return PortaVista(
         lugar=lugar,
         caminho=aparelho.nome_do_kernel,
@@ -697,14 +713,18 @@ def _numero_conhecido(
     lugar: str,
     caminho: str,
     controladores: Mapping[int, str],
+    nos: Sequence[str] = (),
 ) -> str | None:
     do_caminho = _entrada_do_caminho(maquina, caminho, controladores)
     if do_caminho is not None and maquina.mapa.portas[do_caminho].lugar:
         return do_caminho
     numero = entrada_do_lugar(maquina, lugar)
-    if numero is not None:
+    if numero is not None and not _e_de_outro_furo(
+        maquina.mapa.portas[numero], lugar, nos, controladores
+    ):
         return numero
-    caminhos = {caminho, *caminhos_do_lugar(lugar, controladores)} - {""}
+    do_furo = [caminho_do_no(no) for no in nos] or caminhos_do_lugar(lugar, controladores)
+    caminhos = {caminho, *do_furo} - {""}
     achados = {
         achado
         for um in caminhos
@@ -712,6 +732,17 @@ def _numero_conhecido(
         is not None
     }
     return achados.pop() if len(achados) == 1 else None
+
+
+def _e_de_outro_furo(
+    porta: PortaDeclarada,
+    lugar: str,
+    nos: Sequence[str],
+    controladores: Mapping[int, str],
+) -> bool:
+    if not nos or set(porta.nos) & set(nos):
+        return False
+    return any(lugar_do_no(no, controladores) == lugar for no in porta.nos)
 
 
 def _gravar_as_portas(
@@ -743,7 +774,7 @@ def _gravar_as_portas(
     fora = list(mapa.fora)
     face_final = face or ""
     for indice, (porta, nos) in enumerate(validas):
-        numero = _numero_conhecido(maquina, porta.lugar, porta.caminho, controladores)
+        numero = _numero_conhecido(maquina, porta.lugar, porta.caminho, controladores, nos)
         adotada = False
         if numero is None and indice == 0 and adotar is not None and adotar not in numeros:
             numero, adotada = adotar, True
@@ -768,7 +799,11 @@ def _gravar_as_portas(
         for outro, vizinha in mapa.portas.items():
             if outro in numeros:
                 continue
-            if vizinha.lugar == porta.lugar or (
+            if vizinha.lugar == porta.lugar and _e_de_outro_furo(
+                vizinha, porta.lugar, nos, controladores
+            ):
+                declaracao_das_portas[outro] = {"lugar": None}
+            elif vizinha.lugar == porta.lugar or (
                 not vizinha.lugar and porta.caminho and caminho_da_porta(vizinha) == porta.caminho
             ):
                 declaracao_das_portas[outro] = {"lugar": None, "nos": []}

@@ -7189,3 +7189,55 @@ def test_o_controle_orfao_e_religado_no_rádio_e_no_cabo(tmp_path):
     )
     assert (hid_drv / "playstation" / "bind").read_text() == radio, "plataforma.religar no rádio"
     assert (usb_drv / "usbhid" / "bind").read_text() == "3-2:1.3", "plataforma.religar no cabo"
+
+
+PORTAS_TROCADAS = {
+    "a rápida depois": ([(3, "1", DUALSENSE)], [(4, "1", PENDRIVE)]),
+    "a rápida antes": ([(4, "1", PENDRIVE)], [(3, "1", DUALSENSE)]),
+    "as duas juntas": ([(3, "1", DUALSENSE), (4, "1", PENDRIVE)],),
+}
+
+
+@pytest.mark.parametrize("ordem", sorted(PORTAS_TROCADAS))
+def test_a_medida_de_uma_entrada_nao_sobrescreve_a_outra(tmp_path, disco_c7, ordem):
+    gabinete = Gabinete(tmp_path / "sys", BOOT_1, deslocamento=2)
+    donos: dict[str, str] = {}
+    for leva in PORTAS_TROCADAS[ordem]:
+        nomes = [gabinete.plugar(*aparelho) for aparelho in leva]
+        laco = _laco(gabinete)
+        foto = laco.comecar()
+        while foto["estado"] == ee.SENTADA:
+            caminho = foto["pergunta"]["caminho"]
+            donos[caminho] = laco.responder(ee.FACE_ATRAS).entrada
+            foto = laco.estado()
+        for nome in nomes:
+            gabinete.tirar(nome)
+    assert set(donos) == {"3-1", "4-1"}, donos
+    portas = carregar_maquina().mapa.portas
+    assert donos["3-1"] != donos["4-1"], "a segunda medida caiu na entrada da primeira"
+    assert portas[donos["3-1"]].nos == ["usb3-port1"]
+    assert portas[donos["4-1"]].nos == ["usb3-port3", "usb4-port1"]
+    assert [portas[donos[c]].lugar for c in ("3-1", "4-1")] == [
+        _lugar(PCI_B, "1"), _lugar(PCI_B, "3")]
+
+
+def test_a_entrada_medida_antes_pela_metade_rapida_guarda_os_nos_quando_a_outra_se_mede(
+    tmp_path, disco_c7
+):
+    gabinete = Gabinete(tmp_path / "sys", BOOT_1, deslocamento=2)
+    errada = {"lugar": _lugar(PCI_B, "1"), "nos": ["usb3-port3", "usb4-port1"]}
+    assert ee.declarar_a_maquina({"mapa": {"portas": {"1": errada}}}).gravou
+    gabinete.plugar(3, "1", DUALSENSE)
+    laco = _laco(gabinete)
+    laco.comecar()
+    nova = laco.responder(ee.FACE_ATRAS).entrada
+    portas = carregar_maquina().mapa.portas
+    assert nova != "1"
+    assert (portas[nova].lugar, portas[nova].nos) == (_lugar(PCI_B, "1"), ["usb3-port1"])
+    assert (portas["1"].lugar, portas["1"].nos) == (None, errada["nos"])
+    gabinete.tirar("3-1")
+    gabinete.plugar(4, "1", PENDRIVE)
+    assert _laco(gabinete).comecar()["estado"] == ee.FIM
+    censo, mapa = gabinete.ler(), carregar_maquina().mapa
+    assert mapa_das_portas.porta_de(
+        mapa, "4-1", mapa_das_portas.controladores_do_censo(censo)) == "1"

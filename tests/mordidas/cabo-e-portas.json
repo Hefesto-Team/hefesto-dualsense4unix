@@ -349,11 +349,25 @@
    "de": "    trocados |= _nos_do_buraco_de_hoje(\n",
    "para": "    if not antes: trocados |= _nos_do_buraco_de_hoje(\n",
    "antigos": []
+  },
+  {
+   "o_que": "a entrada se pergunta pelo lugar do buraco, e não pelo número da metade rápida",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "    return do_furo or lugar_de(",
+   "para": "    return lugar_de(",
+   "antigos": []
+  },
+  {
+   "o_que": "a vizinha de outro buraco perde só o lugar errado e guarda os nós",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "declaracao_das_portas[outro] = {\"lugar\": None}\n",
+   "para": "declaracao_das_portas[outro] = {\"lugar\": None, \"nos\": []}\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 274500,
-  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade, e os barramentos que trocam de número entram com um e dois controladores: 269 397 letras. No mesmo dia entram a USB-C gravada em duas entradas, a fora de alcance medida, o adaptador na outra metade e a base que volta depois da primeira leitura: 274 369 letras."
+  "valor": 276700,
+  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade, e os barramentos que trocam de número entram com um e dois controladores: 269 397 letras. No mesmo dia entram a USB-C gravada em duas entradas, a fora de alcance medida, o adaptador na outra metade e a base que volta depois da primeira leitura: 274 369 letras. No mesmo dia entram as entradas em que a metade USB 3 e a USB 2 têm números trocados, medidas nas três ordens: 276 673 letras."
  }
 }
