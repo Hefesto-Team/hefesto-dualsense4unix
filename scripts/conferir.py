@@ -462,6 +462,16 @@ def conferir_uma(linha: dict[str, str], v: Volta, falas: dict[str, dict[str, str
                 saida.splitlines()[-LINHAS_DO_DETALHE:])
 
 
+def no_indice(nomes: list[str]) -> None:
+    if not nomes:
+        return
+    subprocess.run(["git", "add", "--", *nomes], cwd=RAIZ, check=False)
+    trava = Path(git("rev-parse", "--absolute-git-dir").strip()) / "index.lock"
+    if "next-index" in os.environ.get("GIT_INDEX_FILE", "") and trava.is_file():
+        subprocess.run(["git", "add", "--", *nomes], cwd=RAIZ, check=False,
+                       env={**os.environ, "GIT_INDEX_FILE": str(trava)})
+
+
 def consertar(linhas: list[dict[str, str]], v: Volta) -> dict[str, list[str]]:
     feitos: dict[str, list[str]] = {}
     for linha in linhas:
@@ -477,7 +487,7 @@ def consertar(linhas: list[dict[str, str]], v: Volta) -> dict[str, list[str]]:
         if tocados:
             feitos[linha["id"]] = tocados
             if v.momento == "commit" and "{alcance}" not in linha["conserto"]:
-                subprocess.run(["git", "add", "--", *[n for n in tocados if (RAIZ / n).exists()]], cwd=RAIZ, check=False)
+                no_indice([n for n in tocados if (RAIZ / n).exists()])
     return feitos
 
 

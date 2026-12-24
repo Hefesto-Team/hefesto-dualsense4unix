@@ -1551,3 +1551,18 @@ def test_toda_acao_de_fora_vem_presa_por_sha_e_o_lado_com_chave_nao_baixa_o_pull
     assert "merge_group:" in pr and "scripts/conferir.py --ci" in pr and "cancel-in-progress: true" in pr
     alvos = [f.name for f in FLUXOS if "pull_request_target" in f.read_text(encoding="utf-8")]
     assert alvos == ["chegada.yml"]
+
+
+def test_o_conserto_do_commit_por_caminho_chega_aos_dois_indices(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    chamadas = []
+    (tmp_path / "index.lock").write_text("", encoding="utf-8")
+    monkeypatch.setattr(conferir, "git", lambda *a, **k: str(tmp_path))
+    monkeypatch.setattr(conferir.subprocess, "run", lambda comando, **k: chamadas.append((comando, k.get("env", {}).get("GIT_INDEX_FILE"))))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(tmp_path / "next-index-1.lock"))
+    conferir.no_indice(["a.py"])
+    assert chamadas == [(["git", "add", "--", "a.py"], None), (["git", "add", "--", "a.py"], str(tmp_path / "index.lock"))]
+    chamadas.clear()
+    monkeypatch.delenv("GIT_INDEX_FILE")
+    conferir.no_indice(["a.py"])
+    conferir.no_indice([])
+    assert len(chamadas) == 1

@@ -52,7 +52,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-  dependências:
+  bibliotecas:
     name: Revisão das dependências
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
@@ -78,7 +78,7 @@ jobs:
   pronto:
     name: Pronto para entrar
     if: always()
-    needs: [conferir, dependências, completa]
+    needs: [conferir, bibliotecas, completa]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
