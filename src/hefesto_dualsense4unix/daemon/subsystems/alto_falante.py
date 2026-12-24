@@ -278,6 +278,9 @@ class GerenciadorDeNosDeSom:
             bool(self._rotulo_novo(uniq, no)) and not self._o_aparelho_esta_em_uso(uniq)
         )
 
+    def o_nome_espera(self, uniq: str) -> bool:
+        return bool(self._rotulo_novo(uniq, self._nos.get(uniq)))
+
     def _rotulo_novo(self, uniq: str, no: Any) -> str:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             descricao_do_alto_falante,
@@ -2825,6 +2828,12 @@ class AltoFalanteSubsystem:
             self._a_ociosa_tenta_em(u, t)
             for u, t in recusadas.items()
             if self._e_a_saida_escolhida(u)
+        ]
+        o_nome_espera = getattr(gerenciador, "o_nome_espera", None)
+        prazos += [
+            t + SILENCIO_ANTES_DO_NOME_S
+            for u, t in self._calada_desde.items()
+            if callable(o_nome_espera) and self._e_a_saida_escolhida(u) and o_nome_espera(u) is True
         ]
         recuos = list(getattr(self, "_ouvido_sem_fonte", {}).values())
         prazos += [q + RECUO_DO_OUVIDO_SEM_FONTE_S for _u, q in recuos]

@@ -2486,6 +2486,9 @@ def test_a_saida_escolhida_tem_ponte_antes_do_primeiro_som_e_so_ela(sala: Mesa, 
         sub._ha_jogo_aberto = lambda x=jogo: x
         _voltas(sala, 1)
         assert list(sub._pontes) == de_pe
+        sub._fim_da_volta = sub._relogio()
+        nome = sub._calada_desde.get(alvo, 0) + mod.SILENCIO_ANTES_DO_NOME_S
+        assert (sub._proximo_prazo(ger) == nome) is (de_pe == [alvo] and n > 1 > ha)
     sub._ponte_recusada[alvo] = sub._relogio()
     _voltas(sala, 1)
     assert sub._pontes == {} and sub._proximo_prazo(ger) < sub._relogio() + 9

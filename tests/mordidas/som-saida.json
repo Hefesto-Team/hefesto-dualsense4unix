@@ -563,6 +563,13 @@
    "de": "            (\"no_novo\", functools.partial(self._chamar_a_ponte_do_no_novo, gerenciador)),\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a troca de nome à espera do silêncio acorda a volta sozinha, sem depender de outro som",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            if callable(o_nome_espera) and self._e_a_saida_escolhida(u) and o_nome_espera(u) is True\n",
+   "para": "            if False\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
