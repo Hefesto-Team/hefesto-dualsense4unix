@@ -7729,6 +7729,7 @@ ONDE = ("src", "scripts", "assets", "install.sh", "uninstall.sh")
 
 
 PROPRIO = "src/hefesto_dualsense4unix/utils/o_que_se_baixa.py"
+DA_BANCADA = {"scripts/bancada/vm.sh", "scripts/bancada/pacotes.py"}
 
 
 def _arquivos():
@@ -7751,7 +7752,7 @@ def _que_baixam():
 
 def test_todo_arquivo_que_baixa_esta_na_tabela():
     na_tabela = {b.baixa[0] for b in tabela.BAIXADOS}
-    assert sorted(_que_baixam() - na_tabela) == []
+    assert _que_baixam() - na_tabela == DA_BANCADA
 
 
 def test_cada_entrada_aponta_para_codigo_que_existe():

@@ -23,6 +23,7 @@ LISTA=(
   "vocabulario-vedado|$PY scripts/check_o_vocabulario_vedado_fica_fora.py"
   "autoria|$PY scripts/check_autoria.py arvore"
   "sem-uso|$PY scripts/enxuto.py sem-uso"
+  "mapa-da-bancada|$PY scripts/bancada/mapa.py conferir"
 )
 
 case "${1:-}" in
