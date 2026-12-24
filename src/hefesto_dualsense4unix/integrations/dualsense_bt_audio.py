@@ -1629,6 +1629,10 @@ def numero_do_assento(uniq: str) -> int | None:
     return numero
 
 
+def o_assento_ainda_vem(uniq: str) -> bool:
+    return _NUMERADOR_DE_ASSENTO is not None and numero_do_assento(uniq) is None
+
+
 def descricao_do_microfone(uniq: str) -> str:
     from hefesto_dualsense4unix.integrations.vestido_de_dualsense import (
         com_o_nome_da_sony,
@@ -1913,6 +1917,7 @@ __all__ = [
     "nos_dualsense_bluetooth",
     "numero_do_assento",
     "numero_do_rotulo",
+    "o_assento_ainda_vem",
     "o_microfone_esta_no_ar",
     "pactl_mudo",
     "propriedades_da_source",

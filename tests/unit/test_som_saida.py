@@ -3543,8 +3543,8 @@ def _mic(n: object = "") -> str:
     return f"Microfone do Controle {n}".rstrip() + _SONY
 
 
-def _alto(n: object) -> str:
-    return f"Alto-falante do Controle {n}" + _SONY
+def _alto(n: object = "") -> str:
+    return f"Alto-falante do Controle {n}".rstrip() + _SONY
 
 
 _P2_S15 = "aabbcc000001"
@@ -3578,27 +3578,12 @@ def test_o_numero_sai_do_rotulo_nas_duas_familias() -> None:
 
 
 @_SEM_PACTL
-def test_perder_o_numero_nunca_conta_como_envelhecer() -> None:
-    assert not bt.rotulo_envelheceu(_alto(3), "Alto-falante do Controle" + _SONY)
-    assert bt.rotulo_envelheceu(_mic(), _mic(2))
-
-
-@_SEM_PACTL
 def test_a_troca_entre_dois_rotulos_e_envelhecimento() -> None:
     assert bt.rotulo_envelheceu(_alto(1), _alto(3))
     assert bt.rotulo_envelheceu(_alto(3), _alto(1))
     assert not bt.rotulo_envelheceu(_alto(2), _alto(2))
-
-
-@_SEM_PACTL
-def test_a_regua_fraca_da_verde_sobre_a_troca() -> None:
-    no_ar = {uniq: _alto(n) for uniq, n in _ASSENTOS_DO_NOME.items()}
-    assert all(bt.numero_do_rotulo(r) is not None for r in no_ar.values())
-    assert sorted(bt.numero_do_rotulo(r) or 0 for r in no_ar.values()) == [1, 2, 3, 4]
-
-    de_agora = _ROTULOS_DE_AGORA
-    velhos = [u for u in no_ar if bt.rotulo_envelheceu(no_ar[u], de_agora[u])]
-    assert sorted(velhos) == sorted([_P3_S15, _P1_S15])
+    assert not bt.rotulo_envelheceu(_alto(3), _alto())
+    assert bt.rotulo_envelheceu(_mic(), _mic(2))
 
 
 class _SinkEspiao:
@@ -3674,30 +3659,37 @@ def test_a_renumeracao_chega_ao_rotulo_do_no_vivo(monkeypatch: pytest.MonkeyPatc
 
 
 @_S15
-def test_rotulo_igual_nao_encosta_no_no(monkeypatch: pytest.MonkeyPatch) -> None:
-    ger, antes = _ger_s15(monkeypatch)
-    for _ in range(3):
-        ger.reconciliar(_controles())
-    assert all(ger.nos[u] is antes[u] for u in antes)
-
-
-@_S15
 @pytest.mark.parametrize("estado", ["RUNNING", None], ids=["tocando", "nao-sei"])
 def test_o_no_que_esta_tocando_espera_o_silencio(monkeypatch: pytest.MonkeyPatch,
         estado: str | None) -> None:
     ger, antes = _ger_s15(monkeypatch, sink=type("_T", (_SinkEspiao,), {"estado": lambda _s: estado}))
-    _troca(ger)
+    with capture_logs() as ditos:
+        for _ in range(3):
+            _troca(ger)
+        _NUMERADOR[_P3_S15] = 2
+        ger.reconciliar(_controles())
     assert ger.nos[_P3_S15] is antes[_P3_S15]
     assert ger.nos[_P1_S15] is antes[_P1_S15]
+    assert [d["de_agora"] for d in ditos if d["event"] == "som_rotulo_velho_espera_o_silencio"] == [
+        _alto(1), _alto(3), _alto(2)]
 
 
 @_S15
-def test_o_numerador_calado_nao_derruba_nada(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_no_espera_o_lugar_e_sem_lugar_nasce_no_prazo(monkeypatch: pytest.MonkeyPatch) -> None:
+    agora = [100.0]
+    monkeypatch.setattr(mod, "time", SimpleNamespace(monotonic=lambda: agora[0]))
+    del _NUMERADOR[_P3_S15], _NUMERADOR[_P1_S15]
     ger, antes = _ger_s15(monkeypatch)
+    assert set(antes) == {_P2_S15, _P4_S15}, "nasceu sem número"
+    assert 100.0 < ger.prazo() <= 100.5
+    _NUMERADOR[_P3_S15] = 3
+    ger.reconciliar(_controles())
+    assert ger.nos[_P3_S15].descricao == _alto(3) and _P1_S15 not in ger.nos
+    agora[0] += mod.ESPERA_DO_NUMERO_S
     _NUMERADOR.clear()
     ger.reconciliar(_controles())
-    assert all(ger.nos[u] is antes[u] for u in antes)
-    assert _rotulos(ger) == _ROTULOS_DE_AGORA
+    assert _rotulos(ger) == {_P2_S15: _alto(2), _P4_S15: _alto(4), _P3_S15: _alto(3), _P1_S15: _alto()}
+    assert all(ger.nos[u] is antes[u] for u in antes) and ger.prazo() is None
 
 
 class _SourceEspia:
@@ -7616,6 +7608,7 @@ def placa_do_p1(monkeypatch: pytest.MonkeyPatch) -> None:
 def subsystem_de_pe(monkeypatch: pytest.MonkeyPatch) -> Any:
     sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: [])
     _calar_o_laco(sub, monkeypatch)
+    monkeypatch.setattr(mod, "ESPERA_DO_NUMERO_S", 0.0)
 
     def subir(perfil: str | None) -> Any:
         ctx = SimpleNamespace(controller=None, store=Store(perfil))

@@ -418,6 +418,20 @@
    "de": "_wireplumber_leu_a_regra priority.session 50 alsa_output || leu=$?",
    "para": "true",
    "antigos": []
+  },
+  {
+   "o_que": "o nó do som espera o lugar do jogador antes de nascer",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            if self._espera_o_numero(uniq):\n                continue\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o rótulo velho preso pelo som se diz na mudança, e não a cada volta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            if self._rotulo_dito.get(uniq) != (no_ar, de_agora):\n",
+   "para": "            if True:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

@@ -55,6 +55,8 @@ _O_QUE_A_VOLTA_OUVE: tuple[str, ...] = ("sinks", "sink-inputs", "server")
 _O_QUE_ACORDA_A_VOLTA: tuple[str, ...] = ("sinks", "server")
 
 RECUSA_DA_PONTE_S = 60.0
+ESPERA_DO_NUMERO_S = 3.0
+OLHAR_O_NUMERO_S = 0.25
 
 SO_EFEITOS_DE_FABRICA = True
 
@@ -127,6 +129,8 @@ class GerenciadorDeNosDeSom:
         self._nos: dict[str, Any] = {}
         self._transportes: dict[str, str] = {}
         self._renascer: set[str] = set()
+        self._sem_numero_ate: dict[str, float] = {}
+        self._rotulo_dito: dict[str, tuple[str, str]] = {}
         self._acordar = threading.Event()
         self._trava = threading.RLock()
 
@@ -279,19 +283,31 @@ class GerenciadorDeNosDeSom:
             logger.debug("som_rotulo_de_agora_ilegivel", uniq=uniq, exc_info=True)
             return False
         if not rotulo_envelheceu(no_ar, de_agora):
+            self._rotulo_dito.pop(uniq, None)
             return False
         if self._esta_tocando(no) or self._o_aparelho_esta_em_uso(uniq):
-            logger.info(
-                "som_rotulo_velho_espera_o_silencio",
-                uniq=uniq,
-                no_ar=no_ar,
-                de_agora=de_agora,
-            )
+            if self._rotulo_dito.get(uniq) != (no_ar, de_agora):
+                self._rotulo_dito[uniq] = (no_ar, de_agora)
+                logger.info(
+                    "som_rotulo_velho_espera_o_silencio",
+                    uniq=uniq,
+                    no_ar=no_ar,
+                    de_agora=de_agora,
+                )
             return False
         logger.info(
             "som_rotulo_envelheceu", uniq=uniq, no_ar=no_ar, de_agora=de_agora
         )
         return True
+
+    def _espera_o_numero(self, uniq: str) -> bool:
+        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import o_assento_ainda_vem
+
+        if self._fabrica is not None or not o_assento_ainda_vem(uniq):
+            self._sem_numero_ate.pop(uniq, None)
+            return False
+        agora = time.monotonic()
+        return agora < self._sem_numero_ate.setdefault(uniq, agora + ESPERA_DO_NUMERO_S)
 
     def _o_aparelho_esta_em_uso(self, uniq: str) -> bool:
         if self._em_uso_por_controle is None:
@@ -348,6 +364,7 @@ class GerenciadorDeNosDeSom:
         mesa = tuple(alvos)
         if self._acordar.is_set():
             return
+        self._sem_numero_ate = {u: t for u, t in self._sem_numero_ate.items() if u in vistos}
         modulos = self._conferir_com_o_servidor()
         for uniq, ausente in list(self._nos.items()):
             if uniq not in alvos and not self._acordar.is_set():
@@ -375,6 +392,8 @@ class GerenciadorDeNosDeSom:
             vivo = self._nos.get(uniq)
             if vivo is not None:
                 self._reafinar(uniq, vivo, transporte, mesa, modulos)
+                continue
+            if self._espera_o_numero(uniq):
                 continue
             no = self._erguer(uniq, transporte, mesa)
             if no is not None:
@@ -494,6 +513,9 @@ class GerenciadorDeNosDeSom:
     def prazo(self) -> float | None:
         declarados = [getattr(no, "prazo", None) for no in list(self._nos.values())]
         prazos = [float(v) for d in declarados if callable(d) and (v := d()) is not None]
+        agora = time.monotonic()
+        esperam = [t for t in self._sem_numero_ate.values() if t > agora]
+        prazos += [min(t, agora + OLHAR_O_NUMERO_S) for t in esperam]
         return min(prazos) if prazos else None
 
     def dormir(self, segundos: float) -> bool:
