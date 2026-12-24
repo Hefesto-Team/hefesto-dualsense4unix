@@ -17,6 +17,24 @@
       "antigos": [
         "tests/unit/test_z1_t1_frase_do_desfecho.py"
       ]
+    },
+    {
+      "o_que": "a lista do inglês de interface reprova a frase inglesa na página e no funil",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "_SOLTAS = frozenset(INGLES_NA_TELA)\n",
+      "para": "_SOLTAS = frozenset(INGLES_NA_TELA[:0])\n"
+    },
+    {
+      "o_que": "só o nome da lista do que passa escapa da régua do inglês",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "_PASSA = re.compile(\"«[^»]*»|\" + ",
+      "para": "_PASSA = re.compile(r\"\\S+|«[^»]*»|\" + "
+    },
+    {
+      "o_que": "o leitor do texto visível lê a dica, o rótulo e o título da janela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "label|alt|data-(?:hef-)?dica(?:-aceso|-apagado)?|data-titulo)\"",
+      "para": "aria-label|alt)\""
     }
   ],
   "nao_mordem": []

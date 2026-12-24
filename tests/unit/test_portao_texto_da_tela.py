@@ -26,6 +26,7 @@ from hefesto_dualsense4unix.app.textos_de_aplicacao import (
     frase_do_desfecho,
 )
 from hefesto_dualsense4unix.interface import frases_banidas as fb
+from hefesto_dualsense4unix.interface import gerar, onde
 from hefesto_dualsense4unix.interface.pacotes import Contexto
 from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
 from tests.unit import servico_de_mentira
@@ -175,6 +176,34 @@ def test_as_frases_do_produto_no_diario_nao_sao_citacao(
 def test_o_funil_sem_pagina_continua_devolvendo_o_mesmo_json(limpo: None) -> None:
     carga = {"mesa": {"a": "é", "b": [1, None, "x"]}, "fita": ""}
     assert hv._json(carga) == json.dumps(carga, ensure_ascii=False, default=str)
+
+
+AS_14_PAGINAS = sorted({*gerar.PAGINAS.values(), "mapa-do-radio.html"})
+TETO_DO_INGLES_QUE_PASSA = 26
+
+
+@pytest.mark.parametrize("pagina", AS_14_PAGINAS)
+def test_a_pagina_de_hoje_nao_tem_ingles_fora_da_lista(
+        pagina: str, limpo: None, capsys: pytest.CaptureFixture[str]) -> None:
+    visivel = " ".join(fb.texto_visivel((onde.PUBLICADO / pagina).read_text(encoding="utf-8")).split())
+    assert len(AS_14_PAGINAS) == 14 and fb.ingles_em(visivel) is None
+    assert fb.ingles_em(f'{visivel} <a data-dica="Apply now">Ok</a>') == "Apply"
+    hv._json({"modo": "Bow", "colunas": {"p1": {"aviso-texto": "Linha\nSave profile", "html": (
+        '<button type="button" class="on" data-modo="Bow">Arco de flecha</button>')}}}, pagina=pagina)
+    erro = capsys.readouterr().err
+    assert f"[texto banido] 'Save' em {pagina} · aviso-texto" in erro
+    assert f"[texto banido] 'profile' em {pagina} · aviso-texto" in erro
+    assert erro.count("[texto banido]") == 2
+
+
+def test_o_ingles_que_passa_guarda_palavra_da_lista_e_so_encolhe() -> None:
+    nomes = [n for do_motivo in fb.INGLES_QUE_PASSA.values() for n in do_motivo]
+    assert len(nomes) == len(set(nomes)) <= TETO_DO_INGLES_QUE_PASSA
+    for nome in nomes:
+        assert fb.ingles_em(f"O {nome} da tela") is None, nome
+        assert any(fb._borda(p).search(nome) for p in fb.INGLES_NA_TELA), f"{nome!r} não guarda nada"
+    assert fb.ingles_em("O controller da tela, «o Controller citado» e o Pro Controller") == "controller"
+    assert fb.ingles_em("Players") == "Players" and fb.ingles_em("hefesto.service") is None
 
 
 class _HostNaMesa:
