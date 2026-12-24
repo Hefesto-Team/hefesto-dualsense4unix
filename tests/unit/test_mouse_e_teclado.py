@@ -7432,3 +7432,22 @@ def test_outra_acao_sem_o_teclado_na_maquina_nao_responde(linha_e_pacotes) -> No
     _semear("regua")
     ctx = _ctx(pacotes, keyboard_emulation=SEM_TECLADO)
     fn(ctx, {"linha": "cross", "valor": acoes.padrao()["cross"]}, PonteDeMentira())
+
+
+@pytest.mark.parametrize("classe,andar", [
+    (UinputMouseDevice, lambda no: no.emit_touchpad_move(40, -40)),
+    (UinputMouseDevice, lambda no: no.emit_gyro_move(5.0, -5.0)),
+    (UinputMouseDevice, lambda no: no._emit_move([(255, 0)], 0.1)),
+    (CursorDoToque, lambda no: no.mover(40.0, -40.0)),
+], ids=["touchpad", "giro", "analogico", "toque"])
+def test_o_cursor_anda_numa_escrita_so(monkeypatch, classe: Any, andar: Any) -> None:
+    escritas: list[tuple[int, bytes]] = []
+    monkeypatch.setattr(uinput_mouse.os, "write", lambda fd, b: escritas.append((fd, b)))
+    no = classe()
+    no._device = SimpleNamespace(_Device__uinput_fd=77)
+    no._uinput_mod = SimpleNamespace(REL_X=(2, 0), REL_Y=(2, 1))
+    andar(no)
+    [(fd, cru)] = escritas
+    eventos = [e[2:] for e in uinput_mouse._EVENTO.iter_unpack(cru)]
+    assert (fd, [e[:2] for e in eventos]) == (77, [(2, 0), (2, 1), (0, 0)])
+    assert eventos[0][2] > 0 > eventos[1][2] and eventos[2][2] == 0

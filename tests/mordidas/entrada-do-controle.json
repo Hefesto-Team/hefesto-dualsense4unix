@@ -567,6 +567,27 @@
    "de": "    await asyncio.wait_for(stop_event.wait(), timeout=timeout)\n",
    "para": "    await asyncio.wait_for(stop_event.wait(), timeout=3 * timeout)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o passo do cursor não sai antes da cadência",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if agora < self.proximo:\n",
+   "para": "        if agora < self.proximo - periodo / 8:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o repouso acorda na hora do passo do cursor",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "                prazo = min(prazo, passo)\n",
+   "para": "                prazo = min(prazo, math.inf)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o piso da volta não atrasa o passo do cursor",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "min(self._ultima + INTERVALO_MINIMO_DA_VOLTA_S, passo)",
+   "para": "min(self._ultima + INTERVALO_MINIMO_DA_VOLTA_S, math.inf)",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

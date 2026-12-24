@@ -3,7 +3,6 @@
  "prova": ["roteiro-43", "modo.navegacao", "entrada.emulacao_mouse.analogico"],
  "nivel": "kernel",
  "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "cabo"}],
- "reproduz": "A-VOLTA-ATRASADA-QUE-DIZ-GIL-GANHA-A-CURA-01",
  "roteiro": [
   {"faz": "controle.sai", "em": 2},
   {"faz": "servico.sobe"},

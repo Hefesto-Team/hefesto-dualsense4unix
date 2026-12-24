@@ -359,6 +359,13 @@
    "sairam": [
     "tests/unit/test_gatilho_e_luz.py::test_sem_modo_escrito_a_cor_de_um_controle_e_o_personalizado_que_a_tela_mostra"
    ]
+  },
+  {
+   "o_que": "a cor de cada controle conta os lugares uma vez",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/identity.py",
+   "de": "            self._sentar(uniq, True, autoridade_de_presenca, lambda _key: None)\n",
+   "para": "            self._sentar(uniq, True, autoridade_de_presenca, self._posicao_locked)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -368,7 +375,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 329000,
-  "porque": "os 27 antigos somam 327 611 letras e a junção 327 134: a junção tirou o que se repetia."
+  "valor": 330000,
+  "porque": "os 27 antigos somam 327 611 letras e a junção 327 134: a junção tirou o que se repetia. Em 24/12, a régua da cor que conta os lugares uma vez."
  }
 }

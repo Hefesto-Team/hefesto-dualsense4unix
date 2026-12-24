@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import functools
 import json
 import os
 import re
@@ -312,6 +313,7 @@ class ControllerIdentityRegistry(GravaAFilaAoSoltar):
 
 
     @staticmethod
+    @functools.lru_cache(maxsize=256)
     def _canonical(uniq: str) -> tuple[str, bool]:
         value = uniq.strip()
         if _MAC_RE.match(value):
@@ -423,6 +425,16 @@ class ControllerIdentityRegistry(GravaAFilaAoSoltar):
         assign: bool = True,
         autoridade_de_presenca: bool = True,
     ) -> int | None:
+        return self._sentar(
+            uniq, assign, autoridade_de_presenca, self._posicao_locked)
+
+    def _sentar(
+        self,
+        uniq: str | None,
+        assign: bool,
+        autoridade_de_presenca: bool,
+        numerar: Callable[[str], int | None],
+    ) -> int | None:
         if not uniq or not isinstance(uniq, str):
             return None
         key, persistable = self._chave(uniq)
@@ -464,7 +476,7 @@ class ControllerIdentityRegistry(GravaAFilaAoSoltar):
                 ):
                     chegou_gente_nova = True
                     self._quem_chega_novo_refaz_a_mesa_locked()
-            numero = self._posicao_locked(key)
+            numero = numerar(key)
         if chegou_gente_nova:
             self._soltar_os_lugares_dos_externos()
         return numero
@@ -568,6 +580,8 @@ class ControllerIdentityRegistry(GravaAFilaAoSoltar):
         return self._clock() if seguro is None else seguro
 
     def _guardados_locked(self) -> list[str]:
+        if not self._guardados:
+            return []
         agora = self._agora_do_prazo_locked()
         return [
             key
@@ -724,7 +738,7 @@ class ControllerIdentityRegistry(GravaAFilaAoSoltar):
         autoridade_de_presenca: bool = True,
     ) -> int | None:
         if assign:
-            self.slot_for(uniq, autoridade_de_presenca=autoridade_de_presenca)
+            self._sentar(uniq, True, autoridade_de_presenca, lambda _key: None)
         if not uniq or not isinstance(uniq, str):
             return None
         key, persistable = self._chave(uniq)
