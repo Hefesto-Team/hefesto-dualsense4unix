@@ -17,6 +17,20 @@
       "antigos": [
         "tests/unit/test_os_botoes_tem_dono.py"
       ]
+    },
+    {
+      "o_que": "a fonte externa citada sem crédito no NOTICE é acusada",
+      "arquivo": "scripts/check_o_arquivo_citado_existe.py",
+      "de": "for fonte in fontes if not fonte.startswith(DA_CASA)",
+      "para": "for fonte in fontes if False and not fonte.startswith(DA_CASA)",
+      "antigos": []
+    },
+    {
+      "o_que": "o nome arrancado do NOTICE reprova na árvore de verdade",
+      "arquivo": "NOTICE",
+      "de": "https://github.com/egormanga/SAxense e ",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []

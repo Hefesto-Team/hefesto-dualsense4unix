@@ -524,11 +524,11 @@ a concordância entre as reimplementações não prova independência, por isso 
 
 | o quê | valor | grau | fonte |
 |---|---|---|---|
-| porta do alto-falante do controle | `PADSPK = 4` | **MÉDIA** (fontes que concordam, origem não declarada) | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut.cpp:24`; `shadps4/shadPS4@e0a46675:audioout.h:52` (API do PS4); `KytyPS5@df5b9b92:src/libs/audio.cpp:25-32` |
-| porta da vibração | `VIBRATION = 10` | **MÉDIA**, idem | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut.cpp:25`; `KytyPS5@df5b9b92:src/libs/audio.cpp:25-32` |
+| porta do alto-falante do controle | `PADSPK = 4` | **MÉDIA** (fontes que concordam, origem não declarada) | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut.cpp:24`; `shadps4-emu/shadPS4@e0a46675:audioout.h:52` (API do PS4); `KytyPS5/KytyPS5@df5b9b92:src/libs/audio.cpp:25-32` |
+| porta da vibração | `VIBRATION = 10` | **MÉDIA**, idem | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut.cpp:25`; `KytyPS5/KytyPS5@df5b9b92:src/libs/audio.cpp:25-32` |
 | API nova do PS5 (`AudioOut2`): alto-falante e vibração | `0x3` e `0x6` | **BAIXA** (fonte única) | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.hpp:6-7` |
 | canais de cada uma dessas portas | 1 **ou 2** | **BAIXA**: o fonte aceita os dois; que o PS5 aceite estéreo é SUPOSTO | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.cpp:9-10` |
-| volume padrão do alto-falante | 11626 de 32768 (−9 dB), ajustável por `sceAudioOutSetMixLevelPadSpk` | **MÉDIA** no PS4 (`shadps4/shadPS4@e0a46675:audioout.h:23`, comentário «default -9db»), **BAIXA** no PS5 (a AnyPS5 é a única) | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut.cpp:31` |
+| volume padrão do alto-falante | 11626 de 32768 (−9 dB), ajustável por `sceAudioOutSetMixLevelPadSpk` | **MÉDIA** no PS4 (`shadps4-emu/shadPS4@e0a46675:audioout.h:23`, comentário «default -9db»), **BAIXA** no PS5 (a AnyPS5 é a única) | `boykopovar/AnyPS5@d592d54e11:core/libs/prx/libSceAudioOut/src/AudioOut.cpp:31` |
 
 O Hefesto não usa nenhum desses números: sob Proton o jogo acha o alto-falante
 pelo dispositivo de áudio do controle (seção «Como um jogo endereça esse
@@ -1235,7 +1235,7 @@ taxa declarada sente a escala errada. Trocar a máscara do pad não é desta med
 **O touchpad que a biblioteca do PS5 declara ao jogo não é o do fio — BAIXA.**
 A API devolve outra faixa: 1920×943 na AnyPS5
 (`boykopovar/AnyPS5@d592d54e11:core/libs/prx/libScePad/Export.cpp:78-80`) ou
-1920×950 no shadPS4 (`shadps4/shadPS4@e0a46675:pad.cpp:144-146`, API do PS4). As
+1920×950 no shadPS4 (`shadps4-emu/shadPS4@e0a46675:pad.cpp:144-146`, API do PS4). As
 duas discordam e nenhuma diz de onde veio. O 1920×1080 do HID acima continua
 certo, e o pad virtual do Hefesto é HID: não muda.
 
@@ -1690,9 +1690,10 @@ Daí as duas regras, e nenhuma das regras é opcional:
 ### O caminho da cor do plástico — MEDIDO NOS DOIS TRANSPORTES
 
 **GRAU: ALTA, MEDIDO NOS ENSAIOS em 27/08/2026**, no cabo e no rádio, com o
-serial saindo dos dois. Foi `identificado-em-fonte-externa` de 15/08 até 27/08;
-o achado original do Hefesto é de **10/08/2026**, e ficou enterrado num
-transcrito de sessão — este parágrafo existe para que isso não se repita.
+serial saindo dos dois. **Quem descobriu foi o `dualshock-tools`**, com a detecção
+de cor de romek77: vêm de lá o pedido, o lugar da cor no serial e a tabela dos
+códigos. O `dualsense-ts` e o Senshi publicaram o mesmo caminho em outras
+linguagens. Os endereços estão no §9, e o crédito, no `NOTICE`.
 
 O colorway de fábrica está no **serial impresso na traseira**, de 17 caracteres,
 nos **caracteres 5 e 6** (índices 4 e 5). O serial não é campo de leitura livre:
@@ -1723,9 +1724,9 @@ códigos, e a fonte da verdade das cores do Hefesto — `docs/data/cores-do-dual
 — conhece **31** (30/11/2026). Faltam aqui `13` HyperPop Techno Red, `14`
 HyperPop Remix Green, `15` HyperPop Rhythm Blue, `Z5` Monster Hunter Wilds, `Z7`
 Ghost of Yōtei Gold, `Z8` Ghost of Yōtei Black, `ZC` Astro Bot Joyful, `ZD`
-Marathon, `ZE` Genshin Impact e `ZF` 007 First Light. **`ZC` não é Ghost of
-Yōtei**, como o dualshock-tools diz: os seriais publicados com `ZC` são do Astro
-Bot Joyful (a procedência de cada código está no cabeçalho do CSV). O PRODUTO
+Marathon, `ZE` Genshin Impact e `ZF` 007 First Light. O `ZC` é o Astro Bot Joyful
+também no `dualshock-tools` de 24/12/2026 (`js/controllers/ds5-controller.js:433`;
+a procedência de cada código está no cabeçalho do CSV). O PRODUTO
 NÃO TEM MAIS ESSA LACUNA desde 25/09/2026:
 `integrations/cor_do_plastico.TABELA` é LIDA do CSV, com todos, e um código que
 nem o CSV conhece sai com o nome do modelo pelo PID («DualSense» ou «DualSense
@@ -1896,13 +1897,32 @@ apodrece sozinha. Quem acrescentar fonte aqui fixa também.
 **Engenharia reversa de comunidade (boa, não oficial)**
 - Gist do Nielk1 (o mais completo sobre gatilhos) —
   `https://gist.github.com/Nielk1/6d54cc2c00d2201ccb8c2720ad7538db`
-- `dualsensectl` — `https://github.com/nowrep/dualsensectl`
+- pydualsense (os nomes dos modos de gatilho e a biblioteca que o produto usa) —
+  `https://github.com/flok/pydualsense/tree/01445f5ed6ba23ca83bc2893a2260d69122a73e9`
+- `dualsensectl` — `https://github.com/nowrep/dualsensectl/tree/d3ae2fa272e1bf9a5c08a0ded3f374b40f7c73ac`
 - Game Controller Collective Wiki —
   `https://controllers.fandom.com/wiki/Sony_DualSense/Data_Structures`
 - `SDL_hidapi_ps5.c`, fixado na tag `release-3.4.14` —
   `https://github.com/libsdl-org/SDL/blob/release-3.4.14/src/joystick/hidapi/SDL_hidapi_ps5.c`
-- SAxense (haptics por BT) — `https://github.com/egormanga/SAxense`
-- DS5Dongle (mic por BT, fonte canônica) — `https://github.com/awalol/DS5Dongle`
+- nondebug (os descritores e a calibração que abre o modo completo) —
+  `https://github.com/nondebug/dualsense/tree/02338358b6b4be2d64dbf661ae2a47842156cfcf`
+- DualSense-Windows (as luzes de jogador e a resposta do gatilho na entrada) —
+  `https://github.com/Ohjurot/DualSense-Windows/tree/a78fbab1fbc021115f37d297f4eb3bf393d633d6`
+- Special K (o ajuste da força dos motores) —
+  `https://github.com/SpecialKO/SpecialK/tree/5e0c979e5a2a3d6168114cb5b6a531faffedf338`
+- SAxense (haptics por BT) — `https://github.com/egormanga/SAxense/tree/6fd1648e0b2168bfe270f26b766fc897562091ab`
+- DS5Dongle (mic por BT, fonte canônica) —
+  `https://github.com/awalol/DS5Dongle/tree/17385f8beeef17129f0b39d9e5fc2195ea89b322`
+- dualsense-bt-haptics (o alto-falante no `0x35`) —
+  `https://github.com/awalol/dualsense-bt-haptics/tree/7ed4950197d342d17f14081188f61d4fbe0faa03`
+- Senshi (dois quadros no `0x39`; a cor do plástico) —
+  `https://github.com/TechAntohere/Senshi/tree/1de83a58f5ea29d12d06c2a38d4d7641090d49ff`
+- dualsense-neo (a cadência do som) —
+  `https://github.com/forgerpl/dualsense-neo/tree/8af78981115167affec777a134070fce7e90ab3d`
+- dualshock-tools (a cor do plástico) —
+  `https://github.com/dualshock-tools/dualshock-tools.github.io/tree/f957fccbd37ae508e2c5f7fbf272f26811a131ed`
+- dualsense-ts (a cor do plástico, implementação independente) —
+  `https://github.com/nsfm/dualsense-ts/tree/57cff8abb1bde39957bf836423e37028e3fb001f`
 
 **Caminho do jogo**
 - Proton, DualSense advanced features —

@@ -117,6 +117,12 @@ issue antes e leia o [guia de contribuição](.github/CONTRIBUTING.md#onde-está
 Feito por [Vitória Maria](https://github.com/vitoriamariadb), [André Farias](https://github.com/AndreBFarias),
 [Johnathan](https://github.com/Haktakai) e [João V. Farias](https://github.com/BeyondMagic).
 
+## Quem abriu o caminho
+
+O Hefesto existe porque outras pessoas descobriram antes como o controle funciona e publicaram: Sdore (SAxense), awalol
+(DS5Dongle), Nielk1, the_al e romek77 (dualshock-tools), nowrep (dualsensectl), Florian K. (pydualsense), dekuNukem, a
+Game Controller Collective Wiki e os autores dos módulos do Linux. Obrigado. A lista completa está no [NOTICE](NOTICE).
+
 ## Licença
 
 GPL-3.0-or-later; os módulos de kernel em `assets/dkms/` seguem a licença do Linux, e as versões até a 0.9.5.1 saíram

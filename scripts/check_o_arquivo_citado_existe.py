@@ -25,6 +25,12 @@ PACOTE = re.compile(r"^src/hefesto_dualsense4unix/([a-z_]+)/.+\.py$")
 MAPA_DOS_CONTROLES = "docs/data/mapa-controles.csv"
 A_PROVAR = "a-provar"
 TETO_A_PROVAR = 7
+FONTES_CITADAS_EM = ("src/", "docs/protocol/")
+TEXTO_QUE_CITA = (".py", ".md", ".json", ".js", ".css")
+FONTE_EXTERNA = re.compile(
+    r"(?:(?:raw\.githubusercontent|(?:api\.|gist\.|www\.)?github)\.com/(?:repos/)?([\w-]+/[\w.-]+)"
+    r"|(?<![\w./-])([\w-]+/[\w.-]+)@[0-9a-f]{7,40}\b|\b([\w-]+\.fandom\.com)/)")
+DA_CASA = "Hefesto-Team/"
 PROVA_DE_TESTE = re.compile(r"^tests/(?:[^/]+/)*test_[^/]+\.py$")
 
 
@@ -60,6 +66,18 @@ def achados(textos: dict[str, str], existentes: frozenset[str], testes: str) -> 
 def fora_do_mapa(mapa: str, existentes: frozenset[str]) -> list[str]:
     pacotes = sorted({m.group(1) for m in map(PACOTE.match, existentes) if m})
     return [f"{MAPA}: o pacote {pacote}/ não está no mapa" for pacote in pacotes if f"`{pacote}/" not in mapa]
+
+
+def fontes_sem_credito(textos: dict[str, str], creditos: str) -> list[str]:
+    ruins: list[str] = []
+    for nome, texto in sorted(textos.items()):
+        for n, linha in enumerate(texto.splitlines(), 1):
+            fontes = dict.fromkeys(next(filter(None, achado)).removesuffix(".git").rstrip(".")
+                                   for achado in FONTE_EXTERNA.findall(linha))
+            ruins += [f"{nome}:{n}: a fonte {fonte} não está nos créditos do NOTICE"
+                      for fonte in fontes if not fonte.startswith(DA_CASA)
+                      and not re.search(rf"(?<![\w-]){re.escape(fonte)}(?![\w-])", creditos, re.IGNORECASE)]
+    return ruins
 
 
 def paridade_sem_prova(texto_do_csv: str, existentes: frozenset[str],
@@ -100,6 +118,9 @@ def main() -> int:
     testes = "\n".join((RAIZ / nome).read_text(encoding="utf-8")
                        for nome in existentes if nome.startswith("tests/") and nome.endswith(".py"))
     ruins = achados(textos, existentes, testes)
+    citam = {nome: (RAIZ / nome).read_text(encoding="utf-8") for nome in existentes
+             if nome.startswith(FONTES_CITADAS_EM) and nome.endswith(TEXTO_QUE_CITA) and (RAIZ / nome).is_file()}
+    ruins += fontes_sem_credito(citam, (RAIZ / "NOTICE").read_text(encoding="utf-8"))
     ruins += fora_do_mapa(textos.get(MAPA, ""), existentes)
     ruins += paridade_sem_prova((RAIZ / MAPA_DOS_CONTROLES).read_text(encoding="utf-8"), existentes)
     print("\n".join(ruins))

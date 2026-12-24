@@ -250,6 +250,157 @@ Fontes tipográficas e glifos
 
 ---
 
+CRÉDITOS: QUEM MAPEOU O CONTROLE
+================================
+
+O Hefesto conversa com os controles porque outras pessoas descobriram como eles
+funcionam e publicaram o que aprenderam. O mérito é delas. Obrigado.
+
+Vibração fina, alto-falante e microfone pelo Bluetooth
+------------------------------------------------------
+
+  - SAxense, de Sdore (MPL-2.0): a vibração fina pelo Bluetooth.
+    https://github.com/egormanga/SAxense e https://apps.sdore.me/SAxense
+  - DS5Dongle, de awalol (MIT, com o src/audio.cpp em MPL-2.0): o microfone, o
+    alto-falante e a vibração juntos no mesmo relatório.
+    https://github.com/awalol/DS5Dongle
+  - dualsense-bt-haptics, de awalol (MIT): o relatório que faz o alto-falante
+    tocar. https://github.com/awalol/dualsense-bt-haptics
+  - Senshi, de TechAntohere (GPL-3.0): dois quadros de som por relatório.
+    https://github.com/TechAntohere/Senshi
+  - dualsense-neo, de forgerpl (Apache-2.0 ou MIT): o ritmo certo do som, sem
+    transbordar. https://github.com/forgerpl/dualsense-neo
+
+Cor do plástico
+---------------
+
+  - dualshock-tools, de the_al e Mathias Malmqvist, com a detecção de cor de
+    romek77 (MIT): o pedido do número de série, onde a cor está nele e a tabela
+    dos códigos. https://github.com/dualshock-tools/dualshock-tools.github.io
+  - dualsense-ts, de nsfm (LGPL-3.0), e Senshi, de TechAntohere: o mesmo caminho
+    em outras duas linguagens. https://github.com/nsfm/dualsense-ts
+
+Gatilhos adaptativos
+--------------------
+
+  - Os efeitos de gatilho, de John "Nielk1" Klein (MIT): o formato e a conta de
+    cada efeito. https://gist.github.com/Nielk1/6d54cc2c00d2201ccb8c2720ad7538db
+  - pydualsense, de Florian K. (MIT): os primeiros nomes dos modos e a
+    biblioteca que fala com o controle. https://github.com/flok/pydualsense
+
+Relatórios, luzes, toque, movimento, bateria, calibração e firmware
+-------------------------------------------------------------------
+
+  - Game Controller Collective Wiki (CC BY-SA): o mapa campo a campo.
+    https://controllers.fandom.com/wiki/Sony_DualSense/Data_Structures
+  - hid-playstation, da Sony Interactive Entertainment, no Linux
+    (GPL-2.0-or-later): os relatórios, a soma de verificação, a calibração, a
+    bateria e as luzes. https://github.com/torvalds/linux
+  - dualsensectl, de nowrep (GPL-2.0): os campos de saída e a leitura do
+    firmware. https://github.com/nowrep/dualsensectl
+  - SDL, de Sam Lantinga e colaboradores (Zlib): os campos de entrada, o modo
+    completo pelo Bluetooth e a força da vibração por firmware.
+    https://github.com/libsdl-org/SDL
+  - dualsense, de nondebug (sem licença declarada): os descritores e a
+    calibração que abre o modo completo. https://github.com/nondebug/dualsense
+  - DualSense-Windows, de Ohjurot (MIT): as luzes de jogador e a resposta do
+    gatilho na entrada. https://github.com/Ohjurot/DualSense-Windows
+  - Special K, de Kaldaien e colaboradores (GPL-3.0): o ajuste da força dos
+    motores. https://github.com/SpecialKO/SpecialK
+
+Nintendo e 8BitDo
+-----------------
+
+  - Nintendo_Switch_Reverse_Engineering, de dekuNukem (sem licença declarada): o
+    protocolo dos controles do Switch.
+    https://github.com/dekuNukem/Nintendo_Switch_Reverse_Engineering
+  - hid-nintendo, de Daniel J. Ogorchock, Nadia Holmquist Pedersen, Emily
+    Strickland e Ryan McClelland, no Linux (GPL-2.0-or-later): a conversa com o
+    Pro Controller por cabo e Bluetooth.
+  - 8bitdo-firmware, do projeto fwupd (sem licença declarada): os modos de cada
+    8BitDo. https://github.com/fwupd/8bitdo-firmware
+
+Toque e movimento nos emuladores (DSU)
+--------------------------------------
+
+  - cemuhook-protocol (Unlicense), gcemuhook (Apache-2.0) e evdevhook2
+    (GPL-3.0), de v1993: a especificação e o serviço de referência.
+    https://github.com/v1993/cemuhook-protocol,
+    https://github.com/v1993/gcemuhook e https://github.com/v1993/evdevhook2
+  - joycond-cemuhook, de joaorb64 (MIT): o pacote de repouso.
+    https://github.com/joaorb64/joycond-cemuhook
+  - DS4Windows, de hbashton (GPL-3.0): os prazos de cada cliente.
+    https://github.com/hbashton/DS4Windows
+  - Azahar (GPL-3.0), Dolphin (GPL-2.0-or-later) e Cemu (MPL-2.0): o que cada
+    emulador espera. https://github.com/azahar-emu/azahar,
+    https://github.com/dolphin-emu/dolphin e
+    https://github.com/cemu-project/Cemu
+
+Jogos
+-----
+
+  - Proton, da Valve, e Proton-GE, de GloriousEggroll: o caminho do jogo de
+    Windows até o controle. https://github.com/ValveSoftware/Proton e
+    https://github.com/GloriousEggroll/proton-ge-custom
+  - Steamworks SDK, da Valve, no espelho de rlabrecque: os modos oficiais dos
+    gatilhos. https://github.com/rlabrecque/SteamworksSDK
+  - dualsense-games-compat-check, de ClearlyClaire (sem licença declarada): o
+    que os jogos pedem ao controle.
+    https://github.com/ClearlyClaire/dualsense-games-compat-check
+  - forza-data-web, de geeooff (Apache-2.0), e forza_motorsport, de nettrom
+    (MIT): os pacotes de telemetria de corrida.
+    https://github.com/geeooff/forza-data-web e
+    https://github.com/nettrom/forza_motorsport
+  - HorizonHaptics, de haritha99ch (MIT): a corrida traduzida em gatilho,
+    vibração e luz. https://github.com/haritha99ch/HorizonHaptics
+  - AreWeAntiCheatYet, de Starz0r, Curve e colaboradores (MIT): os jogos com
+    antitrapaça. https://github.com/AreWeAntiCheatYet/AreWeAntiCheatYet
+
+Também ajudaram a conferir a documentação do protocolo
+------------------------------------------------------
+
+  - AnyPS5, de boykopovar (GPL-2.0): https://github.com/boykopovar/AnyPS5
+  - KytyPS5 (GPL-2.0): https://github.com/KytyPS5/KytyPS5
+  - shadPS4 (GPL-2.0): https://github.com/shadps4-emu/shadPS4
+  - joycon-turnoff, de Sopsy (MIT): https://github.com/Sopsy/joycon-turnoff
+  - quem relata e responde em https://github.com/ValveSoftware/steam-for-linux
+
+E quem abriu o caminho para eles
+--------------------------------
+
+Vários dos projetos acima agradecem a outros, e o agradecimento segue daqui:
+Chiaki, de thestr4ng3r; chiaki-ng, de streetpea; dualsense-tester, de daidr;
+node-dualsense, de CamTosh; Pico_W-Dualsense, de rafaelvaloto; ViGEmBus, de
+nefarius; os descritores publicados por dogtopus; Battle Beaver Customs; Peter
+Rankin, FrotBot, MTCKC e Davidobot, nos controles do Switch.
+
+Avisos de licença
+-----------------
+
+Quatro partes do código seguem de perto o que essas fontes publicaram:
+
+  - o pedido que liga o microfone pelo Bluetooth, em
+    integrations/dualsense_bt_audio.py: o do DS5Dongle;
+  - os arranjos do som pelo Bluetooth, em integrations/alto_falante_bt.py: os do
+    DS5Dongle, do dualsense-bt-haptics e do Senshi;
+  - a conta dos efeitos de gatilho, em core/trigger_effects.py: a de Nielk1;
+  - o pedido do número de série, em integrations/cor_do_plastico.py, e a tabela
+    dos códigos de cor: os do dualshock-tools.
+
+Os avisos que acompanham essas fontes, sob a licença MIT reproduzida acima em
+«A origem MIT»:
+
+  Copyright (c) 2026 awalol
+  Copyright (c) 2021-2022 John "Nielk1" Klein
+  Copyright (c) 2024 the_al
+  Copyright (c) 2020 Florian K. (a regra udev assets/73-hefesto-ps5-controller.rules)
+
+O src/audio.cpp do DS5Dongle está sob a MPL-2.0 (https://mozilla.org/MPL/2.0/),
+que permite reunir o código a uma obra GPL-3.0. O Senshi é GPL-3.0, a
+licença do Hefesto.
+
+---
+
 MATERIAL DE TERCEIROS QUE O PROJETO NÃO INCORPOROU
 ==================================================
 

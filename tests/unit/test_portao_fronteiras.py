@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import importlib.util
 import re
+import subprocess
 from pathlib import Path
 import pathlib
 import sys
@@ -267,3 +269,30 @@ def test_um_botao_sem_dono_devolve_none(pac):
         pytest.skip("a aba Sistema não tem mais botão sem motor — apague esta régua")
     for nome in sem_motor:
         assert pac.gesto_da_pagina(a09_sistema.PAGINA, nome) is None
+
+
+CONFERIDOR = RAIZ.parents[1] / "scripts" / "check_o_arquivo_citado_existe.py"
+
+
+def test_a_fonte_externa_citada_sem_credito_no_notice_e_acusada():
+    molde = importlib.util.spec_from_file_location("check_o_arquivo_citado_existe", CONFERIDOR)
+    conferidor = importlib.util.module_from_spec(molde)
+    molde.loader.exec_module(conferidor)
+    textos = {
+        "docs/protocol/som.md": "O som é o de `https://github.com/fulana/som-do-controle/blob/main/a.c`.\n",
+        "src/pacote/servico.py": 'F = "beltrano/gatilho@0a1b2c3 a.c:12"\nG = "https://gist.github.com/ciclana/ab12"\n'
+                                 'W = "https://controles.fandom.com/wiki/X"\nC = "https://github.com/Hefesto-Team/x"\n',
+    }
+    creditos = "https://github.com/fulana/som-do-controle\nBeltrano/Gatilho\nciclana/ab12\ncontroles.fandom.com/wiki\n"
+    assert conferidor.fontes_sem_credito(textos, creditos) == []
+    assert conferidor.fontes_sem_credito(textos, "fulana/som-do-controle-2\n") == [
+        f"{onde}: a fonte {fonte} não está nos créditos do NOTICE" for onde, fonte in (
+            ("docs/protocol/som.md:1", "fulana/som-do-controle"), ("src/pacote/servico.py:1", "beltrano/gatilho"),
+            ("src/pacote/servico.py:2", "ciclana/ab12"), ("src/pacote/servico.py:3", "controles.fandom.com"),
+        )]
+
+
+def test_o_notice_credita_toda_fonte_que_o_codigo_e_o_protocolo_citam():
+    saida = subprocess.run([sys.executable, str(CONFERIDOR)], capture_output=True, text=True, check=False)
+    assert "não está nos créditos do NOTICE" not in saida.stdout, saida.stdout[-2000:]
+    assert saida.returncode == 0, (saida.stdout + saida.stderr)[-2000:]
