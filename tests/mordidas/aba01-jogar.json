@@ -143,8 +143,8 @@
     {
       "o_que": "o apagado da espera volta ao grayscale(), que prende a memória da placa",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
-      "de": "filter:url(#cinza-da-espera);pointer-events:none;\n",
-      "para": "filter:grayscale(1);pointer-events:none;\n",
+      "de": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{opacity:.38;filter:url(#cinza-da-espera);pointer-events:none;\n",
+      "para": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{opacity:.38;filter:grayscale(1);pointer-events:none;\n",
       "antigos": []
     }
   ],
