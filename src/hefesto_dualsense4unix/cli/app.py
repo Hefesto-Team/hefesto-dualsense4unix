@@ -46,7 +46,7 @@ _configurar_o_diario_do_terminal(sys.argv)
 
 app = typer.Typer(
     name="hefesto-dualsense4unix",
-    help="Gerenciador DualSense para Linux.",
+    help="Gerenciador para controles DualSense no Linux.",
     add_completion=True,
     no_args_is_help=True,
 )

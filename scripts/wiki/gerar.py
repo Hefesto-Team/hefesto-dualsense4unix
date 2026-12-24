@@ -383,6 +383,11 @@ def _de_onde(raiz: Path) -> str:
     return ", ".join(p for p in partes if p)
 
 
+def aviso_das_marcas(raiz: Path) -> str:
+    achado = re.search(r"^## Marcas\n\n(.+?)(?:\n\n|\Z)", (raiz / LEIAME).read_text(encoding="utf-8"), re.M | re.S)
+    return " ".join(achado.group(1).split()) if achado else ""
+
+
 def _entradas(wiki: Wiki, publicados: dict[str, str], vira: set[str]) -> list[str]:
     nomes = ((rotulo, publicados.get(alvo, alvo)) for rotulo, alvo in ENTRADAS)
     return [f"- [{rotulo}]({nome})" for rotulo, nome in nomes if nome in wiki.paginas or nome in vira]
@@ -394,7 +399,7 @@ def _inicio(raiz: Path, wiki: Wiki, publicados: dict[str, str], vira: set[str]) 
     for rotulo, caminho, comando in ALEM:
         if (raiz / caminho).is_file():
             itens.append(f"- [{rotulo}]({url_do(caminho)})" + (f": `{comando}`" if comando else ""))
-    corpo = [f"# {titulo}", "", _descricao(raiz), "", *itens]
+    corpo = [f"# {titulo}", "", _descricao(raiz), "", *itens, "", aviso_das_marcas(raiz)]
     wiki.paginas["Home"] = Pagina("Home", "Início", LEIAME, _cabeca(LEIAME) + "\n".join(corpo) + _pe(LEIAME))
 
 

@@ -47,12 +47,12 @@ git checkout -B dev "$(git for-each-ref --sort=-v:refname \
 ```
 
 - Não rode com `sudo` na frente: o instalador pede a senha uma vez.
-- `./install.sh --dry-run` mostra o plano sem mudar nada.
+- Vem sem garantia e mexe no kernel, no som e no `sudo`: `./install.sh --dry-run` mostra o plano, `./uninstall.sh` desfaz.
 - Os pacotes prontos (`.deb`, Flatpak e AppImage) saem em cada
   [versão publicada](https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases).
 
 O que o instalador muda no sistema, as atualizações e como desinstalar estão no
-[guia de instalação](docs/usage/instalacao.md).
+[guia de instalação](docs/usage/instalacao.md); o que ele lê e guarda, em [Privacidade](docs/usage/privacidade.md).
 
 ## Usar
 
@@ -74,12 +74,6 @@ de tema, e a que você remover não volta.
 | --- | --- |
 | [hefesto-mod-imersao](https://github.com/Hefesto-Team/hefesto-mod-imersao) | o controle reage ao jogo com som, vibração, luz e gatilhos |
 | [hefesto-mod-tema](https://github.com/Hefesto-Team/hefesto-mod-tema) | o Gerenciador de tema da janela |
-| [hefesto-mod-lutris](https://github.com/Hefesto-Team/hefesto-mod-lutris) | o Lutris e os jogos dele |
-| [hefesto-mod-retroarch](https://github.com/Hefesto-Team/hefesto-mod-retroarch) | o RetroArch e os jogos dele |
-| [hefesto-mod-dolphin](https://github.com/Hefesto-Team/hefesto-mod-dolphin) | o Dolphin (GameCube e Wii) |
-| [hefesto-mod-mgba](https://github.com/Hefesto-Team/hefesto-mod-mgba) | o mGBA (Game Boy Advance) |
-| [hefesto-mod-azahar](https://github.com/Hefesto-Team/hefesto-mod-azahar) | o Azahar (Nintendo 3DS) |
-| [hefesto-mod-kytyps5](https://github.com/Hefesto-Team/hefesto-mod-kytyps5) | o KytyPS5 (PlayStation 5) |
 
 Emulador é para o jogo que você comprou e copiou do seu console.
 
@@ -110,7 +104,9 @@ O que vale para toda mudança, em ordem; o porquê está em [As dez regras do He
 ## Contribuir
 
 Issues são bem-vindas, com a saída de `hefesto-dualsense4unix doctor --para-colar`. Para mexer no código, abra uma
-issue antes e leia o [guia de contribuição](.github/CONTRIBUTING.md#onde-está-cada-coisa), em português do Brasil. Se o Hefesto te ajuda, considere apoiar pelo [Patreon](https://www.patreon.com/Hefesto_Team).
+issue antes e leia o [guia de contribuição](.github/CONTRIBUTING.md#onde-está-cada-coisa), em português do Brasil.
+
+Se o Hefesto te ajuda, considere apoiar pelo [Patreon](https://www.patreon.com/Hefesto_Team): é doação, sem contrapartida.
 
 ## Quem faz
 
@@ -132,3 +128,8 @@ A lista completa está no [NOTICE](NOTICE).
 
 GPL-3.0-or-later; os módulos de kernel em `assets/dkms/` seguem a licença do Linux, e as versões até a 0.9.5.1 saíram
 sob MIT. Detalhes em [LICENSE](LICENSE) e [NOTICE](NOTICE).
+
+## Marcas
+
+O Hefesto é um projeto independente. DualSense, PlayStation, Xbox, Nintendo Switch e Steam são marcas de Sony,
+Microsoft, Nintendo e Valve, que não patrocinam, aprovam nem mantêm este projeto.

@@ -10,7 +10,7 @@
   </replaces>
 
   <name>Hefesto - DualSense4Unix</name>
-  <summary>Gerenciador DualSense para Linux</summary>
+  <summary>Gerenciador para controles DualSense no Linux</summary>
 
   <!-- Metadados de lançamento -->
   <launchable type="desktop-id">io.github.hefesto_team.hefesto_dualsense4unix.desktop</launchable>
@@ -162,6 +162,9 @@
       <li>Perfis por jogo, que entram sozinhos quando o jogo abre</li>
       <li>Janela com nove abas, ícone na bandeja, interface de terminal e linha de comando</li>
     </ul>
+    <p>O Hefesto é um projeto independente. DualSense, PlayStation, Xbox, Nintendo Switch e Steam
+       são marcas de Sony, Microsoft, Nintendo e Valve, que não patrocinam, aprovam nem mantêm este
+       projeto.</p>
     <!-- Descrição EN (para lojas internacionais) -->
     <p xml:lang="en">Hefesto - DualSense4Unix makes the PS5 DualSense controller work in full on Linux:
        adaptive triggers, lightbar, rumble, gyroscope, touchpad, microphone and speaker, over USB or
@@ -176,6 +179,9 @@
       <li xml:lang="en">Per-game profiles that switch on when the game opens</li>
       <li xml:lang="en">Nine-tab window, tray icon, terminal interface and command line</li>
     </ul>
+    <p xml:lang="en">Hefesto is an independent project. DualSense, PlayStation, Xbox, Nintendo
+       Switch and Steam are trademarks of Sony, Microsoft, Nintendo and Valve, which do not sponsor,
+       endorse or maintain this project.</p>
   </description>
 
   <!-- Categoria AppStream -->
@@ -220,7 +226,7 @@
   <metadata_license>CC0-1.0</metadata_license>
 
   <!-- Desenvolvedor -->
-  <developer_name>Andre B. Farias</developer_name>
+  <developer_name>Vitória Maria, André Farias, Johnathan e João V. Farias</developer_name>
 
   <!-- Classificação de conteúdo OARS (nenhum conteúdo sensível) -->
   <content_rating type="oars-1.1">

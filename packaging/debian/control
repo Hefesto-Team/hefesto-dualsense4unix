@@ -16,7 +16,7 @@ Recommends: ydotool | wlrctl, passt, xdg-dbus-proxy, dkms, pulseaudio-utils, wvk
             alsa-ucm-conf, libspa-0.2-modules
 Maintainer: Hefesto DualSense4Unix Project <hefesto-dualsense4unix@users.noreply.github.com>
 Homepage: https://github.com/Hefesto-Team/hefesto-dualsense4unix
-Description: Gerenciador DualSense para Linux
+Description: Gerenciador para controles DualSense no Linux
  Hefesto - DualSense4Unix e um daemon user-level que habilita os gatilhos
  adaptativos do DualSense (Sony) em Linux, com suporte a perfis automaticos
  por janela ativa, lightbar RGB, rumble, emulacao Xbox 360 via uinput,

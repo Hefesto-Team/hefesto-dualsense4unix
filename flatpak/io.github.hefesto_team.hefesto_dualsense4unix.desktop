@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Hefesto - DualSense4Unix
-Comment=Gerenciador DualSense para Linux
+Comment=Gerenciador para controles DualSense no Linux
 Exec=hefesto-dualsense4unix-gui
 Icon=io.github.hefesto_team.hefesto_dualsense4unix
 Terminal=false

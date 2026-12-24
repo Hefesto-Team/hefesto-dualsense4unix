@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Hefesto
-GenericName=DualSense Controller
-Comment=Gerenciador DualSense para Linux
+GenericName=Gerenciador para controles DualSense
+Comment=Gerenciador para controles DualSense no Linux
 Exec=env HEFESTO_NA_TELA=1 @RAIZ@/run.sh --gui
 Icon=hefesto-dualsense4unix
 Categories=Settings;HardwareSettings;

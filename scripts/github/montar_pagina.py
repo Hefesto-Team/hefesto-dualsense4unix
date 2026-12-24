@@ -39,6 +39,7 @@ ICONE = "assets/appimage/Hefesto-Dualsense4Unix.png"
 SEM_PAGINA = {"_Sidebar", "_Footer"}
 NO_INDICE = "Leia-me"
 INICIO_DA_WIKI = "Home"
+PRIVACIDADE = "Usar-privacidade"
 NOME_CURTO = "Hefesto"
 TETO_DO_TITULO = 70
 TITULO_NA_BUSCA = {
@@ -133,7 +134,8 @@ footer {{ border-top: 1px solid var(--borda); color: var(--suave); text-align: c
 <main>
 """
 PE = """</main>
-<footer>Quer ajudar? Veja <a href="{repo}/blob/main/.github/CONTRIBUTING.md">como contribuir</a>.</footer>
+<footer>{aviso}
+<p>Quer ajudar? Veja <a href="{repo}/blob/main/.github/CONTRIBUTING.md">como contribuir</a>.{privacidade}</p></footer>
 </body>
 </html>
 """
@@ -244,7 +246,8 @@ def secao_de_apoio(formas: list[Apoio]) -> str:
             qrs.append(f'<p><label>Código copia e cola do PIX<br><textarea readonly rows="3">'
                        f"{e(f.codigo)}</textarea></label></p>")
     return ('<section id="apoie">\n<h2>Apoie o Hefesto</h2>\n'
-            "<p>O Hefesto é livre. Se ele te ajuda, você pode apoiar o trabalho por qualquer um destes caminhos:</p>\n"
+            "<p>O Hefesto é livre. Se ele te ajuda, você pode apoiar por um destes caminhos. É doação, sem "
+            "contrapartida.</p>\n"
             "<ul>\n" + "\n".join(itens) + "\n</ul>\n" + "\n".join(qrs) + "\n</section>\n")
 
 
@@ -411,6 +414,12 @@ def _cabeca(*, titulo: str, descricao: str, site: str, caminho: str, base: str, 
                          google=google, dados=dados)
 
 
+def _pe(raiz: Path, wiki: dict[str, str], base: str, com_aviso: bool) -> str:
+    aviso = html.escape(_gerar().aviso_das_marcas(raiz)) if com_aviso else ""
+    privacidade = f' <a href="{base}{caminho_da_pagina(PRIVACIDADE)}">Privacidade</a>.' if PRIVACIDADE in wiki else ""
+    return PE.format(repo=REPO, aviso=f"\n<p>{aviso}</p>" if aviso else "", privacidade=privacidade)
+
+
 def _descricao(raiz: Path, corpo: str, titulo: str) -> str:
     primeira_frase = _gerar().primeira_frase
 
@@ -530,7 +539,7 @@ def montar(raiz: Path, saida: Path, google: str = "", wiki_pronta: Path | None =
     (saida / "index.html").write_text(
         _cabeca(titulo=titulo_na_busca(NO_INDICE, titulo, titulo), descricao=descricao, site=site, caminho="", base="",
                 apoiar=apoiar, google=verificacao, dados=_json_ld(dados_do_programa(raiz, site)))
-        + corpo + secao_de_apoio(formas) + PE.format(repo=REPO), encoding="utf-8")
+        + corpo + secao_de_apoio(formas) + _pe(raiz, wiki, "", False), encoding="utf-8")
     caminhos = [""]
     titulo_do = _gerar().titulo_do
 
@@ -544,7 +553,7 @@ def montar(raiz: Path, saida: Path, google: str = "", wiki_pronta: Path | None =
             _cabeca(titulo=titulo_na_busca(nome, nome_da_pagina, titulo),
                     descricao=_descricao(raiz, texto, nome_da_pagina), site=site, caminho=caminho_da_pagina(nome),
                     base="../../", apoiar="", dados=_json_ld(dados_da_trilha(site, nome, nome_da_pagina)))
-            + _trocar_links(md.render(texto), da_wiki) + PE.format(repo=REPO), encoding="utf-8")
+            + _trocar_links(md.render(texto), da_wiki) + _pe(raiz, wiki, "../../", nome != INICIO_DA_WIKI), encoding="utf-8")
         caminhos.append(caminho_da_pagina(nome))
     redirecionar_o_que_mudou(saida, site, wiki, titulo)
     (saida / "sitemap.xml").write_text(mapa_do_site(site, caminhos, _data_do_commit(raiz)), encoding="utf-8")
