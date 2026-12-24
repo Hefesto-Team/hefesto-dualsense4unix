@@ -59,6 +59,27 @@
       "de": "re.sub(r\"^[^:]*: \", \"\", \" \".join(item.split()))",
       "para": "\" \".join(item.split()).partition(\": \")[2]",
       "antigos": []
+    },
+    {
+      "o_que": "sem o conftest, o teste não grava no lar de verdade nem fala com o serviço",
+      "arquivo": "tests/__init__.py",
+      "de": "\n_armar_no_import()\n",
+      "para": "\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o lar de mentira que não se monta para a sessão antes do primeiro teste",
+      "arquivo": "tests/conftest.py",
+      "de": "        pytest.exit(f\"o lar de mentira da sessão não se montou em {raiz} ({erro.strerror or erro}): \"\n                    \"nenhum teste roda no lar de verdade\", returncode=pytest.ExitCode.USAGE_ERROR)\n",
+      "para": "        return\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o filho que nasce com o ambiente à mão, sem o lar, recebe o do caso",
+      "arquivo": "tests/conftest.py",
+      "de": "        _dar_ao_filho_o_lar_da_sessao(amarrado.arguments)\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []

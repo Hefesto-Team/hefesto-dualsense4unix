@@ -61,6 +61,18 @@ def _desviar_a_placa(argumentos: dict[str, Any]) -> None:
     argumentos["env"] = {**base, PLACA_ACORDADA_ENV: PLACA_ACORDADA_DESVIADA}
 
 
+from tests import (
+    DIRS_DO_PRODUTO,
+    GUARDA_PORTAO,
+    GUARDAS,
+    NOME_DO_PRODUTO,
+    VARS_DO_XDG,
+    GuardaDoReal,
+    armar_a_guarda,
+    as_duas_formas,
+    pastas_do_produto,
+)
+
 import hefesto_dualsense4unix.integrations.uinput_keyboard  # noqa: F401
 from hefesto_dualsense4unix.interface import gerar
 from hefesto_dualsense4unix.utils.tela_de_mentira import (
@@ -879,22 +891,7 @@ _LAR_ENV_ANTES: dict[str, str | None] = {}
 
 _LAR_ENV_DEPOIS: dict[str, str] = {}
 
-_VARS_DO_LAR: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("HOME", ()),
-    ("XDG_CONFIG_HOME", (".config",)),
-    ("XDG_DATA_HOME", (".local", "share")),
-    ("XDG_CACHE_HOME", (".cache",)),
-    ("XDG_STATE_HOME", (".local", "state")),
-)
-
-_NOME_DO_PRODUTO = "hefesto-dualsense4unix"
-
-_DIRS_DO_PRODUTO: tuple[tuple[str, ...], ...] = (
-    (".config", _NOME_DO_PRODUTO),
-    (".local", "share", _NOME_DO_PRODUTO),
-    (".local", "state", _NOME_DO_PRODUTO),
-    (".cache", _NOME_DO_PRODUTO),
-)
+_VARS_DO_LAR: tuple[tuple[str, tuple[str, ...]], ...] = (("HOME", ()), *VARS_DO_XDG)
 
 _SESSAO_DO_LAR: list[int] = []
 
@@ -936,21 +933,21 @@ def _orfaos_por_pid(raiz: Path, prefixo: str) -> list[Path]:
 
 
 def _folhas_do_produto(real: Path) -> tuple[tuple[str, ...], ...]:
-    folhas = dict.fromkeys(_DIRS_DO_PRODUTO)
+    folhas = dict.fromkeys(DIRS_DO_PRODUTO)
     for var, _padrao in _VARS_DO_LAR[1:]:
         bruto = (os.environ.get(var) or "").strip()
         if not bruto or not os.path.isabs(bruto):
             continue
         atual = Path(bruto)
         if atual.is_relative_to(real):
-            folhas[(*atual.relative_to(real).parts, _NOME_DO_PRODUTO)] = None
+            folhas[(*atual.relative_to(real).parts, NOME_DO_PRODUTO)] = None
     return tuple(folhas)
 
 
 def _espelhar_o_lar(
     real: Path,
     destino: Path,
-    folhas: tuple[tuple[str, ...], ...] = _DIRS_DO_PRODUTO,
+    folhas: tuple[tuple[str, ...], ...] = DIRS_DO_PRODUTO,
     prefixo: tuple[str, ...] = (),
 ) -> None:
     ramos = {folha[:n] for folha in folhas for n in range(1, len(folha))}
@@ -987,12 +984,12 @@ def _destino_no_duble(var: str, padrao: tuple[str, ...], duble: Path) -> str:
         proprio.mkdir(mode=0o700, parents=True, exist_ok=True)
         with contextlib.suppress(OSError):
             for entrada in sorted(atual.iterdir()):
-                if entrada.name == _NOME_DO_PRODUTO:
+                if entrada.name == NOME_DO_PRODUTO:
                     continue
                 with contextlib.suppress(OSError):
                     (proprio / entrada.name).symlink_to(entrada)
         with contextlib.suppress(OSError):
-            (proprio / _NOME_DO_PRODUTO).mkdir(mode=0o700, exist_ok=True)
+            (proprio / NOME_DO_PRODUTO).mkdir(mode=0o700, exist_ok=True)
     return str(proprio)
 
 
@@ -1014,16 +1011,17 @@ def _armar_lar_de_sessao(session: Any) -> None:
     shutil.rmtree(destino, ignore_errors=True)
     try:
         _espelhar_o_lar(lar_real(), destino, _folhas_do_produto(lar_real()))
-    except OSError:  # pragma: no cover
+        depois = {var: _destino_no_duble(var, padrao, destino) for var, padrao in _VARS_DO_LAR}
+        depois["XDG_RUNTIME_DIR"] = str(_espelhar_o_runtime(_raiz_do_runtime() / "s"))
+    except OSError as erro:
         shutil.rmtree(destino, ignore_errors=True)
-        return
+        _varrer_berco(session, 0)
+        pytest.exit(f"o lar de mentira da sessão não se montou em {raiz} ({erro.strerror or erro}): "
+                    "nenhum teste roda no lar de verdade", returncode=pytest.ExitCode.USAGE_ERROR)
     _LAR_DE_SESSAO.append(destino)
     _SESSAO_DO_LAR.append(id(session))
-    for var, padrao in _VARS_DO_LAR:
-        _LAR_ENV_ANTES[var] = os.environ.get(var)
-        _LAR_ENV_DEPOIS[var] = _destino_no_duble(var, padrao, destino)
-    _LAR_ENV_ANTES["XDG_RUNTIME_DIR"] = os.environ.get("XDG_RUNTIME_DIR")
-    _LAR_ENV_DEPOIS["XDG_RUNTIME_DIR"] = str(_espelhar_o_runtime(_raiz_do_runtime() / "s"))
+    _LAR_ENV_ANTES.update({var: os.environ.get(var) for var in depois})
+    _LAR_ENV_DEPOIS.update(depois)
     _aplicar_o_lar_de_sessao()
     atexit.register(_fechar_o_lar_de_sessao)
 
@@ -1131,84 +1129,6 @@ def _fechar_o_runtime() -> None:
         _apagar_a_raiz_curta(raiz)
 
 
-_GUARDA_DESLIGADA_ENV = "HEFESTO_SEM_GUARDA_DO_REAL"
-
-_GUARDA_PORTAO = "CANARIO-FS-01 PORTÃO"
-
-_FLAGS_DE_ESCRITA = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
-
-_ESCRITAS_PELO_PRIMEIRO = frozenset({
-    "os.mkdir", "os.rmdir", "os.remove", "os.truncate", "os.utime", "os.chmod", "os.chown",
-    "shutil.rmtree",
-})
-
-_ESCRITAS_PELO_SEGUNDO = frozenset({"os.symlink", "os.link"})
-
-
-def _as_duas_formas(caminhos: Iterable[str]) -> tuple[str, ...]:
-    formas: dict[str, None] = {}
-    for caminho in caminhos:
-        formas[os.path.normpath(caminho)] = None
-        formas[os.path.realpath(caminho)] = None
-    return tuple(formas)
-
-
-class GuardaDoReal:
-    def __init__(self, pastas: list[Path], prefixos: list[str]) -> None:
-        self.pastas = _as_duas_formas(str(p) for p in pastas)
-        self.prefixos = _as_duas_formas(prefixos)
-        self.recusas: list[str] = []
-
-    def protege(self, caminho: str) -> bool:
-        return any(self._cobre(forma) for forma in (caminho, os.path.realpath(caminho)))
-
-    def _cobre(self, caminho: str) -> bool:
-        if any(caminho == p or caminho.startswith(p + os.sep) for p in self.pastas):
-            return True
-        return any(caminho.startswith(p) for p in self.prefixos)
-
-    @staticmethod
-    def _caminho(alvo: Any) -> str | None:
-        if isinstance(alvo, (str, bytes, os.PathLike)):
-            texto = os.fsdecode(os.fspath(alvo))
-        else:
-            return None
-        if "hefesto" not in texto or texto.startswith("\0"):
-            return None
-        if not os.path.isabs(texto):
-            try:
-                texto = os.path.join(os.getcwd(), texto)
-            except OSError:
-                return None
-        return os.path.normpath(texto)
-
-    def __call__(self, evento: str, args: tuple[Any, ...]) -> None:
-        if evento == "open":
-            if len(args) < 3 or not isinstance(args[2], int) or not args[2] & _FLAGS_DE_ESCRITA:
-                return
-            alvos = args[:1]
-        elif evento in ("socket.connect", "socket.bind"):
-            alvos = args[1:2]
-        elif evento == "os.rename":
-            alvos = args[:2]
-        elif evento in _ESCRITAS_PELO_SEGUNDO:
-            alvos = args[1:2]
-        elif evento in _ESCRITAS_PELO_PRIMEIRO:
-            alvos = args[:1]
-        else:
-            return
-        for alvo in alvos:
-            caminho = self._caminho(alvo)
-            if caminho is None or not self.protege(caminho):
-                continue
-            caso = os.environ.get("PYTEST_CURRENT_TEST", "fora de um caso")
-            self.recusas.append(f"{evento} {caminho} ({caso})")
-            if evento == "socket.connect":
-                recusa = "a suíte não fala com o serviço real"
-                raise ConnectionRefusedError(errno.ECONNREFUSED, recusa, caminho)
-            raise PermissionError(errno.EACCES, "a suíte não escreve no lar real", caminho)
-
-
 TETO_DO_SOCKET = 107
 
 TMPDIR_DO_PIOR_ARRANJO = 20
@@ -1256,41 +1176,18 @@ class GuardaDoSocketCurto:
                       caminho)
 
 
-_GUARDAS: list[Callable[[str, tuple[Any, ...]], None]] = []
-
 _GUARDA_DO_SOCKET: list[GuardaDoSocketCurto] = []
 
 _GUARDA_DA_SESSAO: list[GuardaDoReal] = []
 
-_AUDITORIA_ARMADA: list[bool] = []
-
-
-def _auditar(evento: str, args: tuple[Any, ...]) -> None:
-    for guarda in _GUARDAS:
-        guarda(evento, args)
-
-
-def _pastas_reais_do_produto() -> list[Path]:
-    pastas = {lar_real().joinpath(*folha) for folha in _DIRS_DO_PRODUTO}
-    for var, _padrao in _VARS_DO_LAR[1:]:
-        bruto = (os.environ.get(var) or "").strip()
-        if bruto:
-            pastas.add(Path(bruto) / _NOME_DO_PRODUTO)
-    return sorted(pastas)
-
 
 def _armar_a_guarda_do_real() -> None:
-    if not _AUDITORIA_ARMADA:
-        sys.addaudithook(_auditar)
-        _AUDITORIA_ARMADA.append(True)
     if not _GUARDA_DO_SOCKET:
         _GUARDA_DO_SOCKET.append(GuardaDoSocketCurto())
-        _GUARDAS.append(_GUARDA_DO_SOCKET[0])
-    if _GUARDA_DA_SESSAO or os.environ.get(_GUARDA_DESLIGADA_ENV) == "1":
-        return
-    guarda = GuardaDoReal(_pastas_reais_do_produto(), [str(runtime_real() / "hefesto")])
-    _GUARDA_DA_SESSAO.append(guarda)
-    _GUARDAS.append(guarda)
+        GUARDAS.append(_GUARDA_DO_SOCKET[0])
+    if not _GUARDA_DA_SESSAO:
+        pastas = [str(p) for p in pastas_do_produto(str(lar_real()), os.environ)]
+        _GUARDA_DA_SESSAO.extend(armar_a_guarda(pastas, [str(runtime_real() / "hefesto")]))
 
 
 def _guarda_no_fim_da_sessao(session: Any) -> None:
@@ -1301,7 +1198,7 @@ def _guarda_no_fim_da_sessao(session: Any) -> None:
     restam = len(recusas) - len(mostrados)
     _escrever_no_terminal(session, [
         "",
-        f"{_GUARDA_PORTAO}: a suíte tentou alcançar o serviço ou o lar real de quem a roda, "
+        f"{GUARDA_PORTAO}: a suíte tentou alcançar o serviço ou o lar real de quem a roda, "
         f"e a guarda recusou ({len(recusas)}):",
         *[f"  - {r}" for r in mostrados],
         *([f"  ... e mais {restam}"] if restam > 0 else []),
@@ -1342,7 +1239,7 @@ _INTERFACE_LOG_INICIO: list[tuple[Path, int]] = []
 def _interface_log_real() -> Path:
     bruto = (os.environ.get("XDG_STATE_HOME") or "").strip()
     base = Path(bruto) if bruto else lar_real() / ".local" / "state"
-    return base / _NOME_DO_PRODUTO / "interface.log"
+    return base / NOME_DO_PRODUTO / "interface.log"
 
 
 def _marcar_o_diario_da_janela() -> None:
@@ -1632,7 +1529,7 @@ def _sessionfinish_das_guardas(session: Any) -> None:
     _avisar_dos_gestos(session, [*do_gesto, *cobertos], gestos_das_extensoes)
     if not deltas:
         return
-    config = str(Path(os.path.expanduser("~")) / ".config" / _NOME_DO_PRODUTO)
+    config = str(Path(os.path.expanduser("~")) / ".config" / NOME_DO_PRODUTO)
     no_config = [
         d for d in deltas
         if (resto := d.split(None, 1)[-1]) == config
@@ -1658,7 +1555,7 @@ def _sessionfinish_das_guardas(session: Any) -> None:
         "CANARIO-FS-01: a suíte ESCREVEU nos diretórios reais da usuária "
         f"({len(deltas)} mudança(s)):",
         *([
-            f"{_GUARDA_PORTAO}: escrita no ~/.config do produto sem gesto da janela de verdade "
+            f"{GUARDA_PORTAO}: escrita no ~/.config do produto sem gesto da janela de verdade "
             "no intervalo"
         ] if any(d in no_config for d in deltas) else []),
         *[f"  - {d}" for d in deltas],
@@ -3593,6 +3490,7 @@ def _instalar_popen_da_sessao() -> None:
         except TypeError:
             return _POPEN_INIT_REAL[0](self, *args, **kwargs)
         _desviar_a_placa(amarrado.arguments)
+        _dar_ao_filho_o_lar_da_sessao(amarrado.arguments)
         filho = _anotar_o_filho_que_alcanca_o_lar_real(amarrado.arguments)
         if som is not None:
             _desviar_para_o_duble(amarrado.arguments, som)
@@ -3928,7 +3826,7 @@ def _nenhum_jogo_da_maquina_na_pergunta_do_jogo_aberto(
 
 _ESCRITA_DO_SERVICO = "escrita_do_servico"
 
-_UNIDADE_DO_SERVICO = f"{_NOME_DO_PRODUTO}.service"
+_UNIDADE_DO_SERVICO = f"{NOME_DO_PRODUTO}.service"
 
 
 def caminhos_da_escrita_do_servico(texto: str) -> frozenset[str]:
@@ -3989,12 +3887,12 @@ def o_servico_falou_desde(desde: str) -> bool:
     return saida.returncode == 0 and bool(saida.stdout.strip())
 
 
-_ENTRADAS_DO_SERVICO = (_NOME_DO_PRODUTO, f"{_NOME_DO_PRODUTO}-gui", "abrir_interface.py")
+_ENTRADAS_DO_SERVICO = (NOME_DO_PRODUTO, f"{NOME_DO_PRODUTO}-gui", "abrir_interface.py")
 
 _FILHOS_DA_INTERFACE = ("WebKitNetworkProcess", "WebKitWebProcess", "WebKitGPUProcess")
 
 _O_QUE_SO_A_INTERFACE_VIVA_GRAVA = tuple(
-    (".local", "share", _NOME_DO_PRODUTO, nome)
+    (".local", "share", NOME_DO_PRODUTO, nome)
     for nome in ("resourcemonitorthrottler", "hsts-storage.sqlite", "mediakeys", "storage")
 )
 
@@ -4092,6 +3990,16 @@ class FilhoComOLarReal:
 _FILHOS_COM_O_LAR_REAL: list[FilhoComOLarReal] = []
 
 
+def _dar_ao_filho_o_lar_da_sessao(argumentos: dict[str, Any]) -> None:
+    env = argumentos.get("env")
+    if not _LAR_DE_SESSAO or _FIM_DA_SESSAO or not hasattr(env, "get"):
+        return
+    faltam = {var: os.environ[var] for var in ("HOME", "XDG_RUNTIME_DIR")
+              if not env.get(var) and os.environ.get(var)}
+    if faltam:
+        argumentos["env"] = {**env, **faltam}
+
+
 def _anotar_o_filho_que_alcanca_o_lar_real(argumentos: dict[str, Any]) -> FilhoComOLarReal | None:
     if not _GUARDA_DA_SESSAO or _FIM_DA_SESSAO:
         return None
@@ -4099,13 +4007,8 @@ def _anotar_o_filho_que_alcanca_o_lar_real(argumentos: dict[str, Any]) -> FilhoC
     base = os.environ if env is None else env
     if not hasattr(base, "get"):
         return None
-    home = base.get("HOME") or str(lar_real())
-    pastas = {os.path.join(home, *folha) for folha in _DIRS_DO_PRODUTO}
-    for var, _padrao in _VARS_DO_LAR[1:]:
-        bruto = (base.get(var) or "").strip()
-        if bruto:
-            pastas.add(os.path.join(bruto, _NOME_DO_PRODUTO))
-    if not set(_as_duas_formas(pastas)) & set(_GUARDA_DA_SESSAO[0].pastas):
+    pastas = pastas_do_produto(base.get("HOME") or str(lar_real()), base)
+    if not set(as_duas_formas(pastas)) & set(_GUARDA_DA_SESSAO[0].pastas):
         return None
     filho = FilhoComOLarReal(str(argumentos.get("args")), time.time_ns())
     _FILHOS_COM_O_LAR_REAL.append(filho)

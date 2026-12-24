@@ -702,7 +702,7 @@ FILHOS_COM_O_LAR_REAL_ATE_O_FIM = (
     "import subprocess, time\n\n\ndef test_filhos():\n"
     "    fim = time.time() + 1.5\n"
     "    while time.time() < fim:\n"
-    "        subprocess.run(['/bin/true'], env={'PATH': '/usr/bin:/bin'}, check=True)\n"
+    "        subprocess.run(['/bin/true'], env={'HOME': LAR}, check=True)\n"
     "        time.sleep(0.05)\n"
 )
 

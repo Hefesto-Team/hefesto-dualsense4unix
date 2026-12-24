@@ -2,11 +2,19 @@ from __future__ import annotations
 
 import importlib.util
 import re
+
+
+import os
+import re
+import socket
 import subprocess
 from pathlib import Path
 import pathlib
 import sys
 import pytest
+
+from hefesto_dualsense4unix.utils import maquina
+from hefesto_dualsense4unix.utils.xdg_paths import ipc_socket_path
 
 
 RAIZ = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
@@ -318,3 +326,56 @@ def test_o_notice_credita_toda_fonte_que_o_codigo_e_o_protocolo_citam():
     saida = subprocess.run([sys.executable, str(CONFERIDOR)], capture_output=True, text=True, check=False)
     assert "NOTICE" not in saida.stdout, saida.stdout[-2000:]
     assert saida.returncode == 0, (saida.stdout + saida.stderr)[-2000:]
+
+
+SEM_O_LAR = (
+    "import sys, pytest, tests.conftest as c\n"
+    "def cheio(*_a): raise OSError(28, 'disco cheio')\n"
+    "c._espelhar_o_lar = cheio\n"
+    "sys.exit(pytest.main(sys.argv[1:]))\n"
+)
+
+
+def test_a_sonda_grava_e_fala_so_no_lar_do_caso():
+    with socket.socket(socket.AF_UNIX) as fio, pytest.raises(OSError):
+        fio.connect(str(ipc_socket_path()))
+    assert maquina.gravar_o_nome_do_controle(UNIQ, "Régua")
+
+
+def _a_sonda_no_lar_de_verdade(tmp_path, monkeypatch, *comando):
+    lar, run = tmp_path / "lar", tmp_path / "run"
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(run))
+    porta = ipc_socket_path()
+    porta.parent.mkdir(parents=True, exist_ok=True)
+    lar.mkdir()
+    ambiente = {n: v for n, v in os.environ.items() if not re.match(r"XDG_\w+_HOME$|PYTEST_|HEFESTO_SEM_", n)}
+    with socket.socket(socket.AF_UNIX) as servico:
+        servico.bind(str(porta))
+        servico.listen()
+        servico.setblocking(False)
+        feito = subprocess.run(
+            [sys.executable, *comando, "-q", "-p", "no:cacheprovider",
+             "tests/unit/test_portao_fronteiras.py::test_a_sonda_grava_e_fala_so_no_lar_do_caso"],
+            cwd=RAIZ_botoes, env={**ambiente, "HOME": str(lar)}, capture_output=True, text=True, timeout=240)
+        with pytest.raises(BlockingIOError):
+            servico.accept()
+    assert [p for p in lar.rglob("*") if "hefesto" in p.name] == []
+    return feito
+
+
+def test_sem_o_conftest_o_teste_nao_grava_no_lar_nem_fala_com_o_servico(tmp_path, monkeypatch):
+    feito = _a_sonda_no_lar_de_verdade(tmp_path, monkeypatch, "-m", "pytest", "--noconftest")
+    assert "a suíte não escreve no lar real" in feito.stdout, feito.stdout + feito.stderr
+    assert "1 failed" in feito.stdout
+
+
+def test_o_lar_de_mentira_que_nao_se_monta_para_a_sessao(tmp_path, monkeypatch):
+    feito = _a_sonda_no_lar_de_verdade(tmp_path, monkeypatch, "-c", SEM_O_LAR)
+    assert "nenhum teste roda no lar de verdade" in feito.stdout + feito.stderr
+    assert (feito.returncode, "passed" in feito.stdout) == (pytest.ExitCode.USAGE_ERROR, False)
+
+
+def test_o_filho_que_nasce_sem_o_lar_recebe_o_do_caso():
+    nomes = ("HOME", "XDG_RUNTIME_DIR")
+    feito = subprocess.run(["/usr/bin/env"], env={"PATH": "/usr/bin"}, capture_output=True, text=True, check=True)
+    assert {f"{n}={os.environ[n]}" for n in nomes} <= set(feito.stdout.splitlines())
