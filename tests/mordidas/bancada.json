@@ -309,9 +309,9 @@
    "antigos": []
   },
   {
-   "o_que": "o sinal que chega ao computador da máquina a derruba",
+   "o_que": "a máquina sai quando quem a pediu sai",
    "arquivo": "scripts/bancada/vm.sh",
-   "de": "trap 'exit 143' TERM INT HUP\n",
+   "de": "trap matar_a_maquina EXIT\n",
    "para": "",
    "antigos": []
   },

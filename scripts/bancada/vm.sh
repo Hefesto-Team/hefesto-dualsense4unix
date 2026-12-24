@@ -67,7 +67,6 @@ matar_a_maquina() {
     for p in $(da_maquina); do kill -KILL "$p" 2>/dev/null; done
 }
 trap matar_a_maquina EXIT
-trap 'exit 143' TERM INT HUP
 quem_pediu_saiu() { [ "$(cut -d' ' -f4 "/proc/$$/stat")" = 1 ]; }
 exec 8>"$HOME/.cache/hefesto-bancada/maquina.trava"
 until flock -n 8; do
