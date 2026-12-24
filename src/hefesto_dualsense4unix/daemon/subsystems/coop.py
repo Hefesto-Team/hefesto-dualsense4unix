@@ -132,6 +132,7 @@ class CoopManager:
     _pedido_dos_nos: tuple[bool, str | None] = (False, None)
     _nos_vistos: NosVistos | None = None
     _jogadores_em_falha: frozenset[tuple[str, str]] = frozenset()
+    _recusas_ditas: frozenset[tuple[str, str, str]] = frozenset()
 
     def __init__(self, daemon: DaemonProtocol) -> None:
         self._daemon = daemon
@@ -872,6 +873,12 @@ class CoopManager:
     def _e_externo(self, identity: str) -> bool:
         return bool(getattr(self._players.get(identity), "externo", False))
 
+    def _tentar_de_novo(self, recusa: str, identity: str, no: str) -> None:
+        self._retry_spawn = True
+        if (recusa, identity, no) not in self._recusas_ditas:
+            self._recusas_ditas |= {(recusa, identity, no)}
+            logger.warning(recusa, identity=identity, evdev=no)
+
     def _spawn_player(
         self, identity: str, path: str, *, externo: bool = False, no_p1: bool = False
     ) -> None:
@@ -880,12 +887,13 @@ class CoopManager:
         target = None if identity.startswith("path:") else identity
         reader = EvdevReader(device_path=Path(path), target_uniq=target)
         if not reader.start():
-            logger.debug("coop_player_reader_unavailable", identity=identity, evdev=path)
+            self._tentar_de_novo("coop_player_reader_unavailable", identity, path)
             return
         if not reader.set_grab(True):
-            logger.warning("coop_player_grab_refused", identity=identity, evdev=path)
+            self._tentar_de_novo("coop_player_grab_refused", identity, path)
             reader.stop()
             return
+        self._recusas_ditas = frozenset(r for r in self._recusas_ditas if r[1] != identity)
         player = _SecondaryPlayer(
             identity=identity,
             evdev_path=path,
@@ -2258,8 +2266,7 @@ class CoopManager:
         if no_de_agora is None:
             self._retry_spawn = True
             return True
-        if not self._reabrir_no_lugar(player, no_de_agora):
-            self._retry_spawn = True
+        self._reabrir_no_lugar(player, no_de_agora)
         return True
 
     def _parar_no_lugar(self, player: _SecondaryPlayer) -> None:
@@ -2290,18 +2297,19 @@ class CoopManager:
             **self._numero_e_indice(player),
         )
 
-    def _reabrir_no_lugar(self, player: _SecondaryPlayer, no: str) -> bool:
+    def _reabrir_no_lugar(self, player: _SecondaryPlayer, no: str) -> None:
         from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
         target = None if player.identity.startswith("path:") else player.identity
         reader = EvdevReader(device_path=Path(no), target_uniq=target)
         if not reader.start():
-            logger.debug("coop_player_reader_unavailable", identity=player.identity, evdev=no)
-            return False
+            self._tentar_de_novo("coop_player_reader_unavailable", player.identity, no)
+            return
         if not reader.set_grab(True):
-            logger.warning("coop_player_grab_refused", identity=player.identity, evdev=no)
+            self._tentar_de_novo("coop_player_grab_refused", player.identity, no)
             reader.stop()
-            return False
+            return
+        self._recusas_ditas = frozenset(r for r in self._recusas_ditas if r[1] != player.identity)
         logger.info(
             "coop_player_volta_ao_lugar",
             identity=player.identity,
@@ -2314,7 +2322,6 @@ class CoopManager:
         self._start_player_motion_reader(player)
         self._armar_o_relogio_do_de_fora(player)
         self._broker_hide_player(player)
-        return True
 
     def promover_os_degradados(self) -> list[str]:
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import (

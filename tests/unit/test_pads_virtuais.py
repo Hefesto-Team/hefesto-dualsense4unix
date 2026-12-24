@@ -16369,6 +16369,26 @@ def test_spawn_sem_grab_confirmado_nao_cria_vpad(patched, monkeypatch):
     assert mgr.player_count() == 2
 
 
+@pytest.mark.parametrize("recusa", ["start", "set_grab"])
+def test_o_jogador_recusado_volta_a_ser_tentado_com_a_pasta_quieta(patched, monkeypatch, recusa):
+    from hefesto_dualsense4unix.daemon.subsystems import coop
+
+    ditos: list[str] = []
+    monkeypatch.setattr(coop.logger, "warning", lambda evento, **_k: ditos.append(evento))
+    _set_evdevs(monkeypatch, {MAC_P1_V39: "/dev/input/event5", MAC_P2: "/dev/input/event7"})
+    mgr = CoopManager(_make_daemon_v39())
+    with monkeypatch.context() as recusado:
+        recusado.setattr(_FakeReader, recusa, lambda self, *_a: False)
+        mgr.sync()
+        _watch_quiet(monkeypatch)
+        mgr.sync()
+        assert mgr.player_count() == 1
+    mgr.sync()
+
+    assert mgr.player_count() == 2
+    assert len([e for e in ditos if e.endswith(("_unavailable", "_refused"))]) == 1
+
+
 def test_grab_pendente_registra_jogador_sem_vpad(patched, monkeypatch):
     _FakeReader.grab_result = "pending"
     _set_evdevs(monkeypatch, {MAC_P1_V39: "/dev/input/event5", MAC_P2: "/dev/input/event7"})

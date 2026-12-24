@@ -883,6 +883,20 @@
    "de": "key=lambda k: self._ordem.get(k, math.inf)",
    "para": "key=lambda k: self._ordem.get(k, 0)",
    "antigos": []
+  },
+  {
+   "o_que": "o jogador recusado volta a ser tentado com a pasta quieta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        self._retry_spawn = True\n        if (recusa, identity, no) not in self._recusas_ditas:\n",
+   "para": "        if (recusa, identity, no) not in self._recusas_ditas:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a recusa que se repete sai uma vez só no diário",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        if (recusa, identity, no) not in self._recusas_ditas:\n",
+   "para": "        if True:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
