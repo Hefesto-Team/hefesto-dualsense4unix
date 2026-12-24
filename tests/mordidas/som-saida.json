@@ -133,6 +133,20 @@
    ]
   },
   {
+   "o_que": "a troca da saída padrão se lê na hora, sem a espera da rajada, e o primeiro som não perde o começo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvinte_do_som.py",
+   "de": "            if \"server\" not in pendentes:\n",
+   "para": "            if True:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a rajada de avisos da saída padrão continua numa leitura só",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvinte_do_som.py",
+   "de": "                await aplicar()\n                await asyncio.sleep(RAJADA_S)\n",
+   "para": "                await aplicar()\n",
+   "antigos": []
+  },
+  {
    "o_que": "fora da lista fechada ninguém abre o pactl: a escuta do som vai pela porta do som",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvinte_do_som.py",
    "de": "    proc = await porta_do_som.abrir_a_escuta_do_som()\n",
@@ -574,7 +588,7 @@
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 315000,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce."
+  "valor": 315500,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras)."
  }
 }

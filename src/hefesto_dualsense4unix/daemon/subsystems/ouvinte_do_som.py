@@ -166,9 +166,11 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
                         entrada=agora.entrada)
 
         async def descarregar() -> None:
-            while pendentes:
+            if "server" not in pendentes:
                 await asyncio.sleep(RAJADA_S)
+            while pendentes:
                 await aplicar()
+                await asyncio.sleep(RAJADA_S)
 
         async def insistir() -> None:
             while not retrato.completo():

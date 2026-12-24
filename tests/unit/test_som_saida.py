@@ -4549,6 +4549,24 @@ def test_a_escuta_da_porta_espera_o_recuo_do_pactl(recuo: _RelogioS21, monkeypat
     assert opcoes["stdout"] is asyncio.subprocess.PIPE
 
 
+def test_a_saida_escolhida_se_le_na_hora_e_a_rajada_numa_vez_so(monkeypatch: Any) -> None:
+    lidos: list[Any] = []
+    retrato = rs.RetratoDoSom(ler=lambda _argv: "[]")
+
+    async def _linhas() -> Any:
+        monkeypatch.setattr(retrato, "reler", lambda tipos: lidos.append({*tipos}))
+        for quem in (b"server", b"server", b"sink"):
+            yield b"Event 'change' on %s #0" % quem
+            await asyncio.sleep(0.1)
+
+    escuta = SimpleNamespace(stdout=_linhas(), kill=int, wait=lambda: asyncio.sleep(0))
+    monkeypatch.setattr(rs, "RETRATO", retrato)
+    monkeypatch.setattr(ps, "abrir_a_escuta_do_som", lambda: asyncio.sleep(0, escuta))
+    monkeypatch.setattr(mod_ouvinte, "RAJADA_S", 3600.0)
+    asyncio.run(mod_ouvinte._uma_volta(SimpleNamespace()))
+    assert lidos == [{"server"}, {"server", "sinks"}]
+
+
 def _sem_retrato(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(rs, "responder", lambda _argv: None)
 
