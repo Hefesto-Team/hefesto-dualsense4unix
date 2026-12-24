@@ -35,7 +35,6 @@ from hefesto_dualsense4unix.interface import (
 import time
 from tests.unit import mesa_do_mockup as mock, radio_de_mentira as rm
 from tests.unit.radio_de_mentira import AZUL, QUARTO, ROXO, SALA, VARANDA, VERDE, VERMELHO
-import itertools
 from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
 from tests.conftest import exigir_gi_real
 import shutil
@@ -4580,6 +4579,36 @@ def test_o_censo_da_aba_nao_e_lido_no_fio_da_janela(gabinete, monkeypatch):
         portao.soltar()
     assert _esperar(lambda: pac._censo() is lido)
     assert _esperar(lambda: "censo" not in em_fundo._FUNDO_EM_VOO)
+
+
+def test_a_mesa_se_rele_so_se_o_barramento_muda(gabinete, tmp_path, monkeypatch):
+    usb, bt = gabinete.lista, tmp_path / "bt"
+    portao = Portao(lambda: os.listdir(usb))
+    _fundo_limpo(monkeypatch)
+    troca = monkeypatch.setattr
+    troca("hefesto_dualsense4unix.integrations.mesa_de_radio.ler_a_mesa", portao)
+    troca(cx, "_MESA_DO_RADIO", None)
+    troca(cx, "PASTAS_DO_SELO", (usb, tmp_path))
+    troca(cx, "_ler_o_censo_agora", list)
+    ler = cx._mesa_do_radio
+
+    def leu(vezes):
+        assert _esperar(lambda: ler() and not em_fundo._FUNDO_EM_VOO)
+        assert portao.leituras == vezes
+        return ler()
+
+    antes = leu(1)
+    gabinete.plugar(1, "5", MOUSE)
+    portao.segurar()
+    assert ler() is antes and portao.entrou.wait(2)
+    portao.soltar()
+    assert "1-5" in leu(2)
+    gabinete.tirar("1-5")
+    assert "1-5" not in leu(3)
+    bt.symlink_to(usb)
+    leu(4)
+    bt.rename(usb / "usb1")
+    leu(5)
 
 
 def test_a_leitura_que_passa_do_folego_esconde_a_porta_de_antes(gabinete, disco, monkeypatch):

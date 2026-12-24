@@ -5,6 +5,7 @@ import contextlib
 import dataclasses as _dataclasses
 import html
 import json
+import math
 import os
 import re
 import sys
@@ -85,11 +86,29 @@ def _declaracao(recarregar: bool = False) -> Any:
     return _DECLARACAO
 
 
+PASTAS_DO_SELO = ("/sys/bus/usb/devices", "/sys/class/bluetooth", "/sys/class/net")
+
+_SELO_DO_BARRAMENTO: list[object] = [None]
+
+
+def _selo_do_barramento() -> frozenset[tuple[str, int]]:
+    nomes: set[tuple[str, int]] = set()
+    for pasta in PASTAS_DO_SELO:
+        with contextlib.suppress(OSError), os.scandir(pasta) as dentro:
+            nomes.update((no.path, no.inode()) for no in dentro)
+    return frozenset(nomes)
+
+
 def _mesa_do_radio(recarregar: bool = False) -> Any:
     global _MESA_DO_RADIO
-    if _MESA_DO_RADIO is None and not recarregar:
-        return em_fundo.em_fundo("mesa-do-radio", lambda: _mesa_do_radio(recarregar=True), 0.0)
-    if recarregar:
+    if not recarregar:
+        selo = _selo_do_barramento()
+        if selo != _SELO_DO_BARRAMENTO[0]:
+            _SELO_DO_BARRAMENTO[0] = selo
+            em_fundo.esquecer("mesa-do-gesto")
+        em_fundo.em_fundo("mesa-do-gesto", lambda: _mesa_do_radio(recarregar=True),
+                          0.0 if em_fundo.lido("mesa-do-gesto") is None else math.inf)
+    else:
         _ler_o_censo_agora()
         try:
             perfil._com_o_src()

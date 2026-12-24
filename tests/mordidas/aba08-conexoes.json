@@ -171,6 +171,20 @@
       "de": "    return [linha for linha, _n in sorted(perdas, key=lambda x: -x[1])]",
       "para": "    return [linha for linha, _n in perdas]",
       "antigos": []
+    },
+    {
+      "o_que": "o receptor que entra ou sai com a janela aberta faz a mesa se reler",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "        if selo != _SELO_DO_BARRAMENTO[0]:",
+      "para": "        if _SELO_DO_BARRAMENTO[0] is None:",
+      "antigos": []
+    },
+    {
+      "o_que": "o barramento parado não se relê",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "is None else math.inf)",
+      "para": "is None else 0.0)",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
