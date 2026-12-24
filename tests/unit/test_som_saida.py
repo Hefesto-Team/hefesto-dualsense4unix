@@ -6565,13 +6565,13 @@ class Grafo:
         return json.dumps(self.objetos)
 
 
-A_REGRA_DA_SAIDA = (Path(__file__).resolve().parents[2] / "assets" / "wireplumber"
+REGRA_54 = (Path(__file__).resolve().parents[2] / "assets" / "wireplumber"
     / "54-hefesto-dualsense-alto-falante-nunca-dorme.conf")
-O_HDMI_MAIS_BAIXO_DE_FABRICA = 600
+PISO_ALSA = 744 - 31 * 16
 
 
-def _a_regra_da_saida(forma: str) -> tuple[list[str], dict[str, str]]:
-    texto = A_REGRA_DA_SAIDA.with_suffix(forma).read_text(encoding="utf-8")
+def _a_regra_54(forma: str) -> tuple[list[str], dict[str, str]]:
+    texto = REGRA_54.with_suffix(forma).read_text(encoding="utf-8")
     if forma == ".conf":
         nome, poe = re.findall(r'node\.name = "~([^"]+)".*?update-props = \{(.*?)\}', texto, re.S)[0]
         return [nome], dict(re.findall(r"([\w.-]+) = (\S+)", poe))
@@ -6585,26 +6585,26 @@ def _a_regra_da_saida(forma: str) -> tuple[list[str], dict[str, str]]:
 
 @pytest.mark.parametrize("forma", [".conf", ".lua"])
 def test_a_saida_do_controle_so_vira_padrao_por_escolha(forma: str) -> None:
-    casam, poe = _a_regra_da_saida(forma)
+    casam, poe = _a_regra_54(forma)
     for nome in (PLACA_DO_CONTROLE_S23, PLACA_DO_CONTROLE_S23.replace("DualSense_", "DualSense_Edge_")):
         assert any(re.match(c, nome) for c in casam)
     assert not any(re.match(c, nome) for c in casam for nome in (HDMI_S23, ANALOGICA, USB, NO))
-    assert af.PRIORIDADE_SESSAO_DO_SOM < int(poe["priority.session"]) < O_HDMI_MAIS_BAIXO_DE_FABRICA
+    assert af.PRIORIDADE_SESSAO_DO_SOM < int(poe["priority.session"]) < PISO_ALSA
 
 
 @pytest.mark.parametrize(("lida", "dito"), [("50", "[ OK ]"), ("1009", "[WARN]")])
 def test_o_doctor_diz_se_o_controle_pode_virar_a_saida_padrao(
         tmp_path: Path, lida: str, dito: str) -> None:
-    posta = tmp_path / ".config/wireplumber/wireplumber.conf.d" / A_REGRA_DA_SAIDA.name
+    posta = tmp_path / ".config/wireplumber/wireplumber.conf.d" / REGRA_54.name
     posta.parent.mkdir(parents=True)
-    posta.write_bytes(A_REGRA_DA_SAIDA.read_bytes())
+    posta.write_bytes(REGRA_54.read_bytes())
     wpctl = tmp_path / "wpctl"
     wpctl.write_text("#!/bin/sh\n[ $1 = status ] && echo ' 41. DualSense' && exit\n"
         f"printf '%s\\n' 'node.name = \"{PLACA_DO_CONTROLE_S23}\"' "
         f"'session.suspend-timeout-seconds = \"0\"' 'priority.session = \"{lida}\"'\n")
     wpctl.chmod(0o755)
     proc = subprocess.run(["bash", "-c", 'source "$1"; check_dropin_do_alto_falante_acordado', "sh",
-        str(A_REGRA_DA_SAIDA.parents[2] / "scripts" / "doctor.sh")], capture_output=True, text=True,
+        str(REGRA_54.parents[2] / "scripts" / "doctor.sh")], capture_output=True, text=True,
         timeout=30, check=False, env={"HOME": str(tmp_path), "PATH": f"{tmp_path}:/usr/bin:/bin",
             "HEFESTO_WIREPLUMBER_SISTEMA": str(tmp_path / "sem")})
     assert dito in proc.stdout and "a saída padrão sozinho" in proc.stdout
