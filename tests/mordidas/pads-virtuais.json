@@ -1,14 +1,6 @@
 {
  "mordidas": [
   {
-   "o_que": "o pad que espera o login diz info com a causa, não falha",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
-   "de": "        if _o_uinput_espera_o_login(key):\n",
-   "para": "        if False:\n",
-   "antigos": [],
-   "sairam": []
-  },
-  {
    "o_que": "o gesto do modo grava a bandeira e o caminho fora do fio do laço",
    "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
    "de": "    if not no_fio_do_laco():\n        _prometer(caminho, texto)\n",
@@ -647,13 +639,6 @@
    "sairam": []
   },
   {
-   "o_que": "o uinput sem a permissão antes do login espera em vez de falhar, no pad, no mouse e no teclado",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
-   "de": "    if estado in (None, \"active\"):\n        return False\n    logger.info(\"uinput_espera_o_login\"",
-   "para": "    if True:\n        return False\n    logger.info(\"uinput_espera_o_login\"",
-   "antigos": []
-  },
-  {
    "o_que": "o mouse sem a permissão antes do login acusa falha em vez de esperar",
    "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_mouse.py",
    "de": "            if o_no_espera_o_login(self.name):\n                return False\n            logger.warning(\"uinput_mouse_create_failed\"",
@@ -700,6 +685,35 @@
    "arquivo": "src/hefesto_dualsense4unix/core/remapeamento_de_botao.py",
    "de": "if o not in conhecidos and o not in DO_EDGE}",
    "para": "if o not in conhecidos}",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad que espera o login diz info com a causa, não falha",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        if a_conta_que_espera_o_login() is not None:\n",
+   "para": "        if False:\n",
+   "antigos": [],
+   "sairam": []
+  },
+  {
+   "o_que": "o uinput sem a permissão antes do login espera em vez de falhar, no pad, no mouse e no teclado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
+   "de": "    return None if estado == \"active\" else estado\n",
+   "para": "    return None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o P1 que espera o login pergunta calado: a espera sai uma vez no diário",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        from hefesto_dualsense4unix.integrations.uinput_gamepad import a_conta_que_espera_o_login\n\n        if a_conta_que_espera_o_login() is not None:\n",
+   "para": "        from hefesto_dualsense4unix.integrations.uinput_gamepad import o_no_espera_o_login\n\n        if o_no_espera_o_login(key):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cursor do toque que espera o login pergunta calado: a espera sai uma vez no diário",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "    from hefesto_dualsense4unix.integrations.uinput_gamepad import a_conta_que_espera_o_login\n    from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque\n\n    novo: Any = CursorDoToque()\n    try:\n        nasceu = novo.start()\n    except Exception as exc:\n        logger.warning(\"cursor_do_desktop_falhou\", err=str(exc))\n        nasceu = False\n    setattr(daemon, atributo, novo if nasceu else False)\n    if not nasceu and a_conta_que_espera_o_login() is not None:\n",
+   "para": "    from hefesto_dualsense4unix.integrations.uinput_gamepad import o_no_espera_o_login\n    from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque\n\n    novo: Any = CursorDoToque()\n    try:\n        nasceu = novo.start()\n    except Exception as exc:\n        logger.warning(\"cursor_do_desktop_falhou\", err=str(exc))\n        nasceu = False\n    setattr(daemon, atributo, novo if nasceu else False)\n    if not nasceu and o_no_espera_o_login(novo.name):\n",
    "antigos": []
   }
  ],

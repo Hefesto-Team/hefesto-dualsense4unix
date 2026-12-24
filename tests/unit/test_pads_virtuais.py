@@ -12305,7 +12305,7 @@ def test_o_pad_que_espera_o_login_nao_avisa_falha(modo, espera, _lar_v27, monkey
     _dublar_a_borda(monkeypatch, [])
     monkeypatch.setattr(vp, "make_virtual_pad", lambda *_a, **_k: None)
     monkeypatch.setattr(coop_mod, "numero_do_nome_do_primario", lambda d, fallback=1: 1)
-    monkeypatch.setattr(ug, "o_no_espera_o_login", lambda nome: espera)
+    monkeypatch.setattr(ug, "a_conta_que_espera_o_login", lambda: "lingering" if espera else None)
 
     with structlog.testing.capture_logs() as diario:
         assert gp.start_gamepad_emulation_desfecho(
@@ -18904,10 +18904,11 @@ def test_o_perfil_escolhido_a_mao_passa_na_frente_da_mascara_que_esperava(monkey
 
 @pytest.mark.parametrize("qual", ["xbox", "dualsense", "nintendo", "mouse", "teclado", "toque"])
 def test_o_uinput_sem_acl_antes_do_login_espera_e_nasce_quando_a_acl_chega(
-    monkeypatch, tmp_path, qual
+    monkeypatch, tmp_path, qual, _lar_v27
 ):
     import evdev
 
+    from hefesto_dualsense4unix.daemon.subsystems import mouse as mouse_sub
     from hefesto_dualsense4unix.integrations import a_acl_do_login, uinput_keyboard, uinput_mouse
     from hefesto_dualsense4unix.integrations import uinput_gamepad as ug
 
@@ -18955,3 +18956,17 @@ def test_o_uinput_sem_acl_antes_do_login_espera_e_nasce_quando_a_acl_chega(
     assert diario[0]["estado"] == "lingering" and diario[0]["no"] == str(no)
     assert eventos[-1] == nasceu and criados == [no_virtual.name]
     no_virtual.stop()
+
+    no.chmod(0o400)
+    estado[0] = "lingering"
+    _dublar_a_borda(monkeypatch, [])
+    monkeypatch.setattr(vp, "make_virtual_pad", lambda *_a, **_k: no_virtual.start() or None)
+    monkeypatch.setattr(coop_mod, "numero_do_nome_do_primario", lambda d, fallback=1: 1)
+    with structlog.testing.capture_logs() as subida:
+        if qual == "toque":
+            mouse_sub.o_cursor_do_toque(SimpleNamespace(), "_cursor_do_toque")
+        elif falhas[0] == "uinput_device_create_failed":
+            gp.start_gamepad_emulation_desfecho(_Daemon(), "xbox", origin="profile", caminho="xbox")
+        else:
+            no_virtual.start()
+    assert [e["event"] for e in subida].count("uinput_espera_o_login") == 1

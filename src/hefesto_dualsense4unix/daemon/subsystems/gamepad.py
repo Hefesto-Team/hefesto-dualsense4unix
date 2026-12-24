@@ -1466,12 +1466,6 @@ def largar_os_pads(daemon: Any, *, origin: str, persist: bool) -> None:
         desmontar(estacionar=False)
 
 
-def _o_uinput_espera_o_login(key: str) -> bool:
-    from hefesto_dualsense4unix.integrations.uinput_gamepad import o_no_espera_o_login
-
-    return o_no_espera_o_login(key)
-
-
 def _instalar_o_p1(
     daemon: DaemonProtocol, device: VirtualPad | None, contexto: OP1QueNasce, ms: float | None
 ) -> str:
@@ -1486,7 +1480,9 @@ def _instalar_o_p1(
     caminho, caminho_pedido = contexto.caminho, contexto.caminho_pedido
     mascara_do_p1, identity = contexto.mascara_do_p1, contexto.identity
     if device is None:
-        if _o_uinput_espera_o_login(key):
+        from hefesto_dualsense4unix.integrations.uinput_gamepad import a_conta_que_espera_o_login
+
+        if a_conta_que_espera_o_login() is not None:
             logger.info(
                 "gamepad_emulation_espera_o_login", flavor=key, causa="uinput_espera_o_login"
             )

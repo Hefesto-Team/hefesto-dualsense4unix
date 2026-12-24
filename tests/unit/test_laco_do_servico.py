@@ -688,8 +688,8 @@ async def test_o_cursor_do_toque_que_esperou_o_login_volta_com_a_acl(
     monkeypatch.setattr(a_acl_do_login, "PRAZO_DA_ACL_DO_LOGIN_S", 0.05)
     monkeypatch.setattr(_CursorDoNoDeMentira, "no", mesa.nos[0])
     monkeypatch.setattr(uinput_mouse, "CursorDoToque", _CursorDoNoDeMentira)
-    monkeypatch.setattr(uinput_gamepad, "o_no_espera_o_login", lambda _n: not _CursorDoNoDeMentira().start(),
-                        raising=False)
+    monkeypatch.setattr(uinput_gamepad, "a_conta_que_espera_o_login",
+                        lambda: None if _CursorDoNoDeMentira().start() else "lingering")
     daemon = mesa.daemon
     assert daemon._garantir_cursor_do_toque() is None and mouse._cursor_do_desktop(daemon) is None
     await lifecycle._a_acl_do_login_antes_do_primeiro_no(daemon)

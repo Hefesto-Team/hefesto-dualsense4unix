@@ -128,13 +128,18 @@ def _uinput_herdado(fd: int, nome: str) -> Any | None:
     return device
 
 
-def o_no_espera_o_login(nome: str) -> bool:
+def a_conta_que_espera_o_login() -> str | None:
     from hefesto_dualsense4unix.integrations.a_acl_do_login import _estado_da_conta
 
     if not os.path.exists(NO_DO_UINPUT) or os.access(NO_DO_UINPUT, os.W_OK):
-        return False
+        return None
     estado = _estado_da_conta(os.getuid())
-    if estado in (None, "active"):
+    return None if estado == "active" else estado
+
+
+def o_no_espera_o_login(nome: str) -> bool:
+    estado = a_conta_que_espera_o_login()
+    if estado is None:
         return False
     logger.info("uinput_espera_o_login", no=NO_DO_UINPUT, estado=estado, name=nome)
     return True
