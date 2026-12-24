@@ -359,21 +359,30 @@
    "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
    "de": "[guardado] if guardado in vivos and",
    "para": "[guardado] if guardado and",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_a_volta_confere_que_o_sink_guardado_ainda_existe"
+   ]
   },
   {
    "o_que": "mandar o som ao controle guarda a saída de antes",
    "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
    "de": "            self._gravar_memoria(atual)\n",
    "para": "",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_mandar_para_o_controle_guarda_o_sink_anterior_antes_de_trocar"
+   ]
   },
   {
    "o_que": "a volta pelo clique esquece a memória",
    "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
    "de": "        self._gravar_memoria(\"\")\n        self._gravar_reserva(\"\")\n",
    "para": "        self._gravar_reserva(\"\")\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_voltar_ao_anterior_devolve_o_sink_do_usuario_e_esquece_a_memoria"
+   ]
   },
   {
    "o_que": "o retorno do microfone sai na saída usada antes",
