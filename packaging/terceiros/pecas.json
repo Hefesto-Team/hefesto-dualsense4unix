@@ -1,0 +1,130 @@
+{
+  "appimage": {
+    "modulos_fora": [
+      "readline",
+      "_gdbm",
+      "_dbm",
+      "_tkinter",
+      "nis",
+      "_curses",
+      "_curses_panel",
+      "_crypt"
+    ],
+    "pastas_fora": [
+      "tkinter",
+      "idlelib",
+      "turtledemo",
+      "turtle.py"
+    ],
+    "bibliotecas_fora": [
+      "libreadline.so.6",
+      "libgdbm.so.4",
+      "libgdbm_compat.so.4",
+      "libnsl.so.1",
+      "libcrypt.so.2",
+      "libncursesw.so.5",
+      "libpanelw.so.5",
+      "libtinfo.so.5",
+      "libtcl8.6.so",
+      "libtk8.6.so",
+      "libXft.so.2",
+      "libXrender.so.1"
+    ],
+    "bibliotecas": [
+      {
+        "nome": "OpenSSL",
+        "versao": "3.5.9",
+        "arquivos": [
+          "libssl.so.3",
+          "libcrypto.so.3"
+        ],
+        "licenca": "Apache-2.0",
+        "fonte": "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz",
+        "sha256": "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a",
+        "texto": "openssl.txt"
+      },
+      {
+        "nome": "SQLite",
+        "versao": "3.53.4",
+        "arquivos": [
+          "libsqlite3.so"
+        ],
+        "licenca": "domínio público",
+        "fonte": "https://sqlite.org/2026/sqlite-autoconf-3530400.tar.gz",
+        "sha256": "0e9483900e92cd5de8fd48d16bf9200145a61f7fd5be542a5ac81d8a9516eb9c"
+      },
+      {
+        "nome": "libffi",
+        "versao": "3.0.13-19.el7",
+        "arquivos": [
+          "libffi.so.6"
+        ],
+        "licenca": "MIT",
+        "fonte": "https://vault.centos.org/7.9.2009/os/Source/SPackages/libffi-3.0.13-19.el7.src.rpm",
+        "sha256": "32e2d46c0e249b6c370600effe8ccc576b4cd0dbccf5e58206fd05182756f8a8",
+        "texto": "libffi.txt"
+      },
+      {
+        "nome": "bzip2",
+        "versao": "1.0.6-13.el7",
+        "arquivos": [
+          "libbz2.so.1"
+        ],
+        "licenca": "bzip2-1.0.6",
+        "fonte": "https://vault.centos.org/7.9.2009/os/Source/SPackages/bzip2-1.0.6-13.el7.src.rpm",
+        "sha256": "132b1a84977f5491075073413c42be1d08e20296849efe203b7482c18f9c96b7",
+        "texto": "bzip2.txt"
+      },
+      {
+        "nome": "XZ Utils (liblzma)",
+        "versao": "5.2.2-2.el7_9",
+        "arquivos": [
+          "liblzma.so.5"
+        ],
+        "licenca": "domínio público",
+        "fonte": "https://vault.centos.org/7.9.2009/updates/Source/SPackages/xz-5.2.2-2.el7_9.src.rpm",
+        "sha256": "0d2e8869dac71d85de14a678e54c2a4bb4e7bd8a059b18d09523a2dabd81207f",
+        "texto": "xz.txt"
+      },
+      {
+        "nome": "CPython",
+        "versao": "3.12.15",
+        "arquivos": [],
+        "licenca": "PSF-2.0",
+        "fonte": "https://www.python.org/ftp/python/3.12.15/Python-3.12.15.tar.xz",
+        "sha256": "c2c4321961fab0fb999d66e0cecf521c2ab3994c7992873ea99e306c1094fd5a"
+      },
+      {
+        "nome": "AppImage type2-runtime",
+        "versao": "20251108",
+        "arquivos": [],
+        "licenca": "MIT, com musl, squashfuse, zstd, zlib e mimalloc dentro (Alpine 3.21)",
+        "fonte": "https://github.com/AppImage/type2-runtime/archive/refs/tags/20251108.tar.gz",
+        "texto": "runtime-do-appimage.txt"
+      },
+      {
+        "nome": "libfuse, dentro do type2-runtime",
+        "versao": "3.15.0",
+        "arquivos": [],
+        "licenca": "LGPL-2.1",
+        "fonte": "https://github.com/libfuse/libfuse/releases/download/fuse-3.15.0/fuse-3.15.0.tar.xz",
+        "sha256": "70589cfd5e1cff7ccd6ac91c86c01be340b227285c5e200baa284e401eea2ca0",
+        "texto": "LGPL-2.1.txt"
+      },
+      {
+        "nome": "squashfuse, dentro do type2-runtime",
+        "versao": "0.5.2",
+        "arquivos": [],
+        "licenca": "BSD-2-Clause",
+        "fonte": "https://github.com/vasi/squashfuse/archive/0.5.2.tar.gz",
+        "sha256": "db0238c5981dabbd80ee09ae15387f390091668ca060a7bc38047912491443d3",
+        "texto": "runtime-do-appimage.txt"
+      }
+    ]
+  },
+  "flatpak": {
+    "hidapi": "GPL-3.0 OR BSD-3-Clause OR HIDAPI",
+    "wlrctl": "MIT",
+    "wvkbd": "GPL-3.0"
+  }
+}

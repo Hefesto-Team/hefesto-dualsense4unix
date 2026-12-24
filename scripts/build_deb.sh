@@ -299,6 +299,9 @@ for script in postinst prerm postrm; do
 done
 
 python3 scripts/release/copyright_do_pacote.py "${STAGING}/usr/share/doc/hefesto-dualsense4unix/copyright"
+python3 scripts/release/fontes_de_terceiros.py python "${VENV_DIR}/lib/python${PYVER}/site-packages" \
+    "${STAGING}/usr/share/doc/hefesto-dualsense4unix/FONTES-DE-TERCEIROS.txt"
+install -Dm644 "${STAGING}/usr/share/doc/hefesto-dualsense4unix/FONTES-DE-TERCEIROS.txt" "dist/fontes/deb-${DISTRO}.txt"
 
 INSTALLED_SIZE=$(du -sk "${STAGING}" | awk '{print $1}')
 if ! grep -q '^Installed-Size:' "${STAGING}/DEBIAN/control"; then

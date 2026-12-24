@@ -28,6 +28,8 @@ OS_ARQUIVOS = """### Os arquivos desta versão
 - `sonda-gdk.exe` e `sonda-gameinput.exe`: programas de prova das duas peças, usados para conferir a versão; não
   servem para abrir no dia a dia.
 - `LICENCA-DA-ORIGEM.txt`: o aviso de licença das duas peças.
+- `FONTES-DE-TERCEIROS.txt`: o nome, a versão, a licença e o endereço do fonte de cada peça de terceiros que vai nos
+  pacotes. O fonte do Hefesto e dos módulos de kernel está no `.tar.gz` desta página.
 - `SHA256SUMS`: a soma de cada arquivo acima, para conferir o que se baixa.
 """
 PR = re.compile(r"^(?P<tipo>feat|fix|perf)(?:\([^)]*\))?!?:\s+(?P<titulo>.+?)\s+\(#(?P<numero>\d+)\)$")

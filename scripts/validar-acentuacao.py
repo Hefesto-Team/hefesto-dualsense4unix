@@ -371,6 +371,7 @@ for errada, correta in _PARES:
 WHITELIST_PATTERNS: list[str] = [
     r"^LICENSE$",
     r"^NOTICE$",
+    r"^packaging/terceiros/licencas/.*",
     r"^CHANGELOG\.md$",
     r"^tests/.*",
     r"^scripts/validar-acentuacao\.py$",

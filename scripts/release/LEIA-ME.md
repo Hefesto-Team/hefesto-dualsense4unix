@@ -32,7 +32,7 @@ O que entra na seção do CHANGELOG, sem repetir linha, agrupado pela `area` de 
 1. `guarda-ci`: espera até o fim o CI da própria tag (`ci.yml`), que é quem roda os portões e a suíte.
    `build`: a tag tem de dizer a versão do pacote (`versao.py conferir-tag`), e o pacote se monta.
 2. `appimage`, `deb`, `flatpak`: cada artefato, e o smoke de instalação do `.deb`.
-3. `integridade`: o `SHA256SUMS` de todo arquivo e o atestado de procedência de cada um.
+3. `integridade`: o `FONTES-DE-TERCEIROS.txt`, juntado das listas de cada pacote, o `SHA256SUMS` de todo arquivo e o atestado de procedência de cada um.
 4. `github-release` (ambiente `release`, com a aprovação de quem mantém): a release nasce como **rascunho**, recebe os
    arquivos e só então é publicada (`publicar.py`). O GitHub não trava a versão publicada (`releases_imutaveis`, no
    `.github/repositorio.yml`): não apague nem recrie uma versão; a correção é a versão seguinte.

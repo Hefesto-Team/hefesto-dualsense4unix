@@ -123,6 +123,27 @@
       "de": " AND (GPL-2.0-only OR BSD-3-Clause)",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "biblioteca sem licença e endereço do fonte não entra no AppImage",
+      "arquivo": "scripts/release/fontes_de_terceiros.py",
+      "de": "elif so.name not in ficam:",
+      "para": "elif False:",
+      "antigos": []
+    },
+    {
+      "o_que": "pacote Python sem o texto da licença barra a lista de fontes",
+      "arquivo": "scripts/release/fontes_de_terceiros.py",
+      "de": "if sem_texto or not blocos:",
+      "para": "if not blocos:",
+      "antigos": []
+    },
+    {
+      "o_que": "a release exige a lista de fontes de terceiros",
+      "arquivo": ".github/workflows/release.yml",
+      "de": " 'FONTES-DE-TERCEIROS.txt'\n",
+      "para": "\n",
+      "antigos": []
     }
   ],
   "nao_mordem": []

@@ -12,6 +12,7 @@ OUT_DIR="$HERE/dist/appimage"
 PYTHON_DO_APPIMAGE="3.12.15"
 APPIMAGETOOL_VERSAO="1.9.1"
 PATCHELF_VERSAO="0.14.3"
+RUNTIME_VERSAO="20251108"
 PYTHON_APPIMAGE_VERSAO="1.4.7"
 BASE_NOME="python${PYTHON_DO_APPIMAGE}-cp312-cp312-manylinux2014_x86_64.AppImage"
 FONTES_FIXADAS=(
@@ -19,6 +20,7 @@ FONTES_FIXADAS=(
     "appimagetool-${APPIMAGETOOL_VERSAO}-x86_64.AppImage|https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSAO}/appimagetool-x86_64.AppImage|ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
     "patchelf-${PATCHELF_VERSAO}-x86_64.tar.gz|https://github.com/NixOS/patchelf/releases/download/${PATCHELF_VERSAO}/patchelf-${PATCHELF_VERSAO}-x86_64.tar.gz|aaf20a22dc6c23086c19272dcac5c7cfbcb2f1a8e8569fa37b7516f8b7763f87"
     "excludelist|https://raw.githubusercontent.com/probonopd/AppImages/15a64c20dc23a0154622ba25829364323903b6b5/excludelist|50db0f894f34b169c47a5cbc0c17dbab61e9edebca5bc8269a1e6ac1bf4bdad9"
+    "runtime-${RUNTIME_VERSAO}-x86_64|https://github.com/AppImage/type2-runtime/releases/download/${RUNTIME_VERSAO}/runtime-x86_64|2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
 )
 FONTES_DIR="${HEFESTO_APPIMAGE_FONTES:-${XDG_CACHE_HOME:-$HOME/.cache}/hefesto-dualsense4unix/appimage-fontes}"
 
@@ -181,15 +183,24 @@ OUT_FILE="$OUT_DIR/Hefesto-Dualsense4Unix-${VERSION}-x86_64.AppImage"
 echo "Versão detectada: ${VERSION}"
 
 echo "[3/4] Gerando AppImage com Python ${PYTHON_DO_APPIMAGE}..."
+mkdir -p "$HERE/build"
+cd "$HERE/build"
 HOME="$PA_HOME" python-appimage -a "$APPIMAGETOOL_VERSAO" build app \
     --base-image "$FONTES_DIR/$BASE_NOME" \
     --name "Hefesto-Dualsense4Unix" \
     "$WORK_DIR" \
-    --extra-data "$WORK_DIR/usr"
+    --extra-data "$WORK_DIR/usr" \
+    --no-packaging
 
-if [[ -f "$HERE/Hefesto-Dualsense4Unix-x86_64.AppImage" ]]; then
-    mv "$HERE/Hefesto-Dualsense4Unix-x86_64.AppImage" "$OUT_FILE"
-fi
+cd "$HERE"
+APPDIR_PRONTO="$HERE/build/Hefesto-Dualsense4Unix-x86_64"
+python3 scripts/release/fontes_de_terceiros.py appimage "$APPDIR_PRONTO"
+install -Dm644 "$APPDIR_PRONTO/usr/share/doc/hefesto-dualsense4unix/FONTES-DE-TERCEIROS.txt" "$HERE/dist/fontes/appimage.txt"
+chmod -R a+rX "$APPDIR_PRONTO"
+APPIMAGETOOL="$PA_HOME/.cache/python-appimage/bin/.appimagetool-${APPIMAGETOOL_VERSAO}.appdir.x86_64/AppRun"
+ARCH=x86_64 "$APPIMAGETOOL" \
+    --no-appstream --runtime-file "$FONTES_DIR/runtime-${RUNTIME_VERSAO}-x86_64" "$APPDIR_PRONTO" "$OUT_FILE"
+rm -rf "$APPDIR_PRONTO"
 
 if [[ -f "$OUT_FILE" ]]; then
     chmod +x "$OUT_FILE"

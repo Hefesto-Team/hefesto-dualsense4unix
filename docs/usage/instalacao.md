@@ -206,6 +206,7 @@ controles segue sendo o `./install.sh`; o pacote é o atalho de quem não quer c
 | `xgameruntime.dll` e `gameinput.dll` | ninguém: são as peças dos jogos do Xbox para PC (GDK) no Wine e no Proton, que o instalador e o atualizador buscam sozinhos | nada a fazer |
 | `sonda-gdk.exe` e `sonda-gameinput.exe` | ninguém: programas de prova das duas peças, que conferem a versão | nada a fazer |
 | `LICENCA-DA-ORIGEM.txt` | o aviso de licença das duas peças | nada a fazer |
+| `FONTES-DE-TERCEIROS.txt` | a licença e o endereço do fonte de cada peça de terceiros que vai nos pacotes | nada a fazer |
 
 O `SHA256SUMS` fica ao lado, com a soma de cada arquivo. Fora dos arquivos da release, o
 **Arch** tem o `PKGBUILD` no artefato `pacotes-<versão>` da execução da release (baixe-o e rode

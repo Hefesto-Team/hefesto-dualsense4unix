@@ -321,6 +321,8 @@ def test_a_copia_de_terceiro_nos_testes_diz_a_origem_e_a_licenca(pasta: str) -> 
 
 
 RELEASE = RAIZ / "scripts" / "release"
+FONTES = "FONTES-DE-TERCEIROS.txt"
+PECAS = json.loads((RAIZ / "packaging/terceiros/pecas.json").read_text(encoding="utf-8"))
 
 
 def _release(roteiro: str, *args: object) -> subprocess.CompletedProcess[str]:
@@ -355,3 +357,80 @@ def test_o_aviso_do_mingw_vai_ao_lado_das_dll() -> None:
     aviso = (RAIZ / "assets/gdk-runtime/LICENCA-DA-ORIGEM.txt").read_text(encoding="utf-8")
     for trecho in ("the mingw-w64 project", "Redistributions in binary form must reproduce", "Lucent Technologies"):
         assert trecho in aviso
+
+
+def _pacote_python(site: Path, nome: str, versao: str = "1.0", com_texto: bool = True) -> None:
+    info = site / f"{nome}-{versao}.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(f"Name: {nome}\nVersion: {versao}\nLicense-Expression: MIT\n", encoding="utf-8")
+    if com_texto:
+        (info / "LICENSE").write_text("MIT", encoding="utf-8")
+
+
+def _appdir(raiz: Path) -> tuple[Path, Path]:
+    pecas = PECAS["appimage"]
+    lib = raiz / "opt/python3.12/lib/python3.12"
+    for modulo in [*pecas["modulos_fora"], "_ssl"]:
+        alvo = lib / "lib-dynload" / f"{modulo}.cpython-312-x86_64-linux-gnu.so"
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.touch()
+    (lib / "tkinter").mkdir()
+    (raiz / "usr/lib").mkdir(parents=True)
+    for so in [*pecas["bibliotecas_fora"], *(a for b in pecas["bibliotecas"] for a in b["arquivos"])]:
+        (raiz / "usr/lib" / so).touch()
+    _pacote_python(lib / "site-packages", "peca")
+    return raiz, lib
+
+
+def test_o_appimage_so_leva_biblioteca_com_licenca_e_endereco_do_fonte(tmp_path: Path) -> None:
+    appdir, lib = _appdir(tmp_path / "certo")
+    r = _release("fontes_de_terceiros.py", "appimage", appdir)
+    assert r.returncode == 0, r.stderr
+    levadas = {p.name for p in (appdir / "usr/lib").iterdir()}
+    assert levadas == {a for b in PECAS["appimage"]["bibliotecas"] for a in b["arquivos"]}
+    assert not {x for x in levadas if re.search("readline|gdbm|tcl|tk8|ncurses", x)}
+    assert [p.name.split(".")[0] for p in (lib / "lib-dynload").iterdir()] == ["_ssl"] and not (lib / "tkinter").exists()
+    doc = appdir / "usr/share/doc/hefesto-dualsense4unix"
+    lista = (doc / FONTES).read_text(encoding="utf-8")
+    for b in PECAS["appimage"]["bibliotecas"]:
+        assert f"{b['nome']} {b['versao']}\n  licença: {b['licenca']}\n  fonte: https://" in lista
+        assert not b.get("texto") or (doc / "licencas" / b["texto"]).stat().st_size > 500
+    assert "https://pypi.org/project/peca/1.0/" in lista
+
+    estranha, _ = _appdir(tmp_path / "estranha")
+    (estranha / "usr/lib/libnova.so.1").touch()
+    r = _release("fontes_de_terceiros.py", "appimage", estranha)
+    assert r.returncode and "libnova.so.1" in r.stderr
+
+    usa, lib_usa = _appdir(tmp_path / "usa")
+    (lib_usa / "site-packages/quem_usa.py").write_text("import readline\n", encoding="utf-8")
+    r = _release("fontes_de_terceiros.py", "appimage", usa)
+    assert r.returncode and "quem_usa.py" in r.stderr
+
+    receita = (RAIZ / "scripts/build_appimage.sh").read_text(encoding="utf-8")
+    assert receita.index("--no-packaging") < receita.index("fontes_de_terceiros.py appimage") < receita.index("--runtime-file")
+
+
+def test_a_release_publica_onde_esta_o_fonte_de_terceiros(tmp_path: Path) -> None:
+    site, listas = tmp_path / "site", tmp_path / "listas"
+    _pacote_python(site, "peca")
+    manifesto = RAIZ / "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml"
+    for args in (("python", site, listas / "deb.txt"), ("flatpak", manifesto, site, listas / "flatpak.txt"),
+                 ("juntar", listas, tmp_path / FONTES)):
+        r = _release("fontes_de_terceiros.py", *args)
+        assert r.returncode == 0, r.stderr
+    junta = (tmp_path / FONTES).read_text(encoding="utf-8")
+    assert junta.count("peca 1.0") == 1 and "vai em: deb, flatpak" in junta
+    texto_do_manifesto = manifesto.read_text(encoding="utf-8")
+    for nome in PECAS["flatpak"]:
+        assert re.search(rf"^{nome} \d", junta, re.M) and f"/app/share/licenses/{nome}" in texto_do_manifesto
+
+    _pacote_python(site, "sem-texto", com_texto=False)
+    r = _release("fontes_de_terceiros.py", "python", site, tmp_path / "x.txt")
+    assert r.returncode and "sem-texto" in r.stderr
+
+    fluxo = (RAIZ / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    assert fluxo.index("fontes_de_terceiros.py juntar") < fluxo.index("sums.py gerar")
+    assert re.search(rf"--exigir .*'{FONTES}'", fluxo)
+    assert fluxo.count("name: fontes-") == 3
+    assert f"`{FONTES}`" in (RELEASE / "changelog.py").read_text(encoding="utf-8")

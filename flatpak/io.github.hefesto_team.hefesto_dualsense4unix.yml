@@ -54,6 +54,8 @@ modules:
       - -DHIDAPI_WITH_LIBUSB=OFF
       - -DHIDAPI_WITH_HIDRAW=ON
       - -DCMAKE_INSTALL_LIBDIR=lib
+    post-install:
+      - install -Dm644 -t "/app/share/licenses/hidapi" "${FLATPAK_BUILDER_BUILDDIR}"/LICENSE*.txt
     sources:
       - type: archive
         url: https://github.com/libusb/hidapi/archive/refs/tags/hidapi-0.15.0.tar.gz
@@ -68,6 +70,8 @@ modules:
     config-opts:
       - --buildtype=release
       - -Dwerror=false
+    post-install:
+      - install -Dm644 -t "/app/share/licenses/wlrctl" "${FLATPAK_BUILDER_BUILDDIR}"/LICENSE
     sources:
       - type: archive
         url: https://git.sr.ht/~brocellous/wlrctl/archive/v0.2.2.tar.gz
@@ -80,6 +84,7 @@ modules:
     build-commands:
       - make PREFIX=/app MANPREFIX=/app/share/man
       - make PREFIX=/app MANPREFIX=/app/share/man install
+      - install -Dm644 -t /app/share/licenses/wvkbd LICENSE COPYING COPYING_WESTON
     sources:
       - type: archive
         url: https://git.sr.ht/~proycon/wvkbd/archive/v0.14.3.tar.gz
@@ -91,6 +96,9 @@ modules:
     buildsystem: simple
     build-commands:
       - pip3 install --prefix=/app --no-deps ./dist/*.whl
+      - python3 scripts/release/fontes_de_terceiros.py flatpak
+          flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml /app/lib/python3.*/site-packages
+          /app/share/doc/hefesto-dualsense4unix/FONTES-DE-TERCEIROS.txt
 
       - install -Dm644 assets/appimage/Hefesto-Dualsense4Unix.png
           /app/share/icons/hicolor/256x256/apps/io.github.hefesto_team.hefesto_dualsense4unix.png

@@ -85,6 +85,12 @@ jobs:
         with:
           name: appimage-${{ needs.build.outputs.version }}
           path: dist/appimage/*.AppImage
+      - name: Guardar a lista de fontes de terceiros
+        uses: actions/upload-artifact@v7
+        with:
+          name: fontes-appimage
+          path: dist/fontes/
+          if-no-files-found: error
 
   deb:
     strategy:
@@ -119,6 +125,12 @@ jobs:
         with:
           name: deb-${{ needs.build.outputs.version }}-${{ matrix.nome }}
           path: dist/*.deb
+          if-no-files-found: error
+      - name: Guardar a lista de fontes de terceiros
+        uses: actions/upload-artifact@v7
+        with:
+          name: fontes-deb-${{ matrix.nome }}
+          path: dist/fontes/
           if-no-files-found: error
 
   deb-install-smoke:
@@ -294,6 +306,14 @@ jobs:
           name: flatpak-${{ needs.build.outputs.version }}
           path: Hefesto-Dualsense4Unix-${{ needs.build.outputs.version }}-x86_64.flatpak
           if-no-files-found: error
+      - name: A lista de fontes de terceiros que o bundle leva
+        run: install -Dm644 flatpak-build-dir/files/share/doc/hefesto-dualsense4unix/FONTES-DE-TERCEIROS.txt dist/fontes/flatpak.txt
+      - name: Guardar a lista de fontes de terceiros
+        uses: actions/upload-artifact@v7
+        with:
+          name: fontes-flatpak
+          path: dist/fontes/
+          if-no-files-found: error
   guarda-ci:
     name: Guarda — o ci.yml desta SHA tem de estar verde
     runs-on: ubuntu-latest
@@ -393,6 +413,13 @@ jobs:
           pattern: "*-${{ needs.build.outputs.version }}*"
           path: dist/tudo/
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "fontes-*"
+          path: dist/fontes/
+          merge-multiple: true
+      - name: Onde está o fonte de cada peça de terceiros
+        run: python3 scripts/release/fontes_de_terceiros.py juntar dist/fontes dist/tudo/FONTES-DE-TERCEIROS.txt
       - name: Gerar o SHA256SUMS
         run: python3 scripts/release/sums.py gerar dist/tudo
       - name: Conferir o SHA256SUMS com o do sistema
@@ -408,7 +435,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sums-${{ needs.build.outputs.version }}
-          path: dist/tudo/SHA256SUMS
+          path: |
+            dist/tudo/SHA256SUMS
+            dist/tudo/FONTES-DE-TERCEIROS.txt
           if-no-files-found: error
   github-release:
     needs: [build, appimage, deb, deb-install-smoke, arch-smoke, flatpak, guarda-ci, integridade, peca-gdk]
@@ -426,7 +455,7 @@ jobs:
           path: dist/tudo/
           merge-multiple: true
       - name: Conferir os arquivos com o SHA256SUMS
-        run: python3 scripts/release/sums.py conferir dist/tudo --exigir '*.whl' '*.tar.gz' '*.AppImage' '*.deb' '*.flatpak' 'xgameruntime.dll' 'sonda-gdk.exe' 'gameinput.dll' 'sonda-gameinput.exe' 'LICENCA-DA-ORIGEM.txt'
+        run: python3 scripts/release/sums.py conferir dist/tudo --exigir '*.whl' '*.tar.gz' '*.AppImage' '*.deb' '*.flatpak' 'xgameruntime.dll' 'sonda-gdk.exe' 'gameinput.dll' 'sonda-gameinput.exe' 'LICENCA-DA-ORIGEM.txt' 'FONTES-DE-TERCEIROS.txt'
       - name: Notas da release (a seção do CHANGELOG e como conferir)
         env:
           VERSION: ${{ needs.build.outputs.version }}
