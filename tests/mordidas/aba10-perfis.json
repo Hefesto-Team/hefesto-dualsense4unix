@@ -119,6 +119,13 @@
       "de": "        return {**_a_tabela_dos_controles([], {}),\n                \"sem_dono\"",
       "para": "        return {**{},\n                \"sem_dono\"",
       "antigos": []
+    },
+    {
+      "o_que": "as colunas da lista se refazem quando a janela muda de tamanho",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba10.py",
+      "de": "    window.addEventListener('resize', function(){\n      if(voo) return;",
+      "para": "    window.addEventListener('resize', function(){\n      return;",
+      "antigos": []
     }
   ],
   "nao_mordem": []

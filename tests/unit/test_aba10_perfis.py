@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.app import gui_prefs
-from hefesto_dualsense4unix.interface import onde, pacotes
+from hefesto_dualsense4unix.interface import gerar, onde, pacotes
 from hefesto_dualsense4unix.interface.pacotes import Contexto, a10_perfis
 from hefesto_dualsense4unix.profiles import estilos_de_jogo, loader
 from hefesto_dualsense4unix.profiles.schema import (
@@ -21,6 +21,7 @@ from hefesto_dualsense4unix.profiles.simple_match import simple_extra
 from hefesto_dualsense4unix.utils import session
 from hefesto_dualsense4unix.utils.maquina import comando_do_evento
 from tests.unit.test_aba02_controles import CHROME, _bootstrap_do_piloto
+from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
 
 
 @pytest.fixture(autouse=True)
@@ -429,6 +430,28 @@ def test_a_largura_se_le_do_disco_e_nao_da_memoria_do_processo(
     assert gui_prefs.larguras_da_tabela(TABELA) == {}, (
         "com a gravação arrancada a largura NÃO pode voltar — se este `assert` "
         "falhar, a régua está lendo uma memória de processo e não o disco")
+
+
+AS_COLUNAS = r"""(function(){
+  var tab = document.querySelector('table[data-tabela="10-perfis.lista"]');
+  function larguras(){ return Array.prototype.map.call(tab.querySelectorAll('th'), function(t){
+    return Math.round(t.getBoundingClientRect().width); }); }
+  var aberta = larguras();
+  tab.querySelector('col[data-coluna="modificado"]').style.width = '154px';
+  var presa = larguras();
+  dispatchEvent(new Event('resize'));
+  return JSON.stringify({aberta: aberta, presa: presa, depois: larguras()});
+})()"""
+A_ESCOLHIDA = """document.querySelector('table[data-tabela="10-perfis.lista"]').dataset.larguras = 'criado:200'"""
+
+
+def test_a_janela_que_muda_de_tamanho_refaz_as_colunas_e_guarda_a_escolhida() -> None:
+    gerar.garantir()
+    solta, _, escolhida = _no_webkit(onde.PUBLICADO / "10-perfis.html", (1212, 809),
+                                     [AS_COLUNAS, A_ESCOLHIDA, AS_COLUNAS])
+    assert solta["depois"] == solta["aberta"] != solta["presa"]
+    assert escolhida["depois"] == escolhida["aberta"] != escolhida["presa"]
+    assert escolhida["depois"][1] == 200
 
 
 def test_os_dois_gestos_nao_perderam_o_nome_ao_virar_icone() -> None:

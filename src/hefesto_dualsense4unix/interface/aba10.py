@@ -709,6 +709,14 @@ ROTEIRO = """
     }
     function tabelas(){ return document.querySelectorAll('table[data-tabela]'); }
     function assentar(){ tabelas().forEach(function(t){ espalhar(t); medir(t); ajustar(t); }); }
+    window.addEventListener('resize', function(){
+      if(voo) return;
+      tabelas().forEach(function(t){
+        t.querySelectorAll('col').forEach(function(c){ c.style.width = ''; });
+        t.querySelectorAll('.puxador').forEach(function(p){ p.dataset.px = '0'; });
+      });
+      assentar();
+    });
     tabelas().forEach(function(t){
       new MutationObserver(function(){ espalhar(t); }).observe(
         t, {attributes: true, attributeFilter: ['data-larguras']});
