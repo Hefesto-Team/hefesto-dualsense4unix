@@ -2699,6 +2699,12 @@ def test_uma_leitura_da_mesa_monta_a_tabela_de_cores_uma_vez(
         juntas += [ctl._merged_desired_for_key(k).led for k in MACS]
     assert juntas == soltas * 2
     assert len(feitas) <= 2, f"a mesa de quatro montou a tabela {len(feitas)} vezes numa leitura"
+    contas: list[str] = []
+    resolver = ctl._auto_output_provider
+    monkeypatch.setattr(ctl, "_auto_output_provider", lambda u: contas.append(u) or resolver(u))
+    with ctl._io_lock, ctl.uma_mesa_de_cores():
+        assert [ctl._merged_desired_for_key(k).led for k in MACS * 2] == soltas * 2
+    assert sorted(contas) == [f"aabbcc00000{n}" for n in (1, 2, 3, 4)]
     feitas.clear()
     ctl.reassert_resolved_outputs()
     assert len(feitas) <= 2

@@ -295,6 +295,13 @@
    "de": "    if isinstance(fd, int):\n",
    "para": "    if fd is math:\n",
    "antigos": []
+  },
+  {
+   "o_que": "uma leitura resolve a cor de cada controle uma vez",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "        if vez is None or vez[0] != threading.get_ident():\n            return self._resolver_o_uniq(",
+   "para": "        if vez is not self:\n            return self._resolver_o_uniq(",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
