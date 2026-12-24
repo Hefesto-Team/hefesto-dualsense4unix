@@ -7,7 +7,7 @@ import sys
 from typing import Any, get_args
 import pytest
 from hefesto_dualsense4unix.interface.pacotes import (
-    GESTOS, TODOS_OS_LUGARES, a08_conexoes, a08_conexoes as a08_aprovado, a08_conexoes as conexoes,
+    GESTOS, TODOS_OS_LUGARES, a08_conexoes, a08_conexoes as conexoes,
     a08_conexoes as cx, a08_conexoes as p, Contexto, em_fundo,
 )
 from hefesto_dualsense4unix.utils.maquina import (
@@ -2384,10 +2384,6 @@ def test_a_repintura_dos_avisos_segue_de_onde_estava(avisos, i):
     assert aviso["esq"] >= (ENTRADAS[i] - 0.1) * aviso["caixa"]
 
 
-SOB_O_MOUSE_SEGUE_O_MESMO_AVISO = "D-1912-O-LETREIRO-REDUZIDO-SEGUE-O-MESMO-AVISO-NA-REPINTURA"
-A_PAUSA_E_GUARDADA_PELO_SCRIPT = "D-2012-A-PAUSA-DO-LETREIRO-E-GUARDADA-PELO-SCRIPT-E-NAO-PELO-HOVER"
-
-
 LER = r"""function(){
   var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
   var cartoes = Array.prototype.slice.call(t.querySelectorAll(':scope > .cartao-dica'));
@@ -2672,16 +2668,16 @@ def _a_cena_da_tarde(ponte, sem_ponte=SEM_PONTE):
     return {"lugares": [{"id": "L1", "nome": "Esquerda"}],
             "aparelhos": [_o_controle_da_tarde(ponte, sem_ponte)], "evitados": [],
             "canais_medidos": {"L1": True}, "vizinhos": [], "wifi": [], "portas": [],
-            "procurando": a08_aprovado.PROCURAR_DESLIGADO}
+            "procurando": cx.PROCURAR_DESLIGADO}
 
 
 def test_o_controle_sem_ponte_ocupa_a_vaga_a_espera_e_diz_por_que():
     cena = _a_cena_da_tarde(None)
-    lugar = a08_aprovado.html_do_lugar(cena["lugares"][0], cena)
+    lugar = cx.html_do_lugar(cena["lugares"][0], cena)
     assert re.search(r'<i class="aguarda" style="--p:#7eb8d4">', lugar)
-    assert "jogo" not in a08_aprovado.fala_da_lotacao(cena["lugares"][0], cena)
+    assert "jogo" not in cx.fala_da_lotacao(cena["lugares"][0], cena)
     assert re.search(r'class="coluna som off aguarda"[^>]*title="[^"]*Nada tocando neste controle agora', lugar)
-    assert "ar-ponte" not in a08_aprovado.html_dos_canais(cena)
+    assert "ar-ponte" not in cx.html_dos_canais(cena)
 
 
 FRASE_DO_CABECALHO = re.compile(
@@ -2698,13 +2694,13 @@ def test_o_cabecalho_do_adaptador_fica_sem_texto_nem_detalhe():
     assert any(lug.get("entrada") for lug in desenho["lugares"])
     assert desenho.get("storm")
     cenas = (_a_cena_da_tarde(None), desenho)
-    topos = [t for c in cenas for t in _topos(a08_aprovado.html_da_sala(c))]
+    topos = [t for c in cenas for t in _topos(cx.html_da_sala(c))]
     assert len(topos) == sum(len(c["lugares"]) for c in cenas)
     for topo in topos:
         assert not FRASE_DO_CABECALHO.search(topo)
         assert 'class="lugar-nome' in topo and 'class="lotacao' in topo
     for lug in desenho["lugares"]:
-        assert "jogo" not in a08_aprovado.fala_da_lotacao(lug, desenho)
+        assert "jogo" not in cx.fala_da_lotacao(lug, desenho)
     if not PAGINA_aprovado.exists():
         pytest.skip("a página 08 não foi gerada")
     pagina = _texto(PAGINA_aprovado)
@@ -2716,8 +2712,8 @@ def test_o_cabecalho_do_adaptador_fica_sem_texto_nem_detalhe():
 
 def test_o_porque_da_ponte_sai_escapado_no_titulo_da_coluna_e_do_mapa():
     cena = _a_cena_da_tarde(None, '"><img src=x onerror=alert(1)>')
-    lugar = a08_aprovado.html_do_lugar(cena["lugares"][0], cena)
-    mapa = a08_aprovado.html_dos_canais(cena)
+    lugar = cx.html_do_lugar(cena["lugares"][0], cena)
+    mapa = cx.html_dos_canais(cena)
     assert "<img" not in lugar and "<img" not in mapa
     assert lugar.count("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;") == 2
 
@@ -2725,37 +2721,37 @@ def test_o_porque_da_ponte_sai_escapado_no_titulo_da_coluna_e_do_mapa():
 def test_a_ponte_que_espera_o_ar_do_adaptador_nao_diz_nada_na_coluna():
     cena = _a_cena_da_tarde(None, "")
     cena["aparelhos"][0]["sem_ar"] = True
-    lugar = a08_aprovado.html_do_lugar(cena["lugares"][0], cena)
+    lugar = cx.html_do_lugar(cena["lugares"][0], cena)
     for coluna, rotulo in (("som", "Som"), ("vibra", "Vibração")):
         achado = re.search(rf'class="coluna {coluna} off aguarda"[^>]*title="([^"]*)"', lugar)
         assert achado
         assert achado.group(1) == rotulo
     assert "Nada tocando" not in lugar and "já tem" not in lugar
-    assert "pergunta-molde" not in a08_aprovado.html_da_sala(cena)
+    assert "pergunta-molde" not in cx.html_da_sala(cena)
 
 
 def test_com_a_ponte_de_pe_as_colunas_acendem_e_o_mapa_do_ar_fica_sem_icones():
     cena = _a_cena_da_tarde("som")
-    lugar = a08_aprovado.html_do_lugar(cena["lugares"][0], cena)
-    assert "ar-ponte" not in a08_aprovado.html_dos_canais(cena)
+    lugar = cx.html_do_lugar(cena["lugares"][0], cena)
+    assert "ar-ponte" not in cx.html_dos_canais(cena)
     assert '<i class="aguarda"' not in lugar and 'class="coluna som"' in lugar
 
 
 def test_a_vaga_parada_diz_zero_e_nada_tocando_e_a_de_pe_mostra_os_quadros_por_segundo():
     motivo = AltoFalanteSubsystem._motivo_da_ponte_ociosa("aa:bb:cc:00:00:c1", object(), False)
     assert motivo == SEM_PONTE and "jogo" not in motivo
-    assert a08_aprovado.por_que_sem_ponte({}) == "Nada tocando neste controle agora"
+    assert cx.por_que_sem_ponte({}) == "Nada tocando neste controle agora"
     parada = _a_cena_da_tarde(None, motivo)
-    campos = a08_aprovado.campos_da_secao(parada)
+    campos = cx.campos_da_secao(parada)
     assert (campos["hz-som"], campos["hz-vibra"]) == (["0 Hz"], ["0 Hz"])
-    lugar = a08_aprovado.html_do_lugar(parada["lugares"][0], parada, com_hz=True)
+    lugar = cx.html_do_lugar(parada["lugares"][0], parada, com_hz=True)
     for coluna in ("som", "vibra"):
         assert re.search(rf'class="coluna {coluna} off aguarda"[^>]*'
                          rf'title="[^"]*: Nada tocando neste controle agora"[^>]*>.*?'
                          rf'<span class="hz"[^>]*>0 Hz</span>', lugar)
     de_pe = _a_cena_da_tarde("som")
     de_pe["aparelhos"][0].update(hz_ponte=77.6, ponte_cedendo=False)
-    campos = a08_aprovado.campos_da_secao(de_pe)
+    campos = cx.campos_da_secao(de_pe)
     assert (campos["hz-som"], campos["hz-vibra"]) == (["78 Hz"], ["78 Hz"])
 
 
@@ -2813,14 +2809,14 @@ def cena_procurando_com_seis(adaptadores):
              for i, (nome, desenho) in enumerate(SEIS_DE_PERTO)]
     return {**base, "lugares": lugares, "aparelhos": [], "proposta": None, "enlaces": {},
             "evitados": [], "canais_medidos": {lug["id"]: True for lug in lugares}, "perto": perto,
-            "procurando": a08_aprovado.PROCURAR_LIGADO, "aberto": "L1", "destino_do_conectar": "L1"}
+            "procurando": cx.PROCURAR_LIGADO, "aberto": "L1", "destino_do_conectar": "L1"}
 
 
 @_nas_vistas
 @pytest.mark.parametrize("adaptadores", [1, 2, 3])
 def test_com_o_conectar_aberto_so_a_lista_rola_e_o_procurar_fica_ao_lado_do_segure(adaptadores, vista):
     _a_08()
-    campos = {k: v for k, v in a08_aprovado.campos_da_secao(cena_procurando_com_seis(adaptadores)).items()
+    campos = {k: v for k, v in cx.campos_da_secao(cena_procurando_com_seis(adaptadores)).items()
               if isinstance(v, (str, list))}
     passo = f"(function(){{ ({APLICAR})({json.dumps(campos)}); return {O_PAINEL_COM_A_LISTA}; }})()"
     lido = _no_webkit(PAGINA_aprovado, vista, [passo])[0]
@@ -2845,7 +2841,7 @@ OS_QUATRO_BOTOES = r"""(function(){
 @_nas_vistas
 def test_os_quatro_botoes_do_procurar_cabem_numa_linha_so(vista):
     _a_08()
-    campos = {k: v for k, v in a08_aprovado.campos_da_secao(cena_procurando_com_seis(2)).items()
+    campos = {k: v for k, v in cx.campos_da_secao(cena_procurando_com_seis(2)).items()
               if isinstance(v, (str, list))}
     passo = f"(function(){{ ({APLICAR})({json.dumps(campos)}); return {OS_QUATRO_BOTOES}; }})()"
     lido = _no_webkit(PAGINA_aprovado, vista, [passo])[0]
@@ -2859,7 +2855,7 @@ def test_os_quatro_botoes_do_procurar_cabem_numa_linha_so(vista):
 def _a_linha_do_wifi(mhz, largura):
     cena = cena_procurando_com_seis(1)
     cena["wifi"] = [{"no": "", "mhz": mhz, "largura": largura, "chave": "pci:0000:03:00.0"}]
-    canais = a08_aprovado.html_dos_canais(cena)
+    canais = cx.html_dos_canais(cena)
     pedacos = [p for p in canais.split('<div class="ar-linha"') if p.startswith(' data-id="wifi-pci-0000-03-00-0"')]
     assert len(pedacos) == 1
     return pedacos[0]
@@ -2872,8 +2868,8 @@ def test_na_rede_de_5_ghz_a_linha_do_wifi_pinta_a_rede_na_faixa_dela():
     pintadas = re.findall(r'<i class="b" title="([^"]*)"', faixa)
     assert len(pintadas) == 8 and all(t.startswith("5 GHz · canal 36 · ") for t in pintadas)
     assert pintadas[0].endswith("5170 MHz") and pintadas[-1].endswith("5240 MHz")
-    assert faixa.count("<i ") == a08_aprovado.CANAIS_DO_BT
-    assert f'<p class="od-banda">{a08_aprovado.fala_fora_do_2_4("5 GHz")}</p>' in linha
+    assert faixa.count("<i ") == cx.CANAIS_DO_BT
+    assert f'<p class="od-banda">{cx.fala_fora_do_2_4("5 GHz")}</p>' in linha
 
 
 def test_na_rede_de_2_4_ghz_a_linha_do_wifi_pinta_so_a_rede_no_ar_do_controle():
@@ -2888,22 +2884,22 @@ def test_a_linha_do_wifi_nao_pinta_rede_vizinha():
     cena = cena_procurando_com_seis(1)
     cena["wifi"] = [{"no": "", "mhz": 5180, "largura": 80, "chave": "pci:0000:03:00.0",
                      "vizinhas": [{"mhz": 2412, "largura": 20}]}]
-    linha = a08_aprovado.html_dos_canais(cena)
+    linha = cx.html_dos_canais(cena)
     assert '<i class="v"' not in linha and "vizinha" not in linha
 
 
 def test_os_radios_de_fora_tem_secao_propria_e_cada_bloco_o_trilho_da_cor_do_grupo():
     cena = cena_procurando_com_seis(1)
     cena["wifi"] = [{"no": "", "mhz": 5180, "largura": 80, "chave": "pci:0000:03:00.0"}]
-    canais = a08_aprovado.html_dos_canais(cena)
+    canais = cx.html_dos_canais(cena)
     blocos = re.findall(r'<div class="(ar-grupo|ar-do)([^"]*)"', canais)
-    assert blocos[-2:] == [("ar-grupo", f" cor-{a08_aprovado.COR_DAS_OUTRAS_CONEXOES}"),
-                           ("ar-do", f" outros cor-{a08_aprovado.COR_DAS_OUTRAS_CONEXOES}")]
-    assert f"<b>{a08_aprovado.OUTRAS_CONEXOES}</b>" in canais.split('class="ar-do outros')[0].rsplit("ar-grupo", 1)[1]
+    assert blocos[-2:] == [("ar-grupo", f" cor-{cx.COR_DAS_OUTRAS_CONEXOES}"),
+                           ("ar-do", f" outros cor-{cx.COR_DAS_OUTRAS_CONEXOES}")]
+    assert f"<b>{cx.OUTRAS_CONEXOES}</b>" in canais.split('class="ar-do outros')[0].rsplit("ar-grupo", 1)[1]
     assert all(" cor-" in classe for tipo, classe in blocos if tipo == "ar-do")
     assert len({classe for tipo, classe in blocos if tipo == "ar-do"}) == len([b for b in blocos if b[0] == "ar-do"])
-    assert a08_aprovado.COR_DAS_OUTRAS_CONEXOES not in (*a08_aprovado.CORES_DOS_ADAPTADORES,
-                                                       a08_aprovado.COR_DO_QUINTO_EM_DIANTE)
+    assert cx.COR_DAS_OUTRAS_CONEXOES not in (*cx.CORES_DOS_ADAPTADORES,
+                                                       cx.COR_DO_QUINTO_EM_DIANTE)
     css = re.sub(r"\s+", "", aba08.CSS_DA_SECAO_DO_RADIO)
     assert ".radio.ar-do{border-left:2pxsolidvar(--cor-do-grupo" in css
     assert "dashed" not in css.split(".radio.ar-grupo{")[1].split("}")[0]
@@ -2927,9 +2923,9 @@ def test_o_wifi_caindo_olha_as_ultimas_24_horas_e_diz_a_ultima():
     contadas = queda_do_wifi.quedas_do_diario(_o_diario_com_quedas(de_ontem + de_hoje), agora)[chave]
     assert (contadas.n, contadas.ultima_min) == (3, 60)
     cena = cena_procurando_com_seis(1)
-    cena["wifi"] = a08_aprovado._o_wifi_com_as_quedas(
+    cena["wifi"] = cx._o_wifi_com_as_quedas(
         [{"no": "", "mhz": 5180, "largura": 80, "chave": chave}], {chave: contadas})
-    dica, = a08_aprovado._a_dica_do_wifi(cena)
+    dica, = cx._a_dica_do_wifi(cena)
     assert dica.titulo == "Wi-Fi caindo" and dica.nivel == dicas_da_conexao.AJUSTE
     assert dica.detalhe.startswith("caiu 3") and dica.detalhe.endswith("em 24 h · última há 1 h")
     ha_pouco = queda_do_wifi.quedas_do_diario(_o_diario_com_quedas([agora - 1500.0]), agora)[chave]
@@ -2944,13 +2940,13 @@ O_AGORA_DA_EXTENSAO = [("Modo imersão", {"conexoes": [], "aparelhos": [
 
 
 def test_o_controle_da_extensao_sai_da_faixa_e_vira_o_selo_da_haptica_no_cartao():
-    faixa = a08_aprovado.html_do_agora_das_extensoes(O_AGORA_DA_EXTENSAO)
+    faixa = cx.html_do_agora_das_extensoes(O_AGORA_DA_EXTENSAO)
     assert "Starlight Blue" not in faixa and "Nova Pink" not in faixa
     assert "Lâmpada de mentira" in faixa
-    hapticas = a08_aprovado.hapticas_por_jogador(O_AGORA_DA_EXTENSAO)
+    hapticas = cx.hapticas_por_jogador(O_AGORA_DA_EXTENSAO)
     assert hapticas == {1: True, 2: False}
     c, eu = {"transport": "bt", "battery_pct": 80}, {"jogador": 1}
-    selos = {n: a08_aprovado.selos_do_cartao(c, eu, {}, None, haptica=hapticas.get(n)) for n in (1, 2, 3)}
+    selos = {n: cx.selos_do_cartao(c, eu, {}, None, haptica=hapticas.get(n)) for n in (1, 2, 3)}
     assert re.search(r'<span class="gc-selo on"[^>]*data-dica="Háptica: ligada"><svg[^>]*>'
                      r'<use href="#rd-vibra"/>', selos[1])
     assert "Háptica" not in selos[2]
@@ -2963,10 +2959,10 @@ def test_a_haptica_ligada_no_produto_acende_o_selo_de_cada_controle_em_todo_tran
     for via in ("usb", "bt"):
         ligada = {"transport": via, "battery_pct": 80, "haptica_pct": 100, "haptica_alcanca": True}
         assert re.search(r'<span class="gc-selo on"[^>]*data-dica="Háptica: ligada"><svg[^>]*>'
-                         r'<use href="#rd-vibra"/>', a08_aprovado.selos_do_cartao(ligada, eu, {}, None))
+                         r'<use href="#rd-vibra"/>', cx.selos_do_cartao(ligada, eu, {}, None))
         for apagada in ({**ligada, "haptica_pct": 0}, {**ligada, "haptica_alcanca": False},
                         {"transport": via, "battery_pct": 80}):
-            assert "Háptica" not in a08_aprovado.selos_do_cartao(apagada, eu, {}, None)
+            assert "Háptica" not in cx.selos_do_cartao(apagada, eu, {}, None)
 
 
 ALTURA_MINIMA_DO_CONECTAR_PX = 300
@@ -3021,11 +3017,11 @@ A_BATERIA_NO_CARTAO = r"""(function(selos){
 def test_o_selo_da_bateria_mostra_o_numero_da_mesma_fonte_e_sem_leitura_so_o_icone():
     eu = {"jogador": 1}
     for via in ("usb", "bt"):
-        lido = a08_aprovado.selos_do_cartao({"transport": via, "battery_pct": 65}, eu, {}, None)
+        lido = cx.selos_do_cartao({"transport": via, "battery_pct": 65}, eu, {}, None)
         assert re.search(r'<span class="gc-selo on com-numero"[^>]*data-dica="Bateria: 65%"><svg'
                          r'.*?</svg><span class="gc-pct">65%</span></span>', lido)
-        sem = a08_aprovado.selos_do_cartao({"transport": via, "battery_pct": None}, eu, {}, None)
-        assert 'gc-pct' not in sem and a08_aprovado.TRAVESSAO_DA_LINHA not in sem
+        sem = cx.selos_do_cartao({"transport": via, "battery_pct": None}, eu, {}, None)
+        assert 'gc-pct' not in sem and cx.TRAVESSAO_DA_LINHA not in sem
         assert 'class="gc-selo" role="img" aria-label="Bateria: sem leitura"' in sem
     for c in aba08.MESA:
         if c.get("conectado", True):
@@ -3037,17 +3033,17 @@ def test_o_desenho_da_bateria_enche_na_proporcao_do_valor_e_avisa_quando_esta_ba
     eu = {"jogador": 1}
     larguras = {}
     for carga in (15, 19, 20, 65, 100):
-        lido = a08_aprovado.selos_do_cartao({"transport": "bt", "battery_pct": carga}, eu, {}, None)
+        lido = cx.selos_do_cartao({"transport": "bt", "battery_pct": carga}, eu, {}, None)
         selo = re.search(r'<span class="(gc-selo[^"]*)"[^>]*data-dica="Bateria: [^"]*">(.*?)</svg>', lido)
         assert selo
         miolo = re.search(r'<rect class="gc-carga"[^>]* width="([\d.]+)"', selo.group(2))
         assert miolo
         larguras[carga] = float(miolo.group(1))
-        assert (" baixa" in selo.group(1)) == (carga < a08_aprovado.BATERIA_BAIXA)
+        assert (" baixa" in selo.group(1)) == (carga < cx.BATERIA_BAIXA)
     for carga, largura in larguras.items():
-        assert abs(largura - a08_aprovado.MIOLO_DA_BATERIA * carga / 100) < 0.06
+        assert abs(largura - cx.MIOLO_DA_BATERIA * carga / 100) < 0.06
     assert larguras[15] < larguras[65] < larguras[100]
-    sem = a08_aprovado.selos_do_cartao({"transport": "bt", "battery_pct": None}, eu, {}, None)
+    sem = cx.selos_do_cartao({"transport": "bt", "battery_pct": None}, eu, {}, None)
     assert "gc-carga" not in sem and " baixa" not in sem
     visto = re.search(r'data-dica="Visto como: [^"]*">(.*?)</svg>', sem).group(1)
     assert '<rect x="3" y="4.5" width="18" height="12"' in visto
@@ -3056,7 +3052,7 @@ def test_o_desenho_da_bateria_enche_na_proporcao_do_valor_e_avisa_quando_esta_ba
 @_nas_vistas
 def test_o_numero_da_bateria_cabe_no_cartao_numa_linha_so_com_a_cor_do_icone(vista):
     _a_08()
-    pior = a08_aprovado.selos_do_cartao({"transport": "bt", "battery_pct": 100}, {"jogador": 1}, {}, None,
+    pior = cx.selos_do_cartao({"transport": "bt", "battery_pct": 100}, {"jogador": 1}, {}, None,
                                haptica=True)
     lido = _no_webkit(PAGINA_aprovado, vista, [f"({A_BATERIA_NO_CARTAO})({json.dumps(pior)})"])[0]
     cartoes = json.loads(lido) if isinstance(lido, str) else lido
@@ -3153,7 +3149,7 @@ def test_a_pergunta_do_adaptador_cheio_conta_os_controles_como_o_governador(teto
 
 def test_com_o_letreiro_e_o_adaptador_cheio_so_a_lista_dele_rola_e_o_miolo_cabe():
     _a_08()
-    campos = {k: v for k, v in a08_aprovado.campos_da_secao(cena_com_quatro_no_aberto()).items()
+    campos = {k: v for k, v in cx.campos_da_secao(cena_com_quatro_no_aberto()).items()
               if isinstance(v, (str, list))}
     passo = f"(function(){{ ({APLICAR})({json.dumps(campos)}); return 1; }})()"
     lido = _no_webkit(PAGINA_aprovado, VISTA, [passo, "1", A_LISTA_ABERTA])[-1]
@@ -3200,7 +3196,7 @@ A_FILA_NA_LARGURA = r"""(function(selos){
 def test_os_icones_do_cartao_ocupam_a_largura_da_linha_sem_mudar_a_altura(vista, haptica):
     _a_08()
     for bateria in (100, None):
-        selos = a08_aprovado.selos_do_cartao({"transport": "bt", "battery_pct": bateria}, {"jogador": 1}, {}, None,
+        selos = cx.selos_do_cartao({"transport": "bt", "battery_pct": bateria}, {"jogador": 1}, {}, None,
                                     haptica=haptica)
         lido = _no_webkit(PAGINA_aprovado, vista, [f"({A_FILA_NA_LARGURA})({json.dumps(selos)})"])[0]
         cartoes = json.loads(lido) if isinstance(lido, str) else lido
@@ -3339,10 +3335,6 @@ def test_o_motor_da_pagina_tambem_deixa_o_pendrive_e_concorda_com_o_python(tmp_p
 def test_a_pagina_publicada_tem_a_reserva():
     reserva = "if (ordem.indexOf(a.classe) !== -1) return;"
     assert reserva in pagina_do_mapa.pagina()
-    assert reserva in pagina_do_mapa.pagina()
-
-
-DECISAO = "D-2409-O-HEFESTO-NUNCA-GRAVA-A-CALIBRACAO"
 
 
 def _repouso_a(bytes_de_desvio, n=60):
@@ -5118,7 +5110,7 @@ def _botoes_da_grade(html):
 
 
 def test_o_painel_o_que_e_traz_os_dezessete_tipos_na_ordem_com_o_glifo_de_cada_um():
-    grade = a08_aprovado.grade_do_o_que_e("E1")
+    grade = cx.grade_do_o_que_e("E1")
     botoes = _botoes_da_grade(grade)
     assert [b[0] for b in botoes] == [b[3] for b in botoes] == list(TIPOS_NA_PERGUNTA)
     glifos = {valor: glifo for valor, _classe, glifo, _rotulo in botoes}
@@ -5142,7 +5134,7 @@ def test_o_tipo_novo_grava_e_a_declaracao_o_aceita(pac, a08, um_vizinho):
 
 
 def test_o_outro_aparelho_usa_o_cubo_e_o_nao_sei_o_ponto_de_interrogacao():
-    a08 = a08_aprovado
+    a08 = cx
     assert (a08.glifo_do_tipo("outro"), a08.glifo_do_tipo("nao_sei"), a08.glifo_do_tipo("")) == (
         "cubo", "ajuda", "ajuda")
     assert a08.nome_do_tipo("outro") == "Outro aparelho"
@@ -5155,7 +5147,7 @@ def test_o_outro_aparelho_usa_o_cubo_e_o_nao_sei_o_ponto_de_interrogacao():
 
 
 def test_o_radio_declarado_controle_ou_receptor_entra_na_regua_sem_quebrar():
-    a08 = a08_aprovado
+    a08 = cx
     cena = {"vizinhos": [{"id": "E9", "tipo": "controle"}, {"id": "E8", "tipo": "receptor"}]}
     linhas = {o.id: (o, rot) for o, rot in a08._os_outros_radios(cena)}
     assert linhas["E9"][0].tipo == "gamepad" and 'href="#rd-ds"' in linhas["E9"][1]
@@ -5173,9 +5165,9 @@ def test_quem_perde_canais_sai_so_com_desenho_e_nome_em_ordem():
 
 
 def _descoberta_em_campos(d):
-    with unittest.mock.patch.object(a08_aprovado, "_DESCOBERTA", d), \
-            unittest.mock.patch.object(a08_aprovado, "_WIFI_NO_GESTO", {}):
-        return {k: v for k, v in a08_aprovado.campos_da_descoberta({"vizinhos": []}).items()}
+    with unittest.mock.patch.object(cx, "_DESCOBERTA", d), \
+            unittest.mock.patch.object(cx, "_WIFI_NO_GESTO", {}):
+        return {k: v for k, v in cx.campos_da_descoberta({"vizinhos": []}).items()}
 
 
 def test_a_fala_muda_aos_20_s_e_o_prazo_deixa_a_causa_nos_campos():
@@ -5193,7 +5185,7 @@ def test_a_fala_muda_aos_20_s_e_o_prazo_deixa_a_causa_nos_campos():
 
 
 def test_o_wifi_no_prazo_nao_fala_do_encaixe_da_usb(monkeypatch):
-    a08 = a08_aprovado
+    a08 = cx
     linha = dataclasses.make_dataclass("L", ["id", "sem_faixa"])(
         CHAVE_DO_DONGLE, a08.faixas_do_ar.NAO_DESCOBERTA)
     for presente, causa in ((False, rsf.CAUSA_NAO_VOLTOU), (True, rsf.CAUSA_NAO_SAIU)):
@@ -5309,12 +5301,12 @@ FOLHA_CLARA_DE_TESTE = (":root{--app-bg:#eef0f5 !important;--panel:#ffffff !impo
 def _plasticos_conhecidos():
     with open(cor_do_plastico.TABELA_DAS_CORES, encoding="utf-8") as f:
         ids = sorted({linha["id"] for linha in csv.DictReader(f)})
-    cores = {i: a08_aprovado._hex_do_plastico(i) for i in ids}
+    cores = {i: cx._hex_do_plastico(i) for i in ids}
     return {i: c for i, c in cores.items() if c}
 
 
 def _medir_os_glifos(folha, cores):
-    glifos = "".join(f'<li data-mk="{i}">{a08_aprovado._silhueta({"cor": c})}</li>' for i, c in cores.items())
+    glifos = "".join(f'<li data-mk="{i}">{cx._silhueta({"cor": c})}</li>' for i, c in cores.items())
     return r"""(function(folha, glifos){
   if(folha){ var s = document.createElement('style'); s.textContent = folha; document.head.appendChild(s); }
   document.getElementById('cx8-3').checked = true;
@@ -5337,7 +5329,7 @@ def _rgb(css):
 
 
 def test_o_minimo_do_contorno_e_o_mesmo_da_borda_do_plastico():
-    js = _texto(pathlib.Path(a08_aprovado.__file__).parents[1] / "base-comum.js")
+    js = _texto(pathlib.Path(cx.__file__).parents[1] / "base-comum.js")
     assert float(re.search(r"const MINIMO = ([\d.]+);", js).group(1)) == cor_do_plastico.RAZAO_DA_BORDA
     assert "__hefContorno" in janela.CONTORNAR_DE_NOVO
 

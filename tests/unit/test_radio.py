@@ -2453,10 +2453,7 @@ def test_sem_ponte_do_microfone_a_voz_e_nao_sei() -> None:
 
 @pytest.fixture()
 def diario_a5(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv(diario_do_radio.ENV_TRAVA, str(tmp_path / "radio.lock"))
-    caminho = tmp_path / "radio-diario.jsonl"
-    monkeypatch.setenv(diario_do_radio.ENV_DIARIO, str(caminho))
-    return caminho
+    return preparar_o_diario(tmp_path, monkeypatch)
 
 
 @pytest.fixture()
@@ -2838,7 +2835,7 @@ def test_o_publicar_nao_abre_o_dono_antes_de_ligar(
 
     assert central.publicar([]) == {"movimentos": [], "em_curso": False, "proposta": None,
                                     "busca": None, "pedindo": []}
-    assert not _esperar(lambda: bool(pedidos), teto=0.3), "o state_full abriu o dono do BlueZ"
+    assert not esperar(lambda: bool(pedidos), teto=0.3), "o state_full abriu o dono do BlueZ"
 
 
 def test_pelo_caminho_de_reserva_o_tique_nao_espera_a_foto(diario_a5: Path) -> None:
@@ -2850,7 +2847,7 @@ def test_pelo_caminho_de_reserva_o_tique_nao_espera_a_foto(diario_a5: Path) -> N
 
     assert time.monotonic() - antes < 1.0, "o tique esperou a foto do rádio"
     lento.solta.set()
-    assert _esperar(lambda: central._adaptadores_em_cache is not None)
+    assert esperar(lambda: central._adaptadores_em_cache is not None)
     assert lento.fotos == 1
 
 
@@ -2872,17 +2869,8 @@ def test_depois_de_ligar_o_tique_nao_reabre_o_dono(
     central.publicar([])
 
     assert threading.current_thread().name not in fios, "o tique abriu o dono"
-    assert _esperar(lambda: central._adaptadores_em_cache is not None)
+    assert esperar(lambda: central._adaptadores_em_cache is not None)
     assert fios, "a foto não se refez no fio"
-
-
-def _esperar(condicao: Any, teto: float = 3.0) -> bool:
-    fim = time.monotonic() + teto
-    while time.monotonic() < fim:
-        if condicao():
-            return True
-        time.sleep(0.01)
-    return bool(condicao())
 
 
 def test_sob_a_suite_o_esquecer_nao_chama_a_ponte_de_verdade(
@@ -5999,7 +5987,7 @@ def _sig(*numeros: int) -> tuple[str, ...]:
     return tuple(f"0000{n:04x}-0000-1000-8000-00805f9b34fb" for n in numeros)
 
 
-@pytest.mark.parametrize(("classe", "gap", "nome", "sig", "desenho"), [
+@pytest.mark.parametrize("classe,gap,nome,sig,desenho", [
     (None, 0x32, "", 0, "balanca"), (0x090C, None, "", 0, "balanca"),
     (None, None, "Scale", 0, "balanca"), (None, 3, "", 0, "relogio"),
     (None, None, "Watch", 0, "relogio"), (None, 3, "Band", 0, "pulseira"),
@@ -6011,7 +5999,7 @@ def _sig(*numeros: int) -> tuple[str, ...]:
     (None, None, "QX", 0x180D, "outro"), (None, 3, "QX", 0x180D, "relogio")])
 def test_o_desenho_le_o_servico_anunciado(
         classe: Any, gap: Any, nome: str, sig: int, desenho: str) -> None:
-    aparencia = None if gap is None else gap << 6
+    aparencia = gap and gap << 6
     tipo = censo.tipo_do_aparelho("", classe, aparencia)
     assert censo.desenho_do_aparelho(tipo, classe, aparencia, nome, _sig(0x180F, sig)) == desenho
 
@@ -8978,14 +8966,6 @@ class _PonteA23:
 
 
 @pytest.fixture()
-def diario_a23(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv(diario_do_radio.ENV_TRAVA, str(tmp_path / "radio.lock"))
-    caminho = tmp_path / "radio-diario.jsonl"
-    monkeypatch.setenv(diario_do_radio.ENV_DIARIO, str(caminho))
-    return caminho
-
-
-@pytest.fixture()
 def mundo_a23() -> rm.RadioDeMentira:
     return rm.RadioDeMentira()
 
@@ -9027,7 +9007,7 @@ def _ler(dono_a23: bd.DonoVivo, botoes: set[str], aparelho: str = VERMELHO) -> N
 
 
 def test_a_saida_sem_razao_de_controle_parado_nao_e_chamada_de_volta(
-    diario_a23: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
+    diario_a5: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
 ) -> None:
     mundo_a23.pareado(SALA, VERMELHO, conectado=True)
     central = _central_a23(dono_a23, mundo_a23, relogio_a23)
@@ -9040,7 +9020,7 @@ def test_a_saida_sem_razao_de_controle_parado_nao_e_chamada_de_volta(
 
 
 def test_a_saida_sem_razao_de_controle_em_uso_e_chamada_de_volta(
-    diario_a23: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
+    diario_a5: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
 ) -> None:
     mundo_a23.pareado(SALA, VERMELHO, conectado=True)
     central = _central_a23(dono_a23, mundo_a23, relogio_a23)
@@ -9053,7 +9033,7 @@ def test_a_saida_sem_razao_de_controle_em_uso_e_chamada_de_volta(
 
 
 def test_o_controle_desligado_segurando_o_ps_nao_e_chamado_de_volta(
-    diario_a23: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
+    diario_a5: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
 ) -> None:
     mundo_a23.pareado(SALA, VERMELHO, conectado=True)
     central = _central_a23(dono_a23, mundo_a23, relogio_a23)
@@ -9067,7 +9047,7 @@ def test_o_controle_desligado_segurando_o_ps_nao_e_chamado_de_volta(
 
 
 def test_o_botao_mexido_ha_muito_tempo_nao_conta_como_em_uso(
-    diario_a23: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
+    diario_a5: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
 ) -> None:
     mundo_a23.pareado(SALA, VERMELHO, conectado=True)
     central = _central_a23(dono_a23, mundo_a23, relogio_a23)
@@ -9082,7 +9062,7 @@ def test_o_botao_mexido_ha_muito_tempo_nao_conta_como_em_uso(
 
 
 def test_o_ultimo_tique_velho_nao_diz_que_o_controle_estava_em_uso(
-    diario_a23: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
+    diario_a5: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
 ) -> None:
     mundo_a23.pareado(SALA, VERMELHO, conectado=True)
     central = _central_a23(dono_a23, mundo_a23, relogio_a23)
@@ -9096,7 +9076,7 @@ def test_o_ultimo_tique_velho_nao_diz_que_o_controle_estava_em_uso(
 
 
 def test_a_saida_com_razao_de_queda_segue_chamando_o_controle_parado(
-    diario_a23: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
+    diario_a5: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
 ) -> None:
     mundo_a23.pareado(SALA, VERMELHO, conectado=True)
     central = _central_a23(dono_a23, mundo_a23, relogio_a23)
@@ -9111,7 +9091,7 @@ def test_a_saida_com_razao_de_queda_segue_chamando_o_controle_parado(
 
 
 def test_o_bluez_que_ja_mandou_a_razao_a_entrega_a_cada_saida(
-    diario_a23: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
+    diario_a5: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio
 ) -> None:
     mundo_a23.pareado(SALA, VERMELHO, conectado=True)
     mundo_a23.pareado(SALA, AZUL, conectado=True)
@@ -9128,7 +9108,7 @@ def test_o_bluez_que_ja_mandou_a_razao_a_entrega_a_cada_saida(
 
 
 def test_a_faxina_pergunta_a_ponte_uma_vez_e_nao_tenta_o_esquecer_sem_a_regra(
-    diario_a23: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio,
+    diario_a5: Path, mundo_a23: rm.RadioDeMentira, dono_a23: bd.DonoVivo, relogio_a23: rm.Relogio,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     esquecidos: list[tuple[str, str]] = []
