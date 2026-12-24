@@ -1702,7 +1702,7 @@ elif [[ ! -x "${DISABLE_STEAM_INPUT_SCRIPT}" ]]; then
 else
     log "devolvendo o Steam Input como estava antes do Hefesto, em todos os localconfig.vdf"
     _si_rc=0
-    _si_saida="$(bash "${DISABLE_STEAM_INPUT_SCRIPT}" --restore --de-antes 2>&1)" || _si_rc=$?
+    _si_saida="$(_fora_do_desvio bash "${DISABLE_STEAM_INPUT_SCRIPT}" --restore --de-antes 2>&1)" || _si_rc=$?
     [[ -z "${_si_saida}" ]] || printf '%s\n' "${_si_saida}"
     _si_devolvidos="$(grep -c 'devolvido o Steam Input de antes' <<<"${_si_saida}" || true)"
     case "${_si_rc}" in
@@ -1877,7 +1877,7 @@ fi
 LAUNCH_STRIP_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/steam_launch_options.py"
 if [[ -f "${LAUNCH_STRIP_PY}" ]] && command -v python3 >/dev/null 2>&1; then
     log "removendo Launch Options do Hefesto (wrapper + veneno legado) dos localconfig.vdf"
-    if python3 "${LAUNCH_STRIP_PY}" --strip --stop-steam; then
+    if _fora_do_desvio python3 "${LAUNCH_STRIP_PY}" --strip --stop-steam; then
         log "  backups .bak.hefesto-launch-<ts> ao lado de cada vdf"
     else
         log "  ERRO: strip adiado (Steam não fechou?) — rode com a Steam fechada:"

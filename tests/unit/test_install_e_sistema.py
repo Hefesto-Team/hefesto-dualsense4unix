@@ -8416,7 +8416,7 @@ def _o_sudo_do_roteiro(texto):
         "_start_sudo_keepalive() { :; }\nacquire_sudo\n"]
 
 
-def _rodar_na_raiz_de_mentira(raiz, trechos, terminal):
+def _rodar_na_raiz_de_mentira(raiz, trechos, terminal, **mais):
     roteiro = ("set -euo pipefail\nlog() { printf '[uninstall] %s\\n' \"$*\"; }\nwarn() { log \"$*\"; }\n"
                f"DRY_RUN=0 _NEEDS_SUDO=1 REMOVE_UDEV=1 KEEP_CONFIG=0 ROOT_DIR='{RAIZ}'\n"
                + _DO_SISTEMA.sub(lambda m: f"{raiz}/{m.group(1)}/", "".join(trechos)))
@@ -8427,7 +8427,7 @@ def _rodar_na_raiz_de_mentira(raiz, trechos, terminal):
         "RAIZ_DE_MENTIRA": str(raiz), "SUDO_ASKPASS": str(raiz / "bin/pedir-a-senha"),
         "HEFESTO_DESEMPENHO_RAIZ": str(raiz), "HEFESTO_DESEMPENHO_SUDO": "sudo",
         "HEFESTO_BT_ETC": str(raiz / "etc/bluetooth"), "LC_ALL": "C.UTF-8",
-        "HEFESTO_UCM_RAIZ": str(raiz / "usr/share/alsa/ucm2"),
+        "HEFESTO_UCM_RAIZ": str(raiz / "usr/share/alsa/ucm2"), **mais,
     }
     ucm = raiz / "usr/share/alsa/ucm2"
     if ucm.is_dir():
@@ -8511,6 +8511,45 @@ def test_o_install_sem_terminal_da_aos_filhos_o_mesmo_askpass(tmp_path):
     assert feito.returncode == 0
     assert "a terminal is required" not in dito
     assert not any((tmp_path / "tmp").iterdir())
+
+
+@pytest.mark.parametrize("recusa, fim", [("", ""), ("", "kill -TERM $$\n"), ("", "kill -HUP $$\n"), ("modo", ""), ("roda", "")])
+def test_o_desvio_do_sudo_nao_mora_no_tmp_nem_fica_em_quem_o_install_deixa_vivo(tmp_path, recusa, fim):
+    _maquina_instalada(tmp_path)
+    sessao = tmp_path / "sessao"
+    sessao.mkdir()
+    sessao.chmod(0o777 if recusa == "modo" else 0o700)
+    vivo = '#!/bin/sh\necho "$PATH" >> "$RAIZ_DE_MENTIRA/vivos"\n'
+    for nome, corpo in (("bin/python3", vivo), ("venv/bin/python", vivo), (
+            "bin/chmod", '#!/bin/sh\ncase "$*" in *"$SEM_RODAR"*) exit 0 ;; esac\nexec /bin/chmod "$@"\n')):
+        (tmp_path / nome).parent.mkdir(parents=True, exist_ok=True)
+        _gravar(tmp_path / nome, corpo)
+        (tmp_path / nome).chmod(0o755)
+    texto = _texto(RAIZ / "install.sh")
+    feito = _rodar_na_raiz_de_mentira(tmp_path, [
+        *_o_sudo_do_roteiro(texto),
+        'source "${ROOT_DIR}/scripts/lib/a_steam_fechada_uma_vez.sh"\ncumprir_a_troca() { :; }\n'
+        f"VENV_DIR='{tmp_path}/venv' LAUNCH_MIGRATE_PY=x _steam_fechada_por_nos=1\n",
+        _trecho_do_desinstalar(texto, r'if \[\[ "\$\{DRY_RUN:-0\}" -eq 1 \]\]; then\n    _faria "fechar e reabrir'),
+        _trecho_do_desinstalar(texto, " +trap '_cleanup_sudo_keepalive; reabrir_a_steam_se_fechei", r"\n"),
+        'reabrir_a_steam_se_fechei\n_steam_fechada_por_nos=1\ncommand -v sudo > "${RAIZ_DE_MENTIRA}/o-sudo-do-filho"\n',
+        fim,
+    ], terminal=False, XDG_RUNTIME_DIR=str(sessao), WAYLAND_DISPLAY="mentira",
+        SEM_RODAR=f"{sessao}/" if recusa == "roda" else "nenhum")
+    sessao.chmod(0o700)
+    desvio = Path(_texto(tmp_path / "o-sudo-do-filho").strip()).parent
+    assert fim or feito.returncode == 0
+    assert desvio.parent == (tmp_path if recusa else sessao) and not desvio.exists()
+    assert not list(sessao.iterdir())
+    vivos = _texto(tmp_path / "vivos").splitlines()
+    assert len(vivos) == 3 and "sudo-dos-filhos" in desvio.name and "sudo-dos-filhos" not in "".join(vivos)
+
+
+def test_quem_o_install_deixa_vivo_nasce_fora_do_desvio():
+    vivos = re.compile(r'recarga_do_install 2>|--(reabrir|stop)-steam|(\.sh|_SCRIPT\})" --(apply|restore)')
+    linhas = [linha for nome in ("install.sh", "uninstall.sh", "scripts/lib/a_steam_fechada_uma_vez.sh")
+              for linha in _texto(RAIZ / nome).splitlines() if vivos.search(linha)]
+    assert len(linhas) == 7 and all("_fora_do_desvio " in linha for linha in linhas)
 
 
 def test_o_atalho_antigo_sai_pelo_nome_exato_e_o_vizinho_fica(tmp_path):
