@@ -491,6 +491,27 @@
    "de": "        run_pkg python-gi-cairo || true\n        _ligar_o_sistema_na_venv\n",
    "para": "        run_pkg python-gi-cairo || true\n",
    "antigos": []
+  },
+  {
+   "o_que": "religar com o Python da própria venv aponta o gi e o cairo para eles mesmos, e a venv os perde",
+   "arquivo": "scripts/lib/saude_da_venv.sh",
+   "de": "    if os.path.realpath(os.path.dirname(alvo)) == os.path.realpath(sistema):\n        continue\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o ensaio cala o pacote do cairo que o install de verdade pediria com sudo",
+   "arquivo": "install.sh",
+   "de": "            >/dev/null 2>&1 && _FALTA_NA_VENV=\"cairo\"\n",
+   "para": "            >/dev/null 2>&1\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o ensaio avisa que a venv ficou sem o cairo que ele só disse que instalaria",
+   "arquivo": "install.sh",
+   "de": "    if [[ \"${DRY_RUN:-0}\" -ne 1 && -n \"${_FALTA_NA_VENV}\" ]]; then\n",
+   "para": "    if [[ -n \"${_FALTA_NA_VENV}\" ]]; then\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -556,7 +577,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 350500,
+  "valor": 350700,
   "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida"
  }
 }

@@ -927,7 +927,12 @@ _FALTA_NA_VENV=""
 
 _ligar_o_sistema_na_venv() {
     _FALTA_NA_VENV=""
-    [[ "${DRY_RUN:-0}" -ne 1 && -x "${VENV_DIR}/bin/python" ]] || return 0
+    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+        "${_VENV_PYTHON}" -I -c 'import importlib.util as u, sys; sys.exit(not u.find_spec("gi") or bool(u.find_spec("cairo")))' \
+            >/dev/null 2>&1 && _FALTA_NA_VENV="cairo"
+        return 0
+    fi
+    [[ -x "${VENV_DIR}/bin/python" ]] || return 0
     local _dito _ligado
     if ! _dito="$(ligar_o_sistema_na_venv "${VENV_DIR}" "${_VENV_PYTHON}" 2>/dev/null)"; then
         warn "não consegui ligar o gi e o cairo do sistema à .venv — confira se ${VENV_DIR} aceita escrita e reexecute ./install.sh"
@@ -1833,14 +1838,14 @@ unset _btmic_faltando
 
 _ligar_o_sistema_na_venv
 if [[ -n "${_FALTA_NA_VENV}" ]]; then
-    printf '\n      O Python do sistema (%s) não tem: %s — sem o cairo, o giratório de espera da janela não se desenha\n' \
+    printf '\n      O Python do sistema (%s) não tem: %s — sem o cairo, a janela fica sem o giratório de espera e sem o desenho dos botões de fechar e minimizar\n' \
         "${_VENV_PYTHON}" "${_FALTA_NA_VENV}"
     ask_yn "instalar agora com sudo?" "${AUTO_YES}" "y"
     if [[ "${REPLY,,}" =~ ^y ]]; then
         run_pkg python-gi-cairo || true
         _ligar_o_sistema_na_venv
     fi
-    if [[ -n "${_FALTA_NA_VENV}" ]]; then
+    if [[ "${DRY_RUN:-0}" -ne 1 && -n "${_FALTA_NA_VENV}" ]]; then
         warn "a .venv ficou sem ${_FALTA_NA_VENV} — rode: $(comando_manual_pkg python-gi-cairo) e reexecute ./install.sh"
     fi
 fi

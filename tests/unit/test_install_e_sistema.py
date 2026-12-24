@@ -1077,7 +1077,7 @@ def test_a_venv_enxerga_o_gi_e_o_cairo_que_chegam_depois_dela(tmp_path):
     assert "sem gi cairo" in _criar_a_venv(str(venv), str(python)).stderr
     assert _sondar(venv)["gi"] == []
 
-    def instalar(pacote="", meio=""):
+    def instalar(pacote="", meio="", ensaio=0):
         roteiro = "\n".join([
             "set -euo pipefail",
             f'source "{LIB}"',
@@ -1087,7 +1087,7 @@ def test_a_venv_enxerga_o_gi_e_o_cairo_que_chegam_depois_dela(tmp_path):
             'comando_manual_pkg() { printf "gerente %s" "$*"; }',
             f'chega() {{ [[ -z "$1" ]] || cp -r "{molde}/$1" "{pacotes}/"; }}',
             f'run_pkg() {{ printf "PACOTE %s\\n" "$1"; chega "{pacote}"; }}',
-            f'AUTO_YES=1 DRY_RUN=0 VENV_DIR="{venv}" _VENV_PYTHON="{python}" _RC_PACOTE_A_MEIO=75',
+            f'AUTO_YES=1 DRY_RUN={ensaio} VENV_DIR="{venv}" _VENV_PYTHON="{python}" _RC_PACOTE_A_MEIO=75',
             _trecho('_FALTA_NA_VENV=""', "_garantir_deps_de_sistema() {", False),
             _trecho('_PY_DO_GTK="${VENV_DIR}', "_garantir_deps_de_sistema", False),
             '_dep_presente svg && _dep_presente webkit && printf "CONFERIDO\\n"',
@@ -1102,6 +1102,8 @@ def test_a_venv_enxerga_o_gi_e_o_cairo_que_chegam_depois_dela(tmp_path):
     codigo, dito, pedidos = instalar(pacote="gi")
     assert codigo == 0 and "CONFERIDO" in dito and pedidos == ["python-gi", "python-gi-cairo"]
     assert "AVISO a .venv ficou sem cairo" in dito
+    _, dito, pedidos = instalar(ensaio=1)
+    assert pedidos == ["python-gi-cairo"] and "AVISO" not in dito
     (venv / "sistema" / "gi").unlink()
     _, dito, pedidos = instalar(meio="cairo")
     assert pedidos == [] and "CONFERIDO" in dito and "AVISO" not in dito
@@ -1109,6 +1111,7 @@ def test_a_venv_enxerga_o_gi_e_o_cairo_que_chegam_depois_dela(tmp_path):
     shutil.rmtree(pacotes / "cairo")
     _, dito, pedidos = instalar(pacote="cairo")
     assert pedidos == ["python-gi-cairo"] and "AVISO" not in dito
+    _criar_a_venv(str(venv), str(venv / "bin" / "python"))
     ligados = _sondar(venv)["gi"] + _sondar(venv)["cairo"]
     assert len(ligados) == 2 and all(_dentro(str(Path(p).parent), venv / "sistema") for p in ligados)
     assert "passou a enxergar" not in instalar()[1]

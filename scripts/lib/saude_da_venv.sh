@@ -54,6 +54,8 @@ for nome in ("gi", "cairo"):
             continue
         alvo = list(achado.submodule_search_locations)[0]
     link = os.path.join(sistema, nome)
+    if os.path.realpath(os.path.dirname(alvo)) == os.path.realpath(sistema):
+        continue
     if os.path.islink(link) and os.readlink(link) == alvo:
         continue
     if os.path.lexists(link):
