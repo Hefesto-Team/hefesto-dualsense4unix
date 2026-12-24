@@ -1179,7 +1179,8 @@ class PonteMicBluetooth:
         palavra = self._vez_da_palavra
 
         def ainda() -> bool:
-            return not self._parar_evt.is_set() and palavra == self._vez_da_palavra
+            return (not self._parar_evt.is_set() and palavra == self._vez_da_palavra
+                    and not self._chega_alguem())
 
         if self._olhar_agora() is True or not ainda():
             return True
@@ -1258,6 +1259,10 @@ class PonteMicBluetooth:
         if pedido_do_usuario is not None:
             self._pedir_mic(pedido_do_usuario)
             return self._mic_pedido
+        if self._chega_alguem():
+            self._ultimo_olhar_na_source = float("-inf")
+            self._pedir_mic(True)
+            return self._mic_pedido
         relogio = time.monotonic() if agora is None else agora
         if (
             self._mic_pedido is not None
@@ -1281,6 +1286,12 @@ class PonteMicBluetooth:
             return self._mic_pedido
         self._pedir_mic(estado.strip().upper() == ESTADO_COM_OUVINTE)
         return self._mic_pedido
+
+    def _chega_alguem(self) -> bool:
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+        return (self._pedido_do_usuario is None and RETRATO.chegou_alguem_em() is not None
+                and RETRATO.vivo)
 
     def _pedir_mic(self, ligar: bool) -> None:
         if self._mic_pedido is ligar:

@@ -1705,6 +1705,30 @@ def test_o_ouvinte_que_chega_acorda_a_ponte_pelo_evento_e_a_fala_entra(par, retr
         ponte.parar()
 
 
+def test_quem_chega_liga_o_microfone_do_radio_ja_no_aviso_e_a_releitura_decide(par, retrato, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "GUARDA_SEM_OUVINTE_S", 30.0)
+    src = _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE)
+    ponte = _ponte_com(par, src, "0b")
+    assert ponte.iniciar()
+    try:
+        time.sleep(0.05)
+        assert _pedidos_de_ligar(par) == 0
+        retrato.chegou_aviso("source-outputs", novo=True)
+        assert _esperar_m3(lambda: _pedidos_de_ligar(par) == 1, prazo=0.4)
+        par.emitir(_report_de_audio(bytes(bt.MIC_OPUS_LEN)))
+        assert _esperar_m3(lambda: len(src.pcm) == 1, prazo=0.4)
+        retrato.reler(["source-outputs"])
+        assert _esperar_m3(lambda: not ponte.mic_no_ar, prazo=0.8)
+        ponte.dizer_o_pedido_do_usuario(False)
+        time.sleep(0.1)
+        dormidas = src.calou
+        retrato.chegou_aviso("source-outputs", novo=True)
+        time.sleep(0.2)
+        assert (_pedidos_de_ligar(par), src.calou) == (1, dormidas)
+    finally:
+        ponte.parar()
+
+
 def test_a_palavra_do_usuario_acorda_a_ponte_que_dorme(par, retrato) -> None:  # type: ignore[no-untyped-def]
     ponte = _ponte_com(par, _SourceComOuvinte(bt.ESTADO_SEM_OUVINTE), "04")
     assert ponte.iniciar()

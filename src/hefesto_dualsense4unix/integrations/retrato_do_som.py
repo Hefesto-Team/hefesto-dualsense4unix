@@ -412,6 +412,7 @@ class RetratoDoSom:
                 self._nossa_ate = 0.0
             else:
                 self._chegadas.append(agora)
+                self._mudou.notify_all()
 
     def vem_um_ouvinte_nosso(self, prazo_s: float) -> None:
         with self._trava:

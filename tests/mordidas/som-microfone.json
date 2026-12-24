@@ -322,6 +322,34 @@
    "de": "novo=linha.split()[1] == \"'new'\"",
    "para": "novo=True",
    "antigos": []
+  },
+  {
+   "o_que": "o aviso de quem chega acorda a ponte do rádio que dorme",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/retrato_do_som.py",
+   "de": "                self._chegadas.append(agora)\n                self._mudou.notify_all()\n",
+   "para": "                self._chegadas.append(agora)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o microfone do rádio liga no aviso, sem esperar a releitura",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "        if self._chega_alguem():\n            self._ultimo_olhar_na_source = float(\"-inf\")\n            self._pedir_mic(True)\n            return self._mic_pedido\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a releitura que não acha ouvinte desliga o microfone do rádio na hora",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "            self._ultimo_olhar_na_source = float(\"-inf\")\n            self._pedir_mic(True)\n",
+   "para": "            self._ultimo_olhar_na_source = time.monotonic()\n            self._pedir_mic(True)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com o microfone calado no botão, quem chega não acorda a ponte do rádio",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "        return (self._pedido_do_usuario is None and RETRATO.chegou_alguem_em() is not None\n                and RETRATO.vivo)\n",
+   "para": "        return RETRATO.chegou_alguem_em() is not None and RETRATO.vivo\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
