@@ -95,8 +95,16 @@
     {
       "o_que": "o portão sem-uso não conta o chamador que mora em arquivo ignorado pelo git",
       "arquivo": "scripts/enxuto.py",
-      "de": "arq.name == FONTE_DO_ROTEIRO or arq in fora_do_git \\\n",
-      "para": "arq.name == FONTE_DO_ROTEIRO \\\n",
+      "de": "arq.name == FONTE_DO_ROTEIRO or arq in fora_do_git or raiz / CENARIOS in arq.parents \\\n",
+      "para": "arq.name == FONTE_DO_ROTEIRO or raiz / CENARIOS in arq.parents \\\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o portão sem-uso não conta o chamador que mora no cenário da bancada",
+      "arquivo": "scripts/enxuto.py",
+      "de": " or raiz / CENARIOS in arq.parents",
+      "para": "",
       "antigos": [],
       "sairam": []
     },

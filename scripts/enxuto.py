@@ -603,6 +603,7 @@ def modo_ligar(pastas: list[str]) -> int:
 
 
 PACOTE = "src/hefesto_dualsense4unix"
+CENARIOS = "scripts/bancada/cenarios"
 CORPUS = ("src", "assets", "scripts", "install.sh", "uninstall.sh", "run.sh", "pyproject.toml")
 REGISTRAM = {
     "gesto": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
@@ -693,7 +694,7 @@ def _textos(raiz: Path, onde: tuple[str, ...]) -> list[str]:
         alvo = raiz / parte
         arquivos = [alvo] if alvo.is_file() else sorted(p for p in alvo.rglob("*") if p.is_file()) if alvo.is_dir() else []
         for arq in arquivos:
-            if "__pycache__" in arq.parts or arq.name == FONTE_DO_ROTEIRO or arq in fora_do_git \
+            if "__pycache__" in arq.parts or arq.name == FONTE_DO_ROTEIRO or arq in fora_do_git or raiz / CENARIOS in arq.parents \
                     or arq.stat().st_size > 4_000_000:
                 continue
             try:
