@@ -715,6 +715,13 @@
    "de": "    from hefesto_dualsense4unix.integrations.uinput_gamepad import a_conta_que_espera_o_login\n    from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque\n\n    novo: Any = CursorDoToque()\n    try:\n        nasceu = novo.start()\n    except Exception as exc:\n        logger.warning(\"cursor_do_desktop_falhou\", err=str(exc))\n        nasceu = False\n    setattr(daemon, atributo, novo if nasceu else False)\n    if not nasceu and a_conta_que_espera_o_login() is not None:\n",
    "para": "    from hefesto_dualsense4unix.integrations.uinput_gamepad import o_no_espera_o_login\n    from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque\n\n    novo: Any = CursorDoToque()\n    try:\n        nasceu = novo.start()\n    except Exception as exc:\n        logger.warning(\"cursor_do_desktop_falhou\", err=str(exc))\n        nasceu = False\n    setattr(daemon, atributo, novo if nasceu else False)\n    if not nasceu and o_no_espera_o_login(novo.name):\n",
    "antigos": []
+  },
+  {
+   "o_que": "a consulta de quem lê o pad roda fora do fio que serve o jogo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        self._leitor_consulta = fio\n        fio.start()\n",
+   "para": "        self._leitor_consulta = fio\n        fio.run()\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

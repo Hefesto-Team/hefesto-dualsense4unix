@@ -14203,25 +14203,28 @@ def test_o_uhid_close_segue_soltando_na_hora(mesa_de_v34, proc, caminho):
 
 @CAMINHOS
 def test_a_bomba_nao_espera_a_consulta(mesa_de_v34, relogio, monkeypatch, caminho):
-    solta = threading.Event()
+    solta, bomba = threading.Event(), threading.get_ident()
+    esperas: list[str] = []
 
     def dorme(_pad: uhid.UhidDualSense) -> tuple[bool | None, str]:
-        solta.wait(2.0)
+        if threading.get_ident() == bomba:
+            esperas.append("consultou no próprio fio")
+        else:
+            solta.wait(60.0)
         return True, "dublê que dorme"
 
     monkeypatch.setattr(uhid, "CONSULTAR_O_LEITOR", dorme)
     mesa = mesa_de_v34(caminho)
-    passes: list[float] = []
     try:
         for pad in mesa.pads:
             os.write(mesa._escritas[pad.player], _relatorio_de_vibracao(40, 0)
                      if caminho == "gadget" else _evento_uhid(_relatorio_de_vibracao(40, 0)))
-        for _tique in range(20):
-            relogio.agora += uhid._CONFERE_O_LEITOR_S + 0.1
-            for pad in mesa.pads:
-                inicio = time.perf_counter()
-                pad.pump_ff()
-                passes.append(time.perf_counter() - inicio)
+        with monkeypatch.context() as vigia:
+            vigia.setattr(threading.Thread, "join", lambda *_a, **_k: esperas.append("esperou o fio"))
+            for _tique in range(20):
+                relogio.agora += uhid._CONFERE_O_LEITOR_S + 0.1
+                for pad in mesa.pads:
+                    pad.pump_ff()
         assert all(pad._leitor_consulta is not None and pad._leitor_consulta.is_alive()
                    for pad in mesa.pads)
     finally:
@@ -14229,7 +14232,7 @@ def test_a_bomba_nao_espera_a_consulta(mesa_de_v34, relogio, monkeypatch, caminh
         for pad in mesa.pads:
             if pad._leitor_consulta is not None:
                 pad._leitor_consulta.join(5.0)
-    assert max(passes) < 0.010
+    assert esperas == []
     for pad in mesa.pads:
         assert mesa.motores[pad.player] == [(40, 0)]
 

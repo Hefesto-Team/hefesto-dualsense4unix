@@ -3,8 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from hefesto_dualsense4unix.core.evdev_reader import MotionSensorReader
-from hefesto_dualsense4unix.core.evdev_reader import TouchpadReader
+from hefesto_dualsense4unix.core.evdev_reader import MotionSensorReader, TouchpadReader
 from hefesto_dualsense4unix.daemon.lifecycle import HUB_AUSENTE
 from hefesto_dualsense4unix.daemon.sensor_hub import SensorHub
 import asyncio
@@ -13,14 +12,12 @@ import sys
 import pytest
 from hefesto_dualsense4unix.core import roteador_de_movimento as rot
 from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
-from hefesto_dualsense4unix.daemon import ipc_da_calibragem
-from hefesto_dualsense4unix.daemon import ipc_handlers
+from hefesto_dualsense4unix.daemon import ipc_da_calibragem, ipc_handlers
 from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
-from hefesto_dualsense4unix.profiles.schema import MatchAny
-from hefesto_dualsense4unix.profiles.schema import Profile
+from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.testing import FakeController
 from tests.unit.apoio_a_mira_vale_nos_quatro import _Mesa
 from tests.unit.apoio_a_mira_vale_nos_quatro import P1
@@ -2507,8 +2504,6 @@ class _Abridor:
         self.vivos: list[int] = []
 
     def __call__(self, _caminho: str) -> int:
-        import socket
-
         leitura, escrita = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         if self._descritores is not None:
             self._descritores.anotar((leitura.fileno(), escrita.fileno()))
@@ -2537,8 +2532,6 @@ class _Controle:
         self, caminho: str, transporte: str = "cabo", *, jogador: int = 1,
         com_hidapi: bool = False, pad: Any = None,
     ) -> None:
-        import socket
-
         from hefesto_dualsense4unix.core import backend_pydualsense as bk
 
         self.transporte = transporte
@@ -2755,14 +2748,20 @@ def test_no_modo_xbox_o_lote_segue_o_mudo_e_sem_pad_virtual_ninguem_assina(
 class _FonteNaMao:
     def __init__(self, caminho: str) -> None:
         import threading
+        import time
 
         from hefesto_dualsense4unix.core.physical_report_reader import FonteDoLote
 
+        self.andando = andando = threading.Event()
+        andando.set()
+
+        class _NaMao(FonteDoLote):
+            volta_em = property(lambda f: time.monotonic() if andando.is_set() else f.em,
+                                lambda f, em: setattr(f, "em", em))
+
         self._acordou = threading.Event()
-        self.fonte = FonteDoLote(caminho, self._acordou.set).publicar()
+        self.fonte = _NaMao(caminho, self._acordou.set).publicar()
         self.fila: list[bytes] = []
-        self.andando = threading.Event()
-        self.andando.set()
         self._parar = threading.Event()
         self._fio = threading.Thread(target=self._girar, daemon=True)
         self._fio.start()

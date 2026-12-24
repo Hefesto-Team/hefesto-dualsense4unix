@@ -9,14 +9,11 @@ from typing import Any
 from unittest.mock import MagicMock
 import pytest
 from hefesto_dualsense4unix.core.controller import ControllerState
-from hefesto_dualsense4unix.daemon.lifecycle import Daemon
-from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
 from hefesto_dualsense4unix.daemon import subsystems
+from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
 from hefesto_dualsense4unix.daemon.subsystems import mouse as sub_mouse
 from hefesto_dualsense4unix.profiles import loader
-from hefesto_dualsense4unix.profiles.schema import MatchAny
-from hefesto_dualsense4unix.profiles.schema import MatchManual
-from hefesto_dualsense4unix.profiles.schema import Profile
+from hefesto_dualsense4unix.profiles.schema import MatchAny, MatchManual, Profile
 from hefesto_dualsense4unix.testing import FakeController
 from pathlib import Path
 from types import MethodType
@@ -1860,7 +1857,6 @@ class _MesaK5:
     ) -> None:
         self.aperta: dict[str, set[str]] = {u: set() for u in QUATRO}
         self.na_mesa: list[str] = list(QUATRO)
-        self.tiques = 0
         self.uinput = uinput
         monkeypatch.setattr("hefesto_dualsense4unix.daemon.lifecycle.INPUT_GRACE_SEC", 0.0)
         mesa = self
@@ -1868,7 +1864,6 @@ class _MesaK5:
         class _Snap:
             @property
             def buttons_pressed(self) -> list[str]:
-                mesa.tiques += 1
                 return sorted(mesa.aperta[P1])
 
         fc = FakeController(transport=transporte,
@@ -1924,11 +1919,12 @@ class _MesaK5:
         await self._tarefa
 
     async def passam_tiques(self, n: int = 4) -> None:
-        alvo = self.tiques + n
-        prazo = time.monotonic() + 5.0
-        while self.tiques < alvo and time.monotonic() < prazo:
+        conta, prazo = self.daemon.store.counter, time.monotonic() + 5.0
+        tique, volta = conta("poll.tick") + n, conta("poll.volta_do_aperto") + n
+        while conta("poll.tick") < tique or (
+                self.daemon._retrato_da_navegacao and conta("poll.volta_do_aperto") < volta):
+            assert time.monotonic() < prazo, "a entrega não andou"
             await asyncio.sleep(0.005)
-        assert self.tiques >= alvo, "o laço não andou"
 
     async def aperta_e_solta(self, quem: str, botao: str) -> None:
         self.aperta[quem] = {botao}

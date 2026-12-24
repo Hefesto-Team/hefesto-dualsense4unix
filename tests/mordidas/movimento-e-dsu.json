@@ -172,6 +172,13 @@
    "de": "                if fd >= 0:\n                    with contextlib.suppress(OSError):\n                        os.close(fd)\n                    setattr(self, attr, -1)\n",
    "para": "                if fd >= 0:\n                    setattr(self, attr, -1)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o jogo que abre tira o leitor do lote e devolve o descritor próprio",
+   "arquivo": "src/hefesto_dualsense4unix/core/physical_report_reader.py",
+   "de": "                if self._pedir_o_fd or self._repasse_pedido():\n                    return\n",
+   "para": "                if self._pedir_o_fd:\n                    return\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
