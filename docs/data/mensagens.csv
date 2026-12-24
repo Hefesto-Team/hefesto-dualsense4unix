@@ -37,7 +37,7 @@ regras-da-casa,"Aviso para quem mantém, não impede a entrada: uma contagem da 
 mensagem-do-commit,"A mensagem do commit segue `tipo(escopo): descrição`, em português. Não impede a entrada: o título do pull request vira a mensagem final, e quem mantém o acerta."
 linha-de-ferramenta,A mensagem do commit não credita ferramenta; a linha sai sozinha no gancho `commit-msg`.
 autor-no-mailmap,Quem contribui entra no `.mailmap` com o nome público do GitHub e o endereço `noreply`; o robô propõe a linha.
-fala.cabecalho,"Conferência do Hefesto: {mudados} arquivo(s) mudado(s) desde `{base}`, {nucleos} núcleo(s)."
+fala.cabecalho,"Conferência do Hefesto: {mudados} arquivo(s) mudado(s) desde {base}, {nucleos} núcleo(s)."
 fala.sem-base,Não achei o ramo `dev` para comparar: confiro a árvore inteira.
 fala.consertado,consertado
 fala.ok,ok

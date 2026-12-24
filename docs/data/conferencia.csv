@@ -10,8 +10,8 @@ icones,os ícones gerados acompanham o desenho,conserta,,,pr,assets/* scripts/ge
 anonimato,"nome de pessoa, caminho de máquina ou rastro pessoal",trava,,dado pessoal,commit,,,portao:anonimato,,,dado-pessoal-fica-fora
 endereco-de-radio,endereço de controle de verdade,trava,,dado pessoal,commit,,,portao:endereco-de-radio,,,dado-pessoal-fica-fora
 numero-de-serie,número de série de aparelho,trava,,dado pessoal,commit,,,portao:numero-de-serie,,,dado-pessoal-fica-fora
-biblioteca-pessoal,termo da lista guardada em segredo (biblioteca),trava,,segredo,commit,,env:HEFESTO_BIBLIOTECA_VEDADA,portao:biblioteca-pessoal,,6,dado-pessoal-fica-fora
-vocabulario-vedado,termo da lista guardada em segredo (vocabulário),trava,,segredo,commit,,env:HEFESTO_VOCABULARIO_VEDADO,portao:vocabulario-vedado,,,dado-pessoal-fica-fora
+biblioteca-pessoal,termo da lista guardada em segredo (biblioteca),trava,,segredo,commit,,env:HEFESTO_BIBLIOTECA_VEDADA|file:~/.config/hefesto/biblioteca-vedada,portao:biblioteca-pessoal,,6,dado-pessoal-fica-fora
+vocabulario-vedado,termo da lista guardada em segredo (vocabulário),trava,,segredo,commit,,env:HEFESTO_VOCABULARIO_VEDADO|file:~/.config/hefesto/vocabulario-vedado,portao:vocabulario-vedado,,,dado-pessoal-fica-fora
 autoria,termo da lista guardada em segredo (autoria),trava,,segredo,pr,,env:AUTORIA_VEDADOS|git:autoria.vedados,portao:autoria,,,dado-pessoal-fica-fora
 shellcheck,erro de shell no instalador e nos roteiros,trava,,pacote,pr,*.sh,bin:shellcheck,portao:shellcheck,,4,conferencia-para-quem-chega
 mypy,tipos em src/,avisa,,,pr,src/* pyproject.toml,bin:mypy,portao:mypy,,,conferencia-para-quem-chega

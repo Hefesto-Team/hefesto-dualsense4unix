@@ -165,6 +165,8 @@ def _tem(opcao: str, py: str) -> bool:
     tipo, _, nome = opcao.partition(":")
     if tipo == "env":
         return bool(os.environ.get(nome, "").strip())
+    if tipo == "file":
+        return Path(nome).expanduser().is_file()
     if tipo == "git":
         caminho = git("config", "--get", nome).strip()
         return bool(caminho) and Path(caminho).expanduser().is_file()
@@ -202,8 +204,12 @@ def chave_da_linha(linha: dict[str, str], comando: str, v: Volta) -> str:
     globs = linha["caminhos"].split()
     fixos = ("docs/data/conferencia.csv", "scripts/conferir.py", "scripts/portoes.sh")
     partes = [linha["id"], comando, sys.version.split()[0]]
-    partes += [hashlib.sha256(os.environ.get(p.partition(":")[2], "").encode()).hexdigest()
-               for p in linha["precisa"].replace("|", " ").split() if p.startswith("env:")]
+    for opcao in linha["precisa"].replace("|", " ").split():
+        tipo, _, nome = opcao.partition(":")
+        if tipo == "env":
+            partes.append(hashlib.sha256(os.environ.get(nome, "").encode()).hexdigest())
+        elif tipo == "file" and Path(nome).expanduser().is_file():
+            partes.append(hashlib.sha256(Path(nome).expanduser().read_bytes()).hexdigest())
     partes += [f"{n}:{h}" for n, h in sorted(v.estado.items()) if not globs or n in fixos or casa(n, globs)]
     return a_chave(partes)
 
@@ -438,7 +444,7 @@ def conferir_uma(linha: dict[str, str], v: Volta, falas: dict[str, dict[str, str
         return Item(linha["id"], "nao-medido", linha["regra"], nota=fala(falas, "fala.so-no-github", onde=comando[7:]))
     if falta := o_que_falta(linha["precisa"], v.py):
         tipo, _, nome = falta.split("|")[0].partition(":")
-        nota = fala(falas, "fala.falta-lista") if tipo in ("env", "git") else fala(falas, "fala.falta-ferramenta", o_que=nome)
+        nota = fala(falas, "fala.falta-lista") if tipo in ("env", "git", "file") else fala(falas, "fala.falta-ferramenta", o_que=nome)
         return Item(linha["id"], "nao-medido", linha["regra"], nota=nota)
     if comando.startswith("testes:"):
         return os_testes(linha, v, falas)
@@ -580,7 +586,8 @@ def principal(argv: list[str]) -> int:
     so = {x for x in o.so.split(",") if x}
     linhas = [linha for linha in tabela("conferencia.csv") if (not so or linha["id"] in so)
               and not (o.sem_testes and linha["comando"].startswith("testes:"))]
-    print(fala(falas, "fala.cabecalho", mudados=len(v.mudados), base=v.base or "a árvore inteira",
+    print(fala(falas, "fala.cabecalho", mudados=len(v.mudados),
+               base=v.base or ("o commit anterior" if momento == "commit" else "a árvore inteira"),
                nucleos=len(os.sched_getaffinity(0))), flush=True)
     feitos = consertar(linhas, v)
     if momento == "commit" and v.mudados and not git("diff", "--cached", "--name-only").strip():
