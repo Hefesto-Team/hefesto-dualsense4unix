@@ -58,6 +58,7 @@ RECUSA_DA_PONTE_S = 60.0
 ESPERA_DO_NUMERO_S = 3.0
 OLHAR_O_NUMERO_S = 0.25
 RECUO_DA_PONTE_OCIOSA_S = 2.0
+SILENCIO_ANTES_DO_NOME_S = 30.0
 
 SO_EFEITOS_DE_FABRICA = True
 
@@ -685,6 +686,8 @@ class AltoFalanteSubsystem:
     _esperando_vaga: frozenset[tuple[str, str]] = frozenset()
     _sem_ponte_porque: Mapping[str, str] = MappingProxyType({})
     _caiu_vazia: frozenset[str] = frozenset()
+    _nos_vistos: Mapping[str, Any] = MappingProxyType({})
+    _calada_desde: Mapping[str, float] = MappingProxyType({})
     _recusas_seguidas: Mapping[str, int] = MappingProxyType({})
     _a_postos: frozenset[str] = frozenset()
     _ganho_do_radio_dito: Mapping[str, int] = MappingProxyType({})
@@ -1050,6 +1053,8 @@ class AltoFalanteSubsystem:
         )
 
         if not haptica and uniq:
+            if self._a_ponte_acabou_de_calar(uniq):
+                return True
             endpoint = self._endpoints.get(marca_do_aparelho(uniq))
             haptica = str(getattr(endpoint, "nome", "") or "")
         if haptica and haptica in {self._endpoint_da_ponte.get(u) for u in self._pontes}:
@@ -2110,6 +2115,7 @@ class AltoFalanteSubsystem:
             ):
                 escutar[lendo] = (uniq, CANAIS_DA_HAPTICA, "ouvido-haptica")
             a_postos = not som_toca and not leva and not frente_toca
+            self._anotar_o_silencio(uniq, a_postos)
             if a_postos:
                 if self._a_ponte_calada_fica(uniq):
                     continue
@@ -2485,6 +2491,27 @@ class AltoFalanteSubsystem:
             return False
         vai = getattr(self._gerenciador, "vai_republicar", None)
         return callable(vai) and vai(uniq) is True
+
+    def _a_ponte_acabou_de_calar(self, uniq: str) -> bool:
+        if uniq not in self._pontes or not self._e_a_saida_escolhida(uniq):
+            return False
+        agora = self._relogio()
+        return agora - self._calada_desde.get(uniq, agora) < SILENCIO_ANTES_DO_NOME_S
+
+    def _anotar_o_silencio(self, uniq: str, calada: bool) -> None:
+        desde = {u: t for u, t in self._calada_desde.items() if u != uniq}
+        if calada and uniq in self._pontes:
+            desde[uniq] = self._calada_desde.get(uniq, self._relogio())
+        self._calada_desde = MappingProxyType(desde)
+
+    def _chamar_a_ponte_do_no_novo(self, gerenciador: Any, _alvos: Any) -> None:
+        vistos, nos = self._nos_vistos, dict(getattr(gerenciador, "nos", {}) or {})
+        self._nos_vistos = MappingProxyType(nos)
+        if any(
+            vistos.get(u) is not no and u in self._no_radio and self._e_a_saida_escolhida(u)
+            for u, no in nos.items()
+        ):
+            self._acordar_a_volta("no_novo")
 
     def _a_ponte_recusou(self, uniq: str) -> None:
         self._ponte_recusada[uniq] = time.monotonic()
@@ -3106,6 +3133,7 @@ class AltoFalanteSubsystem:
             ("pc_inteiro", self._anotar_o_pc_inteiro),
             ("pontes", self._casar_as_pontes),
             ("nos", gerenciador.reconciliar),
+            ("no_novo", functools.partial(self._chamar_a_ponte_do_no_novo, gerenciador)),
             ("saida_padrao", functools.partial(self._cuidar_da_saida_padrao, gerenciador)),
             ("padrao_sem_o_hefesto", self._o_no_do_hefesto_nao_fica_padrao),
         ):

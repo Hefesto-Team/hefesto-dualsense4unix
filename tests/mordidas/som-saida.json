@@ -546,8 +546,23 @@
    "para": "    return numero_do_rotulo(no_ar) is None\n",
    "antigos": [],
    "sairam": [
-    "tests/unit/test_som_saida.py::test_a_troca_entre_dois_rotulos_e_envelhecimento"
+    "tests/unit/test_som_saida.py::test_a_troca_entre_dois_rotulos_e_envelhecimento",
+    "tests/unit/test_som_saida.py::test_a_regua_fraca_da_verde_sobre_a_troca"
    ]
+  },
+  {
+   "o_que": "a troca de nome espera o silêncio assentar e não derruba a ponte que acabou de subir",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            if self._a_ponte_acabou_de_calar(uniq):\n                return True\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó novo do controle escolhido no rádio chama a ponte na hora",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            (\"no_novo\", functools.partial(self._chamar_a_ponte_do_no_novo, gerenciador)),\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

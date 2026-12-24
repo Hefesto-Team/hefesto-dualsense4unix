@@ -2475,18 +2475,17 @@ def test_a_saida_escolhida_tem_ponte_antes_do_primeiro_som_e_so_ela(sala: Mesa, 
     sala.servidor.calar(FORJA)
     _voltas(sala, 1)
     assert (sala.sub._modo_da_ponte[alvo], sala.sub._endpoint_da_ponte[alvo]) == ("som", "")
-    ger = sala.sub._gerenciador = mod.GerenciadorDeNosDeSom()
+    sub = sala.sub
+    ger = sub._gerenciador = sub._gerenciador_de_nos()
     no_velho = ger._nos[alvo] = SimpleNamespace(descricao=_alto(2))
     monkeypatch.setattr(af, "descricao_do_alto_falante", lambda _u: _alto(1))
-    _voltas(sala, 2)
-    assert sala.sub._pontes == {}
-    for em_uso, n in ((False, 1), (True, 2)):
+    for calada_ha, jogo, n, de_pe in ((0, False, 2, [alvo]), (31, False, 2, []), (0, False, 2, []),
+            (0, False, 1, [alvo]), (31, True, 2, [alvo]), (31, False, 2, [])):
         no_velho.descricao = _alto(n)
-        monkeypatch.setattr(ger, "_o_aparelho_esta_em_uso", lambda _u, x=em_uso: x)
+        sub._calada_desde = {alvo: sub._relogio() - calada_ha}
+        monkeypatch.setattr(sub, "_ha_jogo_aberto", lambda x=jogo: x)
         _voltas(sala, 1)
-        assert list(sala.sub._pontes) == [alvo]
-    monkeypatch.setattr(ger, "_o_aparelho_esta_em_uso", lambda _u: False)
-    _voltas(sala, 1)
+        assert list(sub._pontes) == de_pe
     sala.sub._ponte_recusada[alvo] = time.monotonic()
     _voltas(sala, 1)
     assert sala.sub._pontes == {} and sala.sub._proximo_prazo(ger) < time.monotonic() + 9
@@ -3596,7 +3595,8 @@ _P4_S15 = "aabbcc000002"
 _P3_S15 = "aabbcc000003"
 _P1_S15 = "aabbcc000004"
 _ASSENTOS_DE_AGORA = {_P2_S15: 2, _P4_S15: 4, _P3_S15: 3, _P1_S15: 1}
-_ASSENTOS_DO_NOME = {_P2_S15: 2, _P4_S15: 4, _P3_S15: 1, _P1_S15: 3}
+
+
 _NUMERADOR: dict[str, int] = {}
 
 
@@ -4890,8 +4890,12 @@ def test_a_volta_le_o_historico_do_wireplumber_e_sem_ele_fica_na_prioridade(
 def test_sem_memoria_a_devolucao_vai_a_porta_ligada_e_nao_a_primeira_da_lista(monkeypatch: pytest.MonkeyPatch, dono: str) -> None:
     mesa = _MesaS18(monkeypatch, (RADIO_S18,) * 4)
     mesa.servidor.padrao = nome_do_sink(dono)
+    mesa.sub._pc_inteiro_no_controle = frozenset({mod._uniq_de_perfil(dono)})
     mesa.lista()
-    mesa.volta()
+    for no_novo in (True, False):
+        mesa.sub._volta_pedida = False
+        mesa.volta()
+        assert mesa.sub._volta_pedida is no_novo
     mesa.lista(dono)
     mesa.volta(2)
     assert mesa.servidor.padrao == HDMI_S18
