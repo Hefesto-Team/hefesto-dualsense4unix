@@ -74,6 +74,13 @@
       "de": "if [[ -e \"${HEFESTO_MARCA_SANDBOX:-/.flatpak-info}\" ]]; then",
       "para": "if false; then",
       "antigos": []
+    },
+    {
+      "o_que": "o conserto do doctor repete o comando do sistema que o script do WirePlumber diz",
+      "arquivo": "scripts/doctor.sh",
+      "de": "falhou: $(tail -n 2 <<<\"${saida}\")",
+      "para": "falhou",
+      "antigos": []
     }
   ],
   "nao_mordem": []

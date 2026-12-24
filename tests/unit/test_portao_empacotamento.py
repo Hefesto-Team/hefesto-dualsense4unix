@@ -221,21 +221,22 @@ def test_o_install_e_o_ajudante_do_host_poem_os_roteiros_onde_a_regra_crua_procu
 
 def test_as_regras_do_wireplumber_viajam_com_o_script_que_as_poe(tmp_path: Path) -> None:
     script = "scripts/fix_wireplumber_default_source.sh"
-    pasta = "share/hefesto-dualsense4unix/assets/wireplumber"
+    (lida,) = set(re.findall(r'_SRC="\$\{ROOT_DIR\}/(.+)/\$', (RAIZ / script).read_text(encoding="utf-8")))
+    pasta = f"share/hefesto-dualsense4unix/{lida}"
     projeto = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
-    assert projeto["tool"]["hatch"]["build"]["targets"]["wheel"]["shared-data"]["assets/wireplumber"] == pasta
+    assert projeto["tool"]["hatch"]["build"]["targets"]["wheel"]["shared-data"][lida] == pasta
     assert "%{_datadir}/%{app_id}/assets/\n" in (RAIZ / RECEITAS["fedora"]).read_text(encoding="utf-8")
     assert "git ls-files -z -- assets" in (RAIZ / RECEITAS["deb"]).read_text(encoding="utf-8")
-    assert any(c[0] == "install" and f"$WORK_DIR/usr/{pasta}/" in c and c[-1] == "$HERE/assets/wireplumber/*"
+    assert any(c[0] == "install" and f"$WORK_DIR/usr/{pasta}/" in c and c[-1] == f"$HERE/{lida}/*"
                for c in _comandos("scripts/build_appimage.sh"))
-    lar, marca = tmp_path / "lar-na-caixa", tmp_path / "flatpak-info"
+    lar = tmp_path / "lar-na-caixa"
     lar.mkdir()
-    marca.touch()
-    feito = subprocess.run(["bash", str(RAIZ / script), "--nunca-dorme"], capture_output=True, text=True, timeout=30,
-                           check=False, env={"HOME": str(lar), "PATH": "/usr/bin:/bin",
-                                             "HEFESTO_MARCA_SANDBOX": str(marca)})
-    assert feito.returncode == 1
-    assert f"/files/share/hefesto-dualsense4unix/{script}\" --nunca-dorme" in feito.stdout + feito.stderr
+    ambiente = {"HOME": str(lar), "PATH": "/usr/bin:/bin", "HEFESTO_MARCA_SANDBOX": str(RAIZ / script)}
+    pelo_doctor = f'source "{RAIZ}/scripts/doctor.sh"; fix_audio_do_wireplumber; exit 1'
+    for gesto, modo in (([str(RAIZ / script), "--nunca-dorme"], "--nunca-dorme"), (["-c", pelo_doctor], "--install")):
+        feito = subprocess.run(["bash", *gesto], capture_output=True, text=True, timeout=30, check=False, env=ambiente)
+        assert feito.returncode == 1
+        assert f"/files/share/hefesto-dualsense4unix/{script}\" {modo}" in feito.stdout + feito.stderr
     assert not list(lar.iterdir())
 
 

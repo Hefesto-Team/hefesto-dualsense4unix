@@ -6272,6 +6272,15 @@ fix_proton_pinado() {
     esac
 }
 
+fix_audio_do_wireplumber() {
+    local saida=""
+    if saida="$(bash "${ROOT_DIR}/scripts/fix_wireplumber_default_source.sh" --install 2>&1)"; then
+        pass "fix de áudio do WirePlumber aplicado"
+    else
+        warn "fix de áudio do WirePlumber falhou: $(tail -n 2 <<<"${saida}")"
+    fi
+}
+
 apply_fixes() {
     hdr "aplicando correções (--fix)"
     local _udev_dono=""
@@ -6288,11 +6297,7 @@ apply_fixes() {
         warn "sudo ausente — não reapliquei udev"
     fi
     fix_ucm_do_dualsense
-    if bash "${ROOT_DIR}/scripts/fix_wireplumber_default_source.sh" --install >/dev/null 2>&1; then
-        pass "fix de áudio do WirePlumber aplicado"
-    else
-        warn "fix de áudio do WirePlumber falhou"
-    fi
+    fix_audio_do_wireplumber
     if [[ -x "${ROOT_DIR}/scripts/disable_steam_input.sh" ]]; then
         if bash "${ROOT_DIR}/scripts/disable_steam_input.sh" --apply >/dev/null 2>&1; then
             pass "Steam Input PSSupport desligado (todos os localconfig.vdf)"
