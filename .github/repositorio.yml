@@ -49,6 +49,7 @@ seguranca:
   grafo_de_dependencias: true
   releases_imutaveis:
     ligada: false
+    depois: quando os mantenedores ligarem a trava da versão publicada no GitHub
 
 ações:
   permissao_do_fluxo: leitura
