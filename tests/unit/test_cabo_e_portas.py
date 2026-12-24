@@ -6883,6 +6883,89 @@ def test_a_usb_c_fora_de_alcance_pela_metade_de_480_traz_as_duas(tmp_path):
     assert porta.nos == ("usb2-port1", "usb3-port2")
 
 
+PENDRIVE = ("0781", "5583", ("08", "06", "50"))
+
+
+USB_C_PARTIDA = {
+    "rapida-antes": ({2: PCI_DO_TYPEC_RAPIDO, 3: PCI_DO_TYPEC_480}, "2-1", "3-2"),
+    "rapida-depois": ({1: PCI_DO_TYPEC_480, 4: PCI_DO_TYPEC_RAPIDO}, "4-1", "1-2"),
+    "quatro-barramentos": ({1: PCI_DO_TYPEC_RAPIDO, 2: PCI_DO_TYPEC_RAPIDO,
+                            3: PCI_DO_TYPEC_480, 4: PCI_DO_TYPEC_480}, "2-1", "3-2"),
+    "um-controlador": ({1: PCI_DO_TYPEC_480, 2: PCI_DO_TYPEC_480}, "2-2", "1-2"),
+}
+
+
+def _usb_c_partida(raiz: Path, qual: str) -> tuple[Gabinete, dict[str, tuple[Any, ...]]]:
+    barramentos, rapida, lenta = USB_C_PARTIDA[qual]
+    gabinete = Gabinete(raiz, barramentos)
+    for caminho in (rapida, lenta):
+        no = maquina.no_do_caminho(caminho)
+        _ligar_ao_conector(gabinete, no, "port0")
+        par = gabinete._nos[no] / "peer"
+        if len(set(barramentos.values())) > 1 and par.is_symlink():
+            (par.resolve() / "peer").unlink()
+            par.unlink()
+    return gabinete, {"pendrive": (int(rapida[0]), rapida[2:], PENDRIVE),
+                      "controle": (int(lenta[0]), lenta[2:], DUALSENSE)}
+
+
+@pytest.mark.parametrize("ligado", ["pendrive", "controle"])
+@pytest.mark.parametrize("medida_com", ["pendrive", "controle"])
+@pytest.mark.parametrize("qual", sorted(USB_C_PARTIDA))
+def test_o_aparelho_em_qualquer_metade_da_usb_c_aparece_na_entrada_dela(
+    tmp_path, disco_c7, qual, medida_com, ligado
+):
+    gabinete, aparelhos = _usb_c_partida(tmp_path / "sys", qual)
+    medido = gabinete.plugar(*aparelhos[medida_com])
+    laco = _laco(gabinete)
+    laco.comecar()
+    numero = laco.responder(ee.FACE_ATRAS).entrada
+    gabinete.tirar(medido)
+    caminho = gabinete.plugar(*aparelhos[ligado])
+
+    censo, documento = gabinete.ler(), carregar_maquina()
+    controladores = mapa_das_portas.controladores_do_censo(censo)
+    assert mapa_das_portas.porta_de(documento.mapa, caminho, controladores) == numero
+    assert mapa_das_portas.portas_livres(documento.mapa, censo) == ()
+    assert mapa_das_portas.ocupante_de(documento.mapa, numero, censo) == caminho
+    lido = ee.ler_o_mapa(maquina=documento, censo=censo, entradas=gabinete.entradas(),
+                         storm={}, adaptadores=())
+    assert [(p.chave, p.aparelho) for p in lido.portas] == [(numero, caminho)]
+    assert _laco(gabinete).comecar()["estado"] == ee.FIM
+
+
+@pytest.mark.parametrize("qual", sorted(USB_C_PARTIDA))
+def test_a_usb_c_medida_pelo_pendrive_nao_volta_para_a_conta_em_pe(tmp_path, disco_c7, qual):
+    gabinete, aparelhos = _usb_c_partida(tmp_path / "sys", qual)
+    da_usb_c = {maquina.no_do_caminho(c) for c in USB_C_PARTIDA[qual][1:]}
+    assert [v for v in _em_pe(gabinete)._vagas if da_usb_c & set(v.furo.nos)]
+    medido = gabinete.plugar(*aparelhos["pendrive"])
+    laco = _laco(gabinete)
+    laco.comecar()
+    laco.responder(ee.FACE_ATRAS)
+    gabinete.tirar(medido)
+    assert not [v for v in _em_pe(gabinete)._vagas if da_usb_c & set(v.furo.nos)]
+
+
+def test_os_caminhos_da_porta_seguem_o_lugar_e_so_os_nos_que_ainda_sao_dele():
+    ctl = {1: PCI_DO_TYPEC_RAPIDO, 2: PCI_DO_TYPEC_RAPIDO, 3: PCI_DO_TYPEC_480,
+           4: PCI_DO_TYPEC_480}
+    usb_c = ["usb2-port1", "usb3-port2"]
+    for pci, devpath, nos, esperado in (
+        (PCI_DO_TYPEC_480, "2", usb_c, ("3-2", "2-1")),
+        (PCI_DO_TYPEC_RAPIDO, "1", usb_c, ("2-1", "3-2")),
+        (PCI_DO_TYPEC_480, "5", usb_c, ("3-5",)),
+        (PCI_DO_TYPEC_480, "2", [], ("3-2",)),
+        (PCI_DO_TYPEC_480, "2", ["usb3-port2"], ("3-2",)),
+        (PCI_DO_TYPEC_480, "2", ["usb4-port2"], ("3-2", "4-2")),
+        (PCI_DO_TYPEC_480, "3", ["usb3-port3", "usb4-port2"], ("3-3", "4-2")),
+        (PCI_DO_TYPEC_480, "2.3", ["2-1-port3", "3-2-port3"], ("3-2.3", "2-1.3")),
+    ):
+        porta = PortaDeclarada(lugar=lugar_de(pci, devpath), nos=nos)
+        assert maquina.caminhos_da_porta(porta, ctl) == esperado, (pci, devpath, nos)
+        assert maquina.caminho_da_porta(porta, ctl) == esperado[0]
+
+
 @pytest.mark.parametrize("vendor", ["057e", "2dc8"], ids=["pro", "sn30"])
 def test_o_cabo_do_pro_e_do_clone_nunca_dorme_pela_regra_do_udev(vendor):
     regras = (RAIZ / "assets" / "81-hefesto-usb-power.rules").read_text(encoding="utf-8")

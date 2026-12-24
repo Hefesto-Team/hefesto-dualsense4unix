@@ -237,11 +237,46 @@
    "de": "    if [[ \"${faltam}\" == \"hid_version_0111\" ]]; then\n",
    "para": "    if false; then\n",
    "antigos": []
+  },
+  {
+   "o_que": "os caminhos da USB-C partida valem pelos nós do lugar, e não pelo menor barramento",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "    if do_lugar and not set(do_lugar) & set(pelos_nos):\n",
+   "para": "    if principal and principal != caminho_do_lado_20(porta.nos):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o caminho da USB-C medida pela metade rápida é o do nó gravado",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "    return next((c for c in do_lugar if c in pelos_nos), do_lugar[0])\n",
+   "para": "    return do_lugar[0]\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a USB-C medida pela metade rápida aparece uma vez só no mapa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "(f for f in buracos if lugar in _lugares_do_furo(f, controladores)),",
+   "para": "(f for f in buracos if _lugar_do_furo(f, controladores) == lugar),",
+   "antigos": []
+  },
+  {
+   "o_que": "a USB-C medida pela metade rápida não volta para a conta em pé",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "and (not porta.lugar or porta.lugar in lugares)",
+   "para": "and not porta.lugar",
+   "antigos": []
+  },
+  {
+   "o_que": "o aparelho que troca de metade não pede a entrada de novo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "    if do_caminho is not None and maquina.mapa.portas[do_caminho].lugar:\n",
+   "para": "    if False:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 262000,
-  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia."
+  "valor": 265000,
+  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade: 264 997 letras."
  }
 }

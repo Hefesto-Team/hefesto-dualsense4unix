@@ -1274,24 +1274,34 @@ def lugar_da_entrada(maquina: MaquinaConfig, numero: str) -> str | None:
     return porta.lugar if entrada_do_lugar(maquina, porta.lugar) == numero else None
 
 
+def _pelos_nos_e_pelo_lugar(
+    porta: PortaDeclarada, controladores: Mapping[int, str] | None
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    pelos_nos = tuple(c for c in map(caminho_do_no, porta.nos) if c)
+    if not porta.lugar or not controladores:
+        return pelos_nos, ()
+    return pelos_nos, caminhos_do_lugar(porta.lugar, controladores)
+
+
 def caminho_da_porta(
     porta: PortaDeclarada, controladores: Mapping[int, str] | None = None
 ) -> str:
-    if porta.lugar and controladores:
-        do_lugar = caminhos_do_lugar(porta.lugar, controladores)
-        if do_lugar:
-            return do_lugar[0]
-    return caminho_do_lado_20(porta.nos)
+    pelos_nos, do_lugar = _pelos_nos_e_pelo_lugar(porta, controladores)
+    if not do_lugar:
+        return caminho_do_lado_20(porta.nos)
+    if set(pelos_nos) <= set(do_lugar):
+        return do_lugar[0]
+    return next((c for c in do_lugar if c in pelos_nos), do_lugar[0])
 
 
 def caminhos_da_porta(
     porta: PortaDeclarada, controladores: Mapping[int, str] | None = None
 ) -> tuple[str, ...]:
     principal = caminho_da_porta(porta, controladores)
-    pelos_nos = [c for c in (caminho_do_no(no) for no in porta.nos) if c]
-    if principal and principal != caminho_do_lado_20(porta.nos):
+    pelos_nos, do_lugar = _pelos_nos_e_pelo_lugar(porta, controladores)
+    if do_lugar and not set(do_lugar) & set(pelos_nos):
         return (principal,)
-    return tuple(dict.fromkeys([c for c in (principal, *pelos_nos) if c]))
+    return tuple(dict.fromkeys(c for c in (principal, *pelos_nos) if c))
 
 
 _ANTES_DA_MIGRACAO_SUFIXO = ".com-os-lugares"

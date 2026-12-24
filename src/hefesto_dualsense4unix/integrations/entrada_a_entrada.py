@@ -640,14 +640,21 @@ def _lugar_do_furo(furo: Furo, controladores: Mapping[int, str]) -> str:
     return lugar_do_no(nos[0], controladores) if nos else ""
 
 
+def _lugares_do_furo(furo: Furo, controladores: Mapping[int, str]) -> set[str]:
+    return {lugar_do_no(no, controladores) for no in furo.nos} - {""}
+
+
 def _o_furo_e_conhecido(
     furo: Furo, maquina: MaquinaConfig, controladores: Mapping[int, str]
 ) -> bool:
     lugar = _lugar_do_furo(furo, controladores)
     if lugar and _numero_conhecido(maquina, lugar, "", controladores) is not None:
         return True
-    nos = set(furo.nos)
-    return any(nos & set(porta.nos) for porta in maquina.mapa.portas.values() if not porta.lugar)
+    nos, lugares = set(furo.nos), _lugares_do_furo(furo, controladores)
+    return any(
+        nos & set(porta.nos) and (not porta.lugar or porta.lugar in lugares)
+        for porta in maquina.mapa.portas.values()
+    )
 
 
 def _nos_do_aparelho(caminho: str, lidas: Sequence[NoDeEntrada]) -> tuple[str, ...]:
@@ -691,6 +698,9 @@ def _numero_conhecido(
     caminho: str,
     controladores: Mapping[int, str],
 ) -> str | None:
+    do_caminho = _entrada_do_caminho(maquina, caminho, controladores)
+    if do_caminho is not None and maquina.mapa.portas[do_caminho].lugar:
+        return do_caminho
     numero = entrada_do_lugar(maquina, lugar)
     if numero is not None:
         return numero
@@ -2022,7 +2032,14 @@ def _furo_da_entrada(
         return None
     lugar = lugar_da_entrada(maquina, numero)
     if lugar:
-        return next((f for f in buracos if _lugar_do_furo(f, controladores) == lugar), None)
+        return min(
+            (f for f in buracos if lugar in _lugares_do_furo(f, controladores)),
+            key=lambda f: (
+                not set(f.nos) & set(declarada.nos),
+                _lugar_do_furo(f, controladores) != lugar,
+            ),
+            default=None,
+        )
     if declarada.nos:
         return next((f for f in buracos if set(f.nos) & set(declarada.nos)), None)
     return None
