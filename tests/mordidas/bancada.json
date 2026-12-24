@@ -1,0 +1,1660 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a ausência sem controle positivo é não medida",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "            self.juizos[n] = replace(juizo, estado=NAO_MEDIDO, porque=porque)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a ausência espera o prazo inteiro",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "veredito.passou != espera.ausente:",
+   "para": "veredito.passou:",
+   "antigos": []
+  },
+  {
+   "o_que": "o passo que falhou tira a medida das esperas de depois",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        self.quebrou = f\"o passo «{passo.faz}» não saiu: {motivo}\"\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a mesa que não montou não deixa o cenário seguir",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "                    self.quebrou = self.quebrou or motivo\n",
+   "para": "                    pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o tipo que não se compara reprova dizendo o canal e o tipo",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "            estranhos.append(type(v).__name__)\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nível kernel fora da máquina virtual é não medido",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "if cenario.nivel == \"kernel\" and os.environ.get(\"BANCADA_NA_VM\") != \"1\":",
+   "para": "if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário que reprova de propósito não vale se a cura arrancada passa",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    if any(j.passou for j in marcados) or all(j.passou for j in juizos):\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o veredito que muda entre as vezes reprova",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "REPROVOU if c in instaveis else pior(e)",
+   "para": "pior(e)",
+   "antigos": []
+  },
+  {
+   "o_que": "o diário da falha sai mascarado",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "[mascarar_a_linha(x) for x in relato[\"diario\"].splitlines()]\n    return mascarar_a_linha(json.dumps(relato, ensure_ascii=False, default=str))",
+   "para": "relato[\"diario\"].splitlines()\n    return json.dumps(relato, ensure_ascii=False, default=str)",
+   "antigos": []
+  },
+  {
+   "o_que": "o defeito aberto não some no verde",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        ABERTO, f\"{cenario.reproduz}, em «{onde}»\")",
+   "para": "        PASSOU, \"\")",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera sem a marca «morde» que reprova não vale como mordida",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    if marcados and not all(j.passou or j.espera.morde for j in juizos):\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o defeito que não se mediu não vale como mordida",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    if any(j.estado == NAO_MEDIDO for j in juizos):\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "um segundo contrato não entra",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "                raise ImportError(f\"o contrato é «bancada.contrato», e veio «{OUTRO_CONTRATO}»\")\n",
+   "para": "                pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o mesmo nome com dois donos é recusado",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "            if vistos & nomes:\n",
+   "para": "            if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a chave desconhecida do cenário é recusada",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    if sobra := sorted(cru.keys() - {f.name for f in fields(tipo)}):\n        raise ValueError(f\"chave desconhecida em {onde}: {', '.join(sobra)}\")\n    return dict(cru)",
+   "para": "    return {f.name: cru[f.name] for f in fields(tipo) if f.name in cru}",
+   "antigos": []
+  },
+  {
+   "o_que": "o não medido diz por quê",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        if self.estado == \"nao_medido\" and not self.porque:\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a reprova de som com o processador roubado é não medida",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        return replace(veredito, estado=NAO_MEDIDO, porque=f\"{ENGASGOU}: {tomou}\")\n",
+   "para": "        return replace(veredito, porque=f\"{ENGASGOU}: {tomou}\")\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o engasgo não desculpa canal que não depende do tempo nem o que apareceu sem poder",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        if veredito.passou or espera.ausente or espera.canal not in getattr(\n                peca, \"no_compasso\", ()):\n",
+   "para": "        if veredito.passou:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "pouco roubo não desculpa a reprova",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "ROUBO_MAXIMO = 0.05",
+   "para": "ROUBO_MAXIMO = 0.0",
+   "antigos": []
+  },
+  {
+   "o_que": "só o engasgo repete o cenário",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "e[\"porque\"].startswith(ENGASGOU)",
+   "para": "e[\"porque\"]",
+   "antigos": []
+  },
+  {
+   "o_que": "o núcleo parado por um instante também é engasgo",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "media <= ROUBO_MAXIMO and tranco <= TRANCO_MAXIMO",
+   "para": "media <= ROUBO_MAXIMO",
+   "antigos": []
+  },
+  {
+   "o_que": "o tranco que não corta o som não desculpa a reprova",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "TRANCO_MAXIMO = 2\n",
+   "para": "TRANCO_MAXIMO = 1\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a vez que engasgou não faz o cenário parecer instável",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        if not engasgou(relato):\n            medidos",
+   "para": "        if True:\n            medidos",
+   "antigos": []
+  },
+  {
+   "o_que": "a vez que engasgou não some no verde das outras",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "REPROVOU if c in instaveis else pior(e)",
+   "para": "REPROVOU if c in instaveis else e[0]",
+   "antigos": []
+  },
+  {
+   "o_que": "a duração pedida a um gesto que a ignora é recusada, e não vira um instante calado",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "if gesto not in DURAM.get(peca, {gesto}):",
+   "para": "if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "a reprova de som diz quanto do processador o computador de fora tomou",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "porque=f\"{veredito.porque}; {tomou}\")",
+   "para": "porque=veredito.porque)",
+   "antigos": []
+  },
+  {
+   "o_que": "a máquina que morreu deixa o cenário não medido",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        for _ in range(faltam):\n",
+   "para": "        for _ in range(0):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o install roda numa máquina sem o produto",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "{\"BANCADA_NUA\": \"1\"}",
+   "para": "{}",
+   "antigos": []
+  },
+  {
+   "o_que": "a cura arrancada volta no fim do cenário",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "            alvo.write_bytes(inteiro)\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a casa se recusa a mexer fora da máquina virtual",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "        raise RuntimeError(\"a casa só mexe no sistema dentro da máquina virtual\")\n",
+   "para": "        return\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o roteiro de root começa pela guarda",
+   "arquivo": "scripts/bancada/dentro_da_vm/produto.sh",
+   "de": "grep -q virtme /proc/cmdline || {",
+   "para": "true || {",
+   "antigos": []
+  },
+  {
+   "o_que": "o retrato vê o arquivo apagado",
+   "arquivo": "scripts/bancada/dentro_da_vm/retrato.py",
+   "de": "sorted(antes.keys() | agora.keys())",
+   "para": "sorted(agora.keys())",
+   "antigos": []
+  },
+  {
+   "o_que": "a máquina que escapa do teto morre pelo processo dela",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": " && echo \"$p\"\n",
+   "para": " && :\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o teto de tempo corta a máquina que trava",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "timeout -k 5 $TETO vng",
+   "para": "vng",
+   "antigos": []
+  },
+  {
+   "o_que": "os nós virtuais saem antes do cenário seguinte",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "        esperar(lambda: not any(MARCA_DA_CASA in n for n in nomes_dos_nos()), PRAZO_DOS_NOS_S,\n                \"a saída dos nós virtuais do cenário anterior\")\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o atalho na pasta do bloco não deixa a máquina rodar",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "[ ! -L $LA ] && [ -z \\\"\\$(find $LA -maxdepth 1 -type l)\\\" ]",
+   "para": "true",
+   "antigos": []
+  },
+  {
+   "o_que": "o atalho na raiz de fora não deixa a máquina rodar",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "        [ ! -L \"$ponto\" ] || {",
+   "para": "        true || {",
+   "antigos": []
+  },
+  {
+   "o_que": "a máquina só escreve na pasta da saída",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "--rwdir $SAI=$SAI",
+   "para": "--rwdir $LA=$LA",
+   "antigos": []
+  },
+  {
+   "o_que": "a raiz de fora lê o bloco sem poder escrever",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "--rodir $LA=$LA}",
+   "para": "--rwdir $LA=$LA}",
+   "antigos": []
+  },
+  {
+   "o_que": "a saída que é atalho não se lê",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "{ [ -f \"$1\" ] && [ ! -L \"$1\" ]; }",
+   "para": "{ [ -f \"$1\" ]; }",
+   "antigos": []
+  },
+  {
+   "o_que": "duas pastas de mesmo nome não se pisam na máquina virtual",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "NOME=$NOME-$(printf %s \"$PASTA\" | sha256sum | cut -c1-8)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "duas corridas da mesma pasta esperam a vez",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "&& flock -w ${BANCADA_VEZ_S:-900} 9 ",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o som recomeça do zero entre dois cenários",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "        do_servico(\"stop\", *DO_SOM, checar=False)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "quem pede a máquina e morre a leva junto",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "trap '[ -z \"$PONTA\" ] || kill \"$PONTA\" 2>/dev/null; exit 143' TERM INT HUP\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o sinal que chega ao computador da máquina a derruba",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "trap 'exit 143' TERM INT HUP\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "uma máquina por vez em cada computador",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "until flock -n 8; do",
+   "para": "until true; do",
+   "antigos": []
+  },
+  {
+   "o_que": "nenhum pacote se constrói fora da máquina virtual",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": " --only-binary=:all: --no-deps --require-hashes -d",
+   "para": " --no-deps --require-hashes -d",
+   "antigos": []
+  },
+  {
+   "o_que": "todo pacote confere com o resumo guardado",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "        sha256sum -c --quiet <<<\"${linha%% *}  $arquivo\" || return 1\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a versão dos pacotes da máquina é a das travas",
+   "arquivo": "scripts/bancada/pacotes.txt",
+   "de": "pyyaml==6.0.4",
+   "para": "pyyaml==6.0.3",
+   "antigos": []
+  },
+  {
+   "o_que": "o comando da pessoa leva o prazo de quem pede",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "checar=checar, prazo_s=prazo_s)",
+   "para": "checar=checar, prazo_s=PRAZO_DO_COMANDO_S)",
+   "antigos": []
+  },
+  {
+   "o_que": "a pasta dos contêineres não conta como mudança",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "(flatpak|containers)",
+   "para": "(flatpak)",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle virtual de verdade só nasce dentro da máquina virtual",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "        raise ForaDaVmError(\"o controle virtual",
+   "para": "        print(\"o controle virtual",
+   "antigos": []
+  },
+  {
+   "o_que": "o serviço não toma o controle da bancada por pad dele",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "FAIXA_FORJADA = \"aa:bb:cc:\"",
+   "para": "FAIXA_FORJADA = \"02:fe:00:\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o relatório do rádio sai com o CRC certo",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "    return assinar(cru, SEMENTE_ENTRADA)",
+   "para": "    return bytes(cru)",
+   "antigos": []
+  },
+  {
+   "o_que": "o buraco e o silêncio calam o controle",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "        if f.silencio or agora < f.buraco_ate or ",
+   "para": "        if ",
+   "antigos": []
+  },
+  {
+   "o_que": "o atraso segura o relatório pelo tempo pedido",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "            self._fila.append((agora + f.atraso_s, quadro))",
+   "para": "            self._fila.append((agora, quadro))",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle volta por outra porta quando se pede",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "    return max(livres, key=lambda p: (p % 2 != minha % 2, p))",
+   "para": "    return minha",
+   "antigos": []
+  },
+  {
+   "o_que": "a gravação tocada segue o contador do controle",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "self._sair(carimbar(modelo, miolo, self._seq, time.monotonic_ns() // 1000))",
+   "para": "self._sair(miolo)",
+   "antigos": []
+  },
+  {
+   "o_que": "a fila dos escritos começa no instante pedido",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": " if e.instante >= desde)",
+   "para": ")",
+   "antigos": []
+  },
+  {
+   "o_que": "o gravador larga o quadro do microfone",
+   "arquivo": "scripts/bancada/gravador.py",
+   "de": " or (not ds4 and cru[1] & 0x02)",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a gravação perde o endereço do computador pareado",
+   "arquivo": "scripts/bancada/gravador.py",
+   "de": "        novo[10:16] = bytes(6)",
+   "para": "        pass",
+   "antigos": []
+  },
+  {
+   "o_que": "a gravação com o endereço do aparelho não vai ao disco",
+   "arquivo": "scripts/bancada/gravador.py",
+   "de": "    if tem_identidade(texto, enderecos):",
+   "para": "    if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o gravador abre o nó só para ler",
+   "arquivo": "scripts/bancada/gravador.py",
+   "de": "os.O_RDONLY | os.O_NONBLOCK",
+   "para": "os.O_RDWR | os.O_NONBLOCK",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto errado sai da gravação",
+   "arquivo": "scripts/bancada/gravador.py",
+   "de": "                visto, guardados, comecou = Visto(), guardados[-1:], None",
+   "para": "                pass",
+   "antigos": []
+  },
+  {
+   "o_que": "o cabo fecha o nó antes de soltar a porta, na ordem do serviço",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "        self._calar()\n        self._largar()\n        if self._porta is not None:\n            self._soltar_a_porta(self._porta)\n",
+   "para": "        if self._porta is not None:\n            self._soltar_a_porta(self._porta)\n        self._calar()\n        self._largar()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que sai avisa quem lê a fila dos escritos",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "        self._escritos.append(Escrito(controle.aparelho.lugar, time.monotonic(), \"saiu\", b\"\"))\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a gravação de outro controle é recusada na chegada, em vez de virar corpo de fábrica calado",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "            if (fita.modelo, fita.transporte) != (aparelho.modelo, aparelho.transporte):",
+   "para": "            if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o pareamento, que a máquina virtual não tem, não passa por feito",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "            raise NotImplementedError(\"a máquina virtual não tem adaptador Bluetooth, e o rádio virtual já nasce pareado\")",
+   "para": "            return",
+   "antigos": []
+  },
+  {
+   "o_que": "o gravador guarda a resposta do tamanho que o aparelho mandou",
+   "arquivo": "scripts/bancada/gravador.py",
+   "de": "            return bytes(cru[:veio])",
+   "para": "            return bytes(cru[:41])",
+   "antigos": []
+  },
+  {
+   "o_que": "o gravador abre pelo broker o nó que o Hefesto fechou",
+   "arquivo": "scripts/bancada/gravador.py",
+   "de": "        fd = abrir_hidraw(no, escrita=False).fd",
+   "para": "        raise",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que volta noutra porta não escolhe a que o pad do produto ocupa",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": " - usadas - portas_ocupadas() - ",
+   "para": " - usadas - ",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que sai do rádio e volta pelo cabo não toma a porta da placa do computador",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": " or (vinha == \"radio\" and porta in portas_ocupadas())):",
+   "para": "):",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que volta pelo rádio não procura porta do cabo",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "        if (vai or vinha) == \"cabo\" and (",
+   "para": "        if True and (",
+   "antigos": []
+  },
+  {
+   "o_que": "o gravador recusa o controle virtual olhando a pasta que recebeu",
+   "arquivo": "scripts/bancada/gravador.py",
+   "de": "raiz_class_hidraw=str(raiz)",
+   "para": "raiz_class_hidraw=\"/sys/class/hidraw\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o giro do hidraw sai na escala da calibração do controle",
+   "arquivo": "scripts/bancada/jogo.py",
+   "de": "struct.unpack_from(\"<3h\", c, 15), escala, strict=True",
+   "para": "struct.unpack_from(\"<3h\", c, 15), (1 / 1024,) * 3, strict=True",
+   "antigos": []
+  },
+  {
+   "o_que": "os olhos leem a escrita do SDL pelo rádio, que não usa a sequência do kernel",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "    if dados[1] & 0x0F == MARCA_DO_SDL:\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a escrita com o CRC errado vira recusa, e não luz",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "    if not _crc_confere(dados):\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o relatório sem a licença do motor solta a vibração, como o aparelho faz",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "            if solta:\n",
+   "para": "            if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a escrita que chega fora de ordem na fila não se perde",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "(quando - ATRASO_DA_FILA_S for _, quando in self._vistos)",
+   "para": "(quando for _, quando in self._vistos)",
+   "antigos": []
+  },
+  {
+   "o_que": "o mesmo botão em dois controles virtuais é entrada dobrada",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "if outro and outro != no and quando - antes <= JANELA_DO_DOBRO_S:",
+   "para": "if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "fora da máquina virtual os olhos não falam com o serviço",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "if not (self._soquete or na_maquina_virtual()):",
+   "para": "if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o jogo numera pelo lugar do controle virtual, e o físico cede o número",
+   "arquivo": "scripts/bancada/jogo.py",
+   "de": "            if nosso and not outro.nosso and outro.jogador == pad.jogador:\n",
+   "para": "            if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o jogo lê o toque e a bateria do controle virtual",
+   "arquivo": "scripts/bancada/jogo.py",
+   "de": "            if mais is not None:\n",
+   "para": "            if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "fora da máquina virtual o jogo de mentira não abre controle",
+   "arquivo": "scripts/bancada/jogo.py",
+   "de": "    if not olhos.na_maquina_virtual():\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a vibração pousada só passa se também acabar",
+   "arquivo": "scripts/bancada/pousado.py",
+   "de": "APROVADO if any(fortes) and not fortes[-1] else REPROVADO",
+   "para": "APROVADO if any(fortes) else REPROVADO",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que se mexeu no descanso não vale medida",
+   "arquivo": "scripts/bancada/pousado.py",
+   "de": "        if max(self.descanso) > VEZES_O_DESCANSO * max(statistics.median(self.descanso), PISO_DA_AGITACAO_G):\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o medidor pousado só abre o controle para ler",
+   "arquivo": "scripts/bancada/pousado.py",
+   "de": "escrita=False",
+   "para": "escrita=True",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que saiu esquece o motor, e a volta dele não anota um zero que ninguém escreveu",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "                    self.saiu(escrito.em)\n",
+   "para": "                    pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o tempo parado conta do zero que veio depois da vibração",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "            elif x.em in zeros and zeros[x.em] is None:\n",
+   "para": "            elif x.em in zeros:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário sabe quando o jogo passa a receber o toque e o giro",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "bool(pad.get(\"motion_streaming\"))",
+   "para": "False",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido do jogo a um controle que ele não tem é dito, em vez de sumir",
+   "arquivo": "scripts/bancada/jogo.py",
+   "de": "and not leitor.escolhidos(jogador):",
+   "para": "and False:",
+   "antigos": []
+  },
+  {
+   "o_que": "sem controle aberto o medidor pousado diz que não mediu, em vez de reprovar",
+   "arquivo": "scripts/bancada/pousado.py",
+   "de": "        if not self.pousadas or em in self.erros or em not in (None, *self.pousadas):\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a coisa que nasce sem regra reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        if not (linha[\"estimulo\"] and linha[\"olho\"]) and not linha[\"falta\"]:",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "a chave que saiu da fonte reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    if texto == em_csv(novo):",
+   "para": "    if True:",
+   "antigos": []
+  },
+  {
+   "o_que": "o evento da máquina tem âncora no produto",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        if not caminho.is_file() or trecho not in caminho.read_text(encoding=\"utf-8\"):",
+   "para": "        if not caminho.is_file():",
+   "antigos": []
+  },
+  {
+   "o_que": "a catraca do descoberto só desce",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    if descoberto > teto:",
+   "para": "    if descoberto > teto + 1:",
+   "antigos": []
+  },
+  {
+   "o_que": "a troca de modo zera o que já se fez",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "                modo, feitos, ultimo = \"\", set(), set()",
+   "para": "                modo = \"\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o modo só vale depois de o serviço o confirmar",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "                modo, feitos, ultimo = \"\", set(), set()",
+   "para": "                modo, feitos, ultimo = pedido, set(), set()",
+   "antigos": []
+  },
+  {
+   "o_que": "pedir o modo que já valia não prova o modo",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "                if antes == pedido:",
+   "para": "                if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário que cita a chave aciona o estímulo dela com o valor dela",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "pedidos <= {_no_mapa(x) for x in _textos(item.valores)}",
+   "para": "True",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto seguinte tira a prova do que veio antes",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": " else (feitos - alcanca, ultimo - alcanca)",
+   "para": " else (feitos, ultimo)",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera tem de ser no olho da chave, com valor e presente",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        elif _ve(item.canal, olhos) and not (item.ausente or item.morde) and _tem_criterio(item) and feitos:",
+   "para": "        elif feitos:",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera que morde não conta como prova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        elif _ve(item.canal, olhos) and not (item.ausente or item.morde) and",
+   "para": "        elif _ve(item.canal, olhos) and not item.ausente and",
+   "antigos": []
+  },
+  {
+   "o_que": "a varredura da janela só prova com a leitura do que reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        elif varreu and (item.canal, item.igual) == FIM_DA_VARREDURA and",
+   "para": "        elif varreu and",
+   "antigos": []
+  },
+  {
+   "o_que": "a leitura sem lugar não cobre os dois controles",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "                vistos = ultimo if len(ultimo - {None}) == 1 or SEM_LUGAR.fullmatch(item.canal) else set()",
+   "para": "                vistos = feitos",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário de cura arrancada não conta como coberto",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": " or cenario.nivel == \"humano\" or arrancado(cenario):",
+   "para": " or cenario.nivel == \"humano\":",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário que cita chave inexistente reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "            if coisa is None:\n                diz.append(f\"{cenario.id}: cita {chave}, que não está no mapa\")",
+   "para": "            if coisa is None:\n                pass",
+   "antigos": []
+  },
+  {
+   "o_que": "o defeito aberto não é acusado de não provar",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "arrancado(cenario) or cenario.reproduz or",
+   "para": "arrancado(cenario) or",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto ou canal que peça nenhuma tem reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        diz += [f\"{cenario.id}: nenhuma peça vê {canal}\" for canal in sorted(olha)]",
+   "para": "        diz += []",
+   "antigos": []
+  },
+  {
+   "o_que": "a resposta suposta fica dita na falta",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        if regra.origem == SUPOSTA:",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "a resposta suposta não conta como coberta",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        descoberto += len(pares_de(coisa) - (set() if regra.origem == SUPOSTA else provados))",
+   "para": "        descoberto += len(pares_de(coisa) - provados)",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário com o marcador por preencher reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        if PREENCHER in arquivo.read_text(encoding=\"utf-8\"):",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o esqueleto espera os pads no jogo antes do primeiro gesto",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "{\"canal\": \"jogo.le\", \"minimo\": quantos, \"ate_s\": 20}]",
+   "para": "]",
+   "antigos": []
+  },
+  {
+   "o_que": "o passo que sobra humano diz o porquê",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        if (linha[\"nivel\"] == \"humano\" or linha[\"sobra\"]) and not (linha[\"sobra\"] and linha[\"porque\"]):",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "a lista do produto chega inteira ao mapa",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "*_da_bandeja(),\n                  *_da_maquina()):",
+   "para": "*_da_bandeja()):",
+   "antigos": []
+  },
+  {
+   "o_que": "o esqueleto troca o modo antes de cobrir o modo",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "            roteiro += troca_de_modo(modo)",
+   "para": "            pass",
+   "antigos": []
+  },
+  {
+   "o_que": "o passo do roteiro basta para o cenário dizer o que prova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": " and not any(DO_ROTEIRO.fullmatch(p) for p in cenario.prova)",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto que é da mão não se cobra das peças",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "(c for c in cenarios if c.nivel != \"humano\")",
+   "para": "cenarios",
+   "antigos": []
+  },
+  {
+   "o_que": "a recusa do serviço não vira resposta",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": "    if (erro := corpo.get(\"error\")) is not None:",
+   "para": "    if (erro := None) is not None:",
+   "antigos": []
+  },
+  {
+   "o_que": "o silêncio do serviço não vira resposta",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": "        return PENDURADO\n",
+   "para": "        return RESPONDEU\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o campo que a resposta não traz não vira valor",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": "            return NAO_ACHOU\n    return corpo",
+   "para": "            return corpo\n    return corpo",
+   "antigos": []
+  },
+  {
+   "o_que": "a troca de modo para na primeira recusa",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": "            if \"result\" not in corpo:\n                raise",
+   "para": "            if False:\n                raise",
+   "antigos": []
+  },
+  {
+   "o_que": "a resposta é do controle pedido",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": " and em in (None, x.em)",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a resposta só vale depois do passo que a espera segue",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": " and x.instante >= desde",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário seguinte não herda a resposta",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": "        Respostas.zerar()\n",
+   "para": "        pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "os pedidos só mexem no sistema dentro da máquina virtual",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": "            _casa().exigir_a_vm()",
+   "para": "            pass",
+   "antigos": []
+  },
+  {
+   "o_que": "a linha de comando espera o prazo do passo",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": "passo.por_s or PRAZO_DA_LINHA_S",
+   "para": "PRAZO_DA_LINHA_S",
+   "antigos": []
+  },
+  {
+   "o_que": "a peça sem resposta reprova",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "    return SEM_RESPOSTA, [], \"nada mudou",
+   "para": "    return RESPONDEU, [], \"nada mudou",
+   "antigos": []
+  },
+  {
+   "o_que": "a pergunta ao serviço não conta como resposta",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "if not so_pergunta(p)]",
+   "para": "]",
+   "antigos": []
+  },
+  {
+   "o_que": "o que o fundo já fazia não conta como resposta",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "             if a not in de_fundo and antes",
+   "para": "             if antes",
+   "antigos": []
+  },
+  {
+   "o_que": "a peça tapada por uma camada se destapa e se clica",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "    if(x){ x.click(); return true; }",
+   "para": "    if(x){ return true; }",
+   "antigos": []
+  },
+  {
+   "o_que": "a peça que só responde depois da vizinha se clica de novo",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "            if fez and muda and crua[\"outra_vez\"]:",
+   "para": "            if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o perigoso fica para a máquina virtual",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "            if perigo and not self.perigosos:",
+   "para": "            if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "a borda se compara com o plástico",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "        if not any(_rgb(b[\"borda\"]) == _rgb(b[\"plastico\"]) for b in bordas):",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "a comparação diz em que peça mudou",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "dentro = [p[\"id\"] for p in pecas if ",
+   "para": "dentro = [p[\"id\"] for p in pecas if False and ",
+   "antigos": []
+  },
+  {
+   "o_que": "a peça dentro de um bloco fechado conta como presente",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "      if(!(d.querySelector('summary') || d).contains(el)) return false;\n",
+   "para": "      if(!d) return false;\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a escolha que desliga as vizinhas não volta para a irmã dela",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "i != peca.id and i.split(\"|\")[:3] == peca.id.split(\"|\")[:3]]",
+   "para": "False]",
+   "antigos": []
+  },
+  {
+   "o_que": "a seção que a peça fechou se abre de novo",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": " and restam < set(aqui):",
+   "para": " and False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o título que ordena se clica duas vezes",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "'dblclick', meio);",
+   "para": "'click', meio);",
+   "antigos": []
+  },
+  {
+   "o_que": "a violação da tela reprova o cenário",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "*(f\"{p}: {v}\" for p, vs in relato[\"violacoes\"].items() for v in vs)]",
+   "para": "]",
+   "antigos": []
+  },
+  {
+   "o_que": "o valor que a peça mostra dela mesma não conta como resposta",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "v !== undefined && dela.has(k) ?",
+   "para": "false ?",
+   "antigos": []
+  },
+  {
+   "o_que": "o eco na tela não basta para a peça que manda o valor",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "    if guarda and manda and so_a_tela",
+   "para": "    if False and so_a_tela",
+   "antigos": []
+  },
+  {
+   "o_que": "a chave prometida e não medida reprova o cenário",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "*o_que_faltou(relato[\"prova\"], relato[\"lista\"]), ",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto seguinte apaga a resposta do anterior",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "            self.ultima, self.relato = None, {}\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela presa só acusa o que passa da borda de baixo",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "return {rolagem: presa ? passou :",
+   "para": "return {rolagem: false ? passou :",
+   "antigos": []
+  },
+  {
+   "o_que": "o Salvar tapado se destapa antes do clique",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "if not feito[\"fez\"] and (yield (\"js\", chamar(\"descobrir\", p[\"id\"]))):",
+   "para": "if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o Salvar que não se clicou reprova",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "            return [f\"o Salvar não se clicou ({feito['porque']}), e o que ele grava não se mediu\"]",
+   "para": "            return []",
+   "antigos": []
+  },
+  {
+   "o_que": "a escolha largada na página tem de voltar pela resposta do gesto",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "return !!el && el.value !== largada;",
+   "para": "return !!el;",
+   "antigos": []
+  },
+  {
+   "o_que": "a escolha que volta do dono do gesto conta como resposta",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "            if (yield (\"js\", chamar(\"voltou\", qual))):",
+   "para": "            if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão vermelho não escapa da conta",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "!da_cor_do_aparelho(el))",
+   "para": "!da_cor_do_aparelho(el) && !el.closest('.btn.vermelho'))",
+   "antigos": []
+  },
+  {
+   "o_que": "o desenho da janela da modificação não conta como peça acesa",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "!el.closest('#mod-janela') && ",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela que não responde sai no teto",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "            self.encerrar()\n            raise RuntimeError(f\"a janela não respondeu",
+   "para": "            raise RuntimeError(f\"a janela não respondeu",
+   "antigos": []
+  },
+  {
+   "o_que": "os filhos da janela saem com ela",
+   "arquivo": "scripts/bancada/tela.py",
+   "de": "os.killpg(self.processo.pid, sinal)",
+   "para": "self.processo.send_signal(sinal)",
+   "antigos": []
+  },
+  {
+   "o_que": "o estalo entre duas amostras aparece na medida",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "erro > max(piso, 12 * np.median(erro))",
+   "para": "erro > 2",
+   "antigos": []
+  },
+  {
+   "o_que": "a amostra no fundo de escala conta como estouro",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "np.abs(em_real(x)) >= 0.99999",
+   "para": "np.abs(em_real(x)) >= 1.99999",
+   "antigos": []
+  },
+  {
+   "o_que": "o buraco no meio do som conta como corte",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "corridas[corridas >= 3]",
+   "para": "corridas[corridas >= 300]",
+   "antigos": []
+  },
+  {
+   "o_que": "a faixa que não chegou aparece",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "if t and g < meio - queda_db]",
+   "para": "if t and g < meio - 999]",
+   "antigos": []
+  },
+  {
+   "o_que": "a medida segue o som por partes quando o relógio do rádio deriva",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "parte, folga = taxa // 10, taxa * 6 // 10",
+   "para": "parte, folga = len(r) // 2, taxa * 6 // 10",
+   "antigos": []
+  },
+  {
+   "o_que": "o relatório do rádio com a soma errada não vira som",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "zlib.crc32(b\"\\xa2\" + cru[:-4]) != int.from_bytes(cru[-4:], \"little\")",
+   "para": "False",
+   "antigos": []
+  },
+  {
+   "o_que": "o relatório que se perdeu no rádio se conta pela sequência",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "sum((b - a - 1) % 16 for a, b in pairwise(seqs))",
+   "para": "0",
+   "antigos": []
+  },
+  {
+   "o_que": "enquanto o som toca não há leitura",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "        if not MESA.toques or any(\n                time.monotonic() < t[3].acabou + RABO_DO_SOM_S for t in MESA.toques):\n",
+   "para": "        if not MESA.toques:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a saída do controle não passa por saída do computador",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "    if e_do_controle(nome):\n        return \"controle\"\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o vazamento só olha a frequência dos outros controles",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "for t in MESA.toques if t is not daqui for hz",
+   "para": "for t in MESA.toques for hz",
+   "antigos": []
+  },
+  {
+   "o_que": "a voz do controle que vaza para o microfone do computador aparece",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "if donos.get(f) == COMPUTADOR)",
+   "para": "if donos.get(f) != COMPUTADOR)",
+   "antigos": []
+  },
+  {
+   "o_que": "o pousado não abre o microfone sem pedido",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "    if com_microfone:\n",
+   "para": "    if True:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a placa só se liga dentro da máquina virtual",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "    if not na_vm():\n        raise SystemExit(97)",
+   "para": "    pass",
+   "antigos": []
+  },
+  {
+   "o_que": "a segunda saída do computador não passa pela primeira",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "return \"outra\" if OUTRO_NOME.replace(\" \", \"_\") in nome else \"computador\"",
+   "para": "return \"computador\"",
+   "antigos": []
+  },
+  {
+   "o_que": "a voz com o chiado do filtro ainda se reconhece, pela envoltória",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "seguir_a_voz(x[:, 0], y[:, 0])",
+   "para": "seguir(x[:, 0], y[:, 0])",
+   "antigos": []
+  },
+  {
+   "o_que": "nenhum gesto de som sai fora da máquina virtual",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "    def fazer(self, passo: Passo) -> None:\n        exigir_a_vm()\n",
+   "para": "    def fazer(self, passo: Passo) -> None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o começo do som que se perdeu conta como corte",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "            faltou = falta\n",
+   "para": "            faltou = 0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a nota que começa na beira do bloco não conta como estalo",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "    for i in range(0, max(0, len(x) - bloco + 1), bloco // 2):\n        p = x[i:i + bloco]\n        r = np.fft.irfft(np.abs(np.fft.rfft(p * np.hanning(bloco), 2 * bloco)) ** 2)[:ordem + 1]\n        if r[0] < 1e-9:\n            continue\n        matriz = r[np.abs(np.subtract.outer(np.arange(ordem), np.arange(ordem)))]\n        peso = np.linalg.solve(matriz + np.eye(ordem) * r[0] * 1e-9, r[1:])\n        erro = np.abs(np.convolve(p, np.r_[1, -peso])[bloco // 4:3 * bloco // 4])\n        achados += list(i + bloco // 4 + ",
+   "para": "    for i in range(0, max(0, len(x) - bloco + 1), bloco - ordem):\n        p = x[i:i + bloco]\n        r = np.fft.irfft(np.abs(np.fft.rfft(p * np.hanning(bloco), 2 * bloco)) ** 2)[:ordem + 1]\n        if r[0] < 1e-9:\n            continue\n        matriz = r[np.abs(np.subtract.outer(np.arange(ordem), np.arange(ordem)))]\n        peso = np.linalg.solve(matriz + np.eye(ordem) * r[0] * 1e-9, r[1:])\n        erro = np.abs(np.convolve(p, np.r_[1, -peso])[ordem:bloco])\n        achados += list(i + ordem + ",
+   "antigos": []
+  },
+  {
+   "o_que": "a vibração do cabo chega com os bytes, e não com o tipo no lugar deles",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "self._ouvir(*dados)",
+   "para": "self._ouvir(\"saida\", dados[0])",
+   "antigos": []
+  },
+  {
+   "o_que": "o que chega pela saída do cabo diz o tipo",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "            self._ouvir(\"saida\", dados)\n",
+   "para": "            self._ouvir(dados)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a placa do computador só perde a porta para o controle de cabo",
+   "arquivo": "scripts/bancada/som.py",
+   "de": " if c.aparelho.transporte == \"cabo\"}\n",
+   "para": "}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido cancelado nunca recebe o dado depois do cancelamento",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "            with self._envio:\n                with self._cond:\n                    pedido = ",
+   "para": "            if True:\n                with self._cond:\n                    pedido = ",
+   "antigos": []
+  },
+  {
+   "o_que": "tirar o som do computador guarda o do controle",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "for porta in [n for n in MESA.placas if n not in MESA.controles()]",
+   "para": "for porta in [n for n in MESA.placas]",
+   "antigos": []
+  },
+  {
+   "o_que": "a ordem dos pads sai de quem nasceu primeiro",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "    return sorted(achados)\n",
+   "para": "    return sorted(achados, key=lambda par: par[1])\n",
+   "antigos": []
+  },
+  {
+   "o_que": "só conta a troca de modo com os dois pads",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "        if len(pads_por_nascimento(texto)) == 2:\n",
+   "para": "        if True:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a entrada do boot sem um dos parâmetros não conta",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": " and any(t.startswith(\"usbcore.quirks=\") for t in e)",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a regra que cita script ausente aparece",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "                   if not existe(alvo)})\n",
+   "para": "                   if existe(alvo)})\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o lançador escrito por cima só conta o próprio lançador",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "            if nome == LANCADOR.name:\n",
+   "para": "            if nome:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a cutucada não deixa arquivo na pasta",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "    sinal.unlink()\n",
+   "para": "    pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o que mudou fora da faixa do letreiro se conta",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "    return sum(not (c[\"y\"]",
+   "para": "    return 0 * sum(not (c[\"y\"]",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela de nível kernel só abre dentro da máquina virtual",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "    casa.exigir_a_vm()\n    for alvo in (pasta",
+   "para": "    for alvo in (pasta",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela que não mediu reprova com o que disse",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "    if lida is None:\n",
+   "para": "    if lida is None:\n        return {}\n    if lida is None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a foto mede quanto o letreiro andou",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "    return abs(min(erro, key=lambda s: (erro[s], abs(s))))\n",
+   "para": "    return 0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a chegada que não virou jogador não se conta",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "            viraram += esperar_ate(CHEGADA_S, lambda: pads() > de_antes)\n",
+   "para": "            viraram += 1\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a vez perdida para outro programa não conta como acordada",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "r\"^voluntary_ctxt",
+   "para": "r\"^nonvoluntary_ctxt",
+   "antigos": []
+  },
+  {
+   "o_que": "o exemplo numa janela fechada não conta como visto",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "    return [x for x in exemplos if re.sub(r\" \\[html\\]$\", \"\", x.split(\" = \")[0]).split(\"·\")[-1] not in escondidos]\n",
+   "para": "    return list(exemplos)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "os motores se ouvem nos canais 2 e 3, nunca no som",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "    return trecho_do_fio(em, desde)[:, 2:CANAIS_DA_PLACA]",
+   "para": "    return trecho_do_fio(em, desde)[:, :CANAIS_DA_PLACA]",
+   "antigos": []
+  },
+  {
+   "o_que": "o som do fio se ouve nos canais 0 e 1, nunca nos motores",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "trecho_do_fio(em or 1, desde)[:, :2]",
+   "para": "trecho_do_fio(em or 1, desde)",
+   "antigos": []
+  },
+  {
+   "o_que": "o nível dos motores espera ter o que ouvir desde o gesto",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "        elif agora - desde < AGORA_S:",
+   "para": "        elif False:",
+   "antigos": []
+  },
+  {
+   "o_que": "só o nó da háptica conta como nó da háptica",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "\\thefesto_haptica_",
+   "para": "\\thefesto_",
+   "antigos": []
+  },
+  {
+   "o_que": "o salto que o tom não faz se conta",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "FOLGA_DO_SALTO, PISO_DO_SALTO = 1.5, 0.002",
+   "para": "FOLGA_DO_SALTO, PISO_DO_SALTO = 150.0, 0.002",
+   "antigos": []
+  },
+  {
+   "o_que": "o tom limpo não conta salto",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "FOLGA_DO_SALTO, PISO_DO_SALTO = 1.5, 0.002",
+   "para": "FOLGA_DO_SALTO, PISO_DO_SALTO = 0.5, 0.002",
+   "antigos": []
+  },
+  {
+   "o_que": "sem tom tocado não há medida do nó do som",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "        if not self._quando:\n            return ()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "as duas metades da entrada USB-C apontam o mesmo conector",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "                if porta.name == METADES[bus]:",
+   "para": "                if porta.name == METADES[bus] and bus == LENTO:",
+   "antigos": []
+  },
+  {
+   "o_que": "o conector de mentira tem um aparelho por vez",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "    def ligar(self, qual: str) -> None:\n        self.tirar()\n",
+   "para": "    def ligar(self, qual: str) -> None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o perfil que nasce ou some também conta como mudança",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "sorted(n for n in {*agora, *self._guardado} if",
+   "para": "sorted(n for n in {*agora} & {*self._guardado} if",
+   "antigos": []
+  },
+  {
+   "o_que": "sem perfil em disco não há o que guardar",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "            if not self._guardado:\n",
+   "para": "            if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o lançamento de mentira só nasce na máquina virtual",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "                exigir_a_vm()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a entrada USB-C espera o tempo que o roteiro pede",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "        time.sleep(passo.por_s)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a linha da ponte de um controle não vale para o outro",
+   "arquivo": "scripts/bancada/extra_m2.py",
+   "de": "(endereco and f\"uniq={endereco}\" not in texto)",
+   "para": "False",
+   "antigos": []
+  },
+  {
+   "o_que": "o pousado lê só o que nasceu depois do começo",
+   "arquivo": "scripts/bancada/extra_m2.py",
+   "de": "            self._casa._cursor = json.loads(ultima)[\"__CURSOR\"]\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o fio sem dono se conta",
+   "arquivo": "scripts/bancada/extra_m2.py",
+   "de": "    return [frase for _, frase in fios_sem_dono(fios, int(pid))]\n",
+   "para": "    return []\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a escolha por lugar vai ao endereço do controle",
+   "arquivo": "scripts/bancada/extra_m2.py",
+   "de": "endereco_do_lugar(int(n)).replace(\":\", \"\"): v",
+   "para": "n: v",
+   "antigos": []
+  },
+  {
+   "o_que": "a voz do rádio se cala antes de o controle ir ao cabo",
+   "arquivo": "scripts/bancada/extra_m2.py",
+   "de": "            voz.desligar()\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o jogo de mentira toca no nó da háptica, e não na saída comum",
+   "arquivo": "scripts/bancada/extra_m2.py",
+   "de": "if n.startswith(NO_DA_HAPTICA)]",
+   "para": "if not n.startswith(NO_DA_HAPTICA)]",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera do roteiro dura o que se pediu",
+   "arquivo": "scripts/bancada/extra_m2.py",
+   "de": "elif passo.faz == \"tempo.passa\":\n            time.sleep(passo.por_s)\n",
+   "para": "elif passo.faz == \"tempo.passa\":\n            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a conta da ponte com a máquina engasgada sai não medida, e não reprovada",
+   "arquivo": "scripts/bancada/extra_m2.py",
+   "de": "    no_compasso = frozenset(DA_PONTE)\n",
+   "para": "    no_compasso = frozenset()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o quadro de som com a soma errada conta como recusado pelo controle",
+   "arquivo": "scripts/bancada/extra_m2.py",
+   "de": "desde)).crc_errado, time.monotonic())]\n",
+   "para": "desde)).quadros, time.monotonic())]\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a mesa só conta quem está nela",
+   "arquivo": "scripts/bancada/extra_m3.py",
+   "de": " if em in olho.controles}",
+   "para": "}",
+   "antigos": []
+  },
+  {
+   "o_que": "a luz de depois se compara com a da guarda",
+   "arquivo": "scripts/bancada/extra_m3.py",
+   "de": "                           if visto == antes.get(n))",
+   "para": "                           if antes)",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle virtual do produto não conta como físico",
+   "arquivo": "scripts/bancada/extra_m3.py",
+   "de": "            and f\"hid_uniq={PAD_DO_PRODUTO[:2]}:{PAD_DO_PRODUTO[2:]}\" not in ficha}",
+   "para": "            }",
+   "antigos": []
+  },
+  {
+   "o_que": "só o que o jogo segura entra na conta",
+   "arquivo": "scripts/bancada/extra_m3.py",
+   "de": "            if quem & {nome, ",
+   "para": "            if nome or {nome, ",
+   "antigos": []
+  },
+  {
+   "o_que": "a cor lida é a do dono da peça",
+   "arquivo": "scripts/bancada/extra_m3.py",
+   "de": "    dele = [p for p in pecas if p[\"dono\"] == f\"p{em}\"]\n",
+   "para": "    dele = list(pecas)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o receptor é um teclado e um mouse",
+   "arquivo": "scripts/bancada/extra_m3.py",
+   "de": "interface_hid(1, 2, 5)",
+   "para": "interface_hid(1, 1, 5)",
+   "antigos": []
+  },
+  {
+   "o_que": "só quem está no rádio entra no BlueZ de mentira",
+   "arquivo": "scripts/bancada/extra_m3.py",
+   "de": " for a in cenario.mesa if a.transporte == \"radio\")",
+   "para": " for a in cenario.mesa)",
+   "antigos": []
+  },
+  {
+   "o_que": "a pausa do serviço desconta a que já veio do controle",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "(fim - ini - max(0.0, fonte - PASSO_DA_ENTRADA_S))",
+   "para": "(fim - ini)",
+   "antigos": []
+  },
+  {
+   "o_que": "a hora da chegada sai do carimbo do controle, com a volta do contador",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "((carimbos[-1] - c) % volta)",
+   "para": "(carimbos[-1] - c)",
+   "antigos": []
+  },
+  {
+   "o_que": "o silêncio curto não se anota",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "        if t - antes > PISO_DA_PAUSA_S:\n",
+   "para": "        if True:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o aperto que chega por outro jogador conta como troca",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "sum(donos[O_LUGAR_DO_BOTAO.get(b, 0)] != j for j, b, _ in self.vieram)",
+   "para": "0",
+   "antigos": []
+  },
+  {
+   "o_que": "o aperto que o jogo não viu no prazo se conta",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "                falta.append((lugar, botao, round(t, 3)))\n",
+   "para": "                pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão solto deixa de estar preso",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "            self.presos.discard(quem)\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta só conta com o aperto depois dela",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "== lugar and t > desde for",
+   "para": "== lugar for",
+   "antigos": []
+  },
+  {
+   "o_que": "a taxa só conta a janela medida",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "        contas = [x for x in self.contas.get(quem, []) if x[0] >= self.comecou]\n",
+   "para": "        contas = self.contas.get(quem, [])\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o medidor que falhou não vira medida",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "        if self.recusas:\n            raise",
+   "para": "        if False:\n            raise",
+   "antigos": []
+  },
+  {
+   "o_que": "o buraco do diário só vale com a janela inteira depois do começo",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": " if float(quando) - int(janela) >= desde]",
+   "para": "]",
+   "antigos": []
+  },
+  {
+   "o_que": "só o DualSense de verdade é entrada",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "if \":0000054C:\" in tem",
+   "para": "if tem",
+   "antigos": []
+  },
+  {
+   "o_que": "o eixo da partida muda a cada quadro",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": " & ~1 | (self.volta & 1)",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera do primeiro quadro conta do pedido do jogo",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "if t >= pedido) - pedido)",
+   "para": "if t >= pedido))",
+   "antigos": []
+  },
+  {
+   "o_que": "o ouvido soma o corte de cada bloco",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "        self.cortes_ms += int(medida[\"corte_ms\"])\n",
+   "para": "        pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "só o pad do jogador conta como pad",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "for nome in nomes if (marca := jogo._MARCA.search(nome))}",
+   "para": "for nome in nomes if (marca := jogo._MARCA.search(nome + \"(Hefesto P9\"))}",
+   "antigos": []
+  },
+  {
+   "o_que": "o atraso da saída se julga pela mediana dos pulsos do próprio controle",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "round(statistics.median(meus), 1)",
+   "para": "max(meus)",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão que o controle de verdade traz apertado ao entrar não vira outro jogador",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "        if pad.nosso:\n            super()._ja_apertado",
+   "para": "        if True:\n            super()._ja_apertado",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que o Hefesto cria não conta como entrada de verdade",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": " and \"hefesto\" not in jogo.nome_do_no(no.name, raiz.parent).lower()",
+   "para": "",
+   "antigos": []
+  }
+ ],
+ "teto_de_letras": {
+  "valor": 115300,
+  "porque": "24/12/2026: a área nasce da junção de doze ramos da bancada automática; os 14 arquivos parciais somavam 118 225 letras e a junção tem 114 660, com 150 testes e nenhum nome tirado; cada peça da bancada (contrato, casa, controle, olhos, mapa, pedidos, tela, som e os cinco complementos) tem as mordidas dela aqui."
+ }
+}
