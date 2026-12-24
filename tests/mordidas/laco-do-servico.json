@@ -106,6 +106,10 @@
    "para": "        self.config = new_config\n",
    "antigos": [
     "tests/unit/test_daemon_reload.py"
+   ],
+   "sairam": [
+    "tests/unit/test_laco_do_servico.py::test_reload_config_none_nao_abre_steam",
+    "tests/unit/test_laco_do_servico.py::test_reload_config_steam_chama_launcher"
    ]
   },
   {
@@ -203,6 +207,10 @@
    "para": "    if not _ha_como_subir_a_unit():\n",
    "antigos": [
     "tests/unit/test_os_botoes_do_servico_improvisado_conferem_antes_de_agir.py"
+   ],
+   "sairam": [
+    "tests/unit/test_laco_do_servico.py::test_o_corrigir_com_o_systemctl_mudo_recusa_sem_tocar_no_processo",
+    "tests/unit/test_laco_do_servico.py::test_o_corrigir_sem_unit_recusa_sem_tocar_no_processo"
    ]
   },
   {
@@ -538,7 +546,10 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/identity.py",
    "de": "        _MAOS_DO_FIO.depois.append(lambda: self._gravar_solta(ordem, geracao))\n",
    "para": "        self._gravar_solta(ordem, geracao)\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_laco_do_servico.py::test_dois_clientes_a_2_hz_nao_param_o_laco_nem_multiplicam_a_leitura"
+   ]
   },
   {
    "o_que": "o pedido do estado cria um fio para ler os canais do adaptador e o laço espera",
@@ -573,7 +584,10 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
    "de": "        name = await asyncio.to_thread(\n            _o_nome_que_o_boot_restaura, store, appid_em_cena=appid_em_cena)\n",
    "para": "        name = _o_nome_que_o_boot_restaura(store, appid_em_cena=appid_em_cena)\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_laco_do_servico.py::test_a_partida_le_os_perfis_fora_do_laco"
+   ]
   },
   {
    "o_que": "o perfil do estilo livre se procura no laço quando o serviço parte",
@@ -609,6 +623,16 @@
    "de": "            await asyncio.to_thread(executor[0].nascer)\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o tique externo pendurado se espera sem prazo e prende o laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "                timeout=EXTERNAL_TICK_TIMEOUT_SEC,\n            )\n        except asyncio.TimeoutError:\n",
+   "para": "                timeout=None,\n            )\n        except asyncio.TimeoutError:\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_laco_do_servico.py::test_poll_loop_de_verdade_sobrevive_ao_tick_de_externos_pendurado"
+   ]
   }
  ],
  "nao_mordem": [
