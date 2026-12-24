@@ -363,3 +363,114 @@ def test_o_estado_do_servico_diz_a_peca_do_edge_na_mao_sem_colher_o_aperto(tmp_p
             {"buttons": ["cross", *(["traseira_direita"] if n == dono else [])], "lx": 9}
             for n in JOGADORES]
         assert pedidos == [(uniqs[dono], False)]
+
+
+LISTAS_COM_ACAO = ("linha-de-botao", "acao-do-gesto", "teclado")
+
+
+def _listas_da_navegacao() -> list[tuple[dict[str, str], list[tuple[str | None, str]]]]:
+    import html
+    import re
+
+    from hefesto_dualsense4unix.interface import onde
+
+    def dados(tag: str) -> dict[str, str]:
+        return dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
+
+    doc = onde.pagina("06-navegacao.html", publicado=True).read_text(encoding="utf-8")
+    return [(dados(lista), [(dados(opcao).get("value"), html.unescape(texto)) for opcao, texto
+                            in re.findall(r"<option\b([^>]*)>([^<]*)</option>", miolo)])
+            for lista, miolo in re.findall(r"<select\b([^>]*)>(.*?)</select>", doc, re.S)]
+
+
+def test_nenhuma_opcao_da_navegacao_sai_sem_identificador(mod) -> None:
+    import re
+
+    listas = _listas_da_navegacao()
+    assert {d.get("data-gesto") for d, _ops in listas} >= set(LISTAS_COM_ACAO)
+    sem = [(d.get("data-gesto") or d.get("data-linha"), texto)
+           for d, ops in listas for valor, texto in ops if not valor]
+    assert not sem, f"{len(sem)} opções da Navegação saem sem `value`: {sem[:5]}"
+    pintadas = "".join(mod._blocos_dos_gestos().values())
+    assert pintadas.count("<option") >= 12
+    assert not re.findall(r"<option\b(?![^>]*\bvalue=)[^>]*>[^<]*", pintadas)
+
+
+def test_a_escolha_grava_a_mesma_acao_com_a_tela_em_outra_lingua(mod, monkeypatch) -> None:
+    import aba06
+    from hefesto_dualsense4unix.core import acoes_de_botao as acoes
+    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+    from pacotes import Contexto
+
+    do_botao = {r: t for t, (_g, r) in acoes.ACOES.items()}
+    do_gesto = {r: t for t, (_g, r) in ag.ACOES.items()}
+    de_antes = {"teclado": {r: v for v, r in aba06.OPCOES_TECLADO.items()},
+                "acao-do-gesto": do_gesto, "linha-de-botao": do_botao}
+    gravados: list[str] = []
+
+    class _Ouvido:
+        def resultado(self, _metodo: str, **_params: object) -> dict:
+            return {"status": "ok"}
+
+        def machine_declare(self, dados: dict) -> bool:
+            gravados.extend(d["faz"] for d in dados["gestos"].values())
+            return True
+
+        def escolher_arquivo(self, *_a: object, **_k: object) -> None:
+            gravados.append(ag.SCRIPT)
+
+    def _no_perfil(_ctx, **campos: bool) -> str:
+        estado = (campos["teclado_emulado"], campos["teclado_so_no_jogo"], campos["teclado_sempre"])
+        gravados.extend(v for v, e in mod._ESCOLHA.items() if e == estado)
+        return ""
+
+    monkeypatch.setattr(mod, "_gravar_a_linha", lambda _c, _p, _botao, token: gravados.append(token))
+    monkeypatch.setattr(mod, "_guardar_no_perfil", _no_perfil)
+    monkeypatch.setattr(mod, "_avisar_se_sem_saida_de_emergencia", lambda: None)
+    clicadas = 0
+    for dados, opcoes in _listas_da_navegacao():
+        gesto = dados.get("data-gesto")
+        if gesto not in LISTAS_COM_ACAO:
+            continue
+        linha = dados.get("data-linha") or ""
+        antes = {**do_botao, **do_gesto} if linha == "ps" else de_antes[gesto]
+        for valor, texto in opcoes:
+            falso = f"§{texto}§"[::-1]
+            gravados.clear()
+            getattr(mod, gesto.replace("-", "_"))(
+                Contexto(state={}),
+                {"gesto": gesto, "linha": linha, "campo": dados.get("data-campo") or "",
+                 "valor": falso if valor is None else valor, "rotulo": falso}, _Ouvido())
+            assert antes[texto] in gravados, (gesto, linha, texto, gravados)
+            clicadas += 1
+    assert clicadas == sum(len(ops) for d, ops in _listas_da_navegacao()
+                           if d.get("data-gesto") in LISTAS_COM_ACAO) > 700
+
+
+def test_o_perfil_gravado_antes_abre_nas_mesmas_acoes(mod) -> None:
+    import json
+
+    from hefesto_dualsense4unix.core import acoes_de_botao as acoes
+    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+    from hefesto_dualsense4unix.utils import maquina as mq
+    from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
+    from pacotes import Contexto
+
+    profiles_dir().mkdir(parents=True, exist_ok=True)
+    (profiles_dir() / "antigo.json").write_text(json.dumps({
+        "name": "antigo", "match": {"type": "any"}, "teclado_emulado": True, "teclado_sempre": True,
+        "button_actions": {"cross": "KEY_E", "circle": "__STEAM__", "l1": "KEY_LEFTALT+KEY_TAB",
+                           "ps": "KEY_F11"}}), encoding="utf-8")
+    assert mq.gravar_maquina({"gestos": {"ps_l3": {"faz": "abrir_o_hefesto"},
+                                         "ps_cima": {"faz": "perfil_anterior"}}})
+    mod._A_MAQUINA = None
+    pintado = mod.pacote(Contexto(state={"active_profile": "antigo", "keyboard_emulation":
+                                         {"enabled": True}}))["mesa"]
+    mod._A_MAQUINA = None
+    esperado = {"acao-cross": "E", "acao-circle": acoes.rotulo("__STEAM__"),
+                "acao-l1": "Alt + Tab", "acao-ps": "F11", "acao-square": acoes.rotulo(
+                    acoes.padrao()["square"]), "faz-ps_l3": ag.rotulo("abrir_o_hefesto"),
+                "faz-ps_cima": ag.rotulo("perfil_anterior"), "teclado-estado": "Sempre"}
+    listas = {d.get("data-campo"): dict(ops) for d, ops in _listas_da_navegacao()}
+    visto = {campo: listas[campo].get(pintado[campo]) for campo in esperado}
+    assert visto == esperado

@@ -243,28 +243,13 @@ def nome_do_script(caminho: str | None) -> str:
     return os.path.basename(caminho or "") or rotulo(SCRIPT)
 
 
-def rotulo_da_escolha(escolha: EscolhaDoGesto) -> str:
-    if escolha.faz == SCRIPT and escolha.script:
-        return nome_do_script(escolha.script)
-    return rotulo(escolha.faz)
-
-
-_POR_ROTULO: dict[str, str] = {r: t for t, (_g, r) in ACOES.items()}
-if len(_POR_ROTULO) != len(ACOES):  # pragma: no cover
-    raise SystemExit("ERRO em acoes_do_gesto: dois tokens com o mesmo rótulo.")
-
-
-def token_do_rotulo(texto: str) -> str | None:
-    return _POR_ROTULO.get((texto or "").strip())
-
-
-def por_grupo() -> list[tuple[str, list[str]]]:
-    fora: list[tuple[str, list[str]]] = []
-    for _token, (grupo, texto) in ACOES.items():
+def por_grupo() -> list[tuple[str, list[tuple[str, str]]]]:
+    fora: list[tuple[str, list[tuple[str, str]]]] = []
+    for token, (grupo, texto) in ACOES.items():
         if fora and fora[-1][0] == grupo:
-            fora[-1][1].append(texto)
+            fora[-1][1].append((token, texto))
         else:
-            fora.append((grupo, [texto]))
+            fora.append((grupo, [(token, texto)]))
     return fora
 
 
@@ -349,8 +334,6 @@ __all__ = [
     "por_grupo",
     "removido",
     "rotulo",
-    "rotulo_da_escolha",
     "saidas_sem_gesto",
     "tabela",
-    "token_do_rotulo",
 ]

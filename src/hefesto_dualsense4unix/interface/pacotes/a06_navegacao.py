@@ -24,10 +24,10 @@ from .nome_do_jogador import mesa_com_o_nome
 SEM_DONO: dict[str, str] = {}
 SEM_ENDERECO: dict[str, str] = {}
 
-TECLADO_SO_FORA = "Só fora do jogo"
-TECLADO_DESATIVADO = "Desativado"
-TECLADO_SO_DENTRO = "Só dentro do jogo"
-TECLADO_SEMPRE = "Sempre"
+TECLADO_SO_FORA = "fora"
+TECLADO_DESATIVADO = "desativado"
+TECLADO_SO_DENTRO = "dentro"
+TECLADO_SEMPRE = "sempre"
 
 QUEM_HEFESTO = "hefesto"
 QUEM_STEAM = "steam"
@@ -149,7 +149,7 @@ ROTULOS_DA_TROCA: dict[str, str] = {
 
 _SELECT_DO_TECLADO = re.compile(
     r'<select[^>]*data-campo="teclado-estado"[^>]*>(.*?)</select>', re.S)
-_OPCAO = re.compile(r"<option[^>]*>(.*?)</option>", re.S)
+_OPCAO = re.compile(r'<option[^>]*\bvalue="([^"]*)"')
 
 _OFERTAS: tuple[tuple[int, int], frozenset[str]] | None = None
 
@@ -332,15 +332,14 @@ def _linhas_dos_botoes(p: dict[str, Any]) -> dict[str, str]:
 
 
 def _o_que_a_linha_mostra(botao: str, token: str, sem_dono: list[str]) -> str:
-    rotulo = acoes.rotulo(token)
-    if botao in sem_dono and rotulo not in _oferecidos(botao):
-        return acoes.rotulo(acoes.TOKEN_NADA)
-    return rotulo
+    if botao in sem_dono and token not in _oferecidos(botao):
+        return acoes.TOKEN_NADA
+    return token
 
 
 @functools.cache
 def _oferecidos(botao: str) -> frozenset[str]:
-    return frozenset(r for _grupo, rotulos in acoes.por_grupo(botao) for r in rotulos)
+    return frozenset(t for _grupo, opcoes in acoes.por_grupo(botao) for t, _rotulo in opcoes)
 
 
 def _atalho_em_palavras(colado: str) -> str:
@@ -369,14 +368,8 @@ def _rotulo_do_destino(botao: str) -> str:
 
 
 def _os_atalhos_fora_da_lista(linhas: dict[str, str]) -> dict[str, str]:
-    fora: dict[str, str] = {}
-    for campo, rotulo in list(linhas.items()):
-        if acoes.token_do_rotulo(rotulo) is not None:
-            continue
-        em_palavras = _atalho_em_palavras(rotulo)
-        linhas[campo] = em_palavras
-        fora[campo.removeprefix(PREFIXO_DA_ACAO)] = em_palavras
-    return fora
+    return {campo.removeprefix(PREFIXO_DA_ACAO): token
+            for campo, token in linhas.items() if token not in acoes.ACOES}
 
 
 def _quem_navega(ctx: Contexto) -> list[dict[str, Any]]:
@@ -458,8 +451,10 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         f'[data-bloco="{BLOCO_DOS_MEUS_PERFIS}"]': _opcoes_dos_meus_perfis(
             ctx, mesa["point-and-click-perfil"]),
         BLOCO_DOS_MOLDES: _opcoes_dos_moldes(mesa["point-and-click-perfil"]),
-        **{f'[data-bloco="{PREFIXO_DO_ATALHO}{b}"]': f"<option>{html.escape(r)}</option>"
-           for b, r in atalhos.items()},
+        **{f'[data-bloco="{PREFIXO_DO_ATALHO}{b}"]':
+           f'<option value="{html.escape(t, quote=True)}">'
+           f"{html.escape(_atalho_em_palavras(t))}</option>"
+           for b, t in atalhos.items()},
         **_blocos_dos_gestos(),
     }
     return {
@@ -614,7 +609,7 @@ def _mandar(p: Any, **params: Any) -> None:
 
 @gesto("06-navegacao.html", PERMITIR, grava="navegacao.interna.set")
 def permitir_navegacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    escolhido = str(o.get("valor") or o.get("rotulo") or "").strip().lower()
+    escolhido = str(o.get("valor") or "").strip().lower()
     if escolhido not in DO_PERMITIR:
         raise ValueError(
             f"{PERMITIR}: não reconheci a opção escolhida ({escolhido!r}); as três são "
@@ -672,7 +667,7 @@ def dica_da_trava_agora() -> str:
 
 @gesto("06-navegacao.html", "na-steam", grava="navegacao.big_picture.set")
 def na_steam(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    escolhido = str(o.get("valor") or o.get("rotulo") or "").strip().lower()
+    escolhido = str(o.get("valor") or "").strip().lower()
     if escolhido not in (NA_STEAM_BIG_PICTURE, NA_STEAM_PADRAO):
         raise ValueError(
             f"na-steam: não reconheci a opção escolhida ({escolhido!r}); as duas são "
@@ -696,7 +691,7 @@ def _big_picture(p: Any, ligado: bool, na_steam: str | None = None) -> None:
 def point_and_click_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     from hefesto_dualsense4unix.profiles import loader
 
-    valor = str(o.get("valor") or o.get("rotulo") or "").strip()
+    valor = str(o.get("valor") or "").strip()
     if valor.startswith(PREFIXO_DO_MOLDE):
         vista = _moldes_a_vista(_o_point_and_click_de_hoje(ctx.state.get("active_profile")))
         if valor[len(PREFIXO_DO_MOLDE):] not in loader.MOLDE_POR_CHAVE:
@@ -745,20 +740,18 @@ def guardar_a_escolha_do_point_and_click(
 
 
 _ESCOLHA: dict[str, tuple[bool, bool, bool]] = {
-    "fora": (True, False, False), "desativado": (False, False, False),
-    "dentro": (True, True, False), "sempre": (True, False, True)}
+    TECLADO_SO_FORA: (True, False, False), TECLADO_DESATIVADO: (False, False, False),
+    TECLADO_SO_DENTRO: (True, True, False), TECLADO_SEMPRE: (True, False, True)}
 
 
 @gesto("06-navegacao.html", "teclado", grava="gravar_pelo_gesto")
 def teclado(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    escolhido = str(o.get("valor") or o.get("rotulo") or "").strip()
-    palavras = {x.strip(".,;:—-").lower() for x in escolhido.split()}
-    chaves = palavras & set(_ESCOLHA)
-    if len(chaves) != 1:
+    escolhido = str(o.get("valor") or "").strip()
+    if escolhido not in _ESCOLHA:
         raise ValueError(
             f"teclado: não reconheci a opção escolhida ({escolhido!r}). Cada opção do "
-            f"desenho traz exatamente uma destas palavras: {', '.join(sorted(_ESCOLHA))}.")
-    ligar, so_dentro, sempre = _ESCOLHA[chaves.pop()]
+            f"desenho traz no `value` um destes: {', '.join(sorted(_ESCOLHA))}.")
+    ligar, so_dentro, sempre = _ESCOLHA[escolhido]
     nome = perfil.nome_do_ativo(ctx.state).strip()
     antes = perfil.ativo_que_vale(nome) or {}
     mudou_o_portao = (bool(antes.get("teclado_so_no_jogo")) != so_dentro
@@ -801,13 +794,12 @@ def linha_de_botao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] |
         raise ValueError(
             f"linha-de-botao: o clique não disse qual botão (veio {botao!r}). O "
             "`data-linha` de cada `<select>` é o id do botão, e ele vem do gerador.")
-    rotulo = str(o.get("valor") or o.get("rotulo") or "").strip()
+    token = str(o.get("valor") or "").strip()
     if botao == "ps":
-        return _a_linha_do_ps(ctx, p, rotulo)
-    token = acoes.token_do_rotulo(rotulo)
-    if token is None:
+        return _a_linha_do_ps(ctx, p, token)
+    if token not in acoes.ACOES:
         raise ValueError(
-            f"{_nome_do_botao(botao)}: a opção {rotulo!r} não é do produto. A lista da tela e "
+            f"{_nome_do_botao(botao)}: a opção {token!r} não é do produto. A lista da tela e "
             "a do produto saem de `core/acoes_de_botao.ACOES`.")
     _gravar_a_linha(ctx, p, botao, token)
     _, _, sem_dono = acoes.resolver({botao: token})
@@ -815,7 +807,7 @@ def linha_de_botao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] |
         raise RuntimeError(
             f"guardei, e {_nome_do_botao(botao)} fica sem quem o atenda — escolha outra ação.")
     _avisar_se_sem_teclado_na_tela(ctx, token)
-    return {"mesa": {f"{PREFIXO_DA_ACAO}{botao}": rotulo}}
+    return {"mesa": {f"{PREFIXO_DA_ACAO}{botao}": token}}
 
 
 def _avisar_se_sem_teclado_na_tela(ctx: Contexto, token: str) -> None:
@@ -868,21 +860,19 @@ def _acertar_o_arquivo_do_perfil(nome: str) -> None:
             cru.model_copy(update={"button_actions": lido}), origem="interface-nova")
 
 
-def _a_linha_do_ps(ctx: Contexto, p: Any, rotulo: str) -> dict[str, Any] | None:
+def _a_linha_do_ps(ctx: Contexto, p: Any, token: str) -> dict[str, Any] | None:
     perfil._com_o_src()
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
-    ato = ag.token_do_rotulo(rotulo)
-    if ato is not None:
-        if not _declarar_o_gesto(ag.GESTO_DO_PS, rotulo, p):
+    if token in ag.ACOES:
+        if not _declarar_o_gesto(ag.GESTO_DO_PS, token, p):
             return None
         _gravar_a_linha(ctx, p, "ps", acoes.padrao()["ps"])
         _avisar_se_sem_saida_de_emergencia()
         return None
-    token = acoes.token_do_rotulo(rotulo)
-    if token is None or not _o_ps_digita(token):
+    if token not in acoes.ACOES or not _o_ps_digita(token):
         raise ValueError(
-            f"PS: a opção {rotulo!r} não é do produto. A lista junta `core/acoes_do_gesto` e "
+            f"PS: a opção {token!r} não é do produto. A lista junta `core/acoes_do_gesto` e "
             "as teclas que o PS sabe digitar.")
     _gravar_a_linha(ctx, p, "ps", token)
     ok, motivo = _ok_e_motivo(p.machine_declare({"gestos": {ag.GESTO_DO_PS: {"faz": ag.NADA}}}))
@@ -892,7 +882,7 @@ def _a_linha_do_ps(ctx: Contexto, p: Any, rotulo: str) -> dict[str, Any] | None:
     _esquecer_a_maquina()
     _avisar_se_sem_saida_de_emergencia()
     _avisar_se_sem_teclado_na_tela(ctx, token)
-    return {"mesa": {f"{PREFIXO_DA_ACAO}ps": rotulo}}
+    return {"mesa": {f"{PREFIXO_DA_ACAO}ps": token}}
 
 
 def _nome_do_ativo_ou_nada(ctx: Contexto) -> str:
@@ -1009,7 +999,7 @@ PROVAS = [
            [("resultado", ["keyboard.emulation.set"], {"enabled": False})]),
     _prova("point-and-click-perfil", {"valor": "molde:visual_novel"},
            [("resultado", [REPOR_O_POINT_AND_CLICK], {})]),
-    _prova("acao-do-gesto", {"linha": "ps_l3", "rotulo": "— Nada —", "valor": "— Nada —"},
+    _prova("acao-do-gesto", {"linha": "ps_l3", "valor": "nada"},
            [("machine_declare", [{"gestos": {"ps_l3": {"faz": "nada"}}}], {})]),
     _prova("novo-gesto", {"b": "square"},
            [("machine_declare", [{"gestos": {"ps_square": {"faz": "nada"}}}], {})]),
@@ -1073,12 +1063,11 @@ def _ids_dos_gestos_das_extensoes() -> frozenset[str]:
 def opcoes_da_lista_do_gesto(chave: str, gestos: tuple[dict[str, str], ...] = ()) -> str:
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
-    script = ag.rotulo(ag.SCRIPT)
     partes: list[str] = []
     for grupo, ops in ag.por_grupo():
         itens = "".join(
-            f'<option data-campo="{PREFIXO_DO_SCRIPT}{chave}">{o}</option>' if o == script
-            else f"<option>{o}</option>" for o in ops)
+            f'<option data-campo="{PREFIXO_DO_SCRIPT}{chave}" value="{t}">{o}</option>'
+            if t == ag.SCRIPT else f'<option value="{t}">{o}</option>' for t, o in ops)
         if not grupo:
             partes.extend(
                 f'<optgroup label="{html.escape(g["nome"], quote=True)}">'
@@ -1112,7 +1101,7 @@ def _o_que_os_gestos_fazem() -> dict[str, str]:
             else ag.rotulo(ag.SCRIPT))
         if chave == ag.GESTO_DO_PS:
             continue
-        fora[PREFIXO_DO_GESTO + chave] = ag.rotulo_da_escolha(escolha)
+        fora[PREFIXO_DO_GESTO + chave] = escolha.faz
         fora[PREFIXO_DA_VALIDADE + chave] = (
             "sim" if chave in ativos else "nao")
     for botao in ag.BOTOES_DA_ESCOLHA:
@@ -1133,7 +1122,7 @@ def _o_que_o_ps_faz(p: dict[str, Any] | None, da_linha: str) -> str:
     if token and token != acoes.padrao()["ps"] and _o_ps_digita(str(token)):
         return da_linha
     escolha = ag.tabela(_a_maquina()).get(ag.GESTO_DO_PS) or ag.EscolhaDoGesto(ag.NADA)
-    return ag.rotulo_da_escolha(escolha)
+    return escolha.faz
 
 
 def _ok_e_motivo(resposta: Any) -> tuple[bool, str | None]:
@@ -1169,7 +1158,7 @@ def acao_do_gesto(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
     if ag.extensao_do_ato(valor) is not None:
         _declarar_o_gesto_da_extensao(qual, valor, p)
         return None
-    if _declarar_o_gesto(qual, str(o.get("rotulo") or valor).strip(), p):
+    if _declarar_o_gesto(qual, valor, p):
         _avisar_se_sem_saida_de_emergencia()
     return None
 
@@ -1189,14 +1178,17 @@ def _declarar_o_gesto_da_extensao(qual: str, token: str, p: Any) -> None:
     _avisar_se_sem_saida_de_emergencia()
 
 
-def _declarar_o_gesto(qual: str, texto: str, p: Any) -> bool:
+def _declarar_o_gesto(qual: str, faz: str, p: Any) -> bool:
     import os
 
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
     declarado: dict[str, Any] = {}
-    faz = ag.token_do_rotulo(texto)
-    if faz is None or faz == ag.SCRIPT:
+    if faz not in ag.ACOES:
+        raise ValueError(
+            f"{qual}: a opção {faz!r} não é do produto. A lista da tela e a do produto saem "
+            "de `core/acoes_do_gesto.ACOES`.")
+    if faz == ag.SCRIPT:
         caminho = p.escolher_arquivo(TITULO_DO_SELETOR_DO_SCRIPT, padrao=FILTRO_DO_SCRIPT)
         if not caminho:
             return False

@@ -11096,7 +11096,8 @@ def _opcoes_da_lista(chave="ps_l3"):
     blocos = a06.pacote(ctx)["blocos"]
     miolo = blocos[f'select[data-gesto="acao-do-gesto"][data-linha="{chave}"]']
     return [(g, v, t) for g, v, t in re.findall(
-        r'<optgroup label="([^"]*)"><option value="([^"]*)">([^<]*)</option></optgroup>', miolo)]
+        r'<optgroup label="([^"]*)"><option value="([^"]*)">([^<]*)</option></optgroup>', miolo)
+        if ag.extensao_do_ato(v)]
 
 
 def test_o_ato_aparece_e_some_na_lista_da_06(lar_e35):
@@ -11178,11 +11179,11 @@ def test_a_extensao_desligada_volta_o_gesto_a_nada(lar_e35):
     assert a06._o_que_os_gestos_fazem()[a06.PREFIXO_DO_GESTO + "ps_l3"] == TOKEN
     _instalar_e35(lar_e35, ligada=False)
     pintado = a06._o_que_os_gestos_fazem()
-    assert pintado[a06.PREFIXO_DO_GESTO + "ps_l3"] == ag.rotulo(ag.NADA)
-    assert pintado[a06.PREFIXO_DO_GESTO + "ps_cross"] == ag.rotulo(ag.NADA)
+    assert pintado[a06.PREFIXO_DO_GESTO + "ps_l3"] == ag.NADA
+    assert pintado[a06.PREFIXO_DO_GESTO + "ps_cross"] == ag.NADA
     assert pintado[a06.PREFIXO_DA_VALIDADE + "ps_cross"] == "sim"
     _tirar(lar_e35)
-    assert a06._o_que_os_gestos_fazem()[a06.PREFIXO_DO_GESTO + "ps_l3"] == ag.rotulo(ag.NADA)
+    assert a06._o_que_os_gestos_fazem()[a06.PREFIXO_DO_GESTO + "ps_l3"] == ag.NADA
 
 
 def test_a_maquina_guarda_so_o_ato_de_extensao_bem_formado():

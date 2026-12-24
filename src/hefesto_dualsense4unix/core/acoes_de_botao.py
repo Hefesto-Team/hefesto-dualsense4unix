@@ -114,7 +114,7 @@ ORDEM_DOS_GRUPOS: tuple[str, ...] = (
     GRUPO_MOUSE, GRUPO_TECLADO, GRUPO_COMANDO, GRUPO_NENHUM)
 
 
-def por_grupo(botao: str | None = None) -> list[tuple[str, list[str]]]:
+def por_grupo(botao: str | None = None) -> list[tuple[str, list[tuple[str, str]]]]:
     def cabe(token: str) -> bool:
         if token in SEM_ATENDENTE:
             return False
@@ -129,26 +129,12 @@ def por_grupo(botao: str | None = None) -> list[tuple[str, list[str]]]:
             return botao is None or botao in linhas
         return botao is None or botao not in _TOKEN_DO_EIXO
 
-    fora: list[tuple[str, list[str]]] = []
+    fora: list[tuple[str, list[tuple[str, str]]]] = []
     for grupo in ORDEM_DOS_GRUPOS:
-        rotulos = [r for t, (g, r) in ACOES.items() if g == grupo and cabe(t)]
-        if rotulos:
-            fora.append((grupo, rotulos))
+        opcoes = [(t, r) for t, (g, r) in ACOES.items() if g == grupo and cabe(t)]
+        if opcoes:
+            fora.append((grupo, opcoes))
     return fora
-
-
-def token_do_rotulo(texto: str) -> str | None:
-    return _POR_ROTULO.get(texto.strip())
-
-
-_POR_ROTULO: dict[str, str] = {rotulo: token for token, (_g, rotulo) in ACOES.items()}
-if len(_POR_ROTULO) != len(ACOES):  # pragma: no cover
-    _repetidos = sorted({r for r in (v[1] for v in ACOES.values())
-                         if list(v[1] for v in ACOES.values()).count(r) > 1})
-    raise SystemExit(
-        f"ERRO em acoes_de_botao: dois tokens têm o mesmo rótulo ({_repetidos}). "
-        f"A tela devolve o TEXTO da opção, então rótulo repetido faz o caminho "
-        f"de volta escolher ao acaso.")
 
 
 def _do_teclado(botao: str) -> str | None:
@@ -403,5 +389,4 @@ __all__ = [
     "tabela_efetiva",
     "tecla_do_codigo",
     "teclas_dos_analogicos",
-    "token_do_rotulo",
 ]
