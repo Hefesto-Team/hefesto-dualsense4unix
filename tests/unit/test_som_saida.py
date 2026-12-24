@@ -4865,6 +4865,7 @@ def test_sem_memoria_a_devolucao_vai_a_porta_ligada_e_nao_a_primeira_da_lista(mo
     assert mesa.memoria == ""
     assert mesa.clicar(dono, pc_inteiro=False).ok
     assert mesa.servidor.padrao == HDMI_S18
+    assert mesa.clicar(dono, pc_inteiro=True).ok and mesa.reserva == ""
 
 
 def test_a_medida_nunca_escolhe_a_porta_desligada_e_diz_o_criterio() -> None:

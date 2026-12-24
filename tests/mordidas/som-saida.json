@@ -390,6 +390,13 @@
    "de": "anterior = next(iter(self._usadas_antes(sink_do_controle, lista_viva)[0]), \"\")",
    "para": "anterior = self._ler_memoria()",
    "antigos": []
+  },
+  {
+   "o_que": "a saída de reserva vira escolha da pessoa quando ela manda o som ao controle pela tela",
+   "arquivo": "src/hefesto_dualsense4unix/app/audio_saida.py",
+   "de": "            self._gravar_memoria(atual)\n            self._gravar_reserva(\"\")\n",
+   "para": "            self._gravar_memoria(atual)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
