@@ -1256,6 +1256,8 @@ FILA_CHEIA_DO_KERNEL: frozenset[int] = frozenset(
 
 TETO_DE_CEDER_S = 2.0
 
+A_FONTE_SECOU = "a fonte do som secou"
+
 MOTIVO_FILA_PARADA = "o Bluetooth não drena o adaptador deste controle"
 
 
@@ -2848,7 +2850,7 @@ class PonteDeSomPorRadio:
                     if parar.is_set():
                         break
                     logger.info("som_radio_fonte_secou", uniq=self.uniq)
-                    por_que = "a fonte do som secou"
+                    por_que = A_FONTE_SECOU
                     break
                 leituras += 1
                 caiu = getattr(self._vaga, "derrubar", False)

@@ -12,7 +12,7 @@ from typing import Any
 from hefesto_dualsense4unix.core.atraso_da_entrada import ATRASOS
 from hefesto_dualsense4unix.daemon.passos_do_laco import PassosDoLaco
 from hefesto_dualsense4unix.integrations import diario_do_radio as diario
-from hefesto_dualsense4unix.integrations.alto_falante_bt import TETO_DE_CEDER_S
+from hefesto_dualsense4unix.integrations.alto_falante_bt import A_FONTE_SECOU, TETO_DE_CEDER_S
 from hefesto_dualsense4unix.integrations.ar_do_adaptador import (
     ADAPTADOR_DESLIGADO,
     ADAPTADOR_SUMIU,
@@ -874,7 +874,8 @@ class GovernadorDoRadio:
                     controle=vaga.uniq,
                     tipo=vaga.tipo,
                 )
-        if vaga.derrubar:
+        durou = subiu and self._relogio() - (vaga.subiu_em or 0.0) >= ESPERA_DA_FILA_PARADA_S
+        if vaga.derrubar or (durou and por_que == A_FONTE_SECOU):
             self._avisar(vaga.uniq)
 
     def _recalcular_o_limite(self, adaptador: str) -> None:

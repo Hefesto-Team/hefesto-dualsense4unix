@@ -1252,6 +1252,19 @@ def test_o_escritor_que_so_devolve_eagain_derruba_a_ponte_em_dois_segundos(
     assert parada["por_que"] == f"o bluetoothd não drena o adaptador {ADAPTADOR_A_A3}"
 
 
+@pytest.mark.parametrize(("por_que", "viveu", "acorda"), [
+    (af.A_FONTE_SECOU, 5.0, True), (af.A_FONTE_SECOU, 4.9, False), ("a escrita foi recusada", 9.0, False)])
+def test_a_ponte_cuja_fonte_secou_acorda_a_volta_se_durou(por_que: str, viveu: float, acorda: bool) -> None:
+    relogio, avisos = _Relogio(), list[str]()
+    governador = _governador(_Kernel(), relogio, _Diario())
+    governador.ao_autorizar = avisos.append
+    vaga = governador.pedir_vaga(CONTROLE_1_A3, "som")
+    vaga.subiu()
+    relogio.agora += viveu
+    vaga.soltar(por_que)
+    assert avisos == [CONTROLE_1_A3] * acorda
+
+
 def _dois_adaptadores_de_pe(relogio: _Relogio, registro: _Diario,
                             onde: dict[str, str]) -> gov.GovernadorDoRadio:
     kernel = _Kernel()

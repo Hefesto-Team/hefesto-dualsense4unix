@@ -359,6 +359,13 @@
    "de": "                if (report or caiu) and not bomba.escrever(report):",
    "para": "                if report and not bomba.escrever(report):",
    "antigos": []
+  },
+  {
+   "o_que": "a ponte do rádio cuja fonte secou depois de durar acorda a volta do som",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/governador_do_radio.py",
+   "de": "        if vaga.derrubar or (durou and por_que == A_FONTE_SECOU):\n",
+   "para": "        if vaga.derrubar:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
