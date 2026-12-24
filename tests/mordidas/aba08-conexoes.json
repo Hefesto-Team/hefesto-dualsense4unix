@@ -432,6 +432,13 @@
       "de": "medidor.observe(t, {box: 'border-box'})",
       "para": "medidor.observe(t)",
       "antigos": []
+    },
+    {
+      "o_que": "a lista aberta volta à altura quando a janela cresce",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+      "de": "      lista.classList.remove('aperta'); lista.style.maxHeight = '';\n      var linha",
+      "para": "      var linha",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

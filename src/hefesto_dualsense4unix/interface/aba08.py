@@ -2533,16 +2533,15 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
         if(l !== lista){ l.classList.remove('aperta'); l.style.maxHeight = ''; }
       });
       if(!lista || !miolo) return;
+      var rolado = lista.scrollTop;
+      lista.classList.remove('aperta'); lista.style.maxHeight = '';
       var linha = um('.linha', lista), sobra = miolo.scrollHeight - miolo.clientHeight;
       var inteira = lista.scrollHeight, agora = lista.offsetHeight;
       var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : inteira;
       var alvo = Math.max(piso, Math.min(inteira, agora - sobra));
-      if(alvo >= inteira){
-        if(lista.classList.contains('aperta')){ lista.classList.remove('aperta'); lista.style.maxHeight = ''; }
-        return;
-      }
-      if(lista.style.maxHeight === alvo + 'px') return;
+      if(alvo >= inteira) return;
       lista.classList.add('aperta'); lista.style.maxHeight = alvo + 'px';
+      lista.scrollTop = rolado;
     }
     window.addEventListener('resize', aListaAbertaCabe);
     window.addEventListener('resize', aSecaoCabeOPainel);

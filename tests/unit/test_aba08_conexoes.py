@@ -3052,7 +3052,6 @@ def test_com_o_conectar_aberto_so_a_lista_rola_e_o_procurar_fica_ao_lado_do_segu
               if isinstance(v, (str, list))}
     passo = f"(function(){{ ({APLICAR})({json.dumps(campos)}); return {O_PAINEL_COM_A_LISTA}; }})()"
     lido = _no_webkit(PAGINA_aprovado, vista, [passo])[0]
-    lido = json.loads(lido) if isinstance(lido, str) else lido
     assert lido["achados"] == 6 and lido["rola"] == "auto"
     assert lido["lista_pede"] > lido["lista_tem"] and lido["rolou"]
     assert lido["painel_pede"] <= lido["painel_tem"] + 1 and lido["cabe"]
@@ -3316,7 +3315,6 @@ A_LEGENDA_NA_FILA = r"""(function(){
 def test_a_legenda_do_mapa_fica_a_esquerda_do_equilibrar_do_tamanho_dele(vista):
     _a_08()
     lido = _no_webkit(PAGINA_aprovado, vista, [A_LEGENDA_NA_FILA])[0]
-    lido = json.loads(lido) if isinstance(lido, str) else lido
     assert lido["na_fila"] and lido["linhas_da_legenda"] == 0
     chip, eq, cx = lido["chip"], lido["eq"], lido["cx"]
     assert chip["d"] <= eq["x"] and abs(chip["y"] - eq["y"]) < 1
@@ -3338,7 +3336,6 @@ O_LETREIRO = r"""(function(){
 def test_o_letreiro_do_pedido_e_baixo_e_os_botoes_cabem_nele(vista):
     _a_08()
     lido = _no_webkit(PAGINA_aprovado, vista, [O_LETREIRO])[0]
-    lido = json.loads(lido) if isinstance(lido, str) else lido
     assert lido["botoes"] >= 1 and lido["dentro"]
     assert lido["altura"] <= 32 and lido["vao"] <= 8
 
@@ -3405,8 +3402,11 @@ def test_com_o_letreiro_e_o_adaptador_cheio_so_a_lista_dele_rola_e_o_miolo_cabe(
     campos = {k: v for k, v in cx.campos_da_secao(cena_com_quatro_no_aberto()).items()
               if isinstance(v, (str, list))}
     passo = f"(function(){{ ({APLICAR})({json.dumps(campos)}); return 1; }})()"
-    lido = _no_webkit(PAGINA_aprovado, VISTA, [passo, "1", A_LISTA_ABERTA])[-1]
-    lido = json.loads(lido) if isinstance(lido, str) else lido
+    baixa, alta = (f"document.querySelector('.miolo').style.cssText = '{css}'; dispatchEvent(new Event('resize'))"
+                   for css in ("flex:none;height:300px", ""))
+    lido, menor, volta = _no_webkit(PAGINA_aprovado, VISTA, [
+        passo, "1", A_LISTA_ABERTA, baixa, A_LISTA_ABERTA, alta, A_LISTA_ABERTA])[2::2]
+    assert menor["lista_tem"] < lido["lista_tem"] and volta == lido
     assert lido["letreiro"] and lido["linhas"] == 4
     assert lido["miolo_pede"] <= lido["miolo_tem"] + 1
     assert lido["lista_pede"] > lido["lista_tem"] and lido["primeira_inteira"]
@@ -5630,7 +5630,6 @@ ABRIR_O_QUE_E = r"""(function(){
 def test_a_grade_do_o_que_e_cabe_sem_rolar_em_duas_colunas_iguais(vista):
     _a_08()
     lido = _no_webkit(PAGINA_aprovado, vista, [ABRIR_O_QUE_E])[0]
-    lido = json.loads(lido) if isinstance(lido, str) else lido
     assert lido["aberto"] and lido["botoes"] == len(TIPOS_NA_PERGUNTA)
     assert lido["colunas"] == 2 and len(lido["larguras"]) == 1
     assert lido["corpo_pede"] <= lido["corpo_tem"] + 1
