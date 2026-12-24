@@ -19,7 +19,9 @@ from hefesto_dualsense4unix.daemon.subsystems.identity import (
     KIND_DUALSENSE,
     KIND_EXTERNAL,
     ORDER_FIELD,
+    GravaAFilaAoSoltar,
     RelatorDaGravacao,
+    TravaDaFila,
     _read_machine_id,
     merged_order_payload,
     order_entries,
@@ -129,9 +131,9 @@ def identity_for_entry(entry: dict[str, Any]) -> str:
     return _external_dedup_key(caminho, uniq, par[0], par[1])
 
 
-class ExternalIdentityRegistry:
+class ExternalIdentityRegistry(GravaAFilaAoSoltar):
     def __init__(self, *, clock: Callable[[], float] | None = None) -> None:
-        self._lock = threading.RLock()
+        self._lock = TravaDaFila()
         self._clock: Callable[[], float] = clock or relogio_do_lugar_guardado
         self._guardados: dict[str, float] = {}
         self._soltar_os_dualsense: Callable[[], object] | None = None
@@ -311,7 +313,6 @@ class ExternalIdentityRegistry:
             self._prune_volatile_locked(vivos)
             if self._dirty:
                 self._save_locked()
-                self._dirty = self._cartorio.nao_gravado
             soltar_os_dualsense = self._soltar_os_dualsense
         if chegou_gente_nova and soltar_os_dualsense is not None:
             with contextlib.suppress(Exception):
@@ -341,7 +342,7 @@ class ExternalIdentityRegistry:
         with self._lock:
             return set(self._connected)
 
-    def lock_for_renumber(self) -> threading.RLock:
+    def lock_for_renumber(self) -> TravaDaFila:
         return self._lock
 
     def compact(self, mapping: dict[str, int]) -> None:
@@ -354,7 +355,6 @@ class ExternalIdentityRegistry:
             if changed:
                 self._dirty = True
                 self._save_locked()
-                self._dirty = self._cartorio.nao_gravado
 
 
     def load(self) -> None:
@@ -419,39 +419,24 @@ class ExternalIdentityRegistry:
 
         return config_dir(ensure=True) / _CONTROLLERS_FILE
 
-    def _save_locked(self) -> None:
-        try:
-            with CONTROLLERS_FILE_LOCK:
-                path = self._path()
-                data: dict[str, Any] = {}
-                existente: Any = None
-                loaded = ler_a_fila_para_gravar(path)
-                if (
-                    loaded is not None
-                    and loaded.get("version") == CONTROLLERS_SCHEMA_VERSION
-                ):
-                    data = loaded
-                    existente = loaded
-                data["version"] = CONTROLLERS_SCHEMA_VERSION
-                data["boot_id"] = _session_anchor()
-                data[ORDER_FIELD] = merged_order_payload(
-                    existente,
-                    KIND_EXTERNAL,
-                    {
-                        key: rank
-                        for key, rank in self._ordem.items()
-                        if key not in self._volatile
-                    },
-                )
-                escrever_inteiro(path, json.dumps(data, ensure_ascii=False))
-                self._cartorio.gravou()
-                logger.debug("external_fila_salva", ordem=data[ORDER_FIELD])
-        except Exception as exc:
-            self._cartorio.falhou(exc)
-
-    @property
-    def fila_nao_gravada(self) -> bool:
-        return self._cartorio.nao_gravado
+    def _gravar_a_fila(self, ordem: dict[str, int], geracao: int) -> None:
+        with CONTROLLERS_FILE_LOCK:
+            if geracao < self._geracao_gravada:
+                return
+            path = self._path()
+            data: dict[str, Any] = {}
+            existente: Any = None
+            loaded = ler_a_fila_para_gravar(path)
+            if loaded is not None and loaded.get("version") == CONTROLLERS_SCHEMA_VERSION:
+                data = loaded
+                existente = loaded
+            data["version"] = CONTROLLERS_SCHEMA_VERSION
+            data["boot_id"] = _session_anchor()
+            data[ORDER_FIELD] = merged_order_payload(existente, KIND_EXTERNAL, ordem)
+            escrever_inteiro(path, json.dumps(data, ensure_ascii=False))
+            self._geracao_gravada = geracao
+            self._cartorio.gravou()
+            logger.debug("external_fila_salva", ordem=data[ORDER_FIELD])
 
 
 class ExternalImuEnabler:

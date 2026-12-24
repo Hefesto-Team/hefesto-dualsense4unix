@@ -532,6 +532,13 @@
    "de": "            fora_do_laco.name = \"receptores-2-4g-prazo\"\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a fila dos números se grava com a trava na mão e a luz espera o disco",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/identity.py",
+   "de": "        _MAOS_DO_FIO.depois.append(lambda: self._gravar_solta(ordem, geracao))\n",
+   "para": "        self._gravar_solta(ordem, geracao)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

@@ -58,7 +58,6 @@ from hefesto_dualsense4unix.daemon.subsystems.metrics import ENV_METRICS_PORT
 from hefesto_dualsense4unix.daemon.subsystems.metrics import MetricsCollector
 from hefesto_dualsense4unix.daemon.subsystems.metrics import MetricsSubsystem
 from hefesto_dualsense4unix.daemon.udp_server import UdpHandler
-from hefesto_dualsense4unix.profiles import loader as loader_module
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from typer.testing import CliRunner
 from hefesto_dualsense4unix.cli.cmd_metrics import app
@@ -70,7 +69,6 @@ from hefesto_dualsense4unix.core.physical_report_reader import INPUT_REPORT_BT_S
 from hefesto_dualsense4unix.core.physical_report_reader import MOTION_WINDOW_LEN
 from hefesto_dualsense4unix.core.physical_report_reader import PhysicalReportReader
 from concurrent.futures import ThreadPoolExecutor
-from hefesto_dualsense4unix.daemon import lifecycle as lifecycle_mod
 from dataclasses import dataclass
 from dataclasses import field
 from hefesto_dualsense4unix.daemon.subsystems import external_identity as ei_mod
@@ -82,7 +80,6 @@ from hefesto_dualsense4unix.integrations import sinal_da_barra as sb
 import urllib.request
 from hefesto_dualsense4unix.daemon.subsystems import metrics
 from hefesto_dualsense4unix.daemon import ipc_handlers as ih
-from hefesto_dualsense4unix.integrations import radio_da_mesa
 import itertools
 from hefesto_dualsense4unix.daemon.subsystems import coop as co
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
@@ -121,7 +118,6 @@ from tests.unit.apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 import nascimentos  #
 import ast
 import struct
 from hefesto_dualsense4unix.core import o_dono_do_evento as ode
-from hefesto_dualsense4unix.daemon import ipc_handlers as ipc_mod
 from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 from hefesto_dualsense4unix.integrations import no_do_vpad as no_mod
 from hefesto_dualsense4unix.integrations.uhid_gamepad import VPAD_HID_PHYS
@@ -146,7 +142,6 @@ from hefesto_dualsense4unix.core.evdev_reader import normalizar_eixo
 from hefesto_dualsense4unix.core.evdev_reader import posicoes_de_eixo
 from hefesto_dualsense4unix.core import evdev_reader as er
 from hefesto_dualsense4unix.daemon.connection import reconnect_loop
-from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco
 from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 from hefesto_dualsense4unix.integrations import ambiente_do_jogo as pacote
 from hefesto_dualsense4unix.integrations import radio_da_mesa as rm
@@ -190,7 +185,7 @@ def _roda_o_main(monkeypatch: pytest.MonkeyPatch) -> int:
     async def com_prazo(coro: Any) -> None:
         await asyncio.wait_for(coro, timeout=5.0)
 
-    monkeypatch.setattr(vigia_do_laco, "vigiado", com_prazo)
+    monkeypatch.setattr(vl, "vigiado", com_prazo)
     return daemon_main.run_daemon()
 
 
@@ -1698,7 +1693,7 @@ def _servidor_de_ipc(
 ) -> tuple[IpcServer, StateStore]:
     alvo = tmp_path / "profiles"
     alvo.mkdir()
-    monkeypatch.setattr(loader_module, "profiles_dir", lambda ensure=False: alvo)
+    monkeypatch.setattr(loader, "profiles_dir", lambda ensure=False: alvo)
     fc = FakeController(transport="usb")
     fc.connect()
     store = StateStore()
@@ -2246,9 +2241,9 @@ async def test_schedule_nunca_aguarda_tick_travado_e_pula_com_guard_de_reentranc
 async def test_dois_timeouts_consecutivos_degradam_e_travam_o_agendamento(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(lifecycle_mod, "EXTERNAL_TICK_TIMEOUT_SEC", 0.05)
+    monkeypatch.setattr(lc, "EXTERNAL_TICK_TIMEOUT_SEC", 0.05)
     spy = MagicMock()
-    monkeypatch.setattr(lifecycle_mod, "logger", spy)
+    monkeypatch.setattr(lc, "logger", spy)
 
     gate = threading.Event()
     daemon = _daemon_hermetico()
@@ -2318,7 +2313,7 @@ async def test_poll_loop_de_verdade_sobrevive_ao_tick_de_externos_pendurado(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 
-    monkeypatch.setattr(lifecycle_mod, "EXTERNAL_TICK_TIMEOUT_SEC", 0.3)
+    monkeypatch.setattr(lc, "EXTERNAL_TICK_TIMEOUT_SEC", 0.3)
     gate = threading.Event()
 
     class _FakeSyncTravadoParaSempre:
@@ -2390,7 +2385,7 @@ async def test_dois_timeouts_consecutivos_do_tick_nao_penduram_read_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 
-    monkeypatch.setattr(lifecycle_mod, "EXTERNAL_TICK_TIMEOUT_SEC", 0.1)
+    monkeypatch.setattr(lc, "EXTERNAL_TICK_TIMEOUT_SEC", 0.1)
     gate = threading.Event()
 
     class _FakeSyncTravadoParaSempre:
@@ -3549,13 +3544,16 @@ def test_o_servidor_e_de_threads_de_fundo_e_o_handler_tem_prazo() -> None:
 DORME_S = 0.2
 
 
-TETO_DO_VAO_S = 0.020
+TETO_DO_VAO_S = 0.050
 
 
 JANELA_S = 2.5
 
 
-PERIODO_S = 0.5
+PERIODO_S = 0.02
+
+
+VALIDADE_S = 0.5
 
 
 _OS_QUATRO = tuple(f"aabbcc00000{n}" for n in range(1, 5))
@@ -3565,6 +3563,9 @@ _ADAPTADOR_S15 = "aa:bb:cc:00:00:fa"
 
 
 _NO = {"evdev": "/dev/input/event99", "hidraw": "/dev/hidraw9", "ino": 1, "hidraw_ino": 2}
+
+
+_ESCREVER = escrita_inteira.escrever_inteiro
 
 
 class _Porta:
@@ -3659,10 +3660,12 @@ def portas(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     def _adaptador_por_uniq(uniqs: Any, **_k: Any) -> dict[str, str]:
         return p.adaptador(uniqs) if list(uniqs) else {}
 
-    monkeypatch.setattr(radio_da_mesa, "adaptador_por_uniq", _adaptador_por_uniq)
-    monkeypatch.setattr(radio_da_mesa, "atras_de_hub_no_sysfs", p.porta)
-    monkeypatch.setattr(radio_da_mesa, "_PORTA_LIDA", {})
-    monkeypatch.setattr(radio_da_mesa, "VALIDADE_DA_PORTA_S", 0.3)
+    monkeypatch.setattr(rm, "adaptador_por_uniq", _adaptador_por_uniq)
+    monkeypatch.setattr(rm, "atras_de_hub_no_sysfs", p.porta)
+    monkeypatch.setattr(rm, "_PORTA_LIDA", {})
+    monkeypatch.setattr(rm, "VALIDADE_DA_PORTA_S", 0.3)
+    for dono in (id_mod, ei_mod):
+        monkeypatch.setattr(dono, "escrever_inteiro", lambda *a: (time.sleep(DORME_S), _ESCREVER(*a)))
     return p
 
 
@@ -3714,43 +3717,47 @@ async def _um_cliente(caminho: Path, respostas: list[dict[str, Any]]) -> None:
         escritor.close()
 
 
+async def _os_numeros_com_o_disco_lento() -> None:
+    reg, fora = ControllerIdentityRegistry(), ei_mod.ExternalIdentityRegistry()
+    reg.sync_connected(_OS_QUATRO)
+    fora.slot_for("02fe00000005", reserve=4)
+    trocas = []
+    for n in range(int(JANELA_S / PERIODO_S)):
+        if n % 25 == 0:
+            numero = 5 if n % 50 == 0 else 1
+            trocas.append(asyncio.create_task(asyncio.to_thread(
+                IpcHandlersMixin._set_number_locked, reg, fora, _OS_QUATRO[0], numero)))
+        reg.numero_da_lampada(_OS_QUATRO[1])
+        fora.peek("02fe00000005")
+        await asyncio.sleep(PERIODO_S)
+    assert all(await asyncio.gather(*trocas)), "o número pedido não trocou"
+
+
 async def _medir_o_laco(servidor: IpcServer) -> tuple[float, list[dict[str, Any]]]:
-    laco = asyncio.get_running_loop()
-    maior = [0.0]
-
-    async def _batimento() -> None:
-        anterior = laco.time()
-        while True:
-            await asyncio.sleep(0.005)
-            agora = laco.time()
-            maior[0] = max(maior[0], agora - anterior - 0.005)
-            anterior = agora
-
     await servidor.start()
     leitor, escritor = await asyncio.open_unix_connection(str(servidor.socket_path))
     await _pedir_s15(leitor, escritor, 0)
     escritor.close()
     await asyncio.sleep(DORME_S * 2)
-    batimento = asyncio.create_task(_batimento())
     respostas: list[dict[str, Any]] = []
     try:
-        await asyncio.gather(
+        maior, _ = await _maior_vao(asyncio.gather(
             _um_cliente(servidor.socket_path, respostas),
             _um_cliente(servidor.socket_path, respostas),
-        )
+            _os_numeros_com_o_disco_lento(),
+        ))
     finally:
-        batimento.cancel()
         await servidor.stop()
-    return maior[0], respostas
+    return maior, respostas
 
 
-async def test_dois_clientes_a_2_hz_nao_param_o_laco_nem_multiplicam_a_leitura(
+async def test_dois_clientes_a_50_por_segundo_nao_param_o_laco_nem_multiplicam_a_leitura(
     tmp_path: Path, portas: SimpleNamespace
 ) -> None:
     for tentativa in range(3):
         for porta in vars(portas).values():
             porta.chamadas, porta.fios = 0, []
-        radio_da_mesa._PORTA_LIDA.clear()
+        rm._PORTA_LIDA.clear()
         pasta = tmp_path / str(tentativa)
         pasta.mkdir()
         maior_vao, respostas = await _medir_o_laco(_o_servico(pasta, portas))
@@ -3764,7 +3771,7 @@ async def test_dois_clientes_a_2_hz_nao_param_o_laco_nem_multiplicam_a_leitura(
         porta: _Porta = getattr(portas, nome)
         assert porta.chamadas, f"a porta {nome} não foi lida"
         assert principal not in porta.fios, f"{nome} leu no fio do laço"
-        por_prazo = JANELA_S / PERIODO_S + 2
+        por_prazo = JANELA_S / VALIDADE_S + 2
         teto = por_prazo * (4 if nome in ("barra", "no") else 2 if nome == "adaptador" else 1)
         assert porta.chamadas <= teto, (
             f"{nome}: {porta.chamadas} leituras para {len(respostas)} perguntas"
@@ -3861,10 +3868,6 @@ async def test_sem_a_marca_do_guardado_o_handler_le_na_hora(
     tmp_path: Path, portas: SimpleNamespace
 ) -> None:
     servidor = _o_servico(tmp_path, portas)
-    for porta in (portas.sem_driver, portas.adaptador, portas.barra, portas.no):
-        with contextlib.suppress(AttributeError):
-            porta.resposta = porta.resposta
-
     estado = await servidor._handle_daemon_state_full({})
 
     assert estado["controles_sem_driver"]["quantidade"] == 1
@@ -6532,7 +6535,7 @@ def mesa_do_vpad(
 @pytest.fixture
 def relogio_s20(monkeypatch: pytest.MonkeyPatch) -> _RelogioS20:
     r = _RelogioS20()
-    monkeypatch.setattr(ipc_mod, "time", r)
+    monkeypatch.setattr(ih, "time", r)
     return r
 
 
@@ -6631,10 +6634,10 @@ class TestONoDoVpadPelaGeracao:
             mesa_do_vpad.hidraw(dir_hid, "hidraw5")
             return bloco
 
-        monkeypatch.setattr(ipc_mod, "resolver_no_do_vpad", varre_e_o_no_nasce)
+        monkeypatch.setattr(ih, "resolver_no_do_vpad", varre_e_o_no_nasce)
         sem = h._no_do_vpad_cached(player_mac(5), _nome_do_vpad(5))
         assert sem["evdev"] is not None and sem["hidraw"] is None
-        monkeypatch.setattr(ipc_mod, "resolver_no_do_vpad", real)
+        monkeypatch.setattr(ih, "resolver_no_do_vpad", real)
         relogio_s20.agora += 3.0
         com = h._no_do_vpad_cached(player_mac(5), _nome_do_vpad(5))
         assert com["hidraw"] == str(mesa_do_vpad.nos / "hidraw5")
@@ -7761,7 +7764,7 @@ async def test_as_tres_rotas_concordam_depois_da_queda_real(
             target.mkdir(parents=True, exist_ok=True)
         return target
 
-    monkeypatch.setattr(loader_module, "profiles_dir", fake_profiles_dir)
+    monkeypatch.setattr(loader, "profiles_dir", fake_profiles_dir)
 
     fc = FakeController(transport="bt", states=_mk_states(60, "bt"))
     bus = EventBus()
@@ -8104,7 +8107,7 @@ def _os_fios_novos_do_servico_em_repouso(
             criados[0].stop()
             await asyncio.wait_for(tarefa, timeout=10.0)
 
-    monkeypatch.setattr(vigia_do_laco, "vigiado", _medir_em_repouso)
+    monkeypatch.setattr(vl, "vigiado", _medir_em_repouso)
     instalado = nome_do_fio._original is not None
     try:
         assert daemon_main.run_daemon() == 0
@@ -8530,7 +8533,7 @@ def test_a_partida_com_o_disco_frio_estende_o_prazo_a_cada_fase_e_nao_cai(
         (daemon_main, "montar_a_configuracao", _com_ipc),
         (daemon_main, "Daemon", _DaemonGuardado),
         (daemon_main, "configure_logging", lambda: None),
-        (vigia_do_laco, "vigiado", _com_prazo),
+        (vl, "vigiado", _com_prazo),
         (builtins, "__import__", _conexao_fria),
     ):
         monkeypatch.setattr(dono, nome, troca)

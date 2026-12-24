@@ -162,9 +162,81 @@ class RelatorDaGravacao:
             logger.info(f"{self._evento}_voltou", motivo_de_antes=antes)
 
 
-class ControllerIdentityRegistry:
+class _MaosDoFio(threading.local):
+    def __init__(self) -> None:
+        self.travas = 0
+        self.depois: list[Callable[[], object]] = []
+
+
+_MAOS_DO_FIO = _MaosDoFio()
+
+
+class TravaDaFila:
+    def __init__(self) -> None:
+        self._trava = threading.RLock()
+
+    def __enter__(self) -> TravaDaFila:
+        self._trava.acquire()
+        _MAOS_DO_FIO.travas += 1
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self._trava.release()
+        _MAOS_DO_FIO.travas -= 1
+        if _MAOS_DO_FIO.travas == 0 and _MAOS_DO_FIO.depois:
+            depois, _MAOS_DO_FIO.depois = _MAOS_DO_FIO.depois, []
+            for trabalho in depois:
+                trabalho()
+
+
+class GravaAFilaAoSoltar:
+    _ordem: dict[str, int]
+    _volatile: set[str]
+    _dirty: bool
+    _cartorio: RelatorDaGravacao
+    _geracao_pedida: int = 0
+    _geracao_gravada: int = 0
+
+    def _gravar_a_fila(self, ordem: dict[str, int], geracao: int) -> None:
+        raise NotImplementedError
+
+    def _save_locked(self) -> None:
+        self._dirty = False
+        self._geracao_pedida += 1
+        geracao = self._geracao_pedida
+        ordem = {
+            key: rank for key, rank in self._ordem.items() if key not in self._volatile
+        }
+        _MAOS_DO_FIO.depois.append(lambda: self._gravar_solta(ordem, geracao))
+
+    def _gravar_solta(self, ordem: dict[str, int], geracao: int) -> None:
+        try:
+            futuro = gravar_sem_parar_o_laco(
+                f"controllers:{id(self)}", lambda: self._gravar_a_fila(ordem, geracao)
+            )
+        except Exception as exc:
+            self._nao_gravou(exc)
+            return
+        if futuro is not None:
+            futuro.add_done_callback(self._dizer_a_falha_da_gravacao)
+
+    @property
+    def fila_nao_gravada(self) -> bool:
+        return self._cartorio.nao_gravado
+
+    def _dizer_a_falha_da_gravacao(self, futuro: Future[None]) -> None:
+        erro = futuro.exception()
+        if erro is not None:
+            self._nao_gravou(erro)
+
+    def _nao_gravou(self, erro: BaseException) -> None:
+        self._cartorio.falhou(erro)
+        self._dirty = True
+
+
+class ControllerIdentityRegistry(GravaAFilaAoSoltar):
     def __init__(self, *, clock: Callable[[], float] | None = None) -> None:
-        self._lock = threading.RLock()
+        self._lock = TravaDaFila()
         self._clock: Callable[[], float] = clock or relogio_do_lugar_guardado
         self._chegada: dict[str, int] = {}
         self._onda = 0
@@ -745,8 +817,7 @@ class ControllerIdentityRegistry:
                 if key not in anteriores:
                     self._marcar_chegada_locked(key)
             if self._dirty:
-                self._save_locked(sem_parar_o_laco=True)
-                self._dirty = self._cartorio.nao_gravado
+                self._save_locked()
         if chegou_gente_nova:
             self._soltar_os_lugares_dos_externos()
         for key, uniq in a_perguntar:
@@ -876,7 +947,7 @@ class ControllerIdentityRegistry:
         with self._lock:
             return set(self._connected)
 
-    def lock_for_renumber(self) -> threading.RLock:
+    def lock_for_renumber(self) -> TravaDaFila:
         return self._lock
 
     def compact(self, mapping: dict[str, int]) -> None:
@@ -890,7 +961,6 @@ class ControllerIdentityRegistry:
             if changed:
                 self._dirty = True
                 self._save_locked()
-                self._dirty = self._cartorio.nao_gravado
 
 
     def alinhar_gravado_com_a_tela(self) -> bool:
@@ -903,7 +973,6 @@ class ControllerIdentityRegistry:
             if self._ordem == antes:
                 return False
             self._save_locked()
-            self._dirty = self._cartorio.nao_gravado
             return True
 
     def escolha_da_mao(self, ranks: dict[str, int]) -> None:
@@ -937,7 +1006,6 @@ class ControllerIdentityRegistry:
             )
             self._dirty = True
             self._save_locked()
-            self._dirty = self._cartorio.nao_gravado
 
 
     def load(self) -> None:
@@ -995,39 +1063,6 @@ class ControllerIdentityRegistry:
         from hefesto_dualsense4unix.utils.xdg_paths import config_dir
 
         return config_dir(ensure=True) / _CONTROLLERS_FILE
-
-    _geracao_pedida: int = 0
-    _geracao_gravada: int = 0
-
-    def _save_locked(self, *, sem_parar_o_laco: bool = False) -> None:
-        self._geracao_pedida += 1
-        geracao = self._geracao_pedida
-        ordem = {
-            key: rank for key, rank in self._ordem.items() if key not in self._volatile
-        }
-        try:
-            if sem_parar_o_laco:
-                futuro = gravar_sem_parar_o_laco(
-                    f"controllers:{id(self)}", lambda: self._gravar_a_fila(ordem, geracao)
-                )
-            else:
-                futuro = None
-                self._gravar_a_fila(ordem, geracao)
-        except Exception as exc:
-            self._cartorio.falhou(exc)
-            return
-        if futuro is not None:
-            futuro.add_done_callback(self._dizer_a_falha_da_gravacao)
-
-    @property
-    def fila_nao_gravada(self) -> bool:
-        return self._cartorio.nao_gravado
-
-    def _dizer_a_falha_da_gravacao(self, futuro: Future[None]) -> None:
-        erro = futuro.exception()
-        if erro is not None:
-            self._cartorio.falhou(erro)
-            self._dirty = True
 
     def _gravar_a_fila(self, ordem: dict[str, int], geracao: int) -> None:
         with CONTROLLERS_FILE_LOCK:
