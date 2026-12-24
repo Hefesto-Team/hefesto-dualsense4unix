@@ -324,8 +324,11 @@ class CoopManager:
             p.vpad is not None and not vpad_vivo(p.vpad)
             for p in self._players.values()
         )
+        a_pasta_mudou = self._watch.poll()
+        if a_pasta_mudou and nos is not None:
+            self._retry_spawn = True
         if not (
-            self._watch.poll()
+            a_pasta_mudou
             or activated
             or grab_degraded
             or vpad_morto

@@ -638,37 +638,27 @@ class TestOP1NoModoXbox:
         finally:
             daemon._gamepad_device.stop()
 
-    def test_o_giro_chega_ao_xbox_360(self, monkeypatch, tmp_path, _evdev_que_grava):
+    @pytest.mark.parametrize(("destino", "anda", "parado"), [
+        ("analogico_esquerdo", _EC.ABS_X, _EC.ABS_RX),
+        ("analogico_direito", _EC.ABS_RX, _EC.ABS_X),
+    ])
+    def test_o_giro_chega_ao_xbox_360(
+        self, monkeypatch, tmp_path, _evdev_que_grava, destino, anda, parado
+    ):
         movimento = _LeitorDeMovimento(_DEITADO)
         hub = _hub({_P1: movimento}, {})
         perfil = Profile(
             name="Girar", match=MatchAny(type="any"),
-            movimento=ProfileMovimentoConfig(destino="analogico_esquerdo"),
+            movimento=ProfileMovimentoConfig(destino=destino),
         )
         daemon, _ = _mesa_de_verdade(tmp_path, hub, perfil)
         no = self._tiques(monkeypatch, daemon, hub)
         try:
-            assert no.ultimo(_EC.EV_ABS, _EC.ABS_X) in (None, 128)
+            assert no.ultimo(_EC.EV_ABS, anda) in (None, 128)
             movimento.giro = (0.0, -180.0, 0.0)
             gp.dispatch_gamepad(daemon, _estado(), frozenset())
-            assert (no.ultimo(_EC.EV_ABS, _EC.ABS_X) or 128) > 128
-        finally:
-            daemon._gamepad_device.stop()
-
-    def test_o_giro_no_analogico_direito(self, monkeypatch, tmp_path, _evdev_que_grava):
-        movimento = _LeitorDeMovimento(_DEITADO)
-        hub = _hub({_P1: movimento}, {})
-        perfil = Profile(
-            name="Girar", match=MatchAny(type="any"),
-            movimento=ProfileMovimentoConfig(destino="analogico_direito"),
-        )
-        daemon, _ = _mesa_de_verdade(tmp_path, hub, perfil)
-        no = self._tiques(monkeypatch, daemon, hub)
-        try:
-            movimento.giro = (0.0, -180.0, 0.0)
-            gp.dispatch_gamepad(daemon, _estado(), frozenset())
-            assert (no.ultimo(_EC.EV_ABS, _EC.ABS_RX) or 128) > 128
-            assert no.ultimo(_EC.EV_ABS, _EC.ABS_X) in (None, 128)
+            assert (no.ultimo(_EC.EV_ABS, anda) or 128) > 128
+            assert no.ultimo(_EC.EV_ABS, parado) in (None, 128)
         finally:
             daemon._gamepad_device.stop()
 
@@ -4542,6 +4532,53 @@ async def test_a_saida_desmonta_o_p2_ao_p4_na_hora_e_a_volta_os_traz(tmp_path, m
         coop.disable()
 
 
+@pytest.mark.parametrize(("quem", "mascara"), [
+    (MAC_P1, "xbox"), *zip(OS_DE_TRAS, ("dualsense", "xbox", "dualsense"), strict=True),
+])
+async def test_quem_volta_com_a_leitura_em_voo_ganha_o_lugar(tmp_path, monkeypatch, quem, mascara):
+    mesa = _Mesa(tmp_path, monkeypatch)
+    mesa.daemon.config.gamepad_flavor = mascara
+
+    def _veste(flavor, *, identity=None, **_kw):
+        pad = _PadV7(f"pad:{identity}", mesa.abertos)
+        pad.flavor = flavor
+        return pad
+
+    coop = _o_coop_na_mesa(mesa, monkeypatch, _veste)
+    ler, fora, nasce, avisos = coop_mod.descobrir_os_nos, set(), [], []
+
+    def _ler():
+        nos = ler()
+        for mac in fora:
+            nos[0].pop(mac)
+        if nasce:
+            avisos.append(nasce.pop())
+            fora.clear()
+        return nos
+
+    try:
+        await _a_mesa_de_quatro(mesa, coop)
+        if quem == MAC_P1:
+            monkeypatch.setattr(mesa.daemon.controller, "primary_uniq", next(iter(OS_DE_TRAS)))
+        primario = mesa.daemon.controller.primary_uniq
+        todos = {f"pad:{mac}" for mac in (MAC_P1, *OS_DE_TRAS) if mac != primario}
+        monkeypatch.setattr(coop_mod, "descobrir_os_nos", _ler)
+        coop._watch = types.SimpleNamespace(poll=lambda: bool(avisos and avisos.pop()))
+        for _ in range(3):
+            fora.add(quem)
+            avisos.append(True)
+            assert await _o_tique_do_coop(coop, lambda: not coop._descobrindo and (
+                _os_de_tras_de_pe(mesa) == todos - {f"pad:{quem}"}))
+            nasce.append(True)
+            coop.sync(force=True)
+            assert await _ate(lambda: not coop._descobrindo)
+            assert not avisos and not fora
+            assert await _o_tique_do_coop(coop, lambda: _os_de_tras_de_pe(mesa) == todos)
+    finally:
+        await _soltar(mesa.daemon)
+        coop.disable()
+
+
 async def test_o_tique_com_a_conta_fora_da_frente_nao_traz_a_mesa_de_volta(tmp_path, monkeypatch):
     mesa = _Mesa(tmp_path, monkeypatch)
     coop = _o_coop_na_mesa(mesa, monkeypatch)
@@ -7468,21 +7505,7 @@ MASCARAS_V13 = ("dualsense", "xbox", "nintendo")
 SONY_VENDOR = 0x054C
 
 
-class _EcV13:
-    EV_SYN, EV_KEY, EV_ABS, EV_FF, EV_UINPUT = 0x00, 0x01, 0x03, 0x15, 0x0101
-    UI_FF_UPLOAD, UI_FF_ERASE = 1, 2
-    ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ = 0x00, 0x01, 0x02, 0x03, 0x04, 0x05
-    ABS_HAT0X, ABS_HAT0Y = 0x10, 0x11
-    BTN_A = BTN_SOUTH = 0x130
-    BTN_B = BTN_EAST = 0x131
-    BTN_X = BTN_NORTH = 0x133
-    BTN_Y = BTN_WEST = 0x134
-    BTN_Z = 0x135
-    BTN_TL, BTN_TR, BTN_TL2, BTN_TR2 = 0x136, 0x137, 0x138, 0x139
-    BTN_SELECT, BTN_START, BTN_MODE = 0x13A, 0x13B, 0x13C
-    BTN_THUMBL, BTN_THUMBR = 0x13D, 0x13E
-    FF_RUMBLE, FF_PERIODIC, FF_SQUARE, FF_TRIANGLE, FF_SINE, FF_GAIN = (
-        0x50, 0x51, 0x58, 0x59, 0x5A, 0x60)
+_EcV13 = _EC
 
 
 TECLAS_DO_XBOX = frozenset({
@@ -16401,34 +16424,20 @@ class TestResolvePlayerNumbers:
             daemon, [self._ctrl(MAC_P1_V39), self._ctrl(MAC_P2, connected=False)]
         ) == [1, None]
 
-    def test_coop_ligado_usa_o_numero_do_daemon(self, patched, monkeypatch):
+    @pytest.mark.parametrize(("p2", "numero"), [(MAC_P2, 2), (None, None)])
+    def test_coop_ligado_usa_o_numero_do_daemon(self, patched, monkeypatch, p2, numero):
         from hefesto_dualsense4unix.daemon.subsystems.coop import resolve_player_numbers
 
-        _set_evdevs(
-            monkeypatch,
-            {MAC_P1_V39: "/dev/input/event5", MAC_P2: "/dev/input/event7"},
-        )
+        nos = {MAC_P1_V39: "/dev/input/event5", p2: "/dev/input/event7"}
+        _set_evdevs(monkeypatch, {mac: no for mac, no in nos.items() if mac})
         daemon = _make_daemon_v39(primary_uniq=MAC_P1_V39)
         mgr = CoopManager(daemon)
         daemon._coop_manager = mgr
         mgr.sync()
 
         assert resolve_player_numbers(
-            daemon, [self._ctrl(MAC_P1_V39), self._ctrl(MAC_P2)]
-        ) == [1, 2]
-
-    def test_controle_sem_mac_nao_recebe_numero_chutado(self, patched, monkeypatch):
-        from hefesto_dualsense4unix.daemon.subsystems.coop import resolve_player_numbers
-
-        _set_evdevs(monkeypatch, {MAC_P1_V39: "/dev/input/event5"})
-        daemon = _make_daemon_v39(primary_uniq=MAC_P1_V39)
-        mgr = CoopManager(daemon)
-        daemon._coop_manager = mgr
-        mgr.sync()
-
-        assert resolve_player_numbers(
-            daemon, [self._ctrl(MAC_P1_V39), self._ctrl(None)]
-        ) == [1, None]
+            daemon, [self._ctrl(MAC_P1_V39), self._ctrl(p2)]
+        ) == [1, numero]
 
 
 def _backend_real_com_handle() -> tuple[Any, Any]:
