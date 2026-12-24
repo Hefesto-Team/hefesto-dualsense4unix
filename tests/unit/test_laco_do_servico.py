@@ -100,6 +100,7 @@ from hefesto_dualsense4unix.profiles.manager import FIO_DO_PERFIL
 from hefesto_dualsense4unix.profiles.schema import MatchAny
 from hefesto_dualsense4unix.profiles.schema import Profile
 from hefesto_dualsense4unix.utils import escrita_inteira
+from hefesto_dualsense4unix.utils.texto_do_sysfs import LidoForaDoLaco
 from hefesto_dualsense4unix.utils.xdg_paths import ipc_socket_path
 from tests.unit.apoio_a_mesa_do_jogo_seguinte import _Pad
 import configparser
@@ -2315,9 +2316,8 @@ async def test_pool_do_tick_de_externos_e_isolado_do_pool_do_poll_loop() -> None
     )
     run_task = asyncio.create_task(daemon.run())
     try:
-        await asyncio.sleep(0.05)
-        assert daemon._executor is not None
-        assert daemon._external_executor is not None
+        assert await _aguardar_condicao(
+            lambda: None not in (daemon._executor, daemon._external_executor), timeout=10.0)
         assert daemon._executor is not daemon._external_executor, (
             "o tick de externos NÃO PODE reusar o pool de que read_state "
             "depende — reintroduziria o esgotamento do achado pós-auditoria"
@@ -3642,7 +3642,7 @@ async def _os_numeros_com_o_disco_lento(servidor: Any) -> None:
     reg, fora = ControllerIdentityRegistry(), ei_mod.ExternalIdentityRegistry()
     reg.sync_connected(_OS_QUATRO)
     fora.slot_for("02fe00000005", reserve=4)
-    trocas = []
+    trocas, lido = [], LidoForaDoLaco(lambda: None, None, PERIODO_S)
     await asyncio.sleep(BATIDA_S * 4)
     jogos_locais._relendo = False
     servidor._afh_lido_em = jogos_locais._relido_em = float("-inf")
@@ -3653,6 +3653,7 @@ async def _os_numeros_com_o_disco_lento(servidor: Any) -> None:
                 IpcHandlersMixin._set_number_locked, reg, fora, _OS_QUATRO[0], numero)))
         reg.numero_da_lampada(_OS_QUATRO[1])
         fora.peek("02fe00000005")
+        lido.valor()
         jogos_locais.jogos_de_janela_prontos()
         await asyncio.sleep(PERIODO_S)
     assert all(await asyncio.gather(*trocas)), "o número pedido não trocou"
