@@ -37,6 +37,7 @@ import fnmatch
 import hashlib
 import re
 import subprocess
+from packaging.requirements import Requirement
 from packaging.version import Version
 import importlib.util
 import io
@@ -802,6 +803,16 @@ def test_a_trava_nao_fica_abaixo_de_nenhum_piso():
             continue
         for versao in trava.get(_canonico(casou.group(1)), []):
             assert Version(versao) >= Version(casou.group(2))
+
+
+def test_a_preparacao_instala_as_versoes_travadas_e_o_gi_da_biblioteca_que_ela_confere():
+    texto = _texto(BOOTSTRAP)
+    pedido = next(linha for linha in texto.splitlines() if linha.startswith("pip install") and " -e " in linha)
+    assert '-c "${RAIZ}/constraints.txt" -c "${RAIZ}/travas-python.txt"' in pedido
+    assert "pkg-config --exists gobject-introspection-1.0" in texto
+    (gi,) = tomllib.loads(_texto(RAIZ / "pyproject.toml"))["project"]["optional-dependencies"]["tray"]
+    assert [v for v in ("3.48.2", "3.50.2", "3.51.0", "3.58.2") if Requirement(gi).specifier.contains(v)] == [
+        "3.48.2", "3.50.2"]
 
 
 def _rodar(tmp_path, nasceu):

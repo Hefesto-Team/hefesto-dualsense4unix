@@ -82,7 +82,7 @@ echo "[3/4] instalando Hefesto - DualSense4Unix em modo dev..."
 EXTRAS="dev,emulation"
 [[ "$WITH_TRAY" == "1" ]] && EXTRAS="$EXTRAS,tray"
 pip install --upgrade pip
-pip install -e "${RAIZ}[$EXTRAS]"
+pip install -c "${RAIZ}/constraints.txt" -c "${RAIZ}/travas-python.txt" -e "${RAIZ}[$EXTRAS]"
 
 echo "[4/4] próximo passo: HEFESTO_NA_TELA=1 ./run.sh --dev abre a janela com um controle simulado, num lar provisório;"
 echo "      o ./scripts/install_udev.sh só é preciso para usar um controle de verdade."

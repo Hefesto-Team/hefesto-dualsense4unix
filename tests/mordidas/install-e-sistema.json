@@ -421,6 +421,20 @@
    "de": "                await _ate_alguem_chegar(\n                    daemon, \"escritor\", lambda: vigiar_escritor_cru(daemon, forcar=True)\n                )\n",
    "para": "                await vigiar_escritor_cru(daemon, forcar=True)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o gi da preparação sobe para a biblioteca que o sistema não tem",
+   "arquivo": "pyproject.toml",
+   "de": "\"PyGObject>=3.44,<3.51\"",
+   "para": "\"PyGObject>=3.44\"",
+   "antigos": []
+  },
+  {
+   "o_que": "a preparação de quem chega larga as versões travadas",
+   "arquivo": "scripts/dev_bootstrap.sh",
+   "de": " -c \"${RAIZ}/travas-python.txt\"",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
