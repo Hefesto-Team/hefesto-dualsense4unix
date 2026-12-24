@@ -467,8 +467,8 @@
   {
    "o_que": "o controle escolhido como saída no rádio tem a ponte de pé antes do primeiro som",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
-   "de": "        if not self._e_a_saida_escolhida(uniq) or self._esperando_vaga:\n            return False\n        if self._ponte",
-   "para": "        return False\n        if self._ponte",
+   "de": "        if not self._e_a_saida_escolhida(uniq) or self._esperando_vaga:\n            return False\n        recusada",
+   "para": "        return False\n        recusada",
    "antigos": []
   },
   {
@@ -524,6 +524,30 @@
    "de": "            bool(self._rotulo_novo(uniq, no)) and not self._o_aparelho_esta_em_uso(uniq)\n",
    "para": "            bool(self._rotulo_novo(uniq, no))\n",
    "antigos": []
+  },
+  {
+   "o_que": "a ponte recusada ao ligar tenta de novo em segundos, e não só depois do prazo da rota",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "RECUO_DA_PONTE_OCIOSA_S = 2.0\n",
+   "para": "RECUO_DA_PONTE_OCIOSA_S = 60.0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a troca de nome não segura a ponte enquanto a rota está recusada",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        if uniq in self._ponte_recusada:\n            return False\n        vai",
+   "para": "        vai",
+   "antigos": []
+  },
+  {
+   "o_que": "a troca entre dois números é rótulo velho",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "    return str(no_ar or \"\") != de_agora\n",
+   "para": "    return numero_do_rotulo(no_ar) is None\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_a_troca_entre_dois_rotulos_e_envelhecimento"
+   ]
   }
  ],
  "nao_mordem": [],

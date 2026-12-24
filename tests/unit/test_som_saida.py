@@ -2460,10 +2460,10 @@ def test_a_saida_escolhida_tem_ponte_antes_do_primeiro_som_e_so_ela(sala: Mesa, 
         no = af.nome_do_sink(alvo)
         sala.sub._pc_inteiro_no_controle = frozenset({mod._uniq_de_perfil(alvo)})
         _voltas(sala, 1)
-        assert sala.sub._pontes == {}, "subiu sem o nó publicado"
+        assert sala.sub._pontes == {}
         sala.servidor._indice(no)
         _voltas(sala, 2)
-        assert list(sala.sub._pontes) == [alvo], "o primeiro som se perde"
+        assert list(sala.sub._pontes) == [alvo]
         sala.esperar_o_fio(alvo, som=False, haptica=False, prazo_s=0.2)
     assert not sala.sub._caiu_vazia
     sala.fonte(no).quadro = VOZ
@@ -2485,12 +2485,20 @@ def test_a_saida_escolhida_tem_ponte_antes_do_primeiro_som_e_so_ela(sala: Mesa, 
         monkeypatch.setattr(ger, "_o_aparelho_esta_em_uso", lambda _u, x=em_uso: x)
         _voltas(sala, 1)
         assert list(sala.sub._pontes) == [alvo]
+    monkeypatch.setattr(ger, "_o_aparelho_esta_em_uso", lambda _u: False)
+    _voltas(sala, 1)
+    sala.sub._ponte_recusada[alvo] = time.monotonic()
+    _voltas(sala, 1)
+    assert sala.sub._pontes == {} and sala.sub._proximo_prazo(ger) < time.monotonic() + 9
+    sala.sub._ponte_recusada[alvo] -= 3
+    _voltas(sala, 1)
+    assert list(sala.sub._pontes) == [alvo]
     sala.sub._esperando_vaga = frozenset({(P1, "som")})
     _voltas(sala, 1)
-    assert sala.sub._pontes == {}, "a ponte ociosa segurou a vaga"
+    assert sala.sub._pontes == {}
     tetos["radio"] = 3
     _voltas(sala, 1)
-    assert sala.sub._pontes == {}, "subiu sem lugar para todos"
+    assert sala.sub._pontes == {}
 
 
 def test_a_ponte_derrubada_no_meio_da_leitura_diz_que_desceu_e_a_fonte_seca_diz_que_secou(monkeypatch: pytest.MonkeyPatch) -> None:

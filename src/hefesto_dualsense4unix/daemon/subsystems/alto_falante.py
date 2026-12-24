@@ -57,6 +57,7 @@ _O_QUE_ACORDA_A_VOLTA: tuple[str, ...] = ("sinks", "server")
 RECUSA_DA_PONTE_S = 60.0
 ESPERA_DO_NUMERO_S = 3.0
 OLHAR_O_NUMERO_S = 0.25
+RECUO_DA_PONTE_OCIOSA_S = 2.0
 
 SO_EFEITOS_DE_FABRICA = True
 
@@ -684,6 +685,7 @@ class AltoFalanteSubsystem:
     _esperando_vaga: frozenset[tuple[str, str]] = frozenset()
     _sem_ponte_porque: Mapping[str, str] = MappingProxyType({})
     _caiu_vazia: frozenset[str] = frozenset()
+    _recusas_seguidas: Mapping[str, int] = MappingProxyType({})
     _a_postos: frozenset[str] = frozenset()
     _ganho_do_radio_dito: Mapping[str, int] = MappingProxyType({})
 
@@ -918,15 +920,17 @@ class AltoFalanteSubsystem:
             if time.monotonic() - quando < RECUSA_DA_PONTE_S:
                 return None
             self._ponte_recusada.pop(uniq, None)
+        return (lambda: True) if self._ha_como_subir_a_ponte() else None
+
+    @staticmethod
+    def _ha_como_subir_a_ponte() -> bool:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
             a_ponte_do_radio_pode_subir,
             ha_gravador_de_monitor,
         )
 
         pode, _porque = a_ponte_do_radio_pode_subir()
-        if not pode or not ha_gravador_de_monitor():
-            return None
-        return lambda: True
+        return bool(pode and ha_gravador_de_monitor())
 
     def a_tela_trocou(self, chaves: Iterable[str]) -> None:
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import marca_do_aparelho
@@ -2179,7 +2183,7 @@ class AltoFalanteSubsystem:
                     vaga.soltar("o som não teve fonte")
                 if gravador is not None:
                     derrubar_leitor_de_pipe(gravador)
-                self._ponte_recusada[uniq] = time.monotonic()
+                self._a_ponte_recusou(uniq)
                 logger.info("som_ponte_sem_fonte", uniq=uniq, motivo=motivo)
                 self._dizer_por_que_sem_ponte(uniq, f"o som não teve fonte: {motivo}")
                 continue
@@ -2242,11 +2246,14 @@ class AltoFalanteSubsystem:
                     **self._endpoint_da_ponte, uniq: lendo,
                 })
                 self._ponte_recusada.pop(uniq, None)
+                self._recusas_seguidas = MappingProxyType(
+                    {u: n for u, n in self._recusas_seguidas.items() if u != uniq}
+                )
                 self._caiu_vazia = self._caiu_vazia - {uniq}
                 self._dizer_por_que_sem_ponte(uniq, None)
             else:
                 ponte.descer()
-                self._ponte_recusada[uniq] = time.monotonic()
+                self._a_ponte_recusou(uniq)
                 logger.info("som_ponte_nao_subiu", uniq=uniq, motivo=ponte.motivo)
                 self._dizer_por_que_sem_ponte(uniq, f"a ponte não subiu: {ponte.motivo}")
         self._casar_os_ouvidos_do_radio(escutar)
@@ -2474,8 +2481,20 @@ class AltoFalanteSubsystem:
         return _uniq_de_perfil(uniq) in self._pc_inteiro_no_controle
 
     def _o_no_vai_renascer(self, uniq: str) -> bool:
+        if uniq in self._ponte_recusada:
+            return False
         vai = getattr(self._gerenciador, "vai_republicar", None)
         return callable(vai) and vai(uniq) is True
+
+    def _a_ponte_recusou(self, uniq: str) -> None:
+        self._ponte_recusada[uniq] = time.monotonic()
+        self._recusas_seguidas = MappingProxyType(
+            {**self._recusas_seguidas, uniq: self._recusas_seguidas.get(uniq, 0) + 1}
+        )
+
+    def _a_ociosa_tenta_em(self, uniq: str, recusada: float) -> float:
+        dobras = min(max(self._recusas_seguidas.get(uniq, 1), 1) - 1, 5)
+        return recusada + min(RECUSA_DA_PONTE_S, RECUO_DA_PONTE_OCIOSA_S * 2**dobras)
 
     def _sobe_antes_do_som(self, uniq: str, no_radio: int) -> bool:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (
@@ -2485,7 +2504,10 @@ class AltoFalanteSubsystem:
 
         if not self._e_a_saida_escolhida(uniq) or self._esperando_vaga:
             return False
-        if self._ponte_do_radio_de(uniq) is None or self._o_no_vai_renascer(uniq):
+        recusada = self._ponte_recusada.get(uniq)
+        if recusada is not None and time.monotonic() < self._a_ociosa_tenta_em(uniq, recusada):
+            return False
+        if self._o_no_vai_renascer(uniq) or not self._ha_como_subir_a_ponte():
             return False
         tetos = self.governador.tetos() if self.governador is not None else {}
         if tetos and no_radio > min(tetos.values()):
@@ -2770,8 +2792,13 @@ class AltoFalanteSubsystem:
         from hefesto_dualsense4unix.daemon.subsystems.rumble import TETO_DO_RUMBLE_FIXADO_S
         from hefesto_dualsense4unix.integrations import dualsense_bt_audio
 
-        recusadas = list(getattr(self, "_ponte_recusada", {}).values())
-        prazos = [t + RECUSA_DA_PONTE_S for t in recusadas]
+        recusadas = dict(getattr(self, "_ponte_recusada", {}))
+        prazos = [t + RECUSA_DA_PONTE_S for t in recusadas.values()]
+        prazos += [
+            self._a_ociosa_tenta_em(u, t)
+            for u, t in recusadas.items()
+            if self._e_a_saida_escolhida(u)
+        ]
         recuos = list(getattr(self, "_ouvido_sem_fonte", {}).values())
         prazos += [q + RECUO_DO_OUVIDO_SEM_FONTE_S for _u, q in recuos]
         prazos += [t + TETO_DO_RUMBLE_FIXADO_S for t in list(self._teste_da_haptica.values())]
