@@ -989,7 +989,7 @@ from hefesto_dualsense4unix.integrations import (  # noqa: E402
 )
 
 from . import camada as _camada  # noqa: E402
-from . import gesto  # noqa: E402
+from . import fila_do_microfone, gesto, na_vez_de_quem_grava  # noqa: E402
 from . import perfil as _perfil  # noqa: E402
 from . import ponte as _ponte  # noqa: E402
 
@@ -1272,7 +1272,8 @@ def _o_som_lembrado(ctx: Contexto, uniq: str, chave: str, prof: Any,
     return adiante
 
 
-@gesto(PAGINAS_DA_SECAO_DOS_CONTROLES, "mic-retorno")
+@gesto(PAGINAS_DA_SECAO_DOS_CONTROLES, "mic-retorno",
+       a_parte=lambda o: fila_do_microfone(_uniq(o)))
 def mic_retorno(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     uniq = _uniq(o)
     if not uniq:
@@ -1542,7 +1543,8 @@ def analogico_lado(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     escolher_o_lado(ctx, o, p)
 
 
-@gesto(PAGINAS_DA_SECAO_DOS_CONTROLES, "volume", grava="gravar_pelo_gesto")
+@gesto(PAGINAS_DA_SECAO_DOS_CONTROLES, "volume", grava="gravar_pelo_gesto",
+       a_parte=lambda o: fila_do_microfone(_uniq(o)) if o.get("volume") == "microfone" else "")
 def volume(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     reler_o_som_na_proxima_pintura()
     uniq, qual = _uniq(o), str(o.get("volume") or "")
@@ -1572,7 +1574,7 @@ def volume(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
         confissao = frase_do_alvo_do_mic(alvo_honrado(corpo))
         if confissao:
             raise RuntimeError(confissao)
-        _lembrar_do_som(ctx, uniq, mic={"volume": pedido})
+        na_vez_de_quem_grava(lambda: _lembrar_do_som(ctx, uniq, mic={"volume": pedido}))
         return
 
     if qual == "alto-falante":

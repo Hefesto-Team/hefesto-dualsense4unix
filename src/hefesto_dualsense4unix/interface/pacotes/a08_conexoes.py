@@ -1346,7 +1346,7 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
     }
 
 
-from . import gesto  # noqa: E402
+from . import fila_do_microfone, gesto  # noqa: E402
 from .a02_controles import mudo as _o_mudo_da_aba_02  # noqa: E402
 
 SEM_GESTO: dict[str, str] = {}
@@ -5851,7 +5851,8 @@ def aceitar_sugestao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]
     return _so_abre()
 
 
-@gesto("08-conexoes.html", "custo-mic", grava="mic_canal_set_detalhado")
+@gesto("08-conexoes.html", "custo-mic", grava="mic_canal_set_detalhado",
+       a_parte=lambda o: fila_do_microfone(str(o.get("alvo") or "")))
 def custo_mic(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     uniq = str(o.get("alvo") or "")
     if not uniq or not ctx.por_uniq(uniq):

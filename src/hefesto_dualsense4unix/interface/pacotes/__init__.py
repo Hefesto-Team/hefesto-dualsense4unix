@@ -56,6 +56,8 @@ GESTOS_QUE_MEXEM: dict[tuple[str, str], str] = {}
 
 UM_POR_VEZ: set[tuple[str, str]] = set()
 
+FILA_A_PARTE: dict[tuple[str, str], Callable[[dict[str, Any]], str]] = {}
+
 
 AO_ABRIR: dict[str, Callable[[], None]] = {}
 
@@ -74,7 +76,8 @@ def a_aba_abriu(pagina: str) -> None:
 
 
 def gesto(pagina: str | tuple[str, ...], nome: str, *,
-          grava: str = "", um_por_vez: bool = False) -> Callable[[Gesto], Gesto]:
+          grava: str = "", um_por_vez: bool = False,
+          a_parte: Callable[[dict[str, Any]], str] | None = None) -> Callable[[Gesto], Gesto]:
     paginas = (pagina,) if isinstance(pagina, str) else tuple(pagina)
     limpo = grava.strip()
     if grava and not limpo:
@@ -97,6 +100,8 @@ def gesto(pagina: str | tuple[str, ...], nome: str, *,
                 GESTOS_QUE_MEXEM[(uma, nome)] = limpo
             if um_por_vez:
                 UM_POR_VEZ.add((uma, nome))
+            if a_parte is not None:
+                FILA_A_PARTE[(uma, nome)] = a_parte
         return guardados[0]
     return dentro
 
@@ -248,8 +253,11 @@ def fila_do_controle(uniq: str) -> str:
     return f"{_PREFIXO_DO_CONTROLE}{_so_hex(str(uniq or '').strip())}"
 
 
-def na_fila(filas: Iterable[str], trabalho: Callable[[], Any], *,
-            nome: str = "") -> threading.Thread:
+def fila_do_microfone(uniq: str) -> str:
+    return f"microfone:{_so_hex(str(uniq or '').strip())}"
+
+
+def _entrar_na_fila(filas: Iterable[str]) -> Callable[[Callable[[], Any]], Any]:
     minhas = tuple(dict.fromkeys(f for f in filas if f))
     meu = threading.Event()
     with _TRAVA_DAS_FILAS:
@@ -257,11 +265,11 @@ def na_fila(filas: Iterable[str], trabalho: Callable[[], Any], *,
         for f in minhas:
             _O_ULTIMO_DA_FILA[f] = meu
 
-    def correr() -> None:
+    def na_vez(trabalho: Callable[[], Any]) -> Any:
         try:
             for ev in antes:
                 ev.wait()
-            trabalho()
+            return trabalho()
         finally:
             meu.set()
             with _TRAVA_DAS_FILAS:
@@ -269,10 +277,23 @@ def na_fila(filas: Iterable[str], trabalho: Callable[[], Any], *,
                     if _O_ULTIMO_DA_FILA.get(f) is meu:
                         del _O_ULTIMO_DA_FILA[f]
 
-    return fios.soltar(nome or "na-fila", correr)
+    return na_vez
+
+
+def na_fila(filas: Iterable[str], trabalho: Callable[[], Any], *,
+            nome: str = "") -> threading.Thread:
+    return fios.soltar(nome or "na-fila", _entrar_na_fila(filas), trabalho)
+
+
+def na_vez_de_quem_grava(trabalho: Callable[[], Any]) -> Any:
+    return _entrar_na_fila((FILA_DE_QUEM_GRAVA,))(trabalho)
 
 
 def filas_do_gesto(pagina: str, nome: str, o: dict[str, Any]) -> tuple[str, ...]:
+    a_parte = FILA_A_PARTE.get((pagina, nome))
+    propria = a_parte(o) if a_parte is not None else ""
+    if propria:
+        return (propria,)
     filas: list[str] = []
     uniq = str(o.get("uniq") or "").strip()
     if uniq:

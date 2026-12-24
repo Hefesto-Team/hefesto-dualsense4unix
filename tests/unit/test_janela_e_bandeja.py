@@ -35,12 +35,12 @@ from hefesto_dualsense4unix.integrations import (
 from hefesto_dualsense4unix.integrations.censo_do_barramento import Aparelho, Barramento, Censo
 from hefesto_dualsense4unix.interface import (
     abrir, controle_vivo as cv, desenho_da_experimental as exp, frases_banidas, gerar,
-    hefesto_vivo as hv, janela as jn, mesa_viva, regua_do_mockup as regua,
+    hefesto_vivo as hv, janela as jn, mesa_viva, pacotes, regua_do_mockup as regua,
 )
 from gi.repository import Gtk  # isort: skip
 from hefesto_dualsense4unix.interface.pacotes import (
-    GESTOS_QUE_MEXEM, a05_vibracao as a05, a07_lancadores as a07, a08_conexoes as a08,
-    a09_sistema as a09, em_fundo, nome_do_jogador as nj, primeiros_passos as passos,
+    GESTOS_QUE_MEXEM, a02_controles as a02, a05_vibracao as a05, a07_lancadores as a07,
+    a08_conexoes as a08, a09_sistema as a09, em_fundo, nome_do_jogador as nj, primeiros_passos as passos,
 )
 from hefesto_dualsense4unix.mods import porta as modulo_da_porta
 from hefesto_dualsense4unix.utils import maquina
@@ -1298,3 +1298,48 @@ def test_a_janela_que_sai_encerra_o_processo_web_e_a_morte_dele_nao_recarrega(mo
         tela._morreu_a_pagina(vista, "terminated-by-api")
         assert feito == esperado
     assert "        _PAGINAS_NO_AR.add(self)\n" in Path(jn.__file__).read_text()
+
+
+MIC_DO_P1 = (("08-conexoes.html", "custo-mic", {"alvo": P1}),
+             ("01-jogar.html", "volume", {"uniq": P1, "volume": "microfone", "valor": "40"}),
+             ("01-jogar.html", "mic-retorno", {"uniq": P1}))
+
+
+@pytest.mark.parametrize("preso", MIC_DO_P1, ids=lambda g: g[1])
+def test_o_microfone_preso_nao_segura_o_resto_e_guarda_a_ordem_dele(preso):
+    solta, ordem = threading.Event(), []
+    fios = [pacotes.despachar(*preso, lambda: solta.wait(20) and ordem.append("preso"))]
+    fios += [pacotes.despachar(*g, lambda n=g[1]: ordem.append(n)) for g in MIC_DO_P1]
+    try:
+        for pagina, nome, o in (
+                ("01-jogar.html", "volume", {"uniq": P1, "volume": "alto-falante", "valor": "40"}),
+                ("05-vibracao.html", "lado", {"uniq": P1, "lado": "e"}),
+                ("08-conexoes.html", "custo-mic", {"alvo": P2}),
+                ("06-navegacao.html", "vel-cursor", {})):
+            fio = pacotes.despachar(pagina, nome, o, lambda: None)
+            fio.join(5)
+            assert not fio.is_alive(), f"{nome} esperou atrás de {preso[1]}"
+        assert ordem == []
+    finally:
+        solta.set()
+    for fio in fios:
+        fio.join(5)
+    assert ordem == ["preso", *(g[1] for g in MIC_DO_P1)]
+
+
+def test_o_volume_do_microfone_fala_com_o_controle_ja_e_grava_na_vez_de_quem_grava(monkeypatch):
+    solta, feito = threading.Event(), []
+    monkeypatch.setattr(a02, "_lembrar_do_som", lambda *_a, **k: feito.append(k["mic"]))
+    ponte = SimpleNamespace(mic_volume_set_detalhado=lambda v, uniq: feito.append(v) or {
+        "status": "ok"})
+    pagina, nome, o = MIC_DO_P1[1]
+    acao = pacotes.gesto_da_pagina(pagina, nome)
+    na_frente = pacotes.na_fila([pacotes.FILA_DE_QUEM_GRAVA], lambda: solta.wait(20))
+    ctx_vazio = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={}, externos=[])
+    fio = pacotes.despachar(pagina, nome, o, lambda: acao(ctx_vazio, o, ponte))
+    fio.join(0.5)
+    assert (feito, fio.is_alive()) == ([40], True)
+    solta.set()
+    na_frente.join(5)
+    fio.join(5)
+    assert feito == [40, {"volume": 40}]
