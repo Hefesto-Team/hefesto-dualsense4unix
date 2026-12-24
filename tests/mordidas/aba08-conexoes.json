@@ -226,7 +226,10 @@
       "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
       "de": "not janela_aberta or self._esta_ligado(alvo)):",
       "para": "not janela_aberta or self._onde_esta(_hex12(alvo))):",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_aba08_conexoes.py::test_o_teclado_ligado_toma_a_vez_da_procura_e_fechar_nao_derruba_quem_pareia"
+      ]
     }
   ],
   "nao_mordem": [],
