@@ -991,6 +991,64 @@ def _de_fora_da_biblioteca_padrao(raiz: Path, script: Path, vistos: set[Path] | 
     return fora
 
 
+DO_KIT_FECHADO = re.compile(r"SCE_[A-Z]|sce(?:Pad|Audio)|isteamdualsense|rlabrecque", re.I)
+
+
+def _corrido(caminho: str) -> str:
+    return " ".join((RAIZ / caminho).read_text(encoding="utf-8").split())
+
+
+def test_o_aviso_das_marcas_e_um_texto_so_e_nenhum_nome_soa_oficial() -> None:
+    import yaml
+
+    aviso = _corrido("README.md").split("## Marcas ")[1]
+    assert "projeto independente" in aviso and "não patrocinam" in aviso and "registrad" not in aviso
+    notice, metainfo = _corrido("NOTICE"), _corrido(METAINFO)
+    assert aviso in notice and f"<p>{aviso}</p>" in metainfo
+    assert '<p xml:lang="en">Hefesto is an independent project.' in metainfo
+    assert "não dá direito sobre as marcas citadas" in notice and "nomes de fabricante que o controle virtual" in notice
+    autores = [" ".join(filter(None, (a["given-names"], a.get("family-names"))))
+               for a in yaml.safe_load((RAIZ / "CITATION.cff").read_text(encoding="utf-8"))["authors"]]
+    time = re.search("<developer_name>(.+?)</developer_name>", metainfo).group(1)
+    assert time == f"{', '.join(autores[:-1])} e {autores[-1]}"
+    textos = [METAINFO, "packaging/debian/control", "src/hefesto_dualsense4unix/cli/app.py", *(
+        p.relative_to(RAIZ).as_posix() for d in ("assets/appimage", "flatpak", "packaging") for p in (RAIZ / d).glob("*.desktop"))]
+    assert len(textos) >= 6 and not [c for c in textos if "Gerenciador DualSense" in _corrido(c)]
+
+
+def test_o_notice_conta_todo_patch_e_o_aviso_de_quem_fez() -> None:
+    texto = (RAIZ / "NOTICE").read_text(encoding="utf-8")
+    for pasta in sorted((RAIZ / "assets/dkms").glob("*/patch")):
+        modulo = texto.split(f"  - assets/dkms/{pasta.parent.name}/: ")[1].split("\n\n")[0]
+        assert modulo.count("\n      - ") == len(list(pasta.glob("*.patch"))), pasta.parent.name
+    for pasta in (RAIZ / "assets").glob("*-backport"):
+        assert f"assets/{pasta.name}/" in texto
+    manifesto = (RAIZ / "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml").read_text(encoding="utf-8")
+    assert f"hidapi {re.search(r'hidapi-([0-9.]+[0-9])[.]tar', manifesto).group(1)}" in texto
+    assert "Copyright (c) 2013-2023 Cole Bemis" in texto and "desenho do próprio projeto" not in texto
+
+
+def test_o_texto_publico_so_anuncia_a_extensao_que_abre_e_nao_copia_o_kit_fechado() -> None:
+    documentos = [RAIZ / "README.md", *(p for d in ("docs/usage", "docs/protocol") for p in (RAIZ / d).rglob("*.md"))]
+    for caminho in documentos:
+        texto = caminho.read_text(encoding="utf-8")
+        assert set(re.findall(r"github[.]com/Hefesto-Team/hefesto-mod-([a-z0-9-]+)", texto)) <= {"imersao", "tema"}, caminho
+        assert not DO_KIT_FECHADO.search(texto), caminho
+
+
+def test_quem_chega_le_o_risco_a_licenca_e_a_privacidade() -> None:
+    assert "sem garantia" in _corrido("README.md") and "vem sem garantia" in _corrido("install.sh")
+    guia = _corrido(".github/CONTRIBUTING.md")
+    assert "GPL-3.0-or-later" in guia and "públicos para sempre" in guia
+    formularios = [p for p in (RAIZ / ".github/ISSUE_TEMPLATE").glob("*.yml") if p.name != "config.yml"]
+    assert len(formularios) >= 3 and all("Esta issue é pública. Não cole" in p.read_text(encoding="utf-8") for p in formularios)
+    privacidade = _corrido("docs/usage/privacidade.md")
+    buscados = {d for p in (RAIZ / "src").rglob("*.py") for d in re.findall(
+        r"https://((?:api[.])?github[.]com|raw[.]githubusercontent[.]com|www[.]kernel[.]org|gitlab[.]freedesktop[.]org)",
+        p.read_text(encoding="utf-8"))}
+    assert len(buscados) >= 3 and not [d for d in buscados if f"`{d}`" not in privacidade]
+
+
 def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de_mentira: None,
                                                        monkeypatch: pytest.MonkeyPatch) -> None:
     """A-WIKI-TAMBEM-SAI-NO-SITE-E-O-BUSCADOR-ACHA-01: toda página da Wiki no site e no sitemap, link que resolve,
@@ -1047,6 +1105,12 @@ def test_a_wiki_sai_no_site_com_mapa_e_o_buscador_acha(tmp_path: Path, listas_de
     assert aviso["urlList"] == re.findall(r"<loc>(.*?)</loc>", mapa)
     for marca in ('og:image" content="', 'twitter:card" content="summary_large_image', 'rel="icon"'):
         assert marca in inicio, marca
+    aviso_das_marcas = mp._gerar().aviso_das_marcas(RAIZ)
+    assert len(aviso_das_marcas) > 100
+    for pagina in paginas_do_site:
+        texto = " ".join(pagina.read_text(encoding="utf-8").split())
+        assert aviso_das_marcas in texto and "/Usar-privacidade/" in texto, pagina
+        assert not DO_KIT_FECHADO.search(texto), pagina
     assert mp.imagens_pesadas(site) == [] and mp.links_quebrados(site) == []
     (site / "wiki/Home/index.html").write_text('<a href="../Nenhuma/">x</a>', encoding="utf-8")
     assert mp.links_quebrados(site) == ["wiki/Home/index.html: ../Nenhuma/"]
