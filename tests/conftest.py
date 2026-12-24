@@ -2070,6 +2070,7 @@ def _o_laco_do_servico_nao_grava_no_disco(monkeypatch: pytest.MonkeyPatch) -> It
 
     monkeypatch.setattr(escrita_inteira, "_dizer_a_escrita_no_laco", olhar)
     yield
+    escrita_inteira.esperar_a_fila(5.0)
     if achadas:
         pytest.fail(f"escrita no disco no fio do laço do serviço: {achadas}", pytrace=False)
 

@@ -154,6 +154,13 @@
    ]
   },
   {
+   "o_que": "o serviço de verdade na subida, nas trocas e na parada não grava a bandeira do modo no fio do laço",
+   "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+   "de": "    if not no_fio_do_laco():\n        _prometer(caminho, texto)\n",
+   "para": "    if True:\n        _prometer(caminho, texto)\n",
+   "antigos": []
+  },
+  {
    "o_que": "a volta da reconexão que levanta diz a pilha uma vez e é refeita",
    "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
    "de": "                falhando = True\n                await _wait_or_stop(daemon, RECONNECT_PROBE_INTERVAL_SEC)\n                continue\n",

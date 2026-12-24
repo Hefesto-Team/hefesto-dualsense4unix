@@ -4089,16 +4089,10 @@ DEMORA_S = 0.5
 TETO_DO_VAO_S_S17 = 0.10
 
 
-TETO_DO_LACO_REAL_S = 0.15
-
-
 PRAZO_DA_SUBIDA_S = 15.0
 
 
 PRAZO_DA_FILA_S = 30.0
-
-
-FSYNC_S = 0.3
 
 
 UNIQ = "aabbcc0000a4"
@@ -4303,11 +4297,6 @@ async def test_a_parada_vai_ao_diario_com_a_hora_e_a_pilha_do_laco(
     assert not sem_a_trava, "a foto dos fios fora da trava do interpretador derruba o serviço"
 
 
-def _fsync_do_disco_cheio(fd: int) -> None:
-    time.sleep(FSYNC_S)
-    _FSYNC(fd)
-
-
 async def _pedir_s17(metodo: str, params: dict[str, Any]) -> dict[str, Any]:
     leitor, escritor = await asyncio.open_unix_connection(str(ipc_socket_path()))
     try:
@@ -4329,9 +4318,15 @@ async def test_o_laco_real_nao_para_na_subida_nas_trocas_e_na_parada(
     monkeypatch.setattr(
         virtual_pad, "make_virtual_pad",
         lambda flavor, *, identity=None, caminho=None, **_k: _Pad(flavor, identity, caminho))
-    monkeypatch.setattr(os, "fsync", _fsync_do_disco_cheio)
     for nome in ("Perfil A", "Perfil B"):
         loader.save_profile(Profile(name=nome, match=MatchAny(type="any")))
+    quem_grava: list[str] = []
+
+    def _fsync(fd: int) -> None:
+        quem_grava.append(threading.current_thread().name)
+        _FSYNC(fd)
+
+    monkeypatch.setattr(os, "fsync", _fsync)
     estados = [
         ControllerState(battery_pct=80, l2_raw=0, r2_raw=0, connected=True, transport=t)
         for t in ("usb", "bt", "usb", "bt")
@@ -4339,16 +4334,6 @@ async def test_o_laco_real_nao_para_na_subida_nas_trocas_e_na_parada(
     daemon = Daemon(
         controller=FakeController(transport="usb", states=estados),
         config=DaemonConfig(poll_hz=120, udp_enabled=False),  # type: ignore[arg-type]
-    )
-    paradas: list[dict[str, Any]] = []
-
-    def _anotar(evento: str, **campos: Any) -> None:
-        if evento in ("laco_lento", "laco_parado"):
-            paradas.append({"evento": evento, **campos})
-
-    vigia = VigiaDoLaco(
-        limite_s=TETO_DO_LACO_REAL_S, passo_s=BATIDA_S, volta_s=TETO_DO_LACO_REAL_S,
-        avisar=_anotar,
     )
     respostas: list[dict[str, Any]] = []
 
@@ -4368,16 +4353,14 @@ async def test_o_laco_real_nao_para_na_subida_nas_trocas_e_na_parada(
         daemon.stop()
         await asyncio.wait_for(servico, 15.0)
 
-    vigia.ligar()
     try:
-        vao, _ = await _maior_vao(_subir_trocar_e_parar())
+        await _subir_trocar_e_parar()
     finally:
-        vigia.desligar()
         drenou = await asyncio.to_thread(escrita_inteira.esperar_a_fila, PRAZO_DA_FILA_S)
         await asyncio.wrap_future(FIO_DO_PERFIL.submit(lambda: None))
 
     assert drenou, "as gravações do serviço seguiram depois do caso"
-    assert vao < TETO_DO_LACO_REAL_S, f"o laço parou {vao * 1000:.0f} ms: {paradas}"
+    assert quem_grava and threading.main_thread().name not in quem_grava, "o laço esperou o disco"
     assert leitor.fios and threading.main_thread().name not in leitor.fios
     assert [r for r in respostas if "error" in r] == []
 
