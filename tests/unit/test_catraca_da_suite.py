@@ -405,7 +405,7 @@ def test_o_lote_em_pasta_comprida_liga_o_socket_e_apaga_o_tmp(tmp_path):
 O_TETO_CONTA_O_PROCESSAMENTO = "D-2112-O-TETO-DO-LOTE-CONTA-O-PROCESSAMENTO-E-O-RELOGIO-SO-PEGA-O-TRAVADO"
 A_LISTA_DO_WEBKIT_SEGUE_SEM_ARQUIVO = "D-2112-A-CHAMADA-SEM-ARQUIVO-SO-LISTA-O-WEBKIT-E-A-SUITE-PEDE-O-TUDO"
 
-DORME = "import time\n\n\ndef test_reprova():\n    assert False\n\n\ndef test_demora():\n    time.sleep(8)\n"
+DORME = "import time\n\n\ndef test_reprova():\n    assert False\n\n\ndef test_demora():\n    time.sleep(20)\n"
 GASTA = "def test_reprova():\n    assert False\n\n\ndef test_gasta():\n    while True:\n        pass\n"
 
 
@@ -414,15 +414,16 @@ def _lote(tmp_path, corpo, **tetos):
     teste.write_text(corpo)
     lote = tmp_path / "lote-1"
     lote.write_text(f"{teste}\n")
-    ambiente = {k: v for k, v in os.environ.items() if k not in ("HEFESTO_TETO_DO_LOTE_S", "HEFESTO_RELOGIO_DO_LOTE_S")}
-    return _run(["bash", str(SCRIPT), "--lote", str(lote)], cwd=RAIZ, env={**ambiente, "HEFESTO_PY": sys.executable, **tetos}, timeout=120)
+    ambiente = {k: v for k, v in os.environ.items() if k != "HEFESTO_TETO_DO_LOTE_S"}
+    return _run(["bash", str(SCRIPT), "--lote", str(lote)], cwd=RAIZ, timeout=240, env={
+        **ambiente, "HEFESTO_PY": sys.executable, "HEFESTO_RELOGIO_DO_LOTE_S": "99", **tetos})
 
 
 def test_o_lote_que_gasta_processamento_e_cortado_e_o_corte_nomeia_o_teste(tmp_path):
     assert O_TETO_CONTA_O_PROCESSAMENTO
-    feito = _lote(tmp_path, GASTA, HEFESTO_TETO_DO_LOTE_S="3")
+    feito = _lote(tmp_path, GASTA, HEFESTO_TETO_DO_LOTE_S="4")
     assert feito.returncode == 1
-    assert "CORTADO pelo teto de 3 s de processamento" in feito.stdout
+    assert "CORTADO pelo teto de 4 s de processamento" in feito.stdout
     assert "testes reprovados até o corte: 1" in feito.stdout
     assert re.search(r"parou em: \S*test_do_lote\.py::test_gasta ", feito.stdout)
     assert not (tmp_path / "t1").exists()
@@ -454,10 +455,10 @@ def test_o_corte_leva_o_neto_que_gasta_junto_com_o_pytest(tmp_path):
         f"    open({str(pid)!r}, 'w').write(str(neto.pid))\n"
         "    time.sleep(120)\n"
     )
-    feito = _lote(tmp_path, corpo, HEFESTO_TETO_DO_LOTE_S="3")
+    feito = _lote(tmp_path, corpo, HEFESTO_TETO_DO_LOTE_S="4")
     neto = int(pid.read_text())
     try:
-        assert "CORTADO pelo teto de 3 s de processamento" in feito.stdout
+        assert "CORTADO pelo teto de 4 s de processamento" in feito.stdout
         assert re.search(r"parou em: \S*test_do_lote\.py::test_neto ", feito.stdout)
         fim = time.monotonic() + 5
         while _vivo(neto) and time.monotonic() < fim:
@@ -476,16 +477,16 @@ def _vivo(pid):
 
 
 def test_o_lote_que_dorme_alem_do_teto_nao_e_cortado_e_diz_o_nome(tmp_path):
-    feito = _lote(tmp_path, DORME, HEFESTO_TETO_DO_LOTE_S="3", HEFESTO_RELOGIO_DO_LOTE_S="60")
+    feito = _lote(tmp_path, DORME, HEFESTO_TETO_DO_LOTE_S="9")
     assert feito.returncode == 1
     assert "CORTADO" not in feito.stdout
     assert "test_reprova" in feito.stdout
 
 
 def test_o_lote_parado_alem_do_relogio_e_cortado_como_travado(tmp_path):
-    feito = _lote(tmp_path, DORME, HEFESTO_TETO_DO_LOTE_S="60", HEFESTO_RELOGIO_DO_LOTE_S="3")
+    feito = _lote(tmp_path, DORME, HEFESTO_TETO_DO_LOTE_S="60", HEFESTO_RELOGIO_DO_LOTE_S="15")
     assert feito.returncode == 1
-    assert "CORTADO pelo relógio de 3 s, parado com" in feito.stdout
+    assert "CORTADO pelo relógio de 15 s, parado com" in feito.stdout
     assert re.search(r"parou em: \S*test_do_lote\.py::test_demora ", feito.stdout)
 
 
