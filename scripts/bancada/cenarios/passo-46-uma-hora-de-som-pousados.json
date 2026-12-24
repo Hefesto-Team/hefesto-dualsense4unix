@@ -6,10 +6,19 @@
  "roteiro": [
   {"canal": "servidor_de_som.vidas", "igual": 1},
   {"canal": "pousado.som.saidas", "igual": 4},
-  {"faz": "pousado.som.toca", "em": 1, "valores": {"sinal": "musica"}, "por_s": 3600},
-  {"canal": "pousado.som.nivel", "minimo": -20, "ate_s": 0},
-  {"canal": "pousado.som.corte_ms", "igual": 0, "ate_s": 0},
-  {"canal": "pousado.som.mudos", "igual": 0, "ate_s": 0},
+  {"faz": "pousado.som.toca", "valores": {"sinal": "musica"}, "por_s": 3600},
+  {"canal": "pousado.som.nivel", "em": 1, "minimo": -20, "ate_s": 0},
+  {"canal": "pousado.som.nivel", "em": 2, "minimo": -20, "ate_s": 0},
+  {"canal": "pousado.som.nivel", "em": 3, "minimo": -20, "ate_s": 0},
+  {"canal": "pousado.som.nivel", "em": 4, "minimo": -20, "ate_s": 0},
+  {"canal": "pousado.som.corte_ms", "em": 1, "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.corte_ms", "em": 2, "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.corte_ms", "em": 3, "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.corte_ms", "em": 4, "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.mudos", "em": 1, "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.mudos", "em": 2, "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.mudos", "em": 3, "igual": 0, "ate_s": 0},
+  {"canal": "pousado.som.mudos", "em": 4, "igual": 0, "ate_s": 0},
   {"canal": "servidor_de_som.vidas", "igual": 1, "ate_s": 0},
   {"canal": "pousado.som.saidas", "igual": 4, "ate_s": 0}
  ]

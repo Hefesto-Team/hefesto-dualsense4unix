@@ -32,6 +32,7 @@ DO_SERVIDOR = ("pipewire.service", "pipewire-pulse.service", "wireplumber.servic
 BURACO_NO_DIARIO = re.compile(r"^([\d.]+) (?=.*\bjanela_s=(\d+)).*entrada_buraco_minuto\b(?=.*\bpior_ms=([\d.]+))")
 QUADROS = RAIZ / "docs/process/ferramentas-da-leva/bancada-do-jogo/quadros.py"
 BLOCO_DO_SOM_S = 10
+TRECHO_DO_SOM_S = 60
 FICA = {"fica.luz": "luz.barra", "fica.vibracao": "vibracao", "fica.gatilho.direito": "gatilho.direito",
         "fica.gatilho.esquerdo": "gatilho.esquerdo"}
 REAGE = ("vibracao", "haptica", "luz.barra", "gatilho")
@@ -497,11 +498,38 @@ class OuvidoDoLado:
         self.cortes_ms += int(medida["corte_ms"])
 
 
+class ToqueEmVolta:
+    def __init__(self, trecho: Any, alvo: str, por_s: float) -> None:
+        self.filho = subprocess.Popen(som.argv_do_toque(trecho.shape[1], alvo), stdin=subprocess.PIPE,
+                                      env=som.ambiente())
+        self.cru, self.ate = som.em_16_bits(trecho).tobytes(), time.monotonic() + por_s
+        threading.Thread(target=self._levar, daemon=True).start()
+
+    def _levar(self) -> None:
+        assert self.filho.stdin is not None
+        try:
+            while time.monotonic() < self.ate:
+                self.filho.stdin.write(self.cru)
+            self.filho.stdin.close()
+        except OSError:
+            return
+
+    def parar(self) -> None:
+        self.ate = 0.0
+        self.filho.terminate()
+        self.filho.wait(5)
+
+
+def saidas_dos_controles() -> list[str]:
+    todas = [n for n in som.nos("sinks") if som.e_do_controle(n)]
+    return sorted(n for n in todas if n.startswith("hefesto_som_")) or sorted(todas)
+
+
 class OuvePousado:
     canais = frozenset({"pousado.som.nivel", "pousado.som.corte_ms", "pousado.som.mudos", "pousado.som.saidas"})
     gestos = frozenset({"pousado.som.toca"})
-    ouvidos: ClassVar[list[OuvidoDoLado]] = []
-    toque: Any = None
+    ouvidos: ClassVar[dict[int, OuvidoDoLado]] = {}
+    toques: ClassVar[list[ToqueEmVolta]] = []
 
     def montar(self, cenario: Cenario) -> None:
         return None
@@ -509,30 +537,33 @@ class OuvePousado:
     comecar = montar
 
     def fazer(self, passo: Passo) -> None:
-        saidas = sorted(n for n in som.nos("sinks") if som.e_do_controle(n))
+        saidas = saidas_dos_controles()
         if not saidas:
             raise RuntimeError("nenhum controle com saída de som")
-        type(self).toque = som.Toque(som.sinal(passo.valores.get("sinal", "tom"), s=passo.por_s + 2 * BLOCO_DO_SOM_S),
-                                     saidas[(passo.em or 1) - 1])
-        time.sleep(1)
-        self.ouvidos.append(OuvidoDoLado(saidas[(passo.em or 1) - 1] + ".monitor"))
+        trecho = som.sinal(passo.valores.get("sinal", "musica"), s=TRECHO_DO_SOM_S)
+        quais = [passo.em] if passo.em else range(1, len(saidas) + 1)
+        for em in quais:
+            self.toques.append(ToqueEmVolta(trecho, saidas[em - 1], passo.por_s + 2 * BLOCO_DO_SOM_S))
+        time.sleep(2)
+        for em in quais:
+            self.ouvidos[em] = OuvidoDoLado(saidas[em - 1] + ".monitor")
         time.sleep(passo.por_s)
 
     def ler(self, canal: str, em: int | None, desde: float) -> Sequence[Leitura]:
         agora = time.monotonic()
         if canal.endswith("saidas"):
-            return [Leitura(canal, em, len([n for n in som.nos("sinks") if som.e_do_controle(n)]), agora)]
+            return [Leitura(canal, em, len(saidas_dos_controles()), agora)]
         de = {"pousado.som.nivel": "nivel", "pousado.som.corte_ms": "cortes_ms", "pousado.som.mudos": "mudos"}[canal]
-        return [Leitura(canal, em, getattr(o, de), agora) for o in self.ouvidos if o.blocos]
+        return [Leitura(canal, n, getattr(o, de), agora) for n, o in self.ouvidos.items() if o.blocos and em in (None, n)]
 
     def desmontar(self) -> None:
-        for ouvido in self.ouvidos:
+        for ouvido in self.ouvidos.values():
             ouvido.filho.terminate()
             ouvido.filho.wait(timeout=5)
         self.ouvidos.clear()
-        if self.toque is not None:
-            self.toque.parar()
-            type(self).toque = None
+        for toque in self.toques:
+            toque.parar()
+        self.toques.clear()
 
     parar = desmontar
 

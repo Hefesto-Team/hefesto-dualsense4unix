@@ -1184,6 +1184,53 @@ def test_m4m5_o_ouvido():
     assert ouvido.cortes_ms >= 90 and ouvido.mudos == 1
 
 
+def test_m4m5_o_pousado_monta_so_o_que_o_roteiro_usa(monkeypatch):
+    monkeypatch.setenv("BANCADA_POUSADO", "1")
+    monkeypatch.setenv("BANCADA_NA_VM", "1")
+    montou: list = []
+
+    def peca(nome, **campos):
+        return SimpleNamespace(montar=lambda _: montou.append(nome), desmontar=lambda: None, **campos)
+
+    pecas = SimpleNamespace(observadores=[peca("olho", canais={"a"}), peca("outro", canais={"b"})],
+                            estimulos=[peca("mao", gestos={"x"}), peca("virtuais", gestos={"y"})])
+    for nivel, montadas in (("pousado", ["olho", "mao"]), ("kernel", ["olho", "outro", "mao", "virtuais"])):
+        montou.clear()
+        rodar.Ensaio(Cenario("c", ("k",), nivel, (), (Passo("x"), Espera("a"))), pecas)._montar([])
+        assert montou == montadas
+
+
+def test_m4m5_o_som_pousado_sai_e_se_ouve_em_cada_controle(monkeypatch):
+    placas, nossas = [f"alsa_output.DualSense-{n}" for n in (1, 2)], ["hefesto_som_2", "hefesto_som_1"]
+    todas = [*placas, *nossas]
+    monkeypatch.setattr(m4m5.som, "nos", lambda _: ["alsa_output.pc", *todas])
+    assert m4m5.saidas_dos_controles() == sorted(nossas)
+    todas[:] = placas
+    assert m4m5.saidas_dos_controles() == placas
+    tocou: list = []
+    monkeypatch.setattr(m4m5, "ToqueEmVolta", lambda x, alvo, s: tocou.append((len(x) // som.TAXA, alvo)) or SimpleNamespace(parar=lambda: None))
+    monkeypatch.setattr(m4m5, "OuvidoDoLado", lambda fonte: SimpleNamespace(
+        blocos=1, nivel=fonte, filho=SimpleNamespace(terminate=lambda: None, wait=lambda timeout: None)))
+    monkeypatch.setattr(m4m5.time, "sleep", lambda _: None)
+    monkeypatch.setattr(m4m5.OuvePousado, "ouvidos", {})
+    monkeypatch.setattr(m4m5.OuvePousado, "toques", [])
+    ouve = m4m5.OuvePousado()
+    ouve.fazer(Passo("pousado.som.toca", valores={"sinal": "tom"}, por_s=3600))
+    assert tocou == [(m4m5.TRECHO_DO_SOM_S, p) for p in placas]
+    assert [(x.em, x.valor) for x in ouve.ler("pousado.som.nivel", 2, 0.0)] == [(2, f"{placas[1]}.monitor")]
+    ouve.desmontar()
+    assert (ouve.ouvidos, ouve.toques) == ({}, [])
+
+
+def test_m4m5_o_trecho_se_repete_ate_o_fim(tmp_path, monkeypatch):
+    monkeypatch.setattr(m4m5.som, "argv_do_toque", lambda *_: ["sh", "-c", f"head -c 40 > {tmp_path}/saiu"])
+    trecho = som.np.full((4, 2), 0.5)
+    toque = m4m5.ToqueEmVolta(trecho, "x", 5)
+    toque.filho.wait(5)
+    toque.parar()
+    assert (tmp_path / "saiu").read_bytes() == (som.em_16_bits(trecho).tobytes() * 3)[:40]
+
+
 def test_m4m5_o_que_fica_e_a_mediana_da_saida(monkeypatch):
     olho = SimpleNamespace(controles={2: SimpleNamespace(sente={"luz.barra": "#0"})},
                            ler=lambda c, em, t: [SimpleNamespace(valor=9, instante=t + t / 100)])

@@ -1651,6 +1651,41 @@
    "de": " and \"hefesto\" not in jogo.nome_do_no(no.name, raiz.parent).lower()",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o nível pousado só monta o que o roteiro usa",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        if self.cenario.nivel == \"pousado\":\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "as saídas contadas são as do Hefesto quando elas existem",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "    return sorted(n for n in todas if n.startswith(\"hefesto_som_\")) or sorted(todas)",
+   "para": "    return sorted(todas)",
+   "antigos": []
+  },
+  {
+   "o_que": "o som pousado toca em todos os controles",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "quais = [passo.em] if passo.em else range(1, len(saidas) + 1)",
+   "para": "quais = [passo.em or 1]",
+   "antigos": []
+  },
+  {
+   "o_que": "a leitura pousada é a do controle pedido",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "if o.blocos and em in (None, n)]",
+   "para": "if o.blocos]",
+   "antigos": []
+  },
+  {
+   "o_que": "o trecho se repete em vez de gerar a hora inteira",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "            while time.monotonic() < self.ate:\n                self.filho",
+   "para": "            if time.monotonic() < self.ate:\n                self.filho",
+   "antigos": []
   }
  ],
  "teto_de_letras": {

@@ -150,7 +150,13 @@ class Ensaio:
         return self.juizos
 
     def _montar(self, montadas: list[Any]) -> None:
-        pecas: list[Any] = [*self.pecas.observadores, *self.pecas.estimulos]
+        do_roteiro = {passo.faz for passo in self.cenario.roteiro if isinstance(passo, Passo)}
+        canais = {passo.canal for passo in self.cenario.roteiro if isinstance(passo, Espera)}
+        observadores, estimulos = self.pecas.observadores, self.pecas.estimulos
+        if self.cenario.nivel == "pousado":
+            observadores = [x for x in observadores if canais & x.canais]
+            estimulos = [x for x in estimulos if do_roteiro & x.gestos]
+        pecas: list[Any] = [*observadores, *estimulos]
         for peca in pecas:
             montadas.append(peca)
             try:
