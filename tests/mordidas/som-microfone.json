@@ -431,8 +431,8 @@
   {
    "o_que": "o gesto da tela corre fora do fio da janela",
    "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
-   "de": "    return fios.soltar(nome or \"na-fila\", correr)\n",
-   "para": "    correr()\n    return threading.current_thread()\n",
+   "de": "    return fios.soltar(nome or \"na-fila\", _entrar_na_fila(filas), trabalho)\n",
+   "para": "    _entrar_na_fila(filas)(trabalho)\n    return threading.current_thread()\n",
    "antigos": []
   }
  ],
