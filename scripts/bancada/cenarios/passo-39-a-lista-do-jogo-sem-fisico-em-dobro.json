@@ -33,7 +33,7 @@
   {"faz": "mesa.guarda"},
   {"faz": "jogo.abre", "valores": {"le": "sdl", "ate_s": 40}},
   {"canal": "jogo.le", "igual": 4, "ate_s": 20},
-  {"canal": "computador.fisicos_no_jogo", "igual": 0, "ate_s": 5},
+  {"canal": "computador.fisicos_no_jogo", "minimo": 1, "ausente": true, "ate_s": 5},
   {"faz": "controle.botao", "em": 1, "valores": {"botao": "cross"}, "por_s": 0.3},
   {"canal": "jogo.botao", "em": 1, "igual": "cross", "ate_s": 5},
   {"faz": "controle.botao", "em": 2, "valores": {"botao": "cross"}, "por_s": 0.3},
@@ -46,10 +46,10 @@
   {"faz": "mesa.guarda", "por_s": 60},
   {"canal": "jogo.le", "maximo": 3, "ausente": true, "ate_s": 1},
   {"canal": "jogo.le", "minimo": 5, "ausente": true, "ate_s": 1},
+  {"canal": "luz.barra", "igual": "#000000", "ausente": true, "ate_s": 1},
   {"faz": "controle.botao", "em": 4, "valores": {"botao": "circle"}, "por_s": 0.3},
   {"canal": "jogo.botao", "em": 4, "igual": "circle", "ate_s": 5},
   {"canal": "computador.mesmas_luzes", "igual": 4, "ate_s": 5},
-  {"canal": "computador.fisicos_no_jogo", "igual": 0, "ate_s": 2},
-  {"canal": "luz.barra", "igual": "#000000", "ausente": true, "ate_s": 1}
+  {"canal": "computador.fisicos_no_jogo", "igual": 0, "ate_s": 2}
  ]
 }

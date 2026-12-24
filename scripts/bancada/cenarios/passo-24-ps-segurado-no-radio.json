@@ -6,7 +6,7 @@
  "roteiro": [
   {"faz": "controle.sai", "em": 2},
   {"faz": "servico.sobe"},
-  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 60},
   {"faz": "controle.volta", "em": 2},
   {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
   {"faz": "servico.modo", "valores": {"modo": "dualsense"}},

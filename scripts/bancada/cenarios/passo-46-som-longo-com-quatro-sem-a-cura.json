@@ -1,0 +1,24 @@
+{
+ "id": "passo-46-som-longo-com-quatro-sem-a-cura",
+ "prova": ["audio.alto_falante.rota"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "radio"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "reproduz": "OS-SILENCIOS-REPOSTOS-DO-RADIO-TEM-TETO-ZERO-COM-SOM-TOCANDO-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"ficha": "som-saida", "o_que": "com som tocando o rádio não repõe silêncio: a reposição nunca passa da folga vista"}},
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py", "de": "calados, self._som_calado = self._som_calado, 0", "para": "calados, self._som_calado = max(1, self._som_calado), 0"}},
+  {"faz": "servico.reinicia"},
+  {"canal": "unidade.vidas", "minimo": 2, "ate_s": 20},
+  {"canal": "unidade.controles", "igual": 4, "ate_s": 40},
+  {"canal": "som.lugares", "igual": [0, 1, 2, 3, 4, 9], "ate_s": 40},
+  {"canal": "servidor_de_som.vidas", "igual": 1},
+  {"faz": "som.escolhe", "em": 1},
+  {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 12},
+  {"faz": "som.toca", "em": 1, "valores": {"sinal": "tom", "s": 4}},
+  {"canal": "som.nivel", "em": 1, "minimo": -10, "ate_s": 12},
+  {"faz": "som.cala"},
+  {"faz": "som.toca", "em": 1, "valores": {"sinal": "musica", "s": 14}},
+  {"canal": "som.nivel", "em": 1, "minimo": -20, "ate_s": 24},
+  {"canal": "som.corte_ms", "em": 1, "maximo": 0, "ate_s": 5, "morde": true}
+ ]
+}

@@ -49,10 +49,10 @@
   {"canal": "ipc.controles", "igual": 4, "ate_s": 30},
   {"canal": "luz.jogador", "em": 2, "igual": 2, "ate_s": 15},
   {"canal": "luz.barra", "em": 2, "igual": "#00ff00", "ate_s": 15},
+  {"canal": "luz.barra", "igual": "#000000", "ausente": true, "ate_s": 1},
   {"canal": "mesa.numeros", "igual": [1, 2, 3, 4], "ate_s": 10},
   {"faz": "mesa.guarda", "por_s": 4},
   {"faz": "controle.botao", "em": 2, "valores": {"botao": "triangle"}, "por_s": 0.3},
-  {"canal": "jogo.botao", "em": 2, "igual": "triangle", "ate_s": 5},
-  {"canal": "luz.barra", "igual": "#000000", "ausente": true, "ate_s": 1}
+  {"canal": "jogo.botao", "em": 2, "igual": "triangle", "ate_s": 5}
  ]
 }

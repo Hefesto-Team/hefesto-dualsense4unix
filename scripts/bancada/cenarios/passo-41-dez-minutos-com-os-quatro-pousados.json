@@ -3,6 +3,7 @@
  "prova": ["roteiro-41"],
  "nivel": "pousado",
  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "cabo"}, {"lugar": 3, "transporte": "radio"}, {"lugar": 4, "transporte": "radio"}],
+ "porque": "quem coordena roda o install antes e lê no recibo o número e a luz de cada controle, e no diário os dez minutos sem erro: o canal do diário só existe na máquina virtual",
  "roteiro": [
   {"canal": "computador.fisicos", "igual": 4, "ate_s": 10},
   {"faz": "mesa.guarda", "por_s": 600},

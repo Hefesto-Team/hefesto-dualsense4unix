@@ -16,6 +16,6 @@
   {"faz": "controle.sai", "em": 2},
   {"faz": "voz.sai_do_radio", "em": 2},
   {"faz": "controle.volta", "em": 2, "valores": {"transporte": "cabo"}},
-  {"canal": "unidade.diario", "igual": "bt_mic_canal_do_cabo_no_ar", "ate_s": 25, "morde": true}
+  {"canal": "unidade.diario", "igual": "bt_mic_canal_do_cabo_no_ar", "ate_s": 15, "morde": true}
  ]
 }

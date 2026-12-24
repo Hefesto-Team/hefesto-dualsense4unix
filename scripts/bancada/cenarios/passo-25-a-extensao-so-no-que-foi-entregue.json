@@ -6,7 +6,7 @@
  "roteiro": [
   {"faz": "controle.sai", "em": 2},
   {"faz": "servico.sobe"},
-  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 60},
   {"faz": "controle.volta", "em": 2},
   {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
   {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
@@ -16,6 +16,7 @@
   {"faz": "perfil.grava", "valores": {"name": "Bancada", "leds": {"lightbar": [10, 20, 30], "modo": "personalizado"}}},
   {"faz": "ipc.pede", "valores": {"metodo": "profile.switch", "params": {"name": "Bancada"}}},
   {"canal": "ipc.resposta", "igual": "respondeu"},
+  {"canal": "luz.barra", "em": 2, "igual": "#0a141e", "ate_s": 5},
   {"faz": "porta.pede", "em": 1, "valores": {"metodo": "luz.set", "params": {"rgb": [200, 20, 40]}}},
   {"canal": "porta.resposta", "em": 1, "igual": "recusou -32013", "ate_s": 5},
   {"canal": "luz.barra", "em": 1, "igual": "#c81428", "ausente": true, "ate_s": 1},

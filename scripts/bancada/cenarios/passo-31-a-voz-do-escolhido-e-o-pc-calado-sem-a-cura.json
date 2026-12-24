@@ -1,6 +1,6 @@
 {
  "id": "passo-31-a-voz-do-escolhido-e-o-pc-calado-sem-a-cura",
- "prova": ["roteiro-31", "audio.microfone.volume", "ipc.mic.canal.set", "evento.microfone.nivel"],
+ "prova": ["roteiro-31", "ipc.mic.canal.set"],
  "nivel": "kernel",
  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
  "reproduz": "o serviço diz que escolheu o microfone sem escolher",
