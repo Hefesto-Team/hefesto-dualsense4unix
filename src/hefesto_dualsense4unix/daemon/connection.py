@@ -625,13 +625,14 @@ async def restore_last_profile(daemon: DaemonProtocol) -> None:
         from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 
         store = getattr(daemon, "store", None)
-        if o_freestyle_manda(store) and not o_perfil_de_fora_do_jogo():
+        if o_freestyle_manda(store) and not await asyncio.to_thread(o_perfil_de_fora_do_jogo):
             logger.warning("freestyle_ligado_sem_o_perfil", acao="desligado")
             ligar_o_freestyle(store, False)
         appid_em_cena = getattr(daemon, "appid_em_cena", None)
         if not isinstance(appid_em_cena, int) or isinstance(appid_em_cena, bool):
             appid_em_cena = None
-        name = _o_nome_que_o_boot_restaura(store, appid_em_cena=appid_em_cena)
+        name = await asyncio.to_thread(
+            _o_nome_que_o_boot_restaura, store, appid_em_cena=appid_em_cena)
         if not name:
             logger.info("boot_sem_escolha")
             await devolver_os_gatilhos_do_computador(daemon)

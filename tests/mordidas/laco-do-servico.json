@@ -567,6 +567,20 @@
    "de": "    if not correr_fora_do_laco(fio.start):\n        fio.start()\n",
    "para": "    fio.start()\n",
    "antigos": []
+  },
+  {
+   "o_que": "os perfis se leem no laço quando o serviço parte",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "        name = await asyncio.to_thread(\n            _o_nome_que_o_boot_restaura, store, appid_em_cena=appid_em_cena)\n",
+   "para": "        name = _o_nome_que_o_boot_restaura(store, appid_em_cena=appid_em_cena)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o perfil do estilo livre se procura no laço quando o serviço parte",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "not await asyncio.to_thread(o_perfil_de_fora_do_jogo)",
+   "para": "not o_perfil_de_fora_do_jogo()",
+   "antigos": []
   }
  ],
  "nao_mordem": [

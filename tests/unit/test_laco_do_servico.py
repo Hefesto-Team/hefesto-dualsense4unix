@@ -3742,6 +3742,23 @@ async def test_dois_clientes_a_50_por_segundo_nao_param_o_laco_nem_multiplicam_a
         )
 
 
+async def test_a_partida_le_os_perfis_fora_do_laco(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.daemon import connection
+    from hefesto_dualsense4unix.profiles import manager
+
+    no_laco: list[bool] = []
+
+    def _ler(*_a: Any, **_k: Any) -> None:
+        no_laco.append(escrita_inteira.no_fio_do_laco())
+
+    monkeypatch.setattr(manager, "o_freestyle_manda", lambda _s: True)
+    monkeypatch.setattr(manager, "ligar_o_freestyle", lambda *_: None)
+    monkeypatch.setattr(loader, "o_perfil_de_fora_do_jogo", _ler)
+    monkeypatch.setattr(connection, "_o_nome_que_o_boot_restaura", _ler)
+    await connection.restore_last_profile(SimpleNamespace(store=None))  # type: ignore[arg-type]
+    assert no_laco == [False, False]
+
+
 async def test_o_estado_guardado_traz_o_que_a_leitura_achou(
     tmp_path: Path, portas: SimpleNamespace
 ) -> None:
