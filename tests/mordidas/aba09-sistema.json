@@ -121,7 +121,7 @@
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 100000,
-    "porque": "os seis antigos somavam 104 154 letras em 127 testes, que cobrem três coisas da mesma aba: os botões e o painel, as correções do sistema e a pergunta da atualização, mais o roteiro na tela de 11 mil letras; juntos, sem os recados dos assert e sem os imports repetidos, ficam em 99951; descer ao teto comum pede tirar teste que nenhum outro morde no lugar"
+    "valor": 100500,
+    "porque": "os seis antigos somavam 104 154 letras em 127 testes, que cobrem três coisas da mesma aba: os botões e o painel, as correções do sistema e a pergunta da atualização, mais o roteiro na tela de 11 mil letras; juntos, sem os recados dos assert e sem os imports repetidos, ficam em 99951; descer ao teto comum pede tirar teste que nenhum outro morde no lugar; em 24/12 o teste que deixou de ler o systemd de quem roda subiu o teto em 500"
   }
 }

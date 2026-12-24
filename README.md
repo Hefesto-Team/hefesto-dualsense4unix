@@ -113,7 +113,7 @@ Feito por [Vitória Maria](https://github.com/vitoriamariadb), [André Farias](h
 
 ## <img src="docs/usage/assets/glifos/dpad_right.svg" height="26" alt="">Quem abriu o caminho
 
-Outras pessoas fizeram antes a parte mais difícil e publicaram. **Obrigado.** Cada selo leva ao trabalho.
+Outras pessoas fizeram antes a parte mais difícil e publicaram. Obrigado. Cada selo leva ao trabalho.
 
 ### <img src="docs/usage/assets/glifos/haptica.svg" height="22" alt="">O som, o microfone e a vibração pelo Bluetooth
 
