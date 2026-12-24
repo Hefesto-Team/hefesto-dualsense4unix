@@ -5,6 +5,7 @@ from typing import Any
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from hefesto_dualsense4unix.cli.chamada_ao_servico import console_do_erro
@@ -53,12 +54,14 @@ def _os_controles(data: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _o_controle_em_dados(controle: dict[str, Any], posicao: int) -> dict[str, Any]:
     from hefesto_dualsense4unix.cli.cmd_controller import _numero_exibido
+    from hefesto_dualsense4unix.utils.nome_do_controle import SEM_NOME, como_se_chama
 
-    nome = controle.get("nome_declarado") or controle.get("modelo")
+    nome = como_se_chama(controle.get("uniq"),
+                         controle.get("nome_declarado") or controle.get("modelo"))
     transporte = controle.get("transport")
     return {
         "numero": _numero_exibido(controle) if "index" in controle else posicao,
-        "nome": nome if isinstance(nome, str) and nome.strip() else None,
+        "nome": nome if nome != SEM_NOME else None,
         "transporte": str(transporte).upper() if transporte else None,
         "bateria": controle.get("battery_pct"),
         "estado_da_bateria": controle.get("battery_state"),
@@ -70,7 +73,7 @@ def _os_dados_dos_controles(data: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _o_rotulo(dados: dict[str, Any]) -> str:
-    nome = f" ({dados['nome']})" if dados["nome"] else ""
+    nome = f" ({escape(dados['nome'])})" if dados["nome"] else ""
     return f"Controle {dados['numero']}{nome}"
 
 

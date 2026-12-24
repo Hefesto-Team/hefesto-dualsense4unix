@@ -24,9 +24,16 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
 )
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.interface import dados_do_mapa as _dados_do_mapa
-from hefesto_dualsense4unix.interface.monta import dono_na_linha, nome_sem_dono
+from hefesto_dualsense4unix.interface.monta import dono_na_linha
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.maquina import RESPOSTA_NAO_SEI, TIPOS_DE_RADIO
+from hefesto_dualsense4unix.utils.nome_do_controle import (
+    ALIAS_QUE_E_ENDERECO,
+    e_nome_do_usuario,
+    nome_dado,
+    nome_sem_dono,
+)
+from hefesto_dualsense4unix.utils.nome_do_controle import SEM_NOME as CONTROLE_SEM_NOME
 
 from . import (
     TODOS_OS_LUGARES,
@@ -505,7 +512,7 @@ def _o_movimento_da_central(cena: dict[str, Any] | None) -> Any:
     return dicas_da_conexao.Movimento(
         controle=str(ap["id"]),
         jogador=jogador if isinstance(jogador, int) and not isinstance(jogador, bool) else None,
-        nome_do_controle=str(ap.get("cor_nome") or ""),
+        nome_do_controle=nome_na_conexoes(ap),
         de_id=str(de["id"]), de_nome=_titulo_do_lugar(de),
         para_id=str(para["id"]), para_nome=_titulo_do_lugar(para),
         controles_no_de=sum(1 for a in aparelhos
@@ -2527,7 +2534,6 @@ def _ic(nome: str, classe: str = "") -> str:
 
 
 PEDINDO_PARA_PAREAR = "Pedindo para parear"
-CONTROLE_SEM_NOME = "Controle"
 
 
 def icone_da_dica(nome: str) -> str:
@@ -2565,7 +2571,7 @@ def nome_na_conexoes(ap: dict[str, Any]) -> str:
     nome = str(ap.get("nome") or "")
     if ap.get("tipo") != "controle":
         return nome or str(ap.get("rotulo") or "")
-    return nome or str(ap.get("cor_nome") or "") or CONTROLE_SEM_NOME
+    return nome or nome_sem_dono(ap.get("cor_nome"))
 
 
 def como_se_chama(ap: dict[str, Any]) -> str:
@@ -2899,7 +2905,7 @@ def html_da_linha(ap: dict[str, Any], cena: dict[str, Any], com_hz: bool = False
         abre = (f'<div class="linha{estado}" data-id="{aid}" '
                 f'data-alvo="{aid}" aria-label="{le}"{dica}>')
     desenho = _desenho_de(ap)
-    sem_nome = (str(ap.get("cor_nome") or "") or CONTROLE_SEM_NOME) if controle else rotulo
+    sem_nome = nome_sem_dono(ap.get("cor_nome")) if controle else rotulo
     campo = ('<span class="quem">'
              f'<input class="nome" value="{_x(nome)}" placeholder="{_x(sem_nome)}" '
              'aria-label="Nome deste aparelho" title="Clique para renomear; arraste para mover" '
@@ -4558,13 +4564,10 @@ def _quem_pede_para_parear(central: dict[str, Any], lugares: list[dict[str, Any]
         lugar = nome_do_jogador.mac(x.get("adaptador"))
         if not aparelho or lugar not in ids:
             continue
-        alias = str(x.get("nome") or "").strip()
-        dado = nomes.get(aparelho) or (
-            nome_do_jogador.nome_dado(alias)
-            if alias and not nome_do_jogador.e_nome_de_fabrica(alias)
-            and not nome_do_jogador.ALIAS_QUE_E_ENDERECO.fullmatch(alias) else "")
+        alias = nome_dado(x.get("nome"))
+        dado = nomes.get(aparelho) or (alias if e_nome_do_usuario(alias) else "")
         saida.append({"aparelho": aparelho, "lugar": lugar,
-                      "nome": dado or _cor_declarada_de(aparelho) or CONTROLE_SEM_NOME})
+                      "nome": dado or nome_sem_dono(_cor_declarada_de(aparelho))})
     return saida
 
 
@@ -4683,7 +4686,7 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
             junto = "colado em outro rádio"
         lugares.append({
             "id": end, "lugar": lugar,
-            "nome": nome_do_jogador.nome_dado(nome_dado_ao_adaptador(maquina, end)),
+            "nome": nome_dado(nome_dado_ao_adaptador(maquina, end)),
             "entrada": entrada or (DENTRO_DA_MAQUINA if bz is not None else ""),
             "sabido": bz is not None and maquina is not None,
             "no_bluez": bz is not None,
@@ -5042,11 +5045,11 @@ def _os_que_nao_viraram_controle(diario: dict[str, Any] | None, enderecos: list[
 
 def _a_cara_do_controle(eu: dict[str, Any]) -> dict[str, Any]:
     cor = _hex_do_plastico(str(eu.get("cor") or ""))
-    nome_da_cor = str(eu.get("nome") or "")
+    nome_da_cor = nome_sem_dono(eu.get("nome"))
     return {
         "jogador": eu.get("jogador"),
         "cor": cor if cor.startswith("#") else "",
-        "cor_nome": "" if nome_da_cor in ("", _cor_desconhecida()) else nome_da_cor,
+        "cor_nome": "" if nome_da_cor == CONTROLE_SEM_NOME else nome_da_cor,
     }
 
 
@@ -5069,11 +5072,10 @@ def _os_desligados(aparelhos_bz: tuple[Any, ...], endereco_do_caminho: dict[str,
             continue
         vistos.add((h, lugar))
         alias = str(a.nome or "")
-        alias = "" if nome_do_jogador.ALIAS_QUE_E_ENDERECO.fullmatch(alias) else alias
+        alias = "" if ALIAS_QUE_E_ENDERECO.fullmatch(alias) else alias
         if em_fundo.e_controle_do_bluez(a):
             tipo, nome = "controle", nomes.get(nome_do_jogador.mac(a.endereco), "")
-            rotulo = (alias if alias and not nome_do_jogador.e_nome_de_fabrica(alias)
-                      else "DualSense")
+            rotulo = "DualSense"
         else:
             tipo = _tipo_que_o_usuario_disse(a.endereco) or _tipo_do_aparelho(
                 str(getattr(a, "icone", "") or ""), a.classe, getattr(a, "aparencia", None))
@@ -5081,6 +5083,8 @@ def _os_desligados(aparelhos_bz: tuple[Any, ...], endereco_do_caminho: dict[str,
         no_cabo = tipo == "controle" and h in no_usb
         cara = _a_cara_do_controle(next(
             (m for u, m in (da_mesa or {}).items() if _so_hex(u) == h), {})) if no_cabo else {}
+        if tipo == "controle" and not cara.get("cor_nome"):
+            cara["cor_nome"] = _cor_declarada_de(a.endereco)
         if cara.get("jogador") and rotulo == "DualSense":
             rotulo = f"Player {cara['jogador']}"
         fora.append({
@@ -5205,7 +5209,8 @@ def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, 
                                        m.get("aparencia")))
         fora.append({"id": str(m.get("aparelho")), "tipo": tipo,
                      "lugar": nome_do_jogador.mac(m.get("destino")),
-                     "nome": str(m.get("nome") or ""),
+                     "nome": ((tipo == "controle" and alias.get(quem.upper()))
+                              or str(m.get("nome") or "")),
                      "modalias": str(m.get("modalias") or ""),
                      **_a_cara_do_controle(eu),
                      "rotulo": f"Player {eu['jogador']}" if eu.get("jogador") else "",
@@ -5274,7 +5279,8 @@ def _perto(aparelhos_bz: tuple[Any, ...], adaptadores_bz: tuple[Any, ...],
                                       dado or getattr(a, "nome", ""), getattr(a, "uuids", ()))
         vistos[(onde, nome_do_jogador.mac(a.endereco))] = {
             "id": nome_do_jogador.mac(a.endereco), "adaptador": onde,
-            "nome": dado or ("DualSense" if tipo == "controle" else SEM_NOME
+            "nome": dado or (nome_sem_dono(_cor_declarada_de(a.endereco)) if tipo == "controle"
+                             else SEM_NOME
                              if desenho == "outro" else desenho_do_achado({"desenho": desenho})[1]),
             "tipo": tipo, "desenho": desenho, "forca": a.rssi, "conhecido": bool(a.pareado),
         }
@@ -5440,6 +5446,9 @@ def _gravar_o_nome(endereco: str, nome: str) -> Any:
     return feito
 
 
+NADA_A_GRAVAR = {"nada_a_gravar": True}
+
+
 def _so_o_foco(o: dict[str, Any]) -> bool:
     return str(o.get("evento") or "") == "click"
 
@@ -5449,9 +5458,9 @@ def adaptador_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, An
     if _so_o_foco(o):
         return {"armou": True}
     lug = _lugar_na_tela(o)
-    novo = nome_do_jogador.nome_dado(str(o.get("valor") or ""))
+    novo = nome_dado(str(o.get("valor") or ""))
     if novo == str(lug.get("nome") or ""):
-        return None
+        return dict(NADA_A_GRAVAR)
     feito = _gravar_o_nome(str(lug["id"]), novo)
     if not getattr(feito, "gravou", False):
         raise RuntimeError("o nome não foi gravado")
@@ -5476,35 +5485,43 @@ def _dar_o_nome_ao_controle(endereco: str, nome: str) -> None:
     perfil._com_o_src()
     from hefesto_dualsense4unix.utils.maquina import gravar_o_nome_do_controle
 
-    if not nome:
-        try:
-            espelho = _alias_do_aparelho(endereco, "")
-        except Exception:
-            espelho = None
-        if espelho is not None and not getattr(espelho, "feita", False):
-            raise RuntimeError("o Bluetooth do sistema não gravou o nome novo")
     if not gravar_o_nome_do_controle(endereco, nome or None):
         raise RuntimeError("o nome não foi gravado")
     em_fundo.esquecer("maquina")
     _reler_a_declaracao()
-    if nome:
-        with contextlib.suppress(Exception):
-            _alias_do_aparelho(endereco, nome)
+    with contextlib.suppress(Exception):
+        _alias_do_aparelho(endereco, nome)
+
+
+def _o_controle_do_endereco(alvo: str) -> dict[str, Any] | None:
+    from hefesto_dualsense4unix.utils.maquina import chave_do_controle
+
+    chave = chave_do_controle(alvo)
+    if chave is None:
+        return None
+    bluez = em_fundo.em_fundo("bluez", em_fundo.ler_o_bluez, 3.0)
+    do_bluez = any(_so_hex(a.endereco) == chave and em_fundo.e_controle_do_bluez(a)
+                   for a in (bluez[1] if bluez else ()))
+    if not do_bluez and chave not in getattr(_declaracao(), "controles", {}):
+        return None
+    return {"id": alvo, "tipo": "controle",
+            "nome": nome_do_jogador.nomes_dos_donos().get(nome_do_jogador.mac(alvo), "")}
 
 
 @gesto("08-conexoes.html", "aparelho-renomear", grava="escrever_propriedade")
 def aparelho_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     if _so_o_foco(o):
         return {"armou": True}
-    ap = _aparelho_na_tela(str(o.get("alvo") or ""))
+    alvo = str(o.get("alvo") or "")
+    ap = next((a for a in _CENA_NA_TELA.get("aparelhos", ()) if a["id"] == alvo), None) \
+        or _o_controle_do_endereco(alvo) or _aparelho_na_tela(alvo)
     novo = str(o.get("valor") or "").strip()
-    if ap.get("tipo") == TIPO_ENTRADA:
-        if novo != str(ap.get("nome") or ""):
-            _declarar_o_acionador(p, {"acionadores": {str(ap["chave"]): {"nome": novo or None}}})
-        return None
     if ap.get("tipo") == "controle":
-        novo = nome_do_jogador.nome_dado(novo)
+        novo = nome_dado(novo)
     if novo == str(ap.get("nome") or ""):
+        return dict(NADA_A_GRAVAR)
+    if ap.get("tipo") == TIPO_ENTRADA:
+        _declarar_o_acionador(p, {"acionadores": {str(ap["chave"]): {"nome": novo or None}}})
         return None
     endereco = norm_mac(str(ap["id"])) or ""
     endereco = ":".join(endereco[i:i + 2] for i in range(0, 12, 2)).upper() \
@@ -6116,22 +6133,23 @@ _SO_O_NUMERO = re.compile(r"\s*p\s*\d+\s*", re.IGNORECASE)
 
 
 @gesto("08-conexoes.html", "dono-renomear", grava="escrever_propriedade")
-def dono_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+def dono_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     uniq = _uniq(o)
     if not uniq:
         raise ValueError("dono-renomear: o clique não disse em qual controle")
-    novo = nome_do_jogador.nome_dado(str(o.get("valor") or ""))
+    novo = nome_dado(str(o.get("valor") or ""))
     mesa = getattr(ctx, "mesa", None) or ()
     eu: dict[str, Any] = next((m for m in mesa if str(m.get("uniq") or "") == uniq), {})
     if _SO_O_NUMERO.fullmatch(novo) or novo == nome_sem_dono(eu.get("nome")):
         novo = ""
     if novo == nome_do_jogador.nomes_dos_donos().get(nome_do_jogador.mac(uniq), ""):
-        return
+        return dict(NADA_A_GRAVAR)
     endereco = _so_hex(uniq)
     if len(endereco) != 12:
         raise RuntimeError(_sem_endereco())
     endereco = ":".join(endereco[i:i + 2] for i in range(0, 12, 2)).upper()
     _dar_o_nome_ao_controle(endereco, novo)
+    return None
 
 
 MAPEAR_DIZ = {

@@ -115,6 +115,7 @@ from hefesto_dualsense4unix.core.led_control import (  # noqa: E402, F401
     player_slot_color,
 )
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac  # noqa: E402
+from hefesto_dualsense4unix.utils.nome_do_controle import nome_sem_dono  # noqa: E402
 
 PADRAO_JOGADOR = {
     n: "".join(str(i + 1) for i, on in enumerate(player_led_pattern(n)) if on)
@@ -174,7 +175,8 @@ def numero_do_jogador(n: Any) -> str:
 
 def dono_na_linha(nomes: dict[str, str], uniq: str, jogador: Any, plastico: str | None = None,
                   *, em_html: bool = False) -> str:
-    nome = nomes.get(str(norm_mac(str(uniq or "")) or "").upper(), "") or nome_sem_dono(plastico)
+    nome = nomes.get(str(norm_mac(str(uniq or "")) or "").upper(), "") or (
+        "" if plastico is None else nome_sem_dono(plastico))
     if nome:
         return html.escape(nome) if em_html else nome
     if isinstance(jogador, int) and not isinstance(jogador, bool):
@@ -908,13 +910,3 @@ def monta(arq: str, titulo_aba: str, miolo: str, css_extra: str = "",
             f"ERRO em {arq}: <div>={abertas} </div>={fechadas} — desbalanceado")
     onde.gravar(f"{arq}.html", doc)
     return abertas
-
-
-def nome_sem_dono(plastico: str | None) -> str:
-    if plastico is None:
-        return ""
-    from hefesto_dualsense4unix.integrations.cor_do_plastico import MODELO_GENERICO
-    from hefesto_dualsense4unix.interface.mesa_viva import COR_DESCONHECIDA
-
-    plastico = str(plastico or "").strip()
-    return plastico if plastico and plastico != COR_DESCONHECIDA else MODELO_GENERICO

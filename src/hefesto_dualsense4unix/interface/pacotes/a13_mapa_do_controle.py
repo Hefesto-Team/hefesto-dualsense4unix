@@ -25,6 +25,7 @@ from . import GESTOS, Contexto, ao_abrir, fios, gesto, perfil, registrar
 from . import a02_controles as a02
 from . import a06_navegacao as a06
 from . import em_fundo as fundo
+from .nome_do_jogador import mesa_com_o_nome
 
 PAGINA = "mapa-do-controle.html"
 
@@ -653,7 +654,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     return {
         "mesa": mesa,
         "blocos": {BLOCO_DOS_CONTROLES: chips_do_controle(
-            ctx.mesa, ativo, pendente=_ha_o_que_guardar(_estado()))},
+            mesa_com_o_nome(ctx.mesa), ativo, pendente=_ha_o_que_guardar(_estado()))},
         "cobertura": {"pintados": len(mesa) + 1, "sem_dono": 0},
         "sem_dono": {},
     }

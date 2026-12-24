@@ -87,6 +87,7 @@ MS_DA_PISCADA = 1500
 
 
 CHAVE_DO_CLIQUE_QUE_SO_ARMOU = "armou"
+CHAVE_DO_NADA_A_GRAVAR = "nada_a_gravar"
 
 def _a_pagina_pedida(pedido: str) -> str:
     pedido = (pedido or "").strip()
@@ -136,7 +137,7 @@ BOOTSTRAP = r"""
     + ':not([type="file"]):not([type="image"])';
   function campo_em_edicao(bloco){
     const f = document.activeElement;
-    return !!(f && f !== bloco && bloco.contains(f) && f.matches(CAMPO_DE_TEXTO));
+    return !!(f && f !== bloco && !f.dataset.hefReposto && bloco.contains(f) && f.matches(CAMPO_DE_TEXTO));
   }
   function chave_da_volta(a){
     const e = a.effect, alvo = e && e.target;
@@ -216,7 +217,7 @@ BOOTSTRAP = r"""
     }
     function sob_o_dedo(el){
       try{
-        if(el === document.activeElement) return true;
+        if(el === document.activeElement) return !el.dataset.hefReposto;
         return !!(el.matches && el.matches(':active'));
       }catch(e){ return false; }
     }
@@ -621,6 +622,7 @@ BOOTSTRAP = r"""
       if(ev.type === 'click'){
         const barra = function(e){ return !!e && e.tagName === 'INPUT' && e.type === 'range'; };
         const lista = function(e){ return !!e && e.tagName === 'SELECT'; };
+        if(alvo.matches(CAMPO_DE_TEXTO)) return;
         if(lista(alvo) || barra(alvo) || lista(ev.target) || barra(ev.target)) return;
       }
       const d = alvo.dataset;
@@ -744,16 +746,21 @@ MEMORIA_DA_ABA = r"""
       });
     }
     var mexeu = false;
+    var alvo = achar(g.foco);
     ['wheel', 'pointerdown', 'keydown'].forEach(function(t){
       document.addEventListener(t, function(){ mexeu = true; repondo = false; },
+                                {capture: true, once: true});
+    });
+    ['pointerdown', 'keydown', 'beforeinput', 'focusout'].forEach(function(t){
+      document.addEventListener(t, function(){ if(alvo) delete alvo.dataset.hefReposto; },
                                 {capture: true, once: true});
     });
     rolar();
     [60, 200, 500, 1000, 1800].forEach(function(ms){
       setTimeout(function(){ if(!mexeu) rolar(); }, ms);
     });
-    var alvo = achar(g.foco);
     if(alvo && alvo.focus && alvo !== document.body){
+      alvo.dataset.hefReposto = '1';
       if(window.__hefFocarSemDica) window.__hefFocarSemDica(alvo);
       else alvo.focus({preventScroll: true});
     }
@@ -2668,7 +2675,8 @@ class Piloto:
                 desta_vez = ("aplicou", "")
                 self.desfechos[f"{pagina}:{nome}"] = desta_vez
                 so_armou = (isinstance(resposta, dict)
-                            and bool(resposta.get(CHAVE_DO_CLIQUE_QUE_SO_ARMOU)))
+                            and bool(resposta.get(CHAVE_DO_CLIQUE_QUE_SO_ARMOU)
+                                     or resposta.get(CHAVE_DO_NADA_A_GRAVAR)))
                 GLib.idle_add(lambda r=resposta: self._deu_certo_dizendo(
                     pagina, nome, alvo, self._o_arranjo_relido(pagina, r)))
             finally:
@@ -2775,6 +2783,9 @@ class Piloto:
     def _deu_certo_dizendo(self, pagina: str, nome: str, uniq: str,
                            resposta: object = None) -> bool:
         frase = ""
+        if isinstance(resposta, dict) and resposta.get(CHAVE_DO_NADA_A_GRAVAR):
+            print(f"[gesto] {pagina} · {nome} → nada a gravar")
+            return False
         if isinstance(resposta, dict):
             bruto = resposta.get("recado")
             if isinstance(bruto, str) and bruto.strip():

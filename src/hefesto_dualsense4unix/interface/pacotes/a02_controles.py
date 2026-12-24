@@ -47,7 +47,6 @@ from hefesto_dualsense4unix.interface.sensores import (
 
 from . import (
     LUGAR_VAZIO,
-    NOME_SEM_LEITURA,
     TRAVESSAO,
     Contexto,
     fios,
@@ -56,6 +55,7 @@ from . import (
     registrar,
 )
 from .camada import PAGINAS_DA_SECAO_DOS_CONTROLES
+from .nome_do_jogador import mesa_com_o_nome, nomes_dos_donos
 
 
 def dedos_do_controle(
@@ -774,8 +774,6 @@ def _o_computador_sem_perfil() -> dict[str, Any]:
 
 
 def nomes_de_quem_joga() -> dict[str, str]:
-    from .nome_do_jogador import nomes_dos_donos
-
     return nomes_dos_donos()
 
 
@@ -967,10 +965,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         _perfil.nome_do_ativo(getattr(ctx, "state", None)).strip() or None)), ABA_DO_MODO)
     da_pagina = _so_se_a_pagina_tiver({
         "plastico-css": folha_do_plastico(ctx.mesa),
-        "fita-peca": [
-            "" if str(m.get("nome") or "") == NOME_SEM_LEITURA else str(m.get("nome") or "")
-            for m in ctx.mesa
-        ],
+        "fita-peca": [m["nome"] for m in mesa_com_o_nome(ctx.mesa)],
         "fita-via": [str(m.get("via") or "") for m in ctx.mesa],
         f"{GESTO_DO_MODO}-automatico": "sim" if modo_da_aba == MODO_AUTOMATICO else "",
         **_monta().campo_da_extensao(GESTO_DO_MODO, ABA_DO_MODO, modo_da_aba),

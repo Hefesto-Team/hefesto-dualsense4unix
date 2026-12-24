@@ -299,11 +299,81 @@
       "de": "        tipo = (\"controle\" if m.get(\"e_controle\")\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None,\n                                       m.get(\"aparencia\")))\n",
       "para": "        tipo = (\"controle\" if m.get(\"e_controle\")\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None))\n",
       "antigos": []
+    },
+    {
+      "o_que": "o clique no campo de texto não manda pedido",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "        if(alvo.matches(CAMPO_DE_TEXTO)) return;\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o campo com o foco reposto na volta à aba recebe o nome",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "        if(el === document.activeElement) return !el.dataset.hefReposto;",
+      "para": "        if(el === document.activeElement) return true;",
+      "antigos": []
+    },
+    {
+      "o_que": "o bloco do campo com o foco reposto se redesenha",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "f !== bloco && !f.dataset.hefReposto && bloco",
+      "para": "f !== bloco && bloco",
+      "antigos": []
+    },
+    {
+      "o_que": "quem digita no campo reposto não perde a letra",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "function(){ if(alvo) delete alvo.dataset.hefReposto; }",
+      "para": "function(){}",
+      "antigos": []
+    },
+    {
+      "o_que": "o pedido que não gravou não sai aplicado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "        if isinstance(resposta, dict) and resposta.get(CHAVE_DO_NADA_A_GRAVAR):",
+      "para": "        if False:",
+      "antigos": []
+    },
+    {
+      "o_que": "o nome se grava pelo endereço com o controle fora da cena",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "        or _o_controle_do_endereco(alvo) or _aparelho_na_tela(alvo)",
+      "para": "        or _aparelho_na_tela(alvo)",
+      "antigos": []
+    },
+    {
+      "o_que": "o nome fica na máquina com o Bluetooth recusando",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "    with contextlib.suppress(Exception):\n        _alias_do_aparelho(endereco, nome)\n",
+      "para": "    _alias_do_aparelho(endereco, nome)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "toda tela diz o nome dado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/nome_do_jogador.py",
+      "de": "    return o_nome_de(nomes_dos_donos(), uniq) or nome_sem_dono(plastico)",
+      "para": "    return nome_sem_dono(plastico)",
+      "antigos": []
+    },
+    {
+      "o_que": "sem nome e sem cor toda tela diz Controle",
+      "arquivo": "src/hefesto_dualsense4unix/utils/nome_do_controle.py",
+      "de": "    return cor if cor not in (\"\", COR_SEM_LEITURA, NOMES_DE_FABRICA[0]) else SEM_NOME",
+      "para": "    return cor or SEM_NOME",
+      "antigos": []
+    },
+    {
+      "o_que": "ninguém lê a cor declarada por fora do leitor único",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_status.py",
+      "de": "    nome = como_se_chama(controle.get(\"uniq\"),",
+      "para": "    nome = str(controle.get(\"nome_declarado\") or \"\") or como_se_chama(controle.get(\"uniq\"),",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 231000,
-    "porque": "24/12/2026: o teto sobe ao piso medido na costura do segundo trem, 230563 letras: o arrasto com a procura ligada, o adaptador vazio que diz o que mostra e a aparência de quem espera ou não conectou; nenhum outro teste cobre esses gestos."
+    "valor": 233748,
+    "porque": "23/12/2026: o teto trava no piso medido, 225 700 letras (2aa600fc59); desde o teto de 212 000, medido em 66f3da1bc8 com 250 testes, entraram 23 testes e nenhum saiu, e o enxugo não achou mais nenhum duplicado: os quatro gêmeos que sobram, cerca de 400 letras, não têm mordida que os cubra. 24/12/2026: o nome do controle num lugar só trouxe 5 testes e 10 mordidas (o mesmo nome em toda tela, um pedido por edição, o foco reposto e a régua do leitor único); subiu 8 048 letras."
   }
 }

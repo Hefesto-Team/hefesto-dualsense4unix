@@ -93,17 +93,7 @@ class Controle:
     via: str
     bateria: int | None
     plastico: str = ""
-    cor_nome: str = ""
-    fabricante: str = "Sony"
     mic_ligado: bool = True
-
-    @property
-    def nome(self) -> str:
-        pedacos = [self.fabricante, f"Player {self.jogador}"]
-        if self.cor_nome:
-            pedacos.append(self.cor_nome)
-        pedacos.append(palavra_do_transporte(self.via))
-        return " • ".join(pedacos)
 
     @property
     def texto_da_bateria(self) -> str:

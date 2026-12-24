@@ -1799,6 +1799,13 @@ def guardar_ordem_dos_adaptadores(enderecos: Sequence[str]) -> list[str]:
     return novas if gravou else []
 
 
+def a_maquina_se_le() -> bool:
+    try:
+        return _o_documento_que_se_pode_mudar() is not None
+    except _DocumentoIlegivelError:
+        return False
+
+
 def nomes_dos_controles(maquina: MaquinaConfig) -> dict[str, str]:
     return {
         chave: declarado.nome

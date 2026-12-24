@@ -428,9 +428,8 @@ def test_quem_oferece_o_exe_no_linux_nao_conta_como_nativo():
 
 
 @pytest.mark.parametrize("jogador", JOGADORES)
-def test_o_nome_gravado_na_maquina_vence_o_do_bluetooth(jogador, monkeypatch):
+def test_o_nome_gravado_na_maquina_vence_o_do_bluetooth(jogador):
     endereco = f"aa:bb:cc:00:00:0{jogador}"
-    monkeypatch.setattr(nj, "_DA_MAQUINA", None)
     assert maquina.gravar_o_nome_do_controle(endereco, "Ana")
     antigo = SimpleNamespace(nome="Antigo", endereco=endereco.upper(), conectado=True,
                              icone="input-gaming", classe=None, modalias="")

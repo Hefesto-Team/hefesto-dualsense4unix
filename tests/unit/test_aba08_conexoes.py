@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import itertools
 import pathlib
 import re
@@ -33,6 +34,7 @@ from hefesto_dualsense4unix.interface import (
     aba08, dados_do_mapa, janela, mesa_viva, onde, pacotes, pagina_do_mapa,
 )
 import time
+from types import SimpleNamespace
 from tests.unit import mesa_do_mockup as mock, radio_de_mentira as rm
 from tests.unit.radio_de_mentira import AZUL, QUARTO, ROXO, SALA, VARANDA, VERDE, VERMELHO
 from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
@@ -1867,6 +1869,169 @@ def test_o_nome_segue_o_controle_e_o_numero_segue_o_daemon(a08_lista, monkeypatc
     azul = next(a for a in cena["aparelhos"] if a["id"] == rm.uniq(AZUL))
     assert a08_lista.nome_na_conexoes(azul) == "White"
     assert "Vermelhinho" in a08_lista.html_dos_moldes(cena)
+
+
+OS_QUATRO_DO_NOME = (("aa:bb:cc:00:00:01", "usb"), ("aa:bb:cc:00:00:02", "bt"),
+                     ("aa:bb:cc:00:00:03", "usb"), ("aa:bb:cc:00:00:04", "bt"))
+
+DIGITAR_O_NOME = r"""(function(){
+  var idas = [], campo = document.querySelector('input.gc-dono');
+  window.webkit = {messageHandlers: {hefesto: {postMessage: function(s){ idas.push(JSON.parse(s)); }}}};
+  campo.focus();
+  campo.click();
+  'Roxao'.split('').forEach(function(letra){
+    campo.value += letra;
+    campo.dispatchEvent(new Event('input', {bubbles: true}));
+    window.__hef.pintar({mesa: {}, colunas: {p1: {dono: 'Velho'}}});
+  });
+  var editado = campo.value;
+  campo.dispatchEvent(new Event('change', {bubbles: true}));
+  idas.forEach(function(o){ window.__hef.voltouDoVoo(o.voo, true); });
+  campo.blur();
+  window.__hef.pintar({mesa: {}, colunas: {p1: {dono: 'Novo'}}});
+  return JSON.stringify({idas: idas.filter(function(o){ return o.gesto === 'dono-renomear'; })
+    .map(function(o){ return [o.evento, o.valor]; }), editado: editado, solto: campo.value});
+})()"""
+
+
+def _a_mesa_do_nome(cor):
+    conectados = [{"uniq": u, "transport": via, "connected": True, "jogador": n, "index": n - 1,
+                   "is_primary": n == 1, "nome_declarado": cor or None}
+                  for n, (u, via) in enumerate(OS_QUATRO_DO_NOME, start=1)]
+    mesa = [{"pref": f"p{n}", "uniq": u, "jogador": n, "cor": "", "nome": cor or "DualSense",
+             "via": via.upper(), "transporte": via}
+            for n, (u, via) in enumerate(OS_QUATRO_DO_NOME, start=1)]
+    return Contexto(state={"controllers": conectados}, mesa=mesa, conectados=conectados)
+
+
+def _o_nome_em_cada_lugar(ctx, uniq):
+    from hefesto_dualsense4unix.cli import cmd_status
+    from hefesto_dualsense4unix.interface import controle_vivo
+    from hefesto_dualsense4unix.interface.pacotes import (
+        a02_controles as a02, a03_gatilhos as a03, a04_iluminacao as a04, a06_navegacao as a06,
+        a09_sistema as a09, a10_perfis as a10, a13_mapa_do_controle as a13, nome_do_jogador,
+    )
+    from hefesto_dualsense4unix.mods.porta import Porta
+
+    n = [u for u, _ in OS_QUATRO_DO_NOME].index(uniq)
+    c, casa = ctx.conectados[n], ctx.mesa[n]
+    limpo = lambda html_: re.sub(r"<[^>]+>", "", html_)  # noqa: E731
+    nomes = nome_do_jogador.nomes_dos_donos()
+    da_porta = Porta._ao_vivo_sem_a_calada(SimpleNamespace(
+        _relogio=lambda: 0.0, _escritas={}, _os_apertados_de=lambda _c: {},
+        _controles_do_ao_vivo=lambda: [{"uniq": uniq, "cor": c["nome_declarado"]}]), "x")
+    return {
+        "controles": a02.campos_da_aba(nomes, uniq, casa, casa["via"])["aba-nome"],
+        "fita": nome_do_jogador.mesa_com_o_nome(ctx.mesa)[n]["nome"],
+        "gatilhos": a03._identidade_viva(ctx, c)[1],
+        "iluminação": a04._nome_da_coluna(ctx, uniq),
+        "navegação": limpo(a06.chips_de_quem_navega(
+            nome_do_jogador.mesa_com_o_nome([casa]))),
+        "conexões": a08_conexoes.nome_na_conexoes(
+            {"tipo": "controle", "nome": nomes.get(nome_do_jogador.mac(uniq), ""),
+             **a08_conexoes._a_cara_do_controle(casa)}),
+        "sistema": a09._nome_do_plastico(c, ctx.mesa),
+        "perfis": a10._mesa_com_rotulo(ctx.mesa)[n]["rotulo"].split(a10.SEPARADOR_EM_TEXTO)[0],
+        "mapa": limpo(a13.pacote(ctx)["blocos"][a13.BLOCO_DOS_CONTROLES]).split(" • ")[n][-len(
+            nomes.get(nome_do_jogador.mac(uniq), "") or c["nome_declarado"] or "Controle"):],
+        "extensões": controle_vivo.vivo_de({"ao_vivo": da_porta}, None).controles[0].nome,
+        "linha de comando": cmd_status._o_controle_em_dados(c, n + 1)["nome"] or "Controle",
+    }
+
+
+@pytest.mark.parametrize(("dado", "cor", "diz"), [
+    ("Lua", "Cosmic Red", "Lua"), ("", "Cosmic Red", "Cosmic Red"), ("", "", "Controle")],
+    ids=["o-nome-dado", "a-cor", "sem-nada"])
+def test_toda_tela_diz_o_mesmo_nome_dos_quatro_controles(a08_lista, monkeypatch, dado, cor, diz):
+    monkeypatch.setattr(em_fundo, "ler_o_bluez", lambda: ((), ()))
+    for n, (uniq, _via) in enumerate(OS_QUATRO_DO_NOME, start=1):
+        assert not dado or utils_maquina.gravar_o_nome_do_controle(uniq, f"{dado} {n}")
+    ctx = _a_mesa_do_nome(cor)
+    for n, (uniq, _via) in enumerate(OS_QUATRO_DO_NOME, start=1):
+        lidos = _o_nome_em_cada_lugar(ctx, uniq)
+        assert lidos == dict.fromkeys(lidos, f"{diz} {n}" if dado else diz)
+
+
+def test_digitar_cinco_letras_manda_um_pedido_so_e_a_linha_nao_se_redesenha():
+    lido = _no_webkit(PAGINA_aprovado, VISTA, [DIGITAR_O_NOME])[0]
+    assert lido == {"idas": [["change", "Roxao"]], "editado": "Roxao", "solto": "Novo"}
+
+
+def test_o_campo_com_o_foco_reposto_na_volta_recebe_o_nome():
+    from hefesto_dualsense4unix.interface.hefesto_vivo import MEMORIA_DA_ABA
+
+    caminho = """(function(){ var e = document.querySelector('input.gc-dono'), c = '';
+      for(; e !== document.body; e = e.parentElement)
+        c = '>' + Array.prototype.indexOf.call(e.parentElement.children, e) + c;
+      return 'body' + c; })()"""
+    volta = MEMORIA_DA_ABA.strip().rstrip(";") % ('{"foco": ' + caminho + "}")
+    ler = """(function(){ var c = document.querySelector('input.gc-dono'), lidos = [];
+      function pintar(nome){ window.__hef.pintar({mesa: {}, colunas: {p1: {dono: nome}}});
+        lidos.push(c.value); }
+      lidos.push(document.activeElement === c);
+      pintar('Lua'); pintar('Sol');
+      document.execCommand('insertText', false, 'x');
+      var digitado = c.value;
+      pintar('Mar');
+      return JSON.stringify({lidos: lidos.slice(0, 3), segura: c.value === digitado && digitado !== 'Sol'}); })()"""
+    lido = _no_webkit(PAGINA_aprovado, VISTA, [volta, ler])[1]
+    assert lido == {"lidos": [True, "Lua", "Sol"], "segura": True}
+    bloco = """(function(){ var caixa = document.querySelector('input.gc-dono').parentElement;
+      caixa.id = 'o-bloco'; window.__hef.pintar({mesa: {}, blocos: {'#o-bloco': '<b>Novo</b>'}});
+      return JSON.stringify({texto: caixa.textContent}); })()"""
+    assert _no_webkit(PAGINA_aprovado, VISTA, [volta, bloco])[1] == {"texto": "Novo"}
+
+
+def _a_tela_diz(resposta, capsys):
+    from hefesto_dualsense4unix.interface.hefesto_vivo import Piloto
+
+    tela = SimpleNamespace(aplicados=[], _js=lambda _s: None)
+    tela._deu_certo = lambda *a: Piloto._deu_certo(tela, *a)
+    Piloto._deu_certo_dizendo(tela, "08-conexoes.html", "aparelho-renomear", "", resposta)
+    return tela.aplicados, "aplicado" in capsys.readouterr().out
+
+
+def test_o_nome_se_grava_pelo_endereco_e_o_que_nao_gravou_nao_sai_aplicado(
+        a08_lista, monkeypatch, capsys):
+    uniq = OS_QUATRO_DO_NOME[1][0]
+    monkeypatch.setattr(em_fundo, "ler_o_bluez", lambda: ((), (SimpleNamespace(
+        endereco=uniq.upper(), nome="", classe=0x2508, conectado=False, icone="", modalias=""),)))
+    monkeypatch.setattr(a08_conexoes, "_alias_do_aparelho", lambda *_a: 1 / 0)
+    pedir = lambda nome: GESTOS[("08-conexoes.html", "aparelho-renomear")](  # noqa: E731
+        None, {"alvo": uniq.upper().replace(":", ""), "valor": nome, "evento": "change"}, None)
+    guardado = lambda: utils_maquina.nomes_dos_controles(  # noqa: E731
+        carregar_maquina()).get(uniq.replace(":", ""))
+    assert _a_tela_diz(pedir("lua"), capsys) == (["08-conexoes.html:aparelho-renomear"], True)
+    assert guardado() == "Lua"
+    assert _a_tela_diz(pedir("Lua"), capsys) == ([], False)
+    pedir("")
+    assert guardado() is None
+    with pytest.raises(ValueError):
+        GESTOS[("08-conexoes.html", "aparelho-renomear")](
+            None, {"alvo": "aa:bb:cc:00:00:77", "valor": "Fone"}, None)
+
+
+def test_ninguem_le_o_nome_do_controle_por_fora_do_leitor_unico():
+    raiz = pathlib.Path(utils_maquina.__file__).parents[1]
+    leitores = {"como_se_chama", "nome_sem_dono"}
+    da_casa = {"utils/nome_do_controle.py", "utils/maquina.py"}
+    da_cor = {"interface/mesa_viva.py", "interface/pacotes/__init__.py"}
+    fora = []
+    for arquivo in sorted(raiz.rglob("*.py")):
+        nome = arquivo.relative_to(raiz).as_posix()
+        if nome in da_casa:
+            continue
+        arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+        dentro = {id(x) for no in ast.walk(arvore) if isinstance(no, ast.Call)
+                  and getattr(no.func, "id", "") in leitores for x in ast.walk(no)}
+        for no in ast.walk(arvore):
+            quem = getattr(no, "attr", "") or getattr(no, "id", "") or getattr(no, "name", "")
+            le_a_cor = (isinstance(no, ast.Call) and getattr(no.func, "attr", "") == "get"
+                        and no.args and getattr(no.args[0], "value", "") == "nome_declarado")
+            if quem == "nomes_dos_controles" or (
+                    le_a_cor and id(no) not in dentro and nome not in da_cor):
+                fora.append(f"{nome}:{no.lineno}")
+    assert fora == []
 
 
 def test_renomear_escreve_o_nome_em_todo_adaptador_que_conhece_o_controle(

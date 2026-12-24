@@ -19,6 +19,7 @@ from .meus_efeitos import (
     criar_efeito,
 )
 from .meus_efeitos import meus_efeitos as _meus_efeitos_da
+from .nome_do_jogador import como_se_chama
 
 SEM_DONO: dict[str, str] = {}
 
@@ -642,14 +643,12 @@ def _numero_da_posicao(pref: str) -> int:
 
 
 def _identidade_viva(ctx: Contexto, c: dict[str, Any]) -> tuple[int, str, str, str]:
-    from . import VIA_DO_TRANSPORTE, identidade_de
+    from . import VIA_DO_TRANSPORTE
 
     casa = _casa_na_mesa(ctx, str(c.get("uniq") or ""))
     via = str(casa.get("via")
               or VIA_DO_TRANSPORTE.get(str(c.get("transport") or "").lower(), ""))
-    nome = identidade_de(c, ctx.mesa)
-    if nome in ("—", via):
-        nome = ""
+    nome = como_se_chama(c.get("uniq"), c.get("nome_declarado") or casa.get("nome"))
     jogador = casa.get("jogador")
     if not isinstance(jogador, int) or isinstance(jogador, bool):
         jogador = _numero_da_posicao(str(casa.get("pref") or ""))

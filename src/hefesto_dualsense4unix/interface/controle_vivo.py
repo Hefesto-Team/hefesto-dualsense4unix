@@ -8,6 +8,8 @@ import sys
 from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple
 
+from hefesto_dualsense4unix.utils.nome_do_controle import nome_sem_dono
+
 _AQUI = pathlib.Path(__file__).resolve().parent
 if str(_AQUI) not in sys.path:
     sys.path.insert(0, str(_AQUI))
@@ -199,22 +201,18 @@ def _inteiro(valor: Any) -> int | None:
     return valor if isinstance(valor, int) and not isinstance(valor, bool) else None
 
 
-def nome_do_controle(jogador: int | None, cor: str, posicao: int) -> str:
-    return cor.strip() or f"Jogador {jogador if jogador is not None else posicao}"
-
-
 def vivo_de(estado: Mapping[str, Any] | None, escolhido: int | None,
             clima: Sequence[int] = (), mao: str = "") -> Vivo:
     estado = estado or {}
     bruto = estado.get("ao_vivo")
     ao: Mapping[str, Any] = bruto if isinstance(bruto, Mapping) else {}
     controles, apertados = [], []
-    for n, c in enumerate(x for x in ao.get("controles") or () if isinstance(x, Mapping)):
+    for c in (x for x in ao.get("controles") or () if isinstance(x, Mapping)):
         apertados.append(c.get("apertados") or ())
         jogador = _inteiro(c.get("jogador"))
         cor = str(c.get("cor") or "")
         colorway = colorway_do_nome(cor)
-        controles.append(ControleDoVivo(jogador, nome_do_controle(jogador, cor, n + 1), colorway,
+        controles.append(ControleDoVivo(jogador, str(c.get("nome") or "") or nome_sem_dono(cor), colorway,
                                         _cor_de(colorway)))
     if escolhido is None or not 0 <= escolhido < len(controles):
         escolhido = 0 if controles else None

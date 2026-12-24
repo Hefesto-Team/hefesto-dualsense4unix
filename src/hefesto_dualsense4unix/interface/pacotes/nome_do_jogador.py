@@ -1,32 +1,20 @@
 from __future__ import annotations
 
-import re
+from collections.abc import Sequence
 from typing import Any
 
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+from hefesto_dualsense4unix.utils.nome_do_controle import (
+    e_nome_do_usuario,
+    nome_dado,
+    nome_sem_dono,
+    nomes_guardados,
+)
 
-from . import em_fundo, perfil
-
-NOMES_DE_FABRICA = ("DualSense", "Wireless Controller")
-
-ALIAS_QUE_E_ENDERECO = re.compile(r"[0-9A-Fa-f]{2}([-:_][0-9A-Fa-f]{2}){5}")
-
+from . import em_fundo
 
 def mac(valor: object) -> str:
     return str(norm_mac(str(valor or "")) or "").upper()
-
-
-def nome_dado(nome: str) -> str:
-    nome = str(nome or "").strip()
-    return nome[:1].upper() + nome[1:]
-
-
-def e_nome_de_fabrica(nome: str) -> bool:
-    return any(nome.startswith(f) for f in NOMES_DE_FABRICA)
-
-
-def e_nome_do_usuario(nome: str) -> bool:
-    return bool(nome) and not e_nome_de_fabrica(nome) and not ALIAS_QUE_E_ENDERECO.fullmatch(nome)
 
 
 def nomes_por_endereco(aparelhos_bz: tuple[Any, ...]) -> dict[str, str]:
@@ -39,29 +27,9 @@ def nomes_por_endereco(aparelhos_bz: tuple[Any, ...]) -> dict[str, str]:
     return nomes
 
 
-_DA_MAQUINA: tuple[tuple[str, int | None, int | None], dict[str, str]] | None = None
-
-
 def nomes_da_maquina() -> dict[str, str]:
-    global _DA_MAQUINA
     try:
-        perfil._com_o_src()
-        from hefesto_dualsense4unix.utils import maquina
-
-        caminho = maquina.caminho_da_maquina()
-        try:
-            estado = caminho.stat()
-            marca: tuple[str, int | None, int | None] = (
-                str(caminho), estado.st_mtime_ns, estado.st_size)
-        except FileNotFoundError:
-            marca = (str(caminho), None, None)
-        if _DA_MAQUINA is not None and _DA_MAQUINA[0] == marca:
-            return dict(_DA_MAQUINA[1])
-        nomes = {mac(chave): nome_dado(nome)
-                 for chave, nome in maquina.nomes_dos_controles(maquina.carregar_maquina()).items()
-                 if mac(chave) and nome_dado(nome)}
-        _DA_MAQUINA = (marca, nomes)
-        return dict(nomes)
+        return {mac(chave): nome for chave, nome in (nomes_guardados() or {}).items() if mac(chave)}
     except Exception:
         return {}
 
@@ -77,3 +45,13 @@ def nomes_dos_donos() -> dict[str, str]:
 
 def o_nome_de(nomes: dict[str, str], uniq: object) -> str:
     return nomes.get(mac(uniq), "")
+
+
+def como_se_chama(uniq: object, plastico: object = "") -> str:
+    return o_nome_de(nomes_dos_donos(), uniq) or nome_sem_dono(plastico)
+
+
+def mesa_com_o_nome(mesa: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    nomes = nomes_dos_donos()
+    return [{**m, "nome": o_nome_de(nomes, m.get("uniq")) or nome_sem_dono(m.get("nome"))}
+            for m in mesa]

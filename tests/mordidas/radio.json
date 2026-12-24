@@ -450,6 +450,69 @@
    "de": "    _dizer_o_destino(aparelho or \"\", destino)\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o nome guardado que mudou vence o nome do sistema",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "    if guardado_antes is not None and guardado != guardado_antes:\n        return guardado\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o alias que o próprio produto escreveu não vira nome trocado no sistema",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "if o.pareado is True and _alias_de(o) not in vistos_antes[o.caminho]]",
+   "para": "if o.pareado is True]",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome trocado no sistema vale no mesmo pareamento",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "    return dados[com_nome[0].caminho] if com_nome else guardado",
+   "para": "    return guardado",
+   "antigos": []
+  },
+  {
+   "o_que": "apagar o nome devolve o alias de fábrica em todo adaptador",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "                    elif antes and not vale and dados[objeto.caminho] == antes:",
+   "para": "                    elif False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o alias de fábrica sem o Name do BlueZ não vira nome dado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "        if not fabrica and e_nome_de_fabrica(alias):",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "mover lê o nome da máquina antes do alias",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "        nome = self._nome_guardado(objetos[0].endereco) if objetos else \"\"",
+   "para": "        nome = \"\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome dado durante o movimento chega ao adaptador novo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "        nome = self._nome_guardado(movimento.aparelho) or movimento.nome",
+   "para": "        nome = movimento.nome",
+   "antigos": []
+  },
+  {
+   "o_que": "o arquivo de nomes que some não apaga nome nenhum",
+   "arquivo": "src/hefesto_dualsense4unix/utils/nome_do_controle.py",
+   "de": "        return None if lido is not None and lido[1] else {}",
+   "para": "        return {}",
+   "antigos": []
+  },
+  {
+   "o_que": "o arquivo de nomes ilegível não apaga nome nenhum",
+   "arquivo": "src/hefesto_dualsense4unix/utils/nome_do_controle.py",
+   "de": "    if not maquina.a_maquina_se_le():\n        return None\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -459,7 +522,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 455177,
-  "porque": "os 31 antigos somam 446 331 letras e a junção 446 552: os nomes trocados nas colisões custam o resto. 24/12/2026: a escolha do adaptador durante o pareamento trouxe 5 testes e 7 mordidas, e nenhum dos antigos cobria a troca com o pareamento em curso."
+  "valor": 461390,
+  "porque": "os 31 antigos somam 446 331 letras e a junção 446 552: os nomes trocados nas colisões custam o resto. 24/12/2026: a escolha do adaptador durante o pareamento trouxe 5 testes e 7 mordidas, e nenhum dos antigos cobria a troca com o pareamento em curso. 24/12/2026: o nome do controle num lugar só trouxe 7 testes e 9 mordidas; subiu 6 213 letras, sem antigo que cobrisse o nome depois de parear de novo."
  }
 }

@@ -4,6 +4,7 @@ import contextlib
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
+from rich.markup import escape
 from textual import on
 from textual.app import App, ComposeResult
 from textual.binding import Binding, BindingType
@@ -17,6 +18,7 @@ from hefesto_dualsense4unix.cli.ipc_client import IpcClient, IpcError
 from hefesto_dualsense4unix.core.bateria import COR_NO_TERMINAL, faixa_da_bateria
 from hefesto_dualsense4unix.tui.widgets import BatteryMeter, StickPreview, TriggerBar
 from hefesto_dualsense4unix.utils import identidade
+from hefesto_dualsense4unix.utils.nome_do_controle import SEM_NOME, como_se_chama
 
 
 @dataclass
@@ -203,9 +205,9 @@ class MainScreen(Screen[None]):
 
     @staticmethod
     def _grupo_do_controle(c: dict[str, Any]) -> Vertical:
-        nome = c.get("nome_declarado") or c.get("modelo")
+        nome = como_se_chama(c.get("uniq"), c.get("nome_declarado") or c.get("modelo"))
         titulo = f"[bold]Controle {_numero_do_controle(c)}[/]"
-        titulo += f" {nome}" if isinstance(nome, str) and nome.strip() else ""
+        titulo += f" {escape(nome)}" if nome != SEM_NOME else ""
         titulo += f" [dim]{str(c.get('transport') or '?').upper()}[/]"
         return Vertical(
             Label(titulo),

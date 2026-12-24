@@ -6766,6 +6766,151 @@ def test_o_nao_chegou_sem_a_trava_deve_a_meia_chave_e_o_usuario_sai_na_faxina(
     assert mesa.central.tirar_as_meias_chaves() == (), "a mesma chave saiu duas vezes"
 
 
+def _o_nome_na_maquina(aparelho: str) -> str:
+    nomes = maquina.nomes_dos_controles(maquina.carregar_maquina())
+    return nomes.get(rm.uniq(aparelho), "")
+
+
+def _quatro_com_nome(fechar: list[Any]) -> Mesa:
+    mundo = rm.RadioDeMentira()
+    for controle, nome in NOMES_DOS_QUATRO.items():
+        mundo.pareado(SALA, controle, nome=nome)
+        assert maquina.gravar_o_nome_do_controle(controle, nome)
+    mesa = Mesa(mundo)
+    fechar.append(mesa.fechar)
+    mesa.central.cuidar_dos_nomes()
+    return mesa
+
+
+async def _no_laco(controle: str) -> None:
+    assert maquina.gravar_o_mudo_do_microfone(controle, False)
+    assert maquina.gravar_maquina({"controles": {rm.uniq(controle): {"cor": "Cosmic Red"}}})
+
+
+NOMES_DOS_QUATRO = {VERMELHO: "Sala", AZUL: "Quarto", VERDE: "Varanda", ROXO: "Visita"}
+
+
+@pytest.mark.parametrize("gesto", [
+    "pareia-de-novo", "pareia-devagar", "outro-adaptador", "vai-ao-cabo", "reinicia",
+    "grava-o-microfone"])
+def test_o_nome_dado_fica_com_os_quatro_controles(fechar: list[Any], gesto: str) -> None:
+    mesa = _quatro_com_nome(fechar)
+    central, onde = mesa.central, SALA
+    if gesto == "reinicia":
+        for controle in NOMES_DOS_QUATRO:
+            mesa.mundo.parear_por_fora(SALA, controle)
+        outra = Mesa(mesa.mundo)
+        fechar.append(outra.fechar)
+        central = outra.central
+    for controle in NOMES_DOS_QUATRO:
+        if gesto in ("pareia-de-novo", "pareia-devagar"):
+            mesa.mundo.remover_por_fora(SALA, controle)
+            if gesto == "pareia-devagar":
+                central.cuidar_dos_nomes()
+            mesa.mundo.parear_por_fora(SALA, controle)
+        elif gesto == "outro-adaptador":
+            onde = QUARTO
+            mesa.mundo.parear_por_fora(QUARTO, controle)
+        elif gesto == "vai-ao-cabo":
+            mesa.mundo.para_o_cabo(controle)
+        elif gesto == "grava-o-microfone":
+            asyncio.run(_no_laco(controle))
+            assert maquina.gravar_o_mudo_do_microfone(controle, True)
+    central.cuidar_dos_nomes()
+    central.cuidar_dos_nomes()
+    assert {c: _o_nome_na_maquina(c) for c in NOMES_DOS_QUATRO} == NOMES_DOS_QUATRO
+    assert {c: mesa.objeto(onde, c)["Alias"] for c in NOMES_DOS_QUATRO} == NOMES_DOS_QUATRO
+
+
+def test_o_nome_trocado_no_sistema_vale_no_mesmo_pareamento(fechar: list[Any]) -> None:
+    mesa = _quatro_com_nome(fechar)
+    mesa.mundo.parear_por_fora(QUARTO, AZUL)
+    mesa.central.cuidar_dos_nomes()
+    mesa.dono.escrever_propriedade(
+        rm.no_de(SALA, AZUL), bd.APARELHO, "Alias", "s", "Estudo", quem="sistema")
+    mesa.central.cuidar_dos_nomes()
+    assert _o_nome_na_maquina(AZUL) == "Estudo"
+    mesa.dono.escrever_propriedade(
+        rm.no_de(SALA, AZUL), bd.APARELHO, "Alias", "s", "DualSense Wireless Controller",
+        quem="sistema")
+    mesa.central.cuidar_dos_nomes()
+    assert _o_nome_na_maquina(AZUL) == "Estudo", "o Alias de fábrica apagou o nome guardado"
+
+
+def test_dois_nomes_seguidos_ficam_no_segundo(fechar: list[Any]) -> None:
+    mesa = _quatro_com_nome(fechar)
+    for nome in ("Primeiro", "Segundo", "Terceiro"):
+        mesa.dono.escrever_propriedade(
+            rm.no_de(SALA, VERDE), bd.APARELHO, "Alias", "s", f"Antes de {nome}", quem="janela")
+        assert maquina.gravar_o_nome_do_controle(VERDE, nome)
+        mesa.central.cuidar_dos_nomes()
+        assert _o_nome_na_maquina(VERDE) == nome, "o espelho do nome velho venceu o novo"
+    assert mesa.objeto(SALA, VERDE)["Alias"] == "Terceiro"
+
+
+def test_apagar_na_tela_devolve_o_alias_de_fabrica_em_todo_adaptador(fechar: list[Any]) -> None:
+    mesa = _quatro_com_nome(fechar)
+    mesa.mundo.parear_por_fora(QUARTO, ROXO)
+    mesa.central.cuidar_dos_nomes()
+    assert maquina.gravar_o_nome_do_controle(ROXO, None)
+    mesa.central.cuidar_dos_nomes()
+    mesa.central.cuidar_dos_nomes()
+    assert _o_nome_na_maquina(ROXO) == ""
+    for adaptador in (SALA, QUARTO):
+        assert mesa.objeto(adaptador, ROXO)["Alias"] != NOMES_DOS_QUATRO[ROXO], adaptador
+    assert maquina.gravar_o_nome_do_controle(AZUL, None)
+    mesa.mundo.remover_por_fora(SALA, AZUL)
+    mesa.mundo.pareado(QUARTO, AZUL, nome=NOMES_DOS_QUATRO[AZUL])
+    mesa.central.cuidar_dos_nomes()
+    assert _o_nome_na_maquina(AZUL) == "", "o Alias do adaptador novo trouxe de volta o nome apagado"
+
+
+def test_o_documento_que_nao_se_le_nao_apaga_nome_nenhum(fechar: list[Any]) -> None:
+    mesa = _quatro_com_nome(fechar)
+    caminho = maquina.caminho_da_maquina()
+    inteiro = caminho.read_text(encoding="utf-8")
+    for estrago in (lambda: caminho.write_text(inteiro[:-9], encoding="utf-8"), caminho.unlink):
+        estrago()
+        assert mesa.central.cuidar_dos_nomes() is None
+        assert {c: mesa.objeto(SALA, c)["Alias"] for c in NOMES_DOS_QUATRO} == NOMES_DOS_QUATRO
+    caminho.write_text(inteiro, encoding="utf-8")
+    mesa.central.cuidar_dos_nomes()
+    assert {c: _o_nome_na_maquina(c) for c in NOMES_DOS_QUATRO} == NOMES_DOS_QUATRO
+
+
+def test_o_nome_de_fabrica_sem_o_name_do_bluez_nao_vira_nome_dado(fechar: list[Any]) -> None:
+    mundo = rm.RadioDeMentira()
+    mundo.pareado(SALA, VERMELHO, nome="Wireless Controller")
+    del mundo.objeto(SALA, VERMELHO)["Name"]  # type: ignore[index]
+    mesa = Mesa(mundo)
+    fechar.append(mesa.fechar)
+    mesa.central.cuidar_dos_nomes()
+    assert _o_nome_na_maquina(VERMELHO) == ""
+
+
+@pytest.mark.parametrize("quando", ["antes", "durante"])
+def test_o_mover_leva_o_nome_da_maquina_e_nao_o_alias_velho(
+    diario_a16: Path, fechar: list[Any], quando: str,
+) -> None:
+    mundo = rm.RadioDeMentira()
+    mundo.pareado(SALA, VERMELHO, nome="Velho")
+    mesa = Mesa(mundo)
+    fechar.append(mesa.fechar)
+
+    def gravar() -> None:
+        assert maquina.gravar_o_nome_do_controle(VERMELHO, "Novo")
+
+    if quando == "antes":
+        gravar()
+    else:
+        assert maquina.gravar_o_nome_do_controle(VERMELHO, "Velho")
+        mesa.relogio.agendar(1.0, gravar)
+    mesa.relogio.agendar(2.0, lambda: mundo.segurar_ps_create(VERMELHO))
+    movimento = mesa.central.mover(VERMELHO, QUARTO)
+    assert (movimento.estado, movimento.nome) == (cr.CHEGOU, "Novo" if quando == "antes" else "Velho")
+    assert mesa.objeto(QUARTO, VERMELHO)["Alias"] == "Novo"
+
+
 class NomesEmMemoria:
     def ler(self) -> dict[str, str]:
         return {}

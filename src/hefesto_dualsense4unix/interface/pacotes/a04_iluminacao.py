@@ -20,7 +20,7 @@ from hefesto_dualsense4unix.profiles.schema import BASES_SEM_COR_DA_LUZ, TODAS_A
 
 from . import LUGAR_VAZIO, TRAVESSAO, Contexto, perfil, registrar
 from .meus_efeitos import meus_efeitos
-from .nome_do_jogador import nomes_dos_donos, o_nome_de
+from .nome_do_jogador import como_se_chama, nomes_dos_donos, o_nome_de
 
 SEM_DONO: dict[str, str] = {}
 
@@ -984,8 +984,7 @@ def _janela_do_desfecho(ctx: Contexto, uniq: str, rotulo: str = "") -> Any:
 
 
 def _nome_da_coluna(ctx: Contexto, uniq: str) -> str:
-    casa = _da_mesa(ctx, uniq)
-    return str(casa.get("nome") or "")
+    return como_se_chama(uniq, _da_mesa(ctx, uniq).get("nome"))
 
 
 def _textos_do_desfecho(brilho: float | None) -> tuple[str, str]:
@@ -1203,9 +1202,7 @@ def _as_pecas_da_mesa(ctx: Contexto, cru: dict[str, Any]
 
 
 def _quem_e(ctx: Contexto, c: dict[str, Any]) -> str:
-    modelo = str(_da_mesa(ctx, str(c.get("uniq") or "")).get("nome") or "").strip()
-    numero = f"P{_numero(ctx, c)}"
-    return f"{numero} ({modelo})" if modelo else numero
+    return f"P{_numero(ctx, c)} ({_nome_da_coluna(ctx, str(c.get('uniq') or ''))})"
 
 
 def _pct_pedido(o: dict[str, Any]) -> int:

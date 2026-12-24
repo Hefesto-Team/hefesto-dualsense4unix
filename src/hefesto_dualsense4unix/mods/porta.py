@@ -69,6 +69,7 @@ from hefesto_dualsense4unix.profiles.loader import gesto_de_agora
 from hefesto_dualsense4unix.profiles.schema import extensao_do_modo
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.maquina import _CHAVE_DE_LANCADOR
+from hefesto_dualsense4unix.utils.nome_do_controle import como_se_chama
 
 logger = get_logger(__name__)
 
@@ -2659,7 +2660,9 @@ class Porta:
                                  **({"valor": dict(valor)} if valor else {})})
         escritas.sort(key=lambda e: (e["ha_ms"], e["canal"]))
         return {"controles": [{"jogador": _jogador_do_ao_vivo(c.get("jogador")),
-                               "cor": str(c.get("cor") or ""), **self._os_apertados_de(c)}
+                               "cor": str(c.get("cor") or ""),
+                               "nome": como_se_chama(c["uniq"], c.get("cor")),
+                               **self._os_apertados_de(c)}
                               for c in controles], "escritas": escritas}
 
     def ultimo_estado_de(self, mod_id: str) -> dict[str, Any] | None:

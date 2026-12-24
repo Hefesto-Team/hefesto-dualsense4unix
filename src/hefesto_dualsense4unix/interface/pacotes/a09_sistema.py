@@ -33,16 +33,15 @@ from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
 from hefesto_dualsense4unix.utils.marca_do_parar import lembrar_o_parar
 
 from . import (
-    TRAVESSAO,
     Contexto,
     fios,
-    identidade_de,
     jogador_de,
     na_fila,
     perfil,
     poda,
     registrar,
 )
+from .nome_do_jogador import como_se_chama
 from . import confirmacao as _confirmacao
 
 SEM_DONO: dict[str, str] = {}
@@ -349,9 +348,8 @@ SEM_SERIAL_LIDO = "o serial só é lido no cabo"
 
 
 def _nome_do_plastico(c: dict[str, Any], mesa: list[dict[str, Any]]) -> str:
-    nome = str(identidade_de(c, mesa) or "").strip()
-    ultimo_degrau = str(identidade_de({"transport": c.get("transport")}) or "").strip()
-    return "" if nome in (TRAVESSAO, ultimo_degrau) else nome
+    casa = next((m for m in mesa if str(m.get("uniq") or "") == str(c.get("uniq") or "")), {})
+    return como_se_chama(c.get("uniq"), c.get("nome_declarado") or casa.get("nome"))
 
 
 def _linha_de_identidade(c: dict[str, Any], mesa: list[dict[str, Any]]) -> str:

@@ -33,6 +33,7 @@ from . import (
     perfil,
     registrar,
 )
+from .nome_do_jogador import mesa_com_o_nome
 
 SEM_DONO: dict[str, str] = {}
 
@@ -250,7 +251,7 @@ def _plastico(controle: dict[str, Any]) -> str:
 def _mesa_com_rotulo(mesa: list[dict[str, Any]], conectados: Any = ()) -> list[dict[str, Any]]:
     return [{**c, "rotulo": _rotulo_curto(c), "plastico": _plastico(c),
              "entrada": _entrada_viva(conectados, str(c.get("uniq") or ""))}
-            for c in mesa]
+            for c in mesa_com_o_nome(mesa)]
 
 
 SELETOR_DA_LISTA = 'tbody[data-hef="perfis.lista"]'

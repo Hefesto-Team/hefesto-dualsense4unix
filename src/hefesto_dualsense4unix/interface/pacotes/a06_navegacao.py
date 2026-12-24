@@ -19,6 +19,7 @@ from . import (
     perfil,
     registrar,
 )
+from .nome_do_jogador import mesa_com_o_nome
 
 SEM_DONO: dict[str, str] = {}
 SEM_ENDERECO: dict[str, str] = {}
@@ -453,7 +454,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     mesa[f"{PREFIXO_DA_ACAO}ps"] = _o_que_o_ps_faz(p, linhas[f"{PREFIXO_DA_ACAO}ps"])
     blocos = {
         f'[data-bloco="{BLOCO_PARA_QUEM}"]': chips_de_quem_navega(
-            _quem_navega(ctx), _controle_da_janela(ctx)),
+            mesa_com_o_nome(_quem_navega(ctx)), _controle_da_janela(ctx)),
         f'[data-bloco="{BLOCO_DOS_MEUS_PERFIS}"]': _opcoes_dos_meus_perfis(
             ctx, mesa["point-and-click-perfil"]),
         BLOCO_DOS_MOLDES: _opcoes_dos_moldes(mesa["point-and-click-perfil"]),

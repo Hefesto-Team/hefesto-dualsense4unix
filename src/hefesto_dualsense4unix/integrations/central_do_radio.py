@@ -33,6 +33,7 @@ from hefesto_dualsense4unix.integrations.gesto_de_pareamento import (
 )
 from hefesto_dualsense4unix.integrations.gesto_de_reconexao import mascarar, tem_hid_no_kernel
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.nome_do_controle import e_nome_de_fabrica, nomes_guardados
 
 logger = get_logger(__name__)
 
@@ -213,28 +214,12 @@ class GuardaDosNomes(Protocol):
 
 
 class NomesNaMaquina:
-    def __init__(self) -> None:
-        self._lido: tuple[tuple[int, int] | None, dict[str, str]] | None = None
-
     def ler(self) -> Mapping[str, str] | None:
-        from hefesto_dualsense4unix.utils import maquina
-
-        try:
-            estado = maquina.caminho_da_maquina().stat()
-            marca: tuple[int, int] | None = (estado.st_mtime_ns, estado.st_size)
-        except FileNotFoundError:
-            marca = None
-        except OSError:
+        guardados = nomes_guardados()
+        if guardados is None:
             return None
-        if self._lido is not None and self._lido[0] == marca:
-            return dict(self._lido[1])
-        nomes: dict[str, str] = {}
-        for chave, nome in maquina.nomes_dos_controles(maquina.carregar_maquina()).items():
-            endereco = endereco_de(chave)
-            if endereco is not None:
-                nomes[endereco] = nome
-        self._lido = (marca, nomes)
-        return dict(nomes)
+        return {endereco: nome for chave, nome in guardados.items()
+                if (endereco := endereco_de(chave)) is not None}
 
     def gravar(self, aparelho: str, nome: str | None) -> bool:
         from hefesto_dualsense4unix.utils.maquina import gravar_o_nome_do_controle
@@ -405,24 +390,20 @@ def _controles_pelo_endereco(
 def _o_nome_que_vale(
     objetos: Sequence[bluez_dbus.AparelhoDoBluez],
     dados: Mapping[str, str],
-    vistos_antes: Mapping[str, str],
+    vistos_antes: Mapping[str, tuple[str, ...]],
     guardado: str,
-) -> tuple[str, bool]:
+    guardado_antes: str | None,
+) -> str:
+    if guardado_antes is not None and guardado != guardado_antes:
+        return guardado
     conhecidos = [o for o in objetos if o.caminho in vistos_antes]
-    renomeados = [o for o in conhecidos
-                  if dados[o.caminho] and vistos_antes[o.caminho] != _alias_de(o)]
-    if renomeados:
-        renomeados.sort(key=lambda o: o.conectado is not True)
-        return dados[renomeados[0].caminho], False
-    if guardado and any(vistos_antes[o.caminho] == guardado and not dados[o.caminho]
-                        and o.pareado is True for o in conhecidos):
-        return "", True
+    candidatos = [o for o in conhecidos
+                  if o.pareado is True and _alias_de(o) not in vistos_antes[o.caminho]]
     if not guardado and not conhecidos:
-        com_nome = sorted((o for o in objetos if dados[o.caminho]),
-                          key=lambda o: o.conectado is not True)
-        if com_nome:
-            return dados[com_nome[0].caminho], False
-    return guardado, False
+        candidatos = list(objetos)
+    com_nome = sorted((o for o in candidatos if dados[o.caminho]),
+                      key=lambda o: o.conectado is not True)
+    return dados[com_nome[0].caminho] if com_nome else guardado
 
 
 def _alias_de(objeto: bluez_dbus.AparelhoDoBluez) -> str:
@@ -504,7 +485,8 @@ class CentralDoRadio:
         self._esquecer_na_ponte = esquecer_na_ponte or self._esquecer_se_a_ponte_deixa
         self._abrir_janela = abrir_janela or _janela_de_busca
         self._nomes: GuardaDosNomes = nomes if nomes is not None else NomesNaMaquina()
-        self._alias_vistos: dict[str, str] = {}
+        self._alias_vistos: dict[str, tuple[str, ...]] = {}
+        self._guardados_vistos: dict[str, str] = {}
         self._geracao_dos_nomes = 0
         self._sysfs = dict(sysfs or {})
         self._relogio = relogio
@@ -1485,10 +1467,10 @@ class CentralDoRadio:
         modalias = next((o.modalias for o in objetos if o.modalias), "")
         icone = next((o.icone for o in objetos if o.icone), "")
         aparencia = next((o.aparencia for o in objetos if o.aparencia), None)
-        dados = (self._nome_dado(dono, o) for e, o in pares if e != exceto)
-        nome = next((dado for dado in dados if dado), "")
-        if not nome and objetos:
-            nome = self._nome_guardado(objetos[0].endereco)
+        nome = self._nome_guardado(objetos[0].endereco) if objetos else ""
+        if not nome:
+            dados = (self._nome_dado(dono, o) for e, o in pares if e != exceto)
+            nome = next((dado for dado in dados if dado), "")
         return {"classe": classe, "modalias": modalias, "icone": icone,
                 "aparencia": aparencia, "nome": nome}
 
@@ -1499,6 +1481,8 @@ class CentralDoRadio:
             return ""
         fabrica = str(dono.propriedade(objeto.caminho, bluez_dbus.APARELHO, "Name") or "").strip()
         if alias == fabrica or alias.replace("-", ":").lower() == objeto.endereco:
+            return ""
+        if not fabrica and e_nome_de_fabrica(alias):
             return ""
         return alias
 
@@ -1751,12 +1735,13 @@ class CentralDoRadio:
         return feito
 
     def _dar_o_nome(self, dono: bluez_dbus.LeitorDoBluez, movimento: Movimento) -> None:
-        if not movimento.nome:
+        nome = self._nome_guardado(movimento.aparelho) or movimento.nome
+        if not nome:
             return
         no = dono.caminho_do_aparelho(movimento.aparelho, adaptador=movimento.destino)
         if no is None:
             return
-        dono.escrever_propriedade(no, bluez_dbus.APARELHO, "Alias", "s", movimento.nome,
+        dono.escrever_propriedade(no, bluez_dbus.APARELHO, "Alias", "s", nome,
                                   quem=QUEM)
 
 
@@ -2699,8 +2684,8 @@ class CentralDoRadio:
             if sumiu:
                 self._alias_vistos.pop(no, None)
             else:
-                self._alias_vistos[no] = str(
-                    dono.propriedade(no, bluez_dbus.APARELHO, "Alias") or "").strip()
+                self._alias_vistos[no] = (str(
+                    dono.propriedade(no, bluez_dbus.APARELHO, "Alias") or "").strip(),)
             self._geracao_dos_nomes += 1
 
     def cuidar_dos_nomes(self) -> tuple[tuple[str, str], ...] | None:
@@ -2715,38 +2700,41 @@ class CentralDoRadio:
             guardados = self._nomes.ler()
             if aparelhos is None or guardados is None:
                 return None
-            vistos: dict[str, str] = {}
+            vistos: dict[str, tuple[str, ...]] = {}
             feitos: list[tuple[str, str]] = []
             for endereco, objetos in _controles_pelo_endereco(aparelhos).items():
                 dados = {o.caminho: self._nome_dado(dono, o) for o in objetos}
                 guardado = str(guardados.get(endereco) or "")
-                vale, apagou = _o_nome_que_vale(objetos, dados, vistos_antes, guardado)
-                gravou = vale == guardado or self._nomes.gravar(endereco, vale or None)
+                antes = self._guardados_vistos.get(endereco)
+                vale = _o_nome_que_vale(objetos, dados, vistos_antes, guardado, antes)
+                gravou = vale == guardado or self._nomes.gravar(endereco, vale)
                 if not gravou:
                     vistos.update({o.caminho: vistos_antes[o.caminho]
                                    for o in objetos if o.caminho in vistos_antes})
                     continue
                 if vale != guardado:
-                    logger.info("central_guardou_o_nome", aparelho=mascarar(endereco),
-                                apagou=apagou)
+                    logger.info("central_guardou_o_nome", aparelho=mascarar(endereco))
                     feitos.append((endereco, vale))
+                espelhou = True
                 for objeto in objetos:
                     alias = _alias_de(objeto)
-                    vistos[objeto.caminho] = alias
-                    if objeto.pareado is not True:
-                        continue
-                    if vale and alias != vale:
+                    vistos[objeto.caminho] = (alias,)
+                    if vale and alias != vale and objeto.pareado is True:
                         novo = vale
-                    elif apagou and dados[objeto.caminho] == guardado:
+                    elif antes and not vale and dados[objeto.caminho] == antes:
                         novo = ""
                     else:
                         continue
                     escrita = dono.escrever_propriedade(
                         objeto.caminho, bluez_dbus.APARELHO, "Alias", "s", novo, quem=QUEM)
                     if escrita.feita:
+                        vistos[objeto.caminho] = (alias, novo)
                         logger.info("central_devolveu_o_nome", aparelho=mascarar(endereco),
                                     fabrica=not novo)
                         feitos.append((endereco, novo))
+                    espelhou = espelhou and escrita.feita
+                if vale or espelhou:
+                    self._guardados_vistos[endereco] = vale
             with self._tranca:
                 if geracao == self._geracao_dos_nomes:
                     self._alias_vistos = vistos
