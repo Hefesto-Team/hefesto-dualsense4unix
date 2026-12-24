@@ -7,6 +7,7 @@ import pathlib
 import re
 import sys
 import threading
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
@@ -230,12 +231,19 @@ def largar_o_que_as_abas_seguram(p: Any, *, esperar_s: float = 0.0,
                                  mesa: Any = None) -> threading.Thread | None:
     with _TRAVA_DAS_FILAS:
         filas = tuple(f for f in _O_ULTIMO_DA_FILA if f.startswith(_PREFIXO_DO_CONTROLE))
-    if not filas and mesa is None:
+        microfones = [ev for f, ev in _O_ULTIMO_DA_FILA.items()
+                      if f.startswith(_PREFIXO_DO_MICROFONE)]
+    ate = time.monotonic() + esperar_s
+    fio = None
+    if filas or mesa is not None:
+        fio = na_fila(_na_fila_da_mesa(filas, mesa), lambda: _largar_agora(p), nome="largada")
+    else:
         _largar_agora(p)
-        return None
-    fio = na_fila(_na_fila_da_mesa(filas, mesa), lambda: _largar_agora(p), nome="largada")
     if esperar_s > 0:
-        fio.join(esperar_s)
+        if fio is not None:
+            fio.join(esperar_s)
+        for ev in microfones:
+            ev.wait(max(0.0, ate - time.monotonic()))
     return fio
 
 
@@ -248,13 +256,15 @@ _O_ULTIMO_DA_FILA: dict[str, threading.Event] = {}
 
 _PREFIXO_DO_CONTROLE = "controle:"
 
+_PREFIXO_DO_MICROFONE = "microfone:"
+
 
 def fila_do_controle(uniq: str) -> str:
     return f"{_PREFIXO_DO_CONTROLE}{_so_hex(str(uniq or '').strip())}"
 
 
 def fila_do_microfone(uniq: str) -> str:
-    return f"microfone:{_so_hex(str(uniq or '').strip())}"
+    return f"{_PREFIXO_DO_MICROFONE}{_so_hex(str(uniq or '').strip())}"
 
 
 def _entrar_na_fila(filas: Iterable[str]) -> Callable[[Callable[[], Any]], Any]:

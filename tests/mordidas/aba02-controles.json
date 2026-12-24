@@ -221,8 +221,8 @@
     {
       "o_que": "os gestos do mesmo microfone guardam a ordem",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
-      "de": "    return f\"microfone:{_so_hex(str(uniq or '').strip())}\"",
-      "para": "    return f\"microfone:{len(_O_ULTIMO_DA_FILA)}\"",
+      "de": "    return f\"{_PREFIXO_DO_MICROFONE}{_so_hex(str(uniq or '').strip())}\"",
+      "para": "    return f\"{_PREFIXO_DO_MICROFONE}{len(_O_ULTIMO_DA_FILA)}\"",
       "antigos": []
     },
     {
@@ -230,6 +230,13 @@
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
       "de": "        na_vez_de_quem_grava(lambda: _lembrar_do_som(ctx, uniq, mic={\"volume\": pedido}))",
       "para": "        _lembrar_do_som(ctx, uniq, mic={\"volume\": pedido})",
+      "antigos": []
+    },
+    {
+      "o_que": "fechar a janela espera o volume do microfone se gravar",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/__init__.py",
+      "de": "        for ev in microfones:\n            ev.wait(max(0.0, ate - time.monotonic()))\n",
+      "para": "",
       "antigos": []
     }
   ],

@@ -990,3 +990,15 @@ def test_o_volume_do_microfone_fala_com_o_controle_ja_e_grava_na_vez_de_quem_gra
     na_frente.join(5)
     fio.join(5)
     assert feito == [40, {"volume": 40}]
+
+
+def test_fechar_a_janela_espera_o_volume_do_microfone_se_gravar_e_nao_passa_do_prazo():
+    solta, feito = threading.Event(), []
+    fio = pacotes.despachar(*MIC_DO_P1[1], lambda: solta.wait(20) and feito.append("gravou"))
+    comeco = time.monotonic()
+    pacotes.largar_o_que_as_abas_seguram(None, esperar_s=0.2)
+    assert (feito, fio.is_alive()) == ([], True) and 0.2 <= time.monotonic() - comeco < 5
+    threading.Timer(0.2, solta.set).start()
+    pacotes.largar_o_que_as_abas_seguram(None, esperar_s=10)
+    assert feito == ["gravou"]
+    fio.join(5)
