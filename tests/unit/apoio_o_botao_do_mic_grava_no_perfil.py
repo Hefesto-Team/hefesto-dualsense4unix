@@ -196,7 +196,7 @@ def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     profiles_dir(ensure=True)
     registro = RegistroDePedidosDeCanal()
     sub = BtMicSubsystem(registro=registro)
-    monkeypatch.setattr(elm, "outra_captura_elegivel", lambda: None)
+    monkeypatch.setattr(elm, "outra_captura_elegivel", lambda *_a: None)
     anterior_pedidor = elm.registrar_pedidor_de_canal(sub.pedir_canal)
     anteriores = elm.registrar_dizedor_do_no_ar(
         sub.no_ar, sub.esquecer_a_palavra, sub.palavra_no_ar

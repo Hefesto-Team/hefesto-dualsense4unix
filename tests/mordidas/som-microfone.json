@@ -364,6 +364,41 @@
    "de": "                if precisa and tipo == \"source-outputs\":\n                    self._ja_se_sabe_quem_chegou(inicio)\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a consulta do som sem resposta é feita de novo antes de a eleição desistir",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/eleicao_de_microfone.py",
+   "de": "        if rc == 0 or resta <= 0 or not espera.vale():\n",
+   "para": "        if True:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a segunda consulta do som ganha o tempo que resta do teto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/eleicao_de_microfone.py",
+   "de": "        prazo = max(_TIMEOUT_S, espera.resta())\n",
+   "para": "        prazo = _TIMEOUT_S\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que sai no meio encerra a espera da consulta do som",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/eleicao_de_microfone.py",
+   "de": "        if not espera.vale():\n            break\n    return respostas[0]",
+   "para": "        if False:\n            break\n    return respostas[0]",
+   "antigos": []
+  },
+  {
+   "o_que": "a eleição sabe pelo serviço quem ainda está ligado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "        eleitor = EleitorDeMicrofone(\n            ainda_vale=functools.partial(_a_consulta_ainda_vale, daemon)\n        )\n",
+   "para": "        eleitor = EleitorDeMicrofone()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a tela espera a resposta enquanto o serviço ainda pergunta ao som",
+   "arquivo": "src/hefesto_dualsense4unix/app/ipc_bridge.py",
+   "de": "_TETO_DE_LIGAR_O_MICROFONE = 18.0\n",
+   "para": "_TETO_DE_LIGAR_O_MICROFONE = _TETO_DO_ATO_DE_AUDIO\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -373,7 +408,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 350000,
-  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto."
+  "valor": 355000,
+  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os cinco testes da consulta do som que se repete levaram a área a 353 670 letras."
  }
 }

@@ -211,7 +211,7 @@ class _PipeWire:
         self.reeleger_para: str | None = None
         self.responde = True
         monkeypatch.setattr(ele, "_rodar", self._rodar)
-        monkeypatch.setattr(ele, "fonte_se_sustenta", lambda _nome: True)
+        monkeypatch.setattr(ele, "fonte_se_sustenta", lambda *_a: True)
         monkeypatch.setattr(ele, "outra_captura_elegivel", self._outra_captura)
         monkeypatch.setattr(ele, "casamento_usb_agora", lambda _uniqs: None)
         monkeypatch.setattr(ele, "SETTLE_PASSOS", 2)
@@ -222,7 +222,7 @@ class _PipeWire:
         monkeypatch.setattr(audio_control, "volume_da_captura", lambda **_k: 100)
         monkeypatch.setattr(hotkey, "_fonte_esta_muda", lambda _fonte: False)
 
-    def _outra_captura(self) -> str | None:
+    def _outra_captura(self, _espera: Any = None) -> str | None:
         for nome in [PLACA, *self.publicados.values()]:
             baixa = nome.lower()
             if (
@@ -2776,7 +2776,7 @@ class _Pactl:
         self.sustenta = sustenta
         self.escritas: list[str] = []
 
-    def __call__(self, argv: list[str]) -> tuple[int, str]:
+    def __call__(self, argv: list[str], _prazo: float = 0.0) -> tuple[int, str]:
         if argv[:1] == ["pactl"]:
             if argv[1] == "get-default-source":
                 return (0, self.ativo)
@@ -7254,7 +7254,7 @@ def mesa_m18(monkeypatch: pytest.MonkeyPatch) -> Iterator[_MesaM18]:
         return agendar(daemon, uniq=uniq)
 
     monkeypatch.setattr(hotkey, "agendar_o_nascimento_do_microfone", _anotar_o_pedido)
-    monkeypatch.setattr(elm, "outra_captura_elegivel", lambda: m.outro_microfone)
+    monkeypatch.setattr(elm, "outra_captura_elegivel", lambda *_a: m.outro_microfone)
     monkeypatch.setattr("hefesto_dualsense4unix.utils.session.load_paused_state", lambda: False)
     anterior_pedidor = elm.registrar_pedidor_de_canal(m.subsystem.pedir_canal)
     anteriores_palavra = elm.registrar_dizedor_do_no_ar(
@@ -9210,3 +9210,108 @@ def test_a_parada_do_medidor_espera_o_fio_dele_fora_do_laco(
     asyncio.run(correr())
     assert fios and threading.main_thread() not in fios
     assert medidor._thread is None and not medidor._canais
+
+
+_A_CONSULTA_DE_VERDADE = {
+    nome: getattr(ele, nome) for nome in ("fonte_se_sustenta", "outra_captura_elegivel")
+}
+
+
+class _ServidorOcupado:
+    def __init__(self, pipewire: _PipeWire) -> None:
+        self.pipewire = pipewire
+        self.mudas = 0
+        self.no_meio: Callable[[], None] | None = None
+        self.solta = threading.Event()
+        self.prazos: list[float] = []
+
+    def __call__(self, argv: list[str], prazo: float = 3.0) -> tuple[int, str]:
+        if argv[0] != "bash":
+            return self.pipewire._rodar(argv)
+        self.prazos.append(prazo)
+        if self.no_meio is not None:
+            self.no_meio()
+            self.solta.wait(5.0)
+        if len(self.prazos) <= self.mudas:
+            return (127, "")
+        return (0, argv[-1] if "--fonte-se-sustenta" in argv else PLACA)
+
+
+@pytest.fixture
+def ocupado(mesa: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Any]:
+    servidor = _ServidorOcupado(mesa.pipewire)
+    script = tmp_path / "wp.sh"
+    script.write_text("--fonte-se-sustenta --outra-captura-elegivel")
+    monkeypatch.setattr(ele, "_rodar", servidor)
+    monkeypatch.setattr(ele, "_script_do_wireplumber", lambda: script)
+    monkeypatch.setattr(ele, "PASSO_DA_CONSULTA_S", 0.01)
+    for nome, de_verdade in _A_CONSULTA_DE_VERDADE.items():
+        monkeypatch.setattr(ele, nome, de_verdade)
+    yield servidor
+    servidor.solta.set()
+
+
+@pytest.mark.parametrize("uniq", [u for u, _ in MESA_DO_USUARIO])
+def test_a_consulta_do_som_que_demora_e_feita_de_novo(mesa: Any, ocupado: Any, uniq: str) -> None:
+    ocupado.mudas = 1
+
+    ato = _apertar(mesa, uniq, ligado=True)
+
+    assert ato.feito, ato.motivo
+    assert mesa.pipewire.ativo == _canal(uniq)
+    assert mesa.sub.palavra_no_ar(uniq) is True
+    assert ocupado.prazos[1] > ocupado.prazos[0]
+
+
+def test_sem_resposta_ate_o_teto_nada_se_elege(
+    mesa: Any, ocupado: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ele, "TETO_DA_CONSULTA_S", 0.2)
+    ocupado.mudas = 10_000
+
+    comeco = time.monotonic()
+    ato = _apertar(mesa, P2, ligado=True)
+
+    assert 0.2 <= time.monotonic() - comeco < 3.0
+    assert len(ocupado.prazos) > 1
+    assert "às cegas" in ato.motivo and not ato.canal_no_sistema.feita
+    assert mesa.pipewire.escritas == [] and mesa.sub.palavra_no_ar(P2) is None
+
+
+@pytest.mark.parametrize("quem", ["cabo", "radio", "servico"])
+def test_quem_sai_no_meio_da_espera_a_encerra_na_hora(
+    mesa: Any, ocupado: Any, monkeypatch: pytest.MonkeyPatch, quem: str
+) -> None:
+    uniq = P1 if quem == "radio" else P2
+
+    def _sai() -> None:
+        if quem == "servico":
+            mesa.daemon._parando = True
+        else:
+            ficam = [c for c in _Backend().describe_controllers() if c["uniq"] != uniq]
+            monkeypatch.setattr(mesa.backend, "describe_controllers", lambda: ficam)
+
+    ocupado.no_meio = _sai
+    comeco = time.monotonic()
+    ato = _apertar(mesa, uniq, ligado=True)
+
+    assert time.monotonic() - comeco < 2.0
+    assert "saiu antes" in ato.motivo and mesa.pipewire.escritas == []
+    assert len(ocupado.prazos) == 1
+
+
+@pytest.mark.parametrize("anterior", [TERCEIRO, None])
+def test_a_volta_do_microfone_tambem_pergunta_de_novo(ocupado: Any, anterior: str | None) -> None:
+    ocupado.mudas = 1
+    eleitor = ele.EleitorDeMicrofone(anterior=anterior)
+
+    assert eleitor.devolver_o_microfone().ok
+    assert ocupado.pipewire.escritas == [anterior or PLACA]
+
+
+def test_a_tela_espera_o_tempo_que_o_servico_leva_para_ligar_o_microfone() -> None:
+    from hefesto_dualsense4unix.app import ipc_bridge
+
+    canal_no_ar = ele.ESPERA_DO_CANAL_PASSOS * ele.ESPERA_DO_CANAL_PASSO_S
+    assentar = ele.SETTLE_PASSOS * ele.SETTLE_PASSO_S
+    assert ipc_bridge.teto("mic.canal.set") > canal_no_ar + ele.TETO_DA_CONSULTA_S + assentar

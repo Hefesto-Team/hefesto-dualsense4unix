@@ -23,6 +23,9 @@ logger = get_logger(__name__)
 
 _TIMEOUT_S = 3.0
 
+TETO_DA_CONSULTA_S = 9.0
+PASSO_DA_CONSULTA_S = 0.25
+
 SETTLE_PASSOS = 20
 SETTLE_PASSO_S = 0.25
 
@@ -149,7 +152,7 @@ def esquecer_a_palavra(uniq: str) -> bool:
         return False
 
 
-def _rodar(argv: list[str]) -> tuple[int, str]:
+def _rodar(argv: list[str], prazo: float = _TIMEOUT_S) -> tuple[int, str]:
     from hefesto_dualsense4unix.integrations import retrato_do_som
     from hefesto_dualsense4unix.integrations.porta_do_som import rodar_o_comando_do_som
 
@@ -157,7 +160,7 @@ def _rodar(argv: list[str]) -> tuple[int, str]:
     if resposta is not None:
         return (0, resposta.strip()) if isinstance(resposta, str) else (127, "")
     try:
-        proc = rodar_o_comando_do_som(argv, prazo=_TIMEOUT_S)
+        proc = rodar_o_comando_do_som(argv, prazo=prazo)
     except (OSError, subprocess.SubprocessError):
         return (127, "")
     if proc is None:
@@ -208,11 +211,67 @@ def _script_conhece(script: Path, flag: str) -> bool:
     return flag in texto
 
 
-def fonte_se_sustenta(nome: str) -> bool | None:
+class EsperaDaConsulta:
+    def __init__(self, vale: Callable[[str | None], bool] | None = None) -> None:
+        self._vale = vale
+        self._fim: float | None = None
+        self.uniq: str | None = None
+
+    def vale(self) -> bool:
+        return self._vale is None or self._vale(self.uniq)
+
+    def resta(self) -> float:
+        agora = time.monotonic()
+        if self._fim is None:
+            self._fim = agora + TETO_DA_CONSULTA_S
+        return max(0.0, self._fim - agora)
+
+
+def _rodar_enquanto_vale(
+    argv: list[str], prazo: float, espera: EsperaDaConsulta
+) -> tuple[int, str]:
+    respostas: list[tuple[int, str]] = []
+    pronto = threading.Event()
+
+    def _correr() -> None:
+        try:
+            respostas.append(_rodar(argv, prazo))
+        finally:
+            pronto.set()
+
+    threading.Thread(target=_correr, name="hefesto-consulta-do-mic", daemon=True).start()
+    while not pronto.wait(PASSO_DA_CONSULTA_S):
+        if not espera.vale():
+            break
+    return respostas[0] if respostas else (127, "")
+
+
+def _perguntar_ao_script(
+    script: Path, *pergunta: str, espera: EsperaDaConsulta | None
+) -> tuple[int, str]:
+    espera = espera or EsperaDaConsulta()
+    argv = ["bash", str(script), *pergunta]
+    espera.resta()
+    prazo = _TIMEOUT_S
+    vezes = 1
+    while True:
+        rc, saida = _rodar_enquanto_vale(argv, prazo, espera)
+        resta = espera.resta()
+        if rc == 0 or resta <= 0 or not espera.vale():
+            break
+        time.sleep(min(PASSO_DA_CONSULTA_S, resta))
+        prazo = max(_TIMEOUT_S, espera.resta())
+        vezes += 1
+    if vezes > 1 or rc != 0:
+        logger.info("eleicao_mic_consulta_demorou", pergunta=pergunta[0], vezes=vezes, rc=rc)
+    return rc, saida
+
+
+def fonte_se_sustenta(nome: str, espera: EsperaDaConsulta | None = None) -> bool | None:
     script = _script_do_wireplumber()
     if script is None or not _script_conhece(script, "--fonte-se-sustenta"):
         return None
-    rc, saida = _rodar(["bash", str(script), "--fonte-se-sustenta", nome])
+    rc, saida = _perguntar_ao_script(script, "--fonte-se-sustenta", nome, espera=espera)
     if rc != 0:
         return None
     return saida.strip() == nome
@@ -222,7 +281,7 @@ class ConsultaIndisponivelError(RuntimeError):
     ...
 
 
-def outra_captura_elegivel() -> str | None:
+def outra_captura_elegivel(espera: EsperaDaConsulta | None = None) -> str | None:
     script = _script_do_wireplumber()
     if script is None:
         raise ConsultaIndisponivelError(
@@ -232,7 +291,7 @@ def outra_captura_elegivel() -> str | None:
         raise ConsultaIndisponivelError(
             f"{script} não conhece --outra-captura-elegivel (é mais velho que o pacote)"
         )
-    rc, saida = _rodar(["bash", str(script), "--outra-captura-elegivel"])
+    rc, saida = _perguntar_ao_script(script, "--outra-captura-elegivel", espera=espera)
     if rc != 0:
         raise ConsultaIndisponivelError(
             f"--outra-captura-elegivel não respondeu (rc={rc})"
@@ -270,6 +329,8 @@ class EleitorDeMicrofone:
 
     fonte_do_eleito: str | None = None
 
+    ainda_vale: Callable[[str | None], bool] | None = None
+
     def guardar_anterior(self, alvo: str | None = None) -> str | None:
         ativo = fonte_ativa()
         if (
@@ -290,6 +351,7 @@ class EleitorDeMicrofone:
         fontes: list[str],
         uniqs_com_audio: list[str],
         usb: CasamentoUSB | None = None,
+        espera: EsperaDaConsulta | None = None,
     ) -> ResultadoDaEleicao:
         alvo = escolher_fonte(fontes, uniq, uniqs_com_audio, usb)
         if alvo is None:
@@ -300,7 +362,7 @@ class EleitorDeMicrofone:
                     "rádio ele só aparece com a ponte de microfone de pé"
                 ),
             )
-        resultado = self._eleger_nome(alvo)
+        resultado = self._eleger_nome(alvo, espera)
         if resultado.ok:
             self.eleito = uniq
             self.fonte_do_eleito = alvo
@@ -323,9 +385,17 @@ class EleitorDeMicrofone:
             return False
         return resultado.ativo != self.fonte_do_eleito
 
-    def _eleger_nome(self, alvo: str) -> ResultadoDaEleicao:
+    def _eleger_nome(
+        self, alvo: str, espera: EsperaDaConsulta | None = None
+    ) -> ResultadoDaEleicao:
         self.guardar_anterior(alvo)
-        sustenta = fonte_se_sustenta(alvo)
+        sustenta = fonte_se_sustenta(alvo, espera)
+        if sustenta is None and espera is not None and not espera.vale():
+            return ResultadoDaEleicao(
+                ok=False,
+                alvo=alvo,
+                motivo="o controle saiu antes de o sistema de som responder",
+            )
         if sustenta is None:
             return ResultadoDaEleicao(
                 ok=False,
@@ -375,8 +445,13 @@ class EleitorDeMicrofone:
         return ativo
 
     def eleger_o_controle(
-        self, uniq: str, uniqs_conectados: list[str]
+        self,
+        uniq: str,
+        uniqs_conectados: list[str],
+        espera: EsperaDaConsulta | None = None,
     ) -> ResultadoDaEleicao:
+        espera = espera or EsperaDaConsulta(self.ainda_vale)
+        espera.uniq = uniq
         fontes, usb = self._canal_no_ar(uniq, list(uniqs_conectados))
         if not fontes:
             return ResultadoDaEleicao(
@@ -391,6 +466,7 @@ class EleitorDeMicrofone:
             fontes=fontes,
             uniqs_com_audio=list(uniqs_conectados),
             usb=usb,
+            espera=espera,
         )
 
     def _canal_no_ar(
@@ -432,8 +508,9 @@ class EleitorDeMicrofone:
         conectados: list[str],
         calou: str | None = None,
     ) -> ResultadoDaEleicao:
+        espera = EsperaDaConsulta(self.ainda_vale)
         for candidato in no_ar:
-            passado = self.eleger_o_controle(candidato, list(conectados))
+            passado = self.eleger_o_controle(candidato, list(conectados), espera)
             logger.info(
                 "mic_da_mesa_padrao_passado",
                 de=calou,
@@ -443,7 +520,7 @@ class EleitorDeMicrofone:
             )
             if passado.ok:
                 return passado
-        volta = self.devolver_o_microfone()
+        volta = self.devolver_o_microfone(espera)
         if volta.ok or volta.alvo is not None:
             return volta
         ativo = fonte_ativa()
@@ -461,13 +538,17 @@ class EleitorDeMicrofone:
         )
         return ResultadoDaEleicao(ok=True, ativo=ativo)
 
-    def devolver_o_microfone(self) -> ResultadoDaEleicao:
-        nome = self._o_anterior_que_ainda_serve()
+    def devolver_o_microfone(
+        self, espera: EsperaDaConsulta | None = None
+    ) -> ResultadoDaEleicao:
+        espera = espera or EsperaDaConsulta(self.ainda_vale)
+        espera.uniq = None
+        nome = self._o_anterior_que_ainda_serve(espera)
         if nome is not None:
             logger.info("eleicao_mic_volta_ao_anterior", anterior=nome)
         else:
             try:
-                nome = outra_captura_elegivel()
+                nome = outra_captura_elegivel(espera)
             except ConsultaIndisponivelError as exc:
                 return ResultadoDaEleicao(ok=False, motivo=str(exc))
         if nome is None:
@@ -480,15 +561,17 @@ class EleitorDeMicrofone:
                     "gravaria o som do sistema no lugar da voz"
                 ),
             )
-        resultado = self._eleger_nome(nome)
+        resultado = self._eleger_nome(nome, espera)
         if self._o_eleito_saiu_do_ar(resultado):
             self.eleito = None
             self.fonte_do_eleito = None
         return resultado
 
-    def _o_anterior_que_ainda_serve(self) -> str | None:
+    def _o_anterior_que_ainda_serve(self, espera: EsperaDaConsulta) -> str | None:
         nome = self.anterior
-        return nome if nome is not None and fonte_se_sustenta(nome) is True else None
+        if nome is None or fonte_se_sustenta(nome, espera) is not True:
+            return None
+        return nome
 
 
 def recusa_de_quem_nao_elegeu(eleito: str | None) -> ResultadoDaEleicao:

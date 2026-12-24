@@ -31,6 +31,7 @@ _IPC_TRANSPORT_ERRORS: tuple[type[BaseException], ...] = (
 PROFILE_SWITCH_TIMEOUT_S: float = 3.0
 
 _TETO_DO_ATO_DE_AUDIO = 6.0
+_TETO_DE_LIGAR_O_MICROFONE = 18.0
 
 PRAZO_DO_GESTO_S: float = 3.0
 
@@ -61,7 +62,7 @@ TETOS: dict[str, float] = {
     "machine.declare": 1.0,
     "lightbar.reset": 2.0,
     "debug.player_leds": 3.0,
-    "mic.canal.set": _TETO_DO_ATO_DE_AUDIO, "mic.volume.set": _TETO_DO_ATO_DE_AUDIO,
+    "mic.canal.set": _TETO_DE_LIGAR_O_MICROFONE, "mic.volume.set": _TETO_DO_ATO_DE_AUDIO,
     "speaker.set": _TETO_DO_ATO_DE_AUDIO,
 }
 
@@ -765,7 +766,7 @@ def mic_canal_set_detalhado(
     if uniq:
         payload["uniq"] = uniq
     return _corpo_do_daemon("mic.canal.set", payload,
-                             timeout=_TETO_DO_ATO_DE_AUDIO)
+                             timeout=_TETO_DE_LIGAR_O_MICROFONE)
 
 
 def sensor_set_detalhado(

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import contextvars
+import functools
 import os
 import subprocess as _sp
 import threading
@@ -566,7 +567,6 @@ def build_profile_cycle_callback(
     trava_do_ciclo = trava if trava is not None else asyncio.Lock()
 
     async def _cycle() -> None:
-        import functools
         import time as _time
 
         from hefesto_dualsense4unix.daemon.state_store import MANUAL_PROFILE_LOCK_SEC
@@ -1307,10 +1307,19 @@ def _acender(acender: Any, aceso: bool, uniq: str) -> None:
         acender(aceso)
 
 
+def _a_consulta_ainda_vale(daemon: DaemonProtocol, uniq: str | None) -> bool:
+    if daemon._is_stopping() is True:
+        return False
+    mesa = recado_do_microfone.mesa_de_agora(daemon) if uniq else None
+    return mesa is None or any(_mesmo_controle(uniq, m) for m in mesa)
+
+
 def _eleitor(daemon: DaemonProtocol) -> Any:
     eleitor = getattr(daemon, "_eleitor_de_microfone", None)
     if eleitor is None:
-        eleitor = EleitorDeMicrofone()
+        eleitor = EleitorDeMicrofone(
+            ainda_vale=functools.partial(_a_consulta_ainda_vale, daemon)
+        )
         daemon._eleitor_de_microfone = eleitor  # type: ignore[attr-defined]
     return eleitor
 
