@@ -841,6 +841,20 @@
    "de": "            self._retry_spawn = self._retry_spawn or nos is not None\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o de fora recusado pelo broker nunca pede de novo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            self._marcar_a_releitura({*achados.fechados, *self._recusados().values()})\n",
+   "para": "            self._marcar_a_releitura(achados.fechados)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido em andamento zera a conta e o broker que sempre recusa vira laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            if None not in self._esconderijo.values():\n                self._releituras = 0\n",
+   "para": "            self._releituras = 0\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

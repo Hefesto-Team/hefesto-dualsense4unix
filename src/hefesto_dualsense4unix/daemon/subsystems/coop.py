@@ -361,9 +361,7 @@ class CoopManager:
             self._publicar_a_mesa(None)
             self._repintar_se_o_numero_mudou()
             return
-        if achados is not self._nos_vistos:
-            self._marcar_a_releitura(achados.fechados)
-        self._nos_vistos = achados
+        leitura_nova, self._nos_vistos = achados is not self._nos_vistos, achados
         vistos = achados.dualsenses
         sozinho = not vistos and not _a_mesa_tem_dualsense(self)
         self._seguir_o_p1_emprestado(sozinho)
@@ -374,6 +372,8 @@ class CoopManager:
         want = {mac: str(path) for mac, path in vistos.items() if mac != primary}
         dualsenses = set(want)
         externos = self._externos_escondidos(achados.de_fora)
+        if leitura_nova:
+            self._marcar_a_releitura({*achados.fechados, *self._recusados().values()})
         want.update(externos)
         desired_flavor = self._flavor()
         desired_caminho = self._caminho()
@@ -409,12 +409,21 @@ class CoopManager:
         if self._reler_em is None or time.monotonic() < self._reler_em:
             return False
         self._reler_em = None
+        for chave in self._recusados():
+            self._soltar_o_esconderijo(chave)
         return True
+
+    def _recusados(self) -> dict[str, str]:
+        return {
+            chave: hidraw for chave, hidraw in self._hidraw_dos_externos.items()
+            if self._esconderijo.get(chave) is False
+        }
 
     def _marcar_a_releitura(self, fechados: Iterable[str]) -> None:
         self._reler_em = None
         if not fechados:
-            self._releituras = 0
+            if None not in self._esconderijo.values():
+                self._releituras = 0
         elif self._releituras < len(O_NO_FECHADO_SE_RELE_S):
             self._reler_em = time.monotonic() + O_NO_FECHADO_SE_RELE_S[self._releituras]
             self._releituras += 1

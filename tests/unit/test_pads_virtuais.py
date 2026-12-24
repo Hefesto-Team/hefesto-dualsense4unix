@@ -1402,6 +1402,35 @@ def test_o_de_fora_que_chega_com_o_laco_parado_vira_jogador(
     assert PRO in mesa.mgr._esconderijo and contas[8] == contas[-1]
 
 
+@pytest.mark.parametrize("em_fio", [False, True], ids=["na_hora", "em_fio"])
+@pytest.mark.parametrize("volta", [True, False], ids=["o_broker_volta", "nunca_aceita"])
+def test_o_de_fora_com_o_broker_fora_do_ar_pede_de_novo_com_teto(
+    mesa_v2, de_fora_por_abrir, monkeypatch, volta, em_fio
+):
+    mesa, fila = de_fora_por_abrir, []
+    broker = mesa.mgr._daemon._hidraw_broker_client
+    broker.aceita = False
+    monkeypatch.setattr(er, "_external_device_sysfs", lambda _no: ("nintendo", HIDRAW_DO_PRO))
+    if em_fio:
+        monkeypatch.setattr(hbc, "broker_call_nonblocking",
+                            lambda _daemon, pedido: fila.append(pedido))
+
+    def passam(segundos: int) -> int:
+        for _ in range(segundos * 10):
+            mesa.passam(0.1)
+            while fila:
+                fila.pop(0)()
+        return broker.escondidos.count(HIDRAW_DO_PRO)
+
+    mesa.chega(0o644)
+    assert passam(1) > 1 and PRO not in mesa.mgr._players
+    broker.aceita = volta
+    com_teto = passam(60)
+
+    assert passam(60) == com_teto <= 1 + len(coop_mod.O_NO_FECHADO_SE_RELE_S)
+    assert (PRO in mesa.mgr._players) is volta
+
+
 @pytest.mark.parametrize("fim", ["o_controle_sai", "o_coop_desliga", "a_frente_sai"])
 def test_o_de_fora_que_sai_no_meio_das_releituras_nao_deixa_nada(
     mesa_v2, de_fora_por_abrir, fim
