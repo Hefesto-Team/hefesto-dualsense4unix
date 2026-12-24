@@ -10,16 +10,19 @@ _WC_CLIENTE_STEAM = frozenset({"steam", "steamwebhelper"})
 JANELAS_DE_LANCADOR_SEM_EXTENSAO = frozenset({"minigalaxy", "rare"})
 
 
-def e_janela_de_lancador(wm_class: str | None) -> bool:
-    if not isinstance(wm_class, str):
-        return False
+def janelas_de_lancador() -> frozenset[str]:
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
         o_que_se_declarou,
     )
 
+    return JANELAS_DE_LANCADOR_SEM_EXTENSAO | o_que_se_declarou().janelas_do_programa
+
+
+def e_janela_de_lancador(wm_class: str | None) -> bool:
+    if not isinstance(wm_class, str):
+        return False
     alvo = wm_class.strip().casefold()
-    return (alvo in JANELAS_DE_LANCADOR_SEM_EXTENSAO
-            or alvo in o_que_se_declarou().janelas_do_programa)
+    return alvo in janelas_de_lancador()
 
 
 def e_janela_do_cliente_steam(wm_class: str | None) -> bool:
@@ -71,6 +74,7 @@ def parece_endereco(texto: str | None) -> bool:
 __all__ = [
     "JANELAS_DE_LANCADOR_SEM_EXTENSAO",
     "e_janela_de_lancador",
+    "janelas_de_lancador",
     "parece_endereco",
     "steam_appid_de_texto",
     "steam_appid_from_wm_class",

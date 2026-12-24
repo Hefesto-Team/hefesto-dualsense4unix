@@ -117,6 +117,27 @@
       "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
       "de": "if ambiente.get(\"APPDIR\") and executavel.startswith(ambiente[\"APPDIR\"].rstrip(\"/\") + \"/\"):",
       "para": "if ambiente.get(\"APPDIR\"):"
+    },
+    {
+      "o_que": "o programa do atalho que abre links vale pelo caminho escrito, sem pedir a permissão de execução",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+      "de": "    achado = programa if os.path.isabs(programa) else shutil.which(programa)\n",
+      "para": "    achado = shutil.which(programa)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o programa que abre links se resolve na hora da pergunta, e não na memória do menu",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+      "de": "                programas.add(_programa_do_exec(campos.get(\"Exec\", \"\")))\n",
+      "para": "                programas.add(_no_disco(_programa_do_exec(campos.get(\"Exec\", \"\"))))\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o lançador da lista fixa é lançador também na pergunta do processo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+      "de": "        from hefesto_dualsense4unix.profiles.steam_app import janelas_de_lancador\n\n        return janelas_de_lancador()\n",
+      "para": "        from hefesto_dualsense4unix.integrations.censo_dos_lancadores import o_que_se_declarou\n\n        return o_que_se_declarou().janelas_do_programa\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
