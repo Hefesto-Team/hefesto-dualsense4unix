@@ -255,8 +255,8 @@
   {
    "o_que": "a USB-C medida pela metade rápida aparece uma vez só no mapa",
    "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
-   "de": "(f for f in buracos if lugar in _lugares_do_furo(f, controladores)),",
-   "para": "(f for f in buracos if _lugar_do_furo(f, controladores) == lugar),",
+   "de": "(f for f in buracos if lugar in _lugares_do_furo(f, controladores)\n",
+   "para": "(f for f in buracos if _lugar_do_furo(f, controladores) == lugar\n",
    "antigos": []
   },
   {
@@ -283,8 +283,8 @@
   {
    "o_que": "o mapa gravado antes do campo dos barramentos se acerta sozinho",
    "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
-   "de": "} if antes else _nos_do_buraco_de_hoje(portas, hoje, raiz_usb)",
-   "para": "} if antes else {}",
+   "de": "    trocados |= _nos_do_buraco_de_hoje(\n",
+   "para": "    _nos_do_buraco_de_hoje(\n",
    "antigos": []
   },
   {
@@ -307,11 +307,53 @@
    "de": "        documento.pop(BARRAMENTOS_USB_FIELD, None)\n        documento = _nos_barramentos_de_hoje(documento)",
    "para": "        documento = _nos_barramentos_de_hoje(documento)",
    "antigos": []
+  },
+  {
+   "o_que": "a USB-C gravada em duas entradas não as ocupa juntas",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "\n             and entrada_do_lugar(maquina, _lugar_do_furo(f, controladores)) in (None, numero)),",
+   "para": "),",
+   "antigos": []
+  },
+  {
+   "o_que": "os nós do mesmo buraco não vão inteiros às duas entradas dele",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "if list(trocados.values()).count(nos) == 1",
+   "para": "if True",
+   "antigos": []
+  },
+  {
+   "o_que": "o caminho é da entrada com o lugar dele antes da que só o tem nos nós",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "        key=lambda n: caminho_da_porta(maquina.mapa.portas[n], controladores) != caminho,\n",
+   "para": "        key=int,\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a USB-C fora de alcance medida pela metade rápida aparece uma vez só",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": " | {\n        _lugar_do_furo(f, controladores) for f in buracos if tuple(f.nos) in vistos}\n",
+   "para": "\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o adaptador na outra metade da USB-C diz o nome da entrada nas Conexões",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "            lugar, caminho=caminho, maquina=documento, controladores=controladores,\n",
+   "para": "            lugar, maquina=documento, controladores=controladores,\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a entrada ausente na primeira leitura se acerta quando volta",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "    trocados |= _nos_do_buraco_de_hoje(\n",
+   "para": "    if not antes: trocados |= _nos_do_buraco_de_hoje(\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 270000,
-  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade, e os barramentos que trocam de número entram com um e dois controladores: 269 397 letras."
+  "valor": 274500,
+  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade, e os barramentos que trocam de número entram com um e dois controladores: 269 397 letras. No mesmo dia entram a USB-C gravada em duas entradas, a fora de alcance medida, o adaptador na outra metade e a base que volta depois da primeira leitura: 274 369 letras."
  }
 }

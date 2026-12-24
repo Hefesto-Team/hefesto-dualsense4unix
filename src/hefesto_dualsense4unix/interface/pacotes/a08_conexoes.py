@@ -4659,7 +4659,8 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
         caminho = str(getattr(mz, "caminho", "") or "")
         documento = maquina if maquina is not None else MaquinaConfig()
         entrada = entrada_a_entrada.rotulo_da_entrada(
-            lugar, maquina=documento, controladores=controladores) if lugar else None
+            lugar, caminho=caminho, maquina=documento, controladores=controladores,
+        ) if lugar else None
         publicado = ar.get(end) or next(
             (v for k, v in ar.items() if nome_do_jogador.mac(k) == end), None) or {}
         lista = publicado.get("canais_evitados") if isinstance(publicado, dict) else None

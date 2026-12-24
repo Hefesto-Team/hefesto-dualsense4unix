@@ -7039,6 +7039,94 @@ def test_os_nos_seguem_o_controlador_que_some_e_volta_e_o_mapa_esvaziado(
     assert _nos_de(casa) == {n: p["nos"] for n, p in portas.items()}
 
 
+def _usb_c_em_duas_entradas(qual: str) -> dict[str, dict[str, Any]]:
+    _, rapida, lenta = USB_C_PARTIDA[qual]
+    return {n: {"lugar": _lugar(pci, c[2:]), "nos": [maquina.no_do_caminho(c)]}
+            for n, pci, c in (("1", PCI_DO_TYPEC_RAPIDO, rapida), ("2", PCI_DO_TYPEC_480, lenta))}
+
+
+@pytest.mark.parametrize("qual", ["rapida-antes", "rapida-depois"])
+def test_a_usb_c_gravada_em_duas_entradas_ocupa_so_a_do_controle(
+    casa, tmp_path, monkeypatch, qual
+):
+    outra = {"rapida-antes": "rapida-depois", "rapida-depois": "rapida-antes"}[qual]
+    _gravar(casa, {"version": 1, "placa": _placa("Fabricante B", "Placa B"),
+                   "mapa": {"faces": [{"nome": "Atrás", "portas": ["1", "2"]}],
+                            "portas": _usb_c_em_duas_entradas(outra)}})
+    gabinete, aparelhos = _usb_c_partida(tmp_path / "sys", qual)
+    _sys_de_mentira(tmp_path / "sys", fabricante="Fabricante B", modelo="Placa B",
+                    pci=dict.fromkeys(gabinete.barramentos.values(), "0x0c0330"))
+    monkeypatch.setenv(maquina.RAIZ_DO_SYS_ENV, str(tmp_path / "sys"))
+    controle = gabinete.plugar(*aparelhos["controle"])
+    documento, censo = carregar_maquina(), gabinete.ler()
+    assert _nos_de(casa) == {n: p["nos"] for n, p in _usb_c_em_duas_entradas(qual).items()}
+    assert mapa_das_portas.portas_livres(documento.mapa, censo) == ("1",)
+    lido = ee.ler_o_mapa(maquina=documento, censo=censo, entradas=gabinete.entradas(),
+                         storm={}, adaptadores=())
+    assert [p.chave for p in lido.portas if p.aparelho == controle] == ["2"]
+
+
+def test_a_entrada_com_o_lugar_do_caminho_vence_a_que_so_o_tem_nos_nos():
+    portas = _usb_c_em_duas_entradas("rapida-antes")
+    portas["1"]["nos"] = portas["2"]["nos"] = ["usb2-port1", "usb3-port2"]
+    documento = MaquinaConfig(mapa=MapaDaMesa(portas=portas))
+    for caminho, numero in (("2-1", "1"), ("3-2", "2")):
+        assert ee.nome_da_porta(caminho, maquina=documento, controladores=USB_C_PARTIDA[
+            "rapida-antes"][0]) == ee.rotulo_do_numero(numero, maquina=documento)
+
+
+def test_a_usb_c_fora_de_alcance_medida_pela_metade_rapida_aparece_uma_vez_so(tmp_path, disco_c7):
+    gabinete, aparelhos = _usb_c_partida(tmp_path / "sys", "rapida-antes")
+    assert maquina.gravar_maquina({"mapa": {"fora": [LUGAR_DA_METADE_480]}})
+    gabinete.plugar(*aparelhos["pendrive"])
+    laco = _laco(gabinete)
+    laco.comecar()
+    numero = laco.responder(ee.FACE_ATRAS).entrada
+    lido = ee.ler_o_mapa(maquina=carregar_maquina(), censo=gabinete.ler(),
+                         entradas=gabinete.entradas(), storm={}, adaptadores=())
+    assert [(p.chave, p.fora) for p in lido.portas] == [(numero, False)]
+
+
+def test_o_adaptador_na_outra_metade_da_usb_c_diz_o_nome_da_entrada(monkeypatch):
+    from hefesto_dualsense4unix.integrations.mesa_de_radio import Adaptador, Mesa
+    from hefesto_dualsense4unix.interface.pacotes import Contexto, a08_conexoes, em_fundo
+
+    controladores, rapida, lenta = USB_C_PARTIDA["rapida-antes"]
+    documento = MaquinaConfig(mapa=MapaDaMesa(portas={"7": PortaDeclarada(
+        lugar=_lugar(PCI_DO_TYPEC_RAPIDO, rapida[2:]),
+        nos=[maquina.no_do_caminho(c) for c in (rapida, lenta)])}))
+    esperado = ee.rotulo_do_numero("7", maquina=documento)
+    assert ee.nome_da_porta(lenta, maquina=documento, controladores=controladores) == esperado
+    ligado = Adaptador("hci0", busnum=3, devpath="2", controlador_pci=PCI_DO_TYPEC_480)
+    lido = bd.AdaptadorDoBluez("/org/bluez/hci0", "hci0", "AA:BB:CC:00:00:0F", lugar=ligado.lugar)
+    monkeypatch.setattr(em_fundo, "LER_NA_HORA", True)
+    monkeypatch.setattr(em_fundo, "_FUNDO", {})
+    monkeypatch.setattr(em_fundo, "ler_o_bluez", lambda: ((lido,), ()))
+    monkeypatch.setattr(a08_conexoes, "_mesa_do_radio", lambda recarregar=False: Mesa((ligado,)))
+    monkeypatch.setattr(a08_conexoes, "_ler_a_maquina", lambda: (documento, controladores))
+    cena = a08_conexoes.cena_do_radio(Contexto(state={}, conectados=[], mesa=[]))
+    assert [lug["entrada"] for lug in cena["lugares"]] == [esperado]
+
+
+@pytest.mark.parametrize("devpath", ["2", "2.3"])
+def test_a_entrada_ausente_na_primeira_leitura_se_acerta_quando_volta(
+    casa, tmp_path, monkeypatch, devpath
+):
+    antigos = [maquina.no_do_caminho(f"{bus}-{devpath}") for bus in (3, 4)]
+    _gravar(casa, {"version": 1, "placa": _placa("Fabricante B", "Placa B"), "mapa": {"portas": {
+        "1": {"lugar": _lugar(PCI_B, devpath), "nos": antigos}}}})
+    _neste_boot(tmp_path / "ausente", monkeypatch,
+                BOOT_2 if "." in devpath else dict.fromkeys((1, 2), PCI_DO_TYPEC_480))
+    carregar_maquina()
+    assert _nos_de(casa) == {"1": antigos}
+    gabinete = _neste_boot(tmp_path / "volta", monkeypatch, BOOT_2)
+    if "." in devpath:
+        for bus in (1, 2):
+            gabinete.plugar(bus, "2", HUB, portas=4)
+    carregar_maquina()
+    assert _nos_de(casa) == {"1": [maquina.no_do_caminho(f"{b}-{devpath}") for b in (1, 2)]}
+
+
 def test_os_caminhos_da_porta_seguem_o_lugar_e_so_os_nos_que_ainda_sao_dele():
     ctl = {1: PCI_DO_TYPEC_RAPIDO, 2: PCI_DO_TYPEC_RAPIDO, 3: PCI_DO_TYPEC_480,
            4: PCI_DO_TYPEC_480}

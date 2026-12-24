@@ -2175,14 +2175,22 @@ def _barramentos_gravados(documento: Mapping[str, Any]) -> dict[int, str]:
     }
 
 
+def _o_buraco_existe(lugar: str, hoje: Mapping[int, str], raiz_usb: str) -> bool:
+    return any(
+        "." not in caminho or os.path.exists(os.path.join(raiz_usb, caminho.rpartition(".")[0]))
+        for caminho in caminhos_do_lugar(lugar, hoje)
+    )
+
+
 def _nos_do_buraco_de_hoje(
     portas: Mapping[str, Any], hoje: Mapping[int, str], raiz_usb: str
 ) -> dict[str, list[str]]:
     velhas = {
         numero: porta
         for numero, porta in portas.items()
-        if porta["nos"] and porta.get("lugar") and caminhos_do_lugar(porta["lugar"], hoje)
+        if porta["nos"] and porta.get("lugar")
         and porta["lugar"] not in {lugar_do_no(no, hoje) for no in porta["nos"]}
+        and _o_buraco_existe(porta["lugar"], hoje, raiz_usb)
     }
     if not velhas:
         return {}
@@ -2198,7 +2206,11 @@ def _nos_do_buraco_de_hoje(
         if do_lugar:
             do_tamanho = [nos for nos in do_lugar if len(nos) == len(porta["nos"])]
             trocados[numero] = list((do_tamanho or do_lugar)[0])
-    return trocados
+    return {
+        numero: nos if list(trocados.values()).count(nos) == 1
+        else [no for no in nos if lugar_do_no(no, hoje) == velhas[numero]["lugar"]]
+        for numero, nos in trocados.items()
+    }
 
 
 def _nos_barramentos_de_hoje(
@@ -2227,7 +2239,10 @@ def _nos_barramentos_de_hoje(
     trocados = {
         numero: [no_no_barramento(no, trocas) for no in porta["nos"]]
         for numero, porta in portas.items()
-    } if antes else _nos_do_buraco_de_hoje(portas, hoje, raiz_usb)
+    }
+    trocados |= _nos_do_buraco_de_hoje(
+        {numero: {**porta, "nos": trocados[numero]} for numero, porta in portas.items()},
+        hoje, raiz_usb)
     vivo = dict(documento)
     if any(nos != portas[numero]["nos"] for numero, nos in trocados.items()):
         vivo["mapa"] = _copia_funda(dict(documento["mapa"]))

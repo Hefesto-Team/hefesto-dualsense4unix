@@ -882,12 +882,9 @@ def nome_da_porta(
     barramentos = (
         controladores if controladores is not None else _controladores_do_sistema()
     )
-    lugar = lugar_do_caminho(chave, barramentos)
-    if lugar:
-        nome = nome_do_lugar(lugar, maquina=documento, controladores=barramentos)
-        if nome:
-            return nome
-    numero = _entrada_do_caminho(documento, chave, barramentos)
+    numero = _numero_conhecido(
+        documento, lugar_do_caminho(chave, barramentos), chave, barramentos
+    ) or _entrada_do_caminho(documento, chave, barramentos)
     if numero is not None:
         return rotulo_do_numero(numero, maquina=documento)
     if so_o_declarado or not FORMA_DO_CAMINHO.match(chave):
@@ -931,6 +928,7 @@ def _rotulo_de_reserva(
 def rotulo_da_entrada(
     lugar: str,
     *,
+    caminho: str = "",
     maquina: MaquinaConfig | None = None,
     controladores: Mapping[int, str] | None = None,
 ) -> str | None:
@@ -939,7 +937,7 @@ def rotulo_da_entrada(
         return None
     documento = maquina if maquina is not None else carregar_maquina()
     barramentos = controladores if controladores is not None else _controladores_do_sistema()
-    numero = _numero_conhecido(documento, lugar, "", barramentos)
+    numero = _numero_conhecido(documento, lugar, caminho, barramentos)
     if numero is not None:
         return rotulo_do_numero(numero, maquina=documento)
     return _rotulo_de_reserva(partes[0], partes[1], barramentos)
@@ -1523,7 +1521,8 @@ def ler_o_mapa(
             )
         )
 
-    listados = {p.lugar for p in portas if p.lugar}
+    listados = {p.lugar for p in portas if p.lugar} | {
+        _lugar_do_furo(f, controladores) for f in buracos if tuple(f.nos) in vistos}
     for lugar in documento.mapa.fora:
         if lugar in listados:
             continue
@@ -1531,7 +1530,7 @@ def ler_o_mapa(
             (
                 f
                 for f in buracos
-                if tuple(f.nos) not in vistos and _lugar_do_furo(f, controladores) == lugar
+                if _lugar_do_furo(f, controladores) == lugar
             ),
             None,
         )
@@ -2033,7 +2032,8 @@ def _furo_da_entrada(
     lugar = lugar_da_entrada(maquina, numero)
     if lugar:
         return min(
-            (f for f in buracos if lugar in _lugares_do_furo(f, controladores)),
+            (f for f in buracos if lugar in _lugares_do_furo(f, controladores)
+             and entrada_do_lugar(maquina, _lugar_do_furo(f, controladores)) in (None, numero)),
             key=lambda f: (
                 not set(f.nos) & set(declarada.nos),
                 _lugar_do_furo(f, controladores) != lugar,
@@ -2124,12 +2124,12 @@ def _entrada_do_caminho(
 ) -> str | None:
     if not caminho:
         return None
-    for numero, porta in sorted(maquina.mapa.portas.items()):
-        if sem_lugar and porta.lugar:
-            continue
-        if caminho in caminhos_da_porta(porta, controladores):
-            return numero
-    return None
+    return min(
+        (numero for numero, porta in sorted(maquina.mapa.portas.items())
+         if not (sem_lugar and porta.lugar) and caminho in caminhos_da_porta(porta, controladores)),
+        key=lambda n: caminho_da_porta(maquina.mapa.portas[n], controladores) != caminho,
+        default=None,
+    )
 
 
 def _menor_livre(usados: set[str]) -> str:
