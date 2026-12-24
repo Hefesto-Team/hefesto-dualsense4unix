@@ -6,6 +6,7 @@
  "reproduz": "o modo escolhido não volta com o serviço",
  "roteiro": [
   {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py", "de": "        if gp_enabled and not self._native_mode:\n", "para": "        if False:\n"}},
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py", "de": "        if controles < 2:\n", "para": "        if True:\n"}},
   {"faz": "controle.sai", "em": 2},
   {"faz": "servico.sobe"},
   {"canal": "ipc.controles", "igual": 1, "ate_s": 60},
@@ -35,6 +36,6 @@
   {"faz": "tempo.passa", "por_s": 0.2},
   {"canal": "ipc.controles", "minimo": 0, "ate_s": 30},
   {"faz": "tempo.passa", "por_s": 0.2},
-  {"canal": "ipc.modo", "igual": "mouse_teclado", "ausente": true, "ate_s": 5, "morde": true}
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 5, "morde": true}
  ]
 }
