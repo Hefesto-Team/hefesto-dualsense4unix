@@ -425,15 +425,15 @@
   {
    "o_que": "o gi da preparação sobe para a biblioteca que o sistema não tem",
    "arquivo": "pyproject.toml",
-   "de": "\"PyGObject>=3.44,<3.51\"",
-   "para": "\"PyGObject>=3.44\"",
+   "de": "    \"PyGObject>=3.44,<3.51\",\n",
+   "para": "    \"PyGObject>=3.44\",\n",
    "antigos": []
   },
   {
    "o_que": "a preparação de quem chega larga as versões travadas",
    "arquivo": "scripts/dev_bootstrap.sh",
-   "de": " -c \"${RAIZ}/travas-python.txt\"",
-   "para": "",
+   "de": "pip install -c \"${RAIZ}/constraints.txt\" -c \"${RAIZ}/travas-python.txt\" -e \"${RAIZ}[$EXTRAS]\"\n",
+   "para": "pip install -c \"${RAIZ}/constraints.txt\" -e \"${RAIZ}[$EXTRAS]\"\n",
    "antigos": []
   },
   {
