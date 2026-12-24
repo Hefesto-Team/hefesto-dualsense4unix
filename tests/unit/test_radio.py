@@ -6045,6 +6045,18 @@ def test_o_desenho_le_o_servico_anunciado(
     assert censo.desenho_do_aparelho(tipo, classe, aparencia, nome, _sig(0x180F, sig)) == desenho
 
 
+@pytest.mark.parametrize("tipo,desenho,aparencias", [
+    ("relogio", "relogio", (0x86, 0xC2)), ("mouse", "mouse", (0x3C2, 0x3C5, 0x3C9)),
+    ("controle", "controle", (0x3C4,)), ("caixa", "caixa", (0x842,)),
+    ("fone", "fone", (0x941, 0xA41)), ("outro", "computador", (0x83, 0x87)),
+    ("outro", "tv", (0x140, 0xA01)), ("outro", "saude", (0xD00, 0xD44, 0xD80, 0xDC1)),
+    ("outro", "outro", (0, 0x3C6, 0xA02))])
+def test_a_aparencia_se_le_pela_tabela_dela(tipo: str, desenho: str, aparencias: Any) -> None:
+    for a in aparencias:
+        lido = censo.tipo_do_aparelho("", None, a)
+        assert (lido, censo.desenho_do_aparelho(lido, None, a, "")) == (tipo, desenho), hex(a)
+
+
 def test_o_servico_anunciado_chega_ao_desenho_pelos_tres_caminhos() -> None:
     from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
 
@@ -6068,7 +6080,7 @@ def test_a_copia_do_tipo_no_censo_responde_igual_a_da_janela_de_parear() -> None
     classes += [(maior << 8) | (menor << 2)
                 for maior in range(0x20) for menor in (0x00, 0x01, 0x03, 0x06, 0x09, 0x10, 0x20)]
     aparencias: list[int | None] = [None, *(c << 6 for c in range(0x40)),
-                                    *(0x0F << 6 | s for s in range(6))]
+                                    *(0x0F << 6 | s for s in range(11)), 0x86]
     nomes = ["", "Band 8", "Smart Scale", "TV", "Buds", "Lamp", "Notebook", "Speaker"]
     divergem = []
     for icone in icones:

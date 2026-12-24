@@ -366,6 +366,41 @@
    "de": "        if vaga.derrubar or (durou and por_que == A_FONTE_SECOU):\n",
    "para": "        if vaga.derrubar:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o computador de pulso é relógio, não computador",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "    0x0086: \"relogio\", 0x03C1",
+   "para": "    0x03C1",
+   "antigos": []
+  },
+  {
+   "o_que": "o desenho do computador de pulso não vem da categoria dele",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "{0x0086: \"\", 0x0A01: \"tv\"}",
+   "para": "{0x0A01: \"tv\"}",
+   "antigos": []
+  },
+  {
+   "o_que": "a televisão se lê pela aparência inteira",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "{0x0086: \"\", 0x0A01: \"tv\"}",
+   "para": "{0x0086: \"\"}",
+   "antigos": []
+  },
+  {
+   "o_que": "o aparelho de som se lê pela categoria da aparência",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "0x03: \"relogio\", 0x21: \"caixa\", 0x25: \"fone\", 0x29: \"fone\",",
+   "para": "0x03: \"relogio\",",
+   "antigos": []
+  },
+  {
+   "o_que": "a bomba de insulina e os vizinhos dela são de saúde",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_das_ondas.py",
+   "de": "    0x34: \"saude\", 0x35: \"saude\", 0x36: \"saude\", 0x37: \"saude\",\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [

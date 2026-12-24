@@ -53,11 +53,19 @@ TIPO_PELO_ICONE = {
     "camera-video": "webcam", "camera-photo": "webcam", "phone": "celular",
     "input-gaming": "gamepad",
 }
-_SUBCATEGORIA_HID = {0x01: "teclado", 0x02: "mouse", 0x03: "controle", 0x04: "controle"}
+TIPO_PELA_APARENCIA = {
+    0x0086: "relogio", 0x03C1: "teclado", 0x03C2: "mouse", 0x03C3: "controle",
+    0x03C4: "controle", 0x03C5: "mouse", 0x03C9: "mouse",
+}
+TIPO_PELA_CATEGORIA_DO_GAP = {
+    0x01: "celular", 0x03: "relogio", 0x21: "caixa", 0x25: "fone", 0x29: "fone",
+}
+DESENHO_PELA_APARENCIA = {0x0086: "", 0x0A01: "tv"}
 VIDEO_NA_CLASSE = frozenset({0x09, 0x0B, 0x0E, 0x0F})
 DESENHO_PELA_CATEGORIA_DO_GAP = {
     0x02: "computador", 0x05: "tv", 0x0C: "saude", 0x0D: "saude", 0x0E: "saude", 0x10: "saude",
     0x16: "luz", 0x1F: "luz", 0x21: "caixa", 0x25: "fone", 0x31: "saude", 0x32: "balanca",
+    0x34: "saude", 0x35: "saude", 0x36: "saude", 0x37: "saude",
 }
 DESENHO_PELA_PALAVRA_DO_NOME = (
     (("band", "pulseira"), "pulseira"), (("watch", "relógio", "relogio"), "relogio"),
@@ -95,10 +103,15 @@ def _tipo_pela_classe(classe: int | None) -> str:
 def _tipo_pela_aparencia(aparencia: int | None) -> str:
     if not isinstance(aparencia, int) or isinstance(aparencia, bool):
         return "outro"
-    categoria = aparencia >> 6
-    if categoria == 0x0F:
-        return _SUBCATEGORIA_HID.get(aparencia & 0x3F, "outro")
-    return {0x01: "celular", 0x03: "relogio"}.get(categoria, "outro")
+    return (TIPO_PELA_APARENCIA.get(aparencia)
+            or TIPO_PELA_CATEGORIA_DO_GAP.get(aparencia >> 6, "outro"))
+
+
+def _desenho_pela_aparencia(aparencia: int | None) -> str:
+    if not isinstance(aparencia, int) or isinstance(aparencia, bool):
+        return ""
+    return DESENHO_PELA_APARENCIA.get(
+        aparencia, DESENHO_PELA_CATEGORIA_DO_GAP.get(aparencia >> 6, ""))
 
 
 def tipo_do_aparelho(icone: str, classe: int | None, aparencia: int | None = None) -> str:
@@ -129,11 +142,9 @@ def desenho_do_aparelho(tipo: str, classe: int | None, aparencia: int | None,
     palavras = set(re.findall(r"[a-zà-ú]+", str(nome or "").lower()))
     pelo_nome = next((d for chaves, d in DESENHO_PELA_PALAVRA_DO_NOME if palavras & set(chaves)),
                      "")
-    pela_aparencia = (DESENHO_PELA_CATEGORIA_DO_GAP.get(aparencia >> 6, "")
-                      if isinstance(aparencia, int) else "")
     pelo_servico = ("balanca" if tipo == "outro" and SERVICOS_DA_BALANCA.intersection(servicos)
                     else "")
-    declarado = _desenho_pela_classe(classe) or pela_aparencia
+    declarado = _desenho_pela_classe(classe) or _desenho_pela_aparencia(aparencia)
     if declarado == "saude":
         return pelo_servico or declarado
     return declarado or pelo_nome or pelo_servico or tipo
