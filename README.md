@@ -75,8 +75,6 @@ de tema, e a que você remover não volta.
 | [hefesto-mod-imersao](https://github.com/Hefesto-Team/hefesto-mod-imersao) | o controle reage ao jogo com som, vibração, luz e gatilhos |
 | [hefesto-mod-tema](https://github.com/Hefesto-Team/hefesto-mod-tema) | o Gerenciador de tema da janela |
 
-Emulador é para o jogo que você comprou e copiou do seu console.
-
 ## Limitações
 
 - Versão alfa, testada com controle no Pop!_OS 24.04 com COSMIC
@@ -88,7 +86,7 @@ Quando algo falhar, rode `hefesto-dualsense4unix doctor` e veja o [guia de probl
 
 ## As dez regras
 
-O que vale para toda mudança, em ordem; o porquê está em [As dez regras do Hefesto](docs/REGRAS.md).
+O porquê está em [As dez regras do Hefesto](docs/REGRAS.md).
 
 1. Cure na origem
 2. Decida para todo controle, toda conexão e todo modo

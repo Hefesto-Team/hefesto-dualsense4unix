@@ -196,8 +196,8 @@
     {
       "o_que": "o README só anuncia a extensão que abre",
       "arquivo": "README.md",
-      "de": "Emulador é para o jogo",
-      "para": "[hefesto-mod-dolphin](https://github.com/Hefesto-Team/hefesto-mod-dolphin). Emulador é para o jogo",
+      "de": "| o Gerenciador de tema da janela |\n",
+      "para": "| o Gerenciador de tema da janela |\n| [hefesto-mod-dolphin](https://github.com/Hefesto-Team/hefesto-mod-dolphin) | o Dolphin |\n",
       "antigos": []
     },
     {
