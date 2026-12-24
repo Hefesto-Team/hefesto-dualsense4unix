@@ -6,7 +6,9 @@
  "reproduz": "O-ESTEREO-NAO-VAZA-PARA-OS-ATUADORES-01",
  "roteiro": [
   {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py", "de": "    (runner or _rodar)(argv_do_padrao_efetivo(destino))\n", "para": ""}},
+  {"faz": "casa.arranca", "valores": {"arquivo": "assets/wireplumber/54-hefesto-dualsense-alto-falante-nunca-dorme.conf", "de": "        priority.session = 50\n", "para": ""}},
   {"faz": "servico.reinicia"},
+  {"faz": "som.reinicia"},
   {"faz": "som.cala", "por_s": 6},
   {"faz": "som.toca", "valores": {"sinal": "surround"}},
   {"canal": "haptica.nivel", "em": 1, "maximo": -100, "ate_s": 12, "morde": true},

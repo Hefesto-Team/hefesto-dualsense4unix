@@ -199,7 +199,7 @@
   {
    "o_que": "a cura arrancada volta no fim do cenário",
    "arquivo": "scripts/bancada/casa.py",
-   "de": "            alvo.write_bytes(inteiro)\n",
+   "de": "            por_no_lugar(RAIZ, alvo, inteiro)\n",
    "para": "            pass\n",
    "antigos": []
   },
@@ -1916,6 +1916,13 @@
    "arquivo": "scripts/bancada/extra_m1.py",
    "de": "fundo_de_escala(trecho_do_fio(em or 1, desde)[:, :2])",
    "para": "fundo_de_escala(trecho_do_fio(em or 1, desde))",
+   "antigos": []
+  },
+  {
+   "o_que": "a regra do WirePlumber arrancada chega ao lar que o servidor de som lê",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "        (LAR / \".config/wireplumber/wireplumber.conf.d\" / alvo.name).write_bytes(conteudo)\n",
+   "para": "        pass\n",
    "antigos": []
   }
  ],

@@ -80,12 +80,18 @@ def test_casa_so_mexe_na_vm_e_a_cura_volta(tmp_path: Path, monkeypatch: Any) -> 
     for nome, valor in {"RAIZ": tmp_path, "LAR": tmp_path / "lar", "exigir_a_vm": lambda: None,
                         "rodar": lambda *_, **__: "", "nomes_dos_nos": lambda: nos.pop(0)}.items():
         monkeypatch.setattr(casa, nome, valor)
+    regra, no_lar = tmp_path / casa.REGRAS_DO_SOM / "54.conf", tmp_path / "lar/.config/wireplumber/wireplumber.conf.d/54.conf"
+    for copia in (regra, no_lar):
+        copia.parent.mkdir(parents=True)
+        copia.write_text("prioridade = 50")
     peca = casa.Casa()
     peca._montada = True
     peca.fazer(Passo("casa.arranca", valores={"arquivo": "a.py", "de": "cura()", "para": "pass"}))
-    assert alvo.read_text() == "pass\ncura()\n"
+    peca.fazer(Passo("casa.arranca", valores={"arquivo": f"{casa.REGRAS_DO_SOM}/54.conf", "de": " = 50", "para": ""}))
+    assert (alvo.read_text(), no_lar.read_text()) == ("pass\ncura()\n", "prioridade")
     peca.desmontar()
     assert (alvo.read_text(), nos) == ("cura()\ncura()\n", [])
+    assert regra.read_text() == no_lar.read_text() == "prioridade = 50"
     assert ("stop", *casa.DO_SOM) in feitos
     with pytest.raises(ValueError, match="fora da árvore"):
         casa.arrancar(tmp_path, {"arquivo": "../fora.py", "de": "a", "para": "b"})

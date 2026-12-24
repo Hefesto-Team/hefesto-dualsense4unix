@@ -26,6 +26,7 @@ MORDIDAS = RAIZ / "tests" / "mordidas"
 DO_LAR = (".config/hefesto-dualsense4unix", ".local/state/hefesto-dualsense4unix",
           ".local/share/hefesto-dualsense4unix", ".cache/hefesto-dualsense4unix",
           ".local/state/wireplumber")
+REGRAS_DO_SOM = "assets/wireplumber"
 PRAZO_DO_COMANDO_S = 60.0
 PASSO_DA_ESPERA_S = 0.05
 JANELA_DA_CPU_S = 1.0
@@ -146,8 +147,14 @@ def arrancar(raiz: Path, valores: Mapping[str, Any]) -> tuple[Path, bytes]:
     inteiro = alvo.read_bytes()
     if inteiro.count(de.encode()) < 1:
         raise LookupError(f"o trecho da cura não existe mais em {arquivo}")
-    alvo.write_bytes(inteiro.replace(de.encode(), para.encode(), 1))
+    por_no_lugar(raiz, alvo, inteiro.replace(de.encode(), para.encode(), 1))
     return alvo, inteiro
+
+
+def por_no_lugar(raiz: Path, alvo: Path, conteudo: bytes) -> None:
+    alvo.write_bytes(conteudo)
+    if alvo.parent == (raiz / REGRAS_DO_SOM).resolve() and alvo.suffix == ".conf":
+        (LAR / ".config/wireplumber/wireplumber.conf.d" / alvo.name).write_bytes(conteudo)
 
 
 class Casa:
@@ -228,7 +235,7 @@ class Casa:
         esperar(lambda: not any(MARCA_DA_CASA in n for n in nomes_dos_nos()), PRAZO_DOS_NOS_S,
                 "a saída dos nós virtuais do cenário anterior")
         for alvo, inteiro in reversed(self._arrancadas):
-            alvo.write_bytes(inteiro)
+            por_no_lugar(RAIZ, alvo, inteiro)
         self._arrancadas.clear()
         for pasta in DO_LAR:
             shutil.rmtree(LAR / pasta, ignore_errors=True)
