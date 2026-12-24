@@ -741,6 +741,7 @@ class _EvdevReconnectLoop:
     _active_dev: Any = None
     _grab: bool = False
     _soltando: bool = False
+    _fechando: bool = False
     _stale_watch: Any = None
     _espera_sem_no: Any = None
     _THREAD_NAME: ClassVar[str] = "hefesto-evdev-base"
@@ -847,9 +848,9 @@ class _EvdevReconnectLoop:
 
     @property
     def grab_state(self) -> str:
-        if self._soltando:
-            return "pending" if self._grab else "off"
-        return "pending" if self._grab and self._grab_state == "off" else self._grab_state
+        if not self._grab:
+            return "off"
+        return "pending" if self._soltando or self._grab_state == "off" else self._grab_state
 
     def set_grab(self, grab: bool) -> bool:
         self._grab = grab
@@ -858,8 +859,8 @@ class _EvdevReconnectLoop:
             self._grab_state = "pending" if grab else "off"
             return True
         if not grab and self._grab_state == "held":
-            self._soltando = True
             _A_SOLTAR[_no_do(dev)] = self
+            self._soltando = True
         demora = not grab or self._vez_da_captura.locked() or self._outro_que_solta(dev)
         if demora and no_fio_do_laco() and correr_fora_do_laco(self._acertar_a_captura):
             return True
@@ -873,6 +874,8 @@ class _EvdevReconnectLoop:
         with self._vez_da_captura:
             dev, presa = self._active_dev, self._grab_state == "held"
             if dev is None:
+                if not self._fechando:
+                    _esquecer_a_soltura(self)
                 return True
             if not self._grab:
                 self._soltar_a_captura(dev, presa)
@@ -1071,10 +1074,11 @@ class _EvdevReconnectLoop:
 
     def _largar_o_no(self, dev: Any) -> None:
         with getattr(self, "_leitura_lock", contextlib.nullcontext()):
-            self._active_dev = None
+            self._fechando, self._active_dev = True, None
         with self._vez_da_captura:
             with contextlib.suppress(Exception):
                 dev.close()
+            self._fechando = False
             if not self._grab:
                 self._grab_state = "off"
             _esquecer_a_soltura(self)

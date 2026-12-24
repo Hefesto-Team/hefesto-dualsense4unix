@@ -350,11 +350,25 @@
    "de": "        if not correr_fora_do_laco(aberto.acertar):\n            aberto.acertar()\n",
    "para": "        aberto.acertar()\n",
    "antigos": []
+  },
+  {
+   "o_que": "a soltura pedida com o nó a fechar deixa o leitor pendente para sempre",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "                if not self._fechando:\n                    _esquecer_a_soltura(self)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a recusa antiga se lê em quem já não quer a captura",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        if not self._grab:\n            return \"off\"\n        return \"pending\" if self._soltando or self._grab_state == \"off\" else self._grab_state\n",
+   "para": "        if self._soltando:\n            return \"pending\" if self._grab else \"off\"\n        return \"pending\" if self._grab and self._grab_state == \"off\" else self._grab_state\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 331200,
-  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras)."
+  "valor": 332000,
+  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, sobe para 332 000 com a soltura pedida com o nó a fechar e a recusa antiga (331 778 letras)."
  }
 }

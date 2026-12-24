@@ -2885,6 +2885,37 @@ def test_o_no_que_fecha_antes_da_soltura_nao_deixa_a_captura_dada_por_feita():
     assert leitor.set_grab(True) and dono == [outro]
 
 
+def test_a_soltura_pedida_com_o_no_a_fechar_nao_deixa_o_leitor_pendente(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    dono: list[Any] = []
+    leitor, no_do = _leitor_no(_NoComRcu(dono)), evdev_reader._no_do
+    leitor.set_grab(True)
+
+    def fecha_no_meio(dev: Any) -> str:
+        if leitor._active_dev is dev:
+            leitor._largar_o_no(dev)
+        return no_do(dev)
+
+    monkeypatch.setattr(evdev_reader, "_no_do", fecha_no_meio)
+    leitor.set_grab(False)
+    monkeypatch.undo()
+    assert not dono and leitor not in evdev_reader._A_SOLTAR.values()
+    leitor._active_dev = _NoComRcu(dono)
+    assert leitor.set_grab(True) and leitor.grab_state == "held"
+
+
+def test_a_recusa_antiga_nao_se_le_em_quem_ja_nao_quer_a_captura():
+    leitor = _reader_com_grab_recusado(_DevOcupado(ocupado=True))
+
+    async def ceder() -> str:
+        with leitor._vez_da_captura:
+            leitor.set_grab(False)
+            return leitor.grab_state
+
+    assert asyncio.run(ceder()) == "off"
+
+
 def test_grab_do_primario_dobrado_e_a_conta_das_duas_metades():
     dev = _DevOcupado(ocupado=True)
     reader = _reader_com_grab_recusado(dev)
