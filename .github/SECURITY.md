@@ -23,7 +23,7 @@ Ajuda muito o relato trazer:
 3. A correção é feita em particular e sai numa versão nova, com o seu nome no aviso se você quiser.
 4. Só então o aviso fica público, pela página de segurança do repositório e pelo `CHANGELOG.md`.
 
-Não há programa de recompensa em dinheiro: o Hefesto é feito por pessoas, sem financiamento.
+Não há programa de recompensa em dinheiro: o Hefesto é feito por pessoas e vive de doações.
 
 ## Versões que recebem correção
 

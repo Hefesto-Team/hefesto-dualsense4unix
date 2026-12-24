@@ -7,6 +7,10 @@ simples ao mais fundo:
 2. **Medir.** Cole na issue a saída de `hefesto-dualsense4unix doctor --para-colar`. Ela não traz o endereço do controle nem o nome da sua conta.
 3. **Mexer no código.** Combine antes numa issue; o que já está em andamento está nas [issues abertas](https://github.com/Hefesto-Team/hefesto-dualsense4unix/issues). Quem contribui entra no `.mailmap`, e daí em diante o pull request é revisado.
 
+Ao enviar uma contribuição, você declara que o trabalho é seu, ou que pode enviá-lo, e o publica sob a GPL-3.0-or-later, a
+licença do projeto. O nome e o e-mail do commit e do `.mailmap` ficam públicos para sempre; para esconder o seu, use o
+[e-mail noreply do GitHub](https://docs.github.com/pt/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address).
+
 ## Começar
 
 ```bash

@@ -4,6 +4,9 @@ title: "[Ideia] "
 labels: ["enhancement"]
 type: Ideia
 body:
+  - type: markdown
+    attributes:
+      value: Esta issue é pública. Não cole senha, e-mail, endereço de controle nem o nome da sua conta.
   - type: textarea
     id: problema
     attributes:

@@ -8,6 +8,7 @@ body:
     attributes:
       value: |
         Obrigado por avisar. Quanto mais preciso o relato, mais rápido sai a correção.
+        Esta issue é pública. Não cole senha, e-mail, endereço de controle nem o nome da sua conta.
         Para uma dúvida de uso, prefira as [Discussões](https://github.com/Hefesto-Team/hefesto-dualsense4unix/discussions/categories/q-a).
   - type: textarea
     id: o-que-aconteceu
@@ -73,5 +74,5 @@ body:
     id: registro
     attributes:
       label: Registro do serviço
-      description: O fim de `journalctl --user -u hefesto-dualsense4unix --since "10 min ago"`, se o problema aparece ali.
+      description: O fim de `journalctl --user -u hefesto-dualsense4unix --since "10 min ago"`, se o problema aparece ali. Leia antes de colar; aparecem os nomes dos jogos e, às vezes, o caminho das suas pastas.
       render: shell

@@ -428,6 +428,8 @@ if [[ "$(id -u)" -eq 0 && "${DRY_RUN}" -eq 0 && "${HEFESTO_INSTALL_EM_CONTEINER:
     die "não rode com sudo na frente: o HOME passaria a ser o do root, e nada chegaria à sessão de quem usa o computador. Rode ./install.sh sem sudo; ele pede a senha de administrador uma vez. Nada foi instalado."
 fi
 
+printf 'O Hefesto vem sem garantia e mexe em módulos do kernel, no som e no sudo: --dry-run mostra antes, ./uninstall.sh desfaz.\n'
+
 if [[ "${DRY_RUN:-0}" -eq 0 ]]; then
     _PULOS_DE_ROOT="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/install-pulou-root"
     _TEMPO_DOS_PASSOS="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/install-tempo-por-passo.tsv"

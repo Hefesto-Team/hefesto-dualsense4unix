@@ -25,7 +25,8 @@
 ## Antes de pedir a revisão
 
 - [ ] `bash scripts/portoes.sh` e `bash scripts/rodar-a-suite.sh --tudo` verdes.
-- [ ] Commits assinados, com o autor no `.mailmap`.
+- [ ] Commits assinados, com o autor no `.mailmap` (o e-mail fica público).
+- [ ] O trabalho é meu, ou posso enviá-lo, e sai sob a GPL-3.0-or-later.
 - [ ] Vale para o cabo e para o Bluetooth, e para um a quatro controles.
 
 ## Como testei

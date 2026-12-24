@@ -4,6 +4,9 @@ title: "[Jogo] "
 labels: ["jogo ou emulador"]
 type: Jogo ou emulador
 body:
+  - type: markdown
+    attributes:
+      value: Esta issue é pública. Não cole senha, e-mail, endereço de controle nem o nome da sua conta.
   - type: input
     id: nome
     attributes:
