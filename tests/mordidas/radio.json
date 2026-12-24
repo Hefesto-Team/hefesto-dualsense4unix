@@ -407,7 +407,10 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
    "de": "return movimento.em_curso and movimento.motivo != MOTIVO_SEM_CONFIRMACAO",
    "para": "return movimento.em_curso and movimento.passo in PASSOS_EM_QUE_O_DESTINO_MUDA",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_radio.py::test_depois_do_gesto_o_destino_nao_muda"
+   ]
   },
   {
    "o_que": "quem pede para parear espera a escolha do adaptador",
