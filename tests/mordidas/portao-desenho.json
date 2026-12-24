@@ -239,6 +239,41 @@
       "de": "  .ctl[data-contorno] .unico > .desenho > .gl,.stick",
       "para": "  .ctl[data-contorno] .nada,.stick",
       "antigos": []
+    },
+    {
+      "o_que": "o Parar da Vibração que volta ao vermelho cheio escrito à mão é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba05.py",
+      "de": "  .acoes-col .btn.on{",
+      "para": "  .acoes-col .btn.parar{background:#c62828;border-color:#c62828;color:#fff}\n  .acoes-col .btn.on{",
+      "antigos": []
+    },
+    {
+      "o_que": "o papel do botão que para ou apaga pintado de vermelho é acusado em toda aba",
+      "arquivo": "src/hefesto_dualsense4unix/interface/topo.html",
+      "de": ".btn.do-gesto,.btn-conf.do-gesto{border-color:var(--comment);color:var(--fg)}",
+      "para": ".btn.do-gesto,.btn-conf.do-gesto{border-color:var(--red);color:var(--red)}",
+      "antigos": []
+    },
+    {
+      "o_que": "o Remover da Perfis que fica vermelho só na hora da pergunta é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba10.py",
+      "de": ".btn.do-gesto.pergunta{border-color:var(--orange)}",
+      "para": ".btn.do-gesto.pergunta{border-color:var(--red)}",
+      "antigos": []
+    },
+    {
+      "o_que": "o fechar da janela que fica vermelho debaixo do mouse é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "de": ".tn-x:hover { border-color:var(--texto-suave) }",
+      "para": ".tn-x:hover { border-color:var(--red);color:var(--red) }",
+      "antigos": []
+    },
+    {
+      "o_que": "o Parar tudo da Experimental que volta ao vermelho é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+      "de": "border:1px solid var(--comment);background:transparent;color:var(--fg); font:700 12.5px",
+      "para": "border:1px solid var(--red);background:var(--red);color:#1e1f29; font:700 12.5px",
+      "antigos": []
     }
   ],
   "nao_mordem": []

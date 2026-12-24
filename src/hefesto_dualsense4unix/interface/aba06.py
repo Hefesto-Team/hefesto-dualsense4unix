@@ -346,7 +346,7 @@ FILA = '''
             <label for="conf-padrao" class="btn amarelo-padrao">Voltar ao padrão</label>
             <label for="conf-padrao" class="veu"></label>
             <span class="confirma"><span>Voltar ao padrão os botões, as velocidades e os gestos?</span>
-              <label for="conf-padrao" class="btn-conf vermelho" data-gesto="padrao-da-aba">Confirmar</label>
+              <label for="conf-padrao" class="btn-conf do-gesto voltar" data-gesto="padrao-da-aba">Confirmar</label>
               <label for="conf-padrao" class="btn-conf">Cancelar</label></span>
           </span>
         </div>'''
@@ -575,7 +575,7 @@ CSS = CSS_GLIFO + """
 .tn-topo { display:flex;align-items:center;gap:9px;padding:14px 18px 0;flex:none }
 .tn-tit { font-size:14.5px;font-weight:600;color:var(--purple) }
 .tn-x { margin-left:auto;width:26px;height:26px;border-radius:6px;text-decoration:none; border:1px solid var(--border-forte);color:var(--fg);font-size:14px; display:flex;align-items:center;justify-content:center }
-.tn-x:hover { border-color:var(--red);color:var(--red) }
+.tn-x:hover { border-color:var(--texto-suave) }
 .tn-corpo { padding:11px 18px 16px;display:flex;flex-direction:column;min-height:0 }
 .tn-corpo > .moldura { overflow-y:auto;min-height:0;scrollbar-gutter:stable }
 .tn-corpo > .moldura { scrollbar-width:thin; scrollbar-color:var(--border-forte) var(--panel-2, #21222c) }
@@ -624,7 +624,6 @@ CSS = CSS_GLIFO + """
 .confirma { display:none;position:absolute;bottom:calc(100% + 8px);left:0;right:0;z-index:6; align-items:center;gap:8px;background:var(--elevated);border:1px solid var(--orange); border-radius:7px;padding:8px 10px;font-size:11.5px;color:var(--texto-suave) }
 .confirma span { flex:1 }
 .btn-conf { height:var(--h-acao);padding:0 13px;border-radius:7px;font-size:12.5px; font-family:inherit;cursor:pointer;border:1px solid var(--comment); background:transparent;color:var(--texto-suave); display:inline-flex;align-items:center;justify-content:center }
-.btn-conf.vermelho { border-color:var(--red);color:var(--red) }
 .abre-conf { position:absolute;width:0;height:0;opacity:0;pointer-events:none }
 .veu { display:none;position:fixed;inset:0;z-index:5;cursor:default }
 .abre-conf:checked ~ .veu { display:block }
@@ -744,7 +743,7 @@ CSS = CSS_GLIFO + """
 .tab.ges2 td.x { width:32px;text-align:right }
 .tab.ges2 tr[data-vale="nao"] { display:none }
 .tira-gesto { width:26px;height:26px;border-radius:6px;border:1px solid var(--border-forte);background:transparent;color:var(--fg);font-size:14px;line-height:1;cursor:pointer;padding:0 }
-.tira-gesto:hover { border-color:var(--red);color:var(--red) }
+.tira-gesto:hover { border-color:var(--texto-suave) }
 .novo-gesto { position:relative }
 .novo-gesto > summary { list-style:none;height:26px;padding:0 12px;font-size:12px;display:inline-flex;align-items:center;cursor:pointer }
 .novo-gesto > summary::-webkit-details-marker { display:none }

@@ -631,12 +631,12 @@ CSS_TELA = """
   .op3:hover{border-color:var(--purple)}
   .op3 svg{width:18px;height:18px;flex:none;color:var(--texto-suave)}
   .op3.on{border-color:var(--tipo);box-shadow:inset 0 0 0 1px var(--tipo);background:rgba(255,184,108,.08)}
-  .op3.gravar{grid-column:1 / -1;justify-content:center;border-color:var(--red);color:var(--red);font-weight:600}
-  .op3.gravar .ponto{width:9px;height:9px;border-radius:50%;background:var(--red)}
-  .op3.gravar.ouvindo{background:rgba(255,85,85,.12)}
+  .op3.gravar{grid-column:1 / -1;justify-content:center;border-color:var(--comment);font-weight:600}
+  .op3.gravar .ponto{width:9px;height:9px;border-radius:50%;background:currentColor}
+  .op3.gravar.ouvindo{background:var(--sel-bg)}
   .op3.gravar.recusou{border-color:var(--orange);color:var(--orange);background:rgba(255,184,108,.10)}
   .op3.gravar.recusou .ponto{background:transparent;box-shadow:inset 0 0 0 2px var(--orange)}
-  .op3.gravar[data-gravando="sim"]{background:rgba(255,85,85,.12)}
+  .op3.gravar[data-gravando="sim"]{background:var(--sel-bg)}
   .seq-grade{grid-template-columns:repeat(2,1fr)}
   .seq-passos{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:42px;padding:6px 10px;border-radius:8px;
     border:1px dashed var(--border-forte);background:var(--app-bg)}

@@ -577,7 +577,7 @@ CSS_POPUP = """  .tela-nova{display:none;position:fixed;inset:0;z-index:60;
   .tn-x{margin-left:auto;width:26px;height:26px;border-radius:6px;text-decoration:none;
         border:1px solid var(--border-forte);color:var(--fg);font-size:14px;
         display:flex;align-items:center;justify-content:center}
-  .tn-x:hover{border-color:var(--red);color:var(--red)}
+  .tn-x:hover{border-color:var(--texto-suave)}
   .tn-corpo{padding:11px 18px 16px;display:flex;flex-direction:column;min-height:0}
   .tn-corpo > .moldura{overflow-y:auto;min-height:0;scrollbar-gutter:stable}
   .tn-corpo > .moldura{scrollbar-width:thin;

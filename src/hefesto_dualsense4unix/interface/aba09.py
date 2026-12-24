@@ -191,12 +191,7 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
   .so-avulso.mostra + .acao{display:none}
   .acao{display:flex;align-items:center}
   .coluna .acao > .btn{flex:1;min-width:0;width:auto}
-  .btn.vermelho.verde{color:var(--green)}
-  .btn.vermelho.verde:hover{border-color:var(--green);color:var(--green)}
-  .btn.borda-vermelha{border-color:var(--red);color:var(--red)}
-  .btn.borda-vermelha:hover{background:rgba(255,85,85,.08)}
-  .btn.borda-vermelha.verde{border-color:var(--green);color:var(--green)}
-  .btn.borda-vermelha.verde:hover{background:rgba(80,250,123,.08)}
+  .btn.do-gesto.verde:hover{background:rgba(80,250,123,.08)}
 
   .seg.bat-perfis{flex-direction:column;flex-wrap:nowrap;gap:3px}
   .seg.bat-perfis button{flex:0 0 var(--h-acao);height:var(--h-acao);min-width:0;
@@ -483,7 +478,7 @@ MIOLO = f'''
         </div>
         <div class="avancadas">
           <div class="coluna col-servico">
-{item(ROTULO_PARAR, "Os controles viram gamepads comuns. Pergunta antes", "btn vermelho borda-vermelha", gesto=_gesto("parar-ou-retomar"), extra=f' data-campo="{CAMPO_DO_VERDE}" data-hef-alvo="classe" data-hef-classe="verde"')}
+{item(ROTULO_PARAR, "Os controles viram gamepads comuns. Pergunta antes", "btn do-gesto parar", gesto=_gesto("parar-ou-retomar"), extra=f' data-campo="{CAMPO_DO_VERDE}" data-hef-alvo="classe" data-hef-classe="verde"')}
 {item(ROTULO_ATUALIZAR, DICA_ATUALIZAR, gesto=_gesto("atualizar"), em_voo=EM_VOO_ATUALIZAR)}
 {item_escondido("Corrigir o serviço", "Faz o serviço subir do jeito certo", "corrigir-modo", CAMPO_DO_MODO_AVULSO)}
 {item_cinza("Reiniciar", "Para e liga de novo", "reiniciar")}
@@ -708,7 +703,7 @@ if "Não muda nada" in _ATRS:
                      "é falso: ele relê os atalhos e reescreve o ambiente da Steam.")
 
 _PARAR = re.search(
-    r'<button class="btn vermelho borda-vermelha"[^>]*data-gesto="parar-ou-retomar"[^>]*>',
+    r'<button class="btn do-gesto parar"[^>]*data-gesto="parar-ou-retomar"[^>]*>',
     _ACOES_DO_SERVICO)
 if not _PARAR:
     raise SystemExit("ERRO: o botão Parar/Retomar sumiu da coluna do serviço.")
@@ -716,9 +711,7 @@ for _exigido in (f'data-campo="{CAMPO_DO_VERDE}"', 'data-hef-alvo="classe"',
                  'data-hef-classe="verde"'):
     if _exigido not in _PARAR.group(0):
         raise SystemExit(f"ERRO: o botão Parar/Retomar perdeu `{_exigido}` — ele "
-                         "ficaria vermelho dizendo «Retomar».")
-if ".btn.vermelho.verde{" not in CSS:
-    raise SystemExit("ERRO: a regra que deixa o verde vencer o vermelho sumiu.")
+                         "ficaria com o símbolo de parar dizendo «Retomar».")
 if 'data-gesto="ver-detalhes"' in MIOLO or 'data-gesto="retomar"' in MIOLO:
     raise SystemExit("ERRO: o «Ver detalhes» ou o «Retomar» separado voltaram — o pedido "
                      "foi o registro sempre à vista e um botão só para parar e retomar.")

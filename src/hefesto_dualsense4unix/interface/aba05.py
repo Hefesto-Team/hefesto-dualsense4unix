@@ -263,8 +263,6 @@ CSS = """  .vib{
 
   .acoes-col{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
   .acoes-col .btn{width:100%;min-width:0;justify-content:center;padding:0 4px;font-size:11.5px}
-  .acoes-col .btn.vermelho,.acoes-col .btn.vermelho:hover{
-    background:#c62828;border-color:#c62828;color:#fff;font-weight:600}
   .acoes-col .btn.on{border-color:var(--orange);background:rgba(255,184,108,.1);color:var(--orange)}
 
   .vib .ds-svg [id$="-feat-rumble-esquerdo"] .peca,
@@ -513,7 +511,7 @@ def _coluna(c, e=None, conectado=None):
               <button class="btn" data-papel="testar-haptica" data-campo="em-teste-h"
                       data-hef-alvo="classe" data-hef-atributo="aria-pressed"
                       aria-pressed="false">Háptica</button>
-              <button class="btn vermelho" data-papel="parar"
+              <button class="btn do-gesto parar" data-papel="parar"
                       data-hef-rotulo="o texto do botão">Parar</button>
             </div>
           </div>'''

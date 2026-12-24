@@ -90,8 +90,8 @@
 .ext { grid-template-columns:28px minmax(150px,1.05fr) minmax(0,2fr) 196px 112px auto 30px 26px }
 .ext-conf { width:30px;height:26px;border-radius:6px;border:1px solid var(--border-forte);background:transparent; color:var(--texto-suave);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:none }
 .ext-conf:hover,.ext-conf.aberta { border-color:var(--purple);color:var(--purple);background:var(--sel-bg) }
-.ja-parar { height:32px;padding:0 15px;border-radius:7px;border:1px solid var(--red);background:var(--red);color:#1e1f29; font:700 12.5px 'Space Grotesk',system-ui,sans-serif;display:inline-flex;align-items:center;gap:8px;cursor:pointer; box-shadow:0 0 0 3px rgba(255,85,85,.14);white-space:nowrap }
-.ja-parar:hover { background:#ff6e6e }
+.ja-parar { height:32px;padding:0 15px;border-radius:7px;border:1px solid var(--comment);background:transparent;color:var(--fg); font:700 12.5px 'Space Grotesk',system-ui,sans-serif;display:inline-flex;align-items:center;gap:8px;cursor:pointer; box-shadow:0 0 0 3px rgba(255,85,85,.14);white-space:nowrap }
+.ja-parar:hover { border-color:var(--texto-suave) }
 .tn-topo .ja-parar + .tn-x, .tn-topo .ja-parar + .mj-fecho > .tn-x { margin-left:4px }
 .ja-corpo { display:grid;grid-template-columns:316px minmax(0,1fr);gap:14px;padding:12px 18px 14px;flex:1;min-height:0 }
 .ja-agora { border:1px solid var(--border-sutil);border-radius:8px;background:var(--app-bg);padding:9px 12px 10px; display:flex;flex-direction:column;gap:9px;min-height:0;min-width:0 }
@@ -397,7 +397,7 @@
 #mod-janela .btn.mj-acao.forte { height:32px;padding:0 16px;background:var(--purple);border-color:var(--purple);color:#1e1f29;
   font-weight:700 }
 #mod-janela .btn.mj-acao.forte.apagado { background:transparent;border-color:var(--border-sutil);color:var(--fg) }
-#mod-janela .btn.mj-acao.armada { border-color:var(--red);color:var(--red) }
+#mod-janela .btn.mj-acao.armada { border-color:var(--orange);color:var(--orange) }
 #mod-janela .ap.mj-ap-linha .btn.mj-acao.armada { height:24px;padding:0 8px;gap:4px;font-size:11px;flex:none }
 #mod-janela .ap.mj-ap-linha .btn.mj-acao.armada > svg { display:none }
 #mod-janela .mj-acao.em-curso, #mod-janela .mj-chave.em-curso, #mod-janela .mj-alvo.em-curso {
@@ -504,7 +504,7 @@
 #mod-janela .mj-forma .onda { width:34px }
 #mod-janela .mj-x { width:18px;height:18px;border-radius:50%;border:0;background:none;color:var(--texto-suave);cursor:pointer;
   font-size:13px;line-height:1;padding:0 }
-#mod-janela .mj-x:hover { color:var(--red) }
+#mod-janela .mj-x:hover { color:var(--fg) }
 #mod-janela .seg.mj-modos { display:inline-flex;gap:0;flex:none;flex-wrap:nowrap;border:1px solid var(--border-forte);
   border-radius:6px;overflow:hidden }
 #mod-janela .seg.mj-modos button { flex:none;min-width:0;width:34px;height:28px;padding:0;display:inline-flex;
