@@ -5281,15 +5281,16 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
     async def _handle_radio_busca_set(self, params: dict[str, Any]) -> dict[str, Any]:
         ligada = params.get("ligada")
         destino = params.get("destino")
-        if not isinstance(ligada, bool):
-            raise ValueError("radio.busca.set: `ligada` é true ou false")
+        palpite = params.get("palpite", False)
+        if not isinstance(ligada, bool) or not isinstance(palpite, bool):
+            raise ValueError("radio.busca.set: `ligada` e `palpite` são true ou false")
         if destino is not None and not isinstance(destino, str):
             raise ValueError("radio.busca.set: `destino` é o endereço do adaptador")
         central = self._a_central()
         if central is None:
             return {"status": "sem_central", "busca": None}
         resposta = await asyncio.to_thread(
-            central.ligar_a_busca, ligada, (destino or "").strip() or None)
+            central.ligar_a_busca, ligada, (destino or "").strip() or None, palpite=palpite)
         return dict(resposta)
 
     async def _handle_radio_dispensar(self, params: dict[str, Any]) -> dict[str, Any]:

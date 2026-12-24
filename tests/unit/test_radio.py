@@ -6525,15 +6525,204 @@ def test_outro_aparelho_e_adaptador_fora_da_maquina_seguem_recusados(
     assert onde_buscou(mesa2.mundo) == [rm.HCIS[QUARTO], rm.HCIS[VARANDA]]
 
 
-@pytest.mark.parametrize("passo", [cr.PASSO_PAREANDO, cr.PASSO_CONFERINDO])
-def test_depois_do_gesto_o_destino_nao_muda(diario_a16: Path, fechar: list[Any], passo: str) -> None:
+class ParPreso:
+    def __init__(self, mesa: Any, fechar: list[Any]) -> None:
+        self.dentro, self.portao = threading.Event(), threading.Event()
+        chamar = mesa.mundo.chamar
+
+        def segurar(destino: str, caminho: str, interface: str, metodo: str, *a: Any, **k: Any
+                    ) -> Any:
+            if metodo == "Pair" and not self.portao.is_set():
+                self.dentro.set()
+                self.portao.wait(30.0)
+                volta = chamar(destino, caminho, interface, metodo, *a, **k)
+                mesa.mundo.pair_falha = False
+                return volta
+            return chamar(destino, caminho, interface, metodo, *a, **k)
+
+        mesa.mundo.chamar = segurar
+        fechar.append(lambda: self.portao.set())
+
+    def soltar_e_segurar(self) -> None:
+        self.dentro.clear()
+        portao, self.portao = self.portao, threading.Event()
+        portao.set()
+
+
+def _abrir_o_conectar(mesa: Mesa, palpite: str) -> None:
+    aberto, durante = threading.Event(), mesa.relogio.durante
+
+    def esperar_a_abertura() -> None:
+        aberto.wait(10.0)
+        if durante is not None:
+            durante()
+
+    mesa.relogio.durante = esperar_a_abertura
+    resposta = mesa.ponte.resultado(
+        "radio.busca.set", ligada=True, destino=palpite, palpite=True)
+    aberto.set()
+    assert resposta["status"] == "ok", resposta
+
+
+def _segura_ate_parear(mesa: Mesa, controle: str, depois_de: float = 0.5) -> None:
+    comeca = mesa.relogio() + depois_de
+
+    def durante() -> None:
+        fisico = mesa.mundo.fisicos[controle]
+        if mesa.relogio() < comeca or fisico.conectado_em:
+            return
+        mesa.mundo.segurar_ps_create(controle)
+        for adaptador in TRES:
+            if mesa.mundo.objeto(adaptador, controle) is not None:
+                _ouvir(mesa.mundo, adaptador, controle)
+
+    mesa.relogio.durante = durante
+
+
+@pytest.mark.parametrize("falha", [False, True], ids=["pareou", "nao-pareou"])
+@pytest.mark.parametrize(("onde", "outro"), PARES)
+def test_escolher_durante_o_pareamento_leva_o_controle_ao_escolhido(
+    diario_a16: Path, fechar: list[Any], onde: str, outro: str, falha: bool,
+) -> None:
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
-    em_voo = mesa.central._guardar(cr.Movimento(
-        VERDE, QUARTO, cr.ESPERANDO, passo, pareou_no_destino=passo == cr.PASSO_CONFERINDO,
-        comecou=mesa.relogio()))
-    assert mesa.chip(VARANDA)["status"] == "ocupado"
-    assert mesa.central.movimento_de(VERDE) == em_voo
+    preso = ParPreso(mesa, fechar)
+    mesa.mundo.pair_falha = falha
+    rm.o_usuario_pareia(mesa.relogio, mesa.mundo, mesa.central, VERDE)
+    _abrir_o_conectar(mesa, onde)
+    assert preso.dentro.wait(5.0), mesa.central.movimentos()
+
+    comeco = time.monotonic()
+    resposta = mesa.chip(outro)
+    assert time.monotonic() - comeco < 2.0, "a escolha esperou o passo terminar"
+    assert (resposta["status"], resposta["movimento"]["destino"]) == ("ok", outro), resposta
+    (publicado,) = mesa.central.publicar()["movimentos"]
+    assert (publicado["aparelho"], publicado["destino"]) == (VERDE, outro)
+    _segura_ate_parear(mesa, VERDE)
+    preso.portao.set()
+    (fim,) = mesa.esperar()
+    assert (fim.estado, fim.aparelho, fim.destino) == (cr.CHEGOU, VERDE, outro), fim
+    assert mesa.mundo.onde_esta(rm.uniq(VERDE)) == outro
+    assert mesa.mundo.objeto(onde, VERDE) is None, "o pareamento de antes ficou"
+    _a_janela_de_cada_um_fechou(mesa.mundo)
+
+
+@pytest.mark.parametrize("escolha", TRES)
+@pytest.mark.parametrize("palpite", [SALA, QUARTO])
+def test_quem_pede_para_parear_espera_a_escolha_do_adaptador(
+    diario_a16: Path, fechar: list[Any], palpite: str, escolha: str,
+) -> None:
+    mundo = mundo_da_madrugada()
+    mundo.pareado(SALA, ROXO, conectado=False, host=False)
+    mesa = Mesa(mundo)
+    fechar.append(mesa.fechar)
+    antes: list[Any] = []
+    _segura_ate_parear(mesa, ROXO)
+    mesa.relogio.agendar(8.0, lambda: antes.extend([
+        mundo.metodos("Pair"), mesa.central.publicar()["pedindo"], mesa.chip(escolha)["status"]]))
+    _abrir_o_conectar(mesa, palpite)
+    (fim,) = mesa.esperar()
+    assert antes[0] == [] and antes[2] == "ok", "pareou no palpite, sem a escolha"
+    assert [p["aparelho"] for p in antes[1]] == [ROXO], "quem pede sumiu da tela"
+    assert (fim.estado, fim.aparelho, fim.destino) == (cr.CHEGOU, ROXO, escolha), fim
+
+
+def test_com_um_adaptador_so_quem_pede_entra_sozinho(diario_a16: Path, fechar: list[Any]) -> None:
+    mundo = rm.RadioDeMentira(adaptadores=(SALA,))
+    mundo.pareado(SALA, ROXO, conectado=False, host=False)
+    mesa = Mesa(mundo)
+    fechar.append(mesa.fechar)
+    mesa.relogio.agendar(0.5, lambda: (mundo.segurar_ps_create(ROXO),
+                                       _ouvir(mundo, SALA, ROXO)))
+    mesa.relogio.durante = lambda: (mundo.segurar_ps_create(ROXO)
+                                    if mundo.fisicos[ROXO].pareando else None)
+    _abrir_o_conectar(mesa, SALA)
+    (fim,) = mesa.esperar()
+    assert (fim.estado, fim.aparelho, fim.destino) == (cr.CHEGOU, ROXO, SALA), fim
+
+
+@pytest.mark.parametrize("cedo", [False, True], ids=["um-depois-do-outro", "antes-de-acabar"])
+def test_quatro_em_sequencia_vao_cada_um_ao_seu_adaptador(
+    diario_a16: Path, fechar: list[Any], cedo: bool,
+) -> None:
+    mundo = rm.RadioDeMentira()
+    mundo.fisicos.update({c: rm.Fisico(c, rm.CLASSE_DE_CONTROLE) for c in QUATRO})
+    mesa = Mesa(mundo)
+    fechar.append(mesa.fechar)
+    preso = ParPreso(mesa, fechar)
+    escolheu, faltam = threading.Event(), list(QUATRO)
+    fechar.append(escolheu.set)
+
+    def durante() -> None:
+        if [m.passo for m in mesa.central.movimentos() if m.em_curso] == [cr.PASSO_GESTO]:
+            escolheu.wait(10.0)
+            if len(faltam) > len(QUATRO) - pedidos:
+                rm.o_usuario_pareia(mesa.relogio, mundo, mesa.central, faltam.pop(0))
+
+    mesa.relogio.durante = durante
+    destinos = (SALA, QUARTO, SALA, VARANDA)
+    for pedidos, destino in enumerate(destinos, 1):
+        escolheu.clear()
+        assert mesa.ponte.resultado(
+            "radio.busca.set", ligada=True, destino=SALA, palpite=True)["status"] == "ok"
+        assert mesa.chip(destino)["status"] == "ok"
+        escolheu.set()
+        if cedo and pedidos > 1:
+            preso.soltar_e_segurar()
+        assert preso.dentro.wait(10.0), mesa.central.movimentos()
+        if not cedo:
+            preso.soltar_e_segurar()
+            mesa.esperar()
+    preso.portao.set()
+    mesa.esperar()
+    assert [mundo.onde_esta(rm.uniq(c)) for c in QUATRO] == list(destinos)
+
+
+@pytest.mark.parametrize("controle", QUATRO)
+def test_o_controle_de_outro_adaptador_troca_no_meio_do_pareamento(
+    diario_a16: Path, fechar: list[Any], controle: str,
+) -> None:
+    mundo = rm.RadioDeMentira()
+    for c in QUATRO:
+        mundo.pareado(SALA, c, nome="Lia" if c == controle else "")
+    mesa = Mesa(mundo)
+    fechar.append(mesa.fechar)
+    preso = ParPreso(mesa, fechar)
+    _segura_ate_parear(mesa, controle, 4.0)
+    assert mesa.central.comecar_a_mover(controle, QUARTO).estado == cr.ESPERANDO
+    assert preso.dentro.wait(5.0), mesa.central.movimentos()
+    assert mesa.central.comecar_a_mover(controle, VARANDA).destino == VARANDA
+    preso.portao.set()
+    (fim,) = mesa.esperar()
+    assert (fim.estado, fim.destino, fim.nome) == (cr.CHEGOU, VARANDA, "Lia"), fim
+    assert {c: mundo.onde_esta(rm.uniq(c)) for c in QUATRO} == {
+        c: VARANDA if c == controle else SALA for c in QUATRO}
+
+
+def test_a_tela_acende_o_escolhido_durante_o_pareamento_e_o_log_diz_o_adaptador(
+    diario_a16: Path, a08_a16: Any, monkeypatch: pytest.MonkeyPatch, fechar: list[Any],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    ensaio = Ensaio(a08_a16, monkeypatch, mundo_da_madrugada(), rm.Relogio())
+    fechar.append(ensaio.fechar)
+    preso = ParPreso(ensaio, fechar)
+    ensaio.cena()
+    rm.o_usuario_pareia(ensaio.relogio, ensaio.mundo, ensaio.central, VERDE)
+    ensaio.gesto("conectar-aparelho")
+    pedido = ensaio.ponte.chamadas[-1][1]
+    assert pedido["palpite"] is True
+    outro = next(a for a in TRES if id_da_tela(a) != pedido["destino"])
+    assert preso.dentro.wait(5.0), ensaio.central.movimentos()
+    ensaio.cena()
+    assert ensaio.gesto("escolher-adaptador", alvo=id_da_tela(outro)) == {"armou": True}
+    campos = ensaio.tique()
+    acesos = [lid for aceso, lid in CHIP.findall(campos["radio-moldes"]) if aceso == "true"]
+    assert acesos == [id_da_tela(outro)]
+    assert f"→ {outro}".upper() in capsys.readouterr().out.upper()
+    ensaio.relogio.agendar(5.0, lambda: ensaio.mundo.segurar_ps_create(VERDE))
+    preso.portao.set()
+    ensaio.esperar_a_central(de=VERDE)
+    assert ensaio.mundo.onde_esta(rm.uniq(VERDE)) == outro
 
 
 def _o_verde_pareou_e_nao_conectou(mesa: Mesa, destino: str) -> cr.Movimento:
@@ -6942,6 +7131,7 @@ def test_escolher_outro_adaptador_larga_a_tentativa_presa(
     mesa = Mesa(mundo_da_madrugada())
     fechar.append(mesa.fechar)
     presa = _a_tentativa_presa(mesa, motivo, onde, fechar)
+    mesa.mundo.desligar(VERDE)
     threading.Timer(0.05, presa.portao.set).start()
     if pedido == "chip":
         assert mesa.chip(outro)["status"] == "ok"
@@ -6949,7 +7139,6 @@ def test_escolher_outro_adaptador_larga_a_tentativa_presa(
         resposta = mesa.ponte.resultado("radio.busca.set", ligada=True, destino=outro)
         assert resposta["status"] == "ok", resposta
         assert resposta["busca"]["adaptador"] == outro
-    mesa.mundo.desligar(VERDE)
     rm.o_usuario_pareia(mesa.relogio, mesa.mundo, mesa.central, VERDE)
     presa.soltar()
     (fim,) = mesa.esperar()
@@ -6978,7 +7167,7 @@ def test_o_mesmo_pedido_nao_derruba_quem_esta_chegando(
     _a_tentativa_presa(mesa, "", SALA, fechar)
     antes = mesa.de(VERDE)
     assert mesa.central.comecar_a_mover(VERDE, SALA) == antes
-    assert mesa.chip(SALA)["status"] == "ocupado"
+    assert mesa.chip(SALA)["status"] == "ok"
     assert mesa.de(VERDE) == antes
 
 

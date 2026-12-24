@@ -2021,8 +2021,10 @@ def test_com_a_janela_aberta_o_chip_e_o_da_janela_e_o_outro_recusa(a08_lista, mo
     with pytest.raises(RuntimeError):
         a08_lista.escolher_adaptador(None, {"alvo": _id(ADAPTADORES_DA_TELA[0])}, ponte)
     assert ponte.pedidos == [{"destino": _id(ADAPTADORES_DA_TELA[0])}]
-    a08_lista.escolher_adaptador(None, {"alvo": _id(centro)}, ponte)
-    assert len(ponte.pedidos) == 1
+    with pytest.raises(RuntimeError):
+        a08_lista.escolher_adaptador(None, {"alvo": _id(centro)}, ponte)
+    assert ponte.pedidos[1:] == [{"destino": _id(centro)}]
+    assert a08_lista._ABERTO.get("escolhido") is None
 
 
 class _PonteDaCentralOcupada:

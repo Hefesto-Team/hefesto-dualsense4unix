@@ -5319,6 +5319,11 @@ _ABERTO: dict[str, Any] = {}
 _FECHADOS: set[str] = set()
 
 
+def _escolher_na_tela(lid: str) -> None:
+    _abrir_na_tela(lid)
+    _ABERTO["escolhido"] = lid
+
+
 def _abrir_na_tela(lid: str | None) -> None:
     _ABERTO["lugar"] = lid
     _CENA_NA_TELA["aberto"] = lid
@@ -5520,10 +5525,19 @@ def _mover(p: Any, aparelho: str | None, destino: str) -> dict[str, Any]:
     return _pedir_ao_radio(p, aparelho, destino)
 
 
+def _dizer_o_destino(aparelho: str, destino: str) -> None:
+    from hefesto_dualsense4unix.core.formas_do_endereco import mascarar_endereco
+
+    quem = mascarar_endereco(_com_dois_pontos(aparelho)) if aparelho else "o próximo controle"
+    print(f"[destino] {PAGINA} · {quem} → {mascarar_endereco(_com_dois_pontos(destino))}",
+          flush=True)
+
+
 def _pedir_ao_radio(p: Any, aparelho: str | None, destino: str) -> dict[str, Any]:
     parametros: dict[str, Any] = {"destino": destino}
     if aparelho:
         parametros["aparelho"] = aparelho
+    _dizer_o_destino(aparelho or "", destino)
     resposta = p.resultado("radio.mover", **parametros)
     status = str((resposta or {}).get("status") or "") if isinstance(resposta, dict) else ""
     if status != "ok":
@@ -5559,10 +5573,11 @@ def ligar_mesmo_assim(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 def conectar_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     alvo = str(o.get("alvo") or "")
     if not alvo:
+        _ABERTO.pop("escolhido", None)
         acordou = _acordar_o_radio()
         destino = "" if acordou else str(_CENA_NA_TELA.get("destino_do_conectar") or "")
         if destino and _CENA_NA_TELA.get("procurando") == PROCURAR_DESLIGADO:
-            _ligar_a_busca(p, True, destino)
+            _ligar_a_busca(p, True, destino, palpite=True)
             _abrir_na_tela(destino)
         return _so_abre()
     escolha = _escolher_na_busca(p, alvo)
@@ -5580,6 +5595,7 @@ def _escolher_na_busca(p: Any, alvo: str) -> dict[str, Any] | None:
     busca = _onde_espera(_CENA_NA_TELA.get("lugares") or [], _CENA_NA_TELA.get("aparelhos") or [])
     if not busca:
         return None
+    busca = str(_ABERTO.get("escolhido") or busca)
     feito = _pedir_ao_radio(p, alvo, busca)
     _abrir_na_tela(busca)
     return feito
@@ -5601,13 +5617,18 @@ def escolher_adaptador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, An
     lug = _lugar_na_tela(o)
     lid = str(lug["id"])
     busca = _onde_espera(_CENA_NA_TELA.get("lugares") or [], _CENA_NA_TELA.get("aparelhos") or [])
-    if busca and busca != lid:
-        feito = _pedir_ao_radio(p, None, lid)
-        _abrir_na_tela(lid)
-        return feito
-    _abrir_na_tela(lid)
-    if not busca and _CENA_NA_TELA.get("procurando") == PROCURAR_DESLIGADO:
-        return _ligar_a_busca(p, True, lid)
+    antes = dict(_ABERTO)
+    _escolher_na_tela(lid)
+    try:
+        if busca:
+            return _pedir_ao_radio(p, None, lid)
+        if _CENA_NA_TELA.get("procurando") == PROCURAR_DESLIGADO:
+            return _ligar_a_busca(p, True, lid)
+    except Exception:
+        _abrir_na_tela(antes.get("lugar"))
+        _ABERTO.clear()
+        _ABERTO.update(antes)
+        raise
     return {"armou": True}
 
 
@@ -5732,16 +5753,23 @@ def equilibrar_radio(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]
     return {"armou": True}
 
 
-def _ligar_a_busca(p: Any, ligada: bool, destino: str) -> dict[str, Any]:
+def _ligar_a_busca(p: Any, ligada: bool, destino: str, *, palpite: bool = False
+                   ) -> dict[str, Any]:
     if ligada:
         _acordar_o_radio()
     parametros: dict[str, Any] = {"ligada": ligada}
     if destino:
         parametros["destino"] = destino
+        if palpite:
+            parametros["palpite"] = True
+        else:
+            _dizer_o_destino("", destino)
     resposta = p.resultado("radio.busca.set", **parametros)
     busca = resposta.get("busca") if isinstance(resposta, dict) else None
     status = str(resposta.get("status") or "") if isinstance(resposta, dict) else ""
-    if ligada:
+    if ligada and (palpite or (isinstance(resposta, dict) and resposta.get("depois"))):
+        feita = True
+    elif ligada:
         feita = isinstance(busca, dict) and (
             not destino
             or nome_do_jogador.mac(busca.get("adaptador")) == nome_do_jogador.mac(destino))
@@ -5771,7 +5799,8 @@ def radio_procurar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] |
     ligar = agora != PROCURAR_LIGADO
     acordou = ligar and _acordar_o_radio()
     destino = _destino_depois_de_acordar(acordou) if ligar else ""
-    feito = _ligar_a_busca(p, ligar, destino)
+    feito = _ligar_a_busca(p, ligar, destino,
+                           palpite=ligar and destino != _ABERTO.get("escolhido"))
     if ligar:
         _abrir_na_tela(destino)
     return feito

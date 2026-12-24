@@ -401,6 +401,55 @@
    "de": "    0x34: \"saude\", 0x35: \"saude\", 0x36: \"saude\", 0x37: \"saude\",\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a escolha feita durante o pareamento leva o controle ao adaptador escolhido",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "return movimento.em_curso and movimento.motivo != MOTIVO_SEM_CONFIRMACAO",
+   "para": "return movimento.em_curso and movimento.passo in PASSOS_EM_QUE_O_DESTINO_MUDA",
+   "antigos": []
+  },
+  {
+   "o_que": "quem pede para parear espera a escolha do adaptador",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "if escolha is None and self._escolhido != destino and len(adaptadores) > 1:",
+   "para": "if not adaptadores:",
+   "antigos": []
+  },
+  {
+   "o_que": "com um adaptador só, quem pede entra sozinho",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "self._escolhido != destino and len(adaptadores) > 1:",
+   "para": "self._escolhido != destino:",
+   "antigos": []
+  },
+  {
+   "o_que": "a escolha para o controle seguinte não se perde nem muda o que está pareando",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "                self._busca_seguinte = (novo, False)\n",
+   "para": "                pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pareamento que falha não perde a escolha feita durante ele",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "return self._sem_chegar_do_gesto(movimento, MOTIVO_NAO_PAREOU) or movimento",
+   "para": "return self._acabou(movimento, NAO_CHEGOU, MOTIVO_NAO_PAREOU)",
+   "antigos": []
+  },
+  {
+   "o_que": "abrir o Conectar é palpite, não é escolha",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "_ligar_a_busca(p, True, destino, palpite=True)",
+   "para": "_ligar_a_busca(p, True, destino)",
+   "antigos": []
+  },
+  {
+   "o_que": "o log do gesto diz o adaptador pedido",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    _dizer_o_destino(aparelho or \"\", destino)\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -410,7 +459,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 451500,
-  "porque": "os 31 antigos somam 446 331 letras e a junção 446 552. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a aparência lida pela tabela inteira, o controle que volta logo e a ponte que caiu e volta, 450 730 letras."
+  "valor": 455177,
+  "porque": "os 31 antigos somam 446 331 letras e a junção 446 552: os nomes trocados nas colisões custam o resto. 24/12/2026: a escolha do adaptador durante o pareamento trouxe 5 testes e 7 mordidas, e nenhum dos antigos cobria a troca com o pareamento em curso."
  }
 }
