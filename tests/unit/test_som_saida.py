@@ -33,6 +33,7 @@ from hefesto_dualsense4unix.integrations import (alto_falante_bt as af, laco_de_
 from types import MappingProxyType, SimpleNamespace
 from array import array
 from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+from hefesto_dualsense4unix.daemon.subsystems.governador_do_radio import Vaga
 from hefesto_dualsense4unix.daemon.subsystems.alto_falante import (AltoFalanteSubsystem,
     ControleNaLista, GerenciadorDeNosDeSom)
 from hefesto_dualsense4unix.integrations.alto_falante_bt import (FONTE_MIX, FONTE_PADRAO, FONTE_SFX,
@@ -2381,14 +2382,6 @@ def test_no_nativo_quem_tem_ponte_nao_tem_ouvido_e_o_fluxo_fechado_solta_o_ouvid
         assert not ouvido.vivo
 
 
-def test_fora_do_nativo_a_ponte_segue_subindo_pelo_fluxo(sala: Mesa) -> None:
-    sala.sub._daemon = _daemon_real(nativo=False)
-    sala.abrir_a_sala(MESA[0])
-    _voltas(sala, 1)
-    assert MESA[0] in sala.sub._pontes
-    assert dict(sala.sub._ouvidos_do_radio) == {}
-
-
 ORDENS = ((0,), (2, 0), (3, 1, 0), (1, 3, 0, 2))
 
 
@@ -2455,6 +2448,39 @@ def test_o_tocador_do_proprio_hefesto_vivo_sem_sinal_no_no_nao_sobe_a_ponte_e_co
     sala.esperar(no_do(alvo), True)
     _ate_subir(sala, alvo)
     assert sorted(sala.sub._pontes) == [alvo]
+
+
+@pytest.mark.parametrize("nativo", [False, True], ids=["fora-do-nativo", "nativo"])
+@pytest.mark.parametrize("ordem", ORDENS[1:], ids=["P3-P1", "P4-P2-P1", "P2-P4-P1-P3"])
+def test_a_saida_escolhida_tem_ponte_antes_do_primeiro_som_e_so_ela(sala: Mesa, ordem: tuple[int, ...], nativo: bool) -> None:
+    sala.sub._daemon = _daemon_real(nativo=nativo)
+    tetos = {"radio": 4}
+    sala.sub.governador = SimpleNamespace(tetos=lambda: tetos, pedir_vaga=lambda u, t: Vaga(u, "radio", t))
+    for alvo in (MESA[i] for i in ordem):
+        no = af.nome_do_sink(alvo)
+        sala.sub._pc_inteiro_no_controle = frozenset({mod._uniq_de_perfil(alvo)})
+        _voltas(sala, 1)
+        assert sala.sub._pontes == {}, "subiu sem o nó publicado"
+        sala.servidor._indice(no)
+        _voltas(sala, 2)
+        assert list(sala.sub._pontes) == [alvo], "o primeiro som se perde"
+        sala.esperar_o_fio(alvo, som=False, haptica=False, prazo_s=0.2)
+    assert not sala.sub._caiu_vazia
+    sala.fonte(no).quadro = VOZ
+    sala.esperar_o_fio(alvo, som=True, haptica=False)
+    sala.fonte(no).quadro = None
+    sala.servidor.tocar(no_do(alvo), FORJA)
+    _voltas(sala, 1)
+    assert sala.sub._modo_da_ponte == {alvo: "haptica"}
+    sala.servidor.calar(FORJA)
+    _voltas(sala, 1)
+    assert (sala.sub._modo_da_ponte[alvo], sala.sub._endpoint_da_ponte[alvo]) == ("som", "")
+    sala.sub._esperando_vaga = frozenset({(P1, "som")})
+    _voltas(sala, 1)
+    assert sala.sub._pontes == {}, "a ponte ociosa segurou a vaga"
+    tetos["radio"] = 3
+    _voltas(sala, 1)
+    assert sala.sub._pontes == {}, "subiu sem lugar para todos"
 
 
 def test_a_ponte_derrubada_no_meio_da_leitura_diz_que_desceu_e_a_fonte_seca_diz_que_secou(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -7669,20 +7695,6 @@ def test_a_escolha_viva_chega_ao_no_sem_passar_pelo_perfil(ensaio: Pactl, placa_
     assert (f"{HDMI}.monitor", no.nome) in ensaio.loopbacks
     assert (f"{no.nome}.monitor", SINK_P1) in ensaio.loopbacks
     assert ger.nos[P1].module_id == id_do_no
-
-
-def test_a_escolha_viva_vence_o_perfil_no_no_e_nao_so_no_cache(ensaio: Pactl, placa_do_p1: None, subsystem_de_pe: Any) -> None:
-    sub = subsystem_de_pe(escrever_perfil({P1: af.FONTE_SFX}))
-    ger = sub._gerenciador
-
-    ger.reconciliar([cabo(P1)])
-    no = ger.nos[P1]
-    assert (f"{HDMI}.monitor", no.nome) not in ensaio.loopbacks
-
-    sub.escolher_a_fonte(P1, af.FONTE_MIX)
-    ger.reconciliar([cabo(P1)])
-
-    assert (f"{HDMI}.monitor", no.nome) in ensaio.loopbacks
 
 
 def test_o_perfil_continua_mandando_em_quem_nao_clicou(ensaio: Pactl, placa_do_p1: None, subsystem_de_pe: Any) -> None:

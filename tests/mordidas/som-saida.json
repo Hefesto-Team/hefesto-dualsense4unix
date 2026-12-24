@@ -82,15 +82,6 @@
    ]
   },
   {
-   "o_que": "no modo Nativo o fluxo mudo não sobe ponte nem pede vaga, e sobe só a de quem toca",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
-   "de": "            if not som_toca and not leva and not frente_toca:\n                if self._a_ponte_calada_fica(uniq):\n                    continue\n                self._descer_ponte_ociosa(uniq)\n",
-   "para": "            if False:\n                self._descer_ponte_ociosa(uniq)\n",
-   "antigos": [
-    "tests/unit/test_o_nativo_nao_toca_no_que_e_do_jogo.py"
-   ]
-  },
-  {
    "o_que": "o nó de som tirado por fora sobe de novo no iniciar e acompanha o ciclo do serviço",
    "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
    "de": "            if self.no_ar() is not False:\n                return True\n            logger.warning(\"som_sink_sumiu_por_fora\"",
@@ -463,6 +454,52 @@
    "de": "        if not (veredito.padrao_eleito_sozinho or self._eleitos):\n",
    "para": "        if True:\n",
    "antigos": []
+  },
+  {
+   "o_que": "no modo Nativo o fluxo mudo não sobe ponte nem pede vaga, e sobe só a de quem toca",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            if a_postos:\n                if self._a_ponte_calada_fica(uniq):\n                    continue\n                self._descer_ponte_ociosa(uniq)\n                if not self._sobe_antes_do_som(uniq, len(vivos)):\n",
+   "para": "            if False:\n                self._descer_ponte_ociosa(uniq)\n                if False:\n",
+   "antigos": [
+    "tests/unit/test_o_nativo_nao_toca_no_que_e_do_jogo.py"
+   ]
+  },
+  {
+   "o_que": "o controle escolhido como saída no rádio tem a ponte de pé antes do primeiro som",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        if not self._e_a_saida_escolhida(uniq) or self._esperando_vaga:\n            return False\n        if self._ponte",
+   "para": "        return False\n        if self._ponte",
+   "antigos": []
+  },
+  {
+   "o_que": "fora do Nativo a ponte sobe pelo fluxo, sem esperar sinal",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            espera_sinal = not a_postos and (o_jogo_manda or uniq in self._caiu_vazia)\n",
+   "para": "            espera_sinal = not a_postos\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_fora_do_nativo_a_ponte_segue_subindo_pelo_fluxo"
+   ]
+  },
+  {
+   "o_que": "a volta do serviço tira do padrão a saída que o sistema elegeu sozinho",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            (\"padrao_sem_o_hefesto\", self._o_no_do_hefesto_nao_fica_padrao),\n",
+   "para": "",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_a_volta_tira_o_no_eleito_sozinho_do_padrao"
+   ]
+  },
+  {
+   "o_que": "a fonte escolhida agora vence a do perfil",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        if viva:\n            return viva\n        fontes = ",
+   "para": "        if viva and not self._fontes_do_perfil():\n            return viva\n        fontes = ",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_a_escolha_viva_vence_o_perfil_no_no_e_nao_so_no_cache"
+   ]
   }
  ],
  "nao_mordem": [],

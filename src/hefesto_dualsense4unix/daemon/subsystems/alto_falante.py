@@ -669,6 +669,7 @@ class AltoFalanteSubsystem:
     _esperando_vaga: frozenset[tuple[str, str]] = frozenset()
     _sem_ponte_porque: Mapping[str, str] = MappingProxyType({})
     _caiu_vazia: frozenset[str] = frozenset()
+    _a_postos: frozenset[str] = frozenset()
     _ganho_do_radio_dito: Mapping[str, int] = MappingProxyType({})
 
     def __init__(
@@ -2089,17 +2090,19 @@ class AltoFalanteSubsystem:
                 and uniq not in self._pontes
             ):
                 escutar[lendo] = (uniq, CANAIS_DA_HAPTICA, "ouvido-haptica")
-            if not som_toca and not leva and not frente_toca:
+            a_postos = not som_toca and not leva and not frente_toca
+            if a_postos:
                 if self._a_ponte_calada_fica(uniq):
                     continue
                 self._descer_ponte_ociosa(uniq)
-                self._dizer_por_que_sem_ponte(
-                    uniq,
-                    self._motivo_da_ponte_ociosa(uniq, endpoint, endpoint_aberto),
-                )
-                continue
-            tipo = "som" if (som_toca or frente_toca) else "haptica"
-            espera_sinal = o_jogo_manda or uniq in self._caiu_vazia
+                if not self._sobe_antes_do_som(uniq, len(vivos)):
+                    self._dizer_por_que_sem_ponte(
+                        uniq,
+                        self._motivo_da_ponte_ociosa(uniq, endpoint, endpoint_aberto),
+                    )
+                    continue
+            tipo = "som" if (som_toca or frente_toca or a_postos) else "haptica"
+            espera_sinal = not a_postos and (o_jogo_manda or uniq in self._caiu_vazia)
             if espera_sinal and caminho and uniq not in self._pontes:
                 abertos = {
                     **({nome_do_sink(uniq): (uniq, CANAIS_DO_ENCODER, "ouvido-som")}
@@ -2118,10 +2121,7 @@ class AltoFalanteSubsystem:
                     continue
             if uniq in self._pontes:
                 lia = self._endpoint_da_ponte.get(uniq, "")
-                if lia == lendo:
-                    self._modo_da_ponte[uniq] = tipo
-                    continue
-                if self._trocar_a_haptica_da_ponte(uniq, lia, lendo):
+                if lia == lendo or self._trocar_a_haptica_da_ponte(uniq, lia, lendo):
                     self._modo_da_ponte[uniq] = tipo
                     continue
                 anterior = self._pontes.pop(uniq)
@@ -2148,7 +2148,8 @@ class AltoFalanteSubsystem:
                     )
                     vaga = None
                 if isinstance(vaga, Recusa):
-                    esperando.add((uniq, tipo))
+                    if not a_postos:
+                        esperando.add((uniq, tipo))
                     self._dizer_por_que_sem_ponte(
                         uniq,
                         f"o governador do rádio recusou a vaga: {vaga.frase}"
@@ -2218,6 +2219,7 @@ class AltoFalanteSubsystem:
                     logger.info("som_ponte_tardia_derrubada", uniq=uniq)
                     continue
                 self._modo_da_ponte[uniq] = tipo
+                self._a_postos = self._a_postos | {uniq} if a_postos else self._a_postos - {uniq}
                 self._vaga_da_ponte = MappingProxyType({**self._vaga_da_ponte, uniq: vaga})
                 for no in [n for n, pedido in escutar.items() if pedido[0] == uniq]:
                     escutar.pop(no)
@@ -2439,12 +2441,38 @@ class AltoFalanteSubsystem:
         return True
 
     def _a_ponte_calada_fica(self, uniq: str) -> bool:
-        if uniq not in self._pontes or self._modo_da_ponte.get(uniq) != "som":
+        if uniq not in self._pontes or self._esperando_vaga:
             return False
-        if self._esperando_vaga:
-            return False
+        if self._modo_da_ponte.get(uniq) != "som":
+            lia = self._endpoint_da_ponte.get(uniq, "")
+            if not self._e_a_saida_escolhida(uniq) or (
+                lia and not self._trocar_a_haptica_da_ponte(uniq, lia, "")
+            ):
+                return False
+            self._modo_da_ponte[uniq] = "som"
+        if self._e_a_saida_escolhida(uniq):
+            return True
         levou = getattr(self._pontes[uniq], "levou_algo", None)
         return callable(levou) and levou() is True
+
+    def _e_a_saida_escolhida(self, uniq: str) -> bool:
+        return _uniq_de_perfil(uniq) in self._pc_inteiro_no_controle
+
+    def _sobe_antes_do_som(self, uniq: str, no_radio: int) -> bool:
+        from hefesto_dualsense4unix.integrations.alto_falante_bt import (
+            fluxos_por_sink,
+            nome_do_sink,
+        )
+
+        if not self._e_a_saida_escolhida(uniq) or self._esperando_vaga:
+            return False
+        if self._ponte_do_radio_de(uniq) is None:
+            return False
+        tetos = self.governador.tetos() if self.governador is not None else {}
+        if tetos and no_radio > min(tetos.values()):
+            return False
+        no = nome_do_sink(uniq)
+        return no in (fluxos_por_sink([no]) or {})
 
     @staticmethod
     def _motivo_da_ponte_ociosa(uniq: str, endpoint: Any, endpoint_aberto: bool) -> str:
@@ -2473,7 +2501,7 @@ class AltoFalanteSubsystem:
         if ponte is not None:
             ponte.descer()
             levou = getattr(ponte, "levou_algo", None)
-            if callable(levou) and levou() is False:
+            if uniq not in self._a_postos and callable(levou) and levou() is False:
                 self._caiu_vazia = self._caiu_vazia | {uniq}
             logger.info("som_ponte_ociosa_descida", uniq=uniq)
 
