@@ -170,6 +170,7 @@ class MonitorDosReceptores:
         self._fio: threading.Thread | None = None
         self._despertador: tuple[int, int] | None = None
         self._surdo: Callable[[], None] | None = None
+        self._ouvido: Any = None
 
     def _dono(self) -> Any:
         if self._dono_dado is not None:
@@ -179,10 +180,17 @@ class MonitorDosReceptores:
         return _ode.dono_armado()
 
     def _a_ficha(self) -> tuple[int, ...] | None:
-        from hefesto_dualsense4unix.core.o_dono_do_evento import NOMES, RAIZ_DAS_ENTRADAS
+        from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 
-        dono = self._dono()
-        return None if dono is None else dono.ficha((RAIZ_DAS_ENTRADAS, NOMES))
+        dono, raiz = self._dono(), _ode.RAIZ_DAS_ENTRADAS
+        if dono is not self._ouvido:
+            self._ouvir(dono)
+        return None if dono is None else dono.ficha((raiz, _ode.NOMES), (raiz, _ode.PERMISSOES))
+
+    def _ouvir(self, dono: Any) -> None:
+        if self._surdo is not None:
+            self._surdo()
+        self._ouvido, self._surdo = dono, None if dono is None else dono.ouvir(self.acordar)
 
     def passo(self, prazo_s: float | None = None) -> None:
         from hefesto_dualsense4unix.utils.espera import prontos_para_ler
@@ -216,8 +224,8 @@ class MonitorDosReceptores:
                 self._drenar(fd)
 
     def acordar(self) -> None:
-        if self._despertador is not None:
-            with contextlib.suppress(OSError):
+        with self._trava, contextlib.suppress(OSError):
+            if self._despertador is not None:
                 os.write(self._despertador[1], b"\0")
 
     @property
@@ -282,6 +290,8 @@ class MonitorDosReceptores:
                     for c, k in self._contadores.items()}
 
     def iniciar(self) -> None:
+        from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
+
         if self.vivo:
             return
         self._parar.clear()
@@ -290,9 +300,7 @@ class MonitorDosReceptores:
         os.set_blocking(r, False)
         os.set_blocking(w, False)
         self._despertador = (r, w)
-        dono = self._dono()
-        if dono is not None:
-            self._surdo = dono.ouvir(self.acordar)
+        _ode.ao_desarmar(self.acordar)
         self._fio = threading.Thread(target=self._laco, name="receptores-2-4g", daemon=True)
         self._fio.start()
 
@@ -306,15 +314,14 @@ class MonitorDosReceptores:
 
     def parar(self) -> None:
         self._parar.set()
-        if self._surdo is not None:
-            self._surdo()
-            self._surdo = None
         self.acordar()
         if self._fio is not None:
             self._fio.join(timeout=ESPERA_DO_FIO_S)
+        self._ouvir(None)
         for fd in list(self._abertos):
             self._soltar(fd)
-        despertador, self._despertador = self._despertador, None
+        with self._trava:
+            despertador, self._despertador = self._despertador, None
         for fd in despertador or ():
             with contextlib.suppress(OSError):
                 os.close(fd)

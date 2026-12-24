@@ -320,6 +320,27 @@
    "de": "getattr(a, \"nome\", \"\"), getattr(a, \"uuids\", ()))",
    "para": "getattr(a, \"nome\", \"\"))",
    "antigos": []
+  },
+  {
+   "o_que": "o monitor dos receptores se inscreve no dono que arma depois dele, e no que o troca",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py",
+   "de": "        if dono is not self._ouvido:\n",
+   "para": "        if self._ouvido is None and self._fio is None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó do receptor que nasce negado é aberto quando a permissão chega",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py",
+   "de": "dono.ficha((raiz, _ode.NOMES), (raiz, _ode.PERMISSOES))",
+   "para": "dono.ficha((raiz, _ode.NOMES))",
+   "antigos": []
+  },
+  {
+   "o_que": "o dono que desarma acorda o monitor dos receptores",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py",
+   "de": "        _ode.ao_desarmar(self.acordar)\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [

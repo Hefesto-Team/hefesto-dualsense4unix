@@ -37,6 +37,7 @@ from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 from hefesto_dualsense4unix.integrations import diario_do_radio as diario_a3
 from hefesto_dualsense4unix.integrations import radio_da_mesa
 from hefesto_dualsense4unix.core.evdev_reader import MotionSensorReader
+from hefesto_dualsense4unix.core import o_dono_do_evento as ode
 from hefesto_dualsense4unix.daemon.sensor_hub import SensorHub
 import threading
 from collections.abc import Iterator
@@ -8450,15 +8451,13 @@ async def test_sem_saude_o_state_full_nao_liga_nem_renova() -> None:
         h._prazo_dos_receptores.cancel()
 
 
-def test_o_censo_so_se_refaz_quando_o_dono_diz_que_mudou(
-    monkeypatch: pytest.MonkeyPatch, pipes: _Pipes
-) -> None:
+def test_o_censo_so_se_refaz_quando_o_dono_diz_que_mudou(monkeypatch, pipes):
     relogio = [0.0]
     monkeypatch.setattr(rx, "time", SimpleNamespace(monotonic=lambda: relogio[0], time=time.time))
-    censos: list[float] = []
+    censos = []
     onde = {CHAVE: (MOUSE, TECLADO_A21)}
 
-    def varrer() -> dict[str, tuple[str, ...]]:
+    def varrer():
         censos.append(relogio[0])
         return dict(onde)
 
@@ -8487,18 +8486,16 @@ def test_o_censo_so_se_refaz_quando_o_dono_diz_que_mudou(
     assert len(censos) == 3
 
 
-def test_a_espera_nao_tem_prazo_e_o_parar_acorda_o_fio(
-    monkeypatch: pytest.MonkeyPatch, pipes: _Pipes
-) -> None:
-    prazos: list[float | None] = []
+def test_a_espera_nao_tem_prazo_e_o_parar_acorda_o_fio(monkeypatch, pipes):
+    prazos = []
     original = espera.prontos_para_ler
 
-    def anotar(alvos: Any, prazo_s: float | None) -> Any:
+    def anotar(alvos, prazo_s):
         prazos.append(prazo_s)
         return original(alvos, prazo_s)
 
     monkeypatch.setattr(espera, "prontos_para_ler", anotar)
-    censos: list[int] = []
+    censos = []
     dono = _Dono()
     m = _monitor(pipes, lambda: censos.append(1) or {CHAVE: (MOUSE, TECLADO_A21)}, dono)
     m.iniciar()
@@ -8517,11 +8514,42 @@ def test_a_espera_nao_tem_prazo_e_o_parar_acorda_o_fio(
     assert not m.vivo and dono.ouvintes == []
 
 
-def test_sem_dono_o_censo_segue_o_relogio(pipes: _Pipes) -> None:
-    censos: list[int] = []
-    m = rx.MonitorDosReceptores(lambda: censos.append(1) or {}, abrir=pipes.abrir,
-                                fechar=pipes.fechar, varredura_s=0.0)
-    m._dono = lambda: None  # type: ignore[method-assign]
+def test_o_receptor_volta_a_ser_lido_com_outro_dono(tmp_path, monkeypatch, pipes):
+    no, nega = tmp_path / "event8", []
+    monkeypatch.setattr(ode, "RAIZ_DAS_ENTRADAS", str(tmp_path))
+    monkeypatch.setattr(ode, "_DONO", None)
+
+    def abrir(caminho):
+        if no.stat().st_mode & 256:
+            return pipes.abrir(caminho)
+        nega.append(1)
+        raise OSError
+
+    def quando(gesto, chegou):
+        gesto()
+        ode.dono_armado().drenar()
+        assert _esperar_a21(chegou)
+
+    m = MONITOR(lambda: {CHAVE: map(str, tmp_path.glob("e*"))}, abrir=abrir, fechar=pipes.fechar,
+                varredura_s=0.05)
+    m.iniciar()
+    try:
+        for _ in "12":
+            assert ode.armar()
+            assert _esperar_a21(lambda: ode.dono_armado()._ouvintes)
+            quando(lambda: no.touch(0), lambda: nega)
+            quando(lambda: no.chmod(256), lambda: m._abertos)
+            quando(no.unlink, lambda: not m._abertos)
+            nega.clear()
+            ode.desarmar()
+    finally:
+        m.parar()
+
+
+def test_sem_dono_o_censo_segue_o_relogio():
+    censos = []
+    m = MONITOR(lambda: censos.append(1) or {}, varredura_s=0.0)
+    m._dono = lambda: None
     m.passo(0.0)
     m.passo(0.0)
     assert len(censos) == 2
