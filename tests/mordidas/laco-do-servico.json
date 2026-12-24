@@ -581,6 +581,13 @@
    "de": "not await asyncio.to_thread(o_perfil_de_fora_do_jogo)",
    "para": "not o_perfil_de_fora_do_jogo()",
    "antigos": []
+  },
+  {
+   "o_que": "os gestos das extensões se leem no laço quando o serviço parte",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/__init__.py",
+   "de": "    await asyncio.to_thread(hotkey._extensoes_com_gesto, daemon)\n",
+   "para": "    hotkey._extensoes_com_gesto(daemon)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

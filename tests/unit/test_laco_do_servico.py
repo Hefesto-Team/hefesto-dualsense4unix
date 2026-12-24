@@ -75,7 +75,6 @@ from hefesto_dualsense4unix.daemon.subsystems import external_identity as ei_mod
 from hefesto_dualsense4unix.daemon.subsystems import identity as id_mod
 from hefesto_dualsense4unix.daemon.subsystems.identity import ControllerIdentityRegistry
 from hefesto_dualsense4unix.core.escritor_cru import SentinelaDeEscritorCru
-from hefesto_dualsense4unix.daemon import connection as cx
 from hefesto_dualsense4unix.integrations import sinal_da_barra as sb
 import urllib.request
 from hefesto_dualsense4unix.daemon.subsystems import metrics
@@ -108,7 +107,6 @@ import io
 from structlog.testing import capture_logs
 from hefesto_dualsense4unix.cli import cmd_doctor
 from hefesto_dualsense4unix.core.evdev_reader import InputDirWatch
-from hefesto_dualsense4unix.daemon import connection as conn
 from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
 from hefesto_dualsense4unix.utils import sd_notify
 from tests.unit import apoio_steam_no_fisico_01_o_jogo_ve_p1_a_p4 as mesa
@@ -2697,47 +2695,18 @@ def _make_ipc(daemon: Daemon | None = None) -> IpcServer:
     )
 
 
-def test_reload_config_none_nao_abre_steam(monkeypatch):
-
+@pytest.mark.parametrize("antes, depois", [("steam", "none"), ("none", "steam")])
+def test_reload_config_troca_o_que_o_ps_abre(monkeypatch, antes, depois):
     chamadas: list[str] = []
     monkeypatch.setattr(_sl, "open_or_focus_steam", lambda **_kw: chamadas.append("steam") or True)
-
-    daemon = _make_daemon(ps_button_action="steam")
+    daemon = _make_daemon(ps_button_action=antes)
     daemon._start_hotkey_manager()
-
-    novo_cfg = DaemonConfig(
-        ps_button_action="none",
-        ipc_enabled=False,
-        udp_enabled=False,
-        autoswitch_enabled=False,
-    )
-    daemon.reload_config(novo_cfg)
-
-    assert daemon._hotkey_manager is not None
-    daemon._hotkey_manager.on_ps_solo()
-    assert daemon._hotkey_manager.on_ps_solo.esperar(5.0)
-    assert chamadas == [], "Steam não deve ser chamado após reload para 'none'"
-
-
-def test_reload_config_steam_chama_launcher(monkeypatch):
-
-    chamadas: list[str] = []
-    monkeypatch.setattr(_sl, "open_or_focus_steam", lambda **_kw: chamadas.append("steam") or True)
-
-    daemon = _make_daemon(ps_button_action="none")
-    daemon._start_hotkey_manager()
-
-    novo_cfg = DaemonConfig(
-        ps_button_action="steam",
-        ipc_enabled=False,
-        udp_enabled=False,
-        autoswitch_enabled=False,
-    )
-    daemon.reload_config(novo_cfg)
+    daemon.reload_config(DaemonConfig(
+        ps_button_action=depois, ipc_enabled=False, udp_enabled=False, autoswitch_enabled=False))
 
     daemon._hotkey_manager.on_ps_solo()
     assert daemon._hotkey_manager.on_ps_solo.esperar(5.0)
-    assert chamadas == ["steam"]
+    assert chamadas == ["steam"] * (depois == "steam")
 
 
 def test_reload_config_recria_hotkey_manager():
@@ -3134,7 +3103,7 @@ class _DaemonFalso:
 
 
 def _carimbar(daemon: Any, agora: float = 0.0) -> int:
-    return asyncio.run(cx.carimbar_o_nascimento(daemon, agora=agora))
+    return asyncio.run(cn.carimbar_o_nascimento(daemon, agora=agora))
 
 
 @pytest.fixture()
@@ -3144,7 +3113,7 @@ def ensaio_no_sysfs(monkeypatch):
     def _enumerar(*_a: object, **_k: object) -> list[sb.Instancia]:
         return list(vivas)
 
-    monkeypatch.setattr(cx, "instancias_dualsense", _enumerar)
+    monkeypatch.setattr(cn, "instancias_dualsense", _enumerar)
     return vivas
 
 
@@ -3160,7 +3129,7 @@ def diario_do_ensaio(monkeypatch):
             nascimentos=_nascimentos_do_ensaio(),
         )
 
-    monkeypatch.setattr(cx, "veredito_do_nascimento", _ler)
+    monkeypatch.setattr(cn, "veredito_do_nascimento", _ler)
     return chamadas
 
 
@@ -3170,7 +3139,7 @@ class TestOTiqueDeHotplugCarimba:
     ) -> None:
         daemon = _DaemonFalso()
         assert _carimbar(daemon) == 6
-        cartorio = cx.cartorio_do_nascimento_de(daemon)
+        cartorio = cn.cartorio_do_nascimento_de(daemon)
         assert {c.instancia for c in cartorio.condenados()} == {
             "0028",
             "0029",
@@ -3194,7 +3163,7 @@ class TestOTiqueDeHotplugCarimba:
 
     def test_o_cartorio_e_um_so_por_daemon(self, ensaio_no_sysfs, diario_do_ensaio):
         daemon = _DaemonFalso()
-        assert cx.cartorio_do_nascimento_de(daemon) is cx.cartorio_do_nascimento_de(
+        assert cn.cartorio_do_nascimento_de(daemon) is cn.cartorio_do_nascimento_de(
             daemon
         )
 
@@ -3205,17 +3174,17 @@ class TestOTiqueDeHotplugCarimba:
                 "escritor, porque o produto não sonda por regra de quem usa"
             )
 
-        monkeypatch.setattr(cx, "veredito_do_nascimento", _bomba)
+        monkeypatch.setattr(cn, "veredito_do_nascimento", _bomba)
         daemon = _DaemonFalso(nativo=True)
         assert _carimbar(daemon) == 6
-        cartorio = cx.cartorio_do_nascimento_de(daemon)
+        cartorio = cn.cartorio_do_nascimento_de(daemon)
         assert {c.confianca for c in cartorio.todos()} == {sb.CONFIANCA_NAO_SEI}
         assert cartorio.condenados() == []
 
     def test_o_modo_nativo_nao_agrava_com_foto_velha(self, monkeypatch) -> None:
         chegada = _instancia(_ENSAIO[4])
         vivas: list[sb.Instancia] = []
-        monkeypatch.setattr(cx, "instancias_dualsense", lambda *_a, **_k: list(vivas))
+        monkeypatch.setattr(cn, "instancias_dualsense", lambda *_a, **_k: list(vivas))
 
         daemon = _DaemonFalso(
             nativo=True,
@@ -3225,7 +3194,7 @@ class TestOTiqueDeHotplugCarimba:
         assert _carimbar(daemon, agora=0.0) == 0
         vivas.append(chegada)
         assert _carimbar(daemon, agora=1.0) == 1
-        carimbo = cx.cartorio_do_nascimento_de(daemon).da_instancia("0033")
+        carimbo = cn.cartorio_do_nascimento_de(daemon).da_instancia("0033")
         assert carimbo.confianca == sb.CONFIANCA_NAO_SEI
         assert carimbo.pede_reconexao is False
 
@@ -3234,7 +3203,7 @@ class TestOTiqueDeHotplugCarimba:
     ) -> None:
         chegada = _instancia(_ENSAIO[4])
         vivas: list[sb.Instancia] = []
-        monkeypatch.setattr(cx, "instancias_dualsense", lambda *_a, **_k: list(vivas))
+        monkeypatch.setattr(cn, "instancias_dualsense", lambda *_a, **_k: list(vivas))
 
         daemon = _DaemonFalso(
             nos=("/dev/hidraw6",),
@@ -3243,7 +3212,7 @@ class TestOTiqueDeHotplugCarimba:
         assert _carimbar(daemon, agora=0.0) == 0
         vivas.append(chegada)
         assert _carimbar(daemon, agora=1.0) == 1
-        carimbo = cx.cartorio_do_nascimento_de(daemon).da_instancia("0033")
+        carimbo = cn.cartorio_do_nascimento_de(daemon).da_instancia("0033")
         assert carimbo.pede_reconexao is True
         assert carimbo.nasceu_sob_nossos_olhos is True
 
@@ -3256,7 +3225,7 @@ class TestOCarimboSoFalaDosControlesDoProduto:
             leituras.append(1)
             return []
 
-        monkeypatch.setattr(cx, "instancias_dualsense", _contar)
+        monkeypatch.setattr(cn, "instancias_dualsense", _contar)
         assert _carimbar(_DaemonFalso(segura={})) == 0
         assert leituras == [], (
             "o carimbo leu o sysfs sem o produto ter controle nenhum aberto"
@@ -3269,7 +3238,7 @@ class TestOCarimboSoFalaDosControlesDoProduto:
             segura={como_o_backend_escreve("aa:bb:cc:11:22:02"): "/dev/hidraw7"}
         )
         assert _carimbar(daemon) == 1
-        cartorio = cx.cartorio_do_nascimento_de(daemon)
+        cartorio = cn.cartorio_do_nascimento_de(daemon)
         assert [c.instancia for c in cartorio.todos()] == ["0029"]
 
 
@@ -3360,7 +3329,7 @@ class TestOModuloContinuaSemLerALampada:
         frases = [c.porque for c in cartorio.todos()]
         frases += [
             leitura.porque
-            for leitura in cx._sem_sonda_no_modo_nativo(_instancias_do_ensaio())
+            for leitura in cn._sem_sonda_no_modo_nativo(_instancias_do_ensaio())
         ]
         for frase in frases:
             baixa = frase.lower()
@@ -3742,8 +3711,8 @@ async def test_dois_clientes_a_50_por_segundo_nao_param_o_laco_nem_multiplicam_a
         )
 
 
-async def test_a_partida_le_os_perfis_fora_do_laco(monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.daemon import connection
+async def test_a_partida_le_os_perfis_e_os_gestos_fora_do_laco(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.daemon import subsystems
     from hefesto_dualsense4unix.profiles import manager
 
     no_laco: list[bool] = []
@@ -3754,9 +3723,12 @@ async def test_a_partida_le_os_perfis_fora_do_laco(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(manager, "o_freestyle_manda", lambda _s: True)
     monkeypatch.setattr(manager, "ligar_o_freestyle", lambda *_: None)
     monkeypatch.setattr(loader, "o_perfil_de_fora_do_jogo", _ler)
-    monkeypatch.setattr(connection, "_o_nome_que_o_boot_restaura", _ler)
-    await connection.restore_last_profile(SimpleNamespace(store=None))  # type: ignore[arg-type]
-    assert no_laco == [False, False]
+    monkeypatch.setattr(cn, "_o_nome_que_o_boot_restaura", _ler)
+    monkeypatch.setattr(hk, "_extensoes_com_gesto", _ler)
+    monkeypatch.setattr(hk, "start_hotkey_manager", lambda _d: None)
+    await cn.restore_last_profile(SimpleNamespace(store=None))  # type: ignore[arg-type]
+    await subsystems._hotkey(None)
+    assert no_laco == [False] * 3
 
 
 async def test_o_estado_guardado_traz_o_que_a_leitura_achou(
@@ -4434,13 +4406,13 @@ def test_a_volta_da_reconexao_que_levanta_e_refeita(monkeypatch: pytest.MonkeyPa
             raise RuntimeError("a varredura de /proc levantou")
         return 0
 
-    monkeypatch.setattr(conn, "vigiar_escritor_cru", vigiar_que_levanta)
-    monkeypatch.setattr(conn, "RECONNECT_PROBE_INTERVAL_SEC", 0.05)
+    monkeypatch.setattr(cn, "vigiar_escritor_cru", vigiar_que_levanta)
+    monkeypatch.setattr(cn, "RECONNECT_PROBE_INTERVAL_SEC", 0.05)
 
     async def _ensaio() -> asyncio.Task[None]:
         daemon, fios = _daemon_da_volta(controle)
         tarefa = asyncio.create_task(
-            conn.reconnect_loop(daemon, input_watch=InputDirWatch(root="/nao-existe"))
+            cn.reconnect_loop(daemon, input_watch=InputDirWatch(root="/nao-existe"))
         )
         fim = time.monotonic() + 3.0
         while len(connects) < 3 and not tarefa.done() and time.monotonic() < fim:
@@ -4978,7 +4950,7 @@ def relogio(monkeypatch: pytest.MonkeyPatch) -> _RelogioS19:
 
     async def _esperar_o_relogio(daemon: Any, _parada: Any, timeout: float) -> bool:
         def acordou() -> bool:
-            sinal = conn.o_sinal_da_mesa(daemon)
+            sinal = cn.o_sinal_da_mesa(daemon)
             mudou = sinal.is_set()
             sinal.clear()
             return mudou
@@ -5033,7 +5005,7 @@ def test_a_conexao_no_meio_da_espera_da_a_volta_seguinte_na_hora(
 
     def conectar() -> None:
         daemon.ligado = True  # type: ignore[attr-defined]
-        assert conn.o_laco_ve_a_conexao(daemon) is True
+        assert cn.o_laco_ve_a_conexao(daemon) is True
 
     relogio.conectar = conectar
     _rodar(daemon, relogio, monkeypatch)
@@ -5067,10 +5039,10 @@ def test_a_espera_de_verdade_acorda_pelo_sinal_da_mesa_e_pela_parada() -> None:
         parada = asyncio.Event()
         laco = asyncio.get_running_loop()
         comeco = time.monotonic()
-        laco.call_later(0.02, lambda: conn.o_laco_ve_a_conexao(daemon))
+        laco.call_later(0.02, lambda: cn.o_laco_ve_a_conexao(daemon))
         parou = await lc._esperar_o_relogio(daemon, parada, 1.0)
         gasto = time.monotonic() - comeco
-        apagou = not conn.o_sinal_da_mesa(daemon).is_set()
+        apagou = not cn.o_sinal_da_mesa(daemon).is_set()
         laco.call_later(0.02, parada.set)
         comeco = time.monotonic()
         parou_de_verdade = await lc._esperar_o_relogio(daemon, parada, 1.0)
@@ -5098,9 +5070,9 @@ def test_a_volta_da_reconexao_de_verdade_acende_o_sinal_da_mesa() -> None:
 
         daemon._run_blocking = _bloqueante  # type: ignore[method-assign]
         daemon._is_stopping = parada.is_set  # type: ignore[method-assign]
-        sinal = conn.o_sinal_da_mesa(daemon)
+        sinal = cn.o_sinal_da_mesa(daemon)
         tarefa = asyncio.create_task(
-            conn.reconnect_loop(daemon, input_watch=SimpleNamespace(poll=lambda: False)))
+            cn.reconnect_loop(daemon, input_watch=SimpleNamespace(poll=lambda: False)))
         try:
             for _ in range(500):
                 if sinal.is_set():
@@ -5116,7 +5088,7 @@ def test_a_volta_da_reconexao_de_verdade_acende_o_sinal_da_mesa() -> None:
 
 def test_todo_connect_do_servico_acorda_o_laco_que_dorme() -> None:
     achados: list[str] = []
-    for modulo in (lc, conn):
+    for modulo in (lc, cn):
         fonte = Path(str(modulo.__file__)).read_text(encoding="utf-8")
         for funcao in ast.walk(ast.parse(fonte)):
             if not isinstance(funcao, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -6265,11 +6237,11 @@ class _VoltaDeMentira:
         async def nada(*_a: Any, **_kw: Any) -> int:
             return 0
 
-        monkeypatch.setattr(cx, "_wait_or_stop", esperar)
-        monkeypatch.setattr(cx, "vigiar_escritor_cru", sondar)
-        monkeypatch.setattr(cx, "vigiar_o_sequestro", nada)
-        monkeypatch.setattr(cx, "carimbar_o_nascimento", nada)
-        monkeypatch.setattr(cx, "_passar_os_cabos_sem_segurar_a_volta", lambda _d: None)
+        monkeypatch.setattr(cn, "_wait_or_stop", esperar)
+        monkeypatch.setattr(cn, "vigiar_escritor_cru", sondar)
+        monkeypatch.setattr(cn, "vigiar_o_sequestro", nada)
+        monkeypatch.setattr(cn, "carimbar_o_nascimento", nada)
+        monkeypatch.setattr(cn, "_passar_os_cabos_sem_segurar_a_volta", lambda _d: None)
         monkeypatch.setattr(hidraw_broker_client, "broker_executor_for", lambda _d: None)
 
     def rodar(self) -> None:
@@ -6310,9 +6282,9 @@ class TestAVoltaPeloEvento:
 
         _entradas, dev = mesa_do_rádio
         daemon = _DaemonDoRepouso(_ControleDoRepouso(dev))
-        volta = _VoltaDeMentira(monkeypatch, daemon, ate=cx.TETO_DA_VOLTA_PELO_EVENTO_SEC + 1)
+        volta = _VoltaDeMentira(monkeypatch, daemon, ate=cn.TETO_DA_VOLTA_PELO_EVENTO_SEC + 1)
         volta.rodar()
-        assert volta.connects == [0.0, cx.TETO_DA_VOLTA_PELO_EVENTO_SEC]
+        assert volta.connects == [0.0, cn.TETO_DA_VOLTA_PELO_EVENTO_SEC]
 
     def test_um_no_que_nasce_acorda_a_volta_na_fatia_seguinte(
         self, mesa_do_rádio: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
@@ -6329,7 +6301,7 @@ class TestAVoltaPeloEvento:
         volta.rodar()
         assert len(volta.connects) == 2
         segunda = volta.connects[1]
-        assert 21.0 <= segunda <= 21.0 + cx.RECONNECT_HOTPLUG_POLL_INTERVAL_SEC
+        assert 21.0 <= segunda <= 21.0 + cn.RECONNECT_HOTPLUG_POLL_INTERVAL_SEC
         assert volta.rehides == volta.connects
         assert volta.sondas == volta.connects
 
@@ -6382,7 +6354,7 @@ class TestAVoltaPeloEvento:
         _entradas, dev = mesa_do_rádio
         daemon = _DaemonDoRepouso(_ControleDoRepouso(dev))
         volta = _VoltaDeMentira(monkeypatch, daemon, ate=100.0)
-        monkeypatch.setattr(cx, "_o_barramento_hid_mudou", lambda _d: volta.agora == 51.0 + 1.0)
+        monkeypatch.setattr(cn, "_o_barramento_hid_mudou", lambda _d: volta.agora == 51.0 + 1.0)
         volta.rodar()
         assert volta.connects == [0.0, 52.0]
 
@@ -7284,22 +7256,14 @@ def _parar(a09: Any) -> Any:
     return a09.desligar(_ctx_s22(), {"texto": a09.CONFIRMA}, None)
 
 
-def test_o_corrigir_sem_unit_recusa_sem_tocar_no_processo(
-        a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    mundo = _montar(a09, monkeypatch, SAIDA_DEPOIS_DE_S, unit=False)
+@pytest.mark.parametrize("falta", [{"unit": False}, {"ativo": ""}], ids=["sem-unit", "mudo"])
+def test_o_corrigir_sem_a_unit_recusa_sem_tocar_no_processo(
+        a09: Any, monkeypatch: pytest.MonkeyPatch, falta: dict[str, Any]) -> None:
+    mundo = _montar(a09, monkeypatch, SAIDA_DEPOIS_DE_S, **falta)
     with pytest.raises(RuntimeError) as erro:
         a09.corrigir_modo(_ctx_s22(), {}, None)
     assert str(erro.value) == a09.SEM_COMO_SUBIR_A_UNIT
     assert mundo.sinais == [] and mundo.janela.comandos == []
-
-
-def test_o_corrigir_com_o_systemctl_mudo_recusa_sem_tocar_no_processo(
-        a09: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    mundo = _montar(a09, monkeypatch, SAIDA_DEPOIS_DE_S, ativo="")
-    with pytest.raises(RuntimeError) as erro:
-        a09.corrigir_modo(_ctx_s22(), {}, None)
-    assert str(erro.value) == a09.SEM_COMO_SUBIR_A_UNIT
-    assert mundo.sinais == []
 
 
 def test_o_corrigir_espera_o_processo_que_sai_aos_8_s_e_sobe_a_unit(

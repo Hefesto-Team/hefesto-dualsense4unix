@@ -41,10 +41,11 @@ def _ipc_indisponivel(daemon: Any, exc: Exception) -> Exception:
     return IpcIndisponivel(daemon._caminho_do_socket(), exc)
 
 
-def _hotkey(daemon: Any) -> Any:
-    from hefesto_dualsense4unix.daemon.subsystems.hotkey import start_hotkey_manager
+async def _hotkey(daemon: Any) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import hotkey
 
-    return start_hotkey_manager(daemon)
+    await asyncio.to_thread(hotkey._extensoes_com_gesto, daemon)
+    hotkey.start_hotkey_manager(daemon)
 
 
 def _mic_do_jogo(daemon: Any) -> Any:
