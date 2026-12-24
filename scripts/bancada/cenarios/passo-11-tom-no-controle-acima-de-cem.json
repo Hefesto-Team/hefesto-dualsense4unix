@@ -1,0 +1,15 @@
+{
+ "id": "passo-11-tom-no-controle-acima-de-cem",
+ "prova": ["roteiro-11", "audio.alto_falante.rota", "audio.alto_falante.volume"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "NENHUM-NO-DO-PRODUTO-RENASCE-ACIMA-DE-CEM-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py", "de": "PISO_DOS_MOTORES = 100\n", "para": "PISO_DOS_MOTORES = 160\n"}},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "no_do_som.toca", "em": 1, "valores": {"hz": 1000, "db": -6, "s": 10}},
+  {"canal": "fio.nivel", "em": 1, "minimo": -9},
+  {"canal": "fio.fundo", "em": 1, "maximo": 0, "morde": true}
+ ]
+}

@@ -7,7 +7,7 @@
   {"faz": "janela.mede", "valores": {"medida": "abas"}, "por_s": 300},
   {"canal": "janela.amostras", "ate_s": 1, "minimo": 200},
   {"canal": "janela.com_dado", "ate_s": 1, "minimo": 50},
-  {"canal": "janela.na_espera", "ate_s": 1, "minimo": 1},
+  {"canal": "janela.na_espera", "ate_s": 1, "minimo": 40},
   {"canal": "janela.criar_perfis", "ate_s": 1, "igual": 1},
   {"canal": "janela.exemplos_vivo", "ate_s": 1, "igual": 0},
   {"canal": "janela.exemplos_calado", "ate_s": 1, "igual": 0}

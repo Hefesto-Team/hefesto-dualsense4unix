@@ -16,7 +16,8 @@
   {"canal": "unidade.controles", "igual": 1, "ate_s": 20},
   {"canal": "unidade.diario", "igual": "lugar_guardado_venceu", "ausente": true, "ate_s": 11},
   {"faz": "controle.volta", "em": 1, "valores": {"porta": "outra"}},
-  {"canal": "unidade.controles", "igual": 2, "ate_s": 20},
-  {"canal": "luz.jogador", "em": 1, "igual": 1, "ate_s": 10}
+  {"canal": "luz.jogador", "em": 1, "igual": 1, "ate_s": 2},
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 1.8},
+  {"canal": "luz.jogador", "em": 1, "igual": 2, "ausente": true, "ate_s": 0.1}
  ]
 }

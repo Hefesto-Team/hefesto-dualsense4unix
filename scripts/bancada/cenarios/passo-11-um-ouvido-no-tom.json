@@ -6,6 +6,10 @@
  "porque": "o estalo que nasce no alto-falante do aparelho não aparece na captura do nó: ouvir o tom inteiro no controle, uma vez",
  "roteiro": [
   {"faz": "no_do_som.toca", "em": 1, "valores": {"hz": 1000, "db": -6, "s": 10}},
-  {"canal": "no_do_som.salto", "maximo": 0}
+  {"canal": "no_do_som.salto", "maximo": 0},
+  {"faz": "no_do_som.toca", "em": 1, "valores": {"sinal": "musica", "db": -1, "s": 10}},
+  {"canal": "no_do_som.nivel", "minimo": -20},
+  {"canal": "no_do_som.fundo", "maximo": 0},
+  {"canal": "no_do_som.desvio", "maximo": 0}
  ]
 }

@@ -31,7 +31,7 @@ from bancada import ar, casa, comparar, contrato, controle as ct, extra_ar, extr
 from bancada.contrato import Aparelho, CENARIOS, Cenario, Espera, Estimulo, Leitura, MAPA, Observador, Passo, Veredito, julgar, ler_cenario
 from bancada.dentro_da_vm import retrato
 from bancada.rodar import ABERTO, NAO_MEDIDO, PASSOU, REPROVOU
-from bancada.som import TAXA, tom
+from bancada.som import TAXA, musica, tom
 from bancada.tela import Fatos
 
 from hefesto_dualsense4unix.app.ipc_bridge import teto_da_linha_de_comando
@@ -681,6 +681,16 @@ def test_bancada_extra_m0m6_o_lancador_escrito_por_cima_se_conta() -> None:
     assert (laco.trocas, laco.por_cima) == (1, 1)
 
 
+def test_bancada_extra_m0m6_a_abertura_so_conta_com_a_janela_a_vista(monkeypatch: Any) -> None:
+    vistas = [b"", b"4194311\n"]
+    monkeypatch.setattr(extra, "JANELA_S", 0.0)
+    monkeypatch.setattr(extra.subprocess, "run", lambda argv, **k: SimpleNamespace(
+        stdout=vistas.pop(0) if argv[0] == "xdotool" else b""))
+    laco = extra.ProgramaEmLaco()
+    laco._abrir(2, 0.0)
+    assert (laco.abertas, laco.na_tela, vistas) == (2, 1, [])
+
+
 def test_bancada_extra_m0m6_a_cutucada_mexe_na_pasta_e_nao_deixa_nada(tmp_path: Path) -> None:
     pasta = tmp_path / "input"
     pasta.mkdir()
@@ -788,6 +798,7 @@ def test_extra_m1_separa_os_motores_do_som(monkeypatch, som, motores, nivel, fun
         lido = _m1_valor(olho, canal)
         assert lido <= -100 if quer is None else lido == pytest.approx(quer, abs=0.1)
     assert _m1_valor(olho, "motores.fundo") == fundo
+    assert _m1_valor(olho, "fio.fundo") == (2 * TAXA if som == 32767 else 0)
     assert _m1_valor(olho, "motores.nivel", ha=0.05) is None
     with pytest.raises(RuntimeError, match="não tem a placa"):
         _m1_valor(olho, "motores.fundo", em=2)
@@ -808,6 +819,16 @@ def test_extra_m1_o_salto_e_o_que_o_tom_nao_faz(hz):
     furado[20000:] = np.roll(x, TAXA // int(hz) // 2, axis=0)[20000:]
     furado[30000, 1] += 0.4
     assert extra_m1.saltos(furado, hz) >= 2
+
+
+@pytest.mark.parametrize("atraso", [-700, 0, 900])
+def test_extra_m1_a_musica_que_sai_diferente_se_conta(atraso):
+    tocada = np.repeat(musica(3.0, -1.0)[:, None], 2, axis=1)
+    ouvida = np.pad(tocada, ((max(atraso, 0), 0), (0, 0)))[max(-atraso, 0):] * 0.9
+    perdido = extra_m1.desvio(ouvida, tocada)
+    assert perdido <= max(-atraso, 0)
+    ouvida[60000:60100, 1] = 0.0
+    assert extra_m1.desvio(ouvida, tocada) > perdido + 50
 
 
 def test_extra_m1_o_tom_sem_saida_nao_vira_medida(monkeypatch):

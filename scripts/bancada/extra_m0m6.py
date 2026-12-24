@@ -302,6 +302,7 @@ def ir_e_voltar(vezes: int, pede: Callable[[Passo], None], le: Callable[[], str]
 
 LANCADOR = casa.LAR / ".local/bin/hefesto-dualsense4unix-gui"
 TELA_DE_MENTIRA = ":77"
+JANELA_S = 40.0
 MEXEU_NO_LUGAR, TROCOU_DE_UMA_VEZ = 0x002 | 0x100 | 0x200, 0x080
 CORPO_DO_INOTIFY = struct.Struct("iIII")
 ENTRADAS = Path("/boot/loader/entries")
@@ -451,17 +452,23 @@ def eventos(cru: bytes) -> list[tuple[int, str]]:
     return achados
 
 
+def janelas_a_vista() -> int:
+    achadas = subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "hefesto"], check=False, capture_output=True,
+                             env={**os.environ, "DISPLAY": TELA_DE_MENTIRA})
+    return len(achadas.stdout.split())
+
+
 class ProgramaEmLaco:
     def __init__(self) -> None:
         self._tela: subprocess.Popen[bytes] | None = None
         self._olho = -1
         self._fim = threading.Event()
         self._fios: list[threading.Thread] = []
-        self.por_cima = self.trocas = self.abertas = self.recusadas = 0
+        self.por_cima = self.trocas = self.abertas = self.recusadas = self.na_tela = 0
         self.vistos: set[int] = set()
 
     def comecar(self, vezes: int, espera_s: float) -> None:
-        self._tela = subprocess.Popen(["Xvfb", TELA_DE_MENTIRA, "-screen", "0", "1280x800x24"],
+        self._tela = subprocess.Popen(["Xvfb", TELA_DE_MENTIRA, "-screen", "0", "1280x800x24", "-extension", "GLX"],
                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         libc = ctypes.CDLL(None, use_errno=True)
         self._olho = libc.inotify_init1(os.O_NONBLOCK)
@@ -509,6 +516,7 @@ class ProgramaEmLaco:
                 subprocess.run([str(LANCADOR)], user=casa.QUEM, group=casa.QUEM, env=ambiente, check=False,
                                cwd=casa.LAR, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.abertas += 1
+                self.na_tela += esperar_ate(JANELA_S, lambda: self._fim.is_set() or janelas_a_vista() > 0) and not self._fim.is_set()
             except OSError as erro:
                 self.recusadas += 1
                 Caderno.dito.append(f"o lançador não abriu: {erro}")
@@ -553,7 +561,7 @@ class ExtrasDoKernel:
 
     def _fecha(self, passo: Passo) -> None:
         self._programa.parar()
-        for nome in ("abertas", "recusadas", "trocas", "por_cima"):
+        for nome in ("abertas", "na_tela", "recusadas", "trocas", "por_cima"):
             Caderno.anotar(f"programa.{nome}", getattr(self._programa, nome))
         Caderno.anotar("programa.nascidos", len(self._programa.vistos))
 
@@ -585,7 +593,7 @@ class ExtrasDoKernel:
 
 
 PADS_DE_AGORA = frozenset({"pads.na_ordem", "pads.nos", "pads.quantos"})
-DO_PROGRAMA = frozenset(f"programa.{x}" for x in ("abertas", "recusadas", "trocas", "por_cima", "nascidos"))
+DO_PROGRAMA = frozenset(f"programa.{x}" for x in ("abertas", "na_tela", "recusadas", "trocas", "por_cima", "nascidos"))
 DA_JANELA = frozenset(f"janela.{x}" for x in (
     "andou_px", "andou_na_foto", "mudou_fora", "foco", "exemplos_vivo", "exemplos_calado", "amostras", "com_dado", "na_espera",
     "criar_perfis", "quais", "mudou_onde", *(f"{p}_{q}" for p in ("em", "briga", "dito", "pintadas", "livre") for q in ("5", "2_4")),
@@ -837,13 +845,21 @@ class MedidasDaJanela:
             conta["na_espera"] += bool(visto["espera"])
             conta["quais"] += [f"{pagina}: {x}" for x in exemplos][:3]
 
-    def _dez_trocas(self, conta: dict[str, Any], por_ms: int) -> Iterator[Any]:
+    def _dez_trocas(self, conta: dict[str, Any], por_ms: int, segura_ms: int = 0) -> Iterator[Any]:
         paginas = tela.as_paginas()
         for vez in range(ABAS_DO_PASSO):
             pagina = paginas[vez % len(paginas)]
             self.casa.piloto.pronto = False
             self.casa.piloto._instalada_nesta_carga = False
+            if segura_ms:
+                self.casa.piloto._antes_de_instalar = lambda: None
             self.casa.piloto.view.load_uri(self.casa.onde.pagina(pagina, publicado=True).as_uri())
+            if segura_ms:
+                while self.casa.piloto.pagina != pagina:
+                    yield ("espera", AMOSTRA_MS)
+                yield from self._amostrar(pagina, segura_ms, conta)
+                del self.casa.piloto._antes_de_instalar
+                self.casa.piloto._antes_de_instalar()
             yield from self._amostrar(pagina, por_ms, conta)
 
     def abas(self) -> Iterator[Any]:
@@ -860,7 +876,7 @@ class MedidasDaJanela:
         servico = quem_serve(Path(os.environ["XDG_RUNTIME_DIR"]) / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock")
         os.kill(servico, signal.SIGSTOP)
         try:
-            yield from self._dez_trocas(calado, 800)
+            yield from self._dez_trocas(calado, 350, 250)
         finally:
             os.kill(servico, signal.SIGCONT)
         return {"exemplos_vivo": vivo["exemplos"], "exemplos_calado": calado["exemplos"], "amostras": vivo["amostras"] + calado["amostras"],

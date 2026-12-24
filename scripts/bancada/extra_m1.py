@@ -14,12 +14,13 @@ import numpy as np
 from bancada.contrato import Cenario, Leitura, Passo
 from bancada.casa import exigir_a_vm
 from bancada.jogo import APPID
-from bancada.som import CANAIS_DA_PLACA, MESA, TAXA, ambiente, em_real, fundo_de_escala, nivel_db, pactl, parte_ativa, tom
+from bancada.som import CANAIS_DA_PLACA, MESA, TAXA, ambiente, em_real, fundo_de_escala, nivel_db, pactl, parte_ativa, seguir, sinal
 from bancada.tela import IGNORA_NO_PERFIL, JANELA
 
 AGORA_S = 0.3
 ASSENTA_A_ESCUTA_S = 1.0
 FOLGA_DO_SALTO, PISO_DO_SALTO = 1.5, 0.002
+PISO_DO_DESVIO = 0.02
 RAPIDO, LENTO = 2, 3
 BARRAMENTOS = {RAPIDO: ("0000:00:0d.0", "20000", "0003", 1), LENTO: ("0000:00:14.0", "480", "0002", 4)}
 METADES = {RAPIDO: "usb2-port1", LENTO: "usb3-port2"}
@@ -46,8 +47,8 @@ def os_nos_da_haptica(lista: str) -> int:
 
 
 class OuveOsMotores:
-    canais = frozenset({"motores.nivel", "motores.fundo", "fio.nivel", "haptica.nos"})
-    no_compasso = frozenset({"motores.nivel", "motores.fundo", "fio.nivel"})
+    canais = frozenset({"motores.nivel", "motores.fundo", "fio.nivel", "fio.fundo", "haptica.nos"})
+    no_compasso = frozenset({"motores.nivel", "motores.fundo", "fio.nivel", "fio.fundo"})
 
     def comecar(self, cenario: Cenario) -> None:
         return None
@@ -58,6 +59,8 @@ class OuveOsMotores:
             return (Leitura(canal, em, os_nos_da_haptica(pactl("list", "sinks", "short")), agora),)
         if canal == "motores.fundo":
             valor: float = fundo_de_escala(trecho_dos_motores(em or 1, desde))
+        elif canal == "fio.fundo":
+            valor = fundo_de_escala(trecho_do_fio(em or 1, desde)[:, :2])
         elif canal == "fio.nivel":
             valor = nivel_db(parte_ativa(trecho_do_fio(em or 1, desde)[:, :2]))
         elif agora - desde < AGORA_S:
@@ -77,6 +80,15 @@ def saltos(x: np.ndarray, hz: float) -> int:
     return int((np.abs(np.diff(x, axis=0)) > max(teto, PISO_DO_SALTO)).any(axis=1).sum())
 
 
+def desvio(x: np.ndarray, tocado: np.ndarray) -> int:
+    x, r = em_real(x), em_real(tocado)
+    atraso, *_resto = seguir(r[:, 0], x[:, 0])
+    ganho = np.abs(x).max(initial=0.0) / np.abs(r).max()
+    antes = max(0, -round(atraso))
+    x = np.pad(x, ((antes, len(r)), (0, 0)))[round(atraso) + antes:][:len(r)]
+    return int((np.abs(x - ganho * r) > PISO_DO_DESVIO).any(axis=1).sum())
+
+
 def saidas_do_dualsense(lista: str) -> list[str]:
     nomes = (linha.split("\t")[1] for linha in lista.splitlines() if "\t" in linha)
     return sorted(n for n in nomes if n.startswith("alsa_output.usb-Sony_Interactive_Entertainment_DualSense"))
@@ -84,11 +96,11 @@ def saidas_do_dualsense(lista: str) -> list[str]:
 
 class TomNoNo:
     gestos = frozenset({"no_do_som.toca"})
-    canais = frozenset({"no_do_som.nivel", "no_do_som.fundo", "no_do_som.salto"})
+    canais = frozenset({"no_do_som.nivel", "no_do_som.fundo", "no_do_som.salto", "no_do_som.desvio"})
     no_compasso = canais
 
     def __init__(self) -> None:
-        self._ouvido = np.zeros((0, 2))
+        self._ouvido = self._tocado = np.zeros((0, 2))
         self._hz, self._quando = 0.0, 0.0
 
     def montar(self, cenario: Cenario) -> None:
@@ -101,11 +113,14 @@ class TomNoNo:
         nos = saidas_do_dualsense(pactl("list", "sinks", "short"))
         if len(nos) < (passo.em or 1):
             raise RuntimeError(f"o controle {passo.em or 1} não tem saída de som no cabo")
-        no, self._hz = nos[(passo.em or 1) - 1], float(passo.valores.get("hz", 1000.0))
-        x = tom(self._hz, float(passo.valores.get("s", 4.0)), float(passo.valores.get("db", -6.0)))
-        cru = (np.repeat(x[:, None], 2, axis=1) * 32767).astype("<i2").tobytes()
+        no, v = nos[(passo.em or 1) - 1], {"sinal": "tom", "s": 4.0, "db": -6.0, **passo.valores}
+        if v["sinal"] == "tom":
+            v.setdefault("hz", 1000.0)
+        self._hz = float(v.get("hz", 0.0))
+        x = sinal(v.pop("sinal"), **v)
+        cru = (x * 32767).astype("<i2").tobytes()
         jeito = ("--format=s16le", f"--rate={TAXA}", "--channels=2", "--raw")
-        with subprocess.Popen(["parec", f"--device={no}.monitor", *jeito], stdout=subprocess.PIPE,
+        with subprocess.Popen(["parec", f"--device={no}.monitor", "--latency-msec=20", *jeito], stdout=subprocess.PIPE,
                               env=ambiente()) as escuta:
             partes: list[bytes] = []
             fio = threading.Thread(target=lambda: partes.extend(iter(lambda: escuta.stdout.read(4096), b"")), daemon=True)
@@ -118,17 +133,18 @@ class TomNoNo:
             fio.join(10)
         tudo = b"".join(partes)
         self._ouvido = parte_ativa(np.frombuffer(tudo[:len(tudo) // 4 * 4], "<i2").reshape(-1, 2))
-        self._quando = time.monotonic()
+        self._tocado, self._quando = x, time.monotonic()
 
     def comecar(self, cenario: Cenario) -> None:
         return None
 
     def ler(self, canal: str, em: int | None, desde: float) -> Sequence[Leitura]:
-        if not self._quando:
+        if not self._quando or (canal == "no_do_som.salto" and not self._hz):
             return ()
         x = self._ouvido
         valor: float = (nivel_db(x) if canal == "no_do_som.nivel" else
-                        fundo_de_escala(x) if canal == "no_do_som.fundo" else saltos(x, self._hz))
+                        fundo_de_escala(x) if canal == "no_do_som.fundo" else
+                        desvio(x, self._tocado) if canal == "no_do_som.desvio" else saltos(x, self._hz))
         return (Leitura(canal, em, valor, self._quando),)
 
     def parar(self) -> None:

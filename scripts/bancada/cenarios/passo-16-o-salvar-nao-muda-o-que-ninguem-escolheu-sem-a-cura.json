@@ -1,0 +1,21 @@
+{
+ "id": "passo-16-o-salvar-nao-muda-o-que-ninguem-escolheu-sem-a-cura",
+ "prova": ["roteiro-16", "tela.todas.salvar"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "reproduz": "O-SALVAR-E-O-APLICAR-LEEM-O-PERFIL-01",
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/app/draft_config.py", "de": "    \"mouse\": (\"point_and_click\",),\n", "para": ""}},
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 1, "ate_s": 40},
+  {"faz": "tela.aba", "valores": {"pagina": "06-navegacao"}},
+  {"faz": "tela.escolhe", "valores": {"gesto": "point-and-click-perfil", "valor": "molde:mouse"}, "por_s": 1},
+  {"canal": "tela.resposta", "igual": "respondeu"},
+  {"canal": "perfil.arquivo", "igual": "freestyle.json.mouse.point_and_click=\"molde:mouse\""},
+  {"faz": "perfil.guarda"},
+  {"faz": "tela.aba", "valores": {"pagina": "01-jogar"}},
+  {"faz": "tela.clica", "valores": {"gesto": "salvar"}, "por_s": 1},
+  {"canal": "tela.resposta", "igual": "respondeu", "ate_s": 10},
+  {"canal": "perfil.mudou", "minimo": 1, "ausente": true, "ate_s": 1.5, "morde": true}
+ ]
+}

@@ -470,9 +470,9 @@
    "antigos": []
   },
   {
-   "o_que": "o pareamento, que a máquina virtual não tem, não passa por feito",
+   "o_que": "o pareamento, que o rádio virtual não faz, não passa por feito",
    "arquivo": "scripts/bancada/controle.py",
-   "de": "            raise NotImplementedError(\"a máquina virtual não tem adaptador Bluetooth, e o rádio virtual já nasce pareado\")",
+   "de": "            raise NotImplementedError(\"o rádio virtual já nasce pareado; quem pareia pelo BlueZ é o ar.pareia\")",
    "para": "            return",
    "antigos": []
   },
@@ -1333,8 +1333,8 @@
   {
    "o_que": "o som do fio se ouve nos canais 0 e 1, nunca nos motores",
    "arquivo": "scripts/bancada/extra_m1.py",
-   "de": "trecho_do_fio(em or 1, desde)[:, :2]",
-   "para": "trecho_do_fio(em or 1, desde)",
+   "de": "nivel_db(parte_ativa(trecho_do_fio(em or 1, desde)[:, :2]))",
+   "para": "nivel_db(parte_ativa(trecho_do_fio(em or 1, desde)))",
    "antigos": []
   },
   {
@@ -1368,7 +1368,7 @@
   {
    "o_que": "sem tom tocado não há medida do nó do som",
    "arquivo": "scripts/bancada/extra_m1.py",
-   "de": "        if not self._quando:\n            return ()\n",
+   "de": "        if not self._quando or (canal == \"no_do_som.salto\" and not self._hz):\n            return ()\n",
    "para": "",
    "antigos": []
   },
@@ -1889,10 +1889,38 @@
    "de": "PRAZO_DO_PEDIDO_S = 20.0",
    "para": "PRAZO_DO_PEDIDO_S = 10.0",
    "antigos": []
+  },
+  {
+   "o_que": "a abertura sem janela na tela não se conta",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "                self.na_tela += esperar_ate(JANELA_S, lambda: self._fim.is_set() or janelas_a_vista() > 0) and not self._fim.is_set()\n",
+   "para": "                self.na_tela += 1\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a música que sai diferente do que se tocou se conta",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "PISO_DO_DESVIO = 0.02\n",
+   "para": "PISO_DO_DESVIO = 2.0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a música limpa e atrasada não conta desvio",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "[round(atraso) + antes:]",
+   "para": "[antes:]",
+   "antigos": []
+  },
+  {
+   "o_que": "o estouro do som no fio se ouve nos canais 0 e 1",
+   "arquivo": "scripts/bancada/extra_m1.py",
+   "de": "fundo_de_escala(trecho_do_fio(em or 1, desde)[:, :2])",
+   "para": "fundo_de_escala(trecho_do_fio(em or 1, desde))",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 131200,
-  "porque": "24/12/2026: a área nasce da junção dos ramos da bancada automática; os arquivos parciais somavam 126216 letras e a junção tem 130 517, com 168 testes, os seis do fecho dos ramos já dentro, e nenhum nome tirado; cada peça da bancada (contrato, casa, controle, olhos, mapa, pedidos, tela, som, o rádio emulado e os cinco complementos) tem as mordidas dela aqui."
+  "valor": 132100,
+  "porque": "24/12/2026: a área nasce da junção dos ramos da bancada automática; os arquivos parciais somavam 126216 letras e a junção tem 131 485, com 170 testes, os do fecho dos ramos já dentro, e nenhum nome tirado; cada peça da bancada (contrato, casa, controle, olhos, mapa, pedidos, tela, som, o rádio emulado e os cinco complementos) tem as mordidas dela aqui."
  }
 }
