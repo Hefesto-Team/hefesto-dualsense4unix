@@ -708,15 +708,17 @@ ROTEIRO = """
       });
     }
     function tabelas(){ return document.querySelectorAll('table[data-tabela]'); }
-    function assentar(){ tabelas().forEach(function(t){ espalhar(t); medir(t); ajustar(t); }); }
-    window.addEventListener('resize', function(){
+    function assentar(){ tabelas().forEach(function(t){ espalhar(t); ajustar(t); medir(t); }); }
+    function refazer(){
       if(voo) return;
       tabelas().forEach(function(t){
         t.querySelectorAll('col').forEach(function(c){ c.style.width = ''; });
         t.querySelectorAll('.puxador').forEach(function(p){ p.dataset.px = '0'; });
       });
       assentar();
-    });
+    }
+    window.addEventListener('resize', refazer);
+    if(document.fonts) document.fonts.ready.then(refazer);
     tabelas().forEach(function(t){
       new MutationObserver(function(){ espalhar(t); }).observe(
         t, {attributes: true, attributeFilter: ['data-larguras']});

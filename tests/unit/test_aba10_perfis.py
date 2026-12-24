@@ -454,6 +454,23 @@ def test_a_janela_que_muda_de_tamanho_refaz_as_colunas_e_guarda_a_escolhida() ->
     assert escolhida["depois"][1] == 200
 
 
+A_LETRA_CHEGOU_TARDE = r"""(function(){
+  var ths = document.querySelectorAll('table[data-tabela] th');
+  function ler(){ return Array.prototype.map.call(ths, function(t){ var p = t.querySelector('.puxador');
+    var l = Math.round(t.getBoundingClientRect().width); return [l, p ? Number(p.dataset.px) : l]; }); }
+  var aberta = ler();
+  dispatchEvent(new Event('resize'));
+  return JSON.stringify({aberta: aberta, refeita: ler()});
+})()"""
+
+
+def test_a_coluna_se_mede_com_a_letra_da_tela_e_a_borda_guarda_a_largura_que_se_ve() -> None:
+    gerar.garantir()
+    lido = _no_webkit(onde.PUBLICADO / "10-perfis.html", (1010, 700), [A_LETRA_CHEGOU_TARDE])[0]
+    assert lido["aberta"] == lido["refeita"]
+    assert all(abs(vista - guardada) <= 1 for vista, guardada in lido["aberta"]), lido
+
+
 def test_os_dois_gestos_nao_perderam_o_nome_ao_virar_icone() -> None:
     html = onde.pagina(a10_perfis.PAGINA).read_text(encoding="utf-8")
     assert 'class="icone-rot" data-hef-gesto="recarregar"' in html, (

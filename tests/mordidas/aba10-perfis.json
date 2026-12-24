@@ -123,8 +123,22 @@
     {
       "o_que": "as colunas da lista se refazem quando a janela muda de tamanho",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba10.py",
-      "de": "    window.addEventListener('resize', function(){\n      if(voo) return;",
-      "para": "    window.addEventListener('resize', function(){\n      return;",
+      "de": "    function refazer(){\n      if(voo) return;",
+      "para": "    function refazer(){\n      return;",
+      "antigos": []
+    },
+    {
+      "o_que": "a coluna se mede de novo quando a letra da tela chega",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba10.py",
+      "de": "    if(document.fonts) document.fonts.ready.then(refazer);\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a borda da coluna guarda a largura que se vê, depois do ajuste",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba10.py",
+      "de": "espalhar(t); ajustar(t); medir(t);",
+      "para": "espalhar(t); medir(t); ajustar(t);",
       "antigos": []
     }
   ],
