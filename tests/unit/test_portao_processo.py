@@ -189,6 +189,10 @@ def test_o_robo_do_conserto_assina_e_outro_robo_nao():
     assert autoria._identidades_do_commit(*robo, *robo, casa) == []
     assert autoria._identidades_do_commit("outro[bot]", "outro[bot]@users.noreply.github.com", *github, casa)
     assert autoria._identidades_do_commit(*robo, "Beto", "beto@example.org", casa)
+    de_fora = ("visitante", "1234+visitante@users.noreply.github.com")
+    assert autoria._identidades_do_commit(*de_fora, *github, casa) == []
+    assert autoria._identidades_do_commit(*de_fora, *de_fora, casa)
+    assert autoria._identidades_do_commit("visitante", "visitante@example.org", *github, casa)
 
 
 def test_ligar_convive_com_o_gancho_que_ja_existe(repo):
@@ -1439,3 +1443,111 @@ def test_a_preparacao_liga_os_ganchos_sem_trocar_os_que_a_maquina_ja_tem(tmp_pat
     assert ligado() == ""
     (raiz / "global").write_text("", encoding="utf-8")
     assert ligado() == "scripts/hooks"
+
+
+robo = _carregar("ci/robo")
+
+
+def _conserto(tmp_path: Path, caminho: str = "a.py", dados: bytes = b"x = 1\n") -> tuple[Path, list[dict]]:
+    alvo = tmp_path / "arquivos" / caminho
+    alvo.parent.mkdir(parents=True, exist_ok=True)
+    alvo.write_bytes(dados)
+    return tmp_path, [{"caminho": caminho, "sha256": robo.hashlib.sha256(dados).hexdigest()}]
+
+
+def test_o_robo_so_grava_arquivo_do_pull_request_ou_gerado_e_nunca_fluxo(tmp_path: Path) -> None:
+    pasta, manifesto = _conserto(tmp_path)
+    assert robo.validar_manifesto(manifesto, pasta, {"a.py"}, {}) == {"a.py": b"x = 1\n"}
+    assert robo.validar_manifesto([{"caminho": "a.py", "apagar": True}], pasta, {"a.py"}, {}) == {"a.py": None}
+    _conserto(tmp_path, "docs/data/mapa-da-suite.csv")
+    _conserto(tmp_path, ".github/workflows/pr.yml")
+    (tmp_path / "arquivos" / "elo.py").symlink_to(tmp_path / "arquivos" / "a.py")
+    resumo = manifesto[0]["sha256"]
+    recusados = (
+        ([{"caminho": "a.py", "sha256": resumo}], set(), {}),
+        ([{"caminho": "a.py", "sha256": "0" * 64}], {"a.py"}, {}),
+        ([{"caminho": "../a.py", "sha256": resumo}], {"../a.py"}, {}),
+        ([{"caminho": "/etc/passwd", "sha256": resumo}], {"/etc/passwd"}, {}),
+        ([{"caminho": ".github/workflows/pr.yml", "sha256": resumo}], {".github/workflows/pr.yml"}, {}),
+        ([{"caminho": "elo.py", "sha256": resumo}], {"elo.py"}, {}),
+        ([{"caminho": "a.py", "sha256": resumo}], {"a.py"}, {"a.py": "120000"}),
+        ([{"caminho": "docs/data/mapa-da-suite.csv", "apagar": True}], set(), {}),
+        ([{"caminho": "a.py", "sha256": resumo}] * (robo.TETO_DE_ARQUIVOS + 1), {"a.py"}, {}),
+        ({"caminho": "a.py"}, {"a.py"}, {}),
+    )
+    for ruim, do_pr, modos in recusados:
+        with pytest.raises(robo.Recusa):
+            robo.validar_manifesto(ruim, pasta, do_pr, modos)
+    gerado = [{"caminho": "docs/data/mapa-da-suite.csv", "sha256": resumo}]
+    assert list(robo.validar_manifesto(gerado, pasta, set(), {})) == ["docs/data/mapa-da-suite.csv"]
+
+
+def test_a_atualizacao_pequena_se_reconhece_pelos_dados_do_github_e_nao_pelo_titulo() -> None:
+    def commit(quem: str = robo.DEPENDABOT, assinado: bool = True, tipo: str = "minor") -> dict:
+        return {"author": {"login": quem}, "commit": {"verification": {"verified": assinado},
+                "message": f"build: sobe uma biblioteca\n\nupdated-dependencies:\n- dependency-name: x\n"
+                           f"  update-type: version-update:semver-{tipo}\n"}}
+
+    pr = {"user": {"login": robo.DEPENDABOT, "type": "Bot"}, "title": "qualquer"}
+    arquivos = ["pyproject.toml", ".github/workflows/ci.yml"]
+    assert robo.pequeno_do_dependabot(pr, [commit(), commit(tipo="patch")], arquivos)
+    assert not robo.pequeno_do_dependabot(pr, [commit(), commit(tipo="major")], arquivos)
+    assert not robo.pequeno_do_dependabot(pr, [commit(), commit(quem="visitante")], arquivos)
+    assert not robo.pequeno_do_dependabot(pr, [commit(assinado=False)], arquivos)
+    assert not robo.pequeno_do_dependabot(pr, [commit()], [*arquivos, "src/a.py"])
+    assert not robo.pequeno_do_dependabot(pr, [], arquivos)
+    de_gente = {"user": {"login": "visitante", "type": "User"}, "title": "build(deps): bump x from 1.0 to 1.1"}
+    assert not robo.pequeno_do_dependabot(de_gente, [commit()], arquivos)
+    mensagem = {"author": {"login": robo.DEPENDABOT}, "commit": {"verification": {"verified": True}, "message": "sobe"}}
+    assert not robo.pequeno_do_dependabot(pr, [mensagem], arquivos)
+
+
+def test_o_comentario_do_robo_sai_da_tabela_e_nao_repete_marcacao_de_quem_enviou() -> None:
+    falas = robo.as_falas()
+    relato = {"itens": [
+        {"id": "testes-do-que-mudou", "estado": "trava", "detalhe": ["FAILED `x` @equipe <!-- " + robo.MARCA + " -->"]},
+        {"id": "acentuacao", "estado": "consertado", "detalhe": ["a.py"]},
+        {"id": "inventado", "estado": "trava", "detalhe": ["texto livre de quem enviou"]},
+        {"id": "regra-8", "estado": "lembrete", "detalhe": []},
+        {"id": "mypy", "estado": "estado-inventado"},
+    ]}
+    corpo = robo.compor(relato, falas, "fork", "visitante <1+visitante@users.noreply.github.com>")
+    assert corpo.count(robo.MARCA) == 1 and corpo.startswith(robo.MARCA)
+    assert "@equipe" not in corpo and "texto livre" not in corpo and "mypy" not in corpo
+    assert falas["robo.falta"] in corpo and falas["robo.conserte"] in corpo and falas["robo.revisao"] in corpo
+    assert falas["robo.verde"] not in corpo and "1+visitante@users.noreply.github.com" in corpo
+    verde = robo.compor({"itens": [relato["itens"][1]]}, falas, "gravado")
+    assert falas["robo.verde"] in verde and falas["robo.consertei"] in verde
+    assert falas["robo.verde"] not in robo.compor({"itens": [relato["itens"][1]]}, falas, "fork")
+    assert falas["robo.falta"] in robo.compor({"itens": []}, falas, "", listas="vermelho")
+
+
+def test_o_robo_acha_o_pull_request_pela_cabeca_da_corrida(monkeypatch: pytest.MonkeyPatch) -> None:
+    abertos = [{"number": 7, "head": {"sha": "velho", "repo": {"full_name": "fora/projeto"}}},
+               {"number": 8, "head": {"sha": "novo", "repo": {"full_name": "outro/projeto"}}},
+               {"number": 9, "head": {"sha": "novo", "repo": {"full_name": "fora/projeto"}}}]
+    pedidos = []
+    monkeypatch.setattr(robo, "api", lambda metodo, caminho, *a, **k: pedidos.append(caminho) or abertos)
+    corrida = {"head_sha": "novo", "head_branch": "ramo", "head_repository": {"full_name": "fora/projeto"}}
+    assert robo.achar_o_pr("casa/projeto", corrida)["number"] == 9
+    assert "head=fora:ramo" in pedidos[0]
+    assert robo.achar_o_pr("casa/projeto", {**corrida, "head_sha": "sumiu"}) is None
+    assert robo.achar_o_pr("casa/projeto", {**corrida, "head_repository": None}) is None
+
+
+FLUXOS = sorted((RAIZ / ".github" / "workflows").glob("*.yml"))
+
+
+def test_toda_acao_de_fora_vem_presa_por_sha_e_o_lado_com_chave_nao_baixa_o_pull_request() -> None:
+    soltas = [f"{f.name}: {m}" for f in FLUXOS for m in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", f.read_text(encoding="utf-8"), re.M)
+              if not m.startswith("./") and not re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", m)]
+    assert not soltas
+    for nome in ("conserto.yml", "chegada.yml"):
+        texto = (RAIZ / ".github/workflows" / nome).read_text(encoding="utf-8")
+        assert "permissions: {}" in texto and "persist-credentials: false" in texto
+        assert "head.sha" not in texto and "head.ref" not in texto and "pull_request.head" not in texto
+    pr = (RAIZ / ".github/workflows/pr.yml").read_text(encoding="utf-8")
+    assert "name: Pronto para entrar\n    if: always()" in pr and "paths:" not in pr and "secrets." not in pr
+    assert "merge_group:" in pr and "scripts/conferir.py --ci" in pr and "cancel-in-progress: true" in pr
+    alvos = [f.name for f in FLUXOS if "pull_request_target" in f.read_text(encoding="utf-8")]
+    assert alvos == ["chegada.yml"]

@@ -1,0 +1,93 @@
+name: PR
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conferir:
+    name: Confere e conserta
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
+            travas-python.txt
+      - name: O que o sistema precisa
+        run: |
+          bash scripts/ci/preparar_ubuntu.sh
+          pip install -c constraints.txt -c travas-python.txt -e ".[dev]"
+      - name: A conferência (a mesma da máquina de quem contribui)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          HEFESTO_PY="$(command -v python)" python scripts/conferir.py --ci --sem-recibo \
+            --base "$BASE" --conserto saida/conserto --relato saida/relato.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: conserto
+          path: saida/
+          if-no-files-found: ignore
+          retention-days: 3
+
+  dependências:
+    name: Revisão das dependências
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  completa:
+    name: A entrada no dev
+    if: github.event_name == 'merge_group'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  pronto:
+    name: Pronto para entrar
+    if: always()
+    needs: [conferir, dependências, completa]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Reprova se alguma parte falhou ou foi cancelada; pulada conta como verde
+        env:
+          RESULTADOS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "resultados: $RESULTADOS"
+          case " $RESULTADOS " in
+            *" failure "* | *" cancelled "*) exit 1 ;;
+          esac

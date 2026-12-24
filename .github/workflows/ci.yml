@@ -4,6 +4,7 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -12,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
@@ -49,8 +50,8 @@ jobs:
       matrix:
         python: ["3.10", "3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -70,7 +71,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Instalar GTK do sistema (typelib COMPLETA)
         run: |
           sudo apt-get update
@@ -120,8 +121,8 @@ jobs:
       TRANSPORT: ${{ matrix.transport }}
       DESKTOP_ENV: ${{ matrix.desktop_env }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: 'pip'
@@ -195,7 +196,7 @@ jobs:
           echo "smoke limpo: sem AssertionError ou Traceback em $LOG"
       - name: Upload smoke log
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hefesto-dualsense4unix-smoke-${{ matrix.transport }}-${{ matrix.desktop_env }}.log
           path: /tmp/hefesto_dualsense4unix_smoke_${{ matrix.transport }}.log
@@ -205,8 +206,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: 'pip'
@@ -224,7 +225,7 @@ jobs:
         run: bash scripts/i18n_compile.sh
       - name: Build wheel
         run: python -m build --wheel
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hefesto-dualsense4unix-wheel
           path: dist/*.whl
@@ -237,8 +238,8 @@ jobs:
     timeout-minutes: 20
     needs: build-wheel
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: 'pip'
@@ -252,7 +253,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libfuse2 librsvg2-bin \
             libhidapi-dev libhidapi-hidraw0 libudev-dev libxi-dev
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hefesto-dualsense4unix-wheel
           path: dist/
@@ -270,7 +271,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Prazo do apt (três tentativas, 30 s por conexão)
         run: |
           sudo mkdir -p /etc/apt/apt.conf.d
@@ -320,7 +321,7 @@ jobs:
         run: |
           for _ in 1 2 3 4; do zypper --non-interactive refresh && break; sleep 20; done
           zypper --non-interactive install tar gzip gawk
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Prazo do apt (${{ matrix.distro }})
         if: contains(matrix.install_cmd, 'apt-get')
         run: |
@@ -331,7 +332,7 @@ jobs:
         run: bash scripts/ci/instalar_como_usuaria.sh --fontes ${{ matrix.fontes }} --so-fontes
       - name: Instalar deps do sistema (${{ matrix.distro }})
         run: ${{ matrix.install_cmd }}
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hefesto-dualsense4unix-wheel
           path: dist
@@ -408,7 +409,7 @@ jobs:
         run: |
           for _ in 1 2 3 4; do zypper --non-interactive refresh && break; sleep 20; done
           zypper --non-interactive install tar gzip gawk
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Prazo do apt (${{ matrix.distro }})
         if: contains(matrix.install_cmd, 'apt-get')
         run: |
@@ -425,7 +426,7 @@ jobs:
         run: bash scripts/ci/instalar_como_usuaria.sh --so-dkms
       - name: Upload do log do install
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: install-como-usuaria-${{ matrix.distro }}.log
           path: /tmp/install-como-usuaria.log
@@ -438,7 +439,7 @@ jobs:
     steps:
       - name: Preparar o Fedora
         run: dnf install -y rpm-build dnf-plugins-core git
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Construir o pacote
         run: |
           git config --global --add safe.directory "$PWD"
@@ -471,7 +472,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Prazo do apt (três tentativas, 30 s por conexão)
         run: |
           sudo mkdir -p /etc/apt/apt.conf.d

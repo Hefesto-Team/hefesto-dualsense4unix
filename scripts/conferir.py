@@ -518,7 +518,7 @@ def no_conteiner(resto: list[str]) -> int:
     _base, tronco = a_base(None)
     passos = ("git config --global --add safe.directory '*' 2> /dev/null; set -e; export DEBIAN_FRONTEND=noninteractive; "
               "apt-get update -qq; apt-get install -y -qq git > /dev/null; git clone -q /fonte /w; cd /w; "
-              "bash scripts/ci/preparar_ubuntu.sh > /tmp/preparo.log 2>&1 || { tail -n 30 /tmp/preparo.log; exit 2; }; "
+              "bash scripts/ci/preparar_ubuntu.sh --completo > /tmp/preparo.log 2>&1 || { tail -n 30 /tmp/preparo.log; exit 2; }; "
               "bash scripts/dev_bootstrap.sh --with-tray --sem-perguntar > /tmp/bootstrap.log 2>&1 "
               "|| { tail -n 30 /tmp/bootstrap.log; exit 2; }; "
               f".venv/bin/python scripts/conferir.py {' '.join(map(shlex.quote, resto))}"
