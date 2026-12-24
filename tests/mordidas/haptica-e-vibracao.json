@@ -324,6 +324,13 @@
    "antigos": []
   },
   {
+   "o_que": "a volta que quebra na hora do prazo não gira sem descanso",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "                self._esperam_o_gadget = frozenset()\n                with",
+   "para": "                with",
+   "antigos": []
+  },
+  {
    "o_que": "o nó que espera o gadget voltar também põe o prazo dele na volta",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
    "de": "                if espera:\n                    esperam.add(uniq)\n                sem_porta_atual",

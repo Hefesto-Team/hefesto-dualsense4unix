@@ -2745,8 +2745,7 @@ def test_a_renovacao_do_rotulo_com_o_tocador_de_pe_nao_recusa(
 
         def renovar() -> None:
             processo.codigo = 0
-            os.close(processo.stdin.leitura)
-            processo.stdin.leitura = -1
+            processo.stdin.fechar_a_leitura()
 
         endpoint = SimpleNamespace(
             marca="m01", module_id=1, rotulo_envelheceu=lambda: True, renovar_o_rotulo=renovar)
