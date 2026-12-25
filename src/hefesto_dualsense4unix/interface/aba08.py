@@ -2035,7 +2035,7 @@ SCRIPT_DO_LETREIRO = r"""
     function dito(){
       return cartoes().map(function(c){
         return c.getAttribute('data-dica-id') + '|'
-          + c.textContent.replace(/há \d+ (min|h)/g, '').replace(/\s+/g, '');
+          + c.textContent.replace(/há \d+ (min|h)|\d+(×| teclas? presas?|(?= dBm))/g, '').replace(/\s+/g, '');
       }).sort().join('\n');
     }
     function resto(n, por){ return por ? (n % por + por) % por : 0; }
@@ -2135,8 +2135,9 @@ SCRIPT_DO_LETREIRO = r"""
       } else if(sentido){
         parar();
         andar(sentido * ate_o_botao(sentido), DEPRESSA, 'ponta');
-      } else if(anda && (anda.por === 'foco' ? no_botao(e) : dentro || anda.por === 'ponta')) parar();
+      } else if(anda && (anda.por === 'foco' ? no_botao(e) || !dentro : dentro || anda.por === 'ponta')) parar();
       if(deve && !dentro) volta();
+      else if(lugar && !dentro && !anda && !calmo.matches) andar(ciclo() - lugar, 1, 'volta');
     }
     function focou(ev){
       if(!t || !t.contains(ev.target) || no_botao(sob())) return;
@@ -2168,6 +2169,7 @@ SCRIPT_DO_LETREIRO = r"""
       seguir(deve ? null : antes, falta);
     }
     function ancorar(antes, x){
+      if(!lugar && !sob()) return;
       var meio = (sob() ? ponto[0] - letreiro().getBoundingClientRect().left : janela / 2) - x;
       var era = antes.filter(function(c){ return c.x <= meio && meio < c.x + c.w; })[0];
       var nova = era && onde.filter(function(c){ return c.id === era.id; })[0];

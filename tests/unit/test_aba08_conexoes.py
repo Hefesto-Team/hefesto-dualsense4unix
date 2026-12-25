@@ -2770,6 +2770,13 @@ def test_a_repintura_e_a_largura_nao_tiram_os_avisos_do_lugar_no_meio_da_volta()
         depois = p.ler()
         assert antes["x"] < -275 and depois["andam"] == 1
         assert depois["x"] == pytest.approx(antes["x"] - (depois["t"] - antes["t"]) * .07, abs=14)
+        for era, medida in (("engasgou 742\u00d7", "engasgou 1013\u00d7"), ("1 tecla presa", "3 teclas presas"),
+                            ("-61 dBm", "-7 dBm")):
+            p.pintar(f"cs[0].querySelector('h4').append('{era}');")
+            p.js("document.querySelector('.lt-trilho').getAnimations()[0].currentTime = 4000; ''")
+            p.pintar(f"cs[0].querySelector('h4').append('{medida}');")
+            agora = p.ler()
+            assert agora["andam"] == 1 and agora["x"] < -200, medida
         p.pousar("meio")
         parado = p.ate(0)
         for largura in (50, 100, 70):
@@ -2783,7 +2790,33 @@ def test_a_repintura_e_a_largura_nao_tiram_os_avisos_do_lugar_no_meio_da_volta()
 
 
 @JANELAS_DO_LETREIRO
-def test_o_ponteiro_nas_pontas_acelera_o_letreiro_e_no_meio_ou_fora_ele_para(vista):
+@pytest.mark.parametrize("quantos", [1, 4])
+def test_o_mouse_que_sai_deixa_o_letreiro_voltar_ao_comeco(vista, quantos):
+    def passos(p):
+        p.pintar(f"cs.slice({quantos}).forEach(function(c){{ c.remove(); }});")
+        primeiro = next(iter(p.ler()["onde"]))
+        for lugar in ("esquerda", "direita", "meio"):
+            p.pousar(lugar)
+            p.esperar(300)
+            p.sair()
+            antes = p.ler()
+            p.esperar(200)
+            depois = p.ler()
+            assert antes["andam"] == depois["andam"] == 1
+            if depois["x"] < antes["x"]:
+                assert _px_por_s(antes, depois, primeiro) == pytest.approx(
+                    -aba08._aba_conexoes.PIXELS_POR_SEGUNDO_DO_LETREIRO, rel=.35)
+            p.esperar(300)
+            parado = p.acabar()
+            assert parado["andam"] == 0 and parado["transform"] == "none"
+            assert 0 <= parado["onde"][primeiro][0] - aba08.FOLGA_DO_LETREIRO_PX <= 1
+            p.pintar(f"cs.slice({quantos}).forEach(function(c){{ c.remove(); }}); cs[0].querySelector('h4 .t').append('{lugar}');")
+
+    _no_letreiro(vista, passos)
+
+
+@JANELAS_DO_LETREIRO
+def test_o_ponteiro_nas_pontas_acelera_o_letreiro_e_no_meio_ele_para(vista):
     def passos(p):
         p.pintar()
         p.acabar()
@@ -2798,9 +2831,8 @@ def test_o_ponteiro_nas_pontas_acelera_o_letreiro_e_no_meio_ou_fora_ele_para(vis
             assert len(andou) > 3 and all(x * sentido > 0 for x in andou)
             assert statistics.median(andou) * sentido == pytest.approx(DEPRESSA_NA_PONTA, rel=.2)
             p.sair()
-            solto = p.ate(0)
-            p.esperar(300)
-            assert solto["andam"] == p.ler()["andam"] == 0 and p.ler()["x"] == solto["x"]
+            p.ate(1)
+        solto = p.acabar()
         for vez in range(40):
             p.mouse(*json.loads(p.js(f"window.__ponto = [__ponto[0] + {(-1) ** vez}, __ponto[1]]; JSON.stringify(__ponto)")))
             p.esperar(8)
@@ -2842,6 +2874,11 @@ def test_o_foco_traz_o_aviso_inteiro_e_o_letreiro_fica_com_ele(vista):
             if dir_ - esq + 2 * aba08.FOLGA_DO_LETREIRO_PX < depois["caixa"]:
                 assert esq >= 0 and dir_ <= depois["caixa"]
                 assert (depois["x"] - antes["x"]) * sentido >= 0
+        p.js(FOCAR % 2)
+        p.esperar(80)
+        p.js("document.activeElement.blur(); ''")
+        p.esperar(80)
+        assert p.acabar()["transform"] == "none"
 
     _no_letreiro(vista, passos)
 

@@ -641,6 +641,34 @@
    ]
   },
   {
+   "o_que": "o mouse que sai deixa o letreiro terminar a volta e parar no começo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      else if(lugar && !dentro && !anda && !calmo.matches) andar(ciclo() - lugar, 1, 'volta');\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o foco que sai no meio do caminho também deixa o letreiro voltar ao começo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      } else if(anda && (anda.por === 'foco' ? no_botao(e) || !dentro : dentro || anda.por === 'ponta')) parar();\n",
+   "para": "      } else if(anda && (anda.por === 'foco' ? no_botao(e) : dentro || anda.por === 'ponta')) parar();\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a medida que muda sozinha dentro do aviso não recomeça a volta",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "          + c.textContent.replace(/há \\d+ (min|h)|\\d+(×| teclas? presas?|(?= dBm))/g, '').replace(/\\s+/g, '');\n",
+   "para": "          + c.textContent.replace(/há \\d+ (min|h)/g, '').replace(/\\s+/g, '');\n",
+   "antigos": []
+  },
+  {
+   "o_que": "no repouso, o aviso que cresce não tira o letreiro do começo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      if(!lugar && !sob()) return;\n",
+   "para": "",
+   "antigos": []
+  },
+  {
    "o_que": "o foco do teclado traz o aviso cortado inteiro para a vista",
    "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
    "de": "      else if(r.right > l.right) andar(r.right - l.right + FOLGA, DEPRESSA, 'foco');",
@@ -740,7 +768,7 @@
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 262679,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras. No mesmo dia a mesma régua passa a cobrir o lugar da entrada sem resposta, anotada nos primeiros passos: 247 406 letras. Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 253292 letras.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras. No mesmo dia a mesma régua passa a cobrir o lugar da entrada sem resposta, anotada nos primeiros passos: 247 406 letras. Em 25/12 o teste das duas cópias da Conexões sem o nome dado, com quatro controles, subiu o teto. Em 25/12/2026 entram a sala de um a cinco adaptadores que cabe sem rolar nas duas abas e a troca das abas: 260637 letras. Em 25/12/2026 entra a régua dos passos e do desenho de Descobrir a faixa nas duas janelas: 262679 letras."
+  "valor": 264384,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras. No mesmo dia a mesma régua passa a cobrir o lugar da entrada sem resposta, anotada nos primeiros passos: 247 406 letras. Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 253292 letras.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras. No mesmo dia a mesma régua passa a cobrir o lugar da entrada sem resposta, anotada nos primeiros passos: 247 406 letras. Em 25/12 o teste das duas cópias da Conexões sem o nome dado, com quatro controles, subiu o teto. Em 25/12/2026 entram a sala de um a cinco adaptadores que cabe sem rolar nas duas abas e a troca das abas: 260637 letras. Em 25/12/2026 entra a régua dos passos e do desenho de Descobrir a faixa nas duas janelas: 262679 letras. No mesmo dia entra o letreiro que volta ao começo quando o mouse ou o foco sai: 264384 letras."
  }
 }
