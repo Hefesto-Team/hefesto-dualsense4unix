@@ -395,6 +395,11 @@ jobs:
             image: debian:12
             install_cmd: apt-get update && apt-get install -y python3 python3-pip python3-gi gir1.2-gtk-3.0 libhidapi-hidraw0 libnotify-bin git
             presentes: --presente hidapi
+          - distro: debian-12-sem-pygobject
+            image: debian:12
+            sem_pygobject: true
+            install_cmd: apt-get update && apt-get install -y python3 python3-pip libhidapi-hidraw0 libnotify-bin git
+            presentes: --presente hidapi
           - distro: ubuntu-24.04-pop
             image: ubuntu:24.04
             experimental: true
@@ -427,6 +432,11 @@ jobs:
         run: ${{ matrix.install_cmd }}
       - name: Executar o install.sh como usuária comum
         run: bash scripts/ci/instalar_como_usuaria.sh ${{ matrix.presentes }}
+      - name: A venv enxerga o gi e o cairo que chegaram com os pacotes
+        if: matrix.sem_pygobject
+        run: |
+          grep -F 'a .venv passou a enxergar do sistema: gi cairo' /tmp/install-como-usuaria.log
+          .venv/bin/python -c "import cairo, gi; gi.require_version('Gtk', '3.0')"
       - name: O dkms build -k de cada módulo contra os headers da distro
         run: bash scripts/ci/instalar_como_usuaria.sh --so-dkms
       - name: Upload do log do install
