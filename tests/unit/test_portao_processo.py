@@ -1886,6 +1886,7 @@ def test_a_extensao_nasce_com_o_fluxo_do_projeto_e_a_que_ja_existe_o_recebe_por_
     do_projeto = (RAIZ / ".github/workflows/extensao.yml").read_text(encoding="utf-8")
     assert "workflow_call" in do_projeto and "python -m pytest" in do_projeto
     assert "unprivileged_userns=0 || true" in do_projeto
+    assert 0 < do_projeto.find("run: python -m hefesto_dualsense4unix.interface.gerar") < do_projeto.find("-m pytest\n")
     assert "-- libhidapi-hidraw0 bubblewrap $" in do_projeto and " typer evdev pydualsense $" in do_projeto
     assert not re.search(r"secrets\.|github\.token|write|curl|wget", do_projeto)
     assert "repository: Hefesto-Team/hefesto-dualsense4unix" in do_projeto and "HEFESTO_DO_MINIMO=" in do_projeto

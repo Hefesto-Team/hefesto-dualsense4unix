@@ -82,6 +82,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/minimo"
           git -C hefesto archive "v$minimo" src pyproject.toml | tar -x -C "$RUNNER_TEMP/minimo"
           echo "HEFESTO_DO_MINIMO=$RUNNER_TEMP/minimo/src" >> "$GITHUB_ENV"
+      - name: As páginas da tela, que o repositório do Hefesto não guarda
+        env:
+          PYTHONPATH: ${{ github.workspace }}/hefesto/src
+        run: python -m hefesto_dualsense4unix.interface.gerar
       - name: A fronteira e os testes da extensão, com o Hefesto ao lado
         working-directory: mod
         env:

@@ -577,6 +577,13 @@
       "de": "libhidapi-hidraw0 bubblewrap $",
       "para": "libhidapi-hidraw0 $",
       "antigos": []
+    },
+    {
+      "o_que": "no GitHub, as provas da extensão sobre a tela pulam por falta das páginas geradas",
+      "arquivo": ".github/workflows/extensao.yml",
+      "de": "        run: python -m hefesto_dualsense4unix.interface.gerar\n",
+      "para": "        run: python --version\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
