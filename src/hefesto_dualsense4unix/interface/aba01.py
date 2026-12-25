@@ -12,6 +12,7 @@ import mapa as _mapa
 from monta import MASCARAS, MESA, glifo, monta as montar, svg
 
 from hefesto_dualsense4unix.core import modos
+from hefesto_dualsense4unix.interface import tokens_do_topo
 from hefesto_dualsense4unix.interface.frases_banidas import (
     FRASES_BANIDAS,
 )
@@ -65,11 +66,15 @@ SEGUIR_DOS_PRIMEIROS_PASSOS = "Continuar"
 PENDENTE = next(m["rot"] for m in MODOS if m["chave"] == MODO_ACESO)
 
 
-def _chip_aceso(onde_mora, chave, alfa, texto):
-    r, g, b = modos.POR_CHAVE[chave].cor
+def _chip_aceso(onde_mora, chave, fundo, letra):
+    hexa = "#%02x%02x%02x" % modos.POR_CHAVE[chave].cor
+    achada = re.search(rf"(--[a-z-]+):{hexa};", tokens_do_topo.raiz_do_topo())
+    if achada is None:
+        raise SystemExit(f"ERRO: a cor do modo `{chave}` ({hexa}) não é variável do tema em topo.html")
+    cor = f"var({achada.group(1)})"
     return (f'  {onde_mora} .degrau.on[data-hef-quando="{chave}"]{{\n'
-            f"    border-color:#{r:02x}{g:02x}{b:02x};background:rgba({r},{g},{b},{alfa});"
-            f"color:{texto}}}\n")
+            f"    border-color:{cor};background:color-mix(in srgb,{cor} {fundo}%,transparent);"
+            f"color:color-mix(in srgb,{cor} {letra}%,var(--fg))}}\n")
 
 
 CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:none}
@@ -118,9 +123,9 @@ CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:n
   .degrau .silhueta.contorno path{stroke:currentColor;stroke-width:2.4}
 
 """ + "".join(_chip_aceso(*c) for c in (
-    (".so-desligado", "nativo", ".12", "#fff"),
-    (".so-desligado", "steam", ".13", "#d4f6fe"),
-    (".hef-modo", "navegacao", ".13", "#ffd9b0"))) + """  .hef [data-gesto]{min-height:24px}
+    (".so-desligado", "nativo", 12, 0),
+    (".so-desligado", "steam", 13, 33),
+    (".hef-modo", "navegacao", 13, 49))) + """  .hef [data-gesto]{min-height:24px}
   .miolo > .pp-intro{display:flex;align-items:center;gap:12px;flex:0 0 auto;min-height:46px;
     box-sizing:border-box;padding:0 10px 0 16px;border:1px solid var(--cyan);border-radius:9px;
     background:rgba(139,233,253,.10);color:var(--fg);font-size:13px;text-decoration:none;cursor:pointer}

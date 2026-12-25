@@ -672,6 +672,7 @@ def test_o_nome_longo_cede_e_o_selo_e_o_desenho_ficam_inteiros(tmp_path: Path) -
 
 
 A_ESPERA_SE_LE = "A-JOGAR-ESPERA-OS-PRIMEIROS-PASSOS-SEM-PERDER-O-CONTRASTE-01"
+O_CHIP_SEGUE_O_TEMA = "O-NAVEGACAO-ACESA-SE-LE-NO-CLARO-01"
 VISTAS_DA_JOGAR = ((606, 404), (1212, 809), (1920, 1080))
 CHIPS_DE_COR = ((".hef-modo", "navegacao"), (".so-desligado", "nativo"), (".so-desligado", "steam"))
 CLARO = (":root{--app-bg:#eef0f5;--panel:#ffffff;--elevated:#f5f6fa;--border-sutil:#e1e4ec;"
@@ -748,6 +749,15 @@ def test_a_jogar_que_espera_os_primeiros_passos_se_le_e_nao_se_clica() -> None:
         assert len(espera["cliques"]) >= 4, (A_ESPERA_SE_LE, vista, espera)
         assert {(c["chegou"], c["cursor"]) for c in espera["cliques"]} == {(False, "not-allowed")}, (A_ESPERA_SE_LE, vista)
         assert any(c["chegou"] for c in pronta["cliques"]), (A_ESPERA_SE_LE, vista, pronta["cliques"])
+
+
+def test_o_chip_aceso_segue_a_cor_do_tema_e_se_le_no_claro() -> None:
+    for vista, lido in _a_jogar_nos_dois_temas().items():
+        assert [c["chave"] for c in lido["chips"]] == [chave for _, chave in CHIPS_DE_COR]
+        for chip in lido["chips"]:
+            assert chip["razao"] >= 4.5, (O_CHIP_SEGUE_O_TEMA, vista, chip)
+            if "claro" not in vista:
+                assert chip["borda"] == list(modos.POR_CHAVE[chip["chave"]].cor), (O_CHIP_SEGUE_O_TEMA, vista, chip)
 
 
 AS_BARRAS_DO_MICROFONE = """(function(){

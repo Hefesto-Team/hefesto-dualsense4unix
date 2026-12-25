@@ -174,6 +174,13 @@
       "de": "  .miolo:has(> .pp-intro:not(.pronto)){cursor:not-allowed}\n",
       "para": "  .miolo:has(> .pp-intro:not(.pronto)){cursor:not-allowed;cursor:auto}\n",
       "antigos": []
+    },
+    {
+      "o_que": "a letra do chip aceso volta ao hex cravado, que não se lê no tema Claro",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
+      "de": "            f\"color:color-mix(in srgb,{cor} {letra}%,var(--fg))}}\\n\")\n",
+      "para": "            f\"color:#ffd9b0}}\\n\")\n",
+      "antigos": []
     }
   ],
   "nao_mordem": []
