@@ -28,7 +28,7 @@ from tests.unit.apoio_a_conexoes_cabe_na_tela import LER_O_VERMELHO
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.core.nomes_dos_botoes import PECA_DO_BOTAO
 from hefesto_dualsense4unix.integrations import cor_do_plastico
-from hefesto_dualsense4unix.interface import aba01, aba08, caixa_da_janela, gerar, onde, pagina_do_mapa
+from hefesto_dualsense4unix.interface import aba01, aba08, caixa_da_janela, controle_vivo, gerar, onde, pagina_do_mapa
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
 from hefesto_dualsense4unix.mods import tema as temas
 from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
@@ -982,6 +982,46 @@ def _no_webkit(pagina, passos, tema="escuro", letra_da_gtk=None):
         ajustes.set_property("gtk-font-name", letra_de_antes)
     assert len(lido) == len(passos), f"o WebKit não leu {pagina.name}"
     return [json.loads(x) for x in lido]
+
+
+AS_LETRAS_EM_CURVA = "AS-LETRAS-DOS-DESENHOS-VIRAM-CURVA-01"
+DESENHO_DA_TELA = RAIZ / "src/hefesto_dualsense4unix/interface/ds_limpo.svg"
+TINTA_DA_LETRA = """(function(){
+  document.documentElement.insertAdjacentHTML('beforeend', '<style>*{transition:none!important;animation:none!important}</style>');
+  var s = [...document.querySelectorAll('.luz-grade .ds-svg')].find(function(x){return x.querySelector('[id$="glifo-l1"] .letra')});
+  function tinta(){return [...s.querySelectorAll('.letra')].map(function(p){
+    var c = getComputedStyle(p); return [p.closest('g').id.split('glifo-')[1], c.fill, c.stroke, getComputedStyle(p.closest('g')).color]})}
+  s.setAttribute('data-colorway', 'white'); var claro = tinta();
+  s.setAttribute('data-colorway', 'the-last-of-us'); var miolo = tinta();
+  s.closest('.ctrl').setAttribute('data-conectado', 'nao');
+  return JSON.stringify([claro, miolo, tinta()])})()"""
+
+
+def test_nenhum_desenho_do_produto_pede_letra_ao_sistema():
+    desenhos = [DESENHO_DA_TELA, *_desenhos(), *sorted((RAIZ / "assets/glyphs").glob("*.svg"))]
+    pedem = {d.name: achados for d in desenhos
+             if (achados := re.findall(r"<(?:text|tspan)\b[^>]*|font-family", d.read_text(encoding="utf-8")))}
+    assert pedem == {}, f"letra que cada computador desenha de um jeito ({AS_LETRAS_EM_CURVA})"
+    assert DESENHO_DA_TELA.read_text(encoding="utf-8").count('<path class="letra"') == 6
+
+
+def test_a_letra_dos_gatilhos_sobe_no_controle_ao_vivo_e_a_do_analogico_fica():
+    molde = controle_vivo.molde_svg()
+    sobe = {pid: re.findall(r"translate\(0 (-?[\d.]+)\)", re.search(rf'id="mp-glifo-{pid}".*?</g>', molde, re.S).group(0))
+            for pid in ("l1", "r1", "l2", "r2", "stick_l", "stick_r")}
+    assert sobe == {"l1": ["-2.2"], "r1": ["-2.2"], "l2": ["-1.962"], "r2": ["-1.962"], "stick_l": [], "stick_r": []}
+
+
+def test_a_letra_em_curva_segue_a_cor_do_modelo_e_apaga_sem_engrossar():
+    claro, miolo, apagado = _no_webkit("04-iluminacao.html", [TINTA_DA_LETRA])[0]
+    assert len(claro) == 6
+    dos_gatilhos = {nome: (cheio, cor) for nome, cheio, _, cor in claro if "stick" not in nome}
+    dos_analogicos = {nome: (cheio, cor) for nome, cheio, _, cor in miolo if "stick" in nome}
+    assert [n for n, (cheio, cor) in {**dos_gatilhos, **dos_analogicos}.items() if cheio != cor] == []
+    assert {cheio for cheio, _ in dos_gatilhos.values()} != {cheio for cheio, _ in dos_analogicos.values()}
+    assert {traco for _, _, traco, _ in claro + miolo + apagado} == {"none"}
+    assert len({cheio for _, cheio, _, _ in apagado}) == 1
+    assert {cheio for _, cheio, _, _ in apagado}.isdisjoint(cheio for _, cheio, _, _ in claro + miolo)
 
 
 def _so_o_corpo(estilo, corpo):

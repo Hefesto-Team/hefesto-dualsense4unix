@@ -53,11 +53,11 @@
     svg[data-colorway="white"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="white"] .z-simbolos{color:var(--z-simbolos) !important}
     svg[data-colorway="white"] :is([id$="glifo-dpad_up"],[id$="glifo-dpad_right"],[id$="glifo-dpad_down"],[id$="glifo-dpad_left"]){color:#ececec !important}
-    svg[data-colorway="white"] :is([id$="glifo-dpad_up"],[id$="glifo-dpad_right"],[id$="glifo-dpad_down"],[id$="glifo-dpad_left"]) :is(path,text){fill:currentColor !important}
+    svg[data-colorway="white"] :is([id$="glifo-dpad_up"],[id$="glifo-dpad_right"],[id$="glifo-dpad_down"],[id$="glifo-dpad_left"]) path{fill:currentColor !important}
     svg[data-colorway="white"] :is([id$="glifo-l1"],[id$="glifo-l2"]){color:#ebecf1 !important}
-    svg[data-colorway="white"] :is([id$="glifo-l1"],[id$="glifo-l2"]) :is(path,text){fill:currentColor !important}
+    svg[data-colorway="white"] :is([id$="glifo-l1"],[id$="glifo-l2"]) path{fill:currentColor !important}
     svg[data-colorway="white"] :is([id$="glifo-r1"],[id$="glifo-r2"]){color:#ebecf1 !important}
-    svg[data-colorway="white"] :is([id$="glifo-r1"],[id$="glifo-r2"]) :is(path,text){fill:currentColor !important}
+    svg[data-colorway="white"] :is([id$="glifo-r1"],[id$="glifo-r2"]) path{fill:currentColor !important}
     svg[data-colorway="midnight-black"]{--z-casca-crua:#1C1C1E;--z-casca:#606062;--z-casca-solida-crua:#1C1C1E;--z-casca-solida:#606062;--z-painel-crua:#121214;--z-painel:#656566;--z-touch-crua:#121214;--z-touch:#656566;--z-gatilhos-crua:#1C1C1E;--z-gatilhos:#606062;--z-dpad-crua:#1C1C1E;--z-dpad:#606062;--z-analogicos-crua:#121214;--z-analogicos:#656566;--z-botoes_face-crua:#1C1C1E;--z-botoes_face:#606062;--z-simbolos-crua:#C8C8C4;--z-simbolos:#C8C8C4}
     svg[data-colorway="midnight-black"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="midnight-black"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
@@ -131,9 +131,9 @@
     svg[data-colorway="sterling-silver"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="sterling-silver"] .z-simbolos{color:var(--z-simbolos) !important}
     svg[data-colorway="sterling-silver"] :is([id$="glifo-l1"],[id$="glifo-l2"]){color:#d5d8e3 !important}
-    svg[data-colorway="sterling-silver"] :is([id$="glifo-l1"],[id$="glifo-l2"]) :is(path,text){fill:currentColor !important}
+    svg[data-colorway="sterling-silver"] :is([id$="glifo-l1"],[id$="glifo-l2"]) path{fill:currentColor !important}
     svg[data-colorway="sterling-silver"] :is([id$="glifo-r1"],[id$="glifo-r2"]){color:#d5d8e3 !important}
-    svg[data-colorway="sterling-silver"] :is([id$="glifo-r1"],[id$="glifo-r2"]) :is(path,text){fill:currentColor !important}
+    svg[data-colorway="sterling-silver"] :is([id$="glifo-r1"],[id$="glifo-r2"]) path{fill:currentColor !important}
     svg[data-colorway="cobalt-blue"]{--z-casca-crua:#1E4B8C;--z-casca:#40669d;--z-casca-solida-crua:#1E4B8C;--z-casca-solida:#40669d;--z-painel-crua:#1A1A1C;--z-painel:#5f5f60;--z-touch-crua:#1A1A1C;--z-touch:#5f5f60;--z-gatilhos-crua:#1E4B8C;--z-gatilhos:#40669d;--z-dpad-crua:#1E4B8C;--z-dpad:#40669d;--z-analogicos-crua:#1A1A1C;--z-analogicos:#5f5f60;--z-botoes_face-crua:#1E4B8C;--z-botoes_face:#40669d;--z-simbolos-crua:#1A1A1C;--z-simbolos:#94949c}
     svg[data-colorway="cobalt-blue"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="cobalt-blue"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
@@ -180,7 +180,7 @@
     svg[data-colorway="hyperpop-techno-red"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="hyperpop-techno-red"] .z-simbolos{color:var(--z-simbolos) !important}
     svg[data-colorway="hyperpop-techno-red"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]){color:#cacedc !important}
-    svg[data-colorway="hyperpop-techno-red"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]) text{fill:currentColor !important}
+    svg[data-colorway="hyperpop-techno-red"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]) .letra{fill:currentColor !important}
     svg[data-colorway="hyperpop-remix-green"]{--z-casca-crua:#8FBF3A;--z-casca:#8fbf3a;--z-casca-solida-crua:#8FBF3A;--z-casca-solida:#8fbf3a;--z-painel-crua:#1A1A1C;--z-painel:#5f5f60;--z-touch-crua:#1A1A1C;--z-touch:#5f5f60;--z-gatilhos-crua:#1A1A1C;--z-gatilhos:#5f5f60;--z-dpad-crua:#8FBF3A;--z-dpad:#8fbf3a;--z-analogicos-crua:#8FBF3A;--z-analogicos:#8fbf3a;--z-botoes_face-crua:#8FBF3A;--z-botoes_face:#8fbf3a;--z-simbolos-crua:#1A1A1C;--z-simbolos:#1A1A1C}
     svg[data-colorway="hyperpop-remix-green"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="hyperpop-remix-green"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
@@ -191,7 +191,7 @@
     svg[data-colorway="hyperpop-remix-green"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="hyperpop-remix-green"] .z-simbolos{color:var(--z-simbolos) !important}
     svg[data-colorway="hyperpop-remix-green"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]){color:#535c7b !important}
-    svg[data-colorway="hyperpop-remix-green"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]) text{fill:currentColor !important}
+    svg[data-colorway="hyperpop-remix-green"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]) .letra{fill:currentColor !important}
     svg[data-colorway="hyperpop-rhythm-blue"]{--z-casca-crua:#3AA0E8;--z-casca:#3aa0e8;--z-casca-solida-crua:#3AA0E8;--z-casca-solida:#3aa0e8;--z-painel-crua:#1A1A1C;--z-painel:#5f5f60;--z-touch-crua:#1A1A1C;--z-touch:#5f5f60;--z-gatilhos-crua:#1A1A1C;--z-gatilhos:#5f5f60;--z-dpad-crua:#3AA0E8;--z-dpad:#3aa0e8;--z-analogicos-crua:#3AA0E8;--z-analogicos:#3aa0e8;--z-botoes_face-crua:#3AA0E8;--z-botoes_face:#3aa0e8;--z-simbolos-crua:#1A1A1C;--z-simbolos:#0c0c0c}
     svg[data-colorway="hyperpop-rhythm-blue"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="hyperpop-rhythm-blue"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
@@ -202,7 +202,7 @@
     svg[data-colorway="hyperpop-rhythm-blue"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="hyperpop-rhythm-blue"] .z-simbolos{color:var(--z-simbolos) !important}
     svg[data-colorway="hyperpop-rhythm-blue"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]){color:#444b64 !important}
-    svg[data-colorway="hyperpop-rhythm-blue"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]) text{fill:currentColor !important}
+    svg[data-colorway="hyperpop-rhythm-blue"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]) .letra{fill:currentColor !important}
     svg[data-colorway="30th-anniversary"]{--z-casca-crua:#A8A8B0;--z-casca:#a8a8b0;--z-casca-solida-crua:#A8A8B0;--z-casca-solida:#a8a8b0;--z-painel-crua:#A8A8B0;--z-painel:#a8a8b0;--z-touch-crua:#A8A8B0;--z-touch:#a8a8b0;--z-gatilhos-crua:#A8A8B0;--z-gatilhos:#a8a8b0;--z-dpad-crua:#3A3A40;--z-dpad:#616166;--z-analogicos-crua:#2A2A2E;--z-analogicos:#5f5f62;--z-botoes_face-crua:#3A3A40;--z-botoes_face:#616166;--z-simbolos-crua:url(#hachura-sem-hex);--z-simbolos:url(#hachura-sem-hex)}
     svg[data-colorway="30th-anniversary"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="30th-anniversary"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
@@ -240,11 +240,11 @@
     svg[data-colorway="astro-bot"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="astro-bot"] .z-simbolos{color:var(--z-simbolos) !important}
     svg[data-colorway="astro-bot"] :is([id$="glifo-dpad_up"],[id$="glifo-dpad_right"],[id$="glifo-dpad_down"],[id$="glifo-dpad_left"]){color:#eeeeee !important}
-    svg[data-colorway="astro-bot"] :is([id$="glifo-dpad_up"],[id$="glifo-dpad_right"],[id$="glifo-dpad_down"],[id$="glifo-dpad_left"]) :is(path,text){fill:currentColor !important}
+    svg[data-colorway="astro-bot"] :is([id$="glifo-dpad_up"],[id$="glifo-dpad_right"],[id$="glifo-dpad_down"],[id$="glifo-dpad_left"]) path{fill:currentColor !important}
     svg[data-colorway="astro-bot"] :is([id$="glifo-l1"],[id$="glifo-l2"]){color:#edeef3 !important}
-    svg[data-colorway="astro-bot"] :is([id$="glifo-l1"],[id$="glifo-l2"]) :is(path,text){fill:currentColor !important}
+    svg[data-colorway="astro-bot"] :is([id$="glifo-l1"],[id$="glifo-l2"]) path{fill:currentColor !important}
     svg[data-colorway="astro-bot"] :is([id$="glifo-r1"],[id$="glifo-r2"]){color:#edeef3 !important}
-    svg[data-colorway="astro-bot"] :is([id$="glifo-r1"],[id$="glifo-r2"]) :is(path,text){fill:currentColor !important}
+    svg[data-colorway="astro-bot"] :is([id$="glifo-r1"],[id$="glifo-r2"]) path{fill:currentColor !important}
     svg[data-colorway="fortnite"]{--z-casca-crua:#1A1A1C;--z-casca:#5f5f60;--z-casca-solida-crua:#1A1A1C;--z-casca-solida:#5f5f60;--z-painel-crua:#1A1A1C;--z-painel:#5f5f60;--z-touch-crua:url(#hachura-sem-hex);--z-touch:url(#hachura-sem-hex);--z-gatilhos-crua:#1A1A1C;--z-gatilhos:#5f5f60;--z-dpad-crua:#1A1A1C;--z-dpad:#5f5f60;--z-analogicos-crua:#1A1A1C;--z-analogicos:#5f5f60;--z-botoes_face-crua:#1A1A1C;--z-botoes_face:#5f5f60;--z-simbolos-crua:#F2C200;--z-simbolos:#F2C200}
     svg[data-colorway="fortnite"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="fortnite"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
@@ -273,7 +273,7 @@
     svg[data-colorway="the-last-of-us"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="the-last-of-us"] .z-simbolos{color:var(--z-simbolos) !important}
     svg[data-colorway="the-last-of-us"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]){color:#747ea2 !important}
-    svg[data-colorway="the-last-of-us"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]) text{fill:currentColor !important}
+    svg[data-colorway="the-last-of-us"] :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]) .letra{fill:currentColor !important}
     svg[data-colorway="ghost-of-yotei-gold"]{--z-casca-crua:url(#hachura-sem-hex);--z-casca:url(#hachura-sem-hex);--z-casca-solida-crua:url(#hachura-sem-hex);--z-casca-solida:url(#hachura-sem-hex);--z-painel-crua:#4A4A52;--z-painel:#65656c;--z-touch-crua:#4A4A52;--z-touch:#65656c;--z-gatilhos-crua:#4A4A52;--z-gatilhos:#65656c;--z-dpad-crua:#4A4A52;--z-dpad:#65656c;--z-analogicos-crua:#4A4A52;--z-analogicos:#65656c;--z-botoes_face-crua:#4A4A52;--z-botoes_face:#65656c;--z-simbolos-crua:#4A4A52;--z-simbolos:#9e9ea8}
     svg[data-colorway="ghost-of-yotei-gold"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="ghost-of-yotei-gold"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
@@ -302,9 +302,9 @@
     svg[data-colorway="god-of-war-20th"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="god-of-war-20th"] .z-simbolos{color:var(--z-simbolos) !important}
     svg[data-colorway="god-of-war-20th"] :is([id$="glifo-dpad_up"],[id$="glifo-dpad_right"],[id$="glifo-dpad_down"],[id$="glifo-dpad_left"]){color:#ececec !important}
-    svg[data-colorway="god-of-war-20th"] :is([id$="glifo-dpad_up"],[id$="glifo-dpad_right"],[id$="glifo-dpad_down"],[id$="glifo-dpad_left"]) :is(path,text){fill:currentColor !important}
+    svg[data-colorway="god-of-war-20th"] :is([id$="glifo-dpad_up"],[id$="glifo-dpad_right"],[id$="glifo-dpad_down"],[id$="glifo-dpad_left"]) path{fill:currentColor !important}
     svg[data-colorway="god-of-war-20th"] :is([id$="glifo-l1"],[id$="glifo-l2"]){color:#ebecf1 !important}
-    svg[data-colorway="god-of-war-20th"] :is([id$="glifo-l1"],[id$="glifo-l2"]) :is(path,text){fill:currentColor !important}
+    svg[data-colorway="god-of-war-20th"] :is([id$="glifo-l1"],[id$="glifo-l2"]) path{fill:currentColor !important}
     svg[data-colorway="icon-blue"]{--z-casca-crua:#1E4A8C;--z-casca:#40659d;--z-casca-solida-crua:#1E4A8C;--z-casca-solida:#40659d;--z-painel-crua:#1E4A8C;--z-painel:#40659d;--z-touch-crua:#163A72;--z-touch:#45618e;--z-gatilhos-crua:#163A72;--z-gatilhos:#45618e;--z-dpad-crua:#1E4A8C;--z-dpad:#40659d;--z-analogicos-crua:#1E4A8C;--z-analogicos:#40659d;--z-botoes_face-crua:#1E4A8C;--z-botoes_face:#40659d;--z-simbolos-crua:#9EC0E8;--z-simbolos:#9EC0E8}
     svg[data-colorway="icon-blue"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="icon-blue"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
@@ -355,7 +355,7 @@
     :is(svg) .forro{fill-opacity:0.3;stroke:none}
     svg:where(:not([data-colorway]),[data-colorway=""]) .forro{fill:#6b7385}
     svg:where(:not([data-colorway]),[data-colorway=""]) :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]):not(.sobre){color:#cacedc !important}
-    svg:where(:not([data-colorway]),[data-colorway=""]) :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]):not(.sobre) text{fill:currentColor !important}
+    svg:where(:not([data-colorway]),[data-colorway=""]) :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]):not(.sobre) .letra{fill:currentColor !important}
   </style>
   </defs>
   <title>DualSense — mapa de peças, para editar</title>
@@ -559,23 +559,23 @@
     </g>
     <g id="glifo-l1" transform="matrix(0.195302, -0.027448, 0.027448, 0.195302, 28.070433, 25.846367)" style="--lado:6.311">
       <title>Glifo — L1</title>
-      <text transform="matrix(0.999391, 0.034899, -0.034899, 0.999391, 0.425946, -0.55856)" x="16" y="16" dominant-baseline="central" fill="#c8ccda" font-family="Zrnic" font-size="11px" font-weight="700" text-anchor="middle" xml:space="preserve">L1</text>
+      <path class="letra" transform="matrix(0.999391, 0.034899, -0.034899, 0.999391, 0.425946, -0.55856)" d="M 16.939 18.611 L 14.673 18.611 L 14.673 11.56 L 13.059 11.56 L 13.059 19.729 L 16.939 19.729 Z M 18.941 11.56 L 16.7 11.56 L 16.7 12.678 L 17.316 12.678 L 17.316 19.729 L 18.941 19.729 Z" fill="#c8ccda" stroke="none"/>
     </g>
     <g id="glifo-r1" transform="matrix(0.194224, 0.034247, -0.034247, 0.194224, 93.811592, 24.752142)" style="--lado:6.311">
       <title>Glifo — R1</title>
-      <text x="16" y="16" dominant-baseline="central" fill="#c8ccda" font-family="Zrnic" font-size="11px" font-weight="700" text-anchor="middle" xml:space="preserve">R1</text>
+      <path class="letra" d="M 17.357 13.857 C 17.357 12.3 16.74 11.56 15.334 11.56 L 12.267 11.56 L 12.267 19.729 L 13.881 19.729 L 13.881 12.678 L 15.103 12.678 C 15.558 12.678 15.732 12.885 15.732 13.967 C 15.732 15.051 15.556 15.267 15.103 15.267 L 13.895 15.267 L 13.895 16.374 L 15.081 16.374 C 15.578 16.374 15.754 16.59 15.754 17.729 L 15.754 19.729 L 17.368 19.729 L 17.368 17.729 C 17.368 16.251 16.753 15.786 16.688 15.831 C 16.743 15.882 17.357 15.45 17.357 13.857 Z M 19.733 11.56 L 17.492 11.56 L 17.492 12.678 L 18.108 12.678 L 18.108 19.729 L 19.733 19.729 Z" fill="#c8ccda" stroke="none"/>
     </g>
     <g id="glifo-l2" transform="matrix(0.160508, -0.043008, 0.043008, 0.160508, 20.430199, 28.633186)" style="--lado:5.318">
       <title>Glifo — L2</title>
-      <text x="16" y="16" dominant-baseline="central" fill="#c8ccda" font-family="Zrnic" font-size="9.80923px" font-weight="700" text-anchor="middle" xml:space="preserve">L2</text>
+      <path class="letra" d="M 15.577 18.707 L 13.556 18.707 L 13.556 12.419 L 12.117 12.419 L 12.117 19.704 L 15.577 19.704 Z M 17.077 17.666 C 17.077 16.615 17.146 16.477 17.883 16.477 L 18.501 16.477 C 19.575 16.477 20.04 16.026 20.04 14.37 C 20.04 12.986 19.523 12.419 18.325 12.419 L 15.943 12.419 L 15.943 13.417 L 18.08 13.417 C 18.539 13.417 18.68 13.547 18.68 14.409 C 18.68 15.28 18.626 15.45 18.08 15.45 L 17.579 15.45 C 16.086 15.45 15.658 16.104 15.658 17.617 L 15.658 19.704 L 19.922 19.704 L 19.922 18.707 L 17.077 18.707 Z" fill="#c8ccda" stroke="none"/>
     </g>
     <g id="glifo-r2" transform="matrix(0.160508, 0.043008, -0.043008, 0.160508, 102.423864, 27.302581)" style="--lado:5.318">
       <title>Glifo — R2</title>
-      <text x="16" y="16" dominant-baseline="central" fill="#c8ccda" font-family="Zrnic" font-size="9.80923px" font-weight="700" text-anchor="middle" xml:space="preserve">R2</text>
+      <path class="letra" d="M 15.949 14.468 C 15.949 13.079 15.399 12.419 14.146 12.419 L 11.411 12.419 L 11.411 19.704 L 12.85 19.704 L 12.85 13.417 L 13.94 13.417 C 14.345 13.417 14.501 13.601 14.501 14.566 C 14.501 15.533 14.343 15.725 13.94 15.725 L 12.863 15.725 L 12.863 16.713 L 13.92 16.713 C 14.363 16.713 14.52 16.905 14.52 17.921 L 14.52 19.704 L 15.959 19.704 L 15.959 17.921 C 15.959 16.603 15.411 16.188 15.353 16.228 C 15.402 16.274 15.949 15.888 15.949 14.468 Z M 17.784 17.666 C 17.784 16.615 17.853 16.477 18.59 16.477 L 19.208 16.477 C 20.281 16.477 20.746 16.026 20.746 14.37 C 20.746 12.986 20.23 12.419 19.031 12.419 L 16.649 12.419 L 16.649 13.417 L 18.786 13.417 C 19.245 13.417 19.386 13.547 19.386 14.409 C 19.386 15.28 19.332 15.45 18.786 15.45 L 18.286 15.45 C 16.792 15.45 16.365 16.104 16.365 17.617 L 16.365 19.704 L 20.628 19.704 L 20.628 18.707 L 17.784 18.707 Z" fill="#c8ccda" stroke="none"/>
     </g>
     <g id="glifo-stick_l" transform="matrix(0.4375, 0, 0, 0.4375, 40.616543, 56.234634)" style="--lado:14.000">
       <title>Glifo — Analógico esquerdo</title>
-      <text x="15.971" y="17.025" dominant-baseline="central" fill="#c8ccda" font-family="Zrnic" font-size="11px" font-weight="700" text-anchor="middle" xml:space="preserve">L</text>
+      <path class="letra" d="M 18.125 19.636 L 15.859 19.636 L 15.859 12.585 L 14.246 12.585 L 14.246 20.754 L 18.125 20.754 Z" fill="#c8ccda" stroke="none"/>
     </g>
     <g id="glifo-share" transform="matrix(0.103076, -0.025776, 0.025776, 0.103076, 35.989918, 31.661192)" style="--lado:3.400">
       <title>Glifo — Share</title>
@@ -624,6 +624,6 @@
   </g>
   <g id="glifo-stick_r" transform="matrix(0.4375, 0, 0, 0.4375, 73.616543, 56.234634)" style="--lado:14.000">
     <title>Glifo — Analógico direito</title>
-    <text x="15.971" y="17.025" dominant-baseline="central" fill="#c8ccda" font-family="Zrnic" font-size="11px" font-weight="700" text-anchor="middle" xml:space="preserve">R</text>
+    <path class="letra" d="M 18.543 14.882 C 18.543 13.325 17.926 12.585 16.521 12.585 L 13.454 12.585 L 13.454 20.754 L 15.067 20.754 L 15.067 13.703 L 16.29 13.703 C 16.745 13.703 16.919 13.91 16.919 14.992 C 16.919 16.076 16.742 16.292 16.29 16.292 L 15.082 16.292 L 15.082 17.399 L 16.268 17.399 C 16.764 17.399 16.941 17.615 16.941 18.754 L 16.941 20.754 L 18.554 20.754 L 18.554 18.754 C 18.554 17.276 17.939 16.811 17.875 16.856 C 17.93 16.907 18.543 16.475 18.543 14.882 Z" fill="#c8ccda" stroke="none"/>
   </g>
 </svg>

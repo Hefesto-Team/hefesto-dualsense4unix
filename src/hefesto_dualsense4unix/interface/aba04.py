@@ -85,12 +85,12 @@ CSS = """  .luz-grade{
   .luz-grade .ctrl[data-conectado="nao"] .ds-svg .peca,
   .luz-grade .ctrl[data-conectado="nao"] .ds-svg .corpo,
   .luz-grade .ctrl[data-conectado="nao"] .ds-svg .miolo *,
-  .luz-grade .ctrl[data-conectado="nao"] .ds-svg text,
+  .luz-grade .ctrl[data-conectado="nao"] .ds-svg .letra,
   .luz-grade .ctrl[data-conectado="nao"] .ds-svg rect:not([fill="none"]),
   .luz-grade .ctrl[data-conectado="nao"] .ds-svg circle:not([fill="none"]),
   .luz-grade .ctrl[data-conectado="nao"] .ds-svg polygon:not([fill="none"]),
   .luz-grade .ctrl[data-conectado="nao"] .ds-svg ellipse:not([fill="none"]){fill:var(--linha) !important}
-  .luz-grade .ctrl[data-conectado="nao"] .ds-svg path:not(.peca):not(.corpo){fill:var(--linha) !important;
+  .luz-grade .ctrl[data-conectado="nao"] .ds-svg path:not(.peca):not(.corpo):not(.letra){fill:var(--linha) !important;
                                                                               stroke:var(--linha) !important}
   .luz-grade .ctrl[data-conectado="nao"] .ds-svg line{stroke:var(--linha) !important}
   .luz-grade .ctrl[data-conectado="nao"] .ds-svg .corpo,

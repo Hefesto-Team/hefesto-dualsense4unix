@@ -196,7 +196,7 @@ def letra_do_miolo(miolo: str) -> str:
 def regras_da_letra(escopo: str, letra: str, quais: str = "") -> list[str]:
     alvo = ",".join(f'[id$="{g}"]' for g in GLIFOS_DO_MIOLO)
     return [f"    {escopo} :is({alvo}){quais}{{color:{letra}{BANG}}}",
-            f"    {escopo} :is({alvo}){quais} text{{fill:currentColor{BANG}}}"]
+            f"    {escopo} :is({alvo}){quais} .letra{{fill:currentColor{BANG}}}"]
 
 
 def tintas_do_modelo(
@@ -233,7 +233,7 @@ def regras_do_glifo_sobre_o_forro(mid: str, zonas: dict[str, dict[str, str]],
         if cor.lower() != tom.lower():
             alvo = ",".join(f'[id$="{g}"]' for g in glifos)
             linhas += [f"    {escopo} :is({alvo}){{color:{cor}{BANG}}}",
-                       f"    {escopo} :is({alvo}) :is(path,text){{fill:currentColor{BANG}}}"]
+                       f"    {escopo} :is({alvo}) path{{fill:currentColor{BANG}}}"]
     return linhas
 
 

@@ -60,7 +60,7 @@ def silhueta_do_dualsense(tam=40, traco=0.9):
     x = re.sub(r"<defs\b.*?</defs>", "", x, flags=re.S)
     for gid in _FORA_DA_SILHUETA:
         x = _sem_o_grupo(x, gid)
-    x = re.sub(r"<title>[^<]*</title>|<text\b.*?</text>", "", x, flags=re.S)
+    x = re.sub(r"<title>[^<]*</title>", "", x, flags=re.S)
     x = re.sub(r'\s(?:id|class|filter|style|data-[a-z-]+|xmlns:bx|bx:[a-z]+)="[^"]*"', "", x)
     x = re.sub(r'(fill|stroke)="(?:#[0-9a-fA-F]{3,8}|rgb[^"]*|url\([^"]*\))"',
                r'\1="currentColor"', x)
@@ -188,7 +188,7 @@ def ondas_da_haptica():
 SEM_GLIFO_NO_DESENHO = set()
 
 
-SOBE_A_LETRA = {"l1": "-0.2em", "r1": "-0.2em", "l2": "-0.2em", "r2": "-0.2em"}
+SOBE_A_LETRA = {"l1": -2.2, "r1": -2.2, "l2": -1.962, "r2": -1.962}
 
 
 def sobe_a_letra(svg_txt):
@@ -199,8 +199,8 @@ def sobe_a_letra(svg_txt):
         i = svg_txt.index(alvo)
         j = svg_txt.index("</g>", i)
         bloco = svg_txt[i:j]
-        novo = re.sub(r"(<text\b(?![^>]*\bdy=)[^>]*?)(/?>)", rf'\1 dy="{dy}"\2',
-                      bloco, count=1)
+        novo = re.sub(r'<path class="letra"(?: transform="([^"]*)")?',
+                      lambda m, dy=dy: f'<path class="letra" transform="{m[1] or ""} translate(0 {dy})"', bloco, count=1)
         svg_txt = svg_txt[:i] + novo + svg_txt[j:]
     return svg_txt
 
@@ -313,7 +313,7 @@ def sem_letra_solta(x):
     ini = x.index('<g id="mp-grupo-glifos"')
     fim = bloco_fim(x, ini)
     prof, soltas = 0, []
-    for m in re.finditer(r"<g\b|</g>|\s*<text\b[^>]*>[^<]*</text>", x[ini:fim]):
+    for m in re.finditer(r'<g\b|</g>|\s*<path\b[^>]*\bclass="letra"[^>]*/>', x[ini:fim]):
         if m.group(0) == "<g":
             prof += 1
         elif m.group(0) == "</g>":
@@ -526,7 +526,6 @@ CSS_DA_PINTURA_CHEIA = """
   .sobre{color:var(--branco);opacity:1;pointer-events:none;--pena:.35}
   .sobre *:not([fill="none"]):not(title){fill:currentColor !important}
   .sobre [stroke]:not([stroke="none"]){stroke:currentColor !important}
-  .sobre text,.sobre tspan{fill:currentColor !important}
   .sobre svg{overflow:visible}
   .sobre [stroke-width]{stroke-width:calc(var(--pena) * 32 / var(--lado))}
 """

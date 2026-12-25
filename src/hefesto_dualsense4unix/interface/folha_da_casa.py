@@ -173,7 +173,6 @@ body.por-controle .rot{{margin-bottom:3px !important}}
 body.por-controle .rota,body.por-controle .rota.trio{{gap:2px !important;margin-top:3px !important}}
 body.por-controle .card-corpo{{padding-top:8px !important}}
 body.por-controle .ctl:has(> input:checked),body.por-controle:has(#c-todos:checked) .ctl{{padding-bottom:8px !important}}
-body.por-controle .gb svg text{{font-size:10.2px}}
 body.por-controle .gat-linha .n{{top:-15px !important;line-height:14px !important}}
 body.por-controle .ctl.off,body.por-controle .ctl.off:has(> input:checked),body.por-controle:has(#c-todos:checked) .ctl.off{{height:26px !important;padding-bottom:0 !important}}
 body.por-controle .ctl.off > .faixa{{height:{_A}px !important;display:flex !important;align-items:center !important;font-size:{_L}px !important}}
