@@ -929,6 +929,7 @@ def _armar_o_jogo(
         return {"appid": appid, "armado": False, "motivo": "freestyle_ligado"}
 
     na_allowlist = leitura.na_allowlist
+    o_computador_antes = _o_par_vivo(daemon)
 
     profile = _com_o_modo_que_vale(leitura.perfil, leitura.computador)
     if profile is None:
@@ -1062,7 +1063,7 @@ def _armar_o_jogo(
         profile=getattr(profile, "name", None),
         kind=getattr(mode, "kind", None),
     )
-    _guardar_o_par_do_computador(daemon, appid, _o_par_vivo(daemon))
+    _guardar_o_par_do_computador(daemon, appid, o_computador_antes)
     resultado = applier(mode, profile=profile, origin="launch")
     native_pos, enabled_pos, flavor_pos, backends_pos, fisicos_pos = _snapshot(daemon)
     modo_antecipado = _modo_antecipado(
