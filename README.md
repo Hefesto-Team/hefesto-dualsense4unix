@@ -103,7 +103,7 @@ O porquê está em [As dez regras do Hefesto](docs/REGRAS.md).
 
 Issues são bem-vindas, com a saída de `hefesto-dualsense4unix doctor --para-colar`. Para mexer no código, abra uma
 issue antes e leia o [guia](.github/CONTRIBUTING.md#onde-está-cada-coisa) e o
-[roteiro para ferramentas](.github/), em pt-BR.
+[das ferramentas](.github/), em pt-BR.
 [Quem contribuiu](docs/CONTRIBUIDORES.md).
 
 Se o Hefesto te ajuda, considere apoiar pelo [Patreon](https://www.patreon.com/Hefesto_Team): é doação, sem contrapartida.
