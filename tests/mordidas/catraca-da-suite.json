@@ -254,6 +254,13 @@
    "de": "        [*shlex.split(rodador), *arquivos], cwd=copia, capture_output=True, text=True, errors=\"replace\", check=False,\n",
    "para": "        [*shlex.split(rodador), *arquivos], cwd=copia, capture_output=True, text=True, check=False,\n",
    "antigos": []
+  },
+  {
+   "o_que": "o jogo aberto fora da Steam também conta como aberto",
+   "arquivo": "scripts/jogo-aberto.sh",
+   "de": "  python3 -I \"$LEITOR_DO_JOGO\" --ha-jogo --proc \"${HEFESTO_RAIZ_PROC:-/proc}\" > /dev/null 2>&1 && return 0\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [

@@ -554,6 +554,20 @@
    "sairam": [
     "tests/unit/test_radio.py::test_o_vigia_deixa_a_economia_de_quem_precisa_dela"
    ]
+  },
+  {
+   "o_que": "o mouse devagar, que só fala a cada ponto andado, não conta engasgo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py",
+   "de": "        vinha_andando = self._passo >= PASSO_DE_QUEM_VEM_ANDANDO\n",
+   "para": "        vinha_andando = True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "quem freou e recomeçou devagar não conta engasgo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py",
+   "de": "        if self._silencio_andando and self._passo >= PASSO_DE_QUEM_VEM_ANDANDO:\n",
+   "para": "        if self._silencio_andando:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
