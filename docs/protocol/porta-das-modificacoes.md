@@ -989,19 +989,22 @@ com a `HOME` só das `fontes`, graváveis; o «sim» da extensão lista as `font
 - `fontes` (exigido): a pasta de configuração do emulador, relativa à `HOME`, até 16.
 
 O ambiente traz `HEFESTO_CONFIGURADOR` (`estado`, `ligar` ou `desfazer`), `HEFESTO_DSU_PORTA` (a porta do servidor
-DSU do `maquina.json`) e `HEFESTO_DSU_JOGADORES` (depois da 0.9.6.0: quem joga agora, os números dos jogadores separados
-por vírgula, na ordem em que o jogo os vê: `2` ou `3,1,2`). O slot de cada um é o número menos um. O emulador de um
-controle só usa o primeiro da lista; o de vários segue a lista. No `estado`, se o slot gravado não é mais o de quem
-joga, o configurador responde `{"aplicado": false}`, sem `motivo` (o `motivo` apagaria o item): o item volta a «Ligar
-movimento e toque», e o clique grava o slot certo por cima, sem refazer a cópia. Vazia, ninguém joga agora («Controlar o
-PC», nenhum controle): o `estado` não muda por isso, e o `ligar` mantém o slot gravado ou, sem nenhum, usa o 0. Ausente
-(o Hefesto de antes, ou o serviço parado), vale o mesmo que vazia. A lista sai da tabela do servidor DSU, no campo
-`dsu_jogadores` do `daemon.state_full`. O configurador imprime `{"aplicado": bool}`, depois da ação, e o `motivo` quando não pode
+DSU do `maquina.json`) e `HEFESTO_DSU_JOGADORES` (desde a 0.9.6.0: quem joga agora, os números dos jogadores separados
+por vírgula, na ordem em que o jogo os vê: `2` ou `3,1,2`). O jogador N do Hefesto é o slot N-1 do servidor, em qualquer
+modo do controle, no cabo e no rádio. O emulador de um controle só usa o primeiro da lista; o de vários segue a lista.
+
+- Quem joga mudou: no `estado`, se o slot gravado não é mais o de quem joga, o configurador responde
+  `{"aplicado": false}`, sem `motivo` (o `motivo` apagaria o item). O item volta a «Ligar movimento e toque», e o
+  clique grava o slot certo por cima, sem refazer a cópia.
+- Lista vazia («Controlar o PC», nenhum controle): o `estado` não muda por isso, e o `ligar` mantém o slot gravado ou,
+  sem nenhum, usa o 0. Ausente (o Hefesto de antes, ou o serviço parado), vale o mesmo.
+- A lista sai da tabela do servidor DSU, no campo `dsu_jogadores` do `daemon.state_full`.
+
+O configurador imprime `{"aplicado": bool}`, depois da ação, e o `motivo` quando não pode
 aplicar (desde 05/12/2026: um texto curto, até 80 letras, imprimível, numa linha; o que passa disso não chega). Sem
 aplicar, o `motivo` vai à dica do item, que fica apagado como com o emulador aberto, e o clique recusa com ele
 («Seus ajustes do Dolphin são um atalho; ligue à mão no Dolphin», quando o arquivo do emulador é link e a caixa não
-vê o alvo). A cópia do que estava lá é dele: o `ligar` a guarda uma vez, e o `desfazer` a devolve, sem tocar um link. O jogador N do Hefesto é o slot N-1 do servidor, em qualquer
-modo do controle, no cabo e no rádio.
+vê o alvo). A cópia do que estava lá é dele: o `ligar` a guarda uma vez, e o `desfazer` a devolve, sem tocar um link.
 
 Os lançadores que eram de fábrica e saíram em 19/10/2026 (o Lutris, o RetroArch, o Dolphin e o mGBA)
 estão em `mods/viraram_extensao.json`, com o endereço do repositório de cada um; o Azahar e o KytyPS5
