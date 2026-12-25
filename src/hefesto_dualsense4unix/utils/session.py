@@ -270,7 +270,7 @@ def espelhar_a_escolha() -> None:
 def gravar_a_escolha(nome: str) -> None:
     if not _e_o_freestyle(nome):
         save_last_profile(nome)
-    esquecer_o_ultimo_jogo()
+        esquecer_o_ultimo_jogo()
     espelhar_a_escolha()
 
 

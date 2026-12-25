@@ -994,6 +994,30 @@ def test_ligar_e_desligar_o_freestyle_nao_troca_o_modo_nem_o_modo_guardado_no_pe
         _secao_do_modo(guardado))
 
 
+def test_desligar_o_freestyle_depois_do_jogo_volta_ao_ultimo_jogo_e_nao_a_escolha_antiga() -> None:
+    from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
+    from hefesto_dualsense4unix.profiles.manager import ProfileManager
+
+    loader.save_profile(Profile(name=loader.NOME_DO_PADRAO, match=MatchAny()), origem="régua")
+    for nome, appid in (("Avatar", 9948488), ("Outro Jogo", 9948489)):
+        loader.save_profile(Profile(name=nome, priority=80, match=MatchCriteria(
+            window_class=[f"steam_app_{appid}"])))
+    controle = FakeController()
+    controle.connect()
+    store = StateStore()
+    gerente = ProfileManager(controller=controle, store=store)
+    server = IpcServer(controller=controle, store=store, profile_manager=gerente, daemon=None)
+    gerente.activate("Avatar", origin="manual")
+    session.lembrar_o_ultimo_jogo("Outro Jogo")
+
+    asyncio.run(server._handle_freestyle_set({"ligado": True}))
+    asyncio.run(server._handle_freestyle_set({"ligado": False}))
+
+    assert store.active_profile == "Outro Jogo"
+    assert session.o_nome_que_o_boot_restaura(
+        freestyle_ligado=False, appid_em_cena=None) == "Outro Jogo"
+
+
 def test_o_freestyle_desligado_nao_entra_pelo_lancamento_nem_pelo_reaplicar() -> None:
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
     from hefesto_dualsense4unix.profiles.manager import OFreestyleDesligadoError, ProfileManager

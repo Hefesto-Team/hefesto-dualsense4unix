@@ -26,7 +26,7 @@
 "tests/unit/test_mouse_e_teclado.py","mouse-e-teclado",7462,333,"mouse-e-teclado",16,"entrada-do-controle",8,"area"
 "tests/unit/test_movimento_e_dsu.py","movimento-e-dsu",4005,166,"movimento-e-dsu",8,"entrada-do-controle",6,"area"
 "tests/unit/test_pads_virtuais.py","pads-virtuais",19557,772,"pads-virtuais",16,"memoria-e-utilitarios",13,"area"
-"tests/unit/test_perfis.py","perfis",1394,51,"perfis",12,"extensoes",3,"area"
+"tests/unit/test_perfis.py","perfis",1418,52,"perfis",12,"extensoes",3,"area"
 "tests/unit/test_portao_anonimato.py","portao-anonimato",360,21,"portao-anonimato",4,"entrada-do-controle",1,"area"
 "tests/unit/test_portao_contratos.py","portao-contratos",174,10,"portao-contratos",2,"lancamento-do-jogo",1,"area"
 "tests/unit/test_portao_desenho.py","portao-desenho",1324,31,"janela-e-bandeja",7,"aba08-conexoes",5,"area"

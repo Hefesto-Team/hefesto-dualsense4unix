@@ -1700,14 +1700,14 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
     async def _o_que_volta_sem_o_freestyle(self, _params: dict[str, Any]) -> dict[str, Any]:
         from hefesto_dualsense4unix.profiles.autoswitch import jogo_do_wrapper_vivo
         from hefesto_dualsense4unix.profiles.manager import perfil_do_appid
-        from hefesto_dualsense4unix.utils.session import a_escolha_do_usuario
+        from hefesto_dualsense4unix.utils.session import a_escolha_do_usuario, o_ultimo_jogo
 
         perfil = None
         with contextlib.suppress(Exception):
             appid = jogo_do_wrapper_vivo()
             perfil = perfil_do_appid(appid) if appid is not None else None
         nome, origem = (perfil.name, "launch") if perfil is not None else (
-            a_escolha_do_usuario(freestyle_ligado=False), "system")
+            o_ultimo_jogo() or a_escolha_do_usuario(freestyle_ligado=False), "system")
         relatorio: dict[str, str] = {}
         self.profile_manager.apagar_o_freestyle(nome, origin=origem, relatorio=relatorio)
         if self.daemon is not None:
