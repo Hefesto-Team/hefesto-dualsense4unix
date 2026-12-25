@@ -212,6 +212,14 @@
       "para": "",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "a recusa do mod validar com --json sai no canal do erro",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+      "de": "        raise _recusar_com(\"O --casa e o --json acompanham o --ler-os-jogos.\", fala)\n",
+      "para": "        raise _recusar_com(\"O --casa e o --json acompanham o --ler-os-jogos.\")\n",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],

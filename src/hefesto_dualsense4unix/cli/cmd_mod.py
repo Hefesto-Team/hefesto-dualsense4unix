@@ -118,8 +118,8 @@ def _recusar(exc: InstalacaoRecusadaError) -> typer.Exit:
     return typer.Exit(code=1)
 
 
-def _recusar_com(frase: str) -> typer.Exit:
-    _dizer(frase, "red")
+def _recusar_com(frase: str, onde: Console | None = None) -> typer.Exit:
+    _dizer(frase, "red", onde)
     return typer.Exit(code=1)
 
 
@@ -574,9 +574,9 @@ def cmd_validar(
     )
     from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, pedidos_do_sim
 
-    if (casa is not None or como_json) and not ler_os_jogos:
-        raise _recusar_com("O --casa e o --json acompanham o --ler-os-jogos.")
     fala = Console(stderr=True, highlight=False, emoji=False) if como_json else console
+    if (casa is not None or como_json) and not ler_os_jogos:
+        raise _recusar_com("O --casa e o --json acompanham o --ler-os-jogos.", fala)
     pasta = pasta.resolve()
     try:
         manifesto, defeitos, avisos = os_defeitos_da_pasta(pasta)
