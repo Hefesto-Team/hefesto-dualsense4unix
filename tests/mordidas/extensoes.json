@@ -770,7 +770,9 @@
    "para": "    return False\n",
    "antigos": [],
    "sairam": [
-    "tests/unit/test_extensoes.py::test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz"
+    "tests/unit/test_extensoes.py::test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz",
+    "tests/unit/test_extensoes.py::test_sem_vista_lida_a_extensao_se_cala",
+    "tests/unit/test_extensoes.py::test_mira_ligada_so_no_modo_da_extensao_e_o_todos_vira_esse_conjunto"
    ]
   },
   {
