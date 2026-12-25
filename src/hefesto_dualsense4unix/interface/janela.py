@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import atexit
 import json
-import math
 import pathlib
 import re
 import secrets
@@ -408,7 +407,7 @@ LADO_DO_GLIFO = 16
 
 ESPESSURA_DO_GLIFO = 2
 
-REDONDO_NO_CAIRO = 1
+PONTA_REDONDA = 1
 
 GLIFOS: dict[str, tuple[tuple[tuple[float, float], ...], ...]] = {
     "window-close-symbolic": (((4, 4), (12, 12)), ((12, 4), (4, 12))),
@@ -433,8 +432,8 @@ class GlifoDaBarra(Gtk.Image):  # type: ignore[misc]
                      (self.get_allocated_height() - LADO_DO_GLIFO) / 2)
         cr.set_source_rgba(cor.red, cor.green, cor.blue, cor.alpha)
         cr.set_line_width(ESPESSURA_DO_GLIFO)
-        cr.set_line_cap(REDONDO_NO_CAIRO)
-        cr.set_line_join(REDONDO_NO_CAIRO)
+        cr.set_line_cap(PONTA_REDONDA)
+        cr.set_line_join(PONTA_REDONDA)
         for traco in tracos:
             cr.move_to(*traco[0])
             for ponto in traco[1:]:
@@ -805,17 +804,26 @@ class GiroDaEspera:
         from gi.repository import GdkPixbuf
 
         self._view = view
-        self._ms = DIRECOES[chave].giro_ms
         carregador = GdkPixbuf.PixbufLoader.new_with_type("svg")
-        carregador.set_size(TAMANHO_DO_GIRO_PX * 2, TAMANHO_DO_GIRO_PX * 2)
+        carregador.set_size(TAMANHO_DO_GIRO_PX * 4, TAMANHO_DO_GIRO_PX * 4)
         carregador.write(DIRECOES[chave].giro.encode("utf-8"))
         carregador.close()
-        self._desenho = carregador.get_pixbuf()
-        self._mostrando = False
-        view.connect_after("draw", self._desenhar)
+        self._imagem = Gtk.Image.new_from_gicon(carregador.get_pixbuf(), Gtk.IconSize.DIALOG)
+        self._imagem.set_halign(Gtk.Align.CENTER)
+        self._imagem.set_valign(Gtk.Align.CENTER)
+        self._imagem.set_no_show_all(True)
+        volta = Gtk.CssProvider()
+        volta.load_from_data(
+            ("@keyframes hef-gira{to{-gtk-icon-transform:rotate(1turn);}}"
+             f"image{{animation:hef-gira {DIRECOES[chave].giro_ms}ms linear infinite;}}").encode())
+        self._imagem.get_style_context().add_provider(
+            volta, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.camada = Gtk.Overlay()
+        self.camada.add(view)
+        self.camada.add_overlay(self._imagem)
+        self.camada.set_overlay_pass_through(self._imagem, True)
         self._armado = 0
         self._tique = 0
-        self._desde = 0.0
 
     def armar(self) -> None:
         self.soltar()
@@ -828,53 +836,42 @@ class GiroDaEspera:
         if self._tique:
             self._view.remove_tick_callback(self._tique)
             self._tique = 0
-        if self._mostrando:
-            self._mostrando = False
+        if self.visivel:
+            self._imagem.hide()
             self._view.queue_draw()
 
     @property
     def visivel(self) -> bool:
-        return self._mostrando
+        return bool(self._imagem.get_visible())
 
     def _mostrar(self) -> bool:
         self._armado = 0
-        self._desde = time.monotonic()
-        self._mostrando = True
+        self._por_no_lugar()
+        self._imagem.show()
         self._view.queue_draw()
-        if self._gira() and not self._tique:
-            self._tique = self._view.add_tick_callback(lambda view, _relogio: (
-                view.queue_draw(), True)[1])
+        if not self._tique:
+            self._tique = self._view.add_tick_callback(self._a_cada_quadro)
         return False
 
-    def _quadro(self) -> tuple[int, int, int]:
+    def _medida(self) -> tuple[int, int]:
         zoom = escala_na_tela(self._view)
-        lado = round(TAMANHO_DO_GIRO_PX * zoom)
-        return ((self._view.get_allocated_width() - lado) // 2,
-                (self._view.get_allocated_height() - lado) // 2
-                + round(DESCIDA_DO_CENTRO_PX * zoom), lado)
+        return round(TAMANHO_DO_GIRO_PX * zoom), round(DESCIDA_DO_CENTRO_PX * zoom)
+
+    def _por_no_lugar(self) -> None:
+        lado, descida = self._medida()
+        self._imagem.set_pixel_size(lado)
+        self._imagem.set_margin_top(2 * descida)
 
     @staticmethod
     def _gira() -> bool:
         ajustes = Gtk.Settings.get_default()
         return bool(ajustes is None or ajustes.get_property("gtk-enable-animations"))
 
-    def angulo(self, agora: float) -> float:
-        if not self._gira():
-            return 0.0
-        return 2 * math.pi * (((agora - self._desde) * 1000) % self._ms) / self._ms
-
-    def _desenhar(self, _view: Any, cr: Any) -> bool:
-        if not self._mostrando:
-            return False
-        x, y, lado = self._quadro()
-        cr.translate(x + lado / 2, y + lado / 2)
-        cr.rotate(self.angulo(time.monotonic()))
-        largura = self._desenho.get_width()
-        cr.scale(lado / largura, lado / largura)
-        Gdk.cairo_set_source_pixbuf(cr, self._desenho, -largura / 2,
-                                    -self._desenho.get_height() / 2)
-        cr.paint()
-        return False
+    def _a_cada_quadro(self, view: Any, _relogio: Any) -> bool:
+        self._por_no_lugar()
+        if self._gira():
+            view.queue_draw()
+        return True
 
 
 _PAGINAS_NO_AR: weakref.WeakSet[JanelaDaAba] = weakref.WeakSet()
@@ -1000,7 +997,7 @@ class JanelaDaAba:
             self.janela.connect("destroy", self._ao_destruir)
         self.aplicar_o_tamanho_guardado()
         self.giro = GiroDaEspera(self.view) if esperar_a_pintura else None
-        self.janela.add(self.view)
+        self.janela.add(self.giro.camada if self.giro is not None else self.view)
         self.janela.show_all()
         if self.giro is not None:
             self.giro.armar()

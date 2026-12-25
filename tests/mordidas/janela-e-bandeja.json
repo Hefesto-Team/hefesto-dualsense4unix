@@ -1,7 +1,7 @@
 {
  "teto_de_letras": {
-  "valor": 68667,
-  "porque": "o pedido de menos movimento e o texto grande do sistema ganharam as réguas deles (25/12/2026); a régua das animações da Experimental entra no mesmo dia: 68667 letras"
+  "valor": 71551,
+  "porque": "o pedido de menos movimento e o texto grande do sistema ganharam as réguas deles (25/12/2026); a régua das animações da Experimental e a do giro da espera sem o cairo entram no mesmo dia: 71551 letras"
  },
  "mordidas": [
   {
@@ -553,8 +553,8 @@
   {
    "o_que": "o giro da espera some da tela quando solta",
    "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
-   "de": "        if self._mostrando:\n            self._mostrando = False\n            self._view.queue_draw()\n",
-   "para": "        if self._mostrando:\n            self._mostrando = False\n",
+   "de": "            self._imagem.hide()\n",
+   "para": "            self._imagem.show()\n",
    "antigos": [
     "tests/unit/test_o_giro_da_espera_nao_tem_fundo.py"
    ]
@@ -779,6 +779,20 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
    "de": "  #mod-janela :is(.mj-acao,.mj-chave,.mj-alvo,.mj-cores).em-curso { animation:mj-pulso 1.2s ease-in-out infinite }\n",
    "para": "}\n  #mod-janela :is(.mj-acao,.mj-chave,.mj-alvo,.mj-cores).em-curso { animation:mj-pulso 1.2s ease-in-out infinite }\n  @keyframes mj-pulso { 0%,100% { box-shadow:0 0 0 0 rgba(189,147,249,.5) } 50% { box-shadow:0 0 0 6px rgba(189,147,249,0) } }\n@media (prefers-reduced-motion:no-preference) {\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o giro da espera aparece sem o cairo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "        self.camada.add_overlay(self._imagem)\n",
+   "para": "        view.connect_after(\"draw\", lambda _v, cr: (Gdk.cairo_set_source_pixbuf(cr, carregador.get_pixbuf(), 0, 0), cr.paint()))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a página inteira se redesenha a cada quadro do giro, sem quadrado atrás dele",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "            view.queue_draw()\n",
+   "para": "            pass\n",
    "antigos": []
   }
  ]

@@ -990,12 +990,10 @@ def _rodar(segundos):
         time.sleep(0.005)
 
 
-@pytest.fixture
-def cena():
-    pagina = _PaginaQueSoPintaInteira()
-    giro = jn.GiroDaEspera(pagina)
-    janela = Gtk.OffscreenWindow()
-    janela.add(getattr(giro, "camada", pagina))
+@pytest.fixture(params=[Gtk.OffscreenWindow, Gtk.Window])
+def cena(request):
+    giro, janela = jn.GiroDaEspera(_PaginaQueSoPintaInteira()), request.param()
+    janela.add(giro.camada)
     janela.show_all()
     _rodar(0.1)
     try:
@@ -1006,7 +1004,8 @@ def cena():
 
 
 def _cores_em_volta_do_centro(janela):
-    foto = janela.get_pixbuf()
+    foto = (janela.get_pixbuf() if isinstance(janela, Gtk.OffscreenWindow)
+            else Gdk.pixbuf_get_from_window(janela.get_window(), 0, 0, LARGURA, ALTURA))
     cru, passo, canais = foto.get_pixels(), foto.get_rowstride(), foto.get_n_channels()
     meio = jn.TAMANHO_DO_GIRO_PX // 2
     cx, cy = LARGURA // 2, ALTURA // 2 + jn.DESCIDA_DO_CENTRO_PX
@@ -1025,6 +1024,64 @@ def test_o_giro_aparece_sobre_o_cenario_sem_quadrado_em_volta(cena):
     giro.soltar()
     _rodar(0.1)
     assert set(_cores_em_volta_do_centro(janela)) == {CENARIO}
+
+
+_O_GIRO_SEM_O_CAIRO = """
+import json, sys, time
+sys.modules.update({"cairo": None, "gi._gi_cairo": None})
+from hefesto_dualsense4unix.interface import janela as jn
+from gi.repository import Gtk
+class Pagina(Gtk.EventBox):
+    zoom = 1.0
+    def get_zoom_level(self): return self.zoom
+pagina, cor, ajustes, saida = Pagina(), Gtk.CssProvider(), Gtk.Settings.get_default(), []
+cor.load_from_data(b"box{background:rgb(200,40,120);}")
+pagina.set_size_request(400, 300)
+fundo = Gtk.Box()
+fundo.get_style_context().add_provider(cor, 900)
+pagina.add(fundo)
+giro, tela = jn.GiroDaEspera(pagina), Gtk.OffscreenWindow()
+tela.add(giro.camada)
+tela.show_all()
+def ver(espera):
+    fim = time.monotonic() + espera
+    while time.monotonic() < fim:
+        while Gtk.events_pending(): Gtk.main_iteration()
+        time.sleep(0.005)
+    foto = tela.get_pixbuf()
+    cru, passo, n = foto.get_pixels(), foto.get_rowstride(), foto.get_n_channels()
+    pontos = [(x, y) for y in range(300) for x in range(400) if tuple(cru[y * passo + x * n:][:3]) != (200, 40, 120)]
+    return cru, [f(p[i] for p in pontos) for i in (0, 1) for f in (min, max)] if pontos else []
+for zoom, anima in ((1.0, True), (0.5, True), (1.0, False)):
+    pagina.zoom = zoom
+    ajustes.set_property("gtk-enable-animations", anima)
+    limpa = ver(0.2)[1]
+    giro._mostrar()
+    ver(0.3)
+    fotos = [ver(0.07) for _ in range(6)]
+    giro.soltar()
+    saida.append([limpa, len({c for c, _ in fotos}), fotos[0][1], ver(0.2)[1]])
+print(json.dumps(saida))
+"""
+
+
+def test_sem_o_cairo_o_giro_aparece_anda_para_com_menos_movimento_e_some():
+    feito = subprocess.run([sys.executable, "-c", _O_GIRO_SEM_O_CAIRO], capture_output=True, text=True, timeout=60,
+                           env=dict(os.environ, PYTHONPATH=str(Path(jn.__file__).parents[2])), check=False)
+    assert feito.returncode == 0 and "Error" not in feito.stderr, feito.stderr[-600:]
+    for (limpa, quadros, caixa, solta), (escala, anda) in zip(
+            json.loads(feito.stdout), ((1, True), (0.5, True), (1, False)), strict=True):
+        assert limpa == solta == [] and (quadros > 2 if anda else quadros == 1)
+        x0, x1, y0, y1 = caixa
+        lado, descida = jn.TAMANHO_DO_GIRO_PX * escala, jn.DESCIDA_DO_CENTRO_PX * escala
+        assert 0.75 * lado < x1 - x0 < lado and 0.75 * lado < y1 - y0 < lado
+        assert abs((x0 + x1) / 2 - 200) <= 1.5 and abs((y0 + y1) / 2 - 150 - descida) <= 1.5
+
+
+def test_nenhum_arquivo_do_produto_cita_o_cairo_nem_desenha_no_sinal_draw():
+    fonte = Path(hefesto_dualsense4unix.__file__).parent
+    com = re.compile(r"""cairo|connect(_after)?\(\s*["']draw""", re.I)
+    assert [str(f) for f in fonte.rglob("*.py") if com.search(f.read_text(encoding="utf-8"))] == []
 
 
 class _OPilotoSubiuError(Exception):
@@ -1456,7 +1513,7 @@ def test_com_o_texto_grande_do_sistema_a_vista_mostra_o_desenho_inteiro(na_janel
             assert aberta.ler(A_VISTA_DA_PAGINA) == [True] * 4, (ponto, escala)
         fator = resolucao / 96 if resolucao > 0 else 1
         lado = round(jn.TAMANHO_DO_GIRO_PX * na_padrao / 100 * fator)
-        assert jn.GiroDaEspera(normal.tela.view)._quadro()[2] == lado
+        assert jn.GiroDaEspera._medida(SimpleNamespace(_view=normal.tela.view))[0] == lado
     Gdk.Screen.get_default().set_resolution(120)
     assert normal.tela.tamanho_aplicado == 80
     normal.tela.janela.destroy()
