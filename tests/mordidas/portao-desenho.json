@@ -351,11 +351,18 @@
       "de": "font-family:'Space Grotesk';font-style:normal;font-weight:400 500;font-display:swap;src:url('../assets/fontes/DejaVuSans-simbolos.ttf')",
       "para": "font-family:'Space Grotesk';font-style:normal;font-weight:400 700;font-display:swap;src:url('../assets/fontes/DejaVuSans-simbolos.ttf')",
       "antigos": []
+    },
+    {
+      "o_que": "o retratista das telas que abre o navegador por um caminho fixo, e não acha o de outro computador, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/olhar.py",
+      "de": "        executable_path=executavel,\n",
+      "para": "        executable_path=\"/usr/bin/google-chrome\",\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 65147,
-    "porque": "24/12/2026: as réguas da letra da casa (as faces e as pilhas de toda página, e a letra e o símbolo de todo texto lidos no WebKit contra o charset das fontes embarcadas, com o leitor do cmap da TTF) entraram com oito mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 65147 letras."
+    "valor": 65727,
+    "porque": "24/12/2026: as réguas da letra da casa (as faces e as pilhas de toda página, e a letra e o símbolo de todo texto lidos no WebKit contra o charset das fontes embarcadas, com o leitor do cmap da TTF) entraram com oito mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 65147 letras. No mesmo dia entra o navegador do retratista, com uma mordida: 65727 letras."
   }
 }

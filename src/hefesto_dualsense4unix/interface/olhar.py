@@ -5,6 +5,7 @@ import argparse
 import json
 import pathlib
 import re
+import shutil
 import sys
 from collections.abc import Callable
 from typing import Any
@@ -22,6 +23,8 @@ DESTINO_DOC = onde.RAIZ / "docs" / "usage" / "assets"
 SUBPASTA_DA_VISTA = "maximizada"
 
 PREFIXO_NOVO = "aba-"
+
+NAVEGADORES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
 
 NOME_DA_PROVA = "PROVA-DA-FOTO.txt"
 
@@ -127,8 +130,11 @@ def _meu_endereco() -> str:
 
 
 def _navegador(pw: Any) -> Any:
+    executavel = next(filter(None, map(shutil.which, NAVEGADORES)), None)
+    if executavel is None:
+        sys.exit(f"nenhum destes navegadores no PATH: {', '.join(NAVEGADORES)}")
     return pw.chromium.launch(
-        executable_path="/usr/bin/google-chrome",
+        executable_path=executavel,
         args=["--no-sandbox"],
         ignore_default_args=["--hide-scrollbars"],
     )

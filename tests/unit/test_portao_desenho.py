@@ -19,6 +19,7 @@ from collections import defaultdict
 from contextlib import contextmanager
 from itertools import pairwise
 from pathlib import Path
+from types import SimpleNamespace
 from xml.etree import ElementTree as ET
 
 import pytest
@@ -1268,6 +1269,18 @@ LER_AS_PILHAS = r"""(function(){ var pilhas = {};
     ['::before', '::after'].forEach(function(qual){ var estilo = getComputedStyle(el, qual), entre = /^"(.*)"$/.exec(estilo.content);
       if (entre) anota(estilo, entre[1], el); }); });
   return JSON.stringify(Object.keys(pilhas).map(function(k){ return [k, Object.keys(pilhas[k][0]).join(''), pilhas[k][1]]; })); })()"""
+
+
+def test_o_retratista_acha_o_navegador_de_qualquer_computador(tmp_path, monkeypatch):
+    from hefesto_dualsense4unix.interface import olhar
+
+    assert olhar.NAVEGADORES == TELAS.NAVEGADORES
+    monkeypatch.setenv("PATH", str(tmp_path))
+    pw = SimpleNamespace(chromium=SimpleNamespace(launch=lambda **pedido: pedido["executable_path"]))
+    with pytest.raises(SystemExit, match=", ".join(olhar.NAVEGADORES)):
+        olhar._navegador(pw)
+    (tmp_path / "chromium").touch(0o755)
+    assert olhar._navegador(pw) == str(tmp_path / "chromium")
 
 
 OS_SIMBOLOS_VEM_COM_O_PRODUTO = "OS-SIMBOLOS-DA-TELA-VEM-COM-O-PRODUTO-01"
