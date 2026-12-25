@@ -121,22 +121,22 @@
     {
       "o_que": "o registro copiado e o salvo levam o nome dado",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
-      "de": "_LINHA_PARA_FORA.get(linha, linha) for",
-      "para": "linha for",
+      "de": "    linhas = (_LINHA_PARA_FORA.get(linha, linha) for linha in texto.split(\"\\n\"))\n",
+      "para": "    linhas = texto.split(\"\\n\")\n",
       "antigos": []
     },
     {
       "o_que": "o registro copiado diz o modelo do primeiro controle em todos",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
-      "de": "_linha_de_identidade(c, _modelo(c, mesa or []))",
-      "para": "_linha_de_identidade(c, _modelo(vivos[0], mesa or []))",
+      "de": "            _LINHA_PARA_FORA[na_tela] = _linha_de_identidade(c, _modelo(c, mesa or []))\n",
+      "para": "            _LINHA_PARA_FORA[na_tela] = _linha_de_identidade(c, _modelo(vivos[0], mesa or []))\n",
       "antigos": []
     },
     {
       "o_que": "o registro copiado e o salvo levam o endereço que a tela conhece",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
-      "de": "mascarar_com_o_que_a_tela_sabe(\"\\n\".join(linhas), ctx)",
-      "para": "\"\\n\".join(linhas)",
+      "de": "    return mascarar_com_o_que_a_tela_sabe(\"\\n\".join(linhas), ctx)\n",
+      "para": "    return \"\\n\".join(linhas)\n",
       "antigos": []
     }
   ],
