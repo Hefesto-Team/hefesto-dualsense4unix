@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import runpy
 import subprocess
 import sys
@@ -641,6 +642,18 @@ def test_o_verde_e_do_aplicar_o_rotulo_e_suave_e_o_importar_e_o_par_do_exportar(
         assert lido["suave"] != lido["aplicar"]["fundo"], (CADA_COR_DIZ_UMA_COISA, lido)
         assert lido["importar"]["passar"], f"{pagina}: o Importar não responde ao mouse"
         assert lido["importar"] == lido["exportar"], (CADA_COR_DIZ_UMA_COISA, lido)
+
+
+ROTULO_NO_VERDE = re.compile(r"\.[\w-]*(?:rot|cab|grupo)\s*\{+[^{}]*[^-]color:\s*var\(--green\)")
+
+
+def test_nenhum_rotulo_da_tela_escreve_o_verde_no_lugar_do_papel_dele() -> None:
+    pasta = tokens_do_topo.TOPO.parent
+    folhas = [p for p in pasta.rglob("*") if p.suffix in {".py", ".css", ".html"} and "paginas" not in p.parts]
+    textos = {str(p.relative_to(pasta)): p.read_text(encoding="utf-8") for p in folhas}
+    assert sum("var(--rot-campo)" in t for t in textos.values()) > 8, "a régua não achou os rótulos da tela"
+    verdes = [f"{nome}: {achado}" for nome, t in textos.items() for achado in ROTULO_NO_VERDE.findall(t)]
+    assert verdes == [], (CADA_COR_DIZ_UMA_COISA, verdes)
 
 
 PRIMEIRA_VISITA = """

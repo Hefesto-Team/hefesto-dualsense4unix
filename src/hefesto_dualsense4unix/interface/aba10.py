@@ -1007,7 +1007,7 @@ def _conferir(html: str) -> None:
     exigir(r is not None, "a regra do título de bloco sumiu do CSS")
     if r:
         exigir("color:var(--rot-campo)" in r.group(0),
-               "o título de bloco perdeu o verde pedido")
+               "o título de bloco perdeu a cor dos rótulos")
     for titulo in ("Perfis salvos", "Editar"):
         exigir(f'class="sec-rot">{titulo}<' in html,
                f"o título de bloco '{titulo}' não está na tela")

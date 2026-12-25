@@ -186,7 +186,7 @@ body:has(.hef-atualiza.aberta) :not(.hef-atualiza,.hef-atualiza *){scrollbar-wid
 .hef-atualiza .vt-l .d{font-family:'JetBrains Mono',monospace;font-size:11.5px;
   color:var(--texto-mudo)}
 .hef-atualiza .vt-l .btn{height:30px}
-.hef-atualiza .vt-cab{font-size:12px;font-weight:600;color:var(--green);padding-bottom:4px;
+.hef-atualiza .vt-cab{font-size:12px;font-weight:600;color:var(--rot-campo);padding-bottom:4px;
   border-bottom:1px solid var(--border-sutil)}
 .hef-atualiza .and-total{display:grid;grid-template-columns:minmax(0,1fr) auto;
   align-items:center;gap:12px;height:30px}

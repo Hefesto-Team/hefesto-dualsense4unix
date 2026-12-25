@@ -166,6 +166,20 @@
       "de": "  .rodape .r-importar:hover,.rodape .r-exportar:hover{background:rgba(136,150,196,.2);\n",
       "para": "  .rodape .r-importar:hover{background:rgba(255,184,108,.18)}\n  .rodape .r-exportar:hover{background:rgba(136,150,196,.2);\n",
       "antigos": []
+    },
+    {
+      "o_que": "o cabeçalho das colunas da janela Atualizações que volta ao verde do Aplicar é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/atualizacoes.py",
+      "de": ".hef-atualiza .vt-cab{font-size:12px;font-weight:600;color:var(--rot-campo);padding-bottom:4px;\n",
+      "para": ".hef-atualiza .vt-cab{font-size:12px;font-weight:600;color:var(--green);padding-bottom:4px;\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o nome dos grupos do editor da Experimental que volta ao verde do Aplicar é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+      "de": "#mod-janela .mj-vc-grupo { font-size:11px;color:var(--rot-campo);margin:0 2px 0 4px }\n",
+      "para": "#mod-janela .mj-vc-grupo { font-size:11px;color:var(--green);margin:0 2px 0 4px }\n",
+      "antigos": []
     }
   ],
   "nao_mordem": []

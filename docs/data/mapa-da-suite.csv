@@ -2,7 +2,7 @@
 "tests/unit/test_aba01_jogar.py","aba01-jogar",780,36,"janela-e-bandeja",9,"aba01-jogar",4,"area"
 "tests/unit/test_aba02_controles.py","aba02-controles",1036,48,"janela-e-bandeja",8,"aba02-controles",4,"area"
 "tests/unit/test_aba03_gatilhos.py","aba03-gatilhos",470,23,"janela-e-bandeja",11,"aba02-controles",5,"area"
-"tests/unit/test_aba05_vibracao.py","aba05-vibracao",678,29,"janela-e-bandeja",16,"aba01-jogar",5,"area"
+"tests/unit/test_aba05_vibracao.py","aba05-vibracao",691,30,"janela-e-bandeja",16,"aba01-jogar",5,"area"
 "tests/unit/test_aba06_navegacao.py","aba06-navegacao",480,21,"mouse-e-teclado",6,"aba06-navegacao",2,"area"
 "tests/unit/test_aba07_lancadores.py","aba07-lancadores",1567,90,"janela-e-bandeja",14,"perfis",6,"area"
 "tests/unit/test_aba08_conexoes.py","aba08-conexoes",6021,295,"janela-e-bandeja",17,"cabo-e-portas",15,"area"

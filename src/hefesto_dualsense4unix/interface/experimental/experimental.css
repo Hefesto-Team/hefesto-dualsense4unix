@@ -784,7 +784,7 @@ a.nj-tog { text-decoration:none }
 #mod-janela .mj-vc-acoes button.on { border-color:var(--purple);background:var(--sel-bg);color:var(--fg);font-weight:600 }
 #mod-janela .mj-vc-acoes .mj-vc-outra { border-style:dashed;color:var(--cyan) }
 #mod-janela .mj-vc-acoes .mj-espera { height:24px }
-#mod-janela .mj-vc-grupo { font-size:11px;color:var(--green);margin:0 2px 0 4px }
+#mod-janela .mj-vc-grupo { font-size:11px;color:var(--rot-campo);margin:0 2px 0 4px }
 #mod-janela .mj-curva { position:relative;padding:22px 16px 38px 30px }
 #mod-janela .mj-cv-eixo-y, #mod-janela .mj-cv-eixo-x { position:absolute;font-size:10.5px;color:var(--rot-campo) }
 #mod-janela .mj-cv-eixo-y { left:0;top:2px }
