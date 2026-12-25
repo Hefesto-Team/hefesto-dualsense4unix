@@ -560,7 +560,10 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/fora_do_servico.py",
    "de": "    env = fora_do_desvio_do_sudo(env)\n",
    "para": "",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_install_e_sistema.py::test_quem_o_install_deixa_vivo_nasce_fora_do_desvio"
+   ]
   },
   {
    "o_que": "a Steam reaberta pelo passo do Steam Input do install nasce com o desvio no PATH",
