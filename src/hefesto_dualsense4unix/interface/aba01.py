@@ -132,8 +132,10 @@ CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:n
     padding:0 14px;border-radius:7px;border:1px solid var(--cyan);color:var(--cyan);font-size:12.5px;
     font-weight:600}
   .miolo > .pp-intro.pronto{display:none}
-  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{opacity:.38;filter:url(#cinza-da-espera);pointer-events:none;
-    user-select:none}
+  .miolo:has(> .pp-intro:not(.pronto)){cursor:not-allowed}
+  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{position:relative;pointer-events:none;user-select:none}
+  .miolo:has(> .pp-intro:not(.pronto)) > .quadro::after{content:"";position:absolute;inset:0;border-radius:inherit;
+    background:color-mix(in srgb,var(--app-bg) 15%,transparent)}
   .degrau.sem-dono{border-style:dashed;color:var(--fg);cursor:not-allowed}
   .degrau.sem-dono:hover{border-color:var(--linha);color:var(--fg)}
   .degrau.sem-dono i{border-style:dashed}
@@ -416,15 +418,8 @@ _SECAO_DOS_PRIMEIROS_PASSOS = (
     f'<span class="pp-seguir">{SEGUIR_DOS_PRIMEIROS_PASSOS}</span></a>')
 
 
-_CINZA_DA_ESPERA = (
-    '<svg width="0" height="0" style="position:absolute" aria-hidden="true">'
-    '<filter id="cinza-da-espera" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">'
-    '<feColorMatrix type="saturate" values="0"/></filter></svg>')
-
-
 MIOLO = f'''
     {_SECAO_DOS_PRIMEIROS_PASSOS}
-    {_CINZA_DA_ESPERA}
 
     <div class="quadro hef-q">
       <input type="radio" name="hefesto" id="hef-ligado" class="hef-rd"{" checked" if HEFESTO_LIGADO else ""}>
@@ -622,12 +617,16 @@ def _conferir(doc):
     exigir("Primeiros passos" not in status and "pp-linha" not in corpo and "bv-faixa" not in doc,
            "os Primeiros passos voltaram ao Status, ou a faixa do topo voltou")
     folha_pp = "".join(re.findall(r"<style[^>]*>(.*?)</style>", doc, re.S))
+    espera = ".miolo:has(> .pp-intro:not(.pronto))"
+    veu = re.search(r"color-mix\(in srgb,var\(--app-bg\) (\d+)%,transparent\)",
+                    folha_pp.split(espera + " > .quadro::after{", 1)[-1].split("}", 1)[0])
     exigir(".miolo > .pp-intro.pronto{display:none}" in folha_pp
-           and ".miolo:has(> .pp-intro:not(.pronto)) > .quadro{opacity:.38;filter:" in folha_pp
+           and "pointer-events:none" in folha_pp.split(espera + " > .quadro{", 1)[-1].split("}", 1)[0]
+           and espera + "{cursor:not-allowed" in folha_pp and veu is not None and 0 < int(veu.group(1)) <= 15
            and "border:1px solid var(--cyan)" in folha_pp and "var(--red)" not in folha_pp.split(
                ".miolo > .pp-intro{", 1)[-1].split(".miolo:has(", 1)[0],
-           "a seção não some quando acaba, o resto não fica apagado enquanto a seção está, "
-           "ou a seção perdeu a cor que chama a atenção")
+           "a seção não some quando acaba, o resto não fica travado, com o véu de até 15 % e o cursor de "
+           "proibido, enquanto a seção está, ou a seção perdeu a cor que chama a atenção")
     folha = "".join(re.findall(r"<style[^>]*>(.*?)</style>", doc, re.S))
     exigir(".hef-pos{\n    height:var(--h-acao)" in folha
            and "width:var(--w-canto);height:var(--h-acao)" in folha,
