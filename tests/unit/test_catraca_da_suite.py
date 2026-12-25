@@ -649,8 +649,8 @@ def test_o_filtro_de_quem_chama_nao_desce_ao_pytest_de_dentro():
 JOGO_ABERTO = RAIZ / "scripts" / "jogo-aberto.sh"
 
 
-def _jogo_aberto(marca, forca=""):
-    ambiente = {**os.environ, "JOGO_ABERTO": forca, "JOGO_ABERTO_PADRAO": marca}
+def _jogo_aberto(marca, forca="", processos="/nao-existe"):
+    ambiente = {**os.environ, "JOGO_ABERTO": forca, "JOGO_ABERTO_PADRAO": marca, "HEFESTO_RAIZ_PROC": str(processos)}
     return subprocess.run(["bash", str(JOGO_ABERTO)], env=ambiente, timeout=30).returncode
 
 
@@ -662,6 +662,16 @@ def test_o_jogo_aberto_tem_uma_fonte_so(tmp_path):
     assert (sem, com) == ((1, 0, 0), (0, 1, 1))
     assert "SteamLaunch AppId=" not in SCRIPT.read_text()
     assert "jogo-aberto.sh" in SCRIPT.read_text()
+
+
+def test_o_jogo_de_fora_da_steam_que_o_servico_reconhece_conta_como_aberto(tmp_path):
+    processos = tmp_path / "proc"
+    _escreve(processos, {"77/comm": "sh\n", "77/cmdline": "sh\0", "77/environ": "HOME=/x\0", "77/stat": "77 (sh) S 1 0\n"})
+    marca = f"jogo-de-mentira-{os.getpid()}-{tmp_path.name}"
+    assert _jogo_aberto(marca, processos=processos) == 1
+    _escreve(processos, {"88/comm": "jogo\n", "88/cmdline": "/x/jogo\0", "88/environ": "UMU_ID=umu-9912345\0STEAM_COMPAT_DATA_PATH=/x\0",
+                         "88/stat": "88 (jogo) S 1 0\n"})
+    assert _jogo_aberto(marca, processos=processos) == 0
 
 
 def test_quem_so_procura_o_jogo_nao_e_jogo(tmp_path):

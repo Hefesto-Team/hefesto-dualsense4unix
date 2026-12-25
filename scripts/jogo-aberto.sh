@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+LEITOR_DO_JOGO="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py"
 JOGO_ABERTO_PADRAO="${JOGO_ABERTO_PADRAO:-SteamLaunch AppId=|reaper SteamLaunch|/proton waitforexitandrun|wineserver}"
 jogo_aberto() {
   case "${JOGO_ABERTO:-}" in
@@ -15,6 +16,7 @@ jogo_aberto() {
       *) return 0 ;;
     esac
   done
+  python3 -I "$LEITOR_DO_JOGO" --ha-jogo --proc "${HEFESTO_RAIZ_PROC:-/proc}" > /dev/null 2>&1 && return 0
   return 1
 }
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
