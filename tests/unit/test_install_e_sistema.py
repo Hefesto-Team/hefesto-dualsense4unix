@@ -8613,6 +8613,18 @@ def test_o_uninstall_preserva_a_unidade_editada_e_o_nome_velho_alheio(tmp_path):
     assert f"{pecas['servico'].as_posix()} mudou desde o install" in dito
 
 
+def test_o_uninstall_so_apaga_os_tres_caminhos_do_broker(tmp_path):
+    pecas = _maquina_instalada(tmp_path)
+    alheio = tmp_path / "alheio.txt"
+    _gravar(alheio, "de outro dono\n")
+    with (tmp_path / ".local/state/hefesto-dualsense4unix/broker-owner.conf").open("a", encoding="utf-8") as registro:
+        registro.write(f"{alheio}={hashlib.sha256(alheio.read_bytes()).hexdigest()}")
+    feito = _desinstalar_na_raiz_de_mentira(tmp_path)
+    assert feito.returncode == 0 and alheio.exists()
+    assert f"ignorado no registro de posse: '{alheio}'" in feito.stdout
+    assert not [n for n in ("binario", "servico", "socket") if pecas[n].exists()]
+
+
 def test_com_terminal_o_sudo_dos_filhos_segue_o_de_sempre(tmp_path):
     pecas = _maquina_instalada(tmp_path)
     feito = _desinstalar_na_raiz_de_mentira(tmp_path, terminal=True)

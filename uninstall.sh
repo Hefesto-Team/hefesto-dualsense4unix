@@ -1025,8 +1025,15 @@ if [[ -e "${BROKER_SERVICE}" || -e "${BROKER_SOCKET}" || -e "${BROKER_BIN}" ]]; 
             sudo "${BROKER_BIN}" --restore-all-and-exit >/dev/null 2>&1 || true
         fi
         if [[ -f "${BROKER_OWNER_FILE}" ]]; then
-            while IFS='=' read -r _bp _bsum; do
-                [[ -n "${_bp}" && -e "${_bp}" ]] || continue
+            while IFS='=' read -r _bp _bsum || [[ -n "${_bp}" ]]; do
+                case "${_bp}" in
+                    ""|"${BROKER_BIN}"|"${BROKER_SERVICE}"|"${BROKER_SOCKET}") ;;
+                    *) log "aviso: caminho que não é do broker, ignorado no registro de posse: ${_bp@Q}" ;;
+                esac
+            done < "${BROKER_OWNER_FILE}"
+            for _bp in "${BROKER_BIN}" "${BROKER_SERVICE}" "${BROKER_SOCKET}"; do
+                [[ -e "${_bp}" ]] || continue
+                _bsum="$(awk -F= -v caminho="${_bp}" '$1 == caminho { print $2; exit }' "${BROKER_OWNER_FILE}")"
                 _bsoma="$(sha256sum "${_bp}" 2>/dev/null | awk '{print $1}')"
                 if [[ -n "${_bsum}" && "${_bsoma}" == "${_bsum}" ]] \
                         || grep -qF 'instalado por hefesto-dualsense4unix' "${_bp}" 2>/dev/null \
@@ -1036,7 +1043,7 @@ if [[ -e "${BROKER_SERVICE}" || -e "${BROKER_SOCKET}" || -e "${BROKER_BIN}" ]]; 
                 else
                     log "aviso: ${_bp} mudou desde o install (a soma não bate com o registro de posse) — NÃO removido"
                 fi
-            done < "${BROKER_OWNER_FILE}"
+            done
         else
             log "sem registro de posse (${BROKER_OWNER_FILE} ausente) — removendo caminhos canônicos"
             [[ -e "${BROKER_SERVICE}" ]] && sudo rm -f "${BROKER_SERVICE}"

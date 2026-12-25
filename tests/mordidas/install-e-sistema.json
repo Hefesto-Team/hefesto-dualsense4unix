@@ -648,6 +648,13 @@
    "de": "aberto.write(antes.replace(os.fsencode(nova), os.fsencode(lugar)))",
    "para": "aberto.write(antes)",
    "antigos": []
+  },
+  {
+   "o_que": "o desinstalar apaga como administrador o caminho que o registro do broker mandar",
+   "arquivo": "uninstall.sh",
+   "de": "for _bp in \"${BROKER_BIN}\" \"${BROKER_SERVICE}\" \"${BROKER_SOCKET}\"; do",
+   "para": "for _bp in $(cut -d= -f1 \"${BROKER_OWNER_FILE}\"); do",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -714,6 +721,6 @@
  ],
  "teto_de_letras": {
   "valor": 362236,
-  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar e a que troca de lugar só depois do pip ganharam mordida"
+  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar e a que troca de lugar só depois do pip ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip e o registro do broker ganharam mordida"
  }
 }
