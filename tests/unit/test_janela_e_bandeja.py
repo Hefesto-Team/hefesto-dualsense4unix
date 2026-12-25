@@ -1321,3 +1321,82 @@ def test_tres_fotos_seguidas_soltam_a_tela_e_a_pagina_e_a_morte_pedida_nao_recar
         assert (foto.rc, len(mortas), foto.tela.mortes) == (0, n + 1, []), foto.motivo
         assert foto.tela in jn._PAGINAS_NO_AR
         assert foto.tela.janela not in Gtk.Window.list_toplevels()
+
+
+@pytest.fixture
+def na_janela():
+    ajustes, telas = Gtk.Settings.get_default(), []
+    nomes = ("gtk-enable-animations", "gtk-xft-dpi")
+    antes = [(nome, ajustes.get_property(nome)) for nome in nomes]
+
+    def esperar(chegou):
+        fim = time.monotonic() + 30
+        while not chegou and time.monotonic() < fim:
+            _rodar(0.02)
+        assert chegou
+        return chegou.pop()
+
+    def abrir(pagina, tamanho=None):
+        chegou = []
+        tela = jn.JanelaDaAba(arquivo=gerar.PASTA / pagina, titulo_esperado="", oculta=True, tamanho=tamanho,
+                              ao_carregar=lambda: chegou.append(1))
+        telas.append(tela)
+        esperar(chegou)
+
+        def ir(outra):
+            tela.view.load_uri((gerar.PASTA / outra).as_uri())
+            esperar(chegou)
+
+        def ler(roteiro):
+            lido = []
+            tela.ponte.perguntar(f"JSON.stringify({roteiro})", lambda texto, _erro: lido.append(texto))
+            return json.loads(esperar(lido))
+
+        return SimpleNamespace(tela=tela, ir=ir, ler=ler)
+
+    yield SimpleNamespace(abrir=abrir, ajustes=ajustes)
+    for tela in telas:
+        tela.encerrar_a_pagina()
+        tela.janela.destroy()
+    for nome, valor in antes:
+        ajustes.set_property(nome, valor)
+
+
+A_PASSAGEM_MAIS_LONGA = """(function(){
+  document.body.insertAdjacentHTML('beforeend', '<button class="modo-auto"><i class="p"></i></button>');
+  var mais = 0;
+  document.querySelectorAll('*').forEach(function(e){ ['', '::before', '::after'].forEach(function(p){
+    var c = getComputedStyle(e, p || null);
+    (c.transitionDuration + ',' + c.transitionDelay).split(',').forEach(function(x){ mais = Math.max(mais, parseFloat(x)); });
+  }); });
+  return [matchMedia('(prefers-reduced-motion:reduce)').matches, mais, getComputedStyle(document.body).scrollBehavior];
+})()"""
+
+AS_COM_ANIMACAO = ("07-lancadores.html", "08-conexoes.html", "mapa-do-radio.html")
+
+
+def test_toda_tela_troca_de_estado_na_hora_quando_o_sistema_pede_menos_movimento(na_janela):
+    paginas = sorted({*gerar.PAGINAS.values(), *AS_COM_ANIMACAO})
+    assert len(paginas) == 14
+    aberta = na_janela.abrir(paginas[0])
+    for calmo, quais in ((False, (gerar.BASE, *AS_COM_ANIMACAO)), (True, paginas)):
+        na_janela.ajustes.set_property("gtk-enable-animations", not calmo)
+        lido = {}
+        for pagina in quais:
+            aberta.ir(pagina)
+            lido[pagina] = aberta.ler(A_PASSAGEM_MAIS_LONGA)
+        assert [p for p, (pediu, mais, rola) in lido.items()
+                if (pediu, mais <= 0.01, rola) != (calmo, calmo, "auto")] == []
+
+
+SO_COM_MOVIMENTO = re.compile(
+    r"@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}")
+
+
+def test_animacao_nova_so_entra_onde_o_sistema_nao_pede_menos_movimento():
+    solta = "@keyframes x{to{opacity:1}}"
+    assert SO_COM_MOVIMENTO.sub("", "@media (prefers-reduced-motion:no-preference){a{b:c}" + solta + "}" + solta) == solta
+    so_transicao = sorted({*gerar.PAGINAS.values()} - {*AS_COM_ANIMACAO})
+    assert len(so_transicao) == 11
+    assert [p for p in so_transicao if "@keyframes" in SO_COM_MOVIMENTO.sub(
+        "", (gerar.PASTA / p).read_text(encoding="utf-8"))] == []

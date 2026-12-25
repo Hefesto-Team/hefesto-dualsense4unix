@@ -1,7 +1,7 @@
 {
  "teto_de_letras": {
-  "valor": 60500,
-  "porque": "a janela que pinta pelo processador ganhou teste próprio (24/12/2026)"
+  "valor": 64000,
+  "porque": "as catorze telas ganharam a régua do pedido de menos movimento (25/12/2026)"
  },
  "mordidas": [
   {
@@ -681,6 +681,20 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
    "de": "            self.encerrar_a_pagina()\n            self.janela.destroy()\n",
    "para": "            self.encerrar_a_pagina()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com o sistema pedindo menos movimento, a passagem de toda tela fica instantânea (a base sem a regra)",
+   "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
+   "de": "@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s !important;transition-delay:0s !important;\n  scroll-behavior:auto !important}}\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "animação nova na base só entra onde o sistema não pede menos movimento (um @keyframes solto)",
+   "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
+   "de": ".governado-pelo-jogo{",
+   "para": "@keyframes solta{to{opacity:1}}\n.governado-pelo-jogo{",
    "antigos": []
   }
  ]
