@@ -2,6 +2,21 @@
 
 TAMANHOS_DO_ICONE=(16 22 24 32 48 64 96 128 192 256 512)
 REGISTRO_QUE_FICA="VERSOES-ANTERIORES.txt"
+RECIBO_DESDE_A_VERSAO="0.9.6.1"
+ROOT_PELO_RECIBO=(
+    /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf
+    /etc/NetworkManager/conf.d/hefesto-wifi-powersave.conf
+    /etc/apt/preferences.d/hefesto-bluez
+    /etc/apt/preferences.d/hefesto-pipewire
+    /etc/apt/preferences.d/hefesto-portal-cosmic
+    /etc/apt/keyrings/hefesto-pipewire.gpg
+    /etc/apt/sources.list.d/hefesto-pipewire.sources
+    /var/lib/hefesto-pipewire
+)
+declare -ga RECIBO_LIDO=()
+declare -gA MUDARAM=()
+declare -gA FICAM_A_PEDIDO=()
+declare -gA _APAGA_DITOS=()
 
 o_lar_do_install() {
     local tamanho
@@ -54,8 +69,19 @@ for marca in sorted(pp.default_compat_dir().glob(f"*/{pp.MANIFEST_BASENAME}")):
 PYEOF
 }
 
+_dizer_que_apaga() {
+    [[ "${DRY_RUN:-0}" -eq 1 && -z "${_APAGA_DITOS["$1"]:-}" ]] || return 0
+    _APAGA_DITOS["$1"]=1
+    printf 'APAGA\t%s\t%s\n' "$(raiz_do_caminho "$1")" "$1"
+}
+
 _tirar_a_pasta_do_lar() {
-    find "$1" -depth ! -type d ! -name "${REGISTRO_QUE_FICA}" -delete 2>/dev/null || true
+    local mudado
+    local -a poupa=()
+    for mudado in "${!MUDARAM[@]}"; do
+        [[ "${mudado}" != "$1/"* ]] || poupa+=(! -samefile "${mudado}")
+    done
+    find "$1" -depth ! -type d ! -name "${REGISTRO_QUE_FICA}" ${poupa[@]+"${poupa[@]}"} -delete 2>/dev/null || true
     find "$1" -depth -type d -empty -delete 2>/dev/null || true
 }
 
@@ -74,6 +100,8 @@ tirar_o_lar_do_install() {
             mapfile -t -O "${#achados[@]}" achados < <(compgen -G "${XDG_CACHE_HOME%/}/${relativo#.cache/}" || true)
         fi
         for alvo in "${achados[@]}"; do
+            [[ -z "${MUDARAM["${alvo}"]:-}" ]] || continue
+            _dizer_que_apaga "${alvo}"
             if declare -F log >/dev/null; then log "removendo ${alvo}"; fi
             if [[ -d "${alvo}" && ! -L "${alvo}" ]]; then
                 _tirar_a_pasta_do_lar "${alvo}"
@@ -83,4 +111,118 @@ tirar_o_lar_do_install() {
         done
     done < <(o_lar_do_install)
     rmdir "${HOME}/.local/share/hefesto-dualsense4unix" 2>/dev/null || true
+}
+
+ler_o_recibo() {
+    local tipo raiz caminho sha agora
+    local -A vale=()
+    RECIBO_LIDO=()
+    MUDARAM=()
+    [[ -s "${RECIBO_DO_INSTALL}" ]] || return 1
+    while IFS=$'\t' read -r tipo raiz caminho sha; do
+        [[ -n "${sha}" && "${caminho}" == /* && "${caminho}/" != */../* ]] || continue
+        vale["${caminho}"]="${tipo}"$'\t'"$(raiz_do_caminho "${caminho}")"$'\t'"${caminho}"$'\t'"${sha}"
+    done < "${RECIBO_DO_INSTALL}"
+    [[ "${#vale[@]}" -gt 0 ]] || return 1
+    mapfile -t RECIBO_LIDO < <(printf '%s\n' "${vale[@]}" | LC_ALL=C sort -t $'\t' -k3,3)
+    [[ "${1:-}" != --forca ]] || return 0
+    for caminho in "${!vale[@]}"; do
+        IFS=$'\t' read -r tipo raiz _ sha <<< "${vale["${caminho}"]}"
+        case "${raiz}:${caminho}" in estado:* | autostart:* | *hefesto-pipewire*) continue ;; esac
+        [[ "${sha}" != "-" && ( -e "${caminho}" || -L "${caminho}" ) ]] || continue
+        [[ "$(readlink "${caminho}")" != /dev/null ]] || continue
+        agora="$(sha_do_recibo "${caminho}")"
+        [[ -z "${agora}" || "${agora}" == "-" || "${agora}" == "${sha}" ]] || MUDARAM["${caminho}"]=1
+    done
+}
+
+mudou_depois_do_install() { [[ -n "${MUDARAM["$1"]:-}" ]]; }
+
+_o_root_conhece() {
+    local caminho
+    for caminho in "${ROOT_PELO_RECIBO[@]}"; do [[ "${caminho}" != "$1" ]] || return 0; done
+    return 1
+}
+
+tirar_do_sistema() {
+    local caminho
+    local -a vao=()
+    for caminho in "$@"; do
+        mudou_depois_do_install "${caminho}" || vao+=("${caminho}")
+    done
+    [[ "${#vao[@]}" -eq 0 ]] || sudo rm -f "${vao[@]}"
+}
+
+tirar_pelo_recibo() {
+    local i tipo raiz caminho
+    for (( i = ${#RECIBO_LIDO[@]} - 1; i >= 0; i-- )); do
+        IFS=$'\t' read -r tipo raiz caminho _ <<< "${RECIBO_LIDO[i]}"
+        [[ ( "${tipo}" == arquivo || "${tipo}" == link ) && "${caminho##*/}" != "${REGISTRO_QUE_FICA}" ]] || continue
+        [[ -z "${MUDARAM["${caminho}"]:-}${FICAM_A_PEDIDO["${caminho}"]:-}" ]] || continue
+        if [[ "${raiz}" == udev || "${raiz}" == sistema ]]; then _o_root_conhece "${caminho}" || continue; fi
+        _dizer_que_apaga "${caminho}"
+        [[ "${DRY_RUN:-0}" -ne 1 && ( -e "${caminho}" || -L "${caminho}" ) ]] || continue
+        case "${raiz}:${caminho}" in
+            udev:* | sistema:*) ! sudo -n true 2>/dev/null || sudo rm -f "${caminho}" || true ;;
+            estado:*/cmdline-owners.conf) ;;
+            unidades:*.wants/*)
+                systemctl --user disable "${caminho##*/}" >/dev/null 2>&1 || true
+                rm -f "${caminho}"
+                rmdir "${caminho%/*}" 2>/dev/null || true
+                ;;
+            *) rm -f "${caminho}" ;;
+        esac
+    done
+    _guardar_so_o_que_ficou
+}
+
+_guardar_so_o_que_ficou() {
+    local linha tipo caminho mudado novo="${RECIBO_DO_INSTALL}.novo.$$"
+    local -a ficam=()
+    [[ "${#RECIBO_LIDO[@]}" -gt 0 ]] || return 0
+    for linha in "${RECIBO_LIDO[@]}"; do
+        IFS=$'\t' read -r tipo _ caminho _ <<< "${linha}"
+        for mudado in "${!MUDARAM[@]}"; do
+            if [[ "${mudado}" == "${caminho}" || ( "${tipo}" == pasta && "${mudado}" == "${caminho}/"* ) ]]; then
+                ficam+=("${linha}")
+                break
+            fi
+        done
+    done
+    [[ "${#ficam[@]}" -gt 0 ]] || _dizer_que_apaga "${RECIBO_DO_INSTALL}"
+    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+        return 0
+    elif [[ "${#ficam[@]}" -eq 0 ]]; then
+        rm -f "${RECIBO_DO_INSTALL}"
+    else
+        printf '%s\n' "${ficam[@]}" > "${novo}" && mv -f "${novo}" "${RECIBO_DO_INSTALL}"
+    fi
+}
+
+tirar_as_pastas_do_recibo() {
+    local i tipo raiz caminho cache
+    local -A cache_da_pasta=()
+    for (( i = ${#RECIBO_LIDO[@]} - 1; i >= 0; i-- )); do
+        IFS=$'\t' read -r tipo _ caminho _ <<< "${RECIBO_LIDO[i]}"
+        [[ "${tipo}" == cache ]] || continue
+        cache_da_pasta["${caminho%/*}"]="${caminho}"
+        _dizer_que_apaga "${caminho}"
+    done
+    for (( i = ${#RECIBO_LIDO[@]} - 1; i >= 0; i-- )); do
+        IFS=$'\t' read -r tipo raiz caminho _ <<< "${RECIBO_LIDO[i]}"
+        [[ "${tipo}" == pasta ]] || continue
+        if [[ "${raiz}" == udev || "${raiz}" == sistema ]]; then _o_root_conhece "${caminho}" || continue; fi
+        _dizer_que_apaga "${caminho}"
+        [[ "${DRY_RUN:-0}" -ne 1 && "${raiz}" != udev && "${raiz}" != sistema ]] || continue
+        cache="${cache_da_pasta["${caminho}"]:-}"
+        if [[ -n "${cache}" && "$(ls -A "${caminho}" 2>/dev/null)" == "${cache##*/}" ]]; then rm -f "${cache}"; fi
+        rmdir "${caminho}" 2>/dev/null || true
+    done
+}
+
+os_que_mudaram() {
+    local caminho
+    for caminho in "${!MUDARAM[@]}"; do
+        if [[ -e "${caminho}" || -L "${caminho}" ]]; then printf '%s\n' "${caminho}"; fi
+    done | LC_ALL=C sort
 }

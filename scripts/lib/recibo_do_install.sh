@@ -124,13 +124,13 @@ caminhos_por_raiz() {
 
 fechar_o_recibo() {
     local tipo raiz caminho sha novo="${RECIBO_DO_INSTALL}.novo.$$"
-    local -A ultima=()
+    local -A vale=()
     [[ "${DRY_RUN:-0}" -ne 1 && -f "${RECIBO_DO_INSTALL}" ]] || return 0
     while IFS=$'\t' read -r tipo raiz caminho sha; do
-        [[ -z "${sha}" ]] || ultima["${caminho}"]="${tipo}"$'\t'"${raiz}"$'\t'"${caminho}"$'\t'"${sha}"
+        [[ -z "${sha}" ]] || vale["${caminho}"]="${tipo}"$'\t'"${raiz}"$'\t'"${caminho}"$'\t'"${sha}"
     done < "${RECIBO_DO_INSTALL}"
-    for caminho in "${!ultima[@]}"; do
-        if [[ -e "${caminho}" || -L "${caminho}" ]]; then printf '%s\n' "${ultima["${caminho}"]}"; fi
+    for caminho in "${!vale[@]}"; do
+        if [[ -e "${caminho}" || -L "${caminho}" ]]; then printf '%s\n' "${vale["${caminho}"]}"; fi
     done | LC_ALL=C sort -t $'\t' -k3,3 > "${novo}" \
         && mv -f -- "${novo}" "${RECIBO_DO_INSTALL}" || { rm -f -- "${novo}"; return 1; }
 }

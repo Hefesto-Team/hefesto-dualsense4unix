@@ -30,6 +30,7 @@ KEEP_STEAM_INPUT=0
 KEEP_BLUEZ=1
 RESTORE_PIPEWIRE=0
 RESTORE_PORTAL=0
+FORCA=""
 AUTO_YES=0
 DRY_RUN=0
 
@@ -63,9 +64,12 @@ Opções:
                         a flag, pergunta; com --yes ou sem TTY, preserva). O pino do
                         apt sai sempre. Um compartilhamento de tela aberto cai uma vez.
   --keep-bluez          [no-op] preservar já é o padrão desde 02/08/2026
+  --forca               tira também o arquivo que mudou depois do install (o
+                        padrão é deixá-lo e dizer qual é no fim)
   --yes, -y             não pergunta nada (necessário sem TTY)
   --dry-run, -n         ensaio: diz o que removeria nesta máquina e não remove
-                        nada (não pede senha, não para processo nenhum)
+                        nada (não pede senha, não para processo nenhum); cada
+                        linha APAGA é um caminho que sairia
   --help, -h            mostra esta ajuda e sai
 
 Nada é removido enquanto esta ajuda estiver sendo exibida.
@@ -85,6 +89,7 @@ for arg in "$@"; do
         --restore-bluez)     KEEP_BLUEZ=0 ;;
         --restore-pipewire)  RESTORE_PIPEWIRE=1 ;;
         --restore-portal)    RESTORE_PORTAL=1 ;;
+        --forca)             FORCA=--forca ;;
         --yes|-y)            AUTO_YES=1 ;;
         --dry-run|-n)        DRY_RUN=1 ;;
         --help|-h)           uso; exit 0 ;;
@@ -124,6 +129,8 @@ source "${ROOT_DIR}/scripts/lib/a_steam_fechada_uma_vez.sh"
 
 # shellcheck source=scripts/lib/o_sudo_dos_filhos.sh
 source "${ROOT_DIR}/scripts/lib/o_sudo_dos_filhos.sh"
+# shellcheck source=scripts/lib/recibo_do_install.sh
+source "${ROOT_DIR}/scripts/lib/recibo_do_install.sh"
 # shellcheck source=scripts/lib/o_lar_do_install.sh
 source "${ROOT_DIR}/scripts/lib/o_lar_do_install.sh"
 
@@ -323,6 +330,13 @@ if [[ "${SO_O_APPLET}" -eq 1 ]]; then
 fi
 
 acquire_sudo
+
+if ler_o_recibo "${FORCA}"; then
+    log "lendo o recibo do install: ${#RECIBO_LIDO[@]} caminhos, ${#MUDARAM[@]} mudado(s) depois dele"
+else
+    log "sem o recibo do install, que existe desde a versão ${RECIBO_DESDE_A_VERSAO}: sigo pelo caminho velho, a lista escrita à mão"
+fi
+[[ "${REMOVE_UDEV}" -eq 1 ]] || FICAM_A_PEDIDO[/etc/modprobe.d/hefesto-btusb-no-autosuspend.conf]=1
 
 log "parando daemon hefesto-dualsense4unix (se ativo)"
 anotar_o_pedido_ao_servico stop uninstall "o uninstall tira o serviço"
@@ -637,7 +651,7 @@ if [[ "${REMOVE_UDEV}" -eq 1 ]]; then
         log "      reexecute ./uninstall.sh ${*:-} nesta sessão, de forma interativa"
         log "      (a senha é pedida uma vez), ou exporte SUDO_ASKPASS antes de rodar."
     else
-        sudo rm -f /etc/udev/rules.d/73-hefesto-ps5-controller.rules \
+        tirar_do_sistema /etc/udev/rules.d/73-hefesto-ps5-controller.rules \
                    /etc/udev/rules.d/70-ps5-controller.rules \
                    /etc/udev/rules.d/71-uinput.rules \
                    /etc/udev/rules.d/72-ps5-controller-autosuspend.rules \
@@ -1249,7 +1263,8 @@ if command -v dkms >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
     source "${ROOT_DIR}/scripts/dkms_lib.sh"
     dkms_flush_initramfs
 fi
-if [[ -e /etc/NetworkManager/conf.d/hefesto-wifi-powersave.conf ]]; then
+if [[ -e /etc/NetworkManager/conf.d/hefesto-wifi-powersave.conf ]] \
+   && ! mudou_depois_do_install /etc/NetworkManager/conf.d/hefesto-wifi-powersave.conf; then
     if sudo -n true 2>/dev/null; then
         log "removendo conf de powersave do WiFi (/etc/NetworkManager/conf.d/hefesto-wifi-powersave.conf)"
         sudo rm -f /etc/NetworkManager/conf.d/hefesto-wifi-powersave.conf
@@ -1309,6 +1324,7 @@ fi
 BLUEZ_PREF="${_BZ_PINO:-/etc/apt/preferences.d/hefesto-bluez}"
 tirar_o_pino_do_bluez() {
     [[ -e "${BLUEZ_PREF}" ]] || return 0
+    ! mudou_depois_do_install "${BLUEZ_PREF}" || return 0
     if sudo -n true 2>/dev/null && sudo rm -f "${BLUEZ_PREF}"; then
         log "removido o pino do apt do BlueZ (${BLUEZ_PREF}): o apt volta a escolher o BlueZ pelas origens da distribuição"
     else
@@ -1501,7 +1517,7 @@ devolver_o_portal() {
             fi
         fi
     fi
-    if [[ -e "${PORTAL_PREF}" ]]; then
+    if [[ -e "${PORTAL_PREF}" ]] && ! mudou_depois_do_install "${PORTAL_PREF}"; then
         if sudo -n true 2>/dev/null && sudo rm -f "${PORTAL_PREF}"; then
             log "removido o pino do apt do portal de captura (${PORTAL_PREF})"
             if [[ -n "${alvo}" && "${devolver}" -eq 0 ]]; then
@@ -1525,7 +1541,7 @@ for _bz_sobra in "${HOME}/.cache/hefesto-dualsense4unix/bluez-obra" \
 done
 
 _quirk_dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py"
-_quirk_de="$(sed -n 's/^cmdline\.usbcore\.quirks=//p' "${HOME}/.local/state/hefesto-dualsense4unix/cmdline-owners.conf" 2>/dev/null | head -1)"
+_quirk_de="$(sed -n 's/^cmdline\.usbcore\.quirks=//p' "${HOME}/.local/state/hefesto-dualsense4unix/cmdline-owners.conf" 2>/dev/null | head -1 || true)"
 if [[ "${_quirk_de}" == "terceiro" ]]; then
     log "o usbcore.quirks já estava na linha de partida antes do Hefesto — fica"
 elif command -v python3 >/dev/null 2>&1 && [[ -f "${_quirk_dono}" ]] \
@@ -1624,10 +1640,6 @@ find "${ROOT_DIR}" -type d -name "__pycache__" \
 find "${ROOT_DIR}" -type f -name "*.pyc" \
     -not -path "*/\.git/*" \
     -delete 2>/dev/null || true
-
-for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
-    rm -f "${_estado}/partida-que-falhou" "${_estado}/partida-que-falhou.novo"
-done
 
 if dpkg -l hefesto-dualsense4unix >/dev/null 2>&1; then
     log "removendo pacote .deb hefesto-dualsense4unix (sudo)"
@@ -1918,12 +1930,6 @@ if [[ -f "${CAMADAS_PY}" ]] && command -v python3 >/dev/null 2>&1; then
 else
     log "camadas_vulkan.py ausente ou sem python3 — pulei a devolução das sobreposições"
 fi
-for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
-    if [[ -f "${_estado}/camadas-vulkan.json" ]]; then
-        log "removendo o registro das sobreposições (${_estado}/camadas-vulkan.json)"
-        rm -f "${_estado}/camadas-vulkan.json"
-    fi
-done
 
 AUDIO_KS_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/audio_ks_dualsense.py"
 if [[ -f "${AUDIO_KS_PY}" ]] && command -v python3 >/dev/null 2>&1; then
@@ -1953,19 +1959,17 @@ for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
         done
     fi
 done
+ESTADO_CRIADO_EM_USO=(
+    camadas-vulkan.json instalacao.json primeiros-passos.json wrapper-visto.json gabinete.json
+    lugares-dos-adaptadores.json conexao-zumbi.json partida-que-falhou partida-que-falhou.novo
+)
 for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
-    for _registro in instalacao.json primeiros-passos.json; do
-        if [[ -f "${_estado}/${_registro}" ]]; then
-            log "removendo o registro da instalação (${_estado}/${_registro})"
-            rm -f "${_estado}/${_registro}"
-        fi
+    for _registro in "${ESTADO_CRIADO_EM_USO[@]}"; do
+        [[ -f "${_estado}/${_registro}" ]] || continue
+        log "removendo ${_estado}/${_registro}"
+        _dizer_que_apaga "${_estado}/${_registro}"
+        rm -f "${_estado}/${_registro}"
     done
-done
-for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
-    if [[ -f "${_estado}/wrapper-visto.json" ]]; then
-        log "removendo o registro do wrapper (${_estado}/wrapper-visto.json)"
-        rm -f "${_estado}/wrapper-visto.json"
-    fi
 done
 for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
     if [[ "${_cv_rc:-0}" -eq 3 ]]; then
@@ -1989,23 +1993,7 @@ for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
         rm -f "${_estado}/teclado-na-tela.conf"
     fi
 done
-for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
-    if [[ -f "${_estado}/gabinete.json" ]]; then
-        log "removendo o censo do gabinete (${_estado}/gabinete.json)"
-        rm -f "${_estado}/gabinete.json"
-    fi
-done
 ESTADO_DO_RADIO="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix"
-if [[ -f "${ESTADO_DO_RADIO}/lugares-dos-adaptadores.json" ]]; then
-    log "removendo o registro dos lugares dos adaptadores (${ESTADO_DO_RADIO}/lugares-dos-adaptadores.json)"
-    rm -f "${ESTADO_DO_RADIO}/lugares-dos-adaptadores.json"
-fi
-for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
-    if [[ -f "${_estado}/conexao-zumbi.json" ]]; then
-        log "removendo a última volta da vigia de conexões (${_estado}/conexao-zumbi.json)"
-        rm -f "${_estado}/conexao-zumbi.json"
-    fi
-done
 _carimbo_do_diario="$(date +%Y%m%d-%H%M%S)"
 _diarios_da_sessao=("${ESTADO_DO_RADIO}/radio-diario.jsonl" "${ESTADO_DO_RADIO}/radio-diario.jsonl.1")
 if [[ "${KEEP_CONFIG}" -eq 0 ]]; then
@@ -2039,13 +2027,14 @@ for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
 done
 rmdir "${HOME}/.local/state/hefesto-dualsense4unix" 2>/dev/null || true
 rmdir "${ESTADO_DO_RADIO}" 2>/dev/null || true
+tirar_pelo_recibo
 for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
     [[ -d "${_estado}" ]] || continue
     if [[ "${KEEP_CONFIG}" -eq 0 ]]; then
         for _sobra in "${_estado}"/* "${_estado}"/.[!.]*; do
             [[ -e "${_sobra}" || -L "${_sobra}" ]] || continue
             case "${_sobra##*/}" in
-                proton-pin-lock.json|cmdline-owners.conf|broker-owner.conf|launch_env)
+                proton-pin-lock.json|cmdline-owners.conf|broker-owner.conf|launch_env|recibo-do-install.tsv)
                     log "fica ${_sobra}: o desfazer dele foi adiado (a linha dele, acima, diz como terminar)"
                     ;;
                 vitrine)
@@ -2091,6 +2080,8 @@ fi
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database -q "${HOME}/.local/share/applications" 2>/dev/null || true
 fi
+tirar_as_pastas_do_recibo
+mapfile -t _os_mudados < <(os_que_mudaram)
 
 printf '\n─────────────────────────────────────────\n'
 if [[ "${DRY_RUN}" -eq 1 ]]; then
@@ -2117,5 +2108,10 @@ if [[ "${DRY_RUN}" -ne 1 && "${#_pendencias_do_udev[@]}" -gt 0 ]]; then
         printf ' Falta reaplicar as regras do controle, que o jogo aberto adiou. Feche o jogo e rode:\n'
     fi
     printf '   %s\n' "${_pendencias_do_udev[@]}"
+    printf '\n'
+fi
+if [[ "${#_os_mudados[@]}" -gt 0 ]]; then
+    printf ' Ficou o que mudou depois do install (para tirar também, rode ./uninstall.sh --forca):\n'
+    printf '   %s\n' "${_os_mudados[@]}"
     printf '\n'
 fi

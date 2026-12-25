@@ -7518,6 +7518,146 @@ def test_o_desinstalar_tira_o_inventario_inteiro_e_so_o_registro_fica(tmp_path, 
     assert 'ICON_SIZES="${TAMANHOS_DO_ICONE[*]}"' in _texto(RAIZ / "install.sh")
 
 
+def _desinstalar_pelo_recibo(casa, gesto, bin_de_mentira, **ambiente):
+    chamadas = bin_de_mentira.parent / "chamadas"
+    bin_de_mentira.mkdir(exist_ok=True)
+    for nome in ("sudo", "systemctl"):
+        (bin_de_mentira / nome).write_text(f'#!/bin/sh\necho "{nome} $*" >> "{chamadas}"\n')
+        (bin_de_mentira / nome).chmod(0o755)
+    feito = _pelo_recibo(casa, f'source "{LAR_DO_INSTALL}"\n{gesto}', XDG_CACHE_HOME=str(casa / ".cache"),
+                         PATH=f"{bin_de_mentira}:{os.environ['PATH']}", **ambiente)
+    assert feito.returncode == 0, feito.stderr
+    return feito.stdout, _texto(chamadas) if chamadas.exists() else ""
+
+
+def _recibo_das_linhas(lar, criaria):
+    recibo = lar / ".local/state/hefesto-dualsense4unix/recibo-do-install.tsv"
+    recibo.parent.mkdir(parents=True)
+    recibo.write_text("".join(f"{t}\t{r}\t{c}\t-\n" for r, c, t in criaria))
+    return recibo
+
+
+def _na_tabela(lar, caminho):
+    raizes = {"estado": ".local/state/hefesto-dualsense4unix", "cache": ".cache/hefesto-dualsense4unix",
+              "dados": ".local/share/hefesto-dualsense4unix", "config": ".config/hefesto-dualsense4unix", "lar": "."}
+    donos = [str(lar / raizes[b.raiz] / b.caminho) for b in (*tabela.BAIXADOS, *tabela.CRIADOS_EM_USO)
+             if b.raiz in raizes]
+    return any(fnmatch.fnmatch(caminho, d) or d.startswith(f"{caminho}/") for d in donos)
+
+
+def _o_apaga_cobre_o_cria(lar, criaria, saida):
+    apaga = {c for _, c in _linhas_do("APAGA", saida)}
+    cria = {c for _, c, _ in criaria}
+    assert sorted(cria - apaga) == []
+    assert [c for c in sorted(apaga - cria) if not _na_tabela(lar, c)] == []
+
+
+def test_cada_caminho_que_o_install_criaria_tem_a_linha_do_desinstalar(ensaio_do_install, tmp_path):
+    lar, saida = ensaio_do_install
+    casa = tmp_path / "lar"
+    criaria = [[r, c.replace(str(lar), str(casa)), t] for r, c, t in _linhas_do("CRIA", saida)]
+    _recibo_das_linhas(casa, criaria)
+    dito, chamadas = _desinstalar_pelo_recibo(
+        casa, "ler_o_recibo; tirar_pelo_recibo; tirar_as_pastas_do_recibo", tmp_path / "bin", DRY_RUN="1")
+    _o_apaga_cobre_o_cria(casa, criaria, dito)
+    assert chamadas == "" and {t for _, _, t in criaria} >= {"link", "cache"}
+
+
+def test_o_par_de_ensaios_do_install_e_do_desinstalar_fecha(ensaio_do_install):
+    lar, saida = ensaio_do_install
+    criaria = _linhas_do("CRIA", saida)
+    try:
+        _recibo_das_linhas(lar, criaria)
+        for relativo in SOBRAS_QUE_O_LAR_TIRA:
+            (lar / relativo).parent.mkdir(parents=True, exist_ok=True)
+            (lar / relativo).write_text("x")
+        antes = sorted(lar.rglob("*"))
+        dito = _ensaiar(lar, "uninstall.sh")
+        assert sorted(lar.rglob("*")) == antes
+    finally:
+        for pasta in lar.iterdir():
+            shutil.rmtree(pasta)
+    _o_apaga_cobre_o_cria(lar, criaria, dito)
+
+
+GESTO_DO_INSTALL = GESTO_DOS_VERBOS + """
+for i in a b; do cria_conteudo "$HOME/.local/share/hefesto-dualsense4unix/glyphs/$i.svg" 644 <<< $i; done
+cria_conteudo "$HOME/.local/share/icons/hicolor/16x16/apps/hefesto.png" 644 <<< x
+touch "$HOME/.local/share/icons/hicolor/icon-theme.cache"
+anota_efeito cache "$HOME/.local/share/icons/hicolor/icon-theme.cache"
+cria_conteudo "$HOME/.cache/hefesto-dualsense4unix/x/VERSOES-ANTERIORES.txt" 644 <<< x
+fechar_o_recibo
+"""
+
+
+@pytest.mark.parametrize("forca", ["", "--forca"])
+def test_o_desinstalar_tira_o_que_tem_o_sha_do_recibo_e_deixa_e_cita_o_que_mudou(tmp_path, forca):
+    casa = tmp_path / "lar"
+    de_antes = [casa / ".config/systemd/user", casa / ".local/share"]
+    for pasta in de_antes:
+        pasta.mkdir(parents=True)
+    assert _pelo_recibo(casa, GESTO_DO_INSTALL).returncode == 0
+    recibo = casa / ".local/state/hefesto-dualsense4unix/recibo-do-install.tsv"
+    alheio = tmp_path / "de-outro"
+    alheio.write_text("fica")
+    with recibo.open("a") as linhas:
+        linhas.write(f"arquivo\tsistema\t{alheio}\t-\narquivo\tdados\t{casa}/x/../../de-outro\t-\n")
+    mudado = casa / ".local/share/hefesto-dualsense4unix/glyphs/a.svg"
+    mudado.write_text("mudei\n")
+    (casa / ".config/autostart/dois.desktop").write_text("a janela liga e desliga\n")
+    dito, chamadas = _desinstalar_pelo_recibo(
+        casa, f"ler_o_recibo {forca}; tirar_pelo_recibo; tirar_o_lar_do_install\n"
+              "tirar_as_pastas_do_recibo; os_que_mudaram", tmp_path / "bin")
+    ficam = {"origem", "seis.service", ".cache/hefesto-dualsense4unix/x/VERSOES-ANTERIORES.txt"}
+    if forca:
+        assert dito == ""
+    else:
+        ficam |= {str(mudado.relative_to(casa)), str(recibo.relative_to(casa))}
+        assert dito.split() == [str(mudado)]
+        assert [linha.split("\t")[2] for linha in _texto(recibo).splitlines()] == [
+            str(mudado.parents[1]), str(mudado.parent), str(mudado)]
+    assert {str(c.relative_to(casa)) for c in casa.rglob("*") if not c.is_dir()} == ficam and alheio.exists()
+    vazias = sorted(c for c in casa.rglob("*") if c.is_dir() and not list(c.iterdir()))
+    assert vazias == (de_antes if forca else de_antes[:1])
+    assert chamadas == "systemctl --user disable seis.service\n"
+
+
+def test_o_sistema_so_perde_o_que_o_desinstalar_conhece_e_nao_mudou(tmp_path):
+    casa = tmp_path / "lar"
+    casa.mkdir()
+    _, chamadas = _desinstalar_pelo_recibo(
+        casa, "MUDARAM[/etc/hefesto-b]=1; tirar_do_sistema /etc/hefesto-a /etc/hefesto-b\n"
+              "tirar_do_sistema /etc/hefesto-b", tmp_path / "bin")
+    assert chamadas == "sudo rm -f /etc/hefesto-a\n"
+
+
+def test_o_desinstalar_segue_sem_o_registro_da_linha_de_partida(tmp_path):
+    linha = re.search(r"(?m)^_quirk_de=.*$", _texto(RAIZ / "uninstall.sh"))[0]
+    feito = subprocess.run(["bash", "-c", f"set -euo pipefail\n{linha}\necho segue"], capture_output=True, text=True,
+                           env={**os.environ, "HOME": str(tmp_path)}, check=False)
+    assert (feito.returncode, feito.stdout) == (0, "segue\n")
+
+
+def test_todo_arquivo_que_o_install_poe_no_sistema_o_desinstalar_conhece(tmp_path):
+    texto = _texto(RAIZ / "install.sh").replace("\\\n", " ")
+    linhas = re.findall(r"(?m)^.*(?:\bcria_\w+|\banota_efeito|\blocal ).*$", texto)
+    poe = {c for linha in linhas for c in re.findall(r"(?<![\w.}])/(?:etc|var/lib)/[\w./-]*hefesto[\w.-]*", linha)}
+    conhece = _pelo_recibo(tmp_path, f'source "{LAR_DO_INSTALL}"\nprintf "%s\\n" "${{ROOT_PELO_RECIBO[@]}}"')
+    assert len(poe) > 6 and sorted(poe) == sorted(conhece.stdout.split())
+
+
+def test_sem_recibo_o_desinstalar_diz_que_segue_o_caminho_velho(tmp_path):
+    casa = tmp_path / "lar"
+    casa.mkdir()
+    dito, _ = _desinstalar_pelo_recibo(casa, 'ler_o_recibo || echo "${RECIBO_DESDE_A_VERSAO}"', tmp_path / "bin")
+    assert re.fullmatch(r"\d+(\.\d+){2,3}\n", dito)
+    texto = _texto(RAIZ / "uninstall.sh")
+    assert "sigo pelo caminho velho" in texto and 'ler_o_recibo "${FORCA}"' in texto
+    chama = [texto.index(f"\n{g}\n") for g in (
+        "tirar_pelo_recibo", "tirar_o_lar_do_install", "tirar_as_pastas_do_recibo")]
+    assert chama == sorted(chama)
+
+
 MINUTO = 60.0
 
 
@@ -8188,14 +8328,14 @@ def test_todo_arquivo_que_baixa_esta_na_tabela():
 
 
 def test_cada_entrada_aponta_para_codigo_que_existe():
-    for b in tabela.BAIXADOS:
+    for b in (*tabela.BAIXADOS, *tabela.CRIADOS_EM_USO):
         for arquivo, trecho in (b.baixa, *([b.apaga] if b.apaga else [])):
             texto = (RAIZ / arquivo).read_text(encoding="utf-8", errors="replace")
             assert trecho and trecho in texto
 
 
 def test_nada_baixado_fica_sem_dono_e_sem_prazo():
-    for b in tabela.BAIXADOS:
+    for b in (*tabela.BAIXADOS, *tabela.CRIADOS_EM_USO):
         assert b.raiz in tabela.RAIZES
         assert b.prazo.strip()
         assert b.apaga or b.fica_porque.strip()
@@ -8203,7 +8343,7 @@ def test_nada_baixado_fica_sem_dono_e_sem_prazo():
 
 
 def test_os_nomes_nao_se_repetem():
-    nomes = [b.nome for b in tabela.BAIXADOS]
+    nomes = [b.nome for b in (*tabela.BAIXADOS, *tabela.CRIADOS_EM_USO)]
     assert len(nomes) == len(set(nomes))
 
 
@@ -8774,7 +8914,8 @@ def _o_sudo_do_roteiro(texto):
 
 
 def _rodar_na_raiz_de_mentira(raiz, trechos, terminal, **mais):
-    roteiro = ("set -euo pipefail\nlog() { printf '[uninstall] %s\\n' \"$*\"; }\nwarn() { log \"$*\"; }\n"
+    roteiro = (f'set -euo pipefail\nsource "{LAR_DO_INSTALL}"\n'
+               "log() { printf '[uninstall] %s\\n' \"$*\"; }\nwarn() { log \"$*\"; }\n"
                f"DRY_RUN=0 _NEEDS_SUDO=1 REMOVE_UDEV=1 KEEP_CONFIG=0 ROOT_DIR='{RAIZ}'\n"
                + _DO_SISTEMA.sub(lambda m: f"{raiz}/{m.group(1)}/", "".join(trechos)))
     tmp = raiz / "tmp"

@@ -287,3 +287,106 @@ BAIXADOS: tuple[Baixado, ...] = (
         fica_porque=_OBRA_OU_CI,
     ),
 )
+
+_O_LAR = "scripts/lib/o_lar_do_install.sh"
+_INTEGRACOES = "src/hefesto_dualsense4unix/integrations"
+_VIGIA = f"{_INTEGRACOES}/vigia_do_jogo_novo.py"
+_ENQUANTO_INSTALADO = "enquanto o produto estiver instalado"
+_HISTORICO = "é o histórico de quem usa; sai no --purge-config"
+
+
+def _do_estado(
+    nome: str,
+    caminho: str,
+    baixa: tuple[str, str],
+    apaga: str,
+    prazo: str = _ENQUANTO_INSTALADO,
+    fica_porque: str = "",
+) -> Baixado:
+    quem = ("uninstall.sh", apaga)
+    return Baixado(nome, baixa, "estado", caminho, quem, prazo, fica_porque=fica_porque)
+
+
+CRIADOS_EM_USO: tuple[Baixado, ...] = (
+    Baixado(
+        nome="o recibo do install",
+        baixa=("scripts/lib/recibo_do_install.sh", "fechar_o_recibo() {"),
+        raiz="estado",
+        caminho="recibo-do-install.tsv",
+        apaga=(_O_LAR, "_guardar_so_o_que_ficou() {"),
+        prazo="até o desinstalar; se um arquivo mudado fica, a linha dele fica junto",
+    ),
+    _do_estado("os diários do install", "install-*", ("install.sh", "_TEMPO_DOS_PASSOS="),
+               'rm -f "${_estado}"/install-*'),
+    _do_estado("o registro das sobreposições", "camadas-vulkan.json",
+               (f"{_INTEGRACOES}/camadas_vulkan.py", "ESTADO_BASENAME"),
+               "camadas-vulkan.json instalacao.json"),
+    _do_estado("o registro da instalação", "instalacao.json",
+               (f"{_INTEGRACOES}/registro_da_instalacao.py", "ARQUIVO ="),
+               "instalacao.json primeiros-passos.json"),
+    _do_estado("a marca dos primeiros passos", "primeiros-passos.json",
+               ("src/hefesto_dualsense4unix/interface/pacotes/primeiros_passos.py",
+                "ARQUIVO_DA_MARCA ="),
+               "primeiros-passos.json wrapper-visto.json"),
+    _do_estado("o registro do atalho visto", "wrapper-visto.json",
+               (f"{_INTEGRACOES}/sentinela_do_wrapper.py", "REGISTRO_BASENAME ="),
+               "wrapper-visto.json gabinete.json"),
+    _do_estado("o censo do gabinete", "gabinete.json",
+               (f"{_INTEGRACOES}/censo_do_gabinete.py", "NOME_DO_ARQUIVO ="),
+               "wrapper-visto.json gabinete.json"),
+    _do_estado("o lugar de cada adaptador", "lugares-dos-adaptadores.json",
+               (f"{_INTEGRACOES}/bluez_dbus.py", '"lugares-dos-adaptadores.json"'),
+               "lugares-dos-adaptadores.json conexao-zumbi.json"),
+    _do_estado("a volta da vigia de conexões", "conexao-zumbi.json",
+               ("src/hefesto_dualsense4unix/daemon/subsystems/conexoes.py", '"conexao-zumbi.json"'),
+               "lugares-dos-adaptadores.json conexao-zumbi.json"),
+    _do_estado("a partida que falhou", "partida-que-falhou",
+               ("scripts/partida_que_falhou.py", "NOME_DO_ARQUIVO ="),
+               "partida-que-falhou partida-que-falhou.novo"),
+    _do_estado("o registro das opções por jogo", "opcoes-escritas.json",
+               (f"{_INTEGRACOES}/opcoes_por_jogo.py", "REGISTRO_BASENAME ="),
+               'rm -f "${_estado}/opcoes-escritas.json"'),
+    _do_estado("o registro das correções de vídeo", "correcoes-de-video.json",
+               (f"{_INTEGRACOES}/correcoes_de_video.py", "REGISTRO_BASENAME ="),
+               'rm -f "${_estado}/correcoes-de-video.json"'),
+    _do_estado("a sentinela do teclado na tela", "teclado-na-tela.conf",
+               ("scripts/install_osk.sh", "readonly SENTINELA_PADRAO="),
+               'rm -f "${_estado}/teclado-na-tela.conf"'),
+    _do_estado("o ambiente de cada jogo", "launch_env",
+               ("src/hefesto_dualsense4unix/daemon/launch_env.py", "def materialize_launch_env"),
+               'rm -rf "${_estado}/launch_env"'),
+    _do_estado("o diário do kernel", "kernel.log",
+               ("scripts/storm_watch.sh", 'LOG="${STATE_DIR}/kernel.log"'),
+               '"${_kernel_log}" "${_kernel_log}.1"', fica_porque=_HISTORICO),
+    _do_estado("o registro do serviço", "servico.log",
+               ("src/hefesto_dualsense4unix/utils/logging_config.py", "NOME_DO_REGISTRO ="),
+               '"${ESTADO_DO_RADIO}/servico.log"', fica_porque=_HISTORICO),
+    _do_estado("o diário do rádio", "radio-diario.jsonl",
+               (f"{_INTEGRACOES}/diario_do_radio.py", "NOME_DO_DIARIO ="),
+               'rm -f "${_diario_sessao}"', fica_porque=_HISTORICO),
+    Baixado(
+        nome="o registro das versões de antes de cada peça",
+        baixa=("install.sh", "VERSOES-ANTERIORES.txt"),
+        raiz="cache",
+        caminho="*/VERSOES-ANTERIORES.txt",
+        apaga=_PURGA_DO_CACHE,
+        prazo="até o --purge-config, que o leva ao backup",
+        fica_porque="é por ele que os --restore-* acham a versão de antes de cada pacote",
+    ),
+    Baixado(
+        nome="os ajustes do vigia do jogo novo",
+        baixa=(_VIGIA, 'DROPIN_DOS_CAMINHOS = "caminhos.conf"'),
+        raiz="lar",
+        caminho=".config/systemd/user/hefesto-steam-input-guard.*.d",
+        apaga=(_O_LAR, ".config/systemd/user/hefesto-steam-input-guard.path.d/"),
+        prazo=_ENQUANTO_INSTALADO,
+    ),
+    Baixado(
+        nome="o Python compilado dos atalhos",
+        baixa=("install.sh", "arquivo_de_terceiro.py"),
+        raiz="lar",
+        caminho=".local/share/hefesto-dualsense4unix/bin/__pycache__",
+        apaga=(_O_LAR, ".local/share/hefesto-dualsense4unix/bin/"),
+        prazo=_ENQUANTO_INSTALADO,
+    ),
+)
