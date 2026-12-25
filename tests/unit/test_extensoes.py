@@ -16886,6 +16886,67 @@ class TestOValidarMorde:
         assert _rodar("validar", str(pasta)).exit_code == 0
 
 
+_EXECUTA = {"executar": ["python3", "l.py"], "fontes": [".config/emu"]}
+_BLOCOS_RECUSADOS = (
+    {"campo_novo": 1}, {"rotulo": ""}, {"atalhos": 1}, {"atalhos": [f"a{i}" for i in range(17)]},
+    {"atalhos": []}, {"configuracao": []}, {"configuracao": ["../x"]}, {"configuracao": ["a/x"]},
+    {"assinatura": "a b"},
+    {"titulo_do_jogo": 1}, {"titulo_do_jogo": "("}, {"atalhos_dos_jogos": 1},
+    {"atalhos_dos_jogos": True}, {"leitor": 1}, {"fixador": {**_EXECUTA, "fontes": []}},
+    {"configurador": {**_EXECUTA, "fontes": []}},
+    *({"leitor": {**_EXECUTA, **troca}} for troca in (
+        {"executar": []}, {"executar": ["/x"]}, {"prazo_s": 99}, {"fontes": 1},
+        {"fontes": [f".config/e{i}" for i in range(40)]}, {"fontes": ["$OUTRA/x"]},
+        {"fontes": ["../x"]}, {"fontes": [".config/autostart"]})),
+)
+
+
+def _recusas_do_bloco_no_censo():
+    arvore = ast.parse(Path(censo.__file__).read_text(encoding="utf-8"))
+    funcoes = {no.name: no for no in arvore.body if isinstance(no, ast.FunctionDef)}
+    por_ver, vistas, recusas = ["lancador_da_modificacao"], set(), {}
+    while por_ver:
+        nome = por_ver.pop()
+        if nome in vistas or nome not in funcoes:
+            continue
+        vistas.add(nome)
+        for no in ast.walk(funcoes[nome]):
+            if isinstance(no, ast.Name):
+                por_ver.append(no.id)
+            elif (isinstance(no, ast.Raise) and isinstance(no.exc, ast.Call)
+                    and getattr(no.exc.func, "id", "") == "ValueError"):
+                recusas[no.lineno] = nome
+    return recusas
+
+
+def _manifesto_de_lancador(pasta, **troca):
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / "hefesto-mod.json").write_text(json.dumps({
+        "id": "emu", "nome": "Emu", "versao": "0.1.0", "api": ">=2,<3", "licenca": "MIT",
+        "tipos": ["lancador"], "permissoes": ["lancador"],
+        "lancador": {"rotulo": "Emu", "atalhos": ["emu"], **troca}}), encoding="utf-8")
+    return ler_manifesto(pasta)
+
+
+def test_toda_recusa_do_bloco_lancador_e_uma_oracao_so(tmp_path):
+    casos = [_manifesto_de_lancador(tmp_path, **troca) for troca in _BLOCOS_RECUSADOS]
+    casos.append(casos[0].model_copy(update={"lancador": ["não é objeto"]}))
+    vistas = set()
+    for manifesto in casos:
+        with pytest.raises(InstalacaoRecusadaError) as recusa:
+            instalador._conferir_o_lancador(manifesto, tmp_path)
+        assert re.fullmatch(
+            r"No hefesto-mod\.json, «[^»]+» (precisa|aceita|passa|aponta|tem|diz|não diz|pede"
+            r"|escreve|é|não é) .+[^.]\.", recusa.value.frase), recusa.value.frase
+        fim = recusa.value.__cause__.__traceback__
+        while fim.tb_next is not None:
+            fim = fim.tb_next
+        vistas.add(fim.tb_lineno)
+    faltam = {linha: nome for linha, nome in _recusas_do_bloco_no_censo().items()
+              if linha not in vistas}
+    assert not faltam, ("recusa do censo sem caso em _BLOCOS_RECUSADOS", faltam)
+
+
 class TestInstalarLigarEODiario:
     def test_novo_validar_instalar_ligar_e_diario_num_lar_de_mentira(self, lar_e28, tmp_path):
         pasta = _nova(tmp_path)

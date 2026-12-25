@@ -947,7 +947,7 @@ def _conferir_o_lancador(manifesto: Manifesto, pasta: Path) -> None:
     try:
         lancador_da_modificacao(manifesto.id, manifesto.lancador, pasta)
     except ValueError as exc:
-        raise InstalacaoRecusadaError(f"O hefesto-mod.json tem {exc}.") from exc
+        raise InstalacaoRecusadaError(f"No hefesto-mod.json, {exc}.") from exc
 
 
 def _ambiente_do_preparo(lg: Lugares, mod_id: str) -> dict[str, str]:
