@@ -21,6 +21,8 @@ HEFESTO_NA_TELA=1 ./run.sh --dev            # abre a janela com um controle simu
 
 O trabalho do dia entra no `dev`. O `main` só recebe versão pronta.
 
+Quem programa com uma ferramenta que escreve código entrega a ela o roteiro desta [pasta](.): as mesmas regras, num arquivo só.
+
 ## Onde está cada coisa
 
 Tudo em `src/hefesto_dualsense4unix/`:
