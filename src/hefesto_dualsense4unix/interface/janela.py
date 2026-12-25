@@ -32,8 +32,11 @@ from hefesto_dualsense4unix.interface.folha_da_casa import (  # noqa: E402
     MENOR_QUE_CEDE,
     VISTA_DO_DESENHO,
     caminho_do_tamanho,
+    escala_na_tela,
     tamanho_guardado,
     tamanho_que_cabe,
+    vista_da_pagina,
+    vista_na_tela,
 )
 from hefesto_dualsense4unix.interface.movimento_da_casa import (  # noqa: E402
     ATRASO_DO_GIRO_MS,
@@ -486,9 +489,10 @@ def area_util(janela: Any = None, tela: Any = None) -> tuple[int, int] | None:
 def tamanho_da_janela(barra: Any, area: tuple[int, int] | None,
                       pedido: tuple[int, int] | None = None) -> dict[str, tuple[int, int]]:
     altura_da_barra = int(barra.get_preferred_height()[1])
-    largura, altura = pedido or (LARGURA_DO_DESENHO, PISO_DA_VISTA + altura_da_barra)
-    piso = (LARGURA_DO_DESENHO * MENOR_QUE_CEDE // 100,
-            PISO_DA_VISTA * MENOR_QUE_CEDE // 100 + altura_da_barra)
+    desenho = vista_na_tela(LARGURA_DO_DESENHO, PISO_DA_VISTA)
+    largura, altura = pedido or (desenho[0], desenho[1] + altura_da_barra)
+    piso = (desenho[0] * MENOR_QUE_CEDE // 100,
+            desenho[1] * MENOR_QUE_CEDE // 100 + altura_da_barra)
     if area is not None and pedido is None:
         largura, altura = min(largura, area[0]), min(altura, area[1] - altura_da_barra)
         piso = (min(piso[0], area[0]), min(piso[1], area[1]))
@@ -842,7 +846,7 @@ class GiroDaEspera:
         return False
 
     def _quadro(self) -> tuple[int, int, int]:
-        zoom = float(self._view.get_zoom_level() or 1.0)
+        zoom = escala_na_tela(self._view)
         lado = round(TAMANHO_DO_GIRO_PX * zoom)
         return ((self._view.get_allocated_width() - lado) // 2,
                 (self._view.get_allocated_height() - lado) // 2
@@ -952,6 +956,7 @@ class JanelaDaAba:
         self._dica_cedida: tuple[int, int] | None = None
         self._pagina_no_ar = False
         self._vigia_do_tamanho = self._vigiar_o_tamanho()
+        self._vigiar_o_texto_do_sistema()
         self.view.connect("load-changed", self._carregou)
         self.view.connect("size-allocate", self._a_vista_mudou)
         self.view.connect("web-process-terminated", self._morreu_a_pagina)
@@ -1012,7 +1017,7 @@ class JanelaDaAba:
 
     def aplicar_o_tamanho(self) -> bool:
         largura, altura = self.vista()
-        em_uso = tamanho_que_cabe(self.tamanho_escolhido, largura, altura)
+        em_uso = tamanho_que_cabe(self.tamanho_escolhido, *vista_da_pagina(largura, altura))
         mudou = em_uso != self.tamanho_aplicado
         if mudou:
             self.view.set_zoom_level(em_uso / 100)
@@ -1039,6 +1044,18 @@ class JanelaDaAba:
 
     def _a_vista_mudou(self, *_args: Any) -> None:
         self.aplicar_o_tamanho()
+
+    def _vigiar_o_texto_do_sistema(self) -> None:
+        tela = Gdk.Screen.get_default()
+        if tela is None:
+            return
+        vigia = tela.connect("notify::resolution", self._a_vista_mudou)
+
+        def soltar(_view: Any) -> None:
+            if tela.handler_is_connected(vigia):
+                tela.disconnect(vigia)
+
+        self.view.connect("destroy", soltar)
 
     def _vigiar_o_tamanho(self) -> Any:
         arquivo = arquivo_do_tamanho()

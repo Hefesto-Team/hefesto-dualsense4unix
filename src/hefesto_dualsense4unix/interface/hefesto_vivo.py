@@ -52,6 +52,7 @@ if __name__ != "__main__":
 
 from hefesto_dualsense4unix.core.o_dono_do_evento import RAIZ_DAS_ENTRADAS  # noqa: E402
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac  # noqa: E402
+from hefesto_dualsense4unix.interface.folha_da_casa import escala_na_tela  # noqa: E402
 from hefesto_dualsense4unix.interface.janela import (  # noqa: E402
     TETO_DO_RELATO,
     JanelaDaAba,
@@ -4629,7 +4630,7 @@ class FotoDoHtmlSolto:
             return "a janela oculta ainda não tem pixbuf"
         if self._caixa is None:
             return pix
-        zoom = float(self.tela.view.get_zoom_level() or 1.0)
+        zoom = escala_na_tela(self.tela.view)
         recorte = recorte_da_foto(self._caixa, zoom, pix.get_width(), pix.get_height())
         if recorte is None:
             return f"a caixa de {self.seletor} fica fora da vista: {self._caixa}"

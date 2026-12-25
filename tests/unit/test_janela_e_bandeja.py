@@ -50,7 +50,7 @@ from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # n
 )
 from tests.unit.test_aba07_lancadores import ctx, lar  # noqa: F401
 from tests.unit.test_extensoes import _PonteE4 as _Ponte, janela  # noqa: F401
-from gi.repository import Gdk, WebKit2
+from gi.repository import Gdk, GdkPixbuf, WebKit2
 from hefesto_dualsense4unix.app.actions.config import secao_mesa, secao_orcamento
 from hefesto_dualsense4unix.profiles import sanidade
 from hefesto_dualsense4unix.profiles.schema import ProfileAtivacaoConfig
@@ -1400,3 +1400,72 @@ def test_animacao_nova_so_entra_onde_o_sistema_nao_pede_menos_movimento():
     assert len(so_transicao) == 11
     assert [p for p in so_transicao if "@keyframes" in SO_COM_MOVIMENTO.sub(
         "", (gerar.PASTA / p).read_text(encoding="utf-8"))] == []
+
+
+@pytest.fixture
+def texto_do_sistema(na_janela, monkeypatch):
+    monkeypatch.delenv("GDK_DPI_SCALE", raising=False)
+
+    def pedir(ponto, escala=None):
+        if escala is None:
+            monkeypatch.delenv("GDK_DPI_SCALE", raising=False)
+        else:
+            monkeypatch.setenv("GDK_DPI_SCALE", escala)
+        na_janela.ajustes.set_property("gtk-xft-dpi", 72 * 1024)
+        na_janela.ajustes.set_property("gtk-xft-dpi", ponto * 1024)
+        if ponto < 0:
+            Gdk.Screen.get_default().set_resolution(-1)
+        _rodar(0.3)
+        return Gdk.Screen.get_default().get_resolution()
+
+    yield pedir
+    monkeypatch.undo()
+
+
+A_VISTA_DA_PAGINA = """(function(){ var m = document.querySelector('.miolo');
+  return [innerWidth >= 1212, innerHeight >= 809, m.scrollHeight <= m.clientHeight + 1, m.scrollWidth <= m.clientWidth + 1]; })()"""
+
+
+def test_com_o_texto_grande_do_sistema_a_vista_mostra_o_desenho_inteiro(na_janela, texto_do_sistema):
+    grande = (1515, 1012)
+    assert texto_do_sistema(96) == 96
+    normal, larga = na_janela.abrir(gerar.BASE), na_janela.abrir("08-conexoes.html", grande)
+    assert (normal.tela.tamanho_aplicado, larga.tela.tamanho_aplicado) == (100, 100)
+    for ponto, escala, resolucao, na_padrao, na_grande in (
+            (120, None, 120, 80, 100), (96, None, 96, 100, 100), (96, "1.25", 120, 80, 100),
+            (120, "1.25", 150, 64, 80), (-1, None, -1, 100, 100)):
+        assert texto_do_sistema(ponto, escala) == resolucao
+        assert (normal.tela.tamanho_aplicado, larga.tela.tamanho_aplicado) == (na_padrao, na_grande)
+        for aberta in (normal, larga):
+            assert aberta.ler(A_VISTA_DA_PAGINA) == [True] * 4, (ponto, escala)
+        fator = resolucao / 96 if resolucao > 0 else 1
+        lado = round(jn.TAMANHO_DO_GIRO_PX * na_padrao / 100 * fator)
+        assert jn.GiroDaEspera(normal.tela.view)._quadro()[2] == lado
+    Gdk.Screen.get_default().set_resolution(120)
+    assert normal.tela.tamanho_aplicado == 80
+    normal.tela.janela.destroy()
+    texto_do_sistema(96)
+    assert (normal.tela.tamanho_aplicado, larga.tela.tamanho_aplicado) == (80, 100)
+
+
+def test_a_janela_nasce_maior_com_o_texto_grande_e_ainda_dentro_da_tela(texto_do_sistema):
+    assert texto_do_sistema(120) == 120
+    folgada = _janela_na_tela((1920, 1200))
+    assert folgada["vista"] == folgada["pedida"] == (1515, 1012 + folgada["barra"])
+    assert folgada["piso"] == (757, 506 + folgada["barra"])
+    justa = _janela_na_tela((1366, 736))
+    assert justa["vista"] == justa["pedida"] == (1366, 736 - justa["barra"])
+
+
+def test_o_recorte_da_foto_segue_o_texto_grande_do_sistema(texto_do_sistema, tmp_path):
+    solto, foto = tmp_path / "s.html", tmp_path / "s.png"
+    solto.write_text("<body style='margin:0;background:#000'><p id='x' style='position:absolute;left:400px;top:200px;"
+                     "margin:0;width:200px;height:100px;background:rgb(200,40,120)'></p>", encoding="utf-8")
+    assert texto_do_sistema(120) == 120
+    tirada = hv.FotoDoHtmlSolto(solto, str(foto), seletor="#x", vista=(1515, 1012))
+    Gtk.main()
+    assert tirada.rc == 0, tirada.motivo
+    lida, r = GdkPixbuf.Pixbuf.new_from_file(str(foto)), hv.RESPIRO_DA_FOTO_PX
+    assert (lida.get_width(), lida.get_height()) == (round((200 + 2 * r) * 1.25), round((100 + 2 * r) * 1.25))
+    meio = lida.get_height() // 2 * lida.get_rowstride() + lida.get_width() // 2 * lida.get_n_channels()
+    assert tuple(lida.get_pixels()[meio:][:3]) == CENARIO

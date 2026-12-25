@@ -1,7 +1,7 @@
 {
  "teto_de_letras": {
-  "valor": 64000,
-  "porque": "as catorze telas ganharam a régua do pedido de menos movimento (25/12/2026)"
+  "valor": 68500,
+  "porque": "o pedido de menos movimento e o texto grande do sistema ganharam as réguas deles (25/12/2026)"
  },
  "mordidas": [
   {
@@ -695,6 +695,55 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
    "de": ".governado-pelo-jogo{",
    "para": "@keyframes solta{to{opacity:1}}\n.governado-pelo-jogo{",
+   "antigos": []
+  },
+  {
+   "o_que": "o encaixe conta o texto grande do sistema (a vista medida sem o fator)",
+   "arquivo": "src/hefesto_dualsense4unix/interface/folha_da_casa.py",
+   "de": "    return largura / fator, altura / fator\n",
+   "para": "    return largura, altura\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o texto grande ligado com a janela aberta refaz o encaixe",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "tela.connect(\"notify::resolution\", self._a_vista_mudou)",
+   "para": "tela.connect(\"notify::resolution\", lambda *_a: None)",
+   "antigos": []
+  },
+  {
+   "o_que": "a tela sem resolução declarada conta como texto normal",
+   "arquivo": "src/hefesto_dualsense4unix/interface/folha_da_casa.py",
+   "de": "    return resolucao / RESOLUCAO_SEM_ESCALA if resolucao > 0 else 1.0\n",
+   "para": "    return resolucao / RESOLUCAO_SEM_ESCALA\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela nasce maior com o texto grande do sistema",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "    desenho = vista_na_tela(LARGURA_DO_DESENHO, PISO_DA_VISTA)\n",
+   "para": "    desenho = (LARGURA_DO_DESENHO, PISO_DA_VISTA)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o giratório da espera cresce com o texto grande",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "        zoom = escala_na_tela(self._view)\n",
+   "para": "        zoom = float(self._view.get_zoom_level())\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recorte da foto segue o texto grande",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "        zoom = escala_na_tela(self.tela.view)\n",
+   "para": "        zoom = float(self.tela.view.get_zoom_level())\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela destruída solta a vigia do texto do sistema",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "        self.view.connect(\"destroy\", soltar)\n",
+   "para": "        pass\n",
    "antigos": []
   }
  ]

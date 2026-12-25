@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
+from typing import Any
 
 from hefesto_dualsense4unix.integrations import vigia_do_jogo_novo as _vigia
 from hefesto_dualsense4unix.interface.movimento_da_casa import (
@@ -47,10 +49,41 @@ CROMO_DA_JANELA = 143
 MIOLO_NO_PISO = VISTA_DO_DESENHO[1] - 2 * RECUO_DO_CORPO - CROMO_DA_JANELA
 
 
-def tamanho_que_cabe(escolhido: int, largura: int, altura: int) -> int:
+RESOLUCAO_SEM_ESCALA = 96
+
+SOBRA_DA_CONTA = 1e-6
+
+
+def tamanho_que_cabe(escolhido: int, largura: float, altura: float) -> int:
     piso_l, piso_a = VISTA_DO_DESENHO
-    cabe = min(largura * 100 // piso_l, altura * 100 // piso_a)
+    cabe = int(min(largura * 100 / piso_l, altura * 100 / piso_a) + SOBRA_DA_CONTA)
     return max(MENOR_QUE_CEDE, min(int(escolhido), cabe))
+
+
+def fator_da_fonte() -> float:
+    import gi
+
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk
+
+    tela = Gdk.Screen.get_default()
+    resolucao = float(tela.get_resolution()) if tela is not None else -1.0
+    return resolucao / RESOLUCAO_SEM_ESCALA if resolucao > 0 else 1.0
+
+
+def vista_da_pagina(largura: int, altura: int) -> tuple[float, float]:
+    fator = fator_da_fonte()
+    return largura / fator, altura / fator
+
+
+def vista_na_tela(largura: int, altura: int) -> tuple[int, int]:
+    fator = fator_da_fonte()
+    return math.ceil(largura * fator - SOBRA_DA_CONTA), math.ceil(altura * fator - SOBRA_DA_CONTA)
+
+
+def escala_na_tela(view: Any) -> float:
+    return float(view.get_zoom_level() or 1.0) * fator_da_fonte()
+
 
 CLASSE_DA_ESPERA = "hef-esperando"
 
